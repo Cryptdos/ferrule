@@ -62,7 +62,7 @@ function inspection(project: Project): TestSheet {
   // Each device on the layout: present, in place, labelled.
   const devices = billOfMaterials(project)
     .filter((r) => !/rail|trunking/i.test(r.unit) && r.unit !== "m")
-    .map((r) => [`${r.item}${r.tags ? ` (${r.tags})` : ""}${r.quantity > 1 ? ` × ${r.quantity}` : ""}: present, in place, labelled`, r.sheet ? `GA sheet ${r.sheet}` : ""]);
+    .map((r) => [`${r.item}${r.tags ? ` (${r.tags})` : ""}${r.quantity > 1 ? ` × ${r.quantity}` : ""}: present, in place, labelled`, r.sheet ? r.sheet : ""]);
   return { key: "inspection", title: "Inspection", about: "Each general check, then each device on the layout", columns: ["No.", "Check", "Where"], rows: numbered([...general, ...devices]), results: true };
 }
 

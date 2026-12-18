@@ -457,7 +457,7 @@
               </select>
             </label>
             <label>Device
-              <select value={q.device ?? ""} title="Its make, model and size: Layout and the bill of materials read it" onchange={(e) => editor.apply((p) => setDevices(p, [`plant:${q.id}`], e.currentTarget.value || null))}>
+              <select value={q.device ?? ""} title="Its make, model and size: the panel and the bill of materials read it" onchange={(e) => editor.apply((p) => setDevices(p, [`plant:${q.id}`], e.currentTarget.value || null))}>
                 <option value="">None yet</option>
                 {#each eqDevices as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
               </select>

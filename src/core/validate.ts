@@ -886,7 +886,6 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
     elements,
     segments,
     ...(ga ? { ga, gaItems } : {}),
-    ...(pg.spare === true && !ga ? { spare: true } : {}),
     // A panel's surface (v0.9 E1): a backplate or a door, never a layout sheet (`detail`).
     ...(pg.surface === true && ga && ga.view !== "detail" ? { surface: true as const } : {}),
     // Its place on the panel's canvas (v0.9 E12).

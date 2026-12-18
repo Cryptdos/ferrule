@@ -18,9 +18,9 @@ describe("v0.9 E100: Annotate picked on a panel surface goes to a sheet", () => 
     expect(sheetForBench("annotate", pages, "bp", { annotate: "bp" })).toBe("g3");
     expect(sheetForBench("annotate", pages, "g3", {})).toBeNull();
   });
-  test("arriving on a surface in Annotate goes to Layout", () => {
-    expect(benchOnArrival("surface", "spare", "annotate", {})).toBe("ga");
-    expect(benchOnArrival("surface", "ga", "ga", {})).toBeNull();
+  test("arriving on a surface in Annotate goes to Panel", () => {
+    expect(benchOnArrival("surface", "layout", "annotate", {})).toBe("ga");
+    expect(benchOnArrival("surface", "surface", "ga", {})).toBeNull();
   });
 });
 
@@ -28,7 +28,7 @@ test("v0.9 E97: the surface's properties have a button on the bar, and a double-
   const ev = read("components/EditorView.svelte");
   expect(ev).toContain('label="Properties" active={gaSelected || editor.sheetSettings}');
   expect(ev).toContain("ask={editor.propsAsk}");
-  expect(read("components/Canvas.svelte")).toContain('if (editor.mode === "ga" && editor.selection.length) editor.propsAsk++;');
+  expect(read("components/Canvas.svelte")).toContain('if (editor.onLayout && editor.selection.length) editor.propsAsk++;');
   expect(read("components/FloatBox.svelte")).toContain("if (ask) min = false;");
 });
 

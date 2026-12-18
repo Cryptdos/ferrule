@@ -674,8 +674,8 @@
   }
 
   // -------------------------------------------------------------------------
-  // Through a frame (design-v0.3 §6): on a detail sheet, what's inside a frame
-  // is the source sheet's, and is picked, moved, sized and added to there.
+  // Through a frame (design-v0.3 §6): on a layout sheet, what a frame shows is the panel's, worked in Panel alone
+  // (v0.9 E119). What's picked there is the frame, and the dimensions drawn in it; Simulate works the door through it.
 
   const frameViews = $derived(
     page.ga?.view === "detail"
@@ -693,9 +693,9 @@
     }
     return null;
   }
-  /** What can be picked through a frame: the source sheet's own items, and the frame's dimensions. */
+  /** What can be picked in a frame: the dimensions drawn in it. */
   function throughItems(v: FrameView): GaItem[] {
-    return [...(v.page.gaItems ?? []).filter((i) => i.kind !== "dim" && i.kind !== "detail"), ...(page.gaItems ?? []).filter((i) => i.kind === "dim" && i.frame === v.frame.id)];
+    return (page.gaItems ?? []).filter((i) => i.kind === "dim" && i.frame === v.frame.id);
   }
   /** The source sheet's items a frame shows (v0.8 E225): those inside its detail's box, at least in part. */
   function throughSeen(v: FrameView): GaItem[] {
@@ -727,22 +727,12 @@
   function hitThrough(pt: Vec): { it: GaItem; v: FrameView } | null {
     const v = throughAt(pt);
     if (!v) return null;
-    const items = throughItems(v);
-    // Devices over label plates (v0.8 E183), as they're drawn.
-    const order = [...items.filter((i) => i.kind === "dim"), ...items.filter((i) => i.kind === "device"), ...items.filter((i) => i.kind === "label"), ...items.filter((i) => i.kind === "earthbar" || i.kind === "rail" || i.kind === "trunking")];
-    for (const it of order) {
+    for (const it of throughItems(v)) {
       const r = throughRect(v, it);
       if (r && pointInRect(pt, r, 0.3)) return { it, v };
     }
     return null;
   }
-  /** The frame a selected item is seen through, if it is. */
-  function throughOf(id: string): FrameView | null {
-    return frameViews.find((v) => throughItems(v).some((i) => i.id === id)) ?? null;
-  }
-  /** The sheet an item seen through a frame is edited on: the source sheet, or this one for a frame's dimension. */
-  const throughPage = (v: FrameView, it: GaItem) => (it.kind === "dim" ? editor.pageId : v.page.id);
-
   /** Where an item's sizing handle is: its corner; trunking's at the middle of its far end, as only its length is
    *  dragged (v0.8 E190). */
   const handleAt = (it: Pick<GaItem, "kind" | "upright">, r: { x: number; y: number; w: number; h: number }): Vec =>
@@ -773,16 +763,6 @@
     const r = gaRect(it);
     return it && r ? { it, at: handleAt(it, r) } : null;
   }
-  /** The same, for one item selected through a frame. */
-  function throughCorner(): { it: GaItem; v: FrameView; at: Vec } | null {
-    if (editor.selection.length !== 1) return null;
-    const v = throughOf(editor.selection[0]!);
-    const it = v ? throughItems(v).find((x) => x.id === editor.selection[0]) : undefined;
-    if (!v || !it || it.kind === "dim" || it.kind === "earthbar" || doorDevicePart(editor.project, it) || itemStrip(editor.project, it)) return null;
-    const r = throughRect(v, it);
-    return r ? { it, v, at: handleAt(it, r) } : null;
-  }
-
   // Dimensions: click each point (it snaps to the enclosure and to items'
   // edges and middles), then double-click or Enter where the line goes.
   type DimClick = { mm: Vec; h: DimTarget | null; v: DimTarget | null };
@@ -882,7 +862,7 @@
   });
 
   /** A distance of the one item picked (v0.8 E216); through a frame, its own sheet's points too (E257). */
-  type PickedGap = { id: string; from: Vec; to: Vec; gap: number; src?: { pageId: string; from: Vec; to: Vec } };
+  type PickedGap = { id: string; from: Vec; to: Vec; gap: number };
   /**
    * The one layout item picked (v0.8 E216): its distances, as a drag shows them (E198), to click and type. Off with
    * the *Guides* switch (E178), as while dragging; none on a detail sheet, where items are seen through frames.
@@ -890,16 +870,6 @@
   const pickedGaps = $derived.by((): PickedGap[] => {
     if (sim || editor.mode !== "ga" || !frame || !page.ga || gesture || settings.guides === false) return [];
     if (editor.selection.length !== 1) return [];
-    // Picked through a detail's frame (v0.8 E257): its distances as a drag through the frame shows them, kept while
-    // it's picked, to what the frame shows or its edge.
-    const seenBy = frameViews.find((v) => (v.page.gaItems ?? []).some((i) => i.id === editor.selection[0] && seenIn(v, i)));
-    if (seenBy) {
-      const it = (seenBy.page.gaItems ?? []).find((i) => i.id === editor.selection[0])!;
-      if (it.dim || it.kind === "dim" || it.kind === "detail" || it.kind === "frame") return [];
-      const others = throughSeen(seenBy).filter((i) => i.id !== it.id && i.kind !== "frame");
-      const gaps = dragGaps({ x: it.x, y: it.y, w: it.w, h: it.h }, others, { x0: seenBy.det.x, y0: seenBy.det.y, w: seenBy.det.w, h: seenBy.det.h }, (30 * UNIT_MM * frame.scale) / seenBy.k);
-      return gaps.map((q) => ({ ...q, id: it.id, from: frameMmPoint(seenBy, q.from), to: frameMmPoint(seenBy, q.to), src: { pageId: seenBy.page.id, from: q.from, to: q.to } }));
-    }
     if (page.ga.view === "detail") return [];
     const it = (page.gaItems ?? []).find((i) => i.id === editor.selection[0]);
     if (!it || it.dim || it.kind === "dim" || it.kind === "detail" || it.kind === "frame") return [];
@@ -918,11 +888,10 @@
   }
   /** The item moved along the distance's line so the gap is what's typed: one edit, landing as if dragged there. */
   function setGap(q: PickedGap, want: number) {
-    // Through a frame (v0.8 E257) the item moves on its own sheet, by the distance in that sheet's mm.
-    const d = gapMove(q.src ? { ...q, from: q.src.from, to: q.src.to } : q, want);
+    const d = gapMove(q, want);
     if (!d[0] && !d[1]) return;
-    const pid = q.src?.pageId ?? editor.pageId;
-    const on = editor.project.pages.find((x) => x.id === pid) ?? page;
+    const pid = editor.pageId;
+    const on = page;
     const it = (on.gaItems ?? []).find((i) => i.id === q.id);
     if (!it) return;
     const before = devicesAt(pid);
@@ -1150,34 +1119,11 @@
     }
     if (editor.tool === "ga-detail") {
       if (!sheetTakes(editor.project, page, "detail")) {
-        editor.flash("A detail is drawn on a backplate or door sheet, and shown on a detail sheet");
+        editor.flash("A detail is drawn on one of the panel's surfaces, and shown on a layout sheet");
         return;
       }
       const s: Vec = [snapMm(mm[0], fine), snapMm(mm[1], fine)];
       gesture = { kind: "ganew", what: "detail", start: s, cur: s };
-      return;
-    }
-    if ((editor.tool === "ga-rail" || editor.tool === "ga-trunking") && thru) {
-      const what = editor.tool === "ga-rail" ? "rail" : "trunking";
-      if (!sheetTakes(editor.project, thru.page, what)) {
-        editor.flash(`DIN rail and trunking go on the backplate or the door back: this frame shows sheet ${thru.page.number}`);
-        return;
-      }
-      const s0: Vec = [snapMm(sm[0], fine), snapMm(sm[1], fine)];
-      gesture = { kind: "ganew", what, start: s0, cur: s0, through: thru };
-      return;
-    }
-    if (editor.tool === "ga-label" && thru) {
-      if (!sheetTakes(editor.project, thru.page, "label")) {
-        editor.flash(`Label plates go on a door front, inside a door or on a backplate: this frame shows sheet ${thru.page.number}`);
-        return;
-      }
-      let id = "";
-      const ok = editor.apply((p) => (id = addGaItem(p, thru.page.id, { kind: "label", x: snapMm(sm[0] - 30, fine), y: snapMm(sm[1] - 7.5, fine), w: 60, h: 15 }).id));
-      if (ok) {
-        editor.selection = [id];
-        editor.tool = "select";
-      }
       return;
     }
     if (editor.tool === "ga-rail" || editor.tool === "ga-trunking") {
@@ -1259,7 +1205,7 @@
       // On a detail sheet a dimension is drawn in a frame, measuring what it shows.
       if (!dimDraft.length) dimThrough = thru;
       if (!dimThrough) {
-        editor.flash("On a detail sheet, a dimension goes in a frame");
+        editor.flash("On a layout sheet, a dimension goes in a detail's or a view's frame");
         return;
       }
     }
@@ -1282,31 +1228,11 @@
       if (!near) dimDraft = [...dimDraft, dimSnap(mmD)];
       return;
     }
-    const tc = throughCorner();
-    if (tc && Math.abs(pt[0] - tc.at[0]) < 0.9 && Math.abs(pt[1] - tc.at[1]) < 0.9) {
-      gesture = { kind: "gasize", id: tc.it.id, start: toSourceMm(tc.v, mm), size: [tc.it.w, tc.it.h], delta: [0, 0], pageId: tc.v.page.id, through: tc.v };
-      return;
-    }
-    // Through a frame: pick and drag what it shows; it moves on its own sheet (design-v0.3 §6).
+    // A dimension drawn in a frame, over the frame it's in.
     const ht = page.ga?.view === "detail" ? hitThrough(pt) : null;
-    // Shift and drag (v0.8 E182) boxes through a frame as on its own sheet (E225); Shift and a click adds or takes away.
-    if (ht && held(e, "layout-box")) {
-      gesture = { kind: "band", start: pt, cur: pt, add: true, ga: true, hit: ht.it.id };
-      return;
-    }
     if (ht) {
-      const pid = throughPage(ht.v, ht.it);
-      const same = editor.selection.every((id) => throughItems(ht.v).some((i) => i.id === id && throughPage(ht.v, i) === pid));
-      if (held(e, "layout-pick-add") && same) {
-        if (!selected.has(ht.it.id)) {
-          editor.selection = [...editor.selection, ht.it.id];
-          return;
-        }
-        gesture = { kind: "gadrag", ids: [...editor.selection], start: toSourceMm(ht.v, mm), delta: [0, 0], pageId: pid, through: ht.v, drop: ht.it.id };
-        return;
-      }
-      if (!selected.has(ht.it.id) || !same) editor.selection = [ht.it.id];
-      gesture = { kind: "gadrag", ids: [...editor.selection], start: toSourceMm(ht.v, mm), delta: [0, 0], pageId: pid, through: ht.v };
+      if (!selected.has(ht.it.id)) editor.selection = [ht.it.id];
+      gesture = { kind: "gadrag", ids: [ht.it.id], start: toSourceMm(ht.v, mm), delta: [0, 0], pageId: editor.pageId, through: ht.v };
       return;
     }
     const corner = gaCorner();
@@ -1506,12 +1432,13 @@
       return;
     }
 
-    if (editor.mode === "ga") {
+    // On the panel; and on a Layout sheet (v0.9 E119), a dimension being drawn in a frame or a detail being placed.
+    if (editor.mode === "ga" || (editor.onLayoutSheet && (editor.tool === "ga-dim" || editor.gaPlace))) {
       gaPointerDown(pt, e);
       return;
     }
     if (page.ga && editor.mode === "draft") {
-      editor.flash("This is a GA sheet: lay it out in the Layout workbench.");
+      editor.flash("This is a layout sheet: annotations, views and details go on it, in Annotate.");
       return;
     }
 
@@ -1700,6 +1627,17 @@
       gesture = { kind: "boundary", y: page.boundaryY };
       return;
     }
+    // On a Layout sheet a view, a detail or a dimension is picked where no annotation is over it (v0.9 E119); one kind or
+    // the other is picked at a time.
+    const laidOut = (x: string) => (page.gaItems ?? []).some((i) => i.id === x);
+    if (editor.onLayoutSheet) {
+      if (!hit && !wireHit && (hitThrough(pt) || hitGa(pt))) {
+        if (editor.selection.some((x) => !laidOut(x))) editor.selection = [];
+        gaPointerDown(pt, e);
+        return;
+      }
+      if (editor.selection.some(laidOut)) editor.selection = [];
+    }
     const id = hit?.id ?? wireHit?.seg.id;
     if (id) {
       // Shift or Ctrl and a click (v0.8 E237): one not yet picked is added on the press; a picked one is taken out on
@@ -1733,7 +1671,7 @@
    */
   let mods = $state<Mods | null>(null);
   const keepMods = (e: Mods) => (mods = modsOf(e));
-  const hintBench = $derived<Bench>(sim ? "simulate" : page.ga ? "layout" : bench);
+  const hintBench = $derived<Bench>(sim ? "simulate" : editor.onLayout ? "layout" : bench);
   const hintContext = $derived.by((): KeyContext[] => {
     if (!isActive) return [];
     const g = gesture;
@@ -2293,9 +2231,7 @@
         return;
       }
       const inside = (q: { x: number; y: number; w: number; h: number } | null) => !!q && q.x >= r.x && q.y >= r.y && q.x + q.w <= r.x + r.w && q.y + q.h <= r.y + r.h;
-      // Started in a frame (v0.8 E225): what that frame shows wholly inside the box, as on its own sheet.
-      const tv = page.ga?.view === "detail" ? throughAt(g.start) : null;
-      const hits: GaItem[] = tv ? throughSeen(tv).filter((it) => inside(throughRect(tv, it))) : (page.gaItems ?? []).filter((it) => inside(gaRect(it)));
+      const hits: GaItem[] = (page.gaItems ?? []).filter((it) => inside(gaRect(it)));
       editor.selection = g.add ? [...new Set([...editor.selection, ...hits.map((x) => x.id)])] : hits.map((x) => x.id);
       editor.boxPicked = [...editor.selection];
     } else if (g.kind === "band") {
@@ -2315,7 +2251,10 @@
         bench === "annotate"
           ? [...page.sections.filter((x) => inside(x.rect)).map((x) => x.id), ...clouds.filter((c) => inside(c.rect)).map((c) => c.id)]
           : [];
-      const hits = [...hitEls, ...hitSegs, ...hitBoxes];
+      const notes = [...hitEls, ...hitSegs, ...hitBoxes];
+      // On a Layout sheet with no annotation in it, the views, details and dimensions wholly inside (v0.9 E119).
+      const laid = !notes.length && editor.onLayoutSheet ? (page.gaItems ?? []).filter((i) => { const q = gaRect(i); return !!q && inside([q.x, q.y, q.w, q.h]); }).map((i) => i.id) : [];
+      const hits = notes.length ? notes : laid;
       editor.selection = g.add ? [...new Set([...editor.selection, ...hits])] : hits;
       // Picked with a box: there's no first one to align to (design-v0.3 §5).
       editor.boxPicked = [...editor.selection];
@@ -2446,14 +2385,14 @@
 
   function onDblClick(e: MouseEvent) {
     // A dimension is finished by the double-click's second press (gaPointerDown).
-    if (editor.mode === "ga" && editor.tool === "ga-dim") return;
+    if (editor.onLayout && editor.tool === "ga-dim") return;
     if (editor.tool === "polygon") {
       finishPolygon();
       return;
     }
     if (editor.tool !== "select") return;
     // On the panel a double-click on a part opens its Properties (v0.9 E97), folded away or not.
-    if (editor.mode === "ga" && editor.selection.length) editor.propsAsk++;
+    if (editor.onLayout && editor.selection.length) editor.propsAsk++;
     const pt = toUnits(e);
     // A plant view's words beside a section's break (v0.8 E120) follow them, as a link end is followed. They sit
     // outside the view's box, so they're looked for on every plant view first.
@@ -2962,7 +2901,7 @@
     e.preventDefault();
     // Layout's right-click menu (v0.8 E199): align and distribute what's selected.
     const own = (page.gaItems ?? []).filter((i) => editor.selection.includes(i.id) && !i.dim);
-    ctxMenu = editor.mode === "ga" && own.length >= 2 ? { x: e.clientX, y: e.clientY, n: own.length } : null;
+    ctxMenu = editor.onLayout && own.length >= 2 ? { x: e.clientX, y: e.clientY, n: own.length } : null;
   }}
   role="application"
   aria-label="Drawing canvas"
@@ -3119,10 +3058,6 @@
             {@const o = throughOutline(v, gaPreview?.get(it.id) ?? it)}
             {#if o}
               <rect class="sel through" x={o.x} y={o.y} width={o.w} height={o.h} />
-              {#if o.whole && editor.selection.length === 1 && it.kind !== "dim" && it.kind !== "earthbar" && !doorDevicePart(editor.project, it) && !itemStrip(editor.project, it)}
-                {@const at = handleAt(it, { x: o.x + 0.3, y: o.y + 0.3, w: o.w - 0.6, h: o.h - 0.6 })}
-                <rect class="handle" x={at[0] - 0.5} y={at[1] - 0.5} width="1" height="1" />
-              {/if}
             {/if}
           {/if}
         {/each}

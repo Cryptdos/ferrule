@@ -151,7 +151,7 @@ function onRail(page: Project["pages"][number], it: { kind: string; x: number; y
 
 function gaBoxes(project: Project, pageId: string, ids: string[]): { boxes: Box[]; usable: Rect; railed: Set<string> } {
   const page = project.pages.find((p) => p.id === pageId);
-  if (!page?.ga) throw new OpError("Not a GA sheet");
+  if (!page?.ga) throw new OpError("Nothing is laid out on that sheet");
   const items = page.gaItems ?? [];
   const boxes = ids.flatMap((id) => {
     const it = items.find((i) => i.id === id);

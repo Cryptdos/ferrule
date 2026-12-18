@@ -118,7 +118,7 @@
   </label>
 
   <!-- The hotbar (v0.9 E76) in place of the Part keys list: set by dragging a part onto it. -->
-  <label class="row" title="Six squares at the foot of the sheet, one bar for each of Draft, Annotate and Layout: drag a part from the list onto a square, then press its number to pick it">
+  <label class="row" title="Six squares at the foot of the sheet, one bar for each of Draft, Annotate and Panel: drag a part from the list onto a square, then press its number to pick it">
     <input type="checkbox" bind:checked={settings.hotbar} onchange={saveSettings} /> Show the hotbar
   </label>
 

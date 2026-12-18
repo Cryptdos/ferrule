@@ -162,8 +162,8 @@ export function addElement(
 ): Element {
   if (!getSymbol(symbol)) throw new OpError(`Unknown symbol "${symbol}" (see list_symbols)`);
   const page = getPage(project, pageId);
-  if (page.spare && benchOf({ symbol }) !== "annotate")
-    throw new OpError(`Sheet ${page.number} is a spare sheet: only annotations go on it`);
+  if (page.ga && benchOf({ symbol }) !== "annotate")
+    throw new OpError(page.surface ? `${page.title} is one of the panel's surfaces: the schematic's parts go on a sheet` : `Sheet ${page.number} is a layout sheet: annotations, and views and details of the panel, go on it`);
   const el: Element = {
     id: newId("e"),
     symbol,
@@ -989,52 +989,28 @@ export function renamePage(project: Project, pageId: string, title: string): voi
   getPage(project, pageId).title = title.trim();
 }
 
-/** Mark a sheet as spare (annotations only) or a working sheet again. */
-export function setPageSpare(project: Project, pageId: string, spare: boolean): void {
-  const page = getPage(project, pageId);
-  if (!spare) {
-    delete page.spare;
-    return;
-  }
-  if (page.ga) throw new OpError("A GA sheet can't be a spare sheet");
-  const drafted = page.elements.filter((e) => benchOf(e) !== "annotate").length + page.segments.length;
-  if (drafted) throw new OpError(`Sheet ${page.number} has ${drafted} drawing items on it: move or delete them first`);
-  page.spare = true;
-}
-
 /**
- * A sheet's type (note 12): a schematic, a spare sheet (annotations only)
- * or a GA. An empty sheet can become a GA; a GA with nothing placed on it
- * can become either of the others.
+ * A sheet's type (note 12): a schematic, or a layout sheet (v0.9 E119, in place of a spare sheet and a layout sheet
+ * apart): annotations, and views and details of the panel. Its annotations stay; what's drawn, or a view, doesn't.
  */
-export function setPageType(project: Project, pageId: string, type: "schematic" | "spare" | "ga"): void {
+export function setPageType(project: Project, pageId: string, type: "schematic" | "layout"): void {
   const page = getPage(project, pageId);
-  const now = page.ga ? "ga" : page.spare ? "spare" : "schematic";
-  if (now === type) return;
-  if (page.ga) {
-    if (page.gaItems?.length) throw new OpError(`Sheet ${page.number} has ${page.gaItems.length} things laid out on it: delete them first`);
+  if (page.surface) throw new OpError("The panel's surfaces are what they are");
+  if ((page.ga ? "layout" : "schematic") === type) return;
+  if (type === "schematic") {
+    const n = page.gaItems?.length ?? 0;
+    if (n) throw new OpError(`Sheet ${page.number} has ${n} view${n === 1 ? "" : "s"} and details on it: delete them first`);
     delete page.ga;
     delete page.gaItems;
-  }
-  if (type === "ga") {
-    const used = page.elements.length + page.segments.length + page.sections.length;
-    if (used) throw new OpError(`Only an empty sheet can become a GA: sheet ${page.number} has ${used} things on it`);
-    delete page.spare;
-    page.boundaryY = null;
-    // A layout sheet (v0.9 E1): views of the panel's surfaces and details of them, in paper mm, as a detail sheet's.
-    const s = detailSpace();
-    page.ga = { scale: 1, enclosure: { w: Math.round(s.w), h: Math.round(s.h) }, view: "detail" };
-    page.gaItems = [];
     return;
   }
-  setPageSpare(project, pageId, type === "spare");
-}
-
-/** A spare sheet after the given one, titled "Spare". */
-export function addSparePage(project: Project, afterId?: string): Page {
-  const page = addPage(project, "Spare", afterId);
-  page.spare = true;
-  return page;
+  const drafted = page.elements.filter((e) => benchOf(e) !== "annotate").length + page.segments.length;
+  if (drafted) throw new OpError(`Sheet ${page.number} has ${drafted} drawing items on it: move or delete them first`);
+  page.boundaryY = null;
+  // Views of the panel's surfaces and details of them (v0.9 E1), in paper mm.
+  const s = detailSpace();
+  page.ga = { scale: 1, enclosure: { w: Math.round(s.w), h: Math.round(s.h) }, view: "detail" };
+  page.gaItems = [];
 }
 
 /**
@@ -1057,7 +1033,6 @@ export function duplicatePage(project: Project, pageId: string): Page {
   const ids = new Map<string, string>();
   const copy = addPage(project, src.title ? `${src.title} (copy)` : "", pageId);
   copy.boundaryY = src.boundaryY;
-  if (src.spare) copy.spare = true;
   copy.sections = src.sections.map((sc) => ({ ...sc, id: newId("sec"), rect: [...sc.rect] as Section["rect"] }));
   for (const el of src.elements) {
     const id = newId("e");
@@ -2413,10 +2388,10 @@ export function addGaPage(project: Project, title: string, ga: GaSettings, after
 }
 
 /**
- * A layout sheet (v0.9 E1): an ordinary sheet of the set, after `afterId`, holding views of the panel's surfaces and
- * details of them, in paper mm, as a detail sheet's frames are.
+ * A layout sheet (v0.9 E1, E119): a sheet of the set, after `afterId`, for annotations (notes, a revision list, a
+ * legend, the network diagram) and views and details of the panel's surfaces, in paper mm.
  */
-export function addLayoutSheet(project: Project, title: string, afterId?: string): Page {
+export function addLayoutSheet(project: Project, title = "Layout", afterId?: string): Page {
   return addGaPage(project, title, { scale: 1, enclosure: { w: 1, h: 1 }, view: "detail" }, afterId);
 }
 
@@ -2962,7 +2937,7 @@ export function setGaSettings(
   patch: Partial<Omit<GaSettings, "of" | "leaf" | "pane" | "doors" | "plate">> & { of?: string | null; leaf?: 0 | 1 | null; pane?: [number, number] | null; doors?: DoorCell[] | null; plate?: { w: number; h: number } | null },
 ): void {
   const page = getPage(project, pageId);
-  if (!page.ga) throw new OpError("That isn't a GA sheet");
+  if (!page.ga) throw new OpError("Nothing is laid out on that sheet");
   const ga = page.ga;
   if (patch.scale !== undefined) {
     if (!(patch.scale > 0)) throw new OpError("The scale must be more than 0");
@@ -2974,7 +2949,7 @@ export function setGaSettings(
     if (isWallView(patch.view) || isWallView(ga.view)) throw new OpError("A side is one of the panel's surfaces: it stays one");
     // An empty GA sheet changes to any view (v0.5 A33); a detail sheet holds frames, the others items.
     if ((patch.view === "detail" || ga.view === "detail") && (page.gaItems ?? []).length)
-      throw new OpError(`Only an empty sheet changes ${ga.view === "detail" ? "from" : "to"} a detail sheet: delete what's on it first`);
+      throw new OpError(`Only an empty sheet changes ${ga.view === "detail" ? "from" : "to"} a layout sheet: delete what's on it first`);
     // Only what the new view takes may be on the sheet.
     const misfit = (page.gaItems ?? []).filter((it) => !viewTakes(patch.view!, it.kind));
     if (misfit.length) throw new OpError(`A ${patch.view.replace("-", " ")} can't have the ${misfit.length} rail, trunking or label item${misfit.length === 1 ? "" : "s"} on this sheet: delete them first`);
@@ -3065,7 +3040,7 @@ export function setGaSettings(
 
 function gaPage(project: Project, pageId: string): Page & { ga: GaSettings; gaItems: GaItem[] } {
   const page = getPage(project, pageId);
-  if (!page.ga) throw new OpError("That isn't a GA sheet");
+  if (!page.ga) throw new OpError("Nothing is laid out on that sheet");
   page.gaItems ??= [];
   return page as Page & { ga: GaSettings; gaItems: GaItem[] };
 }
@@ -3091,11 +3066,11 @@ function addGaItemAs(project: Project, pageId: string, item: Omit<GaItem, "id">)
   // An earth bar's length comes from its points (v0.8 E229).
   fitEarthBar(it);
   // A controller's module is on one GA only.
-  if (it.module && project.pages.some((pg) => (pg.gaItems ?? []).some((o) => o.module === it.module))) throw new OpError("That module's already on a GA");
+  if (it.module && project.pages.some((pg) => (pg.gaItems ?? []).some((o) => o.module === it.module))) throw new OpError("That module's already on the panel");
   // A schematic device (or its door handle) is on one GA only.
   if (it.refs?.length)
     for (const pg of project.pages)
-      for (const other of pg.gaItems ?? []) if ((other.part ?? "") === (it.part ?? "") && other.refs?.some((x) => it.refs!.includes(x))) throw new OpError("That's already on a GA");
+      for (const other of pg.gaItems ?? []) if ((other.part ?? "") === (it.part ?? "") && other.refs?.some((x) => it.refs!.includes(x))) throw new OpError("That's already on the panel");
   // A terminal strip keeps up with the schematic from here on (note 45).
   const strip = it.part ? null : itemStrip(project, it);
   if (strip) {
@@ -3222,7 +3197,7 @@ function partnerFollows(project: Project, page: Page, moved: GaItem[], d: Vec): 
 /** *Free its handle* (v0.8 E115): placed and moved apart from its body; or *Line up again*, back in front of it. */
 export function setHandleFree(project: Project, elId: string, free: boolean): void {
   const { body, handle } = placedParts(project, elId);
-  if (!handle) throw new OpError("Its handle isn't on a GA yet");
+  if (!handle) throw new OpError("Its handle isn't on the panel yet");
   if (free) {
     handle.it.free = true;
     return;
@@ -3231,7 +3206,7 @@ export function setHandleFree(project: Project, elId: string, free: boolean): vo
   const t = handleTie(project, elId);
   if (!t || !body) {
     handle.it.free = true;
-    throw new OpError(body ? "Its body isn't on a backplate behind the door its handle is on" : "Its body isn't on a GA yet");
+    throw new OpError(body ? "Its body isn't on a backplate behind the door its handle is on" : "Its body isn't on the panel yet");
   }
   const want = { x: Math.round((body.it.x + body.it.w / 2 + t.dx - handle.it.w / 2) * 2) / 2, y: Math.round((body.it.y + body.it.h / 2 + t.dy - handle.it.h / 2) * 2) / 2, w: handle.it.w, h: handle.it.h };
   const why = wontGo(project, handle.page, want, [handle.it.id]);
@@ -3258,7 +3233,7 @@ export function addGaDim(project: Project, pageId: string, dim: GaDim, frame?: s
   const page = gaPage(project, pageId);
   if (!sheetTakes(project, page, "dim")) throw new OpError("A dimension doesn't go here");
   // On a detail sheet a dimension belongs to a frame: it measures what the frame shows (design-v0.3 §6).
-  if (page.ga.view === "detail" && !page.gaItems.some((f) => f.kind === "frame" && f.id === frame)) throw new OpError("On a detail sheet, a dimension goes in a frame");
+  if (page.ga.view === "detail" && !page.gaItems.some((f) => f.kind === "frame" && f.id === frame)) throw new OpError("On a layout sheet, a dimension goes in a detail's or a view's frame");
   const it: GaItem = { id: newId("g"), kind: "dim", x: 0, y: 0, w: 1, h: 1, dim: { ...dim, points: dim.points.map((p) => ({ ...p })) }, ...(frame && page.ga.view === "detail" ? { frame } : {}) };
   page.gaItems.push(it);
   return it;

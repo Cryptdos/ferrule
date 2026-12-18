@@ -4,15 +4,13 @@ import { readFileSync } from "node:fs";
 const src = (f: string) => readFileSync(new URL(`./${f}`, import.meta.url), "utf8");
 
 // v0.9 E15: the browser's Panel, then Sheets and Parts. v0.9 E16: Names and Guides as icons.
-describe("v0.9 E15: the browser: Panel, then Sheets and Parts", () => {
+describe("v0.9 E15: the browser: Sheets and Parts", () => {
   const b = src("components/Browser.svelte");
-  test("Panel at the browser's top opens the canvas, saying how many surfaces; greyed with none", () => {
-    expect(b.indexOf('class="panel"')).toBeLessThan(b.indexOf("Sheets</button>"));
-    expect(b).toContain("onclick={() => editor.openPanel()}");
-    expect(b).toContain("disabled={!surfaces}");
+  test("Panel at the browser's top went (v0.9 E119): the panel is a workbench, and a button on Simulate's bar", () => {
+    expect(b).not.toContain('class="panel"');
     const ed = src("editor.svelte.ts");
     expect(ed).toContain("openPanel(): boolean {");
-    expect(ed).toContain('if (this.mode === "draft" || this.mode === "design") this.mode = "ga";');
+    expect(src("components/EditorView.svelte")).toContain('<LabelButton icon="ga" label="Panel" active={!!editor.page.surface}');
   });
   test("the tree's Panel group goes: it lists the sheets alone", () => {
     const t = src("components/SheetTree.svelte");

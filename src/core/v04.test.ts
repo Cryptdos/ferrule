@@ -690,10 +690,10 @@ describe("interlocks (§6)", () => {
 });
 
 describe("networks (§7)", () => {
-  test("Place as sheet: a spare sheet with the diagram, redrawn from the data", () => {
+  test("Place as sheet: a layout sheet with the diagram, redrawn from the data", () => {
     const { p, lan } = riser();
     const pg = placeNetworkSheet(p);
-    expect([pg.title, pg.spare, pg.number]).toEqual(["Network diagram", true, p.pages.length]);
+    expect([pg.title, pg.ga?.view, pg.number]).toEqual(["Network diagram", "detail", p.pages.length]);
     const el = pg.elements[0]!;
     const drawn = () => localGeometry(el, elementTexts(el, p)).prims.flatMap((x) => (x.t === "text" ? [x.text] : []));
     expect(drawn()).toContain("LAN 1 · BACnet/IP · 19 devices");

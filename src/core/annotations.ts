@@ -616,7 +616,7 @@ export function bomTable(rows: string[][], size: number): { prims: Prim[]; w: nu
   const rowH = size * 1.8;
   const cols = BOM_COLUMNS.map((c) => ({ ...c, w: c.w * size }));
   const total = cols.reduce((a, c) => a + c.w, 0);
-  const all = rows.length ? rows : [["", "Nothing placed on a GA sheet yet", "", "", "", "", ""]];
+  const all = rows.length ? rows : [["", "Nothing placed on the panel yet", "", "", "", "", ""]];
   const prims: Prim[] = [];
   const n = all.length + 1;
   const mid = (r: number) => r * rowH + rowH / 2 + (size * CAP_HEIGHT) / 2;

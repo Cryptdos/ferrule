@@ -291,7 +291,7 @@
         {one.symbol === "revtable"
           ? "Lists the project's revisions: add and edit them under Project settings."
           : one.symbol === "bomtable"
-            ? "Everything placed on the GA sheets, as the bill of materials in Schedules lists it: each device by the device picked for it in Design, terminals, label plates, DIN rail and trunking. It keeps itself up to date."
+            ? "Everything placed on the panel, as the bill of materials in Schedules lists it: each device by the device picked for it in Design, terminals, label plates, DIN rail and trunking. It keeps itself up to date."
             : "One of each part drawn in the project, by name. It keeps itself up to date."}
       </p>
     {:else if one.symbol === "wiresizes"}

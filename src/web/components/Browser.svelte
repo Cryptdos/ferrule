@@ -73,10 +73,7 @@
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
   }
-  /** *Panel* (v0.9 E15): how many surfaces, and whether one is open. */
-  const surfaces = $derived(editor.project.pages.filter((p) => p.surface).length);
-
-  const partsTitle = $derived(editor.mode === "ga" ? "Layout tools" : editor.mode === "annotate" ? "Annotations" : "Parts");
+  const partsTitle = $derived(editor.mode === "ga" ? "Panel tools" : editor.mode === "annotate" ? "Annotations" : "Parts");
   const hasParts = $derived(editor.mode !== "simulate");
 </script>
 
@@ -87,16 +84,6 @@
       <span>Browser</span>
       <button class="icon" title="Fold the browser away" onclick={() => ((st.shown = false), save())}><Icon name="collapse" size={14} /></button>
     </div>
-    <!-- *Panel* (v0.9 E15): the panel's canvas, in place of the Panel group in Sheets. -->
-    <button
-      class="panel"
-      class:on={!!editor.page.surface}
-      disabled={!surfaces}
-      onclick={() => editor.openPanel()}
-      title={surfaces ? "The panel's canvas: every surface at 1 to 1, where it's placed" : "No surfaces yet: add the backplate, a door or its inside with Surface… under ▾ in Sheets"}
-    >
-      <Icon name="ga" size={14} /> Panel <span class="count">{surfaces ? `${surfaces} surface${surfaces === 1 ? "" : "s"}` : "none yet"}</span>
-    </button>
     <section
       bind:this={sheetsEl}
       class:grow={!hasParts || !st.parts}
@@ -116,7 +103,9 @@
         <button class="sec" onclick={() => ((st.parts = !st.parts), save())}>{st.parts ? "▾" : "▸"} {partsTitle}</button>
         {#if st.parts}
           <div class="scroll">
-            {#if editor.mode === "ga"}<GaPanel {editor} {onplace} />{:else}<Palette {editor} />{/if}
+            <!-- On a Layout sheet, the panel's views and details, and a dimension in one, over the annotations (v0.9 E119). -->
+            {#if editor.mode === "ga" || editor.onLayoutSheet}<GaPanel {editor} {onplace} />{/if}
+            {#if editor.mode !== "ga"}<Palette {editor} />{/if}
           </div>
         {/if}
       </section>
@@ -180,31 +169,6 @@
   section.grow.open {
     flex: 1 1 auto;
     max-height: none;
-  }
-  .panel {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin: 6px 6px 4px;
-    padding: 5px 8px;
-    border: 1px solid var(--line);
-    border-radius: 4px;
-    background: var(--button);
-    color: var(--text);
-    font-size: 12px;
-    font-weight: 600;
-    text-align: left;
-    flex: none;
-  }
-  .panel.on {
-    border-color: var(--accent);
-    color: var(--accent);
-  }
-  .panel .count {
-    margin-left: auto;
-    font-weight: 400;
-    font-size: 11px;
-    color: var(--text-3);
   }
   .sizer {
     flex: none;

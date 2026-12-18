@@ -102,7 +102,7 @@ describe("E122, E123: a strip lies along its rail, as long as its blocks", () =>
     expect(g).toContain("`Terminal strip ${stripName}`");
     expect(g).toContain("mm, from its blocks.");
     const c = read("Canvas.svelte");
-    expect(c.match(/itemStrip\(editor\.project, it\)/g)).toHaveLength(4);
+    expect(c.match(/itemStrip\(editor\.project, it\)/g)).toHaveLength(2); // and no parts picked through a frame since v0.9 E119
   });
 });
 

@@ -27,24 +27,24 @@ describe("E322: the workbench changes only when the sheet's kind does", () => {
     }
     return seen;
   }
-  test("schematic to spare and back: Annotate, then Draft again", () => {
-    expect(walk([{ kind: "schematic" }, { kind: "spare" }, { kind: "schematic" }], "draft")).toEqual(["draft", "annotate", "draft"]);
+  test("schematic to a layout sheet and back: Annotate, then Draft again", () => {
+    expect(walk([{ kind: "schematic" }, { kind: "layout" }, { kind: "schematic" }], "draft")).toEqual(["draft", "annotate", "draft"]);
   });
   test("schematic to schematic leaves Annotate alone", () => {
     expect(walk([{ kind: "schematic", pick: "annotate" }, { kind: "schematic" }], "draft")).toEqual(["annotate", "annotate"]);
   });
   test("coming back to a kind returns to the workbench last used on it", () => {
-    expect(walk([{ kind: "schematic", pick: "annotate" }, { kind: "ga" }, { kind: "schematic" }], "draft")).toEqual(["annotate", "ga", "annotate"]);
+    expect(walk([{ kind: "schematic", pick: "annotate" }, { kind: "surface" }, { kind: "schematic" }], "draft")).toEqual(["annotate", "ga", "annotate"]);
   });
-  test("schematic to GA and back: Layout, then Draft", () => {
-    expect(walk([{ kind: "schematic" }, { kind: "ga" }, { kind: "schematic" }], "draft")).toEqual(["draft", "ga", "draft"]);
+  test("schematic to the panel and back: Panel, then Draft", () => {
+    expect(walk([{ kind: "schematic" }, { kind: "surface" }, { kind: "schematic" }], "draft")).toEqual(["draft", "ga", "draft"]);
   });
   test("Simulate stays from sheet to sheet, of any kind", () => {
-    expect(walk([{ kind: "schematic" }, { kind: "schematic" }, { kind: "ga" }], "simulate")).toEqual(["simulate", "simulate", "simulate"]);
+    expect(walk([{ kind: "schematic" }, { kind: "schematic" }, { kind: "surface" }], "simulate")).toEqual(["simulate", "simulate", "simulate"]);
   });
   test("a sheet's kind", () => {
-    expect(sheetKind({ ga: {} })).toBe("ga");
-    expect(sheetKind({ spare: true })).toBe("spare");
+    expect(sheetKind({ ga: {} })).toBe("layout");
+    expect(sheetKind({ ga: {}, surface: true })).toBe("surface");
     expect(sheetKind({})).toBe("schematic");
   });
 });

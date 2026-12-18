@@ -65,7 +65,7 @@
     <button class:active={tab === "points"} onclick={() => (tab = "points")} title="Design's points, by system, with their channel and how they're wired">Points ({points.length})</button>
     <button class:active={tab === "io"} onclick={() => (tab = "io")} title="Every controller's points: the job's points list">IO points ({io.length})</button>
     <button class:active={tab === "plant"} onclick={() => (tab = "plant")} title="Plant's points and what they're wired to">Plant points ({plantPts.length})</button>
-    <button class:active={tab === "bom"} onclick={() => (tab = "bom")} title="From the GA sheets and the device table">Bill of materials ({bom.length})</button>
+    <button class:active={tab === "bom"} onclick={() => (tab = "bom")} title="From the panel and the device table">Bill of materials ({bom.length})</button>
     <button class:active={tab === "cut"} onclick={() => (tab = "cut")} title="DIN rail, trunking and earth bars cut to length, by section and length, each piece numbered as the layouts show it">Cut list ({cut.rows.reduce((a, r) => a + r.count, 0)})</button>
     <button class:active={tab === "network"} onclick={() => (tab = "network")} title="Every device on each network, with its address">Network ({netSched.rows.length})</button>
     <button class:active={tab === "tests"} onclick={() => (tab = "tests")} title="The inspection and test of the built panel: sheets to print and fill in by hand">Test sheets</button>
@@ -103,7 +103,7 @@
         onclick={() =>
           download(
             `${base} bill of materials.csv`,
-            toCsv(bom, [["sheet", "GA sheet"], ["item", "Item"], ["maker", "Maker"], ["part", "Part number"], ["quantity", "Quantity"], ["unit", "Unit"], ["tags", "Tags"]]),
+            toCsv(bom, [["sheet", "Surface"], ["item", "Item"], ["maker", "Maker"], ["part", "Part number"], ["quantity", "Quantity"], ["unit", "Unit"], ["tags", "Tags"]]),
           )}>Download CSV</button
       >
     {:else}
@@ -233,12 +233,12 @@
     </table>
   {:else if tab === "bom"}
     <table>
-      <thead><tr><th>GA sheet</th><th>Item</th><th>Maker</th><th>Part number</th><th>Qty</th><th>Unit</th><th>Tags</th></tr></thead>
+      <thead><tr><th>Surface</th><th>Item</th><th>Maker</th><th>Part number</th><th>Qty</th><th>Unit</th><th>Tags</th></tr></thead>
       <tbody>
         {#each bom as r, i (i)}
           <tr><td>{r.sheet}</td><td>{r.item}</td><td>{r.maker}</td><td>{r.part}</td><td>{r.quantity}</td><td>{r.unit}</td><td>{r.tags}</td></tr>
         {:else}
-          <tr><td colspan="7" class="hint">No GA sheets laid out yet.</td></tr>
+          <tr><td colspan="7" class="hint">Nothing laid out on the panel yet.</td></tr>
         {/each}
       </tbody>
     </table>

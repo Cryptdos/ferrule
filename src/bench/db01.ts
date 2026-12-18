@@ -38,7 +38,6 @@ import { arrangeAsNet, ensurePanel,
   addPlant,
   addProjectDevice,
   addSection,
-  addSparePage,
   addSupply,
   conductorsOf,
   connect,
@@ -230,9 +229,9 @@ export function buildDb01(avoid: Avoid | null): Db01 {
   const revSheet = page;
 
   // Sheets 5 to 9: spare, as in the original. The two GA sheets (3 and 4) go in after the schematics are drawn.
-  let spare = addSparePage(p, revSheet.id);
+  let spare = addLayoutSheet(p, "Spare", revSheet.id);
   const firstSpare = spare;
-  for (let i = 0; i < 4; i++) spare = addSparePage(p, spare.id);
+  for (let i = 0; i < 4; i++) spare = addLayoutSheet(p, "Spare", spare.id);
   page = spare;
 
   // ===========================================================================

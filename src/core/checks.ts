@@ -173,7 +173,7 @@ export function checkProject(project: Project): Finding[] {
 }
 
 /** Check's groups (v0.8 E212), in the order the Check window shows them: the work is done by kind, not by sheet. */
-export const CHECK_GROUP_NAMES = ["Wiring", "Numbering and tags", "Supplies and loads", "Devices", "Plant and controller", "Network", "Layout"] as const;
+export const CHECK_GROUP_NAMES = ["Wiring", "Numbering and tags", "Supplies and loads", "Devices", "Plant and controller", "Network", "Panel"] as const;
 export type CheckGroup = (typeof CHECK_GROUP_NAMES)[number];
 
 /**
@@ -187,8 +187,8 @@ export const CHECK_GROUPS: [RegExp, CheckGroup][] = [
   [/network|address|Address|talks |serial port|BACnet|subnet|port takes|port doesn't speak|bus address|devices; .* port/, "Network"],
   // Devices before plant: *Design → Devices* and a device's ways or poles.
   [/no device yet|its device, |uses \d+ poles|has \d+ wires and its device|doesn't say its connection/, "Devices"],
-  // Layout.
-  [/the layout|layout sheet|on the GA|\bGA\b|earth bar|earth connection|detail|frame shows|door|backplate|plate|legend|enclosure|rail \d+: |mm used|runs off the end of the rail|two devices overlap|on trunking|is off the|lies across|terminal strip .* has changed/, "Layout"],
+  // The panel.
+  [/the layout|layout sheet|on the panel|on the GA|\bGA\b|earth bar|earth connection|detail|frame shows|door|backplate|plate|legend|enclosure|rail \d+: |mm used|runs off the end of the rail|two devices overlap|on trunking|is off the|lies across|terminal strip .* has changed/, "Panel"],
   // Supplies and loads.
   [/suppl|nothing supplies it|fed backwards|takes \d|takes .*; it's (fed|driven)|gives .*; its output|is joined to|is fed from .* returns to|on L\d|V and W|loads? .* say what|Mark with name|mark their wires|same tag|test feed|the feed .* has no rail|neutral|isn't wired to a supply|live conductor/, "Supplies and loads"],
   // Plant and controller.
@@ -378,7 +378,7 @@ function checkAll(project: Project): Finding[] {
   out.push(...terminalNumberChecks(project), ...hiddenNumberChecks(project), ...supplyTagChecks(project), ...supplyJoinChecks(project), ...portChecks(project));
   // Detail sheets (design-v0.3 §6): a detail is shown in a frame; a frame shows a detail that's still there.
   for (const d of allDetails(project))
-    if (!frameOf(project, d.it.id)) out.push({ level: "warning", message: `${sheetName(d.page)}: detail ${d.it.letter ?? "?"} isn't shown on a detail sheet (Place detail…)`, pageId: d.page.id, ids: [d.it.id] });
+    if (!frameOf(project, d.it.id)) out.push({ level: "warning", message: `${sheetName(d.page)}: detail ${d.it.letter ?? "?"} isn't shown on a layout sheet (Place detail…)`, pageId: d.page.id, ids: [d.it.id] });
   for (const f of allFrames(project))
     if (!detailOf(project, f.it)) out.push({ level: "warning", message: `${sheetName(f.page)}: a frame shows a detail that has been deleted`, pageId: f.page.id, ids: [f.it.id] });
   out.push(...pointChecks(project));
@@ -442,7 +442,7 @@ function checkAll(project: Project): Finding[] {
     if (left.length) {
       // Counted part by part (a strip's terminals each), as the bill of materials would (v0.4.x step 12).
       const n = left.reduce((a, c) => a + (c.refs.length || c.modules?.length || 1), 0);
-      out.push({ level: "info", message: `${n} schematic part${n === 1 ? " isn't" : "s aren't"} on a layout sheet, so ${n === 1 ? "isn't" : "aren't"} on the bill of materials (see the Layout workbench)`, ids: [] });
+      out.push({ level: "info", message: `${n} schematic part${n === 1 ? " isn't" : "s aren't"} on the panel, so ${n === 1 ? "isn't" : "aren't"} on the bill of materials (Place parts… in Panel)`, ids: [] });
     }
     // A placed strip whose terminals changed since its GA was last open (note 45).
     for (const c of changedGaStrips(project)) {
@@ -1704,7 +1704,7 @@ export function designChecks(project: Project, opts: { oneHop?: boolean } = {}):
   out.push(...screenChecks(project));
   // Equipment drawn below the panel boundary is field plant: it should be in the table (principle 1).
   for (const pg of project.pages) {
-    if (pg.ga || pg.spare) continue;
+    if (pg.ga) continue;
     for (const el of pg.elements) {
       if (el.zone !== "external" || NOT_EQUIPMENT.has(el.symbol) || benchOf(el) !== "draft") continue;
       out.push({ level: "info", message: `${sheetName(pg)}: ${elementName(project, el)} is drawn in the field but isn't plant in Design's table`, pageId: pg.id, ids: [el.id] });

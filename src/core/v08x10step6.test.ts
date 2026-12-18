@@ -73,9 +73,8 @@ describe("E237: a picked part is taken out on release, and only if it wasn't dra
     expect(canvas).toContain("if (selected.has(id)) drop = id;");
     expect(canvas).not.toContain("editor.selection = selected.has(id) ? editor.selection.filter((s) => s !== id) : [...editor.selection, id];");
   });
-  test("on a layout, and through a frame, the same", () => {
+  test("on a layout the same (through a frame went with v0.9 E119)", () => {
     expect(canvas).toContain('gesture = { kind: "gadrag", ids: [...editor.selection], start: mm, delta: [0, 0], drop: hit.id };');
-    expect(canvas).toContain("through: ht.v, drop: ht.it.id };");
   });
   test("on release: taken out only where nothing moved", () => {
     const up = canvas.slice(canvas.indexOf("function onPointerUp"));

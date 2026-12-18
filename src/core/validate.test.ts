@@ -21,7 +21,7 @@ describe("parseProject", () => {
   test("rejects non-projects, other formats, and unknown symbols", () => {
     expect(() => parseProject({})).toThrow(ProjectFormatError);
     // No backwards compatibility (v0.5 A30): any other format is refused, naming the Ferrule it needs when the file says.
-    expect(() => parseProject({ format: "ferrule", version: 99, id: "x" })).toThrow("Not opened. This file is from a newer Ferrule.");
+    expect(() => parseProject({ format: "ferrule", version: 9999, id: "x" })).toThrow("Not opened. This file is from a newer Ferrule.");
     expect(() => parseProject({ format: "ferrule", version: FORMAT_VERSION - 1, id: "x" })).toThrow(
       "Not opened. This file is from an older Ferrule and can't be opened in this one.",
     );
