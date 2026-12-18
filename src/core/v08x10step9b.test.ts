@@ -10,7 +10,7 @@ describe("E266: a list and a page", () => {
     expect(win).toContain('{ v: "unused", label: "Not used" }');
     expect(win.match(/\{ v: "unset", label: "Something not set" \}/g)?.length).toBe(2);
     expect(win).toContain('<option value="used">Most used</option>');
-    expect(win).toContain('"Open all" : "Collapse all"');
+    expect(win).toContain('"Expand all" : "Collapse all"');
   });
   test("each line says what its kind says and how many use it", () => {
     // Its chips since v0.8 E290; through the list it shares with Place parts since E315.

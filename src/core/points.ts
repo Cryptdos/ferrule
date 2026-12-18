@@ -364,6 +364,20 @@ export function pointName(project: Project, item: PlantItem, point: IoPoint, vie
 }
 
 /**
+ * What a controller's channel is for (v0.9 E139): the plant's point on it as it's named anywhere, *Supply fan Run
+ * (P18-33)*, else the channel's own label; empty where it has neither, and for a plant's point, which says itself.
+ */
+export function channelSaid(project: Project, item: PlantItem, point: IoPoint): string {
+  if (!item.module) return "";
+  for (const p of project.plant) {
+    if (p.module) continue;
+    const on = p.points?.find((q) => q.channel?.module === item.id && q.channel.point === point.name);
+    if (on) return pointName(project, p, on);
+  }
+  return point.label ?? "";
+}
+
+/**
  * A part as it's named wherever it's picked or named (v0.6 E15): its label,
  * then its tag in brackets, *Fan Run (K2-25)*; with no label, its tag. A
  * contact shares its coil's tag, and its label.

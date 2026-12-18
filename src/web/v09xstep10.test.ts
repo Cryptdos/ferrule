@@ -14,8 +14,10 @@ describe("v0.9 E42: Design's bar, its buttons in their usual place", () => {
     expect(order.every((i) => i > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
-  test("Place as sheet and Export PDF are enabled where the view has something to place: Network's diagram", () => {
-    expect(designBar).toContain('{@const canPlace = editor.designView === "network" && !!editor.project.networks?.length}');
+  test("Place as sheet and Export PDF show on Network alone (v0.9 E138), enabled where it has a network to draw", () => {
+    const net = designBar.indexOf('{#if editor.designView === "network"}');
+    expect(net).toBeGreaterThan(-1);
+    for (const b of ["{@const canPlace = !!editor.project.networks?.length}", ">Place as sheet</button>", ">Export PDF</button>"]) expect(designBar.indexOf(b)).toBeGreaterThan(net);
     expect(bar).not.toContain("{#snippet networkPageActions()}");
   });
 });

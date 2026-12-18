@@ -189,13 +189,12 @@ export class Editor {
   /** Systems folded in Design's table (by name; "" is the unnamed group). Not saved. */
   designFolded: string[] = $state([]);
   /** The plant or module the Terminals window shows (A67). */
-  terminalsOf: string | null = $state(null);
+  terminalsAsk = $state("");
   /** Edits refused so far (v0.8 E32): a field whose change is refused goes back (`refused.ts`). Not state: nothing draws from it. */
   refusals = 0;
   /** Open the Terminals window on a plant item or module (A67). */
   openTerminals(id: string): void {
-    this.terminalsOf = id;
-    this.open.terminals = true;
+    this.terminalsAsk = id;
   }
   /**
    * A strip being split (v0.9 E79): after which terminal, and from Layout where on the layout. Its window is the

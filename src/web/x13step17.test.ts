@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 const src = (f: string) => readFileSync(new URL(`./components/${f}`, import.meta.url), "utf8");
 const markup = (s: string) => s.slice(s.indexOf("</script>"), s.indexOf("<style>"));
 const page = src("PlantPage.svelte");
+const foot = src("TermFoot.svelte");
 const ctrl = src("ControllerView.svelte");
 const props = src("DesignProps.svelte");
 const rules = readFileSync(new URL("../../docs/rules.md", import.meta.url), "utf8");
@@ -12,24 +13,24 @@ const rules = readFileSync(new URL("../../docs/rules.md", import.meta.url), "utf
 describe("E320: a plant's terminals fold away at the foot of its page", () => {
   test("one line at the foot, after the scrolled page: Terminals, how many, as its device's or not, each id a chip", () => {
     const m = markup(page);
-    expect(m.indexOf('<div class="tfoot"')).toBeGreaterThan(m.indexOf('<div class="scroll">'));
-    expect(m).toContain('<span class="tk">Terminals</span>');
-    expect(m).toContain('<span class="chip">{t}</span>');
+    // Its line and table are `TermFoot`, a module's too, since v0.9 E136.
+    expect(m.indexOf("<TermFoot ")).toBeGreaterThan(m.indexOf('<div class="scroll">'));
+    expect(foot).toContain('<span class="tk">Terminals</span>');
+    expect(foot).toContain('<span class="chip">{t}</span>');
     expect(page).toContain(`" · the same as its device's"`);
     expect(page).toContain(`" · not as its device's"`);
     // No table always open under the points any more.
     expect(m).not.toContain('<div class="terms">');
   });
   test("a click opens the table upward, over the points, and folds it again; it starts folded", () => {
-    const m = markup(page);
-    expect(m).toContain("onclick={() => (termsHand = { id: plant.id, open: !termsOpen })}");
-    expect(m).toContain('{#if termsOpen}\n        <div class="tpanel" role="region" aria-label="Terminals"><TerminalsBody {editor} id={plant.id} /></div>');
-    expect(page).toMatch(/\.tpanel \{[^}]*position: absolute;[^}]*bottom: 100%;/);
+    expect(markup(page)).toContain("onclick={() => foot?.toggle()}");
+    expect(foot).toContain('{#if shown}\n    <div class="tpanel" role="region" aria-label="Terminals"><TerminalsBody {editor} id={item.id} /></div>');
+    expect(foot).toMatch(/\.tpanel \{[^}]*position: absolute;[^}]*bottom: 100%;/);
   });
   test("it opens by itself where its terminals differ from its device's, or a point has none", () => {
     expect(page).toContain("const termsAuto = $derived(differs || pointBare);");
     expect(page).toContain("(plant.points ?? []).some((q) => q.form !== \"none\" && !q.pins.length)");
-    expect(page).toContain("termsHand?.id === plant.id ? termsHand.open : termsAuto");
+    expect(foot).toContain("hand?.id === item.id ? hand.open : auto");
   });
   test("the settings as steps since v0.8 E348 (E320's one row of boxes before); Power's points only with Power from the panel", () => {
     const setup = src("PlantSetUp.svelte");

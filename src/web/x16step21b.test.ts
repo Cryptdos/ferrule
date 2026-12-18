@@ -47,8 +47,8 @@ describe("E348: each view a list, a page and its fly-out", () => {
     expect(m).toContain('<div class="urow" class:some={left.length > 0}');
     expect(m).toContain('<span class="dim fill">{fill(m)}</span>');
     // The rail stays on top of the page; the picked module's channels a table under its head.
-    expect(m.indexOf('<div class="rail"')).toBeLessThan(m.indexOf('<div class="phead">'));
-    expect(m.indexOf('<div class="phead">')).toBeLessThan(m.indexOf('<table class="chans">'));
+    expect(m.indexOf('<div class="rail"')).toBeLessThan(m.indexOf('<div class="phead {ioKind(m)}">'));
+    expect(m.indexOf('<div class="phead {ioKind(m)}">')).toBeLessThan(m.indexOf('<table class="chans">'));
     for (const h of ["<th>Channel</th>", "<th>Type</th>", "<th>Point</th>", "<th>Output</th>", "<th>Max</th>"]) expect(m).toContain(h);
     // An output set on the channel against its module's: amber.
     expect(m).toContain('<span class="pill" class:amber={odd}>');

@@ -14,6 +14,7 @@
   import { plantLabel, updatePoint } from "../../core/ops";
   import { confirmWiring, wiringOf } from "../../core/wiring";
   import type { Editor } from "../editor.svelte";
+  import { pointSteps } from "../pointstatus";
   import Conditions from "./Conditions.svelte";
   import FollowDelay from "./FollowDelay.svelte";
   import PointTerminals from "./PointTerminals.svelte";
@@ -96,7 +97,7 @@
   const simPoint = (patch: Parameters<typeof updatePoint>[3]) => editor.apply((p) => updatePoint(p, plant.id, point.name, patch));
 
   const groupLabel = (g?: string) => FORM_GROUPS.find((x) => x.value === g)?.label;
-  const steps: StepDef[] = $derived([
+  const drawn: StepDef[] = $derived([
     { key: "group", label: "Group", hint: "From the plant, To the plant, Power, Other", answer: groupLabel(group) },
     { key: "form", label: "Form", hint: group ? `only ${groupLabel(group)?.toLowerCase()}'s` : "its group first", answer: point.form !== "none" ? formOf(point.form)?.label : undefined },
     // A step left with one choice is set and skipped, folded to show what was set (v0.9 E61).
@@ -112,6 +113,11 @@
     ...(point.form !== "none" ? [{ key: "terms", label: "Terminals", hint: "each terminal's role", answer: point.pins.length && point.roles && point.pins.every((x) => point.roles?.[x]) ? point.pins.map((x) => point.roles![x]).join(" · ") : undefined, flag: flagFor(/role|terminal/i) }] : []),
     ...(isOutputForm(point.form) ? [{ key: "sim", label: "In Simulate", hint: "clicked, or follows", answer: point.follows?.length ? "Follows" : "Clicked" }] : []),
   ]);
+  /** What's still to set is counted in one place (v0.9 E130, `pointSteps()`), with its row's mark and its tab's. */
+  const steps: StepDef[] = $derived.by(() => {
+    const set = new Map(pointSteps(editor.project, plant, point).map((s) => [s.key, s.set]));
+    return drawn.map((s) => (set.has(s.key) ? { ...s, todo: !set.get(s.key) } : { ...s, optional: true }));
+  });
   /** Check's findings by the step they're about (v0.8 E346). */
   function flagFor(re: RegExp) {
     const f = editor.findings.find((x) => x.level !== "info" && x.design?.plant === plant.id && x.design.point === point.name && re.test(x.message));

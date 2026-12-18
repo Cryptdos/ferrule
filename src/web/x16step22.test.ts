@@ -13,20 +13,20 @@ describe("E346: the steps still to set", () => {
   const sf = p.plant.find((x) => x.tag === "AHU-01-SF")!;
   test("a point set up has none left; a new one has its Group and Form", () => {
     const speed = sf.points!.find((q) => q.name === "Speed")!;
-    expect(stepsLeft(sf, speed)).toEqual({ left: 0, of: 6 });
+    expect(stepsLeft(p, sf, speed)).toEqual({ left: 0, of: 6, names: [] });
     const pt = addDesignPoint(p, sf.id);
-    expect(stepsLeft(sf, pt)).toEqual({ left: 2, of: 2 });
+    expect(stepsLeft(p, sf, pt)).toEqual({ left: 2, of: 2, names: ["Group", "Form"] });
   });
   test("an analogue output's Signal and Sensor, and its Channel, count till they're set", () => {
     const pt = addDesignPoint(p, sf.id);
     updateDesignPoint(p, sf.id, pt.name, { form: "analogue-out" });
     const q = sf.points!.find((x) => x.name === pt.name)!;
-    const s = stepsLeft(sf, q);
+    const s = stepsLeft(p, sf, q);
     // Group, Form, Signal, Sensor, Goes to, Channel, Terminals, In Simulate: Signal, Sensor, Channel and Terminals still to set.
     expect(s.of).toBe(8);
     expect(s.left).toBe(4);
     updateDesignPoint(p, sf.id, pt.name, { goesTo: "panel" });
-    expect(stepsLeft(sf, sf.points!.find((x) => x.name === pt.name)!).of).toBe(7);
+    expect(stepsLeft(p, sf, sf.points!.find((x) => x.name === pt.name)!).of).toBe(7);
   });
 });
 
@@ -72,7 +72,7 @@ describe("E346: the fly-out and the row", () => {
   });
   test("three tabs at its head, each with its dot; three buttons on its row, the open one outlined", () => {
     const f = src("PointFly.svelte");
-    for (const t of [">Set up{#if steps.left}", ">Expectations {@render dotOf(exp)}", ">Interlocks {@render dotOf(il)}"]) expect(f).toContain(t);
+    for (const t of [">Set up{#if mark}", ">Expectations {@render dotOf(exp)}", ">Interlocks {@render dotOf(il)}"]) expect(f).toContain(t);
     const table = src("DesignTable.svelte");
     expect(table).toContain('class:open={pointPicked && editor.pointTab === "setup"}');
     expect(table).toContain('class:open={pointPicked && editor.pointTab === "expectations"}');

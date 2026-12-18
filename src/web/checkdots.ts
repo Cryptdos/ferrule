@@ -12,8 +12,8 @@ export type Flag = "error" | "warning";
 const worse = (a: Flag | undefined, b: Flag): Flag => (a === "error" || b === "error" ? "error" : "warning");
 
 /** Each flagged plant item's (and module's) worst, and how many findings flag it, by its id. */
-export function plantFlags(project: Project, findings: Finding[]): Map<string, { level: Flag; n: number }> {
-  const out = new Map<string, { level: Flag; n: number }>();
+export function plantFlags(project: Project, findings: Finding[]): Map<string, { level: Flag; n: number; said: string }> {
+  const out = new Map<string, { level: Flag; n: number; said: string }>();
   const viewOwner = new Map<string, string>();
   for (const it of project.plant) for (const v of viewsOf(project, it.id)) viewOwner.set(v.el.id, it.id);
   for (const f of findings) {
@@ -26,7 +26,7 @@ export function plantFlags(project: Project, findings: Finding[]): Map<string, {
     for (const id of f.ids ?? []) if (viewOwner.has(id)) ids.add(viewOwner.get(id)!);
     for (const id of ids) {
       const was = out.get(id);
-      out.set(id, { level: worse(was?.level, f.level), n: (was?.n ?? 0) + 1 });
+      out.set(id, { level: worse(was?.level, f.level), n: (was?.n ?? 0) + 1, said: [was?.said, f.message].filter(Boolean).join("\n") });
     }
   }
   return out;
@@ -75,19 +75,29 @@ export function setUpFlag(findings: Finding[], plant: string, point: string): { 
   return { level: fs.some((f) => f.level === "error") ? "error" : "warning", said: fs.map((f) => f.message).join("\n") };
 }
 
+/** A mark on a row, a card or a button: what's in it, its colour, and what its hover says. */
+export type Mark = { text: string; level: Flag; said: string };
+
+/** *2 still to set: Signal, Channel* (v0.9 E130). */
+export const leftSaid = (names: string[]): string => `${names.length} still to set: ${names.join(", ")}`;
+
 /**
- * A point's *Set up* button's one mark (v0.9 E68, in place of E63's flag beside the count): the steps left to set, in
- * Check's colour where Check flags the point (red for an error, amber otherwise); a *!* where it flags the point and
- * nothing's left to set; none where there's neither. `said` is what its hover says, both where there are both.
+ * The one mark wherever one sits (v0.9 E68, and by E131 on the lists' rows and the module cards too): the steps left to
+ * set come first and show as their count, in Check's colour where Check flags the thing (red for an error, amber
+ * otherwise); a *!* where a finding is all that's left; none where there's neither. `said` lists each step left and
+ * each finding.
  */
-export function setUpMark(left: number, flag?: { level: Flag; said: string }): { text: string; level: Flag; said: string } | undefined {
+export function markOf(left: number, lines: string[], flag?: { level: Flag; said: string }): Mark | undefined {
   if (!left && !flag) return undefined;
   return {
     text: left ? String(left) : "!",
     level: flag?.level ?? "warning",
-    said: [left ? `${left} still to set` : "", flag ? `Check: ${flag.said}` : ""].filter(Boolean).join("\n"),
+    said: [...lines, ...(flag ? flag.said.split("\n").map((x) => `Check: ${x}`) : [])].join("\n"),
   };
 }
+
+/** A point's *Set up* button's mark (v0.9 E68): `names` the steps left, `flag` Check's on the point. */
+export const setUpMark = (names: string[], flag?: { level: Flag; said: string }): Mark | undefined => markOf(names.length, names.length ? [leftSaid(names)] : [], flag);
 
 /**
  * A finding's words cut to a row's room (v0.9 E63): its reason, after the point's own name (the words after the first

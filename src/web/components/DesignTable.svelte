@@ -123,12 +123,12 @@
                     <!-- Its three buttons (v0.8 E346): each opens its fly-out on its section, the open one outlined; a dot each. -->
                     <td class="acts" class:ptpick={pointPicked}>
                       {#if pt}
-                        {@const left = stepsLeft(p, pt).left}
+                        {@const left = stepsLeft(editor.project, p, pt)}
                         {@const sf = setUpFlag(editor.findings, p.id, pt.name)}
-                        {@const mk = setUpMark(left, sf)}
+                        {@const mk = setUpMark(left.names, sf)}
                         {@const ed = expectationDot(editor.project, p, pt, editor.findings)}
                         {@const id = interlockDot(editor.project, p, pt, editor.findings)}
-                        <button class="ib" class:open={pointPicked && editor.pointTab === "setup"} title="Set up{left ? `: ${left} still to set` : ""}{sf ? `\nCheck: ${sf.said}` : ""}" onclick={(e) => (e.stopPropagation(), (editor.pointTab = "setup"), (editor.designPick = { plant: [p.id], point: pt.name }))}><Icon name="setup" size={14} />{#if mk}<span class="d {mk.level}">{mk.text}</span>{/if}</button>
+                        <button class="ib" class:open={pointPicked && editor.pointTab === "setup"} title="Set up{mk ? `\n${mk.said}` : ""}" onclick={(e) => (e.stopPropagation(), (editor.pointTab = "setup"), (editor.designPick = { plant: [p.id], point: pt.name }))}><Icon name="setup" size={14} />{#if mk}<span class="d {mk.level}">{mk.text}</span>{/if}</button>
                         <button class="ib" class:open={pointPicked && editor.pointTab === "expectations"} title="Expectations: {ed.said}" onclick={(e) => (e.stopPropagation(), (editor.pointTab = "expectations"), (editor.designPick = { plant: [p.id], point: pt.name }))}><Icon name="expectations" size={14} />{#if ed.n}<span class="d {ed.level}">{ed.n}</span>{/if}</button>
                         {#if interlocksApply(pt)}
                           <button class="ib" class:open={pointPicked && editor.pointTab === "interlocks"} title="Interlocks: {id.said}" onclick={(e) => (e.stopPropagation(), (editor.pointTab = "interlocks"), (editor.designPick = { plant: [p.id], point: pt.name }))}><Icon name="interlock" size={14} />{#if id.n}<span class="d {id.level}">{id.n}</span>{/if}</button>

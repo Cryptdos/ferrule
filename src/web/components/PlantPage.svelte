@@ -16,7 +16,7 @@
   import PlantSetUp from "./PlantSetUp.svelte";
   import PointFly from "./PointFly.svelte";
   import DesignTable from "./DesignTable.svelte";
-  import TerminalsBody from "./TerminalsBody.svelte";
+  import TermFoot from "./TermFoot.svelte";
   import Flyout from "./Flyout.svelte";
   import Icon from "./Icon.svelte";
   import { dismiss } from "../dismiss";
@@ -72,9 +72,8 @@
   const differs = $derived(!!plant && !!dev?.terminals?.length && plantDiffersFromDevice(plant, dev));
   const pointBare = $derived(!!plant && (plant.points ?? []).some((q) => q.form !== "none" && !q.pins.length));
   const termsAuto = $derived(differs || pointBare);
-  /** Opened or folded by hand, for the plant it was done on; another plant picked goes back to what it says itself. */
-  let termsHand = $state<{ id: string; open: boolean } | null>(null);
-  const termsOpen = $derived(!!plant && (termsHand?.id === plant.id ? termsHand.open : termsAuto));
+  let foot: TermFoot | undefined = $state();
+  let termsOpen = $state(false);
   const termsSaid = $derived(
     plant ? `${plant.terminals.length}${dev?.terminals?.length ? (differs ? " · not as its device's" : " · the same as its device's") : ""}${pointBare ? " · a point has none" : ""}` : "",
   );
@@ -120,7 +119,7 @@
         </div>
         <span class="grow"></span>
         <button class="icon" class:active={setUp} onclick={() => ((setUpFor = setUp ? "" : plant.id), point && (editor.designPick = { plant: [plant.id] }))} title="Set up: its description, device, tag, system and the rest"><Icon name="setup" /></button>
-        <button class="icon" class:active={termsOpen} onclick={() => (termsHand = { id: plant.id, open: !termsOpen })} title="Terminals: open its table at the page's foot"><Icon name="terminals" /></button>
+        <button class="icon" class:active={termsOpen} onclick={() => foot?.toggle()} title="Terminals: open its table at the page's foot"><Icon name="terminals" /></button>
         <span class="menu" use:dismiss={{ isOpen: () => menu, close: () => (menu = false) }}>
           <button class="icon" aria-label="More" title="Duplicate, save as a template, delete" onclick={() => (menu = !menu)}><Icon name="more" /></button>
           {#if menu}
@@ -173,22 +172,9 @@
     {/if}
   </div>
   {#if plant}
-    <!-- Its terminals, folded at the page's foot (v0.8 E320): one line, each id a chip; a click opens the table upward,
-         over the points, and folds it again. Edited in the table, never a pop-up (E277). -->
-    <div class="tfoot" class:open={termsOpen}>
-      {#if termsOpen}
-        <div class="tpanel" role="region" aria-label="Terminals"><TerminalsBody {editor} id={plant.id} /></div>
-      {/if}
-      <button class="tline" class:warn={differs || pointBare} aria-expanded={termsOpen} onclick={() => (termsHand = { id: plant.id, open: !termsOpen })} title={termsOpen ? "Fold its terminals away" : "Open its terminals, over the points"}>
-        <span class="caret">{termsOpen ? "▾" : "▸"}</span>
-        <span class="tk">Terminals</span>
-        <span class="n">{termsSaid}</span>
-        {#if termFlag}<span class="tdot {termFlag.level}" title={termFlag.text}></span>{/if}
-        {#if !termsOpen}
-          <span class="chips">{#each plant.terminals.slice(0, 24) as t (t)}<span class="chip">{t}</span>{/each}{#if plant.terminals.length > 24}<span class="more">+{plant.terminals.length - 24}</span>{/if}</span>
-        {/if}
-      </button>
-    </div>
+    <!-- Its terminals, folded at the page's foot (v0.8 E320): a click opens the table upward, over the points. Edited
+         in the table, never a pop-up (E277). One piece of code with a module's (R8, v0.9 E136). -->
+    <TermFoot bind:this={foot} bind:open={termsOpen} {editor} item={plant} auto={termsAuto} said={termsSaid} warn={differs || pointBare} flag={termFlag} />
   {/if}
 </div>
   {#if saving && many.length}
@@ -212,18 +198,6 @@
 </div>
 
 <style>
-  .tdot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    flex: none;
-  }
-  .tdot.error {
-    background: var(--error);
-  }
-  .tdot.warning {
-    background: var(--warn);
-  }
   .nd {
     color: var(--warn);
   }
@@ -383,73 +357,6 @@
     min-height: 160px;
     display: flex;
     flex-direction: column;
-  }
-  /* Its terminals at the foot (v0.8 E320): one line; open, the table rises over the points from it. */
-  .tfoot {
-    position: relative;
-    border-top: 1px solid var(--line);
-    background: var(--panel);
-  }
-  .tpanel {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 100%;
-    max-height: min(60vh, 520px);
-    overflow: auto;
-    padding: 8px 12px;
-    background: var(--panel);
-    border-top: 2px solid var(--accent);
-    box-shadow: 0 -6px 16px var(--shadow);
-    z-index: 4;
-  }
-  .tline {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    padding: 6px 12px;
-    border: none;
-    border-radius: 0;
-    background: none;
-    color: var(--text-2);
-    cursor: pointer;
-    text-align: left;
-    overflow: hidden;
-    white-space: nowrap;
-  }
-  .tline .tk {
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-  .tline .n {
-    font-size: 12px;
-    color: var(--text-3);
-  }
-  .tline.warn .n {
-    color: var(--warn);
-  }
-  .caret {
-    font-size: 10px;
-    width: 10px;
-  }
-  .chips {
-    display: flex;
-    gap: 4px;
-    overflow: hidden;
-  }
-  .chip {
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    padding: 0 7px;
-    font-size: 12px;
-    color: var(--text);
-  }
-  .more {
-    font-size: 12px;
-    color: var(--text-3);
   }
   .hint {
     font-size: 12px;

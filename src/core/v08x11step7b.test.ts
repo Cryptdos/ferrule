@@ -16,7 +16,7 @@ describe("E292: Controller has no Properties column; its layout stays", () => {
   });
   test("a picked module's settings: its Set up fly-out (v0.8 E348); the controller's or a slot's, a card on the page", () => {
     const m = markup(view);
-    expect(m.indexOf('<div class="rail"')).toBeLessThan(m.indexOf('<div class="phead">'));
+    expect(m.indexOf('<div class="rail"')).toBeLessThan(m.indexOf('<div class="phead '));
     expect(m).toContain('<Flyout title="Set up: {plantLabel(shown)}"');
     expect(m).toContain('<div class="card"><div class="cbody"><ControllerProps {editor} part="strip" /></div></div>');
     const p = markup(props);
@@ -25,7 +25,7 @@ describe("E292: Controller has no Properties column; its layout stays", () => {
     expect(props).toContain('{ key: "device", label: "Device"');
     // A module's moves, Terminals and Delete are in its page's head since v0.9 E48; a slot's and the controller's stay here.
     for (const t of [">← Move</button>", ">Move →</button>", ">Remove slot</button", ">Delete controller</button"]) expect(p).toContain(t);
-    for (const t of [">← Move</button>", ">Move →</button>", "editor.openTerminals(m.id)", ">Delete</button>"]) expect(m).toContain(t);
+    for (const t of [">← Move</button>", ">Move →</button>", "foot?.toggle()", ">Delete</button>"]) expect(m).toContain(t);
   });
   test("a channel or a point: the fly-out (v0.8 E348; E321's panel), Equipment's for a field plant's point", () => {
     const m = markup(view);
