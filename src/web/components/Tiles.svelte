@@ -65,12 +65,11 @@
    * name cut first. Before E59 the name and three buttons shared the bar, and a narrow tile's were cut off, so it
    * couldn't be closed.
    */
-  let menu: { x: number; y: number; w: number; h: number } | null = $state(null);
+  let menu: { x: number; y: number } | null = $state(null);
   let menuEl: HTMLDivElement | undefined = $state();
   function openMenu(e: MouseEvent) {
     const b = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const t = tileEl?.getBoundingClientRect();
-    menu = menu ? null : { x: Math.max(4, b.right - 170), y: b.bottom + 2, w: t?.width ?? 0, h: t?.height ?? 0 };
+    menu = menu ? null : { x: Math.max(4, b.right - 170), y: b.bottom + 2 };
   }
   $effect(() => {
     if (!menu) return;
@@ -90,6 +89,22 @@
   function countSheets(n: TileNode): number {
     return n.kind === "leaf" ? (n.content.type === "sheet" ? 1 : 0) : countSheets(n.a) + countSheets(n.b);
   }
+
+  /** Its buttons on the bar beside its name where both fit (v0.9 E145), in the *···* where they don't. */
+  let barW = $state(0);
+  let nameW = $state(0);
+  let tileH = $state(0);
+  const ICONS = 3 * 24 + 22;
+  const room = $derived(barW > 0 && barW >= nameW + ICONS);
+  const last = $derived(node.kind === "leaf" && node.content.type === "sheet" && sheetCount <= 1);
+  function close() {
+    if (node.kind === "leaf" && !last) editor.closeTile(node.id);
+  }
+  const controls = $derived([
+    { icon: "splitRight", label: "Split right", off: !canSplit(barW), why: "Too narrow to split: a tile is at least 100 px", tip: "The new tile shows the same sheet", run: () => split("row") },
+    { icon: "splitDown", label: "Split down", off: !canSplit(tileH), why: "Too short to split: a tile is at least 100 px", tip: "The new tile shows the same sheet", run: () => split("col") },
+    { icon: "close", label: "Close", off: last, why: "The last sheet tile stays open", tip: "Close this tile (a middle click on its bar does too)", run: close },
+  ] as const);
 
   const name = $derived.by(() => {
     if (node.kind !== "leaf") return "";
@@ -132,7 +147,7 @@
 {:else}
   {@const active = node.content.type === "sheet" && editor.activeTile === node.id}
   {@const isWindow = node.content.type === "window"}
-  <div class="tile" class:active class:outlined={active && sheetCount > 1} data-tile={node.id} bind:this={tileEl}>
+  <div class="tile" class:active class:outlined={active && sheetCount > 1} data-tile={node.id} bind:this={tileEl} bind:clientHeight={tileH}>
     <div
       class="bar"
       class:grab={isWindow}
@@ -140,9 +155,15 @@
       role="toolbar"
       tabindex="-1"
       aria-label="Tile {name}"
+      bind:clientWidth={barW}
+      onmousedown={(e) => e.button === 1 && e.preventDefault()}
+      onauxclick={(e) => {
+        // A middle click on the bar closes the tile (v0.9 E145), as it does a browser's tab.
+        if (e.button === 1) close();
+      }}
       title={isWindow ? "Drag to take this window out of its tile" : undefined}
       onpointerdown={(e) => {
-        if (node.kind !== "leaf") return;
+        if (node.kind !== "leaf" || e.button !== 0) return;
         if (node.content.type === "sheet") editor.activateTile(node.id);
         else if (!(e.target as HTMLElement).closest("button")) {
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -162,15 +183,20 @@
       }}
       onpointerup={() => (pulling = null)}
     >
-      <span class="name" title={name}>{name}</span>
-      <button class="icon more" class:on={!!menu} title="Split or close this tile" aria-haspopup="menu" aria-expanded={!!menu} onclick={openMenu}>···</button>
+      <span class="name" title={name}><span bind:offsetWidth={nameW}>{name}</span></span>
+      {#if room}
+        {#each controls as c (c.label)}
+          <button class="icon" aria-label={c.label} disabled={c.off} title="{c.label}: {c.off ? c.why : c.tip}" onclick={c.run}><Icon name={c.icon} size={14} /></button>
+        {/each}
+      {:else}
+        <button class="icon more" class:on={!!menu} title="Split or close this tile" aria-haspopup="menu" aria-expanded={!!menu} onclick={openMenu}>···</button>
+      {/if}
     </div>
-    {#if menu}
-      {@const last = node.content.type === "sheet" && sheetCount <= 1}
+    {#if menu && !room}
       <div class="tilemenu" role="menu" use:portal bind:this={menuEl} style:left="{menu.x}px" style:top="{menu.y}px">
-        <button role="menuitem" disabled={!canSplit(menu.w)} title={canSplit(menu.w) ? "The new tile shows the same sheet" : "Too narrow to split: a tile is at least 100 px"} onclick={() => ((menu = null), split("row"))}><Icon name="splitRight" size={16} /> Split right</button>
-        <button role="menuitem" disabled={!canSplit(menu.h)} title={canSplit(menu.h) ? "The new tile shows the same sheet" : "Too short to split: a tile is at least 100 px"} onclick={() => ((menu = null), split("col"))}><Icon name="splitDown" size={16} /> Split down</button>
-        <button role="menuitem" disabled={last} title={last ? "The last sheet tile stays open" : "Close this tile"} onclick={() => node.kind === "leaf" && ((menu = null), editor.closeTile(node.id))}><Icon name="close" size={16} /> Close</button>
+        {#each controls as c (c.label)}
+          <button role="menuitem" disabled={c.off} title={c.off ? c.why : c.tip} onclick={() => ((menu = null), c.run())}><Icon name={c.icon} size={16} /> {c.label}</button>
+        {/each}
       </div>
     {/if}
     <div class="body">

@@ -921,15 +921,15 @@
 
 #### The interface
 
-- [ ] **E145. A tile's controls on its bar where there's room; a middle click closes it.** *Tweak. Tiles (`Tiles.svelte`, v0.9 E59).* *Ruled on E59's call:* where a tile has room for its title and its buttons, show them as before; collapse to *···* only where there isn't. A middle click on a tile's bar closes it.
+- [x] **E145. A tile's controls on its bar where there's room; a middle click closes it.** *Built: PR 506.* *Tweak. Tiles (`Tiles.svelte`, v0.9 E59).* *Ruled on E59's call:* where a tile has room for its title and its buttons, show them as before; collapse to *···* only where there isn't. A middle click on a tile's bar closes it.
 
-- [ ] **E146. A window stops at the screen's edge, and is no smaller than 500 × 300.** *Fix. `Modal.svelte` (v0.9 E71).* *On E71:* dragged by an edge or corner, a window doesn't stop at the screen's edge as it should. *Ruled on E71's call:* its smallest size is 500 × 300 px.
+- [x] **E146. A window stops at the screen's edge, and is no smaller than 500 × 300.** *Built: PR 506.* *Fix. `Modal.svelte` (v0.9 E71).* *On E71:* dragged by an edge or corner, a window doesn't stop at the screen's edge as it should. *Ruled on E71's call:* its smallest size is 500 × 300 px.
 
-- [ ] **E147. The Supplies window's *Name* column.** *Fix. The Supplies window.* *Your remark:* the *Name* column is missing (`width: 5.5em`); it looks to want the equivalent of the tag column's class and style.
+- [x] **E147. The Supplies window's *Name* column.** *Built: PR 506.* *Fix. The Supplies window.* *Your remark:* the *Name* column is missing (`width: 5.5em`); it looks to want the equivalent of the tag column's class and style.
 
 - [ ] **E148. The network diagram's export border like the others.** *Fix. The network diagram's PDF.* *Your picture:* it uses the schematic's border (with its grid numbers); it takes the build pack's, as the other exports do.
 
-- [ ] **E149. The interface's font chosen in Settings.** *Feature. Settings; the interface's styles.* *Your remark:* a monitor with poor font smoothing makes lots of text hard to read; trying another font helped. A *Font* list in Settings of a few faces chosen for readability on screen, the current one first; prints are unchanged.
+- [x] **E149. The interface's font chosen in Settings.** *Built: PR 506.* *Feature. Settings; the interface's styles.* *Your remark:* a monitor with poor font smoothing makes lots of text hard to read; trying another font helped. A *Font* list in Settings of a few faces chosen for readability on screen, the current one first; prints are unchanged.
 
 - [ ] **E150. Internal walls, and the top and bottom, as surfaces.** *Feature, ruled 17 Dec 2026. The panel's surfaces (`panelview.ts`, `ga.ts`), with E85 and E90.* *Your remarks:* as E85 has it, a panel has its back, left, right, door and the door's back, shown with borders where they're split across the panel. But panels can have an internal wall, say between door C1 and door C2, so any arrangement of internal walls as installed needs supporting, and with it the top and the bottom. An internal wall between two columns (or rows) of compartments is a surface with two faces, each laid out like a side wall (rail, trunking, parts, its fixings in the pack); the top and the bottom are surfaces (gland plates, cut-outs, entries). On the net, the top above the backplate and the bottom below it, each wall's faces beside the right side. **Ruled 17 Dec 2026:** the external surfaces always exist (E85); internal walls only where they're set in E90's editor. The top and bottom take cut-outs and drill holes for the build, and parts too (a UPS module standing on the bottom). Mock-up: *PanelViews* (dashed amber).
 

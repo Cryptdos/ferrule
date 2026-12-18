@@ -44,6 +44,7 @@
   import { docking, isDockable } from "../docking.svelte";
   import { targetAt } from "../tiles";
   import { keepPlace, placeOf } from "../places";
+  import { EDGES, type Edge, sizedBy } from "../sizing";
 
   /**
    * A floating window (design-v0.2 §10): a title bar with minimise and close,
@@ -103,10 +104,6 @@
   function save() {
     keepPlace(KEY, { ...(pos ?? {}), min, ...(size ?? {}) });
   }
-  /** The least a window is sized to (v0.9 E71): the narrowest one opened before, and its bar with a few rows. */
-  const LEAST = { w: 380, h: 160 };
-  type Edge = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
-  const EDGES: Edge[] = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];
   let sizing: { edge: Edge; cx: number; cy: number; x: number; y: number; w: number; h: number } | null = null;
   /** A press on an edge or a corner (v0.9 E71): the window follows the pointer on that side, within the screen. */
   function sizeDown(e: PointerEvent, edge: Edge) {
@@ -121,21 +118,9 @@
   function sizeMove(e: PointerEvent) {
     const s = sizing;
     if (!s) return;
-    const dx = e.clientX - s.cx;
-    const dy = e.clientY - s.cy;
-    let { x, y, w, h } = s;
-    if (s.edge.includes("e")) w = Math.min(window.innerWidth - x, Math.max(LEAST.w, s.w + dx));
-    if (s.edge.includes("s")) h = Math.min(window.innerHeight - y, Math.max(LEAST.h, s.h + dy));
-    if (s.edge.includes("w")) {
-      x = Math.max(0, Math.min(s.x + s.w - LEAST.w, s.x + dx));
-      w = s.x + s.w - x;
-    }
-    if (s.edge.includes("n")) {
-      y = Math.max(0, Math.min(s.y + s.h - LEAST.h, s.y + dy));
-      h = s.y + s.h - y;
-    }
-    pos = { x, y };
-    size = { w: Math.round(w), h: Math.round(h) };
+    const r = sizedBy(s.edge, s, e.clientX - s.cx, e.clientY - s.cy, { w: window.innerWidth, h: window.innerHeight });
+    pos = { x: r.x, y: r.y };
+    size = { w: r.w, h: r.h };
   }
   function sizeUp() {
     if (!sizing) return;

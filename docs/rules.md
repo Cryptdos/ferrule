@@ -16,7 +16,8 @@ What Ferrule is and does, and what it doesn't: the rules every build is made to.
 - **R1. Functionality first.** The interface can be plain; it must be readable and quick. Effort goes where it saves drafting time, not into decoration.
 - **R2. Beautiful drawings without fuss.** A clean relay-logic layout: rails across the top and bottom, coils in a row, contacts above them, terminals on a rail, field plant below.
 - **R3. Generate, don't type.** Tags, wire and terminal numbers, cross-references and labels come from the data. A copied tag that doesn't match should be impossible.
-- **R4. Keep it small.** No font pickers, no styling options. If it doesn't make drawings faster or more correct, it waits.
+- ~~**R4. Keep it small.** No font pickers, no styling options. If it doesn't make drawings faster or more correct, it waits.~~ *Reworded in part by v0.9 E149, 17 Dec 2026: the interface's font can be picked, for a screen that's hard to read.*
+- **R4. Keep it small.** No font pickers on a drawing, no styling options. If it doesn't make drawings faster or more correct, or the interface readable, it waits. The interface's own *Font* (Settings, v0.9 E149) is the one exception: a drawing and its print have one font.
 - **R5. Simple, consistent parts; no Swiss-army-knife features.**
 
 ## B. Where things live
