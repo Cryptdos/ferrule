@@ -22,11 +22,11 @@ export function startPlacing(editor: Editor, item: PlantItem): boolean {
   }
   const shows = !item.module && viewsOf(editor.project, item.id).length && free.length === 1 ? free[0] : undefined;
   if (editor.mode !== "draft") editor.mode = "draft";
-  if (editor.page.ga || editor.page.spare) {
+  if (editor.page.ga) {
     // The nearest schematic sheet: the first one after this, else before.
     const pages = editor.project.pages;
     const i = editor.pageIndex;
-    const next = [...pages.slice(i + 1), ...pages.slice(0, i).reverse()].find((pg) => !pg.ga && !pg.spare);
+    const next = [...pages.slice(i + 1), ...pages.slice(0, i).reverse()].find((pg) => !pg.ga);
     if (!next) {
       editor.flash("There's no schematic sheet to place it on: add one first");
       return false;
@@ -60,10 +60,10 @@ export function startPlacingSets(editor: Editor, groupId: string): boolean {
     return false;
   }
   if (editor.mode !== "draft") editor.mode = "draft";
-  if (editor.page.ga || editor.page.spare) {
+  if (editor.page.ga) {
     const pages = editor.project.pages;
     const i = editor.pageIndex;
-    const next = [...pages.slice(i + 1), ...pages.slice(0, i).reverse()].find((pg) => !pg.ga && !pg.spare);
+    const next = [...pages.slice(i + 1), ...pages.slice(0, i).reverse()].find((pg) => !pg.ga);
     if (!next) {
       editor.flash("There's no schematic sheet to place it on: add one first");
       return false;

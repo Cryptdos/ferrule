@@ -38,7 +38,7 @@ describe("CP-01 example", () => {
   });
 
   test("the original's 36 sheets in its order: its label sheet is the door's label plates, a spare sheet the network diagram; the meters' bus after the controller's modules (v0.8 E336, E344)", () => {
-    expect(sheetsOf(p).map((pg) => (pg.spare && !pg.elements.length ? "(spare)" : resolveFields(pg.title, p)))).toEqual([
+    expect(sheetsOf(p).map((pg) => (pg.ga && !pg.elements.length && !pg.gaItems?.length ? "(spare)" : resolveFields(pg.title, p)))).toEqual([
       "Cover sheet",
       "Revisions and symbols",
       "General arrangement: door",

@@ -7,7 +7,7 @@
  * the data, long runs shortened with a count.
  */
 import { newId, type NetPortKind, type Network, type Page, type PlantItem, type Project, plantLabel } from "./model";
-import { OpError, addElement, addPage, ethernetGroups, getPlant, portGroups } from "./ops";
+import { OpError, addElement, addLayoutSheet, ethernetGroups, getPlant, portGroups } from "./ops";
 import type { NetworkData, NetworkRun } from "./networkdraw";
 import { addressText, settingsText, type DeviceComms } from "./addresses";
 import { controllerTag } from "./modules";
@@ -506,8 +506,7 @@ export function placeNetworkSheets(project: Project): Page[] {
   const n = networkParts(project);
   const out: Page[] = [];
   for (let part = 1; part <= n; part++) {
-    const page = addPage(project, n > 1 ? `Network diagram ${part} of ${n}` : "Network diagram");
-    page.spare = true;
+    const page = addLayoutSheet(project, n > 1 ? `Network diagram ${part} of ${n}` : "Network diagram");
     addElement(project, page.id, "netmap", [2, 3], { params: { width: 146, ...(part > 1 ? { part } : {}) } });
     out.push(page);
   }

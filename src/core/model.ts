@@ -100,8 +100,9 @@ export const FORMAT = "ferrule";
  * 97: v0.9.x4 step 11 (v0.9 E85, E150), the panel's enclosure held once (`panel`), its top, its bottom and its internal
  *     walls' faces as surfaces, a backplate's compartment by where it is (`at`, in place of the door it's `behind`).
  * 98: v0.9.x4 step 12 (v0.9 E90), a modular door's doors each where it is (`doors`, in place of `columns`).
+ * 99: v0.9.x4 step 13 (v0.9 E119), no spare sheets (`spare`): a sheet of annotations, views and details is a Layout sheet.
  */
-export const FORMAT_VERSION = 98;
+export const FORMAT_VERSION = 99;
 
 export type ParamValue = string | number | boolean;
 
@@ -267,8 +268,6 @@ export interface Page {
   /** A general arrangement sheet: the panel laid out at true scale (no schematic on it). */
   ga?: GaSettings;
   gaItems?: GaItem[];
-  /** A spare sheet: kept for spacing and organisation, only annotations on it (no drafting). */
-  spare?: boolean;
   /**
    * A panel's surface (v0.9 E1): a backplate, a door or a door's inside, laid out apart from the sheets. Listed under
    * *Panel*, named by its title, never numbered, counted or printed; shown on a sheet only as a view placed on a

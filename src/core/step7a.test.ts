@@ -46,19 +46,20 @@ describe("GA sheets", () => {
     expect(scaleText(12)).toBe("1:12");
   });
 
-  test("sheet type: an empty sheet becomes a GA and back; a used one doesn't (12)", () => {
+  test("sheet type: a sheet with nothing drawn becomes a layout sheet and back; a drawn one doesn't (12)", () => {
     const p = newProject("t");
     const pg = addPage(p, "Two");
-    setPageType(p, pg.id, "ga");
+    setPageType(p, pg.id, "layout");
     // A layout sheet (v0.9 E1): a backplate is a surface of the panel, made apart from the sheets.
     expect(pg.ga?.view).toBe("detail");
-    setPageType(p, pg.id, "spare");
-    expect(pg.ga).toBeUndefined();
-    expect(pg.spare).toBe(true);
     setPageType(p, pg.id, "schematic");
-    expect(pg.spare).toBeUndefined();
+    expect(pg.ga).toBeUndefined();
+    // Its annotations stay (v0.9 E119); what's drawn doesn't go on one.
+    addElement(p, pg.id, "text", [10, 10]);
+    setPageType(p, pg.id, "layout");
+    expect(pg.elements.length).toBe(1);
     addElement(p, p.pages[0]!.id, "coil", [20, 20]);
-    expect(() => setPageType(p, p.pages[0]!.id, "ga")).toThrow();
+    expect(() => setPageType(p, p.pages[0]!.id, "layout")).toThrow();
   });
 
   test("a GA note from a test build becomes a Text annotation (46)", () => {

@@ -60,7 +60,7 @@ describe("v0.9 E1 (step 1a): a panel's surfaces apart from its sheets", () => {
 
   test("a sheet made a layout is a layout sheet, not a backplate", () => {
     const p = bare();
-    setPageType(p, p.pages[0]!.id, "ga");
+    setPageType(p, p.pages[0]!.id, "layout");
     expect(p.pages[0]!.ga?.view).toBe("detail");
     expect(isSurface(p.pages[0]!)).toBe(false);
   });
@@ -110,8 +110,8 @@ describe("v0.9 E1 (step 1a): a panel's surfaces apart from its sheets", () => {
   }, 120_000);
 
   test("SOURCE: the browser's two groups, no surface to add, a surface with no border or title block", () => {
-    // The Panel group went with v0.9 E15: the browser's Panel button opens the panel's canvas.
-    expect(src("components/Browser.svelte")).toContain("onclick={() => editor.openPanel()}");
+    // The Panel group went with v0.9 E15, and the browser's Panel button with v0.9 E119: the panel is a workbench.
+    expect(src("components/Browser.svelte")).not.toContain("openPanel");
     expect(src("components/SheetTree.svelte")).toContain(">Layout sheet</button>");
     // *Surface…* went with v0.9 E85: the panel's surfaces are always there.
     expect(src("components/SheetTree.svelte")).not.toContain("Surface…");

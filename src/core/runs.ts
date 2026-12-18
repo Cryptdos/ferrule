@@ -563,6 +563,6 @@ export function placeSetBlock(project: Project, pageId: string, groupId: string,
   const where = blockSheets(project, groupId);
   if (where.length) throw new OpError(`Its block is drawn already, on sheet ${where[0]}`);
   const page = project.pages.find((p) => p.id === pageId);
-  if (!page || page.ga || page.spare) throw new OpError("Networked Devices go on a schematic sheet");
+  if (!page || page.ga) throw new OpError("Networked Devices go on a schematic sheet");
   return addElement(project, pageId, "run", at, { params: blockParams(project, groupId) });
 }

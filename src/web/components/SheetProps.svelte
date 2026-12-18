@@ -22,23 +22,22 @@
       onchange={(v) => editor.apply((p) => renamePage(p, editor.pageId, v))}
     />
   </label>
-  <!-- Sheet type (note 12): an empty sheet can become a GA. -->
+  <!-- Sheet type (note 12, v0.9 E119): a sheet with nothing drawn on it can become a layout sheet. -->
   <label>
     Sheet type
     <select
-      value={page.ga ? "ga" : page.spare ? "spare" : "schematic"}
+      value={page.ga ? "layout" : "schematic"}
       onchange={(e) => {
-        const type = e.currentTarget.value as "schematic" | "spare" | "ga";
-        if (!editor.apply((p) => setPageType(p, editor.pageId, type))) e.currentTarget.value = page.ga ? "ga" : page.spare ? "spare" : "schematic";
-        else if (type === "ga") editor.mode = "ga";
+        const type = e.currentTarget.value as "schematic" | "layout";
+        if (!editor.apply((p) => setPageType(p, editor.pageId, type))) e.currentTarget.value = page.ga ? "layout" : "schematic";
+        else editor.mode = type === "layout" ? "annotate" : "draft";
       }}
     >
       <option value="schematic">Schematic</option>
-      <option value="spare">Spare (annotations only)</option>
-      <option value="ga">GA (general arrangement)</option>
+      <option value="layout">Layout (annotations, views and details)</option>
     </select>
   </label>
-  {#if !page.spare && !page.ga}
+  {#if !page.ga}
     <label class="check">
       <input
         type="checkbox"

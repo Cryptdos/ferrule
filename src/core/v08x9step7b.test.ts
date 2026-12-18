@@ -48,8 +48,8 @@ describe("E225: through a detail's frame, as on its own sheet", () => {
     const under = canvas.slice(canvas.indexOf("{#snippet under()}"), canvas.indexOf("{#snippet over()}"));
     expect(under).not.toContain("throughRect(v, gaPreview");
   });
-  test("Shift and drag boxes what a frame shows", () => {
-    expect(canvas).toContain('if (ht && held(e, "layout-box"))');
-    expect(canvas).toContain("const tv = page.ga?.view === \"detail\" ? throughAt(g.start) : null;");
+  test("what a frame shows is the panel's, worked in Panel alone (v0.9 E119): in a frame, its dimensions are picked", () => {
+    expect(canvas).toContain('return (page.gaItems ?? []).filter((i) => i.kind === "dim" && i.frame === v.frame.id);');
+    expect(canvas).not.toContain("throughCorner");
   });
 });

@@ -129,10 +129,9 @@
 
 <div class="props">
   {#if !page.ga}
-    <h3>Layout workbench</h3>
-    <p class="hint">Pick a GA sheet from the list, or add one on the left.</p>
+    <h3>Panel</h3>
   {:else if one}
-    {#if ip.id !== page.id}<p class="hint">On {where(ip)}, seen through a frame: changes are made there.</p>{/if}
+    {#if ip.id !== page.id}<p class="hint">On {where(ip)}: changes are made there.</p>{/if}
     <h3>{one.kind === "rail" ? `DIN rail ${railNumber(ip, one)}` : one.kind === "trunking" ? "Trunking" : one.kind === "earthbar" ? "Earth bar" : one.kind === "label" ? "Label plate" : one.kind === "dim" ? "Dimension" : one.kind === "detail" ? `Detail ${one.letter ?? ""}` : one.kind === "frame" ? (one.surface ? "View" : "Detail frame") : one.part === "handle" ? "Door handle" : stripName ? `Terminal strip ${stripName}` : "Device"}</h3>
     {#if one.kind === "detail"}
       {@const f = frameOf(editor.project, one.id)}
@@ -156,7 +155,7 @@
             {#each viewScales(s) as n (n)}<option value={String(1 / n)}>{scaleText(n)}{n === s.ga?.scale ? " (its own)" : ""}</option>{/each}
           </select>
         </label>
-        <label class="check"><input type="checkbox" checked={!one.plain} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { plain: !e.currentTarget.checked }))} /> Show dimensions and notes</label>
+        <label class="tick"><input type="checkbox" checked={!one.plain} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { plain: !e.currentTarget.checked }))} /> Show dimensions and notes</label>
         <button class="link-btn" onclick={() => editor.setPage(s.id)}>Go to {s.title} →</button>
       {/if}
     {:else if one.kind === "frame"}
@@ -308,7 +307,7 @@
           <p class="hint">Its handle is freed: {one.part === "handle" ? "its body" : "it"} moves alone{other ? ` (on ${other.page.surface ? other.page.title : `sheet ${other.page.number}`})` : ""}.</p>
           <button disabled={!parts.body} onclick={() => first && editor.apply((p) => setHandleFree(p, first.id, false))} title="Bring the handle back in front of the body">Line up again</button>
         {:else if !other}
-          <p class="hint">{one.part === "handle" ? "Its body isn't" : "Its handle isn't"} on a GA yet: Place parts… offers it, and it lines up.</p>
+          <p class="hint">{one.part === "handle" ? "Its body isn't" : "Its handle isn't"} on the panel yet: Place parts… offers it, and it lines up.</p>
         {:else}
           <p class="hint">{one.part === "handle" ? "Its body" : "Its handle"} is on {where(other.page)}, with no backplate behind the door between them: each is placed and moved alone.</p>
         {/if}
@@ -658,10 +657,10 @@
     </div>
     {#if page.surface}
       <!-- On the panel's canvas (v0.9 E12): locked, it isn't moved by accident; its parts are still edited. -->
-      <label class="check"><input type="checkbox" checked={!!page.locked} onchange={(e) => editor.apply((p) => lockSurface(p, editor.pageId, e.currentTarget.checked))} /> Locked in place</label>
+      <label class="tick"><input type="checkbox" checked={!!page.locked} onchange={(e) => editor.apply((p) => lockSurface(p, editor.pageId, e.currentTarget.checked))} /> Locked in place</label>
     {/if}
     {#if page.ga.view === "detail"}
-      <p class="hint">Frames showing details drawn on other GA sheets, each at its own scale (Place detail…). No enclosure and no scale of its own.</p>
+      <p class="hint">Annotations, and views and details of the panel, each at its own scale.</p>
     {:else}
       <!-- Its size is the panel's (v0.9 E14, E85), set in the Panel window. -->
       {@const size = gaSize(editor.project, page)}

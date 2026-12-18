@@ -11,10 +11,9 @@
   import { hot, startDrag } from "../hotbar.svelte";
 
   /**
-   * Layout workbench, the browser's lower section: the GA tools (DIN rail,
-   * trunking, dimension, label plate). Layout only works on a GA sheet
-   * (v0.5 A35); a new one is added from the sheets' ▾ menu (A33). Parts
-   * from the schematic are placed from *Place parts…*.
+   * The browser's lower section in the Panel workbench (v0.9 E119; Layout before): the panel's tools (DIN rail,
+   * trunking, dimension, label plate), the schematic's parts placed from *Place parts…*. In Annotate on a Layout sheet,
+   * the panel's views and details, and a dimension in one.
    */
   let { editor, onplace }: { editor: Editor; onplace?: () => void } = $props();
 
@@ -22,7 +21,7 @@
   const left = $derived(gaCandidates(editor.project, (el) => displayTag(el, editor.project)).length);
   const unshown = $derived(allDetails(editor.project).filter((d) => !frameOf(editor.project, d.it.id)).length);
 
-  const TOOLS = GA_TOOLS;
+  const TOOLS = $derived(GA_TOOLS.filter((t) => page.surface || sheetTakes(editor.project, page, t.kind)));
   /** The number key that picks each tool (v0.6 E20), shown beside it. */
   const keys = $derived(partKeys("layout", settings.bar));
   const active = $derived(TOOLS.find((t) => t.tool === editor.tool));
@@ -46,14 +45,14 @@
         class="tool"
         class:active={editor.tool === t.tool}
         disabled={!ok}
-        title={ok ? t.how : page.ga?.view === "detail" ? "A detail sheet holds frames: Place detail…" : t.kind === "label" ? "Label plates go on a door front, inside a door or on a backplate" : t.kind === "earthbar" ? "An earth bar goes on the backplate" : t.kind === "dim" ? "" : "Rail and trunking go on the backplate or the door back"}
+        title={ok ? t.how : t.kind === "label" ? "Label plates go on a door front, inside a door or on a backplate" : t.kind === "earthbar" ? "An earth bar goes on the backplate" : t.kind === "dim" ? "" : "Rail and trunking go on the backplate or the door back"}
         draggable="true"
         ondragstart={(e) => startDrag(e, { bench: "layout", key: t.tool, from: "list" })}
         ondragend={() => (hot.drag = null)}
         onclick={() => pickItem(editor, "layout", t.tool, { toggle: true })}
       >
         <Icon name={t.icon} size={16} /> <span>{t.name}</span>
-        {#if keys.includes(t.tool)}<span class="key" title="Press {keys.indexOf(t.tool) + 1} to pick it">{keys.indexOf(t.tool) + 1}</span>{/if}
+        {#if page.surface && keys.includes(t.tool)}<span class="key" title="Press {keys.indexOf(t.tool) + 1} to pick it">{keys.indexOf(t.tool) + 1}</span>{/if}
       </button>
       {#if t.tool === "ga-dim" && editor.tool === "ga-dim"}
         <div class="styles" role="group" aria-label="Dimension style">
@@ -70,8 +69,6 @@
           {v.s.title}{#if v.on.length}&nbsp;· on sheet {v.on.join(", ")}{/if}
           <button class="link-btn" title="A view of the whole of it, at its own scale, on this sheet: drag it where it goes" onclick={() => view(v.s.id)}>Place view</button>
         </p>
-      {:else}
-        <p class="hint">No surfaces yet: add the backplate or a door under Panel.</p>
       {/each}
       <div class="title">Details</div>
       <p class="hint">
@@ -81,7 +78,7 @@
     {:else}
     <div class="title">From the schematic</div>
     <p class="hint">
-      {#if left}{left} part{left === 1 ? "" : "s"} not on a GA yet.{:else}Everything from the schematic is on a GA.{/if}
+      {#if left}{left} part{left === 1 ? "" : "s"} not on the panel yet.{:else}Everything from the schematic is on the panel.{/if}
       <button class="link-btn" onclick={() => onplace?.()}>Place parts…</button>
     </p>
     {/if}

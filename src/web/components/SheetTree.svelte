@@ -1,7 +1,7 @@
 <script lang="ts">
   import { held } from "../keys";
   import { dismiss } from "../dismiss";
-  import { addPage, addSparePage, deletePage, duplicatePage, movePage, setPageType } from "../../core/ops";
+  import { addPage, addLayoutSheet, deletePage, duplicatePage, movePage } from "../../core/ops";
   import { sheetCount } from "../../core/panel";
   import { portal } from "../portal";
   import { columnOf } from "../../core/geometry";
@@ -105,16 +105,12 @@
     editor.goTo(id);
   }
 
-  function add(kind: "sheet" | "spare" | "layout" = "sheet") {
+  function add(kind: "sheet" | "layout" = "sheet") {
     addMenu = false;
     let id = "";
     editor.apply((p) => {
-      if (kind === "spare") id = addSparePage(p, editor.pageId).id;
-      else {
-        id = addPage(p, kind === "layout" ? "Layout" : "", editor.pageId).id;
-        // A layout sheet (v0.9 E1): an ordinary sheet of the set holding views of the panel's surfaces.
-        if (kind === "layout") setPageType(p, id, "ga");
-      }
+      // A layout sheet (v0.9 E119): annotations, and views and details of the panel.
+      id = (kind === "layout" ? addLayoutSheet(p, undefined, editor.pageId) : addPage(p, "", editor.pageId)).id;
     });
     if (id) editor.setPage(id);
   }
@@ -157,8 +153,7 @@
       {#if addMenu}
         <div class="menu" role="menu">
           <button role="menuitem" onclick={() => add()}>Sheet</button>
-          <button role="menuitem" onclick={() => add("spare")} title="For spacing and organisation: annotations only, no drafting">Spare sheet</button>
-          <button role="menuitem" onclick={() => add("layout")} title="A sheet of the set holding views of the panel's surfaces, and details of them">Layout sheet</button>
+          <button role="menuitem" onclick={() => add("layout")} title="For notes, a revision list or a legend, and views and details of the panel: nothing is drafted on it">Layout sheet</button>
         </div>
       {/if}
     </div>
@@ -186,8 +181,8 @@
         >
         <button class="name" onclick={() => editor.setPage(s.page.id)} ondblclick={() => settings(s.page)}>
           {#if !s.page.surface}<span class="num">{s.page.number}</span>{/if}
-          <span class="t" class:spare={s.page.spare}>{s.title}</span>
-          {#if s.page.spare}<span class="badge">spare</span>{:else if s.page.ga && !s.page.surface}<span class="badge">layout</span>{/if}
+          <span class="t">{s.title}</span>
+          {#if s.page.ga && !s.page.surface}<span class="badge">layout</span>{/if}
         </button>
         <button class="icon gear" title={s.page.surface ? "Its settings" : "Sheet settings"} onclick={() => settings(s.page)}><Icon name="gear" size={13} /></button>
       </div>
@@ -330,10 +325,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  .t.spare {
-    color: var(--text-3);
-    font-style: italic;
   }
   .badge {
     font-size: 10px;

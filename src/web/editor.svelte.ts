@@ -437,6 +437,20 @@ export class Editor {
    * The sheet the selected GA items are on: this one, or the sheet a frame
    * on this detail sheet shows, for items picked through it (design-v0.3 §6).
    */
+  /** A Layout sheet open in Annotate (v0.9 E119): views and details of the panel are placed and worked here. */
+  get onLayoutSheet(): boolean {
+    return this.mode === "annotate" && !!this.page.ga && !this.page.surface;
+  }
+
+  /**
+   * Whether what's being worked on is laid out, so it's picked, moved, aligned and deleted as Panel's items are: on the
+   * panel, or on a Layout sheet a view, a detail or a dimension, picked or being placed (v0.9 E119).
+   */
+  get onLayout(): boolean {
+    if (this.mode === "ga") return true;
+    return this.onLayoutSheet && (this.tool === "ga-dim" || !!this.gaPlace || this.selection.some((id) => (this.page.gaItems ?? []).some((i) => i.id === id)));
+  }
+
   get gaSelectionPage() {
     const id = this.selection[0];
     if (!id || (this.page.gaItems ?? []).some((i) => i.id === id)) return this.page;
@@ -576,9 +590,16 @@ export class Editor {
 
   /** The surface last worked on (v0.9 E15): *Panel* opens the canvas on it. */
   lastSurface: string = $state("");
+  /** The sheet open before the panel (v0.9 E119), to go back to; the first where there's none. */
+  private sheetLeft = "";
+  lastSheetId(): string {
+    const sheets = this.project.pages.filter((p) => !p.surface);
+    return (sheets.find((p) => p.id === this.sheetLeft) ?? sheets[0]!).id;
+  }
 
   setPage(id: string): void {
     if (id === this.pageId) return;
+    if (!this.page.surface) this.sheetLeft = this.pageId;
     this.pageId = id;
     if (this.project.pages.find((p) => p.id === id)?.surface) this.lastSurface = id;
     this.selection = [];
@@ -586,14 +607,14 @@ export class Editor {
   }
 
   /**
-   * *Panel* (v0.9 E15): the panel's canvas, on the surface last worked on (else the first backplate, else the first
-   * surface), in Layout unless Simulate or Annotate is open. False with no surface.
+   * The panel's canvas (v0.9 E15), on the surface last worked on (else the first backplate, else the first surface), in
+   * the Panel workbench unless Simulate is open. False with no surface.
    */
   openPanel(): boolean {
     const surfaces = this.project.pages.filter((p) => p.surface);
     const to = surfaces.find((p) => p.id === this.lastSurface) ?? surfaces.find((p) => p.ga?.view === "backplate") ?? surfaces[0];
     if (!to) return false;
-    if (this.mode === "draft" || this.mode === "design") this.mode = "ga";
+    if (this.mode !== "simulate") this.mode = "ga";
     this.setPage(to.id);
     return true;
   }
@@ -726,7 +747,7 @@ export class Editor {
    */
   /**
    * Go to an item on the drawing, in the workbench it belongs to (v0.6 E21):
-   * a GA item in Layout, an annotation in Annotate, a part or wire in Draft.
+   * a part of the panel in Panel, an annotation, a view or a detail in Annotate, a part or wire in Draft.
    * Simulate shows the schematic, so a part or wire gone to from there stays
    * in Simulate, unless `workbench` asks for its own (Check's *Show* does).
    */
@@ -736,7 +757,7 @@ export class Editor {
     );
     if (!page) return;
     const el = page.elements.find((e) => e.id === id);
-    const bench = (page.gaItems ?? []).some((i) => i.id === id) ? "ga" : el && benchOf(el) === "annotate" ? "annotate" : "draft";
+    const bench = (page.gaItems ?? []).some((i) => i.id === id) ? (page.surface ? "ga" : "annotate") : el && benchOf(el) === "annotate" ? "annotate" : "draft";
     if (opts.workbench || this.mode !== "simulate" || bench === "ga") this.mode = bench;
     this.setPage(page.id);
     this.selection = [id];

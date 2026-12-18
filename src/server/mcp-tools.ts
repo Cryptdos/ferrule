@@ -435,13 +435,12 @@ export const TOOLS: Tool[] = [
   {
     name: "add_page",
     description:
-      "Add a sheet (after a given sheet, or at the end). Optionally with a panel boundary at height boundaryY. spare: true makes a spare sheet, for annotations only (notes, revision list, symbol legend).",
-    inputSchema: obj({ project, title: { type: "string" }, after: sheet, boundaryY: { type: "number" }, spare: { type: "boolean" } }, ["project"]),
+      "Add a sheet (after a given sheet, or at the end). Optionally with a panel boundary at height boundaryY. layout: true makes a layout sheet (v0.9 E119), for annotations (notes, a revision list, a symbol legend) and views and details of the panel (place_view).",
+    inputSchema: obj({ project, title: { type: "string" }, after: sheet, boundaryY: { type: "number" }, layout: { type: "boolean" } }, ["project"]),
     run: async (a, ctx) =>
       edit(ctx, str(a, "project"), (p) => {
         const after = a.after !== undefined ? pageByNumber(p, a.after).id : undefined;
-        const page = a.spare === true ? op.addSparePage(p, after) : op.addPage(p, str(a, "title", false), after);
-        if (a.spare === true && typeof a.title === "string" && a.title.trim()) op.renamePage(p, page.id, a.title);
+        const page = a.layout === true ? op.addLayoutSheet(p, str(a, "title", false) || undefined, after) : op.addPage(p, str(a, "title", false), after);
         if (typeof a.boundaryY === "number") op.setBoundary(p, page.id, a.boundaryY);
         return { sheet: page.number };
       }),
@@ -461,7 +460,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "place_view",
-    description: "Place a view of a whole surface (v0.9 E1) on a layout sheet (update_page type ga makes one), its top left at x, y (paper mm from the sheet's layout origin; 0, 0 by default, where a layout sheet drew its layout), at the surface's own scale.",
+    description: "Place a view of a whole surface (v0.9 E1) on a layout sheet (add_page layout: true, or update_page type layout, makes one), its top left at x, y (paper mm from the sheet's layout origin; 0, 0 by default, where a layout sheet drew its layout), at the surface's own scale.",
     inputSchema: obj({ project, sheet, surface: sheet, x: { type: "number" }, y: { type: "number" } }, ["project", "sheet", "surface"]),
     run: async (a, ctx) =>
       edit(ctx, str(a, "project"), (p) => {
@@ -472,9 +471,9 @@ export const TOOLS: Tool[] = [
   {
     name: "update_page",
     description:
-      "Rename a sheet, move it, set/remove its panel boundary (boundaryY: null removes it), mark it spare (annotations only), or set its type (schematic, spare, or ga: an empty sheet becomes a layout sheet, for views of the panel's surfaces: set_panel lists them).",
+      "Rename a sheet, move it, set/remove its panel boundary (boundaryY: null removes it), or set its type: schematic, or layout (v0.9 E119: annotations, and views and details of the panel's surfaces, which set_panel lists; nothing drawn on it).",
     inputSchema: obj(
-      { project, sheet, title: { type: "string" }, moveTo: sheet, boundaryY: { type: ["number", "null"] }, spare: { type: "boolean" }, type: { type: "string", enum: ["schematic", "spare", "ga"] } },
+      { project, sheet, title: { type: "string" }, moveTo: sheet, boundaryY: { type: ["number", "null"] }, type: { type: "string", enum: ["schematic", "layout"] } },
       ["project", "sheet"],
     ),
     run: async (a, ctx) =>
@@ -483,8 +482,7 @@ export const TOOLS: Tool[] = [
         if (typeof a.title === "string") op.renamePage(p, page.id, a.title);
         if ("boundaryY" in a) op.setBoundary(p, page.id, typeof a.boundaryY === "number" ? a.boundaryY : null);
         if (typeof a.moveTo === "number") op.movePage(p, page.id, a.moveTo - 1);
-        if (typeof a.spare === "boolean") op.setPageSpare(p, page.id, a.spare);
-        if (a.type === "schematic" || a.type === "spare" || a.type === "ga") op.setPageType(p, page.id, a.type);
+        if (a.type === "schematic" || a.type === "layout") op.setPageType(p, page.id, a.type);
         return { sheet: page.number, title: page.title, boundaryY: page.boundaryY };
       }),
   },
@@ -860,7 +858,7 @@ export const TOOLS: Tool[] = [
         const c = controllerByRef(p, str(a, "controller"));
         const placed = new Set(p.pages.flatMap((pg) => (pg.gaItems ?? []).map((it) => it.module).filter(Boolean)));
         const ids = modulesOf(p, c).filter((m) => !placed.has(m.id)).map((m) => m.id);
-        if (!ids.length) throw new ArgError("All its modules are on a GA already");
+        if (!ids.length) throw new ArgError("All its modules are on the panel already");
         return placeModulesOnGa(p, page.id, ids, [num(a, "x"), num(a, "y")]).map((it) => ({ id: it.id, module: p.plant.find((x) => x.id === it.module)?.tag, x: it.x, y: it.y, w: it.w, h: it.h }));
       }),
   },

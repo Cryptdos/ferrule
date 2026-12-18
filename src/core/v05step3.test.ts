@@ -14,7 +14,7 @@ describe("v0.5 step 3", () => {
     setGaSettings(p, ga.id, { view: "backplate" });
     addGaItem(p, ga.id, { kind: "rail", x: 50, y: 50, w: 200, h: 35 });
     expect(() => setGaSettings(p, ga.id, { view: "detail" })).toThrow(OpError);
-    expect(() => setGaSettings(p, ga.id, { view: "detail" })).toThrow("Only an empty sheet changes to a detail sheet: delete what's on it first");
+    expect(() => setGaSettings(p, ga.id, { view: "detail" })).toThrow("Only an empty sheet changes to a layout sheet: delete what's on it first");
     expect(ga.ga!.view).toBe("backplate");
   });
 });

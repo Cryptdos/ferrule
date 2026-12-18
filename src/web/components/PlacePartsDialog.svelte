@@ -219,14 +219,14 @@
               </td>
               <td>{r.d.page.number}</td>
               <td>{r.fr ? r.fr.page.number : "Not shown yet"}</td>
-              <td class="num" class:over={!r.fits} title={r.fits ? "Its size on paper at this scale" : "Too big for a detail sheet at this scale"}>{r.w} × {r.h}</td>
+              <td class="num" class:over={!r.fits} title={r.fits ? "Its size on paper at this scale" : "Too big for a layout sheet at this scale"}>{r.w} × {r.h}</td>
               <td><button class="small" class:on={r.turned} onclick={() => turn(r)} title="A quarter turn: its detail drawn on its side, its caption upright">{r.turned ? "Turned" : "Rotate"}</button></td>
               <td class="acts">
                 {#if !r.fr}<button class="small" onclick={() => place(r)}>Place</button>{/if}
                 <button class="small" onclick={() => editor.goTo(r.fr ? r.fr.it.id : r.d.it.id)}>Show</button>
               </td>
             </tr>
-            {#if !r.fits}<tr class="note"><td></td><td colspan="7">Too big for a detail sheet at {zoomText(r.zoom)}: pick a smaller scale, or turn it.</td></tr>{/if}
+            {#if !r.fits}<tr class="note"><td></td><td colspan="7">Too big for a layout sheet at {zoomText(r.zoom)}: pick a smaller scale, or turn it.</td></tr>{/if}
           {:else}
             <tr><td colspan="8" class="hint">No details yet. Draw one with the Detail tool on a backplate or door sheet, or click an item with it.</td></tr>
           {/each}
@@ -234,7 +234,7 @@
       </table>
     </div>
   {:else if !page.ga}
-    <p class="hint">Open a GA sheet to place parts on it.</p>
+    <p class="hint">Open the panel to place parts on it.</p>
   {:else if view === "door-front" && page.ga.of}
     <p class="hint">This sheet shows a door laid out on another sheet: place its devices there.</p>
   {/if}

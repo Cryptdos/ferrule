@@ -8,7 +8,7 @@ import { CHECK_GROUP_NAMES, CHECK_GROUPS, checkProject, findingKey, groupOf } fr
 
 describe("E212: which group each finding is in, set once", () => {
   test("seven groups, in the order the window shows them", () => {
-    expect([...CHECK_GROUP_NAMES]).toEqual(["Wiring", "Numbering and tags", "Supplies and loads", "Devices", "Plant and controller", "Network", "Layout"]);
+    expect([...CHECK_GROUP_NAMES]).toEqual(["Wiring", "Numbering and tags", "Supplies and loads", "Devices", "Plant and controller", "Network", "Panel"]);
   });
   test("every finding on KS-01 and CP-01 is given a group, by the table", () => {
     for (const b of [buildKs01, buildCp01]) {
@@ -26,7 +26,7 @@ describe("E212: which group each finding is in, set once", () => {
     expect(groupOf({ message: "61 of 94 things have no device yet (K1-5…): what they take and draw isn't known, so a supply's load leaves them out (Design → Devices)" })).toBe("Devices");
     expect(groupOf({ message: "Pump Enable (U6-46) goes to a channel and has none" })).toBe("Plant and controller");
     expect(groupOf({ message: "3 devices have no address yet (not on a network with Addresses by others)" })).toBe("Network");
-    expect(groupOf({ message: "Sheet 13, rail 1: 287.5 of 330 mm used (87%), 5 devices" })).toBe("Layout");
+    expect(groupOf({ message: "Sheet 13, rail 1: 287.5 of 330 mm used (87%), 5 devices" })).toBe("Panel");
   });
   test("the table is one list of patterns, each to one of the seven groups", () => {
     for (const [re, g] of CHECK_GROUPS) {

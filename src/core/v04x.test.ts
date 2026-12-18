@@ -104,7 +104,7 @@ describe("step 1: small fixes", () => {
     expect(file.savedBy).toBe(VERSION);
     // Read back, it's ignored.
     expect(() => parseProject(JSON.parse(JSON.stringify(file)))).not.toThrow();
-    const newer = { ...file, version: 99, savedBy: "0.9.1" };
+    const newer = { ...file, version: 9999, savedBy: "0.9.1" };
     expect(() => parseProject(newer)).toThrow("Not opened. This file needs Ferrule 0.9.1 or later. Builds: https://github.com/Cryptdos/ferrule/releases");
     const { savedBy: _, ...old } = newer;
     expect(() => parseProject(old)).toThrow("Not opened. This file is from a newer Ferrule.");
@@ -1073,7 +1073,7 @@ describe("step 12: cores per device, markers, enclosure fit (T18, M10, T20)", ()
     const { project: p } = fresh();
     const msgs = () => checkProject(p).map((f) => f.message);
     expect(msgs().filter((m) => /lies outside|across both leaves/.test(m))).toEqual([]);
-    expect(msgs()).toContain("3 schematic parts aren't on a layout sheet, so aren't on the bill of materials (see the Layout workbench)");
+    expect(msgs()).toContain("3 schematic parts aren't on the panel, so aren't on the bill of materials (Place parts… in Panel)");
     const back = p.pages.find((pg) => pg.ga?.view === "backplate")!;
     const rail = back.gaItems!.find((it) => it.kind === "rail")!;
     rail.w = 760;

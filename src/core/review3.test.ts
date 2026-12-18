@@ -8,12 +8,12 @@ import {
   addGaItem,
   addGaPage,
   addProjectDevice,
-  addSparePage,
+  addLayoutSheet,
   connect,
   removeProjectDevice,
   rotateGaItems,
   setDevices,
-  setPageSpare,
+  setPageType,
   updateGaItem,
   updateProjectDevice,
   useLibraryDevice,
@@ -31,19 +31,20 @@ function project() {
 }
 const texts = (prims: { t: string }[]) => prims.filter((x) => x.t === "text").map((x) => (x as unknown as { text: string }).text);
 
-describe("spare sheets", () => {
+describe("layout sheets (spare sheets before v0.9 E119)", () => {
   test("take annotations only, survive a save, and can't be made from a drafted sheet", () => {
     const { p, pg } = project();
-    const spare = addSparePage(p, pg);
-    expect(spare.spare).toBe(true);
-    expect(spare.title).toBe("Spare");
-    expect(() => addElement(p, spare.id, "coil", [10, 10])).toThrow(/spare sheet/);
+    // A spare sheet is a Layout sheet since v0.9 E119.
+    const spare = addLayoutSheet(p, undefined, pg);
+    expect(spare.title).toBe("Layout");
+    expect(() => addElement(p, spare.id, "coil", [10, 10])).toThrow(/layout sheet/);
     addElement(p, spare.id, "text", [10, 10]);
-    expect(parseProject(JSON.parse(JSON.stringify(p))).pages[1]!.spare).toBe(true);
+    expect(parseProject(JSON.parse(JSON.stringify(p))).pages[1]!.ga?.view).toBe("detail");
     addElement(p, pg, "coil", [10, 10]);
-    expect(() => setPageSpare(p, pg, true)).toThrow(/drawing items/);
-    setPageSpare(p, spare.id, false);
-    expect(spare.spare).toBeUndefined();
+    expect(() => setPageType(p, pg, "layout")).toThrow(/drawing items/);
+    setPageType(p, spare.id, "schematic");
+    expect(spare.ga).toBeUndefined();
+    expect(spare.elements.length).toBe(1);
   });
 });
 

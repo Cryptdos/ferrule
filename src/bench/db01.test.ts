@@ -40,7 +40,7 @@ describe("DB-01 fixture", () => {
   });
 
   test("the original's 14 sheets in its order, five of them spare", () => {
-    expect(sheetsOf(p).map((pg) => (pg.spare && !pg.elements.length ? "(spare)" : resolveFields(pg.title, p)))).toEqual([
+    expect(sheetsOf(p).map((pg) => (pg.ga && !pg.elements.length && !pg.gaItems?.length ? "(spare)" : resolveFields(pg.title, p)))).toEqual([
       "Cover sheet",
       "Revision list",
       "General arrangement: door",

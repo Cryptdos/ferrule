@@ -43,7 +43,6 @@ import { arrangeAsNet, ensurePanel,
   addProjectDevice,
   addRevision,
   addSection,
-  addSparePage,
   addSupply,
   conductorsOf,
   connect,
@@ -559,9 +558,9 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
   void cover;
 
   // Sheets 4, 6 and 7 are spare in the original; the door GA (3) and the backplate GA (5) go in between at the end.
-  const spare4 = addSparePage(p, legendSheet.id);
-  const spare6 = addSparePage(p, spare4.id);
-  addSparePage(p, spare6.id);
+  const spare4 = addLayoutSheet(p, "Spare", legendSheet.id);
+  const spare6 = addLayoutSheet(p, "Spare", spare4.id);
+  addLayoutSheet(p, "Spare", spare6.id);
 
   // ===========================================================================
   // Sheet 8: power. The incoming supply, the laptop socket, the 24 V power supply and its UPS.
@@ -831,7 +830,7 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
 
   // Sheet 21: the network diagram (spare in the original); sheet 22: spare.
   const netSheet = placeNetworkSheet(p);
-  const spare22 = addSparePage(p, unitSheets[3]!.id);
+  const spare22 = addLayoutSheet(p, "Spare", unitSheets[3]!.id);
 
   // ===========================================================================
   // Sheet 23: the controller. Its power supply module, the host's ports, the touchscreen, and

@@ -388,7 +388,7 @@
           {/if}
           {#if dev.kind === "lamp" || dev.kind === "pushbutton" || dev.kind === "selector"}
             <!-- Its door cut-out (v0.8 E297): set, every door device given it takes it; empty, each one's own or 22.3 round. -->
-            <label class="row" title="Set, every door device given this device has this cut-out on the door, in details, the label plates export and Check, read only in Layout. Empty, each one's own stands (22.3 round to start)">Door cut-out
+            <label class="row" title="Set, every door device given this device has this cut-out on the door, in details, the label plates export and Check, read only in Panel. Empty, each one's own stands (22.3 round to start)">Door cut-out
               <input value={dev.cutout ?? ""} placeholder="22.3, or 92 x 92" onchange={(e) => save({ cutout: e.currentTarget.value.trim() || undefined })} />
             </label>
             <!-- Its own legend plate (v0.8 E377): its face is its width and height, its operator at its cut-out's size;

@@ -240,7 +240,7 @@
   function pickBench(mode: Bench) {
     const to = sheetForBench(mode, editor.project.pages, editor.pageId, lastSheet);
     if (to === false) {
-      editor.flash(mode === "ga" ? "There's no layout sheet yet: add one from ▾ beside + in Sheets" : "There's no schematic sheet to draft on");
+      editor.flash("There's no schematic sheet to draft on");
       return;
     }
     if (to) {
@@ -318,7 +318,7 @@
   /** What the alignment tools act on (design-v0.3 §5): this workbench's parts, or the GA's items. */
   const alignable = $derived.by(() => {
     if (editor.mode === "simulate") return [];
-    if (editor.mode === "ga") {
+    if (editor.onLayout) {
       const items = editor.page.gaItems ?? [];
       return editor.selection.filter((id) => items.some((i) => i.id === id && !i.dim));
     }
@@ -341,7 +341,7 @@
     const box = editor.pickedByBox;
     let held = 0;
     editor.apply((p) => {
-      if (editor.mode === "ga") held = alignGaItems(p, editor.pageId, ids, how, box);
+      if (editor.onLayout) held = alignGaItems(p, editor.pageId, ids, how, box);
       else alignElements(p, editor.pageId, ids, how, box);
     });
     if (held) editor.flash(heldLine(held));
@@ -350,7 +350,7 @@
     const ids = [...alignable];
     let held = 0;
     editor.apply((p) => {
-      if (editor.mode === "ga") held = distributeGaItems(p, editor.pageId, ids, how);
+      if (editor.onLayout) held = distributeGaItems(p, editor.pageId, ids, how);
       else distributeElements(p, editor.pageId, ids, how);
     });
     if (held) editor.flash(heldLine(held));
@@ -561,9 +561,9 @@
       }
       return;
     }
-    // GA: move, turn and delete layout items.
-    if (editor.mode === "ga") {
-      // Items picked through a frame on a detail sheet are on the sheet it shows (design-v0.3 §6).
+    // The panel's items, and a Layout sheet's views, details and dimensions (v0.9 E119): moved, turned and deleted.
+    if (editor.onLayout) {
+      // The front's parts picked on the door's inside are on the front (v0.9 E12).
       const gaPage = editor.gaSelectionPage;
       const gaIds = (gaPage.gaItems ?? []).filter((i) => editor.selection.includes(i.id)).map((i) => i.id);
       if (ctrl && e.key.toLowerCase() === "z") {
@@ -760,9 +760,9 @@
         <LabelButton icon="draft" label="Draft" compact={compactBar} keycap={altDown ? "2" : ""} active={editor.mode === "draft"} onclick={() => pickBench("draft")}
           title={worksOn("draft", sheetKind(editor.page)) ? "The electrical drawing: parts, wires, rails, plant (Alt+2)" : "The electrical drawing: goes to the schematic sheet last drafted on (Alt+2)"} />
         <LabelButton icon="annotate" label="Annotate" compact={compactBar} keycap={altDown ? "3" : ""} active={editor.mode === "annotate"} onclick={() => pickBench("annotate")}
-          title="Text, boxes, label plates, sections, revision clouds and pictures (Alt+3)" />
-        <LabelButton icon="ga" label="Layout" compact={compactBar} keycap={altDown ? "4" : ""} active={editor.mode === "ga"} onclick={() => pickBench("ga")}
-          title={editor.page.ga ? "General arrangement: the panel laid out at true scale (Alt+4)" : "General arrangement: goes to the layout sheet last worked on (Alt+4)"} />
+          title="Text, boxes, sections, revision clouds and pictures, and on a layout sheet views and details of the panel (Alt+3)" />
+        <LabelButton icon="ga" label="Panel" compact={compactBar} keycap={altDown ? "4" : ""} active={editor.mode === "ga"} onclick={() => pickBench("ga")}
+          title="The panel laid out at true size: its door, its backplates, its sides, all on one canvas (Alt+4)" />
         <LabelButton icon="simulate" label="Simulate" compact={compactBar} keycap={altDown ? "5" : ""} active={editor.mode === "simulate"} onclick={() => pickBench("simulate")}
           title="Try the logic as drawn (Alt+5)" />
       </div>
@@ -849,6 +849,8 @@
       {#if editor.mode === "simulate"}
         <span class="sep"></span>
         <span class="simnote">Simulating: click switches, buttons and plant outputs on the drawing, or a coil to flag it; double-click to follow a link. Editing is off.</span>
+        <!-- The panel run from any sheet (v0.9 E119: the browser's *Panel* went). -->
+        <LabelButton icon="ga" label="Panel" active={!!editor.page.surface} onclick={() => (editor.page.surface ? editor.setPage(editor.lastSheetId()) : editor.openPanel())} title="Run it on the panel, its door and its backplates live; again, back to the sheet" />
         <LabelButton icon="expectations" label="Expectations…" active={!!open.expectations} onclick={() => toggle("expectations")} title="What the drawing should do: judged live as you operate it" />
         <!-- The Devices window over Simulate (v0.8 E164): one window, as the one in Design is; a draw typed there moves the figures. -->
         <LabelButton icon="devices" label="Devices" active={!!open.devices} onclick={() => toggle("devices")} title="Every device, in one window over Simulate: change a draw and the figures move" />
@@ -870,7 +872,7 @@
         <!-- The Panel window (v0.9 E14): the enclosure, the rules of thumb, the panel data and build notes, in one place. -->
         <LabelButton icon="ga" label="Panel…" active={!!open.panel} onclick={() => toggle("panel")} title="The panel's settings in one place: its enclosure, its rules of thumb, its panel data and build notes" />
         <LabelButton icon="schedules" label="Schedules" active={!!open.schedules} onclick={toggleSchedules} title="Terminal and cable schedules, and the bill of materials" />
-        <LabelButton icon="place" label={editor.page.ga?.view === "detail" ? "Place detail…" : "Place parts…"} active={!!open.place} onclick={() => toggle("place")} title="Parts from the schematic not on a GA yet: pick one, then click on the sheet" />
+        <LabelButton icon="place" label="Place parts…" active={!!open.place} onclick={() => toggle("place")} title="Parts from the schematic not on the panel yet: pick one, then click where it goes" />
         {#if editor.page.surface}
           <!-- The surface's own (v0.9 E97): nothing opened them on the panel's canvas, where a surface has no row in Sheets. -->
           <LabelButton icon="gear" label="Properties" active={gaSelected || editor.sheetSettings} onclick={() => (gaSelected || editor.sheetSettings ? closeProps() : ((editor.sheetSettings = true), editor.propsAsk++))} title="What's picked, or with nothing picked the surface itself: its size, its scale on paper, whether it's locked in place" />
@@ -879,6 +881,11 @@
         <!-- The build pack (v0.8 E383): the panel a stage a page, for the builder. -->
         <LabelButton icon="pdf" label="Export layouts…" active={false} onclick={() => (layoutsAsk = true)} title={exporting ? "Exporting…" : "The panel as an orthographic set apart from the drawing set, split across pages, each at a stated scale; then its panel data and build notes"} />
         <LabelButton icon="pdf" label="Export build pack…" active={false} onclick={() => void exportPdf(false, false, true)} title={exporting ? "Exporting…" : "One PDF that walks the builder through the panel, a stage a page: what's in the box, trunking, rails, what's screwed down, what clips to each rail, the door, the plates"} />
+      {/if}
+      {#if editor.onLayoutSheet}
+        <!-- A Layout sheet (v0.9 E119): its details from here, its views from the browser's *Views*. -->
+        <span class="sep"></span>
+        <LabelButton icon="place" label="Place detail…" active={!!open.place} onclick={() => toggle("place")} title="Details of the panel not shown on a sheet yet: pick one, then click where it goes" />
       {/if}
       {#if editor.mode === "ga" && editor.page.surface}
         <!-- The panel's canvas (v0.9 E12): one action lays the surfaces out round each backplate; after it they move freely. -->
@@ -899,7 +906,7 @@
       <!-- Design has its own Properties beside its table. -->
     {:else if sim}
       <FloatBox title="Simulation" store="sim" width={420}><SimPanel {editor} {sim} onexpectations={() => (open.expectations = true)} /></FloatBox>
-    {:else if editor.mode === "ga"}
+    {:else if editor.mode === "ga" || (editor.onLayoutSheet && gaSelected)}
       {#if gaSelected || editor.sheetSettings}
         <FloatBox title={gaSelected ? "Properties" : editor.page.surface ? "Surface" : "Sheet"} store="props" ask={editor.propsAsk} onclose={closeProps}>
           {#if editor.sheetSettings && !gaSelected}<SheetProps {editor} />{/if}
@@ -1029,7 +1036,7 @@
   <Dockable {name} {tile}>{@render windowBody(name)}</Dockable>
 {/snippet}
 {#each DOCKABLE as name (name)}
-  {#if open[name] && !inTile.has(name) && (name !== "table" || editor.mode === "draft") && (name !== "place" || editor.mode === "ga")}
+  {#if open[name] && !inTile.has(name) && (name !== "table" || editor.mode === "draft") && (name !== "place" || editor.mode === "ga" || editor.onLayoutSheet)}
     <Dockable {name}>{@render windowBody(name)}</Dockable>
   {/if}
 {/each}
