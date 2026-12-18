@@ -57,10 +57,10 @@ describe("v0.9 E164: every label plate, and a part screwed inside the door, has 
     expect(fittedIn(p, onPlate)).toEqual(["The backplate: label plates | Backplate C2"]);
     const stuck = inside.gaItems!.find((it) => it.kind === "label")!;
     expect(fittedIn(p, stuck)).toEqual(["Inside the door: label plates | Door: inside"]);
-    // Stuck down there, so no fixings said; the backplate's are.
+    // Stuck down there; the backplate's are riveted.
     const row = (t: string) => pages.find((q) => q.title === t)!.rows[0]!;
-    expect(row("Inside the door: label plates").note).toBeUndefined();
-    expect(row("The backplate: label plates").note).toContain("2 × push rivet");
+    expect(row("Inside the door: label plates").fixed).toBe("Adhesive: no holes");
+    expect(row("The backplate: label plates").fixed).toBe("2 × push rivet Ø3.2");
   });
   test("a part on no rail inside the door is marked by its corners and screwed down, its figures from the same datum", () => {
     const pc = piecesOf(p).find((x) => x.kind === "inside")!;
@@ -103,9 +103,9 @@ describe("v0.9 E165: as many rivets as holes", () => {
     expect(Math.abs(holes[1]!.x - holes[0]!.x - (plateMade.w - 4 * 3.2))).toBeLessThanOrEqual(1);
     expect(holes[0]!.y).toBe(holes[1]!.y);
     expect(Math.abs((holes[0]!.x + holes[1]!.x) / 2 - (lamp.x + lamp.w / 2))).toBeLessThanOrEqual(1);
-    const row = pages.flatMap((q) => (q.title === "The door: what's fitted" ? q.rows : [])).filter((r) => r.note?.startsWith("its legend plate: "));
+    const row = pages.flatMap((q) => (q.title === "The door: what's fitted" ? q.rows : [])).filter((r) => r.fixed);
     expect(row.length).toBe(1);
-    expect(row[0]!.note).toContain("2 × push rivet");
+    expect(row[0]!.fixed).toBe("Legend plate: 2 × push rivet Ø3.2");
   });
   test("the count is the holes marked for plates, whatever their size", () => {
     const holes = piecesOf(p).flatMap((pc) => marksOf(p, pc)).filter((m) => m.plate);

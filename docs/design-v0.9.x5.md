@@ -129,6 +129,7 @@ The user tests the final build only: **one build, one release**, its steps run s
 - **Found on the way (step 2), not built:** Check takes anything inside the door as mounted on the door, even on a rail there, so a part ticked only for a rail is warned *is on a door, and its device isn't ticked Door* while it sits on one. The pack reads it rightly. Worth an entry.
 - **Step 3, PR 535 (E166).** A part screwed down through its own holes says what with and not how many, as its device doesn't hold its holes. A pan assembly says its four.
 - **Step 3, PR 535 (E167).** The door's inside says *welded stud* as the sides do; it said *stud positions*, with sticking down left to the builder, who can still choose it.
+- **Step 4, PR <n> (E169).** *Fixed by* is on the screwed-down and the rail and trunking steps too, not only the plates', so a count is always in the same place. The rivet's full name is in the inventory alone; the steps say *push rivet Ø3.2*, as the sketch has it. A name too long for its column goes on a second line; it was cut short with *…*.
 
 ## 7. What follows
 

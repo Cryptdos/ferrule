@@ -7,7 +7,7 @@
    * arrow, the way up it's fitted (E378), is drawn here as on screen.
    */
   import type { Project } from "../../core/model";
-  import { buildPack, cellLines, checklistCols, dimLevels, rowLines, PACK_TABLE_HEAD, DIM_GAP, DIM_STEP, type PackDim, type PackItem, type PackMark, type PackPage, type PackTable, type PackRun, type StripStep } from "../../core/buildpack";
+  import { buildPack, cellLines, checklistCols, dimLevels, placeNumbers, rowLines, PACK_NO_R, PACK_TABLE_HEAD, DIM_GAP, DIM_STEP, type PackDim, type PackItem, type PackMark, type PackPage, type PackRow, type PackTable, type PackRun, type StripStep } from "../../core/buildpack";
   import ExportHead from "./ExportHead.svelte";
   import { PLATES_BOTTOM, PLATES_PAGE, PLATES_TOP } from "../../core/platesheet";
 
@@ -26,14 +26,30 @@
     { title: "What", w: 82 },
     { title: "Size, mm", w: 28 },
   ];
-  const boxX = boxCols.reduce<number[]>((a, _c, i) => [...a, i ? a[i - 1]! + boxCols[i - 1]!.w : 0], []);
+  /** With *Fixed by* (v0.9 E169), where the step's things say what holds them: the same width, the names on two lines where they're long. */
+  const FIXED_COLS = [
+    { title: "No.", w: 8 },
+    { title: "What", w: 54 },
+    { title: "Size, mm", w: 21 },
+    { title: "Fixed by", w: 35 },
+  ];
+  const colsOf = (pg: PackPage) => {
+    const cols = pg.rows.some((r) => r.fixed) ? FIXED_COLS : boxCols;
+    return cols.map((c, i) => ({ ...c, x: cols.slice(0, i).reduce((a, q) => a + q.w, 0) }));
+  };
+  /** A row's cells, each on as many lines as it takes: nothing's cut short. */
+  const cellsOf = (pg: PackPage, r: PackRow) => {
+    const cols = colsOf(pg);
+    return [String(r.no), r.what, r.size, r.fixed ?? ""].slice(0, cols.length).map((s, j) => cellLines(s, cols[j]!.w - 1));
+  };
+  const rowTall = (pg: PackPage, r: PackRow) => Math.max(...cellsOf(pg, r).map((c) => c.length)) + (r.note ? 1 : 0);
   /** The drawing's room (v0.9 E22): to the right of the step's box, from the top down to the foot; a margin round it
    *  for dimensions that run out past the plate's edges. */
   const ROOM = { x: BOX.x + BOX.w + 4, r: PLATES_PAGE.w - 10, b: PLATES_BOTTOM, margin: 12 };
   const DIM_T = 2;
   /** A drill page's box, and a cut-out page's (a line a size, v0.9 E163): what its holes are for, every one, on as many lines as that takes. */
   const drillLines = (pg: PackPage) => pg.rows.flatMap((r) => cellLines(r.size, PLATES_PAGE.w - 20 - 52).map((text, i) => ({ text, what: i ? "" : r.what })));
-  const boxLines = (pg: PackPage) => pg.rows.reduce((a, r) => a + (r.note ? 2 : 1), 0);
+  const boxLines = (pg: PackPage) => pg.rows.reduce((a, r) => a + rowTall(pg, r), 0);
   /** A strip's page (v0.9 E73): its left column (the pick list, where it goes), its right (the fitting list), the
    *  strip's picture across the foot, from 162 mm to the content's foot. */
   const STRIP_L = { x: 10, w: 104 };
@@ -100,11 +116,6 @@
         last = label;
         return { ...p, label };
       });
-  }
-  /** Where a thing's number goes: its middle, or between its first two fixings, so it covers none of them (v0.9 E168). */
-  function numberAt(it: PackItem): [number, number] {
-    const [a, b] = it.fixings ?? [];
-    return a && b && it.kind !== "assembly" ? [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] : [it.x + it.w / 2, it.y + it.h / 2];
   }
   const runText = (r: PackRun) => `${r.text}${r.check ? ` (${r.check})` : ""}${r.note ? ` ${r.note}` : ""}`;
   const clip = (s: string, w: number, t = T) => (s.length * t * 0.55 > w - 1 ? s.slice(0, Math.max(1, Math.floor((w - 1) / (t * 0.55)) - 1)) + "…" : s);
@@ -325,11 +336,15 @@
     {:else if f && pg.area}
       <!-- What to take for this step (v0.8 E386): its number, its tag and name, its size or cut length. -->
       <rect class="box" x={BOX.x} y={BOX.y - LINE} width={BOX.w} height={(boxLines(pg) + 1.6) * LINE} />
-      {#each boxCols as col, j (j)}<text class="cell b" x={BOX.x + 1.5 + boxX[j]!} y={BOX.y}>{col.title}</text>{/each}
+      {@const cols = colsOf(pg)}
+      {@const nos = placeNumbers(pg.items, f.k, pg.area, pg.runs ? { left: 0, top: 0, right: 6, bottom: 3 } : undefined)}
+      {#each cols as col, j (j)}<text class="cell b" x={BOX.x + 1.5 + col.x} y={BOX.y}>{col.title}</text>{/each}
       {#each pg.rows as r, i (i)}
-        {@const y = BOX.y + (1 + pg.rows.slice(0, i).reduce((a, q) => a + (q.note ? 2 : 1), 0)) * LINE}
-        {#each [String(r.no), r.what, r.size] as v, j (j)}<text class="cell" class:b={j === 0} x={BOX.x + 1.5 + boxX[j]!} {y}>{clip(v, boxCols[j]!.w)}</text>{/each}
-        {#if r.note}<text class="note" x={BOX.x + 1.5 + boxX[1]!} y={y + LINE}>{r.note}</text>{/if}
+        {@const y = BOX.y + (1 + pg.rows.slice(0, i).reduce((a, q) => a + rowTall(pg, q), 0)) * LINE}
+        {#each cellsOf(pg, r) as lines, j (j)}
+          {#each lines as ln, n (n)}<text class="cell" class:b={j === 0} x={BOX.x + 1.5 + cols[j]!.x} y={y + n * LINE}>{ln}</text>{/each}
+        {/each}
+        {#if r.note}<text class="note" x={BOX.x + 1.5 + cols[1]!.x} y={y + (rowTall(pg, r) - 1) * LINE}>{r.note}</text>{/if}
       {/each}
 
       <!-- The plate or the door as it stands by now. -->
@@ -349,7 +364,7 @@
           {:else if it.kind === "cutout" && it.d}
             <circle class="item" class:heavy={it.heavy} cx={it.x + it.w / 2} cy={it.y + it.h / 2} r={it.d / 2} style:stroke-width={(it.heavy ? 0.35 : 0.15) / f.k} />
           {:else}
-            <rect class="item" class:heavy={it.heavy} class:rail={it.kind === "rail"} class:trunking={it.kind === "trunking"} x={it.x} y={it.y} width={it.w} height={it.h} style:stroke-width={(it.heavy ? 0.35 : 0.15) / f.k} />
+            <rect class="item" class:heavy={it.heavy} class:rail={it.kind === "rail"} class:trunking={it.kind === "trunking"} x={it.x} y={it.y} width={it.w} height={it.h} style:stroke-width={(it.heavy ? 0.35 : 0.15) / f.k} stroke-dasharray={it.stuck ? `${1.6 / f.k} ${1 / f.k}` : undefined} />
           {/if}
           {#if (it.kind === "device" || it.kind === "assembly") && it.heavy}
             <!-- The way up it's fitted (E378). -->
@@ -365,10 +380,24 @@
             <!-- Each fixing where its pilot or its stud is (v0.9 E168). -->
             <circle class="fix" cx={q[0]} cy={q[1]} r={0.6 / f.k} />
           {/each}
-          {#if it.no !== undefined && !it.unset}
-            {@const at = numberAt(it)}
-            <circle class="noc" cx={at[0]} cy={at[1]} r={2.2 / f.k} style:stroke-width={0.2 / f.k} />
-            <text class="no" x={at[0]} y={at[1]} font-size={2.6 / f.k} text-anchor="middle" dominant-baseline="central">{it.no}</text>
+          <!-- A plate's fixing holes (v0.9 E169); a plate with none is dashed, stuck on. -->
+          {#each it.holes ?? [] as q, i (i)}<circle class="item heavy" cx={q[0]} cy={q[1]} r={Math.max(q[2] / 2, 0.5 / f.k)} style:stroke-width={0.2 / f.k} />{/each}
+        {/each}
+        <!-- The numbers over them all, each on its part or clear beside it with an arrow to it (v0.9 E170). -->
+        {#each pg.items as it (it.id)}
+          {@const n = nos.get(it.id)}
+          {#if n}
+            {#if n.arrow}
+              {@const a = n.arrow}
+              {@const l = Math.hypot(a.to[0] - a.from[0], a.to[1] - a.from[1]) || 1}
+              {@const ux = (a.to[0] - a.from[0]) / l}
+              {@const uy = (a.to[1] - a.from[1]) / l}
+              {@const s = 1.2 / f.k}
+              <line class="noline" x1={a.from[0]} y1={a.from[1]} x2={a.to[0] - ux * s} y2={a.to[1] - uy * s} style:stroke-width={0.2 / f.k} />
+              <polygon class="up" points="{a.to[0]},{a.to[1]} {a.to[0] - ux * s - uy * s * 0.4},{a.to[1] - uy * s + ux * s * 0.4} {a.to[0] - ux * s + uy * s * 0.4},{a.to[1] - uy * s - ux * s * 0.4}" />
+            {/if}
+            <circle class="noc" cx={n.at[0]} cy={n.at[1]} r={PACK_NO_R / f.k} style:stroke-width={0.2 / f.k} />
+            <text class="no" x={n.at[0]} y={n.at[1]} font-size={2.6 / f.k} text-anchor="middle" dominant-baseline="central">{it.no}</text>
           {/if}
         {/each}
       </g>
@@ -543,6 +572,9 @@
   }
   .no {
     font-weight: bold;
+  }
+  .noline {
+    stroke: #000;
   }
   .fix {
     fill: #000;
