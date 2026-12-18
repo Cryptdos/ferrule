@@ -2238,6 +2238,10 @@ export function selectorWords(el: Element): string[] {
 export const SELECTOR_ANGLES: Record<number, number[]> = { 2: [-45, 45], 3: [-45, 0, 45], 4: [-67.5, -22.5, 22.5, 67.5] };
 /** A rotary isolator handle's 0 and I (v0.8 E173, E7): 0 straight up, I at 3 o'clock; the defaults (v0.9 E26). */
 export const HANDLE_ANGLES = [0, 90];
+/** A lever's (v0.9 E189): 0 at the top of its plate, I at its left. Its arm points away from each. */
+export const LEVER_ANGLES = [0, -90];
+/** A handle's usual 0 and I, by its device's *Handle*. */
+export const usualHandleAngles = (dev: { handle?: string } | undefined): number[] => (dev?.handle === "lever" ? LEVER_ANGLES : HANDLE_ANGLES);
 /** A position's angle is set in steps of 7.5° (v0.9 E26, ruled 15 Dec 2026), from −180° to +180°, straight up 0. */
 export const ANGLE_STEP = 7.5;
 /** Whether a list of angles is one a device can hold (v0.9 E26): each on a step, −180 to 180. */
@@ -2264,10 +2268,21 @@ export function selectorAngles(project: Project | undefined, el: Element): numbe
   return dev?.angles?.length === n ? dev.angles : (SELECTOR_ANGLES[n] ?? SELECTOR_ANGLES[2]!);
 }
 
-/** A door handle's 0 and I angles (v0.9 E26): its isolator's device's where it holds two, else 0 at 12 and I at 3. */
+/** Where a door handle's 0 and I marks are (v0.9 E26): its isolator's device's where it holds two, else 0 at 12 and I at 3; a lever's I at 9 (v0.9 E189). */
 export function handleAngles(project: Project | undefined, el: Element): [number, number] {
   const dev = project ? elementDevice(project, el) : undefined;
-  return dev?.angles?.length === 2 ? [dev.angles[0]!, dev.angles[1]!] : [HANDLE_ANGLES[0]!, HANDLE_ANGLES[1]!];
+  const [off, on] = dev?.angles?.length === 2 ? dev.angles : usualHandleAngles(dev);
+  return [off!, on!];
+}
+/**
+ * Where a door handle itself points when it's off and when it's on, degrees from straight up: a rotary's grip at its mark;
+ * a lever's arm opposite it (v0.9 E189), so it hangs down when it's off and points right when it's on. The one swing the
+ * drawing, Check, Simulate and the 3D view read.
+ */
+export function handlePoints(project: Project | undefined, el: Element): [number, number] {
+  const [off, on] = handleAngles(project, el);
+  const turn = project && elementDevice(project, el)?.handle === "lever" ? 180 : 0;
+  return [off + turn, on + turn];
 }
 
 /**
@@ -2771,27 +2786,24 @@ export function leverOf(project: Project, it: GaItem): { length: number } | null
   return { length: dev.leverLength ?? Math.max(it.w, it.h) / 2 };
 }
 
-/**
- * Its swing (v0.9 E7), seen from the front: a quarter turn from off (its arm up, at 0) to on (to the right, at I), about
- * its shaft at the handle's centre, out to its length.
- */
-export function leverSwing(it: Pick<GaItem, "x" | "y" | "w" | "h">, length: number): { cx: number; cy: number; r: number } {
-  return { cx: it.x + it.w / 2, cy: it.y + it.h / 2, r: length };
+/** A lever's swing, seen from the front: about its shaft at the handle's centre, out to its length, between where it points off and on. */
+export interface LeverSwing {
+  cx: number;
+  cy: number;
+  r: number;
+  off: number;
+  on: number;
+}
+/** A handle's lever's swing (v0.9 E7, E189), unless its device sets other angles the quarter below and to the right of its shaft; null for a rotary grip. */
+export function leverSwing(project: Project, it: GaItem): LeverSwing | null {
+  const lv = leverOf(project, it);
+  if (!lv) return null;
+  const [off, on] = handlePoints(project, doorDevicePart(project, it)!.el);
+  return { cx: it.x + it.w / 2, cy: it.y + it.h / 2, r: lv.length, off, on };
 }
 
-/** Whether a box meets a lever's swing (v0.9 E7): the quarter disc up and to the right of its shaft. */
-export function swingMeets(s: { cx: number; cy: number; r: number }, b: { x: number; y: number; w: number; h: number }): boolean {
-  const e = 0.01;
-  // The box clipped to the quarter's square, then its nearest point to the shaft within the length.
-  const x0 = Math.max(b.x, s.cx);
-  const x1 = Math.min(b.x + b.w, s.cx + s.r);
-  const y0 = Math.max(b.y, s.cy - s.r);
-  const y1 = Math.min(b.y + b.h, s.cy);
-  if (x1 - x0 <= e || y1 - y0 <= e) return false;
-  const nx = Math.min(Math.max(s.cx, x0), x1);
-  const ny = Math.min(Math.max(s.cy, y0), y1);
-  return Math.hypot(nx - s.cx, ny - s.cy) < s.r - e;
-}
+/** Whether a box meets a lever's swing. */
+export const swingMeets = (s: LeverSwing, b: { x: number; y: number; w: number; h: number }): boolean => sweepMeets(s, s.off, s.on, b);
 
 /**
  * Whether a box meets a sweep (v0.9 E95): the sector out to `r` from its shaft between two angles, degrees from straight
@@ -2861,12 +2873,10 @@ export function nearDoorEdge(project: Project, page: Page, room: number): { it: 
 export function leverFouls(project: Project, page: Page): { it: GaItem; over: GaItem[] }[] {
   const out: { it: GaItem; over: GaItem[] }[] = [];
   for (const it of page.gaItems ?? []) {
-    const lv = leverOf(project, it);
-    if (!lv) continue;
-    const s = leverSwing(it, lv.length);
-    // Between its device's own angles (v0.9 E95): it was the usual quarter whatever they were.
-    const [a0, a1] = handleAngles(project, doorDevicePart(project, it)!.el);
-    const over = (page.gaItems ?? []).filter((o) => o.id !== it.id && (o.kind === "device" || o.kind === "label") && !(o.refs?.[0] && o.refs[0] === it.refs?.[0]) && sweepMeets(s, a0, a1, o));
+    // Between where it points at its device's own angles (v0.9 E95, E189).
+    const s = leverSwing(project, it);
+    if (!s) continue;
+    const over = (page.gaItems ?? []).filter((o) => o.id !== it.id && (o.kind === "device" || o.kind === "label") && !(o.refs?.[0] && o.refs[0] === it.refs?.[0]) && swingMeets(s, o));
     if (over.length) out.push({ it, over });
   }
   return out;

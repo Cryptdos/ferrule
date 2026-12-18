@@ -2148,8 +2148,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   addGaItem(p, doorFront.id, { kind: "device", x: 272, y: 77, w: 96, h: 96, refs: [], module: mtr.id });
   updateProjectDevice(p, fanDev.id, { cutout: "112x112" });
   updateProjectDevice(p, q1.device!, { cutout: "22.5" });
-  // v0.9 E7: DOOR ISOLATOR's handle a lever, 80 mm from its shaft, its swing light from 0 up to I at its right, clear of
-  // the meter beside it; turned to I in Simulate. A lamp moved into its swing: Check's warning, naming both.
+  // v0.9 E7: DOOR ISOLATOR's handle a lever, 80 mm from its shaft: 0 OFF at the top, I ON at its left, the lever down when
+  // it's off and to the right when it's on (v0.9 E189). Two lamps are in its swing: Check's warning, naming them.
   updateProjectDevice(p, q1.device!, { handle: "lever", leverLength: 80 });
   // v0.9 E9: three rules of thumb on the backplate, each an info line. Q14-6 on rail 3 is 22.5 mm from the trunking above
   // it (less than 25); rails 2 and 3 have less than 20% spare; the network switch's device keeps 100 mm clear below it,

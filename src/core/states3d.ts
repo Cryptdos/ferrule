@@ -9,7 +9,7 @@
  * module's channel on.
  */
 import type { Element, PlantItem, Project } from "./model";
-import { deviceById, handleAngles, selectorAngle } from "./ga";
+import { deviceById, handlePoints, selectorAngle } from "./ga";
 import { BLOCK_TURN } from "./partmodels";
 import { modulesOf } from "./modules";
 import type { Block3d } from "./panel3d";
@@ -67,7 +67,7 @@ export function stateReader(project: Project, circuit: Circuit, blocks: readonly
         return (s) => selectorAngle(el, inputValue(circuit, s, el.id), project);
       case "isolator": {
         if (b.kind === "handle") {
-          const [off, i] = handleAngles(project, el);
+          const [off, i] = handlePoints(project, el);
           return (s) => (at(s) ? i : off);
         }
         const contactor = el.params.function === "contactor";

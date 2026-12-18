@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { buildCp01 } from "../bench/cp01";
 import { buildKs01 } from "../bench/ks01";
-import { handleAngles, selectorAngle, selectorAngles } from "./ga";
+import { handlePoints, selectorAngle, selectorAngles } from "./ga";
 import type { Element, Project } from "./model";
 import { panel3d, type Block3d } from "./panel3d";
 import { pointRef } from "./points";
@@ -62,7 +62,7 @@ describe("E154: each part reads the simulation as the sheets do", () => {
     expect(handles.length).toBeGreaterThan(0);
     for (const [b, e] of handles) {
       const on = K.c.states.get(e.id)!(rest);
-      const [off, i] = handleAngles(ks.project, e);
+      const [off, i] = handlePoints(ks.project, e);
       expect(at(K, rest, b).turn).toBe(on ? i : off);
       const s = sim.toggle(K.c, rest, e.id);
       expect(at(K, s, b).turn).toBe(on ? off : i);

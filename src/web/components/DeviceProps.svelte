@@ -15,7 +15,7 @@
    * in the place it lives (v0.8 E114): a project's device in the project, a library device in the library.
    * Editing one never changes the other; they're brought together only by a sync, from the Devices window.
    */
-  import { ANGLE_STEP, HANDLE_ANGLES, SELECTOR_ANGLES, SUITS, clockText, gaSizes, layoutRules, suitsGrouped } from "../../core/ga";
+  import { ANGLE_STEP, SELECTOR_ANGLES, SUITS, clockText, gaSizes, layoutRules, suitsGrouped, usualHandleAngles } from "../../core/ga";
   import { rowsUsing, type DeviceRow } from "../../core/devicerows";
   import { BUTTON_COLOURS, deviceSays, editGives, editTakes, everyCap, type ChannelCaps, type ChannelCapsSet, type DeviceEntry, type DeviceTerminal, type ProjectDevice, type Takes } from "../../core/devices";
   import { usualProud } from "../../core/panel3d";
@@ -541,10 +541,10 @@
             <!-- Its positions' angles (v0.9 E26), as a clock face: a selector's left to right, a handle's 0 and I; each in
                  7.5° steps from straight up. Unset, the defaults. -->
             {@const n = dev.kind === "isolator" ? 2 : (dev.positions ?? 2)}
-            {@const defaults = dev.kind === "isolator" ? HANDLE_ANGLES : (SELECTOR_ANGLES[n] ?? SELECTOR_ANGLES[2]!)}
+            {@const defaults = dev.kind === "isolator" ? usualHandleAngles(dev) : (SELECTOR_ANGLES[n] ?? SELECTOR_ANGLES[2]!)}
             {@const cur = dev.angles?.length === n ? dev.angles : defaults}
             {@const names = dev.kind === "isolator" ? ["0", "I"] : Array.from({ length: n }, (_, i) => `Position ${i + 1}`)}
-            <div class="angles" title="Where each position points, degrees from straight up, in 7.5° steps: its drawing on the door, its plate's words and Simulate's follow">
+            <div class="angles" title={dev.handle === "lever" ? "Where its marks are round its plate, degrees from straight up, in 7.5° steps. The lever points away from each: down when it's off, with 0 at the top" : "Where each position points, degrees from straight up, in 7.5° steps: its drawing on the door, its plate's words and Simulate's follow"}>
               <span class="capname">{dev.kind === "isolator" ? "Handle's positions" : "Positions' angles"}</span>
               {#each names as nm, i (i)}
                 <label class="row">{nm}

@@ -35,20 +35,24 @@ describe("v0.9 E7: a door isolator's handle, rotary or lever", () => {
     expect(() => updateProjectDevice(p, iso.id, { handle: "lever", leverLength: -5 })).toThrow(/more than 0/);
   });
 
-  test("its swing: a quarter turn up to the right about its shaft, to its length", () => {
-    const s = leverSwing({ x: 0, y: 100, w: 40, h: 40 }, 80);
-    expect(s).toEqual({ cx: 20, cy: 120, r: 80 });
-    expect(swingMeets(s, { x: 30, y: 60, w: 10, h: 10 })).toBe(true); // up and to the right, near
-    expect(swingMeets(s, { x: -40, y: 60, w: 10, h: 10 })).toBe(false); // to the left of off
-    expect(swingMeets(s, { x: 30, y: 130, w: 10, h: 10 })).toBe(false); // below on
-    expect(swingMeets(s, { x: 85, y: 45, w: 10, h: 10 })).toBe(false); // in the corner past its reach
+  test("its swing: the quarter below and to the right of its shaft, to its length (v0.9 E189)", () => {
+    const { p, handle } = ks();
+    const s = leverSwing(p, handle)!;
+    expect(s).toEqual({ cx: handle.x + handle.w / 2, cy: handle.y + handle.h / 2, r: 80, off: 180, on: 90 });
+    const at = (dx: number, dy: number) => swingMeets(s, { x: s.cx + dx, y: s.cy + dy, w: 10, h: 10 });
+    expect(at(10, 50)).toBe(true); // below and to the right, near
+    expect(at(-30, 50)).toBe(false); // to the left of off
+    expect(at(10, -20)).toBe(false); // above on
+    expect(at(65, 65)).toBe(false); // in the corner past its reach
   });
 
-  test("KS-01: clear of the meter as placed; a lamp moved into its swing, Check warns naming both", { timeout: 20_000 }, () => {
+  test("KS-01: the lamps in its swing, Check warns naming them; moved out, nothing", { timeout: 20_000 }, () => {
     const { p, door, handle } = ks();
-    expect(swings(p)).toEqual([]);
+    // Two under it, where it swings since v0.9 E189.
+    expect(swings(p)).toEqual(["Door: Q10-16's lever swings over P1-23, P1-28"]);
     const lamp = door.gaItems!.find((it) => it.kind === "device" && it.x === 690 && it.y === 175)!;
-    updateGaItem(p, door.id, lamp.id, { y: 100 });
+    const other = leverFouls(p, door)[0]!.over.find((o) => o.id !== lamp.id)!;
+    updateGaItem(p, door.id, other.id, { x: 560 });
     expect(leverFouls(p, door).map((f) => f.over.map((o) => o.id))).toEqual([[lamp.id]]);
     expect(swings(p)).toEqual(["Door: Q10-16's lever swings over P1-23"]);
     // A rotary grip has no swing to cross.
@@ -62,8 +66,8 @@ describe("v0.9 E7: a door isolator's handle, rotary or lever", () => {
     expect(layer).toContain("{@const lv = leverOf(project, it)}");
     expect(layer).toContain('<polygon class="lever"');
     expect(layer).toContain('<path class="lever-swing"');
-    // At its angles since v0.9 E26: 0 up and I at 3 unless its device sets them.
-    expect(layer).toContain("{@const ax = dir(on ? a1 : a0)}");
+    // At its angles since v0.9 E26, away from its marks since E189: down at 0 and to the right at I unless its device sets them.
+    expect(layer).toContain("{@const ax = dir(on ? p1 : p0)}");
     const dp = src("web/components/DeviceProps.svelte");
     expect(dp).toContain('<option value="lever">Lever</option>');
     expect(dp).toContain("Length (mm)");
