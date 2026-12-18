@@ -6,7 +6,7 @@ import { buildPack, cellLines, rowLines, CHECKLIST_W, PACK_BOX_LINES, PACK_TABLE
 
 describe("v0.9 E19: the checklist's tables one under another", () => {
   const { project: p } = buildKs01(null);
-  const pages = buildPack(p).filter((pg) => pg.tables);
+  const pages = buildPack(p).filter((pg) => pg.title.startsWith("Checklist"));
   test("each page's tables fit it stacked; Holes, then Parts to fit, carried on where long", () => {
     for (const pg of pages) expect(pg.tables!.reduce((a, t) => a + PACK_TABLE_HEAD + t.rows.reduce((b, r) => b + rowLines(t.title, r, CHECKLIST_W), 0), 0)).toBeLessThanOrEqual(PACK_BOX_LINES + PACK_TABLE_HEAD);
     const titles = pages.flatMap((pg) => pg.tables!.map((t) => t.title));

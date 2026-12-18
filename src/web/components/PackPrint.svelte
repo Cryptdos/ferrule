@@ -7,7 +7,7 @@
    * arrow, the way up it's fitted (E378), is drawn here as on screen.
    */
   import type { Project } from "../../core/model";
-  import { buildPack, cellLines, checklistCols, dimLevels, rowLines, PACK_TABLE_HEAD, DIM_GAP, DIM_STEP, type PackDim, type PackMark, type PackPage, type PackRun, type StripStep } from "../../core/buildpack";
+  import { buildPack, cellLines, checklistCols, dimLevels, rowLines, PACK_TABLE_HEAD, DIM_GAP, DIM_STEP, type PackDim, type PackMark, type PackPage, type PackTable, type PackRun, type StripStep } from "../../core/buildpack";
   import ExportHead from "./ExportHead.svelte";
   import { PLATES_BOTTOM, PLATES_PAGE, PLATES_TOP } from "../../core/platesheet";
 
@@ -27,6 +27,8 @@
    *  for dimensions that run out past the plate's edges. */
   const ROOM = { x: BOX.x + BOX.w + 4, r: PLATES_PAGE.w - 10, b: PLATES_BOTTOM, margin: 12 };
   const DIM_T = 2;
+  /** A drill page's box: what its holes are for, every one, on as many lines as that takes. */
+  const drillLines = (pg: PackPage) => cellLines(pg.rows[0]?.size ?? "", PLATES_PAGE.w - 20 - 52);
   const boxLines = (pg: PackPage) => pg.rows.reduce((a, r) => a + (r.note ? 2 : 1), 0);
   /** A strip's page (v0.9 E73): its left column (the pick list, where it goes), its right (the fitting list), the
    *  strip's picture across the foot, from 162 mm to the content's foot. */
@@ -57,10 +59,13 @@
   function frame(pg: PackPage): { x: number; y: number; k: number; levels: number[] } | null {
     if (!pg.area) return null;
     const top = BOX.y - LINE;
-    const w = ROOM.r - ROOM.x - 2 * ROOM.margin;
-    const h = ROOM.b - top - ROOM.margin;
+    // Room for the figures from the datum, where the step has them (v0.9 E111): across above it, down at its left.
+    const up = pg.runs ? 20 : ROOM.margin;
+    const left = pg.runs ? 24 : ROOM.margin;
+    const w = ROOM.r - ROOM.x - left - ROOM.margin;
+    const h = ROOM.b - top - up;
     const k = Math.min(w / pg.area.w, h / pg.area.h);
-    return { x: ROOM.x + ROOM.margin + (w - pg.area.w * k) / 2, y: top + ROOM.margin, k, levels: dimLevels(pg.dims, k) };
+    return { x: ROOM.x + left + (w - pg.area.w * k) / 2, y: top + up, k, levels: dimLevels(pg.dims, k) };
   }
   /**
    * A piece marked out or drilled (v0.9 E10): drawn under its box, with room above for the figures across (written up
@@ -69,8 +74,9 @@
   const RUN_T = 2;
   function markFrame(pg: PackPage): { x: number; y: number; k: number } | null {
     if (!pg.area) return null;
-    const top = BOX.y + (boxLines(pg) + 1) * LINE + 4 + 16;
-    const left = ROOM.x + 26;
+    const top = BOX.y + (pg.rows.length ? drillLines(pg).length : 0) * LINE + 4 + 16;
+    // Nothing beside it but a line or two of box above it: it takes the page's width, so its figures read (v0.9 E111).
+    const left = BOX.x + 26;
     // Room at the right for a row's words (*level with Leaf 2*, *equal pitches*).
     const w = ROOM.r - left - 34;
     const h = ROOM.b - top - 4;
@@ -117,6 +123,22 @@
   const arrow = (x: number, y: number, h: boolean, s: 1 | -1) => (h ? `${x},${y} ${x - s * 1.2},${y - 0.4} ${x - s * 1.2},${y + 0.4}` : `${x},${y} ${x - 0.4},${y - s * 1.2} ${x + 0.4},${y - s * 1.2}`);
 </script>
 
+<!-- The running figures from a piece's datum (v0.9 E10): across along its top, down its left side, each at its tick; on a
+     mark-out, a drill page and a screw-down step alike (v0.9 E111). -->
+{#snippet figures(runs: PackRun[], at: { x: number; y: number; k: number }, from: { x: number; y: number }, width: number, fx: (x: number) => number)}
+  {#each placedRuns(runs, at, "h", fx) as a, i (i)}
+    <line class="ext" x1={a.at} y1={from.y} x2={a.at} y2={from.y - 1.5} />
+    {#if Math.abs(a.label - a.at) > 0.05}<line class="ext" x1={a.at} y1={from.y - 1.5} x2={a.label} y2={from.y - 3} />{/if}
+    <text class="fig" x={a.label + RUN_T * 0.35} y={from.y - 3.4} transform="rotate(-90 {a.label + RUN_T * 0.35} {from.y - 3.4})" font-size={RUN_T}>{runText(a.run)}</text>
+  {/each}
+  {#each placedRuns(runs, at, "v", (q) => q) as a, i (i)}
+    <line class="ext" x1={from.x} y1={a.at} x2={from.x - 1.5} y2={a.at} />
+    {#if Math.abs(a.label - a.at) > 0.05}<line class="ext" x1={from.x - 1.5} y1={a.at} x2={from.x - 3} y2={a.label} />{/if}
+    <text class="fig" x={from.x - 3.4} y={a.label + RUN_T * 0.35} text-anchor="end" font-size={RUN_T}>{runText({ ...a.run, note: undefined })}</text>
+    {#if a.run.note}<text class="note" x={from.x + width + 1.5} y={a.label + RUN_T * 0.35}>{a.run.note}</text>{/if}
+  {/each}
+{/snippet}
+
 {#each pages as pg, n (n)}
   {@const f = frame(pg)}
   <svg class="sheet" xmlns="http://www.w3.org/2000/svg" width="{PLATES_PAGE.w}mm" height="{PLATES_PAGE.h}mm" viewBox="0 0 {PLATES_PAGE.w} {PLATES_PAGE.h}">
@@ -124,48 +146,29 @@
     <!-- The head (v0.8 E385): the step and its stage, the build pack and where it is, the set's details at the right. -->
     <ExportHead {project} title={pg.step ? `Step ${pg.step} · ${pg.title}` : pg.title} sub="Build pack{pg.of ? ` · ${pg.of}` : ''} · page {n + 1} of {pages.length}" width={PLATES_PAGE.w} />
 
-    {#if pg.cut}
-      <!-- What's in the box: the cut list, then the parts to fit, counted by device. -->
-      {@const half = (PLATES_PAGE.w - 30) / 2}
-      {#if pg.cut.length}
-        <text class="b cell" x="10" y={PLATES_TOP}>Cut to length</text>
-        {#each [["Section", "Length", "Qty", "Pieces"], ...pg.cut] as r, i (i)}
-          {#each r as c, j (j)}<text class="cell" class:b={i === 0 || r[0]!.startsWith("Total")} x={10 + [0, 52, 72, 84][j]!} y={PLATES_TOP + (i + 1.4) * LINE}>{clip(c, [52, 20, 12, half - 84][j]!)}</text>{/each}
-        {/each}
-      {/if}
-      {#if pg.fixings?.length}
-        <!-- How many fixings the rails and trunking take (v0.9 E10): a count only, their size and head the builder's. -->
-        {@const y0 = PLATES_TOP + (pg.cut.length + 3) * LINE}
-        <text class="b cell" x="10" y={y0}>Fixings</text>
-        <!-- Its words in full, onto a second line where long (v0.9 E25: the push rivet named whole). -->
-        {#each [["Piece", "What", "Qty"], ...pg.fixings] as r, i (i)}
-          {@const at = [["Piece", "What", "Qty"], ...pg.fixings!].slice(0, i).reduce((a, q) => a + cellLines(q[1] ?? "", half - 64).length, 0)}
-          {#each r as c, j (j)}
-            {#each j === 1 ? cellLines(c, half - 64) : [clip(c, [52, half - 64, 12][j]!)] as ln, k (k)}<text class="cell" class:b={i === 0} x={10 + [0, 52, half - 12][j]!} y={y0 + (at + k + 1.4) * LINE}>{ln}</text>{/each}
-          {/each}
-        {/each}
-      {/if}
-      {#if pg.parts?.length}
-        <text class="b cell" x={20 + half} y={PLATES_TOP}>Parts to fit</text>
-        {#each [["Item", "Maker and part", "Qty", "Unit"], ...pg.parts] as r, i (i)}
-          {#each r.slice(0, 4) as c, j (j)}<text class="cell" class:b={i === 0} x={20 + half + [0, 62, 104, 114][j]!} y={PLATES_TOP + (i + 1.4) * LINE}>{clip(c, [62, 42, 10, 16][j]!)}</text>{/each}
-        {/each}
-      {/if}
-    {:else if pg.tables}
-      <!-- The checklist (v0.9 E10): every hole by size and piece, every part to fit. No tick boxes drawn. Its tables one
-           under another, full width, so every column has room (v0.9 E19); their headings larger, as titles. -->
+    {#if pg.tables}
+      <!-- The inventory and the checklist in one plain format (v0.9 E106; E10, E19 before it): a larger heading, full width,
+           one table under another; a group (a piece, a section) named once at its top, a rule under it. No tick boxes. -->
       {@const full = PLATES_PAGE.w - 20}
-      {@const tall = (t: { title: string; rows: string[][] }) => t.rows.reduce((a, r) => a + rowLines(t.title, r, full), 0)}
+      {@const tall = (t: PackTable) => t.rows.reduce((a, r) => a + rowLines(t.title, r, full), 0)}
       {#each pg.tables as t, ti (ti)}
         {@const y0 = PLATES_TOP + pg.tables.slice(0, ti).reduce((a, q) => a + PACK_TABLE_HEAD + tall(q), 0) * LINE}
-        {@const cols = checklistCols(t.title, full)}
+        {@const cols = checklistCols(t.title, full, t.head.length)}
         <text class="ttitle" x="10" y={y0 + LINE * 0.6}>{t.title}</text>
         {#each t.head as c, j (j)}<text class="cell b" x={10 + cols[j]!} y={y0 + 2.2 * LINE}>{c}</text>{/each}
+        <line class="rule" x1="10" y1={y0 + 2.55 * LINE} x2={10 + full} y2={y0 + 2.55 * LINE} />
         {#each t.rows as r, i (i)}
           {@const at = t.rows.slice(0, i).reduce((a, q) => a + rowLines(t.title, q, full), 0)}
+          {@const total = t.title === "Cut to length" && !r[2]}
           {#each r as c, j (j)}
-            {#each cellLines(c, cols[j + 1]! - cols[j]!) as ln, k (k)}<text class="cell" x={10 + cols[j]!} y={y0 + (at + k + 3.2) * LINE}>{ln}</text>{/each}
+            {#if !(t.group && j === 0 && i > 0 && t.rows[i - 1]![0] === c)}
+              {#each cellLines(c, cols[j + 1]! - cols[j]!) as ln, k (k)}<text class="cell" class:b={total || (t.group && j === 0)} x={10 + cols[j]!} y={y0 + (at + k + 3.4) * LINE}>{ln}</text>{/each}
+            {/if}
           {/each}
+          {#if i === t.rows.length - 1 || (t.group && t.rows[i + 1]![0] !== r[0])}
+            {@const y = y0 + (at + rowLines(t.title, r, full) + 2.7) * LINE}
+            <line class="rule light" x1="10" y1={y} x2={10 + full} y2={y} />
+          {/if}
         {/each}
       {/each}
     {:else if pg.marks && pg.area}
@@ -183,8 +186,9 @@
       {@const Y = (y: number) => mf.y + y * mf.k}
       {@const drill = pg.title.startsWith("Drill")}
       {#if pg.rows.length}
-        <rect class="box" x={BOX.x} y={BOX.y - LINE} width={BOX.w + 60} height={(pg.rows.length + 1.6) * LINE} />
-        {#each pg.rows as r, i (i)}<text class="cell b" x={BOX.x + 1.5} y={BOX.y + i * LINE}>{r.what}</text><text class="cell" x={BOX.x + 50} y={BOX.y + i * LINE}>{clip(r.size, 108)}</text>{/each}
+        <rect class="box" x={BOX.x} y={BOX.y - LINE} width={PLATES_PAGE.w - 20} height={(drillLines(pg).length + 0.6) * LINE} />
+        <text class="cell b" x={BOX.x + 1.5} y={BOX.y}>{pg.rows[0]!.what}</text>
+        {#each drillLines(pg) as ln, i (i)}<text class="cell" x={BOX.x + 50} y={BOX.y + i * LINE}>{ln}</text>{/each}
       {/if}
       <rect class="area" class:part={!!pg.view} x={mf0.x} y={mf0.y} width={v.w * mf.k} height={v.h * mf.k} />
       <!-- The datum: the piece's top left (inside the door, its top right as seen from inside), where this part has it. -->
@@ -221,20 +225,13 @@
           {/if}
         </g>
       {/each}
-      {#if !drill && pg.runs}
-        {@const across = placedRuns(pg.runs, { x: mf.x, y: mf.y, k: mf.k }, "h", fx).map((a) => ({ ...a, top: mf0.y }))}
-        {@const down = placedRuns(pg.runs, { x: mf.x, y: mf.y, k: mf.k }, "v", (q) => q)}
-        {#each across as a, i (i)}
-          <line class="ext" x1={a.at} y1={mf0.y} x2={a.at} y2={mf0.y - 1.5} />
-          {#if Math.abs(a.label - a.at) > 0.05}<line class="ext" x1={a.at} y1={mf0.y - 1.5} x2={a.label} y2={mf0.y - 3} />{/if}
-          <text class="fig" x={a.label + RUN_T * 0.35} y={mf0.y - 3.4} transform="rotate(-90 {a.label + RUN_T * 0.35} {mf0.y - 3.4})" font-size={RUN_T}>{runText(a.run)}</text>
-        {/each}
-        {#each down as a, i (i)}
-          <line class="ext" x1={mf0.x} y1={a.at} x2={mf0.x - 1.5} y2={a.at} />
-          {#if Math.abs(a.label - a.at) > 0.05}<line class="ext" x1={mf0.x - 1.5} y1={a.at} x2={mf0.x - 3} y2={a.label} />{/if}
-          <text class="fig" x={mf0.x - 3.4} y={a.label + RUN_T * 0.35} text-anchor="end" font-size={RUN_T}>{runText({ ...a.run, note: undefined })}</text>
-          {#if a.run.note}<text class="note" x={mf0.x + v.w * mf.k + 1.5} y={a.label + RUN_T * 0.35}>{a.run.note}</text>{/if}
-        {/each}
+      {#each pg.centres ?? [] as c, i (i)}
+        <!-- A row at set centres as one (v0.9 E110): its marks joined, the line on to the rule's words at its end. -->
+        <line class="centres" x1={X(c.x1)} y1={Y(c.y)} x2={X(c.x2)} y2={Y(c.y)} />
+        <line class="ext" x1={X(c.x2) + 1.5} y1={Y(c.y)} x2={mf0.x + v.w * mf.k + 1} y2={Y(c.y)} />
+      {/each}
+      {#if pg.runs}
+        {@render figures(pg.runs, mf, mf0, v.w * mf.k, fx)}
       {/if}
     {:else if pg.strip && pg.area}
       <!-- A terminal strip built up piece by piece, numbered as it goes (v0.9 E73): the pick list (its first page), the
@@ -278,7 +275,15 @@
         <g class="sp {q.at}">
           <rect class="sp-body {q.kind}" {x} y={STRIP_PIC.y} width={w} height={STRIP_PIC.h} />
           {#if q.kind === "earthTerminal" && q.at === "now"}<rect class="sp-stripe" x={x + w * 0.08} y={STRIP_PIC.y + 0.3} width={w * 0.18} height={STRIP_PIC.h - 0.6} />{/if}
-          {#if q.kind === "fuseTerminal"}<rect class="sp-fuse" x={x + w * 0.12} y={STRIP_PIC.y + STRIP_PIC.h * 0.6} width={w * 0.76} height={STRIP_PIC.h * 0.28} />{/if}
+          {#if q.kind === "fuseTerminal"}
+            <!-- Its carrier, outlined, with its fuse on it (v0.9 E113): a small rectangle, its element a line through it. -->
+            {@const cy = STRIP_PIC.y + STRIP_PIC.h * 0.52}
+            {@const ch = STRIP_PIC.h * 0.3}
+            {@const fw = w * 0.34}
+            <rect class="sp-carrier" x={x + w * 0.1} y={cy} width={w * 0.8} height={ch} />
+            <rect class="sp-fuse" x={x + (w - fw) / 2} y={cy + ch * 0.2} width={fw} height={ch * 0.6} />
+            <line class="sp-fuse" x1={x + w / 2} y1={cy + ch * 0.06} x2={x + w / 2} y2={cy + ch * 0.94} />
+          {/if}
           {#if q.kind === "disconnectTerminal"}<rect class="sp-knife" x={x + w * 0.1} y={STRIP_PIC.y + STRIP_PIC.h * 0.66} width={w * 0.8} height={STRIP_PIC.h * 0.08} />{/if}
           {#each q.tags as t, n (n)}
             {@const bh = STRIP_PIC.h / Math.max(1, q.levels)}
@@ -333,6 +338,12 @@
         {/each}
       </g>
 
+      {#if pg.runs}
+        <polygon class="datum" points="{f.x},{f.y} {f.x - 3},{f.y - 3} {f.x - 3},{f.y}" />
+        <text class="cell" x={f.x - 4} y={f.y - 3.6} text-anchor="end">DATUM</text>
+        {@render figures(pg.runs, f, f, pg.area.w * f.k, (q) => q)}
+      {/if}
+
       <!-- Each of the step's things placed by dimension lines (v0.8 E386), in mm. -->
       {#each pg.dims as d, i (i)}
         {@const g = drawn(d, f.levels[i]!, f)}
@@ -383,6 +394,15 @@
     stroke: #000;
     stroke-width: 0.2;
   }
+  .rule.light {
+    stroke: #999;
+    stroke-width: 0.15;
+  }
+  .centres {
+    stroke: #000;
+    stroke-width: 0.18;
+    stroke-dasharray: 1.6 1;
+  }
   .tick {
     fill: none;
     stroke: #000;
@@ -419,12 +439,17 @@
   .sp-stripe {
     fill: #e8d44d;
   }
+  .sp-carrier,
   .sp-fuse {
-    fill: #2f3337;
+    fill: #fff;
+    stroke: #000;
+    stroke-width: 0.2;
   }
+  .done .sp-carrier,
+  .later .sp-carrier,
   .done .sp-fuse,
   .later .sp-fuse {
-    fill: #b9bcc0;
+    stroke: #9a9ea3;
   }
   .sp-knife {
     fill: #e8892b;

@@ -3493,9 +3493,9 @@ export function setPanelSet(project: Project, which: PanelSet, rows: PanelDataRo
 
 /** Change a generic GA size for this project (null: back to the generic one). */
 /** The panel's rules of thumb (v0.9 E9): a figure set, or null for its usual one. */
-export function setLayoutRules(project: Project, patch: { trunkingRoom?: number | null; spareRail?: number | null; pilot?: number | null; fixInset?: number | null; fixSpacing?: number | null }): void {
+export function setLayoutRules(project: Project, patch: { trunkingRoom?: number | null; spareRail?: number | null; pilot?: number | null; fixInset?: number | null; fixSpacing?: number | null; markSpacing?: number | null }): void {
   const r = { ...(project.layoutRules ?? {}) };
-  for (const k of ["trunkingRoom", "spareRail", "pilot", "fixInset", "fixSpacing"] as const) {
+  for (const k of ["trunkingRoom", "spareRail", "pilot", "fixInset", "fixSpacing", "markSpacing"] as const) {
     if (!(k in patch)) continue;
     const v = patch[k];
     if (v === null || v === undefined) delete r[k];

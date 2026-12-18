@@ -43,9 +43,10 @@ describe("v0.8 E385: every PDF export but the drawing set has a head of the set'
     expect(read("Sheet.svelte")).toContain("{#if !page.surface && !bare}<Frame />{/if}");
     expect(read("Sheet.svelte")).toContain("{#if !bare && !page.surface}<TitleBlock {project} {page} />{/if}");
   });
-  test("the head lays out its details a line each at the right", () => {
+  test("the head lays out its details at the right, in two columns clear of its rule (v0.9 E107)", () => {
     const h = read("ExportHead.svelte");
     expect(h).toContain("exportDetails(project, date)");
     expect(h).toContain('text-anchor="end">{l.label}</text>');
+    expect(h).toContain("const rows = $derived(Math.ceil(lines.length / 2));");
   });
 });

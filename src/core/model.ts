@@ -95,8 +95,9 @@ export const FORMAT = "ferrule";
  * 93: v0.9.x3 step 5 (v0.9 E75), jumpers (`jumpers`), each across neighbouring terminals of a strip.
  * 94: v0.9.x4 step 6, a digital input's voltages as any voltage typed with AC or DC (`diWets`, `diReads`, a signal:
  *     v0.9 E133); a plant's, a module's or a point's set-up steps cleared to come back to (`todo`: v0.9 E132).
+ * 95: v0.9.x4 step 7 (v0.9 E109), the mark-out spacing (`layoutRules.markSpacing`).
  */
-export const FORMAT_VERSION = 94;
+export const FORMAT_VERSION = 95;
 
 export type ParamValue = string | number | boolean;
 
@@ -1426,7 +1427,7 @@ export interface Project {
    * rail's spare length, % (20); and the build pack's rail and trunking fixings (v0.9 E10): a pilot's size (2 mm), their
    * inset from each end (20) and their most spacing (200). Unset, those figures.
    */
-  layoutRules?: { trunkingRoom?: number; spareRail?: number; pilot?: number; fixInset?: number; fixSpacing?: number };
+  layoutRules?: { trunkingRoom?: number; spareRail?: number; pilot?: number; fixInset?: number; fixSpacing?: number; /** *Mark-out spacing* (v0.9 E109), mm: marks nearer than this go on another pass. */ markSpacing?: number };
   /**
    * The panel data and the build notes (v0.9 E14), held once for the panel and set in its Panel window: each row's tick
    * and value, rows of the drafter's own, and their order, as JSON (`panelDataOf`). A Panel data table on a sheet

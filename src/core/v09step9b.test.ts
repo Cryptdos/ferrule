@@ -58,10 +58,12 @@ describe("v0.9 E10 (step 9b): marking out from one datum, in running figures wit
     expect(parts[1]).toEqual({ x: 0, y: 900, w: 1000, h: 900 });
     const { project: cp } = buildCp02(null);
     const pages = buildPack(cp).filter((p) => p.title === "Mark out" && p.of.startsWith("Door"));
-    expect(pages.map((p) => p.of)).toEqual(["Door (part 1 of 2)", "Door (part 2 of 2)"]);
+    // Each part in its passes (v0.9 E109: figures 10 mm apart, so more than one).
+    expect([...new Set(pages.map((p) => p.of.replace(/, pass .*\)/, ")")))]).toEqual(["Door (part 1 of 2)", "Door (part 2 of 2)"]);
+    const second = pages.filter((p) => p.of.startsWith("Door (part 2"));
     // The second part's rows are measured from the door's top, not the part's.
-    expect(pages[1]!.runs!.filter((r) => r.dir === "v").every((r) => Number(r.text) >= 900 - 1)).toBe(true);
-    expect(pages[1]!.view).toEqual({ x: 0, y: 900, w: 1000, h: 900 });
+    expect(second.flatMap((p) => p.runs!).filter((r) => r.dir === "v").every((r) => Number(r.text) >= 900 - 1)).toBe(true);
+    expect(second[0]!.view).toEqual({ x: 0, y: 900, w: 1000, h: 900 });
   }, 60_000);
 
   test("the print: check figures in brackets, a part's window, the datum where it's in view", () => {
