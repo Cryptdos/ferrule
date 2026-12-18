@@ -28,12 +28,12 @@ describe("v0.9 E11: the panel live in Simulate", () => {
     expect(layer).toContain('{flag === "now" ? "N" : "F"}');
     expect(layer).toContain('{st ? "I" : "0"}');
     // Round the surface worked on too (E8), and through a frame.
-    expect(src("web/components/Sheet.svelte")).toContain("{ops} {positions} live={simParts} names={gaNames} />");
+    expect(src("web/components/Sheet.svelte")).toContain("{ops} {positions} live={simParts} names={gaNames} screen={gaScreen} />");
   });
 
   test("a click on one is a click on its part, as a door's is: the panel has no logic of its own", () => {
     const cv = src("web/components/Canvas.svelte");
-    expect(cv).toContain("// On a backplate or a side (v0.9 E11): a breaker, a fuse, an isolator, a coil's flag, clicked as on the schematic.");
+    expect(cv).toContain("// On a backplate, inside the door or on a wall (v0.9 E11): a breaker, a fuse, an isolator, a coil's flag, clicked as");
     expect(cv).toContain("sim!.isInput(el.id) || sim!.isFlaggable(el.id) || sim!.pushCoil(el.id)");
     // The panel's views on Simulate's bar went with v0.9 E12: Simulate runs on the panel's canvas, as Layout does.
     expect(src("web/components/Canvas.svelte")).toContain('shown.surface && shown.ga && editor.mode !== "annotate"');

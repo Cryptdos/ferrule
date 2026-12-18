@@ -146,6 +146,9 @@ The user tests the final build only: **one build, one release**, its steps run s
 - **Step 14, PR 518 (E82, E84).** The padlock shows on every locked surface and, open, on the one worked on, so a lock can be put on there too; an unlocked surface not being worked on shows none. A name too long for its surface is cut short before the next one's (its whole name on hover).
 - **Step 14, PR 518 (E88).** *Place parts…* offers a side whatever the other walls take, not only what ticks *Side*: it has rail of its own now. A part on a side's rail isn't asked for a cut-out, in Check or the pack. KS-01's left side has the case, a view of it on sheet 22: that sheet and the cut list (32) move.
 - **Step 14, PR 518 (E121).** A clash across two surfaces picks both parts, the one on the other surface outlined where it is, and frames the two.
+- **Step 15, PR 519 (E117).** Tags are 12 px on the canvas and marks 10 px, the schematic's at a usual zoom. A strip shows its terminals' numbers on the canvas, which it never did: the entry names them. Dimensions on a surface stay as they were, 1.8 mm true to scale: they aren't a part's, and read by zooming in.
+- **Step 15, PR 519 (E114).** The schematic's outline had the same fault, from the same line, and is put right with it. OFF goes by the position's word where one says *OFF* or *0*, so a switch of four positions, which has no 0, shows on in each unless one is named OFF.
+- **Step 15, PR 519 (E115).** A click on a part on a surface not being worked on now works it at once (it only went to that surface, and the next click worked it), as it's outlined as live there. *This sheet* in the Simulation panel still lists the surface worked on alone; listing every surface the view shows would suit *Field*: a thought for the list, not built.
 
 ## 7. What follows
 

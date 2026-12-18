@@ -80,6 +80,7 @@
     frameDims = [],
     names = false,
     whole,
+    screen,
   }: {
     project: Project;
     page: Page;
@@ -113,6 +114,12 @@
      * its dimensions and detail boxes too unless it's `plain`.
      */
     whole?: { plain: boolean };
+    /**
+     * On the panel's canvas, drawn at 1 to 1 (v0.9 E117): one screen pixel in units. A part's tag and its marks (its
+     * state, its flag, a terminal's number) are then a set size on screen, kept inside its outline; what it physically
+     * carries (a plate's words, a legend) stays true to scale. Unset anywhere else: a print, a sheet, a detail.
+     */
+    screen?: number;
   } = $props();
 
   const inFrame = $derived(zoomScale !== undefined && !whole);
@@ -186,6 +193,8 @@
     }
     return displayTag(els[0]!, project);
   }
+  /** A terminal's number on its strip, as it's marked: without its strip's name, which the strip itself has. */
+  const terminalWord = (t: Element) => displayTag(t, project).replace(/^.*[:.]/, "");
   /** The schematic part a door device is drawn from, if it's one. */
   function doorPart(it: GaItem): { el: Element; kind: "lamp" | "pushbutton" | "selector" | "handle" } | null {
     return doorDevicePart(project, it);
@@ -197,8 +206,16 @@
    * at that size and knocks the lines behind it out instead.
    */
   const CHAR = 0.62;
-  const BEST = textUnits("tag");
-  const SMALLEST = textUnits("detail");
+  const BEST = $derived(screen ? 12 * screen : textUnits("tag"));
+  const SMALLEST = $derived(screen ? 10 * screen : textUnits("detail"));
+  /** A mark's size: on the canvas (v0.9 E117) no larger than the room it has in its part; else as it's printed. */
+  const markIn = (room: number) => (screen ? Math.min(SMALLEST, room) : SMALLEST);
+  /** The least a door device's code is written at: on the canvas whatever fits, as its part is read by zooming in. */
+  const CODE_MIN = $derived(screen ? 0 : SMALLEST);
+  /** The most: a tag's set size on the canvas; on paper as large as its lens or cap holds (v0.8 E231). */
+  const CODE_MAX = $derived(screen ? BEST : Infinity);
+  /** A part's tag at its foot, inside its outline, on the canvas (v0.9 E117: it's under the part on paper). */
+  const footTag = (text: string, w: number, h: number) => Math.min(BEST, (w * 0.92) / (Math.max(1, text.length) * CHAR), h * 0.3);
   function fitLabel(text: string, w: number, h: number, best = BEST): { size: number; vertical: boolean; halo: boolean } {
     const n = Math.max(1, text.length);
     const fits = (len: number, across: number) => Math.min(best, (len * 0.9) / (n * CHAR), across * 1.15);
@@ -206,6 +223,7 @@
     const up = fits(h, w);
     const vertical = up > flat + 0.05;
     const size = vertical ? up : flat;
+    if (screen) return { size, vertical, halo: false };
     return { size: Math.max(SMALLEST, size), vertical, halo: size < SMALLEST };
   }
   /**
@@ -216,6 +234,7 @@
   /** A name read up its box (v0.8 E378: a device turned onto an upright rail), as large as fits. */
   function fitUp(text: string, w: number, h: number): { size: number; vertical: boolean; halo: boolean } {
     const size = Math.min(BEST, (h * 0.9) / (Math.max(1, text.length) * CHAR), w * 1.15);
+    if (screen) return { size, vertical: true, halo: false };
     return { size: Math.max(SMALLEST, size), vertical: true, halo: size < SMALLEST };
   }
   const LENS: Record<string, string> = { Rd: "#e03131", Ye: "#fcc419", Gn: "#2f9e44", Bu: "#1c7ed6", Wh: "#ffffff", Cl: "#f1f3f5" };
@@ -257,7 +276,16 @@
     <line x1="0" y1="0" x2="0" y2="0.16" stroke="#000" stroke-width="0.036" />
   </pattern>
 </defs>
-<g class="ga" data-dxf="LAYOUT">
+<!-- A door device's tag: under it on paper; on the canvas at its foot, inside its outline (v0.9 E117). -->
+{#snippet under(text: string, cx: number, x: number, y: number, w: number, h: number)}
+  {#if screen}
+    {@const s = footTag(text, w, h)}
+    <text class="tag halo" x={cx} y={y + h - s * 0.35} font-size={s} text-anchor="middle">{text}</text>
+  {:else}
+    <text class="tag halo" x={cx} y={y + h + SMALLEST * 1.05} font-size={SMALLEST} text-anchor="middle">{text}</text>
+  {/if}
+{/snippet}
+<g class="ga" class:onscreen={!!screen} data-dxf="LAYOUT">
   {#if !inFrame && !detailView}
   <!-- The enclosure (or door), with its size. A backplate's enclosure is for reference: its plate inside is what's measured (v0.5 A58). -->
   <rect class="encl" class:ref={!!plate} x={GA_ORIGIN[0]} y={GA_ORIGIN[1]} width={W} height={H} />
@@ -282,11 +310,13 @@
     <!-- Which edge is the front (v0.9 E150): the top's and a level wall's upper face's at its foot, seen from above; the
          bottom's and a lower face's at its head, seen from below. -->
     {@const foot = ga.view === "top" || ga.wall?.face === "above"}
-    <text class="panename" x={GA_ORIGIN[0] + W / 2} y={foot ? GA_ORIGIN[1] + H - SMALLEST * 0.6 : GA_ORIGIN[1] + SMALLEST * 1.4} text-anchor="middle" font-size={SMALLEST}>FRONT</text>
+    {@const fs = markIn(Math.min(W, H) * 0.15)}
+    <text class="panename" x={GA_ORIGIN[0] + W / 2} y={foot ? GA_ORIGIN[1] + H - fs * 0.6 : GA_ORIGIN[1] + fs * 1.4} text-anchor="middle" font-size={fs}>FRONT</text>
   {:else if wall && !inFrame}
     <!-- Which edge is the front (v0.9 E4): FRONT up that edge, inside it. -->
-    {@const fx = ga.view === "side-right" || ga.wall?.face === "right" ? GA_ORIGIN[0] + SMALLEST * 1.4 : GA_ORIGIN[0] + W - SMALLEST * 0.6}
-    <text class="panename" transform="rotate(-90 {fx} {GA_ORIGIN[1] + H / 2})" x={fx} y={GA_ORIGIN[1] + H / 2} text-anchor="middle" font-size={SMALLEST}>FRONT</text>
+    {@const fs = markIn(Math.min(W, H) * 0.15)}
+    {@const fx = ga.view === "side-right" || ga.wall?.face === "right" ? GA_ORIGIN[0] + fs * 1.4 : GA_ORIGIN[0] + W - fs * 0.6}
+    <text class="panename" transform="rotate(-90 {fx} {GA_ORIGIN[1] + H / 2})" x={fx} y={GA_ORIGIN[1] + H / 2} text-anchor="middle" font-size={fs}>FRONT</text>
   {/if}
   {#if door}
     <!-- Each door: its outline where it meets another, and the hinge side shown by the usual converging swing lines. -->
@@ -305,12 +335,16 @@
       {#if l.y > 0.01 && l.y > fy0 + 0.01}
         <line class="split" x1={X(Math.max(l.x, frame.x0))} y1={Y(l.y)} x2={X(Math.min(l.x + l.w, frame.x0 + frame.w))} y2={Y(l.y)} />
       {/if}
-      {#if modular && l.name}<text class="panename" x={X(Math.max(l.x, frame.x0)) + 0.8} y={Y(top) + SMALLEST * 1.6} font-size={SMALLEST}>{l.name}</text>{/if}
+      {#if modular && l.name}
+        {@const ns = markIn((u(l.w) * 0.8) / (l.name.length * CHAR))}
+        <text class="panename" x={X(Math.max(l.x, frame.x0)) + 0.8} y={Y(top) + ns * 1.6} font-size={ns}>{l.name}</text>
+      {/if}
     {/each}
     {#each plates as q (q.pg.id)}
       {@const px = ga.view === "door-back" ? owner!.ga!.enclosure.w - q.c.x - q.c.w : q.c.x}
       {#if px + q.c.w > frame.x0 + 0.01 && px < frame.x0 + frame.w - 0.01}
-        <text class="panename" x={X(Math.max(px, frame.x0)) + 0.8} y={Y(Math.min(q.c.y + q.c.h, fy0 + frame.h)) - SMALLEST * 0.8} font-size={SMALLEST}>{q.pg.title.toUpperCase()}</text>
+        {@const ns = markIn((u(q.c.w) * 0.8) / (q.pg.title.length * CHAR))}
+        <text class="panename" x={X(Math.max(px, frame.x0)) + 0.8} y={Y(Math.min(q.c.y + q.c.h, fy0 + frame.h)) - ns * 0.8} font-size={ns}>{q.pg.title.toUpperCase()}</text>
       {/if}
     {/each}
   {/if}
@@ -456,7 +490,7 @@
         <!-- What's written inside it (a lamp's code, PB, ES) as large as fits its lens or cap (E231), its capitals centred
              (E224); none where it won't fit at 1.8 mm: at a small scale the device is too small, and its detail shows it. -->
         <!-- Where it won't fit its lens or cap at 1.8 mm it may run over the rings, within the bezel, on its halo, as it did. -->
-        {@const codeIn = (ls: string[], ri: number) => doorCode(ls, ri, SMALLEST) ?? doorCode(ls, r, SMALLEST)}
+        {@const codeIn = (ls: string[], ri: number) => doorCode(ls, ri, CODE_MIN, CODE_MAX) ?? doorCode(ls, r, CODE_MIN, CODE_MAX)}
         <!-- The bezel's weight (E231), kept to a third of its radius on a small door so its lens still shows. -->
         {@const bezelW = Math.min(0.25, r * 0.33)}
         <!-- A legend on a label plate is the plate's engraving: words alone, no box (E226), as a selector's (E192). -->
@@ -479,9 +513,10 @@
           <rect class="device" {x} {y} width={w} height={h} />
           <line class="lever" x1={cx} y1={cy} x2={cx + ax[0]! * L} y2={cy + ax[1]! * L} style:stroke-width={aw} />
           <circle class="collar" {cx} {cy} r={Math.min(w, h) * 0.16} />
-          <text class="mark" x={cx + dir(a0 - 20)[0]! * r * 0.75} y={cy + dir(a0 - 20)[1]! * r * 0.75 + SMALLEST * 0.35} font-size={SMALLEST} text-anchor="middle">0</text>
-          <text class="mark" x={cx + dir(a1 + 20)[0]! * r * 0.75} y={cy + dir(a1 + 20)[1]! * r * 0.75 + SMALLEST * 0.35} font-size={SMALLEST} text-anchor="middle">I</text>
-          <text class="tag halo" x={cx} y={y + h + SMALLEST * 1.05} font-size={SMALLEST} text-anchor="middle">{text}</text>
+          {@const ms = markIn(r * 0.4)}
+          <text class="mark" x={cx + dir(a0 - 20)[0]! * r * 0.75} y={cy + dir(a0 - 20)[1]! * r * 0.75 + ms * 0.35} style:font-size="{ms}px" text-anchor="middle">0</text>
+          <text class="mark" x={cx + dir(a1 + 20)[0]! * r * 0.75} y={cy + dir(a1 + 20)[1]! * r * 0.75 + ms * 0.35} style:font-size="{ms}px" text-anchor="middle">I</text>
+          {@render under(text, cx, x, y, w, h)}
         {:else if dp.kind === "handle"}
           <!-- A rotary isolator's handle drawn as it looks (v0.9 E39, in place of v0.8 E173's collar): a square dark base,
                1.3 times the grip, the grip across it in its device's colour (else black), a pointer at its end; 0 and I
@@ -501,12 +536,13 @@
           {#each [a0, a1] as a, i (i)}
             {@const d = dir(a)}
             <line class="tick" x1={cx + d[0]! * S * 0.58} y1={cy + d[1]! * S * 0.58} x2={cx + d[0]! * S * 0.7} y2={cy + d[1]! * S * 0.7} />
-            <text class="mark" x={cx + d[0]! * S * 0.8} y={cy + d[1]! * S * 0.8 + SMALLEST * 0.35} font-size={SMALLEST} text-anchor="middle">{i ? "I" : "0"}</text>
+            {@const ms = markIn(S * 0.2)}
+            <text class="mark" x={cx + d[0]! * S * 0.8} y={cy + d[1]! * S * 0.8 + ms * 0.35} style:font-size="{ms}px" text-anchor="middle">{i ? "I" : "0"}</text>
           {/each}
           <polygon class="hgrip" style:fill={gripFill} points="{P(G / 2, -G * 0.1)} {P(G / 2, G * 0.1)} {P(-G / 2, G * 0.13)} {P(-G / 2, -G * 0.13)}" />
           <polygon class="hpointer" points="{P(G / 2 - G * 0.04, 0)} {P(G / 2 - G * 0.2, -G * 0.06)} {P(G / 2 - G * 0.2, G * 0.06)}" />
           <circle class="hhub" {cx} {cy} r={G * 0.09} />
-          <text class="tag halo" x={cx} y={y + h + SMALLEST * 1.05} font-size={SMALLEST} text-anchor="middle">{text}</text>
+          {@render under(text, cx, x, y, w, h)}
         {:else}
           {#if lines.length}
             <!-- Its legend (v0.8 E184), sized to its text, on whichever side it is; no box on a label plate (E226). -->
@@ -559,7 +595,7 @@
           {:else if dp.kind === "pushbutton"}
             {#if estop}
               <!-- An emergency stop is identified only (v0.8 E141): ES, large, inside its bezel (E231). -->
-              {@const c = doorCode(["ES"], r * 0.85 - 0.16, SMALLEST) ?? doorCode(["ES"], r * 0.85, SMALLEST)}
+              {@const c = doorCode(["ES"], r * 0.85 - 0.16, CODE_MIN, CODE_MAX) ?? doorCode(["ES"], r * 0.85, CODE_MIN, CODE_MAX)}
               {#if c}<text class="code halo" x={cx} y={cy + c.baselines[0]!} font-size={c.size} style:stroke-width={c.size * 0.2} text-anchor="middle">ES</text>{/if}
             {:else}
               <!-- PB over its device's colour, black with none (v0.8 E141); a second thin ring inside the first, its cap
@@ -637,9 +673,18 @@
           <!-- Lit in Simulate: the glow shows from inside too. -->
           <circle class="glow" {cx} {cy} r={Math.min(w, top) * 0.45} style:fill={lampGlow(lampColourOf(project, bp.el))} />
         {/if}
-        <text class="tag halo" x={cx} y={y + h + SMALLEST * 1.05} font-size={SMALLEST} text-anchor="middle">{text}</text>
-        {#if c}
-          <text class="dimtext halo" x={cx} y={y + h + SMALLEST * 2.3} text-anchor="middle">{cutoutText(cs)}</text>
+        {#if screen}
+          <!-- On the canvas (v0.9 E117) its tag, with its cut-out's size under it, inside its outline. -->
+          {@const cw = c ? cutoutText(cs) : ""}
+          {@const ts = fitLabel(text, w, c ? h * 0.45 : h)}
+          {@const cz = c ? Math.min(SMALLEST, (w * 0.9) / (cw.length * CHAR), h * 0.3) : 0}
+          <text class="tag halo" x={cx} y={c ? cy - ts.size * 0.55 : cy} font-size={ts.size} text-anchor="middle" dominant-baseline="central" transform={ts.vertical ? `rotate(-90 ${cx} ${cy})` : undefined}>{text}</text>
+          {#if c}<text class="tag halo" x={cx} y={cy + cz * 0.65} font-size={cz} text-anchor="middle" dominant-baseline="central">{cw}</text>{/if}
+        {:else}
+          <text class="tag halo" x={cx} y={y + h + SMALLEST * 1.05} font-size={SMALLEST} text-anchor="middle">{text}</text>
+          {#if c}
+            <text class="dimtext halo" x={cx} y={y + h + SMALLEST * 2.3} text-anchor="middle">{cutoutText(cs)}</text>
+          {/if}
         {/if}
       {:else}
         {@const n = it.refs?.length ?? 0}
@@ -701,6 +746,18 @@
             {/if}
             {#if i > 0}
               {#if across}<line class="slice" x1={x + a} y1={y} x2={x + a} y2={y + h} />{:else}<line class="slice" x1={x} y1={y + a} x2={x + w} y2={y + a} />{/if}
+            {/if}
+            {#if screen && q.kind === "block"}
+              <!-- On the canvas each terminal's number (v0.9 E117), where it can be read: the upper level's at its top, the
+                   next at its foot, a third's under the first. -->
+              {#each q.terminals.slice(0, 3) as t, n (t.id)}
+                {@const deep = (across ? h : w) * 0.2}
+                {@const ns = fitLabel(terminalWord(t), across ? len : deep, across ? deep : len, SMALLEST)}
+                {@const off = (across ? h : w) * [0.13, 0.87, 0.3][n]!}
+                {@const nx = across ? x + a + len / 2 : x + off}
+                {@const ny = across ? y + off : y + a + len / 2}
+                {#if ns.size > 4 * screen}<text class="tag" x={nx} y={ny} font-size={ns.size} text-anchor="middle" dominant-baseline="central" transform={ns.vertical ? `rotate(-90 ${nx} ${ny})` : undefined}>{terminalWord(t)}</text>{/if}
+              {/each}
             {/if}
           {/each}
         {:else}
@@ -768,9 +825,10 @@
   <!-- Each DIN rail's number in a circle at its left end (v0.9 E17), on screen only, as Check names it. -->
   {#each drawn.filter((d) => railNo.has(d.it.id)) as d (d.it.id + (d.own ? "" : "~") + "railno")}
     {@const it = d.it}
+    {@const rn = markIn(Math.min(u(it.w), u(it.h)) / 3)}
     <g class="railno">
-      <circle cx={X(it.x) + SMALLEST * 0.9} cy={Y(it.y) + SMALLEST * 0.9} r={SMALLEST * 0.75} />
-      <text x={X(it.x) + SMALLEST * 0.9} y={Y(it.y) + SMALLEST * 0.9} font-size={SMALLEST * 0.85} text-anchor="middle" dominant-baseline="central">{railNo.get(it.id)}</text>
+      <circle cx={X(it.x) + rn * 0.9} cy={Y(it.y) + rn * 0.9} r={rn * 0.75} />
+      <text x={X(it.x) + rn * 0.9} y={Y(it.y) + rn * 0.9} font-size={rn * 0.85} text-anchor="middle" dominant-baseline="central">{railNo.get(it.id)}</text>
     </g>
   {/each}
   {#each frameDims as it (it.id)}
