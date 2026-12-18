@@ -3,13 +3,19 @@
  * enclosure's mm (x across from its left, y down from its top, z out from the back, the door's face at its depth).
  * Nothing is stored and nothing is edited: it's read from the surfaces as they are.
  */
-import { boxOf, buttonColourOf, depthOf, deviceById, doorCutout, doorDeviceLayout, doorDevicePart, doorLegendText, doorMapping, doorPanes, gaItemDevice, gaItemName, handleAngles, isDoorMeter, isLitButton, isWallView, lampColourOf, layoutRules, legendLines, legendMm, legendPad, legendSizes, legendSymbolRoom, leverOf, panelPlates, panelWall, plateCell, plateRect, plateUnder, selectorAngle, selectorAngles, selectorPlate, selectorWords, throughPlate, wallBox } from "./ga";
+import { boxOf, buttonColourOf, depthOf, deviceById, doorCutout, doorDeviceLayout, doorDevicePart, doorLegendText, doorMapping, doorPanes, earthBarHoles, gaItemDevice, gaItemName, handleAngles, isDoorMeter, isLitButton, isWallView, itemStrip, lampColourOf, layoutRules, legendLines, legendMm, legendPad, legendSizes, legendSymbolRoom, leverOf, panelPlates, RAIL_SLOT, railSlots, runsUp, stripPartPieces, panelWall, plateCell, plateRect, plateUnder, selectorAngle, selectorAngles, selectorPlate, selectorWords, throughPlate, wallBox } from "./ga";
 import { resolveFields } from "./fields";
 import { buttonModel, camModel, doorFurniture, doorMeterModel, estopModel, glandModel, grommetModel, handleModel, lampModel, plateModel, screenModel, selectorModel, shaftModel, type DoorFit } from "./models3d";
-import type { GaItem, Page, PanelWall, Project } from "./model";
+import type { Element, GaItem, Page, PanelWall, Project } from "./model";
+import { batteryModel, blockModel, breakerModel, contactorModel, driveModel, earthBarModel, fuseModel, meterModel, moduleModel, netSwitchModel, panModel, railModel, relayModel, rotaryModel, socketModel, stripModel, supplyModel, switchModel, timerModel, transformerModel, trunkingModel, USUAL_DEPTH, type Size } from "./partmodels";
+import { panOf, panParts, panSeats } from "./pan";
 import { fitPlateText, legendPlateBox, plateColours, plateLineSizes, plateLinesLayout, plateRoom, plateTextBox, symbolPaths } from "./plates";
 import { box as solid, round, text, type Solid } from "./solids";
+import { displayTag } from "./tags";
+import { isPortKey } from "./terminals";
 import { textWidth } from "./textwidth";
+import { barColour } from "./wirecolours";
+import { blockWays } from "./wires";
 
 /** What a block is, for its colour. */
 export type BlockKind = "device" | "rail" | "trunking" | "earthbar" | "label" | "handle" | "shaft" | "assembly";
@@ -75,13 +81,13 @@ export interface Panel3d {
 
 /** A stand-in depth where none is set, mm: drawn dashed, never checked against (v0.9 E18). */
 export const GUESS_DEPTH = { device: 40, trunking: 60, enclosure: 250 } as const;
-/** An earth bar's and a label plate's depth, mm, as they're fitted: a bar on its stand-offs, a plate's thickness. */
-const EARTHBAR_DEPTH = 15;
+/** An earth bar's and a label plate's depth, mm, as they're fitted: a bar on its insulators, a plate's thickness. */
+const EARTHBAR_DEPTH = 30;
 /** A top hat rail's depth, mm. */
 const RAIL_DEPTH = 7.5;
 const LABEL_DEPTH = 1.5;
-/** A pan assembly's plate, with its rails on it, mm. */
-const PAN_PLATE = 12;
+/** A pan assembly by itself, to the top of its busbar, mm. */
+const PAN_PLATE = 36;
 /** The enclosure's own sheet, mm. */
 export const SHEET = 2;
 /** A handle's shaft's section, mm. */
@@ -111,8 +117,106 @@ function kindOf(it: GaItem): BlockKind | null {
   return null;
 }
 
+/** What a part fitted inside is, for its model (v0.9 E154): a drafting part by its symbol and what its device is, a plant by its module, its mark, its class and what its device gives. Null, it's a box. */
+type Fitted = "breaker" | "rcd" | "switch" | "rotary" | "relay" | "timer" | "thermostat" | "contactor" | "fuse" | "strip" | "block" | "meter" | "socket" | "psu" | "net" | "module" | "transformer" | "drive" | "battery";
+function fittedKind(project: Project, page: Page, it: GaItem, els: ReadonlyMap<string, Element>): Fitted | null {
+  if (it.kind !== "device" || it.part) return null;
+  if (itemStrip(project, it)) return "strip";
+  const dev = gaItemDevice(project, it);
+  const el = it.refs?.length ? els.get(it.refs[0]!) : undefined;
+  if (el)
+    switch (el.symbol) {
+      case "isolator": {
+        const f = String(el.params.function ?? "isolator");
+        return f === "isolator" ? (dev?.style === "modular" ? "switch" : "rotary") : f === "rcd" ? "rcd" : f === "contactor" ? "contactor" : "breaker";
+      }
+      case "coil":
+        return dev?.kind === "timer" || el.params.type === "timer" ? "timer" : dev?.kind === "contactor" || el.params.type === "contactor" ? "contactor" : "relay";
+      case "contact":
+        return "thermostat";
+      case "fuse":
+        return "fuse";
+      case "busbar":
+        return "block";
+      case "transformer":
+        return "transformer";
+      case "socket":
+        return "socket";
+      default:
+        return null;
+    }
+  const plant = it.module ? project.plant.find((p) => p.id === it.module) : undefined;
+  if (!plant) return null;
+  if (plant.module) return "module";
+  if (dev?.kind === "netEquipment") return "net";
+  if (plant.mark === "meter" || plant.mark === "usage-meter") return "meter";
+  if (plant.mark === "battery" || plant.prefix === "C") return "battery";
+  if (plant.mark === "power-supply") return "psu";
+  if (plant.prefix === "T") return "drive";
+  if (plant.prefix === "K") return "module";
+  // Anything else that gives a supply (a DC UPS) is cased as one.
+  return dev?.gives || plant.points?.some((q) => q.form === "supply-out" || q.form === "supply-io") ? "psu" : null;
+}
+
+/** The model of a part fitted inside (v0.9 E154), at its own size. */
+function fittedModel(project: Project, page: Page, it: GaItem, kind: Fitted, s: Size, els: ReadonlyMap<string, Element>): Solid[] {
+  const dev = gaItemDevice(project, it);
+  const el = it.refs?.length ? els.get(it.refs[0]!) : undefined;
+  const plant = it.module ? project.plant.find((p) => p.id === it.module) : undefined;
+  const poles = Math.max(1, Math.min(6, Number(el?.params.poles) || dev?.poles || 1));
+  const amps = dev?.ratedA ? `${dev.ratedA} A` : "";
+  switch (kind) {
+    case "breaker":
+    case "rcd":
+      return breakerModel(s, poles, kind, amps);
+    case "switch":
+      return switchModel(s, poles);
+    case "rotary":
+      return rotaryModel(s, Math.max(2, poles), el?.params.operator === "door");
+    case "relay":
+      return relayModel(s);
+    case "timer":
+      return timerModel(s);
+    case "thermostat":
+      return timerModel(s, 1);
+    case "contactor":
+      return contactorModel(s);
+    case "fuse":
+      return fuseModel(s, poles, amps);
+    case "strip":
+      return stripModel(
+        s,
+        stripPartPieces(project, it.refs ?? []).map((p) => {
+          const t = p.terminals[0];
+          const f = String(t?.params.function ?? "plain");
+          return { kind: p.kind, w: p.w, h: Math.min(p.h, s.h), levels: Math.max(1, Math.min(3, p.levels)), type: f === "fuse" || f === "disconnect" || f === "earth" ? f : "plain", says: t ? displayTag(t, project) : "" };
+        }),
+      );
+    case "block":
+      return blockModel(s, dev?.ways ?? (el ? Math.max(2, blockWays(project, el)) : 4), el ? (SWATCH[barColour(project, el)] ?? "#3a4046") : "#3a4046");
+    case "meter":
+      return meterModel(s, plant?.mark === "usage-meter" ? "m³" : "kWh");
+    case "socket":
+      return socketModel(s);
+    case "psu":
+      return supplyModel(s, dev?.gives?.v ? `${dev.gives.v} V${dev.gives.ac === undefined ? "" : dev.gives.ac ? " AC" : " DC"}` : "");
+    case "net":
+      return netSwitchModel(s, Math.max(1, Math.min(16, (plant?.points ?? []).flatMap((q) => q.pins).filter(isPortKey).length || (plant?.points ?? []).filter((q) => q.form === "comms").length || 8)));
+    case "module":
+      return moduleModel(s, plant?.module?.type ?? "host", plant?.module?.channels ?? 8);
+    case "transformer":
+      return transformerModel(s);
+    case "drive":
+      return driveModel(s);
+    case "battery":
+      return batteryModel(s, dev?.gives?.v ? `${dev.gives.v} V` : "");
+  }
+}
+/** A conductor's colour as a block is made in it. */
+const SWATCH: Record<string, string> = { Bn: "#7a4a24", Bk: "#22262a", Gy: "#8c9499", Bu: "#2b62b8", Rd: "#b5271d", GnYe: "#4f9a3c", Gn: "#2f8f4a", Wh: "#e6e6e0", Ye: "#e2b41e", Or: "#d9752a", Vt: "#6c4a9c" };
+
 /** A part's depth and whether it's known: its own, or a stand-in by what it is. */
-function depthFor(project: Project, it: GaItem): { d: number; guessed: boolean } {
+function depthFor(project: Project, it: GaItem, as?: Fitted | null): { d: number; guessed: boolean } {
   // A pan assembly's plate (v0.9 E153): its overall depth is with its devices on it, each a block of its own.
   if (it.kind === "assembly") return { d: PAN_PLATE, guessed: false };
   const own = depthOf(project, it);
@@ -121,7 +225,7 @@ function depthFor(project: Project, it: GaItem): { d: number; guessed: boolean }
   if (it.kind === "earthbar") return { d: EARTHBAR_DEPTH, guessed: false };
   if (it.kind === "label") return { d: LABEL_DEPTH, guessed: false };
   if (it.kind === "trunking") return { d: GUESS_DEPTH.trunking, guessed: true };
-  return { d: GUESS_DEPTH.device, guessed: true };
+  return { d: (it.kind === "device" && as && USUAL_DEPTH[as === "rcd" ? "breaker" : as === "thermostat" ? "timer" : as]) || GUESS_DEPTH.device, guessed: true };
 }
 
 const nameOf = (project: Project, it: GaItem): string => gaItemName(project, it) || (it.kind === "rail" ? "DIN rail" : it.kind === "trunking" ? "Trunking" : it.kind === "earthbar" ? "Earth bar" : it.kind === "label" ? "Label plate" : "Part");
@@ -237,6 +341,34 @@ export function panel3d(project: Project, at?: Page): Panel3d | null {
   const whole = { ...box, d: D };
   const blocks: Block3d[] = [];
   const add = (b: Block3d) => blocks.push(b);
+  const els = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
+  const seats = new Map(panSeats(project).map((q) => [q.it.id, q.seat] as const));
+  /** A part inside the panel with its model, on the surface facing `n` with its foot to `v`: on its side where it's turned. */
+  const fitted = (page: Page, it: GaItem, kind: BlockKind, boxed: (d: number) => Pick<Block3d, "x" | "y" | "z">, n: Vec3, v: Vec3, more: Partial<Block3d> = {}) => {
+    const as = fittedKind(project, page, it, els);
+    const { d, guessed } = depthFor(project, it, as);
+    const at = boxed(d);
+    const dev = it.kind === "device" ? gaItemDevice(project, it) : undefined;
+    const turned = it.kind === "rail" || it.kind === "trunking" ? runsUp(it) : !!it.upright || (!!dev && it.kind === "device" && dev.w !== dev.h && it.w === dev.h && it.h === dev.w);
+    const u: Vec3 = [v[1] * n[2] - v[2] * n[1], v[2] * n[0] - v[0] * n[2], v[0] * n[1] - v[1] * n[0]];
+    // Turned, its top is at its left; on the left of a pan assembly's busbar, at its right (v0.9 E153).
+    const right = seats.get(it.id)?.pole?.side === "left";
+    const down: Vec3 = !turned ? v : right ? (u.map((k) => -k + 0) as Vec3) : u;
+    const frame = frameOn(at, n, down);
+    const s: Size = turned ? { w: it.h, h: it.w, d } : { w: it.w, h: it.h, d };
+    let model: Solid[] | undefined;
+    if (as) model = fittedModel(project, page, it, as, s, els);
+    else if (it.kind === "rail") model = railModel(s.w, s.h, railSlots(it).slots, RAIL_SLOT.width);
+    else if (it.kind === "trunking") model = trunkingModel(s);
+    else if (it.kind === "earthbar") {
+      const holes = earthBarHoles(it);
+      model = earthBarModel(s, holes.points, holes.slots, Math.min(3.4, holes.d * 0.75));
+    } else if (it.kind === "assembly") {
+      const spec = panOf(project, it);
+      model = panModel(s, spec, panParts(spec, it.w, it.h));
+    } else if (it.kind === "label") model = plateModel(it, LABEL_DEPTH, false, wordsOn(project, page, it, false));
+    add({ id: it.id, kind, name: nameOf(project, it), ...at, ...(guessed ? { guessed: true as const } : {}), ...(model ? { model, frame } : {}), ...(it.refs?.length ? { els: it.refs.slice() } : {}), ...(it.module ? { plant: it.module } : {}), ...more });
+  };
   const plates = pages.map((page) => {
     const c = plateCell(page);
     const r = plateRect(page.ga!);
@@ -246,8 +378,7 @@ export function panel3d(project: Project, at?: Page): Panel3d | null {
     for (const it of pr.page.gaItems ?? []) {
       const kind = kindOf(it);
       if (!kind) continue;
-      const { d, guessed } = depthFor(project, it);
-      add({ id: it.id, kind, name: nameOf(project, it), x: [pr.x + it.x, pr.x + it.x + it.w], y: [pr.y + it.y, pr.y + it.y + it.h], z: [0, Math.min(d, D)], ...(guessed ? { guessed: true as const } : {}) });
+      fitted(pr.page, it, kind, (d) => ({ x: [pr.x + it.x, pr.x + it.x + it.w], y: [pr.y + it.y, pr.y + it.y + it.h], z: [0, Math.min(d, D)] }), [0, 0, 1], [0, 1, 0]);
     }
   for (const side of project.pages.filter((p) => isWallView(p.ga?.view)))
     for (const it of side.gaItems ?? []) {
@@ -259,7 +390,11 @@ export function panel3d(project: Project, at?: Page): Panel3d | null {
       const c = it.kind === "device" && !it.refs?.length && !it.module ? doorCutout(project, it) : null;
       const { n, v } = wallWays(side);
       const model = c && "d" in c ? (side.ga!.view === "bottom" || side.ga!.view === "top" ? glandModel(it.w, it.h, c.d, SHEET) : side.ga!.view === "wall" ? grommetModel(it.w, it.h, c.d, SHEET) : undefined) : undefined;
-      add({ id: it.id, kind, name: nameOf(project, it), ...at, ...(guessed ? { guessed: true as const } : {}), ...(model ? { model, frame: frameOn(at, n, v) } : {}) });
+      if (!model) {
+        fitted(side, it, kind, (k) => wallBox(whole, side, panelWall(project, side.ga!.wall?.id), it, k), n, v);
+        continue;
+      }
+      add({ id: it.id, kind, name: nameOf(project, it), ...at, ...(guessed ? { guessed: true as const } : {}), model, frame: frameOn(at, n, v) });
     }
   const { front, toEncl } = doorMapping(project, at);
   let door: Panel3d["door"] = null;
@@ -317,29 +452,34 @@ export function panel3d(project: Project, at?: Page): Panel3d | null {
         const sits = onPlate ? top : lg?.under ? top : F;
         // Words engraved on what it stands on: a label plate, or a face of its own.
         const engraved = lg && !lg.plate ? lg.words.map((w) => text(w.x - it.x, w.y - it.y, (doorDevicePart(project, it) && deviceById(project, doorDevicePart(project, it)!.el.device)?.ownPlate ? 1.5 : 0) + 0.04, w.mm, w.s, "#111111")) : [];
-        const els = it.refs?.slice();
+        const refs = it.refs?.slice();
         const plant = it.module;
         const c = kind === "handle" ? null : doorCutout(project, it);
         const proud = proudOf(project, it);
         const fit: DoorFit = { w: it.w, h: it.h, cut: c ? ("d" in c ? c.d : Math.min(c.w, c.h)) : 0, proud, gap: sits - D, d: 0 };
         if (kind === "handle") {
           const at = { ...box, z: [sits, sits + proud] as [number, number] };
-          add({ id: it.id, kind, name: nameOf(project, it), ...at, door: true, leaf, els, model: doorModel(project, front, it, fit), frame: stand(at) });
+          add({ id: it.id, kind, name: nameOf(project, it), ...at, door: true, leaf, els: refs, model: doorModel(project, front, it, fit), frame: stand(at) });
           // Its shaft back to its isolator's body on this plate, where it's there.
           const body = plates.flatMap((p) => p.page.gaItems ?? []).find((b) => b.kind === "device" && !b.part && b.refs?.[0] && b.refs[0] === it.refs?.[0]);
           const cx = x + it.w / 2;
           const cy = y + it.h / 2;
-          const from = body ? Math.min(depthFor(project, body).d, D) : D - GUESS_DEPTH.device;
+          const from = body ? Math.min(depthFor(project, body, fittedKind(project, plates[0]!.page, body, els)).d, D) : D - GUESS_DEPTH.device;
           add({ id: `${it.id}#shaft`, kind: "shaft", name: `${nameOf(project, it)}: its shaft`, x: [cx - SHAFT / 2, cx + SHAFT / 2], y: [cy - SHAFT / 2, cy + SHAFT / 2], z: [from, F], model: shaftModel(SHAFT, F - from), frame: { o: [cx - SHAFT / 2, cy - SHAFT / 2, from], u: [1, 0, 0], v: [0, 1, 0], n: [0, 0, 1] }, ...(body ? {} : { guessed: true as const }) });
           continue;
         }
-        // A door device's body behind the door (its device's depth), or what's fitted inside it, from its face in.
+        // What's fitted inside the door: from its inside face in, its front to the plate.
+        if (back) {
+          fitted(face, it, kind, (k) => ({ ...box, z: [D - Math.min(k, D), D] }), [0, 0, -1], [0, 1, 0], { door: true, leaf });
+          continue;
+        }
+        // A door device's body behind the door (its device's depth).
         const { d, guessed } = depthFor(project, it);
         // What's on its front goes through it, and stands proud by its own front depth (v0.9 E127).
-        const through = !back && kind === "device";
+        const through = kind === "device";
         const at = { ...box, z: [D - Math.min(d, D), through ? sits + proud : D] as [number, number] };
         const model = through ? doorModel(project, front, it, { ...fit, d: Math.min(d, D) }) : undefined;
-        add({ id: it.id, kind, name: nameOf(project, it), ...at, door: true, leaf, els, ...(plant ? { plant } : {}), ...(guessed ? { guessed: true as const } : {}), ...(model ? { model: [...model, ...engraved], frame: stand(at, sits) } : {}) });
+        add({ id: it.id, kind, name: nameOf(project, it), ...at, door: true, leaf, ...(refs?.length ? { els: refs } : {}), ...(plant ? { plant } : {}), ...(guessed ? { guessed: true as const } : {}), ...(model ? { model: [...model, ...engraved], frame: stand(at, sits) } : {}) });
       }
     }
   }

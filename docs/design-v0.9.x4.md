@@ -174,6 +174,10 @@ The user tests the final build only: **one build, one release**, its steps run s
 - **Step 22, PR 526 (E94).** A lever points the way it's drawn on the door (up at *0*), where the mock-up hung it opposite its pointer: the swing Check reads is the drawing's.
 - **Step 22, PR 526 (E126).** A selector, and a lamp or button through its own legend plate, stands on that plate. A legend beside its device is a plate of its own on the door.
 - **Step 22, PR 526.** A part that's modelled with no depth set isn't dashed: it's drawn solid at a stand-in depth, and its hover says so. A box still is.
+- **Step 23, PR 527 (E154).** Boxes left in the examples: a heater, a filter fan and a supply standing on the gland plate, none of them listed. A panel thermostat is drawn as a module with one dial, and other network equipment (a gateway, a patch point) as a network switch with its own ports, rather than left boxes.
+- **Step 23, PR 527 (E154).** The examples' devices mostly have no depth, so their parts stand at a usual one for what they are. A selector stands 26 mm proud with none set, not step 21's 30.
+- **Step 23, PR 527 (E154).** An earth bar is drawn 30 mm out on its insulators (15 before); Check reads no depth for it, as before.
+- **Step 23, PR 527 (E154).** A socket outlet is the metal-clad one settled on (*Models3D2*) wherever it's fitted, on a rail or screwed down. It was first built as a plain white module on a rail, which nobody had drawn; corrected on your word, 18 Dec 2026.
 
 ## 7. What follows
 
