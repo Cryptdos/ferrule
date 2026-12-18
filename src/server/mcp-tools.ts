@@ -1265,7 +1265,7 @@ export const TOOLS: Tool[] = [
   {
     name: "update_conductor",
     description:
-      "Change a supply's conductor: its name (printed beside its blocks and rails), its numerical tag (every wire on it carries it; 0 is fine for a 0 V) its core colour (the wires on its blocks and rails with no colour take it) or its size in mm² (the wires on it have it unless given their own). Its role is its supply's. Give the conductor's id, or its supply and name as 'Controls: CCT'. A switched line (E49) is a line fed from another of its supply's lines through a switch the drawing has (LT from CCT through a lamp test button): its own name, tag and colour, the supply's voltage and return, and what switches it read from the drawing. Add one with 'switchedFrom' (the line it's switched from, id or 'Supply: name') and a conductor that doesn't exist yet named 'Supply: name' (or no conductor, for a name made up); give 'switchedFrom' for an existing switched line to switch it from another line; 'delete' deletes a switched line (its blocks and rails go local). A return is never switched.",
+      "Change a supply's conductor: its name (printed beside its blocks and rails), its numerical tag (every wire on it carries it; 0 is fine for a 0 V) its core colour (the wires on its blocks and rails with no colour take it) or its size in mm² (the wires on it have it unless given their own). Its role is its supply's. Give the conductor's id, or its supply and name as 'Controls: CCT'. A switched line (E49) is a line fed from another of its supply's lines through a switch the drawing has (LT from CCT through a lamp test button): its own name, tag and colour, the supply's voltage and return, and what switches it read from the drawing. Add one with 'switchedFrom' (the line it's switched from, id or 'Supply: name') and a conductor that doesn't exist yet named 'Supply: name' (or no conductor, for a name made up); give 'switchedFrom' for an existing switched line to switch it from another line; 'delete' deletes a switched line (its blocks and rails go local). A neutral can be switched too (PAN_N from N); no other return is. 'numberByTerminal' numbers each wire on it that lands on a terminal by that terminal, not by its tag (a pan assembly's neutral).",
     inputSchema: obj(
       {
         project,
@@ -1273,6 +1273,7 @@ export const TOOLS: Tool[] = [
         name: { type: "string" },
         tag: { type: "number" },
         colour: { type: "string" },
+        numberByTerminal: { type: "boolean", description: "A wire on it that lands on a terminal takes the terminal's number" },
         size: { type: "string", description: "Its conductor size in mm² (e.g. 1.0): every wire on it has it unless given its own. Empty clears it" },
         switchedFrom: { type: "string", description: "A switched line: the line it's switched from, id or 'Supply: name'" },
         delete: { type: "boolean", description: "Delete this switched line" },
@@ -1300,6 +1301,7 @@ export const TOOLS: Tool[] = [
           ...(typeof a.tag === "number" ? { tag: a.tag } : {}),
           ...(typeof a.colour === "string" ? { colour: a.colour } : {}),
           ...(typeof a.size === "string" ? { size: a.size } : {}),
+          ...(typeof a.numberByTerminal === "boolean" ? { numberByTerminal: a.numberByTerminal } : {}),
         });
         return d;
       }),

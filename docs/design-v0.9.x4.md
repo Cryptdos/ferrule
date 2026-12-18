@@ -30,19 +30,19 @@ The user tests the final build only: **one build, one release**, its steps run s
 
 ## 2. Ground rules
 
-- **The version** goes on from `0.9.62`: step 0 is `0.9.63`, each PR after it one more, so the build is `v0.9.88` (§3's 26 PRs).
+- **The version** goes on from `0.9.62`: step 0 is `0.9.63`, each PR after it one more, so the build is `v0.9.90` (§3's 28 PRs: 26, and two for the entries added on 18 Dec 2026, §6).
 - **Entries are named with their version** in code, tests, the specification and commits (*v0.9 E85*).
 - **R40 is reworded at step 13 (E119):** the workbench *Layout* becomes *Panel*; a *Layout sheet* is what a spare sheet was (annotations, views and details), and *Spare sheet*, *Surface…* and *New surface* go; the entries' new names are added (*Panel* views *Net*, *Door*, *Backplate*, *Field*; *Match the doors*, *Add wall*; *Handle colours*; *Style* with *22 mm*, *Cam switch*, *Rotary*, *Modular*; *Illuminated*; *Show pan ways*; *Export picture…*, *Place on a sheet…*, *Retake*; *Clear*; *Door edge clearance*; *Mark-out spacing*; *Font*). **R4 is reworded in part at step 2 (E149):** it says *No font pickers*, and E149 gives the interface a *Font*; a drawing's and a print's font stays the one font (found at step 0, not in the plan as written). No other rule is turned round: **R23** holds for E156 (its lamp's X1 and X2 are the terminals' names in Properties and the lists; no marking is drawn), and **R22** for E159 (a picture placed on a sheet prints as the picture it is, as a project's pictures do; the drawing stays black on white). E116 turns round in part v0.9 E8's ruling (one canvas, no views bar): an entry's ruling, not a rule.
 - **Rules that bear hardest:** R22 (one drawing, drawn one way: E94's 2D handles go to line only, no colour), R46 and R48 (a device's data governs its part: E92, E93, E142), R42 and R43 (the format moves wherever a step changes what a file must hold: steps 6, 7, 10, 11, 12, 13, 16, 18, 19, 20, 21, 25; the examples and KS-01 are rebuilt; nothing older is converted, so E119's *today's layout sheets become Layout sheets* and E85's *Plates door* moving are the build scripts' to do), R45 (every model generic: no maker's name, mark or distinctive look; the user's product pictures never come in).
 - **No library is added:** E149's fonts are the system's, and E154 uses three.js, in already (v0.9 E18).
-- **One build,** when step 25 is merged, as `CLAUDE.md`'s *Builds* says, with `qa-v0.9.88.md` in the v0.9 folder and the change log on its release.
+- **One build,** when step 27 is merged, as `CLAUDE.md`'s *Builds* says, with `qa-v0.9.90.md` in the v0.9 folder and the change log on its release.
 
 ## 2a. Where the entries meet
 
 - **The panel's surfaces:** E85 (five always there, a net in a row), E150 (top, bottom, internal walls), E90 (the compartments editor that sets doors, backplates and walls), E91 (names without C/R where there's one), E86 (*Arrange as net*), E116 (presets of the one canvas), E119 (the Panel workbench is where all of it is done). Build in that order: the model (step 11), the editor (step 12), the workbench and sheets (step 13), the canvas's views (step 14).
 - **Handles and selectors:** E94 (2D line only, colourways, 3D forms), E98 (*Colour* becomes *Handle colours*), E151 (selector *Style*), E158 (switch disconnector *Style*), E128 and E154 (3D). 2D at step 17; styles at step 18; 3D at steps 22 to 24.
 - **Joined conductors:** E152 (a jumper joins its terminals' conductors) was to be what E153's busbar uses: turned round at step 20 (18 Dec 2026), nothing is joined that isn't drawn.
-- **The 3D view:** E87, E126, E127, E129 first (step 21), then the models (22, 23), the states (24), the picture (25); E159 places E155's picture on a sheet.
+- **The 3D view:** E87, E126, E127, E129 first (step 21), then the models (22, 23), the states (26), the picture (27); E159 places E155's picture on a sheet.
 - **Workbench keys and Annotate:** E77 (built) with E99 (Alt shows the keys), E100 (Annotate picked on the panel goes to a sheet), E119 (Alt+4 opens Panel).
 - **The strip window:** E101 with E143 (no drag column) and E144 (amber rows); E102 and E152 (what's offered vs what's allowed).
 - **Set-up marks:** E130 (count agrees, the step marked) with E131 (E68's order kept, the module cards too).
@@ -75,9 +75,11 @@ The user tests the final build only: **one build, one release**, its steps run s
 | 21 | E87, E126, E127, E129 | None |
 | 22 | E154 a: door parts and the enclosure; E128 | None |
 | 23 | E154 b: rail and screwed parts, plant's models | None |
-| 24 | E154 c: states in Simulate | None |
-| 25 | E155, E159 | None (KS-01 holds no 3D picture: see §5) |
-| — | **Build v0.9.88** | |
+| 24 | E161, E162 (added 18 Dec 2026) | KS-01's sheets 7, 36 and 37 |
+| 25 | E160 (added 18 Dec 2026) | None (the build pack's front page) |
+| 26 | E154 c: states in Simulate | None |
+| 27 | E155, E159 | None (KS-01 holds no 3D picture: see §5) |
+| — | **Build v0.9.90** | |
 
 ## 4. The steps
 
@@ -103,8 +105,10 @@ The user tests the final build only: **one build, one release**, its steps run s
 - **Step 19, E156.** A push button's device *Illuminated*, with a lamp's colour and voltage: the lamp a symbol of its own on its own rung (X1, X2), one device and tag with the button's contacts; on the door its head hatched as a lens; lit in Simulate when its lamp is. Format. KS-01's case.
 - **Step 20, E153.** The *Assembly* device (pan assemblies only): ways and poles and pitch, rails from the ways, the incomer's place (modular switch disconnector or terminal block), N and E bars from their holes, the outer size typed; placed as one piece, ways and slot as snap points; a device on a way wired from the pan's supply, nothing joined that isn't drawn (corrected 18 Dec 2026: §6); *Show pan ways* (off to start); the pack's one line and one step. Format. KS-01's case.
 - **Step 21, E87, E126, E127, E129.** The 3D view keeps its camera; the door's front hides what's behind it, plates stand on it; a door device stands proud by its own front depth (13 mm for a 22 mm lamp, its device's), the door 2 mm thick (a setting); the 3D view tiled like any window. Format (the setting).
-- **Steps 22 to 24, E154 (with E128).** The models as the list says, each from its device's size, generic, in three PRs: the door's parts and the enclosure (22); the rail and screwed parts and plant's models by class and mark (23); their states while Simulate runs, without the scene being rebuilt (24). Any other kind stays a box.
-- **Step 25, E155, E159.** *Export picture…*: a PNG of the view (1920 × 1080 or twice that, white or clear behind, nothing else in it), with *Front*, *Three-quarter* and *Door open* set views; *Place on a sheet…* puts the picture on a Layout sheet in a box drawn there, kept in the project, *Retake* in its Properties. Format.
+- **Steps 22, 23 and 26, E154 (with E128).** The models as the list says, each from its device's size, generic, in three PRs: the door's parts and the enclosure (22); the rail and screwed parts and plant's models by class and mark (23); their states while Simulate runs, without the scene being rebuilt (26). Any other kind stays a box.
+- **Step 24, E161, E162** (added 18 Dec 2026). A switched line from a supply's neutral, with what switches it read as a line's is, a neutral fed straight being right; *Number by terminal* on a conductor, off to start, read in one place by the numbering, the markers and Check. Format. KS-01's pan redrawn on both.
+- **Step 25, E160** (added 18 Dec 2026). The build pack's front page: the finished panel at three-quarters, its door shut and open, taken as the pack's exported; none where no 3D can be drawn.
+- **Step 27, E155, E159.** *Export picture…*: a PNG of the view (1920 × 1080 or twice that, white or clear behind, nothing else in it), with *Front*, *Three-quarter* and *Door open* set views; *Place on a sheet…* puts the picture on a Layout sheet in a box drawn there, kept in the project, *Retake* in its Properties. Format.
 
 ## 5. Built as drafted, to be judged in testing
 
@@ -178,7 +182,11 @@ The user tests the final build only: **one build, one release**, its steps run s
 - **Step 23, PR 527 (E154).** The examples' devices mostly have no depth, so their parts stand at a usual one for what they are. A selector stands 26 mm proud with none set, not step 21's 30.
 - **Step 23, PR 527 (E154).** An earth bar is drawn 30 mm out on its insulators (15 before); Check reads no depth for it, as before.
 - **Step 23, PR 527 (E154).** A socket outlet is the metal-clad one settled on (*Models3D2*) wherever it's fitted, on a rail or screwed down. It was first built as a plain white module on a rail, which nobody had drawn; corrected on your word, 18 Dec 2026.
+- **Added on your word, 18 Dec 2026:** three entries from the day's talk, E160 (the build pack's front page), E161 (a switched neutral) and E162 (*Number by terminal*). E161 and E162 are step 24, E160 step 25, and E154 c and E155 with E159 move on to steps 26 and 27, so the build is v0.9.90 and has 28 PRs.
+- **Step 24, PR 528 (E161).** *+ Switched line* keeps its name, though a neutral isn't a line: it's the one button, and *↳ from* says which. Only a neutral, not a DC 0V or an M: nothing you have switches those.
+- **Step 24, PR 528 (E162).** The tick is on every conductor, not only a neutral, as *Mark with name* is. A wire on it that lands on no terminal (a panel light's neutral) keeps the conductor's number, though on a pan it has a hole of its own: it has no terminal to be named by.
+- **Step 24, PR 528.** KS-01's pan (sheets 36 and 37) is switched from its *Three phase* supply, its PAN_N numbered by terminal. No wire's print moves by it: a drop to a terminal prints no number of its own, as before.
 
 ## 7. What follows
 
-v0.9's fix builds from testing 0.9.88: entries E160 on. Logged and left for later: other pre-built assemblies (E153's ruling), a 3D picture kept up to date on a sheet (E159 is a snapshot). v0.10: Verify, v0.8's round two and E359.
+v0.9's fix builds from testing 0.9.90: entries E163 on. Logged and left for later: other pre-built assemblies (E153's ruling), a 3D picture kept up to date on a sheet (E159 is a snapshot). v0.10: Verify, v0.8's round two and E359.

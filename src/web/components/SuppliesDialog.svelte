@@ -16,6 +16,7 @@
     distParamKeys,
     setSwitchedFrom,
     supplyTree,
+    nextSwitchedFrom,
     switchableFrom,
     switchedChain,
     updateDistribution,
@@ -121,13 +122,16 @@
     const from = editor.project.distributions.find((x) => x.id === d.from)?.name ?? "its line";
     const s = switching.get(d.id);
     if (!s?.drawn) return { text: "On no sheet yet", warn: false, drawn: false };
+    // A neutral fed straight is right: a three-pole isolator leaves a board's (v0.9 E161).
+    if (s.straight && !roleFeeds(d.role)) return { text: `Fed straight from ${from}, not switched`, warn: false, drawn: true };
+    if (!s.reached && !roleFeeds(d.role)) return { text: `Nothing on the drawing joins it to ${from}`, warn: true, drawn: true };
     if (s.straight) return { text: `Wired straight to ${from}: nothing switches it`, warn: true, drawn: true };
     if (!s.reached) return { text: `Nothing on the drawing switches it from ${from}`, warn: true, drawn: true };
     return { text: `Switched by ${s.switches.map(switchName).join(", then ")}, from the drawing`, warn: false, drawn: true };
   }
-  /** A new switched line, from the supply's first line. */
+  /** A new switched line, from where the next one starts (v0.9 E161: three phase, L1 to N one after another). */
   function addSwitched(s: Supply) {
-    const from = conductorsOf(editor.project, s.id).find((d) => roleFeeds(d.role));
+    const from = nextSwitchedFrom(editor.project, s.id);
     if (from) editor.apply((p) => addSwitchedLine(p, from.id));
   }
 
@@ -137,7 +141,7 @@
   };
 </script>
 
-<Modal title="Supplies" {onclose} width={1200}>
+<Modal title="Supplies" {onclose} width={1310}>
   <!-- A list and a page (v0.8 E350, E348's without a fly-out): the supplies at the left, the picked one's page beside it. -->
   <div class="sview">
     <div class="slist">
@@ -243,12 +247,12 @@
             <strong>Conductors</strong><span class="dim">{supplyTree(editor.project, s.id).length}</span>
             <span class="q" title="Each supply is one voltage system. Its conductors are what blocks and rails pick: joined on every sheet, and every wire on one carries its tag (or its name, marked with it), its colour and its size">?</span>
             <span class="grow"></span>
-            <button title="A line fed from one of this supply's lines through a switch on the drawing: its own name, tag and colour, the supply's voltage and return" onclick={() => addSwitched(s)}>+ Switched line</button>
+            <button title="A line, or a neutral, fed from one of this supply's through a switch on the drawing: its own name, tag and colour, the supply's voltage. On a three phase supply each starts from the next conductor with none, L1 to N: pick another in from" onclick={() => addSwitched(s)}>+ Switched line</button>
           </div>
           <table>
-            <colgroup><col class="c-role" /><col class="c-name" /><col class="c-tag" /><col class="c-mark" /><col class="c-colour" /><col class="c-size" /><col class="c-sheets" /><col class="c-del" /></colgroup>
+            <colgroup><col class="c-role" /><col class="c-name" /><col class="c-tag" /><col class="c-mark" /><col class="c-term" /><col class="c-colour" /><col class="c-size" /><col class="c-sheets" /><col class="c-del" /></colgroup>
             <thead>
-              <tr><th>Role</th><th>Name</th><th title="Every wire on this conductor carries this number (0 is fine for a 0 V)">Tag</th><th title="Every wire on this conductor is marked with its name in place of its number: on the drawing, the wire list and the markers">Mark with name</th><th>Colour</th><th title="Every wire on this conductor has this size unless given its own, which prints on its label (mm²)">Size, mm²</th><th>Sheets</th><th></th></tr>
+              <tr><th>Role</th><th>Name</th><th title="Every wire on this conductor carries this number (0 is fine for a 0 V)">Tag</th><th title="Every wire on this conductor is marked with its name in place of its number: on the drawing, the wire list and the markers">Mark with name</th><th title="A wire on this conductor that lands on a terminal takes the terminal's number in place of this one's; one that lands on none keeps it. For a pan assembly's neutral, where each wire has its own hole in the bar">Number by terminal</th><th>Colour</th><th title="Every wire on this conductor has this size unless given its own, which prints on its label (mm²)">Size, mm²</th><th>Sheets</th><th></th></tr>
             </thead>
             <tbody>
               {#each supplyTree(editor.project, s.id) as { d, depth } (d.id)}
@@ -257,7 +261,7 @@
                     <td class="role from" style:padding-left={`${0.6 + (depth - 1) * 1.2}em`}>
                       ↳ from
                       <select
-                        title="The line it's switched from: any line of this supply, a switched one too"
+                        title="What it's switched from: any line of this supply, a switched one too, or its neutral"
                         value={d.from}
                         onchange={(e) => {
                           const el = e.currentTarget;
@@ -294,6 +298,14 @@
                       onchange={(e) => editor.apply((p) => updateDistribution(p, d.id, { markWithName: e.currentTarget.checked }))}
                     />
                   </td>
+                  <td class="mark">
+                    <input
+                      type="checkbox"
+                      aria-label="Number by terminal"
+                      checked={d.numberByTerminal === true}
+                      onchange={(e) => editor.apply((p) => updateDistribution(p, d.id, { numberByTerminal: e.currentTarget.checked }))}
+                    />
+                  </td>
                   <td class="colour"><ColourSelect value={d.colour} onchange={(v) => changeDistributionColour(editor, d.id, v)} /></td>
                   <!-- Its size (v0.7 E33): its wires have it without being told, as they have its colour. -->
                   <td class="size"><input list="wire-sizes" value={d.size ?? ""} onchange={(e) => editor.apply((p) => updateDistribution(p, d.id, { size: e.currentTarget.value }))} /></td>
@@ -314,7 +326,7 @@
                 {#if d.from}
                   {@const t = switchedText(d)}
                   <!-- What switches it, a pill under it (v0.8 E350): green read from the drawing, amber where nothing does (R36). -->
-                  <tr class="by"><td></td><td colspan="7"><span class="pill" class:warn={t.warn} class:good={!t.warn && t.drawn}>{t.text}</span></td></tr>
+                  <tr class="by"><td></td><td colspan="8"><span class="pill" class:warn={t.warn} class:good={!t.warn && t.drawn}>{t.text}</span></td></tr>
                 {/if}
               {/each}
             </tbody>
@@ -563,12 +575,15 @@
     width: 10.5em;
   }
   /* The name has its own width, as the tag has (v0.9 E147): with none, the fixed columns left it nothing. */
-  col.c-name,
-  col.c-tag {
-    width: 5.5em;
-  }
-  col.c-mark {
+  col.c-name {
     width: 7em;
+  }
+  col.c-tag {
+    width: 5em;
+  }
+  col.c-mark,
+  col.c-term {
+    width: 6.2em;
   }
   col.c-colour {
     width: 19em;

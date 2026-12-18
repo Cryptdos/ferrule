@@ -236,8 +236,8 @@ const givesOfSupply = (s: Supply): SupplyType => ({ v: s.voltage, ac: systemOf(s
 
 /**
  * The supply conductors each end of each load reaches, every switch closed
- * (v0.6 E30): by the circuit's components with every link made. Where that's more than one supply's (one switched onto
- * another, v0.9 E153), the nearest first, so what's said names the rails a load is on and not those behind a switch.
+ * (v0.6 E30): by the circuit's components with every link made. Where that's more than one (a supply, a line
+ * or a neutral switched onto another, v0.9 E153, E161), the nearest first, so what's said names the rails a load is on and not those behind a switch.
  */
 function onEnds(project: Project, r: Reach): (node: string) => On[] {
   const wires = conductorsOnWires(project);
@@ -253,7 +253,12 @@ function onEnds(project: Project, r: Reach): (node: string) => On[] {
   const nearest = (node: string, all: On[]): On[] => {
     if (!next) {
       next = new Map();
-      for (const l of r.c.links) for (const [a, b] of [[l.a, l.b], [l.b, l.a]] as const) next.set(a, [...(next.get(a) ?? []), b]);
+      const on = next;
+      const to = (a: string, b: string) => void (on.get(a)?.push(b) ?? on.set(a, [b]));
+      for (const l of r.c.links) {
+        to(l.a, l.b);
+        to(l.b, l.a);
+      }
     }
     const met = new Map<string, On>();
     const seen = new Set<string>();
@@ -276,7 +281,8 @@ function onEnds(project: Project, r: Reach): (node: string) => On[] {
   };
   return (node) => {
     const all = byRoot.get(r.uf.find(node)) ?? [];
-    if (new Set(all.map((o) => o.supply.id)).size < 2) return all;
+    // One supply's, each a different conductor of it: nothing to choose between.
+    if (new Set(all.map((o) => o.supply.id)).size < 2 && new Set(all.map((o) => o.dist.role)).size === all.length) return all;
     if (!kept.has(node)) kept.set(node, nearest(node, all));
     return kept.get(node)!;
   };
@@ -717,7 +723,9 @@ export function switchedLineChecks(project: Project, c = compile(project)): Supp
     const sup = project.supplies.find((x) => x.id === d.supply);
     if (!s.drawn || s.reached || !from || !sup) continue;
     const bars = project.pages.flatMap((pg) => pg.elements).filter((e) => isBar(e) && e.params.dist === id).map((e) => e.id);
-    out.push({ level: "warning", message: `${sup.name} ${d.name} is switched from ${from.name}, but nothing on the drawing switches it`, ids: bars });
+    // A neutral needn't be switched (v0.9 E161: a three-pole isolator leaves a board's fed straight), but it's fed.
+    const why = roleFeeds(d.role) ? `is switched from ${from.name}, but nothing on the drawing switches it` : `comes from ${from.name}, but nothing on the drawing joins them`;
+    out.push({ level: "warning", message: `${sup.name} ${d.name} ${why}`, ids: bars });
   }
   return out;
 }

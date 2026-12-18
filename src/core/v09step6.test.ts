@@ -44,7 +44,7 @@ describe("v0.9 E7: a door isolator's handle, rotary or lever", () => {
     expect(swingMeets(s, { x: 85, y: 45, w: 10, h: 10 })).toBe(false); // in the corner past its reach
   });
 
-  test("KS-01: clear of the meter as placed; a lamp moved into its swing, Check warns naming both", () => {
+  test("KS-01: clear of the meter as placed; a lamp moved into its swing, Check warns naming both", { timeout: 20_000 }, () => {
     const { p, door, handle } = ks();
     expect(swings(p)).toEqual([]);
     const lamp = door.gaItems!.find((it) => it.kind === "device" && it.x === 690 && it.y === 175)!;

@@ -2308,12 +2308,12 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "SCREENS (E342): three NTC sensors out through X12. The first has no screen: warned. The second's screen drains to a terminal in X12: quiet. The third's drains straight onto the earth rail: warned, as sheet 3's temperature sensor's is.",
   ]);
   // ---------------------------------------------------------------- 36, 37. Pan assembly (v0.9 E153)
-  // A board's chassis: its incomer switches the three phase supply onto the pan's own, PAN_L1 to PAN_N, and each breaker
-  // on its ways (sheet 38) is wired from those; each circuit's neutral and earth come straight off their rails to its
+  // A board's chassis: its incomer switches the three phase supply's L1 to N onto PAN_L1 to PAN_N, its neutral too (v0.9
+  // E161), numbered by terminal (E162: each neutral has its own hole in the bar), and each breaker on its ways (sheet 38) is wired from those; each circuit's neutral and earth come straight off their rails to its
   // boundary terminals, with no bar drawn: its way says which hole they go in.
   const panSheet = sheet("Pan assembly");
-  const panSupply = addSupply(p, { name: "PAN1", voltage: 400, system: "3ph-n", conductors: [{ name: "PAN_L1", colour: "Bn" }, { name: "PAN_L2", colour: "Bk" }, { name: "PAN_L3", colour: "Gy" }, { name: "PAN_N", colour: "Bu" }] });
-  const PAN = conductorsOf(p, panSupply.id);
+  const PAN = [P1!, P2!, P3!, PN!].map((d) => addSwitchedLine(p, d.id, { name: `PAN_${d.name}` }));
+  updateDistribution(p, PAN[3]!.id, { numberByTerminal: true });
   const panIn = [P1!, P2!, P3!, PN!].map((d, i) => rail(d.id, 12, 10 + 2 * i, 22));
   const panMain = add("isolator", 19, 25, { label: "BOARD SWITCH", params: { poles: 4 } });
   const panOut = PAN.map((d, i) => rail(d.id, 12, 34 + 2 * i, 22));
@@ -2380,7 +2380,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   threePhase(r36, way2, 106, "Board fan", true);
   add("text", 8, 74, { params: { width: 70 }, label: [
     "WHAT TO CHECK",
-    "PAN ASSEMBLY (E153): the board switch switches L1 to N onto the pan's own supply, PAN_L1 to PAN_N, and every breaker on its ways is wired from that, here and on sheet 37: nothing is joined that isn't drawn. In Simulate, open the switch: both sheets go dead. Project details: Show pan ways puts 1L1, 1L2 and 2TP beside the breakers.",
+    "PAN ASSEMBLY (E153): the board switch switches L1 to N onto PAN_L1 to PAN_N (Supplies has each switched from its own, the neutral too, E161), and every breaker on its ways is wired from that, here and on sheet 37: nothing is joined that isn't drawn. In Simulate, open the switch: both sheets go dead. PAN_N is ticked Number by terminal (E162): its wire to 36-42 is 36-42, not 19. Project details: Show pan ways puts 1L1, 1L2 and 2TP beside the breakers.",
   ].join("\n") });
   const panSheet2 = sheet("Pan assembly, continued");
   setBoundary(p, page.id, FIELD);

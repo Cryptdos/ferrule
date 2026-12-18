@@ -122,9 +122,10 @@ describe("after v0.6: switched lines (E49)", () => {
     const fcct = addSwitchedLine(p, cct.id, { name: "FCCT" });
     const pcct = addSwitchedLine(p, fcct.id, { name: "PCCT" });
     expect(supplyTree(p, s.id).map((x) => `${"  ".repeat(x.depth)}${x.d.name}`)).toEqual(["CCT", "  LT", "  FCCT", "    PCCT", "0V"]);
-    // Never a return, itself or something switched from it.
-    expect(switchableFrom(p, s.id, fcct.id).map((d) => d.name)).toEqual(["CCT", "LT"]);
-    expect(() => addSwitchedLine(p, ov.id)).toThrow(/a return/);
+    // Never itself or something switched from it; its neutral since v0.9 E161.
+    expect(switchableFrom(p, s.id, fcct.id).map((d) => d.name)).toEqual(["CCT", "LT", "0V"]);
+    expect(addSwitchedLine(p, ov.id).role).toBe("neutral");
+    p.distributions.pop();
     expect(() => setSwitchedFrom(p, fcct.id, pcct.id)).toThrow();
     setSwitchedFrom(p, pcct.id, lt.id);
     expect(supplyTree(p, s.id).map((x) => x.d.name)).toEqual(["CCT", "LT", "PCCT", "FCCT", "0V"]);

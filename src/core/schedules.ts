@@ -20,7 +20,7 @@ import { isBar, isFusedTerminal, ratedByDevice, ratingDevice } from "./symbols";
 import { connectionText, deviceRatingText } from "./devices";
 import { jumperName } from "./jumpers";
 import { blockWays, earthConductors, isEarthBar, isFieldWire, isOnEarth, routeOf } from "./wires";
-import { railFedTests, supplyOf, wireSize } from "./conductors";
+import { markingSupply, railFedTests, supplyOf, wireSize } from "./conductors";
 import { lockedBlank } from "./locks";
 import { conductorBand } from "./supplies";
 
@@ -441,7 +441,7 @@ export function wireMarkers(project: Project): MarkerRow[] {
       const onCond = (cond?.terminals ?? []).map(([id]) => everywhere.get(id)).filter((x): x is { el: Element; page: Page } => x?.el.symbol === "terminal");
       const term = [...onSeg].sort(order)[0] ?? [...onCond].sort(order)[0];
       // A panel wire on a supply says the supply's number, terminal or not (v0.5 A23); a field core says its terminal.
-      const supply = !field && cond ? supplyOf(project, cond) : undefined;
+      const supply = !field && cond ? markingSupply(project, cond) : undefined;
       const text = supply ? supplyMark(supply) : term ? displayTag(term.el, project) || own : own;
       const real = (e: (typeof ends)[number]) => e.el!.symbol !== "junction" && e.el!.symbol !== "link";
       // Which end of a field core is in the field: a device out there, not the terminal.

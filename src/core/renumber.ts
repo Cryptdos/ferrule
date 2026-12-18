@@ -23,7 +23,8 @@
  */
 import { fitBlock } from "./blocks";
 import { feeds } from "./feed";
-import { refreshConductors, supplyOf } from "./conductors";
+import { refreshConductors, markingSupply, numberingTerminal } from "./conductors";
+export { numberingTerminal } from "./conductors";
 import { keepsNumber, keepsPlantTag, keepsTag, numberingLocked } from "./locks";
 import { columnOf, type Vec } from "./geometry";
 import { supplyMark, type Conductor, type Element, type Page, type Project } from "./model";
@@ -34,24 +35,6 @@ import { plantTag, syncPlantViews } from "./ops";
 import { controllerMapEntries } from "./modules";
 import { controllerMapSlots } from "./symbols";
 import { isMaster, masterOf, slavesOf, switchPoles } from "./xref";
-
-/**
- * The terminal a conductor takes its number from (v0.3 §2): the first along
- * the strip it reaches, by sheet then left to right. None if it reaches no
- * terminal, or only unnumbered ones.
- */
-export function numberingTerminal(project: Project, c: Conductor): { el: Element; page: Page } | null {
-  const ids = new Set(c.terminals.map(([id]) => id));
-  let best: { el: Element; page: Page } | null = null;
-  for (const page of project.pages) {
-    for (const el of page.elements) {
-      if (el.symbol !== "terminal" || !el.tag || !ids.has(el.id)) continue;
-      if (!best || page.number < best.page.number || (page.number === best.page.number && (el.pos[0] < best.el.pos[0] || (el.pos[0] === best.el.pos[0] && el.pos[1] < best.el.pos[1]))))
-        best = { el, page };
-    }
-  }
-  return best;
-}
 
 export interface RenumberResult {
   tags: number;
@@ -261,11 +244,11 @@ export function renumber(project: Project): RenumberResult {
   const takenWires = new Set<string>();
   for (const c of project.conductors) if (keepsNumber(project, c) && c.number) takenWires.add(c.number);
   // 1. A wire on a supply carries the supply's number (v0.5 A23), through plain terminals; its name where its conductor
-  // is ticked *Mark with name* (v0.8 E232).
+  // is ticked *Mark with name* (v0.8 E232). One ticked *Number by terminal* leaves those on a terminal to rule 2 (v0.9 E162).
   const fromTerminal = new Set<string>();
   for (const c of project.conductors) {
     if (keepsNumber(project, c)) continue;
-    const d = supplyOf(project, c);
+    const d = markingSupply(project, c);
     if (!d) continue;
     c.number = supplyMark(d);
     fromTerminal.add(c.id);

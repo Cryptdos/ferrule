@@ -44,7 +44,7 @@ test("v0.9 E145: a tile's buttons are on its bar where there's room, in its ··
 
 test("v0.9 E147: the Supplies window's Name column has a width of its own", () => {
   const s = read("components/SuppliesDialog.svelte");
-  expect(s).toMatch(/col\.c-name,\s*col\.c-tag \{\s*width: 5\.5em;/);
+  expect(s).toMatch(/col\.c-name \{\s*width: 7em;/);
 });
 
 test("v0.9 E149: the interface's font is one of a few faces, Ferrule's own to start and for anything else; a drawing's isn't touched", () => {
