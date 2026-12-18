@@ -64,8 +64,8 @@ describe("v0.9 E10 (step 9a): the build pack by routine", () => {
 
   test("mark out a page a piece: the backplate, the door, inside the door, a side with something on it", () => {
     // Each in passes since v0.9 E20: a page a pass.
-    expect([...new Set(pack.filter((p) => p.title === "Mark out").map((p) => p.of.replace(/ \(pass \d+ of \d+\)$/, "")))]).toEqual(["Backplate C2", "Door", "Door: inside", "Right side", "Bottom", "Wall C1|C2: left face"]);
-    expect(piecesOf(ks).map((p) => p.kind)).toEqual(["plate", "plate", "door", "inside", "side", "wall", "wall"]);
+    expect([...new Set(pack.filter((p) => p.title === "Mark out").map((p) => p.of.replace(/ \(pass \d+ of \d+\)$/, "")))]).toEqual(["Backplate C2", "Door", "Door: inside", "Left side", "Right side", "Bottom", "Wall C1|C2: left face"]);
+    expect(piecesOf(ks).map((p) => p.kind)).toEqual(["plate", "plate", "door", "inside", "side", "side", "wall", "wall"]);
   });
 
   test("a door of two leaves is marked out a leaf at a time, each from its own top left", () => {

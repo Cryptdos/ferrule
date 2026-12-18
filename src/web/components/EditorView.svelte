@@ -5,6 +5,7 @@
   import { exportDxf } from "../dxf";
   import { putBackRefused } from "../refused";
   import { untrack } from "svelte";
+  import { PANEL_VIEWS } from "../../core/panelview";
   import { arrangeAsNet,
     deleteClouds,
     deleteElements,
@@ -822,6 +823,15 @@
         <button class="icon" class:active={editor.gaNames} onclick={() => { editor.gaNames = !editor.gaNames; saveGaNames(editor); }} title="Names: each device by its name (its legend, or its label) in place of its tag, on screen. Print and PDF are with tags, always"><Icon name="names" /></button>
       {/if}
       {/if}
+      {#if editor.page.surface && (editor.mode === "ga" || editor.mode === "simulate")}
+        <!-- The panel's views (v0.9 E116): the net, where it's laid out, and three presets of it, in Panel and in Simulate, which opens on the one showing. -->
+        <span class="sep"></span>
+        <div class="seg" role="group" aria-label="View of the panel">
+          {#each PANEL_VIEWS as v (v.view)}
+            <button class:active={editor.panelView === v.view} onclick={() => editor.showPanelView(v.view)} title={v.title}>{v.name}</button>
+          {/each}
+        </div>
+      {/if}
       {#if editor.mode !== "simulate" && editor.mode !== "design"}
         <!-- Align and distribute (design-v0.3 §5): always icons, the name on hover. -->
         <span class="sep"></span>
@@ -891,7 +901,7 @@
         <!-- The panel's canvas (v0.9 E12): one action lays the surfaces out round each backplate; after it they move freely. -->
         <span class="sep"></span>
         <button onclick={() => (show3d = true)} title="The panel in 3D, to look at: each part a block of its size and depth, the walls translucent, the door shut or open. Nothing is edited there">3D…</button>
-        <button onclick={() => editor.apply((p) => arrangeAsNet(p))} title="Lay the surfaces out round each backplate: its sides off its edges, the door beyond its hinged edge and its inside beyond that. A surface locked in place stays, the rest laid round it">Arrange as net</button>
+        {#if editor.panelView === "net"}<button onclick={() => editor.apply((p) => arrangeAsNet(p))} title="Lay the surfaces out as the panel unfolds: the door's inside, the door, the left side, the backplate and the right side in a row, the top above and the bottom below. One locked in place stays, the rest laid round it">Arrange as net</button>{/if}
       {/if}
     </div>
   </header>
@@ -1279,6 +1289,21 @@
   .simnote {
     font-size: 12px;
     color: var(--warn);
+  }
+  /* The panel's views (v0.9 E116): one of four. */
+  .seg {
+    display: inline-flex;
+  }
+  .seg button {
+    border-radius: 0;
+    margin-left: -1px;
+  }
+  .seg button:first-child {
+    border-radius: 4px 0 0 4px;
+    margin-left: 0;
+  }
+  .seg button:last-child {
+    border-radius: 0 4px 4px 0;
   }
   .sep {
     width: 1px;

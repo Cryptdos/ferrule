@@ -52,10 +52,11 @@ describe("v0.9 E4: a panel's sides, and its depth", () => {
     expect(() => deletePage(p, of("backplate").id)).toThrow();
   });
 
-  test("what a side takes: parts, dimensions and details; no rail, trunking, earth bar or label plate", () => {
+  test("what a side takes: parts, dimensions and details, rail and trunking (v0.9 E88); no earth bar or label plate", () => {
     const { p, side } = ks();
-    expect(() => addGaItem(p, side.id, { kind: "rail", x: 10, y: 10, w: 100, h: 35 })).toThrow();
-    expect(() => addGaItem(p, side.id, { kind: "trunking", x: 10, y: 10, w: 100, h: 40 })).toThrow();
+    expect(addGaItem(p, side.id, { kind: "rail", x: 10, y: 10, w: 100, h: 35 }).kind).toBe("rail");
+    expect(addGaItem(p, side.id, { kind: "trunking", x: 10, y: 60, w: 100, h: 40 }).kind).toBe("trunking");
+    expect(() => addGaItem(p, side.id, { kind: "earthbar", x: 10, y: 10, w: 100, h: 20 })).toThrow();
     expect(() => addGaItem(p, side.id, { kind: "label", x: 10, y: 10, w: 40, h: 15 })).toThrow();
     expect(addGaItem(p, side.id, { kind: "dim", x: 0, y: 0, w: 1, h: 1, dim: { axis: "h", style: "chain", points: [{ v: 0 }, { v: 60 }], at: -10 } }).kind).toBe("dim");
   });
@@ -133,7 +134,9 @@ describe("v0.9 E4: a panel's sides, and its depth", () => {
     expect(candidateFits(c(), "backplate")).toBe(false);
     updateProjectDevice(p, p.devices!.find((d) => d.part === "FAN-120")!.id, { mounting: ["side", "backplate"] });
     expect(candidateFits(c(), "backplate")).toBe(true);
-    expect(candidateFits({ door: false }, "side-left")).toBe(false);
+    // Since v0.9 E88 a side takes what doesn't go on the door alone, as the other walls do: it has rail of its own.
+    expect(candidateFits({ door: false }, "side-left")).toBe(true);
+    expect(candidateFits({ door: true }, "side-left")).toBe(false);
   });
 
   test("a part on a side is mounted Side; Check warns where its device doesn't tick it", () => {

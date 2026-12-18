@@ -410,9 +410,9 @@ export function viewTakes(view: GaView, kind: GaItem["kind"]): boolean {
   if (kind === "dim") return true;
   // A label plate on a door front, and inside the door or on a backplate too (v0.8 E23; LA-10 had door fronts only).
   if (kind === "label") return view === "door-front" || view === "door-back" || view === "backplate";
-  // A side (v0.9 E4) takes what's put through it, a fan, a filter, a socket, with its dimensions and details; the top,
-  // the bottom and an internal wall take rail and trunking too (v0.9 E150).
-  if (kind === "rail" || kind === "trunking") return view !== "door-front" && !isSideView(view);
+  // Rail and trunking inside the door, on a backplate, and on every wall: the top, the bottom and an internal wall (v0.9
+  // E150), and the sides (v0.9 E88), which took only what's put through them.
+  if (kind === "rail" || kind === "trunking") return view !== "door-front";
   // An earth bar (v0.8 E149) goes on a backplate, as the copper bars on one do.
   if (kind === "earthbar") return view === "backplate";
   return true;
@@ -753,8 +753,7 @@ function doorAndPlate(project: Project, el: Element): { door: boolean; side?: tr
 /** Whether a candidate goes on a layout of this kind (v0.9 E3, E4). */
 export function candidateFits(c: Pick<GaCandidate, "door" | "side" | "plate">, view: GaView): boolean {
   if (view === "door-front") return c.door;
-  if (isSideView(view)) return !!c.side;
-  // The top, the bottom and an internal wall (v0.9 E150): anything but what goes on the door alone.
+  // A wall (v0.9 E150, its sides too since E88): anything but what goes on the door alone.
   if (isWallView(view)) return !c.door || !!c.side || !!c.plate;
   if (view === "backplate") return (!c.door && !c.side) || !!c.plate;
   return false;
@@ -1740,7 +1739,7 @@ export function overRail(page: Page, it: Pick<GaItem, "x" | "y" | "w" | "h">): G
 
 /** Where a placed part is, by itself (v0.9 E3): on a door; set by hand; on a rail where it's over one; else screwed down. */
 export function placedAs(project: Project, page: Page, it: GaItem): Mounting {
-  if (isSideView(page.ga?.view) || (isWallView(page.ga?.view) && throughPage(project, page, it))) return "side";
+  if (isWallView(page.ga?.view) && throughPage(project, page, it)) return "side";
   if (doorDevicePart(project, it) || (page.ga && isDoorView(page.ga.view))) return "door";
   // Set by hand only where its device ticks both a rail and the backplate: else it's left where it's placed.
   const ticks = gaItemDevice(project, it)?.mounting ?? [];
@@ -2530,11 +2529,12 @@ export function deviceCutout(project: Project, it: GaItem): string | undefined {
 }
 
 /**
- * A layout a part goes through (v0.9 E5): a door laid out on it, or a side. Through the top, the bottom or an internal
- * wall (v0.9 E150) only the part with a cut-out goes: the rest stand on it, or are on its rail.
+ * A layout a part goes through (v0.9 E5): a door laid out on it, or a side, but for what's on a side's rail (v0.9 E88).
+ * Through the top, the bottom or an internal wall (v0.9 E150) only the part with a cut-out goes: the rest stand on it,
+ * or are on its rail.
  */
 export const throughPage = (project: Project, page: Page, it?: GaItem): boolean =>
-  !!page.ga && ((page.ga.view === "door-front" && doorOwner(project, page) === page) || isSideView(page.ga.view) || (isWallView(page.ga.view) && !!it && !!doorCutout(project, it)));
+  !!page.ga && ((page.ga.view === "door-front" && doorOwner(project, page) === page) || (isSideView(page.ga.view) && !(it && overRail(page, it) && !doorCutout(project, it))) || (isWallView(page.ga.view) && !!it && !!doorCutout(project, it)));
 
 /** A cut-out as a box round its centre, mm. */
 export function cutoutBox(c: { d: number } | { w: number; h: number }, at: [number, number]): { x: number; y: number; w: number; h: number } {

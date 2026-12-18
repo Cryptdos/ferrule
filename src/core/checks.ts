@@ -842,7 +842,7 @@ export function cutoutChecks(project: Project): Finding[] {
   for (const page of project.pages) {
     if (!throughPage(project, page)) continue;
     for (const it of page.gaItems ?? [])
-      if (it.kind === "device" && !doorCutout(project, it))
+      if (it.kind === "device" && throughPage(project, page, it) && !doorCutout(project, it))
         out.push({ level: "warning", message: `${sheetName(page)}: ${gaItemName(project, it) || "a device"}${it.part === "handle" ? "'s handle" : ""} has no cut-out set: give its device a cut-out`, pageId: page.id, ids: [it.id] });
   }
   return out;

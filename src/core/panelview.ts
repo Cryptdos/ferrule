@@ -6,7 +6,7 @@
  * picture sits on the canvas, in mm, so the surfaces line up.
  */
 import { doorOwner, gaFrame, panelFront, panelPlates, panelWall, plateCell, sideOwner } from "./ga";
-import type { GaItem, Page, Project } from "./model";
+import type { GaItem, GaView, Page, Project } from "./model";
 
 /** The gap between two surfaces laid side by side, mm. */
 export const PANEL_GAP = 100;
@@ -87,10 +87,54 @@ export function panelCanvas(project: Project): PlacedSurface[] {
     });
 }
 
-/** The canvas round `active` (v0.9 E12): every surface, `active` among them; null on a sheet. */
-export function panelPicture(project: Project, active: Page): PlacedSurface[] | null {
+/**
+ * The panel's views (v0.9 E116): the *Net*, every surface where it's placed, the one laid out on; and three presets of
+ * it, each showing only its own surfaces together. Nothing's copied: an edit in one is an edit on the net.
+ */
+export type PanelView = "net" | "door" | "backplate" | "field";
+export const PANEL_VIEWS: { view: PanelView; name: string; title: string }[] = [
+  { view: "net", name: "Net", title: "Every surface of the panel, where it's placed: the panel unfolded" },
+  { view: "door", name: "Door", title: "The door and its inside alone, side by side" },
+  { view: "backplate", name: "Backplate", title: "The backplates alone, and the internal walls' faces beside them" },
+  { view: "field", name: "Field", title: "The door beside the backplates, as you'd stand at the open panel" },
+];
+const SHOWS: Record<Exclude<PanelView, "net">, GaView[]> = {
+  door: ["door-front", "door-back"],
+  backplate: ["backplate", "wall"],
+  field: ["door-front", "backplate"],
+};
+
+/** Whether a view of the panel shows a surface. */
+export const inView = (view: PanelView, page: Pick<Page, "ga">): boolean => view === "net" || (!!page.ga && SHOWS[view].includes(page.ga.view));
+
+/** A preset's surfaces (v0.9 E116), tops level, left to right as `SHOWS` has them; the backplates where they are in the panel. */
+function presetPicture(project: Project, view: Exclude<PanelView, "net">): PlacedSurface[] {
+  const out: PlacedSurface[] = [];
+  const surfaces = project.pages.filter((p) => p.surface && p.ga);
+  let x = 0;
+  for (const kind of SHOWS[view]) {
+    const own = surfaces.filter((p) => p.ga!.view === kind);
+    if (kind === "backplate" && own.length) {
+      const cells = own.map((p) => ({ p, c: plateCell(p) }));
+      for (const { p, c } of cells) out.push({ page: p, x: x + c.x, y: c.y, w: gaFrame(project, p).w, h: gaFrame(project, p).h });
+      x += Math.max(...cells.map(({ c }) => c.x + c.w)) + PANEL_GAP;
+    } else
+      for (const p of own) {
+        const f = gaFrame(project, p);
+        out.push({ page: p, x, y: 0, w: f.w, h: f.h });
+        x += f.w + PANEL_GAP;
+      }
+  }
+  return out;
+}
+
+/**
+ * The canvas round `active` (v0.9 E12): every surface, or in a preset its own (v0.9 E116), `active` among them; null on
+ * a sheet. A surface the preset doesn't show is shown on the net.
+ */
+export function panelPicture(project: Project, active: Page, view: PanelView = "net"): PlacedSurface[] | null {
   if (!active.surface || !active.ga) return null;
-  const all = panelCanvas(project);
+  const all = view !== "net" && inView(view, active) ? presetPicture(project, view) : panelCanvas(project);
   return all.some((s) => s.page.id === active.id) ? all : null;
 }
 

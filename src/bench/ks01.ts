@@ -2373,6 +2373,12 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       "C1 and C2, refused while it's there.",
     ].join("\n"),
   });
+  // v0.9 E88: rail and trunking on the left side, a part clipped to the rail, a view of it under the gland plate's.
+  const leftSide = surface("side-left");
+  addGaItem(p, leftSide.id, { kind: "trunking", x: 25, y: 60, w: 200, h: 40 });
+  addGaItem(p, leftSide.id, { kind: "rail", x: 25, y: 160, w: 200, h: 35 });
+  addGaItem(p, leftSide.id, { kind: "device", x: 60, y: 132.5, w: 70, h: 90, refs: [], text: "Heater" });
+  updateGaItem(p, insideSheet.id, placeView(p, insideSheet.id, leftSide.id, [165, 74]).id, { zoom: 1 / 15 });
   addElement(p, insideSheet.id, "text", [88, 25], {
     params: { width: 48 },
     label: [
@@ -2382,6 +2388,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       "three glands through it, each with its cut-out;",
       "the UPS stands inside on it, no hole. Panel",
       "shows its top and bottom by its backplate (E85).",
+      "Its left side has a rail, trunking and a heater",
+      "on the rail (E88).",
     ].join("\n"),
   });
   arrangeAsNet(p);

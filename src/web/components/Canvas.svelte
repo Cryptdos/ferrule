@@ -55,6 +55,7 @@
     newPoles,
     type WireEnd,
     placeSurface,
+    lockSurface,
   } from "../../core/ops";
   import { paperColour, settings } from "../settings.svelte";
   import { benchOf, canRotate, codeRects, endNameRects, getSymbol, isBar, isTimerCoil, labelBlockRect, ratingBlockRect, tagBlockRect, localGeometry, defaultParams, formatPoints, nearestOnOutline, outlinePoint, partPoints, viewLayout, textBounds, PLANT, type Geometry } from "../../core/symbols";
@@ -451,7 +452,7 @@
    * The panel on one canvas (v0.9 E12): where each surface sits on it, at 1 to 1, the one worked on among them; null on
    * a sheet. The others are drawn round it, each keeping its own datum; one clicked is worked on in place.
    */
-  const picture = $derived(page.ga && page.surface && editor.mode !== "annotate" ? panelPicture(editor.project, page) : null);
+  const picture = $derived(page.ga && page.surface && editor.mode !== "annotate" ? panelPicture(editor.project, page, editor.panelView) : null);
   const here = $derived(picture?.find((s) => s.page.id === page.id) ?? null);
   /** A panel mm (v0.9 E8) in this sheet's units. */
   const panelUnits = (x: number, y: number): Vec => [GA_ORIGIN[0] + mmToUnits(page.ga!, x - here!.x), GA_ORIGIN[1] + mmToUnits(page.ga!, y - here!.y)];
@@ -460,16 +461,21 @@
       ? picture.filter((s) => s.page.id !== page.id).map((s) => ({ page: s.page, dx: mmToUnits(page.ga!, s.x - here.x), dy: mmToUnits(page.ga!, s.y - here.y), scale: page.ga!.scale, w: mmToUnits(page.ga!, s.w), h: mmToUnits(page.ga!, s.h) }))
       : null,
   );
-  /** The whole canvas in view (v0.9 E12), as *Fit* fits a sheet. */
-  function fitPicture(): void {
-    if (!picture || !here || !page.ga) return;
+  /** What the canvas holds (v0.9 E12), in sheet mm: every surface shown, with room above for their names. */
+  function pictureBox(): { x0: number; y0: number; x1: number; y1: number } | null {
+    if (!picture || !here || !page.ga) return null;
     const pts = picture.flatMap((s) => [panelUnits(s.x, s.y), panelUnits(s.x + s.w, s.y + s.h)]).map(([x, y]): Vec => [AREA_MM.x + x * UNIT_MM, AREA_MM.y + y * UNIT_MM]);
-    const x0 = Math.min(...pts.map((q) => q[0])) - 15;
-    const x1 = Math.max(...pts.map((q) => q[0])) + 15;
     const top = Math.min(...pts.map((q) => q[1]));
     const y1 = Math.max(...pts.map((q) => q[1])) + 15;
-    // Room above for the surfaces' names (v0.9 E12).
-    const y0 = top - 15 - (y1 - top) * 0.06;
+    return { x0: Math.min(...pts.map((q) => q[0])) - 15, x1: Math.max(...pts.map((q) => q[0])) + 15, y0: top - 15 - (y1 - top) * 0.06, y1 };
+  }
+  /** The whole canvas in view (v0.9 E12), as *Fit* fits a sheet. */
+  function fitPicture(): void {
+    const b = pictureBox();
+    if (b) fitBox(b);
+  }
+  /** A box (sheet mm) brought into the part of the canvas the browser doesn't cover, as large as it goes. */
+  function fitBox({ x0, y0, x1, y1 }: { x0: number; y0: number; x1: number; y1: number }): void {
     const inset = covered() < box.w * 0.5 ? covered() : 0;
     const aw = Math.max(1, box.w - inset);
     const bh = Math.max(1, box.h);
@@ -481,8 +487,24 @@
    * comes back where it was left, and one not seen before is fitted. The panel's is kept in its own millimetres, so it's
    * the same whichever surface was worked on when it was left; as a centre and a scale, so it holds as the tile is sized.
    */
-  const viewKey = $derived(`${tile ?? ""}|${picture ? "panel" : page.id}`);
+  const viewKey = $derived(`${tile ?? ""}|${picture ? `panel:${editor.panelView}` : page.id}`);
   let shownKey = "";
+  /**
+   * A surface moved leaves the view where it is (v0.9 E83): the sheet is drawn from the surface worked on, so when that
+   * one's place changes (dragged, or an undo) the view goes the other way by as much, and only the surface moves.
+   */
+  let hereWas: { key: string; id: string; x: number; y: number } | null = null;
+  $effect(() => {
+    const h = here;
+    const key = viewKey;
+    untrack(() => {
+      const was = hereWas;
+      hereWas = h ? { key, id: h.page.id, x: h.x, y: h.y } : null;
+      if (!h || !page.ga || !was || was.key !== key || was.id !== h.page.id || (was.x === h.x && was.y === h.y)) return;
+      const k = mmToUnits(page.ga, 1) * UNIT_MM;
+      view = { ...view, x: view.x - (h.x - was.x) * k, y: view.y - (h.y - was.y) * k };
+    });
+  });
   /** A sheet millimetre of the panel's canvas as a panel one: k sheet mm a panel mm, from (x0, y0). */
   const panelMap = (): { k: number; x0: number; y0: number } | null => {
     if (!picture || !here || !page.ga) return null;
@@ -534,8 +556,35 @@
    * to the whole mm. `at` is the pointer, `from` where it was taken, in units.
    */
   let surfDrag: { id: string; from: Vec; at: Vec } | null = $state(null);
-  /** A surface's name tag on the canvas, at a size that reads on screen whatever the zoom. */
-  const tagSize = $derived(Math.max(0.6, (view.w / UNIT_MM) * 0.011));
+  /** One screen pixel in the sheet's units: the surfaces' names are one size on screen at any zoom (v0.9 E84). */
+  const px = $derived(view.w / Math.max(1, box.w) / UNIT_MM);
+  const TAG = 13;
+  /** A handle's size in units: on the panel, drawn at 1 to 1 and looked at from far out, 8 px on screen (v0.9 E84). */
+  const grip = $derived(picture ? 8 * px : 1);
+  /**
+   * Each surface's name (v0.9 E84): just above its paper's top left corner (6 and 9 units out, as `Sheet` draws it), cut short where the next surface's would meet it
+   * (the whole of it on the one worked on, outlined, and on hover). The one worked on is drawn last, over the rest.
+   */
+  const tags = $derived.by(() => {
+    if (!picture || !here || !page.ga) return [];
+    const out = picture.map((s) => {
+      const [x, y] = panelUnits(s.x, s.y);
+      const next = Math.min(...picture.filter((o) => o !== s && o.x > s.x && Math.abs(o.y - s.y) < 1).map((o) => panelUnits(o.x, o.y)[0]), Infinity);
+      const name = s.page.title || "Surface";
+      const own = s.page.id === page.id;
+      const lock = s.page.locked || (own && editor.panelView === "net");
+      const room = Math.max(2, Math.floor((next - x) / px / (TAG * 0.58)) - 1 - (lock ? 2 : 0));
+      const text = own || name.length <= room ? name : `${name.slice(0, Math.max(1, room - 1)).trimEnd()}…`;
+      return { s, x, y, name, text, own, lock };
+    });
+    return out.sort((a, b) => Number(a.own) - Number(b.own));
+  });
+  /** A part where it is on the canvas, whichever surface it's on (v0.9 E121), in units. */
+  function partBox(s: PlacedSurface, it: GaItem): { x: number; y: number; w: number; h: number } {
+    const f = gaFrame(editor.project, s.page);
+    const [x, y] = panelUnits(s.x + it.x - f.x0, s.y + it.y - (f.y0 ?? 0));
+    return { x, y, w: mmToUnits(page.ga!, it.w), h: mmToUnits(page.ga!, it.h) };
+  }
   /** The surface under a point outside the one worked on (v0.9 E8), to work on it in place. */
   function surfaceAt(pt: Vec): PlacedSurface | null {
     if (!picture || !here || !page.ga) return null;
@@ -1236,13 +1285,13 @@
       return;
     }
     const corner = gaCorner();
-    if (corner && Math.abs(pt[0] - corner.at[0]) < 0.9 && Math.abs(pt[1] - corner.at[1]) < 0.9) {
+    if (corner && Math.abs(pt[0] - corner.at[0]) < 0.9 * grip && Math.abs(pt[1] - corner.at[1]) < 0.9 * grip) {
       gesture = { kind: "gasize", id: corner.it.id, start: mm, size: [corner.it.w, corner.it.h], delta: [0, 0] };
       return;
     }
     // A rail or trunking pulled from its start (v0.8 E379): its far end stays where it is, and what's on it too.
     const startAt = corner ? startHandleAt(corner.it, gaRect(corner.it)!) : null;
-    if (corner && startAt && Math.abs(pt[0] - startAt[0]) < 0.9 && Math.abs(pt[1] - startAt[1]) < 0.9) {
+    if (corner && startAt && Math.abs(pt[0] - startAt[0]) < 0.9 * grip && Math.abs(pt[1] - startAt[1]) < 0.9 * grip) {
       gesture = { kind: "gasize", id: corner.it.id, start: mm, size: [corner.it.w, corner.it.h], delta: [0, 0], fromStart: true, at0: [corner.it.x, corner.it.y] };
       return;
     }
@@ -2441,6 +2490,7 @@
     untrack(() => {
       const id = editor.highlight;
       if (!id || !svg || !isActive) return;
+      if (framePicked()) return;
       const at = focusPoint(id);
       if (!at) return;
       const cx = AREA_MM.x + at[0] * UNIT_MM;
@@ -2455,6 +2505,22 @@
     });
   });
 
+  /**
+   * On the panel, what was gone to brought into view with room round it (v0.9 E121): every part picked, on whichever
+   * surface. A part is small on the whole canvas, so the view goes in to it, to a third of the canvas at most.
+   */
+  function framePicked(): boolean {
+    if (!picture) return false;
+    const boxes = picture.flatMap((s) => (s.page.gaItems ?? []).filter((i) => editor.selection.includes(i.id) && i.kind !== "dim").map((i) => partBox(s, i)));
+    if (!boxes.length) return false;
+    const x0 = Math.min(...boxes.map((b) => b.x));
+    const y0 = Math.min(...boxes.map((b) => b.y));
+    const w = Math.max(...boxes.map((b) => b.x + b.w)) - x0;
+    const h = Math.max(...boxes.map((b) => b.y + b.h)) - y0;
+    const pad = Math.max(w, h, mmToUnits(page.ga!, 120));
+    fitBox({ x0: AREA_MM.x + (x0 - pad) * UNIT_MM, y0: AREA_MM.y + (y0 - pad) * UNIT_MM, x1: AREA_MM.x + (x0 + w + pad) * UNIT_MM, y1: AREA_MM.y + (y0 + h + pad) * UNIT_MM });
+    return true;
+  }
   /** Where to centre for an element, a wire (the middle of its route) or a GA item, in sheet units. */
   function focusPoint(id: string): [number, number] | null {
     const el = page.elements.find((x) => x.id === id);
@@ -2478,6 +2544,24 @@
     if (editor.highlight && !editor.selection.includes(editor.highlight)) editor.highlight = null;
   });
 
+  /** The overview on the panel's canvas (v0.9 E89): everything placed, each surface with its parts' boxes, in sheet mm. */
+  const overview = $derived.by(() => {
+    const b = pictureBox();
+    if (!b || !picture) return null;
+    const mm = (r: { x: number; y: number; w: number; h: number }) => ({ x: AREA_MM.x + r.x * UNIT_MM, y: AREA_MM.y + r.y * UNIT_MM, w: r.w * UNIT_MM, h: r.h * UNIT_MM });
+    return {
+      box: b,
+      surfaces: picture.map((s) => {
+        const [x, y] = panelUnits(s.x, s.y);
+        return {
+          id: s.page.id,
+          here: s.page.id === page.id,
+          rect: mm({ x, y, w: mmToUnits(page.ga!, s.w), h: mmToUnits(page.ga!, s.h) }),
+          parts: (s.page.gaItems ?? []).filter((i) => i.kind === "device" || i.kind === "rail" || i.kind === "trunking" || i.kind === "label").map((i) => mm(partBox(s, i))),
+        };
+      }),
+    };
+  });
   /** A part whose row is hovered in Simulate's panel (v0.8 E113): ringed where it's shown, the view left as it is. */
   const hovered = $derived.by(() => {
     const id = editor.hoverRing;
@@ -2882,6 +2966,7 @@
 <svg
   bind:this={svg}
   class="canvas {cursorClass}"
+  class:panelled={!!picture}
   viewBox="{view.x} {view.y} {view.w} {viewH}"
   onwheel={onWheel}
   onpointerdown={onPointerDown}
@@ -3042,10 +3127,10 @@
             <!-- No corner square on a door device: it's its device's size (v0.8 E189); nor on an earth bar (E254) or a terminal strip (v0.9 E123). -->
             {#if editor.selection.length === 1 && it.kind !== "frame" && it.kind !== "dim" && it.kind !== "earthbar" && !doorDevicePart(editor.project, it) && !itemStrip(editor.project, it)}
               {@const at = handleAt(it, r)}
-              <rect class="handle" x={at[0] - 0.5} y={at[1] - 0.5} width="1" height="1" />
+              <rect class="handle" x={at[0] - grip / 2} y={at[1] - grip / 2} width={grip} height={grip} />
               <!-- A rail's or trunking's second handle, at its start (v0.8 E379). -->
               {@const st = startHandleAt(it, r)}
-              {#if st}<rect class="handle" x={st[0] - 0.5} y={st[1] - 0.5} width="1" height="1" />{/if}
+              {#if st}<rect class="handle" x={st[0] - grip / 2} y={st[1] - grip / 2} width={grip} height={grip} />{/if}
             {/if}
           {/if}
         {/if}
@@ -3185,37 +3270,74 @@
         <rect class="band" x={gaNew.x} y={gaNew.y} width={Math.max(0.2, gaNew.w)} height={Math.max(0.2, gaNew.h)} />
       {/if}
       {#if picture && here}
-        <!-- The panel's canvas (v0.9 E12): each surface's name over its top left, dragged to move it (not in Simulate). -->
-        {#each picture as s (s.page.id)}
-          {@const [x0, y0] = panelUnits(s.x, s.y)}
+        <!-- The panel's canvas (v0.9 E12): each surface's name over its top left, dragged to move it on the net (not in
+             Simulate), a padlock by one that's locked, a click on it locking and unlocking it (v0.9 E82, E84). -->
+        {#each tags as g (g.s.page.id)}
+          {@const s = g.s}
           {@const moved = surfDrag?.id === s.page.id ? surfDrag : null}
           {@const dx = moved ? moved.at[0] - moved.from[0] : 0}
           {@const dy = moved ? moved.at[1] - moved.from[1] : 0}
           {#if moved}
             {@const [x1, y1] = panelUnits(s.x + s.w, s.y + s.h)}
-            <rect class="band" x={x0 + dx} y={y0 + dy} width={x1 - x0} height={y1 - y0} />
+            <rect class="band" x={g.x + dx} y={g.y + dy} width={x1 - g.x} height={y1 - g.y} />
           {/if}
-          <text
-            class="surface-tag"
-            class:here={s.page.id === page.id}
-            x={x0 + dx}
-            y={y0 + dy - tagSize * 0.6}
-            font-size={tagSize}
-            role="button"
-            tabindex="-1"
-            class:locked={!!s.page.locked}
-            onpointerdown={(e) => {
-              if (e.button !== 0 || sim) return;
-              e.stopPropagation();
-              // Locked in place (v0.9 E12): it isn't moved; it's said why.
-              if (s.page.locked) {
-                editor.flash(`${s.page.title || "That surface"} is locked in place: untick Locked in place in its settings to move it`);
-                return;
-              }
-              const at = toUnits(e);
-              surfDrag = { id: s.page.id, from: at, at };
-            }}
-          >{s.page.title || "Surface"}{s.page.locked ? " · locked" : ""}</text>
+          <g transform="translate({g.x + dx - 6} {g.y + dy - 9}) scale({px})">
+            {#if g.own}<rect class="surface-box" x="-5" y={-TAG - 10} width={g.text.length * TAG * 0.58 + 10 + (g.lock ? 17 : 0)} height={TAG + 8} rx="3" />{/if}
+            <text
+              class="surface-tag"
+              class:here={g.own}
+              x={g.lock ? 17 : 0}
+              y="-7"
+              font-size={TAG}
+              role="button"
+              tabindex="-1"
+              class:locked={!!s.page.locked || editor.panelView !== "net"}
+              onpointerdown={(e) => {
+                if (e.button !== 0 || sim) return;
+                e.stopPropagation();
+                // A preset shows its surfaces together (v0.9 E116): they're moved on the net.
+                if (editor.panelView !== "net") {
+                  if (!g.own) workOn(s);
+                  else editor.flash("Surfaces are moved on the Net");
+                  return;
+                }
+                // Locked in place (v0.9 E12): it isn't moved; it's said why.
+                if (s.page.locked) {
+                  editor.flash(`${g.name} is locked in place: click the padlock by its name to move it`);
+                  return;
+                }
+                const at = toUnits(e);
+                surfDrag = { id: s.page.id, from: at, at };
+              }}
+            ><title>{g.name}</title>{g.text}</text>
+            {#if g.lock}
+              <!-- svelte-ignore a11y_click_events_have_key_events -->
+              <g
+                class="padlock"
+                class:open={!s.page.locked}
+                transform="translate(0 {-TAG - 5})"
+                role="button"
+                tabindex="-1"
+                aria-label={s.page.locked ? `Unlock ${g.name}` : `Lock ${g.name} in place`}
+                onpointerdown={(e) => e.stopPropagation()}
+                onclick={() => !sim && editor.apply((p) => lockSurface(p, s.page.id, !s.page.locked))}
+              >
+                <title>{s.page.locked ? "Locked in place: click to unlock it" : "Click to lock it in place"}</title>
+                <rect class="hitbox" x="-2" y="-2" width="17" height="17" />
+                <path d={s.page.locked ? "M4 6 V4 a2.5 2.5 0 0 1 5 0 V6" : "M4 6 V4 a2.5 2.5 0 0 1 5 0"} />
+                <rect class="body" x="2" y="6" width="9" height="6.5" rx="1" />
+              </g>
+            {/if}
+          </g>
+        {/each}
+        <!-- What a finding names on the other surfaces (v0.9 E121), picked with the one gone to. -->
+        {#each picture as s (s.page.id)}
+          {#if s.page.id !== page.id}
+            {#each (s.page.gaItems ?? []).filter((i) => selected.has(i.id)) as it (it.id)}
+              {@const r = partBox(s, it)}
+              <rect class="sel through" x={r.x - 0.3} y={r.y - 0.3} width={r.w + 0.6} height={r.h + 0.6} />
+            {/each}
+          {/if}
         {/each}
       {/if}
       {#if levelGuide}
@@ -3372,6 +3494,7 @@
     {view}
     {viewH}
     sheet={page.surface ? page.title : `${page.number} / ${sheetCount(editor.project)}`}
+    panel={overview}
     onmove={(x, y) => (view = { ...view, x, y })}
   />
 {/if}
@@ -3712,6 +3835,45 @@
   }
   .surface-tag.locked {
     cursor: default;
+  }
+  .surface-tag:focus,
+  .padlock:focus {
+    outline: none;
+  }
+  /* On the panel, drawn at 1 to 1 and looked at from far out, what's picked is outlined at one width on screen (v0.9 E84, E121). */
+  .panelled .sel,
+  .panelled .handle,
+  .panelled .snap-guide {
+    vector-effect: non-scaling-stroke;
+    stroke-width: 1.5px;
+  }
+  .panelled .sel {
+    stroke-dasharray: 5px 3px;
+  }
+  .surface-box {
+    fill: var(--panel);
+    stroke: var(--accent);
+    stroke-width: 1;
+    pointer-events: none;
+  }
+  .padlock {
+    cursor: pointer;
+    fill: none;
+    stroke: var(--text-2);
+    stroke-width: 1.4;
+  }
+  .padlock .body {
+    fill: var(--text-2);
+  }
+  .padlock.open .body {
+    fill: none;
+  }
+  .padlock .hitbox {
+    fill: transparent;
+    stroke: none;
+  }
+  .padlock:hover {
+    stroke: var(--accent);
   }
   .surface-tag.here {
     fill: var(--accent);

@@ -14,6 +14,7 @@
     viewH,
     sheet = "",
     store = "ferrule.atlas",
+    panel = null,
     onmove,
   }: {
     project: Project;
@@ -24,8 +25,13 @@
     sheet?: string;
     /** Where it remembers being folded away. */
     store?: string;
+    /** The panel's canvas (v0.9 E89): everything on it and how far it goes, in place of the sheet. */
+    panel?: { box: { x0: number; y0: number; x1: number; y1: number }; surfaces: { id: string; here: boolean; rect: Box; parts: Box[] }[] } | null;
     onmove: (x: number, y: number) => void;
   } = $props();
+  type Box = { x: number; y: number; w: number; h: number };
+  /** What the overview shows: the sheet, or everything on the panel's canvas. */
+  const shows = $derived(panel ? { x: panel.box.x0, y: panel.box.y0, w: panel.box.x1 - panel.box.x0, h: panel.box.y1 - panel.box.y0 } : { x: 0, y: 0, w: SHEET_MM.w, h: SHEET_MM.h });
 
   const W = 190;
   const KEY = store;
@@ -71,27 +77,37 @@
     grab = null;
   }
   // The whole sheet is in view: the outline would just be the sheet's edge.
-  const all = $derived(view.x <= 0 && view.y <= 0 && view.x + view.w >= SHEET_MM.w && view.y + viewH >= SHEET_MM.h);
+  const all = $derived(view.x <= shows.x && view.y <= shows.y && view.x + view.w >= shows.x + shows.w && view.y + viewH >= shows.y + shows.h);
 </script>
 
 <div class="atlas" class:folded={!shown}>
   {#if shown}
     <svg
       bind:this={svg}
+      class:panelled={!!panel}
       width={W}
-      height={(W * SHEET_MM.h) / SHEET_MM.w}
-      viewBox="0 0 {SHEET_MM.w} {SHEET_MM.h}"
+      height={Math.min(180, (W * shows.h) / shows.w)}
+      viewBox="{shows.x} {shows.y} {shows.w} {shows.h}"
       role="application"
-      aria-label="Sheet overview: drag the outline to move the view"
+      aria-label={panel ? "The panel's overview: drag the outline to move the view" : "Sheet overview: drag the outline to move the view"}
       onpointerdown={down}
       onpointermove={move}
       onpointerup={up}
     >
-      <g class="mini"><Sheet {project} {page} /></g>
+      {#if panel}
+        <g class="panel">
+          {#each panel.surfaces as s (s.id)}
+            <rect class="surface" class:here={s.here} x={s.rect.x} y={s.rect.y} width={s.rect.w} height={s.rect.h} />
+            {#each s.parts as r, i (i)}<rect class="part" x={r.x} y={r.y} width={r.w} height={r.h} />{/each}
+          {/each}
+        </g>
+      {:else}
+        <g class="mini"><Sheet {project} {page} /></g>
+      {/if}
       {#if !all}
-        <rect class="shade" x="-1000" y="-1000" width="3000" height="3000" mask="url(#atlas-hole)" />
+        <rect class="shade" x={shows.x} y={shows.y} width={shows.w} height={shows.h} mask="url(#atlas-hole)" />
         <mask id="atlas-hole">
-          <rect x="-1000" y="-1000" width="3000" height="3000" fill="#fff" />
+          <rect x={shows.x} y={shows.y} width={shows.w} height={shows.h} fill="#fff" />
           <rect x={view.x} y={view.y} width={view.w} height={viewH} fill="#000" />
         </mask>
         <rect class="port" x={view.x} y={view.y} width={view.w} height={viewH} />
@@ -134,8 +150,24 @@
     background: var(--paper);
     overflow: hidden;
   }
-  .mini {
+  .mini,
+  .panel {
     pointer-events: none;
+  }
+  svg.panelled {
+    background: var(--desk);
+  }
+  .surface {
+    fill: var(--paper);
+    stroke: var(--line-strong);
+    vector-effect: non-scaling-stroke;
+  }
+  .surface.here {
+    stroke: var(--accent);
+  }
+  .part {
+    fill: var(--text-3);
+    opacity: 0.45;
   }
   .shade {
     fill: color-mix(in srgb, var(--tip) 18%, transparent);
@@ -145,6 +177,7 @@
     fill: none;
     stroke: var(--accent);
     stroke-width: 2;
+    vector-effect: non-scaling-stroke;
     cursor: move;
   }
   .fold {

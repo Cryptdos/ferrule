@@ -5,6 +5,7 @@
  */
 import type { Project } from "../core/model";
 import { settleProject } from "../core/elementindex";
+import { type PanelView, inView } from "../core/panelview";
 import { OpError, ensurePanel } from "../core/ops";
 import { routePage } from "../core/routing";
 import { routesStale } from "../core/wires";
@@ -590,6 +591,15 @@ export class Editor {
 
   /** The surface last worked on (v0.9 E15): *Panel* opens the canvas on it. */
   lastSurface: string = $state("");
+  /** Which of the panel's views is showing (v0.9 E116): the net, or a preset of it. Simulate opens on the same one. */
+  panelView: PanelView = $state("net");
+  /** Show one of the panel's views, on the surface worked on where it shows it, else its first. */
+  showPanelView(view: PanelView): void {
+    this.panelView = view;
+    if (this.page.surface && inView(view, this.page)) return;
+    const to = this.project.pages.find((p) => p.surface && p.ga && inView(view, p));
+    if (to) this.setPage(to.id);
+  }
   /** The sheet open before the panel (v0.9 E119), to go back to; the first where there's none. */
   private sheetLeft = "";
   lastSheetId(): string {
@@ -601,7 +611,10 @@ export class Editor {
     if (id === this.pageId) return;
     if (!this.page.surface) this.sheetLeft = this.pageId;
     this.pageId = id;
-    if (this.project.pages.find((p) => p.id === id)?.surface) this.lastSurface = id;
+    const to = this.project.pages.find((p) => p.id === id);
+    if (to?.surface) this.lastSurface = id;
+    // One the view doesn't show is shown on the net (v0.9 E116).
+    if (to?.surface && !inView(this.panelView, to)) this.panelView = "net";
     this.selection = [];
     this.markSeen();
   }
@@ -612,7 +625,7 @@ export class Editor {
    */
   openPanel(): boolean {
     const surfaces = this.project.pages.filter((p) => p.surface);
-    const to = surfaces.find((p) => p.id === this.lastSurface) ?? surfaces.find((p) => p.ga?.view === "backplate") ?? surfaces[0];
+    const to = surfaces.find((p) => p.id === this.lastSurface && inView(this.panelView, p)) ?? surfaces.find((p) => inView(this.panelView, p) && p.ga?.view === "backplate") ?? surfaces.find((p) => p.ga?.view === "backplate") ?? surfaces[0];
     if (!to) return false;
     if (this.mode !== "simulate") this.mode = "ga";
     this.setPage(to.id);
@@ -766,6 +779,19 @@ export class Editor {
     // Show where we've landed: the canvas brings it into view and rings it until it's unselected.
     this.highlight = id;
     this.focusRequest++;
+  }
+
+  /**
+   * Go to everything a finding is about (Check's *Show*): its first, as `goTo` does, with all of it on that sheet
+   * picked. On the panel (v0.9 E121) every part it names is picked, whichever surface each is on, and framed.
+   */
+  goToAll(ids: string[], opts: { workbench?: boolean } = {}): void {
+    if (!ids.length) return;
+    this.goTo(ids[0]!, opts);
+    const page = this.page;
+    const here = new Set([...page.elements, ...page.segments, ...(page.gaItems ?? [])].map((x) => x.id));
+    const panel = page.surface ? new Set(this.project.pages.filter((p) => p.surface).flatMap((p) => (p.gaItems ?? []).map((i) => i.id))) : null;
+    this.selection = ids.filter((id) => here.has(id) || panel?.has(id));
   }
 
   /** A line to act on beside the toast's message (v0.8 E195's *Close up*), while it shows. */
