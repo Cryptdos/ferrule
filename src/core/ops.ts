@@ -3174,7 +3174,8 @@ function rotateGaItemsAs(project: Project, pageId: string, ids: string[]): void 
       else it.turned = true;
     }
     // A run of trunking or a DIN rail turned keeps its width and length (v0.8 E190, E286): R is what turns its way.
-    if (it.kind === "trunking" || it.kind === "rail") {
+    // So does a terminal strip (v0.9 E122): which way it lies is its own, not its longer side's.
+    if (it.kind === "trunking" || it.kind === "rail" || itemStrip(project, it)) {
       if (it.upright) delete it.upright;
       else it.upright = true;
     }
@@ -3428,7 +3429,7 @@ export function splitGaStrip(project: Project, pageId: string, id: string, at: s
   const i = refs.indexOf(at);
   if (i < 0) throw new OpError("That terminal isn't in this part of the strip");
   if (i === 0) throw new OpError("Split at a terminal after the first");
-  const upright = it.h > it.w;
+  const upright = !!it.upright;
   const head = refs.slice(0, i);
   const tail = refs.slice(i);
   const made = splitStrip(project, head[head.length - 1]!, name, opts);
@@ -3809,13 +3810,14 @@ function fitGaItem(project: Project, it: GaItem): void {
     if (el) size = deviceSize(project, el);
   }
   if (!size) return;
-  // On its side stays on its side.
-  const onSide = it.w > it.h && size.h > size.w;
-  const cx = it.x + it.w / 2;
+  // On its side stays on its side; a strip by its own way, as it can be longer or shorter than it's tall (v0.9 E122).
+  const onSide = itemStrip(project, it) ? !!it.upright : it.w > it.h && size.h > size.w;
+  const [cx, cy] = [it.x + it.w / 2, it.y + it.h / 2];
   it.w = onSide ? size.h : size.w;
   it.h = onSide ? size.w : size.h;
-  // Grows about its middle along a rail; the top stays on the rail.
+  // Grows about its middle along a rail; the top stays on the rail. A strip's middle stays on its rail both ways (E122).
   it.x = Math.round((cx - it.w / 2) * 2) / 2;
+  if (itemStrip(project, it)) it.y = Math.round((cy - it.h / 2) * 2) / 2;
 }
 
 /**

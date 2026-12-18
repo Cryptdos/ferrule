@@ -664,18 +664,20 @@
         {/if}
         {#if sp?.length}
           <!-- A strip as it's built (v0.8 E316): each piece at its width along it, an end, a marker or a plate shaded,
-               earth blocks green-yellow; a block of levels is one piece. -->
-          {@const along = w >= h ? w : h}
+               earth blocks green-yellow; a block of levels is one piece. Along its rail, however short it is (v0.9 E122):
+               its own way, not its longer side. -->
+          {@const across = !it.upright}
+          {@const along = across ? w : h}
           {@const total = sp.reduce((a, q) => a + q.w, 0) || 1}
           {#each sp as q, i (i)}
             {@const a = (along * sp.slice(0, i).reduce((acc, r) => acc + r.w, 0)) / total}
             {@const len = (along * q.w) / total}
             {@const shade = q.kind === "clamp" || q.kind === "plate" ? "stripend" : q.kind === "carrier" ? "carrier" : q.terminals[0]?.params.function === "earth" ? "earth" : ""}
             {#if shade}
-              {#if w >= h}<rect class={shade} x={x + a} {y} width={len} height={h} />{:else}<rect class={shade} {x} y={y + a} width={w} height={len} />{/if}
+              {#if across}<rect class={shade} x={x + a} {y} width={len} height={h} />{:else}<rect class={shade} {x} y={y + a} width={w} height={len} />{/if}
             {/if}
             {#if i > 0}
-              {#if w >= h}<line class="slice" x1={x + a} y1={y} x2={x + a} y2={y + h} />{:else}<line class="slice" x1={x} y1={y + a} x2={x + w} y2={y + a} />{/if}
+              {#if across}<line class="slice" x1={x + a} y1={y} x2={x + a} y2={y + h} />{:else}<line class="slice" x1={x} y1={y + a} x2={x + w} y2={y + a} />{/if}
             {/if}
           {/each}
         {:else}

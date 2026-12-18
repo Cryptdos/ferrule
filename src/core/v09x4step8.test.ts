@@ -172,7 +172,8 @@ test("E104: on the terminals' panel side, dashed between its dots", () => {
 test("E105, E144: what the pill is for; a terminal with no device in amber", () => {
   const w = read("StripWindow.svelte");
   expect(w).toContain("How it clamps (screw, spring clamp or push-in) isn't set in Devices, so the pick list and the bill can't name the part. Check says so too.");
-  expect(w).toMatch(/class:warn=\{r\.kind === "block" && !r\.device\}/);
+  expect(w).toContain('{@const bare = r.kind === "block" && !r.device}');
+  expect(w).toMatch(/tr\.bare td\.tag,\s*tr\.bare td:nth-child\(2\) \{\s*color: var\(--warn\)/);
 });
 
 test("E141: every terminal device under Terminals", () => {

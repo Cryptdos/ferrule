@@ -36,7 +36,7 @@ import {
 } from "./ga";
 import { PLATE_HOLE_MM, PUSH_RIVET, legendPlateBox, plateHoles, takesRivet } from "./plates";
 import type { Element, GaItem, Page, Project } from "./model";
-import { stripBom, stripRows, terminalSuits } from "./strips";
+import { levelName, stripBom, stripRows, terminalSuits } from "./strips";
 import { connectionText } from "./devices";
 import { jumperName, stripJumpers } from "./jumpers";
 import { displayTag } from "./tags";
@@ -236,7 +236,7 @@ export function stripSteps(project: Project, it: GaItem, strip: string): StripSt
       const k = terminalSuits(p.terminals[0]!);
       const name = `${p.device?.name ?? kindName[k] ?? "Terminal"}${conn(p.device)}`;
       const tags = p.terminals.map(tag);
-      const what = p.levels > 1 ? `${name}: markers ${tags.map((t, n) => `${t} (${["upper", "middle", "lower"][p.levels === 2 && n === 1 ? 2 : n]})`).join(" and ")} in, click it on` : `${name}: marker in, click it on`;
+      const what = p.levels > 1 ? `${name}: markers ${tags.map((t, n) => `${t} (${levelName(p.levels, n).toLowerCase()})`).join(" and ")} in, click it on` : `${name}: marker in, click it on`;
       lines.push({ piece: i, marker: tags.join(" / "), what });
     }
     // A jumper straight after the last terminal it joins.

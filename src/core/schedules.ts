@@ -4,8 +4,8 @@
 import { resolveFields } from "./fields";
 import { plantLabel, supplyMark } from "./model";
 import { colourText } from "./wirecolours";
-import type { Element, GaItem, IoPoint, Page, PlantItem, Project, Segment } from "./model";
-import { rotate, type Vec } from "./geometry";
+import type { Element, GaItem, IoPoint, Page, PlantItem, Project, Segment, TerminalRef } from "./model";
+import { columnOf, rotate, type Vec } from "./geometry";
 import { channelLabel, goesTo, pointType, systemGroups } from "./design";
 import { Nets, wiringOf } from "./wiring";
 import { displayTag, elementTexts, partTag } from "./tags";
@@ -13,7 +13,7 @@ import { address, printedTerminal } from "./xref";
 import { bareTerminalSize, earthBarSize, gaItemDevice, gaSizes, gaWords, sizeKey, stripPartPieces } from "./ga";
 import { stripBom, stripNames, stripPieces } from "./strips";
 import { controllerName, controllerOfModule, controllersInOrder, moduleTypeName, pointLabel, viewsOf } from "./modules";
-import { formLabel, printedPin } from "./points";
+import { formLabel, pointOfPin, printedPin } from "./points";
 import { terminalLabel } from "./terminals";
 import { isBar, isFusedTerminal, ratedByDevice, ratingDevice } from "./symbols";
 import { connectionText, deviceRatingText } from "./devices";
@@ -139,6 +139,82 @@ export function terminalSchedule(project: Project): TerminalRow[] {
     }
   }
   return rows.sort((a, b) => natural(a.strip, b.strip) || natural(a.terminal, b.terminal));
+}
+
+/** What a terminal does (v0.9 E101): what its wires go to on each side, and where it's drawn (*25 · 37*). */
+export interface TerminalDoes {
+  panel: string;
+  field: string;
+  where: string;
+}
+
+/**
+ * What each terminal does, for the strip window (v0.9 E101), so it needn't be looked up on the drawing: the parts its
+ * wires end at on its panel side and its field side, as the terminal schedule tells the two apart, tees and link ends
+ * followed; a plant's terminal with the point it's on; its panel side's potential by name, where it's on a supply's
+ * conductor; and, where no wire reaches its panel side, that its jumper does.
+ */
+export function terminalsDo(project: Project): (id: string) => TerminalDoes {
+  type At = { page: Page; seg: Segment; mine: TerminalRef; other: TerminalRef };
+  const els = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, { e, pg }] as const)));
+  const at = new Map<string, At[]>();
+  for (const page of project.pages)
+    for (const seg of page.segments)
+      for (const [mine, other] of [[seg.from, seg.to], [seg.to, seg.from]] as const) at.set(mine[0], [...(at.get(mine[0]) ?? []), { page, seg, mine, other }]);
+  const condOf = new Map(project.conductors.map((c) => [c.id, c]));
+  const jumpered = new Set((project.jumpers ?? []).flatMap((j) => j.terminals));
+  const named = (el: Element, term: string) => {
+    const item = el.symbol === "plant-view" ? project.plant.find((p) => p.id === el.params.plant) : undefined;
+    const point = item && pointOfPin(item).get(term);
+    return `${endName(project, el, term)}${point ? ` · ${point}` : ""}`;
+  };
+  /** The real ends a wire comes to, from here: on through tees and link ends. */
+  const endsOf = (x: At, from: string): string[] => {
+    const out: string[] = [];
+    const seen = new Set([x.seg.id]);
+    const queue: { ref: TerminalRef; seg: string }[] = [{ ref: x.other, seg: x.seg.id }];
+    while (queue.length) {
+      const { ref } = queue.pop()!;
+      const el = els.get(ref[0])?.e;
+      if (!el || el.id === from) continue;
+      const through = el.symbol === "junction" ? [el.id] : el.symbol === "link" ? el.links : null;
+      if (!through) {
+        out.push(named(el, ref[1]));
+        continue;
+      }
+      for (const id of through)
+        for (const n of at.get(id) ?? []) {
+          if (seen.has(n.seg.id)) continue;
+          seen.add(n.seg.id);
+          queue.push({ ref: n.other, seg: n.seg.id });
+        }
+    }
+    return out;
+  };
+  return (id) => {
+    const it = els.get(id);
+    if (!it) return { panel: "", field: "", where: "" };
+    const panel: string[] = [];
+    const field: string[] = [];
+    let cond: string | undefined;
+    for (const x of at.get(id) ?? []) {
+      const out = els.get(x.other[0])?.e.zone === "external" || (x.page.boundaryY === null && x.mine[1] === "2");
+      (out ? field : panel).push(...endsOf(x, id));
+      if (!out) cond ??= x.seg.conductor;
+    }
+    if (jumpered.has(id)) {
+      cond ??= project.conductors.find((c) => c.terminals.some(([e]) => e === id))?.id;
+      if (!panel.length) panel.push("its jumper");
+    }
+    const c = cond ? condOf.get(cond) : undefined;
+    const name = isOnEarth(it.e) ? "Earth" : c ? supplyOf(project, c)?.name : undefined;
+    const said = [...new Set(panel)];
+    return {
+      panel: [said.join(", "), name && !said.some((x) => x === name || x.startsWith(`${name} `)) ? name : ""].filter(Boolean).join(" · "),
+      field: [...new Set(field)].join(", "),
+      where: `${it.pg.number} · ${columnOf(it.e.pos[0])}`,
+    };
+  };
 }
 
 /**

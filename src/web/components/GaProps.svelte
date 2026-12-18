@@ -35,7 +35,6 @@
     DIN_RAIL_MM,
     railNumber,
     sheetLeaves,
-    stripSize,
     suitsKey,
     DETAIL_ZOOMS,
     placedAs,
@@ -98,9 +97,7 @@
   /** The size it has from its device (a strip: each terminal its device). */
   const devSize = $derived.by(() => {
     if (!one) return null;
-    // A strip's worked-out length (v0.8 E316), whatever its terminals' devices.
-    if (itemStrip(editor.project, one)) return stripSize(editor.project, one.refs ?? []);
-    if (!dev) return null;
+    if (!dev || stripName) return null;
     if (mod) return moduleGaSize(editor.project, mod);
     return first ? deviceSize(editor.project, first) : null;
   });
@@ -144,7 +141,7 @@
     <p class="hint">Pick a GA sheet from the list, or add one on the left.</p>
   {:else if one}
     {#if ip.id !== page.id}<p class="hint">On {where(ip)}, seen through a frame: changes are made there.</p>{/if}
-    <h3>{one.kind === "rail" ? `DIN rail ${railNumber(ip, one)}` : one.kind === "trunking" ? "Trunking" : one.kind === "earthbar" ? "Earth bar" : one.kind === "label" ? "Label plate" : one.kind === "dim" ? "Dimension" : one.kind === "detail" ? `Detail ${one.letter ?? ""}` : one.kind === "frame" ? (one.surface ? "View" : "Detail frame") : one.part === "handle" ? "Door handle" : "Device"}</h3>
+    <h3>{one.kind === "rail" ? `DIN rail ${railNumber(ip, one)}` : one.kind === "trunking" ? "Trunking" : one.kind === "earthbar" ? "Earth bar" : one.kind === "label" ? "Label plate" : one.kind === "dim" ? "Dimension" : one.kind === "detail" ? `Detail ${one.letter ?? ""}` : one.kind === "frame" ? (one.surface ? "View" : "Detail frame") : one.part === "handle" ? "Door handle" : stripName ? `Terminal strip ${stripName}` : "Device"}</h3>
     {#if one.kind === "detail"}
       {@const f = frameOf(editor.project, one.id)}
       <div class="grid">
@@ -402,12 +399,7 @@
         <span class:none={!stripDone}>{dev ? deviceLabel(dev) : stripDone ? "its terminals' devices" : "terminals with no device: their generic sizes"}</span>
         <button class="link-btn" onclick={() => editor.openStrip(stripName)} title="The strip as it's built: each terminal's device, its ends and markers">Terminals…</button>
       </div>
-      {#if devSize && handSized}
-        <p class="hint">
-          Sized by hand: {one.w} × {one.h} mm (it's worked out at {devSize.w} × {devSize.h}).
-          <button class="link-btn" onclick={() => editor.apply((p) => updateGaItem(p, ip.id, one.id, one.h > one.w ? { w: devSize.h, h: devSize.w } : { w: devSize.w, h: devSize.h }))}>Back to its worked-out size</button>
-        </p>
-      {/if}
+      <p class="hint">{one.upright ? one.h : one.w} mm, from its blocks.</p>
     {:else if rowKey}
       <!-- Shown, not set (v0.5 A70): a device is picked in Design. -->
       <div class="devline">
@@ -594,6 +586,10 @@
         <!-- A door device is its device's size, or the default for its kind (v0.8 E189): read only here. -->
         <label>Width (mm)<input type="number" value={one.w} disabled /></label>
         <label>Height (mm)<input type="number" value={one.h} disabled /></label>
+      {:else if stripName}
+        <!-- A terminal strip is as long as its blocks make it, and as tall as its tallest (v0.9 E123): read only here. -->
+        <label title="Its blocks, ends, markers and end plates side by side: changed in its window, Terminals…">Length (mm)<input type="number" value={one.upright ? one.h : one.w} disabled /></label>
+        <label title="Its tallest block">Height (mm)<input type="number" value={one.upright ? one.w : one.h} disabled /></label>
       {:else if one.kind === "trunking"}
         <!-- Trunking comes in standard widths, picked here; only its length is typed or dragged (v0.8 E190). -->
         {@const ts = trunkingSize(one)}

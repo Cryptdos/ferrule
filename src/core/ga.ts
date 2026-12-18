@@ -1184,7 +1184,7 @@ export function itemStrip(project: Project, it: GaItem): string | null {
 /**
  * Bring every placed terminal strip up to date: terminals added to the
  * strip in the schematic join it (and the strip grows on the GA), deleted
- * or moved ones leave it. Its length follows, by its device's width when it has one.
+ * or moved ones leave it. Its length is its blocks' (v0.9 E123), worked out again each time: it isn't sized by hand.
  * Returns whether anything changed.
  */
 export function syncGaStrips(project: Project): boolean {
@@ -1240,16 +1240,21 @@ export function syncGaStrips(project: Project): boolean {
       changed = true;
     }
     if (!it.seen) it.seen = [...(it.refs ?? [])];
-    if (refs.join(",") === (it.refs ?? []).join(",")) continue;
-    // Along its length, whichever way it was turned: the side that matched its old length.
-    const was = stripSize(project, it.refs ?? []).w;
-    const turned = Math.abs(it.h - was) < Math.abs(it.w - was);
-    it.refs = refs;
-    changed = true;
-    if (refs.length) {
-      const { w } = stripSize(project, refs);
-      if (turned) it.h = w;
-      else it.w = w;
+    if (refs.join(",") !== (it.refs ?? []).join(",")) {
+      it.refs = refs;
+      changed = true;
+    }
+    if (!refs.length) continue;
+    // Along its rail, whichever way that runs: its own `upright`, never its longer side (v0.9 E122).
+    const { w, h } = stripSize(project, refs);
+    const [bw, bh] = it.upright ? [h, w] : [w, h];
+    if (Math.abs(it.w - bw) > 0.01 || Math.abs(it.h - bh) > 0.01) {
+      // Its middle stays on the rail.
+      if (it.upright) it.x += (it.w - bw) / 2;
+      else it.y += (it.h - bh) / 2;
+      it.w = bw;
+      it.h = bh;
+      changed = true;
     }
   }
   return changed;

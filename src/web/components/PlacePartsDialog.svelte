@@ -12,7 +12,8 @@
    * Place parts… (design-v0.2 §8): every panel part from the schematic not
    * yet on a GA, with search. Pick one, then click on the GA sheet to place
    * it. Door devices go on a door front; the rest on the backplate (or a
-   * door back).
+   * door back). It folds away while a part picked up is placed, and is back
+   * once it's placed, unless Alt has picked up the next (v0.9 E125).
    */
   let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
 
@@ -191,7 +192,7 @@
   }
 </script>
 
-<Modal title={view === "detail" ? "Place detail" : "Place parts"} store="place-parts" width={view === "detail" ? 740 : 480} {onclose}>
+<Modal title={view === "detail" ? "Place detail" : "Place parts"} store="place-parts" width={view === "detail" ? 740 : 480} away={!!editor.gaPlace} {onclose}>
   <!-- Tiled, it stays off a layout (v0.8 E380): greyed, and back to life on the layout's tile. -->
   {#if !page.ga}<p class="off">Pick a layout to place on</p>{/if}
   <div class="parts" class:greyed={!page.ga} inert={!page.ga}>
