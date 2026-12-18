@@ -7,7 +7,7 @@
    * arrow, the way up it's fitted (E378), is drawn here as on screen.
    */
   import type { Project } from "../../core/model";
-  import { buildPack, cellLines, checklistCols, dimLevels, rowLines, PACK_TABLE_HEAD, DIM_GAP, DIM_STEP, type PackDim, type PackMark, type PackPage, type PackTable, type PackRun, type StripStep } from "../../core/buildpack";
+  import { buildPack, cellLines, checklistCols, dimLevels, rowLines, PACK_TABLE_HEAD, DIM_GAP, DIM_STEP, type PackDim, type PackItem, type PackMark, type PackPage, type PackTable, type PackRun, type StripStep } from "../../core/buildpack";
   import ExportHead from "./ExportHead.svelte";
   import { PLATES_BOTTOM, PLATES_PAGE, PLATES_TOP } from "../../core/platesheet";
 
@@ -100,6 +100,11 @@
         last = label;
         return { ...p, label };
       });
+  }
+  /** Where a thing's number goes: its middle, or between its first two fixings, so it covers none of them (v0.9 E168). */
+  function numberAt(it: PackItem): [number, number] {
+    const [a, b] = it.fixings ?? [];
+    return a && b && it.kind !== "assembly" ? [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] : [it.x + it.w / 2, it.y + it.h / 2];
   }
   const runText = (r: PackRun) => `${r.text}${r.check ? ` (${r.check})` : ""}${r.note ? ` ${r.note}` : ""}`;
   const clip = (s: string, w: number, t = T) => (s.length * t * 0.55 > w - 1 ? s.slice(0, Math.max(1, Math.floor((w - 1) / (t * 0.55)) - 1)) + "…" : s);
@@ -356,9 +361,14 @@
               <polygon class="up" points="{it.x + it.w / 2},{it.y + ah * 0.2} {it.x + it.w / 2 - ah * 0.5},{it.y + ah} {it.x + it.w / 2 + ah * 0.5},{it.y + ah}" />
             {/if}
           {/if}
+          {#each it.fixings ?? [] as q, i (i)}
+            <!-- Each fixing where its pilot or its stud is (v0.9 E168). -->
+            <circle class="fix" cx={q[0]} cy={q[1]} r={0.6 / f.k} />
+          {/each}
           {#if it.no !== undefined && !it.unset}
-            <circle class="noc" cx={it.x + it.w / 2} cy={it.y + it.h / 2} r={2.2 / f.k} style:stroke-width={0.2 / f.k} />
-            <text class="no" x={it.x + it.w / 2} y={it.y + it.h / 2} font-size={2.6 / f.k} text-anchor="middle" dominant-baseline="central">{it.no}</text>
+            {@const at = numberAt(it)}
+            <circle class="noc" cx={at[0]} cy={at[1]} r={2.2 / f.k} style:stroke-width={0.2 / f.k} />
+            <text class="no" x={at[0]} y={at[1]} font-size={2.6 / f.k} text-anchor="middle" dominant-baseline="central">{it.no}</text>
           {/if}
         {/each}
       </g>
@@ -533,6 +543,9 @@
   }
   .no {
     font-weight: bold;
+  }
+  .fix {
+    fill: #000;
   }
   .ext {
     stroke: #777;

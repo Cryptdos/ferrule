@@ -127,6 +127,8 @@ The user tests the final build only: **one build, one release**, its steps run s
 - **Step 2, PR 534 (E165).** A part with its own legend plate fixed by holes says that plate's rivets on its own line where it's fitted, as the plate goes on with it.
 - **Found on the way (step 2), not built:** a lamp's own legend plate is made 1.5 mm bigger each side than the door draws it (3 mm clear round its words, against 1.5 drawn). The pack's holes are marked for the plate as made, centred on the drawn one. Worth an entry to draw it at the size it's made.
 - **Found on the way (step 2), not built:** Check takes anything inside the door as mounted on the door, even on a rail there, so a part ticked only for a rail is warned *is on a door, and its device isn't ticked Door* while it sits on one. The pack reads it rightly. Worth an entry.
+- **Step 3, PR <n> (E166).** A part screwed down through its own holes says what with and not how many, as its device doesn't hold its holes. A pan assembly says its four.
+- **Step 3, PR <n> (E167).** The door's inside says *welded stud* as the sides do; it said *stud positions*, with sticking down left to the builder, who can still choose it.
 
 ## 7. What follows
 

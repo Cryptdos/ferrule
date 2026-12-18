@@ -49,8 +49,8 @@ describe("v0.9 E10 (step 9a): the build pack by routine", () => {
     expect(table("Cut to length").length).toBeGreaterThan(0);
     const fix = table("Fixings");
     expect(fix).toEqual(fixingsCount(ks).map((f) => [f.piece, f.what, String(f.count)]));
-    expect(fix.find((r) => r[0] === "Backplate C2")![1]).toBe("Fixings, rail and trunking");
-    expect(fix.find((r) => r[0] === "Door: inside")![1]).toBe("Stud positions, rail and trunking");
+    expect(fix.find((r) => r[0] === "Backplate C2")![1]).toBe("Self-drilling screws, rail and trunking");
+    expect(fix.find((r) => r[0] === "Door: inside")![1]).toBe("Welded studs, rail and trunking");
   });
 
   test("the checklist: every hole by size and piece, every cut-out, every part to fit; no tick boxes", () => {
