@@ -39,7 +39,7 @@ describe("v0.9 E10 (step 9a): the build pack by routine", () => {
     expect(ops).toEqual(["Build inventory", "Checklist", "Mark out", "Drill", "Screwed down", "Rail and trunking", "The door", "On the rails"]);
     // Rail and trunking on the backplate first, then inside the door.
     const rt = pack.filter((p) => p.title === "Rail and trunking").map((p) => p.of);
-    expect(rt.lastIndexOf("Backplate: C1 R1")).toBeLessThan(rt.indexOf("Door: inside"));
+    expect(rt.lastIndexOf("Backplate")).toBeLessThan(rt.indexOf("Door: inside"));
   });
 
   test("the build inventory: the cut list, the parts to fit, and how many fixings, a count only", () => {
@@ -49,7 +49,7 @@ describe("v0.9 E10 (step 9a): the build pack by routine", () => {
     expect(table("Cut to length").length).toBeGreaterThan(0);
     const fix = table("Fixings");
     expect(fix).toEqual(fixingsCount(ks).map((f) => [f.piece, f.what, String(f.count)]));
-    expect(fix.find((r) => r[0] === "Backplate: C1 R1")![1]).toBe("Fixings, rail and trunking");
+    expect(fix.find((r) => r[0] === "Backplate")![1]).toBe("Fixings, rail and trunking");
     expect(fix.find((r) => r[0] === "Door: inside")![1]).toBe("Stud positions, rail and trunking");
   });
 
@@ -58,24 +58,24 @@ describe("v0.9 E10 (step 9a): the build pack by routine", () => {
     const holes = tables.filter((t) => t.title === "Holes").flatMap((t) => t.rows);
     expect(holes).toContainEqual(["Door", "Ø22.3", expect.any(String)]);
     expect(holes).toContainEqual(["Door", "95 × 95 cut-out", "1"]);
-    expect(holes.some((r) => r[0] === "Backplate: C1 R1" && r[1] === "Ø2")).toBe(true);
+    expect(holes.some((r) => r[0] === "Backplate" && r[1] === "Ø2")).toBe(true);
     expect(tables.filter((t) => t.title === "Parts to fit").flatMap((t) => t.rows).length).toBeGreaterThan(5);
   });
 
   test("mark out a page a piece: the backplate, the door, inside the door, a side with something on it", () => {
     // Each in passes since v0.9 E20: a page a pass.
-    expect([...new Set(pack.filter((p) => p.title === "Mark out").map((p) => p.of.replace(/ \(pass \d+ of \d+\)$/, "")))]).toEqual(["Backplate: C1 R1", "Door", "Plates door", "Door: inside", "Right side"]);
-    expect(piecesOf(ks).map((p) => p.kind)).toEqual(["plate", "door", "door", "inside", "side"]);
+    expect([...new Set(pack.filter((p) => p.title === "Mark out").map((p) => p.of.replace(/ \(pass \d+ of \d+\)$/, "")))]).toEqual(["Backplate", "Door", "Door: inside", "Right side", "Bottom"]);
+    expect(piecesOf(ks).map((p) => p.kind)).toEqual(["plate", "door", "inside", "side", "wall"]);
   });
 
   test("a door of two leaves is marked out a leaf at a time, each from its own top left", () => {
     const { project: p } = buildKs01(null);
     const door = p.pages.find((x) => x.surface && x.title === "Door")!;
-    door.ga!.leaves = [{ w: 200, hinge: "left" }, { w: 200, hinge: "right" }];
+    door.ga!.leaves = [{ w: 700, hinge: "left" }, { w: 200, hinge: "right" }];
     const pcs = piecesOf(p).filter((x) => x.page === door);
     expect(pcs.map((x) => x.name)).toEqual(["Door: Leaf 1", "Door: Leaf 2"]);
-    expect(pcs[1]!.at(250, 30)).toEqual([50, 30]);
-    // What's on leaf 2 is marked from its own corner (KS-01's LP1 runs across the joint, made one leaf: marked on the
+    expect(pcs[1]!.at(750, 30)).toEqual([50, 30]);
+    // What's on leaf 2 is marked from its own corner (a label plate that runs across the joint, made one leaf: marked on the
     // leaf its middle is on, its holes as they fall).
     const marks2 = marksOf(p, pcs[1]!).filter((m) => !m.of?.startsWith("LP"));
     expect(marks2.length).toBeGreaterThan(0);

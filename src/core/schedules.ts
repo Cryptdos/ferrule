@@ -3,6 +3,7 @@
  */
 import { resolveFields } from "./fields";
 import { plantLabel, supplyMark } from "./model";
+import { BUILD_ORDER } from "./panel";
 import { colourText } from "./wirecolours";
 import type { Element, GaItem, IoPoint, Page, PlantItem, Project, Segment, TerminalRef } from "./model";
 import { columnOf, rotate, type Vec } from "./geometry";
@@ -917,14 +918,14 @@ function cutOf(it: GaItem): { section: string; length: number } | null {
 }
 
 /**
- * Every piece cut to length (v0.8 E382), numbered in build order: the layout sheets in turn (a detail sheet's frames
- * aren't pieces), trunking first, then DIN rails, then earth bars, each top to bottom and left to right.
+ * Every piece cut to length (v0.8 E382), numbered in build order: the panel's surfaces in the build pack's order
+ * (v0.9 E85), the backplates first (a detail sheet's frames aren't pieces), trunking first, then DIN rails, then earth bars, each top to bottom and left to right.
  */
 export function cutPieces(project: Project): CutPiece[] {
   const out: CutPiece[] = [];
   const order = { trunking: 0, rail: 1, earthbar: 2 } as Record<string, number>;
-  for (const pg of project.pages) {
-    if (!pg.ga || pg.ga.view === "detail") continue;
+  const rank = (pg: Page) => BUILD_ORDER.indexOf(pg.ga!.view as (typeof BUILD_ORDER)[number]);
+  for (const pg of project.pages.filter((x) => x.ga && x.ga.view !== "detail").sort((a, b) => rank(a) - rank(b))) {
     const items = (pg.gaItems ?? []).filter((it) => cutOf(it)).sort((a, b) => order[a.kind]! - order[b.kind]! || a.y - b.y || a.x - b.x);
     for (const it of items) out.push({ no: out.length + 1, id: it.id, page: pg.id, sheet: pg.number, ...cutOf(it)! });
   }

@@ -4,7 +4,7 @@
  * named by sheet number; elements and wires by id (get_page lists them).
  */
 import { sheetCount } from "../core/panel";
-import { fitScale, syncDoorDevices, syncGaStrips } from "../core/ga";
+import { gaSize, syncDoorDevices, syncGaStrips } from "../core/ga";
 import { deviceRows } from "../core/devicerows";
 import type { Avoid } from "libavoid-js";
 import { checkProject } from "../core/checks";
@@ -447,21 +447,16 @@ export const TOOLS: Tool[] = [
       }),
   },
   {
-    name: "add_surface",
+    name: "set_panel",
     description:
-      "Add a surface of the panel (v0.9 E1): a backplate, a door (door-front) or a door's inside (door-back, of a door's sheet number), or the enclosure's left or right side (side-left, side-right, v0.9 E4: of a backplate's sheet number, whose enclosure has a depth; it's that depth by its height), laid out at true size apart from the sheets, under Panel. Its sheet number (for the other tools) comes after every sheet's; it's never printed: place_view puts a view of it on a layout sheet. width and height are the enclosure's (a door's), mm, and depth a backplate's enclosure's, front to back; scale is what its text is drawn at, empty for the largest that fits a sheet.",
-    inputSchema: obj(
-      { project, view: { type: "string", enum: ["backplate", "door-front", "door-back", "side-left", "side-right"] }, title: { type: "string" }, width: { type: "number" }, height: { type: "number" }, depth: { type: "number" }, scale: { type: "number" }, of: sheet },
-      ["project", "view"],
-    ),
+      "Set the panel's size (v0.9 E85), mm, inside: width, height and depth, each left as it is where it isn't given. A panel is one box, and its surfaces are always there, laid out at true size apart from the sheets: its door, the door's inside, its left side, its backplate (or one a compartment), its right side, its top and its bottom, and each internal wall's faces. Gives each surface's sheet number (for the other tools: after every sheet's, and never printed), name and size; place_view puts a view of one on a layout sheet.",
+    inputSchema: obj({ project, width: { type: "number" }, height: { type: "number" }, depth: { type: "number" } }, ["project"]),
     run: async (a, ctx) =>
       edit(ctx, str(a, "project"), (p) => {
-        const view = str(a, "view") as "backplate" | "door-front" | "door-back" | "side-left" | "side-right";
-        const of = a.of !== undefined ? pageByNumber(p, a.of) : undefined;
-        const enclosure = of?.ga ? { ...of.ga.enclosure } : { w: typeof a.width === "number" ? a.width : 600, h: typeof a.height === "number" ? a.height : 800, ...(typeof a.depth === "number" && a.depth > 0 ? { d: a.depth } : {}) };
-        const scale = typeof a.scale === "number" && a.scale > 0 ? a.scale : fitScale(enclosure.w, enclosure.h);
-        const page = op.addGaPage(p, str(a, "title", false), { scale, enclosure, view, ...(of ? { of: of.id } : {}) });
-        return { sheet: page.number, title: page.title };
+        op.ensurePanel(p);
+        const n = (v: unknown) => (typeof v === "number" ? v : undefined);
+        if (a.width !== undefined || a.height !== undefined || a.depth !== undefined) op.setPanelSize(p, { w: n(a.width), h: n(a.height), d: n(a.depth) });
+        return { panel: p.panel, surfaces: p.pages.filter((s) => s.surface && s.ga).map((s) => ({ sheet: s.number, title: s.title, ...gaSize(p, s) })) };
       }),
   },
   {
@@ -477,7 +472,7 @@ export const TOOLS: Tool[] = [
   {
     name: "update_page",
     description:
-      "Rename a sheet, move it, set/remove its panel boundary (boundaryY: null removes it), mark it spare (annotations only), or set its type (schematic, spare, or ga: an empty sheet becomes a layout sheet, for views of the panel's surfaces: add_surface makes a backplate or a door).",
+      "Rename a sheet, move it, set/remove its panel boundary (boundaryY: null removes it), mark it spare (annotations only), or set its type (schematic, spare, or ga: an empty sheet becomes a layout sheet, for views of the panel's surfaces: set_panel lists them).",
     inputSchema: obj(
       { project, sheet, title: { type: "string" }, moveTo: sheet, boundaryY: { type: ["number", "null"] }, spare: { type: "boolean" }, type: { type: "string", enum: ["schematic", "spare", "ga"] } },
       ["project", "sheet"],

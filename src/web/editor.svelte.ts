@@ -5,7 +5,7 @@
  */
 import type { Project } from "../core/model";
 import { settleProject } from "../core/elementindex";
-import { OpError } from "../core/ops";
+import { OpError, ensurePanel } from "../core/ops";
 import { routePage } from "../core/routing";
 import { routesStale } from "../core/wires";
 import { markGaSeen, syncDetailFrames, syncDoorDevices, syncGaStrips } from "../core/ga";
@@ -306,6 +306,8 @@ export class Editor {
     for (const page of project.pages) {
       if (routesStale(page)) routePage(getAvoid(), page);
     }
+    // The panel and its surfaces are always there (v0.9 E85).
+    ensurePanel(project);
     syncGaStrips(project);
     syncDoorDevices(project);
     this.project = project;

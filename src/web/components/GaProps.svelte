@@ -5,13 +5,12 @@
   import FieldInput from "./FieldInput.svelte";
   import { moduleTypeName } from "../../core/modules";
   import { FIXING_NAMES, PLATE_COLOURS, PLATE_HOLE_MM, PLATE_SYMBOL_GROUPS, PLATE_SYMBOLS, plateColours, plateFixing, symbolPaths, type PlateArrow, type PlateColour } from "../../core/plates";
-  import { lockSurface, addPlatesForDoors, setHandleFree, setTrunkingWidth, setTrunkingDepth, deleteGaItems, joinDoorBelow, setPlateBehind, sizePlateFromDoor, rotateGaItems, setDevices, setGaSettings, setGaSize, setLayoutRules, splitDoor, updateDoor, updateGaItem, updateElementAnywhere, takeEarthBarDevice } from "../../core/ops";
+  import { lockSurface, setHandleFree, setTrunkingWidth, setTrunkingDepth, deleteGaItems, joinDoorBelow, rotateGaItems, setDevices, setGaSettings, setGaSize, setLayoutRules, splitDoor, updateDoor, updateGaItem, updateElementAnywhere, takeEarthBarDevice } from "../../core/ops";
   import { earthBarDiffers, earthBarDriven } from "../../core/drives";
   import {
     GA_SCALES,
     VIEW_NAMES,
-    isSideView,
-    sideOwner,
+    isWallView,
     deviceSize,
     gaItemDevice,
     partDevice,
@@ -20,7 +19,6 @@
     doorColumns,
     doorLeaves,
     doorPanes,
-    plateDoor,
     doorOwner,
     paneName,
     sheetPanes,
@@ -113,14 +111,7 @@
   const modular = $derived(!!owner?.ga?.columns?.length);
   const columns = $derived(owner ? doorColumns(owner) : []);
   const panes = $derived(owner ? sheetPanes(editor.project, owner) : []);
-  // Every door of every door front, for a backplate to sit behind.
-  const plateDoors = $derived(
-    editor.project.pages
-      .filter((p) => p.ga?.view === "door-front" && !p.ga.of)
-      .flatMap((f) => doorPanes(f).map((pn) => ({ value: `${f.id}|${pn.col}:${pn.row}`, label: `${paneName(pn)}, ${f.surface ? f.title : `door on sheet ${f.number}`}` }))),
-  );
   const door = (col: number, row: number | null, patch: { w?: number; h?: number; hinge?: "left" | "right"; name?: string }) => editor.apply((p) => updateDoor(p, editor.pageId, col, row, patch));
-  const doorFronts = $derived(editor.project.pages.filter((p) => p.ga?.view === "door-front" && !p.ga.of && p.id !== page.id));
   const frame = $derived(page.ga ? gaFrame(editor.project, page) : null);
   const fits = $derived(frame ? fitScale(frame.w, frame.h) : 1);
   const fill = $derived(one?.kind === "rail" ? railFill(ip).find((f) => f.rail.id === one.id) : undefined);
@@ -128,10 +119,17 @@
   const doorSize = $derived(one ? doorDeviceSize(editor.project, one) : null);
   const doorDevice = $derived(!!first && one?.kind === "device" && (one.part === "handle" || isDoorDevice(editor.project, first)));
   /** Any other part through a door or a side (v0.9 E5): a meter, a fan; its cut-out from its device, as a lamp's. */
-  const throughPart = $derived(!doorDevice && one?.kind === "device" && !!(one.refs?.length || one.module) && !!ip && throughPage(editor.project, ip));
+  const throughPart = $derived(!doorDevice && one?.kind === "device" && !!(one.refs?.length || one.module) && !!ip && throughPage(editor.project, ip, one));
   function setLeaves(next: DoorLeaf[]) {
     editor.apply((p) => setGaSettings(p, editor.pageId, { leaves: next }));
   }
+  /** Which way a wall is seen, and where the panel's front is on it (v0.9 E4, E150). */
+  const WALL_SEEN: Partial<Record<GaView, string>> = {
+    "side-left": "Seen from outside, the front of the panel is at its right.",
+    "side-right": "Seen from outside, the front of the panel is at its left.",
+    top: "Seen from above, the front of the panel is at its foot.",
+    bottom: "Seen from below, the front of the panel is at its head.",
+  };
   const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0);
 </script>
 
@@ -643,22 +641,8 @@
       >
     </div>
   {:else}
-    <h3>{VIEW_NAMES[page.ga.view]}</h3>
+    <h3>{page.surface ? page.title || VIEW_NAMES[page.ga.view] : VIEW_NAMES[page.ga.view]}</h3>
     <div class="grid">
-      <label>
-        View
-        <select
-          value={page.ga.view}
-          onchange={(e) => {
-            // A view the sheet can't take is refused with the reason (A33), and the list goes back to what it is.
-            const sel = e.currentTarget;
-            if (!editor.apply((p) => setGaSettings(p, editor.pageId, { view: sel.value as GaView }))) sel.value = page.ga!.view;
-          }}
-        >
-          <!-- A side (v0.9 E4) is added as one and stays one. -->
-          {#each Object.entries(VIEW_NAMES).filter(([v]) => isSideView(v as GaView) === isSideView(page.ga!.view)) as [v, name] (v)}<option value={v}>{name}</option>{/each}
-        </select>
-      </label>
       {#if page.ga.view !== "detail"}
       <!-- A surface is at 1 to 1 on the panel's canvas (v0.9 E12): its scale is its notes' and the views' of it on sheets. -->
       <label title={page.surface ? "On the panel's canvas it's at 1 to 1. Its notes are laid out at this scale, and a view of it on a sheet starts at it" : undefined}>
@@ -684,41 +668,13 @@
     {/if}
     {#if page.ga.view === "detail"}
       <p class="hint">Frames showing details drawn on other GA sheets, each at its own scale (Place detail…). No enclosure and no scale of its own.</p>
-    {:else if isSideView(page.ga.view)}
-      <!-- A side (v0.9 E4): its enclosure's depth by its height, set with its backplate. -->
-      {@const of = sideOwner(editor.project, page)}
+    {:else}
+      <!-- Its size is the panel's (v0.9 E14, E85), set in the Panel window. -->
+      {@const size = gaSize(editor.project, page)}
       <p class="hint">
-        {gaSize(editor.project, page).w} × {gaSize(editor.project, page).h} mm: the depth and height of the enclosure behind
-        {of?.title || "its backplate"}, set with it. Seen from outside, the front of the panel is at its {page.ga.view === "side-right" ? "left" : "right"}.
+        {size.w} × {size.h} mm{page.ga.view === "backplate" ? `, its ${page.ga.at ? "compartment" : "enclosure"}${page.ga.enclosure.d ? `, ${page.ga.enclosure.d} deep` : ""}` : isWallView(page.ga.view) ? ", worked out from the panel's" : ""}: set in the Panel window.
+        {#if WALL_SEEN[page.ga.view]}{WALL_SEEN[page.ga.view]}{:else if page.ga.view === "wall"}Seen from the compartment it faces.{/if}
       </p>
-      {#if of}<div class="buttons"><button onclick={() => editor.setPage(of.id)}>Go to {of.title || "its backplate"}</button></div>{/if}
-    {:else if page.ga.view !== "backplate"}
-      <label>
-        Door
-        <select
-          value={page.ga.of ?? ""}
-          onchange={(e) => {
-            const v = e.currentTarget.value;
-            editor.apply((p) => setGaSettings(p, editor.pageId, { of: v || null }));
-          }}
-        >
-          {#if page.ga.view === "door-front"}<option value="">Its own door, laid out here</option>{/if}
-          {#each doorFronts as d (d.id)}<option value={d.id}>{d.surface ? d.title : `The door on sheet ${d.number}${d.title ? `: ${d.title}` : ""}`}</option>{/each}
-        </select>
-      </label>
-    {/if}
-    {#if !page.ga.of && page.ga.view !== "detail" && page.surface}
-      <!-- Its size is the panel's (v0.9 E14), set in the Panel window. -->
-      <p class="hint">{page.ga.enclosure.w} × {page.ga.enclosure.h}{page.ga.view === "backplate" && page.ga.enclosure.d ? ` × ${page.ga.enclosure.d} deep` : ""} mm{page.ga.view === "backplate" ? ", its enclosure" : ""}: set in the Panel window.</p>
-    {:else if !page.ga.of && page.ga.view !== "detail"}
-      <div class="grid">
-        <label>{page.ga.view === "backplate" ? "Enclosure width (mm)" : "Width (mm)"}<input type="number" step="10" value={page.ga.enclosure.w} onchange={(e) => editor.apply((p) => setGaSettings(p, editor.pageId, { enclosure: { w: num(e.currentTarget.value), h: page.ga!.enclosure.h } }))} /></label>
-        <label>{page.ga.view === "backplate" ? "Enclosure height (mm)" : "Height (mm)"}<input type="number" step="10" value={page.ga.enclosure.h} onchange={(e) => editor.apply((p) => setGaSettings(p, editor.pageId, { enclosure: { w: page.ga!.enclosure.w, h: num(e.currentTarget.value) } }))} /></label>
-        {#if page.ga.view === "backplate"}
-          <!-- Its depth, front to back (v0.9 E4): a side's width, and what Check reads parts' depths against. Empty: none. -->
-          <label title="Front to back, inside. Its sides are its depth by its height; Check reads parts' depths against it, where they're set">Depth (mm)<input type="number" min="0" step="10" placeholder="none" value={page.ga.enclosure.d ?? ""} onchange={(e) => editor.apply((p) => setGaSettings(p, editor.pageId, { enclosure: { w: page.ga!.enclosure.w, h: page.ga!.enclosure.h, d: num(e.currentTarget.value) || undefined } }))} /></label>
-        {/if}
-      </div>
     {/if}
     {#if ownDoor}
       <label>
@@ -751,7 +707,7 @@
             <label class="colw">Column {ci + 1} width (mm)<input type="number" step="10" value={c.w} disabled={ci === columns.length - 1} onchange={(e) => door(ci, null, { w: num(e.currentTarget.value) })} /></label>
             {#each c.doors as d, ri (ri)}
               <div class="pane">
-                <input class="pname" placeholder={paneName({ col: ci, row: ri })} value={d.name ?? ""} onchange={(e) => door(ci, ri, { name: e.currentTarget.value })} title="Its name, printed small at its top left" />
+                <input class="pname" placeholder={paneName({ col: ci, row: ri, rows: c.doors.length })} value={d.name ?? ""} onchange={(e) => door(ci, ri, { name: e.currentTarget.value })} title="Its name, printed small at its top left" />
                 <input class="ph" type="number" step="10" value={d.h} disabled={ri === c.doors.length - 1} onchange={(e) => door(ci, ri, { h: num(e.currentTarget.value) })} title="Height (mm); the last door takes what's left" />
                 <select value={d.hinge} onchange={(e) => door(ci, ri, { hinge: e.currentTarget.value as "left" | "right" })} title="Hinged on">
                   <option value="left">Hinge left</option>
@@ -816,18 +772,6 @@
         </select>
       </label>
     {/if}
-    {#if ownDoor && panes.length > 1}
-      <!-- A compartment's plate behind each door (v0.4.x M13). -->
-      <div class="buttons">
-        <button
-          onclick={() => {
-            let n = 0;
-            if (editor.apply((p) => (n = addPlatesForDoors(p, editor.pageId).length))) editor.flash(`${n} backplate sheet${n === 1 ? "" : "s"} added, one behind each door`);
-          }}
-          title="A backplate sheet for each door that hasn't one, sized from the door less 25 mm all round">Add a backplate for each door</button
-        >
-      </div>
-    {/if}
     {#if page.ga.view === "backplate"}
       <!-- The plate inside the enclosure (v0.5 A58): 25 mm in from each edge unless typed over; positions are measured from its corner. -->
       {@const pr = plateRect(page.ga)}
@@ -836,34 +780,15 @@
         <label>Backplate height (mm)<input type="number" step="5" value={pr.h} onchange={(e) => editor.apply((p) => setGaSettings(p, editor.pageId, { plate: { w: pr.w, h: num(e.currentTarget.value) } }))} /></label>
       </div>
       {#if page.ga.plate}<div class="buttons"><button onclick={() => editor.apply((p) => setGaSettings(p, editor.pageId, { plate: null }))} title="Back to 25 mm in from each edge of the enclosure">25 mm in from the enclosure</button></div>{/if}
-      <label>
-        Behind
-        <select
-          value={page.ga.behind?.pane ? `${page.ga.behind.sheet}|${page.ga.behind.pane.join(":")}` : ""}
-          onchange={(e) => {
-            const v = e.currentTarget.value;
-            const [sheet, pn] = v.split("|");
-            editor.apply((p) => setPlateBehind(p, editor.pageId, v ? { sheet: sheet!, pane: pn!.split(":").map(Number) as [number, number] } : null));
-          }}
-        >
-          <option value="">The whole panel (its one backplate)</option>
-          {#each plateDoors as d (d.value)}<option value={d.value}>{d.label}</option>{/each}
-        </select>
-      </label>
-      {#if page.ga.behind && !plateDoor(editor.project, page)}<p class="hint warn">The door it was behind has been joined to another or removed.</p>{/if}
-      {#if plateDoor(editor.project, page)}
-        <div class="buttons"><button onclick={() => editor.apply((p) => sizePlateFromDoor(p, editor.pageId))} title="Its door's opening is its enclosure, the plate 25 mm in all round">Size from its door</button></div>
-      {/if}
     {/if}
     {#if page.ga.view === "door-back"}
-      <p class="hint">Seen from inside, mirrored: the door's devices from sheet {owner?.number ?? "?"} are drawn dashed with their cut-outs. Rail and trunking on the door go here.</p>
+      <p class="hint">Seen from inside, mirrored: the door's devices are drawn dashed with their cut-outs. Rail and trunking on the door go here.</p>
     {:else if owner && !ownDoor}
       <p class="hint">The door's devices and label plates are laid out on {where(owner)}; dimension them here.</p>
     {/if}
     {#each railFill(page) as f (f.rail.id)}
       <p class="fill" class:over={f.overlaps.length || f.overhang.length}>Rail {railNumber(page, f.rail)}: {f.used} of {f.length} mm ({pct(f.used, f.length)}%)</p>
     {/each}
-    {#if sheetLeaves(editor.project, page).length === 0 && page.ga.view === "door-back"}<p class="hint warn">Pick the door this is the back of.</p>{/if}
     <p class="hint">
       The Layout tools are in the browser on the left; parts from the schematic in <em>Place parts…</em>.
       Positions are measured from {page.ga.view === "backplate" ? "the backplate's top-left corner" : "the enclosure's top-left corner, as this sheet sees it"}.

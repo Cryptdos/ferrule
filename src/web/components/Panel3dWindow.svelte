@@ -6,15 +6,12 @@
    */
   import { onDestroy } from "svelte";
   import { panel3d, type Block3d, type BlockKind } from "../../core/panel3d";
-  import { panelPlate } from "../../core/panelview";
   import type { Editor } from "../editor.svelte";
   import Modal from "./Modal.svelte";
 
   let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
 
-  /** The backplate whose panel it shows: the open surface's, else the first. */
-  const plate = $derived((editor.page.surface ? panelPlate(editor.project, editor.page) : null) ?? editor.project.pages.find((p) => p.surface && p.ga?.view === "backplate") ?? null);
-  const model = $derived(plate ? panel3d(editor.project, plate) : null);
+  const model = $derived(panel3d(editor.project));
 
   let walls = $state(0.15);
   let open = $state(false);
@@ -77,8 +74,13 @@
           wallMats.push(w.mat);
           root.add(w.mesh);
         }
-        const pr = m.plateRect;
-        root.add(box([pr.x, pr.x + pr.w], [pr.y, pr.y + pr.h], [0, 2], 0xe4e6e9).mesh);
+        for (const pr of m.plates) root.add(box([pr.x, pr.x + pr.w], [pr.y, pr.y + pr.h], [0, 2], 0xe4e6e9).mesh);
+        // Its internal walls (v0.9 E150), as see-through as the rest.
+        for (const q of m.walls) {
+          const w = box(q.upright ? [q.at - T / 2, q.at + T / 2] : [q.from, q.to], q.upright ? [q.from, q.to] : [q.at - T / 2, q.at + T / 2], [0, m.d], 0xb8bec6, { opacity: walls, edges: 0x6b7280 });
+          wallMats.push(w.mat);
+          root.add(w.mesh);
+        }
         const names = new Map<unknown, string>();
         const part = (b: Block3d) => {
           const { mesh } = box(b.x, b.y, b.z, COLOURS[b.kind], { dashed: b.guessed, ...(b.guessed ? { opacity: 0.55 } : {}) });
@@ -176,10 +178,9 @@
 
 <Modal title="Panel in 3D" store="panel-3d" {onclose} width={980}>
   {#if !model}
-    <p class="hint">No backplate yet: add one with <em>Surface…</em> under ▾ in Sheets.</p>
+    <p class="hint">There's no panel to show.</p>
   {:else}
     <div class="bar">
-      <strong>{model.plate.title || "Backplate"}</strong>
       <span class="dim">{model.w} × {model.h} × {model.d} mm{model.depthSet ? "" : " (no depth set: drawn 250 mm deep, dashed)"}</span>
       <span class="grow"></span>
       {#if model.door}

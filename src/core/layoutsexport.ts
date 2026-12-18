@@ -4,10 +4,10 @@
  * panel data and build notes on a page of their own.
  */
 import { panelSet } from "./annotations";
-import { GA_ORIGIN, GA_SCALES, isSideView, viewRect } from "./ga";
+import { GA_ORIGIN, GA_SCALES, panelFront, panelPlates, viewRect } from "./ga";
 import { UNIT_MM } from "./geometry";
 import type { Element, GaItem, Page, Project } from "./model";
-import { doorInside, panelDoor } from "./panelview";
+import { doorInside } from "./panelview";
 import { localGeometry } from "./symbols";
 import { elementTexts } from "./tags";
 
@@ -16,10 +16,14 @@ export const LAYOUT_VIEW_GAP = 10;
 const SIDE_ROOM = 12;
 const HEAD_ROOM = 16;
 
+/** Whether anything is laid out on a surface itself: a part, a rail, a plate, a dimension, a note. */
+const laidOut = (s: Page): boolean => !!(s.gaItems?.length || s.elements.length);
+
 /**
- * The views the set is drawn from (v0.9 E13), in their order: for each backplate, its front elevation (the door, with
- * the left side to its left and the right side to its right, as seen from outside), then the backplate, then the
- * door's inside; then any surface in none of those (a door with no backplate), each by itself.
+ * The views the set is drawn from (v0.9 E13), in their order: the panel's front elevation (the door, with the left side
+ * to its left and the right side to its right, as seen from outside), then each backplate, the door's inside, the top
+ * and the bottom, and each internal wall's faces (v0.9 E150). The door and the backplates are always there; any other
+ * only where something's laid out on it. Then any surface that's none of the panel's, by itself.
  */
 export function layoutGroups(project: Project): Page[][] {
   const surfaces = project.pages.filter((p) => p.surface && p.ga);
@@ -30,20 +34,18 @@ export function layoutGroups(project: Project): Page[][] {
     for (const p of g) used.add(p.id);
     if (g.length) out.push(g);
   };
-  for (const plate of surfaces.filter((p) => p.ga!.view === "backplate")) {
-    const sides = surfaces.filter((s) => isSideView(s.ga!.view) && s.ga!.of === plate.id);
-    const front = panelDoor(project, plate);
-    const door = front?.surface ? front : null;
-    take([sides.find((s) => s.ga!.view === "side-left"), door, sides.find((s) => s.ga!.view === "side-right")]);
-    take([plate]);
-    take([door ? doorInside(project, door) : null]);
-  }
-  for (const s of surfaces) {
-    if (used.has(s.id)) continue;
-    // A door with no backplate, its inside after it.
-    take([s]);
-    if (s.ga!.view === "door-front") take([doorInside(project, s)]);
-  }
+  const of = (view: string) => surfaces.filter((s) => s.ga!.view === view);
+  const some = (view: string) => of(view).filter(laidOut);
+  const front = panelFront(project);
+  const door = front?.surface ? front : null;
+  take([some("side-left")[0], door, some("side-right")[0]]);
+  for (const plate of panelPlates(project)) if (plate.surface) take([plate]);
+  const inside = door ? doorInside(project, door) : null;
+  take([inside && laidOut(inside) ? inside : null]);
+  take([...some("top"), ...some("bottom")]);
+  const faces = some("wall");
+  for (const id of new Set(faces.map((f) => f.ga!.wall?.id))) take(faces.filter((f) => f.ga!.wall?.id === id));
+  for (const s of surfaces) if (!used.has(s.id) && !["side-left", "side-right", "door-back", "top", "bottom", "wall"].includes(s.ga!.view)) take([s]);
   return out;
 }
 

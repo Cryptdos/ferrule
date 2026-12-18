@@ -3,8 +3,8 @@
  * enclosure's mm (x across from its left, y down from its top, z out from the back, the door's face at its depth).
  * Nothing is stored and nothing is edited: it's read from the surfaces as they are.
  */
-import { depthOf, doorDevicePart, doorMapping, gaItemName, isSideView, plateRect } from "./ga";
-import type { GaItem, Page, Project } from "./model";
+import { boxOf, depthOf, doorDevicePart, doorMapping, gaItemName, isWallView, panelPlates, panelWall, plateCell, plateRect, wallBox } from "./ga";
+import type { GaItem, Page, PanelWall, Project } from "./model";
 
 /** What a block is, for its colour. */
 export type BlockKind = "device" | "rail" | "trunking" | "earthbar" | "label" | "handle" | "shaft";
@@ -24,14 +24,15 @@ export interface Block3d {
 }
 
 export interface Panel3d {
-  plate: Page;
   /** The enclosure: its width, height and depth; `depthSet` false where none is set (drawn at a stand-in, said so). */
   w: number;
   h: number;
   d: number;
   depthSet: boolean;
-  /** The backplate's rectangle in the enclosure. */
-  plateRect: { x: number; y: number; w: number; h: number };
+  /** The backplates' rectangles in the enclosure (v0.9 E85): one, or one a compartment. */
+  plates: { x: number; y: number; w: number; h: number }[];
+  /** Its internal walls (v0.9 E150). */
+  walls: PanelWall[];
   /** The door: its width and height in the enclosure's place, and which side it's hinged on; none with no door. */
   door: { x: number; y: number; w: number; h: number; hinge: "left" | "right" } | null;
   blocks: Block3d[];
@@ -70,39 +71,42 @@ function depthFor(project: Project, it: GaItem): { d: number; guessed: boolean }
 const nameOf = (project: Project, it: GaItem): string => gaItemName(project, it) || (it.kind === "rail" ? "DIN rail" : it.kind === "trunking" ? "Trunking" : it.kind === "earthbar" ? "Earth bar" : it.kind === "label" ? "Label plate" : "Part");
 
 /**
- * The panel behind `plate` in blocks (v0.9 E18): the backplate's parts from the plate out; each side's through it,
- * inward from the wall; the door's from its inside face in (a lamp's or button's body behind the door), its label
- * plates and a handle's grip on its face, and a handle's shaft back to its isolator's body where it's on the plate.
- * A part with no depth is drawn at a stand-in, dashed. Null where `plate` isn't a backplate.
+ * The panel in blocks (v0.9 E18): the backplates' parts from the plate out; each wall's from its face inward (its
+ * sides', its top's and bottom's, its internal walls'); the door's from its inside face in (a lamp's or button's body
+ * behind the door), its label plates and a handle's grip on its face, and a handle's shaft back to its isolator's body
+ * where it's on a plate. A part with no depth is drawn at a stand-in, dashed. Null with no backplate. `at`: of a project
+ * held by itself with no panel, the backplate it's of.
  */
-export function panel3d(project: Project, plate: Page): Panel3d | null {
-  const ga = plate.ga;
-  if (ga?.view !== "backplate") return null;
-  const W = ga.enclosure.w;
-  const H = ga.enclosure.h;
-  const depthSet = !!ga.enclosure.d && ga.enclosure.d > 0;
-  const D = depthSet ? ga.enclosure.d! : GUESS_DEPTH.enclosure;
-  const pr = plateRect(ga);
+export function panel3d(project: Project, at?: Page): Panel3d | null {
+  const box = boxOf(project, at);
+  const pages = project.panel || !at ? panelPlates(project) : [at];
+  if (!box || !pages.length) return null;
+  const { w: W, h: H } = box;
+  const depthSet = box.d > 0;
+  const D = depthSet ? box.d : GUESS_DEPTH.enclosure;
+  const whole = { ...box, d: D };
   const blocks: Block3d[] = [];
   const add = (b: Block3d) => blocks.push(b);
-  for (const it of plate.gaItems ?? []) {
-    const kind = kindOf(it);
-    if (!kind) continue;
-    const { d, guessed } = depthFor(project, it);
-    add({ id: it.id, kind, name: nameOf(project, it), x: [pr.x + it.x, pr.x + it.x + it.w], y: [pr.y + it.y, pr.y + it.y + it.h], z: [0, Math.min(d, D)], ...(guessed ? { guessed: true as const } : {}) });
-  }
-  for (const side of project.pages.filter((p) => isSideView(p.ga?.view) && p.ga!.of === plate.id)) {
-    const right = side.ga!.view === "side-right";
+  const plates = pages.map((page) => {
+    const c = plateCell(page);
+    const r = plateRect(page.ga!);
+    return { page, x: c.x + r.x, y: c.y + r.y, w: r.w, h: r.h };
+  });
+  for (const pr of plates)
+    for (const it of pr.page.gaItems ?? []) {
+      const kind = kindOf(it);
+      if (!kind) continue;
+      const { d, guessed } = depthFor(project, it);
+      add({ id: it.id, kind, name: nameOf(project, it), x: [pr.x + it.x, pr.x + it.x + it.w], y: [pr.y + it.y, pr.y + it.y + it.h], z: [0, Math.min(d, D)], ...(guessed ? { guessed: true as const } : {}) });
+    }
+  for (const side of project.pages.filter((p) => isWallView(p.ga?.view)))
     for (const it of side.gaItems ?? []) {
       const kind = kindOf(it);
       if (!kind) continue;
       const { d, guessed } = depthFor(project, it);
-      // Seen from outside: on the right side the front is at its left, on the left side at its right.
-      const z: [number, number] = right ? [D - it.x - it.w, D - it.x] : [it.x, it.x + it.w];
-      add({ id: it.id, kind, name: nameOf(project, it), x: right ? [W - d, W] : [0, d], y: [it.y, it.y + it.h], z, ...(guessed ? { guessed: true as const } : {}) });
+      add({ id: it.id, kind, name: nameOf(project, it), ...wallBox(whole, side, panelWall(project, side.ga!.wall?.id), it, d), ...(guessed ? { guessed: true as const } : {}) });
     }
-  }
-  const { front, toEncl, within } = doorMapping(project, plate);
+  const { front, toEncl } = doorMapping(project, at);
   let door: Panel3d["door"] = null;
   if (front) {
     const fe = front.ga!.enclosure;
@@ -117,7 +121,6 @@ export function panel3d(project: Project, plate: Page): Panel3d | null {
         if (!kind) continue;
         // Inside the door, from inside: its x mirrored to the front's.
         const fx = back ? fw - it.x - it.w : it.x;
-        if (!within(fx, it.y, it.w, it.h)) continue;
         const [x, y] = toEncl(fx, it.y);
         const box = { x: [x, x + it.w] as [number, number], y: [y, y + it.h] as [number, number] };
         if (kind === "label" && !back) {
@@ -127,7 +130,7 @@ export function panel3d(project: Project, plate: Page): Panel3d | null {
         if (kind === "handle") {
           add({ id: it.id, kind, name: nameOf(project, it), ...box, z: [D, D + HANDLE_DEPTH], door: true });
           // Its shaft back to its isolator's body on this plate, where it's there.
-          const body = (plate.gaItems ?? []).find((b) => b.kind === "device" && !b.part && b.refs?.[0] && b.refs[0] === it.refs?.[0]);
+          const body = plates.flatMap((p) => p.page.gaItems ?? []).find((b) => b.kind === "device" && !b.part && b.refs?.[0] && b.refs[0] === it.refs?.[0]);
           const cx = x + it.w / 2;
           const cy = y + it.h / 2;
           const from = body ? Math.min(depthFor(project, body).d, D) : D - GUESS_DEPTH.device;
@@ -145,5 +148,5 @@ export function panel3d(project: Project, plate: Page): Panel3d | null {
       }
     }
   }
-  return { plate, w: W, h: H, d: D, depthSet, plateRect: pr, door, blocks };
+  return { w: W, h: H, d: D, depthSet, plates: plates.map(({ x, y, w, h }) => ({ x, y, w, h })), walls: project.panel?.walls ?? [], door, blocks };
 }

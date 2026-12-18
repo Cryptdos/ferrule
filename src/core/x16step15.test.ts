@@ -17,13 +17,13 @@ describe("E379: a DIN rail and trunking are pulled from either end", () => {
   });
   test("a rail lengthened from its left end: what's on it stays where it is", () => {
     const { project: p } = buildKs01(null);
-    const plate = surfacesOf(p).find((pg) => pg.title === "Backplate: C1 R1")!;
-    const rail = plate.gaItems!.find((it) => it.kind === "rail" && it.x === 10 && it.y === 250)!;
+    const plate = surfacesOf(p).find((pg) => pg.title === "Backplate")!;
+    const rail = plate.gaItems!.find((it) => it.kind === "rail" && it.x === 510 && it.y === 250)!;
     const before = railRow(plate, rail).map((d) => [d.id, d.x, d.y]);
     expect(before.length).toBeGreaterThan(2);
     const end = rail.x + rail.w;
-    updateGaItem(p, plate.id, rail.id, { x: 5, w: end - 5 });
-    expect([rail.x, rail.x + rail.w]).toEqual([5, end]);
+    updateGaItem(p, plate.id, rail.id, { x: 505, w: end - 505 });
+    expect([rail.x, rail.x + rail.w]).toEqual([505, end]);
     expect(railRow(plate, rail).map((d) => [d.id, d.x, d.y])).toEqual(before);
   });
 });

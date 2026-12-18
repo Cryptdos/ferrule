@@ -60,7 +60,7 @@ describe("E4: on a plate, its devices' cut-outs and captions", () => {
     expect(heightsText(filters)).toBe("6; captions 5");
   });
   test("a detail made round a plate is titled with its tag", () => {
-    const detail = ks.sheets.plates.gaItems!.find((x) => x.kind === "detail")!;
+    const detail = ks.sheets.plates.gaItems!.find((x) => x.kind === "detail" && x.letter === "F")!;
     expect(detail.text).toBe(filters.tag);
   });
   test("the danger plate's schedule: its symbol, its lines, its holes", () => {

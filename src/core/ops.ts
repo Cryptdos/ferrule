@@ -4,7 +4,7 @@
  * §3, §12). They change the project in place; callers that want undo take
  * a copy first.
  */
-import { SURFACE_TITLES, sheetCount } from "./panel";
+import { SURFACE_ORDER, SURFACE_TITLES, sheetCount } from "./panel";
 import { PLATE_COLOURS, PLATE_HOLE_MM, PLATE_SYMBOLS } from "./plates";
 import { fitBlock, freeCellX, spreadBlock } from "./blocks";
 import { addressField } from "./addresses";
@@ -45,6 +45,7 @@ import {
   EARTH_BAR_THREADS,
   EARTH_BAR_WAYS,
   type GaSettings,
+  type PanelBox,
   type GaView,
   type Project,
   type Section,
@@ -54,6 +55,7 @@ import {
   clone,
   cleanSize,
   newId,
+  NEW_PANEL,
   plantLabel,
   type Jumper,
 } from "./model";
@@ -69,7 +71,7 @@ import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
 import { levelKinds, levelProblem, stripNames, stripTerminals, terminalSuits, tidyBelow, type StripSetup } from "./strips";
 import { jumperProblem } from "./jumpers";
-import { DETAIL_ZOOMS, isAngle, TRUNKING_WIDTHS, duplicable, placeOnRail, railPlacement, railRow, railUnder, gaFrame, sheetToGa, MAX_COLUMNS, MAX_DOORS, PLATE_MARGIN, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, paneName, platesOf, plateDoor, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, isView, viewScales, GA_SCALES, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, fitEarthBar, doorDevicePart, doorDeviceSize, withRailKit, DIN_RAIL_MM, runsUp, onTrunking, gaItemName, wholeMm, isDoorView, isSideView, sideSize } from "./ga";
+import { DETAIL_ZOOMS, isAngle, TRUNKING_WIDTHS, duplicable, placeOnRail, railPlacement, railRow, railUnder, gaFrame, sheetToGa, MAX_COLUMNS, MAX_DOORS, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, gaSize, isWallView, freeHandlesOutOfLine, panelFront, panelWall, plateBehind, plateCell, plateNames, surfaceName, wallSize, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, isView, viewScales, GA_SCALES, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, fitEarthBar, doorDevicePart, doorDeviceSize, withRailKit, DIN_RAIL_MM, runsUp, onTrunking, gaItemName, wholeMm, isDoorView, isSideView, sideSize } from "./ga";
 import { panelDataJson, type PanelSet, type PanelDataRow } from "./annotations";
 import { netPlaces } from "./panelview";
 export { earthBarSize } from "./ga";
@@ -962,9 +964,8 @@ export function deletePage(project: Project, pageId: string): void {
   getPage(project, pageId);
   if (!project.pages.find((p) => p.id === pageId)!.surface && sheetCount(project) === 1) throw new OpError("A project needs at least one sheet");
   const gone = project.pages.find((p) => p.id === pageId)!;
-  // A backplate's sides (v0.9 E4) are of its enclosure: they go first.
-  const sides = project.pages.filter((p) => isSideView(p.ga?.view) && p.ga!.of === pageId);
-  if (sides.length) throw new OpError(`${sides.map((s) => s.title).join(" and ")} ${sides.length === 1 ? "is a side" : "are sides"} of this enclosure: delete ${sides.length === 1 ? "it" : "them"} first`);
+  // A panel always has its door, its door's inside, its sides, its backplate, its top and its bottom (v0.9 E85).
+  if (gone.surface && project.panel) throw new OpError(`${gone.title || "That surface"} is part of the panel: it's always there. Doors, backplates and internal walls are set out in the Panel window`);
   project.pages = project.pages.filter((p) => p.id !== pageId);
   // Door views of a door that's gone: a front keeps its place as a door of its own; a back is left for Check to flag.
   for (const p of project.pages) {
@@ -2348,6 +2349,9 @@ const VIEW_TITLES: Record<GaView, string> = {
   "door-back": "General arrangement: door back",
   "side-left": "Left side",
   "side-right": "Right side",
+  top: "Top",
+  bottom: "Bottom",
+  wall: "Internal wall",
   detail: "General arrangement: details",
 };
 
@@ -2357,12 +2361,13 @@ const VIEW_TITLES: Record<GaView, string> = {
  * a door-front sheet, and takes its door from there.
  */
 export function addGaPage(project: Project, title: string, ga: GaSettings, afterId?: string): Page {
-  // A side (v0.9 E4) is of a backplate whose enclosure has a depth: its depth by its height.
+  // A wall of the panel (v0.9 E4, E150) is worked out from its size: a side its depth by its height, with no panel (a
+  // project held by itself) its backplate's.
   let sideOf: Page | undefined;
-  if (isSideView(ga.view)) {
-    sideOf = project.pages.find((p) => p.id === ga.of);
-    if (sideOf?.ga?.view !== "backplate") throw new OpError("A side is a side of a backplate's enclosure: pick the backplate");
-    if (!sideOf.ga.enclosure.d) throw new OpError("Set the enclosure's depth first, with its backplate: a side is its depth by its height");
+  if (isWallView(ga.view)) {
+    sideOf = project.pages.find((p) => p.ga?.view === "backplate");
+    if (!project.panel && !sideOf) throw new OpError("A side is a side of a backplate's enclosure: add the backplate");
+    if (!project.panel && !sideOf!.ga!.enclosure.d) throw new OpError("Set the enclosure's depth first, with its backplate: a side is its depth by its height");
   } else if (ga.of) {
     const owner = project.pages.find((p) => p.id === ga.of);
     if (owner?.ga?.view !== "door-front" || owner.ga.of) throw new OpError("A door view must be of a door-front sheet");
@@ -2380,9 +2385,9 @@ export function addGaPage(project: Project, title: string, ga: GaSettings, after
   if (ga.view === "backplate" && ga.enclosure.d && ga.enclosure.d > 0) page.ga.enclosure.d = ga.enclosure.d;
   // A backplate starts locked in place on the panel's canvas (v0.9 E12, the plan's §5): the rest are laid round it.
   if (surface && ga.view === "backplate") page.locked = true;
-  if (sideOf) {
-    page.ga.of = sideOf.id;
-    page.ga.enclosure = sideSize(sideOf, page);
+  if (isWallView(ga.view)) {
+    if (ga.wall) page.ga.wall = { ...ga.wall };
+    page.ga.enclosure = gaSize(project, page);
     page.gaItems = [];
     return page;
   }
@@ -2401,7 +2406,7 @@ export function addGaPage(project: Project, title: string, ga: GaSettings, after
   if (ga.view === "door-front" && !ga.of && ga.columns?.length) setColumns(page.ga, ga.columns);
   if (ga.leaf !== undefined && ga.view !== "backplate") page.ga.leaf = ga.leaf;
   if (ga.pane && ga.view !== "backplate") page.ga.pane = [ga.pane[0], ga.pane[1]];
-  if (ga.behind && ga.view === "backplate") page.ga.behind = { sheet: ga.behind.sheet, pane: ga.behind.pane ? [ga.behind.pane[0], ga.behind.pane[1]] : null };
+  if (ga.at && ga.view === "backplate") page.ga.at = [ga.at[0], ga.at[1]];
   page.gaItems = [];
   return page;
 }
@@ -2448,21 +2453,121 @@ export function lockSurface(project: Project, pageId: string, locked: boolean): 
 }
 
 /**
- * *Arrange as net* (v0.9 E12): every surface laid out round its backplate, each side off its edge, the door beyond its
- * hinged edge and its inside beyond that; after it they move freely.
+ * *Arrange as net* (v0.9 E12, E85): every surface laid out as the panel unfolds (`netPlaces`), none over another (v0.9
+ * E86). Laid round the first surface that's locked in place, which stays; another locked one goes to its place in the
+ * net with the rest, still locked: left where it was, the net could land on it.
  */
 export function arrangeAsNet(project: Project): void {
   const net = netPlaces(project);
-  // A surface locked in place stays (v0.9 E12): the net is laid round the first one locked, the rest moved to it.
   const anchor = project.pages.find((p) => p.surface && p.ga && p.locked && p.place && net.has(p.id));
   const dx = anchor ? anchor.place!.x - net.get(anchor.id)!.x : 0;
   const dy = anchor ? anchor.place!.y - net.get(anchor.id)!.y : 0;
   for (const page of project.pages) {
-    // Locked and placed, it stays; locked with no place yet (a new backplate), it takes its place in the net.
-    if (!page.surface || !page.ga || (page.locked && page.place)) continue;
-    const at = net.get(page.id) ?? { x: 0, y: 0 };
-    page.place = { x: at.x + dx, y: at.y + dy };
+    const at = page.surface && page.ga ? net.get(page.id) : undefined;
+    if (at) page.place = { x: at.x + dx, y: at.y + dy };
   }
+}
+
+// ---------------------------------------------------------------------------
+// The panel (v0.9 E85): one box, its surfaces always there
+
+/**
+ * The panel as every project has it (v0.9 E85), made where it isn't there: its box (from the door or the backplate it
+ * has, else a new panel's), and its door, the door's inside, its left side, a backplate, its right side, its top and its
+ * bottom, each a surface; its internal walls' faces where it has walls. Then all of it brought up to date (`syncPanel`).
+ * Returns whether anything was made.
+ */
+export function ensurePanel(project: Project, box: Partial<PanelBox> = {}): boolean {
+  const of = (view: GaView) => project.pages.find((p) => p.surface && p.ga?.view === view && (view !== "door-front" || !p.ga.of));
+  let made = false;
+  if (!project.panel) {
+    const plates = project.pages.filter((p) => p.ga?.view === "backplate");
+    const e = (of("door-front") ?? plates[0])?.ga?.enclosure;
+    project.panel = { w: box.w ?? e?.w ?? NEW_PANEL.w, h: box.h ?? e?.h ?? NEW_PANEL.h, d: box.d ?? plates.map((p) => p.ga!.enclosure.d).find((d) => d) ?? NEW_PANEL.d };
+    made = true;
+  }
+  const { w, h, d } = project.panel;
+  const add = (view: GaView, ga: Partial<GaSettings> = {}) => {
+    const size = view === "top" || view === "bottom" ? { w, h: d } : isSideView(view) ? { w: d, h } : { w, h };
+    addGaPage(project, SURFACE_TITLES[view as keyof typeof SURFACE_TITLES], { scale: fitScale(size.w, size.h), enclosure: size, view, ...ga });
+    made = true;
+  };
+  if (!of("door-front")) add("door-front");
+  const front = of("door-front")!;
+  if (!project.pages.some((p) => p.surface && p.ga?.view === "door-back" && p.ga.of === front.id)) add("door-back", { of: front.id });
+  for (const v of ["backplate", "side-left", "side-right", "top", "bottom"] as const) if (!of(v)) add(v);
+  syncPanel(project);
+  // Every plate is behind the door now (v0.9 E85): a handle already out of line with its body stays where it is, freed.
+  if (made) freeHandlesOutOfLine(project);
+  return made;
+}
+
+/**
+ * The panel's surfaces brought up to date with its box, its doors, its compartments and its walls (v0.9 E85): each its
+ * size and its name, an internal wall's two faces there with it and gone without it, and all in their order.
+ */
+export function syncPanel(project: Project): void {
+  const box = project.panel;
+  if (!box) return;
+  const walls = box.walls ?? [];
+  // A wall gone takes its faces; a new one has both.
+  const stale = new Set(project.pages.filter((p) => p.ga?.view === "wall" && !walls.some((w) => w.id === p.ga!.wall?.id)).map((p) => p.id));
+  if (stale.size) {
+    detachDims(project, new Set(project.pages.filter((p) => stale.has(p.id)).flatMap((p) => (p.gaItems ?? []).map((it) => it.id))));
+    for (const p of project.pages) if (p.gaItems?.some((it) => it.surface && stale.has(it.surface))) p.gaItems = p.gaItems.filter((it) => !it.surface || !stale.has(it.surface));
+    project.pages = project.pages.filter((p) => !stale.has(p.id));
+  }
+  for (const w of walls)
+    for (const face of w.upright ? (["left", "right"] as const) : (["above", "below"] as const))
+      if (!project.pages.some((p) => p.ga?.view === "wall" && p.ga.wall?.id === w.id && p.ga.wall.face === face)) {
+        const size = wallSize(box, "wall", w);
+        addGaPage(project, SURFACE_TITLES.wall, { scale: fitScale(size.w, size.h), enclosure: size, view: "wall", wall: { id: w.id, face } });
+      }
+  for (const p of project.pages) {
+    const ga = p.ga;
+    if (!p.surface || !ga) continue;
+    if (isWallView(ga.view)) ga.enclosure = wallSize(box, ga.view, panelWall(project, ga.wall?.id));
+    else if (isDoorView(ga.view)) ga.enclosure = { w: box.w, h: box.h };
+    else if (ga.at) ga.enclosure = { w: ga.enclosure.w, h: ga.enclosure.h, d: box.d };
+    else ga.enclosure = { w: box.w, h: box.h, d: box.d };
+    if (ga.plate && (ga.plate.w > ga.enclosure.w || ga.plate.h > ga.enclosure.h)) delete ga.plate;
+  }
+  const names = plateNames(project);
+  for (const p of project.pages) if (p.surface && p.ga) p.title = surfaceName(project, p, names);
+  const rank = (p: Page) => SURFACE_ORDER.indexOf(p.ga!.view as (typeof SURFACE_ORDER)[number]);
+  const cell = (p: Page) => (p.ga!.view === "backplate" ? plateCell(p) : { x: 0, y: 0 });
+  const surfaces = project.pages.filter((p) => p.surface && p.ga).sort((a, b) => rank(a) - rank(b) || cell(a).x - cell(b).x || cell(a).y - cell(b).y);
+  project.pages = [...project.pages.filter((p) => !(p.surface && p.ga)), ...surfaces];
+  renumberPages(project);
+}
+
+/**
+ * The panel's size (v0.9 E85), mm, inside: every surface follows. The last column and row of doors and of compartments
+ * take what's added or taken away at the right and the bottom, as a door's always have; nothing on a surface moves.
+ */
+export function setPanelSize(project: Project, size: Partial<Pick<PanelBox, "w" | "h" | "d">>): void {
+  const box = project.panel;
+  if (!box) throw new OpError("There's no panel yet");
+  const next = { w: size.w ?? box.w, h: size.h ?? box.h, d: size.d ?? box.d };
+  if (![next.w, next.h, next.d].every((v) => Number.isFinite(v) && v > 0)) throw new OpError("A panel has a width, a height and a depth, in mm");
+  const plates = project.pages.filter((p) => p.surface && p.ga?.view === "backplate" && p.ga.at);
+  for (const p of plates) {
+    const c = plateCell(p);
+    const right = Math.abs(c.x + c.w - box.w) < 0.5 ? next.w : c.x + c.w;
+    const foot = Math.abs(c.y + c.h - box.h) < 0.5 ? next.h : c.y + c.h;
+    if (right > next.w + 0.5 || foot > next.h + 0.5 || right - c.x < 20 || foot - c.y < 20) throw new OpError(`${p.title} wouldn't fit: its compartment is ${c.w} × ${c.h} mm. Set out the compartments in the Panel window first`);
+    p.ga!.enclosure = { w: right - c.x, h: foot - c.y, d: next.d };
+  }
+  for (const w of box.walls ?? []) {
+    const [across, along, wasAlong] = w.upright ? [next.w, next.h, box.h] : [next.h, next.w, box.w];
+    if (w.at >= across) throw new OpError("An internal wall would be outside it: take it out in the Panel window first");
+    if (Math.abs(w.to - wasAlong) < 0.5) w.to = along;
+    w.to = Math.min(w.to, along);
+  }
+  Object.assign(box, next);
+  const front = panelFront(project);
+  syncPanel(project);
+  if (front?.ga?.leaves) setLeaves(front.ga, front.ga.leaves);
 }
 
 /** One or two leaves; two share the door's width. */
@@ -2531,32 +2636,16 @@ export function splitDoor(project: Project, pageId: string, col: number, row: nu
     const a = Math.round(at ?? d.h / 2);
     if (!(a >= 20 && d.h - a >= 20)) throw new OpError("Split it at least 20 mm from its edge");
     c.doors.splice(row, 1, { ...d, h: a }, { h: d.h - a, hinge: d.hinge });
-    replate(project, page, ([c0, r0]) => (c0 === col && r0 > row ? [c0, r0 + 1] : [c0, r0]));
   } else {
     if (cols.length >= MAX_COLUMNS) throw new OpError(`A door has up to ${MAX_COLUMNS} columns`);
     const a = Math.round(at ?? c.w / 2);
     if (!(a >= 20 && c.w - a >= 20)) throw new OpError("Split it at least 20 mm from its edge");
     const right = { w: c.w - a, doors: c.doors.map((x) => ({ h: x.h, hinge: "right" as const })) };
     cols.splice(col, 1, { ...c, w: a }, right);
-    // Plates behind columns to the right move with them.
-    replate(project, page, ([c0, r0]) => (c0 > col ? [c0 + 1, r0] : [c0, r0]));
   }
   setColumns(page.ga, cols);
   page.ga.columns ??= cols;
-}
-
-/**
- * Plates behind a door front's doors when its doors change (v0.4.x M13): a
- * plate behind a door that's gone (joined, or its column removed) is left as
- * an ordinary backplate with nothing behind it, for Check to say so; plates
- * behind doors that moved up a row move with them. Nothing on a plate changes.
- */
-function replate(project: Project, front: Page, map: (pane: [number, number]) => [number, number] | null): void {
-  for (const p of project.pages) {
-    const b = p.ga?.view === "backplate" ? p.ga.behind : undefined;
-    if (b?.sheet !== front.id || !b.pane) continue;
-    b.pane = map(b.pane);
-  }
+  syncPanel(project);
 }
 
 /** Join a door with the one below it (v0.4.x M13): one door, the top one's hinge and name. */
@@ -2570,14 +2659,13 @@ export function joinDoorBelow(project: Project, pageId: string, col: number, row
   if (!below) throw new OpError("There's no door below it");
   c.doors.splice(row, 2, { ...d, h: d.h + below.h });
   setColumns(page.ga, cols);
-  // Both doors' plates are left with nothing behind them; those below move up a row.
-  replate(project, page, ([c0, r0]) => (c0 !== col ? [c0, r0] : r0 === row || r0 === row + 1 ? null : r0 > row + 1 ? [c0, r0 - 1] : [c0, r0]));
   // Sheets showing the door below now show the joined one; rows below move up.
   for (const p of project.pages) {
     const pn = p.ga?.of === page.id ? p.ga.pane : undefined;
     if (!pn || pn[0] !== col) continue;
     if (pn[1] > row) p.ga!.pane = [col, pn[1] - 1];
   }
+  syncPanel(project);
 }
 
 /** Change one door of a modular door: its height, hinge or name; or a column's width. */
@@ -2600,60 +2688,7 @@ export function updateDoor(project: Project, pageId: string, col: number, row: n
   // A plain door stays plain unless named: keep it modular once it's had columns set.
   setColumns(page.ga, cols);
   if (!page.ga.columns && (cols.length > 1 || cols[0]!.doors.length > 1 || cols[0]!.doors[0]!.name)) page.ga.columns = cols;
-  dropGonePlates(project, page);
-}
-
-/** Plates behind doors that no longer exist are left with nothing behind them. */
-function dropGonePlates(project: Project, front: Page): void {
-  const there = new Set(doorPanes(front).map((p) => `${p.col}:${p.row}`));
-  replate(project, front, (pn) => (there.has(`${pn[0]}:${pn[1]}`) ? pn : null));
-}
-
-/**
- * Add a backplate for each door (v0.4.x M13): one sheet per door of a door
- * front that has none yet, in column then row order, after the last GA sheet.
- * Each starts at its door's size less a margin all round, titled
- * *Backplate:* and the door's name. Returns the sheets made.
- */
-export function addPlatesForDoors(project: Project, frontId: string, margin = PLATE_MARGIN): Page[] {
-  const front = doorFront(project, frontId);
-  const have = platesOf(project, front);
-  const made: Page[] = [];
-  let after = [...project.pages].reverse().find((p) => p.ga && p.ga.view !== "detail")?.id ?? front.id;
-  for (const pane of doorPanes(front)) {
-    if (have.has(`${pane.col}:${pane.row}`)) continue;
-    // The door's opening is the enclosure; the plate is drawn inside it, the margin in (v0.5 A58).
-    const { w, h } = pane;
-    const plate = margin === PLATE_MARGIN ? {} : { plate: { w: Math.max(50, w - 2 * margin), h: Math.max(50, h - 2 * margin) } };
-    const page = addGaPage(project, `Backplate: ${paneName(pane)}`, { scale: fitScale(w, h), enclosure: { w, h }, ...plate, view: "backplate", behind: { sheet: front.id, pane: [pane.col, pane.row] } }, after);
-    made.push(page);
-    after = page.id;
-  }
-  if (!made.length) throw new OpError("Every door already has a backplate");
-  return made;
-}
-
-/** Say which door a backplate is behind, or none (it's the panel's one backplate). Its size is left as it is. */
-export function setPlateBehind(project: Project, pageId: string, behind: { sheet: string; pane: [number, number] } | null): void {
-  const page = getPage(project, pageId);
-  if (page.ga?.view !== "backplate") throw new OpError("Only a backplate sits behind a door");
-  if (!behind) {
-    delete page.ga.behind;
-    return;
-  }
-  const front = doorFront(project, behind.sheet);
-  if (!doorPanes(front).some((p) => p.col === behind.pane[0] && p.row === behind.pane[1])) throw new OpError("No such door");
-  page.ga.behind = { sheet: front.id, pane: [behind.pane[0], behind.pane[1]] };
-}
-
-/** Size a backplate from its door again: the door's opening is its enclosure, the plate a margin in all round. */
-export function sizePlateFromDoor(project: Project, pageId: string, margin = PLATE_MARGIN): void {
-  const page = getPage(project, pageId);
-  const d = page.ga ? plateDoor(project, page) : null;
-  if (!d) throw new OpError("This backplate isn't behind a door");
-  page.ga!.enclosure = { w: d.pane.w, h: d.pane.h };
-  if (margin === PLATE_MARGIN) delete page.ga!.plate;
-  else page.ga!.plate = { w: Math.max(50, d.pane.w - 2 * margin), h: Math.max(50, d.pane.h - 2 * margin) };
+  syncPanel(project);
 }
 
 export function setGaSettings(
@@ -2670,7 +2705,8 @@ export function setGaSettings(
   }
   if (patch.view && patch.view !== ga.view) {
     // A side (v0.9 E4) is added as one, under Panel, and stays one.
-    if (isSideView(patch.view) || isSideView(ga.view)) throw new OpError("A side is added as a side, under Panel, of its backplate's enclosure");
+    if (page.surface && project.panel) throw new OpError("The panel's surfaces are what they are: a door, a side, a backplate. Doors and compartments are set out in the Panel window");
+    if (isWallView(patch.view) || isWallView(ga.view)) throw new OpError("A side is one of the panel's surfaces: it stays one");
     // An empty GA sheet changes to any view (v0.5 A33); a detail sheet holds frames, the others items.
     if ((patch.view === "detail" || ga.view === "detail") && (page.gaItems ?? []).length)
       throw new OpError(`Only an empty sheet changes ${ga.view === "detail" ? "from" : "to"} a detail sheet: delete what's on it first`);
@@ -2705,11 +2741,16 @@ export function setGaSettings(
   if (patch.enclosure) {
     const { w, h } = patch.enclosure;
     if (!(w > 0 && h > 0)) throw new OpError("The enclosure needs a width and height");
-    if (isSideView(ga.view)) throw new OpError("A side is its enclosure's depth by its height: set them with its backplate");
+    if (isWallView(ga.view)) throw new OpError("A wall's size is worked out from the panel's: set it in the Panel window");
     if (ga.of) throw new OpError("This sheet shows another sheet's door: change its size there");
+    // The panel's door or its one backplate: the panel's own size (v0.9 E85).
+    if (page.surface && project.panel) {
+      if (ga.at) throw new OpError("A compartment's size is set by its lines, in the Panel window");
+      setPanelSize(project, { w, h, ...(patch.enclosure.d ? { d: patch.enclosure.d } : {}) });
+    } else {
     // A backplate's depth (v0.9 E4): kept unless the patch gives one; 0 or less clears it, where no side needs it.
     const d = "d" in patch.enclosure ? patch.enclosure.d : ga.enclosure.d;
-    const sides = project.pages.filter((p) => isSideView(p.ga?.view) && p.ga!.of === page.id);
+    const sides = ga.view === "backplate" ? project.pages.filter((p) => isSideView(p.ga?.view)) : [];
     if (!(d && d > 0) && sides.length) throw new OpError(`The enclosure has ${sides.length === 1 ? "a side" : "sides"} (${sides.map((s) => s.title).join(", ")}): ${sides.length === 1 ? "it needs" : "they need"} its depth`);
     ga.enclosure = { w, h, ...(ga.view === "backplate" && d && d > 0 ? { d } : {}) };
     // Its sides take its depth and height (v0.9 E4).
@@ -2719,7 +2760,9 @@ export function setGaSettings(
     if (ga.leaves) setLeaves(ga, ga.leaves);
     // Door views of this door take its size too.
     for (const p of project.pages) if (p.ga?.of === page.id && isDoorView(p.ga.view)) p.ga.enclosure = { w, h };
-  }  // A backplate's plate typed over (v0.5 A58); null: back to 25 mm in from each edge.
+    }
+  }
+  // A backplate's plate typed over (v0.5 A58); null: back to 25 mm in from each edge.
   if (patch.plate !== undefined) {
     if (ga.view !== "backplate") throw new OpError("Only a backplate sheet has a plate");
     if (patch.plate === null) delete ga.plate;
@@ -2744,7 +2787,7 @@ export function setGaSettings(
     if (ga.view !== "door-front" || ga.of) throw new OpError("Doors are set out on the door front that has the door");
     if (patch.columns === null) delete ga.columns;
     else setColumns(ga, patch.columns);
-    dropGonePlates(project, page);
+    syncPanel(project);
   }
   if (patch.pane !== undefined) {
     if (patch.pane === null) delete ga.pane;
@@ -2866,8 +2909,7 @@ function joinHandle(project: Project, page: Page, it: GaItem): void {
   const centred = (c: [number, number], w: number, h: number) => ({ x: Math.round((c[0] - w / 2) * 2) / 2, y: Math.round((c[1] - h / 2) * 2) / 2, w, h });
   if (it.part === "handle") {
     // The handle placed: its body's plate behind this door, or the plate behind the door it's on.
-    const pane = doorPanes(page).find((p) => it.x + it.w / 2 >= p.x && it.x + it.w / 2 <= p.x + p.w && it.y + it.h / 2 >= p.y && it.y + it.h / 2 <= p.y + p.h);
-    const plate = body ? body.page : pane ? platesOf(project, page).get(`${pane.col}:${pane.row}`) : undefined;
+    const plate = body ? body.page : plateBehind(project, it.x + it.w / 2, it.y + it.h / 2);
     const off = plate ? plateOffset(project, plate) : null;
     if (!plate || !off || off.front !== page) return;
     if (body) {

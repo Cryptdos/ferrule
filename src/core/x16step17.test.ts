@@ -55,7 +55,7 @@ describe("E383: a build pack", () => {
   });
 
   test("the door's round holes on its drill pages, a size a page, by their diameter (v0.9 E10)", () => {
-    const drills = pack.filter((p) => p.of === "Door" && p.title.startsWith("Drill Ø"));
+    const drills = pack.filter((p) => p.of.startsWith("Door") && !p.of.startsWith("Door: inside") && p.title.startsWith("Drill Ø"));
     expect(drills.map((p) => p.title)).toContain("Drill Ø22.3");
     for (const p of drills) {
       const d = Number(p.title.slice("Drill Ø".length));

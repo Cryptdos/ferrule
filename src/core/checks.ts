@@ -8,7 +8,7 @@ import { distributionChecks, supplyChecks, supplyJoins, switchedLineChecks } fro
 import { drivenText, earthBarDiffers, partDiffers } from "./drives";
 import { levelKinds, levelName, pieceWhat, stripFindings, stripNames, stripPieces, terminalSuits } from "./strips";
 import { jumperFault, jumperName, terminalConductors } from "./jumpers";
-import { gaWords, layoutRules, nearTrunking, inClearance, leverFouls, depthClashes, throughPage, placedAs, SUITS, bareTerminalSize, deviceById, gaItemDevice, railUnder, uprightRailUnder, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, plateDoor, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
+import { gaWords, layoutRules, nearTrunking, inClearance, leverFouls, depthClashes, throughPage, placedAs, SUITS, bareTerminalSize, deviceById, gaItemDevice, railUnder, uprightRailUnder, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, isWallView, gaSize, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
 import { PLATE_HOLE_MM, fitPlateText, plateFitNote, plateFixing, plateHoles, plateLineSizes, plateRoom, plateTextBox, symbolBox } from "./plates";
 import { textWidth } from "./textwidth";
 import { resolveFields } from "./fields";
@@ -494,17 +494,12 @@ function checkAll(project: Project): Finding[] {
           if (under.length > 1) out.push({ level: "warning", message: `${sheetName(page)}: ${it.kind === "label" ? "a label plate" : "a device"} lies across two doors (${under.map(paneName).join(", ")})`, pageId: page.id, ids: [it.id] });
         }
       }
-      // A compartment's plate and its door (v0.4.x M13).
-      if (page.ga?.view === "backplate" && page.ga.behind) {
-        const d = plateDoor(project, page);
-        if (!d) out.push({ level: "info", message: `${sheetName(page)}: its backplate's door has been joined to another or removed, so nothing is behind it now: pick its door in Sheet settings, or clear it`, pageId: page.id, ids: [] });
-        else if (plateRect(page.ga).w > d.pane.w + 0.01 || plateRect(page.ga).h > d.pane.h + 0.01)
-          out.push({ level: "info", message: `${sheetName(page)}: the backplate (${plateRect(page.ga).w} × ${plateRect(page.ga).h} mm) is larger than its door's opening, ${paneName(d.pane)} (${d.pane.w} × ${d.pane.h} mm)`, pageId: page.id, ids: [] });
-      }
       // Does it fit (v0.4.x T20)? Rails, trunking, devices and label plates inside the backplate, or the door and one leaf of it.
-      if (page.ga && (page.ga.view === "backplate" || (page.ga.view === "door-front" && !page.ga.of))) {
+      // Or a wall of the panel (v0.9 E150): a side, the top, the bottom, an internal wall's face.
+      const onWall = isWallView(page.ga?.view);
+      if (page.ga && (page.ga.view === "backplate" || onWall || (page.ga.view === "door-front" && !page.ga.of))) {
         // A backplate's positions are measured from its plate (v0.5 A58).
-        const { w: W, h: H } = page.ga.view === "backplate" ? plateRect(page.ga) : page.ga.enclosure;
+        const { w: W, h: H } = page.ga.view === "backplate" ? plateRect(page.ga) : onWall ? gaSize(project, page) : page.ga.enclosure;
         const door = page.ga.view === "door-front";
         const leaves = door && !page.ga.columns?.length ? sheetLeaves(project, page) : [];
         const e = 0.5;
@@ -516,7 +511,7 @@ function checkAll(project: Project): Finding[] {
           const thing = tag ? `${what} (${tag})` : what;
           if (it.x < -e || it.y < -e || it.x + it.w > W + e || it.y + it.h > H + e)
             // Worded as the part (v0.8 E186): *Q3-12 is off the backplate*.
-            out.push({ level: "warning", message: `${sheetName(page)}: ${tag || what} is off the ${door ? "door" : "backplate"} (${W} × ${H} mm)`, pageId: page.id, ids: [it.id] });
+            out.push({ level: "warning", message: `${sheetName(page)}: ${tag || what} is off ${onWall ? "its edge" : `the ${door ? "door" : "backplate"}`} (${W} × ${H} mm)`, pageId: page.id, ids: [it.id] });
           else if (leaves.length > 1 && it.kind !== "rail" && it.kind !== "trunking" && leaves.filter((l) => it.x < l.x + l.w - e && it.x + it.w > l.x + e).length > 1)
             out.push({ level: "warning", message: `${sheetName(page)}: ${thing} lies across both leaves of the door`, pageId: page.id, ids: [it.id] });
         }

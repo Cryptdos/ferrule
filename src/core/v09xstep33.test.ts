@@ -17,7 +17,7 @@ describe("v0.9 E18: the panel in 3D, in blocks", () => {
   const plate = ks.pages.find((p) => p.surface && p.ga?.view === "backplate")!;
   const m = panel3d(ks, plate)!;
   test("the enclosure at its depth; each part a block of its size on its surface, its depth or a stand-in, dashed", () => {
-    expect([m.w, m.h, m.d, m.depthSet]).toEqual([400, 500, 250, true]);
+    expect([m.w, m.h, m.d, m.depthSet]).toEqual([900, 1040, 250, true]);
     for (const b of m.blocks) {
       expect(b.x[1]).toBeGreaterThan(b.x[0]);
       expect(b.y[1]).toBeGreaterThan(b.y[0]);
@@ -34,9 +34,9 @@ describe("v0.9 E18: the panel in 3D, in blocks", () => {
     const door = m.blocks.filter((b) => b.door);
     expect(door.length).toBeGreaterThan(0);
     for (const b of door.filter((x) => x.kind === "device")) expect(b.z[1]).toBeGreaterThanOrEqual(m.d);
-    expect(m.door).toMatchObject({ w: 400, h: 500, hinge: "left" });
+    expect(m.door).toMatchObject({ w: 900, h: 1040, hinge: "left" });
     const fan = m.blocks.find((b) => b.name.startsWith("M29-33"))!;
-    expect(fan.x).toEqual([400 - 80, 400]);
+    expect(fan.x).toEqual([900 - 80, 900]);
   });
   test("the isolator's handle on the door's face, its shaft back to its body on the plate", () => {
     const handle = m.blocks.find((b) => b.kind === "handle")!;
@@ -47,12 +47,9 @@ describe("v0.9 E18: the panel in 3D, in blocks", () => {
     const cx = (handle.x[0] + handle.x[1]) / 2;
     expect((shaft.x[0] + shaft.x[1]) / 2).toBeCloseTo(cx, 5);
   });
-  test("no depth set: the enclosure at a stand-in, said so", () => {
-    const { project: cp } = buildCp01(null);
-    const p = cp.pages.find((x) => x.surface && x.ga?.view === "backplate")!;
-    const c = panel3d(cp, p)!;
-    expect(c.depthSet).toBe(false);
-    expect(c.d).toBe(GUESS_DEPTH.enclosure);
+  test("a panel always has its depth (v0.9 E85): CP-01's is its own, never a stand-in", () => {
+    const c = panel3d(buildCp01(null).project)!;
+    expect([c.depthSet, c.d]).toEqual([true, 300]);
   });
   test("trunking's depth, set beside its width: the cut list's 40 × 60, the 3D block, the clash; kept in the file", () => {
     const p = structuredClone(ks);

@@ -21,4 +21,9 @@ export const sheetCount = (project: Pick<Project, "pages">): number => project.p
 export const sheetName = (page: Pick<Page, "number" | "title" | "surface">): string => (page.surface ? page.title.trim() || "Surface" : `Sheet ${page.number}`);
 
 /** A surface's name as it's made from its view, where it isn't given one (v0.9 E1). */
-export const SURFACE_TITLES = { backplate: "Backplate", "door-front": "Door", "door-back": "Door: inside", "side-left": "Left side", "side-right": "Right side" } as const;
+export const SURFACE_TITLES = { backplate: "Backplate", "door-front": "Door", "door-back": "Door: inside", "side-left": "Left side", "side-right": "Right side", top: "Top", bottom: "Bottom", wall: "Internal wall" } as const;
+
+/** The panel's surfaces in their order (v0.9 E85): the door, its inside, the left side, the backplates, the right side, the top, the bottom, then the internal walls. */
+export const SURFACE_ORDER = ["door-front", "door-back", "side-left", "backplate", "side-right", "top", "bottom", "wall"] as const;
+/** The order they're made in: the build pack's pieces and the cut list's numbers. */
+export const BUILD_ORDER = ["backplate", "door-front", "door-back", "side-left", "side-right", "top", "bottom", "wall"] as const;

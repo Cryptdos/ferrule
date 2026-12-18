@@ -64,7 +64,7 @@ describe("v0.8 E115: moving one moves the other", () => {
     const k = fresh();
     const t = handleTie(k.p, q(k))!;
     expect(() => moveGaItems(k.p, t.body.page.id, [t.body.it.id], [0, -200])).toThrow(/Its handle can't follow: it would go off the door\. Free its handle/);
-    expect(() => moveGaItems(k.p, t.handle.page.id, [t.handle.it.id], [-300, 0])).toThrow(/Its body can't follow: it would go off the plate/);
+    expect(() => moveGaItems(k.p, t.handle.page.id, [t.handle.it.id], [-650, 0])).toThrow(/Its body can't follow: it would go off the plate/);
   });
 });
 

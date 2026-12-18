@@ -45,7 +45,7 @@ describe("v0.9 E7: a door isolator's handle, rotary or lever", () => {
   test("KS-01: clear of the meter as placed; a lamp moved into its swing, Check warns naming both", () => {
     const { p, door, handle } = ks();
     expect(swings(p)).toEqual([]);
-    const lamp = door.gaItems!.find((it) => it.kind === "device" && it.x === 190 && it.y === 175)!;
+    const lamp = door.gaItems!.find((it) => it.kind === "device" && it.x === 690 && it.y === 175)!;
     updateGaItem(p, door.id, lamp.id, { y: 100 });
     expect(leverFouls(p, door).map((f) => f.over.map((o) => o.id))).toEqual([[lamp.id]]);
     expect(swings(p)).toEqual(["Door: Q10-16's lever swings over P1-23"]);

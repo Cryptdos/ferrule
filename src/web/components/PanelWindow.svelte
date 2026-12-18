@@ -1,13 +1,13 @@
 <script lang="ts">
   /**
    * The Panel window (v0.9 E14), from Layout's bar: one place for the panel's settings, built to the Supplies window's
-   * model, a list at the left and the picked one's page beside it. *Enclosure*, each backplate's enclosure and each
-   * door's size; *Rules of thumb*, Check's info lines and the pack's fixings; *Panel data* and *Build notes*, held once
+   * model, a list at the left and the picked one's page beside it. *Enclosure*, the
+   * panel's size (v0.9 E85); *Rules of thumb*, Check's info lines and the pack's fixings; *Panel data* and *Build notes*, held once
    * for the panel, every Panel data table showing them following.
    */
   import { addPanelDataRow, movePanelDataRow, panelSet, type PanelSet } from "../../core/annotations";
   import { layoutRules } from "../../core/ga";
-  import { setGaSettings, setLayoutRules, setPanelSet } from "../../core/ops";
+  import { setLayoutRules, setPanelSet, setPanelSize } from "../../core/ops";
   import type { Editor } from "../editor.svelte";
   import Modal from "./Modal.svelte";
 
@@ -15,7 +15,7 @@
 
   type Pick = "enclosure" | "rules" | PanelSet;
   const ROWS: { v: Pick; name: string; sub: string }[] = [
-    { v: "enclosure", name: "Enclosure", sub: "Its size and depth, each door's size" },
+    { v: "enclosure", name: "Enclosure", sub: "Its width, height and depth" },
     { v: "rules", name: "Rules of thumb", sub: "Check's info lines, the pack's fixings" },
     { v: "panel", name: "Panel data", sub: "The assembly's ratings, for a Panel data table" },
     { v: "build", name: "Build notes", sub: "What the builder works to" },
@@ -23,8 +23,8 @@
   let picked: Pick = $state("enclosure");
 
   const num = (v: string) => Number(v);
-  /** The surfaces with a size of their own: each backplate, and each door laid out here (not another's view). */
-  const sized = $derived(editor.project.pages.filter((p) => p.surface && p.ga && (p.ga.view === "backplate" || (p.ga.view === "door-front" && !p.ga.of))));
+  /** The panel's size (v0.9 E85): one box, every surface worked out from it. */
+  const box = $derived(editor.project.panel);
   const lr = $derived(layoutRules(editor.project));
 
   /** A row of the set picked changed, added, moved or deleted: one edit, every table showing it following. */
@@ -47,28 +47,14 @@
     <div class="spage">
       {#if picked === "enclosure"}
         <div class="card">
-          <div class="chead"><strong>Enclosure</strong><span class="dim">{sized.length}</span></div>
-          {#if !sized.length}
-            <p class="hint">No backplate or door yet: add one with <em>Surface…</em> under ▾ in Sheets.</p>
-          {:else}
-            <table>
-              <thead><tr><th>Surface</th><th>Width, mm</th><th>Height, mm</th><th title="Front to back, inside: its sides are its depth by its height, and Check reads parts' depths against it">Depth, mm</th></tr></thead>
-              <tbody>
-                {#each sized as s (s.id)}
-                  <tr>
-                    <td>{s.title || "Surface"}<span class="dim"> · {s.ga!.view === "backplate" ? "its enclosure" : "a door"}</span></td>
-                    <td><input type="number" step="10" value={s.ga!.enclosure.w} onchange={(e) => editor.apply((p) => setGaSettings(p, s.id, { enclosure: { ...s.ga!.enclosure, w: num(e.currentTarget.value) } }))} /></td>
-                    <td><input type="number" step="10" value={s.ga!.enclosure.h} onchange={(e) => editor.apply((p) => setGaSettings(p, s.id, { enclosure: { ...s.ga!.enclosure, h: num(e.currentTarget.value) } }))} /></td>
-                    <td>
-                      {#if s.ga!.view === "backplate"}
-                        <input type="number" min="0" step="10" placeholder="none" value={s.ga!.enclosure.d ?? ""} onchange={(e) => editor.apply((p) => setGaSettings(p, s.id, { enclosure: { w: s.ga!.enclosure.w, h: s.ga!.enclosure.h, d: num(e.currentTarget.value) || undefined } }))} />
-                      {:else}<span class="dim">–</span>{/if}
-                    </td>
-                  </tr>
-                {/each}
-              </tbody>
-            </table>
-            <p class="hint">A backplate is drawn 25 mm in from its enclosure's edges unless typed over in its settings; a side is its enclosure's depth by its height.</p>
+          <div class="chead"><strong>Enclosure</strong><span class="q" title="The panel is one box: its door, the door's inside, its left and right sides, its backplate, its top and its bottom are always there, each worked out from this">?</span></div>
+          {#if box}
+            <div class="grid">
+              <label>Width (mm)<input type="number" min="50" step="10" value={box.w} onchange={(e) => editor.apply((p) => setPanelSize(p, { w: num(e.currentTarget.value) }))} /></label>
+              <label>Height (mm)<input type="number" min="50" step="10" value={box.h} onchange={(e) => editor.apply((p) => setPanelSize(p, { h: num(e.currentTarget.value) }))} /></label>
+              <label title="Front to back, inside: its sides, its top and its bottom are worked out from it, and Check reads parts' depths against it">Depth (mm)<input type="number" min="20" step="10" value={box.d} onchange={(e) => editor.apply((p) => setPanelSize(p, { d: num(e.currentTarget.value) }))} /></label>
+            </div>
+            <p class="hint">Inside sizes. A backplate is drawn 25 mm in from its enclosure's edges unless typed over in its settings. What's added or taken away comes off the right and the foot: nothing laid out moves.</p>
           {/if}
         </div>
       {:else if picked === "rules"}

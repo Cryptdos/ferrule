@@ -25,14 +25,14 @@ describe("v0.9 E1 (step 1c): the readers, the export and the examples", () => {
   const ks = buildKs01(null).project;
   const cp = buildCp02(null).project;
 
-  test("the examples: each layout sheet where the set had a layout holds its surface's view at the surface's scale, at its corner", () => {
+  test("the examples: each surface with something on it has its view on a layout sheet", () => {
     for (const p of [ks, cp, buildCp01(null).project]) {
-      // KS-01's right side (v0.9 E4) is a surface with no layout before it: its view is beside the door's, on sheet 12.
-      for (const s of surfacesOf(p).filter((x) => x.title !== "Right side")) {
+      // The door and the backplate, and what else has anything on it: KS-01's right side (v0.9 E4) beside the door's, on
+      // sheet 12, its bottom (v0.9 E150) on sheet 22. An empty surface (v0.9 E85) is on no sheet.
+      for (const s of surfacesOf(p)) {
         const views = p.pages.flatMap((pg) => (pg.gaItems ?? []).filter((it) => it.surface === s.id));
-        expect(views.length).toBe(1);
-        expect(views[0]!.zoom).toBeCloseTo(1 / s.ga!.scale);
-        expect([views[0]!.x, views[0]!.y]).toEqual([0, 0]);
+        expect(views.length).toBe(s.gaItems?.length || s.ga!.view === "backplate" ? 1 : 0);
+        if (views.length && s.title !== "Right side" && s.title !== "Bottom") expect([views[0]!.x, views[0]!.y]).toEqual([0, 0]);
       }
     }
     expect(sheetsOf(ks)[11]!.gaItems!.find(isView)!.surface).toBe(surfacesOf(ks)[0]!.id);
@@ -54,10 +54,10 @@ describe("v0.9 E1 (step 1c): the readers, the export and the examples", () => {
   }, 120_000);
 
   // Moved on by v0.9 E13: generated as an orthographic set, a page holding what fits at a stated scale.
-  test("Export layouts: every surface on a page at a layout scale that fits, its tick", () => {
+  test("Export layouts: every surface with something on it on a page at a layout scale that fits, its tick", () => {
     const room = { w: 262, h: 140 };
     const pages = layoutsToExport(ks, true, room).filter((p) => p.gaItems!.length);
-    expect(pages.flatMap((p) => p.gaItems!.map((v) => v.surface)).sort()).toEqual(surfacesOf(ks).map((s) => s.id).sort());
+    expect(pages.flatMap((p) => p.gaItems!.map((v) => v.surface)).sort()).toEqual(surfacesOf(ks).filter((s) => s.gaItems?.length).map((s) => s.id).sort());
     for (const pg of pages) {
       const n = 1 / pg.gaItems![0]!.zoom!;
       expect(GA_SCALES).toContain(n);

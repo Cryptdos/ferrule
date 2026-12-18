@@ -14,23 +14,23 @@ describe("v0.9 E8: the panel seen whole, one surface, side by side, or unfolded"
   const cPlate = surfacesOf(cp).find((s) => s.title === "Backplate")!;
   const { project: ks, sheets } = buildKs01(null);
   const kDoor = surfacesOf(ks).find((s) => s.title === "Door")!;
-  const kPlate = surfacesOf(ks).find((s) => s.title === "Backplate: C1 R1")!;
+  const kPlate = surfacesOf(ks).find((s) => s.title === "Backplate")!;
   const kInside = surfacesOf(ks).find((s) => s.title === "Door: inside")!;
 
   // Moved on by v0.9 E12: the three views are gone; every surface is on one canvas, laid out as the net was.
   test("a layout sheet has no picture; a surface's is the whole canvas", () => {
     expect(panelPicture(ks, sheetsOf(ks)[11]!)).toBeNull();
     expect(panelPlate(ks, sheets.rightSide)).toBe(kPlate);
-    expect(panelPicture(cp, cPlate)!.map((s) => s.page.title).sort()).toEqual(["Backplate", "Door"]);
+    expect(panelPicture(cp, cPlate)!.length).toBe(surfacesOf(cp).length);
   });
 
-  test("unfolded: the backplate, its side off its edge, the door beyond its hinged edge (the net, v0.9 E12)", () => {
+  test("unfolded: the backplate between its sides, the door and its inside to the left (the net, v0.9 E12, as E85 lays it)", () => {
     const pic = panelPicture(ks, kPlate)!;
     const at = (title: string) => pic.find((s) => s.page.title === title)!;
-    const plate = at("Backplate: C1 R1");
-    expect(at("Right side")).toMatchObject({ x: plate.x + 400 + PANEL_GAP, y: 0, w: 250, h: 500 });
-    // KS-01's door is hinged on its left: beyond the plate's left edge, its inside beyond it.
-    expect(at("Door").x + at("Door").w).toBe(plate.x - PANEL_GAP);
+    const plate = at("Backplate");
+    expect(at("Right side")).toMatchObject({ x: plate.x + 900 + PANEL_GAP, y: 0, w: 250, h: 1040 });
+    expect(at("Left side").x + at("Left side").w).toBe(plate.x - PANEL_GAP);
+    expect(at("Door").x + at("Door").w).toBe(at("Left side").x - PANEL_GAP);
     expect(at("Door: inside").x + at("Door: inside").w).toBe(at("Door").x - PANEL_GAP);
     expect(plate.y).toBe(0);
     expect(panelPicture(ks, sheets.rightSide)!.map((s) => s.page.id)).toEqual(pic.map((s) => s.page.id));
@@ -41,8 +41,8 @@ describe("v0.9 E8: the panel seen whole, one surface, side by side, or unfolded"
     const handle = cDoor.gaItems!.find((it) => it.part === "handle")!;
     const body = cPlate.gaItems!.find((it) => it.refs?.[0] === handle.refs![0] && !it.part)!;
     const at = (title: string) => pic.find((s) => s.page.title === title)!;
-    // As drawn, CP-02's body is at the plate's top and its handle low on the door (not tied: its plate is behind no
-    // door): unfolded shows it. Moved level with the handle, the guide across the two, offered; off level, none.
+    // As drawn, CP-02's body is at the plate's top and its handle low on the door (freed: out of line
+    // as placed): unfolded shows it. Moved level with the handle, the guide across the two, offered; off level, none.
     const hy = inPanel(at("Door"), handle, cp)[1];
     expect(Math.abs(inPanel(at("Backplate"), body, cp)[1] - hy)).toBeGreaterThan(100);
     const level = { ...body, y: body.y + (hy - inPanel(at("Backplate"), body, cp)[1]) };
@@ -56,7 +56,7 @@ describe("v0.9 E8: the panel seen whole, one surface, side by side, or unfolded"
     const body = kPlate.gaItems!.find((it) => it.refs?.[0] === handle.refs![0] && !it.part)!;
     const at = (title: string) => pic.find((s) => s.page.title === title)!;
     // Within the half millimetre a tie holds them to (v0.8 E115): the handle's centre whole, the body's corner (E2).
-    expect(Math.abs(inPanel(at("Door"), handle, ks)[1] - inPanel(at("Backplate: C1 R1"), body, ks)[1])).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(inPanel(at("Door"), handle, ks)[1] - inPanel(at("Backplate"), body, ks)[1])).toBeLessThanOrEqual(0.5);
     expect(levelAcross(ks, pic, kPlate.id, body)!.ids).toContain(handle.id);
   });
 
@@ -64,7 +64,7 @@ describe("v0.9 E8: the panel seen whole, one surface, side by side, or unfolded"
     const pic = panelPicture(ks, kPlate)!;
     const f = gaFrame(ks, kPlate);
     expect([f.x0, f.y0]).toEqual([-25, -25]);
-    expect(pic.find((s) => s.page.id === kPlate.id)).toMatchObject({ y: 0, w: 400, h: 500 });
+    expect(pic.find((s) => s.page.id === kPlate.id)).toMatchObject({ y: 0, w: 900, h: 1040 });
   });
 
   test("work on another surface in place, the guide drawn (the bar's three went with v0.9 E12)", () => {

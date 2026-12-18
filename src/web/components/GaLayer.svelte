@@ -20,6 +20,7 @@
     frameView,
     isDoorView,
     isSideView,
+    isWallView,
     throughPage,
     leverOf,
     earthBarHoles,
@@ -29,8 +30,9 @@
     parseCutout,
     scaleText,
     paneName,
-    plateDoor,
-    platesOf,
+    panelPlates,
+    plateCell,
+    plateNames,
     sheetLeaves,
     sheetPanes,
     shownPane,
@@ -143,8 +145,10 @@
   const door = $derived(isDoorView(ga.view));
   /** A side (v0.9 E4), seen from outside: the panel's front at its left on the right side, at its right on the left. */
   const side = $derived(isSideView(ga.view));
-  /** A layout parts go through (v0.9 E5): a door laid out here, or a side. */
-  const through = $derived(throughPage(project, page));
+  /** Any wall of the panel (v0.9 E150): a side, its top or bottom, an internal wall's face. */
+  const wall = $derived(isWallView(ga.view));
+  /** Whether a part goes through this surface (v0.9 E5): a door laid out here, or a side; on the top, the bottom or an internal wall, only one with a cut-out (v0.9 E150). */
+  const goesThrough = (it: GaItem) => throughPage(project, page, it);
   const owner = $derived(doorOwner(project, page));
   // Each door (a leaf, or one door of a modular door) the sheet shows, as it sees it (v0.4.x M13).
   const fy0 = $derived(frame.y0 ?? 0);
@@ -152,8 +156,9 @@
     sheetPanes(project, page).filter((p) => p.x + p.w > frame.x0 + 0.01 && p.x < frame.x0 + frame.w - 0.01 && p.y + p.h > fy0 + 0.01 && p.y < fy0 + frame.h - 0.01),
   );
   const modular = $derived(!!owner?.ga?.columns?.length);
-  // Plates behind the doors, so each door says where its plate is.
-  const plates = $derived(owner ? platesOf(project, owner) : new Map<string, Page>());
+  // The compartments' backplates behind the doors, where there's more than one (v0.9 E91): each named on the door where its
+  // compartment's foot is.
+  const plates = $derived(owner && panelPlates(project).length > 1 ? panelPlates(project).map((pg) => ({ pg, c: plateCell(pg) })) : []);
 
   /** What a device says: its tag(s), or its own text. */
   function label(it: GaItem): string {
@@ -219,16 +224,24 @@
   /** Where a door or a plate is (v0.9 E1): a surface by its name, a sheet by its number. */
   const where = (pg: Page) => (pg.surface ? pg.title.toUpperCase() : `DOOR ON SHEET ${pg.number}`);
   const title = $derived.by(() => {
-    const what = ga.view === "door-front" ? "DOOR FRONT" : ga.view === "door-back" ? "DOOR BACK, FROM INSIDE" : ga.view === "side-right" ? "RIGHT SIDE, FROM OUTSIDE" : ga.view === "side-left" ? "LEFT SIDE, FROM OUTSIDE" : "BACKPLATE";
+    const WHAT: Partial<Record<typeof ga.view, string>> = {
+      "door-front": "DOOR FRONT",
+      "door-back": "DOOR BACK, FROM INSIDE",
+      "side-right": "RIGHT SIDE, FROM OUTSIDE",
+      "side-left": "LEFT SIDE, FROM OUTSIDE",
+      top: "TOP, FROM ABOVE",
+      bottom: "BOTTOM, FROM BELOW",
+      wall: page.title.toUpperCase(),
+    };
     const one = shownPane(project, page);
     const leaf = modular && one ? ` · ${paneName(one).toUpperCase()}` : ga.leaf !== undefined && sheetLeaves(project, page).length > 1 ? (ga.leaf === 0 ? " · LEFT LEAF" : " · RIGHT LEAF") : "";
     const of = owner && owner !== page ? ` · ${where(owner)}` : "";
-    // A compartment's plate names its door (v0.4.x M13).
-    const pd = ga.view === "backplate" ? plateDoor(project, page) : null;
+    // A compartment's plate says which (v0.9 E91); the panel's one backplate is just that.
     const p = ga.view === "backplate" ? plateRect(ga) : null;
-    const sizes = p ? `${p.w} W × ${p.h} H mm IN AN ENCLOSURE ${frame.w} × ${frame.h} mm` : side ? `${frame.w} DEEP × ${frame.h} H mm` : `${frame.w} W × ${frame.h} H mm`;
-    if (pd) return `BACKPLATE BEHIND ${paneName(pd.pane).toUpperCase()}, ${where(pd.front)}: ${sizes} · SCALE ${scaleText(ga.scale)}`;
-    return `${what}${leaf}${of}: ${sizes} · SCALE ${scaleText(ga.scale)}`;
+    const cell = p ? plateNames(project).get(page.id) : "";
+    const across = ga.view === "top" || ga.view === "bottom" || (ga.view === "wall" && ga.wall?.face !== "left" && ga.wall?.face !== "right");
+    const sizes = p ? `${p.w} W × ${p.h} H mm IN ${cell ? "A COMPARTMENT" : "AN ENCLOSURE"} ${frame.w} × ${frame.h} mm` : wall ? (across ? `${frame.w} W × ${frame.h} DEEP mm` : `${frame.w} DEEP × ${frame.h} H mm`) : `${frame.w} W × ${frame.h} H mm`;
+    return `${WHAT[ga.view] ?? `BACKPLATE${cell ? ` ${cell}` : ""}`}${leaf}${of}: ${sizes} · SCALE ${scaleText(ga.scale)}`;
   });
 </script>
 
@@ -265,9 +278,14 @@
   >
   {/if}
 
-  {#if side && !inFrame}
+  {#if wall && !inFrame && (ga.view === "top" || ga.view === "bottom" || ga.wall?.face === "above" || ga.wall?.face === "below")}
+    <!-- Which edge is the front (v0.9 E150): the top's and a level wall's upper face's at its foot, seen from above; the
+         bottom's and a lower face's at its head, seen from below. -->
+    {@const foot = ga.view === "top" || ga.wall?.face === "above"}
+    <text class="panename" x={GA_ORIGIN[0] + W / 2} y={foot ? GA_ORIGIN[1] + H - SMALLEST * 0.6 : GA_ORIGIN[1] + SMALLEST * 1.4} text-anchor="middle" font-size={SMALLEST}>FRONT</text>
+  {:else if wall && !inFrame}
     <!-- Which edge is the front (v0.9 E4): FRONT up that edge, inside it. -->
-    {@const fx = ga.view === "side-right" ? GA_ORIGIN[0] + SMALLEST * 1.4 : GA_ORIGIN[0] + W - SMALLEST * 0.6}
+    {@const fx = ga.view === "side-right" || ga.wall?.face === "right" ? GA_ORIGIN[0] + SMALLEST * 1.4 : GA_ORIGIN[0] + W - SMALLEST * 0.6}
     <text class="panename" transform="rotate(-90 {fx} {GA_ORIGIN[1] + H / 2})" x={fx} y={GA_ORIGIN[1] + H / 2} text-anchor="middle" font-size={SMALLEST}>FRONT</text>
   {/if}
   {#if door}
@@ -288,7 +306,12 @@
         <line class="split" x1={X(Math.max(l.x, frame.x0))} y1={Y(l.y)} x2={X(Math.min(l.x + l.w, frame.x0 + frame.w))} y2={Y(l.y)} />
       {/if}
       {#if modular && l.name}<text class="panename" x={X(Math.max(l.x, frame.x0)) + 0.8} y={Y(top) + SMALLEST * 1.6} font-size={SMALLEST}>{l.name}</text>{/if}
-      {#if plates.get(`${l.col}:${l.row}`)}<text class="panename" x={X(Math.max(l.x, frame.x0)) + 0.8} y={Y(Math.min(l.y + l.h, fy0 + frame.h)) - SMALLEST * 0.8} font-size={SMALLEST}>{plates.get(`${l.col}:${l.row}`)!.surface ? plates.get(`${l.col}:${l.row}`)!.title.toUpperCase() : `BACKPLATE: SHEET ${plates.get(`${l.col}:${l.row}`)!.number}`}</text>{/if}
+    {/each}
+    {#each plates as q (q.pg.id)}
+      {@const px = ga.view === "door-back" ? owner!.ga!.enclosure.w - q.c.x - q.c.w : q.c.x}
+      {#if px + q.c.w > frame.x0 + 0.01 && px < frame.x0 + frame.w - 0.01}
+        <text class="panename" x={X(Math.max(px, frame.x0)) + 0.8} y={Y(Math.min(q.c.y + q.c.h, fy0 + frame.h)) - SMALLEST * 0.8} font-size={SMALLEST}>{q.pg.title.toUpperCase()}</text>
+      {/if}
     {/each}
   {/if}
 
@@ -645,7 +668,7 @@
             <text class="sim-flag-t" x={x + fs * 0.28} y={y + fs * 0.5} font-size={fs * 0.5} text-anchor="middle">{flag === "now" ? "N" : "F"}</text>
           {/if}
         {/if}
-        {#if through && !d.back}
+        {#if goesThrough(it) && !d.back}
           <!-- Through a door or a side (v0.9 E5): its face is its box, its cut-out drawn inside it, centred, where it's set. -->
           {@const c = doorCutout(project, it)}
           {#if c && "d" in c}
