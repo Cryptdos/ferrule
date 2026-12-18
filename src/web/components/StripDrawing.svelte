@@ -10,7 +10,7 @@
    * (v0.9 E75) a red bar across their terminals, those offered dashed. A click on a piece picks its row; a device from
    * the window's list dropped on one is given to it (`ondrop`).
    */
-  import { terminalSuits, type StripPiece, type StripRow } from "../../core/strips";
+  import { levelKinds, terminalSuits, type StripPiece, type StripRow } from "../../core/strips";
   import type { Element } from "../../core/model";
 
   let {
@@ -111,8 +111,9 @@
           {@const lh = BODY / p.levels}
           {#each Array.from({ length: p.levels }, (_, n) => n) as n (n)}
             {@const y0 = TOP + lh * n}
-            {@const k = p.terminals[n] ? terminalSuits(p.terminals[n]!) : "terminal"}
+            {@const k = p.terminals[n] ? terminalSuits(p.terminals[n]!) : p.device ? (levelKinds(p.device)[n] ?? "terminal") : "terminal"}
             {#if n > 0}<line class="level" x1={x} y1={y0} x2={x + w} y2={y0} />{/if}
+            {#if k === "earthTerminal" && kindOf(p) !== k}<rect class="earth" {x} y={y0} width={w} height={lh} />{/if}
             {#if k === "earthTerminal"}<rect class="stripe" x={x + w * 0.06} y={y0 + 1} width={w * 0.14} height={lh - 2} />{/if}
             <!-- Its marker, the terminal's tag, across the top of its band. -->
             <rect class="marker" x={x + 3} y={y0 + 4} width={Math.max(0, w - 6)} height={MARK} />
@@ -173,6 +174,9 @@
   }
   .rail {
     fill: #a9adb1;
+  }
+  .earth {
+    fill: #7fb069;
   }
   .stripe {
     fill: #e8d44d;

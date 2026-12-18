@@ -119,8 +119,8 @@ describe("E152: a jumper is the connection", () => {
   test("KS-01's case: X6's jumper the only link, one wire across it, and nothing for Check to say of it", () => {
     const { project: p } = buildKs01(null);
     const pg = p.pages.find((x) => x.title === "Fields, a second sheet")!;
-    const x6 = pg.elements.filter((e) => e.params.strip === "X6");
-    expect(x6).toHaveLength(4);
+    // Its first four; its last two are E103's block.
+    const x6 = pg.elements.filter((e) => e.params.strip === "X6").slice(0, 4);
     expect(new Set(x6.flatMap((e) => condOf(p, e.id))).size).toBe(1);
     expect(pg.segments.some((s) => x6.some((e) => e.id === s.from[0]) && x6.some((e) => e.id === s.to[0]))).toBe(false);
     expect(checkProject(p).filter((f) => f.ids.some((id) => x6.some((e) => e.id === id)) && f.level !== "info")).toEqual([]);
