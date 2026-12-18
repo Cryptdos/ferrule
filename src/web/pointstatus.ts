@@ -4,25 +4,78 @@
  * warning, CK-59; else blue, grey with none).
  */
 import type { Finding } from "../core/checks";
-import { goesTo, pointType, signalsFor } from "../core/design";
+import { goesTo, pointType, signalsOffered } from "../core/design";
 import type { IoPoint, PlantItem, Project } from "../core/model";
+import { plantLabel } from "../core/ops";
 import { isOutputForm, pointRef } from "../core/points";
+import { type Flag, leftSaid, type Mark, markOf, plantFlags } from "./checkdots";
 
 export type Dot = { n: number; level: "error" | "warning" | "count" | "none"; said: string };
 
-/** How many of its set-up's steps are still to set (Group and Form count as two with no form). */
-export function stepsLeft(plant: PlantItem, point: IoPoint): { left: number; of: number } {
-  if (point.form === "none") return { left: 2, of: 2 };
+/** One step of a point's set-up that counts (v0.9 E130): its key and name in the fly-out, and whether it's set. */
+export type PointStep = { key: string; label: string; set: boolean };
+
+/**
+ * A point's set-up, step by step (v0.9 E130): the one place they're counted, read by its row's mark, its tip, the
+ * fly-out's tab and the fly-out's own steps, so they agree. *Measures* isn't one: it's for reference, and nothing reads
+ * it. (Before E130 the fly-out counted it and the row didn't, and a channel reading no signal of its form was counted
+ * by the row and not asked for by the fly-out.) Group and Form are both still to set with no form.
+ */
+export function pointSteps(project: Project, plant: PlantItem, point: IoPoint): PointStep[] {
+  const formed = point.form !== "none";
+  const out: PointStep[] = [
+    { key: "group", label: "Group", set: formed },
+    { key: "form", label: "Form", set: formed },
+  ];
+  if (!formed) return out;
   const t = pointType(point.form);
   const where = goesTo(point);
-  const checks: boolean[] = [true, true];
-  if (signalsFor(plant, point).length) checks.push(!!point.signal);
-  if (point.form === "analogue-out" && !plant.module) checks.push(!!point.sensor);
-  if (t) checks.push(true);
-  if (t && where !== "panel") checks.push(!!point.channel);
-  checks.push(!!point.pins.length && point.pins.every((x) => !!point.roles?.[x]));
-  if (isOutputForm(point.form)) checks.push(true);
-  return { left: checks.filter((x) => !x).length, of: checks.length };
+  if (signalsOffered(project, plant, point).length) out.push({ key: "signal", label: "Signal", set: !!point.signal });
+  if (point.form === "analogue-out" && !plant.module) out.push({ key: "sensor", label: "Sensor", set: !!point.sensor });
+  if (t) out.push({ key: "goes", label: "Goes to", set: true });
+  if (t && where !== "panel") out.push({ key: "channel", label: "Channel", set: !!point.channel });
+  out.push({ key: "terms", label: "Terminals", set: !!point.pins.length && point.pins.every((x) => !!point.roles?.[x]) });
+  if (isOutputForm(point.form)) out.push({ key: "sim", label: "In Simulate", set: true });
+  return out;
+}
+
+/** How many of its steps are still to set, and which (v0.9 E130). */
+export function stepsLeft(project: Project, plant: PlantItem, point: IoPoint): { left: number; of: number; names: string[] } {
+  const all = pointSteps(project, plant, point);
+  const names = all.filter((s) => !s.set).map((s) => s.label);
+  return { left: names.length, of: all.length, names };
+}
+
+/** Every plant's and module's mark (v0.9 E131), by its id: its points' steps left, a module's the points' on its channels; Check's findings on it. */
+export function itemMarks(project: Project, findings: Finding[]): Map<string, Mark> {
+  const left = new Map<string, { n: number; said: string[] }>();
+  const add = (id: string, n: number, said: string) => {
+    const was = left.get(id) ?? { n: 0, said: [] };
+    left.set(id, { n: was.n + n, said: [...was.said, said] });
+  };
+  for (const p of project.plant) {
+    if (p.module) continue;
+    for (const q of p.points ?? []) {
+      const s = stepsLeft(project, p, q);
+      if (!s.left) continue;
+      const said = `${plantLabel(p)} ${q.name}: ${leftSaid(s.names)}`;
+      add(p.id, s.left, said);
+      if (q.channel) add(q.channel.module, s.left, said);
+    }
+  }
+  const flags = plantFlags(project, findings);
+  const out = new Map<string, Mark>();
+  for (const id of new Set([...left.keys(), ...flags.keys()])) {
+    const mk = markOf(left.get(id)?.n ?? 0, left.get(id)?.said ?? [], flags.get(id));
+    if (mk) out.set(id, mk);
+  }
+  return out;
+}
+
+/** A channel's mark (v0.9 E131): the steps left on the point it has, and Check's findings on either. */
+export function channelMark(project: Project, on: { plant: PlantItem; point: IoPoint } | undefined, flag?: { level: Flag; said: string }): Mark | undefined {
+  const s = on && !on.plant.module ? stepsLeft(project, on.plant, on.point) : undefined;
+  return markOf(s?.left ?? 0, s?.left ? [`${plantLabel(on!.plant)} ${on!.point.name}: ${leftSaid(s.names)}`] : [], flag);
 }
 
 function dot(n: number, fs: Finding[], what: string): Dot {

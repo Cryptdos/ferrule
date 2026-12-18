@@ -36,6 +36,7 @@
 
   /** Folded groups, by key. Not saved. */
   let folded: string[] = $state([]);
+  const allFolded = $derived(groups.length > 0 && groups.every((g) => folded.includes(g.key)));
   const fold = (k: string) => (folded = folded.includes(k) ? folded.filter((x) => x !== k) : [...folded, k]);
 
   const ticked = (k: string) => editor.deviceTicks.includes(k);
@@ -81,6 +82,8 @@
   <div class="bar">
     <input type="search" placeholder="Find a part…" bind:value={q} aria-label="Find a part" />
     <span class="hint">{left} left of {every.length}</span>
+    <!-- As the Devices window's (v0.9 E137). -->
+    <button class="small foldall" disabled={!groups.length} onclick={() => (folded = allFolded ? [] : groups.map((g) => g.key))} title="Fold every group away, or open them all again">{allFolded ? "Expand all" : "Collapse all"}</button>
   </div>
   <!-- Its filters as chips (v0.8 E348). -->
   <div class="bar chips" role="group" aria-label="Show">
@@ -129,6 +132,11 @@
 </div>
 
 <style>
+  .foldall {
+    flex: none;
+    font-size: 12px;
+    padding: 3px 8px;
+  }
   .plist {
     display: flex;
     flex-direction: column;

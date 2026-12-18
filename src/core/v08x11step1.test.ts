@@ -30,11 +30,11 @@ describe("E274, E275: the sheet's drawing in the theme's text where it's interfa
 
 describe("E282: Design's bar", () => {
   // v0.9 E42, E43 turn the rest of this round: from the left, and Devices, Place as sheet and Export PDF on it.
-  test("(v0.9 E42, after v0.8 E348 and E282) the views, then Check, Schedules, Devices, Place as sheet, Export PDF", () => {
+  test("(v0.9 E42, after v0.8 E348 and E282) the views, then Check, Schedules, Expectations (v0.9 E140), Devices; on Network Place as sheet, Export PDF", () => {
     const at = bar.indexOf("<!-- Design's bar (v0.9 E42");
     const seg = bar.slice(at, bar.indexOf("{:else}", at));
     expect([...seg.matchAll(/>(Equipment|Parts|Controller|Network)<\/button>/g)].map((m) => m[1])).toEqual(["Equipment", "Parts", "Controller", "Network"]);
-    expect([...seg.matchAll(/ label="([^"]+)"/g)].map((m) => m[1])).toEqual(["Check", "Schedules", "Devices"]);
+    expect([...seg.matchAll(/ label="([^"]+)"/g)].map((m) => m[1])).toEqual(["Check", "Schedules", "Expectations…", "Devices"]);
     expect(seg).not.toMatch(/Devices…|Templates…|Import points…|To draw…|Suggest…/);
     expect(seg).toContain(">Place as sheet</button>");
   });
@@ -52,9 +52,9 @@ describe("E282: Design's bar", () => {
 });
 
 describe("E283: Draft's bar", () => {
-  test("Check, To draw | Schedules, Expectations, Table | Supplies, Templates, Renumber", () => {
-    const o = order(bar, "<!-- Draft's bar (v0.8 E283)", '{:else if editor.mode === "ga"}');
-    expect(o).toEqual(["Check", "To draw…", "|", "Schedules", "Expectations…", "Table", "|", "Supplies", "Templates", "Renumber"]);
+  test("(v0.9 E140) Check, To draw, Supplies, Renumber, Expectations | Schedules, Templates, Table", () => {
+    const o = order(bar, "<!-- Draft's bar (v0.9 E140", '{:else if editor.mode === "ga"}');
+    expect(o).toEqual(["Check", "To draw…", "Supplies", "Renumber", "Expectations…", "|", "Schedules", "Templates", "Table"]);
   });
 });
 

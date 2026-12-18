@@ -374,7 +374,7 @@
           <option value="name">By name</option>
           <option value="used">Most used</option>
         </select>
-        <button class="small" onclick={() => (folded = folded.length >= groups.length ? [] : groups.map((g) => g.key))} title="Fold every group away, or open them all again">{folded.length >= groups.length && groups.length ? "Open all" : "Collapse all"}</button>
+        <button class="small" onclick={() => (folded = folded.length >= groups.length ? [] : groups.map((g) => g.key))} title="Fold every group away, or open them all again">{folded.length >= groups.length && groups.length ? "Expand all" : "Collapse all"}</button>
       </div>
       {#if ticks.length}<div class="bar"><span class="hint">{ticks.length} ticked</span><button class="small" onclick={() => (ticks = [])}>Untick all</button></div>{/if}
       <div class="body">

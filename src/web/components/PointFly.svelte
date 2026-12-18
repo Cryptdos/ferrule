@@ -11,13 +11,16 @@
   import { updateDesignPoint } from "../../core/design";
   import type { Editor } from "../editor.svelte";
   import { expectationDot, interlockDot, interlocksApply, stepsLeft, type Dot } from "../pointstatus";
+  import { setUpFlag, setUpMark } from "../checkdots";
   import RuleSection from "./RuleSection.svelte";
   import Flyout from "./Flyout.svelte";
   import PointSetUp from "./PointSetUp.svelte";
 
   let { editor, plant, point, onclose }: { editor: Editor; plant: PlantItem; point: IoPoint; onclose: () => void } = $props();
 
-  const steps = $derived(stepsLeft(plant, point));
+  const steps = $derived(stepsLeft(editor.project, plant, point));
+  /** The same mark as its row's (v0.9 E68, E130). */
+  const mark = $derived(setUpMark(steps.names, setUpFlag(editor.findings, plant.id, point.name)));
   const exp = $derived(expectationDot(editor.project, plant, point, editor.findings));
   const il = $derived(interlockDot(editor.project, plant, point, editor.findings));
   const tab = $derived(editor.pointTab === "interlocks" && !interlocksApply(point) ? "setup" : editor.pointTab);
@@ -38,7 +41,7 @@
 
 <Flyout title="Point: {point.name}" hint="of {plantLabel(plant)} · {steps.of - steps.left} of {steps.of} set · Esc closes it" icon="points" {onclose}>
   {#snippet tabs()}
-    <button class="ftab" class:on={tab === "setup"} onclick={() => (editor.pointTab = "setup")}>Set up{#if steps.left}<span class="dot warning" title="{steps.left} still to set">{steps.left}</span>{/if}</button>
+    <button class="ftab" class:on={tab === "setup"} onclick={() => (editor.pointTab = "setup")}>Set up{#if mark}<span class="dot {mark.level}" title={mark.said}>{mark.text}</span>{/if}</button>
     <button class="ftab" class:on={tab === "expectations"} onclick={() => (editor.pointTab = "expectations")}>Expectations {@render dotOf(exp)}</button>
     {#if interlocksApply(point)}<button class="ftab" class:on={tab === "interlocks"} onclick={() => (editor.pointTab = "interlocks")}>Interlocks {@render dotOf(il)}</button>{/if}
   {/snippet}

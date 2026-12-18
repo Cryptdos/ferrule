@@ -53,7 +53,6 @@
   import Props from "./Props.svelte";
   import ProjectDialog from "./ProjectDialog.svelte";
   import ToDrawView from "./ToDrawView.svelte";
-  import TerminalsDialog from "./TerminalsDialog.svelte";
   import StripWindow from "./StripWindow.svelte";
   import AddModuleMenu from "./AddModuleMenu.svelte";
   import AddNetworkMenu from "./AddNetworkMenu.svelte";
@@ -142,7 +141,7 @@
   });
   /** Open windows: they don't block the drawing, and several can be open at once. */
   watchUpdates();
-  type DialogName = "panel" | "expectations" | "todraw" | "terminals" | "table" | "distribution" | "checks" | "schedules" | "templates" | "renumber" | "devices" | "settings" | "place" | "project" | "strip" | "chars";
+  type DialogName = "panel" | "expectations" | "todraw" | "table" | "distribution" | "checks" | "schedules" | "templates" | "renumber" | "devices" | "settings" | "place" | "project" | "strip" | "chars";
   const open: Partial<Record<DialogName, boolean>> = editor.open;
   /** Windows in tiles (design-v0.3 §7), and where a dragged window would go. */
   const inTile = $derived(new Set(leaves(editor.tiles).flatMap((l) => (l.content.type === "window" ? [l.content.name] : []))));
@@ -790,8 +789,8 @@
       {/if}
       {#if editor.mode === "design"}
         <!-- Design's bar (v0.9 E42, E43; v0.8 E348 before them): the four views, then from the left as other bars are,
-             *Check*, *Schedules*, *Devices* (its window, as everywhere) and *Place as sheet* and *Export PDF*, enabled
-             where the view has something to place or export (Network's diagram). Nothing pushed right. -->
+             *Check*, *Schedules*, *Expectations…* (v0.9 E140) and *Devices* (its window, as everywhere), and on Network
+             *Place as sheet* and *Export PDF*. Nothing pushed right. -->
         <div class="viewtabs" role="tablist" aria-label="Design view">
           <button role="tab" aria-selected={editor.designView === "equipment"} class:on={editor.designView === "equipment"} onclick={() => (editor.designView = "equipment")} title="Systems, plant and their points">Equipment</button>
           <button role="tab" aria-selected={editor.designView === "parts"} class:on={editor.designView === "parts"} onclick={() => (editor.designView = "parts")} title="Every drawn part with the real device it is">Parts</button>
@@ -801,11 +800,15 @@
         <span class="sep"></span>
         <LabelButton icon="check" label="Check" active={!!open.checks} badge={checkCount} onclick={() => toggle("checks")} title={checkHover} />
         <LabelButton icon="schedules" label="Schedules" onclick={pointsScheduleTab} title="Every point, by system, with its channel and how it's wired: Schedules, on its Points tab" />
+        <LabelButton icon="expectations" label="Expectations…" active={!!open.expectations} onclick={() => toggle("expectations")} title="What the drawing should do: judged live in Simulate as you operate it" />
         <LabelButton icon="devices" label="Devices" active={!!open.devices} onclick={() => toggle("devices")} title="Every device, the project's and the shared library's, in its window: edit, duplicate, and sync the two by hand" />
-        <span class="sep"></span>
-        {@const canPlace = editor.designView === "network" && !!editor.project.networks?.length}
-        <button disabled={!canPlace} onclick={placeNetwork} title={canPlace ? "The network as a sheet at the end of the set, redrawn from the data as networks change" : "On Network, with a network made: its diagram as a sheet"}>Place as sheet</button>
-        <button disabled={!canPlace || exporting} onclick={() => void exportPdf(true)} title={!canPlace ? "On Network, with a network made: its diagram by itself as a PDF" : exporting ? "Exporting…" : "The network diagram by itself as a PDF, with the set's title block: nothing is added to the set"}>Export PDF</button>
+        {#if editor.designView === "network"}
+          <!-- Network's own (v0.9 E42), shown only there (v0.9 E138): on the other views they did nothing. -->
+          <span class="sep"></span>
+          {@const canPlace = !!editor.project.networks?.length}
+          <button disabled={!canPlace} onclick={placeNetwork} title={canPlace ? "The network as a sheet at the end of the set, redrawn from the data as networks change" : "With a network made: its diagram as a sheet"}>Place as sheet</button>
+          <button disabled={!canPlace || exporting} onclick={() => void exportPdf(true)} title={!canPlace ? "With a network made: its diagram by itself as a PDF" : exporting ? "Exporting…" : "The network diagram by itself as a PDF: nothing is added to the set"}>Export PDF</button>
+        {/if}
       {:else}
       <button class="icon" onclick={() => canvas?.fit()} title="Fit sheet (tap Space)"><Icon name="fit" /></button>
       <button class="icon" onclick={split} title="Split: the active tile in two, side by side, both showing its sheet. Each tile has its own bar to split right or down and to close"><Icon name="split" /></button>
@@ -851,18 +854,16 @@
         <LabelButton icon="devices" label="Devices" active={!!open.devices} onclick={() => toggle("devices")} title="Every device, in one window over Simulate: change a draw and the figures move" />
       {:else if editor.mode === "draft"}
         <span class="sep"></span>
-        <!-- Draft's bar (v0.8 E283): Check, To draw | Schedules, Expectations, Table | Supplies, Templates, Renumber. -->
+        <!-- Draft's bar (v0.9 E140; v0.8 E283 before it): Check, To draw (v0.8 E262), Supplies, Renumber, Expectations | Schedules, Templates, Table. -->
         <LabelButton icon="check" label="Check" active={!!open.checks} badge={checkCount} onclick={() => toggle("checks")} title={checkHover} />
-        <!-- To draw (v0.8 E262), in place of the Plant window: what Design has that isn't drawn yet, and what is, placed from here. -->
         <LabelButton icon="plant" label="To draw…" active={!!open.todraw} onclick={() => toggle("todraw")} title="What Design has, plant and modules, not drawn yet first, then what's drawn: place a view from here" />
+        <LabelButton icon="distribution" label="Supplies" active={!!open.distribution} onclick={() => toggle("distribution")} title="Supplies: each voltage system and its conductors, which blocks and rails pick" />
+        <LabelButton icon="renumber" label="Renumber" active={!!open.renumber} onclick={() => toggle("renumber")} title="See what Renumber would change to tags, terminal and wire numbers, then apply" />
+        <LabelButton icon="expectations" label="Expectations…" active={!!open.expectations} onclick={() => toggle("expectations")} title="What the drawing should do: judged live in Simulate as you operate it" />
         <span class="sep"></span>
         <LabelButton icon="schedules" label="Schedules" active={!!open.schedules} onclick={toggleSchedules} title="Terminal, cable and IO schedules" />
-        <LabelButton icon="expectations" label="Expectations…" active={!!open.expectations} onclick={() => toggle("expectations")} title="What the drawing should do: judged live in Simulate as you operate it" />
-        <LabelButton icon="table" label="Table" active={!!open.table} onclick={() => toggle("table")} title="Table: every element in the project, to filter, edit and find-and-replace" />
-        <span class="sep"></span>
-        <LabelButton icon="distribution" label="Supplies" active={!!open.distribution} onclick={() => toggle("distribution")} title="Supplies: each voltage system and its conductors, which blocks and rails pick" />
         <LabelButton icon="templates" label="Templates" active={!!open.templates} onclick={() => toggle("templates")} title="Save and stamp sheet and section templates" />
-        <LabelButton icon="renumber" label="Renumber" active={!!open.renumber} onclick={() => toggle("renumber")} title="See what Renumber would change to tags, terminal and wire numbers, then apply" />
+        <LabelButton icon="table" label="Table" active={!!open.table} onclick={() => toggle("table")} title="Table: every element in the project, to filter, edit and find-and-replace" />
       {:else if editor.mode === "ga"}
         <span class="sep"></span>
         <LabelButton icon="check" label="Check" active={!!open.checks} badge={checkCount} onclick={() => toggle("checks")} title={checkHover} />
@@ -1059,10 +1060,6 @@
 {/if}
 {#if open.renumber}
   <RenumberDialog {editor} onclose={() => (open.renumber = false)} />
-{/if}
-<!-- Terminals is a prompt (v0.7 E16): it always floats, in every workbench. -->
-{#if open.terminals}
-  <TerminalsDialog {editor} onclose={() => toggle("terminals")} />
 {/if}
 <!-- A terminal strip's window (v0.8 E316) floats as Terminals does. -->
 {#if open.strip}

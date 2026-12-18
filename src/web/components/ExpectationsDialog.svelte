@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { Condition, Expectation, PlantItem } from "../../core/model";
   import { plantLabel, setExpectation } from "../../core/ops";
-  import { isInputForm, things } from "../../core/points";
+  import { pointView } from "../../core/modules";
+  import { channelSaid, isInputForm, pointName, things } from "../../core/points";
   import type { Editor } from "../editor.svelte";
   import ExpectationCard from "./ExpectationCard.svelte";
   import Icon from "./Icon.svelte";
@@ -29,6 +30,12 @@
     }
     return undefined;
   }
+  type Subject = NonNullable<ReturnType<typeof subject>>;
+  const pointOf = (s: Subject) => s.item.points!.find((q) => q.name === s.point)!;
+  /** What its point is (v0.9 E139): a channel's by the plant's point on it, a plant's by its description. */
+  const said = (s: Subject) => (s.item.module ? channelSaid(editor.project, s.item, pointOf(s)) : pointName(editor.project, s.item, pointOf(s)));
+  /** Where its point is on the schematic (v0.9 E139): the view that shows it. */
+  const drawnAt = (s: Subject) => pointView(editor.project, s.item, pointOf(s));
   type Group = { key: string; title: string; sub: string; channel: boolean; list: Expectation[] };
   const groups = $derived.by(() => {
     const by = new Map<string, Group>();
@@ -39,7 +46,7 @@
       const g = by.get(key) ?? {
         key,
         title: !s ? "On the drawing" : channel ? `${plantLabel(s.item)}:${s.point}` : plantLabel(s.item),
-        sub: !s ? "about no one point" : channel ? (s.item.points?.find((q) => q.name === s.point)?.label ?? "a channel") : s.item.description,
+        sub: !s ? "about no one point" : channel ? (said(s) || "a channel") : s.item.description,
         channel,
         list: [],
       };
@@ -120,8 +127,13 @@
         <div class="card">
           <div class="chead">
             <strong>{s ? (s.item.module ? `${plantLabel(s.item)}:${s.point}` : `${plantLabel(s.item)} ${s.point}`) : "On the drawing"}</strong>
+            {#if s && said(s)}<span class="psaid">{said(s)}</span>{/if}
             <span class="dim">{e.kind === "should" ? "Should be … when" : "Never"}{e.interlock ? " · an interlock's" : ""}</span>
             <span class="grow"></span>
+            {#if s}
+              {@const at = drawnAt(s)}
+              <button class="icon" disabled={!at} title={at ? `Go to it on the schematic, ${at.address}` : "Not drawn yet"} aria-label="Go to it on the schematic" onclick={() => at && editor.goTo(at.el.id, { workbench: true })}><Icon name="draft" size={14} /></button>
+            {/if}
             {#if s}<button class="icon" title={s.item.module ? "Go to its channel in Controller, on Expectations" : "Go to its point in Equipment, on Expectations"} aria-label="Go to where it's set" onclick={() => goTo(e)}><Icon name={s.item.module ? "channel" : "points"} size={14} /></button>{/if}
           </div>
           <ExpectationCard {editor} {e} {list} {inputs} compact />
@@ -134,6 +146,10 @@
 </Modal>
 
 <style>
+  .psaid {
+    font-size: 12px;
+    color: var(--text-2);
+  }
   .eview {
     display: grid;
     grid-template-columns: 280px minmax(0, 1fr);

@@ -11,6 +11,7 @@
   import { addSystem, deleteSystem, goesTo, moveSystem, needsChannel, pointType, renameSystem, systemGroups } from "../../core/design";
   import { isPowerForm } from "../../core/points";
   import { plantFlags } from "../checkdots";
+  import { itemMarks } from "../pointstatus";
   import { viewsOf } from "../../core/modules";
   import { plantLabel } from "../../core/ops";
   import type { PlantItem } from "../../core/model";
@@ -24,6 +25,8 @@
   const drawn = (p: PlantItem) => viewsOf(editor.project, p.id).length > 0;
   const unallocated = (p: PlantItem) => (p.points ?? []).some((q) => needsChannel(q) && !q.channel);
   const flags = $derived(plantFlags(editor.project, editor.findings));
+  /** Each row's mark (v0.9 E131): its points' steps left first, a ! where Check's finding is all that's left. */
+  const marks = $derived(itemMarks(editor.project, editor.findings));
   /** A plant still being set up (v0.8 E348) isn't in the list until *Done*. */
   const settingUp = $derived(editor.newPlant?.id);
   const field = $derived(editor.project.plant.filter((p) => !p.module && p.id !== settingUp));
@@ -100,6 +103,9 @@
     }
     return out;
   }
+  /** Every group's key, and whether all are folded (v0.9 E137). */
+  const keys = $derived(groups.map((g) => (g.panel ? "\u0000panel" : g.name)));
+  const allFolded = $derived(keys.length > 0 && keys.every(folded));
 </script>
 
 <div class="plist">
@@ -111,6 +117,8 @@
   </div>
   <div class="bar">
     <input type="search" placeholder="Find plant…" bind:value={q} aria-label="Find plant" />
+    <!-- As the Devices window's (v0.9 E137). -->
+    <button class="small foldall" disabled={!groups.length} onclick={() => (editor.designFolded = allFolded ? editor.designFolded.filter((k) => !keys.includes(k)) : [...new Set([...editor.designFolded, ...keys])])} title="Fold every group away, or open them all again">{allFolded ? "Expand all" : "Collapse all"}</button>
   </div>
   <!-- Its filters as chips (v0.8 E348), each with how many. -->
   <div class="bar chips" role="group" aria-label="Show">
@@ -161,11 +169,11 @@
       {#if !folded(gk)}
         {#each g.shown as p (p.id)}
           {@const isDrawn = drawn(p)}
-          {@const flag = flags.get(p.id)}
+          {@const mk = marks.get(p.id)}
           <div class="row" class:picked={editor.designPick.plant.includes(p.id)} data-plant={p.id} role="button" tabindex="-1" onclick={(e) => pick(e, p.id)} onkeydown={() => {}}>
             <!-- Its tag on one line, its description under it, and its points' badges (v0.8 E348); Check's dot at its right. -->
             <span class="tag">{plantLabel(p)}{#if !isDrawn}<span class="off" title="Not drawn yet: To draw places it"> · not drawn</span>{/if}</span>
-            {#if flag}<span class="dot {flag.level}" title="Check: {flag.n} {flag.level === 'error' ? 'error' : 'warning'}{flag.n === 1 ? '' : 's'}">{flag.n}</span>{/if}
+            {#if mk}<span class="dot {mk.level}" title={mk.said}>{mk.text}</span>{/if}
             <span class="what">{p.description || "–"}</span>
             <span class="badges">
               {#each badges(p) as b (b.kind + b.dashed)}<span class="tb" class:grey={b.grey} class:dashed={b.dashed} title="{b.names.join(', ')}{b.dashed ? ' (panel only)' : ''}">{b.kind}{b.n > 1 ? ` ×${b.n}` : ""}</span>{/each}
@@ -179,6 +187,11 @@
 </div>
 
 <style>
+  .foldall {
+    flex: none;
+    font-size: 12px;
+    padding: 3px 8px;
+  }
   .plist {
     display: flex;
     flex-direction: column;

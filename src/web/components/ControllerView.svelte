@@ -18,12 +18,14 @@
   import Icon from "./Icon.svelte";
   import { outputLimit } from "../../core/modules";
   import { channelFlags, plantFlags } from "../checkdots";
+  import { channelMark, itemMarks } from "../pointstatus";
   import { controllerTag, moduleTypeName, modulesOf, slotAddress } from "../../core/modules";
   import { plantLabel } from "../../core/ops";
   import { formLabel, pointRef } from "../../core/points";
   import RuleSection from "./RuleSection.svelte";
   import { terminalLabel } from "../../core/terminals";
   import type { Editor } from "../editor.svelte";
+  import TermFoot from "./TermFoot.svelte";
   import TypeBadge from "./TypeBadge.svelte";
 
   let { editor, actions }: { editor: Editor; actions?: Snippet } = $props();
@@ -114,6 +116,23 @@
   function openModule(id: string) {
     editor.designPick = modulePicked(id) ? { plant: [] } : { plant: [id] };
   }
+  /** A channel on a module's card (v0.9 E134): its module's page, the channel picked and its fly-out on *Set up*. */
+  function openChannel(module: string, point: string) {
+    editor.pointTab = "setup";
+    editor.designPick = { plant: [module], point };
+  }
+  let foot: TermFoot | undefined = $state();
+  let termsOpen = $state(false);
+  /**
+   * A module's kind by its channels (v0.9 E135), for its head's colour, as the *DI*, *AI*, *DO*, *AO* pills have it: all
+   * of one type, that type's; universal, or of more than one, the mixed tone; with no channels, none.
+   */
+  function ioKind(m: PlantItem): string {
+    const kinds = new Set((m.points ?? []).map((q) => channelKind(m, q)).filter(Boolean));
+    if (!kinds.size) return "";
+    const one = kinds.size === 1 ? [...kinds][0]! : "";
+    return one === "DI" || one === "DO" || one === "AI" || one === "AO" ? `io-${one.toLowerCase()}` : "io-mixed";
+  }
   /** The overview shown on its own (v0.9 E67): nothing picked, not the controller's settings, not a spare slot. */
   const overview = $derived(!editor.designPick.plant.length && editor.designPick.controller === undefined);
   /** The module the page shows (v0.8 E348): the one picked, or the one whose channel is. */
@@ -127,7 +146,9 @@
   const flaggedMods = $derived(editor.project.plant.filter((p) => p.module && flags.has(p.id)).length);
   /** A channel's Check findings (v0.8 E348): those about it in Design, and those about the point on it (v0.9 E63). */
   const chFlags = $derived(channelFlags(editor.project, editor.findings));
-  const chFlag = (m: PlantItem, ch: string) => chFlags.get(`${m.id}:${ch}`)?.level;
+  /** A channel's mark (v0.9 E131): the steps left on the point it has first, in Check's colour; a ! where a finding is all that's left. */
+  const chMark = (m: PlantItem, ch: string) => channelMark(editor.project, pointOnChannel(editor.project, { module: m.id, point: ch }), chFlags.get(`${m.id}:${ch}`));
+  const marks = $derived(itemMarks(editor.project, editor.findings));
   /** How full a module is (v0.8 E348): its channels used, or its points. */
   function fill(m: PlantItem): string {
     const chans = (m.points ?? []).filter((q) => channelTypes(m, q).length);
@@ -226,12 +247,12 @@
         {#each c.slots as sl, i (sl.module ?? `spare-${i}`)}
           {@const m = mods.find((x) => x.id === sl.module)}
           {#if m && (!onlyCheck || flags.has(m.id))}
-            {@const flag = flags.get(m.id)}
+            {@const mk = marks.get(m.id)}
             <div class="mrow" data-module={m.id} role="button" tabindex="-1" class:picked={shown?.id === m.id} onclick={() => openModule(m.id)} onkeydown={() => {}}>
               <strong>{plantLabel(m)}</strong>
               <span class="dim fill">{fill(m)}</span>
               <span class="dim">{moduleTypeName(m.module!)}{outLine(m) ? ` · ${outLine(m)}` : ""}</span>
-              {#if flag}<span class="dot {flag.level}" title="Check: {flag.n}">{flag.n}</span>{/if}
+              {#if mk}<span class="dot {mk.level}" title={mk.said}>{mk.text}</span>{/if}
             </div>
           {:else if !m && !onlyCheck}
             <div class="mrow spare" role="button" tabindex="-1" class:picked={editor.designPick.controller === c.id && editor.designPick.slot === i} onclick={() => (editor.designPick = { plant: [], controller: c.id, slot: i })} onkeydown={() => {}}>
@@ -245,6 +266,7 @@
 
   <div class="panel main">
     <div class="prow">
+      <div class="ccol">
       <div class="cpage">
         {#if !controllers.length}
           <div class="empty">
@@ -299,7 +321,7 @@
             <!-- A module's other points: a power input, a serial port; a host's beside its channels (v0.6 E24). -->
             {@const others = (m.points ?? []).filter((q) => !channelTypes(m, q).length)}
             <!-- Its head (v0.8 E348): its tag, a line saying what it is with its few numbers, and its icon buttons. -->
-            <div class="phead">
+            <div class="phead {ioKind(m)}">
               <span class="tile"><Icon name="controllers" size={18} /></span>
               <div class="ptitle">
                 <strong class="tag">{plantLabel(m)}</strong>
@@ -310,7 +332,7 @@
                    Set up as buttons; Delete, now and then, in its ···. -->
               <button class="small" disabled={at <= 0} onclick={() => editor.apply((p) => moveSlot(p, c.id, at, at - 1))} title="Move it one place left along the rail">← Move</button>
               <button class="small" disabled={at >= c.slots.length - 1} onclick={() => editor.apply((p) => moveSlot(p, c.id, at, at + 1))} title="Move it one place right along the rail">Move →</button>
-              <button class="icon" class:active={!!editor.open.terminals} onclick={() => editor.openTerminals(m.id)} title="Terminals: its terminals, generated from its channels or typed"><Icon name="terminals" /></button>
+              <button class="icon" class:active={termsOpen} onclick={() => foot?.toggle()} title="Terminals: open its table at the page's foot, generated from its channels or typed"><Icon name="terminals" /></button>
               <button class="icon" class:active={setUp} onclick={() => ((setUpFor = setUp ? "" : m.id), picked && (editor.designPick = { plant: [m.id] }))} title="Set up: its type, channels, address, device, and its terminals, moves and delete"><Icon name="setup" /></button>
               <button class="icon" class:active={modMenu === m.id} onclick={() => (modMenu = modMenu === m.id ? "" : m.id)} title="More: Save as device, Delete" aria-haspopup="menu"><Icon name="more" /></button>
               {#if modMenu === m.id}
@@ -336,7 +358,7 @@
                       {@const k = key(m.id, ch.name)}
                       {@const lim = outputLimit(editor.project, m, ch)}
                       {@const odd = !!lim && !lim.power && ((outputs(m).type && lim.type !== outputs(m).type) || (outputs(m).maxA && lim.maxA !== outputs(m).maxA))}
-                      {@const cf = chFlag(m, ch.name)}
+                      {@const cf = chMark(m, ch.name)}
                       <tr
                         class="ch"
                         class:ok={dragging && canTake(m, ch.name)}
@@ -370,7 +392,7 @@
                         <!-- Its kind (v0.8 E338): an override of its module's marked amber. -->
                         <td>{#if lim?.type}<span class="pill" class:amber={odd}>{lim.type}{odd ? " · set here" : ""}</span>{/if}</td>
                         <td class="dim">{lim?.maxA ? `${lim.maxA} A` : ""}</td>
-                        <td class="end">{#if cf}<span class="dot {cf}" title={chFlags.get(`${m.id}:${ch.name}`)?.said ?? "Check flags it"}></span>{/if}<Icon name="setup" size={14} /></td>
+                        <td class="end">{#if cf}<span class="dot {cf.level}" title={cf.said}>{cf.text}</span>{/if}<Icon name="setup" size={14} /></td>
                       </tr>
                     {/each}
                   </tbody>
@@ -411,23 +433,24 @@
                     {@const om = mods.find((x) => x.id === sl.module)}
                     {#if om}
                       {@const ochans = (om.points ?? []).filter((q) => channelTypes(om, q).length)}
-                      {@const of = flags.get(om.id)}
+                      {@const of = marks.get(om.id)}
                       <div class="ocard" role="listitem" data-module={om.id}>
-                        <button class="ohead" onclick={() => (editor.designPick = { plant: [om.id] })} title="Open {plantLabel(om)}'s page">
+                        <button class="ohead {ioKind(om)}" onclick={() => (editor.designPick = { plant: [om.id] })} title="Open {plantLabel(om)}'s page">
                           <strong>{plantLabel(om)}</strong>
                           <span class="dim">{moduleTypeName(om.module!)} · {fill(om)}</span>
-                          {#if of}<span class="dot {of.level}" title="Check: {of.n}">{of.n}</span>{/if}
+                          {#if of}<span class="dot {of.level}" title={of.said}>{of.text}</span>{/if}
                         </button>
                         {#if ochans.length}
                           <table class="ochans">
                             <tbody>
                               {#each ochans as ch (ch.name)}
                                 {@const on = pointOnChannel(editor.project, { module: om.id, point: ch.name })}
-                                {@const cf = chFlag(om, ch.name)}
-                                <tr>
+                                {@const cf = chMark(om, ch.name)}
+                                <!-- A channel opens its module with it picked, its fly-out shown (v0.9 E134). -->
+                                <tr onclick={() => openChannel(om.id, ch.name)} title="Open {plantLabel(om)} with {ch.name} picked">
                                   <td class="cname">{ch.name}</td>
                                   <td>{#if on}<span title={on.point.signal ?? ""}>{plantLabel(on.plant)} {on.point.name}</span>{:else}<span class="pill">spare</span>{/if}</td>
-                                  <td class="end">{#if cf}<span class="dot {cf}" title={chFlags.get(`${om.id}:${ch.name}`)?.said ?? ""}></span>{/if}</td>
+                                  <td class="end">{#if cf}<span class="dot {cf.level}" title={cf.said}>{cf.text}</span>{/if}</td>
                                 </tr>
                               {/each}
                             </tbody>
@@ -447,6 +470,11 @@
             {/if}
           {/if}
         {/each}
+      </div>
+      {#if shown}
+        <!-- Its terminals at the page's foot (v0.9 E136), as a plant's are: a click opens the table upward. It was a window. -->
+        <TermFoot bind:this={foot} bind:open={termsOpen} {editor} item={shown} said={`${(shown.terminals ?? []).length}`} />
+      {/if}
       </div>
       {#if picked && plantPointPicked}
         <!-- A field plant's point picked from Unallocated (v0.8 E346): its own fly-out, as on its page. -->
@@ -685,10 +713,6 @@
     display: inline-block;
   }
   td .dot {
-    min-width: 8px;
-    width: 8px;
-    height: 8px;
-    padding: 0;
     margin-right: 6px;
     vertical-align: middle;
   }
@@ -704,6 +728,44 @@
     display: flex;
     height: 100%;
     min-height: 0;
+  }
+  .ccol {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  /* A module's head by its IO type (v0.9 E135), in the pills' colours. */
+  button.ohead.io-di,
+  .phead.io-di {
+    background: var(--picked);
+    box-shadow: inset 0 3px 0 var(--accent);
+  }
+  button.ohead.io-do,
+  .phead.io-do {
+    background: var(--warn-bg);
+    box-shadow: inset 0 3px 0 var(--warn);
+  }
+  button.ohead.io-ai,
+  .phead.io-ai {
+    background: var(--good-bg);
+    box-shadow: inset 0 3px 0 var(--good);
+  }
+  button.ohead.io-ao,
+  .phead.io-ao {
+    background: var(--violet-bg);
+    box-shadow: inset 0 3px 0 var(--violet);
+  }
+  button.ohead.io-mixed,
+  .phead.io-mixed {
+    background: var(--raised);
+    box-shadow: inset 0 3px 0 var(--text-3);
+  }
+  .ochans tr {
+    cursor: pointer;
+  }
+  .ochans tr:hover {
+    background: var(--hover);
   }
   .cpage {
     flex: 1;
@@ -831,7 +893,12 @@
     padding: 4px 10px;
     border-bottom: 1px solid var(--line);
   }
+  .chans td.end :global(svg) {
+    display: inline-block;
+    vertical-align: middle;
+  }
   .chans td.end {
+    white-space: nowrap;
     text-align: right;
     color: var(--text-3);
     white-space: nowrap;

@@ -887,27 +887,27 @@
 
 #### Design
 
-- [ ] **E130. A point's Set up mark says where it comes from, and its count agrees with its steps.** *Fix. `DesignTable.svelte` (the *Set up* mark, v0.9 E68), the point's set-up (*Signal*).* *Your pictures:* *Point: Fault* shows an amber 1, I assume as *Signal* isn't set, but *Signal* doesn't show it's the step the mark comes from. Its tip says *2 still to set* yet lists one. The steps left are counted once and agree everywhere; each unset step carries the amber mark; the tip lists each step left and each Check finding.
+- [x] **E130. A point's Set up mark says where it comes from, and its count agrees with its steps.** *Built: PR 509.* *Fix. `DesignTable.svelte` (the *Set up* mark, v0.9 E68), the point's set-up (*Signal*).* *Your pictures:* *Point: Fault* shows an amber 1, I assume as *Signal* isn't set, but *Signal* doesn't show it's the step the mark comes from. Its tip says *2 still to set* yet lists one. The steps left are counted once and agree everywhere; each unset step carries the amber mark; the tip lists each step left and each Check finding.
 
-- [ ] **E131. The amber mark says what it is at a glance.** *Tweak. The marks on *Set up* and the module cards (v0.9 E63, E68).* *Your remark:* hovering the amber badge says *Check flags it*: amazing, but I didn't know to hover. Maybe a *?* in the badge for help, or *C* for a Check warning. **Ruled 17 Dec 2026:** E68's order holds wherever the mark sits (the module cards too): steps left to set take priority and show as the count (a Check finding is often from a step not yet set), in Check's colour where there's a finding; *!* only where a finding is all that's left; the tip lists both.
+- [x] **E131. The amber mark says what it is at a glance.** *Built: PR 509.* *Tweak. The marks on *Set up* and the module cards (v0.9 E63, E68).* *Your remark:* hovering the amber badge says *Check flags it*: amazing, but I didn't know to hover. Maybe a *?* in the badge for help, or *C* for a Check warning. **Ruled 17 Dec 2026:** E68's order holds wherever the mark sits (the module cards too): steps left to set take priority and show as the count (a Check finding is often from a step not yet set), in Check's colour where there's a finding; *!* only where a finding is all that's left; the tip lists both.
 
 - [ ] **E132. A set-up step can be cleared.** *Feature. The set-up steps (plant, module, part, point).* *Your remark and picture:* I've set some values but don't know yet what they should be; I need to save the step as not set up, so I remember to come back. Each set step has *Clear*, which empties its entries and counts it unset again.
 
 - [ ] **E133. A digital input's voltages: any voltage, typed.** *Tweak. A module's *Inputs* step (*Volt-free, wets at*, *Reads*).* *Your remarks:* wouldn't a digital input's wetting voltage be what it reads? And not all are offered: 5 V on some controllers, 10 V on others. Should it be free text? Each is a voltage typed with AC or DC (*12 V DC*), the common ones offered; an input wetted at a voltage reads it, ticked and not removable. **Ruled 17 Dec 2026:** typed and checked as a voltage, as the universal and analogue channels' settings are, and tried in testing.
 
-- [ ] **E134. Clicking an IO point opens its module with the point picked.** *Tweak. The controller's module cards (*A33-7 UIO-8*, its IO list).* *Your remark:* clicking an IO point goes straight into that module, the point picked and its fly-out shown.
+- [x] **E134. Clicking an IO point opens its module with the point picked.** *Built: PR 509.* *Tweak. The controller's module cards (*A33-7 UIO-8*, its IO list).* *Your remark:* clicking an IO point goes straight into that module, the point picked and its fly-out shown.
 
-- [ ] **E135. A module's head coloured by its IO type.** *Tweak. The controller's module cards.* *Your remark and pictures:* colour each module's header by its IO type, as the *DI*, *AI*, *DO* pills are.
+- [x] **E135. A module's head coloured by its IO type.** *Built: PR 509.* *Tweak. The controller's module cards.* *Your remark and pictures:* colour each module's header by its IO type, as the *DI*, *AI*, *DO* pills are.
 
-- [ ] **E136. A module's terminals as a fly-out from the bottom.** *Tweak. Controller, a module's *Terminals* (a pop-up today).* *Your remark:* the module's terminals open as a pop-up; a fly-out from the bottom, as the plant's, is more consistent, and the plant's works really well.
+- [x] **E136. A module's terminals as a fly-out from the bottom.** *Built: PR 509.* *Tweak. Controller, a module's *Terminals* (a pop-up today).* *Your remark:* the module's terminals open as a pop-up; a fly-out from the bottom, as the plant's, is more consistent, and the plant's works really well.
 
-- [ ] **E137. *Collapse all* and *Expand all* on Equipment's and Parts' lists.** *Tweak. Design's *Equipment* and *Parts*.* *Your remark:* as the Devices window has.
+- [x] **E137. *Collapse all* and *Expand all* on Equipment's and Parts' lists.** *Built: PR 509.* *Tweak. Design's *Equipment* and *Parts*.* *Your remark:* as the Devices window has.
 
-- [ ] **E138. *Place as sheet* and *Export PDF* only where they work.** *Fix. Design's bar.* *Your remark:* they do nothing on *Equipment*, *Parts* and *Controller*: hidden there.
+- [x] **E138. *Place as sheet* and *Export PDF* only where they work.** *Built: PR 509.* *Fix. Design's bar.* *Your remark:* they do nothing on *Equipment*, *Parts* and *Controller*: hidden there.
 
-- [ ] **E139. Expectations show what each point is, and go to it on the schematic.** *Tweak. The Expectations window (v0.9 E60).* *Your remark and picture:* it shows the IO (*A5-6:IO8 (5-31)*); also show its point's name and description. Each expectation has a button to its Design page (controller, plant); add one to its IO on the schematic.
+- [x] **E139. Expectations show what each point is, and go to it on the schematic.** *Built: PR 509.* *Tweak. The Expectations window (v0.9 E60).* *Your remark and picture:* it shows the IO (*A5-6:IO8 (5-31)*); also show its point's name and description. Each expectation has a button to its Design page (controller, plant); add one to its IO on the schematic.
 
-- [ ] **E140. The bars' buttons in order, and Expectations on Design's.** *Tweak. Draft's and Design's bars.* *Your remarks:* Draft's bar reads *Check | To Draw | Supplies | Renumber | Expectations || Schedules | Templates | Table*. Design shows *Expectations…*, after *Schedules*.
+- [x] **E140. The bars' buttons in order, and Expectations on Design's.** *Built: PR 509.* *Tweak. Draft's and Design's bars.* *Your remarks:* Draft's bar reads *Check | To Draw | Supplies | Renumber | Expectations || Schedules | Templates | Table*. Design shows *Expectations…*, after *Schedules*.
 
 #### Devices, terminals and the strip window
 

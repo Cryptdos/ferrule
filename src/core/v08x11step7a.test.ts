@@ -58,11 +58,13 @@ describe("E278: Duplicate, Save as template and Delete, once, on the heading", (
 describe("E277: a plant's terminals on its page, under its points", () => {
   test("its table, the Terminals window's own, under Points; *Terminals…* gone for a plant", () => {
     const m = markup(page);
-    expect(m.indexOf("<TerminalsBody {editor} id={plant.id} />")).toBeGreaterThan(m.indexOf("<DesignTable {editor} only={[plant.id]} />"));
+    expect(m.indexOf("<TermFoot ")).toBeGreaterThan(m.indexOf("<DesignTable {editor} only={[plant.id]} />"));
     expect(m).not.toContain("Terminals…");
     const pt = web("components/PointTerminals.svelte");
     expect(pt).toContain("{#if item.module}");
-    expect(web("components/TerminalsDialog.svelte")).toContain("<TerminalsBody {editor} id={item.id} />");
+    // Its window is gone for a module too (v0.9 E136): the foot is one piece of code with a plant's (R8).
+    expect(web("components/TermFoot.svelte")).toContain("<TerminalsBody {editor} id={item.id} />");
+    expect(web("components/ControllerView.svelte")).toContain("<TermFoot ");
   });
   test("not with several picked or a system", () => {
     const m = markup(page);

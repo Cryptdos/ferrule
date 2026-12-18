@@ -7,6 +7,10 @@
     hint?: string;
     /** What's set, folded to its line; empty or undefined, it's still to answer. */
     answer?: string;
+    /** Whether it's still to set, where the caller counts its steps itself (a point's, v0.9 E130); else an empty answer is. */
+    todo?: boolean;
+    /** For reference: never counted, never marked (a point's *Measures*, v0.9 E130). */
+    optional?: boolean;
     /** Set by itself (one choice left, or from what's above): its line says so. */
     auto?: boolean;
     /** Check's finding about it, by its step (amber or red banner when open, a dot when folded). */
@@ -27,10 +31,11 @@
 
   let { steps, open = $bindable(""), body, progress = true }: { steps: StepDef[]; open?: string; body: Snippet<[string]>; progress?: boolean } = $props();
 
-  const answered = (s: StepDef) => s.answer !== undefined && s.answer !== "";
+  const answered = (s: StepDef) => (s.todo !== undefined ? !s.todo : !!s.optional || (s.answer !== undefined && s.answer !== ""));
+  const counted = $derived(steps.filter((s) => !s.optional));
   /** Every step folded (v0.9 E65: an open step's header clicked), not to be opened again by itself. */
   const NONE = "~folded";
-  const done = $derived(steps.filter(answered).length);
+  const done = $derived(counted.filter(answered).length);
   /** Opened with nothing chosen: the first step still to answer; all answered, every one folded to its line. */
   $effect(() => {
     if (open === NONE) return;
@@ -61,9 +66,9 @@
 
 <div class="steps">
   {#if progress}
-    <div class="prog" title="{done} of {steps.length} set">
-      <span class="bar"><span class="fill" style:width="{steps.length ? (100 * done) / steps.length : 0}%"></span></span>
-      <span class="n">{done} of {steps.length} set</span>
+    <div class="prog" title="{done} of {counted.length} set">
+      <span class="bar"><span class="fill" style:width="{counted.length ? (100 * done) / counted.length : 0}%"></span></span>
+      <span class="n">{done} of {counted.length} set</span>
     </div>
   {/if}
   {#each steps as s, i (s.key)}
@@ -76,17 +81,19 @@
           <span class="num on">{i + 1}</span>
           <strong>{s.label}</strong>
           {#if s.hint}<span class="hint">{s.hint}</span>{/if}
+          {#if !ok}<span class="dot warning" title="Still to set"></span>{/if}
           <span class="fold" aria-hidden="true">▾</span>
         </button>
         {#if s.flag}<p class="banner {s.flag.level}">{s.flag.level === "error" ? "✕" : "⚠"} {s.flag.text}</p>{/if}
         <div class="sbody">{@render body(s.key)}</div>
       {:else}
         <button class="line" onclick={() => (open = s.key)} title={ok ? `Change its ${s.label.toLowerCase()}` : s.hint ?? s.label}>
-          {#if ok}<span class="num tick" aria-label="set">✓</span>{:else}<span class="num">{i + 1}</span>{/if}
+          {#if ok && !(s.optional && !s.answer)}<span class="num tick" aria-label="set">✓</span>{:else}<span class="num">{i + 1}</span>{/if}
           <span class="lbl">{s.label}</span>
-          <span class="val" class:todo={!ok}>{ok ? s.answer : (s.hint ?? "")}{#if ok && s.auto}<span class="auto"> · set by itself</span>{/if}</span>
-          {#if s.flag}<span class="dot {s.flag.level}" title={s.flag.text}></span>{/if}
-          {#if ok}<span class="chg">Change</span>{/if}
+          <span class="val" class:todo={!s.answer}>{s.answer || (s.hint ?? "")}{#if ok && s.auto}<span class="auto"> · set by itself</span>{/if}</span>
+          <!-- A step still to set carries the mark its row's count comes from (v0.9 E130), Check's colour first. -->
+          {#if s.flag}<span class="dot {s.flag.level}" title={s.flag.text}></span>{:else if !ok}<span class="dot warning" title="Still to set"></span>{/if}
+          {#if ok && s.answer}<span class="chg">Change</span>{/if}
           <!-- Its warning's words, shortened, on its line (v0.9 E63), not only once it's open. -->
           {#if s.flag}<span class="fwords {s.flag.level}" title={s.flag.text}>{shortWords(s.flag.text)}</span>{/if}
         </button>
