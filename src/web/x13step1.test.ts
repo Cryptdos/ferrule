@@ -21,7 +21,7 @@ describe("E322: the workbench changes only when the sheet's kind does", () => {
       const to = benchOnArrival(step.kind, from, bench, last);
       if (to) bench = to;
       if (step.pick) bench = step.pick;
-      if (bench !== "design" && bench !== "simulate") last[step.kind] = bench;
+      if (bench !== "design") last[step.kind] = bench;
       from = step.kind;
       seen.push(bench);
     }
@@ -39,8 +39,14 @@ describe("E322: the workbench changes only when the sheet's kind does", () => {
   test("schematic to the panel and back: Panel, then Draft", () => {
     expect(walk([{ kind: "schematic" }, { kind: "surface" }, { kind: "schematic" }], "draft")).toEqual(["draft", "ga", "draft"]);
   });
-  test("Simulate stays from sheet to sheet, of any kind", () => {
-    expect(walk([{ kind: "schematic" }, { kind: "schematic" }, { kind: "surface" }], "simulate")).toEqual(["simulate", "simulate", "simulate"]);
+  test("with Simulate on (v0.9 E204), each kind of sheet is in the workbench it opens in, Annotate never on a schematic", () => {
+    const last = { schematic: "annotate" } as const;
+    expect(benchOnArrival("schematic", "surface", "ga", last, true)).toBe("draft");
+    expect(benchOnArrival("schematic", "schematic", "annotate", last, true)).toBe("draft");
+    expect(benchOnArrival("surface", "schematic", "draft", last, true)).toBe("ga");
+    expect(benchOnArrival("surface", "surface", "ga", last, true)).toBeNull();
+    // Design is left alone, Simulate on or off.
+    expect(benchOnArrival("surface", "schematic", "design", last, true)).toBeNull();
   });
   test("a sheet's kind", () => {
     expect(sheetKind({ ga: {} })).toBe("layout");

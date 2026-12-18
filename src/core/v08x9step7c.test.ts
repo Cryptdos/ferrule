@@ -28,11 +28,11 @@ describe("E223: a door device is a click on its part", () => {
     expect(inputs.has(of("RUNNING").el.id)).toBe(false);
     expect(canvas).toContain('dp.kind !== "lamp" && sim!.isInput(dp.el.id)');
   });
-  test("the click goes to the part, on the door and through a frame, and the hint box reads it", () => {
+  test("the click goes to the part on the door, not through a frame on a sheet (v0.9 E205), and the hint box reads it", () => {
     expect(canvas).toContain("const there = sim ? doorPartAt(pt) : null;");
     expect(canvas).toContain("const hit = hitElement(at) ?? doorPartAt(at);");
     expect(canvas).toMatch(/if \(pg\.ga!\.view === "door-front"\) for \(const it of pg\.gaItems/);
-    expect(canvas).toMatch(/for \(const v of frameViews\) if \(v\.page\.ga\?\.view === "door-front"\)/);
+    expect(canvas).not.toMatch(/for \(const v of frameViews\) if \(v\.page\.ga\?\.view === "door-front"\)/);
   });
   test("outlined in orange over the door, so a plate doesn't hide it", () => {
     const over = canvas.slice(canvas.indexOf("{#snippet over()}"));

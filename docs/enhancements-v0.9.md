@@ -1080,7 +1080,7 @@
 
 ### Simulate
 
-- [ ] **E204. Simulate is a layer over the workbenches, not one of them.** *Fix. `EditorView.svelte` (`setMode()` stops the simulation on every change of workbench), `editor.svelte.ts` (`mode`, `goTo()`, `openPanel()`), `benches.ts` (v0.9 E77), `sim.svelte.ts`, `keys.ts`.* *Your remark:* going from Simulate to Draft to work a relay, then to the panel to see its lamps, drops you out of Simulate, which makes troubleshooting unachievable; it brings nothing of its own, so it's a layer on top of the others, active or not. **Ruled 18 Dec 2026:**
+- [x] **E204. Simulate is a layer over the workbenches, not one of them.** *Built: PR 533.* *Fix. `EditorView.svelte` (`setMode()` stops the simulation on every change of workbench), `editor.svelte.ts` (`mode`, `goTo()`, `openPanel()`), `benches.ts` (v0.9 E77), `sim.svelte.ts`, `keys.ts`.* *Your remark:* going from Simulate to Draft to work a relay, then to the panel to see its lamps, drops you out of Simulate, which makes troubleshooting unachievable; it brings nothing of its own, so it's a layer on top of the others, active or not. **Ruled 18 Dec 2026:**
   - ***Simulate* is a toggle** beside the workbenches, on or off, still `Alt`+`5`. One simulation runs while it's on: its clock, its switches' positions, its flags, its timers and its faults carry on whichever workbench or sheet is open, and through every *Go to*.
   - **Design, Draft and Panel are all open while it's on.** Annotate isn't: it's greyed, and says why (over v0.9 E77's *no workbench is greyed*, for this alone).
   - **In Draft and Panel** a click works a part, as in Simulate now, and nothing is edited. Their second row is Simulate's, less its *Panel* button, which the workbench's own does (R6).
@@ -1089,7 +1089,7 @@
   - **As drafted:** the Simulation window stays open over Design, so a warning is seen to clear without going back; placing from *To draw* is greyed while it's on.
   - *To look at once built:* a lamp's circuit on KS-01 made from Draft, its lamp lit on the panel, the breaker's rating changed in Design and its warning gone, back to Draft: the clock never reset.
 
-- [ ] **E205. The panel is live on the panel alone, not where it's shown on a sheet.** *Tweak. `Canvas.svelte` (`doorInputs`, `simParts`, `litLamps`), SM-9, over v0.8 E223's frames.* *Your remark:* keep Simulate's panel to the Panel view, not the details on the sheets, or it's tempting to work the panel in several places. **Ruled 18 Dec 2026.** Today a door shown on a Layout sheet is lit and clicked, and a backplate on the same sheet isn't. A Layout sheet opened while Simulate's on is drawn as it prints: nothing lit, outlined or clicked. The 3D view stays live, watched and not worked.
+- [x] **E205. The panel is live on the panel alone, not where it's shown on a sheet.** *Built: PR 533.* *Tweak. `Canvas.svelte` (`doorInputs`, `simParts`, `litLamps`), SM-9, over v0.8 E223's frames.* *Your remark:* keep Simulate's panel to the Panel view, not the details on the sheets, or it's tempting to work the panel in several places. **Ruled 18 Dec 2026.** Today a door shown on a Layout sheet is lit and clicked, and a backplate on the same sheet isn't. A Layout sheet opened while Simulate's on is drawn as it prints: nothing lit, outlined or clicked. The 3D view stays live, watched and not worked.
 
 ### Widths of a strip's ends
 

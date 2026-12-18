@@ -80,7 +80,7 @@
           <strong>{plantLabel(t.item)}</strong>
           <span class="what">{t.item.description || "—"}{#if t.sheets.length}<span class="dim"> · {sheets(t.sheets)}</span>{/if}</span>
           <!-- Plant is drawn once (v0.8 E88): placed, it's done. -->
-          {#if !t.sheets.length}<button onclick={() => place(t)} title="Place a view of it on the open sheet in Draft, above the boundary">Place on sheet</button>{/if}
+          {#if !t.sheets.length}<button disabled={editor.simulating} onclick={() => place(t)} title="Place a view of it on the open sheet in Draft, above the boundary">Place on sheet</button>{/if}
         </div>
       {/each}
     {/if}
@@ -90,7 +90,7 @@
         <span class="dot" title="Not drawn yet">●</span>
         <strong>{plantLabel(t.item)}</strong>
         <span class="what">{t.item.description || "—"}{#if channels(t)}<span class="dim"> → {channels(t)}</span>{/if}{#if unallocated(t)}<span class="dim"> · not all allocated</span>{/if}</span>
-        <button onclick={() => place(t)} title={needsPins(t.item) ? "Give it terminals, then place it on a sheet in Draft" : "Place it on the open sheet in Draft"}>Place on sheet</button>
+        <button disabled={editor.simulating} onclick={() => place(t)} title={needsPins(t.item) ? "Give it terminals, then place it on a sheet in Draft" : "Place it on the open sheet in Draft"}>Place on sheet</button>
       </div>
       {#if pinning?.id === t.item.id}
         <form class="pins" onsubmit={pinAndPlace}>
@@ -141,7 +141,7 @@
           {#if t.sheets.length}<span class="tick">✓</span>{:else}<span class="dot" title="Not drawn yet">●</span>{/if}
           <strong>{plantLabel(t.item)}</strong>
           <span class="what">{t.item.description || "—"} · {portsText(t.item)}{#if t.sheets.length}<span class="dim"> · {sheets(t.sheets)}</span>{/if}</span>
-          {#if !t.sheets.length}<button onclick={() => place(t)} title="Place its block on the open sheet in Draft: its power terminals and its ports along its edge">Place on sheet</button>{/if}
+          {#if !t.sheets.length}<button disabled={editor.simulating} onclick={() => place(t)} title="Place its block on the open sheet in Draft: its power terminals and its ports along its edge">Place on sheet</button>{/if}
         </div>
       {/each}
       {#each runs as r (r.group.id)}
@@ -150,7 +150,7 @@
           {#if r.sheets.length}<span class="tick">✓</span>{:else}<span class="dot" title="Not drawn yet">●</span>{/if}
           <strong>{ss.length > 1 ? `${setTags(ss[0]!).split(" to ")[0]} to ${setTags(ss[ss.length - 1]!).split(" to ").at(-1)}` : setTags(ss[0]!)}</strong>
           <span class="what">{setsCount(ss)} devices on {r.net.name}{#if r.sheets.length}<span class="dim"> · {sheets(r.sheets)}</span>{/if}</span>
-          {#if !r.sheets.length}<button onclick={() => startPlacingSets(editor, r.group.id) && (editor.todrawAway = true)} title="Place its block on the open sheet in Draft">Place on sheet</button>{/if}
+          {#if !r.sheets.length}<button disabled={editor.simulating} onclick={() => startPlacingSets(editor, r.group.id) && (editor.todrawAway = true)} title="Place its block on the open sheet in Draft">Place on sheet</button>{/if}
         </div>
       {/each}
     {/if}
@@ -161,7 +161,7 @@
         <span class="dot" title="Not drawn yet">●</span>
         <strong>{plantLabel(t.item)}</strong>
         <span class="what">{moduleLine(t.item)}{makerModel(editor.project, t.item) ? ` · ${makerModel(editor.project, t.item)}` : ""}{!t.item.terminals.length ? " · no terminals yet: Terminals… in its Properties" : ""}</span>
-        <button disabled={!t.item.terminals.length} onclick={() => startPlacing(editor, t.item) && (editor.todrawAway = true)} title="Place it at the top of a sheet in Draft, terminals underneath">Place on sheet</button>
+        <button disabled={!t.item.terminals.length || editor.simulating} onclick={() => startPlacing(editor, t.item) && (editor.todrawAway = true)} title="Place it at the top of a sheet in Draft, terminals underneath">Place on sheet</button>
       </div>
     {/each}
     {#each modsDone as t (t.item.id)}
@@ -171,7 +171,7 @@
         {#if undrawn.length}<span class="dot" title="Not all drawn yet">●</span>{:else}<span class="tick">✓</span>{/if}
         <strong>{plantLabel(t.item)}</strong>
         <span class="what dim">{moduleLine(t.item)} · {sheets(t.sheets)}{#if undrawn.length}<span class="amber"> · {channelRuns(t.item, undrawn)} not drawn</span>{/if}</span>
-        {#if undrawn.length}<button onclick={() => startPlacing(editor, t.item) && (editor.todrawAway = true)} title="Another view of it, for the channels not drawn yet: set its Channels once placed">Place another view</button>{/if}
+        {#if undrawn.length}<button disabled={editor.simulating} onclick={() => startPlacing(editor, t.item) && (editor.todrawAway = true)} title="Another view of it, for the channels not drawn yet: set its Channels once placed">Place another view</button>{/if}
       </div>
     {/each}
     {#if !lists.modules.length}<p class="hint pad">No controller modules yet.</p>{/if}

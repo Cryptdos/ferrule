@@ -14,7 +14,7 @@
 
   let { editor }: { editor: Editor } = $props();
 
-  const bench = $derived(barBench(editor.mode));
+  const bench = $derived(editor.live ? null : barBench(editor.mode));
   const slots = $derived(bench ? partKeys(bench, settings.bar) : []);
   /** What a square holds, to draw it: its name and its picture. */
   const itemOf = (key: string) => {

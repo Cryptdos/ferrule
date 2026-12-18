@@ -105,6 +105,6 @@ describe("v0.9 E139: an expectation says what its point is, and goes to it on th
   test("the button goes to the view that shows it, off where it isn't drawn", () => {
     const d = src("ExpectationsDialog.svelte");
     expect(d).toContain("disabled={!at}");
-    expect(d).toContain("editor.goTo(at.el.id, { workbench: true })");
+    expect(d).toContain("editor.goTo(at.el.id)");
   });
 });

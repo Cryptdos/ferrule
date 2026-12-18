@@ -22,7 +22,7 @@ describe("E266: a list and a page", () => {
     for (const b of [">New device</button>", ">Duplicate{count(targets.length)}</button>", ">To library…{count(alone.length)}</button>", ">Delete{count(targets.length)}</button>"]) expect(win).toContain(b);
     // Its buttons in the page's heading since v0.8 E290.
     expect(win).toContain("<DeviceProps {editor} rows={deviceRows(editor.project)} pick={editor.devicePick} where={whereText}>");
-    expect(win).toContain('onclick={() => at && editor.goTo(at, { workbench: true })}');
+    expect(win).toContain('onclick={() => at && editor.goTo(at)}');
   });
   test("delete is refused while it's used, naming what has it", () => {
     const rm = win.slice(win.indexOf("  function remove()"), win.indexOf("  /**\n   * *Used by*"));

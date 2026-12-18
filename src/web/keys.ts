@@ -109,7 +109,7 @@ export const KEYS = [
   // Alt on its own stays on the sheet: Ferrule stops it reaching the browser's menu (E206, tried on Windows).
   { id: "menu-alt", on: ["sheet"], key: "Alt", does: "kept on the sheet, never the browser's menu", mods: ["alt"] },
   // v0.9 E77: the workbenches by number, in the bar's order; the sixth is Verify's (v0.10).
-  { id: "bench-key", on: ["sheet"], key: "Alt+1 to 6", does: "change workbench: Design, Draft, Annotate, Panel, Simulate", mods: ["alt"] },
+  { id: "bench-key", on: ["sheet"], key: "Alt+1 to 6", does: "change workbench: Design, Draft, Annotate, Panel; 5 turns Simulate on and off", mods: ["alt"] },
   // Only for a part that turns (v0.8 E236): a contact being placed doesn't.
   { id: "turn", bench: ["draft", "annotate"], on: ["placing-turns"], key: "R", does: "turn" },
   { id: "cancel", on: ["placing", "drawing-wire", "layout-placing", "dragging", "layout-dragging"], key: "Esc", does: "drop it" },

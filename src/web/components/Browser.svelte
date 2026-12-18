@@ -74,7 +74,7 @@
     window.addEventListener("pointerup", up);
   }
   const partsTitle = $derived(editor.mode === "ga" ? "Panel tools" : editor.mode === "annotate" ? "Annotations" : "Parts");
-  const hasParts = $derived(editor.mode !== "simulate");
+  const hasParts = $derived(!editor.live);
 </script>
 
 {#if st.shown}

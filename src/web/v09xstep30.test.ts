@@ -6,11 +6,9 @@ const src = (f: string) => readFileSync(new URL(`./${f}`, import.meta.url), "utf
 // v0.9 E15: the browser's Panel, then Sheets and Parts. v0.9 E16: Names and Guides as icons.
 describe("v0.9 E15: the browser: Sheets and Parts", () => {
   const b = src("components/Browser.svelte");
-  test("Panel at the browser's top went (v0.9 E119): the panel is a workbench, and a button on Simulate's bar", () => {
+  test("Panel at the browser's top went (v0.9 E119), and Simulate's own with it (v0.9 E204): the panel is a workbench, Simulate on or off", () => {
     expect(b).not.toContain('class="panel"');
-    const ed = src("editor.svelte.ts");
-    expect(ed).toContain("openPanel(): boolean {");
-    expect(src("components/EditorView.svelte")).toContain('<LabelButton icon="ga" label="Panel" active={!!editor.page.surface}');
+    expect(src("components/EditorView.svelte").match(/label="Panel"/g)!.length).toBe(1);
   });
   test("the tree's Panel group goes: it lists the sheets alone", () => {
     const t = src("components/SheetTree.svelte");

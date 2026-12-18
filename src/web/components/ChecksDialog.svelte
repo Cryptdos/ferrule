@@ -125,13 +125,13 @@
         onclick={() => {
           const i = at % f.ids.length;
           steps[f.message] = i;
-          editor.goToAll([f.ids[i]!], { workbench: true });
+          editor.goToAll([f.ids[i]!]);
         }}>{at === 0 ? "Show" : `Next (${(at % f.ids.length) + 1} of ${f.ids.length})`}</button
       >
     {:else if f.ids.length}
       <button
         onclick={() => {
-          editor.goToAll(f.ids, { workbench: true });
+          editor.goToAll(f.ids);
           onclose();
         }}>Show</button
       >

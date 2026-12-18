@@ -80,8 +80,14 @@ export class Editor {
   tool: Tool = $state("select");
   /** A picture of the 3D view held for the box drawn for it on a Layout sheet (v0.9 E159): its tool is *shot*. */
   shot: { asset: Asset; shot: Shot; placed?: () => void } | null = $state.raw(null);
-  /** Workbench: Design (what the panel has, design-v0.4), drafting the electrics, annotating, the panel layout (GA), or simulating. */
-  mode: "design" | "draft" | "annotate" | "ga" | "simulate" = $state("draft");
+  /** Workbench: Design (what the panel has, design-v0.4), drafting the electrics, annotating, or the panel's layout (GA). */
+  mode: "design" | "draft" | "annotate" | "ga" = $state("draft");
+  /** Simulate on (v0.9 E204): a layer over the workbenches, not one of them, so one simulation runs whichever is open. */
+  simulating = $state(false);
+  /** A sheet or the panel live (v0.9 E204): worked by clicking, nothing on it edited. Design is edited as ever. */
+  get live(): boolean {
+    return this.simulating && this.mode !== "design";
+  }
   /**
    * Which of Design's views is showing (v0.8 E348, turning E265 round: *Equipment*, *Parts*, *Controller* and
    * *Network*, the bar's tabs; Parts was a tab of Equipment's list).
@@ -445,7 +451,7 @@ export class Editor {
    */
   /** A Layout sheet open in Annotate (v0.9 E119): views and details of the panel are placed and worked here. */
   get onLayoutSheet(): boolean {
-    return this.mode === "annotate" && !!this.page.ga && !this.page.surface;
+    return !this.live && this.mode === "annotate" && !!this.page.ga && !this.page.surface;
   }
 
   /**
@@ -453,6 +459,7 @@ export class Editor {
    * panel, or on a Layout sheet a view, a detail or a dimension, picked or being placed (v0.9 E119).
    */
   get onLayout(): boolean {
+    if (this.live) return false;
     if (this.mode === "ga") return true;
     return this.onLayoutSheet && (this.tool === "ga-dim" || !!this.gaPlace || this.selection.some((id) => (this.page.gaItems ?? []).some((i) => i.id === id)));
   }
@@ -594,8 +601,6 @@ export class Editor {
     this.canRedo = this.redoStack.length > 0;
   }
 
-  /** The surface last worked on (v0.9 E15): *Panel* opens the canvas on it. */
-  lastSurface: string = $state("");
   /** Which of the panel's views is showing (v0.9 E116): the net, or a preset of it. Simulate opens on the same one. */
   panelView: PanelView = $state("net");
   /** Show one of the panel's views, on the surface worked on where it shows it, else its first. */
@@ -605,36 +610,14 @@ export class Editor {
     const to = this.project.pages.find((p) => p.surface && p.ga && inView(view, p));
     if (to) this.setPage(to.id);
   }
-  /** The sheet open before the panel (v0.9 E119), to go back to; the first where there's none. */
-  private sheetLeft = "";
-  lastSheetId(): string {
-    const sheets = this.project.pages.filter((p) => !p.surface);
-    return (sheets.find((p) => p.id === this.sheetLeft) ?? sheets[0]!).id;
-  }
-
   setPage(id: string): void {
     if (id === this.pageId) return;
-    if (!this.page.surface) this.sheetLeft = this.pageId;
     this.pageId = id;
     const to = this.project.pages.find((p) => p.id === id);
-    if (to?.surface) this.lastSurface = id;
     // One the view doesn't show is shown on the net (v0.9 E116).
     if (to?.surface && !inView(this.panelView, to)) this.panelView = "net";
     this.selection = [];
     this.markSeen();
-  }
-
-  /**
-   * The panel's canvas (v0.9 E15), on the surface last worked on (else the first backplate, else the first surface), in
-   * the Panel workbench unless Simulate is open. False with no surface.
-   */
-  openPanel(): boolean {
-    const surfaces = this.project.pages.filter((p) => p.surface);
-    const to = surfaces.find((p) => p.id === this.lastSurface && inView(this.panelView, p)) ?? surfaces.find((p) => inView(this.panelView, p) && p.ga?.view === "backplate") ?? surfaces.find((p) => p.ga?.view === "backplate") ?? surfaces[0];
-    if (!to) return false;
-    if (this.mode !== "simulate") this.mode = "ga";
-    this.setPage(to.id);
-    return true;
   }
 
   /** The sheet a tile shows: the active one follows the sheet being worked on. */
@@ -766,17 +749,17 @@ export class Editor {
   /**
    * Go to an item on the drawing, in the workbench it belongs to (v0.6 E21):
    * a part of the panel in Panel, an annotation, a view or a detail in Annotate, a part or wire in Draft.
-   * Simulate shows the schematic, so a part or wire gone to from there stays
-   * in Simulate, unless `workbench` asks for its own (Check's *Show* does).
+   * Simulate goes with it, still on (v0.9 E204); Annotate isn't open while it is, so an annotation on a schematic
+   * sheet is shown in Draft.
    */
-  goTo(id: string, opts: { workbench?: boolean } = {}): void {
+  goTo(id: string): void {
     const page = this.project.pages.find(
       (p) => p.elements.some((e) => e.id === id) || p.segments.some((s) => s.id === id) || (p.gaItems ?? []).some((i) => i.id === id),
     );
     if (!page) return;
     const el = page.elements.find((e) => e.id === id);
     const bench = (page.gaItems ?? []).some((i) => i.id === id) ? (page.surface ? "ga" : "annotate") : el && benchOf(el) === "annotate" ? "annotate" : "draft";
-    if (opts.workbench || this.mode !== "simulate" || bench === "ga") this.mode = bench;
+    this.mode = this.simulating && bench === "annotate" && !page.ga ? "draft" : bench;
     this.setPage(page.id);
     this.selection = [id];
     this.tool = "select";
@@ -790,9 +773,9 @@ export class Editor {
    * Go to everything a finding is about (Check's *Show*): its first, as `goTo` does, with all of it on that sheet
    * picked. On the panel (v0.9 E121) every part it names is picked, whichever surface each is on, and framed.
    */
-  goToAll(ids: string[], opts: { workbench?: boolean } = {}): void {
+  goToAll(ids: string[]): void {
     if (!ids.length) return;
-    this.goTo(ids[0]!, opts);
+    this.goTo(ids[0]!);
     const page = this.page;
     const here = new Set([...page.elements, ...page.segments, ...(page.gaItems ?? [])].map((x) => x.id));
     const panel = page.surface ? new Set(this.project.pages.filter((p) => p.surface).flatMap((p) => (p.gaItems ?? []).map((i) => i.id))) : null;

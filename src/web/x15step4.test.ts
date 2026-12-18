@@ -35,7 +35,7 @@ describe("E334: Characters and fields", () => {
     const after = e.indexOf("{@render charsButton()}", colour);
     expect(after).toBeGreaterThan(colour);
     const redo = e.indexOf('<Icon name="redo" />');
-    expect(e.slice(redo, redo + 200)).toContain('{#if editor.mode === "design"}{@render charsButton()}{/if}');
+    expect(e.slice(redo, redo + 200)).toContain('{#if bench === "design"}{@render charsButton()}{/if}');
   });
   test("the box's button opens the window; the pop-up is gone", () => {
     const f = comp("FieldInput.svelte");

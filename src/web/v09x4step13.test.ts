@@ -57,11 +57,11 @@ describe("E119: one place for each activity", () => {
     // Panel from a Layout sheet goes to the panel, never to a sheet.
     expect(sheetForBench("ga", [{ id: "s" }, { id: "l", ga: {} }, { id: "d", ga: {}, surface: true }], "l", {})).toBe("d");
   });
-  test("SOURCE: *Panel* on the bar, Alt+4; the sheets' menu; the browser's Panel gone, Simulate's bar with one", () => {
+  test("SOURCE: *Panel* on the bar, Alt+4; the sheets' menu; the browser's Panel gone, and Simulate's (v0.9 E204: the workbench is reached with it on)", () => {
     const ev = src("./components/EditorView.svelte");
     expect(ev).toContain('<LabelButton icon="ga" label="Panel" compact={compactBar} keycap={altDown ? "4" : ""}');
     expect(ev).not.toContain('label="Layout"');
-    expect(ev).toContain("editor.openPanel())} title=\"Run it on the panel");
+    expect(ev).not.toContain("Run it on the panel");
     const tree = src("./components/SheetTree.svelte");
     expect(tree).toContain(">Layout sheet</button>");
     expect(tree).not.toMatch(/Spare sheet|Surface…/);
@@ -75,6 +75,6 @@ describe("E119: one place for each activity", () => {
     expect(c).toContain('(editor.onLayoutSheet && (editor.tool === "ga-dim" || editor.gaPlace))');
     const ev = src("./components/EditorView.svelte");
     expect(ev).toContain("    if (editor.onLayout) {\n      // The front");
-    expect(ev).toContain('(name !== "place" || editor.mode === "ga" || editor.onLayoutSheet)');
+    expect(ev).toContain('(name !== "place" || bench === "ga" || editor.onLayoutSheet)');
   });
 });
