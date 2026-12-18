@@ -45,6 +45,7 @@ import { levelKinds, levelName, stripBom, stripRows, terminalSuits } from "./str
 import { connectionText } from "./devices";
 import { jumperName, stripJumpers } from "./jumpers";
 import { displayTag } from "./tags";
+import { listColumns, markLetter, pageKey, whereOf, frontEdge, wrapWords, PACK_LIST, type ListRow, type PackWhere } from "./packpages";
 
 /** A thing drawn on a fitting page: light where it's fitted already, heavy and numbered where it's fitted now. */
 export interface PackItem {
@@ -113,26 +114,29 @@ export interface PackMark {
   heavy?: boolean;
   /** Made on an earlier pass of its mark-out (v0.9 E20): greyed, without its figures. */
   done?: boolean;
+  /** Its letter on this page (v0.9 E171), the same on its piece's marking out and drilling; only where it's marked or made here. */
+  letter?: string;
 }
 
 
 /**
  * A piece's marks in passes (v0.9 E20): a mark goes on the first pass where each of its figures, across and down, is
- * either one the pass has already or at least `gap` mm from every figure on it (*Mark-out spacing*, 10 mm to start: v0.9
- * E109; it was 5); a rectangle's four sides go together. In order across then down, so at 5 mm 4, 5, 10, 12, 15, 18 and
+ * either one the pass has already or at least `gap` mm from every figure on it (*Mark-out spacing*, 15 mm to start: v0.9
+ * E171; it was 5, then 10), and the pass's list has room for it (`room`: its lines, and how many a page takes); a rectangle's four sides go together. In order across then down, so at 5 mm 4, 5, 10, 12, 15, 18 and
  * 19 make 4, 10, 15; then 5, 12, 18; then 19.
  */
-export function passesOf(marks: PackMark[], gap: number = LAYOUT_RULES.markSpacing): PackMark[][] {
-  const passes: { marks: PackMark[]; xs: number[]; ys: number[] }[] = [];
+export function passesOf(marks: PackMark[], gap: number = LAYOUT_RULES.markSpacing, room: { lines: (m: PackMark) => number; max: number } = { lines: () => 0, max: 0 }): PackMark[][] {
+  const passes: { marks: PackMark[]; xs: number[]; ys: number[]; lines: number }[] = [];
   const figs = (m: PackMark) => (m.kind === "rect" ? { xs: [m.x, m.x + m.w!], ys: [m.y, m.y + m.h!] } : { xs: [m.x], ys: [m.y] });
   const fits = (have: number[], want: number[]) => want.every((v) => have.some((h) => Math.abs(h - v) < 0.5) || have.every((h) => Math.abs(h - v) >= gap - 1e-9));
   const sorted = [...marks].sort((a, b) => a.x - b.x || a.y - b.y);
   for (const m of sorted) {
     const f = figs(m);
     // Its own figures clear of each other too, or it would never fit: a rectangle narrower than the gap goes alone.
-    let p = passes.find((q) => fits(q.xs, f.xs) && fits(q.ys, f.ys));
-    if (!p) passes.push((p = { marks: [], xs: [], ys: [] }));
+    let p = passes.find((q) => q.lines + room.lines(m) <= room.max && fits(q.xs, f.xs) && fits(q.ys, f.ys));
+    if (!p) passes.push((p = { marks: [], xs: [], ys: [], lines: 0 }));
     p.marks.push(m);
+    p.lines += room.lines(m);
     for (const v of f.xs) if (!p.xs.some((h) => Math.abs(h - v) < 0.5)) p.xs.push(v);
     for (const v of f.ys) if (!p.ys.some((h) => Math.abs(h - v) < 0.5)) p.ys.push(v);
   }
@@ -197,6 +201,13 @@ export interface PackPage {
   view?: { x: number; y: number; w: number; h: number };
   /** A terminal strip built up piece by piece and numbered as it goes (v0.9 E73). */
   strip?: StripStep;
+  /** The marks listed beside the piece (v0.9 E171): each by its letter, across, down and what it's for. */
+  list?: ListRow[];
+  /** Where on the panel the page is (v0.9 E172), and which edge of a side, the top, the bottom or a wall is at its front. */
+  where?: PackWhere;
+  front?: "left" | "right" | "top" | "bottom";
+  /** *What the marks mean* (v0.9 E173): the pack's first page of words. */
+  legend?: true;
 }
 
 /** A line of a strip's fitting list (v0.9 E73): its number, the marker that goes in first (a terminal's tag), what to do. */
@@ -558,6 +569,8 @@ export interface Piece {
   h: number;
   /** A point laid out on its page, in the piece's mm from its top left. */
   at: (x: number, y: number) => [number, number];
+  /** A door's leaf: its opening in the panel's front, mm. */
+  cell?: { x: number; y: number; w: number; h: number };
   /** Whether a thing laid out on its page is on this piece (by its middle). */
   holds: (it: Pick<GaItem, "x" | "y" | "w" | "h">) => boolean;
 }
@@ -583,7 +596,7 @@ export function piecesOf(project: Project): Piece[] {
       const modular = !!ga.doors?.length;
       for (const [i, pn] of panes.entries()) {
         const leaf = panes.length === 1 ? of : `${of}: ${modular ? paneName(pn) : `Leaf ${i + 1}`}`;
-        doors.push({ name: leaf, kind: "door", page, w: pn.w, h: pn.h, at: (x, y) => [x - pn.x, y - pn.y], holds: (it) => it.x + it.w / 2 >= pn.x && it.x + it.w / 2 < pn.x + pn.w && it.y + it.h / 2 >= pn.y && it.y + it.h / 2 < pn.y + pn.h });
+        doors.push({ name: leaf, kind: "door", page, cell: { x: pn.x, y: pn.y, w: pn.w, h: pn.h }, w: pn.w, h: pn.h, at: (x, y) => [x - pn.x, y - pn.y], holds: (it) => it.x + it.w / 2 >= pn.x && it.x + it.w / 2 < pn.x + pn.w && it.y + it.h / 2 >= pn.y && it.y + it.h / 2 < pn.y + pn.h });
       }
     } else if (ga.view === "door-back" && has(page)) {
       // Inside the door: the door's own size, as seen from inside.
@@ -779,9 +792,9 @@ export function splitOf(piece: Pick<Piece, "w" | "h">, room = PACK_MARK_ROOM, mi
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) out.push({ x: (piece.w * i) / nx, y: (piece.h * j) / ny, w: piece.w / nx, h: piece.h / ny });
   return out;
 }
-/** A mark-out page's room for its drawing, page mm, and the smallest scale its figures read at (1:8). */
-export const PACK_MARK_ROOM = { w: 245, h: 140 };
-export const PACK_MARK_MIN_K = 1 / 8;
+/** A mark-out page's room for its drawing, page mm, beside its list (v0.9 E171), and the smallest scale it reads at (1:12). */
+export const PACK_MARK_ROOM = { w: 97, h: 156 };
+export const PACK_MARK_MIN_K = 1 / 12;
 
 /** How many fixings the rails and trunking take (v0.9 E10), by piece, and what they are (v0.9 E166, E167): their size and head the builder's. */
 export function fixingsCount(project: Project): { piece: string; what: string; count: number }[] {
@@ -821,6 +834,10 @@ export function buildPack(project: Project): PackPage[] {
   const out: PackPage[] = [];
   let step = 0;
   for (const pg of pagesOf(project)) {
+    if (pg.legend) {
+      out.push(pg);
+      continue;
+    }
     if (pg.tables) {
       // The inventory's and the checklist's tables (v0.9 E19, E106), one under another, full width, carried on to the
       // next page where they're long; a table started on a page takes its heading and its head row too.
@@ -851,8 +868,43 @@ export function buildPack(project: Project): PackPage[] {
   return out;
 }
 
+/** What a mark's for, in the list beside its piece (v0.9 E171), and its lines there: a cut-out's two corners, a line each. */
+function listRow(m: PackMark, title: string, across: (x: number) => string, down: (y: number) => string): ListRow {
+  const of = m.of ?? "";
+  const w = PACK_LIST.w - PACK_LIST.cols[3]!;
+  const on = (words: string) => wrapWords(words, w);
+  const name =
+    m.kind === "corner"
+      ? `${m.corner === "tl" ? "top left" : "bottom right"} · ${of}`
+      : m.kind === "stud"
+        ? `position · ${of}`
+        : m.kind === "shaft"
+          ? `shaft · ${of}`
+          : m.kind === "unset"
+            ? `cut-out not set · ${of}`
+            : m.kind === "rect"
+              ? `${m.w} × ${m.h} · ${of}`
+              : title === "Mark out" && m.d
+                ? `${holeText(m.d)} · ${of}`
+                : of;
+  const first = { letter: m.letter!, across: across(m.x), down: down(m.y) };
+  const words = on(name.replace(/ · $/, ""));
+  if (m.kind !== "rect") return { lines: words.map((what, i) => (i ? { what } : { ...first, what })) };
+  // Its top left corner, then its bottom right.
+  const far = { across: across(m.x + m.w!), down: down(m.y + m.h!) };
+  return { lines: [{ ...first, what: words[0]! }, { ...far, what: words[1] ?? "its far corner" }, ...words.slice(2).map((what) => ({ what }))] };
+}
+
+/** Letters by name: *K to T* for a run of them one after another, else each. */
+function lettersSaid(of: string[]): string {
+  const seq = of.map((l) => Array.from({ length: 700 }, (_, i) => i).find((i) => markLetter(i) === l)!);
+  return of.length > 2 && seq.every((n, i) => i === 0 || n === seq[i - 1]! + 1) ? `${of[0]} to ${of.at(-1)}` : of.join(", ");
+}
+
 function pagesOf(project: Project): PackPage[] {
   const out: PackPage[] = [];
+  // 0. What the marks and short forms mean (v0.9 E173), at the pack's front.
+  out.push({ title: "What the marks mean", of: "", area: null, items: [], rows: [], dims: [], legend: true });
   const pieces = new Map(cutPieces(project).map((p) => [p.id, p.no]));
   const list = cutList(project);
   const bom = billOfMaterials(project);
@@ -901,60 +953,102 @@ function pagesOf(project: Project): PackPage[] {
   // bit size at a time on each piece, its holes heavy with their figures from the datum as marked out (v0.9 E111), so
   // it's plain which are drilled and a wrong mark shows. Both in passes (v0.9 E20, E109): each its figures at least the
   // mark-out spacing apart, what's marked or drilled already greyed without its own.
+  // Each mark has a letter, run on through its piece and the same when it's drilled, and a line in the list (v0.9 E171).
   const spacing = layoutRules(project).markSpacing;
-  const markPages = (pc: Piece, these: PackMark[], page: (pass: PackMark[], done: PackMark[]) => Pick<PackPage, "title" | "rows" | "marks">) => {
+  const letters = new Map<PackMark, number>();
+  const lettered = new Map<Piece, number>();
+  // Where each page is on the panel, and a wall's front edge (v0.9 E172).
+  const placeOf = (page: Page, cell?: { x: number; y: number; w: number; h: number }, part?: { x: number; y: number; w: number; h: number }): Partial<PackPage> => ({ where: whereOf(project, page, cell, part), ...(frontEdge(page) ? { front: frontEdge(page)! } : {}) });
+  const markPages = (pc: Piece, title: string, these: PackMark[], rowsFor: (pass: PackMark[]) => PackRow[] = () => [], all?: PackMark[]) => {
     const datum = pc.kind === "inside" ? "right" : "left";
     // A row level with one on another leaf of the same door.
     const level = pc.kind === "door" ? steel.filter((o) => o !== pc && o.page === pc.page).map((o) => ({ name: o.name.slice(o.name.lastIndexOf(": ") + 2), ys: rowsOf(marks.get(o)!) })) : [];
     const wins = splitOf(pc);
     const parts = wins.map((win) => {
       const inWin = (x: number, y: number) => x >= win.x - 0.5 && x <= win.x + win.w + 0.5 && y >= win.y - 0.5 && y <= win.y + win.h + 0.5;
-      return { win, these: these.filter((m) => inWin(m.x, m.y) || (m.kind === "rect" && inWin(m.x + m.w!, m.y + m.h!))) };
+      const holds = (m: PackMark) => inWin(m.x, m.y) || (m.kind === "rect" && inWin(m.x + m.w!, m.y + m.h!));
+      return { win, these: these.filter(holds), inWin: wins.length === 1 ? () => true : holds };
     });
-    parts.forEach(({ win, these }, i) => {
+    const W = whole(pc.w);
+    const H = whole(pc.h);
+    const cl = (v: number, all: number) => (Math.abs(2 * v - all) <= 1 ? " CL" : "");
+    const across = (x: number) => (datum === "right" ? `${W - x} (${x})` : `${x} (${W - x})`) + cl(x, W);
+    const down = (y: number) => `${y} (${H - y})${cl(y, H)}`;
+    parts.forEach(({ win, these, inWin }, i) => {
       if (!these.length) return;
       const inWinRun = (q: PackRun) => parts.length === 1 || (q.dir === "h" ? q.at >= win.x - 0.5 && q.at <= win.x + win.w + 0.5 : q.at >= win.y - 0.5 && q.at <= win.y + win.h + 0.5);
-      const passes = passesOf(these, spacing);
-      passes.forEach((pass, k) => {
-        const part = parts.length === 1 ? "" : `part ${i + 1} of ${parts.length}`;
-        const pas = passes.length === 1 ? "" : `pass ${k + 1} of ${passes.length}`;
-        out.push({
-          ...page(pass, passes.slice(0, k).flat()),
-          of: part || pas ? `${pc.name} (${[part, pas].filter(Boolean).join(", ")})` : pc.name,
-          area: { w: pc.w, h: pc.h },
-          ...(parts.length > 1 ? { view: win } : {}),
-          items: [],
-          dims: [],
-          runs: runsOf(pc, pass, { datum, level }).filter(inWinRun),
-          centres: centresOf(pass),
-          datum,
+      // As few passes as the figures' spacing allows, then more where a pass's list won't go on its page.
+      for (let max = 90; ; max -= 4) {
+        const passes = passesOf(these, spacing, { lines: (m) => listRow({ ...m, letter: "A" }, title, across, down).lines.length, max });
+        const fresh: PackMark[] = [];
+        const pages = passes.map((pass, k) => {
+          const inOrder = [...pass].sort((a, b) => a.y - b.y || a.x - b.x);
+          for (const m of inOrder) {
+            if (letters.has(m)) continue;
+            const n = lettered.get(pc) ?? 0;
+            letters.set(m, n);
+            lettered.set(pc, n + 1);
+            fresh.push(m);
+          }
+          const say = (m: PackMark) => markLetter(letters.get(m)!);
+          const listed = [...pass].sort((a, b) => letters.get(a)! - letters.get(b)!);
+          const part = parts.length === 1 ? "" : `part ${i + 1} of ${parts.length}`;
+          const pas = passes.length === 1 ? "" : `pass ${k + 1} of ${passes.length}`;
+          const done = passes.slice(0, k).flat();
+          const runs = runsOf(pc, pass, { datum, level }).filter(inWinRun);
+          // A row at even centres, or level with one on another leaf, said under the list by its letters (v0.9 E171).
+          const notes = runs.flatMap((r): ListRow[] => {
+            const words = r.dir === "v" ? (r.note ?? "").split(", ").filter((s) => s && s !== "CL") : [];
+            const row = listed.filter((m) => m.kind !== "rect" && m.y === r.at).map(say);
+            return words.length && row.length ? [{ note: true, lines: wrapWords(`${lettersSaid(row)}: ${words.join(", ")}`, PACK_LIST.w).map((what) => ({ what })) }] : [];
+          });
+          const pg: PackPage = {
+            title,
+            rows: rowsFor(pass),
+            // Marking out, what's made already and this pass's; drilling or cutting out, every mark, this pass's heavy.
+            marks: (all ?? [...done, ...pass]).filter(inWin).map((m) => (pass.includes(m) ? { ...m, ...(all ? { heavy: true } : {}), letter: say(m) } : done.includes(m) ? { ...m, done: true } : m)),
+            of: part || pas ? `${pc.name} (${[part, pas].filter(Boolean).join(", ")})` : pc.name,
+            area: { w: pc.w, h: pc.h },
+            ...(parts.length > 1 ? { view: win } : {}),
+            items: [],
+            dims: [],
+            runs,
+            centres: centresOf(pass),
+            datum,
+            list: [...listed.map((m) => listRow({ ...m, letter: say(m) }, title, across, down)), ...notes],
+            ...placeOf(pc.page, pc.cell, parts.length > 1 ? win : undefined),
+          };
+          return pg;
         });
-      });
+        const key = (pg: PackPage) => (({ marks, forms }) => marks.length + forms.length)(pageKey(pg));
+        if (max > 10 && pages.some((pg) => !listColumns(pg.list!, key(pg)).fits)) {
+          // Too long for its page: the letters given back, and fewer marks to a pass.
+          for (const m of fresh) letters.delete(m);
+          lettered.set(pc, (lettered.get(pc) ?? 0) - fresh.length);
+          continue;
+        }
+        out.push(...pages);
+        break;
+      }
     });
   };
-  for (const pc of steel) markPages(pc, marks.get(pc)!, (pass, done) => ({ title: "Mark out", rows: [], marks: [...done.map((m) => ({ ...m, done: true })), ...pass] }));
+  for (const pc of steel) markPages(pc, "Mark out", marks.get(pc)!);
   for (const pc of steel) {
     const ms = marks.get(pc)!;
     for (const [d, hs] of drillsOf(ms))
-      markPages(pc, hs, (pass, done) => ({
-        title: `Drill ${holeText(d)}`,
-        rows: [{ no: pass.length, what: `${pass.length} hole${pass.length === 1 ? "" : "s"}, ${holeText(d)}`, size: [...new Set(pass.map((h) => h.of).filter(Boolean))].join(", ") }],
-        marks: ms.map((m) => (done.includes(m) ? { ...m, done: true } : pass.includes(m) ? { ...m, heavy: true } : m)),
-      }));
+      markPages(pc, `Drill ${holeText(d)}`, hs, (pass) => [{ no: pass.length, what: `${pass.length} hole${pass.length === 1 ? "" : "s"}, ${holeText(d)}`, size: [...new Set(pass.map((h) => h.of).filter(Boolean))].join(", ") }], ms);
   }
   // Then cut out (v0.9 E163), a piece at a time: its square holes, each by its four corners from the datum, its size and
   // what it's for. One not set isn't cut.
   for (const pc of steel) {
     const ms = marks.get(pc)!;
     const size = (m: PackMark) => `${m.w} × ${m.h}`;
-    markPages(pc, ms.filter((m) => m.kind === "rect"), (pass, done) => ({
-      title: "Cut out",
-      rows: [...new Set(pass.map(size))].map((s) => {
+    const rows = (pass: PackMark[]) =>
+      [...new Set(pass.map(size))].map((s) => {
         const these = pass.filter((m) => size(m) === s);
         return { no: these.length, what: `${these.length} cut-out${these.length === 1 ? "" : "s"}, ${s} mm`, size: these.map((m) => m.of).filter(Boolean).join(", ") };
-      }),
-      marks: ms.map((m) => (done.includes(m) ? { ...m, done: true } : pass.includes(m) ? { ...m, heavy: true } : m)),
-    }));
+      });
+    markPages(pc, "Cut out", ms.filter((m) => m.kind === "rect"), rows, ms);
   }
   // 5 to 8. Fitting, by surface: screwed down, rail and trunking (backplate, then inside the door), the door (plates
   // first, then what goes through them) and the sides, then what goes on the rails, a rail at a time, left to right.
@@ -1006,7 +1100,7 @@ function pagesOf(project: Project): PackPage[] {
       ];
       if (built?.strip) {
         // A strip built up piece by piece (v0.9 E73): its pages as `stripSteps` breaks them.
-        built.strip.forEach((st, i) => out.push({ title: i ? `${built.title} (continued)` : built.title, of: name, area, items, rows: [], dims: [], strip: st }));
+        built.strip.forEach((st, i) => out.push({ title: i ? `${built.title} (continued)` : built.title, of: name, area, items, rows: [], dims: [], strip: st, ...placeOf(page) }));
       } else if (built) {
         // A long strip's lines carry on, on the next page, as the inventory's do (a note is a second line).
         let at = 0;
@@ -1015,11 +1109,11 @@ function pagesOf(project: Project): PackPage[] {
           let lines = 0;
           let end = at;
           while (end < built.rows.length && (end === at || lines + (built.rows[end]!.note ? 2 : 1) <= PACK_BOX_LINES)) lines += built.rows[end++]!.note ? 2 : 1;
-          out.push({ title: first ? built.title : `${built.title} (continued)`, of: name, area, items, rows: built.rows.slice(at, end), dims: [] });
+          out.push({ title: first ? built.title : `${built.title} (continued)`, of: name, area, items, rows: built.rows.slice(at, end), dims: [], ...placeOf(page) });
           at = end;
           first = false;
         }
-      } else out.push({ title, of: name, area, items, rows: s.map((it) => rowOf(it, nos.get(it.id)!)), dims: [], ...runsFor(s) });
+      } else out.push({ title, of: name, area, items, rows: s.map((it) => rowOf(it, nos.get(it.id)!)), dims: [], ...runsFor(s), ...placeOf(page) });
       for (const it of s) fitted.add(it.id);
     }
   };

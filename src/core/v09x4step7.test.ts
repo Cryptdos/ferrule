@@ -35,9 +35,9 @@ test("v0.9 E108: a plate's fields are filled in wherever the pack and the bill n
 });
 
 describe("v0.9 E109: marks nearer than the mark-out spacing go on another pass", () => {
-  test("10 mm to start, a rule of thumb kept in the file", () => {
-    expect(LAYOUT_RULES.markSpacing).toBe(10);
-    expect(passesOf([10, 18, 20, 30].map((x) => hole(x, 50))).map((q) => q.map((m) => m.x))).toEqual([[10, 20, 30], [18]]);
+  test("15 mm to start (10 until v0.9 E171), a rule of thumb kept in the file", () => {
+    expect(LAYOUT_RULES.markSpacing).toBe(15);
+    expect(passesOf([10, 18, 25, 40].map((x) => hole(x, 50))).map((q) => q.map((m) => m.x))).toEqual([[10, 25, 40], [18]]);
     const q = structuredClone(p);
     setLayoutRules(q, { markSpacing: 25 });
     expect(layoutRules(parseProject(JSON.parse(JSON.stringify(q)))).markSpacing).toBe(25);
@@ -48,7 +48,7 @@ describe("v0.9 E109: marks nearer than the mark-out spacing go on another pass",
   });
 });
 
-test("v0.9 E110: a row at set centres is joined, its words at its end", () => {
+test("v0.9 E110: a row at set centres is joined, its words said in the list (v0.9 E171; at its end before)", () => {
   expect(centresOf([hole(100, 50), hole(180, 50), hole(260, 50), hole(10, 90), hole(50, 90)])).toEqual([{ y: 50, x1: 100, x2: 260 }]);
   expect(centresOf([hole(100, 50), hole(180, 50), hole(290, 50)])).toEqual([]);
   // Every row joined is one the figures say *n at m mm centres* of, and the other way about.
@@ -89,7 +89,7 @@ describe("v0.9 E112: more done in one step", () => {
     const fitted = plates.flatMap((x) => x.items.filter((i) => i.heavy).map((i) => i.id));
     expect(new Set(fitted).size).toBe(fitted.length);
     // PAN1's own pages (v0.9 E153) aside, and the cutting out and the plates inside the door (v0.9 E163, E164).
-    expect(pack.filter((x) => !x.of.startsWith("Backplate C1") && x.title !== "Cut out" && x.title !== "Inside the door: label plates").length).toBeLessThan(70);
+    expect(pack.filter((x) => !x.of.startsWith("Backplate C1") && x.title !== "Cut out" && x.title !== "Inside the door: label plates" && x.title !== "Mark out" && !x.title.startsWith("Drill")).length).toBeLessThan(45);
   });
 });
 

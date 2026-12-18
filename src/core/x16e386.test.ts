@@ -13,8 +13,9 @@ const steps = pack.filter((p) => p.step);
 
 describe("v0.8 E386: the build pack as numbered steps, a few things a step, each placed by dimensions", () => {
   test("the inventory and the checklist first (v0.9 E10); then steps, one a page, numbered from 1; a fitting step with a box of what to take", () => {
-    expect(pack[0]!.title).toBe("Build inventory");
-    expect(pack[0]!.step).toBeUndefined();
+    // After what the marks mean (v0.9 E173), which is no step either.
+    expect(pack[1]!.title).toBe("Build inventory");
+    expect([pack[0]!.step, pack[1]!.step]).toEqual([undefined, undefined]);
     expect(steps.map((p) => p.step)).toEqual(steps.map((_, i) => i + 1));
     // A terminal strip's step lists its pieces, and has no number on the drawing (moved on by v0.9 E24).
     for (const p of steps.filter((x) => !x.marks && !x.title.includes(": terminal strip "))) {

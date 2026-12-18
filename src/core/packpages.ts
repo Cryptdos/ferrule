@@ -1,0 +1,370 @@
+/**
+ * How the build pack's pages are set out (v0.9 E171 to E173), in page millimetres: each mark's letter and where it's
+ * written, the list beside the plate, the figures round its edge, where on the panel the page is, and what its marks and
+ * short forms mean. Worked out here, at the page's own scale, so it can be tested without a page.
+ */
+import { doorPanes, gaSize, isWallView, paneName, panelFront, panelPlates, plateCell, plateNames, plateRect } from "./ga";
+import type { PackMark, PackPage, PackRun } from "./buildpack";
+import type { Page, Project } from "./model";
+import { textWidth } from "./textwidth";
+
+type Point = [number, number];
+interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+// ---------------------------------------------------------------------------
+// A mark's letter (v0.9 E171)
+
+const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+/** The nth mark's letter on its piece, from 0: *A* to *Z* with no I or O, as they read as 1 and 0; then *AA*, *AB*, … */
+export function markLetter(n: number): string {
+  const N = LETTERS.length;
+  return n < N ? LETTERS[n]! : LETTERS[(Math.floor(n / N) - 1) % N]! + LETTERS[n % N]!;
+}
+
+// ---------------------------------------------------------------------------
+// The list beside the plate (v0.9 E171)
+
+/** A line of the list: a mark's letter, across and down (each with its figure from the opposite edge), what it's for. */
+export interface ListLine {
+  letter?: string;
+  across?: string;
+  down?: string;
+  what: string;
+}
+/** A mark's lines, kept together; a `note` runs the list's full width (*K to T: 10 at 100 mm centres*). */
+export interface ListRow {
+  lines: ListLine[];
+  note?: true;
+}
+
+/** The text's size and its lines' pitch on the pack, mm. */
+export const PACK_T = 2.4;
+export const PACK_LINE = PACK_T * 1.35;
+/** The list's two columns, mm from the page's left, and its cells' places in one. */
+export const PACK_LIST = { x: 10, w: 77, gap: 5, cols: [0, 8, 28, 48] };
+const TOP = 30;
+const BOTTOM = 200;
+/** What the list's own heading and its head row take, in lines. */
+const LIST_HEAD = 3;
+/** *Where you are*, at the top of the second column: its heading and its picture, mm. */
+export const PACK_WHERE = { w: 34, h: 34, head: 4 };
+
+/** Words on as many lines as a width takes, as the font measures them; one too long for a line by itself keeps it. */
+export function wrapWords(text: string, w: number, size = PACK_T): string[] {
+  const out: string[] = [];
+  let line = "";
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const next = line ? `${line} ${word}` : word;
+    if (line && textWidth(next, size) > w) {
+      out.push(line);
+      line = word;
+    } else line = next;
+  }
+  return [...out, line];
+}
+const rowTall = (r: ListRow) => r.lines.length;
+const perCol = (mm: number) => Math.floor((mm + 1e-6) / PACK_LINE);
+/** How many lines the list's two columns take under a key of `key` lines: the second starts under *Where you are*. */
+export function listRoom(key: number): { first: number; second: number; secondTop: number } {
+  const secondTop = TOP + PACK_WHERE.head + PACK_WHERE.h + 5;
+  return { first: perCol(BOTTOM - TOP) - LIST_HEAD, second: perCol(BOTTOM - secondTop) - LIST_HEAD - (key ? key + 3 : 0), secondTop };
+}
+
+/** The list in its columns, a mark's lines never parted; the key under the first where there's room, else the second. */
+export function listColumns(rows: ListRow[], key: number): { cols: [ListRow[], ListRow[]]; keyIn: 0 | 1; fits: boolean } {
+  const room = listRoom(key);
+  const cols: [ListRow[], ListRow[]] = [[], []];
+  let used = 0;
+  let i = 0;
+  for (; i < rows.length && used + rowTall(rows[i]!) <= room.first; i++) {
+    cols[0].push(rows[i]!);
+    used += rowTall(rows[i]!);
+  }
+  let second = 0;
+  for (; i < rows.length; i++) {
+    cols[1].push(rows[i]!);
+    second += rowTall(rows[i]!);
+  }
+  return { cols, keyIn: !cols[1].length && used + key + 3 <= room.first ? 0 : 1, fits: second <= room.second };
+}
+
+// ---------------------------------------------------------------------------
+// The plate's place, and the figures round its edge (v0.9 E171)
+
+/** The plate's part of a mark-out page, mm: to the right of the list. */
+export const MARK_ROOM = { x: 176, r: 288, y: TOP, b: BOTTOM };
+/** The edge figures' size, and one level's step out from the edge, across the top and down the side. */
+export const EDGE_T = 2;
+export const EDGE_STEP = { h: 2.9, v: 5.6 };
+
+export interface EdgeFigure {
+  run: PackRun;
+  /** Where its line meets the edge, and its figure's middle along it, mm from the piece's (or the part's) corner. */
+  at: number;
+  label: number;
+  /** How far out it stands: 0 next to the edge. */
+  level: number;
+}
+/**
+ * The figures along an edge (v0.9 E171), staggered where they're close: each at its line, or to one side of it, on the
+ * first level where it touches no other figure, its own line runs through none nearer in, and no line further out runs
+ * through it.
+ */
+export function edgeFigures(runs: PackRun[], k: number, dir: "h" | "v", from = 0): EdgeFigure[] {
+  const placed: (EdgeFigure & { lo: number; hi: number })[] = [];
+  const high = EDGE_T * 0.74;
+  for (const run of runs.filter((r) => r.dir === dir).sort((a, b) => a.at - b.at)) {
+    const at = (run.at - from) * k;
+    const half = (dir === "h" ? textWidth(run.text, EDGE_T) : high) / 2;
+    const side = dir === "h" ? half - 0.25 : 0.8;
+    const places = [0, 1, 2, 3, 4, 5, 6].flatMap((level) => [0, -side, side].map((off) => ({ level, label: at + off, lo: at + off - half, hi: at + off + half })));
+    const apart = (p: (typeof places)[number]) => placed.every((o) => o.level !== p.level || p.lo > o.hi + 0.5 || p.hi < o.lo - 0.5);
+    const clear = (p: (typeof places)[number]) =>
+      apart(p) && placed.every((o) => (o.level < p.level ? at < o.lo - 0.2 || at > o.hi + 0.2 : o.level > p.level ? o.at < p.lo - 0.2 || o.at > p.hi + 0.2 : true));
+    const got = places.find(clear) ?? places.find(apart) ?? places.at(-3)!;
+    placed.push({ run, at, ...got });
+  }
+  return placed.map(({ run, at, label, level }) => ({ run, at, label, level }));
+}
+
+/** A mark-out page's plate: where its window's corner is on the page, its scale, and its edges' figures. */
+export interface MarkFrame {
+  x: number;
+  y: number;
+  k: number;
+  view: Box;
+  across: EdgeFigure[];
+  down: EdgeFigure[];
+}
+export function markFrame(pg: Pick<PackPage, "area" | "view" | "runs" | "datum">): MarkFrame {
+  const view = pg.view ?? { x: 0, y: 0, w: pg.area!.w, h: pg.area!.h };
+  const right = pg.datum === "right";
+  let [lh, lv] = [1, 1];
+  for (let pass = 0; ; pass++) {
+    // Room outside the edge: the figures' levels, and the datum's word and corner by its side.
+    const left = Math.max(right ? 4 : 13, 2.4 + lv * EDGE_STEP.v);
+    const top = Math.max(5, 2.6 + lh * EDGE_STEP.h);
+    const r = right ? 13 : 2;
+    const k = Math.min((MARK_ROOM.r - MARK_ROOM.x - left - r) / view.w, (MARK_ROOM.b - MARK_ROOM.y - top) / view.h);
+    const across = edgeFigures(pg.runs ?? [], k, "h", view.x);
+    const down = edgeFigures(pg.runs ?? [], k, "v", view.y);
+    const need = [Math.max(1, ...across.map((f) => f.level + 1)), Math.max(1, ...down.map((f) => f.level + 1))];
+    if ((need[0]! <= lh && need[1]! <= lv) || pass > 4) {
+      const w = MARK_ROOM.r - MARK_ROOM.x - left - r;
+      return { x: MARK_ROOM.x + left + (w - view.w * k) / 2, y: MARK_ROOM.y + top, k, view, across, down };
+    }
+    [lh, lv] = [Math.max(lh, need[0]!), Math.max(lv, need[1]!)];
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Where each letter's written (v0.9 E171)
+
+export const LETTER_T = 2.4;
+/** How much of the page a mark takes as it's drawn, mm from its point. */
+export function markBox(m: PackMark, k: number): Box {
+  if (m.kind === "rect") return { x: 0, y: 0, w: m.w! * k, h: m.h! * k };
+  if (m.kind === "corner") return m.corner === "tl" ? { x: 0, y: 0, w: 3, h: 3 } : { x: -3, y: -3, w: 3, h: 3 };
+  const r = m.kind === "hole" || m.kind === "pilot" ? Math.max(1.2, (m.d ?? 2) / 2 * k) : m.kind === "shaft" ? 2.4 : m.kind === "unset" ? 2 : 1.4;
+  return { x: -r, y: -r, w: 2 * r, h: 2 * r };
+}
+export interface LetterPlace {
+  letter: string;
+  /** Its middle, mm from the piece's (or the part's) corner on the page. */
+  at: Point;
+  /** Too far from its mark to be plainly its: a line to it. */
+  to?: Point;
+}
+const over = (a: Box, b: Box, gap: number) => a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
+
+/**
+ * Each lettered mark's letter beside it (v0.9 E171): below it at its right first, as the sketch has it, then round it,
+ * then further out with a line to it; touching no other mark, letter or edge. A cut-out's goes inside it.
+ */
+export function placeLetters(marks: PackMark[], k: number, view: Box, keep: Box[] = []): LetterPlace[] {
+  const boxAt = (m: PackMark): Box => {
+    const b = markBox(m, k);
+    return { x: (m.x - view.x) * k + b.x, y: (m.y - view.y) * k + b.y, w: b.w, h: b.h };
+  };
+  const named = marks.filter((m) => m.letter);
+  // A cut-out is its outline, not what's in it.
+  const solid = (m: PackMark): Box[] => {
+    const b = boxAt(m);
+    if (m.kind !== "rect") return [b];
+    return [{ ...b, h: 0.2 }, { ...b, y: b.y + b.h, h: 0.2 }, { ...b, w: 0.2 }, { ...b, x: b.x + b.w, w: 0.2 }];
+  };
+  const theirs = named.flatMap(solid);
+  const others = marks.filter((m) => !m.letter).flatMap(solid);
+  const out: LetterPlace[] = [];
+  const done: Box[] = [];
+  const [W, H] = [view.w * k, view.h * k];
+  const h = LETTER_T * 0.74;
+  for (const m of named) {
+    const w = textWidth(m.letter!, LETTER_T) * 1.08;
+    const b = boxAt(m);
+    const c: Point = [b.x + b.w / 2, b.y + b.h / 2];
+    const p: Point = [(m.x - view.x) * k, (m.y - view.y) * k];
+    const places: { at: Point; far: boolean }[] = m.kind === "rect" ? [{ at: c, far: false }] : [];
+    for (const g of [0.35, 1.6, 3.2, 4.8, 6.4]) {
+      const [dx, dy] = [b.w / 2 + w / 2 + g, b.h / 2 + h / 2 + g];
+      const [nx, ny] = [b.w / 2 + w * 0.3 + g, b.h / 2 + h * 0.3 + g];
+      for (const [x, y] of [[nx, ny], [nx, -ny], [-nx, ny], [-nx, -ny], [0, dy], [0, -dy], [dx, 0], [-dx, 0], [w * 0.5, dy], [-w * 0.5, dy], [w * 0.5, -dy], [-w * 0.5, -dy]] as Point[]) places.push({ at: [c[0] + x, c[1] + y], far: g > 0.35 });
+    }
+    const boxOf = (at: Point): Box => ({ x: at[0] - w / 2, y: at[1] - h / 2, w, h });
+    const inside = (q: Box) => q.x >= 0.3 && q.y >= 0.3 && q.x + q.w <= W - 0.3 && q.y + q.h <= H - 0.3;
+    const free = (q: Box) => !theirs.some((o) => over(q, o, 0.1)) && !done.some((o) => over(q, o, 0.4));
+    const boxes = places.map((q) => ({ ...q, box: boxOf(q.at) }));
+    const got =
+      boxes.find((q) => inside(q.box) && free(q.box) && ![...others, ...keep].some((o) => over(q.box, o, 0.1))) ??
+      boxes.find((q) => inside(q.box) && free(q.box)) ??
+      boxes.find((q) => free(q.box)) ??
+      boxes[0]!;
+    done.push(got.box);
+    out.push({ letter: m.letter!, at: got.at, ...(got.far ? { to: p } : {}) });
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Where on the panel a page is (v0.9 E172)
+
+/** The panel's outline from the front, in its mm, this page's piece marked in it. */
+export interface PackWhere {
+  w: number;
+  h: number;
+  /** Its compartments, or its doors where the page is of one: each with its name where there's more than one. */
+  cells: (Box & { name: string; on: boolean })[];
+  /** The part of the piece the page has, where it's split. */
+  part?: Box;
+  /** A side, the top or the bottom: a strip beside the outline. */
+  strip?: "left" | "right" | "top" | "bottom";
+  /** An internal wall, and the side of it the page is of. */
+  wall?: { upright: boolean; at: number; from: number; to: number; face: "left" | "right" | "above" | "below" };
+}
+export function whereOf(project: Project, page: Page, cell?: Box, part?: Box): PackWhere {
+  const view = page.ga!.view;
+  const own = gaSize(project, page);
+  const box = project.panel;
+  // A layout held by itself, with no panel round it: its own outline.
+  if (!page.surface || !box) return { w: own.w, h: own.h, cells: [{ x: 0, y: 0, w: own.w, h: own.h, name: "", on: !part }], ...(part ? { part } : {}) };
+  const size = { w: box.w, h: box.h };
+  if (view === "door-front" || view === "door-back") {
+    const front = panelFront(project);
+    const panes = front ? doorPanes(front) : [];
+    const on = (p: Box) => !cell || (Math.abs(p.x - cell.x) < 1 && Math.abs(p.y - cell.y) < 1);
+    const at = cell ?? { x: 0, y: 0, ...size };
+    return {
+      ...size,
+      cells: panes.map((p) => ({ x: p.x, y: p.y, w: p.w, h: p.h, name: panes.length > 1 ? paneName(p) : "", on: on(p) && !part })),
+      ...(part ? { part: { x: at.x + part.x, y: at.y + part.y, w: part.w, h: part.h } } : {}),
+    };
+  }
+  const names = plateNames(project);
+  const cells = panelPlates(project).map((p) => ({ ...plateCell(p), name: names.get(p.id) ?? "", on: p === page && !part }));
+  if (!isWallView(view)) {
+    // A part is in the plate's mm, the plate in the middle of its compartment.
+    const c = plateCell(page);
+    const at = plateRect(page.ga!);
+    return { ...size, cells, ...(part ? { part: { x: c.x + at.x + part.x, y: c.y + at.y + part.y, w: part.w, h: part.h } } : {}) };
+  }
+  const wall = box.walls?.find((w) => w.id === page.ga!.wall?.id);
+  if (view === "wall") return { ...size, cells, ...(wall ? { wall: { upright: wall.upright, at: wall.at, from: wall.from, to: wall.to, face: page.ga!.wall!.face } } : {}) };
+  return { ...size, cells, strip: ({ "side-left": "left", "side-right": "right", top: "top", bottom: "bottom" } as const)[view as "top"] };
+}
+/** Which edge of a side, the top, the bottom or an internal wall is at the panel's front, as it's drawn (v0.9 E172); none for the rest. */
+export function frontEdge(page: Page): "left" | "right" | "top" | "bottom" | undefined {
+  const { view, wall } = page.ga!;
+  if (!isWallView(view)) return undefined;
+  if (view === "top" || wall?.face === "above") return "bottom";
+  if (view === "bottom" || wall?.face === "below") return "top";
+  return view === "side-right" || wall?.face === "right" ? "left" : "right";
+}
+
+// ---------------------------------------------------------------------------
+// What the marks and the short forms mean (v0.9 E173)
+
+/** Each mark the pack draws, and what it means: on the page at the front, and (shorter) in the key of a page that has it. */
+export const PACK_MARKS = {
+  hole: ["a hole to drill, at its centre", "a hole to drill, at its centre: its size is in the list"],
+  pilot: ["a pilot for a self-drilling screw", "a pilot to drill in a backplate, for a self-drilling screw"],
+  stud: ["a stud's or bolt's place: not drilled", "where a welded stud goes, or a bolt through an internal wall: a position, not drilled"],
+  corner: ["a part's corner: set it square between its two", "a corner of a part: set it square between its two, and mark through its own holes"],
+  shaft: ["a door isolator's shaft", "a door isolator's shaft, carried across from its handle's hole: the body is centred on it"],
+  rect: ["a cut-out, by its corners", "a cut-out, by its corners; the thin line round it is what covers it"],
+  unset: ["a cut-out with no size set", "a cut-out with no size set yet: ask before cutting"],
+  row: ["a row at even centres: see the list", "a row at even centres: the list says how many and how far apart"],
+  light: ["another size, or done already", "grey: another size, or done on an earlier page"],
+  datum: ["measure from this corner, always", "DATUM: every figure on the page is from this corner"],
+  front: ["the edge at the panel's front", "FRONT: the edge of a side, the top, the bottom or a wall that's at the panel's front"],
+  now: ["fitted in this step", "fitted in this step, with its number in the step's list"],
+  fitted: ["fitted already", "fitted already"],
+  up: ["the part's top", "the part's top, as it's fitted"],
+  fixing: ["a fixing, where it was marked", "a rail's, trunking's or a pan assembly's fixing, where it was marked"],
+  phole: ["a plate's fixing hole", "a label plate's fixing hole"],
+  stuck: ["stuck on: no holes", "a label plate stuck on: no holes"],
+  where: ["", "Where you are: the panel from the front, this page's piece filled in"],
+} as const;
+export type PackGlyph = keyof typeof PACK_MARKS;
+
+/** A short form, written as it is, and what it means. */
+export interface ShortForm {
+  short: string;
+  says: string;
+}
+const CHECK: ShortForm = { short: "(127)", says: "the same mark from the opposite edge: a check" };
+const CL: ShortForm = { short: "CL", says: "centre line: halfway across or down" };
+
+/** The page at the pack's front: every mark, and every short form this panel's pack uses. */
+export function packLegend(project: Project): { marks: PackGlyph[]; forms: ShortForm[] } {
+  const surfaces = project.pages.filter((p) => p.ga);
+  const items = surfaces.flatMap((p) => p.gaItems ?? []);
+  const named = [...plateNames(project).values()].filter(Boolean);
+  const front = panelFront(project);
+  const doors = front ? doorPanes(front) : [];
+  return {
+    marks: Object.keys(PACK_MARKS) as PackGlyph[],
+    forms: [
+      { short: "A, B, … AA", says: "a mark's letter, the same on its marking out and its drilling; no I or O, which read as 1 and 0" },
+      { short: "(127)", says: "after a figure, the same mark from the opposite edge: a check, so a misread shows before a hole is made" },
+      { short: "CL", says: "centre line: halfway across, or halfway down" },
+      { short: "Ø22.3", says: "a round hole's diameter, mm" },
+      { short: "92 × 92", says: "width by height, mm" },
+      ...(items.some((it) => it.kind === "label") ? [{ short: "LP3", says: "label plate 3" }] : []),
+      ...(named.length || doors.length > 1 ? [{ short: "C1, C1:R2", says: "a compartment or a door: its column from the left, and its row from the top where its column has more than one" }] : []),
+      ...(project.panel?.walls?.length ? [{ short: "C1|C2", says: "the internal wall between C1 and C2" }] : []),
+      ...(items.some((it) => it.kind === "assembly") ? [{ short: "PAN1", says: "a pan assembly" }, { short: "1L1, 2TP", says: "its way 1 on line 1; its way 2 across all three lines" }] : []),
+      ...(items.some((it) => it.kind === "earthbar") ? [{ short: "M5", says: "an earth bar's screws" }] : []),
+      { short: "Rail 3", says: "a piece by its number in *Cut to length*" },
+      { short: "Q10-16", says: "a part's tag, as on the drawings" },
+    ],
+  };
+}
+
+/** The key on a page (v0.9 E173): the marks and short forms that are on it, in the order they're listed at the front. */
+export function pageKey(pg: PackPage): { marks: PackGlyph[]; forms: ShortForm[] } {
+  const has = new Set<PackGlyph>();
+  if (pg.marks) {
+    for (const m of pg.marks) has.add(m.letter ? m.kind : "light");
+    if (pg.centres?.length) has.add("row");
+    has.add("datum");
+  } else {
+    for (const it of pg.items) {
+      if (!it.heavy) has.add("fitted");
+      if (it.heavy && (it.kind === "device" || it.kind === "assembly")) has.add("up");
+      if (it.fixings?.length) has.add("fixing");
+      if (it.holes?.length) has.add("phole");
+      if (it.stuck) has.add("stuck");
+    }
+    if (pg.runs) has.add("datum");
+  }
+  if (pg.front) has.add("front");
+  const forms: ShortForm[] = [];
+  if (pg.marks || pg.runs) forms.push(CHECK);
+  if (pg.marks && pg.runs?.some((r) => r.note?.split(", ").includes("CL"))) forms.push(CL);
+  return { marks: (Object.keys(PACK_MARKS) as PackGlyph[]).filter((g) => has.has(g)), forms };
+}

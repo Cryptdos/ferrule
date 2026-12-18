@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { buildCp02 } from "../bench/cp02";
 import { buildKs01 } from "../bench/ks01";
 import { buildPack, marksOf, piecesOf, runsOf, splitOf, type PackMark } from "./buildpack";
+import { setPanelSize } from "./ops";
 
 const src = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const hole = (x: number, y: number): PackMark => ({ kind: "hole", x, y, d: 22 });
@@ -53,22 +54,28 @@ describe("v0.9 E10 (step 9b): marking out from one datum, in running figures wit
 
   test("a piece too big to read on a page is split, each part with the datum's figures", () => {
     expect(splitOf({ w: 400, h: 500 })).toHaveLength(1);
-    const parts = splitOf({ w: 1000, h: 1800 });
+    // At no less than 1:12 since v0.9 E171, its list beside it: CP-02's door goes on one page, one 2 m tall on two.
+    expect(splitOf({ w: 1000, h: 1800 })).toHaveLength(1);
+    const parts = splitOf({ w: 1000, h: 2000 });
     expect(parts).toHaveLength(2);
-    expect(parts[1]).toEqual({ x: 0, y: 900, w: 1000, h: 900 });
+    expect(parts[1]).toEqual({ x: 0, y: 1000, w: 1000, h: 1000 });
     const { project: cp } = buildCp02(null);
+    setPanelSize(cp, { h: 2000 });
     const pages = buildPack(cp).filter((p) => p.title === "Mark out" && p.of.startsWith("Door"));
     // Each part in its passes (v0.9 E109: figures 10 mm apart, so more than one).
     expect([...new Set(pages.map((p) => p.of.replace(/, pass .*\)/, ")")))]).toEqual(["Door (part 1 of 2)", "Door (part 2 of 2)"]);
     const second = pages.filter((p) => p.of.startsWith("Door (part 2"));
     // The second part's rows are measured from the door's top, not the part's.
-    expect(second.flatMap((p) => p.runs!).filter((r) => r.dir === "v").every((r) => Number(r.text) >= 900 - 1)).toBe(true);
-    expect(second[0]!.view).toEqual({ x: 0, y: 900, w: 1000, h: 900 });
+    expect(second.flatMap((p) => p.runs!).filter((r) => r.dir === "v").every((r) => Number(r.text) >= 1000 - 1)).toBe(true);
+    expect(second[0]!.view).toEqual({ x: 0, y: 1000, w: 1000, h: 1000 });
+    // Nothing of the other part is drawn on it.
+    for (const pg of pages) expect(pg.marks!.every((m) => m.y + (m.h ?? 0) >= pg.view!.y - 1 && m.y <= pg.view!.y + pg.view!.h + 1)).toBe(true);
   }, 60_000);
 
   test("the print: check figures in brackets, a part's window, the datum where it's in view", () => {
     const pp = src("web/components/PackPrint.svelte");
+    // On a mark-out page the check is in its list since v0.9 E171; a screw-down step has it by its figures.
     expect(pp).toContain('`${r.text}${r.check ? ` (${r.check})` : ""}');
-    expect(pp).toContain("{@const v = pg.view ?? { x: 0, y: 0, w: pg.area.w, h: pg.area.h }}");
+    expect(pp).toContain("{@const mf = markFrame(pg)}");
   });
 });

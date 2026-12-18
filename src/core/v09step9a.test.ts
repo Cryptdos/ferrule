@@ -36,7 +36,7 @@ describe("v0.9 E10 (step 9a): the build pack by routine", () => {
 
   test("the order, the whole panel through: inventory, checklist, mark out, drill, cut out, screwed down, rail and trunking, the door, on the rails", () => {
     const ops = [...new Set(pack.map((p) => p.title.replace(" (continued)", "").replace(/^Drill .*/, "Drill").replace(/^(?:The|Inside the) .*: (label plates|what's fitted)$/, "The door").replace(/^On (rail|PAN).*/, "On the rails")))];
-    expect(ops).toEqual(["Build inventory", "Checklist", "Mark out", "Drill", "Cut out", "Screwed down", "Rail and trunking", "The door", "Wall C1|C2, left face: what's fitted", "On the rails"]);
+    expect(ops).toEqual(["What the marks mean", "Build inventory", "Checklist", "Mark out", "Drill", "Cut out", "Screwed down", "Rail and trunking", "The door", "Wall C1|C2, left face: what's fitted", "On the rails"]);
     // Rail and trunking on the backplate first, then inside the door.
     const rt = pack.filter((p) => p.title === "Rail and trunking").map((p) => p.of);
     expect(rt.lastIndexOf("Backplate C2")).toBeLessThan(rt.indexOf("Door: inside"));
@@ -112,8 +112,8 @@ describe("v0.9 E10 (step 9a): the build pack by routine", () => {
 
   test("CP-02's pack: its door marked out with every lamp's hole, its plate with every rail's pilots", () => {
     const p = buildPack(cp);
-    // Too big for a page, each is split into parts (step 9b): their marks together.
-    const on = (of: string) => p.filter((x) => x.title === "Mark out" && (x.of === of || x.of.startsWith(`${of} (part`))).flatMap((x) => x.marks!);
+    // Over as many pages as its passes take: each page's own marks together.
+    const on = (of: string) => p.filter((x) => x.title === "Mark out" && (x.of === of || x.of.startsWith(`${of} (`))).flatMap((x) => x.marks!.filter((m) => !m.done));
     expect(on("Door").filter((m) => m.kind === "hole" && m.d === 22.3).length).toBeGreaterThan(40);
     expect(on("Backplate").filter((m) => m.kind === "pilot").length).toBe(fixingsCount(cp).find((f) => f.piece === "Backplate")!.count);
   });
