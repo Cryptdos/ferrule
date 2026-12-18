@@ -2405,7 +2405,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   threePhase(r36, way2, 106, "Board fan", true);
   add("text", 8, 74, { params: { width: 70 }, label: [
     "WHAT TO CHECK",
-    "PAN ASSEMBLY (E153): the board switch switches L1 to N onto PAN_L1 to PAN_N (Supplies has each switched from its own, the neutral too, E161), and every breaker on its ways is wired from that, here and on sheet 37: nothing is joined that isn't drawn. In Simulate, open the switch: both sheets go dead. PAN_N is ticked Number by terminal (E162): its wire to 36-42 is 36-42, not 19. Project details: Show pan ways puts 1L1, 1L2 and 2TP beside the breakers.",
+    "PAN ASSEMBLY (E153): the board switch switches L1 to N onto PAN_L1 to PAN_N (Supplies has each switched from its own, the neutral too, E161), and every breaker on its ways is wired from that, here and on sheet 37: nothing is joined that isn't drawn. In Simulate, open the switch: both sheets go dead. PAN_N is ticked Number by terminal (E162): its wire to 36-42 is 36-42, not 19. Show pan ways (Project details, on to start, E186) puts 1L1, 1L2 and 2TP beside the breakers.",
   ].join("\n") });
   const panSheet2 = sheet("Pan assembly, continued");
   setBoundary(p, page.id, FIELD);
@@ -2416,7 +2416,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   threePhase(r37, way5, 70, "Board pump", false);
   add("text", 8, 78, { params: { width: 70 }, label: [
     "WHAT TO CHECK",
-    "The same pan on a second sheet (E153): SOCKET 2 is 1L3, PUMP is 5TP. Pick a breaker: Properties says its way and the hole its neutral and earth go in (1L3: hole 3). Move it to another way on the backplate and both follow.",
+    "The same pan on a second sheet (E153): SOCKET 2 is 1L3, PUMP is 5TP. Pick a breaker: Properties says its way, and the bar and hole its neutral and earth go in (1L3: left bar, hole 3). Move it to another way on the backplate and both follow.",
   ].join("\n") });
   Object.assign(parts, { panLights: way1, panHeater: way1b, panFanWay: way2, panPumpWay: way5, panLamp, panSocket2: way1c, panN1: sock1.n, panE1: sock1.e, panN2: sock2.n, panE2: sock2.e });
   const boardSheet = addLayoutSheet(p, "Board");
@@ -2555,7 +2555,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     updateGaItem(p, boardSheet.id, placeView(p, boardSheet.id, c1.id, [165, 66]).id, { zoom: 1 / 15 });
     addElement(p, boardSheet.id, "text", [84, 22], { params: { width: 52 }, label: [
       "WHAT TO CHECK",
-      "PAN1 (E153), one piece on backplate C1: eight ways of three poles at 18 mm, the left's first; its rails' length from its ways; the board switch in its incomer's place; two neutral and two earth bars, their length from their holes.",
+      "PAN1 (E153), one piece on backplate C1: eight ways of three poles at 18 mm, 1 at the top left, 2 at the top right, odds down the left, evens down the right (E185), each way's number and its lines, L1 to L3, on the cover between them (E208); its rails' length from its ways; the board switch in its incomer's place; two neutral and two earth bars, their length from their holes.",
       "Panel: drag a breaker to another way and it goes onto it; drag PAN1 and everything on it goes too. The build pack has it as one line and one step, then its ways.",
     ].join("\n") });
     renumber(p);

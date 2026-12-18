@@ -396,7 +396,7 @@
         }}
         <section>
           <h4>Pan assembly</h4>
-          <label class="row" title="How many ways: the left's from the top, then the right's. Its rails' length comes from these">Ways <input class="short" type="number" min={PAN_WAYS[0]} max={PAN_WAYS[1]} step="1" value={s.ways} onchange={(e) => setPan({ ways: num(e.currentTarget.value) })} /></label>
+          <label class="row" title="How many ways: 1 at the top left, 2 at the top right, and so on down, odds on the left and evens on the right. Its rails' length comes from these">Ways <input class="short" type="number" min={PAN_WAYS[0]} max={PAN_WAYS[1]} step="1" value={s.ways} onchange={(e) => setPan({ ways: num(e.currentTarget.value) })} /></label>
           <label class="row" title="Poles a way: three (L1, L2, L3) on a three-phase board">Poles a way
             <select value={String(s.poles)} onchange={(e) => setPan({ poles: num(e.currentTarget.value) as 1 | 3 })}><option value="3">3: L1, L2, L3</option><option value="1">1</option></select>
           </label>

@@ -67,7 +67,7 @@
   import { fitPlateText, plateRoom, legendPlateBox, plateColours, plateHoles, plateLineSizes, plateLinesLayout, plateTextBox, symbolBox, symbolPaths } from "../../core/plates";
   import { resolveFields } from "../../core/fields";
   import { lampIn } from "../../core/xref";
-  import { panName, panOf, panParts, panSeats } from "../../core/pan";
+  import { PAN_LINE, PAN_NUMBER, lineAt, numberAt, panName, panOf, panParts, panSeats } from "../../core/pan";
   import { lampGlow } from "../lamps";
   import { deviceById, doorCutout, gaWords, lampColourOf, railNumber } from "../../core/ga";
   import GaLayer from "./GaLayer.svelte";
@@ -449,8 +449,10 @@
         <rect class="ebarfix" x={x + u(q[0]) - sx / 2} y={y + u(q[1]) - sy / 2} width={sx} height={sy} rx={sw / 2} ry={sw / 2} />
       {/each}
     {:else if it.kind === "assembly"}
-      <!-- A pan assembly (v0.9 E153), one piece: its outline and its fixings, the busbar between its two rails, each way's
-           poles and its number, its incomer's place, and its neutral and earth bars. What's on it is drawn over it. -->
+      <!-- A pan assembly (v0.9 E153), one piece: its outline and its fixings, its two rails, each way's poles, its incomer's
+           place, and its neutral and earth bars; between the rails, the busbar under its cover (v0.9 E208), a line down its
+           middle and one between ways, each way's number on it and, by the ways, each pole's line, so a breaker hides
+           neither. Too small on paper for them, the numbers are beside the ways. What's on it is drawn over it. -->
       {@const s = panOf(project, it)}
       {@const pp = panParts(s, it.w, it.h)}
       {@const at = (b: { x: number; y: number; w: number; h: number }) => ({ x: X(it.x + b.x), y: Y(it.y + b.y), width: u(b.w), height: u(b.h) })}
@@ -459,16 +461,30 @@
       {#each pp.rails as r, i (i)}<rect class="rail" {...at(r)} />{/each}
       {#each pp.poles as q, i (i)}
         <rect class="pole" {...at(q)} />
-        {@const ls = Math.min(SMALLEST, u(q.h) * 0.8)}
-        {#if s.poles === 3 && !(screen && ls < 5 * screen)}<text class="panename" x={X(it.x + q.x + (q.side === "left" ? 4 : q.w - 4))} y={Y(it.y + q.y + q.h / 2)} font-size={ls} text-anchor={q.side === "left" ? "start" : "end"} dominant-baseline="central">L{q.line + 1}</text>{/if}
-        {#if q.line === 0}
-          {@const wh = u(s.poles * s.pitch)}
-          {@const ws = markIn(wh * 0.6)}
-          <line class="wayline" x1={X(it.x + q.x)} y1={Y(it.y + q.y)} x2={X(it.x + q.x + q.w)} y2={Y(it.y + q.y)} />
-          <text class="panename" x={X(it.x + q.x + (q.side === "left" ? -3 : q.w + 3))} y={Y(it.y + q.y) + wh / 2} font-size={ws} text-anchor={q.side === "left" ? "end" : "start"} dominant-baseline="central">{q.way}</text>
-        {/if}
+        {#if q.line === 0}<line class="wayline" x1={X(it.x + q.x)} y1={Y(it.y + q.y)} x2={X(it.x + q.x + q.w)} y2={Y(it.y + q.y)} />{/if}
       {/each}
       <rect class="busbar" {...at(pp.bus)} />
+      <rect class="cover" {...at(pp.cover)} />
+      {@const mid = X(it.x + pp.cover.x + pp.cover.w / 2)}
+      <line class="wayline" x1={mid} y1={Y(it.y + pp.cover.y)} x2={mid} y2={Y(it.y + pp.cover.y + pp.cover.h)} />
+      {@const wh = u(s.poles * s.pitch)}
+      <!-- The most a number and a line can be where they go: on paper they're as small as any words, or not there. -->
+      {@const wr = Math.min(wh * 0.6, (u(PAN_NUMBER) * 0.95) / (String(s.ways).length * CHAR))}
+      {@const lr = Math.min(u(s.pitch) * 0.85, u(PAN_LINE) / (2 * CHAR))}
+      {@const ws = markIn(wr)}
+      {@const ls = markIn(lr)}
+      {@const inside = !!screen || wr >= SMALLEST}
+      {#each pp.poles as q, i (i)}
+        {#if q.line === 0}
+          {@const n = numberAt(s, pp.cover, q)}
+          {#if q.way > 2}<line class="wayline" x1={q.side === "left" ? X(it.x + pp.cover.x) : mid} y1={Y(it.y + q.y)} x2={q.side === "left" ? mid : X(it.x + pp.cover.x + pp.cover.w)} y2={Y(it.y + q.y)} />{/if}
+          {#if !(screen && ws < 5 * screen)}<text class="panename" x={inside ? X(it.x + n[0]) : X(it.x + q.x + (q.side === "left" ? -3 : q.w + 3))} y={Y(it.y + n[1])} font-size={ws} text-anchor={inside ? "middle" : q.side === "left" ? "end" : "start"} dominant-baseline="central">{q.way}</text>{/if}
+        {/if}
+        {#if s.poles === 3 && (screen ? ls >= 5 * screen : lr >= SMALLEST)}
+          {@const n = lineAt(pp.cover, q)}
+          <text class="panename" x={X(it.x + n[0])} y={Y(it.y + n[1])} font-size={ls} text-anchor="middle" dominant-baseline="central">L{q.line + 1}</text>
+        {/if}
+      {/each}
       <rect class="pole slot" {...at(pp.slot)} />
       {#each [...pp.neutral.map((b) => ["N", b] as const), ...pp.earth.map((b) => ["E", b] as const)] as [nm, b], i (i)}
         <rect class={nm === "N" ? "busbar" : "ebar"} {...at(b)} />
@@ -1016,7 +1032,7 @@
     stroke: #000;
     stroke-width: 0.08;
   }
-  /* A pan assembly's parts (v0.9 E153): each way's poles and its incomer's place dashed, its busbar and neutral grey. */
+  /* A pan assembly's parts (v0.9 E153): each way's poles and its incomer's place dashed, its busbar and neutral grey, the busbar's cover plain. */
   .pole {
     fill: none;
     stroke: #000;
@@ -1027,6 +1043,11 @@
     stroke-width: 0.1;
   }
   .wayline {
+    stroke: #000;
+    stroke-width: 0.1;
+  }
+  .cover {
+    fill: #fff;
     stroke: #000;
     stroke-width: 0.1;
   }

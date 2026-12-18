@@ -96,7 +96,9 @@ describe("E154: a model by what a part is", () => {
     expect(b.model!.filter((s) => s.t === "box" && s.c === TONE.brass).length).toBe(4);
     const down = (id: string) => v.blocks.find((x) => x.els?.includes(id))!.frame!.v;
     expect(down(ks.parts.panLights!.id)).toEqual([-1, 0, 0]);
-    expect(down(ks.parts.panPumpWay!.id)).toEqual([1, 0, 0]);
+    // Way 5 is on the left too since the ways are numbered as a board's are (v0.9 E185); way 2 is the right's.
+    expect(down(ks.parts.panPumpWay!.id)).toEqual([-1, 0, 0]);
+    expect(v.blocks.find((x) => x.name.startsWith("F36-54"))!.frame!.v).toEqual([1, 0, 0]);
   });
   test("a socket is the metal-clad one settled on, wherever it's fitted: its plate, its RCD, a switch and a face a gang", () => {
     const at = (w: number, h: number, mounting: "din" | "backplate") => {
@@ -133,7 +135,7 @@ describe("E154: a model by what a part is", () => {
 
 describe("R45: nothing on a model is anyone's", () => {
   test("what's written on them is a rating, a number or what a part is", () => {
-    const ok = /^(\d+(\.\d+)? ?(A|V|V DC|V AC|Hz)?|T|kWh|m³|X\d+|PSU|CPU|ADAP|DI|DO|UIO|AI|AO|X?\d*[A-Z]?\d+-\d+.*|\d+)$/;
+    const ok = /^(\d+(\.\d+)? ?(A|V|V DC|V AC|Hz)?|T|kWh|m³|X\d+|L[123]|PSU|CPU|ADAP|DI|DO|UIO|AI|AO|X?\d*[A-Z]?\d+-\d+.*|\d+)$/;
     const said = v.blocks.filter((b) => !b.door && b.kind !== "label").flatMap((b) => texts(b.model ?? []));
     expect(said.filter((s) => s && !ok.test(s))).toEqual([]);
   });
