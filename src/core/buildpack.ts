@@ -6,6 +6,7 @@
  * on the rails, a rail at a time. It ends when everything is mounted: nothing of the wiring. Read from the layouts,
  * changing none of them; measured in whole millimetres from each piece's own datum.
  */
+import { panName, panOf, panParts, panSeats, wayName } from "./pan";
 import { resolveFields } from "./fields";
 import { billOfMaterials, cutList, cutPieces, pieceNumbers } from "./schedules";
 import {
@@ -58,6 +59,8 @@ export interface PackItem {
   d?: number;
   /** A cut-out not set (v0.9 E6): marked at its centre (`x`, `y`) in place of a hole. */
   unset?: true;
+  /** Which edge its top is at, where it isn't the upper one (v0.9 E153): the left on an upright rail, the busbar's side on a pan assembly's way. */
+  top?: "left" | "right";
 }
 
 /** A line of a step's box: its number, its tag and name, its size or cut length, and a word where it butts up. */
@@ -523,9 +526,14 @@ export function marksOf(project: Project, piece: Piece): PackMark[] {
     // What's screwed down (a transformer, an earth bar): its two corner marks, set square between them and marked
     // through its own holes. A door isolator's body: its shaft's centre, carried across from its handle's cut-out.
     for (const it of items) {
-      const screwed = it.kind === "earthbar" || (it.kind === "device" && !doorDevicePart(project, it) && partMounting(project, piece.page, it) === "backplate");
+      const screwed = it.kind === "earthbar" || it.kind === "assembly" || (it.kind === "device" && !doorDevicePart(project, it) && partMounting(project, piece.page, it) === "backplate");
       if (!screwed) continue;
       const of = it.kind === "earthbar" ? "Earth bar" : gaItemName(project, it) || "a device";
+      // A pan assembly's four fixings are its device's (v0.9 E153): marked out as a rail's are, not through its holes.
+      if (it.kind === "assembly") {
+        for (const [fx, fy] of panParts(panOf(project, it), it.w, it.h).fixings) out.push({ kind: "pilot", ...xy(pt(it.x + fx, it.y + fy)), d: rules.pilot, of });
+        continue;
+      }
       out.push({ kind: "corner", corner: "tl", ...xy(pt(it.x, it.y)), of }, { kind: "corner", corner: "br", ...xy(pt(it.x + it.w, it.y + it.h)), of });
     }
     for (const it of items) {
@@ -648,7 +656,7 @@ export function fixingsCount(project: Project): { piece: string; what: string; c
   const out: { piece: string; what: string; count: number }[] = [];
   for (const pc of piecesOf(project)) {
     const marks = marksOf(project, pc).filter((m) => m.kind === "pilot" || m.kind === "stud");
-    if (marks.length) out.push({ piece: pc.name, what: pc.kind === "inside" ? "Stud positions, rail and trunking" : "Fixings, rail and trunking", count: marks.length });
+    if (marks.length) out.push({ piece: pc.name, what: pc.kind === "inside" ? "Stud positions, rail and trunking" : (pc.page.gaItems ?? []).some((it) => it.kind === "assembly" && pc.holds(it)) ? "Fixings, rail, trunking and pan assembly" : "Fixings, rail and trunking", count: marks.length });
   }
   // The plates' fixings (v0.9 E25): a push rivet a Ø3.1–3.2 hole, the usual; any other hole a fixing to suit it.
   const rivets = new Map<string, number>();
@@ -837,13 +845,16 @@ function pagesOf(project: Project): PackPage[] {
       return { runs: runsOf(pc, ms, {}), datum: "left" };
     };
     const alone = (it: GaItem) => !!opts.built?.(it) || !!opts.alone?.(it);
+    // Its top's edge, as the layout's arrow has it (v0.9 E153).
+    const sides = new Map(panSeats(project).map((s) => [s.it.id, s.seat.pole?.side] as const));
+    const topOf = (it: GaItem): Pick<PackItem, "top"> => (it.kind !== "device" ? {} : sides.get(it.id) === "left" ? { top: "right" } : it.upright ? { top: "left" } : {});
     // Along a rail (`inOrder`) each is clipped on beside the last, whatever its size (v0.9 E112).
     for (const s of stepsOf(things, key, opts.inOrder ? () => true : aligned, { ...opts, alone, near })) {
       const built = s.length === 1 ? opts.built?.(s[0]!) : undefined;
       const nos = new Map(built ? [] : s.map((it) => [it.id, numberOf?.(it) ?? ++n] as const));
       const items: PackItem[] = [
         ...all.filter((it) => fitted.has(it.id)).map((it): PackItem => ({ id: it.id, kind: it.kind, ...box(it), heavy: false })),
-        ...s.map((it): PackItem => ({ id: it.id, kind: it.kind, ...box(it), heavy: true, ...(built ? {} : { no: nos.get(it.id)! }) })),
+        ...s.map((it): PackItem => ({ id: it.id, kind: it.kind, ...box(it), heavy: true, ...topOf(it), ...(built ? {} : { no: nos.get(it.id)! }) })),
       ];
       if (built?.strip) {
         // A strip built up piece by piece (v0.9 E73): its pages as `stripSteps` breaks them.
@@ -877,7 +888,7 @@ function pagesOf(project: Project): PackPage[] {
   const wallsP = layouts.filter((p) => isWallView(p.ga!.view)).sort((a, b) => Number(isSideView(b.ga!.view)) - Number(isSideView(a.ga!.view)));
   const goesThrough = (page: Page) => (it: GaItem) => it.kind === "device" && throughPage(project, page, it);
   const screwedOf = (page: Page) =>
-    (page.gaItems ?? []).filter((it) => it.kind === "earthbar" || (it.kind === "device" && !doorDevicePart(project, it) && partMounting(project, page, it) === "backplate")).sort(byPlace);
+    (page.gaItems ?? []).filter((it) => it.kind === "earthbar" || it.kind === "assembly" || (it.kind === "device" && !doorDevicePart(project, it) && partMounting(project, page, it) === "backplate")).sort(byPlace);
   for (const page of [...platesP, ...wallsP])
     // What's screwed down near each other goes in one step (v0.9 E112), each with its corners from the datum (E111).
     fit("Screwed down", page, screwedOf(page), fittedSet(page), () => "screwed", (it, no) => ({ no, what: it.kind === "earthbar" ? `Earth bar ${it.hole ?? "M5"}, ${it.points ?? 10} ways` : nameOf(project, it), size: sizeOf(it) }), undefined, { runs: true });
@@ -913,6 +924,19 @@ function pagesOf(project: Project): PackPage[] {
     const all = page.gaItems ?? [];
     const rails = all.filter((it) => it.kind === "rail").sort(byPlace);
     const devices = all.filter((it) => it.kind === "device" && !doorDevicePart(project, it) && partMounting(project, page, it) !== "backplate" && !(wallsP.includes(page) && goesThrough(page)(it)));
+    // A pan assembly, screwed down already: its ways' parts and its incomer, in one step each (v0.9 E153).
+    for (const asm of all.filter((it) => it.kind === "assembly").sort(byPlace)) {
+      const on = panSeats(project).filter((s) => s.page.id === page.id && s.seat.asm.id === asm.id);
+      const at = new Map(on.map((s) => [s.it.id, s.seat] as const));
+      const onWays = on.filter((s) => s.seat.pole).map((s) => s.it).sort((a, b) => at.get(a.id)!.pole!.way - at.get(b.id)!.pole!.way || at.get(a.id)!.pole!.line - at.get(b.id)!.pole!.line);
+      const spec = panOf(project, asm);
+      const place = (it: GaItem) => {
+        const q = at.get(it.id)!;
+        return spec.poles === 1 ? `way ${q.pole!.way}` : wayName(spec, q.pole!.way, q.pole!.line, q.rows!);
+      };
+      fit(`On ${panName(asm)}: its incomer`, page, on.filter((s) => s.seat.slot).map((s) => s.it), fittedSet(page), () => "slot", (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it), note: "in the incomer's place" }));
+      fit(`On ${panName(asm)}: its ways`, page, onWays, fittedSet(page), () => "ways", (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it), note: place(it) }), undefined, { inOrder: true });
+    }
     for (const r of rails) {
       const onIt = (d: GaItem) => {
         const under = overRail(page, d) ?? (d.upright ? uprightRailUnder(page, d) : railUnder(page, d));

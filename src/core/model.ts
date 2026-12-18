@@ -104,8 +104,9 @@ export const FORMAT = "ferrule";
  * 100: v0.9.x4 step 16 (v0.9 E93, E96, E98, E142), an isolator's device's handle's own size and colours, *Door edge clearance*.
  * 101: v0.9.x4 step 18 (v0.9 E151, E158), a selector's and a switch disconnector's device's *Style*.
  * 102: v0.9.x4 step 19 (v0.9 E156), a push button's device's *Illuminated*, its lamp linked to it.
+ * 103: v0.9.x4 step 20 (v0.9 E153), a pan assembly on a layout (GaItem kind "assembly"), its device's `pan`, *Show pan ways*.
  */
-export const FORMAT_VERSION = 102;
+export const FORMAT_VERSION = 103;
 
 export type ParamValue = string | number | boolean;
 
@@ -396,7 +397,7 @@ export interface GaItem {
    * lettered). "frame": on a detail sheet, what's inside one detail, at the
    * frame's own scale (design-v0.3 §6).
    */
-  kind: "rail" | "trunking" | "device" | "label" | "dim" | "detail" | "frame" | "earthbar";
+  kind: "rail" | "trunking" | "device" | "label" | "dim" | "detail" | "frame" | "earthbar" | "assembly";
   x: number;
   y: number;
   w: number;
@@ -419,7 +420,10 @@ export interface GaItem {
   free?: true;
   /** A label for a device, instead of its tag; a label plate's engraving. */
   text?: string;
-  /** A door device with no schematic part (v0.4.x M5): its tag, printed on it and on the bill of materials. */
+  /**
+   * A door device with no schematic part (v0.4.x M5), or a pan assembly (v0.9 E153, its `device` what it's made of): its
+   * tag, printed on it and on the bill of materials.
+   */
   tag?: string;
   /** A terminal strip: its name. The strip keeps up with the schematic (refs and length follow it). */
   strip?: string;
@@ -1484,6 +1488,8 @@ export interface Project {
    * is the latest revision's issue when it was turned on. Unset: off.
    */
   numberingLock?: { at: string };
+  /** *Show pan ways* (v0.9 E153): a device on a pan assembly's way says which beside its tag on the sheets, *F3 · way 3*. */
+  showPanWays?: true;
   /** The highest label plate number given (v0.8 E1): the next plate is one more, so a deleted plate's tag isn't given out again. */
   plateTags?: number;
   /** The general checks heading the Inspection test sheet (v0.7 E35), one a row, edited under Project…. */

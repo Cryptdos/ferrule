@@ -50,6 +50,7 @@
     wire,
     linkFromSource,
     placeGaDevice,
+    addAssembly,
     dropGaDevice,
     closeUpGap,
     newPoles,
@@ -1210,6 +1211,20 @@
       }
       return;
     }
+    if (editor.tool === "ga-pan") {
+      // A pan assembly (v0.9 E153), centred where it's clicked.
+      if (!sheetTakes(editor.project, page, "assembly")) {
+        editor.flash("A pan assembly goes on the backplate");
+        return;
+      }
+      let id = "";
+      const ok = editor.apply((p) => (id = addAssembly(p, editor.pageId, [snapMm(mm[0], fine), snapMm(mm[1], fine)]).id));
+      if (ok) {
+        editor.selection = [id];
+        editor.tool = "select";
+      }
+      return;
+    }
     if (editor.tool === "ga-device") {
       // A device with no schematic part (v0.4.x M5).
       if (!sheetTakes(editor.project, page, "device")) {
@@ -1334,7 +1349,7 @@
     const items = on.gaItems ?? [];
     if (g.kind === "gadrag" && (g.delta[0] || g.delta[1])) {
       // A rail dragged takes what's on it (v0.8 E253); with Alt it goes alone.
-      const ids = altHeld ? g.ids : withRailKit(on, g.ids);
+      const ids = altHeld ? g.ids : withRailKit(on, g.ids, editor.project);
       const moved = items.filter((i) => ids.includes(i.id)).map((i) => {
         // A dimension's line moves across its axis; its points stay on what they measure.
         if (i.dim) return { ...i, dim: { ...i.dim, at: i.dim.at + (i.dim.axis === "h" ? g.delta[1] : g.delta[0]) } };
@@ -1795,7 +1810,7 @@
       if (editor.gaPlace) return "Placing";
       if (editor.tool === "ga-dim") return "A dimension";
       const it = pointer ? hitGa(pointer) : null;
-      return it ? ({ rail: "DIN rail", trunking: "Trunking", device: "A device", label: "A label plate", dim: "A dimension", detail: "A detail", frame: "A detail frame", earthbar: "An earth bar" } as const)[it.kind] : "";
+      return it ? ({ rail: "DIN rail", trunking: "Trunking", device: "A device", label: "A label plate", dim: "A dimension", detail: "A detail", frame: "A detail frame", earthbar: "An earth bar", assembly: "A pan assembly" } as const)[it.kind] : "";
     }
     if (g?.kind === "drag") return "Moving";
     if (g?.kind === "labelblock" || g?.kind === "ratingblock" || g?.kind === "endname" || g?.kind === "table") return "A label";
@@ -2171,6 +2186,8 @@
       const gap = one && onPg && !g.through ? rowGap(onPg, one) : null;
       const was = one ? { x: one.x, y: one.y } : null;
       const before = devicesAt(pid);
+      // What goes with a rail or a pan assembly dragged (v0.9 E153): moved, not pushed.
+      const went = onPg && !altHeld ? withRailKit(onPg, g.ids, editor.project) : g.ids;
       const ok = editor.apply((p) => {
         if (one && !g.through) {
           const to = moved?.get(one.id);
@@ -2183,7 +2200,7 @@
       });
       const now = one ? editor.project.pages.find((x) => x.id === pid)?.gaItems?.find((i) => i.id === one.id) : undefined;
       // What moved by itself is said (v0.8 E209): parts pushed along the rail, a rail held midway.
-      const pushed = ok ? pushedLine(pid, before, g.ids) : null;
+      const pushed = ok ? pushedLine(pid, before, went) : null;
       if (pushed) editor.flash(pushed);
       else if (ok && midNow && g.ids.length === 1) editor.flash(midwayLine(midNow.m.gap, midNow.m.pair));
       if (ok && gap && now && was && (Math.abs(now.x - was.x) > 0.6 || Math.abs(now.y - was.y) > 0.6)) offerCloseUp(pid, gap);
@@ -3130,8 +3147,8 @@
           {#if r}
             <!-- Over the layout (v0.8 E225), so a label plate doesn't hide the outlines of the devices on it. -->
             <rect class="sel through" x={r.x - 0.3} y={r.y - 0.3} width={r.w + 0.6} height={r.h + 0.6} />
-            <!-- No corner square on a door device: it's its device's size (v0.8 E189); nor on an earth bar (E254) or a terminal strip (v0.9 E123). -->
-            {#if editor.selection.length === 1 && it.kind !== "frame" && it.kind !== "dim" && it.kind !== "earthbar" && !doorDevicePart(editor.project, it) && !itemStrip(editor.project, it)}
+            <!-- No corner square on a door device: it's its device's size (v0.8 E189); nor on an earth bar (E254), a terminal strip (v0.9 E123) or any other part with a device (v0.9 E92). -->
+            {#if editor.selection.length === 1 && it.kind !== "frame" && it.kind !== "dim" && it.kind !== "earthbar" && !doorDevicePart(editor.project, it) && !partDeviceSize(editor.project, it) && !itemStrip(editor.project, it)}
               {@const at = handleAt(it, r)}
               <rect class="handle" x={at[0] - grip / 2} y={at[1] - grip / 2} width={grip} height={grip} />
               <!-- A rail's or trunking's second handle, at its start (v0.8 E379). -->

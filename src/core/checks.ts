@@ -8,6 +8,7 @@ import { distributionChecks, supplyChecks, supplyJoins, switchedLineChecks } fro
 import { drivenText, earthBarDiffers, partDiffers } from "./drives";
 import { levelKinds, levelName, pieceWhat, stripFindings, stripNames, stripPieces, terminalSuits } from "./strips";
 import { jumperFault, jumperName, terminalConductors } from "./jumpers";
+import { panName, panOf, panSeats, panWays, pansOf } from "./pan";
 import { gaWords, layoutRules, nearTrunking, inClearance, leverFouls, handleFouls, nearDoorEdge, depthClashes, throughPage, placedAs, SUITS, bareTerminalSize, deviceById, gaItemDevice, railUnder, uprightRailUnder, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, isWallView, gaSize, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
 import { PLATE_HOLE_MM, fitPlateText, plateFitNote, plateFixing, plateHoles, plateLineSizes, plateRoom, plateTextBox, symbolBox } from "./plates";
 import { textWidth } from "./textwidth";
@@ -511,7 +512,7 @@ function checkAll(project: Project): Finding[] {
         const door = page.ga.view === "door-front";
         const leaves = door && !page.ga.doors?.length ? sheetLeaves(project, page) : [];
         const e = 0.5;
-        const name = { rail: "a DIN rail", trunking: "trunking", device: "a device", label: "a label plate", earthbar: "an earth bar" } as Record<string, string>;
+        const name = { rail: "a DIN rail", trunking: "trunking", device: "a device", label: "a label plate", earthbar: "an earth bar", assembly: "a pan assembly" } as Record<string, string>;
         for (const it of page.gaItems ?? []) {
           const what = name[it.kind];
           if (!what) continue;
@@ -1072,7 +1073,7 @@ export function deviceDiffersChecks(project: Project): Finding[] {
  * device picked for it with fewer ways is too small.
  */
 export function blockWaysChecks(project: Project): Finding[] {
-  const out: Finding[] = [];
+  const out: Finding[] = panChecks(project);
   for (const page of project.pages) {
     if (page.ga) continue;
     for (const el of page.elements) {
@@ -1088,6 +1089,27 @@ export function blockWaysChecks(project: Project): Finding[] {
           ids: [el.id],
         });
     }
+  }
+  return out;
+}
+
+/**
+ * A pan assembly (v0.9 E153): a way in use whose hole its neutral or its earth bars don't reach to; parts on its ways with
+ * nothing in its incomer's place.
+ */
+export function panChecks(project: Project): Finding[] {
+  const out: Finding[] = [];
+  const seats = panSeats(project);
+  const ways = panWays(project);
+  for (const { it, page } of pansOf(project)) {
+    const s = panOf(project, it);
+    const name = panName(it);
+    for (const [n, holes, what] of [[s.nBars, s.nHoles, "neutral"], [s.eBars, s.eHoles, "earth"]] as const) {
+      const past = n ? [...ways].filter(([, w]) => w.asm.id === it.id && w.hole > n * holes).sort((a, b) => a[1].hole - b[1].hole) : [];
+      if (past.length) out.push({ level: "warning", message: `${sheetName(page)}: ${name}'s ${what} bar${n === 1 ? " has" : "s have"} ${n * holes} holes, and ${past[0]![1].name}'s is ${past[0]![1].hole}${past.length > 1 ? ` (and ${past.length - 1} more past the end)` : ""}`, pageId: page.id, ids: [it.id] });
+    }
+    const on = seats.filter((x) => x.seat.asm.id === it.id);
+    if (on.some((x) => x.seat.pole) && !on.some((x) => x.seat.slot)) out.push({ level: "warning", message: `${sheetName(page)}: ${name} has parts on its ways and nothing in its incomer's place`, pageId: page.id, ids: [it.id] });
   }
   return out;
 }
@@ -1353,11 +1375,14 @@ function doorLegendChecks(project: Project): Finding[] {
   return out;
 }
 
+/** How many earths an item on a layout takes: an earth bar's ways, a pan assembly's holes in its own (v0.9 E153); else none. */
+const earthWays = (project: Project, it: GaItem): number => (it.kind === "earthbar" ? earthBarSize(it).points : it.kind === "assembly" ? panOf(project, it).eBars * panOf(project, it).eHoles : 0);
+
 function earthBarChecks(project: Project): Finding[] {
   const n = earthConnections(project);
   if (!n) return [];
   const plate = project.pages.find((pg) => pg.ga?.view === "backplate");
-  const bars = project.pages.flatMap((pg) => (pg.gaItems ?? []).filter((it) => it.kind === "earthbar"));
+  const bars = project.pages.flatMap((pg) => (pg.gaItems ?? []).filter((it) => earthWays(project, it) > 0));
   const many = `${n} earth connection${n === 1 ? "" : "s"}`;
   // Always said once one's drawn (v0.8 E230): the count, against the bars' points; a warning where they're short.
   if (!plate && !bars.length) {
@@ -1365,10 +1390,10 @@ function earthBarChecks(project: Project): Finding[] {
     return [{ level: "info", message: `${many} on the drawing; no backplate laid out yet for its earth bars`, ...(first ? { pageId: first.id } : {}), ids: [] }];
   }
   if (!bars.length) return [{ level: "warning", message: `${sheetName(plate!)}: ${many} and no earth bar on the layout`, pageId: plate!.id, ids: [] }];
-  const on = project.pages.find((pg) => (pg.gaItems ?? []).some((it) => it.kind === "earthbar"))!;
+  const on = project.pages.find((pg) => pg.gaItems?.includes(bars.find((b) => b.kind === "earthbar") ?? bars[0]!))!;
   const ids = bars.filter((b) => on.gaItems?.includes(b)).map((b) => b.id);
   const line = earthPointsLine(project)!;
-  const points = bars.reduce((a, it) => a + earthBarSize(it).points, 0);
+  const points = bars.reduce((a, it) => a + earthWays(project, it), 0);
   if (points >= n) return [{ level: "info", message: `${sheetName(on)}: ${line}`, pageId: on.id, ids }];
   return [{ level: "warning", message: `${sheetName(on)}: ${line}: ${n - points} short`, pageId: on.id, ids }];
 }
@@ -1380,7 +1405,7 @@ function earthBarChecks(project: Project): Finding[] {
 export function earthPointsLine(project: Project): string | null {
   const n = earthConnections(project);
   if (!n) return null;
-  const points = project.pages.flatMap((pg) => (pg.gaItems ?? []).filter((it) => it.kind === "earthbar")).reduce((a, it) => a + earthBarSize(it).points, 0);
+  const points = project.pages.flatMap((pg) => pg.gaItems ?? []).reduce((a, it) => a + earthWays(project, it), 0);
   return `${n} earth connection${n === 1 ? "" : "s"} on the drawing; the layout's bars have ${points} way${points === 1 ? "" : "s"}`;
 }
 

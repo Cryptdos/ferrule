@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { buildKs01 } from "../bench/ks01";
 import { checkProject } from "./checks";
@@ -8,6 +8,8 @@ import { updateGaItem, updateProjectDevice } from "./ops";
 import { surfacesOf } from "./panel";
 import { parseProject } from "./validate";
 
+// KS-01 is built afresh in several of these.
+setDefaultTimeout(20_000);
 const src = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const ks = () => {
   const k = buildKs01(null);

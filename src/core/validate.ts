@@ -197,6 +197,7 @@ export function parseProject(input: unknown): Project {
     // A column each (v0.3 §2): terminals 1 unit apart in files move apart, keeping their order.
     spreadBlock(pg);
   }
+  if (input.showPanWays === true) project.showPanWays = true;
   // The panel's rules of thumb (v0.9 E9).
   if (isObj(input.layoutRules)) {
     const r = input.layoutRules;
@@ -824,7 +825,7 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
   }
   const gaItems = arr(pg.gaItems)
     .filter(isObj)
-    .filter((it) => typeof it.id === "string" && ["rail", "trunking", "device", "label", "dim", "detail", "frame", "earthbar"].includes(String(it.kind)))
+    .filter((it) => typeof it.id === "string" && ["rail", "trunking", "device", "label", "dim", "detail", "frame", "earthbar", "assembly"].includes(String(it.kind)))
     .map((it): GaItem => ({
       id: it.id as string,
       kind: it.kind as GaItem["kind"],
@@ -872,7 +873,7 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
       // An earth bar (v0.8 E149): its thickness, points and their size; and its device.
       ...(it.kind === "earthbar" && typeof it.points === "number" && Number.isInteger(it.points) && it.points >= EARTH_BAR_WAYS[0] && it.points <= EARTH_BAR_WAYS[1] ? { points: it.points } : {}),
       ...(it.kind === "earthbar" && typeof it.hole === "string" && (EARTH_BAR_THREADS as readonly string[]).includes(it.hole) ? { hole: it.hole } : {}),
-      ...(it.kind === "earthbar" && typeof it.device === "string" && it.device ? { device: it.device } : {}),
+      ...((it.kind === "earthbar" || it.kind === "assembly") && typeof it.device === "string" && it.device ? { device: it.device } : {}),
     }))
     .filter((it) => it.kind !== "dim" || it.dim!.points.length >= 2);
   // An earth bar's length comes from its points (v0.8 E229), whatever the file says.

@@ -292,7 +292,7 @@
   function targetOf(key: string): string | undefined {
     const [kind, ...rest] = key.split(":");
     const id = rest.join(":");
-    if (kind === "el" || kind === "ebar") return id;
+    if (kind === "el" || kind === "ebar" || kind === "asm") return id;
     if (kind === "plant") return viewsOf(editor.project, id)[0]?.el.id;
     if (kind === "strip") return editor.project.pages.flatMap((pg) => pg.elements).find((e) => e.symbol === "terminal" && String(e.params.strip ?? "X1") === id)?.id;
     return undefined;

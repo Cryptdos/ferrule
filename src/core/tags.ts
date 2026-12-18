@@ -9,6 +9,7 @@ import { drawnFromDevice, withDevice } from "./drives";
 import { coilType, contactPole, isBar, madeCode, selectorPositions, parsePlantPins, ratedByDevice, ratingDevice, requireSymbol, type GeometryText } from "./symbols";
 import { deviceRatingText, transformerRatingText } from "./devices";
 import { colourText } from "./wirecolours";
+import { panWays } from "./pan";
 import { contactMade, isSwitch, isTimed, linkPlace, locate, masterOf, xrefText } from "./xref";
 import { resolveFields } from "./fields";
 import { billOfMaterials, cutList, pieceNumbers } from "./schedules";
@@ -74,7 +75,9 @@ export function elementTexts(el: Element, project: Project): GeometryText {
 function elementTextsOf(el: Element, project: Project): GeometryText {
   const m = masterOf(project, el);
   const masterTag = m ? displayTag(m.el, project) : "";
-  const t: GeometryText = { tag: partTag(el, project), xref: xrefText(project, el, masterTag), label: resolveFields(el.label, project, { el: el.id }) };
+  // Which way of a pan assembly it's on, with *Show pan ways* (v0.9 E153): *F3 · 1L1*.
+  const way = project.showPanWays ? panWays(project).get(el.id)?.name : undefined;
+  const t: GeometryText = { tag: partTag(el, project) + (way ? ` · ${way}` : ""), xref: xrefText(project, el, masterTag), label: resolveFields(el.label, project, { el: el.id }) };
   // A contact apart from its selector prints the positions it's made in beside it (v0.8 E363): *I*, *0 + II*.
   if (m?.el.symbol === "selector" && el.symbol === "contact") t.code = madeCode(selectorPositions(m.el), contactMade(project, el));
   // A contactor's main contacts print their coil's label where their own is empty, and follow it (v0.8 E362).

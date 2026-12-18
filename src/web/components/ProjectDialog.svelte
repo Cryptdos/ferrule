@@ -1,7 +1,7 @@
 <script lang="ts">
   import FieldInput from "./FieldInput.svelte";
   import { setNumberingLock } from "../../core/locks";
-  import { addAsset, addRevision, deleteRevision, setLogo, updateProjectInfo, updateRevision } from "../../core/ops";
+  import { addAsset, addRevision, deleteRevision, setLogo, setShowPanWays, updateProjectInfo, updateRevision } from "../../core/ops";
   import { readImage } from "../images";
   import { BACKUP_LIMITS, REVISION_STATUSES, dateText, type Revision } from "../../core/model";
   import { parseBackups } from "../../core/validate";
@@ -185,6 +185,15 @@
       {:else}
         <span class="hint">Off: Renumber numbers everything not locked by hand. Turn it on when the numbers are final.</span>
       {/if}
+    </div>
+    <!-- The sheets' drawing (v0.9 E153): off to start, so the schematic stays uncluttered. -->
+    <h3>On the sheets</h3>
+    <div class="row">
+      <label class="inline" title="A device on a pan assembly's way says which way beside its tag: F3 · way 3">
+        <input type="checkbox" checked={!!editor.project.showPanWays} onchange={(e) => editor.apply((p) => setShowPanWays(p, e.currentTarget.checked))} />
+        Show pan ways
+      </label>
+      <span class="hint">A breaker on a pan assembly's way reads <em>F3 · way 3</em>.</span>
     </div>
     <h3>Revisions</h3>
     <table>

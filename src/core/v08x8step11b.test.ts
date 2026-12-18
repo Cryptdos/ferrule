@@ -129,8 +129,8 @@ describe("E193: Place detail… holds what the detail's and the frame's Properti
     const { allDetails, frameOf } = await import("./ga");
     const { checkProject } = await import("./checks");
     const ds = allDetails(ks.project);
-    // H since v0.9 E85: the label plates, on the panel's door.
-    expect(ds.map((d) => d.it.letter).sort()).toEqual(["A", "B", "C", "D", "E", "F", "G", "H"]);
+    // H since v0.9 E85: the label plates, on the panel's door; I since v0.9 E153: the board, on backplate C1.
+    expect(ds.map((d) => d.it.letter).sort()).toEqual(["A", "B", "C", "D", "E", "F", "G", "H", "I"]);
     expect(ds.filter((d) => !frameOf(ks.project, d.it.id)).map((d) => d.it.letter)).toEqual(["E"]);
     expect(checkProject(ks.project).some((f) => /detail E isn't shown/.test(f.message))).toBe(true);
   });

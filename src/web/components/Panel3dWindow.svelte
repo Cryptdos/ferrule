@@ -19,7 +19,7 @@
   let host: HTMLDivElement | undefined = $state();
   let failed = $state("");
 
-  const COLOURS: Record<BlockKind, number> = { device: 0x9db4cc, rail: 0xc9ccd1, trunking: 0x8a8f96, earthbar: 0xc8814a, label: 0xf2f2ee, handle: 0x2b2d31, shaft: 0x55585e };
+  const COLOURS: Record<BlockKind, number> = { device: 0x9db4cc, rail: 0xc9ccd1, trunking: 0x8a8f96, earthbar: 0xc8814a, assembly: 0xd9dbd6, label: 0xf2f2ee, handle: 0x2b2d31, shaft: 0x55585e };
   /** The door's swing open, degrees. */
   const OPEN = 100;
 

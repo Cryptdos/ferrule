@@ -67,6 +67,7 @@
   import { fitPlateText, plateRoom, legendPlateBox, plateColours, plateHoles, plateLineSizes, plateLinesLayout, plateTextBox, symbolBox, symbolPaths } from "../../core/plates";
   import { resolveFields } from "../../core/fields";
   import { lampIn } from "../../core/xref";
+  import { panName, panOf, panParts, panSeats } from "../../core/pan";
   import { lampGlow } from "../lamps";
   import { deviceById, doorCutout, gaWords, lampColourOf, railNumber } from "../../core/ga";
   import GaLayer from "./GaLayer.svelte";
@@ -197,6 +198,8 @@
     }
     return displayTag(els[0]!, project);
   }
+  /** What's on a pan assembly, by its item (v0.9 E153). */
+  const seats = $derived(new Map(panSeats(project).map((s) => [s.it.id, s.seat] as const)));
   /** A terminal's number on its strip, as it's marked: without its strip's name, which the strip itself has. */
   const terminalWord = (t: Element) => displayTag(t, project).replace(/^.*[:.]/, "");
   /** The schematic part a door device is drawn from, if it's one. */
@@ -445,6 +448,34 @@
         {@const sy = along ? sw : sl}
         <rect class="ebarfix" x={x + u(q[0]) - sx / 2} y={y + u(q[1]) - sy / 2} width={sx} height={sy} rx={sw / 2} ry={sw / 2} />
       {/each}
+    {:else if it.kind === "assembly"}
+      <!-- A pan assembly (v0.9 E153), one piece: its outline and its fixings, the busbar between its two rails, each way's
+           poles and its number, its incomer's place, and its neutral and earth bars. What's on it is drawn over it. -->
+      {@const s = panOf(project, it)}
+      {@const pp = panParts(s, it.w, it.h)}
+      {@const at = (b: { x: number; y: number; w: number; h: number }) => ({ x: X(it.x + b.x), y: Y(it.y + b.y), width: u(b.w), height: u(b.h) })}
+      <rect class="device" {x} {y} width={w} height={h} />
+      {#each pp.fixings as q, i (i)}<circle class="ebarhole" cx={X(it.x + q[0])} cy={Y(it.y + q[1])} r={Math.max(0.12, u(3))} />{/each}
+      {#each pp.rails as r, i (i)}<rect class="rail" {...at(r)} />{/each}
+      {#each pp.poles as q, i (i)}
+        <rect class="pole" {...at(q)} />
+        {@const ls = Math.min(SMALLEST, u(q.h) * 0.8)}
+        {#if s.poles === 3 && !(screen && ls < 5 * screen)}<text class="panename" x={X(it.x + q.x + (q.side === "left" ? 4 : q.w - 4))} y={Y(it.y + q.y + q.h / 2)} font-size={ls} text-anchor={q.side === "left" ? "start" : "end"} dominant-baseline="central">L{q.line + 1}</text>{/if}
+        {#if q.line === 0}
+          {@const wh = u(s.poles * s.pitch)}
+          {@const ws = markIn(wh * 0.6)}
+          <line class="wayline" x1={X(it.x + q.x)} y1={Y(it.y + q.y)} x2={X(it.x + q.x + q.w)} y2={Y(it.y + q.y)} />
+          <text class="panename" x={X(it.x + q.x + (q.side === "left" ? -3 : q.w + 3))} y={Y(it.y + q.y) + wh / 2} font-size={ws} text-anchor={q.side === "left" ? "end" : "start"} dominant-baseline="central">{q.way}</text>
+        {/if}
+      {/each}
+      <rect class="busbar" {...at(pp.bus)} />
+      <rect class="pole slot" {...at(pp.slot)} />
+      {#each [...pp.neutral.map((b) => ["N", b] as const), ...pp.earth.map((b) => ["E", b] as const)] as [nm, b], i (i)}
+        <rect class={nm === "N" ? "busbar" : "ebar"} {...at(b)} />
+        {@const bs = markIn(u(b.w) * 0.8)}
+        <text class="tag halo" x={X(it.x + b.x + b.w / 2)} y={Y(it.y + b.y + b.h / 2)} font-size={Math.min(bs, u(b.w))} text-anchor="middle" dominant-baseline="central">{nm}</text>
+      {/each}
+      <text class="tag halo" x={x + w / 2} y={y + h - SMALLEST * 0.6} font-size={markIn(w * 0.1)} text-anchor="middle">{panName(it)}</text>
     {:else if it.kind === "trunking"}
       <rect class="trunking" {x} {y} width={w} height={h} />
       <rect class="trunking-in" x={x + Math.min(w, h) * 0.15} y={y + Math.min(w, h) * 0.15} width={Math.max(0, w - Math.min(w, h) * 0.3)} height={Math.max(0, h - Math.min(w, h) * 0.3)} />
@@ -713,7 +744,9 @@
       {:else}
         {@const n = it.refs?.length ?? 0}
         <!-- Turned onto an upright rail (v0.8 E378), its name reads up the rail. -->
-        {@const fit = it.upright ? fitUp(text, w, h) : fitLabel(text, w, h)}
+        <!-- On a pan assembly's way (v0.9 E153) it reads across, as its devices' fronts do. -->
+        {@const seat = seats.get(it.id)}
+        {@const fit = it.upright && !seat?.pole ? fitUp(text, w, h) : fitLabel(text, w, h)}
         {@const sp = itemStrip(project, it) ? stripPartPieces(project, it.refs ?? []) : null}
         <rect class="device" {x} {y} width={w} height={h} />
         {#if live}
@@ -749,7 +782,10 @@
         <!-- The way up it's fitted (v0.8 E378): a small arrow at its top edge, at its left where it's turned onto an
              upright rail. On screen and in the build pack; not on a layout's own print. -->
         {@const ah = Math.min(SMALLEST * 0.9, w * 0.3, h * 0.3)}
-        {#if it.upright}
+        {#if seat?.pole?.side === "left"}
+          <!-- Left of the busbar, its top is towards it: at its right. -->
+          <polygon class="uparrow" points="{x + w - ah * 0.2},{y + h / 2} {x + w - ah},{y + h / 2 - ah * 0.5} {x + w - ah},{y + h / 2 + ah * 0.5}" />
+        {:else if it.upright}
           <polygon class="uparrow" points="{x + ah * 0.2},{y + h / 2} {x + ah},{y + h / 2 - ah * 0.5} {x + ah},{y + h / 2 + ah * 0.5}" />
         {:else}
           <polygon class="uparrow" points="{x + w / 2},{y + ah * 0.2} {x + w / 2 - ah * 0.5},{y + ah} {x + w / 2 + ah * 0.5},{y + ah}" />
@@ -979,6 +1015,25 @@
     fill: none;
     stroke: #000;
     stroke-width: 0.08;
+  }
+  /* A pan assembly's parts (v0.9 E153): each way's poles and its incomer's place dashed, its busbar and neutral grey. */
+  .pole {
+    fill: none;
+    stroke: #000;
+    stroke-width: 0.05;
+    stroke-dasharray: 0.5 0.35;
+  }
+  .pole.slot {
+    stroke-width: 0.1;
+  }
+  .wayline {
+    stroke: #000;
+    stroke-width: 0.1;
+  }
+  .busbar {
+    fill: #c9ccd1;
+    stroke: #000;
+    stroke-width: 0.1;
   }
   .trunking {
     fill: #f7f7f7;

@@ -14,6 +14,7 @@ import { drivenFields, hasFront, styleOf, isConnection, isSerial, parseChannelCa
 import { resolveFields } from "./fields";
 import { textWidth } from "./textwidth";
 import { displayTag } from "./tags";
+import { PAN_START, panById, panFitOf, panName, panOf, panSeat, panSize, pansOf, parsePan, seatOf, type PanSeat } from "./pan";
 import { AREA_UNITS, textUnits, type Rotation, type Vec, clampToArea, rotate, snapVec } from "./geometry";
 import { refreshConductors, supplyOf } from "./conductors";
 import {
@@ -3081,7 +3082,7 @@ export function addGaItem(project: Project, pageId: string, item: Omit<GaItem, "
 function addGaItemAs(project: Project, pageId: string, item: Omit<GaItem, "id">): GaItem {
   const page = gaPage(project, pageId);
   if (!sheetTakes(project, page, item.kind)) {
-    const what = { rail: "A DIN rail", trunking: "Trunking", device: "A device", label: "A label plate", dim: "A dimension", detail: "A detail", frame: "A detail frame", earthbar: "An earth bar" }[item.kind];
+    const what = { rail: "A DIN rail", trunking: "Trunking", device: "A device", label: "A label plate", dim: "A dimension", detail: "A detail", frame: "A detail frame", earthbar: "An earth bar", assembly: "A pan assembly" }[item.kind];
     const owner = doorOwner(project, page);
     throw new OpError(
       owner && owner !== page && page.ga.view === "door-front"
@@ -3427,6 +3428,42 @@ export function addEarthBar(project: Project, pageId: string, at: Vec): GaItem {
 }
 
 /**
+ * A pan assembly on a backplate (v0.9 E153), centred where it's put: of the device given, else the project's first pan
+ * assembly, else one made to start (eight three-pole ways, a 4 pole switch, two bars of twelve each). Tagged PAN1 on.
+ */
+export function addAssembly(project: Project, pageId: string, at: Vec, deviceId?: string): GaItem {
+  let dev = deviceId ? deviceById(project, deviceId) : devicesOf(project).find((d) => d.kind === "assembly");
+  if (deviceId && dev?.kind !== "assembly") throw new OpError("That isn't a pan assembly");
+  dev ??= addProjectDevice(project, { name: "Pan assembly, 8 way TP", maker: "", part: "", kind: "assembly", ...panSize(PAN_START), pan: { ...PAN_START }, mounting: ["backplate"] });
+  const tags = new Set(pansOf(project).map((p) => p.it.tag));
+  let n = 1;
+  while (tags.has(`PAN${n}`)) n++;
+  return addGaItem(project, pageId, { kind: "assembly", x: Math.round(at[0] - dev.w / 2), y: Math.round(at[1] - dev.h / 2), w: dev.w, h: dev.h, device: dev.id, tag: `PAN${n}` });
+}
+
+/** *Show pan ways* (v0.9 E153): each way's part says which beside its tag. */
+export function setShowPanWays(project: Project, on: boolean): void {
+  if (on) project.showPanWays = true;
+  else delete project.showPanWays;
+}
+
+/**
+ * A part put down on a pan assembly (v0.9 E153): its seat, or null away from one or for a part it doesn't take. Refused
+ * where something's there already.
+ */
+function panPlace(project: Project, page: Page, item: Omit<GaItem, "id">, level: { x: number; y: number; w: number; h: number }, ignore?: string): PanSeat | null {
+  if (item.kind !== "device" || item.part || !item.refs?.length || !page.gaItems?.some((x) => x.kind === "assembly")) return null;
+  const els = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
+  const seat = panSeat(project, page, level, panFitOf(item.refs.map((r) => els.get(r))));
+  if (!seat) return null;
+  if (seat.pole && seat.rows! > panOf(project, seat.asm).poles) throw new OpError(`That's too wide for one way of ${panName(seat.asm)}`);
+  const e = 0.5;
+  const there = page.gaItems.find((o) => o.kind === "device" && o.id !== ignore && o.x < seat.at.x + seat.at.w - e && seat.at.x < o.x + o.w - e && o.y < seat.at.y + seat.at.h - e && seat.at.y < o.y + o.h - e);
+  if (there) throw new OpError(`${panName(seat.asm)}'s ${seat.slot ? "incomer's place" : `way ${seat.pole!.way}`} has ${gaItemName(project, there)} there`);
+  return seat;
+}
+
+/**
  * Nothing is put down on trunking, nor trunking on it (v0.8 E287): `fn` (a layout edit) is refused whole where it leaves
  * a device or an earth bar newly on a run of trunking on that sheet, so it goes back where it was, with a plain message.
  * One there already (from a file) isn't moved by this, and isn't refused for staying. Nothing is pushed aside (R31).
@@ -3456,7 +3493,7 @@ export function moveGaItems(project: Project, pageId: string, ids0: string[], d:
 function moveGaItemsAs(project: Project, pageId: string, ids0: string[], d: Vec, opts: { alone?: boolean } = {}): void {
   const page = gaPage(project, pageId);
   // A rail carries its kit with it (v0.8 E253), unless moved alone (Alt and a drag).
-  const ids = opts.alone ? ids0 : withRailKit(page, ids0);
+  const ids = opts.alone ? ids0 : withRailKit(page, ids0, project);
   // A tied body or handle moved: the other follows, through the door (v0.8 E115).
   partnerFollows(project, page, page.gaItems.filter((it) => ids.includes(it.id) && !it.dim), [Math.round(d[0] * 100) / 100, Math.round(d[1] * 100) / 100]);
   for (const it of page.gaItems) {
@@ -3481,7 +3518,7 @@ export function rotateGaItems(project: Project, pageId: string, ids: string[]): 
 function rotateGaItemsAs(project: Project, pageId: string, ids: string[]): void {
   for (const it of gaPage(project, pageId).gaItems) {
     // A detail's box isn't turned (v0.8 E187: only a frame's showing of it turns).
-    if (!ids.includes(it.id) || it.dim || it.kind === "detail" || doorDevicePart(project, it)) continue;
+    if (!ids.includes(it.id) || it.dim || it.kind === "detail" || it.kind === "assembly" || doorDevicePart(project, it) || seatOf(project, gaPage(project, pageId), it)) continue;
     // A frame turns its showing of its detail a quarter turn, or back (v0.8 E187); the detail itself doesn't turn.
     if (it.kind === "frame") {
       if (it.turned) delete it.turned;
@@ -3545,7 +3582,9 @@ export function placeGaDevice(project: Project, pageId: string, item: Omit<GaIte
   const page = gaPage(project, pageId);
   // Screwed to the backplate, it goes where it's put; on an upright rail, turned (v0.8 E378).
   // Ticked for the backplate and not a DIN rail (v0.9 E3): where it's put.
-  const at = placeOnRail(page, item, { free: opts.free, backplate: screwedOnly(gaItemDevice(project, { ...item, id: "" } as GaItem)?.mounting) });
+  // On a pan assembly's way or in its slot (v0.9 E153), where it takes it.
+  const seat = panPlace(project, page, item, item);
+  const at = seat ? { ...seat.at, turned: !seat.slot, pushes: [] } : placeOnRail(page, item, { free: opts.free, backplate: screwedOnly(gaItemDevice(project, { ...item, id: "" } as GaItem)?.mounting) });
   if ("error" in at) throw new OpError(at.error);
   for (const p of at.pushes) moveGaItems(project, pageId, [p.id], [p.dx, p.dy]);
   const it = addGaItem(project, pageId, { ...item, x: at.x, y: at.y, w: at.w, h: at.h });
@@ -3560,7 +3599,8 @@ export function dropGaDevice(project: Project, pageId: string, id: string, to: {
   if (!it) throw new OpError(`No GA item "${id}"`);
   // As it stands on a level rail, its width along it; turned onto an upright rail or back (v0.8 E378).
   const level = it.upright ? { x: to.x + it.w / 2 - it.h / 2, y: to.y + it.h / 2 - it.w / 2, w: it.h, h: it.w } : { x: to.x, y: to.y, w: it.w, h: it.h };
-  const at = it.kind === "device" ? placeOnRail(page, level, { free: opts.free, typed: opts.typed, ignore: [id], backplate: screwedOnly(gaItemDevice(project, it)?.mounting) }) : null;
+  const seat = panPlace(project, page, it, level, id);
+  const at = seat ? { ...seat.at, turned: !seat.slot, pushes: [] } : it.kind === "device" ? placeOnRail(page, level, { free: opts.free, typed: opts.typed, ignore: [id], backplate: screwedOnly(gaItemDevice(project, it)?.mounting) }) : null;
   if (at && "error" in at) throw new OpError(at.error);
   const go = at ?? { x: to.x, y: to.y, w: it.w, h: it.h, turned: !!it.upright, pushes: [] };
   for (const p of go.pushes) moveGaItems(project, pageId, [p.id], [p.dx, p.dy]);
@@ -3597,7 +3637,7 @@ export function closeUpGap(project: Project, pageId: string, gap: { rail: string
 export function nudgeGaItems(project: Project, pageId: string, ids: string[], d: Vec): number {
   const page = gaPage(project, pageId);
   // A rail nudged takes its kit (v0.8 E253): what's on a rail that moves with it isn't held to it.
-  const all = withRailKit(page, ids);
+  const all = withRailKit(page, ids, project);
   for (const it of page.gaItems) if (it.kind === "detail" && it.around && all.includes(it.id) && !all.includes(it.around)) delete it.around;
   const moving = page.gaItems.filter((i) => all.includes(i.id) && !i.dim);
   const railed = moving.filter((i) => {
@@ -3949,6 +3989,17 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
     if (n !== undefined) dev[k] = n;
     else delete dev[k];
   }
+  // What a pan assembly is made of (v0.9 E153): its size follows its parts until it's typed, as it did.
+  if ("kind" in patch || "pan" in patch) {
+    if (dev.kind === "assembly") {
+      const was = dev.pan;
+      const next = parsePan({ ...(was ?? PAN_START), ...(patch.pan ?? {}) });
+      const start = panSize(was ?? next);
+      const own = !!was && (dev.w !== start.w || dev.h !== start.h);
+      dev.pan = next;
+      if (!own && patch.w === undefined && patch.h === undefined) Object.assign(dev, { w: panSize(next).w, h: panSize(next).h }, dev.d ? {} : { d: panSize(next).d });
+    } else delete dev.pan;
+  }
   // A push button with a lamp in it (v0.9 E156): unticked, what's its lamp's goes.
   if ("illuminated" in patch) {
     if (patch.illuminated && dev.kind === "pushbutton") dev.illuminated = true;
@@ -4285,6 +4336,11 @@ export function setDevices(project: Project, keys: string[], deviceId: string | 
       if (deviceId) el.device = deviceId;
       else delete el.device;
       touched.add(id);
+    } else if (kind === "asm") {
+      // A pan assembly on the layout (v0.9 E153): its size is its device's.
+      const it = panById(project, id)!;
+      if (deviceId) it.device = deviceId;
+      else delete it.device;
     } else if (kind === "ebar") {
       // An earth bar on the layout (v0.8 E149).
       const it = earthBarById(project, id)!;
@@ -4345,6 +4401,7 @@ export function deviceKeySuits(project: Project, key: string): string[] | null {
     return it ? [it.module ? "module" : it.equipment ? "netEquipment" : "plant"] : null;
   }
   if (kind === "ebar") return earthBarById(project, id) ? ["earthBar"] : null;
+  if (kind === "asm") return panById(project, id) ? ["assembly"] : null;
   return null;
 }
 
@@ -4360,6 +4417,7 @@ export function deviceKeyName(project: Project, key: string): string {
   const id = rest.join(":");
   if (kind === "strip") return `strip ${id}`;
   if (kind === "ebar") return "an earth bar";
+  if (kind === "asm") return panName(panById(project, id));
   if (kind === "plant") {
     const it = project.plant.find((x) => x.id === id);
     return it ? plantLabel(it) : "that plant";
