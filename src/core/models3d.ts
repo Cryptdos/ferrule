@@ -87,7 +87,7 @@ export function buttonModel(f: DoorFit, code: string, lit: boolean): Solid[] {
     ...facePlate(f),
     ring(cx, cy, r * 0.8, r, 0, p * 0.5, TONE.bezel, { m: "metal", e: p * 0.12 }),
     ring(cx, cy, r * 0.69, r * 0.8, 0, p * 0.72, TONE.black, { m: "gloss" }),
-    group("press", [cx, cy], [lit ? turned(cx, cy, cap, off, { m: "lens", glow: "lamp", on }) : turned(cx, cy, cap, CAP[code] ?? CAP.Bk!, { m: "gloss" })]),
+    group("press", [cx, cy], [lit ? turned(cx, cy, cap, off, { m: "lens", glow: "lamp", on }) : turned(cx, cy, cap, CAP[code] ?? CAP.Bk!, { m: "gloss" })], { to: { dz: -p * 0.28 } }),
     ...behind(f, 2),
   ];
 }
@@ -105,7 +105,7 @@ export function estopModel(f: DoorFit): Solid[] {
         const t = (a * Math.PI) / 180;
         return box(cx + Math.sin(t) * R * 0.45 - R * 0.09, cy - Math.cos(t) * R * 0.45 - R * 0.05, p * 0.985, cx + Math.sin(t) * R * 0.45 + R * 0.09, cy - Math.cos(t) * R * 0.45 + R * 0.05, p * 1.0, TONE.white);
       }),
-    ]),
+    ], { to: { dz: -p * 0.2 } }),
     ...behind(f, 2),
   ];
 }

@@ -8,6 +8,7 @@ import type { OrbitControls as Orbit } from "three/examples/jsm/controls/OrbitCo
 import type { Project } from "../core/model";
 import { SHEET, panel3d, type Block3d, type BlockKind, type Frame, type Panel3d } from "../core/panel3d";
 import type { Mat, Range, Solid } from "../core/solids";
+import type { PartState } from "../core/states3d";
 
 /** A part with no model of its own (v0.9 E154): a box, by its kind. */
 const COLOURS: Record<BlockKind, string> = { device: "#9db4cc", rail: "#c9ccd1", trunking: "#8a8f96", earthbar: "#c8814a", assembly: "#d9dbd6", label: "#f2f2ee", handle: "#2b2d31", shaft: "#c9cdd1" };
@@ -195,7 +196,7 @@ const TEXT_PX = 8;
 export interface LivePart {
   glow: { key: string; mat: T3.MeshStandardMaterial; off: T3.Color; on: T3.Color }[];
   when: { key: string; on: T3.Object3D }[];
-  moves: { key: string; on: T3.Group; turn: number; dz: number; dy: number }[];
+  moves: { key: string; on: T3.Group; y: number; turn: number; dz: number; dy: number; to: { dz?: number; dy?: number } }[];
 }
 
 export class PanelScene {
@@ -212,6 +213,9 @@ export class PanelScene {
   private sun: T3.DirectionalLight;
   private env: T3.Texture | null = null;
   private dirty = true;
+  /** What Simulate has each part doing (v0.9 E154), by its id, and what each was last drawn as; null, all at rest. */
+  private states: ReadonlyMap<string, PartState> | null = null;
+  private shown = new Map<string, string>();
   private model: Panel3d | null = null;
   private frame = 0;
   private ro: ResizeObserver;
@@ -370,7 +374,7 @@ export class PanelScene {
         inner.position.set(-s.at[0], -s.at[1], 0);
         pivot.add(inner);
         to.add(pivot);
-        live.moves.push({ key: s.key, on: pivot, turn: s.turn ?? 0, dz: s.dz ?? 0, dy: s.dy ?? 0 });
+        live.moves.push({ key: s.key, on: pivot, y: s.at[1], turn: s.turn ?? 0, dz: s.dz ?? 0, dy: s.dy ?? 0, to: s.to ?? {} });
         this.build(s.parts, inner, live);
       } else if (s.t === "text" || s.t === "paths") {
         const when = s.t === "text" ? s.when : undefined;
@@ -534,6 +538,8 @@ export class PanelScene {
       const was = before.get(b.id);
       const p = was?.sig === sig ? was : { sig, ...this.part(b) };
       if (p !== was && was) this.drop(was.on);
+      // Drawn again, it starts at rest.
+      if (p !== was) this.shown.delete(b.id);
       before.delete(b.id);
       this.parts.set(b.id, p);
       to.add(p.on);
@@ -622,7 +628,45 @@ export class PanelScene {
     this.sun.shadow.normalBias = big / 900;
     this.sun.shadow.bias = -0.0004;
     if (first) this.lookFrom(this.from ?? startLook(m, this.camera.aspect));
+    this.show(this.states);
     this.redraw();
+  }
+
+  /**
+   * Each part as Simulate has it (v0.9 E154), or at rest (null): what's lit, what's drawn only then, and what's moved, on
+   * the parts already drawn. Only one that's changed is touched, and nothing's built again.
+   */
+  show(states: ReadonlyMap<string, PartState> | null): void {
+    this.states = states;
+    let lit = false;
+    let moved = false;
+    for (const [id, p] of this.parts) {
+      const st = states?.get(id);
+      const key = st ? `${[...st.on].sort().join()}|${st.turn ?? ""}` : "";
+      if ((this.shown.get(id) ?? "") === key) continue;
+      this.shown.set(id, key);
+      const on = (k: string) => !!st?.on.has(k);
+      for (const g of p.live.glow) {
+        const up = on(g.key);
+        g.mat.color.copy(up ? g.on : g.off);
+        g.mat.emissive.copy(g.on);
+        g.mat.emissiveIntensity = up ? 0.9 : 0;
+        lit = true;
+      }
+      for (const w of p.live.when) {
+        w.on.visible = on(w.key);
+        lit = true;
+      }
+      for (const v of p.live.moves) {
+        const up = on(v.key);
+        v.on.position.y = v.y + (up && v.to.dy !== undefined ? v.to.dy : v.dy);
+        v.on.position.z = up && v.to.dz !== undefined ? v.to.dz : v.dz;
+        v.on.rotation.z = ((v.key === "turn" && st?.turn !== undefined ? st.turn : v.turn) * Math.PI) / 180;
+        moved = true;
+      }
+    }
+    if (moved) this.redraw();
+    else if (lit) this.dirty = true;
   }
 
   setWalls(v: number): void {

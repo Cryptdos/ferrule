@@ -189,7 +189,7 @@ function fittedModel(project: Project, page: Page, it: GaItem, kind: Fitted, s: 
         stripPartPieces(project, it.refs ?? []).map((p) => {
           const t = p.terminals[0];
           const f = String(t?.params.function ?? "plain");
-          return { kind: p.kind, w: p.w, h: Math.min(p.h, s.h), levels: Math.max(1, Math.min(3, p.levels)), type: f === "fuse" || f === "disconnect" || f === "earth" ? f : "plain", says: t ? displayTag(t, project) : "" };
+          return { kind: p.kind, w: p.w, h: Math.min(p.h, s.h), levels: Math.max(1, Math.min(3, p.levels)), type: f === "fuse" || f === "disconnect" || f === "earth" ? f : "plain", says: t ? displayTag(t, project) : "", ...(t ? { n: (it.refs ?? []).indexOf(t.id) + 1 } : {}) };
         }),
       );
     case "block":

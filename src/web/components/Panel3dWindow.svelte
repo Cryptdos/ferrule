@@ -1,17 +1,20 @@
 <script lang="ts">
   /**
    * The panel in 3D (v0.9 E18), to look at: each part a block of its size and depth on its surface (`panel3d`), the
-   * walls see-through by a slider, the door shut or open; orbit, pan and zoom. Nothing's edited and nothing runs. It's a
+   * walls see-through by a slider, the door shut or open; orbit, pan and zoom. Nothing's edited or worked here; while
+   * Simulate runs its parts show what they're doing (v0.9 E154, `states3d`), the scene and its camera kept. It's a
    * window as the others are, floating or in a tile beside the panel (v0.9 E129), and follows the layout as it's
    * changed, looking from where it was (v0.9 E87). Its scene is `scene3d.ts`; three.js is loaded only when this opens.
    */
   import { onMount } from "svelte";
   import { panel3d } from "../../core/panel3d";
   import type { Editor } from "../editor.svelte";
+  import { stateReader } from "../../core/states3d";
   import { PanelScene } from "../scene3d";
+  import type { Simulator } from "../sim.svelte";
   import Modal from "./Modal.svelte";
 
-  let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
+  let { editor, sim = null, onclose }: { editor: Editor; sim?: Simulator | null; onclose: () => void } = $props();
 
   const model = $derived(panel3d(editor.project));
   /** Its slider and its door are kept with the editor, so moved into a tile and out it's as it was. */
@@ -46,6 +49,9 @@
   $effect(() => {
     if (model) scene?.set(model);
   });
+  /** What each part reads, worked out once a simulation; then its state, each time that changes. */
+  const reader = $derived(sim && model ? stateReader(editor.project, sim.circuit, model.blocks) : null);
+  $effect(() => scene?.show(reader && sim ? reader(sim.state) : null));
 </script>
 
 <Modal title="Panel in 3D" store="panel-3d" {onclose} width={980}>

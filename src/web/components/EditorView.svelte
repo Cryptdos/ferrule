@@ -862,6 +862,8 @@
         <span class="simnote">Simulating: click switches, buttons and plant outputs on the drawing, or a coil to flag it; double-click to follow a link. Editing is off.</span>
         <!-- The panel run from any sheet (v0.9 E119: the browser's *Panel* went). -->
         <LabelButton icon="ga" label="Panel" active={!!editor.page.surface} onclick={() => (editor.page.surface ? editor.setPage(editor.lastSheetId()) : editor.openPanel())} title="Run it on the panel, its door and its backplates live; again, back to the sheet" />
+        <!-- The panel in 3D while it runs (v0.9 E154): its lamps, switches and relays as they are, from any sheet. -->
+        {#if editor.project.pages.some((p) => p.surface)}{@render button3d()}{/if}
         <LabelButton icon="expectations" label="Expectations…" active={!!open.expectations} onclick={() => toggle("expectations")} title="What the drawing should do: judged live as you operate it" />
         <!-- The Devices window over Simulate (v0.8 E164): one window, as the one in Design is; a draw typed there moves the figures. -->
         <LabelButton icon="devices" label="Devices" active={!!open.devices} onclick={() => toggle("devices")} title="Every device, in one window over Simulate: change a draw and the figures move" />
@@ -901,7 +903,7 @@
       {#if editor.mode === "ga" && editor.page.surface}
         <!-- The panel's canvas (v0.9 E12): one action lays the surfaces out round each backplate; after it they move freely. -->
         <span class="sep"></span>
-        <button class:active={!!open.view3d} onclick={() => toggle("view3d")} title="The panel in 3D, to look at: the walls see-through by a slider, the door shut or open. It follows the panel as you work, floating or in a tile beside it. Nothing is edited there">3D…</button>
+        {@render button3d()}
         {#if editor.panelView === "net"}<button onclick={() => editor.apply((p) => arrangeAsNet(p))} title="Lay the surfaces out as the panel unfolds: the door's inside, the door, the left side, the backplate and the right side in a row, the top above and the bottom below. One locked in place stays, the rest laid round it">Arrange as net</button>{/if}
       {/if}
     </div>
@@ -990,11 +992,16 @@
     onclose={() => (savingAs = false)}
   />
 {/if}
+<!-- *3D…* (v0.9 E18, E129): on the panel's canvas, and in Simulate. -->
+{#snippet button3d()}
+  <button class:active={!!open.view3d} onclick={() => toggle("view3d")} title="The panel in 3D, to look at: the walls see-through by a slider, the door shut or open. It follows the panel as you work, floating or in a tile beside it. Nothing is edited there">3D…</button>
+{/snippet}
+
 {#snippet windowBody(name: string)}
   {#if name === "panel"}
     <PanelWindow {editor} onclose={() => toggle("panel")} />
   {:else if name === "view3d"}
-    <Panel3dWindow {editor} onclose={() => toggle("view3d")} />
+    <Panel3dWindow {editor} {sim} onclose={() => toggle("view3d")} />
   {:else if name === "distribution"}
     <SuppliesDialog {editor} onclose={() => toggle("distribution")} />
   {:else if name === "todraw"}
