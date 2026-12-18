@@ -59,6 +59,7 @@
   import AddNetworkMenu from "./AddNetworkMenu.svelte";
   import PanelWindow from "./PanelWindow.svelte";
   import Panel3dWindow from "./Panel3dWindow.svelte";
+  import { packPictures } from "../scene3d";
   import SuppliesDialog from "./SuppliesDialog.svelte";
   import ExpectationsDialog from "./ExpectationsDialog.svelte";
   import ChecksDialog from "./ChecksDialog.svelte";
@@ -428,7 +429,9 @@
       await editor.saveNow();
       // The network diagram by itself (v0.8 E294), the label plates (E4), the build pack (E383), or the set.
       // Or the panel's layouts apart from the set (v0.9 E1).
-      const res = await fetch(`/api/projects/${encodeURIComponent(editor.project.id)}/pdf${network ? "?network=1" : plates ? "?plates=1" : pack ? "?pack=1" : layouts ? `?layouts=${layouts}` : ""}`);
+      // The pack's front page (v0.9 E160): the finished panel, taken here and sent with what's asked for.
+      const shots = pack ? await packPictures(editor.project) : [];
+      const res = await fetch(`/api/projects/${encodeURIComponent(editor.project.id)}/pdf${network ? "?network=1" : plates ? "?plates=1" : pack ? "?pack=1" : layouts ? `?layouts=${layouts}` : ""}`, shots.length ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ shots }) } : undefined);
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         pdfCommand = typeof body.command === "string" ? body.command : "";

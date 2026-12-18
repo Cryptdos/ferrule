@@ -186,6 +186,7 @@ The user tests the final build only: **one build, one release**, its steps run s
 - **Step 24, PR 528 (E161).** *+ Switched line* keeps its name, though a neutral isn't a line: it's the one button, and *↳ from* says which. Only a neutral, not a DC 0V or an M: nothing you have switches those.
 - **Step 24, PR 528 (E162).** The tick is on every conductor, not only a neutral, as *Mark with name* is. A wire on it that lands on no terminal (a panel light's neutral) keeps the conductor's number, though on a pan it has a hole of its own: it has no terminal to be named by.
 - **Step 24, PR 528.** KS-01's pan (sheets 36 and 37) is switched from its *Three phase* supply, its PAN_N numbered by terminal. No wire's print moves by it: a drop to a terminal prints no number of its own, as before.
+- **Step 25, PR 529 (E160).** The page shows the panel twice, door shut and door open: the open one is what a builder is working towards, the shut one is what the customer sees. The print view's own *Save as PDF* takes the pictures itself.
 
 ## 7. What follows
 

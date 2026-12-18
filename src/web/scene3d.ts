@@ -5,7 +5,8 @@
  */
 import type * as T3 from "three";
 import type { OrbitControls as Orbit } from "three/examples/jsm/controls/OrbitControls.js";
-import { SHEET, type Block3d, type BlockKind, type Frame, type Panel3d } from "../core/panel3d";
+import type { Project } from "../core/model";
+import { SHEET, panel3d, type Block3d, type BlockKind, type Frame, type Panel3d } from "../core/panel3d";
 import type { Mat, Range, Solid } from "../core/solids";
 
 /** A part with no model of its own (v0.9 E154): a box, by its kind. */
@@ -24,13 +25,26 @@ export interface Look {
 /** The camera's angle of view, up and down, degrees. */
 const ANGLE = 35;
 /** Which way each view looks from (v0.9 E154): across, up and out. */
-const WAYS = { start: [0.42, 0.24, 1] } as const;
+const WAYS = { start: [0.42, 0.24, 1], open: [0.16, 0.2, 1] } as const;
 
 /**
  * A view of the whole panel from one way, as near as it all fits in a picture `aspect` wide to high (v0.9 E154): each
  * corner of its box within the picture, a little in from its edges.
  */
-export function fitLook(m: Pick<Panel3d, "w" | "h" | "d">, way: readonly [number, number, number], aspect: number): Look {
+export function fitLook(m: Pick<Panel3d, "w" | "h" | "d"> & Partial<Pick<Panel3d, "leaves">>, way: readonly [number, number, number], aspect: number, open = false): Look {
+  const pts: V[] = [];
+  for (const x of [-m.w / 2, m.w / 2]) for (const y of [-m.h / 2, m.h / 2]) for (const z of [-m.d / 2, m.d / 2 + 40]) pts.push([x, y, z]);
+  // Its doors as they stand open, each corner swung about its hinge.
+  if (open)
+    for (const l of m.leaves ?? []) {
+      const a = (OPEN * Math.PI) / 180;
+      const s = l.hinge === "left" ? 1 : -1;
+      const hx = (l.hinge === "left" ? l.x : l.x + l.w) - m.w / 2;
+      for (const y of [m.h / 2 - l.y, m.h / 2 - l.y - l.h]) pts.push([hx + s * l.w * Math.cos(a), y, m.d / 2 + l.w * Math.sin(a)]);
+    }
+  // Looked at in the middle of all of it.
+  const mid = ([0, 1, 2] as const).map((i) => (Math.min(...pts.map((p) => p[i])) + Math.max(...pts.map((p) => p[i]))) / 2) as V;
+  const at: V = open ? mid : [0, 0, 0];
   const l = Math.hypot(...way);
   const n = way.map((k) => k / l) as V;
   // Its right and its up, from the way it looks.
@@ -40,13 +54,11 @@ export function fitLook(m: Pick<Panel3d, "w" | "h" | "d">, way: readonly [number
   const tv = Math.tan((ANGLE * Math.PI) / 360) * 0.9;
   const th = tv * aspect;
   let far = 0;
-  for (const x of [-m.w / 2, m.w / 2])
-    for (const y of [-m.h / 2, m.h / 2])
-      for (const z of [-m.d / 2, m.d / 2 + 40]) {
-        const dot = (k: readonly number[]) => k[0]! * x + k[1]! * y + k[2]! * z;
-        far = Math.max(far, dot(n) + Math.abs(dot(right)) / th, dot(n) + Math.abs(dot(up)) / tv);
-      }
-  return { from: n.map((k) => k * far) as V, at: [0, 0, 0] };
+  for (const p of pts) {
+    const dot = (k: readonly number[]) => k[0]! * (p[0] - at[0]) + k[1]! * (p[1] - at[1]) + k[2]! * (p[2] - at[2]);
+    far = Math.max(far, dot(n) + Math.abs(dot(right)) / th, dot(n) + Math.abs(dot(up)) / tv);
+  }
+  return { from: n.map((k, i) => k * far + at[i]!) as V, at };
 }
 /** The view to start, and *Reset view*'s: a three-quarter of the whole panel. */
 export const startLook = (m: Pick<Panel3d, "w" | "h" | "d">, aspect = 1.5): Look => fitLook(m, WAYS.start, aspect);
@@ -209,11 +221,14 @@ export class PanelScene {
   private from: Look | null;
   onhover: (name: string) => void = () => {};
 
-  static async load(host: HTMLElement): Promise<PanelScene> {
+  /** `aside`: one made to take pictures with, which the view on screen never takes its look from. */
+  static async load(host: HTMLElement, aside = false): Promise<PanelScene> {
+    // Its plates' words are in the drawings' lettering.
+    await document.fonts.load('10px "osifont"').catch(() => {});
     const THREE = await import("three");
     const { OrbitControls } = await import("three/examples/jsm/controls/OrbitControls.js");
     const { RoomEnvironment } = await import("three/examples/jsm/environments/RoomEnvironment.js");
-    const s = new PanelScene(host, THREE, OrbitControls);
+    const s = new PanelScene(host, THREE, OrbitControls, aside);
     // A plain room for metals and gloss to take the light of.
     const pm = new THREE.PMREMGenerator(s.renderer);
     s.env = pm.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -223,7 +238,7 @@ export class PanelScene {
     return s;
   }
 
-  private constructor(private host: HTMLElement, private THREE: typeof T3, Controls: typeof Orbit) {
+  private constructor(private host: HTMLElement, private THREE: typeof T3, Controls: typeof Orbit, private aside: boolean) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     this.renderer.setPixelRatio(window.devicePixelRatio);
     this.renderer.toneMapping = THREE.NeutralToneMapping;
@@ -239,9 +254,9 @@ export class PanelScene {
     this.scene.add(this.sun, this.sun.target);
     this.camera = new THREE.PerspectiveCamera(ANGLE, 1, 1, 20000);
     this.controls = new Controls(this.camera, this.renderer.domElement);
-    const before = [...live].at(-1);
-    this.from = before ? before.look() : last && performance.now() - last.at < HANDOVER_MS ? last.look : null;
-    live.add(this);
+    const before = aside ? undefined : [...live].at(-1);
+    this.from = before ? before.look() : !aside && last && performance.now() - last.at < HANDOVER_MS ? last.look : null;
+    if (!aside) live.add(this);
     this.renderer.domElement.addEventListener("pointermove", this.move);
     this.ro = new ResizeObserver(() => this.size());
     this.ro.observe(host);
@@ -284,6 +299,31 @@ export class PanelScene {
   reset(): void {
     if (this.model) this.lookFrom(startLook(this.model, this.camera.aspect));
     this.dirty = true;
+  }
+
+  /** A picture of the panel alone, `w` × `h`, clear behind it, its door shut or open, its walls solid; what's on screen stays as it was. */
+  picture(w: number, h: number, open: boolean): string {
+    if (!this.model) return "";
+    const was = { look: this.look(), open: this.open, walls: this.walls, ratio: this.renderer.getPixelRatio() };
+    this.setWalls(1);
+    this.swing(open);
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    // With its door open it's looked at from the side the door doesn't swing over.
+    const way = open ? WAYS.open : WAYS.start;
+    const left = (this.model.leaves[0]?.hinge ?? "left") === "left";
+    this.lookFrom(fitLook(this.model, [left || !open ? way[0] : -way[0], way[1], way[2]], w / h, open));
+    this.renderer.render(this.scene, this.camera);
+    const url = this.renderer.domElement.toDataURL("image/png");
+    this.setWalls(was.walls);
+    this.swing(was.open);
+    this.renderer.setPixelRatio(was.ratio);
+    this.size();
+    this.lookFrom(was.look);
+    this.redraw();
+    return url;
   }
 
   private rgb(c: string): V {
@@ -638,7 +678,7 @@ export class PanelScene {
   }
 
   dispose(): void {
-    last = { look: this.look(), at: performance.now() };
+    if (!this.aside) last = { look: this.look(), at: performance.now() };
     live.delete(this);
     cancelAnimationFrame(this.frame);
     this.ro.disconnect();
@@ -649,5 +689,29 @@ export class PanelScene {
     this.controls.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
+  }
+}
+
+/** How large the build pack's two pictures are made (v0.9 E160), for their places on its front page. */
+export const PACK_SHOTS = [{ w: 1300, h: 1640, open: false }, { w: 1860, h: 1640, open: true }] as const;
+/**
+ * The finished panel for the build pack's front page (v0.9 E160): its door shut, then open. Taken here, in the window the
+ * pack's exported from, as the browser that prints it may draw no 3D. None where there's no panel or no 3D: the pack has no
+ * front page then, and is as it was.
+ */
+export async function packPictures(project: Project): Promise<string[]> {
+  const m = panel3d(project);
+  if (!m) return [];
+  const host = document.createElement("div");
+  let s: PanelScene | null = null;
+  try {
+    s = await PanelScene.load(host, true);
+    s.set(m);
+    const on = s;
+    return PACK_SHOTS.map((q) => on.picture(q.w, q.h, q.open)).filter((u) => u.startsWith("data:image/png"));
+  } catch {
+    return [];
+  } finally {
+    s?.dispose();
   }
 }

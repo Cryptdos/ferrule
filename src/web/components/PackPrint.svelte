@@ -11,7 +11,11 @@
   import ExportHead from "./ExportHead.svelte";
   import { PLATES_BOTTOM, PLATES_PAGE, PLATES_TOP } from "../../core/platesheet";
 
-  let { project }: { project: Project } = $props();
+  /** `shots`: the finished panel, its door shut and open (v0.9 E160); none, and there's no front page. */
+  let { project, shots = [] }: { project: Project; shots?: string[] } = $props();
+  const front = $derived(shots.length ? 1 : 0);
+  /** Their places on it: side by side under the head, the open one wider, as the door stands out beside it. */
+  const SHOTS = [{ x: 10, w: 112, says: "Door shut" }, { x: 127, w: 160, says: "Door open" }];
   const pages = $derived(buildPack(project));
   const T = 2.4;
   const LINE = T * 1.35;
@@ -139,12 +143,24 @@
   {/each}
 {/snippet}
 
+{#if front}
+  <!-- The front page (v0.9 E160): what's being built, before any step of it. -->
+  <svg class="sheet" xmlns="http://www.w3.org/2000/svg" width="{PLATES_PAGE.w}mm" height="{PLATES_PAGE.h}mm" viewBox="0 0 {PLATES_PAGE.w} {PLATES_PAGE.h}">
+    <rect class="border" x="5" y="5" width={PLATES_PAGE.w - 10} height={PLATES_PAGE.h - 10} />
+    <ExportHead {project} title="The finished panel" sub="Build pack · page 1 of {pages.length + front}" width={PLATES_PAGE.w} />
+    {#each shots.slice(0, SHOTS.length) as src, i (i)}
+      {@const s = SHOTS[i]!}
+      <image href={src} x={s.x} y={PLATES_TOP} width={s.w} height={PLATES_BOTTOM - PLATES_TOP - 12} preserveAspectRatio="xMidYMid meet" />
+      <text class="cell b" x={s.x + s.w / 2} y={PLATES_BOTTOM - 6} text-anchor="middle">{s.says}</text>
+    {/each}
+  </svg>
+{/if}
 {#each pages as pg, n (n)}
   {@const f = frame(pg)}
   <svg class="sheet" xmlns="http://www.w3.org/2000/svg" width="{PLATES_PAGE.w}mm" height="{PLATES_PAGE.h}mm" viewBox="0 0 {PLATES_PAGE.w} {PLATES_PAGE.h}">
     <rect class="border" x="5" y="5" width={PLATES_PAGE.w - 10} height={PLATES_PAGE.h - 10} />
     <!-- The head (v0.8 E385): the step and its stage, the build pack and where it is, the set's details at the right. -->
-    <ExportHead {project} title={pg.step ? `Step ${pg.step} · ${pg.title}` : pg.title} sub="Build pack{pg.of ? ` · ${pg.of}` : ''} · page {n + 1} of {pages.length}" width={PLATES_PAGE.w} />
+    <ExportHead {project} title={pg.step ? `Step ${pg.step} · ${pg.title}` : pg.title} sub="Build pack{pg.of ? ` · ${pg.of}` : ''} · page {n + 1 + front} of {pages.length + front}" width={PLATES_PAGE.w} />
 
     {#if pg.tables}
       <!-- The inventory and the checklist in one plain format (v0.9 E106; E10, E19 before it): a larger heading, full width,

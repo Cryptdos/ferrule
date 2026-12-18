@@ -51,6 +51,12 @@ function fileName(s: string): string {
   return s.replace(/[^A-Za-z0-9._ -]+/g, "-").trim() || "drawing";
 }
 
+/** The pictures sent with a build pack (v0.9 E160): two at most, each a PNG of a sensible size; anything else is left out. */
+export function packShotsOf(sent: unknown): string[] {
+  const list = (sent as { shots?: unknown } | null)?.shots;
+  return (Array.isArray(list) ? list : []).filter((s): s is string => typeof s === "string" && s.length < 16_000_000 && /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(s)).slice(0, 2);
+}
+
 export function createApp({ storage, library, designs, devices, assets, version = "dev", pdf, selfUrl, mcp, examples, command, quit, reveal, updates }: AppOptions): Hono {
   const app = new Hono();
 
@@ -223,8 +229,11 @@ export function createApp({ storage, library, designs, devices, assets, version 
     });
   });
 
-  app.get("/api/projects/:id/pdf", async (c) => {
+  /** Pictures sent with a build pack for its front page (v0.9 E160), held while that one PDF is made. */
+  const packShots = new Map<string, string[]>();
+  app.on(["GET", "POST"], "/api/projects/:id/pdf", async (c) => {
     const id = c.req.param("id");
+    const sent: unknown = c.req.method === "POST" ? await c.req.json().catch(() => null) : null;
     const project = await storage.load(id);
     if (!pdf || !selfUrl) throw new PdfError("PDF export isn't available on this server");
     // One drawing, in black and white (v0.8 E140, E152): nothing is asked.
@@ -241,7 +250,10 @@ export function createApp({ storage, library, designs, devices, assets, version 
     if (plates && !platesToMake(project).length) return c.json({ error: "There are no label plates in this project to export" }, 400);
     if (pack && !project.pages.some((pg) => pg.ga && pg.ga.view !== "detail")) return c.json({ error: "There's no layout in this project to build from" }, 400);
     const what = network ? "the network diagram" : plates ? "the label plates" : pack ? "the build pack" : layouts ? "the layouts" : "the sheets";
-    const bytes = await pdf.render(`${selfUrl()}/print/${encodeURIComponent(id)}${network ? "?network=1" : plates ? "?plates=1" : pack ? "?pack=1" : layouts ? `?layouts=${layouts}` : ""}`, what);
+    const shots = pack ? packShotsOf(sent) : [];
+    const held = shots.length ? crypto.randomUUID() : "";
+    if (held) packShots.set(held, shots);
+    const bytes = await pdf.render(`${selfUrl()}/print/${encodeURIComponent(id)}${network ? "?network=1" : plates ? "?plates=1" : pack ? `?pack=1${held ? `&shots=${held}` : ""}` : layouts ? `?layouts=${layouts}` : ""}`, what).finally(() => void packShots.delete(held));
     const name = fileName(project.project.drawingNo || project.project.title || storage.fileName(id)) + (network ? " network" : plates ? " label plates" : pack ? " build pack" : layouts ? " layouts" : "") + ".pdf";
     return new Response(new Blob([bytes as Uint8Array<ArrayBuffer>]), {
       headers: {
@@ -340,7 +352,7 @@ export function createApp({ storage, library, designs, devices, assets, version 
     const data = JSON.stringify(project).replace(/</g, "\\u003c");
     const auto = c.req.query("autoprint") === "1";
     const solo = Number(c.req.query("page")) || 0;
-    const only = alone ? `window.__FERRULE_ONLY__=${JSON.stringify(alone.pages)};` : c.req.query("plates") === "1" ? "window.__FERRULE_PLATES__=true;" : c.req.query("pack") === "1" ? "window.__FERRULE_PACK__=true;" : c.req.query("layouts") === "notes" || c.req.query("layouts") === "plain" ? `window.__FERRULE_LAYOUTS__=${JSON.stringify(c.req.query("layouts"))};` : "";
+    const only = alone ? `window.__FERRULE_ONLY__=${JSON.stringify(alone.pages)};` : c.req.query("plates") === "1" ? "window.__FERRULE_PLATES__=true;" : c.req.query("pack") === "1" ? `window.__FERRULE_PACK__=true;window.__FERRULE_SHOTS__=${JSON.stringify(packShots.get(c.req.query("shots") ?? "") ?? [])};` : c.req.query("layouts") === "notes" || c.req.query("layouts") === "plain" ? `window.__FERRULE_LAYOUTS__=${JSON.stringify(c.req.query("layouts"))};` : "";
     const inject = `<script>window.__FERRULE_PRINT__=${data};window.__FERRULE_AUTOPRINT__=${auto};window.__FERRULE_SOLO__=${solo};${only}</script>`;
     return c.html(html.replace("</head>", `${inject}</head>`));
   });
