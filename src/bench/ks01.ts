@@ -1762,7 +1762,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "Strip X5 (E316): 5 feed-throughs, 2 double-level blocks,",
     "2 earths; clamps, a carrier with no device, end plates.",
     "Its window, sheet 13, its bill. A jumper over the first",
-    "three (v0.9 E75), drawn under them; the next two offered.",
+    "three (v0.9 E75), drawn above them; the next two offered.",
   ]);
   routePage(avoid, legendSheet);
   const at = [[690, 345], [760, 320], [850, 330], [690, 450], [800, 455]] as const;
@@ -1838,6 +1838,28 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   page = fieldsSheet2;
   add("text", 6, 12, { label: `THIS SHEET: {sheet} OF {sheets}\nGATEWAY {plant:${gwId}.places}`, params: { width: 120 } });
   note(6, 60, ["The same codes as sheet 27: This sheet says 28 here."]);
+  // v0.9 E152: a jumper the only link. X6's first terminal takes 24 V in; nothing is drawn between the four, so the other
+  // three have it through the jumper: one conductor, one number, and each lamp lit in Simulate.
+  {
+    const j24 = rail(V24!.id, 52, 10, 88);
+    const j0 = rail(V0!.id, 52, 58, 88);
+    const x6 = [60, 78, 96, 114].map((x) => add("terminal", x, 24, { params: { strip: "X6" } }));
+    w([j24, "8"], [x6[0]!, "1"]);
+    ["SECOND", "THIRD", "FOURTH"].forEach((name, i) => {
+      const l = add("lamp", 78 + 18 * i, 42, { label: name });
+      w([x6[i + 1]!, "2"], [l, "+V"]);
+      w([l, "-V"], [j0, String(26 + 18 * i)]);
+    });
+    addJumper(p, x6.map((e) => e.id));
+    note(60, 64, [
+      "X6 (v0.9 E152): the jumper is the only link. Its first",
+      "terminal takes 24 V in; the rest have it through the",
+      "jumper, a dot on each and dashed between (E104), and",
+      "their wires are all the one wire. Simulate lights the",
+      "three lamps; taken off, all three go out.",
+    ]);
+    routePage(avoid, fieldsSheet2);
+  }
   // ---------------------------------------------------------------- 29. Locked blank; a link's colour (v0.8.x16)
   // E354: an incoming supply's two legs into an isolator, locked with no number, so they take no place: the first
   // panel wire under the isolator is the column's first, with no letter. E358: from the isolator's L out to a link

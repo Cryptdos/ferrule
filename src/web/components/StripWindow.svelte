@@ -75,7 +75,11 @@
   const jumpers = $derived(exists ? stripJumpers(editor.project, name) : []);
   const offers = $derived(exists ? suggestJumpers(editor.project, name) : []);
   const pieceOf = (id: string) => pieces.findIndex((p) => p.terminals.some((e) => e.id === id));
-  const span = (ids: string[], title: string) => ({ from: pieceOf(ids[0]!), to: pieceOf(ids[ids.length - 1]!), title });
+  /** Where a jumper's drawn: from piece to piece, at the foot of its level of them (v0.9 E102). */
+  const span = (ids: string[], title: string) => {
+    const from = pieceOf(ids[0]!);
+    return { from, to: pieceOf(ids[ids.length - 1]!), foot: ((pieces[from]?.terminals.findIndex((e) => e.id === ids[0]) ?? 0) + 1) / (pieces[from]?.levels ?? 1), title };
+  };
   const jumperDevices = $derived(ofKind("jumper"));
   const runText = (ids: string[]) => `${tagById(ids[0]!)} to ${tagById(ids[ids.length - 1]!)}`;
 
@@ -171,7 +175,7 @@
               <span class="chip">{kindLabel(d.kind)}</span>
               <span class="chip">{d.levels ?? 1} level{(d.levels ?? 1) === 1 ? "" : "s"}</span>
               {#if d.conductor}<span class="chip">{d.conductor} mm²</span>{/if}
-              {#if d.connection}<span class="chip">{connectionText(d)}</span>{:else}<span class="chip warn">connection not set</span>{/if}
+              {#if d.connection}<span class="chip">{connectionText(d)}</span>{:else}<span class="chip warn" title="How it clamps (screw, spring clamp or push-in) isn't set in Devices, so the pick list and the bill can't name the part. Check says so too.">connection not set</span>{/if}
               {#if d.ratedA}<span class="chip">{d.ratedA} A</span>{/if}
             </span>
           </button>
@@ -218,7 +222,7 @@
             {#each suiting as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
             <option value="">No device</option>
           </select>
-          <button disabled={pickedIds.length < 2} title="A jumper across the terminals picked: neighbours on one conductor" onclick={() => editor.apply((p) => addJumper(p, pickedIds))}>Add jumper</button>
+          <button disabled={pickedIds.length < 2} title="A jumper across the terminals picked: neighbours, on one level of their blocks. It joins them, wired together or not" onclick={() => editor.apply((p) => addJumper(p, pickedIds))}>Add jumper</button>
         </div>
         <table>
           <thead><tr><th>Terminal</th><th>Device</th><th>Width</th><th>Levels</th><th>Wires</th><th></th></tr></thead>
@@ -226,7 +230,7 @@
             {#each rows as r (r.from)}
               <tr class:on={picked.includes(r.from)} class:part={r.kind !== "block"} onclick={(e) => pick(r, e)}>
                 <td>{r.label}</td>
-                <td>{r.device?.name ?? `${r.what}, no device`}</td>
+                <td class:warn={r.kind === "block" && !r.device}>{r.device?.name ?? `${r.what}, no device`}</td>
                 <td>{r.w} mm</td>
                 <td>{r.kind === "block" ? r.levels : ""}{#if r.spare}<span class="warn"> · {r.spare} spare</span>{/if}</td>
                 <td>{sheetsText(r.sheets)}</td>
@@ -242,7 +246,7 @@
 
         <!-- Jumpers (v0.9 E75): on this strip, and those Ferrule offers. -->
         <h4>Jumpers</h4>
-        {#if !jumpers.length && !offers.length}<p class="hint">None, and none to offer: no neighbours here share a conductor.</p>{/if}
+        {#if !jumpers.length && !offers.length}<p class="hint">None, and none to offer: no neighbours here are on one conductor already. Pick neighbours above to join them with one.</p>{/if}
         <table class="jumpers">
           <tbody>
             {#each jumpers as j (j.id)}
@@ -268,7 +272,7 @@
             {/each}
           </tbody>
         </table>
-        <p class="hint">Draft says which terminals the strip has, their numbers and their order; this window says what each is made of and what sits round them, and never adds a terminal. A device of two or three levels takes that many terminals next to each other, upper first; one left over leaves a level spare, and Check says so. A jumper goes across neighbours on one conductor, and shows on the schematic at once.</p>
+        <p class="hint">Draft says which terminals the strip has, their numbers and their order; this window says what each is made of and what sits round them, and never adds a terminal. A device of two or three levels takes that many terminals next to each other, upper first; one left over leaves a level spare, and Check says so. A jumper goes across neighbours, on one level of their blocks, and joins them as a wire would; it shows on the schematic at once.</p>
       </div>
 
       <div class="side">

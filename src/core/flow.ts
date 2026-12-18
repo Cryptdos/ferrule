@@ -83,7 +83,22 @@ export function flowOnPage(page: Page, c: Circuit, s: SimState): Map<string, 1 |
   }
   // Each wire's node: its conductor, or its piece of it beside an openable terminal (v0.8 E80).
   const nodeOf = (x: (typeof page.segments)[number]) => root(c.wireNode?.get(x.id) ?? x.conductor);
-  const segs = page.segments.filter((x) => at.has(nodeOf(x)));
+  const byId = new Map(page.elements.map((e) => [e.id, e]));
+  // A jumper carries current along it as a wire does (v0.9 E152): between its neighbours drawn on this sheet it's a
+  // wire in all but the drawing; one going on to another sheet is as a link end there.
+  const laid: (typeof page.segments)[number][] = [];
+  const onward = new Map<string, string[]>();
+  for (const j of c.jumpers ?? []) {
+    const node = root(j.node);
+    j.ends.forEach((b, k) => {
+      const a = j.ends[k - 1];
+      if (!a) return;
+      const [ha, hb] = [byId.has(a[0]), byId.has(b[0])];
+      if (ha && hb) laid.push({ id: `${j.id}#${k}`, from: a, to: b, conductor: j.node, route: "auto", points: [] });
+      else if (ha || hb) onward.set(node, [...(onward.get(node) ?? []), (ha ? a : b)[0]]);
+    });
+  }
+  const segs = [...page.segments, ...laid].filter((x) => at.has(nodeOf(x)));
   const byConductor = new Map<string, typeof segs>();
   for (const x of segs) {
     const list = byConductor.get(nodeOf(x));
@@ -134,7 +149,6 @@ export function flowOnPage(page: Page, c: Circuit, s: SimState): Map<string, 1 |
   const carrying = new Map(edges.filter((e) => !e.virtual).map((e) => [e.el, e]));
   const passAt = new Map<string, Map<string, "in" | "out" | "both">>();
   const keyOf = ([id, t]: [string, string]) => (views.has(id) ? `${id}\u0000${t}` : id);
-  const byId = new Map(page.elements.map((e) => [e.id, e]));
   for (const x of page.segments) {
     const e = carrying.get(x.id);
     if (!e || !isFieldLink(page, x, byId)) continue;
@@ -163,6 +177,8 @@ export function flowOnPage(page: Page, c: Circuit, s: SimState): Map<string, 1 |
     // A rail passing current along itself is "both" where current goes in and on: its side says which it is here.
     const side = (dist.get(cond) ?? 0) < RETURN_COUNT / 2 ? "in" : "out";
     const pass = passAt.get(cond);
+    const reach = new Set<string>();
+    const isEnd = (id: string) => ends.has(id) || reach.has(id);
     const role = (end: [string, string]) => {
       const through = pass?.get(keyOf(end));
       if (through) return through;
@@ -171,8 +187,15 @@ export function flowOnPage(page: Page, c: Circuit, s: SimState): Map<string, 1 |
       if (bar && bars.has(end[0])) return bar;
       const r = active.get(end[0]);
       if (r === "both" && bars.has(end[0])) return side;
-      return r ?? (ends.has(end[0]) ? "both" : undefined);
+      return r ?? (isEnd(end[0]) ? "both" : undefined);
     };
+    // Where a jumper goes on to another sheet, its terminal here passes current on only where this sheet has nowhere
+    // else for it to come in, or to go.
+    const onto = onward.get(cond);
+    if (onto) {
+      const said = new Set(list.flatMap((x) => [role(x.from), role(x.to)]));
+      if (!said.has("both") && !(said.has("in") && said.has("out"))) for (const id of onto) reach.add(id);
+    }
     // Prune the branches that go nowhere: an end on nothing that carries current, met by one wire only.
     const live = new Set(list.map((x) => x.id));
     for (let changed = true; changed; ) {
@@ -196,7 +219,7 @@ export function flowOnPage(page: Page, c: Circuit, s: SimState): Map<string, 1 |
     const outs = places("out");
     // v0.8 E79: current fed in where it comes in, taken out where it leaves, every wire an equal
     // resistance; each point's level solved once, and current runs from the higher end to the lower.
-    const linkV = new Set(kept.flatMap((x) => [x.from, x.to].filter((end) => ends.has(end[0])).map(vertex)));
+    const linkV = new Set(kept.flatMap((x) => [x.from, x.to].filter((end) => isEnd(end[0])).map(vertex)));
     // A link end carries current on to another sheet: out of this one on a feed, into it on a return.
     const passing = [...linkV].filter((v) => !ins.has(v) && !outs.has(v));
     let hi = side === "out" ? new Set([...ins, ...passing]) : ins;
@@ -237,7 +260,7 @@ export function flowOnPage(page: Page, c: Circuit, s: SimState): Map<string, 1 |
     const queue: string[] = [];
     for (const v of back ? outs : ins) depth.set(v, 0), queue.push(v);
     // Coming from another sheet: in at its link end.
-    if (!queue.length) for (const x of kept) for (const end of [x.from, x.to]) if (ends.has(end[0]) && !depth.has(vertex(end))) depth.set(vertex(end), 0), queue.push(vertex(end));
+    if (!queue.length) for (const x of kept) for (const end of [x.from, x.to]) if (isEnd(end[0]) && !depth.has(vertex(end))) depth.set(vertex(end), 0), queue.push(vertex(end));
     while (queue.length) {
       const v = queue.shift()!;
       for (const x of kept) {
@@ -254,5 +277,6 @@ export function flowOnPage(page: Page, c: Circuit, s: SimState): Map<string, 1 |
       out.set(x.id, (back ? db <= da : db >= da) ? 1 : -1);
     }
   }
+  for (const x of laid) out.delete(x.id);
   return out;
 }

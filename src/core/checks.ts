@@ -7,7 +7,7 @@ import { distributionChecks, supplyChecks, supplyJoins, switchedLineChecks } fro
 
 import { drivenText, earthBarDiffers, partDiffers } from "./drives";
 import { pieceWhat, stripFindings, stripNames, stripPieces, terminalSuits } from "./strips";
-import { jumperFault, jumperName } from "./jumpers";
+import { jumperFault, jumperName, terminalConductors } from "./jumpers";
 import { gaWords, layoutRules, nearTrunking, inClearance, leverFouls, depthClashes, throughPage, placedAs, SUITS, bareTerminalSize, deviceById, gaItemDevice, railUnder, uprightRailUnder, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, plateDoor, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
 import { PLATE_HOLE_MM, fitPlateText, plateFitNote, plateFixing, plateHoles, plateLineSizes, plateRoom, plateTextBox, symbolBox } from "./plates";
 import { textWidth } from "./textwidth";
@@ -21,10 +21,10 @@ import { controllerName, modulesOf, moduleTypeName, outputLimit, slotAddress, vi
 import { isBlankKey, terminalLabel, terminalName, terminalsWithoutId } from "./terminals";
 import { contactPins, elementName, isAnalogueForm, isInputForm, missingRefs, describeExpectation, plantCommons, pointName, printedPin, signalPins, things } from "./points";
 import type { Conductor, Element, GaItem, IoPoint, Page, PlantItem, PointForm, PortKind, Project, Segment } from "./model";
-import { EARTH_DIST, portLabel, portsMate, plantLabel, supplyMark } from "./model";
+import { EARTH_DIST, clone, portLabel, portsMate, plantLabel, supplyMark } from "./model";
 import { benchOf, codeRects, contactKind, contactOperator, contactPole, isolatorAux, getSymbol, isBar, labelBlockRect, localGeometry, mainPoles, ratingBlockRect, requireSymbol, terminalNames } from "./symbols";
 import { numberingTerminal } from "./renumber";
-import { railFedTests, supplyOf, withElementIndex } from "./conductors";
+import { railFedTests, refreshConductors, supplyOf, withElementIndex } from "./conductors";
 import { wireTextHits } from "./wireroom";
 import { blockWays, earthConductors, isDataCable, isEarthBar, isFieldWire, isOnEarth, isScreenWire, routeOf } from "./wires";
 import { deviceRows } from "./devicerows";
@@ -791,7 +791,9 @@ export function portChecks(project: Project): Finding[] {
  * join through a contact, button, selector or isolator is Simulate's, as a short.
  */
 export function supplyJoinChecks(project: Project): Finding[] {
-  return supplyJoins(project).map((j) => {
+  // One a jumper makes is said of the jumper (CK-120, v0.9 E152), not again here.
+  const byJumper = new Set([...jumperShorts(project).values()].flat());
+  return supplyJoins(project).filter((j) => !byJumper.has(j.message)).map((j) => {
     // The wires that make the join: on two supplies' conductors at once, or a field link between them (v0.8 E73).
     const on = (s: Segment) => (j.wires ? j.wires.includes(s.id) : j.conductors.includes(s.conductor));
     const page = project.pages.find((pg) => !pg.ga && pg.segments.some(on));
@@ -973,15 +975,42 @@ export function stripChecks(project: Project): Finding[] {
 }
 
 /**
+ * The jumpers that join one supply to another (v0.9 E152): what `supplyJoins` says with each that it doesn't say with
+ * the jumper off. Worked out only where supplies are joined at all.
+ */
+function jumperShorts(project: Project): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  if (!project.jumpers?.length) return out;
+  const joins = supplyJoins(project).filter((x) => (x.level ?? "error") === "error");
+  if (!joins.length) return out;
+  const cond = terminalConductors(project);
+  for (const j of project.jumpers) {
+    const on = new Set(j.terminals.flatMap((id) => [...(cond.get(id) ?? [])]));
+    const hit = joins.filter((x) => x.conductors.some((c) => on.has(c)));
+    if (!hit.length) continue;
+    const bare = clone(project);
+    bare.jumpers = bare.jumpers!.filter((x) => x.id !== j.id);
+    refreshConductors(bare);
+    const without = new Set(supplyJoins(bare).map((x) => x.message));
+    const made = hit.map((x) => x.message).filter((m) => !without.has(m));
+    if (made.length) out.set(j.id, made);
+  }
+  return out;
+}
+
+/**
  * A jumper that no longer fits the drawing (v0.9 E75, CK-120): a terminal it went over gone, its terminals no longer
- * neighbours on one strip, or no longer on one conductor (a jumper would join two). An error: it's built as drawn.
+ * neighbours on one strip, or on different levels of their blocks; or one that joins two supplies (v0.9 E152: a short,
+ * said here and not again as a join of supplies). An error: it's built as drawn.
  */
 export function jumperChecks(project: Project): Finding[] {
   const out: Finding[] = [];
   const pageOf = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, pg] as const)));
   const byId = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
+  const shorts = jumperShorts(project);
   for (const j of project.jumpers ?? []) {
-    const fault = jumperFault(project, j);
+    const short = shorts.get(j.id);
+    const fault = jumperFault(project, j) ?? (short ? `it joins two supplies, a short: ${short.join("; ")}` : null);
     if (!fault) continue;
     const here = j.terminals.filter((id) => byId.has(id));
     const tags = here.map((id) => displayTag(byId.get(id)!, project));

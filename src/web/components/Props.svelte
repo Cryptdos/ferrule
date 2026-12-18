@@ -1158,12 +1158,12 @@
         Show the strip identifier beside them
       </label>
       {#if terms.length > 1}
-        <!-- A jumper across them (v0.9 E75): neighbours on one strip, on one conductor. -->
+        <!-- A jumper across them (v0.9 E75, E152): neighbours on one strip; it joins them, wired together or not. -->
         {@const jr = jumperProblem(editor.project, terms.map((t) => t.id))}
         <div class="buttons">
           <button
             disabled={"problem" in jr}
-            title={"problem" in jr ? jr.problem : `A jumper across these ${terms.length} terminals: on the sheet, the strip, the bill of materials and the build pack`}
+            title={"problem" in jr ? jr.problem : `A jumper across these ${terms.length} terminals, joining them as a wire would: on the sheet, the strip, the bill of materials and the build pack`}
             onclick={() => {
               const ids = terms.map((t) => t.id);
               editor.apply((p) => addJumper(p, ids));

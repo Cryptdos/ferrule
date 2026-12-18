@@ -29,9 +29,9 @@
     rowOf: (i: number) => StripRow | undefined;
     onpick: (r: StripRow, e: MouseEvent) => void;
     tag: (e: Element) => string;
-    /** Jumpers by the pieces they go from and to. */
-    jumpers?: { from: number; to: number; title: string }[];
-    offered?: { from: number; to: number; title: string }[];
+    /** Jumpers by the pieces they go from and to, and how far down them the level they're on ends (1 the foot). */
+    jumpers?: { from: number; to: number; foot: number; title: string }[];
+    offered?: { from: number; to: number; foot: number; title: string }[];
     ondrop?: (i: number, side: "left" | "right", e: DragEvent) => void;
     takes?: () => boolean;
   } = $props();
@@ -124,10 +124,10 @@
   {/each}
   <!-- Jumpers across their terminals: placed solid, offered dashed. -->
   {#each offered as j, n (n)}
-    <rect class="jumper offered" x={mid(j.from) - 2} y={TOP + BODY - 14} width={mid(j.to) - mid(j.from) + 4} height={7}><title>{j.title}</title></rect>
+    <rect class="jumper offered" x={mid(j.from) - 2} y={TOP + BODY * j.foot - 14} width={mid(j.to) - mid(j.from) + 4} height={7}><title>{j.title}</title></rect>
   {/each}
   {#each jumpers as j, n (n)}
-    <rect class="jumper" x={mid(j.from) - 2} y={TOP + BODY - 14} width={mid(j.to) - mid(j.from) + 4} height={7}><title>{j.title}</title></rect>
+    <rect class="jumper" x={mid(j.from) - 2} y={TOP + BODY * j.foot - 14} width={mid(j.to) - mid(j.from) + 4} height={7}><title>{j.title}</title></rect>
   {/each}
   <!-- The rail under it. -->
   <rect class="rail" x={6} y={TOP + BODY + 6} width={Math.max(0, (xs.at(-1) ?? 10) + (pieces.at(-1)?.w ?? 0) * scale + 4 - 6)} height={8} />

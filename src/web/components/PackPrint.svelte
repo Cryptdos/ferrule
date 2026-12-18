@@ -294,7 +294,7 @@
         </g>
       {/each}
       {#each st.jumpers as j, i (i)}
-        <rect class="sp-jumper {j.at}" x={sp.xs[j.from]! + (st.pic[j.from]!.w * sp.k) / 2 - 0.6} y={STRIP_PIC.y + STRIP_PIC.h - 3} width={sp.xs[j.to]! - sp.xs[j.from]! + ((st.pic[j.to]!.w - st.pic[j.from]!.w) * sp.k) / 2 + 1.2} height="1.6" />
+        <rect class="sp-jumper {j.at}" x={sp.xs[j.from]! + (st.pic[j.from]!.w * sp.k) / 2 - 0.6} y={STRIP_PIC.y + STRIP_PIC.h * j.foot - 3} width={sp.xs[j.to]! - sp.xs[j.from]! + ((st.pic[j.to]!.w - st.pic[j.from]!.w) * sp.k) / 2 + 1.2} height="1.6" />
       {/each}
       <rect class="sp-rail" x={sp.xs[0]! - 1} y={STRIP_PIC.y + STRIP_PIC.h + 1} width={sp.w + 2} height="2" />
     {:else if f && pg.area}

@@ -16,7 +16,7 @@ describe("v0.9 E45: device kinds in order, under headings", () => {
   });
   test("Suits and the Devices window's filter both list them so", () => {
     expect(web("components/DeviceProps.svelte")).toContain("{#each suitsGrouped() as g (g.group)}<optgroup label={g.group}>");
-    expect(web("components/DevicesWindow.svelte")).toContain("{#each suitsGrouped(kindsHere.filter((k) => k), kindLabel) as g (g.group)}<optgroup");
+    expect(web("components/DevicesWindow.svelte")).toContain("{#each suitsGrouped(kindsHere.filter((k) => k), categoryLabel) as g (g.group)}<optgroup");
     expect(web("components/DeviceProps.svelte")).not.toContain("{#each SUITS as k (k.key)}<option");
   });
 });

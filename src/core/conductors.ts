@@ -12,6 +12,9 @@
  * Conductors are derived from the wiring. Recomputing keeps the id and
  * number of each conductor that still exists (matched by the terminals it
  * shares with its old self), so numbers don't jump about while drawing.
+ *
+ * A jumper across neighbouring terminals of a strip joins their conductors
+ * (v0.9 E152), as a wire between them would.
  */
 import { EARTH_DIST, type Conductor, type Distribution, type Element, type Page, type Project, type Segment, type TerminalRef, newId, sizeText } from "./model";
 import { fieldEnd, isOnEarth } from "./wires";
@@ -65,15 +68,20 @@ class UnionFind {
  * keys, and a key on each wire. One function for the conductors and for
  * Simulate: Simulate leaves the bridges of the parts `unbridged` says out, so
  * an openable terminal's two sides are pieces of their own.
+ *
+ * A jumper joins its terminals as a wire would (v0.9 E152), on one side of them: their panel side, where it's drawn
+ * (E104), or their other where that's the side they already share. It matters only for a terminal that opens.
  */
-export function joinGroups(project: Project, unbridged?: (el: Element) => boolean): { groups: string[][]; segKey: Map<string, string> } {
+export function joinGroups(project: Project, unbridged?: (el: Element) => boolean): { groups: string[][]; segKey: Map<string, string>; jumpers: Map<string, TerminalRef[]> } {
   const uf = new UnionFind();
   /** Segment id → a terminal key on it, to label the segment afterwards. */
   const segKey = new Map<string, string>();
+  const parts = new Map<string, Element>();
+  const wired = new Map<string, Set<string>>(); // element id → wired terminal names
 
   for (const page of project.pages) {
     const byId = new Map(page.elements.map((e) => [e.id, e]));
-    const wired = new Map<string, Set<string>>(); // element id → wired terminal names
+    for (const [id, e] of byId) parts.set(id, e);
     for (const seg of page.segments) {
       const a = key(seg.from);
       const b = key(seg.to);
@@ -89,15 +97,31 @@ export function joinGroups(project: Project, unbridged?: (el: Element) => boolea
         wired.get(r[0])!.add(r[1]);
       }
     }
-    // Pass the potential through terminal blocks, rails and busbars.
-    for (const [elId, names] of wired) {
-      const el = byId.get(elId);
-      if (!el || unbridged?.(el)) continue;
-      const bridged = requireSymbol(el.symbol).bridged?.(el, project) ?? [];
-      for (const group of bridged) {
-        const present = group.filter((n) => names.has(n));
-        for (let i = 1; i < present.length; i++) uf.union(key([elId, present[0]!]), key([elId, present[i]!]));
-      }
+  }
+
+  // Jumpers (v0.9 E152): each joins the terminals it goes across that are still on the drawing.
+  const jumpers = new Map<string, TerminalRef[]>();
+  for (const j of project.jumpers ?? []) {
+    const ts = j.terminals.filter((id) => parts.get(id)?.symbol === "terminal");
+    if (ts.length < 2) continue;
+    const shared = (side: string) => ts.every((id) => uf.has(key([id, side])) && uf.find(key([id, side])) === uf.find(key([ts[0]!, side])));
+    const side = shared("2") && !shared("1") ? "2" : "1";
+    const ends = ts.map((id): TerminalRef => [id, side]);
+    for (const e of ends) {
+      uf.union(key(ends[0]!), key(e));
+      wired.set(e[0], (wired.get(e[0]) ?? new Set()).add(side));
+    }
+    jumpers.set(j.id, ends);
+  }
+
+  // Pass the potential through terminal blocks, rails and busbars.
+  for (const [elId, names] of wired) {
+    const el = parts.get(elId);
+    if (!el || unbridged?.(el)) continue;
+    const bridged = requireSymbol(el.symbol).bridged?.(el, project) ?? [];
+    for (const group of bridged) {
+      const present = group.filter((n) => names.has(n));
+      for (let i = 1; i < present.length; i++) uf.union(key([elId, present[0]!]), key([elId, present[i]!]));
     }
   }
 
@@ -112,7 +136,7 @@ export function joinGroups(project: Project, unbridged?: (el: Element) => boolea
       }
     }
   }
-  return { groups: uf.groups().sort((a, b) => a[0]!.localeCompare(b[0]!)), segKey };
+  return { groups: uf.groups().sort((a, b) => a[0]!.localeCompare(b[0]!)), segKey, jumpers };
 }
 
 /**

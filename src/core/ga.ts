@@ -595,6 +595,12 @@ const SUIT_GROUP: Record<string, (typeof SUIT_GROUPS)[number]> = {
   plant: "Other",
   plugSocket: "Other",
 };
+/**
+ * The Devices window's category for a kind (v0.9 E141): every terminal device (feed-through, fused, disconnect, earth,
+ * one of levels) is under *Terminals*; any other kind is its own. A device's *Suits* still says which terminal it is.
+ */
+const TERMINAL_KINDS = ["terminal", "fuseTerminal", "disconnectTerminal", "earthTerminal"];
+export const deviceCategory = (kind: string): string => (TERMINAL_KINDS.includes(kind) ? "terminal" : kind);
 /** A kind's heading (v0.9 E45); one not listed is *Other*. */
 export const suitGroup = (key: string): (typeof SUIT_GROUPS)[number] => SUIT_GROUP[key] ?? "Other";
 

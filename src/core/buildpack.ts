@@ -205,8 +205,8 @@ export interface StripStep {
   pick?: { n: number; what: string }[];
   lines: StripLine[];
   pic: StripPic[];
-  /** Jumpers by the pictured pieces they go from and to. */
-  jumpers: { from: number; to: number; at: "done" | "now" | "later" }[];
+  /** Jumpers by the pictured pieces they go from and to, and how far down them the level they're on ends (1 the foot). */
+  jumpers: { from: number; to: number; foot: number; at: "done" | "now" | "later" }[];
 }
 
 /** A strip's fitting lines on a page (v0.9 E73), from the real page: A4 across, content 30 to 200 mm, the strip's
@@ -297,7 +297,8 @@ export function stripSteps(project: Project, it: GaItem, strip: string): StripSt
         const b = pieceOf(j.terminals[j.terminals.length - 1]!);
         const done = lines.findIndex((l) => l.jumper && l.piece === b) < from;
         const now = lines.slice(from, to).some((l) => l.jumper && l.piece === b);
-        return { from: a, to: b, at: done ? ("done" as const) : now ? ("now" as const) : ("later" as const) };
+        const foot = ((pieces[a]?.terminals.findIndex((e) => e.id === j.terminals[0]) ?? 0) + 1) / (pieces[a]?.levels ?? 1);
+        return { from: a, to: b, foot, at: done ? ("done" as const) : now ? ("now" as const) : ("later" as const) };
       }),
     });
   }

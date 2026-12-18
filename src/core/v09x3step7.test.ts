@@ -36,7 +36,7 @@ describe("v0.9 E73: a terminal strip built up piece by piece, numbered as it goe
   });
   test("the strip's picture: every piece, this page's now; its jumper; where it goes, the whole backplate", () => {
     expect(x5.strip!.pic.every((q) => q.at === "now")).toBe(true);
-    expect(x5.strip!.jumpers).toEqual([{ from: 2, to: 4, at: "now" }]);
+    expect(x5.strip!.jumpers).toEqual([{ from: 2, to: 4, foot: 1, at: "now" }]);
     expect(x5.area).toBeTruthy();
     expect(x5.items.some((it) => it.heavy)).toBe(true);
   });
