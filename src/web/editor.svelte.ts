@@ -254,6 +254,10 @@ export class Editor {
   gaDimStyle: "chain" | "baseline" = $state("chain");
   /** Sheet settings open in the floating properties box (nothing need be selected). */
   sheetSettings: boolean = $state(false);
+  /** Counts asks to see Properties (v0.9 E97: a double-click on a part in Layout): its box unfolds where it was folded away. */
+  propsAsk = $state(0);
+  /** Each sheet's view and the panel's canvas's, by tile (v0.9 E120): its centre (mm) and its scale. For this session only. */
+  views = new Map<string, { cx: number; cy: number; mmPerPx: number }>();
   /** An element just jumped to (goTo): ringed until the selection moves on. */
   highlight: string | null = $state(null);
   /** A part ringed while its row in Simulate's panel is hovered (v0.8 E113): the view doesn't move. */

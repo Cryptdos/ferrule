@@ -14,6 +14,7 @@
     top = 162,
     right = 12,
     width = 320,
+    ask = 0,
     onclose,
     children,
     actions,
@@ -23,6 +24,8 @@
     top?: number;
     right?: number;
     width?: number;
+    /** Counted up to open it out where it's folded away (v0.9 E97). */
+    ask?: number;
     onclose?: () => void;
     children: Snippet;
     actions?: Snippet;
@@ -34,6 +37,10 @@
   let min = $state(!!saved?.min);
   let box: HTMLDivElement | undefined = $state();
   let drag: { cx: number; cy: number; x: number; y: number } | null = null;
+
+  $effect(() => {
+    if (ask) min = false;
+  });
 
   function save() {
     keepPlace(KEY, { ...(pos ?? {}), min });
