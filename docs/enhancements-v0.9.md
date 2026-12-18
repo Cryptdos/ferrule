@@ -1033,7 +1033,7 @@
 
 - [x] **E188. Check: a modular isolator with a door handle.** *Built: PR 541.* *Feature. Check; v0.9 E158.* *Your question:* should it say something? A modular switch is worked by its own toggle, inside the panel, and has nothing for a door handle's shaft to turn. An isolator worked through the door whose device is *Modular* is a warning: *Q1 is worked through the door, and its device is modular: it has no shaft*. **Ruled 18 Dec 2026:** a *Block* (E187) the same.
 
-- [ ] **E189. A lever handle points away from its mark.** *Fix. `leverSwing()`, `swingMeets()` and the lever's drawing (`ga.ts`, `GaLayer.svelte`), its 3D model, v0.9 E94.* **Ruled 18 Dec 2026, with your mock-up:** off is at the top of the plate and on at its left (worded *0 OFF* and *I ON*, as the build has them now and as E187's are); the lever hangs down when off and points right when on, opposite its mark each time. The swing that Check keeps clear is that one.
+- [x] **E189. A lever handle points away from its mark.** *Built: PR 542.* *Fix. `leverSwing()`, `swingMeets()` and the lever's drawing (`ga.ts`, `GaLayer.svelte`), its 3D model, v0.9 E94.* **Ruled 18 Dec 2026, with your mock-up:** off is at the top of the plate and on at its left (worded *0 OFF* and *I ON*, as the build has them now and as E187's are); the lever hangs down when off and points right when on, opposite its mark each time. The swing that Check keeps clear is that one.
 
 ### The panel, and its 3D view
 
