@@ -88,8 +88,8 @@ describe("v0.9 E112: more done in one step", () => {
     expect(plates.some((x) => x.rows.length === PACK_STEP_MAX)).toBe(true);
     const fitted = plates.flatMap((x) => x.items.filter((i) => i.heavy).map((i) => i.id));
     expect(new Set(fitted).size).toBe(fitted.length);
-    // PAN1's own pages (v0.9 E153) aside.
-    expect(pack.filter((x) => !x.of.startsWith("Backplate C1")).length).toBeLessThan(70);
+    // PAN1's own pages (v0.9 E153) aside, and the cutting out and the plates inside the door (v0.9 E163, E164).
+    expect(pack.filter((x) => !x.of.startsWith("Backplate C1") && x.title !== "Cut out" && x.title !== "Inside the door: label plates").length).toBeLessThan(70);
   });
 });
 

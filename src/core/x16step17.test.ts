@@ -11,11 +11,11 @@ describe("E383: a build pack", () => {
   const { project: ks } = buildKs01(null);
   const pack = buildPack(ks);
 
-  test("its pages in the routine's order (v0.9 E10, turning round E383's): inventory, checklist, mark out, drill, then fitting", () => {
+  test("its pages in the routine's order (v0.9 E10, turning round E383's): inventory, checklist, mark out, drill, cut out, then fitting", () => {
     expect(pack[0]!.title).toBe("Build inventory");
     const ops = pack.map((p) => p.title.replace(" (continued)", ""));
     const rank = (t: string) =>
-      t === "Build inventory" ? 0 : t === "Checklist" ? 1 : t === "Mark out" ? 2 : t.startsWith("Drill") ? 3 : t === "Screwed down" ? 4 : t === "Rail and trunking" ? 5 : / (label plates|what's fitted)$/.test(t) ? 6 : t.startsWith("On rail") || t.startsWith("On PAN") ? 7 : -1;
+      t === "Build inventory" ? 0 : t === "Checklist" ? 1 : t === "Mark out" ? 2 : t.startsWith("Drill") ? 3 : t === "Cut out" ? 3.5 : t === "Screwed down" ? 4 : t === "Rail and trunking" ? 5 : / (label plates|what's fitted)$/.test(t) ? 6 : t.startsWith("On rail") || t.startsWith("On PAN") ? 7 : -1;
     expect(ops.every((t) => rank(t) >= 0)).toBe(true);
     expect(ops.map(rank)).toEqual([...ops.map(rank)].sort((a, b) => a - b));
     // Numbered steps after the inventory and the checklist.

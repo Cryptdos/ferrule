@@ -149,9 +149,9 @@ describe("v0.9 E4: a panel's sides, and its depth", () => {
   test("the build pack: the side by itself", () => {
     const { p } = ks();
     const pages = buildPack(p).filter((x) => x.of === "Right side");
-    // Marked out by itself, then fitted (v0.9 E10's routine; its cut-out a rectangle, not drilled).
-    expect(pages.map((x) => x.title)).toEqual(["Mark out", "The right side: what's fitted"]);
-    expect(pages[1]!.rows[0]!.what).toContain("M29-33");
+    // Marked out by itself, cut out (a rectangle isn't drilled: v0.9 E163), then fitted (v0.9 E10's routine).
+    expect(pages.map((x) => x.title)).toEqual(["Mark out", "Cut out", "The right side: what's fitted"]);
+    expect(pages[2]!.rows[0]!.what).toContain("M29-33");
   });
 
   test("the interface: the panel's depth in the Panel window (v0.9 E85), a side's settings say how it's seen", () => {
