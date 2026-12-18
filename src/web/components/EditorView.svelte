@@ -514,7 +514,11 @@
 
   const inWindow = (t: EventTarget | null) => t instanceof Element && !!t.closest('[role="dialog"]');
 
+  /** Alt held: each workbench's button shows its key (v0.9 E99). Let go, or the window left, they go. */
+  let altDown = $state(false);
+
   function onKey(e: KeyboardEvent) {
+    if (e.key === "Alt") altDown = true;
     // Alt held for a click or a drag (v0.8 E206) never reaches the browser's menu.
     if (e.key === "Alt" && !isTyping(e.target)) e.preventDefault();
     // Windows don't block the drawing: keys work on it unless a window has the focus.
@@ -720,7 +724,9 @@
 
 <svelte:window
   onkeydown={onKey}
+  onblur={() => (altDown = false)}
   onkeyup={(e) => {
+    if (e.key === "Alt") altDown = false;
     // A run of nudges ends when the arrow's let go (v0.8 E200): the next press is a new undo.
     if (e.key.startsWith("Arrow")) nudgeRun++;
     // Alt pressed and let go on its own stays on the sheet (v0.8 E206): on Windows the browser would take the focus
@@ -750,15 +756,15 @@
       <!-- The project's title, or its file's name until it has one (v0.6 E36); shortened first when the bar is narrow. -->
       <strong class="title" title={editor.filePath ? `${barTitle}\n${editor.filePath}` : barTitle}>{barTitle}</strong>
       <div class="workbench" role="group" aria-label="Workbench">
-        <LabelButton icon="design" label="Design" compact={compactBar} active={editor.mode === "design"} onclick={() => pickBench("design")}
+        <LabelButton icon="design" label="Design" compact={compactBar} keycap={altDown ? "1" : ""} active={editor.mode === "design"} onclick={() => pickBench("design")}
           title="What the panel has: systems, plant and points, the controller. Nothing is drawn here (Alt+1)" />
-        <LabelButton icon="draft" label="Draft" compact={compactBar} active={editor.mode === "draft"} onclick={() => pickBench("draft")}
+        <LabelButton icon="draft" label="Draft" compact={compactBar} keycap={altDown ? "2" : ""} active={editor.mode === "draft"} onclick={() => pickBench("draft")}
           title={worksOn("draft", sheetKind(editor.page)) ? "The electrical drawing: parts, wires, rails, plant (Alt+2)" : "The electrical drawing: goes to the schematic sheet last drafted on (Alt+2)"} />
-        <LabelButton icon="annotate" label="Annotate" compact={compactBar} active={editor.mode === "annotate"} onclick={() => pickBench("annotate")}
+        <LabelButton icon="annotate" label="Annotate" compact={compactBar} keycap={altDown ? "3" : ""} active={editor.mode === "annotate"} onclick={() => pickBench("annotate")}
           title="Text, boxes, label plates, sections, revision clouds and pictures (Alt+3)" />
-        <LabelButton icon="ga" label="Layout" compact={compactBar} active={editor.mode === "ga"} onclick={() => pickBench("ga")}
+        <LabelButton icon="ga" label="Layout" compact={compactBar} keycap={altDown ? "4" : ""} active={editor.mode === "ga"} onclick={() => pickBench("ga")}
           title={editor.page.ga ? "General arrangement: the panel laid out at true scale (Alt+4)" : "General arrangement: goes to the layout sheet last worked on (Alt+4)"} />
-        <LabelButton icon="simulate" label="Simulate" compact={compactBar} active={editor.mode === "simulate"} onclick={() => pickBench("simulate")}
+        <LabelButton icon="simulate" label="Simulate" compact={compactBar} keycap={altDown ? "5" : ""} active={editor.mode === "simulate"} onclick={() => pickBench("simulate")}
           title="Try the logic as drawn (Alt+5)" />
       </div>
       <span class="grow"></span>
@@ -864,6 +870,10 @@
         <LabelButton icon="ga" label="Panel…" active={!!open.panel} onclick={() => toggle("panel")} title="The panel's settings in one place: its enclosure, its rules of thumb, its panel data and build notes" />
         <LabelButton icon="schedules" label="Schedules" active={!!open.schedules} onclick={toggleSchedules} title="Terminal and cable schedules, and the bill of materials" />
         <LabelButton icon="place" label={editor.page.ga?.view === "detail" ? "Place detail…" : "Place parts…"} active={!!open.place} onclick={() => toggle("place")} title="Parts from the schematic not on a GA yet: pick one, then click on the sheet" />
+        {#if editor.page.surface}
+          <!-- The surface's own (v0.9 E97): nothing opened them on the panel's canvas, where a surface has no row in Sheets. -->
+          <LabelButton icon="gear" label="Properties" active={gaSelected || editor.sheetSettings} onclick={() => (gaSelected || editor.sheetSettings ? closeProps() : ((editor.sheetSettings = true), editor.propsAsk++))} title="What's picked, or with nothing picked the surface itself: its size, its scale on paper, whether it's locked in place" />
+        {/if}
         <LabelButton icon="pdf" label="Export label plates…" active={false} onclick={exportPlates} title={exporting ? "Exporting…" : "Every plate in the project as one PDF for the engraver: the schedule, then each plate dimensioned"} />
         <!-- The build pack (v0.8 E383): the panel a stage a page, for the builder. -->
         <LabelButton icon="pdf" label="Export layouts…" active={false} onclick={() => (layoutsAsk = true)} title={exporting ? "Exporting…" : "The panel as an orthographic set apart from the drawing set, split across pages, each at a stated scale; then its panel data and build notes"} />
@@ -890,7 +900,7 @@
       <FloatBox title="Simulation" store="sim" width={420}><SimPanel {editor} {sim} onexpectations={() => (open.expectations = true)} /></FloatBox>
     {:else if editor.mode === "ga"}
       {#if gaSelected || editor.sheetSettings}
-        <FloatBox title={gaSelected ? "Properties" : "Sheet"} store="props" onclose={closeProps}>
+        <FloatBox title={gaSelected ? "Properties" : editor.page.surface ? "Surface" : "Sheet"} store="props" ask={editor.propsAsk} onclose={closeProps}>
           {#if editor.sheetSettings && !gaSelected}<SheetProps {editor} />{/if}
           <GaProps {editor} />
         </FloatBox>

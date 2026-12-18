@@ -248,7 +248,7 @@
     const ro = new ResizeObserver(([entry]) => {
       const first = box.w === 1200 && box.h === 800;
       box = { w: entry!.contentRect.width, h: entry!.contentRect.height };
-      if (first) fit();
+      if (first && !restoreView()) fit();
     });
     ro.observe(svg);
     return () => ro.disconnect();
@@ -476,6 +476,48 @@
     const mmPerPx = Math.max((x1 - x0) / aw, (y1 - y0) / bh);
     view = { x: (x0 + x1) / 2 - (inset + aw / 2) * mmPerPx, y: (y0 + y1) / 2 - (bh / 2) * mmPerPx, w: box.w * mmPerPx };
   }
+  /**
+   * Each sheet's zoom and place, and the panel's canvas's (v0.9 E120), kept for this tile for the session: a sheet
+   * comes back where it was left, and one not seen before is fitted. The panel's is kept in its own millimetres, so it's
+   * the same whichever surface was worked on when it was left; as a centre and a scale, so it holds as the tile is sized.
+   */
+  const viewKey = $derived(`${tile ?? ""}|${picture ? "panel" : page.id}`);
+  let shownKey = "";
+  /** A sheet millimetre of the panel's canvas as a panel one: k sheet mm a panel mm, from (x0, y0). */
+  const panelMap = (): { k: number; x0: number; y0: number } | null => {
+    if (!picture || !here || !page.ga) return null;
+    const [ux, uy] = panelUnits(0, 0);
+    return { k: mmToUnits(page.ga, 1) * UNIT_MM, x0: AREA_MM.x + ux * UNIT_MM, y0: AREA_MM.y + uy * UNIT_MM };
+  };
+  function restoreView(): boolean {
+    const was = editor.views.get(viewKey);
+    if (!was) return false;
+    const m = panelMap() ?? { k: 1, x0: 0, y0: 0 };
+    const w = was.mmPerPx * m.k * box.w;
+    view = { x: m.x0 + was.cx * m.k - w / 2, y: m.y0 + was.cy * m.k - (was.mmPerPx * m.k * box.h) / 2, w };
+    return true;
+  }
+  $effect(() => {
+    const key = viewKey;
+    const v = { x: view.x, y: view.y, w: view.w };
+    const size = { w: box.w, h: box.h };
+    untrack(() => {
+      // Not measured yet: the first measure fits it or brings it back.
+      if (size.w === 1200 && size.h === 800 && !shownKey) return;
+      if (key !== shownKey) {
+        const first = !shownKey;
+        shownKey = key;
+        if (!first) {
+          if (!restoreView()) fit();
+          return;
+        }
+      }
+      const m = panelMap() ?? { k: 1, x0: 0, y0: 0 };
+      const s = v.w / Math.max(1, size.w);
+      editor.views.set(key, { cx: (v.x + v.w / 2 - m.x0) / m.k, cy: (v.y + (s * size.h) / 2 - m.y0) / m.k, mmPerPx: s / m.k });
+    });
+  });
+
   /** Where a layout drag stops, in units (v0.8 E186): the drawing area, or on the panel's canvas (v0.9 E12) its surface's own paper. */
   function dragBounds(): { x0: number; y0: number; x1: number; y1: number } {
     if (!here || !page.ga) return { x0: 0, y0: 0, x1: AREA_UNITS.w, y1: AREA_UNITS.h };
@@ -2410,6 +2452,8 @@
       return;
     }
     if (editor.tool !== "select") return;
+    // On the panel a double-click on a part opens its Properties (v0.9 E97), folded away or not.
+    if (editor.mode === "ga" && editor.selection.length) editor.propsAsk++;
     const pt = toUnits(e);
     // A plant view's words beside a section's break (v0.8 E120) follow them, as a link end is followed. They sit
     // outside the view's box, so they're looked for on every plant view first.
@@ -3463,8 +3507,9 @@
     touch-action: none;
     user-select: none;
   }
+  /* Drawing and placing (v0.9 E118): a light cross with a dark edge, seen on any colour of sheet; the system's crosshair was lost on *Dim*. */
   .canvas.crosshair {
-    cursor: crosshair;
+    cursor: var(--draw-cursor), crosshair;
   }
   .canvas.grab {
     cursor: grab;

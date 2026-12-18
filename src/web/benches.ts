@@ -5,15 +5,17 @@
  * whole panel, so it stays wherever it's going. Nothing here is kept in the file.
  */
 export type Bench = "design" | "draft" | "annotate" | "ga" | "simulate";
-export type SheetKind = "schematic" | "ga" | "spare";
+/** `surface`: one of the panel's, on its canvas (v0.9 E100), where Annotate doesn't work. */
+export type SheetKind = "schematic" | "ga" | "spare" | "surface";
 
-export const sheetKind = (page: { ga?: unknown; spare?: unknown }): SheetKind => (page.ga ? "ga" : page.spare ? "spare" : "schematic");
+export const sheetKind = (page: { ga?: unknown; spare?: unknown; surface?: unknown }): SheetKind => (page.surface ? "surface" : page.ga ? "ga" : page.spare ? "spare" : "schematic");
 
-const OPENS_IN: Record<SheetKind, Bench> = { schematic: "draft", ga: "ga", spare: "annotate" };
+const OPENS_IN: Record<SheetKind, Bench> = { schematic: "draft", ga: "ga", spare: "annotate", surface: "ga" };
 const WORKS_ON: Record<SheetKind, Bench[]> = {
   schematic: ["draft", "annotate", "simulate"],
   ga: ["ga", "annotate", "simulate"],
   spare: ["annotate", "simulate"],
+  surface: ["ga", "simulate"],
 };
 
 /** Whether a workbench can be used on a kind of sheet. */
@@ -41,7 +43,7 @@ export const BENCH_KEYS: Bench[] = ["design", "draft", "annotate", "ga", "simula
  */
 export function sheetForBench(
   bench: Bench,
-  pages: { id: string; ga?: unknown; spare?: unknown }[],
+  pages: { id: string; ga?: unknown; spare?: unknown; surface?: unknown }[],
   open: string,
   last: Partial<Record<Bench, string>>,
 ): string | null | false {

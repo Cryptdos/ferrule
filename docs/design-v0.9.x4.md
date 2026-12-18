@@ -123,6 +123,7 @@ The user tests the final build only: **one build, one release**, its steps run s
 - **Step 1 (PR 505), E80:** the page asks its own Ferrule every ten minutes, so a page left open says so within ten minutes of the server's hourly check. The link opens in a new tab. The dot sits on the Settings button's corner, where Check's badge sits on its.
 - **Step 2 (PR 506), E146:** the fault was a window moved partly off the screen: dragged by its other edge, its far edge stayed off. It now comes onto the screen that way as it's sized; moving a window by its title can still take it part way off, as before. **E149:** a face this computer doesn't have isn't in the list (a test of its width), so on Windows all five show. **R4** (*No font pickers*) is reworded in part, as §2 says.
 - **Step 3 (PR 507), E148:** the *layouts'* export had the sheet's frame too, by the same code: it takes the plain border as well. §3's table said the network diagrams' *sheets*; the entry is of the export, so a diagram placed as a sheet in the set keeps the set's frame and title block, and no sheet moves.
+- **Step 4 (PR 508), E97:** a part's Properties did come back on the next click of it; what nothing brought back was the surface's own (its size, scale and lock), as a surface has no row in Sheets to open them from. *Properties* on Layout's bar, on the panel, shows what's picked or the surface itself; a double-click on a part opens its Properties, unfolding the box. **E120:** kept for the session, not in the file; a new tile still opens fitted.
 
 ## 7. What follows
 
