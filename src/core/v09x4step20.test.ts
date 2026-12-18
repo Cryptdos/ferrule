@@ -63,12 +63,12 @@ describe("E153: a pan assembly's make-up", () => {
     const [d] = parseProjectDevices([{ id: "x", name: "Pan", maker: "", part: "", kind: "assembly", w: 350, h: 470, d: 105, pan: { ways: 6 } }]);
     expect(d?.pan?.ways).toBe(6);
   });
-  test("its ways are the left's from the top, then the right's, three poles each; its slot under the busbar", () => {
+  test("its ways are odds down the left and evens down the right (v0.9 E185), three poles each; its slot under the busbar", () => {
     const z = panSize(PAN_START);
     const s = panParts(PAN_START, z.w, z.h);
     expect(s.poles.length).toBe(24);
-    expect(s.poles.filter((x) => x.side === "left").map((x) => x.way)).toEqual([1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4]);
-    expect(s.poles.find((x) => x.way === 5 && x.line === 0)!.y).toBe(s.poles[0]!.y);
+    expect(s.poles.filter((x) => x.side === "left").map((x) => x.way)).toEqual([1, 1, 1, 3, 3, 3, 5, 5, 5, 7, 7, 7]);
+    expect(s.poles.find((x) => x.way === 2 && x.line === 0)!.y).toBe(s.poles[0]!.y);
     expect(s.slot.w).toBe(72);
     expect(s.slot.x + s.slot.w / 2).toBe(s.bus.x + s.bus.w / 2);
     // Everything's inside its outline.
@@ -204,10 +204,12 @@ describe("E153: on the schematic, nothing that isn't drawn", () => {
     const feeds = p.pages.flatMap((pg) => pg.segments.map((s) => [s, new Map(pg.elements.map((e) => [e.id, e]))] as const)).filter(([s]) => [s.from[0], s.to[0]].includes(parts.panN1!.id));
     expect(feeds.some(([s, m]) => [s.from[0], s.to[0]].some((id) => m.get(id)?.symbol === "rail"))).toBe(true);
   });
-  test("Show pan ways: off to start; on, the way beside the tag and not in it", () => {
+  test("Show pan ways: on in a new project (v0.9 E186), a tick still; on, the way beside the tag and not in it", () => {
     const { p, one, sw } = wired();
     renumber(p);
     const tag = one.tag;
+    expect(p.showPanWays).toBe(true);
+    setShowPanWays(p, false);
     expect(elementTexts(one, p).tag).toBe(tag);
     setShowPanWays(p, true);
     expect(panWays(p).get(one.id)!.name).toBe("1L2");
@@ -254,7 +256,7 @@ describe("E153: Check, the bill of materials, the pack and the 3D view", () => {
     expect(ways.flatMap((s) => s.rows!).map((r) => r.note)).toEqual(["1L1", "1L2", "1L3", "2TP", "5TP"]);
     expect(ga.pan!.kind).toBe("assembly");
     // Each with its top where it is: towards the busbar, the left's at their right and the right's at their left.
-    expect(ways.flatMap((s) => s.items).filter((x) => x.heavy).map((x) => x.top)).toEqual(["right", "right", "right", "right", "left"]);
+    expect(ways.flatMap((s) => s.items).filter((x) => x.heavy).map((x) => x.top)).toEqual(["right", "right", "right", "left", "right"]);
     // Its four fixings marked out and counted, its corners not.
     const marks = pack.find((s) => s.title === "Mark out" && s.of === "Backplate C1")!.marks!;
     expect(marks.map((m) => m.kind)).toEqual(["pilot", "pilot", "pilot", "pilot"]);
@@ -275,7 +277,7 @@ describe("E153: the interface", () => {
   test("a tool of Panel's, its device's section, a breaker's way and the project's tick", () => {
     expect(readFileSync("src/web/partkeys.ts", "utf8")).toContain('tool: "ga-pan"');
     expect(readFileSync("src/web/components/DeviceProps.svelte", "utf8")).toContain("<h4>Pan assembly</h4>");
-    expect(readFileSync("src/web/components/Props.svelte", "utf8")).toContain("its neutral and its earth go in hole");
+    expect(readFileSync("src/web/components/Props.svelte", "utf8")).toContain("{barSaid(panOf(editor.project, on.asm), on.hole)}");
     expect(readFileSync("src/web/components/ProjectDialog.svelte", "utf8")).toContain("Show pan ways");
   });
 });

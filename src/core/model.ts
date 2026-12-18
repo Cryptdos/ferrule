@@ -1499,7 +1499,7 @@ export interface Project {
    * is the latest revision's issue when it was turned on. Unset: off.
    */
   numberingLock?: { at: string };
-  /** *Show pan ways* (v0.9 E153): a device on a pan assembly's way says which beside its tag on the sheets, *F3 · way 3*. */
+  /** *Show pan ways* (v0.9 E153): a device on a pan assembly's way says which beside its tag on the sheets, *F3 · 1L1*. On in a new project (v0.9 E186). */
   showPanWays?: true;
   /** The highest label plate number given (v0.8 E1): the next plate is one more, so a deleted plate's tag isn't given out again. */
   plateTags?: number;
@@ -1611,6 +1611,8 @@ export function newProject(id: string, title = "Untitled project"): Project {
     assets: {},
     backups: { ...DEFAULT_BACKUPS },
     inspectionChecks: [...DEFAULT_INSPECTION_CHECKS],
+    // On to start (v0.9 E186, R9's second exception).
+    showPanWays: true,
   };
 }
 

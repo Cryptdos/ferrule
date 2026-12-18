@@ -4,7 +4,7 @@
  * A part on a rail starts just over its lips.
  */
 import { TONE } from "./models3d";
-import { panBarLength, type PanParts, type PanSpec } from "./pan";
+import { PAN_LINE, PAN_NUMBER, lineAt, numberAt, panBarLength, type PanParts, type PanSpec } from "./pan";
 import { box, group, prism, round, text, type Look, type Solid } from "./solids";
 
 export interface Size {
@@ -489,14 +489,28 @@ export function trunkingModel(s: Size): Solid[] {
   ];
 }
 
-/** A pan assembly (v0.9 E153): its plate, its busbar, its ways' rails, its neutral and earth bars on their insulators, its fixings. What's on it is drawn by itself. */
-export function panModel(s: Size, spec: PanSpec, p: PanParts): Solid[] {
+/** L1, L2 and L3 where nothing on a pan says their colours: brown, black and grey. */
+export const PAN_COLOURS = ["#7a4a24", "#22262a", "#8c9499"] as const;
+/** Black or white, whichever reads better on a colour. */
+const inkOn = (hex: string): string => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];
+  return 0.2126 * r ** 2.2 + 0.7152 * g ** 2.2 + 0.0722 * b ** 2.2 > 0.18 ? TONE.black : TONE.white;
+};
+/**
+ * A pan assembly (v0.9 E153): its plate, its busbar under its cover, its ways' rails, its neutral and earth bars on their
+ * insulators and its fixings. On the cover (v0.9 E208), as a board's is marked, each way's number and each pole's line in
+ * its colour (`lines`), a line down the middle and one between ways: what's on a way never hides them. What's on it is
+ * drawn by itself.
+ */
+export function panModel(s: Size, spec: PanSpec, p: PanParts, lines: readonly string[] = PAN_COLOURS): Solid[] {
   const lie = (b: { x: number; y: number; w: number; h: number }, z0: number, z1: number, c: string, look: Partial<Look> = {}) => box(b.x, b.y, z0, b.x + b.w, b.y + b.h, z1, c, look);
   const bar = (b: { x: number; y: number; w: number; h: number }, holes: number, foot: string, c: string): Solid[] => {
     const step = (b.h * (panBarLength(holes) - 20)) / panBarLength(holes) / holes;
     const from = (b.h - step * holes) / 2;
     return [lie({ x: b.x + b.w * 0.1, y: b.y + 2, w: b.w * 0.8, h: 12 }, 2, 14, foot), lie({ x: b.x + b.w * 0.1, y: b.y + b.h - 14, w: b.w * 0.8, h: 12 }, 2, 14, foot), lie(b, 14, 22, c, { m: "metal" }), ...Array.from({ length: holes }, (_, i) => screw(b.x + b.w / 2, b.y + from + (i + 0.5) * step, 22, 2.6)).flat()];
   };
+  const c = p.cover;
+  const top = 48;
   return [
     box(0, 0, 0, s.w, s.h, 2, "#dfe2dd", { m: "paint" }),
     lie(p.bus, 2, 34, TONE.copper, { m: "metal" }),
@@ -506,6 +520,25 @@ export function panModel(s: Size, spec: PanSpec, p: PanParts): Solid[] {
     ...p.neutral.flatMap((b) => bar(b, spec.nHoles, TONE.blue, TONE.brass)),
     ...p.earth.flatMap((b) => bar(b, spec.eHoles, TONE.yellow, TONE.brass)),
     ...p.fixings.flatMap(([x, y]) => screw(x, y, 2, 3.4)),
+    // The busbar's cover, as high as a breaker's terminals, so its edges are seen past them.
+    lie(p.cover, 2, top, "#f3f3ef"),
+    box(c.x + c.w / 2 - 0.5, c.y, top, c.x + c.w / 2 + 0.5, c.y + c.h, top + 0.1, TONE.black),
+    ...p.poles.flatMap((q) => {
+      const out: Solid[] = [];
+      if (q.line === 0) {
+        const half = q.side === "left" ? c.x : c.x + c.w / 2;
+        if (q.way > 2) out.push(box(half, q.y - 0.5, top, half + c.w / 2, q.y + 0.5, top + 0.1, TONE.black));
+        const [x, y] = numberAt(spec, c, q);
+        out.push(text(x, y, top + 0.1, Math.min(9, spec.poles * spec.pitch * 0.7, (PAN_NUMBER * 1.5) / String(spec.ways).length), String(q.way), TONE.black));
+      }
+      if (spec.poles === 3) {
+        const [x, y] = lineAt(c, q);
+        const bg = lines[q.line] ?? PAN_COLOURS[q.line]!;
+        const [w, h] = [PAN_LINE * 0.78, Math.min(12, q.h * 0.78)];
+        out.push(box(x - w / 2, y - h / 2, top, x + w / 2, y + h / 2, top + 0.3, bg), text(x, y, top + 0.4, Math.min(6.2, h * 0.62), `L${q.line + 1}`, inkOn(bg)));
+      }
+      return out;
+    }),
   ];
 }
 

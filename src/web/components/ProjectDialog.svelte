@@ -186,14 +186,14 @@
         <span class="hint">Off: Renumber numbers everything not locked by hand. Turn it on when the numbers are final.</span>
       {/if}
     </div>
-    <!-- The sheets' drawing (v0.9 E153): off to start, so the schematic stays uncluttered. -->
+    <!-- The sheets' drawing (v0.9 E153): on in a new project (v0.9 E186). -->
     <h3>On the sheets</h3>
     <div class="row">
-      <label class="inline" title="A device on a pan assembly's way says which way beside its tag: F3 · way 3">
+      <label class="inline" title="A device on a pan assembly's way says which way beside its tag: F3 · 1L1">
         <input type="checkbox" checked={!!editor.project.showPanWays} onchange={(e) => editor.apply((p) => setShowPanWays(p, e.currentTarget.checked))} />
         Show pan ways
       </label>
-      <span class="hint">A breaker on a pan assembly's way reads <em>F3 · way 3</em>.</span>
+      <span class="hint">A breaker on a pan assembly's way reads <em>F3 · 1L1</em>.</span>
     </div>
     <h3>Revisions</h3>
     <table>

@@ -67,7 +67,7 @@
   import { displayTag, mainContactsCoilLabel, tagPrefix } from "../../core/tags";
   import { EARTH_DIST, WIRE_SIZES, voltageBand, type ParamValue } from "../../core/model";
   import { isLitButton } from "../../core/ga";
-  import { panName, panWays } from "../../core/pan";
+  import { barSaid, panName, panOf, panWays } from "../../core/pan";
   import { supplyOf, wireSize } from "../../core/conductors";
   import { describeExpectation, formLabel, isInputForm, pointRef } from "../../core/points";
   import { terminalLabel } from "../../core/terminals";
@@ -896,9 +896,9 @@
       {/if}
     {/if}
     {#if one.symbol === "isolator" || one.symbol === "fuse"}
-      <!-- Which way of a pan assembly it's on, read from the layout, and the hole its neutral and earth go in (v0.9 E153). -->
+      <!-- Which way of a pan assembly it's on, read from the layout, and the bar and the hole its neutral and earth go in (v0.9 E153, E185). -->
       {@const on = panWays(editor.project).get(one.id)}
-      {#if on}<p class="hint">On {panName(on.asm)} at {on.name}: its neutral and its earth go in hole {on.hole} of the bars.</p>{/if}
+      {#if on}<p class="hint">On {panName(on.asm)} at {on.name}. {barSaid(panOf(editor.project, on.asm), on.hole)}.</p>{/if}
     {/if}
     <div class="row">
       <span>Rotation {one.rot}°</span>

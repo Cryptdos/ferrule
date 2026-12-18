@@ -15,7 +15,7 @@ import type { ProjectDevice } from "./devices";
 import type { Element, GaItem, Page, Project } from "./model";
 
 export interface PanSpec {
-  /** How many ways, shared out either side of the busbar: the left's first, from the top, then the right's. */
+  /** How many ways: 1 at the top left, 2 at the top right, and so on down, odds on the left and evens on the right (v0.9 E185). */
   ways: number;
   /** Poles a way: three (L1, L2, L3) on a three-phase board. */
   poles: 1 | 3;
@@ -58,8 +58,14 @@ export function parsePan(v: unknown): PanSpec {
   };
 }
 
-/** Its parts' usual sizes, mm: the busbar's width, a protective device's length across its rail, a modular pole. */
+/**
+ * Its parts' usual sizes, mm: the busbar's width; the cover over it (v0.9 E208), each side of its middle a way's number
+ * and, at its edge by the ways, a pole's line; a protective device's length across its rail; a modular pole.
+ */
 export const PAN_BUS = 30;
+export const PAN_LINE = 12;
+export const PAN_NUMBER = 13;
+export const PAN_COVER = 2 * (PAN_LINE + PAN_NUMBER);
 export const PAN_DEVICE = 90;
 const POLE = 18;
 const RAIL = 35;
@@ -77,19 +83,23 @@ export interface Box {
   h: number;
 }
 
-/** The rows of poles on each side: the left's ways, then the right's. */
+/** The rows of poles on each side: the left has the odd way over. */
 const rowsOf = (s: PanSpec): number => Math.ceil(s.ways / 2) * s.poles;
 /** Its rails' length (v0.9 E153): from its ways. */
 export const panRailLength = (s: PanSpec): number => rowsOf(s) * s.pitch;
 /** A neutral or earth bar's length, from its holes: 12.5 mm a hole and its ends. */
 export const panBarLength = (holes: number): number => holes * 12.5 + 20;
 
+/** Where a way's number goes on the cover, and a pole's line (v0.9 E208): the middle of each, mm from the pan's top left. */
+export const numberAt = (s: PanSpec, c: Box, q: PanPole): [number, number] => [c.x + c.w / 2 + (q.side === "left" ? -1 : 1) * (PAN_NUMBER / 2), q.y - q.line * s.pitch + (s.poles * s.pitch) / 2];
+export const lineAt = (c: Box, q: PanPole): [number, number] => [q.side === "left" ? c.x + PAN_LINE / 2 : c.x + c.w - PAN_LINE / 2, q.y + q.h / 2];
+
 /** Its outer size from its parts, to start: typed over, since each maker's surround is its own. */
 export function panSize(s: PanSpec): { w: number; h: number; d: number } {
   const slot = s.incomerPoles * POLE;
   const bars = (s.nBars ? N_W : 0) + (s.eBars ? E_W + EDGE : 0) + 28;
   const low = Math.max(PAN_DEVICE, s.nBars ? panBarLength(s.nHoles) : 0, s.eBars ? panBarLength(s.eHoles) : 0);
-  return { w: Math.max(PAN_BUS + 2 * (PAN_DEVICE + TOP), slot + 2 * (bars + 49)), h: TOP + panRailLength(s) + GAP + low + FOOT, d: 105 };
+  return { w: Math.max(PAN_COVER + 2 * (PAN_DEVICE + TOP), slot + 2 * (bars + 49)), h: TOP + panRailLength(s) + GAP + low + FOOT, d: 105 };
 }
 
 /** A pole's place on the busbar: the way it's of, its line in it (0 L1, 1 L2, 2 L3), its side and its box. */
@@ -101,6 +111,8 @@ export interface PanPole extends Box {
 
 export interface PanParts {
   bus: Box;
+  /** The busbar's cover (v0.9 E208), from its first way to its last: the ways come up to it, either side. */
+  cover: Box;
   rails: Box[];
   poles: PanPole[];
   slot: Box;
@@ -114,14 +126,15 @@ export function panParts(s: PanSpec, w: number, h: number): PanParts {
   const cx = w / 2;
   const len = panRailLength(s);
   const bus = { x: cx - PAN_BUS / 2, y: TOP - 5, w: PAN_BUS, h: len + 10 };
-  const left = bus.x - PAN_DEVICE;
-  const right = bus.x + PAN_BUS;
+  const cover = { x: cx - PAN_COVER / 2, y: TOP - 1, w: PAN_COVER, h: len + 2 };
+  const left = cover.x - PAN_DEVICE;
+  const right = cover.x + PAN_COVER;
   const rail = (x: number): Box => ({ x: x + (PAN_DEVICE - RAIL) / 2, y: TOP - 5, w: RAIL, h: len + 10 });
+  // Odds down the left, evens down the right (v0.9 E185), as distribution boards are; they ran down the left, then the right.
   const poles: PanPole[] = [];
-  const perSide = Math.ceil(s.ways / 2);
   for (let i = 0; i < s.ways; i++) {
-    const side = i < perSide ? "left" : "right";
-    const row = (i % perSide) * s.poles;
+    const side = i % 2 === 0 ? "left" : "right";
+    const row = Math.floor(i / 2) * s.poles;
     for (let k = 0; k < s.poles; k++) poles.push({ way: i + 1, line: k, side, x: side === "left" ? left : right, y: TOP + (row + k) * s.pitch, w: PAN_DEVICE, h: s.pitch });
   }
   const low = TOP + len + GAP;
@@ -129,6 +142,7 @@ export function panParts(s: PanSpec, w: number, h: number): PanParts {
   const pair = (n: number, x: number, bw: number, bh: number): Box[] => (n === 0 ? [] : n === 1 ? [{ x, y: low, w: bw, h: bh }] : [{ x, y: low, w: bw, h: bh }, { x: w - x - bw, y: low, w: bw, h: bh }]);
   return {
     bus,
+    cover,
     rails: [rail(left), rail(right)],
     poles,
     slot,
@@ -240,9 +254,17 @@ export function wayName(s: Pick<PanSpec, "poles">, way: number, line: number, ro
 }
 /**
  * The hole a way's neutral and earth go in (v0.9 E153, ruled 18 Dec 2026), the same in each bar: numbered in step with the
- * poles, so 1L1's is 1, 1L3's is 3, and 2TP's is 4, its first pole's.
+ * poles, so 1L1's is 1, 1L3's is 3, and 2TP's is 4, its first pole's. A way's side doesn't say which bar it's on (v0.9
+ * E185): way 2 is on the right, its hole on the left bar.
  */
 export const barHole = (s: Pick<PanSpec, "poles">, way: number, line: number): number => (way - 1) * s.poles + line + 1;
+
+/** Which bar and hole a way's neutral and earth go in, as Properties says it (v0.9 E185): *N and E: left bar, hole 4*. */
+export function barSaid(s: PanSpec, hole: number): string {
+  const say = (n: number, holes: number) => (n === 0 ? "" : hole > n * holes ? `hole ${hole}, past the end of its bar${n === 1 ? "" : "s"}` : n === 1 ? `hole ${hole}` : `${hole <= holes ? "left" : "right"} bar, hole ${hole}`);
+  const [n, e] = [say(s.nBars, s.nHoles), say(s.eBars, s.eHoles)];
+  return n && n === e ? `N and E: ${n}` : [n && `N: ${n}`, e && `E: ${e}`].filter(Boolean).join("; ");
+}
 
 /** The way each drawn part is on (v0.9 E153), by its element: its name, and its hole in the neutral and earth bars. */
 export function panWays(project: Project): Map<string, { way: number; name: string; hole: number; asm: GaItem }> {

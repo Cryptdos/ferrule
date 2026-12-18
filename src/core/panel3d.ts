@@ -7,7 +7,7 @@ import { boxOf, buttonColourOf, depthOf, deviceById, doorCutout, doorDeviceLayou
 import { resolveFields } from "./fields";
 import { buttonModel, camModel, doorFurniture, doorMeterModel, estopModel, glandModel, grommetModel, handleModel, lampModel, plateModel, screenModel, selectorModel, shaftModel, type DoorFit } from "./models3d";
 import type { Element, GaItem, Page, PanelWall, Project } from "./model";
-import { batteryModel, blockModel, breakerModel, contactorModel, driveModel, earthBarModel, fuseModel, meterModel, moduleModel, netSwitchModel, panModel, railModel, relayModel, rotaryModel, socketModel, stripModel, supplyModel, switchModel, timerModel, transformerModel, trunkingModel, USUAL_DEPTH, type Size } from "./partmodels";
+import { batteryModel, blockModel, breakerModel, contactorModel, driveModel, earthBarModel, fuseModel, meterModel, moduleModel, netSwitchModel, panModel, PAN_COLOURS, railModel, relayModel, rotaryModel, socketModel, stripModel, supplyModel, switchModel, timerModel, transformerModel, trunkingModel, USUAL_DEPTH, type Size } from "./partmodels";
 import { panOf, panParts, panSeats } from "./pan";
 import { fitPlateText, legendPlateBox, plateColours, plateLineSizes, plateLinesLayout, plateRoom, plateTextBox, symbolPaths } from "./plates";
 import { box as solid, round, text, type Solid } from "./solids";
@@ -87,8 +87,8 @@ const EARTHBAR_DEPTH = 30;
 /** A top hat rail's depth, mm. */
 const RAIL_DEPTH = 7.5;
 const LABEL_DEPTH = 1.5;
-/** A pan assembly by itself, to the top of its busbar, mm. */
-const PAN_PLATE = 36;
+/** A pan assembly by itself, to the top of its busbar's cover, mm. */
+const PAN_PLATE = 49;
 /** The enclosure's own sheet, mm. */
 export const SHEET = 2;
 /** A handle's shaft's section, mm. */
@@ -216,6 +216,33 @@ function fittedModel(project: Project, page: Page, it: GaItem, kind: Fitted, s: 
 }
 /** A conductor's colour as a block is made in it. */
 const SWATCH: Record<string, string> = { Bn: "#7a4a24", Bk: "#22262a", Gy: "#8c9499", Bu: "#2b62b8", Rd: "#b5271d", GnYe: "#4f9a3c", Gn: "#2f8f4a", Wh: "#e6e6e0", Ye: "#e2b41e", Or: "#d9752a", Vt: "#6c4a9c" };
+
+/**
+ * L1, L2 and L3 on a pan's cover in the colours of what feeds it (v0.9 E208): the rail each of its ways' lines comes off,
+ * or its incomer's goes onto. Where none says, as usual.
+ */
+function panLineColours(project: Project, asm: GaItem, els: ReadonlyMap<string, Element>): string[] {
+  const out: string[] = [...PAN_COLOURS];
+  const said = new Set<number>();
+  const railOn = (el: string, terminal: string): string | undefined => {
+    const c = project.conductors.find((k) => k.terminals.some(([id, t]) => id === el && t === terminal));
+    const rail = c?.terminals.map(([id]) => els.get(id)).find((e) => e?.symbol === "rail");
+    return rail ? SWATCH[barColour(project, rail)] : undefined;
+  };
+  for (const { seat, els: on } of panSeats(project)) {
+    const el = on[0];
+    if (seat.asm.id !== asm.id || !el || el.symbol === "terminal") continue;
+    const n = seat.slot ? 3 : (seat.rows ?? 1);
+    for (let k = 0; k < n; k++) {
+      const line = seat.slot ? k : seat.pole!.line + k;
+      const c = line < 3 && !said.has(line) ? railOn(el.id, String(2 * k + (seat.slot ? 2 : 1))) : undefined;
+      if (!c) continue;
+      out[line] = c;
+      said.add(line);
+    }
+  }
+  return out;
+}
 
 /** A part's depth and whether it's known: its own, or a stand-in by what it is. */
 function depthFor(project: Project, it: GaItem, as?: Fitted | null): { d: number; guessed: boolean } {
@@ -367,7 +394,7 @@ export function panel3d(project: Project, at?: Page): Panel3d | null {
       model = earthBarModel(s, holes.points, holes.slots, Math.min(3.4, holes.d * 0.75));
     } else if (it.kind === "assembly") {
       const spec = panOf(project, it);
-      model = panModel(s, spec, panParts(spec, it.w, it.h));
+      model = panModel(s, spec, panParts(spec, it.w, it.h), panLineColours(project, it, els));
     } else if (it.kind === "label") model = plateModel(it, LABEL_DEPTH, false, wordsOn(project, page, it, false));
     add({ id: it.id, kind, name: nameOf(project, it), ...at, ...(guessed ? { guessed: true as const } : {}), ...(model ? { model, frame } : {}), ...(it.refs?.length ? { els: it.refs.slice() } : {}), ...(it.module ? { plant: it.module } : {}), ...more });
   };
