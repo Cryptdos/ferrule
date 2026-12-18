@@ -75,7 +75,8 @@ describe("E174: KS-01 sheet 14, a UPS across its bus", () => {
   });
   test("Check says nothing of it: it takes and gives 24 V DC, and the bus is fed", () => {
     const tags = [plant.ups!, plant.psu!, plant.battery1!, plant.battery2!].map((x) => x.tag);
-    const said = checkProject(p).filter((f) => f.level !== "info" && tags.some((t) => t && f.message.includes(t)));
+    // But where the power supply's fitted, which is v0.9 E203's case: it meets what's on the door.
+    const said = checkProject(p).filter((f) => f.level !== "info" && !f.message.includes("inside the enclosure") && tags.some((t) => t && f.message.includes(t)));
     expect(said.map((f) => f.message)).toEqual([]);
   });
 });

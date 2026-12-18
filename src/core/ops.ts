@@ -2576,6 +2576,35 @@ export function setPanelSize(project: Project, size: Partial<Pick<PanelBox, "w" 
   });
 }
 
+/** How far the panel's backplates stand off its back (v0.9 E203), mm: 0 or more; nothing typed, the usual again. */
+export function setStandoff(project: Project, mm: number | undefined): void {
+  const box = project.panel;
+  if (!box) throw new OpError("There's no panel yet");
+  if (mm === undefined) delete box.standoff;
+  else if (!(Number.isFinite(mm) && mm >= 0 && mm < box.d)) throw new OpError(`How far a backplate stands off is in mm, from 0 to less than the panel's depth (${box.d} mm)`);
+  else box.standoff = mm;
+}
+
+/**
+ * Whether the panel has a mounting frame (v0.9 E190). Its backplates with no size typed are smaller with one; what's on
+ * them keeps its place on them, and a handle in line with its body follows it, as it's on the same shaft.
+ */
+export function setPanelFrame(project: Project, on: boolean): void {
+  const box = project.panel;
+  if (!box) throw new OpError("There's no panel yet");
+  if (on === !!box.frame) return;
+  const tied = project.pages.flatMap((p) => p.gaItems ?? []).flatMap((it) => (it.part === "handle" && it.refs?.[0] && handleTie(project, it.refs[0]) ? [{ it, el: it.refs[0] }] : []));
+  const was = tied.map((t) => handleTie(project, t.el)!);
+  inNet(project, () => {
+    if (on) box.frame = true;
+    else delete box.frame;
+  });
+  tied.forEach(({ it, el }, i) => {
+    const now = handleTie(project, el);
+    if (now) [it.x, it.y] = [it.x + now.dx - was[i]!.dx, it.y + now.dy - was[i]!.dy];
+  });
+}
+
 /** One or two leaves; two share the door's width. */
 function setLeaves(ga: GaSettings, leaves: DoorLeaf[]): void {
   if (leaves.length >= 2) {
@@ -2737,9 +2766,9 @@ function inNet(project: Project, change: () => void): void {
 }
 
 /** Where a backplate's items are measured from, in the panel's mm: its plate's top left. */
-const plateOrigin = (page: Page): [number, number] => {
+const plateOrigin = (project: Project, page: Page): [number, number] => {
   const c = plateCell(page);
-  const r = plateRect(page.ga!);
+  const r = plateRect(page.ga!, project.panel);
   return [c.x + r.x, c.y + r.y];
 };
 
@@ -2761,7 +2790,7 @@ function layPlates(project: Project, next: { page?: Page; cell: Cell }[]): void 
   const parts: { it: GaItem; from: Page; x: number; y: number }[] = [];
   const dims: { it: GaItem; from: Page; ox: number; oy: number }[] = [];
   for (const page of old) {
-    const [ox, oy] = plateOrigin(page);
+    const [ox, oy] = plateOrigin(project, page);
     for (const it of page.gaItems ?? []) (it.kind === "dim" ? dims.push({ it, from: page, ox, oy }) : parts.push({ it, from: page, x: ox + it.x, y: oy + it.y }));
     page.gaItems = [];
   }
@@ -2784,7 +2813,7 @@ function layPlates(project: Project, next: { page?: Page; cell: Cell }[]): void 
   const home = new Map<string, Page>();
   for (const { it, x, y } of parts) {
     const page = plateAt(x + it.w / 2, y + it.h / 2);
-    const [ox, oy] = plateOrigin(page);
+    const [ox, oy] = plateOrigin(project, page);
     it.x = r(x - ox);
     it.y = r(y - oy);
     page.gaItems!.push(it);
@@ -2796,7 +2825,7 @@ function layPlates(project: Project, next: { page?: Page; cell: Cell }[]): void 
     const on = dim.points.map((q) => (q.item ? home.get(q.item) : undefined)).filter((p): p is Page => !!p);
     const mid = dim.points.reduce((a, q) => a + q.v, 0) / Math.max(1, dim.points.length);
     const page = on.length ? on.reduce((a, b) => (on.filter((p) => p === b).length > on.filter((p) => p === a).length ? b : a)) : across ? plateAt(ox + mid, oy + dim.at) : plateAt(ox + dim.at, oy + mid);
-    const [nx, ny] = plateOrigin(page);
+    const [nx, ny] = plateOrigin(project, page);
     const [along, off] = across ? [ox - nx, oy - ny] : [oy - ny, ox - nx];
     for (const q of dim.points) {
       q.v = r(q.v + along);
@@ -2845,7 +2874,7 @@ export function splitPlate(project: Project, pageId: string, dir: "across" | "do
   if (!two) throw new OpError(`Split it at least ${MIN_CELL} mm from its edge`);
   // The surface it is, with its views on sheets, stays with the half that has the more of its parts.
   const page = now[i]!.page;
-  const [ox, oy] = plateOrigin(page);
+  const [ox, oy] = plateOrigin(project, page);
   const inSecond = (page.gaItems ?? []).map((it) => holds(two[1], ox + it.x + it.w / 2, oy + it.y + it.h / 2));
   const second = inSecond.filter(Boolean).length * 2 > inSecond.length;
   inNet(project, () => layPlates(project, now.flatMap((n, j) => (j === i ? [{ ...(second ? {} : { page }), cell: two[0] }, { ...(second ? { page } : {}), cell: two[1] }] : [n]))));

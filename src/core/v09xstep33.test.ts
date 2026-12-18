@@ -26,12 +26,12 @@ describe("v0.9 E18: the panel in 3D, in blocks", () => {
     }
     // A backplate part with its device's depth, from the plate out; one with none at the stand-in, guessed.
     const known = m.blocks.find((b) => !b.door && b.kind === "device" && !b.guessed)!;
-    expect(known.z[0]).toBe(0);
+    expect([m.off, known.z[0]]).toEqual([51, 51]);
     // One with a model stands at its kind's usual depth (v0.9 E154); a box at the one stand-in.
     const guessed = m.blocks.find((b) => !b.door && b.kind === "device" && b.guessed)!;
-    expect(guessed.z).toEqual([0, USUAL_DEPTH.strip!]);
+    expect(guessed.z).toEqual([m.off, m.off + USUAL_DEPTH.strip!]);
     expect(GUESS_DEPTH.device).toBe(40);
-    expect(m.blocks.filter((b) => b.kind === "trunking" && b.z[0] === 0).every((b) => b.guessed && b.z[1] === GUESS_DEPTH.trunking)).toBe(true);
+    expect(m.blocks.filter((b) => b.kind === "trunking" && b.z[0] === m.off).every((b) => b.guessed && b.z[1] === m.off + GUESS_DEPTH.trunking)).toBe(true);
   });
   test("the door's parts behind its face; the fan on the right side, against its wall", () => {
     const door = m.blocks.filter((b) => b.door);

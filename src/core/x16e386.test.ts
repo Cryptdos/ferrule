@@ -7,7 +7,7 @@ import { plateRect } from "./ga";
 const { project: ks } = buildKs01(null);
 const pack = buildPack(ks);
 const plate = ks.pages.find((p) => p.ga?.view === "backplate")!;
-const o = plateRect(plate.ga!);
+const o = plateRect(plate.ga!, ks.panel);
 const item = (id: string) => plate.gaItems!.find((i) => i.id === id)!;
 const steps = pack.filter((p) => p.step);
 

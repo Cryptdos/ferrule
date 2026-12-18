@@ -213,7 +213,7 @@ describe("step 1b: modular doors (M13)", () => {
     const { p, front } = twoByThree();
     const plates = doorPanes(front).map((d) => addGaPage(p, "", { view: "backplate", scale: 10, enclosure: { w: d.w, h: d.h }, at: [d.x, d.y] }));
     expect(plates[3]!.ga!.enclosure).toEqual({ w: 600, h: 600 });
-    expect(plateRect(plates[3]!.ga!)).toEqual({ x: PLATE_MARGIN, y: PLATE_MARGIN, w: 600 - 2 * PLATE_MARGIN, h: 600 - 2 * PLATE_MARGIN });
+    expect(plateRect(plates[3]!.ga!, undefined)).toEqual({ x: PLATE_MARGIN, y: PLATE_MARGIN, w: 600 - 2 * PLATE_MARGIN, h: 600 - 2 * PLATE_MARGIN });
     expect(doorsOver(p, plates[3]!).map((d) => [d.col, d.row])).toEqual([[1, 0]]);
     expect(plates.map((x) => plateNames(p).get(x.id))).toEqual(["C1:R1", "C1:R2", "C1:R3", "C2:R1", "C2:R2", "C2:R3"]);
     // Two doors joined: the backplates behind them stay as they are, both behind the one door.

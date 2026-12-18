@@ -590,7 +590,7 @@ export function piecesOf(project: Project): Piece[] {
     const name = page.title || SURFACE_TITLES[ga.view];
     const of = page.surface ? name : `${name} (sheet ${page.number})`;
     if (ga.view === "backplate") {
-      const p = plateRect(ga);
+      const p = plateRect(ga, project.panel);
       plates.push({ name: of, kind: "plate", page, w: p.w, h: p.h, at: (x, y) => [x, y], holds: all });
     } else if (ga.view === "door-front" && doorOwner(project, page) === page) {
       const panes = doorPanes(page);

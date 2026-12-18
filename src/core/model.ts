@@ -110,8 +110,9 @@ export const FORMAT = "ferrule";
  * 107: v0.9.x5 step 7 (v0.9 E179, E206), an end clamp's device's *Holds the strip's marker* (`holdsMarker`); the widths
  *     of end clamps, end plates and marker carriers with no device (`layoutRules.clampW`, `plateW`, `carrierW`).
  * 108: v0.9.x5 step 9 (v0.9 E187), a switch disconnector's *Style* *Block*; a pan's incomer's place for one, its size (`incomerW`, `incomerH`).
+ * 109: v0.9.x5 step 11 (v0.9 E203, E190), how far the panel's backplates stand off its back (`standoff`), and whether it has a mounting frame (`frame`).
  */
-export const FORMAT_VERSION = 108;
+export const FORMAT_VERSION = 109;
 
 export type ParamValue = string | number | boolean;
 
@@ -350,6 +351,10 @@ export interface PanelBox {
   w: number;
   h: number;
   d: number;
+  /** How far its backplates' faces stand off its back, mm (v0.9 E203): unset, `BACKPLATE_OFF`. */
+  standoff?: number;
+  /** It has a frame of posts and cross members inside it, and one inside each door (v0.9 E190). */
+  frame?: true;
   walls?: PanelWall[];
 }
 /**
@@ -365,6 +370,8 @@ export interface PanelWall {
 }
 /** A new panel's size, and a panel's depth where none was ever given. */
 export const NEW_PANEL: PanelBox = { w: 600, h: 800, d: 250 };
+/** Where a backplate's face starts, mm off the enclosure's back (v0.9 E203, R9's exception): the safer start than none. */
+export const BACKPLATE_OFF = 51;
 
 export interface DoorLeaf {
   /** Width, mm. The leaves add up to the door's width. */

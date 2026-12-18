@@ -148,6 +148,9 @@ The user tests the final build only: **one build, one release**, its steps run s
 - **Step 9, PR 541, found, not built.** Any device's size changed puts a terminal strip of an odd height on the nearest half millimetre (`fitGaItem()`), so a strip centred on its rail at a quarter moves by one. Nothing to see in a panel.
 - **Step 10, PR 542 (E189).** The angles on a lever's device are its marks', and say so; one that had angles typed keeps them, its lever now opposite each.
 - **Step 10, PR 542 (E189).** On KS-01, Q10-16's lever now swings over LAMP 1 and LAMP 2 under it, which Check says. Left as its case, for you to judge: move the lamps and it goes.
+- **Step 11, PR <n> (E203).** KS-01's case is its power supply (T14-6), given its real depth and put on the plate behind the door's cam switch. Sheet 13 moves by it.
+- **Step 11, PR <n> (E190).** Ticking *Mounting frame* on a panel already laid out moves the backplate in by 25 mm and down by 31, so a door isolator's handle that's in line with its body goes with it.
+- **Step 11, PR <n> (E190).** A backplate that's one of several keeps 25 mm from the line between it and the next: the frame runs round the enclosure, not between compartments.
 
 ## 7. What follows
 

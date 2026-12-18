@@ -9,7 +9,7 @@ import { drivenText, earthBarDiffers, partDiffers } from "./drives";
 import { levelKinds, levelName, stripFindings, stripNames, stripPieces, terminalSuits } from "./strips";
 import { jumperFault, jumperMisfit, jumperName, jumperTags, terminalConductors } from "./jumpers";
 import { panName, panOf, panSeats, panWays, pansOf } from "./pan";
-import { gaWords, layoutRules, nearTrunking, inClearance, leverFouls, handleFouls, nearDoorEdge, depthClashes, throughPage, placedAs, SUITS, bareTerminalSize, deviceById, gaItemDevice, railUnder, uprightRailUnder, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, hasDoorHandle, paneName, panesUnder, isWallView, gaSize, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
+import { gaWords, layoutRules, nearTrunking, inClearance, leverFouls, handleFouls, nearDoorEdge, onDoorFrame, DOOR_FRAME, depthClashes, throughPage, placedAs, SUITS, bareTerminalSize, deviceById, gaItemDevice, railUnder, uprightRailUnder, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, hasDoorHandle, paneName, panesUnder, isWallView, gaSize, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
 import { PLATE_HOLE_MM, fitPlateText, plateFitNote, plateFixing, plateHoles, plateLineSizes, plateRoom, plateTextBox, symbolBox } from "./plates";
 import { textWidth } from "./textwidth";
 import { resolveFields } from "./fields";
@@ -438,6 +438,7 @@ function checkAll(project: Project): Finding[] {
   out.push(...cutoutChecks(project));
   out.push(...leverChecks(project));
   out.push(...doorEdgeChecks(project));
+  out.push(...doorFrameChecks(project));
   out.push(...deviceDiffersChecks(project));
   out.push(...stripChecks(project));
   out.push(...jumperChecks(project));
@@ -505,7 +506,7 @@ function checkAll(project: Project): Finding[] {
       const onWall = isWallView(page.ga?.view);
       if (page.ga && (page.ga.view === "backplate" || onWall || (page.ga.view === "door-front" && !page.ga.of))) {
         // A backplate's positions are measured from its plate (v0.5 A58).
-        const { w: W, h: H } = page.ga.view === "backplate" ? plateRect(page.ga) : onWall ? gaSize(project, page) : page.ga.enclosure;
+        const { w: W, h: H } = page.ga.view === "backplate" ? plateRect(page.ga, project.panel) : onWall ? gaSize(project, page) : page.ga.enclosure;
         const door = page.ga.view === "door-front";
         const leaves = door && !page.ga.doors?.length ? sheetLeaves(project, page) : [];
         const e = 0.5;
@@ -873,6 +874,18 @@ export function leverChecks(project: Project): Finding[] {
     }
   }
   return out;
+}
+
+/** A part on a door that's on the frame inside it (v0.9 E190), where the panel has one: what goes through or is fixed there would be on the frame. */
+export function doorFrameChecks(project: Project): Finding[] {
+  return project.pages.flatMap((page) =>
+    onDoorFrame(project, page).map(({ it, gap, edge }) => ({
+      level: "warning" as const,
+      message: `${sheetName(page)}: ${gaItemName(project, it) || (it.kind === "rail" ? "a DIN rail" : it.kind === "trunking" ? "trunking" : it.kind === "earthbar" ? "an earth bar" : "a device")} is ${gap} mm from its door's ${edge === "side" ? "side" : "top or bottom"}, on the frame inside the door (keep it ${DOOR_FRAME[edge]} mm in)`,
+      pageId: page.id,
+      ids: [it.id],
+    })),
+  );
 }
 
 /** A door's parts and plates too near its edge (v0.9 E96), by the panel's *Door edge clearance*: a warning each. */

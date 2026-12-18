@@ -600,8 +600,8 @@ export class PanelScene {
       return mesh;
     };
     const T = SHEET;
-    // Its back a little behind the backplate, which stands on its studs.
-    const B = -T - 4;
+    // Its back, at 0, or a little behind the backplate where that stands off less than its own thickness and its studs.
+    const B = Math.min(0, m.off - T - 4);
     const all: Range = [-T, m.w + T];
     for (const b of [
       [all, [-T, m.h + T], [B - T, B]],
@@ -614,11 +614,18 @@ export class PanelScene {
     const rim = Math.min(14, m.w * 0.04);
     if (m.door) wall([[[0, rim], [0, m.h], [m.d - T, m.d - 0.2]], [[m.w - rim, m.w], [0, m.h], [m.d - T, m.d - 0.2]], [[rim, m.w - rim], [0, rim], [m.d - T, m.d - 0.2]], [[rim, m.w - rim], [m.h - rim, m.h], [m.d - T, m.d - 0.2]]], root, !m.depthSet);
     const still = gather();
-    for (const pr of m.plates) addBox(still, [pr.x, pr.x + pr.w], [pr.y, pr.y + pr.h], [-T, 0], this.rgb("#e6e8ea"));
+    for (const pr of m.plates) addBox(still, [pr.x, pr.x + pr.w], [pr.y, pr.y + pr.h], [m.off - T, m.off], this.rgb("#e6e8ea"));
     const plates = this.mesh(still, this.material("metal"), 0.5);
     plates.receiveShadow = true;
     (plates.material as T3.MeshStandardMaterial).metalness = 0.25;
     root.add(plates);
+    // Its mounting frame (v0.9 E190), with no name to hover over: it's there to be seen.
+    if (m.frame) {
+      const on = new THREE.Group();
+      this.build(m.frame, on, { glow: [], when: [], moves: [] });
+      on.traverse((o) => void ((o as T3.Mesh).isMesh && (o.castShadow = o.receiveShadow = true)));
+      root.add(on);
+    }
     // Its internal walls (v0.9 E150), as see-through as the rest.
     for (const q of m.walls) wall([[q.upright ? [q.at - T / 2, q.at + T / 2] : [q.from, q.to], q.upright ? [q.from, q.to] : [q.at - T / 2, q.at + T / 2], [B, m.d]]], root);
     for (const b of m.blocks.filter((x) => !x.door)) draw(b, root);

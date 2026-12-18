@@ -23,7 +23,7 @@ const cells = (p: Project) => panelPlates(p).map((x) => { const c = plateCell(x)
 const inBox = (p: Project, it: GaItem): [string, number, number] => {
   const pg = p.pages.find((x) => x.gaItems?.includes(it))!;
   const c = plateCell(pg);
-  const r = plateRect(pg.ga!);
+  const r = plateRect(pg.ga!, p.panel);
   return [pg.title, c.x + r.x + it.x, c.y + r.y + it.y];
 };
 /** The mock-up's panel: two doors stacked at the left, two beside them. */
