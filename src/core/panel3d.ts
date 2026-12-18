@@ -7,7 +7,7 @@ import { boxOf, buttonColourOf, depthOf, deviceById, doorCutout, doorDeviceLayou
 import { resolveFields } from "./fields";
 import { buttonModel, camModel, doorFurniture, doorMeterModel, estopModel, glandModel, grommetModel, handleModel, lampModel, plateModel, screenModel, selectorModel, shaftModel, type DoorFit } from "./models3d";
 import type { Element, GaItem, Page, PanelWall, Project } from "./model";
-import { batteryModel, blockModel, breakerModel, contactorModel, driveModel, earthBarModel, fuseModel, meterModel, moduleModel, netSwitchModel, panModel, PAN_COLOURS, railModel, relayModel, rotaryModel, socketModel, stripModel, supplyModel, switchModel, timerModel, transformerModel, trunkingModel, USUAL_DEPTH, type Size } from "./partmodels";
+import { batteryModel, blockModel, blockSwitchModel, breakerModel, contactorModel, driveModel, earthBarModel, fuseModel, meterModel, moduleModel, netSwitchModel, panModel, PAN_COLOURS, railModel, relayModel, rotaryModel, socketModel, stripModel, supplyModel, switchModel, timerModel, transformerModel, trunkingModel, USUAL_DEPTH, type Size } from "./partmodels";
 import { panOf, panParts, panSeats } from "./pan";
 import { fitPlateText, legendPlateBox, plateColours, plateLineSizes, plateLinesLayout, plateRoom, plateTextBox, symbolPaths } from "./plates";
 import { box as solid, round, text, type Solid } from "./solids";
@@ -119,7 +119,7 @@ function kindOf(it: GaItem): BlockKind | null {
 }
 
 /** What a part fitted inside is, for its model (v0.9 E154): a drafting part by its symbol and what its device is, a plant by its module, its mark, its class and what its device gives. Null, it's a box. */
-type Fitted = "breaker" | "rcd" | "switch" | "rotary" | "relay" | "timer" | "thermostat" | "contactor" | "fuse" | "strip" | "block" | "meter" | "socket" | "psu" | "net" | "module" | "transformer" | "drive" | "battery";
+type Fitted = "breaker" | "rcd" | "switch" | "rotary" | "blockSwitch" | "relay" | "timer" | "thermostat" | "contactor" | "fuse" | "strip" | "block" | "meter" | "socket" | "psu" | "net" | "module" | "transformer" | "drive" | "battery";
 function fittedKind(project: Project, page: Page, it: GaItem, els: ReadonlyMap<string, Element>): Fitted | null {
   if (it.kind !== "device" || it.part) return null;
   if (itemStrip(project, it)) return "strip";
@@ -129,7 +129,7 @@ function fittedKind(project: Project, page: Page, it: GaItem, els: ReadonlyMap<s
     switch (el.symbol) {
       case "isolator": {
         const f = String(el.params.function ?? "isolator");
-        return f === "isolator" ? (dev?.style === "modular" ? "switch" : "rotary") : f === "rcd" ? "rcd" : f === "contactor" ? "contactor" : "breaker";
+        return f === "isolator" ? (dev?.style === "modular" ? "switch" : dev?.style === "block" ? "blockSwitch" : "rotary") : f === "rcd" ? "rcd" : f === "contactor" ? "contactor" : "breaker";
       }
       case "coil":
         return dev?.kind === "timer" || el.params.type === "timer" ? "timer" : dev?.kind === "contactor" || el.params.type === "contactor" ? "contactor" : "relay";
@@ -172,6 +172,8 @@ function fittedModel(project: Project, page: Page, it: GaItem, kind: Fitted, s: 
       return breakerModel(s, poles, kind, amps);
     case "switch":
       return switchModel(s, poles);
+    case "blockSwitch":
+      return blockSwitchModel(s, poles);
     case "rotary":
       return rotaryModel(s, Math.max(2, poles), el?.params.operator === "door");
     case "relay":

@@ -61,10 +61,11 @@ describe("E154: a model by what a part is", () => {
     expect(put("isolator", { poles: 3, operator: "door" }, 60, 90).states).toEqual([]);
   });
   test("E158: a modular switch disconnector has one red toggle, whatever its poles, and its strip", () => {
-    const b = v.blocks.find((x) => x.els?.includes(ks.parts.panMain!.id))!;
+    // MAINS (Q14-6), on the plate beside the fan; the pan's is a block (v0.9 E187).
+    const b = v.blocks.find((x) => /^Q14-6\b/.test(x.name) && x.kind === "device")!;
     const toggle = b.model!.find((s) => s.t === "group" && s.key === "toggle") as Extract<Solid, { t: "group" }>;
     expect(colours(toggle.parts)).toEqual([TONE.red]);
-    expect(bounds(toggle.parts).x[1] - bounds(toggle.parts).x[0]).toBeGreaterThan(60);
+    expect(bounds(toggle.parts).x[1] - bounds(toggle.parts).x[0]).toBeGreaterThan(30);
   });
   test("plant: its mark first, then its class; a controller's modules one family, plugs by what they carry", () => {
     const { p, back } = plate();
@@ -135,7 +136,7 @@ describe("E154: a model by what a part is", () => {
 
 describe("R45: nothing on a model is anyone's", () => {
   test("what's written on them is a rating, a number or what a part is", () => {
-    const ok = /^(\d+(\.\d+)? ?(A|V|V DC|V AC|Hz)?|T|kWh|m³|X\d+|L[123]|PSU|CPU|ADAP|DI|DO|UIO|AI|AO|X?\d*[A-Z]?\d+-\d+.*|\d+)$/;
+    const ok = /^(\d+(\.\d+)? ?(A|V|V DC|V AC|Hz)?|T|kWh|m³|X\d+|L[123]|PSU|CPU|ADAP|0 OFF|I ON|DI|DO|UIO|AI|AO|X?\d*[A-Z]?\d+-\d+.*|\d+)$/;
     const said = v.blocks.filter((b) => !b.door && b.kind !== "label").flatMap((b) => texts(b.model ?? []));
     expect(said.filter((s) => s && !ok.test(s))).toEqual([]);
   });

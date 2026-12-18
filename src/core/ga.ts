@@ -18,7 +18,7 @@ import type { Mounting, ProjectDevice } from "./devices";
 import { contactOperator, getSymbol, isTimerCoil, isProtective } from "./symbols";
 import { controllerName, modulesOf, viewsOf } from "./modules";
 import { buttonOf, isSlave, lampIn, slavesOf } from "./xref";
-import { PAN_START, onPan, panName, panSeats, panSize, seatOf } from "./pan";
+import { PAN_START, onPan, panName, panOf, panSeats, panSize, seatOf } from "./pan";
 import { resolveFields } from "./fields";
 import { displayTag } from "./tags";
 import { CAP_HEIGHT, textWidth } from "./textwidth";
@@ -1758,8 +1758,9 @@ export function overRail(page: Page, it: Pick<GaItem, "x" | "y" | "w" | "h">): G
 /** Where a placed part is, by itself (v0.9 E3): on a door; set by hand; on a rail where it's over one; else screwed down. */
 export function placedAs(project: Project, page: Page, it: GaItem): Mounting {
   if (isWallView(page.ga?.view) && throughPage(project, page, it)) return "side";
-  // On a pan assembly's way or in its slot (v0.9 E153): on its rail.
-  if (seatOf(project, page, it)) return "din";
+  // On a pan assembly's way or in its slot (v0.9 E153): on its rail; a block's place is screwed to (v0.9 E187).
+  const seat = seatOf(project, page, it);
+  if (seat) return seat.slot && panOf(project, seat.asm).incomer === "block" ? "backplate" : "din";
   if (doorDevicePart(project, it) || (page.ga && isDoorView(page.ga.view))) return "door";
   // Set by hand only where its device ticks both a rail and the backplate: else it's left where it's placed.
   const ticks = gaItemDevice(project, it)?.mounting ?? [];

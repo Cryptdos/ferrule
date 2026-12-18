@@ -28,7 +28,7 @@ import { fillDevicesFromParts } from "./devicefill";
 import type { Avoid } from "libavoid-js";
 import { addController, addModule } from "../core/controllers";
 import { allocate, setPlantDesign, updateChannel, updateDesignPoint } from "../core/design";
-import { panOf, panParts } from "../core/pan";
+import { PAN_START, panOf, panParts, panSize } from "../core/pan";
 import { CAPTION_MM, detailAround, detailSpace, deviceSize, gaCandidates, plateTag } from "../core/ga";
 import { refreshConductors } from "../core/conductors";
 import { PANEL_DATA_ROWS, addPanelDataRow, panelSet } from "../core/annotations";
@@ -965,7 +965,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const e1 = rail(P1!.id, 90, 10, 40);
   const e2 = rail(P2!.id, 90, 12, 40);
   const e3 = rail(P3!.id, 90, 14, 40);
-  const qWide = add("isolator", 100, 22, { label: "MOTOR ISOLATOR", params: { poles: 3 } });
+  const qWide = add("isolator", 100, 22, { label: "MOTOR ISOLATOR", params: { poles: 3, operator: "door" } });
   const wide = add("motor", 103, 40, { label: "WIDE NUMBERS" });
   parts.wideIsolator = qWide;
   parts.wideMotor = wide;
@@ -1005,6 +1005,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "ON UPS (E232): UL and UN ticked Mark with name. The rails",
     "read UL and UN, no number; the wire past X0 reads UL, in the",
     "wire list and the markers too. Untick UL: its number is back.",
+    "MOTOR ISOLATOR (E188): worked through the door, and its",
+    "device is modular: Check says it has no shaft.",
   ]);
 
   // ---------------------------------------------------------------- Devices (v0.8.x5 step 3)
@@ -1013,6 +1015,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     addProjectDevice(p, { maker: "Maker A", d: 60, ...d });
   const lamp24 = dev({ name: "Lamp 24 V AC", part: "LMP-24", kind: "lamp", w: 22, h: 22, takes: { v: 24, kind: "ac" }, va: 5 });
   const lamp230 = dev({ name: "Lamp 230 V AC", part: "LMP-230", kind: "lamp", w: 22, h: 22, takes: { v: 230, kind: "ac" }, va: 5 });
+  // Worked through the door, and its device modular: it has no shaft (v0.9 E188).
+  qWide.device = dev({ name: "Switch disconnector 3P, modular", part: "SD-3", kind: "isolator", w: 54, h: 85, poles: 3, style: "modular" }).id;
   const relay = dev({ name: "Relay 2CO 24 V AC", part: "RLY-24", kind: "relay", w: 16, h: 80, takes: { v: 24, kind: "ac" }, va: 2, poles: 2 });
   const contactor = dev({ name: "Contactor 24 V AC", part: "KM-24", kind: "contactor", w: 45, h: 85, takes: { v: 24, kind: "ac" }, va: 8, poles: 4, ratedA: 9, prints: "AC-3" });
   const transformer = dev({ name: "Transformer 230/24 V 100 VA", part: "TR-100", kind: "transformer", w: 80, h: 70, takes: { v: 230, kind: "ac" }, gives: { v: 24, ac: true }, ratingVa: 100 });
@@ -2531,13 +2535,15 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   {
     const c1 = panelPlates(p)[0]!;
     const made = (name: string, part: string, kind: string, w: number, h: number, more: Partial<Parameters<typeof addProjectDevice>[1]> = {}) => addProjectDevice(p, { name, maker: "Maker A", part, kind, w, h, d: 70, ...more }).id;
-    panMain.device = made("Switch disconnector 4P 63 A, modular", "SD-63/4", "isolator", 72, 90, { poles: 4, ratedA: 63, style: "modular" });
+    panMain.device = made("Switch disconnector 4P 125 A, block", "SD-125/4", "isolator", 180, 170, { d: 110, poles: 4, ratedA: 125, style: "block", mounting: ["backplate"] });
     const one = made("MCB 1P 6 A type B", "MCB-6B1", "mcb", 18, 90, { poles: 1, ratedA: 6, prints: "type B" });
     const tp = made("MCB 3P 10 A type C", "MCB-10C3", "mcb", 54, 90, { poles: 3, ratedA: 10, prints: "type C" });
     way1.device = way1b.device = way1c.device = one;
     way2.device = way5.device = tp;
-    const asm = addAssembly(p, c1.id, [250, 300]);
-    updateProjectDevice(p, asm.device!, { maker: "Maker A", part: "PAN-8TP" });
+    // Its incomer a block (v0.9 E187), so its place, and the pan with it, are wider than a modular switch's.
+    const pan = { ...PAN_START, incomer: "block" as const };
+    made("Pan assembly, 8 way TP", "PAN-8TP", "assembly", panSize(pan).w, panSize(pan).h, { d: panSize(pan).d, pan });
+    const asm = addAssembly(p, c1.id, [225, 300]);
     ga.pan = asm;
     const at = panParts(panOf(p, asm), asm.w, asm.h);
     const put = (el: Element, x: number, y: number) => {
@@ -2553,9 +2559,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     addGaItem(p, boardSheet.id, { kind: "frame", detail: board.id, x: 20, y: 0, w: 1, h: 1, zoom: 1 / 3 });
     // The whole of C1 beside it, as every surface with something on it has a view on a sheet.
     updateGaItem(p, boardSheet.id, placeView(p, boardSheet.id, c1.id, [165, 66]).id, { zoom: 1 / 15 });
-    addElement(p, boardSheet.id, "text", [84, 22], { params: { width: 52 }, label: [
+    addElement(p, boardSheet.id, "text", [84, 12], { params: { width: 52 }, label: [
       "WHAT TO CHECK",
-      "PAN1 (E153), one piece on backplate C1: eight ways of three poles at 18 mm, 1 at the top left, 2 at the top right, odds down the left, evens down the right (E185), each way's number and its lines, L1 to L3, on the cover between them (E208); its rails' length from its ways; the board switch in its incomer's place; two neutral and two earth bars, their length from their holes.",
+      "PAN1 (E153), one piece on backplate C1: eight ways of three poles at 18 mm, 1 at the top left, 2 at the top right, odds down the left, evens down the right (E185), each way's number and its lines, L1 to L3, on the cover between them (E208); its rails' length from its ways; the board switch, a block screwed down (E187), in its incomer's place, 0 OFF at its top and I ON at its left in 3D, its lever down when it's off and right when it's on; two neutral and two earth bars, their length from their holes.",
       "Panel: drag a breaker to another way and it goes onto it; drag PAN1 and everything on it goes too. The build pack has it as one line and one step, then its ways.",
     ].join("\n") });
     renumber(p);

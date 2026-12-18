@@ -82,6 +82,48 @@ export function switchModel(s: Size, poles: number): Solid[] {
   ];
 }
 
+/** How a block's lever lies, degrees from straight up: down when it's off, right when it's on, opposite its marks. */
+export const BLOCK_TURN = { off: 180, on: 90 } as const;
+/**
+ * A block switch disconnector (v0.9 E187), to 250 A: a moulded case screwed down, a lug terminal a pole at each end between
+ * its barriers, and a lever on its front, *0 OFF* at its top and *I ON* at its left. It's only ever worked there.
+ */
+export function blockSwitchModel(s: Size, poles: number): Solid[] {
+  const { w, h, d } = s;
+  const n = Math.max(3, Math.min(4, poles));
+  const p = w / n;
+  const end = h * 0.2;
+  const low = d * 0.34;
+  const top = d * 0.66;
+  const out: Solid[] = [box(0, 0, 0, w, h, low, "#3f454b"), box(0, end, low, w, h - end, top, "#4a5158"), box(w * 0.04, end * 1.25, top, w * 0.96, h - end * 1.25, top + d * 0.03, "#565e66")];
+  // The barriers between its poles, and at its sides, at each end.
+  for (const y of [0, h - end]) for (let i = 0; i <= n; i++) out.push(box(Math.min(w - 1.6, Math.max(0, i * p - 0.8)), y, low, Math.min(w, Math.max(1.6, i * p + 0.8)), y + end, top * 0.94, "#3f454b"));
+  for (let i = 0; i < n; i++)
+    for (const y of [end * 0.5, h - end * 0.5]) {
+      const x = (i + 0.5) * p;
+      const r = Math.min(p * 0.17, end * 0.2);
+      out.push(box(x - p * 0.3, y - end * 0.5, low, x + p * 0.3, y + end * 0.5, low + d * 0.045, TONE.zinc, SCREW));
+      out.push(round(x, y, r * 1.35, low + d * 0.045, low + d * 0.06, TONE.steel, SCREW), round(x, y, r, low + d * 0.06, low + d * 0.13, TONE.steel, { ...SCREW, sides: 6 }));
+    }
+  // Its front: the plate its marks are on, and its lever on its hub.
+  const [cx, cy] = [w / 2, h / 2];
+  const R = Math.min(w * 0.32, (h - end * 2.5) * 0.46);
+  const face = top + d * 0.05;
+  const b = R * 0.2;
+  const L = R * 0.98;
+  return [
+    ...out,
+    box(cx - R, cy - R, top, cx + R, cy + R, face, "#dfe2e4"),
+    text(cx, cy - R * 0.8, face + 0.1, R * 0.2, "0 OFF", TONE.black),
+    text(cx - R * 0.72, cy, face + 0.1, R * 0.2, "I ON", TONE.black),
+    group("turn", [cx, cy], [
+      round(cx, cy, R * 0.4, face, face + (d - face) * 0.5, TONE.dark, { m: "gloss" }),
+      prism([[cx - b, cy + R * 0.3], [cx + b, cy + R * 0.3], [cx + b * 0.8, cy - L], [cx - b * 0.8, cy - L]], [face + (d - face) * 0.35, d], TONE.black, { m: "gloss" }),
+      box(cx - b * 0.18, cy - L * 0.92, d, cx + b * 0.18, cy - L * 0.5, d + 0.2, TONE.white),
+    ], { turn: BLOCK_TURN.off }),
+  ];
+}
+
 /** A rotary switch disconnector: its body, its terminals at each end under clear shrouds, and its front plate with a handle, or for one worked through the door the socket its shaft goes in. */
 export function rotaryModel(s: Size, poles: number, door: boolean): Solid[] {
   const end = s.h * 0.24;
@@ -516,7 +558,8 @@ export function panModel(s: Size, spec: PanSpec, p: PanParts, lines: readonly st
     lie(p.bus, 2, 34, TONE.copper, { m: "metal" }),
     ...[0.2, 0.5, 0.8].map((f) => box(p.bus.x + p.bus.w * f - 1, p.bus.y, 34, p.bus.x + p.bus.w * f + 1, p.bus.y + p.bus.h, 36, "#8f5a30", { m: "metal" })),
     ...p.rails.map((r) => lie(r, 2, 7.5, TONE.steel, { m: "steel" })),
-    box(p.slot.x - 6, p.slot.y + p.slot.h / 2 - 17, 2, p.slot.x + p.slot.w + 6, p.slot.y + p.slot.h / 2 + 18, 7.5, TONE.steel, { m: "steel" }),
+    // Its incomer's rail; a block's screwed down, so it has none (v0.9 E187).
+    ...(spec.incomer === "block" ? [] : [box(p.slot.x - 6, p.slot.y + p.slot.h / 2 - 17, 2, p.slot.x + p.slot.w + 6, p.slot.y + p.slot.h / 2 + 18, 7.5, TONE.steel, { m: "steel" })]),
     ...p.neutral.flatMap((b) => bar(b, spec.nHoles, TONE.blue, TONE.brass)),
     ...p.earth.flatMap((b) => bar(b, spec.eHoles, TONE.yellow, TONE.brass)),
     ...p.fixings.flatMap(([x, y]) => screw(x, y, 2, 3.4)),
@@ -543,4 +586,4 @@ export function panModel(s: Size, spec: PanSpec, p: PanParts, lines: readonly st
 }
 
 /** How deep a part stands with no depth set, mm, by what it is: a stand-in, never checked against. */
-export const USUAL_DEPTH: Record<string, number> = { breaker: 70, switch: 70, rotary: 75, relay: 75, timer: 75, contactor: 85, fuse: 70, strip: 45, block: 45, meter: 65, socket: 55, psu: 115, net: 105, module: 60, transformer: 85, drive: 165, battery: 65 };
+export const USUAL_DEPTH: Record<string, number> = { breaker: 70, switch: 70, rotary: 75, blockSwitch: 110, relay: 75, timer: 75, contactor: 85, fuse: 70, strip: 45, block: 45, meter: 65, socket: 55, psu: 115, net: 105, module: 60, transformer: 85, drive: 165, battery: 65 };

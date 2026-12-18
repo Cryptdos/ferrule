@@ -12,7 +12,7 @@
 import { deviceById, elementDevice } from "./ga";
 import type { Element, GaItem, ParamValue, Project } from "./model";
 import { EARTH_BAR_THREADS } from "./model";
-import { DEVICE_COL_LABELS, deviceCell, kindColumns, type ProjectDevice } from "./devices";
+import { DEVICE_COL_LABELS, deviceCell, kindColumns, noShaft, type ProjectDevice } from "./devices";
 import { getSymbol, selectorMade, TIMER_FUNCTIONS } from "./symbols";
 
 /** One property a device can set on its part. */
@@ -209,7 +209,7 @@ const DOOR_KINDS = new Set(["lamp", "pushbutton", "selector"]);
  */
 /** Whether a device goes through a door or a side, and so stands proud of it (v0.9 E127). */
 export const goesThrough = (dev: { kind?: string; style?: string; cutout?: string; mounting?: readonly string[] }): boolean =>
-  DOOR_KINDS.has(dev.kind ?? "") || (dev.kind === "isolator" && dev.style !== "modular") || !!dev.cutout || !!dev.mounting?.some((m) => m === "door" || m === "side");
+  DOOR_KINDS.has(dev.kind ?? "") || (dev.kind === "isolator" && !noShaft(dev)) || !!dev.cutout || !!dev.mounting?.some((m) => m === "door" || m === "side");
 export function kindSection(dev: { kind?: string; handle?: "rotary" | "lever"; style?: string; cutout?: string; mounting?: readonly string[] }): string[] {
   const kind = dev.kind ?? "";
   // A pan assembly (v0.9 E153) has a section of its own for what it's made of, and no more.
@@ -222,7 +222,7 @@ export function kindSection(dev: { kind?: string; handle?: "rotary" | "lever"; s
   else rows.push("Cut-out", "Mounting", "Clear above, below");
   if (kind === "selector" || kind === "isolator") rows.push("Style");
   if (kind === "selector" && dev.style === "cam") rows.push("Front plate");
-  if (kind === "isolator" && dev.style !== "modular") rows.push("Handle", "Handle's size", "Handle colours", ...(dev.handle === "lever" ? ["Length (mm)"] : []));
+  if (kind === "isolator" && !noShaft(dev)) rows.push("Handle", "Handle's size", "Handle colours", ...(dev.handle === "lever" ? ["Length (mm)"] : []));
   if (kind === "earthBar" || !kind) rows.push("Thread");
   if (goesThrough(dev)) rows.push("Stands proud");
   return rows;

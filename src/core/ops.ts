@@ -10,7 +10,7 @@ import { PLATE_COLOURS, PLATE_HOLE_MM, PLATE_SYMBOLS } from "./plates";
 import { fitBlock, freeCellX, spreadBlock } from "./blocks";
 import { addressField } from "./addresses";
 import { earthBarDiffers, partDiffers } from "./drives";
-import { drivenFields, hasFront, styleOf, isConnection, isSerial, parseChannelCaps, parseTakes, newSerial, nextName, parseComms, parseDeviceTerminals, parseModuleTemplate, projectCopy, syncPatch, parseMounting, suitsKind, type DeviceEntry, type DeviceTerminal, type ProjectDevice, CUTOUT_RE } from "./devices";
+import { drivenFields, hasFront, noShaft, styleOf, isConnection, isSerial, parseChannelCaps, parseTakes, newSerial, nextName, parseComms, parseDeviceTerminals, parseModuleTemplate, projectCopy, syncPatch, parseMounting, suitsKind, type DeviceEntry, type DeviceTerminal, type ProjectDevice, CUTOUT_RE } from "./devices";
 import { resolveFields } from "./fields";
 import { textWidth } from "./textwidth";
 import { displayTag } from "./tags";
@@ -4002,7 +4002,7 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
       const start = panSize(was ?? next);
       const own = !!was && (dev.w !== start.w || dev.h !== start.h);
       dev.pan = next;
-      if (!own && patch.w === undefined && patch.h === undefined) Object.assign(dev, { w: panSize(next).w, h: panSize(next).h }, dev.d ? {} : { d: panSize(next).d });
+      if (!own && patch.w === undefined && patch.h === undefined) Object.assign(dev, { w: panSize(next).w, h: panSize(next).h }, dev.d && dev.d !== start.d ? {} : { d: panSize(next).d });
     } else delete dev.pan;
   }
   // A push button with a lamp in it (v0.9 E156): unticked, what's its lamp's goes.
@@ -4014,7 +4014,7 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
       delete dev.va;
     }
   }
-  // Its style (v0.9 E151, E158): a selector's, a switch disconnector's; a modular one has no handle.
+  // Its style (v0.9 E151, E158): a selector's, a switch disconnector's; a *Modular* one and a *Block* have no handle (v0.9 E187).
   if ("style" in patch) {
     const v = styleOf(dev.kind, patch.style);
     if (v) dev.style = v;
@@ -4024,7 +4024,7 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
     delete dev.handleW;
     delete dev.handleH;
   }
-  if (dev.style === "modular") {
+  if (noShaft(dev)) {
     delete dev.handle;
     delete dev.leverLength;
     delete dev.handleColours;
@@ -4049,7 +4049,7 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
   }
   // An isolator's door handle (v0.9 E7): a lever keeps its length; back to rotary, its length goes.
   if ("handle" in patch) {
-    if (patch.handle === "lever" && dev.style !== "modular") dev.handle = "lever";
+    if (patch.handle === "lever" && !noShaft(dev)) dev.handle = "lever";
     else {
       delete dev.handle;
       delete dev.leverLength;

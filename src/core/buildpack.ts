@@ -6,7 +6,7 @@
  * on the rails, a rail at a time. It ends when everything is mounted: nothing of the wiring. Read from the layouts,
  * changing none of them; measured in whole millimetres from each piece's own datum.
  */
-import { panName, panOf, panParts, panSeats, wayName } from "./pan";
+import { panName, panOf, panParts, panSeats, seatOf, wayName } from "./pan";
 import { resolveFields } from "./fields";
 import { billOfMaterials, cutList, cutPieces, pieceNumbers } from "./schedules";
 import {
@@ -620,7 +620,8 @@ export function piecesOf(project: Project): Piece[] {
  */
 function screwedOn(project: Project, page: Page, it: GaItem): boolean {
   if (it.kind === "earthbar" || it.kind === "assembly") return true;
-  if (it.kind !== "device" || doorDevicePart(project, it)) return false;
+  // On a pan assembly (v0.9 E153, E187) it's fitted to the pan, in its own step: nothing of it goes in the plate.
+  if (it.kind !== "device" || doorDevicePart(project, it) || seatOf(project, page, it)) return false;
   return page.ga?.view === "door-back" ? !overRail(page, it) : partMounting(project, page, it) === "backplate";
 }
 
@@ -1182,7 +1183,7 @@ function pagesOf(project: Project): PackPage[] {
         const q = at.get(it.id)!;
         return spec.poles === 1 ? `way ${q.pole!.way}` : wayName(spec, q.pole!.way, q.pole!.line, q.rows!);
       };
-      fit(`On ${panName(asm)}: its incomer`, page, on.filter((s) => s.seat.slot).map((s) => s.it), fittedSet(page), () => "slot", (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it), note: "in the incomer's place" }));
+      fit(`On ${panName(asm)}: its incomer`, page, on.filter((s) => s.seat.slot).map((s) => s.it), fittedSet(page), () => "slot", (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it), note: spec.incomer === "block" ? "in the incomer's place, screwed to the pan" : "in the incomer's place" }));
       fit(`On ${panName(asm)}: its ways`, page, onWays, fittedSet(page), () => "ways", (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it), note: place(it) }), undefined, { inOrder: true });
     }
     for (const r of rails) {

@@ -15,7 +15,7 @@ describe("v0.9 E44: every device's page shows its kind's section", () => {
 
   test("KS-01's isolator: Handle, Mounting, Clear above and below; a lever its length", () => {
     const ks = buildKs01(null);
-    const iso = (ks.project.devices ?? []).find((d) => d.kind === "isolator");
+    const iso = (ks.project.devices ?? []).find((d) => d.part === "ISO-20");
     expect(iso).toBeDefined();
     const rows = kindSection(iso!);
     for (const r of ["Handle", "Mounting", "Clear above, below", "Cut-out"]) expect(rows).toContain(r);
