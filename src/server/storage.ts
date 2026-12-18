@@ -7,6 +7,7 @@
  * place, and the previous version is kept as `.bak`, so a crash mid-save
  * can't lose a drawing. Deleting moves the file to a "Deleted" folder.
  */
+import { ensurePanel } from "../core/ops";
 import { sheetCount } from "../core/panel";
 import { VERSION } from "../core/version";
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile, copyFile } from "node:fs/promises";
@@ -423,6 +424,8 @@ export class Storage {
     const project = newProject(id, "");
     // Dated the day it's made: its drawn date and revision A (A49).
     project.project.drawnDate = project.revisions[0]!.date = dateText();
+    // Its panel, with its surfaces, from the start (v0.9 E85).
+    ensurePanel(project);
     if (opts.useDeviceLibrary === false) project.useDeviceLibrary = false;
     await this.writeProject(join(this.dir, n + EXT), project);
     return project;

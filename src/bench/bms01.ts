@@ -28,7 +28,7 @@ import { ENCL, fitScale, gaCandidates } from "../core/ga";
 import type { Vec } from "../core/geometry";
 import { type Distribution, type Element, type IoPoint, type Page, type PinRole, type ParamValue, type PlantItem, type PlantMark, type Project, newProject } from "../core/model";
 import { addNetwork, placeNetworkSheet, putOnNetwork } from "../core/network";
-import { arrangeAsNet,
+import { arrangeAsNet, ensurePanel,
   addSupply,
   conductorsOf,
   addElement,
@@ -709,6 +709,8 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
   // Its devices say what their parts are drawn with (v0.8 E291).
   fillDevicesFromParts(p);
   // The panel on one canvas (v0.9 E12): its surfaces laid out as a net, as E8's *Unfolded* laid them.
+  // The panel (v0.9 E85): its other surfaces with its door and its backplate.
+  ensurePanel(p, { d: 300 });
   arrangeAsNet(p);
   return {
     project: p,

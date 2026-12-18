@@ -34,7 +34,7 @@ import { PANEL_DATA_ROWS, addPanelDataRow, panelSet } from "../core/annotations"
 import { EARTH_DIST, type IoPoint, type Element, type GaItem, type Page, type ParamValue, type PlantItem, type Project, type Segment, newProject } from "../core/model";
 import { UNIT_MM, type Vec } from "../core/geometry";
 import type { ModulePattern } from "../core/modules";
-import { setPanelSet, arrangeAsNet,
+import { setPanelSet, arrangeAsNet, ensurePanel, setPanelSize, syncPanel,
   addElement,
   addEarthBar,
   addGaItem,
@@ -42,7 +42,6 @@ import { setPanelSet, arrangeAsNet,
   setGaSettings,
   addLayoutSheet,
   placeView,
-  addPlatesForDoors,
   addPage,
   addProjectDevice,
   setDevices,
@@ -1116,8 +1115,11 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // Surfaces of the panel (v0.9 E1), each shown on a layout sheet where the set had it: sheets 12 and 13.
   const doorFront = addGaPage(p, "Door", { scale: 5, enclosure: { w: 400, h: 500 }, view: "door-front" });
   const doorSheet = addLayoutSheet(p, "Door");
-  const [doorPlate] = addPlatesForDoors(p, doorFront.id);
-  const plateSheet = addLayoutSheet(p, doorPlate!.title);
+  // The panel round it (v0.9 E85): its backplate, its door's inside, its sides, its top and its bottom, always there.
+  ensurePanel(p, { d: 250 });
+  const surface = (view: string) => p.pages.find((x) => x.surface && x.ga?.view === view)!;
+  const doorPlate: Page | undefined = surface("backplate");
+  const plateSheet = addLayoutSheet(p, doorPlate.title);
   // Each surface's view on its layout sheet, where the set had the layout (v0.9 E1).
   placeView(p, doorSheet.id, doorFront.id);
   placeView(p, plateSheet.id, doorPlate!.id);
@@ -1637,9 +1639,10 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // height a line; a blue plate, white text; the serial number by its field; one too small for its words at this scale
   // (its tag in their place, keeping its colour); and the sixteen symbols, a plate each, to judge on the print.
   // A door of its own, a surface (v0.9 E1), shown on sheet 21.
-  const platesSheet = addGaPage(p, "Plates door", { scale: 3.5, enclosure: { w: 900, h: 540 }, view: "door-front" });
+  // Set out by themselves here, then moved onto the panel's door at the end, below its other cases (v0.9 E85: no surface
+  // stands apart from the panel; it was a door of its own).
+  const platesSheet = addGaPage(p, "Plates", { scale: 3.5, enclosure: { w: 900, h: 540 }, view: "door-front" });
   const platesLayout = addLayoutSheet(p, "Label plates");
-  placeView(p, platesLayout.id, platesSheet.id);
   const plateAt = (x: number, y: number, w: number, h: number, text: string, textMm: number) => addGaItem(p, platesSheet.id, { kind: "label", x, y, w, h, text, textMm });
   const danger = plateAt(20, 20, 240, 60, "DANGER 400 V\nISOLATE BEFORE OPENING", 10);
   updateGaItem(p, platesSheet.id, danger.id, { colour: "yellow", symbol: "electricity", text2Mm: 7 });
@@ -1657,7 +1660,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // ---------------------------------------------------------------- 22. Inside the door (E23)
   // Plates inside the main door (sheet 12): its rating plate, the serial number by its field (E7's plate), adhesive as
   // every plate there is; and one set over RUNNING's cut-out, which Check says (it would back onto the lamp).
-  const insideDoor = addGaPage(p, "Door: inside", { scale: 5, enclosure: { w: 400, h: 500 }, view: "door-back", of: doorFront.id });
+  const insideDoor = surface("door-back");
   const insideSheet = addLayoutSheet(p, "Inside the door");
   placeView(p, insideSheet.id, insideDoor.id);
   const rating = addGaItem(p, insideDoor.id, { kind: "label", x: 20, y: 20, w: 170, h: 50, text: "S/N {project:serialNo}\nRATED 230 V AC 10 A", textMm: 6 });
@@ -2077,16 +2080,15 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // DOOR ISOLATOR's body (Q10-16) off any rail is screwed down; Check says nothing of either, and the pack lists Q10-16
   // under *Screwed to the plate*, Q1-5 under its rail.
   updateProjectDevice(p, q1.device!, { mounting: ["din", "backplate"] });
-  // v0.9 E4: the enclosure behind C1 R1 250 mm deep, and its right side, a view of it on sheet 12 beside the door's. On
+  // v0.9 E4: the panel 250 mm deep, and its right side, a view of it on sheet 12 beside the door's. On
   // it, IN's fan (sheet 29), its device ticked *Side*, 80 mm deep; behind it, at the plate's right edge, MAINS (Q14-6),
   // given a deep body, 120 mm: they meet inside the enclosure, and Check says so, naming both. Moved up clear, nothing.
-  setGaSettings(p, doorPlate!.id, { enclosure: { w: doorPlate!.ga!.enclosure.w, h: doorPlate!.ga!.enclosure.h, d: 250 } });
   setDevices(p, [`el:${qm.id}`], addProjectDevice(p, { maker: "Maker A", name: "Isolator 2P 63 A, deep body", part: "ISO-63D", kind: "isolator", w: 36, h: 90, d: 120 }).id);
   const fanDev = addProjectDevice(p, { maker: "Maker A", name: "Filter fan 120 mm", part: "FAN-120", kind: "plant", w: 120, h: 120, d: 80, mounting: ["side"] });
   setDevices(p, [`plant:${plant.fanIn!.id}`], fanDev.id);
-  const rightSide = addGaPage(p, "", { scale: 5, enclosure: { w: 1, h: 1 }, view: "side-right", of: doorPlate!.id });
+  const rightSide = surface("side-right");
   addGaItem(p, rightSide.id, { kind: "device", x: 60, y: 230, w: 120, h: 120, refs: [], module: plant.fanIn!.id });
-  placeView(p, doorSheet.id, rightSide.id, [120, 0]);
+  placeView(p, doorSheet.id, rightSide.id, [165, 0]);
   // v0.9 E5, E6: on the door, the energy meter (P18-33, sheet 18), its face 100 × 100 and its cut-out 95 × 95, both
   // drawn, the lip resting on the door; the fan's cut-out 112 × 112 in its 120 face; DOOR ISOLATOR's handle with its
   // device's cut-out, 22.5 round. Take the handle's off (its device's *Cut-out* emptied): Check warns, naming it, and
@@ -2326,11 +2328,42 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   fillDevicesFromParts(p);
   // TIMED B's device leaves its maker's code empty (E291): the part's own stands. Filled from its part, it's cleared.
   delete p.devices!.find((d) => d.part === "TMR-INT")!.code;
-  // The panel on one canvas (v0.9 E12): its surfaces laid out as a net, as E8's *Unfolded* laid them.
+  // The panel at its size (v0.9 E85): 900 × 1040, the cases so far at its top right as they were set out on 400 × 500,
+  // so what's by the right side and the hinge of the door's inside stays by them; the label plates below, on the door.
+  setPanelSize(p, { w: 900, h: 1040 });
+  for (const it of [...doorFront.gaItems!, ...doorPlate!.gaItems!]) it.x += 500;
+  for (const it of platesSheet.gaItems!) it.y += 500;
+  doorFront.gaItems!.push(...platesSheet.gaItems!);
+  p.pages = p.pages.filter((x) => x !== platesSheet);
+  for (const s of p.pages) if (s.surface && s.ga!.view !== "bottom" && s.ga!.view !== "top") s.ga!.scale = 7.5;
+  const platesDetail = addGaItem(p, doorFront.id, { kind: "detail", x: 5, y: 505, w: 890, h: 530, text: "LABEL PLATES" });
+  addGaItem(p, platesLayout.id, { kind: "frame", detail: platesDetail.id, x: 0, y: 0, w: 1, h: 1, zoom: 0.2 });
+  // v0.9 E150: the bottom, a gland plate: three glands through it, each a device with a cut-out, and a supply standing on
+  // it, inside, with none. Seen from below, its front edge at its head; a view of it on sheet 22.
+  const glands = surface("bottom");
+  for (const [x, d] of [[150, 20.5], [230, 20.5], [320, 25.5]] as const)
+    addGaItem(p, glands.id, { kind: "device", x: x - 20, y: 105, w: 40, h: 40, refs: [], text: d > 21 ? "M25 gland" : "M20 gland", cutout: String(d) });
+  addGaItem(p, glands.id, { kind: "device", x: 520, y: 60, w: 220, h: 130, refs: [], text: "Standing UPS" });
+  updateGaItem(p, insideSheet.id, placeView(p, insideSheet.id, glands.id, [160, 0]).id, { zoom: 0.1 });
+  syncPanel(p);
+  // Each surface's view at a scale its sheet holds, now the panel's its full size.
+  for (const sh of [doorSheet, plateSheet, insideSheet])
+    for (const v of sh.gaItems!) if (v.surface && v.surface !== glands.id) updateGaItem(p, sh.id, v.id, { zoom: 1 / 7.5, ...(v.surface === rightSide.id ? { x: 140 } : {}) });
+  addElement(p, insideSheet.id, "text", [88, 25], {
+    params: { width: 48 },
+    label: [
+      "WHAT TO CHECK",
+      "The panel's bottom, a gland plate, seen from",
+      "below, its front edge at its head (v0.9 E150):",
+      "three glands through it, each with its cut-out;",
+      "the UPS stands inside on it, no hole. Panel",
+      "shows its top and bottom by its backplate (E85).",
+    ].join("\n"),
+  });
   arrangeAsNet(p);
   return {
     project: p,
-    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet, plates: platesSheet, insideDoor, filters: filterSheet, plateDetails, legends: legendSheet, netEquipment: eqSheet, fields: fieldsSheet, fields2: fieldsSheet2, blank, below, rightSide },
+    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet, plates: doorFront, insideDoor, filters: filterSheet, plateDetails, legends: legendSheet, netEquipment: eqSheet, fields: fieldsSheet, fields2: fieldsSheet2, blank, below, rightSide },
     ga,
     parts,
     wires,

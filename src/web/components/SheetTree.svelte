@@ -3,7 +3,6 @@
   import { dismiss } from "../dismiss";
   import { addPage, addSparePage, deletePage, duplicatePage, movePage, setPageType } from "../../core/ops";
   import { sheetCount } from "../../core/panel";
-  import NewGaSheetDialog from "./NewGaSheetDialog.svelte";
   import { portal } from "../portal";
   import { columnOf } from "../../core/geometry";
   import { resolveFields } from "../../core/fields";
@@ -23,7 +22,6 @@
   let filter = $state("");
   let addMenu = $state(false);
   /** The New surface prompt (v0.9 E1; it was A33's New GA sheet). */
-  let newGa = $state(false);
   let list: HTMLDivElement | undefined = $state();
 
   type Row = { id: string; tag: string; text: string; col: number; y: number };
@@ -152,8 +150,6 @@
 </script>
 
 <div class="tree">
-  <!-- New surface (v0.9 E1), on the page's body: inside the browser panel it opened half off the window's left edge. -->
-  {#if newGa}<div use:portal><NewGaSheetDialog {editor} onclose={() => (newGa = false)} /></div>{/if}
   <div class="actions">
     <div class="addwrap" use:dismiss={{ isOpen: () => addMenu, close: () => (addMenu = false) }}>
       <button class="icon" title="Add a sheet after this one" onclick={() => add()}><Icon name="plus" size={15} /></button>
@@ -163,7 +159,6 @@
           <button role="menuitem" onclick={() => add()}>Sheet</button>
           <button role="menuitem" onclick={() => add("spare")} title="For spacing and organisation: annotations only, no drafting">Spare sheet</button>
           <button role="menuitem" onclick={() => add("layout")} title="A sheet of the set holding views of the panel's surfaces, and details of them">Layout sheet</button>
-          <button role="menuitem" onclick={() => ((addMenu = false), (newGa = true))} title="The backplate, a door or its inside, laid out at true size under Panel, apart from the sheets">Surface…</button>
         </div>
       {/if}
     </div>
@@ -172,7 +167,7 @@
     <button class="icon" title="Move it down" disabled={ownIndex === own.length - 1} onclick={() => move(1)}
       ><Icon name="down" size={15} /></button
     >
-    <button class="icon" title="Delete it" disabled={!editor.page.surface && sheetCount(editor.project) === 1} onclick={remove}><Icon name="trash" size={15} /></button>
+    <button class="icon" title="Delete it" disabled={!!editor.page.surface || sheetCount(editor.project) === 1} onclick={remove}><Icon name="trash" size={15} /></button>
     <input class="find" type="search" placeholder="Find…" bind:value={filter} title="Find sheets and what's on them" />
   </div>
   <div class="rows" bind:this={list}>
@@ -180,7 +175,6 @@
     {#if g.name}
       <div class="group">
         <span>{g.name}</span>
-        <button class="icon" title="Add a surface: the backplate, a door or its inside" onclick={() => (newGa = true)}><Icon name="plus" size={13} /></button>
       </div>
     {/if}
     {#each g.rows as s (s.page.id)}

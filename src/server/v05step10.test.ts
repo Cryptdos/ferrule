@@ -79,7 +79,7 @@ describe("step 10b: Rename, deleted projects, Upload (A21, A16, A9)", () => {
     const again = await (await app.request(`/api/projects/${id}/rename`, json({ name: "BOILER HOUSE EAST" }))).json();
     expect(again.id).toBe(id);
     expect(await names()).toContain("BOILER HOUSE EAST.ferrule");
-    expect((await storage.load(id)).pages.length).toBe(1);
+    expect((await storage.load(id)).pages.length).toBe(8); // its sheet and its panel's seven surfaces (v0.9 E85)
   });
 
   test("a project open in an editor isn't renamed out from under it", async () => {

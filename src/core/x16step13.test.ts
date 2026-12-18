@@ -15,7 +15,7 @@ import { parseProject } from "./validate";
 const src = (f: string) => readFileSync(new URL(`../web/${f}`, import.meta.url), "utf8");
 const ks = () => {
   const { project: p, parts } = buildKs01(null);
-  const sheet = surfacesOf(p).find((pg) => pg.title === "Plates door")!;
+  const sheet = surfacesOf(p).find((pg) => pg.title === "Door")!;
   const plate = (text: string) => sheet.gaItems!.find((it) => it.kind === "label" && it.text === text)!;
   return { p, parts, sheet, plate };
 };

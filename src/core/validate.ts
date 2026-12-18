@@ -18,7 +18,7 @@ import { tidyPower } from "./modules";
 import { fitEarthBar, freeHandlesOutOfLine, syncDoorDevices } from "./ga";
 import { RELEASES_URL, VERSION } from "./version";
 import { MAX_CONDITIONS } from "./interlocks";
-import { isDigitalVoltage, isSignal, sortDigital, isOutputType, SENSOR_KINDS, type SensorKind, PLANT_MARKS, PORT_KINDS, markLetters, TEXT_PLACES, type TextPlace, type DoorLegend, SUPPLY_SYSTEMS, type Jumper, type ConductorRole, type SupplySystem, roleFeeds, POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type ControllerSlot, type DesignTemplate, type ModuleInfo, type ModuleType, type PlantItem, type Expectation, type IoPoint, type Interlock, type Network, type NetSet, type PinInfo, type PointForm, cleanSize, DEFAULT_INSPECTION_CHECKS, FORMAT, FORMAT_VERSION, type Backups, BACKUP_LIMITS, DEFAULT_BACKUPS, type GaDim, type GaDimPoint, type GaItem, type Page, type Project, emptyInfo, EARTH_DIST, EARTH_BAR_THREADS, EARTH_BAR_WAYS, earthDistribution } from "./model";
+import { NEW_PANEL, isDigitalVoltage, isSignal, sortDigital, isOutputType, SENSOR_KINDS, type SensorKind, PLANT_MARKS, PORT_KINDS, markLetters, TEXT_PLACES, type TextPlace, type DoorLegend, SUPPLY_SYSTEMS, type Jumper, type ConductorRole, type SupplySystem, roleFeeds, POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type ControllerSlot, type DesignTemplate, type ModuleInfo, type ModuleType, type PlantItem, type Expectation, type IoPoint, type Interlock, type Network, type NetSet, type PinInfo, type PointForm, cleanSize, DEFAULT_INSPECTION_CHECKS, FORMAT, FORMAT_VERSION, type Backups, BACKUP_LIMITS, DEFAULT_BACKUPS, type GaDim, type GaDimPoint, type GaItem, type Page, type Project, emptyInfo, EARTH_DIST, EARTH_BAR_THREADS, EARTH_BAR_WAYS, earthDistribution } from "./model";
 import { allowedRotation, canFlip, defaultParams, getSymbol, viewSides } from "./symbols";
 import { gaToSheet } from "./ga";
 import { MODULE_TYPES } from "./modules";
@@ -157,8 +157,6 @@ export function parseProject(input: unknown): Project {
   if (systems.length) project.systems = [...new Set(systems)];
   // A plant's power ticks kept to its power points (v0.8 E112).
   for (const item of project.plant) tidyPower(item);
-  // A door handle placed out of line with its body reads as freed (v0.8 E115): nothing moves by itself.
-  freeHandlesOutOfLine(project);
   tidyDesign(project);
   // The highest plate number given is never below a plate's (v0.8 E1), so no tag is given out twice.
   const plates = project.pages.flatMap((pg) => pg.gaItems ?? []).flatMap((it) => (it.plateNo ? [it.plateNo] : []));
@@ -249,6 +247,18 @@ export function parseProject(input: unknown): Project {
     }
     if (Object.keys(out).length) project.strips = out;
   }
+  // The panel (v0.9 E85): its size and its internal walls.
+  if (isObj(input.panel)) {
+    const o = input.panel as Record<string, unknown>;
+    const size = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : d);
+    const walls = arr(o.walls)
+      .filter(isObj)
+      .filter((w) => typeof w.id === "string" && [w.at, w.from, w.to].every((n) => typeof n === "number" && n >= 0))
+      .map((w) => ({ id: w.id as string, upright: w.upright === true, at: w.at as number, from: w.from as number, to: w.to as number }));
+    project.panel = { w: size(o.w, NEW_PANEL.w), h: size(o.h, NEW_PANEL.h), d: size(o.d, NEW_PANEL.d), ...(walls.length ? { walls } : {}) };
+  }
+  // A door handle placed out of line with its body reads as freed (v0.8 E115): nothing moves by itself.
+  freeHandlesOutOfLine(project);
   // Jumpers (v0.9 E75): each over two or more terminals by id, its device where it's in the project. Check says
   // where one no longer fits the drawing.
   if (Array.isArray(input.jumpers)) {
@@ -765,7 +775,7 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
       scale: typeof pg.ga.scale === "number" && pg.ga.scale > 0 ? pg.ga.scale : 5,
       enclosure: { w: typeof e.w === "number" && e.w > 0 ? e.w : 600, h: typeof e.h === "number" && e.h > 0 ? e.h : 800 },
       // "door" from the 0.2 test builds is the door front; a side (v0.9 E4) is its own.
-      view: v === "door" || v === "door-front" ? "door-front" : v === "door-back" || v === "side-left" || v === "side-right" || v === "detail" ? v : "backplate",
+      view: v === "door" || v === "door-front" ? "door-front" : v === "door-back" || v === "side-left" || v === "side-right" || v === "top" || v === "bottom" || v === "wall" || v === "detail" ? v : "backplate",
     };
     // A backplate's enclosure's depth (v0.9 E4).
     if (ga.view === "backplate" && typeof e.d === "number" && e.d > 0) ga.enclosure.d = e.d;
@@ -795,10 +805,11 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
       .filter((c) => c.doors.length);
     if (ga.view === "door-front" && columns.length) ga.columns = columns;
     const pane = arr(pg.ga.pane);
-    if (ga.view === "backplate" && isObj(pg.ga.behind) && typeof pg.ga.behind.sheet === "string" && pg.ga.behind.sheet) {
-      const bp = arr(pg.ga.behind.pane);
-      ga.behind = { sheet: pg.ga.behind.sheet, pane: bp.length === 2 && bp.every((n) => typeof n === "number" && Number.isInteger(n) && n >= 0) ? [bp[0] as number, bp[1] as number] : null };
-    }
+    // A backplate's compartment (v0.9 E85), and an internal wall's face (v0.9 E150).
+    const at = arr(pg.ga.at);
+    if (ga.view === "backplate" && at.length === 2 && at.every((n) => typeof n === "number" && n >= 0)) ga.at = [at[0] as number, at[1] as number];
+    const wl = pg.ga.wall;
+    if (ga.view === "wall" && isObj(wl) && typeof wl.id === "string" && (wl.face === "left" || wl.face === "right" || wl.face === "above" || wl.face === "below")) ga.wall = { id: wl.id, face: wl.face };
     if ((ga.view === "door-front" || ga.view === "door-back") && pane.length === 2 && pane.every((n) => typeof n === "number" && Number.isInteger(n) && n >= 0)) ga.pane = [pane[0] as number, pane[1] as number];
     if (ga.view !== "backplate" && (pg.ga.leaf === 0 || pg.ga.leaf === 1)) ga.leaf = pg.ga.leaf;
     if (ga.view !== "backplate" && typeof pg.ga.of === "string" && pg.ga.of) ga.of = pg.ga.of;

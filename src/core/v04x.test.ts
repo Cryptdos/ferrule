@@ -19,7 +19,7 @@ import { elementTexts } from "./tags";
 import { textWidth } from "./textwidth";
 import { AREA_UNITS, textUnits } from "./geometry";
 import { moduleTitle, viewsOf } from "./modules";
-import { addElement, addGaDevice, addPlant, connect, portGroups, setGroupPort, resetRoute, rotateElements, deletePlant, linkContact, setGroupSide, setViewSide, setViewSpan, setWireLabelAt, moveElements, placePlantView, addGaDim, addGaItem, addGaPage, addPlatesForDoors, joinDoorBelow, setPlateBehind, setBoundary, setGaSettings, splitDoor, updateElement } from "./ops";
+import { addElement, addGaDevice, addPlant, connect, portGroups, setGroupPort, resetRoute, rotateElements, deletePlant, linkContact, setGroupSide, setViewSide, setViewSpan, setWireLabelAt, moveElements, placePlantView, addGaDim, addGaItem, addGaPage, joinDoorBelow, setBoundary, setGaSettings, splitDoor, updateElement } from "./ops";
 import { earthConductors, removeLoops, fractionAlong, isFieldWire, numberByDefault, pointAlong, wireTextBox, wireTexts } from "./wires";
 import { routePage } from "./routing";
 import { billOfMaterials, cableSchedule, groupMarkers, pointsSchedule, wireMarkers } from "./schedules";
@@ -30,7 +30,7 @@ import { Nets } from "./wiring";
 import { moveOnNetwork, networkChain, networkData, putOnNetwork, updateNetwork } from "./network";
 import { designChecks } from "./checks";
 import { networkDiagram } from "./networkdraw";
-import { ENCL, PLATE_MARGIN, plateRect, gaCandidates, sizeKey, dimLayout, doorPanes, plateDoor, platesOf, drawnGaItems, gaFrame, paneOf, paneRef, sheetPanes } from "./ga";
+import { ENCL, PLATE_MARGIN, plateRect, gaCandidates, sizeKey, dimLayout, doorPanes, doorsOver, plateNames, drawnGaItems, gaFrame, paneOf, paneRef, sheetPanes } from "./ga";
 import { renumber } from "./renumber";
 import { deleteGaItems, deleteElements, deleteSegments, splitGaStrip, updateGaItem, updateSection } from "./ops";
 import { itemStrip, plateTextLayout, stripLabel, stripParts, syncGaStrips } from "./ga";
@@ -204,40 +204,19 @@ describe("step 1b: modular doors (M13)", () => {
     expect(doorPanes(front).length).toBe(1);
   });
 
-  test("a backplate for each door: the door's opening its enclosure, the plate the margin in (v0.5 A58), named for it, in column then row order", () => {
+  test("a compartment's backplate by where it is in the panel (v0.9 E85), behind its doors, named for them; the plate the margin in (v0.5 A58)", () => {
     const { p, front } = twoByThree();
-    const plates = addPlatesForDoors(p, front.id);
-    expect(plates.length).toBe(6);
-    expect(plates.map((x) => x.ga!.behind!.pane)).toEqual([[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2]]);
-    expect(plates[0]!.title).toBe("Backplate: Incomer");
+    const plates = doorPanes(front).map((d) => addGaPage(p, "", { view: "backplate", scale: 10, enclosure: { w: d.w, h: d.h }, at: [d.x, d.y] }));
     expect(plates[3]!.ga!.enclosure).toEqual({ w: 600, h: 600 });
     expect(plateRect(plates[3]!.ga!)).toEqual({ x: PLATE_MARGIN, y: PLATE_MARGIN, w: 600 - 2 * PLATE_MARGIN, h: 600 - 2 * PLATE_MARGIN });
-    expect(plateDoor(p, plates[3]!)?.pane).toMatchObject({ col: 1, row: 0 });
-    expect(platesOf(p, front).get("1:0")?.id).toBe(plates[3]!.id);
-    // Doors that have one are skipped; a plate's size is its own once made.
-    expect(() => addPlatesForDoors(p, front.id)).toThrow("Every door already has a backplate");
-    // Larger than its door: an info line.
-    plates[0]!.ga!.enclosure = { w: 500, h: 250 };
-    expect(checkProject(p).some((f) => /larger than its door's opening, Incomer/.test(f.message))).toBe(true);
+    expect(doorsOver(p, plates[3]!).map((d) => [d.col, d.row])).toEqual([[1, 0]]);
+    expect(plates.map((x) => plateNames(p).get(x.id))).toEqual(["C1:R1", "C1:R2", "C1:R3", "C2:R1", "C2:R2", "C2:R3"]);
+    // Two doors joined: the backplates behind them stay as they are, both behind the one door.
+    joinDoorBelow(p, front.id, 1, 0);
+    expect(doorsOver(p, plates[3]!)).toEqual(doorsOver(p, plates[4]!));
     // Saved and read back.
     const back = parseProject(JSON.parse(JSON.stringify(p)));
-    expect(back.pages.find((x) => x.id === plates[4]!.id)!.ga!.behind).toEqual({ sheet: front.id, pane: [1, 1] });
-  });
-
-  test("joining two doors leaves both plates as ordinary backplates, flagged; plates below move up", () => {
-    const { p, front } = twoByThree();
-    const plates = addPlatesForDoors(p, front.id);
-    const item = addGaItem(p, plates[3]!.id, { kind: "rail", x: 10, y: 50, w: 400, h: 35 });
-    joinDoorBelow(p, front.id, 1, 0);
-    expect(plates[3]!.ga!.behind!.pane).toBeNull();
-    expect(plates[4]!.ga!.behind!.pane).toBeNull();
-    expect(plates[5]!.ga!.behind!.pane).toEqual([1, 1]);
-    expect(plates[3]!.gaItems!.map((x) => x.id)).toEqual([item.id]);
-    const flagged = checkProject(p).filter((f) => /backplate's door has been joined to another or removed/.test(f.message));
-    expect(flagged.map((f) => f.pageId).sort()).toEqual([plates[3]!.id, plates[4]!.id].sort());
-    // Put behind a door again by hand.
-    setPlateBehind(p, plates[3]!.id, { sheet: front.id, pane: [1, 0] });
-    expect(plateDoor(p, plates[3]!)?.pane.h).toBe(1200);
+    expect(back.pages.find((x) => x.id === plates[4]!.id)!.ga!.at).toEqual(plates[4]!.ga!.at!);
   });
 });
 

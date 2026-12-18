@@ -6,7 +6,7 @@ import { checkProject } from "./checks";
 import { candidateFits, depthClashes, enclosureBoxes, gaCandidates, gaSize, placedAs, wontGo } from "./ga";
 import type { Project } from "./model";
 import { FORMAT_VERSION, newProject } from "./model";
-import { addGaItem, addGaPage, deletePage, setGaSettings, updateGaItem, updateProjectDevice } from "./ops";
+import { addGaItem, deletePage, ensurePanel, setPanelSize, updateGaItem, updateProjectDevice } from "./ops";
 import { surfacesOf } from "./panel";
 import { parseProject } from "./validate";
 
@@ -14,7 +14,7 @@ const src = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "ut
 const ks = () => {
   const k = buildKs01(null);
   const p = k.project;
-  const plate = surfacesOf(p).find((s) => s.title === "Backplate: C1 R1")!;
+  const plate = surfacesOf(p).find((s) => s.title === "Backplate")!;
   const side = k.sheets.rightSide;
   const fan = side.gaItems!.find((it) => it.module === k.plant.fanIn!.id)!;
   return { ...k, p, plate, side, fan };
@@ -29,33 +29,27 @@ describe("v0.9 E4: a panel's sides, and its depth", () => {
     const back = parseProject(JSON.parse(JSON.stringify(p)));
     expect(back.pages.find((x) => x.id === plate.id)!.ga!.enclosure.d).toBe(250);
     const s = back.pages.find((x) => x.id === side.id)!;
-    expect(s.ga).toMatchObject({ view: "side-right", of: plate.id });
+    expect(s.ga!.view).toBe("side-right");
     expect(s.surface).toBe(true);
     expect(side.title).toBe("Right side");
   });
 
-  test("a side is its enclosure's depth by its height, and follows them; it needs the depth", () => {
+  test("a side is the panel's depth by its height, and follows it (v0.9 E85): no size of its own, never deleted", () => {
     const p = newProject("t");
-    const b = addGaPage(p, "", { scale: 5, enclosure: { w: 600, h: 800 }, view: "backplate" });
-    expect(() => addGaPage(p, "", { scale: 5, enclosure: { w: 1, h: 1 }, view: "side-left", of: b.id })).toThrow(/Set the enclosure's depth first/);
-    setGaSettings(p, b.id, { enclosure: { w: 600, h: 800, d: 300 } });
-    const left = addGaPage(p, "", { scale: 5, enclosure: { w: 1, h: 1 }, view: "side-left", of: b.id });
+    ensurePanel(p, { w: 600, h: 800, d: 300 });
+    const of = (v: string) => p.pages.find((x) => x.ga?.view === v)!;
+    const left = of("side-left");
     expect(left.title).toBe("Left side");
     expect(gaSize(p, left)).toEqual({ w: 300, h: 800 });
-    // The backplate's width and height typed: its depth is kept, and the side follows.
-    setGaSettings(p, b.id, { enclosure: { w: 500, h: 700 } });
-    expect(b.ga!.enclosure).toEqual({ w: 500, h: 700, d: 300 });
+    // The panel's width and height typed: its depth is kept, and the side follows.
+    setPanelSize(p, { w: 500, h: 700 });
+    expect(p.panel).toMatchObject({ w: 500, h: 700, d: 300 });
+    expect(of("backplate").ga!.enclosure).toEqual({ w: 500, h: 700, d: 300 });
     expect(gaSize(p, left)).toEqual({ w: 300, h: 700 });
-    setGaSettings(p, b.id, { enclosure: { w: 500, h: 700, d: 250 } });
+    setPanelSize(p, { d: 250 });
     expect(left.ga!.enclosure).toEqual({ w: 250, h: 700 });
-    // Its depth can't be cleared, nor its backplate deleted, nor the side made something else, while it has one.
-    expect(() => setGaSettings(p, b.id, { enclosure: { w: 500, h: 700, d: undefined } })).toThrow(/Left side\): it needs its depth/);
-    expect(() => deletePage(p, b.id)).toThrow(/Left side is a side of this enclosure: delete it first/);
-    expect(() => setGaSettings(p, left.id, { view: "backplate" })).toThrow(/A side is added as a side/);
-    expect(() => setGaSettings(p, left.id, { enclosure: { w: 100, h: 100 } })).toThrow(/set them with its backplate/);
-    deletePage(p, left.id);
-    setGaSettings(p, b.id, { enclosure: { w: 500, h: 700, d: undefined } });
-    expect(b.ga!.enclosure.d).toBeUndefined();
+    expect(() => deletePage(p, left.id)).toThrow();
+    expect(() => deletePage(p, of("backplate").id)).toThrow();
   });
 
   test("what a side takes: parts, dimensions and details; no rail, trunking, earth bar or label plate", () => {
@@ -68,7 +62,7 @@ describe("v0.9 E4: a panel's sides, and its depth", () => {
 
   test("KS-01: the fan on the right side over MAINS's deep body at the plate's right edge, warned naming both; moved up clear, nothing", () => {
     const { p, side, fan } = ks();
-    expect(meets(p)).toEqual(["Right side: M29-33 meets Q14-6 on Backplate: C1 R1 inside the enclosure (depths 80 and 120 mm)"]);
+    expect(meets(p)).toEqual(["Right side: M29-33 meets Q14-6 on Backplate inside the enclosure (depths 80 and 120 mm)"]);
     updateGaItem(p, side.id, fan.id, { y: 40 });
     expect(meets(p)).toEqual([]);
   });
@@ -76,7 +70,7 @@ describe("v0.9 E4: a panel's sides, and its depth", () => {
   test("seen from outside: on the right side the front is at its left; moved to the back it still meets, to the front it's clear", () => {
     const { p, plate, side, fan } = ks();
     const box = () => enclosureBoxes(p, plate)!.sides.find((b) => b.it.id === fan.id)!;
-    expect(box().x).toEqual([320, 400]);
+    expect(box().x).toEqual([820, 900]);
     expect(box().z).toEqual([250 - 60 - 120, 250 - 60]);
     updateGaItem(p, side.id, fan.id, { x: 0 });
     expect(box().z).toEqual([130, 250]);
@@ -85,7 +79,7 @@ describe("v0.9 E4: a panel's sides, and its depth", () => {
 
   test("a part with no depth is passed over, never guessed", () => {
     const { p, plate } = ks();
-    const q = plate.gaItems!.find((it) => it.kind === "device" && it.x === 278)!;
+    const q = plate.gaItems!.find((it) => it.kind === "device" && it.x === 778)!;
     const devId = p.devices!.find((d) => d.part === "ISO-63D")!.id;
     expect(enclosureBoxes(p, plate)!.backplate.some((b) => b.it.id === q.id)).toBe(true);
     updateProjectDevice(p, devId, { d: 0 });
@@ -97,22 +91,22 @@ describe("v0.9 E4: a panel's sides, and its depth", () => {
     const { p, plate } = ks();
     // P1-23 (a lamp, 60 mm deep) moved on the door to straight in front of Q1-5 (60 mm): 120 in 250 is room.
     const door = surfacesOf(p).find((x) => x.title === "Door")!;
-    const lamp = door.gaItems!.find((it) => it.kind === "device" && it.x === 190 && it.y === 175)!;
-    updateGaItem(p, door.id, lamp.id, { x: 200, y: 260 });
+    const lamp = door.gaItems!.find((it) => it.kind === "device" && it.x === 690 && it.y === 175)!;
+    updateGaItem(p, door.id, lamp.id, { x: 700, y: 260 });
     expect(depthClashes(p).filter((c) => c.a.it.id === lamp.id)).toEqual([]);
-    setGaSettings(p, plate.id, { enclosure: { w: 400, h: 500, d: 110 } });
+    setPanelSize(p, { d: 110 });
     // The lamp, and from step 5 the meter beside it too: each a door part over the plate's.
     const pairs = depthClashes(p).filter((c) => c.a.page.title === "Door" && c.b.page === plate);
     expect(pairs.map((c) => c.a.it.id)).toContain(lamp.id);
-    expect(meets(p)).toContain("Door: P1-23 meets Q1-5 on Backplate: C1 R1 inside the enclosure (depths 60 and 60 mm)");
+    expect(meets(p)).toContain("Door: P1-23 meets Q1-5 on Backplate inside the enclosure (depths 60 and 60 mm)");
     // A door part hangs from the door's inside face: z from the depth less its own.
     for (const c of pairs) expect(c.a.z).toEqual([110 - c.a.d, 110]);
   });
 
   test("a left side, seen from outside: its front at its right, its parts across from the left wall", () => {
     const p = newProject("t");
-    const b = addGaPage(p, "", { scale: 5, enclosure: { w: 600, h: 800, d: 300 }, view: "backplate" });
-    const left = addGaPage(p, "", { scale: 5, enclosure: { w: 1, h: 1 }, view: "side-left", of: b.id });
+    ensurePanel(p, { w: 600, h: 800, d: 300 });
+    const left = p.pages.find((x) => x.ga?.view === "side-left")!;
     expect(gaSize(p, left)).toEqual({ w: 300, h: 800 });
     expect(wontGo(p, left, { x: 250, y: 10, w: 100, h: 100 })).toBe("off the side");
     expect(wontGo(p, left, { x: 190, y: 10, w: 100, h: 100 })).toBeNull();
@@ -120,7 +114,7 @@ describe("v0.9 E4: a panel's sides, and its depth", () => {
 
   test("KS-01's fan on a left side instead: across from the left wall, the front at the side's right", () => {
     const { p, plate, side, fan } = ks();
-    const left = addGaPage(p, "", { scale: 5, enclosure: { w: 1, h: 1 }, view: "side-left", of: plate.id });
+    const left = surfacesOf(p).find((x) => x.ga!.view === "side-left")!;
     side.gaItems = side.gaItems!.filter((it) => it.id !== fan.id);
     const it = addGaItem(p, left.id, { kind: "device", x: 10, y: 230, w: 120, h: 120, refs: [], module: fan.module });
     const box = enclosureBoxes(p, plate)!.sides.find((b) => b.it.id === it.id)!;
@@ -157,12 +151,10 @@ describe("v0.9 E4: a panel's sides, and its depth", () => {
     expect(pages[1]!.rows[0]!.what).toContain("M29-33");
   });
 
-  test("the interface: Depth with the backplate, a side in New surface, its settings", () => {
-    const nd = src("web/components/NewGaSheetDialog.svelte");
-    expect(nd).toContain("Of the enclosure behind");
-    expect(nd).toContain("Depth (mm)");
+  test("the interface: the panel's depth in the Panel window (v0.9 E85), a side's settings say how it's seen", () => {
+    const pw = src("web/components/PanelWindow.svelte");
+    expect(pw).toContain("setPanelSize(p, { d: num(e.currentTarget.value) })");
     const gp = src("web/components/GaProps.svelte");
-    expect(gp).toContain(">Depth (mm)<input");
     expect(gp).toContain("Seen from outside, the front of the panel is at its");
     expect(src("web/components/GaLayer.svelte")).toContain("RIGHT SIDE, FROM OUTSIDE");
     expect(src("core/panel.ts")).toContain('"side-left": "Left side", "side-right": "Right side"');

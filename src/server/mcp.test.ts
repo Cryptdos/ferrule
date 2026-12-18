@@ -230,8 +230,11 @@ describe("MCP controller tools", () => {
     await call("add_module", { project: proj.id, module: "A1-23", saveModel: true });
     const again = (await call("add_module", { project: proj.id, controller: c.id, device: "DO-4 module" })).data;
     expect(again.slots.at(-1).type).toBe("DO-4");
-    // A backplate is a surface of the panel (v0.9 E1), numbered on after the sheets.
-    const surf = (await call("add_surface", { project: proj.id, view: "backplate", width: 600, height: 800 })).data;
+    // The panel's surfaces are always there (v0.9 E85), numbered on after the sheets: its backplate among them.
+    const panel = (await call("set_panel", { project: proj.id, width: 600, height: 800, depth: 300 })).data;
+    expect(panel.surfaces.map((s: { title: string }) => s.title)).toEqual(["Door", "Door: inside", "Left side", "Backplate", "Right side", "Top", "Bottom"]);
+    expect(panel.surfaces[2]).toMatchObject({ w: 300, h: 800 });
+    const surf = panel.surfaces[3];
     const ga = await call("place_controller", { project: proj.id, sheet: surf.sheet, controller: c.id, x: 50, y: 100 });
     expect(ga.error).toBe(false);
     expect(ga.data.length).toBe(3);

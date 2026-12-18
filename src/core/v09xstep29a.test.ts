@@ -18,13 +18,20 @@ describe("v0.9 E12: the panel on one canvas, at 1 to 1", () => {
     expect(all.map((s) => s.page.title).sort()).toEqual(surfacesOf(ks).map((s) => s.title).sort());
     for (const s of surfacesOf(ks)) expect(s.place).toEqual(netPlaces(ks).get(s.id));
   });
-  test("the net: each backplate's net side by side, then a door with none; nothing overlaps", () => {
+  test("the net (v0.9 E85): the door's inside, the door, the left side, the backplate and the right side in a row, the top above the backplate, the bottom below it; nothing overlaps", () => {
     const { project: ks } = buildKs01(null);
     const all = panelCanvas(ks);
     for (const a of all)
       for (const b of all) if (a !== b) expect(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y).toBe(true);
-    const plates = all.find((s) => s.page.title === "Plates door")!;
-    expect(plates.x).toBe(Math.max(...all.filter((s) => s !== plates).map((s) => s.x + s.w)) + 2 * PANEL_GAP);
+    const at = (title: string) => all.find((s) => s.page.title === title)!;
+    const row = ["Door: inside", "Door", "Left side", "Backplate", "Right side"].map(at);
+    for (const [i, s] of row.entries()) {
+      expect(s.y).toBe(0);
+      if (i) expect(s.x).toBe(row[i - 1]!.x + row[i - 1]!.w + PANEL_GAP);
+    }
+    const plate = at("Backplate");
+    expect(at("Top")).toMatchObject({ x: plate.x, y: -PANEL_GAP - 250, w: 900, h: 250 });
+    expect(at("Bottom")).toMatchObject({ x: plate.x, y: 1040 + PANEL_GAP, w: 900, h: 250 });
   });
   test("a surface moved stays where it's put, to the whole mm; the rest stay", () => {
     const { project: ks } = buildKs01(null);
@@ -53,7 +60,7 @@ describe("v0.9 E12: the panel on one canvas, at 1 to 1", () => {
   test("a surface keeps its scale for its notes and its views on sheets: a view of it prints as before", () => {
     const { project: ks } = buildKs01(null);
     const door = surfacesOf(ks).find((s) => s.title === "Door")!;
-    expect(door.ga!.scale).toBe(5);
+    expect(door.ga!.scale).toBe(7.5);
     setGaSettings(ks, door.id, { scale: 10 });
     expect(door.ga!.scale).toBe(10);
   });

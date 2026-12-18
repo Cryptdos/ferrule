@@ -45,13 +45,16 @@ try {
   const made = await json("/api/projects", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Smoke test" }) });
   check(made.status === 201 || made.status === 200, "a project is created");
   const loaded = await json(`/api/projects/${made.body.id}`);
-  check(loaded.status === 200 && loaded.body.pages.length === 1, "it opens with one sheet");
+  // Its panel's surfaces are pages of the file too, there from the start (v0.9 E85), but not sheets.
+  const sheetsIn = (body: { pages?: { surface?: boolean }[] }) => (body.pages ?? []).filter((p) => !p.surface).length;
+  check(loaded.status === 200 && sheetsIn(loaded.body) === 1, "it opens with one sheet");
+  check(loaded.body.pages.length > 1, "its panel has its surfaces from the start");
   const examples = (await json("/api/examples")).body as string[];
   check(examples.length > 0, `the examples are there (${examples.join(", ")})`);
   const ex = await json(`/api/examples/${examples[0]}`, { method: "POST" });
   check(ex.status === 201, `the ${examples[0]} example is added`);
   const big = await json(`/api/projects/${ex.body.id}`);
-  check(big.status === 200 && big.body.pages.length > 1, `it opens, ${big.body.pages?.length} sheets`);
+  check(big.status === 200 && sheetsIn(big.body) > 1, `it opens, ${sheetsIn(big.body)} sheets`);
   const print = await fetch(`${base}/print/${ex.body.id}?page=1`);
   check(print.ok, "its first sheet prints");
   // The network diagram by itself (v0.8 E294): one sheet, the diagram, for its own PDF.

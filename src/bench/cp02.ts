@@ -39,7 +39,7 @@ import type { ModulePattern } from "../core/modules";
 import { addNetwork, putOnNetwork } from "../core/network";
 import { pointRef } from "../core/points";
 import { confirmWiring } from "../core/wiring";
-import { arrangeAsNet,
+import { arrangeAsNet, ensurePanel,
   addEarthBar,
   addElement,
   addGaItem,
@@ -1238,6 +1238,8 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   const cutSheet = addPage(p, "Cut list");
   addElement(p, cutSheet.id, "cutlist", [10, 14]);
   // The panel on one canvas (v0.9 E12): its surfaces laid out as a net, as E8's *Unfolded* laid them.
+  // The panel (v0.9 E85): its other surfaces with its door and its backplate.
+  ensurePanel(p, { d: 400 });
   arrangeAsNet(p);
   return {
     project: p,

@@ -97,8 +97,10 @@ export const FORMAT = "ferrule";
  *     v0.9 E133); a plant's, a module's or a point's set-up steps cleared to come back to (`todo`: v0.9 E132).
  * 95: v0.9.x4 step 7 (v0.9 E109), the mark-out spacing (`layoutRules.markSpacing`).
  * 96: v0.9.x4 step 10 (v0.9 E103), the kinds of a terminal device's levels under its upper one (`below`).
+ * 97: v0.9.x4 step 11 (v0.9 E85, E150), the panel's enclosure held once (`panel`), its top, its bottom and its internal
+ *     walls' faces as surfaces, a backplate's compartment by where it is (`at`, in place of the door it's `behind`).
  */
-export const FORMAT_VERSION = 96;
+export const FORMAT_VERSION = 97;
 
 export type ParamValue = string | number | boolean;
 
@@ -310,17 +312,16 @@ export interface GaSettings {
   /** A door view showing one door of a modular door: its column and row (from the front, from 0). */
   pane?: [number, number];
   /**
-   * A backplate behind one door (v0.4.x M13): a compartment's own mounting
-   * plate. The door-front sheet and the door on it; `pane` null once that
-   * door is joined to another or gone (Check says so). Unset: the panel's
-   * one backplate.
+   * A backplate's compartment (v0.9 E85, E90): its top left corner in the panel's enclosure, mm, as seen from the front,
+   * its `enclosure` the compartment's size. Unset: the panel's one backplate, the whole of it.
    */
-  behind?: { sheet: string; pane: [number, number] | null };
+  at?: [number, number];
+  /** An internal wall's face (v0.9 E150): the wall (`panel.walls`), and which side of it this is. */
+  wall?: { id: string; face: "left" | "right" | "above" | "below" };
   /** Door views: the leaf this sheet shows (0: the left one from the front, 1: the right one). Unset: the whole door. */
   leaf?: 0 | 1;
   /**
-   * A side (v0.9 E4): the backplate whose enclosure it's a side of. Else, a door view of the door drawn on another
-   * sheet: that door-front sheet's id.
+   * A door view of the door drawn on another sheet: that door-front sheet's id.
    * Always set on a door back; on a door front it shows one leaf of a door
    * laid out elsewhere. The door's devices and label plates come from there.
    */
@@ -329,7 +330,32 @@ export interface GaSettings {
 
 /** "detail": a sheet of frames, each showing an area of another GA sheet at a larger scale (design-v0.3 §6). */
 /** A side (v0.9 E4): the enclosure's left or right side as seen from outside, its depth by its height. */
-export type GaView = "backplate" | "door-front" | "door-back" | "side-left" | "side-right" | "detail";
+/** The top and the bottom (v0.9 E150), its width by its depth; and one face of an internal wall. */
+export type GaView = "backplate" | "door-front" | "door-back" | "side-left" | "side-right" | "top" | "bottom" | "wall" | "detail";
+
+/**
+ * The panel (v0.9 E85): one box, held once, in mm, inside: its width, height and depth. Every surface's size is worked
+ * out from it. `walls`, its internal walls (v0.9 E150), where they're put in.
+ */
+export interface PanelBox {
+  w: number;
+  h: number;
+  d: number;
+  walls?: PanelWall[];
+}
+/**
+ * An internal wall (v0.9 E150), between compartments: upright at `at` mm across from the panel's left, or level at `at`
+ * mm down from its top, from `from` to `to` mm along it, the panel's full depth.
+ */
+export interface PanelWall {
+  id: string;
+  upright: boolean;
+  at: number;
+  from: number;
+  to: number;
+}
+/** A new panel's size, and a panel's depth where none was ever given. */
+export const NEW_PANEL: PanelBox = { w: 600, h: 800, d: 250 };
 
 export interface DoorLeaf {
   /** Width, mm. The leaves add up to the door's width. */
@@ -1443,6 +1469,8 @@ export interface Project {
    * that starts off, with a device of its own. A terminal's device is on the terminal (`device`), where a strip had one.
    */
   strips?: Record<string, StripSetup>;
+  /** The panel (v0.9 E85): its enclosure and its internal walls. Every project opened has one, and its surfaces with it. */
+  panel?: PanelBox;
   /**
    * Jumpers (v0.9 E75): each across neighbouring terminals of one strip on one conductor, by their ids in the strip's
    * order, with its device where one's picked. Held once, here, and edited from the schematic or the strip window.

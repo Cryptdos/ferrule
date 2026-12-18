@@ -26,14 +26,14 @@ describe("v0.9 E9: three layout checks, each a figure to set", () => {
 
   test("room from trunking: KS-01's Q14-6 22.5 mm under the run across; the figure at 20, the line gone", () => {
     const { project: p } = buildKs01(null);
-    expect(lines(p, ROOM)).toEqual(["info: Backplate: C1 R1: rail 3: Q14-6 (22.5 mm) nearer than 25 mm to trunking"]);
+    expect(lines(p, ROOM)).toEqual(["info: Backplate: rail 3: Q14-6 (22.5 mm) nearer than 25 mm to trunking"]);
     setLayoutRules(p, { trunkingRoom: 20 });
     expect(lines(p, ROOM)).toEqual([]);
   });
 
   test("spare rail: rails 2 and 3 with less than 20% free; the figure at 0, the lines gone", () => {
     const { project: p } = buildKs01(null);
-    expect(lines(p, SPARE)).toEqual(["info: Backplate: C1 R1: rail 3: 11% spare, less than 20%", "info: Backplate: C1 R1: rail 2: 2% spare, less than 20%"]);
+    expect(lines(p, SPARE)).toEqual(["info: Backplate: rail 3: 11% spare, less than 20%", "info: Backplate: rail 2: 2% spare, less than 20%"]);
     setLayoutRules(p, { spareRail: 0 });
     expect(lines(p, SPARE)).toEqual([]);
   });
@@ -42,7 +42,7 @@ describe("v0.9 E9: three layout checks, each a figure to set", () => {
     const { project: p } = buildKs01(null);
     const dev = p.devices!.find((d) => d.name === "Network switch, unmanaged")!;
     expect(dev.clearBelow).toBe(100);
-    expect(lines(p, CLEAR)).toEqual(["info: Backplate: C1 R1: U18-33's 100 mm clear below has trunking in it"]);
+    expect(lines(p, CLEAR)).toEqual(["info: Backplate: U18-33's 100 mm clear below has trunking in it"]);
     updateProjectDevice(p, dev.id, { clearBelow: 40 });
     expect(lines(p, CLEAR)).toEqual([]);
     updateProjectDevice(p, dev.id, { clearAbove: 30, clearBelow: undefined });

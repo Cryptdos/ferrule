@@ -100,20 +100,21 @@ describe("v0.9 E1 (step 1a): a panel's surfaces apart from its sheets", () => {
 
   test("the examples: each layout a surface, a layout sheet in its place, no sheet's number moved", () => {
     const { project: ks } = buildKs01(null);
-    expect(surfacesOf(ks).map((x) => x.title)).toEqual(["Door", "Backplate: C1 R1", "Plates door", "Door: inside", "Right side"]);
+    expect(surfacesOf(ks).map((x) => x.title)).toEqual(["Door", "Door: inside", "Left side", "Backplate", "Right side", "Top", "Bottom"]);
     const at = (n: number) => sheetsOf(ks)[n - 1]!;
-    expect([at(12).title, at(13).title, at(21).title, at(22).title]).toEqual(["Door", "Backplate: C1 R1", "Label plates", "Inside the door"]);
+    expect([at(12).title, at(13).title, at(21).title, at(22).title]).toEqual(["Door", "Backplate", "Label plates", "Inside the door"]);
     expect([12, 13, 21, 22].every((n) => at(n).ga?.view === "detail")).toBe(true);
     const cp = buildCp01(null).project;
-    expect(surfacesOf(cp).map((x) => x.title)).toEqual(["Door", "Backplate"]);
+    expect(surfacesOf(cp).map((x) => x.title)).toEqual(surfacesOf(ks).map((x) => x.title));
     expect([sheetsOf(cp)[2]!.title, sheetsOf(cp)[4]!.title]).toEqual(["General arrangement: door", "General arrangement: backplate"]);
   }, 120_000);
 
-  test("SOURCE: the browser's two groups, the new surface prompt, a surface with no border or title block", () => {
+  test("SOURCE: the browser's two groups, no surface to add, a surface with no border or title block", () => {
     // The Panel group went with v0.9 E15: the browser's Panel button opens the panel's canvas.
     expect(src("components/Browser.svelte")).toContain("onclick={() => editor.openPanel()}");
     expect(src("components/SheetTree.svelte")).toContain(">Layout sheet</button>");
-    expect(src("components/NewGaSheetDialog.svelte")).toContain('title="New surface"');
+    // *Surface…* went with v0.9 E85: the panel's surfaces are always there.
+    expect(src("components/SheetTree.svelte")).not.toContain("Surface…");
     expect(src("components/Sheet.svelte")).toContain("{#if !page.surface && !bare}<Frame />{/if}");
     expect(src("components/PrintView.svelte")).toContain(": sheetsOf(project));");
   });

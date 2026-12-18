@@ -11,7 +11,8 @@
  */
 import { EARTH_BAR, plantLabel } from "./model";
 import { AREA_UNITS, UNIT_MM, type Vec } from "./geometry";
-import type { DoorColumn, DoorLeaf, Element, GaDimPoint, GaItem, GaSettings, GaView, Page, PlantItem, Project, TextPlace } from "./model";
+import type { DoorColumn, DoorLeaf, Element, GaDimPoint, GaItem, GaSettings, GaView, Page, PanelBox, PanelWall, PlantItem, Project, TextPlace } from "./model";
+import { SURFACE_TITLES, sheetName } from "./panel";
 import type { Mounting, ProjectDevice } from "./devices";
 import { contactOperator, getSymbol, isTimerCoil, isProtective } from "./symbols";
 import { controllerName, modulesOf, viewsOf } from "./modules";
@@ -59,16 +60,61 @@ export function sheetToGa(ga: Pick<GaFrame, "scale"> & { x0?: number; y0?: numbe
 // ---------------------------------------------------------------------------
 // Doors: front and back views, one or two leaves
 
-export const VIEW_NAMES: Record<GaView, string> = { backplate: "Backplate", "door-front": "Door front", "door-back": "Door back", "side-left": "Left side", "side-right": "Right side", detail: "Detail" };
+export const VIEW_NAMES: Record<GaView, string> = { backplate: "Backplate", "door-front": "Door front", "door-back": "Door back", "side-left": "Left side", "side-right": "Right side", top: "Top", bottom: "Bottom", wall: "Internal wall", detail: "Detail" };
 export const isDoorView = (v: GaView | undefined) => v === "door-front" || v === "door-back";
 /** A side of the enclosure (v0.9 E4), left or right, seen from outside. */
 export const isSideView = (v: GaView | undefined) => v === "side-left" || v === "side-right";
+/** A wall of the panel (v0.9 E150): a side, its top, its bottom, or a face of an internal wall. */
+export const isWallView = (v: GaView | undefined) => isSideView(v) || v === "top" || v === "bottom" || v === "wall";
 
-/** The backplate whose enclosure a side is a side of (v0.9 E4), if it's still there. */
+/** The panel's backplate a side is worked out from (v0.9 E4): the first there is. */
 export function sideOwner(project: Project, page: Page): Page | null {
-  if (!page.ga || !isSideView(page.ga.view) || !page.ga.of) return null;
-  const o = project.pages.find((p) => p.id === page.ga!.of);
-  return o?.ga?.view === "backplate" ? o : null;
+  if (!page.ga || !isSideView(page.ga.view)) return null;
+  return project.pages.find((p) => p.ga?.view === "backplate") ?? null;
+}
+
+/** An internal wall by its id (v0.9 E150). */
+export const panelWall = (project: Pick<Project, "panel">, id: string | undefined): PanelWall | undefined => project.panel?.walls?.find((w) => w.id === id);
+
+/**
+ * A wall surface's size as drawn (v0.9 E4, E150), from the panel's: a side its depth by its height, the top and the
+ * bottom its width by its depth, an internal wall's face its depth by its length upright, or its length by its depth
+ * where it's level.
+ */
+export function wallSize(box: PanelBox, view: GaView, wall?: PanelWall): { w: number; h: number } {
+  if (view === "top" || view === "bottom") return { w: box.w, h: box.d };
+  if (view === "wall" && wall) return wall.upright ? { w: box.d, h: wall.to - wall.from } : { w: wall.to - wall.from, h: box.d };
+  return { w: box.d, h: box.h };
+}
+
+/**
+ * Where a thing on a wall is in the panel (v0.9 E4, E150): its box, `d` deep from the wall's face inward; x across from
+ * the left and y down as seen from the front, z forward from the back. A side is seen from outside, so the right
+ * side's front is at its left and the left side's at its right; the top from above, its front edge at its foot; the
+ * bottom from below, its front edge at its head; an internal wall's face from the compartment it faces.
+ */
+export function wallBox(box: PanelBox, page: Page, wall: PanelWall | undefined, it: Pick<GaItem, "x" | "y" | "w" | "h">, d: number): { x: [number, number]; y: [number, number]; z: [number, number] } {
+  const across = (from = 0): [number, number] => [from + it.x, from + it.x + it.w];
+  const down = (from = 0): [number, number] => [from + it.y, from + it.y + it.h];
+  // Its front at the left of what's drawn, or at its right; at its foot, or at its head.
+  const frontLeft: [number, number] = [box.d - it.x - it.w, box.d - it.x];
+  const frontHead: [number, number] = [box.d - it.y - it.h, box.d - it.y];
+  switch (page.ga!.view) {
+    case "side-right":
+      return { x: [box.w - d, box.w], y: down(), z: frontLeft };
+    case "top":
+      return { x: across(), y: [0, d], z: down() };
+    case "bottom":
+      return { x: across(), y: [box.h - d, box.h], z: frontHead };
+    case "wall": {
+      const at = wall?.at ?? 0;
+      const face = page.ga!.wall?.face;
+      if (wall && !wall.upright) return { x: across(wall.from), y: face === "below" ? [at, at + d] : [at - d, at], z: face === "below" ? frontHead : down() };
+      return { x: face === "right" ? [at, at + d] : [at - d, at], y: down(wall?.from ?? 0), z: face === "right" ? frontLeft : across() };
+    }
+    default:
+      return { x: [0, d], y: down(), z: across() };
+  }
 }
 
 /** A side's size (v0.9 E4): its enclosure's depth across, its height up. Its own where its backplate or depth is gone. */
@@ -87,9 +133,9 @@ export function doorOwner(project: Project, page: Page): Page | null {
   return page.ga.view === "door-front" ? page : null;
 }
 
-/** The size a GA sheet draws: its enclosure, or the door it's a view of. */
+/** The size a GA sheet draws: its enclosure, or the door it's a view of; a wall's, worked out from the panel's (v0.9 E150). */
 export function gaSize(project: Project, page: Page): { w: number; h: number } {
-  if (isSideView(page.ga?.view)) return sideSize(sideOwner(project, page), page);
+  if (isWallView(page.ga?.view)) return project.panel ? wallSize(project.panel, page.ga!.view, panelWall(project, page.ga!.wall?.id)) : sideSize(sideOwner(project, page), page);
   const owner = doorOwner(project, page);
   const e = (owner ?? page).ga!.enclosure;
   return { w: e.w, h: e.h };
@@ -134,6 +180,8 @@ export const MAX_DOORS = 8;
 export interface Pane {
   col: number;
   row: number;
+  /** How many doors its column has. */
+  rows: number;
   x: number;
   y: number;
   w: number;
@@ -179,7 +227,7 @@ export function doorPanes(owner: Page): Pane[] {
   doorColumns(owner).forEach((c, col) => {
     let y = 0;
     c.doors.forEach((d, row) => {
-      out.push({ col, row, x, y, w: c.w, h: d.h, hinge: d.hinge, ...(d.name ? { name: d.name } : {}) });
+      out.push({ col, row, rows: c.doors.length, x, y, w: c.w, h: d.h, hinge: d.hinge, ...(d.name ? { name: d.name } : {}) });
       y += d.h;
     });
     x += c.w;
@@ -210,8 +258,8 @@ export function shownPane(project: Project, page: Page): Pane | undefined {
   return undefined;
 }
 
-/** A door's printed name: its own, or by column and row (*C2 R1*). */
-export const paneName = (p: Pick<Pane, "col" | "row" | "name">) => p.name || `C${p.col + 1} R${p.row + 1}`;
+/** A door's printed name (v0.9 E91): its own, or its column, and its row where that has more than one (*C2*, *C1:R1*). */
+export const paneName = (p: Pick<Pane, "col" | "row" | "rows" | "name">) => p.name || `C${p.col + 1}${p.rows > 1 ? `:R${p.row + 1}` : ""}`;
 
 /** The door (from the front) an item on a door front belongs to: the one its centre is on. */
 export function paneOf(owner: Page, it: Pick<GaItem, "x" | "y" | "w" | "h">): Pane | undefined {
@@ -227,29 +275,87 @@ export function panesUnder(owner: Page, it: Pick<GaItem, "x" | "y" | "w" | "h">)
 }
 
 // ---------------------------------------------------------------------------
-// A backplate behind each door (v0.4.x M13)
+// The panel's compartments: its backplates where they are in it (v0.9 E85, E90)
 
-/** The margin a plate made for a door starts with, all round, mm. */
+/** The margin a plate starts with inside its compartment, all round, mm. */
 export const PLATE_MARGIN = 25;
 
-/** The door a backplate sheet is behind: its door-front sheet and the door, if both are still there. */
-export function plateDoor(project: Project, page: Page): { front: Page; pane: Pane } | null {
-  const b = page.ga?.behind;
-  if (!b?.pane) return null;
-  const front = project.pages.find((p) => p.id === b.sheet);
-  if (front?.ga?.view !== "door-front" || front.ga.of) return null;
-  const pane = doorPanes(front).find((p) => p.col === b.pane![0] && p.row === b.pane![1]);
-  return pane ? { front, pane } : null;
+/** The panel's door (v0.9 E85): the front it's laid out on. None where a project held by itself has more than one, with no panel. */
+export function panelFront(project: Project): Page | null {
+  const fronts = project.pages.filter((p) => p.ga?.view === "door-front" && !p.ga.of);
+  return project.panel || fronts.length === 1 ? (fronts[0] ?? null) : null;
 }
 
-/** The backplate sheets behind a door front's doors, by door (`col:row`). */
-export function platesOf(project: Project, front: Page): Map<string, Page> {
-  const out = new Map<string, Page>();
-  for (const p of project.pages) {
-    const b = p.ga?.view === "backplate" ? p.ga.behind : undefined;
-    if (b?.sheet === front.id && b.pane) out.set(`${b.pane[0]}:${b.pane[1]}`, p);
+/** A backplate's compartment in the panel (v0.9 E85): where it is and its size, mm, as seen from the front. */
+export function plateCell(page: Page): { x: number; y: number; w: number; h: number } {
+  const ga = page.ga!;
+  return { x: ga.at?.[0] ?? 0, y: ga.at?.[1] ?? 0, w: ga.enclosure.w, h: ga.enclosure.h };
+}
+
+/** The panel's backplates (v0.9 E85), from the top left: column by column, down each. */
+export const panelPlates = (project: Project): Page[] =>
+  project.pages.filter((p) => p.ga?.view === "backplate").sort((a, b) => plateCell(a).x - plateCell(b).x || plateCell(a).y - plateCell(b).y);
+
+/** The doors in front of a backplate (v0.9 E90): each whose opening its compartment meets. */
+export function doorsOver(project: Project, page: Page): Pane[] {
+  const front = panelFront(project);
+  if (!front) return [];
+  const c = plateCell(page);
+  const e = 0.5;
+  return doorPanes(front).filter((p) => p.x < c.x + c.w - e && c.x < p.x + p.w - e && p.y < c.y + c.h - e && c.y < p.y + p.h - e);
+}
+
+/**
+ * The panel's compartments by name (v0.9 E91): a lone backplate has none. Where there's more than one, its column and,
+ * where its column is split, its row: *C1:R1*, *C2*, *C2+3* for one across two columns. The columns are the doors' and
+ * the backplates' edges together, so a backplate behind a door has its door's name.
+ */
+export function plateNames(project: Project): Map<string, string> {
+  const plates = panelPlates(project);
+  const out = new Map<string, string>();
+  if (plates.length < 2) {
+    for (const p of plates) out.set(p.id, "");
+    return out;
+  }
+  const front = panelFront(project);
+  const panes = front ? doorPanes(front) : [];
+  const rects = [...panes, ...plates.map(plateCell)];
+  const edges = (vs: number[]) => [...vs].sort((a, b) => a - b).filter((v, i, all) => i === 0 || v - all[i - 1]! > 0.5);
+  const xs = edges(rects.flatMap((r) => [r.x, r.x + r.w]));
+  const span = (lines: number[], a: number, b: number) => lines.slice(0, -1).flatMap((v, i) => (v < b - 0.5 && lines[i + 1]! > a + 0.5 ? [i + 1] : []));
+  for (const p of plates) {
+    const c = plateCell(p);
+    const cols = span(xs, c.x, c.x + c.w);
+    // Its rows: the edges of what shares any of its columns.
+    const ys = edges(rects.filter((r) => r.x < c.x + c.w - 0.5 && c.x < r.x + r.w - 0.5).flatMap((r) => [r.y, r.y + r.h]));
+    const rows = span(ys, c.y, c.y + c.h);
+    const col = cols.length < xs.length - 1 || xs.length === 2 ? `C${cols.join("+")}` : "";
+    const row = rows.length < ys.length - 1 ? `R${rows.join("+")}` : "";
+    out.set(p.id, xs.length === 2 ? row || "C1" : [col, row].filter(Boolean).join(":"));
   }
   return out;
+}
+
+/** An internal wall's name (v0.9 E150): the compartments either side of its line, *Wall C1|C2*, or *Wall R1|R2* for a level one. */
+export function wallName(project: Project, wall: PanelWall): string {
+  const front = panelFront(project);
+  const lines = (get: (r: { x: number; y: number; w: number; h: number }) => number[]) =>
+    [...new Set([...(front ? doorPanes(front) : []), ...panelPlates(project).map(plateCell)].flatMap(get).map((v) => Math.round(v)))].sort((a, b) => a - b);
+  const vs = wall.upright ? lines((r) => [r.x, r.x + r.w]) : lines((r) => [r.y, r.y + r.h]);
+  const n = Math.max(1, vs.findIndex((v) => Math.abs(v - wall.at) <= 1));
+  const k = wall.upright ? "C" : "R";
+  return `Wall ${k}${n}|${k}${n + 1}`;
+}
+
+/** A surface's name (v0.9 E85, E91): what it is, with its compartment only where there's more than one of it. */
+export function surfaceName(project: Project, page: Page, plates = plateNames(project)): string {
+  const v = page.ga!.view as keyof typeof SURFACE_TITLES;
+  if (v === "backplate") return [SURFACE_TITLES.backplate, plates.get(page.id)].filter(Boolean).join(" ");
+  if (v === "wall") {
+    const w = panelWall(project, page.ga!.wall?.id);
+    return w ? `${wallName(project, w)}: ${page.ga!.wall!.face === "left" || page.ga!.wall!.face === "right" ? `${page.ga!.wall!.face} face` : page.ga!.wall!.face}` : SURFACE_TITLES.wall;
+  }
+  return SURFACE_TITLES[v] ?? page.title;
 }
 
 /**
@@ -346,7 +452,8 @@ export function viewTakes(view: GaView, kind: GaItem["kind"]): boolean {
   if (kind === "dim") return true;
   // A label plate on a door front, and inside the door or on a backplate too (v0.8 E23; LA-10 had door fronts only).
   if (kind === "label") return view === "door-front" || view === "door-back" || view === "backplate";
-  // A side (v0.9 E4) takes what's put through it, a fan, a filter, a socket, with its dimensions and details.
+  // A side (v0.9 E4) takes what's put through it, a fan, a filter, a socket, with its dimensions and details; the top,
+  // the bottom and an internal wall take rail and trunking too (v0.9 E150).
   if (kind === "rail" || kind === "trunking") return view !== "door-front" && !isSideView(view);
   // An earth bar (v0.8 E149) goes on a backplate, as the copper bars on one do.
   if (kind === "earthbar") return view === "backplate";
@@ -689,6 +796,8 @@ function doorAndPlate(project: Project, el: Element): { door: boolean; side?: tr
 export function candidateFits(c: Pick<GaCandidate, "door" | "side" | "plate">, view: GaView): boolean {
   if (view === "door-front") return c.door;
   if (isSideView(view)) return !!c.side;
+  // The top, the bottom and an internal wall (v0.9 E150): anything but what goes on the door alone.
+  if (isWallView(view)) return !c.door || !!c.side || !!c.plate;
   if (view === "backplate") return (!c.door && !c.side) || !!c.plate;
   return false;
 }
@@ -1673,7 +1782,7 @@ export function overRail(page: Page, it: Pick<GaItem, "x" | "y" | "w" | "h">): G
 
 /** Where a placed part is, by itself (v0.9 E3): on a door; set by hand; on a rail where it's over one; else screwed down. */
 export function placedAs(project: Project, page: Page, it: GaItem): Mounting {
-  if (isSideView(page.ga?.view)) return "side";
+  if (isSideView(page.ga?.view) || (isWallView(page.ga?.view) && throughPage(project, page, it))) return "side";
   if (doorDevicePart(project, it) || (page.ga && isDoorView(page.ga.view))) return "door";
   // Set by hand only where its device ticks both a rail and the backplate: else it's left where it's placed.
   const ticks = gaItemDevice(project, it)?.mounting ?? [];
@@ -2233,13 +2342,24 @@ export function throughPlate(it: Pick<GaItem, "x" | "y" | "w" | "h">, legend: { 
 // ---------------------------------------------------------------------------
 // An isolator worked through the door (v0.8 E115): its body and its handle in line
 
-/** Where a backplate's positions are on the door front it's behind: front = plate + (dx, dy). Null when it's behind none. */
-export function plateOffset(project: Project, plate: Page): { front: Page; pane: Pane; dx: number; dy: number } | null {
-  const d = plateDoor(project, plate);
-  if (!d || !plate.ga) return null;
-  const e = plate.ga.enclosure;
+/**
+ * Where a backplate's positions are on the panel's door (v0.9 E85): front = plate + (dx, dy), by its compartment. Null
+ * with no panel (a project held by itself), where nothing says the plate is behind that door.
+ */
+export function plateOffset(project: Project, plate: Page): { front: Page; dx: number; dy: number } | null {
+  const front = panelFront(project);
+  if (!front || plate.ga?.view !== "backplate" || (!project.panel && !plate.ga.at)) return null;
+  const c = plateCell(plate);
   const r = plateRect(plate.ga);
-  return { ...d, dx: d.pane.x + (d.pane.w - e.w) / 2 + r.x, dy: d.pane.y + (d.pane.h - e.h) / 2 + r.y };
+  return { front, dx: c.x + r.x, dy: c.y + r.y };
+}
+
+/** The backplate behind a point on the panel's door (v0.9 E85), by the compartment it's in front of. */
+export function plateBehind(project: Project, x: number, y: number): Page | null {
+  return panelPlates(project).find((p) => {
+    const c = plateCell(p);
+    return x >= c.x && x <= c.x + c.w && y >= c.y && y <= c.y + c.h;
+  }) ?? null;
 }
 
 /** One placed GA item and its sheet. */
@@ -2287,9 +2407,9 @@ export function wontGo(project: Project, page: Page, r: Pick<GaItem, "x" | "y" |
   if (page.ga?.view === "backplate") {
     const p = plateRect(page.ga);
     if (r.x < -e || r.y < -e || r.x + r.w > p.w + e || r.y + r.h > p.h + e) return "off the plate";
-  } else if (isSideView(page.ga?.view)) {
+  } else if (isWallView(page.ga?.view)) {
     const s = gaSize(project, page);
-    if (r.x < -e || r.y < -e || r.x + r.w > s.w + e || r.y + r.h > s.h + e) return "off the side";
+    if (r.x < -e || r.y < -e || r.x + r.w > s.w + e || r.y + r.h > s.h + e) return isSideView(page.ga!.view) ? "off the side" : `off ${sheetName(page)}`;
   } else if (page.ga?.view === "door-front") {
     const panes = doorPanes(page);
     const inside = panes.some((p) => r.x >= p.x - e && r.y >= p.y - e && r.x + r.w <= p.x + p.w + e && r.y + r.h <= p.y + p.h + e);
@@ -2323,7 +2443,7 @@ export function doorSheetParts(project: Project, page: Page): Set<string> | null
   };
   if (page.ga.view === "door-front") for (const it of page.gaItems ?? []) take(it);
   // A backplate, a side, inside the door (v0.9 E11): every part laid out on it, its schematic part, as *This sheet*.
-  if (page.ga.view === "backplate" || page.ga.view === "door-back" || isSideView(page.ga.view))
+  if (page.ga.view === "backplate" || page.ga.view === "door-back" || isWallView(page.ga.view))
     for (const it of page.gaItems ?? []) if (it.kind === "device" && !it.part) for (const r of it.refs ?? []) out.add(r);
   for (const f of page.gaItems ?? []) {
     if (f.kind !== "frame") continue;
@@ -2373,7 +2493,7 @@ export function gaItemName(project: Project, it: GaItem): string {
     const el = pg.elements.find((e) => e.id === ref);
     if (el) return el.tag || getSymbol(el.symbol)?.name || "A device";
   }
-  return gaWords(project, it.tag) || "A device";
+  return gaWords(project, it.tag) || gaWords(project, it.text) || "A device";
 }
 
 /** A perforated 35 mm DIN rail's slots (v0.8 E286, ruled 10 Dec 2026): 18 × 6.3 mm, round ended, every 25 mm. */
@@ -2451,9 +2571,12 @@ export function deviceCutout(project: Project, it: GaItem): string | undefined {
   return c && parseCutout(c) ? c : undefined;
 }
 
-/** A layout a part goes through (v0.9 E5): a door laid out on it, or a side. */
-export const throughPage = (project: Project, page: Page): boolean =>
-  !!page.ga && ((page.ga.view === "door-front" && doorOwner(project, page) === page) || isSideView(page.ga.view));
+/**
+ * A layout a part goes through (v0.9 E5): a door laid out on it, or a side. Through the top, the bottom or an internal
+ * wall (v0.9 E150) only the part with a cut-out goes: the rest stand on it, or are on its rail.
+ */
+export const throughPage = (project: Project, page: Page, it?: GaItem): boolean =>
+  !!page.ga && ((page.ga.view === "door-front" && doorOwner(project, page) === page) || isSideView(page.ga.view) || (isWallView(page.ga.view) && !!it && !!doorCutout(project, it)));
 
 /** A cut-out as a box round its centre, mm. */
 export function cutoutBox(c: { d: number } | { w: number; h: number }, at: [number, number]): { x: number; y: number; w: number; h: number } {
@@ -2483,72 +2606,57 @@ export function depthOf(project: Project, it: GaItem): number | null {
   return d && d > 0 ? d : null;
 }
 
-/**
- * The door in front of a backplate (v0.9 E4, E18): its front's page, where a door point (fx, fy) is in the enclosure,
- * and which of the door's parts are this enclosure's (a modular door's pane). A plate behind none is the panel's one
- * plate with the panel's one door, centred on it.
- */
-export function doorMapping(project: Project, plate: Page): { front: Page | null; toEncl: (fx: number, fy: number) => [number, number]; within: (x: number, y: number, w: number, h: number) => boolean } {
-  const ga = plate.ga!;
-  const W = ga.enclosure.w;
-  const H = ga.enclosure.h;
-  const pr = plateRect(ga);
-  const off = plateOffset(project, plate);
-  if (off) {
-    const p = off.pane;
-    return { front: off.front, toEncl: (fx, fy) => [fx - off.dx + pr.x, fy - off.dy + pr.y], within: (x, y, w, h) => x < p.x + p.w && p.x < x + w && y < p.y + p.h && p.y < y + h };
-  }
-  if (!ga.behind) {
-    const plates = project.pages.filter((p) => p.ga?.view === "backplate" && !p.ga.behind);
-    const fronts = project.pages.filter((p) => p.ga?.view === "door-front" && !p.ga.of);
-    if (plates.length === 1 && fronts.length === 1 && !platesOf(project, fronts[0]!).size) {
-      const e = fronts[0]!.ga!.enclosure;
-      return { front: fronts[0]!, toEncl: (fx, fy) => [fx - (e.w - W) / 2, fy - (e.h - H) / 2], within: () => true };
-    }
-  }
-  return { front: null, toEncl: (fx, fy) => [fx, fy], within: () => true };
+/** The panel's box (v0.9 E85), or, of a project held by itself with none, a backplate's enclosure; its depth 0 where none's set. */
+export function boxOf(project: Project, plate?: Page): PanelBox | null {
+  if (project.panel) return project.panel;
+  const e = (plate ?? project.pages.find((p) => p.ga?.view === "backplate"))?.ga?.enclosure;
+  return e ? { w: e.w, h: e.h, d: e.d ?? 0 } : null;
+}
+
+/** Where a point on the panel's door is in its enclosure: the same place (v0.9 E85); with no panel, the door centred on `plate`. */
+export function doorMapping(project: Project, plate?: Page): { front: Page | null; toEncl: (fx: number, fy: number) => [number, number] } {
+  const front = panelFront(project);
+  const own = !project.panel && project.pages.filter((p) => p.ga?.view === "backplate").length > 1 ? null : front;
+  const box = boxOf(project, plate);
+  const fe = own?.ga?.enclosure;
+  const [ox, oy] = fe && box && !project.panel ? [(fe.w - box.w) / 2, (fe.h - box.h) / 2] : [0, 0];
+  return { front: own, toEncl: (fx, fy) => [fx - ox, fy - oy] };
 }
 
 /**
- * Every part with a depth in a backplate's enclosure (v0.9 E4), by the surface it's on: the backplate's (at the back,
- * no standoff), its sides', and its door's, front and inside (hung from the door's inside face). A door is the one
- * the plate is behind; a plate behind none is the panel's one plate with the panel's one door, centred on it.
+ * Every part with a depth in the panel (v0.9 E4), by the surface it's on: the backplates' (at the back, no standoff),
+ * its walls' (its sides', its top's and bottom's, its internal walls'), and its door's, front and inside (hung from the
+ * door's inside face). Null with no depth.
  */
-export function enclosureBoxes(project: Project, plate: Page): { backplate: DepthBox[]; sides: DepthBox[]; door: DepthBox[] } | null {
-  const ga = plate.ga;
-  const D = ga?.view === "backplate" ? ga.enclosure.d : undefined;
-  if (!ga || !D) return null;
-  const W = ga.enclosure.w;
-  const H = ga.enclosure.h;
-  const pr = plateRect(ga);
+export function enclosureBoxes(project: Project, plate?: Page): { backplate: DepthBox[]; sides: DepthBox[]; door: DepthBox[] } | null {
+  const box = boxOf(project, plate);
+  if (!box?.d) return null;
+  const D = box.d;
   const out = { backplate: [] as DepthBox[], sides: [] as DepthBox[], door: [] as DepthBox[] };
-  for (const it of plate.gaItems ?? []) {
-    const d = depthOf(project, it);
-    if (d) out.backplate.push({ page: plate, it, d, x: [pr.x + it.x, pr.x + it.x + it.w], y: [pr.y + it.y, pr.y + it.y + it.h], z: [0, d] });
-  }
-  for (const side of project.pages.filter((p) => isSideView(p.ga?.view) && p.ga!.of === plate.id)) {
-    const right = side.ga!.view === "side-right";
-    for (const it of side.gaItems ?? []) {
+  for (const pl of project.panel || !plate ? panelPlates(project) : [plate]) {
+    const c = plateCell(pl);
+    const r = plateRect(pl.ga!);
+    const [ox, oy] = [c.x + r.x, c.y + r.y];
+    for (const it of pl.gaItems ?? []) {
       const d = depthOf(project, it);
-      if (!d) continue;
-      // Seen from outside: on the right side the front is at its left, on the left side at its right.
-      const z: [number, number] = right ? [D - it.x - it.w, D - it.x] : [it.x, it.x + it.w];
-      out.sides.push({ page: side, it, d, x: right ? [W - d, W] : [0, d], y: [it.y, it.y + it.h], z });
+      if (d) out.backplate.push({ page: pl, it, d, x: [ox + it.x, ox + it.x + it.w], y: [oy + it.y, oy + it.y + it.h], z: [0, d] });
     }
   }
-  const { front, toEncl, within } = doorMapping(project, plate);
+  for (const side of project.pages.filter((p) => isWallView(p.ga?.view)))
+    for (const it of side.gaItems ?? []) {
+      const d = depthOf(project, it);
+      if (d) out.sides.push({ page: side, it, d, ...wallBox(box, side, panelWall(project, side.ga!.wall?.id), it, d) });
+    }
+  const { front, toEncl } = doorMapping(project, plate);
   if (front) {
     const fw = front.ga!.enclosure.w;
-    const faces = [front, ...project.pages.filter((p) => p.ga?.view === "door-back" && p.ga.of === front!.id)];
-    for (const face of faces) {
+    for (const face of [front, ...project.pages.filter((p) => p.ga?.view === "door-back" && p.ga.of === front.id)]) {
       const back = face.ga!.view === "door-back";
       for (const it of face.gaItems ?? []) {
         const d = depthOf(project, it);
         if (!d) continue;
         // Inside the door, from inside: its x mirrored to the front's.
-        const fx = back ? fw - it.x - it.w : it.x;
-        if (!within(fx, it.y, it.w, it.h)) continue;
-        const [x, y] = toEncl(fx, it.y);
+        const [x, y] = toEncl(back ? fw - it.x - it.w : it.x, it.y);
         out.door.push({ page: face, it, d, x: [x, x + it.w], y: [y, y + it.h], z: [D - d, D] });
       }
     }
@@ -2565,7 +2673,7 @@ export function depthClashes(project: Project): { a: DepthBox; b: DepthBox }[] {
   const e = 0.01;
   const meet = (p: [number, number], q: [number, number]) => p[0] < q[1] - e && q[0] < p[1] - e;
   const clash = (a: DepthBox, b: DepthBox) => meet(a.x, b.x) && meet(a.y, b.y) && meet(a.z, b.z);
-  for (const plate of project.pages) {
+  for (const plate of project.panel ? [undefined] : project.pages.filter((p) => p.ga?.view === "backplate")) {
     const boxes = enclosureBoxes(project, plate);
     if (!boxes) continue;
     for (const s of boxes.sides) for (const o of [...boxes.backplate, ...boxes.door]) if (clash(s, o)) out.push({ a: s, b: o });

@@ -34,7 +34,7 @@ describe("v0.9 E2: a layout places in whole millimetres", () => {
 
   test("a part clipped to a rail keeps its real size and its place along it: a 22.5 mm relay's neighbour sits on a half", () => {
     const { project: p } = buildKs01(null);
-    const plate = surfacesOf(p).find((s) => s.title === "Backplate: C1 R1")!;
+    const plate = surfacesOf(p).find((s) => s.title === "Backplate")!;
     const onRails = plate.gaItems!.filter((it) => it.kind === "device" && railUnder(plate, it));
     expect(onRails.length).toBeGreaterThan(3);
     expect(onRails.some((it) => !whole(it.x) || !whole(it.w))).toBe(true);
@@ -59,11 +59,4 @@ describe("v0.9 E2: a layout places in whole millimetres", () => {
     }
     expect([dimText(12.5), dimText(12.4), dimText(-7.6)]).toEqual(["13", "12", "8"]);
   }, 120_000);
-});
-
-describe("v0.9 E1, put right in step 2: the New surface window", () => {
-  test("is drawn on the page's body, not inside the browser panel", () => {
-    const tree = require("node:fs").readFileSync(new URL("../web/components/SheetTree.svelte", import.meta.url), "utf8");
-    expect(tree).toContain("{#if newGa}<div use:portal><NewGaSheetDialog");
-  });
 });

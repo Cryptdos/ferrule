@@ -20,6 +20,7 @@ import {
   gaSize,
   handleTie,
   isSideView,
+  isWallView,
   itemStrip,
   layoutRules,
   LAYOUT_RULES,
@@ -31,9 +32,11 @@ import {
   railUnder,
   runsUp,
   stripPartPieces,
+  throughPage,
   uprightRailUnder,
   gaWords,
 } from "./ga";
+import { SURFACE_TITLES } from "./panel";
 import { PLATE_HOLE_MM, PUSH_RIVET, legendPlateBox, plateHoles, takesRivet } from "./plates";
 import type { Element, GaItem, Page, Project } from "./model";
 import { levelKinds, levelName, stripBom, stripRows, terminalSuits } from "./strips";
@@ -442,12 +445,13 @@ export const DIM_GAP = 2.5;
 
 /**
  * A piece of steel marked out by itself (v0.9 E10): a backplate; each leaf of a door, or each door of a modular one;
- * inside the door; a side with anything on it. Its marks are in its mm from its own top left corner (inside the door,
+ * inside the door; a side with anything on it, and the top, the bottom or an internal wall's face (v0.9 E150, `wall`).
+ * Its marks are in its mm from its own top left corner (inside the door,
  * as seen from inside, from its top right: step 9b), whatever surface they're laid out on.
  */
 export interface Piece {
   name: string;
-  kind: "plate" | "door" | "inside" | "side";
+  kind: "plate" | "door" | "inside" | "side" | "wall";
   page: Page;
   w: number;
   h: number;
@@ -467,7 +471,7 @@ export function piecesOf(project: Project): Piece[] {
   for (const page of project.pages) {
     const ga = page.ga;
     if (!ga || ga.view === "detail") continue;
-    const name = page.title || (ga.view === "backplate" ? "Backplate" : ga.view === "door-front" ? "Door" : ga.view === "door-back" ? "Inside the door" : ga.view === "side-left" ? "Left side" : "Right side");
+    const name = page.title || SURFACE_TITLES[ga.view];
     const of = page.surface ? name : `${name} (sheet ${page.number})`;
     if (ga.view === "backplate") {
       const p = plateRect(ga);
@@ -486,6 +490,9 @@ export function piecesOf(project: Project): Piece[] {
     } else if (isSideView(ga.view) && (page.gaItems ?? []).some((it) => it.kind === "device")) {
       const s = gaSize(project, page);
       sides.push({ name: of, kind: "side", page, w: s.w, h: s.h, at: (x, y) => [x, y], holds: all });
+    } else if (isWallView(ga.view) && !isSideView(ga.view) && (page.gaItems ?? []).some((it) => it.kind === "device" || it.kind === "rail" || it.kind === "trunking")) {
+      const s = gaSize(project, page);
+      sides.push({ name: of, kind: "wall", page, w: s.w, h: s.h, at: (x, y) => [x, y], holds: all });
     }
   }
   return [...plates, ...doors, ...insides, ...sides];
@@ -512,7 +519,7 @@ export function marksOf(project: Project, piece: Piece): PackMark[] {
       out.push({ kind: "corner", corner: "tl", ...xy(pt(it.x, it.y)), of }, { kind: "corner", corner: "br", ...xy(pt(it.x + it.w, it.y + it.h)), of });
     }
   }
-  if (piece.kind === "plate") {
+  if (piece.kind === "plate" || piece.kind === "wall") {
     // What's screwed down (a transformer, an earth bar): its two corner marks, set square between them and marked
     // through its own holes. A door isolator's body: its shaft's centre, carried across from its handle's cut-out.
     for (const it of items) {
@@ -527,10 +534,10 @@ export function marksOf(project: Project, piece: Piece): PackMark[] {
       if (tie && tie.body.it.id === it.id) out.push({ kind: "shaft", ...xy(pt(it.x + it.w / 2, it.y + it.h / 2)), of: gaItemName(project, it) });
     }
   }
-  if (piece.kind === "door" || piece.kind === "side") {
+  if (piece.kind === "door" || piece.kind === "side" || piece.kind === "wall") {
     // What goes through it: a round cut-out to its centre with its size; a rectangle by its four corners, its face
-    // light round it; one not set, marked.
-    for (const it of items.filter((x) => x.kind === "device")) {
+    // light round it; one not set, marked. Through the top, the bottom or an internal wall, only what has a cut-out.
+    for (const it of items.filter((x) => x.kind === "device" && (piece.kind !== "wall" || throughPage(project, piece.page, x)))) {
       const c = doorCutout(project, it);
       const [cx, cy] = pt(...doorHoleCentre(it));
       const of = gaItemName(project, it) || gaWords(project, it.text);
@@ -815,7 +822,7 @@ function pagesOf(project: Project): PackPage[] {
     };
     const area = pc ? { w: pc.w, h: pc.h } : { w: gaSize(project, page).w, h: gaSize(project, page).h };
     // A door is fitted as a whole, by its surface's name, not a leaf's.
-    const name = (found?.kind === "door" ? found.name.replace(/: (Leaf \d+|C\d+ R\d+)$/, "") : found?.name) ?? (page.title || "Door");
+    const name = (found?.kind === "door" ? found.name.replace(/: (Leaf \d+|C\d+(:R\d+)?)$/, "") : found?.name) ?? (page.title || "Door");
     let n = 0;
     const aligned = (a: GaItem, b: GaItem) => Math.abs(a.y - b.y) < 1 || Math.abs(a.x - b.x) < 1;
     // Near (v0.9 E112): the gap between the two, across or down, whichever's more.
@@ -866,12 +873,16 @@ function pagesOf(project: Project): PackPage[] {
   const insideP = layouts.filter((p) => p.ga!.view === "door-back");
   const doorsP = layouts.filter((p) => p.ga!.view === "door-front");
   const sidesP = layouts.filter((p) => isSideView(p.ga!.view));
+  // The top, the bottom and the internal walls' faces (v0.9 E150): rail, trunking and what's on it or screwed down, as a
+  // backplate's; what goes through, as a side's.
+  const wallsP = layouts.filter((p) => isWallView(p.ga!.view) && !isSideView(p.ga!.view));
+  const goesThrough = (page: Page) => (it: GaItem) => it.kind === "device" && throughPage(project, page, it);
   const screwedOf = (page: Page) =>
     (page.gaItems ?? []).filter((it) => it.kind === "earthbar" || (it.kind === "device" && !doorDevicePart(project, it) && partMounting(project, page, it) === "backplate")).sort(byPlace);
-  for (const page of platesP)
+  for (const page of [...platesP, ...wallsP])
     // What's screwed down near each other goes in one step (v0.9 E112), each with its corners from the datum (E111).
     fit("Screwed down", page, screwedOf(page), fittedSet(page), () => "screwed", (it, no) => ({ no, what: it.kind === "earthbar" ? `Earth bar ${it.hole ?? "M5"}, ${it.points ?? 10} ways` : nameOf(project, it), size: sizeOf(it) }), undefined, { runs: true });
-  for (const page of [...platesP, ...insideP]) {
+  for (const page of [...platesP, ...insideP, ...wallsP]) {
     const runs = (page.gaItems ?? []).filter((it) => it.kind === "trunking" || it.kind === "rail").sort((a, b) => (a.kind === b.kind ? byPlace(a, b) : a.kind === "trunking" ? -1 : 1));
     fit(
       "Rail and trunking",
@@ -884,11 +895,11 @@ function pagesOf(project: Project): PackPage[] {
       (it) => pieces.get(it.id),
     );
   }
-  for (const page of [...doorsP, ...sidesP]) {
+  for (const page of [...doorsP, ...sidesP, ...wallsP]) {
     const all = page.gaItems ?? [];
     const plates = all.filter((it) => it.kind === "label").sort((a, b) => (a.plateNo ?? 0) - (b.plateNo ?? 0));
-    const through = all.filter((it) => it.kind === "device").sort(byPlace);
-    const where = page.ga!.view === "door-front" ? "The door" : `The ${page.ga!.view === "side-right" ? "right" : "left"} side`;
+    const through = all.filter(wallsP.includes(page) ? goesThrough(page) : (it) => it.kind === "device").sort(byPlace);
+    const where = page.ga!.view === "door-front" ? "The door" : page.ga!.view === "wall" ? page.title || "Internal wall" : `The ${{ "side-right": "right side", "side-left": "left side", top: "top", bottom: "bottom" }[page.ga!.view as string]}`;
     // A plate fixed by holes says its fixings (v0.9 E23): how many, what, and the holes they go in.
     const back = page.ga!.view === "door-back";
     const fixNote = (it: GaItem) => {
@@ -899,10 +910,10 @@ function pagesOf(project: Project): PackPage[] {
     // A handle goes on its isolator's shaft, which goes in first: a step of its own (v0.9 E22).
     fit(`${where}: what's fitted`, page, through, fittedSet(page), () => "through", (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it) }), undefined, { alone: (it) => it.part === "handle" });
   }
-  for (const page of [...platesP, ...insideP]) {
+  for (const page of [...platesP, ...insideP, ...wallsP]) {
     const all = page.gaItems ?? [];
     const rails = all.filter((it) => it.kind === "rail").sort(byPlace);
-    const devices = all.filter((it) => it.kind === "device" && !doorDevicePart(project, it) && partMounting(project, page, it) !== "backplate");
+    const devices = all.filter((it) => it.kind === "device" && !doorDevicePart(project, it) && partMounting(project, page, it) !== "backplate" && !(wallsP.includes(page) && goesThrough(page)(it)));
     for (const r of rails) {
       const onIt = (d: GaItem) => {
         const under = overRail(page, d) ?? (d.upright ? uprightRailUnder(page, d) : railUnder(page, d));

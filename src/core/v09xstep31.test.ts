@@ -47,7 +47,7 @@ describe("v0.9 E14: one place for the panel's settings", () => {
     expect(src("web/components/EditorView.svelte")).toContain('label="Panel…" active={!!open.panel}');
     const g = src("web/components/GaProps.svelte");
     expect(g).not.toContain("Panel's rules of thumb, and the pack's fixings");
-    expect(g).toContain("set in the Panel window.</p>");
+    expect(g).toContain(": set in the Panel window.");
     expect(src("web/docking.svelte.ts")).toContain('panel: "Panel",');
   });
 });

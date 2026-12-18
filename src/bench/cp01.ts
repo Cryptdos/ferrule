@@ -29,7 +29,7 @@ import { type Element, type IoPoint, type Page, type ParamValue, type PinInfo, t
 import type { ModulePattern } from "../core/modules";
 import { addNetwork, placeNetworkSheet, putOnNetwork } from "../core/network";
 import { addNetSet, placeSetBlock, setBlockListing, setGroups, setNetSetTags } from "../core/runs";
-import { arrangeAsNet,
+import { arrangeAsNet, ensurePanel,
   addCloud,
   addEarthBar,
   addElement,
@@ -1339,6 +1339,8 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
   // Its devices say what their parts are drawn with (v0.8 E291).
   fillDevicesFromParts(p);
   // The panel on one canvas (v0.9 E12): its surfaces laid out as a net, as E8's *Unfolded* laid them.
+  // The panel (v0.9 E85): its other surfaces with its door and its backplate.
+  ensurePanel(p, { d: 300 });
   arrangeAsNet(p);
   return {
     project: p,
