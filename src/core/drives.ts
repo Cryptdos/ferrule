@@ -210,8 +210,8 @@ export function kindSection(dev: { kind?: string; handle?: "rotary" | "lever" })
   const rows = kindDrives(kind).filter((d) => !ELECTRICAL.has(d.field)).map((d) => d.label);
   if (kind === "lamp" || kind === "pushbutton") rows.push("Colour");
   if (DOOR_KINDS.has(kind)) rows.push("Door cut-out", "Has its own legend plate", "Mounting");
-  else rows.push("Cut-out", "Mounting", "Clear above", "below");
-  if (kind === "isolator") rows.push("Handle", ...(dev.handle === "lever" ? ["Length (mm)"] : []));
+  else rows.push("Cut-out", "Mounting", "Clear above, below");
+  if (kind === "isolator") rows.push("Handle", "Handle's size", "Handle colours", ...(dev.handle === "lever" ? ["Length (mm)"] : []));
   if (kind === "earthBar" || !kind) rows.push("Thread");
   return rows;
 }

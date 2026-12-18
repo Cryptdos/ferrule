@@ -469,6 +469,16 @@ export function drawnGaItems(project: Project, page: Page): DrawnGaItem[] {
 }
 
 /**
+ * A layout's items in the order a click tries them (v0.9 E95): what's drawn on top first. Dimensions, then devices and
+ * frames, then label plates under them (v0.8 E183), then earth bars, rails and trunking, then a detail's outline; of two
+ * alike, the later one, as it's drawn over the other (a lamp over an isolator's handle couldn't be picked).
+ */
+export function pickOrder(items: GaItem[]): GaItem[] {
+  const rank = (it: GaItem) => (it.kind === "dim" ? 0 : it.kind === "device" || it.kind === "frame" ? 1 : it.kind === "label" ? 2 : it.kind === "earthbar" ? 3 : it.kind === "detail" ? 5 : 4);
+  return items.map((it, i) => ({ it, i })).sort((a, b) => rank(a.it) - rank(b.it) || b.i - a.i).map((x) => x.it);
+}
+
+/**
  * The largest drawing of an enclosure that fits the sheet beside its
  * dimensions (v0.5 A60): any scale, to one decimal place (1:5.5), never
  * larger than 1:1. A sheet already made keeps its scale until *Fit* is pressed.
@@ -862,7 +872,7 @@ export function gaCandidates(project: Project, tagOf: (el: Element) => string): 
     }
     for (const el of pg.elements) {
       if (!hasDoorHandle(el) || placed.has(placeKey(el.id, "handle"))) continue;
-      const s = gaSizes(project).handle!;
+      const s = handleSize(project, el);
       out.push({ refs: [el.id], part: "handle", label: `${tagOf(el) || "Isolator"} handle`, kind: "Isolator handle", ...(el.label?.trim() ? { text: el.label.trim() } : {}), sheet: pg.number, door: true, w: s.w, h: s.h });
     }
   }
@@ -1944,14 +1954,34 @@ export function doorDevicePart(project: Project, it: Pick<GaItem, "kind" | "refs
   return el.symbol === "lamp" || el.symbol === "pushbutton" || el.symbol === "selector" ? { el, kind: el.symbol } : null;
 }
 
-/** A door device's size (v0.8 E189): its device's, or the default for its kind; a handle the default handle's. */
+/**
+ * A door isolator's handle's size (v0.9 E93): its device's own, apart from its body's behind the door; with none set, the
+ * generic handle's.
+ */
+export function handleSize(project: Project, el: Element): { w: number; h: number; from: "device" | "default" } {
+  const dev = deviceById(project, el.device);
+  const s = gaSizes(project).handle!;
+  return { w: dev?.handleW ?? s.w, h: dev?.handleH ?? s.h, from: dev?.handleW || dev?.handleH ? "device" : "default" };
+}
+
+/**
+ * The size a placed part takes from its device (v0.9 E92), the way it's turned: null where it has none (its own size, as
+ * typed), and for what's sized another way, a door device (`doorDeviceSize`) or a terminal strip (its blocks).
+ */
+export function partDeviceSize(project: Project, it: GaItem): { w: number; h: number; d: number } | null {
+  if (it.kind !== "device" || it.part || doorDevicePart(project, it) || itemStrip(project, it)) return null;
+  const dev = gaItemDevice(project, it);
+  if (!dev) return null;
+  // Turned on its side (R), or onto an upright rail: its width and height changed over.
+  const turned = it.w === dev.w && it.h === dev.h ? false : (it.w === dev.h && it.h === dev.w) || !!it.upright;
+  return turned ? { w: dev.h, h: dev.w, d: dev.d } : { w: dev.w, h: dev.h, d: dev.d };
+}
+
+/** A door device's size (v0.8 E189): its device's, or the default for its kind; a handle's, `handleSize`. */
 export function doorDeviceSize(project: Project, it: Pick<GaItem, "kind" | "refs" | "part">): { w: number; h: number; from: "device" | "default" } | null {
   const dp = doorDevicePart(project, it);
   if (!dp) return null;
-  if (dp.kind === "handle") {
-    const s = gaSizes(project).handle!;
-    return { w: s.w, h: s.h, from: "default" };
-  }
+  if (dp.kind === "handle") return handleSize(project, dp.el);
   const dev = deviceById(project, dp.el.device);
   if (dev) return { w: dev.w, h: dev.h, from: "device" };
   const s = gaSizes(project).door!;
@@ -1967,6 +1997,15 @@ export function syncDoorDevices(project: Project): boolean {
   for (const pg of project.pages) {
     for (const it of pg.gaItems ?? []) {
       const dp = doorDevicePart(project, it);
+      // Any other part with a device is its device's size too (v0.9 E92), about its middle.
+      const ds = dp ? null : partDeviceSize(project, it);
+      if (ds && (it.w !== ds.w || it.h !== ds.h)) {
+        it.x = Math.round((it.x + it.w / 2 - ds.w / 2) * 100) / 100;
+        it.y = Math.round((it.y + it.h / 2 - ds.h / 2) * 100) / 100;
+        it.w = ds.w;
+        it.h = ds.h;
+        changed = true;
+      }
       if (!dp) continue;
       const s = doorDeviceSize(project, it)!;
       if (it.w !== s.w || it.h !== s.h) {
@@ -2685,6 +2724,70 @@ export function swingMeets(s: { cx: number; cy: number; r: number }, b: { x: num
   return Math.hypot(nx - s.cx, ny - s.cy) < s.r - e;
 }
 
+/**
+ * Whether a box meets a sweep (v0.9 E95): the sector out to `r` from its shaft between two angles, degrees from straight
+ * up, as it's drawn. Cut into wedges narrow enough to be straight-edged, each clipped to the box: any of it left over
+ * is in it.
+ */
+export function sweepMeets(s: { cx: number; cy: number; r: number }, a0: number, a1: number, b: { x: number; y: number; w: number; h: number }): boolean {
+  const at = (a: number): [number, number] => [s.cx + Math.sin((a * Math.PI) / 180) * s.r, s.cy - Math.cos((a * Math.PI) / 180) * s.r];
+  const [lo, hi] = [Math.min(a0, a1), Math.max(a0, a1)];
+  const n = Math.max(1, Math.ceil((hi - lo) / 5));
+  for (let i = 0; i < n; i++) {
+    let poly: [number, number][] = [[s.cx, s.cy], at(lo + ((hi - lo) * i) / n), at(lo + ((hi - lo) * (i + 1)) / n)];
+    for (const [k, edge, keep] of [[0, b.x, 1], [0, b.x + b.w, -1], [1, b.y, 1], [1, b.y + b.h, -1]] as const) {
+      const inside = (p: [number, number]) => (p[k] - edge) * keep >= 0;
+      const out: [number, number][] = [];
+      poly.forEach((p, j) => {
+        const q = poly[(j + 1) % poly.length]!;
+        if (inside(p)) out.push(p);
+        if (inside(p) !== inside(q)) {
+          const f = (edge - p[k]) / (q[k] - p[k]);
+          out.push([p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f]);
+        }
+      });
+      poly = out;
+    }
+    const area = Math.abs(poly.reduce((a, p, j) => a + p[0] * poly[(j + 1) % poly.length]![1] - poly[(j + 1) % poly.length]![0] * p[1], 0)) / 2;
+    if (area > 0.05) return true;
+  }
+  return false;
+}
+
+/**
+ * What's on a door handle itself (v0.9 E95), a rotary's or a lever's: another part whose box meets its face, so neither
+ * could be fitted. A label plate under it isn't: it's mounted through one. What's in a lever's swing is `leverFouls`'.
+ */
+export function handleFouls(project: Project, page: Page): { it: GaItem; over: GaItem[] }[] {
+  const e = 0.01;
+  return (page.gaItems ?? [])
+    .filter((it) => it.kind === "device" && it.part === "handle")
+    .map((it) => ({ it, over: (page.gaItems ?? []).filter((o) => o.id !== it.id && o.kind === "device" && o.x < it.x + it.w - e && it.x < o.x + o.w - e && o.y < it.y + it.h - e && it.y < o.y + o.h - e) }))
+    .filter((f) => f.over.length);
+}
+
+/**
+ * Nearer a door's edge than the panel's figure (v0.9 E96): each part on a door front with the box it needs there, its own
+ * or its legend plate's, and each label plate, wholly on one door. What's across an edge is said already.
+ */
+export function nearDoorEdge(project: Project, page: Page, room: number): { it: GaItem; gap: number; plate: boolean }[] {
+  if (page.ga?.view !== "door-front" || page.ga.of || !(room > 0)) return [];
+  const panes = doorPanes(page);
+  const out: { it: GaItem; gap: number; plate: boolean }[] = [];
+  const e = 0.01;
+  for (const it of page.gaItems ?? []) {
+    if (it.kind !== "device" && it.kind !== "label") continue;
+    const pane = panes.find((p) => it.x >= p.x - e && it.y >= p.y - e && it.x + it.w <= p.x + p.w + e && it.y + it.h <= p.y + p.h + e);
+    if (!pane) continue;
+    const gapOf = (b: { x: number; y: number; w: number; h: number }) => Math.max(0, Math.min(b.x - pane.x, b.y - pane.y, pane.x + pane.w - b.x - b.w, pane.y + pane.h - b.y - b.h));
+    const own = gapOf(it);
+    const lg = it.kind === "device" ? doorLegendBox(project, it, page.ga.scale, page) : null;
+    const gap = lg ? Math.min(own, gapOf(lg)) : own;
+    if (gap < room - e) out.push({ it, gap: Math.round(gap * 10) / 10, plate: gap < own - e });
+  }
+  return out;
+}
+
 /** What a lever's swing crosses on its door (v0.9 E7): another part, or a label plate, by its box. */
 export function leverFouls(project: Project, page: Page): { it: GaItem; over: GaItem[] }[] {
   const out: { it: GaItem; over: GaItem[] }[] = [];
@@ -2692,7 +2795,9 @@ export function leverFouls(project: Project, page: Page): { it: GaItem; over: Ga
     const lv = leverOf(project, it);
     if (!lv) continue;
     const s = leverSwing(it, lv.length);
-    const over = (page.gaItems ?? []).filter((o) => o.id !== it.id && (o.kind === "device" || o.kind === "label") && !(o.refs?.[0] && o.refs[0] === it.refs?.[0]) && swingMeets(s, o));
+    // Between its device's own angles (v0.9 E95): it was the usual quarter whatever they were.
+    const [a0, a1] = handleAngles(project, doorDevicePart(project, it)!.el);
+    const over = (page.gaItems ?? []).filter((o) => o.id !== it.id && (o.kind === "device" || o.kind === "label") && !(o.refs?.[0] && o.refs[0] === it.refs?.[0]) && sweepMeets(s, a0, a1, o));
     if (over.length) out.push({ it, over });
   }
   return out;
@@ -2702,8 +2807,8 @@ export function leverFouls(project: Project, page: Page): { it: GaItem; over: Ga
 // Three rules of thumb (v0.9 E9)
 
 /** The panel's figures (v0.9 E9): room from trunking to a rail's parts, mm, and a rail's spare length, %. */
-export const LAYOUT_RULES = { trunkingRoom: 25, spareRail: 20, pilot: 2, fixInset: 20, fixSpacing: 200, markSpacing: 10 } as const;
-export function layoutRules(project: Pick<Project, "layoutRules">): { trunkingRoom: number; spareRail: number; pilot: number; fixInset: number; fixSpacing: number; markSpacing: number } {
+export const LAYOUT_RULES = { trunkingRoom: 25, spareRail: 20, pilot: 2, fixInset: 20, fixSpacing: 200, markSpacing: 10, doorEdge: 25 } as const;
+export function layoutRules(project: Pick<Project, "layoutRules">): { trunkingRoom: number; spareRail: number; pilot: number; fixInset: number; fixSpacing: number; markSpacing: number; doorEdge: number } {
   const r = project.layoutRules ?? {};
   return {
     trunkingRoom: r.trunkingRoom ?? LAYOUT_RULES.trunkingRoom,
@@ -2712,6 +2817,7 @@ export function layoutRules(project: Pick<Project, "layoutRules">): { trunkingRo
     fixInset: r.fixInset ?? LAYOUT_RULES.fixInset,
     fixSpacing: r.fixSpacing ?? LAYOUT_RULES.fixSpacing,
     markSpacing: r.markSpacing ?? LAYOUT_RULES.markSpacing,
+    doorEdge: r.doorEdge ?? LAYOUT_RULES.doorEdge,
   };
 }
 
@@ -2729,9 +2835,10 @@ export function fixingsAlong(length: number, inset: number, spacing: number): nu
 
 /**
  * Parts on a rail nearer than `room` mm to trunking alongside it (v0.9 E9): a level rail's parts to a run across above or
- * below them, an upright rail's to a run up beside them; the gap between their boxes, where they overlap along it.
+ * below them, an upright rail's to a run up beside them; the gap between their boxes, where they overlap along it. A
+ * device with a clearance of its own on that side (v0.9 E142) is left to it (`inClearance`).
  */
-export function nearTrunking(page: Page, room: number): { rail: GaItem; run: GaItem; parts: { it: GaItem; gap: number }[] }[] {
+export function nearTrunking(page: Page, room: number, own?: (it: GaItem) => { clearAbove?: number; clearBelow?: number } | undefined): { rail: GaItem; run: GaItem; parts: { it: GaItem; gap: number }[] }[] {
   const out: { rail: GaItem; run: GaItem; parts: { it: GaItem; gap: number }[] }[] = [];
   const items = page.gaItems ?? [];
   const e = 0.01;
@@ -2742,6 +2849,9 @@ export function nearTrunking(page: Page, room: number): { rail: GaItem; run: GaI
       for (const it of f.devices) {
         const along = up ? it.y < run.y + run.h - e && run.y < it.y + it.h - e : it.x < run.x + run.w - e && run.x < it.x + it.w - e;
         if (!along) continue;
+        // Its top is at its head, or at its left on an upright rail, where it's turned (v0.8 E378).
+        const side = (up ? run.x < it.x : run.y < it.y) ? "clearAbove" : "clearBelow";
+        if (own?.(it)?.[side] !== undefined) continue;
         const gap = up ? Math.max(run.x - (it.x + it.w), it.x - (run.x + run.w)) : Math.max(run.y - (it.y + it.h), it.y - (run.y + run.h));
         if (gap >= -e && gap < room - e) parts.push({ it, gap: Math.round(Math.max(0, gap) * 10) / 10 });
       }
@@ -2764,7 +2874,10 @@ export function inClearance(project: Project, page: Page): { it: GaItem; where: 
     const own = railUnder(page, it) ?? uprightRailUnder(page, it);
     for (const [where, mm] of [["above", dev.clearAbove], ["below", dev.clearBelow]] as const) {
       if (!mm) continue;
-      const zone = where === "above" ? { x: it.x, y: it.y - mm, w: it.w, h: mm } : { x: it.x, y: it.y + it.h, w: it.w, h: mm };
+      // Turned onto an upright rail (v0.8 E378), its top is at its left.
+      const zone = it.upright
+        ? where === "above" ? { x: it.x - mm, y: it.y, w: mm, h: it.h } : { x: it.x + it.w, y: it.y, w: mm, h: it.h }
+        : where === "above" ? { x: it.x, y: it.y - mm, w: it.w, h: mm } : { x: it.x, y: it.y + it.h, w: it.w, h: mm };
       const over = items.filter((o) => o.id !== it.id && o.id !== own?.id && (o.kind === "device" || o.kind === "trunking" || o.kind === "rail" || o.kind === "earthbar") && meets(zone, o));
       if (over.length) out.push({ it, where, mm, over });
     }

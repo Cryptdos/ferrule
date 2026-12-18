@@ -79,6 +79,8 @@
     gaFrame,
     mmToUnits,
     nearestDimTarget,
+    partDeviceSize,
+    pickOrder,
     selectorOn,
     sheetTakes,
     sheetToGa,
@@ -684,19 +686,9 @@
   const guidesOn = (e: PointerEvent) => settings.guides !== false && !held(e, "layout-free");
 
   function hitGa(pt: Vec): GaItem | null {
-    // This sheet's own items only: a door's devices drawn from another sheet are edited there.
-    const items = page.gaItems ?? [];
-    // Dimensions, then devices, then label plates under them (v0.8 E183: what's drawn on top is what's picked), over
-    // rails and trunking.
-    const order = [
-      ...items.filter((i) => i.kind === "dim"),
-      ...items.filter((i) => i.kind === "device" || i.kind === "frame"),
-      ...items.filter((i) => i.kind === "label"),
-      ...items.filter((i) => i.kind === "earthbar"),
-      ...items.filter((i) => i.kind === "rail" || i.kind === "trunking"),
-      // A detail's dashed box is picked by its outline, so what's inside it can still be picked.
-      ...items.filter((i) => i.kind === "detail"),
-    ];
+    // This sheet's own items only: a door's devices drawn from another sheet are edited there. What's drawn on top is what's
+    // picked (v0.8 E183, v0.9 E95); a detail's dashed box by its outline, so what's inside it can still be picked.
+    const order = pickOrder(page.gaItems ?? []);
     for (const it of order) {
       const r = gaRect(it);
       if (!r || !pointInRect(pt, r, 0.3)) continue;
@@ -716,7 +708,7 @@
     if (!front || front === page) return null;
     const W = front.ga!.enclosure.w;
     const items = (front.gaItems ?? []).filter((i) => i.kind === "device" || i.kind === "label");
-    for (const it of [...items.filter((i) => i.kind === "device"), ...items.filter((i) => i.kind === "label")]) {
+    for (const it of pickOrder(items)) {
       const r = gaRect({ ...it, x: W - it.x - it.w });
       if (r && pointInRect(pt, r, 0.3)) return { it, front };
     }
@@ -807,8 +799,8 @@
     if (editor.selection.length !== 1) return null;
     const it = (page.gaItems ?? []).find((x) => x.id === editor.selection[0]);
     // A frame's size comes from its detail and its scale; a door device's from its device (v0.8 E189).
-    // An earth bar's from its thread and ways (v0.8 E254), a terminal strip's from its blocks (v0.9 E123): no handle.
-    if (it && (it.kind === "dim" || it.kind === "frame" || it.kind === "earthbar" || doorDevicePart(editor.project, it) || itemStrip(editor.project, it))) return null;
+    // An earth bar's from its thread and ways (v0.8 E254), a terminal strip's from its blocks (v0.9 E123), and any other part's with a device from that (v0.9 E92): no handle.
+    if (it && (it.kind === "dim" || it.kind === "frame" || it.kind === "earthbar" || doorDevicePart(editor.project, it) || partDeviceSize(editor.project, it) || itemStrip(editor.project, it))) return null;
     if (!it) return null;
     const r = gaRect(it);
     return it && r ? { it, at: handleAt(it, r) } : null;

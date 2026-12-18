@@ -101,8 +101,9 @@ export const FORMAT = "ferrule";
  *     walls' faces as surfaces, a backplate's compartment by where it is (`at`, in place of the door it's `behind`).
  * 98: v0.9.x4 step 12 (v0.9 E90), a modular door's doors each where it is (`doors`, in place of `columns`).
  * 99: v0.9.x4 step 13 (v0.9 E119), no spare sheets (`spare`): a sheet of annotations, views and details is a Layout sheet.
+ * 100: v0.9.x4 step 16 (v0.9 E93, E96, E98, E142), an isolator's device's handle's own size and colours, *Door edge clearance*.
  */
-export const FORMAT_VERSION = 99;
+export const FORMAT_VERSION = 100;
 
 export type ParamValue = string | number | boolean;
 
@@ -1449,7 +1450,7 @@ export interface Project {
    * rail's spare length, % (20); and the build pack's rail and trunking fixings (v0.9 E10): a pilot's size (2 mm), their
    * inset from each end (20) and their most spacing (200). Unset, those figures.
    */
-  layoutRules?: { trunkingRoom?: number; spareRail?: number; pilot?: number; fixInset?: number; fixSpacing?: number; /** *Mark-out spacing* (v0.9 E109), mm: marks nearer than this go on another pass. */ markSpacing?: number };
+  layoutRules?: { trunkingRoom?: number; spareRail?: number; pilot?: number; fixInset?: number; fixSpacing?: number; /** *Mark-out spacing* (v0.9 E109), mm: marks nearer than this go on another pass. */ markSpacing?: number; /** *Door edge clearance* (v0.9 E96), mm (25): Check warns of anything nearer a door's edge. */ doorEdge?: number };
   /**
    * The panel data and the build notes (v0.9 E14), held once for the panel and set in its Panel window: each row's tick
    * and value, rows of the drafter's own, and their order, as JSON (`panelDataOf`). A Panel data table on a sheet

@@ -86,7 +86,7 @@ describe("E254: picked, the thread and the ways; nothing sized by hand", () => {
     expect(props).toContain("<label>Thread");
     expect(props).toContain("<label>Ways<input");
     expect(props).not.toMatch(/Thickness \(mm\)|sizeEarthBar|Length \(mm\), from its points/);
-    expect(canvas).toContain('it.kind === "earthbar" || doorDevicePart(editor.project, it) || itemStrip(editor.project, it))) return null;');
+    expect(canvas).toContain('it.kind === "earthbar" || doorDevicePart(editor.project, it) || partDeviceSize(editor.project, it) || itemStrip(editor.project, it))) return null;');
   });
 });
 

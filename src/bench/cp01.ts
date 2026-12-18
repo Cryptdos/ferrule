@@ -415,7 +415,7 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
   plantDevice([DMP1, DMP2], "Damper actuator 24 V spring return", { takes: { v: 24, kind: "both" } });
   plantDevice(Object.values(VLV), "Valve actuator 24 V", { takes: { v: 24, kind: "both" } });
   plantDevice([HT.supply, HT.ret, PT.supply, PT.extract], "Duct sensor 24 V", { takes: { v: 24, kind: "dc" } });
-  plantDevice([HMI], "Touchscreen 24 V DC", { takes: { v: 24, kind: "dc" }, cutout: "228 x 158" }); // its cut-out on its device (v0.9 E34)
+  plantDevice([HMI], "Touchscreen 24 V DC", { takes: { v: 24, kind: "dc" }, w: 240, h: 170, cutout: "228 x 158" }); // its size (v0.9 E92) and its cut-out on its device (v0.9 E34)
 
   // Points used in the panel's own circuits, not on a channel.
   const panelOnly = (it: PlantItem, ...names: string[]) => {

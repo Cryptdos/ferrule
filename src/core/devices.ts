@@ -233,7 +233,18 @@ export interface DeviceEntry {
    */
   angles?: number[];
   leverLength?: number;
-  /** Room to keep clear above and below it, mm (v0.9 E9: a drive's 100), for its air: Check says what's fitted there. */
+  /**
+   * Its part on the door (v0.9 E93), mm: an isolator's handle (its front plate), while `w`, `h` and `d` are its body's,
+   * behind the door. Unset, the generic handle's.
+   */
+  handleW?: number;
+  handleH?: number;
+  /** A door isolator's colours (v0.9 E98), shown in 3D: *Red on yellow* (unset) or *Black and grey*. */
+  handleColours?: "black-grey";
+  /**
+   * Room to keep clear above and below it, mm (v0.9 E9: a drive's 100), for its air: Check says what's fitted there.
+   * Unset, the panel's own (*Room from trunking*, v0.9 E142); 0, none.
+   */
   clearAbove?: number;
   clearBelow?: number;
   /**
@@ -420,7 +431,18 @@ export interface ProjectDevice {
    */
   angles?: number[];
   leverLength?: number;
-  /** Room to keep clear above and below it, mm (v0.9 E9: a drive's 100), for its air: Check says what's fitted there. */
+  /**
+   * Its part on the door (v0.9 E93), mm: an isolator's handle (its front plate), while `w`, `h` and `d` are its body's,
+   * behind the door. Unset, the generic handle's.
+   */
+  handleW?: number;
+  handleH?: number;
+  /** A door isolator's colours (v0.9 E98), shown in 3D: *Red on yellow* (unset) or *Black and grey*. */
+  handleColours?: "black-grey";
+  /**
+   * Room to keep clear above and below it, mm (v0.9 E9: a drive's 100), for its air: Check says what's fitted there.
+   * Unset, the panel's own (*Room from trunking*, v0.9 E142); 0, none.
+   */
   clearAbove?: number;
   clearBelow?: number;
   /**
@@ -491,7 +513,7 @@ export function parseMounting(v: unknown): Mounting[] {
   return MOUNTINGS.filter((m) => given.includes(m));
 }
 
-function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "mounting" | "ownPlate" | "handle" | "angles" | "leverLength" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | "diWets" | "diReads" | DrivenField> {
+function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "mounting" | "ownPlate" | "handle" | "angles" | "leverLength" | "handleW" | "handleH" | "handleColours" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | "diWets" | "diReads" | DrivenField> {
   const pos = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0;
   const t = o.takes as Record<string, unknown> | undefined;
   const g = o.gives as Record<string, unknown> | undefined;
@@ -512,15 +534,20 @@ function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "take
     ...(o.handle === "lever" ? { handle: "lever" as const } : {}),
     ...(Array.isArray(o.angles) && o.angles.length >= 2 && o.angles.length <= 4 && o.angles.every(isAngle) ? { angles: o.angles as number[] } : {}),
     ...(o.handle === "lever" && pos(o.leverLength) ? { leverLength: o.leverLength as number } : {}),
-    ...(pos(o.clearAbove) ? { clearAbove: o.clearAbove as number } : {}),
-    ...(pos(o.clearBelow) ? { clearBelow: o.clearBelow as number } : {}),
+    ...(o.kind === "isolator" && pos(o.handleW) ? { handleW: o.handleW as number } : {}),
+    ...(o.kind === "isolator" && pos(o.handleH) ? { handleH: o.handleH as number } : {}),
+    ...(o.kind === "isolator" && o.handleColours === "black-grey" ? { handleColours: "black-grey" as const } : {}),
+    // Its own clearances, 0 among them (v0.9 E142): none needed, whatever the panel's is.
+    ...(pos(o.clearAbove) || o.clearAbove === 0 ? { clearAbove: o.clearAbove as number } : {}),
+    ...(pos(o.clearBelow) || o.clearBelow === 0 ? { clearBelow: o.clearBelow as number } : {}),
     ...(parseChannelCaps(o.channelCaps) ? { channelCaps: parseChannelCaps(o.channelCaps)! } : {}),
     ...(isOutputType(o.doType) ? { doType: o.doType } : {}),
     ...(typeof o.diWets === "string" && isDigitalVoltage(o.diWets) ? { diWets: o.diWets } : {}),
     ...(Array.isArray(o.diReads) && sortDigital(o.diReads.map(String)).length ? { diReads: sortDigital(o.diReads.map(String)) } : {}),
     ...(pos(o.doMaxA) ? { doMaxA: o.doMaxA as number } : {}),
     ...(pos(o.outMaxA) ? { outMaxA: o.outMaxA as number } : {}),
-    ...(typeof o.colour === "string" && BUTTON_COLOURS.some((c) => c.code === o.colour) ? { colour: o.colour } : {}),
+    // A push button's or a lamp's alone (v0.9 E98): an isolator's is its handle's colours.
+    ...(typeof o.colour === "string" && o.kind !== "isolator" && BUTTON_COLOURS.some((c) => c.code === o.colour) ? { colour: o.colour } : {}),
     ...(typeof o.cutout === "string" && CUTOUT_RE.test(o.cutout) ? { cutout: o.cutout.trim() } : {}),
     ...(o.levels === 2 || o.levels === 3 ? { levels: o.levels } : {}),
     ...(tidyBelow(o as { kind?: string; levels?: number }, o.below) ? { below: tidyBelow(o as { kind?: string; levels?: number }, o.below)! } : {}),
