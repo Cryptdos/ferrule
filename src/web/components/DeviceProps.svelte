@@ -18,6 +18,7 @@
   import { ANGLE_STEP, HANDLE_ANGLES, SELECTOR_ANGLES, SUITS, clockText, gaSizes, layoutRules, suitsGrouped } from "../../core/ga";
   import { rowsUsing, type DeviceRow } from "../../core/devicerows";
   import { BUTTON_COLOURS, deviceSays, editGives, editTakes, everyCap, type ChannelCaps, type ChannelCapsSet, type DeviceEntry, type DeviceTerminal, type ProjectDevice, type Takes } from "../../core/devices";
+  import { PAN_HOLES, PAN_START, PAN_WAYS, panRailLength, panSize, parsePan, type PanSpec } from "../../core/pan";
   import { LAMP_COLOURS } from "../../core/symbols";
   import { DRIVEN_NAMED, OUTPUT_TYPES, PORT_KINDS, READ_NAMED, type OutputType, type PortKind } from "../../core/model";
   import { universalChannels } from "../../core/design";
@@ -88,7 +89,7 @@
     }
   }
 
-  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "terminals" | "mounting" | "ownPlate" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "handleW" | "handleH" | "handleColours" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "diWets" | "diReads" | "doMaxA" | "outMaxA" | DrivenField>>;
+  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "pan" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "terminals" | "mounting" | "ownPlate" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "handleW" | "handleH" | "handleColours" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "diWets" | "diReads" | "doMaxA" | "outMaxA" | DrivenField>>;
   /** One change, where the device lives: the library's device in the library, the project's in the project. */
   function save(patch: Patch) {
     if (lib) {
@@ -376,6 +377,43 @@
       </section>
       {#if usedBlock}
         <section>{@render usedBlock()}</section>
+      {/if}
+      {#if dev.kind === "assembly"}
+        <!-- A pan assembly's make-up (v0.9 E153): its ways, its incomer's place and its bars. Its outer size, typed above,
+             follows these until it's another: each maker's surround is its own. -->
+        {@const s = dev.pan ?? PAN_START}
+        {@const z = panSize(s)}
+        {@const setPan = (patch: Partial<PanSpec>) => {
+          const next = parsePan({ ...s, ...patch });
+          save({ pan: next, ...(dev.w === z.w && dev.h === z.h ? { w: panSize(next).w, h: panSize(next).h } : {}) });
+        }}
+        <section>
+          <h4>Pan assembly</h4>
+          <label class="row" title="How many ways: the left's from the top, then the right's. Its rails' length comes from these">Ways <input class="short" type="number" min={PAN_WAYS[0]} max={PAN_WAYS[1]} step="1" value={s.ways} onchange={(e) => setPan({ ways: num(e.currentTarget.value) })} /></label>
+          <label class="row" title="Poles a way: three (L1, L2, L3) on a three-phase board">Poles a way
+            <select value={String(s.poles)} onchange={(e) => setPan({ poles: num(e.currentTarget.value) as 1 | 3 })}><option value="3">3: L1, L2, L3</option><option value="1">1</option></select>
+          </label>
+          <label class="row" title="The busbar's pitch, from a pole to the next">Pitch
+            <select value={String(s.pitch)} onchange={(e) => setPan({ pitch: num(e.currentTarget.value) as 18 | 9 })}><option value="18">18 mm</option><option value="9">9 mm</option></select>
+          </label>
+          <label class="row" title="What its incomer's place takes: nothing else is placed there">Incomer
+            <select value={s.incomer} onchange={(e) => setPan({ incomer: e.currentTarget.value as PanSpec["incomer"] })}><option value="switch">Modular switch disconnector</option><option value="terminals">Terminal block</option></select>
+          </label>
+          <label class="row">Incomer's poles
+            <select value={String(s.incomerPoles)} onchange={(e) => setPan({ incomerPoles: num(e.currentTarget.value) as 3 | 4 })}><option value="4">4: with the neutral</option><option value="3">3</option></select>
+          </label>
+          {#each [["nBars", "nHoles", "Neutral bars"], ["eBars", "eHoles", "Earth bars"]] as const as [bars, holes, label] (bars)}
+            <label class="row" title="How many: one on its left, or one each side; and the holes in each, which give its length">{label}
+              <span class="wh">
+                <select value={String(s[bars])} onchange={(e) => setPan({ [bars]: num(e.currentTarget.value) })}><option value="0">None</option><option value="1">1</option><option value="2">2</option></select>
+                {#if s[bars]}of <input class="short" type="number" min={PAN_HOLES[0]} max={PAN_HOLES[1]} step="1" value={s[holes]} onchange={(e) => setPan({ [holes]: num(e.currentTarget.value) })} /> holes{/if}
+              </span>
+            </label>
+          {/each}
+          <label class="row" title="Its four fixing holes, in from its edges">Fixings in from edges <span class="wh"><input class="short" type="number" min="5" max="100" step="any" value={s.fix} onchange={(e) => setPan({ fix: num(e.currentTarget.value) })} /> mm</span></label>
+          <p class="hint">Its rails are {panRailLength(s)} mm, from its ways. Its parts need about {z.w} × {z.h} mm; type the maker's own outer size above.</p>
+          {#if dev.w !== z.w || dev.h !== z.h}<button onclick={() => save({ w: z.w, h: z.h })} title="Its outer size from its ways, its incomer's place and its bars">Size from its parts</button>{/if}
+        </section>
       {/if}
       {#if kindSection(dev).length}
         <!-- What it sets on its part that isn't electrical (v0.8 E291): a block named for its kind, on every kind's

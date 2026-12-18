@@ -65,6 +65,7 @@
   import { displayTag, mainContactsCoilLabel, tagPrefix } from "../../core/tags";
   import { EARTH_DIST, WIRE_SIZES, voltageBand, type ParamValue } from "../../core/model";
   import { isLitButton } from "../../core/ga";
+  import { panName, panWays } from "../../core/pan";
   import { supplyOf, wireSize } from "../../core/conductors";
   import { describeExpectation, formLabel, isInputForm, pointRef } from "../../core/points";
   import { terminalLabel } from "../../core/terminals";
@@ -497,15 +498,6 @@
       {#if !editor.project.supplies.length && one.params.dist !== EARTH_DIST}
         <p class="hint">The project's supplies are set up under Supplies in the top bar.</p>
       {/if}
-      {#if one.params.drawsAs === "feed" && one.params.dist}
-        <!-- A feed says no sheet (v0.8 E143): Go to lists where its conductor's rails are drawn. -->
-        {@const rails = editor.project.pages.flatMap((pg) => pg.elements.filter((e) => e.symbol === "rail" && e.params.dist === one.params.dist && e.params.drawsAs !== "feed").map((e) => ({ e, pg })))}
-        <div class="sub">Go to</div>
-        {#if !rails.length}<p class="hint">Its conductor has no rail drawn as a rail yet.</p>{/if}
-        {#each rails as r (r.e.id)}
-          <button class="link-btn" onclick={() => editor.goTo(r.e.id)}>Rail on sheet {r.pg.number}, {address(r.pg, r.e.pos)} →</button>
-        {/each}
-      {/if}
       {#if one.symbol === "busbar"}
         {@const n = blockWays(editor.project, one)}
         <p class="hint">{n} wire{n === 1 ? "" : "s"}: needs at least {n} way{n === 1 ? "" : "s"}</p>
@@ -881,6 +873,11 @@
           {/each}
         {/if}
       {/if}
+    {/if}
+    {#if one.symbol === "isolator" || one.symbol === "fuse"}
+      <!-- Which way of a pan assembly it's on, read from the layout, and the hole its neutral and earth go in (v0.9 E153). -->
+      {@const on = panWays(editor.project).get(one.id)}
+      {#if on}<p class="hint">On {panName(on.asm)} at {on.name}: its neutral and its earth go in hole {on.hole} of the bars.</p>{/if}
     {/if}
     <div class="row">
       <span>Rotation {one.rot}°</span>

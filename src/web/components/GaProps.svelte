@@ -2,6 +2,8 @@
   import { sheetName } from "../../core/panel";
   /** Where something is (v0.9 E1): *sheet 3*, or a surface by its name. */
   const where = (pg: { number: number; title: string; surface?: true }) => (pg.surface ? pg.title : sheetName(pg).toLowerCase());
+  import { panOf, panSeats } from "../../core/pan";
+  import { gaItemName } from "../../core/ga";
   import FieldInput from "./FieldInput.svelte";
   import { moduleTypeName } from "../../core/modules";
   import { FIXING_NAMES, PLATE_COLOURS, PLATE_HOLE_MM, PLATE_SYMBOL_GROUPS, PLATE_SYMBOLS, plateColours, plateFixing, symbolPaths, type PlateArrow, type PlateColour } from "../../core/plates";
@@ -78,6 +80,7 @@
   const rowKey = $derived.by(() => {
     // An earth bar (v0.8 E149): its own row.
     if (one?.kind === "earthbar") return `ebar:${one.id}`;
+    if (one?.kind === "assembly") return `asm:${one.id}`;
     if (!one || one.kind !== "device" || one.part) return "";
     if (mod) return `plant:${mod.id}`;
     const strip = itemStrip(editor.project, one);
@@ -123,7 +126,7 @@
     <h3>Panel</h3>
   {:else if one}
     {#if ip.id !== page.id}<p class="hint">On {where(ip)}: changes are made there.</p>{/if}
-    <h3>{one.kind === "rail" ? `DIN rail ${railNumber(ip, one)}` : one.kind === "trunking" ? "Trunking" : one.kind === "earthbar" ? "Earth bar" : one.kind === "label" ? "Label plate" : one.kind === "dim" ? "Dimension" : one.kind === "detail" ? `Detail ${one.letter ?? ""}` : one.kind === "frame" ? (one.surface ? "View" : "Detail frame") : one.part === "handle" ? "Door handle" : stripName ? `Terminal strip ${stripName}` : "Device"}</h3>
+    <h3>{one.kind === "rail" ? `DIN rail ${railNumber(ip, one)}` : one.kind === "trunking" ? "Trunking" : one.kind === "earthbar" ? "Earth bar" : one.kind === "assembly" ? "Pan assembly" : one.kind === "label" ? "Label plate" : one.kind === "dim" ? "Dimension" : one.kind === "detail" ? `Detail ${one.letter ?? ""}` : one.kind === "frame" ? (one.surface ? "View" : "Detail frame") : one.part === "handle" ? "Door handle" : stripName ? `Terminal strip ${stripName}` : "Device"}</h3>
     {#if one.kind === "detail"}
       {@const f = frameOf(editor.project, one.id)}
       <div class="grid">
@@ -517,6 +520,14 @@
       <!-- A device's label isn't changed on a layout (v0.9 E28): its part's, edited in Draft; *Names* switches labels and tags. -->
       <p class="hint">Its label is its part's, set in Draft: <em>Names</em> on the bar shows labels or tags.</p>
     {/if}
+    {#if one.kind === "assembly"}
+      <!-- A pan assembly (v0.9 E153): its tag, what's on its ways, and what it's made of, its device's. -->
+      {@const s = panOf(editor.project, one)}
+      {@const on = panSeats(editor.project).filter((x) => x.seat.asm.id === one.id)}
+      <label>Tag<input value={one.tag ?? ""} placeholder="e.g. PAN1" onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { tag: e.currentTarget.value }))} /></label>
+      <p class="hint">{s.ways} ways of {s.poles} pole{s.poles === 1 ? "" : "s"} at {s.pitch} mm, {on.filter((x) => x.seat.pole).length} part{on.filter((x) => x.seat.pole).length === 1 ? "" : "s"} on them; its incomer {on.some((x) => x.seat.slot) ? `is ${on.filter((x) => x.seat.slot).map((x) => gaItemName(editor.project, x.it)).join(", ")}` : `isn't placed yet: a ${s.incomerPoles} pole ${s.incomer === "terminals" ? "terminal block" : "modular switch disconnector"}`}.</p>
+      <p class="hint">Breakers, RCDs, RCBOs and fuses go on its ways, the incomer in its place, from <em>Place parts…</em> or dragged. Each is wired on the sheets as any part is; its way says which hole its neutral and earth go in.</p>
+    {/if}
     {#if one.kind === "earthbar"}
       <!-- An earth bar (v0.8 E149, E254): its thread and its ways picked; its size worked out, nothing sized by hand. No tag. -->
       {@const z = earthBarSize(one)}
@@ -603,7 +614,7 @@
     {/if}
     <div class="buttons">
       <!-- No Rotate on a door device (v0.8 E189): its legend's side is its Legend. -->
-      {#if one.kind !== "dim" && one.kind !== "detail" && !doorSize}<button onclick={() => editor.apply((p) => rotateGaItems(p, ip.id, [one.id]))} title="R">Rotate</button>{/if}
+      {#if one.kind !== "dim" && one.kind !== "detail" && one.kind !== "assembly" && !doorSize}<button onclick={() => editor.apply((p) => rotateGaItems(p, ip.id, [one.id]))} title="R">Rotate</button>{/if}
       <button
         class="danger"
         onclick={() => {
@@ -613,7 +624,7 @@
       >
     </div>
     {#if one.kind === "frame"}<p class="hint">Drag to move (5 mm steps, Ctrl for 1 mm). Its size is its detail's at its scale.</p>
-    {:else if one.kind !== "dim"}<p class="hint">Drag to move (5 mm steps, Ctrl for 1 mm){doorSize || devSize ? "." : one.kind === "trunking" ? "; drag the square at its end for its length." : one.kind === "earthbar" ? "; its size comes from its thread and ways." : "; drag the corner square to size it."}{one.kind !== "device" && one.kind !== "detail" ? " Ctrl+D makes a copy." : ""}</p>{/if}
+    {:else if one.kind !== "dim"}<p class="hint">Drag to move (5 mm steps, Ctrl for 1 mm){doorSize || devSize ? "." : one.kind === "trunking" ? "; drag the square at its end for its length." : one.kind === "earthbar" ? "; its size comes from its thread and ways." : "; drag the corner square to size it."}{one.kind === "assembly" ? " What's on it goes with it." : one.kind !== "device" && one.kind !== "detail" ? " Ctrl+D makes a copy." : ""}</p>{/if}
   {:else if items.length > 1}
     <h3>{items.length} items</h3>
     <div class="buttons">

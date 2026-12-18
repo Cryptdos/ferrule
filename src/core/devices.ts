@@ -4,6 +4,7 @@
  * uses one, so a project file always has the sizes it needs.
  */
 
+import { parsePan, type PanSpec } from "./pan";
 import type { IoPoint, ModuleType, OutputType, PinInfo, PinRole, PortKind, SupplyType } from "./model";
 import type { DeviceComms } from "./addresses";
 import { isDigitalVoltage, sortDigital, DRIVEN_NAMED, POINT_FORMS, POINT_ROLES, PORT_KINDS, READ_NAMED, READ_SIGNALS, clone, isOutputType, signalFamily } from "./model";
@@ -197,6 +198,8 @@ export interface DeviceEntry {
   ways?: number;
   /** A push button's colour (v0.8 E141), a lamp's, or an illuminated push button's lamp's. */
   colour?: string;
+  /** What a pan assembly is made of (v0.9 E153): its ways, its incomer's place, its bars. Its `w`, `h`, `d` its outer size. */
+  pan?: PanSpec;
   /** A push button with a lamp in it (v0.9 E156): its colour, what it takes and what it draws are its lamp's. */
   illuminated?: boolean;
   /** Its door cut-out (v0.8 E297), mm, as typed: *22.3* round or *92 x 92*. Set, every door device given it takes it. */
@@ -403,6 +406,8 @@ export interface ProjectDevice {
    * An illuminated push button's is its lamp's.
    */
   colour?: string;
+  /** What a pan assembly is made of (v0.9 E153): its ways, its incomer's place, its bars. Its `w`, `h`, `d` its outer size. */
+  pan?: PanSpec;
   /** A push button with a lamp in it (v0.9 E156): its colour, what it takes and what it draws are its lamp's. */
   illuminated?: boolean;
   /** Its door cut-out (v0.8 E297), mm, as typed: *22.3* round or *92 x 92*. Set, every door device given it takes it. */
@@ -533,7 +538,7 @@ export const styleOf = (kind: unknown, v: unknown): "cam" | "modular" | undefine
 /** Whether it has a part on the door with a size of its own (v0.9 E93): a rotary isolator's handle, a cam switch's front plate. */
 export const hasFront = (d: { kind?: unknown; style?: unknown }): boolean => (d.kind === "isolator" && d.style !== "modular") || (d.kind === "selector" && d.style === "cam");
 
-function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "mounting" | "ownPlate" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "handleW" | "handleH" | "handleColours" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | "diWets" | "diReads" | DrivenField> {
+function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "mounting" | "ownPlate" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "pan" | "handleW" | "handleH" | "handleColours" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | "diWets" | "diReads" | DrivenField> {
   const pos = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0;
   const t = o.takes as Record<string, unknown> | undefined;
   const g = o.gives as Record<string, unknown> | undefined;
@@ -567,6 +572,7 @@ function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "take
     ...(Array.isArray(o.diReads) && sortDigital(o.diReads.map(String)).length ? { diReads: sortDigital(o.diReads.map(String)) } : {}),
     ...(pos(o.doMaxA) ? { doMaxA: o.doMaxA as number } : {}),
     ...(pos(o.outMaxA) ? { outMaxA: o.outMaxA as number } : {}),
+    ...(o.kind === "assembly" ? { pan: parsePan(o.pan) } : {}),
     ...(o.kind === "pushbutton" && o.illuminated === true ? { illuminated: true as const } : {}),
     // A push button's or a lamp's alone (v0.9 E98): an isolator's is its handle's colours.
     ...(typeof o.colour === "string" && o.kind !== "isolator" && BUTTON_COLOURS.some((c) => c.code === o.colour) ? { colour: o.colour } : {}),

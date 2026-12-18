@@ -566,6 +566,10 @@ export function billOfMaterials(project: Project): BomRow[] {
       } else if (it.kind === "trunking") {
         const across = Math.min(it.w, it.h);
         add(`trunking:${across}:${it.depth ?? ""}`, { item: it.depth ? `Trunking ${across} × ${it.depth}` : `Trunking ${across} mm wide`, maker: "", part: "", quantity: Math.max(it.w, it.h) / 1000, unit: "m" }, []);
+      } else if (it.kind === "assembly") {
+        // A pan assembly (v0.9 E153): one part, its rails, its busbar and its bars in it.
+        const dev = gaItemDevice(project, it);
+        add(dev ? `dev:${dev.id}` : "assembly", { item: dev?.name ?? "Pan assembly (no device picked)", maker: dev?.maker ?? "", part: dev?.part ?? "", quantity: 1, unit: "each" }, [it.tag ?? ""]);
       } else if (it.kind === "earthbar") {
         // An earth bar (v0.8 E149, E254): its device when one's picked, else its thread, ways and length × width. No tag.
         const dev = gaItemDevice(project, it);

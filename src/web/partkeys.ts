@@ -45,9 +45,9 @@ export function paletteItems(bench: "draft" | "annotate"): PaletteItem[] {
   return [...groups.values()].flat();
 }
 
-export type GaToolKey = "ga-rail" | "ga-trunking" | "ga-dim" | "ga-label" | "ga-detail" | "ga-device" | "ga-earthbar";
+export type GaToolKey = "ga-rail" | "ga-trunking" | "ga-dim" | "ga-label" | "ga-detail" | "ga-device" | "ga-earthbar" | "ga-pan";
 /** Layout's tools, in the order they're listed. */
-export const GA_TOOLS: { tool: GaToolKey; kind: GaItem["kind"]; name: string; icon: "rail" | "trunking" | "dimension" | "plate" | "detail" | "earthbar"; how: string }[] = [
+export const GA_TOOLS: { tool: GaToolKey; kind: GaItem["kind"]; name: string; icon: "rail" | "trunking" | "dimension" | "plate" | "detail" | "earthbar" | "pan"; how: string }[] = [
   { tool: "ga-rail", kind: "rail", name: "DIN rail", icon: "rail", how: "Drag along where it goes (35 mm); between two runs of trunking it's held midway, Alt for free." },
   { tool: "ga-trunking", kind: "trunking", name: "Trunking", icon: "trunking", how: "Click where it starts, then where it ends, at the width in use; it butts up to the runs it meets." },
   { tool: "ga-dim", kind: "dim", name: "Dimension", icon: "dimension", how: "Click each point (it snaps to edges and middles), then double-click where the line goes." },
@@ -56,6 +56,8 @@ export const GA_TOOLS: { tool: GaToolKey; kind: GaItem["kind"]; name: string; ic
   { tool: "ga-detail", kind: "detail", name: "Detail", icon: "detail", how: "Drag a box round an area to show it larger on a layout sheet; give it a title in its properties." },
   // An earth bar (v0.8 E149): a part of its own, with no tag. Last, so the number keys pick what they did.
   { tool: "ga-earthbar", kind: "earthbar", name: "Earth bar", icon: "earthbar", how: "Click where it goes on the backplate; pick its thread and ways in its properties." },
+  // A pan assembly (v0.9 E153): a board's chassis, one piece, its parts then placed on its ways.
+  { tool: "ga-pan", kind: "assembly", name: "Pan assembly", icon: "pan", how: "Click where it goes on the backplate; its ways, its incomer's place and its bars are its device's. Breakers go on its ways from Place parts…, the incomer in its place." },
 ];
 
 export type KeyBench = "draft" | "annotate" | "layout";

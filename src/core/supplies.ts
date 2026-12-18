@@ -183,6 +183,8 @@ function loadAccepts(project: Project, id: string): SupplyType[] | null {
 interface On {
   supply: Supply;
   dist: Distribution;
+  /** Reached only past another supply's conductor, as the mains behind a pan's isolator are from its ways (v0.9 E153). */
+  behind?: true;
 }
 
 /**
@@ -234,7 +236,8 @@ const givesOfSupply = (s: Supply): SupplyType => ({ v: s.voltage, ac: systemOf(s
 
 /**
  * The supply conductors each end of each load reaches, every switch closed
- * (v0.6 E30): by the circuit's components with every link made.
+ * (v0.6 E30): by the circuit's components with every link made. Where that's more than one supply's (one switched onto
+ * another, v0.9 E153), the nearest first, so what's said names the rails a load is on and not those behind a switch.
  */
 function onEnds(project: Project, r: Reach): (node: string) => On[] {
   const wires = conductorsOnWires(project);
@@ -245,7 +248,38 @@ function onEnds(project: Project, r: Reach): (node: string) => On[] {
     for (const o of list) if (!have.some((x) => x.dist.id === o.dist.id)) have.push(o);
     byRoot.set(root, have);
   }
-  return (node) => byRoot.get(r.uf.find(node)) ?? [];
+  let next: Map<string, string[]> | undefined;
+  const kept = new Map<string, On[]>();
+  const nearest = (node: string, all: On[]): On[] => {
+    if (!next) {
+      next = new Map();
+      for (const l of r.c.links) for (const [a, b] of [[l.a, l.b], [l.b, l.a]] as const) next.set(a, [...(next.get(a) ?? []), b]);
+    }
+    const met = new Map<string, On>();
+    const seen = new Set<string>();
+    const queue: [string, string | undefined][] = [[node, undefined]];
+    for (let i = 0; i < queue.length; i++) {
+      const [at, past] = queue[i]!;
+      if (seen.has(`${at} ${past ?? ""}`)) continue;
+      seen.add(`${at} ${past ?? ""}`);
+      const here = wires.get(at) ?? [];
+      for (const o of here) {
+        const was = met.get(o.dist.id);
+        const behind = !!past && past !== o.supply.id;
+        if (!was) met.set(o.dist.id, { supply: o.supply, dist: o.dist, ...(behind ? { behind: true as const } : {}) });
+        else if (!behind) delete was.behind;
+      }
+      for (const b of next.get(at) ?? []) queue.push([b, past ?? here[0]?.supply.id]);
+    }
+    const out = [...met.values()];
+    return [...out.filter((o) => !o.behind), ...out.filter((o) => o.behind), ...all.filter((o) => !met.has(o.dist.id))];
+  };
+  return (node) => {
+    const all = byRoot.get(r.uf.find(node)) ?? [];
+    if (new Set(all.map((o) => o.supply.id)).size < 2) return all;
+    if (!kept.has(node)) kept.set(node, nearest(node, all));
+    return kept.get(node)!;
+  };
 }
 
 /**
@@ -292,10 +326,13 @@ export function supplyChecks(project: Project, c = compile(project)): SupplyFind
     const ona = at(l.a);
     const onb = at(l.b);
     // Fed from a supply's conductors (v0.6 E30): what's between them, every switch closed.
-    const bySupply = new Map<string, { s: Supply; a?: ConductorRole; b?: ConductorRole }>();
-    for (const o of ona) bySupply.set(o.supply.id, { ...(bySupply.get(o.supply.id) ?? { s: o.supply }), a: o.dist.role });
-    for (const o of onb) bySupply.set(o.supply.id, { ...(bySupply.get(o.supply.id) ?? { s: o.supply }), b: o.dist.role });
-    const fed = [...bySupply.values()].filter((x) => x.a && x.b && x.a !== x.b && (roleFeeds(x.a) || roleFeeds(x.b)));
+    const bySupply = new Map<string, { s: Supply; a?: ConductorRole; b?: ConductorRole; own?: true }>();
+    const own = (o: On) => (o.behind ? {} : { own: true as const });
+    for (const o of ona) bySupply.set(o.supply.id, { ...(bySupply.get(o.supply.id) ?? { s: o.supply }), a: o.dist.role, ...own(o) });
+    for (const o of onb) bySupply.set(o.supply.id, { ...(bySupply.get(o.supply.id) ?? { s: o.supply }), b: o.dist.role, ...own(o) });
+    const across = [...bySupply.values()].filter((x) => x.a && x.b && x.a !== x.b && (roleFeeds(x.a) || roleFeeds(x.b)));
+    // The one it's wired from, not another a switch away (v0.9 E153).
+    const fed = across.some((x) => x.own) ? across.filter((x) => x.own) : across;
     // Or, on no supply's conductors at all, from a transformer or a power supply wired straight to it.
     const from = ona.length || onb.length ? [] : r.supplies.filter((s) => ends.some((e) => s.phases.has(e)));
     if (!fed.length && (ona.length || onb.length)) continue;
@@ -457,11 +494,13 @@ function returnChecks(project: Project, c: Circuit, r: Reach, at: (node: string)
       [l.a, l.b],
       [l.b, l.a],
     ] as const) {
-      const feed = at(x).find(feeds);
+      const on = at(x).filter(feeds);
+      const feed = on[0];
       if (!feed) continue;
       const back = at(y);
-      // Its own supply's return there, bonded or not: nothing to say.
-      if (back.some((o) => o.supply.id === feed.supply.id)) continue;
+      // Its own supply's return there, bonded or not, or that of the supply its own is switched from (v0.9 E153: three
+      // lines through a pan's isolator, its neutral straight to the mains'): nothing to say.
+      if (back.some((o) => on.some((f) => f.supply.id === o.supply.id))) continue;
       const other = back.find((o) => !feeds(o));
       if (!other) continue;
       const who = c.names.get(l.el) ?? l.el;

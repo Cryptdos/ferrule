@@ -28,6 +28,7 @@ import { fillDevicesFromParts } from "./devicefill";
 import type { Avoid } from "libavoid-js";
 import { addController, addModule } from "../core/controllers";
 import { allocate, setPlantDesign, updateChannel, updateDesignPoint } from "../core/design";
+import { panOf, panParts } from "../core/pan";
 import { CAPTION_MM, detailAround, detailSpace, deviceSize, gaCandidates, plateTag } from "../core/ga";
 import { refreshConductors } from "../core/conductors";
 import { PANEL_DATA_ROWS, addPanelDataRow, panelSet } from "../core/annotations";
@@ -42,6 +43,7 @@ import { setPanelSet, addWall, arrangeAsNet, ensurePanel, setPanelSize, splitPla
   addGaPage,
   setGaSettings,
   addLayoutSheet,
+  addAssembly,
   placeView,
   addPage,
   addProjectDevice,
@@ -88,7 +90,7 @@ import { confirmWiring } from "../core/wiring";
 export interface Ks01 {
   project: Project;
   /** Sheets by theme. */
-  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram" | "run" | "plates" | "insideDoor" | "filters" | "plateDetails" | "legends" | "netEquipment" | "fields" | "fields2" | "blank" | "below" | "rightSide", Page>;
+  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram" | "run" | "plates" | "insideDoor" | "filters" | "plateDetails" | "legends" | "netEquipment" | "fields" | "fields2" | "blank" | "below" | "rightSide" | "pan" | "board", Page>;
   /** GA items by a short name (v0.8 E115). */
   ga: Record<string, GaItem>;
   /** Parts by a short name, for tests. */
@@ -793,7 +795,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   parts.screen = scr2;
   // A Wire sizes table with rows of its own (E38).
   // Up 4 units for the backup sheet's supply (E174), so its two rows fit; 4 more for the uninterrupted supply's (E232).
-  const sizes = addElement(p, page.id, "wiresizes", [119, 32], { sizeRows: [{ name: "Signals", colour: "Wh", size: "0.5" }, { name: "External voltages", colour: "Vt", size: "" }] });
+  const sizes = addElement(p, page.id, "wiresizes", [119, 22], { sizeRows: [{ name: "Signals", colour: "Wh", size: "0.5" }, { name: "External voltages", colour: "Vt", size: "" }] });
   parts.sizes = sizes;
   note(6, 52, [
     "Ratings stand apart from their labels, dragged (fuse,",
@@ -2305,6 +2307,94 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   note(10, 80, [
     "SCREENS (E342): three NTC sensors out through X12. The first has no screen: warned. The second's screen drains to a terminal in X12: quiet. The third's drains straight onto the earth rail: warned, as sheet 3's temperature sensor's is.",
   ]);
+  // ---------------------------------------------------------------- 36, 37. Pan assembly (v0.9 E153)
+  // A board's chassis: its incomer switches the three phase supply onto the pan's own, PAN_L1 to PAN_N, and each breaker
+  // on its ways (sheet 38) is wired from those; each circuit's neutral and earth come straight off their rails to its
+  // boundary terminals, with no bar drawn: its way says which hole they go in.
+  const panSheet = sheet("Pan assembly");
+  const panSupply = addSupply(p, { name: "PAN1", voltage: 400, system: "3ph-n", conductors: [{ name: "PAN_L1", colour: "Bn" }, { name: "PAN_L2", colour: "Bk" }, { name: "PAN_L3", colour: "Gy" }, { name: "PAN_N", colour: "Bu" }] });
+  const PAN = conductorsOf(p, panSupply.id);
+  const panIn = [P1!, P2!, P3!, PN!].map((d, i) => rail(d.id, 12, 10 + 2 * i, 22));
+  const panMain = add("isolator", 19, 25, { label: "BOARD SWITCH", params: { poles: 4 } });
+  const panOut = PAN.map((d, i) => rail(d.id, 12, 34 + 2 * i, 22));
+  panIn.forEach((r, i) => w([r, String(7 + 3 * i)], [panMain, String(2 * i + 1)]));
+  panOut.forEach((r, i) => w([panMain, String(2 * i + 2)], [r, String(7 + 3 * i)]));
+  parts.panMain = panMain;
+  /** The pan's four conductors across a sheet, and a wire down from one of them, to a part's terminal. */
+  const panRails = (x: number, length: number) => PAN.map((d, i) => rail(d.id, x, 10 + 2 * i, length));
+  const down = (r: Element, el: Element, t: string) => w([r, String(Math.round(terminalPoint(el, t)![0] - r.pos[0]))], [el, t]);
+  const way = (rails: Element[], x: number, label: string, line: number, poles: number) => {
+    const el = add("isolator", x, 25, { label, params: { poles, function: "breaker" } });
+    for (let i = 0; i < poles; i++) down(rails[line + i]!, el, String(2 * i + 1));
+    return el;
+  };
+  /** A circuit out to the field: its terminals on strip X13 at the boundary, its lines from its breaker, its neutral and earth off their rails. */
+  const FIELD = 50;
+  const boundaryTerminal = (x: number) => add("terminal", x, FIELD, { params: { strip: "X13" } });
+  const offRails = (rails: Element[], xN: number, xE: number) => {
+    const n = boundaryTerminal(xN);
+    down(rails[3]!, n, "1");
+    const e = boundaryTerminal(xE);
+    down(rail(EARTH_DIST, xE - 2, 20, 6), e, "1");
+    return { n, e };
+  };
+  /** A field plant fed whole: its lines, and its neutral where it has one, as its Power, its earth apart. */
+  const fieldPlant = (desc: string, lines: string[], neutral: boolean, x: number) => {
+    const fed = [...lines, ...(neutral ? ["N"] : [])];
+    const it = addPlant(p, "", desc, [...fed, "PE"], { prefix: "M", points: [{ name: "Power", form: "supply-in", pins: fed, roles: Object.fromEntries(fed.map((k) => [k, k === "N" ? ("neutral" as const) : ("line" as const)])) }], power: "panel", powerPoints: ["Power"] });
+    return placePlantView(p, page.id, it.id, [x, 62]);
+  };
+  const singlePhase = (rails: Element[], from: Element, x: number, desc: string) => {
+    const v = fieldPlant(desc, ["L"], true, x + 2);
+    const l = boundaryTerminal(x);
+    w([from, "2"], [l, "1"]);
+    const { n, e } = offRails(rails, x + 8, x + 16);
+    for (const [from, pin] of [[l, "L"], [n, "N"], [e, "PE"]] as const) w([from, "2"], [v, pin]);
+    return { n, e };
+  };
+  const threePhase = (rails: Element[], from: Element, x: number, desc: string, neutral: boolean) => {
+    const v = fieldPlant(desc, ["L1", "L2", "L3"], neutral, x);
+    ["L1", "L2", "L3"].forEach((pin, i) => {
+      const at = boundaryTerminal(x + 3 * i);
+      w([from, String(2 * i + 2)], [at, "1"]);
+      w([at, "2"], [v, pin]);
+    });
+    if (neutral) {
+      const n = boundaryTerminal(x + 14);
+      down(rails[3]!, n, "1");
+      w([n, "2"], [v, "N"]);
+    }
+    const e = boundaryTerminal(x + 22);
+    down(rail(EARTH_DIST, x + 20, 20, 6), e, "1");
+    w([e, "2"], [v, "PE"]);
+  };
+  setBoundary(p, page.id, FIELD);
+  const r36 = panRails(48, 84);
+  const way1 = way(r36, 52, "LIGHTS", 0, 1);
+  const way1b = way(r36, 74, "SOCKET", 1, 1);
+  const way2 = way(r36, 106, "FAN", 0, 3);
+  const panLamp = add("lamp", 52, 36, { label: "PANEL LIGHT" });
+  w([way1, "2"], [panLamp, "+V"]);
+  w([panLamp, "-V"], [rail(PAN[3]!.id, 48, 44, 10), "4"]);
+  const sock1 = singlePhase(r36, way1b, 74, "Field sockets");
+  threePhase(r36, way2, 106, "Board fan", true);
+  add("text", 8, 74, { params: { width: 70 }, label: [
+    "WHAT TO CHECK",
+    "PAN ASSEMBLY (E153): the board switch switches L1 to N onto the pan's own supply, PAN_L1 to PAN_N, and every breaker on its ways is wired from that, here and on sheet 37: nothing is joined that isn't drawn. In Simulate, open the switch: both sheets go dead. Project details: Show pan ways puts 1L1, 1L2 and 2TP beside the breakers.",
+  ].join("\n") });
+  const panSheet2 = sheet("Pan assembly, continued");
+  setBoundary(p, page.id, FIELD);
+  const r37 = panRails(14, 84);
+  const way1c = way(r37, 18, "SOCKET 2", 2, 1);
+  const way5 = way(r37, 70, "PUMP", 0, 3);
+  const sock2 = singlePhase(r37, way1c, 18, "Field sockets, outside");
+  threePhase(r37, way5, 70, "Board pump", false);
+  add("text", 8, 78, { params: { width: 70 }, label: [
+    "WHAT TO CHECK",
+    "The same pan on a second sheet (E153): SOCKET 2 is 1L3, PUMP is 5TP. Pick a breaker: Properties says its way and the hole its neutral and earth go in (1L3: hole 3). Move it to another way on the backplate and both follow.",
+  ].join("\n") });
+  Object.assign(parts, { panLights: way1, panHeater: way1b, panFanWay: way2, panPumpWay: way5, panLamp, panSocket2: way1c, panN1: sock1.n, panE1: sock1.e, panN2: sock2.n, panE2: sock2.e });
+  const boardSheet = addLayoutSheet(p, "Board");
   parts.apartOff = apartOff;
   parts.apartMains = apartMains;
   renumber(p);
@@ -2412,10 +2502,45 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   });
   // v0.9 E156: START on the door, its legend above it; its lamp isn't a part of its own.
   addGaItem(p, surface("door-front").id, { kind: "device", x: 489, y: 114, w: 22, h: 22, refs: [parts.start!.id] });
+  // v0.9 E153: sheets 36 and 37's board on backplate C1, a detail of it on sheet 38: each part dropped by its way goes onto it.
+  {
+    const c1 = panelPlates(p)[0]!;
+    const made = (name: string, part: string, kind: string, w: number, h: number, more: Partial<Parameters<typeof addProjectDevice>[1]> = {}) => addProjectDevice(p, { name, maker: "Maker A", part, kind, w, h, d: 70, ...more }).id;
+    panMain.device = made("Switch disconnector 4P 63 A, modular", "SD-63/4", "isolator", 72, 90, { poles: 4, ratedA: 63, style: "modular" });
+    const one = made("MCB 1P 6 A type B", "MCB-6B1", "mcb", 18, 90, { poles: 1, ratedA: 6, prints: "type B" });
+    const tp = made("MCB 3P 10 A type C", "MCB-10C3", "mcb", 54, 90, { poles: 3, ratedA: 10, prints: "type C" });
+    way1.device = way1b.device = way1c.device = one;
+    way2.device = way5.device = tp;
+    const asm = addAssembly(p, c1.id, [250, 300]);
+    updateProjectDevice(p, asm.device!, { maker: "Maker A", part: "PAN-8TP" });
+    ga.pan = asm;
+    const at = panParts(panOf(p, asm), asm.w, asm.h);
+    const put = (el: Element, x: number, y: number) => {
+      const c = gaCandidates(p, () => "").find((q) => q.refs.includes(el.id))!;
+      placeGaDevice(p, c1.id, { kind: "device", x: asm.x + x - c.w / 2, y: asm.y + y - c.h / 2, w: c.w, h: c.h, refs: c.refs });
+    };
+    put(panMain, at.slot.x + at.slot.w / 2, at.slot.y + at.slot.h / 2);
+    for (const [el, w, line, rows] of [[way1, 1, 0, 1], [way1b, 1, 1, 1], [way1c, 1, 2, 1], [way2, 2, 0, 3], [way5, 5, 0, 3]] as const) {
+      const q = at.poles.find((x) => x.way === w && x.line === line)!;
+      put(el, q.x + q.w / 2, q.y + (rows * q.h) / 2);
+    }
+    const board = addGaItem(p, c1.id, { kind: "detail", x: asm.x - 10, y: asm.y - 10, w: asm.w + 20, h: asm.h + 20, text: "BOARD" });
+    addGaItem(p, boardSheet.id, { kind: "frame", detail: board.id, x: 20, y: 0, w: 1, h: 1, zoom: 1 / 3 });
+    // The whole of C1 beside it, as every surface with something on it has a view on a sheet.
+    updateGaItem(p, boardSheet.id, placeView(p, boardSheet.id, c1.id, [165, 66]).id, { zoom: 1 / 15 });
+    addElement(p, boardSheet.id, "text", [84, 22], { params: { width: 52 }, label: [
+      "WHAT TO CHECK",
+      "PAN1 (E153), one piece on backplate C1: eight ways of three poles at 18 mm, the left's first; its rails' length from its ways; the board switch in its incomer's place; two neutral and two earth bars, their length from their holes.",
+      "Panel: drag a breaker to another way and it goes onto it; drag PAN1 and everything on it goes too. The build pack has it as one line and one step, then its ways.",
+    ].join("\n") });
+    renumber(p);
+    refreshConductors(p);
+    for (const s of [panSheet, panSheet2]) routePage(avoid, s);
+  }
   arrangeAsNet(p);
   return {
     project: p,
-    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet, plates: doorFront, insideDoor, filters: filterSheet, plateDetails, legends: legendSheet, netEquipment: eqSheet, fields: fieldsSheet, fields2: fieldsSheet2, blank, below, rightSide },
+    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet, plates: doorFront, insideDoor, filters: filterSheet, plateDetails, legends: legendSheet, netEquipment: eqSheet, fields: fieldsSheet, fields2: fieldsSheet2, blank, below, rightSide, pan: panSheet, board: boardSheet },
     ga,
     parts,
     wires,

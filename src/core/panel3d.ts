@@ -7,7 +7,7 @@ import { boxOf, depthOf, doorDevicePart, doorMapping, gaItemName, isWallView, pa
 import type { GaItem, Page, PanelWall, Project } from "./model";
 
 /** What a block is, for its colour. */
-export type BlockKind = "device" | "rail" | "trunking" | "earthbar" | "label" | "handle" | "shaft";
+export type BlockKind = "device" | "rail" | "trunking" | "earthbar" | "label" | "handle" | "shaft" | "assembly";
 
 export interface Block3d {
   id: string;
@@ -45,6 +45,8 @@ const EARTHBAR_DEPTH = 15;
 /** A top hat rail's depth, mm. */
 const RAIL_DEPTH = 7.5;
 const LABEL_DEPTH = 1.5;
+/** A pan assembly's plate, with its rails on it, mm. */
+const PAN_PLATE = 12;
 /** How far a door device's head stands out from what's under it, its label plate or the door's face (v0.9 E72). */
 export const DOOR_HEAD = 3;
 /** A handle's grip out from the door's face, and its shaft's section, mm. */
@@ -53,12 +55,14 @@ const SHAFT = 8;
 
 function kindOf(it: GaItem): BlockKind | null {
   if (it.kind === "device") return it.part === "handle" ? "handle" : "device";
-  if (it.kind === "rail" || it.kind === "trunking" || it.kind === "earthbar" || it.kind === "label") return it.kind;
+  if (it.kind === "rail" || it.kind === "trunking" || it.kind === "earthbar" || it.kind === "label" || it.kind === "assembly") return it.kind;
   return null;
 }
 
 /** A part's depth and whether it's known: its own, or a stand-in by what it is. */
 function depthFor(project: Project, it: GaItem): { d: number; guessed: boolean } {
+  // A pan assembly's plate (v0.9 E153): its overall depth is with its devices on it, each a block of its own.
+  if (it.kind === "assembly") return { d: PAN_PLATE, guessed: false };
   const own = depthOf(project, it);
   if (own) return { d: own, guessed: false };
   if (it.kind === "rail") return { d: RAIL_DEPTH, guessed: false };

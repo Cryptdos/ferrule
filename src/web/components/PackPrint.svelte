@@ -328,10 +328,15 @@
           {:else}
             <rect class="item" class:heavy={it.heavy} class:rail={it.kind === "rail"} class:trunking={it.kind === "trunking"} x={it.x} y={it.y} width={it.w} height={it.h} style:stroke-width={(it.heavy ? 0.35 : 0.15) / f.k} />
           {/if}
-          {#if it.kind === "device" && it.heavy}
+          {#if (it.kind === "device" || it.kind === "assembly") && it.heavy}
             <!-- The way up it's fitted (E378). -->
             {@const ah = Math.min(it.w, it.h) * 0.25}
-            <polygon class="up" points="{it.x + it.w / 2},{it.y + ah * 0.2} {it.x + it.w / 2 - ah * 0.5},{it.y + ah} {it.x + it.w / 2 + ah * 0.5},{it.y + ah}" />
+            {#if it.top}
+              {@const [ex, s] = it.top === "left" ? [it.x, 1] : [it.x + it.w, -1]}
+              <polygon class="up" points="{ex + s * ah * 0.2},{it.y + it.h / 2} {ex + s * ah},{it.y + it.h / 2 - ah * 0.5} {ex + s * ah},{it.y + it.h / 2 + ah * 0.5}" />
+            {:else}
+              <polygon class="up" points="{it.x + it.w / 2},{it.y + ah * 0.2} {it.x + it.w / 2 - ah * 0.5},{it.y + ah} {it.x + it.w / 2 + ah * 0.5},{it.y + ah}" />
+            {/if}
           {/if}
           {#if it.no !== undefined && !it.unset}
             <circle class="noc" cx={it.x + it.w / 2} cy={it.y + it.h / 2} r={2.2 / f.k} style:stroke-width={0.2 / f.k} />

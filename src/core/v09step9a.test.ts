@@ -35,7 +35,7 @@ describe("v0.9 E10 (step 9a): the build pack by routine", () => {
   });
 
   test("the order, the whole panel through: inventory, checklist, mark out, drill, screwed down, rail and trunking, the door, on the rails", () => {
-    const ops = [...new Set(pack.map((p) => p.title.replace(" (continued)", "").replace(/^Drill .*/, "Drill").replace(/^The .*: (label plates|what's fitted)$/, "The door").replace(/^On rail.*/, "On the rails")))];
+    const ops = [...new Set(pack.map((p) => p.title.replace(" (continued)", "").replace(/^Drill .*/, "Drill").replace(/^The .*: (label plates|what's fitted)$/, "The door").replace(/^On (rail|PAN).*/, "On the rails")))];
     expect(ops).toEqual(["Build inventory", "Checklist", "Mark out", "Drill", "Screwed down", "Rail and trunking", "The door", "Wall C1|C2, left face: what's fitted", "On the rails"]);
     // Rail and trunking on the backplate first, then inside the door.
     const rt = pack.filter((p) => p.title === "Rail and trunking").map((p) => p.of);
@@ -64,7 +64,7 @@ describe("v0.9 E10 (step 9a): the build pack by routine", () => {
 
   test("mark out a page a piece: the backplate, the door, inside the door, a side with something on it", () => {
     // Each in passes since v0.9 E20: a page a pass.
-    expect([...new Set(pack.filter((p) => p.title === "Mark out").map((p) => p.of.replace(/ \(pass \d+ of \d+\)$/, "")))]).toEqual(["Backplate C2", "Door", "Door: inside", "Left side", "Right side", "Bottom", "Wall C1|C2: left face"]);
+    expect([...new Set(pack.filter((p) => p.title === "Mark out").map((p) => p.of.replace(/ \(pass \d+ of \d+\)$/, "")))]).toEqual(["Backplate C1", "Backplate C2", "Door", "Door: inside", "Left side", "Right side", "Bottom", "Wall C1|C2: left face"]);
     expect(piecesOf(ks).map((p) => p.kind)).toEqual(["plate", "plate", "door", "inside", "side", "side", "wall", "wall"]);
   });
 

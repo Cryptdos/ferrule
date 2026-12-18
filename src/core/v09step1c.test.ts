@@ -28,11 +28,11 @@ describe("v0.9 E1 (step 1c): the readers, the export and the examples", () => {
   test("the examples: each surface with something on it has its view on a layout sheet", () => {
     for (const p of [ks, cp, buildCp01(null).project]) {
       // The door and the backplate, and what else has anything on it: KS-01's right side (v0.9 E4) beside the door's, on
-      // sheet 12, its bottom (v0.9 E150) and its left side (v0.9 E88) on sheet 22. An empty surface (v0.9 E85) is on no sheet.
+      // sheet 12, its bottom (v0.9 E150) and its left side (v0.9 E88) on sheet 22; its board's backplate (v0.9 E153) on sheet 38. An empty surface (v0.9 E85) is on no sheet.
       for (const s of surfacesOf(p)) {
         const views = p.pages.flatMap((pg) => (pg.gaItems ?? []).filter((it) => it.surface === s.id));
         expect(views.length).toBe(s.gaItems?.length ? 1 : 0);
-        if (views.length && !/^(Left side|Right side|Bottom|Wall)/.test(s.title)) expect([views[0]!.x, views[0]!.y]).toEqual([0, 0]);
+        if (views.length && !/^(Left side|Right side|Bottom|Wall|Backplate C1)/.test(s.title)) expect([views[0]!.x, views[0]!.y]).toEqual([0, 0]);
       }
     }
     expect(sheetsOf(ks)[11]!.gaItems!.find(isView)!.surface).toBe(surfacesOf(ks)[0]!.id);

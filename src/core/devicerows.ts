@@ -11,6 +11,7 @@ import { moduleTypeName, viewsOf } from "./modules";
 import { deviceKeySuits, plantLabel } from "./ops";
 import { getSymbol, isolatorAux } from "./symbols";
 import { slavesOf } from "./xref";
+import { PAN_START, panOf, panSize } from "./pan";
 import { displayTag } from "./tags";
 import { resolveFields } from "./fields";
 import { stripTerminals } from "./strips";
@@ -113,6 +114,12 @@ export function deviceRows(project: Project): DeviceRow[] {
   // Each earth bar on the layout (v0.8 E149): no tag, by its size, with the other blocks.
   for (const pg of project.pages)
     for (const it of pg.gaItems ?? []) {
+      // A pan assembly (v0.9 E153), by its tag.
+      if (it.kind === "assembly") {
+        const s = panOf(project, it);
+        rows.push({ key: `asm:${it.id}`, group: "other", tag: it.tag ?? "", what: `Pan assembly · ${s.ways} ways, ${s.poles === 3 ? "three pole" : "single pole"}`, type: "Pan assembly", suits: ["assembly"], device: deviceById(project, it.device), sheet: pg.number });
+        continue;
+      }
       if (it.kind !== "earthbar") continue;
       const z = earthBarSize(it);
       rows.push({ key: `ebar:${it.id}`, group: "other", tag: "", what: `Earth bar · ${z.hole}, ${z.points} ways, ${z.length} × ${z.width} mm`, type: "Earth bar", suits: ["earthBar"], device: deviceById(project, it.device), sheet: pg.number });
@@ -168,6 +175,7 @@ export function newDeviceFor(project: Project, key: string | undefined): { kind:
   const sizes = gaSizes(project);
   if (kind === "strip") return { kind: "terminal", w: sizes.terminal!.w, h: sizes.terminal!.h };
   if (kind === "ebar") return { kind: "earthBar", w: EARTH_BAR.w, h: EARTH_BAR.h };
+  if (kind === "asm") return { kind: "assembly", ...panSize(PAN_START) };
   if (kind === "plant") {
     const it = project.plant.find((x) => x.id === id)!;
     return { kind: suits[0]!, ...moduleGaSize(project, { ...it, device: undefined }) };
@@ -190,7 +198,7 @@ export function rowTypes(rows: DeviceRow[]): { type: string; n: number }[] {
 export function rowTarget(project: Project, key: string): string | undefined {
   const [kind, ...rest] = key.split(":");
   const id = rest.join(":");
-  if (kind === "el" || kind === "ebar") return id;
+  if (kind === "el" || kind === "ebar" || kind === "asm") return id;
   if (kind === "plant") return viewsOf(project, id)[0]?.el.id;
   if (kind === "strip") return project.pages.flatMap((pg) => pg.elements).find((e) => e.symbol === "terminal" && String(e.params.strip ?? "X1") === id)?.id;
   return undefined;
@@ -203,7 +211,7 @@ export function rowTarget(project: Project, key: string): string | undefined {
 export function rowPlaced(project: Project, key: string): boolean {
   const [kind, ...rest] = key.split(":");
   const id = rest.join(":");
-  if (kind === "ebar") return true;
+  if (kind === "ebar" || kind === "asm") return true;
   const onGa = (pred: (refs: string[], module?: string) => boolean) => project.pages.some((pg) => (pg.gaItems ?? []).some((it) => it.kind === "device" && pred(it.refs ?? [], it.module)));
   if (kind === "el") return onGa((refs) => refs.includes(id));
   if (kind === "strip") {

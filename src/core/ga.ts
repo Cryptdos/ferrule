@@ -18,6 +18,7 @@ import type { Mounting, ProjectDevice } from "./devices";
 import { contactOperator, getSymbol, isTimerCoil, isProtective } from "./symbols";
 import { controllerName, modulesOf, viewsOf } from "./modules";
 import { buttonOf, isSlave, lampIn, slavesOf } from "./xref";
+import { PAN_START, onPan, panName, panSeats, panSize, seatOf } from "./pan";
 import { resolveFields } from "./fields";
 import { displayTag } from "./tags";
 import { CAP_HEIGHT, textWidth } from "./textwidth";
@@ -415,6 +416,8 @@ export function viewTakes(view: GaView, kind: GaItem["kind"]): boolean {
   if (kind === "rail" || kind === "trunking") return view !== "door-front";
   // An earth bar (v0.8 E149) goes on a backplate, as the copper bars on one do.
   if (kind === "earthbar") return view === "backplate";
+  // A pan assembly (v0.9 E153) is screwed to a backplate.
+  if (kind === "assembly") return view === "backplate";
   return true;
 }
 
@@ -464,7 +467,7 @@ export function drawnGaItems(project: Project, page: Page): DrawnGaItem[] {
   // A set order whatever was added first (v0.8 E252): label plates under everything (E183), door devices mounted
   // through them; then trunking, rails and earth bars; then devices and strips; then details, frames and dimensions.
   // A plate's words are drawn again last, over what's on it (GaLayer).
-  const rank = (it: GaItem) => (it.kind === "label" ? 0 : it.kind === "trunking" || it.kind === "rail" || it.kind === "earthbar" ? 1 : it.kind === "device" ? 2 : 3);
+  const rank = (it: GaItem) => (it.kind === "label" ? 0 : it.kind === "trunking" || it.kind === "rail" || it.kind === "earthbar" || it.kind === "assembly" ? 1 : it.kind === "device" ? 2 : 3);
   return out.map((d, i) => ({ d, i })).sort((a, b) => rank(a.d.it) - rank(b.d.it) || a.i - b.i).map((x) => x.d);
 }
 
@@ -474,7 +477,7 @@ export function drawnGaItems(project: Project, page: Page): DrawnGaItem[] {
  * alike, the later one, as it's drawn over the other (a lamp over an isolator's handle couldn't be picked).
  */
 export function pickOrder(items: GaItem[]): GaItem[] {
-  const rank = (it: GaItem) => (it.kind === "dim" ? 0 : it.kind === "device" || it.kind === "frame" ? 1 : it.kind === "label" ? 2 : it.kind === "earthbar" ? 3 : it.kind === "detail" ? 5 : 4);
+  const rank = (it: GaItem) => (it.kind === "dim" ? 0 : it.kind === "device" || it.kind === "frame" ? 1 : it.kind === "label" ? 2 : it.kind === "earthbar" || it.kind === "assembly" ? 3 : it.kind === "detail" ? 5 : 4);
   return items.map((it, i) => ({ it, i })).sort((a, b) => rank(a.it) - rank(b.it) || b.i - a.i).map((x) => x.it);
 }
 
@@ -635,6 +638,8 @@ export const SUITS: { key: string; label: string }[] = [
   { key: "motor", label: "Motor" },
   // An earth bar on the layout (v0.8 E149): a part of its own, with no tag.
   { key: "earthBar", label: "Earth bar" },
+  // A pan assembly on the layout (v0.9 E153): one piece, with a tag.
+  { key: "assembly", label: "Pan assembly" },
 ];
 
 /**
@@ -647,6 +652,7 @@ const SUIT_GROUP: Record<string, (typeof SUIT_GROUPS)[number]> = {
   contactor: "Coils and relays",
   timer: "Coils and relays",
   mcb: "Protection and switching",
+  assembly: "Protection and switching",
   isolator: "Protection and switching",
   fuse: "Protection and switching",
   panelSwitch: "Protection and switching",
@@ -711,7 +717,7 @@ export function elementDevice(project: Project, el: Element): ProjectDevice | un
 
 /** The device of what a GA item places: its part, its strip, or its plant item. A door handle has none. */
 export function gaItemDevice(project: Project, it: GaItem): ProjectDevice | undefined {
-  if (it.kind === "earthbar") return deviceById(project, it.device);
+  if (it.kind === "earthbar" || it.kind === "assembly") return deviceById(project, it.device);
   if (it.kind !== "device" || it.part) return undefined;
   if (it.module) return deviceById(project, project.plant.find((x) => x.id === it.module)?.device);
   const strip = itemStrip(project, it);
@@ -1752,6 +1758,8 @@ export function overRail(page: Page, it: Pick<GaItem, "x" | "y" | "w" | "h">): G
 /** Where a placed part is, by itself (v0.9 E3): on a door; set by hand; on a rail where it's over one; else screwed down. */
 export function placedAs(project: Project, page: Page, it: GaItem): Mounting {
   if (isWallView(page.ga?.view) && throughPage(project, page, it)) return "side";
+  // On a pan assembly's way or in its slot (v0.9 E153): on its rail.
+  if (seatOf(project, page, it)) return "din";
   if (doorDevicePart(project, it) || (page.ga && isDoorView(page.ga.view))) return "door";
   // Set by hand only where its device ticks both a rail and the backplate: else it's left where it's placed.
   const ticks = gaItemDevice(project, it)?.mounting ?? [];
@@ -1977,6 +1985,10 @@ export const isDoorMeter = (project: Project, page: Page, it: GaItem): boolean =
  * typed), and for what's sized another way, a door device (`doorDeviceSize`) or a terminal strip (its blocks).
  */
 export function partDeviceSize(project: Project, it: GaItem): { w: number; h: number; d: number } | null {
+  if (it.kind === "assembly") {
+    const dev = gaItemDevice(project, it);
+    return dev ? { w: dev.w, h: dev.h, d: dev.d } : panSize(PAN_START);
+  }
   if (it.kind !== "device" || it.part || doorDevicePart(project, it) || itemStrip(project, it)) return null;
   const dev = gaItemDevice(project, it);
   if (!dev) return null;
@@ -2035,6 +2047,16 @@ export function doorDeviceSize(project: Project, it: Pick<GaItem, "kind" | "refs
  */
 export function syncDoorDevices(project: Project): boolean {
   let changed = syncButtonLamps(project);
+  // What's on a pan assembly stays on its seat (v0.9 E153), to the hundredth, as its assembly or its device is changed.
+  for (const { it, seat } of panSeats(project)) {
+    const [x, y] = [Math.round(seat.at.x * 100) / 100, Math.round(seat.at.y * 100) / 100];
+    const up = !seat.slot;
+    if (it.x === x && it.y === y && it.w === seat.at.w && it.h === seat.at.h && !!it.upright === up) continue;
+    Object.assign(it, { x, y, w: seat.at.w, h: seat.at.h });
+    if (up) it.upright = true;
+    else delete it.upright;
+    changed = true;
+  }
   for (const pg of project.pages) {
     for (const it of pg.gaItems ?? []) {
       const dp = doorDevicePart(project, it);
@@ -2042,7 +2064,8 @@ export function syncDoorDevices(project: Project): boolean {
       const ds = dp ? null : partDeviceSize(project, it);
       if (ds && (it.w !== ds.w || it.h !== ds.h)) {
         it.x = Math.round((it.x + it.w / 2 - ds.w / 2) * 100) / 100;
-        it.y = Math.round((it.y + it.h / 2 - ds.h / 2) * 100) / 100;
+        // A pan assembly keeps its top edge (v0.9 E153): its ways are measured from it, so what's on them stays on them.
+        if (it.kind !== "assembly") it.y = Math.round((it.y + it.h / 2 - ds.h / 2) * 100) / 100;
         it.w = ds.w;
         it.h = ds.h;
         changed = true;
@@ -2182,7 +2205,7 @@ export function doorHoleCentre(it: Pick<GaItem, "x" | "y" | "w" | "h" | "legend"
  */
 export function wholeMm(project: Project, page: Page, it: GaItem): void {
   if (it.dim || it.kind === "dim" || it.kind === "detail" || it.kind === "frame") return;
-  if (it.kind === "device" && (railUnder(page, it) || uprightRailUnder(page, it))) return;
+  if (it.kind === "device" && (railUnder(page, it) || uprightRailUnder(page, it) || seatOf(project, page, it))) return;
   if (it.kind === "device" && doorDevicePart(project, it)) {
     const [cx, cy] = doorHoleCentre(it);
     it.x = Math.round(cx) - it.w / 2;
@@ -2522,7 +2545,7 @@ export function onTrunking(page: Page, items: GaItem[] = page.gaItems ?? []): { 
   if (!runs.length) return [];
   const out: { item: GaItem; run: GaItem }[] = [];
   for (const it of items) {
-    if (it.kind !== "device" && it.kind !== "earthbar") continue;
+    if (it.kind !== "device" && it.kind !== "earthbar" && it.kind !== "assembly") continue;
     for (const run of runs) if (overlaps(it, run)) out.push({ item: it, run });
   }
   return out;
@@ -2531,6 +2554,7 @@ export function onTrunking(page: Page, items: GaItem[] = page.gaItems ?? []): { 
 /** A device's or earth bar's name on a layout, for a message: its part's tag, else what it is. */
 export function gaItemName(project: Project, it: GaItem): string {
   if (it.kind === "earthbar") return "An earth bar";
+  if (it.kind === "assembly") return panName(it);
   if (it.module) {
     const m = project.plant.find((x) => x.id === it.module);
     if (m?.tag) return m.tag;
@@ -2569,7 +2593,10 @@ export function railSlots(it: { w: number; h: number; upright?: true; kind?: str
  * The items to move with a rail (v0.8 E253): the ones given, and every device and strip on any rail among them, as
  * its fill reads them on it. Alt and a drag moves a rail alone.
  */
-export function withRailKit(page: Page, ids: string[]): string[] {
+export function withRailKit(page: Page, ids0: string[], project?: Project): string[] {
+  // A pan assembly goes with what's on its ways and in its slot (v0.9 E153).
+  const pans = project ? (page.gaItems ?? []).filter((i) => i.kind === "assembly" && ids0.includes(i.id)) : [];
+  const ids = pans.length ? [...new Set([...ids0, ...pans.flatMap((a) => onPan(project!, page, a).map((i) => i.id))])] : ids0;
   const rails = new Set((page.gaItems ?? []).filter((i) => i.kind === "rail" && ids.includes(i.id)).map((i) => i.id));
   if (!rails.size) return ids;
   const out = new Set(ids);
