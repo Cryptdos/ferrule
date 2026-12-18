@@ -157,7 +157,7 @@
         <thead><tr><th>Strip</th><th>Markers, as fitted</th><th>Count</th></tr></thead>
         <tbody>
           {#each stripMarks as s (s.strip)}
-            {#if s.carriers}<tr><td>{s.strip}</td><td>{s.strip}, its own, on its marker carrier{s.carriers === 1 ? "" : "s"}</td><td>{s.carriers}</td></tr>{/if}
+            {#if s.carriers}<tr><td>{s.strip}</td><td>{s.strip}, its own, on {s.on}</td><td>{s.carriers}</td></tr>{/if}
             <tr><td>{s.strip}</td><td>{s.markers.map((m) => m.text).join(", ")}</td><td>{s.markers.length}</td></tr>
           {/each}
         </tbody>

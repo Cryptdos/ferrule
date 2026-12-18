@@ -22,8 +22,16 @@ export interface StripSetup {
   plateDevice?: string;
 }
 
-/** With no device: a clamp's and a carrier's width, and an end plate's (ruled as drafted, 11 Dec 2026). */
+/** With no device: a clamp's and a carrier's width, and an end plate's, to start (ruled as drafted, 11 Dec 2026). */
 export const STRIP_PART_W = { clamp: 8, carrier: 8, plate: 1.5 } as const;
+/** Each as the panel's rules of thumb have it (v0.9 E206): what the strip's laid out to, so what's to be bought. */
+export function stripPartW(project: Pick<Project, "layoutRules">): { clamp: number; carrier: number; plate: number } {
+  const r = project.layoutRules ?? {};
+  return { clamp: r.clampW ?? STRIP_PART_W.clamp, carrier: r.carrierW ?? STRIP_PART_W.carrier, plate: r.plateW ?? STRIP_PART_W.plate };
+}
+
+/** Whether a piece shows the strip's own marker, its tag: a marker carrier, or an end clamp that holds it (v0.9 E179). */
+export const holdsTag = (p: Pick<StripPiece, "kind" | "device">): boolean => p.kind === "carrier" || (p.kind === "clamp" && p.device?.holdsMarker === true);
 
 /** What a terminal device suits, by what the terminal is drawn as. */
 export function terminalSuits(el: Pick<Element, "params">): "terminal" | "fuseTerminal" | "disconnectTerminal" | "earthTerminal" {
@@ -105,10 +113,11 @@ const byId = (project: Project, id: string | undefined) => (id ? project.devices
  */
 export function stripPieces(project: Project, strip: string, size: (el: Element) => { w: number; h: number }, terms?: Element[]): StripPiece[] {
   const setup = project.strips?.[strip] ?? {};
+  const widths = stripPartW(project);
   const out: StripPiece[] = [];
   const part = (kind: "clamp" | "carrier" | "plate", device: string | undefined) => {
     const d = byId(project, device);
-    out.push({ kind, terminals: [], ...(d ? { device: d } : {}), levels: 1, spare: 0, w: d?.w ?? STRIP_PART_W[kind], h: d?.h ?? 0 });
+    out.push({ kind, terminals: [], ...(d ? { device: d } : {}), levels: 1, spare: 0, w: d?.w ?? widths[kind], h: d?.h ?? 0 });
   };
   const at = (side: "left" | "right", v: StripSetup["clamps"]) => v === side || v === "both";
   if (at("left", setup.clamps)) part("clamp", setup.clampDevice);
@@ -147,6 +156,25 @@ export function stripDeviceCounts(pieces: StripPiece[]): Map<string, { device: P
   return m;
 }
 
+/** A terminal by its kind as a sentence has it, a level by its kind, and its *Type* in Draft. */
+const KIND_IS: Record<string, string> = { terminal: "an ordinary terminal", fuseTerminal: "a fused terminal", disconnectTerminal: "a disconnect terminal", earthTerminal: "an earth terminal" };
+const LEVEL_IS: Record<string, string> = { terminal: "a feed-through", fuseTerminal: "fused", disconnectTerminal: "a disconnect", earthTerminal: "an earth" };
+const DRAFT_TYPE: Record<string, string> = { terminal: "Terminal", fuseTerminal: "Fused terminal", disconnectTerminal: "Disconnect (knife) terminal", earthTerminal: "Earth terminal" };
+/** Why, and what would make it suit (v0.9 E178). */
+const mismatch = (who: string, is: string, wants: string, what: string) => `${who} is ${KIND_IS[is]} and ${what}: set ${who} to ${DRAFT_TYPE[wants]} in Draft, or use another device`;
+
+/**
+ * Why a terminal device can't be given to these terminals, and what to do about it (v0.9 E178), or "" where it can: one
+ * of one kind suits terminals of that kind; one of levels of different kinds (v0.9 E103), each terminal on a level of
+ * its own kind.
+ */
+export function terminalDeviceProblem(project: Project, dev: ProjectDevice, ids: ReadonlySet<string>, tag: (el: Element) => string): string {
+  if (dev.below) return levelProblem(project, dev, ids, tag);
+  if (!dev.kind) return "";
+  const el = project.pages.flatMap((pg) => (pg.ga ? [] : pg.elements)).find((e) => ids.has(e.id) && terminalSuits(e) !== dev.kind);
+  return el ? mismatch(tag(el), terminalSuits(el), dev.kind, `this device is for ${KIND_IS[dev.kind] ?? "something else"}`) : "";
+}
+
 /**
  * Why a device of levels of different kinds (v0.9 E103) can't be given to these terminals, or "" where it can: each
  * would be on a level of its own kind, as the strip would then be built.
@@ -161,7 +189,7 @@ export function levelProblem(project: Project, dev: ProjectDevice, ids: Readonly
       if (p.device?.id !== dev.id) continue;
       const n = p.terminals.findIndex((e, k) => terminalSuits(e) !== kinds[k]);
       const e = p.terminals[n];
-      if (e && ids.has(e.id)) return `${tag(e)} is a ${TERMINAL_NAMES[terminalSuits(e)]!.toLowerCase()}, and it would be on ${dev.name}'s ${levelName(p.levels, n).toLowerCase()} level, which is ${TERMINAL_KIND_SHORT[kinds[n]!]!.toLowerCase()}`;
+      if (e && ids.has(e.id)) return mismatch(tag(e), terminalSuits(e), kinds[n]!, `this device's ${levelName(p.levels, n).toLowerCase()} level is ${LEVEL_IS[kinds[n]!]}`);
     }
   }
   return "";
@@ -256,7 +284,11 @@ export interface StripBomLine {
   n: number;
   /** A terminal with no device: counted a terminal each, as the bill of materials always has. */
   terminals: boolean;
+  /** An end clamp, an end plate or a marker carrier with no device: the width it was laid out to, mm (v0.9 E206). */
+  w?: number;
 }
+/** What has no device as a list says it: an end, a plate or a carrier with its width, so what's bought is what was laid out: *End clamp, 8 mm*. */
+export const bomWhat = (l: Pick<StripBomLine, "what" | "w">): string => (l.w === undefined ? l.what : `${l.what}, ${Math.round(l.w * 10) / 10} mm`);
 
 /** What a strip is made of, counted (v0.8 E316): each device once a block, plate, clamp or carrier; each terminal with none. */
 export function stripBom(pieces: StripPiece[]): StripBomLine[] {
@@ -265,7 +297,7 @@ export function stripBom(pieces: StripPiece[]): StripBomLine[] {
     const what = pieceWhat(p);
     const key = p.device ? `dev:${p.device.id}` : `gen:${what}`;
     const n = p.device ? 1 : p.kind === "block" ? p.terminals.length : 1;
-    const line = m.get(key) ?? { ...(p.device ? { device: p.device } : {}), what, n: 0, terminals: !p.device && p.kind === "block" };
+    const line = m.get(key) ?? { ...(p.device ? { device: p.device } : {}), what, n: 0, terminals: !p.device && p.kind === "block", ...(!p.device && p.kind !== "block" ? { w: p.w } : {}) };
     line.n += n;
     m.set(key, line);
   }

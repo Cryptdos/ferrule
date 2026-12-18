@@ -94,7 +94,7 @@ exports[`KS-01 sheet 6 and the whole project: Check its findings, as the benchma
   "info: Backplate C2: rail 7: 0 of 15 mm used (0%), 0 devices",
   "info: Backplate C2: rail 8: 0 of 8 mm used (0%), 0 devices",
   "info: Backplate C2: rail 1: 49.5 of 130 mm used (38%), 2 devices",
-  "info: Backplate C2: rail 4: 77.4 of 100 mm used (77%), 1 device",
+  "info: Backplate C2: rail 4: 74.4 of 100 mm used (74%), 1 device",
   "info: Backplate C2: rail 2: 94 of 96 mm used (98%), 3 devices",
   "info: Backplate C2: rail 2: 2% spare, less than 20%",
   "info: Wall C1|C2: left face: rail 1: 0 of 200 mm used (0%), 0 devices",

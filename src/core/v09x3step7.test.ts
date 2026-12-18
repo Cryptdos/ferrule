@@ -17,7 +17,7 @@ describe("v0.9 E73: a terminal strip built up piece by piece, numbered as it goe
   test("its pick list: each device with its connection, the jumpers, the number markers by tag", () => {
     expect(x5.strip!.pick).toEqual([
       { n: 2, what: "End clamp" },
-      { n: 1, what: "Marker carrier" },
+      { n: 1, what: "Marker carrier, 8 mm" },
       { n: 5, what: "Feed-through 2.5 mm², push-in" },
       { n: 3, what: "End plate" },
       { n: 2, what: "Double-level 2.5 mm²" },

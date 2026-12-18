@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { suitsKind } from "../../core/devices";
   /**
    * A terminal strip's window (v0.8 E316): the strip as it's built, left to right, and listed. Draft owns which
    * terminals it has, their numbers and their order; this says what each is made of (its device) and what sits round
@@ -10,7 +9,7 @@
    * E75) with those Ferrule offers; its ends and markers, all set up there (v0.9 E143), and its bill.
    */
   import { SUITS, bareTerminalSize } from "../../core/ga";
-  import { STRIP_PART_W, TERMINAL_KIND_SHORT, levelKinds, levelName, levelProblem, levelsOf, stripBom, stripExtent, stripNames, stripPieceRows, stripPieces, terminalSuits, type StripRow, type StripSetup } from "../../core/strips";
+  import { TERMINAL_KIND_SHORT, bomWhat, levelKinds, levelName, levelsOf, stripBom, stripPartW, terminalDeviceProblem, stripExtent, stripNames, stripPieceRows, stripPieces, terminalSuits, type StripRow, type StripSetup } from "../../core/strips";
   import { TERMINAL_KINDS, connectionText, type ProjectDevice } from "../../core/devices";
   import { addJumper, removeJumper, setDevices, setJumperDevice, setStripSetup } from "../../core/ops";
   import { jumperLevel, jumperName, jumperProblem, jumperTags, stripJumpers, suggestJumpers } from "../../core/jumpers";
@@ -59,12 +58,10 @@
    * The devices the picked terminals can take: one that suits what they all are, or, where they're of more than one
    * kind, one of levels that puts each on a level of its own kind (v0.9 E103).
    */
-  const fits = (d: ProjectDevice) => {
-    if (!pickedIds.length) return false;
-    const els = pickedIds.map((id) => elById.get(id)).filter((e): e is Element => !!e);
-    return els.every((e) => suitsKind(d, terminalSuits(e))) && !levelProblem(editor.project, d, new Set(pickedIds), tagOf);
-  };
-  const suiting = $derived(terminalDevices.filter(fits));
+  const suiting = $derived(terminalDevices.filter((d) => !!pickedIds.length && !whyNot.get(d.id)));
+  /** Why each device doesn't suit the terminals picked, and what would make it (v0.9 E178); none with none picked. */
+  const whyNot = $derived(new Map(terminalDevices.map((d) => [d.id, pickedIds.length ? terminalDeviceProblem(editor.project, d, new Set(pickedIds), tagOf) : ""] as const)));
+  const widths = $derived(stripPartW(editor.project));
 
   /** A click picks a row; Shift or Ctrl adds it to the rows picked, or takes it away (the key table's *select-add*). */
   function pick(r: StripRow, e: MouseEvent) {
@@ -143,9 +140,16 @@
     if (r.kind === "plate") return set({ plates: null });
   }
   const bom = $derived(stripBom(pieces));
+
+  /** To a terminal on its sheet (v0.9 E180), picked and framed, this window out of its way. */
+  let win: ReturnType<typeof Modal> | undefined = $state();
+  function goToTerminal(id: string) {
+    editor.goTo(id);
+    win?.fold();
+  }
 </script>
 
-<Modal title={`Terminal strip ${name}`} store="strip" width={1240} {onclose}>
+<Modal bind:this={win} title={`Terminal strip ${name}`} store="strip" width={1240} {onclose}>
   {#if !exists}
     <p class="hint">There's no terminal strip {name} now: its terminals have gone from the sheets, or it's been renamed.</p>
   {:else}
@@ -183,13 +187,15 @@
           <button
             class="card"
             class:on={pickedRows.length > 0 && pickedRows.every((r) => r.device?.id === d.id)}
+            class:no={!!whyNot.get(d.id)}
+            aria-disabled={!!whyNot.get(d.id)}
             draggable="true"
             ondragstart={(e) => {
               dragging = d.id;
               e.dataTransfer?.setData("text/plain", d.id);
             }}
             ondragend={() => (dragging = null)}
-            title={can ? `Give the rows picked ${d.name}, or drag it onto a terminal` : `Drag it onto a terminal it suits (a ${kindLabel(d.kind).toLowerCase()})`}
+            title={whyNot.get(d.id) ? whyNot.get(d.id) : can ? `Give the rows picked ${d.name}, or drag it onto a terminal` : `Drag it onto a terminal it suits (a ${kindLabel(d.kind).toLowerCase()})`}
             onclick={() => can && giveDevice(d.id)}>
             <b>{d.name}</b>
             <span class="chips">
@@ -244,7 +250,11 @@
             {#each rows as r (r.from)}
               {@const bare = r.kind === "block" && !r.device}
               <tr class:on={picked.includes(r.from)} class:part={r.kind !== "block"} class:bare onclick={(e) => pick(r, e)}>
-                <td class="tag">{r.label}{#if r.spare}<span class="warn"> / spare</span>{/if}</td>
+                <td class="tag">
+                  {#if r.kind === "block"}
+                    <!-- Each terminal's number goes to it on its sheet (v0.9 E180): picked, and framed. -->
+                    {#each r.ids as id, n (id)}{n ? " / " : ""}<button class="link" title="Go to it on its sheet: this window folds to its bar" onclick={(e) => (e.stopPropagation(), goToTerminal(id))}>{elById.get(id) ? tagOf(elById.get(id)!) : "?"}</button>{/each}
+                  {:else}{r.label}{/if}{#if r.spare}<span class="warn"> / spare</span>{/if}</td>
                 <td>{r.device?.name ?? (r.kind === "block" ? `${r.what}, no device` : r.what)}</td>
                 <td class="does">{each(r, "panel")}</td>
                 <td class="does">{each(r, "field")}</td>
@@ -297,7 +307,7 @@
         <div class="tick">
           <label><input type="checkbox" checked={has(setup.clamps, "left")} onchange={(e) => set({ clamps: clampSide(e.currentTarget.checked, has(setup.clamps, "right")) })} /> End clamp, left</label>
           <label><input type="checkbox" checked={has(setup.clamps, "right")} onchange={(e) => set({ clamps: clampSide(has(setup.clamps, "left"), e.currentTarget.checked) })} /> End clamp, right</label>
-          {@render partDevice("clampDevice", "endClamp", !!setup.clamps, STRIP_PART_W.clamp)}
+          {@render partDevice("clampDevice", "endClamp", !!setup.clamps, widths.clamp)}
         </div>
         <div class="tick">
           <label
@@ -306,16 +316,16 @@
               <option value="left">left end</option><option value="right">right end</option><option value="both">both ends</option>
             </select></label
           >
-          {@render partDevice("carrierDevice", "markerCarrier", !!setup.carrier, STRIP_PART_W.carrier)}
+          {@render partDevice("carrierDevice", "markerCarrier", !!setup.carrier, widths.carrier)}
         </div>
         <div class="tick">
           <label><input type="checkbox" checked={!!setup.plates} onchange={(e) => set({ plates: e.currentTarget.checked })} /> End plate wherever the profile changes</label>
-          {@render partDevice("plateDevice", "endPlate", !!setup.plates, STRIP_PART_W.plate)}
+          {@render partDevice("plateDevice", "endPlate", !!setup.plates, widths.plate)}
         </div>
 
         <h4>On the bill of materials</h4>
         {#each bom as l, i (i)}
-          <div class="bom" class:warn={l.terminals}>{l.n} × {l.device ? `${l.device.name}${connectionText(l.device) ? `, ${connectionText(l.device).toLowerCase()}` : ""}` : l.terminals ? `${l.what}, no device` : l.what}</div>
+          <div class="bom" class:warn={l.terminals}>{l.n} × {l.device ? `${l.device.name}${connectionText(l.device) ? `, ${connectionText(l.device).toLowerCase()}` : ""}` : l.terminals ? `${l.what}, no device` : bomWhat(l)}</div>
         {/each}
         {#each jumpers as j (j.id)}
           <div class="bom">1 × {devices.find((d) => d.id === j.device)?.name ?? jumperName(j)}</div>
@@ -436,7 +446,7 @@
     color: var(--text);
   }
   .draw {
-    background: var(--raised);
+    background: var(--panel);
     border: 1px solid var(--line);
     border-radius: 4px;
     padding: 6px;
@@ -507,6 +517,14 @@
   .card.on {
     border-color: var(--accent);
     background: var(--picked);
+  }
+  /* One that doesn't suit the terminals picked (v0.9 E178): its tip says why, and what would make it. */
+  .card.no {
+    opacity: 0.5;
+  }
+  .tag .link {
+    padding: 0;
+    font: inherit;
   }
   .card:disabled {
     cursor: default;

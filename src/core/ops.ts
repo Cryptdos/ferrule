@@ -72,7 +72,7 @@ import { turnLinkEnd } from "./routing";
 import { contactMade, isMaster, isSlave, isSwitch, lampIn, locate, masterOf } from "./xref";
 import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
-import { levelKinds, levelProblem, stripNames, stripTerminals, terminalSuits, tidyBelow, type StripSetup } from "./strips";
+import { TERMINAL_KINDS, levelKinds, stripNames, terminalDeviceProblem, stripTerminals, terminalSuits, tidyBelow, type StripSetup } from "./strips";
 import { jumperProblem } from "./jumpers";
 import { DETAIL_ZOOMS, isAngle, TRUNKING_WIDTHS, duplicable, placeOnRail, railPlacement, railRow, railUnder, gaFrame, sheetToGa, allDetails, detailOf, detailSpace, doorCells, doorOwner, doorPanes, ENCL, paneName, paneRef, panelPlates, plateRect, wallName, gaSize, isWallView, freeHandlesOutOfLine, panelFront, panelWall, plateBehind, plateCell, plateNames, surfaceName, wallSize, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, isView, viewScales, GA_SCALES, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, fitEarthBar, doorDevicePart, handleSize, deviceById, syncButtonLamps, METER_FRONT, partDeviceSize, doorDeviceSize, withRailKit, DIN_RAIL_MM, runsUp, onTrunking, gaItemName, wholeMm, isDoorView, isSideView, sideSize } from "./ga";
 import { panelDataJson, type PanelSet, type PanelDataRow } from "./annotations";
@@ -3849,18 +3849,22 @@ export function setPanelSet(project: Project, which: PanelSet, rows: PanelDataRo
 
 /** Change a generic GA size for this project (null: back to the generic one). */
 /** The panel's rules of thumb (v0.9 E9): a figure set, or null for its usual one. */
-export function setLayoutRules(project: Project, patch: { trunkingRoom?: number | null; spareRail?: number | null; pilot?: number | null; fixInset?: number | null; fixSpacing?: number | null; markSpacing?: number | null; doorEdge?: number | null; doorThickness?: number | null }): void {
+export function setLayoutRules(project: Project, patch: { trunkingRoom?: number | null; spareRail?: number | null; pilot?: number | null; fixInset?: number | null; fixSpacing?: number | null; markSpacing?: number | null; doorEdge?: number | null; doorThickness?: number | null; clampW?: number | null; plateW?: number | null; carrierW?: number | null }): void {
   const r = { ...(project.layoutRules ?? {}) };
-  for (const k of ["trunkingRoom", "spareRail", "pilot", "fixInset", "fixSpacing", "markSpacing", "doorEdge", "doorThickness"] as const) {
+  const stripParts: string[] = ["clampW", "plateW", "carrierW"];
+  for (const k of ["trunkingRoom", "spareRail", "pilot", "fixInset", "fixSpacing", "markSpacing", "doorEdge", "doorThickness", "clampW", "plateW", "carrierW"] as const) {
     if (!(k in patch)) continue;
     const v = patch[k];
     if (v === null || v === undefined) delete r[k];
+    else if (stripParts.includes(k) && !(v > 0)) throw new OpError("A width is in mm, more than 0");
     else if (!(v >= 0) || (k === "spareRail" && v > 100) || ((k === "pilot" || k === "fixSpacing" || k === "doorThickness") && !(v > 0)))
       throw new OpError(k === "spareRail" ? "Spare rail is a percentage, 0 to 100" : k === "pilot" || k === "fixSpacing" || k === "doorThickness" ? "A pilot's size, the fixings' spacing and the door's thickness are in mm, more than 0" : "That figure is in mm, 0 or more");
     else r[k] = v;
   }
   if (Object.keys(r).length) project.layoutRules = r;
   else delete project.layoutRules;
+  // A strip with an end, a plate or a carrier that has no device is as long as they now make it (v0.9 E206).
+  if (stripParts.some((k) => k in patch)) for (const page of project.pages) for (const it of page.gaItems ?? []) if (itemStrip(project, it)) fitGaItem(project, it);
 }
 
 export function setGaSize(project: Project, key: string, size: { w?: number; h?: number } | null): void {
@@ -4068,6 +4072,12 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
     if (patch.ownPlate === true) dev.ownPlate = true;
     else delete dev.ownPlate;
   }
+  // An end clamp that holds the strip's marker (v0.9 E179): nothing else does.
+  if ("holdsMarker" in patch) {
+    if (patch.holdsMarker === true) dev.holdsMarker = true;
+    else delete dev.holdsMarker;
+  }
+  if (dev.kind !== "endClamp") delete dev.holdsMarker;
   // Its outputs (v0.8 E338, E339): a kind, the most each switches or its power output gives; or nothing.
   if ("doType" in patch) {
     if (isOutputType(patch.doType)) dev.doType = patch.doType;
@@ -4323,16 +4333,17 @@ export function setDevices(project: Project, keys: string[], deviceId: string | 
   const els = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
   const touched = new Set<string>();
   const took: TookTerminals[] = [];
+  const terminalIds = new Set(keys.filter((k) => k.startsWith("el:") && els.get(k.slice(3))?.symbol === "terminal").map((k) => k.slice(3)));
   // Every one checked first: a device that doesn't suit one changes none.
   for (const key of keys) {
     const suits = deviceKeySuits(project, key);
     if (!suits) throw new OpError(`Nothing needs a device as "${key}"`);
     // One rule with the lists (v0.9 E49): a device suiting *Anything* isn't given to a part with a kind of its own.
-    if (dev && !suits.some((k) => suitsKind(dev, k))) throw new OpError(`${dev.name} doesn't suit ${deviceKeyName(project, key)}`);
+    if (dev && !(TERMINAL_KINDS.includes(dev.kind) && terminalIds.has(key.slice(3))) && !suits.some((k) => suitsKind(dev, k))) throw new OpError(`${dev.name} doesn't suit ${deviceKeyName(project, key)}`);
   }
-  // One of levels of different kinds (v0.9 E103): each terminal on a level of its own kind.
-  if (dev?.below) {
-    const why = levelProblem(project, dev, new Set(keys.filter((k) => k.startsWith("el:")).map((k) => k.slice(3))), (e) => displayTag(e, project));
+  // A terminal device on terminals (v0.9 E178; E103, one of levels of different kinds): why not, and what to do.
+  if (dev && TERMINAL_KINDS.includes(dev.kind) && terminalIds.size) {
+    const why = terminalDeviceProblem(project, dev, terminalIds, (e) => displayTag(e, project));
     if (why) throw new OpError(why.charAt(0).toUpperCase() + why.slice(1));
   }
   for (const key of keys) {

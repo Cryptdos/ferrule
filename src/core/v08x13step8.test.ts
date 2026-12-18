@@ -44,7 +44,7 @@ describe("E316a: a terminal strip from terminal devices", () => {
     const pe = addProjectDevice(p, { name: "Earth 2.5", maker: "", part: "", kind: "earthTerminal", w: 5.1, h: 60, d: 40 });
     expect(deviceKeySuits(p, `el:${ts[0]!.id}`)).toEqual(["terminal"]);
     expect(deviceKeySuits(p, `el:${earth.id}`)).toEqual(["earthTerminal"]);
-    expect(() => setDevices(p, [`el:${earth.id}`], feed.id)).toThrow(/doesn't suit/);
+    expect(() => setDevices(p, [`el:${earth.id}`], feed.id)).toThrow(/this device is for an ordinary terminal/);
     setDevices(p, [`el:${earth.id}`], pe.id);
     expect(earth.device).toBe(pe.id);
     // A strip given a device: the terminals it suits take it; the earth keeps its own.

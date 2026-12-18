@@ -41,7 +41,7 @@ import { SURFACE_TITLES } from "./panel";
 import { legendPlateOf } from "./platemake";
 import { PUSH_RIVET, plateHoles, takesRivet } from "./plates";
 import type { Element, GaItem, Page, Project } from "./model";
-import { levelKinds, levelName, stripBom, stripRows, terminalSuits } from "./strips";
+import { bomWhat, holdsTag, levelKinds, levelName, stripBom, stripRows, terminalSuits } from "./strips";
 import { connectionText } from "./devices";
 import { jumperName, jumperTags, stripJumpers } from "./jumpers";
 import { displayTag } from "./tags";
@@ -225,6 +225,8 @@ export interface StripPic {
   /** A block's levels' kinds, upper first (v0.9 E103): each drawn on its band. */
   kinds: string[];
   tags: string[];
+  /** The strip's own marker on it: a carrier's, or an end clamp's that holds it (v0.9 E179). */
+  named?: true;
   /** Fitted on an earlier page (grey), on this one (solid), or still to come (outline). */
   at: "done" | "now" | "later";
 }
@@ -258,7 +260,7 @@ export function stripSteps(project: Project, it: GaItem, strip: string): StripSt
   type L = Omit<StripLine, "no"> & { piece: number };
   const lines: L[] = [];
   pieces.forEach((p, i) => {
-    if (p.kind === "clamp") lines.push({ piece: i, marker: "", what: `${p.device?.name ?? "End clamp"}: click it on, tight against the ${i === 0 ? "first piece" : "last piece"}` });
+    if (p.kind === "clamp") lines.push({ piece: i, marker: holdsTag(p) ? strip : "", what: `${p.device?.name ?? "End clamp"}: ${holdsTag(p) ? `its ${strip} marker in, ` : ""}click it on, tight against the ${i === 0 ? "first piece" : "last piece"}` });
     else if (p.kind === "carrier") lines.push({ piece: i, marker: strip, what: `${p.device?.name ?? "Marker carrier"}: its ${strip} marker in, click it on` });
     else if (p.kind === "plate") lines.push({ piece: i, marker: "", what: `${p.device?.name ?? "End plate"}: click it on` });
     else {
@@ -295,7 +297,7 @@ export function stripSteps(project: Project, it: GaItem, strip: string): StripSt
   cuts.push(lines.length);
   // The pick list: each device once, each thing with none by what it is; the jumpers; the markers, by tag.
   const bom = stripBom(pieces);
-  const pick: { n: number; what: string }[] = bom.map((l) => ({ n: l.n, what: l.device ? `${l.device.name}${conn(l.device)}` : l.terminals ? `${l.what}, no device picked` : l.what }));
+  const pick: { n: number; what: string }[] = bom.map((l) => ({ n: l.n, what: l.device ? `${l.device.name}${conn(l.device)}` : l.terminals ? `${l.what}, no device picked` : bomWhat(l) }));
   const jb = new Map<string, number>();
   for (const j of jumpers) {
     const d = j.device ? project.devices?.find((x) => x.id === j.device) : undefined;
@@ -319,7 +321,7 @@ export function stripSteps(project: Project, it: GaItem, strip: string): StripSt
       name: strip,
       ...(c === 0 ? { pick } : {}),
       lines: page.map((l, k) => ({ no: from + k + 1, marker: l.marker, what: l.what, ...(l.jumper ? { jumper: true as const } : {}) })),
-      pic: pieces.map((p, i) => ({ kind: pieceKind(p), w: p.w, levels: p.levels, kinds: p.kind === "block" ? Array.from({ length: p.levels }, (_, n) => (p.terminals[n] ? terminalSuits(p.terminals[n]!) : p.device ? (levelKinds(p.device)[n] ?? "terminal") : "terminal")) : [], tags: p.terminals.map(tag), at: at(i) })),
+      pic: pieces.map((p, i) => ({ kind: pieceKind(p), w: p.w, ...(holdsTag(p) ? { named: true as const } : {}), levels: p.levels, kinds: p.kind === "block" ? Array.from({ length: p.levels }, (_, n) => (p.terminals[n] ? terminalSuits(p.terminals[n]!) : p.device ? (levelKinds(p.device)[n] ?? "terminal") : "terminal")) : [], tags: p.terminals.map(tag), at: at(i) })),
       jumpers: jumpers.map((j) => {
         const a = pieceOf(j.terminals[0]!);
         const b = pieceOf(j.terminals[j.terminals.length - 1]!);

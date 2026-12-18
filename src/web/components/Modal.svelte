@@ -104,6 +104,12 @@
   function save() {
     keepPlace(KEY, { ...(pos ?? {}), min, ...(size ?? {}) });
   }
+  /** Folded to its bar (v0.9 E180), so what it's just gone to is seen on the sheet behind it; in a tile it covers nothing. */
+  export function fold(): void {
+    if (docked || min) return;
+    min = true;
+    save();
+  }
   let sizing: { edge: Edge; cx: number; cy: number; x: number; y: number; w: number; h: number } | null = null;
   /** A press on an edge or a corner (v0.9 E71): the window follows the pointer on that side, within the screen. */
   function sizeDown(e: PointerEvent, edge: Edge) {

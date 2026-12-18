@@ -1911,12 +1911,16 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     });
     setDevices(p, x7.map((e) => `el:${e.id}`), dbl.id);
     addJumper(p, [x7[0]!.id, x7[2]!.id]);
+    // v0.9 E179: its end clamps hold its marker themselves, so it has no carrier.
+    const holder = addProjectDevice(p, { name: "End clamp, marker on it", maker: "Maker B", part: "", d: 45, kind: "endClamp", w: 8, h: 50, holdsMarker: true });
+    setStripSetup(p, "X7", { clamps: "both", clampDevice: holder.id });
     note(6, 67, [
       "X7 (v0.9 E175, E177): two double-level blocks, a",
       "jumper across their upper levels. The dashed line",
       "goes over the lower level beside its first dot, which",
       "isn't on it, then steps down to its second, drawn",
       "lower. UPPER 2 has its 24 V through the jumper alone.",
+      "Its end clamps hold its marker (E179): no carrier.",
     ]);
     routePage(avoid, fieldsSheet2);
   }
@@ -2435,7 +2439,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     setDevices(p, x5.slice(0, 5).map((e) => `el:${e.id}`), feed);
     setDevices(p, x5.slice(5, 9).map((e) => `el:${e.id}`), dbl);
     setDevices(p, x5.slice(9).map((e) => `el:${e.id}`), pe);
-    setStripSetup(p, "X5", { clamps: "both", clampDevice: tdev("End clamp", "endClamp", 9.5, 45), carrier: "left", plates: true, plateDevice: tdev("End plate", "endPlate", 1.5, 60) });
+    setStripSetup(p, "X5", { clamps: "both", clampDevice: tdev("End clamp", "endClamp", 8, 45), carrier: "left", plates: true, plateDevice: tdev("End plate", "endPlate", 1.5, 60) });
     // v0.9 E75: a jumper over X5's first three feed-throughs, one conductor along their top; the rest offered.
     addJumper(p, x5.slice(0, 3).map((e) => e.id));
     addGaItem(p, doorPlate!.id, { kind: "rail", x: 120, y: 390, w: 100, h: 35 });

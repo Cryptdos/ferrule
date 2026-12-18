@@ -211,6 +211,7 @@ export function parseProject(input: unknown): Project {
       ...(pos(r.markSpacing) && (r.markSpacing as number) > 0 ? { markSpacing: r.markSpacing as number } : {}),
       ...(pos(r.doorEdge) ? { doorEdge: r.doorEdge as number } : {}),
       ...(pos(r.doorThickness) && (r.doorThickness as number) > 0 ? { doorThickness: r.doorThickness as number } : {}),
+      ...Object.fromEntries((["clampW", "plateW", "carrierW"] as const).flatMap((k) => (pos(r[k]) && (r[k] as number) > 0 ? [[k, r[k] as number]] : []))),
     };
     if (Object.keys(lr).length) project.layoutRules = lr;
   }
