@@ -89,7 +89,8 @@ describe("E375: a part's legend can read differently from its label", () => {
   });
   test("Properties has *Legend* under *Label* for a lamp, a push button and a selector", () => {
     const props = src("components/Props.svelte");
-    expect(props).toContain('{#if one.symbol === "lamp" || one.symbol === "pushbutton" || one.symbol === "selector"}');
+    // A lamp in a push button has none of its own (v0.9 E156).
+    expect(props).toContain('{#if (one.symbol === "lamp" && !master) || one.symbol === "pushbutton" || one.symbol === "selector"}');
     expect(props).toMatch(/\n\s+Legend\n/);
   });
 });

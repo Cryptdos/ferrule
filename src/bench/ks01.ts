@@ -57,6 +57,7 @@ import { setPanelSet, addWall, arrangeAsNet, ensurePanel, setPanelSize, splitPla
   updateDistribution,
   connect,
   linkContact,
+  tieLamp,
   pairLinkEnds,
   splitSegment,
   setConductorNumber,
@@ -1690,12 +1691,28 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   w([fl24, String(Math.round(terminalPoint(fanSel, "13")?.[0] ?? 116) - 4)], [fanSel, "13"]);
   w([fanSel, "14"], [fanCoil, "A1"]);
   w([fanCoil, "A2"], [fl0, String(Math.round(terminalPoint(fanCoil, "A2")![0]) - 4)]);
+  // v0.9 E156: START, an illuminated push button, beside FANS: pressed, it runs FANS ON; its lamp, on a rung of its own,
+  // is lit by FANS ON's contact, pressed or not. One device, one tag (S23-…), one part on the door.
+  const start = add("pushbutton", 98, 24, { label: "START" });
+  const startLamp = add("lamp", 134, 40, { label: "FANS RUNNING", params: { colour: "Gn" } });
+  const fansRun = add("contact", 134, 24, { params: { contact: "no" } });
+  linkContact(p, fansRun.id, fanCoil.id);
+  w([fl24, "94"], [start, "13"]);
+  w([start, "14"], [fanSel, "14"]);
+  w([fl24, "130"], [fansRun, "13"]);
+  w([fansRun, "14"], [startLamp, "+V"]);
+  w([startLamp, "-V"], [fl0, "130"]);
+  setDevices(p, [`el:${start.id}`], addProjectDevice(p, { name: "Push button 22 mm, illuminated green", maker: "Maker A", part: "PB-22GL", kind: "pushbutton", w: 22, h: 22, d: 60, illuminated: true, colour: "Gn", takes: { v: 24, kind: "ac" } }).id);
+  tieLamp(p, startLamp.id, start.id);
+  parts.start = start;
+  parts.startLamp = startLamp;
   note(6, 74, [
     "Three lamps and a selector for sheet 21's FILTERS",
     "plate (E4): their cut-outs and captions are the",
     "plate's to make; the selector's words engraved round",
     "it. Sheet 24 is the plate's detail, titled with its tag.",
   ]);
+  add("text", 82, 74, { params: { width: 60 }, label: ["START (E156) is an illuminated push button, its lamp on", "the rung at the right with START's tag, lit while FANS", "ON is in. On the door (sheet 12) it's one button, its", "head hatched as a lens, PB over Gn; lit in Simulate."].join("\n") });
   routePage(avoid, filterSheet);
   const onPlates = (el: Element, x: number, y: number, legend?: "below") => {
     const g = addGaItem(p, platesSheet.id, { kind: "device", x, y, w: 22, h: 22, refs: [el.id] });
@@ -2393,6 +2410,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       "on the rail (E88).",
     ].join("\n"),
   });
+  // v0.9 E156: START on the door, its legend above it; its lamp isn't a part of its own.
+  addGaItem(p, surface("door-front").id, { kind: "device", x: 489, y: 114, w: 22, h: 22, refs: [parts.start!.id] });
   arrangeAsNet(p);
   return {
     project: p,

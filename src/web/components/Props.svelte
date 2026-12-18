@@ -9,6 +9,7 @@
     deleteElements,
     deleteSegments,
     linkContact,
+    tieLamp,
     pairLinkEnds,
     setPlantViewTerminals,
     updateSection,
@@ -55,7 +56,7 @@
   } from "../../core/ops";
   import { channelItems, channelRuns, channelShown, channelsFree, controllerName, elsewhereByView, moduleTitle, otherSection, powerTerminals, sectionsDrawn } from "../../core/modules";
   import { readImage } from "../images";
-  import { address, contactMade, contactMarksIn, linkPlace, contactType, isMaster, isSlave, isTimed, masterOf, partnerOf, printedTerminal, slavesOf } from "../../core/xref";
+  import { address, contactMade, contactMarksIn, linkPlace, contactType, isMaster, isSlave, isTimed, lampIn, masterOf, partnerOf, printedTerminal, slavesOf } from "../../core/xref";
   import PositionsGrid from "./PositionsGrid.svelte";
   import { canFlip, canRotate, contactPole, isBar, positionCode, selectorNames, selectorPoles, selectorPositions, localGeometry, paramApplies, partName, parsePlantPins, requireSymbol, textDown, viewLayout, viewLeastWidth, viewSides, viewWidth, type ViewSide } from "../../core/symbols";
   import ColourSelect from "./ColourSelect.svelte";
@@ -63,6 +64,7 @@
   import { changeBar, changeWireColour, wireColourToAuto } from "../colourask";
   import { displayTag, mainContactsCoilLabel, tagPrefix } from "../../core/tags";
   import { EARTH_DIST, WIRE_SIZES, voltageBand, type ParamValue } from "../../core/model";
+  import { isLitButton } from "../../core/ga";
   import { supplyOf, wireSize } from "../../core/conductors";
   import { describeExpectation, formLabel, isInputForm, pointRef } from "../../core/points";
   import { terminalLabel } from "../../core/terminals";
@@ -86,6 +88,8 @@
   };
   const secs = $derived(page.sections.filter((s) => editor.selection.includes(s.id)));
   /** Parts whose terminals aren't drawn (v0.8 E151): Properties names them instead. */
+  /** A push button a lamp can go in (v0.9 E156): its device is Illuminated, or it has none yet. */
+  const isLitOrNone = (b: import("../../core/model").Element) => !b.device || editor.project.devices?.find((d) => d.id === b.device)?.illuminated === true;
   const TERMS_NAMED = new Set(["contact", "coil", "lamp", "pushbutton", "selector", "isolator", "fuse", "transformer", "motor", "socket", "plug-socket"]);
   const one = $derived(sel.length === 1 ? sel[0]! : null);
   const def = $derived(one ? requireSymbol(one.symbol) : null);
@@ -207,6 +211,27 @@
           </label>
         {/if}
       {/if}
+    {/if}
+    {#if one.symbol === "lamp"}
+      <!-- A lamp in a push button (v0.9 E156): one part with it, its tag and its device the button's. -->
+      {@const lid = one.id}
+      {@const lits = editor.project.pages.flatMap((pg) => pg.elements.filter((b) => b.symbol === "pushbutton" && (b.id === master?.el.id || (!lampIn(editor.project, b) && isLitOrNone(b)))).map((b) => ({ b, pg })))}
+      {#if lits.length}
+        <label title="It's the lamp in an illuminated push button: one part, with the button's tag and device, its terminals X1 and X2">
+          Lit push button
+          <select value={master?.el.id ?? ""} onchange={(e) => { const v = e.currentTarget.value || null; editor.apply((p) => tieLamp(p, lid, v)); }}>
+            <option value="">A lamp of its own</option>
+            {#each lits as x (x.b.id)}<option value={x.b.id}>{displayTag(x.b, editor.project)}  (sheet {x.pg.number}, col {columnOf(x.b.pos[0])}){x.b.label ? ` ${resolveFields(x.b.label, editor.project)}` : ""}</option>{/each}
+          </select>
+        </label>
+      {/if}
+      {#if master}<button class="link-btn" onclick={() => editor.goTo(master.el.id)}>Go to its push button {displayTag(master.el, editor.project)} →</button>{/if}
+    {/if}
+    {#if one.symbol === "pushbutton" && isLitButton(editor.project, one)}
+      <!-- Its lamp, on a rung of its own (v0.9 E156). -->
+      {@const lamp = lampIn(editor.project, one)}
+      {#if lamp}<button class="link-btn" onclick={() => editor.goTo(lamp.el.id)}>Go to its lamp at {address(lamp.page, lamp.el.pos)} →</button>
+      {:else}<p class="hint">Illuminated, its lamp not drawn yet: place an Indicator lamp on the rung that lights it, and pick this button as its <em>Lit push button</em>.</p>{/if}
     {/if}
     {#if def.kind(one) && !master}
       <label>
@@ -393,7 +418,7 @@
           onchange={(v) => patch({ label: v })}
         />
       </label>
-      {#if one.symbol === "lamp" || one.symbol === "pushbutton" || one.symbol === "selector"}
+      {#if (one.symbol === "lamp" && !master) || one.symbol === "pushbutton" || one.symbol === "selector"}
         <!-- Its legend on the door (v0.8 E375): empty, it reads the label; typed, the door, a detail and the plates' export
              read this, and the schematic, schedules and cross-references keep the label. -->
         <label title="What its legend on the door reads. Empty: its label">

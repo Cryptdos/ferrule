@@ -177,8 +177,10 @@ const CHIP_LABEL: Partial<Record<Drive["field"], string>> = { aux: "Aux NO", aux
  * isn't set, then each setting it gives its part (E291) that's set, and an earth bar's thread. Never a figure twice.
  */
 export function deviceChips(d: Partial<ProjectDevice>, kind: string): DeviceChip[] {
-  const out: DeviceChip[] = kindColumns(kind, [d]).map((c) => {
-    const v = deviceCell(d, c, kind);
+  // An illuminated push button's figures are its lamp's (v0.9 E156).
+  const as = kind === "pushbutton" && d.illuminated ? "lamp" : kind;
+  const out: DeviceChip[] = kindColumns(as, [d]).map((c) => {
+    const v = deviceCell(d, c, as);
     return { key: c, label: DEVICE_COL_LABELS[c], text: v.unset ? "not set" : v.text || "–", unset: v.unset };
   });
   const rec = d as Record<string, unknown>;
@@ -190,6 +192,7 @@ export function deviceChips(d: Partial<ProjectDevice>, kind: string): DeviceChip
   }
   if (typeof rec.ways === "number" && !out.some((c) => c.key === "ways")) out.push({ key: "ways", label: kind === "connBlock" ? "Terminals" : "Ways", text: String(rec.ways), unset: false });
   if (typeof rec.thread === "string") out.push({ key: "thread", label: "Thread", text: rec.thread, unset: false });
+  if (kind === "pushbutton" && d.illuminated) out.push({ key: "illuminated", label: "Illuminated", text: "", unset: false });
   if (typeof rec.colour === "string" && (kind === "lamp" || kind === "pushbutton")) out.push({ key: "colour", label: "Colour", text: rec.colour, unset: false });
   if (typeof rec.cutout === "string" && (kind === "lamp" || kind === "pushbutton" || kind === "selector")) out.push({ key: "cutout", label: "Cut-out", text: rec.cutout, unset: false });
   return out;
@@ -208,6 +211,7 @@ export function kindSection(dev: { kind?: string; handle?: "rotary" | "lever"; s
   const kind = dev.kind ?? "";
   const ELECTRICAL = new Set(["aux", "auxNc", "testPin", "safety", "rating", "poles", "ways"]);
   const rows = kindDrives(kind).filter((d) => !ELECTRICAL.has(d.field)).map((d) => d.label);
+  if (kind === "pushbutton") rows.push("Illuminated");
   if (kind === "lamp" || kind === "pushbutton") rows.push("Colour");
   if (DOOR_KINDS.has(kind)) rows.push("Door cut-out", "Has its own legend plate", "Mounting");
   else rows.push("Cut-out", "Mounting", "Clear above, below");

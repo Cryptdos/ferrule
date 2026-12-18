@@ -87,7 +87,8 @@ describe("E93, E98: a door isolator's device has two sizes, and its handle's col
     expect(parseProjectDevices([{ id: "d", name: "I", kind: "isolator", w: 1, h: 1, d: 0, colour: "Rd" }])[0]!.colour).toBeUndefined();
     expect(parseProjectDevices([{ id: "d", name: "B", kind: "pushbutton", w: 1, h: 1, d: 0, colour: "Rd", handleW: 5 }])[0]).toMatchObject({ colour: "Rd" });
     const dp = src("DeviceProps.svelte");
-    expect(dp.match(/>Colour\n/g)!.length).toBe(2);
+    // A lamp's, a push button's and an illuminated one's (v0.9 E156).
+    expect(dp.match(/>Colour\n/g)!.length).toBe(3);
     expect(dp).toContain('<option value="">Red on yellow</option>');
   });
 });

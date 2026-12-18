@@ -88,7 +88,7 @@
     }
   }
 
-  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "terminals" | "mounting" | "ownPlate" | "handle" | "angles" | "leverLength" | "style" | "handleW" | "handleH" | "handleColours" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "diWets" | "diReads" | "doMaxA" | "outMaxA" | DrivenField>>;
+  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "terminals" | "mounting" | "ownPlate" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "handleW" | "handleH" | "handleColours" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "diWets" | "diReads" | "doMaxA" | "outMaxA" | DrivenField>>;
   /** One change, where the device lives: the library's device in the library, the project's in the project. */
   function save(patch: Patch) {
     if (lib) {
@@ -125,7 +125,7 @@
     setTerms([...terms, { n: String(nums.length ? Math.max(...nums) + 1 : 1) }]);
   }
   const says = $derived.by(() => {
-    const s = deviceSays(dev?.kind ?? "");
+    const s = deviceSays(dev?.kind ?? "", dev?.illuminated === true);
     // A block with a fuse on a level under its upper one is rated too (v0.9 E103).
     return dev?.below?.includes("fuseTerminal") ? { ...s, rated: true } : s;
   });
@@ -500,12 +500,25 @@
             </div>
           {/if}
           {#if dev.kind === "pushbutton"}
+            <!-- A lamp in it (v0.9 E156): its voltage and its draw are under Electrical, as a lamp's are. -->
+            <label class="row check" title="It has a lamp in it, with terminals of its own (X1, X2): in Draft, a Lamp on the rung that lights it, its Lit push button this one. One part, with one tag">
+              <input type="checkbox" checked={dev.illuminated === true} onchange={(e) => save({ illuminated: e.currentTarget.checked || undefined })} /> Illuminated
+            </label>
+            {#if dev.illuminated}
+              <label class="row" title="Its lamp's colour, and its head's, shown on the door as PB over its code. Empty, its lamp's own, as drawn">Colour
+                <select value={dev.colour ?? ""} onchange={(e) => save({ colour: e.currentTarget.value || undefined })}>
+                  <option value="">Its lamp's own</option>
+                  {#each LAMP_COLOURS as c (c.code)}<option value={c.code}>{c.name[0]!.toUpperCase() + c.name.slice(1)}</option>{/each}
+                </select>
+              </label>
+            {:else}
             <!-- A push button's colour (v0.8 E141): shown on the door layout as PB over its code; not on the schematic. -->
             <label class="row" title="Its colour, shown on the door layout as PB over its code. The schematic doesn't show it">Colour
               <select value={dev.colour ?? "Bk"} onchange={(e) => save({ colour: e.currentTarget.value })}>
                 {#each BUTTON_COLOURS as c (c.code)}<option value={c.code}>{c.label}</option>{/each}
               </select>
             </label>
+            {/if}
           {/if}
           {#if dev.kind === "earthBar" || !dev.kind}
             <!-- An earth bar's thread (v0.8 E291); its ways are under Electrical. Taken onto the bar by hand. -->

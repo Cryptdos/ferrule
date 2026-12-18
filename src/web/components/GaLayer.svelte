@@ -18,7 +18,9 @@
     detailLabel,
     frameCaption,
     frameView,
+    buttonColourOf,
     isDoorMeter,
+    isLitButton,
     isDoorView,
     isSideView,
     isWallView,
@@ -64,6 +66,7 @@
   import { displayTag } from "../../core/tags";
   import { fitPlateText, plateRoom, legendPlateBox, plateColours, plateHoles, plateLineSizes, plateLinesLayout, plateTextBox, symbolBox, symbolPaths } from "../../core/plates";
   import { resolveFields } from "../../core/fields";
+  import { lampIn } from "../../core/xref";
   import { lampGlow } from "../lamps";
   import { deviceById, doorCutout, gaWords, lampColourOf, railNumber } from "../../core/ga";
   import GaLayer from "./GaLayer.svelte";
@@ -599,13 +602,22 @@
             {:else}
               <!-- PB over its device's colour, black with none (v0.8 E141); a second thin ring inside the first, its cap
                    (E231), so a button is told from a lamp even where the code won't fit. -->
-              {@const pc = deviceById(project, dp.el.device)?.colour ?? "Bk"}
+              <!-- An illuminated one (v0.9 E156) has its head hatched as a lamp's lens is, and lights when its lamp does,
+                   pressed or not. -->
+              {@const pc = buttonColourOf(project, dp.el)}
+              {@const lens = isLitButton(project, dp.el)}
+              {@const on = lens && !!lit?.has(lampIn(project, dp.el)?.el.id ?? "")}
               <circle class="button" {cx} {cy} r={r * 0.72} />
-              <circle class="button-in" {cx} {cy} r={r * 0.58} />
-              {@const c = codeIn(["PB", pc], r * 0.58)}
+              {#if on}
+                <circle class="glow" {cx} {cy} r={r * 1.9} style:fill={lampGlow(pc)} />
+                <circle class="lens lit" {cx} {cy} r={r * 0.72} style:fill={lampGlow(pc)} />
+              {/if}
+              <circle class="button-in" class:clear={on} {cx} {cy} r={r * 0.58} />
+              {#if lens && !on}<circle class="lens-hatch" class:off={!!lit} {cx} {cy} r={r * 0.58} />{/if}
+              {@const c = on ? null : codeIn(["PB", pc], r * 0.58)}
               {#if c}
                 {#each ["PB", pc] as t, i (i)}
-                  <text class="code halo" x={cx} y={cy + c.baselines[i]!} font-size={c.size} style:stroke-width={c.size * 0.2} text-anchor="middle">{t}</text>
+                  <text class="code halo" class:off={lens && !!lit} x={cx} y={cy + c.baselines[i]!} font-size={c.size} style:stroke-width={c.size * 0.2} text-anchor="middle">{t}</text>
                 {/each}
               {/if}
             {/if}
@@ -668,9 +680,10 @@
         {:else if c}
           <rect class="cutout" x={cx - u(c.w) / 2} y={cy - u(c.h) / 2} width={u(c.w)} height={u(c.h)} />
         {/if}
-        {#if bp?.kind === "lamp" && lit?.has(bp.el.id)}
+        {@const lamp = bp?.kind === "lamp" ? bp.el : bp?.kind === "pushbutton" ? lampIn(project, bp.el)?.el : undefined}
+        {#if lamp && lit?.has(lamp.id)}
           <!-- Lit in Simulate: the glow shows from inside too. -->
-          <circle class="glow" {cx} {cy} r={Math.min(w, top) * 0.45} style:fill={lampGlow(lampColourOf(project, bp.el))} />
+          <circle class="glow" {cx} {cy} r={Math.min(w, top) * 0.45} style:fill={lampGlow(lampColourOf(project, lamp))} />
         {/if}
         {#if screen}
           <!-- On the canvas (v0.9 E117) its tag, with its cut-out's size under it, inside its outline. -->
@@ -1008,6 +1021,9 @@
     fill: #fff;
     stroke: #000;
     stroke-width: 0.07;
+  }
+  .button-in.clear {
+    fill: none;
   }
   /* An emergency stop's mushroom head, wider than its hole (E231). */
   .head {

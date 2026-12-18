@@ -76,7 +76,31 @@ export function linkPlace(page: Page, el: Element): string {
   return address(page, el.pos) + collisionSuffix(Math.max(0, inColumn.findIndex((e) => e.id === el.id)));
 }
 
+/**
+ * An illuminated push button (v0.9 E156) is drawn as two parts with one device and one tag, as a relay's coil and its
+ * contacts are: the button, and its lamp on a rung of its own, wherever whatever lights it is. The lamp's button:
+ */
+export function buttonOf(project: Project, lamp: Element): Located | null {
+  if (lamp.symbol !== "lamp") return null;
+  for (const id of lamp.links) {
+    const b = locate(project, id);
+    if (b?.el.symbol === "pushbutton") return b;
+  }
+  return null;
+}
+/** And a push button's lamp, where it has one. */
+export function lampIn(project: Project, button: Element): Located | null {
+  if (button.symbol !== "pushbutton") return null;
+  for (const id of button.links) {
+    const l = locate(project, id);
+    if (l?.el.symbol === "lamp") return l;
+  }
+  return null;
+}
+
+/** What a part takes its tag from: a contact's coil or switch; an illuminated push button's lamp, its button (v0.9 E156). */
 export function masterOf(project: Project, el: Element): Located | null {
+  if (el.symbol === "lamp") return buttonOf(project, el);
   if (!isSlave(el)) return null;
   for (const id of el.links) {
     const m = locate(project, id);
@@ -165,11 +189,14 @@ export function contactMarkAt(project: Project, el: Element, terminal: string): 
  * lamp's as C (common), S (signal) or T (test input); undefined for anything named by its terminal as it is.
  */
 export function printedTerminal(project: Project, el: Element, terminal: string): string | undefined {
-  if (el.symbol === "lamp") return LAMP_TERMINALS[terminal];
+  if (el.symbol === "lamp") return buttonOf(project, el) ? BUTTON_LAMP_TERMINALS[terminal] : LAMP_TERMINALS[terminal];
   return contactMarkAt(project, el, terminal);
 }
 /** A lamp's terminals by what they are (v0.8 E151): kept as +V, -V and LT in the file, named C, S and T. */
 export const LAMP_TERMINALS: Record<string, string> = { "-V": "C", "+V": "S", LT: "T" };
+
+/** An illuminated push button's lamp's (v0.9 E156): X1 and X2, apart from its contacts' 13 and 14. */
+export const BUTTON_LAMP_TERMINALS: Record<string, string> = { "+V": "X1", "-V": "X2", LT: "T" };
 
 /**
  * Rows of a coil's contact table (v0.8 E154): each a pole, a kind and a place, `/2`, `NC`, `8-16`. In pole order; a
@@ -214,6 +241,9 @@ export function contactRows(project: Project, el: Element): { row: [string, stri
   const used = new Set(poles.map((x) => x.pole));
   for (let n = 1; n <= count; n++) if (!used.has(n)) poles.push({ pole: n, row: [`/${n}`, "", "SPARE"], id: "", order: order++ });
   poles.sort((a, b) => a.pole - b.pole || a.order - b.order);
+  // An illuminated push button's lamp (v0.9 E156), where it's drawn.
+  const lamp = lampIn(project, el);
+  if (lamp) main.push({ row: ["", "Lamp", address(lamp.page, lamp.el.pos, here)], id: lamp.el.id });
   return [...main, ...poles.map(({ row, id }) => ({ row, id }))];
 }
 

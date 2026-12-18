@@ -17,7 +17,7 @@ import { SURFACE_TITLES, sheetName } from "./panel";
 import type { Mounting, ProjectDevice } from "./devices";
 import { contactOperator, getSymbol, isTimerCoil, isProtective } from "./symbols";
 import { controllerName, modulesOf, viewsOf } from "./modules";
-import { isSlave, slavesOf } from "./xref";
+import { buttonOf, isSlave, lampIn, slavesOf } from "./xref";
 import { resolveFields } from "./fields";
 import { displayTag } from "./tags";
 import { CAP_HEIGHT, textWidth } from "./textwidth";
@@ -582,7 +582,9 @@ export function sizeKey(project: Project, el: Element): { key: string; poles: nu
       return { key: "connBlock", poles: el.params.strip === "single" ? Number(el.params.terminals) || 2 : Math.ceil((Number(el.params.terminals) || 2) / 2) };
     case "busbar":
       return { key: "block", poles: 1 };
+    // An illuminated push button's lamp is in its button (v0.9 E156): no part of its own.
     case "lamp":
+      return buttonOf(project, el) ? null : { key: "door", poles: 1 };
     case "pushbutton":
     case "selector":
       return { key: "door", poles: 1 };
@@ -867,7 +869,7 @@ export function gaCandidates(project: Project, tagOf: (el: Element) => string): 
         continue;
       }
       const size = deviceSize(project, el);
-      const code = el.symbol === "lamp" ? lampColourOf(project, el) : el.symbol === "pushbutton" && el.params.head !== "estop" ? (deviceById(project, el.device)?.colour ?? "Bk") : undefined;
+      const code = el.symbol === "lamp" ? lampColourOf(project, el) : el.symbol === "pushbutton" && el.params.head !== "estop" ? buttonColourOf(project, el) : undefined;
       out.push({ refs: [el.id], label: tagOf(el) || getSymbol(el.symbol)?.name || el.symbol, kind: partKind(project, el), ...(el.label?.trim() ? { text: el.label.trim() } : {}), ...(code ? { code } : {}), sheet: pg.number, ...doorAndPlate(project, el), ...size });
     }
     for (const el of pg.elements) {
@@ -1983,6 +1985,38 @@ export function partDeviceSize(project: Project, it: GaItem): { w: number; h: nu
   return turned ? { w: dev.h, h: dev.w, d: dev.d } : { w: dev.w, h: dev.h, d: dev.d };
 }
 
+/** Whether a push button lights up (v0.9 E156): its device says so, or with none yet it has a lamp drawn. */
+export const isLitButton = (project: Project, el: Element): boolean => {
+  if (el.symbol !== "pushbutton") return false;
+  const dev = deviceById(project, el.device);
+  return dev ? dev.illuminated === true : !!lampIn(project, el);
+};
+/** A push button's colour on the door: its device's, else black; an illuminated one's its lamp's (v0.9 E156). */
+export function buttonColourOf(project: Project, el: Element): string {
+  const own = deviceById(project, el.device)?.colour;
+  if (!isLitButton(project, el)) return own ?? "Bk";
+  return own ?? (String(lampIn(project, el)?.el.params.colour ?? "") || "Wh");
+}
+
+/**
+ * An illuminated push button's lamp has its button's device (v0.9 E156), kept up after every edit, so its colour, its
+ * voltage and its draw are read as any lamp's are; one let go from its button isn't left with a push button's.
+ */
+export function syncButtonLamps(project: Project): boolean {
+  let changed = false;
+  for (const pg of project.pages)
+    for (const el of pg.elements) {
+      if (el.symbol !== "lamp" || (!el.device && !el.links.length)) continue;
+      const b = buttonOf(project, el)?.el;
+      const want = b ? b.device : deviceById(project, el.device)?.kind === "pushbutton" ? undefined : el.device;
+      if (want === el.device) continue;
+      if (want) el.device = want;
+      else delete el.device;
+      changed = true;
+    }
+  return changed;
+}
+
 /** A door device's size (v0.8 E189): its device's, or the default for its kind; a handle's, `handleSize`. */
 export function doorDeviceSize(project: Project, it: Pick<GaItem, "kind" | "refs" | "part">): { w: number; h: number; from: "device" | "default" } | null {
   const dp = doorDevicePart(project, it);
@@ -2000,7 +2034,7 @@ export function doorDeviceSize(project: Project, it: Pick<GaItem, "kind" | "refs
  * handle's legend side dropped (its plate goes round it, E192). Run after every edit, as strips are kept up with.
  */
 export function syncDoorDevices(project: Project): boolean {
-  let changed = false;
+  let changed = syncButtonLamps(project);
   for (const pg of project.pages) {
     for (const it of pg.gaItems ?? []) {
       const dp = doorDevicePart(project, it);
