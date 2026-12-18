@@ -927,7 +927,7 @@
 
 - [x] **E147. The Supplies window's *Name* column.** *Built: PR 506.* *Fix. The Supplies window.* *Your remark:* the *Name* column is missing (`width: 5.5em`); it looks to want the equivalent of the tag column's class and style.
 
-- [ ] **E148. The network diagram's export border like the others.** *Fix. The network diagram's PDF.* *Your picture:* it uses the schematic's border (with its grid numbers); it takes the build pack's, as the other exports do.
+- [x] **E148. The network diagram's export border like the others.** *Built: PR 507.* *Fix. The network diagram's PDF.* *Your picture:* it uses the schematic's border (with its grid numbers); it takes the build pack's, as the other exports do.
 
 - [x] **E149. The interface's font chosen in Settings.** *Built: PR 506.* *Feature. Settings; the interface's styles.* *Your remark:* a monitor with poor font smoothing makes lots of text hard to read; trying another font helped. A *Font* list in Settings of a few faces chosen for readability on screen, the current one first; prints are unchanged.
 

@@ -114,7 +114,7 @@ describe("v0.9 E1 (step 1a): a panel's surfaces apart from its sheets", () => {
     expect(src("components/Browser.svelte")).toContain("onclick={() => editor.openPanel()}");
     expect(src("components/SheetTree.svelte")).toContain(">Layout sheet</button>");
     expect(src("components/NewGaSheetDialog.svelte")).toContain('title="New surface"');
-    expect(src("components/Sheet.svelte")).toContain("{#if !page.surface}<Frame />{/if}");
+    expect(src("components/Sheet.svelte")).toContain("{#if !page.surface && !bare}<Frame />{/if}");
     expect(src("components/PrintView.svelte")).toContain(": sheetsOf(project));");
   });
 });
