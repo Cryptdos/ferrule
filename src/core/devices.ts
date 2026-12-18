@@ -9,6 +9,7 @@ import type { DeviceComms } from "./addresses";
 import { isDigitalVoltage, sortDigital, DRIVEN_NAMED, POINT_FORMS, POINT_ROLES, PORT_KINDS, READ_NAMED, READ_SIGNALS, clone, isOutputType, signalFamily } from "./model";
 import { MODULE_TYPES as TYPES } from "./modules";
 import { SUITS, isAngle } from "./ga";
+import { TERMINAL_KINDS, TERMINAL_KIND_SHORT, levelKinds, tidyBelow } from "./strips";
 
 /**
  * A controller module's model as entered from its datasheet (controller.md
@@ -200,6 +201,8 @@ export interface DeviceEntry {
   cutout?: string;
   /** A terminal device's levels (v0.8 E316): 1, 2 or 3; one of two takes two terminals that follow each other. */
   levels?: number;
+  /** The kinds of its levels under its upper one (v0.9 E103), where they aren't the upper's: a fuse over a feed-through. */
+  below?: string[];
   /** A terminal device's conductor size, mm² (v0.8 E316). */
   conductor?: number;
   /** How a terminal device clamps its conductors (v0.9 E74): screw, spring clamp or push-in. Not drawn; on the pick list and the bill. */
@@ -385,6 +388,8 @@ export interface ProjectDevice {
   cutout?: string;
   /** A terminal device's levels (v0.8 E316): 1, 2 or 3; one of two takes two terminals that follow each other. */
   levels?: number;
+  /** The kinds of its levels under its upper one (v0.9 E103), where they aren't the upper's: a fuse over a feed-through. */
+  below?: string[];
   /** A terminal device's conductor size, mm² (v0.8 E316). */
   conductor?: number;
   /** How a terminal device clamps its conductors (v0.9 E74): screw, spring clamp or push-in. Not drawn; on the pick list and the bill. */
@@ -486,7 +491,7 @@ export function parseMounting(v: unknown): Mounting[] {
   return MOUNTINGS.filter((m) => given.includes(m));
 }
 
-function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "levels" | "conductor" | "connection" | "mounting" | "ownPlate" | "handle" | "angles" | "leverLength" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | "diWets" | "diReads" | DrivenField> {
+function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "mounting" | "ownPlate" | "handle" | "angles" | "leverLength" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | "diWets" | "diReads" | DrivenField> {
   const pos = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0;
   const t = o.takes as Record<string, unknown> | undefined;
   const g = o.gives as Record<string, unknown> | undefined;
@@ -518,6 +523,7 @@ function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "take
     ...(typeof o.colour === "string" && BUTTON_COLOURS.some((c) => c.code === o.colour) ? { colour: o.colour } : {}),
     ...(typeof o.cutout === "string" && CUTOUT_RE.test(o.cutout) ? { cutout: o.cutout.trim() } : {}),
     ...(o.levels === 2 || o.levels === 3 ? { levels: o.levels } : {}),
+    ...(tidyBelow(o as { kind?: string; levels?: number }, o.below) ? { below: tidyBelow(o as { kind?: string; levels?: number }, o.below)! } : {}),
     ...(pos(o.conductor) ? { conductor: o.conductor as number } : {}),
     ...(isConnection(o.connection) ? { connection: o.connection } : {}),
     ...drivenFields(o),
@@ -664,7 +670,7 @@ export const isConnection = (v: unknown): v is TerminalConnection => CONNECTIONS
 export const connectionText = (d: { connection?: string } | undefined): string => CONNECTIONS.find((c) => c.value === d?.connection)?.label ?? "";
 
 /** The four kinds a terminal is (v0.8 E316), as Draft draws it. */
-export const TERMINAL_KINDS = ["terminal", "fuseTerminal", "disconnectTerminal", "earthTerminal"];
+export { TERMINAL_KINDS };
 
 /** "24 V AC", "24 V DC", "24 V AC or DC"; with nothing picked, "24 V". */
 export const formatTakes = (t: Takes): string => {
@@ -722,6 +728,7 @@ const FIELD_LABEL: Record<string, string> = {
   ratedA: "Rated current (A)",
   cutout: "Door cut-out (mm)",
   levels: "Levels",
+  below: "Levels under its upper",
   conductor: "Conductor size (mm²)",
   connection: "Connection",
   prints: "Prints",
@@ -757,6 +764,7 @@ export function fieldText(k: string, d: object): string {
   if (k === "efficiency") return `${Math.round((v as number) * 100)}`;
   if (typeof v === "boolean") return v ? "Yes" : "No";
   if (k === "kind") return SUITS.find((x) => x.key === v)?.label ?? String(v);
+  if (k === "below") return (v as string[]).map((x) => TERMINAL_KIND_SHORT[x] ?? x).join(", ");
   if (k === "connection") return connectionText({ connection: v as string }) || String(v);
   if (k === "module") return `${(v as ModuleTemplate).type}, ${(v as ModuleTemplate).terminals.length} terminals`;
   // A plant device's terminals (v0.8 E267): how many, and each as it's read (*3 terminals: 1 L, 2 N, 3 PE*).
@@ -895,6 +903,8 @@ export function deviceCell(d: Partial<ProjectDevice>, col: DeviceCol, kind: stri
   if (col === "ratingVa") return { text: `${v} VA`, unset: false, sort: v as number };
   if (col === "ratedA") return { text: ampsRating(v as number), unset: false, sort: v as number };
   if (col === "efficiency") return { text: `${Math.round((v as number) * 100)}%`, unset: false, sort: v as number };
+  // A block of levels of different kinds says each (v0.9 E103): *2, fused over feed-through*.
+  if (col === "levels" && d.below) return { text: `${v}, ${levelKinds(d).map((k) => TERMINAL_KIND_SHORT[k] ?? k).join(" over ").toLowerCase()}`, unset: false, sort: v as number };
   if (col === "poles" || col === "ways" || col === "levels") return { text: String(v), unset: false, sort: v as number };
   if (col === "conductor") return { text: `${v} mm²`, unset: false, sort: v as number };
   if (col === "takes") return { text: fieldText("takes", d), unset: false, sort: (v as Takes).v ?? 0 };
@@ -913,4 +923,6 @@ export function sizeText(d: Partial<ProjectDevice>): string {
  * terminal, a module or network equipment is never offered a fan or a meter. Before E49 *Anything* suited every part.
  * One rule for every *Device* list: a plant's, a part's, a module's, a strip's, network equipment's, and the op.
  */
-export const suitsKind = (d: { kind?: string }, kind: string): boolean => (d.kind ? d.kind === kind : !kind);
+export const suitsKind = (d: { kind?: string; levels?: number; below?: string[] }, kind: string): boolean =>
+  // A terminal device of levels of different kinds suits each of them (v0.9 E103).
+  d.below && TERMINAL_KINDS.includes(kind) ? levelKinds(d).includes(kind) : d.kind ? d.kind === kind : !kind;

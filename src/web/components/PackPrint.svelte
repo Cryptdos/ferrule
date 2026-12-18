@@ -274,21 +274,23 @@
         {@const w = q.w * sp.k}
         <g class="sp {q.at}">
           <rect class="sp-body {q.kind}" {x} y={STRIP_PIC.y} width={w} height={STRIP_PIC.h} />
-          {#if q.kind === "earthTerminal" && q.at === "now"}<rect class="sp-stripe" x={x + w * 0.08} y={STRIP_PIC.y + 0.3} width={w * 0.18} height={STRIP_PIC.h - 0.6} />{/if}
-          {#if q.kind === "fuseTerminal"}
-            <!-- Its carrier, outlined, with its fuse on it (v0.9 E113): a small rectangle, its element a line through it. -->
-            {@const cy = STRIP_PIC.y + STRIP_PIC.h * 0.52}
-            {@const ch = STRIP_PIC.h * 0.3}
-            {@const fw = w * 0.34}
-            <rect class="sp-carrier" x={x + w * 0.1} y={cy} width={w * 0.8} height={ch} />
-            <rect class="sp-fuse" x={x + (w - fw) / 2} y={cy + ch * 0.2} width={fw} height={ch * 0.6} />
-            <line class="sp-fuse" x1={x + w / 2} y1={cy + ch * 0.06} x2={x + w / 2} y2={cy + ch * 0.94} />
-          {/if}
-          {#if q.kind === "disconnectTerminal"}<rect class="sp-knife" x={x + w * 0.1} y={STRIP_PIC.y + STRIP_PIC.h * 0.66} width={w * 0.8} height={STRIP_PIC.h * 0.08} />{/if}
-          {#each q.tags as t, n (n)}
+          {#each q.kinds as k, n (n)}
+            <!-- Each level's band (v0.9 E103): its kind's look, its marker at its top. -->
             {@const bh = STRIP_PIC.h / Math.max(1, q.levels)}
-            {#if n > 0}<line class="sp-level" x1={x} y1={STRIP_PIC.y + bh * n} x2={x + w} y2={STRIP_PIC.y + bh * n} />{/if}
-            {#if w > T * 0.9}<text class="sp-tag" x={x + w / 2 + T * 0.3} y={STRIP_PIC.y + bh * n + 1} transform="rotate(90 {x + w / 2 + T * 0.3} {STRIP_PIC.y + bh * n + 1})" font-size={Math.min(T, w * 0.8)}>{t}</text>{/if}
+            {@const by = STRIP_PIC.y + bh * n}
+            {#if n > 0}<line class="sp-level" x1={x} y1={by} x2={x + w} y2={by} />{/if}
+            {#if k === "earthTerminal" && q.at === "now"}<rect class="sp-stripe" x={x + w * 0.08} y={by + 0.3} width={w * 0.18} height={bh - 0.6} />{/if}
+            {#if k === "fuseTerminal"}
+              <!-- Its carrier, outlined, with its fuse on it (v0.9 E113): a small rectangle, its element a line through it. -->
+              {@const cy = by + bh * 0.52}
+              {@const ch = bh * 0.3}
+              {@const fw = w * 0.34}
+              <rect class="sp-carrier" x={x + w * 0.1} y={cy} width={w * 0.8} height={ch} />
+              <rect class="sp-fuse" x={x + (w - fw) / 2} y={cy + ch * 0.2} width={fw} height={ch * 0.6} />
+              <line class="sp-fuse" x1={x + w / 2} y1={cy + ch * 0.06} x2={x + w / 2} y2={cy + ch * 0.94} />
+            {/if}
+            {#if k === "disconnectTerminal"}<rect class="sp-knife" x={x + w * 0.1} y={by + bh * 0.66} width={w * 0.8} height={bh * 0.08} />{/if}
+            {#if q.tags[n] && w > T * 0.9}<text class="sp-tag" x={x + w / 2 + T * 0.3} y={by + 1} transform="rotate(90 {x + w / 2 + T * 0.3} {by + 1})" font-size={Math.min(T, w * 0.8)}>{q.tags[n]}</text>{/if}
           {/each}
           {#if q.kind === "carrier" && w > T * 0.9}<text class="sp-tag" x={x + w / 2 + T * 0.3} y={STRIP_PIC.y + 1} transform="rotate(90 {x + w / 2 + T * 0.3} {STRIP_PIC.y + 1})" font-size={Math.min(T, w * 0.8)}>{st.name}</text>{/if}
         </g>

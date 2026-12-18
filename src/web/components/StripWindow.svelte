@@ -10,7 +10,7 @@
    * E75) with those Ferrule offers; its ends and markers, all set up there (v0.9 E143), and its bill.
    */
   import { SUITS, bareTerminalSize } from "../../core/ga";
-  import { STRIP_PART_W, levelName, stripBom, stripExtent, stripNames, stripPieceRows, stripPieces, terminalSuits, type StripRow, type StripSetup } from "../../core/strips";
+  import { STRIP_PART_W, TERMINAL_KIND_SHORT, levelKinds, levelName, levelProblem, levelsOf, stripBom, stripExtent, stripNames, stripPieceRows, stripPieces, terminalSuits, type StripRow, type StripSetup } from "../../core/strips";
   import { TERMINAL_KINDS, connectionText, type ProjectDevice } from "../../core/devices";
   import { addJumper, removeJumper, setDevices, setJumperDevice, setStripSetup } from "../../core/ops";
   import { jumperLevel, jumperName, jumperProblem, stripJumpers, suggestJumpers } from "../../core/jumpers";
@@ -39,7 +39,8 @@
   const ofKind = (k: string) => devices.filter((d) => d.kind === k);
   const kindLabel = (k: string) => SUITS.find((x) => x.key === k)?.label ?? "Anything";
   /** A terminal device's kind, short, as its pill says it. */
-  const KIND_PILL: Record<string, string> = { terminal: "Feed-through", fuseTerminal: "Fused", disconnectTerminal: "Disconnect", earthTerminal: "Earth" };
+  const kindPills = (d: ProjectDevice) =>
+    d.below ? levelKinds(d).map((k, n) => `${levelName(levelsOf(d), n)}: ${TERMINAL_KIND_SHORT[k]!.toLowerCase()}`) : [TERMINAL_KIND_SHORT[d.kind] ?? kindLabel(d.kind), `${d.levels ?? 1} level${(d.levels ?? 1) === 1 ? "" : "s"}`];
   /** What each terminal does (v0.9 E101): its wires' ends each side, its potential, and where it's drawn. */
   const does = $derived(terminalsDo(editor.project));
   const doing = $derived(new Map(rows.map((r) => [r.from, r.ids.map((id) => does(id))] as const)));
@@ -54,13 +55,16 @@
   let picked: number[] = $state([]);
   const pickedRows = $derived(rows.filter((r) => picked.includes(r.from) && r.kind === "block"));
   const pickedIds = $derived(pickedRows.flatMap((r) => r.ids));
-  /** What the picked terminals are: one kind, or none where they differ. */
-  const pickedKind = $derived.by(() => {
-    const els = pickedIds.map((id) => editor.project.pages.flatMap((pg) => pg.elements).find((e) => e.id === id)).filter((e): e is Element => !!e);
-    const kinds = new Set(els.map((e) => terminalSuits(e)));
-    return kinds.size === 1 ? [...kinds][0]! : "";
-  });
-  const suiting = $derived(pickedKind ? devices.filter((d) => suitsKind(d, pickedKind)) : []);
+  /**
+   * The devices the picked terminals can take: one that suits what they all are, or, where they're of more than one
+   * kind, one of levels that puts each on a level of its own kind (v0.9 E103).
+   */
+  const fits = (d: ProjectDevice) => {
+    if (!pickedIds.length) return false;
+    const els = pickedIds.map((id) => elById.get(id)).filter((e): e is Element => !!e);
+    return els.every((e) => suitsKind(d, terminalSuits(e))) && !levelProblem(editor.project, d, new Set(pickedIds), tagOf);
+  };
+  const suiting = $derived(terminalDevices.filter(fits));
 
   /** A click picks a row; Shift or Ctrl adds it to the rows picked, or takes it away (the key table's *select-add*). */
   function pick(r: StripRow, e: MouseEvent) {
@@ -175,7 +179,7 @@
           <p class="hint">Drop one on a terminal, or on the rows picked</p>
         {/if}
         {#each terminalDevices as d (d.id)}
-          {@const fits = !!pickedKind && d.kind === pickedKind}
+          {@const can = suiting.includes(d)}
           <button
             class="card"
             class:on={pickedRows.length > 0 && pickedRows.every((r) => r.device?.id === d.id)}
@@ -185,12 +189,11 @@
               e.dataTransfer?.setData("text/plain", d.id);
             }}
             ondragend={() => (dragging = null)}
-            title={fits ? `Give the rows picked ${d.name}, or drag it onto a terminal` : `Drag it onto a terminal it suits (a ${kindLabel(d.kind).toLowerCase()})`}
-            onclick={() => fits && giveDevice(d.id)}>
+            title={can ? `Give the rows picked ${d.name}, or drag it onto a terminal` : `Drag it onto a terminal it suits (a ${kindLabel(d.kind).toLowerCase()})`}
+            onclick={() => can && giveDevice(d.id)}>
             <b>{d.name}</b>
             <span class="chips">
-              <span class="pill">{KIND_PILL[d.kind] ?? kindLabel(d.kind)}</span>
-              <span class="pill">{d.levels ?? 1} level{(d.levels ?? 1) === 1 ? "" : "s"}</span>
+              {#each kindPills(d) as t (t)}<span class="pill">{t}</span>{/each}
               {#if d.conductor}<span class="pill">{d.conductor} mm²</span>{/if}
               {#if d.ratedA}<span class="pill">{d.ratedA} A</span>{/if}
               {#if d.connection}<span class="pill">{connectionText(d)}</span>{:else}<span class="pill warn" title="How it clamps (screw, spring clamp or push-in) isn't set in Devices, so the pick list and the bill can't name the part. Check says so too.">connection not set</span>{/if}
@@ -204,8 +207,8 @@
           <h4 class="grow">Its terminals · a row each</h4>
           <span class="hint">{pickedRows.length ? `${pickedRows.length} picked` : "Pick rows (Shift or Ctrl for more)"}</span>
           <select
-            disabled={!pickedRows.length || !pickedKind}
-            title={pickedRows.length && !pickedKind ? "The rows picked are different kinds of terminal: pick terminals of one kind" : "Give the terminals picked a device that suits what they are"}
+            disabled={!pickedRows.length}
+            title={pickedRows.length && !suiting.length ? "No device here suits all the rows picked: pick terminals of one kind, or add a device of levels of their kinds" : "Give the terminals picked a device that suits what they are"}
             value="-"
             onchange={(e) => {
               const v = e.currentTarget.value;

@@ -96,8 +96,9 @@ export const FORMAT = "ferrule";
  * 94: v0.9.x4 step 6, a digital input's voltages as any voltage typed with AC or DC (`diWets`, `diReads`, a signal:
  *     v0.9 E133); a plant's, a module's or a point's set-up steps cleared to come back to (`todo`: v0.9 E132).
  * 95: v0.9.x4 step 7 (v0.9 E109), the mark-out spacing (`layoutRules.markSpacing`).
+ * 96: v0.9.x4 step 10 (v0.9 E103), the kinds of a terminal device's levels under its upper one (`below`).
  */
-export const FORMAT_VERSION = 95;
+export const FORMAT_VERSION = 96;
 
 export type ParamValue = string | number | boolean;
 

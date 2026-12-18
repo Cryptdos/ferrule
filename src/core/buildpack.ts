@@ -36,7 +36,7 @@ import {
 } from "./ga";
 import { PLATE_HOLE_MM, PUSH_RIVET, legendPlateBox, plateHoles, takesRivet } from "./plates";
 import type { Element, GaItem, Page, Project } from "./model";
-import { levelName, stripBom, stripRows, terminalSuits } from "./strips";
+import { levelKinds, levelName, stripBom, stripRows, terminalSuits } from "./strips";
 import { connectionText } from "./devices";
 import { jumperName, stripJumpers } from "./jumpers";
 import { displayTag } from "./tags";
@@ -195,6 +195,8 @@ export interface StripPic {
   kind: "clamp" | "carrier" | "plate" | "terminal" | "fuseTerminal" | "disconnectTerminal" | "earthTerminal";
   w: number;
   levels: number;
+  /** A block's levels' kinds, upper first (v0.9 E103): each drawn on its band. */
+  kinds: string[];
   tags: string[];
   /** Fitted on an earlier page (grey), on this one (solid), or still to come (outline). */
   at: "done" | "now" | "later";
@@ -291,7 +293,7 @@ export function stripSteps(project: Project, it: GaItem, strip: string): StripSt
       name: strip,
       ...(c === 0 ? { pick } : {}),
       lines: page.map((l, k) => ({ no: from + k + 1, marker: l.marker, what: l.what, ...(l.jumper ? { jumper: true as const } : {}) })),
-      pic: pieces.map((p, i) => ({ kind: pieceKind(p), w: p.w, levels: p.levels, tags: p.terminals.map(tag), at: at(i) })),
+      pic: pieces.map((p, i) => ({ kind: pieceKind(p), w: p.w, levels: p.levels, kinds: p.kind === "block" ? Array.from({ length: p.levels }, (_, n) => (p.terminals[n] ? terminalSuits(p.terminals[n]!) : p.device ? (levelKinds(p.device)[n] ?? "terminal") : "terminal")) : [], tags: p.terminals.map(tag), at: at(i) })),
       jumpers: jumpers.map((j) => {
         const a = pieceOf(j.terminals[0]!);
         const b = pieceOf(j.terminals[j.terminals.length - 1]!);

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { CONNECTIONS, MOUNTINGS, MOUNTING_NAMES } from "../../core/devices";
+  import { TERMINAL_KINDS, TERMINAL_KIND_SHORT, levelKinds, levelName, levelsOf } from "../../core/strips";
   import type { Snippet } from "svelte";
   import { deviceChips, kindDrives, kindSection, type Drive } from "../../core/drives";
   import { positionCode } from "../../core/symbols";
@@ -81,7 +82,7 @@
     }
   }
 
-  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "conductor" | "connection" | "terminals" | "mounting" | "ownPlate" | "handle" | "angles" | "leverLength" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "diWets" | "diReads" | "doMaxA" | "outMaxA" | DrivenField>>;
+  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "terminals" | "mounting" | "ownPlate" | "handle" | "angles" | "leverLength" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "diWets" | "diReads" | "doMaxA" | "outMaxA" | DrivenField>>;
   /** One change, where the device lives: the library's device in the library, the project's in the project. */
   function save(patch: Patch) {
     if (lib) {
@@ -117,7 +118,11 @@
     const nums = terms.map((t) => Number(t.n)).filter((n) => Number.isInteger(n) && n > 0);
     setTerms([...terms, { n: String(nums.length ? Math.max(...nums) + 1 : 1) }]);
   }
-  const says = $derived(deviceSays(dev?.kind ?? ""));
+  const says = $derived.by(() => {
+    const s = deviceSays(dev?.kind ?? "");
+    // A block with a fuse on a level under its upper one is rated too (v0.9 E103).
+    return dev?.below?.includes("fuseTerminal") ? { ...s, rated: true } : s;
+  });
   /** What it sets on its part (v0.8 E291): poles and ways have their own rows; the rest by block. */
   const drives = $derived(kindDrives(dev?.kind ?? "").filter((d) => d.field !== "poles" && d.field !== "ways"));
   /** Of those, what's electrical (v0.8 E290); the rest go in a block named for the kind. */
@@ -339,6 +344,17 @@
               <option value="1">1</option><option value="2">2</option><option value="3">3</option>
             </select>
           </label>
+          {#if levelsOf(dev) > 1 && TERMINAL_KINDS.includes(dev.kind)}
+            <!-- Each level's kind (v0.9 E103): its upper one's is what it suits; a terminal on a level must be its kind. -->
+            {@const kinds = levelKinds(dev)}
+            {#each kinds as k, n (n)}
+              <label class="row" title={n ? "What the terminal on this level must be: a feed-through under a fuse or a disconnect, say" : "Its upper level: what it suits"}>{levelName(kinds.length, n)} level
+                <select value={k} onchange={(e) => { const v = e.currentTarget.value; const under = kinds.slice(1); save(n ? { below: under.map((x, i) => (i === n - 1 ? v : x)) } : { kind: v, below: under }); }}>
+                  {#each TERMINAL_KINDS as t (t)}<option value={t}>{TERMINAL_KIND_SHORT[t]}</option>{/each}
+                </select>
+              </label>
+            {/each}
+          {/if}
           <label class="row" title="The largest conductor it takes, from the datasheet">Conductor size <span class="wh"><input class="short" type="number" min="0" step="any" value={dev.conductor ?? ""} placeholder="–" onchange={(e) => save({ conductor: num(e.currentTarget.value) || 0 })} /> mm²</span></label>
           <!-- How it clamps (v0.9 E74): named on the pick list and the bill; Check warns with none. -->
           <label class="row" title="How it clamps its conductors: named on the strip's pick list and the bill of materials, so the right part is picked; Check warns where it isn't set">Connection

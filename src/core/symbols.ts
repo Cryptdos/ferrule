@@ -4739,7 +4739,7 @@ export function ratingDevice(project: Project, el: Element): NonNullable<Project
   // A fused terminal (v0.8 E167): its own device (E316), where that's a fused terminal's.
   if (isFusedTerminal(el)) {
     const d = el.device ? project.devices?.find((x) => x.id === el.device) : undefined;
-    return d && (d.kind === "fuseTerminal" || !d.kind) ? d : undefined;
+    return d && (d.kind === "fuseTerminal" || !d.kind || d.below?.includes("fuseTerminal")) ? d : undefined;
   }
   if (!(el.symbol === "fuse" || (el.symbol === "isolator" && str(el, "function", "isolator") !== "overload"))) return undefined;
   let id = el.device;

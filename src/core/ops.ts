@@ -67,7 +67,7 @@ import { turnLinkEnd } from "./routing";
 import { contactMade, isMaster, isSlave, isSwitch, locate, masterOf } from "./xref";
 import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
-import { stripNames, stripTerminals, terminalSuits, type StripSetup } from "./strips";
+import { levelKinds, levelProblem, stripNames, stripTerminals, terminalSuits, tidyBelow, type StripSetup } from "./strips";
 import { jumperProblem } from "./jumpers";
 import { DETAIL_ZOOMS, isAngle, TRUNKING_WIDTHS, duplicable, placeOnRail, railPlacement, railRow, railUnder, gaFrame, sheetToGa, MAX_COLUMNS, MAX_DOORS, PLATE_MARGIN, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, paneName, platesOf, plateDoor, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, isView, viewScales, GA_SCALES, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, fitEarthBar, doorDevicePart, doorDeviceSize, withRailKit, DIN_RAIL_MM, runsUp, onTrunking, gaItemName, wholeMm, isDoorView, isSideView, sideSize } from "./ga";
 import { panelDataJson, type PanelSet, type PanelDataRow } from "./annotations";
@@ -3730,6 +3730,10 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
     else if (v === undefined || v === null || v === 1 || v === 0) delete dev.levels;
     else throw new OpError("A terminal has 1, 2 or 3 levels");
   }
+  // Its levels' kinds (v0.9 E103): those under its upper one; none kept where they're all alike.
+  const below = tidyBelow(dev, "below" in patch ? patch.below : dev.below);
+  if (below) dev.below = below;
+  else delete dev.below;
   if ("conductor" in patch) {
     const v = patch.conductor;
     if (v === undefined || v === null || !(v > 0)) delete dev.conductor;
@@ -3913,6 +3917,11 @@ export function setDevices(project: Project, keys: string[], deviceId: string | 
     // One rule with the lists (v0.9 E49): a device suiting *Anything* isn't given to a part with a kind of its own.
     if (dev && !suits.some((k) => suitsKind(dev, k))) throw new OpError(`${dev.name} doesn't suit ${deviceKeyName(project, key)}`);
   }
+  // One of levels of different kinds (v0.9 E103): each terminal on a level of its own kind.
+  if (dev?.below) {
+    const why = levelProblem(project, dev, new Set(keys.filter((k) => k.startsWith("el:")).map((k) => k.slice(3))), (e) => displayTag(e, project));
+    if (why) throw new OpError(why.charAt(0).toUpperCase() + why.slice(1));
+  }
   for (const key of keys) {
     const [kind, ...rest] = key.split(":");
     const id = rest.join(":");
@@ -3928,9 +3937,19 @@ export function setDevices(project: Project, keys: string[], deviceId: string | 
       else delete it.device;
     } else if (kind === "strip") {
       // A device a terminal (v0.8 E316): each of the strip's terminals it suits takes it; none, all are cleared.
+      // One of levels of different kinds (v0.9 E103) goes where its levels' kinds follow each other along the strip.
+      const order = stripTerminals(project, id);
+      const runs = new Set<string>();
+      if (dev?.below) {
+        const want = levelKinds(dev);
+        for (let i = 0; i < order.length; ) {
+          if (want.every((k, n) => order[i + n] && terminalSuits(order[i + n]!) === k)) (want.forEach((_, n) => runs.add(order[i + n]!.id)), (i += want.length));
+          else i++;
+        }
+      }
       for (const e of els.values()) {
         if (e.symbol !== "terminal" || e.zone === "external" || String(e.params.strip ?? "X1") !== id) continue;
-        if (dev?.kind && dev.kind !== terminalSuits(e)) continue;
+        if (dev?.below ? !runs.has(e.id) : dev?.kind && dev.kind !== terminalSuits(e)) continue;
         if (deviceId) e.device = deviceId;
         else delete e.device;
         touched.add(e.id);

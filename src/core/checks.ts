@@ -6,7 +6,7 @@ import { sheetName } from "./panel";
 import { distributionChecks, supplyChecks, supplyJoins, switchedLineChecks } from "./supplies";
 
 import { drivenText, earthBarDiffers, partDiffers } from "./drives";
-import { pieceWhat, stripFindings, stripNames, stripPieces, terminalSuits } from "./strips";
+import { levelKinds, levelName, pieceWhat, stripFindings, stripNames, stripPieces, terminalSuits } from "./strips";
 import { jumperFault, jumperName, terminalConductors } from "./jumpers";
 import { gaWords, layoutRules, nearTrunking, inClearance, leverFouls, depthClashes, throughPage, placedAs, SUITS, bareTerminalSize, deviceById, gaItemDevice, railUnder, uprightRailUnder, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, plateDoor, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
 import { PLATE_HOLE_MM, fitPlateText, plateFitNote, plateFixing, plateHoles, plateLineSizes, plateRoom, plateTextBox, symbolBox } from "./plates";
@@ -968,7 +968,11 @@ export function stripChecks(project: Project): Finding[] {
       const pg = pageOf.get(e.id);
       const dev = deviceById(project, e.device)!;
       const kind = (k: string) => SUITS.find((x) => x.key === k)?.label.toLowerCase() ?? k;
-      out.push({ level: "warning", message: `Strip ${name}: terminal ${displayTag(e, project)} is a ${kind(terminalSuits(e))}, and its device, ${dev.name}, is a ${kind(dev.kind)}: give it one that suits it (Terminals…)`, ...(pg ? { pageId: pg.id } : {}), ids: [e.id], devices: `strip:${name}` });
+      // On a block of levels of different kinds (v0.9 E103), what its level is.
+      const block = pieces.find((p) => p.terminals.includes(e));
+      const n = block?.terminals.indexOf(e) ?? 0;
+      const is = dev.below && block ? `its ${levelName(block.levels, n).toLowerCase()} level, where it is, is a ${kind(levelKinds(dev)[n] ?? "")}` : `is a ${kind(dev.kind)}`;
+      out.push({ level: "warning", message: `Strip ${name}: terminal ${displayTag(e, project)} is a ${kind(terminalSuits(e))}, and ${dev.below ? `on its device, ${dev.name}, ${is}` : `its device, ${dev.name}, ${is}`}: give it one that suits it (Terminals…)`, ...(pg ? { pageId: pg.id } : {}), ids: [e.id], devices: `strip:${name}` });
     }
   }
   return out;

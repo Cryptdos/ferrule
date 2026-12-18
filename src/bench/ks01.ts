@@ -1858,6 +1858,22 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       "their wires are all the one wire. Simulate lights the",
       "three lamps; taken off, all three go out.",
     ]);
+    // v0.9 E103: X6's last two on one block, its upper level a fuse and its lower a feed-through, by its device.
+    const fused = add("terminal", 130, 24, { params: { strip: "X6", function: "fuse" } });
+    const lampF = add("lamp", 130, 36, { label: "FUSED" });
+    const back = add("terminal", 130, 48, { params: { strip: "X6" } });
+    w([j24, "78"], [fused, "1"]);
+    w([fused, "2"], [lampF, "+V"]);
+    w([lampF, "-V"], [back, "1"]);
+    w([back, "2"], [j0, "78"]);
+    const block = addProjectDevice(p, { name: "Fuse over feed-through 4 mm²", maker: "Maker B", part: "", d: 60, kind: "fuseTerminal", w: 6.2, h: 92, levels: 2, below: ["terminal"], conductor: 4, connection: "screw", ratedA: 2 });
+    setDevices(p, [fused, back].map((e) => `el:${e.id}`), block.id);
+    note(108, 64, [
+      "X6's last two (v0.9 E103): one block, its upper",
+      "level a fuse and its lower a feed-through, as its",
+      "device says. Its fuse's rating is the device's.",
+      "Pull it in Simulate: FUSED goes out, alone.",
+    ]);
     routePage(avoid, fieldsSheet2);
   }
   // ---------------------------------------------------------------- 29. Locked blank; a link's colour (v0.8.x16)

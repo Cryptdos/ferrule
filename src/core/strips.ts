@@ -32,7 +32,28 @@ export function terminalSuits(el: Pick<Element, "params">): "terminal" | "fuseTe
 }
 
 /** A terminal device's levels (1 unless it says 2 or 3). */
-export const levelsOf = (d: Pick<ProjectDevice, "levels"> | undefined): number => (d?.levels === 2 || d?.levels === 3 ? d.levels : 1);
+export const levelsOf = (d: { levels?: number } | undefined): number => (d?.levels === 2 || d?.levels === 3 ? d.levels : 1);
+
+/** What a terminal is drawn as, and a terminal device suits: feed-through, fused, disconnect or earth. */
+export const TERMINAL_KINDS = ["terminal", "fuseTerminal", "disconnectTerminal", "earthTerminal"];
+/** Each, short, as a level or a pill says it. */
+export const TERMINAL_KIND_SHORT: Record<string, string> = { terminal: "Feed-through", fuseTerminal: "Fused", disconnectTerminal: "Disconnect", earthTerminal: "Earth" };
+
+/**
+ * Each level's kind on a terminal device (v0.9 E103), upper first: what the terminal on it must be. Its *Suits* is its
+ * upper level's (its only one's); those under it are the same unless it says (`below`).
+ */
+export function levelKinds(d: { kind?: string; levels?: number; below?: string[] }): string[] {
+  const n = levelsOf(d);
+  return Array.from({ length: n }, (_, i) => (i ? (d.below?.[i - 1] ?? d.kind ?? "") : (d.kind ?? "")));
+}
+/** `below` as it's kept: a kind for each level under the upper one, or nothing where they're all the upper's. */
+export function tidyBelow(d: { kind?: string; levels?: number }, below: unknown): string[] | undefined {
+  const n = levelsOf(d) - 1;
+  if (n < 1 || !TERMINAL_KINDS.includes(d.kind ?? "") || !Array.isArray(below)) return undefined;
+  const out = Array.from({ length: n }, (_, i) => (TERMINAL_KINDS.includes(String(below[i])) ? String(below[i]) : d.kind!));
+  return out.some((k) => k !== d.kind) ? out : undefined;
+}
 
 /** A level's name on a block of two or three: *Upper*, *Middle*, *Lower*. */
 export const levelName = (levels: number, n: number): string => (n === 0 ? "Upper" : n === levels - 1 ? "Lower" : "Middle");
@@ -124,6 +145,26 @@ export function stripDeviceCounts(pieces: StripPiece[]): Map<string, { device: P
   const m = new Map<string, { device: ProjectDevice; n: number }>();
   for (const p of pieces) if (p.device) m.set(p.device.id, { device: p.device, n: (m.get(p.device.id)?.n ?? 0) + 1 });
   return m;
+}
+
+/**
+ * Why a device of levels of different kinds (v0.9 E103) can't be given to these terminals, or "" where it can: each
+ * would be on a level of its own kind, as the strip would then be built.
+ */
+export function levelProblem(project: Project, dev: ProjectDevice, ids: ReadonlySet<string>, tag: (el: Element) => string): string {
+  if (!dev.below) return "";
+  const strips = new Set(project.pages.flatMap((pg) => (pg.ga ? [] : pg.elements)).filter((e) => ids.has(e.id)).map((e) => String(e.params.strip ?? "X1")));
+  const kinds = levelKinds(dev);
+  for (const strip of strips) {
+    const terms = stripTerminals(project, strip).map((e) => (ids.has(e.id) ? { ...e, device: dev.id } : e));
+    for (const p of stripPieces(project, strip, () => ({ w: 0, h: 0 }), terms)) {
+      if (p.device?.id !== dev.id) continue;
+      const n = p.terminals.findIndex((e, k) => terminalSuits(e) !== kinds[k]);
+      const e = p.terminals[n];
+      if (e && ids.has(e.id)) return `${tag(e)} is a ${TERMINAL_NAMES[terminalSuits(e)]!.toLowerCase()}, and it would be on ${dev.name}'s ${levelName(p.levels, n).toLowerCase()} level, which is ${TERMINAL_KIND_SHORT[kinds[n]!]!.toLowerCase()}`;
+    }
+  }
+  return "";
 }
 
 /** One row of a strip's window (v0.8 E316): a run of blocks alike, a block of levels, or an end, a marker or a plate. */
@@ -234,7 +275,7 @@ export function stripBom(pieces: StripPiece[]): StripBomLine[] {
 /** What Check says of a strip (v0.8 E316): blocks with a level spare, terminals whose device doesn't suit them, ends and markers with no device. */
 export function stripFindings(pieces: StripPiece[]): { spare: StripPiece[]; unsuited: Element[]; bare: StripPiece[] } {
   const spare = pieces.filter((p) => p.kind === "block" && p.spare > 0);
-  const unsuited = pieces.flatMap((p) => (p.kind === "block" && p.device?.kind ? p.terminals.filter((e) => terminalSuits(e) !== p.device!.kind) : []));
+  const unsuited = pieces.flatMap((p) => (p.kind === "block" && p.device?.kind ? p.terminals.filter((e, n) => terminalSuits(e) !== levelKinds(p.device!)[n]) : []));
   const bare = pieces.filter((p) => p.kind !== "block" && !p.device);
   return { spare, unsuited, bare };
 }
