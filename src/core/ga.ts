@@ -2875,8 +2875,8 @@ export function leverFouls(project: Project, page: Page): { it: GaItem; over: Ga
 // Three rules of thumb (v0.9 E9)
 
 /** The panel's figures (v0.9 E9): room from trunking to a rail's parts, mm, and a rail's spare length, %. */
-export const LAYOUT_RULES = { trunkingRoom: 25, spareRail: 20, pilot: 2, fixInset: 20, fixSpacing: 200, markSpacing: 10, doorEdge: 25 } as const;
-export function layoutRules(project: Pick<Project, "layoutRules">): { trunkingRoom: number; spareRail: number; pilot: number; fixInset: number; fixSpacing: number; markSpacing: number; doorEdge: number } {
+export const LAYOUT_RULES = { trunkingRoom: 25, spareRail: 20, pilot: 2, fixInset: 20, fixSpacing: 200, markSpacing: 10, doorEdge: 25, doorThickness: 2 } as const;
+export function layoutRules(project: Pick<Project, "layoutRules">): { trunkingRoom: number; spareRail: number; pilot: number; fixInset: number; fixSpacing: number; markSpacing: number; doorEdge: number; doorThickness: number } {
   const r = project.layoutRules ?? {};
   return {
     trunkingRoom: r.trunkingRoom ?? LAYOUT_RULES.trunkingRoom,
@@ -2886,6 +2886,7 @@ export function layoutRules(project: Pick<Project, "layoutRules">): { trunkingRo
     fixSpacing: r.fixSpacing ?? LAYOUT_RULES.fixSpacing,
     markSpacing: r.markSpacing ?? LAYOUT_RULES.markSpacing,
     doorEdge: r.doorEdge ?? LAYOUT_RULES.doorEdge,
+    doorThickness: r.doorThickness ?? LAYOUT_RULES.doorThickness,
   };
 }
 

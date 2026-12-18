@@ -106,7 +106,7 @@ export const FORMAT = "ferrule";
  * 102: v0.9.x4 step 19 (v0.9 E156), a push button's device's *Illuminated*, its lamp linked to it.
  * 103: v0.9.x4 step 20 (v0.9 E153), a pan assembly on a layout (GaItem kind "assembly"), its device's `pan`, *Show pan ways*.
  */
-export const FORMAT_VERSION = 103;
+export const FORMAT_VERSION = 104;
 
 export type ParamValue = string | number | boolean;
 
@@ -1456,7 +1456,7 @@ export interface Project {
    * rail's spare length, % (20); and the build pack's rail and trunking fixings (v0.9 E10): a pilot's size (2 mm), their
    * inset from each end (20) and their most spacing (200). Unset, those figures.
    */
-  layoutRules?: { trunkingRoom?: number; spareRail?: number; pilot?: number; fixInset?: number; fixSpacing?: number; /** *Mark-out spacing* (v0.9 E109), mm: marks nearer than this go on another pass. */ markSpacing?: number; /** *Door edge clearance* (v0.9 E96), mm (25): Check warns of anything nearer a door's edge. */ doorEdge?: number };
+  layoutRules?: { trunkingRoom?: number; spareRail?: number; pilot?: number; fixInset?: number; fixSpacing?: number; /** *Mark-out spacing* (v0.9 E109), mm: marks nearer than this go on another pass. */ markSpacing?: number; /** *Door edge clearance* (v0.9 E96), mm (25): Check warns of anything nearer a door's edge. */ doorEdge?: number; /** *Door thickness* (v0.9 E127), mm (2): the door's sheet, in the 3D view. */ doorThickness?: number };
   /**
    * The panel data and the build notes (v0.9 E14), held once for the panel and set in its Panel window: each row's tick
    * and value, rows of the drafter's own, and their order, as JSON (`panelDataOf`). A Panel data table on a sheet

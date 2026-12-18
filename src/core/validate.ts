@@ -210,6 +210,7 @@ export function parseProject(input: unknown): Project {
       ...(pos(r.fixSpacing) && (r.fixSpacing as number) > 0 ? { fixSpacing: r.fixSpacing as number } : {}),
       ...(pos(r.markSpacing) && (r.markSpacing as number) > 0 ? { markSpacing: r.markSpacing as number } : {}),
       ...(pos(r.doorEdge) ? { doorEdge: r.doorEdge as number } : {}),
+      ...(pos(r.doorThickness) && (r.doorThickness as number) > 0 ? { doorThickness: r.doorThickness as number } : {}),
     };
     if (Object.keys(lr).length) project.layoutRules = lr;
   }

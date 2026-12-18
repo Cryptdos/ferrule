@@ -775,7 +775,7 @@
 
 - [x] **E86. *Arrange as net* doesn't overlap surfaces.** *Built: PR 515.* *Fix. `ops.ts`, *Arrange as net*.* *Your picture:* *Arrange as net* left the right side over *Plates door*. No two surfaces overlap after it.
 
-- [ ] **E87. The 3D view keeps its camera when the layout changes.** *Fix. `Panel3dWindow.svelte`, `panel3d.ts` (v0.9 E18).* *Your remark:* with the 3D view open, a change to the layout resets its camera. It keeps where it's looking from; only opening it, or *Reset view*, starts it afresh.
+- [x] **E87. The 3D view keeps its camera when the layout changes.** *Built: PR 525.* *Fix. `Panel3dWindow.svelte`, `panel3d.ts` (v0.9 E18).* *Your remark:* with the 3D view open, a change to the layout resets its camera. It keeps where it's looking from; only opening it, or *Reset view*, starts it afresh.
 
 - [x] **E88. DIN rail on the side walls.** *Built: PR 518.* *Feature. Layout's tools on a surface (`GaPanel.svelte`, what each surface takes).* *Your remark:* if DIN rail can go on the door's inside, it can go on the left and right sides. Rail and trunking on either side wall, as on the door's inside, with their fixings in the pack.
 
@@ -877,13 +877,13 @@
 
 #### The 3D view
 
-- [ ] **E126. Parts on the door's back don't show through its front; plates stand on the door.** *Fix. `panel3d.ts`.* *Your pictures:* parts on the back of the door render slightly through the door's opaque front; label plates are drawn flush with the door, not mounted on it. The door's front hides what's behind it at full opacity; a plate sits on the door's face at its thickness.
+- [x] **E126. Parts on the door's back don't show through its front; plates stand on the door.** *Built: PR 525.* *Fix. `panel3d.ts`.* *Your pictures:* parts on the back of the door render slightly through the door's opaque front; label plates are drawn flush with the door, not mounted on it. The door's front hides what's behind it at full opacity; a plate sits on the door's face at its thickness.
 
-- [ ] **E127. A door device stands proud by its own depth; the door is 2 mm thick.** *Tweak. `panel3d.ts` (`DOOR_HEAD`, 3 mm, v0.9 E72), Devices (`devices.ts`), Panel's settings.* *Your remark and a pilot lamp's sheet:* panel lamps stand 13 mm proud; the door's sheet 2 mm thick, or each set in the table of settings. A device through the door has its depth in front of the door (13 mm for a 22 mm lamp, from its sheet) as well as behind; the door's thickness is a panel setting, 2 mm to start. Turns round E72's fixed 3 mm.
+- [x] **E127. A door device stands proud by its own depth; the door is 2 mm thick.** *Built: PR 525.* *Tweak. `panel3d.ts` (`DOOR_HEAD`, 3 mm, v0.9 E72), Devices (`devices.ts`), Panel's settings.* *Your remark and a pilot lamp's sheet:* panel lamps stand 13 mm proud; the door's sheet 2 mm thick, or each set in the table of settings. A device through the door has its depth in front of the door (13 mm for a 22 mm lamp, from its sheet) as well as behind; the door's thickness is a panel setting, 2 mm to start. Turns round E72's fixed 3 mm.
 
 - [ ] **E128. The rotary isolator's handle in 3D, a basic model.** *Feature. `panel3d.ts`; with E94.* *Your remark:* update the door isolators' handles as E94 says, and give the 3D view a basic model of the same handle: the collar and its knob and grip (or the extended handle's lever, its shaft back to the switch on the backplate), turned to its position; the selectors (E151) likewise. Mock-up: *Isolators*. *Added 17 Dec 2026:* the 3D view is to be shown to shareholders and in marketing, so its models go further than the 2D: smooth round parts, the colours and materials (plastic, stainless steel) shaded, the panel's parts modelled from their devices' sizes.
 
-- [ ] **E129. The 3D view can be tiled.** *Feature. `Panel3dWindow.svelte`, tiles (`tiles.ts`).* *Your remark:* with the 3D view now updating live, tile it beside the panel and watch it change as you work. It goes in a tile as the other windows do.
+- [x] **E129. The 3D view can be tiled.** *Built: PR 525.* *Feature. `Panel3dWindow.svelte`, tiles (`tiles.ts`).* *Your remark:* with the 3D view now updating live, tile it beside the panel and watch it change as you work. It goes in a tile as the other windows do.
 
 #### Design
 

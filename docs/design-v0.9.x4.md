@@ -167,6 +167,9 @@ The user tests the final build only: **one build, one release**, its steps run s
 - **Step 20, PR 524.** Found on the way: with one supply switched onto another, Check named whichever it came to first, so a motor on L2 was said to be on PAN_L2: it names the one the load's wired from. And the earth ways a job has didn't count a pan's own bars: they do.
 - **Step 20, PR 524.** Found on the way: the corner square still showed on a part sized by its device (E92, step 16), though it did nothing: gone. A rail dragged with its parts said they were *pushed along*: it doesn't now. The build pack's arrow for a part's top always pointed up, on an upright rail too: it's at the edge its top is, as on the layout.
 - **Step 20, PR 524.** KS-01's case is three new sheets: 36 and 37 (*Pan assembly*, the board's circuits out to the field, over two sheets) and 38 (*Board*, a detail of PAN1 on backplate C1), so every KS-01 sheet's *of n* reads 38; sheet 7's *Wire sizes* table has the pan's four conductors, and is moved up to hold them.
+- **Step 21, PR 525 (E127).** *Stands proud* is on every device that goes through a door or a side, the part behind it its depth as before. With none set, a kind's usual: 13 mm for a lamp or a push button, 30 a selector or a key switch, 40 an emergency stop or a rotary handle (25 before), 50 a lever, 8 anything else, a meter or a screen. Only the lamp's 13 was given.
+- **Step 21, PR 525 (E126).** What showed through the door at full was the parts with no depth set, drawn translucent after it. The walls start at 15% seen, as before.
+- **Step 21, PR 525 (E129).** *3D…* opens and closes the view, as the other windows' buttons do.
 
 ## 7. What follows
 
