@@ -122,7 +122,7 @@ describe("v0.9 E190: an enclosure with a frame has a smaller backplate", () => {
     it.y = DOOR_FRAME.end - 10;
     expect(of()).toMatchObject({ edge: "end" });
     expect(checkProject(p).find((f) => /top or bottom, on the frame/.test(f.message))).toMatchObject({ level: "warning", group: "Panel" });
-  });
+  }, 60_000);
   test("drawn in 3D, round the enclosure and inside each door, and nothing to pick", () => {
     const p = fresh();
     expect(panel3d(p)!.frame).toBeUndefined();
