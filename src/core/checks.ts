@@ -9,7 +9,7 @@ import { drivenText, earthBarDiffers, partDiffers } from "./drives";
 import { levelKinds, levelName, stripFindings, stripNames, stripPieces, terminalSuits } from "./strips";
 import { jumperFault, jumperMisfit, jumperName, jumperTags, terminalConductors } from "./jumpers";
 import { panName, panOf, panSeats, panWays, pansOf } from "./pan";
-import { gaWords, layoutRules, nearTrunking, inClearance, leverFouls, handleFouls, nearDoorEdge, depthClashes, throughPage, placedAs, SUITS, bareTerminalSize, deviceById, gaItemDevice, railUnder, uprightRailUnder, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, isWallView, gaSize, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
+import { gaWords, layoutRules, nearTrunking, inClearance, leverFouls, handleFouls, nearDoorEdge, depthClashes, throughPage, placedAs, SUITS, bareTerminalSize, deviceById, gaItemDevice, railUnder, uprightRailUnder, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, hasDoorHandle, paneName, panesUnder, isWallView, gaSize, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
 import { PLATE_HOLE_MM, fitPlateText, plateFitNote, plateFixing, plateHoles, plateLineSizes, plateRoom, plateTextBox, symbolBox } from "./plates";
 import { textWidth } from "./textwidth";
 import { resolveFields } from "./fields";
@@ -17,7 +17,7 @@ import { compile, pinNode } from "./sim";
 import { suppliedNodes } from "./feed";
 import { ampsText, highestPole, supplyLoads } from "./supplyload";
 import { screenCrossings } from "./schedules";
-import { MOUNTING_NAMES, TERMINAL_KINDS, ampsRating } from "./devices";
+import { MOUNTING_NAMES, TERMINAL_KINDS, ampsRating, noShaft } from "./devices";
 import { controllerName, modulesOf, moduleTypeName, outputLimit, slotAddress, viewsOf } from "./modules";
 import { isBlankKey, terminalLabel, terminalName, terminalsWithoutId } from "./terminals";
 import { contactPins, elementName, isAnalogueForm, isInputForm, missingRefs, describeExpectation, plantCommons, pointName, printedPin, signalPins, things } from "./points";
@@ -186,7 +186,7 @@ export const CHECK_GROUPS: [RegExp, CheckGroup][] = [
   // Network.
   [/network|address|Address|talks |serial port|BACnet|subnet|port takes|port doesn't speak|bus address|devices; .* port/, "Network"],
   // Devices before plant: *Design → Devices* and a device's ways or poles.
-  [/no device yet|its device, |uses \d+ poles|has \d+ wires and its device|doesn't say its connection/, "Devices"],
+  [/no device yet|its device, |its device is (modular|a block)|uses \d+ poles|has \d+ wires and its device|doesn't say its connection/, "Devices"],
   // The panel.
   [/the layout|layout sheet|on the panel|on the GA|\bGA\b|earth bar|earth connection|detail|frame shows|door|backplate|plate|legend|enclosure|rail \d+: |mm used|runs off the end of the rail|two devices overlap|on trunking|is off the|lies across|terminal strip .* has changed/, "Panel"],
   // Supplies and loads.
@@ -257,6 +257,11 @@ function checkAll(project: Project): Finding[] {
         const lamp = lampIn(project, el);
         if (dev?.illuminated && !lamp) out.push({ level: "warning", message: `${sheetName(page)}: push button ${tag} is illuminated and its lamp isn't drawn: place an Indicator lamp and pick it as its Lit push button`, pageId: page.id, ids: [el.id] });
         if (dev && !dev.illuminated && lamp) out.push({ level: "warning", message: `${sheetName(page)}: push button ${tag} has a lamp and its device, ${dev.name}, isn't Illuminated`, pageId: page.id, ids: [el.id, lamp.el.id] });
+      }
+      // An isolator worked through the door needs a shaft (v0.9 E188): a modular one and a block are worked by themselves, inside the panel.
+      if (hasDoorHandle(el)) {
+        const dev = deviceById(project, el.device);
+        if (noShaft(dev)) out.push({ level: "warning", message: `${sheetName(page)}: ${tag} is worked through the door, and its device is ${dev!.style === "block" ? "a block" : "modular"}: it has no shaft`, pageId: page.id, ids: [el.id] });
       }
       // A switch with no contacts apart is just drawn whole (v0.8 E363): only a coil needs some.
       if (el.symbol === "coil" && slavesOf(project, el).length === 0) {

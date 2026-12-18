@@ -109,8 +109,9 @@ export const FORMAT = "ferrule";
  * 106: v0.9.x4 step 27 (v0.9 E159), a Picture's `shot`: how it was taken of the 3D view, for *Retake*.
  * 107: v0.9.x5 step 7 (v0.9 E179, E206), an end clamp's device's *Holds the strip's marker* (`holdsMarker`); the widths
  *     of end clamps, end plates and marker carriers with no device (`layoutRules.clampW`, `plateW`, `carrierW`).
+ * 108: v0.9.x5 step 9 (v0.9 E187), a switch disconnector's *Style* *Block*; a pan's incomer's place for one, its size (`incomerW`, `incomerH`).
  */
-export const FORMAT_VERSION = 107;
+export const FORMAT_VERSION = 108;
 
 export type ParamValue = string | number | boolean;
 

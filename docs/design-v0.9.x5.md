@@ -142,6 +142,10 @@ The user tests the final build only: **one build, one release**, its steps run s
 - **Step 7, PR 539 (E180).** The strip's window folds to its bar when a terminal's number is followed, as it would cover the sheet it's just opened.
 - **Step 8, PR 540 (E208, added during the build).** You showed how pans commonly mark their ways and lines, on a strip over the busbar; it's better than E186's numbers at the plate's edge, so it was logged and built in this step. The strip is 50 mm wide, so a pan's ways are 10 mm further out each side than at 0.9.90.
 - **Step 8, PR 540 (E208).** On a sheet the numbers are on the strip from about 1:5; smaller than that they're beside the ways as they were, and the lines aren't there.
+- **Step 9, PR 541 (E187).** A pan's incomer has a third choice, *Block switch disconnector*, with *Its size* beneath it: a block's place can't be read from its poles as a modular one's is. Empty, it's 45 mm a pole by 170 mm.
+- **Step 9, PR 541 (E187).** KS-01's PAN1 is the case: its switch was modular, and is a 125 A block, so sheet 36's rating and sheet 38's board move. MAINS (sheet 14) is still modular.
+- **Step 9, PR 541 (E188).** Its case is sheet 10's MOTOR ISOLATOR, now worked through the door with a modular device: sheet 10 moves too, which §3 didn't list.
+- **Step 9, PR 541, found, not built.** Any device's size changed puts a terminal strip of an odd height on the nearest half millimetre (`fitGaItem()`), so a strip centred on its rail at a quarter moves by one. Nothing to see in a panel.
 
 ## 7. What follows
 

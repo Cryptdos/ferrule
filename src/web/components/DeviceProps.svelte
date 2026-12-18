@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { CONNECTIONS, MOUNTINGS, MOUNTING_NAMES, hasFront } from "../../core/devices";
+  import { CONNECTIONS, MOUNTINGS, MOUNTING_NAMES, hasFront, noShaft } from "../../core/devices";
   import { TERMINAL_KINDS, TERMINAL_KIND_SHORT, levelKinds, levelName, levelsOf } from "../../core/strips";
   import type { Snippet } from "svelte";
   import { deviceChips, goesThrough, kindDrives, kindSection, type Drive } from "../../core/drives";
@@ -19,7 +19,7 @@
   import { rowsUsing, type DeviceRow } from "../../core/devicerows";
   import { BUTTON_COLOURS, deviceSays, editGives, editTakes, everyCap, type ChannelCaps, type ChannelCapsSet, type DeviceEntry, type DeviceTerminal, type ProjectDevice, type Takes } from "../../core/devices";
   import { usualProud } from "../../core/panel3d";
-  import { PAN_HOLES, PAN_START, PAN_WAYS, panRailLength, panSize, parsePan, type PanSpec } from "../../core/pan";
+  import { PAN_HOLES, PAN_START, PAN_WAYS, panRailLength, panSize, panSlot, parsePan, type PanSpec } from "../../core/pan";
   import { LAMP_COLOURS } from "../../core/symbols";
   import { DRIVEN_NAMED, OUTPUT_TYPES, PORT_KINDS, READ_NAMED, type OutputType, type PortKind } from "../../core/model";
   import { universalChannels } from "../../core/design";
@@ -392,7 +392,7 @@
         {@const z = panSize(s)}
         {@const setPan = (patch: Partial<PanSpec>) => {
           const next = parsePan({ ...s, ...patch });
-          save({ pan: next, ...(dev.w === z.w && dev.h === z.h ? { w: panSize(next).w, h: panSize(next).h } : {}) });
+          save({ pan: next, ...(dev.w === z.w && dev.h === z.h ? { w: panSize(next).w, h: panSize(next).h, ...(dev.d === z.d ? { d: panSize(next).d } : {}) } : {}) });
         }}
         <section>
           <h4>Pan assembly</h4>
@@ -404,11 +404,17 @@
             <select value={String(s.pitch)} onchange={(e) => setPan({ pitch: num(e.currentTarget.value) as 18 | 9 })}><option value="18">18 mm</option><option value="9">9 mm</option></select>
           </label>
           <label class="row" title="What its incomer's place takes: nothing else is placed there">Incomer
-            <select value={s.incomer} onchange={(e) => setPan({ incomer: e.currentTarget.value as PanSpec["incomer"] })}><option value="switch">Modular switch disconnector</option><option value="terminals">Terminal block</option></select>
+            <select value={s.incomer} onchange={(e) => setPan({ incomer: e.currentTarget.value as PanSpec["incomer"] })}><option value="switch">Modular switch disconnector</option><option value="block">Block switch disconnector</option><option value="terminals">Terminal block</option></select>
           </label>
           <label class="row">Incomer's poles
             <select value={String(s.incomerPoles)} onchange={(e) => setPan({ incomerPoles: num(e.currentTarget.value) as 3 | 4 })}><option value="4">4: with the neutral</option><option value="3">3</option></select>
           </label>
+          {#if s.incomer === "block"}
+            <!-- A block's place (v0.9 E187): the usual size till its device's own is typed. -->
+            <label class="row" title="The place its block takes: type its device's width and height. Empty, a usual one's to 250 A">Its size <span class="wh">
+              <input class="short" type="number" min="20" max="600" step="any" aria-label="Incomer's width, mm" value={s.incomerW ?? ""} placeholder={String(panSlot(s).w)} onchange={(e) => setPan({ incomerW: num(e.currentTarget.value) || undefined })} /> ×
+              <input class="short" type="number" min="20" max="600" step="any" aria-label="Incomer's height, mm" value={s.incomerH ?? ""} placeholder={String(panSlot(s).h)} onchange={(e) => setPan({ incomerH: num(e.currentTarget.value) || undefined })} /> mm</span></label>
+          {/if}
           {#each [["nBars", "nHoles", "Neutral bars"], ["eBars", "eHoles", "Earth bars"]] as const as [bars, holes, label] (bars)}
             <label class="row" title="How many: one on its left, or one each side; and the holes in each, which give its length">{label}
               <span class="wh">
@@ -485,10 +491,10 @@
           {/if}
           {#if dev.kind === "selector" || dev.kind === "isolator"}
             <!-- Its style (v0.9 E151, E158): how the 3D view shows it; on the drawings it's as it was. -->
-            <label class="row" title={dev.kind === "selector" ? "22 mm: a bezel and a knob with a bar grip, its contact blocks behind the door. Cam switch: a square front plate and a lever. The 3D view shows which; its drawing is the same" : "Rotary: worked by its front handle, or a handle on the door. Modular: on a DIN rail, 18 mm a pole, one toggle across its poles. The 3D view shows which"}>Style
+            <label class="row" title={dev.kind === "selector" ? "22 mm: a bezel and a knob with a bar grip, its contact blocks behind the door. Cam switch: a square front plate and a lever. The 3D view shows which; its drawing is the same" : "Rotary: worked by its front handle, or a handle on the door. Modular: on a DIN rail, 18 mm a pole, one toggle across its poles. Block: a moulded case to 250 A, 3 or 4 pole, screwed down (Backplate, under Mounting), a lever on its own front. Neither of those is worked through the door. The 3D view shows which"}>Style
               <select value={dev.style ?? ""} onchange={(e) => save({ style: (e.currentTarget.value || undefined) as DeviceEntry["style"] })}>
                 <option value="">{dev.kind === "selector" ? "22 mm" : "Rotary"}</option>
-                {#if dev.kind === "selector"}<option value="cam">Cam switch</option>{:else}<option value="modular">Modular</option>{/if}
+                {#if dev.kind === "selector"}<option value="cam">Cam switch</option>{:else}<option value="modular">Modular</option><option value="block">Block</option>{/if}
               </select>
             </label>
             {#if dev.style === "cam"}
@@ -502,7 +508,7 @@
               </div>
             {/if}
           {/if}
-          {#if dev.kind === "isolator" && dev.style !== "modular"}
+          {#if dev.kind === "isolator" && !noShaft(dev)}
             <!-- Its door handle (v0.9 E7): rotary, as drawn before, or a lever on its shaft, its arm's length. -->
             <label class="row" title="How it's worked through the door: a rotary grip, or a lever on a shaft, drawn at its length with its swing between off and on, and Check says where its swing crosses another part or a plate">Handle
               <select value={dev.handle ?? "rotary"} onchange={(e) => save({ handle: e.currentTarget.value === "lever" ? "lever" : undefined })}>
@@ -531,7 +537,7 @@
               </label>
             {/if}
           {/if}
-          {#if dev.kind === "selector" || (dev.kind === "isolator" && dev.style !== "modular")}
+          {#if dev.kind === "selector" || (dev.kind === "isolator" && !noShaft(dev))}
             <!-- Its positions' angles (v0.9 E26), as a clock face: a selector's left to right, a handle's 0 and I; each in
                  7.5° steps from straight up. Unset, the defaults. -->
             {@const n = dev.kind === "isolator" ? 2 : (dev.positions ?? 2)}

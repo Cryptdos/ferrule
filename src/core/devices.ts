@@ -242,9 +242,10 @@ export interface DeviceEntry {
   leverLength?: number;
   /**
    * Its look: a selector's *22 mm* (unset) or *Cam switch*, a square front plate and a lever (v0.9 E151); a switch
-   * disconnector's *Rotary* (unset) or *Modular*, 18 mm a pole with one toggle across its poles (v0.9 E158).
+   * disconnector's *Rotary* (unset), *Modular*, 18 mm a pole with one toggle across its poles (v0.9 E158), or *Block*, a
+   * moulded case screwed down, a lever on its own front (v0.9 E187).
    */
-  style?: "cam" | "modular";
+  style?: DeviceStyle;
   /**
    * Its part on the door (v0.9 E93), mm: an isolator's handle or a cam switch's front plate, while `w`, `h` and `d` are
    * its body's, behind the door. Unset, the generic handle's, or a cam switch's body's.
@@ -454,9 +455,10 @@ export interface ProjectDevice {
   leverLength?: number;
   /**
    * Its look: a selector's *22 mm* (unset) or *Cam switch*, a square front plate and a lever (v0.9 E151); a switch
-   * disconnector's *Rotary* (unset) or *Modular*, 18 mm a pole with one toggle across its poles (v0.9 E158).
+   * disconnector's *Rotary* (unset), *Modular*, 18 mm a pole with one toggle across its poles (v0.9 E158), or *Block*, a
+   * moulded case screwed down, a lever on its own front (v0.9 E187).
    */
-  style?: "cam" | "modular";
+  style?: DeviceStyle;
   /**
    * Its part on the door (v0.9 E93), mm: an isolator's handle or a cam switch's front plate, while `w`, `h` and `d` are
    * its body's, behind the door. Unset, the generic handle's, or a cam switch's body's.
@@ -542,9 +544,12 @@ export function parseMounting(v: unknown): Mounting[] {
 }
 
 /** A device's *Style* (v0.9 E151, E158): the one its kind has beside its usual look, or undefined. */
-export const styleOf = (kind: unknown, v: unknown): "cam" | "modular" | undefined => (kind === "selector" && v === "cam" ? "cam" : kind === "isolator" && v === "modular" ? "modular" : undefined);
+export type DeviceStyle = "cam" | "modular" | "block";
+export const styleOf = (kind: unknown, v: unknown): DeviceStyle | undefined => (kind === "selector" && v === "cam" ? "cam" : kind === "isolator" && (v === "modular" || v === "block") ? v : undefined);
+/** A switch disconnector worked by itself, inside the panel (v0.9 E158, E187): *Modular* or *Block*. It has no shaft, so no handle on a door. */
+export const noShaft = (d: { style?: unknown } | undefined): boolean => d?.style === "modular" || d?.style === "block";
 /** Whether it has a part on the door with a size of its own (v0.9 E93): a rotary isolator's handle, a cam switch's front plate. */
-export const hasFront = (d: { kind?: unknown; style?: unknown }): boolean => (d.kind === "isolator" && d.style !== "modular") || (d.kind === "selector" && d.style === "cam");
+export const hasFront = (d: { kind?: unknown; style?: unknown }): boolean => (d.kind === "isolator" && !noShaft(d)) || (d.kind === "selector" && d.style === "cam");
 
 function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "mounting" | "ownPlate" | "holdsMarker" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "pan" | "handleW" | "handleH" | "proud" | "handleColours" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | "diWets" | "diReads" | DrivenField> {
   const pos = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0;

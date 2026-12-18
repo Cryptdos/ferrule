@@ -21,9 +21,12 @@ export interface PanSpec {
   poles: 1 | 3;
   /** The busbar's pitch, mm a pole: 18, or 9 on some. */
   pitch: 18 | 9;
-  /** What its incomer's place takes: a modular switch disconnector, or a terminal block; 3 or 4 pole. */
-  incomer: "switch" | "terminals";
+  /** What its incomer's place takes: a modular switch disconnector, a block one screwed down (v0.9 E187), or a terminal block; 3 or 4 pole. */
+  incomer: "switch" | "block" | "terminals";
   incomerPoles: 3 | 4;
+  /** A block's place, mm, where its device isn't the usual size (v0.9 E187). */
+  incomerW?: number;
+  incomerH?: number;
   /** Its neutral and earth bars: how many (none, one or two, one each side) and the holes in each. */
   nBars: 0 | 1 | 2;
   nHoles: number;
@@ -44,12 +47,17 @@ export function parsePan(v: unknown): PanSpec {
   const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
   const whole = (x: unknown, lo: number, hi: number, d: number) => (typeof x === "number" && Number.isInteger(x) && x >= lo && x <= hi ? x : d);
   const s = PAN_START;
+  const mm = (x: unknown) => (typeof x === "number" && Number.isFinite(x) && x >= 20 && x <= 600 ? x : undefined);
+  const incomer = o.incomer === "terminals" || o.incomer === "block" ? o.incomer : "switch";
+  const [iw, ih] = incomer === "block" ? [mm(o.incomerW), mm(o.incomerH)] : [];
   return {
     ways: whole(o.ways, PAN_WAYS[0], PAN_WAYS[1], s.ways),
     poles: o.poles === 1 ? 1 : 3,
     pitch: o.pitch === 9 ? 9 : 18,
-    incomer: o.incomer === "terminals" ? "terminals" : "switch",
+    incomer,
     incomerPoles: o.incomerPoles === 3 ? 3 : 4,
+    ...(iw ? { incomerW: iw } : {}),
+    ...(ih ? { incomerH: ih } : {}),
     nBars: whole(o.nBars, 0, 2, s.nBars) as PanSpec["nBars"],
     nHoles: whole(o.nHoles, PAN_HOLES[0], PAN_HOLES[1], s.nHoles),
     eBars: whole(o.eBars, 0, 2, s.eBars) as PanSpec["eBars"],
@@ -76,6 +84,12 @@ const EDGE = 14;
 const E_W = 18;
 const N_W = 30;
 
+/** A block switch disconnector's usual size (v0.9 E187), to 250 A: 45 mm a pole, its lugs at each end. */
+const BLOCK_POLE = 45;
+const BLOCK_H = 170;
+/** Its incomer's place, mm: a modular switch's or a terminal block's by its poles, a block's its usual size or its own. */
+export const panSlot = (s: PanSpec): { w: number; h: number } => (s.incomer === "block" ? { w: s.incomerW ?? s.incomerPoles * BLOCK_POLE, h: s.incomerH ?? BLOCK_H } : { w: s.incomerPoles * POLE, h: PAN_DEVICE });
+
 export interface Box {
   x: number;
   y: number;
@@ -96,10 +110,11 @@ export const lineAt = (c: Box, q: PanPole): [number, number] => [q.side === "lef
 
 /** Its outer size from its parts, to start: typed over, since each maker's surround is its own. */
 export function panSize(s: PanSpec): { w: number; h: number; d: number } {
-  const slot = s.incomerPoles * POLE;
+  const slot = panSlot(s);
+  const block = s.incomer === "block";
   const bars = (s.nBars ? N_W : 0) + (s.eBars ? E_W + EDGE : 0) + 28;
-  const low = Math.max(PAN_DEVICE, s.nBars ? panBarLength(s.nHoles) : 0, s.eBars ? panBarLength(s.eHoles) : 0);
-  return { w: Math.max(PAN_COVER + 2 * (PAN_DEVICE + TOP), slot + 2 * (bars + 49)), h: TOP + panRailLength(s) + GAP + low + FOOT, d: 105 };
+  const low = Math.max(slot.h, s.nBars ? panBarLength(s.nHoles) : 0, s.eBars ? panBarLength(s.eHoles) : 0);
+  return { w: Math.max(PAN_COVER + 2 * (PAN_DEVICE + TOP), slot.w + 2 * (bars + (block ? 25 : 49))), h: TOP + panRailLength(s) + GAP + low + FOOT, d: block ? 130 : 105 };
 }
 
 /** A pole's place on the busbar: the way it's of, its line in it (0 L1, 1 L2, 2 L3), its side and its box. */
@@ -138,7 +153,8 @@ export function panParts(s: PanSpec, w: number, h: number): PanParts {
     for (let k = 0; k < s.poles; k++) poles.push({ way: i + 1, line: k, side, x: side === "left" ? left : right, y: TOP + (row + k) * s.pitch, w: PAN_DEVICE, h: s.pitch });
   }
   const low = TOP + len + GAP;
-  const slot = { x: cx - (s.incomerPoles * POLE) / 2, y: low, w: s.incomerPoles * POLE, h: PAN_DEVICE };
+  const place = panSlot(s);
+  const slot = { x: cx - place.w / 2, y: low, ...place };
   const pair = (n: number, x: number, bw: number, bh: number): Box[] => (n === 0 ? [] : n === 1 ? [{ x, y: low, w: bw, h: bh }] : [{ x, y: low, w: bw, h: bh }, { x: w - x - bw, y: low, w: bw, h: bh }]);
   return {
     bus,

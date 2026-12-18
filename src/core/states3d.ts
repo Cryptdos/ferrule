@@ -9,7 +9,8 @@
  * module's channel on.
  */
 import type { Element, PlantItem, Project } from "./model";
-import { handleAngles, selectorAngle } from "./ga";
+import { deviceById, handleAngles, selectorAngle } from "./ga";
+import { BLOCK_TURN } from "./partmodels";
 import { modulesOf } from "./modules";
 import type { Block3d } from "./panel3d";
 import { pointRef } from "./points";
@@ -70,10 +71,12 @@ export function stateReader(project: Project, circuit: Circuit, blocks: readonly
           return (s) => (at(s) ? i : off);
         }
         const contactor = el.params.function === "contactor";
+        // A block's lever hangs down when it's off, and points right when it's on (v0.9 E187).
+        const off = deviceById(project, el.device)?.style === "block" ? BLOCK_TURN.off : 0;
         return (s, on) => {
-          if (!at(s)) return 0;
+          if (!at(s)) return off;
           for (const k of contactor ? ["coil", "plunger"] : ["closed", "toggle"]) on.add(k);
-          return 90;
+          return BLOCK_TURN.on;
         };
       }
       case "coil":
