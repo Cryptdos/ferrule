@@ -135,8 +135,8 @@ The user tests the final build only: **one build, one release**, its steps run s
 - **Step 5, PR 537 (E172).** *Where you are* is on the fitting pages and the terminal strips' too, as they're each for one surface.
 - **Step 5, PR 537 (E173).** *What the marks mean* is the pack's first page after the finished panel's picture. It lists only the short forms this panel uses: no *PAN1* where there's no pan assembly.
 - **Found on the way (step 5), not built:** on the layouts' export, a narrow side's caption (*LEFT SIDE, FROM OUTSIDE: 250 DEEP × 1040 H mm · SCALE 1:10*) runs over the door's beside it. Worth an entry.
-- **Step 6, PR <n> (E175).** A jumper between blocks of the same levels and another size isn't offered, as well as warned of (CK-124): Ferrule would be offering what it then warns about. A terminal with no device is taken as a single-level one of no known size, so it's refused beside a double and never warned of for its size.
-- **Step 6, PR <n> (E177).** Past a terminal it doesn't join, the line goes over it, not under, where its field wires are.
+- **Step 6, PR 538 (E175).** A jumper between blocks of the same levels and another size isn't offered, as well as warned of (CK-124): Ferrule would be offering what it then warns about. A terminal with no device is taken as a single-level one of no known size, so it's refused beside a double and never warned of for its size.
+- **Step 6, PR 538 (E177).** Past a terminal it doesn't join, the line goes over it, not under, where its field wires are.
 
 ## 7. What follows
 
