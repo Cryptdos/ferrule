@@ -140,8 +140,8 @@ The user tests the final build only: **one build, one release**, its steps run s
 - **Step 7, PR 539 (E179).** KS-01's case is X7, on sheet 28: its end clamps hold its marker and it has no carrier. X5 keeps its carrier. In 3D the strip's name is on both now; a carrier's was blank.
 - **Step 7, PR 539 (E179).** The strip is drawn on the window's own colour, not the shade behind it: no one grey is 3 to 1 against that shade in all four themes.
 - **Step 7, PR 539 (E180).** The strip's window folds to its bar when a terminal's number is followed, as it would cover the sheet it's just opened.
-- **Step 8, PR <n> (E208, added during the build).** You showed how pans commonly mark their ways and lines, on a strip over the busbar; it's better than E186's numbers at the plate's edge, so it was logged and built in this step. The strip is 50 mm wide, so a pan's ways are 10 mm further out each side than at 0.9.90.
-- **Step 8, PR <n> (E208).** On a sheet the numbers are on the strip from about 1:5; smaller than that they're beside the ways as they were, and the lines aren't there.
+- **Step 8, PR 540 (E208, added during the build).** You showed how pans commonly mark their ways and lines, on a strip over the busbar; it's better than E186's numbers at the plate's edge, so it was logged and built in this step. The strip is 50 mm wide, so a pan's ways are 10 mm further out each side than at 0.9.90.
+- **Step 8, PR 540 (E208).** On a sheet the numbers are on the strip from about 1:5; smaller than that they're beside the ways as they were, and the lines aren't there.
 
 ## 7. What follows
 
