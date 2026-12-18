@@ -44,7 +44,7 @@
   import CharsWindow from "./CharsWindow.svelte";
   import GaProps from "./GaProps.svelte";
   import PlacePartsDialog from "./PlacePartsDialog.svelte";
-  import { addProjectDevice, closeUpGap, deleteGaItems, duplicateGaItems, nudgeGaItems, moveGaItems, rotateGaItems, setDevices } from "../../core/ops";
+  import { addLayoutSheet, addProjectDevice, closeUpGap, deleteGaItems, duplicateGaItems, nudgeGaItems, moveGaItems, rotateGaItems, setDevices } from "../../core/ops";
   import { duplicable, rowGap } from "../../core/ga";
   import { deviceRows, newDeviceFor } from "../../core/devicerows";
   import { alignElements, alignGaItems, distributeElements, distributeGaItems, type AlignHow, type DistributeHow } from "../../core/align";
@@ -58,6 +58,8 @@
   import AddModuleMenu from "./AddModuleMenu.svelte";
   import AddNetworkMenu from "./AddNetworkMenu.svelte";
   import PanelWindow from "./PanelWindow.svelte";
+  import type { Asset } from "../../core/model";
+  import type { Shot } from "../../core/shots";
   import Panel3dWindow from "./Panel3dWindow.svelte";
   import { packPictures } from "../scene3d";
   import SuppliesDialog from "./SuppliesDialog.svelte";
@@ -491,6 +493,20 @@
     const tile = editor.windowTile(name);
     if (tile) editor.closeTile(tile);
     else open[name] = !open[name];
+  }
+
+  /** *Place on a sheet…* (v0.9 E159): to that Layout sheet, or a new one, in Annotate, with the picture held for its box. */
+  function placeShotOn(sheet: string, held: { asset: Asset; shot: Shot }) {
+    let id = sheet;
+    if (id === "new" && !editor.apply((p) => void (id = addLayoutSheet(p, undefined, p.pages.at(-1)?.id).id))) return;
+    lastBench.layout = "annotate";
+    editor.setPage(id);
+    setMode("annotate");
+    editor.selection = [];
+    // Its window is folded away meanwhile; once it's placed a floating one is closed, so the sheet's seen.
+    editor.shot = { ...held, placed: () => void (open.view3d && !editor.windowTile("view3d") && toggle("view3d")) };
+    editor.tool = "shot";
+    editor.flash("Draw a box on the sheet for the picture (Esc cancels)");
   }
 
   /** Print: the sheets, or (the way round a failed export, v0.8 E371) the network diagram or the label plates. */
@@ -1001,7 +1017,7 @@
   {#if name === "panel"}
     <PanelWindow {editor} onclose={() => toggle("panel")} />
   {:else if name === "view3d"}
-    <Panel3dWindow {editor} {sim} onclose={() => toggle("view3d")} />
+    <Panel3dWindow {editor} {sim} onplace={placeShotOn} onclose={() => toggle("view3d")} />
   {:else if name === "distribution"}
     <SuppliesDialog {editor} onclose={() => toggle("distribution")} />
   {:else if name === "todraw"}

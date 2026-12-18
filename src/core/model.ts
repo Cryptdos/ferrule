@@ -106,8 +106,9 @@ export const FORMAT = "ferrule";
  * 102: v0.9.x4 step 19 (v0.9 E156), a push button's device's *Illuminated*, its lamp linked to it.
  * 103: v0.9.x4 step 20 (v0.9 E153), a pan assembly on a layout (GaItem kind "assembly"), its device's `pan`, *Show pan ways*.
  * 105: v0.9.x4 step 24 (v0.9 E161, E162), a switched neutral, a conductor's *Number by terminal* (`numberByTerminal`).
+ * 106: v0.9.x4 step 27 (v0.9 E159), a Picture's `shot`: how it was taken of the 3D view, for *Retake*.
  */
-export const FORMAT_VERSION = 105;
+export const FORMAT_VERSION = 106;
 
 export type ParamValue = string | number | boolean;
 

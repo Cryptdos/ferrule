@@ -115,7 +115,7 @@ The user tests the final build only: **one build, one release**, its steps run s
 1. **E80, the check's failures:** no network, a refusal or a slow answer says nothing and retries at the next hour; GitHub's rate limit (sixty an hour unauthenticated) is never near.
 2. **E149, the fonts offered:** the current interface font first, then faces Windows carries for screen reading (Segoe UI, Verdana, Tahoma, Calibri, Arial); nothing downloaded, nothing bundled.
 3. **E153, *Show pan ways*:** a project setting, off to start, beside the sheet's other drawing settings.
-4. **E155, the clear background** is offered as well as white; the sizes are the view's shape at 1920 or 3840 wide.
+4. **E155, the clear background** is offered as well as white; the sizes are 1920 × 1080 and 3840 × 2160, whatever shape the window is, with all that it shows in the picture.
 5. **E159, KS-01 carries no 3D picture:** a headless browser's WebGL can't be relied on for the print pictures; a test places a stored picture instead.
 6. **E132, *Clear*** asks nothing: undo brings the entries back.
 7. **E117, the tags' size on the canvas:** the schematic's tag size on screen, smaller only where a part can't hold it.
@@ -190,6 +190,10 @@ The user tests the final build only: **one build, one release**, its steps run s
 - **Step 26, PR 530 (E154).** *3D…* is on Simulate's bar too, on any sheet: it was on the panel's canvas alone, so it couldn't be opened while Simulate ran. It's watched only, as ruled.
 - **Step 26, PR 530 (E154).** A lit part glows in its own colour with no halo round it. A meter's figures and a screen's picture are the same on every one: they're a look, not readings.
 - **Step 26, PR 530.** Found on the way: on the panel's canvas in Simulate a fuse was the wrong way round, marked *0* and greyed while it was in and *I* with it out (the simulation calls a fuse *operated* when it's open). Put right, and the 3D view reads it the same way. And a controller module's last channel had no light in 3D: its lights are its own and one a channel.
+- **Step 27 (PR 531), E155, the export's controls** are a row that *Export picture…* opens under the 3D view's bar, not a window of their own: the picture is what's being looked at, and the set views move it.
+- **Step 27, E159, the sheet picked** is the Layout sheet that's open, else a new one, to start: nothing lands on a drawn-up sheet unasked. The picture has nothing behind it and its empty edges are trimmed, so it fills the box drawn. Once it's placed the 3D view closes if it was floating, to show the sheet; in a tile it stays.
+- **Step 27, E159, *Retake* is at rest:** it's taken from Annotate, where nothing's being simulated, so lamps lit in the first picture are out in the one that replaces it. To have them lit, place a new one while Simulate runs.
+- **The closing look (step 27), v0.9 E135:** the picked module's coloured head on Design's Controller page had its tag hard against the bar along its top; it's given room.
 
 ## 7. What follows
 

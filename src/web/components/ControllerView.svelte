@@ -735,7 +735,11 @@
     display: flex;
     flex-direction: column;
   }
-  /* A module's head by its IO type (v0.9 E135), in the pills' colours. */
+  /* A module's head by its IO type (v0.9 E135), in the pills' colours; its page's with room under the bar. */
+  .phead {
+    padding: 8px 8px 6px;
+    border-radius: 6px;
+  }
   button.ohead.io-di,
   .phead.io-di {
     background: var(--picked);

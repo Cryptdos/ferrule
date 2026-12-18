@@ -2599,6 +2599,8 @@ const SYMBOLS: SymbolDef[] = [
     palette: true,
     params: [
       { key: "asset", label: "Picture", type: "text", default: "", hidden: true },
+      // How it was taken of the 3D view (v0.9 E159), for *Retake*; empty on any other picture.
+      { key: "shot", label: "Taken", type: "text", default: "", hidden: true },
       { key: "w", label: "Width (units)", type: "number", min: 2, max: 200, default: 30 },
       { key: "h", label: "Height (units)", type: "number", min: 2, max: 120, default: 20 },
     ],

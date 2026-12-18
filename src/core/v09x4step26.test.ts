@@ -164,7 +164,7 @@ test("the scene shows a state without drawing the panel again; the window's in S
   expect(show).toContain('if ((this.shown.get(id) ?? "") === key) continue;');
   expect(readFileSync("src/web/components/Panel3dWindow.svelte", "utf8")).toContain("scene?.show(reader && sim ? reader(sim.state) : null)");
   const e = readFileSync("src/web/components/EditorView.svelte", "utf8");
-  expect(e).toContain("<Panel3dWindow {editor} {sim} onclose");
+  expect(e).toContain("<Panel3dWindow {editor} {sim} on");
   const bar = e.slice(e.indexOf('class="simnote"'), e.indexOf('{:else if editor.mode === "draft"}', e.indexOf('class="simnote"')));
   expect(bar).toContain("{@render button3d()}");
   // The panel's canvas had a fuse the wrong way round: *on*, to the simulation, is one that's open.

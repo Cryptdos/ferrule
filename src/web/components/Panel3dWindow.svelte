@@ -4,17 +4,21 @@
    * walls see-through by a slider, the door shut or open; orbit, pan and zoom. Nothing's edited or worked here; while
    * Simulate runs its parts show what they're doing (v0.9 E154, `states3d`), the scene and its camera kept. It's a
    * window as the others are, floating or in a tile beside the panel (v0.9 E129), and follows the layout as it's
-   * changed, looking from where it was (v0.9 E87). Its scene is `scene3d.ts`; three.js is loaded only when this opens.
+   * changed, looking from where it was (v0.9 E87). *Export picture…* saves what it shows, or a set view of it (v0.9 E155);
+   * *Place on a sheet…* puts that on a Layout sheet (v0.9 E159), the window folded away while its box is drawn.
+   * Its scene is `scene3d.ts`; three.js is loaded only when this opens.
    */
   import { onMount } from "svelte";
   import { panel3d } from "../../core/panel3d";
+  import { SET_VIEWS, SHOT_SIZES, type SetView, type Shot } from "../../core/shots";
+  import type { Asset } from "../../core/model";
   import type { Editor } from "../editor.svelte";
   import { stateReader } from "../../core/states3d";
-  import { PanelScene } from "../scene3d";
+  import { PanelScene, sheetPicture } from "../scene3d";
   import type { Simulator } from "../sim.svelte";
   import Modal from "./Modal.svelte";
 
-  let { editor, sim = null, onclose }: { editor: Editor; sim?: Simulator | null; onclose: () => void } = $props();
+  let { editor, sim = null, onplace, onclose }: { editor: Editor; sim?: Simulator | null; onplace: (sheet: string, held: { asset: Asset; shot: Shot }) => void; onclose: () => void } = $props();
 
   const model = $derived(panel3d(editor.project));
   /** Its slider and its door are kept with the editor, so moved into a tile and out it's as it was. */
@@ -52,9 +56,41 @@
   /** What each part reads, worked out once a simulation; then its state, each time that changes. */
   const reader = $derived(sim && model ? stateReader(editor.project, sim.circuit, model.blocks) : null);
   $effect(() => scene?.show(reader && sim ? reader(sim.state) : null));
+
+  // Export picture… (v0.9 E155): a set view moves the camera here, and what's here is what's saved.
+  let exporting = $state(false);
+  let size = $state(0);
+  let white = $state(true);
+  const sheets = $derived(editor.project.pages.filter((p) => p.ga && !p.surface));
+  let sheet = $state("");
+  /** The sheet it goes on: the one picked; till then the Layout sheet that's open, or a new one. */
+  const onto = $derived(sheets.some((p) => p.id === (sheet || editor.pageId)) ? sheet || editor.pageId : "new");
+  function aim(v: SetView) {
+    view.open = v === "open" && !!model?.door;
+    scene?.swing(view.open);
+    scene?.aim(v);
+  }
+  function save() {
+    const at = SHOT_SIZES[size]!;
+    scene?.shoot(scene.shot(), at.w, at.h, white)?.toBlob((b) => {
+      if (!b) return editor.flash("The picture couldn't be made here");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(b);
+      a.download = `${editor.fileName || editor.project.id} panel in 3D.png`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+      editor.flash(`Saved ${a.download}, ${at.w} × ${at.h}`);
+    }, "image/png");
+  }
+  function place() {
+    const shot = scene?.shot();
+    const asset = scene && shot ? sheetPicture(scene, shot) : null;
+    if (!asset || !shot) return editor.flash("The picture couldn't be made here");
+    onplace(onto, { asset, shot });
+  }
 </script>
 
-<Modal title="Panel in 3D" store="panel-3d" {onclose} width={980}>
+<Modal title="Panel in 3D" store="panel-3d" away={editor.tool === "shot"} {onclose} width={980}>
   <div class="three">
     {#if !model}<p class="hint">There's no panel to show.</p>{/if}
     <div class="bar">
@@ -68,7 +104,25 @@
         </span>
       {/if}
       <label class="walls" title="How much of the walls and the door is seen: at the right, solid">Walls <input type="range" min="0" max="1" step="0.05" bind:value={view.walls} /></label>
+      {#if model}<button class:active={exporting} onclick={() => (exporting = !exporting)} title="A picture of the panel as it's shown here, saved as a PNG or put on a Layout sheet">Export picture…</button>{/if}
     </div>
+    {#if exporting && model}
+      <div class="bar export">
+        <span class="seg">
+          {#each SET_VIEWS.filter((v) => v.view !== "open" || model?.door) as v (v.view)}<button onclick={() => aim(v.view)} title="{v.title}. Or turn it yourself: what's shown is what's taken">{v.name}</button>{/each}
+        </span>
+        <span class="grow"></span>
+        <select bind:value={size} title="How large the PNG is, in pixels">{#each SHOT_SIZES as s, i (s.w)}<option value={i}>{s.w} × {s.h}</option>{/each}</select>
+        <select bind:value={white} title="What's behind the panel in the PNG"><option value={true}>White behind</option><option value={false}>Nothing behind</option></select>
+        <button class="primary" disabled={!scene} onclick={save}>Save PNG</button>
+        <span class="rule"></span>
+        <select class="sheet" value={onto} onchange={(e) => (sheet = e.currentTarget.value)} title="The Layout sheet it goes on">
+          {#each sheets as p (p.id)}<option value={p.id}>{p.number}. {p.title}</option>{/each}
+          <option value="new">New Layout sheet</option>
+        </select>
+        <button disabled={!scene} onclick={place} title="Put this picture on that sheet, in a box you draw there. It's kept as it is: Retake in its Properties takes it again">Place on a sheet…</button>
+      </div>
+    {/if}
     <div class="view" bind:this={host}></div>
     <p class="hint">{hover || "Drag to turn it, right-drag or Shift-drag to move it, scroll to zoom. A part with no depth set is drawn dashed at a stand-in depth. Nothing is edited here."}</p>
     {#if failed}<p class="hint warn">The 3D view couldn't start here: {failed}</p>{/if}
@@ -98,6 +152,26 @@
   .dim {
     color: var(--text-3);
     font-size: 12px;
+  }
+  .export {
+    gap: 6px;
+    flex-wrap: wrap;
+    padding: 6px 8px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+  }
+  .rule {
+    width: 1px;
+    align-self: stretch;
+    background: var(--line);
+  }
+  .sheet {
+    max-width: 145px;
+  }
+  .bar > button.active {
+    background: var(--picked);
+    border-color: var(--accent);
+    color: var(--accent);
   }
   .seg {
     display: inline-flex;
