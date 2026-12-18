@@ -3,7 +3,7 @@ import { buildKs01 } from "../bench/ks01";
 import { buildPack, fixingsCount } from "./buildpack";
 import { FORMAT_VERSION } from "./model";
 import { platesToMake } from "./platemake";
-import { PLATE_HOLE_MM, PUSH_RIVET, plateHoles } from "./plates";
+import { PLATE_HOLE_MM, plateHoles } from "./plates";
 
 describe("v0.9 E25: push rivets, a label plate's standard fixing", () => {
   const { project: p } = buildKs01(null);
@@ -26,6 +26,7 @@ describe("v0.9 E23: a plate fixed by holes says its fixings", () => {
     const { project: p } = buildKs01(null);
     const rows = buildPack(p).flatMap((pg) => pg.rows ?? []);
     const row = rows.find((r) => r.what.includes("PHASES"))!;
-    expect(row.note).toBe(`2 × ${PUSH_RIVET}, in its 2 holes Ø3.2`);
+    // Short, in its own column, since v0.9 E169; which rivet is in the inventory.
+    expect(row.fixed).toBe("2 × push rivet Ø3.2");
   });
 });

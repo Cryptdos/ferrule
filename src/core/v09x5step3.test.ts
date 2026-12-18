@@ -2,7 +2,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { buildKs01 } from "../bench/ks01";
-import { buildPack, fixedWith, fixingsCount, marksOf, piecesOf } from "./buildpack";
+import { buildPack, fixedWith, fixingsCount, marksOf, piecesOf, placeNumbers } from "./buildpack";
 import { newProject } from "./model";
 import { addGaItem, ensurePanel, setPanelSize } from "./ops";
 
@@ -15,19 +15,19 @@ describe("v0.9 E166: a Ø2 pilot, then a self-drilling screw", () => {
   test("said with the count in the inventory, with no size, head or drive", () => {
     expect(counted("Backplate C2")).toEqual(["Self-drilling screws, rail and trunking: 22"]);
     expect(counted("Backplate C1")).toEqual(["Self-drilling screws, rail, trunking and pan assembly: 4"]);
-    const said = pages.flatMap((q) => [...q.rows.map((r) => r.note ?? ""), ...(q.tables ?? []).flatMap((t) => t.rows.flat())]).filter((s) => /self-drilling/i.test(s));
+    const said = pages.flatMap((q) => [...q.rows.map((r) => r.fixed ?? ""), ...(q.tables ?? []).flatMap((t) => t.rows.flat())]).filter((s) => /self-drilling/i.test(s));
     expect(said.length).toBeGreaterThan(5);
     for (const s of said) expect(s).not.toMatch(/Ø|\bM\d|pan head|hex|washer|\d\.\d/);
   });
   test("and in each step that uses them: the steps' counts come to the inventory's", () => {
     for (const pc of piecesOf(p)) {
       const rows = pages.filter((q) => (q.title === "Rail and trunking" || q.title === "Screwed down") && q.of === pc.name).flatMap((q) => q.rows);
-      const n = rows.reduce((a, r) => a + Number(/^(\d+) × (self-drilling screw|welded stud|bolt or welded stud)$/.exec(r.note ?? "")?.[1] ?? 0), 0);
+      const n = rows.reduce((a, r) => a + Number(/^(\d+) × (self-drilling screw|welded stud|bolt or welded stud)$/.exec(r.fixed ?? "")?.[1] ?? 0), 0);
       expect(`${pc.name} ${n}`).toBe(`${pc.name} ${marksOf(p, pc).filter((m) => m.kind === "pilot" || m.kind === "stud").length}`);
     }
     // A part fixed through its own holes, which its device doesn't hold: what with, not how many.
     const bar = pages.filter((q) => q.title === "Screwed down" && q.of === "Backplate C2").flatMap((q) => q.rows).find((r) => r.what.startsWith("Earth bar"))!;
-    expect(bar.note).toBe("self-drilling screws, through its own holes");
+    expect(bar.fixed).toBe("self-drilling screws, through its own holes");
   });
 });
 
@@ -68,9 +68,11 @@ describe("v0.9 E168: the rail and trunking steps show their fixings", () => {
     addGaItem(q, plate.id, { kind: "rail", x: 100, y: 100, w: 35, h: 440, upright: true });
     const step = buildPack(q).find((x) => x.title === "Rail and trunking")!;
     expect(step.items[0]!.fixings).toEqual([[117.5, 120], [117.5, 320], [117.5, 520]]);
-    expect(step.rows[0]!.note).toBe("3 × self-drilling screw");
+    expect(step.rows[0]!.fixed).toBe("3 × self-drilling screw");
     const print = src("web/components/PackPrint.svelte");
     expect(print).toContain("{#each it.fixings ?? [] as q, i (i)}");
-    expect(print).toContain("{@const at = numberAt(it)}");
+    // Between the first two, over neither.
+    const at = placeNumbers(step.items, 0.15, step.area!).get(step.items[0]!.id)!.at;
+    expect(at).toEqual([117.5, 220]);
   });
 });
