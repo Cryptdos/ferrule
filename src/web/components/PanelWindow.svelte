@@ -51,16 +51,17 @@
         </div>
       {:else if picked === "rules"}
         <div class="card">
-          <div class="chead"><strong>Rules of thumb</strong><span class="q" title="Rules of thumb a builder works to, for the whole panel: Check gives an info line, never an error">?</span></div>
+          <div class="chead"><strong>Rules of thumb</strong><span class="q" title="Rules of thumb a builder works to, for the whole panel: Check gives an info line, or a warning for the door's edge, never an error">?</span></div>
           <div class="grid">
             <label title="A part on a rail nearer than this to trunking alongside it: an info line">Room from trunking (mm)<input type="number" min="0" step="5" value={lr.trunkingRoom} onchange={(e) => editor.apply((p) => setLayoutRules(p, { trunkingRoom: e.currentTarget.value === "" ? null : num(e.currentTarget.value) }))} /></label>
             <label title="A rail with less than this of its length free: an info line">Spare rail (%)<input type="number" min="0" max="100" step="5" value={lr.spareRail} onchange={(e) => editor.apply((p) => setLayoutRules(p, { spareRail: e.currentTarget.value === "" ? null : num(e.currentTarget.value) }))} /></label>
+            <label title="A part on the door, or its plate, nearer a door's edge than this: a warning. 0, none">Door edge clearance (mm)<input type="number" min="0" step="5" value={lr.doorEdge} onchange={(e) => editor.apply((p) => setLayoutRules(p, { doorEdge: num(e.currentTarget.value) }))} /></label>
             <label title="The build pack's rail and trunking fixings (v0.9 E10): a pilot hole's size for a self-tapper">Pilot (mm)<input type="number" min="0.5" step="0.5" value={lr.pilot} onchange={(e) => editor.apply((p) => setLayoutRules(p, { pilot: e.currentTarget.value === "" ? null : num(e.currentTarget.value) }))} /></label>
             <label title="A fixing this far in from each end of a rail or trunking">Fixing inset (mm)<input type="number" min="0" step="5" value={lr.fixInset} onchange={(e) => editor.apply((p) => setLayoutRules(p, { fixInset: e.currentTarget.value === "" ? null : num(e.currentTarget.value) }))} /></label>
             <label title="Fixings between, evenly, no more than this apart">Fixing spacing (mm)<input type="number" min="10" step="10" value={lr.fixSpacing} onchange={(e) => editor.apply((p) => setLayoutRules(p, { fixSpacing: e.currentTarget.value === "" ? null : num(e.currentTarget.value) }))} /></label>
             <label title="Marks nearer than this to one another go on another pass of a mark-out or a drill step (v0.9 E109), so each figure is plainly its mark's">Mark-out spacing (mm)<input type="number" min="1" step="1" value={lr.markSpacing} onchange={(e) => editor.apply((p) => setLayoutRules(p, { markSpacing: e.currentTarget.value === "" ? null : num(e.currentTarget.value) }))} /></label>
           </div>
-          <p class="hint">A device's <em>Clear above</em> and <em>Clear below</em> are its own, set on its device.</p>
+          <p class="hint">A device's clearances above and below it are <em>Room from trunking</em> until its own are set on its device (<em>Clear above</em>, <em>below</em>).</p>
         </div>
       {:else}
         {@const which = picked}

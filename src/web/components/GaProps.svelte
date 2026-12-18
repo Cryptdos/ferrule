@@ -11,7 +11,6 @@
     GA_SCALES,
     VIEW_NAMES,
     isWallView,
-    deviceSize,
     gaItemDevice,
     partDevice,
     itemStrip,
@@ -27,7 +26,6 @@
     layoutRules,
     gaSize,
     isDoorDevice,
-    moduleGaSize,
     railFill,
     DIN_RAIL_MM,
     railNumber,
@@ -46,7 +44,7 @@
   } from "../../core/ga";
   import type { DoorLegend, GaView, TextPlace } from "../../core/model";
   import { earthPointsLine } from "../../core/checks";
-  import { clockText, handleAngles, throughPage, deviceCutout, doorDevicePart, doorDeviceSize, earthBarPitch, earthBarSize, handleTie, hasDoorHandle, placedParts, TRUNKING_WIDTHS, trunkingSize } from "../../core/ga";
+  import { clockText, handleAngles, throughPage, deviceCutout, doorDevicePart, doorDeviceSize, partDeviceSize, earthBarPitch, earthBarSize, handleTie, hasDoorHandle, placedParts, TRUNKING_WIDTHS, trunkingSize } from "../../core/ga";
   import { DOOR_LEGENDS, EARTH_BAR_THREADS, EARTH_BAR_WAYS } from "../../core/model";
   /** The nine places for a label plate's text, row by row. */
   const PLACES: (TextPlace | "middle")[] = ["top-left", "top", "top-right", "left", "middle", "right", "bottom-left", "bottom", "bottom-right"];
@@ -91,15 +89,8 @@
   const stripName = $derived(one && one.kind === "device" && !one.part ? itemStrip(editor.project, one) : null);
   const stripDone = $derived(!!stripName && (one?.refs ?? []).every((r) => !!byId.get(r)?.e.device && editor.project.devices?.some((d) => d.id === byId.get(r)!.e.device)));
   const libEntry = $derived(dev && useLib ? deviceLibrary.bySerial(dev.serial) : undefined);
-  /** The size it has from its device (a strip: each terminal its device). */
-  const devSize = $derived.by(() => {
-    if (!one) return null;
-    if (!dev || stripName) return null;
-    if (mod) return moduleGaSize(editor.project, mod);
-    return first ? deviceSize(editor.project, first) : null;
-  });
-  /** Sized by hand since the device was picked (either way round). */
-  const handSized = $derived(!!devSize && !!one && !((one.w === devSize.w && one.h === devSize.h) || (one.w === devSize.h && one.h === devSize.w)));
+  /** The size it takes from its device (v0.9 E92), as it's turned: shown, not typed; none with no device. */
+  const devSize = $derived(one ? partDeviceSize(editor.project, one) : null);
   const num = (v: string) => Number(v);
 
   // The sheet: its view, its door (one or two leaves, or another sheet's door) and what it shows.
@@ -301,10 +292,10 @@
       {@const other = one.part === "handle" ? parts.body : parts.handle}
       <div class="pair">
         {#if tie}
-          <p class="hint">{one.part === "handle" ? "Its body is" : "Its handle is"} on sheet {other!.page.number}, in line through the door: moving one moves the other.</p>
+          <p class="hint">{one.part === "handle" ? "Its body is" : "Its handle is"} on {where(other!.page)}, in line through the door: moving one moves the other.</p>
           <button onclick={() => first && editor.apply((p) => setHandleFree(p, first.id, true))} title="Place and move them apart, as on an offset shaft kit">Free its handle</button>
         {:else if parts.handle?.it.free}
-          <p class="hint">Its handle is freed: {one.part === "handle" ? "its body" : "it"} moves alone{other ? ` (on ${other.page.surface ? other.page.title : `sheet ${other.page.number}`})` : ""}.</p>
+          <p class="hint">Its handle is freed: {one.part === "handle" ? "its body" : "it"} moves alone{other ? ` (on ${where(other.page)})` : ""}.</p>
           <button disabled={!parts.body} onclick={() => first && editor.apply((p) => setHandleFree(p, first.id, false))} title="Bring the handle back in front of the body">Line up again</button>
         {:else if !other}
           <p class="hint">{one.part === "handle" ? "Its body isn't" : "Its handle isn't"} on the panel yet: Place parts… offers it, and it lines up.</p>
@@ -402,12 +393,6 @@
           <button class="link-btn" onclick={() => editor.goToDevice(dev.id)} title="Devices… on the Project tab with this device picked, to edit it">Go to device</button>
         {/if}
       </div>
-      {#if dev && devSize && handSized}
-        <p class="hint">
-          Sized by hand: {one.w} × {one.h} mm (its device says {devSize.w} × {devSize.h}).
-          <button class="link-btn" onclick={() => editor.apply((p) => setDevices(p, [rowKey], dev.id))}>Back to its device's size</button>
-        </p>
-      {/if}
       {#if libEntry?.files.length}
         <div class="files">
           {#each libEntry.files as f (f.name)}
@@ -596,16 +581,24 @@
         {@const along = !one.upright}
         <label>Width (mm)<input class="fixed" type="number" value={DIN_RAIL_MM} readonly title="All DIN rail is 35 mm" /></label>
         <label>Length (mm)<input type="number" step="5" min="5" value={along ? one.w : one.h} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, along ? { w: num(e.currentTarget.value) } : { h: num(e.currentTarget.value) }))} /></label>
+      {:else if devSize}
+        <!-- A part with a device is its device's size (v0.9 E92): read only here, its depth with it. -->
+        <label title="From its device">Width (mm)<input type="number" value={one.w} disabled /></label>
+        <label title="From its device">Height (mm)<input type="number" value={one.h} disabled /></label>
+        <label title="From its device">Depth (mm)<input type="number" value={devSize.d || ""} placeholder="not set" disabled /></label>
       {:else}
       <label>Width (mm)<input type="number" step="5" value={one.w} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { w: num(e.currentTarget.value) }))} /></label>
       <label>Height (mm)<input type="number" step="5" value={one.h} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { h: num(e.currentTarget.value) }))} /></label>
       {/if}
       {/if}
     </div>
+    {#if devSize && dev}
+      <p class="hint">Its size is from its device. <button class="link-btn" onclick={() => editor.goToDevice(dev.id)} title="The Devices window with its device picked">Devices →</button></p>
+    {/if}
     {#if doorSize}
-      {@const dd = gaItemDevice(editor.project, one)}
-      <p class="hint">{doorSize.from === "device" ? "From its device: its size is its device's, not sized here." : one.part === "handle" ? "Default: a door handle's size, not sized here." : "Default: a door device's generic size until it has a device, not sized here."}
-        {#if one.part !== "handle"}<!-- With no device, the Devices window itself (v0.8 E279); a device is given its part from *In Design →*. --><button class="link-btn" onclick={() => (dd ? editor.goToDevice(dd.id) : editor.openDevices([]))} title={dd ? "The Devices window with its device picked, to edit it" : "The Devices window: make a device there, then give it this part in Design"}>Devices →</button>{/if}</p>
+      {@const dd = one.part === "handle" ? partDevice(editor.project, one) : gaItemDevice(editor.project, one)}
+      <p class="hint">{doorSize.from === "device" ? "From its device: its size is its device's, not sized here." : one.part === "handle" ? "Default: a door handle's size, until its isolator's device has one." : "Default: a door device's generic size until it has a device, not sized here."}
+        {#if one.part !== "handle" || dd}<!-- With no device, the Devices window itself (v0.8 E279); a device is given its part from *In Design →*. --><button class="link-btn" onclick={() => (dd ? editor.goToDevice(dd.id) : editor.openDevices([]))} title={dd ? "The Devices window with its device picked, to edit it" : "The Devices window: make a device there, then give it this part in Design"}>Devices →</button>{/if}</p>
     {/if}
     {/if}
     <div class="buttons">
@@ -620,7 +613,7 @@
       >
     </div>
     {#if one.kind === "frame"}<p class="hint">Drag to move (5 mm steps, Ctrl for 1 mm). Its size is its detail's at its scale.</p>
-    {:else if one.kind !== "dim"}<p class="hint">Drag to move (5 mm steps, Ctrl for 1 mm){doorSize ? "." : one.kind === "trunking" ? "; drag the square at its end for its length." : one.kind === "earthbar" ? "; its size comes from its thread and ways." : "; drag the corner square to size it."}{one.kind !== "device" && one.kind !== "detail" ? " Ctrl+D makes a copy." : ""}</p>{/if}
+    {:else if one.kind !== "dim"}<p class="hint">Drag to move (5 mm steps, Ctrl for 1 mm){doorSize || devSize ? "." : one.kind === "trunking" ? "; drag the square at its end for its length." : one.kind === "earthbar" ? "; its size comes from its thread and ways." : "; drag the corner square to size it."}{one.kind !== "device" && one.kind !== "detail" ? " Ctrl+D makes a copy." : ""}</p>{/if}
   {:else if items.length > 1}
     <h3>{items.length} items</h3>
     <div class="buttons">

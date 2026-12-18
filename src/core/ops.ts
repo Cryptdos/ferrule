@@ -72,7 +72,7 @@ import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
 import { levelKinds, levelProblem, stripNames, stripTerminals, terminalSuits, tidyBelow, type StripSetup } from "./strips";
 import { jumperProblem } from "./jumpers";
-import { DETAIL_ZOOMS, isAngle, TRUNKING_WIDTHS, duplicable, placeOnRail, railPlacement, railRow, railUnder, gaFrame, sheetToGa, allDetails, detailOf, detailSpace, doorCells, doorOwner, doorPanes, ENCL, paneName, paneRef, panelPlates, plateRect, wallName, gaSize, isWallView, freeHandlesOutOfLine, panelFront, panelWall, plateBehind, plateCell, plateNames, surfaceName, wallSize, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, isView, viewScales, GA_SCALES, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, fitEarthBar, doorDevicePart, doorDeviceSize, withRailKit, DIN_RAIL_MM, runsUp, onTrunking, gaItemName, wholeMm, isDoorView, isSideView, sideSize } from "./ga";
+import { DETAIL_ZOOMS, isAngle, TRUNKING_WIDTHS, duplicable, placeOnRail, railPlacement, railRow, railUnder, gaFrame, sheetToGa, allDetails, detailOf, detailSpace, doorCells, doorOwner, doorPanes, ENCL, paneName, paneRef, panelPlates, plateRect, wallName, gaSize, isWallView, freeHandlesOutOfLine, panelFront, panelWall, plateBehind, plateCell, plateNames, surfaceName, wallSize, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, isView, viewScales, GA_SCALES, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, fitEarthBar, doorDevicePart, handleSize, partDeviceSize, doorDeviceSize, withRailKit, DIN_RAIL_MM, runsUp, onTrunking, gaItemName, wholeMm, isDoorView, isSideView, sideSize } from "./ga";
 import { panelDataJson, type PanelSet, type PanelDataRow } from "./annotations";
 import { netPlaces } from "./panelview";
 export { earthBarSize } from "./ga";
@@ -3173,7 +3173,7 @@ function joinHandle(project: Project, page: Page, it: GaItem): void {
     else Object.assign(it, { x: want.x, y: want.y });
     return;
   }
-  const s = gaSizes(project).handle!;
+  const s = handleSize(project, el);
   const want = centred([it.x + it.w / 2 + off.dx, it.y + it.h / 2 + off.dy], s.w, s.h);
   if (!wontGo(project, off.front, want)) (off.front.gaItems ??= []).push({ id: newId("g"), kind: "device", ...want, refs: [el.id], part: "handle" });
 }
@@ -3257,6 +3257,9 @@ function updateGaItemAs(project: Project, pageId: string, id: string, patch: Par
   // A door device is its device's size, and has no text of its own (v0.8 E184, E189).
   const door = !!doorDevicePart(project, it);
   if (door && (patch.w !== undefined || patch.h !== undefined)) throw new OpError("A door device is its device's size: change it in Devices");
+  // Any other part with a device is its device's size (v0.9 E92): turned by *Rotate*, never sized.
+  const own = partDeviceSize(project, it);
+  if (own && ((patch.w !== undefined && r(patch.w) !== it.w) || (patch.h !== undefined && r(patch.h) !== it.h))) throw new OpError("Its size is its device's: change it in Devices");
   // Trunking's width is picked from its list, never typed or dragged (v0.8 E190): only its length changes here.
   if (it.kind === "trunking") {
     if (it.upright) delete patch.w;
@@ -3776,9 +3779,9 @@ export function setPanelSet(project: Project, which: PanelSet, rows: PanelDataRo
 
 /** Change a generic GA size for this project (null: back to the generic one). */
 /** The panel's rules of thumb (v0.9 E9): a figure set, or null for its usual one. */
-export function setLayoutRules(project: Project, patch: { trunkingRoom?: number | null; spareRail?: number | null; pilot?: number | null; fixInset?: number | null; fixSpacing?: number | null; markSpacing?: number | null }): void {
+export function setLayoutRules(project: Project, patch: { trunkingRoom?: number | null; spareRail?: number | null; pilot?: number | null; fixInset?: number | null; fixSpacing?: number | null; markSpacing?: number | null; doorEdge?: number | null }): void {
   const r = { ...(project.layoutRules ?? {}) };
-  for (const k of ["trunkingRoom", "spareRail", "pilot", "fixInset", "fixSpacing", "markSpacing"] as const) {
+  for (const k of ["trunkingRoom", "spareRail", "pilot", "fixInset", "fixSpacing", "markSpacing", "doorEdge"] as const) {
     if (!(k in patch)) continue;
     const v = patch[k];
     if (v === null || v === undefined) delete r[k];
@@ -3904,13 +3907,25 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
     if (m.length) dev.mounting = m;
     else delete dev.mounting;
   }
-  // Its clearances (v0.9 E9): mm, empty for none.
+  // Its clearances (v0.9 E9): mm; empty, the panel's own (v0.9 E142), and 0 none.
   for (const k of ["clearAbove", "clearBelow"] as const) {
     if (!(k in patch)) continue;
     const n = patch[k];
     if (n !== undefined && !(n >= 0)) throw new OpError("A clearance is in mm, 0 or more");
-    if (n) dev[k] = n;
+    if (n !== undefined) dev[k] = n;
     else delete dev[k];
+  }
+  // A door isolator's handle's own size (v0.9 E93), and its colours (E98).
+  for (const k of ["handleW", "handleH"] as const) {
+    if (!(k in patch)) continue;
+    const n = patch[k];
+    if (n !== undefined && !(n > 0)) throw new OpError("A handle's size is in mm, more than 0");
+    if (n && dev.kind === "isolator") dev[k] = n;
+    else delete dev[k];
+  }
+  if ("handleColours" in patch) {
+    if (patch.handleColours === "black-grey" && dev.kind === "isolator") dev.handleColours = "black-grey";
+    else delete dev.handleColours;
   }
   // An isolator's door handle (v0.9 E7): a lever keeps its length; back to rotary, its length goes.
   if ("handle" in patch) {

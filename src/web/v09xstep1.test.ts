@@ -18,7 +18,7 @@ describe("v0.9 E44: every device's page shows its kind's section", () => {
     const iso = (ks.project.devices ?? []).find((d) => d.kind === "isolator");
     expect(iso).toBeDefined();
     const rows = kindSection(iso!);
-    for (const r of ["Handle", "Mounting", "Clear above", "below", "Cut-out"]) expect(rows).toContain(r);
+    for (const r of ["Handle", "Mounting", "Clear above, below", "Cut-out"]) expect(rows).toContain(r);
     expect(kindSection({ kind: "isolator", handle: "lever" })).toContain("Length (mm)");
     expect(kindSection({ kind: "isolator" })).not.toContain("Length (mm)");
   });
@@ -27,13 +27,13 @@ describe("v0.9 E44: every device's page shows its kind's section", () => {
     for (const kind of ["mcb", "relay", "contactor", "terminal", "module", "psu"]) {
       const rows = kindSection({ kind });
       expect(rows).toContain("Mounting");
-      expect(rows).toContain("Clear above");
+      expect(rows).toContain("Clear above, below");
     }
   });
 
   test("a door device keeps its door rows; no kind keeps its thread", () => {
     expect(kindSection({ kind: "lamp" })).toEqual(expect.arrayContaining(["Colour", "Door cut-out", "Mounting"]));
-    expect(kindSection({ kind: "selector" })).not.toContain("Clear above");
+    expect(kindSection({ kind: "selector" })).not.toContain("Clear above, below");
     expect(kindSection({})).toContain("Thread");
   });
 });

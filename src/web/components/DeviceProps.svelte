@@ -15,7 +15,7 @@
    * in the place it lives (v0.8 E114): a project's device in the project, a library device in the library.
    * Editing one never changes the other; they're brought together only by a sync, from the Devices window.
    */
-  import { ANGLE_STEP, HANDLE_ANGLES, SELECTOR_ANGLES, SUITS, clockText, suitsGrouped } from "../../core/ga";
+  import { ANGLE_STEP, HANDLE_ANGLES, SELECTOR_ANGLES, SUITS, clockText, gaSizes, layoutRules, suitsGrouped } from "../../core/ga";
   import { rowsUsing, type DeviceRow } from "../../core/devicerows";
   import { BUTTON_COLOURS, deviceSays, editGives, editTakes, everyCap, type ChannelCaps, type ChannelCapsSet, type DeviceEntry, type DeviceTerminal, type ProjectDevice, type Takes } from "../../core/devices";
   import { LAMP_COLOURS } from "../../core/symbols";
@@ -41,6 +41,12 @@
   const own = $derived(row ? row.device : at.device ? editor.project.devices?.find((d) => d.id === at.device) : undefined);
   const dev: ProjectDevice | DeviceEntry | undefined = $derived(lib ?? own);
   const users = $derived(own ? rowsUsing(rows, own.id) : []);
+
+  /** The panel's clearance, a device's own until it has one (v0.9 E142); and a handle's usual size (v0.9 E93). */
+  const panelClear = $derived(layoutRules(editor.project).trunkingRoom);
+  const usualHandle = $derived(gaSizes(editor.project).handle!);
+  /** A clearance typed: empty, the panel's; 0, none. */
+  const clearOf = (v: string) => (v.trim() === "" ? undefined : Math.max(0, Number(v) || 0));
 
   // What its universal channels can be (v0.8 E340, E341): for all of them, or one channel apart.
   let capsFor = $state("");
@@ -82,7 +88,7 @@
     }
   }
 
-  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "terminals" | "mounting" | "ownPlate" | "handle" | "angles" | "leverLength" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "diWets" | "diReads" | "doMaxA" | "outMaxA" | DrivenField>>;
+  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "terminals" | "mounting" | "ownPlate" | "handle" | "angles" | "leverLength" | "handleW" | "handleH" | "handleColours" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "diWets" | "diReads" | "doMaxA" | "outMaxA" | DrivenField>>;
   /** One change, where the device lives: the library's device in the library, the project's in the project. */
   function save(patch: Patch) {
     if (lib) {
@@ -330,7 +336,7 @@
       <section>
         <h4>Size and print</h4>
         <div class="row" title="Width × height as seen on the backplate (along the rail × up the panel), and depth, from the datasheet's dimensions">
-          <span>W × H × D</span>
+          <span>{dev.kind === "isolator" ? "Body W × H × D" : "W × H × D"}</span>
           <span class="wh">
             <input class="mm" type="number" min="1" step="0.1" value={dev.w} onchange={(e) => num(e.currentTarget.value) > 0 && save({ w: num(e.currentTarget.value) })} /> ×
             <input class="mm" type="number" min="1" step="0.1" value={dev.h} onchange={(e) => num(e.currentTarget.value) > 0 && save({ h: num(e.currentTarget.value) })} /> ×
@@ -416,10 +422,14 @@
           {/if}
           {#if !(dev.kind === "lamp" || dev.kind === "pushbutton" || dev.kind === "selector")}
             <!-- Its clearances (v0.9 E9): room kept clear above and below it on a layout, for its air; Check's info line
-                 names what's fitted there. -->
-            <div class="row" title="Room kept clear above and below it on a layout (a drive's 100 mm, for its air). Check says what's fitted there, an info line. Empty, none">
-              Clear above <input type="number" min="0" step="5" class="short" value={dev.clearAbove ?? ""} placeholder="mm" onchange={(e) => save({ clearAbove: Number(e.currentTarget.value) || undefined })} />
-              below <input type="number" min="0" step="5" class="short" value={dev.clearBelow ?? ""} placeholder="mm" onchange={(e) => save({ clearBelow: Number(e.currentTarget.value) || undefined })} />
+                 names what's fitted there. Until it has its own, the panel's is shown as its (v0.9 E142). -->
+            <div class="row" title="Room kept clear above and below it on a layout (a drive's 100 mm, for its air). Check says what's fitted there, an info line. Empty, the panel's own, its Rules of thumb's Room from trunking; 0, none">
+              <span>Clear above, below</span>
+              <span class="wh">
+                <input type="number" min="0" step="5" class="mm" value={dev.clearAbove ?? ""} placeholder={String(panelClear)} aria-label="Clear above, mm" onchange={(e) => save({ clearAbove: clearOf(e.currentTarget.value) })} />
+                <input type="number" min="0" step="5" class="mm" value={dev.clearBelow ?? ""} placeholder={String(panelClear)} aria-label="Clear below, mm" onchange={(e) => save({ clearBelow: clearOf(e.currentTarget.value) })} />
+                mm{dev.clearAbove === undefined && dev.clearBelow === undefined ? ", the panel's" : ""}
+              </span>
             </div>
           {/if}
           {#if dev.kind === "isolator"}
@@ -430,11 +440,19 @@
                 <option value="lever">Lever</option>
               </select>
             </label>
-            <!-- Its handle's colour (v0.9 E39): the grip drawn in it on the door; unset, black. -->
-            <label class="row" title="Its handle's grip, drawn in this colour on the door. Unset, black">Colour
-              <select value={dev.colour ?? ""} onchange={(e) => save({ colour: e.currentTarget.value || undefined })}>
-                <option value="">Not said (black)</option>
-                {#each BUTTON_COLOURS as c (c.code)}<option value={c.code}>{c.label}</option>{/each}
+            <!-- Its handle on the door has a size of its own (v0.9 E93): W × H × D above is its body's, behind the door. -->
+            <div class="row" title="Its handle on the door, its front plate's width and height. Its body, behind the door, is W × H × D under Size and print. Empty, a usual handle's">
+              <span>Handle's size</span>
+              <span class="wh">
+                <input class="mm" type="number" min="1" step="0.1" value={dev.handleW ?? ""} placeholder={String(usualHandle.w)} aria-label="Handle's width, mm" onchange={(e) => save({ handleW: num(e.currentTarget.value) || undefined })} /> ×
+                <input class="mm" type="number" min="1" step="0.1" value={dev.handleH ?? ""} placeholder={String(usualHandle.h)} aria-label="Handle's height, mm" onchange={(e) => save({ handleH: num(e.currentTarget.value) || undefined })} /> mm
+              </span>
+            </div>
+            <!-- Its colours (v0.9 E98, in place of v0.9 E39's one *Colour*): the 3D view's; the drawings are line only. -->
+            <label class="row" title="Its handle's colours in the 3D view: a door isolator's is red on yellow. The drawings are line only">Handle colours
+              <select value={dev.handleColours ?? ""} onchange={(e) => save({ handleColours: e.currentTarget.value === "black-grey" ? "black-grey" : undefined })}>
+                <option value="">Red on yellow</option>
+                <option value="black-grey">Black and grey</option>
               </select>
             </label>
             {#if dev.handle === "lever"}

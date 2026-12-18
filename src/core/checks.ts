@@ -8,7 +8,7 @@ import { distributionChecks, supplyChecks, supplyJoins, switchedLineChecks } fro
 import { drivenText, earthBarDiffers, partDiffers } from "./drives";
 import { levelKinds, levelName, pieceWhat, stripFindings, stripNames, stripPieces, terminalSuits } from "./strips";
 import { jumperFault, jumperName, terminalConductors } from "./jumpers";
-import { gaWords, layoutRules, nearTrunking, inClearance, leverFouls, depthClashes, throughPage, placedAs, SUITS, bareTerminalSize, deviceById, gaItemDevice, railUnder, uprightRailUnder, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, isWallView, gaSize, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
+import { gaWords, layoutRules, nearTrunking, inClearance, leverFouls, handleFouls, nearDoorEdge, depthClashes, throughPage, placedAs, SUITS, bareTerminalSize, deviceById, gaItemDevice, railUnder, uprightRailUnder, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, isWallView, gaSize, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
 import { PLATE_HOLE_MM, fitPlateText, plateFitNote, plateFixing, plateHoles, plateLineSizes, plateRoom, plateTextBox, symbolBox } from "./plates";
 import { textWidth } from "./textwidth";
 import { resolveFields } from "./fields";
@@ -432,6 +432,7 @@ function checkAll(project: Project): Finding[] {
   out.push(...depthChecks(project));
   out.push(...cutoutChecks(project));
   out.push(...leverChecks(project));
+  out.push(...doorEdgeChecks(project));
   out.push(...deviceDiffersChecks(project));
   out.push(...stripChecks(project));
   out.push(...jumperChecks(project));
@@ -453,7 +454,7 @@ function checkAll(project: Project): Finding[] {
     const rules = layoutRules(project);
     for (const page of project.pages) {
       // Room from trunking to a rail's parts (v0.9 E9), and a device's clearances: rules of thumb, info lines only.
-      for (const t of page.ga && page.ga.view !== "detail" ? nearTrunking(page, rules.trunkingRoom) : []) {
+      for (const t of page.ga && page.ga.view !== "detail" ? nearTrunking(page, rules.trunkingRoom, (it) => gaItemDevice(project, it)) : []) {
         const n = railNumber(page, t.rail);
         const names = t.parts.map((p) => `${gaItemName(project, p.it) || "a device"} (${p.gap} mm)`);
         out.push({ level: "info", message: `${sheetName(page)}: rail ${n}: ${names.join(", ")} nearer than ${rules.trunkingRoom} mm to trunking`, pageId: page.id, ids: [t.run.id, ...t.parts.map((p) => p.it.id)] });
@@ -848,17 +849,38 @@ export function cutoutChecks(project: Project): Finding[] {
   return out;
 }
 
-/** A door isolator's lever (v0.9 E7) whose swing, off to on, crosses another part or a plate on its door. */
+/**
+ * A door isolator's lever (v0.9 E7) whose swing, off to on, crosses another part or a plate on its door; and a part on a
+ * handle itself, a lever's or a rotary's (v0.9 E95: only a lever's swing was looked at, so a lamp on its boss said
+ * nothing until it was moved into the swing).
+ */
 export function leverChecks(project: Project): Finding[] {
   const out: Finding[] = [];
   for (const page of project.pages) {
     if (page.ga?.view !== "door-front") continue;
+    for (const { it, over } of handleFouls(project, page)) {
+      const names = over.map((o) => gaItemName(project, o) || "a device");
+      out.push({ level: "warning", message: `${sheetName(page)}: ${names.join(", ")} ${names.length === 1 ? "is" : "are"} over ${gaItemName(project, it) || "an isolator"}'s handle`, pageId: page.id, ids: [it.id, ...over.map((o) => o.id)] });
+    }
     for (const { it, over } of leverFouls(project, page)) {
       const names = over.map((o) => (o.kind === "label" ? plateTag(o) : gaItemName(project, o) || "a device"));
       out.push({ level: "warning", message: `${sheetName(page)}: ${gaItemName(project, it) || "an isolator"}'s lever swings over ${names.join(", ")}`, pageId: page.id, ids: [it.id, ...over.map((o) => o.id)] });
     }
   }
   return out;
+}
+
+/** A door's parts and plates too near its edge (v0.9 E96), by the panel's *Door edge clearance*: a warning each. */
+export function doorEdgeChecks(project: Project): Finding[] {
+  const room = layoutRules(project).doorEdge;
+  return project.pages.flatMap((page) =>
+    nearDoorEdge(project, page, room).map(({ it, gap, plate }) => ({
+      level: "warning" as const,
+      message: `${sheetName(page)}: ${it.kind === "label" ? plateTag(it) : gaItemName(project, it) || "a device"}${it.part === "handle" ? "'s handle" : plate ? "'s plate" : ""} is ${gap} mm from the door's edge, nearer than ${room} mm`,
+      pageId: page.id,
+      ids: [it.id],
+    })),
+  );
 }
 
 /** Parts that meet inside the enclosure by their depths (v0.9 E4), naming both. Only where every depth is set. */

@@ -117,7 +117,7 @@ describe("revision list and symbol legend", () => {
 describe("GA device table", () => {
   const relay: DeviceEntry = parseDeviceEntry({ id: "relay-4co", serial: "RLY4C023", name: "Relay 4CO", maker: "Maker", part: "1234567", kind: "relay", w: 30.6, h: 101.8, d: 82.3 });
 
-  test("picking a device sizes the part; a hand-sized part keeps its size when the device changes", () => {
+  test("picking a device sizes the part, which is its device's size from then on (v0.9 E92); with none, its own", () => {
     const { p, pg } = project();
     const k1 = addElement(p, pg, "coil", [20, 60]);
     const k2 = addElement(p, pg, "coil", [30, 60]);
@@ -128,14 +128,14 @@ describe("GA device table", () => {
     // Picked for the parts (in Design, v0.5 A70): what's placed takes its size.
     setDevices(p, [`el:${k1.id}`, `el:${k2.id}`], dev.id);
     expect([a.w, a.h, k1.device]).toEqual([30.6, 101.8, dev.id]);
-    // b turned on its side, a sized by hand.
+    // b turned on its side; a isn't sized by hand while it has a device.
     rotateGaItems(p, ga.id, [b.id]);
-    updateGaItem(p, ga.id, a.id, { w: 40 });
-    // The library entry changes and is synced by hand (v0.8 E114): the copy and b follow, a doesn't.
+    expect(() => updateGaItem(p, ga.id, a.id, { w: 40 })).toThrow(/its device's/);
+    // The library entry changes and is synced by hand (v0.8 E114): the copy, a and b follow.
     syncFromLibrary(p, { ...relay, w: 27, h: 90 }, ["w", "h"]);
     expect(p.devices![0]!.w).toBe(27);
     expect([b.w, b.h]).toEqual([90, 27]);
-    expect(a.w).toBe(40);
+    expect([a.w, a.h]).toEqual([27, 90]);
     // Back to the generic size.
     setDevices(p, [`el:${k1.id}`], null);
     const g = deviceSize(p, k1);
