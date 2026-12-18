@@ -137,6 +137,9 @@ The user tests the final build only: **one build, one release**, its steps run s
 - **Found on the way (step 5), not built:** on the layouts' export, a narrow side's caption (*LEFT SIDE, FROM OUTSIDE: 250 DEEP × 1040 H mm · SCALE 1:10*) runs over the door's beside it. Worth an entry.
 - **Step 6, PR 538 (E175).** A jumper between blocks of the same levels and another size isn't offered, as well as warned of (CK-124): Ferrule would be offering what it then warns about. A terminal with no device is taken as a single-level one of no known size, so it's refused beside a double and never warned of for its size.
 - **Step 6, PR 538 (E177).** Past a terminal it doesn't join, the line goes over it, not under, where its field wires are.
+- **Step 7, PR <n> (E179).** KS-01's case is X7, on sheet 28: its end clamps hold its marker and it has no carrier. X5 keeps its carrier. In 3D the strip's name is on both now; a carrier's was blank.
+- **Step 7, PR <n> (E179).** The strip is drawn on the window's own colour, not the shade behind it: no one grey is 3 to 1 against that shade in all four themes.
+- **Step 7, PR <n> (E180).** The strip's window folds to its bar when a terminal's number is followed, as it would cover the sheet it's just opened.
 
 ## 7. What follows
 

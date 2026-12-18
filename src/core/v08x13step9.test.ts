@@ -30,11 +30,11 @@ describe("E316b: KS-01's X5", () => {
     expect(rows[4]!.label).toContain(" over ");
   });
   test("its length is the sum; Layout's strip on sheet 13 is placed at it", () => {
-    // 2 × 9.5 + 8 + 5 × 5.1 + 3 × 1.5 + 2 × 5.1 + 2 × 5.1 = 77.4; tallest the double-level's 69.5.
+    // 2 × 8 + 8 + 5 × 5.1 + 3 × 1.5 + 2 × 5.1 + 2 × 5.1 = 74.4; tallest the double-level's 69.5.
     // Sheet 13 shows the backplate behind the door, a surface of the panel (v0.9 E1).
     const it = p.pages.find((pg) => pg.surface && pg.title === "Backplate C2")!.gaItems!.find((i) => i.strip === "X5")!;
-    expect(stripSize(p, it.refs!)).toEqual({ w: 77.4, h: 69.5 });
-    expect(it.w).toBeCloseTo(77.4, 0);
+    expect(stripSize(p, it.refs!)).toEqual({ w: 74.4, h: 69.5 });
+    expect(it.w).toBeCloseTo(74.4, 0);
     expect(it.h).toBe(69.5);
   });
   test("the bill of materials counts each: a double-level once a block, plates, clamps, the carrier with no device", () => {
@@ -46,7 +46,7 @@ describe("E316b: KS-01's X5", () => {
       "Earth 2.5 mm², screw": 2,
       "End clamp": 2,
       "End plate": 3,
-      "Marker carrier": 1,
+      "Marker carrier, 8 mm": 1,
       // Its jumper over the first three (v0.9 E75), with no device.
       "Jumper, 3 way": 1,
     });

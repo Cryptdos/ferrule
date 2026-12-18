@@ -471,7 +471,7 @@
             {#if k === "disconnectTerminal"}<rect class="sp-knife" x={x + w * 0.1} y={by + bh * 0.66} width={w * 0.8} height={bh * 0.08} />{/if}
             {#if q.tags[n] && w > T * 0.9}<text class="sp-tag" x={x + w / 2 + T * 0.3} y={by + 1} transform="rotate(90 {x + w / 2 + T * 0.3} {by + 1})" font-size={Math.min(T, w * 0.8)}>{q.tags[n]}</text>{/if}
           {/each}
-          {#if q.kind === "carrier" && w > T * 0.9}<text class="sp-tag" x={x + w / 2 + T * 0.3} y={STRIP_PIC.y + 1} transform="rotate(90 {x + w / 2 + T * 0.3} {STRIP_PIC.y + 1})" font-size={Math.min(T, w * 0.8)}>{st.name}</text>{/if}
+          {#if q.named && w > T * 0.9}<text class="sp-tag" class:onclamp={q.kind === "clamp" && q.at === "now"} x={x + w / 2 + T * 0.3} y={STRIP_PIC.y + 1} transform="rotate(90 {x + w / 2 + T * 0.3} {STRIP_PIC.y + 1})" font-size={Math.min(T, w * 0.8)}>{st.name}</text>{/if}
         </g>
       {/each}
       {#each st.jumpers as j, i (i)}
@@ -682,6 +682,9 @@
   .sp-tag {
     font-family: inherit;
     fill: #000;
+  }
+  .sp-tag.onclamp {
+    fill: #fff;
   }
   .done .sp-tag,
   .later .sp-tag {

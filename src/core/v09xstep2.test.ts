@@ -25,7 +25,8 @@ describe("v0.9 E49, E32: a part is offered only devices of its kind", () => {
     for (const f of ["DeviceSetUp", "NetworkView", "StripWindow"]) {
       const src = readFileSync(join(import.meta.dir, `../web/components/${f}.svelte`), "utf8");
       expect(src).not.toContain("|| !d.kind");
-      expect(src).toContain("suitsKind(");
+      // A strip's terminals ask the rule's own words, which use it (v0.9 E178).
+      expect(src).toContain(f === "StripWindow" ? "terminalDeviceProblem(" : "suitsKind(");
     }
   });
 

@@ -11,6 +11,7 @@ import { batteryModel, blockModel, breakerModel, contactorModel, driveModel, ear
 import { panOf, panParts, panSeats } from "./pan";
 import { fitPlateText, legendPlateBox, plateColours, plateLineSizes, plateLinesLayout, plateRoom, plateTextBox, symbolPaths } from "./plates";
 import { box as solid, round, text, type Solid } from "./solids";
+import { holdsTag } from "./strips";
 import { displayTag } from "./tags";
 import { isPortKey } from "./terminals";
 import { textWidth } from "./textwidth";
@@ -186,10 +187,11 @@ function fittedModel(project: Project, page: Page, it: GaItem, kind: Fitted, s: 
     case "strip":
       return stripModel(
         s,
-        stripPartPieces(project, it.refs ?? []).map((p) => {
+        stripPartPieces(project, it.refs ?? []).map((p, _i, all) => {
+          const name = String(all.find((q) => q.terminals.length)?.terminals[0]!.params.strip ?? "X1");
           const t = p.terminals[0];
           const f = String(t?.params.function ?? "plain");
-          return { kind: p.kind, w: p.w, h: Math.min(p.h, s.h), levels: Math.max(1, Math.min(3, p.levels)), type: f === "fuse" || f === "disconnect" || f === "earth" ? f : "plain", says: t ? displayTag(t, project) : "", ...(t ? { n: (it.refs ?? []).indexOf(t.id) + 1 } : {}) };
+          return { kind: p.kind, w: p.w, h: Math.min(p.h, s.h), levels: Math.max(1, Math.min(3, p.levels)), type: f === "fuse" || f === "disconnect" || f === "earth" ? f : "plain", says: t ? displayTag(t, project) : holdsTag(p) ? name : "", ...(t ? { n: (it.refs ?? []).indexOf(t.id) + 1 } : {}) };
         }),
       );
     case "block":

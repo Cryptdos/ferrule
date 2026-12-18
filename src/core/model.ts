@@ -107,8 +107,10 @@ export const FORMAT = "ferrule";
  * 103: v0.9.x4 step 20 (v0.9 E153), a pan assembly on a layout (GaItem kind "assembly"), its device's `pan`, *Show pan ways*.
  * 105: v0.9.x4 step 24 (v0.9 E161, E162), a switched neutral, a conductor's *Number by terminal* (`numberByTerminal`).
  * 106: v0.9.x4 step 27 (v0.9 E159), a Picture's `shot`: how it was taken of the 3D view, for *Retake*.
+ * 107: v0.9.x5 step 7 (v0.9 E179, E206), an end clamp's device's *Holds the strip's marker* (`holdsMarker`); the widths
+ *     of end clamps, end plates and marker carriers with no device (`layoutRules.clampW`, `plateW`, `carrierW`).
  */
-export const FORMAT_VERSION = 106;
+export const FORMAT_VERSION = 107;
 
 export type ParamValue = string | number | boolean;
 
@@ -1465,7 +1467,7 @@ export interface Project {
    * rail's spare length, % (20); and the build pack's rail and trunking fixings (v0.9 E10): a pilot's size (2 mm), their
    * inset from each end (20) and their most spacing (200). Unset, those figures.
    */
-  layoutRules?: { trunkingRoom?: number; spareRail?: number; pilot?: number; fixInset?: number; fixSpacing?: number; /** *Mark-out spacing* (v0.9 E109), mm: marks nearer than this go on another pass. */ markSpacing?: number; /** *Door edge clearance* (v0.9 E96), mm (25): Check warns of anything nearer a door's edge. */ doorEdge?: number; /** *Door thickness* (v0.9 E127), mm (2): the door's sheet, in the 3D view. */ doorThickness?: number };
+  layoutRules?: { trunkingRoom?: number; spareRail?: number; pilot?: number; fixInset?: number; fixSpacing?: number; /** *Mark-out spacing* (v0.9 E109), mm: marks nearer than this go on another pass. */ markSpacing?: number; /** *Door edge clearance* (v0.9 E96), mm (25): Check warns of anything nearer a door's edge. */ doorEdge?: number; /** *Door thickness* (v0.9 E127), mm (2): the door's sheet, in the 3D view. */ doorThickness?: number; /** With no device (v0.9 E206), mm: an end clamp's width, an end plate's, a marker carrier's. */ clampW?: number; plateW?: number; carrierW?: number };
   /**
    * The panel data and the build notes (v0.9 E14), held once for the panel and set in its Panel window: each row's tick
    * and value, rows of the drafter's own, and their order, as JSON (`panelDataOf`). A Panel data table on a sheet

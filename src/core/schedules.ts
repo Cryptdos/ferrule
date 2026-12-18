@@ -12,7 +12,7 @@ import { Nets, wiringOf } from "./wiring";
 import { displayTag, elementTexts, partTag } from "./tags";
 import { address, printedTerminal } from "./xref";
 import { bareTerminalSize, earthBarSize, gaItemDevice, gaSizes, gaWords, sizeKey, stripPartPieces } from "./ga";
-import { stripBom, stripNames, stripPieces } from "./strips";
+import { bomWhat, holdsTag, stripBom, stripNames, stripPieces } from "./strips";
 import { controllerName, controllerOfModule, controllersInOrder, moduleTypeName, pointLabel, viewsOf } from "./modules";
 import { formLabel, pointOfPin, printedPin } from "./points";
 import { terminalLabel } from "./terminals";
@@ -469,8 +469,10 @@ export interface StripMarkers {
   strip: string;
   /** Each terminal's, left to right; a block of levels upper then lower. */
   markers: { text: string; where: string }[];
-  /** The strip's own marker, its tag, on each marker carrier ticked (E316): none, one or two. */
+  /** The strip's own marker, its tag, on each marker carrier ticked (E316) and each end clamp that holds it (v0.9 E179). */
   carriers: number;
+  /** What it's on, in words: *its marker carrier*, *its end clamps*. */
+  on: string;
 }
 
 /**
@@ -482,7 +484,12 @@ export function terminalMarkers(project: Project): StripMarkers[] {
   return stripNames(project).map((strip) => {
     const pieces = stripPieces(project, strip, (el) => bareTerminalSize(project, el));
     const markers = pieces.flatMap((p) => p.terminals.map((e) => ({ text: displayTag(e, project), where: address(pageOf.get(e.id)!, e.pos) })));
-    return { strip, markers, carriers: pieces.filter((p) => p.kind === "carrier").length };
+    const held = pieces.filter(holdsTag);
+    const says = (["carrier", "clamp"] as const).flatMap((k) => {
+      const n = held.filter((p) => p.kind === k).length;
+      return n ? [`its ${k === "carrier" ? "marker carrier" : "end clamp"}${n > 1 ? "s" : ""}`] : [];
+    });
+    return { strip, markers, carriers: held.length, on: says.join(" and ") };
   });
 }
 
@@ -605,7 +612,7 @@ export function billOfMaterials(project: Project): BomRow[] {
               const generic = l.what === "Fused terminal" ? "fuseTerminal" : l.what === "Disconnect terminal" ? "disconnectTerminal" : "terminal";
               add(`gen:${generic}`, { item: `${sizes[generic]!.label} (no device picked)`, maker: "", part: "", quantity: l.n, unit: "each" }, tags);
               // An end, a marker or a plate is what it is, with nothing after it (v0.9 E176): one's much the same as another.
-            } else add(`gen:${l.what}`, { item: l.what, maker: "", part: "", quantity: l.n, unit: "each" }, tags);
+            } else add(`gen:${l.what}`, { item: bomWhat(l), maker: "", part: "", quantity: l.n, unit: "each" }, tags);
           }
           // Its jumpers (v0.9 E75): each its device, else by its ways (*Jumper, 3 way*), counted once, with the strip.
           const inIt = new Set(it.refs ?? []);

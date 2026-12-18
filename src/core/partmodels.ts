@@ -194,7 +194,7 @@ export interface StripBit {
   w: number;
   h: number;
   levels: number;
-  /** Its upper terminal's kind, and what its marker says. */
+  /** Its upper terminal's kind, and what its marker says: a carrier's and a marker-holding clamp's, the strip's name. */
   type: "plain" | "fuse" | "disconnect" | "earth";
   says: string;
   /** Its place among the strip's terminals, from 1: its fuse's state is its own (*blown3*). */
@@ -213,8 +213,13 @@ export function stripModel(s: Size, bits: readonly StripBit[]): Solid[] {
     if (b.kind !== "block") {
       const tall = b.kind === "plate" ? 0.98 : b.kind === "clamp" ? 0.8 : 1.02;
       out.push(prism([[at(0.04), BACK], [at(0.04), d * 0.5], [at(0.3), d * tall], [at(0.7), d * tall], [at(0.96), d * 0.5], [at(0.96), BACK]], [x0, x1], b.kind === "plate" ? "#8f979d" : TONE.slate, { axis: "x" }));
-      if (b.kind === "clamp") out.push(...screw((x0 + x1) / 2, at(0.5), d * tall, Math.min(2.4, b.w * 0.28)));
-      if (b.kind === "carrier") out.push(box(x0, at(0.34), d * tall, x1, at(0.66), d * tall + 0.2, TONE.white));
+      if (b.kind === "clamp") out.push(...screw((x0 + x1) / 2, at(b.says ? 0.62 : 0.5), d * tall, Math.min(2.4, b.w * 0.28)));
+      // The strip's own marker, its tag on it: a carrier's, or a clamp's that holds it (v0.9 E179).
+      if (b.kind === "carrier" || (b.kind === "clamp" && b.says)) {
+        const [y0, y1] = b.kind === "carrier" ? [0.34, 0.66] : [0.34, 0.5];
+        out.push(box(x0, at(y0), d * tall, x1, at(y1), d * tall + 0.2, TONE.white));
+        if (b.says) out.push(text((x0 + x1) / 2, at((y0 + y1) / 2), d * tall + 0.22, Math.min(2.4, (b.w * 1.45) / b.says.length), b.says, TONE.black));
+      }
       continue;
     }
     const earth = b.type === "earth";

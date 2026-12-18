@@ -46,7 +46,7 @@ describe("E103: each level says its kind", () => {
     const [b] = stripPieces(p, "X1", size);
     expect([b!.terminals.map((e) => e.id), b!.levels, b!.spare]).toEqual([ids.slice(0, 2), 2, 0]);
     expect(stripChecks(p)).toEqual([]);
-    expect(() => setDevices(p, keys.slice(2), d.id)).toThrow(/upper level, which is fused/);
+    expect(() => setDevices(p, keys.slice(2), d.id)).toThrow(/this device's upper level is fused/);
     expect(stripTerminals(p, "X1").slice(2).map((e) => e.device)).toEqual([undefined, undefined]);
   });
 
@@ -92,7 +92,7 @@ describe("E103: KS-01's case, the strip window and the pack", () => {
   test("the windows: a row each level on its device's page; its pills; the devices offered suit every level", () => {
     expect(read("DeviceProps.svelte")).toContain("{levelName(kinds.length, n)} level");
     const w = read("StripWindow.svelte");
-    expect(w).toContain("levelProblem(editor.project, d, new Set(pickedIds), tagOf)");
+    expect(w).toContain("terminalDeviceProblem(");
     expect(w).toContain("TERMINAL_KIND_SHORT[k]!.toLowerCase()");
   });
 });

@@ -133,7 +133,7 @@ describe("E154: a model by what a part is", () => {
 
 describe("R45: nothing on a model is anyone's", () => {
   test("what's written on them is a rating, a number or what a part is", () => {
-    const ok = /^(\d+(\.\d+)? ?(A|V|V DC|V AC|Hz)?|T|kWh|m³|PSU|CPU|ADAP|DI|DO|UIO|AI|AO|X?\d*[A-Z]?\d+-\d+.*|\d+)$/;
+    const ok = /^(\d+(\.\d+)? ?(A|V|V DC|V AC|Hz)?|T|kWh|m³|X\d+|PSU|CPU|ADAP|DI|DO|UIO|AI|AO|X?\d*[A-Z]?\d+-\d+.*|\d+)$/;
     const said = v.blocks.filter((b) => !b.door && b.kind !== "label").flatMap((b) => texts(b.model ?? []));
     expect(said.filter((s) => s && !ok.test(s))).toEqual([]);
   });

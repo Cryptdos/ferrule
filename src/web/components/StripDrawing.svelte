@@ -10,7 +10,7 @@
    * (v0.9 E75) a red bar across their terminals, those offered dashed. A click on a piece picks its row; a device from
    * the window's list dropped on one is given to it (`ondrop`).
    */
-  import { levelKinds, terminalSuits, type StripPiece, type StripRow } from "../../core/strips";
+  import { holdsTag, levelKinds, terminalSuits, type StripPiece, type StripRow } from "../../core/strips";
   import type { Element } from "../../core/model";
 
   let {
@@ -62,8 +62,10 @@
     });
   });
   const wide = $derived(total * scale + 2 * PAD);
+  /** An end clamp's and an end plate's grey: 3 to 1 at least against the window in every theme (v0.9 E179; it was 2.4 in the dark). */
+  const END = "#7f858a";
   const kindOf = (p: StripPiece) => (p.kind === "block" ? terminalSuits(p.terminals[0]!) : p.kind);
-  const fillOf = (k: string, bare: boolean) => (k === "clamp" || k === "plate" ? "#5f6469" : k === "carrier" ? "#ffffff" : k === "earthTerminal" ? "#7fb069" : bare ? "#dcd3bf" : "#c8ccd1");
+  const fillOf = (k: string, bare: boolean) => (k === "clamp" || k === "plate" ? END : k === "carrier" ? "#ffffff" : k === "earthTerminal" ? "#7fb069" : bare ? "#dcd3bf" : "#c8ccd1");
   const mid = (i: number) => xs[i]! + (pieces[i]!.w * scale) / 2;
   let over: number | null = $state(null);
 
@@ -105,7 +107,7 @@
           e.preventDefault();
           ondrop?.(i);
         }}>
-        <title>{p.kind === "block" ? p.terminals.map(tag).join(" over ") + (p.device ? ` · ${p.device.name}` : " · no device") : p.kind === "carrier" ? `Marker carrier, ${name}` : p.kind === "clamp" ? "End clamp" : "End plate"}</title>
+        <title>{p.kind === "block" ? p.terminals.map(tag).join(" over ") + (p.device ? ` · ${p.device.name}` : " · no device") : p.kind === "carrier" ? `Marker carrier, ${name}` : p.kind === "clamp" ? `${p.device?.name ?? "End clamp"}${holdsTag(p) ? `, holding ${name}'s marker` : ""}` : "End plate"}</title>
         <rect {x} y={TOP} width={w} height={BODY} fill={fillOf(kindOf(p), bare)} class:on class:bare />
         {#if p.kind === "block"}
           {@const lh = BODY / p.levels}
@@ -129,7 +131,9 @@
               <rect class="knife" x={x + w * 0.12} y={by + bh * 0.3} width={w * 0.76} height={Math.min(11, bh * 0.5)} />
             {/if}
           {/each}
-        {:else if p.kind === "carrier" && w > 7}
+        {:else if holdsTag(p) && w > 7}
+          <!-- The strip's own marker: a carrier's, or an end clamp's that holds it (v0.9 E179). -->
+          {#if p.kind === "clamp"}<rect class="marker" x={x + 3} y={TOP + 4} width={Math.max(0, w - 6)} height={MARK} />{/if}
           <text x={x + w / 2} y={TOP + 4 + MARK / 2} class="num" text-anchor="middle" dominant-baseline="central">{name}</text>
         {/if}
       </g>

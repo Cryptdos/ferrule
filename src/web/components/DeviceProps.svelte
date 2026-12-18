@@ -90,7 +90,7 @@
     }
   }
 
-  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "pan" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "terminals" | "mounting" | "ownPlate" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "handleW" | "proud" | "handleH" | "handleColours" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "diWets" | "diReads" | "doMaxA" | "outMaxA" | DrivenField>>;
+  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "pan" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "terminals" | "mounting" | "ownPlate" | "holdsMarker" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "handleW" | "proud" | "handleH" | "handleColours" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "diWets" | "diReads" | "doMaxA" | "outMaxA" | DrivenField>>;
   /** One change, where the device lives: the library's device in the library, the project's in the project. */
   function save(patch: Patch) {
     if (lib) {
@@ -345,6 +345,12 @@
             <input class="mm" type="number" min="0" step="0.1" value={dev.d} onchange={(e) => save({ d: num(e.currentTarget.value) || 0 })} /> mm
           </span>
         </div>
+        {#if dev.kind === "endClamp"}
+          <!-- An end clamp that holds the strip's marker (v0.9 E179): the tag is drawn on it, and no carrier's needed. -->
+          <label class="row check" title="Ticked: the clamp holds the strip's own marker, so its tag is drawn on it, counted with the terminal markers, and no marker carrier is needed">
+            <input type="checkbox" checked={dev.holdsMarker === true} onchange={(e) => save({ holdsMarker: e.currentTarget.checked || undefined })} /> Holds the strip's marker
+          </label>
+        {/if}
         {#if says.terminal}
           <!-- A terminal's levels and conductor size (v0.8 E316): a block of two or three takes that many terminals that follow each other. -->
           <label class="row" title="How many terminals one block takes, one above the other: two or three take that many terminals that follow each other on its strip, upper first; one left over leaves a level spare, and Check says so">Levels
