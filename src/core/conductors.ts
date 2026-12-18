@@ -254,6 +254,32 @@ export function supplyOf(project: Project, c: Conductor): Distribution | undefin
   return undefined;
 }
 
+/**
+ * The terminal a conductor takes its number from (v0.3 §2): the first along
+ * the strip it reaches, by sheet then left to right. None if it reaches no
+ * terminal, or only unnumbered ones.
+ */
+export function numberingTerminal(project: Project, c: Conductor): { el: Element; page: Page } | null {
+  const ids = new Set(c.terminals.map(([id]) => id));
+  let best: { el: Element; page: Page } | null = null;
+  for (const page of project.pages) {
+    for (const el of page.elements) {
+      if (el.symbol !== "terminal" || !el.tag || !ids.has(el.id)) continue;
+      if (!best || page.number < best.page.number || (page.number === best.page.number && (el.pos[0] < best.el.pos[0] || (el.pos[0] === best.el.pos[0] && el.pos[1] < best.el.pos[1]))))
+        best = { el, page };
+    }
+  }
+  return best;
+}
+
+/**
+ * The supply a wire carries the mark of (v0.5 A23): the one it's on, unless that's *Number by terminal* (v0.9 E162) and
+ * the wire reaches a terminal, whose number it takes.
+ */
+export function markingSupply(project: Project, c: Conductor): Distribution | undefined {
+  const d = supplyOf(project, c);
+  return d?.numberByTerminal && numberingTerminal(project, c) ? undefined : d;
+}
 
 /**
  * A wire's size (v0.7 E33): its own, else its supply's conductor's; none on no

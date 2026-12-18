@@ -24,8 +24,7 @@ import { contactPins, elementName, isAnalogueForm, isInputForm, missingRefs, des
 import type { Conductor, Element, GaItem, IoPoint, Page, PlantItem, PointForm, PortKind, Project, Segment } from "./model";
 import { EARTH_DIST, clone, portLabel, portsMate, plantLabel, supplyMark } from "./model";
 import { benchOf, codeRects, contactKind, contactOperator, contactPole, isolatorAux, getSymbol, isBar, labelBlockRect, localGeometry, mainPoles, ratingBlockRect, requireSymbol, terminalNames } from "./symbols";
-import { numberingTerminal } from "./renumber";
-import { railFedTests, refreshConductors, supplyOf, withElementIndex } from "./conductors";
+import { markingSupply, numberingTerminal, railFedTests, refreshConductors, withElementIndex } from "./conductors";
 import { wireTextHits } from "./wireroom";
 import { blockWays, earthConductors, isDataCable, isEarthBar, isFieldWire, isOnEarth, isScreenWire, routeOf } from "./wires";
 import { deviceRows } from "./devicerows";
@@ -1124,7 +1123,8 @@ export function terminalNumberChecks(project: Project): Finding[] {
   const seen = new Map<string, string[]>();
   for (const c of project.conductors) {
     // A wire on a supply carries the supply's number, terminal or not (v0.5 A23): one number on many wires.
-    if (supplyOf(project, c)) continue;
+    // One ticked *Number by terminal* is its terminal's (v0.9 E162).
+    if (markingSupply(project, c)) continue;
     const t = numberingTerminal(project, c);
     if (!t) continue;
     const name = `${t.el.params.strip ?? "X1"}:${t.el.tag}`;

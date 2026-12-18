@@ -25,6 +25,7 @@ import {
   ROLE_SLOT,
   systemOf,
   roleFeeds,
+  roleSwitches,
   type Element,
   type Page,
   type ParamValue,
@@ -4502,25 +4503,36 @@ export function switchedChain(project: Project, d: Distribution): Distribution[]
 }
 
 /**
- * The lines a switched line can be switched from (E49): any line of its supply,
- * its own or switched, but no return, not itself and nothing switched from it.
+ * What a switched line can be switched from (E49): any line of its supply, its own or switched, or its neutral (v0.9
+ * E161), but no other return, not itself and nothing switched from it.
  */
 export function switchableFrom(project: Project, supplyId: string, line?: string): Distribution[] {
   const below = (d: Distribution): boolean => !!line && (d.id === line || switchedChain(project, d).some((x) => x.id === line));
   return supplyTree(project, supplyId)
     .map((x) => x.d)
-    .filter((d) => roleFeeds(d.role) && !below(d));
+    .filter((d) => roleSwitches(d.role) && !below(d));
 }
 
 /**
- * Add a switched line (E49): fed from one of its supply's lines through a
+ * What the next switched line starts from (v0.9 E161). On a three phase supply, its first own conductor with none switched
+ * from it yet, so a four-pole isolator's four are made one after another, L1 to N; else its first line, as a controls
+ * supply's are (LT, FCCT, each from CCT).
+ */
+export function nextSwitchedFrom(project: Project, supplyId: string): Distribution | undefined {
+  const own = conductorsOf(project, supplyId).filter((d) => roleSwitches(d.role));
+  const three = own.some((d) => d.role === "l1");
+  return (three ? own.find((d) => !switchedFrom(project, d.id).length) : undefined) ?? own.find((d) => roleFeeds(d.role));
+}
+
+/**
+ * Add a switched line (E49): fed from one of its supply's lines, or its neutral (v0.9 E161), through a
  * switch the drawing has, with its own name, tag and colour (the line's to
  * start with), sharing the supply's voltage, band and return.
  */
 export function addSwitchedLine(project: Project, fromId: string, given: { name?: string; tag?: number; colour?: string } = {}): Distribution {
   const from = project.distributions.find((x) => x.id === fromId);
   if (!from) throw new OpError(`No conductor "${fromId}"`);
-  if (!roleFeeds(from.role)) throw new OpError(`${from.name} is a return: only a line is switched`);
+  if (!roleSwitches(from.role)) throw new OpError(`${from.name} is a return: only a line or a neutral is switched`);
   const taken = new Set(project.distributions.filter((x) => x.supply === from.supply).map((x) => x.name));
   let n = 1;
   while (taken.has(`${from.name}${n}`)) n++;
@@ -4536,7 +4548,7 @@ export function setSwitchedFrom(project: Project, id: string, fromId: string): D
   const d = project.distributions.find((x) => x.id === id);
   if (!d?.from) throw new OpError("Only a switched line is switched from another line");
   const from = switchableFrom(project, d.supply, d.id).find((x) => x.id === fromId);
-  if (!from) throw new OpError("Pick a line of the same supply, not this one or one switched from it");
+  if (!from) throw new OpError("Pick a line or the neutral of the same supply, not this one or one switched from it");
   d.from = from.id;
   d.role = from.role;
   for (const x of supplyTree(project, d.supply)) if (x.d.from) x.d.role = switchedChain(project, x.d).at(-1)!.role;
@@ -4628,7 +4640,7 @@ export function deleteSupply(project: Project, id: string): void {
 }
 
 /** A conductor's name, tag or colour; its role is its supply's. */
-export function updateDistribution(project: Project, id: string, patch: { name?: string; tag?: number | string; colour?: string; size?: string; markWithName?: boolean }): Distribution {
+export function updateDistribution(project: Project, id: string, patch: { name?: string; tag?: number | string; colour?: string; size?: string; markWithName?: boolean; numberByTerminal?: boolean }): Distribution {
   const d = project.distributions.find((x) => x.id === id);
   if (!d) throw new OpError(`No conductor "${id}"`);
   if (patch.name !== undefined) {
@@ -4642,6 +4654,11 @@ export function updateDistribution(project: Project, id: string, patch: { name?:
   if (patch.markWithName !== undefined) {
     if (patch.markWithName) d.markWithName = true;
     else delete d.markWithName;
+  }
+  // *Number by terminal* (v0.9 E162): off to start.
+  if (patch.numberByTerminal !== undefined) {
+    if (patch.numberByTerminal) d.numberByTerminal = true;
+    else delete d.numberByTerminal;
   }
   // Its size (v0.7 E33): every wire on it has it, unless given its own.
   if (patch.size !== undefined) {

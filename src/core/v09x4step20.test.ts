@@ -150,8 +150,7 @@ describe("E153: on the schematic, nothing that isn't drawn", () => {
     const rest = sim.initialState(c);
     const other = sim.toggle(c, rest, parts.panMain!.id);
     expect([lit(rest), lit(other)].sort()).toEqual([false, true]);
-    const pan = project.supplies.find((s) => s.name === "PAN1")!;
-    expect(conductorsOf(project, pan.id).map((d) => d.name)).toEqual(["PAN_L1", "PAN_L2", "PAN_L3", "PAN_N"]);
+    expect(project.distributions.filter((d) => d.name.startsWith("PAN_")).map((d) => d.name)).toEqual(["PAN_L1", "PAN_L2", "PAN_L3", "PAN_N"]);
     // Each of its ways' parts has a wire on its line side.
     for (const { seat, els } of panSeats(project)) if (seat.pole) expect(project.pages.flatMap((pg) => pg.segments).some((s) => [s.from, s.to].some((e) => e[0] === els[0]!.id && e[1] === "1"))).toBe(true);
   });

@@ -105,8 +105,9 @@ export const FORMAT = "ferrule";
  * 101: v0.9.x4 step 18 (v0.9 E151, E158), a selector's and a switch disconnector's device's *Style*.
  * 102: v0.9.x4 step 19 (v0.9 E156), a push button's device's *Illuminated*, its lamp linked to it.
  * 103: v0.9.x4 step 20 (v0.9 E153), a pan assembly on a layout (GaItem kind "assembly"), its device's `pan`, *Show pan ways*.
+ * 105: v0.9.x4 step 24 (v0.9 E161, E162), a switched neutral, a conductor's *Number by terminal* (`numberByTerminal`).
  */
-export const FORMAT_VERSION = 104;
+export const FORMAT_VERSION = 105;
 
 export type ParamValue = string | number | boolean;
 
@@ -1344,6 +1345,8 @@ export const ROLE_SLOT: Record<ConductorRole, string> = { line: "feed", l1: "fee
 
 /** A role that feeds (Line, L1 to L3, +V; -V feeds against M), or returns (Neutral, 0V, M). */
 export const roleFeeds = (r: ConductorRole) => ROLE_SLOT[r] !== "return" && r !== "pe";
+/** Whether a conductor can be switched onto another (E49): a line, or a neutral (v0.9 E161: a four-pole isolator's); no other return. */
+export const roleSwitches = (r: ConductorRole) => roleFeeds(r) || r === "neutral";
 
 export const systemOf = (s: SupplySystem) => SUPPLY_SYSTEMS.find((x) => x.value === s) ?? SUPPLY_SYSTEMS[0]!;
 
@@ -1375,8 +1378,13 @@ export interface Distribution {
    */
   markWithName?: boolean;
   /**
+   * *Number by terminal* (v0.9 E162): a wire on it that reaches a terminal takes the terminal's number, not its own
+   * (a pan assembly's neutral, whose wires each have their own hole); one that reaches none keeps its own. Unset: off.
+   */
+  numberByTerminal?: boolean;
+  /**
    * A switched line (E49): the line of the same supply it's switched from, its
-   * own or another switched line, never a return. Its role is that line's: it
+   * own or another switched line, or its neutral (v0.9 E161), never another return. Its role is that line's: it
    * shares the supply's voltage, band and return. What switches it is read
    * from the drawing. Unset: one of the supply's own conductors.
    */
