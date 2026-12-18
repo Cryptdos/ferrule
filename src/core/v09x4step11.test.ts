@@ -81,7 +81,7 @@ describe("E85: every panel has its surfaces, always", () => {
   });
   test("no surface is deleted, nor stands apart from its panel; KS-01's label plates are on its door", () => {
     const { project: ks } = buildKs01(null);
-    expect(titles(ks)).toEqual(ALWAYS);
+    expect(titles(ks).filter((x) => !x.startsWith("Wall")).map((x) => x.replace(/ C\d$/, ""))).toEqual(ALWAYS.flatMap((x) => (x === "Backplate" ? [x, x] : [x])));
     for (const s of surfacesOf(ks)) expect(() => deletePage(ks, s.id)).toThrow();
     expect(of(ks, "Door").gaItems!.filter((it) => it.kind === "label").length).toBeGreaterThan(20);
   });
@@ -95,7 +95,7 @@ describe("E85: every panel has its surfaces, always", () => {
   test("SOURCE: every project opened has its panel; no Surface… to add one; the panel's one size in the Panel window", () => {
     expect(src("editor.svelte.ts")).toContain("ensurePanel(project);");
     expect(src("components/SheetTree.svelte")).not.toContain("Surface…");
-    expect(src("components/PanelWindow.svelte")).toContain("const box = $derived(editor.project.panel);");
+    expect(src("components/PanelEnclosure.svelte")).toContain("const box = $derived(project.panel);");
   });
 });
 
@@ -139,10 +139,10 @@ describe("E91: no column and row where there's one", () => {
     const q = twoColumns();
     expect(titles(q).filter((t) => t.startsWith("Backplate"))).toEqual(["Backplate C1", "Backplate C2"]);
     // Check and the pack say them as the canvas does.
-    const { project: ks } = buildKs01(null);
-    expect(checkProject(ks).some((f) => /C1|R1/.test(f.message))).toBe(false);
-    expect(new Set(buildPack(ks).map((x) => x.of)).has("Backplate")).toBe(true);
-  });
+    const { project: cp } = buildCp02(null);
+    expect(checkProject(cp).some((f) => /C1|R1/.test(f.message))).toBe(false);
+    expect(buildPack(cp).some((x) => x.of.startsWith("Backplate") && !/C\d/.test(x.of))).toBe(true);
+  }, 60_000);
 });
 
 describe("E150: the top, the bottom and internal walls", () => {

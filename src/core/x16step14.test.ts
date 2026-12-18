@@ -12,7 +12,7 @@ const src = (f: string) => readFileSync(new URL(`../web/${f}`, import.meta.url),
 const ks = () => {
   const { project: p, parts } = buildKs01(null);
   const door = surfacesOf(p).find((pg) => pg.title === "Door")!;
-  const plate = surfacesOf(p).find((pg) => pg.title === "Backplate")!;
+  const plate = surfacesOf(p).find((pg) => pg.title === "Backplate C2")!;
   return { p, parts, door, plate, on: (pg: typeof door, id: string) => pg.gaItems!.find((it) => it.refs?.[0] === id)! };
 };
 
@@ -49,14 +49,14 @@ describe("E378: how a device is mounted", () => {
     expect(k.upright).toBe(true);
     expect(t.upright).toBe(true);
     expect(k.w).toBeGreaterThan(k.h);
-    const rail = plate.gaItems!.find((it) => it.kind === "rail" && it.upright && it.x === 705)!;
+    const rail = plate.gaItems!.find((it) => it.kind === "rail" && it.upright && it.x === 205)!;
     for (const d of [k, t]) expect(d.x + d.w / 2).toBeCloseTo(rail.x + rail.w / 2, 5);
   });
   test("moved off its upright rail onto bare plate, it's turned back", () => {
     const { p, parts, plate, on } = ks();
     const k = on(plate, parts.relay!.id);
     const [w, h] = [k.w, k.h];
-    dropGaDevice(p, plate.id, k.id, { x: 650, y: 250 }, { free: true });
+    dropGaDevice(p, plate.id, k.id, { x: 150, y: 250 }, { free: true });
     expect(k.upright).toBeUndefined();
     expect([k.w, k.h]).toEqual([h, w]);
   });
@@ -66,8 +66,8 @@ describe("E378: how a device is mounted", () => {
     expect(at).toMatchObject({ x: 20, y: 250, turned: false });
     // Placed, the transformer (its device: Backplate) stays where it's put, though a rail is near.
     const c = gaCandidates(p, () => "").find((x) => x.refs[0] === parts.fromBelow!.id)!;
-    const tr = placeGaDevice(p, plate.id, { kind: "device", x: 512, y: 60, w: c.w, h: c.h, refs: c.refs });
-    expect([tr.x, tr.y]).toEqual([512, 60]);
+    const tr = placeGaDevice(p, plate.id, { kind: "device", x: 12, y: 60, w: c.w, h: c.h, refs: c.refs });
+    expect([tr.x, tr.y]).toEqual([12, 60]);
   });
   test("Check: a DIN rail device on no rail; a backplate device over a rail", () => {
     const { p, parts, plate, on } = ks();
@@ -77,7 +77,7 @@ describe("E378: how a device is mounted", () => {
     expect(dev.mounting).toEqual(["backplate"]);
     expect(checkProject(p).filter((f) => /screwed to the backplate and sits over a rail|DIN rail mounted and on no rail/.test(f.message))).toEqual([]);
     const c = gaCandidates(p, () => "").find((x) => x.refs[0] === parts.fromBelow!.id)!;
-    const tr = placeGaDevice(p, plate.id, { kind: "device", x: 512, y: 60, w: c.w, h: c.h, refs: c.refs });
+    const tr = placeGaDevice(p, plate.id, { kind: "device", x: 12, y: 60, w: c.w, h: c.h, refs: c.refs });
     expect(checkProject(p).some((f) => f.ids?.includes(tr.id) && /screwed to the backplate and sits over a rail/.test(f.message))).toBe(true);
     void k;
   });

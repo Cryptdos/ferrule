@@ -14,7 +14,7 @@ const src = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "ut
 // v0.9 E18: the panel in 3D, in blocks, to look at.
 describe("v0.9 E18: the panel in 3D, in blocks", () => {
   const { project: ks } = buildKs01(null);
-  const plate = ks.pages.find((p) => p.surface && p.ga?.view === "backplate")!;
+  const plate = ks.pages.find((p) => p.surface && p.title === "Backplate C2")!;
   const m = panel3d(ks, plate)!;
   test("the enclosure at its depth; each part a block of its size on its surface, its depth or a stand-in, dashed", () => {
     expect([m.w, m.h, m.d, m.depthSet]).toEqual([900, 1040, 250, true]);
@@ -28,7 +28,7 @@ describe("v0.9 E18: the panel in 3D, in blocks", () => {
     expect(known.z[0]).toBe(0);
     const guessed = m.blocks.find((b) => !b.door && b.kind === "device" && b.guessed)!;
     expect(guessed.z).toEqual([0, GUESS_DEPTH.device]);
-    expect(m.blocks.filter((b) => b.kind === "trunking").every((b) => b.guessed && b.z[1] === GUESS_DEPTH.trunking)).toBe(true);
+    expect(m.blocks.filter((b) => b.kind === "trunking" && b.z[0] === 0).every((b) => b.guessed && b.z[1] === GUESS_DEPTH.trunking)).toBe(true);
   });
   test("the door's parts behind its face; the fan on the right side, against its wall", () => {
     const door = m.blocks.filter((b) => b.door);

@@ -182,7 +182,7 @@ describe("E149: Check counts the earth connections against the bars' points (CK-
     deleteGaItems(q, pg.id, [ga.earthBar2!.id]);
     expect(msgs(q)).toEqual([`warning: ${sheetName(pg)}: 5 earth connections on the drawing; the layout's bars have 3 ways: 2 short`]);
     deleteGaItems(q, pg.id, [ga.earthBar1!.id]);
-    expect(msgs(q)).toEqual([`warning: ${sheetName(pg)}: 5 earth connections and no earth bar on the layout`]);
+    expect(msgs(q)).toEqual(["warning: Backplate C1: 5 earth connections and no earth bar on the layout"]); // the first backplate
   });
   test("with no backplate laid out, the count still said (E230)", () => {
     const q = copy(ks);

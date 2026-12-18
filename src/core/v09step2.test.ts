@@ -34,7 +34,7 @@ describe("v0.9 E2: a layout places in whole millimetres", () => {
 
   test("a part clipped to a rail keeps its real size and its place along it: a 22.5 mm relay's neighbour sits on a half", () => {
     const { project: p } = buildKs01(null);
-    const plate = surfacesOf(p).find((s) => s.title === "Backplate")!;
+    const plate = surfacesOf(p).find((s) => s.title === "Backplate C2")!;
     const onRails = plate.gaItems!.filter((it) => it.kind === "device" && railUnder(plate, it));
     expect(onRails.length).toBeGreaterThan(3);
     expect(onRails.some((it) => !whole(it.x) || !whole(it.w))).toBe(true);

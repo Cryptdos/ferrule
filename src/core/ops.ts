@@ -5,6 +5,7 @@
  * a copy first.
  */
 import { SURFACE_ORDER, SURFACE_TITLES, sheetCount } from "./panel";
+import { MIN_CELL, type Cell, type Line, closeOver, crosses, extendLine, holds, lineBetween, overlaps, resizeCell, splitCell, unionOf } from "./tiling";
 import { PLATE_COLOURS, PLATE_HOLE_MM, PLATE_SYMBOLS } from "./plates";
 import { fitBlock, freeCellX, spreadBlock } from "./blocks";
 import { addressField } from "./addresses";
@@ -37,7 +38,7 @@ import {
   type Expectation,
   type Condition,
   type Asset,
-  type DoorColumn,
+  type DoorCell,
   type DoorLeaf,
   type GaDim,
   type GaItem,
@@ -71,7 +72,7 @@ import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
 import { levelKinds, levelProblem, stripNames, stripTerminals, terminalSuits, tidyBelow, type StripSetup } from "./strips";
 import { jumperProblem } from "./jumpers";
-import { DETAIL_ZOOMS, isAngle, TRUNKING_WIDTHS, duplicable, placeOnRail, railPlacement, railRow, railUnder, gaFrame, sheetToGa, MAX_COLUMNS, MAX_DOORS, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, gaSize, isWallView, freeHandlesOutOfLine, panelFront, panelWall, plateBehind, plateCell, plateNames, surfaceName, wallSize, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, isView, viewScales, GA_SCALES, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, fitEarthBar, doorDevicePart, doorDeviceSize, withRailKit, DIN_RAIL_MM, runsUp, onTrunking, gaItemName, wholeMm, isDoorView, isSideView, sideSize } from "./ga";
+import { DETAIL_ZOOMS, isAngle, TRUNKING_WIDTHS, duplicable, placeOnRail, railPlacement, railRow, railUnder, gaFrame, sheetToGa, allDetails, detailOf, detailSpace, doorCells, doorOwner, doorPanes, ENCL, paneName, paneRef, panelPlates, plateRect, wallName, gaSize, isWallView, freeHandlesOutOfLine, panelFront, panelWall, plateBehind, plateCell, plateNames, surfaceName, wallSize, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, isView, viewScales, GA_SCALES, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, fitEarthBar, doorDevicePart, doorDeviceSize, withRailKit, DIN_RAIL_MM, runsUp, onTrunking, gaItemName, wholeMm, isDoorView, isSideView, sideSize } from "./ga";
 import { panelDataJson, type PanelSet, type PanelDataRow } from "./annotations";
 import { netPlaces } from "./panelview";
 export { earthBarSize } from "./ga";
@@ -2403,7 +2404,7 @@ export function addGaPage(project: Project, title: string, ga: GaSettings, after
     page.ga.enclosure = { ...project.pages.find((p) => p.id === ga.of)!.ga!.enclosure };
   }
   if (ga.view === "door-front" && !ga.of && ga.leaves?.length) setLeaves(page.ga, ga.leaves);
-  if (ga.view === "door-front" && !ga.of && ga.columns?.length) setColumns(page.ga, ga.columns);
+  if (ga.view === "door-front" && !ga.of && ga.doors?.length) setDoors(page.ga, ga.doors);
   if (ga.leaf !== undefined && ga.view !== "backplate") page.ga.leaf = ga.leaf;
   if (ga.pane && ga.view !== "backplate") page.ga.pane = [ga.pane[0], ga.pane[1]];
   if (ga.at && ga.view === "backplate") page.ga.at = [ga.at[0], ga.at[1]];
@@ -2511,12 +2512,7 @@ export function syncPanel(project: Project): void {
   if (!box) return;
   const walls = box.walls ?? [];
   // A wall gone takes its faces; a new one has both.
-  const stale = new Set(project.pages.filter((p) => p.ga?.view === "wall" && !walls.some((w) => w.id === p.ga!.wall?.id)).map((p) => p.id));
-  if (stale.size) {
-    detachDims(project, new Set(project.pages.filter((p) => stale.has(p.id)).flatMap((p) => (p.gaItems ?? []).map((it) => it.id))));
-    for (const p of project.pages) if (p.gaItems?.some((it) => it.surface && stale.has(it.surface))) p.gaItems = p.gaItems.filter((it) => !it.surface || !stale.has(it.surface));
-    project.pages = project.pages.filter((p) => !stale.has(p.id));
-  }
+  for (const p of project.pages.filter((x) => x.ga?.view === "wall" && !walls.some((w) => w.id === x.ga!.wall?.id))) dropSurface(project, p);
   for (const w of walls)
     for (const face of w.upright ? (["left", "right"] as const) : (["above", "below"] as const))
       if (!project.pages.some((p) => p.ga?.view === "wall" && p.ga.wall?.id === w.id && p.ga.wall.face === face)) {
@@ -2550,14 +2546,17 @@ export function setPanelSize(project: Project, size: Partial<Pick<PanelBox, "w" 
   if (!box) throw new OpError("There's no panel yet");
   const next = { w: size.w ?? box.w, h: size.h ?? box.h, d: size.d ?? box.d };
   if (![next.w, next.h, next.d].every((v) => Number.isFinite(v) && v > 0)) throw new OpError("A panel has a width, a height and a depth, in mm");
-  const plates = project.pages.filter((p) => p.surface && p.ga?.view === "backplate" && p.ga.at);
-  for (const p of plates) {
-    const c = plateCell(p);
+  const grown = <T extends Cell>(c: T, name: string): T => {
     const right = Math.abs(c.x + c.w - box.w) < 0.5 ? next.w : c.x + c.w;
     const foot = Math.abs(c.y + c.h - box.h) < 0.5 ? next.h : c.y + c.h;
-    if (right > next.w + 0.5 || foot > next.h + 0.5 || right - c.x < 20 || foot - c.y < 20) throw new OpError(`${p.title} wouldn't fit: its compartment is ${c.w} × ${c.h} mm. Set out the compartments in the Panel window first`);
-    p.ga!.enclosure = { w: right - c.x, h: foot - c.y, d: next.d };
-  }
+    if (right > next.w + 0.5 || foot > next.h + 0.5 || right - c.x < MIN_CELL || foot - c.y < MIN_CELL) throw new OpError(`${name} wouldn't fit: it's ${c.w} × ${c.h} mm. Set out the doors and backplates first`);
+    return { ...c, w: right - c.x, h: foot - c.y };
+  };
+  const front = panelFront(project);
+  const doors = front?.ga?.doors && doorPanes(front).map((d) => grown(d, `Door ${paneName(d)}`)).map(({ x, y, w, h, hinge, name }): DoorCell => ({ x, y, w, h, hinge, ...(name ? { name } : {}) }));
+  const plates = project.pages.filter((p) => p.surface && p.ga?.view === "backplate" && p.ga.at).map((p) => ({ p, c: grown(plateCell(p), p.title) }));
+  inNet(project, () => {
+  for (const { p, c } of plates) p.ga!.enclosure = { w: c.w, h: c.h, d: next.d };
   for (const w of box.walls ?? []) {
     const [across, along, wasAlong] = w.upright ? [next.w, next.h, box.h] : [next.h, next.w, box.w];
     if (w.at >= across) throw new OpError("An internal wall would be outside it: take it out in the Panel window first");
@@ -2565,9 +2564,10 @@ export function setPanelSize(project: Project, size: Partial<Pick<PanelBox, "w" 
     w.to = Math.min(w.to, along);
   }
   Object.assign(box, next);
-  const front = panelFront(project);
+  if (doors) front!.ga!.doors = doors;
   syncPanel(project);
   if (front?.ga?.leaves) setLeaves(front.ga, front.ga.leaves);
+  });
 }
 
 /** One or two leaves; two share the door's width. */
@@ -2585,32 +2585,24 @@ function setLeaves(ga: GaSettings, leaves: DoorLeaf[]): void {
 }
 
 /**
- * A modular door's columns (v0.4.x M13): up to 6, each up to 8 doors.
- * Stored as given (sized to fit when drawn: the last column and door take
- * what's left); none, or one column of one door, is the plain door again.
+ * A modular door's doors (v0.4.x M13, v0.9 E90), each where it is: they fill the panel's front with no gap and no
+ * overlap. One door with no name is the plain door again.
  */
-function setColumns(ga: GaSettings, columns: DoorColumn[]): void {
-  const cols = columns
-    .slice(0, MAX_COLUMNS)
-    .map((c) => ({
-      w: Math.max(1, Math.round(c.w)),
-      doors: c.doors.slice(0, MAX_DOORS).map((d) => ({ h: Math.max(1, Math.round(d.h)), hinge: d.hinge === "right" ? ("right" as const) : ("left" as const), ...(d.name?.trim() ? { name: d.name.trim() } : {}) })),
-    }))
-    .filter((c) => c.doors.length);
-  if (!cols.length || (cols.length === 1 && cols[0]!.doors.length === 1 && !cols[0]!.doors[0]!.name)) {
-    delete ga.columns;
-    if (cols[0]?.doors[0]?.hinge === "right") ga.leaves = [{ w: ga.enclosure.w, hinge: "right" }];
-    else delete ga.leaves;
-    return;
-  }
-  if (cols.reduce((a, c) => a + c.w, 0) - cols[cols.length - 1]!.w >= ga.enclosure.w) throw new OpError("The columns are wider than the door");
-  ga.columns = cols;
+function setDoors(ga: GaSettings, doors: DoorCell[]): void {
+  const cells = doors
+    .map((d): DoorCell => ({ x: Math.round(d.x), y: Math.round(d.y), w: Math.round(d.w), h: Math.round(d.h), hinge: d.hinge === "right" ? "right" : "left", ...(d.name?.trim() ? { name: d.name.trim() } : {}) }))
+    .sort((a, b) => a.x - b.x || a.y - b.y);
+  const { w, h } = ga.enclosure;
+  const whole = unionOf(cells);
+  if (!whole || whole.x || whole.y || Math.abs(whole.w - w) > 1 || Math.abs(whole.h - h) > 1 || cells.some((c, i) => cells.some((d, j) => j > i && overlaps(c, d)))) throw new OpError("The doors fill the panel's front, edge to edge");
+  if (cells.some((c) => c.w < MIN_CELL || c.h < MIN_CELL)) throw new OpError(`A door is ${MIN_CELL} mm at least, each way`);
+  // Two the full height with no name of their own are a plain door's two leaves, as they've always been.
+  const leaves = cells.length === 2 && cells.every((c) => !c.name && c.h === h);
+  delete ga.doors;
   delete ga.leaves;
-}
-
-/** A door front's columns as they're drawn: its own, or its leaves as columns of one door. */
-function columnsOf(page: Page): DoorColumn[] {
-  return doorColumns(page).map((c) => ({ w: c.w, doors: c.doors.map((d) => ({ ...d })) }));
+  if (leaves) ga.leaves = cells.map((c) => ({ w: c.w, hinge: c.hinge }));
+  else if (cells.length > 1 || cells[0]!.name) ga.doors = cells;
+  else if (cells[0]!.hinge === "right") ga.leaves = [{ w, hinge: "right" }];
 }
 
 /** A door front that has its own door, for changing its doors. */
@@ -2620,81 +2612,354 @@ function doorFront(project: Project, pageId: string): Page & { ga: GaSettings } 
   return page as Page & { ga: GaSettings };
 }
 
+/** A door's doors changed: what shows one of them alone shows the one that's there now, and what's named for them follows. */
+function changeDoors(project: Project, page: Page & { ga: GaSettings }, to: (doors: DoorCell[], index: (col: number, row: number) => number) => DoorCell[]): void {
+  const was = doorPanes(page);
+  const index = (col: number, row: number) => {
+    const i = was.findIndex((p) => p.col === col && p.row === row);
+    if (i < 0) throw new OpError("No such door");
+    return i;
+  };
+  setDoors(page.ga, to(was.map(({ x, y, w, h, hinge, name }) => ({ x, y, w, h, hinge, ...(name ? { name } : {}) })), index));
+  const now = doorPanes(page);
+  for (const p of project.pages) {
+    const pane = p.ga?.pane;
+    if (!pane || (p !== page && p.ga!.of !== page.id)) continue;
+    const old = was.find((o) => o.col === pane[0] && o.row === pane[1]);
+    const its = old && now.find((n) => holds(n, old.x + old.w / 2, old.y + old.h / 2));
+    if (its && now.length > 1) p.ga!.pane = [its.col, its.row];
+    else delete p.ga!.pane;
+  }
+  // A dimension from a door's own edge (v0.4.x M13) is from the edge of the door that's there now.
+  const ref = new Map(was.map((o) => { const n = now.find((x) => holds(x, o.x + o.w / 2, o.y + o.h / 2)); return [paneRef(o), n && now.length > 1 ? paneRef(n) : ENCL] as const; }));
+  for (const p of project.pages) {
+    if (p !== page && p.ga?.of !== page.id) continue;
+    if (now.length < 2) delete p.ga!.leaf;
+    for (const it of p.gaItems ?? []) for (const q of it.dim?.points ?? []) if (q.item && ref.has(q.item)) q.item = ref.get(q.item)!;
+  }
+  syncPanel(project);
+}
+
 /**
- * Split one door in two (v0.4.x M13): `down` makes two side by side (its
- * column split, the doors above and below it split with it), `across` two
- * stacked; at `at` mm from the door's own left or top edge (default its middle).
+ * Split one door in two (v0.4.x M13; v0.9 E90: it alone, its neighbours as they were): `down` makes two side by side,
+ * `across` two stacked; at `at` mm from the door's own left or top edge (its middle to start). Nothing on it moves.
  */
 export function splitDoor(project: Project, pageId: string, col: number, row: number, dir: "across" | "down", at?: number): void {
-  const page = doorFront(project, pageId);
-  const cols = columnsOf(page);
-  const c = cols[col];
-  const d = c?.doors[row];
-  if (!c || !d) throw new OpError("No such door");
-  if (dir === "across") {
-    if (c.doors.length >= MAX_DOORS) throw new OpError(`A column has up to ${MAX_DOORS} doors`);
-    const a = Math.round(at ?? d.h / 2);
-    if (!(a >= 20 && d.h - a >= 20)) throw new OpError("Split it at least 20 mm from its edge");
-    c.doors.splice(row, 1, { ...d, h: a }, { h: d.h - a, hinge: d.hinge });
-  } else {
-    if (cols.length >= MAX_COLUMNS) throw new OpError(`A door has up to ${MAX_COLUMNS} columns`);
-    const a = Math.round(at ?? c.w / 2);
-    if (!(a >= 20 && c.w - a >= 20)) throw new OpError("Split it at least 20 mm from its edge");
-    const right = { w: c.w - a, doors: c.doors.map((x) => ({ h: x.h, hinge: "right" as const })) };
-    cols.splice(col, 1, { ...c, w: a }, right);
-  }
-  setColumns(page.ga, cols);
-  page.ga.columns ??= cols;
-  syncPanel(project);
+  changeDoors(project, doorFront(project, pageId), (doors, index) => {
+    const i = index(col, row);
+    const d = doors[i]!;
+    const two = splitCell(d, dir, Math.round(at ?? (dir === "across" ? d.h : d.w) / 2));
+    if (!two) throw new OpError(`Split it at least ${MIN_CELL} mm from its edge`);
+    // Side by side, the new one is hinged on the right, as a pair's is.
+    return doors.flatMap((x, j): DoorCell[] => (j === i ? [{ ...two[0], hinge: d.hinge, ...(d.name ? { name: d.name } : {}) }, { ...two[1], hinge: dir === "down" ? "right" : d.hinge }] : [x]));
+  });
 }
 
-/** Join a door with the one below it (v0.4.x M13): one door, the top one's hinge and name. */
-export function joinDoorBelow(project: Project, pageId: string, col: number, row: number): void {
-  const page = doorFront(project, pageId);
-  const cols = columnsOf(page);
-  const c = cols[col];
-  const d = c?.doors[row];
-  const below = c?.doors[row + 1];
-  if (!c || !d) throw new OpError("No such door");
-  if (!below) throw new OpError("There's no door below it");
-  c.doors.splice(row, 2, { ...d, h: d.h + below.h });
-  setColumns(page.ga, cols);
-  // Sheets showing the door below now show the joined one; rows below move up.
-  for (const p of project.pages) {
-    const pn = p.ga?.of === page.id ? p.ga.pane : undefined;
-    if (!pn || pn[0] !== col) continue;
-    if (pn[1] > row) p.ga!.pane = [col, pn[1] - 1];
-  }
-  syncPanel(project);
+/** Join doors that are next to each other (v0.9 E90): one door, the first one's hinge and name. */
+export function mergeDoors(project: Project, pageId: string, which: [number, number][]): void {
+  changeDoors(project, doorFront(project, pageId), (doors, index) => {
+    const is = [...new Set(which.map(([c, r]) => index(c, r)))].sort((a, b) => a - b);
+    if (is.length < 2) throw new OpError("Pick two doors or more to merge");
+    const whole = unionOf(is.map((i) => doors[i]!));
+    if (!whole) throw new OpError("Those doors don't make one rectangle: pick doors that are next to each other, edge to edge");
+    const { hinge, name } = doors[is[0]!]!;
+    return doors.flatMap((d, i): DoorCell[] => (i === is[0] ? [{ ...whole, hinge, ...(name ? { name } : {}) }] : is.includes(i) ? [] : [d]));
+  });
 }
 
-/** Change one door of a modular door: its height, hinge or name; or a column's width. */
-export function updateDoor(project: Project, pageId: string, col: number, row: number | null, patch: { w?: number; h?: number; hinge?: "left" | "right"; name?: string }): void {
+/** Take a door out (v0.9 E90): the one beside it takes its room. */
+export function removeDoor(project: Project, pageId: string, col: number, row: number): void {
+  changeDoors(project, doorFront(project, pageId), (doors, index) => {
+    if (doors.length < 2) throw new OpError("A panel has a door");
+    const next = closeOver(doors, index(col, row));
+    if (!next) throw new OpError("No one door beside it lines up with it: merge it instead");
+    return next;
+  });
+}
+
+/** Change one door (v0.4.x M13): its width or height, what's beside it taking or giving the room (v0.9 E90); its hinge or its name. */
+export function updateDoor(project: Project, pageId: string, col: number, row: number, patch: { w?: number; h?: number; hinge?: "left" | "right"; name?: string }): void {
   const page = doorFront(project, pageId);
-  const cols = columnsOf(page);
-  const c = cols[col];
-  if (!c) throw new OpError("No such column");
-  if (patch.w !== undefined) c.w = patch.w;
-  if (row !== null) {
-    const d = c.doors[row];
-    if (!d) throw new OpError("No such door");
-    if (patch.h !== undefined) d.h = patch.h;
-    if (patch.hinge) d.hinge = patch.hinge;
-    if (patch.name !== undefined) {
-      if (patch.name.trim()) d.name = patch.name.trim();
-      else delete d.name;
+  changeDoors(project, page, (doors, index) => {
+    const i = index(col, row);
+    let next = doors;
+    for (const way of ["w", "h"] as const) {
+      const v = patch[way];
+      if (v === undefined || Math.round(v) === next[i]![way]) continue;
+      const r = resizeCell(next, i, way, Math.round(v), page.ga.enclosure);
+      if (!r) throw new OpError(way === "w" ? "That width doesn't leave room for the doors beside it" : "That height doesn't leave room for the doors above and below it");
+      next = r.cells;
     }
+    return next.map((d, j): DoorCell => {
+      if (j !== i) return d;
+      const name = patch.name === undefined ? d.name : patch.name.trim();
+      return { x: d.x, y: d.y, w: d.w, h: d.h, hinge: patch.hinge ?? d.hinge, ...(name ? { name } : {}) };
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------
+// The panel's compartments (v0.9 E90): its backplates split, merged, matched to the doors, taken out; its internal walls
+
+/** A surface gone, and its views on sheets with it; dimensions on what was on it stay where they were. */
+function dropSurface(project: Project, page: Page): void {
+  detachDims(project, new Set((page.gaItems ?? []).map((it) => it.id)));
+  for (const p of project.pages) if (p.gaItems?.some((it) => it.surface === page.id)) p.gaItems = p.gaItems.filter((it) => it.surface !== page.id);
+  project.pages = project.pages.filter((p) => p !== page);
+}
+
+/**
+ * Surfaces that were where the net puts them stay in the net as the panel changes (v0.9 E86), and new ones go to their
+ * place in it: resized or split, no surface is left over another. One moved by hand stays where it was put.
+ */
+function inNet(project: Project, change: () => void): void {
+  const net = (of: Map<string, { x: number; y: number }>, page: Page | undefined): [number, number] => {
+    const at = page && of.get(page.id);
+    return page?.place && at ? [page.place.x - at.x, page.place.y - at.y] : [0, 0];
+  };
+  const before = netPlaces(project);
+  const first = (): Page | undefined => project.pages.find((p) => p.surface && p.ga && p.locked && p.place) ?? panelPlates(project).find((p) => p.place);
+  const [dx, dy] = net(before, first());
+  const placed = new Set(project.pages.filter((p) => p.surface && p.place && before.has(p.id)).map((p) => p.id));
+  const kept = new Set([...placed].filter((id) => { const p = project.pages.find((x) => x.id === id)!; const n = before.get(id)!; return p.place!.x === n.x + dx && p.place!.y === n.y + dy; }));
+  change();
+  const after = netPlaces(project);
+  for (const p of project.pages) {
+    const n = p.surface && p.ga ? after.get(p.id) : undefined;
+    if (n && (kept.has(p.id) || (placed.size && !p.place))) p.place = { x: n.x + dx, y: n.y + dy };
   }
-  // A plain door stays plain unless named: keep it modular once it's had columns set.
-  setColumns(page.ga, cols);
-  if (!page.ga.columns && (cols.length > 1 || cols[0]!.doors.length > 1 || cols[0]!.doors[0]!.name)) page.ga.columns = cols;
+}
+
+/** Where a backplate's items are measured from, in the panel's mm: its plate's top left. */
+const plateOrigin = (page: Page): [number, number] => {
+  const c = plateCell(page);
+  const r = plateRect(page.ga!);
+  return [c.x + r.x, c.y + r.y];
+};
+
+/**
+ * The backplates laid out again (v0.9 E90): `next` is each compartment, with the backplate that's to be in it or none
+ * for a new one; a backplate in none of them goes. **Nothing moves in the enclosure**: each part stays where it is and is
+ * measured from the plate its centre is on (where that's none, from the plate nearest it); a dimension goes with what it
+ * measures, and a point on a part that's now on another plate stays where it was.
+ */
+function layPlates(project: Project, next: { page?: Page; cell: Cell }[]): void {
+  const box = project.panel!;
+  if (!next.length) throw new OpError("A panel has a backplate");
+  for (const w of box.walls ?? []) {
+    const l: Line = { upright: w.upright, at: w.at, from: w.from, to: w.to };
+    if (next.some((n) => crosses(n.cell, l))) throw new OpError(`${wallName(project, w)} is in the way: take it out first`);
+  }
+  const old = panelPlates(project);
+  // Every part where it is in the enclosure, off its plate.
+  const parts: { it: GaItem; from: Page; x: number; y: number }[] = [];
+  const dims: { it: GaItem; from: Page; ox: number; oy: number }[] = [];
+  for (const page of old) {
+    const [ox, oy] = plateOrigin(page);
+    for (const it of page.gaItems ?? []) (it.kind === "dim" ? dims.push({ it, from: page, ox, oy }) : parts.push({ it, from: page, x: ox + it.x, y: oy + it.y }));
+    page.gaItems = [];
+  }
+  const plates = next.map(({ page, cell }) => {
+    const at = page ?? addGaPage(project, SURFACE_TITLES.backplate, { view: "backplate", scale: old[0]?.ga?.scale ?? fitScale(cell.w, cell.h), enclosure: { w: cell.w, h: cell.h, d: box.d } });
+    const same = page && Math.abs(page.ga!.enclosure.w - cell.w) < 0.5 && Math.abs(page.ga!.enclosure.h - cell.h) < 0.5;
+    at.ga!.enclosure = { w: cell.w, h: cell.h, d: box.d };
+    // A plate typed over is for the compartment it was typed in.
+    if (!same) delete at.ga!.plate;
+    if (next.length > 1 || cell.x || cell.y || cell.w < box.w || cell.h < box.h) at.ga!.at = [cell.x, cell.y];
+    else delete at.ga!.at;
+    at.gaItems ??= [];
+    // A backplate starts locked in place, as a panel's first does (v0.9 E12).
+    if (!page && old.some((o) => o.locked)) at.locked = true;
+    return at;
+  });
+  const away = (c: Cell, x: number, y: number) => Math.hypot(Math.max(c.x - x, 0, x - c.x - c.w), Math.max(c.y - y, 0, y - c.y - c.h));
+  const plateAt = (x: number, y: number) => plates[next.map((n, i) => [away(n.cell, x, y), i] as const).reduce((a, b) => (b[0] < a[0] - 0.01 ? b : a))[1]]!;
+  const r = (v: number) => Math.round(v * 100) / 100;
+  const home = new Map<string, Page>();
+  for (const { it, x, y } of parts) {
+    const page = plateAt(x + it.w / 2, y + it.h / 2);
+    const [ox, oy] = plateOrigin(page);
+    it.x = r(x - ox);
+    it.y = r(y - oy);
+    page.gaItems!.push(it);
+    home.set(it.id, page);
+  }
+  for (const { it, ox, oy } of dims) {
+    const dim = it.dim!;
+    const across = dim.axis === "h";
+    const on = dim.points.map((q) => (q.item ? home.get(q.item) : undefined)).filter((p): p is Page => !!p);
+    const mid = dim.points.reduce((a, q) => a + q.v, 0) / Math.max(1, dim.points.length);
+    const page = on.length ? on.reduce((a, b) => (on.filter((p) => p === b).length > on.filter((p) => p === a).length ? b : a)) : across ? plateAt(ox + mid, oy + dim.at) : plateAt(ox + dim.at, oy + mid);
+    const [nx, ny] = plateOrigin(page);
+    const [along, off] = across ? [ox - nx, oy - ny] : [oy - ny, ox - nx];
+    for (const q of dim.points) {
+      q.v = r(q.v + along);
+      if (q.item && home.get(q.item) !== page) {
+        delete q.item;
+        delete q.edge;
+      }
+    }
+    dim.at = r(dim.at + off);
+    page.gaItems!.push(it);
+  }
+  for (const page of old) {
+    if (plates.includes(page)) continue;
+    // Its notes go with its compartment, to the plate that has it now.
+    const c = plateCell(page);
+    plateAt(c.x + c.w / 2, c.y + c.h / 2).elements.push(...page.elements);
+    page.elements = [];
+    dropSurface(project, page);
+  }
   syncPanel(project);
+}
+
+/** The panel's compartments as they are, each with its backplate. */
+const platesNow = (project: Project) => panelPlates(project).map((page) => ({ page, cell: plateCell(page) as Cell }));
+function plateNo(project: Project, pageId: string): number {
+  const i = panelPlates(project).findIndex((p) => p.id === pageId);
+  if (i < 0) throw new OpError("No such backplate");
+  return i;
+}
+
+/**
+ * Split a backplate in two (v0.9 E90): `down` side by side, `across` one above the other, at `at` mm from its
+ * compartment's own left or top; to start with, at the edge of a door in front of it nearest its middle, else its middle.
+ * Each part goes to the plate its centre is on, where it is in the enclosure; Check flags any across the line.
+ */
+export function splitPlate(project: Project, pageId: string, dir: "across" | "down", at?: number): void {
+  const now = platesNow(project);
+  const i = plateNo(project, pageId);
+  const c = now[i]!.cell;
+  const size = dir === "across" ? c.h : c.w;
+  const start = dir === "across" ? c.y : c.x;
+  const front = panelFront(project);
+  const doors = (front ? doorCells(front) : []).flatMap((d) => (dir === "across" ? [d.y, d.y + d.h] : [d.x, d.x + d.w])).map((v) => v - start).filter((v) => v >= MIN_CELL && size - v >= MIN_CELL);
+  const line = at ?? (doors.length ? doors.reduce((a, b) => (Math.abs(b - size / 2) < Math.abs(a - size / 2) ? b : a)) : size / 2);
+  const two = splitCell(c, dir, Math.round(line));
+  if (!two) throw new OpError(`Split it at least ${MIN_CELL} mm from its edge`);
+  // The surface it is, with its views on sheets, stays with the half that has the more of its parts.
+  const page = now[i]!.page;
+  const [ox, oy] = plateOrigin(page);
+  const inSecond = (page.gaItems ?? []).map((it) => holds(two[1], ox + it.x + it.w / 2, oy + it.y + it.h / 2));
+  const second = inSecond.filter(Boolean).length * 2 > inSecond.length;
+  inNet(project, () => layPlates(project, now.flatMap((n, j) => (j === i ? [{ ...(second ? {} : { page }), cell: two[0] }, { ...(second ? { page } : {}), cell: two[1] }] : [n]))));
+}
+
+/** Join backplates that are next to each other (v0.9 E90): the first one's surface has it all. Nothing moves: each part is measured from the joined plate. */
+export function mergePlates(project: Project, pageIds: string[]): void {
+  const now = platesNow(project);
+  const is = [...new Set(pageIds.map((id) => plateNo(project, id)))].sort((a, b) => a - b);
+  if (is.length < 2) throw new OpError("Pick two backplates or more to merge");
+  const whole = unionOf(is.map((i) => now[i]!.cell));
+  if (!whole) throw new OpError("Those backplates don't make one rectangle: pick backplates that are next to each other, edge to edge");
+  inNet(project, () => layPlates(project, now.flatMap((n, i) => (i === is[0] ? [{ page: n.page, cell: whole }] : is.includes(i) ? [] : [n]))));
+}
+
+/** A backplate behind each door (v0.9 E90), along every door's edge in one go; each part goes to the plate its centre is on. */
+export function matchDoors(project: Project): void {
+  const front = panelFront(project);
+  const now = platesNow(project);
+  const cells = (front ? doorCells(front) : []).map(({ x, y, w, h }): Cell => ({ x, y, w, h })).sort((a, b) => a.x - b.x || a.y - b.y);
+  if (cells.length === now.length && cells.every((c, i) => { const n = now[i]!.cell; return Math.abs(n.x - c.x) + Math.abs(n.y - c.y) + Math.abs(n.w - c.w) + Math.abs(n.h - c.h) < 1; })) throw new OpError("There's a backplate behind each door already");
+  // Each backplate there is stays, in the compartment it has most of.
+  const shared = (a: Cell, b: Cell) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+  const used = new Set<Page>();
+  const next = cells.map((cell) => {
+    const best = now.filter((n) => !used.has(n.page) && shared(n.cell, cell) > 0).sort((a, b) => shared(b.cell, cell) - shared(a.cell, cell))[0];
+    if (best) used.add(best.page);
+    return { ...(best ? { page: best.page } : {}), cell };
+  });
+  inNet(project, () => layPlates(project, next));
+}
+
+/** A compartment's width or height (v0.9 E90): what's beside it takes or gives the room, an internal wall on the line with it. Nothing moves in the enclosure. */
+export function resizePlate(project: Project, pageId: string, patch: { w?: number; h?: number }): void {
+  const box = project.panel;
+  if (!box) throw new OpError("There's no panel yet");
+  for (const way of ["w", "h"] as const) {
+    const v = patch[way];
+    const now = platesNow(project);
+    const i = plateNo(project, pageId);
+    if (v === undefined || Math.round(v) === now[i]!.cell[way]) continue;
+    const r = resizeCell(now.map((n) => n.cell), i, way, Math.round(v), box);
+    if (!r) throw new OpError(`That ${way === "w" ? "width" : "height"} doesn't leave room for what's beside it`);
+    for (const w of box.walls ?? []) {
+      if (w.upright === r.line.upright && Math.abs(w.at - r.line.at) < 0.5 && w.from < r.line.to && r.line.from < w.to) w.at = r.to;
+      else if (w.upright !== r.line.upright) {
+        if (Math.abs(w.from - r.line.at) < 0.5) w.from = r.to;
+        if (Math.abs(w.to - r.line.at) < 0.5) w.to = r.to;
+      }
+    }
+    inNet(project, () => layPlates(project, now.map((n, j) => ({ page: n.page, cell: r.cells[j]! }))));
+  }
+}
+
+/** Take a backplate out (v0.9 E90): its compartment is left with none, as a cable way is. Not one with parts on it, nor the last. */
+export function removePlate(project: Project, pageId: string): void {
+  const now = platesNow(project);
+  const i = plateNo(project, pageId);
+  if (now.length < 2) throw new OpError("A panel has a backplate");
+  if (now[i]!.page.gaItems?.some((it) => it.kind !== "dim")) throw new OpError(`${now[i]!.page.title} has parts on it: move them or take them off first, or merge it with the next`);
+  inNet(project, () => layPlates(project, now.filter((_, j) => j !== i)));
+}
+
+/** The panel's front where there's no backplate (v0.9 E90): each door with none behind any of it. */
+export function barePlaces(project: Project): Cell[] {
+  const front = panelFront(project);
+  const plates = panelPlates(project).map(plateCell);
+  return (front ? doorCells(front) : []).filter((d) => !plates.some((p) => overlaps(p, d))).map(({ x, y, w, h }) => ({ x, y, w, h }));
+}
+
+/** A backplate put where there's none (v0.9 E90), behind the door there. */
+export function addPlate(project: Project, cell: Cell): void {
+  const now = platesNow(project);
+  if (now.some((n) => overlaps(n.cell, cell))) throw new OpError("There's a backplate there");
+  inNet(project, () => layPlates(project, [...now, { cell }]));
+}
+
+/**
+ * An internal wall (v0.9 E150, E90) on the line between two backplates next to each other, carried on both ways as far
+ * as no backplate lies across it. Returns its id.
+ */
+export function addWall(project: Project, pageIds: [string, string]): string {
+  const box = project.panel;
+  if (!box) throw new OpError("There's no panel yet");
+  const cells = panelPlates(project).map(plateCell);
+  const line = lineBetween(cells[plateNo(project, pageIds[0])]!, cells[plateNo(project, pageIds[1])]!);
+  if (!line) throw new OpError("An internal wall goes between two backplates next to each other");
+  const l = extendLine(cells, line, box);
+  // No further than a wall that stands across it.
+  for (const w of box.walls ?? [])
+    if (w.upright !== l.upright && w.from < l.at - 0.5 && w.to > l.at + 0.5) {
+      if (w.at <= line.from + 0.5) l.from = Math.max(l.from, w.at);
+      if (w.at >= line.to - 0.5) l.to = Math.min(l.to, w.at);
+    }
+  if ((box.walls ?? []).some((w) => w.upright === l.upright && Math.abs(w.at - l.at) < 0.5 && w.from < l.to - 0.5 && l.from < w.to - 0.5)) throw new OpError("There's an internal wall between them already");
+  const id = newId("w");
+  inNet(project, () => {
+    (box.walls ??= []).push({ id, upright: l.upright, at: l.at, from: l.from, to: l.to });
+    syncPanel(project);
+  });
+  return id;
+}
+
+/** Take an internal wall out (v0.9 E90), its two faces with it: not one with parts on it. */
+export function removeWall(project: Project, id: string): void {
+  const box = project.panel;
+  const wall = box?.walls?.find((w) => w.id === id);
+  if (!box || !wall) throw new OpError("No such wall");
+  if (project.pages.some((p) => p.ga?.wall?.id === id && p.gaItems?.some((it) => it.kind !== "dim"))) throw new OpError(`${wallName(project, wall)} has parts on it: move them or take them off first`);
+  inNet(project, () => {
+    box.walls = box.walls!.filter((w) => w !== wall);
+    if (!box.walls.length) delete box.walls;
+    syncPanel(project);
+  });
 }
 
 export function setGaSettings(
   project: Project,
   pageId: string,
-  patch: Partial<Omit<GaSettings, "of" | "leaf" | "pane" | "columns" | "plate">> & { of?: string | null; leaf?: 0 | 1 | null; pane?: [number, number] | null; columns?: DoorColumn[] | null; plate?: { w: number; h: number } | null },
+  patch: Partial<Omit<GaSettings, "of" | "leaf" | "pane" | "doors" | "plate">> & { of?: string | null; leaf?: 0 | 1 | null; pane?: [number, number] | null; doors?: DoorCell[] | null; plate?: { w: number; h: number } | null },
 ): void {
   const page = getPage(project, pageId);
   if (!page.ga) throw new OpError("That isn't a GA sheet");
@@ -2783,10 +3048,10 @@ export function setGaSettings(
     if (patch.leaf === null) delete ga.leaf;
     else if (ga.view !== "backplate") ga.leaf = patch.leaf;
   }
-  if (patch.columns !== undefined) {
+  if (patch.doors !== undefined) {
     if (ga.view !== "door-front" || ga.of) throw new OpError("Doors are set out on the door front that has the door");
-    if (patch.columns === null) delete ga.columns;
-    else setColumns(ga, patch.columns);
+    if (patch.doors === null) delete ga.doors;
+    else setDoors(ga, patch.doors);
     syncPanel(project);
   }
   if (patch.pane !== undefined) {

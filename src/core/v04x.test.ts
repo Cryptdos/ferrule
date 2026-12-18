@@ -19,7 +19,7 @@ import { elementTexts } from "./tags";
 import { textWidth } from "./textwidth";
 import { AREA_UNITS, textUnits } from "./geometry";
 import { moduleTitle, viewsOf } from "./modules";
-import { addElement, addGaDevice, addPlant, connect, portGroups, setGroupPort, resetRoute, rotateElements, deletePlant, linkContact, setGroupSide, setViewSide, setViewSpan, setWireLabelAt, moveElements, placePlantView, addGaDim, addGaItem, addGaPage, joinDoorBelow, setBoundary, setGaSettings, splitDoor, updateElement } from "./ops";
+import { addElement, addGaDevice, addPlant, connect, portGroups, setGroupPort, resetRoute, rotateElements, deletePlant, linkContact, setGroupSide, setViewSide, setViewSpan, setWireLabelAt, moveElements, placePlantView, addGaDim, addGaItem, addGaPage, mergeDoors, setBoundary, setGaSettings, splitDoor, updateElement } from "./ops";
 import { earthConductors, removeLoops, fractionAlong, isFieldWire, numberByDefault, pointAlong, wireTextBox, wireTexts } from "./wires";
 import { routePage } from "./routing";
 import { billOfMaterials, cableSchedule, groupMarkers, pointsSchedule, wireMarkers } from "./schedules";
@@ -118,15 +118,19 @@ describe("step 1b: modular doors (M13)", () => {
       scale: 10,
       enclosure: { w: 1000, h: 1800 },
       view: "door-front",
-      columns: [
-        { w: 400, doors: [{ h: 300, hinge: "left", name: "Incomer" }, { h: 900, hinge: "left" }, { h: 1, hinge: "left" }] },
-        { w: 1, doors: [{ h: 600, hinge: "right" }, { h: 600, hinge: "right" }, { h: 1, hinge: "right", name: "Controls" }] },
+      doors: [
+        { x: 0, y: 0, w: 400, h: 300, hinge: "left", name: "Incomer" },
+        { x: 0, y: 300, w: 400, h: 900, hinge: "left" },
+        { x: 0, y: 1200, w: 400, h: 600, hinge: "left" },
+        { x: 400, y: 0, w: 600, h: 600, hinge: "right" },
+        { x: 400, y: 600, w: 600, h: 600, hinge: "right" },
+        { x: 400, y: 1200, w: 600, h: 600, hinge: "right", name: "Controls" },
       ],
     });
     return { p, front };
   };
 
-  test("two columns of three doors: each door's outline, sized to fit", () => {
+  test("two columns of three doors: each door's outline, its column and row", () => {
     const { front } = twoByThree();
     expect(doorPanes(front).map((d) => [d.col, d.row, d.x, d.y, d.w, d.h, d.hinge])).toEqual([
       [0, 0, 0, 0, 400, 300, "left"],
@@ -172,7 +176,7 @@ describe("step 1b: modular doors (M13)", () => {
   test("an old two-leaf door is two columns of one door, framed as before", () => {
     const p = newProject("o");
     const front = addGaPage(p, "Door", { scale: 10, enclosure: { w: 1000, h: 1600 }, view: "door-front", leaves: [{ w: 600, hinge: "left" }, { w: 400, hinge: "right" }] });
-    expect(front.ga!.columns).toBeUndefined();
+    expect(front.ga!.doors).toBeUndefined();
     expect(doorPanes(front).map((d) => [d.x, d.y, d.w, d.h, d.hinge])).toEqual([
       [0, 0, 600, 1600, "left"],
       [600, 0, 400, 1600, "right"],
@@ -184,23 +188,24 @@ describe("step 1b: modular doors (M13)", () => {
     expect(back.pages.find((x) => x.id === front.id)!.ga).toEqual(front.ga!);
   });
 
-  test("split and join: Split this door, then Join with the door below; columns round-trip", () => {
+  test("split and merge (v0.9 E90): one door split, its neighbours as they were; doors next to each other joined; kept in the file", () => {
     const p = newProject("s");
     const front = addGaPage(p, "Door", { scale: 10, enclosure: { w: 800, h: 1200 }, view: "door-front" });
     splitDoor(p, front.id, 0, 0, "across", 400);
     splitDoor(p, front.id, 0, 1, "down");
-    expect(doorPanes(front).map((d) => [d.col, d.row, d.w, d.h])).toEqual([
-      [0, 0, 400, 400],
-      [0, 1, 400, 800],
-      [1, 0, 400, 400],
-      [1, 1, 400, 800],
+    expect(doorPanes(front).map((d) => [d.label, d.x, d.y, d.w, d.h])).toEqual([
+      ["C1+2:R1", 0, 0, 800, 400],
+      ["C1:R2", 0, 400, 400, 800],
+      ["C2:R2", 400, 400, 400, 800],
     ]);
-    joinDoorBelow(p, front.id, 1, 0);
-    expect(doorPanes(front).filter((d) => d.col === 1).map((d) => d.h)).toEqual([1200]);
     const back = parseProject(JSON.parse(JSON.stringify(p)));
-    expect(back.pages.find((x) => x.id === front.id)!.ga!.columns).toEqual(front.ga!.columns!);
-    // Back to one plain door: no columns kept.
-    setGaSettings(p, front.id, { columns: null });
+    expect(back.pages.find((x) => x.id === front.id)!.ga!.doors).toEqual(front.ga!.doors!);
+    expect(() => mergeDoors(p, front.id, [[0, 0], [0, 1]])).toThrow(/don't make one rectangle/);
+    mergeDoors(p, front.id, [[0, 1], [1, 0]]);
+    expect(doorPanes(front).map((d) => [d.label, d.h])).toEqual([["C1:R1", 400], ["C1:R2", 800]]);
+    // Back to one plain door: none kept.
+    mergeDoors(p, front.id, [[0, 0], [0, 1]]);
+    expect(front.ga!.doors).toBeUndefined();
     expect(doorPanes(front).length).toBe(1);
   });
 
@@ -212,7 +217,7 @@ describe("step 1b: modular doors (M13)", () => {
     expect(doorsOver(p, plates[3]!).map((d) => [d.col, d.row])).toEqual([[1, 0]]);
     expect(plates.map((x) => plateNames(p).get(x.id))).toEqual(["C1:R1", "C1:R2", "C1:R3", "C2:R1", "C2:R2", "C2:R3"]);
     // Two doors joined: the backplates behind them stay as they are, both behind the one door.
-    joinDoorBelow(p, front.id, 1, 0);
+    mergeDoors(p, front.id, [[1, 0], [1, 1]]);
     expect(doorsOver(p, plates[3]!)).toEqual(doorsOver(p, plates[4]!));
     // Saved and read back.
     const back = parseProject(JSON.parse(JSON.stringify(p)));

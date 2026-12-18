@@ -788,22 +788,13 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
     // A backplate's plate typed over (v0.5 A58), no larger than its enclosure.
     const pl = pg.ga.plate;
     if (ga.view === "backplate" && isObj(pl) && typeof pl.w === "number" && typeof pl.h === "number" && pl.w > 0 && pl.h > 0 && pl.w <= ga.enclosure.w && pl.h <= ga.enclosure.h) ga.plate = { w: pl.w, h: pl.h };
-    // A modular door's columns of stacked doors (v0.4.x M13).
+    // A modular door's doors (v0.4.x M13), each where it is (v0.9 E90).
     const hinge = (v: unknown) => (v === "right" ? ("right" as const) : ("left" as const));
-    const columns = arr(pg.ga.columns)
+    const doors = arr(pg.ga.doors)
       .filter(isObj)
-      .filter((c) => typeof c.w === "number" && c.w > 0)
-      .slice(0, 6)
-      .map((c) => ({
-        w: c.w as number,
-        doors: arr(c.doors)
-          .filter(isObj)
-          .filter((d) => typeof d.h === "number" && d.h > 0)
-          .slice(0, 8)
-          .map((d) => ({ h: d.h as number, hinge: hinge(d.hinge), ...(typeof d.name === "string" && d.name.trim() ? { name: d.name.trim() } : {}) })),
-      }))
-      .filter((c) => c.doors.length);
-    if (ga.view === "door-front" && columns.length) ga.columns = columns;
+      .filter((d) => [d.x, d.y, d.w, d.h].every((n) => typeof n === "number" && n >= 0))
+      .map((d) => ({ x: d.x as number, y: d.y as number, w: d.w as number, h: d.h as number, hinge: hinge(d.hinge), ...(typeof d.name === "string" && d.name.trim() ? { name: d.name.trim() } : {}) }));
+    if (ga.view === "door-front" && doors.length) ga.doors = doors;
     const pane = arr(pg.ga.pane);
     // A backplate's compartment (v0.9 E85), and an internal wall's face (v0.9 E150).
     const at = arr(pg.ga.at);

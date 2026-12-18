@@ -31,7 +31,7 @@ describe("E383: a build pack", () => {
     const cut = inv.find((x) => x.title === "Cut to length")!;
     expect(cut.head[1]).toBe("Length, mm");
     expect(cut.rows.some((r) => r[0] === "DIN rail 35 mm" && r[1] === "150" && r[2] === "2")).toBe(true);
-    expect(cut.rows.some((r) => r[0] === "DIN rail 35 mm" && r[1] === "1027 in all")).toBe(true);
+    expect(cut.rows.some((r) => r[0] === "DIN rail 35 mm" && r[1] === "1227 in all")).toBe(true);
     expect(inv.filter((x) => x.title === "Parts to fit").flatMap((x) => x.rows).length).toBeGreaterThan(5);
   });
 

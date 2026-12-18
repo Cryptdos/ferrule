@@ -22,8 +22,10 @@ describe("v0.9 E12: Arrange as net, a surface locked in place, the door edited f
   });
   test("a surface locked in place isn't moved, nor by Arrange as net, which lays the rest round it; its parts are still edited", () => {
     const { project: ks } = buildKs01(null);
-    const plate = surfacesOf(ks).find((s) => s.title === "Backplate")!;
+    const plate = surfacesOf(ks).find((s) => s.title === "Backplate C2")!;
     const door = surfacesOf(ks).find((s) => s.title === "Door")!;
+    // The net is laid round the first one locked: the other backplate (C1) freed.
+    lockSurface(ks, surfacesOf(ks).find((s) => s.title === "Backplate C1")!.id, false);
     // A backplate starts locked (the plan's §5): freed, moved, locked again.
     expect(plate.locked).toBe(true);
     expect(() => placeSurface(ks, plate.id, 1000, 300)).toThrow(/locked in place/);
@@ -47,7 +49,7 @@ describe("v0.9 E12: Arrange as net, a surface locked in place, the door edited f
   test("locked is kept in the file; the format moved on", () => {
     expect(FORMAT_VERSION).toBeGreaterThanOrEqual(89);
     const { project: ks } = buildKs01(null);
-    const plate = surfacesOf(ks).find((s) => s.title === "Backplate")!;
+    const plate = surfacesOf(ks).find((s) => s.title === "Backplate C2")!;
     lockSurface(ks, plate.id, true);
     expect(surfacesOf(parseProject(JSON.parse(JSON.stringify(ks)))).find((s) => s.id === plate.id)!.locked).toBe(true);
   });

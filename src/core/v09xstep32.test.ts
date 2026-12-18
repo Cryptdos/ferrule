@@ -15,11 +15,11 @@ describe("v0.9 E13: layouts exported as generated views", () => {
   const { project: ks } = buildKs01(null);
   test("an orthographic set: the front elevation (door between its sides), the backplate, the door's inside; then the bottom (v0.9 E150), what's empty left out (v0.9 E85)", () => {
     const g = layoutGroups(ks).map((x) => x.map((p) => p.title));
-    expect(g).toEqual([["Door", "Right side"], ["Backplate"], ["Door: inside"], ["Bottom"]]);
+    expect(g).toEqual([["Door", "Right side"], ["Backplate C1"], ["Backplate C2"], ["Door: inside"], ["Bottom"], ["Wall C1|C2: left face"]]);
   });
   test("every surface with something on it in it once; a group's views on one page at one layout scale, in a row, tops level", () => {
     const pages = layoutsToExport(ks, true, room).filter((p) => p.gaItems!.length);
-    expect(pages.flatMap((p) => p.gaItems!.map((v) => v.surface)).sort()).toEqual(surfacesOf(ks).filter((s) => s.gaItems?.length).map((s) => s.id).sort());
+    expect(pages.flatMap((p) => p.gaItems!.map((v) => v.surface)).sort()).toEqual(surfacesOf(ks).filter((s) => s.gaItems?.length || s.ga!.view === "backplate").map((s) => s.id).sort());
     for (const p of pages) {
       const zooms = new Set(p.gaItems!.map((v) => v.zoom));
       expect(zooms.size).toBe(1);
@@ -29,9 +29,8 @@ describe("v0.9 E13: layouts exported as generated views", () => {
         if (i) expect(v.x).toBeGreaterThan(p.gaItems![i - 1]!.x + p.gaItems![i - 1]!.w);
       });
     }
-    // KS-01: the door with its side and the backplate, then the door's inside and the bottom, at 1:10 (its panel is 900 ×
-    // 1040 since v0.9 E85).
-    expect(pages.map((p) => p.title)).toEqual(["Door · Right side · Backplate", "Door: inside · Bottom"]);
+    // KS-01 at 1:10 (its panel is 900 × 1040 since v0.9 E85).
+    expect(pages.map((p) => p.title)).toEqual(["Door · Right side · Backplate C1", "Backplate C2 · Door: inside", "Bottom · Wall C1|C2: left face"]);
     expect(pages.every((p) => p.gaItems![0]!.zoom === 1 / 10)).toBe(true);
   });
   test("split where sharing a page would cost a scale: no page smaller than its groups alone", { timeout: 60000 }, () => {

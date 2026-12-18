@@ -2,20 +2,21 @@
   /**
    * The Panel window (v0.9 E14), from Layout's bar: one place for the panel's settings, built to the Supplies window's
    * model, a list at the left and the picked one's page beside it. *Enclosure*, the
-   * panel's size (v0.9 E85); *Rules of thumb*, Check's info lines and the pack's fixings; *Panel data* and *Build notes*, held once
+   * panel's size (v0.9 E85) and its doors and backplates, drawn and set out by picking (v0.9 E90); *Rules of thumb*, Check's info lines and the pack's fixings; *Panel data* and *Build notes*, held once
    * for the panel, every Panel data table showing them following.
    */
   import { addPanelDataRow, movePanelDataRow, panelSet, type PanelSet } from "../../core/annotations";
   import { layoutRules } from "../../core/ga";
-  import { setLayoutRules, setPanelSet, setPanelSize } from "../../core/ops";
+  import { setLayoutRules, setPanelSet } from "../../core/ops";
   import type { Editor } from "../editor.svelte";
   import Modal from "./Modal.svelte";
+  import PanelEnclosure from "./PanelEnclosure.svelte";
 
   let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
 
   type Pick = "enclosure" | "rules" | PanelSet;
   const ROWS: { v: Pick; name: string; sub: string }[] = [
-    { v: "enclosure", name: "Enclosure", sub: "Its width, height and depth" },
+    { v: "enclosure", name: "Enclosure", sub: "Its size, its doors and its backplates" },
     { v: "rules", name: "Rules of thumb", sub: "Check's info lines, the pack's fixings" },
     { v: "panel", name: "Panel data", sub: "The assembly's ratings, for a Panel data table" },
     { v: "build", name: "Build notes", sub: "What the builder works to" },
@@ -23,8 +24,6 @@
   let picked: Pick = $state("enclosure");
 
   const num = (v: string) => Number(v);
-  /** The panel's size (v0.9 E85): one box, every surface worked out from it. */
-  const box = $derived(editor.project.panel);
   const lr = $derived(layoutRules(editor.project));
 
   /** A row of the set picked changed, added, moved or deleted: one edit, every table showing it following. */
@@ -48,14 +47,7 @@
       {#if picked === "enclosure"}
         <div class="card">
           <div class="chead"><strong>Enclosure</strong><span class="q" title="The panel is one box: its door, the door's inside, its left and right sides, its backplate, its top and its bottom are always there, each worked out from this">?</span></div>
-          {#if box}
-            <div class="grid">
-              <label>Width (mm)<input type="number" min="50" step="10" value={box.w} onchange={(e) => editor.apply((p) => setPanelSize(p, { w: num(e.currentTarget.value) }))} /></label>
-              <label>Height (mm)<input type="number" min="50" step="10" value={box.h} onchange={(e) => editor.apply((p) => setPanelSize(p, { h: num(e.currentTarget.value) }))} /></label>
-              <label title="Front to back, inside: its sides, its top and its bottom are worked out from it, and Check reads parts' depths against it">Depth (mm)<input type="number" min="20" step="10" value={box.d} onchange={(e) => editor.apply((p) => setPanelSize(p, { d: num(e.currentTarget.value) }))} /></label>
-            </div>
-            <p class="hint">Inside sizes. A backplate is drawn 25 mm in from its enclosure's edges unless typed over in its settings. What's added or taken away comes off the right and the foot: nothing laid out moves.</p>
-          {/if}
+          <PanelEnclosure {editor} />
         </div>
       {:else if picked === "rules"}
         <div class="card">

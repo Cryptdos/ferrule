@@ -14,7 +14,7 @@ const src = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "ut
 const ks = () => {
   const k = buildKs01(null);
   const p = k.project;
-  const plate = surfacesOf(p).find((s) => s.title === "Backplate")!;
+  const plate = surfacesOf(p).find((s) => s.title === "Backplate C2")!;
   const side = k.sheets.rightSide;
   const fan = side.gaItems!.find((it) => it.module === k.plant.fanIn!.id)!;
   return { ...k, p, plate, side, fan };
@@ -62,7 +62,7 @@ describe("v0.9 E4: a panel's sides, and its depth", () => {
 
   test("KS-01: the fan on the right side over MAINS's deep body at the plate's right edge, warned naming both; moved up clear, nothing", () => {
     const { p, side, fan } = ks();
-    expect(meets(p)).toEqual(["Right side: M29-33 meets Q14-6 on Backplate inside the enclosure (depths 80 and 120 mm)"]);
+    expect(meets(p)).toEqual(["Right side: M29-33 meets Q14-6 on Backplate C2 inside the enclosure (depths 80 and 120 mm)"]);
     updateGaItem(p, side.id, fan.id, { y: 40 });
     expect(meets(p)).toEqual([]);
   });
@@ -79,7 +79,7 @@ describe("v0.9 E4: a panel's sides, and its depth", () => {
 
   test("a part with no depth is passed over, never guessed", () => {
     const { p, plate } = ks();
-    const q = plate.gaItems!.find((it) => it.kind === "device" && it.x === 778)!;
+    const q = plate.gaItems!.find((it) => it.kind === "device" && it.x === 278)!;
     const devId = p.devices!.find((d) => d.part === "ISO-63D")!.id;
     expect(enclosureBoxes(p, plate)!.backplate.some((b) => b.it.id === q.id)).toBe(true);
     updateProjectDevice(p, devId, { d: 0 });
@@ -98,7 +98,7 @@ describe("v0.9 E4: a panel's sides, and its depth", () => {
     // The lamp, and from step 5 the meter beside it too: each a door part over the plate's.
     const pairs = depthClashes(p).filter((c) => c.a.page.title === "Door" && c.b.page === plate);
     expect(pairs.map((c) => c.a.it.id)).toContain(lamp.id);
-    expect(meets(p)).toContain("Door: P1-23 meets Q1-5 on Backplate inside the enclosure (depths 60 and 60 mm)");
+    expect(meets(p)).toContain("Door: P1-23 meets Q1-5 on Backplate C2 inside the enclosure (depths 60 and 60 mm)");
     // A door part hangs from the door's inside face: z from the depth less its own.
     for (const c of pairs) expect(c.a.z).toEqual([110 - c.a.d, 110]);
   });
@@ -152,7 +152,7 @@ describe("v0.9 E4: a panel's sides, and its depth", () => {
   });
 
   test("the interface: the panel's depth in the Panel window (v0.9 E85), a side's settings say how it's seen", () => {
-    const pw = src("web/components/PanelWindow.svelte");
+    const pw = src("web/components/PanelEnclosure.svelte");
     expect(pw).toContain("setPanelSize(p, { d: num(e.currentTarget.value) })");
     const gp = src("web/components/GaProps.svelte");
     expect(gp).toContain("Seen from outside, the front of the panel is at its");
