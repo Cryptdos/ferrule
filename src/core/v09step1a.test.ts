@@ -100,12 +100,12 @@ describe("v0.9 E1 (step 1a): a panel's surfaces apart from its sheets", () => {
 
   test("the examples: each layout a surface, a layout sheet in its place, no sheet's number moved", () => {
     const { project: ks } = buildKs01(null);
-    expect(surfacesOf(ks).map((x) => x.title)).toEqual(["Door", "Door: inside", "Left side", "Backplate", "Right side", "Top", "Bottom"]);
+    expect(surfacesOf(ks).map((x) => x.title)).toEqual(["Door", "Door: inside", "Left side", "Backplate C1", "Backplate C2", "Right side", "Top", "Bottom", "Wall C1|C2: left face", "Wall C1|C2: right face"]);
     const at = (n: number) => sheetsOf(ks)[n - 1]!;
     expect([at(12).title, at(13).title, at(21).title, at(22).title]).toEqual(["Door", "Backplate", "Label plates", "Inside the door"]);
     expect([12, 13, 21, 22].every((n) => at(n).ga?.view === "detail")).toBe(true);
     const cp = buildCp01(null).project;
-    expect(surfacesOf(cp).map((x) => x.title)).toEqual(surfacesOf(ks).map((x) => x.title));
+    expect(surfacesOf(cp).map((x) => x.title)).toEqual(["Door", "Door: inside", "Left side", "Backplate", "Right side", "Top", "Bottom"]);
     expect([sheetsOf(cp)[2]!.title, sheetsOf(cp)[4]!.title]).toEqual(["General arrangement: door", "General arrangement: backplate"]);
   }, 120_000);
 

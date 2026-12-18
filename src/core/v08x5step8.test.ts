@@ -35,11 +35,11 @@ describe("v0.8 E115: placing one places the other", () => {
     expect(handleInLine(handleTie(k.p, q(k))!)).toBe(true);
     // The handle taken off and placed again on the door: in line with its body.
     deleteGaItems(k.p, handle!.page.id, [handle!.it.id]);
-    addGaItem(k.p, handle!.page.id, { kind: "device", x: 300, y: 400, w: handle!.it.w, h: handle!.it.h, refs: [q(k)], part: "handle" });
+    addGaItem(k.p, handle!.page.id, { kind: "device", x: 800, y: 400, w: handle!.it.w, h: handle!.it.h, refs: [q(k)], part: "handle" });
     expect(handleInLine(handleTie(k.p, q(k))!)).toBe(true);
     // Both off, and the handle placed (clear of sheet 13's row of breakers, v0.8 E195): the body comes on the plate behind it.
     for (const x of Object.values(placedParts(k.p, q(k)))) deleteGaItems(k.p, x!.page.id, [x!.it.id]);
-    addGaItem(k.p, handle!.page.id, { kind: "device", x: 300, y: 400, w: handle!.it.w, h: handle!.it.h, refs: [q(k)], part: "handle" });
+    addGaItem(k.p, handle!.page.id, { kind: "device", x: 800, y: 400, w: handle!.it.w, h: handle!.it.h, refs: [q(k)], part: "handle" });
     expect(placedParts(k.p, q(k)).body?.page.id).toBe(body!.page.id);
     expect(handleInLine(handleTie(k.p, q(k))!)).toBe(true);
   });

@@ -5,7 +5,7 @@
   import FieldInput from "./FieldInput.svelte";
   import { moduleTypeName } from "../../core/modules";
   import { FIXING_NAMES, PLATE_COLOURS, PLATE_HOLE_MM, PLATE_SYMBOL_GROUPS, PLATE_SYMBOLS, plateColours, plateFixing, symbolPaths, type PlateArrow, type PlateColour } from "../../core/plates";
-  import { lockSurface, setHandleFree, setTrunkingWidth, setTrunkingDepth, deleteGaItems, joinDoorBelow, rotateGaItems, setDevices, setGaSettings, setGaSize, setLayoutRules, splitDoor, updateDoor, updateGaItem, updateElementAnywhere, takeEarthBarDevice } from "../../core/ops";
+  import { lockSurface, setHandleFree, setTrunkingWidth, setTrunkingDepth, deleteGaItems, rotateGaItems, setDevices, setGaSettings, setGaSize, setLayoutRules, updateGaItem, updateElementAnywhere, takeEarthBarDevice } from "../../core/ops";
   import { earthBarDiffers, earthBarDriven } from "../../core/drives";
   import {
     GA_SCALES,
@@ -16,7 +16,6 @@
     partDevice,
     itemStrip,
     plateRect,
-    doorColumns,
     doorLeaves,
     doorPanes,
     doorOwner,
@@ -45,7 +44,7 @@
     fitZoom,
     plateTag,
   } from "../../core/ga";
-  import type { DoorLeaf, DoorLegend, GaView, TextPlace } from "../../core/model";
+  import type { DoorLegend, GaView, TextPlace } from "../../core/model";
   import { earthPointsLine } from "../../core/checks";
   import { clockText, handleAngles, throughPage, deviceCutout, doorDevicePart, doorDeviceSize, earthBarPitch, earthBarSize, handleTie, hasDoorHandle, placedParts, TRUNKING_WIDTHS, trunkingSize } from "../../core/ga";
   import { DOOR_LEGENDS, EARTH_BAR_THREADS, EARTH_BAR_WAYS } from "../../core/model";
@@ -107,11 +106,9 @@
   const owner = $derived(page.ga ? doorOwner(editor.project, page) : null);
   const ownDoor = $derived(!!owner && owner.id === page.id);
   const leaves = $derived(owner ? doorLeaves(owner) : []);
-  // A modular door (v0.4.x M13): columns of stacked doors.
-  const modular = $derived(!!owner?.ga?.columns?.length);
-  const columns = $derived(owner ? doorColumns(owner) : []);
+  // A modular door (v0.4.x M13).
+  const modular = $derived(!!owner?.ga?.doors?.length);
   const panes = $derived(owner ? sheetPanes(editor.project, owner) : []);
-  const door = (col: number, row: number | null, patch: { w?: number; h?: number; hinge?: "left" | "right"; name?: string }) => editor.apply((p) => updateDoor(p, editor.pageId, col, row, patch));
   const frame = $derived(page.ga ? gaFrame(editor.project, page) : null);
   const fits = $derived(frame ? fitScale(frame.w, frame.h) : 1);
   const fill = $derived(one?.kind === "rail" ? railFill(ip).find((f) => f.rail.id === one.id) : undefined);
@@ -120,9 +117,6 @@
   const doorDevice = $derived(!!first && one?.kind === "device" && (one.part === "handle" || isDoorDevice(editor.project, first)));
   /** Any other part through a door or a side (v0.9 E5): a meter, a fan; its cut-out from its device, as a lamp's. */
   const throughPart = $derived(!doorDevice && one?.kind === "device" && !!(one.refs?.length || one.module) && !!ip && throughPage(editor.project, ip, one));
-  function setLeaves(next: DoorLeaf[]) {
-    editor.apply((p) => setGaSettings(p, editor.pageId, { leaves: next }));
-  }
   /** Which way a wall is seen, and where the panel's front is on it (v0.9 E4, E150). */
   const WALL_SEEN: Partial<Record<GaView, string>> = {
     "side-left": "Seen from outside, the front of the panel is at its right.",
@@ -677,70 +671,8 @@
       </p>
     {/if}
     {#if ownDoor}
-      <label>
-        Leaves
-        <select
-          value={modular ? 3 : leaves.length}
-          onchange={(e) =>
-            e.currentTarget.value === "3"
-              ? editor.apply((p) => splitDoor(p, editor.pageId, 0, 0, "across"))
-              : modular
-              ? editor.apply((p) => setGaSettings(p, editor.pageId, { columns: null }))
-              : setLeaves(
-              e.currentTarget.value === "2"
-                ? [
-                    { w: page.ga!.enclosure.w / 2, hinge: "left" },
-                    { w: page.ga!.enclosure.w / 2, hinge: "right" },
-                  ]
-                : [{ w: page.ga!.enclosure.w, hinge: leaves[0]?.hinge ?? "left" }],
-            )}
-        >
-          <option value={1}>One door</option>
-          <option value={2}>Two doors</option>
-          <option value={3}>Columns of doors…</option>
-        </select>
-      </label>
-      {#if modular}
-        <!-- Columns left to right, each with its doors top to bottom (v0.4.x M13). The last column, and each column's last door, take what's left. -->
-        {#each columns as c, ci (ci)}
-          <div class="column">
-            <label class="colw">Column {ci + 1} width (mm)<input type="number" step="10" value={c.w} disabled={ci === columns.length - 1} onchange={(e) => door(ci, null, { w: num(e.currentTarget.value) })} /></label>
-            {#each c.doors as d, ri (ri)}
-              <div class="pane">
-                <input class="pname" placeholder={paneName({ col: ci, row: ri, rows: c.doors.length })} value={d.name ?? ""} onchange={(e) => door(ci, ri, { name: e.currentTarget.value })} title="Its name, printed small at its top left" />
-                <input class="ph" type="number" step="10" value={d.h} disabled={ri === c.doors.length - 1} onchange={(e) => door(ci, ri, { h: num(e.currentTarget.value) })} title="Height (mm); the last door takes what's left" />
-                <select value={d.hinge} onchange={(e) => door(ci, ri, { hinge: e.currentTarget.value as "left" | "right" })} title="Hinged on">
-                  <option value="left">Hinge left</option>
-                  <option value="right">Hinge right</option>
-                </select>
-                <button onclick={() => editor.apply((p) => splitDoor(p, editor.pageId, ci, ri, "across"))} title="Split this door into two, one above the other, at its middle">⇕ Split</button>
-                <button onclick={() => editor.apply((p) => splitDoor(p, editor.pageId, ci, ri, "down"))} title="Split this door's column into two side by side, at its middle">⇔ Split</button>
-                {#if ri < c.doors.length - 1}<button onclick={() => editor.apply((p) => joinDoorBelow(p, editor.pageId, ci, ri))} title="Join with the door below">Join ↓</button>{/if}
-              </div>
-            {/each}
-          </div>
-        {/each}
-        <p class="hint">Each door is its own piece of steel: a device belongs to the door its centre is on, and is dimensioned from that door's edges.</p>
-      {:else}
-      <div class="grid">
-        {#each leaves as l, i (i)}
-          <label>
-            {leaves.length > 1 ? (i === 0 ? "Left leaf" : "Right leaf") : "Door"} hinged
-            <select value={l.hinge} onchange={(e) => setLeaves(leaves.map((x, j) => (j === i ? { ...x, hinge: e.currentTarget.value as "left" | "right" } : x)))}>
-              <option value="left">On the left</option>
-              <option value="right">On the right</option>
-            </select>
-          </label>
-        {/each}
-        {#if leaves.length > 1}
-          <label>
-            Left leaf width (mm)
-            <input type="number" step="10" value={leaves[0]!.w} onchange={(e) => setLeaves([{ ...leaves[0]!, w: num(e.currentTarget.value) }, leaves[1]!])} />
-          </label>
-          <label>Right leaf (mm)<input disabled value={leaves[1]!.w} /></label>
-        {/if}
-      </div>
-      {/if}
+      <!-- Its doors are set out in the Panel window, drawn (v0.9 E90). -->
+      <p class="hint">{panes.length === 1 ? `One door, hinged on the ${panes[0]!.hinge}` : `${panes.length} doors`}: split, merged and hinged in the Panel window.</p>
     {/if}
     {#if owner && modular}
       <label>
@@ -753,7 +685,7 @@
           }}
         >
           <option value="">The whole door</option>
-          {#each panes as pn (pn.col + ":" + pn.row)}<option value="{pn.col}:{pn.row}">{paneName(pn)} (column {pn.col + 1}, door {pn.row + 1})</option>{/each}
+          {#each panes as pn (pn.col + ":" + pn.row)}<option value="{pn.col}:{pn.row}">{paneName(pn)}{pn.name ? ` (${pn.label})` : ""}</option>{/each}
         </select>
       </label>
     {:else if owner && leaves.length > 1}
@@ -912,28 +844,6 @@
     width: 100%;
     box-sizing: border-box;
     min-width: 0;
-  }
-  .column {
-    border-left: 2px solid var(--line);
-    padding-left: 6px;
-    margin: 4px 0;
-  }
-  .pane {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 3px;
-    align-items: center;
-    margin: 2px 0;
-  }
-  .pane input.pname {
-    width: 7em;
-  }
-  .pane input.ph {
-    width: 5em;
-  }
-  .pane button {
-    padding: 1px 4px;
-    font-size: 11px;
   }
   .grid {
     display: grid;

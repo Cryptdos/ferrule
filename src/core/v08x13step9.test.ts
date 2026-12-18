@@ -32,7 +32,7 @@ describe("E316b: KS-01's X5", () => {
   test("its length is the sum; Layout's strip on sheet 13 is placed at it", () => {
     // 2 × 9.5 + 8 + 5 × 5.1 + 3 × 1.5 + 2 × 5.1 + 2 × 5.1 = 77.4; tallest the double-level's 69.5.
     // Sheet 13 shows the backplate behind the door, a surface of the panel (v0.9 E1).
-    const it = p.pages.find((pg) => pg.surface && pg.title === "Backplate")!.gaItems!.find((i) => i.strip === "X5")!;
+    const it = p.pages.find((pg) => pg.surface && pg.title === "Backplate C2")!.gaItems!.find((i) => i.strip === "X5")!;
     expect(stripSize(p, it.refs!)).toEqual({ w: 77.4, h: 69.5 });
     expect(it.w).toBeCloseTo(77.4, 0);
     expect(it.h).toBe(69.5);

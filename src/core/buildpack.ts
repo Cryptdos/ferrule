@@ -478,7 +478,7 @@ export function piecesOf(project: Project): Piece[] {
       plates.push({ name: of, kind: "plate", page, w: p.w, h: p.h, at: (x, y) => [x, y], holds: all });
     } else if (ga.view === "door-front" && doorOwner(project, page) === page) {
       const panes = doorPanes(page);
-      const modular = !!ga.columns?.length;
+      const modular = !!ga.doors?.length;
       for (const [i, pn] of panes.entries()) {
         const leaf = panes.length === 1 ? of : `${of}: ${modular ? paneName(pn) : `Leaf ${i + 1}`}`;
         doors.push({ name: leaf, kind: "door", page, w: pn.w, h: pn.h, at: (x, y) => [x - pn.x, y - pn.y], holds: (it) => it.x + it.w / 2 >= pn.x && it.x + it.w / 2 < pn.x + pn.w && it.y + it.h / 2 >= pn.y && it.y + it.h / 2 < pn.y + pn.h });
@@ -899,7 +899,7 @@ function pagesOf(project: Project): PackPage[] {
     const all = page.gaItems ?? [];
     const plates = all.filter((it) => it.kind === "label").sort((a, b) => (a.plateNo ?? 0) - (b.plateNo ?? 0));
     const through = all.filter(wallsP.includes(page) ? goesThrough(page) : (it) => it.kind === "device").sort(byPlace);
-    const where = page.ga!.view === "door-front" ? "The door" : page.ga!.view === "wall" ? page.title || "Internal wall" : `The ${{ "side-right": "right side", "side-left": "left side", top: "top", bottom: "bottom" }[page.ga!.view as string]}`;
+    const where = page.ga!.view === "door-front" ? "The door" : page.ga!.view === "wall" ? (page.title || "Internal wall").replace(": ", ", ") : `The ${{ "side-right": "right side", "side-left": "left side", top: "top", bottom: "bottom" }[page.ga!.view as string]}`;
     // A plate fixed by holes says its fixings (v0.9 E23): how many, what, and the holes they go in.
     const back = page.ga!.view === "door-back";
     const fixNote = (it: GaItem) => {

@@ -34,7 +34,8 @@ import { PANEL_DATA_ROWS, addPanelDataRow, panelSet } from "../core/annotations"
 import { EARTH_DIST, type IoPoint, type Element, type GaItem, type Page, type ParamValue, type PlantItem, type Project, type Segment, newProject } from "../core/model";
 import { UNIT_MM, type Vec } from "../core/geometry";
 import type { ModulePattern } from "../core/modules";
-import { setPanelSet, arrangeAsNet, ensurePanel, setPanelSize, syncPanel,
+import { panelPlates } from "../core/ga";
+import { setPanelSet, addWall, arrangeAsNet, ensurePanel, setPanelSize, splitPlate, syncPanel,
   addElement,
   addEarthBar,
   addGaItem,
@@ -2346,9 +2347,32 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   addGaItem(p, glands.id, { kind: "device", x: 520, y: 60, w: 220, h: 130, refs: [], text: "Standing UPS" });
   updateGaItem(p, insideSheet.id, placeView(p, insideSheet.id, glands.id, [160, 0]).id, { zoom: 0.1 });
   syncPanel(p);
+  // v0.9 E90, E150: the backplate split down at 500 mm, its cases all on the right half (C2), where they are in the
+  // enclosure; an internal wall between the two, its left face with a rail, trunking and a grommet through it, a view of
+  // it on sheet 24.
+  splitPlate(p, doorPlate!.id, "down", 500);
+  addWall(p, panelPlates(p).map((x) => x.id) as [string, string]);
+  const wallFace = p.pages.find((x) => x.ga?.wall?.face === "left")!;
+  addGaItem(p, wallFace.id, { kind: "rail", x: 25, y: 120, w: 200, h: 35 });
+  addGaItem(p, wallFace.id, { kind: "trunking", x: 25, y: 240, w: 200, h: 40 });
+  addGaItem(p, wallFace.id, { kind: "device", x: 100, y: 340, w: 50, h: 50, refs: [], text: "Grommet", cutout: "40" });
+  syncPanel(p);
   // Each surface's view at a scale its sheet holds, now the panel's its full size.
   for (const sh of [doorSheet, plateSheet, insideSheet])
     for (const v of sh.gaItems!) if (v.surface && v.surface !== glands.id) updateGaItem(p, sh.id, v.id, { zoom: 1 / 7.5, ...(v.surface === rightSide.id ? { x: 140 } : {}) });
+  updateGaItem(p, plateDetails.id, placeView(p, plateDetails.id, wallFace.id, [185, 41]).id, { zoom: 0.1 });
+  addElement(p, plateDetails.id, "text", [124, 29], {
+    params: { width: 40 },
+    label: [
+      "WHAT TO CHECK",
+      "An internal wall between the",
+      "backplates C1 and C2 (v0.9 E90,",
+      "E150), its left face: a rail, trunking",
+      "and a grommet through it. Panel…:",
+      "Backplate, the wall hatched; merge",
+      "C1 and C2, refused while it's there.",
+    ].join("\n"),
+  });
   addElement(p, insideSheet.id, "text", [88, 25], {
     params: { width: 48 },
     label: [

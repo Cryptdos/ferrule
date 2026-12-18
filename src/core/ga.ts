@@ -11,7 +11,8 @@
  */
 import { EARTH_BAR, plantLabel } from "./model";
 import { AREA_UNITS, UNIT_MM, type Vec } from "./geometry";
-import type { DoorColumn, DoorLeaf, Element, GaDimPoint, GaItem, GaSettings, GaView, Page, PanelBox, PanelWall, PlantItem, Project, TextPlace } from "./model";
+import { gridNames } from "./tiling";
+import type { DoorCell, DoorLeaf, Element, GaDimPoint, GaItem, GaSettings, GaView, Page, PanelBox, PanelWall, PlantItem, Project, TextPlace } from "./model";
 import { SURFACE_TITLES, sheetName } from "./panel";
 import type { Mounting, ProjectDevice } from "./devices";
 import { contactOperator, getSymbol, isTimerCoil, isProtective } from "./symbols";
@@ -171,68 +172,40 @@ export function sheetLeaves(project: Project, page: Page): { x: number; w: numbe
 }
 
 // ---------------------------------------------------------------------------
-// Modular doors (v0.4.x M13): columns of stacked doors
-
-export const MAX_COLUMNS = 6;
-export const MAX_DOORS = 8;
+// Modular doors (v0.4.x M13): doors filling the panel's front, set out in the Panel window (v0.9 E90)
 
 /** One door of a door, where it is (mm from the front's top-left), its hinge and name. */
-export interface Pane {
+export interface Pane extends DoorCell {
+  /** Its column, and which of the doors starting in that column it is, from the top: how a sheet says which it shows. */
   col: number;
   row: number;
-  /** How many doors its column has. */
-  rows: number;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  hinge: "left" | "right";
-  name?: string;
+  /** Where it is, by column and row: *C2*, *C1:R1* (v0.9 E91). */
+  label: string;
 }
 
-/**
- * A door's columns, as set or as its leaves make them (a leaf is a column
- * with one door the full height), sized to fit: the last column takes the
- * width that's left, the last door in each column the height.
- */
-export function doorColumns(owner: Page): DoorColumn[] {
+/** A door's doors as they're held: its own (v0.9 E90), or its leaves, each a door the full height. */
+export function doorCells(owner: Page): DoorCell[] {
   const ga = owner.ga!;
-  const { w: W, h: H } = ga.enclosure;
-  const raw: DoorColumn[] = ga.columns?.length
-    ? ga.columns.slice(0, MAX_COLUMNS)
-    : doorLeaves(owner).map((l) => ({ w: l.w, doors: [{ h: H, hinge: l.hinge }] }));
-  let left = W;
-  return raw.map((c, i) => {
-    const last = i === raw.length - 1;
-    const w = last ? left : Math.min(Math.max(1, c.w), left - (raw.length - 1 - i));
-    left -= w;
-    const doors = (c.doors.length ? c.doors : [{ h: H, hinge: "left" as const }]).slice(0, MAX_DOORS);
-    let down = H;
-    return {
-      w,
-      doors: doors.map((d, j) => {
-        const lastD = j === doors.length - 1;
-        const h = lastD ? down : Math.min(Math.max(1, d.h), down - (doors.length - 1 - j));
-        down -= h;
-        return { h, hinge: d.hinge, ...(d.name ? { name: d.name } : {}) };
-      }),
-    };
+  if (ga.doors?.length) return ga.doors.map((d) => ({ ...d }));
+  let x = 0;
+  return doorLeaves(owner).map((l) => {
+    const d: DoorCell = { x, y: 0, w: l.w, h: ga.enclosure.h, hinge: l.hinge };
+    x += l.w;
+    return d;
   });
 }
 
-/** Every door of a door, from the front: column by column, top to bottom. */
+/** Every door of a door, from the front: left to right, top to bottom. */
 export function doorPanes(owner: Page): Pane[] {
-  const out: Pane[] = [];
-  let x = 0;
-  doorColumns(owner).forEach((c, col) => {
-    let y = 0;
-    c.doors.forEach((d, row) => {
-      out.push({ col, row, rows: c.doors.length, x, y, w: c.w, h: d.h, hinge: d.hinge, ...(d.name ? { name: d.name } : {}) });
-      y += d.h;
-    });
-    x += c.w;
+  const cells = doorCells(owner).sort((a, b) => a.x - b.x || a.y - b.y);
+  const names = gridNames(cells);
+  const seen = new Map<number, number>();
+  return cells.map((c, i) => {
+    const col = names[i]!.cols[0]! - 1;
+    const row = seen.get(col) ?? 0;
+    seen.set(col, row + 1);
+    return { ...c, col, row, label: names[i]!.name };
   });
-  return out;
 }
 
 /** The doors as a sheet sees them: mirrored left to right on the door back, hinges with them. */
@@ -259,7 +232,7 @@ export function shownPane(project: Project, page: Page): Pane | undefined {
 }
 
 /** A door's printed name (v0.9 E91): its own, or its column, and its row where that has more than one (*C2*, *C1:R1*). */
-export const paneName = (p: Pick<Pane, "col" | "row" | "rows" | "name">) => p.name || `C${p.col + 1}${p.rows > 1 ? `:R${p.row + 1}` : ""}`;
+export const paneName = (p: Pick<Pane, "label" | "name">) => p.name || p.label;
 
 /** The door (from the front) an item on a door front belongs to: the one its centre is on. */
 export function paneOf(owner: Page, it: Pick<GaItem, "x" | "y" | "w" | "h">): Pane | undefined {
@@ -312,28 +285,10 @@ export function doorsOver(project: Project, page: Page): Pane[] {
  */
 export function plateNames(project: Project): Map<string, string> {
   const plates = panelPlates(project);
-  const out = new Map<string, string>();
-  if (plates.length < 2) {
-    for (const p of plates) out.set(p.id, "");
-    return out;
-  }
+  if (plates.length < 2) return new Map(plates.map((p) => [p.id, ""]));
   const front = panelFront(project);
-  const panes = front ? doorPanes(front) : [];
-  const rects = [...panes, ...plates.map(plateCell)];
-  const edges = (vs: number[]) => [...vs].sort((a, b) => a - b).filter((v, i, all) => i === 0 || v - all[i - 1]! > 0.5);
-  const xs = edges(rects.flatMap((r) => [r.x, r.x + r.w]));
-  const span = (lines: number[], a: number, b: number) => lines.slice(0, -1).flatMap((v, i) => (v < b - 0.5 && lines[i + 1]! > a + 0.5 ? [i + 1] : []));
-  for (const p of plates) {
-    const c = plateCell(p);
-    const cols = span(xs, c.x, c.x + c.w);
-    // Its rows: the edges of what shares any of its columns.
-    const ys = edges(rects.filter((r) => r.x < c.x + c.w - 0.5 && c.x < r.x + r.w - 0.5).flatMap((r) => [r.y, r.y + r.h]));
-    const rows = span(ys, c.y, c.y + c.h);
-    const col = cols.length < xs.length - 1 || xs.length === 2 ? `C${cols.join("+")}` : "";
-    const row = rows.length < ys.length - 1 ? `R${rows.join("+")}` : "";
-    out.set(p.id, xs.length === 2 ? row || "C1" : [col, row].filter(Boolean).join(":"));
-  }
-  return out;
+  const names = gridNames(plates.map(plateCell), front ? doorCells(front) : []);
+  return new Map(plates.map((p, i) => [p.id, names[i]!.name]));
 }
 
 /** An internal wall's name (v0.9 E150): the compartments either side of its line, *Wall C1|C2*, or *Wall R1|R2* for a level one. */
@@ -344,7 +299,10 @@ export function wallName(project: Project, wall: PanelWall): string {
   const vs = wall.upright ? lines((r) => [r.x, r.x + r.w]) : lines((r) => [r.y, r.y + r.h]);
   const n = Math.max(1, vs.findIndex((v) => Math.abs(v - wall.at) <= 1));
   const k = wall.upright ? "C" : "R";
-  return `Wall ${k}${n}|${k}${n + 1}`;
+  // Two on one line, one above the other or side by side: numbered along it.
+  const line = (project.panel?.walls ?? []).filter((w) => w.upright === wall.upright && Math.abs(w.at - wall.at) <= 1).sort((a, b) => a.from - b.from);
+  const i = line.indexOf(wall);
+  return `Wall ${k}${n}|${k}${n + 1}${i > 0 ? ` (${i + 1})` : ""}`;
 }
 
 /** A surface's name (v0.9 E85, E91): what it is, with its compartment only where there's more than one of it. */
@@ -381,7 +339,7 @@ export function gaFrame(project: Project, page: Page): GaFrame {
     const p = plateRect(ga);
     return { scale: ga.scale, x0: -p.x, y0: -p.y, w: size.w, h: size.h };
   }
-  if (isDoorView(ga.view) && (ga.pane || ga.columns?.length || doorOwner(project, page)?.ga?.columns?.length)) {
+  if (isDoorView(ga.view) && (ga.pane || ga.doors?.length || doorOwner(project, page)?.ga?.doors?.length)) {
     const p = shownPane(project, page);
     if (p) return { scale: ga.scale, x0: p.x, ...(p.y ? { y0: p.y } : {}), w: p.w, h: p.h };
     return { scale: ga.scale, x0: 0, w: size.w, h: size.h };

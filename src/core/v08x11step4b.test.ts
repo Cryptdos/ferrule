@@ -11,7 +11,7 @@ import { addGaItem, moveGaItems, nudgeGaItems, OpError, rotateGaItems, updateGaI
 const setup = () => {
   const { project, ga } = buildKs01(null);
   const plate = project.pages.find((p) => p.gaItems?.some((i) => i.id === ga.trunk1.id))!;
-  const dev = plate.gaItems!.find((i) => i.kind === "device" && i.x >= 670 && Math.abs(i.y + i.h / 2 - 267.5) < 1)!; // a breaker on the rail
+  const dev = plate.gaItems!.find((i) => i.kind === "device" && i.x >= 170 && Math.abs(i.y + i.h / 2 - 267.5) < 1)!; // a breaker on the rail
   return { project, plate, trunk1: ga.trunk1, trunk2: ga.trunk2, dev };
 };
 const refused = (fn: () => unknown) => {
@@ -41,12 +41,12 @@ describe("E287: refused by every way in, and put back", () => {
   });
   test("placed on it, nudged onto it, aligned onto it", { timeout: 30000 }, () => {
     const placed = setup();
-    expect(refused(() => addGaItem(placed.project, placed.plate.id, { kind: "device", x: 550, y: 165, w: 20, h: 20, tag: "X9" }))).toBe("X9 can't sit on trunking");
+    expect(refused(() => addGaItem(placed.project, placed.plate.id, { kind: "device", x: 50, y: 165, w: 20, h: 20, tag: "X9" }))).toBe("X9 can't sit on trunking");
     const nudged = setup();
-    const a = addGaItem(nudged.project, nudged.plate.id, { kind: "device", x: 550, y: 205, w: 20, h: 20, tag: "X8" });
+    const a = addGaItem(nudged.project, nudged.plate.id, { kind: "device", x: 50, y: 205, w: 20, h: 20, tag: "X8" });
     expect(refused(() => nudgeGaItems(nudged.project, nudged.plate.id, [a.id], [0, -10]))).toBe("X8 can't sit on trunking");
     const aligned = setup();
-    const b = addGaItem(aligned.project, aligned.plate.id, { kind: "device", x: 550, y: 205, w: 20, h: 20, tag: "X7" });
+    const b = addGaItem(aligned.project, aligned.plate.id, { kind: "device", x: 50, y: 205, w: 20, h: 20, tag: "X7" });
     expect(refused(() => alignGaItems(aligned.project, aligned.plate.id, [b.id, aligned.trunk1.id], "top"))).toBe("X7 can't sit on trunking");
   });
   test("trunking dragged longer or wider onto a device, turned onto one, or a new run over one: refused", () => {
@@ -74,7 +74,7 @@ describe("E287: Check says it once, and the fixtures have none", () => {
   test("KS-01: one warning, in Layout", () => {
     const { project } = buildKs01(null);
     const f = checkProject(project).filter((x) => x.message.endsWith("sits on trunking"));
-    expect(f.map((x) => x.message)).toEqual(["Backplate: K7-46 sits on trunking"]);
+    expect(f.map((x) => x.message)).toEqual(["Backplate C2: K7-46 sits on trunking"]);
     expect(f[0]!.level).toBe("warning");
     expect(groupOf(f[0]!)).toBe("Layout");
   });

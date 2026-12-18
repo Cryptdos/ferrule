@@ -487,7 +487,7 @@ function checkAll(project: Project): Finding[] {
         }
       }
       // A modular door's items each belong to one door (v0.4.x M13): one across a joint is drilled through two.
-      if (page.ga?.view === "door-front" && !page.ga.of && page.ga.columns?.length) {
+      if (page.ga?.view === "door-front" && !page.ga.of && page.ga.doors?.length) {
         for (const it of page.gaItems ?? []) {
           if (it.kind !== "device" && it.kind !== "label") continue;
           const under = panesUnder(page, it);
@@ -501,7 +501,7 @@ function checkAll(project: Project): Finding[] {
         // A backplate's positions are measured from its plate (v0.5 A58).
         const { w: W, h: H } = page.ga.view === "backplate" ? plateRect(page.ga) : onWall ? gaSize(project, page) : page.ga.enclosure;
         const door = page.ga.view === "door-front";
-        const leaves = door && !page.ga.columns?.length ? sheetLeaves(project, page) : [];
+        const leaves = door && !page.ga.doors?.length ? sheetLeaves(project, page) : [];
         const e = 0.5;
         const name = { rail: "a DIN rail", trunking: "trunking", device: "a device", label: "a label plate", earthbar: "an earth bar" } as Record<string, string>;
         for (const it of page.gaItems ?? []) {

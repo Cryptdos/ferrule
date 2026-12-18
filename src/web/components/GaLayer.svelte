@@ -155,7 +155,7 @@
   const panes = $derived(
     sheetPanes(project, page).filter((p) => p.x + p.w > frame.x0 + 0.01 && p.x < frame.x0 + frame.w - 0.01 && p.y + p.h > fy0 + 0.01 && p.y < fy0 + frame.h - 0.01),
   );
-  const modular = $derived(!!owner?.ga?.columns?.length);
+  const modular = $derived(!!owner?.ga?.doors?.length);
   // The compartments' backplates behind the doors, where there's more than one (v0.9 E91): each named on the door where its
   // compartment's foot is.
   const plates = $derived(owner && panelPlates(project).length > 1 ? panelPlates(project).map((pg) => ({ pg, c: plateCell(pg) })) : []);

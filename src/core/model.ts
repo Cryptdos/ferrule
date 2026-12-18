@@ -99,8 +99,9 @@ export const FORMAT = "ferrule";
  * 96: v0.9.x4 step 10 (v0.9 E103), the kinds of a terminal device's levels under its upper one (`below`).
  * 97: v0.9.x4 step 11 (v0.9 E85, E150), the panel's enclosure held once (`panel`), its top, its bottom and its internal
  *     walls' faces as surfaces, a backplate's compartment by where it is (`at`, in place of the door it's `behind`).
+ * 98: v0.9.x4 step 12 (v0.9 E90), a modular door's doors each where it is (`doors`, in place of `columns`).
  */
-export const FORMAT_VERSION = 97;
+export const FORMAT_VERSION = 98;
 
 export type ParamValue = string | number | boolean;
 
@@ -307,9 +308,9 @@ export interface GaSettings {
   view: GaView;
   /** Door front: its leaves, left to right as seen from the front (one or two). Unset: one leaf, hinged on the left. */
   leaves?: DoorLeaf[];
-  /** Door front: a modular door, columns of stacked doors (v0.4.x M13). Set, it takes the place of `leaves`. */
-  columns?: DoorColumn[];
-  /** A door view showing one door of a modular door: its column and row (from the front, from 0). */
+  /** Door front: a modular door's doors (v0.4.x M13), each where it is, filling the panel's front (v0.9 E90). Set, they take the place of `leaves`. */
+  doors?: DoorCell[];
+  /** A door view showing one door of a modular door: its column and which of that column's (from the front, from 0). */
   pane?: [number, number];
   /**
    * A backplate's compartment (v0.9 E85, E90): its top left corner in the panel's enclosure, mm, as seen from the front,
@@ -364,18 +365,13 @@ export interface DoorLeaf {
 }
 
 /**
- * A modular door's column (v0.4.x M13): stacked doors, top to bottom, each
- * its own piece of steel with its own hinge. Columns run left to right from
- * the front; their widths add up to the door's, the last taking what's left.
+ * One door of a modular door (v0.4.x M13), its own piece of steel with its own hinge: where it is on the panel's front,
+ * mm from its top left. They fill the front with no gap and no overlap (v0.9 E90; columns of stacked doors before).
  */
-export interface DoorColumn {
-  /** Width, mm. */
+export interface DoorCell {
+  x: number;
+  y: number;
   w: number;
-  doors: DoorPane[];
-}
-
-/** One door in a column: its height (the last in a column takes what's left), hinge and name. */
-export interface DoorPane {
   h: number;
   hinge: "left" | "right";
   name?: string;

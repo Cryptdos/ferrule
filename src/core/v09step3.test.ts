@@ -13,7 +13,7 @@ import { surfacesOf } from "./panel";
 const src = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const ks = () => {
   const { project: p, parts } = buildKs01(null);
-  const plate = surfacesOf(p).find((pg) => pg.title === "Backplate")!;
+  const plate = surfacesOf(p).find((pg) => pg.title === "Backplate C2")!;
   const named = (n: string) => plate.gaItems!.find((it) => gaItemName(p, it) === n)!;
   return { p, parts, plate, named };
 };
@@ -67,16 +67,16 @@ describe("v0.9 E3: a device's mountings, ticked; a placed part takes one of them
     expect(placedAs(p, plate, q)).toBe("din");
     expect(partMounting(p, plate, q)).toBe("din");
     // Q10-16, off any rail, is now warned: its device is DIN rail only.
-    expect(about(p, named("Q10-16")).map((f) => f.message)).toEqual(["Backplate: Q10-16 is DIN rail mounted and on no rail"]);
+    expect(about(p, named("Q10-16")).map((f) => f.message)).toEqual(["Backplate C2: Q10-16 is DIN rail mounted and on no rail"]);
   });
 
   test("Check warns where a part is mounted a way its device doesn't tick", () => {
     const { p, named } = ks();
     const f = named("F9-61");
     updateProjectDevice(p, p.devices!.find((d) => d.name.startsWith("RCBO"))!.id, { mounting: ["door"] });
-    expect(about(p, f).map((x) => x.message)).toEqual(["Backplate: F9-61 is on a DIN rail, and its device isn't ticked DIN rail"]);
+    expect(about(p, f).map((x) => x.message)).toEqual(["Backplate C2: F9-61 is on a DIN rail, and its device isn't ticked DIN rail"]);
     updateProjectDevice(p, p.devices!.find((d) => d.name.startsWith("RCBO"))!.id, { mounting: ["backplate"] });
-    expect(about(p, f).map((x) => x.message)).toEqual(["Backplate: F9-61 is screwed to the backplate and sits over a rail"]);
+    expect(about(p, f).map((x) => x.message)).toEqual(["Backplate C2: F9-61 is screwed to the backplate and sits over a rail"]);
   });
 
   test("Place parts offers a device ticked Door on a door, and on a backplate too where it ticks a way of going there", () => {
