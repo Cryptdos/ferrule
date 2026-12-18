@@ -3,7 +3,8 @@
  * history and autosave. All model changes go through `apply`, which calls
  * the core operations, records an undo step and schedules a save.
  */
-import type { Project } from "../core/model";
+import type { Asset, Project } from "../core/model";
+import type { Shot } from "../core/shots";
 import { settleProject } from "../core/elementindex";
 import { type PanelView, inView } from "../core/panelview";
 import { OpError, ensurePanel } from "../core/ops";
@@ -17,7 +18,7 @@ import { api, ConflictError } from "./api";
 import { dropOn, findLeaf, leaves, removeLeaf, setContent, sheetLeaf, splitLeaf, tileId, type DropZone, type TileNode } from "./tiles";
 import { getAvoid } from "./avoid";
 
-export type Tool = "select" | "place" | "wire" | "section" | "cloud" | "polygon" | "stamp" | "ga-rail" | "ga-trunking" | "ga-dim" | "ga-label" | "ga-detail" | "ga-device" | "ga-pan" | "ga-earthbar";
+export type Tool = "select" | "place" | "wire" | "section" | "cloud" | "polygon" | "stamp" | "ga-rail" | "ga-trunking" | "ga-dim" | "ga-label" | "ga-detail" | "ga-device" | "ga-pan" | "ga-earthbar" | "shot";
 export type SaveState = "saved" | "pending" | "saving" | "error";
 /** A part, a controller's modules or a detail picked up to place on a layout. */
 export type GaPlace = { refs: string[]; part?: "handle"; modules?: { id: string; w: number; h: number }[]; detail?: string; zoom?: number; turned?: true; w: number; h: number; label: string };
@@ -77,6 +78,8 @@ export class Editor {
     return this.boxPicked.length > 0 && this.boxPicked.length === this.selection.length && this.boxPicked.every((id, i) => this.selection[i] === id);
   }
   tool: Tool = $state("select");
+  /** A picture of the 3D view held for the box drawn for it on a Layout sheet (v0.9 E159): its tool is *shot*. */
+  shot: { asset: Asset; shot: Shot; placed?: () => void } | null = $state.raw(null);
   /** Workbench: Design (what the panel has, design-v0.4), drafting the electrics, annotating, the panel layout (GA), or simulating. */
   mode: "design" | "draft" | "annotate" | "ga" | "simulate" = $state("draft");
   /**

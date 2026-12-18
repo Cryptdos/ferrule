@@ -100,6 +100,7 @@
   import { stampTemplate } from "../../core/templates";
   import { doorOwner, itemStrip, detailAround, lampColourOf, withRailKit, doorDevicePart, handleTie, dragGaps, gapMove, nextAtPitch, nextOnRail, placedParts, railMidway, rowGap, trunkingRun, onTrunking, plateTag } from "../../core/ga";
   import { deviceFigureLines, deviceOver, loadFigureLines, overRating, placeFigures, supplyFigureLines } from "../../core/supplyload";
+  import { placeShot } from "../../core/shots";
   import { distanceToRoute, dragLeg, fanIn, fractionAlong, nearestPointOnRoute, routeOf, simpleRoute, simplifyRoute } from "../../core/wires";
   import type { Element, Page, Segment } from "../../core/model";
   import { EARTH_DIST } from "../../core/model";
@@ -146,7 +147,7 @@
     | { kind: "drag"; start: Vec; delta: Vec; ids: string[]; guides?: Guide[]; drop?: string }
     | { kind: "leg"; seg: string; leg: number; start: Vec; original: Vec[]; points: Vec[]; drop?: string }
     | { kind: "band"; start: Vec; cur: Vec; add: boolean; ga?: true; hit?: string }
-    | { kind: "secnew"; start: Vec; cur: Vec; cloud?: boolean }
+    | { kind: "secnew"; start: Vec; cur: Vec; cloud?: boolean; shot?: boolean }
     | { kind: "secmove"; id: string; start: Vec; rect: Rect4; delta: Vec }
     | { kind: "secsize"; id: string; start: Vec; rect: Rect4; delta: Vec; edges: string }
     | { kind: "cloudmove"; id: string; start: Vec; rect: Rect4; delta: Vec }
@@ -233,6 +234,11 @@
 
   /** Cancel a wire in progress or a drag. Returns true if there was one. */
   export function cancel(): boolean {
+    if (editor.tool === "shot" && !gesture) {
+      editor.shot = null;
+      editor.tool = "select";
+      return true;
+    }
     if (trunkStart) {
       trunkStart = null;
       return true;
@@ -1538,8 +1544,12 @@
       return;
     }
 
-    if (editor.tool === "section" || editor.tool === "cloud") {
-      gesture = { kind: "secnew", start: snapVec(pt), cur: snapVec(pt), cloud: editor.tool === "cloud" };
+    if (editor.tool === "shot" && !editor.onLayoutSheet) {
+      editor.flash("A picture of the 3D view goes on a Layout sheet");
+      return;
+    }
+    if (editor.tool === "section" || editor.tool === "cloud" || editor.tool === "shot") {
+      gesture = { kind: "secnew", start: snapVec(pt), cur: snapVec(pt), cloud: editor.tool === "cloud", shot: editor.tool === "shot" };
       return;
     }
 
@@ -1818,6 +1828,7 @@
     if (g?.kind === "wiretext") return "A wire's text";
     if (editor.tool === "place" && editor.placeSymbol) return `Placing ${getSymbol(editor.placeSymbol)?.name ?? editor.placeSymbol}`;
     if (editor.tool === "wire") return "Drawing a wire";
+    if (editor.tool === "shot") return "Draw a box for the picture";
     if (editor.tool === "polygon") return "Drawing a polygon";
     if (!pointer) return "";
     const hit = (sim ? (hitElement(pointer) ?? doorPartAt(pointer)) : (hitBody(pointer) ?? hitElement(pointer))) ?? null;
@@ -2159,6 +2170,17 @@
       if (JSON.stringify(pts) !== JSON.stringify(simplifyRoute(g.original))) {
         editor.apply((p) => setManualRoute(p, editor.pageId, g.seg, pts));
       }
+    } else if (g.kind === "secnew" && g.shot) {
+      // A picture of the 3D view in the box drawn (v0.9 E159), as large as it goes.
+      const r = bandRect(g.start, g.cur);
+      const held = editor.shot;
+      if (r.w < 4 || r.h < 4 || !held) return;
+      let id = "";
+      editor.apply((p) => void (id = placeShot(p, editor.pageId, held.asset, held.shot, r).id));
+      editor.shot = null;
+      editor.tool = "select";
+      if (id) editor.selection = [id];
+      held.placed?.();
     } else if (g.kind === "secnew" && g.cloud) {
       const r = bandRect(g.start, g.cur);
       if (r.w < 2 || r.h < 2) return;

@@ -56,6 +56,8 @@
   } from "../../core/ops";
   import { channelItems, channelRuns, channelShown, channelsFree, controllerName, elsewhereByView, moduleTitle, otherSection, powerTerminals, sectionsDrawn } from "../../core/modules";
   import { readImage } from "../images";
+  import { parseShot, retakeShot, shotName } from "../../core/shots";
+  import { retaken } from "../scene3d";
   import { address, contactMade, contactMarksIn, linkPlace, contactType, isMaster, isSlave, isTimed, lampIn, masterOf, partnerOf, printedTerminal, slavesOf } from "../../core/xref";
   import PositionsGrid from "./PositionsGrid.svelte";
   import { canFlip, canRotate, contactPole, isBar, positionCode, selectorNames, selectorPoles, selectorPositions, localGeometry, paramApplies, partName, parsePlantPins, requireSymbol, textDown, viewLayout, viewLeastWidth, viewSides, viewWidth, type ViewSide } from "../../core/symbols";
@@ -76,6 +78,8 @@
   import MarkdownEditor from "./MarkdownEditor.svelte";
 
   let { editor }: { editor: Editor } = $props();
+  /** A picture of the 3D view being taken again (v0.9 E159). */
+  let retaking = $state(false);
 
   const page = $derived(editor.page);
   const sel = $derived(page.elements.filter((e) => editor.selection.includes(e.id)));
@@ -362,6 +366,23 @@
     {:else if one.symbol === "image"}
       <!-- A picture is placed like any part; its file is chosen here (T2). -->
       {@const shown = String(one.params.asset ?? "")}
+      {@const shot = shown === "@logo" ? null : parseShot(one.params.shot)}
+      {#if shot}
+        <!-- Taken of the 3D view (v0.9 E159): kept as it was till it's taken again. -->
+        <p class="hint">The panel in 3D: {shotName(shot).toLowerCase()}. It doesn't follow the panel as that changes.</p>
+        <div class="buttons"><button
+          disabled={retaking}
+          title="Take it again from the same view, of the panel as it stands now, at rest. Where it is on the sheet stays"
+          onclick={async () => {
+            const [pg, id] = [editor.pageId, one.id];
+            retaking = true;
+            const asset = await retaken(editor.project, shot);
+            retaking = false;
+            if (!asset) editor.flash("The picture couldn't be taken here: no panel, or no 3D");
+            else if (editor.apply((p) => retakeShot(p, pg, id, asset))) editor.flash("Taken again");
+          }}>{retaking ? "Taking it…" : "Retake"}</button
+        ></div>
+      {/if}
       <label>
         Shows
         <select
@@ -387,7 +408,7 @@
               try {
                 const img = await readImage(f);
                 const id = one.id;
-                editor.apply((p) => updateElement(p, editor.pageId, id, { params: { asset: addAsset(p, img) } }));
+                editor.apply((p) => updateElement(p, editor.pageId, id, { params: { asset: addAsset(p, img), shot: "" } }));
               } catch (err) {
                 editor.flash((err as Error).message);
               }
