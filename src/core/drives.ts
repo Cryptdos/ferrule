@@ -204,14 +204,16 @@ const DOOR_KINDS = new Set(["lamp", "pushbutton", "selector"]);
  * shows the section; an isolator's adds its handle (v0.9 E7), a lever its length. Before E44 the section showed only for
  * a kind that drove a field or was one of a few, so an isolator's, an MCB's or a relay's page never showed it.
  */
-export function kindSection(dev: { kind?: string; handle?: "rotary" | "lever" }): string[] {
+export function kindSection(dev: { kind?: string; handle?: "rotary" | "lever"; style?: string }): string[] {
   const kind = dev.kind ?? "";
   const ELECTRICAL = new Set(["aux", "auxNc", "testPin", "safety", "rating", "poles", "ways"]);
   const rows = kindDrives(kind).filter((d) => !ELECTRICAL.has(d.field)).map((d) => d.label);
   if (kind === "lamp" || kind === "pushbutton") rows.push("Colour");
   if (DOOR_KINDS.has(kind)) rows.push("Door cut-out", "Has its own legend plate", "Mounting");
   else rows.push("Cut-out", "Mounting", "Clear above, below");
-  if (kind === "isolator") rows.push("Handle", "Handle's size", "Handle colours", ...(dev.handle === "lever" ? ["Length (mm)"] : []));
+  if (kind === "selector" || kind === "isolator") rows.push("Style");
+  if (kind === "selector" && dev.style === "cam") rows.push("Front plate");
+  if (kind === "isolator" && dev.style !== "modular") rows.push("Handle", "Handle's size", "Handle colours", ...(dev.handle === "lever" ? ["Length (mm)"] : []));
   if (kind === "earthBar" || !kind) rows.push("Thread");
   return rows;
 }

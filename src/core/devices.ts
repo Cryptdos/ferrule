@@ -234,8 +234,13 @@ export interface DeviceEntry {
   angles?: number[];
   leverLength?: number;
   /**
-   * Its part on the door (v0.9 E93), mm: an isolator's handle (its front plate), while `w`, `h` and `d` are its body's,
-   * behind the door. Unset, the generic handle's.
+   * Its look: a selector's *22 mm* (unset) or *Cam switch*, a square front plate and a lever (v0.9 E151); a switch
+   * disconnector's *Rotary* (unset) or *Modular*, 18 mm a pole with one toggle across its poles (v0.9 E158).
+   */
+  style?: "cam" | "modular";
+  /**
+   * Its part on the door (v0.9 E93), mm: an isolator's handle or a cam switch's front plate, while `w`, `h` and `d` are
+   * its body's, behind the door. Unset, the generic handle's, or a cam switch's body's.
    */
   handleW?: number;
   handleH?: number;
@@ -432,8 +437,13 @@ export interface ProjectDevice {
   angles?: number[];
   leverLength?: number;
   /**
-   * Its part on the door (v0.9 E93), mm: an isolator's handle (its front plate), while `w`, `h` and `d` are its body's,
-   * behind the door. Unset, the generic handle's.
+   * Its look: a selector's *22 mm* (unset) or *Cam switch*, a square front plate and a lever (v0.9 E151); a switch
+   * disconnector's *Rotary* (unset) or *Modular*, 18 mm a pole with one toggle across its poles (v0.9 E158).
+   */
+  style?: "cam" | "modular";
+  /**
+   * Its part on the door (v0.9 E93), mm: an isolator's handle or a cam switch's front plate, while `w`, `h` and `d` are
+   * its body's, behind the door. Unset, the generic handle's, or a cam switch's body's.
    */
   handleW?: number;
   handleH?: number;
@@ -513,7 +523,12 @@ export function parseMounting(v: unknown): Mounting[] {
   return MOUNTINGS.filter((m) => given.includes(m));
 }
 
-function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "mounting" | "ownPlate" | "handle" | "angles" | "leverLength" | "handleW" | "handleH" | "handleColours" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | "diWets" | "diReads" | DrivenField> {
+/** A device's *Style* (v0.9 E151, E158): the one its kind has beside its usual look, or undefined. */
+export const styleOf = (kind: unknown, v: unknown): "cam" | "modular" | undefined => (kind === "selector" && v === "cam" ? "cam" : kind === "isolator" && v === "modular" ? "modular" : undefined);
+/** Whether it has a part on the door with a size of its own (v0.9 E93): a rotary isolator's handle, a cam switch's front plate. */
+export const hasFront = (d: { kind?: unknown; style?: unknown }): boolean => (d.kind === "isolator" && d.style !== "modular") || (d.kind === "selector" && d.style === "cam");
+
+function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "mounting" | "ownPlate" | "handle" | "angles" | "leverLength" | "style" | "handleW" | "handleH" | "handleColours" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | "diWets" | "diReads" | DrivenField> {
   const pos = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0;
   const t = o.takes as Record<string, unknown> | undefined;
   const g = o.gives as Record<string, unknown> | undefined;
@@ -534,8 +549,9 @@ function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "take
     ...(o.handle === "lever" ? { handle: "lever" as const } : {}),
     ...(Array.isArray(o.angles) && o.angles.length >= 2 && o.angles.length <= 4 && o.angles.every(isAngle) ? { angles: o.angles as number[] } : {}),
     ...(o.handle === "lever" && pos(o.leverLength) ? { leverLength: o.leverLength as number } : {}),
-    ...(o.kind === "isolator" && pos(o.handleW) ? { handleW: o.handleW as number } : {}),
-    ...(o.kind === "isolator" && pos(o.handleH) ? { handleH: o.handleH as number } : {}),
+    ...(styleOf(o.kind, o.style) ? { style: styleOf(o.kind, o.style)! } : {}),
+    ...(hasFront(o) && pos(o.handleW) ? { handleW: o.handleW as number } : {}),
+    ...(hasFront(o) && pos(o.handleH) ? { handleH: o.handleH as number } : {}),
     ...(o.kind === "isolator" && o.handleColours === "black-grey" ? { handleColours: "black-grey" as const } : {}),
     // Its own clearances, 0 among them (v0.9 E142): none needed, whatever the panel's is.
     ...(pos(o.clearAbove) || o.clearAbove === 0 ? { clearAbove: o.clearAbove as number } : {}),

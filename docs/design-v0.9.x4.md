@@ -155,6 +155,9 @@ The user tests the final build only: **one build, one release**, its steps run s
 - **Step 16, PR 520 (E96).** It counts label plates, devices by their face or their legend plate, and handles, each by its own door's edge. KS-01's column of plates 20 mm in makes seven, left as its case: LP2, LP5, LP6, LP10, LP14, LP18 and LP25.
 - **Step 16, PR 520 (E98).** *Handle colours* shows on an isolator's device now and does nothing until the 3D view's handles (steps 22 to 24); the rotary's grip on the door is drawn black until step 17 takes 2D to line only. An isolator's old *Colour* isn't carried over.
 - **Step 17, PR 521 (E94, its 2D half).** The entry is ticked with its 3D half, at step 22. The table in §3 said CP-01, CP-02 and KS-01: CP-01 has no door handle and DB-01 has, so the sheets that moved are DB-01's 3, CP-02's 31 and KS-01's 12, each its handle alone. On a small print (a 65 mm handle at 1:10 or less) *0* and *I* are past the plate's edge, as before, since 1.8 mm text doesn't fit beside the collar.
+- **Step 18, PR 522 (E157).** Ferrule knows an energy meter by its plant's mark, so KS-01's P18-33 is marked one now and its view on sheet 18 gains the *kWh* box: sheets 12, 18 and 22 move (§3 named the door's and the backplate's). Its cut-out isn't drawn on its front, 2 mm inside its edge: it's on the inside of the door and in the pack.
+- **Step 18, PR 522 (E158).** A *Modular* device put on an isolator worked through the door in Draft is let be: its handle is drawn as a usual one's. A thing for Check to say, perhaps: not in the entry, so not built.
+- **Step 18, PR 522.** KS-01's cases: SOURCE's cam switch (sheet 21's door) and MAINS's isolator, now *Modular* (sheet 13's backplate); neither's drawing moves, as ruled. The 3D halves of E151, E157 and E158 are in steps 22 and 23, where each entry is ticked.
 
 ## 7. What follows
 

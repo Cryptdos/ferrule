@@ -48,15 +48,15 @@ describe("v0.9 E6: a door isolator with no cut-out set says so", () => {
 });
 
 describe("v0.9 E5: anything through a door or a side, its face and its cut-out from its device", () => {
-  test("KS-01's meter: a 100 × 100 face with a 95 × 95 cut-out; marked out by its four corners", () => {
+  test("KS-01's meter: a 96 × 96 front with a 92 × 92 cut-out; marked out by its four corners", () => {
     const { p, door, plant } = ks();
     const meter = door.gaItems!.find((it) => it.module === plant.meter?.id || gaItemName(p, it) === "P18-33")!;
-    expect([meter.w, meter.h]).toEqual([100, 100]);
-    expect(doorCutout(p, meter)).toEqual({ w: 95, h: 95 });
+    expect([meter.w, meter.h]).toEqual([96, 96]);
+    expect(doorCutout(p, meter)).toEqual({ w: 92, h: 92 });
     // Marked out by its four corners, its face light round it; in the checklist, not drilled.
     const m = marksOn(p, "Door").find((x) => x.of === "P18-33")!;
-    expect(m).toMatchObject({ kind: "rect", x: Math.round(meter.x + 2.5), y: Math.round(meter.y + 2.5), w: 95, h: 95, face: { x: meter.x, y: meter.y, w: 100, h: 100 } });
-    expect(checklist(p)).toContainEqual(["Door", "95 × 95 cut-out", "1"]);
+    expect(m).toMatchObject({ kind: "rect", x: Math.round(meter.x + 2), y: Math.round(meter.y + 2), w: 92, h: 92, face: { x: meter.x, y: meter.y, w: 96, h: 96 } });
+    expect(checklist(p)).toContainEqual(["Door", "92 × 92 cut-out", "1"]);
   });
 
   test("the fan through the side: its 112 × 112 cut-out, marked out on the side", () => {
@@ -67,7 +67,7 @@ describe("v0.9 E5: anything through a door or a side, its face and its cut-out f
 
   test("a part through the door with no cut-out set is warned, never given its face's size", () => {
     const { p, door } = ks();
-    updateProjectDevice(p, p.devices!.find((d) => d.part === "EM-100")!.id, { cutout: "" });
+    updateProjectDevice(p, p.devices!.find((d) => d.part === "EM-96")!.id, { cutout: "" });
     const meter = door.gaItems!.find((it) => gaItemName(p, it) === "P18-33")!;
     expect(doorCutout(p, meter)).toBeNull();
     expect(unset(p)).toEqual(["Door: P18-33 has no cut-out set: give its device a cut-out"]);

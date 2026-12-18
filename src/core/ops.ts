@@ -10,7 +10,7 @@ import { PLATE_COLOURS, PLATE_HOLE_MM, PLATE_SYMBOLS } from "./plates";
 import { fitBlock, freeCellX, spreadBlock } from "./blocks";
 import { addressField } from "./addresses";
 import { earthBarDiffers, partDiffers } from "./drives";
-import { drivenFields, isConnection, isSerial, parseChannelCaps, parseTakes, newSerial, nextName, parseComms, parseDeviceTerminals, parseModuleTemplate, projectCopy, syncPatch, parseMounting, suitsKind, type DeviceEntry, type DeviceTerminal, type ProjectDevice, CUTOUT_RE } from "./devices";
+import { drivenFields, hasFront, styleOf, isConnection, isSerial, parseChannelCaps, parseTakes, newSerial, nextName, parseComms, parseDeviceTerminals, parseModuleTemplate, projectCopy, syncPatch, parseMounting, suitsKind, type DeviceEntry, type DeviceTerminal, type ProjectDevice, CUTOUT_RE } from "./devices";
 import { resolveFields } from "./fields";
 import { textWidth } from "./textwidth";
 import { displayTag } from "./tags";
@@ -72,7 +72,7 @@ import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
 import { levelKinds, levelProblem, stripNames, stripTerminals, terminalSuits, tidyBelow, type StripSetup } from "./strips";
 import { jumperProblem } from "./jumpers";
-import { DETAIL_ZOOMS, isAngle, TRUNKING_WIDTHS, duplicable, placeOnRail, railPlacement, railRow, railUnder, gaFrame, sheetToGa, allDetails, detailOf, detailSpace, doorCells, doorOwner, doorPanes, ENCL, paneName, paneRef, panelPlates, plateRect, wallName, gaSize, isWallView, freeHandlesOutOfLine, panelFront, panelWall, plateBehind, plateCell, plateNames, surfaceName, wallSize, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, isView, viewScales, GA_SCALES, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, fitEarthBar, doorDevicePart, handleSize, partDeviceSize, doorDeviceSize, withRailKit, DIN_RAIL_MM, runsUp, onTrunking, gaItemName, wholeMm, isDoorView, isSideView, sideSize } from "./ga";
+import { DETAIL_ZOOMS, isAngle, TRUNKING_WIDTHS, duplicable, placeOnRail, railPlacement, railRow, railUnder, gaFrame, sheetToGa, allDetails, detailOf, detailSpace, doorCells, doorOwner, doorPanes, ENCL, paneName, paneRef, panelPlates, plateRect, wallName, gaSize, isWallView, freeHandlesOutOfLine, panelFront, panelWall, plateBehind, plateCell, plateNames, surfaceName, wallSize, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, isView, viewScales, GA_SCALES, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, fitEarthBar, doorDevicePart, handleSize, METER_FRONT, partDeviceSize, doorDeviceSize, withRailKit, DIN_RAIL_MM, runsUp, onTrunking, gaItemName, wholeMm, isDoorView, isSideView, sideSize } from "./ga";
 import { panelDataJson, type PanelSet, type PanelDataRow } from "./annotations";
 import { netPlaces } from "./panelview";
 export { earthBarSize } from "./ga";
@@ -3904,6 +3904,11 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
   if ("mounting" in patch) {
     // Ticks (v0.9 E3): one or more ways it can be mounted; none ticked, none held.
     const m = parseMounting(patch.mounting);
+    // An energy meter's put on the door (v0.9 E157) starts at a panel meter's front, 96 × 96 in a 92 × 92 hole, where
+    // nothing of its own was set: its size and its cut-out are its device's from then on.
+    const usual = gaSizes(project).panelPlant!;
+    if (m.includes("door") && !dev.mounting?.includes("door") && !dev.cutout && dev.w === usual.w && dev.h === usual.h && project.plant.some((x) => x.device === dev.id && x.mark === "meter"))
+      Object.assign(dev, { w: METER_FRONT.w, h: METER_FRONT.h, cutout: METER_FRONT.cutout });
     if (m.length) dev.mounting = m;
     else delete dev.mounting;
   }
@@ -3915,12 +3920,27 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
     if (n !== undefined) dev[k] = n;
     else delete dev[k];
   }
-  // A door isolator's handle's own size (v0.9 E93), and its colours (E98).
+  // Its style (v0.9 E151, E158): a selector's, a switch disconnector's; a modular one has no handle.
+  if ("style" in patch) {
+    const v = styleOf(dev.kind, patch.style);
+    if (v) dev.style = v;
+    else delete dev.style;
+  }
+  if (!hasFront(dev)) {
+    delete dev.handleW;
+    delete dev.handleH;
+  }
+  if (dev.style === "modular") {
+    delete dev.handle;
+    delete dev.leverLength;
+    delete dev.handleColours;
+  }
+  // A door isolator's handle's, or a cam switch's front plate's, own size (v0.9 E93), and an isolator's colours (E98).
   for (const k of ["handleW", "handleH"] as const) {
     if (!(k in patch)) continue;
     const n = patch[k];
     if (n !== undefined && !(n > 0)) throw new OpError("A handle's size is in mm, more than 0");
-    if (n && dev.kind === "isolator") dev[k] = n;
+    if (n && hasFront(dev)) dev[k] = n;
     else delete dev[k];
   }
   if ("handleColours" in patch) {
@@ -3929,7 +3949,7 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
   }
   // An isolator's door handle (v0.9 E7): a lever keeps its length; back to rotary, its length goes.
   if ("handle" in patch) {
-    if (patch.handle === "lever") dev.handle = "lever";
+    if (patch.handle === "lever" && dev.style !== "modular") dev.handle = "lever";
     else {
       delete dev.handle;
       delete dev.leverLength;
