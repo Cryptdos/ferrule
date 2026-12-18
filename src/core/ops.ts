@@ -4246,8 +4246,8 @@ function deleteConductor(project: Project, id: string): void {
  * device and Check counts it. Every placed part of the strip takes its new length.
  */
 /**
- * A jumper across neighbouring terminals of one strip on one conductor (v0.9 E75), from the schematic or the strip
- * window; refused with why where it can't go (`jumperProblem`). Returns it.
+ * A jumper across neighbouring terminals of one strip (v0.9 E75), from the schematic or the strip window; refused with
+ * why where it can't go (`jumperProblem`). It joins their conductors (v0.9 E152). Returns it.
  */
 export function addJumper(project: Project, ids: string[], device?: string): Jumper {
   const r = jumperProblem(project, ids);
@@ -4256,15 +4256,29 @@ export function addJumper(project: Project, ids: string[], device?: string): Jum
   if (device && !dev) throw new OpError(`No device "${device}" in this project`);
   const j: Jumper = { id: newId("j"), terminals: r.terminals, ...(dev ? { device: dev.id } : {}) };
   (project.jumpers ??= []).push(j);
+  refreshConductors(project);
+  // Its terminals' legs with no colour take the one it now brings them, as a wire drawn between them would.
+  fillColours(project, { legs: legsOn(project, j.terminals).map((s) => s.id) });
   return j;
 }
 
-/** A jumper taken off (v0.9 E75). */
+/** The wires on these parts, on every sheet. */
+function legsOn(project: Project, ids: string[]): Segment[] {
+  const on = new Set(ids);
+  return project.pages.flatMap((pg) => pg.segments.filter((s) => on.has(s.from[0]) || on.has(s.to[0])));
+}
+
+/** A jumper taken off (v0.9 E75): what only it joined is two conductors again (v0.9 E152). */
 export function removeJumper(project: Project, id: string): void {
-  const before = project.jumpers?.length ?? 0;
-  project.jumpers = (project.jumpers ?? []).filter((j) => j.id !== id);
-  if (project.jumpers.length === before) throw new OpError("No such jumper");
+  const gone = project.jumpers?.find((j) => j.id === id);
+  if (!gone) throw new OpError("No such jumper");
+  // The *Auto* legs it carried a colour to follow what's left (v0.8 E92).
+  const legs = legsOn(project, gone.terminals);
+  const followers = [...colourFollowers(project, legs), ...legs.filter((s) => s.colour && !s.colourSet).map((s) => s.id)];
+  project.jumpers = project.jumpers!.filter((j) => j !== gone);
   if (!project.jumpers.length) delete project.jumpers;
+  refreshConductors(project);
+  refillFollowers(project, followers);
 }
 
 /** A jumper's device (v0.9 E75): a *Jumper* device, or none. */

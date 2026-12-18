@@ -155,6 +155,8 @@ export interface Circuit {
   nodes: Map<string, string>;
   /** The openable terminals (v0.8 E80): closed, each is one conductor again for drawing. */
   openable: Set<string>;
+  /** Each jumper's terminals in order, with the side it's on, and its node (v0.9 E152): current passes along it. */
+  jumpers?: { id: string; ends: [string, string][]; node: string }[];
 }
 
 /** A terminal that can be opened in Simulate (v0.8 E80): a fused or knife terminal. */
@@ -207,9 +209,11 @@ export function compile(project: Project): Circuit {
   // bridge left out is a node of its own, joined by a link that opens. A conductor that isn't parted keeps
   // its id as its node, so a project without one compiles as it always has; the drawing, its numbers and
   // Check don't change.
-  if (project.pages.some((pg) => pg.elements.some(isOpenableTerminal))) {
+  const parted = project.pages.some((pg) => pg.elements.some(isOpenableTerminal));
+  const joined = parted || project.jumpers?.length ? joinGroups(project, isOpenableTerminal) : undefined;
+  if (parted && joined) {
     const pieces = new Map<string, number>();
-    for (const g of joinGroups(project, isOpenableTerminal).groups) {
+    for (const g of joined.groups) {
       const keys = g.map((k) => k.replace("\u0000", ":"));
       const cond = keys.map((k) => node.get(k)).find((x) => x !== undefined);
       if (!cond) continue;
@@ -587,7 +591,11 @@ export function compile(project: Project): Circuit {
   for (const i of inputs) if (!states.has(i.el)) states.set(i.el, (s) => (s.inputs[i.el] ?? i.initial) !== 0);
   const flaggable = new Set(loads.filter((l) => l.kind === "coil" || l.kind === "timer").map((l) => l.el));
   const openable = new Set(project.pages.flatMap((pg) => pg.elements.filter(isOpenableTerminal).map((e) => e.id)));
-  return { links, loads, supplies, followers, railNodes, ops, inputs, timers, names, outputs, points, states, viewGroups, flaggable, wireNode, nodes: node, openable, poles, pushable };
+  const jumpers = [...(joined?.jumpers ?? [])].flatMap(([id, ends]) => {
+    const at = node.get(`${ends[0]![0]}:${ends[0]![1]}`);
+    return at ? [{ id, ends, node: at }] : [];
+  });
+  return { links, loads, supplies, followers, railNodes, ops, inputs, timers, names, outputs, points, states, viewGroups, flaggable, wireNode, nodes: node, openable, poles, pushable, ...(jumpers.length ? { jumpers } : {}) };
 }
 
 /** A device's own pin, whichever views show it. */

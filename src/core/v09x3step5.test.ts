@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { newProject, type Project } from "./model";
 import { addElement, addJumper, addProjectDevice, connect, removeJumper, setJumperDevice, deleteElements } from "./ops";
 import { refreshConductors } from "./conductors";
-import { jumperMarks, jumperOf, jumperProblem, suggestJumpers } from "./jumpers";
+import { jumperMarks, jumperOf, jumperProblem, stripJumpers, suggestJumpers } from "./jumpers";
 import { jumperChecks } from "./checks";
 import { billOfMaterials } from "./schedules";
 import { parseProject } from "./validate";
@@ -22,7 +22,7 @@ function strip(): { p: Project; pg: string; t: ReturnType<typeof addElement>[] }
 }
 
 describe("v0.9 E75: jumpers, held once on the drawing's terminals", () => {
-  test("added across neighbours of one strip on one conductor; kept in the file; taken off", () => {
+  test("added across neighbours of one strip; kept in the file; taken off", () => {
     const { p, t } = strip();
     const j = addJumper(p, [t[2]!.id, t[0]!.id, t[1]!.id]);
     expect(j.terminals).toEqual([t[0]!.id, t[1]!.id, t[2]!.id]);
@@ -31,10 +31,9 @@ describe("v0.9 E75: jumpers, held once on the drawing's terminals", () => {
     removeJumper(p, j.id);
     expect(p.jumpers).toBeUndefined();
   });
-  test("refused over two conductors, across non-neighbours, two strips, or a terminal already on one", () => {
+  test("refused across non-neighbours, two strips, or a terminal already on one; not for two conductors (v0.9 E152)", () => {
     const { p, pg, t } = strip();
-    expect("problem" in jumperProblem(p, [t[2]!.id, t[3]!.id])).toBe(true);
-    expect(() => addJumper(p, [t[2]!.id, t[3]!.id])).toThrow(/one conductor/);
+    expect("problem" in jumperProblem(p, [t[2]!.id, t[3]!.id])).toBe(false);
     expect(() => addJumper(p, [t[0]!.id, t[2]!.id])).toThrow(/next to each other/);
     const other = addElement(p, pg, "terminal", [60, 40], { params: { strip: "X4" } });
     expect(() => addJumper(p, [t[2]!.id, other.id])).toThrow(/one strip/);
@@ -47,14 +46,16 @@ describe("v0.9 E75: jumpers, held once on the drawing's terminals", () => {
     addJumper(p, [t[0]!.id, t[1]!.id, t[2]!.id]);
     expect(suggestJumpers(p, "X3")).toEqual([]);
   });
-  test("drawn thin under its terminals, a dot at each", () => {
+  test("drawn on its terminals' panel side (v0.9 E104): a dot at each one's top, dashed just above", () => {
     const { p, t } = strip();
     addJumper(p, [t[0]!.id, t[1]!.id]);
     const [m] = jumperMarks(p, p.pages[0]!);
     expect(m!.x1).toBe(20);
     expect(m!.x2).toBe(24);
     expect(m!.dots).toHaveLength(2);
-    expect(m!.y).toBeGreaterThan(41);
+    expect(m!.dots.map((d) => d[1])).toEqual([39, 39]);
+    expect(m!.y).toBeLessThan(39);
+    expect(m!.y).toBeGreaterThan(38);
   });
   test("Check: an error where it no longer fits the drawing (a terminal gone, the wire between them gone)", () => {
     const { p, pg, t } = strip();
@@ -71,16 +72,16 @@ describe("v0.9 E75: jumpers, held once on the drawing's terminals", () => {
     const { project: p } = buildKs01(null);
     expect(JSON.stringify(billOfMaterials(p))).toContain("Jumper, 3 way (no device picked)");
     const d = addProjectDevice(p, { name: "Jumper 3 pole", maker: "", part: "", kind: "jumper", w: 15, h: 5, d: 0 });
-    setJumperDevice(p, p.jumpers![0]!.id, d.id);
+    setJumperDevice(p, stripJumpers(p, "X5")[0]!.id, d.id);
     const bom = billOfMaterials(p);
     expect(bom.some((r) => r.item === "Jumper 3 pole" && r.quantity === 1)).toBe(true);
     const lamp = addProjectDevice(p, { name: "Lamp", maker: "", part: "", kind: "lamp", w: 22, h: 22, d: 40 });
-    expect(() => setJumperDevice(p, p.jumpers![0]!.id, lamp.id)).toThrow(/isn't a jumper/);
+    expect(() => setJumperDevice(p, stripJumpers(p, "X5")[0]!.id, lamp.id)).toThrow(/isn't a jumper/);
   });
   test("KS-01: X5's first three jumpered; its next runs offered", () => {
     const { project: p } = buildKs01(null);
     const els = new Map(p.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
-    expect(p.jumpers!.map((j) => j.terminals.map((id) => displayTag(els.get(id)!, p)))).toEqual([["25-37", "25-40", "25-42"]]);
+    expect(stripJumpers(p, "X5").map((j) => j.terminals.map((id) => displayTag(els.get(id)!, p)))).toEqual([["25-37", "25-40", "25-42"]]);
     expect(suggestJumpers(p, "X5").length).toBeGreaterThan(0);
   });
   test("Properties on the schematic: Add jumper for picked terminals; Take off jumper on one", () => {

@@ -9,7 +9,7 @@
    *
    * The library is read when this window opens, never before: a project opens with its own devices.
    */
-  import { SUITS, suitsGrouped } from "../../core/ga";
+  import { SUITS, deviceCategory, suitsGrouped } from "../../core/ga";
   import { deviceRows, newDeviceFor, rowDevices, rowsUsing } from "../../core/devicerows";
   import { viewsOf } from "../../core/modules";
   import { DEVICE_COL_LABELS, KIND_COL_MAX, deviceCell, deviceDiff, deviceFields, kindColumns, nextName, sizeText, type DeviceCol, type DeviceEntry, type ProjectDevice } from "../../core/devices";
@@ -52,6 +52,8 @@
     tags: string[];
     status: Status;
   }
+  /** A category's name (v0.9 E141): the terminals' *Terminals*, any other its kind's. */
+  const categoryLabel = (k: string) => (k === "terminal" ? "Terminals" : kindLabel(k));
   const kindLabel = (k: string) => SUITS.find((x) => x.key === k)?.label ?? "Anything";
   const usedBy = $derived.by(() => {
     const m = new Map<string, number>();
@@ -137,18 +139,19 @@
     // Opened on some devices (v0.8 E164, the draws not set): those first, on the Project tab.
     const first = tab === "project" ? editor.devicesFirst : [];
     const firstCmp = (a: Line, b: Line) => Number(first.includes(b.id)) - Number(first.includes(a.id)) || cmp(a, b);
-    return lines.filter((l) => (kindPick === "*" || l.kind === kindPick) && passes(l) && (!t || [l.name, l.maker, l.part, l.kindLabel, l.kind === "jumper" ? "bridge link" : "", ...says(l), l.size, statusText(l.status), l.serial].join(" ").toLowerCase().includes(t))).sort(firstCmp);
+    return lines.filter((l) => (kindPick === "*" || deviceCategory(l.kind) === kindPick) && passes(l) && (!t || [l.name, l.maker, l.part, l.kindLabel, l.kind === "jumper" ? "bridge link" : "", ...says(l), l.size, statusText(l.status), l.serial].join(" ").toLowerCase().includes(t))).sort(firstCmp);
   });
   /** Grouped by what they suit, in the order Suits lists them, *Anything* last. */
   const groups = $derived.by(() => {
     const order = [...SUITS.map((s) => s.key), ""];
+    const of = (l: Line) => deviceCategory(l.kind);
     // A group with a device listed first (v0.8 E164) comes first.
-    const lead = (k: string) => Number(shown.some((l) => l.kind === k && tab === "project" && editor.devicesFirst.includes(l.id)));
-    const keys = [...new Set(shown.map((l) => l.kind))].sort((a, b) => lead(b) - lead(a) || order.indexOf(a) - order.indexOf(b));
+    const lead = (k: string) => Number(shown.some((l) => of(l) === k && tab === "project" && editor.devicesFirst.includes(l.id)));
+    const keys = [...new Set(shown.map(of))].sort((a, b) => lead(b) - lead(a) || order.indexOf(a) - order.indexOf(b));
     return keys.map((k) => {
-      const ls = shown.filter((l) => l.kind === k);
+      const ls = shown.filter((l) => of(l) === k);
       // Its kind's columns (v0.8 E125), named in its heading; any other kind, every one its devices have set.
-      return { key: k, label: kindLabel(k), lines: ls, cols: kindColumns(k, ls.map((l) => l.dev)) };
+      return { key: k, label: categoryLabel(k), lines: ls, cols: kindColumns(k, ls.map((l) => l.dev)) };
     });
   });
   /** The groups as the shared list shows them (v0.8 E315). */
@@ -159,7 +162,8 @@
       rows: g.lines.map((l) => ({
         id: l.id,
         title: l.name,
-        sub: [l.maker, l.part].filter(Boolean).join(" · "),
+        // Under *Terminals*, which terminal it is comes first (v0.9 E141).
+        sub: [g.key === "terminal" ? (l.kind === "terminal" ? "Feed-through" : l.kindLabel) : "", l.maker, l.part].filter(Boolean).join(" · "),
         chips: deviceChips(l.dev, l.kind).map((c) => ({ key: c.key, label: c.label, text: c.text, unset: c.unset })),
         side: l.used === null ? "–" : `${l.used} used`,
         sideTitle: l.tags.length ? `Used by ${l.tags.join(", ")}` : "Not used",
@@ -167,7 +171,7 @@
       })),
     })),
   );
-  const kindsHere = $derived([...new Set(lines.map((l) => l.kind))].sort((a, b) => kindLabel(a).localeCompare(kindLabel(b))));
+  const kindsHere = $derived([...new Set(lines.map((l) => deviceCategory(l.kind)))].sort((a, b) => categoryLabel(a).localeCompare(categoryLabel(b))));
   let folded: string[] = $state([]);
 
   // --- Picking and ticking ----------------------------------------------------------------------------
@@ -363,7 +367,7 @@
         <select bind:value={kindPick} aria-label="Kind">
           <option value="*">Every kind</option>
           <!-- In the order and under the headings of a device's Suits (v0.9 E45). -->
-          {#each suitsGrouped(kindsHere.filter((k) => k), kindLabel) as g (g.group)}<optgroup label={g.group}>{#each g.kinds as k (k.key)}<option value={k.key}>{k.label}</option>{/each}</optgroup>{/each}
+          {#each suitsGrouped(kindsHere.filter((k) => k), categoryLabel) as g (g.group)}<optgroup label={g.group}>{#each g.kinds as k (k.key)}<option value={k.key}>{k.label}</option>{/each}</optgroup>{/each}
           {#if kindsHere.includes("")}<option value="">{kindLabel("")}</option>{/if}
         </select>
         <select bind:value={filter} aria-label="Show">

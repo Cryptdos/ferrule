@@ -130,6 +130,14 @@ function colourGraph(project: Project): ColourGraph {
   for (const page of project.pages)
     for (const el of page.elements)
       if (el.symbol === "link") for (const other of el.links) if (parent.has(key(el.id, "1")) && parent.has(key(other, "1"))) union(key(el.id, "1"), key(other, "1"));
+  // A jumper carries it along its terminals, as a wire between them would (v0.9 E152).
+  if (project.jumpers?.length) {
+    const terms = new Map(project.pages.flatMap((pg) => pg.elements.filter((e) => e.symbol === "terminal").map((e) => [e.id, ["1", "2"].filter((t) => parent.has(key(e.id, t)))] as const)));
+    for (const j of project.jumpers) {
+      const on = j.terminals.flatMap((id) => (terms.get(id) ?? []).slice(0, 1).map((t) => key(id, t)));
+      for (const k of on.slice(1)) union(on[0]!, k);
+    }
+  }
   const ends = new Map<string, [string, string]>();
   const legsAt = new Map<string, string[]>();
   const givenAt = new Map<string, string>();

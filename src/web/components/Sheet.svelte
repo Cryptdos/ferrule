@@ -275,11 +275,12 @@
     </g>
   {/each}
   {#if !page.ga && project.jumpers?.length}
-    <!-- Jumpers (v0.9 E75): a thin line just under their terminals, a dot at each, as their wires joined there. -->
+    <!-- Jumpers (v0.9 E75, E104): on their terminals' panel side, a dot where each one's wire meets its top edge and a
+         dashed line between, just above it, under the wires. -->
     <g class="jumpers" data-dxf="PARTS">
       {#each jumperMarks(project, page) as m, i (i)}
         <line x1={m.x1} y1={m.y} x2={m.x2} y2={m.y} />
-        {#each m.dots as d, k (k)}<circle cx={d[0]} cy={d[1]} r="0.2" />{/each}
+        {#each m.dots as d, k (k)}<circle cx={d[0]} cy={d[1]} r="0.22" />{/each}
       {/each}
     </g>
   {/if}
@@ -358,6 +359,7 @@
   .jumpers line {
     stroke: #000;
     stroke-width: calc(var(--thin) * 0.8);
+    stroke-dasharray: 0.35 0.25;
   }
   .jumpers circle {
     fill: #000;
