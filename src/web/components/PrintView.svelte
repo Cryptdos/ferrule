@@ -15,20 +15,27 @@
   /** `solo`: show just that sheet, filling the window (for screenshots). */
   /** `only`: print those sheets alone (v0.8 E294: the network diagram's own PDF, a page a part since E325). */
   /** `plates`: the label plates for the engraver in place of the sheets (v0.8 E4). */
-  /** `pack`: the build pack in place of the sheets (v0.8 E383). */
+  /** `pack`: the build pack in place of the sheets (v0.8 E383); `shots`: the finished panel's pictures, for its front page (v0.9 E160). */
   /** `layouts`: each of the panel's surfaces on a page of its own (v0.9 E1), with its dimensions and notes or `plain`. */
-  let { project, autoprint = false, solo = 0, only = [], plates = false, pack = false, layouts }: { project: Project; autoprint?: boolean; solo?: number; only?: string[]; plates?: boolean; pack?: boolean; layouts?: "notes" | "plain" } = $props();
+  let { project, autoprint = false, solo = 0, only = [], plates = false, pack = false, shots = [], layouts }: { project: Project; autoprint?: boolean; solo?: number; only?: string[]; plates?: boolean; pack?: boolean; shots?: string[]; layouts?: "notes" | "plain" } = $props();
   const layoutPages = $derived(layouts ? layoutsToExport(project, layouts === "notes", { w: (AREA_UNITS.w - GA_ORIGIN[0]) * UNIT_MM, h: (AREA_UNITS.h - GA_ORIGIN[1]) * UNIT_MM - 6 }) : []);
 
   const pages = $derived(only.length ? project.pages.filter((p) => only.includes(p.id)) : solo ? project.pages.filter((p) => p.number === solo) : sheetsOf(project));
 
+  let taken = $state<string[]>([]);
+  const pictures = $derived(shots.length ? shots : taken);
   $effect(() => {
     document.title = `${project.project.drawingNo || project.project.title}${plates ? " label plates" : pack ? " build pack" : layouts ? " layouts" : ""} — print`;
     document.body.classList.add("printing");
     // Wait for the drawing font, then a frame to lay out, before printing.
+    // A pack printed from the browser by hand, with no pictures sent, takes its own (v0.9 E160); then they're drawn in full.
     void document.fonts
       .load('10px "osifont"')
       .catch(() => {})
+      .then(async () => {
+        if (pack && autoprint && !shots.length) taken = await (await import("../scene3d")).packPictures(project);
+        await Promise.all(pictures.map((src) => Object.assign(new Image(), { src }).decode().catch(() => {})));
+      })
       .then(() =>
         requestAnimationFrame(() => {
           document.body.dataset.ready = "1";
@@ -57,7 +64,7 @@
 {:else if plates}
   <PlatesPrint {project} />
 {:else if pack}
-  <PackPrint {project} />
+  <PackPrint {project} shots={pictures} />
 {:else if only.length}
   <!-- The network diagram by itself (v0.8 E294, E385): a head of the set's details in place of the title block, the
        sheet's frame and drawing under it, at the scale that fits (all but 1:1). -->

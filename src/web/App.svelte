@@ -20,6 +20,8 @@
   const plates = (window as { __FERRULE_PLATES__?: boolean }).__FERRULE_PLATES__ === true;
   /** The build pack (v0.8 E383: *Export build pack…*). */
   const pack = (window as { __FERRULE_PACK__?: boolean }).__FERRULE_PACK__ === true;
+  /** The finished panel's pictures for its front page (v0.9 E160), sent with the export. */
+  const shots = (window as { __FERRULE_SHOTS__?: string[] }).__FERRULE_SHOTS__ ?? [];
   /** The panel's layouts apart from the set (v0.9 E1: *Export layouts…*), and whether with their dimensions and notes. */
   const layouts = (window as { __FERRULE_LAYOUTS__?: "notes" | "plain" }).__FERRULE_LAYOUTS__;
 
@@ -68,7 +70,7 @@
 />
 
 {#if printData}
-  <PrintView project={printData} {autoprint} {solo} {only} {plates} {pack} {layouts} />
+  <PrintView project={printData} {autoprint} {solo} {only} {plates} {pack} {shots} {layouts} />
 {:else if editor}
   <EditorView {editor} onclose={() => void open(null)} onopen={(id) => void open(id)} />
 {:else}
