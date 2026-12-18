@@ -1,0 +1,182 @@
+/** v0.9.x5 step 5: the mark-out pages (E171 letters and a list, E172 where you are, E173 what the marks mean), and the logo on every export (E174). */
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { buildCp01 } from "../bench/cp01";
+import { buildCp02 } from "../bench/cp02";
+import { buildKs01 } from "../bench/ks01";
+import { buildPack, type PackMark, type PackPage } from "./buildpack";
+import { layoutRules, panelPlates } from "./ga";
+import { newProject } from "./model";
+import { edgeFigures, frontEdge, listColumns, markBox, markFrame, markLetter, packLegend, pageKey, placeLetters, whereOf, EDGE_T, LETTER_T, MARK_ROOM, PACK_MARKS } from "./packpages";
+import { textWidth } from "./textwidth";
+
+const src = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+const ks = buildKs01(null).project;
+const pack = buildPack(ks);
+const all = [pack, buildPack(buildCp02(null).project), buildPack(buildCp01(null).project)];
+const marked = (pages: PackPage[]) => pages.filter((p) => p.marks);
+const piece = (p: PackPage) => p.of.replace(/ \((part|pass) .*/, "");
+
+describe("v0.9 E171: a letter by each mark and a list, with fewer figures round the edge", () => {
+  test("letters run on with no I or O: A to Z, then AA", () => {
+    expect([0, 7, 8, 13, 23, 24, 25, 48].map(markLetter)).toEqual(["A", "H", "J", "P", "Z", "AA", "AB", "BA"]);
+    const said = Array.from({ length: 300 }, (_, i) => markLetter(i));
+    expect(new Set(said).size).toBe(300);
+    expect(said.some((l) => /[IO]/.test(l))).toBe(false);
+  });
+  test("each mark has one letter on its piece, the same when it's drilled or cut out", () => {
+    for (const pages of all) {
+      const by = new Map<string, string>();
+      const key = (p: PackPage, m: PackMark) => [piece(p), m.kind, m.corner ?? "", m.x, m.y, m.d ?? "", m.of ?? ""].join("|");
+      for (const p of marked(pages)) for (const m of p.marks!.filter((x) => x.letter)) {
+        const k = key(p, m);
+        if (p.title === "Mark out") expect(by.get(k) ?? m.letter!).toBe(m.letter!);
+        else expect(by.get(k)).toBe(m.letter!);
+        by.set(k, m.letter!);
+      }
+      for (const of of new Set(marked(pages).map(piece))) {
+        const letters = [...by].filter(([k]) => k.startsWith(`${of}|`)).map(([, l]) => l);
+        expect(new Set(letters).size).toBe(letters.length);
+      }
+    }
+  });
+  test("the list: every mark of the page by its letter, across and down with their figures from the opposite edges, and what it's for", () => {
+    for (const pages of all) for (const p of marked(pages)) {
+      const mine = p.marks!.filter((m) => m.letter);
+      const rows = p.list!.filter((r) => !r.note);
+      expect(rows.map((r) => r.lines[0]!.letter).sort()).toEqual(mine.map((m) => m.letter).sort());
+      for (const m of mine) {
+        const l = rows.find((r) => r.lines[0]!.letter === m.letter)!.lines;
+        const [W, H] = [Math.round(p.area!.w), Math.round(p.area!.h)];
+        const right = p.datum === "right";
+        expect(l[0]!.across!.replace(" CL", "")).toBe(right ? `${W - m.x} (${m.x})` : `${m.x} (${W - m.x})`);
+        expect(l[0]!.down!.replace(" CL", "")).toBe(`${m.y} (${H - m.y})`);
+        if (m.kind === "rect") expect(l[1]!.across).toContain(`${m.x + m.w!} (`);
+      }
+    }
+    // The entry's case: a rail's fixing on the backplate, its size and what it's for.
+    const plate = marked(pack).find((p) => p.title === "Mark out" && p.of.startsWith("Backplate C2"))!;
+    expect(plate.list![0]!.lines[0]).toEqual({ letter: "A", across: "223 (127)", down: "40 (950)", what: "Ø2 · Rail 3" });
+    expect(plate.list!.some((r) => r.lines[0]!.across === "175 (175) CL")).toBe(true);
+    // A row at even centres by its letters.
+    const door = marked(pack).find((p) => p.title === "Mark out" && p.of.startsWith("Door ("))!;
+    expect(door.list!.filter((r) => r.note).map((r) => r.lines[0]!.what)).toContain("G to J: 3 at 80 mm centres");
+  });
+  test("every list goes on its page, with its key", () => {
+    for (const pages of all) for (const p of marked(pages)) {
+      const k = pageKey(p);
+      expect(listColumns(p.list!, k.marks.length + k.forms.length).fits).toBe(true);
+    }
+    // One too long for its two columns takes more passes: 120 lamps at 60 mm.
+    const rows = Array.from({ length: 90 }, () => ({ lines: [{ letter: "A", what: "x" }] }));
+    expect(listColumns(rows, 4).fits).toBe(false);
+    expect(Math.max(...all.flat().filter((p) => p.marks).map((p) => p.list!.length))).toBeLessThan(80);
+  });
+  test("round the edge, the figures from the datum alone, none on another or on another's line", () => {
+    for (const pages of all) for (const p of marked(pages)) {
+      const f = markFrame(p);
+      for (const dir of ["h", "v"] as const) {
+        const figs = dir === "h" ? f.across : f.down;
+        expect(figs.length).toBe(p.runs!.filter((r) => r.dir === dir).length);
+        for (const a of figs) for (const b of figs) {
+          if (a === b) continue;
+          const half = (q: typeof a) => (dir === "h" ? textWidth(q.run.text, EDGE_T) : EDGE_T * 0.74) / 2;
+          if (a.level === b.level) expect(Math.abs(a.label - b.label)).toBeGreaterThan(half(a) + half(b));
+        }
+      }
+      // The piece and what's round it on the page's right, clear of the list.
+      expect(f.x).toBeGreaterThan(MARK_ROOM.x);
+      expect(f.x + f.view.w * f.k).toBeLessThanOrEqual(MARK_ROOM.r);
+      expect(f.y + f.view.h * f.k).toBeLessThanOrEqual(MARK_ROOM.b + 0.01);
+    }
+    const run = (at: number) => ({ dir: "h" as const, at, text: String(at) });
+    const close = edgeFigures([run(150), run(160), run(175)], 0.11, "h");
+    expect(new Set(close.map((c) => c.level)).size).toBeGreaterThan(1);
+    expect(edgeFigures([run(100), run(400)], 0.11, "h").map((c) => c.level)).toEqual([0, 0]);
+  });
+  test("a letter touches no other letter and no mark of its page", () => {
+    for (const pages of all) for (const p of marked(pages)) {
+      const f = markFrame(p);
+      const places = placeLetters(p.marks!, f.k, f.view);
+      const box = (l: (typeof places)[number]) => ({ x: l.at[0] - textWidth(l.letter, LETTER_T) / 2, y: l.at[1] - 0.85, w: textWidth(l.letter, LETTER_T), h: 1.7 });
+      const over = (a: ReturnType<typeof box>, b: ReturnType<typeof box>) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+      places.forEach((l, i) => {
+        for (const o of places.slice(i + 1)) expect(over(box(l), box(o))).toBe(false);
+        for (const m of p.marks!.filter((x) => x.letter && x.kind !== "rect")) {
+          const b = markBox(m, f.k);
+          expect(over(box(l), { x: (m.x - f.view.x) * f.k + b.x, y: (m.y - f.view.y) * f.k + b.y, w: b.w, h: b.h })).toBe(false);
+        }
+      });
+    }
+  });
+  test("mark-out spacing 15 mm to start", () => {
+    expect(layoutRules(newProject("t")).markSpacing).toBe(15);
+  });
+});
+
+describe("v0.9 E172: each page says where on the panel it is", () => {
+  test("on every page of one surface, and on none of the lists at the front", () => {
+    for (const pages of all) for (const p of pages) expect(!!p.where).toBe(!p.tables && !p.legend);
+  });
+  test("its compartment, its door, its side or its wall, filled in on the panel from the front", () => {
+    const on = (of: string) => pack.find((p) => p.of === of || p.of.startsWith(`${of} (`))!.where!;
+    expect(on("Backplate C2").cells.map((c) => [c.name, c.on])).toEqual([["C1", false], ["C2", true]]);
+    expect(on("Door").cells.map((c) => c.on)).toEqual([true]);
+    expect(on("Left side").strip).toBe("left");
+    expect(on("Bottom").strip).toBe("bottom");
+    expect(on("Wall C1|C2: left face").wall).toMatchObject({ upright: true, at: 500, face: "left" });
+    expect(on("Left side").cells.some((c) => c.on)).toBe(false);
+    // Two leaves: the one being marked out.
+    const leaf = all[2]!.find((p) => p.of.startsWith("Door: Leaf 2"))!.where!;
+    expect(leaf.cells.map((c) => c.on)).toEqual([false, true]);
+    // A part of a big piece: that part of it.
+    const plate = panelPlates(ks)[1]!;
+    const part = whereOf(ks, plate, undefined, { x: 0, y: 495, w: 350, h: 495 });
+    expect(part.cells.some((c) => c.on)).toBe(false);
+    expect(part.part).toEqual({ x: 525, y: 520, w: 350, h: 495 });
+  });
+  test("a side, the top, the bottom and a wall say which edge is at the front, as the canvas does", () => {
+    const of = (view: string, face?: string) => frontEdge(ks.pages.find((x) => x.surface && x.ga?.view === view && (!face || x.ga.wall?.face === face))!);
+    expect([of("side-left"), of("side-right"), of("top"), of("bottom"), of("wall", "left"), of("wall", "right"), of("backplate"), of("door-front")]).toEqual(["right", "left", "bottom", "top", "right", "left", undefined, undefined]);
+    for (const p of pack.filter((x) => /^(Left|Right) side|^Bottom|^Wall/.test(x.of))) expect(p.front).toBeTruthy();
+    expect(pack.some((p) => p.front && /^(Backplate|Door)/.test(p.of))).toBe(false);
+  });
+});
+
+describe("v0.9 E173: what the marks and short forms mean", () => {
+  test("one list at the pack's front: every mark drawn, every short form this panel's pack uses", () => {
+    expect(pack[0]!.title).toBe("What the marks mean");
+    expect(pack[0]!.step).toBeUndefined();
+    const words = packLegend(ks);
+    expect(words.marks).toEqual(Object.keys(PACK_MARKS) as never);
+    const short = words.forms.map((f) => f.short);
+    for (const s of ["(127)", "CL", "Ø22.3", "LP3", "C1|C2", "PAN1", "M5"]) expect(short).toContain(s);
+    expect(words.forms.find((f) => f.short === "CL")!.says).toContain("centre line");
+    // A panel with no compartments, walls or pan assembly isn't told of them.
+    const plain = packLegend(newProject("t")).forms.map((f) => f.short);
+    for (const s of ["LP3", "C1|C2", "PAN1", "M5"]) expect(plain).not.toContain(s);
+  });
+  test("a page's key has the marks on it and no others", () => {
+    for (const p of marked(pack)) {
+      const key = pageKey(p);
+      const kinds = new Set(p.marks!.filter((m) => m.letter).map((m) => m.kind));
+      for (const k of ["hole", "pilot", "stud", "corner", "shaft", "rect", "unset"] as const) expect(key.marks.includes(k)).toBe(kinds.has(k));
+      expect(key.marks).toContain("datum");
+      expect(key.forms.some((f) => f.short === "CL")).toBe(p.list!.some((r) => r.lines.some((l) => / CL$/.test(`${l.across ?? ""}`) || / CL$/.test(`${l.down ?? ""}`))));
+    }
+    const plates = pack.find((p) => p.title === "The door: label plates")!;
+    expect(pageKey(plates).marks).toEqual(["phole", "stuck"]);
+  });
+  test("every mark in the list at the front is drawn", () => {
+    const print = src("web/components/PackPrint.svelte");
+    for (const g of Object.keys(PACK_MARKS)) expect(print).toContain(`g === "${g}"`);
+  });
+});
+
+test("v0.9 E174: the company logo at the right of every export's head, where there is one; with none, the head is as it was", () => {
+  const head = src("web/components/ExportHead.svelte");
+  expect(head).toContain("{#if logo}<image href={logo.data}");
+  expect(head).toContain("const COL = $derived(logo ? 54 : 62);");
+  expect(head).toContain("const VALUE_W = $derived(logo ? 33 : 40);");
+  for (const f of ["PackPrint", "PlatesPrint", "PrintView"]) expect(src(`web/components/${f}.svelte`)).toContain("<ExportHead {project}");
+});

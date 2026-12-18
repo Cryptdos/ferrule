@@ -10,6 +10,7 @@
   import { buildPack, cellLines, checklistCols, dimLevels, placeNumbers, rowLines, PACK_NO_R, PACK_TABLE_HEAD, DIM_GAP, DIM_STEP, type PackDim, type PackItem, type PackMark, type PackPage, type PackRow, type PackTable, type PackRun, type StripStep } from "../../core/buildpack";
   import ExportHead from "./ExportHead.svelte";
   import { PLATES_BOTTOM, PLATES_PAGE, PLATES_TOP } from "../../core/platesheet";
+  import { listColumns, listRoom, markFrame, packLegend, pageKey, placeLetters, EDGE_STEP, EDGE_T, LETTER_T, PACK_LIST, PACK_MARKS, PACK_WHERE, type ListRow, type MarkFrame, type PackGlyph, type PackWhere, type ShortForm } from "../../core/packpages";
 
   /** `shots`: the finished panel, its door shut and open (v0.9 E160); none, and there's no front page. */
   let { project, shots = [] }: { project: Project; shots?: string[] } = $props();
@@ -47,8 +48,6 @@
    *  for dimensions that run out past the plate's edges. */
   const ROOM = { x: BOX.x + BOX.w + 4, r: PLATES_PAGE.w - 10, b: PLATES_BOTTOM, margin: 12 };
   const DIM_T = 2;
-  /** A drill page's box, and a cut-out page's (a line a size, v0.9 E163): what its holes are for, every one, on as many lines as that takes. */
-  const drillLines = (pg: PackPage) => pg.rows.flatMap((r) => cellLines(r.size, PLATES_PAGE.w - 20 - 52).map((text, i) => ({ text, what: i ? "" : r.what })));
   const boxLines = (pg: PackPage) => pg.rows.reduce((a, r) => a + rowTall(pg, r), 0);
   /** A strip's page (v0.9 E73): its left column (the pick list, where it goes), its right (the fitting list), the
    *  strip's picture across the foot, from 162 mm to the content's foot. */
@@ -59,7 +58,8 @@
   function overFrame(area: { w: number; h: number }, top: number): { x: number; y: number; k: number; top: number } {
     const y0 = top + LINE * 1.2;
     const h = STRIP_PIC.y - 8 - y0;
-    const k = Math.min(STRIP_L.w / area.w, h / area.h);
+    // Beside it, where the plate is on the panel (v0.9 E172).
+    const k = Math.min((STRIP_L.w - PACK_WHERE.w - 3) / area.w, h / area.h);
     return { x: STRIP_L.x, y: y0, k, top };
   }
   function stripPic(st: StripStep): { xs: number[]; k: number; w: number } {
@@ -87,23 +87,31 @@
     const k = Math.min(w / pg.area.w, h / pg.area.h);
     return { x: ROOM.x + left + (w - pg.area.w * k) / 2, y: top + up, k, levels: dimLevels(pg.dims, k) };
   }
-  /**
-   * A piece marked out or drilled (v0.9 E10): drawn under its box, with room above for the figures across (written up
-   * the page) and at the left for the figures down.
-   */
-  const RUN_T = 2;
-  function markFrame(pg: PackPage): { x: number; y: number; k: number } | null {
-    if (!pg.area) return null;
-    const top = BOX.y + (pg.rows.length ? drillLines(pg).length : 0) * LINE + 4 + 16;
-    // Nothing beside it but a line or two of box above it: it takes the page's width, so its figures read (v0.9 E111).
-    const left = BOX.x + 26;
-    // Room at the right for a row's words (*level with Leaf 2*, *equal pitches*).
-    const w = ROOM.r - left - 34;
-    const h = ROOM.b - top - 4;
-    const v = pg.view ?? { x: 0, y: 0, w: pg.area.w, h: pg.area.h };
-    const k = Math.min(w / v.w, h / v.h);
-    return { x: left + (w - v.w * k) / 2, y: top, k };
+  /** What a mark-out page's list is headed (v0.9 E171): what to do, and on a drill page how many of what size. */
+  const listHead = (pg: PackPage) => (pg.title === "Mark out" ? "Mark these" : pg.title === "Cut out" ? `Cut these out: ${pg.rows.map((r) => r.what).join("; ")}` : `Drill these: ${pg.rows[0]!.what}`);
+  const keyLen = (key: { marks: PackGlyph[]; forms: ShortForm[] }) => key.marks.length + key.forms.length;
+  /** The lines from a mark to the edges its figures are at (v0.9 E171): each column's to its furthest mark down, each row's across. */
+  function rules(pg: PackPage, f: MarkFrame): { x1: number; y1: number; x2: number; y2: number }[] {
+    const named = (pg.marks ?? []).filter((m) => m.letter);
+    const cols = new Map<number, number>();
+    const rows = new Map<number, number>();
+    const far = (m: Map<number, number>, at: number, to: number) => m.set(at, Math.max(m.get(at) ?? -Infinity, to));
+    for (const m of named) {
+      far(cols, m.x, m.y);
+      far(rows, m.y, m.x);
+      if (m.kind === "rect") {
+        far(cols, m.x + m.w!, m.y);
+        far(rows, m.y + m.h!, m.x);
+      }
+    }
+    const X = (x: number) => f.x + (x - f.view.x) * f.k;
+    const Y = (y: number) => f.y + (y - f.view.y) * f.k;
+    return [...[...cols].map(([x, y]) => ({ x1: X(x), y1: f.y, x2: X(x), y2: Y(y) })), ...[...rows].map(([y, x]) => ({ x1: f.x, y1: Y(y), x2: X(x), y2: Y(y) }))];
   }
+  /** The front edge's word's place, inside the piece: kept clear of by the letters. */
+  const frontBox = (front: PackPage["front"], w: number, h: number) => (front === "left" ? { x: 0.6, y: h / 2 - 5, w: 2.6, h: 10 } : front === "right" ? { x: w - 3.2, y: h / 2 - 5, w: 2.6, h: 10 } : front === "top" ? { x: w / 2 - 5, y: 0.6, w: 10, h: 2.6 } : { x: w / 2 - 5, y: h - 3.2, w: 10, h: 2.6 });
+  /** The figures on a screw-down step (v0.9 E111), each with its check figure. */
+  const RUN_T = 2;
   /** The running figures placed (v0.9 E10): each at its tick, pushed along clear of the one before where they're close. */
   function placedRuns(runs: PackRun[], f: { x: number; y: number; k: number }, dir: "h" | "v", flip: (v: number) => number): { at: number; label: number; run: PackRun }[] {
     let last = -Infinity;
@@ -159,6 +167,121 @@
   {/each}
 {/snippet}
 
+<!-- Where you are (v0.9 E172): the panel from the front, the page's piece filled in; a side, the top or the bottom as a
+     strip beside it, an internal wall as a heavy line, an arrow to the side of it the page is of. -->
+{#snippet whereBox(w: PackWhere, x: number, y: number)}
+  {@const room = PACK_WHERE.w - 8}
+  {@const k = Math.min(room / w.w, (PACK_WHERE.h - 8) / w.h)}
+  {@const x0 = x + 4}
+  {@const y0 = y + PACK_WHERE.head + 2}
+  <text class="cell b" {x} {y}>Where you are</text>
+  {#each w.cells as c, i (i)}
+    <rect class="wcell" class:on={c.on} x={x0 + c.x * k} y={y0 + c.y * k} width={c.w * k} height={c.h * k} />
+    {#if c.name && c.w * k > 5}<text class="cell" class:wname={!c.on} class:won={c.on} x={x0 + (c.x + c.w / 2) * k} y={y0 + (c.y + c.h / 2) * k + 0.9} text-anchor="middle">{c.name}</text>{/if}
+  {/each}
+  {#if w.part}<rect class="wcell on" x={x0 + w.part.x * k} y={y0 + w.part.y * k} width={w.part.w * k} height={w.part.h * k} />{/if}
+  <rect class="area" x={x0} y={y0} width={w.w * k} height={w.h * k} />
+  {#if w.strip}
+    {@const up = w.strip === "left" || w.strip === "right"}
+    <rect class="wcell on" x={w.strip === "left" ? x0 - 3.2 : w.strip === "right" ? x0 + w.w * k + 0.7 : x0} y={w.strip === "top" ? y0 - 3.2 : w.strip === "bottom" ? y0 + w.h * k + 0.7 : y0} width={up ? 2.5 : w.w * k} height={up ? w.h * k : 2.5} />
+  {/if}
+  {#if w.wall}
+    {@const a = w.wall}
+    {@const at = a.at * k}
+    {@const mid = ((a.from + a.to) / 2) * k}
+    <line class="wwall" x1={x0 + (a.upright ? at : a.from * k)} y1={y0 + (a.upright ? a.from * k : at)} x2={x0 + (a.upright ? at : a.to * k)} y2={y0 + (a.upright ? a.to * k : at)} />
+    {@const s = a.face === "left" || a.face === "above" ? -1 : 1}
+    {#if a.upright}
+      <polygon class="wto" points="{x0 + at + s * 0.8},{y0 + mid} {x0 + at + s * 2.6},{y0 + mid - 1} {x0 + at + s * 2.6},{y0 + mid + 1}" />
+    {:else}
+      <polygon class="wto" points="{x0 + mid},{y0 + at + s * 0.8} {x0 + mid - 1},{y0 + at + s * 2.6} {x0 + mid + 1},{y0 + at + s * 2.6}" />
+    {/if}
+  {/if}
+{/snippet}
+
+<!-- A mark as the pages draw it, small, for a key (v0.9 E173): its middle at (x, y). -->
+{#snippet glyph(g: PackGlyph, x: number, y: number)}
+  {#if g === "hole"}
+    <g class="mark"><circle cx={x} cy={y} r="1" /><line x1={x - 1.4} y1={y} x2={x + 1.4} y2={y} /><line x1={x} y1={y - 1.4} x2={x} y2={y + 1.4} /></g>
+  {:else if g === "pilot"}
+    <g class="mark"><circle cx={x} cy={y} r="0.5" /><line x1={x - 1.4} y1={y} x2={x + 1.4} y2={y} /><line x1={x} y1={y - 1.4} x2={x} y2={y + 1.4} /></g>
+  {:else if g === "stud"}
+    <g class="mark"><rect class="dash" x={x - 1} y={y - 1} width="2" height="2" /><line x1={x - 1.4} y1={y} x2={x + 1.4} y2={y} /><line x1={x} y1={y - 1.4} x2={x} y2={y + 1.4} /></g>
+  {:else if g === "corner"}
+    <g class="mark"><polyline points="{x + 1.6},{y - 1} {x - 1},{y - 1} {x - 1},{y + 1.6}" /></g>
+  {:else if g === "shaft"}
+    <g class="mark"><circle cx={x} cy={y} r="1.1" /><line x1={x - 1.6} y1={y} x2={x + 1.6} y2={y} /><line x1={x} y1={y - 1.6} x2={x} y2={y + 1.6} /></g>
+  {:else if g === "rect"}
+    <g class="mark"><rect class="face" x={x - 2} y={y - 1.5} width="4" height="3" /><rect class="dash" x={x - 1.6} y={y - 1.1} width="3.2" height="2.2" /></g>
+  {:else if g === "unset"}
+    <g class="mark"><line x1={x - 1.2} y1={y - 1.2} x2={x + 1.2} y2={y + 1.2} /><line x1={x - 1.2} y1={y + 1.2} x2={x + 1.2} y2={y - 1.2} /></g>
+  {:else if g === "row"}
+    <line class="centres" x1={x - 2.4} y1={y} x2={x + 2.4} y2={y} />
+  {:else if g === "light"}
+    <g class="mark light"><circle cx={x} cy={y} r="1" /><line x1={x - 1.4} y1={y} x2={x + 1.4} y2={y} /><line x1={x} y1={y - 1.4} x2={x} y2={y + 1.4} /></g>
+  {:else if g === "datum"}
+    <polygon class="datum" points="{x + 1.2},{y + 1.2} {x - 1.2},{y - 1.2} {x - 1.2},{y + 1.2}" />
+  {:else if g === "front"}
+    <line class="frontline" x1={x} y1={y - 1.5} x2={x} y2={y + 1.5} />
+  {:else if g === "now"}
+    <rect class="item heavy" x={x - 2.2} y={y - 1.4} width="4.4" height="2.8" stroke-width="0.35" />
+  {:else if g === "fitted"}
+    <rect class="item" x={x - 2.2} y={y - 1.4} width="4.4" height="2.8" stroke-width="0.15" />
+  {:else if g === "up"}
+    <polygon class="up" points="{x},{y - 1} {x - 1},{y + 0.8} {x + 1},{y + 0.8}" />
+  {:else if g === "fixing"}
+    <circle class="fix" cx={x} cy={y} r="0.6" />
+  {:else if g === "phole"}
+    <circle class="item heavy" cx={x} cy={y} r="0.6" stroke-width="0.2" />
+  {:else if g === "stuck"}
+    <rect class="item heavy" x={x - 2.2} y={y - 1.4} width="4.4" height="2.8" stroke-width="0.35" stroke-dasharray="1 0.6" />
+  {:else if g === "where"}
+    <rect class="wcell on" x={x - 2.2} y={y - 1.4} width="4.4" height="2.8" />
+  {/if}
+{/snippet}
+
+<!-- The key of a page (v0.9 E173): the marks and short forms on it, its foot at the content's. -->
+{#snippet keyAt(key: { marks: PackGlyph[]; forms: ShortForm[] }, x: number)}
+  {@const top = PLATES_BOTTOM - (keyLen(key) - 1) * LINE}
+  {#if keyLen(key)}<text class="cell b" {x} y={top - 1.7 * LINE}>Key</text>{/if}
+  {#each key.marks as g, i (g)}
+    {@render glyph(g, x + 3, top + i * LINE - 0.9)}
+    <text class="cell" x={x + 12} y={top + i * LINE}>{PACK_MARKS[g][0]}</text>
+  {/each}
+  {#each key.forms as s, i (s.short)}
+    <text class="cell b" {x} y={top + (key.marks.length + i) * LINE}>{s.short}</text>
+    <text class="cell" x={x + 12} y={top + (key.marks.length + i) * LINE}>{s.says}</text>
+  {/each}
+{/snippet}
+
+<!-- A mark-out's list (v0.9 E171), a column of it: each mark's letter, across, down and what it's for. -->
+{#snippet listAt(rows: ListRow[], x: number, top: number)}
+  {#each ["Mark", "Across", "Down", "For"] as c, j (j)}<text class="cell b" x={x + PACK_LIST.cols[j]!} y={top + 1.5 * LINE}>{c}</text>{/each}
+  <line class="rule" x1={x} y1={top + 1.85 * LINE} x2={x + PACK_LIST.w} y2={top + 1.85 * LINE} />
+  {#each rows as r, i (i)}
+    {@const at = rows.slice(0, i).reduce((a, q) => a + q.lines.length, 0)}
+    {#each r.lines as l, n (n)}
+      {@const y = top + (at + n + 2.9) * LINE}
+      {#if r.note}<text class="cell note" {x} {y}>{l.what}</text>
+      {:else}
+        {#if l.letter}<text class="cell letter" {x} {y}>{l.letter}</text>{/if}
+        {#if l.across}<text class="cell" x={x + PACK_LIST.cols[1]!} {y}>{l.across}</text>{/if}
+        {#if l.down}<text class="cell" x={x + PACK_LIST.cols[2]!} {y}>{l.down}</text>{/if}
+        <text class="cell" x={x + PACK_LIST.cols[3]!} {y}>{l.what}</text>
+      {/if}
+    {/each}
+    <line class="rule light" x1={x} y1={top + (at + r.lines.length + 2.2) * LINE} x2={x + PACK_LIST.w} y2={top + (at + r.lines.length + 2.2) * LINE} />
+  {/each}
+{/snippet}
+
+<!-- Which edge is at the panel's front (v0.9 E172): a heavy line along it, the word inside. -->
+{#snippet frontAt(front: NonNullable<PackPage["front"]>, x: number, y: number, w: number, h: number)}
+  {@const up = front === "left" || front === "right"}
+  {@const b = frontBox(front, w, h)}
+  <line class="frontline" x1={front === "right" ? x + w : x} y1={front === "bottom" ? y + h : y} x2={front === "left" ? x : x + w} y2={front === "top" ? y : y + h} />
+  <text class="frontword" x={x + b.x + b.w / 2} y={y + b.y + b.h / 2} text-anchor="middle" dominant-baseline="central" transform={up ? `rotate(-90 ${x + b.x + b.w / 2} ${y + b.y + b.h / 2})` : undefined}>FRONT</text>
+{/snippet}
+
 {#if front}
   <!-- The front page (v0.9 E160): what's being built, before any step of it. -->
   <svg class="sheet" xmlns="http://www.w3.org/2000/svg" width="{PLATES_PAGE.w}mm" height="{PLATES_PAGE.h}mm" viewBox="0 0 {PLATES_PAGE.w} {PLATES_PAGE.h}">
@@ -203,34 +326,57 @@
           {/if}
         {/each}
       {/each}
+    {:else if pg.legend}
+      <!-- What the marks and the short forms mean (v0.9 E173), at the pack's front. -->
+      {@const words = packLegend(project)}
+      {@const step = 8.2}
+      <text class="ttitle" x="10" y={PLATES_TOP + LINE * 0.6}>Marks</text>
+      {#each words.marks as g, i (g)}
+        {@const y = PLATES_TOP + 10 + i * step}
+        {@render glyph(g, 15, y - 0.9)}
+        {#each cellLines(PACK_MARKS[g][1], 112) as ln, n (n)}<text class="cell" x="24" y={y + n * LINE}>{ln}</text>{/each}
+      {/each}
+      <text class="ttitle" x="152" y={PLATES_TOP + LINE * 0.6}>Short forms</text>
+      {#each words.forms as s, i (s.short)}
+        {@const y = PLATES_TOP + 10 + i * step}
+        <text class="cell b" x="152" {y}>{s.short}</text>
+        {#each cellLines(s.says.replace(/\*/g, ""), 108) as ln, n (n)}<text class="cell" x="176" y={y + n * LINE}>{ln}</text>{/each}
+      {/each}
     {:else if pg.marks && pg.area}
-      <!-- Mark out or drill (v0.9 E10): the piece from its datum, every mark on it; its figures across along the top and
-           down the left, each a running dimension from the datum. On a drill page this size's holes are heavy. -->
-      {@const mf0 = markFrame(pg)!}
+      <!-- Mark out, drill or cut out (v0.9 E10, E171): the piece at the right, each mark with its letter; the list of them
+           at its left, each across and down from the datum; round the edge, the figures from the datum alone. -->
+      {@const mf = markFrame(pg)}
+      {@const v = mf.view}
       {@const right = pg.datum === "right"}
-      {@const v = pg.view ?? { x: 0, y: 0, w: pg.area.w, h: pg.area.h }}
-      <!-- A part of a big piece (v0.9 E10): its window drawn, its figures still from the piece's datum. -->
-      {@const vx = v.x}
-      {@const mf = { x: mf0.x - vx * mf0.k, y: mf0.y - v.y * mf0.k, k: mf0.k }}
-      <!-- Drawn as laid out (inside the door, as seen from inside); with the datum at the top right its figures read from there. -->
-      {@const fx = (x: number) => x}
-      {@const X = (x: number) => mf.x + fx(x) * mf.k}
-      {@const Y = (y: number) => mf.y + y * mf.k}
-      {@const drill = pg.title.startsWith("Drill") || pg.title === "Cut out"}
-      {#if pg.rows.length}
-        <rect class="box" x={BOX.x} y={BOX.y - LINE} width={PLATES_PAGE.w - 20} height={(drillLines(pg).length + 0.6) * LINE} />
-        {#each drillLines(pg) as ln, i (i)}
-          <text class="cell b" x={BOX.x + 1.5} y={BOX.y + i * LINE}>{ln.what}</text>
-          <text class="cell" x={BOX.x + 50} y={BOX.y + i * LINE}>{ln.text}</text>
-        {/each}
-      {/if}
-      <rect class="area" class:part={!!pg.view} x={mf0.x} y={mf0.y} width={v.w * mf.k} height={v.h * mf.k} />
+      {@const X = (x: number) => mf.x + (x - v.x) * mf.k}
+      {@const Y = (y: number) => mf.y + (y - v.y) * mf.k}
+      {@const drill = pg.title !== "Mark out"}
+      {@const key = pageKey(pg)}
+      {@const list = listColumns(pg.list ?? [], keyLen(key))}
+      {@const col2 = PACK_LIST.x + PACK_LIST.w + PACK_LIST.gap}
+      <text class="cell b" x={PACK_LIST.x} y={PLATES_TOP}>{listHead(pg)}</text>
+      {@render listAt(list.cols[0], PACK_LIST.x, PLATES_TOP)}
+      {#if pg.where}{@render whereBox(pg.where, col2, PLATES_TOP)}{/if}
+      {#if list.cols[1].length}{@render listAt(list.cols[1], col2, listRoom(keyLen(key)).secondTop)}{/if}
+      {@render keyAt(key, list.keyIn ? col2 : PACK_LIST.x)}
+      {#each rules(pg, mf) as l, i (i)}<line class="guide" x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} />{/each}
+      <rect class="area" class:part={!!pg.view} x={mf.x} y={mf.y} width={v.w * mf.k} height={v.h * mf.k} />
+      {#if pg.front}{@render frontAt(pg.front, mf.x, mf.y, v.w * mf.k, v.h * mf.k)}{/if}
       <!-- The datum: the piece's top left (inside the door, its top right as seen from inside), where this part has it. -->
       {#if v.y < 0.5 && (right ? v.x + v.w > pg.area.w - 0.5 : v.x < 0.5)}
-        {@const dx = right ? mf.x + pg.area.w * mf.k : mf.x}
-        <polygon class="datum" points="{dx},{mf.y} {dx + (right ? 3 : -3)},{mf.y - 3} {dx + (right ? 3 : -3)},{mf.y}" />
-        <text class="cell" x={dx + (right ? 4 : -4)} y={mf.y - 3.6} text-anchor={right ? "start" : "end"}>DATUM</text>
+        {@const dx = right ? X(pg.area.w) : mf.x}
+        {@const s = right ? 1 : -1}
+        <polygon class="datum" points="{dx},{mf.y} {dx + s * 3},{mf.y - 3} {dx + s * 3},{mf.y}" />
+        <text class="cell" x={dx + s * 3.8} y={mf.y - 0.6} text-anchor={right ? "start" : "end"}>DATUM</text>
       {/if}
+      {#each mf.across as a, i (i)}
+        <line class="ext" x1={mf.x + a.at} y1={mf.y} x2={mf.x + a.at} y2={mf.y - 1.2 - a.level * EDGE_STEP.h} />
+      {/each}
+      {#each mf.across as a, i (i)}<text class="fig edge" x={mf.x + a.label} y={mf.y - 1.7 - a.level * EDGE_STEP.h} text-anchor="middle" font-size={EDGE_T}>{a.run.text}</text>{/each}
+      {#each mf.down as a, i (i)}
+        <line class="ext" x1={mf.x} y1={mf.y + a.at} x2={mf.x - 1.2 - a.level * EDGE_STEP.v} y2={mf.y + a.at} />
+      {/each}
+      {#each mf.down as a, i (i)}<text class="fig edge" x={mf.x - 1.7 - a.level * EDGE_STEP.v} y={mf.y + a.label + EDGE_T * 0.37} text-anchor="end" font-size={EDGE_T}>{a.run.text}</text>{/each}
       {#each pg.marks as m, i (i)}
         {@const heavy = (!drill || m.heavy) && !m.done}
         {@const cx = X(m.x)}
@@ -245,28 +391,26 @@
             <line x1={cx - 1.4} y1={cy} x2={cx + 1.4} y2={cy} /><line x1={cx} y1={cy - 1.4} x2={cx} y2={cy + 1.4} />
           {:else if m.kind === "corner"}
             {@const s = m.corner === "tl" ? 1 : -1}
-            {@const t = m.corner === "tl" ? 1 : -1}
-            <polyline points="{cx + s * 3},{cy} {cx},{cy} {cx},{cy + t * 3}" />
+            <polyline points="{cx + s * 3},{cy} {cx},{cy} {cx},{cy + s * 3}" />
           {:else if m.kind === "shaft"}
             <circle cx={cx} cy={cy} r="1.6" />
             <line x1={cx - 2.4} y1={cy} x2={cx + 2.4} y2={cy} /><line x1={cx} y1={cy - 2.4} x2={cx} y2={cy + 2.4} />
           {:else if m.kind === "rect"}
-            {#if m.face}<rect class="face" x={Math.min(X(m.face.x), X(m.face.x + m.face.w))} y={Y(m.face.y)} width={m.face.w * mf.k} height={m.face.h * mf.k} />{/if}
-            <rect class="dash" x={Math.min(X(m.x), X(m.x + m.w!))} y={Y(m.y)} width={m.w! * mf.k} height={m.h! * mf.k} />
+            {#if m.face}<rect class="face" x={X(m.face.x)} y={Y(m.face.y)} width={m.face.w * mf.k} height={m.face.h * mf.k} />{/if}
+            <rect class="dash" x={cx} y={cy} width={m.w! * mf.k} height={m.h! * mf.k} />
           {:else if m.kind === "unset"}
             <line x1={cx - 2} y1={cy - 2} x2={cx + 2} y2={cy + 2} /><line x1={cx - 2} y1={cy + 2} x2={cx + 2} y2={cy - 2} />
-            <text class="unset" x={cx} y={cy + 4.4} font-size="2" text-anchor="middle">cut-out not set</text>
           {/if}
         </g>
       {/each}
       {#each pg.centres ?? [] as c, i (i)}
-        <!-- A row at set centres as one (v0.9 E110): its marks joined, the line on to the rule's words at its end. -->
+        <!-- A row at even centres as one (v0.9 E110): its marks joined, the list saying how many and how far apart. -->
         <line class="centres" x1={X(c.x1)} y1={Y(c.y)} x2={X(c.x2)} y2={Y(c.y)} />
-        <line class="ext" x1={X(c.x2) + 1.5} y1={Y(c.y)} x2={mf0.x + v.w * mf.k + 1} y2={Y(c.y)} />
       {/each}
-      {#if pg.runs}
-        {@render figures(pg.runs, mf, mf0, v.w * mf.k, fx)}
-      {/if}
+      {#each placeLetters(pg.marks, mf.k, v, pg.front ? [frontBox(pg.front, v.w * mf.k, v.h * mf.k)] : []) as l (l.letter)}
+        {#if l.to}<line class="lead" x1={mf.x + l.at[0]} y1={mf.y + l.at[1]} x2={mf.x + l.to[0]} y2={mf.y + l.to[1]} />{/if}
+        <text class="letter onplate" x={mf.x + l.at[0]} y={mf.y + l.at[1] + LETTER_T * 0.37} text-anchor="middle" font-size={LETTER_T}>{l.letter}</text>
+      {/each}
     {:else if pg.strip && pg.area}
       <!-- A terminal strip built up piece by piece, numbered as it goes (v0.9 E73): the pick list (its first page), the
            whole backplate small under it in the left column, the fitting list at the right (a marker before each
@@ -291,6 +435,7 @@
           {/if}
         {/each}
       </g>
+      {#if pg.where}{@render whereBox(pg.where, STRIP_L.x + STRIP_L.w - PACK_WHERE.w, ov.top)}{/if}
       <!-- The fitting list: #, marker, do, done. -->
       {#each ["#", "Marker", "Do", "Done"] as c, j (j)}<text class="cell b" x={STRIP_R.x + STRIP_COLS[j]!} y={PLATES_TOP}>{c}</text>{/each}
       <line class="rule" x1={STRIP_R.x} y1={PLATES_TOP + LINE * 0.45} x2={STRIP_R.x + STRIP_R.w} y2={PLATES_TOP + LINE * 0.45} />
@@ -347,6 +492,9 @@
         {#if r.note}<text class="note" x={BOX.x + 1.5 + cols[1]!.x} y={y + (rowTall(pg, r) - 1) * LINE}>{r.note}</text>{/if}
       {/each}
 
+      {#if pg.where}{@render whereBox(pg.where, BOX.x, PLATES_BOTTOM - PACK_WHERE.h - PACK_WHERE.head + 2)}{/if}
+      {@render keyAt(pageKey(pg), BOX.x + PACK_WHERE.w + 8)}
+
       <!-- The plate or the door as it stands by now. -->
       <g transform="translate({f.x} {f.y}) scale({f.k})">
         <rect class="area" x="0" y="0" width={pg.area.w} height={pg.area.h} style:stroke-width={0.35 / f.k} />
@@ -402,6 +550,7 @@
         {/each}
       </g>
 
+      {#if pg.front}{@render frontAt(pg.front, f.x, f.y, pg.area.w * f.k, pg.area.h * f.k)}{/if}
       {#if pg.runs}
         <!-- The datum: inside the door its top right, as it was marked out (v0.9 E164). -->
         {@const right = pg.datum === "right"}
@@ -572,6 +721,57 @@
   }
   .no {
     font-weight: bold;
+  }
+  .letter {
+    fill: #1f5fa8;
+    font-weight: bold;
+  }
+  .onplate,
+  .edge,
+  .frontword {
+    paint-order: stroke;
+    stroke: #fff;
+    stroke-width: 0.5;
+  }
+  .guide {
+    stroke: #b9cbe6;
+    stroke-width: 0.12;
+  }
+  .lead {
+    stroke: #1f5fa8;
+    stroke-width: 0.12;
+  }
+  .wcell {
+    fill: none;
+    stroke: #999;
+    stroke-width: 0.15;
+  }
+  .wcell.on {
+    fill: #cfe0f5;
+    stroke: #1f5fa8;
+    stroke-width: 0.3;
+  }
+  .wname {
+    fill: #777;
+  }
+  .won {
+    fill: #1f5fa8;
+    font-weight: bold;
+  }
+  .wwall {
+    stroke: #1f5fa8;
+    stroke-width: 0.9;
+  }
+  .wto {
+    fill: #1f5fa8;
+  }
+  .frontline {
+    stroke: #000;
+    stroke-width: 0.9;
+  }
+  .frontword {
+    font-size: 2.4px;
+    fill: #555;
   }
   .noline {
     stroke: #000;

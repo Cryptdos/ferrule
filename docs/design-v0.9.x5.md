@@ -130,6 +130,11 @@ The user tests the final build only: **one build, one release**, its steps run s
 - **Step 3, PR 535 (E166).** A part screwed down through its own holes says what with and not how many, as its device doesn't hold its holes. A pan assembly says its four.
 - **Step 3, PR 535 (E167).** The door's inside says *welded stud* as the sides do; it said *stud positions*, with sticking down left to the builder, who can still choose it.
 - **Step 4, PR 536 (E169).** *Fixed by* is on the screwed-down and the rail and trunking steps too, not only the plates', so a count is always in the same place. The rivet's full name is in the inventory alone; the steps say *push rivet Ø3.2*, as the sketch has it. A name too long for its column goes on a second line; it was cut short with *…*.
+- **Step 5, PR 537 (E171).** *3 at 80 mm centres* and *level with Leaf 2* are said under the list by their letters, not at the row's end: there's no room beside the plate now. The dashed line joining the row stays. A screw-down step's corner figures keep their check figures at the edge, as there's no list there.
+- **Step 5, PR 537 (E171).** A piece is split over pages when it would be under 1:12, not 1:8, as the plate shares the page with its list: CP-02's door and plate, split in two before, go on one page each. Without the finished panel's page, CP-02's pack is 69 pages (71 in 0.9.90) and KS-01's 81 (74): three of the seven are steps it hadn't before, two fewer drill, one is what the marks mean, and five are passes for the wider spacing.
+- **Step 5, PR 537 (E172).** *Where you are* is on the fitting pages and the terminal strips' too, as they're each for one surface.
+- **Step 5, PR 537 (E173).** *What the marks mean* is the pack's first page after the finished panel's picture. It lists only the short forms this panel uses: no *PAN1* where there's no pan assembly.
+- **Found on the way (step 5), not built:** on the layouts' export, a narrow side's caption (*LEFT SIDE, FROM OUTSIDE: 250 DEEP × 1040 H mm · SCALE 1:10*) runs over the door's beside it. Worth an entry.
 
 ## 7. What follows
 
