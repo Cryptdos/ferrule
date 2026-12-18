@@ -57,6 +57,7 @@
     selectorPlate,
     selectorAngle,
     handleAngles,
+    handlePoints,
     plateShowsText,
     plateTag,
     type DrawnGaItem,
@@ -552,35 +553,34 @@
                devices' style: its plate; its collar the heavy ring a lamp, a button or a selector has; its pointer a solid
                bar, as a selector's knob is; 0 and I ticked from the ring at its device's angles (v0.9 E26). A rotary's grip
                is its two sides across the collar, narrowing to where it points. A lever is an outlined taper from its
-               collar at its device's length, its swing a dashed arc at its tip. In Simulate it's at I while it's on. -->
+               collar at its device's length, pointing away from its mark (v0.9 E189), its swing a dashed arc at its tip. In
+               Simulate it's on while its isolator is. -->
           {@const lv = leverOf(project, it)}
           {@const on = !!ops?.[dp.el.id]}
           {@const [a0, a1] = handleAngles(project, dp.el)}
           {@const m = Math.min(w, h)}
           {@const R = m * (lv ? 0.2 : 0.28)}
           {@const dir = (a: number): [number, number] => [Math.sin((a * Math.PI) / 180), -Math.cos((a * Math.PI) / 180)]}
-          {@const ax = dir(on ? a1 : a0)}
+          {@const [p0, p1] = handlePoints(project, dp.el)}
+          {@const ax = dir(on ? p1 : p0)}
           <!-- A point along the way it points, and off to one side of it. -->
           {@const P = (t: number, s: number) => `${cx + ax[0] * t - ax[1] * s},${cy + ax[1] * t + ax[0] * s}`}
           {@const ms = markIn(m * 0.16)}
           {@const ringW = Math.min(0.25, R * 0.33)}
-          <!-- 0 and I just past their ticks, on the plate, or past its edge where it's too small on paper to hold them; a
-               lever's beside them, off its swing, clear of its arm. -->
-          {@const off = lv ? (a1 > a0 ? 30 : -30) : 0}
+          <!-- 0 and I just past their ticks, on the plate, or past its edge where it's too small on paper to hold them. -->
           {@const at = m / 2 - R < ms * 0.95 ? m / 2 + ms * 0.65 : Math.min(R * 1.65, m / 2 - ms * 0.5)}
           <rect class="device" {x} {y} width={w} height={h} />
           {#each [a0, a1] as a, i (i)}
             {@const d = dir(a)}
-            {@const e = dir(i ? a + off : a - off)}
-            {@const far = lv ? R * 1.35 : Math.min(R * 1.35, at - ms * 0.45)}
+            {@const far = Math.min(R * 1.35, at - ms * 0.45)}
             <line class="tick" x1={cx + d[0] * R} y1={cy + d[1] * R} x2={cx + d[0] * far} y2={cy + d[1] * far} />
-            <text class="mark" x={cx + e[0] * (lv ? R * 1.35 + ms * 0.5 : at)} y={cy + e[1] * (lv ? R * 1.35 + ms * 0.5 : at) + ms * 0.35} style:font-size="{ms}px" text-anchor="middle">{i ? "I" : "0"}</text>
+            <text class="mark" x={cx + d[0] * at} y={cy + d[1] * at + ms * 0.35} style:font-size="{ms}px" text-anchor="middle">{i ? "I" : "0"}</text>
           {/each}
           {#if lv}
             {@const L = u(lv.length)}
-            {@const d0 = dir(a0)}
-            {@const d1 = dir(a1)}
-            <path class="lever-swing" d="M {cx + d0[0] * L} {cy + d0[1] * L} A {L} {L} 0 {Math.abs(a1 - a0) > 180 ? 1 : 0} {a1 > a0 ? 1 : 0} {cx + d1[0] * L} {cy + d1[1] * L}" />
+            {@const d0 = dir(p0)}
+            {@const d1 = dir(p1)}
+            <path class="lever-swing" d="M {cx + d0[0] * L} {cy + d0[1] * L} A {L} {L} 0 {Math.abs(p1 - p0) > 180 ? 1 : 0} {p1 > p0 ? 1 : 0} {cx + d1[0] * L} {cy + d1[1] * L}" />
             <polygon class="lever" points="{P(0, -R * 0.5)} {P(Math.max(R, L - R * 0.35), -R * 0.32)} {P(L, 0)} {P(Math.max(R, L - R * 0.35), R * 0.32)} {P(0, R * 0.5)}" />
             <circle class="bezel" {cx} {cy} r={R} style:stroke-width={ringW} />
           {:else}

@@ -158,7 +158,7 @@ export interface HandleLook {
   w: number;
   h: number;
   proud: number;
-  /** Its 0 and I, degrees from straight up, and where it is at rest. */
+  /** Its 0 and I marks, degrees from straight up, and where it points at rest: a lever away from its mark (v0.9 E189). */
   angles: readonly [number, number];
   turn: number;
   /** Red on yellow, or black and grey (v0.9 E98). */
@@ -170,19 +170,20 @@ export interface HandleLook {
 export function handleModel(k: HandleLook): Solid[] {
   const [cx, cy, p] = [k.w / 2, k.h / 2, k.proud];
   const m = Math.min(k.w, k.h);
-  const R = k.lever ? m * 0.36 : m / 2;
+  // A lever's collar is wide enough for both its marks clear of its hub, one at its top and one at its side (v0.9 E189).
+  const R = k.lever ? m * 0.46 : m / 2;
   const [collar, knob, ink] = k.grey ? [TONE.dark, "#708593", TONE.white] : [TONE.yellow, TONE.red, TONE.black];
   const face = p * 0.2;
   const out: Solid[] = [turned(cx, cy, [[0, 0], [R, 0], [R, face * 0.7], [R * 0.95, face], [0, face]], collar, { m: "gloss" })];
-  const mark = R * (k.lever ? 0.2 : 0.17);
-  out.push(...wordsRound(cx, cy, R * 0.8, face + 0.05, mark, ["0 OFF", "I ON"], k.angles, ink));
+  const mark = R * 0.17;
+  out.push(...wordsRound(cx, cy, R * (k.lever ? 0.72 : 0.8), face + 0.05, mark, ["0 OFF", "I ON"], k.angles, ink));
   if (k.lever) {
     const L = k.lever;
-    const b = R * 0.42;
+    const b = R * 0.33;
     out.push(
       group("turn", [cx, cy], [
-        turned(cx, cy, [[0, face], [R * 0.6, face], [R * 0.6, p * 0.7], [R * 0.5, p * 0.8], [0, p * 0.8]], knob, { m: "gloss" }),
-        prism([[cx - b, cy + R * 0.3], [cx + b, cy + R * 0.3], [cx + b * 0.75, cy - L + b], [cx + b * 0.4, cy - L], [cx - b * 0.4, cy - L], [cx - b * 0.75, cy - L + b]], [p * 0.45, p], k.grey ? TONE.black : TONE.red, { m: "gloss" }),
+        turned(cx, cy, [[0, face], [R * 0.47, face], [R * 0.47, p * 0.7], [R * 0.4, p * 0.8], [0, p * 0.8]], knob, { m: "gloss" }),
+        prism([[cx - b, cy + R * 0.24], [cx + b, cy + R * 0.24], [cx + b * 0.75, cy - L + b], [cx + b * 0.4, cy - L], [cx - b * 0.4, cy - L], [cx - b * 0.75, cy - L + b]], [p * 0.45, p], k.grey ? TONE.black : TONE.red, { m: "gloss" }),
         box(cx - R * 0.05, cy - L + b * 1.1, p, cx + R * 0.05, cy - L + b * 2.6, p + 0.25, TONE.white),
       ], { turn: k.turn }),
     );

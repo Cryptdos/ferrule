@@ -3,7 +3,7 @@
  * enclosure's mm (x across from its left, y down from its top, z out from the back, the door's face at its depth).
  * Nothing is stored and nothing is edited: it's read from the surfaces as they are.
  */
-import { boxOf, buttonColourOf, depthOf, deviceById, doorCutout, doorDeviceLayout, doorDevicePart, doorLegendText, doorMapping, doorPanes, earthBarHoles, gaItemDevice, gaItemName, handleAngles, isDoorMeter, isLitButton, isWallView, itemStrip, lampColourOf, layoutRules, legendLines, legendMm, legendPad, legendSizes, legendSymbolRoom, leverOf, panelPlates, RAIL_SLOT, railSlots, runsUp, stripPartPieces, panelWall, plateCell, plateRect, plateUnder, selectorAngle, selectorAngles, selectorPlate, selectorWords, throughPlate, wallBox } from "./ga";
+import { boxOf, buttonColourOf, depthOf, deviceById, doorCutout, doorDeviceLayout, doorDevicePart, doorLegendText, doorMapping, doorPanes, earthBarHoles, gaItemDevice, gaItemName, handleAngles, handlePoints, isDoorMeter, isLitButton, isWallView, itemStrip, lampColourOf, layoutRules, legendLines, legendMm, legendPad, legendSizes, legendSymbolRoom, leverOf, panelPlates, RAIL_SLOT, railSlots, runsUp, stripPartPieces, panelWall, plateCell, plateRect, plateUnder, selectorAngle, selectorAngles, selectorPlate, selectorWords, throughPlate, wallBox } from "./ga";
 import { resolveFields } from "./fields";
 import { buttonModel, camModel, doorFurniture, doorMeterModel, estopModel, glandModel, grommetModel, handleModel, lampModel, plateModel, screenModel, selectorModel, shaftModel, type DoorFit } from "./models3d";
 import type { Element, GaItem, Page, PanelWall, Project } from "./model";
@@ -344,7 +344,7 @@ function doorModel(project: Project, front: Page, it: GaItem, fit: DoorFit): Sol
   if (dp?.kind === "handle") {
     const angles = handleAngles(project, dp.el);
     const lever = leverOf(project, it);
-    return handleModel({ w: it.w, h: it.h, proud: fit.proud, angles, turn: angles[0], grey: dev?.handleColours === "black-grey", ...(lever ? { lever: lever.length } : {}) });
+    return handleModel({ w: it.w, h: it.h, proud: fit.proud, angles, turn: handlePoints(project, dp.el)[0], grey: dev?.handleColours === "black-grey", ...(lever ? { lever: lever.length } : {}) });
   }
   const c = doorCutout(project, it);
   const cut = c ? ("d" in c ? { w: c.d, h: c.d } : c) : { w: it.w * 0.92, h: it.h * 0.92 };

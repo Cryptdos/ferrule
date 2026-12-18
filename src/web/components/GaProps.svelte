@@ -286,7 +286,7 @@
         Handle <span class="hint">{hdev ? "From its device" : "Its isolator has no device yet"}</span>
         <span class="ro"><input value={hdev?.handle === "lever" ? `Lever, ${hdev.leverLength ?? "its own"} mm` : "Rotary"} readonly /> <button class="link-btn" onclick={() => (hdev ? editor.goToDevice(hdev.id) : editor.openDevices([]))}>Devices →</button></span>
       </label>
-      <p class="hint">0 at {clockText(ha0)}, I at {clockText(ha1)}{hdev?.angles ? ", as its device sets them" : ""}.</p>
+      <p class="hint">0 at {clockText(ha0)}, I at {clockText(ha1)}{hdev?.angles ? ", as its device sets them" : ""}{hdev?.handle === "lever" ? "; the lever points away from each" : ""}.</p>
     {/if}
     {#if one.kind === "device" && first && hasDoorHandle(first)}
       <!-- An isolator worked through the door (v0.8 E115): its body and its handle kept in line, or freed. -->

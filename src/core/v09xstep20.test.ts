@@ -15,9 +15,9 @@ describe("v0.9 E26: a selector's and a rotary handle's positions at set angles",
   const sel = p.pages.flatMap((pg) => pg.elements).find((e) => e.symbol === "selector" && e.params.positions === "3" && e.device)!;
   const iso = p.pages.flatMap((pg) => pg.elements).find((e) => e.symbol === "isolator" && e.device)!;
 
-  test("the usual where none is set: a selector's spread over the top, a handle's 0 at 12 and I at 3", () => {
+  test("the usual where none is set: a selector's spread over the top, a lever's 0 at 12 and I at 9 (v0.9 E189)", () => {
     expect(g.selectorAngles!(p, sel)).toEqual([-45, 0, 45]);
-    expect(g.handleAngles!(p, iso)).toEqual([0, 90]);
+    expect(g.handleAngles!(p, iso)).toEqual([0, -90]);
     expect(g.clockText!(-45)).toBe("about 10:30");
     expect(g.clockText!(90)).toBe("3");
     expect(g.clockText!(180)).toBe("6");
