@@ -1,8 +1,8 @@
 /**
  * The build pack by a builder's routine (v0.9 E10, turning round v0.8 E386's surface at a time): one operation across
  * the whole panel at a time. *Build inventory* (the cut list, the parts to fit, how many fixings), a *Checklist* (every
- * hole by size and piece, every part to fit), then *Mark out* a page a piece of steel, *Drill* a bit size a piece, and
- * the fitting: what's screwed down, rail and trunking, the door (its plates before what goes through them), and what goes
+ * hole by size and piece, every part to fit), then *Mark out* a page a piece of steel, *Drill* a bit size a piece,
+ * *Cut out* its square holes, and the fitting: what's screwed down, rail and trunking, the door (its plates before what goes through them), and what goes
  * on the rails, a rail at a time. It ends when everything is mounted: nothing of the wiring. Read from the layouts,
  * changing none of them; measured in whole millimetres from each piece's own datum.
  */
@@ -38,7 +38,8 @@ import {
   gaWords,
 } from "./ga";
 import { SURFACE_TITLES } from "./panel";
-import { PLATE_HOLE_MM, PUSH_RIVET, legendPlateBox, plateHoles, takesRivet } from "./plates";
+import { legendPlateOf } from "./platemake";
+import { PUSH_RIVET, plateHoles, takesRivet } from "./plates";
 import type { Element, GaItem, Page, Project } from "./model";
 import { levelKinds, levelName, stripBom, stripRows, terminalSuits } from "./strips";
 import { connectionText } from "./devices";
@@ -99,6 +100,8 @@ export interface PackMark {
   corner?: "tl" | "br";
   /** What it's for: a part's tag, a plate's, a rail's piece number. */
   of?: string;
+  /** A plate's fixing hole (v0.9 E25, E165): a push rivet goes in it, or a fixing to suit. */
+  plate?: true;
   /** Drawn heavy: the holes of this page's size on a drill page. */
   heavy?: boolean;
   /** Made on an earlier pass of its mark-out (v0.9 E20): greyed, without its figures. */
@@ -471,6 +474,7 @@ export function piecesOf(project: Project): Piece[] {
   const insides: Piece[] = [];
   const sides: Piece[] = [];
   const all = () => true;
+  const has = (page: Page) => (page.gaItems ?? []).some((it) => it.kind !== "dim" && it.kind !== "detail");
   for (const page of project.pages) {
     const ga = page.ga;
     if (!ga || ga.view === "detail") continue;
@@ -486,19 +490,29 @@ export function piecesOf(project: Project): Piece[] {
         const leaf = panes.length === 1 ? of : `${of}: ${modular ? paneName(pn) : `Leaf ${i + 1}`}`;
         doors.push({ name: leaf, kind: "door", page, w: pn.w, h: pn.h, at: (x, y) => [x - pn.x, y - pn.y], holds: (it) => it.x + it.w / 2 >= pn.x && it.x + it.w / 2 < pn.x + pn.w && it.y + it.h / 2 >= pn.y && it.y + it.h / 2 < pn.y + pn.h });
       }
-    } else if (ga.view === "door-back" && (page.gaItems ?? []).some((it) => it.kind !== "dim" && it.kind !== "detail")) {
+    } else if (ga.view === "door-back" && has(page)) {
       // Inside the door: the door's own size, as seen from inside.
       const s = gaSize(project, page);
       insides.push({ name: of, kind: "inside", page, w: s.w, h: s.h, at: (x, y) => [x, y], holds: all });
-    } else if (isSideView(ga.view) && (page.gaItems ?? []).some((it) => it.kind === "device" || it.kind === "rail" || it.kind === "trunking")) {
+    } else if (isSideView(ga.view) && has(page)) {
       const s = gaSize(project, page);
       sides.push({ name: of, kind: "side", page, w: s.w, h: s.h, at: (x, y) => [x, y], holds: all });
-    } else if (isWallView(ga.view) && !isSideView(ga.view) && (page.gaItems ?? []).some((it) => it.kind === "device" || it.kind === "rail" || it.kind === "trunking")) {
+    } else if (isWallView(ga.view) && !isSideView(ga.view) && has(page)) {
       const s = gaSize(project, page);
       sides.push({ name: of, kind: "wall", page, w: s.w, h: s.h, at: (x, y) => [x, y], holds: all });
     }
   }
   return [...plates, ...doors, ...insides, ...sides];
+}
+
+/**
+ * Whether a thing's screwed down where it's laid out: an earth bar, a pan assembly, a part mounted *Backplate*; inside
+ * the door (v0.9 E164), a part on no rail, as nothing laid out there goes through it.
+ */
+function screwedOn(project: Project, page: Page, it: GaItem): boolean {
+  if (it.kind === "earthbar" || it.kind === "assembly") return true;
+  if (it.kind !== "device" || doorDevicePart(project, it)) return false;
+  return page.ga?.view === "door-back" ? !overRail(page, it) : partMounting(project, page, it) === "backplate";
 }
 
 /** A piece's marks (v0.9 E10): every hole, pilot, stud, corner and cut-out on it, in its mm. */
@@ -522,12 +536,11 @@ export function marksOf(project: Project, piece: Piece): PackMark[] {
       out.push({ kind: "corner", corner: "tl", ...xy(pt(it.x, it.y)), of }, { kind: "corner", corner: "br", ...xy(pt(it.x + it.w, it.y + it.h)), of });
     }
   }
-  if (piece.kind === "plate" || piece.kind === "wall" || piece.kind === "side") {
+  if (piece.kind !== "door") {
     // What's screwed down (a transformer, an earth bar): its two corner marks, set square between them and marked
     // through its own holes. A door isolator's body: its shaft's centre, carried across from its handle's cut-out.
     for (const it of items) {
-      const screwed = it.kind === "earthbar" || it.kind === "assembly" || (it.kind === "device" && !doorDevicePart(project, it) && partMounting(project, piece.page, it) === "backplate");
-      if (!screwed) continue;
+      if (!screwedOn(project, piece.page, it)) continue;
       const of = it.kind === "earthbar" ? "Earth bar" : gaItemName(project, it) || "a device";
       // A pan assembly's four fixings are its device's (v0.9 E153): marked out as a rail's are, not through its holes.
       if (it.kind === "assembly") {
@@ -561,13 +574,18 @@ export function marksOf(project: Project, piece: Piece): PackMark[] {
   if (piece.kind !== "inside")
     for (const pl of items.filter((x) => x.kind === "label")) {
       const hs = plateHoles(pl, false);
-      for (const q of hs.at) out.push({ kind: "hole", ...xy(pt(pl.x + q[0], pl.y + q[1])), d: hs.d, of: plateTag(pl) });
+      for (const q of hs.at) out.push({ kind: "hole", ...xy(pt(pl.x + q[0], pl.y + q[1])), d: hs.d, of: plateTag(pl), plate: true });
     }
+  // A door part's own legend plate fixed by holes (v0.9 E165): marked as any plate's, where the plate as it's made has them.
+  for (const it of items.filter((x) => x.legendPlate?.fixing)) {
+    const made = legendPlateOf(project, piece.page, it);
+    for (const q of made?.holes.at ?? []) out.push({ kind: "hole", ...xy(pt(made!.x + q[0], made!.y + q[1])), d: made!.holes.d, of: made!.tag, plate: true });
+  }
   return out.map((m) => ({ ...m, x: whole(m.x), y: whole(m.y), ...(m.w !== undefined ? { w: whole(m.w), h: whole(m.h!) } : {}) }));
 }
 const xy = (p: [number, number]) => ({ x: p[0], y: p[1] });
 
-/** Holes to drill on a piece by size (v0.9 E10): not a rectangular cut-out, a stud or a mark. */
+/** Holes to drill on a piece by size (v0.9 E10): not a rectangular cut-out (cut after them, v0.9 E163), a stud or a mark. */
 export function drillsOf(marks: PackMark[]): Map<number, PackMark[]> {
   const out = new Map<number, PackMark[]>();
   for (const m of marks) if ((m.kind === "hole" || m.kind === "pilot") && m.d) out.set(m.d, [...(out.get(m.d) ?? []), m]);
@@ -654,13 +672,18 @@ export const PACK_MARK_MIN_K = 1 / 8;
 /** How many fixings the rails and trunking take (v0.9 E10), by piece: a count only, their size and head the builder's. */
 export function fixingsCount(project: Project): { piece: string; what: string; count: number }[] {
   const out: { piece: string; what: string; count: number }[] = [];
+  // The plates' fixings (v0.9 E25), counted off the holes marked for them (E165): a push rivet a Ø3.1–3.2 hole, the
+  // usual; any other hole a fixing to suit it.
+  const rivets = new Map<string, number>();
   for (const pc of piecesOf(project)) {
-    const marks = marksOf(project, pc).filter((m) => m.kind === "pilot" || m.kind === "stud");
+    const all = marksOf(project, pc);
+    for (const m of all.filter((x) => x.plate)) {
+      const what = takesRivet(m.d!) ? capitalise(PUSH_RIVET) : `Fixings to suit Ø${r1(m.d!)} holes`;
+      rivets.set(what, (rivets.get(what) ?? 0) + 1);
+    }
+    const marks = all.filter((m) => m.kind === "pilot" || m.kind === "stud");
     if (marks.length) out.push({ piece: pc.name, what: pc.kind === "inside" ? "Stud positions, rail and trunking" : (pc.page.gaItems ?? []).some((it) => it.kind === "assembly" && pc.holds(it)) ? "Fixings, rail, trunking and pan assembly" : "Fixings, rail and trunking", count: marks.length });
   }
-  // The plates' fixings (v0.9 E25): a push rivet a Ø3.1–3.2 hole, the usual; any other hole a fixing to suit it.
-  const rivets = new Map<string, number>();
-  for (const h of plateFixings(project)) rivets.set(h.what, (rivets.get(h.what) ?? 0) + h.count);
   for (const [what, count] of rivets) out.push({ piece: "Label plates", what, count });
   return out;
 }
@@ -670,20 +693,6 @@ export function plateFixingWords(d: number, count: number): string {
   return takesRivet(d) ? `${count} × ${PUSH_RIVET}` : `${count} fixings to suit its Ø${r1(d)} holes`;
 }
 
-/** Every plate fixed by holes (v0.9 E25), a label plate's or a device's own legend plate's: how many holes and what goes in them. */
-function plateFixings(project: Project): { what: string; count: number }[] {
-  const out: { what: string; count: number }[] = [];
-  for (const page of project.pages) {
-    const back = page.ga?.view === "door-back";
-    for (const it of page.gaItems ?? []) {
-      const holes = it.kind === "label" ? plateHoles(it, back).at.map((q) => [q[0], q[1], plateHoles(it, back).d] as [number, number, number]) : it.kind === "device" && it.legendPlate?.fixing ? legendPlateBox(it, { x: 0, y: 0, w: 0, h: 0 }).holes : [];
-      const n = holes.length;
-      const d = holes[0]?.[2] ?? PLATE_HOLE_MM;
-      if (n) out.push({ what: takesRivet(d) ? capitalise(PUSH_RIVET) : `Fixings to suit Ø${r1(d)} holes`, count: n });
-    }
-  }
-  return out;
-}
 const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 // ---------------------------------------------------------------------------
@@ -815,6 +824,20 @@ function pagesOf(project: Project): PackPage[] {
         marks: ms.map((m) => (done.includes(m) ? { ...m, done: true } : pass.includes(m) ? { ...m, heavy: true } : m)),
       }));
   }
+  // Then cut out (v0.9 E163), a piece at a time: its square holes, each by its four corners from the datum, its size and
+  // what it's for. One not set isn't cut.
+  for (const pc of steel) {
+    const ms = marks.get(pc)!;
+    const size = (m: PackMark) => `${m.w} × ${m.h}`;
+    markPages(pc, ms.filter((m) => m.kind === "rect"), (pass, done) => ({
+      title: "Cut out",
+      rows: [...new Set(pass.map(size))].map((s) => {
+        const these = pass.filter((m) => size(m) === s);
+        return { no: these.length, what: `${these.length} cut-out${these.length === 1 ? "" : "s"}, ${s} mm`, size: these.map((m) => m.of).filter(Boolean).join(", ") };
+      }),
+      marks: ms.map((m) => (done.includes(m) ? { ...m, done: true } : pass.includes(m) ? { ...m, heavy: true } : m)),
+    }));
+  }
   // 5 to 8. Fitting, by surface: screwed down, rail and trunking (backplate, then inside the door), the door (plates
   // first, then what goes through them) and the sides, then what goes on the rails, a rail at a time, left to right.
   // `built`, where it gives rows, is a thing built up a piece at a time (a terminal strip, v0.9 E24): a step of its own,
@@ -842,7 +865,8 @@ function pagesOf(project: Project): PackPage[] {
         const b = box(it);
         return [{ kind: "corner", corner: "tl", x: whole(b.x), y: whole(b.y) }, { kind: "corner", corner: "br", x: whole(b.x + b.w), y: whole(b.y + b.h) }];
       });
-      return { runs: runsOf(pc, ms, {}), datum: "left" };
+      const datum = pc.kind === "inside" ? "right" : "left";
+      return { runs: runsOf(pc, ms, { datum }), datum };
     };
     const alone = (it: GaItem) => !!opts.built?.(it) || !!opts.alone?.(it);
     // Its top's edge, as the layout's arrow has it (v0.9 E153).
@@ -887,9 +911,8 @@ function pagesOf(project: Project): PackPage[] {
   // what's on it or screwed down, as a backplate's; then what goes through.
   const wallsP = layouts.filter((p) => isWallView(p.ga!.view)).sort((a, b) => Number(isSideView(b.ga!.view)) - Number(isSideView(a.ga!.view)));
   const goesThrough = (page: Page) => (it: GaItem) => it.kind === "device" && throughPage(project, page, it);
-  const screwedOf = (page: Page) =>
-    (page.gaItems ?? []).filter((it) => it.kind === "earthbar" || it.kind === "assembly" || (it.kind === "device" && !doorDevicePart(project, it) && partMounting(project, page, it) === "backplate")).sort(byPlace);
-  for (const page of [...platesP, ...wallsP])
+  const screwedOf = (page: Page) => (page.gaItems ?? []).filter((it) => screwedOn(project, page, it)).sort(byPlace);
+  for (const page of [...platesP, ...insideP, ...wallsP])
     // What's screwed down near each other goes in one step (v0.9 E112), each with its corners from the datum (E111).
     fit("Screwed down", page, screwedOf(page), fittedSet(page), () => "screwed", (it, no) => ({ no, what: it.kind === "earthbar" ? `Earth bar ${it.hole ?? "M5"}, ${it.points ?? 10} ways` : nameOf(project, it), size: sizeOf(it) }), undefined, { runs: true });
   for (const page of [...platesP, ...insideP, ...wallsP]) {
@@ -905,11 +928,12 @@ function pagesOf(project: Project): PackPage[] {
       (it) => pieces.get(it.id),
     );
   }
-  for (const page of [...doorsP, ...wallsP]) {
+  // Label plates (a backplate's and the door's inside too, v0.9 E164), and what goes through the door and the walls.
+  for (const page of [...platesP, ...insideP, ...doorsP, ...wallsP]) {
     const all = page.gaItems ?? [];
     const plates = all.filter((it) => it.kind === "label").sort((a, b) => (a.plateNo ?? 0) - (b.plateNo ?? 0));
-    const through = all.filter(wallsP.includes(page) ? goesThrough(page) : (it) => it.kind === "device").sort(byPlace);
-    const where = page.ga!.view === "door-front" ? "The door" : page.ga!.view === "wall" ? (page.title || "Internal wall").replace(": ", ", ") : `The ${{ "side-right": "right side", "side-left": "left side", top: "top", bottom: "bottom" }[page.ga!.view as string]}`;
+    const through = all.filter(wallsP.includes(page) ? goesThrough(page) : (it) => doorsP.includes(page) && it.kind === "device").sort(byPlace);
+    const where = page.ga!.view === "door-front" ? "The door" : page.ga!.view === "door-back" ? "Inside the door" : page.ga!.view === "backplate" ? "The backplate" : page.ga!.view === "wall" ? (page.title || "Internal wall").replace(": ", ", ") : `The ${{ "side-right": "right side", "side-left": "left side", top: "top", bottom: "bottom" }[page.ga!.view as string]}`;
     // A plate fixed by holes says its fixings (v0.9 E23): how many, what, and the holes they go in.
     const back = page.ga!.view === "door-back";
     const fixNote = (it: GaItem) => {
@@ -918,12 +942,17 @@ function pagesOf(project: Project): PackPage[] {
     };
     fit(`${where}: label plates`, page, plates, fittedSet(page), () => "plate", (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it), ...(fixNote(it) ? { note: fixNote(it) } : {}) }));
     // A handle goes on its isolator's shaft, which goes in first: a step of its own (v0.9 E22).
-    fit(`${where}: what's fitted`, page, through, fittedSet(page), () => "through", (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it) }), undefined, { alone: (it) => it.part === "handle" });
+    // One with its own legend plate fixed by holes says that plate's fixings too (v0.9 E165).
+    const legendNote = (it: GaItem) => {
+      const h = it.legendPlate?.fixing ? legendPlateOf(project, page, it)?.holes : undefined;
+      return h?.at.length ? { note: `its legend plate: ${plateFixingWords(h.d, h.at.length)}, in its ${h.at.length} holes Ø${r1(h.d)}` } : {};
+    };
+    fit(`${where}: what's fitted`, page, through, fittedSet(page), () => "through", (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it), ...legendNote(it) }), undefined, { alone: (it) => it.part === "handle" });
   }
   for (const page of [...platesP, ...insideP, ...wallsP]) {
     const all = page.gaItems ?? [];
     const rails = all.filter((it) => it.kind === "rail").sort(byPlace);
-    const devices = all.filter((it) => it.kind === "device" && !doorDevicePart(project, it) && partMounting(project, page, it) !== "backplate" && !(wallsP.includes(page) && goesThrough(page)(it)));
+    const devices = all.filter((it) => it.kind === "device" && !doorDevicePart(project, it) && !screwedOn(project, page, it) && !(wallsP.includes(page) && goesThrough(page)(it)));
     // A pan assembly, screwed down already: its ways' parts and its incomer, in one step each (v0.9 E153).
     for (const asm of all.filter((it) => it.kind === "assembly").sort(byPlace)) {
       const on = panSeats(project).filter((s) => s.page.id === page.id && s.seat.asm.id === asm.id);

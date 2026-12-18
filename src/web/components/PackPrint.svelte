@@ -31,8 +31,8 @@
    *  for dimensions that run out past the plate's edges. */
   const ROOM = { x: BOX.x + BOX.w + 4, r: PLATES_PAGE.w - 10, b: PLATES_BOTTOM, margin: 12 };
   const DIM_T = 2;
-  /** A drill page's box: what its holes are for, every one, on as many lines as that takes. */
-  const drillLines = (pg: PackPage) => cellLines(pg.rows[0]?.size ?? "", PLATES_PAGE.w - 20 - 52);
+  /** A drill page's box, and a cut-out page's (a line a size, v0.9 E163): what its holes are for, every one, on as many lines as that takes. */
+  const drillLines = (pg: PackPage) => pg.rows.flatMap((r) => cellLines(r.size, PLATES_PAGE.w - 20 - 52).map((text, i) => ({ text, what: i ? "" : r.what })));
   const boxLines = (pg: PackPage) => pg.rows.reduce((a, r) => a + (r.note ? 2 : 1), 0);
   /** A strip's page (v0.9 E73): its left column (the pick list, where it goes), its right (the fitting list), the
    *  strip's picture across the foot, from 162 mm to the content's foot. */
@@ -200,11 +200,13 @@
       {@const fx = (x: number) => x}
       {@const X = (x: number) => mf.x + fx(x) * mf.k}
       {@const Y = (y: number) => mf.y + y * mf.k}
-      {@const drill = pg.title.startsWith("Drill")}
+      {@const drill = pg.title.startsWith("Drill") || pg.title === "Cut out"}
       {#if pg.rows.length}
         <rect class="box" x={BOX.x} y={BOX.y - LINE} width={PLATES_PAGE.w - 20} height={(drillLines(pg).length + 0.6) * LINE} />
-        <text class="cell b" x={BOX.x + 1.5} y={BOX.y}>{pg.rows[0]!.what}</text>
-        {#each drillLines(pg) as ln, i (i)}<text class="cell" x={BOX.x + 50} y={BOX.y + i * LINE}>{ln}</text>{/each}
+        {#each drillLines(pg) as ln, i (i)}
+          <text class="cell b" x={BOX.x + 1.5} y={BOX.y + i * LINE}>{ln.what}</text>
+          <text class="cell" x={BOX.x + 50} y={BOX.y + i * LINE}>{ln.text}</text>
+        {/each}
       {/if}
       <rect class="area" class:part={!!pg.view} x={mf0.x} y={mf0.y} width={v.w * mf.k} height={v.h * mf.k} />
       <!-- The datum: the piece's top left (inside the door, its top right as seen from inside), where this part has it. -->
@@ -362,8 +364,12 @@
       </g>
 
       {#if pg.runs}
-        <polygon class="datum" points="{f.x},{f.y} {f.x - 3},{f.y - 3} {f.x - 3},{f.y}" />
-        <text class="cell" x={f.x - 4} y={f.y - 3.6} text-anchor="end">DATUM</text>
+        <!-- The datum: inside the door its top right, as it was marked out (v0.9 E164). -->
+        {@const right = pg.datum === "right"}
+        {@const dx = right ? f.x + pg.area.w * f.k : f.x}
+        {@const s = right ? 1 : -1}
+        <polygon class="datum" points="{dx},{f.y} {dx + s * 3},{f.y - 3} {dx + s * 3},{f.y}" />
+        <text class="cell" x={right ? Math.min(dx + 4, PLATES_PAGE.w - 18) : dx - 4} y={f.y - 3.6} text-anchor={right ? "start" : "end"}>DATUM</text>
         {@render figures(pg.runs, f, f, pg.area.w * f.k, (q) => q)}
       {/if}
 

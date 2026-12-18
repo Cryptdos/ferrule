@@ -53,6 +53,9 @@ export interface PlateToMake {
   /** The item it is or comes from, and its sheet: for *Show*. */
   item: string;
   page: string;
+  /** Where its top left goes on its surface, mm: a legend plate, as made, centred where its door draws it. */
+  x: number;
+  y: number;
   w: number;
   h: number;
   colour: { fill: string; text: "black" | "white"; name: string };
@@ -79,25 +82,30 @@ export function platesToMake(project: Project): PlateToMake[] {
     if (!page.ga) continue;
     const own = page.gaItems ?? [];
     for (const pl of own) if (pl.kind === "label") labels.push(labelPlate(project, page, pl));
-    // Door devices are made where their door is laid out (a door-front sheet of another's shows them, never twice).
-    if (page.ga.view !== "door-front" || doorOwner(project, page) !== page) continue;
     for (const it of own) {
-      const dp = it.kind === "device" ? doorDevicePart(project, it) : null;
-      if (!dp || dp.kind === "handle") continue;
-      // With its own legend plate (v0.8 E377), none is made for it.
-      if (deviceById(project, dp.el.device)?.ownPlate === true) continue;
-      if (dp.kind === "selector") {
-        const sp = selectorPlate(project, page, it);
-        if (sp && !sp.onPlate) legends.push(selectorLegendPlate(project, page, it));
-        continue;
-      }
-      const lines = legendLines(doorLegendText(project, dp.el), it.w, legendMm(it));
-      const box = doorDeviceLayout(it, lines, legendMm(it)).legend;
-      if (!plateUnder(page, it, box)) legends.push(legendPlate(project, page, it));
+      const made = legendPlateOf(project, page, it);
+      if (made) legends.push(made);
     }
   }
   const byNo = (a: PlateToMake, b: PlateToMake) => a.tag.localeCompare(b.tag, undefined, { numeric: true });
   return [...labels.sort(byNo), ...legends.sort(byNo)];
+}
+
+/** A door device's own legend plate to make; none where it sits on a label plate, or its device comes with one. */
+export function legendPlateOf(project: Project, page: Page, it: GaItem): PlateToMake | null {
+  // Door devices are made where their door is laid out (a door-front sheet of another's shows them, never twice).
+  if (it.kind !== "device" || page.ga?.view !== "door-front" || doorOwner(project, page) !== page) return null;
+  const dp = doorDevicePart(project, it);
+  if (!dp || dp.kind === "handle") return null;
+  // With its own legend plate (v0.8 E377), none is made for it.
+  if (deviceById(project, dp.el.device)?.ownPlate === true) return null;
+  if (dp.kind === "selector") {
+    const sp = selectorPlate(project, page, it);
+    return sp && !sp.onPlate ? selectorLegendPlate(project, page, it) : null;
+  }
+  const lines = legendLines(doorLegendText(project, dp.el), it.w, legendMm(it));
+  const box = doorDeviceLayout(it, lines, legendMm(it)).legend;
+  return plateUnder(page, it, box) ? null : legendPlate(project, page, it);
 }
 
 function labelPlate(project: Project, page: Page, pl: GaItem): PlateToMake {
@@ -151,6 +159,8 @@ function labelPlate(project: Project, page: Page, pl: GaItem): PlateToMake {
     sheet: page.number,
     item: pl.id,
     page: page.id,
+    x: pl.x,
+    y: pl.y,
     w: pl.w,
     h: pl.h,
     colour: plateColours(pl),
@@ -191,6 +201,7 @@ function legendPlate(project: Project, page: Page, it: GaItem): PlateToMake {
   const sym = it.legendPlate?.symbol ? { size: (h * 2) / 3, x: h / 6, y: h / 6 } : null;
   const left = sym ? sym.x + sym.size : 0;
   const w = left + Math.max(...lines.map((l, i) => textWidth(l, sz[i]!))) + 2 * LEGEND_PLATE_CLEAR;
+  const drawn = doorDeviceLayout(it, lines, mm).legend;
   const tag = displayTag(dp.el, project);
   return ownLegendPlate(it, {
     tag: `${tag} legend`,
@@ -199,6 +210,8 @@ function legendPlate(project: Project, page: Page, it: GaItem): PlateToMake {
     sheet: page.number,
     item: it.id,
     page: page.id,
+    x: drawn.x + (drawn.w - w) / 2,
+    y: drawn.y + (drawn.h - h) / 2,
     w: round(w),
     h: round(h),
     colour: plateColours({}),
@@ -229,6 +242,8 @@ function throughLegendPlate(project: Project, page: Page, it: GaItem, lines: str
     sheet: page.number,
     item: it.id,
     page: page.id,
+    x: box.x,
+    y: box.y,
     w: round(box.w),
     h: round(box.h),
     colour: plateColours({}),
@@ -263,6 +278,8 @@ function selectorLegendPlate(project: Project, page: Page, it: GaItem): PlateToM
     sheet: page.number,
     item: it.id,
     page: page.id,
+    x: sp.x,
+    y: sp.y,
     w: round(sp.w),
     h: round(sp.h),
     colour: plateColours({}),
@@ -298,6 +315,8 @@ function ownLegendPlate(it: GaItem, p: PlateToMake): PlateToMake {
   const at: [number, number][] = lp.fixing === "2" ? [[inset, h / 2], [w - inset, h / 2]] : [[inset, inset], [w - inset, inset], [inset, h - inset], [w - inset, h - inset]];
   return {
     ...p,
+    x: p.x - g,
+    y: p.y - gy,
     w,
     h,
     colour,

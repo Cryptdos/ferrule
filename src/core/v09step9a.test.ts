@@ -34,9 +34,9 @@ describe("v0.9 E10 (step 9a): the build pack by routine", () => {
     expect(() => setLayoutRules(p, { fixSpacing: 0 })).toThrow(/more than 0/);
   });
 
-  test("the order, the whole panel through: inventory, checklist, mark out, drill, screwed down, rail and trunking, the door, on the rails", () => {
-    const ops = [...new Set(pack.map((p) => p.title.replace(" (continued)", "").replace(/^Drill .*/, "Drill").replace(/^The .*: (label plates|what's fitted)$/, "The door").replace(/^On (rail|PAN).*/, "On the rails")))];
-    expect(ops).toEqual(["Build inventory", "Checklist", "Mark out", "Drill", "Screwed down", "Rail and trunking", "The door", "Wall C1|C2, left face: what's fitted", "On the rails"]);
+  test("the order, the whole panel through: inventory, checklist, mark out, drill, cut out, screwed down, rail and trunking, the door, on the rails", () => {
+    const ops = [...new Set(pack.map((p) => p.title.replace(" (continued)", "").replace(/^Drill .*/, "Drill").replace(/^(?:The|Inside the) .*: (label plates|what's fitted)$/, "The door").replace(/^On (rail|PAN).*/, "On the rails")))];
+    expect(ops).toEqual(["Build inventory", "Checklist", "Mark out", "Drill", "Cut out", "Screwed down", "Rail and trunking", "The door", "Wall C1|C2, left face: what's fitted", "On the rails"]);
     // Rail and trunking on the backplate first, then inside the door.
     const rt = pack.filter((p) => p.title === "Rail and trunking").map((p) => p.of);
     expect(rt.lastIndexOf("Backplate C2")).toBeLessThan(rt.indexOf("Door: inside"));
