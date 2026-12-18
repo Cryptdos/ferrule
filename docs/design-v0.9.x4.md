@@ -142,6 +142,10 @@ The user tests the final build only: **one build, one release**, its steps run s
 - **Step 13, PR 517 (E119).** *What a view or a detail shows is no longer moved through it* (v0.3's working through a frame, v0.8 E225, E257): with Panel's tools only in Panel, a click on a layout sheet picks the view or the frame, and its *Go to* opens the surface. Dimensions in a frame stay.
 - **Step 13, PR 517.** *Panel* is on Simulate's bar, going to the panel and back to the sheet left: the browser's *Panel* was the way there while simulating. In Annotate on a layout sheet, *Views*, *Details* and the dimension tool head the browser's lower section, over the annotations, and *Place detail…* is on the bar.
 - **Step 13, PR 517.** Check's group *Layout* is *Panel*, and the words *GA sheet* and *detail sheet* on screen read *the panel* and *layout sheet*; the bill of materials' *GA sheet* column reads *Surface*. A new layout sheet is titled *Layout* to start; the examples' spare sheets keep *Spare*. Nothing printed moves.
+- **Step 14, PR 518 (E116).** The presets lay their surfaces out themselves, level and 100 mm apart, and keep no places: moving a surface is the net's alone, so a drag on a name in a preset says so and *Arrange as net* is on the bar only there. *Backplate* shows the internal walls' faces beside the backplates, as they're worked with them. *Door* shows the door and its inside.
+- **Step 14, PR 518 (E82, E84).** The padlock shows on every locked surface and, open, on the one worked on, so a lock can be put on there too; an unlocked surface not being worked on shows none. A name too long for its surface is cut short before the next one's (its whole name on hover).
+- **Step 14, PR 518 (E88).** *Place parts…* offers a side whatever the other walls take, not only what ticks *Side*: it has rail of its own now. A part on a side's rail isn't asked for a cut-out, in Check or the pack. KS-01's left side has the case, a view of it on sheet 22: that sheet and the cut list (32) move.
+- **Step 14, PR 518 (E121).** A clash across two surfaces picks both parts, the one on the other surface outlined where it is, and frames the two.
 
 ## 7. What follows
 

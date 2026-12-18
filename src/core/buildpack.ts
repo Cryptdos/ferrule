@@ -487,7 +487,7 @@ export function piecesOf(project: Project): Piece[] {
       // Inside the door: the door's own size, as seen from inside.
       const s = gaSize(project, page);
       insides.push({ name: of, kind: "inside", page, w: s.w, h: s.h, at: (x, y) => [x, y], holds: all });
-    } else if (isSideView(ga.view) && (page.gaItems ?? []).some((it) => it.kind === "device")) {
+    } else if (isSideView(ga.view) && (page.gaItems ?? []).some((it) => it.kind === "device" || it.kind === "rail" || it.kind === "trunking")) {
       const s = gaSize(project, page);
       sides.push({ name: of, kind: "side", page, w: s.w, h: s.h, at: (x, y) => [x, y], holds: all });
     } else if (isWallView(ga.view) && !isSideView(ga.view) && (page.gaItems ?? []).some((it) => it.kind === "device" || it.kind === "rail" || it.kind === "trunking")) {
@@ -519,7 +519,7 @@ export function marksOf(project: Project, piece: Piece): PackMark[] {
       out.push({ kind: "corner", corner: "tl", ...xy(pt(it.x, it.y)), of }, { kind: "corner", corner: "br", ...xy(pt(it.x + it.w, it.y + it.h)), of });
     }
   }
-  if (piece.kind === "plate" || piece.kind === "wall") {
+  if (piece.kind === "plate" || piece.kind === "wall" || piece.kind === "side") {
     // What's screwed down (a transformer, an earth bar): its two corner marks, set square between them and marked
     // through its own holes. A door isolator's body: its shaft's centre, carried across from its handle's cut-out.
     for (const it of items) {
@@ -536,8 +536,8 @@ export function marksOf(project: Project, piece: Piece): PackMark[] {
   }
   if (piece.kind === "door" || piece.kind === "side" || piece.kind === "wall") {
     // What goes through it: a round cut-out to its centre with its size; a rectangle by its four corners, its face
-    // light round it; one not set, marked. Through the top, the bottom or an internal wall, only what has a cut-out.
-    for (const it of items.filter((x) => x.kind === "device" && (piece.kind !== "wall" || throughPage(project, piece.page, x)))) {
+    // light round it; one not set, marked. Through a wall, only what isn't on its rail or standing on it.
+    for (const it of items.filter((x) => x.kind === "device" && (piece.kind === "door" || throughPage(project, piece.page, x)))) {
       const c = doorCutout(project, it);
       const [cx, cy] = pt(...doorHoleCentre(it));
       const of = gaItemName(project, it) || gaWords(project, it.text);
@@ -872,10 +872,9 @@ function pagesOf(project: Project): PackPage[] {
   const platesP = layouts.filter((p) => p.ga!.view === "backplate");
   const insideP = layouts.filter((p) => p.ga!.view === "door-back");
   const doorsP = layouts.filter((p) => p.ga!.view === "door-front");
-  const sidesP = layouts.filter((p) => isSideView(p.ga!.view));
-  // The top, the bottom and the internal walls' faces (v0.9 E150): rail, trunking and what's on it or screwed down, as a
-  // backplate's; what goes through, as a side's.
-  const wallsP = layouts.filter((p) => isWallView(p.ga!.view) && !isSideView(p.ga!.view));
+  // The walls: the sides (v0.9 E88), the top, the bottom and the internal walls' faces (v0.9 E150): rail, trunking and
+  // what's on it or screwed down, as a backplate's; then what goes through.
+  const wallsP = layouts.filter((p) => isWallView(p.ga!.view)).sort((a, b) => Number(isSideView(b.ga!.view)) - Number(isSideView(a.ga!.view)));
   const goesThrough = (page: Page) => (it: GaItem) => it.kind === "device" && throughPage(project, page, it);
   const screwedOf = (page: Page) =>
     (page.gaItems ?? []).filter((it) => it.kind === "earthbar" || (it.kind === "device" && !doorDevicePart(project, it) && partMounting(project, page, it) === "backplate")).sort(byPlace);
@@ -895,7 +894,7 @@ function pagesOf(project: Project): PackPage[] {
       (it) => pieces.get(it.id),
     );
   }
-  for (const page of [...doorsP, ...sidesP, ...wallsP]) {
+  for (const page of [...doorsP, ...wallsP]) {
     const all = page.gaItems ?? [];
     const plates = all.filter((it) => it.kind === "label").sort((a, b) => (a.plateNo ?? 0) - (b.plateNo ?? 0));
     const through = all.filter(wallsP.includes(page) ? goesThrough(page) : (it) => it.kind === "device").sort(byPlace);

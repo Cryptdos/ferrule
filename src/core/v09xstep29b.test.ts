@@ -56,7 +56,8 @@ describe("v0.9 E12: Arrange as net, a surface locked in place, the door edited f
   test("the bar's Arrange as net, Locked in place in a surface's settings, its name says it's locked", () => {
     expect(src("web/components/EditorView.svelte")).toContain(">Arrange as net</button>");
     expect(src("web/components/GaProps.svelte")).toContain("Locked in place</label>");
-    expect(src("web/components/Canvas.svelte")).toContain('{s.page.locked ? " · locked" : ""}');
+    // A padlock by its name since v0.9 E82.
+    expect(src("web/components/Canvas.svelte")).toContain('class="padlock"');
   });
   test("the door's inside: the front's parts picked there and moved on the front, the way across turned round", () => {
     const cv = src("web/components/Canvas.svelte");

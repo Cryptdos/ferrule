@@ -46,7 +46,7 @@ test("v0.9 E118: the drawing cursor is light with a dark edge, the system's cros
 
 test("v0.9 E120: a view is kept by tile and sheet, the panel's surfaces sharing one", () => {
   const c = read("components/Canvas.svelte");
-  expect(c).toContain('`${tile ?? ""}|${picture ? "panel" : page.id}`');
+  expect(c).toContain('`${tile ?? ""}|${picture ? `panel:${editor.panelView}` : page.id}`');
   expect(c).toContain("if (!restoreView()) fit();");
   // It's brought back before what's jumped to is centred.
   expect(c.indexOf("function restoreView()")).toBeLessThan(c.indexOf("void editor.focusRequest;"));

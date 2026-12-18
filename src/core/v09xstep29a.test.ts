@@ -65,14 +65,14 @@ describe("v0.9 E12: the panel on one canvas, at 1 to 1", () => {
     setGaSettings(ks, door.id, { scale: 10 });
     expect(door.ga!.scale).toBe(10);
   });
-  test("a sheet has no canvas; the canvas draws a surface at 1 to 1 but in Annotate; E8's bar is gone", () => {
+  test("a sheet has no canvas; the canvas draws a surface at 1 to 1 but in Annotate", () => {
     const { project: ks } = buildKs01(null);
     expect(panelPicture(ks, ks.pages[0]!)).toBeNull();
     const cv = src("web/components/Canvas.svelte");
     expect(cv).toContain('{ ...shown, ga: { ...shown.ga, scale: 1 } }');
     expect(cv).toContain('class="surface-tag"');
     expect(cv).toContain("placeSurface(p, d.id,");
-    expect(src("web/editor.svelte.ts")).not.toContain("panelView");
-    expect(src("web/components/EditorView.svelte")).not.toContain("PANEL_VIEWS");
+    // Not E8's bar again: the four views are of the one canvas (v0.9 E116).
+    expect(src("core/panelview.ts")).not.toContain("openPanelView");
   });
 });
