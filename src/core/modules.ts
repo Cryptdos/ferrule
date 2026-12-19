@@ -390,9 +390,9 @@ export function showsChannelOn(item: PlantItem, t: string, shown: ReadonlySet<st
 
 /**
  * A module view's run of channels (v0.8 E94): its first channel (0-based, in
- * the module's list of points) and how many it shows. A view placed starts
- * blank (no run) until its *Channels* is picked. A module with no channels (a
- * host) has no run: its views show every terminal.
+ * the module's list of points) and how many it shows. A view placed has every
+ * channel no other view has drawn (v0.9 E227), dialled back in its *Channels*.
+ * A module with no channels (a host) has no run: its view shows every terminal.
  */
 export interface Run {
   first: number;
@@ -445,6 +445,28 @@ export function firstFreeChannel(project: Project, item: PlantItem, except?: Ele
   for (const { at, run } of moduleRuns(project, item)) if (run && at.el.id !== except?.id) for (let i = run.first; i < run.first + run.count; i++) taken.add(i);
   for (let i = 0; i < n; i++) if (!taken.has(i)) return i;
   return n;
+}
+
+/**
+ * The run a new view of a module lands with (v0.9 E227): from the first channel no view draws, every one after it until
+ * the next view's first or the module's end. Null where every channel's drawn, or the module has none.
+ */
+export function nextRun(project: Project, item: PlantItem): Run | null {
+  const left = undrawnChannels(project, item);
+  if (!left.length) return null;
+  let count = 1;
+  while (left[count] === left[0]! + count) count++;
+  return { first: left[0]!, count };
+}
+/** A module with nothing left to draw on another view: every channel drawn, or, a host with none, drawn at all. */
+export const moduleDrawn = (project: Project, item: PlantItem): boolean =>
+  (item.points ?? []).length ? !undrawnChannels(project, item).length : viewsOf(project, item.id).length > 0;
+/** Why another view of a module isn't placed (v0.9 E227): where its channels are, and what frees some. */
+export function moduleDrawnWhere(project: Project, item: PlantItem): string {
+  const at = moduleRuns(project, item).filter((r) => r.run);
+  if (!at.length) return `${plantLabel(item)} is drawn already, on ${viewsOf(project, item.id)[0]?.address ?? "a sheet"}, with all its terminals`;
+  const where = at.map(({ at: v, run }) => `${channelRuns(item, Array.from({ length: run!.count }, (_, i) => run!.first + i))} on ${v.address}`);
+  return `${plantLabel(item)} is all drawn: ${where.join(", ")}. Lower a view's Channels to free some`;
 }
 
 /**
@@ -778,8 +800,9 @@ export function otherSection(project: Project, el: Element): { other: PlantSecti
   return at ? { other, at } : { other };
 }
 
-/** Why another view of plant isn't placed (v0.8 E88, E112): where it's drawn. */
+/** Why another view of plant or a module isn't placed (v0.8 E88, E112, v0.9 E227): where it's drawn. */
 export function plantDrawnOnce(project: Project, item: PlantItem): string {
+  if (item.module) return moduleDrawnWhere(project, item);
   const drawn = sectionsDrawn(project, item);
   const power = drawn.get("power");
   const controls = drawn.get("controls");

@@ -817,13 +817,12 @@
                 editor.apply((p) => setViewChannels(p, editor.pageId, id, n));
               }}
             >
-              <option value={0}>None: blank</option>
               {#each Array.from({ length: Math.max(free.max, now) }, (_, i) => i + 1) as n (n)}
                 <option value={n}>{n}: {channelRuns(item, Array.from({ length: n }, (_, i) => free.first + i))}</option>
               {/each}
             </select>
           </label>
-          <p class="hint">In sequence from {item.points[free.first]?.name ?? "the first channel free"}; no more than are free, up to the next view's first channel or the module's end. The module keeps one tag, from its first view; points drawn on a later view are referred to with where they are, e.g. <code>A3-23:DO5 (4-10)</code>.</p>
+          <p class="hint">In sequence from {item.points[free.first]?.name ?? "the first channel free"}; up to the next view's first channel or the module's end. What's left goes on another view, from To draw or Ctrl+D. The module keeps one tag, from its first view; points drawn on a later view are referred to with where they are, e.g. <code>A3-23:DO5 (4-10)</code>.</p>
         {/if}
         <div class="sub">Labels</div>
         {#each (item.points ?? []).filter((q) => channelShown(item, q, shown)) as pt (pt.name)}

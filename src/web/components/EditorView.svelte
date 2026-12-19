@@ -16,7 +16,7 @@
     plantDrawnOnce,
     rotateElements,
   } from "../../core/ops";
-  import { freeSections } from "../../core/modules";
+  import { freeSections, moduleDrawn } from "../../core/modules";
   import { benchOf, canRotate, nextRotation } from "../../core/symbols";
   import { api, ApiError } from "../api";
   import FileBrowser from "./FileBrowser.svelte";
@@ -673,9 +673,9 @@
       if (!ids.length) return;
       let copies: string[] = [];
       // Plant is drawn once (v0.8 E88), a section at a time (E112): a plant view is copied only for a section not yet
-      // drawn, and the copy shows it; a module view always is.
-      const plantViews = editor.page.elements.filter((el) => ids.includes(el.id) && el.symbol === "plant-view" && !editor.project.plant.find((x) => x.id === el.params.plant)?.module);
-      const refused = plantViews.map((el) => editor.project.plant.find((x) => x.id === el.params.plant)!).find((it) => it && freeSections(editor.project, it).length !== 1);
+      // drawn, and the copy shows it; a module's, for the channels not drawn yet (v0.9 E227).
+      const plantViews = editor.page.elements.filter((el) => ids.includes(el.id) && el.symbol === "plant-view");
+      const refused = plantViews.map((el) => editor.project.plant.find((x) => x.id === el.params.plant)!).find((it) => it && (it.module ? moduleDrawn(editor.project, it) : freeSections(editor.project, it).length !== 1));
       editor.apply((p) => {
         copies = duplicateElements(p, pageId, ids, [4, 0]);
       });

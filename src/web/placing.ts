@@ -4,8 +4,8 @@
  * with the tag, pins and channel labels from the data.
  */
 import type { PlantItem } from "../core/model";
-import { freeSections, plantDrawnOnce, SECTION_NAMES, sectionTerminals, viewsOf } from "../core/modules";
-import { moduleParam, plantPinsParam } from "../core/ops";
+import { freeSections, moduleDrawn, plantDrawnOnce, SECTION_NAMES, sectionLeft } from "../core/modules";
+import { viewToPlace } from "../core/ops";
 import type { Editor } from "./editor.svelte";
 import { blockParams, blockSheets, findGroup } from "../core/runs";
 
@@ -21,13 +21,12 @@ export function startPlacing(editor: Editor, item: PlantItem): boolean {
     editor.flash(`${item.tag || "It"} has no terminals yet: give it terminals first`);
     return false;
   }
-  // Plant is drawn once (v0.8 E88), a section at a time (E112): a further view shows the section not yet drawn.
-  const free = item.module ? [] : freeSections(editor.project, item);
-  if (!item.module && !free.length) {
+  // Plant is drawn once (v0.8 E88), a section at a time (E112), and a module until every channel is on a sheet (v0.9 E227).
+  if (item.module ? moduleDrawn(editor.project, item) : !freeSections(editor.project, item).length) {
     editor.flash(plantDrawnOnce(editor.project, item));
     return false;
   }
-  const shows = !item.module && viewsOf(editor.project, item.id).length && free.length === 1 ? free[0] : undefined;
+  const shows = sectionLeft(editor.project, item);
   if (editor.mode !== "draft") editor.mode = "draft";
   if (editor.page.ga) {
     // The nearest schematic sheet: the first one after this, else before.
@@ -42,17 +41,8 @@ export function startPlacing(editor: Editor, item: PlantItem): boolean {
   }
   editor.tool = "place";
   editor.placeSymbol = "plant-view";
-  editor.placeParams = {
-    plant: item.id,
-    show: (item.module ? item.terminals : sectionTerminals(item, shows ? [shows] : ["power", "controls"])).join(","),
-    terms: item.terminals.join(","),
-    pdesc: item.description,
-    pinfo: item.info ?? "",
-    ppins: plantPinsParam(item, editor.project),
-    pbo: item.power === "others",
-    ...(shows ? { shows } : {}),
-    ...(item.module ? { pmod: moduleParam(item, editor.project) } : {}),
-  };
+  // What follows the pointer is what lands, always (v0.9 E227): a view made as it would be, on a copy.
+  editor.placeParams = viewToPlace(editor.project, editor.pageId, item.id);
   editor.flash(`Click on the sheet to place ${item.tag || "it"}${shows ? `'s ${SECTION_NAMES[shows]}` : ""}${item.module ? ", at the top" : ""}`);
   return true;
 }

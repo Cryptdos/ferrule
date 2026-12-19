@@ -6,7 +6,7 @@
    * with no pins gets them first, from a suggestion you edit.
    */
   import { channelText, needsPins, suggestPins, toDraw, type ToDraw } from "../../core/design";
-  import { channelRuns, SECTION_NAMES, sectionLeft, makerModel, moduleOnRail, moduleTypeName, undrawnChannels } from "../../core/modules";
+  import { makerModel, moduleOnRail, moduleTypeName, SECTION_NAMES, sectionLeft } from "../../core/modules";
   import { plantLabel, setQuickEntry } from "../../core/ops";
   import { startPlacing, startPlacingSets } from "../placing";
   import { allGroups, blockSheets, setTags, setsCount } from "../../core/runs";
@@ -21,8 +21,8 @@
   const plantDone = $derived(lists.plant.filter((x) => !x.left));
   /** A module reads as its title row does, its place on the rail first (v0.8 E62): `Module 3 · UIO-16`. */
   const moduleLine = (item: PlantItem) => [moduleOnRail(editor.project, item), moduleTypeName(item.module!)].filter(Boolean).join(" · ");
-  const modsLeft = $derived(lists.modules.filter((x) => !x.sheets.length));
-  const modsDone = $derived(lists.modules.filter((x) => x.sheets.length));
+  const modsLeft = $derived(lists.modules.filter((x) => x.left));
+  const modsDone = $derived(lists.modules.filter((x) => !x.left));
   /** Networked Devices (v0.8 E295, E299): a network's sets next to each other in its order, one block on a sheet. */
   const runs = $derived(allGroups(editor.project).map((r) => ({ ...r, sheets: blockSheets(editor.project, r.group.id) })));
   const runsLeft = $derived(runs.filter((r) => !r.sheets.length));
@@ -48,7 +48,7 @@
   };
 
   function place(t: ToDraw) {
-    if (needsPins(t.item)) {
+    if (!t.item.module && needsPins(t.item)) {
       pinning = { id: t.item.id, spec: suggestPins(t.item) };
       return;
     }
@@ -160,23 +160,15 @@
       {/each}
     {/if}
 
+    <!-- A module's left while it has a channel on no sheet (v0.8 E94, v0.9 E227), as plant is with a section on none. -->
     <div class="group">Modules <span class="hint">{modsLeft.length} of {lists.modules.length} left</span></div>
-    {#each modsLeft as t (t.item.id)}
+    {#each [...modsLeft, ...modsDone] as t (t.item.id)}
+      {@const part = t.sheets.length > 0}
       <div class="row">
-        <span class="dot" title="Not drawn yet">●</span>
+        {#if t.left}<span class="dot" title={part ? "Not all drawn yet" : "Not drawn yet"}>●</span>{:else}<span class="tick">✓</span>{/if}
         <strong>{plantLabel(t.item)}</strong>
-        <span class="what">{moduleLine(t.item)}{makerModel(editor.project, t.item) ? ` · ${makerModel(editor.project, t.item)}` : ""}{!t.item.terminals.length ? " · no terminals yet: Terminals… in its Properties" : ""}</span>
-        <button disabled={!t.item.terminals.length || editor.simulating} onclick={() => startPlacing(editor, t.item) && (editor.todrawAway = true)} title="Place it at the top of a sheet in Draft, terminals underneath">Place on sheet</button>
-      </div>
-    {/each}
-    {#each modsDone as t (t.item.id)}
-      <!-- What's not drawn yet, as runs of channels (v0.8 E94): Place another view draws it. -->
-      {@const undrawn = undrawnChannels(editor.project, t.item)}
-      <div class="row">
-        {#if undrawn.length}<span class="dot" title="Not all drawn yet">●</span>{:else}<span class="tick">✓</span>{/if}
-        <strong>{plantLabel(t.item)}</strong>
-        <span class="what dim">{moduleLine(t.item)} · {sheets(t.sheets)}{#if undrawn.length}<span class="amber"> · {channelRuns(t.item, undrawn)} not drawn</span>{/if}</span>
-        {#if undrawn.length}<button disabled={editor.simulating} onclick={() => startPlacing(editor, t.item) && (editor.todrawAway = true)} title="Another view of it, for the channels not drawn yet: set its Channels once placed">Place another view</button>{/if}
+        <span class="what" class:dim={part}>{moduleLine(t.item)}{#if part}{` · ${sheets(t.sheets)}`}{#if t.left}<span class="amber">{` · ${t.left}`}</span>{/if}{:else}{makerModel(editor.project, t.item) ? ` · ${makerModel(editor.project, t.item)}` : ""}{!t.item.terminals.length ? " · no terminals yet: Terminals… in its Properties" : ""}{/if}</span>
+        {#if t.left}<button disabled={!t.item.terminals.length || editor.simulating} onclick={() => place(t)} title={part ? "Another view of it, with the channels not drawn yet" : "Place it at the top of a sheet in Draft, with every channel: lower its Channels to put the rest on another view"}>{part ? "Place another view" : "Place on sheet"}</button>{/if}
       </div>
     {/each}
     {#if !lists.modules.length}<p class="hint pad">No controller modules yet.</p>{/if}

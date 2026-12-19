@@ -560,9 +560,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // C (5): drawn once, on the view with IO3, the first channel using it (E85), and named on the other's line.
   parts.uioA = placePlantView(p, page.id, uio.id, [10, 26], 3);
   parts.uioB = placePlantView(p, page.id, uio.id, [60, 26], 5);
-  // The DI: all eight on one view, and a further view placed and left blank (E61, E94).
-  parts.diFirst = placePlantView(p, page.id, di.id, [10, 54], 8);
-  parts.diEmpty = placePlantView(p, page.id, di.id, [70, 64]);
+  // The DI: placed, it has all eight (v0.9 E227).
+  parts.diFirst = placePlantView(p, page.id, di.id, [10, 54]);
   // DI1 carries on to sheet 6's door switch, through a link end.
   // E285 (v0.8.x11): it shows its source's label, wrapped, and dragged under its arrow: its lines centred on it.
   const fromDoor = add("link", 10, 62, { label: "FROM DOOR SWITCH", params: { labelWidth: 4 } });
@@ -676,7 +675,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "The UIO as runs: IO1–IO3 left, IO4–IO8 right. C (5),",
     "IO3's and IO4's, is drawn once, on the left with IO3;",
     "the right view's line names it (E94, E85).",
-    "The DI's second view is blank: an info line in Check.",
+    "The DI's eight are all drawn: Ctrl+D says where (E227).",
     "The fan's Controls here, its Power (from the panel)",
     "on sheet 1: each section drawn once. Ctrl+D says so",
     "(E88, E112).",

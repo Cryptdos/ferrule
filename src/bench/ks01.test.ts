@@ -10,7 +10,7 @@ import { flowOnPage } from "../core/flow";
 import { AREA_UNITS, textUnits } from "../core/geometry";
 import type { Element, Page, Segment } from "../core/model";
 import { channelItems, elsewhereByView, viewsOf } from "../core/modules";
-import { duplicateElements, placePlantView, setPlantViewShows, setViewChannels, setWireColour } from "../core/ops";
+import { deleteElements, duplicateElements, placePlantView, setPlantViewShows, setWireColour } from "../core/ops";
 import { deadPins, pointRef } from "../core/points";
 import * as sim from "../core/sim";
 import { localGeometry, textBounds, viewLayout } from "../core/symbols";
@@ -368,17 +368,16 @@ describe("KS-01 sheet 5: plant and module views", () => {
     expect(String(parts.uioA!.params.show).split(",")).toContain("5");
     expect(String(parts.uioB!.params.show).split(",")).not.toContain("5");
   });
-  test("its Channels set down to none, the view is blank and C (5) moves to the right with IO4 (E94, E85)", () => {
+  test("its left view deleted, C (5) moves to the right with IO4 (E94, E85)", () => {
     const copy = parseProject(JSON.parse(JSON.stringify(p)));
     const pg = copy.pages[4]!;
-    const view = pg.elements.find((e) => e.id === parts.uioA!.id)!;
     const right = pg.elements.find((e) => e.id === parts.uioB!.id)!;
-    setViewChannels(copy, pg.id, view.id, 0);
-    expect(String(view.params.show)).toBe("");
+    deleteElements(copy, pg.id, [parts.uioA!.id]);
     expect(String(right.params.show).split(",")).toContain("5");
   });
-  test("the DI's second view starts empty, with no Check finding for a terminal on two sheets (E61); Check's info line says it shows none (E86)", () => {
-    expect(parts.diEmpty!.params.show).toBe("");
+  test("the DI's all on its one view, as it landed (v0.9 E227), with no Check finding for a terminal on two sheets (E61)", () => {
+    expect(parts.diFirst!.params).toMatchObject({ first: 0, count: 8 });
+    expect(() => placePlantView(parseProject(JSON.parse(JSON.stringify(p))), p.pages[4]!.id, plant.di!.id, [70, 64])).toThrow(/is all drawn: DI1–DI8 on 5-/);
     expect(checkProject(p).some((f) => /shown on more than one sheet|untick it there/.test(f.message))).toBe(false);
   });
   test("corner layouts (E89): top and right, its break on the left; every side, no break and the words a block of their own", () => {

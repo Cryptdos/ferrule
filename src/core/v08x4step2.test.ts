@@ -34,18 +34,17 @@ const lines = (p: ReturnType<typeof newProject>, view: Element, item: ReturnType
   elsewhereByView(p, view, channelItems(item, view, (t) => terminalLabel(item, t))).lines.map((l) => `${l.at.address}: ${l.text}`);
 
 describe("v0.8 E94: a module view's run of channels", () => {
-  test("placed from the interface: blank; Channels 6, IO1–IO6; the next view 6, IO7–IO12; one more 4, IO13–IO16", () => {
+  test("placed from the interface: all of them (v0.9 E227); Channels 6, IO1–IO6; the next view 6, IO7–IO12; one more, IO13–IO16", () => {
     const { p, pg, m } = sixteen();
-    const a = placePlantView(p, pg, m.id, [10, 20], 0);
-    expect(shownOf(a)).toEqual([]);
-    expect(undrawnChannels(p, m)).toHaveLength(16);
+    const a = placePlantView(p, pg, m.id, [10, 20]);
+    expect(shownOf(a)).toHaveLength(16);
     setViewChannels(p, pg, a.id, 6);
     expect(shownOf(a)).toEqual(["1", "2", "3", "4", "5", "6"]);
     expect(channelRuns(m, undrawnChannels(p, m))).toBe("IO7–IO16");
-    const b = placePlantView(p, pg, m.id, [60, 20], 0);
+    const b = placePlantView(p, pg, m.id, [60, 20]);
     setViewChannels(p, pg, b.id, 6);
     expect(shownOf(b)).toEqual(["7", "8", "9", "10", "11", "12"]);
-    const c = placePlantView(p, pg, m.id, [110, 20], 0);
+    const c = placePlantView(p, pg, m.id, [110, 20]);
     expect(channelsFree(p, m, c)).toEqual({ first: 12, max: 4 });
     setViewChannels(p, pg, c.id, 9);
     expect(shownOf(c)).toEqual(["13", "14", "15", "16"]);
@@ -61,9 +60,9 @@ describe("v0.8 E94: a module view's run of channels", () => {
     expect(shownOf(a)).toEqual(["1", "2", "3", "4"]);
     expect(shownOf(b)).toEqual(["7", "8", "9", "10", "11", "12"]);
     expect(channelRuns(m, undrawnChannels(p, m))).toBe("IO5, IO6, IO13–IO16");
-    // Set to nought, blank: picked again, it takes the first channel free.
-    setViewChannels(p, pg, a.id, 0);
-    expect(shownOf(a)).toEqual([]);
+    // Never none (v0.9 E227): a view that isn't wanted is deleted.
+    expect(() => setViewChannels(p, pg, a.id, 0)).toThrow(/at least one channel/);
+    expect(shownOf(a)).toHaveLength(4);
     setViewChannels(p, pg, a.id, 2);
     expect(shownOf(a)).toEqual(["1", "2"]);
   });
@@ -77,23 +76,13 @@ describe("v0.8 E94: a module view's run of channels", () => {
     expect(lines(p, a, m)).toEqual(["1-31: IO7–IO12"]);
   });
 
-  test("a copy, or a view placed by a script after the first, starts blank; Check's line says to set its Channels", () => {
-    const { p, pg, m } = sixteen();
-    const a = placePlantView(p, pg, m.id, [10, 20]);
-    expect(shownOf(a)).toHaveLength(16);
-    const [copy] = duplicateElements(p, pg, [a.id], [0, 30]);
-    const el = p.pages[0]!.elements.find((e) => e.id === copy)!;
-    expect(shownOf(el)).toEqual([]);
-    expect(checkProject(p).filter((f) => /shows no channels/.test(f.message)).map((f) => f.message)).toEqual([`Sheet 1: ${m.tag || "A?"}'s view shows no channels: set its Channels, or delete it`]);
-    expect(() => setViewChannels(p, pg, copy!, 2)).toThrow(/No channels are free/);
-  });
 
   test("a script's terminals named make a run from the first named to the last; one inside another's run is refused", () => {
     const { p, pg, m } = sixteen();
-    const a = placePlantView(p, pg, m.id, [10, 20], 0);
-    setPlantViewTerminals(p, pg, a.id, ["3", "5"]);
+    const a = placePlantView(p, pg, m.id, [10, 20], ["3", "5"]);
     expect(shownOf(a)).toEqual(["3", "4", "5"]);
-    const b = placePlantView(p, pg, m.id, [60, 20], 0);
+    expect(() => placePlantView(p, pg, m.id, [60, 20], ["4"])).toThrow(/IO4 is drawn already/);
+    const b = placePlantView(p, pg, m.id, [60, 20], 1);
     expect(() => setPlantViewTerminals(p, pg, b.id, ["4"])).toThrow(/No channels are free/);
   });
 

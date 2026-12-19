@@ -66,7 +66,7 @@ import {
   type Jumper,
 } from "./model";
 import { canFlip, linkEndTurn, partName, viewLayout, viewLeastWidth, viewTerminalKey, allowedRotation, benchOf, canRotate, nextRotation, tidySelector, parseMade, selectorPoles, selectorPositions, defaultParams, isBar, formatPoints, getSymbol, partPoints, requireSymbol, terminalPoint, terminalNames, viewSides, type ViewSide } from "./symbols";
-import { channelShown, controllerOfModule, moduleTitle, channelsFree, firstFreeChannel, freeSections, moduleType, moduleTypeName, plantDrawnOnce, powerTerminals, runFromTerminals, runTerminals, sectionTerminals, sectionsDrawn, sharedPins, tidyPower, tidyRuns, viewSections, viewsOf, type PlantSection, rolesFor, tidyOutputRoles } from "./modules";
+import { channelShown, controllerOfModule, moduleTitle, channelRuns, channelsFree, freeSections, moduleDrawn, moduleRuns, moduleType, moduleTypeName, nextRun, plantDrawnOnce, powerTerminals, runFromTerminals, undrawnChannels, runTerminals, sectionTerminals, sectionsDrawn, sharedPins, tidyPower, tidyRuns, viewSections, viewsOf, type PlantSection, rolesFor, tidyOutputRoles } from "./modules";
 import { channelLabel, renamePointDesign, tidyDesign } from "./design";
 import { cleanPoints, formLabel, formatQuickEntry, mergePoints, isInputForm, missingRefs, parseQuickEntry, pointOfPin, printedPin, tidyRoles } from "./points";
 import { isBlankKey, isWholeNumber, numberTerminals, numbersHidden, terminalById, terminalName, terminalNumber, terminalLabel, terminalsWithoutId } from "./terminals";
@@ -522,24 +522,25 @@ export function duplicateElements(project: Project, pageId: string, ids: string[
     const src = getElement(page, id);
     if (src.symbol === "junction") continue;
     // Plant is drawn once (v0.8 E88), a section at a time (E112): a copy of a plant view is placed only for a section not
-    // yet drawn, and shows it. A module view's copy always is.
+    // yet drawn, and shows it. A copy of a module's view has the channels not drawn yet, and there's none once they all
+    // are (v0.9 E227).
     const plantOf = src.symbol === "plant-view" ? project.plant.find((x) => x.id === src.params.plant) : undefined;
     const freeSection = plantOf && !plantOf.module ? freeSections(project, plantOf) : [];
-    if (plantOf && !plantOf.module && freeSection.length !== 1) continue;
+    if (plantOf && (plantOf.module ? moduleDrawn(project, plantOf) : freeSection.length !== 1)) continue;
     const copy: Element = JSON.parse(JSON.stringify(src));
     copy.id = newId("e");
     copy.tag = "";
     copy.links = [];
     copy.pos = clampToArea(snapVec([src.pos[0] + delta[0], src.pos[1] + delta[1]]));
     if (plantOf && !plantOf.module) copy.params.shows = freeSection[0]!;
-    // A copy of a module view is a further view: it starts blank, its Channels to pick (v0.8 E61, E94).
-    else if (copy.symbol === "plant-view") {
-      copy.params.show = "";
-      delete copy.params.first;
-      delete copy.params.count;
-    }
+    const next = plantOf?.module ? nextRun(project, plantOf) : null;
+    if (next) Object.assign(copy.params, next);
     page.elements.push(copy);
     out.push(copy.id);
+    if (next) {
+      syncPlantViews(project);
+      fitToSheet(project, plantOf!, copy);
+    }
   }
   // A copy of a plant's view draws the section it says (v0.9 E221), not the one it was copied from.
   if (out.some((id) => getElement(page, id).symbol === "plant-view")) syncPlantViews(project);
@@ -1918,21 +1919,17 @@ export function placePlantView(project: Project, pageId: string, plantId: string
   if (item.inPanel && pg.boundaryY !== null && pos[1] > pg.boundaryY) throw new OpError(`${item.tag || "It"} is in the panel: place it above the boundary`);
   // Plant is drawn once (v0.8 E88), a section at a time (E112): a further view shows the section not yet drawn.
   const free = item.module ? [] : freeSections(project, item);
-  if (!item.module && !free.length) throw new OpError(plantDrawnOnce(project, item));
+  // A module's view lands with every channel no other view has (v0.9 E227), and there's none to place once they're all
+  // drawn. A script can give a count, from the first channel free, or terminals named (by their numbers, or ids only
+  // one has, v0.7 E4), from the first channel named to the last.
+  if (item.module ? moduleDrawn(project, item) : !free.length) throw new OpError(plantDrawnOnce(project, item));
   const shows = !item.module && viewsOf(project, plantId).length && free.length === 1 ? free[0] : undefined;
-  // A module view placed from the interface starts blank (v0.8 E94, given 0): its Channels are picked. A script gives a
-  // count (from the first channel free) or terminals named (by their numbers, or ids only one has, v0.7 E4), from the
-  // first channel named to the last; giving neither, a module's first view shows every channel, a further one none.
-  if (item.module && show === undefined) show = viewsOf(project, plantId).length ? 0 : (item.points ?? []).length;
-  const run =
-    item.module && typeof show === "number" && show > 0
-      ? (() => {
-          const first = firstFreeChannel(project, item);
-          return { first, count: Math.min(show, (item.points ?? []).length - first) };
-        })()
-      : item.module && Array.isArray(show)
-        ? runFromTerminals(item, show.map((t) => keyOfTerminal(item, t)))
-        : null;
+  const next = item.module ? nextRun(project, item) : null;
+  if (typeof show === "number" && show < 1) throw new OpError(LEAST_CHANNELS);
+  const named = next && Array.isArray(show) ? runFromTerminals(item, show.map((t) => keyOfTerminal(item, t))) : null;
+  if (next && Array.isArray(show) && !named) throw new OpError(LEAST_CHANNELS);
+  if (named && !undrawnChannels(project, item).includes(named.first)) throw new OpError(`${channelRuns(item, [named.first])} is drawn already: ${moduleRuns(project, item).filter((r) => r.run).map((r) => r.at.address).join(", ")}`);
+  const run = named ?? (next && { ...next, count: typeof show === "number" ? Math.min(Math.floor(show), next.count) : next.count });
   // External only below a boundary (v0.4.x F7): updateZones decides, as for any part.
   const el = addElement(project, pageId, "plant-view", pos, {
     zone: "internal",
@@ -1940,7 +1937,41 @@ export function placePlantView(project: Project, pageId: string, plantId: string
   });
   updateZones(getPage(project, pageId));
   syncPlantViews(project);
+  if (next && show === undefined) fitToSheet(project, item, el);
   return el;
+}
+
+const LEAST_CHANNELS = "A module view shows at least one channel: delete the view to free its channels";
+/** A new module view no wider than a sheet (v0.9 E227): as many of its channels as fit, from its first. */
+function fitToSheet(project: Project, item: PlantItem, el: Element): void {
+  const all = Number(el.params.count ?? 0);
+  const wide = (count: number) => {
+    el.params.count = count;
+    const show = runTerminals(project, item, el);
+    return viewLeastWidth({ ...el, params: { ...el.params, show: show.join(","), ppins: plantPinsParam(item, project, new Set(show)) } });
+  };
+  if (all < 2 || viewLeastWidth(el) <= SHEET_ROOM) return;
+  let [fits, over] = [1, all];
+  while (over - fits > 1) {
+    const mid = (fits + over) >> 1;
+    if (wide(mid) <= SHEET_ROOM) fits = mid;
+    else over = mid;
+  }
+  el.params.count = fits;
+  syncPlantViews(project);
+}
+/** The widest a view's placed, units: the drawing area, three clear at each side. */
+const SHEET_ROOM = AREA_UNITS.w - 6;
+
+/**
+ * What a new view of a plant or a module would be (v0.9 E227), tried on a copy of the project: what follows the pointer
+ * is what lands. Says why, as an OpError, where there's none to place.
+ */
+export function viewToPlace(project: Project, pageId: string, plantId: string): Element["params"] {
+  const copy: Project = JSON.parse(JSON.stringify(project));
+  const page = getPage(copy, pageId);
+  page.boundaryY = null;
+  return placePlantView(copy, page.id, plantId, [10, 10]).params;
 }
 
 export { plantDrawnOnce } from "./modules";
@@ -1991,25 +2022,21 @@ export function setPlantViewTerminals(project: Project, pageId: string, elId: st
  * its first channel. A blank view takes the first channel no other view has;
  * a view keeps its first channel when its number changes, so a view after it
  * never moves. No more than are free: to the next view's first, or the
- * module's end. Nought makes it blank.
+ * module's end; never none (v0.9 E227): a view that isn't wanted is deleted.
  */
 export function setViewChannels(project: Project, pageId: string, elId: string, count: number, first?: number): void {
   const el = getElement(getPage(project, pageId), elId);
   const item = project.plant.find((x) => x.id === el.params.plant);
   if (el.symbol !== "plant-view" || !item?.module) throw new OpError("Only a module view has Channels");
-  if (count < 1) {
-    delete el.params.first;
-    delete el.params.count;
-  } else {
-    if (first !== undefined) {
-      el.params.first = Math.max(0, Math.floor(first));
-      el.params.count = 1;
-    }
-    const free = channelsFree(project, item, el);
-    if (!free.max) throw new OpError("No channels are free here: the next view starts where this one would");
-    el.params.first = free.first;
-    el.params.count = Math.min(Math.floor(count), free.max);
+  if (!(count >= 1)) throw new OpError(LEAST_CHANNELS);
+  if (first !== undefined) {
+    el.params.first = Math.max(0, Math.floor(first));
+    el.params.count = 1;
   }
+  const free = channelsFree(project, item, el);
+  if (!free.max) throw new OpError("No channels are free here: the next view starts where this one would");
+  el.params.first = free.first;
+  el.params.count = Math.min(Math.floor(count), free.max);
   syncPlantViews(project);
 }
 

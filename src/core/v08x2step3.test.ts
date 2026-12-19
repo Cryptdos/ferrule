@@ -11,7 +11,7 @@ import { addPage, addPlant, duplicateElements, placePlantView, setViewChannels }
 const shownOf = (el: { params: Record<string, unknown> }) => new Set(String(el.params.show ?? "").split(",").filter(Boolean));
 
 describe("v0.8 E60, as E94 has it: a channel is shown by its own terminals; a shared common goes with the last of its channels", () => {
-  test("CP-02's UIO on sheet 16: its Channels set down one at a time, the view shrinking each time to nothing", () => {
+  test("CP-02's UIO on sheet 16: its Channels set down one at a time, the view shrinking each time", () => {
     const p = buildCp02(null).project;
     const page = p.pages.find((x) => x.number === 16)!;
     const view = page.elements.find((e) => {
@@ -27,15 +27,13 @@ describe("v0.8 E60, as E94 has it: a channel is shown by its own terminals; a sh
     let count = on().length;
     expect(count).toBeGreaterThan(1);
     let size = shownOf(view).size;
-    while (count > 0) {
+    while (count > 1) {
       setViewChannels(p, page.id, view.id, count - 1);
       expect(on().length).toBe(--count);
       expect(shownOf(view).size).toBeLessThan(size);
       size = shownOf(view).size;
     }
-    expect(shownOf(view).size).toBe(0);
-    // One channel again: it, with its common.
-    setViewChannels(p, page.id, view.id, 1);
+    // One channel, the fewest it shows (v0.9 E227): it, with its common.
     expect([...shownOf(view)].sort()).toEqual([...(item.points ?? [])[0]!.pins].sort());
   }, CP02_TIMEOUT);
 });
@@ -57,12 +55,11 @@ describe("v0.8 E61: a further view of a module starts with nothing ticked (plant
     expect(viewsOf(p, sf.id)).toHaveLength(1);
     expect(checkProject(p).some((f) => /shown on more than one sheet/.test(f.message))).toBe(false);
   });
-  test("CP-02: a module view duplicated starts empty", () => {
+  test("CP-02: a module view isn't duplicated with every channel drawn (v0.9 E227)", () => {
     const p = buildCp02(null).project;
     const page = p.pages.find((x) => x.number === 17)!;
     const view = page.elements.find((e) => e.symbol === "plant-view" && p.plant.find((q) => q.id === e.params.plant)?.module)!;
-    const [copy] = duplicateElements(p, page.id, [view.id], [0, 30]);
-    expect(page.elements.find((e) => e.id === copy)!.params.show).toBe("");
+    expect(duplicateElements(p, page.id, [view.id], [0, 30])).toEqual([]);
     expect(checkProject(p).some((f) => /shown on more than one sheet|untick it there/.test(f.message))).toBe(false);
   }, CP02_TIMEOUT);
 });

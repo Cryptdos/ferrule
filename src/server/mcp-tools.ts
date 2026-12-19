@@ -951,7 +951,7 @@ export const TOOLS: Tool[] = [
   {
     name: "place_plant_view",
     description:
-      "Place a view of a plant item or a controller's module, x, y being its first terminal. Plant is drawn once: on one view with all its terminals, or, with its power from the panel (define_plant's power and powerPoints, v0.8 E112), a section at a time, its Power and its Controls on views of their own; a view of a section already drawn is refused. A further view of plant shows the section not yet drawn; shows picks which (power, controls or both). A module view shows a run of channels in sequence: give 'channels', how many, and it takes them from the first channel no other view draws (a 16-way module: the first view 6 shows IO1–IO6, the next 6 shows IO7–IO12); left out, a module's first view shows every channel and a further view is placed blank, to be given its channels with set_view_channels (0 places any view blank). A module with no channels (a host) shows every terminal. Plant's terminals are along the top of its box, 1 unit apart; a module's are along the bottom (its view goes near the top of the sheet, wires dropping from it).",
+      "Place a view of a plant item or a controller's module, x, y being its first terminal. Plant is drawn once: on one view with all its terminals, or, with its power from the panel (define_plant's power and powerPoints, v0.8 E112), a section at a time, its Power and its Controls on views of their own; a view of a section already drawn is refused. A further view of plant shows the section not yet drawn; shows picks which (power, controls or both). A module view shows a run of channels in sequence: give 'channels', how many, and it takes them from the first channel no other view draws (a 16-way module: the first view 6 shows IO1–IO6, the next 6 shows IO7–IO12); left out, it takes every channel not drawn yet, up to the next view's first and no wider than a sheet (v0.9 E227); lower a view's with set_view_channels to leave some for another. Refused once every channel is drawn. A module with no channels (a host) shows every terminal, on one view. Plant's terminals are along the top of its box, 1 unit apart; a module's are along the bottom (its view goes near the top of the sheet, wires dropping from it).",
     inputSchema: obj(
       {
         project,
@@ -982,7 +982,7 @@ export const TOOLS: Tool[] = [
   {
     name: "set_view_channels",
     description:
-      "Set how many channels a module view shows (its Channels), in sequence from its first channel; a blank view takes the first channel no other view draws. No more than are free, to the next view's first channel or the module's end. 0 makes it blank. Its terminals, and a shared common's place, follow.",
+      "Set how many channels a module view shows (its Channels), in sequence from its first channel. At least one, and no more than are free, to the next view's first channel or the module's end; delete a view that isn't wanted. Its terminals, and a shared common's place, follow.",
     inputSchema: obj({ project, id: { type: "string", description: "The module view's id" }, channels: { type: "number" } }, ["project", "id", "channels"]),
     run: async (a, ctx) =>
       edit(ctx, str(a, "project"), (p) => {

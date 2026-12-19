@@ -2444,8 +2444,8 @@
       if (symbol === "isolator" && params.poles === undefined) params.poles = newPoles(p, String(params.function ?? "isolator"));
       id =
         symbol === "plant-view"
-          ? // Plant shows every terminal (v0.8 E88); a module view starts blank, its Channels to pick (E94).
-            placePlantView(p, editor.pageId, String(params.plant), at, 0).id
+          ? // Plant shows what of it isn't drawn (v0.8 E88, E112), and so does a module (v0.9 E227).
+            placePlantView(p, editor.pageId, String(params.plant), at).id
           : symbol === "run"
             ? // A network's Networked Devices block (v0.8 E295, E299), placed once.
               placeSetBlock(p, editor.pageId, String(params.run), at).id
