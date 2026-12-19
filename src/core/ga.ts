@@ -2676,10 +2676,18 @@ export function deviceCutout(project: Project, it: GaItem): string | undefined {
 /**
  * A layout a part goes through (v0.9 E5): a door laid out on it, or a side, but for what's on a side's rail (v0.9 E88).
  * Through the top, the bottom or an internal wall (v0.9 E150) only the part with a cut-out goes: the rest stand on it,
- * or are on its rail.
+ * or are on its rail. A door's switch and an enclosure light stand on a side too (v0.9 E209).
  */
 export const throughPage = (project: Project, page: Page, it?: GaItem): boolean =>
-  !!page.ga && ((page.ga.view === "door-front" && doorOwner(project, page) === page) || (isSideView(page.ga.view) && !(it && overRail(page, it) && !doorCutout(project, it))) || (isWallView(page.ga.view) && !!it && !!doorCutout(project, it)));
+  !!page.ga && ((page.ga.view === "door-front" && doorOwner(project, page) === page) || (isSideView(page.ga.view) && !(it && (overRail(page, it) || standsOnSide(project, it)) && !doorCutout(project, it))) || (isWallView(page.ga.view) && !!it && !!doorCutout(project, it)));
+
+/** A part that's never put through a side (v0.9 E209): a contact worked by position, or a plant whose device is drawn as a light. */
+function standsOnSide(project: Project, it: GaItem): boolean {
+  if (it.kind !== "device" || it.part) return false;
+  if (it.module) return gaItemDevice(project, it)?.model3d === "light";
+  const id = it.refs?.[0];
+  return !!id && project.pages.some((pg) => pg.elements.some((e) => e.id === id && e.symbol === "contact" && contactOperator(e) === "position"));
+}
 
 /** A cut-out as a box round its centre, mm. */
 export function cutoutBox(c: { d: number } | { w: number; h: number }, at: [number, number]): { x: number; y: number; w: number; h: number } {

@@ -112,8 +112,9 @@ export const FORMAT = "ferrule";
  * 108: v0.9.x5 step 9 (v0.9 E187), a switch disconnector's *Style* *Block*; a pan's incomer's place for one, its size (`incomerW`, `incomerH`).
  * 109: v0.9.x5 step 11 (v0.9 E203, E190), how far the panel's backplates stand off its back (`standoff`), and whether it has a mounting frame (`frame`).
  * 110: v0.9.x5 step 15 (v0.9 E194), a socket outlet's device's *Gangs* and *RCD* (`gangs`, `rcd`).
+ * 111: v0.9.x5 step 16 (v0.9 E195), what a plant's device is drawn as in 3D (`model3d`).
  */
-export const FORMAT_VERSION = 110;
+export const FORMAT_VERSION = 111;
 
 export type ParamValue = string | number | boolean;
 

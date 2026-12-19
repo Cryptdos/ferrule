@@ -3,17 +3,17 @@
  * enclosure's mm (x across from its left, y down from its top, z out from the back, the door's face at its depth).
  * Nothing is stored and nothing is edited: it's read from the surfaces as they are.
  */
-import { DOOR_FRAME, boxOf, buttonColourOf, depthOf, deviceById, doorCutout, doorDeviceLayout, doorDevicePart, doorLegendText, doorMapping, doorPanes, earthBarHoles, gaItemDevice, gaItemName, handleAngles, handlePoints, isDoorMeter, isLitButton, isWallView, itemStrip, lampColourOf, layoutRules, legendLines, legendMm, legendPad, legendSizes, legendSymbolRoom, leverOf, panelPlates, RAIL_SLOT, railSlots, runsUp, stripPartPieces, panelWall, plateCell, plateOff, plateRect, plateUnder, selectorAngle, selectorAngles, selectorPlate, selectorWords, throughPlate, wallBox } from "./ga";
+import { DOOR_FRAME, boxOf, buttonColourOf, depthOf, deviceById, doorCutout, doorDeviceLayout, doorDevicePart, doorLegendText, doorMapping, doorPanes, earthBarHoles, gaItemDevice, gaItemName, handleAngles, handlePoints, isDoorMeter, isLitButton, isWallView, itemStrip, lampColourOf, layoutRules, legendLines, legendMm, legendPad, legendSizes, legendSymbolRoom, leverOf, panelPlates, RAIL_SLOT, railSlots, runsUp, stripPartPieces, panelWall, plateCell, plateOff, plateRect, plateUnder, selectorAngle, selectorAngles, selectorPlate, selectorWords, throughPage, throughPlate, wallBox } from "./ga";
 import { resolveFields } from "./fields";
 import { lockKey, lockModel, lockSaid } from "./doorlock";
 import { buttonModel, camModel, doorFrameModel, doorFurniture, doorMeterModel, edgingModel, estopModel, frameModel, glandModel, grommetModel, handleModel, lampModel, plateModel, screenModel, selectorModel, shaftModel, type Contact, type DoorFit } from "./models3d";
 import type { Element, GaItem, Page, PanelWall, Project } from "./model";
-import { batteryModel, blockModel, blockSwitchModel, breakerModel, contactorModel, driveModel, earthBarModel, fuseModel, meterModel, moduleModel, netSwitchModel, panModel, PAN_COLOURS, railModel, relayModel, rotaryModel, socketModel, stripModel, supplyModel, switchModel, timerModel, transformerModel, trunkingModel, USUAL_DEPTH, type Size } from "./partmodels";
+import { batteryModel, blockModel, blockSwitchModel, breakerModel, contactorModel, doorSwitchModel, driveModel, earthBarModel, filterModel, fuseModel, heaterModel, lightModel, meterModel, moduleModel, netSwitchModel, panModel, PAN_COLOURS, railModel, relayModel, rotaryModel, socketModel, stripModel, supplyModel, switchModel, thermostatDial, timerModel, transformerModel, trunkingModel, USUAL_DEPTH, type Size, type Toward } from "./partmodels";
 import { panOf, panParts, panSeats } from "./pan";
 import { fitPlateText, legendPlateBox, plateColours, plateLineSizes, plateLinesLayout, plateRoom, plateTextBox, symbolPaths } from "./plates";
 import { box as solid, round, text, type Solid } from "./solids";
 import { holdsTag } from "./strips";
-import { terminalNames } from "./symbols";
+import { contactKind, contactOperator, terminalNames } from "./symbols";
 import { displayTag } from "./tags";
 import { isPortKey } from "./terminals";
 import { textWidth } from "./textwidth";
@@ -142,7 +142,7 @@ function kindOf(it: GaItem): BlockKind | null {
 }
 
 /** What a part fitted inside is, for its model (v0.9 E154): a drafting part by its symbol and what its device is, a plant by its module, its mark, its class and what its device gives. Null, it's a box. */
-type Fitted = "breaker" | "rcd" | "switch" | "rotary" | "blockSwitch" | "relay" | "timer" | "thermostat" | "contactor" | "fuse" | "strip" | "block" | "meter" | "socket" | "psu" | "net" | "module" | "transformer" | "drive" | "battery";
+type Fitted = "breaker" | "rcd" | "switch" | "rotary" | "blockSwitch" | "relay" | "timer" | "thermostat" | "contactor" | "fuse" | "strip" | "block" | "meter" | "socket" | "psu" | "net" | "module" | "transformer" | "drive" | "battery" | "heater" | "fan" | "filter" | "light" | "doorSwitch";
 function fittedKind(project: Project, page: Page, it: GaItem, els: ReadonlyMap<string, Element>): Fitted | null {
   if (it.kind !== "device" || it.part) return null;
   if (itemStrip(project, it)) return "strip";
@@ -157,7 +157,8 @@ function fittedKind(project: Project, page: Page, it: GaItem, els: ReadonlyMap<s
       case "coil":
         return dev?.kind === "timer" || el.params.type === "timer" ? "timer" : dev?.kind === "contactor" || el.params.type === "contactor" ? "contactor" : "relay";
       case "contact":
-        return "thermostat";
+        // Worked by position, a door's switch (v0.9 E209); by anything else, a module with a dial.
+        return contactOperator(el) === "position" ? "doorSwitch" : "thermostat";
       case "fuse":
         return "fuse";
       case "busbar":
@@ -172,6 +173,8 @@ function fittedKind(project: Project, page: Page, it: GaItem, els: ReadonlyMap<s
   const plant = it.module ? project.plant.find((p) => p.id === it.module) : undefined;
   if (!plant) return null;
   if (plant.module) return "module";
+  // What its device says it is (v0.9 E195): picked, as its marks have none for these.
+  if (dev?.model3d) return dev.model3d;
   if (dev?.kind === "netEquipment") return "net";
   if (plant.mark === "meter" || plant.mark === "usage-meter") return "meter";
   if (plant.mark === "battery" || plant.prefix === "C") return "battery";
@@ -183,7 +186,7 @@ function fittedKind(project: Project, page: Page, it: GaItem, els: ReadonlyMap<s
 }
 
 /** The model of a part fitted inside (v0.9 E154), at its own size. */
-function fittedModel(project: Project, page: Page, it: GaItem, kind: Fitted, s: Size, els: ReadonlyMap<string, Element>): Solid[] {
+function fittedModel(project: Project, page: Page, it: GaItem, kind: Fitted, s: Size, els: ReadonlyMap<string, Element>, door: Toward): Solid[] {
   const dev = gaItemDevice(project, it);
   const el = it.refs?.length ? els.get(it.refs[0]!) : undefined;
   const plant = it.module ? project.plant.find((p) => p.id === it.module) : undefined;
@@ -204,7 +207,21 @@ function fittedModel(project: Project, page: Page, it: GaItem, kind: Fitted, s: 
     case "timer":
       return timerModel(s);
     case "thermostat":
-      return timerModel(s, 1);
+      // Red or blue by its contact as it's drawn, where it's worked by temperature (v0.9 E195).
+      return timerModel(s, 1, thermostatDial(el && contactOperator(el) === "temperature" ? contactKind(el) : undefined));
+    case "doorSwitch":
+      return doorSwitchModel(s, door);
+    case "heater":
+      return heaterModel(s);
+    case "light":
+      return lightModel(s);
+    case "fan":
+    case "filter": {
+      const c = doorCutout(project, it);
+      const cut = c ? ("d" in c ? { w: c.d, h: c.d } : c) : { w: s.w * 0.9, h: s.h * 0.9 };
+      const through = throughPage(project, page, it);
+      return filterModel(s, kind === "fan", cut, through ? { in: (k) => k, out: (k) => -SHEET - k, proud: proudOf(project, it) } : null);
+    }
     case "contactor":
       return contactorModel(s);
     case "fuse":
@@ -384,6 +401,8 @@ function doorModel(project: Project, front: Page, it: GaItem, fit: DoorFit): Sol
   }
   const c = doorCutout(project, it);
   const cut = c ? ("d" in c ? { w: c.d, h: c.d } : c) : { w: it.w * 0.92, h: it.h * 0.92 };
+  // A filter fan, or an exhaust filter (v0.9 E195): its frame in front, the rest behind.
+  if (dev?.model3d === "fan" || dev?.model3d === "filter") return filterModel({ w: it.w, h: it.h, d: fit.d }, dev.model3d === "fan", cut, { in: (k) => -fit.gap - k, out: (k) => k, proud: fit.proud });
   if (isDoorMeter(project, front, it)) return doorMeterModel(fit, cut);
   // Anything else a plant is drawn as on a door with no mark of its own is taken as an operator's screen (HMI).
   const plant = it.module ? project.plant.find((p) => p.id === it.module) : undefined;
@@ -425,7 +444,7 @@ export function panel3d(project: Project, at?: Page): Panel3d | null {
     const frame = frameOn(at, n, down);
     const s: Size = turned ? { w: it.h, h: it.w, d } : { w: it.w, h: it.h, d };
     let model: Solid[] | undefined;
-    if (as) model = fittedModel(project, page, it, as, s, els);
+    if (as) model = fittedModel(project, page, it, as, s, els, frame.u[2] ? (frame.u[2] > 0 ? "right" : "left") : frame.v[2] ? (frame.v[2] > 0 ? "down" : "up") : "out");
     else if (it.kind === "rail") model = railModel(s.w, s.h, railSlots(it).slots, RAIL_SLOT.width);
     else if (it.kind === "trunking") model = trunkingModel(s);
     else if (it.kind === "earthbar") {

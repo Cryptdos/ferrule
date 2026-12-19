@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { CONNECTIONS, MOUNTINGS, MOUNTING_NAMES, hasFront, noShaft } from "../../core/devices";
+  import { CONNECTIONS, MODELS_3D, MOUNTINGS, MOUNTING_NAMES, hasFront, noShaft } from "../../core/devices";
   import { TERMINAL_KINDS, TERMINAL_KIND_SHORT, levelKinds, levelName, levelsOf } from "../../core/strips";
   import type { Snippet } from "svelte";
   import { deviceChips, goesThrough, kindDrives, kindSection, type Drive } from "../../core/drives";
@@ -90,7 +90,7 @@
     }
   }
 
-  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "pan" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "terminals" | "mounting" | "ownPlate" | "holdsMarker" | "gangs" | "rcd" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "handleW" | "proud" | "handleH" | "handleColours" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "diWets" | "diReads" | "doMaxA" | "outMaxA" | DrivenField>>;
+  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "pan" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "terminals" | "mounting" | "ownPlate" | "holdsMarker" | "gangs" | "rcd" | "model3d" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "handleW" | "proud" | "handleH" | "handleColours" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "diWets" | "diReads" | "doMaxA" | "outMaxA" | DrivenField>>;
   /** One change, where the device lives: the library's device in the library, the project's in the project. */
   function save(patch: Patch) {
     if (lib) {
@@ -487,6 +487,15 @@
             <!-- How far it stands in front of the door (v0.9 E127): the 3D view's; its depth under Size and print is behind it. -->
             <label class="row" title="How far it stands in front of the door's face, from its sheet: a 22 mm lamp 13 mm. The 3D view draws it so; its depth, under Size and print, is behind the door. Empty, a usual one for its kind">Stands proud
               <span class="wh"><input class="mm" type="number" min="0.5" step="0.5" value={dev.proud ?? ""} placeholder={String(usualProud(dev))} onchange={(e) => save({ proud: num(e.currentTarget.value) || undefined })} /> mm</span>
+            </label>
+          {/if}
+          {#if dev.kind === "plant"}
+            <!-- What it's drawn as in 3D (v0.9 E195): its marks don't say which of these it is. -->
+            <label class="row" title="What the 3D view draws it as, where nothing on the drawing says: not set, by its mark or what it gives, else a box its size. The drawings are the same">3D model
+              <select value={dev.model3d ?? ""} onchange={(e) => save({ model3d: (e.currentTarget.value || undefined) as DeviceEntry["model3d"] })}>
+                <option value="">Not set</option>
+                {#each MODELS_3D as [k, name] (k)}<option value={k}>{name}</option>{/each}
+              </select>
             </label>
           {/if}
           {#if dev.kind === "socket"}
