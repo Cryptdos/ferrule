@@ -285,7 +285,7 @@ export interface PackPage {
   /** Where on the panel the page is (v0.9 E172), and which edge of a side, the top, the bottom or a wall is at its front. */
   where?: PackWhere;
   front?: "left" | "right" | "top" | "bottom";
-  /** *What the marks mean* (v0.9 E173): the pack's first page of words. */
+  /** The *Legend* (v0.9 E173, E234): the pack's first page of words. */
   legend?: true;
 }
 
@@ -1009,7 +1009,7 @@ function lettersSaid(of: string[]): string {
 function pagesOf(project: Project): PackPage[] {
   const out: PackPage[] = [];
   // 0. What the marks and short forms mean (v0.9 E173), at the pack's front.
-  out.push({ title: "What the marks mean", of: "", area: null, items: [], rows: [], dims: [], legend: true });
+  out.push({ title: "Legend", of: "", area: null, items: [], rows: [], dims: [], legend: true });
   const pieces = new Map(cutPieces(project).map((p) => [p.id, p.no]));
   const steel = piecesOf(project);
   const marks = new Map(steel.map((pc) => [pc, marksOf(project, pc)]));

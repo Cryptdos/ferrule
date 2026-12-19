@@ -198,6 +198,7 @@ Nine sketches, eight of the build pack's pages and one of before and after, brou
 - **E252 (PR 4).** A step over several pages is taken as one job on one piece, however its pages are numbered: the door's label plates, eight pages on KS-01, are ticked once at the last. A line of the project's about trunking isn't printed where a surface has none, nor one about device labels where nothing fitted has a tag. Rail and trunking goes on over the page past 20 pieces, not 24, so there's room for its list.
 - **E236 (PR 4).** The box is the row's first column on every list, a strip's too, where it was last. A strip takes 26 lines a page, not 34; CP-02's X1 and KS-01's X0 go on to a page more. A mark over two lines (a cut-out's two corners) has one box.
 - **E239 (PR 4).** Where a panel has more than one door or plate, each keeps its short name on it (*C1*) and the piece's whole name goes under the picture. A step that cuts out is titled *Cut-outs in the door*, as *Cut out the door* read as cutting the door.
+- **E234 (PR 4).** The mark for a pan assembly's fixing said *where it was marked*; since E242 it's marked through its own hole, so it says that.
 
 ## 7. What follows
 

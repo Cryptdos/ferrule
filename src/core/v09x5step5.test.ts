@@ -145,7 +145,7 @@ describe("v0.9 E172: each page says where on the panel it is", () => {
 
 describe("v0.9 E173: what the marks and short forms mean", () => {
   test("one list at the pack's front: every mark drawn, every short form this panel's pack uses", () => {
-    expect(pack[0]!.title).toBe("What the marks mean");
+    expect(pack[0]!.title).toBe("Legend");
     expect(pack[0]!.step).toBeUndefined();
     const words = packLegend(ks);
     expect(words.marks).toEqual(Object.keys(PACK_MARKS) as never);

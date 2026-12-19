@@ -285,7 +285,7 @@
 <!-- The key of a page (v0.9 E173): the marks and short forms on it, its foot at the content's. -->
 {#snippet keyAt(key: { marks: PackGlyph[]; forms: ShortForm[] }, x: number, foot: number)}
   {@const top = foot - (keyLen(key) - 1) * LINE}
-  {#if keyLen(key)}<text class="cell b" {x} y={top - 1.7 * LINE}>Key</text>{/if}
+  {#if keyLen(key)}<text class="cell b" {x} y={top - 1.7 * LINE}>Legend</text>{/if}
   {#each key.marks as g, i (g)}
     {@render glyph(g, x + 3, top + i * LINE - 0.9)}
     <text class="cell" x={x + 12} y={top + i * LINE}>{PACK_MARKS[g][0]}</text>
@@ -366,7 +366,7 @@
 <!-- A page's key down the side of a wide page: each mark over its words. -->
 {#snippet legendAt(key: { marks: PackGlyph[]; forms: ShortForm[] }, x: number, y: number)}
   {@const rows = [...key.marks.map((g) => ({ g, short: "", words: wrapWords(PACK_MARKS[g][0], WIDE.sideW) })), ...key.forms.map((f) => ({ g: undefined, short: f.short, words: wrapWords(f.says, WIDE.sideW) }))]}
-  {#if rows.length}<text class="cell b" {x} {y}>Key</text>{/if}
+  {#if rows.length}<text class="cell b" {x} {y}>Legend</text>{/if}
   {#each rows as r, i (i)}
     {@const at = y + 5 + rows.slice(0, i).reduce((n, q) => n + 4.6 + q.words.length * 2.9, 0)}
     {#if r.g}{@render glyph(r.g, x + 3, at - 0.6)}{:else}<text class="cell b" {x} y={at}>{r.short}</text>{/if}
@@ -461,16 +461,17 @@
         {/if}
       {/each}
     {:else if pg.legend}
-      <!-- What the marks and the short forms mean (v0.9 E173), at the pack's front. -->
+      <!-- The legend: the marks and the abbreviations (v0.9 E173, E234), at the pack's front. -->
       {@const words = packLegend(project)}
-      {@const step = 8.2}
+      <!-- Every one of them above the page's foot, however many there come to be. -->
+      {@const step = Math.min(8.2, (198 - PLATES_TOP - 10) / (Math.max(words.marks.length, words.forms.length) - 1))}
       <text class="ttitle" x="10" y={PLATES_TOP + LINE * 0.6}>Marks</text>
       {#each words.marks as g, i (g)}
         {@const y = PLATES_TOP + 10 + i * step}
         {@render glyph(g, 15, y - 0.9)}
         {#each cellLines(PACK_MARKS[g][1], 112) as ln, n (n)}<text class="cell" x="24" y={y + n * LINE}>{ln}</text>{/each}
       {/each}
-      <text class="ttitle" x="152" y={PLATES_TOP + LINE * 0.6}>Short forms</text>
+      <text class="ttitle" x="152" y={PLATES_TOP + LINE * 0.6}>Abbreviations</text>
       {#each words.forms as s, i (s.short)}
         {@const y = PLATES_TOP + 10 + i * step}
         <text class="cell b" x="152" {y}>{s.short}</text>

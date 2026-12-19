@@ -13,7 +13,7 @@ describe("E383: a build pack", () => {
   const pack = buildPack(ks);
 
   test("its pages in the routine's order (v0.9 E10, turning round E383's): inventory, mark out, drill, cut out, then fitting", () => {
-    expect(pack.slice(0, 2).map((p) => p.title)).toEqual(["What the marks mean", "Build inventory"]);
+    expect(pack.slice(0, 2).map((p) => p.title)).toEqual(["Legend", "Build inventory"]);
     const ops = pack.slice(1).map((p) => p.title.replace(" (continued)", ""));
     const rank = (t: string) =>
       t === "Build inventory" ? 0 : t === "Mark out" ? 2 : t.startsWith("Drill") ? 3 : t === "Cut out" ? 3.5 : t === "Rail and trunking" ? 4 : t === "Screwed down" ? 5 : / (label plates|what's fitted)$/.test(t) ? 6 : t.startsWith("On rail") || t.startsWith("On PAN") ? 7 : t.startsWith("On TRAY") ? 8 : t === "Put together" ? 9 : t === "Finish and sign off" ? 10 : -1;

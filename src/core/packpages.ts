@@ -367,7 +367,7 @@ export const PACK_MARKS = {
   rail: ["DIN rail", "DIN rail"],
   next: ["fitted next", "fitted in a step still to come: its room is left"],
   up: ["the part's top", "the part's top, as it's fitted"],
-  fixing: ["a fixing, where it was marked", "a rail's, trunking's or a pan assembly's fixing, where it was marked"],
+  fixing: ["a fixing, through its own hole", "a pan assembly's fixing, through its own hole"],
   phole: ["a plate's fixing hole", "a label plate's fixing hole"],
   stuck: ["stuck on: no holes", "a label plate stuck on: no holes"],
   where: ["", "Where you are: the panel from the front, this page's piece filled in"],
