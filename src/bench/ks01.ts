@@ -2589,6 +2589,12 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const tray = addGaDevice(p, panelPlates(p)[1]!.id, { name: "Tray", tag: "TRAY", x: 30, y: 770, w: 200, h: 20, depth: 120 });
   const standing = addGaItem(p, panelPlates(p)[1]!.id, { kind: "device", x: 90, y: 600, w: 45, h: 90, refs: [], module: plant.ups2!.id });
   updateGaItem(p, panelPlates(p)[1]!.id, standing.id, { stands: tray.id });
+  // v0.9 E260: a clamp put in the plate's very corner, which is cut off: Check says there's no steel under it.
+  addGaDevice(p, panelPlates(p)[1]!.id, { name: "Cable clamp", tag: "CL1", x: 306, y: 956, w: 40, h: 30, depth: 30 });
+  addElement(p, plateSheet.id, "text", [40, 66], { params: { width: 32 }, label: [
+    "WHAT TO CHECK",
+    "A backplate's corners are cut off (v0.9 E260), here, in the build pack and in 3D. CL1 is put in one: Check says it's over a corner that's cut off. Move it up 10 mm and left 10 and it goes.",
+  ].join("\n") });
   // v0.9 E226: a bracket on the left side, a generic part with no cut-out: screwed down, and not asked for one.
   addGaDevice(p, leftSide.id, { name: "Cable bracket", tag: "BR1", x: 180, y: 360, w: 60, h: 30, depth: 40 });
   // v0.9 E153: sheets 36 and 37's board on backplate C1, a detail of it on sheet 38: each part dropped by its way goes onto it.

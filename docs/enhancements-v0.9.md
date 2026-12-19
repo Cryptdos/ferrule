@@ -1511,11 +1511,36 @@
   - **The motor's cable is its own,** *Low voltage, to M2-70*: it runs from the drive to the motor and never comes to the panel. With the motor made plant (E216) it's listed apart already, but still as *Extra-low voltage*.
   - *To look at once built:* the review's *Cables*: VSD-01 with a low voltage cable of four, a motor cable of three, and a controls cable of four. CP-01's and CP-02's drives.
 
-- ~~**E258. A backplate's corners are rounded.**~~ *Not wanted: struck through, ruled 19 Dec 2026, during the build: it's gland plates that are typically rounded, not backplates, and there's no change to a backplate. It was built in PR 3 and taken out before that merged; a backplate's corners are square, as they were.* *Tweak. `GaLayer.svelte`, `PackPrint.svelte`, `panel3d.ts`, LA-85, LA-88. Sketches: E242's.* *Your remark, 19 Dec 2026:* they typically are; they're never really square. *Found:* they're drawn square everywhere. The makers' sheets looked at give a plate's size and nothing on its corners.
+- ~~**E258. A backplate's corners are rounded.**~~ *Not wanted: struck through, ruled 19 Dec 2026, during the build: it's gland plates that are typically rounded, not backplates, and there's no change to a backplate. It was built in PR 3 and taken out before that merged; a backplate's corners were square again. Ruled again that evening: they're cut off, as E260 has it.* *Tweak. `GaLayer.svelte`, `PackPrint.svelte`, `panel3d.ts`, LA-85, LA-88. Sketches: E242's.* *Your remark, 19 Dec 2026:* they typically are; they're never really square. *Found:* they're drawn square everywhere. The makers' sheets looked at give a plate's size and nothing on its corners.
   - **Drawn rounded** on the layout, on a sheet, in the pack and in 3D. **As drafted:** 15 mm, the same on every plate and with nothing to set, as nothing's measured to it.
   - **The pack says where the datum is:** *Measured from its top and left edges, not from its rounded corner*. The figures are as they were, from where the two edges would meet; a tape hooked at the corner itself would read short.
   - The plate's size, what's laid out on it and Check are as now.
   - *To look at once built:* the review's and CP-01's backplate, on the sheet, marked out and in 3D.
+
+- [ ] **E259. A gland plate in the 3D view, for show.** *Feature. `panel3d.ts`, `models3d.ts`, LA-88. Logged during the build, 19 Dec 2026; built in its last PR.* *Your remarks, 19 Dec 2026:* gland plates in 3D only: they help ground the panel and make it look more realistic, which is what the 3D view is for, as something to show a client. Wider panels would have two, and another as they grow, every 600 mm say.
+  - **In 3D and nowhere else,** like the door's frame (E190): nothing to set, and nothing on a layout, in the pack, the bill or Check. E255 stays struck through but for this.
+  - **A plate on the bottom,** outside, with rounded corners and screws round its edge; on the top in its place where the glands are on the top and none on the bottom. Set in from the enclosure's sides and towards its back, as the sheets looked at have it. The glands go through it where they're laid out.
+  - **How many: as drafted,** one up to 600 wide and another for each 600 after it (two to 1200, three to 1800), side by side and alike. A maker's 600 has one and its 800 has two, which is where 600 comes from.
+  - *To look at once built:* CP-01, KS-01 (its three glands) and a panel 600 wide, from below and from the front.
+
+- [ ] **E260. A backplate's corners are cut off.** *Tweak, in place of E258. `plateshape.ts`, `GaLayer.svelte`, `PackPrint.svelte`, `scene3d.ts`, `checks.ts`, LA-85, LA-88. Logged during the build, 19 Dec 2026.* *Your words, 19 Dec 2026:* cut the corners off the backplate like the reference: it works in favour of not placing anything too close to the top or bottom edges. *Found:* the plates looked at, 600 × 800 and 800 × 1200, have the same cut, about 17 mm along and 24 down, whatever the plate's size.
+  - **Drawn cut off** on the layout, on a sheet, in the pack and in 3D. **As drafted:** 18 mm along and 24 down, the same on every plate and with nothing to set.
+  - **The pack's figures are as they were,** from the plate's edges where they'd meet, and it says so: *Measured from its top and left edges, not from its cut corner*.
+  - **As drafted, Check warns of anything laid out over a cut corner,** as there's no steel under it. Trunking 20 mm in from both edges clears it.
+  - *To look at once built:* CP-01's backplate on its sheet, marked out and in 3D; trunking put in the very corner.
+
+- [ ] **E261. The panel's earth bonds in the 3D view.** *Feature. `panel3d.ts`, `models3d.ts`, `states3d.ts`, LA-88. Logged during the build, 19 Dec 2026; built in its last PR.* *Your question, 19 Dec 2026:* is it difficult to draw the earth bondings on the 3D? It isn't, and they go in this build, for the same reason as E259.
+  - **For show, always there and with nothing to set:** a green and yellow lead with a lug and a stud at each end. **As drafted,** one from each door's hinge side, low down, to the enclosure beside it, slack enough that the door opens; one from the backplate to the enclosure; and one to each gland plate (E259).
+  - **What's bonded to what is the pack's** (E254): these are the same bonds, seen. No size, crimp or stud is said anywhere, and nothing is added to the bill.
+  - The door's lead follows the door, shut, open and between.
+  - *To look at once built:* CP-01 and KS-01 with the door shut, half open and open; a panel of two doors.
+
+- [ ] **E262. A door's lock goes by its height.** *Tweak. `doorFurniture()`, `rodLock()` (`models3d.ts`), LA-88. Logged during the build, 19 Dec 2026; built in its last PR.* *Your remark, 19 Dec 2026:* enclosures have a slightly different locking mechanism on different sizes. *Found:* every door in 3D has one lock, halfway down, working rods, whatever its height. The sheet looked at has three.
+  - **Under 600 high:** one lock halfway down, its tongue behind the frame, with no rods.
+  - **From 600 and under 1000:** two of them, each 150 mm in from the top and the foot, with no rods.
+  - **1000 and over:** one halfway down, working rods to the top and the foot, as now.
+  - Each turned by the same insert as now, outside. In 3D and nowhere else; nothing to set.
+  - *To look at once built:* doors 500, 800 and 1200 high, shut from the front and open from behind.
 
 ## Looked at and left as they are
 
@@ -1533,7 +1558,7 @@
 - ***Lit push button*'s list** (18 Dec 2026): offering only buttons that can be lit is right, and stays (E201 says why one's missing).
 - **Mounting on the outside of the panel** (ruled 19 Dec 2026): not supported (E218, struck through). Industrial panels would use it more than building services ones; to take up as a tick on the part, with no new faces, if it's asked for often.
 - **A front page made by Ferrule** (ruled 19 Dec 2026): not wanted, as templates do it. A cover is drawn once with the project's details as fields, saved with *Save this sheet* and *To library*, and stamped in each project, where its details fill in (tried in 0.9.110 with CP-01's cover in the review's project). It's best put in first: it takes a sheet number, so one added in front of a finished set renumbers it at the next *Renumber*.
-- **Gland plates** (ruled 19 Dec 2026, striking E255): not modelled, set up, marked out or counted. What's drilled in them is the site's, as v0.9 E10 has it. They're bonded, by one line in E254's step.
+- **Gland plates** (ruled 19 Dec 2026, striking E255): not set up, marked out or counted, and modelled only for show in 3D (E259, ruled the same evening). What's drilled in them is the site's, as v0.9 E10 has it. They're bonded, by one line in E254's step.
 - **What the build pack leaves to the builder** (looked at again 19 Dec 2026, against a UK occupational standard, a government and a BMS contractor's panel specification, and trade guides): how it's masked, punched and drilled. Screws *drilled and tapped*, which the government specification prefers, or self-drilling: Ferrule says self-drilling (v0.9 E166), and how is the builder's (E242). Deburring, swarf and treating bare metal were left out with them (ruled 15 Dec 2026) and are in now, by E252 and E256: that it's done, and not how. Tightening terminals to a torque is wiring's, and Verify's.
 - **Wires routed again as a project opens** (19 Dec 2026, on 0.9.110): left for now. It isn't the wait you saw, which is an example being made (E210); it was found looking for that. Before a project shows, every sheet with a wire whose saved route doesn't meet its ends is routed again, all at once (`Editor`'s constructor, `routesStale()` in `wires.ts`). A wire of no length, between two terminals that touch, is saved as one point and never counts as meeting them, so its sheet is routed again at every opening (KS-01's sheet 1). Measured here on CP-02's sheets six times over, 211 in all: the page is held 0.3 s, and 2.8 s with one such wire on each busy sheet. To take up if opening a large project is ever slow: count such a wire as routed, and route the sheet that shows first and the rest after.
 

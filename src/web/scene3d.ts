@@ -3,6 +3,7 @@
  * loaded only when the view opens. The renderer, the camera and its controls last as long as the view does; the panel in
  * it is drawn again as the layout changes, so where it's looked from stays (v0.9 E87).
  */
+import { platePoints } from "../core/plateshape";
 import type * as T3 from "three";
 import type { OrbitControls as Orbit } from "three/examples/jsm/controls/OrbitControls.js";
 import type { Asset, Project } from "../core/model";
@@ -647,7 +648,8 @@ export class PanelScene {
     const rim = Math.min(14, m.w * 0.04);
     if (m.door) wall([[[0, rim], [0, m.h], [m.d - T, m.d - 0.2]], [[m.w - rim, m.w], [0, m.h], [m.d - T, m.d - 0.2]], [[rim, m.w - rim], [0, rim], [m.d - T, m.d - 0.2]], [[rim, m.w - rim], [m.h - rim, m.h], [m.d - T, m.d - 0.2]]], root, !m.depthSet);
     const still = gather();
-    for (const [i, pr] of m.plates.entries()) sheet(still, [[pr.x, pr.x + pr.w], [pr.y, pr.y + pr.h], [m.off - T, m.off]], `plate:${i}`, "z", this.rgb("#e6e8ea"));
+    // Each backplate with its corners cut off (v0.9 E260).
+    for (const [i, pr] of m.plates.entries()) addSheet(THREE, still, platePoints(pr.x, pr.y, pr.w, pr.h), m.holes.filter((q) => q.on === `plate:${i}`).map(holeOutline), [m.off - T, m.off], "z", this.rgb("#e6e8ea"));
     const plates = this.mesh(still, this.material("metal"), 0.5);
     plates.receiveShadow = true;
     (plates.material as T3.MeshStandardMaterial).metalness = 0.25;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { plateCut, platePath } from "../../core/plateshape";
   import ElementView from "./ElementView.svelte";
   import { moduleTypeName } from "../../core/modules";
   import type { Element, GaItem, Page, Project } from "../../core/model";
@@ -326,7 +327,8 @@
   <rect class="encl" class:ref={!!plate} x={GA_ORIGIN[0]} y={GA_ORIGIN[1]} width={W} height={H} />
   {#if plate}
     <!-- Its size is in the title: nothing's written on it, where parts go. -->
-    <rect class="encl" x={X(0)} y={Y(0)} width={u(plate.w)} height={u(plate.h)} />
+    <!-- Its corners cut off (v0.9 E260), as one's made. -->
+    <path class="encl" d={platePath(X(0), Y(0), u(plate.w), u(plate.h), plateCut(plate.w, plate.h), undefined, u(1))} />
   {/if}
   <text class="title" x={GA_ORIGIN[0]} y={GA_ORIGIN[1] - 5.5}>{title}</text>
   <line class="dim" x1={GA_ORIGIN[0]} y1={GA_ORIGIN[1] - 2} x2={GA_ORIGIN[0] + W} y2={GA_ORIGIN[1] - 2} />

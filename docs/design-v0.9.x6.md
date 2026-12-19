@@ -1,13 +1,13 @@
-# v0.9's seventh build: the fresh-eyes review's faults, and parts sorted from plant (44 entries, six PRs, one build)
+# v0.9's seventh build: the fresh-eyes review's faults, and parts sorted from plant (48 entries, six PRs, one build)
 
-*Written 19 Dec 2026, from `main` at 0.9.110 (v0.9's sixth build). The list is `docs/enhancements-v0.9.md` (`enhancements.md` in `C:\Temp\eCAD\v0.9.0 Notes\`), entries **E210 to E258** but E218, E237, E240, E255 and (during the build) E258, which are struck through: logged and ruled 19 Dec 2026 in chat. E210 to E212 are from the morning after the sixth build, E213 to E215 from the user's `qa_notes`, E216 to E231 from the fresh-eyes review, in which a small plant panel was drawn from scratch through the app, E232 and E233 from ruling on E227, E234 to E242 from the user's QA of 0.9.110's build pack, E243 to E250 from his look at the panel drawn in the review, E251 to E254 from checking the build pack against what's published, and E255 to E258 from his remarks on those. Where the list and this plan disagree, the list wins and this plan is corrected.*
+*Written 19 Dec 2026, from `main` at 0.9.110 (v0.9's sixth build). The list is `docs/enhancements-v0.9.md` (`enhancements.md` in `C:\Temp\eCAD\v0.9.0 Notes\`), entries **E210 to E262** but E218, E237, E240, E255 and (during the build) E258, which are struck through: logged and ruled 19 Dec 2026 in chat. E210 to E212 are from the morning after the sixth build, E213 to E215 from the user's `qa_notes`, E216 to E231 from the fresh-eyes review, in which a small plant panel was drawn from scratch through the app, E232 and E233 from ruling on E227, E234 to E242 from the user's QA of 0.9.110's build pack, E243 to E250 from his look at the panel drawn in the review, E251 to E254 from checking the build pack against what's published, and E255 to E258 from his remarks on those. Where the list and this plan disagree, the list wins and this plan is corrected.*
 
 **Started 19 Dec 2026, on the user's word.** Nothing was logged from E259 when it began.
 
 ## 1. What to read
 
 1. `CLAUDE.md` and `docs/rules.md`.
-2. The list, E210 to E258, in full, with the section's note, and the entries they name. **Ruled** is the user's word. **As drafted** is a proposal he has seen: build it as written. Pointers are as read at 0.9.110. The entries were swept for consistency three times on 19 Dec 2026, most by running 0.9.110's own code and the rest by reading it: lines marked **From the sweep** are what that changed, and are built as the rest are.
+2. The list, E210 to E262, in full, with the section's note, and the entries they name. **Ruled** is the user's word. **As drafted** is a proposal he has seen: build it as written. Pointers are as read at 0.9.110. The entries were swept for consistency three times on 19 Dec 2026, most by running 0.9.110's own code and the rest by reading it: lines marked **From the sweep** are what that changed, and are built as the rest are.
 3. `docs/functional-specification.md`: the statements each entry leads to.
 
 Nine sketches, eight of the build pack's pages and one of before and after, brought into `docs/mockups/` at step 0 from the folder's `mockups\`: `e235-build-inventory.png`, `e238-on-a-rail-page.png`, `e238-e241-whole-rail-page.png`, `e242-mark-out-page.png` (E236's and E239's too), `e242-rail-and-trunking-page.png`, `e242-large-panel-pages.png`, those two on a 1000 × 1800 panel, `e244-e248-before-and-after.png`, `e254-put-together-page.png` and `e256-finish-page.png`. Four more in the folder aren't brought in: `e236-e239-mark-out-page.png`, `e237-rail-and-trunking-page.png` and `e237-e240-large-panel-trunking.png`, superseded by E242's, and `e255-gland-plates.png`, whose entry is struck through. They show what goes where, not the look; where an entry and its sketch disagree, the entry wins. Each entry's *To look at once built* says what to look at.
@@ -61,9 +61,9 @@ Nine sketches, eight of the build pack's pages and one of before and after, brou
 | 1. The build set up, Bun and the checks | 0.9.111 | Step 0, E211, E212 | None |
 | 2. What's a part, what's plant, what has a device | 0.9.112 | E216, E257, E219, E217, E213, E214, E226, E224 | KS-01's motors and its shelf; every sheet with a socket on it, schematic or layout (CP-01, CP-02, BMS-01, KS-01); bills of materials and symbol legends on sheets |
 | 3. The panel | 0.9.113 | E222, E220, E243, E231, E245, E247 | KS-01's new cases (E220, E222); its views at their surface's own scale, if that scale was one worked out (E231); every layout sheet's tags, a fraction lower, and its strips' names (E245). A 3D picture on a sheet moves only when it's taken again (E247) |
-| 4. The build pack | 0.9.114 | E242, E251, E238, E241, E235, E253, E254, E256, E252, E236, E239, E234 | KS-01's cut list, its pieces numbered in fitting order (E242) |
+| 4. The build pack | 0.9.114 | E260, E242, E251, E238, E241, E235, E253, E254, E256, E252, E236, E239, E234 | KS-01's cut list, its pieces numbered in fitting order (E242); every layout sheet's backplate, its corners cut off (E260) |
 | 5. Plant, controllers and their wires | 0.9.115 | E221, E246, E250, E249, E227, E233, E232 | KS-01, sheet 5 (E232); plant with terminals top and bottom whose name hasn't been dragged, of CP-02's two, DB-01's one and KS-01's one (E246); wires crossing a channel's name with a rail under its module (E250); CP-02's UPS fault, its second wire drawn (E249) |
-| 6. Quicker drafting, and the app | 0.9.116 | E223, E230, E228, E229, E225, E248, E244, E215, E210 | Any rating a wire runs through (E244) |
+| 6. Quicker drafting, and the app | 0.9.116 | E223, E230, E228, E229, E225, E248, E244, E215, E210, E259, E261, E262 | Any rating a wire runs through (E244) |
 | — | **Build v0.9.116** | | |
 
 ## 4. The work
@@ -187,6 +187,8 @@ Nine sketches, eight of the build pack's pages and one of before and after, brou
 - **E247 (PR 3).** With ports, a controller's terminals are all along its foot, as its ports have its top. A universal module's plugs are one colour, as it's one kind of module whatever its channels are set to.
 - **Found, not built (PR 3).** In *Export layouts…* a narrow view at a page's right can have its heading run on past the border, as room is kept for the view and not for its words: KS-01's wall, now the top is on that page. It isn't an entry: for you to log or leave.
 - **E258 taken out (PR 3).** Ruled during the build, 19 Dec 2026: it's gland plates that are typically rounded, not backplates. It was built and taken out again before the PR merged, so a backplate's corners are square everywhere, as they were, and its DATUM is said as every other piece's is.
+- **E259 to E262 added during the build,** ruled by the user on 19 Dec 2026 from makers' sheets and models he sent (none of them in the repo: the shapes are the common ones). E260 is built in PR 4, as the pack draws the plate; E259, E261 and E262 in PR 6, the last.
+- **E260 (PR 4).** CP-01's and BMS-01's upright trunking ran the plate's whole height, so over its corners: it's 25 mm in at each end now, 1100 long, and their sheets, cut lists and packs move for it. Check's warning is CK-44's, beside *is off the backplate*. A door isolator's body isn't moved onto a cut corner by its handle, as it isn't moved off the plate.
 
 ## 7. What follows
 

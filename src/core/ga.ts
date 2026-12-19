@@ -22,6 +22,7 @@ import { buttonOf, isSlave, lampIn, slavesOf } from "./xref";
 import { PAN_START, onPan, panName, panOf, panSeats, panSize, seatOf } from "./pan";
 import { isGeneric, seatStanding, standingOn } from "./stands";
 import { resolveFields } from "./fields";
+import { overCut } from "./plateshape";
 import { displayTag } from "./tags";
 import { CAP_HEIGHT, textWidth } from "./textwidth";
 import { STRIP_PART_W, TERMINAL_KINDS, TERMINAL_NAMES, stripExtent, stripPieces, terminalSuits, type StripPiece } from "./strips";
@@ -2576,7 +2577,7 @@ export function wontGo(project: Project, page: Page, r: Pick<GaItem, "x" | "y" |
   const e = 0.01;
   if (page.ga?.view === "backplate") {
     const p = plateRect(page.ga, project.panel);
-    if (r.x < -e || r.y < -e || r.x + r.w > p.w + e || r.y + r.h > p.h + e) return "off the plate";
+    if (r.x < -e || r.y < -e || r.x + r.w > p.w + e || r.y + r.h > p.h + e || overCut(p, r)) return "off the plate";
   } else if (isWallView(page.ga?.view)) {
     const s = gaSize(project, page);
     if (r.x < -e || r.y < -e || r.x + r.w > s.w + e || r.y + r.h > s.h + e) return isSideView(page.ga!.view) ? "off the side" : `off ${sheetName(page)}`;

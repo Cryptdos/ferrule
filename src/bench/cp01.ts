@@ -1249,8 +1249,8 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
   const backSheet = addLayoutSheet(p, "General arrangement: backplate", spare4.id);
   placeView(p, backSheet.id, back.id);
   // Laid out on the plate, 25 mm in from the enclosure: 950 × 1150.
-  addGaItem(p, back.id, { kind: "trunking", x: 0, y: 0, w: 40, h: 1150 });
-  addGaItem(p, back.id, { kind: "trunking", x: 910, y: 0, w: 40, h: 1150 });
+  addGaItem(p, back.id, { kind: "trunking", x: 0, y: 25, w: 40, h: 1100 });
+  addGaItem(p, back.id, { kind: "trunking", x: 910, y: 25, w: 40, h: 1100 });
   // Five rails, each with trunking under it: the controller on the first, the panel's parts from the
   // second down, the terminal strips from the last up.
   const railsY = [120, 330, 540, 750, 960];

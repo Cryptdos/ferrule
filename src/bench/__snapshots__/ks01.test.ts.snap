@@ -77,6 +77,7 @@ exports[`KS-01 sheet 6 and the whole project: Check its findings, as the benchma
   "warning: Door: LP26's words are too big for its plate: 38.1 mm wide, the plate has 24 (it fits at 3 mm, or on a plate 56 mm wide)",
   "warning: Door: inside: LP23, inside the door, is over P#'s cut-out",
   "warning: Backplate C2: K# sits on trunking",
+  "warning: Backplate C2: CL1 is over a corner of the backplate that's cut off",
   "info: Sheet 5: A#A's view shows no channels: set its Channels, or delete it",
   "info: Sheet 30: a power rail is on no supply, so its wires are numbered by position, not by a supply",
   "info: Sheet 30: a power rail is on no supply, so its wires are numbered by position, not by a supply",
