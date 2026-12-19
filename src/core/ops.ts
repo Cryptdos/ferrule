@@ -15,7 +15,7 @@ import { drivenFields, hasFront, isModel3d, noShaft, styleOf, isConnection, isSe
 import { resolveFields } from "./fields";
 import { textWidth } from "./textwidth";
 import { displayTag } from "./tags";
-import { PAN_START, panById, panFitOf, panName, panOf, panSeat, panSize, pansOf, parsePan, seatOf, type PanSeat } from "./pan";
+import { PAN_START, panById, panFitOf, panName, panOf, seatFor, ownLineSeat, panSize, pansOf, parsePan, seatOf, type PanSeat } from "./pan";
 import { canStand, isGeneric, offStand, seatStanding, standUnder, standsFor } from "./stands";
 import { AREA_UNITS, textUnits, type Rotation, type Vec, clampToArea, rotate, snapVec } from "./geometry";
 import { refreshConductors, supplyOf } from "./conductors";
@@ -3514,11 +3514,16 @@ export function setShowPanWays(project: Project, on: boolean): void {
 function panPlace(project: Project, page: Page, item: Omit<GaItem, "id">, level: { x: number; y: number; w: number; h: number }, ignore?: string): PanSeat | null {
   if (item.kind !== "device" || item.part || !item.refs?.length || !page.gaItems?.some((x) => x.kind === "assembly")) return null;
   const els = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
-  const seat = panSeat(project, page, level, panFitOf(item.refs.map((r) => els.get(r))));
-  if (!seat) return null;
-  if (seat.pole && seat.rows! > panOf(project, seat.asm).poles) throw new OpError(`That's too wide for one way of ${panName(seat.asm)}`);
+  const on = item.refs.map((r) => els.get(r));
+  const by = seatFor(project, page, on, level);
+  if (!by) return null;
+  if (by.pole && by.rows! > panOf(project, by.asm).poles) throw new OpError(`That's too wide for one way of ${panName(by.asm)}`);
   const e = 0.5;
-  const there = page.gaItems.find((o) => o.kind === "device" && o.id !== ignore && o.x < seat.at.x + seat.at.w - e && seat.at.x < o.x + o.w - e && o.y < seat.at.y + seat.at.h - e && seat.at.y < o.y + o.h - e);
+  const at = (b: { x: number; y: number; w: number; h: number }) => page.gaItems!.find((o) => o.kind === "device" && o.id !== ignore && o.x < b.x + b.w - e && b.x < o.x + o.w - e && o.y < b.y + b.h - e && b.y < o.y + o.h - e);
+  // A wired breaker goes to the nearest free pole of its own line (v0.9 E220).
+  const seat = by.pole && on[0] ? ownLineSeat(project, page, on[0], by, level, (b) => !!at(b)) : by;
+  if (!seat) throw new OpError(`${panName(by.asm)} has no free pole on ${gaItemName(project, { ...item, id: "" } as GaItem) || "that breaker"}'s line`);
+  const there = at(seat.at);
   if (there) throw new OpError(`${panName(seat.asm)}'s ${seat.slot ? "incomer's place" : `way ${seat.pole!.way}`} has ${gaItemName(project, there)} there`);
   return seat;
 }

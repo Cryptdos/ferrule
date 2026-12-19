@@ -9,7 +9,7 @@ import { distributionChecks, supplyChecks, supplyJoins, switchedLineChecks } fro
 import { drivenText, earthBarDiffers, partDiffers } from "./drives";
 import { levelKinds, levelName, stripFindings, stripNames, stripPieces, terminalSuits } from "./strips";
 import { jumperFault, jumperMisfit, jumperName, jumperTags, terminalConductors } from "./jumpers";
-import { panName, panOf, panSeats, panWays, pansOf } from "./pan";
+import { drawnLines, panName, panOf, panSeats, panWays, pansOf, wayName } from "./pan";
 import { gaWords, layoutRules, nearTrunking, inClearance, leverFouls, handleFouls, nearDoorEdge, onDoorFrame, DOOR_FRAME, depthClashes, throughPage, placedAs, overRail, surfaceIn, SUITS, bareTerminalSize, deviceById, gaItemDevice, railUnder, uprightRailUnder, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, hasDoorHandle, paneName, panesUnder, isWallView, gaSize, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
 import { PLATE_HOLE_MM, fitPlateText, plateFitNote, plateFixing, plateHoles, plateLineSizes, plateRoom, plateTextBox, symbolBox } from "./plates";
 import { textWidth } from "./textwidth";
@@ -1101,7 +1101,7 @@ export function deviceDiffersChecks(project: Project): Finding[] {
  * device picked for it with fewer ways is too small.
  */
 export function blockWaysChecks(project: Project): Finding[] {
-  const out: Finding[] = panChecks(project);
+  const out: Finding[] = [...panChecks(project), ...panLineChecks(project)];
   for (const page of project.pages) {
     if (page.ga) continue;
     for (const el of page.elements) {
@@ -1117,6 +1117,42 @@ export function blockWaysChecks(project: Project): Finding[] {
           ids: [el.id],
         });
     }
+  }
+  return out;
+}
+
+const LINE_NAMES = ["L1", "L2", "L3"];
+/**
+ * A breaker on a line of a pan's way it isn't drawn on (v0.9 E220): the busbar would feed it from another line than its
+ * sheet shows. Each pole's line as it's drawn against the poles of the way it covers; a pole drawn on the neutral is
+ * said too, where the breaker is as wide as its poles and so puts it on a line. One not wired yet is passed over, and a
+ * board of single pole ways has no lines marked to compare.
+ */
+export function panLineChecks(project: Project): Finding[] {
+  const out: Finding[] = [];
+  const and = (xs: string[]) => (xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+  for (const { it, page, seat, els } of panSeats(project)) {
+    const el = els[0];
+    const s = panOf(project, seat.asm);
+    if (!seat.pole || !el || el.symbol !== "isolator" || s.poles !== 3) continue;
+    const rows = seat.rows ?? 1;
+    const covered = Array.from({ length: Math.min(rows, s.poles) }, (_, i) => seat.pole!.line + i);
+    const d = drawnLines(project, el);
+    const left = [...covered];
+    const off = d.lines.filter((l) => {
+      const i = left.indexOf(l);
+      if (i >= 0) left.splice(i, 1);
+      return i < 0;
+    });
+    const onNeutral = d.neutral > 0 && Math.round((rows * s.pitch) / 18) >= d.poles;
+    if (!off.length && !onNeutral) continue;
+    const drawn = [...d.lines].sort().map((l) => LINE_NAMES[l]!);
+    out.push({
+      level: "error",
+      message: `${sheetName(page)}: ${gaItemName(project, it) || "a breaker"} is drawn on ${and([...drawn, ...(onNeutral ? ["the neutral"] : [])])}, and on ${panName(seat.asm)} it's on ${and(covered.map((l) => wayName(s, seat.pole!.way, l, 1)))}`,
+      pageId: page.id,
+      ids: [it.id],
+    });
   }
   return out;
 }
