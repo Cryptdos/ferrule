@@ -15,7 +15,7 @@
   import { exportDetails } from "../../core/titleblock";
   import ExportHead from "./ExportHead.svelte";
   import { PLATES_BOTTOM, PLATES_PAGE, PLATES_TOP } from "../../core/platesheet";
-  import { listColumns, listRoom, markFrame, packLegend, pageKey, placeLetters, runNumbers, wideFrame, wrapWords, railDrawn, RAIL_PAGE, EDGE_STEP, EDGE_T, LETTER_T, PACK_LIST, PACK_MARKS, PACK_WHERE, RUN_NO_R, WIDE, type ListRow, type MarkFrame, type PackGlyph, type PackWhere, type ShortForm } from "../../core/packpages";
+  import { DONE, doneRows, footOf, listColumns, listRoom, markFrame, packLegend, pageKey, placeLetters, runNumbers, wideFrame, wrapWords, railDrawn, RAIL_PAGE, EDGE_STEP, EDGE_T, LETTER_T, PACK_LIST, PACK_MARKS, PACK_WHERE, RUN_NO_R, WIDE, type ListRow, type MarkFrame, type PackGlyph, type PackWhere, type ShortForm } from "../../core/packpages";
 
   /** `shots`: the finished panel, its door shut and open (v0.9 E160); none, and there's no front page. */
   let { project, shots = [] }: { project: Project; shots?: string[] } = $props();
@@ -51,7 +51,7 @@
   const rowTall = (pg: PackPage, r: PackRow) => Math.max(...cellsOf(pg, r).map((c) => c.length)) + (r.note ? 1 : 0);
   /** The drawing's room (v0.9 E22): to the right of the step's box, from the top down to the foot; a margin round it
    *  for dimensions that run out past the plate's edges. */
-  const ROOM = { x: BOX.x + BOX.w + 4, r: PLATES_PAGE.w - 10, b: PLATES_BOTTOM, margin: 12 };
+  const ROOM = { x: BOX.x + BOX.w + 4, r: PLATES_PAGE.w - 10, margin: 12 };
   const DIM_T = 2;
   const boxLines = (pg: PackPage) => pg.rows.reduce((a, r) => a + rowTall(pg, r), 0);
   /** A strip's page (v0.9 E73): its left column (the pick list, where it goes), its right (the fitting list), the
@@ -59,10 +59,12 @@
   const STRIP_L = { x: 10, w: 104 };
   const STRIP_R = { x: 122, w: PLATES_PAGE.w - 10 - 122 };
   const STRIP_COLS = [0, 10, 34, STRIP_R.w - 10];
-  const STRIP_PIC = { x: 10, w: PLATES_PAGE.w - 20, y: 166, h: 26 };
-  function overFrame(area: { w: number; h: number }, top: number): { x: number; y: number; k: number; top: number } {
+  const STRIP_PIC = { x: 10, w: PLATES_PAGE.w - 20, h: 26, foot: 34 };
+  /** Where its picture starts: over what's ticked at its foot (v0.9 E252). */
+  const stripY = (pg: PackPage) => footOf(pg) - STRIP_PIC.foot;
+  function overFrame(area: { w: number; h: number }, top: number, foot: number): { x: number; y: number; k: number; top: number } {
     const y0 = top + LINE * 1.2;
-    const h = STRIP_PIC.y - 8 - y0;
+    const h = foot - 8 - y0;
     // Beside it, where the plate is on the panel (v0.9 E172).
     const k = Math.min((STRIP_L.w - PACK_WHERE.w - 3) / area.w, h / area.h);
     return { x: STRIP_L.x, y: y0, k, top };
@@ -88,7 +90,7 @@
     const up = pg.runs ? 20 : ROOM.margin;
     const left = pg.runs ? 24 : ROOM.margin;
     const w = ROOM.r - ROOM.x - left - ROOM.margin;
-    const h = ROOM.b - top - up;
+    const h = footOf(pg) - top - up;
     const k = Math.min(w / pg.area.w, h / pg.area.h);
     return { x: ROOM.x + left + (w - pg.area.w * k) / 2, y: top + up, k, levels: dimLevels(pg.dims, k) };
   }
@@ -253,8 +255,8 @@
 {/snippet}
 
 <!-- The key of a page (v0.9 E173): the marks and short forms on it, its foot at the content's. -->
-{#snippet keyAt(key: { marks: PackGlyph[]; forms: ShortForm[] }, x: number)}
-  {@const top = PLATES_BOTTOM - (keyLen(key) - 1) * LINE}
+{#snippet keyAt(key: { marks: PackGlyph[]; forms: ShortForm[] }, x: number, foot: number)}
+  {@const top = foot - (keyLen(key) - 1) * LINE}
   {#if keyLen(key)}<text class="cell b" {x} y={top - 1.7 * LINE}>Key</text>{/if}
   {#each key.marks as g, i (g)}
     {@render glyph(g, x + 3, top + i * LINE - 0.9)}
@@ -390,6 +392,16 @@
     <rect class="border" x="5" y="5" width={PLATES_PAGE.w - 10} height={PLATES_PAGE.h - 10} />
     <!-- The head (v0.8 E385): the step and its stage, the build pack and where it is, the set's details at the right. -->
     <ExportHead {project} title={pg.step ? `Step ${pg.step} · ${headOf(pg)}` : headOf(pg)} sub="Build pack{pg.of ? ` · ${pg.of}` : ''} · page {n + 1 + front} of {pages.length + front}" width={PLATES_PAGE.w} />
+    {#if pg.done}
+      <!-- *Tick when done* (v0.9 E252): what this step needs before the next one starts. -->
+      {@const y = footOf(pg)}
+      <line class="rule light" x1={DONE.x} y1={y + 3} x2={DONE.x + DONE.w} y2={y + 3} />
+      <text class="cell b" x={DONE.x} y={y + 7.2}>Tick when done</text>
+      {#each doneRows(pg.done) as l (l.text)}
+        <rect class="tick" x={DONE.x + l.x} y={y + DONE.head + l.row * DONE.row} width="3" height="3" />
+        <text class="cell" x={DONE.x + l.x + DONE.box} y={y + DONE.head + l.row * DONE.row + 2.4}>{l.text}</text>
+      {/each}
+    {/if}
 
     {#if pg.inventory}
       <!-- *Build inventory* (v0.9 E235): how many first, and a box to tick: a piece by its number as it's cut, a fixing or a
@@ -438,7 +450,7 @@
       <!-- Rail and trunking, and what's screwed down (v0.9 E242): marked out by a centre line each, past both its ends with
            a tick where it starts and stops, and an outline by its corners; then fitted, in the order they butt up. Each in
            a row of its own at the left, the piece at the right with the same numbers on it. -->
-      {@const wf = wideFrame(pg.area)}
+      {@const wf = wideFrame(pg.area, footOf(pg))}
       {@const key = pageKey(pg)}
       {@const R = PACK_ROW.row}
       {@const top = PLATES_TOP}
@@ -592,13 +604,13 @@
       {@const Y = (y: number) => mf.y + (y - v.y) * mf.k}
       {@const drill = pg.title !== "Mark out"}
       {@const key = pageKey(pg)}
-      {@const list = listColumns(pg.list ?? [], keyLen(key))}
+      {@const list = listColumns(pg.list ?? [], keyLen(key), footOf(pg))}
       {@const col2 = PACK_LIST.x + PACK_LIST.w + PACK_LIST.gap}
       <text class="cell b" x={PACK_LIST.x} y={PLATES_TOP}>{listHead(pg)}</text>
       {@render listAt(list.cols[0], PACK_LIST.x, PLATES_TOP)}
       {#if pg.where}{@render whereBox(pg.where, col2, PLATES_TOP)}{/if}
       {#if list.cols[1].length}{@render listAt(list.cols[1], col2, listRoom(keyLen(key)).secondTop)}{/if}
-      {@render keyAt(key, list.keyIn ? col2 : PACK_LIST.x)}
+      {@render keyAt(key, list.keyIn ? col2 : PACK_LIST.x, footOf(pg))}
       {#each rules(pg, mf) as l, i (i)}<line class="guide" x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} />{/each}
       <path class="area" class:part={!!pg.view} d={platePath(mf.x, mf.y, v.w * mf.k, v.h * mf.k, pg.area.cut, cornersIn(pg.area.w, pg.area.h, v), mf.k)} />
       {#if pg.front}{@render frontAt(pg.front, mf.x, mf.y, v.w * mf.k, v.h * mf.k)}{/if}
@@ -739,7 +751,7 @@
       {#if pg.front}{@render frontAt(pg.front, pf.x, pf.y, pg.area.w * k, pg.area.h * k)}{/if}
 
       <!-- The rail, along the foot. -->
-      {@const R = railDrawn(pg.rail)}
+      {@const R = railDrawn(pg.rail, { ...RAIL_PAGE.foot, h: RAIL_PAGE.foot.h - Math.max(0, 187 - footOf(pg)) })}
       <text class="cell b say" x={RAIL_PAGE.x} y={RAIL_PAGE.foot.title}>The rail, as fitted, with its labels{pg.rail.up ? ": turned, its top at the left" : ""}</text>
       <rect class="frame" x={R.rail.x} y={R.rail.y} width={R.rail.w} height={R.rail.h} />
       {#each Array.from({ length: Math.max(0, Math.floor((pg.rail.long - 8) / 25)) }) as _, i (i)}<rect class="slot" x={R.rail.x + (8 + i * 25) * R.k} y={R.rail.y + (17.5 - 3) * R.k} width={18 * R.k} height={6 * R.k} />{/each}
@@ -772,7 +784,7 @@
         {/each}
       {/if}
       <!-- Where it goes: the whole backplate, the strip heavy, what's fitted already light. -->
-      {@const ov = overFrame(pg.area, PLATES_TOP + pickH - LINE * 0.4)}
+      {@const ov = overFrame(pg.area, PLATES_TOP + pickH - LINE * 0.4, stripY(pg))}
       <text class="b cell" x={STRIP_L.x} y={ov.top}>Where it goes</text>
       <g transform="translate({ov.x} {ov.y}) scale({ov.k})">
         <path class="area" d={platePath(0, 0, pg.area.w, pg.area.h, pg.area.cut)} style:stroke-width={0.3 / ov.k} />
@@ -795,15 +807,16 @@
       {/each}
       <!-- The strip across the foot: fitted on earlier pages grey, this page's solid, still to come outlined. -->
       {@const sp = stripPic(st)}
+      {@const py = stripY(pg)}
       {#each st.pic as q, i (i)}
         {@const x = sp.xs[i]!}
         {@const w = q.w * sp.k}
         <g class="sp {q.at}">
-          <rect class="sp-body {q.kind}" {x} y={STRIP_PIC.y} width={w} height={STRIP_PIC.h} />
+          <rect class="sp-body {q.kind}" {x} y={py} width={w} height={STRIP_PIC.h} />
           {#each q.kinds as k, n (n)}
             <!-- Each level's band (v0.9 E103): its kind's look, its marker at its top. -->
             {@const bh = STRIP_PIC.h / Math.max(1, q.levels)}
-            {@const by = STRIP_PIC.y + bh * n}
+            {@const by = py + bh * n}
             {#if n > 0}<line class="sp-level" x1={x} y1={by} x2={x + w} y2={by} />{/if}
             {#if k === "earthTerminal" && q.at === "now"}<rect class="sp-stripe" x={x + w * 0.08} y={by + 0.3} width={w * 0.18} height={bh - 0.6} />{/if}
             {#if k === "fuseTerminal"}
@@ -818,13 +831,13 @@
             {#if k === "disconnectTerminal"}<rect class="sp-knife" x={x + w * 0.1} y={by + bh * 0.66} width={w * 0.8} height={bh * 0.08} />{/if}
             {#if q.tags[n] && w > T * 0.9}<text class="sp-tag" x={x + w / 2 + T * 0.3} y={by + 1} transform="rotate(90 {x + w / 2 + T * 0.3} {by + 1})" font-size={Math.min(T, w * 0.8)}>{q.tags[n]}</text>{/if}
           {/each}
-          {#if q.named && w > T * 0.9}<text class="sp-tag" class:onclamp={q.kind === "clamp" && q.at === "now"} x={x + w / 2 + T * 0.3} y={STRIP_PIC.y + 1} transform="rotate(90 {x + w / 2 + T * 0.3} {STRIP_PIC.y + 1})" font-size={Math.min(T, w * 0.8)}>{st.name}</text>{/if}
+          {#if q.named && w > T * 0.9}<text class="sp-tag" class:onclamp={q.kind === "clamp" && q.at === "now"} x={x + w / 2 + T * 0.3} y={py + 1} transform="rotate(90 {x + w / 2 + T * 0.3} {py + 1})" font-size={Math.min(T, w * 0.8)}>{st.name}</text>{/if}
         </g>
       {/each}
       {#each st.jumpers as j, i (i)}
-        <rect class="sp-jumper {j.at}" x={sp.xs[j.from]! + (st.pic[j.from]!.w * sp.k) / 2 - 0.6} y={STRIP_PIC.y + STRIP_PIC.h * j.foot - 3} width={sp.xs[j.to]! - sp.xs[j.from]! + ((st.pic[j.to]!.w - st.pic[j.from]!.w) * sp.k) / 2 + 1.2} height="1.6" />
+        <rect class="sp-jumper {j.at}" x={sp.xs[j.from]! + (st.pic[j.from]!.w * sp.k) / 2 - 0.6} y={py + STRIP_PIC.h * j.foot - 3} width={sp.xs[j.to]! - sp.xs[j.from]! + ((st.pic[j.to]!.w - st.pic[j.from]!.w) * sp.k) / 2 + 1.2} height="1.6" />
       {/each}
-      <rect class="sp-rail" x={sp.xs[0]! - 1} y={STRIP_PIC.y + STRIP_PIC.h + 1} width={sp.w + 2} height="2" />
+      <rect class="sp-rail" x={sp.xs[0]! - 1} y={py + STRIP_PIC.h + 1} width={sp.w + 2} height="2" />
     {:else if f && pg.area}
       <!-- What to take for this step (v0.8 E386): its number, its tag and name, its size or cut length. -->
       <rect class="box" x={BOX.x} y={BOX.y - LINE} width={BOX.w} height={(boxLines(pg) + 1.6) * LINE} />
@@ -839,8 +852,8 @@
         {#if r.note}<text class="note" x={BOX.x + 1.5 + cols[1]!.x} y={y + (rowTall(pg, r) - 1) * LINE}>{r.note}</text>{/if}
       {/each}
 
-      {#if pg.where}{@render whereBox(pg.where, BOX.x, PLATES_BOTTOM - PACK_WHERE.h - PACK_WHERE.head + 2)}{/if}
-      {@render keyAt(pageKey(pg), BOX.x + PACK_WHERE.w + 8)}
+      {#if pg.where}{@render whereBox(pg.where, BOX.x, footOf(pg) - PACK_WHERE.h - PACK_WHERE.head + 2)}{/if}
+      {@render keyAt(pageKey(pg), BOX.x + PACK_WHERE.w + 8, footOf(pg))}
 
       <!-- The plate or the door as it stands by now. -->
       <g transform="translate({f.x} {f.y}) scale({f.k})">

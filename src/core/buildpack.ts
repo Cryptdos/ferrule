@@ -43,6 +43,7 @@ import { legendPlateOf } from "./platemake";
 import { labelsEach } from "./devicelabels";
 import { inventory, inventoryPages, type InvLine } from "./inventory";
 import { bondPicture, finishPages, togetherList, togetherPages, type BondPicture, type FinishLine, type TogetherLine } from "./packend";
+import { tickWhenDone } from "./tickdone";
 import { PUSH_RIVET, plateHoles, takesRivet } from "./plates";
 import type { Element, GaItem, Page, Project } from "./model";
 import { bomWhat, holdsTag, levelKinds, levelName, stripBom, stripRows, terminalSuits } from "./strips";
@@ -51,7 +52,7 @@ import { jumperName, jumperTags, stripJumpers } from "./jumpers";
 import { displayTag } from "./tags";
 import { plateCut, type Cut } from "./plateshape";
 import { buttsWords, type Run } from "./fitorder";
-import { listColumns, markLetter, pageKey, whereOf, frontEdge, wrapWords, PACK_LIST, type ListRow, type PackWhere } from "./packpages";
+import { footOf, listColumns, markLetter, pageKey, whereOf, frontEdge, wrapWords, PACK_LIST, type ListRow, type PackWhere } from "./packpages";
 
 /** A thing drawn on a fitting page: light where it's fitted already, heavy and numbered where it's fitted now. */
 export interface PackItem {
@@ -277,6 +278,8 @@ export interface PackPage {
   together?: { lines: TogetherLine[]; picture?: BondPicture };
   /** *Finish and sign off* (v0.9 E256), the last page: the project's finishing checks, to verify. Not a step. */
   finish?: FinishLine[];
+  /** *Tick when done* (v0.9 E252), at the foot of a step's last page. */
+  done?: string[];
   /** The marks listed beside the piece (v0.9 E171): each by its letter, across, down and what it's for. */
   list?: ListRow[];
   /** Where on the panel the page is (v0.9 E172), and which edge of a side, the top, the bottom or a wall is at its front. */
@@ -927,7 +930,7 @@ export function pieceSaid(page: Page, name: string, op: string, by: "" | " on" |
 /** A page of the pack's lists and tables (v0.9 E242), mm: the room down it, a table's heading and its head row, the gap over one that's under another, a row, and a line more of one. */
 export const PACK_ROW = { room: 168, head: 11.5, gap: 3, row: 6, line: 3.24 } as const;
 /** The most pieces of rail and trunking on a page (v0.9 E242): a large backplate's. */
-export const PACK_RUNS_MAX = 24;
+export const PACK_RUNS_MAX = 20;
 /** How many parts of one rail go on a page (v0.9 E241), in two columns of rows this tall together. */
 export const PACK_RAIL_MAX = 24;
 export const PACK_RAIL_COL = 72;
@@ -961,7 +964,7 @@ const areaOf = (page: Page, w: number, h: number): NonNullable<PackPage["area"]>
 export function buildPack(project: Project): PackPage[] {
   const out: PackPage[] = [];
   let step = 0;
-  for (const pg of pagesOf(project)) {
+  for (const pg of tickWhenDone(project, pagesOf(project))) {
     if (pg.legend || pg.inventory || pg.finish) {
       out.push(pg);
       continue;
@@ -1027,6 +1030,8 @@ function pagesOf(project: Project): PackPage[] {
     // A row level with one on another leaf of the same door.
     const level = pc.kind === "door" ? steel.filter((o) => o !== pc && o.page === pc.page).map((o) => ({ name: o.name.slice(o.name.lastIndexOf(": ") + 2), ys: rowsOf(marks.get(o)!) })) : [];
     const wins = splitOf(pc);
+    // Room for what's ticked at its foot (v0.9 E252), where it drills or cuts.
+    const foot = title === "Mark out" ? undefined : footOf({ done: project.finishingChecks.drilling });
     const parts = wins.map((win) => {
       const inWin = (x: number, y: number) => x >= win.x - 0.5 && x <= win.x + win.w + 0.5 && y >= win.y - 0.5 && y <= win.y + win.h + 0.5;
       const holds = (m: PackMark) => inWin(m.x, m.y) || (m.kind === "rect" && inWin(m.x + m.w!, m.y + m.h!));
@@ -1085,7 +1090,7 @@ function pagesOf(project: Project): PackPage[] {
           return pg;
         });
         const key = (pg: PackPage) => (({ marks, forms }) => marks.length + forms.length)(pageKey(pg));
-        if (max > 10 && pages.some((pg) => !listColumns(pg.list!, key(pg)).fits)) {
+        if (max > 10 && pages.some((pg) => !listColumns(pg.list!, key(pg), foot).fits)) {
           // Too long for its page: the letters given back, and fewer marks to a pass.
           for (const m of fresh) letters.delete(m);
           lettered.set(pc, (lettered.get(pc) ?? 0) - fresh.length);
@@ -1102,6 +1107,8 @@ function pagesOf(project: Project): PackPage[] {
     const drawn = { lines: linesOf(project, pc), outlines: outlinesOf(project, pc) };
     if (!drawn.lines.length && !drawn.outlines.length) return false;
     const ms = marks.get(pc)!;
+    // A backplate's has a line to tick at its foot (v0.9 E252).
+    const room = PACK_ROW.room - (pc.kind === "plate" ? 14 : 0);
     const datum = pc.kind === "inside" ? ("right" as const) : ("left" as const);
     const [W, H] = [whole(pc.w), whole(pc.h)];
     const cl = (v: number, all: number) => (Math.abs(2 * v - all) <= 1 ? " CL" : "");
@@ -1113,7 +1120,7 @@ function pagesOf(project: Project): PackPage[] {
     const put = (tall: number, first: (p: Part) => boolean, add: (p: Part) => void) => {
       let pg = pages.at(-1)!;
       const need = () => tall + (first(pg) ? PACK_ROW.head + (pg.used ? PACK_ROW.gap : 0) : 0);
-      if (pg.used && pg.used + need() > PACK_ROW.room) pages.push((pg = fresh()));
+      if (pg.used && pg.used + need() > room) pages.push((pg = fresh()));
       pg.used += need();
       add(pg);
     };
@@ -1124,7 +1131,7 @@ function pagesOf(project: Project): PackPage[] {
     const rows = inOrder.map((m, i) => listRow({ ...m, letter: markLetter(i) }, "Mark out", across, down));
     const tall = rows.reduce((n, r) => n + PACK_ROW.row + (r.lines.length - 1) * PACK_ROW.line, 0) + PACK_ROW.head + PACK_ROW.gap;
     const last = pages.at(-1)!;
-    const together = ms.length > 0 && last.used + tall <= PACK_ROW.room;
+    const together = ms.length > 0 && last.used + tall <= room;
     if (together) {
       inOrder.forEach((m, i) => void letters.set(m, i));
       lettered.set(pc, inOrder.length);

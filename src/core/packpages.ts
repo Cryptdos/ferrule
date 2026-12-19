@@ -49,6 +49,27 @@ export const PACK_LINE = PACK_T * 1.35;
 export const PACK_LIST = { x: 10, w: 77, gap: 5, cols: [0, 8, 28, 48] };
 const TOP = 30;
 const BOTTOM = 200;
+/** *Tick when done* at a page's foot (v0.9 E252): its rule and heading, and a row of it, mm; its lines flow across the page. */
+export const DONE = { x: 10, w: 277, head: 10, row: 5.2, box: 5, gap: 9 } as const;
+/** Where each of its lines goes: mm from its left, and on which row. */
+export function doneRows(lines: readonly string[]): { text: string; x: number; row: number }[] {
+  let x = 0;
+  let row = 0;
+  return lines.map((text) => {
+    const w = DONE.box + textWidth(text, PACK_T);
+    if (x && x + w > DONE.w) {
+      x = 0;
+      row++;
+    }
+    const at = { text, x, row };
+    x += w + DONE.gap;
+    return at;
+  });
+}
+/** How much of a page's foot it takes, mm; none, nothing. */
+export const doneTall = (lines: readonly string[] | undefined): number => (lines?.length ? DONE.head + DONE.row * (doneRows(lines).at(-1)!.row + 1) : 0);
+/** The foot of what's over it. */
+export const footOf = (pg: { done?: string[] }): number => BOTTOM - doneTall(pg.done);
 /** What the list's own heading and its head row take, in lines. */
 const LIST_HEAD = 3;
 /** *Where you are*, at the top of the second column: its heading and its picture, mm. */
@@ -70,14 +91,14 @@ export function wrapWords(text: string, w: number, size = PACK_T): string[] {
 const rowTall = (r: ListRow) => r.lines.length;
 const perCol = (mm: number) => Math.floor((mm + 1e-6) / PACK_LINE);
 /** How many lines the list's two columns take under a key of `key` lines: the second starts under *Where you are*. */
-export function listRoom(key: number): { first: number; second: number; secondTop: number } {
+export function listRoom(key: number, foot = BOTTOM): { first: number; second: number; secondTop: number } {
   const secondTop = TOP + PACK_WHERE.head + PACK_WHERE.h + 5;
-  return { first: perCol(BOTTOM - TOP) - LIST_HEAD, second: perCol(BOTTOM - secondTop) - LIST_HEAD - (key ? key + 3 : 0), secondTop };
+  return { first: perCol(foot - TOP) - LIST_HEAD, second: perCol(foot - secondTop) - LIST_HEAD - (key ? key + 3 : 0), secondTop };
 }
 
 /** The list in its columns, a mark's lines never parted; the key under the first where there's room, else the second. */
-export function listColumns(rows: ListRow[], key: number): { cols: [ListRow[], ListRow[]]; keyIn: 0 | 1; fits: boolean } {
-  const room = listRoom(key);
+export function listColumns(rows: ListRow[], key: number, foot = BOTTOM): { cols: [ListRow[], ListRow[]]; keyIn: 0 | 1; fits: boolean } {
+  const room = listRoom(key, foot);
   const cols: [ListRow[], ListRow[]] = [[], []];
   let used = 0;
   let i = 0;
@@ -141,7 +162,7 @@ export interface MarkFrame {
   across: EdgeFigure[];
   down: EdgeFigure[];
 }
-export function markFrame(pg: Pick<PackPage, "area" | "view" | "runs" | "datum">): MarkFrame {
+export function markFrame(pg: Pick<PackPage, "area" | "view" | "runs" | "datum" | "done">): MarkFrame {
   const view = pg.view ?? { x: 0, y: 0, w: pg.area!.w, h: pg.area!.h };
   const right = pg.datum === "right";
   let [lh, lv] = [1, 1];
@@ -150,7 +171,7 @@ export function markFrame(pg: Pick<PackPage, "area" | "view" | "runs" | "datum">
     const left = Math.max(right ? 4 : 13, 2.4 + lv * EDGE_STEP.v);
     const top = Math.max(5, 2.6 + lh * EDGE_STEP.h);
     const r = right ? 13 : 2;
-    const k = Math.min((MARK_ROOM.r - MARK_ROOM.x - left - r) / view.w, (MARK_ROOM.b - MARK_ROOM.y - top) / view.h);
+    const k = Math.min((MARK_ROOM.r - MARK_ROOM.x - left - r) / view.w, (footOf(pg) - MARK_ROOM.y - top) / view.h);
     const across = edgeFigures(pg.runs ?? [], k, "h", view.x);
     const down = edgeFigures(pg.runs ?? [], k, "v", view.y);
     const need = [Math.max(1, ...across.map((f) => f.level + 1)), Math.max(1, ...down.map((f) => f.level + 1))];
@@ -391,8 +412,8 @@ export function pageKey(pg: PackPage): { marks: PackGlyph[]; forms: ShortForm[] 
 /** A page with a wide list (v0.9 E242): the list at its left, *Where you are* and the legend beside it, the piece at its right, mm. */
 export const WIDE = { x: 10, w: 129, side: 146, sideW: 27, left: 180, r: 287, y: 41, b: 194 } as const;
 /** The piece on such a page: where its corner is, and its scale. */
-export const wideFrame = (area: { w: number; h: number }): { x: number; y: number; k: number } => {
-  const k = Math.min((WIDE.r - WIDE.left) / area.w, (WIDE.b - WIDE.y) / area.h);
+export const wideFrame = (area: { w: number; h: number }, foot = BOTTOM): { x: number; y: number; k: number } => {
+  const k = Math.min((WIDE.r - WIDE.left) / area.w, (foot - (BOTTOM - WIDE.b) - WIDE.y) / area.h);
   return { x: WIDE.r - area.w * k, y: WIDE.y, k };
 };
 /** A number's circle on such a page, mm. */

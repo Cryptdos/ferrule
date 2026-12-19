@@ -112,7 +112,7 @@ describe("v0.9 E242: marked out by a centre line each", () => {
     expect(pageKey(step(p, "Mark out")[0]!).marks).toEqual(["line", "corner"]);
     expect(pageKey(step(p, "Rail and trunking")[0]!).marks).toContain("trunking");
   });
-  test("past 24 pieces it goes on over the page, trunking before rail, the numbers running on", () => {
+  test("past 20 pieces it goes on over the page, trunking before rail, the numbers running on", () => {
     const p = newProject("Long");
     ensurePanel(p);
     setPanelSize(p, { w: 1000, h: 2000, d: 300 });
@@ -120,7 +120,7 @@ describe("v0.9 E242: marked out by a centre line each", () => {
     for (let i = 0; i < 15; i++) addGaItem(p, c.id, { kind: "trunking", x: 20, y: 20 + i * 125, w: 800, h: 40 });
     for (let i = 0; i < 14; i++) addGaItem(p, c.id, { kind: "rail", x: 20, y: 85 + i * 125, w: 800, h: 35 });
     const steps = buildPack(p).filter((q) => q.title.startsWith("Rail and trunking"));
-    expect(steps.map((q) => q.rows.length)).toEqual([24, 5]);
+    expect(steps.map((q) => q.rows.length)).toEqual([20, 9]);
     expect(steps.flatMap((q) => q.rows.map((r) => r.no))).toEqual(Array.from({ length: 29 }, (_, i) => i + 1));
     expect(steps[0]!.rows.slice(0, 15).every((r) => r.what.startsWith("Trunking"))).toBe(true);
     const marks = buildPack(p).filter((q) => q.title.startsWith("Mark out"));
