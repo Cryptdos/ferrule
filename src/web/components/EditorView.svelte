@@ -13,10 +13,11 @@
     deleteSegments,
     duplicateElements,
     moveElements,
-    plantDrawnOnce,
     rotateElements,
   } from "../../core/ops";
-  import { freeSections, moduleDrawn } from "../../core/modules";
+  import { leftOutText } from "../../core/copy";
+  import { copyPicked, hasParts, notCopied, pasteParts } from "../copying";
+  import type { PlantItem } from "../../core/model";
   import { benchOf, canRotate, nextRotation } from "../../core/symbols";
   import { api, ApiError } from "../api";
   import FileBrowser from "./FileBrowser.svelte";
@@ -596,12 +597,7 @@
         let copies: string[] = [];
         editor.apply((p) => (copies = duplicateGaItems(p, gaPage.id, gaIds, [5, 5])));
         const left = (gaPage.gaItems ?? []).filter((i) => gaIds.includes(i.id) && !duplicable(i));
-        if (left.length)
-          editor.flash(
-            left.some((i) => i.kind === "device")
-              ? `${left.length === 1 ? "A device is" : "Devices are"} placed once: Ctrl+D copies rails, trunking, label plates, dimensions and earth bars`
-              : "A detail and its frame aren't copied: draw another with the Detail tool",
-          );
+        if (left.length) editor.flash(notCopied(left));
         if (copies.length) editor.selection = copies;
       } else if ((e.key === "Delete" || e.key === "Backspace") && gaIds.length) {
         e.preventDefault();
@@ -672,14 +668,13 @@
       e.preventDefault();
       if (!ids.length) return;
       let copies: string[] = [];
-      // Plant is drawn once (v0.8 E88), a section at a time (E112): a plant view is copied only for a section not yet
-      // drawn, and the copy shows it; a module's, for the channels not drawn yet (v0.9 E227).
-      const plantViews = editor.page.elements.filter((el) => ids.includes(el.id) && el.symbol === "plant-view");
-      const refused = plantViews.map((el) => editor.project.plant.find((x) => x.id === el.params.plant)!).find((it) => it && (it.module ? moduleDrawn(editor.project, it) : freeSections(editor.project, it).length !== 1));
+      // With the wires between them (v0.9 E230). Plant is drawn once (v0.8 E88), a section at a time (E112): a plant view
+      // is copied only for a section not yet drawn, and the copy shows it; a module's, for the channels not drawn yet (v0.9 E227).
+      const left: PlantItem[] = [];
       editor.apply((p) => {
-        copies = duplicateElements(p, pageId, ids, [4, 0]);
+        copies = duplicateElements(p, pageId, ids, [4, 0], left);
       });
-      if (refused) editor.flash(plantDrawnOnce(editor.project, refused));
+      if (left.length) editor.flash(leftOutText(editor.project, left, copies.length > 0));
       if (copies.length) editor.selection = copies;
     } else if (e.key === "Delete" || e.key === "Backspace") {
       const cloudIds = editor.selectedClouds.map((c) => c.id);
@@ -747,7 +742,18 @@
     // to its menu.
     if (e.key === "Alt" && !isTyping(e.target)) e.preventDefault();
   }}
+  oncopy={(e) => {
+    // Ctrl+C (v0.9 E230): what's picked on the sheet. Text being typed or read is the browser's.
+    if (!e.clipboardData || isTyping(e.target) || inWindow(e.target) || open.project || String(window.getSelection() ?? "")) return;
+    if (copyPicked(editor, e.clipboardData)) e.preventDefault();
+  }}
   onpaste={(e) => {
+    // What was copied on a drawing here last (v0.9 E230), else a picture.
+    if (e.clipboardData && hasParts(e.clipboardData) && !isTyping(e.target) && !inWindow(e.target) && !open.project) {
+      e.preventDefault();
+      pasteParts(editor, e.clipboardData);
+      return;
+    }
     // Ctrl+V with a picture on the clipboard puts it on the sheet (Annotate).
     if (bench !== "annotate" && bench !== "draft") return;
     if (isTyping(e.target) || inWindow(e.target) || open.project) return;

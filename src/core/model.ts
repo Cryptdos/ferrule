@@ -1325,6 +1325,9 @@ export interface Template {
   distributions?: Distribution[];
   /** The devices its parts and plant are (v0.5 A70), so it brings them with it. */
   devices?: ProjectDevice[];
+  /** Its wires' own sizes and cables, by a leg of each, and the jumpers across its terminals (v0.9 E230). */
+  sizes?: Record<string, { size?: string; cable?: string }>;
+  jumpers?: Omit<Jumper, "id">[];
 }
 
 /**

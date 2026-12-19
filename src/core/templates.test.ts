@@ -65,8 +65,9 @@ describe("sheet templates", () => {
     const t = saveSheetTemplate(p, pg.id, "Fan starter");
     const a = stampTemplate(p, t.id, { plant: { [sf.id]: { plant: ef.id } } });
     expect(a.page.elements.find((e) => e.symbol === "plant-view")!.params.plant).toBe(ef.id);
+    // Left pointing at the same plant, which is drawn already: its view and its wires are left out, and it says which (v0.9 E230).
     const b = stampTemplate(p, t.id);
-    expect(b.page.elements.find((e) => e.symbol === "plant-view")!.params.plant).toBe(sf.id);
+    expect([b.page.elements.some((e) => e.symbol === "plant-view"), b.left, b.page.segments.length]).toEqual([false, [sf], 1]);
   });
 });
 

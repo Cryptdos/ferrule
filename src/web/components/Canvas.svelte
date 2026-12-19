@@ -103,11 +103,12 @@
   import { withElementIndex } from "../../core/elementindex";
   import { routePage } from "../../core/routing";
   import { stampTemplate } from "../../core/templates";
+  import { leftOutText } from "../../core/copy";
   import { doorOwner, itemStrip, detailAround, lampColourOf, withRailKit, doorDevicePart, handleTie, dragGaps, gapMove, nextAtPitch, nextOnRail, placedParts, railMidway, rowGap, trunkingRun, onTrunking, plateTag } from "../../core/ga";
   import { deviceFigureLines, deviceOver, loadFigureLines, overRating, placeFigures, supplyFigureLines } from "../../core/supplyload";
   import { placeShot } from "../../core/shots";
   import { distanceToRoute, dragLeg, fanIn, fractionAlong, nearestPointOnRoute, routeOf, simpleRoute, simplifyRoute } from "../../core/wires";
-  import type { Element, Page, Segment } from "../../core/model";
+  import type { Element, Page, PlantItem, Segment } from "../../core/model";
   import { EARTH_DIST } from "../../core/model";
   import type { Editor } from "../editor.svelte";
   import { getAvoid } from "../avoid";
@@ -1624,17 +1625,19 @@
       const st = editor.stamp;
       let ids: string[] = [];
       let links: typeof editor.stampLinks = null;
+      let left: PlantItem[] = [];
       const ok = editor.apply((p) => {
         const r = stampTemplate(p, st.templateId, { pageId: editor.pageId, at: snapVec(pt), plant: st.plant });
         ids = r.elementIds;
         links = r.kept.length || r.relink.length ? { kept: r.kept, relink: r.relink } : null;
+        left = r.left;
       });
       if (ok) editor.stampLinks = links;
       editor.stamp = null;
       editor.tool = "select";
       if (ok) {
         editor.selection = ids;
-        editor.flash(`Stamped ${st.name}. Press Renumber to give it tags.`);
+        editor.flash(`Stamped ${st.name}. Press Renumber to give it tags.${left.length ? ` ${leftOutText(editor.project, left, true)}` : ""}`);
       }
       return;
     }

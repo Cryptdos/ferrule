@@ -254,6 +254,10 @@ function checkAll(project: Project): Finding[] {
       if (isSlave(el) && el.symbol !== "isolator" && !contactOperator(el) && !masterOf(project, el)) {
         out.push({ level: "warning", message: `${sheetName(page)}: contact ${tag} isn't driven by a coil`, pageId: page.id, ids: [el.id] });
       }
+      // A contactor's main contacts on no coil (v0.9 E230): said, not warned of, as one may be drawn without its coil.
+      if (el.symbol === "isolator" && el.params.function === "contactor" && !masterOf(project, el)) {
+        out.push({ level: "info", message: `${sheetName(page)}: ${tag}'s main contacts aren't worked by a coil`, pageId: page.id, ids: [el.id] });
+      }
       // An illuminated push button's lamp (v0.9 E156): drawn, where its device says it has one; and said where it doesn't.
       if (el.symbol === "pushbutton") {
         const dev = deviceById(project, el.device);

@@ -6,7 +6,7 @@
  *
  * The scheme (E206, R41): **Ctrl is fine control, Alt the alternative, Shift the bigger step and selecting.** Keys
  * people already know keep their meaning: Shift+click and Ctrl+click add to a selection, Shift and a drag on a layout
- * boxes, Ctrl+Z, Ctrl+Y, Ctrl+S, Ctrl+A, Ctrl+D and Ctrl+V as they are.
+ * boxes, Ctrl+Z, Ctrl+Y, Ctrl+S, Ctrl+A, Ctrl+D, Ctrl+C and Ctrl+V as they are.
  */
 
 /** Where a row applies: a workbench (Draft, Annotate, Layout, Simulate) or anywhere. */
@@ -102,6 +102,8 @@ export const KEYS = [
   { id: "number-big", on: ["number-box"], key: "Shift+wheel", does: "ten steps at a time", mods: ["shift"] },
   { id: "picture-stretch", bench: ["annotate"], on: ["dragging"], key: "Shift", does: "stretch a picture out of its shape", mods: ["shift"] },
   // --- Short keys, as they are ----------------------------------------------------------------------------------
+  // On the page's own copy and paste (v0.9 E230), so whichever was copied last is pasted, a picture or parts.
+  { id: "copy-paste", bench: ["draft", "annotate", "layout"], on: ["part", "plant", "coil", "rail", "terminal", "text", "layout-item"], key: "Ctrl+C · Ctrl+V", does: "copy what's picked, its wires too, and paste it on the open sheet", mods: ["ctrl"] },
   { id: "shortcut", on: ["sheet"], key: "Ctrl+Z · Ctrl+Y · Ctrl+S", does: "undo, redo, save", mods: ["ctrl"] },
   { id: "redo", on: ["sheet"], key: "Ctrl+Shift+Z", does: "redo", mods: ["shift"] },
   { id: "nudge", on: ["part", "plant", "coil", "rail", "terminal", "layout-item"], key: "Arrows", does: "nudge (1 unit; 1 mm on a layout)" },

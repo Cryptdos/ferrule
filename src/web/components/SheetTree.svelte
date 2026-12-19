@@ -8,7 +8,8 @@
   import { resolveFields } from "../../core/fields";
   import { benchOf, isBar, requireSymbol } from "../../core/symbols";
   import { displayTag, elementTexts } from "../../core/tags";
-  import type { Page } from "../../core/model";
+  import type { Page, PlantItem } from "../../core/model";
+  import { leftOutText } from "../../core/copy";
   import type { Editor } from "../editor.svelte";
   import Icon from "./Icon.svelte";
 
@@ -116,10 +117,13 @@
   }
   function duplicate() {
     let id = "";
+    const left: PlantItem[] = [];
     editor.apply((p) => {
-      id = duplicatePage(p, editor.pageId).id;
+      id = duplicatePage(p, editor.pageId, left).id;
     });
     if (id) editor.setPage(id);
+    // What's drawn already isn't drawn again (v0.9 E230): it says which.
+    if (left.length) editor.flash(leftOutText(editor.project, left, true));
   }
   function remove() {
     const page = editor.page;

@@ -77,6 +77,7 @@ import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
 import { TERMINAL_KINDS, levelKinds, stripNames, terminalDeviceProblem, stripTerminals, terminalSuits, tidyBelow, type StripSetup } from "./strips";
 import { jumperProblem } from "./jumpers";
+import { clipOf, placeClip } from "./copy";
 import { DETAIL_ZOOMS, isAngle, TRUNKING_WIDTHS, duplicable, placeOnRail, railPlacement, railRow, railUnder, gaFrame, sheetToGa, allDetails, detailOf, detailSpace, doorCells, doorOwner, doorPanes, ENCL, paneName, paneRef, panelPlates, plateRect, wallName, gaSize, isWallView, freeHandlesOutOfLine, panelFront, panelWall, plateBehind, plateCell, plateNames, surfaceName, wallSize, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, isView, viewScales, GA_SCALES, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, fitEarthBar, doorDevicePart, handleSize, deviceById, syncButtonLamps, METER_FRONT, partDeviceSize, doorDeviceSize, withRailKit, DIN_RAIL_MM, runsUp, onTrunking, gaItemName, wholeMm, isDoorView, isSideView, sideSize } from "./ga";
 import { panelDataJson, type PanelSet, type PanelDataRow } from "./annotations";
 import { netPlaces } from "./panelview";
@@ -514,40 +515,7 @@ function pickedSupply(project: Project, el: Element): void {
   }
 }
 
-/** Copy elements to a new position (Ctrl+D / paste). Returns the new ids. */
-export function duplicateElements(project: Project, pageId: string, ids: string[], delta: Vec): string[] {
-  const page = getPage(project, pageId);
-  const out: string[] = [];
-  for (const id of ids) {
-    const src = getElement(page, id);
-    if (src.symbol === "junction") continue;
-    // Plant is drawn once (v0.8 E88), a section at a time (E112): a copy of a plant view is placed only for a section not
-    // yet drawn, and shows it. A copy of a module's view has the channels not drawn yet, and there's none once they all
-    // are (v0.9 E227).
-    const plantOf = src.symbol === "plant-view" ? project.plant.find((x) => x.id === src.params.plant) : undefined;
-    const freeSection = plantOf && !plantOf.module ? freeSections(project, plantOf) : [];
-    if (plantOf && (plantOf.module ? moduleDrawn(project, plantOf) : freeSection.length !== 1)) continue;
-    const copy: Element = JSON.parse(JSON.stringify(src));
-    copy.id = newId("e");
-    copy.tag = "";
-    copy.links = [];
-    copy.pos = clampToArea(snapVec([src.pos[0] + delta[0], src.pos[1] + delta[1]]));
-    if (plantOf && !plantOf.module) copy.params.shows = freeSection[0]!;
-    // What's crossed out on the one copied stays there (v0.9 E232).
-    if (plantOf) forgetShown(copy);
-    const next = plantOf?.module ? nextRun(project, plantOf) : null;
-    if (next) Object.assign(copy.params, next);
-    page.elements.push(copy);
-    out.push(copy.id);
-    if (next) {
-      syncPlantViews(project);
-      fitToSheet(project, plantOf!, copy);
-    }
-  }
-  // A copy of a plant's view draws the section it says (v0.9 E221), not the one it was copied from.
-  if (out.some((id) => getElement(page, id).symbol === "plant-view")) syncPlantViews(project);
-  return out;
-}
+export { duplicateElements } from "./copy";
 
 // ---------------------------------------------------------------------------
 // Wires
@@ -875,7 +843,7 @@ export function splitSegment(project: Project, pageId: string, id: string, at: V
  * Junctions left with fewer than three wires aren't junctions any more:
  * with two, join the wires back into one; with none or one, remove it.
  */
-function dropOrphanJunctions(page: Page): void {
+export function dropOrphanJunctions(page: Page): void {
   for (const j of page.elements.filter((e) => e.symbol === "junction")) {
     const attached = page.segments.filter((s) => s.from[0] === j.id || s.to[0] === j.id);
     if (attached.length >= 3) continue;
@@ -1104,24 +1072,14 @@ export function movePage(project: Project, pageId: string, toIndex: number): voi
 }
 
 /** Copy a page and everything on it, after the original. Tags are cleared on the copy. */
-export function duplicatePage(project: Project, pageId: string): Page {
+export function duplicatePage(project: Project, pageId: string, left: PlantItem[] = []): Page {
   const src = getPage(project, pageId);
-  const ids = new Map<string, string>();
+  const clip = clipOf(project, src, src.elements.map((e) => e.id));
   const copy = addPage(project, src.title ? `${src.title} (copy)` : "", pageId);
   copy.boundaryY = src.boundaryY;
   copy.sections = src.sections.map((sc) => ({ ...sc, id: newId("sec"), rect: [...sc.rect] as Section["rect"] }));
-  for (const el of src.elements) {
-    const id = newId("e");
-    ids.set(el.id, id);
-    copy.elements.push({ ...JSON.parse(JSON.stringify(el)), id, tag: "", links: [] });
-  }
-  for (const s of src.segments) {
-    const from = ids.get(s.from[0]);
-    const to = ids.get(s.to[0]);
-    if (!from || !to) continue;
-    copy.segments.push({ ...JSON.parse(JSON.stringify(s)), id: newId("w"), conductor: "", from: [from, s.from[1]], to: [to, s.to[1]] });
-  }
-  refreshConductors(project);
+  // Plant and modules drawn already are left out, with their wires (v0.9 E230).
+  left.push(...placeClip(project, copy, clip).left);
   return copy;
 }
 
@@ -1998,7 +1956,7 @@ export function placePlantView(project: Project, pageId: string, plantId: string
 
 const LEAST_CHANNELS = "A module view shows at least one channel: delete the view to free its channels";
 /** A new module view no wider than a sheet (v0.9 E227): as many of its channels as fit, from its first. */
-function fitToSheet(project: Project, item: PlantItem, el: Element): void {
+export function fitToSheet(project: Project, item: PlantItem, el: Element): void {
   const all = Number(el.params.count ?? 0);
   const wide = (count: number) => {
     el.params.count = count;
@@ -3954,7 +3912,17 @@ export function duplicateGaItems(project: Project, pageId: string, ids: string[]
 }
 function duplicateGaItemsAs(project: Project, pageId: string, ids: string[], d: Vec): string[] {
   const page = gaPage(project, pageId);
-  const picked = page.gaItems.filter((it) => ids.includes(it.id) && duplicable(it));
+  return putGaItems(project, pageId, page.gaItems.filter((it) => ids.includes(it.id)), d);
+}
+/** Copies of a layout's items put on a surface, `d` from where they stood (v0.9 E230): what *Ctrl+D* copies, from the same surface or another. */
+export function pasteGaItems(project: Project, pageId: string, items: readonly GaItem[], d: Vec): string[] {
+  const page = project.pages.find((p) => p.id === pageId);
+  if (!page?.ga) throw new OpError("What was copied goes on the panel: open Panel to paste it");
+  if (!page.surface && items.some((it) => it.kind !== "dim")) throw new OpError("What was copied goes on one of the panel's surfaces: open Panel to paste it");
+  return offTrunking(project, pageId, () => putGaItems(project, pageId, items, d));
+}
+function putGaItems(project: Project, pageId: string, items: readonly GaItem[], d: Vec): string[] {
+  const picked = items.filter(duplicable);
   const map = new Map<string, string>();
   const out: string[] = [];
   for (const it of picked.filter((x) => x.kind !== "dim")) {
