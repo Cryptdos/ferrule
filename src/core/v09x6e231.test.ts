@@ -41,6 +41,8 @@ describe("v0.9 E231: a surface's scale as its size changes", () => {
     const own = face(p, "backplate").ga!.scale;
     expect([it.zoom, it.w, it.h].map((v) => Math.round(v! * 1000) / 1000)).toEqual([1 / own, 800 / own, 1000 / own].map((v) => Math.round(v * 1000) / 1000));
     expect([was[0] !== it.w, inside(it), inside(top)]).toEqual([true, true, true]);
+    // Where it was placed, its title and size still inside the border.
+    expect([it.x, it.y, top.x, top.y]).toEqual([0, 0, 0, 0]);
   });
   test("one typed at 1:10 stays; a view given a scale from the list keeps it, its frame the new size", () => {
     const p = setUp();

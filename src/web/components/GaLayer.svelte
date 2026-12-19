@@ -64,7 +64,7 @@
     type DrawnGaItem,
   } from "../../core/ga";
   import { textUnits } from "../../core/geometry";
-  import { textWidth } from "../../core/textwidth";
+  import { CAP_HEIGHT, textWidth } from "../../core/textwidth";
   import { displayTag } from "../../core/tags";
   import { fitPlateText, plateRoom, legendPlateBox, plateColours, plateHoles, plateLineSizes, plateLinesLayout, plateTextBox, symbolBox, symbolPaths } from "../../core/plates";
   import { resolveFields } from "../../core/fields";
@@ -225,6 +225,10 @@
   const CODE_MAX = $derived(screen ? BEST : Infinity);
   /** A part's tag at its foot, inside its outline, on the canvas (v0.9 E117: it's under the part on paper). */
   const footTag = (text: string, w: number, h: number) => Math.min(BEST, (w * 0.92) / (Math.max(1, text.length) * CHAR), h * 0.3);
+  /** Where a name's baseline goes to have its capitals' middle at `cy` (v0.9 E245): the font's own middle line is higher, so a tag sat high in its box. */
+  const onCaps = (cy: number, size: number) => cy + (size * CAP_HEIGHT) / 2;
+  /** A name at the smallest size that's still inside its box (v0.9 E245), its capitals clear of the box's lines: nothing's knocked out round it. */
+  const insideAt = (text: string, size: number, len: number, across: number) => size * CAP_HEIGHT <= across * 0.86 && Math.max(1, text.length) * CHAR * size <= len * 0.98;
   function fitLabel(text: string, w: number, h: number, best = BEST): { size: number; vertical: boolean; halo: boolean } {
     const n = Math.max(1, text.length);
     const fits = (len: number, across: number) => Math.min(best, (len * 0.9) / (n * CHAR), across * 1.15);
@@ -233,18 +237,41 @@
     const vertical = up > flat + 0.05;
     const size = vertical ? up : flat;
     if (screen) return { size, vertical, halo: false };
-    return { size: Math.max(SMALLEST, size), vertical, halo: size < SMALLEST };
+    return { size: Math.max(SMALLEST, size), vertical, halo: size < SMALLEST && !insideAt(text, SMALLEST, vertical ? h : w, vertical ? w : h) };
   }
   /**
    * Each DIN rail's number on its surface (v0.9 E17), as Check's capacity lines name it (*Rail 3: 313.4 of 330 mm*): the
    * badge that was a cut piece's number (v0.8 E382), which is the cut list's and the pack's alone now.
    */
   const railNo = $derived(new Map(project.pages.flatMap((pg) => (pg.gaItems ?? []).filter((r) => r.kind === "rail").map((r) => [r.id, railNumber(pg, r)] as const))));
-  /** A name read up its box (v0.8 E378: a device turned onto an upright rail), as large as fits. */
+  /** A name read up its box (v0.8 E378: a device turned onto an upright rail), as large as fits; where it's too long to, across it if it's inside it so (v0.9 E245). */
   function fitUp(text: string, w: number, h: number): { size: number; vertical: boolean; halo: boolean } {
     const size = Math.min(BEST, (h * 0.9) / (Math.max(1, text.length) * CHAR), w * 1.15);
+    if (size < SMALLEST && !insideAt(text, SMALLEST, h, w)) {
+      const flat = fitLabel(text, w, h);
+      if (!flat.vertical && !flat.halo && flat.size > size) return flat;
+    }
     if (screen) return { size, vertical: true, halo: false };
-    return { size: Math.max(SMALLEST, size), vertical: true, halo: size < SMALLEST };
+    return { size: Math.max(SMALLEST, size), vertical: true, halo: size < SMALLEST && !insideAt(text, SMALLEST, h, w) };
+  }
+  /** A strip's name plate (v0.9 E245): its middle, its size and which way it reads, in the sheet's units. */
+  function stripPlate(it: GaItem): { text: string; cx: number; cy: number; w: number; h: number; size: number; up: boolean } | null {
+    const pieces = stripPartPieces(project, it.refs ?? []);
+    const text = label(it);
+    if (!pieces.length || !text) return null;
+    const up = !!it.upright;
+    const [len, deep] = up ? [u(it.h), u(it.w)] : [u(it.w), u(it.h)];
+    // On the canvas never deeper than the strip leaves between its terminals' numbers; on paper a tag's full size.
+    const size = screen ? Math.min(BEST, (deep * 0.4) / (CAP_HEIGHT + 0.5)) : BEST;
+    const w = textWidth(text, size) + size * 0.7;
+    const h = size * (CAP_HEIGHT + 0.5);
+    const total = pieces.reduce((a, q) => a + q.w, 0) || 1;
+    const at = pieces.findIndex((q) => q.kind === "carrier");
+    const mid = at < 0 ? len / 2 : (len * (pieces.slice(0, at).reduce((a, q) => a + q.w, 0) + pieces[at]!.w / 2)) / total;
+    // Kept on the strip, where it's long enough for it; one of a terminal or two reads across its rail, so it's least over what's beside it.
+    const along = w >= len ? len / 2 : Math.max(w / 2, Math.min(len - w / 2, mid));
+    const short = w > len && deep >= w;
+    return { text, cx: X(it.x) + (up ? deep / 2 : along), cy: Y(it.y) + (up ? along : deep / 2), w, h, size, up: short ? !up : up };
   }
   const LENS: Record<string, string> = { Rd: "#e03131", Ye: "#fcc419", Gn: "#2f9e44", Bu: "#1c7ed6", Wh: "#ffffff", Cl: "#f1f3f5" };
   /** A backplate sheet's plate, in its own mm (it's measured from its corner). */
@@ -492,7 +519,7 @@
       {#each [...pp.neutral.map((b) => ["N", b] as const), ...pp.earth.map((b) => ["E", b] as const)] as [nm, b], i (i)}
         <rect class={nm === "N" ? "busbar" : "ebar"} {...at(b)} />
         {@const bs = markIn(u(b.w) * 0.8)}
-        <text class="tag halo" x={X(it.x + b.x + b.w / 2)} y={Y(it.y + b.y + b.h / 2)} font-size={Math.min(bs, u(b.w))} text-anchor="middle" dominant-baseline="central">{nm}</text>
+        <text class="tag halo" x={X(it.x + b.x + b.w / 2)} y={onCaps(Y(it.y + b.y + b.h / 2), Math.min(bs, u(b.w)))} font-size={Math.min(bs, u(b.w))} text-anchor="middle">{nm}</text>
       {/each}
       <text class="tag halo" x={x + w / 2} y={y + h - SMALLEST * 0.6} font-size={markIn(w * 0.1)} text-anchor="middle">{panName(it)}</text>
     {:else if it.kind === "trunking"}
@@ -739,8 +766,8 @@
           {@const cw = c ? cutoutText(cs) : ""}
           {@const ts = fitLabel(text, w, c ? h * 0.45 : h)}
           {@const cz = c ? Math.min(SMALLEST, (w * 0.9) / (cw.length * CHAR), h * 0.3) : 0}
-          <text class="tag halo" x={cx} y={c ? cy - ts.size * 0.55 : cy} font-size={ts.size} text-anchor="middle" dominant-baseline="central" transform={ts.vertical ? `rotate(-90 ${cx} ${cy})` : undefined}>{text}</text>
-          {#if c}<text class="tag halo" x={cx} y={cy + cz * 0.65} font-size={cz} text-anchor="middle" dominant-baseline="central">{cw}</text>{/if}
+          <text class="tag halo" x={cx} y={onCaps(c ? cy - ts.size * 0.55 : cy, ts.size)} font-size={ts.size} text-anchor="middle" transform={ts.vertical ? `rotate(-90 ${cx} ${cy})` : undefined}>{text}</text>
+          {#if c}<text class="tag halo" x={cx} y={onCaps(cy + cz * 0.65, cz)} font-size={cz} text-anchor="middle">{cw}</text>{/if}
         {:else}
           <text class="tag halo" x={cx} y={y + h + SMALLEST * 1.05} font-size={SMALLEST} text-anchor="middle">{text}</text>
           {#if c}
@@ -755,7 +782,7 @@
         {#each [0.2, 0.4, 0.6, 0.8] as f (f)}<circle class="button" cx={x + w * f} cy={y + h * 0.81} r={Math.min(w, h) * 0.055} />{/each}
         {#if screen}
           {@const ts = fitLabel(text, w * 0.76, h * 0.5)}
-          <text class="tag" x={x + w / 2} y={y + h * 0.38} font-size={ts.size} text-anchor="middle" dominant-baseline="central">{text}</text>
+          <text class="tag" x={x + w / 2} y={onCaps(y + h * 0.38, ts.size)} font-size={ts.size} text-anchor="middle">{text}</text>
         {:else}
           <text class="tag halo" x={x + w / 2} y={y + h + SMALLEST * 1.05} font-size={SMALLEST} text-anchor="middle">{text}</text>
         {/if}
@@ -834,7 +861,7 @@
                 {@const off = (across ? h : w) * [0.13, 0.87, 0.3][n]!}
                 {@const nx = across ? x + a + len / 2 : x + off}
                 {@const ny = across ? y + off : y + a + len / 2}
-                {#if ns.size > 4 * screen}<text class="tag" x={nx} y={ny} font-size={ns.size} text-anchor="middle" dominant-baseline="central" transform={ns.vertical ? `rotate(-90 ${nx} ${ny})` : undefined}>{terminalWord(t)}</text>{/if}
+                {#if ns.size > 4 * screen}<text class="tag" x={nx} y={onCaps(ny, ns.size)} font-size={ns.size} text-anchor="middle" transform={ns.vertical ? `rotate(-90 ${nx} ${ny})` : undefined}>{terminalWord(t)}</text>{/if}
               {/each}
             {/if}
           {/each}
@@ -860,17 +887,30 @@
           {/each}
         {/if}
         {/if}
+        {#if !sp?.length}
         <text
           class="tag"
           class:halo={fit.halo}
           x={x + w / 2}
-          y={y + h / 2}
+          y={onCaps(y + h / 2, fit.size)}
           font-size={fit.size}
           text-anchor="middle"
-          dominant-baseline="central"
           transform={fit.vertical ? `rotate(-90 ${x + w / 2} ${y + h / 2})` : undefined}>{text}</text
         >
+        {/if}
       {/if}
+    {/if}
+  {/each}
+  <!-- Each terminal strip's name (v0.9 E245), over the strips: on a small white plate with an outline at a tag's full size,
+       where its marker carrier is, else in its middle; up it on an upright rail. -->
+  {#each drawn.filter((d) => d.it.kind === "device" && !d.back && itemStrip(project, d.it)) as d (d.it.id + (d.own ? "" : "~") + "strip")}
+    {@const it = d.it}
+    {@const q = stripPlate(it)}
+    {#if q}
+      <g transform={q.up ? `rotate(-90 ${q.cx} ${q.cy})` : undefined}>
+        <rect class="stripplate" x={q.cx - q.w / 2} y={q.cy - q.h / 2} width={q.w} height={q.h} />
+        <text class="tag" x={q.cx} y={onCaps(q.cy, q.size)} font-size={q.size} text-anchor="middle">{q.text}</text>
+      </g>
     {/if}
   {/each}
   <!-- Label plates' words, over what's on them (v0.8 E252): in one of nine places (v0.4.x T12), clear of the edge by
@@ -1172,6 +1212,12 @@
   }
   .cutout {
     fill: #fff;
+    stroke: #000;
+    stroke-width: 0.18;
+  }
+  /* A strip's name plate (v0.9 E245). */
+  .stripplate {
+    fill: var(--paper, #fff);
     stroke: #000;
     stroke-width: 0.18;
   }

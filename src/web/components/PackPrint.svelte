@@ -6,6 +6,7 @@
    * beside what they measure, a level further out where a figure would touch another (`dimLevels`). Each device's
    * arrow, the way up it's fitted (E378), is drawn here as on screen.
    */
+  import { CAP_HEIGHT } from "../../core/textwidth";
   import { cornersIn, roundedPath } from "../../core/plateshape";
   import type { Project } from "../../core/model";
   import { buildPack, cellLines, checklistCols, dimLevels, placeNumbers, rowLines, PACK_NO_R, PACK_TABLE_HEAD, DIM_GAP, DIM_STEP, type PackDim, type PackItem, type PackMark, type PackPage, type PackRow, type PackTable, type PackRun, type StripStep } from "../../core/buildpack";
@@ -508,7 +509,7 @@
             {#if it.heavy}<text class="unset" x={it.x} y={it.y + c + 3.2 / f.k} font-size={2.6 / f.k} text-anchor="middle">cut-out not set</text>{/if}
             {#if it.no !== undefined}
               <circle class="noc" cx={it.x} cy={it.y - c - 2.6 / f.k} r={2.2 / f.k} style:stroke-width={0.2 / f.k} />
-              <text class="no" x={it.x} y={it.y - c - 2.6 / f.k} font-size={2.6 / f.k} text-anchor="middle" dominant-baseline="central">{it.no}</text>
+              <text class="no" x={it.x} y={it.y - c - 2.6 / f.k + (2.6 * CAP_HEIGHT) / 2 / f.k} font-size={2.6 / f.k} text-anchor="middle">{it.no}</text>
             {/if}
           {:else if it.kind === "cutout" && it.d}
             <circle class="item" class:heavy={it.heavy} cx={it.x + it.w / 2} cy={it.y + it.h / 2} r={it.d / 2} style:stroke-width={(it.heavy ? 0.35 : 0.15) / f.k} />
@@ -546,7 +547,7 @@
               <polygon class="up" points="{a.to[0]},{a.to[1]} {a.to[0] - ux * s - uy * s * 0.4},{a.to[1] - uy * s + ux * s * 0.4} {a.to[0] - ux * s + uy * s * 0.4},{a.to[1] - uy * s - ux * s * 0.4}" />
             {/if}
             <circle class="noc" cx={n.at[0]} cy={n.at[1]} r={PACK_NO_R / f.k} style:stroke-width={0.2 / f.k} />
-            <text class="no" x={n.at[0]} y={n.at[1]} font-size={2.6 / f.k} text-anchor="middle" dominant-baseline="central">{it.no}</text>
+            <text class="no" x={n.at[0]} y={n.at[1] + (2.6 * CAP_HEIGHT) / 2 / f.k} font-size={2.6 / f.k} text-anchor="middle">{it.no}</text>
           {/if}
         {/each}
       </g>

@@ -2542,8 +2542,9 @@ function keepViewsSized(project: Project): void {
       const inside = it.x + it.w <= s.x + s.w + 0.5 && it.y + it.h <= s.y + s.h + 0.5;
       [it.w, it.h] = [w, h];
       if (!inside) continue;
-      it.x = Math.max(Math.min(it.x, s.x), Math.min(it.x, s.x + s.w - w));
-      it.y = Math.max(Math.min(it.y, s.y), Math.min(it.y, s.y + s.h - h));
+      // Never past where a layout starts on a sheet (0, 0), which leaves its title and its size room inside the border.
+      it.x = Math.max(Math.min(it.x, 0), Math.min(it.x, s.x + s.w - w));
+      it.y = Math.max(Math.min(it.y, 0), Math.min(it.y, s.y + s.h - h));
     }
 }
 
