@@ -8,13 +8,16 @@
   import logo from "../logo/ferrule.svg";
   import SheetThumb from "./SheetThumb.svelte";
   import { inDevelopment } from "../../core/version";
+  import { opening } from "../opening.svelte";
   import { update, watchUpdates } from "../updates.svelte";
   /** Which Ferrule this is (v0.8 E298): a page left open says which build it is. */
   let version = $state("");
   watchUpdates();
   void api.status().then((st) => (version = st.version)).catch(() => {});
 
-  let { onopen }: { onopen: (id: string) => void } = $props();
+  let { onopen }: { onopen: (id: string, name?: string) => Promise<void> } = $props();
+  /** A file's name as it's said: without its ending. */
+  const said = (path: string) => fileOf(path).replace(/\.ferrule$/i, "");
 
   let projects: ProjectSummary[] = $state([]);
   let loading = $state(true);
@@ -52,7 +55,8 @@
   async function openFile(path: string) {
     browsing = false;
     try {
-      onopen((await api.open(path)).id);
+      // Up from the click (v0.9 E210), here and below: what's waited on before it's opened is most of the wait.
+      await opening.during(`Opening ${said(path)}…`, async () => onopen((await api.open(path)).id, said(path)));
     } catch (e) {
       error = (e as Error).message;
     }
@@ -131,10 +135,13 @@
 
   async function example(name: string) {
     try {
-      const res = await fetch(`/api/examples/${encodeURIComponent(name)}`, { method: "POST" });
-      const body = await res.json();
-      if (!res.ok) throw new Error(body.error ?? res.statusText);
-      onopen(body.id);
+      const what = name.toUpperCase();
+      await opening.during(`Making ${what}…`, async () => {
+        const res = await fetch(`/api/examples/${encodeURIComponent(name)}`, { method: "POST" });
+        const body = await res.json();
+        if (!res.ok) throw new Error(body.error ?? res.statusText);
+        await onopen(body.id, what);
+      });
     } catch (err) {
       error = (err as Error).message;
     }
@@ -145,8 +152,8 @@
   async function create(e: SubmitEvent) {
     e.preventDefault();
     try {
-      const p = await api.create(name.trim(), useLibrary);
-      onopen(p.id);
+      const what = name.trim();
+      await opening.during(`Opening ${what}…`, async () => onopen((await api.create(what, useLibrary)).id, what));
     } catch (err) {
       error = (err as Error).message;
     }
@@ -210,7 +217,7 @@
               </div>
             </div>
           {:else}
-            <button class="open" onclick={() => onopen(p.id)} title={p.path}>
+            <button class="open" onclick={() => void onopen(p.id, p.name)} title={p.path}>
               <SheetThumb id={p.id} modified={p.modified} />
               <div class="text">
                 <!-- Its title, and under it its file's name (v0.8 E188), so a copy and its original are told apart. -->

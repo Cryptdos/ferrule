@@ -4,6 +4,9 @@
   import { Editor } from "./editor.svelte";
   import EditorView from "./components/EditorView.svelte";
   import Picker from "./components/Picker.svelte";
+  import OpeningNotice from "./components/OpeningNotice.svelte";
+  import { drawn, opening } from "./opening.svelte";
+  import { tick } from "svelte";
   import PrintView from "./components/PrintView.svelte";
   import { settleProject } from "../core/elementindex";
   import type { Project } from "../core/model";
@@ -32,28 +35,53 @@
     return new URLSearchParams(location.search).get("project");
   }
 
-  async function open(id: string | null) {
+  /** The project list is up: not while a project's opened from inside another, or as the page starts on one. */
+  let listed = $state(false);
+  /** Which opening is the last asked for: the browser's back button can ask for another while one's on. */
+  let asked = 0;
+
+  async function open(id: string | null, name = "") {
+    const mine = ++asked;
     error = "";
-    if (editor) {
-      await editor.saveNow();
-      editor.close();
-    }
-    editor = null;
+    const shut = async () => {
+      if (editor) {
+        await editor.saveNow();
+        editor?.close();
+      }
+      editor = null;
+    };
     if (!id) {
+      await shut();
+      listed = true;
       history.replaceState(null, "", location.pathname);
       return;
     }
-    try {
-      const [{ project, version, file, path }] = await Promise.all([api.load(id), loadAvoid()]);
-      editor = new Editor(project, version);
-      editor.fileName = file;
-      editor.filePath = path;
-      editor.watch();
-      const url = `?project=${encodeURIComponent(id)}`;
-      if (location.search !== url) history.pushState(null, "", url);
-    } catch (e) {
-      error = (e as Error).message;
-    }
+    // From the click until it's drawn (v0.9 E210); its name's its file's, known once it's read where it wasn't given.
+    await opening.during(name ? `Opening ${name}…` : "Opening…", async () => {
+      await shut();
+      try {
+        const [{ project, version, file, path }] = await Promise.all([api.load(id), loadAvoid()]);
+        if (mine !== asked) return;
+        if (!name) {
+          opening.say(`Opening ${file.replace(/\.ferrule$/i, "")}…`);
+          await drawn();
+          if (mine !== asked) return;
+        }
+        const next = new Editor(project, version);
+        next.fileName = file;
+        next.filePath = path;
+        next.watch();
+        const url = `?project=${encodeURIComponent(id)}`;
+        if (location.search !== url) history.pushState(null, "", url);
+        editor = next;
+        listed = false;
+        await tick();
+      } catch (e) {
+        if (mine !== asked) return;
+        error = (e as Error).message;
+        listed = true;
+      }
+    });
   }
 
   if (!printData) void open(currentId());
@@ -73,10 +101,11 @@
   <PrintView project={printData} {autoprint} {solo} {only} {plates} {pack} {shots} {layouts} />
 {:else if editor}
   <EditorView {editor} onclose={() => void open(null)} onopen={(id) => void open(id)} />
-{:else}
+{:else if listed}
   {#if error}<p class="error">{error}</p>{/if}
-  <Picker onopen={(id) => void open(id)} />
+  <Picker onopen={open} />
 {/if}
+<OpeningNotice />
 
 <style>
   .error {
