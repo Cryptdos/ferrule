@@ -27,7 +27,7 @@ import { benchOf, codeRects, contactKind, contactOperator, contactPole, isolator
 import { markingSupply, numberingTerminal, railFedTests, refreshConductors, withElementIndex } from "./conductors";
 import { wireTextHits } from "./wireroom";
 import { blockWays, earthConductors, isDataCable, isEarthBar, isFieldWire, isOnEarth, isScreenWire, routeOf } from "./wires";
-import { deviceRows } from "./devicerows";
+import { deviceRows, rowLeft, rowNeedsDevice, stripDevices } from "./devicerows";
 import { displayTag, elementTexts, tagPrefix } from "./tags";
 import { elementLocked, keepsTag, numberingLocked } from "./locks";
 import { columnOf } from "./geometry";
@@ -418,11 +418,12 @@ function checkAll(project: Project): Finding[] {
 
   // A31: once the project has devices, what has none yet: what it takes and draws isn't known.
   if (project.devices?.length) {
-    // An earth bar (v0.8 E149) takes and draws nothing: its device is for the bill of materials alone.
-    // A strip has its device when each of its terminals has one (v0.8 E316). Its end clamps, marker carriers and end
+    // An earth bar (v0.8 E149) and a terminal take and draw nothing, so neither's a thing that needs one (v0.9 E213,
+    // E214: `rowNeedsDevice`, which Design's *No device* goes by too). A strip's end clamps, marker carriers and end
     // plates aren't counted (v0.9 E176): they aren't really devices, and one's much the same as another.
-    const rows = deviceRows(project).filter((r) => r.type !== "Earth bar");
-    const none = rows.filter((r) => !(r.done ?? !!r.device));
+    const every = deviceRows(project);
+    const rows = every.filter(rowNeedsDevice);
+    const none = rows.filter(rowLeft);
     if (none.length)
       out.push({
         level: "warning",
@@ -430,6 +431,11 @@ function checkAll(project: Project): Finding[] {
         ids: [],
         devices: none[0]!.key,
       });
+    // A strip's terminals with none, a line a strip (v0.9 E214): they're laid out and listed all the same.
+    for (const r of every.filter((x) => x.group === "strips")) {
+      const s = stripDevices(project, r.tag);
+      if (s.none) out.push({ level: "info", message: `${r.tag}: ${s.none} of ${s.terminals} terminal${s.terminals === 1 ? "" : "s"} ${s.none === 1 ? "has" : "have"} no device yet, so ${s.none === 1 ? "it's laid out and listed as a generic one" : "they're laid out and listed as generic ones"}`, ids: [], devices: r.key });
+    }
   }
   out.push(...polesChecks(project));
   out.push(...plateTagChecks(project));

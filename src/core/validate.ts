@@ -882,7 +882,8 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
     }))
     .filter((it) => it.kind !== "dim" || it.dim!.points.length >= 2);
   // An earth bar's length comes from its points (v0.8 E229), whatever the file says.
-  for (const it of gaItems) fitEarthBar(it);
+  // One with a device has its device's, as it was saved (v0.9 E213).
+  for (const it of gaItems) if (!it.device) fitEarthBar(it);
   const boundaryY = typeof pg.boundaryY === "number" && Number.isFinite(pg.boundaryY) ? pg.boundaryY : null;
   return {
     id: pg.id as string,

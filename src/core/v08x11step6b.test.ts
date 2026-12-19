@@ -57,7 +57,7 @@ describe("E290: a page is a heading and four blocks", () => {
     expect(win).toContain('<h4 class="uhead">Used by · {usedRows.length}</h4>');
   });
   test("E291's settings: electrical ones in Electrical, the rest in a block named for the kind", () => {
-    expect(page).toContain('const ELECTRICAL = new Set(["aux", "auxNc", "testPin", "safety", "rating"]);');
+    expect(page).toContain('const ELECTRICAL = new Set(["aux", "auxNc", "testPin", "safety"]);');
     expect(markup(page)).toContain("{#each electrical as d (d.field)}{@render drive(d)}{/each}");
     expect(markup(page)).toContain("{#each kindBlock as d (d.field)}{@render drive(d)}{/each}");
   });

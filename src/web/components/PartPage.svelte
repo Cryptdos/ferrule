@@ -4,7 +4,7 @@
    * poles, rating, size, colour). Ticked parts are set together with *Set picked to…*. Parts are made and deleted in
    * Draft only; a device is edited in the Devices window (E266).
    */
-  import { deviceRows, deviceSuits, rowTarget } from "../../core/devicerows";
+  import { deviceRows, deviceSuits, rowNeedsDevice, rowTarget, stripDevices } from "../../core/devicerows";
   import { deviceCell, kindColumns, sizeText, DEVICE_COL_LABELS } from "../../core/devices";
   import { setDevices } from "../../core/ops";
   import type { Editor } from "../editor.svelte";
@@ -23,6 +23,11 @@
   const says = $derived(dev ? kindColumns(dev.kind, [dev]).map((c) => ({ label: DEVICE_COL_LABELS[c], cell: deviceCell(dev, c, dev.kind) })) : []);
   const at = $derived(row ? rowTarget(editor.project, row.key) : undefined);
   const ticked = $derived(editor.deviceTicks.length);
+  /** A strip's terminals by device (v0.9 E214): its page says what they are, and its window is where they're picked. */
+  const strip = $derived(row?.group === "strips" ? stripDevices(editor.project, row.tag) : undefined);
+  /** An earth bar (v0.9 E213): its size is worked out, and a device is only for one of a size of its own. */
+  const bySize = $derived(!!row && !strip && !rowNeedsDevice(row));
+  const stripSays = $derived(strip ? (!strip.none && strip.devices.length === 1 ? strip.devices[0]!.device.name : strip.none === strip.terminals ? "no devices yet" : strip.none ? `${strip.none} with no device yet` : `${strip.devices.length} devices`) : "");
   /** *Set up* (v0.8 E348): its device in the fly-out, for the part it was opened on. */
   let setUpFor = $state("");
   const setUp = $derived(!!row && setUpFor === row.key);
@@ -39,10 +44,10 @@
       <span class="tile"><Icon name="devices" size={18} /></span>
       <div class="ptitle">
         <strong class="tag">{row.tag || row.type}</strong>
-        <span class="sub">{[row.what || row.type, dev ? dev.name : "no device yet"].join(" · ")}</span>
+        <span class="sub">{[row.what || row.type, strip ? stripSays : dev ? dev.name : bySize ? "by its size" : "no device yet"].join(" · ")}</span>
       </div>
       <span class="grow"></span>
-      <button class="icon" class:active={setUp} onclick={() => ((setUpFor = setUp ? "" : row.key), (tab = "steps"))} title="Set up: its device, as steps"><Icon name="setup" /></button>
+      {#if !strip}<button class="icon" class:active={setUp} onclick={() => ((setUpFor = setUp ? "" : row.key), (tab = "steps"))} title="Set up: its device, as steps"><Icon name="setup" /></button>{/if}
       <!-- Its *···* (v0.9 E57, P4, P5): what's needed now and then, not a text button among the icons. -->
       <span class="menu" use:dismiss={{ isOpen: () => menu, close: () => (menu = false) }}>
         <button class="icon" class:active={menu} aria-label="More" title="Go to it on the drawing" aria-haspopup="menu" onclick={() => (menu = !menu)}><Icon name="more" /></button>
@@ -53,6 +58,24 @@
         {/if}
       </span>
     </div>
+    {#if strip}
+    <!-- A strip has no device of its own (v0.9 E214): what its terminals are, and the one place they're picked (R6). -->
+    <div class="card">
+      <div class="chead">
+        <span class="tile sm"><Icon name="devices" size={14} /></span>
+        <strong>Its terminals</strong>
+        <span class="q" title="A strip is built of its terminals, so each of them has a device and the strip has none. They're picked in its window, with its ends, its markers and its jumpers">?</span>
+        <span class="grow"></span>
+        <button onclick={() => editor.openStrip(row.tag)} title="Its terminals' devices, and its ends and markers, in the strip's window">Terminals…</button>
+      </div>
+      <div class="cbody">
+        <div class="says">
+          {#each strip.devices as d (d.device.id)}<div class="kv"><span class="n">{d.n} ×</span><span>{d.device.name}</span></div>{/each}
+          {#if strip.none}<div class="kv"><span class="n">{strip.none} ×</span><span class="unset">no device yet</span></div>{/if}
+        </div>
+      </div>
+    </div>
+    {:else}
     <div class="card">
       <div class="chead">
         <span class="tile sm"><Icon name="devices" size={14} /></span>
@@ -66,7 +89,7 @@
             const key = row.key;
             editor.apply((p) => setDevices(p, [key], v || null));
           }}>
-            <option value="">● none yet</option>
+            <option value="">{bySize ? "By its size" : "● none yet"}</option>
             {#each offered as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
           </select>
         </div>
@@ -78,11 +101,14 @@
             {#if dev.colour}<div class="kv"><span class="k">Colour</span><span>{dev.colour}</span></div>{/if}
             {#if dev.maker || dev.part}<div class="kv"><span class="k">Maker · Part</span><span>{[dev.maker, dev.part].filter(Boolean).join(" · ")}</span></div>{/if}
           </div>
+        {:else if bySize}
+          <p class="hint">Its size is worked out from its thread and its ways, and it's on the bill by it. Pick a device only for a bar of a size of its own, which it then takes.</p>
         {:else}
           <p class="hint">No device yet: pick one, or tick several in the list and use <em>Set device</em>. A device is made with <em>New device</em> in the list's head, or in the Devices window: <!-- With no device, the Devices window itself (v0.8 E279). --><button class="link" onclick={() => editor.openDevices([])} title="The Devices window: make a device there, then pick it here">Devices →</button></p>
         {/if}
       </div>
     </div>
+    {/if}
   {:else}
     <p class="hint">Pick a part in the list to see its page: its device, and what its device says. {#if ticked}{ticked} ticked: <em>Set device</em> in the list's head gives them all one.{/if} Parts are made and deleted in Draft.</p>
   {/if}
@@ -92,7 +118,7 @@
   <Flyout title="Set device: {editor.deviceTicks.length} picked" hint="every ticked part · Esc closes it" icon="devices" onclose={() => (editor.ticksSetUp = false)}>
     <DeviceSetUp {editor} keys={editor.deviceTicks} />
   </Flyout>
-{:else if row && setUp}
+{:else if row && setUp && !strip}
   <!-- Its device as steps (v0.8 E348), and the device itself edited on its second tab. -->
   <Flyout title="Set up: {row.tag || row.type}" hint="{row.what || row.type} · Esc closes it" icon="devices" onclose={() => (setUpFor = "")}>
     {#snippet tabs()}
@@ -241,6 +267,11 @@
     display: flex;
     flex-direction: column;
     gap: 3px;
+  }
+  .n {
+    min-width: 42px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
   }
   .kv {
     display: flex;

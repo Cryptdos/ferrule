@@ -384,13 +384,14 @@ export const earthBarWidth = (hole: string) => Math.ceil((3 * earthBarThread(hol
 export const earthBarLength = (points: number, hole: string) => Math.ceil(((points + 2) * earthBarPitch(hole)) / 10 - 1e-9) * 10;
 /**
  * An earth bar's size set from its thread and its ways (v0.8 E254), whichever way it lies, its start kept. Every op that
- * makes or changes a bar, and a file read, end with this. Nothing is sized by hand.
+ * makes or changes a bar, and a file read, end with this. Nothing is sized by hand. One given a device, a bar of a size
+ * of its own, is its device's length and width (v0.9 E213, R46).
  */
-export function fitEarthBar(it: GaItem): void {
+export function fitEarthBar(it: GaItem, dev?: Pick<ProjectDevice, "w" | "h">): void {
   if (it.kind !== "earthbar") return;
   const z = earthBarSize(it);
-  const L = earthBarLength(z.points, z.hole);
-  const W = earthBarWidth(z.hole);
+  const L = dev ? Math.max(dev.w, dev.h) : earthBarLength(z.points, z.hole);
+  const W = dev ? Math.min(dev.w, dev.h) : earthBarWidth(z.hole);
   if (it.h > it.w) {
     it.h = L;
     it.w = W;
@@ -408,7 +409,8 @@ export function fitEarthBar(it: GaItem): void {
 export function earthBarHoles(it: GaItem): { slots: [number, number][]; points: [number, number][]; d: number; slot: number } {
   const z = earthBarSize(it);
   const along = it.w >= it.h;
-  const p = earthBarPitch(z.hole);
+  // Closer together on a device's bar shorter than its ways would make it (v0.9 E213).
+  const p = Math.min(earthBarPitch(z.hole), z.length / (z.points + 1));
   const at = (s: number): [number, number] => (along ? [s, it.h / 2] : [it.w / 2, s]);
   const first = (z.length - (z.points - 1) * p) / 2;
   const pts = Array.from({ length: z.points }, (_, i) => first + i * p);

@@ -3132,7 +3132,7 @@ function addGaItemAs(project: Project, pageId: string, item: Omit<GaItem, "id">)
   const r = (v: number) => Math.round(v * 100) / 100;
   const it: GaItem = { ...item, id: newId("g"), x: r(item.x), y: r(item.y), w: Math.max(1, r(item.w)), h: Math.max(1, r(item.h)) };
   // An earth bar's length comes from its points (v0.8 E229).
-  fitEarthBar(it);
+  fitEarthBar(it, deviceById(project, it.device));
   // A controller's module is on one GA only.
   if (it.module && project.pages.some((pg) => (pg.gaItems ?? []).some((o) => o.module === it.module))) throw new OpError("That module's already on the panel");
   // A schematic device (or its door handle) is on one GA only.
@@ -3467,8 +3467,8 @@ function updateGaItemAs(project: Project, pageId: string, id: string, patch: Par
       if (!(EARTH_BAR_THREADS as readonly string[]).includes(t)) throw new OpError(`An earth bar's thread is ${EARTH_BAR_THREADS.join(", ")}`);
       it.hole = t;
     }
-    // Its length and width from its thread and ways, whatever was patched (v0.8 E254).
-    fitEarthBar(it);
+    // Its length and width from its thread and ways, whatever was patched (v0.8 E254), or its device's (v0.9 E213).
+    fitEarthBar(it, deviceById(project, it.device));
   }
   syncDetailFrames(project);
 }
@@ -4267,7 +4267,15 @@ export function removeProjectDevice(project: Project, id: string): void {
     if (st[k] === id) delete st[k];
   });
   for (const it of project.plant) if (it.device === id) delete it.device;
-  for (const page of project.pages) for (const it of page.gaItems ?? []) if (itemStrip(project, it)) fitGaItem(project, it);
+  for (const page of project.pages)
+    for (const it of page.gaItems ?? []) {
+      if (itemStrip(project, it)) fitGaItem(project, it);
+      // An earth bar's size is worked out again (v0.9 E213).
+      if (it.kind === "earthbar" && it.device === id) {
+        delete it.device;
+        fitEarthBar(it);
+      }
+    }
 }
 
 /** Each device a strip's ends and markers name (v0.8 E316), to clear or rename. */
@@ -4294,6 +4302,11 @@ function resizeDeviceItems(project: Project, id: string, old: { w: number; h: nu
         continue;
       }
       if (gaItemDevice(project, it)?.id !== id) continue;
+      // An earth bar is its device's size whatever it was (v0.9 E213).
+      if (it.kind === "earthbar") {
+        fitEarthBar(it, now);
+        continue;
+      }
       const turned = it.w === old.h && it.h === old.w && old.w !== old.h;
       if ((it.w === old.w && it.h === old.h) || turned) {
         it.w = turned ? now.h : now.w;
@@ -4452,6 +4465,7 @@ export function setDevices(project: Project, keys: string[], deviceId: string | 
       const it = earthBarById(project, id)!;
       if (deviceId) it.device = deviceId;
       else delete it.device;
+      fitEarthBar(it, deviceById(project, it.device));
     } else if (kind === "strip") {
       // A device a terminal (v0.8 E316): each of the strip's terminals it suits takes it; none, all are cleared.
       // One of levels of different kinds (v0.9 E103) goes where its levels' kinds follow each other along the strip.

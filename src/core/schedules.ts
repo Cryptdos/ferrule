@@ -588,7 +588,7 @@ export function billOfMaterials(project: Project): BomRow[] {
         const dev = gaItemDevice(project, it);
         const z = earthBarSize(it);
         if (dev) add(`dev:${dev.id}`, { item: dev.name, maker: dev.maker, part: dev.part, quantity: 1, unit: "each" }, []);
-        else add(`ebar:${z.hole}:${z.points}:${z.length}x${z.width}`, { item: `Earth bar ${z.hole}, ${z.points} ways, ${z.length} × ${z.width} mm (no device picked)`, maker: "", part: "", quantity: 1, unit: "each" }, []);
+        else add(`ebar:${z.hole}:${z.points}:${z.length}x${z.width}`, { item: `Earth bar ${z.hole}, ${z.points} ways, ${z.length} × ${z.width} mm`, maker: "", part: "", quantity: 1, unit: "each" }, []);
       } else if (it.kind === "label") {
         add(`label:${it.w}x${it.h}`, { item: `Label plate ${it.w} × ${it.h} mm`, maker: "", part: "", quantity: 1, unit: "each" }, [resolveFields(it.text ?? "", project).replace(/\n/g, " / ")]);
       } else if (it.kind === "device") {

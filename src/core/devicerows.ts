@@ -151,9 +151,29 @@ export function deviceRows(project: Project): DeviceRow[] {
 export const deviceSuits = (d: Pick<ProjectDevice, "kind">, row: Pick<DeviceRow, "suits">): boolean =>
   row.suits.length ? row.suits.some((k) => suitsKind(d, k)) : !d.kind;
 
-/** The rows a device is picked for. */
 /** Whether a row has its device (a strip: every terminal has one, v0.8 E316). */
 export const rowHasDevice = (r: DeviceRow): boolean => r.done ?? !!r.device;
+
+/**
+ * Whether a row's thing needs a device (v0.9 E213, E214), read alike by Design's *No device* and Check's line. An earth
+ * bar's size is worked out from its thread and ways, so a device is only for one of a size of its own; a terminal strip's
+ * devices are its terminals', and what they take and draw is nothing: Check says those by strip.
+ */
+export const rowNeedsDevice = (r: DeviceRow): boolean => r.type !== "Earth bar" && r.group !== "strips";
+/** What's left to give a device: what needs one and has none. */
+export const rowLeft = (r: DeviceRow): boolean => rowNeedsDevice(r) && !rowHasDevice(r);
+
+/** A strip's terminals by device (v0.9 E214): each device with how many have it, the most first, and how many have none. */
+export function stripDevices(project: Project, strip: string): { devices: { device: ProjectDevice; n: number }[]; none: number; terminals: number } {
+  const ts = stripTerminals(project, strip);
+  const by = new Map<string, number>();
+  let none = 0;
+  for (const e of ts) {
+    if (deviceById(project, e.device)) by.set(e.device!, (by.get(e.device!) ?? 0) + 1);
+    else none++;
+  }
+  return { devices: [...by].map(([id, n]) => ({ device: deviceById(project, id)!, n })).sort((a, b) => b.n - a.n || a.device.name.localeCompare(b.device.name)), none, terminals: ts.length };
+}
 
 /** The devices a row uses (a strip: all of them, v0.8 E316). */
 export const rowDevices = (r: DeviceRow): string[] => r.uses ?? (r.device ? [r.device.id] : []);
