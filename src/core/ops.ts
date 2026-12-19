@@ -2026,7 +2026,9 @@ export function viewToPlace(project: Project, pageId: string, plantId: string): 
   const copy: Project = JSON.parse(JSON.stringify(project));
   const page = getPage(copy, pageId);
   page.boundaryY = null;
-  return placePlantView(copy, page.id, plantId, [10, 10]).params;
+  // At the sheet's foot, so after any view of it there: at the top left it could tie with one, and their ids would say
+  // which is the first.
+  return placePlantView(copy, page.id, plantId, [AREA_UNITS.w, AREA_UNITS.h]).params;
 }
 
 export { plantDrawnOnce } from "./modules";

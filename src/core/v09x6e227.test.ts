@@ -78,6 +78,14 @@ describe("v0.9 E227: drawn full and dialled back", () => {
     expect(next).toMatchObject({ first: 6, count: 10 });
   });
 
+  test("a view already at the top left of the sheet is the first, whatever its id", () => {
+    const { p, pg, m } = uio();
+    const first = placePlantView(p, pg, m.id, [10, 10]);
+    setViewChannels(p, pg, first.id, 6);
+    first.id = "zzzz";
+    expect(viewToPlace(p, pg, m.id).ptitle).toContain("IO7–16");
+  });
+
   test("wider than the sheet: as many as fit, from the first, and the rest on the next", () => {
     const { p, pg, pg2, m } = uio(40);
     const a = placePlantView(p, pg, m.id, [10, 20]);
