@@ -18,7 +18,8 @@ import { roleFeeds, systemOf, toNeutral, voltageBand } from "./model";
 import { isBar, roleTerminal, supplyRoles, isProtective } from "./symbols";
 import { isFieldLink, netJoins } from "./conductors";
 import { givesOf, takesList, type Taken } from "./devices";
-import { compile, type Circuit } from "./sim";
+import { linePins } from "./points";
+import { compile, pinNode, type Circuit } from "./sim";
 
 /** The short list offered; any other can be typed. */
 export const SUPPLY_CHOICES = ["24 V AC", "24 V DC", "230 V AC", "400 V AC", "12 V DC"];
@@ -292,17 +293,34 @@ function onEnds(project: Project, r: Reach): (node: string) => On[] {
  * reaches a low-voltage supply's conductor, every switch closed, loads
  * cutting, or the output of a transformer or plant power output whose device
  * gives a low voltage; otherwise extra-low, a core on no supply (a 0–10 V
- * signal) included.
+ * signal) included. A power output whose device doesn't say what it gives is
+ * in the band of its plant's power input (v0.9 E257): a drive's motor cable
+ * is at the voltage the drive's fed with, and what it feeds in its turn too.
  */
 export function conductorBand(project: Project, c = compile(project)): (conductor: string) => "lv" | "elv" {
   const r = reach(project, c);
   const at = onEnds(project, r);
   const lvSources = r.supplies.filter((s) => s.gives && !s.picked && voltageBand({ voltage: s.gives.v, system: s.gives.ac ? "1ph" : "dc" }) === "lv");
-  return (conductor) => {
-    if (at(conductor).some((o) => voltageBand(o.supply) === "lv")) return "lv";
-    const root = r.uf.find(conductor);
-    return lvSources.some((s) => s.phases.has(root) || s.rets.has(root)) ? "lv" : "elv";
+  const lv = (node: string): boolean => {
+    if (at(node).some((o) => voltageBand(o.supply) === "lv")) return true;
+    const root = r.uf.find(node);
+    return lvSources.some((s) => s.phases.has(root) || s.rets.has(root));
   };
+  let unsaid = r.supplies.filter((s) => !s.gives && !s.picked).flatMap((s) => {
+    const m = /^plant:([^:]+):(.+)$/.exec(s.el);
+    const item = m ? project.plant.find((p) => p.id === m[1]) : undefined;
+    if (!item || item.points?.find((q) => q.name === m![2])?.form !== "supply-out") return [];
+    const fed = (item.points ?? []).filter((q) => q.form === "supply-in").flatMap(linePins).map((t) => pinNode(item.id, t));
+    return fed.length ? [{ s, fed }] : [];
+  });
+  // Round again while one more is found: an output can feed the next plant's power input.
+  for (let more = true; more; ) {
+    const found = unsaid.filter((x) => x.fed.some(lv));
+    more = found.length > 0;
+    lvSources.push(...found.map((x) => x.s));
+    unsaid = unsaid.filter((x) => !found.includes(x));
+  }
+  return (conductor) => (lv(conductor) ? "lv" : "elv");
 }
 
 /**
