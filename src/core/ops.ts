@@ -2517,14 +2517,47 @@ export function ensurePanel(project: Project, box: Partial<PanelBox> = {}): bool
   return made;
 }
 
+/** The size a surface's scale is worked out from (v0.9 E231): its own, or the whole front's for backplates split from one. */
+const fitBox = (p: Page, box: { w: number; h: number }): [number, number] => (p.ga!.at ? [box.w, box.h] : [p.ga!.enclosure.w, p.ga!.enclosure.h]);
+/** A surface given another scale (v0.9 E231), and each view of it on a sheet that was at its own scale with it. */
+function rescale(project: Project, surface: Page, scale: number): void {
+  const ga = surface.ga!;
+  if (ga.scale === scale) return;
+  for (const it of project.pages.flatMap((p) => p.gaItems ?? [])) if (it.surface === surface.id && it.zoom && Math.abs(it.zoom - 1 / ga.scale) < 1e-9) it.zoom = 1 / scale;
+  ga.scale = scale;
+}
+/**
+ * Every view's frame the size of what it shows (v0.9 E231), at its scale: a surface made bigger or smaller takes its
+ * views with it. One that was inside the sheet's border and would now run past it is moved in, up or to the left.
+ */
+function keepViewsSized(project: Project): void {
+  const s = detailSpace();
+  for (const page of project.pages)
+    for (const it of page.gaItems ?? []) {
+      if (!isView(it) || !it.zoom) continue;
+      const d = detailOf(project, it);
+      if (!d) continue;
+      const [w, h] = [(it.turned ? d.it.h : d.it.w) * it.zoom, (it.turned ? d.it.w : d.it.h) * it.zoom];
+      if (Math.abs(w - it.w) < 1e-6 && Math.abs(h - it.h) < 1e-6) continue;
+      const inside = it.x + it.w <= s.x + s.w + 0.5 && it.y + it.h <= s.y + s.h + 0.5;
+      [it.w, it.h] = [w, h];
+      if (!inside) continue;
+      it.x = Math.max(Math.min(it.x, s.x), Math.min(it.x, s.x + s.w - w));
+      it.y = Math.max(Math.min(it.y, s.y), Math.min(it.y, s.y + s.h - h));
+    }
+}
+
 /**
  * The panel's surfaces brought up to date with its box, its doors, its compartments and its walls (v0.9 E85): each its
- * size and its name, an internal wall's two faces there with it and gone without it, and all in their order.
+ * size and its name, its scale worked out again where it was the one worked out before (v0.9 E231; `was` the front's size
+ * before, where it's changed), its views on sheets with it, an internal wall's two faces there with it and gone without it, and all in their order.
  */
-export function syncPanel(project: Project): void {
+export function syncPanel(project: Project, was?: { w: number; h: number }): void {
   const box = project.panel;
   if (!box) return;
   const walls = box.walls ?? [];
+  // What each surface was drawn to fit (v0.9 E231): its own size, or for a backplate that's a part of the front, the front's.
+  const fitted = new Map(project.pages.filter((p) => p.surface && p.ga).map((p) => [p.id, p.ga!.scale === fitScale(...fitBox(p, was ?? box))] as const));
   // A wall gone takes its faces; a new one has both.
   for (const p of project.pages.filter((x) => x.ga?.view === "wall" && !walls.some((w) => w.id === x.ga!.wall?.id))) dropSurface(project, p);
   for (const w of walls)
@@ -2541,7 +2574,9 @@ export function syncPanel(project: Project): void {
     else if (ga.at) ga.enclosure = { w: ga.enclosure.w, h: ga.enclosure.h, d: box.d };
     else ga.enclosure = { w: box.w, h: box.h, d: box.d };
     if (ga.plate && (ga.plate.w > ga.enclosure.w || ga.plate.h > ga.enclosure.h)) delete ga.plate;
+    if (fitted.get(p.id)) rescale(project, p, fitScale(...fitBox(p, box)));
   }
+  keepViewsSized(project);
   const names = plateNames(project);
   for (const p of project.pages) if (p.surface && p.ga) p.title = surfaceName(project, p, names);
   const rank = (p: Page) => SURFACE_ORDER.indexOf(p.ga!.view as (typeof SURFACE_ORDER)[number]);
@@ -2570,6 +2605,7 @@ export function setPanelSize(project: Project, size: Partial<Pick<PanelBox, "w" 
   const doors = front?.ga?.doors && doorPanes(front).map((d) => grown(d, `Door ${paneName(d)}`)).map(({ x, y, w, h, hinge, name }): DoorCell => ({ x, y, w, h, hinge, ...(name ? { name } : {}) }));
   const plates = project.pages.filter((p) => p.surface && p.ga?.view === "backplate" && p.ga.at).map((p) => ({ p, c: grown(plateCell(p), p.title) }));
   inNet(project, () => {
+  const was = { w: box.w, h: box.h };
   for (const { p, c } of plates) p.ga!.enclosure = { w: c.w, h: c.h, d: next.d };
   for (const w of box.walls ?? []) {
     const [across, along, wasAlong] = w.upright ? [next.w, next.h, box.h] : [next.h, next.w, box.w];
@@ -2579,7 +2615,7 @@ export function setPanelSize(project: Project, size: Partial<Pick<PanelBox, "w" 
   }
   Object.assign(box, next);
   if (doors) front!.ga!.doors = doors;
-  syncPanel(project);
+  syncPanel(project, was);
   if (front?.ga?.leaves) setLeaves(front.ga, front.ga.leaves);
   });
 }
