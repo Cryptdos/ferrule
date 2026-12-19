@@ -15,7 +15,7 @@ import { modulesOf } from "./modules";
 import type { Block3d } from "./panel3d";
 import { pointRef } from "./points";
 import { inputValue, type Circuit, type SimState } from "./sim";
-import { isPortKey } from "./terminals";
+import { portKeys } from "./terminals";
 import { contactOperator } from "./symbols";
 import { lampIn } from "./xref";
 
@@ -106,7 +106,7 @@ export function stateReader(project: Project, circuit: Circuit, blocks: readonly
     const up = powered(item);
     // A lead in each port it has drawn: its light's lit while it's supplied.
     const wired = viewsOf(item).flatMap((v) => item.terminals.filter((t) => conductorAt.has(`${v.id}:${t}`)));
-    const ports = item.terminals.filter(isPortKey);
+    const ports = portKeys(item.terminals);
     const links = ports.map((t, i) => [t, i] as const).filter(([t]) => wired.includes(t)).map(([, i]) => i);
     const channels = item.module ? (item.points ?? []).map((q) => is(pointRef(item.id, q.name))) : [];
     return (s, on) => {

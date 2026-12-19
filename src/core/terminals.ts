@@ -105,3 +105,6 @@ export function terminalById(item: Pick<PlantItem, "pins" | "terminals">, name: 
   const keys = (among ?? item.terminals).filter((t) => terminalId(item, t) === name);
   return keys.length === 1 ? keys[0]! : null;
 }
+
+/** An item's ports, in order (v0.9 E247): its terminals that are sockets, not those with no number yet. */
+export const portKeys = (terminals: readonly string[]): string[] => terminals.filter((t) => isPortKey(t) && !isBlankKey(t));

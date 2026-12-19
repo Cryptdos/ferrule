@@ -607,45 +607,111 @@ export function netSwitchModel(s: Size, ports: number): Solid[] {
   ];
 }
 
-/** What each of a controller's modules is: its plugs' colour by what they carry, and what its front says. */
-const MODULE: Record<string, { plug: string; says: string }> = {
-  psu: { plug: TONE.orange, says: "PSU" },
-  host: { plug: TONE.green, says: "CPU" },
-  di: { plug: "#2aa17a", says: "DI" },
-  do: { plug: TONE.orange, says: "DO" },
-  uio: { plug: "#e8e8e3", says: "UIO" },
-  ai: { plug: "#3f86c6", says: "AI" },
-  ao: { plug: "#8a63b5", says: "AO" },
-};
-/** A controller's module: one family in one housing, its pluggable terminals coloured by what they carry, its status lights; the host its network ports. */
-export function moduleModel(s: Size, type: string, channels: number): Solid[] {
+/** What a terminal of a controller carries, for its plug's colour. */
+export type Carries = "psu" | "di" | "do" | "uio" | "ai" | "ao" | "comms" | "other";
+const PLUG: Record<Carries, string> = { psu: "#e8e8e3", di: "#2aa17a", do: TONE.orange, uio: "#e8e8e3", ai: "#3f86c6", ao: "#8a63b5", comms: "#c7ccd0", other: TONE.light };
+const SAYS: Record<string, string> = { psu: "PSU", host: "CPU", di: "DI", do: "DO", uio: "UIO", ai: "AI", ao: "AO" };
+/** What's on a controller's module (v0.9 E247), as its project has it: its ports, its terminals in plugs, a light a channel. */
+export interface ModuleFace {
+  type: string;
+  /** Each port's kind, in order: its light is *link1* on. */
+  ports: string[];
+  /** Its plugs in order, a channel or a pair sharing a common each: how many terminals, and what they carry. */
+  plugs: { pins: number; carries: Carries }[];
+  /** Each channel's place among its points, from 1: its light is *io1* on. */
+  channels: number[];
+}
+/** A terminal's least and usual pitch in a plug, mm, and the room a port of each kind takes. */
+const PITCH = { least: 3.5, most: 5.08 } as const;
+const PORT_MM: Record<string, [number, number]> = { ethernet: [15, 13], fibre: [14, 12], "usb-a": [14, 7], "usb-b": [12, 11], "usb-micro-b": [9, 5], "usb-c": [10, 5] };
+/** A port on a front at `z`, its middle at (`x`, `y`): its surround, its opening, and a light its lead lights. */
+function portSolids(kind: string, x: number, y: number, z: number, link: number): Solid[] {
+  const [w, h] = PORT_MM[kind] ?? PORT_MM.ethernet!;
+  const at = (x0: number, y0: number, x1: number, y1: number, z0: number, z1: number, c: string, look = {}) => box(x - w / 2 + x0 * w, y - h / 2 + y0 * h, z0, x - w / 2 + x1 * w, y - h / 2 + y1 * h, z1, c, look);
+  const face = at(0, 0, 1, 1, z - 4, z, "#c2c8cc", { m: "metal" });
+  const light = box(x + w / 2 + 0.5, y - h / 2, z - 1, x + w / 2 + 1.8, y - h / 2 + 1.8, z, "#1d3323", { m: "lens", glow: `link${link}`, on: "#3ce073" });
+  const hole = (x0: number, y0: number, x1: number, y1: number) => at(x0, y0, x1, y1, z, z + 0.1, "#050708");
+  if (kind === "ethernet") return [face, hole(0.13, 0.22, 0.87, 0.9), hole(0.34, 0.08, 0.66, 0.24), light];
+  if (kind === "fibre") return [face, hole(0.1, 0.2, 0.46, 0.8), hole(0.54, 0.2, 0.9, 0.8), light];
+  if (kind === "usb-a") return [face, hole(0.06, 0.12, 0.94, 0.88), at(0.12, 0.5, 0.88, 0.76, z + 0.1, z + 0.2, TONE.white), light];
+  if (kind === "usb-b") return [face, hole(0.14, 0.12, 0.86, 0.9), at(0.3, 0.34, 0.7, 0.7, z + 0.1, z + 0.2, TONE.white), light];
+  return [face, hole(0.1, 0.24, 0.9, 0.76), light];
+}
+/**
+ * A controller's module (v0.9 E154, E247): one family in one housing, made from what's on it. Its ports along its top,
+ * each of its kind; its terminals in their order along its top and then its foot, in plugs by channel, each in the colour
+ * of what it carries (a module of one type in its type's), and all along its foot where it has ports; two rows where
+ * they don't fit one at a real pitch, and never more than its size has room for. Its own light, and one a channel.
+ */
+export function moduleModel(s: Size, f: ModuleFace): Solid[] {
   const { w, h, d } = s;
-  const k = MODULE[type] ?? { plug: TONE.light, says: type.toUpperCase().slice(0, 4) };
   const [y0, y1] = [h * 0.15, h * 0.85];
   const low = d * 0.66;
-  const pw = 24;
-  const n = Math.max(1, Math.min(8, Math.round((w * 0.92) / pw)));
-  const step = (w * 0.94) / n;
-  const plugs = (y: number, from = 0, c = k.plug): Solid[] =>
-    Array.from({ length: n - from }, (_, j): Solid[] => {
-      const i = j + from;
-      const x = w * 0.03 + i * step + 0.6;
-      const pins = Math.max(2, Math.round((step - 1.2) / 5));
-      return [box(x, y, low * 0.8, x + step - 1.2, y + h * 0.11, low + (d - low) * 0.55, c), ...Array.from({ length: pins }, (_, q) => round(x + ((q + 0.5) * (step - 1.2)) / pins, y + h * 0.055, Math.min(1.4, step * 0.06), low + (d - low) * 0.55, low + (d - low) * 0.55 + 0.2, TONE.steel, SCREW)).flat()];
-    }).flat();
-  // Its own light, then one a channel; the power supply's and the host's are their own.
-  const lights = type === "psu" ? 2 : type === "host" ? 6 : 1 + Math.max(4, Math.min(16, channels || 8));
-  const gap = Math.min(5.2, ((y1 - y0) * 0.84) / lights);
-  return [
-    box(0.2, 0, BACK, w - 0.2, h, low, "#4d575f"),
-    prism([[y0 - 2, low], [y0, d], [y1, d], [y1 + 2, low]], [0.2, w - 0.2], TONE.slate, { axis: "x" }),
-    ...(type === "host"
-      ? [...[0, 1].map((i) => box(w * 0.06 + i * 17, h * 0.02, low, w * 0.06 + i * 17 + 15, h * 0.13, d * 0.92, "#c2c8cc", { m: "metal" })), ...[0, 1].map((i) => box(w * 0.06 + i * 17 + 2, h * 0.04, d * 0.92, w * 0.06 + i * 17 + 13, h * 0.11, d * 0.92 + 0.1, "#050708")), ...plugs(h * 0.02, Math.min(n, Math.ceil(36 / step)))]
-      : plugs(h * 0.02, 0, type === "psu" ? "#e8e8e3" : k.plug)),
-    ...plugs(h * 0.87),
-    ...Array.from({ length: lights }, (_, i) => led(Math.min(5, w * 0.12), y0 + (y1 - y0) * 0.1 + i * gap, d, Math.min(1.5, gap * 0.34), i === 0 ? "power" : `io${i}`, "#4dea7c")),
-    text(w * 0.6, h * 0.42, d + 0.05, Math.min(6, w * 0.14), k.says, "#dfe4e8"),
-  ];
+  const W = w * 0.94;
+  const x0 = w * 0.03;
+  const out: Solid[] = [box(0.2, 0, BACK, w - 0.2, h, low, "#4d575f"), prism([[y0 - 2, low], [y0, d], [y1, d], [y1 + 2, low]], [0.2, w - 0.2], TONE.slate, { axis: "x" })];
+  // Its ports, along its top from its left; a second row under the first where they don't all go along it.
+  let [px, py, tall] = [x0, h * 0.02, 0];
+  f.ports.forEach((kind, i) => {
+    const [pw, ph] = PORT_MM[kind] ?? PORT_MM.ethernet!;
+    if (px > x0 && px + pw + 2 > x0 + W) [px, py, tall] = [x0, py + tall + 1.5, 0];
+    if (px + pw > w || py + ph > h * 0.45) return;
+    out.push(...portSolids(kind, px + pw / 2, py + ph / 2, py + ph > y0 ? d + 0.4 : d * 0.92, i + 1));
+    px += pw + 4;
+    tall = Math.max(tall, ph);
+  });
+  // Its terminals, shared between its two edges, whole plugs only.
+  const pins = f.plugs.reduce((n, q) => n + q.pins, 0);
+  const edges: ModuleFace["plugs"][] = [[], []];
+  let count = 0;
+  for (const q of f.plugs) {
+    edges[!f.ports.length && pins > 3 && count + q.pins / 2 <= pins / 2 ? 0 : 1]!.push(q);
+    count += q.pins;
+  }
+  edges.forEach((plugs, foot) => {
+    const all = plugs.reduce((n, q) => n + q.pins, 0);
+    if (!all) return;
+    const one = Math.floor(W / PITCH.least);
+    const rows = all > one ? 2 : 1;
+    const perRow = Math.ceil(all / rows);
+    const laid: ModuleFace["plugs"][] = [[], []];
+    const had = [0, 0];
+    for (const q of plugs) {
+      const r = rows === 1 || (!had[1] && had[0]! + q.pins <= Math.max(perRow, q.pins)) ? 0 : 1;
+      if (had[r]! + q.pins > one) continue;
+      laid[r]!.push(q);
+      had[r]! += q.pins;
+    }
+    const pitch = Math.min(PITCH.most, W / Math.max(had[0]!, had[1]!));
+    const tallRow = rows === 1 ? h * 0.11 : h * 0.065;
+    laid.forEach((row, r) => {
+      // The outer row lower than the inner, as a stepped one is, so both are reached.
+      const y = foot ? (rows === 1 ? h * 0.87 : h * (r ? 0.935 : 0.865)) : h * (rows === 1 ? 0.02 : r ? 0.005 : 0.075);
+      const front = low + (d - low) * (rows === 1 ? 0.55 : r ? 0.25 : 0.7);
+      let x = x0;
+      for (const q of row) {
+        const c = PLUG[q.carries];
+        const pw = q.pins * pitch;
+        out.push(box(x + 0.2, y, low * 0.8, x + pw - 0.2, y + tallRow, front, c));
+        for (let k = 0; k < q.pins; k++) out.push(round(x + (k + 0.5) * pitch, y + tallRow * 0.5, Math.min(1.4, pitch * 0.28, tallRow * 0.3), front, front + 0.2, "#2b3036"));
+        x += pw;
+      }
+    });
+  });
+  // Its own light, then one a channel, sixteen to a column.
+  const top = y0 + (y1 - y0) * 0.1;
+  const column = Math.min(16, Math.max(f.channels.length, 4));
+  const gap = Math.min(5.2, ((y1 - y0) * 0.84) / (column + 1));
+  const lx = Math.min(5, w * 0.12);
+  const r = Math.min(1.5, gap * 0.34);
+  out.push(led(lx, top, d, r, "power", "#4dea7c"));
+  f.channels.forEach((n, i) => {
+    const x = lx + Math.floor(i / column) * Math.min(5, w * 0.1);
+    if (x + r < w * 0.45) out.push(led(x, top + (1 + (i % column)) * gap, d, r, `io${n}`, "#4dea7c"));
+  });
+  const says = SAYS[f.type] ?? f.type.toUpperCase().slice(0, 4);
+  out.push(text(w * 0.68, h * 0.5, d + 0.05, Math.min(6, w * 0.14), says, "#dfe4e8"));
+  return out;
 }
 
 /** A control transformer: its foot, its core, its two windings and its terminal board. */
