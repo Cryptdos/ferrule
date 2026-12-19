@@ -163,6 +163,7 @@ Nine sketches, eight of the build pack's pages and one of before and after, brou
 25. *E258: struck through during the build.*
 26. **E210, E213 and E221:** the notice on every way a project opens; an earth bar on the bill by its size alone; *Place…* beside *Controls: not drawn yet*.
 27. **E232:** the X printing; plant whose terminals aren't its device's being information, not a warning.
+28. **E259, E261 and E262:** a gland plate for each 600 of width; which leads there are, and where; the heights a door's locks change at.
 
 ## 6. Changed during build
 
@@ -215,6 +216,7 @@ Nine sketches, eight of the build pack's pages and one of before and after, brou
 - **PR 6, E210 (*Opening…*):** a project opened by its address alone says *Opening…* until its file's read and its name known. A copy and a restored one aren't opened as they're made (they go on the list, as before), so they have it when they're opened from there. The browser's own function keys (`F5`) still work under it. From inside a project, or as the page starts on one, the project list no longer shows for a moment behind.
 - **PR 6, E259 (gland plates in 3D):** the setting reads *Auto (top)* or *Auto (bottom)* until it's set, saying which it's worked out to. A gland is a round cut-out with nothing in it, as it was. A panel under about 95 deep or 94 wide has none, as there's no room. Each is at most 136 front to back and leaves 45 in front, as the sheets looked at have it. **The format moves to 116** with this setting and E230's fields on a template.
 - **PR 6, E263 (a rain canopy):** 30 mm out past each side and 70 past the door, its lip 6 mm clear of the door's top. *Walls* sees through it, as it's of the enclosure. DB-01 isn't ticked: its *Weather protection* row and the box on its door sheet are as they were, the example's to change or not.
+- **PR 6, E261 (earth bonds in 3D):** each backplate and each gland plate has its own lead, as the pack has a line for each. A backplate's is put by a side of it at the lowest place with nothing laid out there; where trunking runs up both its sides, along its foot, or its top; only where neither has room is it behind something. The 3D view's door is shut or open, with nothing between, so the half-open door the entry asks to look at is held by the tests (its lead worked out at every 25 degrees), not seen in the app. A door hinged between two others, with no wall there, has its lead to the enclosure's foot or top.
 
 ## 7. What follows
 
