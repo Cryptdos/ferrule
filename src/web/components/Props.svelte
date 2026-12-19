@@ -54,6 +54,7 @@
     removeJumper,
     splitProblem,
     takeGoneOff,
+    deviceKeySuits,
   } from "../../core/ops";
   import { channelItems, channelRuns, channelShown, channelsFree, controllerName, elsewhereByView, goneOn, moduleTitle, otherSection, powerTerminals, SECTION_NAMES, sectionsDrawn, wiresOnGone } from "../../core/modules";
   import { startPlacing } from "../placing";
@@ -66,6 +67,8 @@
   import { canFlip, canRotate, contactPole, isBar, positionCode, selectorNames, selectorPoles, selectorPositions, localGeometry, paramApplies, partName, parsePlantPins, requireSymbol, textDown, viewLayout, viewLeastWidth, viewSides, viewWidth, type ViewSide } from "../../core/symbols";
   import ColourSelect from "./ColourSelect.svelte";
   import WiresProps from "./WiresProps.svelte";
+  import DeviceBox from "./DeviceBox.svelte";
+  import { deviceKeyOf } from "../newdevice";
   import ConductorSelect from "./ConductorSelect.svelte";
   import { changeBar, changeWireColour, wireColourToAuto } from "../colourask";
   import { displayTag, mainContactsCoilLabel, tagPrefix } from "../../core/tags";
@@ -166,8 +169,14 @@
       <!-- Not drawn on the part (v0.8 E151): what the wire list calls them. -->
       <div class="devline" title="Its terminals, as the wire list names them: they aren't drawn on the sheet">Terminals: {terms.join(" · ")}</div>
     {/if}
-    {#if dev}
-      <div class="devline">Device: {dev.name} <button class="link" onclick={() => editor.goToDevice(dev.id)} title="Devices… on the Project tab with this device picked, to edit it">Go to device</button>{#if notLit(one)}<span class="quiet" title="Its device isn't ticked Illuminated, so it takes no lamp: tick it in Devices where it has one"> Not illuminated</span>{/if}</div>
+    {@const devKey = deviceKeyOf(editor.project, one)}
+    {#if devKey}
+      <!-- Picked, or made, as it's drawn (v0.9 E225), on what takes a device of its own. -->
+      <DeviceBox {editor} keys={[devKey]} devices={[devId]} kind={deviceKeySuits(editor.project, devKey)?.[0] ?? ""}>
+        {#snippet after()}{#if notLit(one)}<span class="quiet" title="Its device isn't ticked Illuminated, so it takes no lamp: tick it in Devices where it has one"> Not illuminated</span>{/if}{/snippet}
+      </DeviceBox>
+    {:else if dev}
+      <div class="devline">Device: {dev.name} <button class="link" onclick={() => editor.goToDevice(dev.id)} title="Devices… on the Project tab with this device picked, to edit it">Go to device</button></div>
     {/if}
     {@const master = masterOf(editor.project, one)}
     {#if isSlave(one)}
@@ -1192,6 +1201,12 @@
     </div>
   {:else if sel.length + segs.length > 1}
     <h3>{[sel.length ? `${sel.length} part${sel.length === 1 ? "" : "s"}` : "", segs.length ? `${segs.length} wire${segs.length === 1 ? "" : "s"}` : ""].filter(Boolean).join(", ")} selected</h3>
+    <!-- Several alike given one device (v0.9 E225). -->
+    {@const devKeys = sel.map((e) => deviceKeyOf(editor.project, e))}
+    {@const devKinds = new Set(devKeys.map((k) => (k ? deviceKeySuits(editor.project, k)?.[0] : "")))}
+    {#if sel.length > 1 && devKinds.size === 1 && !devKinds.has("")}
+      <DeviceBox {editor} keys={devKeys.filter((k): k is string => !!k)} devices={sel.map((e) => (e.symbol === "plant-view" ? editor.project.plant.find((x) => x.id === e.params.plant)?.device : e.device))} kind={[...devKinds][0] ?? ""} />
+    {/if}
     {@const terms = sel.filter((e) => e.symbol === "terminal")}
     {#if terms.length}
       <div class="sub">{terms.length} terminal{terms.length === 1 ? "" : "s"}</div>

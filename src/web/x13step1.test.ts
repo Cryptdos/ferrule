@@ -72,10 +72,13 @@ describe("E304: a menu closes on a press away from it, Escape, or a pick", () =>
       handlers.pointerdown![0]!({ target: {} });
       expect(closed).toBe(1);
       open = true;
-      handlers.keydown![0]!({ key: "Escape" });
-      expect(closed).toBe(2);
-      handlers.keydown![0]!({ key: "Escape" });
-      expect(closed).toBe(2);
+      // Esc is the menu's alone while it's open (v0.9 E225), and everyone else's once it's shut.
+      let kept = 0;
+      const esc = { key: "Escape", stopPropagation: () => kept++ };
+      handlers.keydown![0]!(esc);
+      expect([closed, kept]).toEqual([2, 1]);
+      handlers.keydown![0]!(esc);
+      expect([closed, kept]).toEqual([2, 1]);
     } finally {
       g.window = had;
     }

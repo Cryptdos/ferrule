@@ -35,6 +35,13 @@
    * heading's right; `usedBlock`: its *Used by* block. The Devices window gives all three.
    */
   let { editor, rows, pick, where, actions, usedBlock }: { editor: Editor; rows: DeviceRow[]; pick?: { device?: string; libDevice?: string }; where?: string; actions?: Snippet; usedBlock?: Snippet } = $props();
+
+  /** One just made (v0.9 E225): its name picked, ready to type over. */
+  function named(node: HTMLInputElement, just: boolean) {
+    if (!just) return;
+    editor.deviceToName = "";
+    setTimeout(() => (node.focus(), node.select()));
+  }
   const at = $derived(pick ?? editor.designPick);
 
   const row = $derived(!pick && editor.designPick.row ? rows.find((r) => r.key === editor.designPick.row) : undefined);
@@ -247,7 +254,7 @@
     <div class="blocks">
       <section>
         <h4>What it is</h4>
-        <label class="row">Name <input value={dev.name} onchange={(e) => save({ name: e.currentTarget.value })} /></label>
+        <label class="row">Name <input value={dev.name} use:named={!lib && editor.deviceToName === dev.id} onchange={(e) => save({ name: e.currentTarget.value })} /></label>
         <label class="row">Maker <input value={dev.maker} placeholder="Maker" onchange={(e) => save({ maker: e.currentTarget.value })} /></label>
         <label class="row">Part number <input value={dev.part} placeholder="Part number" onchange={(e) => save({ part: e.currentTarget.value })} /></label>
         <label class="row">Suits
@@ -778,12 +785,13 @@
   /* Its page (v0.8 E290): a heading, then headed blocks, two across where there's room. */
   .dhead {
     display: flex;
-    gap: 12px;
+    flex-wrap: wrap;
+    gap: 8px 12px;
     align-items: flex-start;
     margin-bottom: 10px;
   }
   .dtitle {
-    flex: 1;
+    flex: 1 1 240px;
     min-width: 0;
     display: flex;
     flex-direction: column;

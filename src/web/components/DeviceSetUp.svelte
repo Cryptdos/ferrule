@@ -5,11 +5,11 @@
    * project's and the library's that fit, or ***+ New device***. What isn't offered is listed greyed with why. The
    * library is read when this step offers it (R12), never as a project opens.
    */
-  import { deviceRows, newDeviceFor, rowsNeed, whyNot } from "../../core/devicerows";
-  import { suitsKind } from "../../core/devices";
+  import { deviceRows, rowsNeed, whyNot } from "../../core/devicerows";
   import { deviceCell, kindColumns, DEVICE_COL_LABELS, type DeviceCol, type ProjectDevice } from "../../core/devices";
   import { SUITS } from "../../core/ga";
-  import { addProjectDevice, setDevices, useLibraryDevice } from "../../core/ops";
+  import { setDevices } from "../../core/ops";
+  import { giveOffer, newDevice, offersOf, type Offer as Cand } from "../newdevice";
   import { deviceLibrary } from "../devices.svelte";
   import type { Editor } from "../editor.svelte";
   import Steps, { type StepDef } from "./Steps.svelte";
@@ -28,14 +28,8 @@
   const kindLabel = (k: string) => SUITS.find((s) => s.key === k)?.label ?? k;
   const need = $derived(rowsNeed(editor.project, rows));
 
-  type Cand = { id: string; d: Partial<ProjectDevice> & { name: string }; lib: boolean };
-  const project = $derived<Cand[]>((editor.project.devices ?? []).filter((d) => !kind || suitsKind(d, kind)).map((d) => ({ id: d.id, d, lib: false })));
-  const library = $derived<Cand[]>(
-    useLib && deviceLibrary.loaded
-      ? deviceLibrary.list.filter((e) => (!kind || e.kind === kind) && !(editor.project.devices ?? []).some((d) => d.serial && d.serial === e.serial)).map((e) => ({ id: e.id, d: e as Partial<ProjectDevice> & { name: string }, lib: true }))
-      : [],
-  );
-  const all = $derived([...project, ...library]);
+  /** The one list of what's offered, Draft's *Device* box's too (v0.9 E225). */
+  const all = $derived<Cand[]>(offersOf(editor.project, useLib && deviceLibrary.loaded ? deviceLibrary.list : [], kind));
   const cols = $derived(kind ? kindColumns(kind, all.map((c) => c.d)).filter((c) => new Set(all.map((x) => cellText(x.d, c)).filter(Boolean)).size > 1) : []);
   const cellText = (d: Partial<ProjectDevice>, c: DeviceCol) => {
     const t = deviceCell(d, c, kind);
@@ -57,22 +51,10 @@
   const current = $derived(rows.length && rows.every((r) => r.device?.id === rows[0]!.device?.id) ? rows[0]!.device : undefined);
 
   function give(c: Cand) {
-    const ks = rows.map((r) => r.key);
-    editor.apply((p) => {
-      const id = c.lib ? useLibraryDevice(p, deviceLibrary.get(c.id)!).id : c.id;
-      setDevices(p, ks, id);
-    });
+    giveOffer(editor, rows.map((r) => r.key), c, (id) => deviceLibrary.get(id));
   }
-  function newOne() {
-    const ks = rows.map((r) => r.key);
-    let id = "";
-    editor.apply((p) => {
-      const d = addProjectDevice(p, { name: "New device", maker: "", part: "", d: 0, ...newDeviceFor(p, ks[0]), ...(kind ? { kind } : {}) });
-      id = d.id;
-      setDevices(p, ks, d.id);
-    });
-    if (id) editor.flash("A new device, given to them: set it up in Parts' devices");
-  }
+  /** Made from the first of them as it's drawn (v0.9 E225), given to them all, and open to be named. */
+  const newOne = () => void newDevice(editor, rows.map((r) => r.key));
   const says = (d: Partial<ProjectDevice>) => (kind ? kindColumns(kind, [d]).map((c) => cellText(d, c)).filter(Boolean).join(" · ") : "");
 
   let open = $state("");

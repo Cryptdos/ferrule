@@ -45,9 +45,9 @@
   import CharsWindow from "./CharsWindow.svelte";
   import GaProps from "./GaProps.svelte";
   import PlacePartsDialog from "./PlacePartsDialog.svelte";
-  import { addLayoutSheet, addProjectDevice, closeUpGap, deleteGaItems, duplicateGaItems, nudgeGaItems, moveGaItems, rotateGaItems, setDevices } from "../../core/ops";
+  import { addLayoutSheet, closeUpGap, deleteGaItems, duplicateGaItems, nudgeGaItems, moveGaItems, rotateGaItems } from "../../core/ops";
   import { duplicable, rowGap } from "../../core/ga";
-  import { deviceRows, newDeviceFor } from "../../core/devicerows";
+  import { newDevice as newDeviceOf, plainDevice } from "../newdevice";
   import { alignElements, alignGaItems, distributeElements, distributeGaItems, type AlignHow, type DistributeHow } from "../../core/align";
   import { isTyping } from "../typing";
   import type { Editor } from "../editor.svelte";
@@ -360,24 +360,14 @@
 
   /** + System: a new system, picked so it can be named at once. */
   /**
-   * + Device (A70): a device made in this project, suiting the picked row and
-   * sized as it is now; a picked row with no device is given it.
+   * + Device (A70): a device made in this project, from the picked row as it's
+   * drawn, and given to it.
    */
   function newDevice() {
     const key = editor.designPick.row;
-    let id = "";
-    let given = false;
-    const ok = editor.apply((p) => {
-      const was = key ? deviceRows(p).find((r) => r.key === key) : undefined;
-      const d = addProjectDevice(p, { name: "New device", maker: "", part: "", d: 0, ...newDeviceFor(p, key) });
-      id = d.id;
-      if (key && was && !was.device) {
-        setDevices(p, [key], d.id);
-        given = true;
-      }
-    });
-    if (!ok) return;
-    editor.designPick = given && key ? { plant: [], row: key } : { plant: [], device: id };
+    // From the picked part as it's drawn, and given to it (v0.9 E225); with none picked, a plain one.
+    if (key) newDeviceOf(editor, [key]);
+    else plainDevice(editor);
   }
   /** The point picked in Design, when it's on a channel. */
   const pickedAllocated = $derived.by(() => {
@@ -900,6 +890,8 @@
         <LabelButton icon="schedules" label="Schedules" active={!!open.schedules} onclick={toggleSchedules} title="Terminal, cable and IO schedules" />
         <LabelButton icon="templates" label="Templates" active={!!open.templates} onclick={() => toggle("templates")} title="Save and stamp sheet and section templates" />
         <LabelButton icon="table" label="Table" active={!!open.table} onclick={() => toggle("table")} title="Table: every element in the project, to filter, edit and find-and-replace" />
+        <!-- The Devices window (v0.9 E225), as on Design's bar and in Simulate: beside the sheet, it follows the part picked. -->
+        <LabelButton icon="devices" label="Devices" active={!!open.devices} onclick={() => toggle("devices")} title="Every device, the project's and the shared library's, in its window: tiled beside the sheet, it shows the device of the part picked" />
       {:else if bench === "ga"}
         <span class="sep"></span>
         <LabelButton icon="check" label="Check" active={!!open.checks} badge={checkCount} onclick={() => toggle("checks")} title={checkHover} />

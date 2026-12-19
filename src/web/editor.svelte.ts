@@ -181,6 +181,13 @@ export class Editor {
     this.devicePick = { device: id };
     this.open.devices = true;
   }
+  /** A device just made (v0.9 E225), whose name is to be typed over: taken by its page as it opens. Not saved. */
+  deviceToName: string = $state("");
+  /** Open the Devices window on a device just made, its name ready to type over (v0.9 E225). */
+  nameDevice(id: string): void {
+    this.deviceToName = id;
+    this.goToDevice(id);
+  }
   /**
    * The Devices window opened where you are (v0.8 E164: over Simulate), on some of the project's devices: sorted to
    * the top of the Project tab, the first picked and scrolled to, ready to type in (E160, E162).

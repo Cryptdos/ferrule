@@ -52,9 +52,9 @@ describe("E282: Design's bar", () => {
 });
 
 describe("E283: Draft's bar", () => {
-  test("(v0.9 E140) Check, To draw, Supplies, Renumber, Expectations | Schedules, Templates, Table", () => {
+  test("(v0.9 E140) Check, To draw, Supplies, Renumber, Expectations | Schedules, Templates, Table, Devices", () => {
     const o = order(bar, "<!-- Draft's bar (v0.9 E140", '{:else if bench === "ga"}');
-    expect(o).toEqual(["Check", "To draw…", "Supplies", "Renumber", "Expectations…", "|", "Schedules", "Templates", "Table"]);
+    expect(o).toEqual(["Check", "To draw…", "Supplies", "Renumber", "Expectations…", "|", "Schedules", "Templates", "Table", "Devices"]);
   });
 });
 
