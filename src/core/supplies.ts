@@ -19,6 +19,7 @@ import { isBar, roleTerminal, supplyRoles, isProtective } from "./symbols";
 import { isFieldLink, netJoins } from "./conductors";
 import { givesOf, takesList, type Taken } from "./devices";
 import { linePins } from "./points";
+import { socketTakes } from "./sockets";
 import { compile, pinNode, type Circuit } from "./sim";
 
 /** The short list offered; any other can be typed. */
@@ -69,7 +70,7 @@ export function voltageAcross(s: Pick<Supply, "voltage" | "system">, a: Conducto
   return feeds === 1 ? s.voltage : 0;
 }
 
-/** Parts Check reads for what they take against what feeds them: their device says (v0.5 A38; a socket outlet, v0.8 E111). */
+/** Parts Check reads for what they take against what feeds them: their device says (v0.5 A38); a socket outlet itself (v0.9 E219). */
 const TAKERS = new Set(["coil", "lamp", "socket"]);
 
 const deviceOf = (project: Project, id: string | undefined) => (id ? project.devices?.find((d) => d.id === id) : undefined);
@@ -86,6 +87,7 @@ export function elementGives(project: Project, el: Element): SupplyType | undefi
 
 /** What a placed part takes, if it's a load and its device says. */
 export function elementAccepts(project: Project, el: Element): SupplyType[] {
+  if (el.symbol === "socket") return [socketTakes(el)];
   return TAKERS.has(el.symbol) ? takesList(deviceOf(project, el.device)?.takes) : [];
 }
 
@@ -381,7 +383,7 @@ export function supplyChecks(project: Project, c = compile(project)): SupplyFind
   out.push(...returnChecks(project, c, r, at));
   // Only once the project says what something gives or takes: a drawing that never uses it isn't told about every coil.
   const uses = r.supplies.some((x) => x.gives) || c.loads.some((l) => (loadAccepts(project, l.el) ?? []).length);
-  if (unstated && uses) out.push({ level: "info", message: `${unstated} load${unstated === 1 ? " doesn't" : "s don't"} say what supply ${unstated === 1 ? "it takes" : "they take"} (a coil, lamp, socket outlet or plant supply in with no device, or a device that doesn't say): Check can't compare ${unstated === 1 ? "it" : "them"} with what feeds ${unstated === 1 ? "it" : "them"}`, ids: [] });
+  if (unstated && uses) out.push({ level: "info", message: `${unstated} load${unstated === 1 ? " doesn't" : "s don't"} say what supply ${unstated === 1 ? "it takes" : "they take"} (a coil, lamp or plant supply in with no device, or a device that doesn't say): Check can't compare ${unstated === 1 ? "it" : "them"} with what feeds ${unstated === 1 ? "it" : "them"}`, ids: [] });
   return out;
 }
 

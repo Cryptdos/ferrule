@@ -2,7 +2,6 @@
 import { describe, expect, test } from "bun:test";
 import { checkProject } from "./checks";
 import { deviceRows } from "./devicerows";
-import { deviceSays } from "./devices";
 import { newProject, type Project } from "./model";
 import { addElement, addProjectDevice, addSupply, connect, setDevices, updateProjectDevice } from "./ops";
 import { compile, initialState } from "./sim";
@@ -51,18 +50,16 @@ describe("v0.8 E106, plant since v0.9 E216: a motor has a device, draws its load
   });
 });
 
-describe("v0.8 E111: a socket outlet draws what its device says", () => {
+describe("v0.8 E111, v0.9 E219: a socket outlet draws what it allows for", () => {
   test("on while there's a voltage across L and N, counted on its supply; a plug and socket isn't a load", () => {
     const { p, pg, inc } = single();
     const x = addElement(p, pg, "socket", [20, 30]);
     connect(p, pg, [inc.id, "L"], [x.id, "L"]);
     connect(p, pg, [inc.id, "N"], [x.id, "N"]);
-    expect(deviceSays("socket").takes).toBe(true);
-    x.device = device(p, { kind: "socket", takes: { v: 230, kind: "ac" }, va: 230 }).id;
     const c = compile(p);
     expect(c.loads.some((l) => l.el === x.id)).toBe(true);
     const s = initialState(c);
-    expect(supplyLoads(p, c, s).supplies.find((y) => y.id === inc.id)!.worstVa).toBeCloseTo(230, 6);
+    expect(supplyLoads(p, c, s).supplies.find((y) => y.id === inc.id)!.worstVa).toBeCloseTo(13 * 230, 6);
     const ps = addElement(p, pg, "plug-socket", [40, 30]);
     expect(compile(p).loads.some((l) => l.el === ps.id)).toBe(false);
   });

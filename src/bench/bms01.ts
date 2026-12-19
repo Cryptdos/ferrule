@@ -663,11 +663,14 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
     addGaItem(p, back.id, { kind: "trunking", x: 0, y: 0, w: 40, h: 1150 });
     addGaItem(p, back.id, { kind: "trunking", x: 710, y: 0, w: 40, h: 1150 });
     const rails = [135, 395, 655, 915];
+    // The third rail stops short of the service socket, which is screwed to the plate at its end (v0.9 E219).
     for (const y of rails) {
-      addGaItem(p, back.id, { kind: "rail", x: 55, y: y - 17.5, w: 640, h: 35 });
+      addGaItem(p, back.id, { kind: "rail", x: 55, y: y - 17.5, w: y === rails[2] ? 440 : 640, h: 35 });
       addGaItem(p, back.id, { kind: "trunking", x: 55, y: y + 70, w: 640, h: 60 });
     }
-    const cands = gaCandidates(p, () => "").filter((c) => !c.door && !c.modules);
+    const all = gaCandidates(p, () => "").filter((c) => !c.door && !c.modules);
+    for (const c of all.filter((c) => c.refs?.[0] === sock.id)) addGaItem(p, back.id, { kind: "device", x: 525, y: rails[2]! - c.h / 2, w: c.w, h: c.h, refs: c.refs });
+    const cands = all.filter((c) => c.refs?.[0] !== sock.id);
     let r = 0;
     let x = 65;
     for (const c of cands) {

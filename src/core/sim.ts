@@ -26,6 +26,7 @@ import { roleFeeds, plantLabel } from "./model";
 import { contactPins, isAnalogueForm, linePins, throughPins, pinWithRole, plantCommons, pointName, pointRef, signalPins } from "./points";
 import { outputLimit, viewsOf } from "./modules";
 import { requireSymbol, changeoverTerms, contactKind, contactName, contactOperator, isolatorAux, mainPoles, isTimerCoil, pushPoles, roleTerminal, selectorPoles, selectorPositions, supplyRoles } from "./symbols";
+import { socketBuilt, socketLines, socketNeutral } from "./sockets";
 import { contactMade, masterOf } from "./xref";
 import { joinGroups, netJoins } from "./conductors";
 import { displayTag } from "./tags";
@@ -317,8 +318,19 @@ export function compile(project: Project): Circuit {
           break;
         }
         case "socket": {
-          // A socket outlet draws what its device says (v0.8 E111): on while there's a voltage across L and N.
-          const l = powerLoad(el.id, "socket", [n(el, "L")], n(el, "N"));
+          // A socket outlet draws what it allows for (v0.8 E111, v0.9 E219): on while there's a voltage across it. What's
+          // built in opens its Lines and its Neutral ahead of it: tripped, by a click, it's dead.
+          const closed = (s: SimState) => (s.inputs[el.id] ?? 1) === 1;
+          const built = socketBuilt(el) !== "none";
+          const past = (t: string) => (built ? `${el.id}:${t}~` : n(el, t));
+          const neutral = socketNeutral(el);
+          const lines = socketLines(el);
+          if (built) {
+            for (const t of [...lines, ...(neutral ? [neutral] : [])]) links.push({ a: n(el, t), b: past(t), el: el.id, src: el.id, closed });
+            ops.set(el.id, closed);
+            inputs.push({ el: el.id, kind: "toggle", label: el.label || "Socket outlet's RCD (click to trip)", initial: 1 });
+          }
+          const l = powerLoad(el.id, "socket", lines.map(past), neutral && past(neutral), lines);
           if (l) loads.push(l);
           names.set(el.id, displayTag(el, project) || el.label || "Socket outlet");
           break;
@@ -578,7 +590,9 @@ export function compile(project: Project): Circuit {
   for (const [id, fn] of ops) {
     const el = byId.get(id);
     if (!el) continue;
-    if (el.symbol === "contact" && contactKind(el) === "nc") states.set(id, (s) => !fn(s));
+    // A socket outlet is on while it's live, not while what's built into it is in (v0.9 E219).
+    if (el.symbol === "socket") states.set(id, (s) => !!s.energised[id]);
+    else if (el.symbol === "contact" && contactKind(el) === "nc") states.set(id, (s) => !fn(s));
     else states.set(id, fn);
   }
   for (const l of loads) {

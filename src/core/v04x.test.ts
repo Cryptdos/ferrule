@@ -1166,7 +1166,8 @@ describe("step 14: supply load in Simulate (M12)", () => {
     const mains = r.by(/SUPPLY/);
     // Every coil and lamp is on the 24 V DC side.
     expect(psu.worstVa).toBeCloseTo(loads.length * 1.5, 6);
-    expect(mains.worstVa).toBeCloseTo(psu.worstVa / 0.85, 6);
+    // And the service socket beside it, with what it allows for (v0.9 E219): 13 A at 230 V.
+    expect(mains.worstVa).toBeCloseTo(psu.worstVa / 0.85 + 13 * 230, 6);
     expect(psu.liveVa!).toBeLessThan(psu.worstVa);
     // The modules are carried by the controller's power supply module.
     for (const m of Object.values(modules)) deviceOf(p, m.device).va = 3;
@@ -1175,7 +1176,7 @@ describe("step 14: supply load in Simulate (M12)", () => {
     const unit = p.plant.find((x) => (x.points ?? []).some((q) => q.name === "24V out"))!;
     deviceOf(p, unit.device).efficiency = 0.9;
     const r2 = fig(p);
-    expect(r2.by(/SUPPLY/).worstVa).toBeCloseTo(r2.by(/24V out/).worstVa / 0.9, 6);
+    expect(r2.by(/SUPPLY/).worstVa).toBeCloseTo(r2.by(/24V out/).worstVa / 0.9 + 13 * 230, 6);
     // Amps at the supply's own voltage.
     expect(loadText(48, "A", 24)).toBe("2.00 A");
     expect(loadText(12, "VA")).toBe("12 VA");

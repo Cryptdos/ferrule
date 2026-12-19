@@ -24,7 +24,7 @@ export const DEVICE_GROUPS: { key: DeviceGroup; label: string }[] = [
   { key: "coils", label: "Coils" },
   { key: "switchgear", label: "Breakers, isolators and fuses" },
   { key: "door", label: "Lamps, push buttons and selectors" },
-  { key: "other", label: "Blocks, transformers and sockets" },
+  { key: "other", label: "Blocks and transformers" },
   { key: "strips", label: "Terminal strips" },
   { key: "controller", label: "Controller" },
   { key: "plant", label: "Plant" },

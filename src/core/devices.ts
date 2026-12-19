@@ -148,12 +148,18 @@ const suitsFrom = (k: unknown) => {
 };
 /**
  * Kinds of device that are gone, and what one in the shared library becomes (v0.9 E216): the library outlives any
- * project, so nothing in it is lost. A motor's is a plant's.
+ * project, so nothing in it is lost. A motor's is a plant's; a socket outlet's (E219) suits nothing now, and stays to be
+ * deleted by hand.
  */
-const KINDS_GONE: Record<string, string> = { motor: "plant" };
+const KINDS_GONE: Record<string, string> = { motor: "plant", socket: "" };
 /** What a device of a kind that's gone said and its new kind can't: a line for its notes, so it isn't lost (v0.9 E216). */
 const goneNote = (o: Record<string, unknown>): string => {
-  const was = o.kind === "motor" && typeof o.rating === "string" && o.rating.trim() ? `Rating: ${o.rating.trim()}` : "";
+  const was =
+    o.kind === "motor" && typeof o.rating === "string" && o.rating.trim()
+      ? `Rating: ${o.rating.trim()}`
+      : o.kind === "socket"
+        ? ["Socket outlet", ...(o.gangs === 1 || o.gangs === 2 ? [`${o.gangs} gang`] : []), ...(typeof o.rcd === "boolean" ? [o.rcd ? "with RCD" : "no RCD"] : [])].join(", ")
+        : "";
   const notes = typeof o.notes === "string" ? o.notes : "";
   return was && !notes.includes(was) ? [notes.trimEnd(), was].filter(Boolean).join("\n") : notes;
 };
@@ -243,9 +249,6 @@ export interface DeviceEntry {
   ownPlate?: boolean;
   /** An end clamp that holds the strip's marker (v0.9 E179): its tag is on it, and no marker carrier's needed. */
   holdsMarker?: boolean;
-  /** A socket outlet's *Gangs*, one or two, and whether it has an *RCD* (v0.9 E194); not said, by its shape, as it was. */
-  gangs?: 1 | 2;
-  rcd?: boolean;
   /** What the 3D view draws it as (v0.9 E195), where nothing on the drawing says: a plant's. */
   model3d?: Model3d;
   /** An isolator's door handle (v0.9 E7): *Rotary* (unset) or *Lever*, a lever its arm's length from its shaft, mm. */
@@ -459,9 +462,6 @@ export interface ProjectDevice {
   ownPlate?: boolean;
   /** An end clamp that holds the strip's marker (v0.9 E179): its tag is on it, and no marker carrier's needed. */
   holdsMarker?: boolean;
-  /** A socket outlet's *Gangs*, one or two, and whether it has an *RCD* (v0.9 E194); not said, by its shape, as it was. */
-  gangs?: 1 | 2;
-  rcd?: boolean;
   /** What the 3D view draws it as (v0.9 E195), where nothing on the drawing says: a plant's. */
   model3d?: Model3d;
   /** An isolator's door handle (v0.9 E7): *Rotary* (unset) or *Lever*, a lever its arm's length from its shaft, mm. */
@@ -572,7 +572,7 @@ export const noShaft = (d: { style?: unknown } | undefined): boolean => d?.style
 /** Whether it has a part on the door with a size of its own (v0.9 E93): a rotary isolator's handle, a cam switch's front plate. */
 export const hasFront = (d: { kind?: unknown; style?: unknown }): boolean => (d.kind === "isolator" && !noShaft(d)) || (d.kind === "selector" && d.style === "cam");
 
-function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "mounting" | "ownPlate" | "holdsMarker" | "gangs" | "rcd" | "model3d" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "pan" | "handleW" | "handleH" | "proud" | "handleColours" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | "diWets" | "diReads" | DrivenField> {
+function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "mounting" | "ownPlate" | "holdsMarker" | "model3d" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "pan" | "handleW" | "handleH" | "proud" | "handleColours" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | "diWets" | "diReads" | DrivenField> {
   const pos = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0;
   const t = o.takes as Record<string, unknown> | undefined;
   const g = o.gives as Record<string, unknown> | undefined;
@@ -591,8 +591,6 @@ function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "take
     ...(parseMounting(o.mounting).length ? { mounting: parseMounting(o.mounting) } : {}),
     ...(o.ownPlate === true ? { ownPlate: true as const } : {}),
     ...(o.kind === "endClamp" && o.holdsMarker === true ? { holdsMarker: true as const } : {}),
-    ...(o.kind === "socket" && (o.gangs === 1 || o.gangs === 2) ? { gangs: o.gangs } : {}),
-    ...(o.kind === "socket" && typeof o.rcd === "boolean" ? { rcd: o.rcd } : {}),
     ...(o.kind === "plant" && isModel3d(o.model3d) ? { model3d: o.model3d } : {}),
     ...(o.handle === "lever" ? { handle: "lever" as const } : {}),
     ...(Array.isArray(o.angles) && o.angles.length >= 2 && o.angles.length <= 4 && o.angles.every(isAngle) ? { angles: o.angles as number[] } : {}),
@@ -736,9 +734,8 @@ export function deviceSays(kind: string, illuminated = false): { takes: boolean;
   return {
     // What it can do on a network (v0.7 E22): a controller's module or plant.
     comms: any || ["module", "plant"].includes(kind),
-    // A socket outlet is a load too (v0.8 E111): what it takes and draws.
     // An illuminated push button's lamp is one (v0.9 E156).
-    takes: any || illuminated || ["relay", "contactor", "timer", "lamp", "transformer", "module", "plant", "socket"].includes(kind),
+    takes: any || illuminated || ["relay", "contactor", "timer", "lamp", "transformer", "module", "plant"].includes(kind),
     gives: any || ["transformer", "module", "plant"].includes(kind),
     // A switching or protective part's poles are its part's (v0.8 E291) as well as a relay's for Check.
     poles: any || ["relay", "contactor", "timer", "mcb", "isolator", "fuse", "pushbutton", "selector"].includes(kind),
@@ -957,7 +954,6 @@ const KIND_COLS: Record<string, DeviceCol[]> = {
   markerCarrier: [],
   transformer: ["takes", "gives", "ratingVa", "efficiency"],
   lamp: ["takes", "va"],
-  socket: ["takes", "va"],
   block: ["ways"],
   module: ["takes", "va", "gives", "comms"],
   plant: ["takes", "va", "gives", "comms"],
@@ -978,7 +974,7 @@ export function kindColumns(kind: string, devices: readonly Partial<ProjectDevic
 
 /** What Simulate reads, by kind (v0.8 E125): unset, it reads *Not set* in amber. A load's draw, a supply's rating, a rated current. */
 function simulateReads(kind: string, col: DeviceCol): boolean {
-  if (col === "va") return ["relay", "timer", "contactor", "lamp", "socket", "module", "plant"].includes(kind);
+  if (col === "va") return ["relay", "timer", "contactor", "lamp", "module", "plant"].includes(kind);
   if (col === "ratingVa") return kind === "transformer";
   if (col === "ratedA") return ["mcb", "isolator", "fuse", "contactor", "fuseTerminal"].includes(kind);
   if (col === "efficiency") return kind === "transformer";

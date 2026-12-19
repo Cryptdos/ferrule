@@ -114,7 +114,8 @@ export const FORMAT = "ferrule";
  * 110: v0.9.x5 step 15 (v0.9 E194), a socket outlet's device's *Gangs* and *RCD* (`gangs`, `rcd`).
  * 111: v0.9.x5 step 16 (v0.9 E195), what a plant's device is drawn as in 3D (`model3d`).
  * 112: v0.9.x5 step 17 (v0.9 E196), a metal shelf on a layout (GaItem kind "shelf"), and a part set to stand on it (`stands`).
- * 113: v0.9.x6 PR 2, no Motor part: a motor is plant with that mark (v0.9 E216).
+ * 113: v0.9.x6 PR 2, no Motor part: a motor is plant with that mark (v0.9 E216); a socket outlet's *Gangs*, *Built in*
+ *     and *Allow for* on the part, its device gone (v0.9 E219).
  */
 export const FORMAT_VERSION = 113;
 

@@ -1,6 +1,7 @@
 /**
  * Terminal and cable schedules, generated from the drawing (DESIGN.md §7).
  */
+import { isSocket, socketWords } from "./sockets";
 import { resolveFields } from "./fields";
 import { plantLabel, supplyMark } from "./model";
 import { BUILD_ORDER } from "./panel";
@@ -653,6 +654,11 @@ export function billOfMaterials(project: Project): BomRow[] {
           }
           const type = m?.module ? moduleTypeName(m.module) : "module";
           add(`mod:${type}`, { item: `Controller module ${type} (no device picked)`, maker: "", part: "", quantity: 1, unit: "each" }, [m?.tag ?? ""]);
+          continue;
+        }
+        // A socket outlet in words (v0.9 E219): nothing's left to pick, as it has no device.
+        if (first && isSocket(first)) {
+          add(`socket:${socketWords(first)}`, { item: socketWords(first), maker: "", part: "", quantity: qty, unit: "each" }, tags);
           continue;
         }
         // No device picked: counted by its generic size, so what's still to choose shows.

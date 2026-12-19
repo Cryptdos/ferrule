@@ -940,7 +940,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // above and the socket outlet below, at the chain's 3 unit gap.
   const plug = add("plug-socket", 120, 35, { label: "FLYING LEAD" });
   parts.plug = plug;
-  const socket = add("socket", 120, 44, { label: "SERVICE SOCKET" });
+  // Two gang with its RCD built in, as a new one starts (v0.9 E219), and 1 A allowed for, so the RCD over it isn't over.
+  const socket = add("socket", 120, 44, { label: "SERVICE SOCKET", params: { allow: 1 } });
   parts.serviceSocket = socket;
   w([rcd, "2"], [plug, "S1"]);
   w([rcd, "4"], [plug, "S2"]);
@@ -1035,8 +1036,6 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const contactor = dev({ name: "Contactor 24 V AC", part: "KM-24", kind: "contactor", w: 45, h: 85, takes: { v: 24, kind: "ac" }, va: 8, poles: 4, ratedA: 9, prints: "AC-3" });
   const transformer = dev({ name: "Transformer 230/24 V 100 VA", part: "TR-100", kind: "transformer", w: 80, h: 70, takes: { v: 230, kind: "ac" }, gives: { v: 24, ac: true }, ratingVa: 100 });
   const pumpMotor = dev({ name: "Pump motor 400 V", part: "MTR-1K5", kind: "plant", w: 1, h: 1, takes: { v: 400, kind: "ac" }, va: 1500 });
-  // A double one with its RCD (v0.9 E194), on the internal wall's left face.
-  const outlet = dev({ name: "Socket outlet 230 V, double, RCD", part: "SKT-13", kind: "socket", w: 146, h: 86, gangs: 2, rcd: true, takes: { v: 230, kind: "ac" }, va: 230 });
   for (const l of [...lamps, ltLamp, ...onLamps, fusedLamp]) l.device = lamp24.id;
   for (const l of phaseLamps) l.device = lamp230.id;
   for (const k of [k1, k2]) k.device = relay.id;
@@ -1055,7 +1054,6 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   plant.pumpMotor!.device = pumpMotor.id;
   tx2.device = dev({ name: "Transformer 400/24 V 50 VA", part: "TR-50", kind: "transformer", w: 70, h: 60, takes: { v: 400, kind: "ac" }, gives: { v: 24, ac: true }, ratingVa: 50 }).id;
   tx2Lamp.device = lamp24.id;
-  socket.device = outlet.id;
   // Rated currents (E107): the incomer, the secondary breaker (over at rest, on purpose) and sheet 9's RCD.
   q1.device = dev({ name: "Isolator 2P 20 A", part: "ISO-20", kind: "isolator", w: 36, h: 85, ratedA: 20 }).id;
   fS.device = dev({ name: "MCB 2P 1.5 A type C", part: "MCB-1.5C", kind: "mcb", w: 36, h: 85, ratedA: 1.5, prints: "type C" }).id;

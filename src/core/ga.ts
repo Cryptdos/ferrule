@@ -9,6 +9,7 @@
  * GA items are kept in real millimetres, measured from the enclosure's
  * top-left corner; they're drawn at the sheet's scale.
  */
+import { isSocket, socketSize } from "./sockets";
 import { BACKPLATE_OFF, EARTH_BAR, plantLabel } from "./model";
 import { AREA_UNITS, UNIT_MM, type Vec } from "./geometry";
 import { gridNames } from "./tiling";
@@ -532,7 +533,6 @@ export const GA_SIZES: Record<string, GaSize> = {
   fuseTerminal: { w: 8.2, h: 65, label: "Fused terminal (each)" },
   disconnectTerminal: { w: 6.2, h: 60, label: "Disconnect terminal (each)" },
   transformer: { w: 80, h: 75, label: "Control transformer" },
-  socket: { w: 45, h: 90, label: "DIN socket outlet" },
   block: { w: 60, h: 50, label: "Distribution block" },
   // A door device alone (v0.8 E189): its legend is drawn outside it and is no part of its size.
   door: { w: 22, h: 22, label: "Door device (22 mm)" },
@@ -635,7 +635,6 @@ export const SUITS: { key: string; label: string }[] = [
   // A jumper across neighbouring terminals (v0.9 E75): its ways set; on the bill with its strip.
   { key: "jumper", label: "Jumper" },
   { key: "transformer", label: "Transformer" },
-  { key: "socket", label: "Socket outlet" },
   { key: "connBlock", label: "Earth block" },
   { key: "plugSocket", label: "Connector (plug and socket)" },
   { key: "block", label: "Distribution block" },
@@ -680,7 +679,6 @@ const SUIT_GROUP: Record<string, (typeof SUIT_GROUPS)[number]> = {
   connBlock: "Terminals and strip parts",
   transformer: "Power",
   block: "Power",
-  socket: "Power",
   earthBar: "Power",
   lamp: "On the door",
   pushbutton: "On the door",
@@ -745,6 +743,8 @@ export function gaItemDevice(project: Project, it: GaItem): ProjectDevice | unde
 /** Which entry of SUITS a schematic part is, or "" if it isn't a panel device. */
 export function suitsKey(project: Project, el: Element): string {
   const k = sizeKey(project, el)?.key ?? "";
+  // A socket outlet goes on the panel and never has a device (v0.9 E219).
+  if (k === "socket") return "";
   if (k === "door") return el.symbol;
   if (k === "terminal") {
     const fn = el.params.function;
@@ -757,6 +757,8 @@ export function suitsKey(project: Project, el: Element): string {
 export function deviceSize(project: Project, el: Element): { w: number; h: number } {
   const dev = el.symbol === "terminal" ? undefined : deviceById(project, el.device);
   if (dev) return { w: dev.w, h: dev.h };
+  // A socket outlet's plate, by its gangs (v0.9 E219).
+  if (el.symbol === "socket") return { w: socketSize(el).w, h: socketSize(el).h };
   const k = sizeKey(project, el);
   const sizes = gaSizes(project);
   if (!k) return { w: 20, h: 40 };
@@ -2692,12 +2694,23 @@ export function deviceCutout(project: Project, it: GaItem): string | undefined {
 export const throughPage = (project: Project, page: Page, it?: GaItem): boolean =>
   !!page.ga && ((page.ga.view === "door-front" && doorOwner(project, page) === page) || (isSideView(page.ga.view) && !(it && (overRail(page, it) || standsOnSide(project, it)) && !doorCutout(project, it))) || (isWallView(page.ga.view) && !!it && !!doorCutout(project, it)));
 
-/** A part that's never put through a side (v0.9 E209): a contact worked by position, or a plant whose device is drawn as a light. */
+/** The socket outlet a thing on the panel is, if it's one (v0.9 E219). */
+export function socketIn(project: Project, it: GaItem): Element | undefined {
+  if (it.kind !== "device" || it.part || it.refs?.length !== 1) return undefined;
+  const id = it.refs[0]!;
+  for (const pg of project.pages) {
+    const el = pg.elements.find((e) => e.id === id);
+    if (el) return isSocket(el) ? el : undefined;
+  }
+  return undefined;
+}
+
+/** A part that's never put through a side (v0.9 E209): a contact worked by position, a plant whose device is drawn as a light, or a socket outlet (v0.9 E219). */
 function standsOnSide(project: Project, it: GaItem): boolean {
   if (it.kind !== "device" || it.part) return false;
   if (it.module) return gaItemDevice(project, it)?.model3d === "light";
   const id = it.refs?.[0];
-  return !!id && project.pages.some((pg) => pg.elements.some((e) => e.id === id && e.symbol === "contact" && contactOperator(e) === "position"));
+  return !!id && project.pages.some((pg) => pg.elements.some((e) => e.id === id && (isSocket(e) || (e.symbol === "contact" && contactOperator(e) === "position"))));
 }
 
 /** A cut-out as a box round its centre, mm. */
@@ -2724,6 +2737,9 @@ export interface DepthBox {
 export function depthOf(project: Project, it: GaItem): number | null {
   if (it.kind === "trunking") return it.depth && it.depth > 0 ? it.depth : null;
   if (it.kind !== "device" && it.kind !== "shelf") return null;
+  // A socket outlet's box (v0.9 E219): it has no device to say it.
+  const socket = socketIn(project, it);
+  if (socket) return socketSize(socket).d;
   const d = gaItemDevice(project, it)?.d;
   return d && d > 0 ? d : null;
 }

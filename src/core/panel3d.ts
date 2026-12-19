@@ -3,6 +3,7 @@
  * enclosure's mm (x across from its left, y down from its top, z out from the back, the door's face at its depth).
  * Nothing is stored and nothing is edited: it's read from the surfaces as they are.
  */
+import { socketBuilt, socketGangs } from "./sockets";
 import { DOOR_FRAME, boxOf, buttonColourOf, depthOf, deviceById, doorCutout, doorDeviceLayout, doorDevicePart, doorLegendText, doorMapping, doorPanes, earthBarHoles, gaItemDevice, gaItemName, handleAngles, handlePoints, isDoorMeter, isLitButton, isWallView, itemStrip, lampColourOf, layoutRules, legendLines, legendMm, legendPad, legendSizes, legendSymbolRoom, leverOf, panelPlates, RAIL_SLOT, railSlots, runsUp, stripPartPieces, panelWall, plateCell, plateOff, plateRect, plateUnder, selectorAngle, selectorAngles, selectorPlate, selectorWords, throughPage, throughPlate, wallBox } from "./ga";
 import { resolveFields } from "./fields";
 import { lockKey, lockModel, lockSaid } from "./doorlock";
@@ -242,7 +243,7 @@ function fittedModel(project: Project, page: Page, it: GaItem, kind: Fitted, s: 
     case "meter":
       return meterModel(s, plant?.mark === "usage-meter" ? "m³" : "kWh");
     case "socket":
-      return socketModel(s, dev?.gangs, dev?.rcd ?? true);
+      return socketModel(s, el ? socketGangs(el) : 2, !el || socketBuilt(el) !== "none");
     case "psu":
       return supplyModel(s, dev?.gives?.v ? `${dev.gives.v} V${dev.gives.ac === undefined ? "" : dev.gives.ac ? " AC" : " DC"}` : "");
     case "net":

@@ -1254,8 +1254,9 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
   // Five rails, each with trunking under it: the controller on the first, the panel's parts from the
   // second down, the terminal strips from the last up.
   const railsY = [120, 330, 540, 750, 960];
+  // The third rail stops short of the service socket, which is screwed to the plate at its end (v0.9 E219).
   for (const y of railsY) {
-    addGaItem(p, back.id, { kind: "rail", x: 55, y: y - 17.5, w: 840, h: 35 });
+    addGaItem(p, back.id, { kind: "rail", x: 55, y: y - 17.5, w: y === railsY[2] ? 640 : 840, h: 35 });
     addGaItem(p, back.id, { kind: "trunking", x: 55, y: y + 70, w: 840, h: 60 });
   }
   // Its corner, so the modules snap onto the rail's middle (v0.8.x11, E287: given the rail's line, they hung onto the
@@ -1264,9 +1265,12 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
   // The earth bar under the last trunking (v0.8 E149), as one commonly found in a panel.
   addEarthBar(p, back.id, [280, 1115]);
   {
-    const cands = gaCandidates(p, () => "").filter((c) => !c.door);
+    const isSock = (c: { refs?: string[] }) => c.refs?.[0] === sock.id;
+    const all = gaCandidates(p, () => "").filter((c) => !c.door);
+    const cands = all.filter((c) => !isSock(c));
     const at = (c: (typeof cands)[number], x: number, y: number) =>
       addGaItem(p, back.id, { kind: "device", x, y: y - c.h / 2, w: c.w, h: c.h, refs: c.refs, ...(c.modules ? { module: c.modules[0]!.id } : {}) });
+    for (const c of all.filter(isSock)) at(c, 725, railsY[2]!);
     let r = 1;
     let x = 65;
     for (const c of cands.filter((c) => !c.label.includes("terminals"))) {

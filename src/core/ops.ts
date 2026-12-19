@@ -4,6 +4,7 @@
  * §3, §12). They change the project in place; callers that want undo take
  * a copy first.
  */
+import { isSocket, socketFollows } from "./sockets";
 import { SURFACE_ORDER, SURFACE_TITLES, sheetCount } from "./panel";
 import { MIN_CELL, type Cell, type Line, closeOver, crosses, extendLine, holds, lineBetween, overlaps, resizeCell, splitCell, unionOf } from "./tiling";
 import { PLATE_COLOURS, PLATE_HOLE_MM, PLATE_SYMBOLS } from "./plates";
@@ -429,6 +430,8 @@ export function updateElement(project: Project, pageId: string, id: string, patc
   // As it was, to carry its wires to the terminals now in the same places (v0.8 E366).
   const before: Element | null = patch.params ? { ...el, params: { ...el.params } } : null;
   if (patch.params) el.params = normaliseParams(el.symbol, { ...el.params, ...patch.params });
+  // What a socket outlet allows for goes with its rating till it's typed (v0.9 E219).
+  if (patch.params && before && isSocket(el)) Object.assign(el.params, socketFollows(before, el, patch.params));
   if (patch.params) pickedSupply(project, el);
   // A block or rail given a colour, or a distribution: its wires with none take it, and its *Auto* wires follow (v0.6 E4, v0.8 E92).
   if (isBar(el) && patch.params && ("colour" in patch.params || "dist" in patch.params) && barColour(project, el) !== wasColour) refollow(project, { bars: [el.id] }, wasColour);
@@ -4156,19 +4159,6 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
     else delete dev.model3d;
   }
   if (dev.kind !== "plant") delete dev.model3d;
-  // A socket outlet's gangs and its RCD (v0.9 E194): set, or not said.
-  if ("gangs" in patch) {
-    if (patch.gangs === 1 || patch.gangs === 2) dev.gangs = patch.gangs;
-    else delete dev.gangs;
-  }
-  if ("rcd" in patch) {
-    if (typeof patch.rcd === "boolean") dev.rcd = patch.rcd;
-    else delete dev.rcd;
-  }
-  if (dev.kind !== "socket") {
-    delete dev.gangs;
-    delete dev.rcd;
-  }
   // Its outputs (v0.8 E338, E339): a kind, the most each switches or its power output gives; or nothing.
   if ("doType" in patch) {
     if (isOutputType(patch.doType)) dev.doType = patch.doType;

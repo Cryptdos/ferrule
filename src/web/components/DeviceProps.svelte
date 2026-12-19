@@ -498,23 +498,6 @@
               </select>
             </label>
           {/if}
-          {#if dev.kind === "socket"}
-            <!-- Its gangs and its RCD (v0.9 E194): how the 3D view shows it; on the drawings it's as it was. -->
-            <label class="row" title="One socket or two. The 3D view shows which; not set, by its shape">Gangs
-              <select value={String(dev.gangs ?? "")} onchange={(e) => save({ gangs: (Number(e.currentTarget.value) || undefined) as 1 | 2 | undefined })}>
-                <option value="">By its shape</option>
-                <option value="1">Single</option>
-                <option value="2">Double</option>
-              </select>
-            </label>
-            <label class="row" title="Whether it has an RCD built in, with its reset, its flag and its test. The 3D view shows it; not set, it's drawn with one">RCD
-              <select value={dev.rcd === undefined ? "" : dev.rcd ? "yes" : "no"} onchange={(e) => save({ rcd: e.currentTarget.value === "" ? undefined : e.currentTarget.value === "yes" })}>
-                <option value="">Not set</option>
-                <option value="yes">Built in</option>
-                <option value="no">None</option>
-              </select>
-            </label>
-          {/if}
           {#if dev.kind === "selector" || dev.kind === "isolator"}
             <!-- Its style (v0.9 E151, E158): how the 3D view shows it; on the drawings it's as it was. -->
             <label class="row" title={dev.kind === "selector" ? "22 mm: a bezel and a knob with a bar grip, its contact blocks behind the door. Cam switch: a square front plate and a lever. The 3D view shows which; its drawing is the same" : "Rotary: worked by its front handle, or a handle on the door. Modular: on a DIN rail, 18 mm a pole, one toggle across its poles. Block: a moulded case to 250 A, 3 or 4 pole, screwed down (Backplate, under Mounting), a lever on its own front. Neither of those is worked through the door. The 3D view shows which"}>Style

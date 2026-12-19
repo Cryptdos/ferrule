@@ -1194,7 +1194,11 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
     placeModulesOnGa(p, back.id, modules.map((m) => m.id), [70, railsY[0]!]);
     // The earth bar under the last rail (v0.8 E149), as one commonly found in a panel.
     addEarthBar(p, back.id, [285, 1200]);
-    const cands = gaCandidates(p, () => "").filter((c) => !c.door && c.part !== "handle");
+    const all = gaCandidates(p, () => "").filter((c) => !c.door && c.part !== "handle");
+    // The service socket is screwed to the plate under the rails (v0.9 E219).
+    for (const c of all.filter((c) => c.refs?.[0] === sock.id)) addGaItem(p, back.id, { kind: "device", x: 700, y: 1240, w: c.w, h: c.h, refs: c.refs });
+    // Its room on the rail, as it was, is left spare.
+    const cands = all.map((c) => (c.refs?.[0] === sock.id ? { ...c, w: 45, refs: undefined } : c));
     let r = 1;
     let x = 70;
     for (const c of cands) {
@@ -1203,7 +1207,7 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
         x = 70;
       }
       if (r >= railsY.length) break;
-      addGaItem(p, back.id, { kind: "device", x, y: railsY[r]! - c.h / 2, w: c.w, h: c.h, refs: c.refs, ...(c.modules ? { module: c.modules[0]!.id } : {}) });
+      if (c.refs) addGaItem(p, back.id, { kind: "device", x, y: railsY[r]! - c.h / 2, w: c.w, h: c.h, refs: c.refs, ...(c.modules ? { module: c.modules[0]!.id } : {}) });
       x += c.w + 6;
     }
   }

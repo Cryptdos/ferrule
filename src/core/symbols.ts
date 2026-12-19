@@ -8,6 +8,7 @@
  * Default orientation is vertical, current flowing top to bottom, as in a
  * ladder rung between the CCT and 0V rails.
  */
+import { SOCKET_BUILT, socketBuilt, socketTerminals } from "./sockets";
 import { CAP_HEIGHT, textWidth, wrapText } from "./textwidth";
 import { BUSBAR_COLOUR_OPTIONS } from "./wirecolours";
 import { BLOCK_HALF } from "./blocks";
@@ -1618,33 +1619,57 @@ const SYMBOLS: SymbolDef[] = [
     name: "Socket outlet",
     group: "Loads",
     palette: true,
-    // etop: drawn with its earth entering from the top (v0.4.x T17); a socket from an older file gets it when opened.
-    params: [{ key: "etop", label: "Earth from the top", type: "bool", default: true, hidden: true }],
+    params: [
+      // etop: drawn with its earth entering from the top (v0.4.x T17); a socket from an older file gets it when opened.
+      { key: "etop", label: "Earth from the top", type: "bool", default: true, hidden: true },
+      // What it is is set here: it has no device (v0.9 E219).
+      {
+        key: "gangs",
+        label: "Gangs",
+        type: "select",
+        default: "2",
+        options: [
+          { value: "1", label: "1" },
+          { value: "2", label: "2" },
+        ],
+      },
+      { key: "built", label: "Built in", type: "select", default: "rcd", options: SOCKET_BUILT },
+      { key: "allow", label: "Allow for (A)", type: "number", min: 1, max: 125, default: 13, help: "What Simulate loads its supply with while it's live, and what Check reads: it has no device to say a draw" },
+    ],
     kind: () => "socket",
     draw(el) {
-      // A solid box with three socket contacts side by side (v0.4.x T17), each
-      // a cup open downwards; L, N and E all enter from the top, a column apart,
-      // so the earth runs down beside L and N. The label is under the box.
-      const cup = (x: number): Prim[] => [line([x, -4], [x, -0.6]), { t: "arc", from: [x - 0.8, 0.2], to: [x + 0.8, 0.2], r: 0.8, sweep: 1 }];
+      // A solid box with a socket contact a terminal, side by side (v0.4.x T17), each a cup open downwards; all of them
+      // enter from the top, a column apart, so the earth runs down beside the rest. The label is under the box. What's
+      // built in (v0.9 E219) is in the box ahead of the contacts, which move down for it: an RCD's contacts, its core
+      // round them, the earth straight past.
+      const names = socketTerminals(el);
+      const built = socketBuilt(el);
+      const op = opOf(el);
+      const y = built === "none" ? 0 : SOCKET_ROOM;
+      const xs = names.map((_, i) => i * 3);
+      const cup = (x: number, from: number): Prim[] => [line([x, from], [x, y - 0.6]), { t: "arc", from: [x - 0.8, y + 0.2], to: [x + 0.8, y + 0.2], r: 0.8, sweep: 1 }];
+      const poles = names.filter((t) => t !== "E").length;
+      const C = 1.1; // the middle of the contacts built in
+      const inside: Prim[] = [];
+      if (built !== "none") {
+        for (let i = 0; i < poles; i++) inside.push(...noContact(xs[i]!, op).map((p) => shift(p, 0, C)), line([xs[i]!, -4], [xs[i]!, C - HALF]));
+        const far = (poles - 1) * 3;
+        const mid = far + noMidX(op);
+        inside.push(dashed([noMidX(op), C], [mid, C]), { t: "ellipse", c: [far / 2, C + 0.95], rx: far / 2 + 0.8, ry: 0.25 }, dashed([far + 0.8, C + 0.95], [far + 1.5, C + 0.95], [far + 1.5, C], [mid, C]));
+      }
+      const w = xs[xs.length - 1]! + 3;
       return {
         prims: [
-          rect(-1.5, -1.5, 9, 3),
-          ...cup(0),
-          ...cup(3),
-          ...cup(6),
-          term(-0.45, -2.6, "L", "end"),
-          term(3.45, -2.6, "N"),
-          term(6.45, -2.6, "E"),
+          rect(-1.5, -1.5, w, y + 3),
+          ...inside,
+          ...xs.flatMap((x, i) => cup(x, built !== "none" && i < poles ? C + HALF : -4)),
+          ...names.map((t, i) => term(xs[i]! + (i ? 0.45 : -0.45), -2.6, t, i ? "start" : "end")),
           text(-2, 0.5, "{tag}", TAG, "end", "tag"),
           { ...text(-2, 1.75, "{xref}", DETAIL, "end", "xref"), block: true } as Prim,
-          ...(el.label ? [text(3, 4.4, "{label}", TAG, "middle", "label")] : []),
+          ...(el.label ? [text((w - 3) / 2, y + 4.4, "{label}", TAG, "middle", "label")] : []),
         ],
-        terminals: [
-          { name: "L", at: [0, -4], dir: "up" },
-          { name: "N", at: [3, -4], dir: "up" },
-          { name: "E", at: [6, -4], dir: "up" },
-        ],
-        body: { x: -1.5, y: -1.5, w: 9, h: 3 },
+        terminals: names.map((name, i) => ({ name, at: [xs[i]!, -4] as Vec, dir: "up" as Dir })),
+        body: { x: -1.5, y: -1.5, w, h: y + 3 },
       };
     },
   },
@@ -2863,6 +2888,9 @@ export function isolatorAux(el: Element): { a: string; b: string; nc: boolean }[
   }
   return out;
 }
+
+/** How far a socket outlet's contacts move down for what's built in ahead of them (v0.9 E219). */
+const SOCKET_ROOM = 4;
 
 /** The thermal mark (v0.7 E23): a step, the bimetal that trips a motor's protection, centred at (cx, cy). */
 function thermalMark(cx: number, cy: number): Prim[] {

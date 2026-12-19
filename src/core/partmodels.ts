@@ -538,7 +538,7 @@ const socketRcd = (cx: number, y: number, z: number, k: number): Solid[] => [
  * A UK socket outlet (v0.9 E194), metal-clad: a plate, its corners and its edges rounded, over its surface back box,
  * wherever it's fitted. *Single*: its switch at its top left, its RCD beside it, its socket under them. *Double*: a socket
  * each side with its switch over it, the RCD between. Each set of holes in a white insert, and its two fixing screws
- * clear of everything on it. `gangs` and `rcd` as its device says; not said, one or two by its shape, with an RCD.
+ * clear of everything on it. `gangs` and `rcd` as the part's set (v0.9 E219); not said, one or two by its shape, with an RCD.
  */
 export function socketModel(s: Size, gangs?: 1 | 2, rcd = true): Solid[] {
   const { w, h, d } = s;
