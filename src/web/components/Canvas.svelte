@@ -2531,11 +2531,11 @@
   }
 
   /** A part from Draft's or Annotate's list being dragged over the sheet, to place where it's let go (v0.9 E76). */
-  function takesPart(): { bench: "draft" | "annotate"; key: string } | null {
+  function takesPart(): { bench: "draft" | "annotate"; key: string; params?: Record<string, string> } | null {
     const d = hot.drag;
     if (!d || d.from !== "list" || (d.bench !== "draft" && d.bench !== "annotate") || d.bench !== editor.mode) return null;
     const it = paletteItems(d.bench).find((x) => x.key === d.key);
-    return it && !it.tool && it.symbol ? { bench: d.bench, key: d.key } : null;
+    return it && !it.tool && it.symbol ? { bench: d.bench, key: d.key, ...(d.params ? { params: d.params } : {}) } : null;
   }
 
   /** The part held, placed at `pt` (a click, or a part dropped from the list, v0.9 E76). */
@@ -2577,7 +2577,7 @@
     if (d) {
       e.preventDefault();
       hot.drag = null;
-      pickItem(editor, d.bench, d.key);
+      pickItem(editor, d.bench, d.key, { params: d.params });
       placeHeld(toUnits(e), e);
       return;
     }

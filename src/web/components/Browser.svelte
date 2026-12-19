@@ -9,7 +9,7 @@
    * The floating browser over the left of the drawing: sheets (each folding
    * open to what's on it) and the workbench's parts. Folds away to a tab.
    */
-  let { editor, width = $bindable(0), onplace }: { editor: Editor; width?: number; onplace?: () => void } = $props();
+  let { editor, width = $bindable(0), onplace, onbench }: { editor: Editor; width?: number; onplace?: () => void; onbench: (bench: "draft" | "annotate" | "ga") => void } = $props();
 
   const KEY = "ferrule.browser";
   type State = { shown: boolean; sheets: boolean; parts: boolean };
@@ -105,7 +105,7 @@
           <div class="scroll">
             <!-- On a Layout sheet, the panel's views and details, and a dimension in one, over the annotations (v0.9 E119). -->
             {#if editor.mode === "ga" || editor.onLayoutSheet}<GaPanel {editor} {onplace} />{/if}
-            {#if editor.mode !== "ga"}<Palette {editor} />{/if}
+            {#if editor.mode !== "ga"}<Palette {editor} {onbench} />{/if}
           </div>
         {/if}
       </section>

@@ -934,7 +934,7 @@
       <div class="pane"><DesignView {editor} {partsActions} {controllerActions} {networkActions} /></div>
     {:else}
       <div class="pane"><Tiles {editor} node={editor.tiles} {sim} insetLeft={browserWidth} window={tileWindow} /></div>
-      <Browser {editor} bind:width={browserWidth} onplace={() => (open.place = true)} />
+      <Browser {editor} onbench={pickBench} bind:width={browserWidth} onplace={() => (open.place = true)} />
     {/if}
     {#if sim}
       <!-- Over Design too (v0.9 E204): a warning is seen to go as what caused it is put right. -->

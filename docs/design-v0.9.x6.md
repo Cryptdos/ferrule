@@ -208,6 +208,7 @@ Nine sketches, eight of the build pack's pages and one of before and after, brou
 - **E232 (PR 5).** Three calls not in the entry. *Take them off* on a module's view with nothing else on it takes the view too, as E227 has none blank. Swapping a module back gives its channels their forms and labels again and the points that were on them, as well as its wires, or Check would have said six inputs were wired wrong and six points had no channel. A terminal given the number of one that's gone (the device's first two are 3 and 4) isn't taken for it. DR-100 said what v0.8 E76 did for parts, which E366 changed; it's put right.
 - **E230 (PR 6).** What's copied is kept in the page it was copied in, so a paste in another window, or after the page is loaded again, says to copy it again. Pasted again on one sheet, each lands 4 units further on. A view copied and then deleted is pasted as it was, its wires with it, as its plant is free again. Parts pasted with Annotate open take you to Draft, where they're picked.
 - **E228 (PR 6).** *Auto* in the list of colours has no colour beside it for several wires, unless they all have the same one by it, as what it gives can differ from wire to wire.
+- **E229 (PR 6).** Two things added that the entry hadn't: *float*, for a contact worked by level, and a part on the other workbench's list says so (*Call-out is in Annotate*).
 
 ## 7. What follows
 
