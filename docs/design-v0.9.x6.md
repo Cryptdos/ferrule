@@ -186,6 +186,7 @@ Nine sketches, eight of the build pack's pages and one of before and after, brou
 - **E231 (PR 3).** KS-01's surfaces are at 1:7.5 because its script sets them, after the panel's made its full size, so nothing there changes. A view that would run past the border is moved in, but never past where a layout starts on a sheet, as its title and size are outside its outline.
 - **E245 (PR 3).** A device on an upright rail whose name is too long to read up it reads across, where that's inside its box (KS-01's K8-8 and K8-54). A strip of a terminal or two, shorter than its plate, has the plate turned, so it covers less of what's beside it (CP-02's X4 and X5). The pack writes no tags on its drawings, only numbers: they're centred the same way.
 - **E247 (PR 3).** With ports, a controller's terminals are all along its foot, as its ports have its top. A universal module's plugs are one colour, as it's one kind of module whatever its channels are set to.
+- **Found, not built (PR 3).** In *Export layouts…* a narrow view at a page's right can have its heading run on past the border, as room is kept for the view and not for its words: KS-01's wall, now the top is on that page. It isn't an entry: for you to log or leave.
 
 ## 7. What follows
 
