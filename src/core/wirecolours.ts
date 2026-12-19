@@ -1,4 +1,4 @@
-import { ROLE_NAMES, type ConductorRole, type Element, type Project } from "./model";
+import { roleLetter, type ConductorRole, type Element, type Project } from "./model";
 
 /** Core colours (IEC 60757 letters, written Bu, GnYe… for readability), offered for a wire, a block or rail and a distribution. */
 export const WIRE_COLOURS = [
@@ -100,8 +100,7 @@ export function supplyArrowColour(project: Project, el: Element, terminal: strin
 /** The supply's conductor an Incoming supply's arrow is: its own (not a switched line), by role. */
 export function arrowConductor(project: Project, el: Element, terminal: string): Project["distributions"][number] | undefined {
   // Its terminal's name by role, as the Incoming supply names them (roleTerminal in symbols.ts, which imports this file).
-  const term = (r: ConductorRole) => (r === "line" ? "L" : r === "neutral" ? "N" : ROLE_NAMES[r]);
-  return project.distributions.find((d) => d.supply === el.params.supply && !d.from && term(d.role) === terminal);
+  return project.distributions.find((d) => d.supply === el.params.supply && !d.from && roleLetter(d.role) === terminal);
 }
 
 /**

@@ -23,7 +23,7 @@ import {
   type Distribution,
   type Supply,
   type SupplySystem,
-  ROLE_NAMES,
+  roleLetter,
   ROLE_SLOT,
   systemOf,
   roleFeeds,
@@ -4867,7 +4867,7 @@ function supplyVoltage(v: unknown): number {
 
 /**
  * A new supply (v0.6 E29): a name, a voltage and a system, and its conductors
- * made to suit, each named as its role and given the next free tag, to be
+ * made to suit, each named by its letter (v0.9 E248) and given the next free tag, to be
  * renamed.
  */
 export function addSupply(
@@ -4880,7 +4880,7 @@ export function addSupply(
   const out: Supply = { id: newId("s"), name, voltage: supplyVoltage(s.voltage ?? 0), system: s.system ?? "1ph" };
   project.supplies.push(out);
   systemOf(out.system).roles.forEach((role, i) => {
-    const d: Distribution = { id: newId("d"), supply: out.id, role, name: ROLE_NAMES[role], tag: nextSupplyTag(project) };
+    const d: Distribution = { id: newId("d"), supply: out.id, role, name: roleLetter(role), tag: nextSupplyTag(project) };
     project.distributions.push(d);
     // Named, coloured or tagged as given, in the system's order (for Claude's tools and the examples).
     const given = s.conductors?.[i];
@@ -4914,7 +4914,7 @@ export function updateSupply(project: Project, id: string, patch: { name?: strin
       if (same) {
         same.role = role;
         kept.add(same.id);
-      } else project.distributions.push({ id: newId("d"), supply: id, role, name: ROLE_NAMES[role], tag: nextSupplyTag(project) });
+      } else project.distributions.push({ id: newId("d"), supply: id, role, name: roleLetter(role), tag: nextSupplyTag(project) });
     }
     // A conductor that goes takes the lines switched from it (E49); those that stay keep theirs, with their line's role.
     const gone = had.filter((d) => !kept.has(d.id));

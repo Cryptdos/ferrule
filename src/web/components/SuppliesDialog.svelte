@@ -22,7 +22,7 @@
     updateDistribution,
     updateSupply,
   } from "../../core/ops";
-  import { EARTH_DIST, ROLE_NAMES, ROLE_SLOT, SUPPLY_SYSTEMS, VOLTAGES_OFFERED, WIRE_SIZES, roleFeeds, systemOf, toNeutral, voltageBand, type Distribution, type Supply, type SupplySystem } from "../../core/model";
+  import { EARTH_DIST, ROLE_NAMES, ROLE_SLOT, SUPPLY_SYSTEMS, VOLTAGES_OFFERED, WIRE_SIZES, roleFeeds, roleLetter, systemOf, toNeutral, voltageBand, type Distribution, type Supply, type SupplySystem } from "../../core/model";
   import { switchings } from "../../core/supplies";
   import { resolveFields } from "../../core/fields";
   import { displayTag } from "../../core/tags";
@@ -158,7 +158,7 @@
             <button type="button" class="chip" class:on={otherV} onclick={() => ((otherV = true), (voltage = ""))}>Other…</button>
             {#if otherV}<span class="volts"><input bind:value={voltage} type="number" min="0" step="any" placeholder="Volts" /> V</span>{/if}
           </div>
-          <p class="hint">Comes with {systemOf(system).roles.map((r, i) => `${ROLE_NAMES[r]} (tag ${nextTags[i]})`).join(", ")}.</p>
+          <p class="hint">Comes with {systemOf(system).roles.map((r, i) => `${roleLetter(r)} (tag ${nextTags[i]})`).join(", ")}.</p>
           <div class="row"><button type="button" onclick={() => (adding = false)}>Cancel</button><button class="primary" type="submit" disabled={!name.trim()}>Add</button></div>
         </form>
       {/if}

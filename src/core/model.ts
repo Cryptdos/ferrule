@@ -1367,6 +1367,8 @@ export const SUPPLY_SYSTEMS: { value: SupplySystem; label: string; roles: Conduc
 
 /** A role as shown, and a new conductor's name. */
 export const ROLE_NAMES: Record<ConductorRole, string> = { line: "Line", l1: "L1", l2: "L2", l3: "L3", neutral: "Neutral", "dc+": "+V", dc0: "0V", m: "M", "dc-": "-V", pe: "Earth" };
+/** A conductor by its letter: what a new supply's are named (v0.9 E248), and the Incoming supply's terminals. *Neutral* is said where there's a column to say it. */
+export const roleLetter = (role: ConductorRole): string => (role === "line" ? "L" : role === "neutral" ? "N" : ROLE_NAMES[role]);
 
 /**
  * The panel's one Earth (v0.8 E149), built in: every project has it, on no supply, with no voltage and no load. Every

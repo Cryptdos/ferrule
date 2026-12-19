@@ -51,7 +51,7 @@ describe("E161: a switched neutral", () => {
   test("a four-pole isolator's four, under the one supply, each from its own", () => {
     const { p, s, own, pan, sw } = board(4);
     expect(pan.map((d) => [d.name, d.role, d.from, d.supply])).toEqual(own.map((d) => [`PAN_${d.name}`, d.role, d.id, s.id]));
-    expect(conductorLabel(p, pan[3]!)).toBe("Mains: PAN_Neutral (switched from Neutral)");
+    expect(conductorLabel(p, pan[3]!)).toBe("Mains: PAN_N (switched from N)");
     expect(switchings(p).get(pan[3]!.id)).toMatchObject({ reached: true, straight: false, switches: [sw.id] });
     expect(says(p).filter((m) => /PAN_|joined to|fed from|returns to/.test(m))).toEqual([]);
   });
@@ -64,12 +64,12 @@ describe("E161: a switched neutral", () => {
   test("fed straight from the supply's, by a three-pole isolator's board: nothing said; joined to nothing: said", () => {
     const { p, pan } = board(3);
     expect(switchings(p).get(pan[3]!.id)).toMatchObject({ reached: true, straight: true });
-    expect(says(p).filter((m) => m.includes("PAN_Neutral"))).toEqual([]);
+    expect(says(p).filter((m) => m.includes("PAN_N"))).toEqual([]);
     const pg = p.pages[0]!;
     const { feed } = { feed: pg.segments.find((s) => [s.from, s.to].every((r) => pg.elements.find((e) => e.id === r[0])?.symbol === "rail"))! };
     pg.segments = pg.segments.filter((s) => s.id !== feed.id);
     refreshConductors(p);
-    expect(says(p)).toContain("Mains PAN_Neutral comes from Neutral, but nothing on the drawing joins them");
+    expect(says(p)).toContain("Mains PAN_N comes from N, but nothing on the drawing joins them");
   });
   test("a neutral can be, and no other return; each new one on three phase starts from the next, on controls from its line", () => {
     const p = newProject("p");

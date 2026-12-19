@@ -29,7 +29,7 @@ import {
   unionRect,
 } from "./geometry";
 import type { ConductorRole, Element, ParamValue, FibreConnector, PortKind, Project, SupplySystem } from "./model";
-import { PORT_KINDS, ROLE_NAMES, systemOf } from "./model";
+import { PORT_KINDS, roleLetter, systemOf } from "./model";
 import type { SymbolKind } from "./designations";
 
 // ---------------------------------------------------------------------------
@@ -3911,7 +3911,7 @@ export function supplyRoles(el: Element): ConductorRole[] {
 
 /** The terminal an Incoming supply's conductor is wired to, by its role: L, N, L1 to L3, +V, 0V, M, -V. */
 export function roleTerminal(role: ConductorRole): string {
-  return role === "line" ? "L" : role === "neutral" ? "N" : ROLE_NAMES[role];
+  return roleLetter(role);
 }
 
 /** Terminal names of an element, in drawing order. */
