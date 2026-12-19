@@ -4,7 +4,7 @@
  * is. One row for each drawn part, one for each terminal strip, and one for
  * each module and plant item, in the field or in the panel.
  */
-import { SUITS, earthBarSize, deviceById, stripCommonDevice, deviceSize, gaSizes, moduleGaSize, sizeKey, suitsKey } from "./ga";
+import { SUITS, earthBarSize, deviceById, stripCommonDevice, deviceSize, gaSizes, moduleGaSize, partKind, sizeKey, suitsKey } from "./ga";
 import { suitsKind, type ProjectDevice } from "./devices";
 import { EARTH_BAR, type Element, type Project } from "./model";
 import { moduleTypeName, viewsOf } from "./modules";
@@ -64,15 +64,15 @@ const GROUP_OF: Record<string, DeviceGroup> = {
   panelSwitch: "switchgear",
 };
 
-/** What kind of part it is, in a few words: *Coil, relay*, *Indicator lamp*. */
-function partKind(project: Project, el: Element): string {
-  const k = suitsKey(project, el);
-  return k === "relay" ? "Coil, relay" : k === "contactor" ? (el.symbol === "coil" ? "Coil, contactor" : "Contactor") : k === "timer" ? "Coil, timer" : (SUITS.find((s) => s.key === k)?.label ?? getSymbol(el.symbol)?.name ?? el.symbol);
+/** What kind of part it is, in a few words (`partKind`, v0.9 E224): *Coil, relay*, as it's the coil that's listed; *Indicator lamp*. */
+function kindOf(project: Project, el: Element): string {
+  const k = partKind(project, el);
+  return el.symbol === "coil" ? `Coil, ${k.toLowerCase()}` : k;
 }
 
 /** What a part is, in a few words: its kind, then its label. */
 function partWhat(project: Project, el: Element): string {
-  const kind = partKind(project, el);
+  const kind = kindOf(project, el);
   const label = resolveFields(el.label, project).replace(/\s+/g, " ").trim();
   return label ? `${kind} · ${label}` : kind;
 }
@@ -94,7 +94,7 @@ export function deviceRows(project: Project): DeviceRow[] {
       const k = suitsKey(project, el);
       if (!k) continue;
       const group = k === "contactor" && el.symbol !== "coil" ? "switchgear" : (GROUP_OF[k] ?? "other");
-      rows.push({ key: `el:${el.id}`, group, tag: displayTag(el, project), what: partWhat(project, el), type: partKind(project, el), suits: [k], device: deviceById(project, el.device), sheet: pg.number });
+      rows.push({ key: `el:${el.id}`, group, tag: displayTag(el, project), what: partWhat(project, el), type: kindOf(project, el), suits: [k], device: deviceById(project, el.device), sheet: pg.number });
     }
   }
   for (const [name, s] of strips) {

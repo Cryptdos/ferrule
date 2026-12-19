@@ -9,14 +9,14 @@
  * GA items are kept in real millimetres, measured from the enclosure's
  * top-left corner; they're drawn at the sheet's scale.
  */
-import { isCommando, isSocket, socketSize } from "./sockets";
+import { isCommando, isSocket, socketSize, socketWords } from "./sockets";
 import { BACKPLATE_OFF, EARTH_BAR, plantLabel } from "./model";
 import { AREA_UNITS, UNIT_MM, type Vec } from "./geometry";
 import { gridNames } from "./tiling";
 import type { DoorCell, DoorLeaf, Element, GaDimPoint, GaItem, GaSettings, GaView, Page, PanelBox, PanelWall, PlantItem, Project, TextPlace } from "./model";
 import { SURFACE_TITLES, sheetName } from "./panel";
 import type { Mounting, ProjectDevice } from "./devices";
-import { contactOperator, getSymbol, isTimerCoil, isProtective } from "./symbols";
+import { LAMP_COLOURS, OPERATOR_NAMES, contactKind, contactOperator, getSymbol, isTimerCoil, isProtective, selectorPositions } from "./symbols";
 import { controllerName, modulesOf, viewsOf } from "./modules";
 import { buttonOf, isSlave, lampIn, slavesOf } from "./xref";
 import { PAN_START, onPan, panName, panOf, panSeats, panSize, seatOf } from "./pan";
@@ -24,7 +24,7 @@ import { isGeneric, seatStanding, standingOn } from "./stands";
 import { resolveFields } from "./fields";
 import { displayTag } from "./tags";
 import { CAP_HEIGHT, textWidth } from "./textwidth";
-import { STRIP_PART_W, TERMINAL_KINDS, stripExtent, stripPieces, type StripPiece } from "./strips";
+import { STRIP_PART_W, TERMINAL_KINDS, TERMINAL_NAMES, stripExtent, stripPieces, terminalSuits, type StripPiece } from "./strips";
 
 /** Where the enclosure's top-left corner sits on the sheet, in grid units. */
 export const GA_ORIGIN: Vec = [8, 9];
@@ -837,31 +837,88 @@ export interface GaCandidate {
 }
 
 const KIND_NAMES: Record<string, string> = {
-  timer: "Timer",
+  timer: "Timer relay",
   contactor: "Contactor",
   relay: "Relay",
-  mcb: "Breaker",
   isolator: "Isolator",
   fuse: "Fuse",
   transformer: "Transformer",
-  socket: "Socket",
+  socket: "Socket outlet",
   plugSocket: "Plug and socket",
-  connBlock: "Connector block",
+  connBlock: "Earth block",
   block: "Distribution block",
-  panelSwitch: "Switch",
 };
-/** What a schematic part placed on a layout is, said in a word or two (v0.8 E181). */
+/** A protective switch by its function (v0.9 E224): never a breaker for an RCBO. */
+const GUARD_NAMES: Record<string, string> = { breaker: "Circuit breaker", rcd: "RCD / RCBO", overload: "Overload relay", mpcb: "Motor protection breaker" };
+/**
+ * What a schematic part is, in a word or two (v0.8 E181, v0.9 E224): the one name for it, in *Place parts…*, Design's
+ * *Parts*, the bill of materials and the pack (`partSays`, which adds its poles, rating and the like).
+ */
 export function partKind(project: Project, el: Element): string {
-  if (el.symbol === "lamp") return "Lamp";
+  if (el.symbol === "lamp") return "Indicator lamp";
   if (el.symbol === "pushbutton") return el.params.head === "estop" ? "Emergency stop" : el.params.head === "key" ? "Key switch" : "Push button";
   if (el.symbol === "selector") return "Selector";
+  if (el.symbol === "terminal") return TERMINAL_NAMES[terminalSuits(el)]!;
+  if (isProtective(el)) return GUARD_NAMES[String(el.params.function)]!;
+  if (el.symbol === "isolator" && el.params.function === "contactor") return "Contactor";
+  const op = contactOperator(el);
+  if (op) return `${OPERATOR_NAMES[op]} switch`;
   const k = sizeKey(project, el)?.key;
   return (k && KIND_NAMES[k]) || getSymbol(el.symbol)?.name || el.symbol;
+}
+/**
+ * What a part with no device is, as it's drawn (v0.9 E224): its kind, then its poles and typed rating, its colour, its
+ * contacts or its positions. *RCD / RCBO, 1 pole, C32A 30mA*; *Indicator lamp, green*; *Push button, NO*.
+ */
+export function partSays(project: Project, el: Element): string {
+  if (isSocket(el)) return socketWords(el);
+  const p = el.params;
+  const n = (k: string, d = 1) => Number(p[k]) || d;
+  const poles = (c: number) => `${c} pole`;
+  const colour = (l: Element) => LAMP_COLOURS.find((c) => c.code === lampColourOf(project, l))?.name ?? "";
+  const rating = String(p.rating ?? "").trim();
+  const more = (): string[] => {
+    switch (el.symbol) {
+      case "lamp":
+        return [colour(el)];
+      case "pushbutton": {
+        const made = Array.from({ length: n("poles") }, (_, i) => String(p[`pole${i + 1}`] ?? (i % 2 ? "nc" : "no")).toUpperCase());
+        const each = [...new Set(made)].map((m) => ({ m, c: made.filter((x) => x === m).length }));
+        const lamp = lampIn(project, el)?.el;
+        return [each.map(({ m, c }) => (c > 1 ? `${c} ${m}` : m)).join(" + "), lamp ? `illuminated ${colour(lamp)}`.trim() : ""];
+      }
+      case "selector":
+        return [`${selectorPositions(el)} position`, p.head === "key" ? "key" : ""];
+      case "contact": {
+        const c = contactKind(el);
+        return [c === "co" ? "changeover" : c.toUpperCase()];
+      }
+      // A contactor by the most its main contacts have, wherever they're drawn.
+      case "coil": {
+        const mains = slavesOf(project, el).map((x) => x.el).filter((x) => x.symbol === "isolator");
+        return mains.length ? [poles(Math.max(...mains.map((m) => Number(m.params.poles) || 1))), String(mains.find((m) => m.params.rating)?.params.rating ?? "").trim()] : [];
+      }
+      case "isolator":
+        return [poles(n("poles")), rating];
+      case "fuse":
+        return [n("poles") > 1 ? poles(n("poles")) : "", rating];
+      case "plug-socket":
+        return [`${n("ways", 2)} way`];
+      case "connector-block":
+        return [`${n("terminals", 2)} terminals`];
+      case "transformer":
+        return [rating];
+      default:
+        return [];
+    }
+  };
+  return [partKind(project, el), ...more().filter(Boolean)].join(", ");
 }
 /** A kind's chip in *Place parts* (v0.8 E181): *Lamps*, *Switches*, *Plugs and sockets*. */
 export function kindPlural(kind: string): string {
   if (kind === "Plant") return kind;
   if (kind === "Plug and socket") return "Plugs and sockets";
+  if (kind === "RCD / RCBO") return "RCDs and RCBOs";
   if (/(ch|sh|s|x)$/.test(kind)) return `${kind}es`;
   return `${kind}s`;
 }

@@ -12,13 +12,13 @@ import { channelLabel, goesTo, pointType, systemGroups } from "./design";
 import { Nets, wiringOf } from "./wiring";
 import { displayTag, elementTexts, partTag } from "./tags";
 import { address, printedTerminal } from "./xref";
-import { bareTerminalSize, earthBarSize, gaItemDevice, gaSizes, gaWords, sizeKey, stripPartPieces } from "./ga";
+import { bareTerminalSize, deviceById, earthBarSize, gaItemDevice, gaWords, partSays, stripPartPieces } from "./ga";
 import { bomWhat, holdsTag, stripBom, stripNames, stripPieces } from "./strips";
 import { controllerName, controllerOfModule, controllersInOrder, moduleTypeName, pointLabel, viewsOf } from "./modules";
 import { formLabel, pointOfPin, printedPin } from "./points";
 import { terminalLabel } from "./terminals";
 import { isBar, isFusedTerminal, ratedByDevice, ratingDevice } from "./symbols";
-import { connectionText, deviceRatingText } from "./devices";
+import { connectionText, deviceRatingText, notPicked } from "./devices";
 import { jumperName } from "./jumpers";
 import { blockWays, earthConductors, isEarthBar, isFieldWire, isOnEarth, routeOf } from "./wires";
 import { markingSupply, railFedTests, supplyOf, wireSize } from "./conductors";
@@ -555,7 +555,6 @@ export interface BomRow {
  * label plates, and DIN rail and trunking by length.
  */
 export function billOfMaterials(project: Project): BomRow[] {
-  const sizes = gaSizes(project);
   const els = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
   const out: BomRow[] = [];
   for (const page of project.pages) {
@@ -577,7 +576,7 @@ export function billOfMaterials(project: Project): BomRow[] {
       } else if (it.kind === "assembly") {
         // A pan assembly (v0.9 E153): one part, its rails, its busbar and its bars in it.
         const dev = gaItemDevice(project, it);
-        add(dev ? `dev:${dev.id}` : "assembly", { item: dev?.name ?? "Pan assembly (no device picked)", maker: dev?.maker ?? "", part: dev?.part ?? "", quantity: 1, unit: "each" }, [it.tag ?? ""]);
+        add(dev ? `dev:${dev.id}` : "assembly", { item: dev?.name ?? notPicked("Pan assembly"), maker: dev?.maker ?? "", part: dev?.part ?? "", quantity: 1, unit: "each" }, [it.tag ?? ""]);
       } else if (it.kind === "earthbar") {
         // An earth bar (v0.8 E149, E254): its device when one's picked, else its thread, ways and length × width. No tag.
         const dev = gaItemDevice(project, it);
@@ -610,8 +609,7 @@ export function billOfMaterials(project: Project): BomRow[] {
             // A terminal device's connection named with it (v0.9 E74): *Feed-through 2.5 mm², push-in*.
             if (l.device) add(`dev:${l.device.id}`, { item: l.device.name + (connectionText(l.device) ? `, ${connectionText(l.device).toLowerCase()}` : ""), maker: l.device.maker, part: l.device.part, quantity: l.n, unit: "each" }, tags);
             else if (l.terminals) {
-              const generic = l.what === "Fused terminal" ? "fuseTerminal" : l.what === "Disconnect terminal" ? "disconnectTerminal" : "terminal";
-              add(`gen:${generic}`, { item: `${sizes[generic]!.label} (no device picked)`, maker: "", part: "", quantity: l.n, unit: "each" }, tags);
+              add(`gen:${l.what}`, { item: notPicked(l.what), maker: "", part: "", quantity: l.n, unit: "each" }, tags);
               // An end, a marker or a plate is what it is, with nothing after it (v0.9 E176): one's much the same as another.
             } else add(`gen:${l.what}`, { item: bomWhat(l), maker: "", part: "", quantity: l.n, unit: "each" }, tags);
           }
@@ -630,7 +628,7 @@ export function billOfMaterials(project: Project): BomRow[] {
           add(block ? `blk:${it.id}` : `dev:${dev.id}`, { item: dev.name + block, maker: dev.maker, part: dev.part, quantity: qty, unit: "each" }, tags);
           continue;
         }
-        // A device with no schematic part (v0.4.x M5): by its name, with its tag.
+        // The generic part (v0.4.x M5, v0.9 E226): by its name, with its tag.
         if (!refs.length && !it.module && !it.refs?.length) {
           // Its short codes filled in (v0.9 E36).
           const nm = gaWords(project, it.text), tg = gaWords(project, it.tag);
@@ -640,15 +638,14 @@ export function billOfMaterials(project: Project): BomRow[] {
         // A controller's module: by its type until a model's picked.
         if (it.module) {
           const m = project.plant.find((x) => x.id === it.module);
-          // Plant in the panel (v0.4.x T3): its generic size's name until a device is picked.
+          // Plant in the panel (v0.4.x T3) and network equipment (v0.8 E324) by what it's described as (v0.9 E224).
           if (m && !m.module) {
-            // Network equipment (v0.8 E324) by its kind until its device is picked.
-            if (m.equipment) add(`gen:eq:${m.equipment}`, { item: `${m.description || "Network equipment"} (no device picked)`, maker: "", part: "", quantity: 1, unit: "each" }, [m.tag]);
-            else add(`gen:panelPlant`, { item: `${sizes.panelPlant!.label} (no device picked)`, maker: "", part: "", quantity: 1, unit: "each" }, [m.tag]);
+            const what = resolveFields(m.description, project).trim() || (m.equipment ? "Network equipment" : "Panel device");
+            add(`gen:${what}`, { item: notPicked(what), maker: "", part: "", quantity: 1, unit: "each" }, [m.tag]);
             continue;
           }
           const type = m?.module ? moduleTypeName(m.module) : "module";
-          add(`mod:${type}`, { item: `Controller module ${type} (no device picked)`, maker: "", part: "", quantity: 1, unit: "each" }, [m?.tag ?? ""]);
+          add(`mod:${type}`, { item: notPicked(`Controller module ${type}`), maker: "", part: "", quantity: 1, unit: "each" }, [m?.tag ?? ""]);
           continue;
         }
         // A socket outlet in words (v0.9 E219): nothing's left to pick, as it has no device.
@@ -656,11 +653,11 @@ export function billOfMaterials(project: Project): BomRow[] {
           add(`socket:${socketWords(first)}`, { item: socketWords(first), maker: "", part: "", quantity: qty, unit: "each" }, tags);
           continue;
         }
-        // No device picked: counted by its generic size, so what's still to choose shows.
-        const key = it.part === "handle" ? "handle" : first ? (sizeKey(project, first)?.key ?? "other") : "other";
-        const generic = key === "terminal" && first ? terminalKind(first) : key;
-        const label = sizes[generic]?.label ?? (gaWords(project, it.text) || "Device");
-        add(block ? `blk:${it.id}` : `gen:${generic}`, { item: `${label} (no device picked)${block}`, maker: "", part: "", quantity: qty, unit: "each" }, tags);
+        // No device picked: counted by what it is as it's drawn (v0.9 E224), so what's still to choose shows. A handle
+        // goes with its isolator's device (v0.9 E93): with one there, there's none to pick for it.
+        const handle = it.part === "handle";
+        const what = handle ? "Isolator handle" : first ? partSays(project, first) : gaWords(project, it.text) || "Device";
+        add(block ? `blk:${it.id}` : `gen:${what}`, { item: (handle && first && deviceById(project, first.device) ? what : notPicked(what)) + block, maker: "", part: "", quantity: qty, unit: "each" }, tags);
       }
     }
     const list = [...rows.values()].map(({ tagList, ...r }) => ({ ...r, quantity: Math.round(r.quantity * 1000) / 1000, tags: [...new Set(tagList)].sort(natural).join(" ") }));
@@ -671,12 +668,6 @@ export function billOfMaterials(project: Project): BomRow[] {
 
 /** ", needs at least 5 ways": what a distribution block's line on the bill of materials adds. */
 const waysNeeded = (n: number) => `, needs at least ${n} way${n === 1 ? "" : "s"}`;
-
-/** A terminal's generic size: plain, fused or disconnect. */
-function terminalKind(el: Element): string {
-  const fn = el.params.function;
-  return fn === "fuse" ? "fuseTerminal" : fn === "disconnect" ? "disconnectTerminal" : "terminal";
-}
 
 // ---------------------------------------------------------------------------
 // Points lists (controller.md §7)

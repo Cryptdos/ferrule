@@ -781,6 +781,9 @@ export function transformerRatingText(d: Pick<ProjectDevice, "takes" | "gives" |
   return `${volts}${Math.round(d.ratingVa * 100) / 100}VA`;
 }
 
+/** A thing listed with no device yet (v0.9 E224), on the bill of materials and in the pack: what it is, then that it's still to pick. */
+export const notPicked = (what: string): string => `${what} (no device picked)`;
+
 /** "10 A", "6.3 A": a rated current as printed. */
 export const ampsRating = (a: number): string => `${Math.round(a * 100) / 100} A`;
 

@@ -43,7 +43,7 @@ import { legendPlateOf } from "./platemake";
 import { PUSH_RIVET, plateHoles, takesRivet } from "./plates";
 import type { Element, GaItem, Page, Project } from "./model";
 import { bomWhat, holdsTag, levelKinds, levelName, stripBom, stripRows, terminalSuits } from "./strips";
-import { connectionText } from "./devices";
+import { connectionText, notPicked } from "./devices";
 import { jumperName, jumperTags, stripJumpers } from "./jumpers";
 import { displayTag } from "./tags";
 import { listColumns, markLetter, pageKey, whereOf, frontEdge, wrapWords, PACK_LIST, type ListRow, type PackWhere } from "./packpages";
@@ -298,7 +298,7 @@ export function stripSteps(project: Project, it: GaItem, strip: string): StripSt
   cuts.push(lines.length);
   // The pick list: each device once, each thing with none by what it is; the jumpers; the markers, by tag.
   const bom = stripBom(pieces);
-  const pick: { n: number; what: string }[] = bom.map((l) => ({ n: l.n, what: l.device ? `${l.device.name}${conn(l.device)}` : l.terminals ? `${l.what}, no device picked` : bomWhat(l) }));
+  const pick: { n: number; what: string }[] = bom.map((l) => ({ n: l.n, what: l.device ? `${l.device.name}${conn(l.device)}` : l.terminals ? notPicked(l.what) : bomWhat(l) }));
   const jb = new Map<string, number>();
   for (const j of jumpers) {
     const d = j.device ? project.devices?.find((x) => x.id === j.device) : undefined;

@@ -62,7 +62,7 @@ describe("step 9: Fit, and a bill of materials table (A60, A71)", () => {
     expect(empty.prims.some((x) => x.t === "text" && /Nothing placed/.test(x.text))).toBe(true);
     addGaItem(p, ga.id, { kind: "device", x: 10, y: 10, w: 16, h: 80, refs: [k.id] });
     addGaItem(p, ga.id, { kind: "rail", x: 0, y: 100, w: 500, h: 35 });
-    expect(rows().map((r) => r[1])).toEqual(["DIN rail 35 mm", "Plug-in relay with base (no device picked)"]);
+    expect(rows().map((r) => r[1])).toEqual(["DIN rail 35 mm", "Relay (no device picked)"]);
     const g = localGeometry(table, elementTexts(table, p));
     expect(g.prims.filter((x) => x.t === "text").map((x) => (x as { text: string }).text)).toEqual(expect.arrayContaining(["ITEM", "QTY", "TAGS"]));
   });
