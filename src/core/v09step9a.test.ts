@@ -47,7 +47,7 @@ describe("v0.9 E10 (step 9a): the build pack by routine", () => {
     const inv = inventory(ks);
     expect(inv.cut.length).toBeGreaterThan(0);
     // One line a kind, over every surface that takes it (v0.9 E235).
-    expect(inv.fixings.map((f) => Number(f.n)).reduce((a, n) => a + n, 0)).toBe(fixingsCount(ks).reduce((a, f) => a + f.count, 0));
+    expect(inv.fixings.filter((f) => !f.what.startsWith("device label")).map((f) => Number(f.n)).reduce((a, n) => a + n, 0)).toBe(fixingsCount(ks).reduce((a, f) => a + f.count, 0));
     expect(inv.fixings.find((f) => f.what === "self-drilling screw")!.where).toBe("Backplate C1, Backplate C2: rail and trunking");
     expect(inv.fixings.find((f) => f.what === "welded stud")!.where).toBe("Door: inside, Left side: rail and trunking");
   });

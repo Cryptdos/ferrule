@@ -435,13 +435,15 @@ export function runNumbers(runs: { no: number; up: boolean; box: Box }[], k: num
 // What goes on a rail (v0.9 E238, E241)
 
 /** A rail's page: its list from the left, *Where you are* and the plate beside it, the rail along the foot, mm. */
-export const RAIL_PAGE = { x: 10, side: 182, plate: { x: 231, y: 36, w: 56, h: 77 }, foot: { x: 10, w: 277, y: 128, h: 40, title: 119 }, fig: 2.6, tag: 1.8, no: 2.6 } as const;
+export const RAIL_PAGE = { x: 10, side: 182, plate: { x: 231, y: 36, w: 56, h: 77 }, foot: { x: 10, w: 277, y: 129, h: 39, title: 116 }, fig: 2.6, tag: 1.8, no: 2.6 } as const;
 /** A part on the rail along the foot: its box, its number's place and its tag's, read up it (`up`) where it's too narrow across. */
 export interface RailBox {
   part: PackRailPart;
   box: Box;
   no: { x: number; y: number; size: number; up: boolean };
   tag: { x: number; y: number; w: number; h: number; up: boolean };
+  /** The one above it (v0.9 E253), over everything on the rail. */
+  second?: { x: number; y: number; w: number; h: number; up: boolean };
   /** Its figure from the rail's end: under its left edge, a row further down where the one before is in its way. */
   fig?: { x: number; y: number; level: number; text: string };
 }
@@ -475,7 +477,8 @@ export function railDrawn(rail: PackRail, band: { x: number; w: number; y: numbe
       ends[level] = box.x + half;
       fig = { x: box.x, y: low + 4.2 + level * 3.3, level, text };
     }
-    return { part, box, no: { x: cx, y, size, up: noUp }, tag, ...(fig ? { fig } : {}) };
+    const second = rail.second && !part.strip && part.tag ? { second: { ...tag, y: mid - over * k - 0.9 - tag.h } } : {};
+    return { part, box, no: { x: cx, y, size, up: noUp }, tag, ...second, ...(fig ? { fig } : {}) };
   });
   return { k, rail: { x: band.x, y: mid - 17.5 * k, w: rail.long * k, h: 35 * k }, parts, low, levels: Math.max(1, ends.length) };
 }

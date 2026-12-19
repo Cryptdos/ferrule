@@ -98,7 +98,7 @@ describe("v0.9 E238: how far along", () => {
     }
   });
   test("parts too narrow for a figure each have theirs on rows under each other", () => {
-    const rail: PackRail = { id: "r", long: 1000, up: false, parts: Array.from({ length: 12 }, (_, i) => ({ id: `${i}`, no: i + 1, at: 800 + i * 8, w: 6.2, up: 45, h: 90, tag: `K${i}`, from: 800 + i * 8, here: true })) };
+    const rail: PackRail = { id: "r", long: 1000, up: false, second: true, parts: Array.from({ length: 12 }, (_, i) => ({ id: `${i}`, no: i + 1, at: 800 + i * 8, w: 6.2, up: 45, h: 90, tag: `K${i}`, from: 800 + i * 8, here: true })) };
     expect(railDrawn(rail).levels).toBeGreaterThan(1);
     expect(railDrawn(rail).levels).toBeLessThan(5);
   });

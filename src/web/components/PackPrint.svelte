@@ -652,8 +652,10 @@
         {#if q.fig}<line class="lead" x1={q.fig.x} y1={q.box.y + q.box.h} x2={q.fig.x} y2={q.fig.y - 2.2} />{/if}
         <rect class="onrail" class:light x={q.box.x} y={q.box.y} width={q.box.w} height={q.box.h} />
         {#if !light && !q.part.strip && q.part.tag}
-          <rect class="devlabel" x={q.tag.x - q.tag.w / 2} y={q.tag.y} width={q.tag.w} height={q.tag.h} />
-          <text class="devtag" x={q.tag.x} y={q.tag.y + q.tag.h / 2} font-size={RAIL_PAGE.tag} text-anchor="middle" dominant-baseline="central" transform={q.tag.up ? `rotate(-90 ${q.tag.x} ${q.tag.y + q.tag.h / 2})` : undefined}>{q.part.tag}</text>
+          {#each q.second ? [q.tag, q.second] : [q.tag] as t, n (n)}
+            <rect class="devlabel" x={t.x - t.w / 2} y={t.y} width={t.w} height={t.h} />
+            <text class="devtag" x={t.x} y={t.y + t.h / 2} font-size={RAIL_PAGE.tag} text-anchor="middle" dominant-baseline="central" transform={t.up ? `rotate(-90 ${t.x} ${t.y + t.h / 2})` : undefined}>{q.part.tag}</text>
+          {/each}
         {:else if q.part.strip}<text class="cell b" x={q.box.x + q.box.w / 2} y={q.box.y + 3} text-anchor="middle">{q.part.tag}</text>{/if}
         <text class="no" class:light x={q.no.x} y={q.no.y + (q.no.size * CAP_HEIGHT) / 2} font-size={q.no.size} text-anchor="middle" transform={q.no.up ? `rotate(-90 ${q.no.x} ${q.no.y})` : undefined}>{q.part.no}</text>
       {/each}

@@ -192,6 +192,7 @@ Nine sketches, eight of the build pack's pages and one of before and after, brou
 - **E242 (PR 4).** KS-01 has a case of its own for it, trunking that butts up under PAN1 on backplate C1 (sheet 38), as no example had any: sheet 38, the layouts and the cut list's numbers move for it. Holes a surface has are on the same page as its lines where they fit under them. The numbers on the page are the cut list's, so a surface after the first starts where the last left off. A short piece's number stands off it.
 - **E238, E241 (PR 4).** A terminal strip alone on its rail has the rail's page too, so where it starts is said; its own pages follow. The first part on a page carried on has its figure though it touches the last, which is on the page before. An upright rail is drawn turned, its top at the left.
 - **E235 (PR 4).** Label plates are on the inventory by their numbers, not their words, as their steps have both. A hole's size and count are in its drill step alone, and *cut-out not set* on its marking-out page, where it's asked for.
+- **E253 (PR 4).** Their rows are in the order they're fitted, so the tape comes off in the order it's used, and *Where* gives a rail by its cut list number, as the pack does. A pan assembly has labels too, by its tag. A part with no tag has none: there's nothing to print. CP-02 has 79 devices off the door with two each, and 61 on it with one on their backs.
 
 ## 7. What follows
 

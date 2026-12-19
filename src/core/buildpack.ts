@@ -40,6 +40,7 @@ import {
 } from "./ga";
 import { SURFACE_TITLES } from "./panel";
 import { legendPlateOf } from "./platemake";
+import { labelsEach } from "./devicelabels";
 import { inventory, inventoryPages, type InvLine } from "./inventory";
 import { PUSH_RIVET, plateHoles, takesRivet } from "./plates";
 import type { Element, GaItem, Page, Project } from "./model";
@@ -230,6 +231,8 @@ export interface PackRail {
   long: number;
   up: boolean;
   parts: PackRailPart[];
+  /** A second label above each (v0.9 E253), on the backplate or the trunking; none, *Second label* says so. */
+  second: boolean;
 }
 
 export interface PackPage {
@@ -1355,7 +1358,7 @@ function pagesOf(project: Project): PackPage[] {
           items: [...all.filter((it) => fitted.has(it.id)).map((it): PackItem => ({ ...box(it), heavy: false })), ...parts.slice(i, end).filter((it) => !stripOf(it)).map((it): PackItem => ({ ...box(it), heavy: true, no: parts.indexOf(it) + 1 }))],
           rows: mine.filter((q) => q.here).map((q): PackRow => ({ no: q.no, what: said(parts[q.no - 1]!), size: sizeOf(parts[q.no - 1]!), along: q.from === undefined ? "touching the last" : `${q.from} mm` })),
           dims: [],
-          rail: { id: r.id, long: r.upright ? r.h : r.w, up: !!r.upright, parts: mine },
+          rail: { id: r.id, long: r.upright ? r.h : r.w, up: !!r.upright, parts: mine, second: labelsEach(project) > 1 },
           ...placeOf(page),
         });
         for (const it of parts.slice(i, end)) if (!stripOf(it)) fitted.add(it.id);
