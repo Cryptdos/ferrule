@@ -158,12 +158,12 @@ The user tests the final build only: **one build, one release**, its steps run s
 - **Step 15, PR 547 (E194).** *RCD* has three answers, *Not set*, *Built in* and *None*: not set, it's drawn with one, as it was before a device could say.
 - **Step 15, PR 547 (E194).** KS-01's service socket is on the internal wall's left face, which sheet 24 has a view of, so that sheet moves; §3 said none would.
 - **Step 15, PR 547, found, not built.** A part laid out on one of the panel's outer sides and on no rail is always taken as going through it, so Check asks a surface-mounted socket there for a cut-out. The top, the bottom and an internal wall let a part stand on them.
-- **Step 16, PR <n> (E195).** *3D model* is on a plant's device alone. A part laid out with no schematic part (*Device (no schematic part)*) has no device to say what it is, so it stays a box: KS-01's heater on the left side and its standing supply.
-- **Step 16, PR <n> (E195), found, not built.** DB-01's panel thermostat is drawn normally open, which closes as it warms, so its dial is blue, for cooling, though it feeds a heater. The model reads the drawing as ruled; the drawing is the example's. Drawn normally closed, it would be red, and DB-01's sheet 13 would move.
-- **Step 16, PR <n> (E209, added during the build).** You asked which of the switches worked by a quantity had models, and ruled the door's. It's drawn with its door open, as a position switch at rest is: a normally closed one has its light on at rest in Simulate, and worked, the door's shut on it.
-- **Step 16, PR <n> (E209), a better idea, not built.** The 3D view's doors and the door switch are apart: opening the doors in 3D doesn't work the switch, as that view is watched and not worked (E154).
-- **Step 16, PR <n> (E209).** A heater or a thermostat screwed to an outer side with no rail is still asked for a cut-out, as step 15's socket is: only the two named stand there.
-- **Step 16, PR <n> (E195).** The enclosure light's shape is your picture's in general: a rounded body on a bracket, rows of LEDs under a clear cover, its switch at one end.
+- **Step 16, PR 548 (E195).** *3D model* is on a plant's device alone. A part laid out with no schematic part (*Device (no schematic part)*) has no device to say what it is, so it stays a box: KS-01's heater on the left side and its standing supply.
+- **Step 16, PR 548 (E195), found, not built.** DB-01's panel thermostat is drawn normally open, which closes as it warms, so its dial is blue, for cooling, though it feeds a heater. The model reads the drawing as ruled; the drawing is the example's. Drawn normally closed, it would be red, and DB-01's sheet 13 would move.
+- **Step 16, PR 548 (E209, added during the build).** You asked which of the switches worked by a quantity had models, and ruled the door's. It's drawn with its door open, as a position switch at rest is: a normally closed one has its light on at rest in Simulate, and worked, the door's shut on it.
+- **Step 16, PR 548 (E209), a better idea, not built.** The 3D view's doors and the door switch are apart: opening the doors in 3D doesn't work the switch, as that view is watched and not worked (E154).
+- **Step 16, PR 548 (E209).** A heater or a thermostat screwed to an outer side with no rail is still asked for a cut-out, as step 15's socket is: only the two named stand there.
+- **Step 16, PR 548 (E195).** The enclosure light's shape is your picture's in general: a rounded body on a bracket, rows of LEDs under a clear cover, its switch at one end.
 
 ## 7. What follows
 
