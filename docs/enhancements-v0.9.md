@@ -1542,6 +1542,12 @@
   - Each turned by the same insert as now, outside. In 3D and nowhere else; nothing to set.
   - *To look at once built:* doors 500, 800 and 1200 high, shut from the front and open from behind.
 
+- [ ] **E263. A rain canopy, ticked in the panel's settings.** *Feature. `model.ts` (`PanelBox`), `PanelWindow.svelte` (by the frame), `panel3d.ts`, `models3d.ts`, LA-88. Logged during the build, 19 Dec 2026; built in its last PR.* *Your remarks, 19 Dec 2026:* do we model the rain canopy; add it to the 3D, by a tick in the panel's settings. *Found:* it's only words today, a *Weather protection* row in the panel's data and a box drawn on DB-01's door sheet.
+  - ***Rain canopy*, a tick by the frame's.** Ticked, the panel has a sloped hood over its top in 3D, falling towards the front and standing out past the front and both sides, with a lip turned down round it; so it's on the pack's front page and a sheet's 3D picture too, as they're taken from it.
+  - **Its gland plates are then on the bottom** (E259), unless they've been set by hand.
+  - **For show, as the frame and the gland plates are:** nothing on a layout, in the bill or Check, and the panel's own sizes don't change. A panel with one isn't drawn with glands on its top unless they're laid out there.
+  - *To look at once built:* DB-01 ticked, its door shut and open, from the front and from below; the same panel with its gland plates set back to the top.
+
 ## Looked at and left as they are
 
 - **E68's colours** (ruled 17 Dec 2026, on 0.9.62): a Check warning and steps left both amber, as built; red for an error.
