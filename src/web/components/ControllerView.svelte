@@ -125,11 +125,12 @@
   let termsOpen = $state(false);
   /**
    * A module's kind by its channels (v0.9 E135), for its head's colour, as the *DI*, *AI*, *DO*, *AO* pills have it: all
-   * of one type, that type's; universal, or of more than one, the mixed tone; with no channels, none.
+   * of one type, that type's; all universal, universal's (v0.9 E198); of more than one, the mixed tone; with no channels, none.
    */
   function ioKind(m: PlantItem): string {
     const kinds = new Set((m.points ?? []).map((q) => channelKind(m, q)).filter(Boolean));
     if (!kinds.size) return "";
+    if ([...kinds].every((k) => k === "UI" || k === "UIO")) return "io-uio";
     const one = kinds.size === 1 ? [...kinds][0]! : "";
     return one === "DI" || one === "DO" || one === "AI" || one === "AO" ? `io-${one.toLowerCase()}` : "io-mixed";
   }
@@ -380,7 +381,7 @@
                         onclick={() => (editor.designPick = { plant: [m.id], point: ch.name })}
                       >
                         <td class="cname">{ch.name}</td>
-                        <td>{#if kind === "UI" || kind === "UIO"}<span class="uio" title={kind === "UI" ? "A universal input: takes a DI or an AI" : "A universal channel: takes any of the four"}>{kind}</span>{:else if kind}<TypeBadge type={kind} />{/if}</td>
+                        <td>{#if kind}<TypeBadge type={kind} />{/if}</td>
                         <td>
                           {#if on}
                             <span class="on" role="listitem" draggable="true" ondragstart={(e) => startDrag(e, on.plant, on.point.name)} ondragend={() => ((dragging = null), (over = null))} title="Drag it to another channel, or back to Unallocated">{plantLabel(on.plant)} {on.point.name}</span>
@@ -760,6 +761,11 @@
     background: var(--violet-bg);
     box-shadow: inset 0 3px 0 var(--violet);
   }
+  button.ohead.io-uio,
+  .phead.io-uio {
+    background: var(--cyan-bg);
+    box-shadow: inset 0 3px 0 var(--cyan);
+  }
   button.ohead.io-mixed,
   .phead.io-mixed {
     background: var(--raised);
@@ -944,13 +950,6 @@
   .pill.amber {
     border-color: var(--warn);
     color: var(--warn);
-  }
-  .uio {
-    font-size: 11px;
-    border: 1px solid var(--line);
-    border-radius: 3px;
-    padding: 0 4px;
-    color: var(--text-2);
   }
   .dim {
     color: var(--text-3);

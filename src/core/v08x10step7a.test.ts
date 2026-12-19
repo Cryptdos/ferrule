@@ -40,7 +40,7 @@ describe("E260: one palette", () => {
   test("about twenty names, each theme a value for every one", () => {
     const names = [...new Set(NAMES)];
     expect(names.length).toBeGreaterThanOrEqual(20);
-    expect(names.length).toBeLessThanOrEqual(30);
+    expect(names.length).toBeLessThanOrEqual(32); // cyan and its ground since v0.9 E198
     expect(THEMES.map((t) => t.name)).toEqual(expect.arrayContaining(["light", "dark"]));
     for (const t of THEMES) for (const n of names) expect(t.body, `${t.name} ${n}`).toMatch(new RegExp(`${n}:\\s*[^;]+;`));
   });
@@ -92,6 +92,6 @@ describe("E260, E258: dark is a set of its own; the filter goes", () => {
       const [x, y] = [lum(val(a)), lum(val(b))].sort((p, q) => q - p);
       return (x! + 0.05) / (y! + 0.05);
     };
-    for (const [fg, bg] of [["--text-3", "--panel"], ["--text-3", "--raised"], ["--warn", "--warn-bg"], ["--error", "--error-bg"], ["--good", "--good-bg"], ["--accent", "--panel"], ["--text", "--field"], ["--text-3", "--field"], ["--on-fill", "--fill"], ["--on-accent", "--error"], ["--on-accent", "--warn"], ["--lit", "--lit-bg"], ["--violet", "--violet-bg"], ["--on-tip", "--tip"]]) expect(ratio(fg!, bg!), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+    for (const [fg, bg] of [["--text-3", "--panel"], ["--text-3", "--raised"], ["--warn", "--warn-bg"], ["--error", "--error-bg"], ["--good", "--good-bg"], ["--accent", "--panel"], ["--text", "--field"], ["--text-3", "--field"], ["--on-fill", "--fill"], ["--on-accent", "--error"], ["--on-accent", "--warn"], ["--lit", "--lit-bg"], ["--violet", "--violet-bg"], ["--cyan", "--cyan-bg"], ["--on-tip", "--tip"]]) expect(ratio(fg!, bg!), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
   });
 });

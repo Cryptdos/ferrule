@@ -1116,6 +1116,7 @@ export function linkContact(project: Project, contactId: string, coilId: string 
 /**
  * Put a lamp in a push button (v0.9 E156), or take it out (null): an illuminated push button, its lamp drawn on a rung
  * of its own with the button's tag and device. One lamp a button; a button whose device isn't *Illuminated* takes none.
+ * With one that has no device yet, the lamp's own device and tag are kept under it till it has (v0.9 E200).
  * Off the door as a lamp of its own.
  */
 export function tieLamp(project: Project, lampId: string, buttonId: string | null): void {
@@ -1136,8 +1137,6 @@ export function tieLamp(project: Project, lampId: string, buttonId: string | nul
   unlinkAll(project, l.el, () => false);
   l.el.links.push(b.el.id);
   b.el.links.push(l.el.id);
-  l.el.tag = "";
-  delete l.el.params.locked;
   for (const pg of project.pages) if (pg.gaItems) pg.gaItems = pg.gaItems.filter((it) => !(it.refs?.length === 1 && it.refs[0] === lampId));
   syncButtonLamps(project);
 }

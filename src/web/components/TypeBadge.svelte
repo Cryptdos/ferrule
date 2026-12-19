@@ -1,9 +1,13 @@
 <script lang="ts">
-  /** What the controller needs for a point (design-v0.4 §2): DI, DO, AI or AO, each its own colour. */
-  let { type }: { type: "DI" | "DO" | "AI" | "AO" } = $props();
+  /**
+   * What the controller needs for a point (design-v0.4 §2): DI, DO, AI or AO, each its own colour; or a channel that can
+   * be more than one, universal, in one of its own (v0.9 E198).
+   */
+  let { type }: { type: "DI" | "DO" | "AI" | "AO" | "UI" | "UIO" } = $props();
+  const UNIVERSAL: Record<string, string> = { UI: "A universal input: takes a DI or an AI", UIO: "A universal channel: takes any of the four" };
 </script>
 
-<span class="badge {type.toLowerCase()}">{type}</span>
+<span class="badge {type.toLowerCase()}" title={UNIVERSAL[type]}>{type}</span>
 
 <style>
   .badge {
@@ -34,5 +38,11 @@
     color: var(--violet);
     background: var(--violet-bg);
     border-color: var(--violet);
+  }
+  .ui,
+  .uio {
+    color: var(--cyan);
+    background: var(--cyan-bg);
+    border-color: var(--cyan);
   }
 </style>

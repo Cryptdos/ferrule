@@ -2028,7 +2028,9 @@ export function buttonColourOf(project: Project, el: Element): string {
 
 /**
  * An illuminated push button's lamp has its button's device (v0.9 E156), kept up after every edit, so its colour, its
- * voltage and its draw are read as any lamp's are; one let go from its button isn't left with a push button's.
+ * voltage and its draw are read as any lamp's are; one let go from its button isn't left with a push button's. Till its
+ * button has an illuminated device, the lamp keeps its own device and its own tag (v0.9 E200), as nothing takes their
+ * place and it might be taken out again.
  */
 export function syncButtonLamps(project: Project): boolean {
   let changed = false;
@@ -2036,7 +2038,13 @@ export function syncButtonLamps(project: Project): boolean {
     for (const el of pg.elements) {
       if (el.symbol !== "lamp" || (!el.device && !el.links.length)) continue;
       const b = buttonOf(project, el)?.el;
-      const want = b ? b.device : deviceById(project, el.device)?.kind === "pushbutton" ? undefined : el.device;
+      const lit = !!b && deviceById(project, b.device)?.illuminated === true;
+      if (lit && (el.tag || el.params.locked !== undefined)) {
+        el.tag = "";
+        delete el.params.locked;
+        changed = true;
+      }
+      const want = lit ? b.device : deviceById(project, el.device)?.kind === "pushbutton" ? undefined : el.device;
       if (want === el.device) continue;
       if (want) el.device = want;
       else delete el.device;

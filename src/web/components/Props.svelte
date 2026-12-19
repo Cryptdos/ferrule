@@ -93,8 +93,8 @@
   };
   const secs = $derived(page.sections.filter((s) => editor.selection.includes(s.id)));
   /** Parts whose terminals aren't drawn (v0.8 E151): Properties names them instead. */
-  /** A push button a lamp can go in (v0.9 E156): its device is Illuminated, or it has none yet. */
-  const isLitOrNone = (b: import("../../core/model").Element) => !b.device || editor.project.devices?.find((d) => d.id === b.device)?.illuminated === true;
+  /** A push button that can't be lit (v0.9 E156, E201): it has a device, and that isn't Illuminated. */
+  const notLit = (b: import("../../core/model").Element) => b.symbol === "pushbutton" && !!b.device && editor.project.devices?.find((d) => d.id === b.device)?.illuminated !== true;
   const TERMS_NAMED = new Set(["contact", "coil", "lamp", "pushbutton", "selector", "isolator", "fuse", "transformer", "motor", "socket", "plug-socket"]);
   const one = $derived(sel.length === 1 ? sel[0]! : null);
   const def = $derived(one ? requireSymbol(one.symbol) : null);
@@ -163,7 +163,7 @@
       <div class="devline" title="Its terminals, as the wire list names them: they aren't drawn on the sheet">Terminals: {terms.join(" · ")}</div>
     {/if}
     {#if dev}
-      <div class="devline">Device: {dev.name} <button class="link" onclick={() => editor.goToDevice(dev.id)} title="Devices… on the Project tab with this device picked, to edit it">Go to device</button></div>
+      <div class="devline">Device: {dev.name} <button class="link" onclick={() => editor.goToDevice(dev.id)} title="Devices… on the Project tab with this device picked, to edit it">Go to device</button>{#if notLit(one)}<span class="quiet" title="Its device isn't ticked Illuminated, so it takes no lamp: tick it in Devices where it has one"> Not illuminated</span>{/if}</div>
     {/if}
     {@const master = masterOf(editor.project, one)}
     {#if isSlave(one)}
@@ -220,13 +220,14 @@
     {#if one.symbol === "lamp"}
       <!-- A lamp in a push button (v0.9 E156): one part with it, its tag and its device the button's. -->
       {@const lid = one.id}
-      {@const lits = editor.project.pages.flatMap((pg) => pg.elements.filter((b) => b.symbol === "pushbutton" && (b.id === master?.el.id || (!lampIn(editor.project, b) && isLitOrNone(b)))).map((b) => ({ b, pg })))}
+      {@const lits = editor.project.pages.flatMap((pg) => pg.elements.filter((b) => b.symbol === "pushbutton" && (b.id === master?.el.id || !lampIn(editor.project, b))).map((b) => ({ b, pg })))}
       {#if lits.length}
         <label title="It's the lamp in an illuminated push button: one part, with the button's tag and device, its terminals X1 and X2">
           Lit push button
           <select value={master?.el.id ?? ""} onchange={(e) => { const v = e.currentTarget.value || null; editor.apply((p) => tieLamp(p, lid, v)); }}>
             <option value="">A lamp of its own</option>
-            {#each lits as x (x.b.id)}<option value={x.b.id}>{displayTag(x.b, editor.project)}  (sheet {x.pg.number}, col {columnOf(x.b.pos[0])}){x.b.label ? ` ${resolveFields(x.b.label, editor.project)}` : ""}</option>{/each}
+            <!-- One whose device isn't Illuminated is there, greyed, and says why (v0.9 E201). -->
+            {#each lits as x (x.b.id)}<option value={x.b.id} disabled={notLit(x.b) && x.b.id !== master?.el.id}>{displayTag(x.b, editor.project)}  (sheet {x.pg.number}, col {columnOf(x.b.pos[0])}){x.b.label ? ` ${resolveFields(x.b.label, editor.project)}` : ""}{notLit(x.b) ? ": Not illuminated" : ""}</option>{/each}
           </select>
         </label>
       {/if}
@@ -1282,6 +1283,11 @@
 </div>
 
 <style>
+  /* Said quietly on a line of its own words (v0.9 E201). */
+  .quiet {
+    color: var(--text-3);
+    font-size: 12px;
+  }
   .joblabel {
     display: grid;
     grid-template-columns: 44px 1fr;
