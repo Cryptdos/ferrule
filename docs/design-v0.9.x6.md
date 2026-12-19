@@ -202,6 +202,7 @@ Nine sketches, eight of the build pack's pages and one of before and after, brou
 - **E221 (PR 5).** Check did say something of a plant with half of it drawn: a warning naming its terminals by number (CK-8). It's the one line of information now, as for plant on no sheet, and not both. Plant on the network sheet alone is no longer *not drawn* in Design's list.
 - **E227 (PR 5).** A sheet duplicated and a template placed leave out a module that's all drawn with E230, in PR 6, which makes the four ways of copying one.
 - **E246 (PR 5).** CP-02's network switch has its power at the foot, so its name is beside it now and met a note on the sheet, which ran into its box already: the note is on two lines, under it. No plant of DB-01's or KS-01's moves: KS-01's one with terminals both ways has them on every side, so there's no side for its name.
+- **E250 (PR 5).** Seen failing in a scratch sheet: with the rail where the wires turn, they were laid again at the first place there was room, close under the module and through the names. Looking at the examples, wires ran through names with no such turn as well, so every wire through a channel's name, or through *SPARE*, is laid again, rail or no rail. Moved by it, all for the better: CP-01's sheets 23, 26, 29, 30, 32 and 34 to 37, CP-02's 16 to 19, 23, 25, 26 and 28, BMS-01's 8 and 9 and KS-01's 33 to 35. CP-02's 26, 29 and 30 keep five wires through a name between them, where its parts leave no other way.
 
 ## 7. What follows
 

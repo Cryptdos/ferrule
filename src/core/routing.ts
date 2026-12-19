@@ -11,7 +11,7 @@ import { AREA_UNITS } from "./geometry";
 import type { Avoid, ConnRef } from "libavoid-js";
 import type { Rect, Vec } from "./geometry";
 import type { Element, Page, Segment, TerminalRef } from "./model";
-import { benchOf, contactPole, isBar, linkEndTurn, localGeometry, textBounds, type Prim } from "./symbols";
+import { benchOf, contactPole, isBar, linkEndTurn, localGeometry, spareChannels, textBounds, type Prim } from "./symbols";
 import { contactTableAt, contactTableRect, contactTableW, isMaster, tableRowsOf } from "./xref";
 import { endDir, endPoint, findElement, refitManual, removeLoops, simpleRoute, simplifyRoute } from "./wires";
 
@@ -114,6 +114,27 @@ function tableRect(el: Element): Rect | null {
   return { x: el.pos[0] + t.x, y: el.pos[1] + t.y, w: t.w, h: t.h };
 }
 
+/**
+ * A module view's channels' names, and *SPARE* under those with none, written along their wires outside its box (v0.9
+ * E250): kept clear of as any text is.
+ * Each stops short of the wire it's beside, which is its own, and has a little clear on its other side.
+ */
+function channelNames(page: Page, el: Element): Rect[] {
+  if (el.symbol !== "plant-view" || !el.params.pmod) return [];
+  const wired = new Set(page.segments.flatMap((s) => [s.from, s.to].filter((r) => r[0] === el.id).map((r) => r[1])));
+  const g = localGeometry(el, { tag: "", spare: spareChannels(el, wired) });
+  const out: Rect[] = [];
+  for (const p of g.prims) {
+    if (p.t !== "text" || !p.text.trim()) continue;
+    const t = textBounds(p);
+    if (overlaps(t, g.body)) continue;
+    // One with no wire of its own is kept clear of to that terminal's line, which reads as its wire.
+    const at = g.terminals.find((q) => Math.abs(q.at[0] - t.x - t.w) < 0.7 && p.vertical);
+    out.push({ x: el.pos[0] + t.x - 0.3, y: el.pos[1] + t.y, w: t.w + (at && !wired.has(at.name) ? 1 : 0.15), h: t.h });
+  }
+  return out;
+}
+
 /** The tags and notes beside a part, as the router keeps off them (tags allowed for before Renumber). */
 function textRects(el: Element): Rect[] {
   if (NOT_OBSTACLES.has(el.symbol) || el.symbol === "plant-view" || benchOf(el) !== "draft" || el.params.onBlock === true) return [];
@@ -130,8 +151,9 @@ function textRects(el: Element): Rect[] {
  * Every piece of text by a part, terminal numbers too, a little grown: what a route E74 puts in place
  * of another is judged against (v0.8.x4), so a wire that brushes a number or a rating counts.
  */
-function judgedTextRects(el: Element): Rect[] {
-  if (NOT_OBSTACLES.has(el.symbol) || el.symbol === "plant-view" || benchOf(el) !== "draft" || el.params.onBlock === true) return [];
+function judgedTextRects(page: Page, el: Element): Rect[] {
+  if (el.symbol === "plant-view") return channelNames(page, el);
+  if (NOT_OBSTACLES.has(el.symbol) || benchOf(el) !== "draft" || el.params.onBlock === true) return [];
   const out: Rect[] = [];
   for (const p of localGeometry(el, routeTag(el)).prims) {
     if (p.t !== "text") continue;
@@ -283,7 +305,7 @@ function judge(pts: Vec[], others: Vec[][], rects: Rect[], bars?: { list: { id: 
 const STEP: Record<string, Vec> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 
 /** Simple square routes from a to b with one or two corners, leaving and arriving the way the terminals face. */
-function candidates(a: Vec, da: string, b: Vec, db: string, e74 = false): Vec[][] {
+function candidates(a: Vec, da: string, b: Vec, db: string, e74 = false, past = 0): Vec[][] {
   const out: Vec[][] = [];
   const leaves = (d: string, from: Vec, to: Vec) => {
     const s = STEP[d];
@@ -316,8 +338,10 @@ function candidates(a: Vec, da: string, b: Vec, db: string, e74 = false): Vec[][
   const sb = STEP[db] ?? (db === "any" && a[1] !== b[1] ? ([0, Math.sign(a[1] - b[1])] as Vec) : undefined);
   // Only for a wire routed again for E74: a sheet with no such wire repairs exactly as before.
   if (e74 && sa && sb && sa[0] === 0 && sb[0] === 0) {
-    for (let k = 1; k <= 3; k++)
-      for (let m = 1; m <= 3; m++)
+    // Out of a module's channel it may have to run on past the names before it turns (v0.9 E250).
+    const outs = [1, 2, 3, ...(past > 2 ? [past + 1, past + 2, past + 3] : [])];
+    for (const k of outs)
+      for (const m of outs)
         for (let x = lo(0); x <= hi(0); x++) {
           const y1 = a[1] + sa[1] * k;
           const y2 = b[1] + sb[1] * m;
@@ -343,15 +367,16 @@ const length = (pts: Vec[]) => pts.slice(1).reduce((n, p, i) => n + Math.abs(p[0
  * route it gave; a bad one is replaced with the best simple route (fewest
  * crossings, then shortest) that clears every part and every other wire.
  */
-function repairRoutes(page: Page, segs: Segment[], e74: boolean, anew = false): void {
+function repairRoutes(page: Page, segs: Segment[], e74: boolean, anew = false, near?: { past: number }): void {
   const rects = [blockRect(page), ...page.elements.map(obstacleRect)].filter((r): r is Rect => !!r);
   // A route the router gave that runs along a rail its wire isn't wired to is replaced too (v0.8 E74),
   // and the routes put in its place keep off tags and contact tables as well as parts.
-  const strict = e74 ? [...rects, ...page.elements.flatMap((el) => [...judgedTextRects(el), ...(tableRect(el) ? [tableRect(el)!] : [])])] : rects;
+  const strict = e74 ? [...rects, ...page.elements.flatMap((el) => [...judgedTextRects(page, el), ...(tableRect(el) ? [tableRect(el)!] : [])])] : rects;
   const barList = page.elements.filter(isBar).map((el) => ({ id: el.id, line: barLine(el) }));
   for (const seg of segs) {
     const bars = e74 ? { list: barList, seg } : undefined;
     const others = page.segments.filter((o) => o.id !== seg.id && o.conductor !== seg.conductor && o.points.length >= 2).map((o) => o.points);
+    const own = near ? page.segments.filter((o) => o.id !== seg.id && o.conductor === seg.conductor && o.points.length >= 2).map((o) => o.points) : [];
     const a = endPoint(page, seg.from);
     const b = endPoint(page, seg.to);
     if (!a || !b) continue;
@@ -374,15 +399,21 @@ function repairRoutes(page: Page, segs: Segment[], e74: boolean, anew = false): 
     // Before E74, a route the router gave that's sound stands. A wire routed again for E74 takes a
     // simple route instead where that crosses fewer wires.
     if (given.ok && (!e74 || given.crossings === 0)) continue;
-    let best: { pts: Vec[]; score: number; crossings: number; clear: boolean } | null = null;
-    const options = candidates(a, endDir(page, seg.from), b, endDir(page, seg.to), e74);
+    let best: { pts: Vec[]; score: number; crossings: number; clear: boolean; off: number } | null = null;
+    // Of routes as good as each other, the one that turns nearest where the router turned (v0.9 E250): a rail a wire
+    // only crosses doesn't move its turn to the first place there's room, close under a module.
+    const turned = near && seg.points.length > 2 ? seg.points[1]! : undefined;
+    const offOf = (c: Vec[]) => (turned && c.length > 2 ? Math.abs(c[1]![0] - turned[0]) + Math.abs(c[1]![1] - turned[1]) : 0);
+    const options = candidates(a, endDir(page, seg.from), b, endDir(page, seg.to), e74, near?.past);
     // Clear of text and tables first; failing that, of parts, as before.
     for (const keepOff of [strict, rects]) {
       for (const c of options) {
         const j = judge(c, others, keepOff, bars);
         if (!j.ok) continue;
-        const score = j.crossings * 20 + length(c) + (c.length - 2) * 3;
-        if (!best || score < best.score) best = { pts: c, score, crossings: j.crossings, clear: keepOff === strict };
+        // Nor along another wire of its own number, but for the stub they share: where they part says nothing (v0.9 E250).
+        const score = j.crossings * 20 + length(c) + (c.length - 2) * 3 + (near ? Math.max(0, along(c, own) - STUB_LEN) * 5 : 0);
+        const off = offOf(c);
+        if (!best || score < best.score || (score === best.score && off < best.off)) best = { pts: c, score, crossings: j.crossings, clear: keepOff === strict, off };
       }
       if (best) break;
     }
@@ -393,6 +424,19 @@ function repairRoutes(page: Page, segs: Segment[], e74: boolean, anew = false): 
     // Nothing simple fits: at least never leave a wire looping over itself.
     seg.points = best ? best.pts : removeLoops(seg.points);
   }
+}
+
+/** How much of a route lies along others, units. */
+function along(pts: Vec[], others: Vec[][]): number {
+  let n = 0;
+  for (let i = 1; i < pts.length; i++)
+    for (const o of others)
+      for (let j = 1; j < o.length; j++) {
+        const [p, q, r, s] = [pts[i - 1]!, pts[i]!, o[j - 1]!, o[j]!];
+        for (const [k, m] of [[0, 1], [1, 0]] as const)
+          if (p[k] === q[k] && r[k] === s[k] && p[k] === r[k]) n += Math.max(0, Math.min(Math.max(p[m], q[m]), Math.max(r[m], s[m])) - Math.max(Math.min(p[m], q[m]), Math.min(r[m], s[m])));
+      }
+  return n;
 }
 
 /** Round to the grid and tidy, keeping the ends exactly on the terminals. */
@@ -503,46 +547,73 @@ export function routePage(avoid: Avoid | null, page: Page, opts: RouteOptions = 
       const corner = last ? x.seg.points[x.seg.points.length - 2]! : x.seg.points[1]!;
       return Math.abs(corner[0] - at[0]) + Math.abs(corner[1] - at[1]) > STUB_LEN + 1;
     });
+  // One through a channel's name under a module (v0.9 E250) is routed again as well, round it.
+  const names = page.elements.flatMap((el) => channelNames(page, el));
+  /** For a wire at a module: how far past its terminal the names by it run, whole units. */
+  const atModule = (seg: Segment): { past: number } | undefined => {
+    const past = [seg.from, seg.to].flatMap((ref) => {
+      const el = findElement(page, ref[0]);
+      const at = endPoint(page, ref);
+      return el?.params.pmod && at ? [Math.max(0, ...channelNames(page, el).map((r) => Math.ceil(Math.max(r.y + r.h - at[1], at[1] - r.y))))] : [];
+    });
+    return past.length ? { past: Math.max(...past) } : undefined;
+  };
   // In an order of their own, by where they run, not by the order they were drawn in.
-  const along = auto
-    .filter((x) => onForeignBar(x.seg.points, barList, x.seg) || farTurn(x))
+  const wrong = auto
+    .map((x) => {
+      const bar = onForeignBar(x.seg.points, barList, x.seg);
+      const name = !!names.length && textHits(x.seg.points, names) > 0;
+      return { ...x, again: bar || name || farTurn(x), near: bar || name ? atModule(x.seg) : undefined };
+    })
+    .filter((x) => x.again)
     .sort((p, q) => p.a[0] - q.a[0] || p.a[1] - q.a[1] || p.b[0] - q.b[0] || p.b[1] - q.b[1]);
-  if (!along.length) return;
-  // Those wires alone, the rest kept as routed: nothing else on the sheet moves.
-  const old = new Map(along.map((x) => [x.seg.id, x.seg.points]));
-  // One at a time, each against the sheet as it stands, by the repairs' own simple routes (out of each
-  // end a little way, across, and in): the same routes every time. (The router itself, given a stub free
-  // to turn any way, breaks ties differently from run to run.)
-  for (const x of along) repairRoutes(page, [x.seg], true, true);
+  if (!wrong.length) return;
   // E74's rework (v0.8.x4): a route put in place of the router's first is kept only where it's no
   // worse. One that runs along a rail where the old didn't, or through more of the parts' text (the
   // wire's own parts' too), or crosses more rails or wires, or runs much longer, is dropped and the old
   // route kept.
-  const text = page.elements.flatMap((el) => [...judgedTextRects(el), ...(tableRect(el) ? [tableRect(el)!] : [])]);
+  const text = page.elements.flatMap((el) => [...judgedTextRects(page, el), ...(tableRect(el) ? [tableRect(el)!] : [])]);
   const lines = page.elements.filter(isBar).map((el) => ({ id: el.id, line: barLine(el) }));
   // Parts' outlines; the terminal block's edge is the stubs' to cross, so it isn't counted.
   const rects = page.elements.map(obstacleRect).filter((r): r is Rect => !!r);
-  for (const x of along) {
-    const was = old.get(x.seg.id)!;
-    const now = x.seg.points;
-    if (now === was) continue;
-    const others = page.segments.filter((o) => o.id !== x.seg.id && o.conductor !== x.seg.conductor && o.points.length >= 2).map((o) => o.points);
-    const labels = labelZones(page.segments.filter((o) => o.id !== x.seg.id && o.points.length >= 2).map((o) => o.points));
-    const cost = (pts: Vec[]) => ({
-      text: textHits(pts, text) + textHits(pts, labels),
-      hug: hugs(pts, lines.map((l) => l.line), rects),
-      // Its own number and colour, where they'd print on this route: over a tag, a table or a part reads badly.
-      label: labelZones([pts]).reduce((n, z) => n + [...text, ...rects].filter((r) => overlaps(z, r)).length, 0),
-      along: onForeignBar(pts, lines, x.seg) ? 1 : 0,
-      rails: railCrossings(pts, lines, x.seg),
-      wires: wireCrossings(pts, others),
-      length: length(pts),
-    });
-    const [o, n] = [cost(was), cost(now)];
-    // Off a rail it ran along, its own number's place is judged no more: the rule's measure of it is
-    // rough (up to 7 units), and the run along the rail is the fault (v0.8.x8 step 4a, E151).
-    if (n.along > o.along || n.hug > o.hug || (n.label > o.label && n.along === o.along) || n.text > o.text || n.rails > o.rails || n.wires > o.wires || n.length > o.length * 1.5 + 4) x.seg.points = was;
-  }
+  const again = (wires: typeof wrong) => {
+    // Those wires alone, the rest kept as routed: nothing else on the sheet moves.
+    const old = new Map(wires.map((x) => [x.seg.id, x.seg.points]));
+    // One at a time, each against the sheet as it stands, by the repairs' own simple routes (out of each
+    // end a little way, across, and in): the same routes every time. (The router itself, given a stub free
+    // to turn any way, breaks ties differently from run to run.)
+    for (const x of wires) repairRoutes(page, [x.seg], true, true, x.near);
+    for (const x of wires) {
+      const was = old.get(x.seg.id)!;
+      const now = x.seg.points;
+      if (now === was) continue;
+      const others = page.segments.filter((o) => o.id !== x.seg.id && o.conductor !== x.seg.conductor && o.points.length >= 2).map((o) => o.points);
+      const labels = labelZones(page.segments.filter((o) => o.id !== x.seg.id && o.points.length >= 2).map((o) => o.points));
+      const cost = (pts: Vec[]) => ({
+        names: names.length ? textHits(pts, names) : 0,
+        text: textHits(pts, text) + textHits(pts, labels),
+        hug: hugs(pts, lines.map((l) => l.line), rects),
+        // Its own number and colour, where they'd print on this route: over a tag, a table or a part reads badly.
+        label: labelZones([pts]).reduce((n, z) => n + [...text, ...rects].filter((r) => overlaps(z, r)).length, 0),
+        along: onForeignBar(pts, lines, x.seg) ? 1 : 0,
+        rails: railCrossings(pts, lines, x.seg),
+        wires: wireCrossings(pts, others),
+        length: length(pts),
+      });
+      const [o, n] = [cost(was), cost(now)];
+      // Off a rail it ran along, its own number's place is judged no more: the rule's measure of it is
+      // rough (up to 7 units), and the run along the rail is the fault (v0.8.x8 step 4a, E151).
+      // Out of a channel's name it ran through (v0.9 E250), nor are the rough places of other wires' numbers, or a wire
+      // or two more crossed: those read, and a wire through a name doesn't.
+      const freed = n.names < o.names;
+      // One that turned on a rail, at a module, crosses that rail once it's off it.
+      const offRail = !!x.near && n.along < o.along;
+      if (n.along > o.along || n.hug > o.hug || (n.label > o.label && n.along === o.along && !freed) || (!freed && (n.text > o.text || n.wires > o.wires)) || n.rails > o.rails + (offRail ? 1 : 0) || n.length > o.length * 1.5 + 4) x.seg.points = was;
+    }
+  };
+  again(wrong);
+  // Those still through a channel's name have another go, the rest out of their way by then.
+  if (names.length) again(wrong.filter((x) => textHits(x.seg.points, names) > 0).map((x) => ({ ...x, near: atModule(x.seg) })));
 }
 
 /**

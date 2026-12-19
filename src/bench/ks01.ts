@@ -2263,7 +2263,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const caps = { di: true, do: false, ai: ["0–10 V", "4–20 mA"], ao: ["0–10 V"], loop: false };
   updateProjectDevice(p, limited.id, { channelCaps: { all: caps, by: { IO4: { ...caps, ai: ["0–10 V"] } } } });
   note(10, 70, [
-    "ANALOGUE CHECKS (E340, E341, v0.9 E61): this module's device takes 0–10 V and 4–20 mA in (IO4 0–10 V only), doesn't power a loop, 0–10 V out. A sensor's power is its plant's power point. Check warns: IO1's active sensor's power isn't wired; IO3's loop transmitter has nothing powering its loop; IO4 doesn't take 4–20 mA; IO5's PT1000 isn't excited; IO6's valve's G0 doesn't reach the module's common. IO2 is right and quiet.",
+    "ANALOGUE CHECKS (E340, E341, v0.9 E61): this module's device takes 0–10 V and 4–20 mA in (IO4 0–10 V only), doesn't power a loop, 0–10 V out. A sensor's power is its plant's power point. Check warns: IO1's active sensor's power isn't wired; IO3's loop transmitter has nothing powering its loop; IO4 doesn't take 4–20 mA; IO5's PT1000 isn't excited; IO6's valve's G0 doesn't reach the module's common. IO2 is right and quiet. Nudge the module up and back: its wires keep off its channels' names, and are as they were (v0.9 E250).",
   ]);
   // ---------------------------------------------------------------- 34. Controller outputs (v0.8.x16, step 19)
   // E338: a DO-4 generated as relay outputs of 2 A each; E339: a power supply module's 24 V out of 0.2 A. Each with

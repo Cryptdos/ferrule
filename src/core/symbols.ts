@@ -4474,6 +4474,17 @@ export function textDown(el: Element, lay?: { terms: { side: ViewSide }[]; view:
   return l.view !== "bottom" && !l.terms.some((t) => t.side === "bottom");
 }
 
+/** The channels a module view writes *SPARE* under (v0.8 E144): nothing allocated to them, and no wire on them here (`wired`, its terminals with one). */
+export function spareChannels(el: Element, wired: ReadonlySet<string>): string[] {
+  const shown = new Set(str(el, "show", "").split(",").filter(Boolean));
+  const byGroup = new Map<string, boolean>();
+  for (const q of parsePlantPins(str(el, "ppins", ""))) {
+    if (!q.label || !shown.has(q.pin)) continue;
+    byGroup.set(q.label, (byGroup.get(q.label) ?? false) || !!q.job || wired.has(q.pin));
+  }
+  return [...byGroup].filter(([, used]) => !used).map(([g]) => g);
+}
+
 /** The one drawing of a plant or module view (v0.7 E19), from `viewLayout`: everything is drawn on every side it applies to. */
 function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: TerminalDef[]; body: Rect } {
   const lay = viewLayout(el);
