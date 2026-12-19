@@ -86,7 +86,7 @@ describe("wiring", () => {
     const { p, pg, page } = setup();
     const a = addElement(p, pg, "coil", [10, 20]);
     const b = addElement(p, pg, "coil", [30, 40]);
-    addElement(p, pg, "motor", [20, 30]); // in the way
+    addElement(p, pg, "transformer", [18, 30]); // in the way
     connect(p, pg, [a.id, "A2"], [b.id, "A1"]);
     routePage(avoid, page);
     const pts = page.segments[0]!.points;
@@ -94,7 +94,7 @@ describe("wiring", () => {
     expect(pts[pts.length - 1]).toEqual([30, 38]);
     expect(isOrthogonal(pts)).toBe(true);
     expect(pts.every(([x, y]) => Number.isInteger(x) && Number.isInteger(y))).toBe(true);
-    // Never through the motor (circle radius 3 about 20,30).
+    // Never through the transformer (its body about 20,30).
     for (let i = 0; i < pts.length - 1; i++) {
       const [p0, p1] = [pts[i]!, pts[i + 1]!];
       for (let t = 0; t <= 1; t += 0.05) {

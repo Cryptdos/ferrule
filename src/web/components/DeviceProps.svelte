@@ -134,7 +134,7 @@
   /** What it sets on its part (v0.8 E291): poles and ways have their own rows; the rest by block. */
   const drives = $derived(kindDrives(dev?.kind ?? "").filter((d) => d.field !== "poles" && d.field !== "ways"));
   /** Of those, what's electrical (v0.8 E290); the rest go in a block named for the kind. */
-  const ELECTRICAL = new Set(["aux", "auxNc", "testPin", "safety", "rating"]);
+  const ELECTRICAL = new Set(["aux", "auxNc", "testPin", "safety"]);
   /** What it takes: a value, with AC, DC or Either beside it, nothing picked to start with (v0.6 E30). */
   /**
    * A kind picked before the voltage is typed (v0.8 E351): held here, shown in its box, and saved with the voltage.

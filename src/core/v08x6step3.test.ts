@@ -7,6 +7,7 @@ import { AvoidLib } from "libavoid-js";
 import { buildKs01 } from "../bench/ks01";
 import { checkProject } from "./checks";
 import { deleteSegments } from "./ops";
+import { pointRef } from "./points";
 import * as sim from "./sim";
 
 await AvoidLib.load();
@@ -19,7 +20,7 @@ describe("E119: a contactor pushed in at its poles", () => {
   const rest = sim.initialState(c);
   const km = parts.pumpContactor!.id;
   const run = parts.runCoil!.id;
-  const pump = parts.pump!.id;
+  const pump = pointRef(plant.pumpMotor!.id, "Power");
   // RUN's coil dead: SECONDARY opened, so 24V is off and PUMP stops.
   const dead = sim.toggle(c, rest, parts.secondary!.id);
   test("PUMP's contactor is pushable, its coil RUN; a relay's contacts aren't", () => {
@@ -55,24 +56,23 @@ describe("E124: a three-phase load on three different lines", () => {
   // A load's lines; not an analogue sensor's Supply or channel (v0.8 E341, KS-01 sheet 33).
   const findings = checkProject(p).filter((f) => / isn't wired to a supply| aren't wired to a supply| (is|are) on | are (both|all) on /.test(f.message) && !/is on no supply/.test(f.message) && !/ sensor; |, which doesn't take /.test(f.message));
   test("KS-01's TWO ON L2: one warning, V and W both on L2; in Simulate it doesn't run", () => {
-    const m = p.pages.flatMap((pg) => pg.elements).find((e) => e.id === parts.twoOnL2!.id)!;
-    expect(findings.filter((f) => f.ids.includes(m.id)).map((f) => [f.level, f.message.replace(/^[^:]+: /, "")])).toEqual([["warning", "V and W are both on L2"]]);
+    expect(findings.filter((f) => /^TWO ON L2 Power/.test(f.message)).map((f) => [f.level, f.message.replace(/^[^:]+: /, "")])).toEqual([["warning", "V and W are both on L2"]]);
     const s = sim.initialState(sim.compile(p));
-    expect(s.energised[m.id]).toBeFalsy();
+    expect(s.energised[pointRef(plant.twoOnL2!.id, "Power")]).toBeFalsy();
   });
   test("TIED, its V and W on 24V and U on nothing: each says what it's on (E170)", () => {
-    expect(findings.filter((f) => f.ids.includes(parts.tiedMotor!.id)).map((f) => f.message.replace(/^[^:]+: /, ""))).toEqual(["U isn't wired to a supply; V and W are on Controls 24V"]);
+    expect(findings.filter((f) => /^TIED Power/.test(f.message)).map((f) => f.message.replace(/^[^:]+: /, ""))).toEqual(["U isn't wired to a supply; V and W are on Controls 24V"]);
   });
   test("PUMP, the supply fan and the duct heater, each on L1, L2 and L3: no finding; which way round isn't checked", () => {
-    expect(findings.some((f) => f.ids.includes(parts.pump!.id))).toBe(false);
+    expect(findings.some((f) => /^PUMP/.test(f.message))).toBe(false);
     expect(findings).toHaveLength(2);
   });
   test("sheet 1's PUMP with one line lost (W's wire gone): it stops", () => {
     const k = build();
     const page = k.sheets.current;
-    expect(sim.initialState(sim.compile(k.project)).energised[k.parts.pump!.id]).toBe(true);
+    expect(sim.initialState(sim.compile(k.project)).energised[pointRef(k.plant.pumpMotor!.id, "Power")]).toBe(true);
     deleteSegments(k.project, page.id, [k.wires.pumpW!.id]);
-    expect(sim.initialState(sim.compile(k.project)).energised[k.parts.pump!.id]).toBeFalsy();
+    expect(sim.initialState(sim.compile(k.project)).energised[pointRef(k.plant.pumpMotor!.id, "Power")]).toBeFalsy();
   });
   test("a plant's three-line Power input the same: the supply fan with W's feed gone stops, and Check says so", () => {
     const k = build();

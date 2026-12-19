@@ -31,6 +31,7 @@ import {
   type Page,
   type ParamValue,
   type PlantItem,
+  singleLine,
   type IoPoint,
   type PinInfo,
   type PortKind,
@@ -2110,6 +2111,8 @@ export function syncPlantViews(project: Project): void {
       if (item?.mark) el.params.pmark = item.mark;
       else delete el.params.pmark;
       if (item?.mark === "other" && item.markText) el.params.pmarkt = item.markText;
+      // A motor fed by one line reads 1~ under its M (v0.9 E216), where the Motor part's *Phases* said it.
+      else if (item?.mark === "motor" && singleLine(item)) el.params.pmarkt = "1~";
       else delete el.params.pmarkt;
       // A controller's module is drawn at the top of the sheet, terminals underneath (controller.md §5).
       if (item?.module) {
@@ -4196,7 +4199,7 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
     else delete dev.channelCaps;
   }
   // What it sets on its part (v0.8 E291): a value it can be, or nothing (cleared, the part's own stands).
-  for (const k of ["timing", "code", "aux", "auxNc", "mainNc", "positions", "made", "testPin", "safety", "rating", "thread"] as const) {
+  for (const k of ["timing", "code", "aux", "auxNc", "mainNc", "positions", "made", "testPin", "safety", "thread"] as const) {
     if (!(k in patch)) continue;
     const v = drivenFields({ [k]: patch[k] })[k];
     if (v === undefined) delete dev[k];

@@ -27,15 +27,6 @@ describe("v0.5 step 4c", () => {
     expect(new Set(one.terminals.filter((t) => /^\d+$/.test(t.name)).map((t) => t.dir))).toEqual(new Set(["left"]));
   });
 
-  test("A56: a motor's Type names it: a pump reads Pump in its properties and in the legend", () => {
-    const { p, pg } = sheet();
-    expect(requireSymbol("motor").params.find((x) => x.key === "type")?.label).toBe("Type");
-    const m = addElement(p, pg, "motor", [20, 40]);
-    const pump = addElement(p, pg, "motor", [60, 40], { params: { type: "pump" } });
-    expect([partName(m), partName(pump)]).toEqual(["Motor", "Pump"]);
-    expect(legendEntries(p).map((e) => e.name)).toEqual(["Motor", "Pump"]);
-  });
-
   test("A55: a strip line is drawn about 10 long in the legend, and a big symbol smaller, its text at full size", () => {
     const { p, pg } = sheet();
     addElement(p, pg, "strip-line", [20, 40], { params: { length: 60 } });

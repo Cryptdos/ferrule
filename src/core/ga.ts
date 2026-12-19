@@ -646,9 +646,7 @@ export const SUITS: { key: string; label: string }[] = [
   { key: "module", label: "Controller module" },
   // Network equipment (v0.8 E324): a switch, a gateway, a level converter, a patch point.
   { key: "netEquipment", label: "Network equipment" },
-  { key: "plant", label: "Plant (a drive, sensor, actuator, supply…)" },
-  // A motor drawn as a part (v0.8 E106): a load with a device, never on a GA.
-  { key: "motor", label: "Motor" },
+  { key: "plant", label: "Plant (a motor, drive, sensor, actuator, supply…)" },
   // An earth bar on the layout (v0.8 E149): a part of its own, with no tag.
   { key: "earthBar", label: "Earth bar" },
   // A pan assembly on the layout (v0.9 E153): one piece, with a tag.
@@ -684,7 +682,6 @@ const SUIT_GROUP: Record<string, (typeof SUIT_GROUPS)[number]> = {
   block: "Power",
   socket: "Power",
   earthBar: "Power",
-  motor: "Power",
   lamp: "On the door",
   pushbutton: "On the door",
   selector: "On the door",
@@ -747,8 +744,6 @@ export function gaItemDevice(project: Project, it: GaItem): ProjectDevice | unde
 
 /** Which entry of SUITS a schematic part is, or "" if it isn't a panel device. */
 export function suitsKey(project: Project, el: Element): string {
-  // A motor takes a device for its draw (v0.8 E106), wherever it's drawn; it isn't placed on a GA.
-  if (el.symbol === "motor") return "motor";
   const k = sizeKey(project, el)?.key ?? "";
   if (k === "door") return el.symbol;
   if (k === "terminal") {

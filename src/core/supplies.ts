@@ -68,9 +68,8 @@ export function voltageAcross(s: Pick<Supply, "voltage" | "system">, a: Conducto
   return feeds === 1 ? s.voltage : 0;
 }
 
-/** Parts whose device says what they take (v0.5 A38). */
-/** Loads Check reads for what they take against what feeds them: a motor and a socket outlet with a device too (v0.8 E106, E111). */
-const TAKERS = new Set(["coil", "lamp", "motor", "socket"]);
+/** Parts Check reads for what they take against what feeds them: their device says (v0.5 A38; a socket outlet, v0.8 E111). */
+const TAKERS = new Set(["coil", "lamp", "socket"]);
 
 const deviceOf = (project: Project, id: string | undefined) => (id ? project.devices?.find((d) => d.id === id) : undefined);
 
@@ -364,13 +363,13 @@ export function supplyChecks(project: Project, c = compile(project)): SupplyFind
   out.push(...returnChecks(project, c, r, at));
   // Only once the project says what something gives or takes: a drawing that never uses it isn't told about every coil.
   const uses = r.supplies.some((x) => x.gives) || c.loads.some((l) => (loadAccepts(project, l.el) ?? []).length);
-  if (unstated && uses) out.push({ level: "info", message: `${unstated} load${unstated === 1 ? " doesn't" : "s don't"} say what supply ${unstated === 1 ? "it takes" : "they take"} (a coil, lamp, motor, socket outlet or plant supply in with no device, or a device that doesn't say): Check can't compare ${unstated === 1 ? "it" : "them"} with what feeds ${unstated === 1 ? "it" : "them"}`, ids: [] });
+  if (unstated && uses) out.push({ level: "info", message: `${unstated} load${unstated === 1 ? " doesn't" : "s don't"} say what supply ${unstated === 1 ? "it takes" : "they take"} (a coil, lamp, socket outlet or plant supply in with no device, or a device that doesn't say): Check can't compare ${unstated === 1 ? "it" : "them"} with what feeds ${unstated === 1 ? "it" : "them"}`, ids: [] });
   return out;
 }
 
 /**
- * What a three-line load takes against its supply (v0.8 E165): a three-phase motor's U, V and W, a plant's Power
- * input with three Lines, all on lines of one three-phase supply (anything else is E124's, `lineChecks`). Its device
+ * What a three-line load takes against its supply (v0.8 E165): a plant's Power input with three
+ * Lines, all on lines of one three-phase supply (anything else is E124's, `lineChecks`). Its device
  * taking the voltage between lines is right, neutral or not; taking the voltage line to neutral, right where a Neutral
  * of its own reaches the supply's, and otherwise a warning, *U1-8 takes 230 V AC; with no neutral it's across 400 V*;
  * anything else the *takes* finding as for any load. Its device not saying: counted with the loads that don't.
@@ -399,8 +398,7 @@ function threeLineTakes(project: Project, c: Circuit, l: Circuit["loads"][number
 }
 
 /**
- * A three-line load on three different lines (v0.8 E124): a three-phase motor's U, V and W, a plant's Power input
- * with three Lines, each on a different line of one three-phase supply, read with every switch closed. One
+ * A three-line load on three different lines (v0.8 E124): a plant's Power input with three Lines, each on a different line of one three-phase supply, read with every switch closed. One
  * warning a load, saying what's wrong: *M1: V and W are both on L2*, *M1: W isn't on a line* (on a neutral, on
  * another supply, or on nothing that's fed). A load none of whose terminals is on any supply's conductor is
  * unwired, and left to the findings that say so. Which way round they are isn't checked: a reversing starter swaps

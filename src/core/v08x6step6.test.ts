@@ -17,7 +17,7 @@ describe("E125: each kind names its own columns", () => {
     expect(heads("contactor")).toEqual(["Takes", "Draw", "Poles", "Rated"]);
     for (const k of ["mcb", "isolator", "fuse"]) expect(heads(k)).toEqual(["Rated", "Prints"]);
     expect(heads("transformer")).toEqual(["Takes", "Gives", "Rating", "Efficiency"]);
-    for (const k of ["lamp", "motor", "socket"]) expect(heads(k)).toEqual(["Takes", "Draw"]);
+    for (const k of ["lamp", "socket"]) expect(heads(k)).toEqual(["Takes", "Draw"]);
     expect(heads("block")).toEqual(["Ways"]);
     for (const k of ["module", "plant"]) expect(heads(k)).toEqual(["Takes", "Draw", "Gives", "Network"]);
   });

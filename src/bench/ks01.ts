@@ -134,6 +134,19 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const w = (a: [Element, string], b: [Element, string]) => connect(p, page.id, [a[0].id, a[1]], [b[0].id, b[1]]);
   const rail = (dist: string, x: number, y: number, length: number) => add("rail", x, y, { params: { dist, length } });
   const note = (x: number, y: number, lines: string[]) => add("text", x, y, { label: ["WHAT TO CHECK", ...lines].join("\n"), params: { width: 60 } });
+  /**
+   * A motor (v0.9 E216): plant with that mark, its power input's three Lines 3 apart, so it wires straight down from
+   * the poles above. (x, y) is its V's column and 6 below its terminals, where the Motor part's circle was centred.
+   */
+  const motorPlant = (key: string, x: number, y: number, description: string, mark: "motor" | "pump" = "motor") => {
+    const it = addPlant(p, "", description, ["U", "V", "W"], {
+      prefix: "M",
+      points: [{ name: "Power", form: "supply-in", pins: ["U", "V", "W"], roles: { U: "line", V: "line", W: "line" } }],
+    });
+    it.mark = mark;
+    plant[key] = it;
+    return (parts[key] = placePlantView(p, page.id, it.id, [x - 3, y - 6]));
+  };
   const sheet = (title: string) => {
     page = addPage(p, title);
     addSection(p, page.id, title.toUpperCase(), [2, 2, 146, 86]);
@@ -267,20 +280,19 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // A motor whose V and W are both on one conductor (E99): a tee off a 24V rail feeds V and RUN's A1, and W is wired
   // to that A1 too. Its terminals are apart, so no current is drawn through it as if it were wire.
   const m24 = rail(V24!.id, 46, 18, 18);
-  const m0 = rail(V0!.id, 46, 34, 18);
-  const motor = add("motor", 50, 29, { label: "TIED" });
+  const m0 = rail(V0!.id, 46, 40, 14);
+  const motor = motorPlant("tiedMotor", 51, 29, "TIED");
   const tie = add("junction", 55, 20);
   // Its contact table below and right of it, clear of the pump's wiring.
-  const runK = add("coil", 58, 27, { label: "RUN", params: { xrefDx: 1, xrefDy: 10 } });
-  parts.tiedMotor = motor;
+  const runK = add("coil", 59, 27, { label: "RUN", params: { xrefDx: 1, xrefDy: 10 } });
   parts.runCoil = runK;
   wires.tiedFeed = w([m24, "9"], [tie, "j"]);
   wires.tiedV = w([tie, "j"], [motor, "V"]);
   wires.runFeed = w([tie, "j"], [runK, "A1"]);
   wires.tiedW = w([motor, "W"], [runK, "A1"]);
-  w([runK, "A2"], [m0, "12"]);
+  w([runK, "A2"], [m0, "13"]);
   // Its tag and label to the right, clear of TIED's wires.
-  updateElement(p, page.id, runK.id, { labelAt: [6.5, 0] });
+  updateElement(p, page.id, runK.id, { labelAt: [7.5, 0] });
   // On the three-phase supply (E101, E106): rails for L1, L2 and L3 off its Incoming supply, and N under the
   // lamps; a pump behind a contactor worked by RUN, so it runs at rest; three lamps one a phase to N.
   const [P1, P2, P3, PN] = conductorsOf(p, three.id);
@@ -292,14 +304,15 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   w([inc3, "L2"], [r2, "34"]);
   w([inc3, "L3"], [r3, "34"]);
   w([inc3, "N"], [rn, "19"]);
-  const km = add("isolator", 70, 17, { params: { function: "contactor", poles: 3 } });
-  const pumpM = add("motor", 73, 28, { label: "PUMP", params: { type: "pump" } });
+  const km = add("isolator", 69, 17, { params: { function: "contactor", poles: 3 } });
+  const pumpM = motorPlant("pumpMotor", 72, 27, "PUMP", "pump");
+  // Its tag and description to its left, clear of LAMP TEST.
+  updateElement(p, page.id, pumpM.id, { labelAt: [-7, 0] });
   parts.pumpContactor = km;
-  parts.pump = pumpM;
   linkContact(p, km.id, runK.id);
-  w([r1, "4"], [km, "1"]);
-  w([r2, "7"], [km, "3"]);
-  w([r3, "10"], [km, "5"]);
+  w([r1, "3"], [km, "1"]);
+  w([r2, "6"], [km, "3"]);
+  w([r3, "9"], [km, "5"]);
   wires.pumpU = w([km, "2"], [pumpM, "U"]);
   wires.pumpV = w([km, "4"], [pumpM, "V"]);
   wires.pumpW = w([km, "6"], [pumpM, "W"]);
@@ -734,8 +747,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // rails of the three-phase supply, each tap straight down, routed by hand so nothing else is routed again.
   const g1 = rail(P1!.id, 118, 14, 24);
   const g2 = rail(P2!.id, 118, 16, 24);
-  const twoOn = add("motor", 130, 30, { label: "TWO ON L2" });
-  parts.twoOnL2 = twoOn;
+  const twoOn = motorPlant("twoOnL2", 130, 30, "TWO ON L2");
   wires.twoOnU = byHand(w([g1, "9"], [twoOn, "U"]), [[127, 14], [127, 24]]);
   wires.twoOnV = byHand(w([g2, "12"], [twoOn, "V"]), [[130, 16], [130, 24]]);
   wires.twoOnW = byHand(w([g2, "15"], [twoOn, "W"]), [[133, 16], [133, 24]]);
@@ -758,10 +770,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // Rated parts, each rating dragged from its label (E40).
   const fu = add("fuse", 12, 28, { label: "SUPPLY", params: { rating: "2A" } });
   const ttx = add("transformer", 24, 28, { label: "CONTROLS", params: { rating: "230/24V 63VA" } });
-  const mot = add("motor", 36, 44, { label: "EXTRACT FAN", params: { rating: "0.37kW 1.1A FLC" } });
+  motorPlant("extract", 36, 43, "EXTRACT FAN");
   updateElement(p, page.id, fu.id, { ratingAt: [0, 3] });
   updateElement(p, page.id, ttx.id, { ratingAt: [0, 4] });
-  updateElement(p, page.id, mot.id, { ratingAt: [0, 3] });
   w([tl, "8"], [fu, "1"]);
   w([fu, "2"], [ttx, "P1"]);
   w([ttx, "P2"], [tn, "22"]);
@@ -800,7 +811,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   parts.sizes = sizes;
   note(6, 52, [
     "Ratings stand apart from their labels, dragged (fuse,",
-    "transformer, motor). Labels at 1.8 mm under the tag;",
+    "transformer). Labels at 1.8 mm under the tag;",
     "the middle lamp's wraps. A row of lamps with T, clear.",
     "Rail names line up in a column at the left ends; 0V's",
     "colour code slid along its rail by itself (E155).",
@@ -967,15 +978,17 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const e2 = rail(P2!.id, 90, 12, 40);
   const e3 = rail(P3!.id, 90, 14, 40);
   const qWide = add("isolator", 100, 22, { label: "MOTOR ISOLATOR", params: { poles: 3, operator: "door" } });
-  const wide = add("motor", 103, 40, { label: "WIDE NUMBERS" });
+  const wide = motorPlant("wideMotor", 103, 40, "WIDE NUMBERS");
   parts.wideIsolator = qWide;
-  parts.wideMotor = wide;
   w([e1, "10"], [qWide, "1"]);
   w([e2, "13"], [qWide, "3"]);
   w([e3, "16"], [qWide, "5"]);
   wires.wideU = w([qWide, "2"], [wide, "U"]);
   wires.wideV = w([qWide, "4"], [wide, "V"]);
   wires.wideW = w([qWide, "6"], [wide, "W"]);
+  // A motor is field plant (v0.9 E216), so its wires would be field cores, which print no number: set as panel wires, as
+  // the numbers are the case.
+  setWireKind(p, page.id, [wires.wideU.id, wires.wideV.id, wires.wideW.id], { field: false });
   // An uninterrupted supply (E232), UL and UN in yellow, each ticked *Mark with name*: the rails read UL and UN at
   // their ends, and the wire on through a plain terminal to ON UPS reads UL, its number not printed anywhere.
   const unint = addSupply(p, { name: "Uninterrupted", voltage: 230, system: "1ph", conductors: [{ name: "UL", colour: "Ye" }, { name: "UN", colour: "Ye" }] });
@@ -1021,7 +1034,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const relay = dev({ name: "Relay 2CO 24 V AC", part: "RLY-24", kind: "relay", w: 16, h: 80, takes: { v: 24, kind: "ac" }, va: 2, poles: 2 });
   const contactor = dev({ name: "Contactor 24 V AC", part: "KM-24", kind: "contactor", w: 45, h: 85, takes: { v: 24, kind: "ac" }, va: 8, poles: 4, ratedA: 9, prints: "AC-3" });
   const transformer = dev({ name: "Transformer 230/24 V 100 VA", part: "TR-100", kind: "transformer", w: 80, h: 70, takes: { v: 230, kind: "ac" }, gives: { v: 24, ac: true }, ratingVa: 100 });
-  const pumpMotor = dev({ name: "Pump motor 400 V", part: "MTR-1K5", kind: "motor", w: 1, h: 1, takes: { v: 400, kind: "ac" }, va: 1500 });
+  const pumpMotor = dev({ name: "Pump motor 400 V", part: "MTR-1K5", kind: "plant", w: 1, h: 1, takes: { v: 400, kind: "ac" }, va: 1500 });
   // A double one with its RCD (v0.9 E194), on the internal wall's left face.
   const outlet = dev({ name: "Socket outlet 230 V, double, RCD", part: "SKT-13", kind: "socket", w: 146, h: 86, gangs: 2, rcd: true, takes: { v: 230, kind: "ac" }, va: 230 });
   for (const l of [...lamps, ltLamp, ...onLamps, fusedLamp]) l.device = lamp24.id;
@@ -1039,7 +1052,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   parts.relay!.device = dev({ name: "Relay 4CO", part: "RLY-4C", kind: "relay", w: 27, h: 80, poles: 4 }).id;
   runK.device = contactor.id;
   tx.device = transformer.id;
-  pumpM.device = pumpMotor.id;
+  plant.pumpMotor!.device = pumpMotor.id;
   tx2.device = dev({ name: "Transformer 400/24 V 50 VA", part: "TR-50", kind: "transformer", w: 70, h: 60, takes: { v: 400, kind: "ac" }, gives: { v: 24, ac: true }, ratingVa: 50 }).id;
   tx2Lamp.device = lamp24.id;
   socket.device = outlet.id;

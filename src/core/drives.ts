@@ -3,7 +3,7 @@
  *
  * Each property a device can set on the part it suits is one row here: the device's field, the part's param, the
  * kinds of device that offer it and the parts it reaches. A property that changes nothing of the part's terminals
- * (a timer's kind of timing, its maker's code, a transformer's *Safety isolating*, a motor's rating) is read from
+ * (a timer's kind of timing, its maker's code, a transformer's *Safety isolating*) is read from
  * the device as the part is drawn and simulated, as a lamp's colour is (E264). One that changes its terminals
  * (poles, auxiliaries, changeover, positions, a lamp's T, ways) is never redrawn by itself (R31): the part keeps what
  * Draft set, Properties shows the device's greyed and says where they differ, Check says so, and *Take the
@@ -18,7 +18,7 @@ import { getSymbol, selectorMade, TIMER_FUNCTIONS } from "./symbols";
 /** One property a device can set on its part. */
 export interface Drive {
   /** The device's field. */
-  field: "code" | "timing" | "poles" | "aux" | "auxNc" | "mainNc" | "safety" | "testPin" | "ways" | "positions" | "made" | "rating";
+  field: "code" | "timing" | "poles" | "aux" | "auxNc" | "mainNc" | "safety" | "testPin" | "ways" | "positions" | "made";
   /** The part's param it sets. */
   param: string;
   /** As the device's page and the part's Properties name it. */
@@ -52,7 +52,6 @@ export const DRIVES: Drive[] = [
   { field: "ways", param: "terminals", label: "Terminals", kinds: ["connBlock"], symbols: ["connector-block"], terminals: true, type: "number", min: 2, max: 24 },
   { field: "ways", param: "ways", label: "Ways", kinds: ["plugSocket"], symbols: ["plug-socket"], terminals: true, type: "number", min: 1, max: 12 },
   { field: "safety", param: "safety", label: "Safety isolating", kinds: ["transformer"], symbols: ["transformer"], terminals: false, type: "bool" },
-  { field: "rating", param: "rating", label: "Rating", kinds: ["motor"], symbols: ["motor"], terminals: false, type: "text" },
 ];
 
 /**
@@ -214,7 +213,7 @@ export function kindSection(dev: { kind?: string; handle?: "rotary" | "lever"; s
   const kind = dev.kind ?? "";
   // A pan assembly (v0.9 E153) has a section of its own for what it's made of, and no more; a shelf (v0.9 E196) its sizes alone.
   if (kind === "assembly" || kind === "shelf") return [];
-  const ELECTRICAL = new Set(["aux", "auxNc", "testPin", "safety", "rating", "poles", "ways"]);
+  const ELECTRICAL = new Set(["aux", "auxNc", "testPin", "safety", "poles", "ways"]);
   const rows = kindDrives(kind).filter((d) => !ELECTRICAL.has(d.field)).map((d) => d.label);
   if (kind === "pushbutton") rows.push("Illuminated");
   if (kind === "lamp" || kind === "pushbutton") rows.push("Colour");

@@ -181,7 +181,7 @@ describe("KS-01 sheet 1: loads with devices (E100, E101, E103, E106, E111)", () 
   const loads = supplyLoads(p, c, s).supplies;
   const by = (el: Element) => loads.find((x) => x.id === el.id)!;
   test("PUMP runs at rest behind RUN's contactor: current in on U, V and W, nothing back", () => {
-    expect(s.energised[parts.pump!.id]).toBe(true);
+    expect(s.energised[pointRef(plant.pumpMotor!.id, "Power")]).toBe(true);
     const f = flowing(sheets.current, s);
     for (const x of [wires.pumpU!, wires.pumpV!, wires.pumpW!]) expect(away(x, f(x), parts.pumpContactor!)).toBe(1);
   });

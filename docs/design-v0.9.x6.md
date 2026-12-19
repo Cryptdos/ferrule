@@ -173,6 +173,8 @@ Nine sketches, eight of the build pack's pages and one of before and after, brou
 - **E211 (PR 1).** The version is `packageManager` in `package.json`. The README and `docs/BUILDING.md` give no number: they say where it's written, and a test holds them to it. `BUILDING.md`'s size of a Windows download is put right with it (about 80 MB zipped, on 1.5.0).
 - **E212 (PR 1).** A refused download is tried twice more, after 30 s and after 90 s.
 
+- **E216 (PR 2).** The mark is 5.5 mm across, not 4 as the others are: at 4 its *M* and *3~* would be under 1.8 mm (R30). A motor whose power input has one Line reads *1~*, as the part's *Phases* had it. KS-01's PUMP has the *Pump* mark, which its part was set to; WIDE NUMBERS' wires are set as panel wires by hand, as a field core prints no number and the numbers are its case; sheet 7's motor has lost its *Rating*, which plant hasn't: its case for a dragged rating stands on the fuse and the transformer.
+
 ## 7. What follows
 
 - The user's QA of this build, and whatever it finds.

@@ -59,7 +59,7 @@ export interface Finding {
   expectation?: string;
 }
 
-const NO_TERMINAL_CHECK = new Set(["busbar", "rail", "junction", "plant-view", "isolator", "transformer", "motor", "socket"]);
+const NO_TERMINAL_CHECK = new Set(["busbar", "rail", "junction", "plant-view", "isolator", "transformer", "socket"]);
 
 /**
  * A junction's dot sitting on another wire's run, which it isn't joined to
@@ -1180,8 +1180,9 @@ export function usesDesign(project: Project): boolean {
   return project.plant.some((p) => p.system || p.connects || p.interlocks?.length || (p.points ?? []).some((q) => q.signal || q.goesTo || q.channel));
 }
 
-/** Parts that are wiring or drawing furniture, not equipment: never "field plant not in the table". A run (v0.8 E295) is its network's, never plant. */
-const NOT_EQUIPMENT = new Set(["terminal", "plant-view", "junction", "link", "busbar", "rail", "isolator", "supply", "screen", "run"]);
+/** Parts that are wiring or drawing furniture, not equipment: never "field plant not in the table". A run (v0.8 E295) is its network's, never plant. By R51 (v0.9
+ *  E216) a socket outlet and a transformer stay parts, and an earth, an earth block, a connector and a strip's line are wiring. */
+const NOT_EQUIPMENT = new Set(["terminal", "plant-view", "junction", "link", "busbar", "rail", "isolator", "supply", "screen", "run", "earth", "connector-block", "plug-socket", "strip-line", "socket", "transformer"]);
 
 /**
  * Design's checks (design-v0.4 §5): a point that should have a channel and

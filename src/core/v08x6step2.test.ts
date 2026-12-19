@@ -5,13 +5,14 @@
 import { describe, expect, test } from "bun:test";
 import { AvoidLib } from "libavoid-js";
 import { buildKs01 } from "../bench/ks01";
+import { pointRef } from "./points";
 import * as sim from "./sim";
 import { deviceFigureLines, loadFigureLines, NO_DRAW, NO_VOLTS_GIVES, NO_VOLTS_SUPPLY, noDrawText, supplyFigureLines, supplyLoads, type LoadFigure } from "./supplyload";
 
 await AvoidLib.load();
 const build = () => buildKs01(AvoidLib.getInstance());
 const ks = build();
-const { project: p, parts } = ks;
+const { project: p, parts, plant } = ks;
 const c = sim.compile(p);
 const s = sim.initialState(c);
 const L = supplyLoads(p, c, s);
@@ -28,8 +29,8 @@ describe("E118: one figure on a load", () => {
   });
   test("a coil and a motor the same: RUN's 8 VA; PUMP's 1.5 kVA, a line's in amps", () => {
     expect(loadFigureLines(load(parts.runCoil!.id), "VA")).toEqual(["8 VA"]);
-    expect(loadFigureLines(load(parts.pump!.id), "VA")).toEqual(["1.5 kVA"]);
-    expect(loadFigureLines(load(parts.pump!.id), "A")[0]).toMatch(/^\d\.\d\d A a phase$/);
+    expect(loadFigureLines(load(pointRef(plant.pumpMotor!.id, "Power")), "VA")).toEqual(["1.5 kVA"]);
+    expect(loadFigureLines(load(pointRef(plant.pumpMotor!.id, "Power")), "A")[0]).toMatch(/^\d\.\d\d A a phase$/);
   });
   test("what carries other loads keeps live and max: a supply, a protective device, a load that feeds a supply", () => {
     const tx = L.supplies.find((x) => x.id === parts.tx!.id)!;
@@ -43,7 +44,7 @@ describe("E118: one figure on a load", () => {
 
 describe("E118: no draw set", () => {
   test("a load with no device reads no draw set and counts as 0: TIED, with none", () => {
-    const tied = load(parts.tiedMotor!.id);
+    const tied = load(pointRef(plant.tiedMotor!.id, "Power"));
     expect(tied.drawn).toBe(false);
     expect(loadFigureLines(tied, "A")).toEqual([NO_DRAW]);
     expect(tied.worstVa).toBe(0);

@@ -764,8 +764,7 @@ export function legendTable(entries: LegendEntry[], cols: number, size: number):
     const b = full.bbox;
     const g = { ...full, bbox: { x: b.x * k, y: b.y * k, w: b.w * k, h: b.h * k } };
     // Just the symbol and its terminal numbers: no tag, label or cross-reference text.
-    // A motor's M and 3~ are its symbol, not a note about this one.
-    const ps = full.prims.filter((p) => p.t !== "text" || p.role === "term" || (e.el.symbol === "motor" && p.role === "note")).map((p) => (k < 1 ? scalePrim(p, k) : p));
+    const ps = full.prims.filter((p) => p.t !== "text" || p.role === "term").map((p) => (k < 1 ? scalePrim(p, k) : p));
     return { e, g, ps };
   });
   const symW = Math.max(6, ...drawn.map((d) => d.g.bbox.w)) + 2;

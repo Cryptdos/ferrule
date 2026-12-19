@@ -144,7 +144,18 @@ const withTerminals = (v: unknown): { terminals?: DeviceTerminal[] } => {
 /** "door" (all door devices) from before "suits" listed schematic parts: now any part. */
 const suitsFrom = (k: unknown) => {
   const v = typeof k === "string" ? k : "";
-  return v === "door" ? "" : v;
+  return v === "door" ? "" : (KINDS_GONE[v] ?? v);
+};
+/**
+ * Kinds of device that are gone, and what one in the shared library becomes (v0.9 E216): the library outlives any
+ * project, so nothing in it is lost. A motor's is a plant's.
+ */
+const KINDS_GONE: Record<string, string> = { motor: "plant" };
+/** What a device of a kind that's gone said and its new kind can't: a line for its notes, so it isn't lost (v0.9 E216). */
+const goneNote = (o: Record<string, unknown>): string => {
+  const was = o.kind === "motor" && typeof o.rating === "string" && o.rating.trim() ? `Rating: ${o.rating.trim()}` : "";
+  const notes = typeof o.notes === "string" ? o.notes : "";
+  return was && !notes.includes(was) ? [notes.trimEnd(), was].filter(Boolean).join("\n") : notes;
 };
 
 /** A picture of a device, kept in the shared library (v0.8 E14: pictures only, no datasheets). */
@@ -287,8 +298,6 @@ export interface DeviceEntry {
   testPin?: boolean;
   /** A transformer's safety isolating mark (v0.8 E291). */
   safety?: boolean;
-  /** A motor's rating as it prints (v0.8 E291): *1.5kW 3.4A FLC*. */
-  rating?: string;
   /** An earth bar's thread (v0.8 E291): M5, M6, M8 or M10; its ways are `ways`. */
   thread?: string;
   /** What a host can do on a network (v0.7 E22). */
@@ -505,8 +514,6 @@ export interface ProjectDevice {
   testPin?: boolean;
   /** A transformer's safety isolating mark (v0.8 E291). */
   safety?: boolean;
-  /** A motor's rating as it prints (v0.8 E291): *1.5kW 3.4A FLC*. */
-  rating?: string;
   /** An earth bar's thread (v0.8 E291): M5, M6, M8 or M10; its ways are `ways`. */
   thread?: string;
   /** What a host can do on a network (v0.7 E22): the protocols each kind of port speaks, the most devices a bus port takes, its BACnet profile, BBMD and routing. */
@@ -618,7 +625,7 @@ function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "take
 }
 
 /** The fields a device sets on its part (v0.8 E291), by name. */
-export type DrivenField = "timing" | "code" | "aux" | "auxNc" | "mainNc" | "positions" | "made" | "testPin" | "safety" | "rating" | "thread";
+export type DrivenField = "timing" | "code" | "aux" | "auxNc" | "mainNc" | "positions" | "made" | "testPin" | "safety" | "thread";
 /** Each as read from a file or the library (v0.8 E291): a value it can be, or nothing. */
 export function drivenFields(o: Record<string, unknown>): Pick<ProjectDevice, DrivenField> {
   const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
@@ -633,7 +640,6 @@ export function drivenFields(o: Record<string, unknown>): Pick<ProjectDevice, Dr
     made: typeof o.made === "string" && /^[0-9,;]+$/.test(o.made) ? o.made : undefined,
     testPin: typeof o.testPin === "boolean" ? o.testPin : undefined,
     safety: typeof o.safety === "boolean" ? o.safety : undefined,
-    rating: text(o.rating),
     thread: typeof o.thread === "string" && EARTH_THREADS.includes(o.thread) ? o.thread : undefined,
   };
   for (const k of Object.keys(out) as DrivenField[]) if (out[k] === undefined) delete out[k];
@@ -669,7 +675,7 @@ export function parseDeviceEntry(v: unknown, id?: string): DeviceEntry {
     w: mm(o.w, 18),
     h: mm(o.h, 90),
     d: typeof o.d === "number" && o.d > 0 ? mm(o.d, 0) : 0,
-    notes: typeof o.notes === "string" ? o.notes : "",
+    notes: goneNote(o),
     files: Array.isArray(o.files) ? o.files.map(parseDeviceFile).filter((f): f is DeviceFile => !!f) : [],
     ...withModule(o.module),
     ...withTerminals(o.terminals),
@@ -730,9 +736,9 @@ export function deviceSays(kind: string, illuminated = false): { takes: boolean;
   return {
     // What it can do on a network (v0.7 E22): a controller's module or plant.
     comms: any || ["module", "plant"].includes(kind),
-    // A motor and a socket outlet are loads too (v0.8 E106, E111): what they take and draw.
+    // A socket outlet is a load too (v0.8 E111): what it takes and draws.
     // An illuminated push button's lamp is one (v0.9 E156).
-    takes: any || illuminated || ["relay", "contactor", "timer", "lamp", "transformer", "module", "plant", "motor", "socket"].includes(kind),
+    takes: any || illuminated || ["relay", "contactor", "timer", "lamp", "transformer", "module", "plant", "socket"].includes(kind),
     gives: any || ["transformer", "module", "plant"].includes(kind),
     // A switching or protective part's poles are its part's (v0.8 E291) as well as a relay's for Check.
     poles: any || ["relay", "contactor", "timer", "mcb", "isolator", "fuse", "pushbutton", "selector"].includes(kind),
@@ -835,7 +841,6 @@ const FIELD_LABEL: Record<string, string> = {
   made: "Positions table",
   testPin: "Lamp test terminal (T)",
   safety: "Safety isolating",
-  rating: "Rating",
   thread: "Thread",
   comms: "Network",
   module: "Module's terminals",
@@ -952,7 +957,6 @@ const KIND_COLS: Record<string, DeviceCol[]> = {
   markerCarrier: [],
   transformer: ["takes", "gives", "ratingVa", "efficiency"],
   lamp: ["takes", "va"],
-  motor: ["takes", "va"],
   socket: ["takes", "va"],
   block: ["ways"],
   module: ["takes", "va", "gives", "comms"],
@@ -974,7 +978,7 @@ export function kindColumns(kind: string, devices: readonly Partial<ProjectDevic
 
 /** What Simulate reads, by kind (v0.8 E125): unset, it reads *Not set* in amber. A load's draw, a supply's rating, a rated current. */
 function simulateReads(kind: string, col: DeviceCol): boolean {
-  if (col === "va") return ["relay", "timer", "contactor", "lamp", "motor", "socket", "module", "plant"].includes(kind);
+  if (col === "va") return ["relay", "timer", "contactor", "lamp", "socket", "module", "plant"].includes(kind);
   if (col === "ratingVa") return kind === "transformer";
   if (col === "ratedA") return ["mcb", "isolator", "fuse", "contactor", "fuseTerminal"].includes(kind);
   if (col === "efficiency") return kind === "transformer";

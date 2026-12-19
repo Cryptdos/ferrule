@@ -1842,71 +1842,6 @@ const SYMBOLS: SymbolDef[] = [
     },
   },
   {
-    id: "motor",
-    name: "Motor",
-    group: "Loads",
-    palette: true,
-    noRotate: true,
-    params: [
-      { key: "rating", label: "Rating", type: "text", default: "", placeholder: "e.g. 1.5kW 3.4A FLC" },
-      // v0.4.x M8: single phase (L N) as well as three (U V W); the type only changes the drawing and the name.
-      {
-        key: "phases",
-        label: "Phases",
-        type: "select",
-        default: "3",
-        options: [
-          { value: "3", label: "Three (U V W)" },
-          { value: "1", label: "Single (L N)" },
-        ],
-      },
-      {
-        key: "type",
-        label: "Type",
-        type: "select",
-        default: "motor",
-        options: [
-          { value: "motor", label: "Motor" },
-          { value: "fan", label: "Fan" },
-          { value: "pump", label: "Pump" },
-        ],
-      },
-    ],
-    nameFor: (el) => ({ fan: "Fan", pump: "Pump" })[str(el, "type", "motor")] ?? "Motor",
-    kind: () => "motor",
-    draw(el) {
-      // U V W 3 units apart, in line with the poles of the contactor above; single phase L N 3 apart.
-      const r = 3.6;
-      const e = Math.sqrt(r * r - 9);
-      const rating = str(el, "rating", "");
-      const one = str(el, "phases", "3") === "1";
-      const pic = str(el, "type", "motor");
-      const prims: Prim[] = [circle(0, 0, r)];
-      const names = one ? ["L", "N"] : ["U", "V", "W"];
-      const xs = one ? [-1.5, 1.5] : [-3, 0, 3];
-      xs.forEach((x, i) => {
-        const edge = Math.abs(x) >= 3 ? e : Math.sqrt(r * r - x * x);
-        prims.push(line([x, -6], [x, -edge]), term(x + (i === 0 ? -0.45 : 0.45), -4.4, names[i]!, i === 0 ? "end" : "start"));
-      });
-      if (pic === "fan") {
-        // Two blades across the circle, and the motor's M small at the hub.
-        prims.push({ t: "ellipse", c: [-1.4, 0], rx: 1.3, ry: 0.55 }, { t: "ellipse", c: [1.4, 0], rx: 1.3, ry: 0.55 }, circle(0, 0, 0.3, true));
-      } else if (pic === "pump") {
-        // The pump's triangle, pointing the way it pumps.
-        prims.push(line([-1.6, -2.4], [3.2, 0], [-1.6, 2.4], [-1.6, -2.4]));
-      } else {
-        prims.push(text(0, 0.3, "M", 2.2, "middle", "note"), text(0, 2, one ? "1~" : "3~", 1.3, "middle", "note"));
-      }
-      if (rating) prims.push(ratingText(4.1, 2.5, rating));
-      prims.push(...tagAndLabel(-4.2, el));
-      return {
-        prims,
-        terminals: names.map((n, i) => ({ name: n, at: [xs[i]!, -6] as Vec, dir: "up" as Dir })),
-        body: { x: -r, y: -r, w: 2 * r, h: 2 * r },
-      };
-    },
-  },
-  {
     id: "busbar",
     noRotate: true,
     name: "Distribution block",
@@ -3696,10 +3631,15 @@ export function localGeometry(el: Element, texts: string | GeometryText): Geomet
 
 /** A mark's radius: a circle 4 mm across, and the height of a lozenge. */
 const MARK_R = 1.1;
+/** A motor's (v0.9 E216): a circle 5.5 mm across, with room for its *M* over its *3~*, each at 1.8 mm (R30). */
+const MOTOR_R = 1.5;
+/** What's under a motor's *M*: *3~*, or *1~* for one fed by a single line (`syncPlantViews` says which). */
+const MOTOR_ONE = "1~";
 
 /** How wide a mark is drawn: a circle, or for three or four letters a lozenge of the same height (v0.5 A66). */
 export function markWidth(mark: string, letters = ""): number {
   if (mark === "delta-p") return 2 * MARK_R;
+  if (mark === "motor") return 2 * MOTOR_R;
   if (mark !== "other" || [...letters].length < 3) return 2 * MARK_R;
   return Math.max(2 * MARK_R, textWidth(letters, DETAIL) + 1.1);
 }
@@ -3711,7 +3651,7 @@ export function markWidth(mark: string, letters = ""): number {
  */
 export function markPrims(mark: string, cx: number, cy: number, letters = ""): Prim[] {
   const r = MARK_R;
-  const k = r / 3.6; // The motor part's pictures, drawn in a circle of 3.6, made small.
+  const k = r / 3.6; // The fan's and the pump's pictures, drawn in a circle of 3.6, made small.
   switch (mark) {
     case "other": {
       if (!letters) return [];
@@ -3732,11 +3672,14 @@ export function markPrims(mark: string, cx: number, cy: number, letters = ""): P
       // A pressure switch's mark (v0.6 E10): drawn as *Other* draws two letters.
       return markPrims("other", cx, cy, "ΔP");
     case "fan":
-      // The motor part's fan: two small blades across the circle and the hub.
+      // Two small blades across the circle and the hub.
       return [circle(cx, cy, r), { t: "ellipse", c: [cx - 1.4 * k, cy], rx: 1.3 * k, ry: 0.55 * k }, { t: "ellipse", c: [cx + 1.4 * k, cy], rx: 1.3 * k, ry: 0.55 * k }, circle(cx, cy, 0.3 * k, true)];
     case "pump":
-      // The motor part's pump: its triangle, pointing the way it pumps.
+      // Its triangle, pointing the way it pumps.
       return [circle(cx, cy, r), line([cx - 1.6 * k, cy - 2.4 * k], [cx + 3.2 * k, cy], [cx - 1.6 * k, cy + 2.4 * k], [cx - 1.6 * k, cy - 2.4 * k])];
+    case "motor":
+      // A motor (v0.9 E216), as the Motor part was drawn: M over 3~ in a circle.
+      return [circle(cx, cy, MOTOR_R), text(cx, cy - 0.14, "M", DETAIL, "middle", "note"), text(cx, cy + 0.14 + DETAIL * CAP_HEIGHT, letters === MOTOR_ONE ? MOTOR_ONE : "3~", DETAIL, "middle", "note")];
     case "meter":
     case "usage-meter":
       // An energy meter and a usage meter (v0.7 E10): the same box, kWh or m³ in it, so they read as a pair.
@@ -3763,7 +3706,7 @@ export function markPrims(mark: string, cx: number, cy: number, letters = ""): P
  * valve's circle, v0.8 E13), and it's what's backed in paper-white.
  */
 export function markOutline(mark: string, cx: number, cy: number, letters = ""): Vec[] | null {
-  const r = MARK_R;
+  const r = mark === "motor" ? MOTOR_R : MARK_R;
   const round = (x0: number, x1: number): Vec[] => {
     // A circle (x0 = x1) or a lozenge: two half circles joined by straight sides.
     const n = 24;
@@ -3794,6 +3737,7 @@ export function markOutline(mark: string, cx: number, cy: number, letters = ""):
       return markOutline("other", cx, cy, "ΔP");
     case "fan":
     case "pump":
+    case "motor":
     case "damper":
     case "valve":
       return round(cx, cx);
