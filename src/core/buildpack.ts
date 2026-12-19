@@ -1072,7 +1072,7 @@ function pagesOf(project: Project): PackPage[] {
           });
           const pg: PackPage = {
             title,
-            head: pieceSaid(pc.page, pc.name, title, title.startsWith("Drill") ? " in" : ""),
+            head: pieceSaid(pc.page, pc.name, title === "Cut out" ? "Cut-outs" : title, title === "Mark out" ? "" : " in"),
             rows: rowsFor(pass),
             // Marking out, what's made already and this pass's; drilling or cutting out, every mark, this pass's heavy.
             marks: (all ?? [...done, ...pass]).filter(inWin).map((m) => (pass.includes(m) ? { ...m, ...(all ? { heavy: true } : {}), letter: say(m) } : done.includes(m) ? { ...m, done: true } : m)),
@@ -1192,6 +1192,13 @@ function pagesOf(project: Project): PackPage[] {
     const area = pc ? areaOf(page, pc.w, pc.h) : areaOf(page, gaSize(project, page).w, gaSize(project, page).h);
     // A door is fitted as a whole, by its surface's name, not a leaf's.
     const name = (found?.kind === "door" ? found.name.replace(/: (Leaf \d+|C\d+(:R\d+)?)$/, "") : found?.name) ?? (page.title || "Door");
+    // Its heading says the piece too (v0.9 E239): *Screwed down on the backplate*, *On PAN1, on backplate C1: its ways*.
+    const headed = (t: string): { head?: string } => {
+      if (t.startsWith("The backplate: ") && /^Backplate ./.test(name)) return { head: t.replace("The backplate", name) };
+      if (/^(The|Inside the|Wall|Backplate|Internal wall)\b/.test(t)) return {};
+      const [first, ...rest] = t.split(": ");
+      return { head: [pieceSaid(page, name, t.startsWith("On ") ? `${first},` : first!, " on"), ...rest].join(": ") };
+    };
     let n = 0;
     const aligned = (a: GaItem, b: GaItem) => Math.abs(a.y - b.y) < 1 || Math.abs(a.x - b.x) < 1;
     // Near (v0.9 E112): the gap between the two, across or down, whichever's more.
@@ -1226,8 +1233,8 @@ function pagesOf(project: Project): PackPage[] {
       ];
       if (built?.strip) {
         // A strip built up piece by piece (v0.9 E73): its pages as `stripSteps` breaks them.
-        built.strip.forEach((st, i) => out.push({ title: i ? `${built.title} (continued)` : built.title, of: name, area, items, rows: [], dims: [], strip: st, ...placeOf(page) }));
-      } else out.push({ title, of: name, area, items, rows: s.map((it) => rowOf(it, nos.get(it.id)!)), dims: [], ...runsFor(s), ...placeOf(page) });
+        built.strip.forEach((st, i) => out.push({ title: i ? `${built.title} (continued)` : built.title, ...headed(built.title), of: name, area, items, rows: [], dims: [], strip: st, ...placeOf(page) }));
+      } else out.push({ title, ...headed(title), of: name, area, items, rows: s.map((it) => rowOf(it, nos.get(it.id)!)), dims: [], ...runsFor(s), ...placeOf(page) });
       for (const it of s) fitted.add(it.id);
     }
   };

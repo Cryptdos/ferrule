@@ -15,7 +15,7 @@
   import { exportDetails } from "../../core/titleblock";
   import ExportHead from "./ExportHead.svelte";
   import { PLATES_BOTTOM, PLATES_PAGE, PLATES_TOP } from "../../core/platesheet";
-  import { DONE, doneRows, footOf, listColumns, listRoom, listTall, LIST_ROW, markFrame, packLegend, pageKey, placeLetters, runNumbers, wideFrame, wrapWords, railDrawn, RAIL_PAGE, EDGE_STEP, EDGE_T, LETTER_T, PACK_LIST, PACK_MARKS, PACK_WHERE, RUN_NO_R, WIDE, type ListRow, type MarkFrame, type PackGlyph, type PackWhere, type ShortForm } from "../../core/packpages";
+  import { DONE, doneRows, footOf, listColumns, listRoom, listTall, LIST_ROW, wherePlace, WHERE_CUT, WHERE_IN, markFrame, packLegend, pageKey, placeLetters, runNumbers, wideFrame, wrapWords, railDrawn, RAIL_PAGE, EDGE_STEP, EDGE_T, LETTER_T, PACK_LIST, PACK_MARKS, PACK_WHERE, RUN_NO_R, WIDE, type ListRow, type MarkFrame, type PackGlyph, type PackWhere, type ShortForm } from "../../core/packpages";
 
   /** `shots`: the finished panel, its door shut and open (v0.9 E160); none, and there's no front page. */
   let { project, shots = [] }: { project: Project; shots?: string[] } = $props();
@@ -188,20 +188,44 @@
 <!-- Where you are (v0.9 E172): the panel from the front, the page's piece filled in; a side, the top or the bottom as a
      strip beside it, an internal wall as a heavy line, an arrow to the side of it the page is of. -->
 {#snippet whereBox(w: PackWhere, x: number, y: number)}
-  {@const room = PACK_WHERE.w - 8}
-  {@const k = Math.min(room / w.w, (PACK_WHERE.h - 8) / w.h)}
+  {@const q = wherePlace(w)}
+  {@const k = q.k}
   {@const x0 = x + 4}
   {@const y0 = y + PACK_WHERE.head + 2}
   <text class="cell b" {x} {y}>Where you are</text>
   {#each w.cells as c, i (i)}
-    <rect class="wcell" class:on={c.on} x={x0 + c.x * k} y={y0 + c.y * k} width={c.w * k} height={c.h * k} />
-    {#if c.name && c.w * k > 5}<text class="cell" class:wname={!c.on} class:won={c.on} x={x0 + (c.x + c.w / 2) * k} y={y0 + (c.y + c.h / 2) * k + 0.9} text-anchor="middle">{c.name}</text>{/if}
+    {@const at = { x: x0 + c.x * k, y: y0 + c.y * k, w: c.w * k, h: c.h * k }}
+    {#if w.look === "plate"}
+      <!-- A plate, set in from the enclosure's edge, its corners cut off (v0.9 E239, E260). -->
+      {#if w.cells.length > 1}<rect class="wcell" x={at.x} y={at.y} width={at.w} height={at.h} />{/if}
+      <path class="wcell" class:on={c.on} d={platePath(at.x + WHERE_IN, at.y + WHERE_IN, at.w - 2 * WHERE_IN, at.h - 2 * WHERE_IN, { x: WHERE_CUT, y: WHERE_CUT })} />
+    {:else}
+      <rect class="wcell" class:on={c.on} x={at.x} y={at.y} width={at.w} height={at.h} />
+    {/if}
+    {#if c.name && c.w * k > 5}<text class="cell" class:wname={!c.on} class:won={c.on} x={at.x + at.w / 2} y={at.y + at.h / 2 + 0.9} text-anchor="middle">{c.name}</text>{/if}
   {/each}
-  {#if w.part}<rect class="wcell on" x={x0 + w.part.x * k} y={y0 + w.part.y * k} width={w.part.w * k} height={w.part.h * k} />{/if}
-  <rect class="area" x={x0} y={y0} width={w.w * k} height={w.h * k} />
+  {#if w.part}
+    {@const inset = w.look === "plate" ? WHERE_IN : 0}
+    {@const l = Math.max(w.part.x * k, inset)}
+    {@const t = Math.max(w.part.y * k, inset)}
+    <rect class="wcell on" x={x0 + l} y={y0 + t} width={Math.min((w.part.x + w.part.w) * k, q.w - inset) - l} height={Math.min((w.part.y + w.part.h) * k, q.h - inset) - t} />
+  {/if}
+  <rect class="area" x={x0} y={y0} width={q.w} height={q.h} />
+  {#if w.look === "door"}
+    <!-- Its hinges and its handle, as that side of it has them. -->
+    {#each w.cells as c, i (i)}
+      {@const s = c.hinge === "right" ? -1 : 1}
+      {@const hx = x0 + (c.hinge === "right" ? c.x + c.w : c.x) * k}
+      {@const ox = x0 + (c.hinge === "right" ? c.x : c.x + c.w) * k}
+      {#each [0.14, 0.86] as f (f)}<rect class="wmetal" x={hx - (s > 0 ? 1 : 0)} y={y0 + (c.y + c.h * f) * k - 1.2} width="1" height="2.4" />{/each}
+      <rect class="wmetal" x={ox - s * 1.4 - 0.4} y={y0 + (c.y + c.h / 2) * k - 1.7} width="0.8" height="3.4" rx="0.4" />
+    {/each}
+  {/if}
+  {#if q.on}{#each q.on.lines as l, i (i)}<text class="cell won" x={x0 + q.on.x} y={y0 + q.on.y + i * LINE} text-anchor="middle">{l}</text>{/each}{/if}
+  {#if q.under}<text class="cell won" {x} y={y0 + q.h + (w.strip === "bottom" ? 7 : 3.8)}>{q.under}</text>{/if}
   {#if w.strip}
     {@const up = w.strip === "left" || w.strip === "right"}
-    <rect class="wcell on" x={w.strip === "left" ? x0 - 3.2 : w.strip === "right" ? x0 + w.w * k + 0.7 : x0} y={w.strip === "top" ? y0 - 3.2 : w.strip === "bottom" ? y0 + w.h * k + 0.7 : y0} width={up ? 2.5 : w.w * k} height={up ? w.h * k : 2.5} />
+    <rect class="wcell on" x={w.strip === "left" ? x0 - 3.2 : w.strip === "right" ? x0 + q.w + 0.7 : x0} y={w.strip === "top" ? y0 - 3.2 : w.strip === "bottom" ? y0 + q.h + 0.7 : y0} width={up ? 2.5 : q.w} height={up ? q.h : 2.5} />
   {/if}
   {#if w.wall}
     {@const a = w.wall}
@@ -1241,6 +1265,9 @@
   .won {
     fill: #1f5fa8;
     font-weight: bold;
+  }
+  .wmetal {
+    fill: #333;
   }
   .wwall {
     stroke: #1f5fa8;

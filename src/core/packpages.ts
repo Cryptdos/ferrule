@@ -263,7 +263,11 @@ export interface PackWhere {
   w: number;
   h: number;
   /** Its compartments, or its doors where the page is of one: each with its name where there's more than one. */
-  cells: (Box & { name: string; on: boolean })[];
+  cells: (Box & { name: string; on: boolean; /** A door's: the side its hinges are, as the page sees it. */ hinge?: "left" | "right" })[];
+  /** The piece's name, written on it or under it (v0.9 E239): *BACKPLATE C1*, *INSIDE THE DOOR*, *LEFT SIDE*. */
+  word: string;
+  /** What it's drawn as: a plate set in from the enclosure's edge, a door with its handle and hinges, or neither. */
+  look: "plate" | "door" | "side";
   /** The part of the piece the page has, where it's split. */
   part?: Box;
   /** A side, the top or the bottom: a strip beside the outline. */
@@ -275,17 +279,27 @@ export function whereOf(project: Project, page: Page, cell?: Box, part?: Box): P
   const view = page.ga!.view;
   const own = gaSize(project, page);
   const box = project.panel;
+  const door = view === "door-front" || view === "door-back";
+  const look = door ? ("door" as const) : view === "backplate" ? ("plate" as const) : ("side" as const);
+  const called = (name: string) => [PIECE_WORDS[view as keyof typeof PIECE_WORDS] ?? "", name].filter(Boolean).join(" ").toUpperCase();
   // A layout held by itself, with no panel round it: its own outline.
-  if (!page.surface || !box) return { w: own.w, h: own.h, cells: [{ x: 0, y: 0, w: own.w, h: own.h, name: "", on: !part }], ...(part ? { part } : {}) };
+  if (!page.surface || !box) return { w: own.w, h: own.h, cells: [{ x: 0, y: 0, w: own.w, h: own.h, name: "", on: !part }], word: called(""), look, ...(part ? { part } : {}) };
   const size = { w: box.w, h: box.h };
-  if (view === "door-front" || view === "door-back") {
+  if (door) {
     const front = panelFront(project);
-    const panes = front ? doorPanes(front) : [];
-    const on = (p: Box) => !cell || (Math.abs(p.x - cell.x) < 1 && Math.abs(p.y - cell.y) < 1);
+    // Inside the door everything's the other way round, its hinges too (v0.9 E239).
+    const back = view === "door-back";
+    const panes = (front ? doorPanes(front) : []).map((p) => (back ? { ...p, x: box.w - p.x - p.w, hinge: p.hinge === "left" ? ("right" as const) : ("left" as const) } : p));
+    const is = (p: Box) => !cell || (Math.abs(p.x - cell.x) < 1 && Math.abs(p.y - cell.y) < 1);
     const at = cell ?? { x: 0, y: 0, ...size };
+    const only = panes.filter(is).length === 1 ? panes.findIndex(is) : -1;
+    // A door's leaves by number, its doors by where they are, as its steps have them.
+    const nameAt = (i: number) => (panes.length < 2 ? "" : front!.ga!.doors?.length ? paneName(panes[i]!) : `Leaf ${i + 1}`);
     return {
       ...size,
-      cells: panes.map((p) => ({ x: p.x, y: p.y, w: p.w, h: p.h, name: panes.length > 1 ? paneName(p) : "", on: on(p) && !part })),
+      cells: panes.map((p, i) => ({ x: p.x, y: p.y, w: p.w, h: p.h, name: nameAt(i), on: is(p) && !part, hinge: p.hinge })),
+      word: called(only < 0 ? "" : nameAt(only)),
+      look,
       ...(part ? { part: { x: at.x + part.x, y: at.y + part.y, w: part.w, h: part.h } } : {}),
     };
   }
@@ -295,11 +309,32 @@ export function whereOf(project: Project, page: Page, cell?: Box, part?: Box): P
     // A part is in the plate's mm, the plate in the middle of its compartment.
     const c = plateCell(page);
     const at = plateRect(page.ga!, project.panel);
-    return { ...size, cells, ...(part ? { part: { x: c.x + at.x + part.x, y: c.y + at.y + part.y, w: part.w, h: part.h } } : {}) };
+    return { ...size, cells, word: called(names.get(page.id) ?? ""), look, ...(part ? { part: { x: c.x + at.x + part.x, y: c.y + at.y + part.y, w: part.w, h: part.h } } : {}) };
   }
   const wall = box.walls?.find((w) => w.id === page.ga!.wall?.id);
-  if (view === "wall") return { ...size, cells, ...(wall ? { wall: { upright: wall.upright, at: wall.at, from: wall.from, to: wall.to, face: page.ga!.wall!.face } } : {}) };
-  return { ...size, cells, strip: ({ "side-left": "left", "side-right": "right", top: "top", bottom: "bottom" } as const)[view as "top"] };
+  if (view === "wall") return { ...size, cells, word: called((page.title || "Internal wall").replace(": ", ", ")), look, ...(wall ? { wall: { upright: wall.upright, at: wall.at, from: wall.from, to: wall.to, face: page.ga!.wall!.face } } : {}) };
+  return { ...size, cells, word: called(""), look, strip: ({ "side-left": "left", "side-right": "right", top: "top", bottom: "bottom" } as const)[view as "top"] };
+}
+
+/** What each surface is called on its small picture (v0.9 E239). */
+const PIECE_WORDS = { backplate: "Backplate", "door-front": "Door", "door-back": "Inside the door", "side-left": "Left side", "side-right": "Right side", top: "Top", bottom: "Bottom", wall: "" };
+/** How far in a plate's drawn from the enclosure's edge, mm on the page, whatever its size; and what's cut off its corners. */
+export const WHERE_IN = 1.5;
+export const WHERE_CUT = 0.8;
+
+/**
+ * Its picture on the page (v0.9 E239), from its top left corner in mm: its scale, and the piece's name, on the piece where
+ * it's the one thing filled in and the name fits, on two lines or three if need be, and under the picture where it isn't.
+ */
+export function wherePlace(w: PackWhere): { k: number; w: number; h: number; on?: { x: number; y: number; lines: string[] }; under?: string } {
+  const k = Math.min((PACK_WHERE.w - 8) / w.w, (PACK_WHERE.h - 8) / w.h);
+  const size = { k, w: w.w * k, h: w.h * k };
+  const c = w.cells.length === 1 && w.cells[0]!.on ? w.cells[0]! : undefined;
+  if (!c || w.look === "side") return { ...size, under: w.word };
+  const room = c.w * k - 2 * (w.look === "plate" ? WHERE_IN + 0.8 : 3);
+  const lines = wrapWords(w.word, room);
+  if (lines.some((l) => textWidth(l, PACK_T) > room) || lines.length * PACK_LINE > c.h * k - 4) return { ...size, under: w.word };
+  return { ...size, on: { x: (c.x + c.w / 2) * k, y: (c.y + c.h / 2) * k - ((lines.length - 1) / 2) * PACK_LINE + PACK_T * 0.36, lines } };
 }
 /** Which edge of a side, the top, the bottom or an internal wall is at the panel's front, as it's drawn (v0.9 E172); none for the rest. */
 export function frontEdge(page: Page): "left" | "right" | "top" | "bottom" | undefined {
