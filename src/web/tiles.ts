@@ -41,6 +41,23 @@ export function findLeaf(node: TileNode, id: string): TileLeaf | null {
   return leaves(node).find((l) => l.id === id) ?? null;
 }
 
+/** Each leaf's share of the whole width, 0 to 1. */
+export function widths(node: TileNode, share = 1): { leaf: TileLeaf; share: number }[] {
+  if (node.kind === "leaf") return [{ leaf: node, share }];
+  const [a, b] = node.dir === "row" ? [share * node.ratio, share * (1 - node.ratio)] : [share, share];
+  return [...widths(node.a, a), ...widths(node.b, b)];
+}
+/**
+ * The tile a window's tile button takes its room from (v0.9 E202): the widest, and a window's before a sheet's where
+ * they're as wide (to a hundredth of the whole), so the sheet keeps its room.
+ */
+export function roomiest(root: TileNode): TileLeaf {
+  const all = widths(root);
+  const most = Math.max(...all.map((x) => x.share));
+  const wide = all.filter((x) => x.share > most - 0.01);
+  return (wide.find((x) => x.leaf.content.type === "window") ?? wide[0]!).leaf;
+}
+
 /** Replace the node with this id (leaf or split) by another, returning the new tree. */
 function replace(node: TileNode, id: string, by: TileNode): TileNode {
   if (node.id === id) return by;

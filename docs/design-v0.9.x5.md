@@ -170,6 +170,8 @@ The user tests the final build only: **one build, one release**, its steps run s
 - **Step 18, PR 550 (E198).** Light's cyan is `#007189`, not the `#007f99` to start from: on its tinted ground that was 4.0 to 1, and the palette's other pills are held to 4.5. The other three themes are as drafted. The Needs line's *UIO* and *UI* pills are cyan too, with some spare.
 - **Step 18, PR 550 (E199).** On a host, whose terminals are made a run at a time, *Generate* stays open after a run for the next.
 - **Step 18, PR 550 (E201).** In the lamp's list every push button with no lamp is now there, those that can't be lit greyed.
+- **Step 19, PR 551 (E202).** Zoomed in, a sheet keeps its scale and its middle as its tile changes. At 0.9.90 its left edge stayed and its zoom changed with the width, and a tile split by its own buttons was always fitted, zoomed in or not.
+- **Step 19, PR 551 (E202).** At 1920 with Check and the 3D view both in tiles, each window is about 475 wide, and the 3D view's bar was cut off; its buttons now go onto a second line, as other windows' do.
 
 ## 7. What follows
 

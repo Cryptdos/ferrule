@@ -1076,7 +1076,7 @@
 
 - [x] **E201. A push button says when it can't be lit.** *Built: PR 550.* *Tweak. `Props.svelte`.* *Your remark:* the list leaves out buttons that aren't illuminated, which is right, but nothing says so. A small grey *Not illuminated* on the button's *Device* line, and in the lamp's list those buttons greyed with the same words.
 
-- [ ] **E202. Tiles: the hotbar on the sheet's tile, the sheet refitted, and its room kept.** *Tweak. `Hotbar.svelte`, `Tiles.svelte`, `Canvas.svelte` (its `ResizeObserver`), `dockBeside()` (`editor.svelte.ts`).* *Found 18 Dec 2026 at 3440 and 5120 × 1440, after pop-out windows were benched for tiles.* **Ruled 18 Dec 2026,** the last two to be tried and judged:
+- [x] **E202. Tiles: the hotbar on the sheet's tile, the sheet refitted, and its room kept.** *Built: PR 551.* *Tweak. `Hotbar.svelte`, `Tiles.svelte`, `Canvas.svelte` (its `ResizeObserver`), `dockBeside()` (`editor.svelte.ts`).* *Found 18 Dec 2026 at 3440 and 5120 × 1440, after pop-out windows were benched for tiles.* **Ruled 18 Dec 2026,** the last two to be tried and judged:
   - **The hotbar** is centred on the main sheet's tile, as it's nothing to do with the others (it's centred on the whole screen, so it can sit across a divider): the sheet being worked on, where there's more than one.
   - **The sheet is fitted again when its tile changes size,** if the whole sheet was in view. Zoomed in on something, it stays where it was.
   - **A window's tile button keeps the sheet's room:** it takes the new window's from the widest tile, and from a window's before the sheet's where they're as wide. Check, then the 3D view, at 3440 wide: the sheet 1720, each window 860 (now the sheet is 860). Only the button: a window dragged onto a tile splits that tile, as now.

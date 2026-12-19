@@ -1,5 +1,6 @@
 <script lang="ts">
   import { hot } from "../hotbar.svelte";
+  import { sameMiddle, wholeIn } from "../viewfit";
   import { paletteItems, pickItem } from "../partkeys";
   import { sheetCount } from "../../core/panel";
   import { labelDrag, snapAlong, tableRelease } from "../labeldrag";
@@ -229,6 +230,12 @@
     return Math.max(0, insetLeft - left);
   }
 
+  /** Whether the whole sheet, or the panel's whole canvas, is in view in a box this size (v0.9 E202). */
+  function wholeShown(size: { w: number; h: number }): boolean {
+    const all = picture ? pictureBox() : { x0: 0, y0: 0, x1: SHEET_MM.w, y1: SHEET_MM.h };
+    return !!all && wholeIn(view, size, all);
+  }
+
   export function fit(): void {
     // A surface (v0.9 E12): the panel's whole canvas.
     if (picture) return fitPicture();
@@ -266,8 +273,17 @@
     if (!svg) return;
     const ro = new ResizeObserver(([entry]) => {
       const first = box.w === 1200 && box.h === 800;
-      box = { w: entry!.contentRect.width, h: entry!.contentRect.height };
-      if (first && !restoreView()) fit();
+      const was = box;
+      const now = { w: entry!.contentRect.width, h: entry!.contentRect.height };
+      // Its tile's changed size (v0.9 E202): the whole sheet was in view, it's fitted again; zoomed in on something, that
+      // stays where it was.
+      const whole = !first && wholeShown(was);
+      box = now;
+      if (first) {
+        if (!restoreView()) fit();
+      } else if (now.w < 1 || now.h < 1 || was.w < 1 || was.h < 1 || (now.w === was.w && now.h === was.h)) return;
+      else if (whole) fit();
+      else view = sameMiddle(view, was, now);
     });
     ro.observe(svg);
     return () => ro.disconnect();
@@ -504,6 +520,8 @@
    * Each sheet's zoom and place, and the panel's canvas's (v0.9 E120), kept for this tile for the session: a sheet
    * comes back where it was left, and one not seen before is fitted. The panel's is kept in its own millimetres, so it's
    * the same whichever surface was worked on when it was left; as a centre and a scale, so it holds as the tile is sized.
+   * Left with the whole of it in view, in a tile that's another size now (split, or its neighbour closed), it's fitted
+   * again (v0.9 E202).
    */
   const viewKey = $derived(`${tile ?? ""}|${picture ? `panel:${editor.panelView}` : page.id}`);
   let shownKey = "";
@@ -531,7 +549,7 @@
   };
   function restoreView(): boolean {
     const was = editor.views.get(viewKey);
-    if (!was) return false;
+    if (!was || (was.whole && (Math.abs(was.w - box.w) > 1 || Math.abs(was.h - box.h) > 1))) return false;
     const m = panelMap() ?? { k: 1, x0: 0, y0: 0 };
     const w = was.mmPerPx * m.k * box.w;
     view = { x: m.x0 + was.cx * m.k - w / 2, y: m.y0 + was.cy * m.k - (was.mmPerPx * m.k * box.h) / 2, w };
@@ -554,7 +572,7 @@
       }
       const m = panelMap() ?? { k: 1, x0: 0, y0: 0 };
       const s = v.w / Math.max(1, size.w);
-      editor.views.set(key, { cx: (v.x + v.w / 2 - m.x0) / m.k, cy: (v.y + (s * size.h) / 2 - m.y0) / m.k, mmPerPx: s / m.k });
+      editor.views.set(key, { cx: (v.x + v.w / 2 - m.x0) / m.k, cy: (v.y + (s * size.h) / 2 - m.y0) / m.k, mmPerPx: s / m.k, w: size.w, h: size.h, whole: wholeShown(size) });
     });
   });
 
