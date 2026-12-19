@@ -150,6 +150,8 @@ describe("E154: each part reads the simulation as the sheets do", () => {
       if (g.key === "turn") continue;
       expect(g.to).toBeDefined();
       if (g.key === "toggle") expect(g.to!.dy!).toBeLessThan(g.dy!);
+      // A door switch's plunger on a wall goes along it, away from the door (v0.9 E209).
+      else if (g.to!.dz === undefined) expect((b.frame!.u[2] * (g.to!.dx ?? 0)) + (b.frame!.v[2] * (g.to!.dy ?? 0))).toBeLessThan(0);
       else expect(g.to!.dz!).toBeLessThan(0);
       expect(Math.abs(g.to!.dz ?? 0)).toBeLessThan(b.z[1] - b.z[0] + b.x[1] - b.x[0]);
     }

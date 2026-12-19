@@ -10,7 +10,7 @@ import { PLATE_COLOURS, PLATE_HOLE_MM, PLATE_SYMBOLS } from "./plates";
 import { fitBlock, freeCellX, spreadBlock } from "./blocks";
 import { addressField } from "./addresses";
 import { earthBarDiffers, partDiffers } from "./drives";
-import { drivenFields, hasFront, noShaft, styleOf, isConnection, isSerial, parseChannelCaps, parseTakes, newSerial, nextName, parseComms, parseDeviceTerminals, parseModuleTemplate, projectCopy, syncPatch, parseMounting, suitsKind, type DeviceEntry, type DeviceTerminal, type ProjectDevice, CUTOUT_RE } from "./devices";
+import { drivenFields, hasFront, isModel3d, noShaft, styleOf, isConnection, isSerial, parseChannelCaps, parseTakes, newSerial, nextName, parseComms, parseDeviceTerminals, parseModuleTemplate, projectCopy, syncPatch, parseMounting, suitsKind, type DeviceEntry, type DeviceTerminal, type ProjectDevice, CUTOUT_RE } from "./devices";
 import { resolveFields } from "./fields";
 import { textWidth } from "./textwidth";
 import { displayTag } from "./tags";
@@ -4107,6 +4107,12 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
     else delete dev.holdsMarker;
   }
   if (dev.kind !== "endClamp") delete dev.holdsMarker;
+  // What the 3D view draws a plant as (v0.9 E195).
+  if ("model3d" in patch) {
+    if (isModel3d(patch.model3d)) dev.model3d = patch.model3d;
+    else delete dev.model3d;
+  }
+  if (dev.kind !== "plant") delete dev.model3d;
   // A socket outlet's gangs and its RCD (v0.9 E194): set, or not said.
   if ("gangs" in patch) {
     if (patch.gangs === 1 || patch.gangs === 2) dev.gangs = patch.gangs;

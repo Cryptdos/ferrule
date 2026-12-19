@@ -340,7 +340,7 @@ export function buildDb01(avoid: Avoid | null): Db01 {
   // Three-phase loads take 230 V to earth (U0), as Check reads a plant's power in: line to neutral.
   plantDevice([AHU], "Air handling unit, 400 V three phase (230 V U0)", { takes: { v: 230, kind: "ac" } });
   plantDevice([EF], "Extract fan, 400 V three phase (230 V U0)", { takes: { v: 230, kind: "ac" } });
-  plantDevice([HTR], "Enclosure heater 30 W, 230 V", { takes: { v: 230, kind: "ac" } });
+  plantDevice([HTR], "Enclosure heater 30 W, 230 V", { takes: { v: 230, kind: "ac" }, model3d: "heater" });
   plantDevice([EM], "Energy meter, three phase, 100 A direct, Modbus RTU", { takes: { v: 230, kind: "ac" } });
   {
     const made = new Map<string, string>();

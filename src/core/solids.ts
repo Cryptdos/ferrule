@@ -27,9 +27,9 @@ export type Solid =
   | { t: "paths"; at: [number, number]; z: number; size: number; d: SymbolPath[]; c: string }
   /**
    * Parts that move together about `at` while Simulate runs, by the state `key`: turned (degrees from straight up,
-   * clockwise), in or out (`dz`), up or down (`dy`); as they stand at rest, and `to` where they go while it's on.
+   * clockwise), in or out (`dz`), up or down (`dy`), across (`dx`); as they stand at rest, and `to` where they go while it's on.
    */
-  | { t: "group"; key: string; at: [number, number]; turn?: number; dz?: number; dy?: number; to?: { dz?: number; dy?: number }; parts: Solid[] };
+  | { t: "group"; key: string; at: [number, number]; turn?: number; dz?: number; dy?: number; to?: { dx?: number; dz?: number; dy?: number }; parts: Solid[] };
 
 export const box = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, c: string, look: Partial<Look> = {}): Solid => ({ t: "box", x: [Math.min(x0, x1), Math.max(x0, x1)], y: [Math.min(y0, y1), Math.max(y0, y1)], z: [Math.min(z0, z1), Math.max(z0, z1)], c, ...look });
 export const turned = (x: number, y: number, prof: [number, number][], c: string, look: Partial<Look> & { axis?: "x" | "y" | "z"; sides?: number } = {}): Solid => ({ t: "turned", at: [x, y], prof, c, ...look });
@@ -47,7 +47,7 @@ export const ring = (x: number, y: number, r0: number, r1: number, z0: number, z
 };
 export const prism = (pts: [number, number][], h: Range, c: string, look: Partial<Look> & { axis?: "x" | "y" | "z" } = {}): Solid => ({ t: "prism", pts, h, c, ...look });
 export const text = (x: number, y: number, z: number, mm: number, s: string, c: string, more: { anchor?: "start" | "middle" | "end"; when?: string } = {}): Solid => ({ t: "text", at: [x, y], z, mm, s, c, ...more });
-export const group = (key: string, at: [number, number], parts: Solid[], rest: { turn?: number; dz?: number; dy?: number; to?: { dz?: number; dy?: number } } = {}): Solid => ({ t: "group", key, at, parts, ...rest });
+export const group = (key: string, at: [number, number], parts: Solid[], rest: { turn?: number; dz?: number; dy?: number; to?: { dx?: number; dz?: number; dy?: number } } = {}): Solid => ({ t: "group", key, at, parts, ...rest });
 
 /** What a model takes up at rest, mm, its moving parts where they rest (not turned): for tests and for its outline. */
 export function bounds(solids: readonly Solid[]): { x: Range; y: Range; z: Range } {

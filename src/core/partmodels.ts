@@ -5,7 +5,7 @@
  */
 import { TONE } from "./models3d";
 import { PAN_LINE, PAN_NUMBER, lineAt, numberAt, panBarLength, type PanParts, type PanSpec } from "./pan";
-import { box, group, prism, round, text, type Look, type Solid } from "./solids";
+import { box, group, prism, ring, round, text, type Look, type Solid } from "./solids";
 
 export interface Size {
   w: number;
@@ -182,8 +182,8 @@ const dial = (x: number, y: number, z: number, r: number, c: string, turn: numbe
   const a = (turn * Math.PI) / 180;
   return [round(x, y, r, z, z + r * 0.8, c, { e: r * 0.15, m: "gloss" }), prism([[x + Math.cos(a) * r * 0.12, y + Math.sin(a) * r * 0.12], [x + Math.sin(a) * r * 0.9 + Math.cos(a) * r * 0.12, y - Math.cos(a) * r * 0.9 + Math.sin(a) * r * 0.12], [x + Math.sin(a) * r * 0.9 - Math.cos(a) * r * 0.12, y - Math.cos(a) * r * 0.9 - Math.sin(a) * r * 0.12], [x - Math.cos(a) * r * 0.12, y - Math.sin(a) * r * 0.12]], [z + r * 0.8, z + r * 0.8 + 0.15], TONE.white)];
 };
-/** A timer relay, or a panel's thermostat (one dial, its scale): one slim module, its lights and its dials. */
-export function timerModel(s: Size, dials = 3): Solid[] {
+/** A timer relay, or a panel's thermostat or other switch (one dial, its scale, in `c`): one slim module, its lights and its dials. */
+export function timerModel(s: Size, dials = 3, c: string = TONE.blue): Solid[] {
   const m = modular(s, TONE.slate, "#e7e8e5");
   const r = Math.min(s.w * 0.28, ((m.y1 - m.y0) * 0.8) / (dials * 2.3));
   const n = Math.max(1, Math.round(s.w / 9));
@@ -191,8 +191,177 @@ export function timerModel(s: Size, dials = 3): Solid[] {
     ...m.solids,
     ...poleScrews(s, n, m.step),
     ...(dials > 1 ? [led(s.w * 0.32, m.y0 + 4, m.z, 1.4, "coil", "#35e06a"), led(s.w * 0.68, m.y0 + 4, m.z, 1.4, "timed", "#ffab1f", "#4a3a1c")] : []),
-    ...Array.from({ length: dials }, (_, i) => dial(s.w / 2, m.y0 + 8 + r + i * r * 2.35, m.z, dials > 1 ? r : s.w * 0.36, dials > 1 ? "#c9cccd" : TONE.blue, [-60, 20, 100][i] ?? 0)).flat(),
+    ...Array.from({ length: dials }, (_, i) => dial(s.w / 2, m.y0 + 8 + r + i * r * 2.35, m.z, dials > 1 ? r : s.w * 0.36, dials > 1 ? "#c9cccd" : c, [-60, 20, 100][i] ?? 0)).flat(),
   ];
+}
+
+/** A thermostat's dial (v0.9 E195): red for heating, whose contact opens as it warms, blue for cooling, whose closes; neither said, plain. */
+export const thermostatDial = (contact: "no" | "nc" | "co" | undefined): string => (contact === "nc" ? TONE.red : contact === "no" ? TONE.blue : "#c9cccd");
+
+/** Which edge of a part on its surface is toward the door, or `out`: its face is, as on a backplate. */
+export type Toward = "right" | "left" | "up" | "down" | "out";
+/** How far a door switch's plunger goes in as the door shuts on it, mm. */
+const PRESS = 4;
+/**
+ * A door switch (v0.9 E209), a contact worked by position: its body with its cover's two screws and its fixings, and its
+ * plunger out of the end toward the door, which the door shutting presses in.
+ */
+export function doorSwitchModel(s: Size, door: Toward): Solid[] {
+  const body = "#2f353b", cover = "#3c444b", cap = "#e9ebea";
+  if (door === "out") {
+    const { w, h, d } = s;
+    const r = Math.min(w, h) * 0.17;
+    const z = d * 0.72;
+    return [
+      box(0, 0, 0, w, h, z * 0.3, body),
+      box(w * 0.04, h * 0.14, z * 0.3, w * 0.96, h * 0.86, z, cover),
+      ...[0.07, 0.93].flatMap((k) => screw(w / 2, h * k, z * 0.3, Math.min(3, h * 0.05))),
+      ring(w / 2, h / 2, r, r * 1.6, z, z + (d - z) * 0.35, "#aeb4b8", { m: "metal", e: 0.6 }),
+      group("plunger", [w / 2, h / 2], [round(w / 2, h / 2, r, z, d, cap, { e: r * 0.5, m: "gloss" })], { to: { dz: -Math.min(PRESS, (d - z) * 0.5) } }),
+    ];
+  }
+  // Along from its end away from the door, `a`, and across, `b`, as x and y on its surface.
+  const flat = door === "right" || door === "left";
+  const [L, B] = flat ? [s.w, s.h] : [s.h, s.w];
+  const back = door === "left" || door === "up";
+  const along = (a: number) => (back ? L - a : a);
+  const at = (a: number, b: number): [number, number] => (flat ? [along(a), b] : [b, along(a)]);
+  const slab = (a0: number, b0: number, z0: number, a1: number, b1: number, z1: number, c: string, look: Partial<Look> = {}) => box(...at(a0, b0), z0, ...at(a1, b1), z1, c, look);
+  const reach = Math.min(16, L * 0.28);
+  const end = L - reach;
+  const mid = s.d * 0.5;
+  const r = Math.min(B * 0.17, s.d * 0.26);
+  // A round bar along it, at the middle of its end.
+  const bar = (rr: number, a0: number, a1: number, c: string, look: Partial<Look> & { e?: number } = {}) => round(B / 2, mid, rr, along(a0), along(a1), c, { axis: flat ? "x" : "y", ...look });
+  const press = Math.min(PRESS, reach * 0.4) * (back ? 1 : -1);
+  return [
+    slab(0, 0, 0, end, B, s.d * 0.86, body),
+    slab(end * 0.06, B * 0.08, s.d * 0.86, end * 0.94, B * 0.92, s.d, cover),
+    ...[[0.16, 0.24], [0.84, 0.76]].flatMap(([a, b]) => screw(...at(end * a!, B * b!), s.d, Math.min(2.6, B * 0.1))),
+    bar(r * 1.6, end, end + reach * 0.35, "#aeb4b8", { m: "metal", e: 0.6 }),
+    group("plunger", [0, 0], [bar(r, end, L, cap, { e: r * 0.5, m: "gloss" })], { to: flat ? { dx: press } : { dy: press } }),
+  ];
+}
+
+/** A panel heater (v0.9 E195): an aluminium body of upright fins between its end caps, its terminals at its foot. */
+export function heaterModel(s: Size): Solid[] {
+  const { w, h, d } = s;
+  const cap = Math.min(14, h * 0.12);
+  const n = Math.max(3, Math.floor(w / 7));
+  const fin = w / (n * 2 - 1);
+  return [
+    box(0, 0, BACK, w, cap, d * 0.92, TONE.dark),
+    box(0, h - cap * 1.4, BACK, w, h, d * 0.92, TONE.dark),
+    box(1, cap, BACK, w - 1, h - cap * 1.4, d * 0.4, "#8b9298", { m: "metal" }),
+    ...Array.from({ length: n }, (_, i) => box(i * fin * 2, cap, d * 0.4, i * fin * 2 + fin, h - cap * 1.4, d, "#b3b9bd", { m: "metal" })),
+    ...[-1, 0, 1].flatMap((i) => screw(w / 2 + i * Math.min(9, w * 0.24), h - cap * 0.7, d * 0.92, Math.min(2.4, w * 0.06))),
+  ];
+}
+/**
+ * An enclosure light (v0.9 E195): a slim body along its length, held off its surface on a bracket, its front rounded: a
+ * clear cover over its rows of LEDs, lit while it's on, and over its switch at the other end; a capped end each way with
+ * its lead's socket.
+ */
+export function lightModel(s: Size): Solid[] {
+  const { w, h, d } = s;
+  const along = w >= h;
+  const [L, B] = along ? [w, h] : [h, w];
+  const white = "#e8ebec";
+  const at = (a0: number, b0: number, z0: number, a1: number, b1: number, z1: number, c: string, look: Partial<Look> = {}) => (along ? box(a0, b0, z0, a1, b1, z1, c, look) : box(b0, a0, z0, b1, a1, z1, c, look));
+  const bar = (pts: [number, number][], a0: number, a1: number, c: string, look: Partial<Look> = {}) => prism(pts, [a0, a1], c, { axis: along ? "x" : "y", ...look });
+  const spot = (a: number): [number, number] => (along ? [a, B / 2] : [B / 2, a]);
+  const back = d * 0.28;
+  const sill = d * 0.56;
+  // Its front, rounded: from one edge at the sill over to the other, `k` of its full width and height.
+  const front = (k: number): [number, number][] => Array.from({ length: 13 }, (_, i) => [B / 2 - (B / 2) * k * Math.cos((i * Math.PI) / 12), sill + (d - sill) * k * Math.sin((i * Math.PI) / 12)]);
+  const tray: [number, number][] = [[B * 0.14, back], [0, d * 0.42], [0, sill], [B, sill], [B, d * 0.42], [B * 0.86, back]];
+  const cap = Math.min(L * 0.09, B * 0.7);
+  const lit = L - cap - (L - cap * 2) * 0.26;
+  // Its LEDs, in three rows along what's lit.
+  const pitch = Math.max(5, B * 0.24);
+  const n = Math.max(2, Math.floor((lit - cap - pitch * 0.4) / pitch));
+  const step = (lit - cap) / n;
+  const led = Math.min(step, B * 0.2) * 0.34;
+  return [
+    at(L * 0.12, B * 0.3, 0, L * 0.88, B * 0.7, d * 0.1, "#cfd4d6", { m: "paint" }),
+    ...[0.22, 0.78].map((k) => at(L * k - 7, B * 0.22, d * 0.1, L * k + 7, B * 0.78, back, "#cfd4d6", { m: "paint" })),
+    bar(tray, cap * 0.35, L - cap * 0.35, white, { m: "paint" }),
+    at(cap, B * 0.1, sill, lit, B * 0.9, sill + 0.8, "#f4f6f6", { m: "lens", glow: "power", on: "#fff6dc" }),
+    ...[0.27, 0.5, 0.73].flatMap((b) => Array.from({ length: n }, (_, i) => at(cap + step * (i + 0.5) - led, B * b - led, sill + 0.8, cap + step * (i + 0.5) + led, B * b + led, sill + 2, "#e9dfa8", { m: "lens", glow: "power", on: "#ffffff" }))),
+    at(lit, B * 0.1, sill, L - cap, B * 0.9, sill + 0.8, "#555d63"),
+    at(lit + (L - cap - lit) * 0.12, B * 0.2, sill + 0.8, lit + (L - cap - lit) * 0.34, B * 0.8, sill + 4, TONE.dark),
+    bar(front(0.97), cap, L - cap, "#e4edf0", { m: "clear" }),
+    // Its switch, through the cover.
+    round(...spot(lit + (L - cap - lit) * 0.66), B * 0.17, sill, d + 1.2, white, { e: 0.8, m: "gloss" }),
+    ...([[cap, cap * 0.35, 0], [L - cap, L - cap * 0.35, L]] as const).flatMap(([a0, a1, a2]) => [
+      bar(front(1), Math.min(a0, a1), Math.max(a0, a1), white, { m: "paint" }),
+      bar([...front(0.78), [B * 0.82, back + 1], [B * 0.18, back + 1]], Math.min(a1, a2), Math.max(a1, a2), white, { m: "paint" }),
+      round(...spot((a0 + a1) / 2), Math.min(B * 0.2, cap * 0.28), d * 0.8, d + 0.6, "#4a5157", { e: 0.6 }),
+    ]),
+  ];
+}
+/** How a part through a door or a side lies (v0.9 E195): a depth inside it, and a distance out from its outside face, as z in its model. */
+export interface Through {
+  in: (k: number) => number;
+  out: (k: number) => number;
+  proud: number;
+}
+/**
+ * A filter fan, or an exhaust filter (v0.9 E195), through a door or a side: outside, its louvred frame on its gasket; inside,
+ * its filter's housing in the cut-out, and a fan its blades behind a wire guard. `cut` its cut-out's size. Not through
+ * anything (`t` null), what's inside alone.
+ */
+export function filterModel(s: Size, fan: boolean, cut: { w: number; h: number }, t: Through | null): Solid[] {
+  const { w, h, d } = s;
+  const [cx, cy] = [w / 2, h / 2];
+  const [a, b] = [Math.min(cut.w, w), Math.min(cut.h, h)];
+  const at = t ?? { in: (k: number) => k, out: (k: number) => -k, proud: 0 };
+  const out: Solid[] = [];
+  if (t) {
+    const p = at.proud;
+    const r = Math.min(w, h) * 0.06;
+    const n = Math.max(4, Math.round((h * 0.76) / 11));
+    const slat = (h * 0.76) / n;
+    out.push(
+      prism(rounded(0.6, 0.6, w - 0.6, h - 0.6, r), [at.out(0), at.out(1.2)], TONE.black, { m: "rubber" }),
+      prism(rounded(0, 0, w, h, r), [at.out(1.2), at.out(p)], "#c3c8ca"),
+      ...Array.from({ length: n }, (_, i) => box(w * 0.1, h * 0.12 + i * slat + slat * 0.3, at.out(p), w * 0.9, h * 0.12 + (i + 1) * slat - slat * 0.12, at.out(p + 0.12), "#4b5157")),
+    );
+  }
+  const deep = fan ? d * 0.34 : d * 0.86;
+  out.push(prism(rounded(cx - a / 2, cy - b / 2, cx + a / 2, cy + b / 2, 3), [at.in(0), at.in(deep)], "#3a4046"));
+  if (!fan) {
+    // Its mat, behind a lattice.
+    const bars = 5;
+    out.push(box(cx - a * 0.42, cy - b * 0.42, at.in(deep), cx + a * 0.42, cy + b * 0.42, at.in(deep + d * 0.06), "#e9ebe6"));
+    for (let i = 0; i <= bars; i++) {
+      const f = -0.42 + (0.84 * i) / bars;
+      out.push(box(cx + a * f - 1, cy - b * 0.43, at.in(deep), cx + a * f + 1, cy + b * 0.43, at.in(d), "#3a4046"), box(cx - a * 0.43, cy + b * f - 1, at.in(deep), cx + a * 0.43, cy + b * f + 1, at.in(d), "#3a4046"));
+    }
+    return out;
+  }
+  const R = Math.min(a, b) * 0.46;
+  const face = d * 0.88;
+  out.push(
+    prism(rounded(cx - R * 1.04, cy - R * 1.04, cx + R * 1.04, cy + R * 1.04, R * 0.14), [at.in(deep), at.in(face)], TONE.dark),
+    round(cx, cy, R * 0.97, at.in(face), at.in(face + 0.1), "#0f1113"),
+    ...Array.from({ length: 7 }, (_, i): Solid => {
+      const t0 = (i / 7) * Math.PI * 2;
+      const pt = (r: number, turn: number): [number, number] => [cx + r * Math.cos(t0 + turn), cy + r * Math.sin(t0 + turn)];
+      return prism([pt(R * 0.3, 0), pt(R * 0.92, 0.18), pt(R * 0.92, 0.62), pt(R * 0.3, 0.55)], [at.in(face + 0.1), at.in(face + 1)], "#5a6167", { m: "gloss" });
+    }),
+    round(cx, cy, R * 0.36, at.in(face), at.in(face + 1.6), "#23272b"),
+  );
+  // Its guard: rings on four spokes.
+  const [g0, g1] = [at.in(d - Math.min(1.6, d * 0.03)), at.in(d)];
+  for (const f of [0.3, 0.52, 0.74, 0.96]) out.push(ring(cx, cy, R * f - 0.9, R * f + 0.9, g0, g1, TONE.zinc, { m: "metal" }));
+  for (let i = 0; i < 4; i++) {
+    const q = ((i * 90 + 45) * Math.PI) / 180;
+    const [c, sn] = [Math.cos(q), Math.sin(q)];
+    const pt = (r: number, o: number): [number, number] => [cx + c * r - sn * o, cy + sn * r + c * o];
+    out.push(prism([pt(R * 0.3, -0.9), pt(R * 1.3, -0.9), pt(R * 1.3, 0.9), pt(R * 0.3, 0.9)], [g0, g1], TONE.zinc, { m: "metal" }));
+  }
+  return out;
 }
 
 /** A contactor: its body, its terminals top and bottom, and its plunger, which pulls in. */
@@ -613,4 +782,4 @@ export function panModel(s: Size, spec: PanSpec, p: PanParts, lines: readonly st
 }
 
 /** How deep a part stands with no depth set, mm, by what it is: a stand-in, never checked against. */
-export const USUAL_DEPTH: Record<string, number> = { breaker: 70, switch: 70, rotary: 75, blockSwitch: 110, relay: 75, timer: 75, contactor: 85, fuse: 70, strip: 45, block: 45, meter: 65, socket: 55, psu: 115, net: 105, module: 60, transformer: 85, drive: 165, battery: 65 };
+export const USUAL_DEPTH: Record<string, number> = { breaker: 70, switch: 70, rotary: 75, blockSwitch: 110, relay: 75, timer: 75, contactor: 85, fuse: 70, strip: 45, block: 45, meter: 65, socket: 55, psu: 115, net: 105, module: 60, transformer: 85, drive: 165, battery: 65, heater: 60, fan: 60, filter: 30, light: 30, doorSwitch: 30 };

@@ -1465,6 +1465,24 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "3P DRAWN: 3 poles drawn, its device has 2: Check says",
     "so; Properties greys Poles at 2, Take the device's (E291).",
   ]);
+  // v0.9 E209: a door switch and the enclosure light it works. The switch is drawn as it stands with the door open,
+  // closed, so the light's on; worked, the door's shut on it.
+  const doorSwitch = add("contact", 130, 26, { label: "DOOR\nSWITCH", params: { contact: "nc", operatedBy: "position" } });
+  const doorLight = addPlant(p, "", "Enclosure light", ["L", "N"], { prefix: "E", points: [{ name: "Power", form: "supply-in", pins: ["L", "N"], roles: { L: "line", N: "neutral" } }] });
+  setPlantDesign(p, doorLight.id, { inPanel: true });
+  const lightView = placePlantView(p, page.id, doorLight.id, [130, 46]);
+  w([d24, "126"], [doorSwitch, "21"]);
+  w([doorSwitch, "22"], [lightView, "L"]);
+  w([lightView, "N"], [d0, "131"]);
+  parts.doorSwitch = doorSwitch;
+  plant.doorLight = doorLight;
+  note(96, 74, [
+    "DOOR SWITCH (v0.9 E209): drawn with the door open,",
+    "so the light's on at rest; work it in Simulate, the",
+    "door's shut, and it goes out. Both on the panel's left",
+    "side (sheet 22), no cut-out; 3D: the switch's plunger",
+    "to the door, the light lit.",
+  ]);
   routePage(avoid, devices);
 
   // ---------------------------------------------------------------- 18. Network, and 19 its diagram
@@ -2134,7 +2152,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // it, IN's fan (sheet 29), its device ticked *Side*, 80 mm deep; behind it, at the plate's right edge, MAINS (Q14-6),
   // given a deep body, 120 mm: they meet inside the enclosure, and Check says so, naming both. Moved up clear, nothing.
   setDevices(p, [`el:${qm.id}`], addProjectDevice(p, { maker: "Maker A", name: "Isolator 2P 63 A, deep body", part: "ISO-63D", kind: "isolator", w: 36, h: 90, d: 120, style: "modular" }).id); // modular (v0.9 E158): one toggle across its poles
-  const fanDev = addProjectDevice(p, { maker: "Maker A", name: "Filter fan 120 mm", part: "FAN-120", kind: "plant", w: 120, h: 120, d: 80, mounting: ["side"] });
+  const fanDev = addProjectDevice(p, { maker: "Maker A", name: "Filter fan 120 mm", part: "FAN-120", kind: "plant", w: 120, h: 120, d: 80, mounting: ["side"], model3d: "fan" }); // drawn as one in 3D (v0.9 E195)
   setDevices(p, [`plant:${plant.fanIn!.id}`], fanDev.id);
   const rightSide = surface("side-right");
   addGaItem(p, rightSide.id, { kind: "device", x: 60, y: 230, w: 120, h: 120, refs: [], module: plant.fanIn!.id });
@@ -2534,6 +2552,14 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       "on the rail (E88).",
     ].join("\n"),
   });
+  // v0.9 E209: sheet 17's door switch and the light it works, on the panel's left side with no cut-out: the switch at its
+  // front edge, its plunger to the door.
+  const lightDev = addProjectDevice(p, { maker: "Maker A", name: "Enclosure light 24 V AC", part: "EL-24", kind: "plant", w: 40, h: 300, d: 35, takes: { v: 24, kind: "ac" }, model3d: "light" }); // no draw set, so the supplies' loads are as they were
+  setDevices(p, [`plant:${plant.doorLight!.id}`], lightDev.id);
+  const doorSw = addProjectDevice(p, { maker: "Maker A", name: "Door switch, plunger", part: "DS-1", kind: "panelSwitch", w: 55, h: 30, d: 30 });
+  setDevices(p, [`el:${parts.doorSwitch!.id}`], doorSw.id);
+  addGaItem(p, leftSide.id, { kind: "device", x: 195, y: 300, w: 55, h: 30, refs: [parts.doorSwitch!.id] });
+  addGaItem(p, leftSide.id, { kind: "device", x: 120, y: 380, w: 40, h: 300, refs: [], module: plant.doorLight!.id });
   // v0.9 E156: START on the door, its legend above it; its lamp isn't a part of its own.
   addGaItem(p, surface("door-front").id, { kind: "device", x: 489, y: 114, w: 22, h: 22, refs: [parts.start!.id] });
   // v0.9 E203: the power supply (T14-6), 130 mm deep, screwed to the plate behind the cam switch on the door (S31-11, 80 mm

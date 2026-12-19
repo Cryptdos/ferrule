@@ -225,6 +225,7 @@ export function kindSection(dev: { kind?: string; handle?: "rotary" | "lever"; s
   if (kind === "isolator" && !noShaft(dev)) rows.push("Handle", "Handle's size", "Handle colours", ...(dev.handle === "lever" ? ["Length (mm)"] : []));
   if (kind === "earthBar" || !kind) rows.push("Thread");
   if (kind === "socket") rows.push("Gangs", "RCD");
+  if (kind === "plant") rows.push("3D model");
   if (goesThrough(dev)) rows.push("Stands proud");
   return rows;
 }

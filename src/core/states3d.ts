@@ -16,6 +16,7 @@ import type { Block3d } from "./panel3d";
 import { pointRef } from "./points";
 import { inputValue, type Circuit, type SimState } from "./sim";
 import { isPortKey } from "./terminals";
+import { contactOperator } from "./symbols";
 import { lampIn } from "./xref";
 
 export interface PartState {
@@ -92,6 +93,9 @@ export function stateReader(project: Project, circuit: Circuit, blocks: readonly
         const fused = (b.els ?? []).map((id, i) => [id, i] as const).filter(([id]) => els.get(id)?.params.function === "fuse" && circuit.inputs.some((x) => x.el === id));
         return fused.length ? (s, on) => fused.forEach(([id, i]) => void (inputValue(circuit, s, id) === 0 && on.add(`blown${i + 1}`))) : null;
       }
+      case "contact":
+        // A door's switch (v0.9 E209): worked, its door's shut on it.
+        return contactOperator(el) === "position" ? (s, on) => void (inputValue(circuit, s, el.id) !== 0 && on.add("plunger")) : null;
       case "socket":
         return (s, on) => void (at(s) && on.add("power"));
       default:

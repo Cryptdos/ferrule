@@ -1,6 +1,6 @@
-# v0.9's sixth build: what testing 0.9.90 found (41 entries, one build)
+# v0.9's sixth build: what testing 0.9.90 found (42 entries, one build)
 
-*Written 18 Dec 2026, from `main` at 0.9.90 (v0.9's fifth build). The list is `docs/enhancements-v0.9.md` (`enhancements.md` in `C:\Temp\eCAD\v0.9.0 Notes\`), entries **E163 to E207** but E181 to E184 and E207, which are struck through: logged and ruled 18 Dec 2026 in chat, from testing 0.9.90; checked against the code the same day, which added E204 to E206 and the corrections in §4a. **E208** was added that evening, during the build, and is in step 8. Where the list and this plan disagree, the list wins and this plan is corrected.*
+*Written 18 Dec 2026, from `main` at 0.9.90 (v0.9's fifth build). The list is `docs/enhancements-v0.9.md` (`enhancements.md` in `C:\Temp\eCAD\v0.9.0 Notes\`), entries **E163 to E207** but E181 to E184 and E207, which are struck through: logged and ruled 18 Dec 2026 in chat, from testing 0.9.90; checked against the code the same day, which added E204 to E206 and the corrections in §4a. **E208** and **E209** were added that evening, during the build, and are in steps 8 and 16. Where the list and this plan disagree, the list wins and this plan is corrected.*
 
 The user tests the final build only: **one build, one release**, its steps run straight through.
 
@@ -62,7 +62,7 @@ The user tests the final build only: **one build, one release**, its steps run s
 | 13 | E192, E197 | None |
 | 14 | E193 | None |
 | 15 | E194 | None |
-| 16 | E195 | None |
+| 16 | E195, E209 | KS-01's case for E209: sheets 17 and 22 |
 | 17 | E196 | KS-01's case: a layout sheet |
 | 18 | E198, E199, E200, E201 | None |
 | 19 | E202 | None |
@@ -86,7 +86,7 @@ The user tests the final build only: **one build, one release**, its steps run s
 - **Step 13, E192, E197.** A cut-out with nothing in it is a hole in 3D on any surface: square ones edged, a round one in an outer side, the top or the bottom a gland, in an internal wall a grommet, in a door or a backplate plain. The 3D export's sheet list and button wrap as one.
 - **Step 14, E193 (`lampModel()`, `behind()`).** The 22 mm pilot lamp as described; nuts, collars and contact blocks behind buttons, selectors and the emergency stop, as many as the part has contacts.
 - **Step 15, E194 (`socketModel()`).** The plate, inserts, rocker switches and screws as described; *Gangs* and *RCD* on a socket's device; with neither, by its shape as now. Format. A socket on one of KS-01's surfaces, if none is there.
-- **Step 16, E195.** A heater, a filter fan, an exhaust filter, an enclosure light, and a thermostat's dial red or blue. Plant's marks don't say which of these a part is (§5). Format.
+- **Step 16, E195, E209.** *(E209, the door switch, was added during the build.)* A heater, a filter fan, an exhaust filter, an enclosure light, and a thermostat's dial red or blue. Plant's marks don't say which of these a part is (§5). Format.
 - **Step 17, E196.** A metal shelf: a device, screwed to the backplate, marked out and fitted in the pack, with a part set to stand on it. Format. KS-01's case.
 - **Step 18, Design and Draft: E198 to E201.** Cyan for *UIO* and *UI*, on heads and pills, from a token in each theme; *Generate* folded once a module has terminals; a lamp keeps its own device until its button has an illuminated one (make it fail first); *Not illuminated* on a button's *Device* line and in the lamp's list.
 - **Step 19, E202 (`Hotbar.svelte`, `Canvas.svelte`, `dockBeside()`).** The hotbar centred on the sheet's tile; the sheet fitted again as its tile changes, only where the whole of it was in view; a window's tile button taking from the widest tile, a window's first. Look at it at 1920, 3440 and 5120 wide.
@@ -158,7 +158,13 @@ The user tests the final build only: **one build, one release**, its steps run s
 - **Step 15, PR 547 (E194).** *RCD* has three answers, *Not set*, *Built in* and *None*: not set, it's drawn with one, as it was before a device could say.
 - **Step 15, PR 547 (E194).** KS-01's service socket is on the internal wall's left face, which sheet 24 has a view of, so that sheet moves; §3 said none would.
 - **Step 15, PR 547, found, not built.** A part laid out on one of the panel's outer sides and on no rail is always taken as going through it, so Check asks a surface-mounted socket there for a cut-out. The top, the bottom and an internal wall let a part stand on them.
+- **Step 16, PR <n> (E195).** *3D model* is on a plant's device alone. A part laid out with no schematic part (*Device (no schematic part)*) has no device to say what it is, so it stays a box: KS-01's heater on the left side and its standing supply.
+- **Step 16, PR <n> (E195), found, not built.** DB-01's panel thermostat is drawn normally open, which closes as it warms, so its dial is blue, for cooling, though it feeds a heater. The model reads the drawing as ruled; the drawing is the example's. Drawn normally closed, it would be red, and DB-01's sheet 13 would move.
+- **Step 16, PR <n> (E209, added during the build).** You asked which of the switches worked by a quantity had models, and ruled the door's. It's drawn with its door open, as a position switch at rest is: a normally closed one has its light on at rest in Simulate, and worked, the door's shut on it.
+- **Step 16, PR <n> (E209), a better idea, not built.** The 3D view's doors and the door switch are apart: opening the doors in 3D doesn't work the switch, as that view is watched and not worked (E154).
+- **Step 16, PR <n> (E209).** A heater or a thermostat screwed to an outer side with no rail is still asked for a cut-out, as step 15's socket is: only the two named stand there.
+- **Step 16, PR <n> (E195).** The enclosure light's shape is your picture's in general: a rounded body on a bracket, rows of LEDs under a clear cover, its switch at one end.
 
 ## 7. What follows
 
-v0.9's fix builds, from what testing this one finds: entries E208 on. Logged and left for later: other pre-built assemblies (E153's ruling), a 3D picture kept up to date on a sheet (E159). Looked at and left: pop-out windows, 3 and 4-wire terminals, and the terminal types named under the list's *Looked at and left as they are*. v0.10: Verify, whose wires run only between the terminals the designer has put in; v0.8's round two and E359.
+v0.9's fix builds, from what testing this one finds: entries E210 on. Logged and left for later: other pre-built assemblies (E153's ruling), a 3D picture kept up to date on a sheet (E159). Looked at and left: pop-out windows, 3 and 4-wire terminals, and the terminal types named under the list's *Looked at and left as they are*. v0.10: Verify, whose wires run only between the terminals the designer has put in; v0.8's round two and E359.

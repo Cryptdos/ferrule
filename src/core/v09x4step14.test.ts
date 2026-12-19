@@ -91,7 +91,7 @@ describe("E88: rail and trunking on the sides", () => {
     expect(pages.some((x) => x.title.startsWith("On rail") && x.rows.some((r) => r.what.includes("Heater")))).toBe(true);
     const marks = pages.flatMap((x) => x.marks ?? []);
     // Its fixings' positions, no pilots (v0.9 E167): a self-drilling screw through a side comes out of the enclosure.
-    expect(marks.filter((m) => m.kind === "stud").length).toBe(4);
+    expect(marks.filter((m) => m.kind === "stud" && !m.done).length).toBe(4);
     expect(marks.some((m) => m.kind === "pilot")).toBe(false);
     // Nothing goes through it, so no cut-out is asked for, in the pack or by Check.
     expect(marks.filter((m) => ["unset", "hole", "rect"].includes(m.kind))).toEqual([]);

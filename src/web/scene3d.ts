@@ -223,7 +223,7 @@ const TEXT_PX = 8;
 export interface LivePart {
   glow: { key: string; mat: T3.MeshStandardMaterial; off: T3.Color; on: T3.Color }[];
   when: { key: string; on: T3.Object3D }[];
-  moves: { key: string; on: T3.Group; y: number; turn: number; dz: number; dy: number; to: { dz?: number; dy?: number } }[];
+  moves: { key: string; on: T3.Group; x: number; y: number; turn: number; dz: number; dy: number; to: { dx?: number; dz?: number; dy?: number } }[];
 }
 
 export class PanelScene {
@@ -434,7 +434,7 @@ export class PanelScene {
         inner.position.set(-s.at[0], -s.at[1], 0);
         pivot.add(inner);
         to.add(pivot);
-        live.moves.push({ key: s.key, on: pivot, y: s.at[1], turn: s.turn ?? 0, dz: s.dz ?? 0, dy: s.dy ?? 0, to: s.to ?? {} });
+        live.moves.push({ key: s.key, on: pivot, x: s.at[0], y: s.at[1], turn: s.turn ?? 0, dz: s.dz ?? 0, dy: s.dy ?? 0, to: s.to ?? {} });
         this.build(s.parts, inner, live);
       } else if (s.t === "text" || s.t === "paths") {
         const when = s.t === "text" ? s.when : undefined;
@@ -733,6 +733,7 @@ export class PanelScene {
       }
       for (const v of p.live.moves) {
         const up = on(v.key);
+        v.on.position.x = v.x + ((up && v.to.dx) || 0);
         v.on.position.y = v.y + (up && v.to.dy !== undefined ? v.to.dy : v.dy);
         v.on.position.z = up && v.to.dz !== undefined ? v.to.dz : v.dz;
         v.on.rotation.z = ((v.key === "turn" && st?.turn !== undefined ? st.turn : v.turn) * Math.PI) / 180;
