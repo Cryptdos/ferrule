@@ -6,7 +6,7 @@ import { buildPack } from "./buildpack";
 import { checkProject } from "./checks";
 import { hasFront, noShaft, parseProjectDevices, styleOf } from "./devices";
 import { goesThrough, kindSection } from "./drives";
-import { partMounting, placedAs } from "./ga";
+import { placedAs } from "./ga";
 import { newProject } from "./model";
 import { addElement, addProjectDevice, setDevices, updateElement, updateProjectDevice } from "./ops";
 import { PAN_START, panParts, panSeats, panSize, panSlot, parsePan } from "./pan";
@@ -103,7 +103,7 @@ describe("v0.9 E187: a block switch disconnector, a third style", () => {
     const p = ks.project;
     const seat = panSeats(p).find((s) => s.seat.slot)!;
     expect(seat.els[0]!.id).toBe(sw.id);
-    expect([placedAs(p, seat.page, seat.it), partMounting(p, seat.page, seat.it)]).toEqual(["backplate", "backplate"]);
+    expect(placedAs(p, seat.page, seat.it)).toBe("backplate");
     expect(checkProject(p).some((f) => f.message.includes(sw.tag) && /rail|screwed/.test(f.message))).toBe(false);
     const pack = buildPack(p);
     const step = pack.find((s) => s.title.includes("On PAN1: its incomer"))!;

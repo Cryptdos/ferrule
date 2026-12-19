@@ -1839,13 +1839,17 @@ export function placedAs(project: Project, page: Page, it: GaItem): Mounting {
 }
 
 /**
- * A placed part's mounting (v0.9 E3), as Check and the build pack read it: with one way ticked on its device, that
- * one; with more (or none), where it's placed (`placedAs`).
+ * Whether a part's screwed down to the surface it's on (v0.9 E222): by where it is, never by its device's ticks, which
+ * only Check compares. Not through it, not on a rail nor a pan assembly, not standing on another part, nor a door's.
  */
-export function partMounting(project: Project, page: Page, it: GaItem): Mounting {
-  const ticks = gaItemDevice(project, it)?.mounting ?? [];
-  return ticks.length === 1 ? ticks[0]! : placedAs(project, page, it);
+export function screwedHere(project: Project, page: Page, it: GaItem): boolean {
+  if (it.kind !== "device" || it.stands || !page.ga || doorDevicePart(project, it) || seatOf(project, page, it)) return false;
+  if (page.ga.view !== "door-back" && throughPage(project, page, it)) return false;
+  return !overRail(page, it) || placedAs(project, page, it) === "backplate";
 }
+/** A surface as something's said to be on it (v0.9 E222): *the top*, *an internal wall*. */
+export const surfaceIn = (view: GaView | undefined): string =>
+  view === "door-front" ? "a door" : view === "door-back" ? "the door's inside" : view === "wall" ? "an internal wall" : view === "side-left" ? "the left side" : view === "side-right" ? "the right side" : view === "top" || view === "bottom" ? `the ${view}` : "the backplate";
 
 /** A view (v0.9 E1): a frame showing a whole surface. */
 export const isView = (it: Pick<GaItem, "kind" | "surface">): boolean => it.kind === "frame" && !!it.surface;

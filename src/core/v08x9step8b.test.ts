@@ -14,14 +14,14 @@ const props = readFileSync(new URL("../web/components/GaProps.svelte", import.me
 describe("E230: the earth points a job needs are said", () => {
   test("in a bar's Properties and as Check's info line, always once one's drawn; short, the warning", () => {
     const { project: p, ga, sheets } = buildKs01(null);
-    expect(earthPointsLine(p)).toBe("10 earth connections on the drawing; the layout's bars have 29 ways");
+    expect(earthPointsLine(p)).toBe("11 earth connections on the drawing; the layout's bars have 29 ways");
     expect(props).toContain("{@const need = earthPointsLine(editor.project)}");
     const said = () => checkProject(p).filter((f) => /earth connection/.test(f.message)).map((f) => `${f.level}: ${f.message}`);
-    expect(said()).toEqual([`info: ${sheetName(sheets.doorPlate)}: 10 earth connections on the drawing; the layout's bars have 29 ways`]);
+    expect(said()).toEqual([`info: ${sheetName(sheets.doorPlate)}: 11 earth connections on the drawing; the layout's bars have 29 ways`]);
     // Its pan assembly's own earth bars off (v0.9 E153), and one of its two.
     for (const pg of p.pages) if (pg.gaItems) pg.gaItems = pg.gaItems.filter((it) => it.kind !== "assembly");
     deleteGaItems(p, sheets.doorPlate.id, [ga.earthBar2!.id]);
-    expect(said()).toEqual([`warning: ${sheetName(sheets.doorPlate)}: 10 earth connections on the drawing; the layout's bars have 3 ways: 7 short`]);
+    expect(said()).toEqual([`warning: ${sheetName(sheets.doorPlate)}: 11 earth connections on the drawing; the layout's bars have 3 ways: 8 short`]);
   });
   test("none drawn: nothing said", () => {
     expect(earthPointsLine(newProject("x"))).toBeNull();

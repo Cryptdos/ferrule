@@ -28,7 +28,7 @@ import {
   LAYOUT_RULES,
   overRail,
   paneName,
-  partMounting,
+  screwedHere,
   plateRect,
   plateTag,
   railUnder,
@@ -616,16 +616,12 @@ export function piecesOf(project: Project): Piece[] {
 }
 
 /**
- * Whether a thing's screwed down where it's laid out: an earth bar, a pan assembly, a part mounted *Backplate*; inside
- * the door (v0.9 E164), a part on no rail, as nothing laid out there goes through it.
+ * Whether a thing's screwed down where it's laid out: an earth bar, a pan assembly, and a part by where it is on any
+ * surface (v0.9 E222, `screwedHere`).
  */
 function screwedOn(project: Project, page: Page, it: GaItem): boolean {
   if (it.kind === "earthbar" || it.kind === "assembly") return true;
-  // On a generic part (v0.9 E226) it only stands.
-  if (it.stands) return false;
-  // On a pan assembly (v0.9 E153, E187) it's fitted to the pan, in its own step: nothing of it goes in the plate.
-  if (it.kind !== "device" || doorDevicePart(project, it) || seatOf(project, page, it)) return false;
-  return page.ga?.view === "door-back" ? !overRail(page, it) : partMounting(project, page, it) === "backplate";
+  return screwedHere(project, page, it);
 }
 
 /** Where a rail's, trunking's or a pan assembly's fixings go (v0.9 E10, E153), on its surface; none for anything else. */

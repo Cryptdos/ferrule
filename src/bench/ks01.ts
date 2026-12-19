@@ -2653,6 +2653,29 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       "and never offered in Place parts. Simulate: open its RCBO, or",
       "click the socket, its isolator: it's dead. It allows for 32 A a line.",
     ]);
+    // v0.9 E222: a door switch and the light it works on the panel's top, each with a device ticked *Side* alone and no
+    // cut-out: screwed down there, so marked out and fitted, and nothing said of how they're mounted.
+    const topSwitch = add("contact", 104, 27, { label: "TOP\nSWITCH", params: { contact: "nc", operatedBy: "position" } });
+    const topLight = addPlant(p, "", "Enclosure light", ["L", "N"], { prefix: "E", points: [{ name: "Power", form: "supply-in", pins: ["L", "N"], roles: { L: "line", N: "neutral" } }] });
+    setPlantDesign(p, topLight.id, { inPanel: true });
+    const topView = placePlantView(p, page.id, topLight.id, [104, 34]);
+    onto(rails[0]!, topSwitch, "21");
+    w([topSwitch, "22"], [topView, "L"]);
+    onto(rails[3]!, topView, "N");
+    topLight.device = addProjectDevice(p, { maker: "Maker A", name: "Enclosure light 230 V", part: "EL-230", kind: "plant", w: 300, h: 40, d: 35, takes: { v: 230, kind: "ac" }, model3d: "light", mounting: ["side"] }).id;
+    topSwitch.device = addProjectDevice(p, { maker: "Maker A", name: "Door switch, side mounted", part: "DS-2", kind: "panelSwitch", w: 30, h: 55, d: 30, mounting: ["side"] }).id;
+    const topFace = p.pages.find((x) => x.surface && x.ga?.view === "top")!;
+    addGaItem(p, topFace.id, { kind: "device", x: 300, y: 60, w: 300, h: 40, refs: [], module: topLight.id });
+    addGaItem(p, topFace.id, { kind: "device", x: 660, y: 20, w: 30, h: 55, refs: [topSwitch.id] });
+    Object.assign(parts, { topSwitch });
+    updateGaItem(p, plateDetails.id, placeView(p, plateDetails.id, topFace.id, [20, 117]).id, { zoom: 0.1 });
+    plant.topLight = topLight;
+    note(84, 56, [
+      "TOP SWITCH and its light (v0.9 E222): on the panel's top,",
+      "with no cut-out. The build pack marks them out by their",
+      "corners and screws them down there, and Check says nothing.",
+      "The top is on sheet 24.",
+    ]);
     renumber(p);
     refreshConductors(p);
     routePage(avoid, socketSheet);

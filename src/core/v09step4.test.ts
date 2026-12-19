@@ -145,7 +145,7 @@ describe("v0.9 E4: a panel's sides, and its depth", () => {
     const { p, side, fan } = ks();
     expect(placedAs(p, side, fan)).toBe("side");
     updateProjectDevice(p, p.devices!.find((d) => d.part === "FAN-120")!.id, { mounting: ["backplate"] });
-    expect(checkProject(p).some((f) => f.message === "Right side: M29-33 is on a side, and its device isn't ticked Side")).toBe(true);
+    expect(checkProject(p).some((f) => f.message === "Right side: M29-33 goes through the right side, and its device isn't ticked Side")).toBe(true);
   });
 
   test("the build pack: the side by itself", () => {

@@ -10,7 +10,7 @@ import { drivenText, earthBarDiffers, partDiffers } from "./drives";
 import { levelKinds, levelName, stripFindings, stripNames, stripPieces, terminalSuits } from "./strips";
 import { jumperFault, jumperMisfit, jumperName, jumperTags, terminalConductors } from "./jumpers";
 import { panName, panOf, panSeats, panWays, pansOf } from "./pan";
-import { gaWords, layoutRules, nearTrunking, inClearance, leverFouls, handleFouls, nearDoorEdge, onDoorFrame, DOOR_FRAME, depthClashes, throughPage, placedAs, SUITS, bareTerminalSize, deviceById, gaItemDevice, railUnder, uprightRailUnder, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, hasDoorHandle, paneName, panesUnder, isWallView, gaSize, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
+import { gaWords, layoutRules, nearTrunking, inClearance, leverFouls, handleFouls, nearDoorEdge, onDoorFrame, DOOR_FRAME, depthClashes, throughPage, placedAs, overRail, surfaceIn, SUITS, bareTerminalSize, deviceById, gaItemDevice, railUnder, uprightRailUnder, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, hasDoorHandle, paneName, panesUnder, isWallView, gaSize, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
 import { PLATE_HOLE_MM, fitPlateText, plateFitNote, plateFixing, plateHoles, plateLineSizes, plateRoom, plateTextBox, symbolBox } from "./plates";
 import { textWidth } from "./textwidth";
 import { resolveFields } from "./fields";
@@ -833,16 +833,22 @@ export function mountingChecks(project: Project): Finding[] {
       if (it.kind !== "device" || it.stands || !page.ga || page.ga.view === "detail") continue;
       const ticks = gaItemDevice(project, it)?.mounting;
       if (!ticks?.length) continue;
-      const as = placedAs(project, page, it);
-      if (ticks.includes(as)) continue;
+      // Where it is, by itself; on a rail inside the door it's on a rail, not the door.
+      const view = page.ga.view;
+      const on = surfaceIn(view);
+      const as = view === "door-back" && overRail(page, it) ? "din" : placedAs(project, page, it);
+      // On a side, the top, the bottom or an internal wall, *Side* is what a part screwed down there is ticked for (v0.9 E222).
+      const wall = isWallView(view);
+      if (ticks.includes(as) || (wall && as === "backplate" && ticks.includes("side"))) continue;
       const who = gaItemName(project, it) || "a device";
       const at = `${sheetName(page)}: ${who}`;
+      const wants = MOUNTING_NAMES[as === "backplate" && wall ? "side" : as];
       const msg =
-        as === "backplate" && ticks.includes("din")
+        (as === "backplate" && ticks.includes("din")) || (as === "side" && ticks.length === 1 && ticks[0] === "din")
           ? `${at} is DIN rail mounted and on no rail`
           : as === "din" && ticks.includes("backplate")
-            ? `${at} is screwed to the backplate and sits over a rail`
-            : `${at} is ${as === "din" ? "on a DIN rail" : as === "backplate" ? "screwed to the backplate" : as === "door" ? "on a door" : "on a side"}, and its device isn't ticked ${MOUNTING_NAMES[as]}`;
+            ? `${at} is screwed ${wall ? "down" : "to the backplate"} and sits over a rail`
+            : `${at} ${as === "din" ? `is on a DIN rail${view === "backplate" ? "" : ` on ${on}`}` : as === "backplate" ? (wall ? `is screwed down on ${on}` : "is screwed to the backplate") : as === "side" ? `goes through ${on}` : `is on ${on}`}, and its device isn't ticked ${wants}`;
       out.push({ level: "warning", message: msg, pageId: page.id, ids: [it.id] });
     }
   return out;
