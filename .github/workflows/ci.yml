@@ -5,15 +5,22 @@ on:
     branches: [main]
   pull_request:
 
+# A newer commit on a PR stops the run on its older one: what that's testing
+# has been replaced (v0.9 E212). A push to main is a group of its own, so it's
+# never stopped, nor is another PR's run or the publish job's.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
+      - uses: ./.github/actions/bun
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
-      - run: bun test
+      - run: bun run test
       - run: bun run build
 
   exe:
@@ -22,7 +29,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
+      - uses: ./.github/actions/bun
       - run: bun install --frozen-lockfile
       - run: bun run build:exe
       - name: Smoke test
@@ -38,7 +45,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
+      - uses: ./.github/actions/bun
       - run: bun install --frozen-lockfile
       - run: bun scripts/build-exe.ts --target linux
       - name: Smoke test

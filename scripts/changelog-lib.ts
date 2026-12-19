@@ -40,11 +40,15 @@ export function listOf(claudeMd: string): string {
   return m[1]!;
 }
 
-/** The PR numbers squash-merged commits name in their subjects: `… (#408)`. */
+/**
+ * The PR numbers merged commits name in their subjects: a squash's `… (#408)`,
+ * or a merge commit's `Merge pull request #552 from …` (v0.9 E212: a PR of
+ * several entries keeps each one's commit).
+ */
 export function prsInLog(subjects: string): number[] {
   const out = new Set<number>();
   for (const line of subjects.split("\n")) {
-    const m = /\(#(\d+)\)\s*$/.exec(line.trim());
+    const m = /\(#(\d+)\)\s*$/.exec(line.trim()) ?? /^Merge pull request #(\d+)\b/.exec(line.trim());
     if (m) out.add(Number(m[1]));
   }
   return [...out].sort((a, b) => a - b);

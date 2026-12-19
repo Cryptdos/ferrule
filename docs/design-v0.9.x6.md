@@ -1,0 +1,182 @@
+# v0.9's seventh build: the fresh-eyes review's faults, and parts sorted from plant (45 entries, six PRs, one build)
+
+*Written 19 Dec 2026, from `main` at 0.9.110 (v0.9's sixth build). The list is `docs/enhancements-v0.9.md` (`enhancements.md` in `C:\Temp\eCAD\v0.9.0 Notes\`), entries **E210 to E258** but E218, E237, E240 and E255, which are struck through: logged and ruled 19 Dec 2026 in chat. E210 to E212 are from the morning after the sixth build, E213 to E215 from the user's `qa_notes`, E216 to E231 from the fresh-eyes review, in which a small plant panel was drawn from scratch through the app, E232 and E233 from ruling on E227, E234 to E242 from the user's QA of 0.9.110's build pack, E243 to E250 from his look at the panel drawn in the review, E251 to E254 from checking the build pack against what's published, and E255 to E258 from his remarks on those. Where the list and this plan disagree, the list wins and this plan is corrected.*
+
+**Started 19 Dec 2026, on the user's word.** Nothing was logged from E259 when it began.
+
+## 1. What to read
+
+1. `CLAUDE.md` and `docs/rules.md`.
+2. The list, E210 to E258, in full, with the section's note, and the entries they name. **Ruled** is the user's word. **As drafted** is a proposal he has seen: build it as written. Pointers are as read at 0.9.110. The entries were swept for consistency three times on 19 Dec 2026, most by running 0.9.110's own code and the rest by reading it: lines marked **From the sweep** are what that changed, and are built as the rest are.
+3. `docs/functional-specification.md`: the statements each entry leads to.
+
+Nine sketches, eight of the build pack's pages and one of before and after, brought into `docs/mockups/` at step 0 from the folder's `mockups\`: `e235-build-inventory.png`, `e238-on-a-rail-page.png`, `e238-e241-whole-rail-page.png`, `e242-mark-out-page.png` (E236's and E239's too), `e242-rail-and-trunking-page.png`, `e242-large-panel-pages.png`, those two on a 1000 × 1800 panel, `e244-e248-before-and-after.png`, `e254-put-together-page.png` and `e256-finish-page.png`. Four more in the folder aren't brought in: `e236-e239-mark-out-page.png`, `e237-rail-and-trunking-page.png` and `e237-e240-large-panel-trunking.png`, superseded by E242's, and `e255-gland-plates.png`, whose entry is struck through. They show what goes where, not the look; where an entry and its sketch disagree, the entry wins. Each entry's *To look at once built* says what to look at.
+
+## 2. Ground rules
+
+### How the PRs go (ruled 19 Dec 2026; in place of *one step, one PR*)
+
+- **Six PRs, by theme** (§3), in order, the build pack one of its own.
+- **Each entry is a commit of its own in its PR,** named for it (*v0.9 E216: a motor is plant*), with its tests, its specification and its KS-01 case in the same commit. Each PR is merged with a **merge commit**, not squashed, so the entries stay apart on `main` and one can be taken out on its own.
+- **The whole test run is done here once before each PR goes up,** with `bun run typecheck`. While an entry is being built, only its own tests and those near it.
+- The version moves on by one a PR. The documents are synced to the v0.9 folder after each PR.
+- No waiting is needed for the sake of usage.
+
+### Rules
+
+- **The version** goes on from `0.9.110`: PR 1 is `0.9.111`, so the build is `v0.9.116`.
+- **Two rules are added,** in the commits that build them: **R51,** *anything outside the panel that draws power or is used by it is plant*, sockets and transformers staying parts as they never have controls on them (E216); and **R52,** *what's purely physical, such as a grommet, a tray or a bracket, is Panel's generic part, with its size and its cut-out; it's never a part or a device of its own* (E226).
+- **R6 gives way in one place,** by E225: a part's device is picked in its Properties in Draft as well as in Design's *Parts*. It's one value, held once. Add it to R6 as an exception.
+- **R9 gives way in one place,** by E219: a new 13 A socket starts with *Built in: RCD*, as most in a panel have one. Add it to R9's exceptions.
+- **R48's words are put right,** by E232: a wire on a part's terminal that goes is left with a free end, as v0.8 E366 made it, not taken with it.
+- **R41** stands, with *Ctrl+C* a new row of `keys.ts` beside *Ctrl+V* (E230), and dragging a wire's end another (E233).
+- **Entries turned round,** each by the one that says so: v0.5 A70 in part (E225), v0.8 E61 for modules and E94 in part (E227), v0.8 E76 for modules and plant (E232), v0.8 E106 (E216), v0.8 E111 in part (E217, E219), v0.9 E120 in part (E215), v0.9 E196 (E226), v0.5 A60 in part (E231), v0.9 E22 for rail and trunking (E242) and for what's on a rail (E241), v0.9 E10, E166, E167 and E168 in part, for rail's and trunking's pilots and studs (E242), v0.9 E10's order of steps (E251) and where the pack ends (E254, E256), v0.9 E153 in part, for a pan assembly's fixings (E242), v0.8 E89 and E137 in part (E246), v0.9 E85 in part, for the order pieces are numbered in (E242), v0.9 E19 and E106 in part (E235), v0.9 E172 in part (E239), and v0.9 E194 in part (E219).
+- **R39:** Check gains only E220's and E230's for main contacts on no coil, and E232's two: its line for terminals gone, in place of CK-78, and one of information where plant's terminals aren't its device's. And E243's, for an RCD or an RCBO whose load's neutral doesn't come through it, and E249's, for a digital point with one wire of its two. Its line for plant not drawn covers a half that isn't (E221). It's the same list that Design's *No device* chip counts (E213). It loses what E213, E214, E217, E219 and E222 take away.
+- **R40, the new names:** *Opening…* and *Making…*; *Motor* (a plant's mark); *Type* with *13 A* and *Commando*, *Phases*, *Rating*, *Gangs*, *Built in* and *Allow for (A)* on a socket; *Generic part* and its *Depth*; *Device* with *New…* in Draft's Properties; *Take them off* on a view with terminals gone; *Legend*, *Abbreviations*, *Got*, *Done*, *Centre line*, *From and to*, *Butts up to*, *Device labels*, *Second label*, *Put together*, *Bonding*, *Bonded to*, *N/A*, *Finish and sign off*, *Built otherwise than this pack says*, *Built by*, *Checked by*, *Finishing checks* with its four parts, *Tick when done* and *From the rail's left end* in the build pack, where *What the marks mean*, *Key*, *Short forms* and *Checklist* go. *Metal shelf* goes.
+- **The file format moves three times,** in PR 2 (E216, E217, E219, E226), PR 4 (E242, *Pilot (mm)* gone from *Rules of thumb*; E253, *Second label*; E256, the finishing list) and PR 5 (E232, a view holding its terminals that have gone). The examples and KS-01 are rebuilt; nothing older is converted (R43).
+- **R45, hard:** the user sent pictures of sockets in chat. None is in the folder, and no maker's name, number, mark or distinctive look goes into the repo.
+- **No library is added.**
+
+## 2a. Where the entries meet
+
+- **What's a part and what's plant:** E216 takes the Motor part out, and E229's search then has to say where *motor* is. E217 and E219 are one part, built together: E219 settles that it has no device, E217 gives it *Commando*.
+- **What has a device:** E213 (an earth bar may), E214 (a strip doesn't, its terminals do), E219 (a socket never), E226 (what's physical never). E225's *Device* box is shown on what still takes one, so it comes after them.
+- **An RCBO:** E220 says which of its poles is on the pan, and E243 that its neutral comes through it. Built one after the other, on the same cases.
+- **The bill's words:** E213, E219, E224 and E226 each change a line with *(no device picked)*. One function words them all.
+- **Gland plates** aren't modelled (E255, struck through): what's drilled in them is the site's. E254 has one line, always there, to bond them. It says what's bonded to what and never how: no size, crimp or stud anywhere in the pack.
+- **What's screwed down where:** one rule, written for E222 and read by E219 (a socket), E226 (a generic part) and v0.9 E209 (a door switch, a light): by where a part is, not what its device is ticked for, and through only where it has a cut-out. E226 is built in PR 2 and looked at on a side only once E222 is in.
+- **Kinds of device that go:** *Motor* (E216), *Socket outlet* (E219) and *Metal shelf* (E226) go from *Suits*, *Generic sizes* and the shared library's list together, and nothing is lost from the library.
+- **The pack's order:** E242 is the frame and its order, and E251 puts it first. E254's and E256's pages end it. E252's lines are E256's list, with the label line worded by E253, so both come before it; and all of them are ticked as E236's boxes are. One go at the steps, not four.
+- **The pack's pages:** E224 names what's on the list E235 makes one of. E242 comes first: it sets the order pieces are numbered in, which E235's cut list ticks off, and takes most of the rows E236 gives a box to. E238's figures use the room the fitting steps have at their left. E236's boxes take a column from every list.
+- **To draw:** E221 (a plant's section not drawn) and E227 (a module's channels not drawn) are one count. Both place what isn't drawn yet, and refuse when nothing's left.
+- **No blank views:** E227 takes away every way to one but a module made smaller, and E232 is what that shows instead. Built one after the other.
+- **An input's return:** E249 looks for it and E250 keeps the sheet readable when it's drawn the usual way, on a 0 V rail under the controller.
+- **Loose wires:** E233 is how a wire left by E232, or by a breaker losing a pole (v0.8 E366), is put back to use.
+- **Copies:** there are three ways of copying today, and none does as another does. E230 makes them one, with pasting the fourth: a copy keeps what it is, and never what it was joined to outside the copy. A template alone keeps a contact on a coil outside it, and lists it. E221 (a Power view), E227 (a module's view) and E225 (a copy keeps its device) are what it must hold to.
+
+## 3. The order of work
+
+| PR | Version | Entries, in order | Moves on a print |
+|---|---|---|---|
+| 1. The build set up, Bun and the checks | 0.9.111 | Step 0, E211, E212 | None |
+| 2. What's a part, what's plant, what has a device | 0.9.112 | E216, E257, E219, E217, E213, E214, E226, E224 | KS-01's motors and its shelf; every sheet with a socket on it, schematic or layout (CP-01, CP-02, BMS-01, KS-01); bills of materials and symbol legends on sheets |
+| 3. The panel | 0.9.113 | E222, E258, E220, E243, E231, E245, E247 | KS-01's new cases (E220, E222); its views at their surface's own scale, if that scale was one worked out (E231); every layout sheet's tags, a fraction lower, and its strips' names (E245), and its backplate's corners (E258). A 3D picture on a sheet moves only when it's taken again (E247) |
+| 4. The build pack | 0.9.114 | E242, E251, E238, E241, E235, E253, E254, E256, E252, E236, E239, E234 | KS-01's cut list, its pieces numbered in fitting order (E242) |
+| 5. Plant, controllers and their wires | 0.9.115 | E221, E246, E250, E249, E227, E233, E232 | KS-01, sheet 5 (E232); plant with terminals top and bottom whose name hasn't been dragged, of CP-02's two, DB-01's one and KS-01's one (E246); wires crossing a channel's name with a rail under its module (E250); CP-02's UPS fault, its second wire drawn (E249) |
+| 6. Quicker drafting, and the app | 0.9.116 | E223, E230, E228, E229, E225, E248, E244, E215, E210 | Any rating a wire runs through (E244) |
+| — | **Build v0.9.116** | | |
+
+## 4. The work
+
+### PR 1. The build set up, Bun and the checks
+
+- **Step 0.** This plan in as `docs/design-v0.9.x6.md`; the list level with the folder's; `package.json` to `0.9.111`; `CLAUDE.md` naming this build and its plan, with `kickoff-v0.9.x6.md` among what never comes in and §2's *How the PRs go* in place of *One step, one PR*. Read the rules against the entries, and correct §2 if another is turned round.
+- **E211.** Bun's version in one place, read by CI, the publish job and anyone building. `bun run bun:check`. Run it, and put what it says in the report.
+- **E212.** The download tried again; an older run on the same PR stopped; a test stopped at 30 s; `main`'s run looked at after each merge. **The change log finds a PR only by a squash's *(#n)*** (`prsInLog()` in `scripts/changelog-lib.ts`): it's to read a merge commit's *Merge pull request #n* as well, with a test, or this build's release says nothing was built.
+
+### PR 2. What's a part, what's plant, what has a device
+
+- **E216.** *Motor* among plant's marks; the Motor part, its group in *Parts* and its device kind gone; R51. Make the drive fail first: a plant's power output of three Lines and no Neutral feeds nothing today. KS-01's five motors become plant and its motor device a plant's, each case keeping its finding.
+- **E257.** After E216, which makes the motor plant and gives a drive's output its three phases: the band then follows from what feeds it. Seen failing on the review's drive, its U, V and W in an extra-low voltage cable.
+- **E219, then E217 (one part, two commits).** The socket with no device: *Gangs*, *Built in*, *Allow for (A)*, its size from its gangs. Then *Type*, *Phases*, *Rating* and the isolator. The service sockets in CP-01, CP-02, BMS-01 and KS-01 at their new size, their layouts moved so nothing clashes. KS-01 gains a five-pin socket below the boundary.
+- **E213, E214.** An earth bar never counted as left to do. A strip's page with its terminals' devices in place of its *Device* box, and Check's line of information.
+- **E226.** The *Metal shelf* tool, device and model gone; *Generic part* with a *Depth*; *Stands on* listing generic parts; R52. KS-01's shelf becomes one, with what stands on it still not marked out as screwed down.
+- **E224.** A breaker listed by its function, poles and rating, with one function naming everything that has no device: lamps, buttons, selectors, isolators, fuses and terminals as well as breakers.
+
+### PR 3. The panel
+
+- **E222.** Make it fail first with parts that **have a device**: the sixth build's tests used parts with none, which is how it was missed. A light and a door switch on the top, each device ticked *Side* only and with no cut-out: marked out, fitted, and no warning. Then the table the sweep made, as a test: nine kinds of mounting on each surface, each marked once. KS-01 gains the case. Look at its whole pack as a PDF.
+- **E258.** The plate's outline comes from one place for the sheet, the pack and 3D. Nothing measured from its edges moves: a test that the pack's figures are the same before and after.
+- **E220.** Each pole's line compared with the way it's on. KS-01's five breakers are all right today, so its case is a new one. A one-module RCBO with its neutral drawn is tried first, as it must have a way to be right. Then the drop near a way.
+- **E243.** Make it fail first with the review's circuit: a one-pole RCBO, its socket's neutral straight off the rail, and Check silent. Then with the neutral through it, and through the wrong one of two. CP-01's and KS-01's two-pole ones mustn't be said.
+- **E231.** The scale worked out again only where it equals what was worked out for the old size. CP-01, DB-01, CP-02 and BMS-01 are at their fitted scales now and mustn't move. KS-01's surfaces are at 1:7.5 where 1:8 is the fit: find out whether its script sets that before changing anything. Backplates split from one keep one scale.
+- **E245, E247.** The tags on a layout, measured on their capitals at each scale; the controller's model, from its ports, its terminals and its channels. Look at CP-01's host (two Ethernet, two USB) and CP-02's (two Ethernet, one USB).
+
+### PR 4. The build pack
+
+- **E242** first of the pack's. The order is a function of its own, tested before any page is drawn: a long upright each side with cross runs between; the review's, uprights between a top run and a cross run; two lengths end to end; four in a ring; runs that stop 15 mm short (CP-01's). `cutPieces()` numbers by it, so the cut list, the marking-out page and the step can't differ. Then the marks: no pilot or stud left on any example, and corners for what's screwed down alone, a pan among it.
+- **E251.** The order of the steps: look at each surface's in a row on KS-01, as a builder would meet them.
+- **E238.** A rail drawn with figures along it for its parts, staggered as `dimLevels()` does. A test on every example: each part's place along the rail plus the rail's start is its place on the plate.
+- **E241.** Its page is E238's, so they're built together.
+- **E235.** The checklist's tables gone, its tags into the inventory. A test on every example: nothing on two lines, every part on it in a step, and every step's parts on it.
+- **E253.** After E235, which makes the inventory it's counted in. The labels are one list, read by their tab and the pack. A test on every example: a row for each device on a plate, a side or inside a door, and none twice.
+- **E254, E256, then E252.** The last two pages, then each step's *Tick when done*. *Finishing checks* comes with E256 and is the one list: the last page prints it all, and a step (E252) its part of it. A test changes a line and finds it in both. Print E256's and fill it in by hand: is there room to write?
+- **E236, E239, E234.** The box on every row of every step, the piece's name on *Where you are* and in the title, and the *Legend*. Last, as they touch every page: KS-01's and CP-02's packs, and a full 1000 × 1800 one made in a scratch project, looked at whole, as PDFs, as a builder who has never seen one, with the pages counted against 88, 69 and 62 today.
+
+### PR 5. Plant, controllers and their wires
+
+- **E221, E227.** *To draw* counts what isn't on a sheet, a plant's section or a module's channels, and places it. A module's view lands with every channel not drawn yet, and is refused when there's none.
+- **E246.** The break's side, and the name of plant with terminals both ways. A test of every mix of sides: left never says *controls* and right never says *power*.
+- **E250, E249.** E250 first: seen failing with the review's controller sheet, its 0 V rail made as long as the sheet under the controller, and the controller nudged up one and back. Then E249, with a wire off each kind of point in turn: an input's signal, its common, each side of an output. Only the first is said today. Tried on the examples already: CP-02's UPS-01 fault has one wire and is mended with it, and nothing else should be said.
+- **E233.** Before E232, which needs it. Make it fail first with the mouse, not only in code: a loose end dropped on a terminal looks joined and isn't.
+- **E232.** Make it fail first: CP-02's A16-7 cut from 16 channels to 8 loses 9 wires, and a plant cut from 8 terminals to 2 loses six. The view keeps what has gone and draws it crossed; `syncPlantViews()` keeps its wires. Every way a module or a plant loses a terminal goes through there (*Generate*, its terminals' table, a device given or *Take the device's*): a test for each. KS-01's blank view becomes the case. Then the line of information for plant whose terminals aren't its device's, seen failing too: a plant's device cut from four terminals to two adds no finding. It goes by numbers alone, not by `plantDiffersFromDevice()`, which counts a reworded id.
+
+### PR 6. Quicker drafting, and the app
+
+- **E223.** One box does this, the one for a part's number settings (`Props.svelte`, its `oninput`). Every other number box already waits until it's left.
+- **E230.** First the one way of copying, taken from `stampTemplate()` and read by `Ctrl+D`, a sheet duplicated and a template, with the sweep's seven parts as its test. Then pasting, on the page's own copy and paste events, so whichever was copied last is pasted, and it works over plain http too.
+- **E228.** Two wires or more set together.
+- **E229.** Parts found by what they're used as, and where to look for what isn't a part.
+- **E225.** The *Device* box in Draft, offering what Design's *Device* step offers, *New…* from the part as drawn wherever it's pressed, and *Devices* on Draft's bar. Last of the drawing entries, as it's the largest and leans on PR 2.
+- **E248, E244.** *N* on a new supply, then the numbers and ratings that run into what's next to them: a row of terminals 3 apart at four, five and six characters.
+- **E215, E210.** One zoom and place for every sheet; the *Opening…* notice, looked at with CP-02, which takes about six seconds to make.
+
+## 4a. Checked against 0.9.110 before the build
+
+- Every entry but E218, E237, E240 and E255 is in one PR and no other, and every file, function, rule and statement of the specification named is there. The folder's list, rules and specification are the repo's up to E209.
+- **E231 seen failing:** a new panel, 600 × 800, made 800 × 1000 × 300 keeps its backplate at 1:6.1 (it needs 1:7.6) and its top at 1:2.5 (it needs 1:3.4).
+- **E216 seen failing:** a drive's output run in code feeds none of its motor's supplies.
+- **E222 seen failing:** the review project's pack lists the light and the door switch and has neither in any of its 16 steps.
+- **E230:** `Ctrl+D` copies parts and not the wires between them.
+- **The sweep's:** a coil, its contact, another coil's contact, a lit button, its lamp, a terminal with a fixed tag and a jumper, copied three ways, come out three ways (E230). CP-02's sheet 16 duplicated draws its controller's view and eight plant a second time. On the top, a part ticked *Side*, *Door* or *DIN rail* alone isn't in the pack (E222). KS-01's bill has 13 *Door device (22 mm)* (E224). Six kinds of wiring and parts in the field are told they aren't plant (E216).
+- **E242:** its order tried in code on the review's panel, CP-01, KS-01 and four made up (uprights with cross runs, a frame, two end to end, a ring): each piece comes after what it butts up to, but the one a ring has to start with.
+- **E249** was tried in 0.9.110, a wire off at a time, and its rule on all five examples; **E250** by hand in the app.
+- **E257 seen failing** on the review's project, in its *Cables*. **E251 to E254, E256 and E258** are new pages, lines and shapes: what they name is checked and their pages are sketched, but none of them has been tried.
+- **E243 to E248** were tried on the review's panel: E243 and E248 in 0.9.110 itself, E244, E245 and E246's foot in a scratch copy of the code, thrown away, which is what the sketch shows. E247 was read, and seen in the 3D picture.
+- **E227:** tried on CP-02's A16-7: placed full it's 88 units wide, dialled back to 8 it's 44 and hasn't moved, and the next takes IO9–IO16. `Ctrl+D` with all 16 drawn makes a blank view today.
+
+## 5. Built as drafted, to be judged in testing
+
+1. **E217:** an isolator, an RCD or both built into a commando socket; the four-pin one.
+2. **E219:** 50 mm deep; 13 A allowed for; a new one starting at two gang with an RCD.
+3. **E220:** an error, not a warning; a wired breaker dropped near the pan going to its own line; an RCBO with no device taken as one module a line.
+4. **E225:** the Devices window showing the device of the part picked on the sheet; *New…* starting from the device it has already.
+5. **E226:** *Generic part* as the tool's name; *Stands on* kept.
+6. **E230:** pasted where it stood on its own sheet; no *Cut*; not between projects; main contacts on no coil said by Check, as information; a template keeping a contact on a coil outside it.
+7. **E229:** a part found by a use is placed as that use.
+8. **E227:** as many channels as fit, where what's left is wider than the sheet.
+9. **E214:** a strip's terminals with no device as one line of information.
+10. **E215:** each tile keeping its own zoom.
+11. **E216:** a motor drawn as the usual plant box with the mark on it.
+12. **E233:** a square at each end of a picked wire; a loose end dropped on a wire making a tee.
+13. **E234, E235, E236, E238 and E239:** *Legend*; the checklist gone; a box on each row; parts measured from the rail's one end; the piece's name in the title.
+14. **E242:** the longest piece of those free to go on first; *Butts up to*; all of a surface's rail and trunking on a page; the same line for studs and bolts. One check figure a line, none for its ends.
+15. **E243:** an error, not a warning; an RCBO's one module in 3D.
+16. **E244:** ratings as well as terminal numbers.
+17. **E246:** a break along the foot where its side is taken.
+18. **E247:** its plugs coloured by channel; two rows where one doesn't fit.
+19. **E251:** what's screwed down after the trunking.
+20. **E252:** which step has which lines; the trunking's line only where it's within 60 mm of the edge.
+21. **E253:** that where the second label goes is a choice, and its line leaving the builder to judge what can be seen.
+22. **E254:** lines for the top and the back; the enclosure bonded to the backplate.
+23. **E256:** *Finishing checks* in four parts, and what's in each; *Built to its build pack, and the pack signed* among the inspection checks.
+24. **E249:** a point reading as wired only with both.
+25. **E258:** corners of 15 mm, with nothing to set.
+26. **E210, E213 and E221:** the notice on every way a project opens; an earth bar on the bill by its size alone; *Place…* beside *Controls: not drawn yet*.
+27. **E232:** the X printing; plant whose terminals aren't its device's being information, not a warning.
+
+## 6. Changed during build
+
+*(The builder's notes, an entry at a time.)*
+
+- **Step 0.** The list, the rules and the specification in the folder were the repo's up to E209; the rules read against the entries turn round nothing that §2 doesn't name. `bun run bun:check`, run here on 19 Dec 2026: fixed at 1.5.0, and 1.5.0 is the newest (out 18 Dec 2026).
+- **E211 (PR 1).** The version is `packageManager` in `package.json`. The README and `docs/BUILDING.md` give no number: they say where it's written, and a test holds them to it. `BUILDING.md`'s size of a Windows download is put right with it (about 80 MB zipped, on 1.5.0).
+- **E212 (PR 1).** A refused download is tried twice more, after 30 s and after 90 s.
+
+## 7. What follows
+
+- The user's QA of this build, and whatever it finds.
+- The review's smaller points, in its own file, not logged: each is the user's to raise.
+- A *Contact* operated by pressure, temperature, level or flow is a field switch drawn as a part, so by R51 it would be plant too (E216 asks for it to be looked at, not changed).
+- **Verify asks one thing of the build:** the pack built to, and its last page signed (E256).
+- v0.10: Verify, v0.8's round two and the rest, as the list says.
