@@ -164,9 +164,9 @@ The user tests the final build only: **one build, one release**, its steps run s
 - **Step 16, PR 548 (E209), a better idea, not built.** The 3D view's doors and the door switch are apart: opening the doors in 3D doesn't work the switch, as that view is watched and not worked (E154).
 - **Step 16, PR 548 (E209).** A heater or a thermostat screwed to an outer side with no rail is still asked for a cut-out, as step 15's socket is: only the two named stand there.
 - **Step 16, PR 548 (E195).** The enclosure light's shape is your picture's in general: a rounded body on a bracket, rows of LEDs under a clear cover, its switch at one end.
-- **Step 17, PR <n> (E196).** A shelf's fixings are marked through its own holes, as any screwed part's are, so the pack gives its corners and not where to drill the shelf itself.
-- **Step 17, PR <n> (E196).** A part stays on its shelf until it's dragged more than 40 mm off the tray or past an end; a smaller slip puts it back.
-- **Step 17, PR <n> (E196), a better idea, not built.** Check could say when what stands on a shelf is deeper than its tray or wider than it.
+- **Step 17, PR 549 (E196).** A shelf's fixings are marked through its own holes, as any screwed part's are, so the pack gives its corners and not where to drill the shelf itself.
+- **Step 17, PR 549 (E196).** A part stays on its shelf until it's dragged more than 40 mm off the tray or past an end; a smaller slip puts it back.
+- **Step 17, PR 549 (E196), a better idea, not built.** Check could say when what stands on a shelf is deeper than its tray or wider than it.
 
 ## 7. What follows
 
