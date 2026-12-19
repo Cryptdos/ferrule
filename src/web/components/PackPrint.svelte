@@ -9,7 +9,8 @@
   import { CAP_HEIGHT } from "../../core/textwidth";
   import { cornersIn, platePath } from "../../core/plateshape";
   import type { Project } from "../../core/model";
-  import { buildPack, cellLines, checklistCols, dimLevels, placeNumbers, rowLines, PACK_NO_R, PACK_ROW, PACK_TABLE_HEAD, RAIL_LIST, railColumns, DIM_GAP, DIM_STEP, type PackDim, type PackItem, type PackMark, type PackPage, type PackRow, type PackTable, type PackRun, type StripStep } from "../../core/buildpack";
+  import { buildPack, cellLines, dimLevels, placeNumbers, PACK_NO_R, PACK_ROW, RAIL_LIST, railColumns, DIM_GAP, DIM_STEP, type PackDim, type PackItem, type PackMark, type PackPage, type PackRow, type PackRun, type StripStep } from "../../core/buildpack";
+  import { INV } from "../../core/inventory";
   import ExportHead from "./ExportHead.svelte";
   import { PLATES_BOTTOM, PLATES_PAGE, PLATES_TOP } from "../../core/platesheet";
   import { listColumns, listRoom, markFrame, packLegend, pageKey, placeLetters, runNumbers, wideFrame, wrapWords, railDrawn, RAIL_PAGE, EDGE_STEP, EDGE_T, LETTER_T, PACK_LIST, PACK_MARKS, PACK_WHERE, RUN_NO_R, WIDE, type ListRow, type MarkFrame, type PackGlyph, type PackWhere, type ShortForm } from "../../core/packpages";
@@ -344,30 +345,32 @@
     <!-- The head (v0.8 E385): the step and its stage, the build pack and where it is, the set's details at the right. -->
     <ExportHead {project} title={pg.step ? `Step ${pg.step} · ${headOf(pg)}` : headOf(pg)} sub="Build pack{pg.of ? ` · ${pg.of}` : ''} · page {n + 1 + front} of {pages.length + front}" width={PLATES_PAGE.w} />
 
-    {#if pg.tables}
-      <!-- The inventory and the checklist in one plain format (v0.9 E106; E10, E19 before it): a larger heading, full width,
-           one table under another; a group (a piece, a section) named once at its top, a rule under it. No tick boxes. -->
-      {@const full = PLATES_PAGE.w - 20}
-      {@const tall = (t: PackTable) => t.rows.reduce((a, r) => a + rowLines(t.title, r, full), 0)}
-      {#each pg.tables as t, ti (ti)}
-        {@const y0 = PLATES_TOP + pg.tables.slice(0, ti).reduce((a, q) => a + PACK_TABLE_HEAD + tall(q), 0) * LINE}
-        {@const cols = checklistCols(t.title, full, t.head.length)}
-        <text class="ttitle" x="10" y={y0 + LINE * 0.6}>{t.title}</text>
-        {#each t.head as c, j (j)}<text class="cell b" x={10 + cols[j]!} y={y0 + 2.2 * LINE}>{c}</text>{/each}
-        <line class="rule" x1="10" y1={y0 + 2.55 * LINE} x2={10 + full} y2={y0 + 2.55 * LINE} />
-        {#each t.rows as r, i (i)}
-          {@const at = t.rows.slice(0, i).reduce((a, q) => a + rowLines(t.title, q, full), 0)}
-          {@const total = t.title === "Cut to length" && !r[2]}
-          {#each r as c, j (j)}
-            {#if !(t.group && j === 0 && i > 0 && t.rows[i - 1]![0] === c)}
-              {#each cellLines(c, cols[j + 1]! - cols[j]!) as ln, k (k)}<text class="cell" class:b={total || (t.group && j === 0)} x={10 + cols[j]!} y={y0 + (at + k + 3.4) * LINE}>{ln}</text>{/each}
-            {/if}
-          {/each}
-          {#if i === t.rows.length - 1 || (t.group && t.rows[i + 1]![0] !== r[0])}
-            {@const y = y0 + (at + rowLines(t.title, r, full) + 2.7) * LINE}
-            <line class="rule light" x1="10" y1={y} x2={10 + full} y2={y} />
-          {/if}
-        {/each}
+    {#if pg.inventory}
+      <!-- *Build inventory* (v0.9 E235): how many first, and a box to tick: a piece by its number as it's cut, a fixing or a
+           part as it's got. -->
+      {#each pg.inventory as l, i (i)}
+        {#if l.t === "title"}<text class="ttitle" x={INV.x} y={l.y}>{l.text}</text>
+        {:else if l.t === "head"}
+          {#each l.cells as [x, c] (c)}<text class="cell b" {x} y={l.y}>{c}</text>{/each}
+          <line class="rule" x1={INV.x} y1={l.y + 1.2} x2={INV.r} y2={l.y + 1.2} />
+        {:else if l.t === "cut"}
+          {#if l.section}<text class="cell b" x={INV.x} y={l.y}>{l.section}</text>{/if}
+          <text class="many" x={INV.long.n} y={l.y} text-anchor="end">{l.n} ×</text>
+          <text class="many" x={INV.long.at} y={l.y}>{l.long} mm</text>
+          {#each l.pieces as line, k (k)}{#each line as no, j (no)}
+            <rect class="tick" x={INV.piece.x + j * INV.piece.step} y={l.y + k * 5 - 2.6} width="3" height="3" />
+            <text class="cell" x={INV.piece.x + 4 + j * INV.piece.step} y={l.y + k * 5 - 0.2}>{no}</text>
+          {/each}{/each}
+        {:else if l.t === "total"}<text class="note" x={INV.long.at} y={l.y}>{l.text}</text>
+        {:else if l.t === "rule"}<line class="rule light" x1={INV.x} y1={l.y} x2={INV.r} y2={l.y} />
+        {:else}
+          <rect class="tick" x={INV.x} y={l.y - 2.4} width="3" height="3" />
+          <text class="cell b" x={INV.got.n} y={l.y} text-anchor="end">{l.n}</text>
+          <text class="cell b" x={INV.got.by} y={l.y}>×</text>
+          {#each l.what as w, n (n)}<text class="cell" x={INV.got.what} y={l.y + n * LINE}>{w}</text>{/each}
+          {#each l.b as w, n (n)}<text class="cell" class:quiet={l.quiet} x={INV.got.b} y={l.y + n * LINE}>{w}</text>{/each}
+          {#each l.c as w, n (n)}<text class="cell" x={INV.got.c} y={l.y + n * LINE}>{w}</text>{/each}
+        {/if}
       {/each}
     {:else if pg.legend}
       <!-- What the marks and the short forms mean (v0.9 E173), at the pack's front. -->
@@ -903,6 +906,10 @@
   }
   .devtag {
     fill: #000;
+  }
+  .many {
+    font-size: 3.6px;
+    font-weight: bold;
   }
   .say {
     font-size: 2.7px;

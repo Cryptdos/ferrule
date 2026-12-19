@@ -110,10 +110,10 @@ describe("v0.9 E165: as many rivets as holes", () => {
     const holes = piecesOf(p).flatMap((pc) => marksOf(p, pc)).filter((m) => m.plate);
     const counted = fixingsCount(p).filter((f) => f.piece === "Label plates");
     expect(counted.reduce((a, f) => a + f.count, 0)).toBe(holes.length);
-    expect(counted.find((f) => f.what.startsWith("Push rivet"))!.count).toBe(holes.filter((m) => m.d === 3.2).length);
+    expect(counted.find((f) => f.one.startsWith("push rivet"))!.count).toBe(holes.filter((m) => m.d === 3.2).length);
     // KS-01 as it is: 54 rivets, 54 holes (52 marked before); this copy's plate on the backplate is two more.
     const k = buildKs01(null).project;
-    expect(fixingsCount(k).find((f) => f.what.startsWith("Push rivet"))!.count).toBe(54);
+    expect(fixingsCount(k).find((f) => f.one.startsWith("push rivet"))!.count).toBe(54);
     expect(piecesOf(k).flatMap((pc) => marksOf(k, pc)).filter((m) => m.d === 3.2).length).toBe(54);
     expect(plate.gaItems!.includes(onPlate)).toBe(true);
   });
@@ -121,9 +121,9 @@ describe("v0.9 E165: as many rivets as holes", () => {
     const k = sink();
     const door = k.p.pages.find((x) => x.surface && x.ga?.view === "door-front")!;
     const lamp = door.gaItems!.find((it) => it.legendPlate?.fixing === "2")!;
-    const before = fixingsCount(k.p).find((f) => f.what.startsWith("Push rivet"))!.count;
+    const before = fixingsCount(k.p).find((f) => f.one.startsWith("push rivet"))!.count;
     addGaItem(k.p, door.id, { kind: "label", x: lamp.x - 60, y: lamp.y - 60, w: 160, h: 160, fixing: "adhesive" });
     expect(legendPlateOf(k.p, door, lamp)).toBeNull();
-    expect(fixingsCount(k.p).find((f) => f.what.startsWith("Push rivet"))!.count).toBe(before - 2);
+    expect(fixingsCount(k.p).find((f) => f.one.startsWith("push rivet"))!.count).toBe(before - 2);
   });
 });

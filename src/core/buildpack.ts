@@ -40,6 +40,7 @@ import {
 } from "./ga";
 import { SURFACE_TITLES } from "./panel";
 import { legendPlateOf } from "./platemake";
+import { inventory, inventoryPages, type InvLine } from "./inventory";
 import { PUSH_RIVET, plateHoles, takesRivet } from "./plates";
 import type { Element, GaItem, Page, Project } from "./model";
 import { bomWhat, holdsTag, levelKinds, levelName, stripBom, stripRows, terminalSuits } from "./strips";
@@ -207,18 +208,6 @@ export interface PackCentres {
   x2: number;
 }
 
-/**
- * A table of the inventory or the checklist (v0.9 E106): its heading, one under another down the page, its columns the
- * page's full width. `group`: its rows go by their first column (a piece, a section), named once at the top of its
- * group with a rule under it.
- */
-export interface PackTable {
-  title: string;
-  head: string[];
-  rows: string[][];
-  group?: boolean;
-}
-
 /** A part on its rail, as a rail's page draws it (v0.9 E238): where it starts along the rail and how far it stands above the rail's middle, mm. */
 export interface PackRailPart {
   id: string;
@@ -258,8 +247,8 @@ export interface PackPage {
   /** The step's box: what to take for it. */
   rows: PackRow[];
   dims: PackDim[];
-  /** *Build inventory* and *Checklist*: their tables, in one plain format (v0.9 E106). */
-  tables?: PackTable[];
+  /** *Build inventory* (v0.9 E235): its lines, each at its place. */
+  inventory?: InvLine[];
   /** *Mark out* and *Drill*: the marks on the piece, and the running figures from its datum. */
   marks?: PackMark[];
   /** *Mark out* (v0.9 E242): the centre lines and the outlines this page lists, and all the piece has, drawn. */
@@ -452,15 +441,8 @@ export function stripBuildRows(project: Project, it: GaItem): PackRow[] {
 export const PACK_NEAR = 200;
 /** The most things a step adds (v0.8 E386, v0.9 E22): a few alike side by side, never a whole rail. */
 export const PACK_STEP_MAX = 4;
-/** The first pages' lines a column (the cut list, the parts to fit, the checklist). */
-export const PACK_BOX_LINES = 38;
-/** The lines a checklist table's heading, its head row and the gap before the next take (v0.9 E19). */
-export const PACK_TABLE_HEAD = 4;
-/** A table's columns, mm from its left, full width (v0.9 E19, E106). *Parts to fit* has its maker in the inventory, its tags in the checklist. */
-export const checklistCols = (title: string, full: number, cells = 3): number[] =>
-  title === "Cut to length" ? [0, 110, 150, 180, full] : title === "Fixings" ? [0, 110, 250, full] : title === "Holes" ? [0, 110, 170, full] : cells === 4 ? [0, 120, 200, 225, full] : [0, 120, 150, full];
 /**
- * A checklist cell's lines (v0.9 E19: nothing cut short with *…*): its words onto more lines at its column's width, a
+ * A cell's lines (v0.9 E19: nothing cut short with *…*): its words onto more lines at its column's width, a
  * list of tags broken after a comma, at the cell's 2.4 mm.
  */
 export function cellLines(text: string, widthMm: number, t = 2.4): string[] {
@@ -477,13 +459,6 @@ export function cellLines(text: string, widthMm: number, t = 2.4): string[] {
   if (line || !out.length) out.push(line);
   return out;
 }
-/** A checklist row's height in lines (v0.9 E19): its tallest cell's. */
-export const rowLines = (title: string, row: string[], full: number): number => {
-  const cols = checklistCols(title, full, row.length);
-  return Math.max(1, ...row.map((c, j) => cellLines(c, cols[j + 1]! - cols[j]!).length));
-};
-/** The checklist's full width, mm: the page's less its margins. */
-export const CHECKLIST_W = 277;
 
 /**
  * Things in fitting order cut into steps (v0.8 E386; v0.9 E22, E112): like operations (`key`) that don't depend on each
@@ -895,23 +870,26 @@ export function splitOf(piece: Pick<Piece, "w" | "h">, room = PACK_MARK_ROOM, mi
 export const PACK_MARK_ROOM = { w: 97, h: 156 };
 export const PACK_MARK_MIN_K = 1 / 12;
 
-/** How many fixings the rails and trunking take (v0.9 E10), by piece, and what they are (v0.9 E166, E167): their size and head the builder's. */
-export function fixingsCount(project: Project): { piece: string; what: string; count: number }[] {
-  const out: { piece: string; what: string; count: number }[] = [];
+/**
+ * How many fixings the rails and trunking take (v0.9 E10), by piece, and what they are (v0.9 E166, E167): their size and
+ * head the builder's. `one`, one of them by name; `why`, what they hold.
+ */
+export function fixingsCount(project: Project): { piece: string; one: string; why: string; count: number }[] {
+  const out: { piece: string; one: string; why: string; count: number }[] = [];
   // The plates' fixings (v0.9 E25), counted off the holes marked for them (E165): a push rivet a Ø3.1–3.2 hole, the
   // usual; any other hole a fixing to suit it.
   const rivets = new Map<string, number>();
   for (const pc of piecesOf(project)) {
     const all = marksOf(project, pc);
     for (const m of all.filter((x) => x.plate)) {
-      const what = takesRivet(m.d!) ? capitalise(PUSH_RIVET) : `Fixings to suit Ø${r1(m.d!)} holes`;
-      rivets.set(what, (rivets.get(what) ?? 0) + 1);
+      const one = takesRivet(m.d!) ? PUSH_RIVET : `fixing to suit a Ø${r1(m.d!)} hole`;
+      rivets.set(one, (rivets.get(one) ?? 0) + 1);
     }
     // A pan assembly's are its own, to suit (v0.9 E242): how many, and which, its maker's.
     const count = (pc.page.gaItems ?? []).filter((it) => pc.holds(it)).reduce((n, it) => n + screwsOf(project, it), 0);
-    if (count) out.push({ piece: pc.name, what: `${capitalise(fixedWith(pc.page).many)}, rail and trunking`, count });
+    if (count) out.push({ piece: pc.name, one: fixedWith(pc.page).one, why: "rail and trunking", count });
   }
-  for (const [what, count] of rivets) out.push({ piece: "Label plates", what, count });
+  for (const [one, count] of rivets) out.push({ piece: "Label plates", one, why: "", count });
   return out;
 }
 
@@ -976,32 +954,8 @@ export function buildPack(project: Project): PackPage[] {
   const out: PackPage[] = [];
   let step = 0;
   for (const pg of pagesOf(project)) {
-    if (pg.legend) {
+    if (pg.legend || pg.inventory) {
       out.push(pg);
-      continue;
-    }
-    if (pg.tables) {
-      // The inventory's and the checklist's tables (v0.9 E19, E106), one under another, full width, carried on to the
-      // next page where they're long; a table started on a page takes its heading and its head row too.
-      const pages: PackTable[][] = [[]];
-      let used = 0;
-      for (const t of pg.tables) {
-        let rows = t.rows;
-        do {
-          if (used + PACK_TABLE_HEAD + 1 > PACK_BOX_LINES && pages.at(-1)!.length) {
-            pages.push([]);
-            used = 0;
-          }
-          // As many rows as their lines fit (a long list of tags takes more than one), at least one.
-          let room = 0;
-          let lines = 0;
-          while (room < rows.length && (room === 0 || used + PACK_TABLE_HEAD + lines + rowLines(t.title, rows[room]!, CHECKLIST_W) <= PACK_BOX_LINES)) lines += rowLines(t.title, rows[room++]!, CHECKLIST_W);
-          pages.at(-1)!.push({ ...t, rows: rows.slice(0, room) });
-          used += PACK_TABLE_HEAD + lines;
-          rows = rows.slice(room);
-        } while (rows.length);
-      }
-      pages.forEach((tables, i) => out.push({ ...pg, title: i ? `${pg.title} (continued)` : pg.title, tables }));
       continue;
     }
     // A strip's lines carried on keep its step's number (v0.9 E24).
@@ -1046,50 +1000,11 @@ function pagesOf(project: Project): PackPage[] {
   // 0. What the marks and short forms mean (v0.9 E173), at the pack's front.
   out.push({ title: "What the marks mean", of: "", area: null, items: [], rows: [], dims: [], legend: true });
   const pieces = new Map(cutPieces(project).map((p) => [p.id, p.no]));
-  const list = cutList(project);
-  const bom = billOfMaterials(project);
   const steel = piecesOf(project);
   const marks = new Map(steel.map((pc) => [pc, marksOf(project, pc)]));
-  // 1. The inventory: what's cut, by section, its total at its foot; the fixings' count by piece; the parts to fit.
-  const sections = [...new Set(list.rows.map((x) => x.section))];
-  const tables: PackTable[] = [
-    {
-      title: "Cut to length",
-      head: ["Section", "Length, mm", "Qty", "Pieces"],
-      rows: sections.flatMap((s) => [
-        ...list.rows.filter((x) => x.section === s).map((x) => [s, String(x.length), String(x.count), pieceNumbers(x.pieces)]),
-        ...list.totals.filter((x) => x.section === s).map((x) => [s, `${x.length} in all`, "", ""]),
-      ]),
-      group: true,
-    },
-    { title: "Fixings", head: ["Piece", "What", "Qty"], rows: fixingsCount(project).map((f) => [f.piece, f.what, String(f.count)]), group: true },
-    { title: "Parts to fit", head: ["Item", "Maker and part", "Qty", "Unit"], rows: bom.map((b) => [b.item, [b.maker, b.part].filter(Boolean).join(" "), String(Math.round(b.quantity * 100) / 100), b.unit]) },
-  ];
-  out.push({ title: "Build inventory", of: "", area: null, items: [], rows: [], dims: [], tables: tables.filter((x) => x.rows.length) });
-  // 2. The checklist: every hole by size and piece, every cut-out, every part to fit.
-  const holes: string[][] = [];
-  for (const pc of steel) {
-    const ms = marks.get(pc)!;
-    for (const [d, hs] of drillsOf(ms)) holes.push([pc.name, holeText(d), String(hs.length)]);
-    const rects = new Map<string, number>();
-    for (const m of ms.filter((x) => x.kind === "rect")) rects.set(`${m.w} × ${m.h} cut-out`, (rects.get(`${m.w} × ${m.h} cut-out`) ?? 0) + 1);
-    for (const [k, n] of rects) holes.push([pc.name, k, String(n)]);
-    const unset = ms.filter((x) => x.kind === "unset").length;
-    if (unset) holes.push([pc.name, "cut-out not set", String(unset)]);
-  }
-  out.push({
-    title: "Checklist",
-    of: "",
-    area: null,
-    items: [],
-    rows: [],
-    dims: [],
-    tables: [
-      { title: "Holes", head: ["Piece", "Size, mm", "Qty"], rows: holes, group: true },
-      { title: "Parts to fit", head: ["Item", "Qty", "Tags"], rows: bom.map((b) => [b.item, `${Math.round(b.quantity * 100) / 100} ${b.unit}`.trim(), b.tags]) },
-    ],
-  });
-  // 3. Mark out, a page a piece (a part of one where it's too big to read on a page), from its datum; then 4. drill, a
+  // 1. The inventory (v0.9 E235): what's cut, the fixings and the parts, each once, with a box to tick.
+  for (const [i, lines] of inventoryPages(inventory(project)).entries()) out.push({ title: i ? "Build inventory (continued)" : "Build inventory", of: "", area: null, items: [], rows: [], dims: [], inventory: lines });
+  // 2. Mark out, a page a piece (a part of one where it's too big to read on a page), from its datum; then 3. drill, a
   // bit size at a time on each piece, its holes heavy with their figures from the datum as marked out (v0.9 E111), so
   // it's plain which are drilled and a wrong mark shows. Both in passes (v0.9 E20, E109): each its figures at least the
   // mark-out spacing apart, what's marked or drilled already greyed without its own.
@@ -1297,18 +1212,6 @@ function pagesOf(project: Project): PackPage[] {
       if (built?.strip) {
         // A strip built up piece by piece (v0.9 E73): its pages as `stripSteps` breaks them.
         built.strip.forEach((st, i) => out.push({ title: i ? `${built.title} (continued)` : built.title, of: name, area, items, rows: [], dims: [], strip: st, ...placeOf(page) }));
-      } else if (built) {
-        // A long strip's lines carry on, on the next page, as the inventory's do (a note is a second line).
-        let at = 0;
-        let first = true;
-        while (first || at < built.rows.length) {
-          let lines = 0;
-          let end = at;
-          while (end < built.rows.length && (end === at || lines + (built.rows[end]!.note ? 2 : 1) <= PACK_BOX_LINES)) lines += built.rows[end++]!.note ? 2 : 1;
-          out.push({ title: first ? built.title : `${built.title} (continued)`, of: name, area, items, rows: built.rows.slice(at, end), dims: [], ...placeOf(page) });
-          at = end;
-          first = false;
-        }
       } else out.push({ title, of: name, area, items, rows: s.map((it) => rowOf(it, nos.get(it.id)!)), dims: [], ...runsFor(s), ...placeOf(page) });
       for (const it of s) fitted.add(it.id);
     }

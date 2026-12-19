@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { buildCp02 } from "../bench/cp02";
 import { buildKs01 } from "../bench/ks01";
 import { buildPack, drillsOf, fixingsCount, linesOf, marksOf, outlinesOf, piecesOf } from "./buildpack";
+import { inventory } from "./inventory";
 import { fixingsAlong, layoutRules } from "./ga";
 import { FORMAT_VERSION } from "./model";
 import { setLayoutRules } from "./ops";
@@ -34,33 +35,21 @@ describe("v0.9 E10 (step 9a): the build pack by routine", () => {
     expect(() => setLayoutRules(p, { fixSpacing: 0 })).toThrow(/more than 0/);
   });
 
-  test("the order, the whole panel through: inventory, checklist, mark out, drill, cut out, rail and trunking, screwed down (v0.9 E251), the door, on the rails", () => {
+  test("the order, the whole panel through: inventory, mark out, drill, cut out, rail and trunking, screwed down (v0.9 E251), the door, on the rails", () => {
     const ops = [...new Set(pack.map((p) => p.title.replace(" (continued)", "").replace(/^Drill .*/, "Drill").replace(/^(?:The|Inside the) .*: (label plates|what's fitted)$/, "The door").replace(/^On (rail|PAN).*/, "On the rails")))];
-    expect(ops).toEqual(["What the marks mean", "Build inventory", "Checklist", "Mark out", "Drill", "Cut out", "Rail and trunking", "Screwed down", "The door", "Wall C1|C2, left face: what's fitted", "On the rails", "On TRAY: what stands on it"]);
+    expect(ops).toEqual(["What the marks mean", "Build inventory", "Mark out", "Drill", "Cut out", "Rail and trunking", "Screwed down", "The door", "Wall C1|C2, left face: what's fitted", "On the rails", "On TRAY: what stands on it"]);
     // Rail and trunking on the backplate first, then inside the door.
     const rt = pack.filter((p) => p.title === "Rail and trunking").map((p) => p.of);
     expect(rt.lastIndexOf("Backplate C2")).toBeLessThan(rt.indexOf("Door: inside"));
   });
 
   test("the build inventory: the cut list, the parts to fit, and how many fixings, a count only", () => {
-    const inv = pack.filter((p) => p.title.startsWith("Build inventory"));
-    // Its tables since v0.9 E106, as the checklist's.
-    const table = (title: string) => inv.flatMap((p) => p.tables!).filter((x) => x.title === title).flatMap((x) => x.rows);
-    expect(table("Cut to length").length).toBeGreaterThan(0);
-    const fix = table("Fixings");
-    expect(fix).toEqual(fixingsCount(ks).map((f) => [f.piece, f.what, String(f.count)]));
-    expect(fix.find((r) => r[0] === "Backplate C2")![1]).toBe("Self-drilling screws, rail and trunking");
-    expect(fix.find((r) => r[0] === "Door: inside")![1]).toBe("Welded studs, rail and trunking");
-  });
-
-  test("the checklist: every hole by size and piece, every cut-out, every part to fit; no tick boxes", () => {
-    const tables = pack.filter((p) => p.tables).flatMap((p) => p.tables!);
-    const holes = tables.filter((t) => t.title === "Holes").flatMap((t) => t.rows);
-    expect(holes).toContainEqual(["Door", "Ø22.3", expect.any(String)]);
-    expect(holes).toContainEqual(["Door", "92 × 92 cut-out", "1"]);
-    // No pilots of the pack's (v0.9 E242).
-    expect(holes.some((r) => r[1] === "Ø2")).toBe(false);
-    expect(tables.filter((t) => t.title === "Parts to fit").flatMap((t) => t.rows).length).toBeGreaterThan(5);
+    const inv = inventory(ks);
+    expect(inv.cut.length).toBeGreaterThan(0);
+    // One line a kind, over every surface that takes it (v0.9 E235).
+    expect(inv.fixings.map((f) => Number(f.n)).reduce((a, n) => a + n, 0)).toBe(fixingsCount(ks).reduce((a, f) => a + f.count, 0));
+    expect(inv.fixings.find((f) => f.what === "self-drilling screw")!.where).toBe("Backplate C1, Backplate C2: rail and trunking");
+    expect(inv.fixings.find((f) => f.what === "welded stud")!.where).toBe("Door: inside, Left side: rail and trunking");
   });
 
   test("mark out a page a piece: the backplate, the door, inside the door, a side with something on it", () => {
@@ -120,9 +109,9 @@ describe("v0.9 E10 (step 9a): the build pack by routine", () => {
     expect(p.filter((x) => x.title === "Mark out" && x.of === "Backplate").flatMap((x) => x.lines!)).toHaveLength(runs);
   });
 
-  test("the print: the inventory's fixings, the checklist's tables, a piece marked out from its datum", () => {
+  test("the print: the inventory, a piece marked out from its datum", () => {
     const pp = src("web/components/PackPrint.svelte");
-    expect(pp).toContain("{#if pg.tables}");
+    expect(pp).toContain("{#if pg.inventory}");
     expect(pp).toContain(">DATUM</text>");
   });
 });

@@ -9,14 +9,14 @@ import { addGaItem, ensurePanel, setPanelSize } from "./ops";
 const p = buildKs01(null).project;
 const pages = buildPack(p);
 const src = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
-const counted = (piece: string) => fixingsCount(p).filter((f) => f.piece === piece).map((f) => `${f.what}: ${f.count}`);
+const counted = (piece: string) => fixingsCount(p).filter((f) => f.piece === piece).map((f) => `${f.one}, ${f.why}: ${f.count}`);
 
 describe("v0.9 E166: a self-drilling screw (no pilot of the pack's since v0.9 E242)", () => {
   test("said with the count in the inventory, with no size, head or drive", () => {
-    expect(counted("Backplate C2")).toEqual(["Self-drilling screws, rail and trunking: 22"]);
+    expect(counted("Backplate C2")).toEqual(["self-drilling screw, rail and trunking: 22"]);
     // C1's pan assembly takes its own, to suit, not counted (v0.9 E242): its rail's and trunking's alone.
-    expect(counted("Backplate C1")).toEqual(["Self-drilling screws, rail and trunking: 19"]);
-    const said = pages.flatMap((q) => [q.foot ?? "", ...q.rows.map((r) => r.fixed ?? ""), ...(q.tables ?? []).flatMap((t) => t.rows.flat())]).filter((s) => /self-drilling/i.test(s));
+    expect(counted("Backplate C1")).toEqual(["self-drilling screw, rail and trunking: 19"]);
+    const said = pages.flatMap((q) => [q.foot ?? "", ...q.rows.map((r) => r.fixed ?? ""), ...(q.inventory ?? []).flatMap((l) => (l.t === "got" ? l.what : []))]).filter((s) => /self-drilling/i.test(s));
     expect(said.length).toBeGreaterThan(2);
     for (const s of said) expect(s).not.toMatch(/Ø|\bM\d|pan head|hex|washer|\d\.\d/);
   });
@@ -45,9 +45,9 @@ describe("v0.9 E167: self-drilling screws in a backplate only", () => {
   test("a welded stud on an outer side, top or bottom and inside the door; a bolt or a welded stud on an internal wall", () => {
     const of = (view: string) => fixedWith(p.pages.find((x) => x.surface && x.ga?.view === view)!).one;
     expect(["backplate", "side-left", "side-right", "top", "bottom", "door-back", "wall"].map(of)).toEqual(["self-drilling screw", "welded stud", "welded stud", "welded stud", "welded stud", "welded stud", "bolt or welded stud"]);
-    expect(counted("Left side")).toEqual(["Welded studs, rail and trunking: 4"]);
-    expect(counted("Door: inside")).toEqual(["Welded studs, rail and trunking: 4"]);
-    expect(counted("Wall C1|C2: left face")).toEqual(["Bolts or welded studs, rail and trunking: 4"]);
+    expect(counted("Left side")).toEqual(["welded stud, rail and trunking: 4"]);
+    expect(counted("Door: inside")).toEqual(["welded stud, rail and trunking: 4"]);
+    expect(counted("Wall C1|C2: left face")).toEqual(["bolt or welded stud, rail and trunking: 4"]);
   });
 });
 
