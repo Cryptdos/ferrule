@@ -90,7 +90,7 @@
     }
   }
 
-  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "pan" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "terminals" | "mounting" | "ownPlate" | "holdsMarker" | "gangs" | "rcd" | "model3d" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "handleW" | "proud" | "handleH" | "handleColours" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "diWets" | "diReads" | "doMaxA" | "outMaxA" | DrivenField>>;
+  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "pan" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "terminals" | "mounting" | "ownPlate" | "holdsMarker" | "model3d" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "handleW" | "proud" | "handleH" | "handleColours" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "diWets" | "diReads" | "doMaxA" | "outMaxA" | DrivenField>>;
   /** One change, where the device lives: the library's device in the library, the project's in the project. */
   function save(patch: Patch) {
     if (lib) {
@@ -134,7 +134,7 @@
   /** What it sets on its part (v0.8 E291): poles and ways have their own rows; the rest by block. */
   const drives = $derived(kindDrives(dev?.kind ?? "").filter((d) => d.field !== "poles" && d.field !== "ways"));
   /** Of those, what's electrical (v0.8 E290); the rest go in a block named for the kind. */
-  const ELECTRICAL = new Set(["aux", "auxNc", "testPin", "safety", "rating"]);
+  const ELECTRICAL = new Set(["aux", "auxNc", "testPin", "safety"]);
   /** What it takes: a value, with AC, DC or Either beside it, nothing picked to start with (v0.6 E30). */
   /**
    * A kind picked before the voltage is typed (v0.8 E351): held here, shown in its box, and saved with the voltage.
@@ -337,8 +337,8 @@
       {/if}
       <section>
         <h4>Size and print</h4>
-        <div class="row" title={dev.kind === "shelf" ? "Its width, how far its upright goes up the plate, and how far its tray comes out from its foot" : "Width × height as seen on the backplate (along the rail × up the panel), and depth, from the datasheet's dimensions"}>
-          <span>{hasFront(dev) ? "Body W × H × D" : dev.kind === "shelf" ? "W × upright × tray" : "W × H × D"}</span>
+        <div class="row" title="Width × height as seen on the backplate (along the rail × up the panel), and depth, from the datasheet's dimensions">
+          <span>{hasFront(dev) ? "Body W × H × D" : "W × H × D"}</span>
           <span class="wh">
             <input class="mm" type="number" min="1" step="0.1" value={dev.w} onchange={(e) => num(e.currentTarget.value) > 0 && save({ w: num(e.currentTarget.value) })} /> ×
             <input class="mm" type="number" min="1" step="0.1" value={dev.h} onchange={(e) => num(e.currentTarget.value) > 0 && save({ h: num(e.currentTarget.value) })} /> ×
@@ -495,23 +495,6 @@
               <select value={dev.model3d ?? ""} onchange={(e) => save({ model3d: (e.currentTarget.value || undefined) as DeviceEntry["model3d"] })}>
                 <option value="">Not set</option>
                 {#each MODELS_3D as [k, name] (k)}<option value={k}>{name}</option>{/each}
-              </select>
-            </label>
-          {/if}
-          {#if dev.kind === "socket"}
-            <!-- Its gangs and its RCD (v0.9 E194): how the 3D view shows it; on the drawings it's as it was. -->
-            <label class="row" title="One socket or two. The 3D view shows which; not set, by its shape">Gangs
-              <select value={String(dev.gangs ?? "")} onchange={(e) => save({ gangs: (Number(e.currentTarget.value) || undefined) as 1 | 2 | undefined })}>
-                <option value="">By its shape</option>
-                <option value="1">Single</option>
-                <option value="2">Double</option>
-              </select>
-            </label>
-            <label class="row" title="Whether it has an RCD built in, with its reset, its flag and its test. The 3D view shows it; not set, it's drawn with one">RCD
-              <select value={dev.rcd === undefined ? "" : dev.rcd ? "yes" : "no"} onchange={(e) => save({ rcd: e.currentTarget.value === "" ? undefined : e.currentTarget.value === "yes" })}>
-                <option value="">Not set</option>
-                <option value="yes">Built in</option>
-                <option value="no">None</option>
               </select>
             </label>
           {/if}

@@ -95,7 +95,7 @@
   /** Parts whose terminals aren't drawn (v0.8 E151): Properties names them instead. */
   /** A push button that can't be lit (v0.9 E156, E201): it has a device, and that isn't Illuminated. */
   const notLit = (b: import("../../core/model").Element) => b.symbol === "pushbutton" && !!b.device && editor.project.devices?.find((d) => d.id === b.device)?.illuminated !== true;
-  const TERMS_NAMED = new Set(["contact", "coil", "lamp", "pushbutton", "selector", "isolator", "fuse", "transformer", "motor", "socket", "plug-socket"]);
+  const TERMS_NAMED = new Set(["contact", "coil", "lamp", "pushbutton", "selector", "isolator", "fuse", "transformer", "socket", "plug-socket"]);
   const one = $derived(sel.length === 1 ? sel[0]! : null);
   const def = $derived(one ? requireSymbol(one.symbol) : null);
 

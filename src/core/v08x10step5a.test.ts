@@ -58,7 +58,7 @@ describe("E252: a layout draws in a set order", () => {
     const rail = plate.gaItems!.find((i) => i.kind === "rail")!;
     plate.gaItems = [...plate.gaItems!.filter((i) => i !== rail), rail];
     const kinds = drawnGaItems(p as Project, plate).map((d) => d.it.kind);
-    const rank = (k: string) => (k === "label" ? 0 : k === "trunking" || k === "rail" || k === "earthbar" || k === "shelf" ? 1 : k === "device" ? 2 : 3);
+    const rank = (k: string) => (k === "label" ? 0 : k === "trunking" || k === "rail" || k === "earthbar" ? 1 : k === "device" ? 2 : 3);
     const ranks = kinds.map(rank);
     expect([...ranks].sort((a, b) => a - b)).toEqual(ranks);
   });

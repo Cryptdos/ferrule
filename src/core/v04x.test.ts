@@ -730,18 +730,6 @@ describe("step 9a: connector block, socket, motors (M9, T17, M8)", () => {
     // A new socket isn't flagged.
     expect(checkProject(p).some((f) => /earth now enters from the top/.test(f.message))).toBe(false);
   });
-
-  test("M8: a single-phase motor has L and N; fan and pump change the picture (its Type, v0.5 A56)", () => {
-    const p = newProject("m");
-    const pg = p.pages[0]!.id;
-    const m3 = addElement(p, pg, "motor", [20, 30]);
-    const m1 = addElement(p, pg, "motor", [40, 30], { params: { phases: "1" } });
-    expect(terminalNames(m3)).toEqual(["U", "V", "W"]);
-    expect(terminalNames(m1)).toEqual(["L", "N"]);
-    const pics = ["motor", "fan", "pump"].map((type) => localGeometry(addElement(p, pg, "motor", [60, 30], { params: { type } }), ""));
-    expect(new Set(pics.map((g) => JSON.stringify(g.prims))).size).toBe(3);
-    expect(new Set(pics.map((g) => JSON.stringify(g.terminals))).size).toBe(1);
-  });
 });
 
 describe("step 9b: RCD, connector, plant marks (M1); door devices with no schematic part (M5)", () => {
@@ -1178,7 +1166,8 @@ describe("step 14: supply load in Simulate (M12)", () => {
     const mains = r.by(/SUPPLY/);
     // Every coil and lamp is on the 24 V DC side.
     expect(psu.worstVa).toBeCloseTo(loads.length * 1.5, 6);
-    expect(mains.worstVa).toBeCloseTo(psu.worstVa / 0.85, 6);
+    // And the service socket beside it, with what it allows for (v0.9 E219): 13 A at 230 V.
+    expect(mains.worstVa).toBeCloseTo(psu.worstVa / 0.85 + 13 * 230, 6);
     expect(psu.liveVa!).toBeLessThan(psu.worstVa);
     // The modules are carried by the controller's power supply module.
     for (const m of Object.values(modules)) deviceOf(p, m.device).va = 3;
@@ -1187,7 +1176,7 @@ describe("step 14: supply load in Simulate (M12)", () => {
     const unit = p.plant.find((x) => (x.points ?? []).some((q) => q.name === "24V out"))!;
     deviceOf(p, unit.device).efficiency = 0.9;
     const r2 = fig(p);
-    expect(r2.by(/SUPPLY/).worstVa).toBeCloseTo(r2.by(/24V out/).worstVa / 0.9, 6);
+    expect(r2.by(/SUPPLY/).worstVa).toBeCloseTo(r2.by(/24V out/).worstVa / 0.9 + 13 * 230, 6);
     // Amps at the supply's own voltage.
     expect(loadText(48, "A", 24)).toBe("2.00 A");
     expect(loadText(12, "VA")).toBe("12 VA");

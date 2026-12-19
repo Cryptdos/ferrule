@@ -4,6 +4,7 @@
  * §3, §12). They change the project in place; callers that want undo take
  * a copy first.
  */
+import { isSocket, socketFollows, socketSame } from "./sockets";
 import { SURFACE_ORDER, SURFACE_TITLES, sheetCount } from "./panel";
 import { MIN_CELL, type Cell, type Line, closeOver, crosses, extendLine, holds, lineBetween, overlaps, resizeCell, splitCell, unionOf } from "./tiling";
 import { PLATE_COLOURS, PLATE_HOLE_MM, PLATE_SYMBOLS } from "./plates";
@@ -15,7 +16,7 @@ import { resolveFields } from "./fields";
 import { textWidth } from "./textwidth";
 import { displayTag } from "./tags";
 import { PAN_START, panById, panFitOf, panName, panOf, panSeat, panSize, pansOf, parsePan, seatOf, type PanSeat } from "./pan";
-import { SHELF_START, canStand, offShelf, seatOnShelves, shelfName, shelfUnder } from "./shelf";
+import { canStand, isGeneric, offStand, seatStanding, standUnder, standsFor } from "./stands";
 import { AREA_UNITS, textUnits, type Rotation, type Vec, clampToArea, rotate, snapVec } from "./geometry";
 import { refreshConductors, supplyOf } from "./conductors";
 import {
@@ -31,6 +32,7 @@ import {
   type Page,
   type ParamValue,
   type PlantItem,
+  singleLine,
   type IoPoint,
   type PinInfo,
   type PortKind,
@@ -428,6 +430,8 @@ export function updateElement(project: Project, pageId: string, id: string, patc
   // As it was, to carry its wires to the terminals now in the same places (v0.8 E366).
   const before: Element | null = patch.params ? { ...el, params: { ...el.params } } : null;
   if (patch.params) el.params = normaliseParams(el.symbol, { ...el.params, ...patch.params });
+  // What a socket outlet allows for goes with its rating till it's typed (v0.9 E219).
+  if (patch.params && before && isSocket(el)) Object.assign(el.params, socketFollows(before, el, patch.params));
   if (patch.params) pickedSupply(project, el);
   // A block or rail given a colour, or a distribution: its wires with none take it, and its *Auto* wires follow (v0.6 E4, v0.8 E92).
   if (isBar(el) && patch.params && ("colour" in patch.params || "dist" in patch.params) && barColour(project, el) !== wasColour) refollow(project, { bars: [el.id] }, wasColour);
@@ -465,10 +469,12 @@ export function updateElement(project: Project, pageId: string, id: string, patc
           const [id, name] = sg[end];
           if (id !== el.id) continue;
           const at = terminalPoint(before, name);
-          const here = at && terminalNames(el).find((t) => {
+          // A socket outlet given other *Phases* (v0.9 E217): its N and its E are the same terminals further along.
+          const same = isSocket(el) ? socketSame(el, name) : undefined;
+          const here = same ?? (at && !isSocket(el) ? terminalNames(el).find((t) => {
             const q = terminalPoint(el, t);
             return !!q && q[0] === at[0] && q[1] === at[1];
-          });
+          }) : undefined);
           if (here) {
             if (here !== name) {
               sg[end] = [el.id, here];
@@ -2110,6 +2116,8 @@ export function syncPlantViews(project: Project): void {
       if (item?.mark) el.params.pmark = item.mark;
       else delete el.params.pmark;
       if (item?.mark === "other" && item.markText) el.params.pmarkt = item.markText;
+      // A motor fed by one line reads 1~ under its M (v0.9 E216), where the Motor part's *Phases* said it.
+      else if (item?.mark === "motor" && singleLine(item)) el.params.pmarkt = "1~";
       else delete el.params.pmarkt;
       // A controller's module is drawn at the top of the sheet, terminals underneath (controller.md §5).
       if (item?.module) {
@@ -3112,7 +3120,7 @@ export function addGaItem(project: Project, pageId: string, item: Omit<GaItem, "
 function addGaItemAs(project: Project, pageId: string, item: Omit<GaItem, "id">): GaItem {
   const page = gaPage(project, pageId);
   if (!sheetTakes(project, page, item.kind)) {
-    const what = { rail: "A DIN rail", trunking: "Trunking", device: "A device", label: "A label plate", dim: "A dimension", detail: "A detail", frame: "A detail frame", earthbar: "An earth bar", assembly: "A pan assembly", shelf: "A shelf" }[item.kind];
+    const what = { rail: "A DIN rail", trunking: "Trunking", device: "A device", label: "A label plate", dim: "A dimension", detail: "A detail", frame: "A detail frame", earthbar: "An earth bar", assembly: "A pan assembly" }[item.kind];
     const owner = doorOwner(project, page);
     throw new OpError(
       owner && owner !== page && page.ga.view === "door-front"
@@ -3124,7 +3132,7 @@ function addGaItemAs(project: Project, pageId: string, item: Omit<GaItem, "id">)
   const r = (v: number) => Math.round(v * 100) / 100;
   const it: GaItem = { ...item, id: newId("g"), x: r(item.x), y: r(item.y), w: Math.max(1, r(item.w)), h: Math.max(1, r(item.h)) };
   // An earth bar's length comes from its points (v0.8 E229).
-  fitEarthBar(it);
+  fitEarthBar(it, deviceById(project, it.device));
   // A controller's module is on one GA only.
   if (it.module && project.pages.some((pg) => (pg.gaItems ?? []).some((o) => o.module === it.module))) throw new OpError("That module's already on the panel");
   // A schematic device (or its door handle) is on one GA only.
@@ -3280,12 +3288,12 @@ export function setHandleFree(project: Project, elId: string, free: boolean): vo
 
 /** Put a dimension on a GA sheet: its points along the axis, its line at `at` across it. */
 /**
- * A door device with no schematic part (v0.4.x M5): an operator screen and
- * the like, with a name, a tag, a size and an optional cut-out. It prints its
- * tag and is on the bill of materials.
+ * The generic part (v0.4.x M5, v0.9 E226): an operator screen, a tray, a
+ * grommet and the like, on no schematic, with a name, a tag, a size, a depth
+ * and an optional cut-out. It prints its tag and is on the bill of materials.
  */
-export function addGaDevice(project: Project, pageId: string, d: { name: string; tag?: string; x: number; y: number; w: number; h: number; cutout?: string }): GaItem {
-  return addGaItem(project, pageId, { kind: "device", x: d.x, y: d.y, w: d.w, h: d.h, text: d.name.trim() || "Device", ...(d.tag?.trim() ? { tag: d.tag.trim() } : {}), ...(d.cutout?.trim() ? { cutout: d.cutout.trim() } : {}) });
+export function addGaDevice(project: Project, pageId: string, d: { name: string; tag?: string; x: number; y: number; w: number; h: number; depth?: number; cutout?: string }): GaItem {
+  return addGaItem(project, pageId, { kind: "device", x: d.x, y: d.y, w: d.w, h: d.h, text: d.name.trim() || "Generic part", ...(d.depth && d.depth > 0 ? { depth: d.depth } : {}), ...(d.tag?.trim() ? { tag: d.tag.trim() } : {}), ...(d.cutout?.trim() ? { cutout: d.cutout.trim() } : {}) });
 }
 
 export function addGaDim(project: Project, pageId: string, dim: GaDim, frame?: string): GaItem {
@@ -3427,20 +3435,26 @@ function updateGaItemAs(project: Project, pageId: string, id: string, patch: Par
     if (patch.mount === "din" || patch.mount === "backplate") it.mount = patch.mount;
     else delete it.mount;
   }
-  // The shelf it stands on (v0.9 E196): put on its tray, wherever it was; none, left where it is.
+  // A generic part's depth (v0.9 E226): how far out it comes; empty, not known and passed over.
+  if ("depth" in patch && isGeneric(it)) {
+    if (patch.depth !== undefined && !(Number.isFinite(patch.depth) && patch.depth >= 0)) throw new OpError("A depth is in mm, more than 0");
+    if (patch.depth) it.depth = r(patch.depth);
+    else delete it.depth;
+  }
+  // The generic part it stands on (v0.9 E196, E226): put on its top edge, wherever it was; none, left where it is.
   if ("stands" in patch) {
     const page = gaPage(project, pageId);
     if (!patch.stands) delete it.stands;
     else {
-      if (!canStand(page, it) || doorDevicePart(project, it) || seatOf(project, page, it)) throw new OpError(`${gaItemName(project, it)} can't stand on a shelf`);
-      if (!page.gaItems.some((o) => o.id === patch.stands && o.kind === "shelf")) throw new OpError("That shelf isn't on this layout");
+      if (!canStand(page, it) || doorDevicePart(project, it) || seatOf(project, page, it)) throw new OpError(`${gaItemName(project, it)} can't stand on another part`);
+      if (!standsFor(page, it).some((o) => o.id === patch.stands)) throw new OpError("Only a generic part on the same backplate can be stood on");
       it.stands = patch.stands;
-      // Upright as it stands: a shelf has no rail to turn it onto.
+      // Upright as it stands: there's no rail to turn it onto.
       if (it.upright) {
         delete it.upright;
         [it.w, it.h] = [it.h, it.w];
       }
-      seatOnShelves(page);
+      seatStanding(page);
     }
   }
   // A view's tick (v0.9 E1): its surface's dimensions and notes shown, or not.
@@ -3459,8 +3473,8 @@ function updateGaItemAs(project: Project, pageId: string, id: string, patch: Par
       if (!(EARTH_BAR_THREADS as readonly string[]).includes(t)) throw new OpError(`An earth bar's thread is ${EARTH_BAR_THREADS.join(", ")}`);
       it.hole = t;
     }
-    // Its length and width from its thread and ways, whatever was patched (v0.8 E254).
-    fitEarthBar(it);
+    // Its length and width from its thread and ways, whatever was patched (v0.8 E254), or its device's (v0.9 E213).
+    fitEarthBar(it, deviceById(project, it.device));
   }
   syncDetailFrames(project);
 }
@@ -3486,22 +3500,6 @@ export function addAssembly(project: Project, pageId: string, at: Vec, deviceId?
   while (tags.has(`PAN${n}`)) n++;
   return addGaItem(project, pageId, { kind: "assembly", x: Math.round(at[0] - dev.w / 2), y: Math.round(at[1] - dev.h / 2), w: dev.w, h: dev.h, device: dev.id, tag: `PAN${n}` });
 }
-
-/**
- * A metal shelf on a backplate (v0.9 E196), centred where it's put: of the device given, else the project's first shelf,
- * else one made to start (250 wide, its upright 60, its tray 150 out). Tagged SH1 on.
- */
-export function addShelf(project: Project, pageId: string, at: Vec, deviceId?: string): GaItem {
-  let dev = deviceId ? deviceById(project, deviceId) : devicesOf(project).find((d) => d.kind === "shelf");
-  if (deviceId && dev?.kind !== "shelf") throw new OpError("That isn't a shelf");
-  dev ??= addProjectDevice(project, { name: "Metal shelf", maker: "", part: "", kind: "shelf", ...SHELF_START, mounting: ["backplate"] });
-  const tags = new Set(project.pages.flatMap((p) => p.gaItems ?? []).filter((it) => it.kind === "shelf").map((it) => it.tag));
-  let n = 1;
-  while (tags.has(`SH${n}`)) n++;
-  return addGaItem(project, pageId, { kind: "shelf", x: Math.round(at[0] - dev.w / 2), y: Math.round(at[1] - dev.h / 2), w: dev.w, h: dev.h, device: dev.id, tag: `SH${n}` });
-}
-/** A shelf on a layout (v0.9 E196), by its id. */
-export const shelfById = (project: Project, id: string): GaItem | undefined => project.pages.flatMap((p) => p.gaItems ?? []).find((it) => it.id === id && it.kind === "shelf");
 
 /** *Show pan ways* (v0.9 E153): each way's part says which beside its tag. */
 export function setShowPanWays(project: Project, on: boolean): void {
@@ -3571,12 +3569,12 @@ function moveGaItemsAs(project: Project, pageId: string, ids0: string[], d: Vec,
     it.x = Math.round((it.x + d[0]) * 100) / 100;
     it.y = Math.round((it.y + d[1]) * 100) / 100;
   }
-  // What stands on a shelf (v0.9 E196), moved by itself clear of it, is off it; near it, back on its tray.
+  // What stands on a part (v0.9 E196, E226), moved by itself clear of it, is off it; near it, back on its top edge.
   for (const it of page.gaItems) {
-    const shelf = it.stands && ids.includes(it.id) && !ids.includes(it.stands) ? shelfUnder(page, it) : undefined;
-    if (shelf && offShelf(shelf, it)) delete it.stands;
+    const under = it.stands && ids.includes(it.id) && !ids.includes(it.stands) ? standUnder(page, it) : undefined;
+    if (under && offStand(under, it)) delete it.stands;
   }
-  seatOnShelves(page);
+  seatStanding(page);
 }
 
 /** Turn items a quarter turn (swap width and height) about their centres. A door device isn't turned (v0.8 E189). */
@@ -3586,7 +3584,7 @@ export function rotateGaItems(project: Project, pageId: string, ids: string[]): 
 function rotateGaItemsAs(project: Project, pageId: string, ids: string[]): void {
   for (const it of gaPage(project, pageId).gaItems) {
     // A detail's box isn't turned (v0.8 E187: only a frame's showing of it turns).
-    if (!ids.includes(it.id) || it.dim || it.kind === "detail" || it.kind === "assembly" || it.kind === "shelf" || it.stands || doorDevicePart(project, it) || seatOf(project, gaPage(project, pageId), it)) continue;
+    if (!ids.includes(it.id) || it.dim || it.kind === "detail" || it.kind === "assembly" || it.stands || doorDevicePart(project, it) || seatOf(project, gaPage(project, pageId), it)) continue;
     // A frame turns its showing of its detail a quarter turn, or back (v0.8 E187); the detail itself doesn't turn.
     if (it.kind === "frame") {
       if (it.turned) delete it.turned;
@@ -4071,8 +4069,6 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
       dev.pan = next;
       if (!own && patch.w === undefined && patch.h === undefined) Object.assign(dev, { w: panSize(next).w, h: panSize(next).h }, dev.d && dev.d !== start.d ? {} : { d: panSize(next).d });
     } else delete dev.pan;
-    // Made a shelf (v0.9 E196) with no depth of its own: one to start.
-    if (dev.kind === "shelf" && !dev.d && patch.w === undefined && patch.h === undefined && patch.d === undefined) Object.assign(dev, SHELF_START);
   }
   // A push button with a lamp in it (v0.9 E156): unticked, what's its lamp's goes.
   if ("illuminated" in patch) {
@@ -4153,19 +4149,6 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
     else delete dev.model3d;
   }
   if (dev.kind !== "plant") delete dev.model3d;
-  // A socket outlet's gangs and its RCD (v0.9 E194): set, or not said.
-  if ("gangs" in patch) {
-    if (patch.gangs === 1 || patch.gangs === 2) dev.gangs = patch.gangs;
-    else delete dev.gangs;
-  }
-  if ("rcd" in patch) {
-    if (typeof patch.rcd === "boolean") dev.rcd = patch.rcd;
-    else delete dev.rcd;
-  }
-  if (dev.kind !== "socket") {
-    delete dev.gangs;
-    delete dev.rcd;
-  }
   // Its outputs (v0.8 E338, E339): a kind, the most each switches or its power output gives; or nothing.
   if ("doType" in patch) {
     if (isOutputType(patch.doType)) dev.doType = patch.doType;
@@ -4196,7 +4179,7 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
     else delete dev.channelCaps;
   }
   // What it sets on its part (v0.8 E291): a value it can be, or nothing (cleared, the part's own stands).
-  for (const k of ["timing", "code", "aux", "auxNc", "mainNc", "positions", "made", "testPin", "safety", "rating", "thread"] as const) {
+  for (const k of ["timing", "code", "aux", "auxNc", "mainNc", "positions", "made", "testPin", "safety", "thread"] as const) {
     if (!(k in patch)) continue;
     const v = drivenFields({ [k]: patch[k] })[k];
     if (v === undefined) delete dev[k];
@@ -4272,7 +4255,15 @@ export function removeProjectDevice(project: Project, id: string): void {
     if (st[k] === id) delete st[k];
   });
   for (const it of project.plant) if (it.device === id) delete it.device;
-  for (const page of project.pages) for (const it of page.gaItems ?? []) if (itemStrip(project, it)) fitGaItem(project, it);
+  for (const page of project.pages)
+    for (const it of page.gaItems ?? []) {
+      if (itemStrip(project, it)) fitGaItem(project, it);
+      // An earth bar's size is worked out again (v0.9 E213).
+      if (it.kind === "earthbar" && it.device === id) {
+        delete it.device;
+        fitEarthBar(it);
+      }
+    }
 }
 
 /** Each device a strip's ends and markers name (v0.8 E316), to clear or rename. */
@@ -4299,6 +4290,11 @@ function resizeDeviceItems(project: Project, id: string, old: { w: number; h: nu
         continue;
       }
       if (gaItemDevice(project, it)?.id !== id) continue;
+      // An earth bar is its device's size whatever it was (v0.9 E213).
+      if (it.kind === "earthbar") {
+        fitEarthBar(it, now);
+        continue;
+      }
       const turned = it.w === old.h && it.h === old.w && old.w !== old.h;
       if ((it.w === old.w && it.h === old.h) || turned) {
         it.w = turned ? now.h : now.w;
@@ -4447,16 +4443,12 @@ export function setDevices(project: Project, keys: string[], deviceId: string | 
       const it = panById(project, id)!;
       if (deviceId) it.device = deviceId;
       else delete it.device;
-    } else if (kind === "shelf") {
-      // A shelf on the layout (v0.9 E196): its size is its device's.
-      const it = shelfById(project, id)!;
-      if (deviceId) it.device = deviceId;
-      else delete it.device;
     } else if (kind === "ebar") {
       // An earth bar on the layout (v0.8 E149).
       const it = earthBarById(project, id)!;
       if (deviceId) it.device = deviceId;
       else delete it.device;
+      fitEarthBar(it, deviceById(project, it.device));
     } else if (kind === "strip") {
       // A device a terminal (v0.8 E316): each of the strip's terminals it suits takes it; none, all are cleared.
       // One of levels of different kinds (v0.9 E103) goes where its levels' kinds follow each other along the strip.
@@ -4513,7 +4505,6 @@ export function deviceKeySuits(project: Project, key: string): string[] | null {
   }
   if (kind === "ebar") return earthBarById(project, id) ? ["earthBar"] : null;
   if (kind === "asm") return panById(project, id) ? ["assembly"] : null;
-  if (kind === "shelf") return shelfById(project, id) ? ["shelf"] : null;
   return null;
 }
 
@@ -4530,7 +4521,6 @@ export function deviceKeyName(project: Project, key: string): string {
   if (kind === "strip") return `strip ${id}`;
   if (kind === "ebar") return "an earth bar";
   if (kind === "asm") return panName(panById(project, id));
-  if (kind === "shelf") return shelfName(shelfById(project, id));
   if (kind === "plant") {
     const it = project.plant.find((x) => x.id === id);
     return it ? plantLabel(it) : "that plant";

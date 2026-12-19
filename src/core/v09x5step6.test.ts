@@ -85,7 +85,7 @@ describe("v0.9 E176: a jumper says each terminal it joins, and needs no device",
     const pick = buildPack(ks).flatMap((q) => q.strip?.pick ?? []).map((x) => x.what);
     expect(pick.some((x) => /^(Jumper|Marker carrier|End).*no device/.test(x))).toBe(false);
     // A terminal with none still says so: it's a device, and Check counts it.
-    expect(pick.some((x) => x === "Terminal, no device picked")).toBe(true);
+    expect(pick.some((x) => x === "Terminal (no device picked)")).toBe(true);
   });
   test("Check doesn't count an end clamp, an end plate or a marker carrier with no device", () => {
     const { p, t, give } = strip(line(3));

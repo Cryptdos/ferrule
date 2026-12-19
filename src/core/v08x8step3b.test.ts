@@ -7,9 +7,9 @@ import { otherSection } from "./modules";
 
 const { project: p, parts, plant } = buildKs01(null);
 const views = p.pages.flatMap((pg) => pg.elements.filter((e) => e.symbol === "plant-view"));
-/** A break line: four points, a slanted leg among them (a bracket or box is square). */
+/** A break line: four points, a slanted leg among them (a bracket or box is square), and open (a pump's mark has a triangle). */
 const isBreak = (x: Prim): x is Extract<Prim, { t: "line" }> =>
-  x.t === "line" && x.pts.length === 4 && x.pts.some((q, i) => i > 0 && q[0] !== x.pts[i - 1]![0] && q[1] !== x.pts[i - 1]![1]);
+  x.t === "line" && x.pts.length === 4 && x.pts[0]!.join() !== x.pts[3]!.join() && x.pts.some((q, i) => i > 0 && q[0] !== x.pts[i - 1]![0] && q[1] !== x.pts[i - 1]![1]);
 
 describe("E157: a break mark stands clear of the terminals", () => {
   test("every broken view on KS-01: its notch stays outside the box as laid out, so off every terminal", () => {

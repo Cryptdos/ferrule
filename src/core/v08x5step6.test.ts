@@ -7,7 +7,7 @@ import { supplyLoads } from "./supplyload";
 import { panelRows, powerRows } from "./simpanel";
 
 await AvoidLib.load();
-const { project: p } = buildKs01(AvoidLib.getInstance());
+const { project: p, plant } = buildKs01(AvoidLib.getInstance());
 const c = compile(p);
 const loads = supplyLoads(p, c);
 const tagOf = (id: string) => c.names.get(id) ?? id;
@@ -32,7 +32,7 @@ describe("v0.8 E113: the panel's tabs", () => {
     const w = rows.filter((r) => r.tab === "watch");
     expect(w.find((r) => r.tag === "P1-23")?.kind).toBe("lamp");
     expect(w.find((r) => r.tag === "K1-30")?.kind).toBe("coil");
-    expect(w.find((r) => r.tag === "M1-37")?.kind).toBe("motor");
+    expect(w.find((r) => r.ref === `plant:${plant.pumpMotor!.id}:Power`)).toMatchObject({ kind: "input", runs: true });
     expect(w.find((r) => r.kind === "unset" && r.tag === "B3-36")?.sub).toMatch(/has no role/);
   });
   test("rows are as drawn: by sheet, then across", () => {
@@ -57,7 +57,7 @@ describe("v0.8 E113: Power, a tree of what feeds what", () => {
     // A load with no draw sits where it's fed all the same.
     expect(parentTag("K4-63")).toBe("F4-71");
     // The pump is fed through its contactor's main contacts.
-    expect(parentTag("M1-37")).toBe("K1-30");
+    expect(tagOf(loads.tree.find((x) => x.id === `plant:${plant.pumpMotor!.id}:Power`)!.parent!)).toBe("K1-30");
   });
   test("rows walk the tree, devices before the loads beside them, each counting what's under it", () => {
     const rows = powerRows(p, c, loads.tree);
@@ -78,7 +78,7 @@ describe("v0.8 E113: Power, a tree of what feeds what", () => {
     expect(lamp.drawn).toBe(true);
     expect(lamp.worstVa).toBeCloseTo(5, 6);
     expect(lamp.amps.worst).toBeCloseTo(5 / 24, 3);
-    expect(loads.loads.find((l) => l.id === byTag("M1-26"))?.drawn).toBe(false);
+    expect(loads.loads.find((l) => l.id === `plant:${plant.tiedMotor!.id}:Power`)?.drawn).toBe(false);
     // A transformer is its supply's figures, not a load's.
     expect(loads.loads.some((l) => l.id === byTag("T1-16"))).toBe(false);
   });

@@ -3,7 +3,7 @@
  *
  * - **Operate**: what's clicked: switches, buttons, selectors, breakers, fuses and terminals to open, plant
  *   outputs, and coils and timers to flag.
- * - **Watch**: what responds: coils, timers, lamps, motors, plant inputs, and points not set up (E98).
+ * - **Watch**: what responds: coils, timers, lamps, plant inputs, and points not set up (E98).
  * - **Power**: each supply with what it feeds under it (`supplyLoads`'s tree), worked out off the drawing's thread.
  * - **Expectations**: as they are.
  *
@@ -12,7 +12,7 @@
  */
 import type { Circuit } from "./sim";
 import type { Element, Project } from "./model";
-import { plantLabel } from "./model";
+import { TURNS, plantLabel } from "./model";
 import { displayTag } from "./tags";
 import { resolveFields } from "./fields";
 import { masterOf, isMaster } from "./xref";
@@ -37,7 +37,9 @@ export interface PanelRow {
   tag: string;
   label: string;
   /** What kind of row: how its control or its state reads. */
-  kind: "toggle" | "press" | "select" | "flag" | "coil" | "timer" | "lamp" | "motor" | "input" | "backup" | "unset" | "expect";
+  kind: "toggle" | "press" | "select" | "flag" | "coil" | "timer" | "lamp" | "input" | "backup" | "unset" | "expect";
+  /** A motor's, fan's or pump's power input (v0.9 E216): it reads *Running* or *Off*, not *Sees on*. */
+  runs?: true;
   /** A line under it: *Coil: click to flag*, *Plant output*, what a point not set up is missing. */
   sub?: string;
 }
@@ -105,7 +107,7 @@ export function panelRows(project: Project, c: Circuit): PanelRow[] {
   for (const [id, e] of els) {
     const k = kinds.get(id);
     const timer = c.timers.has(id);
-    const kind = e.el.symbol === "lamp" ? "lamp" : k === "motor" ? "motor" : isMaster(e.el) && (k === "coil" || k === "timer" || timer) ? (timer ? "timer" : "coil") : undefined;
+    const kind = e.el.symbol === "lamp" ? "lamp" : isMaster(e.el) && (k === "coil" || k === "timer" || timer) ? (timer ? "timer" : "coil") : undefined;
     if (!kind) continue;
     const { tag, label } = tagAndLabel(project, e.el);
     out.push({ key: `watch:${id}`, tab: "watch", ref: id, at: id, sheet: e.page, order: placeOf(e.index, e.el), tag, label, kind });
@@ -122,7 +124,7 @@ export function panelRows(project: Project, c: Circuit): PanelRow[] {
       // A power in/out (v0.8 E174): *Taking*, *Giving* or *Off*, as it changes over by itself.
       if (pt.form === "supply-io" && c.points.has(ref)) out.push({ key: `watch:${ref}`, tab: "watch", ref, ...pointRow(ref), kind: "backup", sub: formLabel(pt.form) });
       if (!isInputForm(pt.form) || !c.points.has(ref)) continue;
-      out.push({ key: `watch:${ref}`, tab: "watch", ref, ...pointRow(ref), kind: "input", sub: formLabel(pt.form) });
+      out.push({ key: `watch:${ref}`, tab: "watch", ref, ...pointRow(ref), kind: "input", ...(pt.form === "supply-in" && item.mark && TURNS.includes(item.mark) ? { runs: true as const } : {}), sub: formLabel(pt.form) });
     }
   }
   // Expectations, each where its point (or its first condition) is.

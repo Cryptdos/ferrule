@@ -218,7 +218,7 @@ export interface StripRow {
 }
 
 const PART_NAMES = { clamp: "End clamp", carrier: "Marker carrier", plate: "End plate" } as const;
-const TERMINAL_NAMES: Record<string, string> = { terminal: "Terminal", fuseTerminal: "Fused terminal", disconnectTerminal: "Disconnect terminal", earthTerminal: "Earth terminal" };
+export const TERMINAL_NAMES: Record<string, string> = { terminal: "Terminal", fuseTerminal: "Fused terminal", disconnectTerminal: "Disconnect terminal", earthTerminal: "Earth terminal" };
 
 /** What a piece is, named with no device: an end, a marker, a plate, or the kind of terminal its first is. */
 export function pieceWhat(p: StripPiece): string {

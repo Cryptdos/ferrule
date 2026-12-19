@@ -18,7 +18,9 @@ import { roleFeeds, systemOf, toNeutral, voltageBand } from "./model";
 import { isBar, roleTerminal, supplyRoles, isProtective } from "./symbols";
 import { isFieldLink, netJoins } from "./conductors";
 import { givesOf, takesList, type Taken } from "./devices";
-import { compile, type Circuit } from "./sim";
+import { linePins } from "./points";
+import { socketTakes } from "./sockets";
+import { compile, pinNode, type Circuit } from "./sim";
 
 /** The short list offered; any other can be typed. */
 export const SUPPLY_CHOICES = ["24 V AC", "24 V DC", "230 V AC", "400 V AC", "12 V DC"];
@@ -68,9 +70,8 @@ export function voltageAcross(s: Pick<Supply, "voltage" | "system">, a: Conducto
   return feeds === 1 ? s.voltage : 0;
 }
 
-/** Parts whose device says what they take (v0.5 A38). */
-/** Loads Check reads for what they take against what feeds them: a motor and a socket outlet with a device too (v0.8 E106, E111). */
-const TAKERS = new Set(["coil", "lamp", "motor", "socket"]);
+/** Parts Check reads for what they take against what feeds them: their device says (v0.5 A38); a socket outlet itself (v0.9 E219). */
+const TAKERS = new Set(["coil", "lamp", "socket"]);
 
 const deviceOf = (project: Project, id: string | undefined) => (id ? project.devices?.find((d) => d.id === id) : undefined);
 
@@ -86,6 +87,7 @@ export function elementGives(project: Project, el: Element): SupplyType | undefi
 
 /** What a placed part takes, if it's a load and its device says. */
 export function elementAccepts(project: Project, el: Element): SupplyType[] {
+  if (el.symbol === "socket") return [socketTakes(el)];
   return TAKERS.has(el.symbol) ? takesList(deviceOf(project, el.device)?.takes) : [];
 }
 
@@ -293,17 +295,34 @@ function onEnds(project: Project, r: Reach): (node: string) => On[] {
  * reaches a low-voltage supply's conductor, every switch closed, loads
  * cutting, or the output of a transformer or plant power output whose device
  * gives a low voltage; otherwise extra-low, a core on no supply (a 0–10 V
- * signal) included.
+ * signal) included. A power output whose device doesn't say what it gives is
+ * in the band of its plant's power input (v0.9 E257): a drive's motor cable
+ * is at the voltage the drive's fed with, and what it feeds in its turn too.
  */
 export function conductorBand(project: Project, c = compile(project)): (conductor: string) => "lv" | "elv" {
   const r = reach(project, c);
   const at = onEnds(project, r);
   const lvSources = r.supplies.filter((s) => s.gives && !s.picked && voltageBand({ voltage: s.gives.v, system: s.gives.ac ? "1ph" : "dc" }) === "lv");
-  return (conductor) => {
-    if (at(conductor).some((o) => voltageBand(o.supply) === "lv")) return "lv";
-    const root = r.uf.find(conductor);
-    return lvSources.some((s) => s.phases.has(root) || s.rets.has(root)) ? "lv" : "elv";
+  const lv = (node: string): boolean => {
+    if (at(node).some((o) => voltageBand(o.supply) === "lv")) return true;
+    const root = r.uf.find(node);
+    return lvSources.some((s) => s.phases.has(root) || s.rets.has(root));
   };
+  let unsaid = r.supplies.filter((s) => !s.gives && !s.picked).flatMap((s) => {
+    const m = /^plant:([^:]+):(.+)$/.exec(s.el);
+    const item = m ? project.plant.find((p) => p.id === m[1]) : undefined;
+    if (!item || item.points?.find((q) => q.name === m![2])?.form !== "supply-out") return [];
+    const fed = (item.points ?? []).filter((q) => q.form === "supply-in").flatMap(linePins).map((t) => pinNode(item.id, t));
+    return fed.length ? [{ s, fed }] : [];
+  });
+  // Round again while one more is found: an output can feed the next plant's power input.
+  for (let more = true; more; ) {
+    const found = unsaid.filter((x) => x.fed.some(lv));
+    more = found.length > 0;
+    lvSources.push(...found.map((x) => x.s));
+    unsaid = unsaid.filter((x) => !found.includes(x));
+  }
+  return (conductor) => (lv(conductor) ? "lv" : "elv");
 }
 
 /**
@@ -364,13 +383,13 @@ export function supplyChecks(project: Project, c = compile(project)): SupplyFind
   out.push(...returnChecks(project, c, r, at));
   // Only once the project says what something gives or takes: a drawing that never uses it isn't told about every coil.
   const uses = r.supplies.some((x) => x.gives) || c.loads.some((l) => (loadAccepts(project, l.el) ?? []).length);
-  if (unstated && uses) out.push({ level: "info", message: `${unstated} load${unstated === 1 ? " doesn't" : "s don't"} say what supply ${unstated === 1 ? "it takes" : "they take"} (a coil, lamp, motor, socket outlet or plant supply in with no device, or a device that doesn't say): Check can't compare ${unstated === 1 ? "it" : "them"} with what feeds ${unstated === 1 ? "it" : "them"}`, ids: [] });
+  if (unstated && uses) out.push({ level: "info", message: `${unstated} load${unstated === 1 ? " doesn't" : "s don't"} say what supply ${unstated === 1 ? "it takes" : "they take"} (a coil, lamp or plant supply in with no device, or a device that doesn't say): Check can't compare ${unstated === 1 ? "it" : "them"} with what feeds ${unstated === 1 ? "it" : "them"}`, ids: [] });
   return out;
 }
 
 /**
- * What a three-line load takes against its supply (v0.8 E165): a three-phase motor's U, V and W, a plant's Power
- * input with three Lines, all on lines of one three-phase supply (anything else is E124's, `lineChecks`). Its device
+ * What a three-line load takes against its supply (v0.8 E165): a plant's Power input with three
+ * Lines, all on lines of one three-phase supply (anything else is E124's, `lineChecks`). Its device
  * taking the voltage between lines is right, neutral or not; taking the voltage line to neutral, right where a Neutral
  * of its own reaches the supply's, and otherwise a warning, *U1-8 takes 230 V AC; with no neutral it's across 400 V*;
  * anything else the *takes* finding as for any load. Its device not saying: counted with the loads that don't.
@@ -399,8 +418,7 @@ function threeLineTakes(project: Project, c: Circuit, l: Circuit["loads"][number
 }
 
 /**
- * A three-line load on three different lines (v0.8 E124): a three-phase motor's U, V and W, a plant's Power input
- * with three Lines, each on a different line of one three-phase supply, read with every switch closed. One
+ * A three-line load on three different lines (v0.8 E124): a plant's Power input with three Lines, each on a different line of one three-phase supply, read with every switch closed. One
  * warning a load, saying what's wrong: *M1: V and W are both on L2*, *M1: W isn't on a line* (on a neutral, on
  * another supply, or on nothing that's fed). A load none of whose terminals is on any supply's conductor is
  * unwired, and left to the findings that say so. Which way round they are isn't checked: a reversing starter swaps

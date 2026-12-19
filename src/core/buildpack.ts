@@ -7,7 +7,7 @@
  * changing none of them; measured in whole millimetres from each piece's own datum.
  */
 import { panName, panOf, panParts, panSeats, seatOf, wayName } from "./pan";
-import { SHELF_START, onShelf, shelfName } from "./shelf";
+import { standingOn } from "./stands";
 import { resolveFields } from "./fields";
 import { billOfMaterials, cutList, cutPieces, pieceNumbers } from "./schedules";
 import {
@@ -43,7 +43,7 @@ import { legendPlateOf } from "./platemake";
 import { PUSH_RIVET, plateHoles, takesRivet } from "./plates";
 import type { Element, GaItem, Page, Project } from "./model";
 import { bomWhat, holdsTag, levelKinds, levelName, stripBom, stripRows, terminalSuits } from "./strips";
-import { connectionText } from "./devices";
+import { connectionText, notPicked } from "./devices";
 import { jumperName, jumperTags, stripJumpers } from "./jumpers";
 import { displayTag } from "./tags";
 import { listColumns, markLetter, pageKey, whereOf, frontEdge, wrapWords, PACK_LIST, type ListRow, type PackWhere } from "./packpages";
@@ -298,7 +298,7 @@ export function stripSteps(project: Project, it: GaItem, strip: string): StripSt
   cuts.push(lines.length);
   // The pick list: each device once, each thing with none by what it is; the jumpers; the markers, by tag.
   const bom = stripBom(pieces);
-  const pick: { n: number; what: string }[] = bom.map((l) => ({ n: l.n, what: l.device ? `${l.device.name}${conn(l.device)}` : l.terminals ? `${l.what}, no device picked` : bomWhat(l) }));
+  const pick: { n: number; what: string }[] = bom.map((l) => ({ n: l.n, what: l.device ? `${l.device.name}${conn(l.device)}` : l.terminals ? notPicked(l.what) : bomWhat(l) }));
   const jb = new Map<string, number>();
   for (const j of jumpers) {
     const d = j.device ? project.devices?.find((x) => x.id === j.device) : undefined;
@@ -620,8 +620,8 @@ export function piecesOf(project: Project): Piece[] {
  * the door (v0.9 E164), a part on no rail, as nothing laid out there goes through it.
  */
 function screwedOn(project: Project, page: Page, it: GaItem): boolean {
-  if (it.kind === "earthbar" || it.kind === "assembly" || it.kind === "shelf") return true;
-  // On a shelf (v0.9 E196) it only stands.
+  if (it.kind === "earthbar" || it.kind === "assembly") return true;
+  // On a generic part (v0.9 E226) it only stands.
   if (it.stands) return false;
   // On a pan assembly (v0.9 E153, E187) it's fitted to the pan, in its own step: nothing of it goes in the plate.
   if (it.kind !== "device" || doorDevicePart(project, it) || seatOf(project, page, it)) return false;
@@ -1142,7 +1142,7 @@ function pagesOf(project: Project): PackPage[] {
   const screwedOf = (page: Page) => (page.gaItems ?? []).filter((it) => screwedOn(project, page, it)).sort(byPlace);
   for (const page of [...platesP, ...insideP, ...wallsP])
     // What's screwed down near each other goes in one step (v0.9 E112), each with its corners from the datum (E111).
-    fit("Screwed down", page, screwedOf(page), fittedSet(page), () => "screwed", (it, no) => ({ no, what: it.kind === "earthbar" ? `Earth bar ${it.hole ?? "M5"}, ${it.points ?? 10} ways` : it.kind === "shelf" ? `${shelfName(it)} · ${gaItemDevice(project, it)?.name || "Metal shelf"}` : nameOf(project, it), size: sizeOf(it), fixed: fixedBy(page, it), ...(it.kind === "shelf" ? { note: `bent to an L, its tray ${r1(gaItemDevice(project, it)?.d || SHELF_START.d)} out from its foot` } : {}) }), undefined, { runs: true });
+    fit("Screwed down", page, screwedOf(page), fittedSet(page), () => "screwed", (it, no) => ({ no, what: it.kind === "earthbar" ? `Earth bar ${it.hole ?? "M5"}, ${it.points ?? 10} ways` : nameOf(project, it), size: sizeOf(it), fixed: fixedBy(page, it) }), undefined, { runs: true });
   for (const page of [...platesP, ...insideP, ...wallsP]) {
     const runs = (page.gaItems ?? []).filter((it) => it.kind === "trunking" || it.kind === "rail").sort((a, b) => (a.kind === b.kind ? byPlace(a, b) : a.kind === "trunking" ? -1 : 1));
     fit(
@@ -1212,9 +1212,9 @@ function pagesOf(project: Project): PackPage[] {
       });
     }
   }
-  // Last of all, what only stands (v0.9 E196): on a shelf, which was screwed down with the rest.
+  // Last of all, what only stands (v0.9 E196, E226): on a generic part, which was screwed down with the rest.
   for (const page of platesP)
-    for (const s of (page.gaItems ?? []).filter((it) => it.kind === "shelf").sort(byPlace))
-      fit(`On ${shelfName(s)}: what stands on it`, page, onShelf(page, s), fittedSet(page), () => "stands", (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it), note: "stands on the shelf, not fixed" }), undefined, { inOrder: true });
+    for (const s of (page.gaItems ?? []).filter((it) => standingOn(page, it).length).sort(byPlace))
+      fit(`On ${nameOf(project, s)}: what stands on it`, page, standingOn(page, s), fittedSet(page), () => "stands", (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it), note: `stands on ${nameOf(project, s)}, not fixed` }), undefined, { inOrder: true });
   return out;
 }

@@ -62,12 +62,10 @@
       }
       case "lamp":
         return s.lamps[r.ref] ? { text: "Lit", tone: "lit" } : { text: "Off", tone: "idle" };
-      case "motor":
-        return s.energised[r.ref] ? { text: "Running", tone: "on" } : { text: "Off", tone: "idle" };
       case "input": {
         const c = sim.inputColour(r.ref, exps, judged);
         const on = sim.isOn(r.ref);
-        return { text: on ? "Sees on" : "Sees off", tone: c === "ok" ? "ok" : c === "bad" ? "bad" : c === "wait" ? "wait" : on ? "on" : "idle" };
+        return { text: r.runs ? (on ? "Running" : "Off") : on ? "Sees on" : "Sees off", tone: c === "ok" ? "ok" : c === "bad" ? "bad" : c === "wait" ? "wait" : on ? "on" : "idle" };
       }
       case "backup":
         // A power in/out (v0.8 E174): giving while it backs its wires up, taking while something else feeds them.

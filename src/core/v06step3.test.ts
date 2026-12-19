@@ -122,7 +122,7 @@ describe("v0.6 step 3: E5, which part flips and which turns", () => {
     expect(canFlip(add("selector", { changeover: true }))).toBe(false);
     expect(canFlip(add("selector"))).toBe(false);
     expect(canFlip(add("supply"))).toBe(true);
-    for (const s of ["pushbutton", "isolator", "fuse", "coil", "lamp", "motor", "transformer", "terminal", "socket", "plug-socket", "earth", "busbar", "rail", "connector-block", "text", "box", "arrow", "image"]) expect(canFlip(add(s))).toBe(false);
+    for (const s of ["pushbutton", "isolator", "fuse", "coil", "lamp", "transformer", "terminal", "socket", "plug-socket", "earth", "busbar", "rail", "connector-block", "text", "box", "arrow", "image"]) expect(canFlip(add(s))).toBe(false);
     const item = addPlant(p, "U1", "", ["1"]);
     expect(canFlip(placePlantView(p, pg, item.id, [40, 76]))).toBe(false);
     const c = addController(p, "X");

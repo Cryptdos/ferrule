@@ -5,6 +5,7 @@ import { buildKs01 } from "../bench/ks01";
 import { checkProject } from "./checks";
 import { newProject } from "./model";
 import { addElement, addPlant, addProjectDevice, addSupply, conductorsOf, connect, placePlantView } from "./ops";
+import { motorPlant } from "./testing";
 import { supplyChecks } from "./supplies";
 
 await AvoidLib.load();
@@ -45,8 +46,8 @@ describe("E165: as ruled, by what it takes and whether its N is wired", () => {
     const pg = p.pages[0]!.id;
     const three = addSupply(p, { name: "Mains", voltage: 400, system: "3ph-n" });
     const rails = conductorsOf(p, three.id).map((d, i) => addElement(p, pg, "rail", [4, 10 + i * 3], { params: { dist: d.id, length: 80 } }));
-    const m = addElement(p, pg, "motor", [40, 40], { params: { phases: "3" } });
-    m.device = addProjectDevice(p, { name: "m", maker: "", part: "", w: 10, h: 10, d: 10, kind: "motor", takes: { v: 230, kind: "ac" } }).id;
+    const { item, view: m } = motorPlant(p, pg, [40, 34]);
+    item.device = addProjectDevice(p, { name: "m", maker: "", part: "", w: 10, h: 10, d: 10, kind: "plant", takes: { v: 230, kind: "ac" } }).id;
     ["U", "V", "W"].forEach((t, i) => connect(p, pg, [rails[i]!.id, String(36 + i * 3)], [m.id, t]));
     expect(supplyChecks(p).map((f) => f.message).filter((x) => /takes/.test(x))).toEqual([expect.stringMatching(/takes 230 V AC; with no neutral it's across 400 V$/)]);
   });
@@ -58,9 +59,9 @@ describe("E170: what a terminal off the lines is on", () => {
     const pg = p.pages[0]!.id;
     const three = addSupply(p, { name: "Mains", voltage: 400, system: "3ph-n", conductors: [{ name: "L1" }, { name: "L2" }, { name: "L3" }, { name: "N" }] });
     const rails = conductorsOf(p, three.id).map((d, i) => addElement(p, pg, "rail", [4, 10 + i * 3], { params: { dist: d.id, length: 80 } }));
-    const m = addElement(p, pg, "motor", [40, 40], { params: { phases: "3" } });
+    const m = motorPlant(p, pg, [40, 34]).view;
     wire(p, pg, rails, m);
-    return supplyChecks(p).map((f) => f.message).filter((x) => /^M/.test(x));
+    return supplyChecks(p).map((f) => f.message).filter((x) => /^Motor Power \(M/.test(x)).map((x) => x.replace(/^Motor Power \((M[^)]*)\)/, "$1"));
   };
   test("on its supply's neutral; on another supply; on nothing", () => {
     expect(motor((p, pg, r, m) => ["U", "V", "W"].forEach((t, i) => connect(p, pg, [r[[0, 1, 3][i]!]!.id, String(36 + i * 3)], [m.id, t])))).toEqual(["M?: W is on N"]);
@@ -99,7 +100,7 @@ describe("E165, E170: KS-01", () => {
     expect(said.filter((m) => /Duct heater/.test(m))).toEqual([]);
   });
   test("TIED's terminals each say what they're on; TWO ON L2 as before", () => {
-    expect(said).toContain("M1-26: U isn't wired to a supply; V and W are on Controls 24V");
-    expect(said).toContain("M6-66: V and W are both on L2");
+    expect(said).toContain("TIED Power (M1-25): U isn't wired to a supply; V and W are on Controls 24V");
+    expect(said).toContain("TWO ON L2 Power (M6-64): V and W are both on L2");
   });
 });

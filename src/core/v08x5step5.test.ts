@@ -18,7 +18,7 @@ describe("v0.8 E108: rows picked by type", () => {
     const lamps = types.find((t) => t.type === "Indicator lamp")!;
     expect(lamps.n).toBe(rows.filter((r) => r.key.startsWith("el:") && p.pages.some((pg) => pg.elements.some((e) => `el:${e.id}` === r.key && e.symbol === "lamp"))).length);
     expect(types.some((t) => t.type === "Coil, relay")).toBe(true);
-    expect(types.some((t) => t.type === "Motor")).toBe(true);
+    expect(types.some((t) => t.type === "Plant")).toBe(true);
     expect(types.some((t) => t.type === "Terminal strip")).toBe(true);
   });
 });

@@ -4,7 +4,6 @@
  * A part on a rail starts just over its lips.
  */
 import { TONE } from "./models3d";
-import { SHELF_SHEET } from "./shelf";
 import { PAN_LINE, PAN_NUMBER, lineAt, numberAt, panBarLength, type PanParts, type PanSpec } from "./pan";
 import { box, group, prism, ring, round, text, type Look, type Solid } from "./solids";
 
@@ -241,19 +240,6 @@ export function doorSwitchModel(s: Size, door: Toward): Solid[] {
     ...[[0.16, 0.24], [0.84, 0.76]].flatMap(([a, b]) => screw(...at(end * a!, B * b!), s.d, Math.min(2.6, B * 0.1))),
     bar(r * 1.6, end, end + reach * 0.35, "#aeb4b8", { m: "metal", e: 0.6 }),
     group("plunger", [0, 0], [bar(r, end, L, cap, { e: r * 0.5, m: "gloss" })], { to: flat ? { dx: press } : { dy: press } }),
-  ];
-}
-
-/** A metal shelf (v0.9 E196): a sheet bent to an L, its upright on the plate with its screws, its tray out from its foot. */
-export function shelfModel(s: Size): Solid[] {
-  const { w, h, d } = s;
-  const t = SHELF_SHEET;
-  const y = Math.max(h * 0.35, 6);
-  const n = Math.max(2, Math.ceil((w - 40) / 200) + 1);
-  return [
-    box(0, 0, 0, w, h, t, TONE.zinc, { m: "metal" }),
-    box(0, h - t, t, w, h, d, TONE.zinc, { m: "metal" }),
-    ...Array.from({ length: n }, (_, i) => screw(Math.min(20, w / 4) + (i * (w - 2 * Math.min(20, w / 4))) / (n - 1), y, t, Math.min(5, h * 0.15))).flat(),
   ];
 }
 
@@ -538,7 +524,7 @@ const socketRcd = (cx: number, y: number, z: number, k: number): Solid[] => [
  * A UK socket outlet (v0.9 E194), metal-clad: a plate, its corners and its edges rounded, over its surface back box,
  * wherever it's fitted. *Single*: its switch at its top left, its RCD beside it, its socket under them. *Double*: a socket
  * each side with its switch over it, the RCD between. Each set of holes in a white insert, and its two fixing screws
- * clear of everything on it. `gangs` and `rcd` as its device says; not said, one or two by its shape, with an RCD.
+ * clear of everything on it. `gangs` and `rcd` as the part's set (v0.9 E219); not said, one or two by its shape, with an RCD.
  */
 export function socketModel(s: Size, gangs?: 1 | 2, rcd = true): Solid[] {
   const { w, h, d } = s;

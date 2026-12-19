@@ -12,7 +12,6 @@ export type SymbolKind =
   | "pushButton"
   | "selector"
   | "lamp"
-  | "motor"
   | "transformer"
   | "terminal"
   | "socket"
@@ -46,7 +45,6 @@ export const IEC_81346_2_2019: DesignationStandard = {
     pushButton: "S",
     selector: "S",
     lamp: "P",
-    motor: "M",
     transformer: "T",
     terminal: "X",
     socket: "X",

@@ -3,14 +3,14 @@
  * enclosure's mm (x across from its left, y down from its top, z out from the back, the door's face at its depth).
  * Nothing is stored and nothing is edited: it's read from the surfaces as they are.
  */
+import { socketBuilt, socketGangs } from "./sockets";
 import { DOOR_FRAME, boxOf, buttonColourOf, depthOf, deviceById, doorCutout, doorDeviceLayout, doorDevicePart, doorLegendText, doorMapping, doorPanes, earthBarHoles, gaItemDevice, gaItemName, handleAngles, handlePoints, isDoorMeter, isLitButton, isWallView, itemStrip, lampColourOf, layoutRules, legendLines, legendMm, legendPad, legendSizes, legendSymbolRoom, leverOf, panelPlates, RAIL_SLOT, railSlots, runsUp, stripPartPieces, panelWall, plateCell, plateOff, plateRect, plateUnder, selectorAngle, selectorAngles, selectorPlate, selectorWords, throughPage, throughPlate, wallBox } from "./ga";
 import { resolveFields } from "./fields";
 import { lockKey, lockModel, lockSaid } from "./doorlock";
 import { buttonModel, camModel, doorFrameModel, doorFurniture, doorMeterModel, edgingModel, estopModel, frameModel, glandModel, grommetModel, handleModel, lampModel, plateModel, screenModel, selectorModel, shaftModel, type Contact, type DoorFit } from "./models3d";
 import type { Element, GaItem, Page, PanelWall, Project } from "./model";
-import { batteryModel, blockModel, blockSwitchModel, breakerModel, contactorModel, doorSwitchModel, driveModel, earthBarModel, filterModel, fuseModel, heaterModel, lightModel, meterModel, moduleModel, netSwitchModel, panModel, PAN_COLOURS, railModel, relayModel, rotaryModel, shelfModel, socketModel, stripModel, supplyModel, switchModel, thermostatDial, timerModel, transformerModel, trunkingModel, USUAL_DEPTH, type Size, type Toward } from "./partmodels";
+import { batteryModel, blockModel, blockSwitchModel, breakerModel, contactorModel, doorSwitchModel, driveModel, earthBarModel, filterModel, fuseModel, heaterModel, lightModel, meterModel, moduleModel, netSwitchModel, panModel, PAN_COLOURS, railModel, relayModel, rotaryModel, socketModel, stripModel, supplyModel, switchModel, thermostatDial, timerModel, transformerModel, trunkingModel, USUAL_DEPTH, type Size, type Toward } from "./partmodels";
 import { panOf, panParts, panSeats } from "./pan";
-import { SHELF_SHEET, SHELF_START } from "./shelf";
 import { fitPlateText, legendPlateBox, plateColours, plateLineSizes, plateLinesLayout, plateRoom, plateTextBox, symbolPaths } from "./plates";
 import { box as solid, round, text, type Solid } from "./solids";
 import { holdsTag } from "./strips";
@@ -23,7 +23,7 @@ import { blockWays } from "./wires";
 import { slavesOf } from "./xref";
 
 /** What a block is, for its colour. */
-export type BlockKind = "device" | "rail" | "trunking" | "earthbar" | "label" | "handle" | "shaft" | "assembly" | "shelf";
+export type BlockKind = "device" | "rail" | "trunking" | "earthbar" | "label" | "handle" | "shaft" | "assembly";
 
 export interface Block3d {
   id: string;
@@ -138,7 +138,7 @@ export function proudOf(project: Project, it: GaItem): number {
 
 function kindOf(it: GaItem): BlockKind | null {
   if (it.kind === "device") return it.part === "handle" ? "handle" : "device";
-  if (it.kind === "rail" || it.kind === "trunking" || it.kind === "earthbar" || it.kind === "label" || it.kind === "assembly" || it.kind === "shelf") return it.kind;
+  if (it.kind === "rail" || it.kind === "trunking" || it.kind === "earthbar" || it.kind === "label" || it.kind === "assembly") return it.kind;
   return null;
 }
 
@@ -242,7 +242,7 @@ function fittedModel(project: Project, page: Page, it: GaItem, kind: Fitted, s: 
     case "meter":
       return meterModel(s, plant?.mark === "usage-meter" ? "m³" : "kWh");
     case "socket":
-      return socketModel(s, dev?.gangs, dev?.rcd ?? true);
+      return socketModel(s, el ? socketGangs(el) : 2, !el || socketBuilt(el) !== "none");
     case "psu":
       return supplyModel(s, dev?.gives?.v ? `${dev.gives.v} V${dev.gives.ac === undefined ? "" : dev.gives.ac ? " AC" : " DC"}` : "");
     case "net":
@@ -296,7 +296,6 @@ function depthFor(project: Project, it: GaItem, as?: Fitted | null): { d: number
   if (it.kind === "rail") return { d: RAIL_DEPTH, guessed: false };
   if (it.kind === "earthbar") return { d: EARTHBAR_DEPTH, guessed: false };
   if (it.kind === "label") return { d: LABEL_DEPTH, guessed: false };
-  if (it.kind === "shelf") return { d: SHELF_START.d, guessed: true };
   if (it.kind === "trunking") return { d: GUESS_DEPTH.trunking, guessed: true };
   return { d: (it.kind === "device" && as && USUAL_DEPTH[as === "rcd" ? "breaker" : as === "thermostat" ? "timer" : as]) || GUESS_DEPTH.device, guessed: true };
 }
@@ -455,7 +454,7 @@ export function panel3d(project: Project, at?: Page): Panel3d | null {
     } else if (it.kind === "assembly") {
       const spec = panOf(project, it);
       model = panModel(s, spec, panParts(spec, it.w, it.h), panLineColours(project, it, els));
-    } else if (it.kind === "shelf") model = shelfModel(s);
+    }
     else if (it.kind === "label") model = plateModel(it, LABEL_DEPTH, false, wordsOn(project, page, it, false));
     add({ id: it.id, kind, name: nameOf(project, it), ...at, ...(guessed ? { guessed: true as const } : {}), ...(model ? { model, frame } : {}), ...(it.refs?.length ? { els: it.refs.slice() } : {}), ...(it.module ? { plant: it.module } : {}), ...more });
   };
@@ -490,9 +489,7 @@ export function panel3d(project: Project, at?: Page): Panel3d | null {
         opening(it, c, `plate:${i}`, (q, d) => ({ x: [pr.x + q.x, pr.x + q.x + q.w], y: [pr.y + q.y, pr.y + q.y + q.h], z: [off, off + d] }), ["x", "y"], [0, 0, 1], [0, 1, 0], SHEET, undefined);
         continue;
       }
-      // What stands on a shelf (v0.9 E196) is in front of its upright.
-      const from = off + (it.stands ? SHELF_SHEET : 0);
-      fitted(pr.page, it, kind, (d) => ({ x: [pr.x + it.x, pr.x + it.x + it.w], y: [pr.y + it.y, pr.y + it.y + it.h], z: [from, Math.min(from + d, Math.max(D, from + 1))] }), [0, 0, 1], [0, 1, 0]);
+      fitted(pr.page, it, kind, (d) => ({ x: [pr.x + it.x, pr.x + it.x + it.w], y: [pr.y + it.y, pr.y + it.y + it.h], z: [off, Math.min(off + d, Math.max(D, off + 1))] }), [0, 0, 1], [0, 1, 0]);
     }
   for (const side of project.pages.filter((p) => isWallView(p.ga?.view)))
     for (const it of side.gaItems ?? []) {

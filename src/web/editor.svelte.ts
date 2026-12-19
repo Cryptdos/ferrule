@@ -18,7 +18,7 @@ import { api, ConflictError } from "./api";
 import { dropOn, findLeaf, leaves, removeLeaf, roomiest, setContent, sheetLeaf, splitLeaf, tileId, type DropZone, type TileNode } from "./tiles";
 import { getAvoid } from "./avoid";
 
-export type Tool = "select" | "place" | "wire" | "section" | "cloud" | "polygon" | "stamp" | "ga-rail" | "ga-trunking" | "ga-dim" | "ga-label" | "ga-detail" | "ga-device" | "ga-pan" | "ga-earthbar" | "ga-shelf" | "shot";
+export type Tool = "select" | "place" | "wire" | "section" | "cloud" | "polygon" | "stamp" | "ga-rail" | "ga-trunking" | "ga-dim" | "ga-label" | "ga-detail" | "ga-device" | "ga-pan" | "ga-earthbar" | "shot";
 export type SaveState = "saved" | "pending" | "saving" | "error";
 /** A part, a controller's modules or a detail picked up to place on a layout. */
 export type GaPlace = { refs: string[]; part?: "handle"; modules?: { id: string; w: number; h: number }[]; detail?: string; zoom?: number; turned?: true; w: number; h: number; label: string };

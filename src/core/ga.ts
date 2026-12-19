@@ -9,21 +9,22 @@
  * GA items are kept in real millimetres, measured from the enclosure's
  * top-left corner; they're drawn at the sheet's scale.
  */
+import { isCommando, isSocket, socketSize, socketWords } from "./sockets";
 import { BACKPLATE_OFF, EARTH_BAR, plantLabel } from "./model";
 import { AREA_UNITS, UNIT_MM, type Vec } from "./geometry";
 import { gridNames } from "./tiling";
 import type { DoorCell, DoorLeaf, Element, GaDimPoint, GaItem, GaSettings, GaView, Page, PanelBox, PanelWall, PlantItem, Project, TextPlace } from "./model";
 import { SURFACE_TITLES, sheetName } from "./panel";
 import type { Mounting, ProjectDevice } from "./devices";
-import { contactOperator, getSymbol, isTimerCoil, isProtective } from "./symbols";
+import { LAMP_COLOURS, OPERATOR_NAMES, contactKind, contactOperator, getSymbol, isTimerCoil, isProtective, selectorPositions } from "./symbols";
 import { controllerName, modulesOf, viewsOf } from "./modules";
 import { buttonOf, isSlave, lampIn, slavesOf } from "./xref";
 import { PAN_START, onPan, panName, panOf, panSeats, panSize, seatOf } from "./pan";
-import { SHELF_SHEET, SHELF_START, onShelf, seatOnShelves, shelfName } from "./shelf";
+import { isGeneric, seatStanding, standingOn } from "./stands";
 import { resolveFields } from "./fields";
 import { displayTag } from "./tags";
 import { CAP_HEIGHT, textWidth } from "./textwidth";
-import { STRIP_PART_W, TERMINAL_KINDS, stripExtent, stripPieces, type StripPiece } from "./strips";
+import { STRIP_PART_W, TERMINAL_KINDS, TERMINAL_NAMES, stripExtent, stripPieces, terminalSuits, type StripPiece } from "./strips";
 
 /** Where the enclosure's top-left corner sits on the sheet, in grid units. */
 export const GA_ORIGIN: Vec = [8, 9];
@@ -383,13 +384,14 @@ export const earthBarWidth = (hole: string) => Math.ceil((3 * earthBarThread(hol
 export const earthBarLength = (points: number, hole: string) => Math.ceil(((points + 2) * earthBarPitch(hole)) / 10 - 1e-9) * 10;
 /**
  * An earth bar's size set from its thread and its ways (v0.8 E254), whichever way it lies, its start kept. Every op that
- * makes or changes a bar, and a file read, end with this. Nothing is sized by hand.
+ * makes or changes a bar, and a file read, end with this. Nothing is sized by hand. One given a device, a bar of a size
+ * of its own, is its device's length and width (v0.9 E213, R46).
  */
-export function fitEarthBar(it: GaItem): void {
+export function fitEarthBar(it: GaItem, dev?: Pick<ProjectDevice, "w" | "h">): void {
   if (it.kind !== "earthbar") return;
   const z = earthBarSize(it);
-  const L = earthBarLength(z.points, z.hole);
-  const W = earthBarWidth(z.hole);
+  const L = dev ? Math.max(dev.w, dev.h) : earthBarLength(z.points, z.hole);
+  const W = dev ? Math.min(dev.w, dev.h) : earthBarWidth(z.hole);
   if (it.h > it.w) {
     it.h = L;
     it.w = W;
@@ -407,7 +409,8 @@ export function fitEarthBar(it: GaItem): void {
 export function earthBarHoles(it: GaItem): { slots: [number, number][]; points: [number, number][]; d: number; slot: number } {
   const z = earthBarSize(it);
   const along = it.w >= it.h;
-  const p = earthBarPitch(z.hole);
+  // Closer together on a device's bar shorter than its ways would make it (v0.9 E213).
+  const p = Math.min(earthBarPitch(z.hole), z.length / (z.points + 1));
   const at = (s: number): [number, number] => (along ? [s, it.h / 2] : [it.w / 2, s]);
   const first = (z.length - (z.points - 1) * p) / 2;
   const pts = Array.from({ length: z.points }, (_, i) => first + i * p);
@@ -429,8 +432,8 @@ export function viewTakes(view: GaView, kind: GaItem["kind"]): boolean {
   if (kind === "rail" || kind === "trunking") return view !== "door-front";
   // An earth bar (v0.8 E149) goes on a backplate, as the copper bars on one do.
   if (kind === "earthbar") return view === "backplate";
-  // A pan assembly (v0.9 E153) is screwed to a backplate; so is a shelf (v0.9 E196).
-  if (kind === "assembly" || kind === "shelf") return view === "backplate";
+  // A pan assembly (v0.9 E153) is screwed to a backplate.
+  if (kind === "assembly") return view === "backplate";
   return true;
 }
 
@@ -480,7 +483,7 @@ export function drawnGaItems(project: Project, page: Page): DrawnGaItem[] {
   // A set order whatever was added first (v0.8 E252): label plates under everything (E183), door devices mounted
   // through them; then trunking, rails and earth bars; then devices and strips; then details, frames and dimensions.
   // A plate's words are drawn again last, over what's on it (GaLayer).
-  const rank = (it: GaItem) => (it.kind === "label" ? 0 : it.kind === "trunking" || it.kind === "rail" || it.kind === "earthbar" || it.kind === "assembly" || it.kind === "shelf" ? 1 : it.kind === "device" ? 2 : 3);
+  const rank = (it: GaItem) => (it.kind === "label" ? 0 : it.kind === "trunking" || it.kind === "rail" || it.kind === "earthbar" || it.kind === "assembly" ? 1 : it.kind === "device" ? 2 : 3);
   return out.map((d, i) => ({ d, i })).sort((a, b) => rank(a.d.it) - rank(b.d.it) || a.i - b.i).map((x) => x.d);
 }
 
@@ -490,7 +493,7 @@ export function drawnGaItems(project: Project, page: Page): DrawnGaItem[] {
  * alike, the later one, as it's drawn over the other (a lamp over an isolator's handle couldn't be picked).
  */
 export function pickOrder(items: GaItem[]): GaItem[] {
-  const rank = (it: GaItem) => (it.kind === "dim" ? 0 : it.kind === "device" || it.kind === "frame" ? 1 : it.kind === "label" ? 2 : it.kind === "earthbar" || it.kind === "assembly" || it.kind === "shelf" ? 3 : it.kind === "detail" ? 5 : 4);
+  const rank = (it: GaItem) => (it.kind === "dim" ? 0 : it.kind === "device" || it.kind === "frame" ? 1 : it.kind === "label" ? 2 : it.kind === "earthbar" || it.kind === "assembly" ? 3 : it.kind === "detail" ? 5 : 4);
   return items.map((it, i) => ({ it, i })).sort((a, b) => rank(a.it) - rank(b.it) || b.i - a.i).map((x) => x.it);
 }
 
@@ -532,7 +535,6 @@ export const GA_SIZES: Record<string, GaSize> = {
   fuseTerminal: { w: 8.2, h: 65, label: "Fused terminal (each)" },
   disconnectTerminal: { w: 6.2, h: 60, label: "Disconnect terminal (each)" },
   transformer: { w: 80, h: 75, label: "Control transformer" },
-  socket: { w: 45, h: 90, label: "DIN socket outlet" },
   block: { w: 60, h: 50, label: "Distribution block" },
   // A door device alone (v0.8 E189): its legend is drawn outside it and is no part of its size.
   door: { w: 22, h: 22, label: "Door device (22 mm)" },
@@ -588,8 +590,9 @@ export function sizeKey(project: Project, el: Element): { key: string; poles: nu
       return { key: "terminal", poles: 1 };
     case "transformer":
       return { key: "transformer", poles: 1 };
+    // A commando one is field equipment (v0.9 E217): never on the panel, whichever side of the boundary it's drawn.
     case "socket":
-      return { key: "socket", poles: 1 };
+      return isCommando(el) ? null : { key: "socket", poles: 1 };
     case "plug-socket":
       return { key: "plugSocket", poles: 1 };
     case "connector-block":
@@ -635,7 +638,6 @@ export const SUITS: { key: string; label: string }[] = [
   // A jumper across neighbouring terminals (v0.9 E75): its ways set; on the bill with its strip.
   { key: "jumper", label: "Jumper" },
   { key: "transformer", label: "Transformer" },
-  { key: "socket", label: "Socket outlet" },
   { key: "connBlock", label: "Earth block" },
   { key: "plugSocket", label: "Connector (plug and socket)" },
   { key: "block", label: "Distribution block" },
@@ -646,15 +648,11 @@ export const SUITS: { key: string; label: string }[] = [
   { key: "module", label: "Controller module" },
   // Network equipment (v0.8 E324): a switch, a gateway, a level converter, a patch point.
   { key: "netEquipment", label: "Network equipment" },
-  { key: "plant", label: "Plant (a drive, sensor, actuator, supply…)" },
-  // A motor drawn as a part (v0.8 E106): a load with a device, never on a GA.
-  { key: "motor", label: "Motor" },
+  { key: "plant", label: "Plant (a motor, drive, sensor, actuator, supply…)" },
   // An earth bar on the layout (v0.8 E149): a part of its own, with no tag.
   { key: "earthBar", label: "Earth bar" },
   // A pan assembly on the layout (v0.9 E153): one piece, with a tag.
   { key: "assembly", label: "Pan assembly" },
-  // A metal shelf on the layout (v0.9 E196): screwed to the backplate, a part standing on it; with a tag.
-  { key: "shelf", label: "Metal shelf" },
 ];
 
 /**
@@ -682,9 +680,7 @@ const SUIT_GROUP: Record<string, (typeof SUIT_GROUPS)[number]> = {
   connBlock: "Terminals and strip parts",
   transformer: "Power",
   block: "Power",
-  socket: "Power",
   earthBar: "Power",
-  motor: "Power",
   lamp: "On the door",
   pushbutton: "On the door",
   selector: "On the door",
@@ -732,7 +728,7 @@ export function elementDevice(project: Project, el: Element): ProjectDevice | un
 
 /** The device of what a GA item places: its part, its strip, or its plant item. A door handle has none. */
 export function gaItemDevice(project: Project, it: GaItem): ProjectDevice | undefined {
-  if (it.kind === "earthbar" || it.kind === "assembly" || it.kind === "shelf") return deviceById(project, it.device);
+  if (it.kind === "earthbar" || it.kind === "assembly") return deviceById(project, it.device);
   if (it.kind !== "device" || it.part) return undefined;
   if (it.module) return deviceById(project, project.plant.find((x) => x.id === it.module)?.device);
   const strip = itemStrip(project, it);
@@ -747,9 +743,9 @@ export function gaItemDevice(project: Project, it: GaItem): ProjectDevice | unde
 
 /** Which entry of SUITS a schematic part is, or "" if it isn't a panel device. */
 export function suitsKey(project: Project, el: Element): string {
-  // A motor takes a device for its draw (v0.8 E106), wherever it's drawn; it isn't placed on a GA.
-  if (el.symbol === "motor") return "motor";
   const k = sizeKey(project, el)?.key ?? "";
+  // A socket outlet goes on the panel and never has a device (v0.9 E219).
+  if (k === "socket") return "";
   if (k === "door") return el.symbol;
   if (k === "terminal") {
     const fn = el.params.function;
@@ -762,6 +758,8 @@ export function suitsKey(project: Project, el: Element): string {
 export function deviceSize(project: Project, el: Element): { w: number; h: number } {
   const dev = el.symbol === "terminal" ? undefined : deviceById(project, el.device);
   if (dev) return { w: dev.w, h: dev.h };
+  // A socket outlet's plate, by its gangs (v0.9 E219).
+  if (el.symbol === "socket") return { w: socketSize(el).w, h: socketSize(el).h };
   const k = sizeKey(project, el);
   const sizes = gaSizes(project);
   if (!k) return { w: 20, h: 40 };
@@ -839,31 +837,88 @@ export interface GaCandidate {
 }
 
 const KIND_NAMES: Record<string, string> = {
-  timer: "Timer",
+  timer: "Timer relay",
   contactor: "Contactor",
   relay: "Relay",
-  mcb: "Breaker",
   isolator: "Isolator",
   fuse: "Fuse",
   transformer: "Transformer",
-  socket: "Socket",
+  socket: "Socket outlet",
   plugSocket: "Plug and socket",
-  connBlock: "Connector block",
+  connBlock: "Earth block",
   block: "Distribution block",
-  panelSwitch: "Switch",
 };
-/** What a schematic part placed on a layout is, said in a word or two (v0.8 E181). */
+/** A protective switch by its function (v0.9 E224): never a breaker for an RCBO. */
+const GUARD_NAMES: Record<string, string> = { breaker: "Circuit breaker", rcd: "RCD / RCBO", overload: "Overload relay", mpcb: "Motor protection breaker" };
+/**
+ * What a schematic part is, in a word or two (v0.8 E181, v0.9 E224): the one name for it, in *Place parts…*, Design's
+ * *Parts*, the bill of materials and the pack (`partSays`, which adds its poles, rating and the like).
+ */
 export function partKind(project: Project, el: Element): string {
-  if (el.symbol === "lamp") return "Lamp";
+  if (el.symbol === "lamp") return "Indicator lamp";
   if (el.symbol === "pushbutton") return el.params.head === "estop" ? "Emergency stop" : el.params.head === "key" ? "Key switch" : "Push button";
   if (el.symbol === "selector") return "Selector";
+  if (el.symbol === "terminal") return TERMINAL_NAMES[terminalSuits(el)]!;
+  if (isProtective(el)) return GUARD_NAMES[String(el.params.function)]!;
+  if (el.symbol === "isolator" && el.params.function === "contactor") return "Contactor";
+  const op = contactOperator(el);
+  if (op) return `${OPERATOR_NAMES[op]} switch`;
   const k = sizeKey(project, el)?.key;
   return (k && KIND_NAMES[k]) || getSymbol(el.symbol)?.name || el.symbol;
+}
+/**
+ * What a part with no device is, as it's drawn (v0.9 E224): its kind, then its poles and typed rating, its colour, its
+ * contacts or its positions. *RCD / RCBO, 1 pole, C32A 30mA*; *Indicator lamp, green*; *Push button, NO*.
+ */
+export function partSays(project: Project, el: Element): string {
+  if (isSocket(el)) return socketWords(el);
+  const p = el.params;
+  const n = (k: string, d = 1) => Number(p[k]) || d;
+  const poles = (c: number) => `${c} pole`;
+  const colour = (l: Element) => LAMP_COLOURS.find((c) => c.code === lampColourOf(project, l))?.name ?? "";
+  const rating = String(p.rating ?? "").trim();
+  const more = (): string[] => {
+    switch (el.symbol) {
+      case "lamp":
+        return [colour(el)];
+      case "pushbutton": {
+        const made = Array.from({ length: n("poles") }, (_, i) => String(p[`pole${i + 1}`] ?? (i % 2 ? "nc" : "no")).toUpperCase());
+        const each = [...new Set(made)].map((m) => ({ m, c: made.filter((x) => x === m).length }));
+        const lamp = lampIn(project, el)?.el;
+        return [each.map(({ m, c }) => (c > 1 ? `${c} ${m}` : m)).join(" + "), lamp ? `illuminated ${colour(lamp)}`.trim() : ""];
+      }
+      case "selector":
+        return [`${selectorPositions(el)} position`, p.head === "key" ? "key" : ""];
+      case "contact": {
+        const c = contactKind(el);
+        return [c === "co" ? "changeover" : c.toUpperCase()];
+      }
+      // A contactor by the most its main contacts have, wherever they're drawn.
+      case "coil": {
+        const mains = slavesOf(project, el).map((x) => x.el).filter((x) => x.symbol === "isolator");
+        return mains.length ? [poles(Math.max(...mains.map((m) => Number(m.params.poles) || 1))), String(mains.find((m) => m.params.rating)?.params.rating ?? "").trim()] : [];
+      }
+      case "isolator":
+        return [poles(n("poles")), rating];
+      case "fuse":
+        return [n("poles") > 1 ? poles(n("poles")) : "", rating];
+      case "plug-socket":
+        return [`${n("ways", 2)} way`];
+      case "connector-block":
+        return [`${n("terminals", 2)} terminals`];
+      case "transformer":
+        return [rating];
+      default:
+        return [];
+    }
+  };
+  return [partKind(project, el), ...more().filter(Boolean)].join(", ");
 }
 /** A kind's chip in *Place parts* (v0.8 E181): *Lamps*, *Switches*, *Plugs and sockets*. */
 export function kindPlural(kind: string): string {
   if (kind === "Plant") return kind;
   if (kind === "Plug and socket") return "Plugs and sockets";
+  if (kind === "RCD / RCBO") return "RCDs and RCBOs";
   if (/(ch|sh|s|x)$/.test(kind)) return `${kind}es`;
   return `${kind}s`;
 }
@@ -2001,9 +2056,9 @@ export const isDoorMeter = (project: Project, page: Page, it: GaItem): boolean =
  * typed), and for what's sized another way, a door device (`doorDeviceSize`) or a terminal strip (its blocks).
  */
 export function partDeviceSize(project: Project, it: GaItem): { w: number; h: number; d: number } | null {
-  if (it.kind === "assembly" || it.kind === "shelf") {
+  if (it.kind === "assembly") {
     const dev = gaItemDevice(project, it);
-    return dev ? { w: dev.w, h: dev.h, d: dev.d } : it.kind === "shelf" ? { ...SHELF_START } : panSize(PAN_START);
+    return dev ? { w: dev.w, h: dev.h, d: dev.d } : panSize(PAN_START);
   }
   if (it.kind !== "device" || it.part || doorDevicePart(project, it) || itemStrip(project, it)) return null;
   const dev = gaItemDevice(project, it);
@@ -2114,8 +2169,8 @@ export function syncDoorDevices(project: Project): boolean {
         changed = true;
       }
     }
-    // What stands on a shelf is on its tray (v0.9 E196), after whatever either's size is now.
-    if (seatOnShelves(pg)) changed = true;
+    // What stands on a generic part is on its top edge (v0.9 E226), after whatever either's size is now.
+    if (seatStanding(pg)) changed = true;
   }
   return changed;
 }
@@ -2586,7 +2641,7 @@ export function onTrunking(page: Page, items: GaItem[] = page.gaItems ?? []): { 
   if (!runs.length) return [];
   const out: { item: GaItem; run: GaItem }[] = [];
   for (const it of items) {
-    if (it.kind !== "device" && it.kind !== "earthbar" && it.kind !== "assembly" && it.kind !== "shelf") continue;
+    if (it.kind !== "device" && it.kind !== "earthbar" && it.kind !== "assembly") continue;
     for (const run of runs) if (overlaps(it, run)) out.push({ item: it, run });
   }
   return out;
@@ -2596,7 +2651,6 @@ export function onTrunking(page: Page, items: GaItem[] = page.gaItems ?? []): { 
 export function gaItemName(project: Project, it: GaItem): string {
   if (it.kind === "earthbar") return "An earth bar";
   if (it.kind === "assembly") return panName(it);
-  if (it.kind === "shelf") return shelfName(it);
   if (it.module) {
     const m = project.plant.find((x) => x.id === it.module);
     if (m?.tag) return m.tag;
@@ -2638,9 +2692,9 @@ export function railSlots(it: { w: number; h: number; upright?: true; kind?: str
 export function withRailKit(page: Page, ids0: string[], project?: Project): string[] {
   // A pan assembly goes with what's on its ways and in its slot (v0.9 E153).
   const pans = project ? (page.gaItems ?? []).filter((i) => i.kind === "assembly" && ids0.includes(i.id)) : [];
-  // A shelf goes with what stands on it (v0.9 E196).
-  const shelves = (page.gaItems ?? []).filter((i) => i.kind === "shelf" && ids0.includes(i.id));
-  const ids = pans.length || shelves.length ? [...new Set([...ids0, ...pans.flatMap((a) => onPan(project!, page, a).map((i) => i.id)), ...shelves.flatMap((s) => onShelf(page, s).map((i) => i.id))])] : ids0;
+  // What something stands on goes with it (v0.9 E226).
+  const under = (page.gaItems ?? []).filter((i) => isGeneric(i) && ids0.includes(i.id) && standingOn(page, i).length);
+  const ids = pans.length || under.length ? [...new Set([...ids0, ...pans.flatMap((a) => onPan(project!, page, a).map((i) => i.id)), ...under.flatMap((s) => standingOn(page, s).map((i) => i.id))])] : ids0;
   const rails = new Set((page.gaItems ?? []).filter((i) => i.kind === "rail" && ids.includes(i.id)).map((i) => i.id));
   if (!rails.size) return ids;
   const out = new Set(ids);
@@ -2697,12 +2751,24 @@ export function deviceCutout(project: Project, it: GaItem): string | undefined {
 export const throughPage = (project: Project, page: Page, it?: GaItem): boolean =>
   !!page.ga && ((page.ga.view === "door-front" && doorOwner(project, page) === page) || (isSideView(page.ga.view) && !(it && (overRail(page, it) || standsOnSide(project, it)) && !doorCutout(project, it))) || (isWallView(page.ga.view) && !!it && !!doorCutout(project, it)));
 
-/** A part that's never put through a side (v0.9 E209): a contact worked by position, or a plant whose device is drawn as a light. */
+/** The socket outlet a thing on the panel is, if it's one (v0.9 E219). */
+export function socketIn(project: Project, it: GaItem): Element | undefined {
+  if (it.kind !== "device" || it.part || it.refs?.length !== 1) return undefined;
+  const id = it.refs[0]!;
+  for (const pg of project.pages) {
+    const el = pg.elements.find((e) => e.id === id);
+    if (el) return isSocket(el) ? el : undefined;
+  }
+  return undefined;
+}
+
+/** A part that's never put through a side (v0.9 E209): a contact worked by position, a plant whose device is drawn as a light, a socket outlet (v0.9 E219), or a generic part (v0.9 E226). */
 function standsOnSide(project: Project, it: GaItem): boolean {
+  if (isGeneric(it)) return true;
   if (it.kind !== "device" || it.part) return false;
   if (it.module) return gaItemDevice(project, it)?.model3d === "light";
   const id = it.refs?.[0];
-  return !!id && project.pages.some((pg) => pg.elements.some((e) => e.id === id && e.symbol === "contact" && contactOperator(e) === "position"));
+  return !!id && project.pages.some((pg) => pg.elements.some((e) => e.id === id && (isSocket(e) || (e.symbol === "contact" && contactOperator(e) === "position"))));
 }
 
 /** A cut-out as a box round its centre, mm. */
@@ -2725,10 +2791,13 @@ export interface DepthBox {
   z: [number, number];
 }
 
-/** What a part's depth is (v0.9 E4): its device's, or trunking's own (v0.9 E18), where it's set. None is passed over, never guessed. */
+/** What a part's depth is (v0.9 E4): its device's, or trunking's own (v0.9 E18) or a generic part's (v0.9 E226), where it's set. None is passed over, never guessed. */
 export function depthOf(project: Project, it: GaItem): number | null {
-  if (it.kind === "trunking") return it.depth && it.depth > 0 ? it.depth : null;
-  if (it.kind !== "device" && it.kind !== "shelf") return null;
+  if (it.kind === "trunking" || isGeneric(it)) return it.depth && it.depth > 0 ? it.depth : null;
+  if (it.kind !== "device") return null;
+  // A socket outlet's box (v0.9 E219): it has no device to say it.
+  const socket = socketIn(project, it);
+  if (socket) return socketSize(socket).d;
   const d = gaItemDevice(project, it)?.d;
   return d && d > 0 ? d : null;
 }
@@ -2770,10 +2839,7 @@ export function enclosureBoxes(project: Project, plate?: Page): { backplate: Dep
     const [ox, oy] = [c.x + r.x, c.y + r.y];
     for (const it of pl.gaItems ?? []) {
       const d = depthOf(project, it);
-      // A shelf's as deep as its tray only along its foot (v0.9 E196); what stands on it is in front of its upright.
-      const top = it.kind === "shelf" ? it.y + it.h - SHELF_SHEET : it.y;
-      const from = off + (it.stands ? SHELF_SHEET : 0);
-      if (d) out.backplate.push({ page: pl, it, d, x: [ox + it.x, ox + it.x + it.w], y: [oy + top, oy + it.y + it.h], z: [from, from + d] });
+      if (d) out.backplate.push({ page: pl, it, d, x: [ox + it.x, ox + it.x + it.w], y: [oy + it.y, oy + it.y + it.h], z: [off, off + d] });
     }
   }
   for (const side of project.pages.filter((p) => isWallView(p.ga?.view)))

@@ -18,6 +18,7 @@
  * three-phase supply also gives what each phase carries (v0.8 E101). Parts
  * with no draw count as nothing, and are counted.
  */
+import { socketVa } from "./sockets";
 import type { Element, IoPoint, OutputType, PlantItem, Project } from "./model";
 import { outputLimit } from "./modules";
 import { toNeutral } from "./model";
@@ -138,6 +139,8 @@ const deviceOf = (project: Project, id: string | undefined) => (id ? project.dev
 
 /** A part's draw: its device's. */
 function elementVa(project: Project, el: Element): number | undefined {
+  // A socket outlet's is what it allows for, on the part (v0.9 E219).
+  if (el.symbol === "socket") return socketVa(el);
   return positive(deviceOf(project, el.device)?.va);
 }
 

@@ -4,8 +4,8 @@
  * their own off the sheet's edge (v0.8 E55: only a drawn source feeds
  * anything). `bare` leaves the supply out.
  */
-import type { Distribution, Element, PinRole, Project } from "./model";
-import { addElement, addSupply, connect, conductorsOf, updateDistribution } from "./ops";
+import type { Distribution, Element, PinRole, PlantItem, Project } from "./model";
+import { addElement, addPlant, addSupply, connect, conductorsOf, placePlantView, updateDistribution } from "./ops";
 import { terminalNames } from "./symbols";
 
 /** A 24 V DC Controls supply, its +V named CCT and its 0V 0V, made once. */
@@ -76,4 +76,18 @@ export function rolesAsGuessed(project: Project): Project {
     }
   }
   return project;
+}
+
+/**
+ * For tests: a motor as it's been since v0.9 E216, plant with the *Motor* mark, its power input three Lines (U V W) or
+ * one and a Neutral (L N), drawn with `at` its middle terminal. The item, its view and its power input's ref.
+ */
+export function motorPlant(project: Project, pageId: string, at: [number, number], opts: { phases?: 1 | 3; description?: string; device?: string } = {}): { item: PlantItem; view: Element; ref: string } {
+  const one = opts.phases === 1;
+  const pins = one ? ["L", "N"] : ["U", "V", "W"];
+  const roles: Record<string, PinRole> = one ? { L: "line", N: "neutral" } : { U: "line", V: "line", W: "line" };
+  const item = addPlant(project, "", opts.description ?? "Motor", pins, { prefix: "M", points: [{ name: "Power", form: "supply-in", pins, roles }] });
+  item.mark = "motor";
+  if (opts.device) item.device = opts.device;
+  return { item, view: placePlantView(project, pageId, item.id, [at[0] - 3, at[1]]), ref: `plant:${item.id}:Power` };
 }

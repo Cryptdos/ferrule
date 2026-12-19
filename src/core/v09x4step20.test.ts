@@ -157,7 +157,7 @@ describe("E153: on the schematic, nothing that isn't drawn", () => {
   test("Check names the supply a load's wired from, not the one behind the switch or past it", () => {
     const { project } = ks;
     const says = checkProject(project).map((f) => f.message);
-    expect(says).toContain("M6-66: V and W are both on L2");
+    expect(says).toContain("TWO ON L2 Power (M6-64): V and W are both on L2");
     expect(says.some((m) => m.includes("PAN1") || m.includes("PAN_"))).toBe(false);
     // A 24 V lamp on the pan's side: said of the pan's supply alone.
     const p = newProject("two");

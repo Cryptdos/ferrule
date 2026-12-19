@@ -8,6 +8,7 @@
  * Default orientation is vertical, current flowing top to bottom, as in a
  * ladder rung between the CCT and 0V rails.
  */
+import { SOCKET_AMPS, SOCKET_BUILT, SOCKET_PHASES, hasIsolator, hasRcd, isCommando, socketAmps, socketBuilt, socketBuiltFor, socketTerminals } from "./sockets";
 import { CAP_HEIGHT, textWidth, wrapText } from "./textwidth";
 import { BUSBAR_COLOUR_OPTIONS } from "./wirecolours";
 import { BLOCK_HALF } from "./blocks";
@@ -1618,33 +1619,82 @@ const SYMBOLS: SymbolDef[] = [
     name: "Socket outlet",
     group: "Loads",
     palette: true,
-    // etop: drawn with its earth entering from the top (v0.4.x T17); a socket from an older file gets it when opened.
-    params: [{ key: "etop", label: "Earth from the top", type: "bool", default: true, hidden: true }],
+    params: [
+      // etop: drawn with its earth entering from the top (v0.4.x T17); a socket from an older file gets it when opened.
+      { key: "etop", label: "Earth from the top", type: "bool", default: true, hidden: true },
+      // What it is is set here: it has no device (v0.9 E219).
+      {
+        key: "type",
+        label: "Type",
+        type: "select",
+        default: "13",
+        options: [
+          { value: "13", label: "13 A" },
+          { value: "commando", label: "Commando" },
+        ],
+      },
+      // A commando one's (v0.9 E217): single phase or three, its terminals 3 apart under a breaker's poles.
+      { key: "phases", label: "Phases", type: "select", default: "1", options: SOCKET_PHASES, when: isCommando, hideOff: true },
+      { key: "amps", label: "Rating", type: "select", default: "16", options: SOCKET_AMPS.map((a) => ({ value: String(a), label: `${a} A` })), when: isCommando, hideOff: true },
+      {
+        key: "gangs",
+        label: "Gangs",
+        type: "select",
+        default: "2",
+        options: [
+          { value: "1", label: "1" },
+          { value: "2", label: "2" },
+        ],
+        when: (el) => !isCommando(el),
+        hideOff: true,
+      },
+      { key: "built", label: "Built in", type: "select", default: "rcd", options: SOCKET_BUILT, optionsFor: socketBuiltFor },
+      { key: "allow", label: "Allow for (A)", type: "number", min: 1, max: 125, default: 13, help: "On each line: what Simulate loads its supply with while it's live, and what Check reads: it has no device to say a draw" },
+    ],
+    nameFor: (el) => (isCommando(el) ? "Commando socket outlet" : "Socket outlet"),
     kind: () => "socket",
     draw(el) {
-      // A solid box with three socket contacts side by side (v0.4.x T17), each
-      // a cup open downwards; L, N and E all enter from the top, a column apart,
-      // so the earth runs down beside L and N. The label is under the box.
-      const cup = (x: number): Prim[] => [line([x, -4], [x, -0.6]), { t: "arc", from: [x - 0.8, 0.2], to: [x + 0.8, 0.2], r: 0.8, sweep: 1 }];
+      // A solid box with a socket contact a terminal, side by side (v0.4.x T17), each a cup open downwards; all of them
+      // enter from the top, a column apart, so the earth runs down beside the rest. The label is under the box. What's
+      // built in (v0.9 E219, E217) is in the box ahead of the contacts, which move down for it: its contacts, an
+      // isolator's bar over each and its handle, an RCD's core round them, the earth straight past.
+      const names = socketTerminals(el);
+      const built = socketBuilt(el);
+      const op = opOf(el);
+      const y = built === "none" ? 0 : SOCKET_ROOM;
+      const xs = names.map((_, i) => i * 3);
+      const cup = (x: number, from: number): Prim[] => [line([x, from], [x, y - 0.6]), { t: "arc", from: [x - 0.8, y + 0.2], to: [x + 0.8, y + 0.2], r: 0.8, sweep: 1 }];
+      const poles = names.filter((t) => t !== "E").length;
+      const C = 1.1; // the middle of the contacts built in
+      const inside: Prim[] = [];
+      if (built !== "none") {
+        for (let i = 0; i < poles; i++) inside.push(...noContact(xs[i]!, op).map((p) => shift(p, 0, C)), line([xs[i]!, -4], [xs[i]!, C - HALF]));
+        const far = (poles - 1) * 3;
+        const mid = far + noMidX(op);
+        const turn = hasIsolator(built);
+        inside.push(dashed([turn ? SOCKET_HANDLE : noMidX(op), C], [mid, C]));
+        if (turn) inside.push(...xs.slice(0, poles).map((x) => line([x - 0.5, C - FIX], [x + 0.5, C - FIX])), ...turnHead(SOCKET_HANDLE).map((p) => shift(p, 0, C)));
+        if (hasRcd(built)) inside.push({ t: "ellipse", c: [far / 2, C + 0.95], rx: far / 2 + 0.8, ry: 0.25 }, dashed([far + 0.8, C + 0.95], [far + 1.5, C + 0.95], [far + 1.5, C], [mid, C]));
+      }
+      // Wider on the left for an isolator's handle.
+      const left = hasIsolator(built) ? SOCKET_HANDLE - 0.9 : -1.5;
+      const right = xs[xs.length - 1]! + 1.5;
+      const middle = xs[xs.length - 1]! / 2;
+      // A commando one's rating and pins, under its tag: nothing else on the sheet says which it is (v0.9 E217).
+      const rated = isCommando(el) ? `${socketAmps(el)}A ${names.length === 3 ? "2P+E" : names.length === 5 ? "3P+N+E" : "3P+E"}` : "";
       return {
         prims: [
-          rect(-1.5, -1.5, 9, 3),
-          ...cup(0),
-          ...cup(3),
-          ...cup(6),
-          term(-0.45, -2.6, "L", "end"),
-          term(3.45, -2.6, "N"),
-          term(6.45, -2.6, "E"),
-          text(-2, 0.5, "{tag}", TAG, "end", "tag"),
-          { ...text(-2, 1.75, "{xref}", DETAIL, "end", "xref"), block: true } as Prim,
-          ...(el.label ? [text(3, 4.4, "{label}", TAG, "middle", "label")] : []),
+          rect(left, -1.5, right - left, y + 3),
+          ...inside,
+          ...xs.flatMap((x, i) => cup(x, built !== "none" && i < poles ? C + HALF : -4)),
+          ...names.map((t, i) => term(xs[i]! + (i ? 0.45 : -0.45), -2.6, t, i ? "start" : "end")),
+          text(left - 0.5, 0.5, "{tag}", TAG, "end", "tag"),
+          ...(rated ? [{ ...text(left - 0.5, 1.75, rated, DETAIL, "end", "note"), block: true } as Prim] : []),
+          { ...text(left - 0.5, rated ? 3 : 1.75, "{xref}", DETAIL, "end", "xref"), block: true } as Prim,
+          ...(el.label ? [text(middle, y + 4.4, "{label}", TAG, "middle", "label")] : []),
         ],
-        terminals: [
-          { name: "L", at: [0, -4], dir: "up" },
-          { name: "N", at: [3, -4], dir: "up" },
-          { name: "E", at: [6, -4], dir: "up" },
-        ],
-        body: { x: -1.5, y: -1.5, w: 9, h: 3 },
+        terminals: names.map((name, i) => ({ name, at: [xs[i]!, -4] as Vec, dir: "up" as Dir })),
+        body: { x: left, y: -1.5, w: right - left, h: y + 3 },
       };
     },
   },
@@ -1838,71 +1888,6 @@ const SYMBOLS: SymbolDef[] = [
           { name: "E", at: [5, 0], dir: "right" },
         ],
         body: { x: -0.3, y: -1.5, w: 3.6, h: 3 },
-      };
-    },
-  },
-  {
-    id: "motor",
-    name: "Motor",
-    group: "Loads",
-    palette: true,
-    noRotate: true,
-    params: [
-      { key: "rating", label: "Rating", type: "text", default: "", placeholder: "e.g. 1.5kW 3.4A FLC" },
-      // v0.4.x M8: single phase (L N) as well as three (U V W); the type only changes the drawing and the name.
-      {
-        key: "phases",
-        label: "Phases",
-        type: "select",
-        default: "3",
-        options: [
-          { value: "3", label: "Three (U V W)" },
-          { value: "1", label: "Single (L N)" },
-        ],
-      },
-      {
-        key: "type",
-        label: "Type",
-        type: "select",
-        default: "motor",
-        options: [
-          { value: "motor", label: "Motor" },
-          { value: "fan", label: "Fan" },
-          { value: "pump", label: "Pump" },
-        ],
-      },
-    ],
-    nameFor: (el) => ({ fan: "Fan", pump: "Pump" })[str(el, "type", "motor")] ?? "Motor",
-    kind: () => "motor",
-    draw(el) {
-      // U V W 3 units apart, in line with the poles of the contactor above; single phase L N 3 apart.
-      const r = 3.6;
-      const e = Math.sqrt(r * r - 9);
-      const rating = str(el, "rating", "");
-      const one = str(el, "phases", "3") === "1";
-      const pic = str(el, "type", "motor");
-      const prims: Prim[] = [circle(0, 0, r)];
-      const names = one ? ["L", "N"] : ["U", "V", "W"];
-      const xs = one ? [-1.5, 1.5] : [-3, 0, 3];
-      xs.forEach((x, i) => {
-        const edge = Math.abs(x) >= 3 ? e : Math.sqrt(r * r - x * x);
-        prims.push(line([x, -6], [x, -edge]), term(x + (i === 0 ? -0.45 : 0.45), -4.4, names[i]!, i === 0 ? "end" : "start"));
-      });
-      if (pic === "fan") {
-        // Two blades across the circle, and the motor's M small at the hub.
-        prims.push({ t: "ellipse", c: [-1.4, 0], rx: 1.3, ry: 0.55 }, { t: "ellipse", c: [1.4, 0], rx: 1.3, ry: 0.55 }, circle(0, 0, 0.3, true));
-      } else if (pic === "pump") {
-        // The pump's triangle, pointing the way it pumps.
-        prims.push(line([-1.6, -2.4], [3.2, 0], [-1.6, 2.4], [-1.6, -2.4]));
-      } else {
-        prims.push(text(0, 0.3, "M", 2.2, "middle", "note"), text(0, 2, one ? "1~" : "3~", 1.3, "middle", "note"));
-      }
-      if (rating) prims.push(ratingText(4.1, 2.5, rating));
-      prims.push(...tagAndLabel(-4.2, el));
-      return {
-        prims,
-        terminals: names.map((n, i) => ({ name: n, at: [xs[i]!, -6] as Vec, dir: "up" as Dir })),
-        body: { x: -r, y: -r, w: 2 * r, h: 2 * r },
       };
     },
   },
@@ -2929,6 +2914,11 @@ export function isolatorAux(el: Element): { a: string; b: string; nc: boolean }[
   return out;
 }
 
+/** How far a socket outlet's contacts move down for what's built in ahead of them (v0.9 E219). */
+const SOCKET_ROOM = 4;
+/** Where the handle of an isolator built into one is, in its box left of its first pole (v0.9 E217). */
+const SOCKET_HANDLE = -2.1;
+
 /** The thermal mark (v0.7 E23): a step, the bimetal that trips a motor's protection, centred at (cx, cy). */
 function thermalMark(cx: number, cy: number): Prim[] {
   return [line([cx - 0.6, cy + 0.25], [cx - 0.2, cy + 0.25], [cx - 0.2, cy - 0.25], [cx + 0.2, cy - 0.25], [cx + 0.2, cy + 0.25], [cx + 0.6, cy + 0.25])];
@@ -3696,10 +3686,15 @@ export function localGeometry(el: Element, texts: string | GeometryText): Geomet
 
 /** A mark's radius: a circle 4 mm across, and the height of a lozenge. */
 const MARK_R = 1.1;
+/** A motor's (v0.9 E216): a circle 5.5 mm across, with room for its *M* over its *3~*, each at 1.8 mm (R30). */
+const MOTOR_R = 1.5;
+/** What's under a motor's *M*: *3~*, or *1~* for one fed by a single line (`syncPlantViews` says which). */
+const MOTOR_ONE = "1~";
 
 /** How wide a mark is drawn: a circle, or for three or four letters a lozenge of the same height (v0.5 A66). */
 export function markWidth(mark: string, letters = ""): number {
   if (mark === "delta-p") return 2 * MARK_R;
+  if (mark === "motor") return 2 * MOTOR_R;
   if (mark !== "other" || [...letters].length < 3) return 2 * MARK_R;
   return Math.max(2 * MARK_R, textWidth(letters, DETAIL) + 1.1);
 }
@@ -3711,7 +3706,7 @@ export function markWidth(mark: string, letters = ""): number {
  */
 export function markPrims(mark: string, cx: number, cy: number, letters = ""): Prim[] {
   const r = MARK_R;
-  const k = r / 3.6; // The motor part's pictures, drawn in a circle of 3.6, made small.
+  const k = r / 3.6; // The fan's and the pump's pictures, drawn in a circle of 3.6, made small.
   switch (mark) {
     case "other": {
       if (!letters) return [];
@@ -3732,11 +3727,14 @@ export function markPrims(mark: string, cx: number, cy: number, letters = ""): P
       // A pressure switch's mark (v0.6 E10): drawn as *Other* draws two letters.
       return markPrims("other", cx, cy, "ΔP");
     case "fan":
-      // The motor part's fan: two small blades across the circle and the hub.
+      // Two small blades across the circle and the hub.
       return [circle(cx, cy, r), { t: "ellipse", c: [cx - 1.4 * k, cy], rx: 1.3 * k, ry: 0.55 * k }, { t: "ellipse", c: [cx + 1.4 * k, cy], rx: 1.3 * k, ry: 0.55 * k }, circle(cx, cy, 0.3 * k, true)];
     case "pump":
-      // The motor part's pump: its triangle, pointing the way it pumps.
+      // Its triangle, pointing the way it pumps.
       return [circle(cx, cy, r), line([cx - 1.6 * k, cy - 2.4 * k], [cx + 3.2 * k, cy], [cx - 1.6 * k, cy + 2.4 * k], [cx - 1.6 * k, cy - 2.4 * k])];
+    case "motor":
+      // A motor (v0.9 E216), as the Motor part was drawn: M over 3~ in a circle.
+      return [circle(cx, cy, MOTOR_R), text(cx, cy - 0.14, "M", DETAIL, "middle", "note"), text(cx, cy + 0.14 + DETAIL * CAP_HEIGHT, letters === MOTOR_ONE ? MOTOR_ONE : "3~", DETAIL, "middle", "note")];
     case "meter":
     case "usage-meter":
       // An energy meter and a usage meter (v0.7 E10): the same box, kWh or m³ in it, so they read as a pair.
@@ -3763,7 +3761,7 @@ export function markPrims(mark: string, cx: number, cy: number, letters = ""): P
  * valve's circle, v0.8 E13), and it's what's backed in paper-white.
  */
 export function markOutline(mark: string, cx: number, cy: number, letters = ""): Vec[] | null {
-  const r = MARK_R;
+  const r = mark === "motor" ? MOTOR_R : MARK_R;
   const round = (x0: number, x1: number): Vec[] => {
     // A circle (x0 = x1) or a lozenge: two half circles joined by straight sides.
     const n = 24;
@@ -3794,6 +3792,7 @@ export function markOutline(mark: string, cx: number, cy: number, letters = ""):
       return markOutline("other", cx, cy, "ΔP");
     case "fan":
     case "pump":
+    case "motor":
     case "damper":
     case "valve":
       return round(cx, cx);

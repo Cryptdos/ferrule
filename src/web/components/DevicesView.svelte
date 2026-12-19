@@ -6,7 +6,7 @@
    * at once with *Set picked to…*; a line picked shows its page. Parts are made and deleted in Draft only. The devices
    * themselves are in the Devices window (v0.8 E266).
    */
-  import { DEVICE_GROUPS, deviceRows, rowHasDevice, rowPlaced, type DeviceGroup, type DeviceRow } from "../../core/devicerows";
+  import { DEVICE_GROUPS, deviceRows, rowHasDevice, rowLeft, rowPlaced, stripDevices, type DeviceGroup, type DeviceRow } from "../../core/devicerows";
   import { elementFlags } from "../checkdots";
   import type { Editor } from "../editor.svelte";
 
@@ -20,10 +20,10 @@
   /** Check's dot on a part (v0.8 E348): a finding that picks it. */
   const flags = $derived(elementFlags(editor.findings));
   const flagOf = (r: DeviceRow) => (r.key.startsWith("el:") ? flags.get(r.key.slice(3)) : undefined);
-  const counts = $derived({ nodevice: every.filter((r) => !rowHasDevice(r)).length, notplaced: every.filter((r) => !rowPlaced(editor.project, r.key)).length, check: every.filter((r) => flagOf(r)).length });
+  const counts = $derived({ nodevice: every.filter(rowLeft).length, notplaced: every.filter((r) => !rowPlaced(editor.project, r.key)).length, check: every.filter((r) => flagOf(r)).length });
   const rows = $derived(
     every.filter((r) => {
-      if (filter === "nodevice" && rowHasDevice(r)) return false;
+      if (filter === "nodevice" && !rowLeft(r)) return false;
       if (filter === "notplaced" && rowPlaced(editor.project, r.key)) return false;
       if (filter === "check" && !flagOf(r)) return false;
       const t = q.trim().toLowerCase();
@@ -31,7 +31,7 @@
     }),
   );
   const devices = $derived([...(editor.project.devices ?? [])].sort((a, b) => a.name.localeCompare(b.name)));
-  const left = $derived(every.filter((r) => !rowHasDevice(r)).length);
+  const left = $derived(every.filter(rowLeft).length);
   const groups = $derived(DEVICE_GROUPS.map((g) => ({ ...g, rows: rows.filter((r) => r.group === g.key) })).filter((g) => g.rows.length));
 
   /** Folded groups, by key. Not saved. */
@@ -99,26 +99,32 @@
       <p class="hint pad">Nothing matches.</p>
     {/if}
     {#each groups as g (g.key)}
+      <!-- A strip is given nothing itself (v0.9 E214): its terminals are, in its window, so its rows aren't ticked. -->
+      {@const ticks = g.key !== "strips"}
       {@const all = g.rows.every((r) => ticked(r.key))}
       {@const some = g.rows.some((r) => ticked(r.key))}
-      {@const gleft = g.rows.filter((r) => !rowHasDevice(r)).length}
+      {@const gleft = g.rows.filter(rowLeft).length}
       <div class="ghead">
         <button class="fold" onclick={() => fold(g.key)} title={folded.includes(g.key) ? "Show its rows" : "Fold it away"}>{folded.includes(g.key) ? "▸" : "▾"}</button>
-        <input type="checkbox" checked={all} indeterminate={some && !all} onchange={(e) => tickGroup(g.key, e.currentTarget.checked)} title="Tick every line in the group" />
+        {#if ticks}<input type="checkbox" checked={all} indeterminate={some && !all} onchange={(e) => tickGroup(g.key, e.currentTarget.checked)} title="Tick every line in the group" />{:else}<span class="notick"></span>{/if}
         <button class="gname" onclick={() => fold(g.key)}>{g.label} ({g.rows.length})</button>
         {#if gleft}<span class="left">{gleft} left</span>{/if}
       </div>
       {#if !folded.includes(g.key)}
         {#each g.rows as r (r.key)}
           <div class="row" class:picked={editor.designPick.row === r.key} class:ticked={ticked(r.key)} role="button" tabindex="-1" onclick={() => pickRow(r)} onkeydown={() => {}}>
-            <input type="checkbox" checked={ticked(r.key)} onclick={(e) => e.stopPropagation()} onchange={(e) => tick(r.key, e.currentTarget.checked)} />
+            {#if ticks}<input type="checkbox" checked={ticked(r.key)} onclick={(e) => e.stopPropagation()} onchange={(e) => tick(r.key, e.currentTarget.checked)} />{:else}<span class="notick"></span>{/if}
             <span class="tag">{r.tag}</span>
             <span class="what">{r.what}</span>
             {#if r.key.startsWith("strip:")}
               <!-- A strip's devices are its terminals' (v0.8 E316): its row opens its window. -->
-              <button class="strip" class:none={!rowHasDevice(r)} onclick={(e) => (e.stopPropagation(), editor.openStrip(r.key.slice(6)))} title="Its terminals' devices, and its ends and markers, in the strip's window"
-                >{rowHasDevice(r) ? (r.device?.name ?? "Terminals…") : "● Terminals…"}</button
+              {@const none = stripDevices(editor.project, r.tag).none}
+              <button class="strip" onclick={(e) => (e.stopPropagation(), editor.openStrip(r.key.slice(6)))} title="Its terminals' devices, and its ends and markers, in the strip's window"
+                >{rowHasDevice(r) ? (r.device?.name ?? "Terminals…") : `Terminals… (${none} with none)`}</button
               >
+            {:else if !r.device && !rowLeft(r)}
+              <!-- An earth bar needs none (v0.9 E213): its size is worked out. -->
+              <span class="dev" title="Its size is worked out from its thread and its ways: a device is only for a bar of a size of its own">by its size</span>
             {:else}
               <!-- Its device as text (v0.8 E348): picked on its page. -->
               <span class="dev" class:none={!r.device} title={r.device ? r.device.name : "No device yet: pick one on its page, or tick it and Set device"}>{r.device ? r.device.name : "● none yet"}</span>
@@ -132,6 +138,12 @@
 </div>
 
 <style>
+  /* Where a row has no tick (a strip), the column's kept. */
+  .notick {
+    flex: none;
+    width: 13px;
+    margin: 3px;
+  }
   .foldall {
     flex: none;
     font-size: 12px;

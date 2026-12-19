@@ -83,7 +83,7 @@ describe("v0.8 E95: in-line parts are 4 units from terminal to terminal", () => 
     const c = localGeometry(part("lamp"), "").prims.find((q) => q.t === "circle")!;
     expect(c.t === "circle" && c.r).toBe(1);
   });
-  test("the terminals, transformer, motor and socket outlet are as they were; the plug and socket 4, as every in-line part (v0.8 E204)", () => {
+  test("the terminals, transformer and socket outlet are as they were; the plug and socket 4, as every in-line part (v0.8 E204)", () => {
     const span = (s: string, params: Record<string, ParamValue> = {}) => {
       const ys = localGeometry(part(s, params), "").terminals.map((t) => t.at[1]);
       return Math.max(...ys) - Math.min(...ys);

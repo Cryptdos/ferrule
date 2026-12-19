@@ -16,7 +16,6 @@ const parts: [string, Record<string, string | number>][] = [
   ["isolator", { function: "overload", rating: "2.5 to 4 A" }],
   ["fuse", { rating: "2A" }],
   ["transformer", { rating: "230/24V 300VA" }],
-  ["motor", { rating: "1.5kW 3.4A FLC" }],
 ];
 
 function place(symbol: string, params: Record<string, string | number>) {

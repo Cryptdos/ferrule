@@ -40,7 +40,7 @@ describe("v0.7 step 1", () => {
   });
 
   test("E10: Meter is Energy meter, and a Usage meter is the same box with m³", () => {
-    expect(PLANT_MARKS.map((m) => m.label)).toEqual(["Fan", "Pump", "Valve", "Damper", "Energy meter", "Usage meter", "Power supply", "Battery", "ΔP", "Other"]);
+    expect(PLANT_MARKS.map((m) => m.label)).toEqual(["Fan", "Pump", "Motor", "Valve", "Damper", "Energy meter", "Usage meter", "Power supply", "Battery", "ΔP", "Other"]);
     const words = (mark: string) => markPrims(mark, 0, 0).flatMap((x) => (x.t === "text" ? [x.text] : []));
     expect(words("meter")).toEqual(["kWh"]);
     expect(words("usage-meter")).toEqual(["m³"]);

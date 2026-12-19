@@ -30,9 +30,9 @@ function plate() {
 const only = (p: Project) => panel3d(p)!.blocks.filter((b) => !b.door)[0]!;
 
 describe("E154: a fresh panel with no part left a box", () => {
-  test("CP-01, CP-02, DB-01 and KS-01: what's left a box is what has no model: a heater with no device to say it's one, a supply standing on its own", () => {
+  test("CP-01, CP-02, DB-01 and KS-01: what's left a box is what has no model: a heater with no device to say it's one, a supply standing on its own, a generic part (v0.9 E226)", () => {
     const left = [ks.project, buildCp01(null).project, buildCp02(null).project, buildDb01(null).project].map((p) => panel3d(p)!.blocks.filter((b) => !b.model).map((b) => b.name.replace(/\d+-\d+/, "#")));
-    expect(left).toEqual([["Heater", "Standing UPS"], [], [], []]);
+    expect(left).toEqual([["TRAY", "Heater", "BR1", "Standing UPS"], [], [], []]);
   }, 60_000);
   test("each is made from its device's size, in its own frame, turned where it's on an upright rail or a way", () => {
     for (const b of v.blocks.filter((x) => x.model && !x.door && x.kind !== "shaft" && !/gland|Grommet/.test(x.name))) {

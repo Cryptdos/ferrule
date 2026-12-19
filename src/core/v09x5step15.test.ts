@@ -1,17 +1,11 @@
-/** v0.9.x5 step 15: the socket outlet's model, and its device's *Gangs* and *RCD* (E194). */
+/** v0.9.x5 step 15: the socket outlet's model (E194); its gangs and its RCD are the part's since v0.9 E219. */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
 import { buildKs01 } from "../bench/ks01";
-import { parseProjectDevices } from "./devices";
-import { kindSection } from "./drives";
-import { newProject } from "./model";
 import { TONE } from "./models3d";
-import { addProjectDevice, updateProjectDevice } from "./ops";
 import { panel3d } from "./panel3d";
 import { socketModel } from "./partmodels";
 import { bounds, type Solid } from "./solids";
 
-const read = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 type Face = { x0: number; x1: number; y0: number; y1: number };
 const faceOf = (s: Solid): Face => {
   const b = bounds([s]);
@@ -61,23 +55,6 @@ describe("v0.9 E194: a socket outlet, *Single* or *Double*, with an RCD or witho
     const n = (w: number, h: number) => JSON.stringify(socketModel({ w, h, d: 55 }));
     expect(n(146, 86)).toBe(JSON.stringify(socketModel({ w: 146, h: 86, d: 55 }, 2, true)));
     for (const [w, h] of [[86, 86], [45, 90], [146, 146]] as const) expect(n(w, h)).toBe(JSON.stringify(socketModel({ w, h, d: 55 }, 1, true)));
-  });
-  test("on a socket's device and no other's; set, not set again, and kept by a save", () => {
-    const p = newProject("t");
-    const d = addProjectDevice(p, { name: "S", maker: "", part: "", kind: "socket", w: 146, h: 86, d: 40, gangs: 2, rcd: false });
-    expect([d.gangs, d.rcd]).toEqual([2, false]);
-    const [back] = parseProjectDevices(JSON.parse(JSON.stringify([d])));
-    expect([back!.gangs, back!.rcd]).toEqual([2, false]);
-    expect(parseProjectDevices([{ ...d, gangs: 3, rcd: "yes" }]).map((x) => [x.gangs, x.rcd])).toEqual([[undefined, undefined]]);
-    updateProjectDevice(p, d.id, { gangs: undefined, rcd: undefined });
-    expect("gangs" in d || "rcd" in d).toBe(false);
-    updateProjectDevice(p, d.id, { gangs: 1, rcd: true });
-    expect(kindSection(d)).toEqual(expect.arrayContaining(["Gangs", "RCD"]));
-    updateProjectDevice(p, d.id, { kind: "lamp" });
-    expect("gangs" in d || "rcd" in d).toBe(false);
-    const page = read("web/components/DeviceProps.svelte");
-    expect(page).toContain('<option value="2">Double</option>');
-    expect(page).toContain('<option value="yes">Built in</option>');
   });
   test("KS-01's is a double one with its RCD, on the internal wall", () => {
     const { project: p, parts } = buildKs01(null);

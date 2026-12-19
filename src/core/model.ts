@@ -114,8 +114,11 @@ export const FORMAT = "ferrule";
  * 110: v0.9.x5 step 15 (v0.9 E194), a socket outlet's device's *Gangs* and *RCD* (`gangs`, `rcd`).
  * 111: v0.9.x5 step 16 (v0.9 E195), what a plant's device is drawn as in 3D (`model3d`).
  * 112: v0.9.x5 step 17 (v0.9 E196), a metal shelf on a layout (GaItem kind "shelf"), and a part set to stand on it (`stands`).
+ * 113: v0.9.x6 PR 2, no Motor part: a motor is plant with that mark (v0.9 E216); a socket outlet's *Gangs*, *Built in*
+ *     and *Allow for* on the part, its device gone (v0.9 E219); no metal shelf (`shelf`): a generic part with a *Depth*
+ *     (`depth`), which a part can stand on (v0.9 E226).
  */
-export const FORMAT_VERSION = 112;
+export const FORMAT_VERSION = 113;
 
 export type ParamValue = string | number | boolean;
 
@@ -412,7 +415,7 @@ export interface GaItem {
    * lettered). "frame": on a detail sheet, what's inside one detail, at the
    * frame's own scale (design-v0.3 §6).
    */
-  kind: "rail" | "trunking" | "device" | "label" | "dim" | "detail" | "frame" | "earthbar" | "assembly" | "shelf";
+  kind: "rail" | "trunking" | "device" | "label" | "dim" | "detail" | "frame" | "earthbar" | "assembly";
   x: number;
   y: number;
   w: number;
@@ -428,7 +431,7 @@ export interface GaItem {
    * on a rail where it's over one, else screwed to the backplate.
    */
   mount?: "din" | "backplate";
-  /** The shelf it stands on (v0.9 E196), that item's id on the same layout: not fixed, its foot on the shelf's tray. */
+  /** The generic part it stands on (v0.9 E196, E226), that item's id on the same layout: not fixed, its foot on that one's top edge. */
   stands?: string;
   /**
    * A door handle freed from its body (v0.8 E115, *Free its handle*): placed and moved apart from it, as on an
@@ -438,7 +441,7 @@ export interface GaItem {
   /** A label for a device, instead of its tag; a label plate's engraving. */
   text?: string;
   /**
-   * A door device with no schematic part (v0.4.x M5), a pan assembly (v0.9 E153, its `device` what it's made of) or a shelf (v0.9 E196): its
+   * A door device with no schematic part (v0.4.x M5), or a pan assembly (v0.9 E153, its `device` what it's made of): its
    * tag, printed on it and on the bill of materials.
    */
   tag?: string;
@@ -471,7 +474,7 @@ export interface GaItem {
    * runs the way it was drawn.
    */
   upright?: true;
-  /** Trunking's depth, mm (v0.9 E18, as v0.8 E382 left it to rule): set beside its width; unset, none is known. */
+  /** Trunking's depth, mm (v0.9 E18, as v0.8 E382 left it to rule): set beside its width. A generic part's (v0.9 E226): how far out it comes. Unset, none is known. */
   depth?: number;
   /** A label plate's engraved text height, mm. */
   textMm?: number;
@@ -1011,10 +1014,12 @@ export function plantLabel(item: { tag: string; prefix?: string }): string {
 }
 
 /** Field device marks drawn inside a plant view (v0.4.x M1): pictures, or *Other* with letters typed (v0.5 A66). */
-export type PlantMark = "fan" | "pump" | "valve" | "damper" | "meter" | "usage-meter" | "power-supply" | "battery" | "delta-p" | "other";
+export type PlantMark = "fan" | "pump" | "motor" | "valve" | "damper" | "meter" | "usage-meter" | "power-supply" | "battery" | "delta-p" | "other";
 export const PLANT_MARKS: { value: PlantMark; label: string }[] = [
   { value: "fan", label: "Fan" },
   { value: "pump", label: "Pump" },
+  // In place of the Motor part (v0.9 E216, R51): a motor is plant, so it has its earth, its drive and its points.
+  { value: "motor", label: "Motor" },
   { value: "valve", label: "Valve" },
   { value: "damper", label: "Damper" },
   // An energy meter keeps the value "meter" (v0.7 E10); a usage meter is its pair, in m³.
@@ -1025,6 +1030,13 @@ export const PLANT_MARKS: { value: PlantMark; label: string }[] = [
   { value: "delta-p", label: "ΔP" },
   { value: "other", label: "Other" },
 ];
+/** Marks of plant that turns (v0.9 E216): its power input reads *Running* or *Off* in Simulate. */
+export const TURNS: readonly PlantMark[] = ["motor", "fan", "pump"];
+/** Is a plant's power a single line's (v0.9 E216): its power input has one *Line* and no more. */
+export const singleLine = (item: Pick<PlantItem, "points">): boolean => {
+  const p = (item.points ?? []).find((q) => q.form === "supply-in");
+  return !!p && p.pins.filter((t) => p.roles?.[t] === "line").length === 1;
+};
 /** The most letters a mark can have (v0.5 A66). */
 export const MARK_LETTERS = 4;
 /** Letters for the mark *Other*: trimmed, at most four characters. */

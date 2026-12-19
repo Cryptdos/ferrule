@@ -45,7 +45,7 @@
         class="tool"
         class:active={editor.tool === t.tool}
         disabled={!ok}
-        title={ok ? t.how : t.kind === "label" ? "Label plates go on a door front, inside a door or on a backplate" : t.kind === "earthbar" ? "An earth bar goes on the backplate" : t.kind === "assembly" ? "A pan assembly goes on the backplate" : t.kind === "shelf" ? "A shelf goes on the backplate" : t.kind === "dim" ? "" : "Rail and trunking go on the backplate or the door back"}
+        title={ok ? t.how : t.kind === "label" ? "Label plates go on a door front, inside a door or on a backplate" : t.kind === "earthbar" ? "An earth bar goes on the backplate" : t.kind === "assembly" ? "A pan assembly goes on the backplate" : t.kind === "dim" ? "" : "Rail and trunking go on the backplate or the door back"}
         draggable="true"
         ondragstart={(e) => startDrag(e, { bench: "layout", key: t.tool, from: "list" })}
         ondragend={() => (hot.drag = null)}

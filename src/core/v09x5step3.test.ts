@@ -40,9 +40,9 @@ describe("v0.9 E167: self-drilling screws in a backplate only", () => {
       else expect(n("pilot")).toBe(0);
     }
     const left = piecesOf(p).find((x) => x.name === "Left side")!;
-    // Its rail and its trunking, and since v0.9 E209 a door switch and a light screwed down there, by their corners.
+    // Its rail and its trunking, and since v0.9 E209 a door switch and a light screwed down there, and E226 a bracket, by their corners.
     expect(marksOf(p, left).filter((m) => /^(Rail|Trunking)/.test(m.of ?? "")).map((m) => m.kind).sort()).toEqual(["corner", "corner", "corner", "corner", "stud", "stud", "stud", "stud"]);
-    expect(marksOf(p, left).filter((m) => !/^(Rail|Trunking)/.test(m.of ?? "")).map((m) => m.kind)).toEqual(["corner", "corner", "corner", "corner"]);
+    expect(marksOf(p, left).filter((m) => !/^(Rail|Trunking)/.test(m.of ?? "")).map((m) => m.kind)).toEqual(Array(6).fill("corner"));
     expect([...new Set(pages.filter((q) => q.title === "Drill Ø2").map((q) => q.of.replace(/ \(.*/, "")))]).toEqual(["Backplate C1", "Backplate C2"]);
   });
   test("a welded stud on an outer side, top or bottom and inside the door; a bolt or a welded stud on an internal wall", () => {

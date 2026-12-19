@@ -106,11 +106,11 @@ describe("E254: drawn and listed", () => {
     const { p, b } = plate();
     const it = addEarthBar(p, b.id, [300, 400]);
     updateGaItem(p, b.id, it.id, { points: 6, hole: "M8" });
-    expect(billOfMaterials(p).map((r) => r.item)).toContain("Earth bar M8, 6 ways, 250 × 25 mm (no device picked)");
+    expect(billOfMaterials(p).map((r) => r.item)).toContain("Earth bar M8, 6 ways, 250 × 25 mm");
   });
   test("CK-84 reads the ways", () => {
     const { project } = buildKs01(null);
-    expect(earthPointsLine(project)).toBe("9 earth connections on the drawing; the layout's bars have 29 ways");
+    expect(earthPointsLine(project)).toBe("10 earth connections on the drawing; the layout's bars have 29 ways");
   });
 });
 
