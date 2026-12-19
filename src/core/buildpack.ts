@@ -7,6 +7,7 @@
  * changing none of them; measured in whole millimetres from each piece's own datum.
  */
 import { panName, panOf, panParts, panSeats, seatOf, wayName } from "./pan";
+import { SHELF_START, onShelf, shelfName } from "./shelf";
 import { resolveFields } from "./fields";
 import { billOfMaterials, cutList, cutPieces, pieceNumbers } from "./schedules";
 import {
@@ -619,7 +620,9 @@ export function piecesOf(project: Project): Piece[] {
  * the door (v0.9 E164), a part on no rail, as nothing laid out there goes through it.
  */
 function screwedOn(project: Project, page: Page, it: GaItem): boolean {
-  if (it.kind === "earthbar" || it.kind === "assembly") return true;
+  if (it.kind === "earthbar" || it.kind === "assembly" || it.kind === "shelf") return true;
+  // On a shelf (v0.9 E196) it only stands.
+  if (it.stands) return false;
   // On a pan assembly (v0.9 E153, E187) it's fitted to the pan, in its own step: nothing of it goes in the plate.
   if (it.kind !== "device" || doorDevicePart(project, it) || seatOf(project, page, it)) return false;
   return page.ga?.view === "door-back" ? !overRail(page, it) : partMounting(project, page, it) === "backplate";
@@ -1139,7 +1142,7 @@ function pagesOf(project: Project): PackPage[] {
   const screwedOf = (page: Page) => (page.gaItems ?? []).filter((it) => screwedOn(project, page, it)).sort(byPlace);
   for (const page of [...platesP, ...insideP, ...wallsP])
     // What's screwed down near each other goes in one step (v0.9 E112), each with its corners from the datum (E111).
-    fit("Screwed down", page, screwedOf(page), fittedSet(page), () => "screwed", (it, no) => ({ no, what: it.kind === "earthbar" ? `Earth bar ${it.hole ?? "M5"}, ${it.points ?? 10} ways` : nameOf(project, it), size: sizeOf(it), fixed: fixedBy(page, it) }), undefined, { runs: true });
+    fit("Screwed down", page, screwedOf(page), fittedSet(page), () => "screwed", (it, no) => ({ no, what: it.kind === "earthbar" ? `Earth bar ${it.hole ?? "M5"}, ${it.points ?? 10} ways` : it.kind === "shelf" ? `${shelfName(it)} · ${gaItemDevice(project, it)?.name || "Metal shelf"}` : nameOf(project, it), size: sizeOf(it), fixed: fixedBy(page, it), ...(it.kind === "shelf" ? { note: `bent to an L, its tray ${r1(gaItemDevice(project, it)?.d || SHELF_START.d)} out from its foot` } : {}) }), undefined, { runs: true });
   for (const page of [...platesP, ...insideP, ...wallsP]) {
     const runs = (page.gaItems ?? []).filter((it) => it.kind === "trunking" || it.kind === "rail").sort((a, b) => (a.kind === b.kind ? byPlace(a, b) : a.kind === "trunking" ? -1 : 1));
     fit(
@@ -1172,7 +1175,7 @@ function pagesOf(project: Project): PackPage[] {
   for (const page of [...platesP, ...insideP, ...wallsP]) {
     const all = page.gaItems ?? [];
     const rails = all.filter((it) => it.kind === "rail").sort(byPlace);
-    const devices = all.filter((it) => it.kind === "device" && !doorDevicePart(project, it) && !screwedOn(project, page, it) && !(wallsP.includes(page) && goesThrough(page)(it)));
+    const devices = all.filter((it) => it.kind === "device" && !doorDevicePart(project, it) && !screwedOn(project, page, it) && !it.stands && !(wallsP.includes(page) && goesThrough(page)(it)));
     // A pan assembly, screwed down already: its ways' parts and its incomer, in one step each (v0.9 E153).
     for (const asm of all.filter((it) => it.kind === "assembly").sort(byPlace)) {
       const on = panSeats(project).filter((s) => s.page.id === page.id && s.seat.asm.id === asm.id);
@@ -1209,5 +1212,9 @@ function pagesOf(project: Project): PackPage[] {
       });
     }
   }
+  // Last of all, what only stands (v0.9 E196): on a shelf, which was screwed down with the rest.
+  for (const page of platesP)
+    for (const s of (page.gaItems ?? []).filter((it) => it.kind === "shelf").sort(byPlace))
+      fit(`On ${shelfName(s)}: what stands on it`, page, onShelf(page, s), fittedSet(page), () => "stands", (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it), note: "stands on the shelf, not fixed" }), undefined, { inOrder: true });
   return out;
 }

@@ -822,7 +822,8 @@ export function mountingChecks(project: Project): Finding[] {
   const out: Finding[] = [];
   for (const page of project.pages)
     for (const it of page.gaItems ?? []) {
-      if (it.kind !== "device" || !page.ga || page.ga.view === "detail") continue;
+      // What stands on a shelf (v0.9 E196) is mounted no way: it only stands.
+      if (it.kind !== "device" || it.stands || !page.ga || page.ga.view === "detail") continue;
       const ticks = gaItemDevice(project, it)?.mounting;
       if (!ticks?.length) continue;
       const as = placedAs(project, page, it);

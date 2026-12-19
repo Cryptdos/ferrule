@@ -12,6 +12,7 @@ import { Nets, wiringOf } from "./wiring";
 import { displayTag, elementTexts, partTag } from "./tags";
 import { address, printedTerminal } from "./xref";
 import { bareTerminalSize, earthBarSize, gaItemDevice, gaSizes, gaWords, sizeKey, stripPartPieces } from "./ga";
+import { SHELF_START, shelfSays } from "./shelf";
 import { bomWhat, holdsTag, stripBom, stripNames, stripPieces } from "./strips";
 import { controllerName, controllerOfModule, controllersInOrder, moduleTypeName, pointLabel, viewsOf } from "./modules";
 import { formLabel, pointOfPin, printedPin } from "./points";
@@ -577,6 +578,10 @@ export function billOfMaterials(project: Project): BomRow[] {
         // A pan assembly (v0.9 E153): one part, its rails, its busbar and its bars in it.
         const dev = gaItemDevice(project, it);
         add(dev ? `dev:${dev.id}` : "assembly", { item: dev?.name ?? "Pan assembly (no device picked)", maker: dev?.maker ?? "", part: dev?.part ?? "", quantity: 1, unit: "each" }, [it.tag ?? ""]);
+      } else if (it.kind === "shelf") {
+        // A shelf (v0.9 E196): someone makes it, so its sizes are with its name.
+        const dev = gaItemDevice(project, it);
+        add(dev ? `dev:${dev.id}` : "shelf", { item: `${dev?.name ?? "Metal shelf"}, ${shelfSays({ w: it.w, h: it.h, d: dev?.d || SHELF_START.d })}`, maker: dev?.maker ?? "", part: dev?.part ?? "", quantity: 1, unit: "each" }, [it.tag ?? ""]);
       } else if (it.kind === "earthbar") {
         // An earth bar (v0.8 E149, E254): its device when one's picked, else its thread, ways and length × width. No tag.
         const dev = gaItemDevice(project, it);

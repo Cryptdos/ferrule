@@ -113,8 +113,9 @@ export const FORMAT = "ferrule";
  * 109: v0.9.x5 step 11 (v0.9 E203, E190), how far the panel's backplates stand off its back (`standoff`), and whether it has a mounting frame (`frame`).
  * 110: v0.9.x5 step 15 (v0.9 E194), a socket outlet's device's *Gangs* and *RCD* (`gangs`, `rcd`).
  * 111: v0.9.x5 step 16 (v0.9 E195), what a plant's device is drawn as in 3D (`model3d`).
+ * 112: v0.9.x5 step 17 (v0.9 E196), a metal shelf on a layout (GaItem kind "shelf"), and a part set to stand on it (`stands`).
  */
-export const FORMAT_VERSION = 111;
+export const FORMAT_VERSION = 112;
 
 export type ParamValue = string | number | boolean;
 
@@ -411,7 +412,7 @@ export interface GaItem {
    * lettered). "frame": on a detail sheet, what's inside one detail, at the
    * frame's own scale (design-v0.3 §6).
    */
-  kind: "rail" | "trunking" | "device" | "label" | "dim" | "detail" | "frame" | "earthbar" | "assembly";
+  kind: "rail" | "trunking" | "device" | "label" | "dim" | "detail" | "frame" | "earthbar" | "assembly" | "shelf";
   x: number;
   y: number;
   w: number;
@@ -427,6 +428,8 @@ export interface GaItem {
    * on a rail where it's over one, else screwed to the backplate.
    */
   mount?: "din" | "backplate";
+  /** The shelf it stands on (v0.9 E196), that item's id on the same layout: not fixed, its foot on the shelf's tray. */
+  stands?: string;
   /**
    * A door handle freed from its body (v0.8 E115, *Free its handle*): placed and moved apart from it, as on an
    * offset shaft kit. Unset, a handle and its body are kept in line through the door.
@@ -435,7 +438,7 @@ export interface GaItem {
   /** A label for a device, instead of its tag; a label plate's engraving. */
   text?: string;
   /**
-   * A door device with no schematic part (v0.4.x M5), or a pan assembly (v0.9 E153, its `device` what it's made of): its
+   * A door device with no schematic part (v0.4.x M5), a pan assembly (v0.9 E153, its `device` what it's made of) or a shelf (v0.9 E196): its
    * tag, printed on it and on the bill of materials.
    */
   tag?: string;

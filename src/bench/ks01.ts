@@ -47,6 +47,7 @@ import { setPanelSet, addWall, arrangeAsNet, ensurePanel, setPanelSize, splitPla
   placeView,
   addPage,
   addProjectDevice,
+  addShelf,
   setDevices,
   setStripSetup,
   addJumper,
@@ -2567,6 +2568,12 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // so. *Backplate stands off* at 0: it goes.
   updateProjectDevice(p, psu.device!, { d: 130, mounting: ["backplate"] });
   addGaItem(p, panelPlates(p)[1]!.id, { kind: "device", x: 257, y: 500, w: 40, h: 90, refs: [], module: psu.id });
+  // v0.9 E196: a metal shelf below it, 200 wide, its upright 60 and its tray 120 out, and the second UPS (T14-23) standing
+  // on it: on the bill and marked out as anything screwed down is; what stands on it isn't, and goes with it.
+  const shelfDev = addProjectDevice(p, { maker: "", name: "Metal shelf", part: "", kind: "shelf", w: 200, h: 60, d: 120, mounting: ["backplate"] });
+  const shelf = addShelf(p, panelPlates(p)[1]!.id, [130, 750], shelfDev.id);
+  const standing = addGaItem(p, panelPlates(p)[1]!.id, { kind: "device", x: 90, y: 600, w: 45, h: 90, refs: [], module: plant.ups2!.id });
+  updateGaItem(p, panelPlates(p)[1]!.id, standing.id, { stands: shelf.id });
   // v0.9 E153: sheets 36 and 37's board on backplate C1, a detail of it on sheet 38: each part dropped by its way goes onto it.
   {
     const c1 = panelPlates(p)[0]!;
