@@ -1,11 +1,11 @@
-/** v0.9.x5 step 12: the doors' locks (E191 a rod lock on every door, a centre latch from 600 mm high, and the key it takes). */
+/** v0.9.x5 step 12: the doors' locks (E191, and by its height since E262, and the key it takes). */
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { panelSet, type PanelSet } from "./annotations";
 import { LOCK_KEYS, lockKey, lockModel, lockSaid } from "./doorlock";
 import { DOOR_FRAME, panelFront } from "./ga";
 import { newProject, type Project } from "./model";
-import { LATCH_FROM, doorFrameModel, doorFurniture } from "./models3d";
+import { doorFrameModel, doorFurniture, locksAt } from "./models3d";
 import { buildKs01 } from "../bench/ks01";
 import { ensurePanel, setPanelSet, setPanelSize, splitDoor } from "./ops";
 import { panel3d } from "./panel3d";
@@ -19,30 +19,39 @@ const latch = (s: readonly Solid[]) => s.flatMap((x) => (x.t === "box" && x.x[1]
 const door = (w: number, h: number, hinge: "left" | "right" = "left") => doorFurniture({ w, h, t: 2, hinge }, true);
 const say = (p: Project, value: string, set: PanelSet = "panel") => setPanelSet(p, set, panelSet(p, set).map((r) => (r.key === "lock" ? { ...r, on: true, value } : r)));
 
-describe("v0.9 E191: every door has a rod lock", () => {
-  test("a rod to its top and one to its bottom down the lock's edge, each in its guides, inside the door, small doors too", () => {
-    for (const [w, h] of [[300, 400], [600, 800], [800, 2000]] as const)
-      for (const hinge of ["left", "right"] as const) {
-        const s = door(w, h, hinge);
-        const r = rods(s);
-        expect(r.length).toBe(2);
-        const [up, down] = r.map((x) => [Math.min(...x.prof.map((p) => p[1])), Math.max(...x.prof.map((p) => p[1]))]);
-        expect([up![0], down![1]]).toEqual([8, h - 8]);
-        // At the edge away from its hinges.
-        for (const x of r) expect(hinge === "left" ? x.at[0] > w * 0.9 : x.at[0] < w * 0.1).toBe(true);
-        expect(guides(s).length).toBeGreaterThanOrEqual(2);
-        for (const g of guides(s)) {
-          expect(g.z).toEqual([-19, -2]);
-          expect(r.some((x) => x.at[0] > g.x[0] && x.at[0] < g.x[1])).toBe(true);
-        }
+describe("v0.9 E191, E262: a door's locks go by its height", () => {
+  const cases = (f: (w: number, h: number, hinge: "left" | "right") => void) => {
+    for (const [w, h] of [[300, 400], [500, 500], [600, 800], [800, 1000], [800, 2000]] as const) for (const hinge of ["left", "right"] as const) f(w, h, hinge);
+  };
+  test("one halfway down under 600; two, 150 in from its top and its foot, to 1000; one halfway from there", () => {
+    expect([400, 599, 600, 800, 999, 1000, 1200].map(locksAt)).toEqual([[200], [299.5], [150, 450], [150, 650], [150, 849], [500], [600]]);
+    cases((w, h, hinge) => {
+      const at: [number, number][] = [];
+      doorFurniture({ w, h, t: 2, hinge }, true, (x, y) => (at.push([x, y]), []));
+      expect(at.map((q) => q[1])).toEqual(locksAt(h));
+      // At the edge away from its hinges, each with its tongue behind the enclosure's rim there.
+      const s = door(w, h, hinge);
+      expect(latch(s).map((l) => (l.y[0] + l.y[1]) / 2)).toEqual(locksAt(h));
+      for (const l of latch(s)) {
+        expect(hinge === "left" ? l.x[1] > w - 14 && l.x[1] <= w : l.x[0] < 14 && l.x[0] >= 0).toBe(true);
+        expect(l.z[1]).toBeLessThan(-2 - 2);
       }
+    });
   });
-  test("a centre latch by the lock from 600 mm high, and none under it", () => {
-    expect(LATCH_FROM).toBe(600);
-    expect([599, 600, 1200].map((h) => latch(door(600, h)).length)).toEqual([0, 1, 1]);
-    const [l] = latch(door(600, 1200));
-    expect((l!.y[0] + l!.y[1]) / 2).toBe(600);
-    expect(l!.x[1]).toBeGreaterThan(600 - 28);
+  test("only one 1000 high and over works rods, to its top and its foot, each in its guides", () => {
+    cases((w, h, hinge) => {
+      const s = door(w, h, hinge);
+      const r = rods(s);
+      expect([r.length, guides(s).length > 0]).toEqual(h >= 1000 ? [2, true] : [0, false]);
+      if (!r.length) return;
+      const [up, down] = r.map((x) => [Math.min(...x.prof.map((p) => p[1])), Math.max(...x.prof.map((p) => p[1]))]);
+      expect([up![0], down![1]]).toEqual([8, h - 8]);
+      for (const x of r) expect(hinge === "left" ? x.at[0] > w * 0.9 : x.at[0] < w * 0.1).toBe(true);
+      for (const g of guides(s)) {
+        expect(g.z).toEqual([-19, -2]);
+        expect(r.some((x) => x.at[0] > g.x[0] && x.at[0] < g.x[1])).toBe(true);
+      }
+    });
   });
   test("where the door has a frame, its rods are between the door's edge and the frame", () => {
     const frame = doorFrameModel(800, 1200, 2, DOOR_FRAME).flatMap((s) => (s.t === "box" && s.m === "metal" ? [s] : []));
@@ -55,7 +64,7 @@ describe("v0.9 E191: every door has a rod lock", () => {
     setPanelSize(p, { w: 1000, h: 1200, d: 300 });
     splitDoor(p, panelFront(p)!.id, 0, 0, "down");
     const v = panel3d(p)!;
-    expect(v.leaves.map((l) => rods(l.furniture).length)).toEqual([2, 2]);
+    expect(v.leaves.map((l) => [latch(l.furniture).length, rods(l.furniture).length])).toEqual([[1, 2], [1, 2]]);
     expect(v.blocks).toEqual([]);
     expect(billOfMaterials(buildKs01(null).project).some((r) => /\b(lock|latch|rods?)\b/i.test(r.item))).toBe(false);
   });
@@ -80,7 +89,7 @@ describe("v0.9 E191: the key a lock takes", () => {
     const has = (v: string) => {
       const l = panel3d(p)!.leaves[0]!;
       const x = l.w - 28;
-      const want = lockModel(x, l.h / 2, lockKey(v));
+      const want = locksAt(l.h).flatMap((y) => lockModel(x, y, lockKey(v)));
       return want.every((w) => on().some((s) => JSON.stringify(s) === JSON.stringify(w)));
     };
     expect([lockSaid(p), has("")]).toEqual(["", true]);
@@ -89,7 +98,7 @@ describe("v0.9 E191: the key a lock takes", () => {
     say(p, "Double bit 5 mm");
     expect([lockSaid(p), has("Double bit 5 mm")]).toEqual(["Double bit 5 mm", true]);
     say(p, "Key type, padlockable");
-    expect(JSON.stringify(on())).toContain(JSON.stringify(lockModel(panel3d(p)!.leaves[0]!.w - 28, panel3d(p)!.leaves[0]!.h / 2, undefined)).slice(1, -1));
+    expect(JSON.stringify(on())).toContain(JSON.stringify(lockModel(panel3d(p)!.leaves[0]!.w - 28, locksAt(panel3d(p)!.leaves[0]!.h)[0]!, undefined)).slice(1, -1));
   });
   test("its box offers the list and takes what's typed", () => {
     const w = read("web/components/PanelWindow.svelte");
