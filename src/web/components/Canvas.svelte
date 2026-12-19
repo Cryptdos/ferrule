@@ -1714,7 +1714,7 @@
     const rb = selectedRatingBlock();
     if (rb && pointInRect(pt, rb.r, 0.2)) {
       // A timer's line left where it's put follows its label's place (v0.8 E368): it's dragged on from there.
-      gesture = { kind: "ratingblock", id: rb.el.id, start: pt, from: rb.el.ratingAt ?? (isTimerCoil(rb.el) && rb.el.labelAt ? rb.el.labelAt : [0, 0]), delta: [0, 0] };
+      gesture = { kind: "ratingblock", id: rb.el.id, start: pt, from: rb.el.ratingAt ?? geoms.get(rb.el.id)?.rateShift ?? (isTimerCoil(rb.el) && rb.el.labelAt ? rb.el.labelAt : [0, 0]), delta: [0, 0] };
       return;
     }
     // The selected part's label block moves as one (v0.4.x T14).

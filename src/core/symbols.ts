@@ -107,6 +107,8 @@ export interface Geometry {
   bbox: Rect;
   /** How far its name was put from where a drag is measured from (v0.9 E246), where it wasn't dragged. */
   nameShift?: Vec;
+  /** How far its rating was put from where a drag is measured from (v0.9 E244), where it wasn't dragged. */
+  rateShift?: Vec;
 }
 
 export interface ParamDef {
@@ -1606,12 +1608,14 @@ const SYMBOLS: SymbolDef[] = [
         // An earth terminal: the earth sign hanging from a stub off its lower left,
         // clear of its leads and of a strip line through it.
         ...(earth ? [line([-0.32, 0.32], [-0.9, 0.9]), ...earthSign([-0.9, 0.9], 0.9)] : []),
-        // The terminal's number sits beside it, across the wire, so it doesn't read as a wire number.
-        text(0.6, 0.1, "{tag}", TAG, "start", "tag"),
+        // The terminal's number sits beside it, across the wire, so it doesn't read as a wire number; up the page just
+        // right of its wire where the next is too near (v0.9 E244): a wire's own is always on its left (DR-24).
+        t?.up ? ({ ...text(0.6 + TAG * CAP_HEIGHT, -0.3, "{tag}", TAG, "start", "tag"), vertical: true, stay: true } as Prim) : text(0.6, 0.1, "{tag}", TAG, "start", "tag"),
         // Its strip on the other side, when asked for.
         ...(strip ? [text(-0.6, -0.15, strip, DETAIL, "end", "note")] : []),
-        ...(rating ? [ratingText(0.65, -1.6, rating)] : []),
-        ...(el.label ? [text(0.65, 1.0, "{label}", DETAIL, "start", "label")] : []),
+        // With its number up there, its rating goes where its label would, and the label under it.
+        ...(rating ? [ratingText(0.65, t?.up ? 1.0 : -1.6, rating)] : []),
+        ...(el.label ? [text(0.65, rating && t?.up ? 1.0 + DETAIL * LINE : 1.0, "{label}", DETAIL, "start", "label")] : []),
       );
       return {
         prims,
@@ -3539,6 +3543,10 @@ export interface GeometryText {
   coil?: CoilType;
   /** A protective or switching part's rating from its device (v0.8 E107), printed in place of what's typed: *10 A type B*. */
   rating?: string;
+  /** A loose terminal's number written up the page, the next too near for it across (v0.9 E244, `crowding.ts`). */
+  up?: boolean;
+  /** Its rating under its label on the left, with a wire or a part in its way on the right (v0.9 E244). */
+  aside?: boolean;
   /** A controller map's boxes. */
   modules?: MapEntry[];
   /** A network diagram's networks and devices. */
@@ -3673,9 +3681,10 @@ export function localGeometry(el: Element, texts: string | GeometryText): Geomet
       if (q.t === "text" && q.ownTag) prims[i] = { ...q, at: [q.at[0] + dx, q.at[1] + dy] };
     }
   }
-  // The rating moved by hand, by itself (v0.8 E40).
-  if (el.ratingAt && (el.ratingAt[0] || el.ratingAt[1])) {
-    const [dx, dy] = el.ratingAt;
+  // The rating moved by hand, by itself (v0.8 E40); or under the label, where it has no room of its own (v0.9 E244).
+  const rateShift = t.aside ? shiftUnder(prims) : undefined;
+  if (rateShift || (el.ratingAt && (el.ratingAt[0] || el.ratingAt[1]))) {
+    const [dx, dy] = (rateShift ?? el.ratingAt)!;
     for (let i = 0; i < prims.length; i++) {
       const q = prims[i]!;
       if (q.t === "text" && q.rating) prims[i] = { ...q, at: [q.at[0] + dx, q.at[1] + dy] };
@@ -3694,7 +3703,17 @@ export function localGeometry(el: Element, texts: string | GeometryText): Geomet
   }
   // A plant view's text under its box is part of its extent (v0.4.x F4), so the router and checks see it.
   if (el.symbol === "plant-view" && !el.params.pmod) for (const p of prims) if (p.t === "text" && p.block && p.text) bbox = unionRect(bbox, textBounds(p));
-  return { prims, terminals, body, bbox, ...(nameShift ? { nameShift } : {}) };
+  return { prims, terminals, body, bbox, ...(nameShift ? { nameShift } : {}), ...(rateShift ? { rateShift } : {}) };
+}
+
+/** How far a rating moves to sit under its part's tag and label, ending where they end (v0.9 E244). */
+function shiftUnder(prims: Prim[]): Vec | undefined {
+  const words = prims.flatMap((p) => (p.t === "text" && p.text && inLabelBlock(p) ? [p] : []));
+  const rating = prims.find((p) => p.t === "text" && p.rating);
+  const last = words.sort((a, b) => b.at[1] - a.at[1])[0];
+  if (!last || rating?.t !== "text") return undefined;
+  const y = last.at[1] + (last.role === "tag" ? LABEL_Y - 1.25 - 0.5 : DETAIL * LINE);
+  return [last.at[0] - textWidth(rating.text, rating.size) - rating.at[0], y - rating.at[1]];
 }
 
 /** How far a name moves from under its box to stand beside it (v0.9 E246), its lines centred on each other as they were. */
