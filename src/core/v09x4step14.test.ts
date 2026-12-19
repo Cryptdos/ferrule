@@ -7,7 +7,7 @@ import { buildPack } from "./buildpack";
 import { checkProject } from "./checks";
 import { candidateFits, placedAs } from "./ga";
 import { newProject } from "./model";
-import { addGaItem, ensurePanel } from "./ops";
+import { addGaItem, ensurePanel, addPlant } from "./ops";
 import { surfacesOf } from "./panel";
 import { PANEL_GAP, PANEL_VIEWS, inView, panelPicture } from "./panelview";
 
@@ -76,7 +76,7 @@ describe("E88: rail and trunking on the sides", () => {
     expect(addGaItem(p, left.id, { kind: "trunking", x: 20, y: 200, w: 200, h: 40 }).kind).toBe("trunking");
     expect(() => addGaItem(p, left.id, { kind: "label", x: 10, y: 10, w: 40, h: 15 })).toThrow();
     const on = addGaItem(p, left.id, { kind: "device", x: 50, y: 75, w: 36, h: 85, refs: [], text: "Heater" });
-    const through = addGaItem(p, left.id, { kind: "device", x: 50, y: 400, w: 120, h: 120, refs: [], text: "Fan" });
+    const through = addGaItem(p, left.id, { kind: "device", x: 50, y: 400, w: 120, h: 120, refs: [], module: addPlant(p, "FAN", "Filter fan", ["L", "N"], { prefix: "M" }).id });
     expect([placedAs(p, left, on), placedAs(p, left, through)]).toEqual(["din", "side"]);
     expect(candidateFits({ door: false }, "side-left")).toBe(true);
     expect(candidateFits({ door: true }, "side-left")).toBe(false);

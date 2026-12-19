@@ -2,6 +2,7 @@
  * Rule checks (DESIGN.md §6, §7, §10). Each finding names the elements
  * involved so the UI can jump to them.
  */
+import { isGeneric } from "./stands";
 import { sheetName } from "./panel";
 import { distributionChecks, supplyChecks, supplyJoins, switchedLineChecks } from "./supplies";
 
@@ -828,7 +829,7 @@ export function mountingChecks(project: Project): Finding[] {
   const out: Finding[] = [];
   for (const page of project.pages)
     for (const it of page.gaItems ?? []) {
-      // What stands on a shelf (v0.9 E196) is mounted no way: it only stands.
+      // What stands on another part (v0.9 E196, E226) is mounted no way: it only stands.
       if (it.kind !== "device" || it.stands || !page.ga || page.ga.view === "detail") continue;
       const ticks = gaItemDevice(project, it)?.mounting;
       if (!ticks?.length) continue;
@@ -857,7 +858,7 @@ export function cutoutChecks(project: Project): Finding[] {
     if (!throughPage(project, page)) continue;
     for (const it of page.gaItems ?? [])
       if (it.kind === "device" && throughPage(project, page, it) && !doorCutout(project, it))
-        out.push({ level: "warning", message: `${sheetName(page)}: ${gaItemName(project, it) || "a device"}${it.part === "handle" ? "'s handle" : ""} has no cut-out set: give its device a cut-out`, pageId: page.id, ids: [it.id] });
+        out.push({ level: "warning", message: `${sheetName(page)}: ${gaItemName(project, it) || "a device"}${it.part === "handle" ? "'s handle" : ""} has no cut-out set: ${isGeneric(it) ? "set its cut-out" : "give its device a cut-out"}`, pageId: page.id, ids: [it.id] });
   }
   return out;
 }

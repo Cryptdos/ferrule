@@ -41,8 +41,8 @@ describe("v0.9 E203: the room behind the backplate counts in the depth check", (
     const pairs = () => depthClashes(p).map((c) => [gaItemName(p, c.a.it), gaItemName(p, c.b.it)]);
     expect(pairs()).toContainEqual(["S31-11", "T14-6"]);
     expect(said(p, /T14-6/)).toContain("Door: S31-11 meets T14-6 on Backplate C2 inside the enclosure (depths 80 and 130 mm)");
-    // All but what stands on a shelf, in front of its upright (v0.9 E196).
-    for (const b of enclosureBoxes(p)!.backplate.filter((x) => !x.it.stands)) expect(b.z).toEqual([51, 51 + b.d]);
+    // What stands on a tray among them (v0.9 E226).
+    for (const b of enclosureBoxes(p)!.backplate) expect(b.z).toEqual([51, 51 + b.d]);
     setStandoff(p, 0);
     expect(pairs()).not.toContainEqual(["S31-11", "T14-6"]);
     // The one with the side's fan doesn't hang on it.

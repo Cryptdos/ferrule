@@ -20,7 +20,7 @@ import { contactOperator, getSymbol, isTimerCoil, isProtective } from "./symbols
 import { controllerName, modulesOf, viewsOf } from "./modules";
 import { buttonOf, isSlave, lampIn, slavesOf } from "./xref";
 import { PAN_START, onPan, panName, panOf, panSeats, panSize, seatOf } from "./pan";
-import { SHELF_SHEET, SHELF_START, onShelf, seatOnShelves, shelfName } from "./shelf";
+import { isGeneric, seatStanding, standingOn } from "./stands";
 import { resolveFields } from "./fields";
 import { displayTag } from "./tags";
 import { CAP_HEIGHT, textWidth } from "./textwidth";
@@ -432,8 +432,8 @@ export function viewTakes(view: GaView, kind: GaItem["kind"]): boolean {
   if (kind === "rail" || kind === "trunking") return view !== "door-front";
   // An earth bar (v0.8 E149) goes on a backplate, as the copper bars on one do.
   if (kind === "earthbar") return view === "backplate";
-  // A pan assembly (v0.9 E153) is screwed to a backplate; so is a shelf (v0.9 E196).
-  if (kind === "assembly" || kind === "shelf") return view === "backplate";
+  // A pan assembly (v0.9 E153) is screwed to a backplate.
+  if (kind === "assembly") return view === "backplate";
   return true;
 }
 
@@ -483,7 +483,7 @@ export function drawnGaItems(project: Project, page: Page): DrawnGaItem[] {
   // A set order whatever was added first (v0.8 E252): label plates under everything (E183), door devices mounted
   // through them; then trunking, rails and earth bars; then devices and strips; then details, frames and dimensions.
   // A plate's words are drawn again last, over what's on it (GaLayer).
-  const rank = (it: GaItem) => (it.kind === "label" ? 0 : it.kind === "trunking" || it.kind === "rail" || it.kind === "earthbar" || it.kind === "assembly" || it.kind === "shelf" ? 1 : it.kind === "device" ? 2 : 3);
+  const rank = (it: GaItem) => (it.kind === "label" ? 0 : it.kind === "trunking" || it.kind === "rail" || it.kind === "earthbar" || it.kind === "assembly" ? 1 : it.kind === "device" ? 2 : 3);
   return out.map((d, i) => ({ d, i })).sort((a, b) => rank(a.d.it) - rank(b.d.it) || a.i - b.i).map((x) => x.d);
 }
 
@@ -493,7 +493,7 @@ export function drawnGaItems(project: Project, page: Page): DrawnGaItem[] {
  * alike, the later one, as it's drawn over the other (a lamp over an isolator's handle couldn't be picked).
  */
 export function pickOrder(items: GaItem[]): GaItem[] {
-  const rank = (it: GaItem) => (it.kind === "dim" ? 0 : it.kind === "device" || it.kind === "frame" ? 1 : it.kind === "label" ? 2 : it.kind === "earthbar" || it.kind === "assembly" || it.kind === "shelf" ? 3 : it.kind === "detail" ? 5 : 4);
+  const rank = (it: GaItem) => (it.kind === "dim" ? 0 : it.kind === "device" || it.kind === "frame" ? 1 : it.kind === "label" ? 2 : it.kind === "earthbar" || it.kind === "assembly" ? 3 : it.kind === "detail" ? 5 : 4);
   return items.map((it, i) => ({ it, i })).sort((a, b) => rank(a.it) - rank(b.it) || b.i - a.i).map((x) => x.it);
 }
 
@@ -653,8 +653,6 @@ export const SUITS: { key: string; label: string }[] = [
   { key: "earthBar", label: "Earth bar" },
   // A pan assembly on the layout (v0.9 E153): one piece, with a tag.
   { key: "assembly", label: "Pan assembly" },
-  // A metal shelf on the layout (v0.9 E196): screwed to the backplate, a part standing on it; with a tag.
-  { key: "shelf", label: "Metal shelf" },
 ];
 
 /**
@@ -730,7 +728,7 @@ export function elementDevice(project: Project, el: Element): ProjectDevice | un
 
 /** The device of what a GA item places: its part, its strip, or its plant item. A door handle has none. */
 export function gaItemDevice(project: Project, it: GaItem): ProjectDevice | undefined {
-  if (it.kind === "earthbar" || it.kind === "assembly" || it.kind === "shelf") return deviceById(project, it.device);
+  if (it.kind === "earthbar" || it.kind === "assembly") return deviceById(project, it.device);
   if (it.kind !== "device" || it.part) return undefined;
   if (it.module) return deviceById(project, project.plant.find((x) => x.id === it.module)?.device);
   const strip = itemStrip(project, it);
@@ -2001,9 +1999,9 @@ export const isDoorMeter = (project: Project, page: Page, it: GaItem): boolean =
  * typed), and for what's sized another way, a door device (`doorDeviceSize`) or a terminal strip (its blocks).
  */
 export function partDeviceSize(project: Project, it: GaItem): { w: number; h: number; d: number } | null {
-  if (it.kind === "assembly" || it.kind === "shelf") {
+  if (it.kind === "assembly") {
     const dev = gaItemDevice(project, it);
-    return dev ? { w: dev.w, h: dev.h, d: dev.d } : it.kind === "shelf" ? { ...SHELF_START } : panSize(PAN_START);
+    return dev ? { w: dev.w, h: dev.h, d: dev.d } : panSize(PAN_START);
   }
   if (it.kind !== "device" || it.part || doorDevicePart(project, it) || itemStrip(project, it)) return null;
   const dev = gaItemDevice(project, it);
@@ -2114,8 +2112,8 @@ export function syncDoorDevices(project: Project): boolean {
         changed = true;
       }
     }
-    // What stands on a shelf is on its tray (v0.9 E196), after whatever either's size is now.
-    if (seatOnShelves(pg)) changed = true;
+    // What stands on a generic part is on its top edge (v0.9 E226), after whatever either's size is now.
+    if (seatStanding(pg)) changed = true;
   }
   return changed;
 }
@@ -2586,7 +2584,7 @@ export function onTrunking(page: Page, items: GaItem[] = page.gaItems ?? []): { 
   if (!runs.length) return [];
   const out: { item: GaItem; run: GaItem }[] = [];
   for (const it of items) {
-    if (it.kind !== "device" && it.kind !== "earthbar" && it.kind !== "assembly" && it.kind !== "shelf") continue;
+    if (it.kind !== "device" && it.kind !== "earthbar" && it.kind !== "assembly") continue;
     for (const run of runs) if (overlaps(it, run)) out.push({ item: it, run });
   }
   return out;
@@ -2596,7 +2594,6 @@ export function onTrunking(page: Page, items: GaItem[] = page.gaItems ?? []): { 
 export function gaItemName(project: Project, it: GaItem): string {
   if (it.kind === "earthbar") return "An earth bar";
   if (it.kind === "assembly") return panName(it);
-  if (it.kind === "shelf") return shelfName(it);
   if (it.module) {
     const m = project.plant.find((x) => x.id === it.module);
     if (m?.tag) return m.tag;
@@ -2638,9 +2635,9 @@ export function railSlots(it: { w: number; h: number; upright?: true; kind?: str
 export function withRailKit(page: Page, ids0: string[], project?: Project): string[] {
   // A pan assembly goes with what's on its ways and in its slot (v0.9 E153).
   const pans = project ? (page.gaItems ?? []).filter((i) => i.kind === "assembly" && ids0.includes(i.id)) : [];
-  // A shelf goes with what stands on it (v0.9 E196).
-  const shelves = (page.gaItems ?? []).filter((i) => i.kind === "shelf" && ids0.includes(i.id));
-  const ids = pans.length || shelves.length ? [...new Set([...ids0, ...pans.flatMap((a) => onPan(project!, page, a).map((i) => i.id)), ...shelves.flatMap((s) => onShelf(page, s).map((i) => i.id))])] : ids0;
+  // What something stands on goes with it (v0.9 E226).
+  const under = (page.gaItems ?? []).filter((i) => isGeneric(i) && ids0.includes(i.id) && standingOn(page, i).length);
+  const ids = pans.length || under.length ? [...new Set([...ids0, ...pans.flatMap((a) => onPan(project!, page, a).map((i) => i.id)), ...under.flatMap((s) => standingOn(page, s).map((i) => i.id))])] : ids0;
   const rails = new Set((page.gaItems ?? []).filter((i) => i.kind === "rail" && ids.includes(i.id)).map((i) => i.id));
   if (!rails.size) return ids;
   const out = new Set(ids);
@@ -2708,8 +2705,9 @@ export function socketIn(project: Project, it: GaItem): Element | undefined {
   return undefined;
 }
 
-/** A part that's never put through a side (v0.9 E209): a contact worked by position, a plant whose device is drawn as a light, or a socket outlet (v0.9 E219). */
+/** A part that's never put through a side (v0.9 E209): a contact worked by position, a plant whose device is drawn as a light, a socket outlet (v0.9 E219), or a generic part (v0.9 E226). */
 function standsOnSide(project: Project, it: GaItem): boolean {
+  if (isGeneric(it)) return true;
   if (it.kind !== "device" || it.part) return false;
   if (it.module) return gaItemDevice(project, it)?.model3d === "light";
   const id = it.refs?.[0];
@@ -2736,10 +2734,10 @@ export interface DepthBox {
   z: [number, number];
 }
 
-/** What a part's depth is (v0.9 E4): its device's, or trunking's own (v0.9 E18), where it's set. None is passed over, never guessed. */
+/** What a part's depth is (v0.9 E4): its device's, or trunking's own (v0.9 E18) or a generic part's (v0.9 E226), where it's set. None is passed over, never guessed. */
 export function depthOf(project: Project, it: GaItem): number | null {
-  if (it.kind === "trunking") return it.depth && it.depth > 0 ? it.depth : null;
-  if (it.kind !== "device" && it.kind !== "shelf") return null;
+  if (it.kind === "trunking" || isGeneric(it)) return it.depth && it.depth > 0 ? it.depth : null;
+  if (it.kind !== "device") return null;
   // A socket outlet's box (v0.9 E219): it has no device to say it.
   const socket = socketIn(project, it);
   if (socket) return socketSize(socket).d;
@@ -2784,10 +2782,7 @@ export function enclosureBoxes(project: Project, plate?: Page): { backplate: Dep
     const [ox, oy] = [c.x + r.x, c.y + r.y];
     for (const it of pl.gaItems ?? []) {
       const d = depthOf(project, it);
-      // A shelf's as deep as its tray only along its foot (v0.9 E196); what stands on it is in front of its upright.
-      const top = it.kind === "shelf" ? it.y + it.h - SHELF_SHEET : it.y;
-      const from = off + (it.stands ? SHELF_SHEET : 0);
-      if (d) out.backplate.push({ page: pl, it, d, x: [ox + it.x, ox + it.x + it.w], y: [oy + top, oy + it.y + it.h], z: [from, from + d] });
+      if (d) out.backplate.push({ page: pl, it, d, x: [ox + it.x, ox + it.x + it.w], y: [oy + it.y, oy + it.y + it.h], z: [off, off + d] });
     }
   }
   for (const side of project.pages.filter((p) => isWallView(p.ga?.view)))

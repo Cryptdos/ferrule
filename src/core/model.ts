@@ -115,7 +115,8 @@ export const FORMAT = "ferrule";
  * 111: v0.9.x5 step 16 (v0.9 E195), what a plant's device is drawn as in 3D (`model3d`).
  * 112: v0.9.x5 step 17 (v0.9 E196), a metal shelf on a layout (GaItem kind "shelf"), and a part set to stand on it (`stands`).
  * 113: v0.9.x6 PR 2, no Motor part: a motor is plant with that mark (v0.9 E216); a socket outlet's *Gangs*, *Built in*
- *     and *Allow for* on the part, its device gone (v0.9 E219).
+ *     and *Allow for* on the part, its device gone (v0.9 E219); no metal shelf (`shelf`): a generic part with a *Depth*
+ *     (`depth`), which a part can stand on (v0.9 E226).
  */
 export const FORMAT_VERSION = 113;
 
@@ -414,7 +415,7 @@ export interface GaItem {
    * lettered). "frame": on a detail sheet, what's inside one detail, at the
    * frame's own scale (design-v0.3 §6).
    */
-  kind: "rail" | "trunking" | "device" | "label" | "dim" | "detail" | "frame" | "earthbar" | "assembly" | "shelf";
+  kind: "rail" | "trunking" | "device" | "label" | "dim" | "detail" | "frame" | "earthbar" | "assembly";
   x: number;
   y: number;
   w: number;
@@ -430,7 +431,7 @@ export interface GaItem {
    * on a rail where it's over one, else screwed to the backplate.
    */
   mount?: "din" | "backplate";
-  /** The shelf it stands on (v0.9 E196), that item's id on the same layout: not fixed, its foot on the shelf's tray. */
+  /** The generic part it stands on (v0.9 E196, E226), that item's id on the same layout: not fixed, its foot on that one's top edge. */
   stands?: string;
   /**
    * A door handle freed from its body (v0.8 E115, *Free its handle*): placed and moved apart from it, as on an
@@ -440,7 +441,7 @@ export interface GaItem {
   /** A label for a device, instead of its tag; a label plate's engraving. */
   text?: string;
   /**
-   * A door device with no schematic part (v0.4.x M5), a pan assembly (v0.9 E153, its `device` what it's made of) or a shelf (v0.9 E196): its
+   * A door device with no schematic part (v0.4.x M5), or a pan assembly (v0.9 E153, its `device` what it's made of): its
    * tag, printed on it and on the bill of materials.
    */
   tag?: string;
@@ -473,7 +474,7 @@ export interface GaItem {
    * runs the way it was drawn.
    */
   upright?: true;
-  /** Trunking's depth, mm (v0.9 E18, as v0.8 E382 left it to rule): set beside its width; unset, none is known. */
+  /** Trunking's depth, mm (v0.9 E18, as v0.8 E382 left it to rule): set beside its width. A generic part's (v0.9 E226): how far out it comes. Unset, none is known. */
   depth?: number;
   /** A label plate's engraved text height, mm. */
   textMm?: number;

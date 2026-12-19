@@ -148,10 +148,10 @@ const suitsFrom = (k: unknown) => {
 };
 /**
  * Kinds of device that are gone, and what one in the shared library becomes (v0.9 E216): the library outlives any
- * project, so nothing in it is lost. A motor's is a plant's; a socket outlet's (E219) suits nothing now, and stays to be
- * deleted by hand.
+ * project, so nothing in it is lost. A motor's is a plant's; a socket outlet's (E219) and a metal
+ * shelf's (E226) suit nothing now, and stay to be deleted by hand.
  */
-const KINDS_GONE: Record<string, string> = { motor: "plant", socket: "" };
+const KINDS_GONE: Record<string, string> = { motor: "plant", socket: "", shelf: "" };
 /** What a device of a kind that's gone said and its new kind can't: a line for its notes, so it isn't lost (v0.9 E216). */
 const goneNote = (o: Record<string, unknown>): string => {
   const was =
@@ -159,7 +159,9 @@ const goneNote = (o: Record<string, unknown>): string => {
       ? `Rating: ${o.rating.trim()}`
       : o.kind === "socket"
         ? ["Socket outlet", ...(o.gangs === 1 || o.gangs === 2 ? [`${o.gangs} gang`] : []), ...(typeof o.rcd === "boolean" ? [o.rcd ? "with RCD" : "no RCD"] : [])].join(", ")
-        : "";
+        : o.kind === "shelf"
+          ? `Metal shelf, ${o.w} wide, ${o.h} up the plate, ${o.d} out`
+          : "";
   const notes = typeof o.notes === "string" ? o.notes : "";
   return was && !notes.includes(was) ? [notes.trimEnd(), was].filter(Boolean).join("\n") : notes;
 };

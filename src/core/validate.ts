@@ -828,7 +828,7 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
   }
   const gaItems = arr(pg.gaItems)
     .filter(isObj)
-    .filter((it) => typeof it.id === "string" && ["rail", "trunking", "device", "label", "dim", "detail", "frame", "earthbar", "assembly", "shelf"].includes(String(it.kind)))
+    .filter((it) => typeof it.id === "string" && ["rail", "trunking", "device", "label", "dim", "detail", "frame", "earthbar", "assembly"].includes(String(it.kind)))
     .map((it): GaItem => ({
       id: it.id as string,
       kind: it.kind as GaItem["kind"],
@@ -865,20 +865,20 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
       ...(it.kind === "frame" && it.plain === true ? { plain: true as const } : {}),
       // A part's mounting set by hand (v0.9 E3).
       ...(it.kind === "device" && (it.mount === "din" || it.mount === "backplate") ? { mount: it.mount } : {}),
-      // The shelf it stands on (v0.9 E196).
+      // The generic part it stands on (v0.9 E196, E226).
       ...(it.kind === "device" && typeof it.stands === "string" && it.stands ? { stands: it.stands } : {}),
       ...(it.kind === "frame" && typeof it.zoom === "number" && it.zoom > 0 ? { zoom: it.zoom } : {}),
       ...(it.kind === "frame" && it.turned === true ? { turned: true as const } : {}),
       // A device on an upright rail is drawn turned (v0.8 E378).
       ...((it.kind === "trunking" || it.kind === "rail" || it.kind === "device") && it.upright === true ? { upright: true as const } : {}),
       // Trunking's depth (v0.9 E18).
-      ...(it.kind === "trunking" && typeof it.depth === "number" && Number.isFinite(it.depth) && it.depth > 0 ? { depth: it.depth } : {}),
+      ...((it.kind === "trunking" || (it.kind === "device" && !it.module && !(Array.isArray(it.refs) && it.refs.length))) && typeof it.depth === "number" && Number.isFinite(it.depth) && it.depth > 0 ? { depth: it.depth } : {}),
       ...(it.kind === "dim" && typeof it.frame === "string" && it.frame ? { frame: it.frame } : {}),
       ...(it.kind === "dim" ? { dim: parseDim(it.dim) } : {}),
       // An earth bar (v0.8 E149): its thickness, points and their size; and its device.
       ...(it.kind === "earthbar" && typeof it.points === "number" && Number.isInteger(it.points) && it.points >= EARTH_BAR_WAYS[0] && it.points <= EARTH_BAR_WAYS[1] ? { points: it.points } : {}),
       ...(it.kind === "earthbar" && typeof it.hole === "string" && (EARTH_BAR_THREADS as readonly string[]).includes(it.hole) ? { hole: it.hole } : {}),
-      ...((it.kind === "earthbar" || it.kind === "assembly" || it.kind === "shelf") && typeof it.device === "string" && it.device ? { device: it.device } : {}),
+      ...((it.kind === "earthbar" || it.kind === "assembly") && typeof it.device === "string" && it.device ? { device: it.device } : {}),
     }))
     .filter((it) => it.kind !== "dim" || it.dim!.points.length >= 2);
   // An earth bar's length comes from its points (v0.8 E229), whatever the file says.
