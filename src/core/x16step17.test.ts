@@ -21,7 +21,8 @@ describe("E383: a build pack", () => {
     expect(ops.map(rank)).toEqual([...ops.map(rank)].sort((a, b) => a - b));
     // Numbered steps after the inventory.
     const steps = pack.filter((x) => !x.inventory && !x.legend && !x.finish);
-    expect(steps.map((x) => x.step)).toEqual(steps.map((_, i) => i + 1));
+    let n = 0;
+    expect(steps.map((x) => x.step)).toEqual(steps.map((x) => (x.title.endsWith(" (continued)") ? n : ++n)));
     // The door: its label plates, then what goes through them.
     const door = pack.filter((p) => p.of === "Door").map((p) => p.title);
     expect(door.indexOf("The door: label plates")).toBeLessThan(door.indexOf("The door: what's fitted"));

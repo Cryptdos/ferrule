@@ -15,7 +15,7 @@
   import { exportDetails } from "../../core/titleblock";
   import ExportHead from "./ExportHead.svelte";
   import { PLATES_BOTTOM, PLATES_PAGE, PLATES_TOP } from "../../core/platesheet";
-  import { DONE, doneRows, footOf, listColumns, listRoom, markFrame, packLegend, pageKey, placeLetters, runNumbers, wideFrame, wrapWords, railDrawn, RAIL_PAGE, EDGE_STEP, EDGE_T, LETTER_T, PACK_LIST, PACK_MARKS, PACK_WHERE, RUN_NO_R, WIDE, type ListRow, type MarkFrame, type PackGlyph, type PackWhere, type ShortForm } from "../../core/packpages";
+  import { DONE, doneRows, footOf, listColumns, listRoom, listTall, LIST_ROW, markFrame, packLegend, pageKey, placeLetters, runNumbers, wideFrame, wrapWords, railDrawn, RAIL_PAGE, EDGE_STEP, EDGE_T, LETTER_T, PACK_LIST, PACK_MARKS, PACK_WHERE, RUN_NO_R, WIDE, type ListRow, type MarkFrame, type PackGlyph, type PackWhere, type ShortForm } from "../../core/packpages";
 
   /** `shots`: the finished panel, its door shut and open (v0.9 E160); none, and there's no front page. */
   let { project, shots = [] }: { project: Project; shots?: string[] } = $props();
@@ -25,40 +25,44 @@
   const pages = $derived(buildPack(project));
   const T = 2.4;
   const LINE = T * 1.35;
-  /** The step's box: what to take for it, at the left, wider so every item of the step is listed (v0.9 E22). */
+  /** The step's list: what to take for it, at the left, wide enough that every item of the step is listed (v0.9 E22), each with its box to tick (E236). */
   const BOX = { x: 10, y: PLATES_TOP, w: 118 };
   const boxCols = [
     { title: "No.", w: 8 },
-    { title: "What", w: 82 },
+    { title: "What", w: 73 },
     { title: "Size, mm", w: 28 },
   ];
   /** With *Fixed by* (v0.9 E169), where the step's things say what holds them: the same width, the names on two lines where they're long. */
   const FIXED_COLS = [
     { title: "No.", w: 8 },
-    { title: "What", w: 54 },
+    { title: "What", w: 45 },
     { title: "Size, mm", w: 21 },
     { title: "Fixed by", w: 35 },
   ];
+  /** What's before its number: its box. */
+  const BOX_DONE = 9;
   const colsOf = (pg: PackPage) => {
     const cols = pg.rows.some((r) => r.fixed) ? FIXED_COLS : boxCols;
-    return cols.map((c, i) => ({ ...c, x: cols.slice(0, i).reduce((a, q) => a + q.w, 0) }));
+    return cols.map((c, i) => ({ ...c, x: BOX_DONE + cols.slice(0, i).reduce((a, q) => a + q.w, 0) }));
   };
   /** A row's cells, each on as many lines as it takes: nothing's cut short. */
   const cellsOf = (pg: PackPage, r: PackRow) => {
     const cols = colsOf(pg);
     return [String(r.no), r.what, r.size, r.fixed ?? ""].slice(0, cols.length).map((s, j) => cellLines(s, cols[j]!.w - 1));
   };
-  const rowTall = (pg: PackPage, r: PackRow) => Math.max(...cellsOf(pg, r).map((c) => c.length)) + (r.note ? 1 : 0);
+  /** A row's height, mm. */
+  const rowTall = (pg: PackPage, r: PackRow) => Math.max(PACK_ROW.row, (Math.max(...cellsOf(pg, r).map((c) => c.length)) + (r.note ? 1 : 0)) * LINE + 1.8);
   /** The drawing's room (v0.9 E22): to the right of the step's box, from the top down to the foot; a margin round it
    *  for dimensions that run out past the plate's edges. */
   const ROOM = { x: BOX.x + BOX.w + 4, r: PLATES_PAGE.w - 10, margin: 12 };
   const DIM_T = 2;
-  const boxLines = (pg: PackPage) => pg.rows.reduce((a, r) => a + rowTall(pg, r), 0);
   /** A strip's page (v0.9 E73): its left column (the pick list, where it goes), its right (the fitting list), the
    *  strip's picture across the foot, from 162 mm to the content's foot. */
   const STRIP_L = { x: 10, w: 104 };
   const STRIP_R = { x: 122, w: PLATES_PAGE.w - 10 - 122 };
-  const STRIP_COLS = [0, 10, 34, STRIP_R.w - 10];
+  /** Its box (v0.9 E236), number, marker and what to do; a line's pitch. */
+  const STRIP_COLS = [0, 9, 18, 42, STRIP_R.w];
+  const STRIP_ROW = 4.2;
   const STRIP_PIC = { x: 10, w: PLATES_PAGE.w - 20, h: 26, foot: 34 };
   /** Where its picture starts: over what's ticked at its foot (v0.9 E252). */
   const stripY = (pg: PackPage) => footOf(pg) - STRIP_PIC.foot;
@@ -348,21 +352,23 @@
 
 <!-- A mark-out's list (v0.9 E171), a column of it: each mark's letter, across, down and what it's for. -->
 {#snippet listAt(rows: ListRow[], x: number, top: number)}
-  {#each ["Mark", "Across", "Down", "For"] as c, j (j)}<text class="cell b" x={x + PACK_LIST.cols[j]!} y={top + 1.5 * LINE}>{c}</text>{/each}
-  <line class="rule" x1={x} y1={top + 1.85 * LINE} x2={x + PACK_LIST.w} y2={top + 1.85 * LINE} />
+  <text class="cell b" {x} y={top + 4.6}>Done</text>
+  {#each ["Mark", "Across", "Down", "For"] as c, j (j)}<text class="cell b" x={x + PACK_LIST.cols[j]!} y={top + 4.6}>{c}</text>{/each}
+  <line class="rule" x1={x} y1={top + 5.8} x2={x + PACK_LIST.w} y2={top + 5.8} />
   {#each rows as r, i (i)}
-    {@const at = rows.slice(0, i).reduce((a, q) => a + q.lines.length, 0)}
+    {@const at = top + 5.8 + rows.slice(0, i).reduce((a, q) => a + listTall(q), 0)}
+    {#if !r.note}<rect class="tick" x={x + 1} y={at + (LIST_ROW.one - LIST_ROW.box) / 2} width={LIST_ROW.box} height={LIST_ROW.box} />{/if}
     {#each r.lines as l, n (n)}
-      {@const y = top + (at + n + 2.9) * LINE}
+      {@const y = at + (r.note ? 2.6 : LIST_ROW.one / 2 + 0.9) + n * LINE}
       {#if r.note}<text class="cell note" {x} {y}>{l.what}</text>
       {:else}
-        {#if l.letter}<text class="cell letter" {x} {y}>{l.letter}</text>{/if}
+        {#if l.letter}<text class="cell letter" x={x + PACK_LIST.cols[0]!} {y}>{l.letter}</text>{/if}
         {#if l.across}<text class="cell" x={x + PACK_LIST.cols[1]!} {y}>{l.across}</text>{/if}
         {#if l.down}<text class="cell" x={x + PACK_LIST.cols[2]!} {y}>{l.down}</text>{/if}
         <text class="cell" x={x + PACK_LIST.cols[3]!} {y}>{l.what}</text>
       {/if}
     {/each}
-    <line class="rule light" x1={x} y1={top + (at + r.lines.length + 2.2) * LINE} x2={x + PACK_LIST.w} y2={top + (at + r.lines.length + 2.2) * LINE} />
+    <line class="rule light" x1={x} y1={at + listTall(r)} x2={x + PACK_LIST.w} y2={at + listTall(r)} />
   {/each}
 {/snippet}
 
@@ -795,15 +801,15 @@
         {/each}
       </g>
       {#if pg.where}{@render whereBox(pg.where, STRIP_L.x + STRIP_L.w - PACK_WHERE.w, ov.top)}{/if}
-      <!-- The fitting list: #, marker, do, done. -->
-      {#each ["#", "Marker", "Do", "Done"] as c, j (j)}<text class="cell b" x={STRIP_R.x + STRIP_COLS[j]!} y={PLATES_TOP}>{c}</text>{/each}
+      <!-- The fitting list: its box, #, marker, do. -->
+      {#each ["Done", "#", "Marker", "Do"] as c, j (j)}<text class="cell b" x={STRIP_R.x + STRIP_COLS[j]!} y={PLATES_TOP}>{c}</text>{/each}
       <line class="rule" x1={STRIP_R.x} y1={PLATES_TOP + LINE * 0.45} x2={STRIP_R.x + STRIP_R.w} y2={PLATES_TOP + LINE * 0.45} />
       {#each st.lines as l, i (i)}
-        {@const y = PLATES_TOP + (i + 1.4) * LINE}
-        <text class="cell b" x={STRIP_R.x + STRIP_COLS[0]!} {y}>{l.no}</text>
-        <text class="cell b" x={STRIP_R.x + STRIP_COLS[1]!} {y}>{clip(l.marker, STRIP_COLS[2]! - STRIP_COLS[1]! - 1)}</text>
-        <text class="cell" class:jump={l.jumper} x={STRIP_R.x + STRIP_COLS[2]!} {y}>{clip(l.what, STRIP_COLS[3]! - STRIP_COLS[2]! - 1)}</text>
-        <rect class="tick" x={STRIP_R.x + STRIP_COLS[3]! + 2} y={y - T * 0.8} width={T} height={T} />
+        {@const y = PLATES_TOP + 5 + i * STRIP_ROW}
+        <rect class="tick" x={STRIP_R.x + 1} y={y - 2.4} width="3" height="3" />
+        <text class="cell b" x={STRIP_R.x + STRIP_COLS[1]!} {y}>{l.no}</text>
+        <text class="cell b" x={STRIP_R.x + STRIP_COLS[2]!} {y}>{clip(l.marker, STRIP_COLS[3]! - STRIP_COLS[2]! - 1)}</text>
+        <text class="cell" class:jump={l.jumper} x={STRIP_R.x + STRIP_COLS[3]!} {y}>{clip(l.what, STRIP_COLS[4]! - STRIP_COLS[3]! - 1)}</text>
       {/each}
       <!-- The strip across the foot: fitted on earlier pages grey, this page's solid, still to come outlined. -->
       {@const sp = stripPic(st)}
@@ -839,17 +845,24 @@
       {/each}
       <rect class="sp-rail" x={sp.xs[0]! - 1} y={py + STRIP_PIC.h + 1} width={sp.w + 2} height="2" />
     {:else if f && pg.area}
-      <!-- What to take for this step (v0.8 E386): its number, its tag and name, its size or cut length. -->
-      <rect class="box" x={BOX.x} y={BOX.y - LINE} width={BOX.w} height={(boxLines(pg) + 1.6) * LINE} />
+      <!-- What to take for this step (v0.8 E386): its box to tick (v0.9 E236), its number, its tag and name, its size or cut length. -->
       {@const cols = colsOf(pg)}
       {@const nos = placeNumbers(pg.items, f.k, pg.area, pg.runs ? { left: 0, top: 0, right: 6, bottom: 3 } : undefined)}
-      {#each cols as col, j (j)}<text class="cell b" x={BOX.x + 1.5 + col.x} y={BOX.y}>{col.title}</text>{/each}
+      <text class="cell b say" x={BOX.x} y={BOX.y}>Fit these</text>
+      <text class="cell b" x={BOX.x} y={BOX.y + 5.4}>Done</text>
+      {#each cols as col, j (j)}<text class="cell b" x={BOX.x + col.x} y={BOX.y + 5.4}>{col.title}</text>{/each}
+      <line class="rule" x1={BOX.x} y1={BOX.y + 7} x2={BOX.x + BOX.w} y2={BOX.y + 7} />
       {#each pg.rows as r, i (i)}
-        {@const y = BOX.y + (1 + pg.rows.slice(0, i).reduce((a, q) => a + rowTall(pg, q), 0)) * LINE}
+        {@const top = BOX.y + 7 + pg.rows.slice(0, i).reduce((a, q) => a + rowTall(pg, q), 0)}
+        {@const tall = rowTall(pg, r)}
+        {@const said = Math.max(...cellsOf(pg, r).map((c) => c.length)) + (r.note ? 1 : 0)}
+        {@const y = top + (tall - (said - 1) * LINE) / 2 + 0.9}
+        <rect class="tick" x={BOX.x + 1} y={top + tall / 2 - 1.5} width="3" height="3" />
         {#each cellsOf(pg, r) as lines, j (j)}
-          {#each lines as ln, n (n)}<text class="cell" class:b={j === 0} x={BOX.x + 1.5 + cols[j]!.x} y={y + n * LINE}>{ln}</text>{/each}
+          {#each lines as ln, n (n)}<text class="cell" class:b={j === 0} x={BOX.x + cols[j]!.x} y={y + n * LINE}>{ln}</text>{/each}
         {/each}
-        {#if r.note}<text class="note" x={BOX.x + 1.5 + cols[1]!.x} y={y + (rowTall(pg, r) - 1) * LINE}>{r.note}</text>{/if}
+        {#if r.note}<text class="note" x={BOX.x + cols[1]!.x} y={y + (said - 1) * LINE}>{r.note}</text>{/if}
+        <line class="rule light" x1={BOX.x} y1={top + tall} x2={BOX.x + BOX.w} y2={top + tall} />
       {/each}
 
       {#if pg.where}{@render whereBox(pg.where, BOX.x, footOf(pg) - PACK_WHERE.h - PACK_WHERE.head + 2)}{/if}

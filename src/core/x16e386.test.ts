@@ -16,7 +16,9 @@ describe("v0.8 E386: the build pack as numbered steps, a few things a step, each
     // After what the marks mean (v0.9 E173), which is no step either.
     expect(pack[1]!.title).toBe("Build inventory");
     expect([pack[0]!.step, pack[1]!.step]).toEqual([undefined, undefined]);
-    expect(steps.map((p) => p.step)).toEqual(steps.map((_, i) => i + 1));
+    // A job over more than a page keeps its number.
+    let n = 0;
+    expect(steps.map((p) => p.step)).toEqual(steps.map((p) => (p.title.endsWith(" (continued)") ? n : ++n)));
     // A terminal strip's step lists its pieces, and has no number on the drawing (moved on by v0.9 E24).
     for (const p of steps.filter((x) => !x.marks && !x.together && !x.title.includes(": terminal strip "))) {
       expect(p.rows.length).toBeGreaterThan(0);
@@ -70,9 +72,9 @@ describe("v0.8 E386: the build pack as numbered steps, a few things a step, each
   test("a label's fields filled in (a plant tag on CP-02's door had shown as {plant:…})", () => {
     for (const p of pack) for (const r of p.rows) expect(r.what).not.toContain("{");
   });
-  test("its page: the box at the top left, the drawing under it, dimension lines with figures", () => {
+  test("its page: what to take at the top left, the drawing under it, dimension lines with figures", () => {
     const s = readFileSync(new URL("../web/components/PackPrint.svelte", import.meta.url), "utf8");
-    expect(s).toContain('<rect class="box"');
+    expect(s).toContain("{#each pg.rows as r, i (i)}");
     expect(s).toContain("dimLevels(pg.dims, k)");
     expect(s).toContain('<line class="dim"');
     expect(s).toContain("{d.text}</text>");

@@ -321,7 +321,7 @@ export interface StripStep {
 
 /** A strip's fitting lines on a page (v0.9 E73), from the real page: A4 across, content 30 to 200 mm, the strip's
  *  picture at its foot, at 2.4 mm text on 3.24 mm lines. */
-export const STRIP_PACK_LINES = 34;
+export const STRIP_PACK_LINES = 26;
 
 /**
  * A terminal strip built up piece by piece, numbered as it goes (v0.9 E73): a line a piece, left to right along its
@@ -878,7 +878,7 @@ export function splitOf(piece: Pick<Piece, "w" | "h">, room = PACK_MARK_ROOM, mi
   return out;
 }
 /** A mark-out page's room for its drawing, page mm, beside its list (v0.9 E171), and the smallest scale it reads at (1:12). */
-export const PACK_MARK_ROOM = { w: 97, h: 156 };
+export const PACK_MARK_ROOM = { w: 95, h: 156 };
 export const PACK_MARK_MIN_K = 1 / 12;
 
 /**

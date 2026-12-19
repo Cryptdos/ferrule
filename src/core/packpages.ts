@@ -46,7 +46,9 @@ export interface ListRow {
 export const PACK_T = 2.4;
 export const PACK_LINE = PACK_T * 1.35;
 /** The list's two columns, mm from the page's left, and its cells' places in one. */
-export const PACK_LIST = { x: 10, w: 77, gap: 5, cols: [0, 8, 28, 48] };
+export const PACK_LIST = { x: 10, w: 81, gap: 4, cols: [8, 16, 36, 55] };
+/** A row of it with its box to tick (v0.9 E236), 3 mm and room for a pen: one line of words; a line more; a note under the rows. */
+export const LIST_ROW = { one: 4.5, box: 3, note: 3.6 } as const;
 const TOP = 30;
 const BOTTOM = 200;
 /** *Tick when done* at a page's foot (v0.9 E252): its rule and heading, and a row of it, mm; its lines flow across the page. */
@@ -70,8 +72,8 @@ export function doneRows(lines: readonly string[]): { text: string; x: number; r
 export const doneTall = (lines: readonly string[] | undefined): number => (lines?.length ? DONE.head + DONE.row * (doneRows(lines).at(-1)!.row + 1) : 0);
 /** The foot of what's over it. */
 export const footOf = (pg: { done?: string[] }): number => BOTTOM - doneTall(pg.done);
-/** What the list's own heading and its head row take, in lines. */
-const LIST_HEAD = 3;
+/** What the list's own heading and its head row take, mm. */
+export const LIST_HEAD = 6.6;
 /** *Where you are*, at the top of the second column: its heading and its picture, mm. */
 export const PACK_WHERE = { w: 34, h: 34, head: 4 };
 
@@ -88,12 +90,14 @@ export function wrapWords(text: string, w: number, size = PACK_T): string[] {
   }
   return [...out, line];
 }
-const rowTall = (r: ListRow) => r.lines.length;
-const perCol = (mm: number) => Math.floor((mm + 1e-6) / PACK_LINE);
-/** How many lines the list's two columns take under a key of `key` lines: the second starts under *Where you are*. */
+/** How much of a column a row takes, mm. */
+export const listTall = (r: ListRow): number => (r.note ? LIST_ROW.note : LIST_ROW.one) + (r.lines.length - 1) * PACK_LINE;
+/** A key's height at a column's foot, mm. */
+const keyTall = (key: number) => (key ? (key + 2) * PACK_LINE : 0);
+/** How much the list's two columns take, mm, under a key of `key` lines: the second starts under *Where you are*. */
 export function listRoom(key: number, foot = BOTTOM): { first: number; second: number; secondTop: number } {
   const secondTop = TOP + PACK_WHERE.head + PACK_WHERE.h + 5;
-  return { first: perCol(foot - TOP) - LIST_HEAD, second: perCol(foot - secondTop) - LIST_HEAD - (key ? key + 3 : 0), secondTop };
+  return { first: foot - TOP - LIST_HEAD, second: foot - secondTop - LIST_HEAD - keyTall(key), secondTop };
 }
 
 /** The list in its columns, a mark's lines never parted; the key under the first where there's room, else the second. */
@@ -102,23 +106,23 @@ export function listColumns(rows: ListRow[], key: number, foot = BOTTOM): { cols
   const cols: [ListRow[], ListRow[]] = [[], []];
   let used = 0;
   let i = 0;
-  for (; i < rows.length && used + rowTall(rows[i]!) <= room.first; i++) {
+  for (; i < rows.length && used + listTall(rows[i]!) <= room.first + 1e-6; i++) {
     cols[0].push(rows[i]!);
-    used += rowTall(rows[i]!);
+    used += listTall(rows[i]!);
   }
   let second = 0;
   for (; i < rows.length; i++) {
     cols[1].push(rows[i]!);
-    second += rowTall(rows[i]!);
+    second += listTall(rows[i]!);
   }
-  return { cols, keyIn: !cols[1].length && used + key + 3 <= room.first ? 0 : 1, fits: second <= room.second };
+  return { cols, keyIn: !cols[1].length && used + keyTall(key) <= room.first ? 0 : 1, fits: second <= room.second + 1e-6 };
 }
 
 // ---------------------------------------------------------------------------
 // The plate's place, and the figures round its edge (v0.9 E171)
 
 /** The plate's part of a mark-out page, mm: to the right of the list. */
-export const MARK_ROOM = { x: 176, r: 288, y: TOP, b: BOTTOM };
+export const MARK_ROOM = { x: 178, r: 288, y: TOP, b: BOTTOM };
 /** The edge figures' size, and one level's step out from the edge, across the top and down the side. */
 export const EDGE_T = 2;
 export const EDGE_STEP = { h: 2.9, v: 5.6 };
