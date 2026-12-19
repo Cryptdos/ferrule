@@ -167,9 +167,9 @@ The user tests the final build only: **one build, one release**, its steps run s
 - **Step 17, PR 549 (E196).** A shelf's fixings are marked through its own holes, as any screwed part's are, so the pack gives its corners and not where to drill the shelf itself.
 - **Step 17, PR 549 (E196).** A part stays on its shelf until it's dragged more than 40 mm off the tray or past an end; a smaller slip puts it back.
 - **Step 17, PR 549 (E196), a better idea, not built.** Check could say when what stands on a shelf is deeper than its tray or wider than it.
-- **Step 18, PR <n> (E198).** Light's cyan is `#007189`, not the `#007f99` to start from: on its tinted ground that was 4.0 to 1, and the palette's other pills are held to 4.5. The other three themes are as drafted. The Needs line's *UIO* and *UI* pills are cyan too, with some spare.
-- **Step 18, PR <n> (E199).** On a host, whose terminals are made a run at a time, *Generate* stays open after a run for the next.
-- **Step 18, PR <n> (E201).** In the lamp's list every push button with no lamp is now there, those that can't be lit greyed.
+- **Step 18, PR 550 (E198).** Light's cyan is `#007189`, not the `#007f99` to start from: on its tinted ground that was 4.0 to 1, and the palette's other pills are held to 4.5. The other three themes are as drafted. The Needs line's *UIO* and *UI* pills are cyan too, with some spare.
+- **Step 18, PR 550 (E199).** On a host, whose terminals are made a run at a time, *Generate* stays open after a run for the next.
+- **Step 18, PR 550 (E201).** In the lamp's list every push button with no lamp is now there, those that can't be lit greyed.
 
 ## 7. What follows
 
