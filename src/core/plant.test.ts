@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { addController, addModule } from "./controllers";
+import { goneOn } from "./modules";
 import { terminalName } from "./terminals";
 import { newProject } from "./model";
 import {
@@ -52,7 +53,7 @@ describe("plant", () => {
     expect(resolveFields("{plant:SF-1A.description}", p)).toBe("Supply fan 1");
   });
 
-  test("removing a terminal drops its wires; a plant view's terminals can't be hidden (v0.8.x4 E88)", () => {
+  test("removing a terminal leaves it crossed out with its wires (v0.9 E232); a plant view's terminals can't be hidden (v0.8.x4 E88)", () => {
     const { p, pg, sf } = fan();
     const v = placePlantView(p, pg, sf.id, [40, 90]);
     const x = addElement(p, pg, "terminal", [40, 80]);
@@ -61,7 +62,9 @@ describe("plant", () => {
     expect(p.pages[0]!.segments).toHaveLength(1);
     connect(p, pg, [x.id, "2"], [v.id, "V"]);
     updatePlant(p, sf.id, { terminals: ["W", "PE"] });
-    expect(p.pages[0]!.segments).toHaveLength(0);
+    expect(p.pages[0]!.segments).toHaveLength(2);
+    // Named, the list is numbered afresh (v0.7 E4): U, V, W and PE, 3 to 6, have gone, and the wires on U and V stay on them.
+    expect(goneOn(v)).toEqual(["!3", "!4", "!5", "!6"]);
     deletePlant(p, sf.id);
     expect(p.pages[0]!.elements.some((e) => e.symbol === "plant-view")).toBe(false);
   });

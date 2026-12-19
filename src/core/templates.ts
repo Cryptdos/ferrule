@@ -24,7 +24,7 @@ import {
   newId,
 } from "./model";
 import { isSerial, newSerial, type ProjectDevice } from "./devices";
-import { OpError, addPage, addPlant, addSwitchedLine, distParamKeys, getPage, prefixOf, syncPlantViews, updateZones } from "./ops";
+import { OpError, addPage, addPlant, addSwitchedLine, distParamKeys, forgetShown, getPage, prefixOf, syncPlantViews, updateZones } from "./ops";
 import { isMaster, isSlave, locate } from "./xref";
 
 /** Plant ids an area of drawing refers to: plant views and {plant:…} fields. */
@@ -310,6 +310,7 @@ export function stampTemplate(project: Project, templateId: string, opts: StampO
     el.label = remapFields(el.label, plantMap);
     if (el.symbol === "plant-view" && typeof el.params.plant === "string") {
       el.params.plant = plantMap.get(el.params.plant) ?? el.params.plant;
+      forgetShown(el);
     }
     for (const k of distParamKeys(el)) {
       const v = el.params[k];

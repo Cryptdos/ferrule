@@ -92,7 +92,8 @@ describe("v0.8 E94: a module view's run of channels", () => {
     const b = placePlantView(p, pg, m.id, [60, 20], 8);
     generateModule(p, m.id, { channels: 12, ids: "IO", first: 1, group: "IO#", form: "dry-in" });
     expect(shownOf(a)).toHaveLength(8);
-    expect(shownOf(b)).toEqual(["9", "10", "11", "12"]);
+    // What it had past the end stays, crossed out (v0.9 E232).
+    expect(shownOf(b)).toEqual(["9", "10", "11", "12", "!13", "!14", "!15", "!16"]);
     const one = sixteen();
     const all = placePlantView(one.p, one.pg, one.m.id, [10, 20]);
     generateModule(one.p, one.m.id, { channels: 20, ids: "IO", first: 1, group: "IO#", form: "dry-in" });

@@ -314,6 +314,7 @@ export function allocate(project: Project, plantId: string, pointName: string, c
   const point = plant.points?.find((p) => p.name === pointName);
   if (!point) throw new OpError(`No point "${pointName}" on that plant`);
   delete point.confirmed;
+  delete point.channelWas;
   if (!channel) {
     delete point.channel;
     syncPlantViews(project);
@@ -352,6 +353,17 @@ export function tidyDesign(project: Project): void {
   const byId = new Map(project.plant.map((p) => [p.id, p]));
   const interlocks = new Set<string>();
   const taken = new Set<string>();
+  // A channel its module lost and has again takes back the point it had (v0.9 E232), if nothing else is on it.
+  for (const it of project.plant)
+    for (const pt of it.points ?? []) {
+      const was = pt.channelWas;
+      const m = was && byId.get(was.module);
+      if (was && (pt.channel || !m?.module)) delete pt.channelWas;
+      else if (was && m!.points?.some((q) => q.name === was.point) && !pointOnChannel(project, was)) {
+        pt.channel = was;
+        delete pt.channelWas;
+      }
+    }
   for (const it of project.plant) {
     if (it.network && !nets.has(it.network)) delete it.network;
     for (const pt of it.points ?? []) {
@@ -360,8 +372,9 @@ export function tidyDesign(project: Project): void {
       const key = `${pt.channel.module}\u0000${pt.channel.point}`;
       // A module's own points are its channels; a panel-only point has none; one point to a channel.
       if (it.module || pt.goesTo === "panel" || !m?.module || !m.points?.some((q) => q.name === pt.channel!.point) || taken.has(key)) {
+        if (!it.module && pt.goesTo !== "panel" && m?.module && !taken.has(key)) pt.channelWas = pt.channel;
+        else delete pt.confirmed;
         delete pt.channel;
-        delete pt.confirmed;
       } else taken.add(key);
     }
     if (it.interlocks) {
@@ -687,7 +700,7 @@ function editDesignPoint(project: Project, it: PlantItem, name: string, patch: P
     const ch = m?.points?.find((q) => q.name === p.channel!.point);
     const t = pointType(p.form);
     if (!t || goesTo(p) === "panel" || !m || !ch || !channelTypes(m, ch).includes(t)) delete p.channel;
-  }
+  } else delete p.channelWas;
   tidyDesign(project);
   syncPlantViews(project);
 }
@@ -787,6 +800,7 @@ function copyRows(
       }
       for (const pt of it.points ?? []) {
         delete pt.channel;
+        delete pt.channelWas;
         for (const c of pt.follows ?? []) c.ref = remap(c.ref);
       }
       for (const x of it.interlocks ?? []) {
@@ -834,7 +848,10 @@ export function designTemplateOf(project: Project, ids: string[], name: string):
   const rows = rowsOf(project, ids);
   const plant = rows.map((src) => {
     const { module: _m, system: _s, ...rest } = plain(src);
-    for (const pt of rest.points ?? []) delete pt.channel;
+    for (const pt of rest.points ?? []) {
+      delete pt.channel;
+      delete pt.channelWas;
+    }
     return rest as PlantItem;
   });
   // Its devices come with it (v0.5 A70).

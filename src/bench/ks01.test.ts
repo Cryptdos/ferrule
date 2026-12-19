@@ -9,7 +9,7 @@ import { checkProject } from "../core/checks";
 import { flowOnPage } from "../core/flow";
 import { AREA_UNITS, textUnits } from "../core/geometry";
 import type { Element, Page, Segment } from "../core/model";
-import { channelItems, elsewhereByView, viewsOf } from "../core/modules";
+import { goneOn, channelItems, elsewhereByView, viewsOf } from "../core/modules";
 import { deleteElements, duplicateElements, placePlantView, setPlantViewShows, setWireColour } from "../core/ops";
 import { deadPins, pointRef } from "../core/points";
 import * as sim from "../core/sim";
@@ -375,8 +375,11 @@ describe("KS-01 sheet 5: plant and module views", () => {
     deleteElements(copy, pg.id, [parts.uioA!.id]);
     expect(String(right.params.show).split(",")).toContain("5");
   });
-  test("the DI's all on its one view, as it landed (v0.9 E227), with no Check finding for a terminal on two sheets (E61)", () => {
+  test("the DI made an 8-way from a 12 (v0.9 E232): eight on its first view, DI9 to DI12 crossed on its second with a wire on one; all drawn (E227), and no terminal on two sheets (E61)", () => {
     expect(parts.diFirst!.params).toMatchObject({ first: 0, count: 8 });
+    expect([goneOn(parts.diFirst!), goneOn(parts.diCut!)]).toEqual([[], ["!13", "!14", "!15", "!16", "!17", "!18"]]);
+    expect(wires.diCut!.from).toEqual([parts.diCut!.id, "!17"]);
+    expect(checkProject(p).filter((f) => /any more/.test(f.message)).map((f) => `${f.level}: ${f.message}`)).toEqual(["warning: Sheet 5: 6 terminals of A5-6A aren't on it any more, 1 wire still on them"]);
     expect(() => placePlantView(parseProject(JSON.parse(JSON.stringify(p))), p.pages[4]!.id, plant.di!.id, [70, 64])).toThrow(/is all drawn: DI1–DI8 on 5-/);
     expect(checkProject(p).some((f) => /shown on more than one sheet|untick it there/.test(f.message))).toBe(false);
   });

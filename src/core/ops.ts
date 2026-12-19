@@ -66,10 +66,10 @@ import {
   type Jumper,
 } from "./model";
 import { canFlip, linkEndTurn, partName, viewLayout, viewLeastWidth, viewTerminalKey, allowedRotation, benchOf, canRotate, nextRotation, tidySelector, parseMade, selectorPoles, selectorPositions, defaultParams, isBar, formatPoints, getSymbol, partPoints, requireSymbol, terminalPoint, terminalNames, viewSides, type ViewSide } from "./symbols";
-import { channelShown, controllerOfModule, moduleTitle, channelRuns, channelsFree, freeSections, moduleDrawn, moduleRuns, moduleType, moduleTypeName, nextRun, otherSection, plantDrawnOnce, powerTerminals, runFromTerminals, undrawnChannels, runTerminals, sectionTerminals, sectionsDrawn, sharedPins, tidyPower, tidyRuns, viewSections, viewsOf, type PlantSection, rolesFor, tidyOutputRoles } from "./modules";
+import { channelShown, controllerOfModule, moduleTitle, channelRuns, channelsFree, freeSections, goneOn, goneText, moduleDrawn, moduleRuns, moduleType, moduleTypeName, nextRun, otherSection, plantDrawnOnce, powerTerminals, runFromTerminals, runOf, undrawnChannels, runTerminals, sectionTerminals, sectionsDrawn, sharedPins, tidyPower, tidyRuns, viewSections, viewsOf, wiresOnGone, type PlantSection, rolesFor, tidyOutputRoles } from "./modules";
 import { channelLabel, renamePointDesign, tidyDesign } from "./design";
 import { cleanPoints, formLabel, formatQuickEntry, mergePoints, isInputForm, missingRefs, parseQuickEntry, pointOfPin, printedPin, tidyRoles } from "./points";
-import { isBlankKey, isWholeNumber, numberTerminals, numbersHidden, terminalById, terminalName, terminalNumber, terminalLabel, terminalsWithoutId } from "./terminals";
+import { goneWas, isBlankKey, isGone, isWholeNumber, numberTerminals, numbersHidden, terminalById, terminalName, terminalNumber, terminalLabel, terminalsWithoutId } from "./terminals";
 import { isFieldWire, isOrthogonal, nearestPointOnRoute, routeOf, simplifyRoute, wiresOffPart } from "./wires";
 import { turnLinkEnd } from "./routing";
 import { contactMade, isMaster, isSlave, isSwitch, lampIn, locate, masterOf } from "./xref";
@@ -533,6 +533,8 @@ export function duplicateElements(project: Project, pageId: string, ids: string[
     copy.links = [];
     copy.pos = clampToArea(snapVec([src.pos[0] + delta[0], src.pos[1] + delta[1]]));
     if (plantOf && !plantOf.module) copy.params.shows = freeSection[0]!;
+    // What's crossed out on the one copied stays there (v0.9 E232).
+    if (plantOf) forgetShown(copy);
     const next = plantOf?.module ? nextRun(project, plantOf) : null;
     if (next) Object.assign(copy.params, next);
     page.elements.push(copy);
@@ -567,6 +569,7 @@ export function connect(project: Project, pageId: string, fromRef: TerminalRef, 
   // A plant's terminal can be named by its id where only one shown has it (v0.7 E4); the wire holds its number.
   const from: TerminalRef = [fromRef[0], viewTerminalKey(getElement(page, fromRef[0]), fromRef[1])];
   const to: TerminalRef = [toRef[0], viewTerminalKey(getElement(page, toRef[0]), toRef[1])];
+  for (const ref of [from, to]) notGone(project, page, ref);
   mayJoin(page, from, to);
   const seg: Segment = { id: newId("w"), conductor: "", from: [...from], to: [...to], route: "auto", points: [] };
   page.segments.push(seg);
@@ -574,6 +577,11 @@ export function connect(project: Project, pageId: string, fromRef: TerminalRef, 
   // A new leg is *Auto*: with no colour, it takes what it's connected to, and passes it on (v0.6 E4, v0.8 E92).
   fillColours(project, { legs: [seg.id] });
   return seg;
+}
+
+/** No wire starts or ends on a terminal that isn't on its plant or module any more (v0.9 E232). */
+function notGone(project: Project, page: Page, [id, t]: TerminalRef): void {
+  if (isGone(t)) throw new OpError(goneText(project, getElement(page, id), t));
 }
 
 /** What a wire can't join (DR-9): refused where one's drawn, and where one's end is moved (v0.9 E233, `moving`). */
@@ -964,6 +972,7 @@ export function moveWireEnd(project: Project, pageId: string, id: string, end: "
     const at = clampToArea(snapVec(to.free));
     ref = [addElement(project, pageId, "link", at, { rot: linkEndTurn(at, terminalPoint(getElement(page, other[0]), other[1]) ?? at), params: { source: true }, label: to.label ?? "" }).id, "1"];
   }
+  notGone(project, page, ref);
   // Teed into at the tee it's on already.
   if (sameRef(ref, left)) return;
   if (!page.segments.includes(seg)) throw new OpError("A wire can't end on itself");
@@ -1612,16 +1621,7 @@ export function updatePlant(
   if (patch.powerPoints !== undefined) item.powerPoints = [...patch.powerPoints];
   if (patch.description !== undefined) item.description = patch.description.trim();
   if (patch.terminals !== undefined) {
-    const before = item.terminals;
     item.terminals = cleanTerminals(patch.terminals);
-    // Views that showed every terminal go on showing every terminal.
-    for (const page of project.pages) {
-      for (const el of page.elements) {
-        if (el.symbol !== "plant-view" || el.params.plant !== id) continue;
-        const shown = String(el.params.show ?? "").split(",").filter(Boolean);
-        if (before.every((t) => shown.includes(t))) el.params.show = item.terminals.join(",");
-      }
-    }
   }
   if (patch.info !== undefined) {
     if (patch.info.trim()) item.info = patch.info.trim();
@@ -1937,7 +1937,7 @@ function renamePin(project: Project, item: PlantItem, from: string, to: string):
     if (!views.size) continue;
     for (const e of page.elements) {
       if (!views.has(e.id)) continue;
-      e.params.show = String(e.params.show ?? "").split(",").map((t) => (t === from ? to : t)).join(",");
+      for (const k of ["show", "terms"]) e.params[k] = String(e.params[k] ?? "").split(",").map((t) => (t === from ? to : t)).join(",");
     }
     for (const sg of page.segments) {
       for (const r of [sg.from, sg.to]) if (views.has(r[0]) && r[1] === from) r[1] = to;
@@ -2165,7 +2165,88 @@ export function setGroupSide(project: Project, pageId: string, id: string, group
 
 export const PLANT_VIEW_KEYS = ["plant", "show", "terms", "pdesc", "pinfo", "ppins", "pgroups", "pbo", "psec", "pmod", "ptitle", "pmark", "pmarkt", "phide", "first", "count"];
 
+const keysIn = (el: Element, param: "show" | "terms"): string[] => String(el.params[param] ?? "").split(",").filter(Boolean);
+/** A view starts again from its plant or module (v0.9 E232): a copy, or one stamped for another plant, has lost nothing. */
+export function forgetShown(el: Element): void {
+  for (const k of ["show", "terms", "ppins"]) el.params[k] = "";
+}
+/**
+ * A terminal a view draws that's gone from its plant or module is crossed out there, with its wires (v0.9 E232), under a
+ * key of its own; one that's on it again, and isn't another given its number since, is live again, its wires in place.
+ */
+function keepGone(project: Project, page: Page, el: Element, item: PlantItem): void {
+  const had = keysIn(el, "show");
+  const on = new Set(had);
+  const has = new Set(item.terminals);
+  const to = new Map<string, string>();
+  const back: string[] = [];
+  for (const t of had) {
+    const was = goneWas(t);
+    if (isGone(t)) {
+      if (!has.has(was) || on.has(was)) continue;
+      on.add(was);
+      to.set(t, was);
+      back.push(was);
+    } else if (!has.has(t)) {
+      let k = `!${t}`;
+      while (on.has(k)) k = `!${k}`;
+      on.add(k);
+      to.set(t, k);
+    }
+  }
+  if (!to.size) return;
+  for (const k of ["show", "terms"] as const) el.params[k] = keysIn(el, k).map((t) => to.get(t) ?? t).join(",");
+  const rows = JSON.parse(String(el.params.ppins || "[]")) as string[][];
+  // It's drawn as it was: its number, its id, its group's name; what its channel did is the module's to say, and it's let go.
+  el.params.ppins = JSON.stringify(rows.map((r) => (to.has(r[0]!) ? [to.get(r[0]!)!, ...r.slice(1, 4), "", "", ...r.slice(6)] : r)));
+  for (const s of page.segments) for (const r of [s.from, s.to]) if (r[0] === el.id) r[1] = to.get(r[1]) ?? r[1];
+  for (const c of project.conductors) for (const r of c.terminals) if (r[0] === el.id) r[1] = to.get(r[1]) ?? r[1];
+  // A module's channels back on this view are in its run again.
+  if (!item.module || !back.length) return;
+  const shown = new Set(back);
+  const at = (item.points ?? []).flatMap((q, i) => (channelShown(item, q, shown) ? [i] : []));
+  if (!at.length) return;
+  const run = runOf(el);
+  const first = Math.min(at[0]!, run?.first ?? Infinity);
+  el.params.first = first;
+  el.params.count = Math.max(at.at(-1)! + 1, run ? run.first + run.count : 0) - first;
+}
+
+/** A list of a plant's or module's terminals with a view's crossed ones where they were: each after what it was after. */
+function withGone(list: readonly string[], before: readonly string[]): string[] {
+  const out = [...list];
+  before.forEach((g, i) => {
+    if (!isGone(g)) return;
+    const after = before.slice(0, i).reverse().find((t) => out.includes(t));
+    const next = after === undefined ? before.slice(i + 1).find((t) => out.includes(t)) : undefined;
+    out.splice(after !== undefined ? out.indexOf(after) + 1 : next !== undefined ? out.indexOf(next) : out.length, 0, g);
+  });
+  return out;
+}
+
+/**
+ * Take a view's crossed terminals off it (v0.9 E232), their wires with them: one step to undo. A module's view left
+ * with nothing on it goes too, as none is blank (v0.9 E227).
+ */
+export function takeGoneOff(project: Project, pageId: string, id: string): void {
+  const page = getPage(project, pageId);
+  const el = getElement(page, id);
+  const gone = new Set(goneOn(el));
+  if (!gone.size) throw new OpError("Every terminal here is on it still");
+  const wires = wiresOnGone(page, el).map((s) => s.id);
+  if (wires.length) deleteSegments(project, pageId, wires);
+  for (const k of ["show", "terms"] as const) el.params[k] = keysIn(el, k).filter((t) => !gone.has(t)).join(",");
+  const item = project.plant.find((p) => p.id === el.params.plant);
+  if (item?.module && !keysIn(el, "show").length) return deleteElements(project, pageId, [id]);
+  syncPlantViews(project);
+}
+
 export function syncPlantViews(project: Project): void {
+  // What has gone from a plant or a module since, and what's back (v0.9 E232), before its runs are worked out.
+  for (const page of project.pages) for (const el of page.elements) {
+    const item = el.symbol === "plant-view" ? project.plant.find((p) => p.id === el.params.plant) : undefined;
+    if (item) keepGone(project, page, el, item);
+  }
   // A module's runs kept inside it and apart, before its views' terminals are worked out from them (v0.8 E94).
   for (const item of project.plant) if (item.module) tidyRuns(project, item);
   // A plant's sections (v0.8 E112): its ticks kept to its power points, and what each of its views draws.
@@ -2182,13 +2263,17 @@ export function syncPlantViews(project: Project): void {
       const terms = item?.terminals ?? [];
       // A plant view shows its sections (v0.8 E88, E112); a module view its run of channels (v0.8 E94).
       if (item && !item.module && !powerTerminals(item)) delete el.params.shows;
-      const show = !item ? [] : item.module ? runTerminals(project, item, el) : sectionTerminals(item, sections.get(item.id)?.get(el.id) ?? []);
-      el.params.terms = terms.join(",");
+      const live = !item ? [] : item.module ? runTerminals(project, item, el) : sectionTerminals(item, sections.get(item.id)?.get(el.id) ?? []);
+      const gone = new Set(item ? goneOn(el) : []);
+      const rows = gone.size ? (JSON.parse(String(el.params.ppins || "[]")) as string[][]).filter((r) => gone.has(r[0]!)) : [];
+      const show = gone.size ? withGone(live, keysIn(el, "show")) : live;
+      el.params.terms = (gone.size ? withGone(terms, keysIn(el, "terms")) : terms).join(",");
       el.params.show = show.join(",");
       el.params.pdesc = item?.description ?? "";
       // `{address}` in its Information line: its address on its network (v0.7 E22).
       el.params.pinfo = item?.info?.includes("{address}") ? item.info.replace(/\{address\}/g, addressField(project, item)) : (item?.info ?? "");
-      el.params.ppins = item ? plantPinsParam(item, project, new Set(show)) : "[]";
+      el.params.ppins = item ? plantPinsParam(item, project, new Set(live)) : "[]";
+      if (rows.length) el.params.ppins = JSON.stringify([...(JSON.parse(el.params.ppins) as string[][]), ...rows]);
       delete el.params.pgroups;
       el.params.pbo = item?.power === "others";
       // The section it doesn't show, on another view or none (v0.8 E120): where its break is, its mark keeps off.

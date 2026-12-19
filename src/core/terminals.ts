@@ -17,8 +17,16 @@ export const isPortKey = (key: string): boolean => key.startsWith("~");
 /** A terminal with no number yet (v0.8 E31), between *Clear all numbers* and *Auto number*: kept under `~#1`, `~#2`… */
 export const isBlankKey = (key: string): boolean => key.startsWith("~#");
 
+/**
+ * A terminal no longer on its plant or module, kept where it's drawn (v0.9 E232): `!` before the key it had, a key of
+ * the view's alone, so a terminal given its number since isn't it.
+ */
+export const isGone = (key: string): boolean => key.startsWith("!");
+export const goneWas = (key: string): string => key.replace(/^!+/, "");
+
 /** What a key that isn't a number was printing: a port's name, a name kept apart by its point (R2.C → C); nothing for a blank one. */
 function nameOfKey(key: string): string {
+  if (isGone(key)) return nameOfKey(goneWas(key));
   if (isBlankKey(key)) return "";
   if (isPortKey(key)) return key.slice(1);
   const dot = key.lastIndexOf(".");
@@ -68,7 +76,7 @@ export const terminalsWithoutId = (item: Pick<PlantItem, "pins" | "terminals">):
 export const numbersHidden = (item: Pick<PlantItem, "pins" | "terminals" | "hideNumbers">): boolean => item.hideNumbers === true && terminalsWithoutId(item).length === 0;
 
 /** A terminal's number as printed: none for a port kept under its name. */
-export const terminalNumber = (key: string): string => (isPortKey(key) ? "" : key);
+export const terminalNumber = (key: string): string => (isPortKey(goneWas(key)) ? "" : goneWas(key));
 
 /**
  * What a terminal is called (v0.7 E4): by its id, else by its number (a

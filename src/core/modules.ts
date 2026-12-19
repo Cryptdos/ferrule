@@ -9,7 +9,8 @@
  */
 import { columnOf } from "./geometry";
 import { POINT_FORMS, POINT_ROLES, plantLabel, sortDigital } from "./model";
-import type { Controller, Element, IoPoint, ModuleInfo, ModuleType, OutputType, Page, PinInfo, PinRole, PlantItem, PointForm, Project } from "./model";
+import type { Controller, Element, IoPoint, ModuleInfo, ModuleType, OutputType, Page, PinInfo, PinRole, PlantItem, PointForm, Project, Segment } from "./model";
+import { isGone, terminalNumber } from "./terminals";
 
 export const MODULE_TYPES: {
   value: ModuleType;
@@ -576,6 +577,21 @@ export function otherViewPlaces(project: Project, el: Element): string[] {
 }
 
 const shownPins = (el: Element) => String(el.params.show ?? "").split(",").filter(Boolean);
+
+/** The terminals a view draws that are no longer on its plant or module (v0.9 E232), crossed out. */
+export const goneOn = (el: Element): string[] => (el.symbol === "plant-view" ? shownPins(el).filter(isGone) : []);
+/** The wires still on them. */
+export const wiresOnGone = (page: Page, el: Element): Segment[] => {
+  const gone = new Set(goneOn(el));
+  return gone.size ? page.segments.filter((s) => [s.from, s.to].some(([id, t]) => id === el.id && gone.has(t))) : [];
+};
+/** *13 isn't on A16-7 any more* (v0.9 E232): what hovering on one says, and why no new wire lands there. */
+export function goneText(project: Project, el: Element, key: string): string {
+  const item = project.plant.find((p) => p.id === el.params.plant);
+  // Its id where it has no number (a port): the row the view keeps of it.
+  const row = (JSON.parse(String(el.params.ppins || "[]")) as string[][]).find((r) => r[0] === key);
+  return `${terminalNumber(key) || row?.[2] || "This"} isn't on ${item ? plantLabel(item) : "it"} any more`;
+}
 
 /** Where a point is drawn: the first view that shows its first pin (else any of its pins). */
 export function pointView(project: Project, item: PlantItem, point: IoPoint, views = viewsOf(project, item.id)): ViewAt | undefined {

@@ -10,6 +10,7 @@ exports[`KS-01 sheet 6 and the whole project: Check its findings, as the benchma
   "warning: Sheet 3: a link end isn't linked to another (struck through until it is)",
   "warning: Sheet 4: coil K# has no contacts",
   "warning: Sheet 4: coil K# has no contacts",
+  "warning: Sheet 5: 6 terminals of A#A aren't on it any more, 1 wire still on them",
   "warning: Sheet 6: a junction of wire 3 sits on wire #, which it isn't joined to",
   "warning: Sheet 6: a link end isn't linked to another (struck through until it is)",
   "warning: Sheet 7: P# terminal LT not connected",

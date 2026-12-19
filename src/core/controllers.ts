@@ -146,14 +146,19 @@ export function updateModule(
 /**
  * Fill a module's pins table from a pattern (controller.md §4), replacing
  * what it had. Points that keep their name keep their form, label and
- * what they follow; wires on pins that went away are dropped.
+ * what they follow; a terminal that went away is crossed out where it's
+ * drawn, its wires kept (v0.9 E232).
  */
 export function generateModule(project: Project, plantId: string, pattern: ModulePattern): void {
   const item = getPlant(project, plantId);
   if (!item.module) throw new OpError(`${item.tag || "That"} isn't a controller's module`);
   if (generateAdds(item.module.type)) return addChannels(project, item, pattern);
   const g = generatePins(pattern);
-  const before = item.points ?? [];
+  // What it has now, and what it was cut down from (v0.9 E232): a swap made by mistake is put right by swapping back.
+  const before = [...(item.points ?? []), ...(item.module.lost ?? []).filter((x) => !item.points?.some((q) => q.name === x.name))];
+  const lost = before.filter((b) => !g.points.some((p) => p.name === b.name));
+  if (lost.length) item.module.lost = lost;
+  else delete item.module.lost;
   const points = g.points.map((p) => {
     const old = before.find((b) => b.name === p.name);
     if (!old) return p;

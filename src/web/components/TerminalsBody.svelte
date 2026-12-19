@@ -6,7 +6,7 @@
    * a module's *Terminals…* opens in Controller.
    */
   import { FORM_GROUPS, OUTPUT_TYPES, PORT_KINDS, POINT_FORMS, POINT_ROLES, type PinRole, type PointForm, type PortKind } from "../../core/model";
-  import { addPin, autoNumberTerminals, clearTerminalNumbers, deletePin, isUnnumbered, movePin, nextPinNumber, pinGroups, plantLabel, portGroups, setGroupPort, setQuickEntry, updatePin, updatePlant } from "../../core/ops";
+  import { addPin, autoNumberTerminals, clearTerminalNumbers, deletePin, isUnnumbered, movePin, nextPinNumber, pinGroups, portGroups, setGroupPort, setQuickEntry, updatePin, updatePlant } from "../../core/ops";
   import { formatQuickEntry, pointOfPin } from "../../core/points";
   import { terminalLabel, terminalName, terminalsWithoutId } from "../../core/terminals";
   import { generateModule } from "../../core/controllers";
@@ -102,18 +102,10 @@
   /** A plant item, not a module, can have plant commons (v0.6 E14): a module's commons are linked as they were. */
   const plantItem = $derived(!!item && !item.module);
 
-  /** Is any of its terminals wired on a sheet? */
-  function wired(): boolean {
-    if (!item) return false;
-    return editor.project.pages.some((pg) => {
-      const views = new Set(pg.elements.filter((e) => e.symbol === "plant-view" && e.params.plant === item.id).map((e) => e.id));
-      return pg.segments.some((s) => views.has(s.from[0]) || views.has(s.to[0]));
-    });
-  }
   function generate() {
     if (!item || !pattern) return;
     const g = { ...pattern };
-    if (!adds && wired() && !confirm(`${plantLabel(item)} has terminals wired on the drawing. Generate replaces its list: wires on terminals that go are removed. Go on?`)) return;
+    // Nothing's asked (v0.9 E232): a terminal that goes is crossed out where it's drawn, its wires kept.
     const id = item.id;
     // A host is given a run for each kind: left open for the next.
     if (adds) genHand = { id, open: true };

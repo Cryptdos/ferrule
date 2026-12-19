@@ -302,7 +302,10 @@ export function parseProject(input: unknown): Project {
 export function parseDesignTemplate(v: unknown): DesignTemplate {
   if (!isObj(v)) throw new ProjectFormatError("Not a Design template");
   const plant = parsePlant(v.plant).map(({ module: _m, system: _s, ...p }) => {
-    for (const pt of p.points ?? []) delete pt.channel;
+    for (const pt of p.points ?? []) {
+      delete pt.channel;
+      delete pt.channelWas;
+    }
     return p as PlantItem;
   });
   const devices = parseProjectDevices(v.devices);
@@ -562,6 +565,7 @@ function parseModule(v: unknown): { module?: ModuleInfo } {
       ...(typeof v.diWets === "string" && isDigitalVoltage(v.diWets) ? { diWets: v.diWets } : {}),
       ...(sortDigital(arr(v.diReads).map(String)).length ? { diReads: sortDigital(arr(v.diReads).map(String)) } : {}),
       ...(typeof v.va === "number" && Number.isFinite(v.va) && v.va > 0 ? { va: v.va } : {}),
+      ...(arr(v.lost).length ? { lost: parsePoints(v.lost, undefined).points ?? [] } : {}),
     },
   };
 }
@@ -633,6 +637,7 @@ function parsePoints(points: unknown, pins: unknown): { points?: IoPoint[]; pins
         ...(typeof p.efficiency === "number" && p.efficiency > 0 && p.efficiency <= 1 ? { efficiency: p.efficiency } : {}),
         ...(p.goesTo === "relay" || p.goesTo === "panel" ? { goesTo: p.goesTo } : {}),
         ...(isObj(p.channel) && text(p.channel.module) && text(p.channel.point) ? { channel: { module: text(p.channel.module), point: text(p.channel.point) } } : {}),
+        ...(isObj(p.channelWas) && text(p.channelWas.module) && text(p.channelWas.point) ? { channelWas: { module: text(p.channelWas.module), point: text(p.channelWas.point) } } : {}),
         ...(text(p.confirmed) ? { confirmed: text(p.confirmed) } : {}),
         ...(p.universal === "in" || p.universal === "io" ? { universal: p.universal } : {}),
         ...(isOutputType(p.outType) ? { outType: p.outType } : {}),

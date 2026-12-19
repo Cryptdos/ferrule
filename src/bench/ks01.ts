@@ -26,7 +26,7 @@ import { addEquipment, addEquipmentPorts, setEquipmentPorts, updateEquipmentPort
 import { setAddress, setNetworkAddressing, setNetworkSetting } from "../core/addresses";
 import { fillDevicesFromParts } from "./devicefill";
 import type { Avoid } from "libavoid-js";
-import { addController, addModule } from "../core/controllers";
+import { addController, addModule, generateModule } from "../core/controllers";
 import { allocate, setPlantDesign, updateChannel, updateDesignPoint } from "../core/design";
 import { PAN_START, panOf, panParts, panSize } from "../core/pan";
 import { CAPTION_MM, detailAround, detailSpace, deviceSize, gaCandidates, plateTag } from "../core/ga";
@@ -34,7 +34,7 @@ import { refreshConductors } from "../core/conductors";
 import { PANEL_DATA_ROWS, addPanelDataRow, panelSet } from "../core/annotations";
 import { EARTH_DIST, type IoPoint, type Element, type GaItem, type Page, type ParamValue, type PlantItem, type Project, type Segment, newProject } from "../core/model";
 import { UNIT_MM, type Vec } from "../core/geometry";
-import type { ModulePattern } from "../core/modules";
+import { defaultPattern, type ModulePattern } from "../core/modules";
 import { panelPlates } from "../core/ga";
 import { setPanelSet, addWall, arrangeAsNet, ensurePanel, setPanelSize, splitPlate, syncPanel,
   addElement,
@@ -553,15 +553,16 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const ctrl = addController(p, "Test controller");
   const uioPattern: Partial<ModulePattern> = { ids: "IO C", group: "IO#", roles: { IO: "input", C: "common" } };
   const uio = addModule(p, ctrl.id, { type: "uio", channels: 8, pattern: uioPattern });
-  const di = addModule(p, ctrl.id, { type: "di", channels: 8, pattern: { ids: "DI C", group: "DI#", roles: { DI: "input", C: "common" } } });
+  const diPattern: Partial<ModulePattern> = { ids: "DI C", group: "DI#", roles: { DI: "input", C: "common" } };
+  const di = addModule(p, ctrl.id, { type: "di", channels: 12, pattern: diPattern });
   plant.uio = uio;
   plant.di = di;
   // The UIO over two views as runs of channels (E94): IO1–IO3 here, IO4–IO8 beside them. IO3 and IO4 share
   // C (5): drawn once, on the view with IO3, the first channel using it (E85), and named on the other's line.
   parts.uioA = placePlantView(p, page.id, uio.id, [10, 26], 3);
   parts.uioB = placePlantView(p, page.id, uio.id, [60, 26], 5);
-  // The DI: placed, it has all eight (v0.9 E227).
-  parts.diFirst = placePlantView(p, page.id, di.id, [10, 54]);
+  // The DI: eight of its twelve here; the other four by the actuator, where it's then made an 8-way (v0.9 E232).
+  parts.diFirst = placePlantView(p, page.id, di.id, [10, 54], 8);
   // DI1 carries on to sheet 6's door switch, through a link end.
   // E285 (v0.8.x11): it shows its source's label, wrapped, and dragged under its arrow: its lines centred on it.
   const fromDoor = add("link", 10, 62, { label: "FROM DOOR SWITCH", params: { labelWidth: 4 } });
@@ -655,6 +656,16 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   setExpectation(p, { kind: "should", point: pointRef(uio.id, "IO8"), when: [{ ref: pointRef(uio.id, "IO7"), on: true }], note: "after the actuator's 10 s travel" });
   // One on the actuator's own points (v0.9 E60's case): the Expectations window lists it by plant, IO8's by channel.
   setExpectation(p, { kind: "never", when: [{ ref: pointRef(act.id, "Feedback"), on: true }, { ref: pointRef(act.id, "Control"), on: false }], join: "and", note: "its feedback drops at once" });
+  // The DI made an 8-way from a 12: DI9 to DI12 stay where they're drawn, crossed, DI11's common still on 0 V (v0.9 E232).
+  parts.diCut = placePlantView(p, page.id, di.id, [73, 78]);
+  wires.diCut = w([parts.diCut, "17"], [a0, "28"]);
+  {
+    const a = terminalPoint(parts.diCut, "17")!;
+    const b = terminalPoint(a0, "28")!;
+    wires.diCut.points = [a, [a[0], a[1] + 3], [94, a[1] + 3], [94, 58], [b[0], 58], b];
+    wires.diCut.route = "manual";
+  }
+  generateModule(p, di.id, { ...defaultPattern("di", 8), ...diPattern });
   add("text", 34, 64, {
     label: [
       "WHAT TO CHECK",
@@ -675,13 +686,13 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "The UIO as runs: IO1–IO3 left, IO4–IO8 right. C (5),",
     "IO3's and IO4's, is drawn once, on the left with IO3;",
     "the right view's line names it (E94, E85).",
-    "The DI's eight are all drawn: Ctrl+D says where (E227).",
-    "The fan's Controls here, its Power (from the panel)",
-    "on sheet 1: each section drawn once. Ctrl+D says so",
-    "(E88, E112).",
-    "The meters (E89): top and right, its break on the free",
-    "left; every side, no break, POWER BY OTHERS dragged",
-    "by itself.",
+    "The DI was a 12-way: DI9 to DI12 are crossed, the",
+    "wire on C (17) kept. Drag its end off; Take them off;",
+    "or make the DI 12 channels, live again (v0.9 E232).",
+    "The fan's Controls here, its Power on sheet 1: each",
+    "section drawn once. Ctrl+D says so (E88, E112).",
+    "The meters (E89): its break on the free left; every",
+    "side, no break, POWER BY OTHERS dragged by itself.",
   ]);
 
   // ---------------------------------------------------------------- 6. Check

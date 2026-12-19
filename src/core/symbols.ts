@@ -10,6 +10,7 @@
  */
 import { SOCKET_AMPS, SOCKET_BUILT, SOCKET_PHASES, hasIsolator, hasRcd, isCommando, socketAmps, socketBuilt, socketBuiltFor, socketTerminals } from "./sockets";
 import { CAP_HEIGHT, textWidth, wrapText } from "./textwidth";
+import { isGone } from "./terminals";
 import { BUSBAR_COLOUR_OPTIONS } from "./wirecolours";
 import { BLOCK_HALF } from "./blocks";
 import { bomTable, cutTable, legendTable, notesLayout, panelDataTable, revisionTable, wireSizesTable, type LegendEntry } from "./annotations";
@@ -38,7 +39,7 @@ export type Anchor = "start" | "middle" | "end";
 
 /** A primitive; `net` (v0.8 E326) says which network a network diagram's prim is of, read by the Network view's highlight and nothing else. */
 export type Prim = (
-  | { t: "line"; pts: Vec[]; w?: number; /** Dashed; "dashdot": long dash, dot (an earth rail, v0.8 E149). */ dash?: boolean | "dashdot" }
+  | { t: "line"; pts: Vec[]; w?: number; /** In red, not ink: a terminal crossed out (v0.9 E232). */ red?: boolean; /** Dashed; "dashdot": long dash, dot (an earth rail, v0.8 E149). */ dash?: boolean | "dashdot" }
   | { t: "poly"; pts: Vec[]; fill: boolean; /** A translucent marker colour instead of black (highlights). */ tint?: string; /** Left where it is when the part is flipped (v0.6 E5). */ stay?: boolean; /** Paper-white and no outline: what's under it doesn't show (a plant's mark on its edge, v0.7 E6). */ bg?: boolean }
   | { t: "circle"; c: Vec; r: number; fill?: boolean; /** Paper-white inside, to sit over a line. */ bg?: boolean }
   | { t: "arc"; from: Vec; to: Vec; r: number; sweep: 0 | 1 }
@@ -4474,12 +4475,23 @@ export function textDown(el: Element, lay?: { terms: { side: ViewSide }[]; view:
   return l.view !== "bottom" && !l.terms.some((t) => t.side === "bottom");
 }
 
+/** A crossed terminal's X (v0.9 E232), as heavy as Simulate's (v0.8 E98): its number reads through it. */
+const CROSS = 0.22;
+/** A terminal's box on a view's edge, from the view's layout (v0.8 E144): where its number is, or its name where that has its place. */
+export function terminalBox(lay: ReturnType<typeof viewLayout>, tm: { side: ViewSide; x: number }, named = false): Rect {
+  const B = PLANT.box;
+  const deep = named ? (tm.side === "top" || tm.side === "bottom" ? lay.rowH : lay.rowW) : B;
+  if (tm.side === "top") return { x: tm.x - B / 2, y: lay.top, w: B, h: deep };
+  if (tm.side === "bottom") return { x: tm.x - B / 2, y: lay.bottom - deep, w: B, h: deep };
+  return { x: tm.side === "left" ? lay.left : lay.right - deep, y: tm.x - B / 2, w: deep, h: B };
+}
+
 /** The channels a module view writes *SPARE* under (v0.8 E144): nothing allocated to them, and no wire on them here (`wired`, its terminals with one). */
 export function spareChannels(el: Element, wired: ReadonlySet<string>): string[] {
   const shown = new Set(str(el, "show", "").split(",").filter(Boolean));
   const byGroup = new Map<string, boolean>();
   for (const q of parsePlantPins(str(el, "ppins", ""))) {
-    if (!q.label || !shown.has(q.pin)) continue;
+    if (!q.label || !shown.has(q.pin) || isGone(q.pin)) continue;
     byGroup.set(q.label, (byGroup.get(q.label) ?? false) || !!q.job || wired.has(q.pin));
   }
   return [...byGroup].filter(([, used]) => !used).map(([g]) => g);
@@ -4616,6 +4628,15 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
         const y = a + (DETAIL * CAP_HEIGHT) / 2;
         prims.push(onLeft ? text(left + off + 0.4, y, id, DETAIL, "start", hide ? "term" : "note") : text(right - off - 0.4, y, id, DETAIL, "end", hide ? "term" : "note"));
       }
+    }
+    // One no longer on its plant or module (v0.9 E232): a red X over it, printed too.
+    if (isGone(tm.id)) {
+      const b = terminalBox(lay, tm, hide && !!id);
+      const i = 0.15;
+      for (const pts of [
+        [[b.x + i, b.y + i], [b.x + b.w - i, b.y + b.h - i]],
+        [[b.x + b.w - i, b.y + i], [b.x + i, b.y + b.h - i]],
+      ] as Vec[][]) prims.push({ t: "line", pts, w: CROSS, red: true });
     }
   }
   void rowW;

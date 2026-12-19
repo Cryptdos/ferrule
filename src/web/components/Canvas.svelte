@@ -62,7 +62,9 @@
     lockSurface,
   } from "../../core/ops";
   import { paperColour, settings } from "../settings.svelte";
-  import { benchOf, canRotate, codeRects, endNameRects, getSymbol, isBar, isTimerCoil, labelBlockRect, ratingBlockRect, tagBlockRect, localGeometry, defaultParams, formatPoints, nearestOnOutline, outlinePoint, partPoints, viewLayout, terminalPoint, textBounds, PLANT, type Geometry } from "../../core/symbols";
+  import { goneOn, goneText } from "../../core/modules";
+  import { isGone } from "../../core/terminals";
+  import { benchOf, canRotate, codeRects, endNameRects, getSymbol, isBar, isTimerCoil, labelBlockRect, ratingBlockRect, tagBlockRect, localGeometry, defaultParams, formatPoints, nearestOnOutline, outlinePoint, partPoints, terminalBox, viewLayout, terminalPoint, textBounds, PLANT, type Geometry } from "../../core/symbols";
   import { otherSection } from "../../core/modules";
   import { carryingPins, deadPins, isInputForm, parsePointRef, pointRef } from "../../core/points";
   import { flowOnPage } from "../../core/flow";
@@ -461,6 +463,8 @@
       const g = geoms.get(el.id);
       if (!g || el.id === not) continue;
       for (const t of g.terminals) {
+        // No wire lands on one that isn't on its plant or module any more (v0.9 E232).
+        if (isGone(t.name)) continue;
         const at: Vec = [el.pos[0] + t.at[0], el.pos[1] + t.at[1]];
         const d = Math.hypot(at[0] - pt[0], at[1] - pt[1]);
         if (d < reach && (!best || d < best.d)) best = { ref: [el.id, t.name], at, d };
@@ -1642,6 +1646,8 @@
       const free: Vec = clampToArea(snapVec(pt));
       const target = wireTarget(pt) ?? (bare ? { end: { free }, at: free } : null);
       if (!target) {
+        const gone = goneBoxes.find((b) => pointInRect(pt, b.r, 0.3));
+        if (gone) editor.flash(gone.text);
         pending = null;
         return;
       }
@@ -2115,6 +2121,22 @@
     return best && best.d < 6 ? best.ref : null;
   }
 
+  /** The terminals crossed out on this sheet (v0.9 E232), each saying on hover what it isn't on any more. */
+  const goneBoxes = $derived(
+    page.elements.flatMap((el) => {
+      const gone = goneOn(el);
+      if (!gone.length) return [];
+      const lay = viewLayout(el);
+      const [dx, dy] = [el.pos[0], el.pos[1]];
+      return lay.terms
+        .filter((t) => gone.includes(t.id))
+        .map((t) => {
+          const b = terminalBox(lay, t, el.params.phide === true && !!t.pinId);
+          return { key: `${el.id}:${t.id}`, r: { x: dx + b.x, y: dy + b.y, w: b.w, h: b.h }, text: goneText(editor.project, el, t.id) };
+        });
+    }),
+  );
+
   /**
    * Simulate: a plant view's terminal boxes coloured by state (controller.md §6):
    * filled when on, green or red when the point has an expectation.
@@ -2255,7 +2277,7 @@
         return;
       }
       const on = g.over ? null : hitElement(g.at);
-      if (on && on.id !== seg[g.end][0]) return editor.flash("Drop it on a terminal, a wire or bare paper");
+      if (on && on.id !== seg[g.end][0]) return editor.flash(goneBoxes.find((b) => pointInRect(g.at, b.r, 0.3))?.text ?? "Drop it on a terminal, a wire or bare paper");
       const loose = page.elements.find((x) => x.id === seg[g.end][0] && x.symbol === "link");
       // Linked with another sheet's end (v0.9 E233): joining it would break the pair, so it moves and says so.
       if (g.over && loose?.links.length) editor.flash(PAIRED);
@@ -3611,6 +3633,9 @@
       {#if ghost}
         <g class="ghost"><ElementView el={ghost} project={editor.project} /></g>
       {/if}
+      {#each goneBoxes as b (b.key)}
+        <rect class="sim-dead-hit" x={b.r.x} y={b.r.y} width={b.r.w} height={b.r.h}><title>{b.text}</title></rect>
+      {/each}
       {#if pickedWire && !endOver}
         <!-- A picked wire's two ends (v0.9 E233): each dragged to another terminal. -->
         {#each endsOf(pickedWire) as e (e.end)}
@@ -3622,7 +3647,7 @@
           {@const g = geoms.get(el.id)}
           {#if g && !isBar(el) && !offset(el.id)}
             <!-- By position, not name: a part with two terminals of one number mustn't blank the tool (A43). -->
-            {#each g.terminals as t, ti (ti)}
+            {#each g.terminals.filter((x) => !isGone(x.name)) as t, ti (ti)}
               <circle class="term" cx={el.pos[0] + t.at[0]} cy={el.pos[1] + t.at[1]} r="0.3" />
             {/each}
           {/if}
