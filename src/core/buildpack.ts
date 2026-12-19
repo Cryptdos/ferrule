@@ -1193,7 +1193,7 @@ function pagesOf(project: Project): PackPage[] {
       });
     markPages(pc, "Cut out", ms.filter((m) => m.kind === "rect"), rows, ms);
   }
-  // 5 to 8. Fitting, by surface: screwed down, rail and trunking (backplate, then inside the door), the door (plates
+  // 5 to 8. Fitting, by surface: rail and trunking (backplate, then inside the door), what's screwed down, the door (plates
   // first, then what goes through them) and the sides, then what goes on the rails, a rail at a time, left to right.
   // `built`, where it gives rows, is a thing built up a piece at a time (a terminal strip, v0.9 E24): a step of its own,
   // titled by it, its rows its pieces, the thing heavy with no number of its own.
@@ -1274,9 +1274,6 @@ function pagesOf(project: Project): PackPage[] {
   // What holds each thing (v0.9 E166); a part's own holes aren't held on its device, nor a pan's (v0.9 E242).
   const fixedBy = (page: Page, it: GaItem) => (it.kind === "assembly" ? "fixings to suit, through its own holes" : `${fixedWith(page).many}, through its own holes`);
   const screwedOf = (page: Page) => (page.gaItems ?? []).filter((it) => screwedOn(project, page, it)).sort(byPlace);
-  for (const page of [...platesP, ...insideP, ...wallsP])
-    // What's screwed down near each other goes in one step (v0.9 E112), each with its corners from the datum (E111).
-    fit("Screwed down", page, screwedOf(page), fittedSet(page), () => "screwed", (it, no) => ({ no, what: screwedName(project, it), size: sizeOf(it), fixed: fixedBy(page, it) }), undefined, { runs: true });
   // Rail and trunking (v0.9 E242): one step a surface, all its pieces on one page, in the order they butt up to each other.
   // Each is laid on the line drawn for it: how it's drilled is the builder's.
   const runsOn = (page: Page) => {
@@ -1313,7 +1310,11 @@ function pagesOf(project: Project): PackPage[] {
       for (const it of these) fitted.add(it.id);
     }
   };
+  // The frame first, rail and trunking on every surface, then what's screwed down among it (v0.9 E251).
   for (const page of [...platesP, ...insideP, ...wallsP]) runsOn(page);
+  for (const page of [...platesP, ...insideP, ...wallsP])
+    // What's screwed down near each other goes in one step (v0.9 E112), each with its corners from the datum (E111).
+    fit("Screwed down", page, screwedOf(page), fittedSet(page), () => "screwed", (it, no) => ({ no, what: screwedName(project, it), size: sizeOf(it), fixed: fixedBy(page, it) }), undefined, { runs: true });
   // Label plates (a backplate's and the door's inside too, v0.9 E164), and what goes through the door and the walls.
   for (const page of [...platesP, ...insideP, ...doorsP, ...wallsP]) {
     const all = page.gaItems ?? [];
