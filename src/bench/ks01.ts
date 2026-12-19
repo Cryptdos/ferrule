@@ -91,7 +91,7 @@ import { confirmWiring } from "../core/wiring";
 export interface Ks01 {
   project: Project;
   /** Sheets by theme. */
-  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram" | "run" | "plates" | "insideDoor" | "filters" | "plateDetails" | "legends" | "netEquipment" | "fields" | "fields2" | "blank" | "below" | "rightSide" | "pan" | "board", Page>;
+  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram" | "run" | "plates" | "insideDoor" | "filters" | "plateDetails" | "legends" | "netEquipment" | "fields" | "fields2" | "blank" | "below" | "rightSide" | "pan" | "board" | "sockets", Page>;
   /** GA items by a short name (v0.8 E115). */
   ga: Record<string, GaItem>;
   /** Parts by a short name, for tests. */
@@ -807,7 +807,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   parts.screen = scr2;
   // A Wire sizes table with rows of its own (E38).
   // Up 4 units for the backup sheet's supply (E174), so its two rows fit; 4 more for the uninterrupted supply's (E232).
-  const sizes = addElement(p, page.id, "wiresizes", [119, 22], { sizeRows: [{ name: "Signals", colour: "Wh", size: "0.5" }, { name: "External voltages", colour: "Vt", size: "" }] });
+  const sizes = addElement(p, page.id, "wiresizes", [119, 10], { sizeRows: [{ name: "Signals", colour: "Wh", size: "0.5" }, { name: "External voltages", colour: "Vt", size: "" }] });
   parts.sizes = sizes;
   note(6, 52, [
     "Ratings stand apart from their labels, dragged (fuse,",
@@ -2622,10 +2622,44 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     refreshConductors(p);
     for (const s of [panSheet, panSheet2]) routePage(avoid, s);
   }
+  // ---------------------------------------------------------------- 39. Sockets and RCBOs (v0.9's seventh build)
+  // A commando socket (v0.9 E217): five pins, 32 A, its isolator built in, below the boundary, off a four-pole RCBO
+  // through five terminals on strip X14.
+  const socketSheet = sheet("Sockets and RCBOs");
+  {
+    setBoundary(p, page.id, FIELD);
+    // A supply of its own, so the loads on sheet 1's are as they were.
+    const own = addSupply(p, { name: "Workshop", voltage: 400, system: "3ph-n", conductors: [{ name: "WL1", colour: "Bn" }, { name: "WL2", colour: "Bk" }, { name: "WL3", colour: "Gy" }, { name: "WN", colour: "Bu" }] });
+    const rails = conductorsOf(p, own.id).map((d, i) => rail(d.id, 8, 12 + 2 * i, 120));
+    const incW = add("supply", 132, 6, { label: "400V 3PH+N 50Hz", params: { supply: own.id } });
+    (["L1", "L2", "L3", "N"] as const).forEach((t, i) => w([incW, t], [rails[i]!, "120"]));
+    const onto = (r: Element, el: Element, t: string) => w([r, String(Math.round(terminalPoint(el, t)![0] - r.pos[0]))], [el, t]);
+    const x14 = (x: number) => add("terminal", x, FIELD, { params: { strip: "X14" } });
+    const rcbo = add("isolator", 16, 27, { label: "FIELD SOCKET", params: { function: "rcd", poles: 4, rating: "C32A 30mA" } });
+    rails.forEach((r, i) => onto(r, rcbo, String(2 * i + 1)));
+    const commando = add("socket", 16, 68, { label: "WORKSHOP", params: { type: "commando", phases: "3n", amps: "32", built: "isolator", allow: 32 } });
+    ["L1", "L2", "L3", "N"].forEach((t, i) => {
+      const at = x14(16 + 3 * i);
+      w([rcbo, String(2 * i + 2)], [at, "1"]);
+      w([at, "2"], [commando, t]);
+    });
+    const e = x14(28);
+    onto(rail(EARTH_DIST, 27, 40, 5), e, "1");
+    w([e, "2"], [commando, "E"]);
+    Object.assign(parts, { commando, commandoRcbo: rcbo });
+    note(6, 78, [
+      "WORKSHOP (v0.9 E217): a commando socket, drawn in the field",
+      "and never offered in Place parts. Simulate: open its RCBO, or",
+      "click the socket, its isolator: it's dead. It allows for 32 A a line.",
+    ]);
+    renumber(p);
+    refreshConductors(p);
+    routePage(avoid, socketSheet);
+  }
   arrangeAsNet(p);
   return {
     project: p,
-    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet, plates: doorFront, insideDoor, filters: filterSheet, plateDetails, legends: legendSheet, netEquipment: eqSheet, fields: fieldsSheet, fields2: fieldsSheet2, blank, below, rightSide, pan: panSheet, board: boardSheet },
+    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet, plates: doorFront, insideDoor, filters: filterSheet, plateDetails, legends: legendSheet, netEquipment: eqSheet, fields: fieldsSheet, fields2: fieldsSheet2, blank, below, rightSide, pan: panSheet, board: boardSheet, sockets: socketSheet },
     ga,
     parts,
     wires,

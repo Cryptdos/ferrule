@@ -26,7 +26,7 @@ import { roleFeeds, plantLabel } from "./model";
 import { contactPins, isAnalogueForm, linePins, throughPins, pinWithRole, plantCommons, pointName, pointRef, signalPins } from "./points";
 import { outputLimit, viewsOf } from "./modules";
 import { requireSymbol, changeoverTerms, contactKind, contactName, contactOperator, isolatorAux, mainPoles, isTimerCoil, pushPoles, roleTerminal, selectorPoles, selectorPositions, supplyRoles } from "./symbols";
-import { socketBuilt, socketLines, socketNeutral } from "./sockets";
+import { hasIsolator, socketBuilt, socketLines, socketNeutral } from "./sockets";
 import { contactMade, masterOf } from "./xref";
 import { joinGroups, netJoins } from "./conductors";
 import { displayTag } from "./tags";
@@ -328,7 +328,7 @@ export function compile(project: Project): Circuit {
           if (built) {
             for (const t of [...lines, ...(neutral ? [neutral] : [])]) links.push({ a: n(el, t), b: past(t), el: el.id, src: el.id, closed });
             ops.set(el.id, closed);
-            inputs.push({ el: el.id, kind: "toggle", label: el.label || "Socket outlet's RCD (click to trip)", initial: 1 });
+            inputs.push({ el: el.id, kind: "toggle", label: el.label || (hasIsolator(socketBuilt(el)) ? "Socket outlet's isolator" : "Socket outlet's RCD (click to trip)"), initial: 1 });
           }
           const l = powerLoad(el.id, "socket", lines.map(past), neutral && past(neutral), lines);
           if (l) loads.push(l);

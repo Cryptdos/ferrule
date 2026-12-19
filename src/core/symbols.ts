@@ -8,7 +8,7 @@
  * Default orientation is vertical, current flowing top to bottom, as in a
  * ladder rung between the CCT and 0V rails.
  */
-import { SOCKET_BUILT, socketBuilt, socketTerminals } from "./sockets";
+import { SOCKET_AMPS, SOCKET_BUILT, SOCKET_PHASES, hasIsolator, hasRcd, isCommando, socketAmps, socketBuilt, socketBuiltFor, socketTerminals } from "./sockets";
 import { CAP_HEIGHT, textWidth, wrapText } from "./textwidth";
 import { BUSBAR_COLOUR_OPTIONS } from "./wirecolours";
 import { BLOCK_HALF } from "./blocks";
@@ -1624,6 +1624,19 @@ const SYMBOLS: SymbolDef[] = [
       { key: "etop", label: "Earth from the top", type: "bool", default: true, hidden: true },
       // What it is is set here: it has no device (v0.9 E219).
       {
+        key: "type",
+        label: "Type",
+        type: "select",
+        default: "13",
+        options: [
+          { value: "13", label: "13 A" },
+          { value: "commando", label: "Commando" },
+        ],
+      },
+      // A commando one's (v0.9 E217): single phase or three, its terminals 3 apart under a breaker's poles.
+      { key: "phases", label: "Phases", type: "select", default: "1", options: SOCKET_PHASES, when: isCommando, hideOff: true },
+      { key: "amps", label: "Rating", type: "select", default: "16", options: SOCKET_AMPS.map((a) => ({ value: String(a), label: `${a} A` })), when: isCommando, hideOff: true },
+      {
         key: "gangs",
         label: "Gangs",
         type: "select",
@@ -1632,16 +1645,19 @@ const SYMBOLS: SymbolDef[] = [
           { value: "1", label: "1" },
           { value: "2", label: "2" },
         ],
+        when: (el) => !isCommando(el),
+        hideOff: true,
       },
-      { key: "built", label: "Built in", type: "select", default: "rcd", options: SOCKET_BUILT },
-      { key: "allow", label: "Allow for (A)", type: "number", min: 1, max: 125, default: 13, help: "What Simulate loads its supply with while it's live, and what Check reads: it has no device to say a draw" },
+      { key: "built", label: "Built in", type: "select", default: "rcd", options: SOCKET_BUILT, optionsFor: socketBuiltFor },
+      { key: "allow", label: "Allow for (A)", type: "number", min: 1, max: 125, default: 13, help: "On each line: what Simulate loads its supply with while it's live, and what Check reads: it has no device to say a draw" },
     ],
+    nameFor: (el) => (isCommando(el) ? "Commando socket outlet" : "Socket outlet"),
     kind: () => "socket",
     draw(el) {
       // A solid box with a socket contact a terminal, side by side (v0.4.x T17), each a cup open downwards; all of them
       // enter from the top, a column apart, so the earth runs down beside the rest. The label is under the box. What's
-      // built in (v0.9 E219) is in the box ahead of the contacts, which move down for it: an RCD's contacts, its core
-      // round them, the earth straight past.
+      // built in (v0.9 E219, E217) is in the box ahead of the contacts, which move down for it: its contacts, an
+      // isolator's bar over each and its handle, an RCD's core round them, the earth straight past.
       const names = socketTerminals(el);
       const built = socketBuilt(el);
       const op = opOf(el);
@@ -1655,21 +1671,30 @@ const SYMBOLS: SymbolDef[] = [
         for (let i = 0; i < poles; i++) inside.push(...noContact(xs[i]!, op).map((p) => shift(p, 0, C)), line([xs[i]!, -4], [xs[i]!, C - HALF]));
         const far = (poles - 1) * 3;
         const mid = far + noMidX(op);
-        inside.push(dashed([noMidX(op), C], [mid, C]), { t: "ellipse", c: [far / 2, C + 0.95], rx: far / 2 + 0.8, ry: 0.25 }, dashed([far + 0.8, C + 0.95], [far + 1.5, C + 0.95], [far + 1.5, C], [mid, C]));
+        const turn = hasIsolator(built);
+        inside.push(dashed([turn ? SOCKET_HANDLE : noMidX(op), C], [mid, C]));
+        if (turn) inside.push(...xs.slice(0, poles).map((x) => line([x - 0.5, C - FIX], [x + 0.5, C - FIX])), ...turnHead(SOCKET_HANDLE).map((p) => shift(p, 0, C)));
+        if (hasRcd(built)) inside.push({ t: "ellipse", c: [far / 2, C + 0.95], rx: far / 2 + 0.8, ry: 0.25 }, dashed([far + 0.8, C + 0.95], [far + 1.5, C + 0.95], [far + 1.5, C], [mid, C]));
       }
-      const w = xs[xs.length - 1]! + 3;
+      // Wider on the left for an isolator's handle.
+      const left = hasIsolator(built) ? SOCKET_HANDLE - 0.9 : -1.5;
+      const right = xs[xs.length - 1]! + 1.5;
+      const middle = xs[xs.length - 1]! / 2;
+      // A commando one's rating and pins, under its tag: nothing else on the sheet says which it is (v0.9 E217).
+      const rated = isCommando(el) ? `${socketAmps(el)}A ${names.length === 3 ? "2P+E" : names.length === 5 ? "3P+N+E" : "3P+E"}` : "";
       return {
         prims: [
-          rect(-1.5, -1.5, w, y + 3),
+          rect(left, -1.5, right - left, y + 3),
           ...inside,
           ...xs.flatMap((x, i) => cup(x, built !== "none" && i < poles ? C + HALF : -4)),
           ...names.map((t, i) => term(xs[i]! + (i ? 0.45 : -0.45), -2.6, t, i ? "start" : "end")),
-          text(-2, 0.5, "{tag}", TAG, "end", "tag"),
-          { ...text(-2, 1.75, "{xref}", DETAIL, "end", "xref"), block: true } as Prim,
-          ...(el.label ? [text((w - 3) / 2, y + 4.4, "{label}", TAG, "middle", "label")] : []),
+          text(left - 0.5, 0.5, "{tag}", TAG, "end", "tag"),
+          ...(rated ? [{ ...text(left - 0.5, 1.75, rated, DETAIL, "end", "note"), block: true } as Prim] : []),
+          { ...text(left - 0.5, rated ? 3 : 1.75, "{xref}", DETAIL, "end", "xref"), block: true } as Prim,
+          ...(el.label ? [text(middle, y + 4.4, "{label}", TAG, "middle", "label")] : []),
         ],
         terminals: names.map((name, i) => ({ name, at: [xs[i]!, -4] as Vec, dir: "up" as Dir })),
-        body: { x: -1.5, y: -1.5, w, h: y + 3 },
+        body: { x: left, y: -1.5, w: right - left, h: y + 3 },
       };
     },
   },
@@ -2891,6 +2916,8 @@ export function isolatorAux(el: Element): { a: string; b: string; nc: boolean }[
 
 /** How far a socket outlet's contacts move down for what's built in ahead of them (v0.9 E219). */
 const SOCKET_ROOM = 4;
+/** Where the handle of an isolator built into one is, in its box left of its first pole (v0.9 E217). */
+const SOCKET_HANDLE = -2.1;
 
 /** The thermal mark (v0.7 E23): a step, the bimetal that trips a motor's protection, centred at (cx, cy). */
 function thermalMark(cx: number, cy: number): Prim[] {

@@ -9,7 +9,7 @@
  * GA items are kept in real millimetres, measured from the enclosure's
  * top-left corner; they're drawn at the sheet's scale.
  */
-import { isSocket, socketSize } from "./sockets";
+import { isCommando, isSocket, socketSize } from "./sockets";
 import { BACKPLATE_OFF, EARTH_BAR, plantLabel } from "./model";
 import { AREA_UNITS, UNIT_MM, type Vec } from "./geometry";
 import { gridNames } from "./tiling";
@@ -588,8 +588,9 @@ export function sizeKey(project: Project, el: Element): { key: string; poles: nu
       return { key: "terminal", poles: 1 };
     case "transformer":
       return { key: "transformer", poles: 1 };
+    // A commando one is field equipment (v0.9 E217): never on the panel, whichever side of the boundary it's drawn.
     case "socket":
-      return { key: "socket", poles: 1 };
+      return isCommando(el) ? null : { key: "socket", poles: 1 };
     case "plug-socket":
       return { key: "plugSocket", poles: 1 };
     case "connector-block":

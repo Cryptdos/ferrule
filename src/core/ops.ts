@@ -4,7 +4,7 @@
  * §3, §12). They change the project in place; callers that want undo take
  * a copy first.
  */
-import { isSocket, socketFollows } from "./sockets";
+import { isSocket, socketFollows, socketSame } from "./sockets";
 import { SURFACE_ORDER, SURFACE_TITLES, sheetCount } from "./panel";
 import { MIN_CELL, type Cell, type Line, closeOver, crosses, extendLine, holds, lineBetween, overlaps, resizeCell, splitCell, unionOf } from "./tiling";
 import { PLATE_COLOURS, PLATE_HOLE_MM, PLATE_SYMBOLS } from "./plates";
@@ -469,10 +469,12 @@ export function updateElement(project: Project, pageId: string, id: string, patc
           const [id, name] = sg[end];
           if (id !== el.id) continue;
           const at = terminalPoint(before, name);
-          const here = at && terminalNames(el).find((t) => {
+          // A socket outlet given other *Phases* (v0.9 E217): its N and its E are the same terminals further along.
+          const same = isSocket(el) ? socketSame(el, name) : undefined;
+          const here = same ?? (at && !isSocket(el) ? terminalNames(el).find((t) => {
             const q = terminalPoint(el, t);
             return !!q && q[0] === at[0] && q[1] === at[1];
-          });
+          }) : undefined);
           if (here) {
             if (here !== name) {
               sg[end] = [el.id, here];
