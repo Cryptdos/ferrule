@@ -300,7 +300,6 @@ export const PACK_MARKS = {
   row: ["a row at even centres: see the list", "a row at even centres: the list says how many and how far apart"],
   light: ["another size, or done already", "grey: another size, or done on an earlier page"],
   datum: ["measure from this corner, always", "DATUM: every figure on the page is from this corner"],
-  edges: ["from its top and left edges, not its rounded corner", "a backplate's DATUM: measured from its top and left edges, not from its rounded corner"],
   front: ["the edge at the panel's front", "FRONT: the edge of a side, the top, the bottom or a wall that's at the panel's front"],
   now: ["fitted in this step", "fitted in this step, with its number in the step's list"],
   fitted: ["fitted already", "fitted already"],
@@ -352,7 +351,7 @@ export function pageKey(pg: PackPage): { marks: PackGlyph[]; forms: ShortForm[] 
   if (pg.marks) {
     for (const m of pg.marks) has.add(m.letter ? m.kind : "light");
     if (pg.centres?.length) has.add("row");
-    has.add(pg.area?.r ? "edges" : "datum");
+    has.add("datum");
   } else {
     for (const it of pg.items) {
       if (!it.heavy) has.add("fitted");
@@ -361,7 +360,7 @@ export function pageKey(pg: PackPage): { marks: PackGlyph[]; forms: ShortForm[] 
       if (it.holes?.length) has.add("phole");
       if (it.stuck) has.add("stuck");
     }
-    if (pg.runs) has.add(pg.area?.r ? "edges" : "datum");
+    if (pg.runs) has.add("datum");
   }
   if (pg.front) has.add("front");
   const forms: ShortForm[] = [];

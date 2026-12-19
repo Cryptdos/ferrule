@@ -1,6 +1,6 @@
-# v0.9's seventh build: the fresh-eyes review's faults, and parts sorted from plant (45 entries, six PRs, one build)
+# v0.9's seventh build: the fresh-eyes review's faults, and parts sorted from plant (44 entries, six PRs, one build)
 
-*Written 19 Dec 2026, from `main` at 0.9.110 (v0.9's sixth build). The list is `docs/enhancements-v0.9.md` (`enhancements.md` in `C:\Temp\eCAD\v0.9.0 Notes\`), entries **E210 to E258** but E218, E237, E240 and E255, which are struck through: logged and ruled 19 Dec 2026 in chat. E210 to E212 are from the morning after the sixth build, E213 to E215 from the user's `qa_notes`, E216 to E231 from the fresh-eyes review, in which a small plant panel was drawn from scratch through the app, E232 and E233 from ruling on E227, E234 to E242 from the user's QA of 0.9.110's build pack, E243 to E250 from his look at the panel drawn in the review, E251 to E254 from checking the build pack against what's published, and E255 to E258 from his remarks on those. Where the list and this plan disagree, the list wins and this plan is corrected.*
+*Written 19 Dec 2026, from `main` at 0.9.110 (v0.9's sixth build). The list is `docs/enhancements-v0.9.md` (`enhancements.md` in `C:\Temp\eCAD\v0.9.0 Notes\`), entries **E210 to E258** but E218, E237, E240, E255 and (during the build) E258, which are struck through: logged and ruled 19 Dec 2026 in chat. E210 to E212 are from the morning after the sixth build, E213 to E215 from the user's `qa_notes`, E216 to E231 from the fresh-eyes review, in which a small plant panel was drawn from scratch through the app, E232 and E233 from ruling on E227, E234 to E242 from the user's QA of 0.9.110's build pack, E243 to E250 from his look at the panel drawn in the review, E251 to E254 from checking the build pack against what's published, and E255 to E258 from his remarks on those. Where the list and this plan disagree, the list wins and this plan is corrected.*
 
 **Started 19 Dec 2026, on the user's word.** Nothing was logged from E259 when it began.
 
@@ -60,7 +60,7 @@ Nine sketches, eight of the build pack's pages and one of before and after, brou
 |---|---|---|---|
 | 1. The build set up, Bun and the checks | 0.9.111 | Step 0, E211, E212 | None |
 | 2. What's a part, what's plant, what has a device | 0.9.112 | E216, E257, E219, E217, E213, E214, E226, E224 | KS-01's motors and its shelf; every sheet with a socket on it, schematic or layout (CP-01, CP-02, BMS-01, KS-01); bills of materials and symbol legends on sheets |
-| 3. The panel | 0.9.113 | E222, E258, E220, E243, E231, E245, E247 | KS-01's new cases (E220, E222); its views at their surface's own scale, if that scale was one worked out (E231); every layout sheet's tags, a fraction lower, and its strips' names (E245), and its backplate's corners (E258). A 3D picture on a sheet moves only when it's taken again (E247) |
+| 3. The panel | 0.9.113 | E222, E220, E243, E231, E245, E247 | KS-01's new cases (E220, E222); its views at their surface's own scale, if that scale was one worked out (E231); every layout sheet's tags, a fraction lower, and its strips' names (E245). A 3D picture on a sheet moves only when it's taken again (E247) |
 | 4. The build pack | 0.9.114 | E242, E251, E238, E241, E235, E253, E254, E256, E252, E236, E239, E234 | KS-01's cut list, its pieces numbered in fitting order (E242) |
 | 5. Plant, controllers and their wires | 0.9.115 | E221, E246, E250, E249, E227, E233, E232 | KS-01, sheet 5 (E232); plant with terminals top and bottom whose name hasn't been dragged, of CP-02's two, DB-01's one and KS-01's one (E246); wires crossing a channel's name with a rail under its module (E250); CP-02's UPS fault, its second wire drawn (E249) |
 | 6. Quicker drafting, and the app | 0.9.116 | E223, E230, E228, E229, E225, E248, E244, E215, E210 | Any rating a wire runs through (E244) |
@@ -86,7 +86,6 @@ Nine sketches, eight of the build pack's pages and one of before and after, brou
 ### PR 3. The panel
 
 - **E222.** Make it fail first with parts that **have a device**: the sixth build's tests used parts with none, which is how it was missed. A light and a door switch on the top, each device ticked *Side* only and with no cut-out: marked out, fitted, and no warning. Then the table the sweep made, as a test: nine kinds of mounting on each surface, each marked once. KS-01 gains the case. Look at its whole pack as a PDF.
-- **E258.** The plate's outline comes from one place for the sheet, the pack and 3D. Nothing measured from its edges moves: a test that the pack's figures are the same before and after.
 - **E220.** Each pole's line compared with the way it's on. KS-01's five breakers are all right today, so its case is a new one. A one-module RCBO with its neutral drawn is tried first, as it must have a way to be right. Then the drop near a way.
 - **E243.** Make it fail first with the review's circuit: a one-pole RCBO, its socket's neutral straight off the rail, and Check silent. Then with the neutral through it, and through the wrong one of two. CP-01's and KS-01's two-pole ones mustn't be said.
 - **E231.** The scale worked out again only where it equals what was worked out for the old size. CP-01, DB-01, CP-02 and BMS-01 are at their fitted scales now and mustn't move. KS-01's surfaces are at 1:7.5 where 1:8 is the fit: find out whether its script sets that before changing anything. Backplates split from one keep one scale.
@@ -123,7 +122,7 @@ Nine sketches, eight of the build pack's pages and one of before and after, brou
 
 ## 4a. Checked against 0.9.110 before the build
 
-- Every entry but E218, E237, E240 and E255 is in one PR and no other, and every file, function, rule and statement of the specification named is there. The folder's list, rules and specification are the repo's up to E209.
+- Every entry but E218, E237, E240, E255 and E258 is in one PR and no other, and every file, function, rule and statement of the specification named is there. The folder's list, rules and specification are the repo's up to E209.
 - **E231 seen failing:** a new panel, 600 × 800, made 800 × 1000 × 300 keeps its backplate at 1:6.1 (it needs 1:7.6) and its top at 1:2.5 (it needs 1:3.4).
 - **E216 seen failing:** a drive's output run in code feeds none of its motor's supplies.
 - **E222 seen failing:** the review project's pack lists the light and the door switch and has neither in any of its 16 steps.
@@ -131,7 +130,7 @@ Nine sketches, eight of the build pack's pages and one of before and after, brou
 - **The sweep's:** a coil, its contact, another coil's contact, a lit button, its lamp, a terminal with a fixed tag and a jumper, copied three ways, come out three ways (E230). CP-02's sheet 16 duplicated draws its controller's view and eight plant a second time. On the top, a part ticked *Side*, *Door* or *DIN rail* alone isn't in the pack (E222). KS-01's bill has 13 *Door device (22 mm)* (E224). Six kinds of wiring and parts in the field are told they aren't plant (E216).
 - **E242:** its order tried in code on the review's panel, CP-01, KS-01 and four made up (uprights with cross runs, a frame, two end to end, a ring): each piece comes after what it butts up to, but the one a ring has to start with.
 - **E249** was tried in 0.9.110, a wire off at a time, and its rule on all five examples; **E250** by hand in the app.
-- **E257 seen failing** on the review's project, in its *Cables*. **E251 to E254, E256 and E258** are new pages, lines and shapes: what they name is checked and their pages are sketched, but none of them has been tried.
+- **E257 seen failing** on the review's project, in its *Cables*. **E251 to E254 and E256** are new pages and lines: what they name is checked and their pages are sketched, but none of them has been tried.
 - **E243 to E248** were tried on the review's panel: E243 and E248 in 0.9.110 itself, E244, E245 and E246's foot in a scratch copy of the code, thrown away, which is what the sketch shows. E247 was read, and seen in the 3D picture.
 - **E227:** tried on CP-02's A16-7: placed full it's 88 units wide, dialled back to 8 it's 44 and hasn't moved, and the next takes IO9–IO16. `Ctrl+D` with all 16 drawn makes a blank view today.
 
@@ -161,7 +160,7 @@ Nine sketches, eight of the build pack's pages and one of before and after, brou
 22. **E254:** lines for the top and the back; the enclosure bonded to the backplate.
 23. **E256:** *Finishing checks* in four parts, and what's in each; *Built to its build pack, and the pack signed* among the inspection checks.
 24. **E249:** a point reading as wired only with both.
-25. **E258:** corners of 15 mm, with nothing to set.
+25. *E258: struck through during the build.*
 26. **E210, E213 and E221:** the notice on every way a project opens; an earth bar on the bill by its size alone; *Place…* beside *Controls: not drawn yet*.
 27. **E232:** the X printing; plant whose terminals aren't its device's being information, not a warning.
 
@@ -187,6 +186,7 @@ Nine sketches, eight of the build pack's pages and one of before and after, brou
 - **E245 (PR 3).** A device on an upright rail whose name is too long to read up it reads across, where that's inside its box (KS-01's K8-8 and K8-54). A strip of a terminal or two, shorter than its plate, has the plate turned, so it covers less of what's beside it (CP-02's X4 and X5). The pack writes no tags on its drawings, only numbers: they're centred the same way.
 - **E247 (PR 3).** With ports, a controller's terminals are all along its foot, as its ports have its top. A universal module's plugs are one colour, as it's one kind of module whatever its channels are set to.
 - **Found, not built (PR 3).** In *Export layouts…* a narrow view at a page's right can have its heading run on past the border, as room is kept for the view and not for its words: KS-01's wall, now the top is on that page. It isn't an entry: for you to log or leave.
+- **E258 taken out (PR 3).** Ruled during the build, 19 Dec 2026: it's gland plates that are typically rounded, not backplates. It was built and taken out again before the PR merged, so a backplate's corners are square everywhere, as they were, and its DATUM is said as every other piece's is.
 
 ## 7. What follows
 

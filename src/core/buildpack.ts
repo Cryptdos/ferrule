@@ -46,7 +46,6 @@ import { bomWhat, holdsTag, levelKinds, levelName, stripBom, stripRows, terminal
 import { connectionText, notPicked } from "./devices";
 import { jumperName, jumperTags, stripJumpers } from "./jumpers";
 import { displayTag } from "./tags";
-import { plateCorner } from "./plateshape";
 import { listColumns, markLetter, pageKey, whereOf, frontEdge, wrapWords, PACK_LIST, type ListRow, type PackWhere } from "./packpages";
 
 /** A thing drawn on a fitting page: light where it's fitted already, heavy and numbered where it's fitted now. */
@@ -185,7 +184,7 @@ export interface PackPage {
   /** The piece or surface it's of: *Backplate: C1 R1*, *Door: Leaf 1*; empty on the first pages. */
   of: string;
   /** What's drawn, in the piece's mm from its datum. */
-  area: { w: number; h: number; /** A backplate's corners' radius (v0.9 E258). */ r?: number } | null;
+  area: { w: number; h: number } | null;
   items: PackItem[];
   /** The step's box: what to take for it. */
   rows: PackRow[];
@@ -832,9 +831,6 @@ const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 // The pages
 
 /** The pack's pages (v0.9 E10): the inventory and the checklist (carried on where they're long), then each step, numbered. */
-/** What a page is drawn on: its size, and a backplate's rounded corners (v0.9 E258). */
-const areaOf = (page: Page, w: number, h: number): NonNullable<PackPage["area"]> => ({ w, h, ...(page.ga?.view === "backplate" ? { r: plateCorner(w, h) } : {}) });
-
 export function buildPack(project: Project): PackPage[] {
   const out: PackPage[] = [];
   let step = 0;
@@ -1013,7 +1009,7 @@ function pagesOf(project: Project): PackPage[] {
             // Marking out, what's made already and this pass's; drilling or cutting out, every mark, this pass's heavy.
             marks: (all ?? [...done, ...pass]).filter(inWin).map((m) => (pass.includes(m) ? { ...m, ...(all ? { heavy: true } : {}), letter: say(m) } : done.includes(m) ? { ...m, done: true } : m)),
             of: part || pas ? `${pc.name} (${[part, pas].filter(Boolean).join(", ")})` : pc.name,
-            area: areaOf(pc.page, pc.w, pc.h),
+            area: { w: pc.w, h: pc.h },
             ...(parts.length > 1 ? { view: win } : {}),
             items: [],
             dims: [],
@@ -1068,7 +1064,7 @@ function pagesOf(project: Project): PackPage[] {
       const [x, y] = pc ? pc.at(it.x, it.y) : [it.x, it.y];
       return { x, y, w: it.w, h: it.h };
     };
-    const area = pc ? areaOf(page, pc.w, pc.h) : areaOf(page, gaSize(project, page).w, gaSize(project, page).h);
+    const area = pc ? { w: pc.w, h: pc.h } : { w: gaSize(project, page).w, h: gaSize(project, page).h };
     // A door is fitted as a whole, by its surface's name, not a leaf's.
     const name = (found?.kind === "door" ? found.name.replace(/: (Leaf \d+|C\d+(:R\d+)?)$/, "") : found?.name) ?? (page.title || "Door");
     let n = 0;

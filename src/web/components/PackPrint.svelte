@@ -7,7 +7,6 @@
    * arrow, the way up it's fitted (E378), is drawn here as on screen.
    */
   import { CAP_HEIGHT } from "../../core/textwidth";
-  import { cornersIn, roundedPath } from "../../core/plateshape";
   import type { Project } from "../../core/model";
   import { buildPack, cellLines, checklistCols, dimLevels, placeNumbers, rowLines, PACK_NO_R, PACK_TABLE_HEAD, DIM_GAP, DIM_STEP, type PackDim, type PackItem, type PackMark, type PackPage, type PackRow, type PackTable, type PackRun, type StripStep } from "../../core/buildpack";
   import ExportHead from "./ExportHead.svelte";
@@ -221,7 +220,7 @@
     <line class="centres" x1={x - 2.4} y1={y} x2={x + 2.4} y2={y} />
   {:else if g === "light"}
     <g class="mark light"><circle cx={x} cy={y} r="1" /><line x1={x - 1.4} y1={y} x2={x + 1.4} y2={y} /><line x1={x} y1={y - 1.4} x2={x} y2={y + 1.4} /></g>
-  {:else if g === "datum" || g === "edges"}
+  {:else if g === "datum"}
     <polygon class="datum" points="{x + 1.2},{y + 1.2} {x - 1.2},{y - 1.2} {x - 1.2},{y + 1.2}" />
   {:else if g === "front"}
     <line class="frontline" x1={x} y1={y - 1.5} x2={x} y2={y + 1.5} />
@@ -362,7 +361,7 @@
       {#if list.cols[1].length}{@render listAt(list.cols[1], col2, listRoom(keyLen(key)).secondTop)}{/if}
       {@render keyAt(key, list.keyIn ? col2 : PACK_LIST.x)}
       {#each rules(pg, mf) as l, i (i)}<line class="guide" x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} />{/each}
-      <path class="area" class:part={!!pg.view} d={roundedPath(mf.x, mf.y, v.w * mf.k, v.h * mf.k, (pg.area.r ?? 0) * mf.k, cornersIn(pg.area.w, pg.area.h, v))} />
+      <rect class="area" class:part={!!pg.view} x={mf.x} y={mf.y} width={v.w * mf.k} height={v.h * mf.k} />
       {#if pg.front}{@render frontAt(pg.front, mf.x, mf.y, v.w * mf.k, v.h * mf.k)}{/if}
       <!-- The datum: the piece's top left (inside the door, its top right as seen from inside), where this part has it. -->
       {#if v.y < 0.5 && (right ? v.x + v.w > pg.area.w - 0.5 : v.x < 0.5)}
@@ -430,7 +429,7 @@
       {@const ov = overFrame(pg.area, PLATES_TOP + pickH - LINE * 0.4)}
       <text class="b cell" x={STRIP_L.x} y={ov.top}>Where it goes</text>
       <g transform="translate({ov.x} {ov.y}) scale({ov.k})">
-        <path class="area" d={roundedPath(0, 0, pg.area.w, pg.area.h, pg.area.r ?? 0)} style:stroke-width={0.3 / ov.k} />
+        <rect class="area" x="0" y="0" width={pg.area.w} height={pg.area.h} style:stroke-width={0.3 / ov.k} />
         {#each pg.items as it (it.id)}
           {#if !(it.kind === "cutout")}
             <rect class="item" class:heavy={it.heavy} class:rail={it.kind === "rail"} class:trunking={it.kind === "trunking"} x={it.x} y={it.y} width={it.w} height={it.h} style:stroke-width={(it.heavy ? 0.4 : 0.15) / ov.k} />
@@ -499,7 +498,7 @@
 
       <!-- The plate or the door as it stands by now. -->
       <g transform="translate({f.x} {f.y}) scale({f.k})">
-        <path class="area" d={roundedPath(0, 0, pg.area.w, pg.area.h, pg.area.r ?? 0)} style:stroke-width={0.35 / f.k} />
+        <rect class="area" x="0" y="0" width={pg.area.w} height={pg.area.h} style:stroke-width={0.35 / f.k} />
         {#each pg.items as it (it.id)}
           {#if it.kind === "cutout" && it.unset}
             <!-- No cut-out set (v0.9 E6): a cross at its centre and the words, in place of a hole. -->
