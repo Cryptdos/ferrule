@@ -785,7 +785,8 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   w([ups, "2"], tap(ul, xOf(ups, "2")));
   w([ups, "4"], tap(un, xOf(ups, "4")));
   linkOut("ups-fault", [ups, "6"], xOf(ups, "6") + 6, 11, "UPS FAULT");
-  // UPS fault's common on the controller's DI common, wired there.
+  // Its common on 0 V, as the controller's DI common is on its sheet (v0.9 E249: it was drawn to nothing, so DI4 never came on).
+  w([add("rail", xOf(ups, "5"), 12, { params: { dist: D.V0.id, length: 2, drawsAs: "feed" } }), "0"], [ups, "5"]);
   const fSock = add("isolator", 10, 52, { label: "6A TYPE D", params: { function: "breaker", poles: 2, operator: "none" } });
   w(tap(ul, 10), [fSock, "1"]);
   w(tap(un, 13), [fSock, "3"]);

@@ -7,6 +7,8 @@
  *    an output switching a plant input);
  *  - anything else is to review, and confirmed by hand.
  *
+ * Either of the first two is wired only with its other wire too (v0.9 E249, `otherwire.ts`).
+ *
  * "Reaches" uses the conductors Ferrule already works out (wires, terminals
  * passed straight through, link ends) and plant views joined to their
  * device's pins. Supply rails (busbars and distributions) don't count, and
@@ -21,10 +23,13 @@ import type { Element, IoPoint, PlantItem, Project } from "./model";
 import { isMaster, slavesOf } from "./xref";
 import { terminalNames } from "./symbols";
 import { OpError } from "./ops";
+import { Joins, otherWire } from "./otherwire";
 
 export type Wired =
   | { kind: "direct" }
   | { kind: "via"; relay: string; coil: string }
+  /** Its signal reaches its channel and its other wire is missing (v0.9 E249): what's missing, worded for after its name. */
+  | { kind: "half"; missing: string; relay?: string }
   | { kind: "confirmed" }
   | { kind: "review" }
   | { kind: "not-drawn" }
@@ -41,6 +46,11 @@ export class Nets {
   private parent = new Map<string, string>();
   private conductorOf = new Map<string, string>();
   readonly byId = new Map<string, Element>();
+  private circuit?: Joins;
+  /** The circuit Simulate runs, worked out once it's asked for (v0.9 E249). */
+  get joins(): Joins {
+    return (this.circuit ??= new Joins(this.project));
+  }
 
   constructor(readonly project: Project) {
     for (const c of project.conductors) for (const [id, t] of c.terminals) this.conductorOf.set(`${id}\u0000${t}`, c.id);
@@ -96,7 +106,7 @@ const meet = (a: Set<string>, b: Set<string>) => [...a].some((x) => b.has(x));
  * The one-hop trace: a coil on one side and a contact of the same relay on
  * the other, exactly. A relay is a coil (or timer coil) with its contacts.
  */
-function viaOneRelay(nets: Nets, from: Set<string>, to: Set<string>): { relay: string; coil: string } | undefined {
+function viaOneRelay(nets: Nets, from: Set<string>, to: Set<string>): { relay: string; coil: string; contacts: string[]; coilOn: "from" | "to" } | undefined {
   for (const pg of nets.project.pages) {
     for (const coil of pg.elements) {
       if (!isMaster(coil) || coil.symbol !== "coil") continue;
@@ -106,10 +116,10 @@ function viaOneRelay(nets: Nets, from: Set<string>, to: Set<string>): { relay: s
         [to, from],
       ] as const) {
         if (!meet(coilNets, a)) continue;
-        for (const s of slavesOf(nets.project, coil)) {
-          const cNets = new Set(terminalNames(s.el).map((t) => nets.find(nets.term(s.el.id, t))));
-          if (meet(cNets, b)) return { relay: coil.tag || "the relay", coil: coil.id };
-        }
+        const contacts = slavesOf(nets.project, coil)
+          .filter((s) => meet(new Set(terminalNames(s.el).map((t) => nets.find(nets.term(s.el.id, t)))), b))
+          .map((s) => s.el.id);
+        if (contacts.length) return { relay: coil.tag || "the relay", coil: coil.id, contacts, coilOn: a === from ? "from" : "to" };
       }
     }
   }
@@ -127,13 +137,23 @@ export function wiringOf(project: Project, plant: PlantItem, point: IoPoint, net
   if (!mine.length || !mine.some((t) => nets.drawn(plant.id, t)) || !theirs.some((t) => nets.drawn(module.id, t))) return { kind: "not-drawn" };
   const a = nets.netsOf(plant.id, mine);
   const b = nets.netsOf(module.id, theirs);
-  if (meet(a, b)) return { kind: "direct" };
+  const confirmed = () => !!point.confirmed && point.confirmed === wiringSignature(project, plant, point, nets);
+  if (meet(a, b)) {
+    const missing = otherWire(nets.joins, plant, point, module, ch);
+    return !missing ? { kind: "direct" } : confirmed() ? { kind: "confirmed" } : { kind: "half", missing };
+  }
   if (oneHop) {
     const via = viaOneRelay(nets, a, b);
-    if (via) return { kind: "via", ...via };
+    if (via) {
+      const { contacts, coilOn, ...said } = via;
+      // Looked at by the contact it lands on: on the channel for an input, on the plant for an output. One of them will do.
+      const lands = coilOn === (point.form === "contact" || point.form === "powered-out" ? "from" : "to");
+      const each = lands ? contacts.map((contact) => otherWire(nets.joins, plant, point, module, ch, { contact, relay: via.relay })) : [undefined];
+      const missing = each.some((x) => !x) ? undefined : each[0];
+      return !missing ? { kind: "via", ...said } : confirmed() ? { kind: "confirmed" } : { kind: "half", missing, relay: via.relay };
+    }
   }
-  if (point.confirmed && point.confirmed === wiringSignature(project, plant, point, nets)) return { kind: "confirmed" };
-  return { kind: "review" };
+  return confirmed() ? { kind: "confirmed" } : { kind: "review" };
 }
 
 /**

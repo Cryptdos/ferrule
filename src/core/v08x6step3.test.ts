@@ -53,8 +53,9 @@ describe("E119: a contactor pushed in at its poles", () => {
 
 describe("E124: a three-phase load on three different lines", () => {
   // Not *a power rail is on no supply* (KS-01 sheet 30's local rails, v0.8.x16): that's another finding.
-  // A load's lines; not an analogue sensor's Supply or channel (v0.8 E341, KS-01 sheet 33).
-  const findings = checkProject(p).filter((f) => / isn't wired to a supply| aren't wired to a supply| (is|are) on | are (both|all) on /.test(f.message) && !/is on no supply/.test(f.message) && !/ sensor; |, which doesn't take /.test(f.message));
+  // A load's lines; not an analogue sensor's Supply or channel (v0.8 E341, KS-01 sheet 33), nor an output's contact with
+  // one wire (v0.9 E249, sheet 40).
+  const findings = checkProject(p).filter((f) => / isn't wired to a supply| aren't wired to a supply| (is|are) on | are (both|all) on /.test(f.message) && !/is on no supply/.test(f.message) && !/ sensor; |, which doesn't take |'s contact, /.test(f.message));
   test("KS-01's TWO ON L2: one warning, V and W both on L2; in Simulate it doesn't run", () => {
     expect(findings.filter((f) => /^TWO ON L2 Power/.test(f.message)).map((f) => [f.level, f.message.replace(/^[^:]+: /, "")])).toEqual([["warning", "V and W are both on L2"]]);
     const s = sim.initialState(sim.compile(p));

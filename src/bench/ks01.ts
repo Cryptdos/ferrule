@@ -2715,6 +2715,87 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     refreshConductors(p);
     routePage(avoid, socketSheet);
   }
+  // ---------------------------------------------------------------- 40. Plant, controllers and their wires (v0.9's seventh build)
+  const bothSheet = sheet("Plant, controllers and their wires");
+  {
+    // v0.9 E249: a digital point's two wires. Its module's commons on 0 V, the inputs' returns on the same rail.
+    const di4 = addModule(p, ctrl.id, { type: "di", channels: 4, pattern: { ids: "DI C", group: "DI#", roles: { DI: "input", C: "common" } } });
+    const do4 = addModule(p, ctrl.id, { type: "do", channels: 4, pattern: { ids: "C NO", group: "DO#", form: "contact", roles: { C: "common", NO: "no" }, outType: "relay", maxA: 2 } });
+    const diV = placePlantView(p, page.id, di4.id, [10, 22]);
+    const doV4 = placePlantView(p, page.id, do4.id, [44, 22]);
+    const b24 = rail(V24!.id, 6, 38, 80);
+    const b0 = rail(V0!.id, 6, 40, 80);
+    const pins = (m: PlantItem, ch: string) => m.points!.find((q) => q.name === ch)!.pins;
+    const onto = (r: Element, el: Element, t: string) => w([r, String(Math.round(terminalPoint(el, t)![0] - r.pos[0]))], [el, t]);
+    for (const c of new Set(di4.points!.map((q) => q.pins[1]!))) onto(b0, diV, c);
+    const contactOn = (x: number, what: string, ch: string, whole: boolean) => {
+      const it = addPlant(p, "", what, ["1", "2"], { prefix: "B", points: [{ name: "Fault", form: "contact", pins: ["1", "2"], roles: { "1": "common", "2": "no" } }] });
+      const v = placePlantView(p, page.id, it.id, [x, 52]);
+      w([diV, pins(di4, ch)[0]!], [v, "2"]);
+      if (whole) onto(b0, v, "1");
+      allocate(p, it.id, "Fault", { module: di4.id, point: ch });
+      return it;
+    };
+    contactOn(8, "Fault, both wires", "DI1", true);
+    plant.returnOff = contactOn(24, "Fault, its return off", "DI2", false);
+    const driven = (x: number, what: string, ch: string, form: "dry-in" | "powered-in", whole: boolean) => {
+      const dry = form === "dry-in";
+      const it = addPlant(p, "", what, ["1", "2"], { prefix: "U", points: [{ name: "Enable", form, pins: ["1", "2"], roles: dry ? { "1": "input", "2": "common" } : { "1": "signal", "2": "return" } }] });
+      const v = placePlantView(p, page.id, it.id, [x, 52]);
+      const [c, no] = pins(do4, ch);
+      w([doV4, no!], [v, "1"]);
+      if (dry && whole) w([doV4, c!], [v, "2"]);
+      if (!dry) onto(b0, v, "2");
+      if (!dry && whole) onto(b24, doV4, c!);
+      allocate(p, it.id, "Enable", { module: do4.id, point: ch });
+      return it;
+    };
+    driven(40, "Enable, both sides", "DO1", "dry-in", true);
+    plant.commonOff = driven(53, "Enable, its common off", "DO2", "dry-in", false);
+    driven(66, "Valve, both sides", "DO3", "powered-in", true);
+    plant.supplyOff = driven(79, "Valve, its supply off", "DO4", "powered-in", false);
+    // v0.9 E246: a drive with its motor out of the right, its break along the foot; and one with it out of the bottom, its
+    // break on the right and its name beside it. v0.9 E221: the first's Controls are on no sheet.
+    const drive = (x: number, what: string, side: "right" | "bottom") => {
+      const it = addPlant(p, "", what, ["L1", "L2", "L3", "E", "U", "V", "W", "PE", "1", "2"], {
+        prefix: "T",
+        pins: Object.fromEntries([...["L1", "L2", "L3", "E"].map((t) => [t, { group: "Mains" }]), ...["U", "V", "W", "PE"].map((t) => [t, { group: "Motor" }])]),
+        points: [
+          { name: "Mains", form: "supply-in", pins: ["L1", "L2", "L3", "E"], roles: { L1: "line", L2: "line", L3: "line", E: "earth" } },
+          { name: "Motor", form: "supply-out", pins: ["U", "V", "W", "PE"], roles: { U: "line", V: "line", W: "line", PE: "earth" } },
+          { name: "Fault", form: "contact", pins: ["1", "2"], roles: { "1": "common", "2": "no" }, goesTo: "panel" },
+        ],
+        power: "panel",
+        powerPoints: ["Mains", "Motor"],
+      });
+      it.mark = "other";
+      it.markText = "VSD";
+      const v = placePlantView(p, page.id, it.id, [x, 12]);
+      setPlantViewShows(p, page.id, v.id, "power");
+      setGroupSide(p, page.id, v.id, "Motor", side);
+      return { it, v };
+    };
+    const sideways = drive(98, "Drive, its motor out of the right", "right");
+    const down = drive(116, "Drive, its motor out of the bottom", "bottom");
+    down.v.pos = [122, 46];
+    const downControls = placePlantView(p, page.id, down.it.id, [98, 50]);
+    plant.sideways = sideways.it;
+    Object.assign(parts, { driveSideways: sideways.v, driveDown: down.v, driveDownControls: downControls });
+    note(6, 68, [
+      "BOTH WIRES (v0.9 E249): Check warns of three, each reaching its",
+      "channel on one wire of its two: a fault whose return isn't on",
+      "0 V, an enable whose common isn't on DO2, and a valve whose",
+      "output has no supply. The other three are right and quiet.",
+    ]);
+    note(84, 72, [
+      "THE DRIVES (v0.9 E246): controls always on the right, or along",
+      "the foot; power on the left. The first's Controls aren't drawn",
+      "(E221): To draw lists them, and Check says so.",
+    ]);
+    renumber(p);
+    refreshConductors(p);
+    routePage(avoid, bothSheet);
+  }
   arrangeAsNet(p);
   return {
     project: p,

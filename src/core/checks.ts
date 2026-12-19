@@ -37,6 +37,7 @@ import { addressChecks } from "./addresses";
 import { address, isMaster, isSlave, isSwitch, lampIn, masterOf, partnerOf, slavesOf, switchPoles } from "./xref";
 import { channelCaps, channelRefuses, drawnOn, fieldPlant, needsChannel, onNetworkOnly } from "./design";
 import { devicesOn, networkChain, portName } from "./network";
+import { channelRefs } from "./otherwire";
 import { Nets, wiringOf } from "./wiring";
 
 export interface Finding {
@@ -1735,8 +1736,7 @@ function analogueChecks(project: Project): Finding[] {
     if (!module || !ch || pt.sensor === "loop") continue;
     const ret = signalPins(pt).ret;
     const mine = ret ? [ret] : plantCommons(plant);
-    const theirs = [signalPins(ch).ret, ...ch.pins.filter((t) => ch.roles?.[t] === "common" || ch.roles?.[t] === "0v")].filter((t): t is string => !!t);
-    const refs = theirs.length ? theirs : [...plantCommons(module), ...(module.module?.commons ?? []).flat()];
+    const refs = channelRefs(module, ch);
     if (!refs.length) continue;
     const ends = new Set(refs.map((t) => find(pinNode(module.id, t))));
     if (mine.some((t) => ends.has(find(pinNode(plant.id, t))))) continue;
@@ -1787,6 +1787,15 @@ export function designChecks(project: Project, opts: { oneHop?: boolean } = {}):
         out.push({
           level: "warning",
           message: `${pointName(project, plant, point)} isn't wired straight to its channel ${on}: check the drawing, then confirm by hand`,
+          ids: viewsOf(project, plant.id).map((v) => v.el.id),
+          design: { plant: plant.id, point: point.name },
+          confirm: { plant: plant.id, point: point.name },
+        });
+      } else if (w.kind === "half") {
+        // Its signal's wired and its other wire isn't, so it can never come on (v0.9 E249).
+        out.push({
+          level: "warning",
+          message: `${tagOf(plant)} ${point.name}'s ${w.missing}`,
           ids: viewsOf(project, plant.id).map((v) => v.el.id),
           design: { plant: plant.id, point: point.name },
           confirm: { plant: plant.id, point: point.name },

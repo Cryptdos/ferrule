@@ -211,6 +211,7 @@
       <p class="wired {w.kind}">
         {#if w.kind === "direct"}✓ Wired straight to its channel
         {:else if w.kind === "via"}✓ Wired to its channel via {w.relay}
+        {:else if w.kind === "half"}Not wired both sides: its {w.missing} <button onclick={() => editor.apply((p) => confirmWiring(p, plant.id, point.name))}>Confirm by hand</button>
         {:else if w.kind === "confirmed"}✓ Wired: confirmed by hand <button class="link" onclick={() => editor.apply((p) => confirmWiring(p, plant.id, point.name, false))}>Back to review</button>
         {:else if w.kind === "review"}Not wired straight to its channel: check the drawing <button onclick={() => editor.apply((p) => confirmWiring(p, plant.id, point.name))}>Confirm by hand</button>
         {:else if w.kind === "not-drawn"}Not drawn yet: its wiring is checked once it and its channel are on a sheet{/if}
