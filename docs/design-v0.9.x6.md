@@ -201,6 +201,7 @@ Nine sketches, eight of the build pack's pages and one of before and after, brou
 - **E234 (PR 4).** The mark for a pan assembly's fixing said *where it was marked*; since E242 it's marked through its own hole, so it says that.
 - **E221 (PR 5).** Check did say something of a plant with half of it drawn: a warning naming its terminals by number (CK-8). It's the one line of information now, as for plant on no sheet, and not both. Plant on the network sheet alone is no longer *not drawn* in Design's list.
 - **E227 (PR 5).** A sheet duplicated and a template placed leave out a module that's all drawn with E230, in PR 6, which makes the four ways of copying one.
+- **E246 (PR 5).** CP-02's network switch has its power at the foot, so its name is beside it now and met a note on the sheet, which ran into its box already: the note is on two lines, under it. No plant of DB-01's or KS-01's moves: KS-01's one with terminals both ways has them on every side, so there's no side for its name.
 
 ## 7. What follows
 

@@ -1679,7 +1679,7 @@
     // The selected part's label block moves as one (v0.4.x T14).
     const lb = selectedLabelBlock();
     if (lb && pointInRect(pt, { x: lb.r.x, y: lb.r.y, w: lb.r.w, h: lb.r.h }, 0.2)) {
-      gesture = { kind: "labelblock", id: lb.el.id, start: pt, from: lb.el.labelAt ?? [0, 0], delta: [0, 0] };
+      gesture = { kind: "labelblock", id: lb.el.id, start: pt, from: lb.el.labelAt ?? geoms.get(lb.el.id)?.nameShift ?? [0, 0], delta: [0, 0] };
       return;
     }
     // Select tool. A coil's contact table sits outside the coil, so check it first.

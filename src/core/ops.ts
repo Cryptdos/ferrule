@@ -66,7 +66,7 @@ import {
   type Jumper,
 } from "./model";
 import { canFlip, linkEndTurn, partName, viewLayout, viewLeastWidth, viewTerminalKey, allowedRotation, benchOf, canRotate, nextRotation, tidySelector, parseMade, selectorPoles, selectorPositions, defaultParams, isBar, formatPoints, getSymbol, partPoints, requireSymbol, terminalPoint, terminalNames, viewSides, type ViewSide } from "./symbols";
-import { channelShown, controllerOfModule, moduleTitle, channelRuns, channelsFree, freeSections, moduleDrawn, moduleRuns, moduleType, moduleTypeName, nextRun, plantDrawnOnce, powerTerminals, runFromTerminals, undrawnChannels, runTerminals, sectionTerminals, sectionsDrawn, sharedPins, tidyPower, tidyRuns, viewSections, viewsOf, type PlantSection, rolesFor, tidyOutputRoles } from "./modules";
+import { channelShown, controllerOfModule, moduleTitle, channelRuns, channelsFree, freeSections, moduleDrawn, moduleRuns, moduleType, moduleTypeName, nextRun, otherSection, plantDrawnOnce, powerTerminals, runFromTerminals, undrawnChannels, runTerminals, sectionTerminals, sectionsDrawn, sharedPins, tidyPower, tidyRuns, viewSections, viewsOf, type PlantSection, rolesFor, tidyOutputRoles } from "./modules";
 import { channelLabel, renamePointDesign, tidyDesign } from "./design";
 import { cleanPoints, formLabel, formatQuickEntry, mergePoints, isInputForm, missingRefs, parseQuickEntry, pointOfPin, printedPin, tidyRoles } from "./points";
 import { isBlankKey, isWholeNumber, numberTerminals, numbersHidden, terminalById, terminalName, terminalNumber, terminalLabel, terminalsWithoutId } from "./terminals";
@@ -2108,7 +2108,7 @@ export function setGroupSide(project: Project, pageId: string, id: string, group
   else delete el.params.sides;
 }
 
-export const PLANT_VIEW_KEYS = ["plant", "show", "terms", "pdesc", "pinfo", "ppins", "pgroups", "pbo", "pmod", "ptitle", "pmark", "pmarkt", "phide", "first", "count"];
+export const PLANT_VIEW_KEYS = ["plant", "show", "terms", "pdesc", "pinfo", "ppins", "pgroups", "pbo", "psec", "pmod", "ptitle", "pmark", "pmarkt", "phide", "first", "count"];
 
 export function syncPlantViews(project: Project): void {
   // A module's runs kept inside it and apart, before its views' terminals are worked out from them (v0.8 E94).
@@ -2136,6 +2136,10 @@ export function syncPlantViews(project: Project): void {
       el.params.ppins = item ? plantPinsParam(item, project, new Set(show)) : "[]";
       delete el.params.pgroups;
       el.params.pbo = item?.power === "others";
+      // The section it doesn't show, on another view or none (v0.8 E120): where its break is, its mark keeps off.
+      const other = otherSection(project, el)?.other;
+      if (other) el.params.psec = other;
+      else delete el.params.psec;
       // Hide terminal numbers (v0.7 E4), only once every terminal has an id (v0.8 E384).
       if (item && numbersHidden(item)) el.params.phide = true;
       else delete el.params.phide;

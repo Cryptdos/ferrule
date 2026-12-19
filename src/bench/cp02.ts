@@ -845,7 +845,8 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   }
   text(xOf(hostV, "1") - 2, B + 8, "RS-485 1: BACnet MS/TP TO THE\nTERMINAL UNITS (BY OTHERS)");
   text(xOf(hostV, "4") + 6, B - 12, "RS-485 2 AND 3: SPARE");
-  text(xOf(hostV, "9") + 16, 20, "PRIMARY ETHERNET TO THE NETWORK SWITCH (PORT 4)");
+  // Under the switch's name, which stands beside it (v0.9 E246).
+  text(xOf(hostV, "9") + 16, 26, "PRIMARY ETHERNET TO THE\nNETWORK SWITCH (PORT 4)");
   // The network switch, on G and G0.
   const nsw = view(NSW, 110, 10);
   setGroupSide(p, page.id, nsw.id, "Power", "bottom");
