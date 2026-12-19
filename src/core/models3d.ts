@@ -51,35 +51,95 @@ export interface DoorFit {
 const radius = (f: DoorFit): number => Math.min(f.w, f.h, f.cut > 0 && Math.min(f.w, f.h) > f.cut + 2 ? f.cut : Infinity) / 2;
 /** A face larger than its head: a plate of its own (v0.8 E377). */
 const facePlate = (f: DoorFit, c: string = TONE.white): Solid[] => (f.cut > 0 && Math.min(f.w, f.h) > f.cut + 2 ? [box(0, 0, 0, f.w, f.h, 1.5, c)] : []);
-/** What's behind the door: its barrel and its nut, and its contact block or its lamp's holder. */
-function behind(f: DoorFit, blocks = 1): Solid[] {
+/** A round's points cut off its sides by turns: a ring with notches round it. */
+const notched = (cx: number, cy: number, r: number, n: number, deep: number): [number, number][] =>
+  Array.from({ length: n * 4 }, (_, i): [number, number] => {
+    const a = ((Math.floor(i / 4) + [0.06, 0.6, 0.66, 1][i % 4]!) / n) * Math.PI * 2;
+    const q = i % 4 < 2 ? r : r - deep;
+    return [cx + q * Math.cos(a), cy + q * Math.sin(a)];
+  });
+/** Its threaded neck through the door to `to` behind it, and the nut that holds it there: how far back the nut is. */
+function neck(f: DoorFit, to: number): { solids: Solid[]; nut: number } {
   const [cx, cy, r] = [f.w / 2, f.h / 2, radius(f)];
-  const neck = Math.min(14, f.d * 0.3);
-  const out: Solid[] = [round(cx, cy, r * 0.8, 0, -f.gap - neck, TONE.dark), round(cx, cy, r * 1.02, -f.gap, -f.gap - Math.min(5, neck * 0.5), TONE.black, { sides: 12 })];
-  const [bw, bh] = [r * 1.8, r * 1.8];
-  const each = bw / blocks;
-  for (let i = 0; i < blocks; i++) {
-    const x = cx - bw / 2 + i * each;
-    out.push(box(x + 0.3, cy - bh / 2, -f.gap - neck, x + each - 0.3, cy + bh / 2, -f.gap - f.d, i % 2 ? TONE.light : "#b9bdbf"));
-    for (const s of [-1, 1]) out.push(round(x + each / 2, cy + (s * bh) / 3, Math.min(2.2, each * 0.22), -f.gap - f.d, -f.gap - f.d - 0.6, TONE.brass, { m: "metal" }));
-  }
+  const inside = -f.gap;
+  const turns = Math.max(1, Math.floor((inside - to) / 1.6));
+  const step = (inside - to) / turns;
+  const thread: [number, number][] = Array.from({ length: turns }, (_, i): [number, number][] => [[r * 0.94, inside - i * step], [r * 0.86, inside - (i + 0.5) * step]]).flat();
+  const nut = Math.min(5, (inside - to) * 0.45);
+  return { solids: [turned(cx, cy, [[0, 0], [r * 0.94, 0], ...thread, [r * 0.94, to], [0, to]], TONE.dark), round(cx, cy, r * 1.24, inside, inside - nut, TONE.black, { sides: 6 })], nut: inside - nut };
+}
+
+/** A contact a button or a selector has: closed or open at rest. */
+export type Contact = "no" | "nc";
+/**
+ * What's behind a push button's, a selector's or an emergency stop's head (v0.9 E193): its threaded neck and its nut, the
+ * collar its blocks hang on, and a contact block for each contact it has, three abreast and then another row behind,
+ * each with its two screws and its plunger green (NO) or red (NC); `lit`, its lamp's block among them.
+ */
+function behind(f: DoorFit, contacts: readonly Contact[], lit = false): Solid[] {
+  const [cx, cy, r] = [f.w / 2, f.h / 2, radius(f)];
+  const deep = Math.min(13, f.d * 0.28);
+  const n = neck(f, -f.gap - deep);
+  const back = n.nut - Math.min(7, f.d * 0.14);
+  const half = r * 1.08;
+  const out: Solid[] = [...n.solids, box(cx - half, cy - half, n.nut, cx + half, cy + half, back, TONE.dark), box(cx + half * 0.5, cy - half - r * 0.12, n.nut - 0.5, cx + half, cy - half, back + 0.5, TONE.grey)];
+  const blocks: (Contact | "lamp")[] = [...contacts];
+  // The lamp's block is the middle of the three.
+  if (lit) blocks.splice(Math.min(1, blocks.length), 0, "lamp");
+  const rows = Math.max(1, Math.ceil(blocks.length / 3));
+  const long = (f.gap + f.d + back) / rows;
+  const wide = (half * 2) / 3;
+  blocks.forEach((b, i) => {
+    const row = Math.floor(i / 3);
+    const inRow = Math.min(3, blocks.length - row * 3);
+    const x = cx + ((i % 3) - (inRow - 1) / 2) * wide;
+    const [z0, z1] = [back - row * long, back - (row + 1) * long + (row + 1 < rows ? 0.4 : 0)];
+    out.push(box(x - wide / 2 + 0.25, cy - half * 0.94, z0, x + wide / 2 - 0.25, cy + half * 0.94, z1, b === "lamp" ? TONE.white : "#b9bdbf"));
+    for (const s of [-1, 1]) {
+      const y = cy + s * half * 0.62;
+      const q = Math.min(2.4, wide * 0.3);
+      out.push(round(x, y, q * 1.25, z1, z1 - 0.1, TONE.black), round(x, y, q, z1 - 0.1, z1 - 0.7, TONE.brass, { m: "metal" }), box(x - q * 0.8, y - 0.35, z1 - 0.82, x + q * 0.8, y + 0.35, z1 - 0.7, TONE.black));
+    }
+    if (b !== "lamp") out.push(box(x - wide * 0.16, cy - half * 0.16, z1, x + wide * 0.16, cy + half * 0.16, z1 - 0.5, b === "no" ? "#2a9a4b" : TONE.red));
+  });
   return out;
 }
 
-/** An indicator lamp: a bezel, its lens by its colour, and its holder behind the door. */
+/**
+ * A 22 mm pilot lamp as they're commonly made (v0.9 E193): a black notched ring on the door, a clear raised bezel and in it
+ * a flat lens in its colour; behind, its threaded neck and its nut, and a round black body with slots down its sides and
+ * two wire holes in its back, a screw by each.
+ */
 export function lampModel(f: DoorFit, code: string): Solid[] {
   const [cx, cy, r, p] = [f.w / 2, f.h / 2, radius(f), f.proud];
   const [off, on] = lensOf(code);
+  const n = neck(f, -f.gap - Math.min(16, f.d * 0.36));
+  const body = -f.gap - Math.min(16, f.d * 0.36);
+  const end = -f.gap - f.d;
+  const R = r * 1.04;
+  const slot = (a: number): Solid => {
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    const at = (out: number, across: number): [number, number] => [cx + c * out - s * across, cy + s * out + c * across];
+    return prism([at(R * 0.9, -r * 0.07), at(R + 0.12, -r * 0.07), at(R + 0.12, r * 0.07), at(R * 0.9, r * 0.07)], [body - (body - end) * 0.22, body - (body - end) * 0.82], "#05070a");
+  };
   return [
     ...facePlate(f),
-    ring(cx, cy, r * 0.74, r, 0, p * 0.45, TONE.bezel, { m: "metal", e: p * 0.12 }),
-    turned(cx, cy, [[0, 0], [r * 0.72, 0], [r * 0.72, p * 0.6], [r * 0.64, p * 0.82], [r * 0.42, p * 0.95], [0, p]], off, { m: "lens", glow: "lamp", on }),
-    ...behind(f),
+    prism(notched(cx, cy, r, 20, r * 0.05), [0, p * 0.3], TONE.black),
+    round(cx, cy, r * 0.7, 0, p * 0.8, off, { m: "lens", glow: "lamp", on, e: p * 0.03 }),
+    ring(cx, cy, r * 0.72, r * 0.86, p * 0.3 + 0.1, p, "#e9f1f5", { m: "clear", e: p * 0.06 }),
+    ...n.solids,
+    turned(cx, cy, [[0, body], [R * 0.92, body], [R, body - 1.5], [R, end + 1], [R * 0.94, end], [0, end]], TONE.dark),
+    ...Array.from({ length: 10 }, (_, i) => slot(((i + 0.5) / 10) * Math.PI * 2)),
+    ...[-1, 1].flatMap((s) => [
+      round(cx + s * r * 0.42, cy - r * 0.2, r * 0.19, end, end - 0.1, "#3a4147"),
+      round(cx + s * r * 0.42, cy + r * 0.36, r * 0.2, end, end - 0.6, TONE.brass, { m: "metal" }),
+      box(cx + s * r * 0.42 - r * 0.15, cy + r * 0.36 - 0.35, end - 0.72, cx + s * r * 0.42 + r * 0.15, cy + r * 0.36 + 0.35, end - 0.6, TONE.black),
+    ]),
   ];
 }
 
 /** A push button, flush: its bezel, its collar and its cap, which sits in while it's pressed; lit, its cap is its lamp's lens (v0.9 E156). */
-export function buttonModel(f: DoorFit, code: string, lit: boolean): Solid[] {
+export function buttonModel(f: DoorFit, code: string, lit: boolean, contacts: readonly Contact[] = ["no"]): Solid[] {
   const [cx, cy, r, p] = [f.w / 2, f.h / 2, radius(f), f.proud];
   const cap: [number, number][] = [[0, p * 0.2], [r * 0.66, p * 0.2], [r * 0.66, p * 0.82], [r * 0.6, p * 0.94], [r * 0.5, p * 0.9], [0, p * 0.86]];
   const [off, on] = lensOf(code);
@@ -88,12 +148,12 @@ export function buttonModel(f: DoorFit, code: string, lit: boolean): Solid[] {
     ring(cx, cy, r * 0.8, r, 0, p * 0.5, TONE.bezel, { m: "metal", e: p * 0.12 }),
     ring(cx, cy, r * 0.69, r * 0.8, 0, p * 0.72, TONE.black, { m: "gloss" }),
     group("press", [cx, cy], [lit ? turned(cx, cy, cap, off, { m: "lens", glow: "lamp", on }) : turned(cx, cy, cap, CAP[code] ?? CAP.Bk!, { m: "gloss" })], { to: { dz: -p * 0.28 } }),
-    ...behind(f, 2),
+    ...behind(f, contacts, lit),
   ];
 }
 
 /** An emergency stop: its yellow collar and its red mushroom head, which latches in. */
-export function estopModel(f: DoorFit): Solid[] {
+export function estopModel(f: DoorFit, contacts: readonly Contact[] = ["nc"]): Solid[] {
   const [cx, cy, r, p] = [f.w / 2, f.h / 2, radius(f), f.proud];
   const R = Math.min(f.w, f.h) / 2;
   return [
@@ -106,12 +166,12 @@ export function estopModel(f: DoorFit): Solid[] {
         return box(cx + Math.sin(t) * R * 0.45 - R * 0.09, cy - Math.cos(t) * R * 0.45 - R * 0.05, p * 0.985, cx + Math.sin(t) * R * 0.45 + R * 0.09, cy - Math.cos(t) * R * 0.45 + R * 0.05, p * 1.0, TONE.white);
       }),
     ], { to: { dz: -p * 0.2 } }),
-    ...behind(f, 2),
+    ...behind(f, contacts),
   ];
 }
 
 /** A 22 mm selector (v0.9 E151): its bezel, its knob with a bar grip and a white line along where it points. A key in place of the grip for a key switch. */
-export function selectorModel(f: DoorFit, turn: number, key: boolean): Solid[] {
+export function selectorModel(f: DoorFit, turn: number, key: boolean, contacts: readonly Contact[] = ["no"]): Solid[] {
   const [cx, cy, r, p] = [f.w / 2, f.h / 2, radius(f), f.proud];
   const knob: Solid[] = key
     ? [round(cx, cy, r * 0.62, 0, p * 0.42, TONE.steel, { m: "metal", e: 0.6 }), box(cx - r * 0.06, cy - r * 0.3, p * 0.42, cx + r * 0.06, cy + r * 0.3, p * 0.7, TONE.zinc, { m: "metal" }), ring(cx, cy, r * 0.26, r * 0.6, p * 0.7, p * 0.78, TONE.black)]
@@ -120,7 +180,7 @@ export function selectorModel(f: DoorFit, turn: number, key: boolean): Solid[] {
         prism([[cx - r * 0.2, cy - r * 0.8], [cx + r * 0.2, cy - r * 0.8], [cx + r * 0.24, cy + r * 0.8], [cx - r * 0.24, cy + r * 0.8]], [p * 0.5, p], TONE.black, { m: "gloss" }),
         box(cx - r * 0.06, cy - r * 0.74, p, cx + r * 0.06, cy - r * 0.2, p + 0.25, TONE.white),
       ];
-  return [...facePlate(f), ring(cx, cy, r * 0.8, r, 0, p * 0.28, TONE.bezel, { m: "metal", e: p * 0.06 }), group("turn", [cx, cy], knob, { turn }), ...behind(f, 2)];
+  return [...facePlate(f), ring(cx, cy, r * 0.8, r, 0, p * 0.28, TONE.bezel, { m: "metal", e: p * 0.06 }), group("turn", [cx, cy], knob, { turn }), ...behind(f, contacts)];
 }
 
 /** Words round a knob, each where its position is, `R` out from the middle. */

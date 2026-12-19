@@ -46,10 +46,13 @@ describe("E154: every part on a door is modelled", () => {
     for (const b of v.blocks.filter((x) => x.door && x.model && x.kind === "device")) {
       const s = bounds(b.model!);
       const [w, h] = [b.x[1] - b.x[0], b.y[1] - b.y[0]];
-      expect(s.x[0]).toBeGreaterThanOrEqual(-0.6);
-      expect(s.x[1]).toBeLessThanOrEqual(w + 0.6);
-      expect(s.y[0]).toBeGreaterThanOrEqual(-0.6);
-      expect(s.y[1]).toBeLessThanOrEqual(h + 0.6);
+      // Behind the door its nut and its collar are wider than its hole, as they hold it there (v0.9 E193).
+      for (const [q, over] of [[bounds(b.model!.filter((m) => bounds([m]).z[1] > 0)), 0.6], [s, Math.min(w, h) * 0.15]] as const) {
+        expect(q.x[0]).toBeGreaterThanOrEqual(-over);
+        expect(q.x[1]).toBeLessThanOrEqual(w + over);
+        expect(q.y[0]).toBeGreaterThanOrEqual(-over);
+        expect(q.y[1]).toBeLessThanOrEqual(h + over);
+      }
       const out = b.z[1] - b.frame!.o[2];
       expect(Math.abs(s.z[1] - out)).toBeLessThan(2);
       // Behind the door, to its device's depth.
