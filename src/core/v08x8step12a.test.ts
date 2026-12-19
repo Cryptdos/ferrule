@@ -20,8 +20,9 @@ describe("E181: each row says what the part is", () => {
     expect(cands.find((c) => c.kind === "Key switch")).toBeDefined();
   });
   test("panel parts by what they are", () => {
+    // KS-01's one socket outlet is on the panel since v0.9 E194.
     const kinds = new Set(cands.map((c) => c.kind));
-    for (const k of ["Breaker", "Contactor", "Relay", "Transformer", "Fuse", "Timer", "Switch", "Socket", "Plug and socket", "Connector block", "Module", "Plant"]) expect(kinds.has(k)).toBe(true);
+    for (const k of ["Breaker", "Contactor", "Relay", "Transformer", "Fuse", "Timer", "Switch", "Plug and socket", "Connector block", "Module", "Plant"]) expect(kinds.has(k)).toBe(true);
     expect(byTag("K1-52").text).toBe("FAULT");
     expect(byTag("T1-16").text).toBeUndefined();
     expect(byTag("K1-52").code).toBeUndefined();

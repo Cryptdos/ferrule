@@ -1021,7 +1021,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const contactor = dev({ name: "Contactor 24 V AC", part: "KM-24", kind: "contactor", w: 45, h: 85, takes: { v: 24, kind: "ac" }, va: 8, poles: 4, ratedA: 9, prints: "AC-3" });
   const transformer = dev({ name: "Transformer 230/24 V 100 VA", part: "TR-100", kind: "transformer", w: 80, h: 70, takes: { v: 230, kind: "ac" }, gives: { v: 24, ac: true }, ratingVa: 100 });
   const pumpMotor = dev({ name: "Pump motor 400 V", part: "MTR-1K5", kind: "motor", w: 1, h: 1, takes: { v: 400, kind: "ac" }, va: 1500 });
-  const outlet = dev({ name: "Socket outlet 230 V", part: "SKT-13", kind: "socket", w: 45, h: 90, takes: { v: 230, kind: "ac" }, va: 230 });
+  // A double one with its RCD (v0.9 E194), on the internal wall's left face.
+  const outlet = dev({ name: "Socket outlet 230 V, double, RCD", part: "SKT-13", kind: "socket", w: 146, h: 86, gangs: 2, rcd: true, takes: { v: 230, kind: "ac" }, va: 230 });
   for (const l of [...lamps, ltLamp, ...onLamps, fusedLamp]) l.device = lamp24.id;
   for (const l of phaseLamps) l.device = lamp230.id;
   for (const k of [k1, k2]) k.device = relay.id;
@@ -2493,6 +2494,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   addGaItem(p, wallFace.id, { kind: "rail", x: 25, y: 120, w: 200, h: 35 });
   addGaItem(p, wallFace.id, { kind: "trunking", x: 25, y: 240, w: 200, h: 40 });
   addGaItem(p, wallFace.id, { kind: "device", x: 100, y: 340, w: 50, h: 50, refs: [], text: "Grommet", cutout: "40" });
+  // v0.9 E194: the service socket (sheet 9) on it, a double one with its RCD by its device.
+  addGaItem(p, wallFace.id, { kind: "device", x: 52, y: 620, w: 146, h: 86, refs: [parts.serviceSocket!.id] });
   syncPanel(p);
   // Each surface's view at a scale its sheet holds, now the panel's its full size.
   for (const sh of [doorSheet, plateSheet, insideSheet])
@@ -2505,9 +2508,11 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       "An internal wall between the",
       "backplates C1 and C2 (v0.9 E90,",
       "E150), its left face: a rail, trunking",
-      "and a grommet through it. Panel…:",
-      "Backplate, the wall hatched; merge",
-      "C1 and C2, refused while it's there.",
+      "and a grommet through it; a double",
+      "socket on it, to look at in 3D (E194).",
+      "Panel…: Backplate, the wall hatched;",
+      "merge C1 and C2, refused while it's",
+      "there.",
     ].join("\n"),
   });
   // v0.9 E88: rail and trunking on the left side, a part clipped to the rail, a view of it under the gland plate's.

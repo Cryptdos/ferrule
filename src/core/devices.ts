@@ -232,6 +232,9 @@ export interface DeviceEntry {
   ownPlate?: boolean;
   /** An end clamp that holds the strip's marker (v0.9 E179): its tag is on it, and no marker carrier's needed. */
   holdsMarker?: boolean;
+  /** A socket outlet's *Gangs*, one or two, and whether it has an *RCD* (v0.9 E194); not said, by its shape, as it was. */
+  gangs?: 1 | 2;
+  rcd?: boolean;
   /** An isolator's door handle (v0.9 E7): *Rotary* (unset) or *Lever*, a lever its arm's length from its shaft, mm. */
   handle?: "rotary" | "lever";
   /**
@@ -445,6 +448,9 @@ export interface ProjectDevice {
   ownPlate?: boolean;
   /** An end clamp that holds the strip's marker (v0.9 E179): its tag is on it, and no marker carrier's needed. */
   holdsMarker?: boolean;
+  /** A socket outlet's *Gangs*, one or two, and whether it has an *RCD* (v0.9 E194); not said, by its shape, as it was. */
+  gangs?: 1 | 2;
+  rcd?: boolean;
   /** An isolator's door handle (v0.9 E7): *Rotary* (unset) or *Lever*, a lever its arm's length from its shaft, mm. */
   handle?: "rotary" | "lever";
   /**
@@ -551,7 +557,7 @@ export const noShaft = (d: { style?: unknown } | undefined): boolean => d?.style
 /** Whether it has a part on the door with a size of its own (v0.9 E93): a rotary isolator's handle, a cam switch's front plate. */
 export const hasFront = (d: { kind?: unknown; style?: unknown }): boolean => (d.kind === "isolator" && !noShaft(d)) || (d.kind === "selector" && d.style === "cam");
 
-function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "mounting" | "ownPlate" | "holdsMarker" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "pan" | "handleW" | "handleH" | "proud" | "handleColours" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | "diWets" | "diReads" | DrivenField> {
+function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "mounting" | "ownPlate" | "holdsMarker" | "gangs" | "rcd" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "pan" | "handleW" | "handleH" | "proud" | "handleColours" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | "diWets" | "diReads" | DrivenField> {
   const pos = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0;
   const t = o.takes as Record<string, unknown> | undefined;
   const g = o.gives as Record<string, unknown> | undefined;
@@ -570,6 +576,8 @@ function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "take
     ...(parseMounting(o.mounting).length ? { mounting: parseMounting(o.mounting) } : {}),
     ...(o.ownPlate === true ? { ownPlate: true as const } : {}),
     ...(o.kind === "endClamp" && o.holdsMarker === true ? { holdsMarker: true as const } : {}),
+    ...(o.kind === "socket" && (o.gangs === 1 || o.gangs === 2) ? { gangs: o.gangs } : {}),
+    ...(o.kind === "socket" && typeof o.rcd === "boolean" ? { rcd: o.rcd } : {}),
     ...(o.handle === "lever" ? { handle: "lever" as const } : {}),
     ...(Array.isArray(o.angles) && o.angles.length >= 2 && o.angles.length <= 4 && o.angles.every(isAngle) ? { angles: o.angles as number[] } : {}),
     ...(o.handle === "lever" && pos(o.leverLength) ? { leverLength: o.leverLength as number } : {}),
@@ -803,6 +811,8 @@ const FIELD_LABEL: Record<string, string> = {
   conductor: "Conductor size (mm²)",
   connection: "Connection",
   holdsMarker: "Holds the strip's marker",
+  gangs: "Gangs",
+  rcd: "RCD",
   prints: "Prints",
   poles: "Poles",
   ways: "Ways",

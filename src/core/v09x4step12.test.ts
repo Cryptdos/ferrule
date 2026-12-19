@@ -260,7 +260,7 @@ describe("E150, E90: internal walls", () => {
     const { project: ks, parts } = buildKs01(null);
     expect(cells(ks)).toEqual([["Backplate C1", 0, 0, 500, 1040], ["Backplate C2", 500, 0, 400, 1040]]);
     expect(handleInLine(handleTie(ks, parts.doorIsolator!.id)!)).toBe(true);
-    expect(surfacesOf(ks).find((s) => s.title === "Wall C1|C2: left face")!.gaItems!.map((x) => x.kind)).toEqual(["rail", "trunking", "device"]);
+    expect(surfacesOf(ks).find((s) => s.title === "Wall C1|C2: left face")!.gaItems!.map((x) => x.kind)).toEqual(["rail", "trunking", "device", "device"]); // and a socket outlet since v0.9 E194
     const back = parseProject(JSON.parse(JSON.stringify(ks)));
     expect(back.panel).toEqual(ks.panel!);
     expect(cells(back)).toEqual(cells(ks));
