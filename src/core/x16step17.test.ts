@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { buildCp02 } from "../bench/cp02";
 import { buildKs01 } from "../bench/ks01";
-import { buildPack, PACK_BOX_LINES, PACK_RUNS_MAX, PACK_STEP_MAX } from "./buildpack";
+import { buildPack, PACK_BOX_LINES, PACK_RAIL_MAX, PACK_RUNS_MAX, PACK_STEP_MAX } from "./buildpack";
 import { cutPieces } from "./schedules";
 
 const src = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
@@ -65,7 +65,7 @@ describe("E383: a build pack", () => {
   test("a step holds a few things at most; what's in the box carries on, on the next page, where it's long", { timeout: 60000 }, () => {
     const { project: cp } = buildCp02(null);
     const p = buildPack(cp);
-    expect(p.every((x) => (x.title.startsWith("Drill") || x.title.includes(": terminal strip ") || x.rows.length <= (x.title.startsWith("Rail and trunking") ? PACK_RUNS_MAX : PACK_STEP_MAX)) && (x.tables ?? []).every((q) => q.rows.length <= PACK_BOX_LINES))).toBe(true);
+    expect(p.every((x) => (x.title.startsWith("Drill") || x.title.includes(": terminal strip ") || x.rows.length <= (x.rail ? PACK_RAIL_MAX : x.title.startsWith("Rail and trunking") ? PACK_RUNS_MAX : PACK_STEP_MAX)) && (x.tables ?? []).every((q) => q.rows.length <= PACK_BOX_LINES))).toBe(true);
     // A legend's plant tag filled in (E386: it had read {plant:…}).
     expect(p.flatMap((x) => x.rows).find((r) => r.what.startsWith("P13-17"))!.what).toBe("P13-17 · TH-01 FAULT");
   });

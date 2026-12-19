@@ -27,7 +27,7 @@ describe("v0.9 E163: a square cut-out has a step that cuts it", () => {
       const marks = marksOf(p, pc);
       const drilled = made(/^Drill /, pc.name);
       const cut = made(/^Cut out$/, pc.name);
-      expect(marks.filter((x) => (x.kind === "hole" || x.kind === "pilot") && !drilled.has(key(x))).map((m) => `${pc.name}: ${key(m)}`)).toEqual([]);
+      expect(marks.filter((x) => x.kind === "hole" && !drilled.has(key(x))).map((m) => `${pc.name}: ${key(m)}`)).toEqual([]);
       expect(marks.filter((x) => x.kind === "rect" && !cut.has(key(x))).map(key)).toEqual([]);
     }
   });

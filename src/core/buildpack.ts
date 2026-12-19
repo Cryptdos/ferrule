@@ -84,6 +84,8 @@ export interface PackRow {
   screws?: number;
   /** What it butts up to, of the pieces on already (v0.9 E242): *1, at its top*; *3 and 4*. */
   butts?: string;
+  /** How far along its rail it starts (v0.9 E238): *216 mm*, from the rail's left end (an upright one's top), or *touching the last*. */
+  along?: string;
   /** What holds it, under *Fixed by* (v0.9 E169): *2 × push rivet Ø3.2*, *Adhesive: no holes*, *3 × self-drilling screw*. */
   fixed?: string;
   note?: string;
@@ -217,6 +219,30 @@ export interface PackTable {
   group?: boolean;
 }
 
+/** A part on its rail, as a rail's page draws it (v0.9 E238): where it starts along the rail and how far it stands above the rail's middle, mm. */
+export interface PackRailPart {
+  id: string;
+  no: number;
+  at: number;
+  w: number;
+  up: number;
+  h: number;
+  /** Its tag, as its label reads; a terminal strip's name. */
+  tag: string;
+  strip?: true;
+  /** Its figure from the rail's end, where it doesn't touch the one before. */
+  from?: number;
+  /** On this page's list: another page's is light. */
+  here: boolean;
+}
+/** A whole rail on a page (v0.9 E241): its length, and everything on it, in order from its left end (an upright one's top). */
+export interface PackRail {
+  id: string;
+  long: number;
+  up: boolean;
+  parts: PackRailPart[];
+}
+
 export interface PackPage {
   /** The operation: *Build inventory*, *Checklist*, *Mark out*, *Drill Ø22.3*, … */
   title: string;
@@ -252,6 +278,8 @@ export interface PackPage {
   view?: { x: number; y: number; w: number; h: number };
   /** A terminal strip built up piece by piece and numbered as it goes (v0.9 E73). */
   strip?: StripStep;
+  /** What goes on one rail (v0.9 E238, E241): the rail drawn along the page's foot, the plate small beside the list. */
+  rail?: PackRail;
   /** The marks listed beside the piece (v0.9 E171): each by its letter, across, down and what it's for. */
   list?: ListRow[];
   /** Where on the panel the page is (v0.9 E172), and which edge of a side, the top, the bottom or a wall is at its front. */
@@ -914,6 +942,31 @@ export function pieceSaid(page: Page, name: string, op: string, by: "" | " on" |
 export const PACK_ROW = { room: 168, head: 11.5, gap: 3, row: 6, line: 3.24 } as const;
 /** The most pieces of rail and trunking on a page (v0.9 E242): a large backplate's. */
 export const PACK_RUNS_MAX = 24;
+/** How many parts of one rail go on a page (v0.9 E241), in two columns of rows this tall together. */
+export const PACK_RAIL_MAX = 24;
+export const PACK_RAIL_COL = 72;
+/** A rail page's list (v0.9 E241): a column's width and the gap between the two, and where a part's name is in one, mm. */
+export const RAIL_LIST = { w: 79, gap: 5, what: 20, whatW: 38 } as const;
+/** A row's height on it: two lines of its name in an ordinary row, more where they need it. */
+export const railRowTall = (what: string): number => Math.max(PACK_ROW.row, wrapWords(what, RAIL_LIST.whatW).length * 2.8 + 0.4);
+/** Where each of a rail's rows goes (v0.9 E241): twelve down the first column, then the second, fewer where names are long; as many as a page holds. */
+export function railColumns(whats: string[]): { col: number; y: number; tall: number }[] {
+  const out: { col: number; y: number; tall: number }[] = [];
+  let col = 0;
+  let y = 0;
+  let n = 0;
+  for (const what of whats.slice(0, PACK_RAIL_MAX)) {
+    const tall = railRowTall(what);
+    if (y && (y + tall > PACK_RAIL_COL || n === PACK_RAIL_MAX / 2)) {
+      if (col++) break;
+      y = n = 0;
+    }
+    out.push({ col, y, tall });
+    y += tall;
+    n++;
+  }
+  return out;
+}
 
 /** What a page is drawn on: its size, and what's cut off a backplate's corners (v0.9 E260). */
 const areaOf = (page: Page, w: number, h: number): NonNullable<PackPage["area"]> => ({ w, h, ...(page.ga?.view === "backplate" ? { cut: plateCut(w, h) } : {}) });
@@ -1361,14 +1414,56 @@ function pagesOf(project: Project): PackPage[] {
         const i = parts.indexOf(it);
         return i > 0 && startOf(it) - endOf(parts[i - 1]!) < 0.5;
       };
+      // One step, on one page (v0.9 E241): nothing on a rail overlaps, so it can all go on in one go; more than a page
+      // holds carries on. Each says how far along it starts, from the one end (v0.9 E238), but where it touches the last.
       const railName = `On rail ${pieces.get(r.id) ?? ""}`.trim();
-      fit(railName, page, parts, fittedSet(page), () => "clipped", (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it), ...(touching(it) ? { note: "against the one before" } : {}) }), undefined, {
-        inOrder: true,
-        built: (it) => {
-          const strip = itemStrip(project, it);
-          return strip ? { title: `${railName}: terminal strip ${strip}`, rows: stripBuildRows(project, it), strip: stripSteps(project, it, strip) } : undefined;
-        },
-      });
+      const fitted = fittedSet(page);
+      const pc = steel.find((x) => x.page === page);
+      const name = pc?.name ?? page.title;
+      const size = pc ? { w: pc.w, h: pc.h } : gaSize(project, page);
+      const mid = r.upright ? r.x + r.w / 2 : r.y + r.h / 2;
+      const stripOf = (it: GaItem) => itemStrip(project, it);
+      const said = (it: GaItem) => (stripOf(it) ? `Terminal strip ${stripOf(it)}: built up on the next page` : nameOf(project, it));
+      const drawn = parts.map((it, i): PackRailPart => ({
+        id: it.id,
+        no: i + 1,
+        at: startOf(it) - startOf(r),
+        w: endOf(it) - startOf(it),
+        // Above the rail as it's drawn lying across the page: an upright one is turned so its top is at the left.
+        up: r.upright ? it.x + it.w - mid : mid - it.y,
+        h: r.upright ? it.w : it.h,
+        tag: stripOf(it) ?? nameOf(project, it).split(" · ")[0]!,
+        ...(stripOf(it) ? { strip: true as const } : {}),
+        ...(touching(it) ? {} : { from: whole(startOf(it) - startOf(r)) }),
+        here: false,
+      }));
+      for (let i = 0; i < parts.length; ) {
+        const end = i + railColumns(parts.slice(i).map(said)).length;
+        const these = new Set(parts.slice(i, end).map((it) => it.id));
+        const box = (it: GaItem) => ({ id: it.id, kind: it.kind, x: it.x, y: it.y, w: it.w, h: it.h });
+        const first = parts[i]!.id;
+        const mine = drawn.map((q) => ({ ...q, here: these.has(q.id), ...(q.id === first ? { from: whole(q.at) } : {}) }));
+        out.push({
+          title: i ? `${railName} (continued)` : railName,
+          head: pieceSaid(page, name, `${railName},`, " on"),
+          of: name,
+          area: areaOf(page, size.w, size.h),
+          say: r.upright ? "Fit these, top to bottom" : "Fit these, left to right",
+          items: [...all.filter((it) => fitted.has(it.id)).map((it): PackItem => ({ ...box(it), heavy: false })), ...parts.slice(i, end).filter((it) => !stripOf(it)).map((it): PackItem => ({ ...box(it), heavy: true, no: parts.indexOf(it) + 1 }))],
+          rows: mine.filter((q) => q.here).map((q): PackRow => ({ no: q.no, what: said(parts[q.no - 1]!), size: sizeOf(parts[q.no - 1]!), along: q.from === undefined ? "touching the last" : `${q.from} mm` })),
+          dims: [],
+          rail: { id: r.id, long: r.upright ? r.h : r.w, up: !!r.upright, parts: mine },
+          ...placeOf(page),
+        });
+        for (const it of parts.slice(i, end)) if (!stripOf(it)) fitted.add(it.id);
+        i = end;
+      }
+      // A terminal strip on it keeps its own pages, built up piece by piece (v0.9 E73), after its rail's.
+      for (const it of parts.filter(stripOf))
+        fit(railName, page, [it], fitted, () => "clipped", (q, no) => ({ no, what: nameOf(project, q), size: sizeOf(q) }), undefined, {
+          inOrder: true,
+          built: () => ({ title: `${railName}: terminal strip ${stripOf(it)}`, rows: stripBuildRows(project, it), strip: stripSteps(project, it, stripOf(it)!) }),
+        });
     }
   }
   // Last of all, what only stands (v0.9 E196, E226): on a generic part, which was screwed down with the rest.

@@ -9,10 +9,10 @@
   import { CAP_HEIGHT } from "../../core/textwidth";
   import { cornersIn, platePath } from "../../core/plateshape";
   import type { Project } from "../../core/model";
-  import { buildPack, cellLines, checklistCols, dimLevels, placeNumbers, rowLines, PACK_NO_R, PACK_ROW, PACK_TABLE_HEAD, DIM_GAP, DIM_STEP, type PackDim, type PackItem, type PackMark, type PackPage, type PackRow, type PackTable, type PackRun, type StripStep } from "../../core/buildpack";
+  import { buildPack, cellLines, checklistCols, dimLevels, placeNumbers, rowLines, PACK_NO_R, PACK_ROW, PACK_TABLE_HEAD, RAIL_LIST, railColumns, DIM_GAP, DIM_STEP, type PackDim, type PackItem, type PackMark, type PackPage, type PackRow, type PackTable, type PackRun, type StripStep } from "../../core/buildpack";
   import ExportHead from "./ExportHead.svelte";
   import { PLATES_BOTTOM, PLATES_PAGE, PLATES_TOP } from "../../core/platesheet";
-  import { listColumns, listRoom, markFrame, packLegend, pageKey, placeLetters, runNumbers, wideFrame, wrapWords, EDGE_STEP, EDGE_T, LETTER_T, PACK_LIST, PACK_MARKS, PACK_WHERE, RUN_NO_R, WIDE, type ListRow, type MarkFrame, type PackGlyph, type PackWhere, type ShortForm } from "../../core/packpages";
+  import { listColumns, listRoom, markFrame, packLegend, pageKey, placeLetters, runNumbers, wideFrame, wrapWords, railDrawn, RAIL_PAGE, EDGE_STEP, EDGE_T, LETTER_T, PACK_LIST, PACK_MARKS, PACK_WHERE, RUN_NO_R, WIDE, type ListRow, type MarkFrame, type PackGlyph, type PackWhere, type ShortForm } from "../../core/packpages";
 
   /** `shots`: the finished panel, its door shut and open (v0.9 E160); none, and there's no front page. */
   let { project, shots = [] }: { project: Project; shots?: string[] } = $props();
@@ -131,6 +131,9 @@
   const boxAt = (b: { x: number; y: number; w: number; h: number }, f: { x: number; y: number; k: number }) => ({ x: f.x + b.x * f.k, y: f.y + b.y * f.k, w: b.w * f.k, h: b.h * f.k });
   /** What's over a page (v0.9 E242): the operation and the piece, with *(continued)* where it is. */
   const headOf = (pg: PackPage) => (pg.head ? `${pg.head}${pg.title.endsWith(" (continued)") && !pg.head.endsWith(" (continued)") ? " (continued)" : ""}` : pg.title);
+  /** A rail page's rows in their places (v0.9 E241): down the first column, then the second. */
+  const railRows = (pg: PackPage) =>
+    railColumns(pg.rows.map((r) => r.what)).map((q, i) => ({ r: pg.rows[i]!, x: RAIL_PAGE.x + q.col * (RAIL_LIST.w + RAIL_LIST.gap), y: PLATES_TOP + PACK_ROW.head - 4 + q.y, tall: q.tall, words: wrapWords(pg.rows[i]!.what, RAIL_LIST.whatW) }));
   const runText = (r: PackRun) => `${r.text}${r.check ? ` (${r.check})` : ""}${r.note ? ` ${r.note}` : ""}`;
   const clip = (s: string, w: number, t = T) => (s.length * t * 0.55 > w - 1 ? s.slice(0, Math.max(1, Math.floor((w - 1) / (t * 0.55)) - 1)) + "…" : s);
   /**
@@ -596,6 +599,63 @@
         {#if l.to}<line class="lead" x1={mf.x + l.at[0]} y1={mf.y + l.at[1]} x2={mf.x + l.to[0]} y2={mf.y + l.to[1]} />{/if}
         <text class="letter onplate" x={mf.x + l.at[0]} y={mf.y + l.at[1] + LETTER_T * 0.37} text-anchor="middle" font-size={LETTER_T}>{l.letter}</text>
       {/each}
+    {:else if pg.rail && pg.area}
+      <!-- What goes on one rail (v0.9 E238, E241), the whole of it on a page: each part by its number with how far along it
+           starts, the plate small beside them with the rail picked out, and the rail itself along the foot, everything on
+           it with its label and the same figures. -->
+      {@const L = railRows(pg)}
+      {@const colW = RAIL_LIST.w}
+      <text class="cell b say" x={RAIL_PAGE.x} y={PLATES_TOP}>{pg.say}</text>
+      {#each [...new Set(L.map((q) => q.x))] as x (x)}
+        <text class="cell b" {x} y={PLATES_TOP + 5.4}>Done</text>
+        <text class="cell b" x={x + 14} y={PLATES_TOP + 5.4} text-anchor="middle">No.</text>
+        <text class="cell b" x={x + RAIL_LIST.what} y={PLATES_TOP + 5.4}>What</text>
+        <text class="cell b" x={x + colW} y={PLATES_TOP + 5.4} text-anchor="end">From the {pg.rail.up ? "top" : "left end"}</text>
+        <line class="rule" x1={x} y1={PLATES_TOP + 7} x2={x + colW} y2={PLATES_TOP + 7} />
+      {/each}
+      {#each L as q (q.r.no)}
+        {@const mid = q.y + q.tall / 2}
+        <rect class="tick" x={q.x + 1} y={mid - 1.5} width="3" height="3" />
+        <text class="cell b" x={q.x + 14} y={mid + 0.9} text-anchor="middle">{q.r.no}</text>
+        {#each q.words as w, n (n)}<text class="cell" x={q.x + RAIL_LIST.what} y={mid + 0.9 + (n - (q.words.length - 1) / 2) * 2.7}>{w}</text>{/each}
+        {#if / mm$/.test(q.r.along ?? "")}<text class="figure" x={q.x + colW} y={mid + 1.1} text-anchor="end">{q.r.along}</text>
+        {:else}<text class="cell quiet" x={q.x + colW} y={mid + 0.9} text-anchor="end">{q.r.along}</text>{/if}
+        <line class="rule light" x1={q.x} y1={q.y + q.tall} x2={q.x + colW} y2={q.y + q.tall} />
+      {/each}
+
+      {#if pg.where}{@render whereBox(pg.where, RAIL_PAGE.side, RAIL_PAGE.plate.y + 2)}{/if}
+      {@const key = pageKey(pg)}
+      {@render legendAt(key, RAIL_PAGE.side, RAIL_PAGE.plate.y + 2 + PACK_WHERE.h + PACK_WHERE.head + 8)}
+      <!-- The plate, small: its frame, and this rail in blue. -->
+      {@const P = RAIL_PAGE.plate}
+      {@const k = Math.min(P.w / pg.area.w, P.h / pg.area.h)}
+      {@const pf = { x: P.x + P.w - pg.area.w * k, y: P.y, k }}
+      {#each pg.items.filter((it) => !it.heavy && (it.kind === "trunking" || it.kind === "rail" || it.kind === "assembly")) as it (it.id)}
+        {@const b = boxAt(it, pf)}
+        <rect class={it.id === pg.rail.id ? "thisrail" : "frame"} x={b.x} y={b.y} width={b.w} height={b.h} />
+        {#if it.id === pg.rail.id}<text class="cell b thisword" x={pf.x - 1.5} y={Math.min(b.y + b.h / 2 + 0.9, pf.y + pg.area.h * k)} text-anchor="end">this rail</text>{/if}
+      {/each}
+      <path class="area" d={platePath(pf.x, pf.y, pg.area.w * k, pg.area.h * k, pg.area.cut, undefined, k)} />
+      {#if pg.front}{@render frontAt(pg.front, pf.x, pf.y, pg.area.w * k, pg.area.h * k)}{/if}
+
+      <!-- The rail, along the foot. -->
+      {@const R = railDrawn(pg.rail)}
+      <text class="cell b say" x={RAIL_PAGE.x} y={RAIL_PAGE.foot.title}>The rail, as fitted, with its labels{pg.rail.up ? ": turned, its top at the left" : ""}</text>
+      <rect class="frame" x={R.rail.x} y={R.rail.y} width={R.rail.w} height={R.rail.h} />
+      {#each Array.from({ length: Math.max(0, Math.floor((pg.rail.long - 8) / 25)) }) as _, i (i)}<rect class="slot" x={R.rail.x + (8 + i * 25) * R.k} y={R.rail.y + (17.5 - 3) * R.k} width={18 * R.k} height={6 * R.k} />{/each}
+      <line class="lead" x1={R.rail.x} y1={R.rail.y + R.rail.h} x2={R.rail.x} y2={R.low + 2} />
+      {#each R.parts as q (q.part.id)}
+        {@const light = !q.part.here}
+        {#if q.fig}<line class="lead" x1={q.fig.x} y1={q.box.y + q.box.h} x2={q.fig.x} y2={q.fig.y - 2.2} />{/if}
+        <rect class="onrail" class:light x={q.box.x} y={q.box.y} width={q.box.w} height={q.box.h} />
+        {#if !light && !q.part.strip && q.part.tag}
+          <rect class="devlabel" x={q.tag.x - q.tag.w / 2} y={q.tag.y} width={q.tag.w} height={q.tag.h} />
+          <text class="devtag" x={q.tag.x} y={q.tag.y + q.tag.h / 2} font-size={RAIL_PAGE.tag} text-anchor="middle" dominant-baseline="central" transform={q.tag.up ? `rotate(-90 ${q.tag.x} ${q.tag.y + q.tag.h / 2})` : undefined}>{q.part.tag}</text>
+        {:else if q.part.strip}<text class="cell b" x={q.box.x + q.box.w / 2} y={q.box.y + 3} text-anchor="middle">{q.part.tag}</text>{/if}
+        <text class="no" class:light x={q.no.x} y={q.no.y + (q.no.size * CAP_HEIGHT) / 2} font-size={q.no.size} text-anchor="middle" transform={q.no.up ? `rotate(-90 ${q.no.x} ${q.no.y})` : undefined}>{q.part.no}</text>
+      {/each}
+      {#each R.parts as q (q.part.id)}{#if q.fig}<text class="figure" x={q.fig.x} y={q.fig.y} font-size={RAIL_PAGE.fig} style:font-size="{RAIL_PAGE.fig}px" text-anchor="middle">{q.fig.text}</text>{/if}{/each}
+      <text class="note" x={RAIL_PAGE.x} y={R.low + 4.2 + R.levels * 3.3}>0: the rail's {pg.rail.up ? "top" : "left end"}</text>
     {:else if pg.strip && pg.area}
       <!-- A terminal strip built up piece by piece, numbered as it goes (v0.9 E73): the pick list (its first page), the
            whole backplate small under it in the left column, the fitting list at the right (a marker before each
@@ -804,6 +864,45 @@
     stroke: #000;
     stroke-width: 0.18;
     stroke-dasharray: 1.6 1;
+  }
+  .quiet {
+    fill: #777;
+  }
+  /* The plate small beside a rail's list, the rail in blue, and the rail along the foot (v0.9 E238, E241). */
+  .frame {
+    fill: #f0f0f0;
+    stroke: #999;
+    stroke-width: 0.15;
+  }
+  .slot {
+    fill: #fff;
+    stroke: #bbb;
+    stroke-width: 0.1;
+  }
+  .thisrail {
+    fill: #cfe0f7;
+    stroke: #1f5fa8;
+    stroke-width: 0.35;
+  }
+  .thisword {
+    fill: #1f5fa8;
+  }
+  .onrail {
+    fill: #fff;
+    stroke: #000;
+    stroke-width: 0.25;
+  }
+  .onrail.light {
+    stroke: #bbb;
+    stroke-width: 0.15;
+  }
+  .devlabel {
+    fill: #fff3c4;
+    stroke: #c9a300;
+    stroke-width: 0.12;
+  }
+  .devtag {
+    fill: #000;
   }
   .say {
     font-size: 2.7px;

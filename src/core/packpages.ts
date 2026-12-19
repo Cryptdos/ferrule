@@ -4,7 +4,7 @@
  * short forms mean. Worked out here, at the page's own scale, so it can be tested without a page.
  */
 import { doorPanes, gaSize, isWallView, paneName, panelFront, panelPlates, plateCell, plateNames, plateRect } from "./ga";
-import type { PackMark, PackPage, PackRun } from "./buildpack";
+import type { PackMark, PackPage, PackRail, PackRailPart, PackRun } from "./buildpack";
 import type { Page, Project } from "./model";
 import { textWidth } from "./textwidth";
 
@@ -357,6 +357,8 @@ export function pageKey(pg: PackPage): { marks: PackGlyph[]; forms: ShortForm[] 
     if (pg.drawn.outlines.length) has.add("corner");
     for (const m of pg.marks ?? []) has.add(m.kind);
     if (!pg.area?.cut) has.add("datum");
+  } else if (pg.rail) {
+    // A rail's page (v0.9 E241) says everything in words.
   } else if (pg.rows.some((r) => r.screws !== undefined)) {
     for (const it of pg.items) if (it.heavy && (it.kind === "trunking" || it.kind === "rail")) has.add(it.kind);
     if (pg.items.some((it) => it.next !== undefined)) has.add("next");
@@ -427,4 +429,53 @@ export function runNumbers(runs: { no: number; up: boolean; box: Box }[], k: num
     out.set(q.no, off ? { at: off, to: mid } : { at: spots[0]! });
   }
   return out;
+}
+
+// ---------------------------------------------------------------------------
+// What goes on a rail (v0.9 E238, E241)
+
+/** A rail's page: its list from the left, *Where you are* and the plate beside it, the rail along the foot, mm. */
+export const RAIL_PAGE = { x: 10, side: 182, plate: { x: 231, y: 36, w: 56, h: 77 }, foot: { x: 10, w: 277, y: 128, h: 40, title: 119 }, fig: 2.6, tag: 1.8, no: 2.6 } as const;
+/** A part on the rail along the foot: its box, its number's place and its tag's, read up it (`up`) where it's too narrow across. */
+export interface RailBox {
+  part: PackRailPart;
+  box: Box;
+  no: { x: number; y: number; size: number; up: boolean };
+  tag: { x: number; y: number; w: number; h: number; up: boolean };
+  /** Its figure from the rail's end: under its left edge, a row further down where the one before is in its way. */
+  fig?: { x: number; y: number; level: number; text: string };
+}
+/**
+ * The rail drawn along a page's foot (v0.9 E238), everything on it at its place: as large as the page's width and the
+ * band's height take, never more than half size. Its figures are staggered as a dimension's are, none on another.
+ */
+export function railDrawn(rail: PackRail, band: { x: number; w: number; y: number; h: number } = RAIL_PAGE.foot): { k: number; rail: Box; parts: RailBox[]; low: number; levels: number } {
+  const over = Math.max(17.5, ...rail.parts.map((q) => q.up));
+  const under = Math.max(17.5, ...rail.parts.map((q) => q.h - q.up));
+  const k = Math.min(0.5, band.w / rail.long, band.h / (over + under));
+  const mid = band.y + over * k;
+  const low = mid + under * k;
+  const ends: number[] = [];
+  const parts = rail.parts.map((part): RailBox => {
+    const box = { x: band.x + part.at * k, y: mid - part.up * k, w: part.w * k, h: part.h * k };
+    const cx = box.x + box.w / 2;
+    const long = textWidth(part.tag, RAIL_PAGE.tag) + 1;
+    const tagUp = long > box.w - 0.4;
+    const tag = { x: cx, y: box.y + 0.8, w: tagUp ? Math.min(2.6, Math.max(box.w - 0.3, 0.6)) : long, h: tagUp ? long : 2.6, up: tagUp };
+    const size = Math.min(RAIL_PAGE.no, Math.max(RAIL_PAGE.tag, box.w * 0.72));
+    const noUp = textWidth(String(part.no), size) > box.w - 0.4;
+    // Clear under its tag, on the rail where there's room.
+    const y = Math.max(box.y + box.h / 2, tag.y + tag.h + (noUp ? textWidth(String(part.no), size) / 2 : size / 2) + 0.4);
+    let fig: RailBox["fig"];
+    if (part.here && part.from !== undefined) {
+      const text = String(part.from);
+      const half = textWidth(text, RAIL_PAGE.fig) / 2 + 0.4;
+      let level = 0;
+      while ((ends[level] ?? -Infinity) > box.x - half) level++;
+      ends[level] = box.x + half;
+      fig = { x: box.x, y: low + 4.2 + level * 3.3, level, text };
+    }
+    return { part, box, no: { x: cx, y, size, up: noUp }, tag, ...(fig ? { fig } : {}) };
+  });
+  return { k, rail: { x: band.x, y: mid - 17.5 * k, w: rail.long * k, h: 35 * k }, parts, low, levels: Math.max(1, ends.length) };
 }

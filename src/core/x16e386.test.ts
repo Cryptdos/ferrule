@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { buildKs01 } from "../bench/ks01";
-import { buildPack, dimLevels, PACK_RUNS_MAX, PACK_STEP_MAX, stepsOf, type PackDim } from "./buildpack";
+import { buildPack, dimLevels, PACK_RAIL_MAX, PACK_RUNS_MAX, PACK_STEP_MAX, stepsOf, type PackDim } from "./buildpack";
 import { plateRect } from "./ga";
 
 const { project: ks } = buildKs01(null);
@@ -20,9 +20,11 @@ describe("v0.8 E386: the build pack as numbered steps, a few things a step, each
     // A terminal strip's step lists its pieces, and has no number on the drawing (moved on by v0.9 E24).
     for (const p of steps.filter((x) => !x.marks && !x.title.includes(": terminal strip "))) {
       expect(p.rows.length).toBeGreaterThan(0);
-      // A surface's rail and trunking all in the one step since v0.9 E242.
-      expect(p.rows.length).toBeLessThanOrEqual(p.title.startsWith("Rail and trunking") ? PACK_RUNS_MAX : PACK_STEP_MAX);
-      expect(p.items.filter((i) => i.heavy).map((i) => i.no)).toEqual(p.rows.map((r) => r.no));
+      // A surface's rail and trunking all in the one step since v0.9 E242, and what goes on a rail since E241.
+      expect(p.rows.length).toBeLessThanOrEqual(p.rail ? PACK_RAIL_MAX : p.title.startsWith("Rail and trunking") ? PACK_RUNS_MAX : PACK_STEP_MAX);
+      // A terminal strip on a rail is a line there, and built up on its own pages.
+      const strips = new Set(p.rail?.parts.filter((q) => q.strip).map((q) => q.no));
+      expect(p.items.filter((i) => i.heavy).map((i) => i.no)).toEqual(p.rows.map((r) => r.no).filter((n) => !strips.has(n)));
     }
   });
   test("a few alike side by side make one step: along a rail, a run of alike ones in a row, at most a handful (moved on by v0.9 E22)", () => {
@@ -54,7 +56,7 @@ describe("v0.8 E386: the build pack as numbered steps, a few things a step, each
   });
   test("a part on a rail from the one before it, the first from its rail's end; one butted up says so, with no dimension", () => {
     const on = steps.filter((p) => p.title.startsWith("On rail"));
-    const butted = on.flatMap((p) => p.rows).filter((r) => r.note === "against the one before");
+    const butted = on.flatMap((p) => p.rows).filter((r) => r.along === "touching the last");
     expect(butted.length).toBeGreaterThan(0);
     for (const p of on) for (const d of p.dims) expect(Number(d.text)).toBeGreaterThan(0);
   });
