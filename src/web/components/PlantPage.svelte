@@ -7,7 +7,7 @@
    * point has none. A point picked opens in a panel at the right, over the page (E321; ✕ or Esc closes it); the table
    * keeps its width. Several picked: what can be done to them all. A system picked: its name and its plant.
    */
-  import { addDesignPoint, designTemplateOf, setPlantDesign } from "../../core/design";
+  import { addDesignPoint, designTemplateOf, notDrawn, setPlantDesign } from "../../core/design";
   import { api } from "../api";
   import { viewsOf } from "../../core/modules";
   import { deletePlant, plantDiffersFromDevice, plantLabel } from "../../core/ops";
@@ -30,6 +30,8 @@
   const dev = $derived(plant?.device ? editor.project.devices?.find((d) => d.id === plant.device) : undefined);
   const point = $derived(plant && pick.point ? plant.points?.find((q) => q.name === pick.point) : undefined);
   const sheets = $derived(plant ? [...new Set(viewsOf(editor.project, plant.id).map((v) => v.page.number))] : []);
+  /** What of it isn't on a sheet yet (v0.9 E221), as *To draw* has it. */
+  const left = $derived(plant ? notDrawn(editor.project, plant) : "");
   const systems = $derived(editor.project.systems ?? []);
 
   function remove() {
@@ -115,7 +117,7 @@
         <span class="tile"><Icon name="plant" size={18} /></span>
         <div class="ptitle">
           <strong class="tag">{plantLabel(plant)}</strong>
-          <span class="sub">{said}{#if plant && !sheets.length} · <span class="nd">not drawn</span> <button class="link" onclick={placeIt} title="Draft's To draw, to place its view on a sheet">Place it in Draft →</button>{/if}</span>
+          <span class="sub">{said}{#if plant && left} · <span class="nd">{left}</span> <button class="link" onclick={placeIt} title="Draft's To draw, to place its view on a sheet">Place it in Draft →</button>{/if}</span>
         </div>
         <span class="grow"></span>
         <button class="icon" class:active={setUp} onclick={() => ((setUpFor = setUp ? "" : plant.id), point && (editor.designPick = { plant: [plant.id] }))} title="Set up: its description, device, tag, system and the rest"><Icon name="setup" /></button>

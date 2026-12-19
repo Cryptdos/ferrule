@@ -6,7 +6,7 @@
    * with no pins gets them first, from a suggestion you edit.
    */
   import { channelText, needsPins, suggestPins, toDraw, type ToDraw } from "../../core/design";
-  import { channelRuns, makerModel, moduleOnRail, moduleTypeName, undrawnChannels } from "../../core/modules";
+  import { channelRuns, SECTION_NAMES, sectionLeft, makerModel, moduleOnRail, moduleTypeName, undrawnChannels } from "../../core/modules";
   import { plantLabel, setQuickEntry } from "../../core/ops";
   import { startPlacing, startPlacingSets } from "../placing";
   import { allGroups, blockSheets, setTags, setsCount } from "../../core/runs";
@@ -17,8 +17,8 @@
   let { editor }: { editor: Editor } = $props();
 
   const lists = $derived(toDraw(editor.project));
-  const plantLeft = $derived(lists.plant.filter((x) => !x.sheets.length));
-  const plantDone = $derived(lists.plant.filter((x) => x.sheets.length));
+  const plantLeft = $derived(lists.plant.filter((x) => x.left));
+  const plantDone = $derived(lists.plant.filter((x) => !x.left));
   /** A module reads as its title row does, its place on the rail first (v0.8 E62): `Module 3 · UIO-16`. */
   const moduleLine = (item: PlantItem) => [moduleOnRail(editor.project, item), moduleTypeName(item.module!)].filter(Boolean).join(" · ");
   const modsLeft = $derived(lists.modules.filter((x) => !x.sheets.length));
@@ -28,7 +28,7 @@
   const runsLeft = $derived(runs.filter((r) => !r.sheets.length));
   const eqLeft = $derived(lists.equipment.filter((x) => !x.sheets.length));
   const total = $derived(lists.plant.length + lists.panel.length + lists.modules.length + runs.length + lists.equipment.length);
-  const panelLeft = $derived(lists.panel.filter((x) => !x.sheets.length));
+  const panelLeft = $derived(lists.panel.filter((x) => x.left));
   const left = $derived(plantLeft.length + panelLeft.length + modsLeft.length + runsLeft.length + eqLeft.length);
 
   /** The plant whose pins are being given, and the line being edited. */
@@ -41,6 +41,11 @@
       .join(", ");
   const unallocated = (t: ToDraw) => (t.item.points ?? []).some((p) => !p.channel && p.goesTo !== "panel" && ["contact", "powered-out", "dry-in", "powered-in", "analogue-in", "analogue-out"].includes(p.form));
   const sheets = (n: number[]) => (n.length === 1 ? `sheet ${n[0]}` : `sheets ${n.join(", ")}`);
+  /** A plant with a section drawn and the other not (v0.9 E221): *Power on sheet 2, Controls not drawn*. */
+  const half = (t: ToDraw) => {
+    const left = sectionLeft(editor.project, t.item);
+    return left ? `${SECTION_NAMES[left === "power" ? "controls" : "power"]} on ${sheets(t.sheets)}, ${t.left}` : "";
+  };
 
   function place(t: ToDraw) {
     if (needsPins(t.item)) {
@@ -76,21 +81,21 @@
       <div class="group">Panel <span class="hint">{lists.panel.length - panelLeft.length} of {lists.panel.length} drawn · in the panel: place above the boundary</span></div>
       {#each lists.panel as t (t.item.id)}
         <div class="row">
-          {#if t.sheets.length}<span class="tick">✓</span>{:else}<span class="dot" title="Not drawn yet">●</span>{/if}
+          {#if t.left}<span class="dot" title={half(t) || "Not drawn yet"}>●</span>{:else}<span class="tick">✓</span>{/if}
           <strong>{plantLabel(t.item)}</strong>
-          <span class="what">{t.item.description || "—"}{#if t.sheets.length}<span class="dim"> · {sheets(t.sheets)}</span>{/if}</span>
-          <!-- Plant is drawn once (v0.8 E88): placed, it's done. -->
-          {#if !t.sheets.length}<button disabled={editor.simulating} onclick={() => place(t)} title="Place a view of it on the open sheet in Draft, above the boundary">Place on sheet</button>{/if}
+          <span class="what">{t.item.description || "—"}{#if half(t)}<span class="amber">{` · ${half(t)}`}</span>{:else if t.sheets.length}<span class="dim"> · {sheets(t.sheets)}</span>{/if}</span>
+          <!-- Plant is drawn once (v0.8 E88), a section at a time: with both placed, it's done (v0.9 E221). -->
+          {#if t.left}<button disabled={editor.simulating} onclick={() => place(t)} title="Place a view of it on the open sheet in Draft, above the boundary">Place on sheet</button>{/if}
         </div>
       {/each}
     {/if}
     <div class="group">Field plant <span class="hint">{plantLeft.length} of {lists.plant.length} left</span></div>
     {#each plantLeft as t (t.item.id)}
       <div class="row">
-        <span class="dot" title="Not drawn yet">●</span>
+        <span class="dot" title={half(t) || "Not drawn yet"}>●</span>
         <strong>{plantLabel(t.item)}</strong>
-        <span class="what">{t.item.description || "—"}{#if channels(t)}<span class="dim"> → {channels(t)}</span>{/if}{#if unallocated(t)}<span class="dim"> · not all allocated</span>{/if}</span>
-        <button disabled={editor.simulating} onclick={() => place(t)} title={needsPins(t.item) ? "Give it terminals, then place it on a sheet in Draft" : "Place it on the open sheet in Draft"}>Place on sheet</button>
+        <span class="what">{t.item.description || "—"}{#if half(t)}<span class="amber">{` · ${half(t)}`}</span>{/if}{#if channels(t)}<span class="dim"> → {channels(t)}</span>{/if}{#if unallocated(t)}<span class="dim"> · not all allocated</span>{/if}</span>
+        <button disabled={editor.simulating} onclick={() => place(t)} title={needsPins(t.item) ? "Give it terminals, then place it on a sheet in Draft" : half(t) ? `Place its ${SECTION_NAMES[sectionLeft(editor.project, t.item)!]} on the open sheet in Draft` : "Place it on the open sheet in Draft"}>Place on sheet</button>
       </div>
       {#if pinning?.id === t.item.id}
         <form class="pins" onsubmit={pinAndPlace}>

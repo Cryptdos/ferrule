@@ -745,10 +745,19 @@ export function sectionsDrawn(project: Project, item: PlantItem, except?: string
   return out;
 }
 
-/** The sections no view draws yet (both, for a plant with no Power section, count as one). */
+/** The sections no view draws yet (both, for a plant with no Power section, count as one); one with no terminals isn't there. */
 export function freeSections(project: Project, item: PlantItem): PlantSection[] {
   const drawn = sectionsDrawn(project, item);
-  return (["power", "controls"] as PlantSection[]).filter((s) => !drawn.has(s));
+  const split = !!powerTerminals(item);
+  return (["power", "controls"] as PlantSection[]).filter((s) => !drawn.has(s) && (!split || sectionTerminals(item, [s]).length > 0));
+}
+
+/** A section as it's said. */
+export const SECTION_NAMES: Record<PlantSection, string> = { power: "Power", controls: "Controls" };
+/** The section a plant still has to draw (v0.9 E221), the other on a sheet: undefined where both are drawn, or neither. */
+export function sectionLeft(project: Project, item: PlantItem): PlantSection | undefined {
+  const free = item.module ? [] : freeSections(project, item);
+  return free.length === 1 && viewsOf(project, item.id).length ? free[0] : undefined;
 }
 
 /**

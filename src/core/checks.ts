@@ -20,7 +20,7 @@ import { suppliedNodes } from "./feed";
 import { ampsText, highestPole, supplyLoads } from "./supplyload";
 import { screenCrossings } from "./schedules";
 import { MOUNTING_NAMES, TERMINAL_KINDS, ampsRating, noShaft } from "./devices";
-import { controllerName, modulesOf, moduleTypeName, outputLimit, slotAddress, viewsOf } from "./modules";
+import { controllerName, modulesOf, moduleTypeName, outputLimit, SECTION_NAMES, sectionLeft, slotAddress, viewsOf } from "./modules";
 import { isBlankKey, terminalLabel, terminalName, terminalsWithoutId } from "./terminals";
 import { contactPins, elementName, isAnalogueForm, isInputForm, missingRefs, describeExpectation, plantCommons, pointName, printedPin, signalPins, things } from "./points";
 import type { Conductor, Element, GaItem, IoPoint, Page, PlantItem, PointForm, PortKind, Project, Segment } from "./model";
@@ -360,7 +360,8 @@ function checkAll(project: Project): Finding[] {
     const map = shownOn.get(item.id) ?? new Map<string, string[]>();
     const missing = item.terminals.filter((t) => !map.has(t));
     // Not drawn at all is said once, elsewhere: a module by controllerChecks, plant by Design's checks.
-    const undrawn = !map.size && (!!item.module || design);
+    // So is a plant's section on no sheet, its other drawn (v0.9 E221).
+    const undrawn = (!map.size && (!!item.module || design)) || (design && !!sectionLeft(project, item));
     if (missing.length && !undrawn) {
       const what = item.module ? "Module" : "Plant";
       out.push({ level: "warning", message: `${what} ${plantLabel(item)}: terminal ${missing.join(", ")} not shown on any sheet`, ids: [] });
@@ -1768,6 +1769,9 @@ export function designChecks(project: Project, opts: { oneHop?: boolean } = {}):
     }
     if (!drawnOn(project, plant.id).length && !onNetworkOnly(plant)) {
       out.push({ level: "info", message: `${tagOf(plant)} ${plant.description}: in Design, not drawn yet (To draw)`.replace("  ", " "), ids: [], design: { plant: plant.id } });
+    } else if (sectionLeft(project, plant)) {
+      // Its power on a sheet and its controls on none, or the other way round (v0.9 E221).
+      out.push({ level: "info", message: `${tagOf(plant)}: its ${SECTION_NAMES[sectionLeft(project, plant)!]} ${sectionLeft(project, plant) === "power" ? "isn't" : "aren't"} drawn yet (To draw)`, ids: viewsOf(project, plant.id).map((v) => v.el.id), pageId: viewsOf(project, plant.id)[0]!.page.id, design: { plant: plant.id } });
     }
     for (const point of plant.points ?? []) {
       if (!needsChannel(point)) continue;

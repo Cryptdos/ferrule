@@ -199,6 +199,7 @@ Nine sketches, eight of the build pack's pages and one of before and after, brou
 - **E236 (PR 4).** The box is the row's first column on every list, a strip's too, where it was last. A strip takes 26 lines a page, not 34; CP-02's X1 and KS-01's X0 go on to a page more. A mark over two lines (a cut-out's two corners) has one box.
 - **E239 (PR 4).** Where a panel has more than one door or plate, each keeps its short name on it (*C1*) and the piece's whole name goes under the picture. A step that cuts out is titled *Cut-outs in the door*, as *Cut out the door* read as cutting the door.
 - **E234 (PR 4).** The mark for a pan assembly's fixing said *where it was marked*; since E242 it's marked through its own hole, so it says that.
+- **E221 (PR 5).** Check did say something of a plant with half of it drawn: a warning naming its terminals by number (CK-8). It's the one line of information now, as for plant on no sheet, and not both. Plant on the network sheet alone is no longer *not drawn* in Design's list.
 
 ## 7. What follows
 

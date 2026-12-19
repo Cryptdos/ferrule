@@ -4,7 +4,7 @@
  * with the tag, pins and channel labels from the data.
  */
 import type { PlantItem } from "../core/model";
-import { freeSections, plantDrawnOnce, sectionTerminals, viewsOf } from "../core/modules";
+import { freeSections, plantDrawnOnce, SECTION_NAMES, sectionTerminals, viewsOf } from "../core/modules";
 import { moduleParam, plantPinsParam } from "../core/ops";
 import type { Editor } from "./editor.svelte";
 import { blockParams, blockSheets, findGroup } from "../core/runs";
@@ -53,7 +53,7 @@ export function startPlacing(editor: Editor, item: PlantItem): boolean {
     ...(shows ? { shows } : {}),
     ...(item.module ? { pmod: moduleParam(item, editor.project) } : {}),
   };
-  editor.flash(`Click on the sheet to place ${item.tag || "it"}${item.module ? ", at the top" : ""}`);
+  editor.flash(`Click on the sheet to place ${item.tag || "it"}${shows ? `'s ${SECTION_NAMES[shows]}` : ""}${item.module ? ", at the top" : ""}`);
   return true;
 }
 

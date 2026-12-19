@@ -54,7 +54,8 @@
     removeJumper,
     splitProblem,
   } from "../../core/ops";
-  import { channelItems, channelRuns, channelShown, channelsFree, controllerName, elsewhereByView, moduleTitle, otherSection, powerTerminals, sectionsDrawn } from "../../core/modules";
+  import { channelItems, channelRuns, channelShown, channelsFree, controllerName, elsewhereByView, moduleTitle, otherSection, powerTerminals, SECTION_NAMES, sectionsDrawn } from "../../core/modules";
+  import { startPlacing } from "../placing";
   import { readImage } from "../images";
   import { parseShot, retakeShot, shotName } from "../../core/shots";
   import { retaken } from "../scene3d";
@@ -879,6 +880,8 @@
               <button class="link-btn" title="Go to that view" onclick={() => editor.goTo(away.at!.el.id)}>Go to</button>
             {:else}
               <span>{away.other === "power" ? "Power" : "Controls"}: not drawn yet</span>
+              <!-- Placed from here as from To draw (v0.9 E221). -->
+              <button class="link-btn" disabled={editor.simulating} title="Place its {SECTION_NAMES[away.other]}: click where on this sheet, or turn to another first" onclick={() => startPlacing(editor, item)}>Place…</button>
             {/if}
           </div>
         {/if}

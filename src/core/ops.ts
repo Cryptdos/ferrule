@@ -541,6 +541,8 @@ export function duplicateElements(project: Project, pageId: string, ids: string[
     page.elements.push(copy);
     out.push(copy.id);
   }
+  // A copy of a plant's view draws the section it says (v0.9 E221), not the one it was copied from.
+  if (out.some((id) => getElement(page, id).symbol === "plant-view")) syncPlantViews(project);
   return out;
 }
 
