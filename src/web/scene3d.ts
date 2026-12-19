@@ -7,7 +7,7 @@ import type * as T3 from "three";
 import type { OrbitControls as Orbit } from "three/examples/jsm/controls/OrbitControls.js";
 import type { Asset, Project } from "../core/model";
 import type { SetView, Shot } from "../core/shots";
-import { SHEET, panel3d, type Block3d, type BlockKind, type Frame, type Panel3d } from "../core/panel3d";
+import { SHEET, panel3d, type Block3d, type BlockKind, type Frame, type Hole3d, type Panel3d } from "../core/panel3d";
 import type { Mat, Range, Solid } from "../core/solids";
 import type { PartState } from "../core/states3d";
 
@@ -177,6 +177,32 @@ function addPrism(THREE: typeof T3, g: Gather, s: Extract<Solid, { t: "prism" }>
     g.edge.push(...at(i, 0), ...at(j, 0), ...at(i, 1), ...at(j, 1), ...at(i, 0), ...at(i, 1));
   });
 }
+
+/** A sheet with holes cut through it (v0.9 E192): `outline` and each hole in its two ways across, `h` its thickness along `axis`. */
+function addSheet(THREE: typeof T3, g: Gather, outline: [number, number][], holes: [number, number][][], h: Range, axis: "x" | "y" | "z", col: V): void {
+  const on = (ps: [number, number][]) => ps.map((p) => new THREE.Vector2(...p));
+  const all = [outline, ...holes].flat();
+  const at = (p: [number, number], k: 0 | 1): V => axes(axis, p[0], p[1], h[k]);
+  for (const f of THREE.ShapeUtils.triangulateShape(on(outline), holes.map(on)))
+    for (const k of [0, 1] as const) {
+      const n = axes(axis, 0, 0, k ? 1 : -1);
+      tri(g, at(all[f[0]!]!, k), at(all[f[1]!]!, k), at(all[f[2]!]!, k), n, n, n, col);
+    }
+  for (const loop of [outline, ...holes])
+    loop.forEach((p, i) => {
+      const q = loop[(i + 1) % loop.length]!;
+      const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+      quad(g, at(p, 0), at(q, 0), at(q, 1), at(p, 1), axes(axis, (q[1] - p[1]) / l, (p[0] - q[0]) / l, 0), col);
+      g.edge.push(...at(p, 0), ...at(q, 0), ...at(p, 1), ...at(q, 1));
+      if (loop.length <= 4) g.edge.push(...at(p, 0), ...at(p, 1));
+    });
+}
+const corners = (a: Range, b: Range): [number, number][] => [[a[0], b[0]], [a[1], b[0]], [a[1], b[1]], [a[0], b[1]]];
+/** A hole's outline (v0.9 E192). */
+const holeOutline = (q: Hole3d): [number, number][] =>
+  q.d !== undefined
+    ? Array.from({ length: 40 }, (_, i): [number, number] => [q.at[0] + (q.d! / 2) * Math.cos((i * Math.PI) / 20), q.at[1] + (q.d! / 2) * Math.sin((i * Math.PI) / 20)])
+    : corners([q.at[0] - q.w! / 2, q.at[0] + q.w! / 2], [q.at[1] - q.h! / 2, q.at[1] + q.h! / 2]);
 
 /** How each material takes the light. */
 const MATERIAL: Record<Mat, { roughness: number; metalness: number; envMapIntensity?: number; opacity?: number }> = {
@@ -580,9 +606,16 @@ export class PanelScene {
       p.on.traverse((o) => void (o.userData.name && this.names.set(o, o.userData.name as string)));
     };
     // The walls: back, the four sides, and the rim the door shuts on, see-through by the slider; the backplate on the back.
-    const wall = (boxes: [Range, Range, Range][], to: T3.Object3D, dashed = false) => {
+    // With its cut-outs that have nothing in them (v0.9 E192), where one's named: a hole through the whole of the sheet.
+    const sheet = (g: Gather, [x, y, z]: [Range, Range, Range], on: string | undefined, axis: "x" | "y" | "z", col: V) => {
+      const holes = on ? m.holes.filter((q) => q.on === on) : [];
+      if (!holes.length) return addBox(g, x, y, z, col);
+      const [p, q, h] = axis === "x" ? [y, z, x] : axis === "y" ? [x, z, y] : [x, y, z];
+      addSheet(THREE, g, corners(p, q), holes.map(holeOutline), h, axis, col);
+    };
+    const wall = (boxes: [Range, Range, Range][], to: T3.Object3D, dashed = false, on?: string, axis: "x" | "y" | "z" = "z") => {
       const g = gather();
-      for (const [x, y, z] of boxes) addBox(g, x, y, z, this.rgb(PAINT));
+      for (const b of boxes) sheet(g, b, on, axis, this.rgb(PAINT));
       const mat = this.material("paint");
       Object.assign(mat, wallLook(this.walls));
       const mesh = this.mesh(g, mat, dashed ? 0 : 0.5);
@@ -603,18 +636,18 @@ export class PanelScene {
     // Its back, at 0, or a little behind the backplate where that stands off less than its own thickness and its studs.
     const B = Math.min(0, m.off - T - 4);
     const all: Range = [-T, m.w + T];
-    for (const b of [
-      [all, [-T, m.h + T], [B - T, B]],
-      [[-T, 0], [0, m.h], [B, m.d]],
-      [[m.w, m.w + T], [0, m.h], [B, m.d]],
-      [all, [-T, 0], [B, m.d]],
-      [all, [m.h, m.h + T], [B, m.d]],
-    ] as [Range, Range, Range][])
-      wall([b], root, !m.depthSet);
+    for (const [b, on, axis] of [
+      [[all, [-T, m.h + T], [B - T, B]], undefined, "z"],
+      [[[-T, 0], [0, m.h], [B, m.d]], "left", "x"],
+      [[[m.w, m.w + T], [0, m.h], [B, m.d]], "right", "x"],
+      [[all, [-T, 0], [B, m.d]], "top", "y"],
+      [[all, [m.h, m.h + T], [B, m.d]], "bottom", "y"],
+    ] as [[Range, Range, Range], string | undefined, "x" | "y" | "z"][])
+      wall([b], root, !m.depthSet, on, axis);
     const rim = Math.min(14, m.w * 0.04);
     if (m.door) wall([[[0, rim], [0, m.h], [m.d - T, m.d - 0.2]], [[m.w - rim, m.w], [0, m.h], [m.d - T, m.d - 0.2]], [[rim, m.w - rim], [0, rim], [m.d - T, m.d - 0.2]], [[rim, m.w - rim], [m.h - rim, m.h], [m.d - T, m.d - 0.2]]], root, !m.depthSet);
     const still = gather();
-    for (const pr of m.plates) addBox(still, [pr.x, pr.x + pr.w], [pr.y, pr.y + pr.h], [m.off - T, m.off], this.rgb("#e6e8ea"));
+    for (const [i, pr] of m.plates.entries()) sheet(still, [[pr.x, pr.x + pr.w], [pr.y, pr.y + pr.h], [m.off - T, m.off]], `plate:${i}`, "z", this.rgb("#e6e8ea"));
     const plates = this.mesh(still, this.material("metal"), 0.5);
     plates.receiveShadow = true;
     (plates.material as T3.MeshStandardMaterial).metalness = 0.25;
@@ -627,7 +660,7 @@ export class PanelScene {
       root.add(on);
     }
     // Its internal walls (v0.9 E150), as see-through as the rest.
-    for (const q of m.walls) wall([[q.upright ? [q.at - T / 2, q.at + T / 2] : [q.from, q.to], q.upright ? [q.from, q.to] : [q.at - T / 2, q.at + T / 2], [B, m.d]]], root);
+    for (const q of m.walls) wall([[q.upright ? [q.at - T / 2, q.at + T / 2] : [q.from, q.to], q.upright ? [q.from, q.to] : [q.at - T / 2, q.at + T / 2], [B, m.d]]], root, false, `wall:${q.id}`, q.upright ? "x" : "y");
     for (const b of m.blocks.filter((x) => !x.door)) draw(b, root);
     // Its doors (v0.9 E90), each hung from its hinge: its sheet and what's on it, swung open about the hinge or shut.
     if (m.door) {
@@ -644,7 +677,7 @@ export class PanelScene {
         const gap = 0.75;
         const [e0, e1] = [l.x < 0.5 ? -T : gap, l.x + l.w > m.w - 0.5 ? -T : gap];
         const [f0, f1] = [l.y < 0.5 ? -T : gap, l.y + l.h > m.h - 0.5 ? -T : gap];
-        wall([[[l.x + e0, l.x + l.w - e1], [l.y + f0, l.y + l.h - f1], [m.d, m.d + t]]], inner);
+        wall([[[l.x + e0, l.x + l.w - e1], [l.y + f0, l.y + l.h - f1], [m.d, m.d + t]]], inner, false, `door:${i}`);
         const fit = new THREE.Group();
         fit.position.set(l.x, l.y, m.d + t);
         this.build(l.furniture, fit, { glow: [], when: [], moves: [] });

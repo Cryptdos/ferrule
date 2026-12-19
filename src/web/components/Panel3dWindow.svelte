@@ -116,11 +116,14 @@
         <select bind:value={white} title="What's behind the panel in the PNG"><option value={true}>White behind</option><option value={false}>Nothing behind</option></select>
         <button class="primary" disabled={!scene} onclick={save}>Save PNG</button>
         <span class="rule"></span>
+        <!-- The sheet's list and the button it's for wrap as one (v0.9 E197). -->
+        <span class="onto">
         <select class="sheet" value={onto} onchange={(e) => (sheet = e.currentTarget.value)} title="The Layout sheet it goes on">
           {#each sheets as p (p.id)}<option value={p.id}>{p.number}. {p.title}</option>{/each}
           <option value="new">New Layout sheet</option>
         </select>
         <button disabled={!scene} onclick={place} title="Put this picture on that sheet, in a box you draw there. It's kept as it is: Retake in its Properties takes it again">Place on a sheet…</button>
+        </span>
       </div>
     {/if}
     <div class="view" bind:this={host}></div>
@@ -164,6 +167,12 @@
     width: 1px;
     align-self: stretch;
     background: var(--line);
+  }
+  .onto {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
   }
   .sheet {
     max-width: 145px;

@@ -277,6 +277,14 @@ export function glandModel(w: number, h: number, d: number, sheet: number): Soli
 /** A grommet through a wall: a rubber ring each side of its hole. */
 export const grommetModel = (w: number, h: number, d: number, sheet: number): Solid[] => [ring(w / 2, h / 2, d * 0.4, d * 0.62, 0, 3, TONE.black, { m: "rubber", e: 1 }), ring(w / 2, h / 2, d * 0.4, d * 0.62, -sheet, -sheet - 3, TONE.black, { m: "rubber", e: 1 })];
 
+/** The edging strip round a square cut-out with nothing in it (v0.9 E192): over its edge, proud of the sheet both sides. The opening's `w` × `h` in the middle of `size`. */
+export function edgingModel(size: { w: number; h: number }, w: number, h: number, sheet: number): Solid[] {
+  const [x, y] = [(size.w - w) / 2, (size.h - h) / 2];
+  const [z0, z1, lip] = [-sheet - 2.5, 2.5, 4];
+  const strip = (x0: number, y0: number, x1: number, y1: number) => box(x0, y0, z0, x1, y1, z1, TONE.black, { m: "rubber" });
+  return [strip(x - lip, y - lip, x + w + lip, y + 1.5), strip(x - lip, y + h - 1.5, x + w + lip, y + h + lip), strip(x - lip, y + 1.5, x + 1.5, y + h - 1.5), strip(x + w - 1.5, y + 1.5, x + w + lip, y + h - 1.5)];
+}
+
 /** A frame's holes along a face, at 25 mm: each a dark slot a little proud of it. */
 function holesAlong(from: number, to: number, at: (a: number) => Solid): Solid[] {
   const n = Math.max(0, Math.floor((to - from - 20) / 25));
