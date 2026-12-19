@@ -65,6 +65,7 @@
   import PositionsGrid from "./PositionsGrid.svelte";
   import { canFlip, canRotate, contactPole, isBar, positionCode, selectorNames, selectorPoles, selectorPositions, localGeometry, paramApplies, partName, parsePlantPins, requireSymbol, textDown, viewLayout, viewLeastWidth, viewSides, viewWidth, type ViewSide } from "../../core/symbols";
   import ColourSelect from "./ColourSelect.svelte";
+  import WiresProps from "./WiresProps.svelte";
   import ConductorSelect from "./ConductorSelect.svelte";
   import { changeBar, changeWireColour, wireColourToAuto } from "../colourask";
   import { displayTag, mainContactsCoilLabel, tagPrefix } from "../../core/tags";
@@ -1051,8 +1052,8 @@
           value={isField && !seg.colourSet ? undefined : seg.colour}
           auto={autoColourOf(editor.project, editor.pageId, seg.id)}
           isAuto={!seg.colourSet}
-          onauto={() => wireColourToAuto(editor, editor.pageId, seg.id)}
-          onchange={(v) => changeWireColour(editor, editor.pageId, seg.id, v)}
+          onauto={() => wireColourToAuto(editor, editor.pageId, [seg.id])}
+          onchange={(v) => changeWireColour(editor, editor.pageId, [seg.id], v)}
         />
       </label>
       {#if isField}<p class="hint">A field wire takes no colour by itself; one set here by hand prints on its label. The panel's colour is carried through it.</p>{/if}
@@ -1190,7 +1191,7 @@
       >
     </div>
   {:else if sel.length + segs.length > 1}
-    <h3>{sel.length} elements, {segs.length} wires selected</h3>
+    <h3>{[sel.length ? `${sel.length} part${sel.length === 1 ? "" : "s"}` : "", segs.length ? `${segs.length} wire${segs.length === 1 ? "" : "s"}` : ""].filter(Boolean).join(", ")} selected</h3>
     {@const terms = sel.filter((e) => e.symbol === "terminal")}
     {#if terms.length}
       <div class="sub">{terms.length} terminal{terms.length === 1 ? "" : "s"}</div>
@@ -1246,6 +1247,7 @@
         >
       </div>
     {/if}
+    {#if !sel.length}<WiresProps {editor} {segs} />{/if}
   {:else}
     <SheetProps {editor} />
   {/if}
@@ -1284,6 +1286,8 @@
         </label>
       {/if}
     </div>
+    <!-- The wires picked with them (v0.9 E228), under the parts' own boxes. -->
+    {#if segs.length > 1}<WiresProps {editor} {segs} heading />{/if}
     <!-- Delete on a row of its own, as on every part (v0.8 E248): not beside a plant view's *Text*. -->
     <div class="buttons">
       <button

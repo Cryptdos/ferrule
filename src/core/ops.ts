@@ -1256,6 +1256,18 @@ export function setConductorCable(project: Project, conductorId: string, cable: 
   else delete c.cable;
 }
 
+/**
+ * Several wires' *Size* or *Cable* together (v0.9 E228), by the legs picked: each is the whole wire's, so one picked by
+ * two of its legs is set once.
+ */
+export function setWires(project: Project, pageId: string, ids: string[], patch: { size?: string; cable?: string }): void {
+  const page = getPage(project, pageId);
+  for (const c of new Set(ids.map((id) => getSegment(page, id).conductor))) {
+    if (patch.size !== undefined) setConductorSize(project, c, patch.size);
+    if (patch.cable !== undefined) setConductorCable(project, c, patch.cable);
+  }
+}
+
 /** Release a wire from *Lock numbering* (v0.7 E27), so Renumber can change its number; kept until the lock goes off. */
 export function setConductorReleased(project: Project, conductorId: string, released: boolean): void {
   const c = project.conductors.find((x) => x.id === conductorId);
