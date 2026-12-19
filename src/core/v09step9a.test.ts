@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { buildCp02 } from "../bench/cp02";
 import { buildKs01 } from "../bench/ks01";
-import { buildPack, drillsOf, fixingsCount, marksOf, piecesOf } from "./buildpack";
+import { buildPack, drillsOf, fixingsCount, linesOf, marksOf, outlinesOf, piecesOf } from "./buildpack";
+import { inventory } from "./inventory";
 import { fixingsAlong, layoutRules } from "./ga";
 import { FORMAT_VERSION } from "./model";
 import { setLayoutRules } from "./ops";
@@ -24,42 +25,31 @@ describe("v0.9 E10 (step 9a): the build pack by routine", () => {
     expect(fixingsAlong(28, 20, 200)).toEqual([28 / 3, 56 / 3]);
   });
 
-  test("the figures: a 2 mm pilot, 20 in, 200 apart to start, the panel's, kept in the file", () => {
+  test("the figures: 20 in, 200 apart to start, no pilot (v0.9 E242), the panel's, kept in the file", () => {
     expect(FORMAT_VERSION).toBeGreaterThanOrEqual(83);
-    expect(layoutRules(ks)).toMatchObject({ pilot: 2, fixInset: 20, fixSpacing: 200 });
+    expect(layoutRules(ks)).toMatchObject({ fixInset: 20, fixSpacing: 200 });
+    expect(layoutRules(ks)).not.toHaveProperty("pilot");
     const { project: p } = buildKs01(null);
-    setLayoutRules(p, { pilot: 3, fixInset: 25, fixSpacing: 150 });
-    expect(parseProject(JSON.parse(JSON.stringify(p))).layoutRules).toMatchObject({ pilot: 3, fixInset: 25, fixSpacing: 150 });
-    expect(buildPack(p).map((x) => x.title)).toContain("Drill Ø3");
+    setLayoutRules(p, { fixInset: 25, fixSpacing: 150 });
+    expect(parseProject(JSON.parse(JSON.stringify(p))).layoutRules).toMatchObject({ fixInset: 25, fixSpacing: 150 });
     expect(() => setLayoutRules(p, { fixSpacing: 0 })).toThrow(/more than 0/);
   });
 
-  test("the order, the whole panel through: inventory, checklist, mark out, drill, cut out, screwed down, rail and trunking, the door, on the rails", () => {
+  test("the order, the whole panel through: inventory, mark out, drill, cut out, rail and trunking, screwed down (v0.9 E251), the door, on the rails", () => {
     const ops = [...new Set(pack.map((p) => p.title.replace(" (continued)", "").replace(/^Drill .*/, "Drill").replace(/^(?:The|Inside the) .*: (label plates|what's fitted)$/, "The door").replace(/^On (rail|PAN).*/, "On the rails")))];
-    expect(ops).toEqual(["What the marks mean", "Build inventory", "Checklist", "Mark out", "Drill", "Cut out", "Screwed down", "Rail and trunking", "The door", "Wall C1|C2, left face: what's fitted", "On the rails", "On TRAY: what stands on it"]);
+    expect(ops).toEqual(["Legend", "Build inventory", "Mark out", "Drill", "Cut out", "Rail and trunking", "Screwed down", "The door", "Wall C1|C2, left face: what's fitted", "On the rails", "On TRAY: what stands on it", "Put together", "Finish and sign off"]);
     // Rail and trunking on the backplate first, then inside the door.
     const rt = pack.filter((p) => p.title === "Rail and trunking").map((p) => p.of);
     expect(rt.lastIndexOf("Backplate C2")).toBeLessThan(rt.indexOf("Door: inside"));
   });
 
   test("the build inventory: the cut list, the parts to fit, and how many fixings, a count only", () => {
-    const inv = pack.filter((p) => p.title.startsWith("Build inventory"));
-    // Its tables since v0.9 E106, as the checklist's.
-    const table = (title: string) => inv.flatMap((p) => p.tables!).filter((x) => x.title === title).flatMap((x) => x.rows);
-    expect(table("Cut to length").length).toBeGreaterThan(0);
-    const fix = table("Fixings");
-    expect(fix).toEqual(fixingsCount(ks).map((f) => [f.piece, f.what, String(f.count)]));
-    expect(fix.find((r) => r[0] === "Backplate C2")![1]).toBe("Self-drilling screws, rail and trunking");
-    expect(fix.find((r) => r[0] === "Door: inside")![1]).toBe("Welded studs, rail and trunking");
-  });
-
-  test("the checklist: every hole by size and piece, every cut-out, every part to fit; no tick boxes", () => {
-    const tables = pack.filter((p) => p.tables).flatMap((p) => p.tables!);
-    const holes = tables.filter((t) => t.title === "Holes").flatMap((t) => t.rows);
-    expect(holes).toContainEqual(["Door", "Ø22.3", expect.any(String)]);
-    expect(holes).toContainEqual(["Door", "92 × 92 cut-out", "1"]);
-    expect(holes.some((r) => r[0] === "Backplate C2" && r[1] === "Ø2")).toBe(true);
-    expect(tables.filter((t) => t.title === "Parts to fit").flatMap((t) => t.rows).length).toBeGreaterThan(5);
+    const inv = inventory(ks);
+    expect(inv.cut.length).toBeGreaterThan(0);
+    // One line a kind, over every surface that takes it (v0.9 E235).
+    expect(inv.fixings.filter((f) => !f.what.startsWith("device label")).map((f) => Number(f.n)).reduce((a, n) => a + n, 0)).toBe(fixingsCount(ks).reduce((a, f) => a + f.count, 0));
+    expect(inv.fixings.find((f) => f.what === "self-drilling screw")!.where).toBe("Backplate C1, Backplate C2: rail and trunking");
+    expect(inv.fixings.find((f) => f.what === "welded stud")!.where).toBe("Door: inside, Left side: rail and trunking");
   });
 
   test("mark out a page a piece: the backplate, the door, inside the door, a side with something on it", () => {
@@ -88,39 +78,40 @@ describe("v0.9 E10 (step 9a): the build pack by routine", () => {
       const d = Number(p.title.slice("Drill Ø".length));
       const heavy = p.marks!.filter((m) => m.heavy);
       expect(heavy.length).toBe(p.rows[0]!.no);
-      expect(heavy.every((m) => m.d === d && (m.kind === "hole" || m.kind === "pilot"))).toBe(true);
+      expect(heavy.every((m) => m.d === d && m.kind === "hole")).toBe(true);
     }
     const door = piecesOf(ks).find((x) => x.name === "Door")!;
     expect([...drillsOf(marksOf(ks, door)).values()].flat().some((m) => m.kind === "rect")).toBe(false);
   });
 
-  test("the marks: screwed down by two corner marks; the isolator's shaft on the backplate; inside the door, studs and corners", () => {
+  test("the marks: screwed down by an outline, rail and trunking by a line (v0.9 E242); the isolator's shaft on the backplate", () => {
     const plate = piecesOf(ks).find((x) => x.name === "Backplate C2")!;
     const pm = marksOf(ks, plate);
-    // Q10-16, DOOR ISOLATOR's body, screwed down and tied to its handle: its two corners and its shaft's centre.
-    expect(pm.filter((m) => m.of === "Q10-16").map((m) => m.kind).sort()).toEqual(["corner", "corner", "shaft"]);
-    expect(pm.filter((m) => m.of === "Earth bar" && m.kind === "corner").length).toBeGreaterThanOrEqual(4);
-    expect(pm.some((m) => m.kind === "pilot" && m.d === 2)).toBe(true);
+    // Q10-16, DOOR ISOLATOR's body, screwed down and tied to its handle: its outline and its shaft's centre.
+    expect(pm.filter((m) => m.of === "Q10-16").map((m) => m.kind)).toEqual(["shaft"]);
+    const outs = outlinesOf(ks, plate).map((o) => o.what);
+    expect(outs.filter((w) => /^(Q10-16|Earth bar)/.test(w))).toEqual(["Q10-16 · DOOR ISOLATOR", "Earth bar M6, 3 ways", "Earth bar M5, 2 ways"]);
+    expect(linesOf(ks, plate).length).toBeGreaterThan(5);
     const inside = piecesOf(ks).find((x) => x.kind === "inside")!;
     const im = marksOf(ks, inside);
-    expect(im.some((m) => m.kind === "stud")).toBe(true);
-    expect(im.some((m) => m.kind === "pilot")).toBe(false);
-    expect(im.filter((m) => m.kind === "corner").length).toBe(4);
+    expect(linesOf(ks, inside)).toHaveLength(2);
     // Every figure a whole millimetre.
     for (const m of [...pm, ...im]) expect([m.x, m.y].every((v) => Number.isInteger(v))).toBe(true);
   });
 
-  test("CP-02's pack: its door marked out with every lamp's hole, its plate with every rail's pilots", () => {
+  test("CP-02's pack: its door marked out with every lamp's hole, its plate with a line for every rail and length of trunking", () => {
     const p = buildPack(cp);
     // Over as many pages as its passes take: each page's own marks together.
     const on = (of: string) => p.filter((x) => x.title === "Mark out" && (x.of === of || x.of.startsWith(`${of} (`))).flatMap((x) => x.marks!.filter((m) => !m.done));
     expect(on("Door").filter((m) => m.kind === "hole" && m.d === 22.3).length).toBeGreaterThan(40);
-    expect(on("Backplate").filter((m) => m.kind === "pilot").length).toBe(fixingsCount(cp).find((f) => f.piece === "Backplate")!.count);
+    const plate = cp.pages.find((x) => x.surface && x.ga?.view === "backplate")!;
+    const runs = plate.gaItems!.filter((it) => it.kind === "rail" || it.kind === "trunking").length;
+    expect(p.filter((x) => x.title === "Mark out" && x.of === "Backplate").flatMap((x) => x.lines!)).toHaveLength(runs);
   });
 
-  test("the print: the inventory's fixings, the checklist's tables, a piece marked out from its datum", () => {
+  test("the print: the inventory, a piece marked out from its datum", () => {
     const pp = src("web/components/PackPrint.svelte");
-    expect(pp).toContain("{#if pg.tables}");
+    expect(pp).toContain("{#if pg.inventory}");
     expect(pp).toContain(">DATUM</text>");
   });
 });

@@ -7,11 +7,15 @@
    * arrow, the way up it's fitted (E378), is drawn here as on screen.
    */
   import { CAP_HEIGHT } from "../../core/textwidth";
+  import { cornersIn, platePath } from "../../core/plateshape";
   import type { Project } from "../../core/model";
-  import { buildPack, cellLines, checklistCols, dimLevels, placeNumbers, rowLines, PACK_NO_R, PACK_TABLE_HEAD, DIM_GAP, DIM_STEP, type PackDim, type PackItem, type PackMark, type PackPage, type PackRow, type PackTable, type PackRun, type StripStep } from "../../core/buildpack";
+  import { buildPack, cellLines, dimLevels, placeNumbers, PACK_NO_R, PACK_ROW, RAIL_LIST, railColumns, DIM_GAP, DIM_STEP, type PackDim, type PackItem, type PackMark, type PackPage, type PackRow, type PackRun, type StripStep } from "../../core/buildpack";
+  import { INV } from "../../core/inventory";
+  import { FINISH, thisPack, TOGETHER, type BondPicture } from "../../core/packend";
+  import { exportDetails } from "../../core/titleblock";
   import ExportHead from "./ExportHead.svelte";
   import { PLATES_BOTTOM, PLATES_PAGE, PLATES_TOP } from "../../core/platesheet";
-  import { listColumns, listRoom, markFrame, packLegend, pageKey, placeLetters, EDGE_STEP, EDGE_T, LETTER_T, PACK_LIST, PACK_MARKS, PACK_WHERE, type ListRow, type MarkFrame, type PackGlyph, type PackWhere, type ShortForm } from "../../core/packpages";
+  import { DONE, doneRows, footOf, listColumns, listRoom, listTall, LIST_ROW, wherePlace, WHERE_CUT, WHERE_IN, markFrame, packLegend, pageKey, placeLetters, runNumbers, wideFrame, wrapWords, railDrawn, RAIL_PAGE, EDGE_STEP, EDGE_T, LETTER_T, PACK_LIST, PACK_MARKS, PACK_WHERE, RUN_NO_R, WIDE, type ListRow, type MarkFrame, type PackGlyph, type PackWhere, type ShortForm } from "../../core/packpages";
 
   /** `shots`: the finished panel, its door shut and open (v0.9 E160); none, and there's no front page. */
   let { project, shots = [] }: { project: Project; shots?: string[] } = $props();
@@ -21,44 +25,50 @@
   const pages = $derived(buildPack(project));
   const T = 2.4;
   const LINE = T * 1.35;
-  /** The step's box: what to take for it, at the left, wider so every item of the step is listed (v0.9 E22). */
+  /** The step's list: what to take for it, at the left, wide enough that every item of the step is listed (v0.9 E22), each with its box to tick (E236). */
   const BOX = { x: 10, y: PLATES_TOP, w: 118 };
   const boxCols = [
     { title: "No.", w: 8 },
-    { title: "What", w: 82 },
+    { title: "What", w: 73 },
     { title: "Size, mm", w: 28 },
   ];
   /** With *Fixed by* (v0.9 E169), where the step's things say what holds them: the same width, the names on two lines where they're long. */
   const FIXED_COLS = [
     { title: "No.", w: 8 },
-    { title: "What", w: 54 },
+    { title: "What", w: 45 },
     { title: "Size, mm", w: 21 },
     { title: "Fixed by", w: 35 },
   ];
+  /** What's before its number: its box. */
+  const BOX_DONE = 9;
   const colsOf = (pg: PackPage) => {
     const cols = pg.rows.some((r) => r.fixed) ? FIXED_COLS : boxCols;
-    return cols.map((c, i) => ({ ...c, x: cols.slice(0, i).reduce((a, q) => a + q.w, 0) }));
+    return cols.map((c, i) => ({ ...c, x: BOX_DONE + cols.slice(0, i).reduce((a, q) => a + q.w, 0) }));
   };
   /** A row's cells, each on as many lines as it takes: nothing's cut short. */
   const cellsOf = (pg: PackPage, r: PackRow) => {
     const cols = colsOf(pg);
     return [String(r.no), r.what, r.size, r.fixed ?? ""].slice(0, cols.length).map((s, j) => cellLines(s, cols[j]!.w - 1));
   };
-  const rowTall = (pg: PackPage, r: PackRow) => Math.max(...cellsOf(pg, r).map((c) => c.length)) + (r.note ? 1 : 0);
+  /** A row's height, mm. */
+  const rowTall = (pg: PackPage, r: PackRow) => Math.max(PACK_ROW.row, (Math.max(...cellsOf(pg, r).map((c) => c.length)) + (r.note ? 1 : 0)) * LINE + 1.8);
   /** The drawing's room (v0.9 E22): to the right of the step's box, from the top down to the foot; a margin round it
    *  for dimensions that run out past the plate's edges. */
-  const ROOM = { x: BOX.x + BOX.w + 4, r: PLATES_PAGE.w - 10, b: PLATES_BOTTOM, margin: 12 };
+  const ROOM = { x: BOX.x + BOX.w + 4, r: PLATES_PAGE.w - 10, margin: 12 };
   const DIM_T = 2;
-  const boxLines = (pg: PackPage) => pg.rows.reduce((a, r) => a + rowTall(pg, r), 0);
   /** A strip's page (v0.9 E73): its left column (the pick list, where it goes), its right (the fitting list), the
    *  strip's picture across the foot, from 162 mm to the content's foot. */
   const STRIP_L = { x: 10, w: 104 };
   const STRIP_R = { x: 122, w: PLATES_PAGE.w - 10 - 122 };
-  const STRIP_COLS = [0, 10, 34, STRIP_R.w - 10];
-  const STRIP_PIC = { x: 10, w: PLATES_PAGE.w - 20, y: 166, h: 26 };
-  function overFrame(area: { w: number; h: number }, top: number): { x: number; y: number; k: number; top: number } {
+  /** Its box (v0.9 E236), number, marker and what to do; a line's pitch. */
+  const STRIP_COLS = [0, 9, 18, 42, STRIP_R.w];
+  const STRIP_ROW = 4.2;
+  const STRIP_PIC = { x: 10, w: PLATES_PAGE.w - 20, h: 26, foot: 34 };
+  /** Where its picture starts: over what's ticked at its foot (v0.9 E252). */
+  const stripY = (pg: PackPage) => footOf(pg) - STRIP_PIC.foot;
+  function overFrame(area: { w: number; h: number }, top: number, foot: number): { x: number; y: number; k: number; top: number } {
     const y0 = top + LINE * 1.2;
-    const h = STRIP_PIC.y - 8 - y0;
+    const h = foot - 8 - y0;
     // Beside it, where the plate is on the panel (v0.9 E172).
     const k = Math.min((STRIP_L.w - PACK_WHERE.w - 3) / area.w, h / area.h);
     return { x: STRIP_L.x, y: y0, k, top };
@@ -84,7 +94,7 @@
     const up = pg.runs ? 20 : ROOM.margin;
     const left = pg.runs ? 24 : ROOM.margin;
     const w = ROOM.r - ROOM.x - left - ROOM.margin;
-    const h = ROOM.b - top - up;
+    const h = footOf(pg) - top - up;
     const k = Math.min(w / pg.area.w, h / pg.area.h);
     return { x: ROOM.x + left + (w - pg.area.w * k) / 2, y: top + up, k, levels: dimLevels(pg.dims, k) };
   }
@@ -126,6 +136,13 @@
         return { ...p, label };
       });
   }
+  /** A piece's box on a wide page's plate (v0.9 E242), in page mm. */
+  const boxAt = (b: { x: number; y: number; w: number; h: number }, f: { x: number; y: number; k: number }) => ({ x: f.x + b.x * f.k, y: f.y + b.y * f.k, w: b.w * f.k, h: b.h * f.k });
+  /** What's over a page (v0.9 E242): the operation and the piece, with *(continued)* where it is. */
+  const headOf = (pg: PackPage) => (pg.head ? `${pg.head}${pg.title.endsWith(" (continued)") && !pg.head.endsWith(" (continued)") ? " (continued)" : ""}` : pg.title);
+  /** A rail page's rows in their places (v0.9 E241): down the first column, then the second. */
+  const railRows = (pg: PackPage) =>
+    railColumns(pg.rows.map((r) => r.what)).map((q, i) => ({ r: pg.rows[i]!, x: RAIL_PAGE.x + q.col * (RAIL_LIST.w + RAIL_LIST.gap), y: PLATES_TOP + PACK_ROW.head - 4 + q.y, tall: q.tall, words: wrapWords(pg.rows[i]!.what, RAIL_LIST.whatW) }));
   const runText = (r: PackRun) => `${r.text}${r.check ? ` (${r.check})` : ""}${r.note ? ` ${r.note}` : ""}`;
   const clip = (s: string, w: number, t = T) => (s.length * t * 0.55 > w - 1 ? s.slice(0, Math.max(1, Math.floor((w - 1) / (t * 0.55)) - 1)) + "…" : s);
   /**
@@ -171,20 +188,44 @@
 <!-- Where you are (v0.9 E172): the panel from the front, the page's piece filled in; a side, the top or the bottom as a
      strip beside it, an internal wall as a heavy line, an arrow to the side of it the page is of. -->
 {#snippet whereBox(w: PackWhere, x: number, y: number)}
-  {@const room = PACK_WHERE.w - 8}
-  {@const k = Math.min(room / w.w, (PACK_WHERE.h - 8) / w.h)}
+  {@const q = wherePlace(w)}
+  {@const k = q.k}
   {@const x0 = x + 4}
   {@const y0 = y + PACK_WHERE.head + 2}
   <text class="cell b" {x} {y}>Where you are</text>
   {#each w.cells as c, i (i)}
-    <rect class="wcell" class:on={c.on} x={x0 + c.x * k} y={y0 + c.y * k} width={c.w * k} height={c.h * k} />
-    {#if c.name && c.w * k > 5}<text class="cell" class:wname={!c.on} class:won={c.on} x={x0 + (c.x + c.w / 2) * k} y={y0 + (c.y + c.h / 2) * k + 0.9} text-anchor="middle">{c.name}</text>{/if}
+    {@const at = { x: x0 + c.x * k, y: y0 + c.y * k, w: c.w * k, h: c.h * k }}
+    {#if w.look === "plate"}
+      <!-- A plate, set in from the enclosure's edge, its corners cut off (v0.9 E239, E260). -->
+      {#if w.cells.length > 1}<rect class="wcell" x={at.x} y={at.y} width={at.w} height={at.h} />{/if}
+      <path class="wcell" class:on={c.on} d={platePath(at.x + WHERE_IN, at.y + WHERE_IN, at.w - 2 * WHERE_IN, at.h - 2 * WHERE_IN, { x: WHERE_CUT, y: WHERE_CUT })} />
+    {:else}
+      <rect class="wcell" class:on={c.on} x={at.x} y={at.y} width={at.w} height={at.h} />
+    {/if}
+    {#if c.name && c.w * k > 5}<text class="cell" class:wname={!c.on} class:won={c.on} x={at.x + at.w / 2} y={at.y + at.h / 2 + 0.9} text-anchor="middle">{c.name}</text>{/if}
   {/each}
-  {#if w.part}<rect class="wcell on" x={x0 + w.part.x * k} y={y0 + w.part.y * k} width={w.part.w * k} height={w.part.h * k} />{/if}
-  <rect class="area" x={x0} y={y0} width={w.w * k} height={w.h * k} />
+  {#if w.part}
+    {@const inset = w.look === "plate" ? WHERE_IN : 0}
+    {@const l = Math.max(w.part.x * k, inset)}
+    {@const t = Math.max(w.part.y * k, inset)}
+    <rect class="wcell on" x={x0 + l} y={y0 + t} width={Math.min((w.part.x + w.part.w) * k, q.w - inset) - l} height={Math.min((w.part.y + w.part.h) * k, q.h - inset) - t} />
+  {/if}
+  <rect class="area" x={x0} y={y0} width={q.w} height={q.h} />
+  {#if w.look === "door"}
+    <!-- Its hinges and its handle, as that side of it has them. -->
+    {#each w.cells as c, i (i)}
+      {@const s = c.hinge === "right" ? -1 : 1}
+      {@const hx = x0 + (c.hinge === "right" ? c.x + c.w : c.x) * k}
+      {@const ox = x0 + (c.hinge === "right" ? c.x : c.x + c.w) * k}
+      {#each [0.14, 0.86] as f (f)}<rect class="wmetal" x={hx - (s > 0 ? 1 : 0)} y={y0 + (c.y + c.h * f) * k - 1.2} width="1" height="2.4" />{/each}
+      <rect class="wmetal" x={ox - s * 1.4 - 0.4} y={y0 + (c.y + c.h / 2) * k - 1.7} width="0.8" height="3.4" rx="0.4" />
+    {/each}
+  {/if}
+  {#if q.on}{#each q.on.lines as l, i (i)}<text class="cell won" x={x0 + q.on.x} y={y0 + q.on.y + i * LINE} text-anchor="middle">{l}</text>{/each}{/if}
+  {#if q.under}<text class="cell won" {x} y={y0 + q.h + (w.strip === "bottom" ? 7 : 3.8)}>{q.under}</text>{/if}
   {#if w.strip}
     {@const up = w.strip === "left" || w.strip === "right"}
-    <rect class="wcell on" x={w.strip === "left" ? x0 - 3.2 : w.strip === "right" ? x0 + w.w * k + 0.7 : x0} y={w.strip === "top" ? y0 - 3.2 : w.strip === "bottom" ? y0 + w.h * k + 0.7 : y0} width={up ? 2.5 : w.w * k} height={up ? w.h * k : 2.5} />
+    <rect class="wcell on" x={w.strip === "left" ? x0 - 3.2 : w.strip === "right" ? x0 + q.w + 0.7 : x0} y={w.strip === "top" ? y0 - 3.2 : w.strip === "bottom" ? y0 + q.h + 0.7 : y0} width={up ? 2.5 : q.w} height={up ? q.h : 2.5} />
   {/if}
   {#if w.wall}
     {@const a = w.wall}
@@ -204,10 +245,10 @@
 {#snippet glyph(g: PackGlyph, x: number, y: number)}
   {#if g === "hole"}
     <g class="mark"><circle cx={x} cy={y} r="1" /><line x1={x - 1.4} y1={y} x2={x + 1.4} y2={y} /><line x1={x} y1={y - 1.4} x2={x} y2={y + 1.4} /></g>
-  {:else if g === "pilot"}
-    <g class="mark"><circle cx={x} cy={y} r="0.5" /><line x1={x - 1.4} y1={y} x2={x + 1.4} y2={y} /><line x1={x} y1={y - 1.4} x2={x} y2={y + 1.4} /></g>
-  {:else if g === "stud"}
-    <g class="mark"><rect class="dash" x={x - 1} y={y - 1} width="2" height="2" /><line x1={x - 1.4} y1={y} x2={x + 1.4} y2={y} /><line x1={x} y1={y - 1.4} x2={x} y2={y + 1.4} /></g>
+  {:else if g === "line"}
+    <g class="cline"><line x1={x - 2.6} y1={y} x2={x + 2.6} y2={y} /><line x1={x - 1.6} y1={y - 1.3} x2={x - 1.6} y2={y + 1.3} /><line x1={x + 1.6} y1={y - 1.3} x2={x + 1.6} y2={y + 1.3} /></g>
+  {:else if g === "trunking" || g === "rail" || g === "next"}
+    <rect class="run {g}" x={x - 2.6} y={y - 1.1} width="5.2" height="2.2" />
   {:else if g === "corner"}
     <g class="mark"><polyline points="{x + 1.6},{y - 1} {x - 1},{y - 1} {x - 1},{y + 1.6}" /></g>
   {:else if g === "shaft"}
@@ -220,7 +261,7 @@
     <line class="centres" x1={x - 2.4} y1={y} x2={x + 2.4} y2={y} />
   {:else if g === "light"}
     <g class="mark light"><circle cx={x} cy={y} r="1" /><line x1={x - 1.4} y1={y} x2={x + 1.4} y2={y} /><line x1={x} y1={y - 1.4} x2={x} y2={y + 1.4} /></g>
-  {:else if g === "datum"}
+  {:else if g === "datum" || g === "edges"}
     <polygon class="datum" points="{x + 1.2},{y + 1.2} {x - 1.2},{y - 1.2} {x - 1.2},{y + 1.2}" />
   {:else if g === "front"}
     <line class="frontline" x1={x} y1={y - 1.5} x2={x} y2={y + 1.5} />
@@ -242,9 +283,9 @@
 {/snippet}
 
 <!-- The key of a page (v0.9 E173): the marks and short forms on it, its foot at the content's. -->
-{#snippet keyAt(key: { marks: PackGlyph[]; forms: ShortForm[] }, x: number)}
-  {@const top = PLATES_BOTTOM - (keyLen(key) - 1) * LINE}
-  {#if keyLen(key)}<text class="cell b" {x} y={top - 1.7 * LINE}>Key</text>{/if}
+{#snippet keyAt(key: { marks: PackGlyph[]; forms: ShortForm[] }, x: number, foot: number)}
+  {@const top = foot - (keyLen(key) - 1) * LINE}
+  {#if keyLen(key)}<text class="cell b" {x} y={top - 1.7 * LINE}>Legend</text>{/if}
   {#each key.marks as g, i (g)}
     {@render glyph(g, x + 3, top + i * LINE - 0.9)}
     <text class="cell" x={x + 12} y={top + i * LINE}>{PACK_MARKS[g][0]}</text>
@@ -255,23 +296,103 @@
   {/each}
 {/snippet}
 
+<!-- What bonds to what (v0.9 E254), small: the enclosure from the front, its plates in it, its doors open at their hinges,
+     a gland plate at its foot, and a green and yellow lead for each bond. -->
+{#snippet bond(x1: number, y1: number, x2: number, y2: number)}
+  {@const d = `M${x1} ${y1}Q${(x1 + x2) / 2} ${Math.max(y1, y2) + 6} ${x2} ${y2}`}
+  <path class="bond" {d} /><path class="bond dash" {d} />
+  <circle class="stud" cx={x1} cy={y1} r="0.8" /><circle class="stud" cx={x2} cy={y2} r="0.8" />
+{/snippet}
+{#snippet bonds(q: BondPicture)}
+  {@const B = TOGETHER.pic}
+  {@const door = 18}
+  {@const left = q.hinges.includes("left")}
+  {@const right = q.hinges.includes("right")}
+  {@const k = Math.min((B.w - (left ? door : 0) - (right ? door : 0)) / q.w, (B.h - 14) / q.h)}
+  {@const [w, h] = [q.w * k, q.h * k]}
+  {@const x = B.x + (left ? door : 0) + (B.w - (left ? door : 0) - (right ? door : 0) - w) / 2}
+  {@const y = B.y}
+  <text class="cell b" x={B.x} y={PLATES_TOP + 7}>What bonds to what</text>
+  {#each q.plates as p, i (i)}
+    <rect class="wcell on" x={x + p.x * k + 2.5} y={y + p.y * k + 2.5} width={Math.max(1, p.w * k - 5)} height={Math.max(1, p.h * k - (p.y + p.h > q.h - 1 ? 12 : 5))} />
+    <text class="cell b thisword" x={x + (p.x + p.w / 2) * k} y={y + (p.y + p.h * 0.36) * k} text-anchor="middle" font-size="1.9" style:font-size="1.9px">{p.name}</text>
+  {/each}
+  <rect class="area" {x} {y} width={w} height={h} />
+  {#each q.hinges as side (side)}
+    {@const s = side === "left" ? -1 : 1}
+    {@const x0 = side === "left" ? x : x + w}
+    <polygon class="wcell on" points="{x0},{y} {x0 + s * (door - 2)},{y + 6} {x0 + s * (door - 2)},{y + h + 6} {x0},{y + h}" />
+    <text class="cell b thisword" x={x0 + (s * (door - 2)) / 2} y={y + h * 0.42} text-anchor="middle" style:font-size="1.9px">DOOR</text>
+    {@render bond(x0 - s * 1.6, y + h * 0.74, x0 + s * 6, y + h * 0.86)}
+  {/each}
+  <rect class="wcell on" x={x + w * 0.16} y={y + h - 5.4} width={w * 0.68} height="2.8" />
+  <text class="cell b thisword" x={x + w / 2} y={y + h + 3.4} text-anchor="middle" style:font-size="1.9px">GLAND PLATE</text>
+  {@render bond(x + 1.4, y + h - 9, x + w * 0.3, y + h - 4)}
+  <!-- The enclosure to the plate, and the plate to the incoming earth. -->
+  {@render bond(x + 1.4, y + h * 0.56, x + 8, y + h * 0.62)}
+  {#if q.plates[0]}
+    {@const p = q.plates[0]}
+    {@const ex = x + (p.x + p.w * 0.66) * k}
+    <rect class="earthin" x={ex} y={y + h * 0.58} width="3" height="5" />
+    <text class="cell" x={ex + 1.5} y={y + h * 0.58 - 1.2} text-anchor="middle" style:font-size="1.9px">incoming earth</text>
+    {@render bond(ex - 7, y + h * 0.6, ex + 0.6, y + h * 0.63)}
+  {/if}
+  <path class="bond" d="M{B.x} {y + h + 12}h5" /><path class="bond dash" d="M{B.x} {y + h + 12}h5" />
+  <text class="cell" x={B.x + 7} y={y + h + 12.8}>a bond</text>
+{/snippet}
+<!-- A list at the left of a wide page (v0.9 E242): what to do, its columns' names over a rule. -->
+{#snippet tableHead(say: string, y: number, cols: [number, string][])}
+  <text class="cell b say" x={WIDE.x} {y}>{say}</text>
+  {#each cols as [x, c] (c)}<text class="cell b" x={WIDE.x + x} y={y + 5.4}>{c}</text>{/each}
+  <line class="rule" x1={WIDE.x} y1={y + 7} x2={WIDE.x + WIDE.w} y2={y + 7} />
+{/snippet}
+<!-- A row of one: its box to tick, its number in a ring, a rule under it. -->
+{#snippet rowAt(y: number, no?: number, more = 0)}
+  <rect class="tick" x={WIDE.x + 1} y={y - 2.4} width="3" height="3" />
+  {#if no !== undefined}
+    <circle class="noc" cx={WIDE.x + 12} cy={y - 0.9} r="2.3" style:stroke-width="0.2" />
+    <text class="no" x={WIDE.x + 12} y={y - 0.9 + (2.5 * CAP_HEIGHT) / 2} font-size="2.5" text-anchor="middle">{no}</text>
+  {/if}
+  <line class="rule light" x1={WIDE.x} y1={y + 2.2 + more} x2={WIDE.x + WIDE.w} y2={y + 2.2 + more} />
+{/snippet}
+<!-- A piece's number on the steel. -->
+{#snippet numberAt(q: { at: [number, number]; to?: [number, number] }, f: { x: number; y: number; k: number }, no: number, light: boolean)}
+  {@const x = f.x + q.at[0] * f.k}
+  {@const y = f.y + q.at[1] * f.k}
+  {#if q.to}<line class="lead" x1={x} y1={y} x2={f.x + q.to[0] * f.k} y2={f.y + q.to[1] * f.k} />{/if}
+  <circle class="noc" class:light cx={x} cy={y} r={RUN_NO_R} style:stroke-width="0.2" />
+  <text class="no" class:light {x} y={y + (2.6 * CAP_HEIGHT) / 2} font-size="2.6" text-anchor="middle">{no}</text>
+{/snippet}
+<!-- A page's key down the side of a wide page: each mark over its words. -->
+{#snippet legendAt(key: { marks: PackGlyph[]; forms: ShortForm[] }, x: number, y: number)}
+  {@const rows = [...key.marks.map((g) => ({ g, short: "", words: wrapWords(PACK_MARKS[g][0], WIDE.sideW) })), ...key.forms.map((f) => ({ g: undefined, short: f.short, words: wrapWords(f.says, WIDE.sideW) }))]}
+  {#if rows.length}<text class="cell b" {x} {y}>Legend</text>{/if}
+  {#each rows as r, i (i)}
+    {@const at = y + 5 + rows.slice(0, i).reduce((n, q) => n + 4.6 + q.words.length * 2.9, 0)}
+    {#if r.g}{@render glyph(r.g, x + 3, at - 0.6)}{:else}<text class="cell b" {x} y={at}>{r.short}</text>{/if}
+    {#each r.words as w, n (n)}<text class="note" {x} y={at + 3.4 + n * 2.9}>{w}</text>{/each}
+  {/each}
+{/snippet}
+
 <!-- A mark-out's list (v0.9 E171), a column of it: each mark's letter, across, down and what it's for. -->
 {#snippet listAt(rows: ListRow[], x: number, top: number)}
-  {#each ["Mark", "Across", "Down", "For"] as c, j (j)}<text class="cell b" x={x + PACK_LIST.cols[j]!} y={top + 1.5 * LINE}>{c}</text>{/each}
-  <line class="rule" x1={x} y1={top + 1.85 * LINE} x2={x + PACK_LIST.w} y2={top + 1.85 * LINE} />
+  <text class="cell b" {x} y={top + 4.6}>Done</text>
+  {#each ["Mark", "Across", "Down", "For"] as c, j (j)}<text class="cell b" x={x + PACK_LIST.cols[j]!} y={top + 4.6}>{c}</text>{/each}
+  <line class="rule" x1={x} y1={top + 5.8} x2={x + PACK_LIST.w} y2={top + 5.8} />
   {#each rows as r, i (i)}
-    {@const at = rows.slice(0, i).reduce((a, q) => a + q.lines.length, 0)}
+    {@const at = top + 5.8 + rows.slice(0, i).reduce((a, q) => a + listTall(q), 0)}
+    {#if !r.note}<rect class="tick" x={x + 1} y={at + (LIST_ROW.one - LIST_ROW.box) / 2} width={LIST_ROW.box} height={LIST_ROW.box} />{/if}
     {#each r.lines as l, n (n)}
-      {@const y = top + (at + n + 2.9) * LINE}
+      {@const y = at + (r.note ? 2.6 : LIST_ROW.one / 2 + 0.9) + n * LINE}
       {#if r.note}<text class="cell note" {x} {y}>{l.what}</text>
       {:else}
-        {#if l.letter}<text class="cell letter" {x} {y}>{l.letter}</text>{/if}
+        {#if l.letter}<text class="cell letter" x={x + PACK_LIST.cols[0]!} {y}>{l.letter}</text>{/if}
         {#if l.across}<text class="cell" x={x + PACK_LIST.cols[1]!} {y}>{l.across}</text>{/if}
         {#if l.down}<text class="cell" x={x + PACK_LIST.cols[2]!} {y}>{l.down}</text>{/if}
         <text class="cell" x={x + PACK_LIST.cols[3]!} {y}>{l.what}</text>
       {/if}
     {/each}
-    <line class="rule light" x1={x} y1={top + (at + r.lines.length + 2.2) * LINE} x2={x + PACK_LIST.w} y2={top + (at + r.lines.length + 2.2) * LINE} />
+    <line class="rule light" x1={x} y1={at + listTall(r)} x2={x + PACK_LIST.w} y2={at + listTall(r)} />
   {/each}
 {/snippet}
 
@@ -300,49 +421,210 @@
   <svg class="sheet" xmlns="http://www.w3.org/2000/svg" width="{PLATES_PAGE.w}mm" height="{PLATES_PAGE.h}mm" viewBox="0 0 {PLATES_PAGE.w} {PLATES_PAGE.h}">
     <rect class="border" x="5" y="5" width={PLATES_PAGE.w - 10} height={PLATES_PAGE.h - 10} />
     <!-- The head (v0.8 E385): the step and its stage, the build pack and where it is, the set's details at the right. -->
-    <ExportHead {project} title={pg.step ? `Step ${pg.step} · ${pg.title}` : pg.title} sub="Build pack{pg.of ? ` · ${pg.of}` : ''} · page {n + 1 + front} of {pages.length + front}" width={PLATES_PAGE.w} />
+    <ExportHead {project} title={pg.step ? `Step ${pg.step} · ${headOf(pg)}` : headOf(pg)} sub="Build pack{pg.of ? ` · ${pg.of}` : ''} · page {n + 1 + front} of {pages.length + front}" width={PLATES_PAGE.w} />
+    {#if pg.done}
+      <!-- *Tick when done* (v0.9 E252): what this step needs before the next one starts. -->
+      {@const y = footOf(pg)}
+      <line class="rule light" x1={DONE.x} y1={y + 3} x2={DONE.x + DONE.w} y2={y + 3} />
+      <text class="cell b" x={DONE.x} y={y + 7.2}>Tick when done</text>
+      {#each doneRows(pg.done) as l (l.text)}
+        <rect class="tick" x={DONE.x + l.x} y={y + DONE.head + l.row * DONE.row} width="3" height="3" />
+        <text class="cell" x={DONE.x + l.x + DONE.box} y={y + DONE.head + l.row * DONE.row + 2.4}>{l.text}</text>
+      {/each}
+    {/if}
 
-    {#if pg.tables}
-      <!-- The inventory and the checklist in one plain format (v0.9 E106; E10, E19 before it): a larger heading, full width,
-           one table under another; a group (a piece, a section) named once at its top, a rule under it. No tick boxes. -->
-      {@const full = PLATES_PAGE.w - 20}
-      {@const tall = (t: PackTable) => t.rows.reduce((a, r) => a + rowLines(t.title, r, full), 0)}
-      {#each pg.tables as t, ti (ti)}
-        {@const y0 = PLATES_TOP + pg.tables.slice(0, ti).reduce((a, q) => a + PACK_TABLE_HEAD + tall(q), 0) * LINE}
-        {@const cols = checklistCols(t.title, full, t.head.length)}
-        <text class="ttitle" x="10" y={y0 + LINE * 0.6}>{t.title}</text>
-        {#each t.head as c, j (j)}<text class="cell b" x={10 + cols[j]!} y={y0 + 2.2 * LINE}>{c}</text>{/each}
-        <line class="rule" x1="10" y1={y0 + 2.55 * LINE} x2={10 + full} y2={y0 + 2.55 * LINE} />
-        {#each t.rows as r, i (i)}
-          {@const at = t.rows.slice(0, i).reduce((a, q) => a + rowLines(t.title, q, full), 0)}
-          {@const total = t.title === "Cut to length" && !r[2]}
-          {#each r as c, j (j)}
-            {#if !(t.group && j === 0 && i > 0 && t.rows[i - 1]![0] === c)}
-              {#each cellLines(c, cols[j + 1]! - cols[j]!) as ln, k (k)}<text class="cell" class:b={total || (t.group && j === 0)} x={10 + cols[j]!} y={y0 + (at + k + 3.4) * LINE}>{ln}</text>{/each}
-            {/if}
-          {/each}
-          {#if i === t.rows.length - 1 || (t.group && t.rows[i + 1]![0] !== r[0])}
-            {@const y = y0 + (at + rowLines(t.title, r, full) + 2.7) * LINE}
-            <line class="rule light" x1="10" y1={y} x2={10 + full} y2={y} />
-          {/if}
-        {/each}
+    {#if pg.inventory}
+      <!-- *Build inventory* (v0.9 E235): how many first, and a box to tick: a piece by its number as it's cut, a fixing or a
+           part as it's got. -->
+      {#each pg.inventory as l, i (i)}
+        {#if l.t === "title"}<text class="ttitle" x={INV.x} y={l.y}>{l.text}</text>
+        {:else if l.t === "head"}
+          {#each l.cells as [x, c] (c)}<text class="cell b" {x} y={l.y}>{c}</text>{/each}
+          <line class="rule" x1={INV.x} y1={l.y + 1.2} x2={INV.r} y2={l.y + 1.2} />
+        {:else if l.t === "cut"}
+          {#if l.section}<text class="cell b" x={INV.x} y={l.y}>{l.section}</text>{/if}
+          <text class="many" x={INV.long.n} y={l.y} text-anchor="end">{l.n} ×</text>
+          <text class="many" x={INV.long.at} y={l.y}>{l.long} mm</text>
+          {#each l.pieces as line, k (k)}{#each line as no, j (no)}
+            <rect class="tick" x={INV.piece.x + j * INV.piece.step} y={l.y + k * 5 - 2.6} width="3" height="3" />
+            <text class="cell" x={INV.piece.x + 4 + j * INV.piece.step} y={l.y + k * 5 - 0.2}>{no}</text>
+          {/each}{/each}
+        {:else if l.t === "total"}<text class="note" x={INV.long.at} y={l.y}>{l.text}</text>
+        {:else if l.t === "rule"}<line class="rule light" x1={INV.x} y1={l.y} x2={INV.r} y2={l.y} />
+        {:else}
+          <rect class="tick" x={INV.x} y={l.y - 2.4} width="3" height="3" />
+          <text class="cell b" x={INV.got.n} y={l.y} text-anchor="end">{l.n}</text>
+          <text class="cell b" x={INV.got.by} y={l.y}>×</text>
+          {#each l.what as w, n (n)}<text class="cell" x={INV.got.what} y={l.y + n * LINE}>{w}</text>{/each}
+          {#each l.b as w, n (n)}<text class="cell" class:quiet={l.quiet} x={INV.got.b} y={l.y + n * LINE}>{w}</text>{/each}
+          {#each l.c as w, n (n)}<text class="cell" x={INV.got.c} y={l.y + n * LINE}>{w}</text>{/each}
+        {/if}
       {/each}
     {:else if pg.legend}
-      <!-- What the marks and the short forms mean (v0.9 E173), at the pack's front. -->
+      <!-- The legend: the marks and the abbreviations (v0.9 E173, E234), at the pack's front. -->
       {@const words = packLegend(project)}
-      {@const step = 8.2}
+      <!-- Every one of them above the page's foot, however many there come to be. -->
+      {@const step = Math.min(8.2, (198 - PLATES_TOP - 10) / (Math.max(words.marks.length, words.forms.length) - 1))}
       <text class="ttitle" x="10" y={PLATES_TOP + LINE * 0.6}>Marks</text>
       {#each words.marks as g, i (g)}
         {@const y = PLATES_TOP + 10 + i * step}
         {@render glyph(g, 15, y - 0.9)}
         {#each cellLines(PACK_MARKS[g][1], 112) as ln, n (n)}<text class="cell" x="24" y={y + n * LINE}>{ln}</text>{/each}
       {/each}
-      <text class="ttitle" x="152" y={PLATES_TOP + LINE * 0.6}>Short forms</text>
+      <text class="ttitle" x="152" y={PLATES_TOP + LINE * 0.6}>Abbreviations</text>
       {#each words.forms as s, i (s.short)}
         {@const y = PLATES_TOP + 10 + i * step}
         <text class="cell b" x="152" {y}>{s.short}</text>
         {#each cellLines(s.says.replace(/\*/g, ""), 108) as ln, n (n)}<text class="cell" x="176" y={y + n * LINE}>{ln}</text>{/each}
       {/each}
+    {:else if pg.area && (pg.drawn || pg.rows.some((r) => r.screws !== undefined))}
+      <!-- Rail and trunking, and what's screwed down (v0.9 E242): marked out by a centre line each, past both its ends with
+           a tick where it starts and stops, and an outline by its corners; then fitted, in the order they butt up. Each in
+           a row of its own at the left, the piece at the right with the same numbers on it. -->
+      {@const wf = wideFrame(pg.area, footOf(pg))}
+      {@const key = pageKey(pg)}
+      {@const R = PACK_ROW.row}
+      {@const top = PLATES_TOP}
+      {@const nLines = pg.lines?.length ?? 0}
+      {@const nOut = pg.outlines?.length ?? 0}
+      {@const yOut = top + (nLines ? PACK_ROW.head + nLines * R + PACK_ROW.gap : 0)}
+      {@const yList = yOut + (nOut ? PACK_ROW.head + nOut * R + PACK_ROW.gap : 0)}
+      {#if nLines}
+        {@render tableHead(pg.say ?? "", top, [[0, "Done"], [9.5, "No."], [18, "What"], [64, "Centre line"], [98, "From and to"]])}
+        {#each pg.lines ?? [] as l, i (l.id)}
+          {@const y = top + PACK_ROW.head + i * R}
+          {@render rowAt(y, l.no)}
+          <text class="cell" x={WIDE.x + 18} {y}>{l.what}</text>
+          <text class="figure" x={WIDE.x + 73} {y} text-anchor="end">{l.at}</text>
+          <text class="cell" x={WIDE.x + 74} {y}>({l.check})</text>
+          <text class="cell" x={WIDE.x + 84.5} {y}>{l.up ? "across" : "down"}</text>
+          <text class="figure" x={WIDE.x + 117} {y} text-anchor="end">{l.from} to {l.to}</text>
+          <text class="cell" x={WIDE.x + 118.2} {y}>{l.up ? "down" : "across"}</text>
+        {/each}
+      {/if}
+      {#if nOut}
+        {@render tableHead("Mark the outline of these: hold each to its corners, and mark through its own holes", yOut, [[0, "Done"], [9.5, "What"], [52, "Size"], [74, "Down"], [102, "Across"]])}
+        {#each pg.outlines ?? [] as o, i (o.id)}
+          {@const y = yOut + PACK_ROW.head + i * R}
+          {@const words = wrapWords(o.what, 41)}
+          {@render rowAt(y)}
+          {#each words.slice(0, 2) as w, n (n)}<text class="cell" x={WIDE.x + 9.5} y={y + (n - (Math.min(2, words.length) - 1) / 2) * 2.7}>{n === 1 && words.length > 2 ? `${w}…` : w}</text>{/each}
+          <text class="cell" x={WIDE.x + 52} {y}>{o.size}</text>
+          <text class="cell" x={WIDE.x + 74} {y}><tspan class="figure">{o.down[0]} to {o.down[1]}</tspan> ({o.downCheck})</text>
+          <text class="cell" x={WIDE.x + 102} {y}><tspan class="figure">{o.across[0]} to {o.across[1]}</tspan> ({o.acrossCheck})</text>
+        {/each}
+      {/if}
+      {#if pg.list?.length}
+        {@render tableHead("Mark these", yList, [[0, "Done"], [9.5, "Mark"], [18, "Across"], [42, "Down"], [66, "For"]])}
+        {#each pg.list as r, i (i)}
+          {@const y = yList + PACK_ROW.head + pg.list.slice(0, i).reduce((n, q) => n + R + (q.lines.length - 1) * PACK_ROW.line, 0)}
+          {@render rowAt(y, undefined, (r.lines.length - 1) * PACK_ROW.line)}
+          {#each r.lines as l, n (n)}
+            {#if l.letter}<text class="cell letter" x={WIDE.x + 9.5} y={y + n * PACK_ROW.line}>{l.letter}</text>{/if}
+            {#if l.across}<text class="cell" x={WIDE.x + 18} y={y + n * PACK_ROW.line}>{l.across}</text>{/if}
+            {#if l.down}<text class="cell" x={WIDE.x + 42} y={y + n * PACK_ROW.line}>{l.down}</text>{/if}
+            <text class="cell" x={WIDE.x + 66} y={y + n * PACK_ROW.line}>{l.what}</text>
+          {/each}
+        {/each}
+      {/if}
+      {#if pg.rows.length}
+        {@render tableHead(pg.say ?? "", top, [[0, "Done"], [9.5, "No."], [18, "What"], [66, "Length"], [84, pg.area.cut ? "Screws" : "Fixings"], [98, "Butts up to"]])}
+        {#each pg.rows as r, i (r.no)}
+          {@const y = top + PACK_ROW.head + i * R}
+          {@render rowAt(y, r.no)}
+          <text class="cell" x={WIDE.x + 18} {y}>{r.what}</text>
+          <text class="cell" x={WIDE.x + 66} {y}>{r.size}</text>
+          <text class="figure" x={WIDE.x + 89} {y} text-anchor="middle">{r.screws}</text>
+          <text class="cell" x={WIDE.x + 98} {y}>{r.butts ?? ""}</text>
+        {/each}
+        {#each wrapWords(pg.foot ?? "", WIDE.w, 2.2) as w, n (n)}<text class="note" x={WIDE.x} y={top + PACK_ROW.head + pg.rows.length * R + n * 3}>{w}</text>{/each}
+      {/if}
+
+      {#if pg.where}{@render whereBox(pg.where, WIDE.side, top + 12)}{/if}
+      {@render legendAt(key, WIDE.side, top + 12 + PACK_WHERE.h + PACK_WHERE.head + 8)}
+
+      <!-- The piece. -->
+      <path class="area" d={platePath(wf.x, wf.y, pg.area.w * wf.k, pg.area.h * wf.k, pg.area.cut, undefined, wf.k)} />
+      {#if pg.front}{@render frontAt(pg.front, wf.x, wf.y, pg.area.w * wf.k, pg.area.h * wf.k)}{/if}
+      {#if pg.drawn}
+        {@const mine = new Set((pg.lines ?? []).map((l) => l.id))}
+        {@const nos = runNumbers(pg.drawn.lines, wf.k)}
+        {#each [...pg.drawn.lines, ...pg.drawn.outlines] as q (q.id)}
+          {@const b = boxAt(q.box, wf)}
+          <rect class="faint" x={b.x} y={b.y} width={b.w} height={b.h} />
+        {/each}
+        {#each pg.drawn.outlines as o (o.id)}
+          {@const b = boxAt(o.box, wf)}
+          {@const c = Math.min(4, b.w * 0.3, b.h * 0.3)}
+          <g class="cline" class:light={!(pg.outlines ?? []).includes(o)}>
+            {#each [[b.x, b.y, 1, 1], [b.x + b.w, b.y, -1, 1], [b.x, b.y + b.h, 1, -1], [b.x + b.w, b.y + b.h, -1, -1]] as const as [x, y, sx, sy], i (i)}<polyline points="{x + sx * c},{y} {x},{y} {x},{y + sy * c}" />{/each}
+          </g>
+          {#each o.fixings ?? [] as q, i (i)}<circle class="faint" cx={wf.x + q[0] * wf.k} cy={wf.y + q[1] * wf.k} r="0.8" />{/each}
+          <!-- Its name, but where a mark's at its middle, which the list names. -->
+          {#if (b.w > 8 || b.h > 8) && !(pg.marks ?? []).some((m) => Math.hypot(m.x - o.box.x - o.box.w / 2, m.y - o.box.y - o.box.h / 2) * wf.k < 5)}
+            {@const up = b.h > b.w * 1.4}
+            {@const name = clip(o.what.split(" · ")[0]!, Math.max(b.w, b.h) - 1, 2)}
+            <text class="partname" x={b.x + b.w / 2} y={b.y + b.h / 2 + 0.74} font-size="2" text-anchor="middle" transform={up ? `rotate(-90 ${b.x + b.w / 2} ${b.y + b.h / 2})` : undefined}>{name}</text>
+          {/if}
+        {/each}
+        {#each pg.drawn.lines as l (l.id)}
+          {@const b = boxAt(l.box, wf)}
+          {@const light = !mine.has(l.id)}
+          <g class="cline" class:light>
+            {#if l.up}
+              {@const x = b.x + b.w / 2}
+              <line x1={x} y1={b.y - 2} x2={x} y2={b.y + b.h + 2} />
+              {#each [b.y, b.y + b.h] as y, i (i)}<line class="tickend" x1={x - 1.7} y1={y} x2={x + 1.7} y2={y} />{/each}
+            {:else}
+              {@const y = b.y + b.h / 2}
+              <line x1={b.x - 2} y1={y} x2={b.x + b.w + 2} y2={y} />
+              {#each [b.x, b.x + b.w] as x, i (i)}<line class="tickend" x1={x} y1={y - 1.7} x2={x} y2={y + 1.7} />{/each}
+            {/if}
+          </g>
+        {/each}
+        {#each pg.marks ?? [] as m, i (i)}
+          <g class="mark" transform="translate({wf.x + m.x * wf.k} {wf.y + m.y * wf.k})">
+            {#if m.kind === "rect"}<rect class="dash" x="0" y="0" width={m.w! * wf.k} height={m.h! * wf.k} />
+            {:else if m.kind === "unset"}<line x1="-2" y1="-2" x2="2" y2="2" /><line x1="-2" y1="2" x2="2" y2="-2" />
+            {:else}{@const r = m.kind === "shaft" ? 1.6 : Math.max(0.5, ((m.d ?? 2) / 2) * wf.k)}<circle {r} /><line x1={-r - 0.8} y1="0" x2={r + 0.8} y2="0" /><line x1="0" y1={-r - 0.8} x2="0" y2={r + 0.8} />{/if}
+          </g>
+        {/each}
+        {#each pg.drawn.lines as l (l.id)}
+          {@const q = nos.get(l.no)!}
+          {@render numberAt(q, wf, l.no, !mine.has(l.id))}
+        {/each}
+        {#if pg.marks?.length}
+          {#each placeLetters(pg.marks, wf.k, { x: 0, y: 0, w: pg.area.w, h: pg.area.h }, []) as l (l.letter)}
+            {#if l.to}<line class="lead" x1={wf.x + l.at[0]} y1={wf.y + l.at[1]} x2={wf.x + l.to[0]} y2={wf.y + l.to[1]} />{/if}
+            <text class="letter onplate" x={wf.x + l.at[0]} y={wf.y + l.at[1] + LETTER_T * 0.37} text-anchor="middle" font-size={LETTER_T}>{l.letter}</text>
+          {/each}
+        {/if}
+        {@const right = pg.datum === "right"}
+        {@const dx = right ? wf.x + pg.area.w * wf.k : wf.x}
+        {@const d = right ? 1 : -1}
+        <polygon class="datum" points="{dx},{wf.y} {dx + d * 3},{wf.y - 3} {dx + d * 3},{wf.y}" />
+        <text class="cell" x={right ? dx - 1 : dx + d * 3.6} y={right ? wf.y - 3.6 : wf.y - 1} text-anchor="end">DATUM</text>
+        {#if pg.area.cut}<text class="note" x={WIDE.r} y={wf.y + pg.area.h * wf.k + 3.4} text-anchor="end">Measured from its top and left edges, not from its cut corner</text>{/if}
+      {:else}
+        {@const runs = pg.items.filter((it) => it.heavy)}
+        {@const nos = runNumbers(runs.map((it) => ({ no: it.no!, up: it.h > it.w, box: it })), wf.k)}
+        {#each pg.items.filter((it) => !it.heavy) as it (it.id)}
+          {@const b = boxAt(it, wf)}
+          <rect class={it.next === undefined ? "faint" : "run next"} x={b.x} y={b.y} width={b.w} height={b.h} />
+          {#if it.next && (b.w > 8 || b.h > 8)}
+            {@const up = b.h > b.w * 1.4}
+            <text class="partname light" x={b.x + b.w / 2} y={b.y + b.h / 2 + 0.74} font-size="2" text-anchor="middle" transform={up ? `rotate(-90 ${b.x + b.w / 2} ${b.y + b.h / 2})` : undefined}>{clip(it.next, Math.max(b.w, b.h) - 1, 2)}</text>
+          {/if}
+        {/each}
+        {#each runs as it (it.id)}
+          {@const b = boxAt(it, wf)}
+          <rect class="run {it.kind}" x={b.x} y={b.y} width={b.w} height={b.h} />
+        {/each}
+        {#each runs as it (it.id)}
+          {@const q = nos.get(it.no!)!}
+          {@render numberAt(q, wf, it.no!, false)}
+        {/each}
+      {/if}
     {:else if pg.marks && pg.area}
       <!-- Mark out, drill or cut out (v0.9 E10, E171): the piece at the right, each mark with its letter; the list of them
            at its left, each across and down from the datum; round the edge, the figures from the datum alone. -->
@@ -353,15 +635,15 @@
       {@const Y = (y: number) => mf.y + (y - v.y) * mf.k}
       {@const drill = pg.title !== "Mark out"}
       {@const key = pageKey(pg)}
-      {@const list = listColumns(pg.list ?? [], keyLen(key))}
+      {@const list = listColumns(pg.list ?? [], keyLen(key), footOf(pg))}
       {@const col2 = PACK_LIST.x + PACK_LIST.w + PACK_LIST.gap}
       <text class="cell b" x={PACK_LIST.x} y={PLATES_TOP}>{listHead(pg)}</text>
       {@render listAt(list.cols[0], PACK_LIST.x, PLATES_TOP)}
       {#if pg.where}{@render whereBox(pg.where, col2, PLATES_TOP)}{/if}
       {#if list.cols[1].length}{@render listAt(list.cols[1], col2, listRoom(keyLen(key)).secondTop)}{/if}
-      {@render keyAt(key, list.keyIn ? col2 : PACK_LIST.x)}
+      {@render keyAt(key, list.keyIn ? col2 : PACK_LIST.x, footOf(pg))}
       {#each rules(pg, mf) as l, i (i)}<line class="guide" x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} />{/each}
-      <rect class="area" class:part={!!pg.view} x={mf.x} y={mf.y} width={v.w * mf.k} height={v.h * mf.k} />
+      <path class="area" class:part={!!pg.view} d={platePath(mf.x, mf.y, v.w * mf.k, v.h * mf.k, pg.area.cut, cornersIn(pg.area.w, pg.area.h, v), mf.k)} />
       {#if pg.front}{@render frontAt(pg.front, mf.x, mf.y, v.w * mf.k, v.h * mf.k)}{/if}
       <!-- The datum: the piece's top left (inside the door, its top right as seen from inside), where this part has it. -->
       {#if v.y < 0.5 && (right ? v.x + v.w > pg.area.w - 0.5 : v.x < 0.5)}
@@ -384,12 +666,9 @@
         {@const cy = Y(m.y)}
         <!-- A mark made on an earlier pass (v0.9 E20): greyed, its figures on its own pass. -->
         <g class="mark" class:light={!heavy} class:done={m.done}>
-          {#if m.kind === "hole" || m.kind === "pilot"}
+          {#if m.kind === "hole"}
             <circle cx={cx} cy={cy} r={Math.max(0.5, (m.d ?? 2) / 2 * mf.k)} />
             <line x1={cx - 1.2} y1={cy} x2={cx + 1.2} y2={cy} /><line x1={cx} y1={cy - 1.2} x2={cx} y2={cy + 1.2} />
-          {:else if m.kind === "stud"}
-            <rect class="dash" x={cx - 1} y={cy - 1} width="2" height="2" />
-            <line x1={cx - 1.4} y1={cy} x2={cx + 1.4} y2={cy} /><line x1={cx} y1={cy - 1.4} x2={cx} y2={cy + 1.4} />
           {:else if m.kind === "corner"}
             {@const s = m.corner === "tl" ? 1 : -1}
             <polyline points="{cx + s * 3},{cy} {cx},{cy} {cx},{cy + s * 3}" />
@@ -412,6 +691,116 @@
         {#if l.to}<line class="lead" x1={mf.x + l.at[0]} y1={mf.y + l.at[1]} x2={mf.x + l.to[0]} y2={mf.y + l.to[1]} />{/if}
         <text class="letter onplate" x={mf.x + l.at[0]} y={mf.y + l.at[1] + LETTER_T * 0.37} text-anchor="middle" font-size={LETTER_T}>{l.letter}</text>
       {/each}
+    {:else if pg.together}
+      <!-- *Put together* (v0.9 E254): what goes into the enclosure and what's bonded to what, a line to tick for each. A
+           bond that isn't needed is ticked *N/A*, as one left blank can't be told from one missed. -->
+      {@const G = TOGETHER}
+      <text class="cell b say" x={G.x} y={PLATES_TOP}>{pg.say}</text>
+      {#each [[G.x, "Done"], [G.na, "N/A"], [G.what, "What"], [G.to, "Bonded to"]] as const as [x, c] (c)}<text class="cell b" {x} y={PLATES_TOP + 7}>{c}</text>{/each}
+      <line class="rule" x1={G.x} y1={PLATES_TOP + 8.8} x2={G.r} y2={PLATES_TOP + 8.8} />
+      {#each pg.together.lines as l, i (i)}
+        {#if l.t === "sub"}<text class="cell b" x={G.x} y={l.y}>{l.text}</text>
+        {:else if l.t === "foot"}<text class="note" x={G.x} y={l.y}>{l.text}</text>
+        {:else}
+          <rect class="tick" x={G.x + 1} y={l.y - 2.4} width="3" height="3" />
+          {#if l.na}<rect class="tick" x={G.na + 1} y={l.y - 2.4} width="3" height="3" />{/if}
+          <text class="cell" x={G.what} y={l.y}>{l.what}</text>
+          {#if l.to}<text class="cell" x={G.to} y={l.y}>{l.to}</text>{/if}
+          <line class="rule light" x1={G.x} y1={l.y + 2.4} x2={G.r} y2={l.y + 2.4} />
+        {/if}
+      {/each}
+      {#if pg.together.picture}{@render bonds(pg.together.picture)}{/if}
+    {:else if pg.finish}
+      <!-- *Finish and sign off* (v0.9 E256): what was ticked at each step's end, checked over, what was built otherwise, and
+           who built it and checked it. -->
+      {@const F = FINISH}
+      {@const rx = F.right.x}
+      {@const more = pg.title.endsWith("(continued)")}
+      <text class="cell b say" x={F.x} y={PLATES_TOP}>{pg.say}</text>
+      {#each pg.finish as l, i (i)}
+        {#if l.t === "sub"}<text class="cell b" x={F.x} y={l.y}>{l.text}</text>
+        {:else}
+          <rect class="tick" x={F.x + 1} y={l.y - 2.4} width="3" height="3" />
+          {#each l.words as w, n (n)}<text class="cell" x={F.what} y={l.y + n * LINE}>{w}</text>{/each}
+          <line class="rule light" x1={F.x} y1={l.y + (l.words.length - 1) * LINE + 2.3} x2={F.r} y2={l.y + (l.words.length - 1) * LINE + 2.3} />
+        {/if}
+      {/each}
+      {#if !more}
+        <text class="cell b" x={rx} y={PLATES_TOP + 7}>Built otherwise than this pack says</text>
+        <text class="note" x={rx} y={PLATES_TOP + 11.5}>what, and why: or None</text>
+        {#each Array.from({ length: F.lines }) as _, i (i)}<line class="rule light" x1={rx} y1={PLATES_TOP + 22 + i * 8} x2={F.right.r} y2={PLATES_TOP + 22 + i * 8} />{/each}
+        {#each ["Built by", "Checked by"] as who, n (who)}
+          {@const y = PLATES_TOP + 81 + n * 28}
+          <text class="cell b" x={rx} {y}>{who}</text>
+          {#each ["Name", "Signed", "Date"] as what, i (what)}
+            <line class="rule" x1={rx + F.sign[i]![0]} y1={y + 15} x2={rx + F.sign[i]![0] + F.sign[i]![1]} y2={y + 15} />
+            <text class="note" x={rx + F.sign[i]![0]} y={y + 18.5}>{what}</text>
+          {/each}
+        {/each}
+        <rect class="thispack" x={rx} y={PLATES_TOP + 142} width={F.right.r - rx} height="20" />
+        <text class="cell b" x={rx + 4} y={PLATES_TOP + 148}>This pack</text>
+        <text class="cell" x={rx + 4} y={PLATES_TOP + 153}>{thisPack(exportDetails(project, new Date()))}</text>
+        <text class="note" x={rx + 4} y={PLATES_TOP + 158}>A pack from another revision isn't the record for this panel.</text>
+      {/if}
+    {:else if pg.rail && pg.area}
+      <!-- What goes on one rail (v0.9 E238, E241), the whole of it on a page: each part by its number with how far along it
+           starts, the plate small beside them with the rail picked out, and the rail itself along the foot, everything on
+           it with its label and the same figures. -->
+      {@const L = railRows(pg)}
+      {@const colW = RAIL_LIST.w}
+      <text class="cell b say" x={RAIL_PAGE.x} y={PLATES_TOP}>{pg.say}</text>
+      {#each [...new Set(L.map((q) => q.x))] as x (x)}
+        <text class="cell b" {x} y={PLATES_TOP + 5.4}>Done</text>
+        <text class="cell b" x={x + 14} y={PLATES_TOP + 5.4} text-anchor="middle">No.</text>
+        <text class="cell b" x={x + RAIL_LIST.what} y={PLATES_TOP + 5.4}>What</text>
+        <text class="cell b" x={x + colW} y={PLATES_TOP + 5.4} text-anchor="end">From the {pg.rail.up ? "top" : "left end"}</text>
+        <line class="rule" x1={x} y1={PLATES_TOP + 7} x2={x + colW} y2={PLATES_TOP + 7} />
+      {/each}
+      {#each L as q (q.r.no)}
+        {@const mid = q.y + q.tall / 2}
+        <rect class="tick" x={q.x + 1} y={mid - 1.5} width="3" height="3" />
+        <text class="cell b" x={q.x + 14} y={mid + 0.9} text-anchor="middle">{q.r.no}</text>
+        {#each q.words as w, n (n)}<text class="cell" x={q.x + RAIL_LIST.what} y={mid + 0.9 + (n - (q.words.length - 1) / 2) * 2.7}>{w}</text>{/each}
+        {#if / mm$/.test(q.r.along ?? "")}<text class="figure" x={q.x + colW} y={mid + 1.1} text-anchor="end">{q.r.along}</text>
+        {:else}<text class="cell quiet" x={q.x + colW} y={mid + 0.9} text-anchor="end">{q.r.along}</text>{/if}
+        <line class="rule light" x1={q.x} y1={q.y + q.tall} x2={q.x + colW} y2={q.y + q.tall} />
+      {/each}
+
+      {#if pg.where}{@render whereBox(pg.where, RAIL_PAGE.side, RAIL_PAGE.plate.y + 2)}{/if}
+      {@const key = pageKey(pg)}
+      {@render legendAt(key, RAIL_PAGE.side, RAIL_PAGE.plate.y + 2 + PACK_WHERE.h + PACK_WHERE.head + 8)}
+      <!-- The plate, small: its frame, and this rail in blue. -->
+      {@const P = RAIL_PAGE.plate}
+      {@const k = Math.min(P.w / pg.area.w, P.h / pg.area.h)}
+      {@const pf = { x: P.x + P.w - pg.area.w * k, y: P.y, k }}
+      {#each pg.items.filter((it) => !it.heavy && (it.kind === "trunking" || it.kind === "rail" || it.kind === "assembly")) as it (it.id)}
+        {@const b = boxAt(it, pf)}
+        <rect class={it.id === pg.rail.id ? "thisrail" : "frame"} x={b.x} y={b.y} width={b.w} height={b.h} />
+        {#if it.id === pg.rail.id}<text class="cell b thisword" x={pf.x - 1.5} y={Math.min(b.y + b.h / 2 + 0.9, pf.y + pg.area.h * k)} text-anchor="end">this rail</text>{/if}
+      {/each}
+      <path class="area" d={platePath(pf.x, pf.y, pg.area.w * k, pg.area.h * k, pg.area.cut, undefined, k)} />
+      {#if pg.front}{@render frontAt(pg.front, pf.x, pf.y, pg.area.w * k, pg.area.h * k)}{/if}
+
+      <!-- The rail, along the foot. -->
+      {@const R = railDrawn(pg.rail, { ...RAIL_PAGE.foot, h: RAIL_PAGE.foot.h - Math.max(0, 187 - footOf(pg)) })}
+      <text class="cell b say" x={RAIL_PAGE.x} y={RAIL_PAGE.foot.title}>The rail, as fitted, with its labels{pg.rail.up ? ": turned, its top at the left" : ""}</text>
+      <rect class="frame" x={R.rail.x} y={R.rail.y} width={R.rail.w} height={R.rail.h} />
+      {#each Array.from({ length: Math.max(0, Math.floor((pg.rail.long - 8) / 25)) }) as _, i (i)}<rect class="slot" x={R.rail.x + (8 + i * 25) * R.k} y={R.rail.y + (17.5 - 3) * R.k} width={18 * R.k} height={6 * R.k} />{/each}
+      <line class="lead" x1={R.rail.x} y1={R.rail.y + R.rail.h} x2={R.rail.x} y2={R.low + 2} />
+      {#each R.parts as q (q.part.id)}
+        {@const light = !q.part.here}
+        {#if q.fig}<line class="lead" x1={q.fig.x} y1={q.box.y + q.box.h} x2={q.fig.x} y2={q.fig.y - 2.2} />{/if}
+        <rect class="onrail" class:light x={q.box.x} y={q.box.y} width={q.box.w} height={q.box.h} />
+        {#if !light && !q.part.strip && q.part.tag}
+          {#each q.second ? [q.tag, q.second] : [q.tag] as t, n (n)}
+            <rect class="devlabel" x={t.x - t.w / 2} y={t.y} width={t.w} height={t.h} />
+            <text class="devtag" x={t.x} y={t.y + t.h / 2} font-size={RAIL_PAGE.tag} text-anchor="middle" dominant-baseline="central" transform={t.up ? `rotate(-90 ${t.x} ${t.y + t.h / 2})` : undefined}>{q.part.tag}</text>
+          {/each}
+        {:else if q.part.strip}<text class="cell b" x={q.box.x + q.box.w / 2} y={q.box.y + 3} text-anchor="middle">{q.part.tag}</text>{/if}
+        <text class="no" class:light x={q.no.x} y={q.no.y + (q.no.size * CAP_HEIGHT) / 2} font-size={q.no.size} text-anchor="middle" transform={q.no.up ? `rotate(-90 ${q.no.x} ${q.no.y})` : undefined}>{q.part.no}</text>
+      {/each}
+      {#each R.parts as q (q.part.id)}{#if q.fig}<text class="figure" x={q.fig.x} y={q.fig.y} font-size={RAIL_PAGE.fig} style:font-size="{RAIL_PAGE.fig}px" text-anchor="middle">{q.fig.text}</text>{/if}{/each}
+      <text class="note" x={RAIL_PAGE.x} y={R.low + 4.2 + R.levels * 3.3}>0: the rail's {pg.rail.up ? "top" : "left end"}</text>
     {:else if pg.strip && pg.area}
       <!-- A terminal strip built up piece by piece, numbered as it goes (v0.9 E73): the pick list (its first page), the
            whole backplate small under it in the left column, the fitting list at the right (a marker before each
@@ -426,10 +815,10 @@
         {/each}
       {/if}
       <!-- Where it goes: the whole backplate, the strip heavy, what's fitted already light. -->
-      {@const ov = overFrame(pg.area, PLATES_TOP + pickH - LINE * 0.4)}
+      {@const ov = overFrame(pg.area, PLATES_TOP + pickH - LINE * 0.4, stripY(pg))}
       <text class="b cell" x={STRIP_L.x} y={ov.top}>Where it goes</text>
       <g transform="translate({ov.x} {ov.y}) scale({ov.k})">
-        <rect class="area" x="0" y="0" width={pg.area.w} height={pg.area.h} style:stroke-width={0.3 / ov.k} />
+        <path class="area" d={platePath(0, 0, pg.area.w, pg.area.h, pg.area.cut)} style:stroke-width={0.3 / ov.k} />
         {#each pg.items as it (it.id)}
           {#if !(it.kind === "cutout")}
             <rect class="item" class:heavy={it.heavy} class:rail={it.kind === "rail"} class:trunking={it.kind === "trunking"} x={it.x} y={it.y} width={it.w} height={it.h} style:stroke-width={(it.heavy ? 0.4 : 0.15) / ov.k} />
@@ -437,27 +826,28 @@
         {/each}
       </g>
       {#if pg.where}{@render whereBox(pg.where, STRIP_L.x + STRIP_L.w - PACK_WHERE.w, ov.top)}{/if}
-      <!-- The fitting list: #, marker, do, done. -->
-      {#each ["#", "Marker", "Do", "Done"] as c, j (j)}<text class="cell b" x={STRIP_R.x + STRIP_COLS[j]!} y={PLATES_TOP}>{c}</text>{/each}
+      <!-- The fitting list: its box, #, marker, do. -->
+      {#each ["Done", "#", "Marker", "Do"] as c, j (j)}<text class="cell b" x={STRIP_R.x + STRIP_COLS[j]!} y={PLATES_TOP}>{c}</text>{/each}
       <line class="rule" x1={STRIP_R.x} y1={PLATES_TOP + LINE * 0.45} x2={STRIP_R.x + STRIP_R.w} y2={PLATES_TOP + LINE * 0.45} />
       {#each st.lines as l, i (i)}
-        {@const y = PLATES_TOP + (i + 1.4) * LINE}
-        <text class="cell b" x={STRIP_R.x + STRIP_COLS[0]!} {y}>{l.no}</text>
-        <text class="cell b" x={STRIP_R.x + STRIP_COLS[1]!} {y}>{clip(l.marker, STRIP_COLS[2]! - STRIP_COLS[1]! - 1)}</text>
-        <text class="cell" class:jump={l.jumper} x={STRIP_R.x + STRIP_COLS[2]!} {y}>{clip(l.what, STRIP_COLS[3]! - STRIP_COLS[2]! - 1)}</text>
-        <rect class="tick" x={STRIP_R.x + STRIP_COLS[3]! + 2} y={y - T * 0.8} width={T} height={T} />
+        {@const y = PLATES_TOP + 5 + i * STRIP_ROW}
+        <rect class="tick" x={STRIP_R.x + 1} y={y - 2.4} width="3" height="3" />
+        <text class="cell b" x={STRIP_R.x + STRIP_COLS[1]!} {y}>{l.no}</text>
+        <text class="cell b" x={STRIP_R.x + STRIP_COLS[2]!} {y}>{clip(l.marker, STRIP_COLS[3]! - STRIP_COLS[2]! - 1)}</text>
+        <text class="cell" class:jump={l.jumper} x={STRIP_R.x + STRIP_COLS[3]!} {y}>{clip(l.what, STRIP_COLS[4]! - STRIP_COLS[3]! - 1)}</text>
       {/each}
       <!-- The strip across the foot: fitted on earlier pages grey, this page's solid, still to come outlined. -->
       {@const sp = stripPic(st)}
+      {@const py = stripY(pg)}
       {#each st.pic as q, i (i)}
         {@const x = sp.xs[i]!}
         {@const w = q.w * sp.k}
         <g class="sp {q.at}">
-          <rect class="sp-body {q.kind}" {x} y={STRIP_PIC.y} width={w} height={STRIP_PIC.h} />
+          <rect class="sp-body {q.kind}" {x} y={py} width={w} height={STRIP_PIC.h} />
           {#each q.kinds as k, n (n)}
             <!-- Each level's band (v0.9 E103): its kind's look, its marker at its top. -->
             {@const bh = STRIP_PIC.h / Math.max(1, q.levels)}
-            {@const by = STRIP_PIC.y + bh * n}
+            {@const by = py + bh * n}
             {#if n > 0}<line class="sp-level" x1={x} y1={by} x2={x + w} y2={by} />{/if}
             {#if k === "earthTerminal" && q.at === "now"}<rect class="sp-stripe" x={x + w * 0.08} y={by + 0.3} width={w * 0.18} height={bh - 0.6} />{/if}
             {#if k === "fuseTerminal"}
@@ -472,33 +862,40 @@
             {#if k === "disconnectTerminal"}<rect class="sp-knife" x={x + w * 0.1} y={by + bh * 0.66} width={w * 0.8} height={bh * 0.08} />{/if}
             {#if q.tags[n] && w > T * 0.9}<text class="sp-tag" x={x + w / 2 + T * 0.3} y={by + 1} transform="rotate(90 {x + w / 2 + T * 0.3} {by + 1})" font-size={Math.min(T, w * 0.8)}>{q.tags[n]}</text>{/if}
           {/each}
-          {#if q.named && w > T * 0.9}<text class="sp-tag" class:onclamp={q.kind === "clamp" && q.at === "now"} x={x + w / 2 + T * 0.3} y={STRIP_PIC.y + 1} transform="rotate(90 {x + w / 2 + T * 0.3} {STRIP_PIC.y + 1})" font-size={Math.min(T, w * 0.8)}>{st.name}</text>{/if}
+          {#if q.named && w > T * 0.9}<text class="sp-tag" class:onclamp={q.kind === "clamp" && q.at === "now"} x={x + w / 2 + T * 0.3} y={py + 1} transform="rotate(90 {x + w / 2 + T * 0.3} {py + 1})" font-size={Math.min(T, w * 0.8)}>{st.name}</text>{/if}
         </g>
       {/each}
       {#each st.jumpers as j, i (i)}
-        <rect class="sp-jumper {j.at}" x={sp.xs[j.from]! + (st.pic[j.from]!.w * sp.k) / 2 - 0.6} y={STRIP_PIC.y + STRIP_PIC.h * j.foot - 3} width={sp.xs[j.to]! - sp.xs[j.from]! + ((st.pic[j.to]!.w - st.pic[j.from]!.w) * sp.k) / 2 + 1.2} height="1.6" />
+        <rect class="sp-jumper {j.at}" x={sp.xs[j.from]! + (st.pic[j.from]!.w * sp.k) / 2 - 0.6} y={py + STRIP_PIC.h * j.foot - 3} width={sp.xs[j.to]! - sp.xs[j.from]! + ((st.pic[j.to]!.w - st.pic[j.from]!.w) * sp.k) / 2 + 1.2} height="1.6" />
       {/each}
-      <rect class="sp-rail" x={sp.xs[0]! - 1} y={STRIP_PIC.y + STRIP_PIC.h + 1} width={sp.w + 2} height="2" />
+      <rect class="sp-rail" x={sp.xs[0]! - 1} y={py + STRIP_PIC.h + 1} width={sp.w + 2} height="2" />
     {:else if f && pg.area}
-      <!-- What to take for this step (v0.8 E386): its number, its tag and name, its size or cut length. -->
-      <rect class="box" x={BOX.x} y={BOX.y - LINE} width={BOX.w} height={(boxLines(pg) + 1.6) * LINE} />
+      <!-- What to take for this step (v0.8 E386): its box to tick (v0.9 E236), its number, its tag and name, its size or cut length. -->
       {@const cols = colsOf(pg)}
       {@const nos = placeNumbers(pg.items, f.k, pg.area, pg.runs ? { left: 0, top: 0, right: 6, bottom: 3 } : undefined)}
-      {#each cols as col, j (j)}<text class="cell b" x={BOX.x + 1.5 + col.x} y={BOX.y}>{col.title}</text>{/each}
+      <text class="cell b say" x={BOX.x} y={BOX.y}>Fit these</text>
+      <text class="cell b" x={BOX.x} y={BOX.y + 5.4}>Done</text>
+      {#each cols as col, j (j)}<text class="cell b" x={BOX.x + col.x} y={BOX.y + 5.4}>{col.title}</text>{/each}
+      <line class="rule" x1={BOX.x} y1={BOX.y + 7} x2={BOX.x + BOX.w} y2={BOX.y + 7} />
       {#each pg.rows as r, i (i)}
-        {@const y = BOX.y + (1 + pg.rows.slice(0, i).reduce((a, q) => a + rowTall(pg, q), 0)) * LINE}
+        {@const top = BOX.y + 7 + pg.rows.slice(0, i).reduce((a, q) => a + rowTall(pg, q), 0)}
+        {@const tall = rowTall(pg, r)}
+        {@const said = Math.max(...cellsOf(pg, r).map((c) => c.length)) + (r.note ? 1 : 0)}
+        {@const y = top + (tall - (said - 1) * LINE) / 2 + 0.9}
+        <rect class="tick" x={BOX.x + 1} y={top + tall / 2 - 1.5} width="3" height="3" />
         {#each cellsOf(pg, r) as lines, j (j)}
-          {#each lines as ln, n (n)}<text class="cell" class:b={j === 0} x={BOX.x + 1.5 + cols[j]!.x} y={y + n * LINE}>{ln}</text>{/each}
+          {#each lines as ln, n (n)}<text class="cell" class:b={j === 0} x={BOX.x + cols[j]!.x} y={y + n * LINE}>{ln}</text>{/each}
         {/each}
-        {#if r.note}<text class="note" x={BOX.x + 1.5 + cols[1]!.x} y={y + (rowTall(pg, r) - 1) * LINE}>{r.note}</text>{/if}
+        {#if r.note}<text class="note" x={BOX.x + cols[1]!.x} y={y + (said - 1) * LINE}>{r.note}</text>{/if}
+        <line class="rule light" x1={BOX.x} y1={top + tall} x2={BOX.x + BOX.w} y2={top + tall} />
       {/each}
 
-      {#if pg.where}{@render whereBox(pg.where, BOX.x, PLATES_BOTTOM - PACK_WHERE.h - PACK_WHERE.head + 2)}{/if}
-      {@render keyAt(pageKey(pg), BOX.x + PACK_WHERE.w + 8)}
+      {#if pg.where}{@render whereBox(pg.where, BOX.x, footOf(pg) - PACK_WHERE.h - PACK_WHERE.head + 2)}{/if}
+      {@render keyAt(pageKey(pg), BOX.x + PACK_WHERE.w + 8, footOf(pg))}
 
       <!-- The plate or the door as it stands by now. -->
       <g transform="translate({f.x} {f.y}) scale({f.k})">
-        <rect class="area" x="0" y="0" width={pg.area.w} height={pg.area.h} style:stroke-width={0.35 / f.k} />
+        <path class="area" d={platePath(0, 0, pg.area.w, pg.area.h, pg.area.cut)} style:stroke-width={0.35 / f.k} />
         {#each pg.items as it (it.id)}
           {#if it.kind === "cutout" && it.unset}
             <!-- No cut-out set (v0.9 E6): a cross at its centre and the words, in place of a hole. -->
@@ -620,6 +1017,114 @@
     stroke: #000;
     stroke-width: 0.18;
     stroke-dasharray: 1.6 1;
+  }
+  .quiet {
+    fill: #777;
+  }
+  /* The plate small beside a rail's list, the rail in blue, and the rail along the foot (v0.9 E238, E241). */
+  .frame {
+    fill: #f0f0f0;
+    stroke: #999;
+    stroke-width: 0.15;
+  }
+  .slot {
+    fill: #fff;
+    stroke: #bbb;
+    stroke-width: 0.1;
+  }
+  .thisrail {
+    fill: #cfe0f7;
+    stroke: #1f5fa8;
+    stroke-width: 0.35;
+  }
+  .thisword {
+    fill: #1f5fa8;
+  }
+  .onrail {
+    fill: #fff;
+    stroke: #000;
+    stroke-width: 0.25;
+  }
+  .onrail.light {
+    stroke: #bbb;
+    stroke-width: 0.15;
+  }
+  .devlabel {
+    fill: #fff3c4;
+    stroke: #c9a300;
+    stroke-width: 0.12;
+  }
+  .devtag {
+    fill: #000;
+  }
+  .many {
+    font-size: 3.6px;
+    font-weight: bold;
+  }
+  .thispack {
+    fill: #f5f5f5;
+    stroke: #999;
+    stroke-width: 0.15;
+  }
+  .bond {
+    fill: none;
+    stroke: #f0d000;
+    stroke-width: 0.9;
+  }
+  .bond.dash {
+    stroke: #2a8c3c;
+    stroke-dasharray: 1.2 1.2;
+  }
+  .stud {
+    fill: #000;
+  }
+  .earthin {
+    fill: #f0d000;
+    stroke: #2a8c3c;
+    stroke-width: 0.4;
+  }
+  .say {
+    font-size: 2.7px;
+  }
+  .figure {
+    font-size: 3px;
+    font-weight: bold;
+  }
+  /* A line to draw, and the corners of an outline (v0.9 E242). */
+  .cline {
+    fill: none;
+    stroke: #1f5fa8;
+    stroke-width: 0.35;
+  }
+  .cline.light {
+    stroke: #b9cbe6;
+    stroke-width: 0.2;
+  }
+  .faint {
+    fill: none;
+    stroke: #bbb;
+    stroke-width: 0.15;
+  }
+  .run {
+    fill: #fff;
+    stroke: #000;
+    stroke-width: 0.3;
+  }
+  .run.rail {
+    fill: #ececec;
+  }
+  .run.next {
+    fill: none;
+    stroke: #999;
+    stroke-width: 0.2;
+    stroke-dasharray: 1.4 0.9;
+  }
+  .partname.light,
+  .no.light {
+    fill: #999;
+  }
+  .noc.light {
+    stroke: #bbb;
   }
   .tick {
     fill: none;
@@ -761,6 +1266,9 @@
   .won {
     fill: #1f5fa8;
     font-weight: bold;
+  }
+  .wmetal {
+    fill: #333;
   }
   .wwall {
     stroke: #1f5fa8;

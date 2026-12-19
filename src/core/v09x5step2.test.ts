@@ -1,7 +1,7 @@
 /** v0.9.x5 step 2: the pack's three faults (E163 a square cut-out cut, E164 every plate fitted, E165 as many rivets as holes). */
 import { describe, expect, test } from "bun:test";
 import { buildKs01 } from "../bench/ks01";
-import { buildPack, fixingsCount, marksOf, piecesOf, type PackMark } from "./buildpack";
+import { buildPack, fixingsCount, marksOf, outlinesOf, piecesOf, type PackMark } from "./buildpack";
 import { gaItemDevice } from "./ga";
 import type { GaItem, Project } from "./model";
 import { addGaItem } from "./ops";
@@ -27,7 +27,7 @@ describe("v0.9 E163: a square cut-out has a step that cuts it", () => {
       const marks = marksOf(p, pc);
       const drilled = made(/^Drill /, pc.name);
       const cut = made(/^Cut out$/, pc.name);
-      expect(marks.filter((x) => (x.kind === "hole" || x.kind === "pilot") && !drilled.has(key(x))).map((m) => `${pc.name}: ${key(m)}`)).toEqual([]);
+      expect(marks.filter((x) => x.kind === "hole" && !drilled.has(key(x))).map((m) => `${pc.name}: ${key(m)}`)).toEqual([]);
       expect(marks.filter((x) => x.kind === "rect" && !cut.has(key(x))).map(key)).toEqual([]);
     }
   });
@@ -62,17 +62,16 @@ describe("v0.9 E164: every label plate, and a part screwed inside the door, has 
     expect(row("Inside the door: label plates").fixed).toBe("Adhesive: no holes");
     expect(row("The backplate: label plates").fixed).toBe("2 × push rivet Ø3.2");
   });
-  test("a part on no rail inside the door is marked by its corners and screwed down, its figures from the same datum", () => {
+  test("a part on no rail inside the door is marked by its outline and screwed down, its figures from the same datum", () => {
     const pc = piecesOf(p).find((x) => x.kind === "inside")!;
-    const mine = marksOf(p, pc).filter((m) => m.of === "Document holder");
-    expect(mine.map((m) => [m.kind, m.x, m.y])).toEqual([["corner", 80, 500], ["corner", 170, 560]]);
+    // Its outline in one row since v0.9 E242, the door's width less each figure: from the datum at its right.
+    const mine = outlinesOf(p, pc).filter((o) => o.what === "Document holder");
+    expect(mine.map((o) => [o.size, o.down, o.across])).toEqual([["90 × 60", [500, 560], [730, 820]]]);
     expect(fittedIn(p, part)).toEqual(["Screwed down | Door: inside"]);
     const q = pages.find((x) => x.title === "Screwed down" && x.of === "Door: inside")!;
-    const mark = pages.find((x) => x.title === "Mark out" && x.of === "Door: inside")!;
     expect(q.datum).toBe("right");
     const across = (pg: typeof q) => pg.runs!.filter((r) => r.dir === "h" && (r.at === 80 || r.at === 170)).map((r) => r.text);
     expect(across(q)).toEqual([String(Math.round(pc.w) - 80), String(Math.round(pc.w) - 170)]);
-    expect(across(mark)).toEqual(across(q));
   });
   test("one on a rail inside the door goes on its rail, not screwed down as well", () => {
     const k = sink();
@@ -111,10 +110,10 @@ describe("v0.9 E165: as many rivets as holes", () => {
     const holes = piecesOf(p).flatMap((pc) => marksOf(p, pc)).filter((m) => m.plate);
     const counted = fixingsCount(p).filter((f) => f.piece === "Label plates");
     expect(counted.reduce((a, f) => a + f.count, 0)).toBe(holes.length);
-    expect(counted.find((f) => f.what.startsWith("Push rivet"))!.count).toBe(holes.filter((m) => m.d === 3.2).length);
+    expect(counted.find((f) => f.one.startsWith("push rivet"))!.count).toBe(holes.filter((m) => m.d === 3.2).length);
     // KS-01 as it is: 54 rivets, 54 holes (52 marked before); this copy's plate on the backplate is two more.
     const k = buildKs01(null).project;
-    expect(fixingsCount(k).find((f) => f.what.startsWith("Push rivet"))!.count).toBe(54);
+    expect(fixingsCount(k).find((f) => f.one.startsWith("push rivet"))!.count).toBe(54);
     expect(piecesOf(k).flatMap((pc) => marksOf(k, pc)).filter((m) => m.d === 3.2).length).toBe(54);
     expect(plate.gaItems!.includes(onPlate)).toBe(true);
   });
@@ -122,9 +121,9 @@ describe("v0.9 E165: as many rivets as holes", () => {
     const k = sink();
     const door = k.p.pages.find((x) => x.surface && x.ga?.view === "door-front")!;
     const lamp = door.gaItems!.find((it) => it.legendPlate?.fixing === "2")!;
-    const before = fixingsCount(k.p).find((f) => f.what.startsWith("Push rivet"))!.count;
+    const before = fixingsCount(k.p).find((f) => f.one.startsWith("push rivet"))!.count;
     addGaItem(k.p, door.id, { kind: "label", x: lamp.x - 60, y: lamp.y - 60, w: 160, h: 160, fixing: "adhesive" });
     expect(legendPlateOf(k.p, door, lamp)).toBeNull();
-    expect(fixingsCount(k.p).find((f) => f.what.startsWith("Push rivet"))!.count).toBe(before - 2);
+    expect(fixingsCount(k.p).find((f) => f.one.startsWith("push rivet"))!.count).toBe(before - 2);
   });
 });

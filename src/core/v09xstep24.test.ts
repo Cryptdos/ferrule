@@ -16,7 +16,7 @@ describe("v0.9 E25: push rivets, a label plate's standard fixing", () => {
   });
   test("the pack counts the rivets with the fixings, named", () => {
     const line = fixingsCount(p).find((f) => f.piece === "Label plates")!;
-    expect(line.what).toBe("Push rivet, white nylon, Ø3.1–3.2 hole, 3.0–4.0 mm grip, head Ø6.4");
+    expect(line.one).toBe("push rivet, white nylon, Ø3.1–3.2 hole, 3.0–4.0 mm grip, head Ø6.4");
     expect(line.count).toBeGreaterThan(0);
   });
 });

@@ -22,6 +22,7 @@ import { buttonOf, isSlave, lampIn, slavesOf } from "./xref";
 import { PAN_START, onPan, panName, panOf, panSeats, panSize, seatOf } from "./pan";
 import { isGeneric, seatStanding, standingOn } from "./stands";
 import { resolveFields } from "./fields";
+import { overCut } from "./plateshape";
 import { displayTag } from "./tags";
 import { CAP_HEIGHT, textWidth } from "./textwidth";
 import { STRIP_PART_W, TERMINAL_KINDS, TERMINAL_NAMES, stripExtent, stripPieces, terminalSuits, type StripPiece } from "./strips";
@@ -2576,7 +2577,7 @@ export function wontGo(project: Project, page: Page, r: Pick<GaItem, "x" | "y" |
   const e = 0.01;
   if (page.ga?.view === "backplate") {
     const p = plateRect(page.ga, project.panel);
-    if (r.x < -e || r.y < -e || r.x + r.w > p.w + e || r.y + r.h > p.h + e) return "off the plate";
+    if (r.x < -e || r.y < -e || r.x + r.w > p.w + e || r.y + r.h > p.h + e || overCut(p, r)) return "off the plate";
   } else if (isWallView(page.ga?.view)) {
     const s = gaSize(project, page);
     if (r.x < -e || r.y < -e || r.x + r.w > s.w + e || r.y + r.h > s.h + e) return isSideView(page.ga!.view) ? "off the side" : `off ${sheetName(page)}`;
@@ -3030,13 +3031,12 @@ export function leverFouls(project: Project, page: Page): { it: GaItem; over: Ga
 // Three rules of thumb (v0.9 E9)
 
 /** The panel's figures (v0.9 E9): room from trunking to a rail's parts, mm, and a rail's spare length, %. */
-export const LAYOUT_RULES = { trunkingRoom: 25, spareRail: 20, pilot: 2, fixInset: 20, fixSpacing: 200, markSpacing: 15, doorEdge: 25, doorThickness: 2, clampW: STRIP_PART_W.clamp, plateW: STRIP_PART_W.plate, carrierW: STRIP_PART_W.carrier } as const;
-export function layoutRules(project: Pick<Project, "layoutRules">): { trunkingRoom: number; spareRail: number; pilot: number; fixInset: number; fixSpacing: number; markSpacing: number; doorEdge: number; doorThickness: number; clampW: number; plateW: number; carrierW: number } {
+export const LAYOUT_RULES = { trunkingRoom: 25, spareRail: 20, fixInset: 20, fixSpacing: 200, markSpacing: 15, doorEdge: 25, doorThickness: 2, clampW: STRIP_PART_W.clamp, plateW: STRIP_PART_W.plate, carrierW: STRIP_PART_W.carrier } as const;
+export function layoutRules(project: Pick<Project, "layoutRules">): { trunkingRoom: number; spareRail: number; fixInset: number; fixSpacing: number; markSpacing: number; doorEdge: number; doorThickness: number; clampW: number; plateW: number; carrierW: number; secondLabel: "backplate" | "trunking" | "none" } {
   const r = project.layoutRules ?? {};
   return {
     trunkingRoom: r.trunkingRoom ?? LAYOUT_RULES.trunkingRoom,
     spareRail: r.spareRail ?? LAYOUT_RULES.spareRail,
-    pilot: r.pilot ?? LAYOUT_RULES.pilot,
     fixInset: r.fixInset ?? LAYOUT_RULES.fixInset,
     fixSpacing: r.fixSpacing ?? LAYOUT_RULES.fixSpacing,
     markSpacing: r.markSpacing ?? LAYOUT_RULES.markSpacing,
@@ -3045,6 +3045,7 @@ export function layoutRules(project: Pick<Project, "layoutRules">): { trunkingRo
     clampW: r.clampW ?? LAYOUT_RULES.clampW,
     plateW: r.plateW ?? LAYOUT_RULES.plateW,
     carrierW: r.carrierW ?? LAYOUT_RULES.carrierW,
+    secondLabel: r.secondLabel ?? "backplate",
   };
 }
 

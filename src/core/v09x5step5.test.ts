@@ -54,10 +54,9 @@ describe("v0.9 E171: a letter by each mark and a list, with fewer figures round 
         if (m.kind === "rect") expect(l[1]!.across).toContain(`${m.x + m.w!} (`);
       }
     }
-    // The entry's case: a rail's fixing on the backplate, its size and what it's for.
+    // The backplate's one, beside its lines and outlines (v0.9 E242): the isolator's shaft.
     const plate = marked(pack).find((p) => p.title === "Mark out" && p.of.startsWith("Backplate C2"))!;
-    expect(plate.list![0]!.lines[0]).toEqual({ letter: "A", across: "223 (127)", down: "40 (950)", what: "Ø2 · Rail 3" });
-    expect(plate.list!.some((r) => r.lines[0]!.across === "175 (175) CL")).toBe(true);
+    expect(plate.list![0]!.lines[0]).toEqual({ letter: "A", across: "158 (192)", down: "103 (887)", what: "shaft · Q10-16" });
     // A row at even centres by its letters.
     const door = marked(pack).find((p) => p.title === "Mark out" && p.of.startsWith("Door ("))!;
     expect(door.list!.filter((r) => r.note).map((r) => r.lines[0]!.what)).toContain("G to J: 3 at 80 mm centres");
@@ -73,7 +72,8 @@ describe("v0.9 E171: a letter by each mark and a list, with fewer figures round 
     expect(Math.max(...all.flat().filter((p) => p.marks).map((p) => p.list!.length))).toBeLessThan(80);
   });
   test("round the edge, the figures from the datum alone, none on another or on another's line", () => {
-    for (const pages of all) for (const p of marked(pages)) {
+    // A page of centre lines and outlines has its figures in its rows (v0.9 E242).
+    for (const pages of all) for (const p of marked(pages).filter((x) => !x.drawn)) {
       const f = markFrame(p);
       for (const dir of ["h", "v"] as const) {
         const figs = dir === "h" ? f.across : f.down;
@@ -116,7 +116,7 @@ describe("v0.9 E171: a letter by each mark and a list, with fewer figures round 
 
 describe("v0.9 E172: each page says where on the panel it is", () => {
   test("on every page of one surface, and on none of the lists at the front", () => {
-    for (const pages of all) for (const p of pages) expect(!!p.where).toBe(!p.tables && !p.legend);
+    for (const pages of all) for (const p of pages) expect(!!p.where).toBe(!p.inventory && !p.legend && !p.together && !p.finish);
   });
   test("its compartment, its door, its side or its wall, filled in on the panel from the front", () => {
     const on = (of: string) => pack.find((p) => p.of === of || p.of.startsWith(`${of} (`))!.where!;
@@ -145,7 +145,7 @@ describe("v0.9 E172: each page says where on the panel it is", () => {
 
 describe("v0.9 E173: what the marks and short forms mean", () => {
   test("one list at the pack's front: every mark drawn, every short form this panel's pack uses", () => {
-    expect(pack[0]!.title).toBe("What the marks mean");
+    expect(pack[0]!.title).toBe("Legend");
     expect(pack[0]!.step).toBeUndefined();
     const words = packLegend(ks);
     expect(words.marks).toEqual(Object.keys(PACK_MARKS) as never);
@@ -160,8 +160,10 @@ describe("v0.9 E173: what the marks and short forms mean", () => {
     for (const p of marked(pack)) {
       const key = pageKey(p);
       const kinds = new Set(p.marks!.filter((m) => m.letter).map((m) => m.kind));
-      for (const k of ["hole", "pilot", "stud", "corner", "shaft", "rect", "unset"] as const) expect(key.marks.includes(k)).toBe(kinds.has(k));
-      expect(key.marks).toContain("datum");
+      for (const k of ["hole", "shaft", "rect", "unset"] as const) expect(key.marks.includes(k)).toBe(kinds.has(k));
+      expect([key.marks.includes("line"), key.marks.includes("corner")]).toEqual([!!p.lines?.length, !!p.outlines?.length]);
+      // A backplate's is said from its edges, not its cut corner (v0.9 E260): under it where its lines are (v0.9 E242).
+      if (!p.drawn || !p.area!.cut) expect(key.marks).toContain(p.area!.cut ? "edges" : "datum");
       expect(key.forms.some((f) => f.short === "CL")).toBe(p.list!.some((r) => r.lines.some((l) => / CL$/.test(`${l.across ?? ""}`) || / CL$/.test(`${l.down ?? ""}`))));
     }
     const plates = pack.find((p) => p.title === "The door: label plates")!;

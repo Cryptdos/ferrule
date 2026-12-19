@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { buildKs01 } from "../bench/ks01";
-import { buildPack, dimLevels, PACK_STEP_MAX, stepsOf, type PackDim } from "./buildpack";
+import { buildPack, dimLevels, PACK_RAIL_MAX, PACK_RUNS_MAX, PACK_STEP_MAX, stepsOf, type PackDim } from "./buildpack";
 import { plateRect } from "./ga";
 
 const { project: ks } = buildKs01(null);
@@ -12,16 +12,21 @@ const item = (id: string) => plate.gaItems!.find((i) => i.id === id)!;
 const steps = pack.filter((p) => p.step);
 
 describe("v0.8 E386: the build pack as numbered steps, a few things a step, each placed by dimensions", () => {
-  test("the inventory and the checklist first (v0.9 E10); then steps, one a page, numbered from 1; a fitting step with a box of what to take", () => {
+  test("the inventory first (v0.9 E10); then steps, one a page, numbered from 1; a fitting step with a box of what to take", () => {
     // After what the marks mean (v0.9 E173), which is no step either.
     expect(pack[1]!.title).toBe("Build inventory");
     expect([pack[0]!.step, pack[1]!.step]).toEqual([undefined, undefined]);
-    expect(steps.map((p) => p.step)).toEqual(steps.map((_, i) => i + 1));
+    // A job over more than a page keeps its number.
+    let n = 0;
+    expect(steps.map((p) => p.step)).toEqual(steps.map((p) => (p.title.endsWith(" (continued)") ? n : ++n)));
     // A terminal strip's step lists its pieces, and has no number on the drawing (moved on by v0.9 E24).
-    for (const p of steps.filter((x) => !x.marks && !x.title.includes(": terminal strip "))) {
+    for (const p of steps.filter((x) => !x.marks && !x.together && !x.title.includes(": terminal strip "))) {
       expect(p.rows.length).toBeGreaterThan(0);
-      expect(p.rows.length).toBeLessThanOrEqual(PACK_STEP_MAX);
-      expect(p.items.filter((i) => i.heavy).map((i) => i.no)).toEqual(p.rows.map((r) => r.no));
+      // A surface's rail and trunking all in the one step since v0.9 E242, and what goes on a rail since E241.
+      expect(p.rows.length).toBeLessThanOrEqual(p.rail ? PACK_RAIL_MAX : p.title.startsWith("Rail and trunking") ? PACK_RUNS_MAX : PACK_STEP_MAX);
+      // A terminal strip on a rail is a line there, and built up on its own pages.
+      const strips = new Set(p.rail?.parts.filter((q) => q.strip).map((q) => q.no));
+      expect(p.items.filter((i) => i.heavy).map((i) => i.no)).toEqual(p.rows.map((r) => r.no).filter((n) => !strips.has(n)));
     }
   });
   test("a few alike side by side make one step: along a rail, a run of alike ones in a row, at most a handful (moved on by v0.9 E22)", () => {
@@ -53,7 +58,7 @@ describe("v0.8 E386: the build pack as numbered steps, a few things a step, each
   });
   test("a part on a rail from the one before it, the first from its rail's end; one butted up says so, with no dimension", () => {
     const on = steps.filter((p) => p.title.startsWith("On rail"));
-    const butted = on.flatMap((p) => p.rows).filter((r) => r.note === "against the one before");
+    const butted = on.flatMap((p) => p.rows).filter((r) => r.along === "touching the last");
     expect(butted.length).toBeGreaterThan(0);
     for (const p of on) for (const d of p.dims) expect(Number(d.text)).toBeGreaterThan(0);
   });
@@ -67,12 +72,12 @@ describe("v0.8 E386: the build pack as numbered steps, a few things a step, each
   test("a label's fields filled in (a plant tag on CP-02's door had shown as {plant:…})", () => {
     for (const p of pack) for (const r of p.rows) expect(r.what).not.toContain("{");
   });
-  test("its page: the box at the top left, the drawing under it, dimension lines with figures", () => {
+  test("its page: what to take at the top left, the drawing under it, dimension lines with figures", () => {
     const s = readFileSync(new URL("../web/components/PackPrint.svelte", import.meta.url), "utf8");
-    expect(s).toContain('<rect class="box"');
+    expect(s).toContain("{#each pg.rows as r, i (i)}");
     expect(s).toContain("dimLevels(pg.dims, k)");
     expect(s).toContain('<line class="dim"');
     expect(s).toContain("{d.text}</text>");
-    expect(s).toContain("`Step ${pg.step} · ${pg.title}`");
+    expect(s).toContain("`Step ${pg.step} · ${headOf(pg)}`");
   });
 });

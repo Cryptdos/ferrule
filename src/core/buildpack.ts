@@ -40,13 +40,19 @@ import {
 } from "./ga";
 import { SURFACE_TITLES } from "./panel";
 import { legendPlateOf } from "./platemake";
+import { labelsEach } from "./devicelabels";
+import { inventory, inventoryPages, type InvLine } from "./inventory";
+import { bondPicture, finishPages, togetherList, togetherPages, type BondPicture, type FinishLine, type TogetherLine } from "./packend";
+import { tickWhenDone } from "./tickdone";
 import { PUSH_RIVET, plateHoles, takesRivet } from "./plates";
 import type { Element, GaItem, Page, Project } from "./model";
 import { bomWhat, holdsTag, levelKinds, levelName, stripBom, stripRows, terminalSuits } from "./strips";
 import { connectionText, notPicked } from "./devices";
 import { jumperName, jumperTags, stripJumpers } from "./jumpers";
 import { displayTag } from "./tags";
-import { listColumns, markLetter, pageKey, whereOf, frontEdge, wrapWords, PACK_LIST, type ListRow, type PackWhere } from "./packpages";
+import { plateCut, type Cut } from "./plateshape";
+import { buttsWords, type Run } from "./fitorder";
+import { footOf, listColumns, markLetter, pageKey, whereOf, frontEdge, wrapWords, PACK_LIST, type ListRow, type PackWhere } from "./packpages";
 
 /** A thing drawn on a fitting page: light where it's fitted already, heavy and numbered where it's fitted now. */
 export interface PackItem {
@@ -64,18 +70,26 @@ export interface PackItem {
   unset?: true;
   /** Which edge its top is at, where it isn't the upper one (v0.9 E153): the left on an upright rail, the busbar's side on a pan assembly's way. */
   top?: "left" | "right";
-  /** Where its fixings go (v0.9 E168): a rail's, trunking's or a pan assembly's, as they were marked out. */
+  /** A pan assembly's fixings (v0.9 E153), drawn to show it's screwed down: they're not measured, as its own holes are (v0.9 E242). */
   fixings?: [number, number][];
+  /** Fitted in a step still to come (v0.9 E242, E251): dashed, with its name, so its room is seen to be left. */
+  next?: string;
   /** A plate's fixing holes, each with its size (v0.9 E169); `stuck`, a plate with none, drawn dashed. */
   holes?: [number, number, number][];
   stuck?: true;
 }
 
-/** A line of a step's box: its number, its tag and name, its size or cut length, and a word where it butts up. */
+/** A line of a step: its number, its tag and name, its size or cut length, and a word where it butts up. */
 export interface PackRow {
   no: number;
   what: string;
   size: string;
+  /** How many fixings it takes, not where they go (v0.9 E242): a rail's, or trunking's. */
+  screws?: number;
+  /** What it butts up to, of the pieces on already (v0.9 E242): *1, at its top*; *3 and 4*. */
+  butts?: string;
+  /** How far along its rail it starts (v0.9 E238): *216 mm*, from the rail's left end (an upright one's top), or *touching the last*. */
+  along?: string;
   /** What holds it, under *Fixed by* (v0.9 E169): *2 × push rivet Ø3.2*, *Adhesive: no holes*, *3 × self-drilling screw*. */
   fixed?: string;
   note?: string;
@@ -90,13 +104,13 @@ export interface PackDim {
 }
 
 /**
- * A mark on a piece of steel (v0.9 E10), in its mm from its datum: a hole to drill (`hole`, its size; a rail's or
- * trunking's `pilot` on a backplate), a `stud` position on any other piece (v0.9 E167: not drilled), a `corner` mark of something screwed down or
- * stuck down, a `shaft` centre carried across from a door handle, a rectangular `rect` cut-out by its corners (its face
- * light round it), or a cut-out `unset`.
+ * A mark on a piece of steel (v0.9 E10), in its mm from its datum: a hole to drill (`hole`, its size), a `corner` of
+ * something screwed down, a `shaft` centre carried across from a door handle, a rectangular `rect` cut-out by its corners
+ * (its face light round it), or a cut-out `unset`. Rail and trunking have a line (`PackLine`) and what's screwed down its
+ * outline (`PackOutline`), not holes (v0.9 E242).
  */
 export interface PackMark {
-  kind: "hole" | "pilot" | "stud" | "corner" | "shaft" | "rect" | "unset";
+  kind: "hole" | "corner" | "shaft" | "rect" | "unset";
   x: number;
   y: number;
   /** A hole's size. */
@@ -119,6 +133,39 @@ export interface PackMark {
   letter?: string;
 }
 
+
+/**
+ * A centre line to draw for a piece of rail or trunking (v0.9 E242), past both its ends, with a tick where it starts and
+ * stops: the piece is laid on it. Its figures are from the datum, with one check from the opposite edge.
+ */
+export interface PackLine {
+  no: number;
+  id: string;
+  kind: "rail" | "trunking";
+  what: string;
+  up: boolean;
+  /** Its centre line: how far down (across, for one that runs up), and that from the opposite edge. */
+  at: number;
+  check: number;
+  /** Where it starts and stops, the other way. */
+  from: number;
+  to: number;
+  /** The piece, in the steel's mm from its top left. */
+  box: { x: number; y: number; w: number; h: number };
+}
+/** The outline to mark of what's screwed down (v0.9 E242): held to its corners and marked through its own holes. */
+export interface PackOutline {
+  id: string;
+  what: string;
+  size: string;
+  down: [number, number];
+  downCheck: number;
+  across: [number, number];
+  acrossCheck: number;
+  box: { x: number; y: number; w: number; h: number };
+  /** A pan assembly's fixings, drawn and not measured. */
+  fixings?: [number, number][];
+}
 
 /**
  * A piece's marks in passes (v0.9 E20): a mark goes on the first pass where each of its figures, across and down, is
@@ -164,35 +211,58 @@ export interface PackCentres {
   x2: number;
 }
 
-/**
- * A table of the inventory or the checklist (v0.9 E106): its heading, one under another down the page, its columns the
- * page's full width. `group`: its rows go by their first column (a piece, a section), named once at the top of its
- * group with a rule under it.
- */
-export interface PackTable {
-  title: string;
-  head: string[];
-  rows: string[][];
-  group?: boolean;
+/** A part on its rail, as a rail's page draws it (v0.9 E238): where it starts along the rail and how far it stands above the rail's middle, mm. */
+export interface PackRailPart {
+  id: string;
+  no: number;
+  at: number;
+  w: number;
+  up: number;
+  h: number;
+  /** Its tag, as its label reads; a terminal strip's name. */
+  tag: string;
+  strip?: true;
+  /** Its figure from the rail's end, where it doesn't touch the one before. */
+  from?: number;
+  /** On this page's list: another page's is light. */
+  here: boolean;
+}
+/** A whole rail on a page (v0.9 E241): its length, and everything on it, in order from its left end (an upright one's top). */
+export interface PackRail {
+  id: string;
+  long: number;
+  up: boolean;
+  parts: PackRailPart[];
+  /** A second label above each (v0.9 E253), on the backplate or the trunking; none, *Second label* says so. */
+  second: boolean;
 }
 
 export interface PackPage {
-  /** The operation, the heading over its pages: *Build inventory*, *Checklist*, *Mark out*, *Drill Ø22.3*, … */
+  /** The operation: *Build inventory*, *Checklist*, *Mark out*, *Drill Ø22.3*, … */
   title: string;
+  /** The heading over its page where that says more: the operation and the piece, *Rail and trunking on the backplate*. */
+  head?: string;
   /** The step's number, from 1 after the inventory and the checklist (which have none). */
   step?: number;
   /** The piece or surface it's of: *Backplate: C1 R1*, *Door: Leaf 1*; empty on the first pages. */
   of: string;
   /** What's drawn, in the piece's mm from its datum. */
-  area: { w: number; h: number } | null;
+  area: { w: number; h: number; /** What's cut off a backplate's corners (v0.9 E260). */ cut?: Cut } | null;
   items: PackItem[];
   /** The step's box: what to take for it. */
   rows: PackRow[];
   dims: PackDim[];
-  /** *Build inventory* and *Checklist*: their tables, in one plain format (v0.9 E106). */
-  tables?: PackTable[];
+  /** *Build inventory* (v0.9 E235): its lines, each at its place. */
+  inventory?: InvLine[];
   /** *Mark out* and *Drill*: the marks on the piece, and the running figures from its datum. */
   marks?: PackMark[];
+  /** *Mark out* (v0.9 E242): the centre lines and the outlines this page lists, and all the piece has, drawn. */
+  lines?: PackLine[];
+  outlines?: PackOutline[];
+  drawn?: { lines: PackLine[]; outlines: PackOutline[] };
+  /** What to do, over the rows; and a word under them. */
+  say?: string;
+  foot?: string;
   runs?: PackRun[];
   /** Rows of marks at set centres (v0.9 E110): joined by a dashed line, the rule's words at its end. */
   centres?: PackCentres[];
@@ -202,12 +272,20 @@ export interface PackPage {
   view?: { x: number; y: number; w: number; h: number };
   /** A terminal strip built up piece by piece and numbered as it goes (v0.9 E73). */
   strip?: StripStep;
+  /** What goes on one rail (v0.9 E238, E241): the rail drawn along the page's foot, the plate small beside the list. */
+  rail?: PackRail;
+  /** *Put together* (v0.9 E254): its lines, and the picture of what bonds to what on its first page. */
+  together?: { lines: TogetherLine[]; picture?: BondPicture };
+  /** *Finish and sign off* (v0.9 E256), the last page: the project's finishing checks, to verify. Not a step. */
+  finish?: FinishLine[];
+  /** *Tick when done* (v0.9 E252), at the foot of a step's last page. */
+  done?: string[];
   /** The marks listed beside the piece (v0.9 E171): each by its letter, across, down and what it's for. */
   list?: ListRow[];
   /** Where on the panel the page is (v0.9 E172), and which edge of a side, the top, the bottom or a wall is at its front. */
   where?: PackWhere;
   front?: "left" | "right" | "top" | "bottom";
-  /** *What the marks mean* (v0.9 E173): the pack's first page of words. */
+  /** The *Legend* (v0.9 E173, E234): the pack's first page of words. */
   legend?: true;
 }
 
@@ -243,7 +321,7 @@ export interface StripStep {
 
 /** A strip's fitting lines on a page (v0.9 E73), from the real page: A4 across, content 30 to 200 mm, the strip's
  *  picture at its foot, at 2.4 mm text on 3.24 mm lines. */
-export const STRIP_PACK_LINES = 34;
+export const STRIP_PACK_LINES = 26;
 
 /**
  * A terminal strip built up piece by piece, numbered as it goes (v0.9 E73): a line a piece, left to right along its
@@ -374,15 +452,8 @@ export function stripBuildRows(project: Project, it: GaItem): PackRow[] {
 export const PACK_NEAR = 200;
 /** The most things a step adds (v0.8 E386, v0.9 E22): a few alike side by side, never a whole rail. */
 export const PACK_STEP_MAX = 4;
-/** The first pages' lines a column (the cut list, the parts to fit, the checklist). */
-export const PACK_BOX_LINES = 38;
-/** The lines a checklist table's heading, its head row and the gap before the next take (v0.9 E19). */
-export const PACK_TABLE_HEAD = 4;
-/** A table's columns, mm from its left, full width (v0.9 E19, E106). *Parts to fit* has its maker in the inventory, its tags in the checklist. */
-export const checklistCols = (title: string, full: number, cells = 3): number[] =>
-  title === "Cut to length" ? [0, 110, 150, 180, full] : title === "Fixings" ? [0, 110, 250, full] : title === "Holes" ? [0, 110, 170, full] : cells === 4 ? [0, 120, 200, 225, full] : [0, 120, 150, full];
 /**
- * A checklist cell's lines (v0.9 E19: nothing cut short with *…*): its words onto more lines at its column's width, a
+ * A cell's lines (v0.9 E19: nothing cut short with *…*): its words onto more lines at its column's width, a
  * list of tags broken after a comma, at the cell's 2.4 mm.
  */
 export function cellLines(text: string, widthMm: number, t = 2.4): string[] {
@@ -399,13 +470,6 @@ export function cellLines(text: string, widthMm: number, t = 2.4): string[] {
   if (line || !out.length) out.push(line);
   return out;
 }
-/** A checklist row's height in lines (v0.9 E19): its tallest cell's. */
-export const rowLines = (title: string, row: string[], full: number): number => {
-  const cols = checklistCols(title, full, row.length);
-  return Math.max(1, ...row.map((c, j) => cellLines(c, cols[j + 1]! - cols[j]!).length));
-};
-/** The checklist's full width, mm: the page's less its margins. */
-export const CHECKLIST_W = 277;
 
 /**
  * Things in fitting order cut into steps (v0.8 E386; v0.9 E22, E112): like operations (`key`) that don't depend on each
@@ -624,13 +688,14 @@ function screwedOn(project: Project, page: Page, it: GaItem): boolean {
   return screwedHere(project, page, it);
 }
 
-/** Where a rail's, trunking's or a pan assembly's fixings go (v0.9 E10, E153), on its surface; none for anything else. */
-function fixingsOn(project: Project, it: GaItem): [number, number][] {
-  if (it.kind === "assembly") return panParts(panOf(project, it), it.w, it.h).fixings.map(([x, y]) => [it.x + x, it.y + y]);
-  if (it.kind !== "rail" && it.kind !== "trunking") return [];
+/** Where a pan assembly's fixings are drawn (v0.9 E153), on its surface, to show it's screwed down: nothing's measured to them (v0.9 E242). */
+function panFixings(project: Project, it: GaItem): [number, number][] {
+  return it.kind === "assembly" ? panParts(panOf(project, it), it.w, it.h).fixings.map(([x, y]) => [it.x + x, it.y + y]) : [];
+}
+/** How many fixings a rail or a run of trunking takes (v0.9 E10), by *Fixing spacing* and *End inset*: not where they go (v0.9 E242). */
+function screwsOf(project: Project, it: GaItem): number {
   const rules = layoutRules(project);
-  const up = runsUp(it);
-  return fixingsAlong(up ? it.h : it.w, rules.fixInset, rules.fixSpacing).map((a) => (up ? [it.x + it.w / 2, it.y + a] : [it.x + a, it.y + it.h / 2]));
+  return isRun(it) ? fixingsAlong(runsUp(it) ? it.h : it.w, rules.fixInset, rules.fixSpacing).length : 0;
 }
 
 /**
@@ -646,43 +711,62 @@ export const fixedWith = (page: Page): { one: string; many: string } =>
       ? { one: "bolt or welded stud", many: "bolts or welded studs" }
       : { one: "welded stud", many: "welded studs" };
 
-/** A piece's marks (v0.9 E10): every hole, pilot, stud, corner and cut-out on it, in its mm. */
+const cutNumbers = (project: Project): Map<string, number> => new Map(cutPieces(project).map((p) => [p.id, p.no]));
+const runOf = (it: GaItem): Run => ({ id: it.id, x: it.x, y: it.y, w: it.w, h: it.h, up: runsUp(it) });
+const isRun = (it: GaItem): boolean => it.kind === "rail" || it.kind === "trunking";
+/** A piece of rail or trunking as the pack calls it: *Trunking 40 mm wide, upright*, *DIN rail*. */
+const runWhat = (it: GaItem): string => `${it.kind === "rail" ? "DIN rail" : `Trunking ${r1(runsUp(it) ? it.w : it.h)} mm wide`}${runsUp(it) ? ", upright" : ""}`;
+
+/** The centre lines to draw on a piece (v0.9 E242), in the order its rail and trunking go on. */
+export function linesOf(project: Project, piece: Piece): PackLine[] {
+  const no = cutNumbers(project);
+  const [W, H] = [whole(piece.w), whole(piece.h)];
+  const right = piece.kind === "inside";
+  return (piece.page.gaItems ?? [])
+    .filter((it) => isRun(it) && piece.holds(it))
+    .map((it): PackLine => {
+      const [x, y] = piece.at(it.x, it.y);
+      const up = runsUp(it);
+      const box = { x, y, w: it.w, h: it.h };
+      const over = (v: number) => (right ? W - whole(v) : whole(v));
+      const at = up ? over(x + it.w / 2) : whole(y + it.h / 2);
+      const [from, to] = (up ? [whole(y), whole(y + it.h)] : [over(x), over(x + it.w)]).sort((p, q) => p - q) as [number, number];
+      return { no: no.get(it.id) ?? 0, id: it.id, kind: it.kind as "rail" | "trunking", what: runWhat(it), up, at, check: (up ? W : H) - at, from, to, box };
+    })
+    .sort((p, q) => p.no - q.no);
+}
+/** The outlines to mark on a piece (v0.9 E242): what's screwed down to it, a pan assembly among them, top to bottom. */
+export function outlinesOf(project: Project, piece: Piece): PackOutline[] {
+  const [W, H] = [whole(piece.w), whole(piece.h)];
+  const right = piece.kind === "inside";
+  if (piece.kind === "door") return [];
+  return (piece.page.gaItems ?? [])
+    .filter((it) => piece.holds(it) && screwedOn(project, piece.page, it))
+    .sort((a, b) => a.y - b.y || a.x - b.x)
+    .map((it): PackOutline => {
+      const [x, y] = piece.at(it.x, it.y);
+      const over = (v: number) => (right ? W - whole(v) : whole(v));
+      const across = [over(x), over(x + it.w)].sort((p, q) => p - q) as [number, number];
+      const down: [number, number] = [whole(y), whole(y + it.h)];
+      const fixings = panFixings(project, it).map(([fx, fy]) => piece.at(fx, fy));
+      return { id: it.id, what: screwedName(project, it), size: sizeOf(it), down, downCheck: H - down[1], across, acrossCheck: W - across[1], box: { x, y, w: it.w, h: it.h }, ...(fixings.length ? { fixings } : {}) };
+    });
+}
+/** What's screwed down, as its line calls it. */
+const screwedName = (project: Project, it: GaItem): string => (it.kind === "earthbar" ? `Earth bar ${it.hole ?? "M5"}, ${it.points ?? 10} ways` : nameOf(project, it));
+
+/** A piece's marks (v0.9 E10): every hole, shaft and cut-out on it, in its mm. */
 export function marksOf(project: Project, piece: Piece): PackMark[] {
-  const rules = layoutRules(project);
   const out: PackMark[] = [];
   const items = (piece.page.gaItems ?? []).filter((it) => piece.holds(it));
   const pt = (x: number, y: number): [number, number] => piece.at(x, y);
-  const pieces = new Map(cutPieces(project).map((p) => [p.id, p.no]));
-  // Rail and trunking: on a backplate their fixings, a pilot each on its centre line; on anything else (the door's inside,
-  // a side, the top, the bottom, an internal wall) their corner marks and positions, not drilled (v0.9 E167): a
-  // self-drilling screw comes out the other side.
-  const plate = piece.kind === "plate";
-  for (const it of items.filter((x) => x.kind === "rail" || x.kind === "trunking")) {
-    const of = `${it.kind === "rail" ? "Rail" : "Trunking"} ${pieces.get(it.id) ?? ""}`.trim();
-    for (const [fx, fy] of fixingsOn(project, it)) out.push({ ...(plate ? { kind: "pilot" as const, d: rules.pilot } : { kind: "stud" as const }), ...xy(pt(fx, fy)), of });
-    if (!plate) {
-      out.push({ kind: "corner", corner: "tl", ...xy(pt(it.x, it.y)), of }, { kind: "corner", corner: "br", ...xy(pt(it.x + it.w, it.y + it.h)), of });
-    }
-  }
-  if (piece.kind !== "door") {
-    // What's screwed down (a transformer, an earth bar): its two corner marks, set square between them and marked
-    // through its own holes. A door isolator's body: its shaft's centre, carried across from its handle's cut-out.
-    for (const it of items) {
-      if (!screwedOn(project, piece.page, it)) continue;
-      const of = it.kind === "earthbar" ? "Earth bar" : gaItemName(project, it) || "a device";
-      // A pan assembly's four fixings are its device's (v0.9 E153): marked out as a rail's are, not through its holes.
-      if (it.kind === "assembly") {
-        for (const [fx, fy] of fixingsOn(project, it)) out.push({ ...(plate ? { kind: "pilot" as const, d: rules.pilot } : { kind: "stud" as const }), ...xy(pt(fx, fy)), of });
-        continue;
-      }
-      out.push({ kind: "corner", corner: "tl", ...xy(pt(it.x, it.y)), of }, { kind: "corner", corner: "br", ...xy(pt(it.x + it.w, it.y + it.h)), of });
-    }
+  // A door isolator's body: its shaft's centre, carried across from its handle's cut-out.
+  if (piece.kind !== "door")
     for (const it of items) {
       const el = it.kind === "device" && it.refs?.length === 1 && !it.part ? it.refs[0]! : null;
       const tie = el ? handleTie(project, el) : null;
       if (tie && tie.body.it.id === it.id) out.push({ kind: "shaft", ...xy(pt(it.x + it.w / 2, it.y + it.h / 2)), of: gaItemName(project, it) });
     }
-  }
   if (piece.kind === "door" || piece.kind === "side" || piece.kind === "wall") {
     // What goes through it: a round cut-out to its centre with its size; a rectangle by its four corners, its face
     // light round it; one not set, marked. Through a wall, only what isn't on its rail or standing on it.
@@ -713,10 +797,10 @@ export function marksOf(project: Project, piece: Piece): PackMark[] {
 }
 const xy = (p: [number, number]) => ({ x: p[0], y: p[1] });
 
-/** Holes to drill on a piece by size (v0.9 E10): not a rectangular cut-out (cut after them, v0.9 E163), a stud or a mark. */
+/** Holes to drill on a piece by size (v0.9 E10): not a rectangular cut-out (cut after them, v0.9 E163) or a shaft. */
 export function drillsOf(marks: PackMark[]): Map<number, PackMark[]> {
   const out = new Map<number, PackMark[]>();
-  for (const m of marks) if ((m.kind === "hole" || m.kind === "pilot") && m.d) out.set(m.d, [...(out.get(m.d) ?? []), m]);
+  for (const m of marks) if (m.kind === "hole" && m.d) out.set(m.d, [...(out.get(m.d) ?? []), m]);
   return new Map([...out].sort((a, b) => a[0] - b[0]));
 }
 
@@ -794,25 +878,29 @@ export function splitOf(piece: Pick<Piece, "w" | "h">, room = PACK_MARK_ROOM, mi
   return out;
 }
 /** A mark-out page's room for its drawing, page mm, beside its list (v0.9 E171), and the smallest scale it reads at (1:12). */
-export const PACK_MARK_ROOM = { w: 97, h: 156 };
+export const PACK_MARK_ROOM = { w: 95, h: 156 };
 export const PACK_MARK_MIN_K = 1 / 12;
 
-/** How many fixings the rails and trunking take (v0.9 E10), by piece, and what they are (v0.9 E166, E167): their size and head the builder's. */
-export function fixingsCount(project: Project): { piece: string; what: string; count: number }[] {
-  const out: { piece: string; what: string; count: number }[] = [];
+/**
+ * How many fixings the rails and trunking take (v0.9 E10), by piece, and what they are (v0.9 E166, E167): their size and
+ * head the builder's. `one`, one of them by name; `why`, what they hold.
+ */
+export function fixingsCount(project: Project): { piece: string; one: string; why: string; count: number }[] {
+  const out: { piece: string; one: string; why: string; count: number }[] = [];
   // The plates' fixings (v0.9 E25), counted off the holes marked for them (E165): a push rivet a Ø3.1–3.2 hole, the
   // usual; any other hole a fixing to suit it.
   const rivets = new Map<string, number>();
   for (const pc of piecesOf(project)) {
     const all = marksOf(project, pc);
     for (const m of all.filter((x) => x.plate)) {
-      const what = takesRivet(m.d!) ? capitalise(PUSH_RIVET) : `Fixings to suit Ø${r1(m.d!)} holes`;
-      rivets.set(what, (rivets.get(what) ?? 0) + 1);
+      const one = takesRivet(m.d!) ? PUSH_RIVET : `fixing to suit a Ø${r1(m.d!)} hole`;
+      rivets.set(one, (rivets.get(one) ?? 0) + 1);
     }
-    const marks = all.filter((m) => m.kind === "pilot" || m.kind === "stud");
-    if (marks.length) out.push({ piece: pc.name, what: `${capitalise(fixedWith(pc.page).many)}, rail${(pc.page.gaItems ?? []).some((it) => it.kind === "assembly" && pc.holds(it)) ? ", trunking and pan assembly" : " and trunking"}`, count: marks.length });
+    // A pan assembly's are its own, to suit (v0.9 E242): how many, and which, its maker's.
+    const count = (pc.page.gaItems ?? []).filter((it) => pc.holds(it)).reduce((n, it) => n + screwsOf(project, it), 0);
+    if (count) out.push({ piece: pc.name, one: fixedWith(pc.page).one, why: "rail and trunking", count });
   }
-  for (const [what, count] of rivets) out.push({ piece: "Label plates", what, count });
+  for (const [one, count] of rivets) out.push({ piece: "Label plates", one, why: "", count });
   return out;
 }
 
@@ -830,37 +918,55 @@ const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 // ---------------------------------------------------------------------------
 // The pages
 
+/** A surface or a piece of it in a heading (v0.9 E242): *the backplate*, *backplate C1*, *the door, leaf 1*, *the left side*; with what's done there. */
+export function pieceSaid(page: Page, name: string, op: string, by: "" | " on" | " in" = ""): string {
+  const view = page.ga?.view;
+  if (view === "door-back") return `${op} inside the door`;
+  const [, rest = ""] = /^[^:]*: (.*)$/.exec(name) ?? [];
+  const low = name.charAt(0).toLowerCase() + name.slice(1);
+  const it = view === "backplate" ? (/^Backplate .+/.test(name) ? low : "the backplate") : view === "door-front" ? `the door${rest ? `, ${/^Leaf/.test(rest) ? rest.toLowerCase() : rest}` : ""}` : view === "wall" ? low.replace(": ", ", ") : `the ${low}`;
+  return `${op}${by} ${it}`;
+}
+/** A page of the pack's lists and tables (v0.9 E242), mm: the room down it, a table's heading and its head row, the gap over one that's under another, a row, and a line more of one. */
+export const PACK_ROW = { room: 168, head: 11.5, gap: 3, row: 6, line: 3.24 } as const;
+/** The most pieces of rail and trunking on a page (v0.9 E242): a large backplate's. */
+export const PACK_RUNS_MAX = 20;
+/** How many parts of one rail go on a page (v0.9 E241), in two columns of rows this tall together. */
+export const PACK_RAIL_MAX = 24;
+export const PACK_RAIL_COL = 72;
+/** A rail page's list (v0.9 E241): a column's width and the gap between the two, and where a part's name is in one, mm. */
+export const RAIL_LIST = { w: 79, gap: 5, what: 20, whatW: 38 } as const;
+/** A row's height on it: two lines of its name in an ordinary row, more where they need it. */
+export const railRowTall = (what: string): number => Math.max(PACK_ROW.row, wrapWords(what, RAIL_LIST.whatW).length * 2.8 + 0.4);
+/** Where each of a rail's rows goes (v0.9 E241): twelve down the first column, then the second, fewer where names are long; as many as a page holds. */
+export function railColumns(whats: string[]): { col: number; y: number; tall: number }[] {
+  const out: { col: number; y: number; tall: number }[] = [];
+  let col = 0;
+  let y = 0;
+  let n = 0;
+  for (const what of whats.slice(0, PACK_RAIL_MAX)) {
+    const tall = railRowTall(what);
+    if (y && (y + tall > PACK_RAIL_COL || n === PACK_RAIL_MAX / 2)) {
+      if (col++) break;
+      y = n = 0;
+    }
+    out.push({ col, y, tall });
+    y += tall;
+    n++;
+  }
+  return out;
+}
+
+/** What a page is drawn on: its size, and what's cut off a backplate's corners (v0.9 E260). */
+const areaOf = (page: Page, w: number, h: number): NonNullable<PackPage["area"]> => ({ w, h, ...(page.ga?.view === "backplate" ? { cut: plateCut(w, h) } : {}) });
+
 /** The pack's pages (v0.9 E10): the inventory and the checklist (carried on where they're long), then each step, numbered. */
 export function buildPack(project: Project): PackPage[] {
   const out: PackPage[] = [];
   let step = 0;
-  for (const pg of pagesOf(project)) {
-    if (pg.legend) {
+  for (const pg of tickWhenDone(project, pagesOf(project))) {
+    if (pg.legend || pg.inventory || pg.finish) {
       out.push(pg);
-      continue;
-    }
-    if (pg.tables) {
-      // The inventory's and the checklist's tables (v0.9 E19, E106), one under another, full width, carried on to the
-      // next page where they're long; a table started on a page takes its heading and its head row too.
-      const pages: PackTable[][] = [[]];
-      let used = 0;
-      for (const t of pg.tables) {
-        let rows = t.rows;
-        do {
-          if (used + PACK_TABLE_HEAD + 1 > PACK_BOX_LINES && pages.at(-1)!.length) {
-            pages.push([]);
-            used = 0;
-          }
-          // As many rows as their lines fit (a long list of tags takes more than one), at least one.
-          let room = 0;
-          let lines = 0;
-          while (room < rows.length && (room === 0 || used + PACK_TABLE_HEAD + lines + rowLines(t.title, rows[room]!, CHECKLIST_W) <= PACK_BOX_LINES)) lines += rowLines(t.title, rows[room++]!, CHECKLIST_W);
-          pages.at(-1)!.push({ ...t, rows: rows.slice(0, room) });
-          used += PACK_TABLE_HEAD + lines;
-          rows = rows.slice(room);
-        } while (rows.length);
-      }
-      pages.forEach((tables, i) => out.push({ ...pg, title: i ? `${pg.title} (continued)` : pg.title, tables }));
       continue;
     }
     // A strip's lines carried on keep its step's number (v0.9 E24).
@@ -877,9 +983,7 @@ function listRow(m: PackMark, title: string, across: (x: number) => string, down
   const name =
     m.kind === "corner"
       ? `${m.corner === "tl" ? "top left" : "bottom right"} · ${of}`
-      : m.kind === "stud"
-        ? `position · ${of}`
-        : m.kind === "shaft"
+      : m.kind === "shaft"
           ? `shaft · ${of}`
           : m.kind === "unset"
             ? `cut-out not set · ${of}`
@@ -905,52 +1009,13 @@ function lettersSaid(of: string[]): string {
 function pagesOf(project: Project): PackPage[] {
   const out: PackPage[] = [];
   // 0. What the marks and short forms mean (v0.9 E173), at the pack's front.
-  out.push({ title: "What the marks mean", of: "", area: null, items: [], rows: [], dims: [], legend: true });
+  out.push({ title: "Legend", of: "", area: null, items: [], rows: [], dims: [], legend: true });
   const pieces = new Map(cutPieces(project).map((p) => [p.id, p.no]));
-  const list = cutList(project);
-  const bom = billOfMaterials(project);
   const steel = piecesOf(project);
   const marks = new Map(steel.map((pc) => [pc, marksOf(project, pc)]));
-  // 1. The inventory: what's cut, by section, its total at its foot; the fixings' count by piece; the parts to fit.
-  const sections = [...new Set(list.rows.map((x) => x.section))];
-  const tables: PackTable[] = [
-    {
-      title: "Cut to length",
-      head: ["Section", "Length, mm", "Qty", "Pieces"],
-      rows: sections.flatMap((s) => [
-        ...list.rows.filter((x) => x.section === s).map((x) => [s, String(x.length), String(x.count), pieceNumbers(x.pieces)]),
-        ...list.totals.filter((x) => x.section === s).map((x) => [s, `${x.length} in all`, "", ""]),
-      ]),
-      group: true,
-    },
-    { title: "Fixings", head: ["Piece", "What", "Qty"], rows: fixingsCount(project).map((f) => [f.piece, f.what, String(f.count)]), group: true },
-    { title: "Parts to fit", head: ["Item", "Maker and part", "Qty", "Unit"], rows: bom.map((b) => [b.item, [b.maker, b.part].filter(Boolean).join(" "), String(Math.round(b.quantity * 100) / 100), b.unit]) },
-  ];
-  out.push({ title: "Build inventory", of: "", area: null, items: [], rows: [], dims: [], tables: tables.filter((x) => x.rows.length) });
-  // 2. The checklist: every hole by size and piece, every cut-out, every part to fit.
-  const holes: string[][] = [];
-  for (const pc of steel) {
-    const ms = marks.get(pc)!;
-    for (const [d, hs] of drillsOf(ms)) holes.push([pc.name, holeText(d), String(hs.length)]);
-    const rects = new Map<string, number>();
-    for (const m of ms.filter((x) => x.kind === "rect")) rects.set(`${m.w} × ${m.h} cut-out`, (rects.get(`${m.w} × ${m.h} cut-out`) ?? 0) + 1);
-    for (const [k, n] of rects) holes.push([pc.name, k, String(n)]);
-    const unset = ms.filter((x) => x.kind === "unset").length;
-    if (unset) holes.push([pc.name, "cut-out not set", String(unset)]);
-  }
-  out.push({
-    title: "Checklist",
-    of: "",
-    area: null,
-    items: [],
-    rows: [],
-    dims: [],
-    tables: [
-      { title: "Holes", head: ["Piece", "Size, mm", "Qty"], rows: holes, group: true },
-      { title: "Parts to fit", head: ["Item", "Qty", "Tags"], rows: bom.map((b) => [b.item, `${Math.round(b.quantity * 100) / 100} ${b.unit}`.trim(), b.tags]) },
-    ],
-  });
-  // 3. Mark out, a page a piece (a part of one where it's too big to read on a page), from its datum; then 4. drill, a
+  // 1. The inventory (v0.9 E235): what's cut, the fixings and the parts, each once, with a box to tick.
+  for (const [i, lines] of inventoryPages(inventory(project)).entries()) out.push({ title: i ? "Build inventory (continued)" : "Build inventory", of: "", area: null, items: [], rows: [], dims: [], inventory: lines });
+  // 2. Mark out, a page a piece (a part of one where it's too big to read on a page), from its datum; then 3. drill, a
   // bit size at a time on each piece, its holes heavy with their figures from the datum as marked out (v0.9 E111), so
   // it's plain which are drilled and a wrong mark shows. Both in passes (v0.9 E20, E109): each its figures at least the
   // mark-out spacing apart, what's marked or drilled already greyed without its own.
@@ -965,6 +1030,8 @@ function pagesOf(project: Project): PackPage[] {
     // A row level with one on another leaf of the same door.
     const level = pc.kind === "door" ? steel.filter((o) => o !== pc && o.page === pc.page).map((o) => ({ name: o.name.slice(o.name.lastIndexOf(": ") + 2), ys: rowsOf(marks.get(o)!) })) : [];
     const wins = splitOf(pc);
+    // Room for what's ticked at its foot (v0.9 E252), where it drills or cuts.
+    const foot = title === "Mark out" ? undefined : footOf({ done: project.finishingChecks.drilling });
     const parts = wins.map((win) => {
       const inWin = (x: number, y: number) => x >= win.x - 0.5 && x <= win.x + win.w + 0.5 && y >= win.y - 0.5 && y <= win.y + win.h + 0.5;
       const holds = (m: PackMark) => inWin(m.x, m.y) || (m.kind === "rect" && inWin(m.x + m.w!, m.y + m.h!));
@@ -1005,11 +1072,12 @@ function pagesOf(project: Project): PackPage[] {
           });
           const pg: PackPage = {
             title,
+            head: pieceSaid(pc.page, pc.name, title === "Cut out" ? "Cut-outs" : title, title === "Mark out" ? "" : " in"),
             rows: rowsFor(pass),
             // Marking out, what's made already and this pass's; drilling or cutting out, every mark, this pass's heavy.
             marks: (all ?? [...done, ...pass]).filter(inWin).map((m) => (pass.includes(m) ? { ...m, ...(all ? { heavy: true } : {}), letter: say(m) } : done.includes(m) ? { ...m, done: true } : m)),
             of: part || pas ? `${pc.name} (${[part, pas].filter(Boolean).join(", ")})` : pc.name,
-            area: { w: pc.w, h: pc.h },
+            area: areaOf(pc.page, pc.w, pc.h),
             ...(parts.length > 1 ? { view: win } : {}),
             items: [],
             dims: [],
@@ -1022,7 +1090,7 @@ function pagesOf(project: Project): PackPage[] {
           return pg;
         });
         const key = (pg: PackPage) => (({ marks, forms }) => marks.length + forms.length)(pageKey(pg));
-        if (max > 10 && pages.some((pg) => !listColumns(pg.list!, key(pg)).fits)) {
+        if (max > 10 && pages.some((pg) => !listColumns(pg.list!, key(pg), foot).fits)) {
           // Too long for its page: the letters given back, and fewer marks to a pass.
           for (const m of fresh) letters.delete(m);
           lettered.set(pc, (lettered.get(pc) ?? 0) - fresh.length);
@@ -1033,7 +1101,64 @@ function pagesOf(project: Project): PackPage[] {
       }
     });
   };
-  for (const pc of steel) markPages(pc, "Mark out", marks.get(pc)!);
+  // A piece's centre lines and outlines (v0.9 E242), with its holes on the same page where they go: no figures round its
+  // edge, as a line's and an outline's are in its row.
+  const linePages = (pc: Piece): boolean => {
+    const drawn = { lines: linesOf(project, pc), outlines: outlinesOf(project, pc) };
+    if (!drawn.lines.length && !drawn.outlines.length) return false;
+    const ms = marks.get(pc)!;
+    // A backplate's has a line to tick at its foot (v0.9 E252).
+    const room = PACK_ROW.room - (pc.kind === "plate" ? 14 : 0);
+    const datum = pc.kind === "inside" ? ("right" as const) : ("left" as const);
+    const [W, H] = [whole(pc.w), whole(pc.h)];
+    const cl = (v: number, all: number) => (Math.abs(2 * v - all) <= 1 ? " CL" : "");
+    const across = (x: number) => (datum === "right" ? `${W - x} (${x})` : `${x} (${W - x})`) + cl(x, W);
+    const down = (y: number) => `${y} (${H - y})${cl(y, H)}`;
+    type Part = { lines: PackLine[]; outlines: PackOutline[]; list: ListRow[]; marks: PackMark[]; used: number };
+    const fresh = (): Part => ({ lines: [], outlines: [], list: [], marks: [], used: 0 });
+    const pages: Part[] = [fresh()];
+    const put = (tall: number, first: (p: Part) => boolean, add: (p: Part) => void) => {
+      let pg = pages.at(-1)!;
+      const need = () => tall + (first(pg) ? PACK_ROW.head + (pg.used ? PACK_ROW.gap : 0) : 0);
+      if (pg.used && pg.used + need() > room) pages.push((pg = fresh()));
+      pg.used += need();
+      add(pg);
+    };
+    for (const l of drawn.lines) put(PACK_ROW.row, (q) => !q.lines.length, (q) => q.lines.push(l));
+    for (const o of drawn.outlines) put(PACK_ROW.row, (q) => !q.outlines.length, (q) => q.outlines.push(o));
+    // Its holes, shafts and cut-outs after them, where they all go on the page: else on pages of their own, as a door's are.
+    const inOrder = [...ms].sort((a, b) => a.y - b.y || a.x - b.x);
+    const rows = inOrder.map((m, i) => listRow({ ...m, letter: markLetter(i) }, "Mark out", across, down));
+    const tall = rows.reduce((n, r) => n + PACK_ROW.row + (r.lines.length - 1) * PACK_ROW.line, 0) + PACK_ROW.head + PACK_ROW.gap;
+    const last = pages.at(-1)!;
+    const together = ms.length > 0 && last.used + tall <= room;
+    if (together) {
+      inOrder.forEach((m, i) => void letters.set(m, i));
+      lettered.set(pc, inOrder.length);
+      last.list = rows;
+      last.marks = inOrder.map((m, i) => ({ ...m, letter: markLetter(i) }));
+    }
+    for (const q of pages)
+      out.push({
+        title: "Mark out",
+        head: pieceSaid(pc.page, pc.name, "Mark out"),
+        of: pc.name,
+        area: areaOf(pc.page, pc.w, pc.h),
+        items: [],
+        rows: [],
+        dims: [],
+        ...(q.lines.length ? { say: "Draw a centre line for each piece, past both its ends, with a tick where it starts and stops" } : {}),
+        lines: q.lines,
+        outlines: q.outlines,
+        drawn,
+        marks: q.marks,
+        list: q.list,
+        datum,
+        ...placeOf(pc.page, pc.cell),
+      });
+    return together;
+  };
+  for (const pc of steel) if (!linePages(pc)) markPages(pc, "Mark out", marks.get(pc)!);
   for (const pc of steel) {
     const ms = marks.get(pc)!;
     for (const [d, hs] of drillsOf(ms))
@@ -1051,7 +1176,7 @@ function pagesOf(project: Project): PackPage[] {
       });
     markPages(pc, "Cut out", ms.filter((m) => m.kind === "rect"), rows, ms);
   }
-  // 5 to 8. Fitting, by surface: screwed down, rail and trunking (backplate, then inside the door), the door (plates
+  // 5 to 8. Fitting, by surface: rail and trunking (backplate, then inside the door), what's screwed down, the door (plates
   // first, then what goes through them) and the sides, then what goes on the rails, a rail at a time, left to right.
   // `built`, where it gives rows, is a thing built up a piece at a time (a terminal strip, v0.9 E24): a step of its own,
   // titled by it, its rows its pieces, the thing heavy with no number of its own.
@@ -1064,9 +1189,16 @@ function pagesOf(project: Project): PackPage[] {
       const [x, y] = pc ? pc.at(it.x, it.y) : [it.x, it.y];
       return { x, y, w: it.w, h: it.h };
     };
-    const area = pc ? { w: pc.w, h: pc.h } : { w: gaSize(project, page).w, h: gaSize(project, page).h };
+    const area = pc ? areaOf(page, pc.w, pc.h) : areaOf(page, gaSize(project, page).w, gaSize(project, page).h);
     // A door is fitted as a whole, by its surface's name, not a leaf's.
     const name = (found?.kind === "door" ? found.name.replace(/: (Leaf \d+|C\d+(:R\d+)?)$/, "") : found?.name) ?? (page.title || "Door");
+    // Its heading says the piece too (v0.9 E239): *Screwed down on the backplate*, *On PAN1, on backplate C1: its ways*.
+    const headed = (t: string): { head?: string } => {
+      if (t.startsWith("The backplate: ") && /^Backplate ./.test(name)) return { head: t.replace("The backplate", name) };
+      if (/^(The|Inside the|Wall|Backplate|Internal wall)\b/.test(t)) return {};
+      const [first, ...rest] = t.split(": ");
+      return { head: [pieceSaid(page, name, t.startsWith("On ") ? `${first},` : first!, " on"), ...rest].join(": ") };
+    };
     let n = 0;
     const aligned = (a: GaItem, b: GaItem) => Math.abs(a.y - b.y) < 1 || Math.abs(a.x - b.x) < 1;
     // Near (v0.9 E112): the gap between the two, across or down, whichever's more.
@@ -1092,7 +1224,7 @@ function pagesOf(project: Project): PackPage[] {
       const items: PackItem[] = [
         ...all.filter((it) => fitted.has(it.id)).map((it): PackItem => ({ id: it.id, kind: it.kind, ...box(it), heavy: false })),
         ...s.map((it): PackItem => {
-          const fixings = fixingsOn(project, it).map(([x, y]) => (pc ? pc.at(x, y) : ([x, y] as [number, number])));
+          const fixings = panFixings(project, it).map(([x, y]) => (pc ? pc.at(x, y) : ([x, y] as [number, number])));
           const b = box(it);
           const hs = it.kind === "label" ? plateHoles(it, page.ga?.view === "door-back") : undefined;
           const holes = hs?.at.map(([x, y]): [number, number, number] => [b.x + x, b.y + y, hs.d]) ?? [];
@@ -1101,27 +1233,14 @@ function pagesOf(project: Project): PackPage[] {
       ];
       if (built?.strip) {
         // A strip built up piece by piece (v0.9 E73): its pages as `stripSteps` breaks them.
-        built.strip.forEach((st, i) => out.push({ title: i ? `${built.title} (continued)` : built.title, of: name, area, items, rows: [], dims: [], strip: st, ...placeOf(page) }));
-      } else if (built) {
-        // A long strip's lines carry on, on the next page, as the inventory's do (a note is a second line).
-        let at = 0;
-        let first = true;
-        while (first || at < built.rows.length) {
-          let lines = 0;
-          let end = at;
-          while (end < built.rows.length && (end === at || lines + (built.rows[end]!.note ? 2 : 1) <= PACK_BOX_LINES)) lines += built.rows[end++]!.note ? 2 : 1;
-          out.push({ title: first ? built.title : `${built.title} (continued)`, of: name, area, items, rows: built.rows.slice(at, end), dims: [], ...placeOf(page) });
-          at = end;
-          first = false;
-        }
-      } else out.push({ title, of: name, area, items, rows: s.map((it) => rowOf(it, nos.get(it.id)!)), dims: [], ...runsFor(s), ...placeOf(page) });
+        built.strip.forEach((st, i) => out.push({ title: i ? `${built.title} (continued)` : built.title, ...headed(built.title), of: name, area, items, rows: [], dims: [], strip: st, ...placeOf(page) }));
+      } else out.push({ title, ...headed(title), of: name, area, items, rows: s.map((it) => rowOf(it, nos.get(it.id)!)), dims: [], ...runsFor(s), ...placeOf(page) });
       for (const it of s) fitted.add(it.id);
     }
   };
   const fittedOn = new Map<string, Set<string>>();
   const fittedSet = (page: Page) => fittedOn.get(page.id) ?? (fittedOn.set(page.id, new Set()), fittedOn.get(page.id)!);
   const byPlace = (a: GaItem, b: GaItem) => a.y - b.y || a.x - b.x;
-  const length = (it: GaItem) => `${r1(it.upright ? it.h : it.w)} long`;
   const layouts = project.pages.filter((p) => p.ga && p.ga.view !== "detail" && !(p.ga.view === "door-front" && doorOwner(project, p) !== p));
   const platesP = layouts.filter((p) => p.ga!.view === "backplate");
   const insideP = layouts.filter((p) => p.ga!.view === "door-back");
@@ -1130,28 +1249,50 @@ function pagesOf(project: Project): PackPage[] {
   // what's on it or screwed down, as a backplate's; then what goes through.
   const wallsP = layouts.filter((p) => isWallView(p.ga!.view)).sort((a, b) => Number(isSideView(b.ga!.view)) - Number(isSideView(a.ga!.view)));
   const goesThrough = (page: Page) => (it: GaItem) => it.kind === "device" && throughPage(project, page, it);
-  // What goes in each thing's fixings, with their count (v0.9 E166, E168); a part's own holes aren't held on its device.
-  const fixedBy = (page: Page, it: GaItem) => {
-    const n = fixingsOn(project, it).length;
-    return n ? `${n} × ${fixedWith(page).one}` : `${fixedWith(page).many}, through its own holes`;
-  };
+  // What holds each thing (v0.9 E166); a part's own holes aren't held on its device, nor a pan's (v0.9 E242).
+  const fixedBy = (page: Page, it: GaItem) => (it.kind === "assembly" ? "fixings to suit, through its own holes" : `${fixedWith(page).many}, through its own holes`);
   const screwedOf = (page: Page) => (page.gaItems ?? []).filter((it) => screwedOn(project, page, it)).sort(byPlace);
+  // Rail and trunking (v0.9 E242): one step a surface, all its pieces on one page, in the order they butt up to each other.
+  // Each is laid on the line drawn for it: how it's drilled is the builder's.
+  const runsOn = (page: Page) => {
+    const things = (page.gaItems ?? []).filter(isRun).sort((a, b) => (pieces.get(a.id) ?? 0) - (pieces.get(b.id) ?? 0));
+    if (!things.length) return;
+    const pc = steel.find((x) => x.page === page);
+    const fitted = fittedSet(page);
+    const name = pc?.name ?? page.title;
+    const size = pc ? { w: pc.w, h: pc.h } : gaSize(project, page);
+    const item = (it: GaItem, more: Partial<PackItem>): PackItem => ({ id: it.id, kind: it.kind, x: it.x, y: it.y, w: it.w, h: it.h, heavy: false, ...more });
+    const many = fixedWith(page).many;
+    for (let i = 0; i < things.length; i += PACK_RUNS_MAX) {
+      const these = things.slice(i, i + PACK_RUNS_MAX);
+      const before = things.slice(0, i);
+      out.push({
+        title: i ? "Rail and trunking (continued)" : "Rail and trunking",
+        head: pieceSaid(page, name, "Rail and trunking", " on"),
+        of: name,
+        area: areaOf(page, size.w, size.h),
+        say: "Fit these in order, each on its centre line with its ends at the ticks",
+        items: [
+          ...(page.gaItems ?? []).filter((it) => fitted.has(it.id)).map((it) => item(it, {})),
+          ...(page.gaItems ?? []).filter((it) => screwedOn(project, page, it) && !fitted.has(it.id)).map((it) => item(it, { next: it.kind === "earthbar" ? "" : gaItemName(project, it) })),
+          ...these.map((it) => item(it, { heavy: true, no: pieces.get(it.id)! })),
+        ],
+        rows: these.map((it, k) => {
+          const butts = buttsWords(runOf(it), [...before, ...these.slice(0, k)].map(runOf), (id) => pieces.get(id));
+          return { no: pieces.get(it.id)!, what: runWhat(it), size: `${whole(runsUp(it) ? it.h : it.w)} mm`, screws: screwsOf(project, it), ...(butts ? { butts } : {}) };
+        }),
+        dims: [],
+        foot: `${capitalise(many)}, through ${page.ga!.view === "backplate" ? "its own slots, spread about evenly" : "its own slots"}. Slots off centre or none: mark the middle of the piece at each end, and line those up.`,
+        ...placeOf(page),
+      });
+      for (const it of these) fitted.add(it.id);
+    }
+  };
+  // The frame first, rail and trunking on every surface, then what's screwed down among it (v0.9 E251).
+  for (const page of [...platesP, ...insideP, ...wallsP]) runsOn(page);
   for (const page of [...platesP, ...insideP, ...wallsP])
     // What's screwed down near each other goes in one step (v0.9 E112), each with its corners from the datum (E111).
-    fit("Screwed down", page, screwedOf(page), fittedSet(page), () => "screwed", (it, no) => ({ no, what: it.kind === "earthbar" ? `Earth bar ${it.hole ?? "M5"}, ${it.points ?? 10} ways` : nameOf(project, it), size: sizeOf(it), fixed: fixedBy(page, it) }), undefined, { runs: true });
-  for (const page of [...platesP, ...insideP, ...wallsP]) {
-    const runs = (page.gaItems ?? []).filter((it) => it.kind === "trunking" || it.kind === "rail").sort((a, b) => (a.kind === b.kind ? byPlace(a, b) : a.kind === "trunking" ? -1 : 1));
-    fit(
-      "Rail and trunking",
-      page,
-      runs,
-      fittedSet(page),
-      // Trunking, then rail, whatever the length (v0.9 E112): each its own line, with its piece number.
-      (it) => it.kind,
-      (it, no) => ({ no, what: it.kind === "rail" ? `DIN rail 35 mm${it.upright ? ", upright" : ""}` : `Trunking ${r1(it.upright ? it.w : it.h)} mm wide${it.upright ? ", upright" : ""}`, size: length(it), fixed: fixedBy(page, it) }),
-      (it) => pieces.get(it.id),
-    );
-  }
+    fit("Screwed down", page, screwedOf(page), fittedSet(page), () => "screwed", (it, no) => ({ no, what: screwedName(project, it), size: sizeOf(it), fixed: fixedBy(page, it) }), undefined, { runs: true });
   // Label plates (a backplate's and the door's inside too, v0.9 E164), and what goes through the door and the walls.
   for (const page of [...platesP, ...insideP, ...doorsP, ...wallsP]) {
     const all = page.gaItems ?? [];
@@ -1198,19 +1339,67 @@ function pagesOf(project: Project): PackPage[] {
         const i = parts.indexOf(it);
         return i > 0 && startOf(it) - endOf(parts[i - 1]!) < 0.5;
       };
+      // One step, on one page (v0.9 E241): nothing on a rail overlaps, so it can all go on in one go; more than a page
+      // holds carries on. Each says how far along it starts, from the one end (v0.9 E238), but where it touches the last.
       const railName = `On rail ${pieces.get(r.id) ?? ""}`.trim();
-      fit(railName, page, parts, fittedSet(page), () => "clipped", (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it), ...(touching(it) ? { note: "against the one before" } : {}) }), undefined, {
-        inOrder: true,
-        built: (it) => {
-          const strip = itemStrip(project, it);
-          return strip ? { title: `${railName}: terminal strip ${strip}`, rows: stripBuildRows(project, it), strip: stripSteps(project, it, strip) } : undefined;
-        },
-      });
+      const fitted = fittedSet(page);
+      const pc = steel.find((x) => x.page === page);
+      const name = pc?.name ?? page.title;
+      const size = pc ? { w: pc.w, h: pc.h } : gaSize(project, page);
+      const mid = r.upright ? r.x + r.w / 2 : r.y + r.h / 2;
+      const stripOf = (it: GaItem) => itemStrip(project, it);
+      const said = (it: GaItem) => (stripOf(it) ? `Terminal strip ${stripOf(it)}: built up on the next page` : nameOf(project, it));
+      const drawn = parts.map((it, i): PackRailPart => ({
+        id: it.id,
+        no: i + 1,
+        at: startOf(it) - startOf(r),
+        w: endOf(it) - startOf(it),
+        // Above the rail as it's drawn lying across the page: an upright one is turned so its top is at the left.
+        up: r.upright ? it.x + it.w - mid : mid - it.y,
+        h: r.upright ? it.w : it.h,
+        tag: stripOf(it) ?? nameOf(project, it).split(" · ")[0]!,
+        ...(stripOf(it) ? { strip: true as const } : {}),
+        ...(touching(it) ? {} : { from: whole(startOf(it) - startOf(r)) }),
+        here: false,
+      }));
+      for (let i = 0; i < parts.length; ) {
+        const end = i + railColumns(parts.slice(i).map(said)).length;
+        const these = new Set(parts.slice(i, end).map((it) => it.id));
+        const box = (it: GaItem) => ({ id: it.id, kind: it.kind, x: it.x, y: it.y, w: it.w, h: it.h });
+        const first = parts[i]!.id;
+        const mine = drawn.map((q) => ({ ...q, here: these.has(q.id), ...(q.id === first ? { from: whole(q.at) } : {}) }));
+        out.push({
+          title: i ? `${railName} (continued)` : railName,
+          head: pieceSaid(page, name, `${railName},`, " on"),
+          of: name,
+          area: areaOf(page, size.w, size.h),
+          say: r.upright ? "Fit these, top to bottom" : "Fit these, left to right",
+          items: [...all.filter((it) => fitted.has(it.id)).map((it): PackItem => ({ ...box(it), heavy: false })), ...parts.slice(i, end).filter((it) => !stripOf(it)).map((it): PackItem => ({ ...box(it), heavy: true, no: parts.indexOf(it) + 1 }))],
+          rows: mine.filter((q) => q.here).map((q): PackRow => ({ no: q.no, what: said(parts[q.no - 1]!), size: sizeOf(parts[q.no - 1]!), along: q.from === undefined ? "touching the last" : `${q.from} mm` })),
+          dims: [],
+          rail: { id: r.id, long: r.upright ? r.h : r.w, up: !!r.upright, parts: mine, second: labelsEach(project) > 1 },
+          ...placeOf(page),
+        });
+        for (const it of parts.slice(i, end)) if (!stripOf(it)) fitted.add(it.id);
+        i = end;
+      }
+      // A terminal strip on it keeps its own pages, built up piece by piece (v0.9 E73), after its rail's.
+      for (const it of parts.filter(stripOf))
+        fit(railName, page, [it], fitted, () => "clipped", (q, no) => ({ no, what: nameOf(project, q), size: sizeOf(q) }), undefined, {
+          inOrder: true,
+          built: () => ({ title: `${railName}: terminal strip ${stripOf(it)}`, rows: stripBuildRows(project, it), strip: stripSteps(project, it, stripOf(it)!) }),
+        });
     }
   }
-  // Last of all, what only stands (v0.9 E196, E226): on a generic part, which was screwed down with the rest.
+  // Last to be fitted, what only stands (v0.9 E196, E226): on a generic part, which was screwed down with the rest.
   for (const page of platesP)
     for (const s of (page.gaItems ?? []).filter((it) => standingOn(page, it).length).sort(byPlace))
       fit(`On ${nameOf(project, s)}: what stands on it`, page, standingOn(page, s), fittedSet(page), () => "stands", (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it), note: `stands on ${nameOf(project, s)}, not fixed` }), undefined, { inOrder: true });
+  // Then the panel's put together and its metalwork earthed (v0.9 E254).
+  if (steel.some((x) => x.kind === "plate" || x.kind === "door")) {
+    togetherPages(togetherList(project, steel)).forEach((lines, i) => out.push({ title: i ? "Put together (continued)" : "Put together", of: "", area: null, items: [], rows: [], dims: [], say: "Everything is on the plate and the door: put the panel together and bond its metalwork", together: { lines, ...(i ? {} : { picture: bondPicture(project) }) } }));
+    // And last, what verifies it was all done, and who built and checked it (v0.9 E256).
+    for (const [i, finish] of finishPages(project).entries()) out.push({ title: i ? "Finish and sign off (continued)" : "Finish and sign off", of: "", area: null, items: [], rows: [], dims: [], say: "Tick to verify that each was completed during the build", finish });
+  }
   return out;
 }

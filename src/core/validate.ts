@@ -18,7 +18,7 @@ import { tidyPower } from "./modules";
 import { fitEarthBar, freeHandlesOutOfLine, syncDoorDevices } from "./ga";
 import { RELEASES_URL, VERSION } from "./version";
 import { MAX_CONDITIONS } from "./interlocks";
-import { NEW_PANEL, isDigitalVoltage, isSignal, sortDigital, isOutputType, SENSOR_KINDS, type SensorKind, PLANT_MARKS, PORT_KINDS, markLetters, TEXT_PLACES, type TextPlace, type DoorLegend, SUPPLY_SYSTEMS, type Jumper, type ConductorRole, type SupplySystem, roleSwitches, POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type ControllerSlot, type DesignTemplate, type ModuleInfo, type ModuleType, type PlantItem, type Expectation, type IoPoint, type Interlock, type Network, type NetSet, type PinInfo, type PointForm, cleanSize, DEFAULT_INSPECTION_CHECKS, FORMAT, FORMAT_VERSION, type Backups, BACKUP_LIMITS, DEFAULT_BACKUPS, type GaDim, type GaDimPoint, type GaItem, type Page, type Project, emptyInfo, EARTH_DIST, EARTH_BAR_THREADS, EARTH_BAR_WAYS, earthDistribution } from "./model";
+import { type FinishingChecks, NEW_PANEL, isDigitalVoltage, isSignal, sortDigital, isOutputType, SENSOR_KINDS, type SensorKind, PLANT_MARKS, PORT_KINDS, markLetters, TEXT_PLACES, type TextPlace, type DoorLegend, SUPPLY_SYSTEMS, type Jumper, type ConductorRole, type SupplySystem, roleSwitches, POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type ControllerSlot, type DesignTemplate, type ModuleInfo, type ModuleType, type PlantItem, type Expectation, type IoPoint, type Interlock, type Network, type NetSet, type PinInfo, type PointForm, cleanSize, DEFAULT_FINISHING_CHECKS, DEFAULT_INSPECTION_CHECKS, FINISHING_PARTS, FORMAT, FORMAT_VERSION, type Backups, BACKUP_LIMITS, DEFAULT_BACKUPS, type GaDim, type GaDimPoint, type GaItem, type Page, type Project, emptyInfo, EARTH_DIST, EARTH_BAR_THREADS, EARTH_BAR_WAYS, earthDistribution } from "./model";
 import { allowedRotation, canFlip, defaultParams, getSymbol, viewSides } from "./symbols";
 import { gaToSheet } from "./ga";
 import { MODULE_TYPES } from "./modules";
@@ -109,6 +109,11 @@ export function parseProject(input: unknown): Project {
     backups: parseBackups(input.backups),
     // The Inspection sheet's general checks (v0.7 E35): as kept, or a new project's.
     inspectionChecks: Array.isArray(input.inspectionChecks) ? input.inspectionChecks.filter((x): x is string => typeof x === "string" && !!x.trim()).map((x) => x.trim()) : [...DEFAULT_INSPECTION_CHECKS],
+    // The finishing checks (v0.9 E256), a part at a time: one emptied stays empty.
+    finishingChecks: Object.fromEntries(FINISHING_PARTS.map(([k]) => {
+      const from = isObj(input.finishingChecks) ? input.finishingChecks[k] : undefined;
+      return [k, Array.isArray(from) ? from.filter((x): x is string => typeof x === "string" && !!x.trim()).map((x) => x.trim()) : [...DEFAULT_FINISHING_CHECKS[k]]];
+    })) as unknown as FinishingChecks,
     ...(isObj(input.numberingLock) ? { numberingLock: { at: strOr(input.numberingLock.at) } } : {}),
     ...(typeof input.plateTags === "number" && Number.isInteger(input.plateTags) && input.plateTags > 0 ? { plateTags: input.plateTags } : {}),
     plant: parsePlant(input.plant),
@@ -205,13 +210,13 @@ export function parseProject(input: unknown): Project {
     const lr = {
       ...(pos(r.trunkingRoom) ? { trunkingRoom: r.trunkingRoom as number } : {}),
       ...(pos(r.spareRail) && (r.spareRail as number) <= 100 ? { spareRail: r.spareRail as number } : {}),
-      ...(pos(r.pilot) && (r.pilot as number) > 0 ? { pilot: r.pilot as number } : {}),
       ...(pos(r.fixInset) ? { fixInset: r.fixInset as number } : {}),
       ...(pos(r.fixSpacing) && (r.fixSpacing as number) > 0 ? { fixSpacing: r.fixSpacing as number } : {}),
       ...(pos(r.markSpacing) && (r.markSpacing as number) > 0 ? { markSpacing: r.markSpacing as number } : {}),
       ...(pos(r.doorEdge) ? { doorEdge: r.doorEdge as number } : {}),
       ...(pos(r.doorThickness) && (r.doorThickness as number) > 0 ? { doorThickness: r.doorThickness as number } : {}),
       ...Object.fromEntries((["clampW", "plateW", "carrierW"] as const).flatMap((k) => (pos(r[k]) && (r[k] as number) > 0 ? [[k, r[k] as number]] : []))),
+      ...(r.secondLabel === "trunking" || r.secondLabel === "none" ? { secondLabel: r.secondLabel as "trunking" | "none" } : {}),
     };
     if (Object.keys(lr).length) project.layoutRules = lr;
   }

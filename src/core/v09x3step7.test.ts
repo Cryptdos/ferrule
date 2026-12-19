@@ -68,7 +68,7 @@ describe("v0.9 E73: a terminal strip built up piece by piece, numbered as it goe
     const jl = pages.findIndex((pg) => pg.strip!.lines.some((l) => l.jumper));
     expect(pages[jl]!.strip!.lines.some((l) => l.marker === "")).toBe(true);
   }, 60000);
-  test("the break rule on a strip of 40: a jumper over lines 33 to 36 starts the second page; one longer than a page breaks as any other", async () => {
+  test("the break rule on a strip of 40: a jumper over lines 25 to 28 starts the second page; one longer than a page breaks as any other", async () => {
     const { newProject } = await import("./model");
     const { addElement, addJumper, connect } = await import("./ops");
     const { refreshConductors } = await import("./conductors");
@@ -76,17 +76,17 @@ describe("v0.9 E73: a terminal strip built up piece by piece, numbered as it goe
     const p = newProject("x");
     const pg = p.pages[0]!.id;
     const t = Array.from({ length: 40 }, (_, i) => addElement(p, pg, "terminal", [4 + 3 * (i % 40), 40], { params: { strip: "X9" } }));
-    for (let i = 32; i < 35; i++) connect(p, pg, [t[i]!.id, "1"], [t[i + 1]!.id, "1"]);
+    for (let i = 24; i < 27; i++) connect(p, pg, [t[i]!.id, "1"], [t[i + 1]!.id, "1"]);
     refreshConductors(p);
-    addJumper(p, t.slice(32, 36).map((e) => e.id));
+    addJumper(p, t.slice(24, 28).map((e) => e.id));
     const steps = stripSteps(p, { id: "g", kind: "device", x: 0, y: 0, w: 200, h: 50, refs: t.map((e) => e.id) } as never, "X9");
     expect(steps).toHaveLength(2);
-    expect(steps[0]!.lines).toHaveLength(32);
+    expect(steps[0]!.lines).toHaveLength(24);
     expect(steps[1]!.lines[0]!.marker).toBe(steps[1]!.lines[0]!.marker);
     expect(steps[1]!.lines.slice(0, 5).map((l) => l.jumper ?? false)).toEqual([false, false, false, false, true]);
   });
   test("drawn: pick list and where it goes at the left, the fitting list at the right, the strip across the foot", () => {
     const pp = readFileSync(new URL("../web/components/PackPrint.svelte", import.meta.url), "utf8");
-    for (const t of ["Pick list", "Where it goes", '["#", "Marker", "Do", "Done"]', "stripPic(st)"]) expect(pp).toContain(t);
+    for (const t of ["Pick list", "Where it goes", '["Done", "#", "Marker", "Do"]', "stripPic(st)"]) expect(pp).toContain(t);
   });
 });

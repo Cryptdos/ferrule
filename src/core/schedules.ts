@@ -1,6 +1,7 @@
 /**
  * Terminal and cable schedules, generated from the drawing (DESIGN.md §7).
  */
+import { fitOrder } from "./fitorder";
 import { isSocket, socketWords } from "./sockets";
 import { resolveFields } from "./fields";
 import { plantLabel, supplyMark } from "./model";
@@ -12,7 +13,7 @@ import { channelLabel, goesTo, pointType, systemGroups } from "./design";
 import { Nets, wiringOf } from "./wiring";
 import { displayTag, elementTexts, partTag } from "./tags";
 import { address, printedTerminal } from "./xref";
-import { bareTerminalSize, deviceById, earthBarSize, gaItemDevice, gaWords, partSays, stripPartPieces } from "./ga";
+import { bareTerminalSize, deviceById, earthBarSize, gaItemDevice, gaWords, partSays, stripPartPieces, plateTag } from "./ga";
 import { bomWhat, holdsTag, stripBom, stripNames, stripPieces } from "./strips";
 import { controllerName, controllerOfModule, controllersInOrder, moduleTypeName, pointLabel, viewsOf } from "./modules";
 import { formLabel, pointOfPin, printedPin } from "./points";
@@ -105,7 +106,7 @@ function wireNumber(project: Project, seg: Segment): string {
   return project.conductors.find((c) => c.id === seg.conductor)?.number ?? "";
 }
 
-function natural(a: string, b: string) {
+export function natural(a: string, b: string) {
   return a.localeCompare(b, undefined, { numeric: true });
 }
 
@@ -547,6 +548,12 @@ export interface BomRow {
   unit: string;
   /** The tags (or a label plate's text) it's for. */
   tags: string;
+  /** Each of its tags by itself, a label plate's its number (v0.9 E235). */
+  names: string[];
+  /** Cut to length (rail, trunking, an earth bar), so on the cut list and no part of the build pack's (v0.9 E235). */
+  cut?: true;
+  /** Screwed down with fixings of its own maker's (a pan assembly), which aren't counted. */
+  own?: true;
 }
 
 /**
@@ -560,31 +567,32 @@ export function billOfMaterials(project: Project): BomRow[] {
   for (const page of project.pages) {
     if (!page.ga) continue;
     const rows = new Map<string, BomRow & { tagList: string[] }>();
-    const add = (key: string, row: Omit<BomRow, "tags" | "sheet">, tags: string[]) => {
+    const add = (key: string, row: Omit<BomRow, "tags" | "names" | "sheet">, tags: string[], names = tags) => {
       // Where it's laid out: a surface by its name (v0.9 E1), a sheet by its number.
-      const r = rows.get(key) ?? { ...row, sheet: page.surface ? page.title : String(page.number), tags: "", tagList: [], quantity: 0 };
+      const r = rows.get(key) ?? { ...row, sheet: page.surface ? page.title : String(page.number), tags: "", names: [], tagList: [], quantity: 0 };
       r.quantity += row.quantity;
       r.tagList.push(...tags.filter(Boolean));
+      r.names.push(...names.filter((t) => t && !r.names.includes(t)));
       rows.set(key, r);
     };
     for (const it of page.gaItems ?? []) {
       if (it.kind === "rail") {
-        add("rail", { item: "DIN rail 35 mm", maker: "", part: "", quantity: Math.max(it.w, it.h) / 1000, unit: "m" }, []);
+        add("rail", { item: "DIN rail 35 mm", maker: "", part: "", quantity: Math.max(it.w, it.h) / 1000, unit: "m", cut: true }, []);
       } else if (it.kind === "trunking") {
         const across = Math.min(it.w, it.h);
-        add(`trunking:${across}:${it.depth ?? ""}`, { item: it.depth ? `Trunking ${across} × ${it.depth}` : `Trunking ${across} mm wide`, maker: "", part: "", quantity: Math.max(it.w, it.h) / 1000, unit: "m" }, []);
+        add(`trunking:${across}:${it.depth ?? ""}`, { item: it.depth ? `Trunking ${across} × ${it.depth}` : `Trunking ${across} mm wide`, maker: "", part: "", quantity: Math.max(it.w, it.h) / 1000, unit: "m", cut: true }, []);
       } else if (it.kind === "assembly") {
         // A pan assembly (v0.9 E153): one part, its rails, its busbar and its bars in it.
         const dev = gaItemDevice(project, it);
-        add(dev ? `dev:${dev.id}` : "assembly", { item: dev?.name ?? notPicked("Pan assembly"), maker: dev?.maker ?? "", part: dev?.part ?? "", quantity: 1, unit: "each" }, [it.tag ?? ""]);
+        add(dev ? `dev:${dev.id}` : "assembly", { item: dev?.name ?? notPicked("Pan assembly"), maker: dev?.maker ?? "", part: dev?.part ?? "", quantity: 1, unit: "each", own: true }, [it.tag ?? ""]);
       } else if (it.kind === "earthbar") {
         // An earth bar (v0.8 E149, E254): its device when one's picked, else its thread, ways and length × width. No tag.
         const dev = gaItemDevice(project, it);
         const z = earthBarSize(it);
-        if (dev) add(`dev:${dev.id}`, { item: dev.name, maker: dev.maker, part: dev.part, quantity: 1, unit: "each" }, []);
-        else add(`ebar:${z.hole}:${z.points}:${z.length}x${z.width}`, { item: `Earth bar ${z.hole}, ${z.points} ways, ${z.length} × ${z.width} mm`, maker: "", part: "", quantity: 1, unit: "each" }, []);
+        if (dev) add(`dev:${dev.id}`, { item: dev.name, maker: dev.maker, part: dev.part, quantity: 1, unit: "each", cut: true }, []);
+        else add(`ebar:${z.hole}:${z.points}:${z.length}x${z.width}`, { item: `Earth bar ${z.hole}, ${z.points} ways, ${z.length} × ${z.width} mm`, maker: "", part: "", quantity: 1, unit: "each", cut: true }, []);
       } else if (it.kind === "label") {
-        add(`label:${it.w}x${it.h}`, { item: `Label plate ${it.w} × ${it.h} mm`, maker: "", part: "", quantity: 1, unit: "each" }, [resolveFields(it.text ?? "", project).replace(/\n/g, " / ")]);
+        add(`label:${it.w}x${it.h}`, { item: `Label plate ${it.w} × ${it.h} mm`, maker: "", part: "", quantity: 1, unit: "each" }, [resolveFields(it.text ?? "", project).replace(/\n/g, " / ")], [plateTag(it)]);
       } else if (it.kind === "device") {
         const refs = (it.refs ?? []).map((r) => els.get(r)).filter((e): e is Element => !!e);
         const first = refs[0];
@@ -928,14 +936,18 @@ function cutOf(it: GaItem): { section: string; length: number } | null {
 
 /**
  * Every piece cut to length (v0.8 E382), numbered in build order: the panel's surfaces in the build pack's order
- * (v0.9 E85), the backplates first (a detail sheet's frames aren't pieces), trunking first, then DIN rails, then earth bars, each top to bottom and left to right.
+ * (v0.9 E85), the backplates first (a detail sheet's frames aren't pieces), trunking first, in the order it's fitted (v0.9
+ * E242: each piece after what it butts up to), then DIN rails, then earth bars, each top to bottom and left to right.
  */
 export function cutPieces(project: Project): CutPiece[] {
   const out: CutPiece[] = [];
   const order = { trunking: 0, rail: 1, earthbar: 2 } as Record<string, number>;
   const rank = (pg: Page) => BUILD_ORDER.indexOf(pg.ga!.view as (typeof BUILD_ORDER)[number]);
   for (const pg of project.pages.filter((x) => x.ga && x.ga.view !== "detail").sort((a, b) => rank(a) - rank(b))) {
-    const items = (pg.gaItems ?? []).filter((it) => cutOf(it)).sort((a, b) => order[a.kind]! - order[b.kind]! || a.y - b.y || a.x - b.x);
+    // Trunking in the order it goes on, each after what it butts up to (v0.9 E242); the rest top to bottom, left to right.
+    const all = (pg.gaItems ?? []).filter((it) => cutOf(it));
+    const on = new Map(fitOrder(all.filter((it) => it.kind === "trunking").map((it) => ({ id: it.id, x: it.x, y: it.y, w: it.w, h: it.h, up: !!it.upright }))).map((r, i) => [r.id, i]));
+    const items = all.sort((a, b) => order[a.kind]! - order[b.kind]! || (on.get(a.id) ?? 0) - (on.get(b.id) ?? 0) || a.y - b.y || a.x - b.x);
     for (const it of items) out.push({ no: out.length + 1, id: it.id, page: pg.id, sheet: pg.number, ...cutOf(it)! });
   }
   return out;

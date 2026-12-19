@@ -26,7 +26,8 @@ const marksOn = (p: Project, of: string) =>
     .filter((x) => x.title === "Mark out" && (x.of === of || x.of.startsWith(`${of} (pass `)))
     .flatMap((x) => x.marks ?? [])
     .filter((m) => !m.done);
-const checklist = (p: Project) => buildPack(p).filter((x) => x.tables).flatMap((x) => x.tables!.find((t) => t.title === "Holes")?.rows ?? []);
+/** What a surface's marking-out lists say each mark is for (the checklist's holes until v0.9 E235). */
+const listed = (p: Project, of: string) => buildPack(p).filter((x) => x.title === "Mark out" && x.of.startsWith(of)).flatMap((x) => (x.list ?? []).map((r) => r.lines[0]!.what));
 
 describe("v0.9 E6: a door isolator with no cut-out set says so", () => {
   test("KS-01's handle with its device's cut-out taken off: no 65 × 65 hole, Check warns naming it, the pack says so", () => {
@@ -34,9 +35,9 @@ describe("v0.9 E6: a door isolator with no cut-out set says so", () => {
     updateProjectDevice(p, isoDev.id, { cutout: "" });
     expect(doorCutout(p, handle)).toBeNull();
     expect(unset(p)).toEqual(["Door: Q10-16's handle has no cut-out set: give its device a cut-out"]);
-    // Marked out as *cut-out not set* at its centre, and so in the checklist; no hole drilled.
+    // Marked out as *cut-out not set* at its centre, and so in its list; no hole drilled.
     expect(marksOn(p, "Door").find((m) => m.of === "Q10-16")).toMatchObject({ kind: "unset" });
-    expect(checklist(p)).toContainEqual(["Door", "cut-out not set", "1"]);
+    expect(listed(p, "Door").some((w) => w.startsWith("cut-out not set"))).toBe(true);
   });
 
   test("with its device's cut-out, 22.5 round: its hole, and Check quiet", () => {
@@ -53,10 +54,10 @@ describe("v0.9 E5: anything through a door or a side, its face and its cut-out f
     const meter = door.gaItems!.find((it) => it.module === plant.meter?.id || gaItemName(p, it) === "P18-33")!;
     expect([meter.w, meter.h]).toEqual([96, 96]);
     expect(doorCutout(p, meter)).toEqual({ w: 92, h: 92 });
-    // Marked out by its four corners, its face light round it; in the checklist, not drilled.
+    // Marked out by its four corners, its face light round it; in its list, not drilled.
     const m = marksOn(p, "Door").find((x) => x.of === "P18-33")!;
     expect(m).toMatchObject({ kind: "rect", x: Math.round(meter.x + 2), y: Math.round(meter.y + 2), w: 92, h: 92, face: { x: meter.x, y: meter.y, w: 96, h: 96 } });
-    expect(checklist(p)).toContainEqual(["Door", "92 × 92 cut-out", "1"]);
+    expect(listed(p, "Door").filter((w) => w.startsWith("92 × 92"))).toHaveLength(1);
   });
 
   test("the fan through the side: its 112 × 112 cut-out, marked out on the side", () => {

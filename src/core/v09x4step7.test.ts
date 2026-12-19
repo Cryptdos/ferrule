@@ -13,20 +13,6 @@ const pack = buildPack(p);
 const print = readFileSync(new URL("../web/components/PackPrint.svelte", import.meta.url), "utf8");
 const hole = (x: number, y: number): PackMark => ({ kind: "hole", x, y, d: 4 });
 
-test("v0.9 E106: the inventory's and the checklist's tables in one format, grouped by piece or section, Length in mm", () => {
-  const inv = pack.filter((x) => x.title.startsWith("Build inventory")).flatMap((x) => x.tables!);
-  expect([...new Set(inv.map((t) => t.title))]).toEqual(["Cut to length", "Fixings", "Parts to fit"]);
-  expect(inv[0]!.head).toEqual(["Section", "Length, mm", "Qty", "Pieces"]);
-  const holes = pack.filter((x) => x.title.startsWith("Checklist")).flatMap((x) => x.tables!).find((t) => t.title === "Holes")!;
-  for (const t of [inv[0]!, inv.find((x) => x.title === "Fixings")!, holes]) {
-    expect(t.group).toBe(true);
-    // A group's rows are together, so its name is written once.
-    const runs = t.rows.map((r) => r[0]).filter((n, i, a) => n !== a[i - 1]);
-    expect(new Set(runs).size).toBe(runs.length);
-  }
-  expect(print).toContain("{#if !(t.group && j === 0 && i > 0 && t.rows[i - 1]![0] === c)}");
-});
-
 test("v0.9 E108: a plate's fields are filled in wherever the pack and the bill name it", () => {
   const words = JSON.stringify(pack);
   expect(words).not.toContain("{project:");
@@ -41,7 +27,7 @@ describe("v0.9 E109: marks nearer than the mark-out spacing go on another pass",
     const q = structuredClone(p);
     setLayoutRules(q, { markSpacing: 25 });
     expect(layoutRules(parseProject(JSON.parse(JSON.stringify(q)))).markSpacing).toBe(25);
-    for (const pg of buildPack(q).filter((x) => x.title === "Mark out")) {
+    for (const pg of buildPack(q).filter((x) => x.title === "Mark out" && x.runs)) {
       const at = pg.runs!.filter((r) => r.dir === "h").map((r) => r.at).sort((a, b) => a - b);
       for (let i = 1; i < at.length; i++) expect(at[i]! - at[i - 1]!).toBeGreaterThanOrEqual(25);
     }
@@ -66,7 +52,7 @@ describe("v0.9 E111: drill and screw-down steps have their dimensions from the d
       expect(pg.rows[0]!.no).toBe(heavy.length);
     }
     // Every hole marked out is drilled once.
-    const marked = pack.filter((x) => x.title === "Mark out").flatMap((x) => x.marks!.filter((m) => !m.done && (m.kind === "hole" || m.kind === "pilot"))).length;
+    const marked = pack.filter((x) => x.title === "Mark out").flatMap((x) => x.marks!.filter((m) => !m.done && m.kind === "hole")).length;
     expect(drills.reduce((n, x) => n + x.rows[0]!.no, 0)).toBe(marked);
   });
   test("a screw-down step has each thing's corners, as its mark-out had", () => {

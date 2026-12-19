@@ -23,6 +23,8 @@ describe("v0.9 E245: names on a layout", () => {
     expect(layer.indexOf('class="stripplate"')).toBeGreaterThan(layer.indexOf('class="stripend"') === -1 ? 0 : layer.indexOf('class="stripend"'));
   });
   test("the pack's numbers the same", () => {
-    expect(pack.match(/<text class="no"[^\n]*CAP_HEIGHT/g)?.length).toBe(2);
+    const nos = pack.match(/<text class="no"[^\n]*/g) ?? [];
+    expect(nos.length).toBeGreaterThan(1);
+    for (const l of nos) expect(l).toContain("CAP_HEIGHT");
   });
 });

@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  export type SchedulesTab = "terminals" | "cables" | "markers" | "points" | "io" | "plant" | "bom" | "cut" | "network" | "tests";
+  export type SchedulesTab = "terminals" | "cables" | "markers" | "points" | "io" | "plant" | "bom" | "cut" | "labels" | "network" | "tests";
 </script>
 
 <script lang="ts">
@@ -8,6 +8,7 @@
   import Modal from "./Modal.svelte";
   import Swatch from "./Swatch.svelte";
   import { colourCode } from "../../core/wirecolours";
+  import { deviceLabels, LABEL_COLS } from "../../core/devicelabels";
   import { networkCsvRows, networkSchedule } from "../../core/addresses";
   import { testHead, testSheetCsv, testSheets, testSheetsHtml } from "../../core/testsheets";
 
@@ -17,6 +18,8 @@
   const bom = $derived(billOfMaterials(editor.project));
   /** The cut list (v0.8 E382): rails, trunking and earth bars by section and length. */
   const cut = $derived(cutList(editor.project));
+  /** Device labels (v0.9 E253): a row a device, for a label printer. */
+  const labels = $derived(deviceLabels(editor.project));
   const terms = $derived(terminalSchedule(editor.project));
   /** Field cables, one row a cable with its cores under it (v0.6 E43). */
   const cables = $derived(cableSchedule(editor.project));
@@ -67,6 +70,7 @@
     <button class:active={tab === "plant"} onclick={() => (tab = "plant")} title="Plant's points and what they're wired to">Plant points ({plantPts.length})</button>
     <button class:active={tab === "bom"} onclick={() => (tab = "bom")} title="From the panel and the device table">Bill of materials ({bom.length})</button>
     <button class:active={tab === "cut"} onclick={() => (tab = "cut")} title="DIN rail, trunking and earth bars cut to length, by section and length, each piece numbered as the layouts show it">Cut list ({cut.rows.reduce((a, r) => a + r.count, 0)})</button>
+    <button class:active={tab === "labels"} onclick={() => (tab = "labels")} title="A label for each device in the panel and one beside it, for a label printer">Device labels ({labels.length})</button>
     <button class:active={tab === "network"} onclick={() => (tab = "network")} title="Every device on each network, with its address">Network ({netSched.rows.length})</button>
     <button class:active={tab === "tests"} onclick={() => (tab = "tests")} title="The inspection and test of the built panel: sheets to print and fill in by hand">Test sheets</button>
     <span class="grow"></span>
@@ -96,6 +100,8 @@
       <button onclick={printTests} title="The set, A4 landscape, in a new tab to print or save as PDF">Print test sheets</button>
     {:else if tab === "network"}
       <button onclick={() => download(`${base} network.csv`, toCsv(networkCsvRows(netSched), NET_COLS as never))}>Download CSV</button>
+    {:else if tab === "labels"}
+      <button onclick={() => download(`${base} device labels.csv`, toCsv(labels, LABEL_COLS))}>Download CSV</button>
     {:else if tab === "cut"}
       <button onclick={() => download(`${base} cut list.csv`, toCsv(cut.rows.map((r) => ({ ...r, pieces: pieceNumbers(r.pieces) })), [["section", "Section"], ["length", "Length, mm"], ["count", "Quantity"], ["pieces", "Pieces"]]))}>Download CSV</button>
     {:else if tab === "bom"}
@@ -121,6 +127,8 @@
       Made from the project, printed and filled in by hand: nothing written on them is kept here. Each has the same head ({testHead(editor.project).map((h) => `${h.label} ${h.value || "–"}`).join(" · ")}) and ends with Pass / Fail, Value and Remarks, left empty. Rows are in the order they're worked through.
     {:else if tab === "network"}
       Every device on each network, its port's owner first, with its port and the address fields its protocol has, as typed in Design's Network view.
+    {:else if tab === "labels"}
+      Printed on tape by a label printer: one on each device and one beside it, still there when the device is changed (Panel…: Rules of thumb, Second label). A door device has one on its back, as its legend or plate says it at the front. Terminal strips have their markers. In the order they're fitted.
     {:else if tab === "bom"}
       Counted from the GA sheets: devices by the device picked from the device table (or their generic size), terminals each, label plates, and DIN rail and trunking by length.
     {:else}
@@ -228,6 +236,17 @@
         {/each}
         {#each cut.totals as t (t.section)}
           <tr><td><b>Total {t.section}</b></td><td><b>{t.length}</b></td><td></td><td></td></tr>
+        {/each}
+      </tbody>
+    </table>
+  {:else if tab === "labels"}
+    <table>
+      <thead><tr>{#each LABEL_COLS as [, h] (h)}<th>{h}</th>{/each}</tr></thead>
+      <tbody>
+        {#each labels as r (r.id)}
+          <tr>{#each LABEL_COLS as [k] (k)}<td>{r[k]}</td>{/each}</tr>
+        {:else}
+          <tr><td colspan="4" class="hint">No device with a tag laid out on the panel yet.</td></tr>
         {/each}
       </tbody>
     </table>

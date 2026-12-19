@@ -660,8 +660,8 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
     const backSheet = addLayoutSheet(p, "General arrangement: backplate");
     placeView(p, backSheet.id, back.id);
     // Laid out on the plate, 25 mm in from the enclosure: 750 × 1150, measured from its corner (v0.5 A58).
-    addGaItem(p, back.id, { kind: "trunking", x: 0, y: 0, w: 40, h: 1150 });
-    addGaItem(p, back.id, { kind: "trunking", x: 710, y: 0, w: 40, h: 1150 });
+    addGaItem(p, back.id, { kind: "trunking", x: 0, y: 25, w: 40, h: 1100 });
+    addGaItem(p, back.id, { kind: "trunking", x: 710, y: 25, w: 40, h: 1100 });
     const rails = [135, 395, 655, 915];
     // The third rail stops short of the service socket, which is screwed to the plate at its end (v0.9 E219).
     for (const y of rails) {
