@@ -8,11 +8,10 @@
    */
   import { held } from "../keys";
   import { dismiss } from "../dismiss";
-  import { addSystem, deleteSystem, goesTo, moveSystem, needsChannel, pointType, renameSystem, systemGroups } from "../../core/design";
+  import { addSystem, deleteSystem, goesTo, moveSystem, needsChannel, notDrawn, pointType, renameSystem, systemGroups } from "../../core/design";
   import { isPowerForm } from "../../core/points";
   import { plantFlags } from "../checkdots";
   import { itemMarks } from "../pointstatus";
-  import { viewsOf } from "../../core/modules";
   import { plantLabel } from "../../core/ops";
   import type { PlantItem } from "../../core/model";
   import type { Editor } from "../editor.svelte";
@@ -22,7 +21,9 @@
   let q = $state("");
   /** Its filter chips (v0.8 E348): *To draw*, *Unallocated*, *Check*, and *No device* as before. */
   let filter: "" | "nodevice" | "notdrawn" | "unallocated" | "check" = $state("");
-  const drawn = (p: PlantItem) => viewsOf(editor.project, p.id).length > 0;
+  /** What of it isn't on a sheet yet (v0.9 E221), as *To draw* has it: *not drawn*, or which half isn't. */
+  const left = (p: PlantItem) => notDrawn(editor.project, p);
+  const drawn = (p: PlantItem) => !left(p);
   const unallocated = (p: PlantItem) => (p.points ?? []).some((q) => needsChannel(q) && !q.channel);
   const flags = $derived(plantFlags(editor.project, editor.findings));
   /** Each row's mark (v0.9 E131): its points' steps left first, a ! where Check's finding is all that's left. */
@@ -168,11 +169,11 @@
       </div>
       {#if !folded(gk)}
         {#each g.shown as p (p.id)}
-          {@const isDrawn = drawn(p)}
+          {@const still = left(p)}
           {@const mk = marks.get(p.id)}
           <div class="row" class:picked={editor.designPick.plant.includes(p.id)} data-plant={p.id} role="button" tabindex="-1" onclick={(e) => pick(e, p.id)} onkeydown={() => {}}>
             <!-- Its tag on one line, its description under it, and its points' badges (v0.8 E348); Check's dot at its right. -->
-            <span class="tag">{plantLabel(p)}{#if !isDrawn}<span class="off" title="Not drawn yet: To draw places it"> · not drawn</span>{/if}</span>
+            <span class="tag">{plantLabel(p)}{#if still}<span class="off" title="Not all on a sheet yet: To draw places it">{` · ${still}`}</span>{/if}</span>
             {#if mk}<span class="dot {mk.level}" title={mk.said}>{mk.text}</span>{/if}
             <span class="what">{p.description || "–"}</span>
             <span class="badges">

@@ -42,12 +42,8 @@ describe("E85: a common shared by channels on different views is drawn once", ()
 });
 
 describe("E86: Check says when a module view shows no channels (worded for E94)", () => {
-  test("KS-01: an info line for sheet 5's empty DI view, with Show", () => {
-    const k = buildKs01(null);
-    const f = checkProject(k.project).filter((x) => /shows no channels/.test(x.message));
-    expect(f).toEqual([
-      { level: "info", message: "Sheet 5: A5-6A's view shows no channels: set its Channels, or delete it", pageId: k.sheets.views.id, ids: [k.parts.diEmpty.id], group: "Plant and controller" },
-    ]);
+  test("KS-01 has none: a view lands with every channel not drawn (v0.9 E227)", () => {
+    expect(checkProject(buildKs01(null).project).filter((x) => /shows no channels/.test(x.message))).toEqual([]);
   });
 
   test("not for plant (v0.8.x4 E88): a plant view shows every terminal, even a plant with none has no line", () => {

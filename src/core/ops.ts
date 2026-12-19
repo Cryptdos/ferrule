@@ -66,10 +66,10 @@ import {
   type Jumper,
 } from "./model";
 import { canFlip, linkEndTurn, partName, viewLayout, viewLeastWidth, viewTerminalKey, allowedRotation, benchOf, canRotate, nextRotation, tidySelector, parseMade, selectorPoles, selectorPositions, defaultParams, isBar, formatPoints, getSymbol, partPoints, requireSymbol, terminalPoint, terminalNames, viewSides, type ViewSide } from "./symbols";
-import { channelShown, controllerOfModule, moduleTitle, channelsFree, firstFreeChannel, freeSections, moduleType, moduleTypeName, plantDrawnOnce, powerTerminals, runFromTerminals, runTerminals, sectionTerminals, sectionsDrawn, sharedPins, tidyPower, tidyRuns, viewSections, viewsOf, type PlantSection, rolesFor, tidyOutputRoles } from "./modules";
+import { channelShown, controllerOfModule, moduleTitle, channelRuns, channelsFree, freeSections, goneOn, goneText, moduleDrawn, moduleRuns, moduleType, moduleTypeName, nextRun, otherSection, plantDrawnOnce, powerTerminals, runFromTerminals, runOf, undrawnChannels, runTerminals, sectionTerminals, sectionsDrawn, sharedPins, tidyPower, tidyRuns, viewSections, viewsOf, wiresOnGone, type PlantSection, rolesFor, tidyOutputRoles } from "./modules";
 import { channelLabel, renamePointDesign, tidyDesign } from "./design";
 import { cleanPoints, formLabel, formatQuickEntry, mergePoints, isInputForm, missingRefs, parseQuickEntry, pointOfPin, printedPin, tidyRoles } from "./points";
-import { isBlankKey, isWholeNumber, numberTerminals, numbersHidden, terminalById, terminalName, terminalNumber, terminalLabel, terminalsWithoutId } from "./terminals";
+import { goneWas, isBlankKey, isGone, isWholeNumber, numberTerminals, numbersHidden, terminalById, terminalName, terminalNumber, terminalLabel, terminalsWithoutId } from "./terminals";
 import { isFieldWire, isOrthogonal, nearestPointOnRoute, routeOf, simplifyRoute, wiresOffPart } from "./wires";
 import { turnLinkEnd } from "./routing";
 import { contactMade, isMaster, isSlave, isSwitch, lampIn, locate, masterOf } from "./xref";
@@ -522,25 +522,30 @@ export function duplicateElements(project: Project, pageId: string, ids: string[
     const src = getElement(page, id);
     if (src.symbol === "junction") continue;
     // Plant is drawn once (v0.8 E88), a section at a time (E112): a copy of a plant view is placed only for a section not
-    // yet drawn, and shows it. A module view's copy always is.
+    // yet drawn, and shows it. A copy of a module's view has the channels not drawn yet, and there's none once they all
+    // are (v0.9 E227).
     const plantOf = src.symbol === "plant-view" ? project.plant.find((x) => x.id === src.params.plant) : undefined;
     const freeSection = plantOf && !plantOf.module ? freeSections(project, plantOf) : [];
-    if (plantOf && !plantOf.module && freeSection.length !== 1) continue;
+    if (plantOf && (plantOf.module ? moduleDrawn(project, plantOf) : freeSection.length !== 1)) continue;
     const copy: Element = JSON.parse(JSON.stringify(src));
     copy.id = newId("e");
     copy.tag = "";
     copy.links = [];
     copy.pos = clampToArea(snapVec([src.pos[0] + delta[0], src.pos[1] + delta[1]]));
     if (plantOf && !plantOf.module) copy.params.shows = freeSection[0]!;
-    // A copy of a module view is a further view: it starts blank, its Channels to pick (v0.8 E61, E94).
-    else if (copy.symbol === "plant-view") {
-      copy.params.show = "";
-      delete copy.params.first;
-      delete copy.params.count;
-    }
+    // What's crossed out on the one copied stays there (v0.9 E232).
+    if (plantOf) forgetShown(copy);
+    const next = plantOf?.module ? nextRun(project, plantOf) : null;
+    if (next) Object.assign(copy.params, next);
     page.elements.push(copy);
     out.push(copy.id);
+    if (next) {
+      syncPlantViews(project);
+      fitToSheet(project, plantOf!, copy);
+    }
   }
+  // A copy of a plant's view draws the section it says (v0.9 E221), not the one it was copied from.
+  if (out.some((id) => getElement(page, id).symbol === "plant-view")) syncPlantViews(project);
   return out;
 }
 
@@ -564,6 +569,24 @@ export function connect(project: Project, pageId: string, fromRef: TerminalRef, 
   // A plant's terminal can be named by its id where only one shown has it (v0.7 E4); the wire holds its number.
   const from: TerminalRef = [fromRef[0], viewTerminalKey(getElement(page, fromRef[0]), fromRef[1])];
   const to: TerminalRef = [toRef[0], viewTerminalKey(getElement(page, toRef[0]), toRef[1])];
+  for (const ref of [from, to]) notGone(project, page, ref);
+  mayJoin(page, from, to);
+  const seg: Segment = { id: newId("w"), conductor: "", from: [...from], to: [...to], route: "auto", points: [] };
+  page.segments.push(seg);
+  refreshConductors(project);
+  // A new leg is *Auto*: with no colour, it takes what it's connected to, and passes it on (v0.6 E4, v0.8 E92).
+  fillColours(project, { legs: [seg.id] });
+  return seg;
+}
+
+/** No wire starts or ends on a terminal that isn't on its plant or module any more (v0.9 E232). */
+function notGone(project: Project, page: Page, [id, t]: TerminalRef): void {
+  if (isGone(t)) throw new OpError(goneText(project, getElement(page, id), t));
+}
+
+/** What a wire can't join (DR-9): refused where one's drawn, and where one's end is moved (v0.9 E233, `moving`). */
+function mayJoin(page: Page, from: TerminalRef, to: TerminalRef, moving?: Segment): void {
+  const others = moving ? page.segments.filter((s) => s !== moving) : page.segments;
   for (const ref of [from, to]) {
     const el = getElement(page, ref[0]);
     if (!terminalPoint(el, ref[1])) throw new OpError(`${el.symbol} has no terminal "${ref[1]}"`);
@@ -581,21 +604,15 @@ export function connect(project: Project, pageId: string, fromRef: TerminalRef, 
   if (from[0] === to[0] && (!requireSymbol(self.symbol).bridged || self.symbol === "plant-view")) {
     throw new OpError("Can't wire a component across itself");
   }
-  if (page.segments.some((s) => (sameRef(s.from, from) && sameRef(s.to, to)) || (sameRef(s.from, to) && sameRef(s.to, from)))) {
+  if (others.some((s) => (sameRef(s.from, from) && sameRef(s.to, to)) || (sameRef(s.from, to) && sameRef(s.to, from)))) {
     throw new OpError("Those terminals are already wired together");
   }
   // A link end is the end of one wire (A27): a second goes to the wire, as a tee.
   for (const ref of [from, to]) {
-    if (getElement(page, ref[0]).symbol === "link" && page.segments.some((s) => s.from[0] === ref[0] || s.to[0] === ref[0])) {
+    if (getElement(page, ref[0]).symbol === "link" && others.some((s) => s.from[0] === ref[0] || s.to[0] === ref[0])) {
       throw new OpError("A link end is the end of one wire: tee into the wire instead");
     }
   }
-  const seg: Segment = { id: newId("w"), conductor: "", from: [...from], to: [...to], route: "auto", points: [] };
-  page.segments.push(seg);
-  refreshConductors(project);
-  // A new leg is *Auto*: with no colour, it takes what it's connected to, and passes it on (v0.6 E4, v0.8 E92).
-  fillColours(project, { legs: [seg.id] });
-  return seg;
 }
 
 export function deleteSegments(project: Project, pageId: string, ids: string[]): void {
@@ -909,6 +926,67 @@ function segmentAt(page: Page, at: Vec, prefer: string): Segment | undefined {
   return page.segments.find(onRoute);
 }
 
+/** Where a wire's end dropped on another wire joins it: the tee there, made if there's none. */
+function teeAt(project: Project, page: Page, end: { wire: string; at: Vec }): TerminalRef {
+  // On the wire named, where the pointer said (v0.8 E163): its nearest point on that wire's own route, which may be
+  // off the whole-unit grid (a leg fanned or set between two parts at a half unit). Snapping it first moved it off
+  // the wire, refused or, with another wire there, joined to that one.
+  const named = page.segments.find((s) => s.id === end.wire);
+  const near = named ? nearestPointOnRoute(snapVec(end.at), routeOf(page, named)) ?? nearestPointOnRoute(end.at, routeOf(page, named)) : null;
+  const onNamed = near && Math.abs(near[0] - end.at[0]) + Math.abs(near[1] - end.at[1]) <= 1 ? near : null;
+  const at = onNamed ?? snapVec(end.at);
+  const existing = page.elements.find((e) => e.symbol === "junction" && e.pos[0] === at[0] && e.pos[1] === at[1]);
+  if (existing) return [existing.id, "j"];
+  const seg = segmentAt(page, at, end.wire);
+  if (!seg) throw new OpError("That point isn't on a wire");
+  return [splitSegment(project, page.id, seg.id, at).id, "j"];
+}
+
+/**
+ * A wire's end picked up and dropped somewhere else (v0.9 E233): on another terminal, on a wire, where it tees in, or on
+ * bare paper, where it's left loose in a link end. It's the same wire: its number, its size, its cable and a colour set
+ * by hand are kept, and one it takes from its supply is worked out again. What a drawn wire can't join, it can't. A
+ * link end it was on goes, unless it's linked with another sheet's, which would break the pair: that's refused.
+ */
+export function moveWireEnd(project: Project, pageId: string, id: string, end: "from" | "to", to: WireEnd): void {
+  const page = getPage(project, pageId);
+  const seg = getSegment(page, id);
+  const left: TerminalRef = [...seg[end]];
+  const other = seg[end === "from" ? "to" : "from"];
+  const loose = page.elements.find((e) => e.id === left[0] && e.symbol === "link");
+  const was = terminalPoint(getElement(page, left[0]), left[1]);
+  if ("free" in to) {
+    const at = clampToArea(snapVec(to.free));
+    // Loose already: its link end moves there, its name and its partner with it.
+    if (loose) return moveElements(project, pageId, [loose.id], was ? [at[0] - was[0], at[1] - was[1]] : [0, 0]);
+  }
+  if ("terminal" in to && sameRef([to.terminal[0], viewTerminalKey(getElement(page, to.terminal[0]), to.terminal[1])], left)) return;
+  if (loose?.links.length) throw new OpError("This end carries on to another sheet: set its Continues at to Not linked to join it here");
+  if ("wire" in to && to.wire === id) throw new OpError("A wire can't end on itself");
+  const conductor = project.conductors.find((c) => c.id === seg.conductor);
+  const followers = colourFollowers(project, [seg]);
+  let ref: TerminalRef;
+  if ("terminal" in to) ref = [to.terminal[0], viewTerminalKey(getElement(page, to.terminal[0]), to.terminal[1])];
+  else if ("wire" in to) ref = teeAt(project, page, to);
+  else {
+    const at = clampToArea(snapVec(to.free));
+    ref = [addElement(project, pageId, "link", at, { rot: linkEndTurn(at, terminalPoint(getElement(page, other[0]), other[1]) ?? at), params: { source: true }, label: to.label ?? "" }).id, "1"];
+  }
+  notGone(project, page, ref);
+  // Teed into at the tee it's on already.
+  if (sameRef(ref, left)) return;
+  if (!page.segments.includes(seg)) throw new OpError("A wire can't end on itself");
+  mayJoin(page, end === "from" ? ref : other, end === "from" ? other : ref, seg);
+  seg[end] = [...ref];
+  const now = terminalPoint(getElement(page, ref[0]), ref[1]);
+  // Joined where it lay, it's drawn as it was.
+  if (!was || !now || was[0] !== now[0] || was[1] !== now[1]) Object.assign(seg, { route: "auto", points: [] });
+  if (loose) page.elements = page.elements.filter((e) => e !== loose);
+  dropOrphanJunctions(page);
+  refreshConductors(project, conductor && { wire: id, was: conductor });
+  refillFollowers(project, [...followers, ...(seg.colourSet ? [] : [id])]);
+}
+
 /** Draw a wire between two ends, teeing into existing wires where an end is on one. */
 export function wire(project: Project, pageId: string, a: WireEnd, b: WireEnd): Segment {
   const page = getPage(project, pageId);
@@ -926,18 +1004,7 @@ export function wire(project: Project, pageId: string, a: WireEnd, b: WireEnd): 
       made = { el, end };
       return [el.id, "1"];
     }
-    // On the wire named, where the pointer said (v0.8 E163): its nearest point on that wire's own route, which may be
-    // off the whole-unit grid (a leg fanned or set between two parts at a half unit). Snapping it first moved it off
-    // the wire, refused or, with another wire there, joined to that one.
-    const named = page.segments.find((s) => s.id === end.wire);
-    const near = named ? nearestPointOnRoute(snapVec(end.at), routeOf(page, named)) ?? nearestPointOnRoute(end.at, routeOf(page, named)) : null;
-    const onNamed = near && Math.abs(near[0] - end.at[0]) + Math.abs(near[1] - end.at[1]) <= 1 ? near : null;
-    const at = onNamed ?? snapVec(end.at);
-    const existing = page.elements.find((e) => e.symbol === "junction" && e.pos[0] === at[0] && e.pos[1] === at[1]);
-    if (existing) return [existing.id, "j"];
-    const seg = segmentAt(page, at, end.wire);
-    if (!seg) throw new OpError("That point isn't on a wire");
-    return [splitSegment(project, pageId, seg.id, at).id, "j"];
+    return teeAt(project, page, end);
   };
   const from = resolve(a);
   const to = resolve(b);
@@ -1554,16 +1621,7 @@ export function updatePlant(
   if (patch.powerPoints !== undefined) item.powerPoints = [...patch.powerPoints];
   if (patch.description !== undefined) item.description = patch.description.trim();
   if (patch.terminals !== undefined) {
-    const before = item.terminals;
     item.terminals = cleanTerminals(patch.terminals);
-    // Views that showed every terminal go on showing every terminal.
-    for (const page of project.pages) {
-      for (const el of page.elements) {
-        if (el.symbol !== "plant-view" || el.params.plant !== id) continue;
-        const shown = String(el.params.show ?? "").split(",").filter(Boolean);
-        if (before.every((t) => shown.includes(t))) el.params.show = item.terminals.join(",");
-      }
-    }
   }
   if (patch.info !== undefined) {
     if (patch.info.trim()) item.info = patch.info.trim();
@@ -1879,7 +1937,7 @@ function renamePin(project: Project, item: PlantItem, from: string, to: string):
     if (!views.size) continue;
     for (const e of page.elements) {
       if (!views.has(e.id)) continue;
-      e.params.show = String(e.params.show ?? "").split(",").map((t) => (t === from ? to : t)).join(",");
+      for (const k of ["show", "terms"]) e.params[k] = String(e.params[k] ?? "").split(",").map((t) => (t === from ? to : t)).join(",");
     }
     for (const sg of page.segments) {
       for (const r of [sg.from, sg.to]) if (views.has(r[0]) && r[1] === from) r[1] = to;
@@ -1916,21 +1974,17 @@ export function placePlantView(project: Project, pageId: string, plantId: string
   if (item.inPanel && pg.boundaryY !== null && pos[1] > pg.boundaryY) throw new OpError(`${item.tag || "It"} is in the panel: place it above the boundary`);
   // Plant is drawn once (v0.8 E88), a section at a time (E112): a further view shows the section not yet drawn.
   const free = item.module ? [] : freeSections(project, item);
-  if (!item.module && !free.length) throw new OpError(plantDrawnOnce(project, item));
+  // A module's view lands with every channel no other view has (v0.9 E227), and there's none to place once they're all
+  // drawn. A script can give a count, from the first channel free, or terminals named (by their numbers, or ids only
+  // one has, v0.7 E4), from the first channel named to the last.
+  if (item.module ? moduleDrawn(project, item) : !free.length) throw new OpError(plantDrawnOnce(project, item));
   const shows = !item.module && viewsOf(project, plantId).length && free.length === 1 ? free[0] : undefined;
-  // A module view placed from the interface starts blank (v0.8 E94, given 0): its Channels are picked. A script gives a
-  // count (from the first channel free) or terminals named (by their numbers, or ids only one has, v0.7 E4), from the
-  // first channel named to the last; giving neither, a module's first view shows every channel, a further one none.
-  if (item.module && show === undefined) show = viewsOf(project, plantId).length ? 0 : (item.points ?? []).length;
-  const run =
-    item.module && typeof show === "number" && show > 0
-      ? (() => {
-          const first = firstFreeChannel(project, item);
-          return { first, count: Math.min(show, (item.points ?? []).length - first) };
-        })()
-      : item.module && Array.isArray(show)
-        ? runFromTerminals(item, show.map((t) => keyOfTerminal(item, t)))
-        : null;
+  const next = item.module ? nextRun(project, item) : null;
+  if (typeof show === "number" && show < 1) throw new OpError(LEAST_CHANNELS);
+  const named = next && Array.isArray(show) ? runFromTerminals(item, show.map((t) => keyOfTerminal(item, t))) : null;
+  if (next && Array.isArray(show) && !named) throw new OpError(LEAST_CHANNELS);
+  if (named && !undrawnChannels(project, item).includes(named.first)) throw new OpError(`${channelRuns(item, [named.first])} is drawn already: ${moduleRuns(project, item).filter((r) => r.run).map((r) => r.at.address).join(", ")}`);
+  const run = named ?? (next && { ...next, count: typeof show === "number" ? Math.min(Math.floor(show), next.count) : next.count });
   // External only below a boundary (v0.4.x F7): updateZones decides, as for any part.
   const el = addElement(project, pageId, "plant-view", pos, {
     zone: "internal",
@@ -1938,7 +1992,43 @@ export function placePlantView(project: Project, pageId: string, plantId: string
   });
   updateZones(getPage(project, pageId));
   syncPlantViews(project);
+  if (next && show === undefined) fitToSheet(project, item, el);
   return el;
+}
+
+const LEAST_CHANNELS = "A module view shows at least one channel: delete the view to free its channels";
+/** A new module view no wider than a sheet (v0.9 E227): as many of its channels as fit, from its first. */
+function fitToSheet(project: Project, item: PlantItem, el: Element): void {
+  const all = Number(el.params.count ?? 0);
+  const wide = (count: number) => {
+    el.params.count = count;
+    const show = runTerminals(project, item, el);
+    return viewLeastWidth({ ...el, params: { ...el.params, show: show.join(","), ppins: plantPinsParam(item, project, new Set(show)) } });
+  };
+  if (all < 2 || viewLeastWidth(el) <= SHEET_ROOM) return;
+  let [fits, over] = [1, all];
+  while (over - fits > 1) {
+    const mid = (fits + over) >> 1;
+    if (wide(mid) <= SHEET_ROOM) fits = mid;
+    else over = mid;
+  }
+  el.params.count = fits;
+  syncPlantViews(project);
+}
+/** The widest a view's placed, units: the drawing area, three clear at each side. */
+const SHEET_ROOM = AREA_UNITS.w - 6;
+
+/**
+ * What a new view of a plant or a module would be (v0.9 E227), tried on a copy of the project: what follows the pointer
+ * is what lands. Says why, as an OpError, where there's none to place.
+ */
+export function viewToPlace(project: Project, pageId: string, plantId: string): Element["params"] {
+  const copy: Project = JSON.parse(JSON.stringify(project));
+  const page = getPage(copy, pageId);
+  page.boundaryY = null;
+  // At the sheet's foot, so after any view of it there: at the top left it could tie with one, and their ids would say
+  // which is the first.
+  return placePlantView(copy, page.id, plantId, [AREA_UNITS.w, AREA_UNITS.h]).params;
 }
 
 export { plantDrawnOnce } from "./modules";
@@ -1989,25 +2079,21 @@ export function setPlantViewTerminals(project: Project, pageId: string, elId: st
  * its first channel. A blank view takes the first channel no other view has;
  * a view keeps its first channel when its number changes, so a view after it
  * never moves. No more than are free: to the next view's first, or the
- * module's end. Nought makes it blank.
+ * module's end; never none (v0.9 E227): a view that isn't wanted is deleted.
  */
 export function setViewChannels(project: Project, pageId: string, elId: string, count: number, first?: number): void {
   const el = getElement(getPage(project, pageId), elId);
   const item = project.plant.find((x) => x.id === el.params.plant);
   if (el.symbol !== "plant-view" || !item?.module) throw new OpError("Only a module view has Channels");
-  if (count < 1) {
-    delete el.params.first;
-    delete el.params.count;
-  } else {
-    if (first !== undefined) {
-      el.params.first = Math.max(0, Math.floor(first));
-      el.params.count = 1;
-    }
-    const free = channelsFree(project, item, el);
-    if (!free.max) throw new OpError("No channels are free here: the next view starts where this one would");
-    el.params.first = free.first;
-    el.params.count = Math.min(Math.floor(count), free.max);
+  if (!(count >= 1)) throw new OpError(LEAST_CHANNELS);
+  if (first !== undefined) {
+    el.params.first = Math.max(0, Math.floor(first));
+    el.params.count = 1;
   }
+  const free = channelsFree(project, item, el);
+  if (!free.max) throw new OpError("No channels are free here: the next view starts where this one would");
+  el.params.first = free.first;
+  el.params.count = Math.min(Math.floor(count), free.max);
   syncPlantViews(project);
 }
 
@@ -2079,9 +2165,90 @@ export function setGroupSide(project: Project, pageId: string, id: string, group
   else delete el.params.sides;
 }
 
-export const PLANT_VIEW_KEYS = ["plant", "show", "terms", "pdesc", "pinfo", "ppins", "pgroups", "pbo", "pmod", "ptitle", "pmark", "pmarkt", "phide", "first", "count"];
+export const PLANT_VIEW_KEYS = ["plant", "show", "terms", "pdesc", "pinfo", "ppins", "pgroups", "pbo", "psec", "pmod", "ptitle", "pmark", "pmarkt", "phide", "first", "count"];
+
+const keysIn = (el: Element, param: "show" | "terms"): string[] => String(el.params[param] ?? "").split(",").filter(Boolean);
+/** A view starts again from its plant or module (v0.9 E232): a copy, or one stamped for another plant, has lost nothing. */
+export function forgetShown(el: Element): void {
+  for (const k of ["show", "terms", "ppins"]) el.params[k] = "";
+}
+/**
+ * A terminal a view draws that's gone from its plant or module is crossed out there, with its wires (v0.9 E232), under a
+ * key of its own; one that's on it again, and isn't another given its number since, is live again, its wires in place.
+ */
+function keepGone(project: Project, page: Page, el: Element, item: PlantItem): void {
+  const had = keysIn(el, "show");
+  const on = new Set(had);
+  const has = new Set(item.terminals);
+  const to = new Map<string, string>();
+  const back: string[] = [];
+  for (const t of had) {
+    const was = goneWas(t);
+    if (isGone(t)) {
+      if (!has.has(was) || on.has(was)) continue;
+      on.add(was);
+      to.set(t, was);
+      back.push(was);
+    } else if (!has.has(t)) {
+      let k = `!${t}`;
+      while (on.has(k)) k = `!${k}`;
+      on.add(k);
+      to.set(t, k);
+    }
+  }
+  if (!to.size) return;
+  for (const k of ["show", "terms"] as const) el.params[k] = keysIn(el, k).map((t) => to.get(t) ?? t).join(",");
+  const rows = JSON.parse(String(el.params.ppins || "[]")) as string[][];
+  // It's drawn as it was: its number, its id, its group's name; what its channel did is the module's to say, and it's let go.
+  el.params.ppins = JSON.stringify(rows.map((r) => (to.has(r[0]!) ? [to.get(r[0]!)!, ...r.slice(1, 4), "", "", ...r.slice(6)] : r)));
+  for (const s of page.segments) for (const r of [s.from, s.to]) if (r[0] === el.id) r[1] = to.get(r[1]) ?? r[1];
+  for (const c of project.conductors) for (const r of c.terminals) if (r[0] === el.id) r[1] = to.get(r[1]) ?? r[1];
+  // A module's channels back on this view are in its run again.
+  if (!item.module || !back.length) return;
+  const shown = new Set(back);
+  const at = (item.points ?? []).flatMap((q, i) => (channelShown(item, q, shown) ? [i] : []));
+  if (!at.length) return;
+  const run = runOf(el);
+  const first = Math.min(at[0]!, run?.first ?? Infinity);
+  el.params.first = first;
+  el.params.count = Math.max(at.at(-1)! + 1, run ? run.first + run.count : 0) - first;
+}
+
+/** A list of a plant's or module's terminals with a view's crossed ones where they were: each after what it was after. */
+function withGone(list: readonly string[], before: readonly string[]): string[] {
+  const out = [...list];
+  before.forEach((g, i) => {
+    if (!isGone(g)) return;
+    const after = before.slice(0, i).reverse().find((t) => out.includes(t));
+    const next = after === undefined ? before.slice(i + 1).find((t) => out.includes(t)) : undefined;
+    out.splice(after !== undefined ? out.indexOf(after) + 1 : next !== undefined ? out.indexOf(next) : out.length, 0, g);
+  });
+  return out;
+}
+
+/**
+ * Take a view's crossed terminals off it (v0.9 E232), their wires with them: one step to undo. A module's view left
+ * with nothing on it goes too, as none is blank (v0.9 E227).
+ */
+export function takeGoneOff(project: Project, pageId: string, id: string): void {
+  const page = getPage(project, pageId);
+  const el = getElement(page, id);
+  const gone = new Set(goneOn(el));
+  if (!gone.size) throw new OpError("Every terminal here is on it still");
+  const wires = wiresOnGone(page, el).map((s) => s.id);
+  if (wires.length) deleteSegments(project, pageId, wires);
+  for (const k of ["show", "terms"] as const) el.params[k] = keysIn(el, k).filter((t) => !gone.has(t)).join(",");
+  const item = project.plant.find((p) => p.id === el.params.plant);
+  if (item?.module && !keysIn(el, "show").length) return deleteElements(project, pageId, [id]);
+  syncPlantViews(project);
+}
 
 export function syncPlantViews(project: Project): void {
+  // What has gone from a plant or a module since, and what's back (v0.9 E232), before its runs are worked out.
+  for (const page of project.pages) for (const el of page.elements) {
+    const item = el.symbol === "plant-view" ? project.plant.find((p) => p.id === el.params.plant) : undefined;
+    if (item) keepGone(project, page, el, item);
+  }
   // A module's runs kept inside it and apart, before its views' terminals are worked out from them (v0.8 E94).
   for (const item of project.plant) if (item.module) tidyRuns(project, item);
   // A plant's sections (v0.8 E112): its ticks kept to its power points, and what each of its views draws.
@@ -2098,15 +2265,23 @@ export function syncPlantViews(project: Project): void {
       const terms = item?.terminals ?? [];
       // A plant view shows its sections (v0.8 E88, E112); a module view its run of channels (v0.8 E94).
       if (item && !item.module && !powerTerminals(item)) delete el.params.shows;
-      const show = !item ? [] : item.module ? runTerminals(project, item, el) : sectionTerminals(item, sections.get(item.id)?.get(el.id) ?? []);
-      el.params.terms = terms.join(",");
+      const live = !item ? [] : item.module ? runTerminals(project, item, el) : sectionTerminals(item, sections.get(item.id)?.get(el.id) ?? []);
+      const gone = new Set(item ? goneOn(el) : []);
+      const rows = gone.size ? (JSON.parse(String(el.params.ppins || "[]")) as string[][]).filter((r) => gone.has(r[0]!)) : [];
+      const show = gone.size ? withGone(live, keysIn(el, "show")) : live;
+      el.params.terms = (gone.size ? withGone(terms, keysIn(el, "terms")) : terms).join(",");
       el.params.show = show.join(",");
       el.params.pdesc = item?.description ?? "";
       // `{address}` in its Information line: its address on its network (v0.7 E22).
       el.params.pinfo = item?.info?.includes("{address}") ? item.info.replace(/\{address\}/g, addressField(project, item)) : (item?.info ?? "");
-      el.params.ppins = item ? plantPinsParam(item, project, new Set(show)) : "[]";
+      el.params.ppins = item ? plantPinsParam(item, project, new Set(live)) : "[]";
+      if (rows.length) el.params.ppins = JSON.stringify([...(JSON.parse(el.params.ppins) as string[][]), ...rows]);
       delete el.params.pgroups;
       el.params.pbo = item?.power === "others";
+      // The section it doesn't show, on another view or none (v0.8 E120): where its break is, its mark keeps off.
+      const other = otherSection(project, el)?.other;
+      if (other) el.params.psec = other;
+      else delete el.params.psec;
       // Hide terminal numbers (v0.7 E4), only once every terminal has an id (v0.8 E384).
       if (item && numbersHidden(item)) el.params.phide = true;
       else delete el.params.phide;

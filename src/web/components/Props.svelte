@@ -53,8 +53,10 @@
     addJumper,
     removeJumper,
     splitProblem,
+    takeGoneOff,
   } from "../../core/ops";
-  import { channelItems, channelRuns, channelShown, channelsFree, controllerName, elsewhereByView, moduleTitle, otherSection, powerTerminals, sectionsDrawn } from "../../core/modules";
+  import { channelItems, channelRuns, channelShown, channelsFree, controllerName, elsewhereByView, goneOn, moduleTitle, otherSection, powerTerminals, SECTION_NAMES, sectionsDrawn, wiresOnGone } from "../../core/modules";
+  import { startPlacing } from "../placing";
   import { readImage } from "../images";
   import { parseShot, retakeShot, shotName } from "../../core/shots";
   import { retaken } from "../scene3d";
@@ -738,6 +740,16 @@
           }}>{item.module ? "Go to module" : "Go to plant"}</button
         >
       {/if}
+      {@const gone = goneOn(one)}
+      {#if gone.length && item}
+        <!-- Terminals no longer on it (v0.9 E232), crossed out where they're drawn: put right here, or a wire at a time. -->
+        {@const on = wiresOnGone(editor.page, one).length}
+        <div class="sub">Not on it any more</div>
+        <p class="hint">{gone.length === 1 ? "1 terminal is" : `${gone.length} terminals are`} crossed out: {gone.length === 1 ? "it isn't" : "they aren't"} on {plantLabel(item)} any more.{on ? ` ${on === 1 ? "1 wire is" : `${on} wires are`} still on ${gone.length === 1 ? "it" : "them"}: pick one and drag its end onto another terminal.` : ""}</p>
+        <button
+          title={`Take the crossed terminals off this view${on ? `, and the ${on === 1 ? "wire" : `${on} wires`} on ${gone.length === 1 ? "it" : "them"}` : ""}`}
+          onclick={() => { const id = one.id; editor.apply((p) => takeGoneOff(p, editor.pageId, id)); }}>Take {gone.length === 1 ? "it" : "them"} off</button>
+      {/if}
       {@const least = viewLeastWidth(one)}
       <!-- A chosen width (v0.4.x T2): its groups spread with equal gaps, so each drops straight to what it wires to.
            The box holds the width drawn, edge to edge, and starts at its least (v0.6 E6). -->
@@ -806,6 +818,7 @@
         {#if item.points?.length}
           {@const free = channelsFree(editor.project, item, one)}
           {@const now = typeof one.params.count === "number" ? one.params.count : 0}
+          {#if free.max || now}
           <label>
             Channels
             <select
@@ -816,16 +829,17 @@
                 editor.apply((p) => setViewChannels(p, editor.pageId, id, n));
               }}
             >
-              <option value={0}>None: blank</option>
               {#each Array.from({ length: Math.max(free.max, now) }, (_, i) => i + 1) as n (n)}
                 <option value={n}>{n}: {channelRuns(item, Array.from({ length: n }, (_, i) => free.first + i))}</option>
               {/each}
             </select>
           </label>
-          <p class="hint">In sequence from {item.points[free.first]?.name ?? "the first channel free"}; no more than are free, up to the next view's first channel or the module's end. The module keeps one tag, from its first view; points drawn on a later view are referred to with where they are, e.g. <code>A3-23:DO5 (4-10)</code>.</p>
+          <p class="hint">In sequence from {item.points[free.first]?.name ?? "the first channel free"}; up to the next view's first channel or the module's end. What's left goes on another view, from To draw or Ctrl+D. The module keeps one tag, from its first view; points drawn on a later view are referred to with where they are, e.g. <code>A3-23:DO5 (4-10)</code>.</p>
+          {/if}
         {/if}
-        <div class="sub">Labels</div>
-        {#each (item.points ?? []).filter((q) => channelShown(item, q, shown)) as pt (pt.name)}
+        {@const labelled = (item.points ?? []).filter((q) => channelShown(item, q, shown))}
+        {#if labelled.length}<div class="sub">Labels</div>{/if}
+        {#each labelled as pt (pt.name)}
           {#if pointOnChannel(editor.project, { module: item.id, point: pt.name })}
           <label class="joblabel">
             {pt.name}
@@ -879,6 +893,8 @@
               <button class="link-btn" title="Go to that view" onclick={() => editor.goTo(away.at!.el.id)}>Go to</button>
             {:else}
               <span>{away.other === "power" ? "Power" : "Controls"}: not drawn yet</span>
+              <!-- Placed from here as from To draw (v0.9 E221). -->
+              <button class="link-btn" disabled={editor.simulating} title="Place its {SECTION_NAMES[away.other]}: click where on this sheet, or turn to another first" onclick={() => startPlacing(editor, item)}>Place…</button>
             {/if}
           </div>
         {/if}

@@ -893,7 +893,7 @@ export function pointsSchedule(project: Project): PointsRow[] {
           module: m ? tag(m) : "",
           channel: point.channel?.point ?? "",
           via: w?.kind === "via" ? w.relay : "",
-          wired: w ? { direct: "direct", via: "via", confirmed: "confirmed", review: "to review", "not-drawn": "not drawn", "no-channel": "" }[w.kind] : "",
+          wired: w ? { direct: "direct", via: "via", confirmed: "confirmed", half: "one wire", review: "to review", "not-drawn": "not drawn", "no-channel": "" }[w.kind] : "",
         });
       }
     }

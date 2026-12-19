@@ -5,7 +5,7 @@
  * here decides anything for the engineer: allocation is by hand, and a
  * reference to something that's gone is let go, never guessed.
  */
-import { inputsOf, isDigitalOut, moduleType, tidyOutputRoles } from "./modules";
+import { channelRuns, inputsOf, isDigitalOut, moduleType, SECTION_NAMES, sectionLeft, tidyOutputRoles, undrawnChannels } from "./modules";
 import { isDigitalVoltage, sortDigital, DIGITAL_GROUPS, DIGITAL_SIGNALS, DRIVEN_GROUPS, DRIVEN_SIGNALS, READ_GROUPS, READ_SIGNALS, SENSOR_KINDS, VOLT_FREE, clone, isOtherSignal, isOutputType, signalFamily, type OutputType, type SignalGroup, type SensorKind, markLetters, newId, type ChannelRef, type Condition, type DesignTemplate, type Interlock, type IoPoint, type PlantItem, type PlantMark, type PointForm, type Project, plantLabel } from "./model";
 import { OpError, getPlant, renamePointRefs, syncPlantViews } from "./ops";
 import { MAX_CONDITIONS, newInterlock, syncInterlocks } from "./interlocks";
@@ -314,6 +314,7 @@ export function allocate(project: Project, plantId: string, pointName: string, c
   const point = plant.points?.find((p) => p.name === pointName);
   if (!point) throw new OpError(`No point "${pointName}" on that plant`);
   delete point.confirmed;
+  delete point.channelWas;
   if (!channel) {
     delete point.channel;
     syncPlantViews(project);
@@ -352,6 +353,17 @@ export function tidyDesign(project: Project): void {
   const byId = new Map(project.plant.map((p) => [p.id, p]));
   const interlocks = new Set<string>();
   const taken = new Set<string>();
+  // A channel its module lost and has again takes back the point it had (v0.9 E232), if nothing else is on it.
+  for (const it of project.plant)
+    for (const pt of it.points ?? []) {
+      const was = pt.channelWas;
+      const m = was && byId.get(was.module);
+      if (was && (pt.channel || !m?.module)) delete pt.channelWas;
+      else if (was && m!.points?.some((q) => q.name === was.point) && !pointOnChannel(project, was)) {
+        pt.channel = was;
+        delete pt.channelWas;
+      }
+    }
   for (const it of project.plant) {
     if (it.network && !nets.has(it.network)) delete it.network;
     for (const pt of it.points ?? []) {
@@ -360,8 +372,9 @@ export function tidyDesign(project: Project): void {
       const key = `${pt.channel.module}\u0000${pt.channel.point}`;
       // A module's own points are its channels; a panel-only point has none; one point to a channel.
       if (it.module || pt.goesTo === "panel" || !m?.module || !m.points?.some((q) => q.name === pt.channel!.point) || taken.has(key)) {
+        if (!it.module && pt.goesTo !== "panel" && m?.module && !taken.has(key)) pt.channelWas = pt.channel;
+        else delete pt.confirmed;
         delete pt.channel;
-        delete pt.confirmed;
       } else taken.add(key);
     }
     if (it.interlocks) {
@@ -687,7 +700,7 @@ function editDesignPoint(project: Project, it: PlantItem, name: string, patch: P
     const ch = m?.points?.find((q) => q.name === p.channel!.point);
     const t = pointType(p.form);
     if (!t || goesTo(p) === "panel" || !m || !ch || !channelTypes(m, ch).includes(t)) delete p.channel;
-  }
+  } else delete p.channelWas;
   tidyDesign(project);
   syncPlantViews(project);
 }
@@ -787,6 +800,7 @@ function copyRows(
       }
       for (const pt of it.points ?? []) {
         delete pt.channel;
+        delete pt.channelWas;
         for (const c of pt.follows ?? []) c.ref = remap(c.ref);
       }
       for (const x of it.interlocks ?? []) {
@@ -834,7 +848,10 @@ export function designTemplateOf(project: Project, ids: string[], name: string):
   const rows = rowsOf(project, ids);
   const plant = rows.map((src) => {
     const { module: _m, system: _s, ...rest } = plain(src);
-    for (const pt of rest.points ?? []) delete pt.channel;
+    for (const pt of rest.points ?? []) {
+      delete pt.channel;
+      delete pt.channelWas;
+    }
     return rest as PlantItem;
   });
   // Its devices come with it (v0.5 A70).
@@ -959,6 +976,8 @@ export function drawnOn(project: Project, plantId: string): number[] {
 export interface ToDraw {
   item: PlantItem;
   sheets: number[];
+  /** What of it isn't on a sheet yet (v0.9 E221), as `notDrawn` says it; "" once it's all drawn. */
+  left: string;
 }
 
 /**
@@ -969,6 +988,21 @@ export interface ToDraw {
 export const onNetworkOnly = (item: PlantItem): boolean => item.connects === "comms" && !(item.points ?? []).some((p) => p.pins.length);
 
 /**
+ * What of a plant or a module isn't on a sheet yet (v0.9 E221), the one reading for *To draw*, Design's list and the
+ * plant's page: *not drawn* where none of it is, *Controls not drawn* where only its power is, *IO9–IO16 not drawn* for
+ * a module's channels; "" where it's all drawn, or is drawn on the network sheet alone.
+ */
+export function notDrawn(project: Project, item: PlantItem): string {
+  if (onNetworkOnly(item)) return "";
+  if (!drawnOn(project, item.id).length) return "not drawn";
+  const channels = item.module ? undrawnChannels(project, item) : [];
+  if (channels.length) return `${channelRuns(item, channels)} not drawn`;
+  const left = sectionLeft(project, item);
+  return left ? `${SECTION_NAMES[left]} not drawn` : "";
+}
+const drawing = (project: Project) => (item: PlantItem): ToDraw => ({ item, sheets: drawnOn(project, item.id), left: notDrawn(project, item) });
+
+/**
  * Field plant and modules, each with the sheets it's drawn on (none: still
  * to draw), in table and rail order; comms-only plant apart, under `network`,
  * with its network's name (unset: not on a network).
@@ -976,21 +1010,21 @@ export const onNetworkOnly = (item: PlantItem): boolean => item.connects === "co
 export function toDraw(project: Project): { plant: ToDraw[]; panel: ToDraw[]; modules: ToDraw[]; network: { item: PlantItem; net?: string }[]; equipment: ToDraw[] } {
   const groups = systemGroups(project);
   // Panel devices (T3) are counted apart from field plant.
-  const panel = groups.filter((g) => g.panel).flatMap((g) => g.plant).map((item) => ({ item, sheets: drawnOn(project, item.id) }));
+  const panel = groups.filter((g) => g.panel).flatMap((g) => g.plant).map(drawing(project));
   const all = groups.filter((g) => !g.panel).flatMap((g) => g.plant);
   const network = all.filter(onNetworkOnly).map((item) => {
     const net = (project.networks ?? []).find((n) => n.id === item.network)?.name;
     return net ? { item, net } : { item };
   });
-  const plant = all.filter((it) => !onNetworkOnly(it)).map((item) => ({ item, sheets: drawnOn(project, item.id) }));
+  const plant = all.filter((it) => !onNetworkOnly(it)).map(drawing(project));
   const order: string[] = [];
   for (const c of project.controllers ?? []) for (const s of c.slots) if (s.module) order.push(s.module);
   const modules = order
     .map((id) => project.plant.find((p) => p.id === id))
     .filter((p): p is PlantItem => !!p?.module)
-    .map((item) => ({ item, sheets: drawnOn(project, item.id) }));
+    .map(drawing(project));
   // Network equipment (v0.8 E324): under *Networked Devices*, a block each.
-  const equipment = project.plant.filter((p) => !!p.equipment).map((item) => ({ item, sheets: drawnOn(project, item.id) }));
+  const equipment = project.plant.filter((p) => !!p.equipment).map(drawing(project));
   return { plant, panel, modules, network, equipment };
 }
 

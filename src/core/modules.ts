@@ -9,7 +9,8 @@
  */
 import { columnOf } from "./geometry";
 import { POINT_FORMS, POINT_ROLES, plantLabel, sortDigital } from "./model";
-import type { Controller, Element, IoPoint, ModuleInfo, ModuleType, OutputType, Page, PinInfo, PinRole, PlantItem, PointForm, Project } from "./model";
+import type { Controller, Element, IoPoint, ModuleInfo, ModuleType, OutputType, Page, PinInfo, PinRole, PlantItem, PointForm, Project, Segment } from "./model";
+import { isGone, terminalNumber } from "./terminals";
 
 export const MODULE_TYPES: {
   value: ModuleType;
@@ -390,9 +391,9 @@ export function showsChannelOn(item: PlantItem, t: string, shown: ReadonlySet<st
 
 /**
  * A module view's run of channels (v0.8 E94): its first channel (0-based, in
- * the module's list of points) and how many it shows. A view placed starts
- * blank (no run) until its *Channels* is picked. A module with no channels (a
- * host) has no run: its views show every terminal.
+ * the module's list of points) and how many it shows. A view placed has every
+ * channel no other view has drawn (v0.9 E227), dialled back in its *Channels*.
+ * A module with no channels (a host) has no run: its view shows every terminal.
  */
 export interface Run {
   first: number;
@@ -445,6 +446,28 @@ export function firstFreeChannel(project: Project, item: PlantItem, except?: Ele
   for (const { at, run } of moduleRuns(project, item)) if (run && at.el.id !== except?.id) for (let i = run.first; i < run.first + run.count; i++) taken.add(i);
   for (let i = 0; i < n; i++) if (!taken.has(i)) return i;
   return n;
+}
+
+/**
+ * The run a new view of a module lands with (v0.9 E227): from the first channel no view draws, every one after it until
+ * the next view's first or the module's end. Null where every channel's drawn, or the module has none.
+ */
+export function nextRun(project: Project, item: PlantItem): Run | null {
+  const left = undrawnChannels(project, item);
+  if (!left.length) return null;
+  let count = 1;
+  while (left[count] === left[0]! + count) count++;
+  return { first: left[0]!, count };
+}
+/** A module with nothing left to draw on another view: every channel drawn, or, a host with none, drawn at all. */
+export const moduleDrawn = (project: Project, item: PlantItem): boolean =>
+  (item.points ?? []).length ? !undrawnChannels(project, item).length : viewsOf(project, item.id).length > 0;
+/** Why another view of a module isn't placed (v0.9 E227): where its channels are, and what frees some. */
+export function moduleDrawnWhere(project: Project, item: PlantItem): string {
+  const at = moduleRuns(project, item).filter((r) => r.run);
+  if (!at.length) return `${plantLabel(item)} is drawn already, on ${viewsOf(project, item.id)[0]?.address ?? "a sheet"}, with all its terminals`;
+  const where = at.map(({ at: v, run }) => `${channelRuns(item, Array.from({ length: run!.count }, (_, i) => run!.first + i))} on ${v.address}`);
+  return `${plantLabel(item)} is all drawn: ${where.join(", ")}. Lower a view's Channels to free some`;
 }
 
 /**
@@ -554,6 +577,21 @@ export function otherViewPlaces(project: Project, el: Element): string[] {
 }
 
 const shownPins = (el: Element) => String(el.params.show ?? "").split(",").filter(Boolean);
+
+/** The terminals a view draws that are no longer on its plant or module (v0.9 E232), crossed out. */
+export const goneOn = (el: Element): string[] => (el.symbol === "plant-view" ? shownPins(el).filter(isGone) : []);
+/** The wires still on them. */
+export const wiresOnGone = (page: Page, el: Element): Segment[] => {
+  const gone = new Set(goneOn(el));
+  return gone.size ? page.segments.filter((s) => [s.from, s.to].some(([id, t]) => id === el.id && gone.has(t))) : [];
+};
+/** *13 isn't on A16-7 any more* (v0.9 E232): what hovering on one says, and why no new wire lands there. */
+export function goneText(project: Project, el: Element, key: string): string {
+  const item = project.plant.find((p) => p.id === el.params.plant);
+  // Its id where it has no number (a port): the row the view keeps of it.
+  const row = (JSON.parse(String(el.params.ppins || "[]")) as string[][]).find((r) => r[0] === key);
+  return `${terminalNumber(key) || row?.[2] || "This"} isn't on ${item ? plantLabel(item) : "it"} any more`;
+}
 
 /** Where a point is drawn: the first view that shows its first pin (else any of its pins). */
 export function pointView(project: Project, item: PlantItem, point: IoPoint, views = viewsOf(project, item.id)): ViewAt | undefined {
@@ -745,10 +783,19 @@ export function sectionsDrawn(project: Project, item: PlantItem, except?: string
   return out;
 }
 
-/** The sections no view draws yet (both, for a plant with no Power section, count as one). */
+/** The sections no view draws yet (both, for a plant with no Power section, count as one); one with no terminals isn't there. */
 export function freeSections(project: Project, item: PlantItem): PlantSection[] {
   const drawn = sectionsDrawn(project, item);
-  return (["power", "controls"] as PlantSection[]).filter((s) => !drawn.has(s));
+  const split = !!powerTerminals(item);
+  return (["power", "controls"] as PlantSection[]).filter((s) => !drawn.has(s) && (!split || sectionTerminals(item, [s]).length > 0));
+}
+
+/** A section as it's said. */
+export const SECTION_NAMES: Record<PlantSection, string> = { power: "Power", controls: "Controls" };
+/** The section a plant still has to draw (v0.9 E221), the other on a sheet: undefined where both are drawn, or neither. */
+export function sectionLeft(project: Project, item: PlantItem): PlantSection | undefined {
+  const free = item.module ? [] : freeSections(project, item);
+  return free.length === 1 && viewsOf(project, item.id).length ? free[0] : undefined;
 }
 
 /**
@@ -769,8 +816,9 @@ export function otherSection(project: Project, el: Element): { other: PlantSecti
   return at ? { other, at } : { other };
 }
 
-/** Why another view of plant isn't placed (v0.8 E88, E112): where it's drawn. */
+/** Why another view of plant or a module isn't placed (v0.8 E88, E112, v0.9 E227): where it's drawn. */
 export function plantDrawnOnce(project: Project, item: PlantItem): string {
+  if (item.module) return moduleDrawnWhere(project, item);
   const drawn = sectionsDrawn(project, item);
   const power = drawn.get("power");
   const controls = drawn.get("controls");

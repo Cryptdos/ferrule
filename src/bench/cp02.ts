@@ -393,7 +393,7 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   const tap = (rail: Element, x: number): End => [rail, String(x - rail.pos[0])];
   const rail = (d: { id: string }, x: number, y: number, length: number) => add("rail", x, y, { params: { dist: d.id, length, bothEnds: true } });
   // A module placed with nothing named shows every channel still free (v0.8 E94: a view placed by hand starts blank).
-  const view = (it: PlantItem, x: number, y: number, show?: string[]) => placePlantView(p, page.id, it.id, [x, y], show ?? (it.module ? (it.points?.length ?? 0) : undefined));
+  const view = (it: PlantItem, x: number, y: number, show?: string[]) => placePlantView(p, page.id, it.id, [x, y], show);
   const xOf = (v: Element, pin: string) => terminalPoint(v, pin)![0];
   const text = (x: number, y: number, s: string, size = "note", align = "start", width = 0) => {
     const mark = size === "title" ? "# " : size === "heading" ? "## " : "";
@@ -785,7 +785,8 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   w([ups, "2"], tap(ul, xOf(ups, "2")));
   w([ups, "4"], tap(un, xOf(ups, "4")));
   linkOut("ups-fault", [ups, "6"], xOf(ups, "6") + 6, 11, "UPS FAULT");
-  // UPS fault's common on the controller's DI common, wired there.
+  // Its common on 0 V, as the controller's DI common is on its sheet (v0.9 E249: it was drawn to nothing, so DI4 never came on).
+  w([add("rail", xOf(ups, "5"), 12, { params: { dist: D.V0.id, length: 2, drawsAs: "feed" } }), "0"], [ups, "5"]);
   const fSock = add("isolator", 10, 52, { label: "6A TYPE D", params: { function: "breaker", poles: 2, operator: "none" } });
   w(tap(ul, 10), [fSock, "1"]);
   w(tap(un, 13), [fSock, "3"]);
@@ -845,7 +846,8 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   }
   text(xOf(hostV, "1") - 2, B + 8, "RS-485 1: BACnet MS/TP TO THE\nTERMINAL UNITS (BY OTHERS)");
   text(xOf(hostV, "4") + 6, B - 12, "RS-485 2 AND 3: SPARE");
-  text(xOf(hostV, "9") + 16, 20, "PRIMARY ETHERNET TO THE NETWORK SWITCH (PORT 4)");
+  // Under the switch's name, which stands beside it (v0.9 E246).
+  text(xOf(hostV, "9") + 16, 26, "PRIMARY ETHERNET TO THE\nNETWORK SWITCH (PORT 4)");
   // The network switch, on G and G0.
   const nsw = view(NSW, 110, 10);
   setGroupSide(p, page.id, nsw.id, "Power", "bottom");

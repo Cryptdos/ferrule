@@ -4,9 +4,9 @@
  * E50's test of the Terminals window is in `src/web/terminalsopen.test.ts`.
  */
 import { describe, expect, test } from "bun:test";
-import { addController, addModule } from "./controllers";
+import { addController, addModule, generateModule } from "./controllers";
 import { newProject } from "./model";
-import { elsewhereByView } from "./modules";
+import { defaultPattern, elsewhereByView } from "./modules";
 import { addPage, addPlant, placePlantView, setPlantViewTerminals } from "./ops";
 
 describe("v0.8 E51: what's on another view is one line a view", () => {
@@ -55,12 +55,12 @@ describe("v0.8 E51: what's on another view is one line a view", () => {
     const p = newProject("t");
     const pg = p.pages[0]!.id;
     const fan = addModule(p, addController(p, "C").id, { type: "di", channels: 2, pattern: { ids: "DI", group: "DI#" } });
-    const a = placePlantView(p, pg, fan.id, [20, 30]);
-    setPlantViewTerminals(p, pg, a.id, ["1", "2"]);
+    const a = placePlantView(p, pg, fan.id, [20, 30], 1);
     const empty = placePlantView(p, pg, fan.id, [60, 30]);
-    setPlantViewTerminals(p, pg, empty.id, []);
+    // Cut to one channel, the second view has nothing of it left but what's crossed out (v0.9 E232).
+    generateModule(p, fan.id, { ...defaultPattern("di", 1), ids: "DI", group: "DI#" });
     const items = fan.terminals.map((t) => ({ name: t, pins: [t] }));
     expect(elsewhereByView(p, a, items).lines).toEqual([]);
-    expect(elsewhereByView(p, empty, items).lines.map((l) => l.text)).toEqual(["1, 2"]);
+    expect(elsewhereByView(p, empty, items).lines.map((l) => l.text)).toEqual(["1"]);
   });
 });

@@ -9,8 +9,8 @@ import { checkProject } from "../core/checks";
 import { flowOnPage } from "../core/flow";
 import { AREA_UNITS, textUnits } from "../core/geometry";
 import type { Element, Page, Segment } from "../core/model";
-import { channelItems, elsewhereByView, viewsOf } from "../core/modules";
-import { duplicateElements, placePlantView, setPlantViewShows, setViewChannels, setWireColour } from "../core/ops";
+import { goneOn, channelItems, elsewhereByView, viewsOf } from "../core/modules";
+import { deleteElements, duplicateElements, placePlantView, setPlantViewShows, setWireColour } from "../core/ops";
 import { deadPins, pointRef } from "../core/points";
 import * as sim from "../core/sim";
 import { localGeometry, textBounds, viewLayout } from "../core/symbols";
@@ -40,7 +40,7 @@ const away = (s: Segment, v: 1 | -1 | undefined, a: Element) => (v === undefined
 
 describe("KS-01 fixture", () => {
   test("eleven schematic sheets, each with its What to check note, and a door with its backplate (E115); Feeds the eleventh (E143); Backup power and Details after them; Wire text (v0.8.x10); Devices, Network and its diagram (v0.8.x11); Run, Label plates, Inside the door, Filter lamps, Plate details and Legend plates (v0.8.x12); Network equipment (v0.8.x14); Fields and a second (v0.8.x15)", () => {
-    expect(sheetsOf(p).map((x) => x.title)).toEqual(["Current", "No source", "Field wires and colour", "Numbers", "Plant and module views", "Check", "Text on the sheet", "Contacts", "In-line parts at 4 units", "Through the door", "Feeds", "Door", "Backplate", "Backup power", "Details", "Wire text", "Devices", "Network", "Network diagram", "Networked Devices", "Label plates", "Inside the door", "Filter lamps", "Plate details", "Legend plates", "Network equipment", "Fields", "Fields, a second sheet", "Locked blank, a link's colour", "From below, a timer's line", "Contacts of a switch", "Cut list", "Analogue checks", "Controller outputs", "Screens", "Pan assembly", "Pan assembly, continued", "Board", "Sockets and RCBOs"]);
+    expect(sheetsOf(p).map((x) => x.title)).toEqual(["Current", "No source", "Field wires and colour", "Numbers", "Plant and module views", "Check", "Text on the sheet", "Contacts", "In-line parts at 4 units", "Through the door", "Feeds", "Door", "Backplate", "Backup power", "Details", "Wire text", "Devices", "Network", "Network diagram", "Networked Devices", "Label plates", "Inside the door", "Filter lamps", "Plate details", "Legend plates", "Network equipment", "Fields", "Fields, a second sheet", "Locked blank, a link's colour", "From below, a timer's line", "Contacts of a switch", "Cut list", "Analogue checks", "Controller outputs", "Screens", "Pan assembly", "Pan assembly, continued", "Board", "Sockets and RCBOs", "Plant, controllers and their wires"]);
     for (const pg of p.pages.filter((x) => !x.ga)) expect(pg.elements.some((e) => e.symbol === "text" && e.label.startsWith("WHAT TO CHECK"))).toBe(true);
   });
 
@@ -59,7 +59,7 @@ describe("KS-01 fixture", () => {
 
   test("it round-trips through a file", () => {
     const back = parseProject(JSON.parse(JSON.stringify(p)));
-    expect(sheetsOf(back).length).toBe(39);
+    expect(sheetsOf(back).length).toBe(40);
     expect(back.conductors.length).toBe(p.conductors.length);
   });
 });
@@ -368,17 +368,19 @@ describe("KS-01 sheet 5: plant and module views", () => {
     expect(String(parts.uioA!.params.show).split(",")).toContain("5");
     expect(String(parts.uioB!.params.show).split(",")).not.toContain("5");
   });
-  test("its Channels set down to none, the view is blank and C (5) moves to the right with IO4 (E94, E85)", () => {
+  test("its left view deleted, C (5) moves to the right with IO4 (E94, E85)", () => {
     const copy = parseProject(JSON.parse(JSON.stringify(p)));
     const pg = copy.pages[4]!;
-    const view = pg.elements.find((e) => e.id === parts.uioA!.id)!;
     const right = pg.elements.find((e) => e.id === parts.uioB!.id)!;
-    setViewChannels(copy, pg.id, view.id, 0);
-    expect(String(view.params.show)).toBe("");
+    deleteElements(copy, pg.id, [parts.uioA!.id]);
     expect(String(right.params.show).split(",")).toContain("5");
   });
-  test("the DI's second view starts empty, with no Check finding for a terminal on two sheets (E61); Check's info line says it shows none (E86)", () => {
-    expect(parts.diEmpty!.params.show).toBe("");
+  test("the DI made an 8-way from a 12 (v0.9 E232): eight on its first view, DI9 to DI12 crossed on its second with a wire on one; all drawn (E227), and no terminal on two sheets (E61)", () => {
+    expect(parts.diFirst!.params).toMatchObject({ first: 0, count: 8 });
+    expect([goneOn(parts.diFirst!), goneOn(parts.diCut!)]).toEqual([[], ["!13", "!14", "!15", "!16", "!17", "!18"]]);
+    expect(wires.diCut!.from).toEqual([parts.diCut!.id, "!17"]);
+    expect(checkProject(p).filter((f) => /any more/.test(f.message)).map((f) => `${f.level}: ${f.message}`)).toEqual(["warning: Sheet 5: 6 terminals of A5-6A aren't on it any more, 1 wire still on them"]);
+    expect(() => placePlantView(parseProject(JSON.parse(JSON.stringify(p))), p.pages[4]!.id, plant.di!.id, [70, 64])).toThrow(/is all drawn: DI1–DI8 on 5-/);
     expect(checkProject(p).some((f) => /shown on more than one sheet|untick it there/.test(f.message))).toBe(false);
   });
   test("corner layouts (E89): top and right, its break on the left; every side, no break and the words a block of their own", () => {

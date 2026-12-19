@@ -7,7 +7,7 @@
    * set (they're DE-12's, nothing new is held). On a new plant (`fresh`), a choice that has a default (*Hardwired*, *None*)
    * counts as answered only once it's picked; on a plant already set up, its defaults are answers.
    */
-  import { setPlantDesign, type PlantDesign } from "../../core/design";
+  import { notDrawn, setPlantDesign, type PlantDesign } from "../../core/design";
   import { CONNECTS, MARK_LETTERS, PLANT_CLASSES, PLANT_MARKS, type PlantItem } from "../../core/model";
   import { plantDiffersFromDevice, plantLabel, setDevices, takeDeviceTerminals, tookTerminalsText, updatePlant, type TookTerminals } from "../../core/ops";
   import { deviceRows, deviceSuits } from "../../core/devicerows";
@@ -168,7 +168,7 @@
     {#if devFind && found.length <= (dev ? 1 : 0)}<p class="hint">No device suiting a plant matches “{devFind}”.</p>{/if}
     <p class="quiet">
       {#if dev}{[dev.maker, dev.part].filter(Boolean).join(" · ") || dev.name} ·{/if}
-      {drawn.length ? `drawn on sheet ${drawn.join(", ")}` : "not drawn yet"} ·
+      {drawn.length ? `drawn on sheet ${drawn.join(", ")}${notDrawn(editor.project, plant) ? `, its ${notDrawn(editor.project, plant)}` : ""}` : "not drawn yet"} ·
       {#if dev}<button class="link" onclick={() => editor.goToDevice(dev.id)}>Go to device</button>{:else}<button class="link" onclick={() => editor.openDevices([])} title="Parts' devices: make one there, then pick it here">Devices →</button>{/if}
     </p>
     {#if !offered.length}<p class="hint">None of the project's devices suit a plant yet: make one in Parts' devices.</p>{/if}

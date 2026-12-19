@@ -10,6 +10,7 @@
  */
 import { SOCKET_AMPS, SOCKET_BUILT, SOCKET_PHASES, hasIsolator, hasRcd, isCommando, socketAmps, socketBuilt, socketBuiltFor, socketTerminals } from "./sockets";
 import { CAP_HEIGHT, textWidth, wrapText } from "./textwidth";
+import { isGone } from "./terminals";
 import { BUSBAR_COLOUR_OPTIONS } from "./wirecolours";
 import { BLOCK_HALF } from "./blocks";
 import { bomTable, cutTable, legendTable, notesLayout, panelDataTable, revisionTable, wireSizesTable, type LegendEntry } from "./annotations";
@@ -38,7 +39,7 @@ export type Anchor = "start" | "middle" | "end";
 
 /** A primitive; `net` (v0.8 E326) says which network a network diagram's prim is of, read by the Network view's highlight and nothing else. */
 export type Prim = (
-  | { t: "line"; pts: Vec[]; w?: number; /** Dashed; "dashdot": long dash, dot (an earth rail, v0.8 E149). */ dash?: boolean | "dashdot" }
+  | { t: "line"; pts: Vec[]; w?: number; /** In red, not ink: a terminal crossed out (v0.9 E232). */ red?: boolean; /** Dashed; "dashdot": long dash, dot (an earth rail, v0.8 E149). */ dash?: boolean | "dashdot" }
   | { t: "poly"; pts: Vec[]; fill: boolean; /** A translucent marker colour instead of black (highlights). */ tint?: string; /** Left where it is when the part is flipped (v0.6 E5). */ stay?: boolean; /** Paper-white and no outline: what's under it doesn't show (a plant's mark on its edge, v0.7 E6). */ bg?: boolean }
   | { t: "circle"; c: Vec; r: number; fill?: boolean; /** Paper-white inside, to sit over a line. */ bg?: boolean }
   | { t: "arc"; from: Vec; to: Vec; r: number; sweep: 0 | 1 }
@@ -90,6 +91,13 @@ export interface TerminalDef {
   dir: Dir;
 }
 
+/** Where a plant's name goes beside its box (v0.9 E246): the side, the edge it's against, and the middle of it down the box. */
+export interface Beside {
+  side: "left" | "right";
+  x: number;
+  y: number;
+}
+
 export interface Geometry {
   prims: Prim[];
   terminals: TerminalDef[];
@@ -97,6 +105,8 @@ export interface Geometry {
   body: Rect;
   /** Everything drawn, for selection. */
   bbox: Rect;
+  /** How far its name was put from where a drag is measured from (v0.9 E246), where it wasn't dragged. */
+  nameShift?: Vec;
 }
 
 export interface ParamDef {
@@ -154,7 +164,7 @@ export interface SymbolDef {
    */
   bench?: "draft" | "annotate";
   /** `t` carries what the project says about it, where a symbol needs it (tables, notes with fields). */
-  draw(el: Element, t?: GeometryText): { prims: Prim[]; terminals: TerminalDef[]; body: Rect };
+  draw(el: Element, t?: GeometryText): { prims: Prim[]; terminals: TerminalDef[]; body: Rect; beside?: Beside };
   /** Its name as set, where a setting changes what it is (v0.5 A56: a motor set to Pump is a Pump). */
   nameFor?(el: Element): string;
   /**
@@ -3640,9 +3650,12 @@ export function localGeometry(el: Element, texts: string | GeometryText): Geomet
     }
     return [{ ...q, text: filled }];
   });
-  // The label block moved by hand (v0.4.x T14): tags, labels and what's marked part of it.
-  if (el.labelAt && (el.labelAt[0] || el.labelAt[1])) {
-    const [dx, dy] = el.labelAt;
+  // The label block moved by hand (v0.4.x T14): tags, labels and what's marked part of it. One not moved, of plant with
+  // terminals top and bottom, stands beside the box (v0.9 E246).
+  const moved = el.labelAt && (el.labelAt[0] || el.labelAt[1]) ? el.labelAt : undefined;
+  const nameShift = !moved && d.beside ? shiftBeside(prims, d.beside) : undefined;
+  if (moved || nameShift) {
+    const [dx, dy] = (moved ?? nameShift)!;
     for (let i = 0; i < prims.length; i++) {
       const q = prims[i]!;
       if (q.t === "text" && inLabelBlock(q)) prims[i] = { ...q, at: [q.at[0] + dx, q.at[1] + dy] };
@@ -3681,7 +3694,15 @@ export function localGeometry(el: Element, texts: string | GeometryText): Geomet
   }
   // A plant view's text under its box is part of its extent (v0.4.x F4), so the router and checks see it.
   if (el.symbol === "plant-view" && !el.params.pmod) for (const p of prims) if (p.t === "text" && p.block && p.text) bbox = unionRect(bbox, textBounds(p));
-  return { prims, terminals, body, bbox };
+  return { prims, terminals, body, bbox, ...(nameShift ? { nameShift } : {}) };
+}
+
+/** How far a name moves from under its box to stand beside it (v0.9 E246), its lines centred on each other as they were. */
+function shiftBeside(prims: readonly Prim[], at: Beside): Vec | undefined {
+  const boxes = prims.flatMap((p) => (p.t === "text" && p.text && inLabelBlock(p) ? [textBounds(p)] : []));
+  if (!boxes.length) return undefined;
+  const b = boxes.reduce(unionRect);
+  return [at.side === "left" ? at.x - (b.x + b.w) : at.x - b.x, at.y - (b.y + b.h / 2)];
 }
 
 /** A mark's radius: a circle 4 mm across, and the height of a lozenge. */
@@ -4396,16 +4417,19 @@ export function viewLayout(el: Element) {
   // Where the mark sits on the outline (v0.7 E6): `markAt` goes round it, 0–1 along the top left
   // to right, 1–2 down the right, 2–3 along the bottom right to left, 3–4 up the left. Unset, the
   // middle of the edge opposite the view's own side.
+  const breakOn = module || !(bool(el, "pbo", false) || str(el, "psec", "")) ? null : breakEdge(new Set(used), !bool(el, "pbo", false) && str(el, "psec", "") === "controls");
   const markAt = (() => {
     const v = el.params.markAt;
     if (typeof v === "number" && v >= 0 && v < 4) return v;
     // On a free edge (v0.8 E89): the one opposite the view's own if free, else the first free going round; none, as before.
+    // Not one with the break on it (v0.9 E246), unless it's the only one free, and then clear of the notch.
     const mid: Record<ViewSide, number> = { top: 0.5, right: 1.5, bottom: 2.5, left: 3.5 };
     const round: ViewSide[] = ["top", "right", "bottom", "left"];
     const opp = OPPOSITE_SIDE[view];
     const start = round.indexOf(opp);
-    const free = [0, 1, 2, 3].map((i) => round[(start + i) % 4]!).find((sd) => !sideRuns(sd).length);
-    return mid[free ?? opp];
+    const open = [0, 1, 2, 3].map((i) => round[(start + i) % 4]!).filter((sd) => !sideRuns(sd).length);
+    const free = open.find((sd) => sd !== breakOn);
+    return free ? mid[free] : open.length ? mid[open[0]!] + 0.3 : mid[opp];
   })();
   const mark = hasMark ? outlinePoint({ left, right, top, bottom }, markAt) : null;
   const cutLeft = module && !!all.length && !!shown.length && shown[0] !== all[0];
@@ -4449,6 +4473,28 @@ export function textDown(el: Element, lay?: { terms: { side: ViewSide }[]; view:
   if (str(el, "ptext", "") !== "down" || str(el, "pmod", "")) return false;
   const l = lay ?? viewLayout(el);
   return l.view !== "bottom" && !l.terms.some((t) => t.side === "bottom");
+}
+
+/** A crossed terminal's X (v0.9 E232), as heavy as Simulate's (v0.8 E98): its number reads through it. */
+const CROSS = 0.22;
+/** A terminal's box on a view's edge, from the view's layout (v0.8 E144): where its number is, or its name where that has its place. */
+export function terminalBox(lay: ReturnType<typeof viewLayout>, tm: { side: ViewSide; x: number }, named = false): Rect {
+  const B = PLANT.box;
+  const deep = named ? (tm.side === "top" || tm.side === "bottom" ? lay.rowH : lay.rowW) : B;
+  if (tm.side === "top") return { x: tm.x - B / 2, y: lay.top, w: B, h: deep };
+  if (tm.side === "bottom") return { x: tm.x - B / 2, y: lay.bottom - deep, w: B, h: deep };
+  return { x: tm.side === "left" ? lay.left : lay.right - deep, y: tm.x - B / 2, w: deep, h: B };
+}
+
+/** The channels a module view writes *SPARE* under (v0.8 E144): nothing allocated to them, and no wire on them here (`wired`, its terminals with one). */
+export function spareChannels(el: Element, wired: ReadonlySet<string>): string[] {
+  const shown = new Set(str(el, "show", "").split(",").filter(Boolean));
+  const byGroup = new Map<string, boolean>();
+  for (const q of parsePlantPins(str(el, "ppins", ""))) {
+    if (!q.label || !shown.has(q.pin) || isGone(q.pin)) continue;
+    byGroup.set(q.label, (byGroup.get(q.label) ?? false) || !!q.job || wired.has(q.pin));
+  }
+  return [...byGroup].filter(([, used]) => !used).map(([g]) => g);
 }
 
 /** The one drawing of a plant or module view (v0.7 E19), from `viewLayout`: everything is drawn on every side it applies to. */
@@ -4503,9 +4549,9 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
   const free = (sd: ViewSide) => !used.has(sd);
   const [rowStart, rowEnd]: [ViewSide, ViewSide] = rowAcross ? ["left", "right"] : ["top", "bottom"];
   // Power's break on the left, Controls' on the right (v0.8 E137): *POWER BY OTHERS* and *POWER ON 1-8* on the
-  // left, *CONTROLS ON 5-6* on the right; where that edge has terminals, the other free edge.
-  const onRight = section?.other === "controls";
-  const pboEdge = pbo || away ? ((onRight ? ["right", "left", "bottom", "top"] : ["left", "right", "bottom", "top"]) as ViewSide[]).find(free) ?? null : null;
+  // left, *CONTROLS ON 5-6* on the right; where that edge has terminals, along the foot or else the top, never the
+  // opposite side, which says the other thing (v0.9 E246).
+  const pboEdge = pbo || away ? breakEdge(used, section?.other === "controls") : null;
   const broken = new Set<ViewSide>();
   if (pboEdge) broken.add(pboEdge);
   if (module && lay.cutLeft && free(rowStart)) broken.add(rowStart);
@@ -4582,6 +4628,15 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
         const y = a + (DETAIL * CAP_HEIGHT) / 2;
         prims.push(onLeft ? text(left + off + 0.4, y, id, DETAIL, "start", hide ? "term" : "note") : text(right - off - 0.4, y, id, DETAIL, "end", hide ? "term" : "note"));
       }
+    }
+    // One no longer on its plant or module (v0.9 E232): a red X over it, printed too.
+    if (isGone(tm.id)) {
+      const b = terminalBox(lay, tm, hide && !!id);
+      const i = 0.15;
+      for (const pts of [
+        [[b.x + i, b.y + i], [b.x + b.w - i, b.y + b.h - i]],
+        [[b.x + b.w - i, b.y + i], [b.x + i, b.y + b.h - i]],
+      ] as Vec[][]) prims.push({ t: "line", pts, w: CROSS, red: true });
     }
   }
   void rowW;
@@ -4703,8 +4758,20 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
       lines.forEach((l, i) => prims.push(...segPrims(l, (left + right) / 2, ys(offs, i), "middle")));
     }
   }
+  // With terminals top and bottom its name stands beside it (v0.9 E246), clear of the lower ones' wires: on the side with
+  // no terminals and no break, the left first, and clear of its mark.
+  const side = !module && used.has("top") && used.has("bottom") ? (["left", "right"] as const).find((sd) => free(sd) && !broken.has(sd)) : undefined;
+  const markW = side && lay.mark?.edge === side ? markWidth(str(el, "pmark", ""), str(el, "pmarkt", "")) / 2 : 0;
+  const beside: Beside | undefined = side && { side, x: side === "left" ? left - NAME_GAP - markW : right + NAME_GAP + markW, y: (top + bottom) / 2 };
   const terminals: TerminalDef[] = lay.terms.map((tm) => ({ name: tm.id, at: tm.at, dir: tm.dir }));
-  return { prims, terminals, body: { x: eL, y: eT, w: eR - eL, h: eB - eT } };
+  return { prims, terminals, body: { x: eL, y: eT, w: eR - eL, h: eB - eT }, ...(beside ? { beside } : {}) };
+}
+
+/** Between a plant's box, or its mark, and its name beside it (v0.9 E246). */
+const NAME_GAP = 0.8;
+/** The edge a plant view's break is on (v0.8 E137, v0.9 E246): its own side, the right for its Controls and the left for its power, else the foot, else the top; null where all three have terminals. */
+function breakEdge(used: ReadonlySet<ViewSide>, controls: boolean): ViewSide | null {
+  return ([controls ? "right" : "left", "bottom", "top"] as const).find((sd) => !used.has(sd)) ?? null;
 }
 
 /**

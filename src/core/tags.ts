@@ -6,7 +6,7 @@ import { EARTH_DIST, plantLabel, voltageBand, type Element, type Page, type Proj
 import { textUnits } from "./geometry";
 import { textWidth } from "./textwidth";
 import { drawnFromDevice, withDevice } from "./drives";
-import { coilType, contactPole, isBar, madeCode, selectorPositions, parsePlantPins, ratedByDevice, ratingDevice, requireSymbol, type GeometryText } from "./symbols";
+import { coilType, contactPole, isBar, madeCode, selectorPositions, ratedByDevice, ratingDevice, requireSymbol, spareChannels, type GeometryText } from "./symbols";
 import { deviceRatingText, transformerRatingText } from "./devices";
 import { colourText } from "./wirecolours";
 import { panWays } from "./pan";
@@ -104,13 +104,7 @@ function elementTextsOf(el: Element, project: Project): GeometryText {
     // *SPARE* under a channel with nothing allocated to it and no wire on it here (v0.8 E144).
     const page = locate(project, el.id)?.page;
     const wired = new Set((page?.segments ?? []).flatMap((sg) => [sg.from, sg.to].filter((r) => r[0] === el.id).map((r) => r[1])));
-    const shown = new Set(String(el.params.show ?? "").split(",").filter(Boolean));
-    const byGroup = new Map<string, boolean>();
-    for (const q of parsePlantPins(String(el.params.ppins ?? ""))) {
-      if (!q.label || !shown.has(q.pin)) continue;
-      byGroup.set(q.label, (byGroup.get(q.label) ?? false) || !!q.job || wired.has(q.pin));
-    }
-    const spare = [...byGroup].filter(([, used]) => !used).map(([g]) => g);
+    const spare = spareChannels(el, wired);
     if (spare.length) t.spare = spare;
   }
   // A lamp's test terminal fed from a rail by name (v0.8 E142): the rail's name over its stub.

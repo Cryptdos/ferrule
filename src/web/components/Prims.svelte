@@ -46,6 +46,7 @@
         class:hl={lit(p)}
         class:pk={pk(p)}
         class:box={!!p.of}
+        class:red={p.red}
         data-i={onpick ? i : undefined}
         points={pts(p.pts)}
         stroke-width={p.w ?? THIN}
@@ -100,6 +101,10 @@
   ellipse,
   path {
     stroke-width: var(--thin, 0.135);
+  }
+  /* A terminal crossed out (v0.9 E232): red on the sheet and in print alike. */
+  polyline.red {
+    stroke: var(--sim-dead, #d42020);
   }
   .filled {
     fill: var(--prim-ink, #000);

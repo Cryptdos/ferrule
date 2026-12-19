@@ -26,7 +26,7 @@ import { addEquipment, addEquipmentPorts, setEquipmentPorts, updateEquipmentPort
 import { setAddress, setNetworkAddressing, setNetworkSetting } from "../core/addresses";
 import { fillDevicesFromParts } from "./devicefill";
 import type { Avoid } from "libavoid-js";
-import { addController, addModule } from "../core/controllers";
+import { addController, addModule, generateModule } from "../core/controllers";
 import { allocate, setPlantDesign, updateChannel, updateDesignPoint } from "../core/design";
 import { PAN_START, panOf, panParts, panSize } from "../core/pan";
 import { CAPTION_MM, detailAround, detailSpace, deviceSize, gaCandidates, plateTag } from "../core/ga";
@@ -34,7 +34,7 @@ import { refreshConductors } from "../core/conductors";
 import { PANEL_DATA_ROWS, addPanelDataRow, panelSet } from "../core/annotations";
 import { EARTH_DIST, type IoPoint, type Element, type GaItem, type Page, type ParamValue, type PlantItem, type Project, type Segment, newProject } from "../core/model";
 import { UNIT_MM, type Vec } from "../core/geometry";
-import type { ModulePattern } from "../core/modules";
+import { defaultPattern, type ModulePattern } from "../core/modules";
 import { panelPlates } from "../core/ga";
 import { setPanelSet, addWall, arrangeAsNet, ensurePanel, setPanelSize, splitPlate, syncPanel,
   addElement,
@@ -553,16 +553,16 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const ctrl = addController(p, "Test controller");
   const uioPattern: Partial<ModulePattern> = { ids: "IO C", group: "IO#", roles: { IO: "input", C: "common" } };
   const uio = addModule(p, ctrl.id, { type: "uio", channels: 8, pattern: uioPattern });
-  const di = addModule(p, ctrl.id, { type: "di", channels: 8, pattern: { ids: "DI C", group: "DI#", roles: { DI: "input", C: "common" } } });
+  const diPattern: Partial<ModulePattern> = { ids: "DI C", group: "DI#", roles: { DI: "input", C: "common" } };
+  const di = addModule(p, ctrl.id, { type: "di", channels: 12, pattern: diPattern });
   plant.uio = uio;
   plant.di = di;
   // The UIO over two views as runs of channels (E94): IO1–IO3 here, IO4–IO8 beside them. IO3 and IO4 share
   // C (5): drawn once, on the view with IO3, the first channel using it (E85), and named on the other's line.
   parts.uioA = placePlantView(p, page.id, uio.id, [10, 26], 3);
   parts.uioB = placePlantView(p, page.id, uio.id, [60, 26], 5);
-  // The DI: all eight on one view, and a further view placed and left blank (E61, E94).
+  // The DI: eight of its twelve here; the other four by the actuator, where it's then made an 8-way (v0.9 E232).
   parts.diFirst = placePlantView(p, page.id, di.id, [10, 54], 8);
-  parts.diEmpty = placePlantView(p, page.id, di.id, [70, 64]);
   // DI1 carries on to sheet 6's door switch, through a link end.
   // E285 (v0.8.x11): it shows its source's label, wrapped, and dragged under its arrow: its lines centred on it.
   const fromDoor = add("link", 10, 62, { label: "FROM DOOR SWITCH", params: { labelWidth: 4 } });
@@ -656,6 +656,16 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   setExpectation(p, { kind: "should", point: pointRef(uio.id, "IO8"), when: [{ ref: pointRef(uio.id, "IO7"), on: true }], note: "after the actuator's 10 s travel" });
   // One on the actuator's own points (v0.9 E60's case): the Expectations window lists it by plant, IO8's by channel.
   setExpectation(p, { kind: "never", when: [{ ref: pointRef(act.id, "Feedback"), on: true }, { ref: pointRef(act.id, "Control"), on: false }], join: "and", note: "its feedback drops at once" });
+  // The DI made an 8-way from a 12: DI9 to DI12 stay where they're drawn, crossed, DI11's common still on 0 V (v0.9 E232).
+  parts.diCut = placePlantView(p, page.id, di.id, [73, 78]);
+  wires.diCut = w([parts.diCut, "17"], [a0, "28"]);
+  {
+    const a = terminalPoint(parts.diCut, "17")!;
+    const b = terminalPoint(a0, "28")!;
+    wires.diCut.points = [a, [a[0], a[1] + 3], [94, a[1] + 3], [94, 58], [b[0], 58], b];
+    wires.diCut.route = "manual";
+  }
+  generateModule(p, di.id, { ...defaultPattern("di", 8), ...diPattern });
   add("text", 34, 64, {
     label: [
       "WHAT TO CHECK",
@@ -676,13 +686,13 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "The UIO as runs: IO1–IO3 left, IO4–IO8 right. C (5),",
     "IO3's and IO4's, is drawn once, on the left with IO3;",
     "the right view's line names it (E94, E85).",
-    "The DI's second view is blank: an info line in Check.",
-    "The fan's Controls here, its Power (from the panel)",
-    "on sheet 1: each section drawn once. Ctrl+D says so",
-    "(E88, E112).",
-    "The meters (E89): top and right, its break on the free",
-    "left; every side, no break, POWER BY OTHERS dragged",
-    "by itself.",
+    "The DI was a 12-way: DI9 to DI12 are crossed, the",
+    "wire on C (17) kept. Drag its end off; Take them off;",
+    "or make the DI 12 channels, live again (v0.9 E232).",
+    "The fan's Controls here, its Power on sheet 1: each",
+    "section drawn once. Ctrl+D says so (E88, E112).",
+    "The meters (E89): its break on the free left; every",
+    "side, no break, POWER BY OTHERS dragged by itself.",
   ]);
 
   // ---------------------------------------------------------------- 6. Check
@@ -2264,7 +2274,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const caps = { di: true, do: false, ai: ["0–10 V", "4–20 mA"], ao: ["0–10 V"], loop: false };
   updateProjectDevice(p, limited.id, { channelCaps: { all: caps, by: { IO4: { ...caps, ai: ["0–10 V"] } } } });
   note(10, 70, [
-    "ANALOGUE CHECKS (E340, E341, v0.9 E61): this module's device takes 0–10 V and 4–20 mA in (IO4 0–10 V only), doesn't power a loop, 0–10 V out. A sensor's power is its plant's power point. Check warns: IO1's active sensor's power isn't wired; IO3's loop transmitter has nothing powering its loop; IO4 doesn't take 4–20 mA; IO5's PT1000 isn't excited; IO6's valve's G0 doesn't reach the module's common. IO2 is right and quiet.",
+    "ANALOGUE CHECKS (E340, E341, v0.9 E61): this module's device takes 0–10 V and 4–20 mA in (IO4 0–10 V only), doesn't power a loop, 0–10 V out. A sensor's power is its plant's power point. Check warns: IO1's active sensor's power isn't wired; IO3's loop transmitter has nothing powering its loop; IO4 doesn't take 4–20 mA; IO5's PT1000 isn't excited; IO6's valve's G0 doesn't reach the module's common. IO2 is right and quiet. Nudge the module up and back: its wires keep off its channels' names, and are as they were (v0.9 E250).",
   ]);
   // ---------------------------------------------------------------- 34. Controller outputs (v0.8.x16, step 19)
   // E338: a DO-4 generated as relay outputs of 2 A each; E339: a power supply module's 24 V out of 0.2 A. Each with
@@ -2715,6 +2725,87 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     renumber(p);
     refreshConductors(p);
     routePage(avoid, socketSheet);
+  }
+  // ---------------------------------------------------------------- 40. Plant, controllers and their wires (v0.9's seventh build)
+  const bothSheet = sheet("Plant, controllers and their wires");
+  {
+    // v0.9 E249: a digital point's two wires. Its module's commons on 0 V, the inputs' returns on the same rail.
+    const di4 = addModule(p, ctrl.id, { type: "di", channels: 4, pattern: { ids: "DI C", group: "DI#", roles: { DI: "input", C: "common" } } });
+    const do4 = addModule(p, ctrl.id, { type: "do", channels: 4, pattern: { ids: "C NO", group: "DO#", form: "contact", roles: { C: "common", NO: "no" }, outType: "relay", maxA: 2 } });
+    const diV = placePlantView(p, page.id, di4.id, [10, 22]);
+    const doV4 = placePlantView(p, page.id, do4.id, [44, 22]);
+    const b24 = rail(V24!.id, 6, 38, 80);
+    const b0 = rail(V0!.id, 6, 40, 80);
+    const pins = (m: PlantItem, ch: string) => m.points!.find((q) => q.name === ch)!.pins;
+    const onto = (r: Element, el: Element, t: string) => w([r, String(Math.round(terminalPoint(el, t)![0] - r.pos[0]))], [el, t]);
+    for (const c of new Set(di4.points!.map((q) => q.pins[1]!))) onto(b0, diV, c);
+    const contactOn = (x: number, what: string, ch: string, whole: boolean) => {
+      const it = addPlant(p, "", what, ["1", "2"], { prefix: "B", points: [{ name: "Fault", form: "contact", pins: ["1", "2"], roles: { "1": "common", "2": "no" } }] });
+      const v = placePlantView(p, page.id, it.id, [x, 52]);
+      w([diV, pins(di4, ch)[0]!], [v, "2"]);
+      if (whole) onto(b0, v, "1");
+      allocate(p, it.id, "Fault", { module: di4.id, point: ch });
+      return it;
+    };
+    contactOn(8, "Fault, both wires", "DI1", true);
+    plant.returnOff = contactOn(24, "Fault, its return off", "DI2", false);
+    const driven = (x: number, what: string, ch: string, form: "dry-in" | "powered-in", whole: boolean) => {
+      const dry = form === "dry-in";
+      const it = addPlant(p, "", what, ["1", "2"], { prefix: "U", points: [{ name: "Enable", form, pins: ["1", "2"], roles: dry ? { "1": "input", "2": "common" } : { "1": "signal", "2": "return" } }] });
+      const v = placePlantView(p, page.id, it.id, [x, 52]);
+      const [c, no] = pins(do4, ch);
+      w([doV4, no!], [v, "1"]);
+      if (dry && whole) w([doV4, c!], [v, "2"]);
+      if (!dry) onto(b0, v, "2");
+      if (!dry && whole) onto(b24, doV4, c!);
+      allocate(p, it.id, "Enable", { module: do4.id, point: ch });
+      return it;
+    };
+    driven(40, "Enable, both sides", "DO1", "dry-in", true);
+    plant.commonOff = driven(53, "Enable, its common off", "DO2", "dry-in", false);
+    driven(66, "Valve, both sides", "DO3", "powered-in", true);
+    plant.supplyOff = driven(79, "Valve, its supply off", "DO4", "powered-in", false);
+    // v0.9 E246: a drive with its motor out of the right, its break along the foot; and one with it out of the bottom, its
+    // break on the right and its name beside it. v0.9 E221: the first's Controls are on no sheet.
+    const drive = (x: number, what: string, side: "right" | "bottom") => {
+      const it = addPlant(p, "", what, ["L1", "L2", "L3", "E", "U", "V", "W", "PE", "1", "2"], {
+        prefix: "T",
+        pins: Object.fromEntries([...["L1", "L2", "L3", "E"].map((t) => [t, { group: "Mains" }]), ...["U", "V", "W", "PE"].map((t) => [t, { group: "Motor" }])]),
+        points: [
+          { name: "Mains", form: "supply-in", pins: ["L1", "L2", "L3", "E"], roles: { L1: "line", L2: "line", L3: "line", E: "earth" } },
+          { name: "Motor", form: "supply-out", pins: ["U", "V", "W", "PE"], roles: { U: "line", V: "line", W: "line", PE: "earth" } },
+          { name: "Fault", form: "contact", pins: ["1", "2"], roles: { "1": "common", "2": "no" }, goesTo: "panel" },
+        ],
+        power: "panel",
+        powerPoints: ["Mains", "Motor"],
+      });
+      it.mark = "other";
+      it.markText = "VSD";
+      const v = placePlantView(p, page.id, it.id, [x, 12]);
+      setPlantViewShows(p, page.id, v.id, "power");
+      setGroupSide(p, page.id, v.id, "Motor", side);
+      return { it, v };
+    };
+    const sideways = drive(98, "Drive, its motor out of the right", "right");
+    const down = drive(116, "Drive, its motor out of the bottom", "bottom");
+    down.v.pos = [122, 46];
+    const downControls = placePlantView(p, page.id, down.it.id, [98, 50]);
+    plant.sideways = sideways.it;
+    Object.assign(parts, { driveSideways: sideways.v, driveDown: down.v, driveDownControls: downControls });
+    note(6, 68, [
+      "BOTH WIRES (v0.9 E249): Check warns of three, each reaching its",
+      "channel on one wire of its two: a fault whose return isn't on",
+      "0 V, an enable whose common isn't on DO2, and a valve whose",
+      "output has no supply. The other three are right and quiet.",
+    ]);
+    note(84, 72, [
+      "THE DRIVES (v0.9 E246): controls always on the right, or along",
+      "the foot; power on the left. The first's Controls aren't drawn",
+      "(E221): To draw lists them, and Check says so.",
+    ]);
+    renumber(p);
+    refreshConductors(p);
+    routePage(avoid, bothSheet);
   }
   arrangeAsNet(p);
   return {

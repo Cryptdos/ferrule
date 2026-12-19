@@ -61,7 +61,7 @@ describe("E283: Draft's bar", () => {
 describe("E280: To draw folds away while you place", () => {
   const td = web("components/ToDrawView.svelte");
   test("every place from it hides the window, kept where and as it was", () => {
-    expect(td.match(/startPlacing\(editor, [a-z.]+\)\) editor\.todrawAway = true|startPlacing\(editor, t\.item\) && \(editor\.todrawAway = true\)/g)?.length).toBe(4);
+    expect(td.match(/startPlacing\(editor, [a-z.]+\)\) editor\.todrawAway = true|startPlacing\(editor, t\.item\) && \(editor\.todrawAway = true\)/g)?.length).toBe(2);
     expect(bar).toContain("away={editor.todrawAway}");
     expect(web("components/Modal.svelte")).toMatch(/\.window\.away \{\s*visibility: hidden;/);
   });

@@ -20,8 +20,8 @@ import { suppliedNodes } from "./feed";
 import { ampsText, highestPole, supplyLoads } from "./supplyload";
 import { screenCrossings } from "./schedules";
 import { MOUNTING_NAMES, TERMINAL_KINDS, ampsRating, noShaft } from "./devices";
-import { controllerName, modulesOf, moduleTypeName, outputLimit, slotAddress, viewsOf } from "./modules";
-import { isBlankKey, terminalLabel, terminalName, terminalsWithoutId } from "./terminals";
+import { controllerName, goneOn, modulesOf, moduleTypeName, outputLimit, runs, SECTION_NAMES, sectionLeft, slotAddress, viewsOf, wiresOnGone } from "./modules";
+import { isBlankKey, isGone, isWholeNumber, terminalLabel, terminalName, terminalsWithoutId } from "./terminals";
 import { contactPins, elementName, isAnalogueForm, isInputForm, missingRefs, describeExpectation, plantCommons, pointName, printedPin, signalPins, things } from "./points";
 import type { Conductor, Element, GaItem, IoPoint, Page, PlantItem, PointForm, PortKind, Project, Segment } from "./model";
 import { EARTH_DIST, clone, portLabel, portsMate, plantLabel, supplyMark } from "./model";
@@ -37,6 +37,7 @@ import { addressChecks } from "./addresses";
 import { address, isMaster, isSlave, isSwitch, lampIn, masterOf, partnerOf, slavesOf, switchPoles } from "./xref";
 import { channelCaps, channelRefuses, drawnOn, fieldPlant, needsChannel, onNetworkOnly } from "./design";
 import { devicesOn, networkChain, portName } from "./network";
+import { channelRefs } from "./otherwire";
 import { Nets, wiringOf } from "./wiring";
 
 export interface Finding {
@@ -321,18 +322,22 @@ function checkAll(project: Project): Finding[] {
         const map = shownOn.get(el.params.plant) ?? new Map<string, string[]>();
         const shows = String(el.params.show ?? "").split(",").filter(Boolean);
         for (const t of shows) {
+          if (isGone(t)) continue;
           map.set(t, [...(map.get(t) ?? []), page.id]);
         }
         shownOn.set(el.params.plant, map);
-        // A module view showing no channels (v0.8 E86, E94: blank until its Channels are set). A plant view shows every terminal (E88).
         const item = project.plant.find((x) => x.id === el.params.plant);
-        if (item?.module && !shows.length)
+        // Terminals no longer on it, crossed out where they're drawn (v0.9 E232), once a view.
+        const gone = goneOn(el).length;
+        if (item && gone) {
+          const wires = wiresOnGone(page, el).length;
           out.push({
-            level: "info",
-            message: `${sheetName(page)}: ${plantLabel(item)}'s view shows no channels: set its Channels, or delete it`,
+            level: "warning",
+            message: `${sheetName(page)}: ${gone} terminal${gone === 1 ? "" : "s"} of ${plantLabel(item)} ${gone === 1 ? "isn't" : "aren't"} on it any more${wires ? `, ${wires} wire${wires === 1 ? "" : "s"} still on ${gone === 1 ? "it" : "them"}` : ""}`,
             pageId: page.id,
             ids: [el.id],
           });
+        }
         // A plant view drawing nothing (v0.8 E112): every section it asks for is on another view.
         else if (item && !item.module && !shows.length && item.terminals.length)
           out.push({
@@ -360,7 +365,8 @@ function checkAll(project: Project): Finding[] {
     const map = shownOn.get(item.id) ?? new Map<string, string[]>();
     const missing = item.terminals.filter((t) => !map.has(t));
     // Not drawn at all is said once, elsewhere: a module by controllerChecks, plant by Design's checks.
-    const undrawn = !map.size && (!!item.module || design);
+    // So is a plant's section on no sheet, its other drawn (v0.9 E221).
+    const undrawn = (!map.size && (!!item.module || design)) || (design && !!sectionLeft(project, item));
     if (missing.length && !undrawn) {
       const what = item.module ? "Module" : "Plant";
       out.push({ level: "warning", message: `${what} ${plantLabel(item)}: terminal ${missing.join(", ")} not shown on any sheet`, ids: [] });
@@ -1082,6 +1088,19 @@ export function jumperChecks(project: Project): Finding[] {
 
 export function deviceDiffersChecks(project: Project): Finding[] {
   const out: Finding[] = [];
+  // A plant whose terminals aren't its device's, by their numbers alone (v0.9 E232): said, not warned of, as it can be
+  // meant, and one line a plant. An id, a group or their order reading otherwise is said on its page in Design.
+  for (const item of project.plant) {
+    const dev = item.module || !item.device ? undefined : project.devices?.find((d) => d.id === item.device);
+    const its = (dev?.terminals ?? []).flatMap((t) => (t.n ? [t.n] : []));
+    if (!dev || !its.length) continue;
+    const more = numbersOnly(item.terminals, its);
+    const less = numbersOnly(its, item.terminals);
+    if (more === "nothing" && less === "nothing") continue;
+    const one = /^\d+$/.test(more);
+    const said = more === "nothing" ? `its device, ${dev.name}, has ${less} as well` : `${more} ${one ? "isn't" : "aren't"} on its device, ${dev.name}${less === "nothing" ? "" : `, which has ${less} as well`}`;
+    out.push({ level: "info", message: `${plantLabel(item)}: ${said}`, ids: viewsOf(project, item.id).map((v) => v.el.id), design: { plant: item.id } });
+  }
   for (const page of project.pages) {
     for (const el of page.ga ? [] : page.elements) {
       for (const x of partDiffers(project, el)) {
@@ -1532,6 +1551,11 @@ function signalChecks(project: Project, nets: Nets): Finding[] {
 }
 
 /** Names in a list as a finding says them: *A, B and C*. */
+/** Which of two lists of terminals' numbers the other hasn't, as said: *3 and 4*, *5–9 and 12*. */
+const numbersOnly = (a: readonly string[], b: readonly string[]): string => {
+  const ns = a.filter((t) => isWholeNumber(t) && !b.includes(t)).map(Number).sort((x, y) => x - y);
+  return listed(runs(ns.map((n) => [n, String(n)] as const)).split(", ").filter(Boolean));
+};
 const listed = (names: string[]): string => (names.length < 2 ? (names[0] ?? "nothing") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
 
 /**
@@ -1734,8 +1758,7 @@ function analogueChecks(project: Project): Finding[] {
     if (!module || !ch || pt.sensor === "loop") continue;
     const ret = signalPins(pt).ret;
     const mine = ret ? [ret] : plantCommons(plant);
-    const theirs = [signalPins(ch).ret, ...ch.pins.filter((t) => ch.roles?.[t] === "common" || ch.roles?.[t] === "0v")].filter((t): t is string => !!t);
-    const refs = theirs.length ? theirs : [...plantCommons(module), ...(module.module?.commons ?? []).flat()];
+    const refs = channelRefs(module, ch);
     if (!refs.length) continue;
     const ends = new Set(refs.map((t) => find(pinNode(module.id, t))));
     if (mine.some((t) => ends.has(find(pinNode(plant.id, t))))) continue;
@@ -1768,6 +1791,9 @@ export function designChecks(project: Project, opts: { oneHop?: boolean } = {}):
     }
     if (!drawnOn(project, plant.id).length && !onNetworkOnly(plant)) {
       out.push({ level: "info", message: `${tagOf(plant)} ${plant.description}: in Design, not drawn yet (To draw)`.replace("  ", " "), ids: [], design: { plant: plant.id } });
+    } else if (sectionLeft(project, plant)) {
+      // Its power on a sheet and its controls on none, or the other way round (v0.9 E221).
+      out.push({ level: "info", message: `${tagOf(plant)}: its ${SECTION_NAMES[sectionLeft(project, plant)!]} ${sectionLeft(project, plant) === "power" ? "isn't" : "aren't"} drawn yet (To draw)`, ids: viewsOf(project, plant.id).map((v) => v.el.id), pageId: viewsOf(project, plant.id)[0]!.page.id, design: { plant: plant.id } });
     }
     for (const point of plant.points ?? []) {
       if (!needsChannel(point)) continue;
@@ -1783,6 +1809,15 @@ export function designChecks(project: Project, opts: { oneHop?: boolean } = {}):
         out.push({
           level: "warning",
           message: `${pointName(project, plant, point)} isn't wired straight to its channel ${on}: check the drawing, then confirm by hand`,
+          ids: viewsOf(project, plant.id).map((v) => v.el.id),
+          design: { plant: plant.id, point: point.name },
+          confirm: { plant: plant.id, point: point.name },
+        });
+      } else if (w.kind === "half") {
+        // Its signal's wired and its other wire isn't, so it can never come on (v0.9 E249).
+        out.push({
+          level: "warning",
+          message: `${tagOf(plant)} ${point.name}'s ${w.missing}`,
           ids: viewsOf(project, plant.id).map((v) => v.el.id),
           design: { plant: plant.id, point: point.name },
           confirm: { plant: plant.id, point: point.name },

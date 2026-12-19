@@ -118,8 +118,11 @@ export const FORMAT = "ferrule";
  *     and *Allow for* on the part, its device gone (v0.9 E219); no metal shelf (`shelf`): a generic part with a *Depth*
  *     (`depth`), which a part can stand on (v0.9 E226).
  * 114: v0.9.x6 PR 4, no *Pilot* in the rules of thumb (v0.9 E242); *Second label* there (`layoutRules.secondLabel`, v0.9 E253); the finishing checks (`finishingChecks`, v0.9 E256).
+ * 115: v0.9.x6 PR 5, a plant or module view keeps the terminals it draws that are no longer on its plant or module,
+ *     crossed out, under keys of their own (`!13` in `show`, `terms` and `ppins`), with their wires (v0.9 E232); a
+ *     point keeps the channel its module lost (`channelWas`), and the module how that was set up (`lost`).
  */
-export const FORMAT_VERSION = 114;
+export const FORMAT_VERSION = 115;
 
 export type ParamValue = string | number | boolean;
 
@@ -762,6 +765,8 @@ export interface ModuleInfo {
    */
   diWets?: string;
   diReads?: string[];
+  /** The channels *Generate* took off it (v0.9 E232), as they were set up: given back to it with the same names. */
+  lost?: IoPoint[];
 }
 
 /**
@@ -1109,6 +1114,8 @@ export interface IoPoint {
    * both ends as it was when confirmed. Any change there, and it's to review again.
    */
   confirmed?: string;
+  /** The channel it was let go from when its module lost it (v0.9 E232): given back if the module has it again. */
+  channelWas?: ChannelRef;
 }
 
 /** A module's channel: the module (a plant item with `module` set) and the point that is the channel. */

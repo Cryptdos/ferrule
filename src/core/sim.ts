@@ -30,7 +30,7 @@ import { hasIsolator, socketBuilt, socketLines, socketNeutral } from "./sockets"
 import { contactMade, masterOf } from "./xref";
 import { joinGroups, netJoins } from "./conductors";
 import { displayTag } from "./tags";
-import { terminalLabel } from "./terminals";
+import { isGone, terminalLabel } from "./terminals";
 
 // ---------------------------------------------------------------------------
 // Compiled circuit
@@ -439,7 +439,7 @@ export function compile(project: Project): Circuit {
           const item = project.plant.find((p) => p.id === el.params.plant);
           names.set(el.id, item ? plantLabel(item) : "plant");
           if (!item) break;
-          for (const t of String(el.params.show ?? "").split(",").filter(Boolean)) {
+          for (const t of String(el.params.show ?? "").split(",").filter((x) => x && !isGone(x))) {
             links.push({ a: n(el, t), b: pinNode(item.id, t), el: el.id, src: el.id, closed: () => true, fixed: true });
           }
           for (const g of requireSymbol(el.symbol).bridged?.(el, project) ?? []) for (const t of g) viewGroups.set(`${el.id}\u0000${t}`, `${el.id}\u0000${g.join(",")}`);
