@@ -4,13 +4,13 @@
  */
 import { isGeneric } from "./stands";
 import { sheetName } from "./panel";
-import { distributionChecks, supplyChecks, supplyJoins, switchedLineChecks } from "./supplies";
+import { distributionChecks, supplyChecks, supplyJoins, switchedLineChecks, rcdChecks } from "./supplies";
 
 import { drivenText, earthBarDiffers, partDiffers } from "./drives";
 import { levelKinds, levelName, stripFindings, stripNames, stripPieces, terminalSuits } from "./strips";
 import { jumperFault, jumperMisfit, jumperName, jumperTags, terminalConductors } from "./jumpers";
-import { panName, panOf, panSeats, panWays, pansOf } from "./pan";
-import { gaWords, layoutRules, nearTrunking, inClearance, leverFouls, handleFouls, nearDoorEdge, onDoorFrame, DOOR_FRAME, depthClashes, throughPage, placedAs, SUITS, bareTerminalSize, deviceById, gaItemDevice, railUnder, uprightRailUnder, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, hasDoorHandle, paneName, panesUnder, isWallView, gaSize, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
+import { drawnLines, panName, panOf, panSeats, panWays, pansOf, wayName } from "./pan";
+import { gaWords, layoutRules, nearTrunking, inClearance, leverFouls, handleFouls, nearDoorEdge, onDoorFrame, DOOR_FRAME, depthClashes, throughPage, placedAs, overRail, surfaceIn, SUITS, bareTerminalSize, deviceById, gaItemDevice, railUnder, uprightRailUnder, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, hasDoorHandle, paneName, panesUnder, isWallView, gaSize, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
 import { PLATE_HOLE_MM, fitPlateText, plateFitNote, plateFixing, plateHoles, plateLineSizes, plateRoom, plateTextBox, symbolBox } from "./plates";
 import { textWidth } from "./textwidth";
 import { resolveFields } from "./fields";
@@ -413,7 +413,7 @@ function checkAll(project: Project): Finding[] {
   // What supplies give and loads take (v0.4.x M11), and distributions nothing supplies (F2).
   if (project.pages.some((pg) => pg.segments.length)) {
     const circuit = compile(project);
-    out.push(...distributionChecks(project, circuit), ...supplyChecks(project, circuit), ...switchedLineChecks(project, circuit));
+    out.push(...distributionChecks(project, circuit), ...supplyChecks(project, circuit), ...switchedLineChecks(project, circuit), ...rcdChecks(project, circuit));
     // A supply's load against its rating is Simulate's alone (v0.8 E107): CK-18 is withdrawn.
   }
 
@@ -833,16 +833,22 @@ export function mountingChecks(project: Project): Finding[] {
       if (it.kind !== "device" || it.stands || !page.ga || page.ga.view === "detail") continue;
       const ticks = gaItemDevice(project, it)?.mounting;
       if (!ticks?.length) continue;
-      const as = placedAs(project, page, it);
-      if (ticks.includes(as)) continue;
+      // Where it is, by itself; on a rail inside the door it's on a rail, not the door.
+      const view = page.ga.view;
+      const on = surfaceIn(view);
+      const as = view === "door-back" && overRail(page, it) ? "din" : placedAs(project, page, it);
+      // On a side, the top, the bottom or an internal wall, *Side* is what a part screwed down there is ticked for (v0.9 E222).
+      const wall = isWallView(view);
+      if (ticks.includes(as) || (wall && as === "backplate" && ticks.includes("side"))) continue;
       const who = gaItemName(project, it) || "a device";
       const at = `${sheetName(page)}: ${who}`;
+      const wants = MOUNTING_NAMES[as === "backplate" && wall ? "side" : as];
       const msg =
-        as === "backplate" && ticks.includes("din")
+        (as === "backplate" && ticks.includes("din")) || (as === "side" && ticks.length === 1 && ticks[0] === "din")
           ? `${at} is DIN rail mounted and on no rail`
           : as === "din" && ticks.includes("backplate")
-            ? `${at} is screwed to the backplate and sits over a rail`
-            : `${at} is ${as === "din" ? "on a DIN rail" : as === "backplate" ? "screwed to the backplate" : as === "door" ? "on a door" : "on a side"}, and its device isn't ticked ${MOUNTING_NAMES[as]}`;
+            ? `${at} is screwed ${wall ? "down" : "to the backplate"} and sits over a rail`
+            : `${at} ${as === "din" ? `is on a DIN rail${view === "backplate" ? "" : ` on ${on}`}` : as === "backplate" ? (wall ? `is screwed down on ${on}` : "is screwed to the backplate") : as === "side" ? `goes through ${on}` : `is on ${on}`}, and its device isn't ticked ${wants}`;
       out.push({ level: "warning", message: msg, pageId: page.id, ids: [it.id] });
     }
   return out;
@@ -1095,7 +1101,7 @@ export function deviceDiffersChecks(project: Project): Finding[] {
  * device picked for it with fewer ways is too small.
  */
 export function blockWaysChecks(project: Project): Finding[] {
-  const out: Finding[] = panChecks(project);
+  const out: Finding[] = [...panChecks(project), ...panLineChecks(project)];
   for (const page of project.pages) {
     if (page.ga) continue;
     for (const el of page.elements) {
@@ -1111,6 +1117,42 @@ export function blockWaysChecks(project: Project): Finding[] {
           ids: [el.id],
         });
     }
+  }
+  return out;
+}
+
+const LINE_NAMES = ["L1", "L2", "L3"];
+/**
+ * A breaker on a line of a pan's way it isn't drawn on (v0.9 E220): the busbar would feed it from another line than its
+ * sheet shows. Each pole's line as it's drawn against the poles of the way it covers; a pole drawn on the neutral is
+ * said too, where the breaker is as wide as its poles and so puts it on a line. One not wired yet is passed over, and a
+ * board of single pole ways has no lines marked to compare.
+ */
+export function panLineChecks(project: Project): Finding[] {
+  const out: Finding[] = [];
+  const and = (xs: string[]) => (xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+  for (const { it, page, seat, els } of panSeats(project)) {
+    const el = els[0];
+    const s = panOf(project, seat.asm);
+    if (!seat.pole || !el || el.symbol !== "isolator" || s.poles !== 3) continue;
+    const rows = seat.rows ?? 1;
+    const covered = Array.from({ length: Math.min(rows, s.poles) }, (_, i) => seat.pole!.line + i);
+    const d = drawnLines(project, el);
+    const left = [...covered];
+    const off = d.lines.filter((l) => {
+      const i = left.indexOf(l);
+      if (i >= 0) left.splice(i, 1);
+      return i < 0;
+    });
+    const onNeutral = d.neutral > 0 && Math.round((rows * s.pitch) / 18) >= d.poles;
+    if (!off.length && !onNeutral) continue;
+    const drawn = [...d.lines].sort().map((l) => LINE_NAMES[l]!);
+    out.push({
+      level: "error",
+      message: `${sheetName(page)}: ${gaItemName(project, it) || "a breaker"} is drawn on ${and([...drawn, ...(onNeutral ? ["the neutral"] : [])])}, and on ${panName(seat.asm)} it's on ${and(covered.map((l) => wayName(s, seat.pole!.way, l, 1)))}`,
+      pageId: page.id,
+      ids: [it.id],
+    });
   }
   return out;
 }

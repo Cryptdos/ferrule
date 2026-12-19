@@ -158,7 +158,8 @@ describe("E153: on the schematic, nothing that isn't drawn", () => {
     const { project } = ks;
     const says = checkProject(project).map((f) => f.message);
     expect(says).toContain("TWO ON L2 Power (M6-64): V and W are both on L2");
-    expect(says.some((m) => m.includes("PAN1") || m.includes("PAN_"))).toBe(false);
+    // But the one case on a wrong line (v0.9 E220), which names the pan's own.
+    expect(says.filter((m) => m.includes("PAN1") || m.includes("PAN_"))).toHaveLength(1);
     // A 24 V lamp on the pan's side: said of the pan's supply alone.
     const p = newProject("two");
     const pg = p.pages[0]!;
@@ -199,7 +200,7 @@ describe("E153: on the schematic, nothing that isn't drawn", () => {
   });
   test("KS-01: the neutrals and earths come off their rails to the boundary, with no bar drawn", () => {
     const { project: p, parts } = ks;
-    expect([...panWays(p).values()].map((w) => [w.name, w.hole]).sort((a, b) => Number(a[1]) - Number(b[1]))).toEqual([["1L1", 1], ["1L2", 2], ["1L3", 3], ["2TP", 4], ["5TP", 13]]);
+    expect([...panWays(p).values()].map((w) => [w.name, w.hole]).sort((a, b) => Number(a[1]) - Number(b[1]))).toEqual([["1L1", 1], ["1L2", 2], ["1L3", 3], ["2TP", 4], ["3L2", 8], ["5TP", 13]]);
     for (const el of [parts.panN1!, parts.panE1!, parts.panN2!, parts.panE2!]) expect(el.params.strip).toBe("X13");
     const feeds = p.pages.flatMap((pg) => pg.segments.map((s) => [s, new Map(pg.elements.map((e) => [e.id, e]))] as const)).filter(([s]) => [s.from[0], s.to[0]].includes(parts.panN1!.id));
     expect(feeds.some(([s, m]) => [s.from[0], s.to[0]].some((id) => m.get(id)?.symbol === "rail"))).toBe(true);
@@ -253,10 +254,10 @@ describe("E153: Check, the bill of materials, the pack and the 3D view", () => {
     expect(steps.some((s) => s.title.includes("On PAN1: its incomer"))).toBe(true);
     // Four to a step, as any run of parts is.
     const ways = steps.filter((s) => s.title.includes("On PAN1: its ways"));
-    expect(ways.flatMap((s) => s.rows!).map((r) => r.note)).toEqual(["1L1", "1L2", "1L3", "2TP", "5TP"]);
+    expect(ways.flatMap((s) => s.rows!).map((r) => r.note)).toEqual(["1L1", "1L2", "1L3", "2TP", "3L2", "5TP"]);
     expect(ga.pan!.kind).toBe("assembly");
     // Each with its top where it is: towards the busbar, the left's at their right and the right's at their left.
-    expect(ways.flatMap((s) => s.items).filter((x) => x.heavy).map((x) => x.top)).toEqual(["right", "right", "right", "left", "right"]);
+    expect(ways.flatMap((s) => s.items).filter((x) => x.heavy).map((x) => x.top)).toEqual(["right", "right", "right", "left", "right", "right"]);
     // Its four fixings marked out and counted, its corners not.
     const marks = pack.find((s) => s.title === "Mark out" && s.of === "Backplate C1")!.marks!;
     expect(marks.map((m) => m.kind)).toEqual(["pilot", "pilot", "pilot", "pilot"]);

@@ -2449,11 +2449,16 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const way5 = way(r37, 70, "PUMP", 0, 3);
   const sock2 = singlePhase(r37, way1c, 18, "Field sockets, outside");
   threePhase(r37, way5, 70, "Board pump", false);
+  // v0.9 E220: a breaker drawn on PAN_L1 and put on the pan's 3L2, as a build before it let one be.
+  const wrongLine = way(r37, 48, "WRONG LINE", 0, 1);
+  const wrongLamp = add("lamp", 48, 36, { label: "BOARD LIGHT" });
+  w([wrongLine, "2"], [wrongLamp, "+V"]);
+  w([wrongLamp, "-V"], [rail(PAN[3]!.id, 44, 44, 10), "4"]);
   add("text", 8, 78, { params: { width: 70 }, label: [
     "WHAT TO CHECK",
-    "The same pan on a second sheet (E153): SOCKET 2 is 1L3, PUMP is 5TP. Pick a breaker: Properties says its way, and the bar and hole its neutral and earth go in (1L3: left bar, hole 3). Move it to another way on the backplate and both follow.",
+    "The same pan on a second sheet (E153): SOCKET 2 is 1L3, PUMP is 5TP. Pick a breaker: Properties says its way, and the bar and hole its neutral and earth go in (1L3: left bar, hole 3). Move it to another way on the backplate and both follow. WRONG LINE (E220) is drawn on L1 and sits at 3L2: Check says so. Drag it along its way and it goes back to its own line.",
   ].join("\n") });
-  Object.assign(parts, { panLights: way1, panHeater: way1b, panFanWay: way2, panPumpWay: way5, panLamp, panSocket2: way1c, panN1: sock1.n, panE1: sock1.e, panN2: sock2.n, panE2: sock2.e });
+  Object.assign(parts, { panLights: way1, panHeater: way1b, panFanWay: way2, panPumpWay: way5, panLamp, panSocket2: way1c, wrongLine, panN1: sock1.n, panE1: sock1.e, panN2: sock2.n, panE2: sock2.e });
   const boardSheet = addLayoutSheet(p, "Board");
   parts.apartOff = apartOff;
   parts.apartMains = apartMains;
@@ -2593,7 +2598,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     panMain.device = made("Switch disconnector 4P 125 A, block", "SD-125/4", "isolator", 180, 170, { d: 110, poles: 4, ratedA: 125, style: "block", mounting: ["backplate"] });
     const one = made("MCB 1P 6 A type B", "MCB-6B1", "mcb", 18, 90, { poles: 1, ratedA: 6, prints: "type B" });
     const tp = made("MCB 3P 10 A type C", "MCB-10C3", "mcb", 54, 90, { poles: 3, ratedA: 10, prints: "type C" });
-    way1.device = way1b.device = way1c.device = one;
+    way1.device = way1b.device = way1c.device = wrongLine.device = one;
     way2.device = way5.device = tp;
     // Its incomer a block (v0.9 E187), so its place, and the pan with it, are wider than a modular switch's.
     const pan = { ...PAN_START, incomer: "block" as const };
@@ -2610,6 +2615,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       const q = at.poles.find((x) => x.way === w && x.line === line)!;
       put(el, q.x + q.w / 2, q.y + (rows * q.h) / 2);
     }
+    const q3 = at.poles.find((x) => x.way === 3 && x.line === 1)!;
+    addGaItem(p, c1.id, { kind: "device", x: asm.x + q3.x, y: asm.y + q3.y, w: q3.w, h: q3.h, upright: true, refs: [wrongLine.id] });
     const board = addGaItem(p, c1.id, { kind: "detail", x: asm.x - 10, y: asm.y - 10, w: asm.w + 20, h: asm.h + 20, text: "BOARD" });
     addGaItem(p, boardSheet.id, { kind: "frame", detail: board.id, x: 20, y: 0, w: 1, h: 1, zoom: 1 / 3 });
     // The whole of C1 beside it, as every surface with something on it has a view on a sheet.
@@ -2648,10 +2655,46 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     onto(rail(EARTH_DIST, 27, 40, 5), e, "1");
     w([e, "2"], [commando, "E"]);
     Object.assign(parts, { commando, commandoRcbo: rcbo });
+    // v0.9 E243: a one-pole RCBO and the socket it feeds, its neutral straight off the rail and so round it.
+    const roundRcbo = add("isolator", 54, 27, { label: "NEUTRAL ROUND", params: { function: "rcd", poles: 1, rating: "C16A 30mA" } });
+    onto(rails[0]!, roundRcbo, "1");
+    const roundSocket = add("socket", 54, 36, { label: "BENCH" });
+    w([roundRcbo, "2"], [roundSocket, "L"]);
+    onto(rails[3]!, roundSocket, "N");
+    w([roundSocket, "E"], [rail(EARTH_DIST, 54, 46, 10), String(Math.round(terminalPoint(roundSocket, "E")![0] - 54))]);
+    Object.assign(parts, { roundRcbo, roundSocket });
     note(6, 78, [
       "WORKSHOP (v0.9 E217): a commando socket, drawn in the field",
       "and never offered in Place parts. Simulate: open its RCBO, or",
       "click the socket, its isolator: it's dead. It allows for 32 A a line.",
+    ]);
+    // v0.9 E222: a door switch and the light it works on the panel's top, each with a device ticked *Side* alone and no
+    // cut-out: screwed down there, so marked out and fitted, and nothing said of how they're mounted.
+    const topSwitch = add("contact", 104, 27, { label: "TOP\nSWITCH", params: { contact: "nc", operatedBy: "position" } });
+    const topLight = addPlant(p, "", "Enclosure light", ["L", "N"], { prefix: "E", points: [{ name: "Power", form: "supply-in", pins: ["L", "N"], roles: { L: "line", N: "neutral" } }] });
+    setPlantDesign(p, topLight.id, { inPanel: true });
+    const topView = placePlantView(p, page.id, topLight.id, [104, 34]);
+    onto(rails[0]!, topSwitch, "21");
+    w([topSwitch, "22"], [topView, "L"]);
+    onto(rails[3]!, topView, "N");
+    topLight.device = addProjectDevice(p, { maker: "Maker A", name: "Enclosure light 230 V", part: "EL-230", kind: "plant", w: 300, h: 40, d: 35, takes: { v: 230, kind: "ac" }, model3d: "light", mounting: ["side"] }).id;
+    topSwitch.device = addProjectDevice(p, { maker: "Maker A", name: "Door switch, side mounted", part: "DS-2", kind: "panelSwitch", w: 30, h: 55, d: 30, mounting: ["side"] }).id;
+    const topFace = p.pages.find((x) => x.surface && x.ga?.view === "top")!;
+    addGaItem(p, topFace.id, { kind: "device", x: 300, y: 60, w: 300, h: 40, refs: [], module: topLight.id });
+    addGaItem(p, topFace.id, { kind: "device", x: 660, y: 20, w: 30, h: 55, refs: [topSwitch.id] });
+    Object.assign(parts, { topSwitch });
+    updateGaItem(p, plateDetails.id, placeView(p, plateDetails.id, topFace.id, [20, 117]).id, { zoom: 0.1 });
+    plant.topLight = topLight;
+    note(44, 56, [
+      "NEUTRAL ROUND (v0.9 E243): BENCH's line comes through",
+      "this RCBO and its neutral doesn't, so it would trip as",
+      "soon as anything's plugged in: Check says so, an error.",
+    ]);
+    note(84, 56, [
+      "TOP SWITCH and its light (v0.9 E222): on the panel's top,",
+      "with no cut-out. The build pack marks them out by their",
+      "corners and screws them down there, and Check says nothing.",
+      "The top is on sheet 24.",
     ]);
     renumber(p);
     refreshConductors(p);

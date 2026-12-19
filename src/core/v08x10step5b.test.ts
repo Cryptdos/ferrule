@@ -110,7 +110,7 @@ describe("E254: drawn and listed", () => {
   });
   test("CK-84 reads the ways", () => {
     const { project } = buildKs01(null);
-    expect(earthPointsLine(project)).toBe("10 earth connections on the drawing; the layout's bars have 29 ways");
+    expect(earthPointsLine(project)).toBe("11 earth connections on the drawing; the layout's bars have 29 ways");
   });
 });
 

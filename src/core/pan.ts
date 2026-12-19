@@ -12,7 +12,7 @@
  * Kept to itself (it reads the model only), so whatever needs it can read it.
  */
 import type { ProjectDevice } from "./devices";
-import type { Element, GaItem, Page, Project } from "./model";
+import type { ConductorRole, Element, GaItem, Page, Project } from "./model";
 
 export interface PanSpec {
   /** How many ways: 1 at the top left, 2 at the top right, and so on down, odds on the left and evens on the right (v0.9 E185). */
@@ -225,6 +225,101 @@ export function panSeat(project: Project, page: Page, level: Box, fit: PanFit): 
   return null;
 }
 
+/**
+ * What line each pole of a drawn part is on (v0.9 E220), every switch closed: *l1* to *l3*, *neutral*, or undefined where
+ * it isn't wired to a supply yet. A switched line counts as the line it's switched from. Read from the model: from the
+ * pole's wires out through terminals, fuses, switches and breakers to the nearest rail, block or Incoming supply.
+ */
+export function poleRoles(project: Project, el: Element): (ConductorRole | undefined)[] {
+  const at = new Map<string, number>();
+  project.conductors.forEach((c, i) => c.terminals.forEach(([id, t]) => at.set(`${id}:${t}`, i)));
+  const els = elementIndex(project);
+  const roleOf = (dist: unknown): ConductorRole | undefined => {
+    let d = project.distributions.find((x) => x.id === dist);
+    for (const seen = new Set<string>(); d?.from && !seen.has(d.id); ) {
+      seen.add(d.id);
+      d = project.distributions.find((x) => x.id === d!.from) ?? d;
+    }
+    return d?.role;
+  };
+  const ARROW: Record<string, ConductorRole> = { L: "line", L1: "l1", L2: "l2", L3: "l3", N: "neutral" };
+  /** Where a conductor leads on to: the other end of each terminal, fuse pole, switch or breaker pole on it. */
+  const across = (id: string, t: string): string | null => {
+    const s = els.get(id)?.symbol;
+    if (s === "terminal") return t === "1" ? "2" : t === "2" ? "1" : null;
+    if (s !== "isolator" && s !== "fuse") return null;
+    const n = Number(t);
+    return Number.isInteger(n) && n > 0 ? String(n % 2 ? n + 1 : n - 1) : null;
+  };
+  const roleFrom = (t: string): ConductorRole | undefined => {
+    const first = at.get(`${el.id}:${t}`);
+    if (first === undefined) return undefined;
+    const seen = new Set([first]);
+    const queue = [first];
+    while (queue.length) {
+      const c = project.conductors[queue.shift()!]!;
+      for (const [id, q] of c.terminals) {
+        const e = els.get(id);
+        const role = !e ? undefined : typeof e.params.dist === "string" && e.params.dist ? roleOf(e.params.dist) : e.symbol === "supply" ? ARROW[q] : undefined;
+        if (role) return role;
+      }
+      for (const [id, q] of c.terminals) {
+        // Never through the part itself: each side is read on its own.
+        const on = id === el.id ? null : across(id, q);
+        const next = on ? at.get(`${id}:${on}`) : undefined;
+        if (next !== undefined && !seen.has(next)) {
+          seen.add(next);
+          queue.push(next);
+        }
+      }
+    }
+    return undefined;
+  };
+  return Array.from({ length: Number(el.params.poles) || 1 }, (_, i) => roleFrom(String(2 * i + 1)) ?? roleFrom(String(2 * i + 2)));
+}
+const LINE_AT: Partial<Record<ConductorRole, number>> = { l1: 0, l2: 1, l3: 2 };
+/** The lines of a way a breaker's drawn poles are on: 0 to 2, those known; its poles on a neutral, and those on none. */
+export function drawnLines(project: Project, el: Element): { lines: number[]; neutral: number; unwired: number; poles: number } {
+  const roles = poleRoles(project, el);
+  return {
+    lines: roles.flatMap((r) => (r && LINE_AT[r] !== undefined ? [LINE_AT[r]!] : [])),
+    neutral: roles.filter((r) => r === "neutral").length,
+    unwired: roles.filter((r) => !r).length,
+    poles: roles.length,
+  };
+}
+/**
+ * A breaker as it goes on an assembly (v0.9 E220, E243): with no device yet, a module for each line it switches, as those
+ * made for boards are, its neutral through it; with one, its device's width.
+ */
+function onWays(project: Project, els: (Element | undefined)[], level: Box): Box {
+  const el = els[0];
+  if (!el || el.symbol !== "isolator" || deviceOf(project, el.device) || !((Number(el.params.poles) || 1) > 1)) return level;
+  const { neutral, poles } = drawnLines(project, el);
+  const w = Math.max(1, poles - neutral) * POLE;
+  return neutral && level.w > w ? { ...level, x: level.x + (level.w - w) / 2, w } : level;
+}
+
+/**
+ * Where a wired breaker put down by a way goes (v0.9 E220): the nearest free poles of its own lines, so it's never put on
+ * another. `at` is where it would go by place alone, which stands for one with three lines, none known yet, or lines
+ * no way has together. Null with no pole of them free.
+ */
+export function ownLineSeat(project: Project, page: Page, el: Element, at: PanSeat, level: Box, taken: (b: Box) => boolean): PanSeat | null {
+  const s = panOf(project, at.asm);
+  const rows = at.rows ?? 1;
+  const { lines, unwired } = drawnLines(project, el);
+  if (!at.pole || s.poles !== 3 || s.pitch !== POLE || rows >= 3 || unwired || lines.length !== rows) return at;
+  const want = [...lines].sort().join();
+  const poles = panParts(s, at.asm.w, at.asm.h).poles;
+  const [cx, cy] = [level.x + level.w / 2 - at.asm.x, level.y + level.h / 2 - at.asm.y];
+  const all = poles.filter((q) => q.line + rows <= s.poles && Array.from({ length: rows }, (_, i) => q.line + i).join() === want);
+  if (!all.length) return at;
+  const seatAt = (q: PanPole): PanSeat => ({ asm: at.asm, pole: q, rows, at: { ...at.at, x: at.asm.x + q.x + PAN_DEVICE / 2 - at.at.w / 2, y: at.asm.y + q.y + (rows * s.pitch - at.at.h) / 2 } });
+  const far = (q: PanPole) => Math.hypot(q.x + q.w / 2 - cx, q.y + (rows * q.h) / 2 - cy);
+  return all.sort((a, b) => far(a) - far(b)).map(seatAt).find((x) => !taken(x.at)) ?? null;
+}
+
 const elementIndex = (project: Project): Map<string, Element> => new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
 
 /** How a placed part goes on an assembly, by its schematic part: a breaker, an RCD, an RCBO or a fuse on a way; an isolator or a strip in the slot. */
@@ -251,7 +346,7 @@ export function panSeats(project: Project): { it: GaItem; page: Page; seat: PanS
     for (const it of page.gaItems ?? []) {
       if (it.kind !== "device" || it.part || !it.refs?.length) continue;
       const els = it.refs.map((r) => byId.get(r)).filter((e): e is Element => !!e);
-      const seat = panSeat(project, page, levelOf(it), panFitOf(els));
+      const seat = panSeat(project, page, onWays(project, els, levelOf(it)), panFitOf(els));
       if (seat) out.push({ it, page, seat, els });
     }
   return out;
@@ -260,8 +355,13 @@ export function panSeats(project: Project): { it: GaItem; page: Page; seat: PanS
 export const seatOf = (project: Project, page: Page, it: GaItem): PanSeat | null => {
   if (it.kind !== "device" || it.part || !it.refs?.length || !page.gaItems?.some((x) => x.kind === "assembly")) return null;
   const byId = elementIndex(project);
-  return panSeat(project, page, levelOf(it), panFitOf(it.refs.map((r) => byId.get(r))));
+  const els = it.refs.map((r) => byId.get(r));
+  return panSeat(project, page, onWays(project, els, levelOf(it)), panFitOf(els));
 };
+/** Where a part about to be put down by an assembly goes, as `panSeat` has it and as wide as it goes on one. */
+export function seatFor(project: Project, page: Page, els: (Element | undefined)[], level: Box): PanSeat | null {
+  return panSeat(project, page, onWays(project, els, level), panFitOf(els));
+}
 
 /** A way as it's called on a board (v0.9 E153): *1L1* for a single pole, *2TP* for a three-pole one; just *3* where a way is one pole. */
 export function wayName(s: Pick<PanSpec, "poles">, way: number, line: number, rows: number): string {

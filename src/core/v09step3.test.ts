@@ -4,7 +4,7 @@ import { buildKs01 } from "../bench/ks01";
 import { buildPack } from "./buildpack";
 import { checkProject } from "./checks";
 import { parseMounting } from "./devices";
-import { gaCandidates, gaItemName, partMounting, placedAs } from "./ga";
+import { gaCandidates, gaItemName, placedAs } from "./ga";
 import type { GaItem, Page, Project } from "./model";
 import { parseProject } from "./validate";
 import { updateGaItem, updateProjectDevice } from "./ops";
@@ -38,8 +38,8 @@ describe("v0.9 E3: a device's mountings, ticked; a placed part takes one of them
     const { p, plate, named } = ks();
     const onRail = named("Q1-5");
     const screwed = named("Q10-16");
-    expect(partMounting(p, plate, onRail)).toBe("din");
-    expect(partMounting(p, plate, screwed)).toBe("backplate");
+    expect(placedAs(p, plate, onRail)).toBe("din");
+    expect(placedAs(p, plate, screwed)).toBe("backplate");
     expect(about(p, onRail)).toEqual([]);
     expect(about(p, screwed)).toEqual([]);
     expect(stageOf(p, plate, screwed)).toBe("Screwed down");
@@ -65,7 +65,7 @@ describe("v0.9 E3: a device's mountings, ticked; a placed part takes one of them
     updateGaItem(p, plate.id, q.id, { mount: "backplate" });
     updateProjectDevice(p, p.devices!.find((d) => d.name === "Isolator 2P 20 A")!.id, { mounting: ["din"] });
     expect(placedAs(p, plate, q)).toBe("din");
-    expect(partMounting(p, plate, q)).toBe("din");
+    expect(placedAs(p, plate, q)).toBe("din");
     // Q10-16, off any rail, is now warned: its device is DIN rail only.
     expect(about(p, named("Q10-16")).map((f) => f.message)).toEqual(["Backplate C2: Q10-16 is DIN rail mounted and on no rail"]);
   });

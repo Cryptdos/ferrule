@@ -98,7 +98,7 @@ export const plantGives = (project: Project, item: PlantItem | undefined): Suppl
 export const plantTakes = (project: Project, item: PlantItem | undefined): SupplyType[] => (item ? takesList(deviceOf(project, item.device)?.takes) : []);
 
 export interface SupplyFinding {
-  level: "warning" | "info";
+  level: "error" | "warning" | "info";
   message: string;
   ids: string[];
 }
@@ -744,6 +744,74 @@ export function switchedLineChecks(project: Project, c = compile(project)): Supp
     // A neutral needn't be switched (v0.9 E161: a three-pole isolator leaves a board's fed straight), but it's fed.
     const why = roleFeeds(d.role) ? `is switched from ${from.name}, but nothing on the drawing switches it` : `comes from ${from.name}, but nothing on the drawing joins them`;
     out.push({ level: "warning", message: `${sup.name} ${d.name} ${why}`, ids: bars });
+  }
+  return out;
+}
+
+/** An RCD or RCBO as it's called: one with a breaker's curve in its rating, *C32A 30mA* or its device's *type C*, is an RCBO. */
+function rcdCalled(project: Project, el: Element): string {
+  const d = deviceOf(project, el.device);
+  const text = `${d?.prints ?? ""} ${d ? "" : String(el.params.rating ?? "")}`;
+  return /\b[BCD] ?\d/i.test(text) || /\btype [BCD]\b/i.test(text) ? "an RCBO" : "an RCD or RCBO";
+}
+
+/**
+ * A neutral that goes round an RCD or RCBO (v0.9 E243): a load whose line comes through one and whose neutral doesn't, or
+ * the other way about, would trip it as soon as it drew anything. An end comes through it where it reaches its supply
+ * with every switch closed, and doesn't with that one taken out: so it's followed through a terminal, an isolator or a
+ * contactor. A load with no neutral (a motor on three lines, a transformer between two) isn't asked.
+ */
+export function rcdChecks(project: Project, c = compile(project)): SupplyFinding[] {
+  const out: SupplyFinding[] = [];
+  const rcds = project.pages.flatMap((pg) => pg.elements.filter((e) => e.symbol === "isolator" && e.params.function === "rcd"));
+  if (!rcds.length) return out;
+  // Only a supply's own conductors feed: a line switched from one (an RCD's own output on rails of its own) is fed through it.
+  const sources = [...conductorsOnWires(project)].flatMap(([cond, list]) => list.filter((o) => !o.dist.from).map((o) => ({ cond, o })));
+  /** The supplies each node reaches, by what it reaches of them: a line, or the neutral. */
+  const reached = (without?: Set<Circuit["links"][number]>) => {
+    const uf = new UF();
+    for (const l of c.links) if (!without?.has(l)) uf.union(l.a, l.b);
+    const line = new Map<string, Set<string>>();
+    const neutral = new Map<string, Set<string>>();
+    for (const { cond, o } of sources) {
+      const to = roleFeeds(o.dist.role) ? line : o.dist.role === "neutral" ? neutral : undefined;
+      if (!to) continue;
+      const root = uf.find(cond);
+      to.set(root, (to.get(root) ?? new Set()).add(o.supply.id));
+    }
+    const has = (m: Map<string, Set<string>>, node: string) => m.get(uf.find(node));
+    return { line: (n: string) => has(line, n), neutral: (n: string) => has(neutral, n) };
+  };
+  const whole = reached();
+  const and = (xs: string[]) => (xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+  const some = (xs: string[]) => (xs.length > 3 ? [...xs.slice(0, 2), `${xs.length - 2} more`] : xs);
+  for (const el of rcds) {
+    const own = c.poles?.get(el.id)?.poles;
+    if (!own?.length) continue;
+    const cut = reached(new Set(own));
+    const round: { id: string; who: string; neutral: boolean }[] = [];
+    for (const l of c.loads) {
+      if (l.kind === "dry") continue;
+      const ends = [...new Set([l.a, l.b, ...(l.lines ?? []), ...(l.more ?? [])])];
+      const ns = ends.filter((n) => whole.neutral(n));
+      const ls = ends.filter((n) => whole.line(n) && !whole.neutral(n) && [...whole.line(n)!].some((s) => ns.some((x) => whole.neutral(x)!.has(s))));
+      if (!ns.length || !ls.length) continue;
+      const lineBy = ls.some((n) => !cut.line(n));
+      const neutralBy = ns.some((n) => !cut.neutral(n));
+      if (lineBy !== neutralBy) round.push({ id: l.el, who: c.names.get(l.el) ?? l.el, neutral: lineBy });
+    }
+    const who = c.names.get(el.id) ?? "An RCD";
+    for (const neutral of [true, false]) {
+      const these = round.filter((x) => x.neutral === neutral);
+      if (!these.length) continue;
+      const names = these.map((x) => x.who);
+      const one = names.length === 1;
+      out.push({
+        level: "error",
+        message: `${who} is ${rcdCalled(project, el)}, and ${one ? `${names[0]}'s neutral` : `the neutrals of ${and(some(names))}`} ${neutral ? `${one ? "doesn't" : "don't"} come through it` : `${one ? "comes" : "come"} through it but ${one ? "its line doesn't" : "their lines don't"}`}: it would trip as soon as ${one ? "it's" : "one's"} loaded`,
+        ids: [el.id, ...these.map((x) => x.id).filter((id) => !id.startsWith("plant:"))],
+      });
+    }
   }
   return out;
 }

@@ -8,15 +8,15 @@ import { DOOR_FRAME, boxOf, buttonColourOf, depthOf, deviceById, doorCutout, doo
 import { resolveFields } from "./fields";
 import { lockKey, lockModel, lockSaid } from "./doorlock";
 import { buttonModel, camModel, doorFrameModel, doorFurniture, doorMeterModel, edgingModel, estopModel, frameModel, glandModel, grommetModel, handleModel, lampModel, plateModel, screenModel, selectorModel, shaftModel, type Contact, type DoorFit } from "./models3d";
-import type { Element, GaItem, Page, PanelWall, Project } from "./model";
-import { batteryModel, blockModel, blockSwitchModel, breakerModel, contactorModel, doorSwitchModel, driveModel, earthBarModel, filterModel, fuseModel, heaterModel, lightModel, meterModel, moduleModel, netSwitchModel, panModel, PAN_COLOURS, railModel, relayModel, rotaryModel, socketModel, stripModel, supplyModel, switchModel, thermostatDial, timerModel, transformerModel, trunkingModel, USUAL_DEPTH, type Size, type Toward } from "./partmodels";
+import type { Element, GaItem, IoPoint, Page, PanelWall, PlantItem, Project } from "./model";
+import { batteryModel, blockModel, blockSwitchModel, breakerModel, contactorModel, doorSwitchModel, driveModel, earthBarModel, filterModel, fuseModel, heaterModel, lightModel, meterModel, moduleModel, type Carries, type ModuleFace, netSwitchModel, panModel, PAN_COLOURS, railModel, relayModel, rotaryModel, socketModel, stripModel, supplyModel, switchModel, thermostatDial, timerModel, transformerModel, trunkingModel, USUAL_DEPTH, type Size, type Toward } from "./partmodels";
 import { panOf, panParts, panSeats } from "./pan";
 import { fitPlateText, legendPlateBox, plateColours, plateLineSizes, plateLinesLayout, plateRoom, plateTextBox, symbolPaths } from "./plates";
 import { box as solid, round, text, type Solid } from "./solids";
 import { holdsTag } from "./strips";
 import { contactKind, contactOperator, terminalNames } from "./symbols";
 import { displayTag } from "./tags";
-import { isPortKey } from "./terminals";
+import { isPortKey, portKeys } from "./terminals";
 import { textWidth } from "./textwidth";
 import { barColour } from "./wirecolours";
 import { blockWays } from "./wires";
@@ -143,6 +143,50 @@ function kindOf(it: GaItem): BlockKind | null {
 }
 
 /** What a part fitted inside is, for its model (v0.9 E154): a drafting part by its symbol and what its device is, a plant by its module, its mark, its class and what its device gives. Null, it's a box. */
+/** What each form of a controller's point carries, for its plug's colour (v0.9 E247). */
+const CARRIES: Partial<Record<IoPoint["form"], Carries>> = { "dry-in": "di", "powered-in": "di", contact: "do", "powered-out": "do", "analogue-in": "ai", "analogue-out": "ao", "supply-in": "psu", "supply-out": "psu", "supply-io": "psu", comms: "comms" };
+/** What's on a controller's module (v0.9 E247): its ports, its terminals in plugs by channel (two that share a common together), its channels. */
+export function moduleFace(item: PlantItem | undefined): ModuleFace {
+  const type = item?.module?.type ?? "host";
+  const points = item?.points ?? [];
+  const ports = portKeys(item?.terminals ?? []);
+  const keys = (item?.terminals ?? []).filter((t) => !ports.includes(t));
+  // Each terminal's plug: its channel's, or its group's where it's on none (a serial port's pins).
+  const of = new Map<string, number>();
+  const carries: Carries[] = [];
+  points.forEach((q) => {
+    const joined = q.pins.map((t) => of.get(t)).find((n) => n !== undefined);
+    const n = joined ?? carries.push(type === "host" || type === "adapter" || !(type in OWN) ? (CARRIES[q.form] ?? "other") : OWN[type]!) - 1;
+    for (const t of q.pins) if (!of.has(t)) of.set(t, n);
+  });
+  const groups = new Map<string, number>();
+  for (const t of keys) {
+    if (of.has(t)) continue;
+    const g = item?.pins?.[t];
+    const name = g?.group ?? "";
+    const n = groups.get(name) ?? carries.push(g?.port ? "comms" : type in OWN ? OWN[type]! : "other") - 1;
+    groups.set(name, n);
+    of.set(t, n);
+  }
+  // In their order: a plug is a run of terminals side by side on the same one.
+  const plugs: ModuleFace["plugs"] = [];
+  let last = -1;
+  for (const t of keys) {
+    const n = of.get(t)!;
+    if (n === last) plugs.at(-1)!.pins++;
+    else plugs.push({ pins: 1, carries: carries[n]! });
+    last = n;
+  }
+  const channel = (q: IoPoint) => q.form !== "comms" && !q.form.startsWith("supply") && q.form !== "through";
+  return {
+    type,
+    ports: ports.map((t) => item!.pins?.[t]?.shownAs ?? "ethernet"),
+    plugs: plugs.length || item ? plugs : [{ pins: 12, carries: "other" }],
+    channels: points.flatMap((q, i) => (channel(q) ? [i + 1] : [])),
+  };
+}
+const OWN: Record<string, Carries> = { psu: "psu", di: "di", do: "do", uio: "uio", ai: "ai", ao: "ao" };
+
 type Fitted = "breaker" | "rcd" | "switch" | "rotary" | "blockSwitch" | "relay" | "timer" | "thermostat" | "contactor" | "fuse" | "strip" | "block" | "meter" | "socket" | "psu" | "net" | "module" | "transformer" | "drive" | "battery" | "heater" | "fan" | "filter" | "light" | "doorSwitch";
 function fittedKind(project: Project, page: Page, it: GaItem, els: ReadonlyMap<string, Element>): Fitted | null {
   if (it.kind !== "device" || it.part) return null;
@@ -248,7 +292,7 @@ function fittedModel(project: Project, page: Page, it: GaItem, kind: Fitted, s: 
     case "net":
       return netSwitchModel(s, Math.max(1, Math.min(16, (plant?.points ?? []).flatMap((q) => q.pins).filter(isPortKey).length || (plant?.points ?? []).filter((q) => q.form === "comms").length || 8)));
     case "module":
-      return moduleModel(s, plant?.module?.type ?? "host", plant?.module?.channels ?? 8);
+      return moduleModel(s, moduleFace(plant));
     case "transformer":
       return transformerModel(s);
     case "drive":
