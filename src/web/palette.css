@@ -25,6 +25,7 @@
  *   good, good-bg     all right, and its ground
  *   lit, lit-bg       a lamp lit, a mark, and its ground (yellow)
  *   violet, violet-bg a fourth tone: an analogue output, a timing
+ *   cyan, cyan-bg     a fifth: universal IO, a channel that can be more than one kind (v0.9 E198)
  *   guide        snap guides over the sheet
  *   tip, on-tip  a dark ground for a tip or a toast, and its text
  *   shadow       a window's shadow
@@ -58,6 +59,8 @@ html[data-theme="light"] {
   --lit-bg: #fff3c4;
   --violet: #6a2b8f;
   --violet-bg: #f3e8fa;
+  --cyan: #007189;
+  --cyan-bg: #e0f3f7;
   --guide: #e0368c;
   --tip: #222633;
   --on-tip: #ffffff;
@@ -96,6 +99,8 @@ html[data-theme="dark"] {
   --lit-bg: color-mix(in srgb, #dcdcaa 16%, #252526);
   --violet: #c586c0; /* a keyword's violet */
   --violet-bg: color-mix(in srgb, #c586c0 12%, #252526);
+  --cyan: #29c5e6;
+  --cyan-bg: color-mix(in srgb, #29c5e6 12%, #252526);
   --guide: #ff74ba;
   --tip: #252526; /* notifications, editorWidget.background */
   --on-tip: #cccccc;
@@ -133,6 +138,8 @@ html[data-theme="solarized-light"] {
   --lit-bg: color-mix(in srgb, #b58900 16%, #fdf6e3);
   --violet: #6c71c4;
   --violet-bg: color-mix(in srgb, #6c71c4 14%, #fdf6e3);
+  --cyan: #2aa198;
+  --cyan-bg: color-mix(in srgb, #2aa198 14%, #fdf6e3);
   --guide: #d33682;
   --tip: #073642;
   --on-tip: #eee8d5;
@@ -166,6 +173,8 @@ html[data-theme="solarized-dark"] {
   --lit-bg: color-mix(in srgb, #b58900 22%, #073642);
   --violet: #6c71c4;
   --violet-bg: color-mix(in srgb, #6c71c4 22%, #073642);
+  --cyan: #2aa198;
+  --cyan-bg: color-mix(in srgb, #2aa198 22%, #073642);
   --guide: #d33682;
   --tip: #002b36;
   --on-tip: #eee8d5;

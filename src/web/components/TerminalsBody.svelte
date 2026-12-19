@@ -83,6 +83,9 @@
     if (Number.isFinite(n) && item.terminals.length) p.first = n;
     pattern = p;
   });
+  /** Generate folded to a line once the module has terminals, open while it has none (v0.9 E199); opened or folded by hand, as left. */
+  let genHand = $state<{ id: string; open: boolean } | null>(null);
+  const genOpen = $derived(genHand?.id === id ? genHand.open : !item?.terminals.length);
   const summary = $derived(pattern ? patternSummary(pattern, adds) : "");
   /** One channel's terminal ids, each once, for their roles. */
   const patternIds: string[] = $derived.by(() => {
@@ -112,6 +115,8 @@
     const g = { ...pattern };
     if (!adds && wired() && !confirm(`${plantLabel(item)} has terminals wired on the drawing. Generate replaces its list: wires on terminals that go are removed. Go on?`)) return;
     const id = item.id;
+    // A host is given a run for each kind: left open for the next.
+    if (adds) genHand = { id, open: true };
     // A host's next run is numbered on from this one.
     if (editor.apply((p) => generateModule(p, id, g)) && adds && pattern) {
       const it = editor.project.plant.find((x) => x.id === id);
@@ -124,8 +129,9 @@
 
 {#if item}
   {#if io && pattern}
-    <section class="gen">
-      <div class="sub">Generate</div>
+    <section class="gen" class:shut={!genOpen}>
+      <button class="sub fold" aria-expanded={genOpen} onclick={() => (genHand = { id, open: !genOpen })} title={genOpen ? "Fold it away" : "Its terminals made from a pattern"}>{genOpen ? "▾" : "▸"} Generate{#if !genOpen}<span class="says"> · {adds ? "add a run of channels to its list" : "make its list again from a pattern"}</span>{/if}</button>
+      {#if genOpen}
       <div class="pattern">
         <label>Channels <input type="number" min="0" max="64" bind:value={pattern.channels} /></label>
         <label title="One channel's terminal ids in order, e.g. VO RET CO, IO C, Y ⊥. A dash uses up a number without making a terminal">One channel's terminals <input bind:value={pattern.ids} /></label>
@@ -183,6 +189,7 @@
         </div>
       {/if}
       <div class="line"><span class="says">{summary}</span><button onclick={generate} title={adds ? "Adds these channels to the list below; run it again for each kind" : "Replaces the list below"}>Generate</button></div>
+      {/if}
     </section>
   {/if}
   <table>
@@ -289,6 +296,24 @@
     padding: 6px 8px;
     margin-bottom: 8px;
     background: var(--raised);
+  }
+  .gen.shut {
+    padding: 2px 8px;
+  }
+  .sub.fold {
+    display: block;
+    width: 100%;
+    padding: 2px 0;
+    margin: 0;
+    border: 0;
+    background: none;
+    text-align: left;
+    cursor: pointer;
+  }
+  .sub.fold .says {
+    font-weight: 400;
+    margin-left: 4px;
+    color: var(--text-3);
   }
   .pattern {
     display: grid;

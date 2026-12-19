@@ -79,7 +79,7 @@ describe("v0.9 E134 to E136: the controller's cards", () => {
   test("a module's head is coloured by its IO type, from the palette; none with no channels", () => {
     expect(c).toContain('<button class="ohead {ioKind(om)}"');
     expect(c).toContain('<div class="phead {ioKind(m)}">');
-    for (const k of ["io-di", "io-do", "io-ai", "io-ao", "io-mixed"]) expect(c).toContain(`.phead.${k} {`);
+    for (const k of ["io-di", "io-do", "io-ai", "io-ao", "io-uio", "io-mixed"]) expect(c).toContain(`.phead.${k} {`);
   });
   test("a module's terminals are the fly-out from the foot, one piece of code with a plant's; the window is gone", () => {
     expect(c).toContain("<TermFoot ");

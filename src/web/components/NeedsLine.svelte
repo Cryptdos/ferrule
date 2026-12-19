@@ -30,8 +30,8 @@
         <span class="pill" class:zero={n.spare[t] === 0}>{t} {n.spare[t]}</span>
       {/if}
     {/each}
-    {#if n.have.UI}<span class="pill" class:zero={n.spare.UI === 0} title="Universal inputs left after covering a shortfall of DI or AI">UI {n.spare.UI}</span>{/if}
-    {#if n.have.UIO}<span class="pill" class:zero={n.spare.UIO === 0} title="Universal channels left after covering any shortfall">UIO {n.spare.UIO}</span>{/if}
+    {#if n.have.UI}<span class="pill uio" class:zero={n.spare.UI === 0} title="Universal inputs left after covering a shortfall of DI or AI">UI {n.spare.UI}</span>{/if}
+    {#if n.have.UIO}<span class="pill uio" class:zero={n.spare.UIO === 0} title="Universal channels left after covering any shortfall">UIO {n.spare.UIO}</span>{/if}
   {:else}
     <span class="hint">No controller yet: these are the channels the panel needs.</span>
   {/if}
@@ -65,6 +65,11 @@
     border-radius: 10px;
     background: var(--good-bg);
     color: var(--good);
+  }
+  /* Universal channels, in their own colour (v0.9 E198). */
+  .pill.uio {
+    background: var(--cyan-bg);
+    color: var(--cyan);
   }
   /* None spare (v0.8 E348): grey, not green: colour carries meaning. */
   .pill.zero {
