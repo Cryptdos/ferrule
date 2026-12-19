@@ -6,18 +6,20 @@
 import { DOOR_FRAME, boxOf, buttonColourOf, depthOf, deviceById, doorCutout, doorDeviceLayout, doorDevicePart, doorLegendText, doorMapping, doorPanes, earthBarHoles, gaItemDevice, gaItemName, handleAngles, handlePoints, isDoorMeter, isLitButton, isWallView, itemStrip, lampColourOf, layoutRules, legendLines, legendMm, legendPad, legendSizes, legendSymbolRoom, leverOf, panelPlates, RAIL_SLOT, railSlots, runsUp, stripPartPieces, panelWall, plateCell, plateOff, plateRect, plateUnder, selectorAngle, selectorAngles, selectorPlate, selectorWords, throughPlate, wallBox } from "./ga";
 import { resolveFields } from "./fields";
 import { lockKey, lockModel, lockSaid } from "./doorlock";
-import { buttonModel, camModel, doorFrameModel, doorFurniture, doorMeterModel, edgingModel, estopModel, frameModel, glandModel, grommetModel, handleModel, lampModel, plateModel, screenModel, selectorModel, shaftModel, type DoorFit } from "./models3d";
+import { buttonModel, camModel, doorFrameModel, doorFurniture, doorMeterModel, edgingModel, estopModel, frameModel, glandModel, grommetModel, handleModel, lampModel, plateModel, screenModel, selectorModel, shaftModel, type Contact, type DoorFit } from "./models3d";
 import type { Element, GaItem, Page, PanelWall, Project } from "./model";
 import { batteryModel, blockModel, blockSwitchModel, breakerModel, contactorModel, driveModel, earthBarModel, fuseModel, meterModel, moduleModel, netSwitchModel, panModel, PAN_COLOURS, railModel, relayModel, rotaryModel, socketModel, stripModel, supplyModel, switchModel, timerModel, transformerModel, trunkingModel, USUAL_DEPTH, type Size } from "./partmodels";
 import { panOf, panParts, panSeats } from "./pan";
 import { fitPlateText, legendPlateBox, plateColours, plateLineSizes, plateLinesLayout, plateRoom, plateTextBox, symbolPaths } from "./plates";
 import { box as solid, round, text, type Solid } from "./solids";
 import { holdsTag } from "./strips";
+import { terminalNames } from "./symbols";
 import { displayTag } from "./tags";
 import { isPortKey } from "./terminals";
 import { textWidth } from "./textwidth";
 import { barColour } from "./wirecolours";
 import { blockWays } from "./wires";
+import { slavesOf } from "./xref";
 
 /** What a block is, for its colour. */
 export type BlockKind = "device" | "rail" | "trunking" | "earthbar" | "label" | "handle" | "shaft" | "assembly";
@@ -348,19 +350,32 @@ function legendOn(project: Project, front: Page, it: GaItem): { plate: ({ x: num
   return { plate: on ? null : legendPlateBox(it, through ? throughPlate(it, box, pad) : box), colour, under: through, words, ...(it.legendPlate?.symbol ? { symbol: { x: box.x + box.h / 6, y: box.y + box.h / 6, size: (box.h * 2) / 3 } } : {}) };
 }
 
+/**
+ * The contacts a button, a selector or an emergency stop has (v0.9 E193), on it and drawn apart from it: each by its two
+ * terminals, closed at rest where the first's number ends in 1, as they're numbered.
+ */
+function contactsOf(project: Project, el: Element): Contact[] {
+  const names = [el, ...slavesOf(project, el).map((s) => s.el)].flatMap((e) => {
+    const n = terminalNames(e);
+    // A changeover is one block, read by its common.
+    return n.length === 3 ? [n[0]!] : n.filter((_, i) => i % 2 === 0);
+  });
+  return names.map((n) => (/[12]$/.test(n) ? "nc" : "no"));
+}
+
 /** A model of what's on the door's front (v0.9 E128, E154), by its schematic part, its plant or what it is; none, it's a box. */
 function doorModel(project: Project, front: Page, it: GaItem, fit: DoorFit): Solid[] | undefined {
   const dp = doorDevicePart(project, it);
   const dev = dp ? deviceById(project, dp.el.device) : gaItemDevice(project, it);
   if (dp?.kind === "lamp") return lampModel(fit, lampColourOf(project, dp.el));
   if (dp?.kind === "pushbutton") {
-    if (dp.el.params.head === "estop") return estopModel(fit);
-    if (dp.el.params.head === "key") return selectorModel(fit, 0, true);
-    return buttonModel(fit, buttonColourOf(project, dp.el), isLitButton(project, dp.el));
+    if (dp.el.params.head === "estop") return estopModel(fit, contactsOf(project, dp.el));
+    if (dp.el.params.head === "key") return selectorModel(fit, 0, true, contactsOf(project, dp.el));
+    return buttonModel(fit, buttonColourOf(project, dp.el), isLitButton(project, dp.el), contactsOf(project, dp.el));
   }
   if (dp?.kind === "selector") {
     const turn = selectorAngle(dp.el, 0, project);
-    return dev?.style === "cam" ? camModel(fit, turn, selectorWords(dp.el), selectorAngles(project, dp.el)) : selectorModel(fit, turn, dp.el.params.head === "key");
+    return dev?.style === "cam" ? camModel(fit, turn, selectorWords(dp.el), selectorAngles(project, dp.el)) : selectorModel(fit, turn, dp.el.params.head === "key", contactsOf(project, dp.el));
   }
   if (dp?.kind === "handle") {
     const angles = handleAngles(project, dp.el);
