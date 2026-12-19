@@ -117,8 +117,9 @@ export const FORMAT = "ferrule";
  * 113: v0.9.x6 PR 2, no Motor part: a motor is plant with that mark (v0.9 E216); a socket outlet's *Gangs*, *Built in*
  *     and *Allow for* on the part, its device gone (v0.9 E219); no metal shelf (`shelf`): a generic part with a *Depth*
  *     (`depth`), which a part can stand on (v0.9 E226).
+ * 114: v0.9.x6 PR 4, no *Pilot* in the rules of thumb (v0.9 E242).
  */
-export const FORMAT_VERSION = 113;
+export const FORMAT_VERSION = 114;
 
 export type ParamValue = string | number | boolean;
 
@@ -1489,10 +1490,10 @@ export interface Project {
   gaSizes?: Record<string, { w?: number; h?: number }>;
   /**
    * The panel's rules of thumb (v0.9 E9), held once for its layouts: room from trunking to a rail's parts, mm (25), and a
-   * rail's spare length, % (20); and the build pack's rail and trunking fixings (v0.9 E10): a pilot's size (2 mm), their
+   * rail's spare length, % (20); and the build pack's rail and trunking fixings (v0.9 E10): their
    * inset from each end (20) and their most spacing (200). Unset, those figures.
    */
-  layoutRules?: { trunkingRoom?: number; spareRail?: number; pilot?: number; fixInset?: number; fixSpacing?: number; /** *Mark-out spacing* (v0.9 E109), mm: marks nearer than this go on another pass. */ markSpacing?: number; /** *Door edge clearance* (v0.9 E96), mm (25): Check warns of anything nearer a door's edge. */ doorEdge?: number; /** *Door thickness* (v0.9 E127), mm (2): the door's sheet, in the 3D view. */ doorThickness?: number; /** With no device (v0.9 E206), mm: an end clamp's width, an end plate's, a marker carrier's. */ clampW?: number; plateW?: number; carrierW?: number };
+  layoutRules?: { trunkingRoom?: number; spareRail?: number; fixInset?: number; fixSpacing?: number; /** *Mark-out spacing* (v0.9 E109), mm: marks nearer than this go on another pass. */ markSpacing?: number; /** *Door edge clearance* (v0.9 E96), mm (25): Check warns of anything nearer a door's edge. */ doorEdge?: number; /** *Door thickness* (v0.9 E127), mm (2): the door's sheet, in the 3D view. */ doorThickness?: number; /** With no device (v0.9 E206), mm: an end clamp's width, an end plate's, a marker carrier's. */ clampW?: number; plateW?: number; carrierW?: number };
   /**
    * The panel data and the build notes (v0.9 E14), held once for the panel and set in its Panel window: each row's tick
    * and value, rows of the drafter's own, and their order, as JSON (`panelDataOf`). A Panel data table on a sheet

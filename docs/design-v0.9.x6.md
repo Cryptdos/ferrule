@@ -189,6 +189,7 @@ Nine sketches, eight of the build pack's pages and one of before and after, brou
 - **E258 taken out (PR 3).** Ruled during the build, 19 Dec 2026: it's gland plates that are typically rounded, not backplates. It was built and taken out again before the PR merged, so a backplate's corners are square everywhere, as they were, and its DATUM is said as every other piece's is.
 - **E259 to E262 added during the build,** ruled by the user on 19 Dec 2026 from makers' sheets and models he sent (none of them in the repo: the shapes are the common ones). E260 is built in PR 4, as the pack draws the plate; E259, E261 and E262 in PR 6, the last.
 - **E260 (PR 4).** CP-01's and BMS-01's upright trunking ran the plate's whole height, so over its corners: it's 25 mm in at each end now, 1100 long, and their sheets, cut lists and packs move for it. Check's warning is CK-44's, beside *is off the backplate*. A door isolator's body isn't moved onto a cut corner by its handle, as it isn't moved off the plate.
+- **E242 (PR 4).** KS-01 has a case of its own for it, trunking that butts up under PAN1 on backplate C1 (sheet 38), as no example had any: sheet 38, the layouts and the cut list's numbers move for it. Holes a surface has are on the same page as its lines where they fit under them. The numbers on the page are the cut list's, so a surface after the first starts where the last left off. A short piece's number stands off it.
 
 ## 7. What follows
 

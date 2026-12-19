@@ -2,7 +2,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { buildKs01 } from "../bench/ks01";
-import { buildPack, marksOf, piecesOf } from "./buildpack";
+import { buildPack, outlinesOf, piecesOf } from "./buildpack";
 import { checkProject } from "./checks";
 import { deviceRows } from "./devicerows";
 import { SUITS, depthClashes, depthOf, enclosureBoxes, panelPlates, placedAs, syncDoorDevices } from "./ga";
@@ -94,8 +94,8 @@ describe("v0.9 E226: the generic part", () => {
     const rows = steps.flatMap((s) => s.rows);
     expect(rows.find((r) => r.what === "TR1")).toMatchObject({ size: "250 × 20" });
     expect(rows.find((r) => r.what.startsWith("UPS-01") && r.note)!.note).toBe("stands on TR1, not fixed");
-    const marked = piecesOf(p).flatMap((pc) => marksOf(p, pc)).map((m) => m.of);
-    expect([marked.filter((x) => x === "TR1").length, marked.includes("UPS-01")]).toEqual([2, false]);
+    const marked = piecesOf(p).flatMap((pc) => outlinesOf(p, pc)).map((o) => o.what);
+    expect([marked.filter((x) => x === "TR1").length, marked.includes("UPS-01")]).toEqual([1, false]);
   });
   test("Check asks nothing of how a standing part's mounted", () => {
     const { p, pg, it, stand } = setUp();

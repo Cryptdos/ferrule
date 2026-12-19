@@ -12,12 +12,12 @@ const src = (f: string) => readFileSync(new URL(`../web/${f}`, import.meta.url),
 const texts = (prims: Prim[]) => (prims.filter((q) => q.t === "text") as Extract<Prim, { t: "text" }>[]).map((q) => q.text);
 
 describe("E382: a cut list", () => {
-  test("KS-01: by section and length, two rails of one length counted together, a total a section", () => {
+  test("KS-01: by section and length, in the order the pieces are numbered, two rails of one length counted together, a total a section", () => {
     const { project: p } = buildKs01(null);
     const list = cutList(p);
     const two = list.rows.find((r) => r.section === "DIN rail 35 mm" && r.length === 150)!;
     expect(two.count).toBe(2);
-    expect(list.totals.map((t) => t.section)).toEqual(["Trunking 30 mm wide", "Trunking 40 mm wide", "DIN rail 35 mm", "Earth bar M6, 3 ways", "Earth bar M5, 2 ways"]);
+    expect(list.totals.map((t) => t.section)).toEqual(["Trunking 40 mm wide", "DIN rail 35 mm", "Trunking 30 mm wide", "Earth bar M6, 3 ways", "Earth bar M5, 2 ways"]);
     const rails = list.rows.filter((r) => r.section === "DIN rail 35 mm");
     expect(list.totals.find((t) => t.section === "DIN rail 35 mm")!.length).toBe(rails.reduce((a, r) => a + r.length * r.count, 0));
   });
@@ -38,7 +38,7 @@ describe("E382: a cut list", () => {
   test("a sheet that can be placed: KS-01's and CP-02's *Cut list* sheets", { timeout: 60000 }, () => {
     const { project: p, parts } = buildKs01(null);
     const t = texts(localGeometry(parts.cutList!, elementTexts(parts.cutList!, p)).prims);
-    expect(t).toEqual(expect.arrayContaining(["CUT LIST", "SECTION", "13–14", "TOTAL DIN rail 35 mm"]));
+    expect(t).toEqual(expect.arrayContaining(["CUT LIST", "SECTION", "20–21", "TOTAL DIN rail 35 mm"]));
     const cp = buildCp02(null).project;
     const sheet = sheetsOf(cp).at(-1)!;
     expect(sheet.title).toBe("Cut list");

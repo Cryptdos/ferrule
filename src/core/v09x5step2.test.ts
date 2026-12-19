@@ -1,7 +1,7 @@
 /** v0.9.x5 step 2: the pack's three faults (E163 a square cut-out cut, E164 every plate fitted, E165 as many rivets as holes). */
 import { describe, expect, test } from "bun:test";
 import { buildKs01 } from "../bench/ks01";
-import { buildPack, fixingsCount, marksOf, piecesOf, type PackMark } from "./buildpack";
+import { buildPack, fixingsCount, marksOf, outlinesOf, piecesOf, type PackMark } from "./buildpack";
 import { gaItemDevice } from "./ga";
 import type { GaItem, Project } from "./model";
 import { addGaItem } from "./ops";
@@ -62,17 +62,16 @@ describe("v0.9 E164: every label plate, and a part screwed inside the door, has 
     expect(row("Inside the door: label plates").fixed).toBe("Adhesive: no holes");
     expect(row("The backplate: label plates").fixed).toBe("2 × push rivet Ø3.2");
   });
-  test("a part on no rail inside the door is marked by its corners and screwed down, its figures from the same datum", () => {
+  test("a part on no rail inside the door is marked by its outline and screwed down, its figures from the same datum", () => {
     const pc = piecesOf(p).find((x) => x.kind === "inside")!;
-    const mine = marksOf(p, pc).filter((m) => m.of === "Document holder");
-    expect(mine.map((m) => [m.kind, m.x, m.y])).toEqual([["corner", 80, 500], ["corner", 170, 560]]);
+    // Its outline in one row since v0.9 E242, the door's width less each figure: from the datum at its right.
+    const mine = outlinesOf(p, pc).filter((o) => o.what === "Document holder");
+    expect(mine.map((o) => [o.size, o.down, o.across])).toEqual([["90 × 60", [500, 560], [730, 820]]]);
     expect(fittedIn(p, part)).toEqual(["Screwed down | Door: inside"]);
     const q = pages.find((x) => x.title === "Screwed down" && x.of === "Door: inside")!;
-    const mark = pages.find((x) => x.title === "Mark out" && x.of === "Door: inside")!;
     expect(q.datum).toBe("right");
     const across = (pg: typeof q) => pg.runs!.filter((r) => r.dir === "h" && (r.at === 80 || r.at === 170)).map((r) => r.text);
     expect(across(q)).toEqual([String(Math.round(pc.w) - 80), String(Math.round(pc.w) - 170)]);
-    expect(across(mark)).toEqual(across(q));
   });
   test("one on a rail inside the door goes on its rail, not screwed down as well", () => {
     const k = sink();

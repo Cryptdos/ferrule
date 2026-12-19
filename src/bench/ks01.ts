@@ -2625,12 +2625,22 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     addGaItem(p, c1.id, { kind: "device", x: asm.x + q3.x, y: asm.y + q3.y, w: q3.w, h: q3.h, upright: true, refs: [wrongLine.id] });
     const board = addGaItem(p, c1.id, { kind: "detail", x: asm.x - 10, y: asm.y - 10, w: asm.w + 20, h: asm.h + 20, text: "BOARD" });
     addGaItem(p, boardSheet.id, { kind: "frame", detail: board.id, x: 20, y: 0, w: 1, h: 1, zoom: 1 / 3 });
+    // v0.9 E242: trunking under it that butts up: a run across, two lengths end to end at the foot, an upright down each
+    // side between them and a run between those, with a rail. Cut, marked and fitted in that order, whatever's higher.
+    const run = (x: number, y: number, w: number, h: number) => addGaItem(p, c1.id, { kind: "trunking", x, y, w, h, ...(h > w ? { upright: true } : {}) });
+    const y0 = 620;
+    for (const [x, y, w, h] of [[65, y0 + 120, 320, 40], [25, y0 + 40, 40, 260], [385, y0 + 40, 40, 260], [25, y0, 400, 40], [25, y0 + 300, 160, 40], [185, y0 + 300, 240, 40]] as const) run(x, y, w, h);
+    addGaItem(p, c1.id, { kind: "rail", x: 75, y: y0 + 212, w: 300, h: 35 });
     // The whole of C1 beside it, as every surface with something on it has a view on a sheet.
     updateGaItem(p, boardSheet.id, placeView(p, boardSheet.id, c1.id, [165, 66]).id, { zoom: 1 / 15 });
     addElement(p, boardSheet.id, "text", [84, 12], { params: { width: 52 }, label: [
       "WHAT TO CHECK",
       "PAN1 (E153), one piece on backplate C1: eight ways of three poles at 18 mm, 1 at the top left, 2 at the top right, odds down the left, evens down the right (E185), each way's number and its lines, L1 to L3, on the cover between them (E208); its rails' length from its ways; the board switch, a block screwed down (E187), in its incomer's place, 0 OFF at its top and I ON at its left in 3D, its lever down when it's off and right when it's on; two neutral and two earth bars, their length from their holes.",
       "Panel: drag a breaker to another way and it goes onto it; drag PAN1 and everything on it goes too. The build pack has it as one line and one step, then its ways.",
+    ].join("\n") });
+    addElement(p, boardSheet.id, "text", [6, 72], { params: { width: 52 }, label: [
+      "WHAT TO CHECK",
+      "The trunking under PAN1 (E242): Export build pack, Mark out backplate C1, has a centre line for each length, ticked at both ends; Rail and trunking on backplate C1 fits them all in one step, each after what it butts up to, the longest first: the run between the uprights goes last, though it's near the top.",
     ].join("\n") });
     renumber(p);
     refreshConductors(p);

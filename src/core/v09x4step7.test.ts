@@ -41,7 +41,7 @@ describe("v0.9 E109: marks nearer than the mark-out spacing go on another pass",
     const q = structuredClone(p);
     setLayoutRules(q, { markSpacing: 25 });
     expect(layoutRules(parseProject(JSON.parse(JSON.stringify(q)))).markSpacing).toBe(25);
-    for (const pg of buildPack(q).filter((x) => x.title === "Mark out")) {
+    for (const pg of buildPack(q).filter((x) => x.title === "Mark out" && x.runs)) {
       const at = pg.runs!.filter((r) => r.dir === "h").map((r) => r.at).sort((a, b) => a - b);
       for (let i = 1; i < at.length; i++) expect(at[i]! - at[i - 1]!).toBeGreaterThanOrEqual(25);
     }

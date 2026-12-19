@@ -9,10 +9,10 @@
   import { CAP_HEIGHT } from "../../core/textwidth";
   import { cornersIn, platePath } from "../../core/plateshape";
   import type { Project } from "../../core/model";
-  import { buildPack, cellLines, checklistCols, dimLevels, placeNumbers, rowLines, PACK_NO_R, PACK_TABLE_HEAD, DIM_GAP, DIM_STEP, type PackDim, type PackItem, type PackMark, type PackPage, type PackRow, type PackTable, type PackRun, type StripStep } from "../../core/buildpack";
+  import { buildPack, cellLines, checklistCols, dimLevels, placeNumbers, rowLines, PACK_NO_R, PACK_ROW, PACK_TABLE_HEAD, DIM_GAP, DIM_STEP, type PackDim, type PackItem, type PackMark, type PackPage, type PackRow, type PackTable, type PackRun, type StripStep } from "../../core/buildpack";
   import ExportHead from "./ExportHead.svelte";
   import { PLATES_BOTTOM, PLATES_PAGE, PLATES_TOP } from "../../core/platesheet";
-  import { listColumns, listRoom, markFrame, packLegend, pageKey, placeLetters, EDGE_STEP, EDGE_T, LETTER_T, PACK_LIST, PACK_MARKS, PACK_WHERE, type ListRow, type MarkFrame, type PackGlyph, type PackWhere, type ShortForm } from "../../core/packpages";
+  import { listColumns, listRoom, markFrame, packLegend, pageKey, placeLetters, runNumbers, wideFrame, wrapWords, EDGE_STEP, EDGE_T, LETTER_T, PACK_LIST, PACK_MARKS, PACK_WHERE, RUN_NO_R, WIDE, type ListRow, type MarkFrame, type PackGlyph, type PackWhere, type ShortForm } from "../../core/packpages";
 
   /** `shots`: the finished panel, its door shut and open (v0.9 E160); none, and there's no front page. */
   let { project, shots = [] }: { project: Project; shots?: string[] } = $props();
@@ -127,6 +127,10 @@
         return { ...p, label };
       });
   }
+  /** A piece's box on a wide page's plate (v0.9 E242), in page mm. */
+  const boxAt = (b: { x: number; y: number; w: number; h: number }, f: { x: number; y: number; k: number }) => ({ x: f.x + b.x * f.k, y: f.y + b.y * f.k, w: b.w * f.k, h: b.h * f.k });
+  /** What's over a page (v0.9 E242): the operation and the piece, with *(continued)* where it is. */
+  const headOf = (pg: PackPage) => (pg.head ? `${pg.head}${pg.title.endsWith(" (continued)") && !pg.head.endsWith(" (continued)") ? " (continued)" : ""}` : pg.title);
   const runText = (r: PackRun) => `${r.text}${r.check ? ` (${r.check})` : ""}${r.note ? ` ${r.note}` : ""}`;
   const clip = (s: string, w: number, t = T) => (s.length * t * 0.55 > w - 1 ? s.slice(0, Math.max(1, Math.floor((w - 1) / (t * 0.55)) - 1)) + "…" : s);
   /**
@@ -205,10 +209,10 @@
 {#snippet glyph(g: PackGlyph, x: number, y: number)}
   {#if g === "hole"}
     <g class="mark"><circle cx={x} cy={y} r="1" /><line x1={x - 1.4} y1={y} x2={x + 1.4} y2={y} /><line x1={x} y1={y - 1.4} x2={x} y2={y + 1.4} /></g>
-  {:else if g === "pilot"}
-    <g class="mark"><circle cx={x} cy={y} r="0.5" /><line x1={x - 1.4} y1={y} x2={x + 1.4} y2={y} /><line x1={x} y1={y - 1.4} x2={x} y2={y + 1.4} /></g>
-  {:else if g === "stud"}
-    <g class="mark"><rect class="dash" x={x - 1} y={y - 1} width="2" height="2" /><line x1={x - 1.4} y1={y} x2={x + 1.4} y2={y} /><line x1={x} y1={y - 1.4} x2={x} y2={y + 1.4} /></g>
+  {:else if g === "line"}
+    <g class="cline"><line x1={x - 2.6} y1={y} x2={x + 2.6} y2={y} /><line x1={x - 1.6} y1={y - 1.3} x2={x - 1.6} y2={y + 1.3} /><line x1={x + 1.6} y1={y - 1.3} x2={x + 1.6} y2={y + 1.3} /></g>
+  {:else if g === "trunking" || g === "rail" || g === "next"}
+    <rect class="run {g}" x={x - 2.6} y={y - 1.1} width="5.2" height="2.2" />
   {:else if g === "corner"}
     <g class="mark"><polyline points="{x + 1.6},{y - 1} {x - 1},{y - 1} {x - 1},{y + 1.6}" /></g>
   {:else if g === "shaft"}
@@ -253,6 +257,40 @@
   {#each key.forms as s, i (s.short)}
     <text class="cell b" {x} y={top + (key.marks.length + i) * LINE}>{s.short}</text>
     <text class="cell" x={x + 12} y={top + (key.marks.length + i) * LINE}>{s.says}</text>
+  {/each}
+{/snippet}
+
+<!-- A list at the left of a wide page (v0.9 E242): what to do, its columns' names over a rule. -->
+{#snippet tableHead(say: string, y: number, cols: [number, string][])}
+  <text class="cell b say" x={WIDE.x} {y}>{say}</text>
+  {#each cols as [x, c] (c)}<text class="cell b" x={WIDE.x + x} y={y + 5.4}>{c}</text>{/each}
+  <line class="rule" x1={WIDE.x} y1={y + 7} x2={WIDE.x + WIDE.w} y2={y + 7} />
+{/snippet}
+<!-- A row of one: its box to tick, its number in a ring, a rule under it. -->
+{#snippet rowAt(y: number, no?: number, more = 0)}
+  <rect class="tick" x={WIDE.x + 1} y={y - 2.4} width="3" height="3" />
+  {#if no !== undefined}
+    <circle class="noc" cx={WIDE.x + 12} cy={y - 0.9} r="2.3" style:stroke-width="0.2" />
+    <text class="no" x={WIDE.x + 12} y={y - 0.9 + (2.5 * CAP_HEIGHT) / 2} font-size="2.5" text-anchor="middle">{no}</text>
+  {/if}
+  <line class="rule light" x1={WIDE.x} y1={y + 2.2 + more} x2={WIDE.x + WIDE.w} y2={y + 2.2 + more} />
+{/snippet}
+<!-- A piece's number on the steel. -->
+{#snippet numberAt(q: { at: [number, number]; to?: [number, number] }, f: { x: number; y: number; k: number }, no: number, light: boolean)}
+  {@const x = f.x + q.at[0] * f.k}
+  {@const y = f.y + q.at[1] * f.k}
+  {#if q.to}<line class="lead" x1={x} y1={y} x2={f.x + q.to[0] * f.k} y2={f.y + q.to[1] * f.k} />{/if}
+  <circle class="noc" class:light cx={x} cy={y} r={RUN_NO_R} style:stroke-width="0.2" />
+  <text class="no" class:light {x} y={y + (2.6 * CAP_HEIGHT) / 2} font-size="2.6" text-anchor="middle">{no}</text>
+{/snippet}
+<!-- A page's key down the side of a wide page: each mark over its words. -->
+{#snippet legendAt(key: { marks: PackGlyph[]; forms: ShortForm[] }, x: number, y: number)}
+  {@const rows = [...key.marks.map((g) => ({ g, short: "", words: wrapWords(PACK_MARKS[g][0], WIDE.sideW) })), ...key.forms.map((f) => ({ g: undefined, short: f.short, words: wrapWords(f.says, WIDE.sideW) }))]}
+  {#if rows.length}<text class="cell b" {x} {y}>Key</text>{/if}
+  {#each rows as r, i (i)}
+    {@const at = y + 5 + rows.slice(0, i).reduce((n, q) => n + 4.6 + q.words.length * 2.9, 0)}
+    {#if r.g}{@render glyph(r.g, x + 3, at - 0.6)}{:else}<text class="cell b" {x} y={at}>{r.short}</text>{/if}
+    {#each r.words as w, n (n)}<text class="note" {x} y={at + 3.4 + n * 2.9}>{w}</text>{/each}
   {/each}
 {/snippet}
 
@@ -301,7 +339,7 @@
   <svg class="sheet" xmlns="http://www.w3.org/2000/svg" width="{PLATES_PAGE.w}mm" height="{PLATES_PAGE.h}mm" viewBox="0 0 {PLATES_PAGE.w} {PLATES_PAGE.h}">
     <rect class="border" x="5" y="5" width={PLATES_PAGE.w - 10} height={PLATES_PAGE.h - 10} />
     <!-- The head (v0.8 E385): the step and its stage, the build pack and where it is, the set's details at the right. -->
-    <ExportHead {project} title={pg.step ? `Step ${pg.step} · ${pg.title}` : pg.title} sub="Build pack{pg.of ? ` · ${pg.of}` : ''} · page {n + 1 + front} of {pages.length + front}" width={PLATES_PAGE.w} />
+    <ExportHead {project} title={pg.step ? `Step ${pg.step} · ${headOf(pg)}` : headOf(pg)} sub="Build pack{pg.of ? ` · ${pg.of}` : ''} · page {n + 1 + front} of {pages.length + front}" width={PLATES_PAGE.w} />
 
     {#if pg.tables}
       <!-- The inventory and the checklist in one plain format (v0.9 E106; E10, E19 before it): a larger heading, full width,
@@ -344,6 +382,154 @@
         <text class="cell b" x="152" {y}>{s.short}</text>
         {#each cellLines(s.says.replace(/\*/g, ""), 108) as ln, n (n)}<text class="cell" x="176" y={y + n * LINE}>{ln}</text>{/each}
       {/each}
+    {:else if pg.area && (pg.drawn || pg.rows.some((r) => r.screws !== undefined))}
+      <!-- Rail and trunking, and what's screwed down (v0.9 E242): marked out by a centre line each, past both its ends with
+           a tick where it starts and stops, and an outline by its corners; then fitted, in the order they butt up. Each in
+           a row of its own at the left, the piece at the right with the same numbers on it. -->
+      {@const wf = wideFrame(pg.area)}
+      {@const key = pageKey(pg)}
+      {@const R = PACK_ROW.row}
+      {@const top = PLATES_TOP}
+      {@const nLines = pg.lines?.length ?? 0}
+      {@const nOut = pg.outlines?.length ?? 0}
+      {@const yOut = top + (nLines ? PACK_ROW.head + nLines * R + PACK_ROW.gap : 0)}
+      {@const yList = yOut + (nOut ? PACK_ROW.head + nOut * R + PACK_ROW.gap : 0)}
+      {#if nLines}
+        {@render tableHead(pg.say ?? "", top, [[0, "Done"], [9.5, "No."], [18, "What"], [64, "Centre line"], [98, "From and to"]])}
+        {#each pg.lines ?? [] as l, i (l.id)}
+          {@const y = top + PACK_ROW.head + i * R}
+          {@render rowAt(y, l.no)}
+          <text class="cell" x={WIDE.x + 18} {y}>{l.what}</text>
+          <text class="figure" x={WIDE.x + 73} {y} text-anchor="end">{l.at}</text>
+          <text class="cell" x={WIDE.x + 74} {y}>({l.check})</text>
+          <text class="cell" x={WIDE.x + 84.5} {y}>{l.up ? "across" : "down"}</text>
+          <text class="figure" x={WIDE.x + 117} {y} text-anchor="end">{l.from} to {l.to}</text>
+          <text class="cell" x={WIDE.x + 118.2} {y}>{l.up ? "down" : "across"}</text>
+        {/each}
+      {/if}
+      {#if nOut}
+        {@render tableHead("Mark the outline of these: hold each to its corners, and mark through its own holes", yOut, [[0, "Done"], [9.5, "What"], [52, "Size"], [74, "Down"], [102, "Across"]])}
+        {#each pg.outlines ?? [] as o, i (o.id)}
+          {@const y = yOut + PACK_ROW.head + i * R}
+          {@const words = wrapWords(o.what, 41)}
+          {@render rowAt(y)}
+          {#each words.slice(0, 2) as w, n (n)}<text class="cell" x={WIDE.x + 9.5} y={y + (n - (Math.min(2, words.length) - 1) / 2) * 2.7}>{n === 1 && words.length > 2 ? `${w}…` : w}</text>{/each}
+          <text class="cell" x={WIDE.x + 52} {y}>{o.size}</text>
+          <text class="cell" x={WIDE.x + 74} {y}><tspan class="figure">{o.down[0]} to {o.down[1]}</tspan> ({o.downCheck})</text>
+          <text class="cell" x={WIDE.x + 102} {y}><tspan class="figure">{o.across[0]} to {o.across[1]}</tspan> ({o.acrossCheck})</text>
+        {/each}
+      {/if}
+      {#if pg.list?.length}
+        {@render tableHead("Mark these", yList, [[0, "Done"], [9.5, "Mark"], [18, "Across"], [42, "Down"], [66, "For"]])}
+        {#each pg.list as r, i (i)}
+          {@const y = yList + PACK_ROW.head + pg.list.slice(0, i).reduce((n, q) => n + R + (q.lines.length - 1) * PACK_ROW.line, 0)}
+          {@render rowAt(y, undefined, (r.lines.length - 1) * PACK_ROW.line)}
+          {#each r.lines as l, n (n)}
+            {#if l.letter}<text class="cell letter" x={WIDE.x + 9.5} y={y + n * PACK_ROW.line}>{l.letter}</text>{/if}
+            {#if l.across}<text class="cell" x={WIDE.x + 18} y={y + n * PACK_ROW.line}>{l.across}</text>{/if}
+            {#if l.down}<text class="cell" x={WIDE.x + 42} y={y + n * PACK_ROW.line}>{l.down}</text>{/if}
+            <text class="cell" x={WIDE.x + 66} y={y + n * PACK_ROW.line}>{l.what}</text>
+          {/each}
+        {/each}
+      {/if}
+      {#if pg.rows.length}
+        {@render tableHead(pg.say ?? "", top, [[0, "Done"], [9.5, "No."], [18, "What"], [66, "Length"], [84, pg.area.cut ? "Screws" : "Fixings"], [98, "Butts up to"]])}
+        {#each pg.rows as r, i (r.no)}
+          {@const y = top + PACK_ROW.head + i * R}
+          {@render rowAt(y, r.no)}
+          <text class="cell" x={WIDE.x + 18} {y}>{r.what}</text>
+          <text class="cell" x={WIDE.x + 66} {y}>{r.size}</text>
+          <text class="figure" x={WIDE.x + 89} {y} text-anchor="middle">{r.screws}</text>
+          <text class="cell" x={WIDE.x + 98} {y}>{r.butts ?? ""}</text>
+        {/each}
+        {#each wrapWords(pg.foot ?? "", WIDE.w, 2.2) as w, n (n)}<text class="note" x={WIDE.x} y={top + PACK_ROW.head + pg.rows.length * R + n * 3}>{w}</text>{/each}
+      {/if}
+
+      {#if pg.where}{@render whereBox(pg.where, WIDE.side, top + 12)}{/if}
+      {@render legendAt(key, WIDE.side, top + 12 + PACK_WHERE.h + PACK_WHERE.head + 8)}
+
+      <!-- The piece. -->
+      <path class="area" d={platePath(wf.x, wf.y, pg.area.w * wf.k, pg.area.h * wf.k, pg.area.cut, undefined, wf.k)} />
+      {#if pg.front}{@render frontAt(pg.front, wf.x, wf.y, pg.area.w * wf.k, pg.area.h * wf.k)}{/if}
+      {#if pg.drawn}
+        {@const mine = new Set((pg.lines ?? []).map((l) => l.id))}
+        {@const nos = runNumbers(pg.drawn.lines, wf.k)}
+        {#each [...pg.drawn.lines, ...pg.drawn.outlines] as q (q.id)}
+          {@const b = boxAt(q.box, wf)}
+          <rect class="faint" x={b.x} y={b.y} width={b.w} height={b.h} />
+        {/each}
+        {#each pg.drawn.outlines as o (o.id)}
+          {@const b = boxAt(o.box, wf)}
+          {@const c = Math.min(4, b.w * 0.3, b.h * 0.3)}
+          <g class="cline" class:light={!(pg.outlines ?? []).includes(o)}>
+            {#each [[b.x, b.y, 1, 1], [b.x + b.w, b.y, -1, 1], [b.x, b.y + b.h, 1, -1], [b.x + b.w, b.y + b.h, -1, -1]] as const as [x, y, sx, sy], i (i)}<polyline points="{x + sx * c},{y} {x},{y} {x},{y + sy * c}" />{/each}
+          </g>
+          {#each o.fixings ?? [] as q, i (i)}<circle class="faint" cx={wf.x + q[0] * wf.k} cy={wf.y + q[1] * wf.k} r="0.8" />{/each}
+          <!-- Its name, but where a mark's at its middle, which the list names. -->
+          {#if (b.w > 8 || b.h > 8) && !(pg.marks ?? []).some((m) => Math.hypot(m.x - o.box.x - o.box.w / 2, m.y - o.box.y - o.box.h / 2) * wf.k < 5)}
+            {@const up = b.h > b.w * 1.4}
+            {@const name = clip(o.what.split(" · ")[0]!, Math.max(b.w, b.h) - 1, 2)}
+            <text class="partname" x={b.x + b.w / 2} y={b.y + b.h / 2 + 0.74} font-size="2" text-anchor="middle" transform={up ? `rotate(-90 ${b.x + b.w / 2} ${b.y + b.h / 2})` : undefined}>{name}</text>
+          {/if}
+        {/each}
+        {#each pg.drawn.lines as l (l.id)}
+          {@const b = boxAt(l.box, wf)}
+          {@const light = !mine.has(l.id)}
+          <g class="cline" class:light>
+            {#if l.up}
+              {@const x = b.x + b.w / 2}
+              <line x1={x} y1={b.y - 2} x2={x} y2={b.y + b.h + 2} />
+              {#each [b.y, b.y + b.h] as y, i (i)}<line class="tickend" x1={x - 1.7} y1={y} x2={x + 1.7} y2={y} />{/each}
+            {:else}
+              {@const y = b.y + b.h / 2}
+              <line x1={b.x - 2} y1={y} x2={b.x + b.w + 2} y2={y} />
+              {#each [b.x, b.x + b.w] as x, i (i)}<line class="tickend" x1={x} y1={y - 1.7} x2={x} y2={y + 1.7} />{/each}
+            {/if}
+          </g>
+        {/each}
+        {#each pg.marks ?? [] as m, i (i)}
+          <g class="mark" transform="translate({wf.x + m.x * wf.k} {wf.y + m.y * wf.k})">
+            {#if m.kind === "rect"}<rect class="dash" x="0" y="0" width={m.w! * wf.k} height={m.h! * wf.k} />
+            {:else if m.kind === "unset"}<line x1="-2" y1="-2" x2="2" y2="2" /><line x1="-2" y1="2" x2="2" y2="-2" />
+            {:else}{@const r = m.kind === "shaft" ? 1.6 : Math.max(0.5, ((m.d ?? 2) / 2) * wf.k)}<circle {r} /><line x1={-r - 0.8} y1="0" x2={r + 0.8} y2="0" /><line x1="0" y1={-r - 0.8} x2="0" y2={r + 0.8} />{/if}
+          </g>
+        {/each}
+        {#each pg.drawn.lines as l (l.id)}
+          {@const q = nos.get(l.no)!}
+          {@render numberAt(q, wf, l.no, !mine.has(l.id))}
+        {/each}
+        {#if pg.marks?.length}
+          {#each placeLetters(pg.marks, wf.k, { x: 0, y: 0, w: pg.area.w, h: pg.area.h }, []) as l (l.letter)}
+            {#if l.to}<line class="lead" x1={wf.x + l.at[0]} y1={wf.y + l.at[1]} x2={wf.x + l.to[0]} y2={wf.y + l.to[1]} />{/if}
+            <text class="letter onplate" x={wf.x + l.at[0]} y={wf.y + l.at[1] + LETTER_T * 0.37} text-anchor="middle" font-size={LETTER_T}>{l.letter}</text>
+          {/each}
+        {/if}
+        {@const right = pg.datum === "right"}
+        {@const dx = right ? wf.x + pg.area.w * wf.k : wf.x}
+        {@const d = right ? 1 : -1}
+        <polygon class="datum" points="{dx},{wf.y} {dx + d * 3},{wf.y - 3} {dx + d * 3},{wf.y}" />
+        <text class="cell" x={right ? dx - 1 : dx + d * 3.6} y={right ? wf.y - 3.6 : wf.y - 1} text-anchor="end">DATUM</text>
+        {#if pg.area.cut}<text class="note" x={WIDE.r} y={wf.y + pg.area.h * wf.k + 3.4} text-anchor="end">Measured from its top and left edges, not from its cut corner</text>{/if}
+      {:else}
+        {@const runs = pg.items.filter((it) => it.heavy)}
+        {@const nos = runNumbers(runs.map((it) => ({ no: it.no!, up: it.h > it.w, box: it })), wf.k)}
+        {#each pg.items.filter((it) => !it.heavy) as it (it.id)}
+          {@const b = boxAt(it, wf)}
+          <rect class={it.next === undefined ? "faint" : "run next"} x={b.x} y={b.y} width={b.w} height={b.h} />
+          {#if it.next && (b.w > 8 || b.h > 8)}
+            {@const up = b.h > b.w * 1.4}
+            <text class="partname light" x={b.x + b.w / 2} y={b.y + b.h / 2 + 0.74} font-size="2" text-anchor="middle" transform={up ? `rotate(-90 ${b.x + b.w / 2} ${b.y + b.h / 2})` : undefined}>{clip(it.next, Math.max(b.w, b.h) - 1, 2)}</text>
+          {/if}
+        {/each}
+        {#each runs as it (it.id)}
+          {@const b = boxAt(it, wf)}
+          <rect class="run {it.kind}" x={b.x} y={b.y} width={b.w} height={b.h} />
+        {/each}
+        {#each runs as it (it.id)}
+          {@const q = nos.get(it.no!)!}
+          {@render numberAt(q, wf, it.no!, false)}
+        {/each}
+      {/if}
     {:else if pg.marks && pg.area}
       <!-- Mark out, drill or cut out (v0.9 E10, E171): the piece at the right, each mark with its letter; the list of them
            at its left, each across and down from the datum; round the edge, the figures from the datum alone. -->
@@ -385,12 +571,9 @@
         {@const cy = Y(m.y)}
         <!-- A mark made on an earlier pass (v0.9 E20): greyed, its figures on its own pass. -->
         <g class="mark" class:light={!heavy} class:done={m.done}>
-          {#if m.kind === "hole" || m.kind === "pilot"}
+          {#if m.kind === "hole"}
             <circle cx={cx} cy={cy} r={Math.max(0.5, (m.d ?? 2) / 2 * mf.k)} />
             <line x1={cx - 1.2} y1={cy} x2={cx + 1.2} y2={cy} /><line x1={cx} y1={cy - 1.2} x2={cx} y2={cy + 1.2} />
-          {:else if m.kind === "stud"}
-            <rect class="dash" x={cx - 1} y={cy - 1} width="2" height="2" />
-            <line x1={cx - 1.4} y1={cy} x2={cx + 1.4} y2={cy} /><line x1={cx} y1={cy - 1.4} x2={cx} y2={cy + 1.4} />
           {:else if m.kind === "corner"}
             {@const s = m.corner === "tl" ? 1 : -1}
             <polyline points="{cx + s * 3},{cy} {cx},{cy} {cx},{cy + s * 3}" />
@@ -621,6 +804,49 @@
     stroke: #000;
     stroke-width: 0.18;
     stroke-dasharray: 1.6 1;
+  }
+  .say {
+    font-size: 2.7px;
+  }
+  .figure {
+    font-size: 3px;
+    font-weight: bold;
+  }
+  /* A line to draw, and the corners of an outline (v0.9 E242). */
+  .cline {
+    fill: none;
+    stroke: #1f5fa8;
+    stroke-width: 0.35;
+  }
+  .cline.light {
+    stroke: #b9cbe6;
+    stroke-width: 0.2;
+  }
+  .faint {
+    fill: none;
+    stroke: #bbb;
+    stroke-width: 0.15;
+  }
+  .run {
+    fill: #fff;
+    stroke: #000;
+    stroke-width: 0.3;
+  }
+  .run.rail {
+    fill: #ececec;
+  }
+  .run.next {
+    fill: none;
+    stroke: #999;
+    stroke-width: 0.2;
+    stroke-dasharray: 1.4 0.9;
+  }
+  .partname.light,
+  .no.light {
+    fill: #999;
+  }
+  .noc.light {
+    stroke: #bbb;
   }
   .tick {
     fill: none;

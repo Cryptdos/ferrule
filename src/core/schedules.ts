@@ -1,6 +1,7 @@
 /**
  * Terminal and cable schedules, generated from the drawing (DESIGN.md §7).
  */
+import { fitOrder } from "./fitorder";
 import { isSocket, socketWords } from "./sockets";
 import { resolveFields } from "./fields";
 import { plantLabel, supplyMark } from "./model";
@@ -928,14 +929,18 @@ function cutOf(it: GaItem): { section: string; length: number } | null {
 
 /**
  * Every piece cut to length (v0.8 E382), numbered in build order: the panel's surfaces in the build pack's order
- * (v0.9 E85), the backplates first (a detail sheet's frames aren't pieces), trunking first, then DIN rails, then earth bars, each top to bottom and left to right.
+ * (v0.9 E85), the backplates first (a detail sheet's frames aren't pieces), trunking first, in the order it's fitted (v0.9
+ * E242: each piece after what it butts up to), then DIN rails, then earth bars, each top to bottom and left to right.
  */
 export function cutPieces(project: Project): CutPiece[] {
   const out: CutPiece[] = [];
   const order = { trunking: 0, rail: 1, earthbar: 2 } as Record<string, number>;
   const rank = (pg: Page) => BUILD_ORDER.indexOf(pg.ga!.view as (typeof BUILD_ORDER)[number]);
   for (const pg of project.pages.filter((x) => x.ga && x.ga.view !== "detail").sort((a, b) => rank(a) - rank(b))) {
-    const items = (pg.gaItems ?? []).filter((it) => cutOf(it)).sort((a, b) => order[a.kind]! - order[b.kind]! || a.y - b.y || a.x - b.x);
+    // Trunking in the order it goes on, each after what it butts up to (v0.9 E242); the rest top to bottom, left to right.
+    const all = (pg.gaItems ?? []).filter((it) => cutOf(it));
+    const on = new Map(fitOrder(all.filter((it) => it.kind === "trunking").map((it) => ({ id: it.id, x: it.x, y: it.y, w: it.w, h: it.h, up: !!it.upright }))).map((r, i) => [r.id, i]));
+    const items = all.sort((a, b) => order[a.kind]! - order[b.kind]! || (on.get(a.id) ?? 0) - (on.get(b.id) ?? 0) || a.y - b.y || a.x - b.x);
     for (const it of items) out.push({ no: out.length + 1, id: it.id, page: pg.id, sheet: pg.number, ...cutOf(it)! });
   }
   return out;

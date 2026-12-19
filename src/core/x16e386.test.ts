@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { buildKs01 } from "../bench/ks01";
-import { buildPack, dimLevels, PACK_STEP_MAX, stepsOf, type PackDim } from "./buildpack";
+import { buildPack, dimLevels, PACK_RUNS_MAX, PACK_STEP_MAX, stepsOf, type PackDim } from "./buildpack";
 import { plateRect } from "./ga";
 
 const { project: ks } = buildKs01(null);
@@ -20,7 +20,8 @@ describe("v0.8 E386: the build pack as numbered steps, a few things a step, each
     // A terminal strip's step lists its pieces, and has no number on the drawing (moved on by v0.9 E24).
     for (const p of steps.filter((x) => !x.marks && !x.title.includes(": terminal strip "))) {
       expect(p.rows.length).toBeGreaterThan(0);
-      expect(p.rows.length).toBeLessThanOrEqual(PACK_STEP_MAX);
+      // A surface's rail and trunking all in the one step since v0.9 E242.
+      expect(p.rows.length).toBeLessThanOrEqual(p.title.startsWith("Rail and trunking") ? PACK_RUNS_MAX : PACK_STEP_MAX);
       expect(p.items.filter((i) => i.heavy).map((i) => i.no)).toEqual(p.rows.map((r) => r.no));
     }
   });
@@ -73,6 +74,6 @@ describe("v0.8 E386: the build pack as numbered steps, a few things a step, each
     expect(s).toContain("dimLevels(pg.dims, k)");
     expect(s).toContain('<line class="dim"');
     expect(s).toContain("{d.text}</text>");
-    expect(s).toContain("`Step ${pg.step} · ${pg.title}`");
+    expect(s).toContain("`Step ${pg.step} · ${headOf(pg)}`");
   });
 });

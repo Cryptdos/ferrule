@@ -170,7 +170,7 @@ export const LETTER_T = 2.4;
 export function markBox(m: PackMark, k: number): Box {
   if (m.kind === "rect") return { x: 0, y: 0, w: m.w! * k, h: m.h! * k };
   if (m.kind === "corner") return m.corner === "tl" ? { x: 0, y: 0, w: 3, h: 3 } : { x: -3, y: -3, w: 3, h: 3 };
-  const r = m.kind === "hole" || m.kind === "pilot" ? Math.max(1.2, (m.d ?? 2) / 2 * k) : m.kind === "shaft" ? 2.4 : m.kind === "unset" ? 2 : 1.4;
+  const r = m.kind === "hole" ? Math.max(1.2, (m.d ?? 2) / 2 * k) : m.kind === "shaft" ? 2.4 : m.kind === "unset" ? 2 : 1.4;
   return { x: -r, y: -r, w: 2 * r, h: 2 * r };
 }
 export interface LetterPlace {
@@ -291,9 +291,8 @@ export function frontEdge(page: Page): "left" | "right" | "top" | "bottom" | und
 /** Each mark the pack draws, and what it means: on the page at the front, and (shorter) in the key of a page that has it. */
 export const PACK_MARKS = {
   hole: ["a hole to drill, at its centre", "a hole to drill, at its centre: its size is in the list"],
-  pilot: ["a pilot for a self-drilling screw", "a pilot to drill in a backplate, for a self-drilling screw"],
-  stud: ["a stud's or bolt's place: not drilled", "where a welded stud goes, or a bolt through an internal wall: a position, not drilled"],
-  corner: ["a part's corner: set it square between its two", "a corner of a part: set it square between its two, and mark through its own holes"],
+  line: ["the line to draw, ticked at each end", "a centre line to draw for a rail or trunking, past both its ends, ticked where it starts and stops: the piece is laid on it"],
+  corner: ["a corner of what's screwed down", "a corner of what's screwed down: hold it to its corners, and mark through its own holes"],
   shaft: ["a door isolator's shaft", "a door isolator's shaft, carried across from its handle's hole: the body is centred on it"],
   rect: ["a cut-out, by its corners", "a cut-out, by its corners; the thin line round it is what covers it"],
   unset: ["a cut-out with no size set", "a cut-out with no size set yet: ask before cutting"],
@@ -304,6 +303,9 @@ export const PACK_MARKS = {
   front: ["the edge at the panel's front", "FRONT: the edge of a side, the top, the bottom or a wall that's at the panel's front"],
   now: ["fitted in this step", "fitted in this step, with its number in the step's list"],
   fitted: ["fitted already", "fitted already"],
+  trunking: ["trunking", "trunking"],
+  rail: ["DIN rail", "DIN rail"],
+  next: ["fitted next", "fitted in a step still to come: its room is left"],
   up: ["the part's top", "the part's top, as it's fitted"],
   fixing: ["a fixing, where it was marked", "a rail's, trunking's or a pan assembly's fixing, where it was marked"],
   phole: ["a plate's fixing hole", "a label plate's fixing hole"],
@@ -349,7 +351,17 @@ export function packLegend(project: Project): { marks: PackGlyph[]; forms: Short
 /** The key on a page (v0.9 E173): the marks and short forms that are on it, in the order they're listed at the front. */
 export function pageKey(pg: PackPage): { marks: PackGlyph[]; forms: ShortForm[] } {
   const has = new Set<PackGlyph>();
-  if (pg.marks) {
+  if (pg.drawn) {
+    // Marking out rail, trunking and what's screwed down (v0.9 E242), with any holes it has on the same page.
+    if (pg.drawn.lines.length) has.add("line");
+    if (pg.drawn.outlines.length) has.add("corner");
+    for (const m of pg.marks ?? []) has.add(m.kind);
+    if (!pg.area?.cut) has.add("datum");
+  } else if (pg.rows.some((r) => r.screws !== undefined)) {
+    for (const it of pg.items) if (it.heavy && (it.kind === "trunking" || it.kind === "rail")) has.add(it.kind);
+    if (pg.items.some((it) => it.next !== undefined)) has.add("next");
+    if (pg.items.some((it) => !it.heavy && it.next === undefined)) has.add("fitted");
+  } else if (pg.marks) {
     for (const m of pg.marks) has.add(m.letter ? m.kind : "light");
     if (pg.centres?.length) has.add("row");
     has.add(pg.area?.cut ? "edges" : "datum");
@@ -366,6 +378,53 @@ export function pageKey(pg: PackPage): { marks: PackGlyph[]; forms: ShortForm[] 
   if (pg.front) has.add("front");
   const forms: ShortForm[] = [];
   if (pg.marks || pg.runs) forms.push(CHECK);
-  if (pg.marks && pg.runs?.some((r) => r.note?.split(", ").includes("CL"))) forms.push(CL);
+  // Halfway across or down: in a figure round the edge, or in the list where its figures are all in its rows (v0.9 E242).
+  if (pg.marks && (pg.runs?.some((r) => r.note?.split(", ").includes("CL")) || pg.list?.some((r) => r.lines.some((l) => / CL$/.test(l.across ?? "") || / CL$/.test(l.down ?? ""))))) forms.push(CL);
   return { marks: (Object.keys(PACK_MARKS) as PackGlyph[]).filter((g) => has.has(g)), forms };
+}
+
+// ---------------------------------------------------------------------------
+// Marking out and fitting rail and trunking (v0.9 E242)
+
+/** A page with a wide list (v0.9 E242): the list at its left, *Where you are* and the legend beside it, the piece at its right, mm. */
+export const WIDE = { x: 10, w: 129, side: 146, sideW: 27, left: 180, r: 287, y: 41, b: 194 } as const;
+/** The piece on such a page: where its corner is, and its scale. */
+export const wideFrame = (area: { w: number; h: number }): { x: number; y: number; k: number } => {
+  const k = Math.min((WIDE.r - WIDE.left) / area.w, (WIDE.b - WIDE.y) / area.h);
+  return { x: WIDE.r - area.w * k, y: WIDE.y, k };
+};
+/** A number's circle on such a page, mm. */
+export const RUN_NO_R = 2.5;
+/**
+ * Where each piece's number goes (v0.9 E242): on it, at its middle, or along it where another's is there already or
+ * another piece crosses it. One too short for its number between its ticks has it off its side, with a leader to its
+ * middle (`to`). In the steel's mm, at `k` page mm a mm.
+ */
+export function runNumbers(runs: { no: number; up: boolean; box: Box }[], k: number): Map<number, { at: [number, number]; to?: [number, number] }> {
+  const out = new Map<number, { at: [number, number]; to?: [number, number] }>();
+  const r = (RUN_NO_R + 0.3) / k;
+  const short = (q: { up: boolean; box: Box }) => (q.up ? q.box.h : q.box.w) < 2 * r + 2 / k;
+  const hits = (p: [number, number], b: Box) => p[0] + r > b.x && p[0] - r < b.x + b.w && p[1] + r > b.y && p[1] - r < b.y + b.h;
+  // Those that go on their pieces first, so the rest keep clear of them.
+  for (const q of [...runs.filter((o) => !short(o)), ...runs.filter(short)]) {
+    const mid: [number, number] = [q.box.x + q.box.w / 2, q.box.y + q.box.h / 2];
+    const at = (t: number): [number, number] => (q.up ? [mid[0], q.box.y + q.box.h * t] : [q.box.x + q.box.w * t, mid[1]]);
+    const apart = (p: [number, number]) => [...out.values()].every((o) => Math.hypot(o.at[0] - p[0], o.at[1] - p[1]) >= 2 * r);
+    const clear = (p: [number, number]) => apart(p) && runs.every((o) => o === q || !hits(p, o.box));
+    const spots = [0.5, 0.42, 0.58, 0.34, 0.66, 0.25, 0.75, 0.15, 0.85].map(at);
+    const on = short(q) ? undefined : (spots.find(clear) ?? spots.find(apart));
+    if (on) {
+      out.set(q.no, { at: on });
+      continue;
+    }
+    // Off its side, the nearest place that's clear: below or right first, along a little where that's taken.
+    const out1 = (q.up ? q.box.w : q.box.h) / 2 + r + 0.6 / k;
+    const off = [0, 1, 2]
+      .flatMap((far) => [1, -1].flatMap((side) => [0, 1, -1, 2, -2, 3, -3].map((i) => ({ along: i * r, away: side * (out1 + far * 2 * r) }))))
+      .map((o) => (q.up ? [mid[0] + o.away, mid[1] + o.along] : [mid[0] + o.along, mid[1] + o.away]) as [number, number])
+      .sort((a, b) => Math.hypot(a[0] - mid[0], a[1] - mid[1]) - Math.hypot(b[0] - mid[0], b[1] - mid[1]))
+      .find(clear);
+    out.set(q.no, off ? { at: off, to: mid } : { at: spots[0]! });
+  }
+  return out;
 }

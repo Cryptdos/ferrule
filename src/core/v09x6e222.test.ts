@@ -1,7 +1,7 @@
 /** v0.9.x6 PR 3: what's screwed to a side, the top or the bottom is in the build pack (E222): by where it is, not its device's ticks. */
 import { describe, expect, test } from "bun:test";
 import { buildKs01 } from "../bench/ks01";
-import { buildPack, marksOf, piecesOf } from "./buildpack";
+import { buildPack, marksOf, outlinesOf, piecesOf } from "./buildpack";
 import { checkProject } from "./checks";
 import type { Mounting } from "./devices";
 import { panelPlates } from "./ga";
@@ -22,7 +22,7 @@ const walled = (p: Project) => {
   return p.pages.find((x) => x.ga?.view === "wall")!;
 };
 const said = (p: Project, id: string) => checkProject(p).filter((f) => f.ids?.includes(id) && /rail|ticked|screwed|cut-out/i.test(f.message)).map((f) => f.message);
-const marks = (p: Project, page: Page, of: string) => piecesOf(p).filter((x) => x.page.id === page.id).flatMap((x) => marksOf(p, x)).filter((m) => m.of === of).map((m) => m.kind);
+const marks = (p: Project, page: Page, of: string) => piecesOf(p).filter((x) => x.page.id === page.id).flatMap((x) => [...marksOf(p, x).filter((m) => m.of === of).map((m) => m.kind), ...outlinesOf(p, x).filter((o) => o.what.split(" · ")[0] === of).map(() => "outline")]);
 const steps = (p: Project, id: string) => buildPack(p).filter((s) => s.items.some((x) => x.id === id && x.heavy)).map((s) => s.title);
 
 describe("v0.9 E222: what's screwed to a side, the top or the bottom", () => {
@@ -38,7 +38,7 @@ describe("v0.9 E222: what's screwed to a side, the top or the bottom", () => {
       sw.device = addProjectDevice(p, { name: "Door switch", maker: "", part: "", kind: "panelSwitch", w: 30, h: 60, d: 30, mounting: ["side"] }).id;
       const a = addGaItem(p, on.id, { kind: "device", x: 40, y: 40, w: 200, h: 40, refs: [], module: light.id });
       const b = addGaItem(p, on.id, { kind: "device", x: 40, y: 120, w: 30, h: 60, refs: [sw.id] });
-      expect([view, marks(p, on, "E1"), marks(p, on, "S1")]).toEqual([view, ["corner", "corner"], ["corner", "corner"]]);
+      expect([view, marks(p, on, "E1"), marks(p, on, "S1")]).toEqual([view, ["outline"], ["outline"]]);
       expect([steps(p, a.id), steps(p, b.id)]).toEqual([["Screwed down"], ["Screwed down"]]);
       expect([...said(p, a.id), ...said(p, b.id)]).toEqual([]);
     }
@@ -55,7 +55,7 @@ describe("v0.9 E222: what's screwed to a side, the top or the bottom", () => {
         // On the left or right side it goes through, and is asked for its cut-out; anywhere else it's screwed down there.
         const through = on.ga!.view === "side-left" || on.ga!.view === "side-right";
         const at = `${ticks.join("+") || "none"} on ${on.title}`;
-        expect([at, marks(p, on, m.tag)]).toEqual([at, through ? ["unset"] : ["corner", "corner"]]);
+        expect([at, marks(p, on, m.tag)]).toEqual([at, through ? ["unset"] : ["outline"]]);
         expect([at, steps(p, it.id).length]).toEqual([at, 1]);
       }
     }
