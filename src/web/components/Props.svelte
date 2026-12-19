@@ -57,6 +57,7 @@
   } from "../../core/ops";
   import { channelItems, channelRuns, channelShown, channelsFree, controllerName, elsewhereByView, goneOn, moduleTitle, otherSection, powerTerminals, SECTION_NAMES, sectionsDrawn, wiresOnGone } from "../../core/modules";
   import { startPlacing } from "../placing";
+  import { asLeft, asTyped } from "../numberbox";
   import { readImage } from "../images";
   import { parseShot, retakeShot, shotName } from "../../core/shots";
   import { retaken } from "../scene3d";
@@ -614,15 +615,18 @@
               step={p.step?.(one) ?? 1}
               value={Number(v)}
               oninput={(e) => {
-                // Live while scrolling or typing; one undo step for the lot.
-                const raw = e.currentTarget.value;
-                const n = Number(raw);
-                if (raw !== "" && Number.isFinite(n)) setParam(p.key, Math.min(p.max ?? n, Math.max(p.min ?? n, Math.round(n))), `${one.id}:${p.key}`);
+                // Live while scrolling or typing, where the setting can hold it (v0.9 E223); one undo step for the lot.
+                const n = asTyped(e.currentTarget.value, p);
+                if (n !== null) setParam(p.key, n, `${one.id}:${p.key}`);
               }}
               onchange={(e) => {
-                // Once the edit's done, the field shows what's stored (v0.8 E56: 9 on a double strip is kept as 10).
+                // Left, or on Enter: put to its least or its most (v0.9 E223), and the field shows what's stored
+                // (v0.8 E56: 9 on a double strip is kept as 10).
                 const field = e.currentTarget;
-                const el = one;
+                const n = asLeft(field.value, p);
+                if (n !== null && n !== Number(one.params[p.key] ?? p.default)) setParam(p.key, n, `${one.id}:${p.key}`);
+                const id = one.id;
+                const el = editor.page.elements.find((x) => x.id === id) ?? one;
                 setTimeout(() => (field.value = String(el.params[p.key] ?? p.default)));
               }}
             />
