@@ -51,6 +51,7 @@ import {
   EARTH_BAR_THREADS,
   EARTH_BAR_WAYS,
   type GaSettings,
+  type GlandSide,
   type PanelBox,
   type GaView,
   type Project,
@@ -2773,6 +2774,14 @@ export function setStandoff(project: Project, mm: number | undefined): void {
   if (mm === undefined) delete box.standoff;
   else if (!(Number.isFinite(mm) && mm >= 0 && mm < box.d)) throw new OpError(`How far a backplate stands off is in mm, from 0 to less than the panel's depth (${box.d} mm)`);
   else box.standoff = mm;
+}
+
+/** Which of the panel's top and bottom its gland plates are on in 3D (v0.9 E259); undefined, worked out from where its glands are. */
+export function setGlandPlates(project: Project, side: GlandSide | undefined): void {
+  const box = project.panel;
+  if (!box) throw new OpError("There's no panel yet");
+  if (side) box.glandPlates = side;
+  else delete box.glandPlates;
 }
 
 /**

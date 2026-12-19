@@ -8,6 +8,7 @@ import type * as T3 from "three";
 import type { OrbitControls as Orbit } from "three/examples/jsm/controls/OrbitControls.js";
 import type { Asset, Project } from "../core/model";
 import type { SetView, Shot } from "../core/shots";
+import { GLAND_PLATE, glandOutline } from "../core/forshow";
 import { SHEET, panel3d, type Block3d, type BlockKind, type Frame, type Hole3d, type Panel3d } from "../core/panel3d";
 import type { Mat, Range, Solid } from "../core/solids";
 import type { PartState } from "../core/states3d";
@@ -658,6 +659,23 @@ export class PanelScene {
     if (m.frame) {
       const on = new THREE.Group();
       this.build(m.frame, on, { glow: [], when: [], moves: [] });
+      on.traverse((o) => void ((o as T3.Mesh).isMesh && (o.castShadow = o.receiveShadow = true)));
+      root.add(on);
+    }
+    // Its gland plates (v0.9 E259) the same way, outside its top or its bottom: what's cut through that goes through them.
+    if (m.glands.plates.length) {
+      const { side, plates: gp, screws } = m.glands;
+      const h: Range = side === "top" ? [-T - GLAND_PLATE, -T] : [m.h + T, m.h + T + GLAND_PLATE];
+      const g = gather();
+      for (const q of gp) {
+        const inside = ([x, z]: [number, number]) => x > q.x + 4 && x < q.x + q.w - 4 && z > q.z + 4 && z < q.z + q.d - 4;
+        addSheet(THREE, g, glandOutline(q), m.holes.filter((o) => o.on === side).map(holeOutline).filter((o) => o.every(inside)), h, "y", this.rgb("#d3d7d9"));
+      }
+      const mat = this.material("metal");
+      mat.metalness = 0.25;
+      const on = new THREE.Group();
+      on.add(this.mesh(g, mat, 0.5));
+      this.build(screws, on, { glow: [], when: [], moves: [] });
       on.traverse((o) => void ((o as T3.Mesh).isMesh && (o.castShadow = o.receiveShadow = true)));
       root.add(on);
     }

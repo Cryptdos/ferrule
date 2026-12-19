@@ -297,7 +297,7 @@
 {/snippet}
 
 <!-- What bonds to what (v0.9 E254), small: the enclosure from the front, its plates in it, its doors open at their hinges,
-     a gland plate at its foot, and a green and yellow lead for each bond. -->
+     a gland plate at its top or its foot, where it's set (v0.9 E259), and a green and yellow lead for each bond. -->
 {#snippet bond(x1: number, y1: number, x2: number, y2: number)}
   {@const d = `M${x1} ${y1}Q${(x1 + x2) / 2} ${Math.max(y1, y2) + 6} ${x2} ${y2}`}
   <path class="bond" {d} /><path class="bond dash" {d} />
@@ -311,10 +311,12 @@
   {@const k = Math.min((B.w - (left ? door : 0) - (right ? door : 0)) / q.w, (B.h - 14) / q.h)}
   {@const [w, h] = [q.w * k, q.h * k]}
   {@const x = B.x + (left ? door : 0) + (B.w - (left ? door : 0) - (right ? door : 0) - w) / 2}
-  {@const y = B.y}
+  {@const up = q.glands === "top"}
+  {@const y = B.y + (up ? 4 : 0)}
   <text class="cell b" x={B.x} y={PLATES_TOP + 7}>What bonds to what</text>
   {#each q.plates as p, i (i)}
-    <rect class="wcell on" x={x + p.x * k + 2.5} y={y + p.y * k + 2.5} width={Math.max(1, p.w * k - 5)} height={Math.max(1, p.h * k - (p.y + p.h > q.h - 1 ? 12 : 5))} />
+    {@const over = up && p.y < 1 ? 9.5 : 2.5}
+    <rect class="wcell on" x={x + p.x * k + 2.5} y={y + p.y * k + over} width={Math.max(1, p.w * k - 5)} height={Math.max(1, p.h * k - over - (!up && p.y + p.h > q.h - 1 ? 9.5 : 2.5))} />
     <text class="cell b thisword" x={x + (p.x + p.w / 2) * k} y={y + (p.y + p.h * 0.36) * k} text-anchor="middle" font-size="1.9" style:font-size="1.9px">{p.name}</text>
   {/each}
   <rect class="area" {x} {y} width={w} height={h} />
@@ -325,9 +327,9 @@
     <text class="cell b thisword" x={x0 + (s * (door - 2)) / 2} y={y + h * 0.42} text-anchor="middle" style:font-size="1.9px">DOOR</text>
     {@render bond(x0 - s * 1.6, y + h * 0.74, x0 + s * 6, y + h * 0.86)}
   {/each}
-  <rect class="wcell on" x={x + w * 0.16} y={y + h - 5.4} width={w * 0.68} height="2.8" />
-  <text class="cell b thisword" x={x + w / 2} y={y + h + 3.4} text-anchor="middle" style:font-size="1.9px">GLAND PLATE</text>
-  {@render bond(x + 1.4, y + h - 9, x + w * 0.3, y + h - 4)}
+  <rect class="wcell on" x={x + w * 0.16} y={up ? y + 2.6 : y + h - 5.4} width={w * 0.68} height="2.8" />
+  <text class="cell b thisword" x={x + w / 2} y={up ? y - 1.4 : y + h + 3.4} text-anchor="middle" style:font-size="1.9px">GLAND PLATE</text>
+  {#if up}{@render bond(x + 1.4, y + 8, x + w * 0.3, y + 4)}{:else}{@render bond(x + 1.4, y + h - 9, x + w * 0.3, y + h - 4)}{/if}
   <!-- The enclosure to the plate, and the plate to the incoming earth. -->
   {@render bond(x + 1.4, y + h * 0.56, x + 8, y + h * 0.62)}
   {#if q.plates[0]}
