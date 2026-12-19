@@ -274,7 +274,7 @@ export class Editor {
   sheetSettings: boolean = $state(false);
   /** Counts asks to see Properties (v0.9 E97: a double-click on a part in Layout): its box unfolds where it was folded away. */
   propsAsk = $state(0);
-  /** Each sheet's view and the panel's canvas's, by tile (v0.9 E120): its centre (mm) and its scale, and whether
+  /** The sheets' one view (v0.9 E215) and the panel's canvas's, by tile (v0.9 E120): its centre (mm) and its scale, and whether
    *  the whole of it was in view in a tile that size, px (v0.9 E202). For this session only. */
   views = new Map<string, { cx: number; cy: number; mmPerPx: number; w: number; h: number; whole: boolean }>();
   /** An element just jumped to (goTo): ringed until the selection moves on. */

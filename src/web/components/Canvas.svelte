@@ -554,13 +554,14 @@
     view = { x: (x0 + x1) / 2 - (inset + aw / 2) * mmPerPx, y: (y0 + y1) / 2 - (bh / 2) * mmPerPx, w: box.w * mmPerPx };
   }
   /**
-   * Each sheet's zoom and place, and the panel's canvas's (v0.9 E120), kept for this tile for the session: a sheet
-   * comes back where it was left, and one not seen before is fitted. The panel's is kept in its own millimetres, so it's
+   * The sheets' zoom and place, one for them all (v0.9 E215), and the panel's canvas's own (v0.9 E120), kept for this
+   * tile for the session: every sheet is one size, so the next is at the place the last was, and back from the panel
+   * the sheet's as it was left. One never seen is fitted. The panel's is kept in its own millimetres, so it's
    * the same whichever surface was worked on when it was left; as a centre and a scale, so it holds as the tile is sized.
    * Left with the whole of it in view, in a tile that's another size now (split, or its neighbour closed), it's fitted
    * again (v0.9 E202).
    */
-  const viewKey = $derived(`${tile ?? ""}|${picture ? `panel:${editor.panelView}` : page.id}`);
+  const viewKey = $derived(`${tile ?? ""}|${picture ? `panel:${editor.panelView}` : "sheet"}`);
   let shownKey = "";
   /**
    * A surface moved leaves the view where it is (v0.9 E83): the sheet is drawn from the surface worked on, so when that
