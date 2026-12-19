@@ -154,7 +154,7 @@ The user tests the final build only: **one build, one release**, its steps run s
 - **Step 12, PR 544 (E191).** *Build notes* has a *Lock* row too, and it's the one ticked to start, so its box offers the same list and is read where *Panel data*'s is empty.
 - **Step 12, PR 544 (E191).** The list reads *triangle 7 or 8 mm; square 7 or 8 mm, each with a slot or without* as the squares only having the slot: seventeen keys in all.
 - **Step 13, PR 545 (E192).** *No part in it* is nothing of the schematic's and, for a square one, no device with a depth: a pocket or a filter given a device is still drawn as that. A round one with a device is a gland or a grommet as it was, as that's what's usually given one.
-- **Step 14, PR <n> (E193).** Each contact block's plunger is green for an open contact and red for a closed one, the common convention, so the two can be told apart from behind. A cam switch is as it was: its stages aren't blocks.
+- **Step 14, PR 546 (E193).** Each contact block's plunger is green for an open contact and red for a closed one, the common convention, so the two can be told apart from behind. A cam switch is as it was: its stages aren't blocks.
 
 ## 7. What follows
 
