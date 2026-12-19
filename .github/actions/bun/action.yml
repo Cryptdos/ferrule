@@ -1,12 +1,35 @@
 name: Bun, at Ferrule's version
 description: >
   Sets up the Bun that package.json's packageManager fixes (v0.9 E211), the one
-  place its version is written.
+  place its version is written. A download that's refused is tried again after
+  a wait, twice, before the run fails (v0.9 E212).
 
 runs:
   using: composite
   steps:
-    - uses: oven-sh/setup-bun@v2
+    - id: first
+      uses: oven-sh/setup-bun@v2
+      continue-on-error: true
+      with:
+        bun-version-file: package.json
+    - if: steps.first.outcome == 'failure'
+      shell: bash
+      run: |
+        echo "Bun's download was refused: trying again in 30 s"
+        sleep 30
+    - id: second
+      if: steps.first.outcome == 'failure'
+      uses: oven-sh/setup-bun@v2
+      continue-on-error: true
+      with:
+        bun-version-file: package.json
+    - if: steps.second.outcome == 'failure'
+      shell: bash
+      run: |
+        echo "Refused again: one more try in 90 s"
+        sleep 90
+    - if: steps.second.outcome == 'failure'
+      uses: oven-sh/setup-bun@v2
       with:
         bun-version-file: package.json
     - shell: bash

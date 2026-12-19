@@ -1,5 +1,5 @@
 /**
- * Bun's version in one place (v0.9 E211).
+ * Bun's version in one place (v0.9 E211), and the checks on a PR (v0.9 E212).
  */
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
@@ -24,7 +24,7 @@ describe("v0.9 E211: Bun's version in one place", () => {
     }
     const action = read(".github/actions/bun/action.yml");
     const sets = action.match(/uses: oven-sh\/setup-bun/g) ?? [];
-    expect(sets.length).toBe(1);
+    expect(sets.length).toBe(3);
     expect(action.match(/bun-version-file: package\.json/g)?.length).toBe(sets.length);
   });
 
@@ -44,5 +44,18 @@ describe("v0.9 E211: Bun's version in one place", () => {
     expect(bunReport("1.5.0", "1.5.0", { version: "1.5.0" })).toContain("That's the newest");
     expect(bunReport("1.5.0", "1.5.0")).toContain("couldn't be looked up");
     expect([newer("1.10.0", "1.9.9"), newer("1.5.0", "1.5.0"), newer("1.4.9", "1.5.0")]).toEqual([true, false, false]);
+  });
+});
+
+describe("v0.9 E212: the checks on a PR", () => {
+  test("a test is stopped at 30 s, in CI and in the publish job as here", () => {
+    expect(JSON.parse(read("package.json")).scripts.test).toBe("bun test --timeout 30000");
+    for (const [, text] of flows) expect(text).not.toMatch(/run: bun test/);
+  });
+  test("an older run is stopped for a newer commit on the same PR only", () => {
+    const ci = read(".github/workflows/ci.yml");
+    expect(ci).toContain("group: ci-${{ github.event.pull_request.number || github.run_id }}");
+    expect(ci).toContain("cancel-in-progress: true");
+    expect(read(".github/workflows/publish.yml")).not.toContain("concurrency");
   });
 });

@@ -29,6 +29,16 @@ describe("change log (step 0 of v0.8.x16)", () => {
     expect(prsInLog("v0.8: one (#410)\nv0.8: two (#411)\nno number here\nv0.8: one again (#410)")).toEqual([410, 411]);
   });
 
+  test("and from a merge commit's, whose entries keep a commit each (v0.9 E212)", () => {
+    const log = "Merge pull request #552 from Cryptdos/v0.9.x6-pr-1\nv0.9 E212: fewer red runs\nv0.9 E211: Bun fixed\nv0.9.x5 step 19 (0.9.110) (#551)\nMerge branch 'main' into x";
+    expect(prsInLog(log)).toEqual([551, 552]);
+    const got = builtEntries("- [x] **E211. Bun fixed.** *Built: PR 552.* *Tweak.*\n- [x] **E202. Tiles.** *Built: PR 551.* *Fix.*\n- [ ] **E213. Not yet.** *Tweak.*", prsInLog(log));
+    expect(got.map((e) => [e.id, e.kind])).toEqual([
+      ["E211", "Tweaks"],
+      ["E202", "Fixes"],
+    ]);
+  });
+
   test("takes only the entries ticked in the build's PRs, filed by kind", () => {
     const got = builtEntries(LIST, [410, 411, 412, 413]);
     expect(got.map((e) => [e.id, e.kind])).toEqual([
