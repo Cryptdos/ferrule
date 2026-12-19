@@ -136,7 +136,7 @@ then `systemctl enable --now ferrule`. There's no sign-in: anyone who can reach 
 
 ### From source
 
-Needs [Bun](https://bun.sh) (developed with 1.4). Full steps, including Windows, in [docs/BUILDING.md](docs/BUILDING.md).
+Needs [Bun](https://bun.sh), at the version `packageManager` in `package.json` fixes (`bun run bun:check` says which, and whether there's a newer one). Full steps, including Windows, in [docs/BUILDING.md](docs/BUILDING.md).
 
 ```sh
 bun install
@@ -157,7 +157,8 @@ Server options: `--port 4810`, `--host 0.0.0.0` (to reach it from another machin
 ```sh
 bun run dev        # server on :4810 with reload, plus Vite on :5173 (use this one)
 bun run typecheck
-bun test
+bun run test
+bun run bun:check  # the Bun that's fixed, and whether there's a newer one
 ```
 
 ## Layout

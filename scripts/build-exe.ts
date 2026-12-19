@@ -7,6 +7,8 @@
  */
 import { readdir, writeFile } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
+import { readFileSync } from "node:fs";
+import { fixedBun, otherBun } from "./bun-check";
 
 const root = join(import.meta.dir, "..");
 const web = join(root, "dist", "web");
@@ -37,6 +39,10 @@ async function walk(dir: string): Promise<string[]> {
   }
   return out;
 }
+
+// A build made with another Bun says so (v0.9 E211): the runtime goes into the exe.
+const other = otherBun(fixedBun(readFileSync(join(root, "package.json"), "utf8")), Bun.version);
+if (other) console.warn(`NOTE: ${other}\n`);
 
 await run(["bun", "x", "vite", "build"]);
 

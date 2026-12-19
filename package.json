@@ -3,13 +3,15 @@
   "version": "0.9.111",
   "private": true,
   "type": "module",
+  "packageManager": "bun@1.5.0",
   "scripts": {
     "dev": "bun scripts/dev.ts",
     "build": "vite build",
     "start": "bun src/server/main.ts",
     "typecheck": "tsc --noEmit && svelte-check --tsconfig ./tsconfig.json --threshold error",
     "test": "bun test",
-    "build:exe": "bun scripts/build-exe.ts"
+    "build:exe": "bun scripts/build-exe.ts",
+    "bun:check": "bun scripts/bun-check.ts"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^5",

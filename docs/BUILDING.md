@@ -13,7 +13,7 @@ The rest of this page goes through it step by step.
 
 ## 1. Install the tools
 
-You need **Git** (to get the code) and **Bun** (to build it). Ferrule is developed and tested with Bun 1.4, and CI uses the latest Bun.
+You need **Git** (to get the code) and **Bun** (to build it). Ferrule is built and tested with one version of Bun, written in one place, `packageManager` in `package.json`, which CI and the published builds use too; a build made with another says so. Once you have any Bun, `bun run bun:check` says which is fixed, how to get that one, and whether there's a newer.
 
 **Windows** (PowerShell):
 
@@ -53,7 +53,7 @@ This downloads the libraries into `node_modules` (about 50 packages, a few secon
 bun run build:exe
 ```
 
-This builds the browser UI (Vite) into `dist/web`, then compiles the server, the UI and the wire router into one file, `dist/ferrule.exe` (about 115 MB; zipped, about 55 MB). It builds the Windows exe whatever system you're on, so a Mac or Linux machine can build it too. Only a build made on Windows gets the Ferrule icon (`src/web/logo/ferrule.ico`): Bun can only set an exe's icon there. CI builds on Windows, so its exe has it; built elsewhere, the exe works the same with Bun's default icon. For a build that runs on the machine you're on, for testing:
+This builds the browser UI (Vite) into `dist/web`, then compiles the server, the UI and the wire router into one file, `dist/ferrule.exe` (about 120 MB; zipped, about 80 MB). It builds the Windows exe whatever system you're on, so a Mac or Linux machine can build it too. Only a build made on Windows gets the Ferrule icon (`src/web/logo/ferrule.ico`): Bun can only set an exe's icon there. CI builds on Windows, so its exe has it; built elsewhere, the exe works the same with Bun's default icon. For a build that runs on the machine you're on, for testing:
 
 ```sh
 bun scripts/build-exe.ts --target linux   # → dist/ferrule-linux
@@ -78,7 +78,8 @@ Projects go in a `projects` folder in the current folder. Options: `--port 4810`
 ```sh
 bun run dev        # server with reload on :4810, plus Vite on :5173 (open this one)
 bun run typecheck  # TypeScript and Svelte checks
-bun test           # the test suite (no browser needed)
+bun run test       # the test suite (no browser needed)
+bun run bun:check  # the Bun that's fixed, and whether there's a newer one
 ```
 
 Where things are:

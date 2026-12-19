@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
+      - uses: ./.github/actions/bun
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
       - run: bun test
@@ -22,7 +22,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
+      - uses: ./.github/actions/bun
       - run: bun install --frozen-lockfile
       - run: bun run build:exe
       - name: Smoke test
@@ -38,7 +38,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
+      - uses: ./.github/actions/bun
       - run: bun install --frozen-lockfile
       - run: bun scripts/build-exe.ts --target linux
       - name: Smoke test

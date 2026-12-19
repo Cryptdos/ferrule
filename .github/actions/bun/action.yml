@@ -1,0 +1,13 @@
+name: Bun, at Ferrule's version
+description: >
+  Sets up the Bun that package.json's packageManager fixes (v0.9 E211), the one
+  place its version is written.
+
+runs:
+  using: composite
+  steps:
+    - uses: oven-sh/setup-bun@v2
+      with:
+        bun-version-file: package.json
+    - shell: bash
+      run: bun scripts/bun-check.ts --same
