@@ -12,7 +12,7 @@ import type { Mat, Range, Solid } from "../core/solids";
 import type { PartState } from "../core/states3d";
 
 /** A part with no model of its own (v0.9 E154): a box, by its kind. */
-const COLOURS: Record<BlockKind, string> = { device: "#9db4cc", rail: "#c9ccd1", trunking: "#8a8f96", earthbar: "#c8814a", assembly: "#d9dbd6", label: "#f2f2ee", handle: "#2b2d31", shaft: "#c9cdd1" };
+const COLOURS: Record<BlockKind, string> = { device: "#9db4cc", rail: "#c9ccd1", trunking: "#8a8f96", earthbar: "#c8814a", assembly: "#d9dbd6", shelf: "#c9ccd1", label: "#f2f2ee", handle: "#2b2d31", shaft: "#c9cdd1" };
 const PAINT = "#cdd0cb";
 /** The door's swing open, degrees. */
 const OPEN = 100;

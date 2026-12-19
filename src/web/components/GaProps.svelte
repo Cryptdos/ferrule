@@ -2,7 +2,8 @@
   import { sheetName } from "../../core/panel";
   /** Where something is (v0.9 E1): *sheet 3*, or a surface by its name. */
   const where = (pg: { number: number; title: string; surface?: true }) => (pg.surface ? pg.title : sheetName(pg).toLowerCase());
-  import { panOf, panSeats } from "../../core/pan";
+  import { panOf, panSeats, seatOf } from "../../core/pan";
+  import { canStand, onShelf, shelfName, shelvesOf } from "../../core/shelf";
   import { gaItemName } from "../../core/ga";
   import FieldInput from "./FieldInput.svelte";
   import { moduleTypeName } from "../../core/modules";
@@ -81,6 +82,7 @@
     // An earth bar (v0.8 E149): its own row.
     if (one?.kind === "earthbar") return `ebar:${one.id}`;
     if (one?.kind === "assembly") return `asm:${one.id}`;
+    if (one?.kind === "shelf") return `shelf:${one.id}`;
     if (!one || one.kind !== "device" || one.part) return "";
     if (mod) return `plant:${mod.id}`;
     const strip = itemStrip(editor.project, one);
@@ -126,7 +128,7 @@
     <h3>Panel</h3>
   {:else if one}
     {#if ip.id !== page.id}<p class="hint">On {where(ip)}: changes are made there.</p>{/if}
-    <h3>{one.kind === "rail" ? `DIN rail ${railNumber(ip, one)}` : one.kind === "trunking" ? "Trunking" : one.kind === "earthbar" ? "Earth bar" : one.kind === "assembly" ? "Pan assembly" : one.kind === "label" ? "Label plate" : one.kind === "dim" ? "Dimension" : one.kind === "detail" ? `Detail ${one.letter ?? ""}` : one.kind === "frame" ? (one.surface ? "View" : "Detail frame") : one.part === "handle" ? "Door handle" : stripName ? `Terminal strip ${stripName}` : "Device"}</h3>
+    <h3>{one.kind === "rail" ? `DIN rail ${railNumber(ip, one)}` : one.kind === "trunking" ? "Trunking" : one.kind === "earthbar" ? "Earth bar" : one.kind === "assembly" ? "Pan assembly" : one.kind === "shelf" ? "Metal shelf" : one.kind === "label" ? "Label plate" : one.kind === "dim" ? "Dimension" : one.kind === "detail" ? `Detail ${one.letter ?? ""}` : one.kind === "frame" ? (one.surface ? "View" : "Detail frame") : one.part === "handle" ? "Door handle" : stripName ? `Terminal strip ${stripName}` : "Device"}</h3>
     {#if one.kind === "detail"}
       {@const f = frameOf(editor.project, one.id)}
       <div class="grid">
@@ -404,7 +406,7 @@
         </div>
       {/if}
     {/if}
-    {#if one.kind === "device" && !doorDevice && (gaItemDevice(editor.project, one)?.mounting ?? []).filter((m) => m === "din" || m === "backplate").length > 1}
+    {#if one.kind === "device" && !doorDevice && !one.stands && (gaItemDevice(editor.project, one)?.mounting ?? []).filter((m) => m === "din" || m === "backplate").length > 1}
       <!-- A part whose device can go on a rail or be screwed down (v0.9 E3): where it's placed, or as set here by hand. -->
       {@const as = placedAs(editor.project, ip, one)}
       <label>
@@ -520,6 +522,22 @@
       <!-- A device's label isn't changed on a layout (v0.9 E28): its part's, edited in Draft; *Names* switches labels and tags. -->
       <p class="hint">Its label is its part's, set in Draft: <em>Names</em> on the bar shows labels or tags.</p>
     {/if}
+    {#if one.kind === "device" && !doorDevice && canStand(ip, one) && !seatOf(editor.project, ip, one)}
+      <!-- On a shelf (v0.9 E196), not screwed down: its foot on the tray, and it goes with the shelf. -->
+      <label title="On a shelf it only stands: its foot's on the shelf's tray, it goes with the shelf, and the pack doesn't mark it out">
+        Stands on
+        <select value={one.stands ?? ""} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { stands: e.currentTarget.value || undefined }))}>
+          <option value="">Nothing: it's fitted</option>
+          {#each shelvesOf(ip) as s (s.id)}<option value={s.id}>{shelfName(s)}</option>{/each}
+        </select>
+      </label>
+    {/if}
+    {#if one.kind === "shelf"}
+      <!-- A metal shelf (v0.9 E196): its tag, and what stands on it. Its sizes are its device's. -->
+      {@const on = onShelf(ip, one)}
+      <label>Tag<input value={one.tag ?? ""} placeholder="e.g. SH1" onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { tag: e.currentTarget.value }))} /></label>
+      <p class="hint">{on.length ? `${on.map((x) => gaItemName(editor.project, x)).join(", ")} ${on.length === 1 ? "stands" : "stand"} on it.` : "Nothing stands on it yet: pick a part on this layout, and its Stands on puts it here."}</p>
+    {/if}
     {#if one.kind === "assembly"}
       <!-- A pan assembly (v0.9 E153): its tag, what's on its ways, and what it's made of, its device's. -->
       {@const s = panOf(editor.project, one)}
@@ -614,7 +632,7 @@
     {/if}
     <div class="buttons">
       <!-- No Rotate on a door device (v0.8 E189): its legend's side is its Legend. -->
-      {#if one.kind !== "dim" && one.kind !== "detail" && one.kind !== "assembly" && !doorSize}<button onclick={() => editor.apply((p) => rotateGaItems(p, ip.id, [one.id]))} title="R">Rotate</button>{/if}
+      {#if one.kind !== "dim" && one.kind !== "detail" && one.kind !== "assembly" && one.kind !== "shelf" && !one.stands && !doorSize}<button onclick={() => editor.apply((p) => rotateGaItems(p, ip.id, [one.id]))} title="R">Rotate</button>{/if}
       <button
         class="danger"
         onclick={() => {

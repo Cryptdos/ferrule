@@ -337,8 +337,8 @@
       {/if}
       <section>
         <h4>Size and print</h4>
-        <div class="row" title="Width × height as seen on the backplate (along the rail × up the panel), and depth, from the datasheet's dimensions">
-          <span>{hasFront(dev) ? "Body W × H × D" : "W × H × D"}</span>
+        <div class="row" title={dev.kind === "shelf" ? "Its width, how far its upright goes up the plate, and how far its tray comes out from its foot" : "Width × height as seen on the backplate (along the rail × up the panel), and depth, from the datasheet's dimensions"}>
+          <span>{hasFront(dev) ? "Body W × H × D" : dev.kind === "shelf" ? "W × upright × tray" : "W × H × D"}</span>
           <span class="wh">
             <input class="mm" type="number" min="1" step="0.1" value={dev.w} onchange={(e) => num(e.currentTarget.value) > 0 && save({ w: num(e.currentTarget.value) })} /> ×
             <input class="mm" type="number" min="1" step="0.1" value={dev.h} onchange={(e) => num(e.currentTarget.value) > 0 && save({ h: num(e.currentTarget.value) })} /> ×

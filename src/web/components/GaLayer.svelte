@@ -69,6 +69,7 @@
   import { resolveFields } from "../../core/fields";
   import { lampIn } from "../../core/xref";
   import { PAN_LINE, PAN_NUMBER, lineAt, numberAt, panName, panOf, panParts, panSeats } from "../../core/pan";
+  import { SHELF_SHEET, shelfName } from "../../core/shelf";
   import { lampGlow } from "../lamps";
   import { deviceById, doorCutout, gaWords, lampColourOf, railNumber } from "../../core/ga";
   import GaLayer from "./GaLayer.svelte";
@@ -493,6 +494,18 @@
         <text class="tag halo" x={X(it.x + b.x + b.w / 2)} y={Y(it.y + b.y + b.h / 2)} font-size={Math.min(bs, u(b.w))} text-anchor="middle" dominant-baseline="central">{nm}</text>
       {/each}
       <text class="tag halo" x={x + w / 2} y={y + h - SMALLEST * 0.6} font-size={markIn(w * 0.1)} text-anchor="middle">{panName(it)}</text>
+    {:else if it.kind === "shelf"}
+      <!-- A metal shelf (v0.9 E196): its upright as it's seen, its tray edge on at its foot; its tag in it, or under it
+           where something stands on it. -->
+      {@const tray = Math.max(0.25, u(SHELF_SHEET))}
+      <rect class="device" {x} {y} width={w} height={h} />
+      <rect class="ebar" x={x} y={y + h - tray} width={w} height={tray} />
+      {#if (page.gaItems ?? []).some((o) => o.stands === it.id)}
+        <text class="tag halo" x={x + w / 2} y={y + h + SMALLEST * 1.15} font-size={SMALLEST} text-anchor="middle">{shelfName(it)}</text>
+      {:else}
+        {@const fit = fitLabel(shelfName(it), w, h)}
+        <text class="tag halo" x={x + w / 2} y={y + (h - tray) / 2} font-size={Math.max(SMALLEST, fit.size)} text-anchor="middle" dominant-baseline="central">{shelfName(it)}</text>
+      {/if}
     {:else if it.kind === "trunking"}
       <rect class="trunking" {x} {y} width={w} height={h} />
       <rect class="trunking-in" x={x + Math.min(w, h) * 0.15} y={y + Math.min(w, h) * 0.15} width={Math.max(0, w - Math.min(w, h) * 0.3)} height={Math.max(0, h - Math.min(w, h) * 0.3)} />

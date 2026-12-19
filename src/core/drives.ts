@@ -212,8 +212,8 @@ export const goesThrough = (dev: { kind?: string; style?: string; cutout?: strin
   DOOR_KINDS.has(dev.kind ?? "") || (dev.kind === "isolator" && !noShaft(dev)) || !!dev.cutout || !!dev.mounting?.some((m) => m === "door" || m === "side");
 export function kindSection(dev: { kind?: string; handle?: "rotary" | "lever"; style?: string; cutout?: string; mounting?: readonly string[] }): string[] {
   const kind = dev.kind ?? "";
-  // A pan assembly (v0.9 E153) has a section of its own for what it's made of, and no more.
-  if (kind === "assembly") return [];
+  // A pan assembly (v0.9 E153) has a section of its own for what it's made of, and no more; a shelf (v0.9 E196) its sizes alone.
+  if (kind === "assembly" || kind === "shelf") return [];
   const ELECTRICAL = new Set(["aux", "auxNc", "testPin", "safety", "rating", "poles", "ways"]);
   const rows = kindDrives(kind).filter((d) => !ELECTRICAL.has(d.field)).map((d) => d.label);
   if (kind === "pushbutton") rows.push("Illuminated");

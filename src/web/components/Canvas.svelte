@@ -51,6 +51,7 @@
     linkFromSource,
     placeGaDevice,
     addAssembly,
+    addShelf,
     dropGaDevice,
     closeUpGap,
     newPoles,
@@ -1238,6 +1239,20 @@
       }
       return;
     }
+    if (editor.tool === "ga-shelf") {
+      // A metal shelf (v0.9 E196), centred where it's clicked.
+      if (!sheetTakes(editor.project, page, "shelf")) {
+        editor.flash("A shelf goes on the backplate");
+        return;
+      }
+      let id = "";
+      const ok = editor.apply((p) => (id = addShelf(p, editor.pageId, [snapMm(mm[0], fine), snapMm(mm[1], fine)]).id));
+      if (ok) {
+        editor.selection = [id];
+        editor.tool = "select";
+      }
+      return;
+    }
     if (editor.tool === "ga-device") {
       // A device with no schematic part (v0.4.x M5).
       if (!sheetTakes(editor.project, page, "device")) {
@@ -1833,7 +1848,7 @@
       if (editor.gaPlace) return "Placing";
       if (editor.tool === "ga-dim") return "A dimension";
       const it = pointer ? hitGa(pointer) : null;
-      return it ? ({ rail: "DIN rail", trunking: "Trunking", device: "A device", label: "A label plate", dim: "A dimension", detail: "A detail", frame: "A detail frame", earthbar: "An earth bar", assembly: "A pan assembly" } as const)[it.kind] : "";
+      return it ? ({ rail: "DIN rail", trunking: "Trunking", device: "A device", label: "A label plate", dim: "A dimension", detail: "A detail", frame: "A detail frame", earthbar: "An earth bar", assembly: "A pan assembly", shelf: "A shelf" } as const)[it.kind] : "";
     }
     if (g?.kind === "drag") return "Moving";
     if (g?.kind === "labelblock" || g?.kind === "ratingblock" || g?.kind === "endname" || g?.kind === "table") return "A label";

@@ -45,9 +45,9 @@ export function paletteItems(bench: "draft" | "annotate"): PaletteItem[] {
   return [...groups.values()].flat();
 }
 
-export type GaToolKey = "ga-rail" | "ga-trunking" | "ga-dim" | "ga-label" | "ga-detail" | "ga-device" | "ga-earthbar" | "ga-pan";
+export type GaToolKey = "ga-rail" | "ga-trunking" | "ga-dim" | "ga-label" | "ga-detail" | "ga-device" | "ga-earthbar" | "ga-pan" | "ga-shelf";
 /** Layout's tools, in the order they're listed. */
-export const GA_TOOLS: { tool: GaToolKey; kind: GaItem["kind"]; name: string; icon: "rail" | "trunking" | "dimension" | "plate" | "detail" | "earthbar" | "pan"; how: string }[] = [
+export const GA_TOOLS: { tool: GaToolKey; kind: GaItem["kind"]; name: string; icon: "rail" | "trunking" | "dimension" | "plate" | "detail" | "earthbar" | "pan" | "shelf"; how: string }[] = [
   { tool: "ga-rail", kind: "rail", name: "DIN rail", icon: "rail", how: "Drag along where it goes (35 mm); between two runs of trunking it's held midway, Alt for free." },
   { tool: "ga-trunking", kind: "trunking", name: "Trunking", icon: "trunking", how: "Click where it starts, then where it ends, at the width in use; it butts up to the runs it meets." },
   { tool: "ga-dim", kind: "dim", name: "Dimension", icon: "dimension", how: "Click each point (it snaps to edges and middles), then double-click where the line goes." },
@@ -58,6 +58,8 @@ export const GA_TOOLS: { tool: GaToolKey; kind: GaItem["kind"]; name: string; ic
   { tool: "ga-earthbar", kind: "earthbar", name: "Earth bar", icon: "earthbar", how: "Click where it goes on the backplate; pick its thread and ways in its properties." },
   // A pan assembly (v0.9 E153): a board's chassis, one piece, its parts then placed on its ways.
   { tool: "ga-pan", kind: "assembly", name: "Pan assembly", icon: "pan", how: "Click where it goes on the backplate; its ways, its incomer's place and its bars are its device's. Breakers go on its ways from Place parts…, the incomer in its place." },
+  // A metal shelf (v0.9 E196): a part's set to stand on it in its Properties.
+  { tool: "ga-shelf", kind: "shelf", name: "Metal shelf", icon: "shelf", how: "Click where it goes on the backplate; its width, its upright and how far out it comes are its device's. Pick a part, and Stands on in its Properties puts it on the shelf." },
 ];
 
 export type KeyBench = "draft" | "annotate" | "layout";

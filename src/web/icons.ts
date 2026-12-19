@@ -50,6 +50,7 @@ export const ICONS = {
   picture: '<rect x="3" y="5" width="18" height="14" rx="1"/><circle cx="9" cy="10" r="1.6"/><path d="M4 18l5-5 4 4 3-3 4 4"/>',
   rail: '<path d="M3 10h18M3 14h18"/><path d="M6 10v4M10 10v4M14 10v4M18 10v4"/>',
   trunking: '<rect x="3" y="8" width="18" height="8"/><path d="M6 8v8M9 8v8M12 8v8M15 8v8M18 8v8"/>',
+  shelf: '<path d="M4 4v16h17"/><rect x="8" y="8" width="10" height="9"/>',
   pan: '<rect x="3" y="2" width="18" height="20"/><line x1="12" y1="4.5" x2="12" y2="13"/><path d="M6 5.5h4M6 8.5h4M6 11.5h4M14 5.5h4M14 8.5h4M14 11.5h4"/><rect x="9" y="15.5" width="6" height="4"/>',
   earthbar: '<rect x="2" y="9" width="20" height="6"/><circle cx="7" cy="12" r="1"/><circle cx="10.5" cy="12" r="1"/><circle cx="14" cy="12" r="1"/><circle cx="17.5" cy="12" r="1"/>',
   dimension: '<path d="M4 7v10M20 7v10M4 12h16"/><path d="M3 13l2-2M19 13l2-2"/>',
