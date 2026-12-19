@@ -310,10 +310,7 @@
 
   /** Split the active tile: the new half, to its right, shows the same sheet. */
   function split() {
-    const id = editor.activeTile;
-    editor.splitTile(id, "row");
-    // It's narrower now: fit its sheet to it again.
-    setTimeout(() => canvases.get(id)?.fit(), 60);
+    editor.splitTile(editor.activeTile, "row");
   }
   /** What the alignment tools act on (design-v0.3 §5): this workbench's parts, or the GA's items. */
   const alignable = $derived.by(() => {
@@ -930,7 +927,7 @@
     {#if bench === "design"}
       <div class="pane"><DesignView {editor} {partsActions} {controllerActions} {networkActions} /></div>
     {:else}
-      <div class="pane"><Tiles {editor} node={editor.tiles} {sim} insetLeft={browserWidth} window={tileWindow} /><Hotbar {editor} /></div>
+      <div class="pane"><Tiles {editor} node={editor.tiles} {sim} insetLeft={browserWidth} window={tileWindow} /></div>
       <Browser {editor} bind:width={browserWidth} onplace={() => (open.place = true)} />
     {/if}
     {#if sim}

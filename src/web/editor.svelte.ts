@@ -15,7 +15,7 @@ import { refreshConductors } from "../core/conductors";
 import { benchOf } from "../core/symbols";
 import { checkProject, findingKey, type Finding } from "../core/checks";
 import { api, ConflictError } from "./api";
-import { dropOn, findLeaf, leaves, removeLeaf, setContent, sheetLeaf, splitLeaf, tileId, type DropZone, type TileNode } from "./tiles";
+import { dropOn, findLeaf, leaves, removeLeaf, roomiest, setContent, sheetLeaf, splitLeaf, tileId, type DropZone, type TileNode } from "./tiles";
 import { getAvoid } from "./avoid";
 
 export type Tool = "select" | "place" | "wire" | "section" | "cloud" | "polygon" | "stamp" | "ga-rail" | "ga-trunking" | "ga-dim" | "ga-label" | "ga-detail" | "ga-device" | "ga-pan" | "ga-earthbar" | "ga-shelf" | "shot";
@@ -267,8 +267,9 @@ export class Editor {
   sheetSettings: boolean = $state(false);
   /** Counts asks to see Properties (v0.9 E97: a double-click on a part in Layout): its box unfolds where it was folded away. */
   propsAsk = $state(0);
-  /** Each sheet's view and the panel's canvas's, by tile (v0.9 E120): its centre (mm) and its scale. For this session only. */
-  views = new Map<string, { cx: number; cy: number; mmPerPx: number }>();
+  /** Each sheet's view and the panel's canvas's, by tile (v0.9 E120): its centre (mm) and its scale, and whether
+   *  the whole of it was in view in a tile that size, px (v0.9 E202). For this session only. */
+  views = new Map<string, { cx: number; cy: number; mmPerPx: number; w: number; h: number; whole: boolean }>();
   /** An element just jumped to (goTo): ringed until the selection moves on. */
   highlight: string | null = $state(null);
   /** A part ringed while its row in Simulate's panel is hovered (v0.8 E113): the view doesn't move. */
@@ -718,9 +719,14 @@ export class Editor {
     this.keepActiveSheet();
   }
 
-  /** A window's ⌃ (after v0.6): into a tile, beside the sheet being worked on. */
+  /**
+   * A window's ⌃ (after v0.6): into a tile, to the right of the widest there is, a window's before the sheet's (v0.9
+   * E202); it was always the sheet's, which lost half its room to each.
+   */
   dockBeside(name: string): void {
-    this.dockWindow(name, this.activeTile, "right");
+    const already = this.windowTile(name);
+    const tree = already ? removeLeaf(this.tiles, already) : this.tiles;
+    this.dockWindow(name, roomiest(tree).id, "right");
   }
 
   /** Take a window out of its tile: it floats again. */

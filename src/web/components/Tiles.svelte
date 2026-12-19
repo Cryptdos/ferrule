@@ -16,6 +16,7 @@
   import { floatNextAt, handDrag } from "./Modal.svelte";
   import { isDockable, WINDOW_TITLES } from "../docking.svelte";
   import Canvas from "./Canvas.svelte";
+  import Hotbar from "./Hotbar.svelte";
   import Icon from "./Icon.svelte";
   import Tiles from "./Tiles.svelte";
 
@@ -52,12 +53,9 @@
     };
   });
 
-  /** Split this tile; it's narrower now, so its sheet is fitted to it again. */
+  /** Split this tile; its sheet's fitted to it again where the whole of it was in view (v0.9 E202, the canvas's own doing). */
   function split(dir: "row" | "col") {
-    if (node.kind !== "leaf") return;
-    const id = node.id;
-    editor.splitTile(id, dir);
-    setTimeout(() => canvases.get(id)?.fit(), 60);
+    if (node.kind === "leaf") editor.splitTile(node.id, dir);
   }
 
   /**
@@ -206,6 +204,8 @@
         {@render windowBody(node.content.name, node.id)}
       {/if}
     </div>
+    <!-- Across the foot of the sheet being worked on (v0.9 E202): it's nothing to do with the other tiles. -->
+    {#if active}<Hotbar {editor} />{/if}
   </div>
 {/if}
 

@@ -146,8 +146,13 @@
   .bar {
     display: flex;
     align-items: center;
-    gap: 10px;
+    /* In a narrow tile its buttons go onto a second line, as any window's do (WN-10; v0.9 E202). */
+    flex-wrap: wrap;
+    gap: 6px 10px;
     margin-bottom: 8px;
+  }
+  .bar button {
+    white-space: nowrap;
   }
   .grow {
     flex: 1;

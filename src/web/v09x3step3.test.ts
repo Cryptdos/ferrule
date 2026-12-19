@@ -13,7 +13,7 @@ describe("v0.9 E76: the hotbar in the interface", () => {
   test("the lists' parts and tools are dragged; the bar is over the sheet's tiles", () => {
     expect(src("./components/Palette.svelte")).toContain('draggable="true"');
     expect(src("./components/GaPanel.svelte")).toContain('draggable="true"');
-    expect(src("./components/EditorView.svelte")).toContain("<Hotbar {editor} />");
+    expect(src("./components/Tiles.svelte")).toContain("{#if active}<Hotbar {editor} />{/if}"); // the sheet's own tile since v0.9 E202
   });
   test("a list's part let go on the sheet is placed there, as a click places it", () => {
     const c = src("./components/Canvas.svelte");

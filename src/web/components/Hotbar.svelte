@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * The hotbar (v0.9 E76): six squares across the foot of the sheet, one bar for each workbench with a list (Draft,
+   * The hotbar (v0.9 E76): six squares across the foot of the sheet's tile (v0.9 E202), centred on it, one bar for each workbench with a list (Draft,
    * Annotate, Layout), empty to start. A part or tool dragged from the list onto a square sets it (one dropped on a
    * full square replaces it); a square's part dragged off the bar clears it. Keys 1 to 6 pick them, as a click on a
    * square does. Translucent, and more so while something is held; always there, and nothing is placed through it.
@@ -98,6 +98,12 @@
     transform: translateX(-50%);
     z-index: 20;
     display: flex;
+    /* In a tile too narrow for it, on two rows or more (v0.9 E202). */
+    flex-wrap: wrap;
+    justify-content: center;
+    width: max-content;
+    max-width: calc(100% - 12px);
+    box-sizing: border-box;
     gap: 4px;
     padding: 4px;
     border-radius: 6px;
