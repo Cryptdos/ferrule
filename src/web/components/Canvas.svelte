@@ -50,6 +50,7 @@
     updateSection,
     setPartPoints,
     wire,
+    moveWireEnd,
     linkFromSource,
     placeGaDevice,
     addAssembly,
@@ -61,7 +62,7 @@
     lockSurface,
   } from "../../core/ops";
   import { paperColour, settings } from "../settings.svelte";
-  import { benchOf, canRotate, codeRects, endNameRects, getSymbol, isBar, isTimerCoil, labelBlockRect, ratingBlockRect, tagBlockRect, localGeometry, defaultParams, formatPoints, nearestOnOutline, outlinePoint, partPoints, viewLayout, textBounds, PLANT, type Geometry } from "../../core/symbols";
+  import { benchOf, canRotate, codeRects, endNameRects, getSymbol, isBar, isTimerCoil, labelBlockRect, ratingBlockRect, tagBlockRect, localGeometry, defaultParams, formatPoints, nearestOnOutline, outlinePoint, partPoints, viewLayout, terminalPoint, textBounds, PLANT, type Geometry } from "../../core/symbols";
   import { otherSection } from "../../core/modules";
   import { carryingPins, deadPins, isInputForm, parsePointRef, pointRef } from "../../core/points";
   import { flowOnPage } from "../../core/flow";
@@ -146,7 +147,8 @@
 
   type Gesture =
     | { kind: "pan"; client: Vec; start: { x: number; y: number } }
-    | { kind: "drag"; start: Vec; delta: Vec; ids: string[]; guides?: Guide[]; drop?: string }
+    | { kind: "drag"; start: Vec; delta: Vec; ids: string[]; guides?: Guide[]; drop?: string; /** A loose wire's end over what it would join (v0.9 E233). */ over?: Pending | null }
+    | { kind: "wireend"; seg: string; end: "from" | "to"; start: Vec; at: Vec; over: Pending | null; moved: boolean }
     | { kind: "leg"; seg: string; leg: number; start: Vec; original: Vec[]; points: Vec[]; drop?: string }
     | { kind: "band"; start: Vec; cur: Vec; add: boolean; ga?: true; hit?: string }
     | { kind: "secnew"; start: Vec; cur: Vec; cloud?: boolean; shot?: boolean }
@@ -182,6 +184,8 @@
 
   /** A wire being drawn: where it starts. */
   type Pending = { end: WireEnd; at: Vec };
+  /** A link end linked with another sheet's isn't joined to anything (v0.9 E233). */
+  const PAIRED = "It carries on to another sheet, so it isn't joined: set its Continues at to Not linked first";
   let pending: Pending | null = $state(null);
   /** The sheet a wire carried on from a link end starts on (Link…, then bare paper: A27). */
   let carryPage = "";
@@ -395,10 +399,11 @@
     return null;
   }
 
-  function hitWire(pt: Vec, tolerance = 0.6): { seg: Segment; leg: number } | null {
+  function hitWire(pt: Vec, tolerance = 0.6, not?: string): { seg: Segment; leg: number } | null {
     if (bench !== "draft") return null;
     let best: { seg: Segment; leg: number; dist: number } | null = null;
     for (const seg of page.segments) {
+      if (seg.id === not) continue;
       const { dist: d0, leg } = distanceToRoute(pt, routeOf(page, seg));
       // A wire drawn fanned in is picked up where it's drawn too (v0.6 E46); its legs are its route's.
       const drawn = fans.get(seg.id);
@@ -450,11 +455,11 @@
   }
 
   /** The nearest terminal within reach, for wiring. Rails snap to the nearest tap. */
-  function hitTerminal(pt: Vec, reach = 1.2): { ref: [string, string]; at: Vec } | null {
+  function hitTerminal(pt: Vec, reach = 1.2, not?: string): { ref: [string, string]; at: Vec } | null {
     let best: { ref: [string, string]; at: Vec; d: number } | null = null;
     for (const el of page.elements) {
       const g = geoms.get(el.id);
-      if (!g) continue;
+      if (!g || el.id === not) continue;
       for (const t of g.terminals) {
         const at: Vec = [el.pos[0] + t.at[0], el.pos[1] + t.at[1]];
         const d = Math.hypot(at[0] - pt[0], at[1] - pt[1]);
@@ -474,6 +479,33 @@
       if (at) return { end: { wire: w.seg.id, at }, at };
     }
     return null;
+  }
+
+  /** Where a wire's two ends are (v0.9 E233): a picked wire has a square at each, to pick that end up by. */
+  function endsOf(seg: Segment): { end: "from" | "to"; at: Vec }[] {
+    const pts = routeOf(page, seg);
+    return pts.length ? [{ end: "from", at: pts[0]! }, { end: "to", at: pts.at(-1)! }] : [];
+  }
+  const pickedWire = $derived(live || editor.tool !== "select" || bench !== "draft" || page.ga || editor.selection.length !== 1 ? null : (page.segments.find((s) => s.id === editor.selection[0]) ?? null));
+  function hitWireEnd(pt: Vec): { seg: Segment; end: "from" | "to"; at: Vec } | null {
+    if (!pickedWire) return null;
+    const near = endsOf(pickedWire).map((e) => ({ ...e, d: Math.hypot(e.at[0] - pt[0], e.at[1] - pt[1]) })).filter((e) => e.d < 0.75).sort((a, b) => a.d - b.d)[0];
+    return near ? { seg: pickedWire, end: near.end, at: near.at } : null;
+  }
+  /** What a wire's end would join, dropped here: a terminal, or another wire; not the link end it's on now. */
+  function endTarget(pt: Vec, seg: Segment, end: "from" | "to", reach = 1.2): Pending | null {
+    const t = hitTerminal(pt, reach, page.elements.find((e) => e.id === seg[end][0] && e.symbol === "link")?.id);
+    if (t) return { end: { terminal: t.ref }, at: t.at };
+    const w = hitWire(pt, Math.min(0.8, reach), seg.id);
+    const at = w && nearestPointOnRoute(pt, routeOf(page, w.seg));
+    return w && at ? { end: { wire: w.seg.id, at }, at } : null;
+  }
+  /** The wire whose loose end this is (v0.9 E233): a link end dragged by itself joins what it's dropped on. */
+  function looseEnd(ids: string[]): { seg: Segment; end: "from" | "to"; link: Element; tip: Vec } | null {
+    const link = ids.length === 1 && bench === "draft" ? page.elements.find((e) => e.id === ids[0] && e.symbol === "link") : undefined;
+    const seg = link && page.segments.find((s) => s.from[0] === link.id || s.to[0] === link.id);
+    const tip = link && terminalPoint(link, "1");
+    return link && seg && tip ? { seg, end: seg.from[0] === link.id ? "from" : "to", link, tip } : null;
   }
 
   // -------------------------------------------------------------------------
@@ -1701,6 +1733,12 @@
       gesture = { kind: "elsize", id: sized.el.id, start: pt, size: sized.size, delta: [0, 0], keepShape: sized.el.symbol === "image" };
       return;
     }
+    // A picked wire's end (v0.9 E233), by the square on it: dragged to another terminal, a wire or bare paper.
+    const wireEnd = held(e, "select-add") ? null : hitWireEnd(pt);
+    if (wireEnd) {
+      gesture = { kind: "wireend", seg: wireEnd.seg.id, end: wireEnd.end, start: pt, at: wireEnd.at, over: null, moved: false };
+      return;
+    }
     const cloudHit = hitCloud(pt);
     if (cloudHit) {
       const c = clouds.find((x) => x.id === cloudHit.id)!;
@@ -1798,6 +1836,7 @@
     }
     // A Text dragged by itself moves freely, Ctrl in half units (v0.8 E357).
     if (g?.kind === "drag") return g.ids.length && g.ids.every((id) => page.elements.find((x) => x.id === id)?.symbol === "text") ? ["dragging", "text"] : ["dragging"];
+    if (g?.kind === "wireend") return ["dragging"];
     if (g?.kind === "labelblock" || g?.kind === "ratingblock" || g?.kind === "endname" || g?.kind === "table") return ["label"];
     if (g?.kind === "railcode") return ["rail-code"];
     if (g?.kind === "wiretext") return ["wire-text"];
@@ -1855,6 +1894,7 @@
       return it ? (isGeneric(it) ? "A generic part" : ({ rail: "DIN rail", trunking: "Trunking", device: "A device", label: "A label plate", dim: "A dimension", detail: "A detail", frame: "A detail frame", earthbar: "An earth bar", assembly: "A pan assembly" } as const)[it.kind]) : "";
     }
     if (g?.kind === "drag") return "Moving";
+    if (g?.kind === "wireend") return "A wire's end";
     if (g?.kind === "labelblock" || g?.kind === "ratingblock" || g?.kind === "endname" || g?.kind === "table") return "A label";
     if (g?.kind === "railcode") return "A rail's colour code";
     if (g?.kind === "wiretext") return "A wire's text";
@@ -1913,6 +1953,17 @@
         g.guides = s.guides;
       } else g.guides = [];
       if (d[0] !== g.delta[0] || d[1] !== g.delta[1]) g.delta = d;
+      // A wire's loose end (v0.9 E233): what its tip is on, or the pointer, it would join.
+      const loose = looseEnd(g.ids);
+      const over = loose && (d[0] || d[1]) ? (endTarget([loose.tip[0] + d[0], loose.tip[1] + d[1]], loose.seg, loose.end, 0.8) ?? endTarget(pointer, loose.seg, loose.end, 0.8)) : null;
+      if (over || g.over) g.over = over;
+    } else if (g.kind === "wireend") {
+      const g1 = g;
+      const seg = page.segments.find((s) => s.id === g1.seg);
+      if (!g.moved && Math.hypot(pointer[0] - g.start[0], pointer[1] - g.start[1]) < 0.5) return;
+      g.moved = true;
+      g.over = seg ? endTarget(pointer, seg, g.end) : null;
+      g.at = g.over?.at ?? clampToArea(snapVec(pointer));
     } else if (g.kind === "leg") {
       const d = snapVec([pointer[0] - g.start[0], pointer[1] - g.start[1]]);
       g.points = dragLeg(g.original, g.leg, d);
@@ -2193,6 +2244,36 @@
     if (g.kind === "wiretext") {
       editor.apply((p) => (g.part === "colour" ? setWireColourAt : setWireLabelAt)(p, editor.pageId, g.seg, g.f));
       return;
+    }
+    if (g.kind === "wireend") {
+      const seg = page.segments.find((s) => s.id === g.seg);
+      if (!seg) return;
+      // Pressed and let go: what's under the square is picked, as it would be without it.
+      if (!g.moved) {
+        const under = hitElement(g.start);
+        if (under) editor.selection = [under.id];
+        return;
+      }
+      const on = g.over ? null : hitElement(g.at);
+      if (on && on.id !== seg[g.end][0]) return editor.flash("Drop it on a terminal, a wire or bare paper");
+      const loose = page.elements.find((x) => x.id === seg[g.end][0] && x.symbol === "link");
+      // Linked with another sheet's end (v0.9 E233): joining it would break the pair, so it moves and says so.
+      if (g.over && loose?.links.length) editor.flash(PAIRED);
+      const to: WireEnd = g.over && !loose?.links.length ? g.over.end : { free: g.at };
+      // Back where it was: nothing done, and no undo step.
+      const [was, term] = seg[g.end];
+      if ("terminal" in to && to.terminal[0] === was && to.terminal[1] === term) return;
+      editor.apply((p) => moveWireEnd(p, editor.pageId, g.seg, g.end, to));
+      return;
+    }
+    if (g.kind === "drag" && g.over && (g.delta[0] || g.delta[1])) {
+      const loose = looseEnd(g.ids);
+      const to = g.over.end;
+      if (loose && !loose.link.links.length) {
+        if (editor.apply((p) => moveWireEnd(p, editor.pageId, loose.seg.id, loose.end, to))) editor.selection = [loose.seg.id];
+        return;
+      }
+      if (loose) editor.flash(PAIRED);
     }
     if (g.kind === "drag" && (g.delta[0] || g.delta[1])) {
       editor.apply((p) => moveElements(p, editor.pageId, g.ids, g.delta));
@@ -2778,7 +2859,7 @@
     if (live || editor.tool !== "select" || !pointer || gesture) return "";
     const sz = resizable();
     if (sz && Math.abs(pointer[0] - sz.corner[0]) < 0.9 && Math.abs(pointer[1] - sz.corner[1]) < 0.9) return "nwse";
-    if (hitPoint(pointer)) return "move";
+    if (hitPoint(pointer) || hitWireEnd(pointer)) return "move";
     const tb = hitTable(pointer);
     if (tb && editor.selection.includes(tb.coil.id)) return "move";
     const s = hitCloud(pointer) ?? hitSection(pointer);
@@ -2811,6 +2892,13 @@
 
   function offset(id: string): Vec | null {
     const g = gesture;
+    // A loose end dragged by its wire's square (v0.9 E233): its arrow goes with it.
+    if (g?.kind === "wireend" && g.moved) {
+      const seg = page.segments.find((s) => s.id === g.seg);
+      const el = seg?.[g.end][0] === id ? page.elements.find((x) => x.id === id && x.symbol === "link") : undefined;
+      const tip = el && terminalPoint(el, "1");
+      return tip ? [g.at[0] - tip[0], g.at[1] - tip[1]] : null;
+    }
     return g?.kind === "drag" && g.ids.includes(id) ? g.delta : null;
   }
 
@@ -2818,6 +2906,11 @@
   const previewRoutes = $derived.by((): Map<string, Vec[]> | null => {
     const g = gesture as Gesture;
     if (g?.kind === "leg") return new Map([[g.seg, g.points]]);
+    if (g?.kind === "wireend") {
+      const seg = g.moved ? page.segments.find((s) => s.id === g.seg) : undefined;
+      const still = seg && endsOf(seg).find((e) => e.end !== g.end)?.at;
+      return still ? new Map([[g.seg, g.end === "to" ? simpleRoute(still, g.at) : simpleRoute(g.at, still)]]) : null;
+    }
     if (g?.kind !== "drag" || (!g.delta[0] && !g.delta[1])) return null;
     const moved = new Set(g.ids);
     const tmp: Page = JSON.parse(JSON.stringify($state.snapshot(page)));
@@ -2854,6 +2947,12 @@
   });
 
   const hover = $derived(editor.tool === "wire" && pointer ? wireTarget(pointer) : null);
+  /** A wire's end being dragged (v0.9 E233): what it would join lit, as a wire drawn lights it. */
+  const endOver = $derived.by((): { at: Vec | null } | null => {
+    const g = gesture as Gesture;
+    if (g?.kind === "wireend") return g.moved ? { at: g.over?.at ?? null } : null;
+    return g?.kind === "drag" && looseEnd(g.ids) && (g.delta[0] || g.delta[1]) ? { at: g.over?.at ?? null } : null;
+  });
   const rubber = $derived.by((): Vec[] | null => {
     if (!pending || !pointer) return null;
     const to = hover?.at ?? snapVec(pointer);
@@ -3512,10 +3611,16 @@
       {#if ghost}
         <g class="ghost"><ElementView el={ghost} project={editor.project} /></g>
       {/if}
-      {#if editor.tool === "wire"}
+      {#if pickedWire && !endOver}
+        <!-- A picked wire's two ends (v0.9 E233): each dragged to another terminal. -->
+        {#each endsOf(pickedWire) as e (e.end)}
+          <rect class="handle" x={e.at[0] - 0.45} y={e.at[1] - 0.45} width="0.9" height="0.9" />
+        {/each}
+      {/if}
+      {#if editor.tool === "wire" || endOver}
         {#each page.elements as el (el.id)}
           {@const g = geoms.get(el.id)}
-          {#if g && !isBar(el)}
+          {#if g && !isBar(el) && !offset(el.id)}
             <!-- By position, not name: a part with two terminals of one number mustn't blank the tool (A43). -->
             {#each g.terminals as t, ti (ti)}
               <circle class="term" cx={el.pos[0] + t.at[0]} cy={el.pos[1] + t.at[1]} r="0.3" />
@@ -3527,6 +3632,9 @@
         {/if}
         {#if hover}
           <circle class="hover" cx={hover.at[0]} cy={hover.at[1]} r="0.6" />
+        {/if}
+        {#if endOver?.at}
+          <circle class="hover" cx={endOver.at[0]} cy={endOver.at[1]} r="0.6" />
         {/if}
         {#if pending}
           <circle class="hover start" cx={pending.at[0]} cy={pending.at[1]} r="0.6" />

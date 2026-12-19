@@ -567,6 +567,18 @@ export function connect(project: Project, pageId: string, fromRef: TerminalRef, 
   // A plant's terminal can be named by its id where only one shown has it (v0.7 E4); the wire holds its number.
   const from: TerminalRef = [fromRef[0], viewTerminalKey(getElement(page, fromRef[0]), fromRef[1])];
   const to: TerminalRef = [toRef[0], viewTerminalKey(getElement(page, toRef[0]), toRef[1])];
+  mayJoin(page, from, to);
+  const seg: Segment = { id: newId("w"), conductor: "", from: [...from], to: [...to], route: "auto", points: [] };
+  page.segments.push(seg);
+  refreshConductors(project);
+  // A new leg is *Auto*: with no colour, it takes what it's connected to, and passes it on (v0.6 E4, v0.8 E92).
+  fillColours(project, { legs: [seg.id] });
+  return seg;
+}
+
+/** What a wire can't join (DR-9): refused where one's drawn, and where one's end is moved (v0.9 E233, `moving`). */
+function mayJoin(page: Page, from: TerminalRef, to: TerminalRef, moving?: Segment): void {
+  const others = moving ? page.segments.filter((s) => s !== moving) : page.segments;
   for (const ref of [from, to]) {
     const el = getElement(page, ref[0]);
     if (!terminalPoint(el, ref[1])) throw new OpError(`${el.symbol} has no terminal "${ref[1]}"`);
@@ -584,21 +596,15 @@ export function connect(project: Project, pageId: string, fromRef: TerminalRef, 
   if (from[0] === to[0] && (!requireSymbol(self.symbol).bridged || self.symbol === "plant-view")) {
     throw new OpError("Can't wire a component across itself");
   }
-  if (page.segments.some((s) => (sameRef(s.from, from) && sameRef(s.to, to)) || (sameRef(s.from, to) && sameRef(s.to, from)))) {
+  if (others.some((s) => (sameRef(s.from, from) && sameRef(s.to, to)) || (sameRef(s.from, to) && sameRef(s.to, from)))) {
     throw new OpError("Those terminals are already wired together");
   }
   // A link end is the end of one wire (A27): a second goes to the wire, as a tee.
   for (const ref of [from, to]) {
-    if (getElement(page, ref[0]).symbol === "link" && page.segments.some((s) => s.from[0] === ref[0] || s.to[0] === ref[0])) {
+    if (getElement(page, ref[0]).symbol === "link" && others.some((s) => s.from[0] === ref[0] || s.to[0] === ref[0])) {
       throw new OpError("A link end is the end of one wire: tee into the wire instead");
     }
   }
-  const seg: Segment = { id: newId("w"), conductor: "", from: [...from], to: [...to], route: "auto", points: [] };
-  page.segments.push(seg);
-  refreshConductors(project);
-  // A new leg is *Auto*: with no colour, it takes what it's connected to, and passes it on (v0.6 E4, v0.8 E92).
-  fillColours(project, { legs: [seg.id] });
-  return seg;
 }
 
 export function deleteSegments(project: Project, pageId: string, ids: string[]): void {
@@ -912,6 +918,66 @@ function segmentAt(page: Page, at: Vec, prefer: string): Segment | undefined {
   return page.segments.find(onRoute);
 }
 
+/** Where a wire's end dropped on another wire joins it: the tee there, made if there's none. */
+function teeAt(project: Project, page: Page, end: { wire: string; at: Vec }): TerminalRef {
+  // On the wire named, where the pointer said (v0.8 E163): its nearest point on that wire's own route, which may be
+  // off the whole-unit grid (a leg fanned or set between two parts at a half unit). Snapping it first moved it off
+  // the wire, refused or, with another wire there, joined to that one.
+  const named = page.segments.find((s) => s.id === end.wire);
+  const near = named ? nearestPointOnRoute(snapVec(end.at), routeOf(page, named)) ?? nearestPointOnRoute(end.at, routeOf(page, named)) : null;
+  const onNamed = near && Math.abs(near[0] - end.at[0]) + Math.abs(near[1] - end.at[1]) <= 1 ? near : null;
+  const at = onNamed ?? snapVec(end.at);
+  const existing = page.elements.find((e) => e.symbol === "junction" && e.pos[0] === at[0] && e.pos[1] === at[1]);
+  if (existing) return [existing.id, "j"];
+  const seg = segmentAt(page, at, end.wire);
+  if (!seg) throw new OpError("That point isn't on a wire");
+  return [splitSegment(project, page.id, seg.id, at).id, "j"];
+}
+
+/**
+ * A wire's end picked up and dropped somewhere else (v0.9 E233): on another terminal, on a wire, where it tees in, or on
+ * bare paper, where it's left loose in a link end. It's the same wire: its number, its size, its cable and a colour set
+ * by hand are kept, and one it takes from its supply is worked out again. What a drawn wire can't join, it can't. A
+ * link end it was on goes, unless it's linked with another sheet's, which would break the pair: that's refused.
+ */
+export function moveWireEnd(project: Project, pageId: string, id: string, end: "from" | "to", to: WireEnd): void {
+  const page = getPage(project, pageId);
+  const seg = getSegment(page, id);
+  const left: TerminalRef = [...seg[end]];
+  const other = seg[end === "from" ? "to" : "from"];
+  const loose = page.elements.find((e) => e.id === left[0] && e.symbol === "link");
+  const was = terminalPoint(getElement(page, left[0]), left[1]);
+  if ("free" in to) {
+    const at = clampToArea(snapVec(to.free));
+    // Loose already: its link end moves there, its name and its partner with it.
+    if (loose) return moveElements(project, pageId, [loose.id], was ? [at[0] - was[0], at[1] - was[1]] : [0, 0]);
+  }
+  if ("terminal" in to && sameRef([to.terminal[0], viewTerminalKey(getElement(page, to.terminal[0]), to.terminal[1])], left)) return;
+  if (loose?.links.length) throw new OpError("This end carries on to another sheet: set its Continues at to Not linked to join it here");
+  if ("wire" in to && to.wire === id) throw new OpError("A wire can't end on itself");
+  const conductor = project.conductors.find((c) => c.id === seg.conductor);
+  const followers = colourFollowers(project, [seg]);
+  let ref: TerminalRef;
+  if ("terminal" in to) ref = [to.terminal[0], viewTerminalKey(getElement(page, to.terminal[0]), to.terminal[1])];
+  else if ("wire" in to) ref = teeAt(project, page, to);
+  else {
+    const at = clampToArea(snapVec(to.free));
+    ref = [addElement(project, pageId, "link", at, { rot: linkEndTurn(at, terminalPoint(getElement(page, other[0]), other[1]) ?? at), params: { source: true }, label: to.label ?? "" }).id, "1"];
+  }
+  // Teed into at the tee it's on already.
+  if (sameRef(ref, left)) return;
+  if (!page.segments.includes(seg)) throw new OpError("A wire can't end on itself");
+  mayJoin(page, end === "from" ? ref : other, end === "from" ? other : ref, seg);
+  seg[end] = [...ref];
+  const now = terminalPoint(getElement(page, ref[0]), ref[1]);
+  // Joined where it lay, it's drawn as it was.
+  if (!was || !now || was[0] !== now[0] || was[1] !== now[1]) Object.assign(seg, { route: "auto", points: [] });
+  if (loose) page.elements = page.elements.filter((e) => e !== loose);
+  dropOrphanJunctions(page);
+  refreshConductors(project, conductor && { wire: id, was: conductor });
+  refillFollowers(project, [...followers, ...(seg.colourSet ? [] : [id])]);
+}
+
 /** Draw a wire between two ends, teeing into existing wires where an end is on one. */
 export function wire(project: Project, pageId: string, a: WireEnd, b: WireEnd): Segment {
   const page = getPage(project, pageId);
@@ -929,18 +995,7 @@ export function wire(project: Project, pageId: string, a: WireEnd, b: WireEnd): 
       made = { el, end };
       return [el.id, "1"];
     }
-    // On the wire named, where the pointer said (v0.8 E163): its nearest point on that wire's own route, which may be
-    // off the whole-unit grid (a leg fanned or set between two parts at a half unit). Snapping it first moved it off
-    // the wire, refused or, with another wire there, joined to that one.
-    const named = page.segments.find((s) => s.id === end.wire);
-    const near = named ? nearestPointOnRoute(snapVec(end.at), routeOf(page, named)) ?? nearestPointOnRoute(end.at, routeOf(page, named)) : null;
-    const onNamed = near && Math.abs(near[0] - end.at[0]) + Math.abs(near[1] - end.at[1]) <= 1 ? near : null;
-    const at = onNamed ?? snapVec(end.at);
-    const existing = page.elements.find((e) => e.symbol === "junction" && e.pos[0] === at[0] && e.pos[1] === at[1]);
-    if (existing) return [existing.id, "j"];
-    const seg = segmentAt(page, at, end.wire);
-    if (!seg) throw new OpError("That point isn't on a wire");
-    return [splitSegment(project, pageId, seg.id, at).id, "j"];
+    return teeAt(project, page, end);
   };
   const from = resolve(a);
   const to = resolve(b);

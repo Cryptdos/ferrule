@@ -114,6 +114,7 @@ export const KEYS = [
   { id: "turn", bench: ["draft", "annotate"], on: ["placing-turns"], key: "R", does: "turn" },
   { id: "cancel", on: ["placing", "drawing-wire", "layout-placing", "dragging", "layout-dragging"], key: "Esc", does: "drop it" },
   { id: "wire-finish", bench: ["draft"], on: ["drawing-wire"], key: "Click a terminal", does: "finish the wire there" },
+  { id: "wire-end", bench: ["draft"], on: ["wire", "link"], key: "Drag an end", does: "to another terminal, a wire or bare paper: pick the wire first, or drag a loose end" },
   { id: "wire-bare", bench: ["draft"], on: ["drawing-wire"], key: "Double-click", does: "end on bare paper: a link end" },
   { id: "sim-hold", bench: ["simulate"], on: ["sim-button"], key: "Click", does: "held while the mouse is down" },
   { id: "sim-step", bench: ["simulate"], on: ["sim-selector"], key: "Click", does: "one position along, turning back at the end" },

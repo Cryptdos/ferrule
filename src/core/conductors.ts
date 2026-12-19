@@ -179,9 +179,31 @@ export function partedTerminals(project: Project): Set<string> {
 const isOpenable = (el: Element) =>
   el.symbol === "terminal" && ["fuse", "disconnect"].includes(String(el.params.function ?? "plain"));
 
-export function refreshConductors(project: Project): void {
+/**
+ * A wire whose end has just been moved (v0.9 E233), and the conductor it was. It's the same wire where it goes, so it
+ * keeps its number, unless it was a leg of a larger one, which it leaves the number with. Joined to another wire, the
+ * larger of the two gives the number, as when one's drawn; as large as each other, or the other with none, it's the
+ * moved wire's.
+ */
+export interface MovedWire {
+  wire: string;
+  was: Conductor;
+}
+
+export function refreshConductors(project: Project, moved?: MovedWire): void {
   const parted = partedTerminals(project);
   const { groups, segKey } = joinGroups(project, parted.size ? (el) => parted.has(el.id) : undefined);
+  const at = moved && segKey.get(moved.wire);
+  const mine = at ? groups.find((g) => g.includes(at)) : undefined;
+  if (moved && mine) {
+    const before = new Set(moved.was.terminals.map(key));
+    const share = (g: string[]) => g.filter((k) => before.has(k)).length;
+    // The end it was moved from is as much its own as what's left's.
+    const rest = groups.filter((g) => g !== mine).sort((a, b) => share(b) - share(a))[0];
+    const first = rest && share(rest) > share(mine) + 1 ? rest : mine;
+    groups.splice(groups.indexOf(first), 1);
+    groups.unshift(first);
+  }
   const old = project.conductors;
   const oldOf = new Map<string, Conductor>();
   for (const c of old) for (const t of c.terminals) oldOf.set(key(t), c);
@@ -198,13 +220,19 @@ export function refreshConductors(project: Project): void {
     }
     let best: Conductor | null = null;
     for (const [c, n] of votes) if (!best || n > votes.get(best)!) best = c;
+    const own = group === mine ? moved!.was : undefined;
+    if (own && !used.has(own.id)) {
+      const was = old.find((c) => c.id === own.id);
+      if (was && best && best !== was && (best.terminals.length <= own.terminals.length || (!best.number && was.number))) best = was;
+    }
     const conductor: Conductor = {
       id: best?.id ?? newId("c"),
       number: best?.number ?? "",
       ...(best?.locked ? { locked: true } : {}),
       ...(best?.released ? { released: true } : {}),
-      ...(best?.cable ? { cable: best.cable } : {}),
-      ...(best?.size ? { size: best.size } : {}),
+      // A leg parted from a larger wire has no number of its own yet, but it's the cable and the size it was.
+      ...((best ?? own)?.cable ? { cable: (best ?? own)!.cable! } : {}),
+      ...((best ?? own)?.size ? { size: (best ?? own)!.size! } : {}),
       terminals: group.map(unkey),
     };
     used.add(conductor.id);
