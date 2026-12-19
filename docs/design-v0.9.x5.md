@@ -155,9 +155,9 @@ The user tests the final build only: **one build, one release**, its steps run s
 - **Step 12, PR 544 (E191).** The list reads *triangle 7 or 8 mm; square 7 or 8 mm, each with a slot or without* as the squares only having the slot: seventeen keys in all.
 - **Step 13, PR 545 (E192).** *No part in it* is nothing of the schematic's and, for a square one, no device with a depth: a pocket or a filter given a device is still drawn as that. A round one with a device is a gland or a grommet as it was, as that's what's usually given one.
 - **Step 14, PR 546 (E193).** Each contact block's plunger is green for an open contact and red for a closed one, the common convention, so the two can be told apart from behind. A cam switch is as it was: its stages aren't blocks.
-- **Step 15, PR <n> (E194).** *RCD* has three answers, *Not set*, *Built in* and *None*: not set, it's drawn with one, as it was before a device could say.
-- **Step 15, PR <n> (E194).** KS-01's service socket is on the internal wall's left face, which sheet 24 has a view of, so that sheet moves; §3 said none would.
-- **Step 15, PR <n>, found, not built.** A part laid out on one of the panel's outer sides and on no rail is always taken as going through it, so Check asks a surface-mounted socket there for a cut-out. The top, the bottom and an internal wall let a part stand on them.
+- **Step 15, PR 547 (E194).** *RCD* has three answers, *Not set*, *Built in* and *None*: not set, it's drawn with one, as it was before a device could say.
+- **Step 15, PR 547 (E194).** KS-01's service socket is on the internal wall's left face, which sheet 24 has a view of, so that sheet moves; §3 said none would.
+- **Step 15, PR 547, found, not built.** A part laid out on one of the panel's outer sides and on no rail is always taken as going through it, so Check asks a surface-mounted socket there for a cut-out. The top, the bottom and an internal wall let a part stand on them.
 
 ## 7. What follows
 
