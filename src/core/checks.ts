@@ -4,7 +4,7 @@
  */
 import { isGeneric } from "./stands";
 import { sheetName } from "./panel";
-import { distributionChecks, supplyChecks, supplyJoins, switchedLineChecks } from "./supplies";
+import { distributionChecks, supplyChecks, supplyJoins, switchedLineChecks, rcdChecks } from "./supplies";
 
 import { drivenText, earthBarDiffers, partDiffers } from "./drives";
 import { levelKinds, levelName, stripFindings, stripNames, stripPieces, terminalSuits } from "./strips";
@@ -413,7 +413,7 @@ function checkAll(project: Project): Finding[] {
   // What supplies give and loads take (v0.4.x M11), and distributions nothing supplies (F2).
   if (project.pages.some((pg) => pg.segments.length)) {
     const circuit = compile(project);
-    out.push(...distributionChecks(project, circuit), ...supplyChecks(project, circuit), ...switchedLineChecks(project, circuit));
+    out.push(...distributionChecks(project, circuit), ...supplyChecks(project, circuit), ...switchedLineChecks(project, circuit), ...rcdChecks(project, circuit));
     // A supply's load against its rating is Simulate's alone (v0.8 E107): CK-18 is withdrawn.
   }
 

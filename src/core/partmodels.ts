@@ -46,22 +46,27 @@ const poleScrews = (s: Size, poles: number, z: number): Solid[] => {
   return Array.from({ length: poles }, (_, i) => [...screw((i + 0.5) * p, s.h * 0.065, z, r), ...screw((i + 0.5) * p, s.h * 0.935, z, r)]).flat();
 };
 
-/** A breaker, an RCD, an RCBO or an overload: a module a pole, its toggles linked, a window by each; a test button on one that trips on earth leakage. */
+/**
+ * A breaker, an RCD, an RCBO or an overload: a module a pole, its toggles linked, a window by each; a test button on one
+ * that trips on earth leakage. One narrower than a module a pole has as many as it's wide (v0.9 E243): a two-pole RCBO
+ * 18 mm wide, its neutral through it, is one module with one toggle, a terminal a pole at each end.
+ */
 export function breakerModel(s: Size, poles: number, kind: "breaker" | "rcd", says: string): Solid[] {
   const m = modular(s, "#e9eae7");
-  const p = s.w / poles;
+  const mods = Math.min(poles, Math.max(1, Math.round(s.w / 18)));
+  const p = s.w / mods;
   const cy = (m.y0 + m.y1) / 2;
   const th = (m.y1 - m.y0) * 0.17;
   const out: Solid[] = [...m.solids, ...poleScrews(s, poles, m.step)];
-  for (let i = 1; i < poles; i++) out.push(box(i * p - 0.15, 0.5, BACK, i * p + 0.15, s.h - 0.5, s.d + 0.05, "#b4b8ba"));
-  for (let i = 0; i < poles; i++) {
+  for (let i = 1; i < mods; i++) out.push(box(i * p - 0.15, 0.5, BACK, i * p + 0.15, s.h - 0.5, s.d + 0.05, "#b4b8ba"));
+  for (let i = 0; i < mods; i++) {
     const x = (i + 0.5) * p;
     out.push(box(x - p * 0.24, cy - th * 2.1, m.z, x + p * 0.24, cy + th * 2.1, m.z + 0.2, "#c9cccd"), box(x - p * 0.17, cy - th * 2.9, m.z, x + p * 0.17, cy - th * 2.35, m.z + 0.2, "#2f8f4a", { glow: "closed", on: "#d2281e" }));
   }
   out.push(
     group("toggle", [s.w / 2, cy], [
-      ...Array.from({ length: poles }, (_, i) => box((i + 0.5) * p - p * 0.2, cy - th, m.z, (i + 0.5) * p + p * 0.2, cy + th, m.z + Math.min(9, s.d * 0.12), TONE.black, { m: "gloss" })),
-      ...(poles > 1 ? [box(p * 0.3, cy - th * 0.35, m.z + 4, s.w - p * 0.3, cy + th * 0.35, m.z + Math.min(8, s.d * 0.11), TONE.black, { m: "gloss" })] : []),
+      ...Array.from({ length: mods }, (_, i) => box((i + 0.5) * p - p * 0.2, cy - th, m.z, (i + 0.5) * p + p * 0.2, cy + th, m.z + Math.min(9, s.d * 0.12), TONE.black, { m: "gloss" })),
+      ...(mods > 1 ? [box(p * 0.3, cy - th * 0.35, m.z + 4, s.w - p * 0.3, cy + th * 0.35, m.z + Math.min(8, s.d * 0.11), TONE.black, { m: "gloss" })] : []),
     ], { dy: th * 1.05, to: { dy: -th * 1.05 } }),
   );
   if (kind === "rcd") out.push(box(s.w - p * 0.42, m.y1 - 6, m.z, s.w - p * 0.16, m.y1 - 2.2, m.z + 1.4, TONE.white), text(s.w - p * 0.29, m.y1 - 4.1, m.z + 1.45, 2, "T", TONE.black));

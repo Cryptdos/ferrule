@@ -2655,6 +2655,14 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     onto(rail(EARTH_DIST, 27, 40, 5), e, "1");
     w([e, "2"], [commando, "E"]);
     Object.assign(parts, { commando, commandoRcbo: rcbo });
+    // v0.9 E243: a one-pole RCBO and the socket it feeds, its neutral straight off the rail and so round it.
+    const roundRcbo = add("isolator", 54, 27, { label: "NEUTRAL ROUND", params: { function: "rcd", poles: 1, rating: "C16A 30mA" } });
+    onto(rails[0]!, roundRcbo, "1");
+    const roundSocket = add("socket", 54, 36, { label: "BENCH" });
+    w([roundRcbo, "2"], [roundSocket, "L"]);
+    onto(rails[3]!, roundSocket, "N");
+    w([roundSocket, "E"], [rail(EARTH_DIST, 54, 46, 10), String(Math.round(terminalPoint(roundSocket, "E")![0] - 54))]);
+    Object.assign(parts, { roundRcbo, roundSocket });
     note(6, 78, [
       "WORKSHOP (v0.9 E217): a commando socket, drawn in the field",
       "and never offered in Place parts. Simulate: open its RCBO, or",
@@ -2677,6 +2685,11 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     Object.assign(parts, { topSwitch });
     updateGaItem(p, plateDetails.id, placeView(p, plateDetails.id, topFace.id, [20, 117]).id, { zoom: 0.1 });
     plant.topLight = topLight;
+    note(44, 56, [
+      "NEUTRAL ROUND (v0.9 E243): BENCH's line comes through",
+      "this RCBO and its neutral doesn't, so it would trip as",
+      "soon as anything's plugged in: Check says so, an error.",
+    ]);
     note(84, 56, [
       "TOP SWITCH and its light (v0.9 E222): on the panel's top,",
       "with no cut-out. The build pack marks them out by their",
