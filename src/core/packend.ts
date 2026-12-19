@@ -4,8 +4,9 @@
  * or stud, which are the builder's, and nothing here is on the schematic.
  */
 import { doorPanes, gaSize, panelFront, plateCell } from "./ga";
-import type { Project } from "./model";
+import { FINISHING_PARTS, type Project } from "./model";
 import { PACK_ROW } from "./buildpack";
+import { PACK_LINE, wrapWords } from "./packpages";
 import { PLATES_BOTTOM, PLATES_TOP } from "./platesheet";
 
 /** A piece of steel by its name in a line: *Door*, *Door, leaf 1*, *Door C1:R2*, *Backplate C1*. */
@@ -85,4 +86,47 @@ export function bondPicture(project: Project): BondPicture {
     plates: plates.map((p) => ({ ...plateCell(p), name: (p.title || "Backplate").toUpperCase() })),
     hinges: front ? [...new Set(doorPanes(front).map((d) => d.hinge))].sort() : [],
   };
+}
+
+// ---------------------------------------------------------------------------
+// Finish and sign off (v0.9 E256)
+
+/** The last page: the checks in a column at the left; what was built otherwise, who signs, and which pack it is, at the right, mm. */
+export const FINISH = { x: 10, what: 20, r: 138, row: 6.4, right: { x: 152, r: 287 }, lines: 7, sign: [[0, 52], [56, 44], [104, 31]] } as const;
+export type FinishLine = { y: number } & ({ t: "sub"; text: string } | { t: "row"; words: string[] });
+
+/** The project's finishing checks, a part at a time, down as many pages as they take. */
+export function finishPages(project: Project): FinishLine[][] {
+  const pages: FinishLine[][] = [[]];
+  const top = PLATES_TOP + 7;
+  let y: number = top;
+  for (const [k, text] of FINISHING_PARTS) {
+    const lines = project.finishingChecks[k].map((l) => wrapWords(l, FINISH.r - FINISH.what));
+    if (!lines.length) continue;
+    const tall = (words: string[]) => FINISH.row + (words.length - 1) * PACK_LINE;
+    if (y + FINISH.row + tall(lines[0]!) > PLATES_BOTTOM) {
+      pages.push([]);
+      y = top;
+    }
+    pages.at(-1)!.push({ t: "sub", text, y });
+    y += FINISH.row;
+    for (const words of lines) {
+      if (y + tall(words) - FINISH.row > PLATES_BOTTOM - 3) {
+        pages.push([{ t: "sub", text: `${text} (continued)`, y: top }]);
+        y = top + FINISH.row;
+      }
+      pages.at(-1)!.push({ t: "row", words, y });
+      y += tall(words);
+    }
+    y += 2.6;
+  }
+  return pages;
+}
+
+/** Which pack this is, in words, so a signed page can't be taken for another panel's: the panel, its revision, its serial number, the day it was exported. */
+export function thisPack(details: { label: string; value: string }[]): string {
+  const of = (label: string) => details.find((d) => d.label === label)?.value;
+  const rev = of("Revision");
+  const serial = of("Serial no.");
+  return [of("Panel") ?? of("Project"), rev && `revision ${rev}`, serial && `serial no. ${serial}`, `exported ${of("Date exported")}`].filter(Boolean).join(", ");
 }

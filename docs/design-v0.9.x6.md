@@ -194,6 +194,7 @@ Nine sketches, eight of the build pack's pages and one of before and after, brou
 - **E235 (PR 4).** Label plates are on the inventory by their numbers, not their words, as their steps have both. A hole's size and count are in its drill step alone, and *cut-out not set* on its marking-out page, where it's asked for.
 - **E253 (PR 4).** Their rows are in the order they're fitted, so the tape comes off in the order it's used, and *Where* gives a rail by its cut list number, as the pack does. A pan assembly has labels too, by its tag. A part with no tag has none: there's nothing to print. CP-02 has 79 devices off the door with two each, and 61 on it with one on their backs.
 - **E254 (PR 4).** With more than one backplate the enclosure is bonded to each, a line each, and *The backplate the supply comes to* to the incoming earth, as Ferrule isn't told which that is. An internal wall has a line too, *if it comes off*. The picture has a door open at each side the panel has hinges, however many doors there are.
+- **E256 (PR 4).** The pack's last page isn't numbered as a step, as nothing's built on it. *This pack* names the project where the panel has no name.
 
 ## 7. What follows
 

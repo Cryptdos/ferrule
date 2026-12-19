@@ -3,7 +3,7 @@
   import { setNumberingLock } from "../../core/locks";
   import { addAsset, addRevision, deleteRevision, setLogo, setShowPanWays, updateProjectInfo, updateRevision } from "../../core/ops";
   import { readImage } from "../images";
-  import { BACKUP_LIMITS, REVISION_STATUSES, dateText, type Revision } from "../../core/model";
+  import { BACKUP_LIMITS, FINISHING_PARTS, REVISION_STATUSES, dateText, type Revision } from "../../core/model";
   import { parseBackups } from "../../core/validate";
   import { PROJECT_FIELDS } from "../../core/fields";
   import { api } from "../api";
@@ -173,6 +173,17 @@
         editor.apply((p) => (p.inspectionChecks = list));
       }}></textarea>
     </label>
+    <!-- The build pack's finishing checks (v0.9 E256): the same way, in their four parts. -->
+    <h3>Finishing checks</h3>
+    <p class="hint">What's ticked as the panel's built, one a line: each part at the end of the build pack's steps it belongs to, and all of it on the pack's last page, to verify it was done.</p>
+    {#each FINISHING_PARTS as [k, name] (k)}
+      <label>{name}{k === "whole" ? ", on the last page alone" : ""}
+        <textarea rows={Math.max(2, editor.project.finishingChecks[k].length)} value={editor.project.finishingChecks[k].join("\n")} onchange={(e) => {
+          const list = e.currentTarget.value.split("\n").map((x) => x.trim()).filter(Boolean);
+          editor.apply((p) => (p.finishingChecks[k] = list));
+        }}></textarea>
+      </label>
+    {/each}
     <!-- Over the per-item locks (v0.7 E27): set by the drafter when the numbers are final. -->
     <h3>Numbering</h3>
     <div class="row">

@@ -42,7 +42,7 @@ import { SURFACE_TITLES } from "./panel";
 import { legendPlateOf } from "./platemake";
 import { labelsEach } from "./devicelabels";
 import { inventory, inventoryPages, type InvLine } from "./inventory";
-import { bondPicture, togetherList, togetherPages, type BondPicture, type TogetherLine } from "./packend";
+import { bondPicture, finishPages, togetherList, togetherPages, type BondPicture, type FinishLine, type TogetherLine } from "./packend";
 import { PUSH_RIVET, plateHoles, takesRivet } from "./plates";
 import type { Element, GaItem, Page, Project } from "./model";
 import { bomWhat, holdsTag, levelKinds, levelName, stripBom, stripRows, terminalSuits } from "./strips";
@@ -275,6 +275,8 @@ export interface PackPage {
   rail?: PackRail;
   /** *Put together* (v0.9 E254): its lines, and the picture of what bonds to what on its first page. */
   together?: { lines: TogetherLine[]; picture?: BondPicture };
+  /** *Finish and sign off* (v0.9 E256), the last page: the project's finishing checks, to verify. Not a step. */
+  finish?: FinishLine[];
   /** The marks listed beside the piece (v0.9 E171): each by its letter, across, down and what it's for. */
   list?: ListRow[];
   /** Where on the panel the page is (v0.9 E172), and which edge of a side, the top, the bottom or a wall is at its front. */
@@ -960,7 +962,7 @@ export function buildPack(project: Project): PackPage[] {
   const out: PackPage[] = [];
   let step = 0;
   for (const pg of pagesOf(project)) {
-    if (pg.legend || pg.inventory) {
+    if (pg.legend || pg.inventory || pg.finish) {
       out.push(pg);
       continue;
     }
@@ -1380,7 +1382,10 @@ function pagesOf(project: Project): PackPage[] {
     for (const s of (page.gaItems ?? []).filter((it) => standingOn(page, it).length).sort(byPlace))
       fit(`On ${nameOf(project, s)}: what stands on it`, page, standingOn(page, s), fittedSet(page), () => "stands", (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it), note: `stands on ${nameOf(project, s)}, not fixed` }), undefined, { inOrder: true });
   // Then the panel's put together and its metalwork earthed (v0.9 E254).
-  if (steel.some((x) => x.kind === "plate" || x.kind === "door"))
+  if (steel.some((x) => x.kind === "plate" || x.kind === "door")) {
     togetherPages(togetherList(project, steel)).forEach((lines, i) => out.push({ title: i ? "Put together (continued)" : "Put together", of: "", area: null, items: [], rows: [], dims: [], say: "Everything is on the plate and the door: put the panel together and bond its metalwork", together: { lines, ...(i ? {} : { picture: bondPicture(project) }) } }));
+    // And last, what verifies it was all done, and who built and checked it (v0.9 E256).
+    for (const [i, finish] of finishPages(project).entries()) out.push({ title: i ? "Finish and sign off (continued)" : "Finish and sign off", of: "", area: null, items: [], rows: [], dims: [], say: "Tick to verify that each was completed during the build", finish });
+  }
   return out;
 }

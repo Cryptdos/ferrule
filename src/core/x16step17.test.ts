@@ -16,11 +16,11 @@ describe("E383: a build pack", () => {
     expect(pack.slice(0, 2).map((p) => p.title)).toEqual(["What the marks mean", "Build inventory"]);
     const ops = pack.slice(1).map((p) => p.title.replace(" (continued)", ""));
     const rank = (t: string) =>
-      t === "Build inventory" ? 0 : t === "Mark out" ? 2 : t.startsWith("Drill") ? 3 : t === "Cut out" ? 3.5 : t === "Rail and trunking" ? 4 : t === "Screwed down" ? 5 : / (label plates|what's fitted)$/.test(t) ? 6 : t.startsWith("On rail") || t.startsWith("On PAN") ? 7 : t.startsWith("On TRAY") ? 8 : t === "Put together" ? 9 : -1;
+      t === "Build inventory" ? 0 : t === "Mark out" ? 2 : t.startsWith("Drill") ? 3 : t === "Cut out" ? 3.5 : t === "Rail and trunking" ? 4 : t === "Screwed down" ? 5 : / (label plates|what's fitted)$/.test(t) ? 6 : t.startsWith("On rail") || t.startsWith("On PAN") ? 7 : t.startsWith("On TRAY") ? 8 : t === "Put together" ? 9 : t === "Finish and sign off" ? 10 : -1;
     expect(ops.every((t) => rank(t) >= 0)).toBe(true);
     expect(ops.map(rank)).toEqual([...ops.map(rank)].sort((a, b) => a - b));
     // Numbered steps after the inventory.
-    const steps = pack.filter((x) => !x.inventory && !x.legend);
+    const steps = pack.filter((x) => !x.inventory && !x.legend && !x.finish);
     expect(steps.map((x) => x.step)).toEqual(steps.map((_, i) => i + 1));
     // The door: its label plates, then what goes through them.
     const door = pack.filter((p) => p.of === "Door").map((p) => p.title);

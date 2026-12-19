@@ -120,7 +120,7 @@ describe("v0.7 step 7: E35, test sheets", () => {
   test("Inspection starts with the general checks, kept on the project and in its file", () => {
     const p = panel();
     expect(p.inspectionChecks).toEqual(DEFAULT_INSPECTION_CHECKS);
-    expect(testSheets(p)[0]!.rows.slice(0, 2).map((r) => r[1])).toEqual(["Enclosure undamaged and doors aligned", "Finish as specified"]);
+    expect(testSheets(p)[0]!.rows.slice(0, 2).map((r) => r[1])).toEqual(["Built to its build pack, and the pack signed", "Enclosure undamaged and doors aligned"]);
     p.inspectionChecks = ["Doors close"];
     expect(parseProject(JSON.parse(JSON.stringify(p))).inspectionChecks).toEqual(["Doors close"]);
   });

@@ -117,7 +117,7 @@ export const FORMAT = "ferrule";
  * 113: v0.9.x6 PR 2, no Motor part: a motor is plant with that mark (v0.9 E216); a socket outlet's *Gangs*, *Built in*
  *     and *Allow for* on the part, its device gone (v0.9 E219); no metal shelf (`shelf`): a generic part with a *Depth*
  *     (`depth`), which a part can stand on (v0.9 E226).
- * 114: v0.9.x6 PR 4, no *Pilot* in the rules of thumb (v0.9 E242); *Second label* there (`layoutRules.secondLabel`, v0.9 E253).
+ * 114: v0.9.x6 PR 4, no *Pilot* in the rules of thumb (v0.9 E242); *Second label* there (`layoutRules.secondLabel`, v0.9 E253); the finishing checks (`finishingChecks`, v0.9 E256).
  */
 export const FORMAT_VERSION = 114;
 
@@ -1531,10 +1531,30 @@ export interface Project {
   plateTags?: number;
   /** The general checks heading the Inspection test sheet (v0.7 E35), one a row, edited under Project…. */
   inspectionChecks: string[];
+  /** What's ticked as a panel's built (v0.9 E256), in four parts, a line each, edited under Project…: at the end of the build pack's steps, and all of it on its last page. */
+  finishingChecks: FinishingChecks;
 }
 
-/** The general checks a new project's Inspection sheet starts with (v0.7 E35). */
+export interface FinishingChecks {
+  drilling: string[];
+  runs: string[];
+  parts: string[];
+  /** On the last page alone. */
+  whole: string[];
+}
+/** Its parts, by the names they have wherever they're shown. */
+export const FINISHING_PARTS: [keyof FinishingChecks, string][] = [["drilling", "Drilling and cutting"], ["runs", "Rail and trunking"], ["parts", "Parts and labels"], ["whole", "The whole panel"]];
+/** What a new project's start with. */
+export const DEFAULT_FINISHING_CHECKS: FinishingChecks = {
+  drilling: ["Every hole and cut edge deburred", "Anti-corrosion treatment on all bare metal", "Swarf cleared"],
+  runs: ["Tight, level and square", "Trunking lids cut"],
+  parts: ["Every part held, the right way up", "Device labels on", "Label plates on, as the drawings"],
+  whole: ["Metalwork bonded", "Doors close and open without catching", "Locks and handles work, the keys with it", "Trunking lids with it, protective film off, nothing loose left in it"],
+};
+
+/** The general checks a new project's Inspection sheet starts with (v0.7 E35); the first, the build pack signed (v0.9 E256). */
 export const DEFAULT_INSPECTION_CHECKS = [
+  "Built to its build pack, and the pack signed",
   "Enclosure undamaged and doors aligned",
   "Finish as specified",
   "Rating plate, labels and terminal markings fitted and legible, as the drawings",
@@ -1637,6 +1657,7 @@ export function newProject(id: string, title = "Untitled project"): Project {
     assets: {},
     backups: { ...DEFAULT_BACKUPS },
     inspectionChecks: [...DEFAULT_INSPECTION_CHECKS],
+    finishingChecks: clone(DEFAULT_FINISHING_CHECKS),
     // On to start (v0.9 E186, R9's second exception).
     showPanWays: true,
   };

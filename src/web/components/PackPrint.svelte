@@ -11,7 +11,8 @@
   import type { Project } from "../../core/model";
   import { buildPack, cellLines, dimLevels, placeNumbers, PACK_NO_R, PACK_ROW, RAIL_LIST, railColumns, DIM_GAP, DIM_STEP, type PackDim, type PackItem, type PackMark, type PackPage, type PackRow, type PackRun, type StripStep } from "../../core/buildpack";
   import { INV } from "../../core/inventory";
-  import { TOGETHER, type BondPicture } from "../../core/packend";
+  import { FINISH, thisPack, TOGETHER, type BondPicture } from "../../core/packend";
+  import { exportDetails } from "../../core/titleblock";
   import ExportHead from "./ExportHead.svelte";
   import { PLATES_BOTTOM, PLATES_PAGE, PLATES_TOP } from "../../core/platesheet";
   import { listColumns, listRoom, markFrame, packLegend, pageKey, placeLetters, runNumbers, wideFrame, wrapWords, railDrawn, RAIL_PAGE, EDGE_STEP, EDGE_T, LETTER_T, PACK_LIST, PACK_MARKS, PACK_WHERE, RUN_NO_R, WIDE, type ListRow, type MarkFrame, type PackGlyph, type PackWhere, type ShortForm } from "../../core/packpages";
@@ -666,6 +667,38 @@
         {/if}
       {/each}
       {#if pg.together.picture}{@render bonds(pg.together.picture)}{/if}
+    {:else if pg.finish}
+      <!-- *Finish and sign off* (v0.9 E256): what was ticked at each step's end, checked over, what was built otherwise, and
+           who built it and checked it. -->
+      {@const F = FINISH}
+      {@const rx = F.right.x}
+      {@const more = pg.title.endsWith("(continued)")}
+      <text class="cell b say" x={F.x} y={PLATES_TOP}>{pg.say}</text>
+      {#each pg.finish as l, i (i)}
+        {#if l.t === "sub"}<text class="cell b" x={F.x} y={l.y}>{l.text}</text>
+        {:else}
+          <rect class="tick" x={F.x + 1} y={l.y - 2.4} width="3" height="3" />
+          {#each l.words as w, n (n)}<text class="cell" x={F.what} y={l.y + n * LINE}>{w}</text>{/each}
+          <line class="rule light" x1={F.x} y1={l.y + (l.words.length - 1) * LINE + 2.3} x2={F.r} y2={l.y + (l.words.length - 1) * LINE + 2.3} />
+        {/if}
+      {/each}
+      {#if !more}
+        <text class="cell b" x={rx} y={PLATES_TOP + 7}>Built otherwise than this pack says</text>
+        <text class="note" x={rx} y={PLATES_TOP + 11.5}>what, and why: or None</text>
+        {#each Array.from({ length: F.lines }) as _, i (i)}<line class="rule light" x1={rx} y1={PLATES_TOP + 22 + i * 8} x2={F.right.r} y2={PLATES_TOP + 22 + i * 8} />{/each}
+        {#each ["Built by", "Checked by"] as who, n (who)}
+          {@const y = PLATES_TOP + 81 + n * 28}
+          <text class="cell b" x={rx} {y}>{who}</text>
+          {#each ["Name", "Signed", "Date"] as what, i (what)}
+            <line class="rule" x1={rx + F.sign[i]![0]} y1={y + 15} x2={rx + F.sign[i]![0] + F.sign[i]![1]} y2={y + 15} />
+            <text class="note" x={rx + F.sign[i]![0]} y={y + 18.5}>{what}</text>
+          {/each}
+        {/each}
+        <rect class="thispack" x={rx} y={PLATES_TOP + 142} width={F.right.r - rx} height="20" />
+        <text class="cell b" x={rx + 4} y={PLATES_TOP + 148}>This pack</text>
+        <text class="cell" x={rx + 4} y={PLATES_TOP + 153}>{thisPack(exportDetails(project, new Date()))}</text>
+        <text class="note" x={rx + 4} y={PLATES_TOP + 158}>A pack from another revision isn't the record for this panel.</text>
+      {/if}
     {:else if pg.rail && pg.area}
       <!-- What goes on one rail (v0.9 E238, E241), the whole of it on a page: each part by its number with how far along it
            starts, the plate small beside them with the rail picked out, and the rail itself along the foot, everything on
@@ -976,6 +1009,11 @@
   .many {
     font-size: 3.6px;
     font-weight: bold;
+  }
+  .thispack {
+    fill: #f5f5f5;
+    stroke: #999;
+    stroke-width: 0.15;
   }
   .bond {
     fill: none;
