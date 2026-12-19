@@ -110,14 +110,10 @@ describe("E154: a model by what a part is", () => {
       const m = only(p).model!;
       const s = bounds(m);
       expect([s.x[0] >= -0.01, s.x[1] <= w + 0.01, s.y[0] >= -0.01, s.y[1] <= h + 0.01, s.z[1] <= 55.1]).toEqual([true, true, true, true, true]);
-      // Nothing on its plate runs over another: its faces, its switches and its RCD (white, as wide as they're made).
-      const white = m.flatMap((q) => (q.t === "box" && q.c === TONE.white ? [q] : []));
-      for (const a of white) for (const b of white) if (a !== b) expect(a.x[0] >= b.x[1] - 0.01 || b.x[0] >= a.x[1] - 0.01 || a.y[0] >= b.y[1] - 0.01 || b.y[0] >= a.y[1] - 0.01).toBe(true);
-      return white.length;
+      // What's on its plate is v0.9 E194's, with its step's tests.
+      return m.length;
     };
-    // One gang: a face, a switch and the RCD; two: two faces, two switches and the RCD.
-    expect([at(146, 146, "backplate"), at(86, 86, "backplate"), at(45, 90, "din")]).toEqual([3, 3, 3]);
-    expect([at(146, 86, "backplate"), at(215, 138, "din")]).toEqual([5, 5]);
+    for (const [w, h, on] of [[146, 146, "backplate"], [86, 86, "backplate"], [45, 90, "din"], [146, 86, "backplate"], [215, 138, "din"]] as const) expect(at(w, h, on)).toBeGreaterThanOrEqual(15);
   });
   test("trunking has its fingers", () => {
     const t = plate();

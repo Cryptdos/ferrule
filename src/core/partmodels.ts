@@ -320,49 +320,76 @@ export function meterModel(s: Size, unit: string): Solid[] {
   ];
 }
 
-/** A 13 A socket's face, its middle at (cx, cy): white, the earth's slot upright over the live's and the neutral's. `k` its scale, 44 mm wide at 1. */
+/** A flat shape with its corners rounded by `r`. */
+export const rounded = (x0: number, y0: number, x1: number, y1: number, r: number): [number, number][] =>
+  ([[x1 - r, y1 - r, 0], [x0 + r, y1 - r, 90], [x0 + r, y0 + r, 180], [x1 - r, y0 + r, 270]] as const).flatMap(([cx, cy, from]) =>
+    Array.from({ length: 7 }, (_, i): [number, number] => {
+      const a = ((from + i * 15) * Math.PI) / 180;
+      return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+    }),
+  );
+/** A socket's white insert and its holes, its middle at (cx, cy): the earth's upright over the live's and the neutral's. `k` its scale, 44 mm wide at 1. */
 const socketFace = (cx: number, cy: number, z: number, k: number): Solid[] => [
-  box(cx - 22 * k, cy - 21 * k, z, cx + 22 * k, cy + 21 * k, z + 1.4, TONE.white),
+  prism(rounded(cx - 22 * k, cy - 21 * k, cx + 22 * k, cy + 21 * k, 3.5 * k), [z, z + 1.4], TONE.white),
   box(cx - 2.2 * k, cy - 13 * k, z + 1.4, cx + 2.2 * k, cy - 4 * k, z + 1.5, TONE.black),
   box(cx - 14.5 * k, cy + 6 * k, z + 1.4, cx - 7 * k, cy + 10 * k, z + 1.5, TONE.black),
   box(cx + 7 * k, cy + 6 * k, z + 1.4, cx + 14.5 * k, cy + 10 * k, z + 1.5, TONE.black),
 ];
-/** Its switch, its top left corner at (x, y): a white rocker with its flash near its top, red while it's on. */
-const socketSwitch = (x: number, y: number, z: number, k: number): Solid[] => [
-  box(x, y, z, x + 12 * k, y + 22 * k, z + 2.4, TONE.white),
-  box(x + 3 * k, y + 3.5 * k, z + 2.4, x + 9 * k, y + 7.5 * k, z + 2.5, "#d9d9d2", { glow: "power", on: "#e0281e" }),
-];
-/** The RCD built into it, its top middle at (cx, y): its test button, its indicator, red on and black off or tripped, and its reset. */
+/** Its rocker switch, its top left corner at (x, y), in its frame, its top half out: a red flash along its top, lit while it's on. */
+const socketSwitch = (x: number, y: number, z: number, k: number): Solid[] => {
+  const [w, h] = [13 * k, 22 * k];
+  return [
+    prism(rounded(x, y, x + w, y + h, 1.6 * k), [z, z + 1], "#dcdcd6"),
+    prism([[y + 1.4 * k, z + 1], [y + 1.4 * k, z + 3.6], [y + h / 2, z + 2], [y + h - 1.4 * k, z + 1.5], [y + h - 1.4 * k, z + 1]], [x + 1.4 * k, x + w - 1.4 * k], TONE.white, { axis: "x", m: "gloss" }),
+    prism([[y + 1.35 * k, z + 1.4], [y + 1.35 * k, z + 3.7], [y + 4.4 * k, z + 3.2], [y + 4.4 * k, z + 1.4]], [x + 2.6 * k, x + w - 2.6 * k], "#a6453d", { axis: "x", glow: "power", on: "#e0281e" }),
+  ];
+};
+/** The RCD built into it, its top middle at (cx, y): its green reset, its flag, red on and black off or tripped, and its blue test. */
 const socketRcd = (cx: number, y: number, z: number, k: number): Solid[] => [
-  box(cx - 10 * k, y, z, cx + 10 * k, y + 37 * k, z + 1.2, TONE.white),
-  box(cx - 7.5 * k, y + 3 * k, z + 1.2, cx + 7.5 * k, y + 12 * k, z + 3.4, "#9fabb4"),
-  box(cx - 4 * k, y + 15.5 * k, z + 1.2, cx + 4 * k, y + 20.5 * k, z + 1.4, "#15181b", { glow: "power", on: "#e0281e" }),
-  box(cx - 7.5 * k, y + 24 * k, z + 1.2, cx + 7.5 * k, y + 34 * k, z + 3.4, TONE.dark),
+  prism(rounded(cx - 10 * k, y, cx + 10 * k, y + 37 * k, 2 * k), [z, z + 1.2], TONE.white),
+  prism(rounded(cx - 7.5 * k, y + 3 * k, cx + 7.5 * k, y + 12.5 * k, 1.5 * k), [z + 1.2, z + 3.2], "#2a9a4b", { m: "gloss" }),
+  box(cx - 5 * k, y + 15.5 * k, z + 1.2, cx + 5 * k, y + 21.5 * k, z + 1.4, "#15181b", { glow: "power", on: "#e0281e" }),
+  prism(rounded(cx - 7.5 * k, y + 24.5 * k, cx + 7.5 * k, y + 34 * k, 1.5 * k), [z + 1.2, z + 3.2], TONE.blue, { m: "gloss" }),
 ];
 /**
- * A UK socket outlet as it was settled (*Models3D2*): a metal-clad plate on its surface back box, one gang or two by its
- * shape, wherever it's fitted. One gang: its switch at its top left, its RCD beside it, its socket under them. Two: a
- * socket each side with its switch over its left, the RCD between. A brass screw at each side.
+ * A UK socket outlet (v0.9 E194), metal-clad: a plate, its corners and its edges rounded, over its surface back box,
+ * wherever it's fitted. *Single*: its switch at its top left, its RCD beside it, its socket under them. *Double*: a socket
+ * each side with its switch over it, the RCD between. Each set of holes in a white insert, and its two fixing screws
+ * clear of everything on it. `gangs` and `rcd` as its device says; not said, one or two by its shape, with an RCD.
  */
-export function socketModel(s: Size): Solid[] {
+export function socketModel(s: Size, gangs?: 1 | 2, rcd = true): Solid[] {
   const { w, h, d } = s;
-  const two = w > h * 1.35;
+  const two = gangs ? gangs === 2 : w > h * 1.35;
+  const wide = w >= 70;
   // As large as its plate holds; on a wide one, as the plate's drawn round it.
-  const k = two ? Math.min(h / 86, w / 156) : Math.min(w / 48, h / 88, w < 70 ? Infinity : (w * 0.47) / 44);
+  const k = two ? Math.min(h / 86, w / 156) : Math.min(w / 48, h / 88, wide ? (w * 0.47) / 44 : Infinity);
   const edge = Math.min(8, d * 0.15);
-  const z = d - 3.4;
+  const z = d - 3.7;
   const face = z - edge;
   const inset = Math.min(w, h) * 0.035;
-  const out: Solid[] = [box(inset, inset, 0, w - inset, h - inset, face, "#767e84", { m: "paint" }), box(0, 0, face, w, h, z, "#aab1b7", { m: "paint" })];
+  const r = Math.min(w, h) * 0.07;
+  const out: Solid[] = [
+    prism(rounded(inset, inset, w - inset, h - inset, r), [0, face], "#767e84", { m: "paint" }),
+    prism(rounded(0, 0, w, h, r), [face, z - 1.2], "#aab1b7", { m: "paint" }),
+    prism(rounded(1, 1, w - 1, h - 1, Math.max(0.5, r - 0.6)), [z - 1.2, z], "#b4bbc0", { m: "paint" }),
+  ];
+  const screws: [number, number][] = [];
   if (two) {
-    for (const x of [w * 0.205, w * 0.795]) out.push(...socketFace(x, h - 25 * k, z, k), ...socketSwitch(x - 21 * k, h - 73 * k, z, k));
-    out.push(...socketRcd(w / 2, h / 2 - 34 * k, z, k));
+    // With nothing between them they come in a little.
+    const f = rcd ? 0.205 : 0.25;
+    for (const x of [w * f, w * (1 - f)]) out.push(...socketFace(x, h - 25 * k, z, k), ...socketSwitch(x - 6.5 * k, h - 73 * k, z, k));
+    if (rcd) out.push(...socketRcd(w / 2, h / 2 - 34 * k, z, k));
+    // Level with the switches, outside them.
+    screws.push([w * f - 17 * k, h - 62 * k], [w * (1 - f) + 17 * k, h - 62 * k]);
   } else {
-    const wide = w >= 70;
-    out.push(...socketFace(wide ? w * 0.53 : w / 2, h - 25 * k, z, k), ...socketSwitch(wide ? w * 0.04 : w / 2 - 21 * k, h - 85 * k, z, k), ...socketRcd(wide ? w * 0.63 : w / 2 + 9 * k, h - 85 * k, z, k));
+    out.push(...socketFace(wide ? w * 0.53 : w / 2, h - 25 * k, z, k), ...socketSwitch(rcd ? (wide ? w * 0.04 : w / 2 - 21 * k) : w / 2 - 6.5 * k, h - 85 * k, z, k));
+    if (rcd) out.push(...socketRcd(wide ? w * 0.63 : w / 2 + 9 * k, h - 85 * k, z, k));
+    // Under the switch and over the socket, at the plate's sides.
+    if (wide) screws.push([w * 0.06, h - 54.5 * k], [w * 0.94, h - 54.5 * k]);
+    else if (rcd) screws.push([w / 2 - 15 * k, h - 56 * k]);
+    else screws.push([w / 2 - 15 * k, h - 74 * k], [w / 2 + 15 * k, h - 74 * k]);
   }
-  const sy = two ? h * 0.54 : w < 70 ? h - 85 * k + 29 * k : h * 0.56;
-  for (const x of two || w >= 70 ? [w * 0.06, w * 0.94] : [w / 2 - 15 * k]) out.push(round(x, sy, Math.min(3.4, 3.4 * k), z, z + 1, TONE.brass, SCREW));
+  for (const [x, y] of screws) out.push(...screw(x, y, z, Math.min(2.9, 2.9 * k)));
   return out;
 }
 

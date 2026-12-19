@@ -90,7 +90,7 @@
     }
   }
 
-  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "pan" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "terminals" | "mounting" | "ownPlate" | "holdsMarker" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "handleW" | "proud" | "handleH" | "handleColours" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "diWets" | "diReads" | "doMaxA" | "outMaxA" | DrivenField>>;
+  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "pan" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "terminals" | "mounting" | "ownPlate" | "holdsMarker" | "gangs" | "rcd" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "handleW" | "proud" | "handleH" | "handleColours" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "diWets" | "diReads" | "doMaxA" | "outMaxA" | DrivenField>>;
   /** One change, where the device lives: the library's device in the library, the project's in the project. */
   function save(patch: Patch) {
     if (lib) {
@@ -487,6 +487,23 @@
             <!-- How far it stands in front of the door (v0.9 E127): the 3D view's; its depth under Size and print is behind it. -->
             <label class="row" title="How far it stands in front of the door's face, from its sheet: a 22 mm lamp 13 mm. The 3D view draws it so; its depth, under Size and print, is behind the door. Empty, a usual one for its kind">Stands proud
               <span class="wh"><input class="mm" type="number" min="0.5" step="0.5" value={dev.proud ?? ""} placeholder={String(usualProud(dev))} onchange={(e) => save({ proud: num(e.currentTarget.value) || undefined })} /> mm</span>
+            </label>
+          {/if}
+          {#if dev.kind === "socket"}
+            <!-- Its gangs and its RCD (v0.9 E194): how the 3D view shows it; on the drawings it's as it was. -->
+            <label class="row" title="One socket or two. The 3D view shows which; not set, by its shape">Gangs
+              <select value={String(dev.gangs ?? "")} onchange={(e) => save({ gangs: (Number(e.currentTarget.value) || undefined) as 1 | 2 | undefined })}>
+                <option value="">By its shape</option>
+                <option value="1">Single</option>
+                <option value="2">Double</option>
+              </select>
+            </label>
+            <label class="row" title="Whether it has an RCD built in, with its reset, its flag and its test. The 3D view shows it; not set, it's drawn with one">RCD
+              <select value={dev.rcd === undefined ? "" : dev.rcd ? "yes" : "no"} onchange={(e) => save({ rcd: e.currentTarget.value === "" ? undefined : e.currentTarget.value === "yes" })}>
+                <option value="">Not set</option>
+                <option value="yes">Built in</option>
+                <option value="no">None</option>
+              </select>
             </label>
           {/if}
           {#if dev.kind === "selector" || dev.kind === "isolator"}

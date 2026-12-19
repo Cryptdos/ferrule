@@ -111,8 +111,9 @@ export const FORMAT = "ferrule";
  *     of end clamps, end plates and marker carriers with no device (`layoutRules.clampW`, `plateW`, `carrierW`).
  * 108: v0.9.x5 step 9 (v0.9 E187), a switch disconnector's *Style* *Block*; a pan's incomer's place for one, its size (`incomerW`, `incomerH`).
  * 109: v0.9.x5 step 11 (v0.9 E203, E190), how far the panel's backplates stand off its back (`standoff`), and whether it has a mounting frame (`frame`).
+ * 110: v0.9.x5 step 15 (v0.9 E194), a socket outlet's device's *Gangs* and *RCD* (`gangs`, `rcd`).
  */
-export const FORMAT_VERSION = 109;
+export const FORMAT_VERSION = 110;
 
 export type ParamValue = string | number | boolean;
 

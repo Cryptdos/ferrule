@@ -4107,6 +4107,19 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
     else delete dev.holdsMarker;
   }
   if (dev.kind !== "endClamp") delete dev.holdsMarker;
+  // A socket outlet's gangs and its RCD (v0.9 E194): set, or not said.
+  if ("gangs" in patch) {
+    if (patch.gangs === 1 || patch.gangs === 2) dev.gangs = patch.gangs;
+    else delete dev.gangs;
+  }
+  if ("rcd" in patch) {
+    if (typeof patch.rcd === "boolean") dev.rcd = patch.rcd;
+    else delete dev.rcd;
+  }
+  if (dev.kind !== "socket") {
+    delete dev.gangs;
+    delete dev.rcd;
+  }
   // Its outputs (v0.8 E338, E339): a kind, the most each switches or its power output gives; or nothing.
   if ("doType" in patch) {
     if (isOutputType(patch.doType)) dev.doType = patch.doType;
