@@ -161,7 +161,8 @@ describe("v0.9 E173: what the marks and short forms mean", () => {
       const key = pageKey(p);
       const kinds = new Set(p.marks!.filter((m) => m.letter).map((m) => m.kind));
       for (const k of ["hole", "pilot", "stud", "corner", "shaft", "rect", "unset"] as const) expect(key.marks.includes(k)).toBe(kinds.has(k));
-      expect(key.marks).toContain("datum");
+      // A backplate's is said from its edges, not its rounded corner (v0.9 E258).
+      expect(key.marks).toContain(p.area!.r ? "edges" : "datum");
       expect(key.forms.some((f) => f.short === "CL")).toBe(p.list!.some((r) => r.lines.some((l) => / CL$/.test(`${l.across ?? ""}`) || / CL$/.test(`${l.down ?? ""}`))));
     }
     const plates = pack.find((p) => p.title === "The door: label plates")!;
