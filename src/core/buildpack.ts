@@ -42,6 +42,7 @@ import { SURFACE_TITLES } from "./panel";
 import { legendPlateOf } from "./platemake";
 import { labelsEach } from "./devicelabels";
 import { inventory, inventoryPages, type InvLine } from "./inventory";
+import { bondPicture, togetherList, togetherPages, type BondPicture, type TogetherLine } from "./packend";
 import { PUSH_RIVET, plateHoles, takesRivet } from "./plates";
 import type { Element, GaItem, Page, Project } from "./model";
 import { bomWhat, holdsTag, levelKinds, levelName, stripBom, stripRows, terminalSuits } from "./strips";
@@ -272,6 +273,8 @@ export interface PackPage {
   strip?: StripStep;
   /** What goes on one rail (v0.9 E238, E241): the rail drawn along the page's foot, the plate small beside the list. */
   rail?: PackRail;
+  /** *Put together* (v0.9 E254): its lines, and the picture of what bonds to what on its first page. */
+  together?: { lines: TogetherLine[]; picture?: BondPicture };
   /** The marks listed beside the piece (v0.9 E171): each by its letter, across, down and what it's for. */
   list?: ListRow[];
   /** Where on the panel the page is (v0.9 E172), and which edge of a side, the top, the bottom or a wall is at its front. */
@@ -1372,9 +1375,12 @@ function pagesOf(project: Project): PackPage[] {
         });
     }
   }
-  // Last of all, what only stands (v0.9 E196, E226): on a generic part, which was screwed down with the rest.
+  // Last to be fitted, what only stands (v0.9 E196, E226): on a generic part, which was screwed down with the rest.
   for (const page of platesP)
     for (const s of (page.gaItems ?? []).filter((it) => standingOn(page, it).length).sort(byPlace))
       fit(`On ${nameOf(project, s)}: what stands on it`, page, standingOn(page, s), fittedSet(page), () => "stands", (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it), note: `stands on ${nameOf(project, s)}, not fixed` }), undefined, { inOrder: true });
+  // Then the panel's put together and its metalwork earthed (v0.9 E254).
+  if (steel.some((x) => x.kind === "plate" || x.kind === "door"))
+    togetherPages(togetherList(project, steel)).forEach((lines, i) => out.push({ title: i ? "Put together (continued)" : "Put together", of: "", area: null, items: [], rows: [], dims: [], say: "Everything is on the plate and the door: put the panel together and bond its metalwork", together: { lines, ...(i ? {} : { picture: bondPicture(project) }) } }));
   return out;
 }

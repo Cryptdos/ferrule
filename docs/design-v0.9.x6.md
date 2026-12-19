@@ -193,6 +193,7 @@ Nine sketches, eight of the build pack's pages and one of before and after, brou
 - **E238, E241 (PR 4).** A terminal strip alone on its rail has the rail's page too, so where it starts is said; its own pages follow. The first part on a page carried on has its figure though it touches the last, which is on the page before. An upright rail is drawn turned, its top at the left.
 - **E235 (PR 4).** Label plates are on the inventory by their numbers, not their words, as their steps have both. A hole's size and count are in its drill step alone, and *cut-out not set* on its marking-out page, where it's asked for.
 - **E253 (PR 4).** Their rows are in the order they're fitted, so the tape comes off in the order it's used, and *Where* gives a rail by its cut list number, as the pack does. A pan assembly has labels too, by its tag. A part with no tag has none: there's nothing to print. CP-02 has 79 devices off the door with two each, and 61 on it with one on their backs.
+- **E254 (PR 4).** With more than one backplate the enclosure is bonded to each, a line each, and *The backplate the supply comes to* to the incoming earth, as Ferrule isn't told which that is. An internal wall has a line too, *if it comes off*. The picture has a door open at each side the panel has hinges, however many doors there are.
 
 ## 7. What follows
 

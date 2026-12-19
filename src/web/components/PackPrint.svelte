@@ -11,6 +11,7 @@
   import type { Project } from "../../core/model";
   import { buildPack, cellLines, dimLevels, placeNumbers, PACK_NO_R, PACK_ROW, RAIL_LIST, railColumns, DIM_GAP, DIM_STEP, type PackDim, type PackItem, type PackMark, type PackPage, type PackRow, type PackRun, type StripStep } from "../../core/buildpack";
   import { INV } from "../../core/inventory";
+  import { TOGETHER, type BondPicture } from "../../core/packend";
   import ExportHead from "./ExportHead.svelte";
   import { PLATES_BOTTOM, PLATES_PAGE, PLATES_TOP } from "../../core/platesheet";
   import { listColumns, listRoom, markFrame, packLegend, pageKey, placeLetters, runNumbers, wideFrame, wrapWords, railDrawn, RAIL_PAGE, EDGE_STEP, EDGE_T, LETTER_T, PACK_LIST, PACK_MARKS, PACK_WHERE, RUN_NO_R, WIDE, type ListRow, type MarkFrame, type PackGlyph, type PackWhere, type ShortForm } from "../../core/packpages";
@@ -264,6 +265,50 @@
   {/each}
 {/snippet}
 
+<!-- What bonds to what (v0.9 E254), small: the enclosure from the front, its plates in it, its doors open at their hinges,
+     a gland plate at its foot, and a green and yellow lead for each bond. -->
+{#snippet bond(x1: number, y1: number, x2: number, y2: number)}
+  {@const d = `M${x1} ${y1}Q${(x1 + x2) / 2} ${Math.max(y1, y2) + 6} ${x2} ${y2}`}
+  <path class="bond" {d} /><path class="bond dash" {d} />
+  <circle class="stud" cx={x1} cy={y1} r="0.8" /><circle class="stud" cx={x2} cy={y2} r="0.8" />
+{/snippet}
+{#snippet bonds(q: BondPicture)}
+  {@const B = TOGETHER.pic}
+  {@const door = 18}
+  {@const left = q.hinges.includes("left")}
+  {@const right = q.hinges.includes("right")}
+  {@const k = Math.min((B.w - (left ? door : 0) - (right ? door : 0)) / q.w, (B.h - 14) / q.h)}
+  {@const [w, h] = [q.w * k, q.h * k]}
+  {@const x = B.x + (left ? door : 0) + (B.w - (left ? door : 0) - (right ? door : 0) - w) / 2}
+  {@const y = B.y}
+  <text class="cell b" x={B.x} y={PLATES_TOP + 7}>What bonds to what</text>
+  {#each q.plates as p, i (i)}
+    <rect class="wcell on" x={x + p.x * k + 2.5} y={y + p.y * k + 2.5} width={Math.max(1, p.w * k - 5)} height={Math.max(1, p.h * k - (p.y + p.h > q.h - 1 ? 12 : 5))} />
+    <text class="cell b thisword" x={x + (p.x + p.w / 2) * k} y={y + (p.y + p.h * 0.36) * k} text-anchor="middle" font-size="1.9" style:font-size="1.9px">{p.name}</text>
+  {/each}
+  <rect class="area" {x} {y} width={w} height={h} />
+  {#each q.hinges as side (side)}
+    {@const s = side === "left" ? -1 : 1}
+    {@const x0 = side === "left" ? x : x + w}
+    <polygon class="wcell on" points="{x0},{y} {x0 + s * (door - 2)},{y + 6} {x0 + s * (door - 2)},{y + h + 6} {x0},{y + h}" />
+    <text class="cell b thisword" x={x0 + (s * (door - 2)) / 2} y={y + h * 0.42} text-anchor="middle" style:font-size="1.9px">DOOR</text>
+    {@render bond(x0 - s * 1.6, y + h * 0.74, x0 + s * 6, y + h * 0.86)}
+  {/each}
+  <rect class="wcell on" x={x + w * 0.16} y={y + h - 5.4} width={w * 0.68} height="2.8" />
+  <text class="cell b thisword" x={x + w / 2} y={y + h + 3.4} text-anchor="middle" style:font-size="1.9px">GLAND PLATE</text>
+  {@render bond(x + 1.4, y + h - 9, x + w * 0.3, y + h - 4)}
+  <!-- The enclosure to the plate, and the plate to the incoming earth. -->
+  {@render bond(x + 1.4, y + h * 0.56, x + 8, y + h * 0.62)}
+  {#if q.plates[0]}
+    {@const p = q.plates[0]}
+    {@const ex = x + (p.x + p.w * 0.66) * k}
+    <rect class="earthin" x={ex} y={y + h * 0.58} width="3" height="5" />
+    <text class="cell" x={ex + 1.5} y={y + h * 0.58 - 1.2} text-anchor="middle" style:font-size="1.9px">incoming earth</text>
+    {@render bond(ex - 7, y + h * 0.6, ex + 0.6, y + h * 0.63)}
+  {/if}
+  <path class="bond" d="M{B.x} {y + h + 12}h5" /><path class="bond dash" d="M{B.x} {y + h + 12}h5" />
+  <text class="cell" x={B.x + 7} y={y + h + 12.8}>a bond</text>
+{/snippet}
 <!-- A list at the left of a wide page (v0.9 E242): what to do, its columns' names over a rule. -->
 {#snippet tableHead(say: string, y: number, cols: [number, string][])}
   <text class="cell b say" x={WIDE.x} {y}>{say}</text>
@@ -602,6 +647,25 @@
         {#if l.to}<line class="lead" x1={mf.x + l.at[0]} y1={mf.y + l.at[1]} x2={mf.x + l.to[0]} y2={mf.y + l.to[1]} />{/if}
         <text class="letter onplate" x={mf.x + l.at[0]} y={mf.y + l.at[1] + LETTER_T * 0.37} text-anchor="middle" font-size={LETTER_T}>{l.letter}</text>
       {/each}
+    {:else if pg.together}
+      <!-- *Put together* (v0.9 E254): what goes into the enclosure and what's bonded to what, a line to tick for each. A
+           bond that isn't needed is ticked *N/A*, as one left blank can't be told from one missed. -->
+      {@const G = TOGETHER}
+      <text class="cell b say" x={G.x} y={PLATES_TOP}>{pg.say}</text>
+      {#each [[G.x, "Done"], [G.na, "N/A"], [G.what, "What"], [G.to, "Bonded to"]] as const as [x, c] (c)}<text class="cell b" {x} y={PLATES_TOP + 7}>{c}</text>{/each}
+      <line class="rule" x1={G.x} y1={PLATES_TOP + 8.8} x2={G.r} y2={PLATES_TOP + 8.8} />
+      {#each pg.together.lines as l, i (i)}
+        {#if l.t === "sub"}<text class="cell b" x={G.x} y={l.y}>{l.text}</text>
+        {:else if l.t === "foot"}<text class="note" x={G.x} y={l.y}>{l.text}</text>
+        {:else}
+          <rect class="tick" x={G.x + 1} y={l.y - 2.4} width="3" height="3" />
+          {#if l.na}<rect class="tick" x={G.na + 1} y={l.y - 2.4} width="3" height="3" />{/if}
+          <text class="cell" x={G.what} y={l.y}>{l.what}</text>
+          {#if l.to}<text class="cell" x={G.to} y={l.y}>{l.to}</text>{/if}
+          <line class="rule light" x1={G.x} y1={l.y + 2.4} x2={G.r} y2={l.y + 2.4} />
+        {/if}
+      {/each}
+      {#if pg.together.picture}{@render bonds(pg.together.picture)}{/if}
     {:else if pg.rail && pg.area}
       <!-- What goes on one rail (v0.9 E238, E241), the whole of it on a page: each part by its number with how far along it
            starts, the plate small beside them with the rail picked out, and the rail itself along the foot, everything on
@@ -912,6 +976,23 @@
   .many {
     font-size: 3.6px;
     font-weight: bold;
+  }
+  .bond {
+    fill: none;
+    stroke: #f0d000;
+    stroke-width: 0.9;
+  }
+  .bond.dash {
+    stroke: #2a8c3c;
+    stroke-dasharray: 1.2 1.2;
+  }
+  .stud {
+    fill: #000;
+  }
+  .earthin {
+    fill: #f0d000;
+    stroke: #2a8c3c;
+    stroke-width: 0.4;
   }
   .say {
     font-size: 2.7px;

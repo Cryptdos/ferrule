@@ -116,7 +116,7 @@ describe("v0.9 E171: a letter by each mark and a list, with fewer figures round 
 
 describe("v0.9 E172: each page says where on the panel it is", () => {
   test("on every page of one surface, and on none of the lists at the front", () => {
-    for (const pages of all) for (const p of pages) expect(!!p.where).toBe(!p.inventory && !p.legend);
+    for (const pages of all) for (const p of pages) expect(!!p.where).toBe(!p.inventory && !p.legend && !p.together);
   });
   test("its compartment, its door, its side or its wall, filled in on the panel from the front", () => {
     const on = (of: string) => pack.find((p) => p.of === of || p.of.startsWith(`${of} (`))!.where!;
