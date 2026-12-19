@@ -2784,6 +2784,14 @@ export function setGlandPlates(project: Project, side: GlandSide | undefined): v
   else delete box.glandPlates;
 }
 
+/** Whether the panel has a rain canopy over its top in 3D (v0.9 E263). */
+export function setCanopy(project: Project, on: boolean): void {
+  const box = project.panel;
+  if (!box) throw new OpError("There's no panel yet");
+  if (on) box.canopy = true;
+  else delete box.canopy;
+}
+
 /**
  * Whether the panel has a mounting frame (v0.9 E190). Its backplates with no size typed are smaller with one; what's on
  * them keeps its place on them, and a handle in line with its body follows it, as it's on the same shaft.

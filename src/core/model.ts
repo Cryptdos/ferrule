@@ -122,7 +122,8 @@ export const FORMAT = "ferrule";
  *     crossed out, under keys of their own (`!13` in `show`, `terms` and `ppins`), with their wires (v0.9 E232); a
  *     point keeps the channel its module lost (`channelWas`), and the module how that was set up (`lost`).
  * 116: v0.9.x6 PR 6, a section template keeps its terminals' jumpers and its wires' sizes (v0.9 E230); which of its
- *     sides a panel's gland plates are on (`panel.glandPlates`, v0.9 E259).
+ *     sides a panel's gland plates are on, and whether it has a rain canopy (`panel.glandPlates` and
+ *     `canopy`, v0.9 E259, E263).
  */
 export const FORMAT_VERSION = 116;
 
@@ -369,6 +370,8 @@ export interface PanelBox {
   frame?: true;
   /** Which its gland plates are on (v0.9 E259), for show in 3D: unset, worked out (`glandSide` in `forshow.ts`). */
   glandPlates?: GlandSide;
+  /** It has a rain canopy over its top (v0.9 E263), for show in 3D; its gland plates are then on the bottom, unless set. */
+  canopy?: true;
   walls?: PanelWall[];
 }
 export type GlandSide = "top" | "bottom";

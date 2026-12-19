@@ -3,12 +3,13 @@ import { describe, expect, test } from "bun:test";
 import { buildKs01 } from "../bench/ks01";
 import { glandOutline, glandPlates, glandSide } from "./forshow";
 import { newProject } from "./model";
-import { addGaItem, ensurePanel, setGlandPlates, setPanelSize } from "./ops";
+import { addGaItem, ensurePanel, setCanopy, setGlandPlates, setPanelSize } from "./ops";
 import { bondPicture } from "./packend";
 import { SHEET, panel3d } from "./panel3d";
 import { billOfMaterials } from "./schedules";
 import { bounds } from "./solids";
 import { parseProject } from "./validate";
+import { fitLook } from "../web/scene3d";
 
 const panel = (w = 600, h = 800, d = 250) => {
   const p = newProject("t");
@@ -71,5 +72,47 @@ describe("v0.9 E259: gland plates, in 3D and nowhere else", () => {
     expect(through.length).toBe(3);
     for (const h of through) expect(m.glands.plates.some((g) => h.at[0] > g.x && h.at[0] < g.x + g.w && h.at[1] > g.z && h.at[1] < g.z + g.d)).toBe(true);
     expect(billOfMaterials(p).some((r) => /gland plate/i.test(r.item))).toBe(false);
+  });
+});
+
+describe("v0.9 E263: a rain canopy", () => {
+  test("ticked, a hood over the top, past the front and both sides, falling to the front, its lip short of the door's top", () => {
+    const { p } = panel(800, 1200, 400);
+    expect(panel3d(p)!.canopy).toBeUndefined();
+    setCanopy(p, true);
+    const m = panel3d(p)!;
+    const b = bounds(m.canopy!);
+    expect([b.x[0] < -SHEET - 20, b.x[1] > 800 + SHEET + 20, b.z[1] > 400 + 2 + 40]).toEqual([true, true, true]);
+    // Nothing of it in front of the door comes down to where the door swings, and it's all over the panel's top.
+    expect(b.y[1]).toBe(-SHEET);
+    const lip = m.canopy!.filter((s) => s.t === "box" && s.z[1] > 402);
+    expect(lip.length).toBe(1);
+    expect(bounds(lip).y[1]).toBeLessThan(-SHEET);
+    // Its sheet's higher at the back than at the front.
+    const sheet = m.canopy!.find((s) => s.t === "prism" && s.axis === "x" && s.h[1] - s.h[0] > 800)!;
+    if (sheet.t !== "prism") throw new Error("not a sheet");
+    expect(sheet.pts[1]![0]).toBeLessThan(sheet.pts[0]![0]);
+    // For show: the panel's own sizes don't change.
+    expect([m.w, m.h, m.d]).toEqual([800, 1200, 400]);
+    expect(parseProject(JSON.parse(JSON.stringify(p))).panel!.canopy).toBe(true);
+    setCanopy(p, false);
+    expect("canopy" in p.panel!).toBe(false);
+  });
+
+  test("its gland plates go to the bottom, unless they've been set by hand", () => {
+    const { p, gland } = panel();
+    gland("top");
+    setCanopy(p, true);
+    expect(glandSide(p)).toBe("bottom");
+    setGlandPlates(p, "top");
+    expect(glandSide(p)).toBe("top");
+  });
+
+  test("the view of the whole panel has the whole of it in", () => {
+    const { p } = panel();
+    const far = (q: typeof p) => Math.hypot(...fitLook(panel3d(q)!, [0, 0, 1], 1.5).from);
+    const was = far(p);
+    setCanopy(p, true);
+    expect(far(p)).toBeGreaterThan(was);
   });
 });

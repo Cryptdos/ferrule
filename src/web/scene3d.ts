@@ -9,13 +9,12 @@ import type { OrbitControls as Orbit } from "three/examples/jsm/controls/OrbitCo
 import type { Asset, Project } from "../core/model";
 import type { SetView, Shot } from "../core/shots";
 import { GLAND_PLATE, glandOutline } from "../core/forshow";
-import { SHEET, panel3d, type Block3d, type BlockKind, type Frame, type Hole3d, type Panel3d } from "../core/panel3d";
-import type { Mat, Range, Solid } from "../core/solids";
+import { PAINT, SHEET, backOf, panel3d, type Block3d, type BlockKind, type Frame, type Hole3d, type Panel3d } from "../core/panel3d";
+import { bounds, type Mat, type Range, type Solid } from "../core/solids";
 import type { PartState } from "../core/states3d";
 
 /** A part with no model of its own (v0.9 E154): a box, by its kind. */
 const COLOURS: Record<BlockKind, string> = { device: "#9db4cc", rail: "#c9ccd1", trunking: "#8a8f96", earthbar: "#c8814a", assembly: "#d9dbd6", label: "#f2f2ee", handle: "#2b2d31", shaft: "#c9cdd1" };
-const PAINT = "#cdd0cb";
 /** The door's swing open, degrees. */
 const OPEN = 100;
 
@@ -35,9 +34,14 @@ export const WAYS = { start: [0.42, 0.24, 1], open: [0.16, 0.2, 1], front: [0, 0
  * A view of the whole panel from one way, as near as it all fits in a picture `aspect` wide to high (v0.9 E154): each
  * corner of its box within the picture, a little in from its edges.
  */
-export function fitLook(m: Pick<Panel3d, "w" | "h" | "d"> & Partial<Pick<Panel3d, "leaves">>, way: readonly [number, number, number], aspect: number, open = false): Look {
+export function fitLook(m: Pick<Panel3d, "w" | "h" | "d"> & Partial<Pick<Panel3d, "leaves" | "canopy">>, way: readonly [number, number, number], aspect: number, open = false): Look {
   const pts: V[] = [];
   for (const x of [-m.w / 2, m.w / 2]) for (const y of [-m.h / 2, m.h / 2]) for (const z of [-m.d / 2, m.d / 2 + 40]) pts.push([x, y, z]);
+  // Its rain canopy, past it all round (v0.9 E263).
+  if (m.canopy) {
+    const c = bounds(m.canopy);
+    for (const x of c.x) for (const y of c.y) for (const z of c.z) pts.push([x - m.w / 2, m.h / 2 - y, z - m.d / 2]);
+  }
   // Its doors as they stand open, each corner swung about its hinge.
   if (open)
     for (const l of m.leaves ?? []) {
@@ -65,7 +69,7 @@ export function fitLook(m: Pick<Panel3d, "w" | "h" | "d"> & Partial<Pick<Panel3d
   return { from: n.map((k, i) => k * far + at[i]!) as V, at };
 }
 /** The view to start, and *Reset view*'s: a three-quarter of the whole panel. */
-export const startLook = (m: Pick<Panel3d, "w" | "h" | "d">, aspect = 1.5): Look => fitLook(m, WAYS.start, aspect);
+export const startLook = (m: Pick<Panel3d, "w" | "h" | "d"> & Partial<Pick<Panel3d, "canopy">>, aspect = 1.5): Look => fitLook(m, WAYS.start, aspect);
 
 /**
  * How a wall or the door is drawn at the slider's `v` (v0.9 E126): at full it's solid, and hides what's behind it, a
@@ -635,8 +639,7 @@ export class PanelScene {
       return mesh;
     };
     const T = SHEET;
-    // Its back, at 0, or a little behind the backplate where that stands off less than its own thickness and its studs.
-    const B = Math.min(0, m.off - T - 4);
+    const B = backOf(m.off);
     const all: Range = [-T, m.w + T];
     for (const [b, on, axis] of [
       [[all, [-T, m.h + T], [B - T, B]], undefined, "z"],
@@ -660,6 +663,19 @@ export class PanelScene {
       const on = new THREE.Group();
       this.build(m.frame, on, { glow: [], when: [], moves: [] });
       on.traverse((o) => void ((o as T3.Mesh).isMesh && (o.castShadow = o.receiveShadow = true)));
+      root.add(on);
+    }
+    // Its rain canopy (v0.9 E263), as see-through as the walls.
+    if (m.canopy) {
+      const on = new THREE.Group();
+      this.build(m.canopy, on, { glow: [], when: [], moves: [] });
+      for (const o of on.children as T3.Mesh[]) {
+        const mat = o.material as T3.Material;
+        Object.assign(mat, wallLook(this.walls));
+        this.wallMats.push(mat);
+        o.castShadow = this.walls >= 1;
+        o.receiveShadow = true;
+      }
       root.add(on);
     }
     // Its gland plates (v0.9 E259) the same way, outside its top or its bottom: what's cut through that goes through them.
