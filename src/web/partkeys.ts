@@ -105,12 +105,16 @@ export function keyFor(bench: KeyBench, key: string, set?: Partial<Record<KeyBen
   return i >= 0 ? i + 1 : null;
 }
 
+/** Is this part in hand to be placed, as this use of it. */
+export const isHeld = (editor: Pick<Editor, "tool" | "placeSymbol" | "placeParams">, it: PaletteItem, params?: Record<string, string>): boolean =>
+  editor.tool === "place" && editor.placeSymbol === it.symbol && JSON.stringify({ ...(it.params ?? {}), ...params }) === JSON.stringify(editor.placeParams);
+
 /**
  * Pick an item from a workbench's list, ready to place, as clicking it does.
  * Clicked when it's already picked, the list puts it down again; a key
  * always picks.
  */
-export function pickItem(editor: Editor, bench: KeyBench, key: string, opts: { toggle?: boolean } = {}): void {
+export function pickItem(editor: Editor, bench: KeyBench, key: string, opts: { toggle?: boolean; /** Placed as one use of it (v0.9 E229). */ params?: Record<string, string> } = {}): void {
   if (bench === "layout") {
     const t = GA_TOOLS.find((x) => x.tool === key);
     if (!t) return;
@@ -124,7 +128,7 @@ export function pickItem(editor: Editor, bench: KeyBench, key: string, opts: { t
   }
   const it = paletteItems(bench).find((x) => x.key === key);
   if (!it) return;
-  const active = it.tool ? editor.tool === it.tool : editor.tool === "place" && editor.placeSymbol === it.symbol;
+  const active = it.tool ? editor.tool === it.tool : isHeld(editor, it, opts.params);
   if (opts.toggle && active) {
     editor.tool = "select";
     editor.placeSymbol = null;
@@ -136,6 +140,6 @@ export function pickItem(editor: Editor, bench: KeyBench, key: string, opts: { t
     editor.tool = "place";
     editor.placeSymbol = it.symbol!;
     // Start clean: nothing carried over from the last thing placed (e.g. a plant view).
-    editor.placeParams = { ...(it.params ?? {}) };
+    editor.placeParams = { ...(it.params ?? {}), ...opts.params };
   }
 }

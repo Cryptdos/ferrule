@@ -121,8 +121,11 @@ export const FORMAT = "ferrule";
  * 115: v0.9.x6 PR 5, a plant or module view keeps the terminals it draws that are no longer on its plant or module,
  *     crossed out, under keys of their own (`!13` in `show`, `terms` and `ppins`), with their wires (v0.9 E232); a
  *     point keeps the channel its module lost (`channelWas`), and the module how that was set up (`lost`).
+ * 116: v0.9.x6 PR 6, a section template keeps its terminals' jumpers and its wires' sizes (v0.9 E230); which of its
+ *     sides a panel's gland plates are on, and whether it has a rain canopy (`panel.glandPlates` and
+ *     `canopy`, v0.9 E259, E263).
  */
-export const FORMAT_VERSION = 115;
+export const FORMAT_VERSION = 116;
 
 export type ParamValue = string | number | boolean;
 
@@ -365,8 +368,13 @@ export interface PanelBox {
   standoff?: number;
   /** It has a frame of posts and cross members inside it, and one inside each door (v0.9 E190). */
   frame?: true;
+  /** Which its gland plates are on (v0.9 E259), for show in 3D: unset, worked out (`glandSide` in `forshow.ts`). */
+  glandPlates?: GlandSide;
+  /** It has a rain canopy over its top (v0.9 E263), for show in 3D; its gland plates are then on the bottom, unless set. */
+  canopy?: true;
   walls?: PanelWall[];
 }
+export type GlandSide = "top" | "bottom";
 /**
  * An internal wall (v0.9 E150), between compartments: upright at `at` mm across from the panel's left, or level at `at`
  * mm down from its top, from `from` to `to` mm along it, the panel's full depth.
@@ -1325,6 +1333,9 @@ export interface Template {
   distributions?: Distribution[];
   /** The devices its parts and plant are (v0.5 A70), so it brings them with it. */
   devices?: ProjectDevice[];
+  /** Its wires' own sizes and cables, by a leg of each, and the jumpers across its terminals (v0.9 E230). */
+  sizes?: Record<string, { size?: string; cable?: string }>;
+  jumpers?: Omit<Jumper, "id">[];
 }
 
 /**
@@ -1364,6 +1375,8 @@ export const SUPPLY_SYSTEMS: { value: SupplySystem; label: string; roles: Conduc
 
 /** A role as shown, and a new conductor's name. */
 export const ROLE_NAMES: Record<ConductorRole, string> = { line: "Line", l1: "L1", l2: "L2", l3: "L3", neutral: "Neutral", "dc+": "+V", dc0: "0V", m: "M", "dc-": "-V", pe: "Earth" };
+/** A conductor by its letter: what a new supply's are named (v0.9 E248), and the Incoming supply's terminals. *Neutral* is said where there's a column to say it. */
+export const roleLetter = (role: ConductorRole): string => (role === "line" ? "L" : role === "neutral" ? "N" : ROLE_NAMES[role]);
 
 /**
  * The panel's one Earth (v0.8 E149), built in: every project has it, on no supply, with no voltage and no load. Every

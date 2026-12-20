@@ -136,9 +136,9 @@ describe("v0.7 step 7: E35, test sheets", () => {
       ["400 V AC", "L1 to L2"],
       ["400 V AC", "L2 to L3"],
       ["400 V AC", "L3 to L1"],
-      ["231 V AC", "L1 to Neutral"],
-      ["231 V AC", "L2 to Neutral"],
-      ["231 V AC", "L3 to Neutral"],
+      ["231 V AC", "L1 to N"],
+      ["231 V AC", "L2 to N"],
+      ["231 V AC", "L3 to N"],
     ]);
     // Insulation: each line to earth, and the earth continuity rows.
     expect(ins!.rows.map((r) => r[1])).toEqual(expect.arrayContaining(["Insulation resistance: Mains L1 to earth", "Protective conductor continuity: main earth to backplate"]));

@@ -244,13 +244,13 @@ describe("v0.6 step 4: E47, a core can have a stripe", () => {
 });
 
 describe("v0.6 step 4: E29, supplies", () => {
-  test("a new supply makes its conductors to suit, each named as its role, with the next tags", async () => {
+  test("a new supply makes its conductors to suit, each named by its letter (v0.9 E248), with the next tags", async () => {
     const { addSupply, conductorsOf } = await import("./ops");
     const { p } = sheet();
     const systems = [
-      ["1ph", ["Line", "Neutral"]],
+      ["1ph", ["L", "N"]],
       ["3ph", ["L1", "L2", "L3"]],
-      ["3ph-n", ["L1", "L2", "L3", "Neutral"]],
+      ["3ph-n", ["L1", "L2", "L3", "N"]],
       ["dc", ["+V", "0V"]],
       ["dc-split", ["+V", "M", "-V"]],
     ] as const;

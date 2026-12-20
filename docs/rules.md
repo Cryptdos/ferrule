@@ -22,7 +22,7 @@ What Ferrule is and does, and what it doesn't: the rules every build is made to.
 
 ## B. Where things live
 
-- **R6. One place for each thing.** A value set in two places, or a button doing what another does, is a fault in the step that made it.
+- **R6. One place for each thing.** A value set in two places, or a button doing what another does, is a fault in the step that made it. Except a part's device (v0.9 E225), picked in its Properties in Draft as well as in Design's *Parts*: it's one value, held once, and both offer the same.
 - **R7. A new thing is a setting on a part that exists,** wherever it can be, and plant wherever it's a device with terminals. A new part is the last resort.
 - **R51. Anything outside the panel that draws power or is used by it is plant** (v0.9 E216, ruled 19 Dec 2026). An air handling unit is plant though its feed is a power circuit: that's what lets it have its draw, its controls and its logic in one place, and a motor is the same. A socket outlet and a transformer stay parts, as they never have controls on them.
 - **R52. What's purely physical, such as a grommet, a tray or a bracket, is Panel's generic part,** with its size and its cut-out; it's never a part or a device of its own (v0.9 E226, ruled 19 Dec 2026).

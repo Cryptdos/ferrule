@@ -12,25 +12,28 @@ import type { Editor } from "./editor.svelte";
 
 const question = (n: number, colour: string) => `Change the ${n} connected wire${n === 1 ? " that is" : "s that are"} ${colour} as well?`;
 
-/** A wire's (leg's) colour given back to *Auto* (v0.8 E92). */
-export function wireColourToAuto(editor: Editor, pageId: string, id: string): void {
-  editor.apply((p) => setWireColour(p, pageId, [id], null));
+/** Wires' (legs') colour given back to *Auto* (v0.8 E92). */
+export function wireColourToAuto(editor: Editor, pageId: string, ids: string[]): void {
+  editor.apply((p) => setWireColour(p, pageId, ids, null));
 }
 
-/** A wire's (leg's) colour, set by hand. */
-export function changeWireColour(editor: Editor, pageId: string, id: string, colour: string): void {
-  const seg = editor.project.pages.find((p) => p.id === pageId)?.segments.find((s) => s.id === id);
+/** Wires' (legs') colour, set by hand: one's, or several together, asked once for them all (v0.9 E228). */
+export function changeWireColour(editor: Editor, pageId: string, ids: string[], colour: string): void {
+  const picked = new Set(ids);
+  const segs = editor.project.pages.find((p) => p.id === pageId)?.segments.filter((s) => picked.has(s.id)) ?? [];
   const to = colour.trim() ? colourCode(colour) : "";
-  const also = seg?.colour && to && seg.colour !== to ? wiresAlsoRecoloured(editor.project, pageId, id) : [];
-  if (!also.length) {
-    editor.apply((p) => setWireColour(p, pageId, [id], colour));
+  const changing = to ? segs.filter((s) => s.colour && s.colour !== to) : [];
+  const also = new Set(changing.flatMap((s) => wiresAlsoRecoloured(editor.project, pageId, s.id)).filter((id) => !picked.has(id)));
+  if (!also.size) {
+    editor.apply((p) => setWireColour(p, pageId, ids, colour));
     return;
   }
+  const were = [...new Set(changing.map((s) => s.colour!))];
   editor.ask = {
-    text: question(also.length, seg!.colour!),
+    text: question(also.size, were.length < 2 ? were[0]! : `${were.slice(0, -1).join(", ")} or ${were.at(-1)}`),
     answers: [
-      { label: "All of them", run: () => editor.apply((p) => setWireColour(p, pageId, [id], colour, { connected: true })) },
-      { label: "Just this one", run: () => editor.apply((p) => setWireColour(p, pageId, [id], colour)) },
+      { label: "All of them", run: () => editor.apply((p) => setWireColour(p, pageId, ids, colour, { connected: true })) },
+      { label: ids.length === 1 ? "Just this one" : "Just these", run: () => editor.apply((p) => setWireColour(p, pageId, ids, colour)) },
     ],
   };
 }

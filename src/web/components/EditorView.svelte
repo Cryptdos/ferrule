@@ -13,10 +13,11 @@
     deleteSegments,
     duplicateElements,
     moveElements,
-    plantDrawnOnce,
     rotateElements,
   } from "../../core/ops";
-  import { freeSections, moduleDrawn } from "../../core/modules";
+  import { leftOutText } from "../../core/copy";
+  import { copyPicked, hasParts, notCopied, pasteParts } from "../copying";
+  import type { PlantItem } from "../../core/model";
   import { benchOf, canRotate, nextRotation } from "../../core/symbols";
   import { api, ApiError } from "../api";
   import FileBrowser from "./FileBrowser.svelte";
@@ -44,9 +45,9 @@
   import CharsWindow from "./CharsWindow.svelte";
   import GaProps from "./GaProps.svelte";
   import PlacePartsDialog from "./PlacePartsDialog.svelte";
-  import { addLayoutSheet, addProjectDevice, closeUpGap, deleteGaItems, duplicateGaItems, nudgeGaItems, moveGaItems, rotateGaItems, setDevices } from "../../core/ops";
+  import { addLayoutSheet, closeUpGap, deleteGaItems, duplicateGaItems, nudgeGaItems, moveGaItems, rotateGaItems } from "../../core/ops";
   import { duplicable, rowGap } from "../../core/ga";
-  import { deviceRows, newDeviceFor } from "../../core/devicerows";
+  import { newDevice as newDeviceOf, plainDevice } from "../newdevice";
   import { alignElements, alignGaItems, distributeElements, distributeGaItems, type AlignHow, type DistributeHow } from "../../core/align";
   import { isTyping } from "../typing";
   import type { Editor } from "../editor.svelte";
@@ -359,24 +360,14 @@
 
   /** + System: a new system, picked so it can be named at once. */
   /**
-   * + Device (A70): a device made in this project, suiting the picked row and
-   * sized as it is now; a picked row with no device is given it.
+   * + Device (A70): a device made in this project, from the picked row as it's
+   * drawn, and given to it.
    */
   function newDevice() {
     const key = editor.designPick.row;
-    let id = "";
-    let given = false;
-    const ok = editor.apply((p) => {
-      const was = key ? deviceRows(p).find((r) => r.key === key) : undefined;
-      const d = addProjectDevice(p, { name: "New device", maker: "", part: "", d: 0, ...newDeviceFor(p, key) });
-      id = d.id;
-      if (key && was && !was.device) {
-        setDevices(p, [key], d.id);
-        given = true;
-      }
-    });
-    if (!ok) return;
-    editor.designPick = given && key ? { plant: [], row: key } : { plant: [], device: id };
+    // From the picked part as it's drawn, and given to it (v0.9 E225); with none picked, a plain one.
+    if (key) newDeviceOf(editor, [key]);
+    else plainDevice(editor);
   }
   /** The point picked in Design, when it's on a channel. */
   const pickedAllocated = $derived.by(() => {
@@ -596,12 +587,7 @@
         let copies: string[] = [];
         editor.apply((p) => (copies = duplicateGaItems(p, gaPage.id, gaIds, [5, 5])));
         const left = (gaPage.gaItems ?? []).filter((i) => gaIds.includes(i.id) && !duplicable(i));
-        if (left.length)
-          editor.flash(
-            left.some((i) => i.kind === "device")
-              ? `${left.length === 1 ? "A device is" : "Devices are"} placed once: Ctrl+D copies rails, trunking, label plates, dimensions and earth bars`
-              : "A detail and its frame aren't copied: draw another with the Detail tool",
-          );
+        if (left.length) editor.flash(notCopied(left));
         if (copies.length) editor.selection = copies;
       } else if ((e.key === "Delete" || e.key === "Backspace") && gaIds.length) {
         e.preventDefault();
@@ -672,14 +658,13 @@
       e.preventDefault();
       if (!ids.length) return;
       let copies: string[] = [];
-      // Plant is drawn once (v0.8 E88), a section at a time (E112): a plant view is copied only for a section not yet
-      // drawn, and the copy shows it; a module's, for the channels not drawn yet (v0.9 E227).
-      const plantViews = editor.page.elements.filter((el) => ids.includes(el.id) && el.symbol === "plant-view");
-      const refused = plantViews.map((el) => editor.project.plant.find((x) => x.id === el.params.plant)!).find((it) => it && (it.module ? moduleDrawn(editor.project, it) : freeSections(editor.project, it).length !== 1));
+      // With the wires between them (v0.9 E230). Plant is drawn once (v0.8 E88), a section at a time (E112): a plant view
+      // is copied only for a section not yet drawn, and the copy shows it; a module's, for the channels not drawn yet (v0.9 E227).
+      const left: PlantItem[] = [];
       editor.apply((p) => {
-        copies = duplicateElements(p, pageId, ids, [4, 0]);
+        copies = duplicateElements(p, pageId, ids, [4, 0], left);
       });
-      if (refused) editor.flash(plantDrawnOnce(editor.project, refused));
+      if (left.length) editor.flash(leftOutText(editor.project, left, copies.length > 0));
       if (copies.length) editor.selection = copies;
     } else if (e.key === "Delete" || e.key === "Backspace") {
       const cloudIds = editor.selectedClouds.map((c) => c.id);
@@ -747,7 +732,18 @@
     // to its menu.
     if (e.key === "Alt" && !isTyping(e.target)) e.preventDefault();
   }}
+  oncopy={(e) => {
+    // Ctrl+C (v0.9 E230): what's picked on the sheet. Text being typed or read is the browser's.
+    if (!e.clipboardData || isTyping(e.target) || inWindow(e.target) || open.project || String(window.getSelection() ?? "")) return;
+    if (copyPicked(editor, e.clipboardData)) e.preventDefault();
+  }}
   onpaste={(e) => {
+    // What was copied on a drawing here last (v0.9 E230), else a picture.
+    if (e.clipboardData && hasParts(e.clipboardData) && !isTyping(e.target) && !inWindow(e.target) && !open.project) {
+      e.preventDefault();
+      pasteParts(editor, e.clipboardData);
+      return;
+    }
     // Ctrl+V with a picture on the clipboard puts it on the sheet (Annotate).
     if (bench !== "annotate" && bench !== "draft") return;
     if (isTyping(e.target) || inWindow(e.target) || open.project) return;
@@ -894,6 +890,8 @@
         <LabelButton icon="schedules" label="Schedules" active={!!open.schedules} onclick={toggleSchedules} title="Terminal, cable and IO schedules" />
         <LabelButton icon="templates" label="Templates" active={!!open.templates} onclick={() => toggle("templates")} title="Save and stamp sheet and section templates" />
         <LabelButton icon="table" label="Table" active={!!open.table} onclick={() => toggle("table")} title="Table: every element in the project, to filter, edit and find-and-replace" />
+        <!-- The Devices window (v0.9 E225), as on Design's bar and in Simulate: beside the sheet, it follows the part picked. -->
+        <LabelButton icon="devices" label="Devices" active={!!open.devices} onclick={() => toggle("devices")} title="Every device, the project's and the shared library's, in its window: tiled beside the sheet, it shows the device of the part picked" />
       {:else if bench === "ga"}
         <span class="sep"></span>
         <LabelButton icon="check" label="Check" active={!!open.checks} badge={checkCount} onclick={() => toggle("checks")} title={checkHover} />
@@ -928,7 +926,7 @@
       <div class="pane"><DesignView {editor} {partsActions} {controllerActions} {networkActions} /></div>
     {:else}
       <div class="pane"><Tiles {editor} node={editor.tiles} {sim} insetLeft={browserWidth} window={tileWindow} /></div>
-      <Browser {editor} bind:width={browserWidth} onplace={() => (open.place = true)} />
+      <Browser {editor} onbench={pickBench} bind:width={browserWidth} onplace={() => (open.place = true)} />
     {/if}
     {#if sim}
       <!-- Over Design too (v0.9 E204): a warning is seen to go as what caused it is put right. -->

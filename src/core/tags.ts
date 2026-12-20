@@ -10,6 +10,7 @@ import { coilType, contactPole, isBar, madeCode, selectorPositions, ratedByDevic
 import { deviceRatingText, transformerRatingText } from "./devices";
 import { colourText } from "./wirecolours";
 import { panWays } from "./pan";
+import { numberUp, ratingAside } from "./crowding";
 import { contactMade, isSwitch, isTimed, linkPlace, locate, masterOf, xrefText } from "./xref";
 import { resolveFields } from "./fields";
 import { billOfMaterials, cutList, pieceNumbers } from "./schedules";
@@ -70,8 +71,18 @@ export function mainContactsCoilLabel(project: Project, el: Element): string {
 
 export function elementTexts(el: Element, project: Project): GeometryText {
   // Once a redraw for each part of a settled project (v0.8 E234): the canvas, the sheet and the text room all ask.
-  return projectMemo(project, el, "texts", () => elementTextsOf(el, project));
+  return projectMemo(project, el, "texts", () => {
+    // Its words, then where they've room (v0.9 E244): a loose terminal's number, a rating with something in its way.
+    const t = textsMade(el, project);
+    const page = el.symbol === "terminal" || t.rating || el.params.rating ? locate(project, el.id)?.page : undefined;
+    if (!page) return t;
+    const texts = (e: Element) => textsMade(e, project);
+    const up = numberUp(page, el, texts);
+    const aside = !up && ratingAside(page, el, texts);
+    return up || aside ? { ...t, ...(up ? { up } : { aside }) } : t;
+  });
 }
+const textsMade = (el: Element, project: Project): GeometryText => projectMemo(project, el, "words", () => elementTextsOf(el, project));
 function elementTextsOf(el: Element, project: Project): GeometryText {
   const m = masterOf(project, el);
   const masterTag = m ? displayTag(m.el, project) : "";

@@ -264,7 +264,7 @@ export function parseProject(input: unknown): Project {
       .filter(isObj)
       .filter((w) => typeof w.id === "string" && [w.at, w.from, w.to].every((n) => typeof n === "number" && n >= 0))
       .map((w) => ({ id: w.id as string, upright: w.upright === true, at: w.at as number, from: w.from as number, to: w.to as number }));
-    project.panel = { w: size(o.w, NEW_PANEL.w), h: size(o.h, NEW_PANEL.h), d: size(o.d, NEW_PANEL.d), ...(typeof o.standoff === "number" && Number.isFinite(o.standoff) && o.standoff >= 0 ? { standoff: o.standoff } : {}), ...(o.frame === true ? { frame: true as const } : {}), ...(walls.length ? { walls } : {}) };
+    project.panel = { w: size(o.w, NEW_PANEL.w), h: size(o.h, NEW_PANEL.h), d: size(o.d, NEW_PANEL.d), ...(typeof o.standoff === "number" && Number.isFinite(o.standoff) && o.standoff >= 0 ? { standoff: o.standoff } : {}), ...(o.frame === true ? { frame: true as const } : {}), ...(o.glandPlates === "top" || o.glandPlates === "bottom" ? { glandPlates: o.glandPlates } : {}), ...(o.canopy === true ? { canopy: true as const } : {}), ...(walls.length ? { walls } : {}) };
   }
   // A door handle placed out of line with its body reads as freed (v0.8 E115): nothing moves by itself.
   freeHandlesOutOfLine(project);
@@ -313,6 +313,22 @@ export function parseDesignTemplate(v: unknown): DesignTemplate {
 }
 
 /** A template, from a project file or a library file. */
+/** A template's wires' own sizes and cables, and its jumpers (v0.9 E230). */
+function templateWiring(t: Record<string, unknown>): Pick<Project["templates"][number], "sizes" | "jumpers"> {
+  const sizes: NonNullable<Project["templates"][number]["sizes"]> = {};
+  if (isObj(t.sizes))
+    for (const [id, v] of Object.entries(t.sizes)) {
+      if (!isObj(v)) continue;
+      const own = { ...(typeof v.size === "string" && v.size ? { size: v.size } : {}), ...(typeof v.cable === "string" && v.cable ? { cable: v.cable } : {}) };
+      if (Object.keys(own).length) sizes[id] = own;
+    }
+  const jumpers = arr(t.jumpers).filter(isObj).flatMap((j) => {
+    const terminals = [...new Set(arr(j.terminals).filter((x): x is string => typeof x === "string" && !!x))];
+    return terminals.length > 1 ? [{ terminals, ...(typeof j.device === "string" && j.device ? { device: j.device } : {}) }] : [];
+  });
+  return { ...(Object.keys(sizes).length ? { sizes } : {}), ...(jumpers.length ? { jumpers } : {}) };
+}
+
 export function parseTemplate(t: Record<string, unknown>, i = 0): Project["templates"][number] {
   if (typeof t.id !== "string") throw new ProjectFormatError("Template has no id");
   const body = parsePage(t, i);
@@ -328,6 +344,7 @@ export function parseTemplate(t: Record<string, unknown>, i = 0): Project["templ
     sections: body.sections,
     elements: body.elements,
     segments: body.segments,
+    ...templateWiring(t),
     size:
       Array.isArray(t.size) && t.size.length === 2 && t.size.every((n) => typeof n === "number")
         ? (t.size as [number, number])

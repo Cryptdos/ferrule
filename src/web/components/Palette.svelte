@@ -2,36 +2,36 @@
   import type { Editor } from "../editor.svelte";
   import Icon from "./Icon.svelte";
   import SymbolIcon from "./SymbolIcon.svelte";
-  import { paletteItems, partKeys, pickItem, type PaletteItem } from "../partkeys";
+  import { isHeld, partKeys, pickItem } from "../partkeys";
+  import { findParts, type Found } from "../partfind";
   import { settings } from "../settings.svelte";
   import { hot, startDrag } from "../hotbar.svelte";
 
-  let { editor }: { editor: Editor } = $props();
+  let { editor, onbench }: { editor: Editor; /** To another workbench, as its button goes there. */ onbench: (bench: "draft" | "annotate" | "ga") => void } = $props();
 
   let filter = $state("");
 
   const bench = $derived(editor.mode === "annotate" ? "annotate" : "draft");
-  const all = $derived(paletteItems(bench));
-  /** Shown by name first: the name says what a part is; the small picture is a reminder. */
-  const groups = $derived.by(() => {
-    const q = filter.trim().toLowerCase();
-    const out = new Map<string, PaletteItem[]>();
-    for (const s of all) {
-      if (q && !`${s.name} ${s.group} ${s.key}`.toLowerCase().includes(q)) continue;
-      out.set(s.group, [...(out.get(s.group) ?? []), s]);
-    }
-    return [...out];
-  });
+  /** Shown by name first: the name says what a part is; the small picture is a reminder. Found by its name or a use (v0.9 E229). */
+  const found = $derived(findParts(bench, filter));
+  const groups = $derived(found.groups);
   /** The number key that picks each part (v0.6 E20), shown beside it. */
   const keys = $derived(partKeys(bench, settings.bar));
 
-  function isActive(it: PaletteItem): boolean {
-    if (it.tool) return editor.tool === it.tool;
-    return editor.tool === "place" && editor.placeSymbol === it.symbol;
+  function isActive({ item, params, use }: Found): boolean {
+    if (item.tool) return editor.tool === item.tool;
+    return use || filter.trim() ? isHeld(editor, item, params) : editor.tool === "place" && editor.placeSymbol === item.symbol;
   }
 
-  function pick(it: PaletteItem) {
-    pickItem(editor, bench, it.key, { toggle: true });
+  function pick({ item, params }: Found) {
+    pickItem(editor, bench, item.key, { toggle: true, params });
+  }
+  /** *New plant…* from here (v0.9 E229): Design's Equipment, its set-up open. */
+  function newPlant() {
+    editor.mode = "design";
+    editor.designView = "equipment";
+    editor.equipList = "plant";
+    editor.newPlant = { system: "" };
   }
 </script>
 
@@ -43,8 +43,7 @@
     bind:value={filter}
     onkeydown={(e) => {
       if (e.key === "Enter") {
-        const first = groups[0]?.[1][0];
-        if (first) pick(first);
+        if (found.first) pick(found.first);
       } else if (e.key === "Escape") {
         filter = "";
         e.currentTarget.blur();
@@ -53,22 +52,31 @@
   />
   {#each groups as [group, symbols] (group)}
     <div class="title">{group}</div>
-    {#each symbols as s (s.key)}
+    {#each symbols as f (`${f.item.key} ${f.use ?? ""}`)}
+      {@const s = f.item}
       <button
         class="sym"
-        class:active={isActive(s)}
-        title={s.tool ? `Draw: ${s.name}. Drag it onto the hotbar to give it a key` : `Place: ${s.name}. Or drag it onto the sheet, or onto the hotbar to give it a key`}
+        class:active={isActive(f)}
+        title={s.tool ? `Draw: ${s.name}. Drag it onto the hotbar to give it a key` : f.use ? `Place: ${s.name}, as ${f.use}. Or drag it onto the sheet` : `Place: ${s.name}. Or drag it onto the sheet, or onto the hotbar to give it a key`}
         draggable="true"
-        ondragstart={(e) => startDrag(e, { bench, key: s.key, from: "list" })}
+        ondragstart={(e) => startDrag(e, { bench, key: s.key, from: "list", ...(f.params ? { params: f.params } : {}) })}
         ondragend={() => (hot.drag = null)}
-        onclick={() => pick(s)}>
+        onclick={() => pick(f)}>
         <span class="icon">{#if s.icon}<Icon name={s.icon} size={16} />{:else}<SymbolIcon symbol={s.symbol!} size={18} />{/if}</span>
-        <span class="name">{s.name}</span>
-        {#if keys.includes(s.key)}<span class="key" title="Press {keys.indexOf(s.key) + 1} to pick it">{keys.indexOf(s.key) + 1}</span>{/if}
+        <span class="name" class:used={!!f.use} title={f.use ? `${s.name}: ${f.use}` : undefined}>{s.name}{#if f.use}: <b>{f.use}</b>{/if}</span>
+        {#if !f.use && keys.includes(s.key)}<span class="key" title="Press {keys.indexOf(s.key) + 1} to pick it">{keys.indexOf(s.key) + 1}</span>{/if}
       </button>
     {/each}
   {/each}
-  {#if !groups.length}<p class="none">No part matches “{filter}”.</p>{/if}
+  {#if found.where}
+    <!-- What isn't a part says where it is (v0.9 E229). -->
+    <p class="none">
+      {found.where.text}
+      {#if found.where.go === "plant"}<button class="link-btn" onclick={newPlant}>New plant…</button>
+      {:else if found.where.go === "panel"}<button class="link-btn" onclick={() => onbench("ga")}>Panel</button>
+      {:else if found.where.go}<button class="link-btn" onclick={() => onbench(found.where!.go as "draft" | "annotate")}>{found.where.go === "draft" ? "Draft" : "Annotate"}</button>{/if}
+    </p>
+  {:else if !groups.length}<p class="none">No part matches “{filter}”.</p>{/if}
 </div>
 
 <style>
@@ -124,6 +132,13 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  /* Found by a use (v0.9 E229): all of it's read, on a second line where the list is narrow. */
+  .name.used {
+    white-space: normal;
+  }
+  .name b {
+    font-weight: 600;
   }
   .none {
     font-size: 12px;

@@ -62,7 +62,10 @@ function obstacles(project: Project, page: Page, route?: (s: Segment) => Vec[]):
         }
       }
     }
-    for (const r of [labelBlockRect(el, g), ratingBlockRect(el, g)]) if (r) out.push({ r, hit: { id: el.id, kind: "part" } });
+    // A rating put under its label (v0.9 E244) keeps the white under it that a line of its block has.
+    const rated = ratingBlockRect(el, g);
+    if (rated && g.rateShift) rated.h += 0.4;
+    for (const r of [labelBlockRect(el, g), rated]) if (r) out.push({ r, hit: { id: el.id, kind: "part" } });
     // Every other text of it too: a module's channel names under its terminals, a contact table, a rail's name.
     for (const p of g.prims) {
       if (p.t !== "text" || !p.text) continue;

@@ -1,7 +1,8 @@
 <script lang="ts">
   import { saveSectionTemplate, saveSheetTemplate, stampTemplate, deleteTemplate, renameTemplate, importTemplate, type PlantMapping } from "../../core/templates";
   import { resolveFields } from "../../core/fields";
-  import type { Template } from "../../core/model";
+  import type { PlantItem, Template } from "../../core/model";
+  import { leftOutText } from "../../core/copy";
   import { api, type LibraryEntry } from "../api";
   import type { Editor } from "../editor.svelte";
   import Modal from "./Modal.svelte";
@@ -82,16 +83,18 @@
       let pageId = "";
       let links: typeof editor.stampLinks = null;
       const title = sheetTitle;
+      let left: PlantItem[] = [];
       if (
         editor.apply((p) => {
           const r = stampTemplate(p, t.id, { afterPageId: editor.pageId, plant, title });
           pageId = r.page.id;
           links = r.kept.length || r.relink.length ? { kept: r.kept, relink: r.relink } : null;
+          left = r.left;
         })
       ) {
         editor.stampLinks = links;
         editor.setPage(pageId);
-        editor.flash(`Stamped ${t.name} as a new sheet. Press Renumber to give it tags.`);
+        editor.flash(`Stamped ${t.name} as a new sheet. Press Renumber to give it tags.${left.length ? ` ${leftOutText(editor.project, left, true)}` : ""}`);
         stamping = null;
         onclose();
       }

@@ -10,11 +10,12 @@
    * The library is read when this window opens, never before: a project opens with its own devices.
    */
   import { SUITS, deviceCategory, suitsGrouped } from "../../core/ga";
-  import { deviceRows, newDeviceFor, rowDevices, rowsUsing } from "../../core/devicerows";
+  import { deviceRows, rowDevices, rowsUsing } from "../../core/devicerows";
+  import { deviceKeyOf, newDevice as newDeviceOf, plainDevice } from "../newdevice";
   import { viewsOf } from "../../core/modules";
   import { DEVICE_COL_LABELS, KIND_COL_MAX, deviceCell, deviceDiff, deviceFields, kindColumns, nextName, sizeText, type DeviceCol, type DeviceEntry, type ProjectDevice } from "../../core/devices";
   import { deviceChips } from "../../core/drives";
-  import { addProjectDevice, duplicateProjectDevice, removeProjectDevice, useLibraryDevice } from "../../core/ops";
+  import { duplicateProjectDevice, removeProjectDevice, useLibraryDevice } from "../../core/ops";
   import { api } from "../api";
   import { deviceLibrary } from "../devices.svelte";
   import type { Editor } from "../editor.svelte";
@@ -225,10 +226,27 @@
   const libDevice = (id: string) => deviceLibrary.get(id);
   const projDevice = (id: string) => projectDevices.find((d) => d.id === id);
 
+  function partPicked(): string | null {
+    const el = editor.mode === "draft" && editor.selectedElements.length === 1 ? editor.selectedElements[0] : undefined;
+    const key = editor.mode === "design" ? (editor.designPick.row ?? null) : el ? deviceKeyOf(editor.project, el) : null;
+    return key && !deviceRows(editor.project).find((r) => r.key === key)?.device ? key : null;
+  }
+  // A part picked on the sheet shows its device here (v0.9 E225), so the two work side by side.
+  const partDevice = $derived.by(() => {
+    const el = editor.mode === "draft" && editor.selectedElements.length === 1 ? editor.selectedElements[0] : undefined;
+    return el ? (el.device ?? (el.symbol === "plant-view" ? editor.project.plant.find((x) => x.id === el.params.plant)?.device : undefined)) : undefined;
+  });
+  $effect(() => {
+    const id = partDevice;
+    if (id && untrack(() => editor.devicePick.device) !== id) editor.devicePick = { device: id };
+  });
+
   function addDevice() {
     if (tab === "project") {
-      let id = "";
-      if (editor.apply((p) => void (id = addProjectDevice(p, { name: newName("New device", (p.devices ?? []).map((d) => d.name)), maker: "", part: "", d: 0, ...newDeviceFor(p, undefined) }).id))) pick(id);
+      // From the part picked on the sheet, or in Design's Parts, where it has none yet (v0.9 E225), and given to it.
+      const key = partPicked();
+      if (key) newDeviceOf(editor, [key]);
+      else plainDevice(editor);
       return;
     }
     void run(async () => {
@@ -440,6 +458,7 @@
 
 <style>
   .inline {
+    container-type: inline-size;
     display: flex;
     flex-direction: column;
     height: 100%;
@@ -557,6 +576,25 @@
     flex-wrap: wrap;
     gap: 4px 10px;
     align-items: baseline;
+  }
+  /* Tiled beside a sheet (v0.9 E225) there's no room for both across: the list over the page, the window scrolling. */
+  @container (max-width: 820px) {
+    .split {
+      grid-template-columns: minmax(0, 1fr);
+      min-height: 0;
+    }
+    .list {
+      border-right: none;
+      border-bottom: 1px solid var(--line);
+      padding: 0 0 12px;
+    }
+    .body {
+      max-height: 34vh;
+    }
+    .page {
+      max-height: none;
+      overflow: visible;
+    }
   }
   /* *Used by* as the page's other blocks are headed (v0.8 E290). */
   .uhead {

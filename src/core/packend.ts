@@ -3,8 +3,9 @@
  * where each line goes down its pages; the print only draws it. It says what's bonded to what and never how: no size, crimp
  * or stud, which are the builder's, and nothing here is on the schematic.
  */
+import { glandSide } from "./forshow";
 import { doorPanes, gaSize, panelFront, plateCell } from "./ga";
-import { FINISHING_PARTS, type Project } from "./model";
+import { FINISHING_PARTS, type GlandSide, type Project } from "./model";
 import { PACK_ROW } from "./buildpack";
 import { PACK_LINE, wrapWords } from "./packpages";
 import { PLATES_BOTTOM, PLATES_TOP } from "./platesheet";
@@ -75,6 +76,8 @@ export interface BondPicture {
   plates: { x: number; y: number; w: number; h: number; name: string }[];
   /** Which sides a door's hinged at. */
   hinges: ("left" | "right")[];
+  /** Which its gland plates are on, as the 3D view has them (v0.9 E259). */
+  glands: GlandSide;
 }
 export function bondPicture(project: Project): BondPicture {
   const front = panelFront(project);
@@ -85,6 +88,7 @@ export function bondPicture(project: Project): BondPicture {
     h: size.h,
     plates: plates.map((p) => ({ ...plateCell(p), name: (p.title || "Backplate").toUpperCase() })),
     hinges: front ? [...new Set(doorPanes(front).map((d) => d.hinge))].sort() : [],
+    glands: glandSide(project),
   };
 }
 

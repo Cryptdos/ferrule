@@ -401,30 +401,35 @@ export function doorFrameModel(w: number, h: number, t: number, inner: { side: n
   return out;
 }
 
-/** The least height of a door with a centre latch, mm (v0.9 E191). */
-export const LATCH_FROM = 600;
+/** A door's locks by its height, mm (v0.9 E262): one, two of them from `two`, `in` from its top and its foot, and one working rods from `rods`. */
+export const LOCKS = { two: 600, rods: 1000, in: 150 } as const;
+/** Where a door's locks are, down it from its top. */
+export const locksAt = (h: number): number[] => (h >= LOCKS.two && h < LOCKS.rods ? [LOCKS.in, h - LOCKS.in] : [h / 2]);
 /**
- * What's behind a door's lock (v0.9 E191), in the door's mm from its face: its case, a rod up and a rod down the door's
- * edge, each in its guides, so it's held at its top and its bottom; and from 600 mm high a latch by the lock too, which
- * turns behind the enclosure's rim.
+ * What's behind a door's lock (v0.9 E191, E262), in the door's mm from its face: its case and the tongue it turns behind
+ * the enclosure's rim; on a tall door, a rod up and a rod down the door's edge too, each in its guides, so it's held at
+ * its top and its foot.
  */
-function rodLock(x: number, leaf: { w: number; h: number; t: number }, left: boolean): Solid[] {
-  const [cy, z] = [leaf.h / 2, -leaf.t];
+function behindLock(x: number, cy: number, leaf: { h: number; t: number }, left: boolean): Solid[] {
+  const z = -leaf.t;
   const metal = { m: "metal" as const };
-  const out: Solid[] = [box(x - 11, cy - 24, z - 17, x + 11, cy + 24, z, TONE.zinc, metal)];
+  const out: Solid[] = [
+    box(x - 11, cy - 24, z - 17, x + 11, cy + 24, z, TONE.zinc, metal),
+    box(x + (left ? -6 : 6), cy - 7, z - 21, x + (left ? 24 : -24), cy + 7, z - 17, TONE.zinc, metal),
+    round(x, cy, 7, z - 21, z - 26, TONE.steel, { m: "steel", sides: 6 }),
+  ];
+  if (leaf.h < LOCKS.rods) return out;
   for (const up of [true, false]) {
     const [from, to] = up ? [8, cy - 24] : [cy + 24, leaf.h - 8];
-    if (to - from < 20) continue;
     out.push(round(x, z - 10, 4.5, from, to, TONE.steel, { m: "steel", axis: "y" }));
     // One guide near its end, and one half way where it's long.
     const end = up ? from + 26 : to - 26;
     for (const y of to - from > 260 ? [end, (from + to) / 2] : [end]) out.push(box(x - 9, y - 7, z - 17, x + 9, y + 7, z, TONE.grey, metal));
   }
-  if (leaf.h >= LATCH_FROM) out.push(box(x + (left ? -6 : 6), cy - 7, z - 21, x + (left ? 24 : -24), cy + 7, z - 17, TONE.zinc, metal));
   return out;
 }
 
-/** A door's hinges outside its hinged edge, and its lock by the other, mm on the door from its top left, its face at 0 and its sheet `t` behind that. */
+/** A door's hinges outside its hinged edge, and its lock or its two by the other (v0.9 E262), mm on the door from its top left, its face at 0 and its sheet `t` behind that. */
 export function doorFurniture(leaf: { w: number; h: number; t: number; hinge: "left" | "right" }, outside: boolean, lockOn: (x: number, y: number) => Solid[] = () => []): Solid[] {
   const left = leaf.hinge === "left";
   const at = leaf.h > 1400 ? [0.1, 0.5, 0.9] : [0.14, 0.86];
@@ -440,7 +445,6 @@ export function doorFurniture(leaf: { w: number; h: number; t: number; hinge: "l
         ? [box(x, y, -leaf.t - 16, x + s * 11, y + H, 0.5, TONE.zinc, { m: "metal" }), round(x + s * 11, -4, 4.5, y, y + H, TONE.steel, { m: "steel", axis: "y" })]
         : [box(x - s * 1, y, 0, x - s * 9, y + H, 2.5, TONE.zinc, { m: "metal" })];
     }),
-    ...lockOn(lock, leaf.h / 2),
-    ...rodLock(lock, leaf, left),
+    ...locksAt(leaf.h).flatMap((y) => [...lockOn(lock, y), ...behindLock(lock, y, leaf, left)]),
   ];
 }

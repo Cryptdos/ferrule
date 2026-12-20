@@ -12,17 +12,20 @@ export function dismiss(node: HTMLElement, opts: { isOpen: () => boolean; close:
     if (o.isOpen() && !node.contains(t) && !(o.also?.() ?? []).some((x) => x?.contains(t))) o.close();
   };
   const key = (e: KeyboardEvent) => {
-    if (o.isOpen() && e.key === "Escape") o.close();
+    if (!o.isOpen() || e.key !== "Escape") return;
+    // Taken by the menu alone (v0.9 E225): what's picked on the sheet, or the window it's in, stays as it was.
+    e.stopPropagation();
+    o.close();
   };
   window.addEventListener("pointerdown", down, true);
-  window.addEventListener("keydown", key);
+  window.addEventListener("keydown", key, true);
   return {
     update(next: typeof opts) {
       o = next;
     },
     destroy() {
       window.removeEventListener("pointerdown", down, true);
-      window.removeEventListener("keydown", key);
+      window.removeEventListener("keydown", key, true);
     },
   };
 }

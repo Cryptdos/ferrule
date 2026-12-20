@@ -54,9 +54,11 @@
     removeJumper,
     splitProblem,
     takeGoneOff,
+    deviceKeySuits,
   } from "../../core/ops";
   import { channelItems, channelRuns, channelShown, channelsFree, controllerName, elsewhereByView, goneOn, moduleTitle, otherSection, powerTerminals, SECTION_NAMES, sectionsDrawn, wiresOnGone } from "../../core/modules";
   import { startPlacing } from "../placing";
+  import { asLeft, asTyped } from "../numberbox";
   import { readImage } from "../images";
   import { parseShot, retakeShot, shotName } from "../../core/shots";
   import { retaken } from "../scene3d";
@@ -64,6 +66,9 @@
   import PositionsGrid from "./PositionsGrid.svelte";
   import { canFlip, canRotate, contactPole, isBar, positionCode, selectorNames, selectorPoles, selectorPositions, localGeometry, paramApplies, partName, parsePlantPins, requireSymbol, textDown, viewLayout, viewLeastWidth, viewSides, viewWidth, type ViewSide } from "../../core/symbols";
   import ColourSelect from "./ColourSelect.svelte";
+  import WiresProps from "./WiresProps.svelte";
+  import DeviceBox from "./DeviceBox.svelte";
+  import { deviceKeyOf } from "../newdevice";
   import ConductorSelect from "./ConductorSelect.svelte";
   import { changeBar, changeWireColour, wireColourToAuto } from "../colourask";
   import { displayTag, mainContactsCoilLabel, tagPrefix } from "../../core/tags";
@@ -164,8 +169,14 @@
       <!-- Not drawn on the part (v0.8 E151): what the wire list calls them. -->
       <div class="devline" title="Its terminals, as the wire list names them: they aren't drawn on the sheet">Terminals: {terms.join(" · ")}</div>
     {/if}
-    {#if dev}
-      <div class="devline">Device: {dev.name} <button class="link" onclick={() => editor.goToDevice(dev.id)} title="Devices… on the Project tab with this device picked, to edit it">Go to device</button>{#if notLit(one)}<span class="quiet" title="Its device isn't ticked Illuminated, so it takes no lamp: tick it in Devices where it has one"> Not illuminated</span>{/if}</div>
+    {@const devKey = deviceKeyOf(editor.project, one)}
+    {#if devKey}
+      <!-- Picked, or made, as it's drawn (v0.9 E225), on what takes a device of its own. -->
+      <DeviceBox {editor} keys={[devKey]} devices={[devId]} kind={deviceKeySuits(editor.project, devKey)?.[0] ?? ""}>
+        {#snippet after()}{#if notLit(one)}<span class="quiet" title="Its device isn't ticked Illuminated, so it takes no lamp: tick it in Devices where it has one"> Not illuminated</span>{/if}{/snippet}
+      </DeviceBox>
+    {:else if dev}
+      <div class="devline">Device: {dev.name} <button class="link" onclick={() => editor.goToDevice(dev.id)} title="Devices… on the Project tab with this device picked, to edit it">Go to device</button></div>
     {/if}
     {@const master = masterOf(editor.project, one)}
     {#if isSlave(one)}
@@ -614,15 +625,18 @@
               step={p.step?.(one) ?? 1}
               value={Number(v)}
               oninput={(e) => {
-                // Live while scrolling or typing; one undo step for the lot.
-                const raw = e.currentTarget.value;
-                const n = Number(raw);
-                if (raw !== "" && Number.isFinite(n)) setParam(p.key, Math.min(p.max ?? n, Math.max(p.min ?? n, Math.round(n))), `${one.id}:${p.key}`);
+                // Live while scrolling or typing, where the setting can hold it (v0.9 E223); one undo step for the lot.
+                const n = asTyped(e.currentTarget.value, p);
+                if (n !== null) setParam(p.key, n, `${one.id}:${p.key}`);
               }}
               onchange={(e) => {
-                // Once the edit's done, the field shows what's stored (v0.8 E56: 9 on a double strip is kept as 10).
+                // Left, or on Enter: put to its least or its most (v0.9 E223), and the field shows what's stored
+                // (v0.8 E56: 9 on a double strip is kept as 10).
                 const field = e.currentTarget;
-                const el = one;
+                const n = asLeft(field.value, p);
+                if (n !== null && n !== Number(one.params[p.key] ?? p.default)) setParam(p.key, n, `${one.id}:${p.key}`);
+                const id = one.id;
+                const el = editor.page.elements.find((x) => x.id === id) ?? one;
                 setTimeout(() => (field.value = String(el.params[p.key] ?? p.default)));
               }}
             />
@@ -1047,8 +1061,8 @@
           value={isField && !seg.colourSet ? undefined : seg.colour}
           auto={autoColourOf(editor.project, editor.pageId, seg.id)}
           isAuto={!seg.colourSet}
-          onauto={() => wireColourToAuto(editor, editor.pageId, seg.id)}
-          onchange={(v) => changeWireColour(editor, editor.pageId, seg.id, v)}
+          onauto={() => wireColourToAuto(editor, editor.pageId, [seg.id])}
+          onchange={(v) => changeWireColour(editor, editor.pageId, [seg.id], v)}
         />
       </label>
       {#if isField}<p class="hint">A field wire takes no colour by itself; one set here by hand prints on its label. The panel's colour is carried through it.</p>{/if}
@@ -1186,7 +1200,13 @@
       >
     </div>
   {:else if sel.length + segs.length > 1}
-    <h3>{sel.length} elements, {segs.length} wires selected</h3>
+    <h3>{[sel.length ? `${sel.length} part${sel.length === 1 ? "" : "s"}` : "", segs.length ? `${segs.length} wire${segs.length === 1 ? "" : "s"}` : ""].filter(Boolean).join(", ")} selected</h3>
+    <!-- Several alike given one device (v0.9 E225). -->
+    {@const devKeys = sel.map((e) => deviceKeyOf(editor.project, e))}
+    {@const devKinds = new Set(devKeys.map((k) => (k ? deviceKeySuits(editor.project, k)?.[0] : "")))}
+    {#if sel.length > 1 && devKinds.size === 1 && !devKinds.has("")}
+      <DeviceBox {editor} keys={devKeys.filter((k): k is string => !!k)} devices={sel.map((e) => (e.symbol === "plant-view" ? editor.project.plant.find((x) => x.id === e.params.plant)?.device : e.device))} kind={[...devKinds][0] ?? ""} />
+    {/if}
     {@const terms = sel.filter((e) => e.symbol === "terminal")}
     {#if terms.length}
       <div class="sub">{terms.length} terminal{terms.length === 1 ? "" : "s"}</div>
@@ -1242,6 +1262,7 @@
         >
       </div>
     {/if}
+    {#if !sel.length}<WiresProps {editor} {segs} />{/if}
   {:else}
     <SheetProps {editor} />
   {/if}
@@ -1280,6 +1301,8 @@
         </label>
       {/if}
     </div>
+    <!-- The wires picked with them (v0.9 E228), under the parts' own boxes. -->
+    {#if segs.length > 1}<WiresProps {editor} {segs} heading />{/if}
     <!-- Delete on a row of its own, as on every part (v0.8 E248): not beside a plant view's *Text*. -->
     <div class="buttons">
       <button

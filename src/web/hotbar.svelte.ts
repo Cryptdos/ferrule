@@ -9,6 +9,8 @@ export interface HotDrag {
   bench: KeyBench;
   key: string;
   from: "list" | "bar";
+  /** One use of it, where it was found by one (v0.9 E229): dropped on the sheet, it's placed as that. */
+  params?: Record<string, string>;
   /** The square it's dragged from. */
   slot?: number;
 }

@@ -7,8 +7,9 @@ import { socketBuilt, socketGangs } from "./sockets";
 import { DOOR_FRAME, boxOf, buttonColourOf, depthOf, deviceById, doorCutout, doorDeviceLayout, doorDevicePart, doorLegendText, doorMapping, doorPanes, earthBarHoles, gaItemDevice, gaItemName, handleAngles, handlePoints, isDoorMeter, isLitButton, isWallView, itemStrip, lampColourOf, layoutRules, legendLines, legendMm, legendPad, legendSizes, legendSymbolRoom, leverOf, panelPlates, RAIL_SLOT, railSlots, runsUp, stripPartPieces, panelWall, plateCell, plateOff, plateRect, plateUnder, selectorAngle, selectorAngles, selectorPlate, selectorWords, throughPage, throughPlate, wallBox } from "./ga";
 import { resolveFields } from "./fields";
 import { lockKey, lockModel, lockSaid } from "./doorlock";
+import { GLAND_PLATE, bareCutout, bonds3d, canopyModel, glandPlates, glandScrews, glandSide, type GlandPlate, type Lead3d } from "./forshow";
 import { buttonModel, camModel, doorFrameModel, doorFurniture, doorMeterModel, edgingModel, estopModel, frameModel, glandModel, grommetModel, handleModel, lampModel, plateModel, screenModel, selectorModel, shaftModel, type Contact, type DoorFit } from "./models3d";
-import type { Element, GaItem, IoPoint, Page, PanelWall, PlantItem, Project } from "./model";
+import type { Element, GaItem, GlandSide, IoPoint, Page, PanelWall, PlantItem, Project } from "./model";
 import { batteryModel, blockModel, blockSwitchModel, breakerModel, contactorModel, doorSwitchModel, driveModel, earthBarModel, filterModel, fuseModel, heaterModel, lightModel, meterModel, moduleModel, type Carries, type ModuleFace, netSwitchModel, panModel, PAN_COLOURS, railModel, relayModel, rotaryModel, socketModel, stripModel, supplyModel, switchModel, thermostatDial, timerModel, transformerModel, trunkingModel, USUAL_DEPTH, type Size, type Toward } from "./partmodels";
 import { panOf, panParts, panSeats } from "./pan";
 import { fitPlateText, legendPlateBox, plateColours, plateLineSizes, plateLinesLayout, plateRoom, plateTextBox, symbolPaths } from "./plates";
@@ -91,6 +92,12 @@ export interface Panel3d {
   off: number;
   /** Its mounting frame (v0.9 E190), in the enclosure's mm; none without one. There to be seen: it isn't picked. */
   frame?: Solid[];
+  /** Its rain canopy (v0.9 E263), over its top: none without one. */
+  canopy?: Solid[];
+  /** Its gland plates (v0.9 E259), outside its top or its bottom, with their screws: there to be seen too. */
+  glands: { side: GlandSide; plates: GlandPlate[]; screws: Solid[] };
+  /** Its earth bonds (v0.9 E261), each a lead with its lugs; a door's follows it as it swings. */
+  bonds: Lead3d[];
   /** The backplates' rectangles in the enclosure (v0.9 E85): one, or one a compartment. */
   plates: { x: number; y: number; w: number; h: number }[];
   /** Its internal walls (v0.9 E150). */
@@ -115,6 +122,10 @@ const LABEL_DEPTH = 1.5;
 const PAN_PLATE = 49;
 /** The enclosure's own sheet, mm. */
 export const SHEET = 2;
+/** The enclosure's paint. */
+export const PAINT = "#cdd0cb";
+/** Where the inside of the enclosure's back is, mm out from 0: there, or a little behind the backplate where that stands off less than its own thickness and its studs. */
+export const backOf = (off: number): number => Math.min(0, off - SHEET - 4);
 /** A handle's shaft's section, mm. */
 const SHAFT = 8;
 /**
@@ -503,11 +514,7 @@ export function panel3d(project: Project, at?: Page): Panel3d | null {
     add({ id: it.id, kind, name: nameOf(project, it), ...at, ...(guessed ? { guessed: true as const } : {}), ...(model ? { model, frame } : {}), ...(it.refs?.length ? { els: it.refs.slice() } : {}), ...(it.module ? { plant: it.module } : {}), ...more });
   };
   const holes: Hole3d[] = [];
-  /** A cut-out with nothing in it (v0.9 E192): no part, and where it's square, no device with a depth, which would be what's fitted there. */
-  const bare = (it: GaItem) => {
-    const c = it.kind === "device" && !it.refs?.length && !it.module ? doorCutout(project, it) : null;
-    return c && ("d" in c || !depthOf(project, it)) ? c : null;
-  };
+  const bare = (it: GaItem) => bareCutout(project, it);
   /** That hole through its sheet, and the block for what's round it: an edging strip where it's square, its model where it has one; a plain round hole has none. `box` is where a thing the cut-out's size would be. */
   const opening = (it: GaItem, c: NonNullable<ReturnType<typeof doorCutout>>, on: string, box: (q: Pick<GaItem, "x" | "y" | "w" | "h">, d: number) => Pick<Block3d, "x" | "y" | "z">, flat: readonly ["x" | "y" | "z", "x" | "y" | "z"], n: Vec3, v: Vec3, sheet: number, model: Solid[] | undefined, more: Partial<Block3d> = {}) => {
     const size = "d" in c ? { w: c.d, h: c.d } : c;
@@ -647,5 +654,19 @@ export function panel3d(project: Project, at?: Page): Panel3d | null {
       }
     }
   }
-  return { w: W, h: H, d: D, depthSet, off, ...(project.panel?.frame ? { frame: frameModel(W, H, D) } : {}), plates: plates.map(({ x, y, w, h }) => ({ x, y, w, h })), walls: project.panel?.walls ?? [], holes, door, leaves, blocks };
+  const side = glandSide(project);
+  const gp = glandPlates(W, D);
+  const bonds = bonds3d({
+    w: W,
+    h: H,
+    d: D,
+    t: layoutRules(project).doorThickness,
+    off,
+    frame: !!project.panel?.frame,
+    leaves,
+    plates: plates.map((pr) => ({ x: pr.x, y: pr.y, w: pr.w, h: pr.h, on: (pr.page.gaItems ?? []).flatMap((it) => (kindOf(it) ? [{ x: pr.x + it.x, y: pr.y + it.y, w: it.w, h: it.h }] : [])) })),
+    walls: project.panel?.walls ?? [],
+    glands: { side, plates: gp, taken: holes.flatMap((h) => (h.on === side ? [h.at] : [])) },
+  });
+  return { w: W, h: H, d: D, depthSet, off, ...(project.panel?.frame ? { frame: frameModel(W, H, D) } : {}), ...(project.panel?.canopy ? { canopy: canopyModel(W, SHEET, D + layoutRules(project).doorThickness, backOf(off) - SHEET, PAINT) } : {}), glands: { side, plates: gp, screws: gp.flatMap((g) => glandScrews(g, side === "top" ? -SHEET - GLAND_PLATE : H + SHEET + GLAND_PLATE, side === "top" ? -1 : 1)) }, bonds, plates: plates.map(({ x, y, w, h }) => ({ x, y, w, h })), walls: project.panel?.walls ?? [], holes, door, leaves, blocks };
 }

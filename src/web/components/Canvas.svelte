@@ -103,11 +103,12 @@
   import { withElementIndex } from "../../core/elementindex";
   import { routePage } from "../../core/routing";
   import { stampTemplate } from "../../core/templates";
+  import { leftOutText } from "../../core/copy";
   import { doorOwner, itemStrip, detailAround, lampColourOf, withRailKit, doorDevicePart, handleTie, dragGaps, gapMove, nextAtPitch, nextOnRail, placedParts, railMidway, rowGap, trunkingRun, onTrunking, plateTag } from "../../core/ga";
   import { deviceFigureLines, deviceOver, loadFigureLines, overRating, placeFigures, supplyFigureLines } from "../../core/supplyload";
   import { placeShot } from "../../core/shots";
   import { distanceToRoute, dragLeg, fanIn, fractionAlong, nearestPointOnRoute, routeOf, simpleRoute, simplifyRoute } from "../../core/wires";
-  import type { Element, Page, Segment } from "../../core/model";
+  import type { Element, Page, PlantItem, Segment } from "../../core/model";
   import { EARTH_DIST } from "../../core/model";
   import type { Editor } from "../editor.svelte";
   import { getAvoid } from "../avoid";
@@ -553,13 +554,14 @@
     view = { x: (x0 + x1) / 2 - (inset + aw / 2) * mmPerPx, y: (y0 + y1) / 2 - (bh / 2) * mmPerPx, w: box.w * mmPerPx };
   }
   /**
-   * Each sheet's zoom and place, and the panel's canvas's (v0.9 E120), kept for this tile for the session: a sheet
-   * comes back where it was left, and one not seen before is fitted. The panel's is kept in its own millimetres, so it's
+   * The sheets' zoom and place, one for them all (v0.9 E215), and the panel's canvas's own (v0.9 E120), kept for this
+   * tile for the session: every sheet is one size, so the next is at the place the last was, and back from the panel
+   * the sheet's as it was left. One never seen is fitted. The panel's is kept in its own millimetres, so it's
    * the same whichever surface was worked on when it was left; as a centre and a scale, so it holds as the tile is sized.
    * Left with the whole of it in view, in a tile that's another size now (split, or its neighbour closed), it's fitted
    * again (v0.9 E202).
    */
-  const viewKey = $derived(`${tile ?? ""}|${picture ? `panel:${editor.panelView}` : page.id}`);
+  const viewKey = $derived(`${tile ?? ""}|${picture ? `panel:${editor.panelView}` : "sheet"}`);
   let shownKey = "";
   /**
    * A surface moved leaves the view where it is (v0.9 E83): the sheet is drawn from the surface worked on, so when that
@@ -1624,17 +1626,19 @@
       const st = editor.stamp;
       let ids: string[] = [];
       let links: typeof editor.stampLinks = null;
+      let left: PlantItem[] = [];
       const ok = editor.apply((p) => {
         const r = stampTemplate(p, st.templateId, { pageId: editor.pageId, at: snapVec(pt), plant: st.plant });
         ids = r.elementIds;
         links = r.kept.length || r.relink.length ? { kept: r.kept, relink: r.relink } : null;
+        left = r.left;
       });
       if (ok) editor.stampLinks = links;
       editor.stamp = null;
       editor.tool = "select";
       if (ok) {
         editor.selection = ids;
-        editor.flash(`Stamped ${st.name}. Press Renumber to give it tags.`);
+        editor.flash(`Stamped ${st.name}. Press Renumber to give it tags.${left.length ? ` ${leftOutText(editor.project, left, true)}` : ""}`);
       }
       return;
     }
@@ -1711,7 +1715,7 @@
     const rb = selectedRatingBlock();
     if (rb && pointInRect(pt, rb.r, 0.2)) {
       // A timer's line left where it's put follows its label's place (v0.8 E368): it's dragged on from there.
-      gesture = { kind: "ratingblock", id: rb.el.id, start: pt, from: rb.el.ratingAt ?? (isTimerCoil(rb.el) && rb.el.labelAt ? rb.el.labelAt : [0, 0]), delta: [0, 0] };
+      gesture = { kind: "ratingblock", id: rb.el.id, start: pt, from: rb.el.ratingAt ?? geoms.get(rb.el.id)?.rateShift ?? (isTimerCoil(rb.el) && rb.el.labelAt ? rb.el.labelAt : [0, 0]), delta: [0, 0] };
       return;
     }
     // The selected part's label block moves as one (v0.4.x T14).
@@ -2528,11 +2532,11 @@
   }
 
   /** A part from Draft's or Annotate's list being dragged over the sheet, to place where it's let go (v0.9 E76). */
-  function takesPart(): { bench: "draft" | "annotate"; key: string } | null {
+  function takesPart(): { bench: "draft" | "annotate"; key: string; params?: Record<string, string> } | null {
     const d = hot.drag;
     if (!d || d.from !== "list" || (d.bench !== "draft" && d.bench !== "annotate") || d.bench !== editor.mode) return null;
     const it = paletteItems(d.bench).find((x) => x.key === d.key);
-    return it && !it.tool && it.symbol ? { bench: d.bench, key: d.key } : null;
+    return it && !it.tool && it.symbol ? { bench: d.bench, key: d.key, ...(d.params ? { params: d.params } : {}) } : null;
   }
 
   /** The part held, placed at `pt` (a click, or a part dropped from the list, v0.9 E76). */
@@ -2574,7 +2578,7 @@
     if (d) {
       e.preventDefault();
       hot.drag = null;
-      pickItem(editor, d.bench, d.key);
+      pickItem(editor, d.bench, d.key, { params: d.params });
       placeHeld(toUnits(e), e);
       return;
     }

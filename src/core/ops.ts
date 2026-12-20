@@ -23,7 +23,7 @@ import {
   type Distribution,
   type Supply,
   type SupplySystem,
-  ROLE_NAMES,
+  roleLetter,
   ROLE_SLOT,
   systemOf,
   roleFeeds,
@@ -51,6 +51,7 @@ import {
   EARTH_BAR_THREADS,
   EARTH_BAR_WAYS,
   type GaSettings,
+  type GlandSide,
   type PanelBox,
   type GaView,
   type Project,
@@ -77,6 +78,7 @@ import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
 import { TERMINAL_KINDS, levelKinds, stripNames, terminalDeviceProblem, stripTerminals, terminalSuits, tidyBelow, type StripSetup } from "./strips";
 import { jumperProblem } from "./jumpers";
+import { clipOf, placeClip } from "./copy";
 import { DETAIL_ZOOMS, isAngle, TRUNKING_WIDTHS, duplicable, placeOnRail, railPlacement, railRow, railUnder, gaFrame, sheetToGa, allDetails, detailOf, detailSpace, doorCells, doorOwner, doorPanes, ENCL, paneName, paneRef, panelPlates, plateRect, wallName, gaSize, isWallView, freeHandlesOutOfLine, panelFront, panelWall, plateBehind, plateCell, plateNames, surfaceName, wallSize, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, isView, viewScales, GA_SCALES, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, fitEarthBar, doorDevicePart, handleSize, deviceById, syncButtonLamps, METER_FRONT, partDeviceSize, doorDeviceSize, withRailKit, DIN_RAIL_MM, runsUp, onTrunking, gaItemName, wholeMm, isDoorView, isSideView, sideSize } from "./ga";
 import { panelDataJson, type PanelSet, type PanelDataRow } from "./annotations";
 import { netPlaces } from "./panelview";
@@ -514,40 +516,7 @@ function pickedSupply(project: Project, el: Element): void {
   }
 }
 
-/** Copy elements to a new position (Ctrl+D / paste). Returns the new ids. */
-export function duplicateElements(project: Project, pageId: string, ids: string[], delta: Vec): string[] {
-  const page = getPage(project, pageId);
-  const out: string[] = [];
-  for (const id of ids) {
-    const src = getElement(page, id);
-    if (src.symbol === "junction") continue;
-    // Plant is drawn once (v0.8 E88), a section at a time (E112): a copy of a plant view is placed only for a section not
-    // yet drawn, and shows it. A copy of a module's view has the channels not drawn yet, and there's none once they all
-    // are (v0.9 E227).
-    const plantOf = src.symbol === "plant-view" ? project.plant.find((x) => x.id === src.params.plant) : undefined;
-    const freeSection = plantOf && !plantOf.module ? freeSections(project, plantOf) : [];
-    if (plantOf && (plantOf.module ? moduleDrawn(project, plantOf) : freeSection.length !== 1)) continue;
-    const copy: Element = JSON.parse(JSON.stringify(src));
-    copy.id = newId("e");
-    copy.tag = "";
-    copy.links = [];
-    copy.pos = clampToArea(snapVec([src.pos[0] + delta[0], src.pos[1] + delta[1]]));
-    if (plantOf && !plantOf.module) copy.params.shows = freeSection[0]!;
-    // What's crossed out on the one copied stays there (v0.9 E232).
-    if (plantOf) forgetShown(copy);
-    const next = plantOf?.module ? nextRun(project, plantOf) : null;
-    if (next) Object.assign(copy.params, next);
-    page.elements.push(copy);
-    out.push(copy.id);
-    if (next) {
-      syncPlantViews(project);
-      fitToSheet(project, plantOf!, copy);
-    }
-  }
-  // A copy of a plant's view draws the section it says (v0.9 E221), not the one it was copied from.
-  if (out.some((id) => getElement(page, id).symbol === "plant-view")) syncPlantViews(project);
-  return out;
-}
+export { duplicateElements } from "./copy";
 
 // ---------------------------------------------------------------------------
 // Wires
@@ -875,7 +844,7 @@ export function splitSegment(project: Project, pageId: string, id: string, at: V
  * Junctions left with fewer than three wires aren't junctions any more:
  * with two, join the wires back into one; with none or one, remove it.
  */
-function dropOrphanJunctions(page: Page): void {
+export function dropOrphanJunctions(page: Page): void {
   for (const j of page.elements.filter((e) => e.symbol === "junction")) {
     const attached = page.segments.filter((s) => s.from[0] === j.id || s.to[0] === j.id);
     if (attached.length >= 3) continue;
@@ -1104,24 +1073,14 @@ export function movePage(project: Project, pageId: string, toIndex: number): voi
 }
 
 /** Copy a page and everything on it, after the original. Tags are cleared on the copy. */
-export function duplicatePage(project: Project, pageId: string): Page {
+export function duplicatePage(project: Project, pageId: string, left: PlantItem[] = []): Page {
   const src = getPage(project, pageId);
-  const ids = new Map<string, string>();
+  const clip = clipOf(project, src, src.elements.map((e) => e.id));
   const copy = addPage(project, src.title ? `${src.title} (copy)` : "", pageId);
   copy.boundaryY = src.boundaryY;
   copy.sections = src.sections.map((sc) => ({ ...sc, id: newId("sec"), rect: [...sc.rect] as Section["rect"] }));
-  for (const el of src.elements) {
-    const id = newId("e");
-    ids.set(el.id, id);
-    copy.elements.push({ ...JSON.parse(JSON.stringify(el)), id, tag: "", links: [] });
-  }
-  for (const s of src.segments) {
-    const from = ids.get(s.from[0]);
-    const to = ids.get(s.to[0]);
-    if (!from || !to) continue;
-    copy.segments.push({ ...JSON.parse(JSON.stringify(s)), id: newId("w"), conductor: "", from: [from, s.from[1]], to: [to, s.to[1]] });
-  }
-  refreshConductors(project);
+  // Plant and modules drawn already are left out, with their wires (v0.9 E230).
+  left.push(...placeClip(project, copy, clip).left);
   return copy;
 }
 
@@ -1296,6 +1255,18 @@ export function setConductorCable(project: Project, conductorId: string, cable: 
   const v = cable.trim();
   if (v) c.cable = v;
   else delete c.cable;
+}
+
+/**
+ * Several wires' *Size* or *Cable* together (v0.9 E228), by the legs picked: each is the whole wire's, so one picked by
+ * two of its legs is set once.
+ */
+export function setWires(project: Project, pageId: string, ids: string[], patch: { size?: string; cable?: string }): void {
+  const page = getPage(project, pageId);
+  for (const c of new Set(ids.map((id) => getSegment(page, id).conductor))) {
+    if (patch.size !== undefined) setConductorSize(project, c, patch.size);
+    if (patch.cable !== undefined) setConductorCable(project, c, patch.cable);
+  }
 }
 
 /** Release a wire from *Lock numbering* (v0.7 E27), so Renumber can change its number; kept until the lock goes off. */
@@ -1998,7 +1969,7 @@ export function placePlantView(project: Project, pageId: string, plantId: string
 
 const LEAST_CHANNELS = "A module view shows at least one channel: delete the view to free its channels";
 /** A new module view no wider than a sheet (v0.9 E227): as many of its channels as fit, from its first. */
-function fitToSheet(project: Project, item: PlantItem, el: Element): void {
+export function fitToSheet(project: Project, item: PlantItem, el: Element): void {
   const all = Number(el.params.count ?? 0);
   const wide = (count: number) => {
     el.params.count = count;
@@ -2803,6 +2774,22 @@ export function setStandoff(project: Project, mm: number | undefined): void {
   if (mm === undefined) delete box.standoff;
   else if (!(Number.isFinite(mm) && mm >= 0 && mm < box.d)) throw new OpError(`How far a backplate stands off is in mm, from 0 to less than the panel's depth (${box.d} mm)`);
   else box.standoff = mm;
+}
+
+/** Which of the panel's top and bottom its gland plates are on in 3D (v0.9 E259); undefined, worked out from where its glands are. */
+export function setGlandPlates(project: Project, side: GlandSide | undefined): void {
+  const box = project.panel;
+  if (!box) throw new OpError("There's no panel yet");
+  if (side) box.glandPlates = side;
+  else delete box.glandPlates;
+}
+
+/** Whether the panel has a rain canopy over its top in 3D (v0.9 E263). */
+export function setCanopy(project: Project, on: boolean): void {
+  const box = project.panel;
+  if (!box) throw new OpError("There's no panel yet");
+  if (on) box.canopy = true;
+  else delete box.canopy;
 }
 
 /**
@@ -3954,7 +3941,17 @@ export function duplicateGaItems(project: Project, pageId: string, ids: string[]
 }
 function duplicateGaItemsAs(project: Project, pageId: string, ids: string[], d: Vec): string[] {
   const page = gaPage(project, pageId);
-  const picked = page.gaItems.filter((it) => ids.includes(it.id) && duplicable(it));
+  return putGaItems(project, pageId, page.gaItems.filter((it) => ids.includes(it.id)), d);
+}
+/** Copies of a layout's items put on a surface, `d` from where they stood (v0.9 E230): what *Ctrl+D* copies, from the same surface or another. */
+export function pasteGaItems(project: Project, pageId: string, items: readonly GaItem[], d: Vec): string[] {
+  const page = project.pages.find((p) => p.id === pageId);
+  if (!page?.ga) throw new OpError("What was copied goes on the panel: open Panel to paste it");
+  if (!page.surface && items.some((it) => it.kind !== "dim")) throw new OpError("What was copied goes on one of the panel's surfaces: open Panel to paste it");
+  return offTrunking(project, pageId, () => putGaItems(project, pageId, items, d));
+}
+function putGaItems(project: Project, pageId: string, items: readonly GaItem[], d: Vec): string[] {
+  const picked = items.filter(duplicable);
   const map = new Map<string, string>();
   const out: string[] = [];
   for (const it of picked.filter((x) => x.kind !== "dim")) {
@@ -4887,7 +4884,7 @@ function supplyVoltage(v: unknown): number {
 
 /**
  * A new supply (v0.6 E29): a name, a voltage and a system, and its conductors
- * made to suit, each named as its role and given the next free tag, to be
+ * made to suit, each named by its letter (v0.9 E248) and given the next free tag, to be
  * renamed.
  */
 export function addSupply(
@@ -4900,7 +4897,7 @@ export function addSupply(
   const out: Supply = { id: newId("s"), name, voltage: supplyVoltage(s.voltage ?? 0), system: s.system ?? "1ph" };
   project.supplies.push(out);
   systemOf(out.system).roles.forEach((role, i) => {
-    const d: Distribution = { id: newId("d"), supply: out.id, role, name: ROLE_NAMES[role], tag: nextSupplyTag(project) };
+    const d: Distribution = { id: newId("d"), supply: out.id, role, name: roleLetter(role), tag: nextSupplyTag(project) };
     project.distributions.push(d);
     // Named, coloured or tagged as given, in the system's order (for Claude's tools and the examples).
     const given = s.conductors?.[i];
@@ -4934,7 +4931,7 @@ export function updateSupply(project: Project, id: string, patch: { name?: strin
       if (same) {
         same.role = role;
         kept.add(same.id);
-      } else project.distributions.push({ id: newId("d"), supply: id, role, name: ROLE_NAMES[role], tag: nextSupplyTag(project) });
+      } else project.distributions.push({ id: newId("d"), supply: id, role, name: roleLetter(role), tag: nextSupplyTag(project) });
     }
     // A conductor that goes takes the lines switched from it (E49); those that stay keep theirs, with their line's role.
     const gone = had.filter((d) => !kept.has(d.id));

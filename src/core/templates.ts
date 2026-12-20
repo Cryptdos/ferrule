@@ -7,9 +7,8 @@
  * change what was stamped. Plant is re-pointed when stamping: each plant
  * item the template refers to is mapped to an existing item or a new one.
  */
-import { fitBlock, spreadBlock } from "./blocks";
 import { tidyDesign } from "./design";
-import { refreshConductors } from "./conductors";
+import { placeClip, wiringOf } from "./copy";
 import { fieldPlantRefs, remapFields } from "./fields";
 import { AREA_UNITS, type Vec, pointInRect } from "./geometry";
 import {
@@ -24,7 +23,7 @@ import {
   newId,
 } from "./model";
 import { isSerial, newSerial, type ProjectDevice } from "./devices";
-import { OpError, addPage, addPlant, addSwitchedLine, distParamKeys, forgetShown, getPage, prefixOf, syncPlantViews, updateZones } from "./ops";
+import { OpError, addPage, addPlant, addSwitchedLine, distParamKeys, getPage, prefixOf } from "./ops";
 import { isMaster, isSlave, locate } from "./xref";
 
 /** Plant ids an area of drawing refers to: plant views and {plant:…} fields. */
@@ -86,6 +85,7 @@ function capture(
     elements: els,
     segments: segs,
     size,
+    ...wiringOf(project, segments, keep),
     ...(supplies.length ? { supplies: clone(supplies), distributions: clone(distributions) } : {}),
     ...devicesFor(project, [...els.map((e) => e.device), ...plant.map((p) => p.device)]),
   };
@@ -169,6 +169,8 @@ export interface StampResult {
   kept: { contact: string; coil: string }[];
   /** Stamped arrows with no partner, and contacts whose coil isn't in this project: to link by hand. */
   relink: string[];
+  /** Plant and modules it draws that are drawn already, left out with their wires (v0.9 E230). */
+  left: PlantItem[];
 }
 
 /**
@@ -279,39 +281,11 @@ export function stampTemplate(project: Project, templateId: string, opts: StampO
     page = getPage(project, opts.pageId);
     offset = [Math.round(opts.at?.[0] ?? 0), Math.round(opts.at?.[1] ?? 0)];
   }
-  const shift = (v: Vec): Vec => [v[0] + offset[0], v[1] + offset[1]];
-
-  const ids = new Map<string, string>();
-  for (const el of t.elements) ids.set(el.id, newId("e"));
-  const kept: StampResult["kept"] = [];
-  const relink: string[] = [];
+  // Re-pointed at this project's plant and supplies, then put down as any copy is (v0.9 E230).
   const elements: Element[] = t.elements.map((src) => {
     const el = clone(src);
-    el.id = ids.get(src.id)!;
-    el.pos = shift(src.pos);
-    el.tag = "";
-    delete el.params.locked;
-    delete el.params.pole;
-    delete el.params.poleByHand;
-    el.links = src.links.map((l) => ids.get(l)).filter((l): l is string => !!l);
-    // A contact's coil outside the stamp, still in this project: linked on both sides.
-    if (isSlave(src)) {
-      for (const l of src.links) {
-        if (ids.has(l)) continue;
-        const coil = coils.get(l);
-        if (coil) {
-          el.links.push(l);
-          coil.links.push(el.id);
-          kept.push({ contact: el.id, coil: l });
-        } else relink.push(el.id);
-      }
-    }
-    if (el.symbol === "link" && !el.links.length) relink.push(el.id);
     el.label = remapFields(el.label, plantMap);
-    if (el.symbol === "plant-view" && typeof el.params.plant === "string") {
-      el.params.plant = plantMap.get(el.params.plant) ?? el.params.plant;
-      forgetShown(el);
-    }
+    if (el.symbol === "plant-view" && typeof el.params.plant === "string") el.params.plant = plantMap.get(el.params.plant) ?? el.params.plant;
     for (const k of distParamKeys(el)) {
       const v = el.params[k];
       if (typeof v === "string" && distMap.has(v)) el.params[k] = distMap.get(v)!;
@@ -326,32 +300,30 @@ export function stampTemplate(project: Project, templateId: string, opts: StampO
     }
     return el;
   });
-  const segments: Segment[] = t.segments
-    .filter((s) => ids.has(s.from[0]) && ids.has(s.to[0]))
-    .map((src) => ({
-      ...clone(src),
-      id: newId("w"),
-      conductor: "",
-      from: [ids.get(src.from[0])!, src.from[1]],
-      to: [ids.get(src.to[0])!, src.to[1]],
-      points: src.points.map(shift),
-    }));
-  const sections: Section[] = t.sections.map((s) => ({
-    id: newId("sec"),
-    label: remapFields(s.label, plantMap),
-    rect: [s.rect[0] + offset[0], s.rect[1] + offset[1], s.rect[2], s.rect[3]],
-  }));
-
-  page.elements.push(...elements);
-  page.segments.push(...segments);
-  page.sections.push(...sections);
-  updateZones(page);
-  spreadBlock(page);
-  fitBlock(page);
-  syncPlantViews(project);
-  refreshConductors(project);
+  page.sections.push(
+    ...t.sections.map((s) => ({
+      id: newId("sec"),
+      label: remapFields(s.label, plantMap),
+      rect: [s.rect[0] + offset[0], s.rect[1] + offset[1], s.rect[2], s.rect[3]] as Section["rect"],
+    })),
+  );
+  const put = placeClip(project, page, { elements, segments: t.segments, sizes: t.sizes, jumpers: t.jumpers }, { by: offset, coil: (id) => coils.get(id) });
+  // A contact on a coil that isn't in the template stays on it (v0.4.x T6), listed; one whose coil isn't in the project,
+  // or a link end with no partner, is to be linked by hand.
+  const kept: StampResult["kept"] = [];
+  const relink: string[] = [];
+  for (const src of t.elements) {
+    const id = put.of.get(src.id);
+    if (!id) continue;
+    if (isSlave(src)) for (const l of src.links) {
+      if (put.of.has(l)) continue;
+      if (coils.has(l)) kept.push({ contact: id, coil: l });
+      else relink.push(id);
+    }
+    if (src.symbol === "link" && !src.links.some((l) => put.of.has(l))) relink.push(id);
+  }
   tidyDesign(project);
-  return { page, elementIds: elements.map((e) => e.id), kept, relink };
+  return { page, elementIds: put.ids, kept, relink, left: put.left };
 }
 
 /** A template as a library file. */

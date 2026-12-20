@@ -14,7 +14,8 @@
    *
    * Ferrule's own list (v0.8 E348: where the information is a colour, the colour is shown): each colour by its name with
    * its swatch, in the box and in the list, which a browser's drop-down can't draw. `stripe={false}` for a colour alone
-   * (a block's or rail's own).
+   * (a block's or rail's own). For several wires at once (v0.9 E228), `mixed` says *(mixed)* where they differ, and
+   * *Auto* with no colour where what it gives differs from one to the next.
    */
   import { WIRE_COLOURS, colourName, coreCode, coreParts } from "../../core/wirecolours";
   import { dismiss } from "../dismiss";
@@ -31,6 +32,8 @@
     isAuto = false,
     onauto,
     stripe: withStripe = true,
+    mixed = false,
+    autoMixed = false,
   }: {
     value: string | undefined;
     onchange: (code: string) => void;
@@ -40,12 +43,15 @@
     isAuto?: boolean;
     onauto?: () => void;
     stripe?: boolean;
+    mixed?: boolean;
+    autoMixed?: boolean;
   } = $props();
 
   const showAuto = $derived(auto !== undefined && !!onauto);
   const parts = $derived(showAuto && isAuto ? { main: "", stripe: "" } : coreParts(value));
   const odd = $derived(!!parts.main && !WIRE_COLOURS.some((c) => c.code === parts.main));
-  const stripeOff = $derived(disabled || (showAuto && isAuto) || !parts.main || parts.main === "GnYe" || odd);
+  const autoText = $derived(autoMixed ? "Auto" : `Auto · ${auto ? colourName(auto) : "none"}`);
+  const stripeOff = $derived(disabled || mixed || (showAuto && isAuto) || !parts.main || parts.main === "GnYe" || odd);
 
   let open: "" | "main" | "stripe" = $state("");
   let mainBox: HTMLElement | undefined = $state();
@@ -58,8 +64,10 @@
 <span class="core" class:one={!withStripe} use:dismiss={{ isOpen: () => !!open, close: () => (open = ""), also: () => [mainList, stripeList] }}>
   <span class="pick">
     <button type="button" class="box" bind:this={mainBox} {disabled} title={title ?? "Core colour"} aria-haspopup="listbox" aria-expanded={open === "main"} onclick={() => (open = open === "main" ? "" : "main")}>
-      {#if showAuto && isAuto}
-        <span class="txt">Auto · {auto ? colourName(auto) : "none"}</span><Swatch code={auto} />
+      {#if mixed}
+        <span class="txt">(mixed)</span>
+      {:else if showAuto && isAuto}
+        <span class="txt">{autoText}</span>{#if !autoMixed}<Swatch code={auto} />{/if}
       {:else if odd}
         <span class="txt">(as typed: {parts.main})</span>
       {:else}
@@ -70,9 +78,9 @@
     {#if open === "main"}
       <ul class="list" role="listbox" aria-label="Core colour" style={popAt(mainBox, 340)} use:portal bind:this={mainList}>
         {#if showAuto}
-          <li><button type="button" role="option" aria-selected={isAuto} class:on={isAuto} onclick={() => ((open = ""), onauto?.())}><Swatch code={auto} /><span>Auto · {auto ? colourName(auto) : "none"}</span></button></li>
+          <li><button type="button" role="option" aria-selected={isAuto} class:on={isAuto} onclick={() => ((open = ""), onauto?.())}>{#if autoMixed}<span class="none"></span>{:else}<Swatch code={auto} />{/if}<span>{autoText}</span></button></li>
         {/if}
-        <li><button type="button" role="option" aria-selected={!isAuto && !parts.main} class:on={!isAuto && !parts.main} onclick={() => ((open = ""), onchange(coreCode("", "")))}><span class="none"></span><span>None</span></button></li>
+        <li><button type="button" role="option" aria-selected={!mixed && !isAuto && !parts.main} class:on={!mixed && !isAuto && !parts.main} onclick={() => ((open = ""), onchange(coreCode("", "")))}><span class="none"></span><span>None</span></button></li>
         {#each WIRE_COLOURS as c (c.code)}
           <li><button type="button" role="option" aria-selected={!isAuto && parts.main === c.code} class:on={!isAuto && parts.main === c.code} onclick={() => ((open = ""), onchange(coreCode(c.code, parts.stripe)))}><Swatch code={c.code} /><span>{name(c)}</span><span class="code">{c.code}</span></button></li>
         {/each}

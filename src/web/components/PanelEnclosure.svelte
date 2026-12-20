@@ -4,10 +4,11 @@
    * picked (Shift for several) and split, merged, matched, taken out, with internal walls between backplates (v0.9 E150).
    */
   import { doorPanes, paneName, panelFront, panelPlates, plateCell, plateNames, wallName } from "../../core/ga";
-  import { addPlate, addWall, barePlaces, matchDoors, mergeDoors, mergePlates, removeDoor, removePlate, removeWall, resizePlate, setPanelFrame, setPanelSize, setStandoff, splitDoor, splitPlate, updateDoor } from "../../core/ops";
+  import { addPlate, addWall, barePlaces, matchDoors, mergeDoors, mergePlates, removeDoor, removePlate, removeWall, resizePlate, setCanopy, setGlandPlates, setPanelFrame, setPanelSize, setStandoff, splitDoor, splitPlate, updateDoor } from "../../core/ops";
   import { SURFACE_TITLES } from "../../core/panel";
+  import { glandSide } from "../../core/forshow";
   import { type Cell, lineBetween, unionOf } from "../../core/tiling";
-  import { BACKPLATE_OFF, type Project } from "../../core/model";
+  import { BACKPLATE_OFF, type GlandSide, type Project } from "../../core/model";
   import type { Editor } from "../editor.svelte";
   import { held } from "../keys";
 
@@ -102,6 +103,9 @@
     <label title={box.frame ? OVERALL : "Front to back, inside: its sides, its top and its bottom are worked out from it, and Check reads parts' depths against it"}>Depth (mm)<input type="number" min="20" step="10" value={box.d} onchange={(e) => editor.apply((p) => setPanelSize(p, { d: num(e.currentTarget.value) }))} /></label>
     <label title="How far each backplate's face is from the enclosure's back: Check reads the depths of what's on it, and the 3D view shows it, from there. 51 mm to start; less where your enclosure's sheet says so">Backplate stands off (mm)<input type="number" min="0" step="1" value={box.standoff ?? BACKPLATE_OFF} onchange={(e) => editor.apply((p) => setStandoff(p, e.currentTarget.value === "" ? undefined : num(e.currentTarget.value)))} /></label>
     <label class="check" title="The enclosure has a perforated frame inside it and inside its doors, as a floor-standing one often has. The backplate starts 100 mm narrower and 112 mm shorter than the enclosure, to go inside it (50 mm each way without); Check warns of a part on a door that's on the door's frame; and the 3D view shows it. Nothing is fixed to it here"><input type="checkbox" checked={!!box.frame} onchange={(e) => editor.apply((p) => setPanelFrame(p, e.currentTarget.checked))} /> Mounting frame</label>
+    <label class="check" title="The panel has a sloped hood over its top, out past its front and both sides, as one that stands outside has. Its gland plates are then on the bottom, unless you set them. For show, in the 3D view and the pictures taken from it: it isn't on a layout, in the bill or in Check, and the panel's own sizes don't change"><input type="checkbox" checked={!!box.canopy} onchange={(e) => editor.apply((p) => setCanopy(p, e.currentTarget.checked))} /> Rain canopy</label>
+    <!-- For show (v0.9 E259, E263). -->
+    <label title="Which side the panel's gland plates are on, in the 3D view and in the build pack's picture of what bonds to what: the top, as most are, unless its glands are laid out on the bottom and not the top. For show: they aren't on a layout, in the bill or in Check">Gland plates<select value={box.glandPlates ?? ""} onchange={(e) => editor.apply((p) => setGlandPlates(p, (e.currentTarget.value || undefined) as GlandSide | undefined))}><option value="">Auto ({glandSide({ ...editor.project, panel: { ...box, glandPlates: undefined } })})</option><option value="top">Top</option><option value="bottom">Bottom</option></select></label>
   </div>
   <div class="views">
     <button class:active={view === "door"} onclick={() => show("door")} title="The panel's doors, from the front, each with its swing">Door</button>

@@ -2797,7 +2797,21 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       "channel on one wire of its two: a fault whose return isn't on",
       "0 V, an enable whose common isn't on DO2, and a valve whose",
       "output has no supply. The other three are right and quiet.",
+      "SECOND BOARD (v0.9 E244): five terminals side by side, each",
+      "number up the page, just right of its wire.",
     ]);
+    // v0.9 E244: a supply on five terminals the usual 3 apart, off the panel's block.
+    const secondIn = add("supply", 58, 68, { label: "400V TP+N", params: { supply: three.id } });
+    const secondIso = add("isolator", 58, 81, { label: "SECOND BOARD", params: { poles: 4 } });
+    const loose = ["L1", "L2", "L3", "N"].map((t, i) => {
+      const at = add("terminal", 58 + 3 * i, 75, { params: { strip: "X16" } });
+      w([secondIn, t], [at, "1"]);
+      w([at, "2"], [secondIso, String(2 * i + 1)]);
+      return at;
+    });
+    const looseEarth = add("terminal", 70, 75, { params: { strip: "X16", function: "earth" } });
+    onto(rail(EARTH_DIST, 69, 85, 4), looseEarth, "2");
+    Object.assign(parts, { looseFirst: loose[0]!, looseEarth });
     note(84, 72, [
       "THE DRIVES (v0.9 E246): controls always on the right, or along",
       "the foot; power on the left. The first's Controls aren't drawn",
