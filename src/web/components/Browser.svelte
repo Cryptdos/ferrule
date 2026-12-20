@@ -169,6 +169,8 @@
   section.grow.open {
     flex: 1 1 auto;
     max-height: none;
+    /* What's found is a line or two (v0.9 E229): a long list of sheets over it doesn't squeeze it out of sight. */
+    min-height: 190px;
   }
   .sizer {
     flex: none;
