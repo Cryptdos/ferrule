@@ -1790,8 +1790,9 @@ export function updatePin(
   }
   if (patch.point !== undefined) {
     const name = patch.point.trim();
-    // A point that loses its last pin here goes, as before; one that never had pins (Design) stays.
-    const points = (item.points ?? []).map((p) => ({ ...p, pins: p.pins.filter((t) => t !== key) })).filter((p, i) => p.pins.length || !item.points![i]!.pins.length);
+    // A point that loses its last pin here stays, as everything set on it does (v0.9 E292; before it, it went): only
+    // *Delete* in its own set-up deletes a point. One that never had pins (Design) stays, as always.
+    const points = (item.points ?? []).map((p) => ({ ...p, pins: p.pins.filter((t) => t !== key) }));
     if (name) {
       const p = points.find((x) => x.name === name);
       if (p) p.pins = item.terminals.filter((t) => t === key || p.pins.includes(t));

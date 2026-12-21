@@ -1800,6 +1800,10 @@ export function designChecks(project: Project, opts: { oneHop?: boolean } = {}):
       out.push({ level: "info", message: `${tagOf(plant)}: its ${SECTION_NAMES[sectionLeft(project, plant)!]} ${sectionLeft(project, plant) === "power" ? "isn't" : "aren't"} drawn yet (To draw)`, ids: viewsOf(project, plant.id).map((v) => v.el.id), pageId: viewsOf(project, plant.id)[0]!.page.id, design: { plant: plant.id } });
     }
     for (const point of plant.points ?? []) {
+      // Its terminals gone, it's kept (v0.9 E292): said, so it's given some again or deleted in its set-up. A point just
+      // made, with no form yet, is still being set up, and its steps say so.
+      if (!point.pins.length && point.form !== "none")
+        out.push({ level: "warning", message: `${pointName(project, plant, point)} has no terminals: give it some in its plant's Terminals, or delete it in its set-up`, ids: viewsOf(project, plant.id).map((v) => v.el.id), design: { plant: plant.id, point: point.name } });
       if (!needsChannel(point)) continue;
       if (!point.channel) {
         if (hasController) out.push({ level: "warning", message: `${pointName(project, plant, point)} goes to a channel and has none`, ids: [], design: { plant: plant.id, point: point.name } });

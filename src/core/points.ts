@@ -292,7 +292,9 @@ export function cleanPoints(points: IoPoint[], terminals: string[]): IoPoint[] {
     const name = p.name.trim();
     // A pin may be in several points: a shared common (⊥, C1) is one pin, drawn once.
     const pins = [...new Set(p.pins)].filter((t) => have.has(t));
-    if (!name || seen.has(name) || (p.pins.length && !pins.length)) continue;
+    // A point whose terminals have all gone stays, with what's set on it (v0.9 E292): only *Delete* in its set-up
+    // deletes one. Its roles go with its terminals, as each is a terminal's.
+    if (!name || seen.has(name)) continue;
     seen.add(name);
     const q: IoPoint = tidyRoles({ ...p, name, pins });
     if (q.label !== undefined) {
