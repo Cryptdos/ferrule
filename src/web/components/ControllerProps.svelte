@@ -148,7 +148,7 @@
     {:else}
       <label>Name <input value={point.name} onchange={(e) => setPoint(point.name, { name: e.currentTarget.value })} /></label>
       <label>Form
-        <select value={point.form} onchange={(e) => setPoint(point.name, { form: e.currentTarget.value as PointForm })}>
+        <select value={point.form} onchange={(e) => setPoint(point.name, { form: e.currentTarget.value as PointForm, formByHand: true })}>
           {#if point.form === "none"}<option value="none" disabled>Choose its form…</option>{/if}
           {#each FORM_GROUPS as g (g.value)}
             <optgroup label={g.label}>

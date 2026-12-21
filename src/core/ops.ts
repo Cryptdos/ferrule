@@ -1673,6 +1673,8 @@ export function updatePoint(
     label?: string;
     /** What each pin does (v0.6 E27), set by hand; an empty one clears it. */
     roles?: Record<string, PinRole | "">;
+    /** Its form set by hand on the point (v0.9 E299): a module's point named as a supply is then listed by its form. */
+    formByHand?: boolean;
   },
 ): void {
   const item = getPlant(project, plantId);
@@ -1687,6 +1689,7 @@ export function updatePoint(
       p.name = n;
     }
   }
+  if (patch.form && patch.formByHand && item.module) p.formByHand = true;
   if (patch.form && patch.form !== p.form) {
     // A new form keeps the roles it also has and clears the rest (v0.6 E27).
     p.form = patch.form;

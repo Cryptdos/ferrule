@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { newProject, type Project } from "./model";
 import { addPlant, updatePoint } from "./ops";
 import { addController, addModule, generateModule } from "./controllers";
-import { allocate, channelTypes, suggestAllocation } from "./design";
+import { channelTypes, suggestAllocation } from "./design";
 import { generatePins } from "./modules";
 import { checkProject } from "./checks";
 
@@ -46,7 +46,8 @@ describe("v0.9 E294: each point its own form; Suggest and Check take only channe
   });
   test("Check: an error for a plant point on a module point that isn't a channel", () => {
     const { p, mod, s } = rig();
-    allocate(p, s.id, "Value", { module: mod.id, point: "24V out" });
+    // On it as Suggest put it there before, when it counted as a channel.
+    s.points![0]!.channel = { module: mod.id, point: "24V out" };
     updatePoint(p, mod.id, "24V out", { form: "supply-out" });
     const f = checkProject(p).filter((x) => /which isn't a channel/.test(x.message));
     expect(f.map((x) => [x.level, x.message])).toEqual([["error", "FCU-04-N-07-TT Value is on 24V out, which isn't a channel"]]);

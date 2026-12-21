@@ -165,6 +165,8 @@ export function generateModule(project: Project, plantId: string, pattern: Modul
     // The form picked in Generate is the form its channels get (v0.9 E294): a channel that keeps its name kept its old
     // form before, so Generate's *Form* did nothing to it. Only what Generate makes: a point it doesn't make keeps its own.
     const kept: IoPoint = { ...old, pins: p.pins, form: p.form };
+    // Generate's form isn't set by hand on the point (v0.9 E299).
+    delete kept.formByHand;
     if (p.universal) kept.universal = p.universal;
     else delete kept.universal;
     // The pattern's roles go to every channel it makes (v0.6 E27); the old ones were for the old pins.

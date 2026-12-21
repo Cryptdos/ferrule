@@ -657,6 +657,7 @@ function parsePoints(points: unknown, pins: unknown): { points?: IoPoint[]; pins
         ...(isObj(p.channelWas) && text(p.channelWas.module) && text(p.channelWas.point) ? { channelWas: { module: text(p.channelWas.module), point: text(p.channelWas.point) } } : {}),
         ...(text(p.confirmed) ? { confirmed: text(p.confirmed) } : {}),
         ...(p.universal === "in" || p.universal === "io" ? { universal: p.universal } : {}),
+        ...(p.formByHand === true ? { formByHand: true as const } : {}),
         ...(isOutputType(p.outType) ? { outType: p.outType } : {}),
         ...(typeof p.maxA === "number" && Number.isFinite(p.maxA) && p.maxA > 0 ? { maxA: p.maxA } : {}),
       };

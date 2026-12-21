@@ -235,7 +235,7 @@
           {#if !plantItem}
             <td class="form">
               {#each formRow.get(t) ?? [] as q (q.name)}
-                <select value={q.form} aria-label={`${q.name}'s form`} title={`${q.name}'s form`} onchange={(e) => editor.apply((p) => updatePoint(p, item.id, q.name, { form: e.currentTarget.value as PointForm }))}>
+                <select value={q.form} aria-label={`${q.name}'s form`} title={`${q.name}'s form`} onchange={(e) => editor.apply((p) => updatePoint(p, item.id, q.name, { form: e.currentTarget.value as PointForm, formByHand: true }))}>
                   {#if q.form === "none"}<option value="none" disabled>Its form…</option>{/if}
                   {#each FORM_GROUPS as g (g.value)}
                     <optgroup label={g.label}>{#each POINT_FORMS.filter((f) => f.group === g.value) as f (f.value)}<option value={f.value}>{f.label}{f.side ? `  → ${f.side}` : ""}</option>{/each}</optgroup>
