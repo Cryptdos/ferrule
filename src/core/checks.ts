@@ -36,7 +36,7 @@ import { elementLocked, keepsTag, numberingLocked } from "./locks";
 import { columnOf } from "./geometry";
 import { addressChecks } from "./addresses";
 import { address, isMaster, isSlave, isSwitch, lampIn, masterOf, partnerOf, slavesOf, switchPoles } from "./xref";
-import { channelCaps, channelRefuses, drawnOn, fieldPlant, needsChannel, onNetworkOnly } from "./design";
+import { channelCaps, channelRefuses, channelTypes, drawnOn, fieldPlant, needsChannel, onNetworkOnly } from "./design";
 import { devicesOn, networkChain, portName } from "./network";
 import { channelRefs } from "./otherwire";
 import { Nets, wiringOf } from "./wiring";
@@ -1824,9 +1824,14 @@ export function designChecks(project: Project, opts: { oneHop?: boolean } = {}):
         if (hasController) out.push({ level: "warning", message: `${pointName(project, plant, point)} goes to a channel and has none`, ids: [], design: { plant: plant.id, point: point.name } });
         continue;
       }
-      const w = wiringOf(project, plant, point, nets, oneHop);
       const mod = project.plant.find((p) => p.id === point.channel!.module);
       const ch = mod?.points?.find((q) => q.name === point.channel!.point);
+      // On a module's point that isn't a channel (v0.9 E294): its *24V out*, a power or comms point.
+      if (mod && ch && !channelTypes(mod, ch).length) {
+        out.push({ level: "error", message: `${tagOf(plant)} ${point.name} is on ${ch.name}, which isn't a channel`, ids: [], design: { plant: plant.id, point: point.name } });
+        continue;
+      }
+      const w = wiringOf(project, plant, point, nets, oneHop);
       const on = mod && ch ? pointName(project, mod, ch) : `${tagOf(mod ?? { tag: "", prefix: "A" })}:${point.channel.point}`;
       if (w.kind === "review") {
         out.push({
