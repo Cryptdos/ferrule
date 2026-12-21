@@ -21,6 +21,7 @@
   import FieldInput from "./FieldInput.svelte";
   import ProtocolSelect from "./ProtocolSelect.svelte";
   import Steps, { type StepDef } from "./Steps.svelte";
+  import { picked } from "../stepnext";
 
   let { editor, plant, fresh = false, lead, start }: { editor: Editor; plant: PlantItem; fresh?: boolean; lead?: import("svelte").Snippet; start?: { answer?: string; body: import("svelte").Snippet } } = $props();
 
@@ -116,7 +117,8 @@
     return f ? { level: f.level as "error" | "warning", text: f.message } : undefined;
   };
   const powerLabel = (v?: string) => (v === "others" ? "By others" : v === "panel" ? "From the panel" : "None");
-  const markLabel = (v?: string) => (v ? (v === "other" ? `Other: ${plant.markText ?? ""}` : (PLANT_MARKS.find((m) => m.value === v)?.label ?? v)) : "None");
+  /** *Other* isn't an answer until its letters are typed (v0.9 E289): the step stays open for them. */
+  const markLabel = (v?: string) => (v ? (v === "other" ? (plant.markText?.trim() ? `Other: ${plant.markText.trim()}` : undefined) : (PLANT_MARKS.find((m) => m.value === v)?.label ?? v)) : "None");
 
   const drawnSteps: StepDef[] = $derived([
     ...(start ? [{ key: "start", label: "Start from", hint: "Blank, a template, import points or a copy", answer: start.answer }] : []),
@@ -137,7 +139,7 @@
         ]
       : []),
     { key: "mark", label: "Mark", hint: "Fan, Pump, Damper…", answer: has("mark", !!plant.mark) ? markLabel(plant.mark) : undefined },
-    { key: "power", label: "Power", hint: "none, by others, or from the panel", answer: has("power", !!plant.power) ? powerLabel(plant.power) : undefined, flag: flagFor(/power/i) },
+    { key: "power", label: "Power", hint: "none, by others, or from the panel", answer: has("power", !!plant.power) ? powerLabel(plant.power) : undefined, flag: flagFor(/power/i), hold: plant.power === "panel" && powerPointsOf(plant).length > 0 },
     { key: "info", label: "Information", hint: "printed under its box; in the panel", answer: has("info", !!plant.info || !!plant.inPanel) ? [plant.info, plant.inPanel ? "in the panel" : ""].filter(Boolean).join(" · ") || "None" : undefined },
   ]);
   const steps: StepDef[] = $derived.by(() => {
@@ -161,7 +163,7 @@
   {:else if k === "device"}
     <!-- Sorted by name, with a search at its top (v0.9 E50): it can get long. Its own device stays in it. -->
     {#if offered.length > 1}<input type="search" class="devfind" placeholder="Find a device…" bind:value={devFind} aria-label="Find a device" />{/if}
-    <select value={dev?.id ?? ""} class:unset={!dev} onchange={(e) => giveDevice(e.currentTarget.value)} title="The real device it is: given one with terminals, it takes them in order (E267)">
+    <select value={dev?.id ?? ""} class:unset={!dev} onchange={(e) => (giveDevice(e.currentTarget.value), picked(e))} title="The real device it is: given one with terminals, it takes them in order (E267)">
       <option value="">None yet</option>
       {#each found as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
     </select>
@@ -185,23 +187,23 @@
       <button class="chip" class:on={tagWay === "typed"} onclick={() => (tagWay = "typed")}>Other…</button>
     </div>
     {#if tagWay === "family"}
-      <label class="row">Letters <input value={letters} placeholder="e.g. SF" oninput={(e) => (letters = e.currentTarget.value.toUpperCase())} onkeydown={(e) => e.key === "Enter" && proposed && giveTag(proposed)} /></label>
+      <label class="row">Letters <input value={letters} placeholder="e.g. SF" oninput={(e) => (letters = e.currentTarget.value.toUpperCase())} onkeydown={(e) => e.key === "Enter" && proposed && (giveTag(proposed), picked(e))} /></label>
       {#if proposed}
-        <div class="row"><span class="pill good">✓ {proposed} is free</span>{#if proposed !== plant.tag}<button onclick={() => giveTag(proposed)}>Use it</button>{/if}</div>
+        <div class="row"><span class="pill good">✓ {proposed} is free</span>{#if proposed !== plant.tag}<button onclick={(e) => (giveTag(proposed), picked(e))}>Use it</button>{/if}</div>
       {/if}
     {:else if tagWay === "renumber"}
       <label title="The letters its tag starts with when Renumber tags it from where it's drawn (B → B3-12)">Prefix
-        <select value={ownPrefix ? "other" : (plant.prefix ?? "")} onchange={(e) => { const v = e.currentTarget.value; otherPrefix = v === "other"; editor.apply((p) => updatePlant(p, plant.id, { prefix: v === "other" ? (classed ? "" : (plant.prefix ?? "")) : v, tag: "" })); }}>
+        <select value={ownPrefix ? "other" : (plant.prefix ?? "")} onchange={(e) => { const v = e.currentTarget.value; otherPrefix = v === "other"; editor.apply((p) => updatePlant(p, plant.id, { prefix: v === "other" ? (classed ? "" : (plant.prefix ?? "")) : v, tag: "" })); if (v !== "other") picked(e); }}>
           <option value="">None</option>
           {#each PLANT_CLASSES as c (c.letter)}<option value={c.letter}>{c.letter} · {c.label}</option>{/each}
           <option value="other">Other…</option>
         </select>
       </label>
       {#if ownPrefix}
-        <label>Its letters <input value={plant.prefix ?? ""} placeholder="e.g. SEF, AHU" onchange={(e) => editor.apply((p) => updatePlant(p, plant.id, { prefix: e.currentTarget.value }))} /></label>
+        <label>Its letters <input value={plant.prefix ?? ""} placeholder="e.g. SEF, AHU" onchange={(e) => (editor.apply((p) => updatePlant(p, plant.id, { prefix: e.currentTarget.value })), e.currentTarget.value.trim() && picked(e))} /></label>
       {/if}
     {:else}
-      <label>Tag <input value={plant.tag} placeholder="Typed exactly as it's to print" onchange={(e) => giveTag(e.currentTarget.value)} /></label>
+      <label>Tag <input value={plant.tag} placeholder="Typed exactly as it's to print" onchange={(e) => (giveTag(e.currentTarget.value), e.currentTarget.value.trim() && picked(e))} /></label>
       {#if plant.tag && tagTaken(editor.project, plant.tag, plant.id)}<p class="pill warn">{plant.tag} is taken</p>{/if}
     {/if}
     {#if editor.project.numberingLock && plant.tag && !plant.locked}
@@ -209,20 +211,20 @@
     {/if}
   {:else if k === "system"}
     <div class="chips">
-      {#each systems as s (s)}<button class="chip" class:on={plant.system === s} onclick={() => ((autoSystem = false), set({ system: s }), saw("system"))}>{s}</button>{/each}
-      <button class="chip" class:on={!plant.system} onclick={() => ((autoSystem = false), set({ system: "" }), saw("system"))}>No system</button>
+      {#each systems as s (s)}<button class="chip" class:on={plant.system === s} onclick={(e) => ((autoSystem = false), set({ system: s }), saw("system"), picked(e))}>{s}</button>{/each}
+      <button class="chip" class:on={!plant.system} onclick={(e) => ((autoSystem = false), set({ system: "" }), saw("system"), picked(e))}>No system</button>
     </div>
   {:else if k === "connects"}
     <div class="chips">
-      {#each CONNECTS as c (c.value)}<button class="chip" class:on={(plant.connects ?? "hardwired") === c.value && has("connects", !!plant.connects)} onclick={() => (set({ connects: c.value }), saw("connects"))}>{c.label}</button>{/each}
+      {#each CONNECTS as c (c.value)}<button class="chip" class:on={(plant.connects ?? "hardwired") === c.value && has("connects", !!plant.connects)} onclick={(e) => (set({ connects: c.value }), saw("connects"), picked(e))}>{c.label}</button>{/each}
     </div>
   {:else if k === "protocol"}
-    <ProtocolSelect value={plant.protocol ?? ""} onchange={(v) => set({ protocol: v })} />
+    <ProtocolSelect value={plant.protocol ?? ""} onchange={(v, e) => (set({ protocol: v }), v && e && picked(e))} />
   {:else if k === "network"}
     {#if nets.length}
       <div class="chips">
-        {#each nets as n (n.id)}<button class="chip" class:on={plant.network === n.id} onclick={() => (set({ network: n.id }), saw("network"))}>{n.name || "(unnamed)"}{n.protocol ? ` · ${n.protocol}` : ""}</button>{/each}
-        <button class="chip" class:on={!plant.network} onclick={() => (set({ network: "" }), saw("network"))}>None</button>
+        {#each nets as n (n.id)}<button class="chip" class:on={plant.network === n.id} onclick={(e) => (set({ network: n.id }), saw("network"), picked(e))}>{n.name || "(unnamed)"}{n.protocol ? ` · ${n.protocol}` : ""}</button>{/each}
+        <button class="chip" class:on={!plant.network} onclick={(e) => (set({ network: "" }), saw("network"), picked(e))}>None</button>
       </div>
     {:else}
       <p class="hint">No networks yet: + Network in the Network view.</p>
@@ -234,19 +236,20 @@
   {:else if k === "mark"}
     <!-- Tidy rows of tiles, each its mark drawn as the sheet will draw it, its name under it (v0.9 E56). -->
     <div class="marks" role="radiogroup" aria-label="Mark">
-      <button class="mtile" role="radio" aria-checked={!plant.mark && has("mark", false)} class:on={!plant.mark && has("mark", false)} onclick={() => (set({ mark: "" as PlantDesign["mark"] }), saw("mark"))}><MarkTile mark="" /><span>None</span></button>
-      {#each PLANT_MARKS as m (m.value)}<button class="mtile" role="radio" aria-checked={plant.mark === m.value} class:on={plant.mark === m.value} onclick={() => (set({ mark: m.value }), saw("mark"))}><MarkTile mark={m.value} letters={m.value === "other" ? plant.markText : ""} /><span>{m.label}</span></button>{/each}
+      <button class="mtile" role="radio" aria-checked={!plant.mark && has("mark", false)} class:on={!plant.mark && has("mark", false)} onclick={(e) => (set({ mark: "" as PlantDesign["mark"] }), saw("mark"), picked(e))}><MarkTile mark="" /><span>None</span></button>
+      {#each PLANT_MARKS as m (m.value)}<button class="mtile" role="radio" aria-checked={plant.mark === m.value} class:on={plant.mark === m.value} onclick={(e) => (set({ mark: m.value }), saw("mark"), m.value !== "other" && picked(e))}><MarkTile mark={m.value} letters={m.value === "other" ? plant.markText : ""} /><span>{m.label}</span></button>{/each}
     </div>
     {#if plant.mark === "other"}
       <label title="One or two letters sit in a circle; three or four widen it into a lozenge">Its letters (up to {MARK_LETTERS})
-        <input value={plant.markText ?? ""} maxlength={MARK_LETTERS} placeholder="e.g. T, RH, ΔP, CO2, IAQ" onchange={(e) => set({ markText: e.currentTarget.value })} />
+        <input value={plant.markText ?? ""} maxlength={MARK_LETTERS} placeholder="e.g. T, RH, ΔP, CO2, IAQ" onchange={(e) => (set({ markText: e.currentTarget.value }), e.currentTarget.value.trim() && picked(e))} />
       </label>
     {/if}
   {:else if k === "power"}
     <div class="chips">
-      <button class="chip" class:on={!plant.power && has("power", false)} onclick={() => setPower("none")}>None</button>
-      <button class="chip" class:on={plant.power === "others"} onclick={() => setPower("others")} title="Its view prints POWER BY OTHERS">By others</button>
-      <button class="chip" class:on={plant.power === "panel"} onclick={() => setPower("panel")}>From the panel</button>
+      <button class="chip" class:on={!plant.power && has("power", false)} onclick={(e) => (setPower("none"), picked(e))}>None</button>
+      <button class="chip" class:on={plant.power === "others"} onclick={(e) => (setPower("others"), picked(e))} title="Its view prints POWER BY OTHERS">By others</button>
+      <!-- With power points to tick it stays open for them (v0.9 E289), as *Other* does on a mark for its letters. -->
+      <button class="chip" class:on={plant.power === "panel"} onclick={(e) => (setPower("panel"), !powerPointsOf(plant).length && picked(e))}>From the panel</button>
     </div>
     {#if plant.power === "panel"}
       {@const pts = powerPointsOf(plant)}
@@ -266,7 +269,8 @@
       <textarea rows="2" value={plant.info ?? ""} placeholder="Model, rating, supply…" onchange={(e) => (editor.apply((p) => updatePlant(p, plant.id, { info: e.currentTarget.value })), saw("info"))}></textarea>
     </label>
     <label class="tick" title="A power supply, UPS or battery: listed under Panel, drawn above the boundary with solid, numbered wiring, placed on the GA"><input type="checkbox" checked={plant.inPanel === true} onchange={(e) => (set({ inPanel: e.currentTarget.checked }), saw("info"))} /> In the panel</label>
-    {#if fresh}<button onclick={() => saw("info")}>Nothing to add</button>{/if}
+    <!-- Always, and it always ends the step (v0.9 E289): what's typed or ticked above it isn't a pick. -->
+    <button onclick={(e) => (saw("info"), picked(e))}>Nothing to add</button>
   {/if}
 {/snippet}
 

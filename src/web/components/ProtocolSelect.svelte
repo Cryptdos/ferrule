@@ -6,32 +6,33 @@
    */
   import { PROTOCOLS } from "../../core/model";
 
-  let { value, onchange, label = "Protocol" }: { value: string; onchange: (v: string) => void; label?: string } = $props();
+  /** `onchange` has the event too, for a step to take it as a pick made by hand (v0.9 E289). */
+  let { value, onchange, label = "Protocol" }: { value: string; onchange: (v: string, e?: Event) => void; label?: string } = $props();
 
   const listed = $derived(PROTOCOLS.includes(value));
   /** Other picked, with nothing typed yet: kept here until something is. */
   let other = $state(false);
   const showOther = $derived(other || (!!value && !listed));
 
-  function pick(v: string) {
+  function pick(v: string, e: Event) {
     if (v === "\u0000other") {
       other = true;
-      if (listed) onchange("");
+      if (listed) onchange("", e);
       return;
     }
     other = false;
-    onchange(v);
+    onchange(v, e);
   }
 </script>
 
 <span class="proto">
-  <select value={showOther ? "\u0000other" : value} aria-label={label} onchange={(e) => pick(e.currentTarget.value)}>
+  <select value={showOther ? "\u0000other" : value} aria-label={label} onchange={(e) => pick(e.currentTarget.value, e)}>
     <option value="">None</option>
     {#each PROTOCOLS as p (p)}<option value={p}>{p}</option>{/each}
     <option value={"\u0000other"}>Other…</option>
   </select>
   {#if showOther}
-    <input value={listed ? "" : value} placeholder="Which protocol" aria-label="Other protocol" onchange={(e) => onchange(e.currentTarget.value.trim())} />
+    <input value={listed ? "" : value} placeholder="Which protocol" aria-label="Other protocol" onchange={(e) => onchange(e.currentTarget.value.trim(), e)} />
   {/if}
 </span>
 

@@ -21,6 +21,7 @@
   import PointTerminals from "./PointTerminals.svelte";
   import Steps, { type StepDef } from "./Steps.svelte";
   import TypeBadge from "./TypeBadge.svelte";
+  import { picked } from "../stepnext";
 
   let { editor, plant, point }: { editor: Editor; plant: PlantItem; point: IoPoint } = $props();
 
@@ -155,13 +156,13 @@
 
 {#snippet body(k: string)}
   {#if k === "group"}
-    <div class="chips">{#each FORM_GROUPS as g (g.value)}<button class="chip" class:on={group === g.value} onclick={() => pickGroup(g.value)}>{g.label}</button>{/each}</div>
+    <div class="chips">{#each FORM_GROUPS as g (g.value)}<button class="chip" class:on={group === g.value} onclick={(e) => (pickGroup(g.value), picked(e))}>{g.label}</button>{/each}</div>
   {:else if k === "form"}
     {#if !group}
       <p class="hint">Pick its group first.</p>
     {:else}
       {#each POINT_FORMS.filter((f) => f.group === group) as f (f.value)}
-        <button class="card" class:on={point.form === f.value} onclick={() => pickForm(f.value)}>
+        <button class="card" class:on={point.form === f.value} onclick={(e) => (pickForm(f.value), picked(e))}>
           <span class="ct"><strong>{f.label}</strong>{#if pointType(f.value)}<TypeBadge type={pointType(f.value)!} />{/if}</span>
           <span class="cs">{f.hint}</span>
         </button>
@@ -169,7 +170,7 @@
     {/if}
   {:else if k === "signal"}
     <!-- A list grouped by family (v0.9 E61), each group ending with its Other. -->
-    <select class="sigs" aria-label="Signal" value={point.signal ?? ""} onchange={(e) => { const v = e.currentTarget.value; if (v) pickSignal(v); else set({ signal: "" }); }}>
+    <select class="sigs" aria-label="Signal" value={point.signal ?? ""} onchange={(e) => { const v = e.currentTarget.value; if (v) { pickSignal(v); picked(e); } else set({ signal: "" }); }}>
       <option value="">Not set</option>
       {#each sigGroups as sg (sg.label)}
         <optgroup label={sg.label}>{#each sg.list as s (s)}<option value={s}>{isOtherSignal(s) ? "Other" : s}</option>{/each}</optgroup>
@@ -178,7 +179,7 @@
     {#if point.signal && isOtherSignal(point.signal)}<p class="hint">An {point.signal.toLowerCase()}: its channel is judged only as far as that.</p>{/if}
   {:else if k === "sensor"}
     <div class="chips">
-      {#each kinds as kd (kd.value)}<button class="chip" class:on={point.sensor === kd.value} title={kd.hint} onclick={() => set({ sensor: kd.value })}>{kd.label}</button>{/each}
+      {#each kinds as kd (kd.value)}<button class="chip" class:on={point.sensor === kd.value} title={kd.hint} onclick={(e) => (set({ sensor: kd.value }), picked(e))}>{kd.label}</button>{/each}
     </div>
     {#if kinds.length < 4 && point.signal}<p class="hint">Only what a {point.signal} sensor can be.</p>{/if}
   {:else if k === "measures"}
@@ -188,12 +189,13 @@
     <label class="field">Type <input value={point.sensorType ?? ""} placeholder="a curve code or a part number" title="The exact sensor, for reference: shown in the schedules, never read" onchange={(e) => set({ sensorType: e.currentTarget.value })} /></label>
   {:else if k === "goes"}
     <div class="chips">
-      {#each GOES_TO as g (g.value)}<button class="chip" class:on={where === g.value} title={g.hint} onclick={() => { const id = plant.id; const name = point.name; editor.apply((p) => { updateDesignPoint(p, id, name, { goesTo: g.value }); answerStep(p, id, "goes", name); if (g.value === "panel" && point.channel) allocate(p, id, name, null); }); }}>{g.label}</button>{/each}
+      {#each GOES_TO as g (g.value)}<button class="chip" class:on={where === g.value} title={g.hint} onclick={(e) => { const id = plant.id; const name = point.name; editor.apply((p) => { updateDesignPoint(p, id, name, { goesTo: g.value }); answerStep(p, id, "goes", name); if (g.value === "panel" && point.channel) allocate(p, id, name, null); }); picked(e); }}>{g.label}</button>{/each}
     </div>
   {:else if k === "channel"}
     {#each offered as o (o.module.id + o.channel.name)}
       {@const on = point.channel?.module === o.module.id && point.channel.point === o.channel.name}
-      <button class="card" class:on onclick={() => editor.apply((p) => allocate(p, plant.id, point.name, on ? null : { module: o.module.id, point: o.channel.name }))}>
+      <!-- Taking a channel is a pick (v0.9 E289); letting its own go again leaves the step open to pick another. -->
+      <button class="card" class:on onclick={(e) => (editor.apply((p) => allocate(p, plant.id, point.name, on ? null : { module: o.module.id, point: o.channel.name })), !on && picked(e))}>
         <span class="ct"><strong>{plantLabel(o.module)} {o.channel.name}</strong><span class="free">{on ? "this point's" : "free"}</span></span>
         {#if o.channel.label}<span class="cs">{o.channel.label}</span>{/if}
       </button>
@@ -221,7 +223,7 @@
     <PointTerminals {editor} item={plant} {point} />
   {:else if k === "sim"}
     <div class="chips">
-      <button class="chip" class:on={!point.follows?.length} onclick={() => editor.apply((p) => { updatePoint(p, plant.id, point.name, { follows: null }); answerStep(p, plant.id, "sim", point.name); })}>Clicked</button>
+      <button class="chip" class:on={!point.follows?.length} onclick={(e) => (editor.apply((p) => { updatePoint(p, plant.id, point.name, { follows: null }); answerStep(p, plant.id, "sim", point.name); }), picked(e))}>Clicked</button>
       <button class="chip" class:on={!!point.follows?.length} onclick={() => { const first = list.find((x) => x.ref !== pointRef(plant.id, point.name)); if (first) simPoint({ follows: [{ ref: first.ref, on: true }] }); }}>Follows</button>
     </div>
     {#if point.follows?.length}
