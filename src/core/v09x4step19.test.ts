@@ -115,7 +115,8 @@ test("KS-01's START: lit while FANS ON is in, pressed or not; on the door hatche
   expect(!!rest.lamps[l.id]).toBe(false);
   expect(hold(c, rest, s.id, true).lamps[l.id]).toBe(true);
   const g = src("GaLayer.svelte");
-  expect(g).toContain("{#if lens && !on}<circle class=\"lens-hatch\"");
+  // Its lens in its colour since v0.9 E270, where it was hatched.
+  expect(g).toContain("{@const capc = lens ? LAYOUT_COLOURS.lens(pc) : LAYOUT_COLOURS.cap(pc)}");
   expect(g).toContain("{@const on = lens && !!lit?.has(lampIn(project, dp.el)?.el.id ?? \"\")}");
   expect(checkProject(p).filter((f) => /llumin/.test(f.message))).toEqual([]);
 }, 60_000);

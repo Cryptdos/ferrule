@@ -36,6 +36,22 @@ export const LENS: Record<string, [string, string]> = { Rd: ["#a3302a", "#ff3b2e
 const lensOf = (code: string | undefined): [string, string] => LENS[code ?? "Wh"] ?? LENS.Wh!;
 /** A push button's cap by its colour's code. */
 export const CAP: Record<string, string> = { Bk: "#1d1f22", Rd: TONE.red, Gn: "#2a9a4b", Bu: TONE.blue, Ye: TONE.yellow, Wh: TONE.white };
+/** Black or white, whichever reads better on a colour (a lamp's code on its lens, v0.9 E270). */
+export const inkFor = (hex: string): string => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];
+  return 0.2126 * r ** 2.2 + 0.7152 * g ** 2.2 + 0.0722 * b ** 2.2 > 0.18 ? "#000000" : "#ffffff";
+};
+/**
+ * What's coloured on a layout (v0.9 E270, ruled 20 Dec 2026): only what has a colour to set, as it's made. A lamp's lens
+ * unlit, a push button's cap (an illuminated one's lens), an emergency stop's head red, a door isolator's handle by its
+ * *Handle colours*: its collar and its grip. The schematic stays black and white.
+ */
+export const LAYOUT_COLOURS = {
+  lens: (code: string | undefined): string => (LENS[code ?? "Wh"] ?? LENS.Wh!)[0],
+  cap: (code: string | undefined): string => CAP[code ?? "Bk"] ?? CAP.Bk!,
+  estop: TONE.red,
+  handle: (grey: boolean): { collar: string; grip: string; ink: string } => (grey ? { collar: TONE.dark, grip: "#708593", ink: TONE.white } : { collar: TONE.yellow, grip: TONE.red, ink: TONE.black }),
+} as const;
 
 /** Where a part through the door is: `w` × `h` its face, `cut` its hole's width, `proud` how far it stands in front, `gap` from its face to the door's inside, `d` its body behind that. */
 export interface DoorFit {

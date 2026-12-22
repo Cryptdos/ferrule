@@ -74,6 +74,7 @@
   import { secondLabels } from "../../core/devicelabels";
   import { lampGlow } from "../lamps";
   import { deviceById, doorCutout, gaWords, lampColourOf, railNumber } from "../../core/ga";
+  import { LAYOUT_COLOURS, inkFor } from "../../core/models3d";
   import GaLayer from "./GaLayer.svelte";
 
   /** A GA sheet's enclosure (or door) and items, drawn at its scale (grid units, like the rest of the sheet). */
@@ -309,11 +310,6 @@
   <pattern id="ga-gnye" width="1.2" height="1.2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
     <rect width="1.2" height="1.2" fill="#f2d21b" />
     <rect width="0.6" height="1.2" fill="#2f9e44" />
-  </pattern>
-  <!-- A lamp's lens on the door (v0.8 E141, E231): a bold diagonal hatch in black under its colour code. -->
-  <!-- In the lens's own units (v0.9 E37): it scales with the part, the same on the canvas and in any view or export. -->
-  <pattern id="ga-lens-hatch" width="0.16" height="0.16" patternUnits="objectBoundingBox" patternContentUnits="objectBoundingBox" patternTransform="rotate(45)">
-    <line x1="0" y1="0" x2="0" y2="0.16" stroke="#000" stroke-width="0.036" />
   </pattern>
 </defs>
 <!-- A door device's tag: under it on paper; on the canvas at its foot, inside its outline (v0.9 E117). -->
@@ -622,22 +618,25 @@
           {@const ringW = Math.min(0.25, R * 0.33)}
           <!-- 0 and I just past their ticks, on the plate, or past its edge where it's too small on paper to hold them. -->
           {@const at = m / 2 - R < ms * 0.95 ? m / 2 + ms * 0.65 : Math.min(R * 1.65, m / 2 - ms * 0.5)}
+          <!-- By its device's Handle colours (v0.9 E270, shown in 3D before): its collar, red on yellow or black and grey. -->
+          {@const hc = LAYOUT_COLOURS.handle(deviceById(project, dp.el.device)?.handleColours === "black-grey")}
           <rect class="device" {x} {y} width={w} height={h} />
+          <circle class="collar" {cx} {cy} r={m / 2} style:fill={hc.collar} />
           {#each [a0, a1] as a, i (i)}
             {@const d = dir(a)}
             {@const far = Math.min(R * 1.35, at - ms * 0.45)}
             <line class="tick" x1={cx + d[0] * R} y1={cy + d[1] * R} x2={cx + d[0] * far} y2={cy + d[1] * far} />
-            <text class="mark" x={cx + d[0] * at} y={cy + d[1] * at + ms * 0.35} style:font-size="{ms}px" text-anchor="middle">{i ? "I" : "0"}</text>
+            <text class="mark" x={cx + d[0] * at} y={cy + d[1] * at + ms * 0.35} style:font-size="{ms}px" style:fill={at < m / 2 ? hc.ink : undefined} text-anchor="middle">{i ? "I" : "0"}</text>
           {/each}
           {#if lv}
             {@const L = u(lv.length)}
             {@const d0 = dir(p0)}
             {@const d1 = dir(p1)}
             <path class="lever-swing" d="M {cx + d0[0] * L} {cy + d0[1] * L} A {L} {L} 0 {Math.abs(p1 - p0) > 180 ? 1 : 0} {p1 > p0 ? 1 : 0} {cx + d1[0] * L} {cy + d1[1] * L}" />
-            <polygon class="lever" points="{P(0, -R * 0.5)} {P(Math.max(R, L - R * 0.35), -R * 0.32)} {P(L, 0)} {P(Math.max(R, L - R * 0.35), R * 0.32)} {P(0, R * 0.5)}" />
-            <circle class="bezel" {cx} {cy} r={R} style:stroke-width={ringW} />
+            <polygon class="lever" points="{P(0, -R * 0.5)} {P(Math.max(R, L - R * 0.35), -R * 0.32)} {P(L, 0)} {P(Math.max(R, L - R * 0.35), R * 0.32)} {P(0, R * 0.5)}" style:fill={hc.grip} />
+            <circle class="bezel" {cx} {cy} r={R} style:stroke-width={ringW} style:fill={hc.grip} />
           {:else}
-            <circle class="bezel" {cx} {cy} r={R} style:stroke-width={ringW} />
+            <circle class="bezel" {cx} {cy} r={R} style:stroke-width={ringW} style:fill={hc.grip} />
             <!-- Each side from the ring to the ring: where a line that far off the middle meets it. -->
             {@const on2 = (s: number) => Math.sqrt(Math.max(0, 1 - s * s)) * R}
             <polyline class="grip" points="{P(on2(0.17), -R * 0.17)} {P(-on2(0.38), -R * 0.38)}" />
@@ -677,8 +676,9 @@
           <!-- Its bezel, a heavy outer ring (E231). An emergency stop's mushroom head is a dashed ring outside its bezel, wider
                than its hole: at the device's edge, its bezel inside it, so it keeps off its legend. -->
           {@const estop = dp.kind === "pushbutton" && dp.el.params.head === "estop"}
-          {#if estop}<circle class="head" {cx} {cy} r={Math.min(w, h) / 2} pathLength="100" />{/if}
-          <circle class="bezel" {cx} {cy} r={estop ? r * 0.85 : r} style:stroke-width={bezelW} />
+          <!-- Its head red (v0.9 E270): what has a colour to set is drawn in it, as it's made. -->
+          {#if estop}<circle class="head" {cx} {cy} r={Math.min(w, h) / 2} pathLength="100" style:fill={LAYOUT_COLOURS.estop} />{/if}
+          <circle class="bezel" {cx} {cy} r={estop ? r * 0.85 : r} style:stroke-width={bezelW} style:fill={estop ? LAYOUT_COLOURS.estop : undefined} />
           {#if dp.kind === "lamp"}
             {@const code = lampColourOf(project, dp.el)}
             {@const on = !!lit?.has(dp.el.id)}
@@ -687,18 +687,18 @@
               <circle class="glow" {cx} {cy} r={r * 1.9} style:fill={lampGlow(lampColourOf(project, dp.el))} />
               <circle class="lens lit" {cx} {cy} r={r * 0.72} style:fill={lampGlow(lampColourOf(project, dp.el))} />
             {:else}
-              <!-- Its colour said by its code over a bold hatch (v0.8 E141, E231): nothing on a layout is printed in colour.
-                   In Simulate an unlit lamp is drawn dim, its code too. -->
-              <circle class="lens" class:off={!!lit} {cx} {cy} r={r * 0.72} />
-              <circle class="lens-hatch" class:off={!!lit} {cx} {cy} r={r * 0.72} />
+              <!-- In its colour, unlit (v0.9 E270, in place of v0.8 E141's hatch), its code on it in black or white, whichever
+                   reads, so printed in black and white nothing's lost. In Simulate an unlit lamp is drawn dim, its code too. -->
+              {@const lc = LAYOUT_COLOURS.lens(code)}
+              <circle class="lens" class:off={!!lit} {cx} {cy} r={r * 0.72} style:fill={lc} />
               {@const c = codeIn([code], r * 0.72)}
-              {#if c}<text class="code halo" class:off={!!lit} x={cx} y={cy + c.baselines[0]!} font-size={c.size} style:stroke-width={c.size * 0.2} text-anchor="middle">{code}</text>{/if}
+              {#if c}<text class="code halo" class:off={!!lit} x={cx} y={cy + c.baselines[0]!} font-size={c.size} style:stroke-width={c.size * 0.2} style:fill={inkFor(lc)} style:stroke={lc} text-anchor="middle">{code}</text>{/if}
             {/if}
           {:else if dp.kind === "pushbutton"}
             {#if estop}
               <!-- An emergency stop is identified only (v0.8 E141): ES, large, inside its bezel (E231). -->
               {@const c = doorCode(["ES"], r * 0.85 - 0.16, CODE_MIN, CODE_MAX) ?? doorCode(["ES"], r * 0.85, CODE_MIN, CODE_MAX)}
-              {#if c}<text class="code halo" x={cx} y={cy + c.baselines[0]!} font-size={c.size} style:stroke-width={c.size * 0.2} text-anchor="middle">ES</text>{/if}
+              {#if c}<text class="code halo" x={cx} y={cy + c.baselines[0]!} font-size={c.size} style:stroke-width={c.size * 0.2} style:fill={inkFor(LAYOUT_COLOURS.estop)} style:stroke={LAYOUT_COLOURS.estop} text-anchor="middle">ES</text>{/if}
             {:else}
               <!-- PB over its device's colour, black with none (v0.8 E141); a second thin ring inside the first, its cap
                    (E231), so a button is told from a lamp even where the code won't fit. -->
@@ -712,12 +712,14 @@
                 <circle class="glow" {cx} {cy} r={r * 1.9} style:fill={lampGlow(pc)} />
                 <circle class="lens lit" {cx} {cy} r={r * 0.72} style:fill={lampGlow(pc)} />
               {/if}
-              <circle class="button-in" class:clear={on} {cx} {cy} r={r * 0.58} />
-              {#if lens && !on}<circle class="lens-hatch" class:off={!!lit} {cx} {cy} r={r * 0.58} />{/if}
+              <!-- Its cap in its device's colour, an illuminated one's lens in its lens's, unlit (v0.9 E270); PB and the code on
+                   it in black or white, whichever reads. -->
+              {@const capc = lens ? LAYOUT_COLOURS.lens(pc) : LAYOUT_COLOURS.cap(pc)}
+              <circle class="button-in" class:clear={on} class:off={lens && !!lit && !on} {cx} {cy} r={r * 0.58} style:fill={on ? undefined : capc} />
               {@const c = on ? null : codeIn(["PB", pc], r * 0.58)}
               {#if c}
                 {#each ["PB", pc] as t, i (i)}
-                  <text class="code halo" class:off={lens && !!lit} x={cx} y={cy + c.baselines[i]!} font-size={c.size} style:stroke-width={c.size * 0.2} text-anchor="middle">{t}</text>
+                  <text class="code halo" class:off={lens && !!lit} x={cx} y={cy + c.baselines[i]!} font-size={c.size} style:stroke-width={c.size * 0.2} style:fill={inkFor(capc)} style:stroke={capc} text-anchor="middle">{t}</text>
                 {/each}
               {/if}
             {/if}
@@ -1231,12 +1233,9 @@
     stroke: #000;
     stroke-width: 0.07;
   }
-  .lens-hatch {
-    fill: url(#ga-lens-hatch);
-    stroke: none;
-  }
-  .lens-hatch.off {
-    opacity: 0.4;
+  /* An illuminated button's lens unlit in Simulate (v0.9 E270): dim, as a lamp's is. */
+  .button-in.off {
+    fill-opacity: 0.25;
   }
   .code {
     font-weight: 600;
@@ -1306,6 +1305,11 @@
   }
   .grip {
     fill: none;
+  }
+  /* A handle's collar (v0.9 E270): in its colour, under its marks. */
+  .collar {
+    stroke: #000;
+    stroke-width: 0.07;
   }
   .lever-swing {
     fill: none;
