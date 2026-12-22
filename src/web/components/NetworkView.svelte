@@ -13,7 +13,7 @@
   import { deletePlant, ethernetGroups, portGroups, setDevices, updatePlant } from "../../core/ops";
   import { EQUIPMENT_KINDS, NET_PORT_KINDS, addEquipment, addEquipmentPorts, equipmentLabel, equipmentOf, moveEquipmentPort, portsText, removeEquipmentPort, setEquipmentKind, updateEquipmentPort } from "../../core/equipment";
   import { FIBRE_CONNECTORS, type EquipmentKind, type FibreConnector, type NetPortKind } from "../../core/model";
-  import { deleteNetwork, devicesOn, kindsFor, networkData, networkOrder, networkDiagram, offeredFor, onNetworkList, orderNetwork, putOnNetwork, setGroupPlaces, updateNetwork } from "../../core/network";
+  import { deleteNetwork, devicesOn, kindsFor, protocolsFor, networkData, networkOrder, networkDiagram, offeredFor, onNetworkList, orderNetwork, putOnNetwork, setGroupPlaces, updateNetwork } from "../../core/network";
   import { NET_SHEET_H } from "../../core/networkdraw";
   import { plantLabel } from "../../core/ops";
   import type { Editor } from "../editor.svelte";
@@ -175,9 +175,10 @@
   const netSteps: StepDef[] = $derived(
     net
       ? [
-          { key: "protocol", label: "Protocol", answer: net.protocol },
-          // Only the kinds its protocol can be (v0.9 E53); with one, set by itself and folded.
-          { key: "kind", label: "Kind", hint: kindsFor(net.protocol).length > 1 ? "a LAN or a bus" : "its protocol's", answer: net.kind === "lan" ? "LAN" : "Bus", auto: kindsFor(net.protocol).length === 1 },
+          // Its kind first (v0.9 E309): set when it was made, from + Network ▾'s pick, and changeable; then only the
+          // protocols that run on it.
+          { key: "kind", label: "Kind", hint: "a LAN or a bus", answer: net.kind === "lan" ? "LAN" : "Bus" },
+          { key: "protocol", label: "Protocol", hint: net.kind === "lan" ? "those that run on a LAN" : "those that run on a bus", answer: net.protocol },
           { key: "port", label: "Port", hint: "the port it leaves from", answer: portName(net) || undefined },
           ...fields.network.map((f) => ({
             key: `f:${f.key}`,
@@ -605,7 +606,7 @@
       <Flyout title="Network: {net.name}" hint="{[net.protocol, net.kind === 'lan' ? 'LAN' : 'Bus', portName(net)].filter(Boolean).join(' · ')} · Esc closes it" icon="network" onclose={() => (setUp = false)} done remove={{ label: "Delete network", run: () => { if (confirm(`Delete ${net.name}? Its devices stay, on no network.`)) editor.apply((p) => deleteNetwork(p, net.id)); } }}>
         <div class="sel">
           <label>Name <input value={net.name} onchange={(e) => editor.apply((p) => updateNetwork(p, net.id, { name: e.currentTarget.value }))} /></label>
-          <!-- Its settings as steps (v0.8 E348): Protocol, Kind, Port, its protocol's fields (Baud rate, Parity and stop
+          <!-- Its settings as steps (v0.8 E348): Kind, then Protocol (v0.9 E309), Port, its protocol's fields (Baud rate, Parity and stop
                bits…), Addresses, Return leg on a bus. -->
           <Steps steps={netSteps} bind:open={netOpen} body={netBody} />
         </div>
@@ -617,14 +618,16 @@
 {#snippet netBody(k: string)}
   {#if net}
     {#if k === "protocol"}
-      <ProtocolSelect value={net.protocol} onchange={(v, e) => (editor.apply((p) => updateNetwork(p, net.id, { protocol: v })), v && e && stepPicked(e))} />
+      <!-- Only the protocols that run on its kind (v0.9 E309); Other… typed fits either. -->
+      <ProtocolSelect value={net.protocol} only={protocolsFor(net.kind)} onchange={(v, e) => (editor.apply((p) => updateNetwork(p, net.id, { protocol: v })), v && e && stepPicked(e))} />
     {:else if k === "kind"}
-      <!-- A LAN or a bus (v0.8 E293): a LAN is drawn as it's wired, through any network switch it passes. -->
+      <!-- A LAN or a bus (v0.8 E293), asked first (v0.9 E309): a LAN is drawn as it's wired, through any network switch it
+           passes. Changed to one its protocol doesn't run on, the protocol is cleared and its step opens. -->
       <div class="chips">
-        {#if kindsFor(net.protocol).includes("lan")}<button class="chip" class:on={net.kind === "lan"} onclick={(e) => (editor.apply((p) => updateNetwork(p, net.id, { kind: "lan" })), stepPicked(e))}>LAN</button>{/if}
-        {#if kindsFor(net.protocol).includes("bus")}<button class="chip" class:on={net.kind === "bus"} onclick={(e) => (editor.apply((p) => updateNetwork(p, net.id, { kind: "bus" })), stepPicked(e))}>Bus</button>{/if}
+        <button class="chip" class:on={net.kind === "lan"} onclick={(e) => (editor.apply((p) => updateNetwork(p, net.id, { kind: "lan" })), stepPicked(e))}>LAN</button>
+        <button class="chip" class:on={net.kind === "bus"} onclick={(e) => (editor.apply((p) => updateNetwork(p, net.id, { kind: "bus" })), stepPicked(e))}>Bus</button>
       </div>
-      {#if kindsFor(net.protocol).length === 1}<p class="hint">{net.protocol} is always a {net.kind === "lan" ? "LAN" : "bus"}: set by its protocol.</p>{/if}
+      {#if net.protocol && kindsFor(net.protocol).length === 1}<p class="hint">{net.protocol} runs only on a {net.kind === "lan" ? "LAN" : "bus"}: changing the kind clears it, to pick one that runs on the other.</p>{/if}
     {:else if k === "port"}
           <label>
             <select value={net.port ? `${net.port.plant}|${net.port.group}` : ""} onchange={(e) => { const v = e.currentTarget.value; const [plant, group] = v.split("|"); editor.apply((p) => updateNetwork(p, net.id, { port: v ? { plant: plant!, group: group! } : null })); stepPicked(e); }}

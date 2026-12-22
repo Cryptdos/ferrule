@@ -6,7 +6,7 @@
  * it. The Network view and the network sheet both draw `networkDiagram`, from
  * the data, long runs shortened with a count.
  */
-import { newId, type NetPortKind, type Network, type Page, type PlantItem, type Project, plantLabel } from "./model";
+import { PROTOCOLS, newId, type NetPortKind, type Network, type Page, type PlantItem, type Project, plantLabel } from "./model";
 import { OpError, addElement, addLayoutSheet, ethernetGroups, getPlant, portGroups } from "./ops";
 import type { NetworkData, NetworkRun } from "./networkdraw";
 import { addressText, settingsText, type DeviceComms } from "./addresses";
@@ -232,6 +232,15 @@ export function kindsFor(protocol: string): ("lan" | "bus")[] {
   return ["lan", "bus"];
 }
 
+/**
+ * The protocols that run on a kind of network (v0.9 E309): `kindsFor()` read the other way, so a network's *Protocol*
+ * step, after its *Kind*, offers only these. One that runs on both (KNX) is offered on both; one typed under *Other*
+ * fits either.
+ */
+export function protocolsFor(kind: "lan" | "bus"): string[] {
+  return PROTOCOLS.filter((p) => kindsFor(p).includes(kind));
+}
+
 /** Add a network: "LAN 1", "Bus 1"… with its kind and protocol (a kind its protocol can't be is its protocol's, v0.9 E53). */
 export function addNetwork(project: Project, kind: "lan" | "bus" = "lan", protocol = ""): Network {
   const list = project.networks ?? [];
@@ -248,8 +257,10 @@ export function addNetwork(project: Project, kind: "lan" | "bus" = "lan", protoc
 export function updateNetwork(project: Project, id: string, patch: Partial<Omit<Network, "id" | "port" | "returnInPanel" | "sitsOn">> & { port?: Network["port"] | null; returnInPanel?: boolean; sitsOn?: boolean }): void {
   const n = project.networks?.find((x) => x.id === id);
   if (!n) throw new OpError("No such network");
-  // Its kind is one its protocol can be (v0.9 E53): a protocol with one sets it; a kind it can't be is refused, before
-  // anything changes.
+  // Its kind is one its protocol can be (v0.9 E53): a protocol with one sets it. The kind is asked first since v0.9 E309:
+  // changed to one its protocol doesn't run on, the protocol is cleared, to be picked again from those that do; a
+  // protocol and a kind it can't be, given together, are refused before anything changes.
+  if (patch.kind !== undefined && patch.protocol === undefined && !kindsFor(n.protocol).includes(patch.kind === "lan" ? "lan" : "bus")) patch = { ...patch, protocol: "" };
   const proto = patch.protocol !== undefined ? patch.protocol.trim() : n.protocol;
   const allowed = kindsFor(proto);
   if (patch.kind !== undefined && !allowed.includes(patch.kind === "lan" ? "lan" : "bus")) throw new OpError(`${proto} can't be a ${patch.kind === "lan" ? "LAN" : "bus"}`);

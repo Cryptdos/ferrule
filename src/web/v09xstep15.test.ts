@@ -38,10 +38,11 @@ describe("v0.9 E53: a network's kind offered by its protocol", () => {
     expect(kinds("Our own")).toEqual(["lan", "bus"]);
   });
 
-  test("M-Bus can't be a LAN: refused, and nothing changes", () => {
+  test("M-Bus can't be a LAN: given together, refused, and nothing changes", () => {
     const p = newProject("t");
     const n = net.addNetwork(p, "bus", "M-Bus");
-    expect(() => net.updateNetwork(p, n.id, { kind: "lan", name: "Meters" })).toThrow("M-Bus can't be a LAN");
+    // The kind alone clears the protocol since v0.9 E309 (the kind asked first); with the protocol given too, refused.
+    expect(() => net.updateNetwork(p, n.id, { kind: "lan", protocol: "M-Bus", name: "Meters" })).toThrow("M-Bus can't be a LAN");
     expect(n.kind).toBe("bus");
     expect(n.name).not.toBe("Meters");
   });
@@ -58,10 +59,11 @@ describe("v0.9 E53: a network's kind offered by its protocol", () => {
     expect(net.addNetwork(p, "lan", "M-Bus").kind).toBe("bus");
   });
 
-  test("Kind offers only its protocol's, and with one it's set and folded", () => {
-    expect(view).toContain('auto: kindsFor(net.protocol).length === 1');
-    expect(view).toContain('{#if kindsFor(net.protocol).includes("lan")}');
-    expect(view).toContain('{#if kindsFor(net.protocol).includes("bus")}');
+  test("Kind offers both, asked first since v0.9 E309; the protocols are narrowed to it", () => {
+    expect(view).not.toContain('auto: kindsFor(net.protocol).length === 1');
+    expect(view).toContain('<button class="chip" class:on={net.kind === "lan"}');
+    expect(view).toContain('<button class="chip" class:on={net.kind === "bus"}');
+    expect(view).toContain("only={protocolsFor(net.kind)}");
   });
 });
 
