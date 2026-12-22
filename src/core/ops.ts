@@ -68,7 +68,7 @@ import {
   type Jumper,
 } from "./model";
 import { canFlip, linkEndTurn, partName, viewLayout, viewLeastWidth, viewTerminalKey, allowedRotation, benchOf, canRotate, nextRotation, tidySelector, parseMade, selectorPoles, selectorPositions, defaultParams, isBar, formatPoints, getSymbol, partPoints, requireSymbol, terminalPoint, terminalNames, viewSides, type ViewSide } from "./symbols";
-import { channelShown, controllerOfModule, moduleTitle, channelRuns, channelsFree, freeSections, goneOn, goneText, moduleDrawn, moduleRuns, moduleType, moduleTypeName, nextRun, otherSection, plantDrawnOnce, powerTerminals, runFromTerminals, runOf, undrawnChannels, runTerminals, sectionTerminals, sectionsDrawn, sharedPins, tidyPower, tidyRuns, viewSections, viewsOf, wiresOnGone, type PlantSection, rolesFor, tidyOutputRoles } from "./modules";
+import { channelShown, controllerOfModule, moduleTitle, channelRuns, channelsFree, freeSections, goneOn, goneText, moduleDrawn, moduleRuns, moduleType, moduleTypeName, nextRun, otherSection, plantDrawnOnce, powerTerminals, runFromTerminals, runOf, undrawnChannels, runTerminals, sectionTerminals, sectionsDrawn, sharedPins, syncModuleCommons, tidyPower, tidyRuns, viewSections, viewsOf, wiresOnGone, type PlantSection, rolesFor, tidyOutputRoles } from "./modules";
 import { channelLabel, renamePointDesign, tidyDesign } from "./design";
 import { cleanPoints, formLabel, formatQuickEntry, mergePoints, isInputForm, missingRefs, parseQuickEntry, pointOfPin, printedPin, QuickEntryError, quickEntrySettings, tidyRoles } from "./points";
 import { goneWas, isBlankKey, isGone, isWholeNumber, numberTerminals, numbersHidden, terminalById, terminalName, terminalNumber, terminalLabel, terminalsWithoutId } from "./terminals";
@@ -4430,6 +4430,12 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
     if (r.length) dev.diReads = r;
     else delete dev.diReads;
   }
+  // Its commons (v0.9 E330, R46): linked inside or each its own, every module that's this device taking it; or nothing.
+  if ("commons" in patch) {
+    if (patch.commons === "linked" || patch.commons === "each") dev.commons = patch.commons;
+    else delete dev.commons;
+    syncModuleCommons(project);
+  }
   for (const k of ["doMaxA", "outMaxA"] as const) {
     if (!(k in patch)) continue;
     const v = patch[k];
@@ -4744,6 +4750,8 @@ export function setDevices(project: Project, keys: string[], deviceId: string | 
   }
   for (const page of project.pages)
     for (const it of page.gaItems ?? []) if (it.kind === "device" && !it.part && ((it.module && touched.has(it.module)) || it.refs?.some((r) => touched.has(r)))) fitGaItem(project, it);
+  // A module given a device that says how its commons are takes it (v0.9 E330, R46).
+  syncModuleCommons(project);
   return took;
 }
 

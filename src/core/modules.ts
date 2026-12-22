@@ -381,6 +381,26 @@ export function channelShown(item: PlantItem, pt: IoPoint, shown: ReadonlySet<st
   return ownPins(item, pt).some((t) => shown.has(t));
 }
 
+/** What a module's device says of its commons (v0.9 E330, R46): *linked*, *each*, or nothing said. */
+export function deviceCommons(project: Project, item: PlantItem): "linked" | "each" | undefined {
+  const dev = item.device ? project.devices?.find((d) => d.id === item.device) : undefined;
+  return dev?.commons;
+}
+
+/** Every module whose device says how its commons are takes it (v0.9 E330, R46): after a device is given or changed. */
+export function syncModuleCommons(project: Project): void {
+  for (const item of project.plant) {
+    if (!item.module) continue;
+    const said = deviceCommons(project, item);
+    if (!said) continue;
+    // Its commons in terminal order, as `controllers.ts` has them.
+    const set = sharedPins(item);
+    const shared = item.terminals.filter((t) => set.has(t));
+    if (said === "linked" && shared.length > 1) item.module.commons = [shared];
+    else delete item.module.commons;
+  }
+}
+
 /** Terminals more than one point of an item has: its shared commons (v0.8 E85). */
 export function sharedPins(item: PlantItem): Set<string> {
   const seen = new Set<string>();

@@ -299,6 +299,11 @@ export interface DeviceEntry {
    */
   diWets?: string;
   diReads?: string[];
+  /**
+   * A controller module's commons (v0.9 E330, R46): *linked* inside it, as most datasheets have them, or *each* its own;
+   * said here, every module that's this device takes it, and its *Commons* step shows the device's.
+   */
+  commons?: "linked" | "each";
   /** A lamp's test terminal (v0.8 E291). */
   testPin?: boolean;
   /** A transformer's safety isolating mark (v0.8 E291). */
@@ -512,6 +517,11 @@ export interface ProjectDevice {
    */
   diWets?: string;
   diReads?: string[];
+  /**
+   * A controller module's commons (v0.9 E330, R46): *linked* inside it, as most datasheets have them, or *each* its own;
+   * said here, every module that's this device takes it, and its *Commons* step shows the device's.
+   */
+  commons?: "linked" | "each";
   /** A lamp's test terminal (v0.8 E291). */
   testPin?: boolean;
   /** A transformer's safety isolating mark (v0.8 E291). */
@@ -575,7 +585,7 @@ export const noShaft = (d: { style?: unknown } | undefined): boolean => d?.style
 /** Whether it has a part on the door with a size of its own (v0.9 E93): a rotary isolator's handle, a cam switch's front plate. */
 export const hasFront = (d: { kind?: unknown; style?: unknown }): boolean => (d.kind === "isolator" && !noShaft(d)) || (d.kind === "selector" && d.style === "cam");
 
-function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "mounting" | "ownPlate" | "holdsMarker" | "model3d" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "pan" | "handleW" | "handleH" | "proud" | "handleColours" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | "diWets" | "diReads" | DrivenField> {
+function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "mounting" | "ownPlate" | "holdsMarker" | "model3d" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "pan" | "handleW" | "handleH" | "proud" | "handleColours" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | "diWets" | "diReads" | "commons" | DrivenField> {
   const pos = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0;
   const t = o.takes as Record<string, unknown> | undefined;
   const g = o.gives as Record<string, unknown> | undefined;
@@ -610,6 +620,7 @@ function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "take
     ...(isOutputType(o.doType) ? { doType: o.doType } : {}),
     ...(typeof o.diWets === "string" && isDigitalVoltage(o.diWets) ? { diWets: o.diWets } : {}),
     ...(Array.isArray(o.diReads) && sortDigital(o.diReads.map(String)).length ? { diReads: sortDigital(o.diReads.map(String)) } : {}),
+    ...(o.commons === "linked" || o.commons === "each" ? { commons: o.commons } : {}),
     ...(pos(o.doMaxA) ? { doMaxA: o.doMaxA as number } : {}),
     ...(pos(o.outMaxA) ? { outMaxA: o.outMaxA as number } : {}),
     ...(o.kind === "assembly" ? { pan: parsePan(o.pan) } : {}),

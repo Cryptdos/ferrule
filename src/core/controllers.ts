@@ -10,7 +10,8 @@ import { OpError, addGaItem, addPlant, addProjectDevice, deletePlant, getPlant, 
 import type { DeviceEntry, ModuleTemplate, ProjectDevice } from "./devices";
 import { moduleGaSize, snapToRail } from "./ga";
 import type { GaItem } from "./model";
-import { moduleTypeName, defaultPattern, generateAdds, generatePins, moduleType, type ModulePattern } from "./modules";
+import { moduleTypeName, defaultPattern, deviceCommons, generateAdds, generatePins, moduleType, type ModulePattern } from "./modules";
+export { deviceCommons, syncModuleCommons } from "./modules";
 import { cleanPoints } from "./points";
 import { tidyDesign } from "./design";
 
@@ -94,11 +95,14 @@ export function sharedPins(item: PlantItem): string[] {
 /**
  * *Commons are linked inside the module* (v0.4.x M6): its shared pins are one
  * point in Simulate and in the wiring check, and its view shows the link. Off,
- * each is a pin of its own, as in files from before.
+ * each is a pin of its own, as in files from before. Its device's say governs
+ * (v0.9 E330, R46): with one that says, it's set there, not here.
  */
 export function setModuleCommons(project: Project, plantId: string, on: boolean): void {
   const item = getPlant(project, plantId);
   if (!item.module) throw new OpError(`${item.tag || "That"} isn't a controller's module`);
+  const said = deviceCommons(project, item);
+  if (said && (said === "linked") !== on) throw new OpError(`Its device says its commons are ${said === "linked" ? "linked inside" : "each its own"}: change it on the device`);
   const shared = sharedPins(item);
   if (on && shared.length > 1) item.module.commons = [shared];
   else delete item.module.commons;

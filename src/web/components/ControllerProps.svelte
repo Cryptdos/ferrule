@@ -6,7 +6,7 @@
    * A module's terminals are in the Terminals window.
    */
   import { allocate, channelLabel, channelTypes, pointOnChannel, signalGroups, signalsFor, updateChannel } from "../../core/design";
-  import { moveSlot, removeSlot, saveModuleDevice, setModuleCommons, setSlotAddress, sharedPins, updateController, updateModule } from "../../core/controllers";
+  import { deviceCommons, moveSlot, removeSlot, saveModuleDevice, setModuleCommons, setSlotAddress, sharedPins, updateController, updateModule } from "../../core/controllers";
   import { isOutputForm, pointName, pointRef, things } from "../../core/points";
   import { MODULE_TYPES, inputsOf, moduleType, moduleTypeName, outputLimit, slotAddress, viewsOf } from "../../core/modules";
   import { FORM_GROUPS, isOtherSignal, OUTPUT_TYPES, POINT_FORMS, type ModuleType, type OutputType, type PointForm } from "../../core/model";
@@ -92,6 +92,9 @@
     const id = module.id;
     editor.apply((p) => updateModule(p, id, patch));
   };
+  /** What its device says of its commons (v0.9 E330, R46), and how they are. */
+  const commonsSaid = $derived(module ? deviceCommons(editor.project, module) : undefined);
+  const commonsLinked = $derived(!!module?.module?.commons?.length);
   const modDrawn: StepDef[] = $derived(
     module && ctrl
       ? [
@@ -105,6 +108,10 @@
             : []),
           ...(outs.length
             ? [{ key: "outputs", label: "Outputs", hint: "its digital outputs' kind and most", answer: [modOut.type ? OUTPUT_TYPES.find((t) => t.value === modOut.type)?.label : "", modOut.maxA ? `${modOut.maxA} A` : ""].filter(Boolean).join(", ") || undefined }]
+            : []),
+          // Its commons (v0.9 E330): a step of its own, where it has more than one; its device's where it says (R46).
+          ...(sharedPins(module).length > 1
+            ? [{ key: "commons", label: "Commons", hint: "joined inside it, or each its own", answer: `${commonsLinked ? "Linked inside" : "Each its own"}${commonsSaid ? " · its device's" : ""}` }]
             : []),
         ]
       : [],
@@ -199,19 +206,11 @@
     {/if}
   </div>
 {:else if part === "strip" && module && ctrl}
-  {@const m = module.module!}
   <!-- A module's set-up as steps (v0.8 E348, in place of E292's strip under the rail): Type, Channels, Address, Device, and
        its digital outputs' kind and most, set for all of them at once (E338: a channel set apart is marked on its row). -->
   <div class="who"><strong>{plantLabel(module)}</strong> <span class="hint">module {slotIndex + 1} of {ctrl.slots.length}</span></div>
   <Steps steps={modSteps} bind:open={modOpen} body={modBody} />
-  <div class="links">
-    {#each viewsOf(editor.project, module.id) as v (v.el.id)}<button class="link" onclick={() => editor.goTo(v.el.id)} title="Go to it on the drawing">sheet {v.page.number}, column {v.address.split("-")[1]}</button>{:else}<span class="hint">not drawn yet</span>{/each}
-  </div>
-  {#if sharedPins(module).length > 1}
-    <label class="tick" title="Its commons (C, RET, 0 V) are joined inside the module, as its datasheet has it: one return carries them all, in Simulate and the wiring check, and its view shows the link">
-      <input type="checkbox" checked={!!m.commons?.length} onchange={(e) => editor.apply((p) => setModuleCommons(p, module.id, e.currentTarget.checked))} /> Commons linked inside
-    </label>
-  {/if}
+  <!-- Its views' link is in its page head's line (v0.9 E330), its commons a step. -->
   <!-- Its moves, Terminals, Save as device and Delete are in its page's head (v0.9 E48), not here. -->
 {:else if part === "strip" && ctrl && pick.slot !== undefined && ctrl.slots[pick.slot]?.spare}
   <div class="strip">
@@ -302,6 +301,18 @@
         onreads={(v) => setInputs({ diReads: v })}
       />
       <p class="hint">Set for all {ins.length} of its digital inputs: a plant's digital voltage point on one is offered only the voltages it reads.</p>
+    {:else if k === "commons"}
+      <!-- Its commons (v0.9 E330): linked inside, one return carrying them all in Simulate and the wiring check, its view
+           showing the link; or each its own. Its device's where it says (R46). -->
+      {#if commonsSaid}
+        <p class="hint">Its device says its commons are {commonsSaid === "linked" ? "linked inside" : "each its own"}: change it on the device.</p>
+      {:else}
+        <div class="chips">
+          <button class="chip" class:on={commonsLinked} title="Joined inside the module, as its datasheet has it: one return carries them all, and its view shows the link" onclick={(e) => (editor.apply((p) => setModuleCommons(p, module.id, true)), picked(e))}>Linked inside</button>
+          <button class="chip" class:on={!commonsLinked} title="Each a terminal of its own" onclick={(e) => (editor.apply((p) => setModuleCommons(p, module.id, false)), picked(e))}>Each its own</button>
+        </div>
+      {/if}
+      <p class="hint">Its {sharedPins(module).length} commons: {sharedPins(module).map((t) => terminalLabel(module, t)).join(", ")}.</p>
     {/if}
   {/if}
 {/snippet}
@@ -407,13 +418,6 @@
   }
   .short {
     width: 5em;
-  }
-  .links {
-    display: flex;
-    gap: 10px;
-    align-items: center;
-    align-self: center;
-    font-size: 12px;
   }
   .grow {
     flex: 1;
