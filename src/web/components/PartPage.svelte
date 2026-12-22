@@ -115,12 +115,12 @@
 </div>
 {#if editor.ticksSetUp && editor.deviceTicks.length}
   <!-- The ticked parts' device, set together (v0.8 E348: Set device), as steps. -->
-  <Flyout title="Set device: {editor.deviceTicks.length} picked" hint="every ticked part · Esc closes it" icon="devices" onclose={() => (editor.ticksSetUp = false)}>
+  <Flyout title="Parts: {editor.deviceTicks.length} picked" hint="every ticked part · Esc closes it" icon="devices" onclose={() => (editor.ticksSetUp = false)}>
     <DeviceSetUp {editor} keys={editor.deviceTicks} />
   </Flyout>
 {:else if row && setUp && !strip}
   <!-- Its device as steps (v0.8 E348), and the device itself edited on its second tab. -->
-  <Flyout title="Set up: {row.tag || row.type}" hint="{row.what || row.type} · Esc closes it" icon="devices" onclose={() => (setUpFor = "")}>
+  <Flyout title="Part: {row.tag || row.type}" hint="{row.what || row.type} · Esc closes it" icon="devices" onclose={() => (setUpFor = "")}>
     {#snippet tabs()}
       <button class="ftab" class:on={tab === "steps"} onclick={() => (tab = "steps")}>Its device</button>
       {#if dev}<button class="ftab" class:on={tab === "edit"} onclick={() => (tab = "edit")} title="Every part given it follows">Edit {dev.name}</button>{/if}

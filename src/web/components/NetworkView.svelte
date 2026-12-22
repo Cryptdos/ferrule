@@ -450,7 +450,7 @@
     </div>
     {#if setUp && eqPick}
       {@const q = eqPick}
-      <Flyout title="Set up: {plantLabel(q)}" hint="{equipmentLabel(q.equipment!)} · Esc closes it" icon="setup" onclose={() => (setUp = false)}>
+      <Flyout title="Equipment: {plantLabel(q)}" hint="{equipmentLabel(q.equipment!)} · Esc closes it" icon="setup" onclose={() => (setUp = false)}>
         <div class="sel eqsel">
           <div class="pair">
             <label>Kind

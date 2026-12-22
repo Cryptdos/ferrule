@@ -17,7 +17,8 @@ describe("E292: Controller has no Properties column; its layout stays", () => {
   test("a picked module's settings: its Set up fly-out (v0.8 E348); the controller's or a slot's, a card on the page", () => {
     const m = markup(view);
     expect(m.indexOf('<div class="rail"')).toBeLessThan(m.indexOf('<div class="phead '));
-    expect(m).toContain('<Flyout title="Set up: {plantLabel(shown)}"');
+    // Titled by its kind and its name since v0.9 E328.
+    expect(m).toContain('<Flyout title="Module: {plantLabel(shown)}"');
     expect(m).toContain('<div class="card"><div class="cbody"><ControllerProps {editor} part="strip" /></div></div>');
     const p = markup(props);
     // Its Type and Device are steps since v0.8 E348 (their labels in its script).

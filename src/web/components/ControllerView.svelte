@@ -507,7 +507,7 @@
           </Flyout>
         {/if}
       {:else if shown && setUp}
-        <Flyout title="Set up: {plantLabel(shown)}" hint="{moduleTypeName(shown.module!)} · Esc closes it" icon="setup" onclose={() => (setUpFor = "")}>
+        <Flyout title="Module: {plantLabel(shown)}" hint="{moduleTypeName(shown.module!)} · Esc closes it" icon="setup" onclose={() => (setUpFor = "")}>
           <ControllerProps {editor} part="strip" />
         </Flyout>
       {/if}
