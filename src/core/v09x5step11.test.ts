@@ -64,11 +64,11 @@ describe("v0.9 E203: the room behind the backplate counts in the depth check", (
 });
 
 describe("v0.9 E190: an enclosure with a frame has a smaller backplate", () => {
-  test("a tick, off to start: 100 mm narrower and 112 mm shorter than the enclosure, 50 each way without", () => {
+  test("a tick, off to start: 106 mm narrower and shorter than the enclosure (v0.9 E266), 50 each way without", () => {
     const p = fresh(799, 1208, 508);
     expect(rect(p)).toEqual({ x: 25, y: 25, w: 749, h: 1158 });
     setPanelFrame(p, true);
-    expect(rect(p)).toEqual({ x: 50, y: 56, w: 699, h: 1096 });
+    expect(rect(p)).toEqual({ x: 53, y: 53, w: 693, h: 1102 });
     expect(back(p).panel!.frame).toBe(true);
     setPanelFrame(p, false);
     expect("frame" in p.panel!).toBe(false);
@@ -85,8 +85,8 @@ describe("v0.9 E190: an enclosure with a frame has a smaller backplate", () => {
     setPanelFrame(p, true);
     splitPlate(p, panelPlates(p)[0]!.id, "down");
     const [a, b] = [rect(p, 0), rect(p, 1)];
-    expect([a.x, a.w, b.x, b.w]).toEqual([FRAME_ROOM.side, 400 - 75, 25, 400 - 75]);
-    expect([a.y, a.h]).toEqual([FRAME_ROOM.end, 1200 - 112]);
+    expect([a.x, a.w, b.x, b.w]).toEqual([FRAME_ROOM.side, 400 - 78, 25, 400 - 78]);
+    expect([a.y, a.h]).toEqual([FRAME_ROOM.end, 1200 - 106]);
   });
   test("ticked on a panel laid out: its parts keep their places on the plate, Check says what's off it, a handle stays in line", () => {
     const p = buildDb01(null).project;
@@ -95,7 +95,7 @@ describe("v0.9 E190: an enclosure with a frame has a smaller backplate", () => {
     expect(said(p, /off the backplate/)).toEqual([]);
     setPanelFrame(p, true);
     expect(plate.gaItems!.map((it) => [it.id, it.x, it.y])).toEqual(was);
-    expect(said(p, /a DIN rail is off the backplate \(700 × 1088 mm\)/).length).toBe(3);
+    expect(said(p, /a DIN rail is off the backplate \(694 × 1094 mm\)/).length).toBe(3);
     const k = buildKs01(null);
     const el = k.parts.doorIsolator!.id;
     expect(handleInLine(handleTie(k.project, el)!)).toBe(true);
@@ -105,7 +105,8 @@ describe("v0.9 E190: an enclosure with a frame has a smaller backplate", () => {
     const t = handleTie(k.project, el)!;
     expect(handleInLine(t)).toBe(true);
     // Its plate is at the panel's right, so only its top moves.
-    expect([t.handle.it.x - x, t.handle.it.y - y]).toEqual([0, 31]);
+    // 53 mm down since v0.9 E266, from 25: 28.
+    expect([t.handle.it.x - x, t.handle.it.y - y]).toEqual([0, 28]);
   });
   test("Check: a door part on the door's own frame, nearer than 72 mm to its side or 89 to its top or bottom; a label plate isn't read", () => {
     const p = buildCp02(null).project;

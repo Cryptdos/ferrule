@@ -320,8 +320,12 @@ export function surfaceName(project: Project, page: Page, plates = plateNames(pr
   return SURFACE_TITLES[v] ?? page.title;
 }
 
-/** What a mounting frame takes round a backplate, mm (v0.9 E190): its posts each side, its cross members above and below. */
-export const FRAME_ROOM = { side: 50, end: 56 } as const;
+/**
+ * What a mounting frame takes round a backplate, mm (v0.9 E190): its posts each side, its cross members above and below.
+ * 53 each way since v0.9 E266, a plate 106 mm smaller each way, as the make gone by has at every size looked at (it was
+ * 50 and 56, another make's).
+ */
+export const FRAME_ROOM = { side: 53, end: 53 } as const;
 /** How far in from a door's edges the frame inside it comes, mm (v0.9 E190): what's nearer is on it. */
 export const DOOR_FRAME = { side: 72, end: 89 } as const;
 
