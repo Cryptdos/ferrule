@@ -315,6 +315,7 @@ Design lists what the panel has before anything is drawn: systems, plant and poi
 - **DE-24** Along the bottom of the table, **Needs** counts the points that go to a channel (straight or via a relay) by type: DI, DO, AI, AO. Panel-only points aren't counted.
 - **DE-25** With no controller it reads *No controller yet: these are the channels the panel needs.*
 - **DE-26** With a controller it adds **Have** and **Spare**. A shortfall shows in red (*DI short 2*), a spare green (a universal one cyan, v0.9 E198), and none spare grey (v0.8 E348: colour carries meaning). Universal inputs cover a shortfall of DI, then of AI, and what's left of them shows as *UI n*; universal channels then cover a shortfall of any type, and what's left of them shows as *UIO n*. *Have* counts a host's channels as it does an IO module's, a universal input as *UI*.
+- **DE-150** **Spare IO wanted** (v0.9 E317, N8): a setting on the controller's page, beside its description, empty to start: the share of each kind of channel to leave free for the job's future, a whole percentage up to 90 (a specification often asks 10 to 20 %; it's the job's call, not a rule). Once it's set, **each spare figure on the Needs line gains its share** (*UIO 8 · 40 %*, a shortfall none) and turns amber where it falls below what's wanted, its hover saying so; the figures stay on the Needs line and aren't repeated on the page (B11). Check warns of each kind below it (CK-137), and *Suggest* leaves it free on each module (E298).
 
 ### Duplicate ×n
 
@@ -1077,6 +1078,7 @@ A layer over the workbenches, on or off (v0.9 E204; a workbench of its own befor
 | **CK-75** | info | *n devices have no address yet* (not on a network with *Addresses by others*; a Modbus RTU master isn't counted) |
 | **CK-133** | warning | A plant's point with its form set has no terminals, as its terminals were deleted (v0.9 E292): *Lift alarms Alarm (U1-51) has no terminals: give it some in its plant's Terminals, or delete it in its set-up*. A point just made, with no form yet, isn't counted: its steps say what's left |
 | **CK-135** | error | A plant's point on a module's point that isn't a channel (v0.9 E294): its form a power or comms one, as a *24V out* set to *Power output*: *FCU-04-N-07-TT Value is on 24V out, which isn't a channel* |
+| **CK-137** | warning | A kind of channel whose spare falls below the controller's *Spare IO wanted* (v0.9 E317, DE-150), one line a kind: *Spare UIO is 3 of 20, 15 %: below the 20 % of spare IO wanted*. A shortfall counts as none spare |
 
 Design's findings appear only once a project uses Design.
 

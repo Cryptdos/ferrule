@@ -37,7 +37,7 @@ import { columnOf } from "./geometry";
 import { isLetteredTag, lettered } from "./designations";
 import { addressChecks } from "./addresses";
 import { address, isMaster, isSlave, isSwitch, lampIn, masterOf, partnerOf, slavesOf, switchPoles } from "./xref";
-import { channelCaps, channelRefuses, channelTypes, drawnOn, fieldPlant, needsChannel, onNetworkOnly } from "./design";
+import { channelCaps, channelRefuses, channelTypes, drawnOn, fieldPlant, needsChannel, onNetworkOnly, spareShares, spareWanted } from "./design";
 import { devicesOn, networkChain, portName } from "./network";
 import { channelRefs } from "./otherwire";
 import { Nets, wiringOf } from "./wiring";
@@ -1890,6 +1890,12 @@ export function designChecks(project: Project, opts: { oneHop?: boolean } = {}):
   const devices = project.devices ?? [];
   for (const f of addressChecks(project, (it) => devices.find((d) => d.id === it.device)?.comms))
     out.push({ level: f.level, message: f.message, ids: f.plant.flatMap((id) => viewsOf(project, id).map((v) => v.el.id)), ...(f.plant[0] ? { design: { plant: f.plant[0] } } : {}) });
+  // *Spare IO wanted* (v0.9 E317, CK-137): a kind of channel whose spare falls below the share the job asks for.
+  const wanted = spareWanted(project);
+  if (hasController && wanted !== undefined)
+    for (const s of spareShares(project))
+      if (s.below)
+        out.push({ level: "warning", message: `Spare ${s.type} is ${s.spare} of ${s.have}, ${s.share} %: below the ${wanted} % of spare IO wanted`, ids: [] });
   out.push(...signalChecks(project, nets));
   out.push(...analogueChecks(project));
   out.push(...outputChecks(project));

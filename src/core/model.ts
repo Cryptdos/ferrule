@@ -128,8 +128,9 @@ export const FORMAT = "ferrule";
  * 118: v0.9.x7 PR 2, Ferrule's own letters: no designation standard or overrides (`designation`), and no plant classes
  *     (v0.9 E288).
  * 119: v0.9.x7 PR 3, the resistance curves controllers read (`signal`: 10K3A1 and the rest, v0.9 E313).
+ * 120: v0.9.x7 PR 5, a controller's *Spare IO wanted* (`spareWanted`, v0.9 E317).
  */
-export const FORMAT_VERSION = 119;
+export const FORMAT_VERSION = 120;
 
 export type ParamValue = string | number | boolean;
 
@@ -794,6 +795,12 @@ export interface Controller {
   slots: ControllerSlot[];
   /** Where every one of its module views says its name (v0.8 E144): unset, *Name on top*; `side`, *Name at the side*. */
   nameAt?: "side";
+  /**
+   * *Spare IO wanted* (v0.9 E317): the share of each kind of channel to leave free for the job's future, a percentage
+   * (10 to 20 is common, but it's the job's call); unset, none is asked. The Needs line and Check read it, and *Suggest*
+   * leaves it free on each module (E298).
+   */
+  spareWanted?: number;
 }
 
 /** A place on the controller's rail: a module (a plant item's id) or a spare slot. */

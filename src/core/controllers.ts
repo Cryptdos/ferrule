@@ -30,9 +30,16 @@ export function addController(project: Project, description = ""): Controller {
   return c;
 }
 
-export function updateController(project: Project, id: string, patch: { description?: string; nameAt?: "top" | "side" }): void {
+export function updateController(project: Project, id: string, patch: { description?: string; nameAt?: "top" | "side"; spareWanted?: number | null }): void {
   const c = getController(project, id);
   if (patch.description !== undefined) c.description = patch.description.trim();
+  // *Spare IO wanted* (v0.9 E317): a whole percentage, 1 to 90; empty or 0 asks for none.
+  if (patch.spareWanted !== undefined) {
+    const v = patch.spareWanted === null || !Number.isFinite(patch.spareWanted) ? 0 : Math.round(patch.spareWanted);
+    if (v < 0 || v > 90) throw new OpError("Spare IO wanted is a share of the channels, 0 to 90 %");
+    if (v) c.spareWanted = v;
+    else delete c.spareWanted;
+  }
   // Where every one of its module views says its name (v0.8 E144): one choice for the whole controller.
   if (patch.nameAt === "side") c.nameAt = "side";
   else if (patch.nameAt === "top") delete c.nameAt;

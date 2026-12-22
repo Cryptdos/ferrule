@@ -233,6 +233,10 @@
        its tag and what it is in the page's head, and its *Delete* in the head's ··· (v0.9 E327). -->
   <div class="strip">
     <label>Description <input value={ctrl.description} placeholder="e.g. AHU-1 outstation" onchange={(e) => editor.apply((p) => updateController(p, ctrl.id, { description: e.currentTarget.value }))} /></label>
+    <!-- Spare IO wanted (v0.9 E317): a share of each kind to leave free, empty to start; the Needs line and Check read it. -->
+    <label title="The share of each kind of channel to leave free for the job's future, as its specification asks (10 to 20 % is common). The Needs line shows each spare's share, amber below it, and Check warns; Suggest leaves it free">Spare IO wanted
+      <input class="short" type="number" min="0" max="90" step="1" value={ctrl.spareWanted ?? ""} placeholder="none" onchange={(e) => { const v = e.currentTarget.value; editor.apply((p) => updateController(p, ctrl.id, { spareWanted: v === "" ? null : Number(v) })); }} /> %
+    </label>
     <!-- Where every module view of it says its name, inside its outline (v0.8 E144): one choice for the controller. -->
     <label title="Where each of its module views says its tag, type and channels' name, inside the box">Module views
       <select value={ctrl.nameAt === "side" ? "side" : "top"} onchange={(e) => { const v = e.currentTarget.value as "top" | "side"; editor.apply((p) => updateController(p, ctrl.id, { nameAt: v })); }}>

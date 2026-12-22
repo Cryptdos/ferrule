@@ -310,6 +310,25 @@ export function needsLine(project: Project): { needs: Counts; have: Counts; spar
   return { needs, have, spare };
 }
 
+/** *Spare IO wanted* (v0.9 E317): the panel's controller's, a percentage; none where it asks for none. */
+export const spareWanted = (project: Project): number | undefined => project.controllers?.[0]?.spareWanted;
+
+/**
+ * Each kind of channel's spare as a share of what there is (v0.9 E317), %, for the kinds the controller has: the Needs
+ * line's figure (*UIO 8 · 40 %*), and whether it's below the share wanted. A shortfall is none spare.
+ */
+export function spareShares(project: Project, n = needsLine(project)): { type: keyof Counts; spare: number; have: number; share: number; below: boolean }[] {
+  const wanted = spareWanted(project);
+  const out: { type: keyof Counts; spare: number; have: number; share: number; below: boolean }[] = [];
+  for (const t of ["DI", "DO", "AI", "AO", "UI", "UIO"] as const) {
+    if (!n.have[t]) continue;
+    const spare = Math.max(0, n.spare[t]);
+    const share = (spare / n.have[t]) * 100;
+    out.push({ type: t, spare, have: n.have[t], share: Math.round(share), below: wanted !== undefined && share < wanted });
+  }
+  return out;
+}
+
 /**
  * Put a point on a channel, or take it off (null). By hand only
  * (design-v0.4 §4): the channel must be a module's, able to serve the
