@@ -45,6 +45,7 @@ import { setPanelSet, addWall, arrangeAsNet, ensurePanel, setPanelSize, splitPla
   setGaSettings,
   addLayoutSheet,
   addAssembly,
+  setGenericShape,
   setPanIncomer,
   setPanWay,
   placeView,
@@ -1727,6 +1728,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   addGaItem(p, insideDoor.id, { kind: "label", x: 312, y: 170, w: 60, h: 30, text: "OVER A LAMP", textMm: 5 });
   // E382 (v0.8.x16, step 16): two DIN rails of one length inside the door, counted together in the cut list.
   for (const y of [300, 380]) addGaItem(p, insideDoor.id, { kind: "rail", x: 20, y, w: 150, h: 35 });
+  // v0.9 E285: a drawing pocket inside the door, A4 portrait, a generic part drawn as one in 3D.
+  const pocket = addGaDevice(p, insideDoor.id, { name: "Generic part", x: 420, y: 450, w: 100, h: 80 });
+  setGenericShape(p, insideDoor.id, pocket.id, "pocket");
 
   // ---------------------------------------------------------------- 23. Filter lamps, and 24 a plate's detail (E4)
   // Three lamps and a selector, drawn here to sit on a label plate on sheet 21's door: FILTERS, behind a triangle of the
@@ -2586,14 +2590,14 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   addElement(p, insideSheet.id, "text", [88, 25], {
     params: { width: 48 },
     label: [
+      // Wider lines than the rest, so E285's clear the left side's caption under them.
       "WHAT TO CHECK",
-      "The panel's bottom, a gland plate, seen from",
-      "below, its front edge at its head (v0.9 E150):",
-      "three glands through it, each with its cut-out;",
-      "the UPS stands inside on it, no hole. Panel",
-      "shows its top and bottom by its backplate (E85).",
-      "Its left side has a rail, trunking and a heater",
-      "on the rail (E88).",
+      "The panel's bottom, a gland plate, seen from below, its front edge",
+      "at its head (v0.9 E150): three glands through it, each with its",
+      "cut-out; the UPS stands inside on it, no hole. Panel shows its top",
+      "and bottom by its backplate (E85). Its left side has a rail,",
+      "trunking and a heater on the rail (E88). Inside the door, a drawing",
+      "pocket (E285): in 3D a grey tray with drawings standing in it.",
     ].join("\n"),
   });
   // v0.9 E209: sheet 17's door switch and the light it works, on the panel's left side with no cut-out: the switch at its
@@ -2614,6 +2618,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // v0.9 E226: a tray below it, a generic part 200 wide, 20 high and 120 deep, and the second UPS (T14-23) standing on it:
   // on the bill by its name and marked out as anything screwed down is; what stands on it isn't, and goes with it.
   const tray = addGaDevice(p, panelPlates(p)[1]!.id, { name: "Tray", tag: "TRAY", x: 30, y: 770, w: 200, h: 20, depth: 120 });
+  // v0.9 E285: drawn as a UPS sled, its tray along its top edge, the UPS standing on it.
+  setGenericShape(p, panelPlates(p)[1]!.id, tray.id, "sled");
   const standing = addGaItem(p, panelPlates(p)[1]!.id, { kind: "device", x: 90, y: 600, w: 45, h: 90, refs: [], module: plant.ups2!.id });
   updateGaItem(p, panelPlates(p)[1]!.id, standing.id, { stands: tray.id });
   // v0.9 E260: a clamp put in the plate's very corner, which is cut off: Check says there's no steel under it.

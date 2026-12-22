@@ -131,7 +131,8 @@ export const FORMAT = "ferrule";
  * 120: v0.9.x7 PR 5, a controller's *Spare IO wanted* (`spareWanted`, v0.9 E317); a module device's commons
  *     (`commons`, v0.9 E330); *Suggest*'s answers (`suggest`, v0.9 E298).
  * 121: v0.9.x7 PR 6, a part's way on a pan assembly and a pan's incomer, set in Draft (`panWay`, `panIncomer`, v0.9
- *     E277); a breaker device's *Style* *Moulded case* (`mccb`, v0.9 E268); an oval cut-out (`120 x 40 oval`, v0.9 E279).
+ *     E277); a breaker device's *Style* *Moulded case* (`mccb`, v0.9 E268); an oval cut-out (`120 x 40 oval`, v0.9 E279);
+ *     a generic part's *Shape* (`shape`, v0.9 E285).
  */
 export const FORMAT_VERSION = 121;
 
@@ -316,6 +317,11 @@ export interface Page {
   alone?: boolean;
 }
 
+/** The shapes a generic part can be drawn as (v0.9 E285), more as they're asked for: a box where none's set. */
+export const GENERIC_SHAPES = ["pocket", "sled"] as const;
+export type GenericShape = (typeof GENERIC_SHAPES)[number];
+export const SHAPE_NAMES: Record<GenericShape | "box", string> = { box: "Box", pocket: "Drawing pocket", sled: "UPS sled" };
+
 export interface GaSettings {
   /** Drawn at 1:scale. */
   scale: number;
@@ -453,6 +459,11 @@ export interface GaItem {
   mount?: "din" | "backplate";
   /** The generic part it stands on (v0.9 E196, E226), that item's id on the same layout: not fixed, its foot on that one's top edge. */
   stands?: string;
+  /**
+   * How a generic part's drawn (v0.9 E285): a drawing pocket or a UPS sled; a box where it's unset. Only how it's drawn:
+   * it's still the generic part (R52), with its size, its depth and its cut-out, on the bill by its name.
+   */
+  shape?: GenericShape;
   /**
    * A door handle freed from its body (v0.8 E115, *Free its handle*): placed and moved apart from it, as on an
    * offset shaft kit. Unset, a handle and its body are kept in line through the door.

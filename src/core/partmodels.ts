@@ -902,5 +902,62 @@ export function panModel(s: Size, spec: PanSpec, p: PanParts, lines: readonly st
   ];
 }
 
+/**
+ * A drawing pocket (v0.9 E285), on a door's back: a grey tray open at its top, its back the part's face, its front about
+ * two thirds of its height and its sides and bottom between, with drawings standing in it, their tops showing, and a
+ * screw at each corner of its front. Generic: a shape of the generic part, never a part of its own (R52).
+ */
+export function pocketModel(s: Size): Solid[] {
+  const d = Math.max(6, s.d);
+  const t = 1.2;
+  const grey = "#9aa2a8";
+  const low = s.h - s.h * (2 / 3);
+  const paper = "#f1f1ec";
+  const [p0, p1] = [s.w * 0.05, s.w * 0.95];
+  const lines = Array.from({ length: Math.max(0, Math.floor((low - s.h * 0.12) / 7)) }, (_, i) => s.h * 0.12 + 6 + i * 7);
+  return [
+    box(0, 0, 0, s.w, s.h, t, grey, { m: "paint" }),
+    box(0, low, t, t, s.h, d, grey, { m: "paint" }),
+    box(s.w - t, low, t, s.w, s.h, d, grey, { m: "paint" }),
+    box(t, s.h - t, t, s.w - t, s.h, d, grey, { m: "paint" }),
+    box(t, low, d - t, s.w - t, s.h - t, d, grey, { m: "paint" }),
+    // The drawings, their tops above its front.
+    box(p0, s.h * 0.08, t, p1, s.h - t, t + Math.min(5, d * 0.4), paper),
+    ...lines.map((y, i) => box(p0 + s.w * 0.06, y, t + Math.min(5, d * 0.4) + 0.02, p0 + s.w * (i % 3 === 2 ? 0.42 : 0.62), y + 0.8, t + Math.min(5, d * 0.4) + 0.06, TONE.slate)),
+    text(s.w / 2, low + (s.h - low) / 2, d + 0.05, Math.min(7, s.w * 0.05), "DRAWINGS", TONE.dark),
+    ...[[8, low + 8], [s.w - 8, low + 8], [8, s.h - 8], [s.w - 8, s.h - 8]].flatMap(([x, y]) => screw(x!, y!, d, 2)),
+  ];
+}
+
+/**
+ * A UPS sled (v0.9 E285): a steel tray as wide and as deep as the part, along its top edge, with a low lip along its front
+ * and sides, held by a diagonal brace under each end from its front edge back down to the plate; screwed to the backplate
+ * through its back flange and the braces' feet. Its top edge is the tray's, so what stands on it stands on the tray.
+ */
+export function sledModel(s: Size): Solid[] {
+  const t = 2;
+  const lip = 15;
+  const d = Math.max(20, s.d);
+  const drop = Math.max(t + 10, s.h);
+  const flange = Math.min(drop, 40);
+  const steel = TONE.zinc;
+  const look = { m: "steel" } as const;
+  const brace = (x0: number): Solid[] => [
+    prism([[t, d - 18], [t, d - 4], [drop, 14], [drop, 0]], [x0, x0 + 3], steel, { ...look, axis: "x" }),
+    box(x0 - 7, drop - 24, 0, x0 + 10, drop, t, steel, look),
+    ...screw(x0 + 1.5, drop - 12, t, 2.2),
+  ];
+  return [
+    box(0, 0, 0, s.w, t, d, steel, look),
+    box(0, -lip, d - t, s.w, 0, d, steel, look),
+    box(0, -lip, 0, t, 0, d, steel, look),
+    box(s.w - t, -lip, 0, s.w, 0, d, steel, look),
+    box(0, 0, 0, s.w, flange, t, steel, look),
+    ...[s.w * 0.25, s.w * 0.75].flatMap((x) => screw(x, flange / 2 + 1, t, 2.2)),
+    ...brace(10),
+    ...brace(s.w - 13),
+  ];
+}
+
 /** How deep a part stands with no depth set, mm, by what it is: a stand-in, never checked against. */
-export const USUAL_DEPTH: Record<string, number> = { breaker: 70, mccb: 70, switch: 70, rotary: 75, blockSwitch: 110, relay: 75, timer: 75, contactor: 85, fuse: 70, strip: 45, block: 45, meter: 65, socket: 55, psu: 115, net: 105, module: 60, transformer: 85, drive: 165, battery: 65, heater: 60, fan: 60, filter: 30, light: 30, doorSwitch: 30 };
+export const USUAL_DEPTH: Record<string, number> = { pocket: 30, sled: 200, breaker: 70, mccb: 70, switch: 70, rotary: 75, blockSwitch: 110, relay: 75, timer: 75, contactor: 85, fuse: 70, strip: 45, block: 45, meter: 65, socket: 55, psu: 115, net: 105, module: 60, transformer: 85, drive: 165, battery: 65, heater: 60, fan: 60, filter: 30, light: 30, doorSwitch: 30 };

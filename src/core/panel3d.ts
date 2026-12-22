@@ -10,8 +10,9 @@ import { lockKey, lockModel, lockSaid } from "./doorlock";
 import { GLAND_PLATE, bareCutout, bonds3d, canopyModel, glandPlates, glandScrews, glandSide, type GlandPlate, type Lead3d } from "./forshow";
 import { buttonModel, camModel, doorFrameModel, doorFurniture, doorMeterModel, edgingModel, ovalEdgingModel, estopModel, frameModel, glandModel, grommetModel, handleModel, lampModel, plateModel, screenModel, selectorModel, shaftModel, type Contact, type DoorFit } from "./models3d";
 import type { Element, GaItem, GlandSide, IoPoint, Page, PanelWall, PlantItem, Project } from "./model";
-import { batteryModel, blockModel, blockSwitchModel, breakerModel, mccbModel, contactorModel, doorSwitchModel, driveModel, earthBarModel, filterModel, fuseModel, heaterModel, lightModel, meterModel, moduleModel, type Carries, type ModuleFace, netSwitchModel, panModel, PAN_COLOURS, railModel, relayModel, rotaryModel, socketModel, stripModel, supplyModel, switchModel, thermostatDial, timerModel, transformerModel, trunkingModel, USUAL_DEPTH, type Size, type Toward } from "./partmodels";
+import { pocketModel, sledModel, batteryModel, blockModel, blockSwitchModel, breakerModel, mccbModel, contactorModel, doorSwitchModel, driveModel, earthBarModel, filterModel, fuseModel, heaterModel, lightModel, meterModel, moduleModel, type Carries, type ModuleFace, netSwitchModel, panModel, PAN_COLOURS, railModel, relayModel, rotaryModel, socketModel, stripModel, supplyModel, switchModel, thermostatDial, timerModel, transformerModel, trunkingModel, USUAL_DEPTH, type Size, type Toward } from "./partmodels";
 import { panFreePoles, panOf, panParts, panSeats } from "./pan";
+import { isGeneric } from "./stands";
 import { fitPlateText, legendPlateBox, plateColours, plateLineSizes, plateLinesLayout, plateRoom, plateTextBox, symbolPaths } from "./plates";
 import { box as solid, round, text, type Solid } from "./solids";
 import { holdsTag } from "./strips";
@@ -200,10 +201,12 @@ export function moduleFace(item: PlantItem | undefined): ModuleFace {
 }
 const OWN: Record<string, Carries> = { psu: "psu", di: "di", do: "do", uio: "uio", ai: "ai", ao: "ao" };
 
-type Fitted = "breaker" | "mccb" | "rcd" | "switch" | "rotary" | "blockSwitch" | "relay" | "timer" | "thermostat" | "contactor" | "fuse" | "strip" | "block" | "meter" | "socket" | "psu" | "net" | "module" | "transformer" | "drive" | "battery" | "heater" | "fan" | "filter" | "light" | "doorSwitch";
+type Fitted = "pocket" | "sled" | "breaker" | "mccb" | "rcd" | "switch" | "rotary" | "blockSwitch" | "relay" | "timer" | "thermostat" | "contactor" | "fuse" | "strip" | "block" | "meter" | "socket" | "psu" | "net" | "module" | "transformer" | "drive" | "battery" | "heater" | "fan" | "filter" | "light" | "doorSwitch";
 export function fittedKind(project: Project, page: Page, it: GaItem, els: ReadonlyMap<string, Element>): Fitted | null {
   if (it.kind !== "device" || it.part) return null;
   if (itemStrip(project, it)) return "strip";
+  // A generic part drawn as a drawing pocket or a UPS sled (v0.9 E285); a box where it has no shape.
+  if (isGeneric(it) && it.shape) return it.shape;
   const dev = gaItemDevice(project, it);
   const el = it.refs?.length ? els.get(it.refs[0]!) : undefined;
   if (el)
@@ -251,6 +254,10 @@ function fittedModel(project: Project, page: Page, it: GaItem, kind: Fitted, s: 
   const poles = Math.max(1, Math.min(6, Number(el?.params.poles) || dev?.poles || 1));
   const amps = dev?.ratedA ? `${dev.ratedA} A` : "";
   switch (kind) {
+    case "pocket":
+      return pocketModel(s);
+    case "sled":
+      return sledModel(s);
     case "breaker":
     case "rcd":
       return breakerModel(s, poles, kind, amps);

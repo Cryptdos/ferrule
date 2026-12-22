@@ -9,7 +9,7 @@
   import FieldInput from "./FieldInput.svelte";
   import { moduleTypeName } from "../../core/modules";
   import { FIXING_NAMES, PLATE_COLOURS, PLATE_HOLE_MM, PLATE_SYMBOL_GROUPS, PLATE_SYMBOLS, plateColours, plateFixing, symbolPaths, type PlateArrow, type PlateColour } from "../../core/plates";
-  import { lockSurface, setHandleFree, setTrunkingWidth, setTrunkingDepth, deleteGaItems, rotateGaItems, setDevices, setGaSettings, setGaSize, setLayoutRules, updateGaItem, updateElementAnywhere, takeEarthBarDevice } from "../../core/ops";
+  import { lockSurface, setHandleFree, setTrunkingWidth, setTrunkingDepth, deleteGaItems, rotateGaItems, setDevices, setGaSettings, setGaSize, setGenericShape, setLayoutRules, setPocketPaper, updateGaItem, updateElementAnywhere, takeEarthBarDevice } from "../../core/ops";
   import { earthBarDiffers, earthBarDriven } from "../../core/drives";
   import {
     GA_SCALES,
@@ -53,7 +53,7 @@
   import type { DoorLegend, GaView, TextPlace } from "../../core/model";
   import { earthPointsLine } from "../../core/checks";
   import { clockText, handleAngles, throughPage, deviceCutout, doorDevicePart, doorDeviceSize, partDeviceSize, earthBarPitch, earthBarSize, handleTie, hasDoorHandle, placedParts, TRUNKING_WIDTHS, trunkingSize } from "../../core/ga";
-  import { DOOR_LEGENDS, EARTH_BAR_THREADS, EARTH_BAR_WAYS } from "../../core/model";
+  import { DOOR_LEGENDS, EARTH_BAR_THREADS, EARTH_BAR_WAYS, GENERIC_SHAPES, SHAPE_NAMES, type GenericShape } from "../../core/model";
   /** The nine places for a label plate's text, row by row. */
   const PLACES: (TextPlace | "middle")[] = ["top-left", "top", "top-right", "left", "middle", "right", "bottom-left", "bottom", "bottom-right"];
   import { deviceLabel } from "../../core/devices";
@@ -434,6 +434,20 @@
       <!-- An oval too (v0.9 E279): its width by its height, its ends round, edged with a grommet strip where nothing's in it. -->
       <label>Cut-out (mm: 22.3 round, 92 x 92, or 120 x 40 oval)<input placeholder="e.g. 186 x 138" value={one.cutout ?? ""} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { cutout: e.currentTarget.value }))} /></label>
       <label title="How far out it comes: the 3D view draws it so, and Check reads it for parts that meet. Empty, it isn't known and it's passed over">Depth (mm)<input type="number" min="1" step="1" placeholder="Not set" value={one.depth ?? ""} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { depth: e.currentTarget.value ? num(e.currentTarget.value) : undefined }))} /></label>
+      <!-- How it's drawn in 3D (v0.9 E285): a box, a drawing pocket or a UPS sled. Only how it's drawn: still the generic part. -->
+      <label title="How it's drawn in 3D: still a generic part, with its size, its depth and its cut-out, on the bill by its name">
+        Shape
+        <select value={one.shape ?? ""} onchange={(e) => { const v = e.currentTarget.value; editor.apply((p) => setGenericShape(p, ip.id, one.id, (v || null) as GenericShape | null)); }}>
+          <option value="">{SHAPE_NAMES.box}</option>
+          {#each GENERIC_SHAPES as sh (sh)}<option value={sh}>{SHAPE_NAMES[sh]}</option>{/each}
+        </select>
+      </label>
+      {#if one.shape === "pocket"}
+        <div class="buttons paper" role="group" aria-label="Its paper">
+          <button class:on={one.h >= one.w} title="An A4 pocket, portrait: 240 × 320 mm" onclick={() => editor.apply((p) => setPocketPaper(p, ip.id, one.id, "portrait"))}>A4 portrait</button>
+          <button class:on={one.w > one.h} title="An A4 pocket, landscape: 320 × 240 mm" onclick={() => editor.apply((p) => setPocketPaper(p, ip.id, one.id, "landscape"))}>A4 landscape</button>
+        </div>
+      {:else if one.shape === "sled"}<p class="hint">A steel tray along its top edge, braced to the plate under each end: what stands on it stands on the tray.</p>{/if}
       {@const on = standingOn(ip, one)}
       {#if on.length}<p class="hint">{on.map((x) => gaItemName(editor.project, x)).join(", ")} {on.length === 1 ? "stands" : "stand"} on it.</p>{/if}
     {/if}
@@ -883,6 +897,10 @@
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
+  }
+  /* A drawing pocket's paper (v0.9 E285): the one it is, marked. */
+  .paper button.on {
+    outline: 2px solid var(--accent);
   }
   .danger {
     color: var(--error);

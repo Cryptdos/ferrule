@@ -22,6 +22,8 @@ import { canStand, isGeneric, offStand, seatStanding, standUnder, standsFor } fr
 import { AREA_UNITS, textUnits, type Rotation, type Vec, clampToArea, rotate, snapVec } from "./geometry";
 import { refreshConductors, supplyOf } from "./conductors";
 import {
+  SHAPE_NAMES,
+  type GenericShape,
   type Distribution,
   type Supply,
   type SupplySystem,
@@ -3556,6 +3558,46 @@ export function setHandleFree(project: Project, elId: string, free: boolean): vo
 export function addGaDevice(project: Project, pageId: string, d: { name: string; tag?: string; x: number; y: number; w: number; h: number; depth?: number; cutout?: string }): GaItem {
   return addGaItem(project, pageId, { kind: "device", x: d.x, y: d.y, w: d.w, h: d.h, text: d.name.trim() || "Generic part", ...(d.depth && d.depth > 0 ? { depth: d.depth } : {}), ...(d.tag?.trim() ? { tag: d.tag.trim() } : {}), ...(d.cutout?.trim() ? { cutout: d.cutout.trim() } : {}) });
 }
+
+/** A drawing pocket's size to start (v0.9 E285), mm: an A4 one, portrait or landscape, and its depth. */
+export const POCKET = { portrait: { w: 240, h: 320 }, landscape: { w: 320, h: 240 }, d: 30 } as const;
+/** A UPS sled's depth to start (v0.9 E285), mm, where its part has none. */
+export const SLED_D = 200;
+
+/**
+ * How a generic part's drawn (v0.9 E285): *Box* (null), *Drawing pocket* or *UPS sled*, only how it's drawn (R52). A
+ * pocket starts at an A4 portrait one's size, about its middle, and depth; a sled at 200 deep where its part has no
+ * depth; one still called *Generic part* takes the shape's name. Its size and depth stay its own after.
+ */
+export function setGenericShape(project: Project, pageId: string, id: string, shape: GenericShape | null): void {
+  offTrunking(project, pageId, () => {
+    const it = gaPage(project, pageId).gaItems.find((x) => x.id === id);
+    if (!it || !isGeneric(it)) throw new OpError("Only a generic part has a shape");
+    if (!shape) {
+      delete it.shape;
+      return;
+    }
+    it.shape = shape;
+    if (!it.text?.trim() || it.text.trim() === "Generic part") it.text = SHAPE_NAMES[shape];
+    if (shape === "pocket") {
+      sizedAbout(it, POCKET.portrait);
+      if (!it.depth) it.depth = POCKET.d;
+    }
+    if (shape === "sled" && !it.depth) it.depth = SLED_D;
+  });
+}
+/** A drawing pocket turned to A4 portrait or landscape (v0.9 E285), about its middle. */
+export function setPocketPaper(project: Project, pageId: string, id: string, way: "portrait" | "landscape"): void {
+  offTrunking(project, pageId, () => {
+    const it = gaPage(project, pageId).gaItems.find((x) => x.id === id);
+    if (!it || it.shape !== "pocket") throw new OpError("Only a drawing pocket is A4");
+    sizedAbout(it, POCKET[way]);
+  });
+}
+const sizedAbout = (it: GaItem, to: { w: number; h: number }) => {
+  [it.x, it.y] = [Math.round(it.x + it.w / 2 - to.w / 2), Math.round(it.y + it.h / 2 - to.h / 2)];
+  [it.w, it.h] = [to.w, to.h];
+};
 
 export function addGaDim(project: Project, pageId: string, dim: GaDim, frame?: string): GaItem {
   if (dim.points.length < 2) throw new OpError("A dimension needs two points at least");
