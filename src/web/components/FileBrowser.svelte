@@ -91,12 +91,12 @@
       <form class="name" onsubmit={save}>
         <input bind:value={name} placeholder="File name" />
         <span class="ext">.ferrule</span>
-        <button type="submit" disabled={!name.trim()}>Save here</button>
+        <button class="primary" type="submit" disabled={!name.trim()}>Save here</button>
       </form>
       {#if replacing}
         <div class="replace">
           <span><strong>{replacing}</strong> is already there. Replace it? The file that's there now is kept as a .bak beside it.</span>
-          <button onclick={() => listing && onpick(join(listing.path, replacing), true)}>Replace it</button>
+          <button class="danger" onclick={() => listing && onpick(join(listing.path, replacing), true)}>Replace it</button>
           <button onclick={() => (replacing = "")}>Cancel</button>
         </div>
       {/if}

@@ -26,7 +26,8 @@
   <p>{q.text}</p>
   <div class="answers">
     {#each q.answers as a, i (a.label)}
-      <button class:primary={i === 0} onclick={() => answer(a.run)}>{a.label}</button>
+      <!-- The first answer bold (v0.6 E4), never blue: it can be any answer (v0.9 E304: blue keeps your work). -->
+      <button class:lead={i === 0} onclick={() => answer(a.run)}>{a.label}</button>
     {/each}
   </div>
 </div>
@@ -54,7 +55,7 @@
     gap: 8px;
     justify-content: flex-end;
   }
-  .primary {
+  .lead {
     font-weight: 600;
   }
   .x {

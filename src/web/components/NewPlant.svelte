@@ -59,7 +59,7 @@
 
 <!-- Once, at the fly-out's foot (v0.9 E322, R54's P15; before it in the page's head too). Greyed, Done says why. -->
 {#snippet buttons()}
-  <button onclick={throwAway} title="Throw it away: nothing is added">Throw away</button>
+  <button class="danger" onclick={throwAway} title="Throw it away: nothing is added">Throw away</button>
   <button class="primary" disabled={!plant} onclick={done} title={plant ? "Add it to the list, picked" : "Pick where it starts from first"}>Done</button>
 {/snippet}
 {#snippet startBody()}<StartFrom {editor} {made} />{/snippet}
