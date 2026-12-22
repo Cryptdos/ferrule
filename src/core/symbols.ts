@@ -1183,7 +1183,7 @@ const SYMBOLS: SymbolDef[] = [
         default: "isolator",
         options: [
           { value: "isolator", label: "Isolator / switch-disconnector (Q), hand operated" },
-          { value: "contactor", label: "Contactor main contacts (Q), coil operated" },
+          { value: "contactor", label: "Contactor main contacts (C), coil operated" },
           { value: "breaker", label: "Circuit breaker / MCB (F)" },
           { value: "rcd", label: "RCD / RCBO (F): a breaker with the residual current mark" },
           // A motor starter's protection (v0.7 E23).
@@ -1367,9 +1367,9 @@ const SYMBOLS: SymbolDef[] = [
         label: "Type",
         type: "select",
         options: [
-          { value: "relay", label: "Relay (K)" },
-          { value: "contactor", label: "Contactor (Q)" },
-          { value: "timer", label: "Timer (K)" },
+          { value: "relay", label: "Relay (R)" },
+          { value: "contactor", label: "Contactor (C)" },
+          { value: "timer", label: "Timer (R)" },
         ],
         default: "relay",
       },
