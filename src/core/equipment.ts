@@ -183,7 +183,7 @@ export function genericDescription(project: Project, kind: EquipmentKind): strin
 }
 
 /**
- * *Add equipment* (v0.8 E324): one of its kind, in the panel, a comms device, its power terminals + and − (but a
+ * *+ Equipment ▾* (v0.8 E324; a menu button since v0.9 E324): one of its kind, in the panel, a comms device, its power terminals + and − (but a
  * patch point's), with no ports yet. Tagged on its drawing as any panel part is.
  */
 export function addEquipment(project: Project, kind: EquipmentKind): PlantItem {

@@ -257,12 +257,15 @@
   <!-- Its list (v0.8 E348): its networks, then its network equipment (E324). -->
   <div class="panel list">
     <!-- Network's own, from the bar (v0.8 E348): + Network, with its list. -->
-    <!-- + Network, and + Add equipment beside it at the list's head (v0.9 E52, review P2; it was at the list's foot). -->
+    <!-- + Network, and + Equipment ▾ beside it at the list's head (v0.9 E52, review P2; it was at the list's foot): a menu
+         button as + Network ▾ is (v0.9 E324, P23), not a list box. A kind picked adds one, described *Gateway 3* to
+         start (E290), and opens its set-up. -->
     <div class="acts">{#if listActions}{@render listActions()}{/if}
-      <select value="" aria-label="Add equipment" onchange={(e) => { const k = e.currentTarget.value as EquipmentKind; e.currentTarget.value = ""; if (!k) return; let id = ""; editor.apply((p) => void (id = addEquipment(p, k).id)); if (id) ((equipPick = id), (setUp = true)); }}>
-          <option value="">+ Add equipment</option>
-          {#each EQUIPMENT_KINDS as k (k.value)}<option value={k.value}>{k.label}</option>{/each}
-        </select>
+      <MenuButton
+        label="+ Equipment ▾"
+        title="Network equipment in the panel: pick its kind first"
+        items={EQUIPMENT_KINDS.map((k) => ({ key: k.value, label: k.label }))}
+        onpick={(k) => { let id = ""; editor.apply((p) => void (id = addEquipment(p, k as EquipmentKind).id)); if (id) ((equipPick = id), (setUp = true)); }} />
     </div>
     <div class="scroll" use:listKeys={{ editor, name: "Networks" }} bind:this={scrollBox}>
       <!-- Its Check chip (v0.8 E348): only what Check flags. -->

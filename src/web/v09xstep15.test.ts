@@ -16,7 +16,8 @@ describe("v0.9 E51: Devices on it fits its rows", () => {
 describe("v0.9 E52: + Add equipment at the list's head", () => {
   test("beside + Network in the list's head, not at its foot", () => {
     const head = view.indexOf('<div class="acts">');
-    const add = view.indexOf('aria-label="Add equipment"');
+    // + Equipment ▾, a menu button since v0.9 E324.
+    const add = view.indexOf('label="+ Equipment ▾"');
     expect(head).toBeGreaterThan(0);
     expect(add).toBeGreaterThan(head);
     // Its heading folds since v0.9 E307, its arrow a mark of its own.
