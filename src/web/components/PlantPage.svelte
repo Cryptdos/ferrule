@@ -7,7 +7,7 @@
    * point has none. A point picked opens in a panel at the right, over the page (E321; ✕ or Esc closes it); the table
    * keeps its width. Several picked: what can be done to them all. A system picked: its name and its plant.
    */
-  import { addDesignPoint, designTemplateOf, notDrawn, setPlantDesign, deleteSystem } from "../../core/design";
+  import { addDesignPoint, designTemplateOf, notDrawn, setPlantDesign } from "../../core/design";
   import { api } from "../api";
   import { viewsOf } from "../../core/modules";
   import { deletePlant, plantDiffersFromDevice, plantLabel } from "../../core/ops";
@@ -179,7 +179,7 @@
           <button class="icon" aria-label="More" title="Delete" onclick={() => (sysMenu = !sysMenu)}><Icon name="more" /></button>
           {#if sysMenu}
             <span class="items" role="menu">
-              <button role="menuitem" class="danger" title="Its plant stays, under No system" onclick={() => ((sysMenu = false), editor.apply((p) => deleteSystem(p, name)), (editor.designPick = { plant: [] }))}>Delete</button>
+              <button role="menuitem" class="danger" title="With plant in it, it asks what becomes of its plant" onclick={() => ((sysMenu = false), editor.askDeleteSystem(name))}>Delete</button>
             </span>
           {/if}
         </span>

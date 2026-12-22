@@ -73,6 +73,7 @@
   import TableView from "./TableView.svelte";
   import DesignView from "./DesignView.svelte";
   import DuplicateDialog from "./DuplicateDialog.svelte";
+  import DeleteSystemDialog from "./DeleteSystemDialog.svelte";
   import SuggestDialog from "./SuggestDialog.svelte";
   import { allocate } from "../../core/design";
   import { placeNetworkSheet } from "../../core/network";
@@ -951,6 +952,10 @@
     {/if}
     {#if bench === "design" && editor.open.designDuplicate}
       <DuplicateDialog {editor} onclose={() => (editor.open.designDuplicate = false)} />
+    {/if}
+    {#if bench === "design" && editor.systemToDelete}
+      <!-- A system's Delete, its plant asked about (v0.9 E310). -->
+      <DeleteSystemDialog {editor} name={editor.systemToDelete} onclose={() => (editor.systemToDelete = "")} />
     {/if}
     {#if bench === "design" && editor.open.designSuggest}
       <SuggestDialog {editor} onclose={() => (editor.open.designSuggest = false)} />

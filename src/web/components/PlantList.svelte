@@ -11,7 +11,7 @@
    */
   import { held } from "../keys";
   import { dismiss } from "../dismiss";
-  import { addSystem, deleteSystem, goesTo, moveSystem, needsChannel, notDrawn, pointType, renameSystem, systemGroups } from "../../core/design";
+  import { addSystem, goesTo, moveSystem, needsChannel, notDrawn, pointType, renameSystem, systemGroups } from "../../core/design";
   import { isPowerForm } from "../../core/points";
   import { plantFlags } from "../checkdots";
   import { itemMarks } from "../pointstatus";
@@ -246,12 +246,8 @@
                 <button role="menuitem" disabled={systems.indexOf(g.name) <= 0} onclick={() => ((menu = ""), editor.apply((p) => moveSystem(p, g.name, -1)))}>Move up</button>
                 <button role="menuitem" disabled={systems.indexOf(g.name) >= systems.length - 1} onclick={() => ((menu = ""), editor.apply((p) => moveSystem(p, g.name, 1)))}>Move down</button>
                 <button role="menuitem" onclick={() => ((menu = ""), newPlant(g.name))}>New plant in it</button>
-                <!-- Its plant goes under No system, as now, without asking (v0.8 E265). -->
-                <button role="menuitem" class="danger" onclick={() => {
-                  menu = "";
-                  editor.apply((p) => deleteSystem(p, g.name));
-                  editor.designPick = { plant: [] };
-                }}>Delete system</button>
+                <!-- With plant in it, it asks what becomes of its plant (v0.9 E310); an empty one just goes. -->
+                <button role="menuitem" class="danger" onclick={() => ((menu = ""), editor.askDeleteSystem(g.name))}>Delete system</button>
               </span>
             {/if}
           </span>

@@ -7,7 +7,7 @@
  */
 import { channelRuns, inputsOf, isDigitalOut, moduleType, SECTION_NAMES, sectionLeft, tidyOutputRoles, undrawnChannels } from "./modules";
 import { isDigitalVoltage, sortDigital, DIGITAL_GROUPS, DIGITAL_SIGNALS, DRIVEN_GROUPS, DRIVEN_SIGNALS, READ_GROUPS, READ_SIGNALS, SENSOR_KINDS, VOLT_FREE, clone, isOtherSignal, isOutputType, signalFamily, type OutputType, type SignalGroup, type SensorKind, markLetters, newId, type ChannelRef, type Condition, type DesignTemplate, type Interlock, type IoPoint, type PlantItem, type PlantMark, type PointForm, type Project, plantLabel } from "./model";
-import { OpError, getPlant, renamePointRefs, syncPlantViews } from "./ops";
+import { OpError, deletePlant, getPlant, renamePointRefs, syncPlantViews } from "./ops";
 import { MAX_CONDITIONS, newInterlock, syncInterlocks } from "./interlocks";
 import { things, tidyRoles } from "./points";
 import { PASSIVE_SIGNALS, type ChannelCaps } from "./devices";
@@ -447,6 +447,37 @@ export function deleteSystem(project: Project, name: string): void {
   project.systems = (project.systems ?? []).filter((s) => s !== name);
   for (const it of project.plant) if (it.system === name) delete it.system;
   tidyDesign(project);
+}
+
+/** A system's own plant (v0.9 E310), as the list shows it under its heading: not plant in the panel, not network equipment. */
+export const systemPlant = (project: Project, name: string): PlantItem[] => fieldPlant(project).filter((p) => !p.equipment && !p.inPanel && p.system === name);
+
+/**
+ * What a system's *Delete its plant too* takes (v0.9 E310), said before it's done: its plant, how many views of them are
+ * drawn and on which sheets. *14 plant, their points' channels freed, and 9 views of them drawn on sheets 3 and 4.*
+ */
+export function systemTakes(project: Project, name: string): { plant: number; views: number; sheets: number[]; said: string } {
+  const plant = systemPlant(project, name);
+  const ids = new Set(plant.map((p) => p.id));
+  const sheets = new Set<number>();
+  let views = 0;
+  for (const pg of project.pages)
+    for (const el of pg.elements)
+      if (el.symbol === "plant-view" && ids.has(String(el.params.plant))) {
+        views++;
+        sheets.add(pg.number);
+      }
+  const list = [...sheets].sort((a, b) => a - b);
+  const onSheets = list.length === 1 ? `sheet ${list[0]}` : `sheets ${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`;
+  const viewsSaid = views ? `, and ${views} view${views === 1 ? "" : "s"} of them drawn on ${onSheets}` : ", none of them drawn";
+  const channels = plant.some((p) => (p.points ?? []).some((q) => q.channel)) ? ", their points' channels freed" : "";
+  return { plant: plant.length, views, sheets: list, said: `${plant.length} plant${channels}${viewsSaid}` };
+}
+
+/** A system deleted with its plant (v0.9 E310): each plant with its views and its points' channels, then the system. */
+export function deleteSystemAndPlant(project: Project, name: string): void {
+  for (const p of systemPlant(project, name)) deletePlant(project, p.id);
+  deleteSystem(project, name);
 }
 
 /** Move a system up (-1) or down (+1) in the table. */

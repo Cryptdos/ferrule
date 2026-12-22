@@ -4,6 +4,7 @@
  * the core operations, records an undo step and schedules a save.
  */
 import { capitalTags, capitalTagsSaid, type CapitalTags } from "../core/tagform";
+import { deleteSystem, systemPlant } from "../core/design";
 import type { Asset, Project } from "../core/model";
 import type { Shot } from "../core/shots";
 import { settleProject } from "../core/elementindex";
@@ -208,6 +209,16 @@ export class Editor {
   devicesFirst: string[] = $state([]);
   /** Systems folded in Design's table (by name; "" is the unnamed group). Not saved. */
   designFolded: string[] = $state([]);
+  /** A system with plant in it being deleted (v0.9 E310): its window asks what becomes of its plant. */
+  systemToDelete: string = $state("");
+  /** A system's *Delete* (v0.9 E310): an empty one just goes; one with plant asks first, in its window. */
+  askDeleteSystem(name: string): void {
+    if (systemPlant(this.project, name).length) {
+      this.systemToDelete = name;
+      return;
+    }
+    if (this.apply((p) => deleteSystem(p, name))) this.designPick = { plant: [] };
+  }
   /** The plant or module the Terminals window shows (A67). */
   terminalsAsk = $state("");
   /** Edits refused so far (v0.8 E32): a field whose change is refused goes back (`refused.ts`). Not state: nothing draws from it. */
