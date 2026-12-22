@@ -8,7 +8,7 @@ import type * as T3 from "three";
 import type { OrbitControls as Orbit } from "three/examples/jsm/controls/OrbitControls.js";
 import type { Asset, Project } from "../core/model";
 import type { SetView, Shot } from "../core/shots";
-import { GLAND_PLATE, LEAD_R, SWING, endOn, glandOutline, leadPath, lugModel, type Lead3d, type LeadEnd, type Swung } from "../core/forshow";
+import { GLAND_PLATE, glandOutline } from "../core/forshow";
 import { PAINT, SHEET, backOf, panel3d, type Block3d, type BlockKind, type Frame, type Hole3d, type Panel3d } from "../core/panel3d";
 import { bounds, type Mat, type Range, type Solid } from "../core/solids";
 import { ovalOutline } from "../core/models3d";
@@ -16,11 +16,8 @@ import type { PartState } from "../core/states3d";
 
 /** A part with no model of its own (v0.9 E154): a box, by its kind. */
 const COLOURS: Record<BlockKind, string> = { device: "#9db4cc", rail: "#c9ccd1", trunking: "#8a8f96", earthbar: "#c8814a", assembly: "#d9dbd6", label: "#f2f2ee", handle: "#2b2d31", shaft: "#c9cdd1" };
-/** The door's swing open, degrees: as far as its earth lead lets it. */
-const OPEN = SWING;
-/** An earth lead's two colours (v0.9 E261). */
-const GREEN = "#2f9b4c";
-const YELLOW = "#f0c51f";
+/** The door's swing open, degrees. */
+const OPEN = 100;
 
 type V = [number, number, number];
 /** Where it's looked from, and at: kept while the view's moved into a tile and out of it. */
@@ -207,33 +204,6 @@ function addSheet(THREE: typeof T3, g: Gather, outline: [number, number][], hole
       if (loop.length <= 4) g.edge.push(...at(p, 0), ...at(p, 1));
     });
 }
-/** A lead along a line (v0.9 E261), green with a yellow stripe turning slowly round it. */
-function addLead(THREE: typeof T3, g: Gather, pts: V[], r: number, green: V, yellow: V): void {
-  const at = pts.map((p) => new THREE.Vector3(...p));
-  const SIDES = 12;
-  let side = new THREE.Vector3(0, 0, 1);
-  const rings = at.map((p, i) => {
-    const along = at[Math.min(i + 1, at.length - 1)]!.clone().sub(at[Math.max(i - 1, 0)]!).normalize();
-    // Its side carried on from the ring before, so it doesn't twist of itself.
-    side = side.clone().addScaledVector(along, -side.dot(along));
-    if (side.lengthSq() < 1e-4) side = new THREE.Vector3(1, 0, 0).addScaledVector(along, -along.x);
-    side.normalize();
-    const up = along.clone().cross(side);
-    return Array.from({ length: SIDES }, (_, k) => {
-      const a = (k / SIDES) * Math.PI * 2;
-      const n = side.clone().multiplyScalar(Math.cos(a)).addScaledVector(up, Math.sin(a));
-      return { p: p.clone().addScaledVector(n, r).toArray() as V, n: n.toArray() as V };
-    });
-  });
-  for (let i = 0; i + 1 < rings.length; i++)
-    for (let k = 0; k < SIDES; k++) {
-      const j = (k + 1) % SIDES;
-      const [a, b, c, d] = [rings[i]![k]!, rings[i]![j]!, rings[i + 1]![j]!, rings[i + 1]![k]!];
-      const col = (k + Math.floor(i / 2)) % SIDES < 5 ? yellow : green;
-      tri(g, a.p, b.p, c.p, a.n, b.n, c.n, col);
-      tri(g, a.p, c.p, d.p, a.n, c.n, d.n, col);
-    }
-}
 const corners = (a: Range, b: Range): [number, number][] => [[a[0], b[0]], [a[1], b[0]], [a[1], b[1]], [a[0], b[1]]];
 /** A hole's outline (v0.9 E192): round, square, or oval with its ends round (v0.9 E279). */
 const holeOutline = (q: Hole3d): [number, number][] =>
@@ -272,8 +242,6 @@ export class PanelScene {
   private controls: Orbit;
   private root: T3.Group | null = null;
   private pivots: { on: T3.Group; hinge: "left" | "right" }[] = [];
-  /** Its earth leads on a door (v0.9 E261), drawn again as it swings. */
-  private leads: { lead: Lead3d; on: T3.Group; door: Omit<Swung, "deg"> }[] = [];
   private wallMats: T3.Material[] = [];
   private names = new Map<T3.Object3D, string>();
   /** Each part as drawn, by its id, with what it was drawn from: one that hasn't changed is kept. */
@@ -730,14 +698,6 @@ export class PanelScene {
       on.traverse((o) => void ((o as T3.Mesh).isMesh && (o.castShadow = o.receiveShadow = true)));
       root.add(on);
     }
-    // Its earth bonds (v0.9 E261): a door's as that stands, once it's swung below.
-    for (const b of m.bonds) {
-      const on = new THREE.Group();
-      root.add(on);
-      const l = b.leaf === undefined ? undefined : m.leaves[b.leaf];
-      if (l && m.door) this.leads.push({ lead: b, on, door: { x: l.hinge === "left" ? l.x : l.x + l.w, z: m.d + m.door.t, hinge: l.hinge } });
-      else this.lead(b, on);
-    }
     // Its internal walls (v0.9 E150), as see-through as the rest.
     for (const q of m.walls) wall([[q.upright ? [q.at - T / 2, q.at + T / 2] : [q.from, q.to], q.upright ? [q.from, q.to] : [q.at - T / 2, q.at + T / 2], [B, m.d]]], root, false, `wall:${q.id}`, q.upright ? "x" : "y");
     for (const b of m.blocks.filter((x) => !x.door)) draw(b, root);
@@ -840,31 +800,7 @@ export class PanelScene {
     this.open = open;
     const a = ((open ? OPEN : 0) * Math.PI) / 180;
     for (const p of this.pivots) p.on.rotation.y = p.hinge === "left" ? -a : a;
-    for (const l of this.leads) this.lead(l.lead, l.on, { ...l.door, deg: open ? OPEN : 0 });
     this.redraw();
-  }
-
-  /** An earth lead with its lugs, in place of what was drawn of it. */
-  private lead(b: Lead3d, on: T3.Group, door?: Swung): void {
-    const { THREE } = this;
-    for (const c of [...on.children]) {
-      this.drop(c);
-      on.remove(c);
-    }
-    const g = gather();
-    addLead(THREE, g, leadPath(b, door), LEAD_R, this.rgb(GREEN), this.rgb(YELLOW));
-    on.add(this.mesh(g, this.material("plastic"), 0));
-    const lug = (e: LeadEnd) => {
-      const at = new THREE.Group();
-      this.build(lugModel(), at, { glow: [], when: [], moves: [] });
-      const [t, n] = [new THREE.Vector3(...e.t), new THREE.Vector3(...e.n)];
-      at.matrix.makeBasis(t, n.clone().cross(t), n).setPosition(...e.p);
-      at.matrixAutoUpdate = false;
-      on.add(at);
-    };
-    lug(b.a);
-    lug(door ? endOn(b.b, door) : b.b);
-    on.traverse((o) => void ((o as T3.Mesh).isMesh && (o.castShadow = o.receiveShadow = true)));
   }
 
   private move = (e: PointerEvent): void => {
@@ -895,7 +831,6 @@ export class PanelScene {
     }
     this.root = null;
     this.pivots = [];
-    this.leads = [];
     this.wallMats = [];
     this.names.clear();
   }
