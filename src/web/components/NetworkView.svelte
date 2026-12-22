@@ -19,6 +19,7 @@
   import Prims from "./Prims.svelte";
   import Flyout from "./Flyout.svelte";
   import Steps, { type StepDef } from "./Steps.svelte";
+  import { picked as stepPicked } from "../stepnext";
   import Icon from "./Icon.svelte";
   import { plantFlags } from "../checkdots";
   import ProtocolSelect from "./ProtocolSelect.svelte";
@@ -564,17 +565,17 @@
 {#snippet netBody(k: string)}
   {#if net}
     {#if k === "protocol"}
-      <ProtocolSelect value={net.protocol} onchange={(v) => editor.apply((p) => updateNetwork(p, net.id, { protocol: v }))} />
+      <ProtocolSelect value={net.protocol} onchange={(v, e) => (editor.apply((p) => updateNetwork(p, net.id, { protocol: v })), v && e && stepPicked(e))} />
     {:else if k === "kind"}
       <!-- A LAN or a bus (v0.8 E293): a LAN is drawn as it's wired, through any network switch it passes. -->
       <div class="chips">
-        {#if kindsFor(net.protocol).includes("lan")}<button class="chip" class:on={net.kind === "lan"} onclick={() => editor.apply((p) => updateNetwork(p, net.id, { kind: "lan" }))}>LAN</button>{/if}
-        {#if kindsFor(net.protocol).includes("bus")}<button class="chip" class:on={net.kind === "bus"} onclick={() => editor.apply((p) => updateNetwork(p, net.id, { kind: "bus" }))}>Bus</button>{/if}
+        {#if kindsFor(net.protocol).includes("lan")}<button class="chip" class:on={net.kind === "lan"} onclick={(e) => (editor.apply((p) => updateNetwork(p, net.id, { kind: "lan" })), stepPicked(e))}>LAN</button>{/if}
+        {#if kindsFor(net.protocol).includes("bus")}<button class="chip" class:on={net.kind === "bus"} onclick={(e) => (editor.apply((p) => updateNetwork(p, net.id, { kind: "bus" })), stepPicked(e))}>Bus</button>{/if}
       </div>
       {#if kindsFor(net.protocol).length === 1}<p class="hint">{net.protocol} is always a {net.kind === "lan" ? "LAN" : "bus"}: set by its protocol.</p>{/if}
     {:else if k === "port"}
           <label>
-            <select value={net.port ? `${net.port.plant}|${net.port.group}` : ""} onchange={(e) => { const v = e.currentTarget.value; const [plant, group] = v.split("|"); editor.apply((p) => updateNetwork(p, net.id, { port: v ? { plant: plant!, group: group! } : null })); }}
+            <select value={net.port ? `${net.port.plant}|${net.port.group}` : ""} onchange={(e) => { const v = e.currentTarget.value; const [plant, group] = v.split("|"); editor.apply((p) => updateNetwork(p, net.id, { port: v ? { plant: plant!, group: group! } : null })); stepPicked(e); }}
               title={net.kind === "lan" ? "The switch's (or a device's) ports it's on: a group of Ethernet ports, or of terminals marked as a serial port, in Terminals…" : "The controller's (or a device's) serial port it's on: a group of terminals marked as a serial port in Terminals…"}>
               <option value="">Not set</option>
               <!-- A LAN can be on a group of Ethernet ports, a switch's (v0.6 E48). -->
@@ -587,8 +588,8 @@
         {@const v = net.settings?.[f.key] ?? ""}
         {#if f.kind === "pick"}
           <div class="chips">
-            {#each f.options ?? [] as o (o)}<button class="chip" class:on={v === o} onclick={() => editor.apply((p) => setNetworkSetting(p, net.id, f.key, o))}>{o}</button>{/each}
-            <button class="chip" class:on={!v} onclick={() => editor.apply((p) => setNetworkSetting(p, net.id, f.key, ""))}>Not set</button>
+            {#each f.options ?? [] as o (o)}<button class="chip" class:on={v === o} onclick={(e) => (editor.apply((p) => setNetworkSetting(p, net.id, f.key, o)), stepPicked(e))}>{o}</button>{/each}
+            <button class="chip" class:on={!v} onclick={(e) => (editor.apply((p) => setNetworkSetting(p, net.id, f.key, "")), stepPicked(e))}>Not set</button>
           </div>
         {:else}
           <input class:bad={!!fieldProblem(f, v)} title={fieldProblem(f, v) ?? ""} value={v} placeholder={f.usual ?? (f.kind === "subnet" ? "e.g. 192.168.10.0/24" : f.kind === "ip" ? "e.g. 192.168.10.1" : "")} onchange={(e) => editor.apply((p) => setNetworkSetting(p, net.id, f.key, e.currentTarget.value))} />

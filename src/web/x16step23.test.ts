@@ -36,7 +36,8 @@ describe("E347: built a step at a time", () => {
     expect(b).toContain('label: mode === "interlock" ? (i ? `Condition ${i + 1}` : "Condition")');
     expect(b).toContain('label: "Its state"');
     expect(b).toContain('label: "Another?"');
-    for (const t of ['onclick={() => another()}>Done</button>', '>+ all of</button>', '>+ any of</button>']) expect(b).toContain(t);
+    // Done a pick that moves the step on since v0.9 E319's sweep (P14).
+    for (const t of ['onclick={(e) => (another(), picked(e))}>Done</button>', '>+ all of</button>', '>+ any of</button>']) expect(b).toContain(t);
   });
   test("an expectation's Kind (set by itself), Should be, When, Its state, Another? (+ and, + or), Note", () => {
     expect(b).toContain('label: "Kind"');

@@ -19,6 +19,8 @@
     flag?: { level: "error" | "warning"; text: string };
     /** Kept open though it's answered (v0.9 E289): what was picked asks for more in the step (a plant's power points to tick). */
     hold?: boolean;
+    /** An IO type's coloured badge before its answer (v0.9 E319): *AI* green, *DI* blue, *DO* amber, *AO* violet. */
+    badge?: "AI" | "DI" | "DO" | "AO" | "PWR" | "COMMS";
   };
 </script>
 
@@ -34,6 +36,7 @@
   import { tick, untrack } from "svelte";
   import { shortWords } from "../checkdots";
   import { FOLDED, STEP_PICK, afterPick } from "../stepnext";
+  import TypeBadge from "./TypeBadge.svelte";
 
   let { steps, open = $bindable(""), body, progress = true }: { steps: StepDef[]; open?: string; body: Snippet<[string]>; progress?: boolean } = $props();
 
@@ -122,7 +125,7 @@
         <button class="line" onclick={() => (open = s.key)} title={ok ? `Change its ${s.label.toLowerCase()}` : s.hint ?? s.label}>
           {#if ok && !(s.optional && !s.answer)}<span class="num tick" aria-label="set">✓</span>{:else}<span class="num">{i + 1}</span>{/if}
           <span class="lbl">{s.label}</span>
-          <span class="val" class:todo={!s.answer}>{s.answer || (s.hint ?? "")}{#if ok && s.auto}<span class="auto"> · set by itself</span>{/if}</span>
+          <span class="val" class:todo={!s.answer}>{#if s.badge && s.answer}<TypeBadge type={s.badge} />{" "}{/if}{s.answer || (s.hint ?? "")}{#if ok && s.auto}<span class="auto"> · set by itself</span>{/if}</span>
           <!-- A step still to set carries the mark its row's count comes from (v0.9 E130), Check's colour first. -->
           {#if s.flag}<span class="dot {s.flag.level}" title={s.flag.text}></span>{:else if !ok}<span class="dot warning" title="Still to set"></span>{/if}
           {#if ok && s.answer}<span class="chg">Change</span>{/if}

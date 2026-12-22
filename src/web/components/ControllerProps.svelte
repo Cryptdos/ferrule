@@ -20,6 +20,7 @@
   import PointTerminals from "./PointTerminals.svelte";
   import FollowDelay from "./FollowDelay.svelte";
   import Steps, { type StepDef } from "./Steps.svelte";
+  import { picked } from "../stepnext";
   import { terminalLabel } from "../../core/terminals";
 
   let { editor, part }: { editor: Editor; part: "strip" | "point" } = $props();
@@ -255,7 +256,7 @@
   {#if module && ctrl}
     {@const m = module.module!}
     {#if k === "type"}
-      <select value={m.type} onchange={(e) => editor.apply((p) => updateModule(p, module.id, { type: e.currentTarget.value as ModuleType }))}>
+      <select value={m.type} onchange={(e) => (editor.apply((p) => updateModule(p, module.id, { type: e.currentTarget.value as ModuleType })), picked(e))}>
         {#each MODULE_TYPES as t (t.value)}<option value={t.value}>{t.label}</option>{/each}
       </select>
     {:else if k === "channels"}
@@ -276,7 +277,7 @@
         }}
       />
     {:else if k === "device"}
-      <select value={device?.id ?? ""} onchange={(e) => giveDevice(e.currentTarget.value)} title="The real device it is">
+      <select value={device?.id ?? ""} onchange={(e) => (giveDevice(e.currentTarget.value), picked(e))} title="The real device it is">
         <option value="">None yet</option>
         {#each offered as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
       </select>
@@ -288,7 +289,7 @@
         <p class="hint">Its device says {OUTPUT_TYPES.find((t) => t.value === fromDev.type)?.label ?? fromDev.type}{fromDev.maxFromDevice ? `, ${fromDev.maxA} A` : ""}, for all its digital outputs.</p>
       {:else}
         <div class="chips">
-          {#each OUTPUT_TYPES as t (t.value)}<button class="chip" class:on={modOut.type === t.value} title={t.hint} onclick={() => setOutputs({ outType: t.value })}>{t.label}</button>{/each}
+          {#each OUTPUT_TYPES as t (t.value)}<button class="chip" class:on={modOut.type === t.value} title={t.hint} onclick={(e) => (setOutputs({ outType: t.value }), picked(e))}>{t.label}</button>{/each}
         </div>
       {/if}
       {#if !fromDev?.maxFromDevice}
@@ -324,7 +325,7 @@
       {/if}
     {:else if k === "signal"}
       <!-- The channel's signal (v0.6 E41), from the lists for the types it takes: Check compares it with the point wired to it. -->
-      <select value={point.signal ?? ""} onchange={(e) => editor.apply((p) => updateChannel(p, module.id, point.name, { signal: e.currentTarget.value }))}>
+      <select value={point.signal ?? ""} onchange={(e) => (editor.apply((p) => updateChannel(p, module.id, point.name, { signal: e.currentTarget.value })), picked(e))}>
         <option value="">Not set</option>
         <!-- Grouped by family, each group's Other last (v0.9 E61). -->
         {#each signalGroups(signalsFor(module, point)) as g (g.label)}<optgroup label={g.label}>{#each g.list as sg (sg)}<option value={sg}>{isOtherSignal(sg) ? "Other" : sg}</option>{/each}</optgroup>{/each}
@@ -334,8 +335,8 @@
         <p class="hint">Its module's device says {OUTPUT_TYPES.find((t) => t.value === lim.type)?.label ?? lim.type}, for all its digital outputs.</p>
       {:else}
         <div class="chips">
-          {#each OUTPUT_TYPES as t (t.value)}<button class="chip" title={t.hint} class:on={point.outType === t.value} onclick={() => editor.apply((p) => updateChannel(p, module.id, point.name, { outType: t.value }))}>{t.label}</button>{/each}
-          <button class="chip" class:on={!point.outType} onclick={() => editor.apply((p) => updateChannel(p, module.id, point.name, { outType: "" }))}>Not said</button>
+          {#each OUTPUT_TYPES as t (t.value)}<button class="chip" title={t.hint} class:on={point.outType === t.value} onclick={(e) => (editor.apply((p) => updateChannel(p, module.id, point.name, { outType: t.value })), picked(e))}>{t.label}</button>{/each}
+          <button class="chip" class:on={!point.outType} onclick={(e) => (editor.apply((p) => updateChannel(p, module.id, point.name, { outType: "" })), picked(e))}>Not said</button>
         </div>
         <p class="hint">A transistor switches DC only: Check warns where one switches AC.</p>
       {/if}

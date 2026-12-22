@@ -151,6 +151,31 @@ Settled, and not to creep back.
 
 - **R49. Design is edited in place and has no Properties column** (E292, ruled 10 Dec 2026; reworded by E320 and E321, 11 Dec 2026, by E348, 12 Dec 2026, and in part by v0.9 E54, 15 Dec 2026). Every Design view is a list, a page and its fly-out. A picked thing's settings are its page and its fly-out, on every view: the fly-out stands beside the page where there's room and lies over it where there isn't, and Esc or ✕ closes it. A plant's terminals stay a line at its page's foot that folds open. A piece of network equipment's ports are a card on its page, under the diagram, edited where they are, not in its fly-out. A module's and a channel's settings are set as a point's are, in the fly-out, not in a strip under the rail. Draft and Panel keep Properties.
 
+- **R54. Design follows its pattern, P1 to P23** (v0.9 E319, ruled 21 Dec 2026; P1 to P10 from the Design review of 15 Dec 2026, `design-review-v0.9.md` §1; P11 to P23 from the UX review of 21 Dec 2026). Every view, window, fly-out and step in Design:
+  - **P1.** List, page, fly-out.
+  - **P2.** The list's head holds the list's actions, then the search, then filter chips with counts.
+  - **P3.** A list's rows: grouped under folding headings with counts; the tag bold, its description under it, its kinds as badges, Check's mark at the right where it has something to say.
+  - **P4.** A page's head: icon tile, title, one-line summary; at the right, icon buttons that light while what they open is open.
+  - **P5.** The ··· menu holds the now-and-then: *Delete* in red, last.
+  - **P6.** Cards: icon, title, count, *?*, and the card's own action at its right.
+  - **P7.** Row actions as icons, with badges for what's left to do.
+  - **P8.** A local toggle where a thing lives (the terminals' fold).
+  - **P9.** The fly-out: titled with its kind and its name, *Plant: U1-8*, *Point: Run* (E328; was *Set up: U1-8*), its line under it ending *Esc closes it*, a progress bar, a checklist of steps; tabs where it has more than one side.
+  - **P10.** Edited in place.
+  - **P11.** Trade words first, plain words underneath: *AI · Analogue input*, then *gives the controller a measurement*. The trade's term is what's picked; the plain line only explains it.
+  - **P12.** A row's actions are icons, each with a hover hint naming it, and one icon means one thing everywhere.
+  - **P13.** Buttons coloured by what they do: blue keeps your work (*Done*, *Apply*, *Save*, *Import*), red loses something (*Throw away*, *Delete*), plain changes nothing (*Cancel*, *Close*, *Back*). One blue button to a window. Its one exception: a window's close stays a red circle; a fly-out's is a grey ✕.
+  - **P14.** A step is answered by a pick made by hand, which folds it and opens the next; *Nothing to add* always ends one (E289).
+  - **P15.** A set-up ends with *Done*, blue, at its foot, *Delete*, red, at the foot's other end; ✕ keeps your work too; the button that opened it closes it (E305, E335).
+  - **P16.** A header folds on a click anywhere on it; a button inside it does only its own job (E307).
+  - **P17.** A list sorts by a *Sort by* choice, numbers as numbers, remembered on your machine (E297).
+  - **P18.** Several are picked the same way in every list, by tick boxes, Ctrl and a click ticking one, Shift and a click a range, and edited together: what they share, *(mixed)* where they differ, one undo (E325).
+  - **P19.** What you need is made where you need it, without leaving what you're doing (E302).
+  - **P20.** A thing's settings are a fly-out; a job across many things is a window (*Import*, *Duplicate*, *Suggest*, Check, Schedules, Devices). A fly-out, or the terminals' fold, closes by its ✕, Esc, or the button that opened it, never by a click elsewhere.
+  - **P21.** A long list has a *Compact* toggle (E318).
+  - **P22.** One place for one thing: a table, a setting or a button is in one place, not two.
+  - **P23.** Adding one of several kinds is a menu button, *+ Kind ▾*.
+
 ## H. Files
 
 - **R42. No backwards compatibility before release** (v0.5 A30). A change to what a file must hold moves `FORMAT_VERSION` on. A file of any other format is refused, naming the Ferrule it needs.

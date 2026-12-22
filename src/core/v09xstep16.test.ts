@@ -128,7 +128,8 @@ describe("v0.9 E61: a point's choices narrow at each step", () => {
     expect(set).toContain('<select class="sigs" aria-label="Signal"');
     expect(set).toContain("<optgroup label={sg.label}>");
     expect(set).toContain('{ key: "measures", label: "Measures"');
-    expect(set).toContain("auto: kinds.length === 1");
+    // Asked only where its signal can be powered more than one way, since v0.9 E319 (set by itself before).
+    expect(set).toContain("reading && point.signal && sensorKinds.length > 1");
     expect(web("ControllerProps.svelte")).toContain('{ key: "inputs", label: "Inputs"');
     expect(web("DeviceProps.svelte")).toContain("<h4>Inputs <span");
   });

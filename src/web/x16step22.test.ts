@@ -11,22 +11,23 @@ const src = (f: string) => readFileSync(new URL(`./components/${f}`, import.meta
 describe("E346: the steps still to set", () => {
   const { project: p } = buildCp01(null);
   const sf = p.plant.find((x) => x.tag === "AHU-01-SF")!;
-  test("a point set up has none left; a new one has its Group and Form", () => {
+  test("a point set up has none left; a new one has its IO type and What kind (v0.9 E319, were Group and Form)", () => {
     const speed = sf.points!.find((q) => q.name === "Speed")!;
     expect(stepsLeft(p, sf, speed)).toEqual({ left: 0, of: 6, names: [] });
     const pt = addDesignPoint(p, sf.id);
-    expect(stepsLeft(p, sf, pt)).toEqual({ left: 2, of: 2, names: ["Group", "Form"] });
+    expect(stepsLeft(p, sf, pt)).toEqual({ left: 2, of: 2, names: ["IO type", "What kind"] });
   });
   test("an analogue output's Signal and Sensor, and its Channel, count till they're set", () => {
     const pt = addDesignPoint(p, sf.id);
     updateDesignPoint(p, sf.id, pt.name, { form: "analogue-out" });
     const q = sf.points!.find((x) => x.name === pt.name)!;
     const s = stepsLeft(p, sf, q);
-    // Group, Form, Signal, Sensor, Goes to, Channel, Terminals, In Simulate: Signal, Sensor, Channel and Terminals still to set.
-    expect(s.of).toBe(8);
-    expect(s.left).toBe(4);
+    // IO type, What kind, Signal, Goes to, Channel, Terminals, In Simulate (v0.9 E319: its sensor's kind only where its
+    // signal leaves two): What kind, Signal, Channel and Terminals still to set.
+    expect(s.of).toBe(7);
+    expect(s.names).toEqual(["What kind", "Signal", "Channel", "Terminals"]);
     updateDesignPoint(p, sf.id, pt.name, { goesTo: "panel" });
-    expect(stepsLeft(p, sf, sf.points!.find((x) => x.name === pt.name)!).of).toBe(7);
+    expect(stepsLeft(p, sf, sf.points!.find((x) => x.name === pt.name)!).of).toBe(6);
   });
 });
 
@@ -52,9 +53,9 @@ describe("E346: the Expectations and Interlocks dots", () => {
 });
 
 describe("E346: the fly-out and the row", () => {
-  test("Group → Form → Signal → Sensor → Goes to → Channel → Terminals → In Simulate, as chips and cards", () => {
+  test("IO type → What kind → Signal → Powered → Goes to → Channel → Terminals → In Simulate, as chips and cards (v0.9 E319)", () => {
     const s = src("PointSetUp.svelte");
-    const order = ['key: "group"', 'key: "form"', 'key: "signal"', 'key: "sensor"', 'key: "goes"', 'key: "channel"', 'key: "terms"', 'key: "sim"'].map((k) => s.indexOf(k));
+    const order = ['key: "io"', 'key: "kind"', 'key: "signal"', 'key: "sensor"', 'key: "goes"', 'key: "channel"', 'key: "terms"', 'key: "sim"'].map((k) => s.indexOf(k));
     expect(order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1]!))).toBe(true);
     // One drop-down since v0.9 E61: the signal, a list grouped by family.
     expect(s.slice(s.indexOf("</script>")).match(/<select/g)).toHaveLength(1);
