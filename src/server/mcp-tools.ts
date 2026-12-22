@@ -683,7 +683,7 @@ export const TOOLS: Tool[] = [
         quick: {
           type: "string",
           description:
-            "Terminals and points in one line, as in the Terminals window: 'Mains: L N E | Run: 1 2 | Running: C NO NC'. A name typed is a terminal's id, on a number counted on from the highest; a whole number is the terminal's number, with no id. Forms are guessed from the ids (C/NO/NC a contact, L/N a supply in, ENABLE/START/RUN a powered input); set them with points. It gives no roles: set each terminal's with points. Replaces terminals",
+            "Terminals and points in one line, as in the Terminals window: 'Mains: L N E | Run: 1 2 | Running: C NO NC'. A name typed is a terminal's id, on a number counted on from the highest; a whole number is the terminal's number, with no id. Forms are guessed from the ids (C/NO/NC a contact, L/N a supply in, ENABLE/START/RUN a powered input); set them with points. It may end with settings in square brackets: '[hide numbers]' ticks Hide terminal numbers (effective once every terminal has an id), and leaving it off unticks it; brackets at the end are never terminals. It gives no roles: set each terminal's with points. Replaces terminals",
         },
         points: {
           type: "array",

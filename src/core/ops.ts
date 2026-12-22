@@ -70,7 +70,7 @@ import {
 import { canFlip, linkEndTurn, partName, viewLayout, viewLeastWidth, viewTerminalKey, allowedRotation, benchOf, canRotate, nextRotation, tidySelector, parseMade, selectorPoles, selectorPositions, defaultParams, isBar, formatPoints, getSymbol, partPoints, requireSymbol, terminalPoint, terminalNames, viewSides, type ViewSide } from "./symbols";
 import { channelShown, controllerOfModule, moduleTitle, channelRuns, channelsFree, freeSections, goneOn, goneText, moduleDrawn, moduleRuns, moduleType, moduleTypeName, nextRun, otherSection, plantDrawnOnce, powerTerminals, runFromTerminals, runOf, undrawnChannels, runTerminals, sectionTerminals, sectionsDrawn, sharedPins, tidyPower, tidyRuns, viewSections, viewsOf, wiresOnGone, type PlantSection, rolesFor, tidyOutputRoles } from "./modules";
 import { channelLabel, renamePointDesign, tidyDesign } from "./design";
-import { cleanPoints, formLabel, formatQuickEntry, mergePoints, isInputForm, missingRefs, parseQuickEntry, pointOfPin, printedPin, tidyRoles } from "./points";
+import { cleanPoints, formLabel, formatQuickEntry, mergePoints, isInputForm, missingRefs, parseQuickEntry, pointOfPin, printedPin, quickEntrySettings, tidyRoles } from "./points";
 import { goneWas, isBlankKey, isGone, isWholeNumber, numberTerminals, numbersHidden, terminalById, terminalName, terminalNumber, terminalLabel, terminalsWithoutId } from "./terminals";
 import { isFieldWire, isOrthogonal, nearestPointOnRoute, routeOf, simplifyRoute, wiresOffPart } from "./wires";
 import { turnLinkEnd } from "./routing";
@@ -1658,6 +1658,11 @@ export function setQuickEntry(project: Project, plantId: string, spec: string): 
   // What's typed goes into Id, numbered on from the highest; a terminal typed again keeps its number (v0.7 E4).
   const v = parseQuickEntry(spec, item);
   updatePlant(project, plantId, { terminals: v.terminals, points: mergePoints(item.points ?? [], v.points), pins: v.pins });
+  // Its settings (v0.9 E308): `[hide numbers]` typed or deleted ticks or unticks the box. It takes effect only as the
+  // box does, once every terminal has an id: with a bare number in the line the setting waits, and the box says why.
+  const after = getPlant(project, plantId);
+  if (quickEntrySettings(spec).hideNumbers) after.hideNumbers = true;
+  else delete after.hideNumbers;
 }
 
 /** Change one point's form or behaviour: what it follows, its delay, its distributions. */

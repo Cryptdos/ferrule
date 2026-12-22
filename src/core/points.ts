@@ -188,8 +188,22 @@ export function deadPins(item: PlantItem): Map<string, string> {
  * points is one terminal they share; an id in two is a terminal each. Given
  * the device as it is, a terminal typed again by its id keeps its number.
  */
+/**
+ * The one line's settings (v0.9 E308): square brackets at its end, `[hide numbers]`, kept for settings so they're never
+ * read as a terminal. What's left is the line's terminals and points. A setting it doesn't know is left out.
+ */
+export function quickEntrySettings(spec: string): { body: string; hideNumbers: boolean } {
+  let body = spec;
+  const words: string[] = [];
+  for (let m = /\s*\[([^\]]*)\]\s*$/.exec(body); m; m = /\s*\[([^\]]*)\]\s*$/.exec(body)) {
+    words.push(...m[1]!.split(/[,;]/).map((w) => w.trim().toLowerCase().replace(/\s+/g, " ")));
+    body = body.slice(0, m.index);
+  }
+  return { body, hideNumbers: words.includes("hide numbers") };
+}
+
 export function parseQuickEntry(spec: string, item?: Pick<PlantItem, "terminals" | "points" | "pins">): { terminals: string[]; points: IoPoint[]; pins: Record<string, PinInfo> } {
-  const runs = spec.split("|").map((run) => {
+  const runs = quickEntrySettings(spec).body.split("|").map((run) => {
     const i = run.indexOf(":");
     return { name: i >= 0 ? run.slice(0, i).trim() : "", toks: (i >= 0 ? run.slice(i + 1) : run).split(/[,\s]+/).map((t) => t.trim()).filter(Boolean) };
   });
@@ -228,8 +242,11 @@ export function parseQuickEntry(spec: string, item?: Pick<PlantItem, "terminals"
   return { terminals, points, pins };
 }
 
-/** The other way: a device's terminals and points as one line, each by its id, else its number (v0.7 E4). */
-export function formatQuickEntry(item: Pick<PlantItem, "terminals" | "points" | "pins">): string {
+/**
+ * The other way: a device's terminals and points as one line, each by its id, else its number (v0.7 E4); ending
+ * `[hide numbers]` whenever its box is ticked (v0.9 E308), so a line copied from one fan carries it to the next.
+ */
+export function formatQuickEntry(item: Pick<PlantItem, "terminals" | "points" | "pins" | "hideNumbers">): string {
   const pointOf = pointOfPin(item);
   const runs: { name: string; terms: string[] }[] = [];
   for (const t of item.terminals) {
@@ -241,7 +258,8 @@ export function formatQuickEntry(item: Pick<PlantItem, "terminals" | "points" | 
     if (last && last.name === name) last.terms.push(shown);
     else runs.push({ name, terms: [shown] });
   }
-  return runs.map((r) => (r.name ? `${r.name}: ${r.terms.join(" ")}` : r.terms.join(" "))).join(" | ");
+  const line = runs.map((r) => (r.name ? `${r.name}: ${r.terms.join(" ")}` : r.terms.join(" "))).join(" | ");
+  return item.hideNumbers ? `${line} [hide numbers]` : line;
 }
 
 /** Pin number → the point it's in. */
