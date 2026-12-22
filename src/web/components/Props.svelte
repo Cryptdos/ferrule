@@ -80,6 +80,7 @@
   import { terminalLabel } from "../../core/terminals";
   import type { Editor } from "../editor.svelte";
   import FieldInput from "./FieldInput.svelte";
+  import SharedProps from "./SharedProps.svelte";
   import { drivenText, partDiffers, partDriven } from "../../core/drives";
   import SheetProps from "./SheetProps.svelte";
   import MarkdownEditor from "./MarkdownEditor.svelte";
@@ -1209,35 +1210,12 @@
     {#if sel.length > 1 && devKinds.size === 1 && !devKinds.has("")}
       <DeviceBox {editor} keys={devKeys.filter((k): k is string => !!k)} devices={sel.map((e) => (e.symbol === "plant-view" ? editor.project.plant.find((x) => x.id === e.params.plant)?.device : e.device))} kind={[...devKinds][0] ?? ""} />
     {/if}
+    <!-- Several of one kind: every setting they have, as for one, (mixed) where they differ, one undo (v0.9 E311). -->
+    {#if sel.length > 1 && new Set(sel.map((e) => e.symbol)).size === 1}<SharedProps {editor} {sel} />{/if}
     {@const terms = sel.filter((e) => e.symbol === "terminal")}
     {#if terms.length}
-      <div class="sub">{terms.length} terminal{terms.length === 1 ? "" : "s"}</div>
-      <label>
-        Terminal strip
-        <input
-          value={terms.every((t) => t.params.strip === terms[0]!.params.strip) ? String(terms[0]!.params.strip ?? "") : ""}
-          placeholder="(mixed)"
-          onchange={(e) => {
-            const v = e.currentTarget.value.trim();
-            if (!v) return;
-            const ids = terms.map((t) => t.id);
-            editor.apply((p) => ids.forEach((id) => updateElement(p, editor.pageId, id, { params: { strip: v } })));
-          }}
-        />
-      </label>
-      <label class="check">
-        <input
-          type="checkbox"
-          checked={terms.every((t) => t.params.showStrip === true)}
-          indeterminate={terms.some((t) => t.params.showStrip === true) && !terms.every((t) => t.params.showStrip === true)}
-          onchange={(e) => {
-            const on = e.currentTarget.checked;
-            const ids = terms.map((t) => t.id);
-            editor.apply((p) => ids.forEach((id) => updateElement(p, editor.pageId, id, { params: { showStrip: on } })));
-          }}
-        />
-        Show the strip identifier beside them
-      </label>
+      <!-- Their strip and its identifier are among what they have in common (v0.9 E311), above; a jumper across them is
+           an action, and stays here. -->
       {#if terms.length > 1}
         <!-- A jumper across them (v0.9 E75, E152): neighbours on one strip; it joins them, wired together or not. -->
         {@const jr = jumperProblem(editor.project, terms.map((t) => t.id))}
