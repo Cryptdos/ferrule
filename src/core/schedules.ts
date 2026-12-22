@@ -98,7 +98,7 @@ export function endName(project: Project, el: Element | undefined, term: string)
   // A plant's terminal by what it's called (v0.7 E4): its id, told apart where it's repeated.
   const item = el.symbol === "plant-view" ? project.plant.find((p) => p.id === el.params.plant) : undefined;
   if (item) return `${tag || el.symbol}:${terminalLabel(item, term)}`;
-  // A contact's terminal by its mark (v0.8 E83) after its tag with its pole, K2-37/2:23 (E151); a lamp's as C, S or T.
+  // A contact's terminal by its mark (v0.8 E83) after its tag with its pole, R2-37/2:23 (E151); a lamp's as C, S or T.
   return `${partTag(el, project) || el.symbol}:${printedTerminal(project, el, term) ?? printedPin(term)}`;
 }
 
@@ -756,7 +756,7 @@ export function wiredTo(project: Project, item: PlantItem, point: IoPoint): stri
   return [...new Set(pinEnds(project, item, point).flatMap((x) => x.ends))].join(", ");
 }
 
-/** What each terminal of a point is wired to (Plant points, v0.6 E44): *C → CCT 4 · NC → K2-7:A1*. */
+/** What each terminal of a point is wired to (Plant points, v0.6 E44): *C → CCT 4 · NC → R2-7:A1*. */
 export function wiredByTerminal(project: Project, item: PlantItem, point: IoPoint): string {
   return pinEnds(project, item, point)
     .filter((x) => x.ends.length)

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { asTag } from "../tagbox";
   import { sheetName } from "../../core/panel";
   /** Where something is (v0.9 E1): *sheet 3*, or a surface by its name. */
   const where = (pg: { number: number; title: string; surface?: true }) => (pg.surface ? pg.title : sheetName(pg).toLowerCase());
@@ -420,7 +421,7 @@
     {#if one.kind === "device" && !one.refs?.length && !one.module}
       <!-- The generic part (v0.4.x M5, v0.9 E226): its name, tag, depth and cut-out; its size with its place, as any part's. -->
       <label>Name (on the bill of materials)<input value={one.text ?? ""} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { text: e.currentTarget.value }))} /></label>
-      <label>Tag (printed on it)<input value={one.tag ?? ""} placeholder="e.g. HMI1" onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { tag: e.currentTarget.value }))} /></label>
+      <label>Tag (printed on it)<input value={one.tag ?? ""} placeholder="e.g. HMI1" oninput={asTag} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { tag: e.currentTarget.value }))} /></label>
       <label>Cut-out (mm: 22.3 round, or 92 x 92)<input placeholder="e.g. 186 x 138" value={one.cutout ?? ""} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { cutout: e.currentTarget.value }))} /></label>
       <label title="How far out it comes: the 3D view draws it so, and Check reads it for parts that meet. Empty, it isn't known and it's passed over">Depth (mm)<input type="number" min="1" step="1" placeholder="Not set" value={one.depth ?? ""} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { depth: e.currentTarget.value ? num(e.currentTarget.value) : undefined }))} /></label>
       {@const on = standingOn(ip, one)}
@@ -538,7 +539,7 @@
       <!-- A pan assembly (v0.9 E153): its tag, what's on its ways, and what it's made of, its device's. -->
       {@const s = panOf(editor.project, one)}
       {@const on = panSeats(editor.project).filter((x) => x.seat.asm.id === one.id)}
-      <label>Tag<input value={one.tag ?? ""} placeholder="e.g. PAN1" onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { tag: e.currentTarget.value }))} /></label>
+      <label>Tag<input value={one.tag ?? ""} placeholder="e.g. PAN1" oninput={asTag} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { tag: e.currentTarget.value }))} /></label>
       <p class="hint">{s.ways} ways of {s.poles} pole{s.poles === 1 ? "" : "s"} at {s.pitch} mm, {on.filter((x) => x.seat.pole).length} part{on.filter((x) => x.seat.pole).length === 1 ? "" : "s"} on them; its incomer {on.some((x) => x.seat.slot) ? `is ${on.filter((x) => x.seat.slot).map((x) => gaItemName(editor.project, x.it)).join(", ")}` : `isn't placed yet: a ${s.incomerPoles} pole ${s.incomer === "terminals" ? "terminal block" : "modular switch disconnector"}`}.</p>
       <p class="hint">Breakers, RCDs, RCBOs and fuses go on its ways, the incomer in its place, from <em>Place parts…</em> or dragged. Each is wired on the sheets as any part is; its way says which hole its neutral and earth go in.</p>
     {/if}

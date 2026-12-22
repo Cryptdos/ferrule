@@ -6,12 +6,11 @@ const read = (f: string) => readFileSync(join(import.meta.dir, "components", f),
 
 // Both seen failing in the app first (step 6): KS-01's U1-51 with no prefix, *Other…* picked, no box; U1-8's Power
 // point's fly-out reading "…230 V.Set on its device".
-describe("v0.9 E55: Renumber's prefix Other… shows its box", () => {
-  test("the box shows once Other… is picked, not only for a prefix that isn't a class's", () => {
+describe("v0.9 E55, then E288: Renumber's prefix is a box of its own letters", () => {
+  test("no classes to pick and no Other… to open: the letters are typed, always (v0.9 E288)", () => {
     const s = read("PlantSetUp.svelte");
-    expect(s).toContain("{#if ownPrefix}");
-    expect(s).not.toContain("{#if plant.prefix && !classed}");
-    expect(s).toContain('otherPrefix = v === "other"');
+    expect(s.includes("PLANT_CLASSES")).toBe(false);
+    expect(s.includes('placeholder="e.g. SEF, AHU, DPS"')).toBe(true);
   });
 });
 

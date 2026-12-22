@@ -86,7 +86,7 @@ function pageOfElement(p: Project, id: string): Page {
   return page;
 }
 
-/** Conditions given as [{thing: "K3-12", on: true}] or [{ref, on}]: things by tag, points as "SF-01 Running". */
+/** Conditions given as [{thing: "R3-12", on: true}] or [{ref, on}]: things by tag, points as "SF-01 Running". */
 function conditionsArg(p: Project, v: unknown): Condition[] {
   const list = things(p);
   return (Array.isArray(v) ? v : []).map((raw) => {
@@ -675,7 +675,7 @@ export const TOOLS: Tool[] = [
         project,
         plant: { type: "string", description: "Existing plant tag or id, to update" },
         tag: { type: "string", description: "Fixed tag (locked). Leave out to let Renumber tag it as prefix + sheet-column of its first view, e.g. SEF-3-13" },
-        prefix: { type: "string", description: "Tag prefix: a class letter (B sensor, switch or meter; G fan or pump; M motor or actuator; Q valve, damper or isolator; T drive or power supply; C battery; E heater or light; K controller; P indicator or display; X socket or junction) or letters of its own, e.g. SEF. No default: with no prefix and no tag it stays ? and Check says so" },
+        prefix: { type: "string", description: "Tag prefix: its letters, typed (v0.9 E288: no classes to pick), e.g. SEF, AHU, DPS. No default: with no prefix and no tag it stays ? and Check says so" },
         description: { type: "string" },
         terminals: { type: "array", items: { type: "string" }, description: "Terminal numbers, in the order they're drawn: whole numbers ('1', '11'). A name given ('L', 'COM') becomes the terminal's id, on a number counted on from the highest, and points, roles and pins may name it so; wires can name it by id where only one shown terminal has it" },
         power: { type: "string", enum: ["none", "others", "panel"], description: "Its power (v0.8 E112): none; others (its supply isn't on these drawings: a POWER BY OTHERS break on its view); panel (from the panel: its Power section is the points named in powerPoints, the rest its Controls; each section is drawn once, on a view showing both or one, see place_plant_view's shows)" },
@@ -739,13 +739,12 @@ export const TOOLS: Tool[] = [
   {
     name: "controller",
     description:
-      "Controllers (controller.md §4): an outstation or PLC is its modules in rail order, with any spare slots. With no other arguments, lists them (each module's tag, type, points as A3-23:DI2, and where it's drawn). Give description (and prefix, default A) to add one; give 'controller' (id, tag or description) to update it, or with delete: true to remove it with its modules and views. Add modules with add_module. Draw a controller map (its modules in rail order with tag, bus address, maker, model, type and where each is drawn) with add_element symbol 'ctrlmap', params {ctrl: <controller id>}. place_controller lays its modules out on a GA sheet.",
+      "Controllers (controller.md §4): an outstation or PLC is its modules in rail order, with any spare slots. With no other arguments, lists them (each module's tag, type, points as A3-23:DI2, and where it's drawn). Give description to add one (a controller and its modules are always A, v0.9 E288); give 'controller' (id, tag or description) to update it, or with delete: true to remove it with its modules and views. Add modules with add_module. Draw a controller map (its modules in rail order with tag, bus address, maker, model, type and where each is drawn) with add_element symbol 'ctrlmap', params {ctrl: <controller id>}. place_controller lays its modules out on a GA sheet.",
     inputSchema: obj(
       {
         project,
         controller: { type: "string", description: "Existing controller: id, tag (its host module's, e.g. A2-5) or description" },
         description: { type: "string", description: "e.g. AHU-1 outstation" },
-        prefix: { type: "string", description: "Letters its modules' tags start with (default A)" },
         delete: { type: "boolean" },
       },
       ["project"],
@@ -759,11 +758,11 @@ export const TOOLS: Tool[] = [
             deleteController(p, c.id);
             return { deleted: c.id, controllers: (p.controllers ?? []).map((x) => describeController(p, x)) };
           }
-          updateController(p, c.id, { description: s("description"), prefix: s("prefix") });
+          updateController(p, c.id, { description: s("description") });
           return describeController(p, c);
         }
-        if (s("description") !== undefined || s("prefix") !== undefined) {
-          const c = addController(p, s("description") ?? "", s("prefix") ?? "A");
+        if (s("description") !== undefined) {
+          const c = addController(p, s("description") ?? "");
           return describeController(p, c);
         }
         return (p.controllers ?? []).map((x) => describeController(p, x));
@@ -868,7 +867,7 @@ export const TOOLS: Tool[] = [
   {
     name: "devices",
     description:
-      "Design's Devices view (v0.5): everything that needs a real device (each drawn part, each terminal strip, each module and plant item) with the device it has, and the project's device table. set gives things a device: things are part tags (K3-16), strip names (X1) or plant tags; device is a device's name or id, or '' for none. A device that doesn't suit one of them is refused. add makes a device in this project first {name, maker, part, suits, w, h, d, va, takes, gives, ratingVa, efficiency, poles, ratedA, prints}: what a thing takes, gives and draws is its device's (takes {v, kind: ac, dc or both}; gives {v, ac}; efficiency 0 to 1; poles, a relay's, which Check compares with its contacts; ratedA, a breaker's, isolator's, fuse's or contactor's rated current, which Simulate reads its load against and the part prints with prints after it, v0.8 E107) (suits: relay, contactor, timer, mcb, isolator, fuse, terminal, lamp, pushbutton, selector, block, transformer, socket, connBlock, plugSocket, module, plant, or '' for anything; w × h as seen on the backplate, mm). What's placed on a GA takes its device's size. Each device has a serial (v0.8 E114), eight letters and digits given when it's made: how it's matched with its twin in the shared library, never by name. The library is kept apart from the project and synced only by hand, in Design's Devices window.",
+      "Design's Devices view (v0.5): everything that needs a real device (each drawn part, each terminal strip, each module and plant item) with the device it has, and the project's device table. set gives things a device: things are part tags (R3-16), strip names (X1) or plant tags; device is a device's name or id, or '' for none. A device that doesn't suit one of them is refused. add makes a device in this project first {name, maker, part, suits, w, h, d, va, takes, gives, ratingVa, efficiency, poles, ratedA, prints}: what a thing takes, gives and draws is its device's (takes {v, kind: ac, dc or both}; gives {v, ac}; efficiency 0 to 1; poles, a relay's, which Check compares with its contacts; ratedA, a breaker's, isolator's, fuse's or contactor's rated current, which Simulate reads its load against and the part prints with prints after it, v0.8 E107) (suits: relay, contactor, timer, mcb, isolator, fuse, terminal, lamp, pushbutton, selector, block, transformer, socket, connBlock, plugSocket, module, plant, or '' for anything; w × h as seen on the backplate, mm). What's placed on a GA takes its device's size. Each device has a serial (v0.8 E114), eight letters and digits given when it's made: how it's matched with its twin in the shared library, never by name. The library is kept apart from the project and synced only by hand, in Design's Devices window.",
     inputSchema: obj(
       {
         project,
@@ -1085,7 +1084,7 @@ export const TOOLS: Tool[] = [
   {
     name: "schedules",
     description:
-      "Schedules generated from the drawing: terminals, cables (field: one per field cable, field plant only, split by band, with its cores: core, plant terminal, panel end, wire; named: every wire and cable screen given a Cable, with its cores: from, to, wire), io (every controller's points: controller, module, point (with where it's drawn if on a continuation), form, pins, label, wired to), plant (plant's points and what each terminal is wired to, by terminal: C → CCT 4 · NC → K2-7:A1), bom (bill of materials from the GA sheets), network (every device on each network with its port and address fields), or points (Design's points schedule, by system: tag, point, form, signal, type, goes to, controller, module, channel, via, wired).",
+      "Schedules generated from the drawing: terminals, cables (field: one per field cable, field plant only, split by band, with its cores: core, plant terminal, panel end, wire; named: every wire and cable screen given a Cable, with its cores: from, to, wire), io (every controller's points: controller, module, point (with where it's drawn if on a continuation), form, pins, label, wired to), plant (plant's points and what each terminal is wired to, by terminal: C → CCT 4 · NC → R2-7:A1), bom (bill of materials from the GA sheets), network (every device on each network with its port and address fields), or points (Design's points schedule, by system: tag, point, form, signal, type, goes to, controller, module, channel, via, wired).",
     inputSchema: obj({ project, kind: { type: "string", enum: ["terminals", "cables", "io", "plant", "bom", "points", "network"] } }, ["project", "kind"]),
     run: async (a, ctx) => {
       const p = await ctx.storage.load(str(a, "project"));
@@ -1178,7 +1177,7 @@ export const TOOLS: Tool[] = [
   {
     name: "set_expectation",
     description:
-      "Add, replace or delete an expectation (controller.md §6). kind 'should': an input point should be on (or off, on: false) when the conditions hold, and the other way when they don't, e.g. point 'SF-01 Run' should be on when [{thing: 'K3-34', on: true}]. kind 'never': the conditions must never hold, e.g. [{thing: 'K3-23'}, {thing: 'K3-56'}] joined by 'and'. Things are named by tag (coil, contact, lamp, switch) or as '<plant tag> <point>'. Give id to replace one, or id with delete: true to remove it. With no kind, lists the expectations.",
+      "Add, replace or delete an expectation (controller.md §6). kind 'should': an input point should be on (or off, on: false) when the conditions hold, and the other way when they don't, e.g. point 'SF-01 Run' should be on when [{thing: 'R3-34', on: true}]. kind 'never': the conditions must never hold, e.g. [{thing: 'R3-23'}, {thing: 'R3-56'}] joined by 'and'. Things are named by tag (coil, contact, lamp, switch) or as '<plant tag> <point>'. Give id to replace one, or id with delete: true to remove it. With no kind, lists the expectations.",
     inputSchema: obj(
       {
         project,
@@ -1314,6 +1313,6 @@ Coordinates are grid units: x 0–${AREA_UNITS.w} across (${AREA_UNITS.w / 2} co
 
 Typical flow: create_project or pick one from list_projects → add_supply (Controls, 24 V DC: +V named CCT, 0V…) → add_element (distribution blocks and power rails with params.dist, contacts, coils, lamps, terminals) → connect → link contacts to their coils → add_plant / place_plant_view for field equipment below a panel boundary (update_page boundaryY), with terminals on the boundary → controller / add_module for an outstation or PLC, its module views placed at the top of a sheet and every one of a module's connections wired there (outputs that switch panel circuits go out through link ends: a wire connected to bare paper {x, y}, paired with the link end where it carries on) → renumber → check → view_page to look at the result → export_pdf.
 
-Never type tags or wire numbers: renumber generates them from position (e.g. K3-16 = sheet 3, column 16). Labels can use fields such as {plant:SF-01.tag} so they follow the plant. Use templates (save_template / apply_template) for repeated sheets such as one starter per fan.`;
+Never type tags or wire numbers: renumber generates them, Ferrule's letters and the position (e.g. R3-16 = a relay at sheet 3, column 16; TX-3-16 a transformer). Labels can use fields such as {plant:SF-01.tag} so they follow the plant. Use templates (save_template / apply_template) for repeated sheets such as one starter per fan.`;
 
 export { ArgError };

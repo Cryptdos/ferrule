@@ -1,99 +1,52 @@
-# Designation prefixes
+# Ferrule's letters
 
-Ferrule tags components with a letter prefix from a selected standard, followed by the position address (DESIGN.md §8), e.g. `K10-16`.
+Ferrule tags every part with its letters followed by where it's drawn, its sheet and column (DESIGN.md §8): a relay at sheet 10, column 16 is `R10-16`. There's one set of letters, Ferrule's, and only one: no standard to choose and no overrides (v0.9 E288, ruled 21 Dec 2026). Ferrule is a platform with an encouraged style, and its drawings are read by a huge range of people, few of whom have read a standard, so the letters are chosen to explain themselves. There's no key on the drawing.
 
-## IEC 81346-2:2019 (default)
+## The rules the letters follow
 
-### Source and limits
+- **A tag identifies; it never describes** (R53). A part's tag is its letters and its sheet-column, and nothing else. What it's for goes in its label: a breaker before a transformer is `F1-12`, labelled for what it feeds, never `PMCB1`.
+- **Every part's and controller's tag is generated** (R3): the *Tag* box shows the tag Renumber gives and can't be typed in. *Tag fixed* freezes it, through Renumber and a move, for a drawing that's been issued.
+- **Single letters wherever there's one,** and IEC 81346-2's letter kept wherever it still reads well. Two or three letters only where they read better than one (TX, SKT, ES and the switches worked by a quantity).
+- **A prefix of more than one letter is followed by a hyphen; a single letter isn't**, as plant's are (`SEF-3-13`, `B3-13`). So `R1-12` and `C11-4`, but `TX-12-2`, `SKT-3-5`, `ES-4-8` and `TS-6-2`; the hyphen stops `PS-1-5` reading as `PS1`.
+- **Never I or O,** which read as 1 and 0.
+- **Ferrule's letter is the only one a kind has,** so a contact linked to a coil takes its coil's tag, and a pole is in its tag (`R2-12/2`, R23).
 
-Built from Table 1 (entry classes) of IEC 81346-2:2019. The copy available to us is the 15-page public preview, so:
+## The set
 
-- **Single-letter classes:** complete. Every entry class is listed below.
-- **Two-letter subclasses:** only the B (sensing) and C (storing) groups are covered by the preview. The K, Q, F, S, P, M, T, W and X subclasses are in Table 2/3 of the full standard, which we don't have.
-
-So v1 uses **single-letter prefixes**. The standard allows an object to be designated by its entry class alone. Two-letter codes can be added when we have the full standard.
-
-### Entry classes
-
-Class names are summarised, not quoted. See the standard for the definitions.
-
-| Code | Class | In short |
+| Part | Letters | Why |
 |---|---|---|
-| B | Sensing | Picks up information (sensors, switches driven by a quantity) |
-| C | Storing | Stores energy, matter or information |
-| E | Emitting | Emits heat, light, radiation |
-| F | Protecting | Protects against dangerous or unwanted conditions |
-| G | Generating | Provides a controllable flow |
-| H | Matter processing | Treats matter |
-| K | Information processing | Treats input signals, gives an output |
-| M | Driving | Provides mechanical movement or force |
-| N | Covering | Encloses another object |
-| P | Presenting | Provides perceptible information |
-| Q | Controlling | Controls access or flow (of energy, matter) |
-| R | Restricting | Restricts or stabilises |
-| S | Human interaction | Detects a human action and responds |
-| T | Transforming | Transforms |
-| U | Holding | Holds other objects in place |
-| W | Guiding | Leads from one place to another |
-| X | Interfacing | Interfaces one object to another |
+| Relay, and a timer relay (a coil and its contacts) | **R** | *Parts from IEC* (K). R reads as a relay straight away, as it does on the drawings Ferrule's readers see. A timer relay is a relay, as IEC's K had both |
+| Contactor (its coil, its main contacts and its auxiliaries) | **C** | *Parts from IEC* (Q). C reads as a contactor |
+| Isolator / switch-disconnector | **Q** | IEC's, kept: it reads well enough. I is barred (it reads as a 1) and S is for switches worked by hand |
+| Fuse | **F** | IEC's: protecting |
+| MCB, RCBO, RCD, surge device | **F** | *Parts from IEC*, as Ferrule always has: the standard's examples list breakers under Q, but in a control panel they're there for protection, so every protective device is F |
+| Push button | **B** | *Parts from IEC* (S). A button springs back; B reads as one |
+| Emergency stop (a push button whose *Head* is *Emergency stop*) | **ES** | *Parts from IEC* (S). Given by Ferrule from its head: it stays in when pressed, and it's its own |
+| Selector, and a key switch (a push button whose *Head* is *Key*) | **S** | IEC's, kept for a switch: one that stays where it's put. Ferrule's key head stays where it's turned, so it's a switch, not a button |
+| Contact worked by temperature (a thermostat) | **TS** | *Parts from IEC* (B, sensing). A switch worked by a quantity is lettered by what works it, from its *Operated by*, so Ferrule gives it by itself |
+| Contact worked by pressure (a differential pressure switch too) | **PS** | As above |
+| Contact worked by flow | **FS** | As above |
+| Contact worked by level | **LS** | As above |
+| Contact worked by position (a door's switch) | **AS** | As above: an *actuated switch*, more general than a door switch |
+| Indicator lamp | **P** | IEC's, kept: a pilot light, so it reads either way. L was floated, but L1, L2 and L3 are on every power sheet, and a lamp at sheet 1, column 5 would be L1-5 |
+| Transformer | **TX** | *Parts from IEC* (T). TX reads as a transformer, as it does on panel builders' drawings |
+| Terminal, connector (plug and socket) | **X** | IEC's: interfacing. A terminal in a strip is numbered by its strip (X1, or whatever the strip's named) |
+| Socket outlet | **SKT** | *Parts from IEC* (X). X reads as a terminal to someone who's never read the standard |
+| Earth block | **E** | *Parts from IEC* (X). E reads as earth, and covers every earth the block takes, protective, functional and screens. An earth symbol and the earth bar take no tag; an earth terminal in a strip is numbered by its strip |
+| Busbar, distribution block, cable | **W** | IEC's: guiding |
+| Controller (BMS outstation, PLC) and its modules | **A** | *Parts from IEC* (K), as Ferrule always has: A reads naturally for an outstation, and IEC leaves it unused. A controller and its modules are always A, tagged from its map (R16) |
 
-- **Never used:** A, I and O. (Ferrule uses A for controllers as a project decision: see the mapping below.)
-- **Reserved:** D, J, L, V, Y and Z are reserved for future standardisation. Ferrule must not offer them.
+**R and C are Ferrule's, not IEC's.** IEC has R for restricting (a resistor or diode) and C for storing (a battery or capacitor). If a resistor or battery symbol is ever added as a part, it takes another letter.
 
-### Ferrule symbol mapping
+Not tagged:
 
-This is our application of the class definitions to the v1 symbol set (DESIGN.md §5). Objects are classed by the function they serve in the design. The standard's examples list circuit breakers under Q, but in Ferrule's control circuits MCBs, RCBOs and RCDs are there for overcurrent and earth-fault protection, so they are F. Devices whose job is switching power (contactors, isolators) are Q.
-
-| Symbol | Prefix | Reasoning |
-|---|---|---|
-| Control relay coil and its contacts | K | Processes a signal and gives an output |
-| Timer relay coil and its contacts | K | As above, with time behaviour |
-| Contactor (power) and its contacts | Q | Controls the flow of energy to a load |
-| Isolator / switch-disconnector | Q | Controls energy flow |
-| Fuse | F | Protecting |
-| MCB / RCBO / RCD | F | Used for protection in control circuits (project decision; the standard's examples list breakers under Q) |
-| Surge protective device | F | Listed under F |
-| Push button | S | Detects a human action |
-| Selector switch / keyswitch | S | Detects a human action |
-| Indicator lamp | P | Indicator lights are P. Lighting lamps would be E (emitting), but those aren't in our symbol set |
-| Motor | M | Driving |
-| Transformer | T | Transforming |
-| Terminal | X | Interfacing |
-| Socket outlet | X | Interfacing |
-| Earth terminal | X | Interfacing (terminals). Not listed explicitly |
-| Distribution block / busbar | W | Guiding (leads energy from one place to another) |
-| Cable | W | Guiding |
-| Controller (BMS outstation, PLC) and its modules | **A** | **Project decision, not IEC:** the standard would class a controller as K (information processing), but A reads naturally for an outstation on these drawings. A is otherwise unused by IEC 81346-2, so there's no clash. Overridable per project |
-| Contact operated by pressure, temperature, level, flow or position (a switch in the panel, v0.7 E25) | B | Sensing: a switch driven by a quantity. The preview lists subclasses (BP pressure, BT temperature) but Ferrule uses the class letter alone, as it does everywhere else |
-
-Not tagged with a class letter:
-
-- **Off-page / continuation arrow:** a drawing feature, not an object.
+- **A link end, an earth symbol, a power rail, a strip line, a cable screen and an incoming supply:** drawing features, not objects.
 - **Plant views:** a view shows its plant's tag, the same on every view.
 
-### Plant's classes (v0.7 E28)
+## Plant's letters are the user's
 
-Plant is tagged from its *Prefix*, picked from these classes, each said in plant terms, or typed under *Other* (SEF, AHU). There's no default: plant with no class and no typed tag shows `?`, Renumber leaves it, and Check says how many there are. A typed tag is kept as it is. Before v0.7 the default was U, which the standard gives to holding objects (supports and brackets): wrong for plant.
+Everything in the panel is Ferrule's to define, so it has a set tag: it's part of the panel. Everything in the field can be anything (an AHU, a DPS), so plant's letters are typed by the user in *Plant set up*'s *Prefix*: SEF, AHU, DPS, FCU. A power supply or battery that sits in the panel is plant too, a device rather than a consistent part, so it's named by the user (PSU). There are no classes to pick from (they went with v0.9 E288, reversing v0.7 E28's list).
 
-| Letter | Shown as | Notes |
-|---|---|---|
-| B | Sensor, switch or meter | An electric energy meter, an energy meter and a kWh sensor are listed under BH (sensing energy); a flow sensor and flow transmitter under BF. Both meter marks are B |
-| G | Fan or pump | Generating: provides a controllable flow |
-| M | Motor or actuator | Driving |
-| Q | Valve, damper or isolator | Controlling access or flow |
-| T | Drive or power supply | Fits the class as defined (transforming); the T subclasses aren't in the preview, so what's listed under them isn't confirmed |
-| C | Battery | A rechargeable battery is listed under CC (storing electric energy), not G |
-| E | Heater or light | Emitting |
-| K | Controller | Information processing |
-| P | Indicator or display | Presenting |
-| X | Socket or junction | Interfacing |
-
-Checked on 30 Nov 2026 against the preview described above (Table 1 whole; Table 2 for B and C only). A controller's modules keep their controller's prefix, A by default (see the mapping above).
-
-## BS 3939
-
-Not yet available. BS 3939 is the older British standard and is largely superseded by the BS EN / IEC series. We need a copy of the relevant part (the letter-code tables) before writing this table. It's commonly used on older and UK-local drawings, so it's worth supporting as an option.
-
-## Custom overrides
-
-Per DESIGN.md §8, a project can override a prefix (e.g. `R` for relays), but this sits behind an "advanced" option and the project shows that it deviates from its standard. Overrides may not use A, I or O.
+- A plant's number is Renumber's, from the sheet-column of its first view (`SEF-3-13`); its family's next free (v0.8 E348); or typed with its letters, the site's name, which has no sheet-column as it has to match the points list, the BMS and the labels in the field.
+- With no letters typed and no tag, a plant shows `?`: Renumber leaves it and Check counts them.
+- Plant is found on the drawing through its wiring, which carries the sheet-column: its channel on a module tagged by sheet-column, its terminals, and a link end's reference to where the wire carries on.

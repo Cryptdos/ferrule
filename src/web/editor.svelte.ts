@@ -3,6 +3,7 @@
  * history and autosave. All model changes go through `apply`, which calls
  * the core operations, records an undo step and schedules a save.
  */
+import { capitalTags, capitalTagsSaid, type CapitalTags } from "../core/tagform";
 import type { Asset, Project } from "../core/model";
 import type { Shot } from "../core/shots";
 import { settleProject } from "../core/elementindex";
@@ -905,6 +906,19 @@ export class Editor {
     this.events = null;
     this.checker?.terminate();
     this.checker = null;
+  }
+
+  /**
+   * A file's tags made capitals and hyphens when it's opened (v0.9 E301): one of this format whose tags aren't (written
+   * by hand, or over MCP). As one undo, with one note, *14 tags changed to capitals*; a pair that capitals would make the
+   * same is left as it was and named in the note, to put right.
+   */
+  capitalTags(): void {
+    const probe = capitalTags(JSON.parse(this.projectJson()) as Project);
+    if (!probe.changed && !probe.left.length) return;
+    let done: CapitalTags = probe;
+    if (probe.changed) this.apply((p) => void (done = capitalTags(p)));
+    this.flash(capitalTagsSaid(done), undefined, done.left.length ? { tone: "warning" } : {});
   }
 
   /** Replace the open project with what's on the server. Undo history is cleared: it no longer applies. */

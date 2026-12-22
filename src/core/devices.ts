@@ -564,7 +564,8 @@ export function parseMounting(v: unknown): Mounting[] {
 
 /** A device's *Style* (v0.9 E151, E158): the one its kind has beside its usual look, or undefined. */
 /** What a plant with no mark for it is drawn as in 3D (v0.9 E195): five, and no more. */
-export const MODELS_3D = [["heater", "Heater"], ["fan", "Filter fan"], ["filter", "Exhaust filter"], ["light", "Enclosure light"], ["thermostat", "Thermostat"]] as const;
+/** What a plant's device is drawn as in 3D (v0.9 E195), picked; *Drive* (v0.9 E288), which its letter T said before. */
+export const MODELS_3D = [["heater", "Heater"], ["fan", "Filter fan"], ["filter", "Exhaust filter"], ["light", "Enclosure light"], ["thermostat", "Thermostat"], ["drive", "Drive"]] as const;
 export type Model3d = (typeof MODELS_3D)[number][0];
 export const isModel3d = (v: unknown): v is Model3d => MODELS_3D.some(([k]) => k === v);
 export type DeviceStyle = "cam" | "modular" | "block";

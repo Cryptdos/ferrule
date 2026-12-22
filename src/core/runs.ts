@@ -6,6 +6,7 @@
  * on its network only: the address table, the diagram, the network schedule and Check's address checks. Never plant
  * (R17), never a Parts row, never on the bill of materials. (The block's symbol is still `run` inside the code.)
  */
+import { tagForm } from "./tagform";
 import { newId, type Network, type NetSet, type PlantItem, type Project } from "./model";
 import { OpError, addElement } from "./ops";
 import type { Element } from "./model";
@@ -303,7 +304,7 @@ export function addNetSet(project: Project, netId: string, init: Partial<Omit<Ne
   const sets = orderedSets(net, plantOn(project, net).length);
   const last = sets[sets.length - 1];
   const lastTag = last?.names?.[last.names.length - 1]?.tag;
-  const tagFrom = init.tagFrom ?? (lastTag ? tagAt(lastTag, 1) : last ? tagAt(last.tagFrom, last.count) : "D-001");
+  const tagFrom = (init.tagFrom !== undefined ? tagForm(init.tagFrom) : "") || (lastTag ? tagAt(lastTag, 1) : last ? tagAt(last.tagFrom, last.count) : "D-001");
   const firstAddress = init.firstAddress ?? (last?.firstAddress ? addressAt(last.firstAddress, last.count * (last.step ?? 1)) : undefined);
   const set: NetSet = {
     id: newId("set"),
@@ -338,7 +339,8 @@ export function updateNetSet(
     }
   }
   if (patch.tagFrom !== undefined) {
-    const v = patch.tagFrom.trim();
+    // Capitals and hyphens (v0.9 E301).
+    const v = tagForm(patch.tagFrom);
     if (!v) throw new OpError("A set needs its first tag");
     set.tagFrom = v;
   }
@@ -492,7 +494,8 @@ export function updateNetSetName(project: Project, netId: string, setId: string,
   const row = set.names?.[i];
   if (!row) throw new OpError("No such row");
   if (patch.tag !== undefined) {
-    const v = patch.tag.trim();
+    // Capitals and hyphens (v0.9 E301).
+    const v = tagForm(patch.tag);
     if (!v) throw new OpError("A row needs its tag");
     row.tag = v;
   }

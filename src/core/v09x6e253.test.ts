@@ -47,7 +47,8 @@ describe("v0.9 E253: device labels", () => {
   test("its CSV: the tag alone in the first column", () => {
     const [head, first] = toCsv(deviceLabels(all[2]![1]), LABEL_COLS).split("\n");
     expect(head).toBe("Tag,Label,Where,Quantity");
-    expect(first!.split(",")[0]).toMatch(/^[A-Z]+\d+-\d+$/);
+    // Ferrule's letters (v0.9 E288): more than one take a hyphen, SKT-14-6.
+    expect(first!.split(",")[0]).toMatch(/^([A-Z]|[A-Z]{2,3}-)\d+-\d+$/);
   });
   test("*Second label*: on the backplate to start; on the trunking, or none, which changes the count; kept in the file", () => {
     const p = buildKs01(null).project;

@@ -23,7 +23,7 @@ describe("E101: a row a terminal, and what each one does", () => {
   test("its wires' ends each side, a plant's with its point, its potential, its sheet and column", () => {
     const does = terminalsDo(ks);
     const of = (strip: string, tag: string) => does(stripTerminals(ks, strip).find((e) => displayTag(e, ks) === tag)!.id);
-    expect(of("X0", "1-52")).toEqual({ panel: "K1-52:A1", field: "U1-51:2 · Fault", where: "1 · 52" });
+    expect(of("X0", "1-52")).toEqual({ panel: "R1-52:A1", field: "U1-51:2 · Fault", where: "1 · 52" });
     expect(of("X0", "1-54")).toEqual({ panel: "X0:1-51 · 24V", field: "U1-51:3 · Alarm", where: "1 · 54" });
     // On its jumper alone: it says so, with the potential the jumper brings.
     expect(of("X6", "28-40").panel).toBe("its jumper · 24V");

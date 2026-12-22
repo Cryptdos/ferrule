@@ -130,7 +130,7 @@ describe("v0.7 step 7: E35, test sheets", () => {
     const [, wires, ins, sup] = testSheets(p);
     expect(wires!.rows).toHaveLength(2);
     expect(wires!.columns).toEqual(["No.", "Wire", "From", "To", "Colour", "Size (mm²)", "Sheet-col"]);
-    expect(wires!.rows[0]!.slice(2, 4)).toEqual(["CCT 1", expect.stringMatching(/^K1-\d+:A1$/)]);
+    expect(wires!.rows[0]!.slice(2, 4)).toEqual(["CCT 1", expect.stringMatching(/^R1-\d+:A1$/)]);
     // A three-phase and neutral supply: each line to line, and each line to neutral at its share.
     expect(sup!.rows.filter((r) => r[1] === "Mains").map((r) => [r[2], r[3]])).toEqual([
       ["400 V AC", "L1 to L2"],

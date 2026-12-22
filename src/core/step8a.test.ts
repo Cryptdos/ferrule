@@ -158,7 +158,7 @@ describe("simulating points", () => {
     connect(p, pg, [pr.id, "A2"], [ov.id, "80"]);
     setExpectation(p, { kind: "should", point: pointRef(fan.id, "Run"), when: [{ ref: k.id, on: true }] });
     const e = p.expectations[0]!;
-    expect(describeExpectation(p, e)).toMatch(/^Fan Run \(SF\?\) should be on when K.* energised$/);
+    expect(describeExpectation(p, e)).toMatch(/^Fan Run \(SF\?\) should be on when R.* energised$/);
     const c = compile(rolesAsGuessed(p));
     let s = initialState(c);
     expect(judge(c, s, e)).toBe("ok");

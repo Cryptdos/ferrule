@@ -210,7 +210,7 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
   putOnNetwork(p, [M1.id, M2.id], metersBus.id);
 
   // --- The controller ------------------------------------------------------------
-  const ctrl = addController(p, "Building controller", "A");
+  const ctrl = addController(p, "Building controller");
   const modules = {
     host: addModule(p, ctrl.id, { type: "host" }),
     psu: addModule(p, ctrl.id, { type: "psu" }),

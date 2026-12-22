@@ -5,6 +5,7 @@
  * first, row by row, and applied as one undo step. It allocates nothing,
  * picks no device and makes no terminals.
  */
+import { tagForm } from "./tagform";
 import { POINT_FORMS, type PointForm, type Project } from "./model";
 import { addDesignPlant, addDesignPoint, addSystem, deleteDesignPoint, pointType, setPlantDesign, signalsFor, updateDesignPoint } from "./design";
 import { deletePlant, OpError, plantLabel, updatePlant } from "./ops";
@@ -115,7 +116,8 @@ export function readPointsFile(text: string, map?: ColumnMap): { rows: ImportRow
   all.slice(1).forEach((cells, i) => {
     const line = i + 2;
     const get = (k: Col) => (at[k] < 0 ? "" : (cells[at[k]] ?? "")).trim();
-    const tag = get("tag");
+    // Made capitals and hyphens, as a typed one is (v0.9 E301): *fcu 04 n 02 tt* is FCU-04-N-02-TT.
+    const tag = tagForm(get("tag"));
     if (!tag) return void problems.push({ line, text: "No tag: a row is matched by its tag" });
     if (/\?$/.test(tag)) return void problems.push({ line, text: `${tag} isn't numbered yet: type a tag` });
     const formText = get("form");

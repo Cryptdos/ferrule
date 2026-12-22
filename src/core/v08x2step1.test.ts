@@ -34,7 +34,7 @@ describe("v0.8 E52: a transformer's return shows no current while its secondary 
   test("CP-02 sh. 2: with F2-14A open, nothing runs on S1 or S2", () => {
     const p = buildCp02(null).project;
     const page = cp02Sheet(p, 2);
-    const tx = page.elements.find((e) => e.tag === "T2-14")!;
+    const tx = page.elements.find((e) => e.tag === "TX-2-14")!;
     const iso = page.elements.find((e) => e.tag === "F2-14A")!;
     const c = sim.compile(p);
     const rest = sim.initialState(c);

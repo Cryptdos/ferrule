@@ -34,6 +34,7 @@ import { deviceRows, rowLeft, rowNeedsDevice, stripDevices } from "./devicerows"
 import { displayTag, elementTexts, tagPrefix } from "./tags";
 import { elementLocked, keepsTag, numberingLocked } from "./locks";
 import { columnOf } from "./geometry";
+import { isLetteredTag, lettered } from "./designations";
 import { addressChecks } from "./addresses";
 import { address, isMaster, isSlave, isSwitch, lampIn, masterOf, partnerOf, slavesOf, switchPoles } from "./xref";
 import { channelCaps, channelRefuses, channelTypes, drawnOn, fieldPlant, needsChannel, onNetworkOnly } from "./design";
@@ -249,6 +250,11 @@ function checkAll(project: Project): Finding[] {
       else if (tag && !masterOf(project, el) && el.symbol !== "plant-view") {
         const key = el.symbol === "terminal" ? `${el.params.strip ?? "X1"}:${tag}` : tag;
         tagOwners.set(key, [...(tagOwners.get(key) ?? []), { el, page }]);
+        // A tag identifies; it never describes (R53, v0.9 E288): one held fixed that isn't its letters and a sheet-column
+        // (a purpose typed into it, FSR1) is kept, as fixed, and said.
+        const letters = el.symbol === "terminal" ? "" : tagPrefix(el);
+        if (letters && keepsTag(project, el) && !isLetteredTag(tag, letters))
+          out.push({ level: "warning", message: `${sheetName(page)}: ${tag} isn't its letter${letters.length > 1 ? "s" : ""} and a sheet-column, as Renumber gives a tag (${lettered(letters, `${page.number}-${columnOf(el.pos[0])}`)}): it's fixed, so Renumber leaves it`, pageId: page.id, ids: [el.id] });
       }
 
       // A switch worked by a quantity (v0.7 E25) has no coil, by design.
@@ -393,7 +399,7 @@ function checkAll(project: Project): Finding[] {
     const views = new Set(unclassed.map((it) => it.id));
     out.push({
       level: "warning",
-      message: `${unclassed.length} plant item${unclassed.length === 1 ? " has" : "s have"} no class or tag: pick a Prefix or type a tag in Design (${unclassed.map((it) => it.description || "no description").join(", ")})`,
+      message: `${unclassed.length} plant item${unclassed.length === 1 ? " has" : "s have"} no letters or tag: type a Prefix or a tag in Design (${unclassed.map((it) => it.description || "no description").join(", ")})`,
       ids: project.pages.flatMap((pg) => pg.elements.filter((e) => e.symbol === "plant-view" && views.has(String(e.params.plant))).map((e) => e.id)),
     });
   }

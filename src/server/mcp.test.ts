@@ -76,15 +76,15 @@ describe("MCP tools", () => {
     const r = await call("renumber", { project });
     expect(r.data.tags).toBe(2);
     const page = (await call("get_page", { project, sheet: 1 })).data;
-    expect(page.elements.find((e: { id: string }) => e.id === k1.id).tag).toBe("K1-16");
-    const wire = page.wires.find((w: { between: string }) => w.between === "S1-16:14 → K1-16:A1");
+    expect(page.elements.find((e: { id: string }) => e.id === k1.id).tag).toBe("R1-16");
+    const wire = page.wires.find((w: { between: string }) => w.between === "B1-16:14 → R1-16:A1");
     // The wire off the CCT rail carries its supply's number (v0.5 A23); this one is the column's first by position.
     expect(wire.number).toBe("1-16");
     // Routed on the server: a straight drop.
     const saved = await storage.load(project);
     expect(saved.pages[0]!.segments.find((s) => s.id === wire.id)!.points).toEqual([[30, 32], [30, 55]]); // terminals 2 units from the middle (v0.8 E95)
     const checks = (await call("check", { project })).data;
-    expect(checks.some((f: { message: string }) => f.message.includes("coil K1-16 has no contacts"))).toBe(true);
+    expect(checks.some((f: { message: string }) => f.message.includes("coil R1-16 has no contacts"))).toBe(true);
   });
 
   test("mistakes come back as tool errors the model can read", async () => {
@@ -186,13 +186,13 @@ describe("MCP simulation", () => {
     await c([q2.id, "A2"], [ov.id, "60"]);
     await call("renumber", { project });
     const run = (await call("simulate", { project, actions: [{ toggle: s1.id }] })).data;
-    expect(run.steps[1].energised).toEqual(["Q1-11"]);
+    expect(run.steps[1].energised).toEqual(["C1-11"]);
     expect(run.steps[1].broken).toBeUndefined();
     // A saved expectation, named by tag, judged as the actions go (v0.6 E19: there's no check_logic).
     const tags = run.steps[1].energised[0] as string;
     const other = (await call("get_page", { project, sheet: 1 })).data.elements.find((e: { id: string }) => e.id === q2.id).tag;
     const set = (await call("set_expectation", { project, kind: "never", when: [{ thing: tags }, { thing: other }], join: "and" })).data;
-    expect(set.expectations[0].text).toMatch(/^Never: Q.* energised and Q.* energised$/);
+    expect(set.expectations[0].text).toMatch(/^Never: C.* energised and C.* energised$/);
     const both = (await call("simulate", { project, actions: [{ toggle: s1.id }, { toggle: s2.id }] })).data;
     expect(both.steps[2].broken).toEqual([set.expectations[0].text]);
     expect((await call("check_logic", { project })).error).toBe(true);

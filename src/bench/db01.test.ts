@@ -101,9 +101,9 @@ describe("DB-01 fixture", () => {
     expect(ex.plant.EM!.addresses?.[net.id]?.unit).toBe("1");
   });
 
-  test("the thermostat is a temperature switch in the panel, tagged B, on the backplate and the bill of materials", () => {
+  test("the thermostat is a temperature switch in the panel, tagged TS (v0.9 E288), on the backplate and the bill of materials", () => {
     expect(ex.parts.stat!.params.operatedBy).toBe("temperature");
-    expect(displayTag(ex.parts.stat!, p)).toMatch(/^B/);
+    expect(displayTag(ex.parts.stat!, p)).toMatch(/^TS-/);
     const back = p.pages.find((x) => x.ga?.view === "backplate")!;
     expect((back.gaItems ?? []).some((it) => it.refs?.includes(ex.parts.stat!.id))).toBe(true);
     expect(billOfMaterials(p).some((r) => r.tags.split(" ").includes(displayTag(ex.parts.stat!, p)))).toBe(true);

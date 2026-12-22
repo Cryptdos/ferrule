@@ -69,7 +69,7 @@ describe("E154: a model by what a part is", () => {
     expect(colours(toggle.parts)).toEqual([TONE.red]);
     expect(bounds(toggle.parts).x[1] - bounds(toggle.parts).x[0]).toBeGreaterThan(30);
   });
-  test("plant: its mark first, then its class; a controller's modules one family, plugs by what they carry", () => {
+  test("plant: its mark, never its letters (v0.9 E288); a controller's modules one family, plugs by what they carry", () => {
     const { p, back } = plate();
     const kind = (prefix: string, mark?: "power-supply" | "battery" | "meter") => {
       const it = addPlant(p, "", "x", ["1", "2"], { prefix });
@@ -80,8 +80,11 @@ describe("E154: a model by what a part is", () => {
       return m ? [m.length, statesOf(m).join()] : null;
     };
     expect(kind("T", "power-supply")![1]).toBe("power");
-    expect(kind("T")![0]).not.toBe(kind("T", "power-supply")![0]);
-    expect(kind("C")).toEqual(kind("X", "battery"));
+    // Not by its letters (v0.9 E288): they're the user's, so T, C and K say nothing of what it is; a battery is its mark.
+    expect(kind("T")).toBeNull();
+    expect(kind("C")).toBeNull();
+    expect(kind("K")).toBeNull();
+    expect(kind("X", "battery")).not.toBeNull();
     expect(String(kind("P", "meter")![1])).toContain("pulse");
     expect(kind("E")).toBeNull();
     const cp = panel3d(buildCp02(null).project)!;

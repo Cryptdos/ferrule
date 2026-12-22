@@ -16,6 +16,7 @@ What Ferrule is and does, and what it doesn't: the rules every build is made to.
 - **R1. Functionality first.** The interface can be plain; it must be readable and quick. Effort goes where it saves drafting time, not into decoration.
 - **R2. Beautiful drawings without fuss.** A clean relay-logic layout: rails across the top and bottom, coils in a row, contacts above them, terminals on a rail, field plant below.
 - **R3. Generate, don't type.** Tags, wire and terminal numbers, cross-references and labels come from the data. A copied tag that doesn't match should be impossible.
+- **R53. A tag identifies; it never describes** (v0.9 E288, ruled 21 Dec 2026). A tag is for instant recognition, a relay at a glance (R1-12), not information: a part's tag is only ever its letters and its sheet-column, and what it's for goes in its label. Every part's and controller's tag is generated, from Ferrule's one set of letters (`docs/designations.md`: no standard to choose, no overrides); every plant's letters are the user's, typed, as what's in the field varies and what's in the panel doesn't. It sharpens R3.
 - ~~**R4. Keep it small.** No font pickers, no styling options. If it doesn't make drawings faster or more correct, it waits.~~ *Reworded in part by v0.9 E149, 17 Dec 2026: the interface's font can be picked, for a screen that's hard to read.*
 - **R4. Keep it small.** No font pickers on a drawing, no styling options. If it doesn't make drawings faster or more correct, or the interface readable, it waits. The interface's own *Font* (Settings, v0.9 E149) is the one exception: a drawing and its print have one font.
 - **R5. Simple, consistent parts; no Swiss-army-knife features.**
@@ -53,7 +54,8 @@ Settled, and not to creep back.
 - **R20. One controller per panel; one project is one panel** (v0.7 E29).
 - **R21. No Help window, ever** (E11). Help is documentation, outside the application. A hint shown as you work, with nothing to open (the bottom bar's hints, E289, which took E207's box's place; a toast), isn't a Help window; a Help window is one you have to open and read (ruled 8 Dec 2026, with E207).
 - **R22. One drawing, drawn one way** (E140, E152). No Streamlined view, no colour print; print and PDF ask nothing.
-- **R23. No terminal markings on parts, and no switch for them** (E151). A contact's pole is in its tag, `K2-12/2`.
+- ~~**R23. No terminal markings on parts, and no switch for them** (E151). A contact's pole is in its tag, `K2-12/2`.~~ *Its example changed by v0.9 E288, 21 Dec 2026: a relay is R.*
+- **R23. No terminal markings on parts, and no switch for them** (E151). A contact's pole is in its tag, `R2-12/2`.
 - **R24. No guides in Draft** (E178).
 - **R25. No chain stubs on a module view** (E144).
 - **R26. A panel switch stays a contact** with *Operated by*, not a part of its own (E3, looked at and left).

@@ -1,45 +1,29 @@
 import { describe, expect, test } from "bun:test";
-import {
-  FORBIDDEN_LETTERS,
-  RESERVED_LETTERS,
-  STANDARDS,
-  validateOverride,
-} from "./designations";
+import { FERRULE_LETTERS, OPERATOR_LETTERS, isLetteredTag, lettered, partLetters } from "./designations";
 
-describe("standards", () => {
-  test("no standard uses forbidden or reserved letters", () => {
-    for (const std of STANDARDS) {
-      for (const prefix of Object.values(std.prefixes)) {
-        expect(FORBIDDEN_LETTERS).not.toContain(prefix[0]);
-        expect(RESERVED_LETTERS).not.toContain(prefix[0]);
-      }
-    }
+describe("v0.9 E288: Ferrule's own letters, one set", () => {
+  test("R a relay and a timer, C a contactor, TX a transformer, SKT a socket, E anything earth, B a button", () => {
+    expect(FERRULE_LETTERS).toMatchObject({ relay: "R", timer: "R", contactor: "C", transformer: "TX", socket: "SKT", earth: "E", pushButton: "B" });
   });
-});
-
-describe("IEC 81346-2:2019 mapping", () => {
-  test("breakers and fuses are F, contactors are Q, indicator lamps are P", () => {
-    const std = STANDARDS[0]!;
-    expect(std.prefixes.breaker).toBe("F");
-    expect(std.prefixes.contactor).toBe("Q");
-    expect(std.prefixes.fuse).toBe("F");
-    expect(std.prefixes.lamp).toBe("P");
+  test("IEC's kept where it reads well: Q an isolator, F every protective device, P a lamp, X a terminal, W a busbar, S a selector", () => {
+    expect(FERRULE_LETTERS).toMatchObject({ isolator: "Q", fuse: "F", breaker: "F", lamp: "P", terminal: "X", busbar: "W", cable: "W", selector: "S" });
   });
-});
-
-describe("validateOverride", () => {
-  test("accepts a local habit like R for relays", () => {
-    expect(validateOverride("R")).toBeNull();
+  test("a push button by its head: an emergency stop ES, a key that stays where it's turned S", () => {
+    const b = (head?: string) => partLetters("pushButton", { symbol: "pushbutton", params: head ? { head } : {} });
+    expect([b(), b("push"), b("estop"), b("key")]).toEqual(["B", "B", "ES", "S"]);
   });
-
-  test("rejects A, I and O", () => {
-    expect(validateOverride("A")).not.toBeNull();
-    expect(validateOverride("IK")).not.toBeNull();
-    expect(validateOverride("O")).not.toBeNull();
+  test("a switch worked by a quantity, by what works it: TS, PS, FS, LS, and AS for a position", () => {
+    expect(OPERATOR_LETTERS).toEqual({ temperature: "TS", pressure: "PS", flow: "FS", level: "LS", position: "AS" });
+    expect(partLetters("sensing", { symbol: "contact", params: { operatedBy: "pressure" } })).toBe("PS");
   });
-
-  test("rejects lowercase and non-letters", () => {
-    expect(validateOverride("k")).not.toBeNull();
-    expect(validateOverride("K1")).not.toBeNull();
+  test("more than one letter takes a hyphen, a single one doesn't (plant's rule, for parts too)", () => {
+    expect([lettered("R", "1-12"), lettered("C", "11-4"), lettered("TX", "12-2"), lettered("SKT", "3-5"), lettered("ES", "4-8")]).toEqual(["R1-12", "C11-4", "TX-12-2", "SKT-3-5", "ES-4-8"]);
+  });
+  test("a tag is its letters and a sheet-column, or it isn't", () => {
+    expect([isLetteredTag("R1-12", "R"), isLetteredTag("TX-12-2", "TX"), isLetteredTag("R1-12A", "R")]).toEqual([true, true, true]);
+    expect([isLetteredTag("FSR1", "R"), isLetteredTag("PMCB1", "F"), isLetteredTag("TX12-2", "TX")]).toEqual([false, false, false]);
+  });
+  test("no letter is A, I or O, as IEC bars them; A is the controller's alone (R16)", () => {
+    for (const l of Object.values(FERRULE_LETTERS)) expect(["A", "I", "O"]).not.toContain(l[0]);
   });
 });

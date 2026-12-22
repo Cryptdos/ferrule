@@ -68,6 +68,8 @@
           if (mine !== asked) return;
         }
         const next = new Editor(project, version);
+        // A file whose tags aren't capitals made so, as one undo, with its note (v0.9 E301).
+        next.capitalTags();
         next.fileName = file;
         next.filePath = path;
         next.watch();

@@ -74,7 +74,7 @@ describe("E287: Check says it once, and the fixtures have none", () => {
   test("KS-01: one warning, in Layout", () => {
     const { project } = buildKs01(null);
     const f = checkProject(project).filter((x) => x.message.endsWith("sits on trunking"));
-    expect(f.map((x) => x.message)).toEqual(["Backplate C2: K7-46 sits on trunking"]);
+    expect(f.map((x) => x.message)).toEqual(["Backplate C2: R7-46 sits on trunking"]);
     expect(f[0]!.level).toBe("warning");
     expect(groupOf(f[0]!)).toBe("Panel");
   });

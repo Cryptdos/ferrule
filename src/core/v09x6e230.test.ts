@@ -84,16 +84,16 @@ describe("v0.9 E230: the same parts copied, whichever way", () => {
       // A tag fixed by hand isn't the copy's: Renumber gives it one.
       expect(made.every((e) => !e.tag && !e.params.locked)).toBe(true);
       renumber(r.p);
-      expect([r.k.tag, /^K\d+-\d+/.test(k.tag)]).toEqual(["KX", true]);
+      expect([r.k.tag, /^R\d+-\d+/.test(k.tag)]).toEqual(["KX", true]);
       expect(checkProject(r.p).filter((f) => /isn't driven|two lamps|same tag/.test(f.message))).toEqual([]);
     });
 
-  test("a contact copied without its coil is blank, K?, and Check says it isn't driven; a contactor's main contacts are said too", () => {
+  test("a contact copied without its coil is blank, R?, and Check says it isn't driven; a contactor's main contacts are said too", () => {
     const { p, pg, hold, k } = circuit();
     const [id] = duplicateElements(p, pg.id, [hold.id], [4, 0]);
     const c = pg.elements.find((e) => e.id === id)!;
     expect([c.links, c.tag, k.links]).toEqual([[], "", [hold.id]]);
-    expect(checkProject(p).filter((f) => /isn't driven by a coil/.test(f.message)).map((f) => [f.level, f.message])).toEqual([["warning", "Sheet 1: contact K? isn't driven by a coil"]]);
+    expect(checkProject(p).filter((f) => /isn't driven by a coil/.test(f.message)).map((f) => [f.level, f.message])).toEqual([["warning", "Sheet 1: contact R? isn't driven by a coil"]]);
     const km = addElement(p, pg.id, "isolator", [110, 30], { params: { function: "contactor" } });
     renumber(p);
     expect(checkProject(p).filter((f) => /main contacts/.test(f.message)).map((f) => [f.level, f.message])).toEqual([["info", `Sheet 1: ${km.tag}'s main contacts aren't worked by a coil`]]);

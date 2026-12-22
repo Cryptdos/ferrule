@@ -11,7 +11,7 @@ import type { Element, Project } from "./model";
 const ks = buildKs01(null).project;
 const shorted = (p: Project) => checkProject(p).filter((f) => / is shorted to /.test(f.message));
 
-/** Sheet 1's relay contact on the 24 V line (K1-52 as KS-01 draws it), and the sheet's 0 V rail. */
+/** Sheet 1's relay contact on the 24 V line (R1-52 as KS-01 draws it), and the sheet's 0 V rail. */
 function sheetOne() {
   const p = structuredClone(ks);
   const pg = p.pages.find((x) => x.number === 1)!;

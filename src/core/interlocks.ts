@@ -63,7 +63,7 @@ export function describeInterlock(project: Project, plant: PlantItem, il: Interl
   const name = (c: Condition) => {
     const m = /^plant:([^:]+):(.+)$/.exec(c.ref);
     if (!m) {
-      // A part (v0.8 E347): its own words, *K12-5 de-energised*.
+      // A part (v0.8 E347): its own words, *R12-5 de-energised*.
       const t = things(project).find((x) => x.ref === c.ref);
       return t ? `${t.name} ${c.on ? t.onWord : t.offWord}` : "(missing)";
     }

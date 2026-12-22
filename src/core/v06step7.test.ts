@@ -60,7 +60,7 @@ describe("v0.6 step 7: E30, supplies and devices check each other", () => {
     connect(p, pg, [r.L.id, "60"], [k2.id, "A1"]);
     connect(p, pg, [k2.id, "A2"], [r.N.id, "60"]);
     k2.device = coil.id;
-    expect(findings(p, /takes/)).toEqual([expect.stringMatching(/^warning: K.* takes 24 V AC; it's fed from Mains, 230 V AC$/)]);
+    expect(findings(p, /takes/)).toEqual([expect.stringMatching(/^warning: R.* takes 24 V AC; it's fed from Mains, 230 V AC$/)]);
   });
 
   test("a transformer's output against what it feeds, through a fuse", () => {
@@ -111,7 +111,7 @@ describe("v0.6 step 7: E30, supplies and devices check each other", () => {
     const k = addElement(p, pg, "coil", [20, 40]);
     connect(p, pg, [r.CCT.id, "20"], [k.id, "A1"]);
     connect(p, pg, [k.id, "A2"], [r.N.id, "20"]);
-    expect(findings(p, /returns to/)).toEqual([expect.stringMatching(/^warning: K.* is fed from Controls CCT and returns to Mains N$/)]);
+    expect(findings(p, /returns to/)).toEqual([expect.stringMatching(/^warning: R.* is fed from Controls CCT and returns to Mains N$/)]);
     connect(p, pg, [r.OV.id, "120"], [r.N.id, "120"]);
     expect(findings(p, /returns to/)).toEqual([]);
   });

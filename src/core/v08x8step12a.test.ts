@@ -23,9 +23,9 @@ describe("E181: each row says what the part is", () => {
     // KS-01's one socket outlet is on the panel since v0.9 E194.
     const kinds = new Set(cands.map((c) => c.kind));
     for (const k of ["Circuit breaker", "Contactor", "Relay", "Transformer", "Fuse", "Timer relay", "Temperature switch", "Plug and socket", "Earth block", "Module", "Plant"]) expect(kinds.has(k)).toBe(true);
-    expect(byTag("K1-52").text).toBe("FAULT");
-    expect(byTag("T1-16").text).toBeUndefined();
-    expect(byTag("K1-52").code).toBeUndefined();
+    expect(byTag("R1-52").text).toBe("FAULT");
+    expect(byTag("TX-1-16").text).toBeUndefined();
+    expect(byTag("R1-52").code).toBeUndefined();
   });
   test("a kind's chip says it in the plural", () => {
     expect(["Indicator lamp", "Push button", "Switch", "Plug and socket", "Plant", "Fuse", "Isolator handle", "Emergency stop", "Terminal strip"].map(kindPlural)).toEqual([
