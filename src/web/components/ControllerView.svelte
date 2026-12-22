@@ -10,7 +10,7 @@
    * channel picked opens in the fly-out; the module's settings are its *Set up*.
    */
   import { allocate, channelKind, channelRefuses, channelTypes, noChannelReason, takenTypes, pointOnChannel, pointType, unallocated, type IoType } from "../../core/design";
-  import { addController, moveSlot, removeSlot, saveModuleDevice } from "../../core/controllers";
+  import { addController, deleteController, moveSlot, removeSlot, saveModuleDevice } from "../../core/controllers";
   import type { PlantItem } from "../../core/model";
   import ControllerProps from "./ControllerProps.svelte";
   import DesignProps from "./DesignProps.svelte";
@@ -181,6 +181,12 @@
   let setUpFor = $state("");
   /** A module's ··· (v0.9 E48): Save as device and Delete, the now and then of its head. */
   let modMenu = $state("");
+  /** The controller deleted from its page's ··· (v0.9 E327), its modules and every view of them, once asked. */
+  function deleteCtrl(id: string) {
+    const c = controllers.find((x) => x.id === id);
+    if (!c || !confirm(`Delete ${controllerTag(editor.project, c)} ${c.description}, its modules and every view of them?`)) return;
+    if (editor.apply((p) => deleteController(p, id))) editor.designPick = { plant: [] };
+  }
   $effect(() => {
     if (!modMenu) return;
     const away = (e: PointerEvent) => !(e.target as HTMLElement).closest?.(".modmenu, [aria-haspopup='menu']") && (modMenu = "");
@@ -441,6 +447,24 @@
               <p class="hint pad">{(m.terminals ?? []).length ? `${(m.terminals ?? []).length} terminals, no points: Terminals, in its head, groups them.` : "No terminals yet: Terminals, in its head, makes them."}</p>
             {/if}
           {:else}
+            {#if ctrlPage}
+              <!-- The controller's page as every page (v0.9 E327, R54's P4 and P5): its head, its settings in place under
+                   it, and *Delete* in its ···. Its *Prefix* went with v0.9 E288. -->
+              <div class="phead">
+                <span class="tile"><Icon name="controllers" size={18} /></span>
+                <div class="ptitle">
+                  <strong class="tag">{controllerTag(editor.project, c)}</strong>
+                  <span class="sub">the panel's controller · {c.slots.length} module{c.slots.length === 1 ? "" : "s"}</span>
+                </div>
+                <span class="grow"></span>
+                <button class="icon" class:active={modMenu === `ctrl:${c.id}`} onclick={() => (modMenu = modMenu === `ctrl:${c.id}` ? "" : `ctrl:${c.id}`)} title="More: Delete" aria-haspopup="menu"><Icon name="more" /></button>
+                {#if modMenu === `ctrl:${c.id}`}
+                  <div class="modmenu" role="menu">
+                    <button role="menuitem" class="danger" onclick={() => ((modMenu = ""), deleteCtrl(c.id))}>Delete</button>
+                  </div>
+                {/if}
+              </div>
+            {/if}
             {#if ctrlPage || (editor.designPick.controller === c.id && !editor.designPick.plant.length)}
               <!-- The controller itself, its settings in place (v0.9 E312), or a spare slot's. -->
               <div class="card"><div class="cbody"><ControllerProps {editor} part="strip" /></div></div>

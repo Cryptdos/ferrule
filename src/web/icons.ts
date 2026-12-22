@@ -70,6 +70,8 @@ export const ICONS = {
   simulate: '<path d="M7 4l12 8-12 8z"/>',
   renumber: '<path d="M9 4L7 20M17 4l-2 16M4 9h16M3 15h16"/>',
   templates: '<rect x="7" y="3" width="13" height="15" rx="1"/><path d="M4 7v14h12"/><path d="M10 8h7M10 11h7M10 14h4"/>',
+  // A system (v0.9 E327): plant grouped, two in a dashed box.
+  system: '<rect x="3" y="4" width="18" height="16" rx="1" stroke-dasharray="3 2"/><circle cx="8.5" cy="12" r="2.6"/><circle cx="15.5" cy="12" r="2.6"/>',
   plant: '<circle cx="12" cy="12" r="8"/><path d="M12 12l-2-5M12 12l5 2M12 12l-3 4"/><circle cx="12" cy="12" r="1"/>',
   controllers: '<rect x="5" y="3" width="14" height="18" rx="1"/><path d="M5 7h14M5 17h14"/><path d="M8 20v1M11 20v1M14 20v1M17 20v1"/><path d="M9 10h2M9 13h2M13 10h2M13 13h2"/>',
   distribution: '<path d="M3 6h18" stroke-width="3"/><path d="M7 6v12M12 6v12M17 6v12"/><circle cx="7" cy="6" r="1"/><circle cx="12" cy="6" r="1"/><circle cx="17" cy="6" r="1"/>',

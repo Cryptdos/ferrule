@@ -24,8 +24,10 @@ describe("E292: Controller has no Properties column; its layout stays", () => {
     // Its Type and Device are steps since v0.8 E348 (their labels in its script).
     expect(props).toContain('{ key: "type", label: "Type"');
     expect(props).toContain('{ key: "device", label: "Device"');
-    // A module's moves, Terminals and Delete are in its page's head since v0.9 E48; a slot's and the controller's stay here.
-    for (const t of [">← Move</button>", ">Move →</button>", ">Remove slot</button", ">Delete controller</button"]) expect(p).toContain(t);
+    // A module's moves, Terminals and Delete are in its page's head since v0.9 E48; a slot's stay here. The controller's
+    // Delete is in its page's ··· since v0.9 E327.
+    for (const t of [">← Move</button>", ">Move →</button>", ">Remove slot</button"]) expect(p).toContain(t);
+    expect(p).not.toContain(">Delete controller</button");
     for (const t of [">← Move</button>", ">Move →</button>", "foot?.toggle()", ">Delete</button>"]) expect(m).toContain(t);
   });
   test("a channel or a point: the fly-out (v0.8 E348; E321's panel), Equipment's for a field plant's point", () => {

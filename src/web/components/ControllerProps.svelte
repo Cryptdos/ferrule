@@ -6,9 +6,9 @@
    * A module's terminals are in the Terminals window.
    */
   import { allocate, channelLabel, channelTypes, pointOnChannel, signalGroups, signalsFor, updateChannel } from "../../core/design";
-  import { deleteController, moveSlot, removeSlot, saveModuleDevice, setModuleCommons, setSlotAddress, sharedPins, updateController, updateModule } from "../../core/controllers";
+  import { moveSlot, removeSlot, saveModuleDevice, setModuleCommons, setSlotAddress, sharedPins, updateController, updateModule } from "../../core/controllers";
   import { isOutputForm, pointName, pointRef, things } from "../../core/points";
-  import { MODULE_TYPES, controllerTag, inputsOf, moduleType, moduleTypeName, outputLimit, slotAddress, viewsOf } from "../../core/modules";
+  import { MODULE_TYPES, inputsOf, moduleType, moduleTypeName, outputLimit, slotAddress, viewsOf } from "../../core/modules";
   import { FORM_GROUPS, isOtherSignal, OUTPUT_TYPES, POINT_FORMS, type ModuleType, type OutputType, type PointForm } from "../../core/model";
   import { plantLabel, setDevices, updatePlant, updatePoint } from "../../core/ops";
   import { deviceRows, deviceSuits } from "../../core/devicerows";
@@ -229,9 +229,9 @@
     >
   </div>
 {:else if part === "strip" && ctrl && (pick.controller || (!pick.plant.length && pick.slot === undefined))}
-  <!-- The controller itself, in the same line (v0.8 E292): picked, or with nothing picked, on its page (v0.9 E312). -->
+  <!-- The controller itself, in the same line (v0.8 E292): picked, or with nothing picked, on its page (v0.9 E312);
+       its tag and what it is in the page's head, and its *Delete* in the head's ··· (v0.9 E327). -->
   <div class="strip">
-    <div class="who"><strong>{controllerTag(editor.project, ctrl)}</strong> <span class="hint">the panel's controller</span></div>
     <label>Description <input value={ctrl.description} placeholder="e.g. AHU-1 outstation" onchange={(e) => editor.apply((p) => updateController(p, ctrl.id, { description: e.currentTarget.value }))} /></label>
     <!-- Where every module view of it says its name, inside its outline (v0.8 E144): one choice for the controller. -->
     <label title="Where each of its module views says its tag, type and channels' name, inside the box">Module views
@@ -240,15 +240,6 @@
         <option value="side">Name at the side</option>
       </select>
     </label>
-    <span class="grow"></span>
-    <button
-      class="danger"
-      onclick={() => {
-        if (!confirm(`Delete ${controllerTag(editor.project, ctrl)} ${ctrl.description}, its modules and every view of them?`)) return;
-        const c = ctrl.id;
-        if (editor.apply((p) => deleteController(p, c))) editor.designPick = { plant: [] };
-      }}>Delete controller</button
-    >
   </div>
 {/if}
 
