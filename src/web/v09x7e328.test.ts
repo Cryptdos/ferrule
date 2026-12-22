@@ -8,10 +8,10 @@ const all = readdirSync(dir).filter((f) => f.endsWith(".svelte")).map((f) => [f,
 describe("E328: every fly-out titled with its kind and its name", () => {
   test("Plant, Point, Module, Part, Network, Equipment, Channel; none Set up: any more", () => {
     const titles = all.flatMap(([, s]) => [...s.matchAll(/<Flyout\s+title="([^"]+)"/g)].map((m) => m[1]!));
-    for (const t of ["Plant: {plantLabel(plant)}", "Point: {point.name}", "Module: {plantLabel(shown)}", "Part: {row.tag || row.type}", "Network: {net.name}", "Equipment: {plantLabel(q)}", "Channel: {picked.point.name}", "Parts: {editor.deviceTicks.length} picked"])
+    for (const t of ["Plant: {plantLabel(plant)}", "Point: {point.name}", "Module: {plantLabel(shown)}", "Part: {row.tag || row.type}", "Network: {net.name}", "Equipment: {q.description || plantLabel(q)}", "Channel: {picked.point.name}", "Parts: {editor.deviceTicks.length} picked"])
       expect(titles).toContain(t);
     expect(titles.filter((t) => t.startsWith("Set up:") || t.startsWith("Set device:"))).toEqual([]);
-    // Things done, not set up, keep theirs.
+    // Equipment's by its description first since v0.9 E290. Things done, not set up, keep theirs.
     expect(titles).toContain("New plant");
     expect(titles).toContain("Save as template");
   });

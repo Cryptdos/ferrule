@@ -97,7 +97,7 @@
     }
   }
 
-  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "pan" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "terminals" | "mounting" | "ownPlate" | "holdsMarker" | "model3d" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "handleW" | "proud" | "handleH" | "handleColours" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "diWets" | "diReads" | "doMaxA" | "outMaxA" | DrivenField>>;
+  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "pan" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "terminals" | "mounting" | "ownPlate" | "holdsMarker" | "model3d" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "handleW" | "proud" | "handleH" | "handleColours" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "diWets" | "diReads" | "commons" | "doMaxA" | "outMaxA" | DrivenField>>;
   /** One change, where the device lives: the library's device in the library, the project's in the project. */
   function save(patch: Patch) {
     if (lib) {
@@ -642,6 +642,17 @@
             onwets={(v) => save({ diWets: v ?? undefined })}
             onreads={(v) => save({ diReads: v.length ? v : undefined })}
           />
+        </section>
+        <!-- Its commons (v0.9 E330, R46): linked inside or each its own; set here, every module that's this device takes it. -->
+        <section>
+          <h4>Commons <span class="hint">set here, every module that's this device takes it; not said, each module's own stands</span></h4>
+          <label class="row" title="Its shared returns (C, RET, 0 V): joined inside the module, as most datasheets have them, or each a terminal of its own">Its commons
+            <select value={dev.commons ?? ""} onchange={(e) => save({ commons: (e.currentTarget.value || undefined) as "linked" | "each" | undefined })}>
+              <option value="">Not said</option>
+              <option value="linked">Linked inside</option>
+              <option value="each">Each its own</option>
+            </select>
+          </label>
         </section>
       {/if}
       {#if uniNames.length || dev.channelCaps}

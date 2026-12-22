@@ -6,14 +6,14 @@
   /**
    * The Network view (design-v0.4 §7; v0.8 E348): a list, a page and its fly-out, as every Design view. The list is its
    * networks, then its network equipment. A network's page is its head, the picture (drawn from the comms rows of the
-   * table, as the network sheet prints it) and *Devices on it*, each row with its address; its settings, its devices in
-   * order and its sets are its fly-out's tabs. A piece of equipment's page is its head and its ports; its settings its
-   * fly-out.
+   * table, as the network sheet prints it) and *Devices on it*, each row with its address, dragged to reorder and taken
+   * off by its ✕, with its sets as rows (v0.9 E321: the one place for them); its settings are its fly-out. A piece of
+   * equipment's page is its head and its ports; its settings its fly-out.
    */
   import { deletePlant, ethernetGroups, portGroups, setDevices, updatePlant } from "../../core/ops";
   import { EQUIPMENT_KINDS, NET_PORT_KINDS, addEquipment, addEquipmentPorts, equipmentLabel, equipmentOf, moveEquipmentPort, portsText, removeEquipmentPort, setEquipmentKind, updateEquipmentPort } from "../../core/equipment";
   import { FIBRE_CONNECTORS, type EquipmentKind, type FibreConnector, type NetPortKind } from "../../core/model";
-  import { deleteNetwork, devicesOn, kindsFor, moveOnNetwork, networkData, networkOrder, networkDiagram, offeredFor, putOnNetwork, setGroupPlaces, updateNetwork } from "../../core/network";
+  import { deleteNetwork, devicesOn, kindsFor, protocolsFor, networkData, networkOrder, networkDiagram, offeredFor, onNetworkList, orderNetwork, putOnNetwork, setGroupPlaces, updateNetwork } from "../../core/network";
   import { NET_SHEET_H } from "../../core/networkdraw";
   import { plantLabel } from "../../core/ops";
   import type { Editor } from "../editor.svelte";
@@ -22,10 +22,11 @@
   import Steps, { type StepDef } from "./Steps.svelte";
   import { picked as stepPicked } from "../stepnext";
   import Icon from "./Icon.svelte";
+  import MenuButton from "./MenuButton.svelte";
   import { leftSaid, markOf, plantFlags, type Mark } from "../checkdots";
   import ProtocolSelect from "./ProtocolSelect.svelte";
   import { addressChecks, addressOf, fieldProblem, fillDown, networkFields, networkMembers, protocolFields, setAddress, setNetworkAddressing, setNetworkSetting, settingsText } from "../../core/addresses";
-  import { addNetSet, addNetSetName, countedField, devicesOfSets, moveNetSet, moveNetSetName, netSetDevices, pasteNetSetNames, removeNetSet, removeNetSetName, setAddresses, setDeviceNames, setNetSetAddress, setNetSetTags, setTags, updateNetSet, updateNetSetName } from "../../core/runs";
+  import { addNetSet, addNetSetName, countedField, devicesOfSets, moveNetSetName, netSetDevices, pasteNetSetNames, removeNetSet, removeNetSetName, setAddresses, setDeviceNames, setNetSetAddress, setNetSetTags, setTags, updateNetSet, updateNetSetName } from "../../core/runs";
   import type { NetSet, PlantItem } from "../../core/model";
 
   let { editor, listActions, pageActions }: { editor: Editor; listActions?: Snippet; pageActions?: Snippet } = $props();
@@ -34,14 +35,19 @@
   const equipment = $derived(equipmentOf(editor.project));
   let equipPick: string | null = $state(null);
   const eqPick = $derived(equipment.find((q) => q.id === equipPick));
-  /** Network equipment by its tag on the diagram (v0.9 E69, E70). */
-  const eqByTag = $derived(new Map(equipment.map((q) => [plantLabel(q), q])));
+  /** Network equipment by the item on the diagram (v0.9 E69, E70; by its id since E290, never its tag, two *U?* not one). */
+  const eqById = $derived(new Map(equipment.map((q) => [q.id, q])));
+  /** An item as Network names it (v0.9 E290): its description first, its tag after it once it has one (not *U?*). */
+  const named = (it: { description?: string; tag: string; prefix?: string }) => {
+    const tag = plantLabel(it as never);
+    return it.description ? `${it.description}${tag.endsWith("?") ? "" : ` · ${tag}`}` : tag;
+  };
   /**
    * A click on the diagram (v0.9 E70): a piece of network equipment's box picks it; a network's line or words, or a
    * device's box on it, pick the network. The controller's box isn't Network's to pick.
    */
   function diagramPick(q: { net?: string; of?: string }) {
-    const eq = q.of ? eqByTag.get(q.of) : undefined;
+    const eq = q.of ? eqById.get(q.of) : undefined;
     if (eq) {
       equipPick = eq.id;
       return;
@@ -51,12 +57,39 @@
       equipPick = null;
     }
   }
-  const diagramCanPick = (q: { net?: string; of?: string }) => (q.of ? eqByTag.has(q.of) : false) || !!q.net;
+  const diagramCanPick = (q: { net?: string; of?: string }) => (q.of ? eqById.has(q.of) : false) || !!q.net;
   const eqDevices = $derived((editor.project.devices ?? []).filter((d) => suitsKind(d, "netEquipment")));
   let dragPort: string | undefined = $state();
   let addCount = $state(1);
   let addKind: NetPortKind = $state("ethernet");
 
+  /**
+   * The diagram zoomed by the wheel round the pointer (v0.9 E339): the same drawing drawn bigger, 1 (fitting its card, as
+   * before) to 8 times; bigger than its card, the card's own scrollbars move round it. Kept as it is when another network
+   * is picked: no refitting, no buttons.
+   */
+  let zoom = $state(1);
+  function wheelZoom(node: HTMLElement) {
+    const on = (e: WheelEvent) => {
+      const svg = node.querySelector("svg");
+      if (!e.deltaY || !svg) return;
+      e.preventDefault();
+      const next = Math.min(8, Math.max(1, zoom * (e.deltaY < 0 ? 1.2 : 1 / 1.2)));
+      if (Math.abs(next - zoom) < 1e-6) return;
+      // Where the pointer is across the drawing, kept under it once it's redrawn at its new size.
+      const r = svg.getBoundingClientRect();
+      const u = (e.clientX - r.left) / r.width;
+      const v = (e.clientY - r.top) / r.height;
+      zoom = next;
+      void settled().then(() => {
+        const q = svg.getBoundingClientRect();
+        node.scrollLeft += q.left + u * q.width - e.clientX;
+        node.scrollTop += q.top + v * q.height - e.clientY;
+      });
+    };
+    node.addEventListener("wheel", on, { passive: false });
+    return { destroy: () => node.removeEventListener("wheel", on) };
+  }
   /** Every part of the diagram as its sheets have it (v0.8 E325), one under the other. */
   const diagram = $derived(networkDiagram(networkData(editor.project), 146, { height: NET_SHEET_H, part: 0 }));
   const nets = $derived(editor.project.networks ?? []);
@@ -65,7 +98,8 @@
   const order = $derived(net ? networkOrder(editor.project, net) : { drawn: false, devices: [], switches: [], via: new Map<string, string>() });
   const devices = $derived(order.devices);
   /** On it in Design but not reached by the wiring from its port. */
-  const unreached = $derived(net && order.drawn ? devicesOn(editor.project, net.id).filter((d) => !order.devices.includes(d)) : []);
+  // A switch on it in Design not reached by the wiring is listed as unreached too (v0.9 E291).
+  const unreached = $derived(net && order.drawn ? onNetworkList(editor.project, net.id).filter((d) => !order.devices.includes(d) && !order.switches.some((s) => s.item === d)) : []);
   /** Its devices, each by its port, its port's owner first, with their addresses (v0.7 E22). */
   const members = $derived(net ? networkMembers(editor.project, net) : []);
   const fields = $derived(net ? { ...protocolFields(net.protocol), network: networkFields(net) } : { network: [], device: [] });
@@ -102,15 +136,56 @@
     if (lead) for (const set of setsAfter(0)) out.push({ kind: "s", set });
     return out;
   });
-  /** *Devices, in order* (v0.8 E299): its plant with its sets where they fall, each moved as a row while nothing's wired. */
-  const listed = $derived.by(() => {
-    const out: ({ kind: "d"; d: PlantItem } | { kind: "s"; set: NetSet })[] = setsAfter(0).map((set) => ({ kind: "s" as const, set }));
-    devices.forEach((d, i) => {
-      out.push({ kind: "d", d });
-      for (const set of setsAfter(i + 1)) out.push({ kind: "s", set });
-    });
-    return out;
-  });
+  /**
+   * The rows dragged by their handles (v0.9 E321): its devices, its switches among them (E291) and its sets, in the table's
+   * order, its port's owner not among them. A row dropped on another takes that row's place, as a port's does on an
+   * equipment's card; dropped on the owner's, it goes first. None while the order is the drawing's.
+   */
+  const canOrder = $derived(!!net && !order.drawn);
+  type OrderRow = { kind: "d" | "s"; id: string };
+  const orderRows: OrderRow[] = $derived(rows.flatMap((r): OrderRow[] => (r.kind === "m" ? (r.m.host ? [] : [{ kind: "d", id: r.m.item.id }]) : [{ kind: "s", id: r.set.id }])));
+  const rowKey = (x: OrderRow) => `${x.kind}:${x.id}`;
+  let dragRow: string | undefined = $state();
+  function dropOn(to: string) {
+    const from = dragRow;
+    dragRow = undefined;
+    if (!net || !from || from === to) return;
+    const seq = [...orderRows];
+    const i = seq.findIndex((x) => rowKey(x) === from);
+    const j = to === "owner" ? 0 : seq.findIndex((x) => rowKey(x) === to);
+    if (i < 0 || j < 0) return;
+    const [x] = seq.splice(i, 1);
+    seq.splice(j, 0, x!);
+    const id = net.id;
+    editor.apply((p) => orderNetwork(p, id, seq));
+  }
+  /** A row a drag can be dropped on: the port's owner's, a device's, a switch's or a set's. */
+  function dropZone(node: HTMLElement, key: () => string) {
+    const over = (e: DragEvent) => {
+      if (dragRow) e.preventDefault();
+    };
+    const drop = (e: DragEvent) => {
+      if (!dragRow) return;
+      e.preventDefault();
+      dropOn(key());
+    };
+    node.addEventListener("dragover", over);
+    node.addEventListener("drop", drop);
+    return {
+      destroy() {
+        node.removeEventListener("dragover", over);
+        node.removeEventListener("drop", drop);
+      },
+    };
+  }
+  /** *+ Set* (v0.9 E321): a set added at the foot of the order and opened, its fields to fill. */
+  function newSet() {
+    if (!net) return;
+    const nid = net.id;
+    let id = "";
+    editor.apply((p) => void (id = addNetSet(p, nid).id));
+    if (id) opened = [...opened, id];
+  }
   const allKeys = $derived([...members.map((m) => m.item.id), ...runDevs.map((d) => d.key)]);
   /** What Check says of this network's addresses. */
   const said = $derived(
@@ -127,9 +202,10 @@
   const netSteps: StepDef[] = $derived(
     net
       ? [
-          { key: "protocol", label: "Protocol", answer: net.protocol },
-          // Only the kinds its protocol can be (v0.9 E53); with one, set by itself and folded.
-          { key: "kind", label: "Kind", hint: kindsFor(net.protocol).length > 1 ? "a LAN or a bus" : "its protocol's", answer: net.kind === "lan" ? "LAN" : "Bus", auto: kindsFor(net.protocol).length === 1 },
+          // Its kind first (v0.9 E309): set when it was made, from + Network ▾'s pick, and changeable; then only the
+          // protocols that run on it.
+          { key: "kind", label: "Kind", hint: "a LAN or a bus", answer: net.kind === "lan" ? "LAN" : "Bus" },
+          { key: "protocol", label: "Protocol", hint: net.kind === "lan" ? "those that run on a LAN" : "those that run on a bus", answer: net.protocol },
           { key: "port", label: "Port", hint: "the port it leaves from", answer: portName(net) || undefined },
           ...fields.network.map((f) => ({
             key: `f:${f.key}`,
@@ -143,7 +219,21 @@
         ]
       : [],
   );
-  /** Its fly-out (v0.8 E348): open by *Set up* on the page's head; a network's on one of its three tabs. */
+  /**
+   * A piece of equipment's set-up as steps (v0.9 E333): *Kind*, *Device* (none yet is still to set, as its row's *1*
+   * says, E326), *Description*, needed (E290): Network names it by it.
+   */
+  let eqOpen = $state("");
+  const eqSteps: StepDef[] = $derived(
+    eqPick
+      ? [
+          { key: "kind", label: "Kind", answer: equipmentLabel(eqPick.equipment!) },
+          { key: "device", label: "Device", hint: "its make, model and size", answer: eqDevices.find((d) => d.id === eqPick.device)?.name },
+          { key: "description", label: "Description", hint: "needed: Network names it by it", answer: eqPick.description.trim() || undefined },
+        ]
+      : [],
+  );
+  /** Its fly-out (v0.8 E348): open by *Set up* on the page's head; a network's is its *Set up* only (v0.9 E321). */
   let setUp = $state(false);
   let onlyCheck = $state(false);
   /** Its list's folded headings (v0.9 E307): *nets*, *equipment*. */
@@ -159,7 +249,6 @@
     });
   });
   const flaggedNets = $derived(nets.filter((n) => !!netFlag(n.id)).length + equipment.filter((q) => flags.has(q.id)).length);
-  let tab: "setup" | "devices" | "sets" = $state("setup");
   const flags = $derived(plantFlags(editor.project, editor.findings));
   /** A network's Check dot (v0.8 E348): what Check says of its addresses, as *Devices on it* lists it. */
   function netFlag(id: string): { level: "error" | "warning"; n: number; said: string } | undefined {
@@ -209,12 +298,15 @@
   <!-- Its list (v0.8 E348): its networks, then its network equipment (E324). -->
   <div class="panel list">
     <!-- Network's own, from the bar (v0.8 E348): + Network, with its list. -->
-    <!-- + Network, and + Add equipment beside it at the list's head (v0.9 E52, review P2; it was at the list's foot). -->
+    <!-- + Network, and + Equipment ▾ beside it at the list's head (v0.9 E52, review P2; it was at the list's foot): a menu
+         button as + Network ▾ is (v0.9 E324, P23), not a list box. A kind picked adds one, described *Gateway 3* to
+         start (E290), and opens its set-up. -->
     <div class="acts">{#if listActions}{@render listActions()}{/if}
-      <select value="" aria-label="Add equipment" onchange={(e) => { const k = e.currentTarget.value as EquipmentKind; e.currentTarget.value = ""; if (!k) return; let id = ""; editor.apply((p) => void (id = addEquipment(p, k).id)); if (id) ((equipPick = id), (setUp = true)); }}>
-          <option value="">+ Add equipment</option>
-          {#each EQUIPMENT_KINDS as k (k.value)}<option value={k.value}>{k.label}</option>{/each}
-        </select>
+      <MenuButton
+        label="+ Equipment ▾"
+        title="Network equipment in the panel: pick its kind first"
+        items={EQUIPMENT_KINDS.map((k) => ({ key: k.value, label: k.label }))}
+        onpick={(k) => { let id = ""; editor.apply((p) => void (id = addEquipment(p, k as EquipmentKind).id)); if (id) ((equipPick = id), (setUp = true)); }} />
     </div>
     <div class="scroll" use:listKeys={{ editor, name: "Networks" }} bind:this={scrollBox}>
       <!-- Its Check chip (v0.8 E348): only what Check flags. -->
@@ -239,8 +331,8 @@
       {#each listFolded.includes("equipment") ? [] : equipment.filter((x) => !onlyCheck || flags.has(x.id)) as q (q.id)}
         {@const qf = equipMark(q)}
         <div class="row" class:picked={q.id === eqPick?.id} role="button" tabindex="-1" onclick={() => (equipPick = q.id)} onkeydown={() => {}}>
-          <strong>{plantLabel(q)}</strong>
-          <span class="dim n">{equipmentLabel(q.equipment!)}</span>
+          <strong>{q.description || plantLabel(q)}</strong>
+          <span class="dim n">{[equipmentLabel(q.equipment!), q.description && !plantLabel(q).endsWith("?") ? plantLabel(q) : ""].filter(Boolean).join(" · ")}</span>
           <span class="dim">{portsText(q)}</span>
           {#if qf}<span class="dot {qf.level}" title={qf.said}>{qf.text}</span>{/if}
         </div>
@@ -258,8 +350,10 @@
         <div class="phead">
           <span class="tile"><Icon name="network" size={18} /></span>
           <div class="ptitle">
-            <strong class="tag">{plantLabel(q)}</strong>
-            <span class="sub">{[equipmentLabel(q.equipment!), q.description, portsText(q)].filter(Boolean).join(" · ")}</span>
+            <strong class="tag">{q.description || plantLabel(q)}</strong>
+            <span class="sub">{[equipmentLabel(q.equipment!), q.description && !plantLabel(q).endsWith("?") ? plantLabel(q) : "", portsText(q)].filter(Boolean).join(" · ")}{#if q.network && nets.some((n) => n.id === q.network)}
+                <!-- Which network it's on, with the ✕ that takes it off (v0.9 E291, as drafted). -->
+                {" · on "}{nets.find((n) => n.id === q.network)!.name}<button class="x onnet" title="Take it off {nets.find((n) => n.id === q.network)!.name}" aria-label="Take it off its network" onclick={() => editor.apply((p) => putOnNetwork(p, [q.id], ""))}>✕</button>{/if}</span>
           </div>
           <span class="grow"></span>
           <button class="icon" class:active={setUp} onclick={() => (setUp = !setUp)} title="Set up: its kind, device and description"><Icon name="setup" /></button>
@@ -286,10 +380,10 @@
            Design's bar (E42). -->
       <div class="card diagram">
         <div class="chead"><span class="tile sm"><Icon name="network" size={14} /></span><strong>Diagram</strong><span class="dim">{nets.length} {nets.length === 1 ? "network" : "networks"}</span>
-          <span class="q" title="Every network as the network sheet draws it, the picked network or equipment in the accent; click a box or a network's line to pick it. Place as sheet and Export PDF are on Design's bar">?</span></div>
-        <div class="picture">
-          <svg viewBox="-2 -2 {diagram.w + 4} {diagram.h + 4}" style:aspect-ratio="{diagram.w + 4} / {diagram.h + 4}" style="--prim-ink: var(--text); --paper: var(--raised)">
-            <Prims prims={diagram.prims} pick={eqPick ? undefined : net?.id} pickOf={eqPick ? plantLabel(eqPick) : undefined} onpick={diagramPick} canPick={diagramCanPick} />
+          <span class="q" title="Every network as the network sheet draws it, the picked network or equipment in the accent; click a box or a network's line to pick it. The wheel over it zooms in and out round the pointer, its scrollbars moving round it. Place as sheet and Export PDF are on Design's bar">?</span></div>
+        <div class="picture" use:wheelZoom>
+          <svg viewBox="-2 -2 {diagram.w + 4} {diagram.h + 4}" style:aspect-ratio="{diagram.w + 4} / {diagram.h + 4}" style:width="{zoom * 100}%" style:max-width="{980 * zoom}px" style="--prim-ink: var(--text); --paper: var(--raised)">
+            <Prims prims={diagram.prims} pick={eqPick ? undefined : net?.id} pickOf={eqPick ? eqPick.id : undefined} onpick={diagramPick} canPick={diagramCanPick} />
           </svg>
         </div>
       </div>
@@ -343,18 +437,29 @@
           <div class="chead">
             <span class="tile sm"><Icon name="points" size={14} /></span>
             <strong>Devices on it</strong><span class="dim">{devSaid}{order.drawn ? ", in order from the drawing" : net.kind === "bus" ? ", along the bus" : ""}</span>
+            <span class="q" title="Its devices in order, its port's owner first, each with its address; its sets as rows that open. The one place they're put on, ordered and taken off (v0.9 E321)">?</span>
+            <span class="grow"></span>
+            <!-- The card's own actions at its right (v0.9 E321, P6): put a device on it, add a set. -->
+            <MenuButton
+              label="Put a device on it…"
+              title={candidates.length ? "Plant or equipment that can go on it, by its description" : "Nothing in the plant list can go on it: plant with a port this network can take"}
+              disabled={!candidates.length}
+              items={candidates.map((c) => ({ key: c.id, label: c.description || plantLabel(c), sub: c.description && !plantLabel(c).endsWith("?") ? plantLabel(c) : undefined }))}
+              onpick={(id) => editor.apply((p) => putOnNetwork(p, [id], net.id))} />
+            <button title="Many field devices of one kind on it, tagged and addressed counting on, with no plant made for each" onclick={newSet}>+ Set</button>
           </div>
           <div class="addresses">
             {#if net.byOthers}
               <p class="hint">Addresses by others: none is asked for here.</p>
             {:else}
-              <p class="hint">Its devices in order, its port's owner first. Type an address; tick rows and <strong>Fill down</strong> a column to count on from the first.</p>
+              <p class="hint">Its devices in order, its port's owner first. {#if order.drawn}Its port is wired, so its devices and their order come from the drawing: followed from the port to each device's {net.kind === "lan" ? "Ethernet or serial" : "serial"} port and on.{:else}Drag a row by its handle to reorder; ✕ takes it off.{/if} Type an address; tick rows and <strong>Fill down</strong> a column to count on from the first.</p>
             {/if}
             <datalist id="set-names">{#each setNames as n (n)}<option value={n}></option>{/each}</datalist>
             {#if members.length || net.sets?.length}
               <table class="addr">
                 <thead>
                   <tr>
+                    <th class="gripcol" aria-label="Order"></th>
                     <th><input type="checkbox" title="Pick them all" checked={picked.length === allKeys.length} onchange={(e) => (picked = e.currentTarget.checked ? [...allKeys] : [])} /></th>
                     <th>Device</th><th>Description</th><th>Port</th>
                     {#each fields.device as f (f.key)}
@@ -365,6 +470,7 @@
                         {/if}
                       </th>
                     {/each}
+                    <th class="xcol" aria-label="Take off"></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -372,10 +478,12 @@
                     {#if row.kind === "m"}
                     {@const m = row.m}
                     {@const a = addressOf(m.item, net.id)}
-                    <tr>
+                    {@const key = m.host ? "owner" : `d:${m.item.id}`}
+                    <tr class:dragged={dragRow === key} class:over={!!dragRow && dragRow !== key} use:dropZone={() => key}>
+                      <td class="gripcol">{#if canOrder && !m.host}<span class="grip" role="button" tabindex="-1" title="Drag to reorder" draggable="true" ondragstart={(e) => { dragRow = key; e.dataTransfer?.setData("text/plain", key); }} ondragend={() => (dragRow = undefined)}>⋮⋮</span>{/if}</td>
                       <td><input type="checkbox" checked={picked.includes(m.item.id)} onchange={(e) => (picked = e.currentTarget.checked ? [...picked, m.item.id] : picked.filter((x) => x !== m.item.id))} /></td>
                       <td class="tag">{plantLabel(m.item)}</td>
-                      <td class="desc">{m.item.description}{m.host ? " (its port's owner)" : m.switch ? " (a network switch)" : ""}</td>
+                      <td class="desc">{m.item.description}{m.host ? " (its port's owner)" : m.switch ? " (a network switch)" : ""}{#if order.drawn && !m.host && m.item.network !== net.id}{" "}<em class="warn">wired on it, not on it in Design</em>{/if}</td>
                       <td>{m.port || "–"}</td>
                       {#each fields.device as f (f.key)}
                         {@const v = a[f.key] ?? ""}
@@ -390,6 +498,13 @@
                         <td><input class:bad={!!fieldProblem(f, v)} class:others={net.byOthers && !v} title={fieldProblem(f, v) ?? ""} value={v} placeholder={hintOf(f)} onchange={(e) => editor.apply((p) => setAddress(p, m.item.id, net.id, f.key, e.currentTarget.value))} /></td>
                         {/if}
                       {/each}
+                      <!-- Taken off here (v0.9 E321); one wired on it but not on it in Design is put on. The owner's is its port. -->
+                      <td class="xcol">
+                        {#if !m.host}
+                          {#if m.item.network === net.id}<button class="x" title="Take it off this network" onclick={() => editor.apply((p) => putOnNetwork(p, [m.item.id], ""))}>✕</button>
+                          {:else}<button class="put" title="Put it on this network" onclick={() => editor.apply((p) => putOnNetwork(p, [m.item.id], net.id))}>+</button>{/if}
+                        {/if}
+                      </td>
                     </tr>
                     {:else}
                     <!-- A set (v0.8 E299): where it falls in the order, folded to one line; opened, its fields and a row a device. -->
@@ -398,16 +513,19 @@
                     {@const addr = setAddresses(net, set)}
                     {@const devs = runDevs.filter((d) => d.set.id === set.id)}
                     <!-- A click anywhere on it folds it (v0.9 E307); its box and its arrow do their own. -->
-                    <tr class="group" use:foldOnClick={() => (opened = open ? opened.filter((x) => x !== set.id) : [...opened, set.id])}>
+                    {@const skey = `s:${set.id}`}
+                    <tr class="group" class:dragged={dragRow === skey} class:over={!!dragRow && dragRow !== skey} use:dropZone={() => skey} use:foldOnClick={() => (opened = open ? opened.filter((x) => x !== set.id) : [...opened, set.id])}>
+                      <td class="gripcol">{#if canOrder}<span class="grip" role="button" tabindex="-1" title="Drag to reorder" draggable="true" onclick={(e) => e.stopPropagation()} onkeydown={() => {}} ondragstart={(e) => { dragRow = skey; e.dataTransfer?.setData("text/plain", skey); }} ondragend={() => (dragRow = undefined)}>⋮⋮</span>{/if}</td>
                       <td><input type="checkbox" title="Pick the set" checked={devs.every((d) => picked.includes(d.key))} onchange={(e) => (picked = e.currentTarget.checked ? [...new Set([...picked, ...devs.map((d) => d.key)])] : picked.filter((k) => !devs.some((d) => d.key === k)))} /></td>
                       <td colspan={3 + fields.device.length}>
                         <button class="fold" title={open ? "Fold the set" : "Open the set: its fields and its devices"} onclick={() => (opened = open ? opened.filter((x) => x !== set.id) : [...opened, set.id])}>{open ? "▾" : "▸"}</button>
                         <strong>{setTags(set)}</strong> · {set.count}{set.device ? ` · ${set.device}` : ""}{addr ? ` · ${addr}` : ""}{set.description ? ` · ${set.description}` : ""}
                       </td>
+                      <td class="xcol"><button class="x" title="Remove the set" onclick={() => editor.apply((p) => removeNetSet(p, net.id, set.id))}>✕</button></td>
                     </tr>
                     {#if open}
                       <tr class="inrun setedit">
-                        <td></td>
+                        <td colspan="2"></td>
                         <td colspan={3 + fields.device.length}>
                           <div class="setgrid">
                             <label>Device <input value={set.device} list="set-names" placeholder="e.g. VAV controller" title="What it is, typed: the diagram, its block and this table call it this" onchange={(e) => editor.apply((p) => updateNetSet(p, net.id, set.id, { device: e.currentTarget.value }))} /></label>
@@ -426,7 +544,6 @@
                             <label>First address <input value={set.firstAddress ?? ""} placeholder={counted?.label ?? ""} title="Its {counted?.label.toLowerCase() ?? "address"}, counted on by Step" onchange={(e) => editor.apply((p) => updateNetSet(p, net.id, set.id, { firstAddress: e.currentTarget.value }))} /></label>
                             <label>Step <input type="number" min="1" value={set.step ?? 1} onchange={(e) => editor.apply((p) => updateNetSet(p, net.id, set.id, { step: Number(e.currentTarget.value) }))} /></label>
                             <label class="wide">Description <input value={set.description ?? ""} onchange={(e) => editor.apply((p) => updateNetSet(p, net.id, set.id, { description: e.currentTarget.value }))} /></label>
-                            <button class="x" title="Remove the set" onclick={() => editor.apply((p) => removeNetSet(p, net.id, set.id))}>✕</button>
                             </div>
                             <!-- *List each on its block* is the block's now, in its Properties in Draft (v0.8 E337). -->
                             {#if set.names}
@@ -442,9 +559,11 @@
                               </div>
                             {/if}
                         </td>
+                        <td></td>
                       </tr>
                       {#each devs as d (d.key)}
                         <tr class="inrun">
+                          <td></td>
                           <td><input type="checkbox" checked={picked.includes(d.key)} onchange={(e) => (picked = e.currentTarget.checked ? [...picked, d.key] : picked.filter((x) => x !== d.key))} /></td>
                           {#if set.names}
                             <!-- A named set's row (v0.8 E329): its tag typed, moved and removed here. -->
@@ -464,6 +583,7 @@
                             {@const v = d.address[f.key] ?? ""}
                             <td><input class:bad={!!fieldProblem(f, v)} class:others={net.byOthers && !v} class:typed={d.typed.includes(f.key)} title={fieldProblem(f, v) ?? (d.typed.includes(f.key) ? "Typed over on this one" : f.key === counted?.key ? "Counted on from the set's first address" : "")} value={v} placeholder={hintOf(f)} onchange={(e) => editor.apply((p) => setNetSetAddress(p, net.id, d.key, f.key, e.currentTarget.value))} /></td>
                           {/each}
+                          <td></td>
                         </tr>
                       {/each}
                     {/if}
@@ -474,7 +594,16 @@
               {#each said as f, i (i)}<p class="said {f.level}">{f.level === "error" ? "✕" : "⚠"} {f.message}</p>{/each}
               {#if net.usedElsewhere}<p class="hint">Used elsewhere on the job: {net.usedElsewhere}</p>{/if}
             {:else}
-              <p class="hint">No devices on it yet.</p>
+              <p class="hint">No devices on it yet: <strong>Put a device on it…</strong> or <strong>+ Set</strong>, at the card's right.</p>
+            {/if}
+            <!-- On it in Design but not reached by the wiring (its port wired): listed here, the card the one place (v0.9 E321). -->
+            {#if unreached.length}
+              <div class="sub">On it in Design, not reached by the wiring</div>
+              <ul class="unreached">
+                {#each unreached as d (d.id)}
+                  <li><span class="tag">{plantLabel(d)}</span><span class="desc">{d.description}{#if d.equipment === "switch"} <em>a network switch</em>{/if}</span><button class="x" title="Take it off this network" onclick={() => editor.apply((p) => putOnNetwork(p, [d.id], ""))}>✕</button></li>
+                {/each}
+              </ul>
             {/if}
           </div>
         </div>
@@ -482,22 +611,23 @@
     </div>
     {#if setUp && eqPick}
       {@const q = eqPick}
-      <Flyout title="Equipment: {plantLabel(q)}" hint="{equipmentLabel(q.equipment!)} · Esc closes it" icon="setup" onclose={() => (setUp = false)} done remove={{ label: "Delete equipment", run: () => { if (confirm(`Delete ${plantLabel(q)}? Its block on a sheet goes with it.`)) { editor.apply((p) => deletePlant(p, q.id)); equipPick = null; } } }}>
+      <!-- Network equipment must have a description (v0.9 E290): its set-up can't be finished without one, only thrown
+           away (Delete); Done is greyed, and ✕ or Esc says so. -->
+      <Flyout
+        title="Equipment: {q.description || plantLabel(q)}"
+        hint="{equipmentLabel(q.equipment!)} · Esc closes it"
+        icon="setup"
+        onclose={() => {
+          if (!q.description.trim()) return void editor.flash("Network equipment needs a description: give it one, or Delete it");
+          setUp = false;
+        }}
+        done
+        doneOff={q.description.trim() ? undefined : "Give it a description first: network equipment always has one"}
+        remove={{ label: "Delete equipment", run: () => { if (confirm(`Delete ${q.description || plantLabel(q)}? Its block on a sheet goes with it.`)) { editor.apply((p) => deletePlant(p, q.id)); equipPick = null; setUp = false; } } }}>
         <div class="sel eqsel">
-          <div class="pair">
-            <label>Kind
-              <select value={q.equipment} onchange={(e) => editor.apply((p) => setEquipmentKind(p, q.id, e.currentTarget.value as EquipmentKind))}>
-                {#each EQUIPMENT_KINDS as k (k.value)}<option value={k.value}>{k.label}</option>{/each}
-              </select>
-            </label>
-            <label>Device
-              <select value={q.device ?? ""} title="Its make, model and size: the panel and the bill of materials read it" onchange={(e) => editor.apply((p) => setDevices(p, [`plant:${q.id}`], e.currentTarget.value || null))}>
-                <option value="">None yet</option>
-                {#each eqDevices as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
-              </select>
-            </label>
-          </div>
-          <label>Description <input value={q.description} onchange={(e) => editor.apply((p) => updatePlant(p, q.id, { description: e.currentTarget.value }))} /></label>
+          <!-- Its set-up as steps, as every other (v0.9 E333, P9): Kind, Device, Description (needed, E290), with its
+               progress; Done and Delete at its foot (E335). -->
+          <Steps steps={eqSteps} bind:open={eqOpen} body={eqBody} />
           {#if q.equipment === "patch"}<p class="hint">A patch point has no power: it passes a cable straight through, port to port.</p>
           {:else if q.ports?.some((x) => x.powers)}<p class="hint">Powered over {q.ports.find((x) => x.powers)!.name} (PoE): no + and − of its own.</p>
           {:else}<p class="hint">Power: its + and − terminals, drafted and checked as any part's.</p>{/if}
@@ -505,108 +635,63 @@
         </div>
       </Flyout>
     {:else if setUp && net}
-      <!-- A network's fly-out (v0.8 E348): its settings, its devices in order and its sets, as tabs. -->
+      <!-- A network's fly-out (v0.8 E348): its settings only, with no tabs (v0.9 E321); its devices and sets are the card's. -->
       <Flyout title="Network: {net.name}" hint="{[net.protocol, net.kind === 'lan' ? 'LAN' : 'Bus', portName(net)].filter(Boolean).join(' · ')} · Esc closes it" icon="network" onclose={() => (setUp = false)} done remove={{ label: "Delete network", run: () => { if (confirm(`Delete ${net.name}? Its devices stay, on no network.`)) editor.apply((p) => deleteNetwork(p, net.id)); } }}>
-        {#snippet tabs()}
-          <button class="ftab" class:on={tab === "setup"} onclick={() => (tab = "setup")}>Set up</button>
-          <button class="ftab" class:on={tab === "devices"} onclick={() => (tab = "devices")}>Devices <span class="n">{devices.length + unreached.length}</span></button>
-          <button class="ftab" class:on={tab === "sets"} onclick={() => (tab = "sets")}>Sets <span class="n">{net.sets?.length ?? 0}</span></button>
-        {/snippet}
         <div class="sel">
-          {#if tab === "setup"}
           <label>Name <input value={net.name} onchange={(e) => editor.apply((p) => updateNetwork(p, net.id, { name: e.currentTarget.value }))} /></label>
-          <!-- Its settings as steps (v0.8 E348): Protocol, Kind, Port, its protocol's fields (Baud rate, Parity and stop
+          <!-- Its settings as steps (v0.8 E348): Kind, then Protocol (v0.9 E309), Port, its protocol's fields (Baud rate, Parity and stop
                bits…), Addresses, Return leg on a bus. -->
           <Steps steps={netSteps} bind:open={netOpen} body={netBody} />
-
-          {:else if tab === "devices"}
-          <div class="sub">Devices, in order {#if order.drawn}<span class="hint">(from the drawing)</span>{:else if net.kind === "bus"}<span class="hint">(along the bus)</span>{/if}</div>
-          <ol>
-            {#each listed as row, i (row.kind === "d" ? row.d.id : row.set.id)}
-              {#if row.kind === "d"}
-              {@const d = row.d}
-              <li>
-                <span class="tag">{plantLabel(d)}</span><span class="desc">{d.description}{#if order.drawn && d.network !== net.id} <em class="warn">wired on it, not on it in Design</em>{/if}</span>
-                {#if !order.drawn}
-                  <button disabled={devices.indexOf(d) === 0} title="Earlier" onclick={() => editor.apply((p) => moveOnNetwork(p, d.id, -1))}>↑</button>
-                  <button disabled={devices.indexOf(d) === devices.length - 1} title="Later" onclick={() => editor.apply((p) => moveOnNetwork(p, d.id, 1))}>↓</button>
-                {/if}
-                {#if d.network === net.id}<button class="x" title="Take it off this network" onclick={() => editor.apply((p) => putOnNetwork(p, [d.id], ""))}>×</button>
-                {:else}<button title="Put it on this network" onclick={() => editor.apply((p) => putOnNetwork(p, [d.id], net.id))}>+</button>{/if}
-              </li>
-              {:else}
-              <!-- A set (v0.8 E299): a row in the order, moved as a device's is while nothing's wired. -->
-              {@const set = row.set}
-              <li class="setrow">
-                <span class="tag">{setTags(set)}</span><span class="desc">{set.count} × {set.device || "device"}{set.description ? ` · ${set.description}` : ""}</span>
-                {#if !order.drawn}
-                  <button disabled={i === 0} title="Earlier" onclick={() => editor.apply((p) => moveNetSet(p, net.id, set.id, -1))}>↑</button>
-                  <button disabled={i === listed.length - 1} title="Later" onclick={() => editor.apply((p) => moveNetSet(p, net.id, set.id, 1))}>↓</button>
-                {/if}
-                <button class="x" title="Remove the set" onclick={() => editor.apply((p) => removeNetSet(p, net.id, set.id))}>×</button>
-              </li>
-              {/if}
-            {/each}
-          </ol>
-          {#if unreached.length}
-            <div class="sub">On it in Design, not reached by the wiring</div>
-            <ul class="unreached">
-              {#each unreached as d (d.id)}
-                <li><span class="tag">{plantLabel(d)}</span><span class="desc">{d.description}</span><button class="x" title="Take it off this network" onclick={() => editor.apply((p) => putOnNetwork(p, [d.id], ""))}>×</button></li>
-              {/each}
-            </ul>
-          {/if}
-          {#if candidates.length}
-            <select value="" onchange={(e) => {
-              const v = e.currentTarget.value;
-              e.currentTarget.value = "";
-              if (v) editor.apply((p) => putOnNetwork(p, [v], net.id));
-            }}>
-              <option value="">Put a device on it…</option>
-              {#each candidates as c (c.id)}<option value={c.id}>{plantLabel(c)} {c.description}</option>{/each}
-            </select>
-          {/if}
-          <p class="hint">{#if order.drawn}Its port is wired, so its devices and their order come from the drawing: followed from the port to each device's {net.kind === "lan" ? "Ethernet or serial" : "serial"} port and on.{:else}Order is the row order in the table: moving a device here moves its row.{/if}</p>
-          {:else}
-            <div class="sub">Sets</div>
-            {#if net.sets?.length}
-              <ul class="unreached">
-                {#each net.sets as set (set.id)}
-                  <li><span class="tag">{setTags(set)}</span><span class="desc">{set.count} × {set.device || "device"}{set.description ? ` · ${set.description}` : ""}</span><button class="x" title="Remove the set" onclick={() => editor.apply((p) => removeNetSet(p, net.id, set.id))}>×</button></li>
-                {/each}
-              </ul>
-            {:else}
-              <p class="hint">No sets: many field devices of one kind on it, tagged and addressed counting on, with no plant made for each.</p>
-            {/if}
-            <p class="hint">A set's fields and devices are its rows in <strong>Devices on it</strong>, opened with ▸.</p>
-            <div class="netbtns">
-              <button title="Many field devices of one kind on it, tagged and addressed counting on, with no plant made for each" onclick={() => { let id = ""; editor.apply((p) => void (id = addNetSet(p, net.id).id)); if (id) { opened = [...opened, id]; } }}>Add set</button>
-            </div>
-          {/if}
         </div>
       </Flyout>
     {/if}
   </div>
 </div>
 
+{#snippet eqBody(k: string)}
+  {#if eqPick}
+    {@const q = eqPick}
+    {#if k === "kind"}
+      <div class="chips">
+        {#each EQUIPMENT_KINDS as kind (kind.value)}<button class="chip" class:on={q.equipment === kind.value} onclick={(e) => (editor.apply((p) => setEquipmentKind(p, q.id, kind.value)), stepPicked(e))}>{kind.label}</button>{/each}
+      </div>
+    {:else if k === "device"}
+      <select value={q.device ?? ""} aria-label="Device" title="Its make, model and size: the panel and the bill of materials read it" onchange={(e) => { const v = e.currentTarget.value; editor.apply((p) => setDevices(p, [`plant:${q.id}`], v || null)); if (v) stepPicked(e); }}>
+        <option value="">None yet</option>
+        {#each eqDevices as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
+      </select>
+      <p>{#if q.device}<button class="link" onclick={() => editor.goToDevice(q.device!)} title="The Devices window with its device picked, to edit it">Go to device</button>{:else}<button class="link" onclick={() => editor.openDevices([])} title="The Devices window: make a device there, then pick it here">Devices →</button>{/if}</p>
+    {:else if k === "description"}
+      <input value={q.description} aria-label="Description" placeholder="e.g. Gateway to the meters" onchange={(e) => editor.apply((p) => updatePlant(p, q.id, { description: e.currentTarget.value }))} />
+    {/if}
+  {/if}
+{/snippet}
+
 {#snippet netBody(k: string)}
   {#if net}
     {#if k === "protocol"}
-      <ProtocolSelect value={net.protocol} onchange={(v, e) => (editor.apply((p) => updateNetwork(p, net.id, { protocol: v })), v && e && stepPicked(e))} />
+      <!-- Only the protocols that run on its kind (v0.9 E309); Other… typed fits either. -->
+      <ProtocolSelect value={net.protocol} only={protocolsFor(net.kind)} onchange={(v, e) => (editor.apply((p) => updateNetwork(p, net.id, { protocol: v })), v && e && stepPicked(e))} />
     {:else if k === "kind"}
-      <!-- A LAN or a bus (v0.8 E293): a LAN is drawn as it's wired, through any network switch it passes. -->
+      <!-- A LAN or a bus (v0.8 E293), asked first (v0.9 E309): a LAN is drawn as it's wired, through any network switch it
+           passes. Changed to one its protocol doesn't run on, the protocol is cleared and its step opens. -->
       <div class="chips">
-        {#if kindsFor(net.protocol).includes("lan")}<button class="chip" class:on={net.kind === "lan"} onclick={(e) => (editor.apply((p) => updateNetwork(p, net.id, { kind: "lan" })), stepPicked(e))}>LAN</button>{/if}
-        {#if kindsFor(net.protocol).includes("bus")}<button class="chip" class:on={net.kind === "bus"} onclick={(e) => (editor.apply((p) => updateNetwork(p, net.id, { kind: "bus" })), stepPicked(e))}>Bus</button>{/if}
+        <button class="chip" class:on={net.kind === "lan"} onclick={(e) => (editor.apply((p) => updateNetwork(p, net.id, { kind: "lan" })), stepPicked(e))}>LAN</button>
+        <button class="chip" class:on={net.kind === "bus"} onclick={(e) => (editor.apply((p) => updateNetwork(p, net.id, { kind: "bus" })), stepPicked(e))}>Bus</button>
       </div>
-      {#if kindsFor(net.protocol).length === 1}<p class="hint">{net.protocol} is always a {net.kind === "lan" ? "LAN" : "bus"}: set by its protocol.</p>{/if}
+      {#if net.protocol && kindsFor(net.protocol).length === 1}<p class="hint">{net.protocol} runs only on a {net.kind === "lan" ? "LAN" : "bus"}: changing the kind clears it, to pick one that runs on the other.</p>{/if}
     {:else if k === "port"}
           <label>
             <select value={net.port ? `${net.port.plant}|${net.port.group}` : ""} onchange={(e) => { const v = e.currentTarget.value; const [plant, group] = v.split("|"); editor.apply((p) => updateNetwork(p, net.id, { port: v ? { plant: plant!, group: group! } : null })); stepPicked(e); }}
               title={net.kind === "lan" ? "The switch's (or a device's) ports it's on: a group of Ethernet ports, or of terminals marked as a serial port, in Terminals…" : "The controller's (or a device's) serial port it's on: a group of terminals marked as a serial port in Terminals…"}>
               <option value="">Not set</option>
-              <!-- A LAN can be on a group of Ethernet ports, a switch's (v0.6 E48). -->
-              {#each editor.project.plant.flatMap((it) => [...new Set([...portGroups(it), ...(net.kind === "lan" ? ethernetGroups(it) : [])])].map((g) => ({ it, g }))) as o (o.it.id + o.g)}<option value="{o.it.id}|{o.g}">{plantLabel(o.it)} {o.g}</option>{/each}
+              <!-- A LAN can be on a group of Ethernet ports, a switch's (v0.6 E48). By the item (v0.9 E290), grouped by device,
+                   each reading its description first: *Media Converter 2 · COM A*. -->
+              {#each editor.project.plant.map((it) => ({ it, gs: [...new Set([...portGroups(it), ...(net.kind === "lan" ? ethernetGroups(it) : [])])] })).filter((x) => x.gs.length) as o (o.it.id)}
+                <optgroup label={named(o.it)}>
+                  {#each o.gs as g (g)}<option value="{o.it.id}|{g}">{o.it.description || plantLabel(o.it)} · {g}</option>{/each}
+                </optgroup>
+              {/each}
             </select>
           </label>
     {:else if k.startsWith("f:")}
@@ -894,22 +979,6 @@
   .card .addresses {
     padding: 8px 10px;
   }
-  button.ftab {
-    border: none;
-    border-bottom: 2px solid transparent;
-    border-radius: 0;
-    background: none;
-    padding: 6px 10px;
-    color: var(--text-2);
-  }
-  button.ftab.on {
-    color: var(--accent);
-    border-bottom-color: var(--accent);
-  }
-  button.ftab .n {
-    font-size: 11px;
-    color: var(--text-3);
-  }
   .portrow,
   .portadd {
     display: flex;
@@ -954,6 +1023,26 @@
     color: var(--text-3);
     user-select: none;
   }
+  /* *Devices on it*'s handle and ✕ columns (v0.9 E321): narrow, the handle first and the ✕ last, as a port's row has them. */
+  th.gripcol,
+  td.gripcol,
+  th.xcol,
+  td.xcol {
+    width: 1%;
+    padding-left: 2px;
+    padding-right: 2px;
+    text-align: center;
+  }
+  tr.dragged {
+    opacity: 0.5;
+  }
+  tr.over:hover {
+    box-shadow: inset 0 2px 0 var(--accent);
+  }
+  .put {
+    padding: 0 6px;
+    font-size: 12px;
+  }
   input.others::placeholder {
     color: var(--text-3);
     font-style: italic;
@@ -991,21 +1080,10 @@
     gap: 2px;
     flex: 1;
   }
-  .pair {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 6px;
-  }
-  .pair select {
-    width: 100%;
-    min-width: 0;
-    box-sizing: border-box;
-  }
   .sub {
     font-size: 12px;
     color: var(--text-2);
   }
-  ol,
   .unreached {
     margin: 0;
     padding-left: 22px;
@@ -1120,9 +1198,6 @@
   }
   .setgrid .wide input {
     width: 16em;
-  }
-  li.setrow .tag {
-    color: var(--text-2);
   }
   .netbtns {
     display: flex;

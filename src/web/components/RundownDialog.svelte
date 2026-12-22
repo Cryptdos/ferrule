@@ -135,7 +135,7 @@
     <ul class="done">
       {#each done as d, k (k)}<li>{d}</li>{/each}
     </ul>
-    <div class="buttons"><span class="grow"></span><button class="primary" onclick={onclose}>Close</button></div>
+    <div class="buttons"><span class="grow"></span><button onclick={onclose}>Close</button></div>
   {/if}
 </Modal>
 

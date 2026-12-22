@@ -6,13 +6,13 @@
  * it. The Network view and the network sheet both draw `networkDiagram`, from
  * the data, long runs shortened with a count.
  */
-import { newId, type NetPortKind, type Network, type Page, type PlantItem, type Project, plantLabel } from "./model";
+import { PROTOCOLS, newId, type NetPortKind, type Network, type Page, type PlantItem, type Project, plantLabel } from "./model";
 import { OpError, addElement, addLayoutSheet, ethernetGroups, getPlant, portGroups } from "./ops";
 import type { NetworkData, NetworkRun } from "./networkdraw";
 import { addressText, settingsText, type DeviceComms } from "./addresses";
 import { controllerTag } from "./modules";
 import { requireSymbol } from "./symbols";
-import { setAddresses, setGroups, setTags, syncSetBlocks, type SetGroup } from "./runs";
+import { dropOrphanBlocks, setAddresses, setGroups, setTags, syncSetBlocks, type SetGroup } from "./runs";
 import { elementTexts } from "./tags";
 
 const tagOf = (p: PlantItem) => plantLabel(p);
@@ -21,6 +21,15 @@ const tagOf = (p: PlantItem) => plantLabel(p);
 export function isNetSwitch(_project: Project, item: PlantItem): boolean {
   // Network equipment made a switch (v0.8 E324), in place of E293's tick on a plant or its device.
   return item.equipment === "switch";
+}
+
+/**
+ * A network's plant as its list shows it (v0.9 E291): its devices and its switches, in row order. A switch isn't one of
+ * its devices on the diagram (`devicesOn`), where it's a layer once something's wired through it, but it's listed as
+ * one, to move and to take off.
+ */
+export function onNetworkList(project: Project, net: string): PlantItem[] {
+  return project.plant.filter((p) => !p.module && p.network === net);
 }
 
 /** A network's devices, in row order. A switch isn't one of them (v0.8 E293). */
@@ -223,6 +232,15 @@ export function kindsFor(protocol: string): ("lan" | "bus")[] {
   return ["lan", "bus"];
 }
 
+/**
+ * The protocols that run on a kind of network (v0.9 E309): `kindsFor()` read the other way, so a network's *Protocol*
+ * step, after its *Kind*, offers only these. One that runs on both (KNX) is offered on both; one typed under *Other*
+ * fits either.
+ */
+export function protocolsFor(kind: "lan" | "bus"): string[] {
+  return PROTOCOLS.filter((p) => kindsFor(p).includes(kind));
+}
+
 /** Add a network: "LAN 1", "Bus 1"… with its kind and protocol (a kind its protocol can't be is its protocol's, v0.9 E53). */
 export function addNetwork(project: Project, kind: "lan" | "bus" = "lan", protocol = ""): Network {
   const list = project.networks ?? [];
@@ -239,8 +257,10 @@ export function addNetwork(project: Project, kind: "lan" | "bus" = "lan", protoc
 export function updateNetwork(project: Project, id: string, patch: Partial<Omit<Network, "id" | "port" | "returnInPanel" | "sitsOn">> & { port?: Network["port"] | null; returnInPanel?: boolean; sitsOn?: boolean }): void {
   const n = project.networks?.find((x) => x.id === id);
   if (!n) throw new OpError("No such network");
-  // Its kind is one its protocol can be (v0.9 E53): a protocol with one sets it; a kind it can't be is refused, before
-  // anything changes.
+  // Its kind is one its protocol can be (v0.9 E53): a protocol with one sets it. The kind is asked first since v0.9 E309:
+  // changed to one its protocol doesn't run on, the protocol is cleared, to be picked again from those that do; a
+  // protocol and a kind it can't be, given together, are refused before anything changes.
+  if (patch.kind !== undefined && patch.protocol === undefined && !kindsFor(n.protocol).includes(patch.kind === "lan" ? "lan" : "bus")) patch = { ...patch, protocol: "" };
   const proto = patch.protocol !== undefined ? patch.protocol.trim() : n.protocol;
   const allowed = kindsFor(proto);
   if (patch.kind !== undefined && !allowed.includes(patch.kind === "lan" ? "lan" : "bus")) throw new OpError(`${proto} can't be a ${patch.kind === "lan" ? "LAN" : "bus"}`);
@@ -310,7 +330,8 @@ export function moveOnNetwork(project: Project, plantId: string, by: -1 | 1): vo
   if (!it.network) throw new OpError("It isn't on a network");
   const n = project.networks?.find((x) => x.id === it.network);
   if (n && networkChain(project, n).drawn) throw new OpError(`${n.name}'s order comes from the drawing`);
-  const list = devicesOn(project, it.network);
+  // Its switches move among its devices as any device (v0.9 E291).
+  const list = onNetworkList(project, it.network);
   const i = list.indexOf(it);
   const other = list[i + by];
   if (!other) return;
@@ -318,6 +339,39 @@ export function moveOnNetwork(project: Project, plantId: string, by: -1 | 1): vo
   const b = project.plant.indexOf(other);
   project.plant[a] = other;
   project.plant[b] = it;
+}
+
+/**
+ * A network's devices, switches and sets put in a new order (v0.9 E321): the order of the rows of *Devices on it*, its
+ * port's owner left out, as a row dragged by its handle leaves them. Its plant takes the rows it had in the plant list,
+ * in the new order (as ↑ and ↓ swapped two), and each set sits after as many of its devices as come before it, a switch
+ * not counted (v0.8 E299). Refused where the order is the drawing's.
+ */
+export function orderNetwork(project: Project, netId: string, seq: { kind: "d" | "s"; id: string }[]): void {
+  const net = project.networks?.find((n) => n.id === netId);
+  if (!net) throw new OpError("No such network");
+  if (networkChain(project, net).drawn) throw new OpError(`${net.name}'s order comes from the drawing`);
+  // Its port's owner heads the table and isn't dragged: on the network too, it keeps its row and isn't counted.
+  const owner = net.port?.plant;
+  const items = onNetworkList(project, netId).filter((x) => x.id !== owner);
+  const ids = seq.filter((x) => x.kind === "d").map((x) => x.id);
+  const sets = seq.filter((x) => x.kind === "s").map((x) => x.id);
+  const same = (a: string[], b: string[]) => a.length === b.length && new Set(a).size === a.length && a.every((x) => b.includes(x));
+  if (!same(ids, items.map((x) => x.id)) || !same(sets, (net.sets ?? []).map((s) => s.id))) throw new OpError(`That isn't ${net.name}'s devices and sets`);
+  const slots = items.map((x) => project.plant.indexOf(x)).sort((a, b) => a - b);
+  ids.forEach((id, k) => (project.plant[slots[k]!] = items.find((x) => x.id === id)!));
+  if (net.sets?.length) {
+    let k = 0;
+    const at = new Map<string, number>();
+    for (const x of seq) {
+      if (x.kind === "s") at.set(x.id, k);
+      else if (!isNetSwitch(project, getPlant(project, x.id))) k++;
+    }
+    net.sets = sets.map((id) => net.sets!.find((s) => s.id === id)!);
+    for (const s of net.sets) s.at = at.get(s.id)!;
+    // Brought together, or parted: blocks follow their groups; one left over goes.
+    dropOrphanBlocks(project);
+  }
 }
 
 /** Put devices on a network (or none, ""), as comms plant. */
@@ -416,7 +470,7 @@ export function networkData(project: Project): NetworkData {
     const settings = settingsText(net);
     // Its switches (v0.8 E293), each joined to the controller or the switch it hangs from.
     const sw = o.switches.map((s) => s.item.id);
-    const switches = o.switches.map((s) => ({ tag: tagOf(s.item), description: s.item.description, via: sw.indexOf(s.via) }));
+    const switches = o.switches.map((s) => ({ tag: tagOf(s.item), id: s.item.id, description: s.item.description, via: sw.indexOf(s.via) }));
     const via = devices.map((d) => sw.indexOf(o.via.get(d.id) ?? ""));
     // Its sets (v0.8 E295, E299), a group of them where the wiring reaches its block; not wired, where they sit
     // among its plant (drawn: after it). A box for each set.
@@ -432,10 +486,12 @@ export function networkData(project: Project): NetworkData {
     const back = net.kind === "bus" ? backInPanel(project, net) : "";
     // Leaving a gateway's or level converter's port (v0.8 E324): drawn from its box, where it's drawn.
     const src = net.port ? project.plant.find((p) => p.id === net.port!.plant) : undefined;
+    // By the item (v0.9 E290): its id, never its tag, so two not yet drawn (both *U?*) aren't one.
     return {
       net,
-      ...(src?.equipment ? { from: tagOf(src) } : {}),
+      ...(src?.equipment ? { from: src.id } : {}),
       devices: devices.map(tagOf),
+      ids: devices.map((d) => d.id),
       ...(descriptions.some(Boolean) ? { descriptions } : {}),
       ...(runs.length ? { runs } : {}),
       ...(back ? { back } : {}),
@@ -452,7 +508,7 @@ export function networkData(project: Project): NetworkData {
         const r = run(on);
         const owner = on.port ? project.plant.find((p) => p.id === on.port!.plant) : undefined;
         const address = owner ? addressText(on, owner) : "";
-        const others = r.devices.map((tag, i) => ({ tag, ...(r.descriptions?.[i] ? { description: r.descriptions[i]! } : {}), ...(r.addresses?.[i] ? { address: r.addresses[i]! } : {}) }));
+        const others = r.devices.map((tag, i) => ({ tag, ...(r.ids?.[i] ? { id: r.ids[i]! } : {}), ...(r.descriptions?.[i] ? { description: r.descriptions[i]! } : {}), ...(r.addresses?.[i] ? { address: r.addresses[i]! } : {}) }));
         return {
           net: on.id,
           heading: [on.name, on.protocol, settingsText(on)].filter(Boolean).join(" · "),

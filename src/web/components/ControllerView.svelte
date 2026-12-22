@@ -17,7 +17,7 @@
   import Flyout from "./Flyout.svelte";
   import PointFly from "./PointFly.svelte";
   import Icon from "./Icon.svelte";
-  import { outputLimit } from "../../core/modules";
+  import { outputLimit, viewsOf } from "../../core/modules";
   import { channelFlags, plantFlags } from "../checkdots";
   import { channelMark, itemMarks } from "../pointstatus";
   import { controllerTag, moduleTypeName, modulesOf, slotAddress } from "../../core/modules";
@@ -353,7 +353,8 @@
               <span class="tile"><Icon name="controllers" size={18} /></span>
               <div class="ptitle">
                 <strong class="tag">{plantLabel(m)}</strong>
-                <span class="sub">{[moduleTypeName(m.module!), `module ${c.slots.findIndex((x) => x.module === m.id) + 1} of ${controllerTag(editor.project, c)} ${c.description || "Controller"}`, outLine(m), chans.length ? `${fill(m)} used` : fill(m)].filter(Boolean).join(" · ")}</span>
+                <!-- Its views' link here, in its summary (v0.9 E330, from under its steps): *sheet 33, column 7*. -->
+                <span class="sub">{[moduleTypeName(m.module!), `module ${c.slots.findIndex((x) => x.module === m.id) + 1} of ${controllerTag(editor.project, c)} ${c.description || "Controller"}`, outLine(m), chans.length ? `${fill(m)} used` : fill(m)].filter(Boolean).join(" · ")}{#each viewsOf(editor.project, m.id) as v (v.el.id)}{" · "}<button class="link" onclick={() => editor.goTo(v.el.id)} title="Go to it on the drawing">sheet {v.page.number}, column {v.address.split("-")[1]}</button>{:else}{" · not drawn yet"}{/each}</span>
               </div>
               <span class="grow"></span>
               <!-- Its actions in sight, above its channels (v0.9 E48, as Equipment's head, review P4, P5): its moves as two

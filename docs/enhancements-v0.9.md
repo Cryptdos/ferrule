@@ -1850,14 +1850,14 @@
   - **Ruled 21 Dec 2026, as described:** any pick made by hand folds the open step and opens the next, a default picked again included. *Other* keeps Mark open until its letters are typed. *Nothing to add* always ends the step, and always shows while Information is open.
   - *To look at once built:* a new plant set up by clicks alone, each step folding as it's answered; Information reopened and *Nothing to add* pressed again; *Other* with nothing typed staying open.
 
-- [ ] **E290. Network goes by the item, never its tag, and leads with its description.** *Fix (F2). `NetworkView.svelte` (the port picker, `${plantId}|${group}` labelled `plantLabel` and group; *Put a device on it…*; `eqByTag` and the diagram's `pickOf`), `networkdraw.ts` (a bus's `from` matched to equipment by tag), `network.ts` (`updateNetwork()`), the equipment set-up.* *Your notes:* picking a port for a bus, *U? A*, it doesn't know which device, and whichever you pick it goes on one; you picked all four and every one took you to the same. *Your screenshots, 20:14:* clicking either *U?* box on LAN 1 highlights both.
+- [x] **E290. Network goes by the item, never its tag, and leads with its description.** *Built: PR 562.* *Fix (F2). `NetworkView.svelte` (the port picker, `${plantId}|${group}` labelled `plantLabel` and group; *Put a device on it…*; `eqByTag` and the diagram's `pickOf`), `networkdraw.ts` (a bus's `from` matched to equipment by tag), `network.ts` (`updateNetwork()`), the equipment set-up.* *Your notes:* picking a port for a bus, *U? A*, it doesn't know which device, and whichever you pick it goes on one; you picked all four and every one took you to the same. *Your screenshots, 20:14:* clicking either *U?* box on LAN 1 highlights both.
   - *As found, in `L4-01_20261221.ferrule`:* both MS/TP buses are on Converter 1's COM A, while the diagram draws both under Converter 2. Undrawn equipment has no tag yet, so all of it reads *U?*: the picker lists *U? COM A* twice with nothing between them, the diagram hangs a bus from the first box whose tag matches, and a click picks every box of that tag. The picker's values and the store both go by the item, so the slip that sent every pick to one gateway is elsewhere: to find at build with your file. LoRaWAN behaves only because it's drawn and has its tag, U1-56.
   - **Ruled 21 Dec 2026:** everything in Network identifies an item by the item itself, never by its tag or name: the diagram's boxes, a bus's tie to its equipment, a click, the port picker and *Put a device on it…*. A click on a box picks that item alone.
   - **Ruled 21 Dec 2026: the diagram and the pickers lead with the description.** *Your words:* a tag on network devices is kind of pointless in the network diagram, secondary at best. A box reads its description first, its tag under it or left off while it's *U?*; its IP under the box and a bus device's unit id stay as now. The picker reads *Media Converter 2 · COM A*, grouped by device.
   - **Ruled 21 Dec 2026: network equipment must have a description.** Its set-up can't be finished without one, only thrown away. To make that easy, a new one starts with a generic description to change: *Gateway 2*, *Switch 1*.
   - *To look at once built:* Level 4's two converters, each bus put on its own *COM A* and drawn under it; a click on each box picking it alone; a new gateway starting as *Gateway 3*, and its description emptied refusing *Done*.
 
-- [ ] **E291. A switch on a network is listed with its devices.** *Fix (F7). `NetworkView.svelte` (`listed` and the rows built with `!m.host && !m.switch`, the device list in the network's set-up), the switch's page.* *Your note:* you put the switch on LAN 1 and it vanished: nothing says whether it's on the network, and it can't be taken off.
+- [x] **E291. A switch on a network is listed with its devices.** *Built: PR 562.* *Fix (F7). `NetworkView.svelte` (`listed` and the rows built with `!m.host && !m.switch`, the device list in the network's set-up), the switch's page.* *Your note:* you put the switch on LAN 1 and it vanished: nothing says whether it's on the network, and it can't be taken off.
   - *As found:* a switch isn't drawn as a device (it's drawn as a layer once something's wired through it), and the network's *Devices* list leaves it out the same way, so nothing shows it and nothing removes it.
   - The diagram's rule stays as it is.
   - **Ruled 21 Dec 2026:** a network's device list shows its switches as devices like any other, in their place in the order, with the same ↑, ↓ and ✕. *From the sweep, 21 Dec 2026:* that list is the page's *Devices on it* card, by E321 (the fly-out's *Devices* tab goes), so a switch's row there has E321's drag handle and ✕.
@@ -1911,7 +1911,7 @@
   - It's remembered for that list on your machine, as a setting is, and isn't saved in the project, so it isn't a change to it.
   - *To look at once built:* Level 4's list by tag with *09A* above *09B*; by channel with the unwired first; reversed.
 
-- [ ] **E298. No channels yet is one line, and *Suggest* asks how first.** *Tweak (X4). `checks.ts` (*goes to a channel and has none*, held back until there's a controller), `SuggestDialog.svelte`, `suggestAllocation()` (`design.ts`).* *Your note:* adding the controller took Check from 4 warnings to 89, and it couldn't be removed.
+- [x] **E298. No channels yet is one line, and *Suggest* asks how first.** *Built: PR 562.* *Tweak (X4). `checks.ts` (*goes to a channel and has none*, held back until there's a controller), `SuggestDialog.svelte`, `suggestAllocation()` (`design.ts`).* *Your note:* adding the controller took Check from 4 warnings to 89, and it couldn't be removed.
   - *As found:* those warnings are held back until there's a controller to go on, then given one by one, about 46 here plus the modules' own. A controller can be removed: *Delete controller*, red, at the foot of its Properties (made easier to find by E312 and E317).
   - **Ruled 21 Dec 2026:** while no point is on a channel yet, they're one line: *46 points have no channel yet · Suggest…*, a click on *Suggest* running it. Once any point is on a channel, they're listed one by one as now.
   - **Ruled 21 Dec 2026: *Suggest* opens a short dialog before it places anything,** as it does a lot of work at once:
@@ -1952,7 +1952,7 @@
 - [x] **E303. *Plant* at the top of a device's *Suits*.** *Built: PR 561.* *Tweak (T4). `SUITS` (`ga.ts`), *Suits* in `DeviceProps.svelte`.* *Your note:* *Plant* is at the foot, but it's what many devices end up as and fits none of the other kinds.
   - **Ruled 21 Dec 2026:** *Suits* opens with *Anything*, then *Plant*, then the rest in their order now.
 
-- [ ] **E304. Buttons coloured by what they do, everywhere.** *Tweak (T5). Every window and fly-out; *Done* and *Throw away* in `NewPlant.svelte` and `SuggestDialog.svelte` to start.* *Your note:* in *New plant*, *Done* should be blue and *Throw away* red, and the same wherever such a pair is.
+- [x] **E304. Buttons coloured by what they do, everywhere.** *Built: PR 562.* *Tweak (T5). Every window and fly-out; *Done* and *Throw away* in `NewPlant.svelte` and `SuggestDialog.svelte` to start.* *Your note:* in *New plant*, *Done* should be blue and *Throw away* red, and the same wherever such a pair is.
   - **Ruled 21 Dec 2026, three kinds of button, the same in every window:**
     - **Blue keeps your work:** *Done*, *Apply*, *Save*, *Import*. One blue button to a window, so the way on is plain.
     - **Red loses something:** *Throw away*, *Delete*, *Discard*, *Delete controller*.
@@ -1985,7 +1985,7 @@
   - What more the line carries (its roles) is the import's, in E320.
   - *To look at once built:* the line copied from one fan to another with *[hide numbers]*, and the box ticked on both.
 
-- [ ] **E309. A network's kind first, then only the protocols that run on it.** *Tweak (T10). The network's set-up steps (`netSteps` in `NetworkView.svelte`: *Protocol*, *Kind*, *Port*, its settings, a bus's return), `kindsFor()` (`network.ts`), `PROTOCOLS` (`model.ts`).* *Your note:* step 1 should be LAN or bus, filled in from what you picked to make it, as now; step 2 the protocol, narrowed to what runs on that kind.
+- [x] **E309. A network's kind first, then only the protocols that run on it.** *Built: PR 562.* *Tweak (T10). The network's set-up steps (`netSteps` in `NetworkView.svelte`: *Protocol*, *Kind*, *Port*, its settings, a bus's return), `kindsFor()` (`network.ts`), `PROTOCOLS` (`model.ts`).* *Your note:* step 1 should be LAN or bus, filled in from what you picked to make it, as now; step 2 the protocol, narrowed to what runs on that kind.
   - **Ruled 21 Dec 2026:**
     1. **Kind:** LAN or bus, set already where the network was made from an Ethernet port (LAN) or a serial port (bus), folded with its answer and still changeable.
     2. **Protocol:** only those that run on that kind. On a LAN, BACnet/IP, Modbus TCP, MQTT, OPC UA and the like; on a bus, BACnet MS/TP, Modbus RTU, M-Bus, DALI and the like. One that runs on both (KNX) is offered on both. It's `kindsFor()` read the other way.
@@ -2050,7 +2050,7 @@
   - One change sets them all, as one undo.
   - *To look at once built:* Level 4's two converters given one device and put on LAN 1 together.
 
-- [ ] **E317. Spare IO wanted, on the controller's page.** *Feature (N8). The controller's page (`ControllerView.svelte`, `ControllerProps.svelte`), `checks.ts`.* *Your question:* does a controller need a set amount free for the future, like 20 %? *As found:* Ferrule says nothing of spare capacity. Specifications often ask for some (10 to 20 % is common), but it's the job's call, not a rule.
+- [x] **E317. Spare IO wanted, on the controller's page.** *Built: PR 562.* *Feature (N8). The controller's page (`ControllerView.svelte`, `ControllerProps.svelte`), `checks.ts`.* *Your question:* does a controller need a set amount free for the future, like 20 %? *As found:* Ferrule says nothing of spare capacity. Specifications often ask for some (10 to 20 % is common), but it's the job's call, not a rule.
   - **Ruled 21 Dec 2026:**
     - ~~The controller's page shows what's spare of each kind: *UI 9 of 40 spare, 23 %*.~~ *Turned round by B11, below: the figures are the Needs line's.*
     - A *Spare IO wanted* setting on it, beside its description, empty to start. (*Delete controller* goes into its head's ···, E327.)
@@ -2121,7 +2121,7 @@
 
 *Logged 21 Dec 2026, on your word, from the UX and UI review of Design (E319), held the same evening: `ux-review-design.md` in this folder, its screenshots and mock-ups in `mockups\ux-review\`. Each break (B1 to B22) was ruled one by one in chat; B13 was left (below, under* Looked at and left as they are*), B11 is folded into E317 and B22 into E320 (built by E340). E340, N1's ruled parts, split from E320 the same evening, closes the section. The pattern each entry names, P1 to P23, is the review's §2, going into `rules.md` as R54 with E319. Pointers are as read at 0.9.116.*
 
-- [ ] **E321. A network's devices and sets in one place, its page's card.** *Tweak (B1). The network's fly-out (`NetworkView.svelte`: its *Devices* and *Sets* tabs), the page's *Devices on it* card.* *As found:* the fly-out's *Devices* tab orders devices (↑, ↓) and takes them off (✕); its *Sets* tab adds sets; the page's card holds the same devices with their addresses, *Fill down* and the sets as rows. The fly-out says so itself: *moving a device here moves its row*. Breaks P22 and P10.
+- [x] **E321. A network's devices and sets in one place, its page's card.** *Built: PR 562.* *Tweak (B1). The network's fly-out (`NetworkView.svelte`: its *Devices* and *Sets* tabs), the page's *Devices on it* card.* *As found:* the fly-out's *Devices* tab orders devices (↑, ↓) and takes them off (✕); its *Sets* tab adds sets; the page's card holds the same devices with their addresses, *Fill down* and the sets as rows. The fly-out says so itself: *moving a device here moves its row*. Breaks P22 and P10.
   - **Ruled 21 Dec 2026:** the card is the one place. Each row has a drag handle to reorder, as the equipment's ports card has (`grip`), and a ✕; addresses and *Fill down* as now; sets as rows that open, as now; E291's switches rows like any device. *Put a device on it…* and *+ Set* are the card's actions at its right (P6). Where the port is wired and the order is the drawing's, there's no reordering, as now.
   - The fly-out keeps only *Set up*, with no tabs.
 
@@ -2132,7 +2132,7 @@
 - [x] **E323. A module's *Move* as two arrow icons.** *Built: PR 560.* *Tweak (B3), as v0.9 E48 ruled. A module page's head (`ControllerView.svelte`: *← Move*, *Move →* as text buttons beside the *Terminals*, *Set up* and ··· icons).* Breaks P4.
   - **Ruled 21 Dec 2026:** two arrow icons, each with its hover hint (P12), *Move it one place left along the rail* and *…right*, before the other three. Dragging a module along the rail stays.
 
-- [ ] **E324. *+ Equipment ▾*, a menu button.** *Tweak (B4). *+ Add equipment* in Network's list head (`NetworkView.svelte`: a `<select>`), `EQUIPMENT_KINDS` (`equipment.ts`).* *As found:* *+ Network ▾* and *+ Module ▾* are menu buttons; *+ Add equipment* is a list box that looks and acts differently.
+- [x] **E324. *+ Equipment ▾*, a menu button.** *Built: PR 562.* *Tweak (B4). *+ Add equipment* in Network's list head (`NetworkView.svelte`: a `<select>`), `EQUIPMENT_KINDS` (`equipment.ts`).* *As found:* *+ Network ▾* and *+ Module ▾* are menu buttons; *+ Add equipment* is a list box that looks and acts differently.
   - **Ruled 21 Dec 2026 (P23):** ***+ Equipment ▾***, a menu button: Switch, Gateway, Level converter, Serial converter, Pulse converter, DALI converter, Media converter, Patch point. Picking one adds it and opens its set-up, as now, with a generic description to start (*Gateway 3*, E290).
 
 - [x] **E325. Several picked by tick boxes, in every list.** *Built: PR 560.* *Tweak (B5), settling P18. Parts' list and the Devices window (tick boxes with a group tick, `DevicesView.svelte`), *Devices on it* (ticks for *Fill down*), the plant list (no way to pick several), `keys.ts` (R41's *select-add* on a sheet).* E315 and E316 had ruled Ctrl or Shift and a click.
@@ -2160,11 +2160,11 @@
     - *Clear* becomes a small eraser icon with its hover hint (P12), shown while the row is hovered: not ✕, which takes off or deletes.
     - The answer gets the room, and wraps onto a second line rather than being cut.
 
-- [ ] **E330. A module's commons a step, and its views' link in its head.** *Tweak (B10). A module's set-up (`ControllerProps.svelte`: *sheet 33, column 7* links and *Commons linked inside* under the steps, `setModuleCommons()` in `controllers.ts`).* Breaks P9.
+- [x] **E330. A module's commons a step, and its views' link in its head.** *Built: PR 562.* *Tweak (B10). A module's set-up (`ControllerProps.svelte`: *sheet 33, column 7* links and *Commons linked inside* under the steps, `setModuleCommons()` in `controllers.ts`).* Breaks P9.
   - **Ruled 21 Dec 2026:** *Commons* a step of its own, *Linked inside* or *Each its own*, shown only where the module has more than one common, as now. The view's link goes in the page head's summary: *UIO-8 · module 3 of A5-6 · 6 of 8 used · sheet 33, column 7*, a link as now.
   - **Ruled with it, by R46 (your word):** a module's device can say its commons are linked inside. With a device, the step shows the device's; with none, it's set in the step.
 
-- [ ] **E331. The Devices window's *New device* plain.** *Tweak (B12). `DevicesWindow.svelte` (*New device*, filled blue).* Breaks P13.
+- [x] **E331. The Devices window's *New device* plain.** *Built: PR 562.* *Tweak (B12). `DevicesWindow.svelte` (*New device*, filled blue).* Breaks P13.
   - **Ruled 21 Dec 2026:** plain, as *New plant* and *+ Network* are.
 
 - [x] **E332. Schedules as a list and a page, its list folding away.** *Built: PR 560.* *Tweak (B14), to try. `SchedulesDialog.svelte` (eleven tabs, wrapping onto two rows at 1920 wide).* *Mock-ups:* `mockups\ux-review\b14-schedules-open.png`, `b14-schedules-folded.png`.
@@ -2173,7 +2173,7 @@
   - **Schedules only:** Devices, Supplies and Expectations keep their lists as they are. It's the width of Schedules' tables that wants it.
   - *To look at once built:* whether the list's width sits well; the window can be made wider.
 
-- [ ] **E333. A piece of equipment's set-up as steps.** *Tweak (B15). The equipment's fly-out (`NetworkView.svelte`: *Kind* and *Device* lists, a *Description* box, a full-width red *Delete equipment*).* Breaks P9 and P15.
+- [x] **E333. A piece of equipment's set-up as steps.** *Built: PR 562.* *Tweak (B15). The equipment's fly-out (`NetworkView.svelte`: *Kind* and *Device* lists, a *Description* box, a full-width red *Delete equipment*).* Breaks P9 and P15.
   - **Ruled 21 Dec 2026:** steps, as every other set-up: *Kind*, *Device*, *Description* (needed, E290), with its progress; *Done* and *Delete* at its foot (E335).
 
 - [x] **E334. A part's set-up: its steps, and *Edit in Devices →*.** *Built: PR 560.* *Tweak (B16). `PartPage.svelte` (tabs *Its device* and, once a device is picked, *Edit {device}*, which edits the device there).* *As found:* a device can be changed in two places, the Devices window and this tab: P22, and R48 has it as the Devices window's.
@@ -2200,7 +2200,7 @@
     - Tab goes through the fly-out first, then on to the page, so nothing's trapped.
     - Esc closes it and puts the keyboard back on what opened it: the button, or the list's row (E337).
 
-- [ ] **E339. The network diagram zooms with the wheel.** *Tweak (B21). The diagram card (`NetworkView.svelte`: an `svg` with its `viewBox` scaled to the card's width, `.picture` with `max-height: 52vh; overflow: auto`).* *As found:* with KS-01's six networks, its boxes' text is too small to read at 1920 wide, and there's no zoom.
+- [x] **E339. The network diagram zooms with the wheel.** *Built: PR 562.* *Tweak (B21). The diagram card (`NetworkView.svelte`: an `svg` with its `viewBox` scaled to the card's width, `.picture` with `max-height: 52vh; overflow: auto`).* *As found:* with KS-01's six networks, its boxes' text is too small to read at 1920 wide, and there's no zoom.
   - **Ruled 21 Dec 2026, simply:** the wheel over the diagram zooms in and out round the pointer. When it's bigger than its card, the card's own scrollbars move round it. No refitting and no new buttons: picking another network leaves the zoom as it is. *Your words:* so long as it's simple and doesn't need the network viewer's technology changing much. It's the same drawing, drawn bigger.
 
 - [x] **E340. N1's ruled parts: the import reads and writes terminals, roles and networks.** *Built: PR 561.* *Feature, split from E320 on your word (21 Dec 2026, option 1: build what's ruled now, keep the rest for N1's review). `importpoints.ts` (`IMPORT_COLS`: System, Tag, Description, Point, Form, Signal, Type; it makes no terminals and matches a signal's text exactly), the points schedule's export (`POINTS_COLS`), `parseQuickEntry()` and `formatQuickEntry()` (`points.ts`), the Import window (E300), `network.ts`, `equipment.ts`.* What stays for E320's review: the grid, the review engine, how *sets* come in, and E296's look.

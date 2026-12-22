@@ -79,6 +79,15 @@ function codesAtOf(v: unknown): { codesAt?: { left?: number; right?: number } } 
   return out.left !== undefined || out.right !== undefined ? { codesAt: out } : {};
 }
 
+/** *Suggest*'s answers (v0.9 E298), as kept: anything else is dropped, and the next *Suggest* asks again. */
+function parseSuggest(v: unknown): Project["suggest"] {
+  if (!isObj(v)) return undefined;
+  const systems = arr(v.systems).filter((x): x is string => typeof x === "string");
+  const within = v.within === "description" || v.within === "type" ? v.within : "tag";
+  const fill = v.fill === "order" ? "order" : "together";
+  return { systems: [...new Set(systems)], within, fill };
+}
+
 export function parseProject(input: unknown): Project {
   if (!isObj(input)) throw new ProjectFormatError("Not a project: expected a JSON object");
   if (input.format !== FORMAT) throw new ProjectFormatError('Not a Ferrule project (missing format: "ferrule")');
@@ -151,6 +160,8 @@ export function parseProject(input: unknown): Project {
   if (networks.length) project.networks = networks;
   const systems = arr(input.systems).filter((x): x is string => typeof x === "string").map((x) => x.trim()).filter(Boolean);
   if (systems.length) project.systems = [...new Set(systems)];
+  const suggest = parseSuggest(input.suggest);
+  if (suggest) project.suggest = suggest;
   // A plant's power ticks kept to its power points (v0.8 E112).
   for (const item of project.plant) tidyPower(item);
   tidyDesign(project);
@@ -596,7 +607,8 @@ function parseControllers(v: unknown, plant: PlantItem[]): Controller[] | undefi
     }
     // A module its controller doesn't list goes on the end of its rail.
     for (const it of plant) if (it.module?.controller === id && !slots.some((x) => x.module === it.id)) slots.push({ module: it.id });
-    out.push({ id, description: strOr(c.description), prefix: "A", slots, ...(c.nameAt === "side" ? { nameAt: "side" as const } : {}) });
+    const spare = typeof c.spareWanted === "number" && Number.isFinite(c.spareWanted) ? Math.round(c.spareWanted) : 0;
+    out.push({ id, description: strOr(c.description), prefix: "A", slots, ...(c.nameAt === "side" ? { nameAt: "side" as const } : {}), ...(spare >= 1 && spare <= 90 ? { spareWanted: spare } : {}) });
   }
   // A module whose controller has gone is plain plant.
   for (const it of plant) if (it.module && !out.some((c) => c.id === it.module!.controller)) delete it.module;

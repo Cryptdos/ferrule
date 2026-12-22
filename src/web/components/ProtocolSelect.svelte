@@ -6,9 +6,13 @@
    */
   import { PROTOCOLS } from "../../core/model";
 
-  /** `onchange` has the event too, for a step to take it as a pick made by hand (v0.9 E289). */
-  let { value, onchange, label = "Protocol" }: { value: string; onchange: (v: string, e?: Event) => void; label?: string } = $props();
+  /**
+   * `onchange` has the event too, for a step to take it as a pick made by hand (v0.9 E289). `only`: the protocols offered
+   * (v0.9 E309: a network's, those that run on its kind); one set that isn't among them is still shown, as set.
+   */
+  let { value, onchange, label = "Protocol", only }: { value: string; onchange: (v: string, e?: Event) => void; label?: string; only?: string[] } = $props();
 
+  const offered = $derived(only ? PROTOCOLS.filter((p) => only.includes(p) || p === value) : PROTOCOLS);
   const listed = $derived(PROTOCOLS.includes(value));
   /** Other picked, with nothing typed yet: kept here until something is. */
   let other = $state(false);
@@ -28,7 +32,7 @@
 <span class="proto">
   <select value={showOther ? "\u0000other" : value} aria-label={label} onchange={(e) => pick(e.currentTarget.value, e)}>
     <option value="">None</option>
-    {#each PROTOCOLS as p (p)}<option value={p}>{p}</option>{/each}
+    {#each offered as p (p)}<option value={p}>{p}</option>{/each}
     <option value={"\u0000other"}>Other…</option>
   </select>
   {#if showOther}

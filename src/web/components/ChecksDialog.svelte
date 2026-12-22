@@ -81,6 +81,18 @@
       {@const c = f.confirm}
       <button title="You've checked the drawing: it's wired. Kept until the wiring at either end changes" onclick={() => editor.apply((p) => confirmWiring(p, c.plant, c.point))}>Confirm by hand</button>
     {/if}
+    {#if f.suggest}
+      <!-- Points with no channel yet, one line (v0.9 E298): Suggest asks how first, then places them. -->
+      <button
+        title="Propose a channel for each: it asks the systems' order, the order within each and how the modules fill, and shows what it'll do first"
+        onclick={() => {
+          editor.mode = "design";
+          editor.designView = "controller";
+          editor.open.designSuggest = true;
+          onclose();
+        }}>Suggest…</button
+      >
+    {/if}
     {#if f.unconfirm}
       {@const c = f.unconfirm}
       <button title="Take the confirmation off: the point is to review again" onclick={() => editor.apply((p) => confirmWiring(p, c.plant, c.point, false))}>Back to review</button>

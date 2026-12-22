@@ -19,7 +19,8 @@ describe("E324a: network equipment", () => {
     const p = newProject("t");
     const sw = addEquipment(p, "switch");
     const pp = addEquipment(p, "patch");
-    expect([sw.inPanel, sw.terminals, sw.description]).toEqual([true, ["1", "2"], "Network switch"]);
+    // A generic description to change, numbered (v0.9 E290): network equipment always has one.
+    expect([sw.inPanel, sw.terminals, sw.description]).toEqual([true, ["1", "2"], "Switch 1"]);
     expect(pp.terminals).toEqual([]);
     expect(equipmentOf(p).length).toBe(2);
     expect(systemGroups(p).flatMap((g) => g.plant).length).toBe(0);

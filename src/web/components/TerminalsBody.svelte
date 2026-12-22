@@ -277,7 +277,7 @@
   <div class="line">
     <button onclick={addTerminal} title="A terminal numbered one more than the highest">Add terminal</button>
     <!-- Numbering a list (v0.8 E31): drag the rows into order, clear, then auto number. A port is passed over. -->
-    <button onclick={() => editor.apply((p) => clearTerminalNumbers(p, item.id))} title="Takes the number off every terminal in the list (a port has none). Auto number then numbers them in list order">Clear all numbers</button>
+    <button class="danger" onclick={() => editor.apply((p) => clearTerminalNumbers(p, item.id))} title="Takes the number off every terminal in the list (a port has none). Auto number then numbers them in list order">Clear all numbers</button>
     <button onclick={() => editor.apply((p) => autoNumberTerminals(p, item.id))} title="Numbers each terminal that has none, down the list from 1, carrying on from any terminal that has a number. A terminal with a number is never changed">Auto number</button>
     <span class="hint">A point name not used yet makes a point, marked in Design until its form is set.</span>
   </div>

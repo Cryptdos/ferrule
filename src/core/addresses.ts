@@ -7,7 +7,7 @@
  * and point mapping, which are commissioning.
  */
 import type { Network, PlantItem, Project } from "./model";
-import { networkOrder } from "./network";
+import { isNetSwitch, networkOrder } from "./network";
 import { ethernetGroups, getPlant, OpError, plantLabel, portGroups, syncPlantViews } from "./ops";
 import { countedField, netSetDevices, orderedSets, setNetSetAddress, setTags, setTagsTwice, setAddresses } from "./runs";
 
@@ -101,6 +101,16 @@ export function networkMembers(project: Project, net: Network): NetworkMember[] 
     if (d === owner) continue;
     const ports = net.kind === "lan" ? [...ethernetGroups(d), ...portGroups(d)] : portGroups(d);
     out.push({ item: d, port: ports[0] ?? "", host: false });
+  }
+  // A switch put on it in Design that nothing's wired through yet is listed too (v0.9 E291), in its place in row order;
+  // the diagram's rule stays: it's drawn as a layer only once something's wired through it.
+  const at = (it: PlantItem) => project.plant.indexOf(it);
+  for (const s of project.plant) {
+    if (s.module || s.network !== net.id || !isNetSwitch(project, s) || out.some((m) => m.item.id === s.id)) continue;
+    const m: NetworkMember = { item: s, port: ethernetGroups(s)[0] ?? "", host: false, switch: true };
+    const before = order.drawn ? -1 : out.findIndex((x) => !x.host && !x.switch && at(x.item) > at(s));
+    if (before < 0) out.push(m);
+    else out.splice(before, 0, m);
   }
   return out;
 }

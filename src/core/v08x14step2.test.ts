@@ -9,13 +9,13 @@ import { parsePlantPins, portPrims } from "./symbols";
 import { plantPinsParam } from "./ops";
 
 describe("E330: kinds", () => {
-  test("in the ruled order; a kind is its word until a description is typed", () => {
+  test("in the ruled order; a kind starts with a description of its own to change, numbered (v0.9 E290)", () => {
     expect(EQUIPMENT_KINDS.map((k) => k.label)).toEqual(["Switch", "Gateway", "Level converter", "Serial converter", "Pulse converter", "DALI converter", "Media converter", "Patch point"]);
     const p = newProject("t");
     for (const k of EQUIPMENT_KINDS) {
       const it = addEquipment(p, k.value);
       expect(it.ports).toBeUndefined();
-      expect(it.description).toBe(k.word);
+      expect(it.description).toBe(`${k.label} 1`);
       expect(it.terminals).toEqual(k.value === "patch" ? [] : ["1", "2"]);
     }
   });

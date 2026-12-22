@@ -10,7 +10,8 @@ import { OpError, addGaItem, addPlant, addProjectDevice, deletePlant, getPlant, 
 import type { DeviceEntry, ModuleTemplate, ProjectDevice } from "./devices";
 import { moduleGaSize, snapToRail } from "./ga";
 import type { GaItem } from "./model";
-import { moduleTypeName, defaultPattern, generateAdds, generatePins, moduleType, type ModulePattern } from "./modules";
+import { moduleTypeName, defaultPattern, deviceCommons, generateAdds, generatePins, moduleType, type ModulePattern } from "./modules";
+export { deviceCommons, syncModuleCommons } from "./modules";
 import { cleanPoints } from "./points";
 import { tidyDesign } from "./design";
 
@@ -30,9 +31,16 @@ export function addController(project: Project, description = ""): Controller {
   return c;
 }
 
-export function updateController(project: Project, id: string, patch: { description?: string; nameAt?: "top" | "side" }): void {
+export function updateController(project: Project, id: string, patch: { description?: string; nameAt?: "top" | "side"; spareWanted?: number | null }): void {
   const c = getController(project, id);
   if (patch.description !== undefined) c.description = patch.description.trim();
+  // *Spare IO wanted* (v0.9 E317): a whole percentage, 1 to 90; empty or 0 asks for none.
+  if (patch.spareWanted !== undefined) {
+    const v = patch.spareWanted === null || !Number.isFinite(patch.spareWanted) ? 0 : Math.round(patch.spareWanted);
+    if (v < 0 || v > 90) throw new OpError("Spare IO wanted is a share of the channels, 0 to 90 %");
+    if (v) c.spareWanted = v;
+    else delete c.spareWanted;
+  }
   // Where every one of its module views says its name (v0.8 E144): one choice for the whole controller.
   if (patch.nameAt === "side") c.nameAt = "side";
   else if (patch.nameAt === "top") delete c.nameAt;
@@ -87,11 +95,14 @@ export function sharedPins(item: PlantItem): string[] {
 /**
  * *Commons are linked inside the module* (v0.4.x M6): its shared pins are one
  * point in Simulate and in the wiring check, and its view shows the link. Off,
- * each is a pin of its own, as in files from before.
+ * each is a pin of its own, as in files from before. Its device's say governs
+ * (v0.9 E330, R46): with one that says, it's set there, not here.
  */
 export function setModuleCommons(project: Project, plantId: string, on: boolean): void {
   const item = getPlant(project, plantId);
   if (!item.module) throw new OpError(`${item.tag || "That"} isn't a controller's module`);
+  const said = deviceCommons(project, item);
+  if (said && (said === "linked") !== on) throw new OpError(`Its device says its commons are ${said === "linked" ? "linked inside" : "each its own"}: change it on the device`);
   const shared = sharedPins(item);
   if (on && shared.length > 1) item.module.commons = [shared];
   else delete item.module.commons;

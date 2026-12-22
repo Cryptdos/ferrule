@@ -24,6 +24,7 @@
     foot,
     done = false,
     remove,
+    doneOff,
   }: {
     title: string;
     hint?: string;
@@ -36,6 +37,8 @@
     done?: boolean;
     /** Its *Delete*, red, at its foot's left (v0.9 E335): one foot for every fly-out with one. */
     remove?: { label: string; run: () => void };
+    /** Why *Done* is greyed (v0.9 E290: network equipment needs its description), where it is. */
+    doneOff?: string;
   } = $props();
   /** Wide enough for the list, a page of 720 and the fly-out side by side (ruled 12 Dec 2026: a 1920 × 1080 laptop). */
   const FLYOUT_BESIDE = 1460;
@@ -112,7 +115,7 @@
     <div class="ffoot std">
       {#if remove}<button class="danger" onclick={remove.run}>{remove.label}</button>{/if}
       <span class="grow"></span>
-      {#if done}<button class="done" onclick={close} title="Done: what's set is kept, and it closes">Done</button>{/if}
+      {#if done}<button class="done" disabled={!!doneOff} onclick={close} title={doneOff ?? "Done: what's set is kept, and it closes"}>Done</button>{/if}
     </div>
   {/if}
 </aside>

@@ -30,7 +30,8 @@ describe("E326: the picked network stands out", () => {
   test("the view passes the picked network; the sheet and the PDF never do", () => {
     const view = src("components/NetworkView.svelte");
     // A piece of equipment picked (v0.8 E348): no network stands out; its own box does (v0.9 E69), and a click picks (E70).
-    expect(view).toContain("<Prims prims={diagram.prims} pick={eqPick ? undefined : net?.id} pickOf={eqPick ? plantLabel(eqPick) : undefined}");
+    // By the item since v0.9 E290: its id, never its tag.
+    expect(view).toContain("<Prims prims={diagram.prims} pick={eqPick ? undefined : net?.id} pickOf={eqPick ? eqPick.id : undefined}");
     // The picked row in its list (v0.8 E348): tinted, an accent edge.
     expect(view).toMatch(/\.row\.picked \{\s*background: var\(--picked\);\s*box-shadow: inset 3px 0 0 var\(--accent\);/);
     const prims = src("components/Prims.svelte");
@@ -56,7 +57,8 @@ describe("E327, turned round by E348: a network's devices are a card under the p
     expect(view.indexOf("<strong>Devices on it</strong>")).toBeLessThan(view.indexOf('<table class="addr">'));
   });
   test("Add set opens it in the table", () => {
-    expect(view).toMatch(/addNetSet\(p, net\.id\)\.id\)\); if \(id\) \{ opened = \[\.\.\.opened, id\]; \}/);
+    // *+ Set*, the card's own action since v0.9 E321.
+    expect(view).toContain("editor.apply((p) => void (id = addNetSet(p, nid).id));\n    if (id) opened = [...opened, id];");
   });
 });
 
@@ -112,6 +114,8 @@ describe("E328: Put a device on it lists only what can go on that network", () =
     const view = src("components/NetworkView.svelte");
     expect(view).toContain("const candidates = $derived(net ? offeredFor(editor.project, net) : []);");
     expect(view).not.toContain("hardwired now");
-    expect(view).toMatch(/\{#if candidates\.length\}\s*<select/);
+    // A menu button at the card's right since v0.9 E321, greyed with none, its hover saying why.
+    expect(view).toContain('label="Put a device on it…"');
+    expect(view).toContain("disabled={!candidates.length}");
   });
 });

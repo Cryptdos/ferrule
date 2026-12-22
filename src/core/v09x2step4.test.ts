@@ -12,17 +12,20 @@ describe("v0.9 E69, E70: the network diagram's boxes say what they are", () => {
   const p = buildKs01(null).project;
   const d = networkDiagram(networkData(p), 146, { height: NET_SHEET_H, part: 0 });
   const ofs = new Set(d.prims.flatMap((x) => (x.of ? [x.of] : [])));
-  test("each network equipment's, device's and the controller's box carries its tag, its words with it", () => {
-    for (const tag of ["U18-33", "U18-60", "P18-55", "P20-36", "A5-6"]) expect(ofs.has(tag)).toBe(true);
-    const u = d.prims.filter((x) => x.of === "U18-60");
+  // By the item since v0.9 E290: a plant's box carries its id, never its tag (two not yet drawn, both U?, aren't one);
+  // the controller's, not a plant, its tag.
+  const idOfTag = (tag: string) => p.plant.find((x) => !x.module && plantLabel(x) === tag)?.id ?? tag;
+  test("each network equipment's, device's and the controller's box carries its item, its words with it", () => {
+    for (const tag of ["U18-33", "U18-60", "P18-55", "P20-36", "A5-6"]) expect(ofs.has(idOfTag(tag))).toBe(true);
+    const u = d.prims.filter((x) => x.of === idOfTag("U18-60"));
     expect(u.some((x) => x.t === "line" && x.pts.length === 5)).toBe(true);
     expect(u.filter((x) => x.t === "text").map((x) => (x.t === "text" ? x.text : ""))).toContain("Gateway, Ethernet to M-Bus");
   });
   test("a set's or a way back's box isn't a plant's, and carries no tag; network equipment is all tagged", () => {
     expect([...ofs].some((t) => / to /.test(t))).toBe(false);
-    const eq = p.plant.filter((x) => x.equipment).map(plantLabel);
+    const eq = p.plant.filter((x) => x.equipment);
     expect(eq.length).toBeGreaterThan(0);
-    for (const t of eq.filter((t) => d.prims.some((x) => x.t === "text" && x.text === t))) expect(ofs.has(t)).toBe(true);
+    for (const q of eq.filter((q) => d.prims.some((x) => x.t === "text" && (x.text === plantLabel(q) || x.text === q.description)))) expect(ofs.has(q.id)).toBe(true);
   });
   test("a sheet's diagram draws as before: the tag is the view's alone", () => {
     expect(web("Prims.svelte")).toContain("data-i={onpick ? i : undefined}");
@@ -31,17 +34,17 @@ describe("v0.9 E69, E70: the network diagram's boxes say what they are", () => {
 });
 
 describe("v0.9 E69: picked network equipment lit on the view's diagram", () => {
-  test("the view passes the picked equipment's tag", () => {
-    expect(web("NetworkView.svelte")).toContain("pickOf={eqPick ? plantLabel(eqPick) : undefined}");
+  test("the view passes the picked equipment, by the item (v0.9 E290)", () => {
+    expect(web("NetworkView.svelte")).toContain("pickOf={eqPick ? eqPick.id : undefined}");
   });
 });
 
 describe("v0.9 E70: a box on the diagram picks it", () => {
   const v = web("NetworkView.svelte");
-  test("equipment by its tag, else the network; the controller's box picks nothing", () => {
+  test("equipment by the item (v0.9 E290: by its tag before), else the network; the controller's box picks nothing", () => {
     expect(v).toContain("onpick={diagramPick} canPick={diagramCanPick}");
-    expect(v).toContain("const eq = q.of ? eqByTag.get(q.of) : undefined;");
-    expect(v).toContain("const diagramCanPick = (q: { net?: string; of?: string }) => (q.of ? eqByTag.has(q.of) : false) || !!q.net;");
+    expect(v).toContain("const eq = q.of ? eqById.get(q.of) : undefined;");
+    expect(v).toContain("const diagramCanPick = (q: { net?: string; of?: string }) => (q.of ? eqById.has(q.of) : false) || !!q.net;");
   });
   test("a box takes a click anywhere inside it, a line on a wider unseen copy, each with the hand", () => {
     const s = web("Prims.svelte");

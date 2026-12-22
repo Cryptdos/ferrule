@@ -16,7 +16,8 @@ describe("v0.9 E51: Devices on it fits its rows", () => {
 describe("v0.9 E52: + Add equipment at the list's head", () => {
   test("beside + Network in the list's head, not at its foot", () => {
     const head = view.indexOf('<div class="acts">');
-    const add = view.indexOf('aria-label="Add equipment"');
+    // + Equipment ▾, a menu button since v0.9 E324.
+    const add = view.indexOf('label="+ Equipment ▾"');
     expect(head).toBeGreaterThan(0);
     expect(add).toBeGreaterThan(head);
     // Its heading folds since v0.9 E307, its arrow a mark of its own.
@@ -38,10 +39,11 @@ describe("v0.9 E53: a network's kind offered by its protocol", () => {
     expect(kinds("Our own")).toEqual(["lan", "bus"]);
   });
 
-  test("M-Bus can't be a LAN: refused, and nothing changes", () => {
+  test("M-Bus can't be a LAN: given together, refused, and nothing changes", () => {
     const p = newProject("t");
     const n = net.addNetwork(p, "bus", "M-Bus");
-    expect(() => net.updateNetwork(p, n.id, { kind: "lan", name: "Meters" })).toThrow("M-Bus can't be a LAN");
+    // The kind alone clears the protocol since v0.9 E309 (the kind asked first); with the protocol given too, refused.
+    expect(() => net.updateNetwork(p, n.id, { kind: "lan", protocol: "M-Bus", name: "Meters" })).toThrow("M-Bus can't be a LAN");
     expect(n.kind).toBe("bus");
     expect(n.name).not.toBe("Meters");
   });
@@ -58,10 +60,11 @@ describe("v0.9 E53: a network's kind offered by its protocol", () => {
     expect(net.addNetwork(p, "lan", "M-Bus").kind).toBe("bus");
   });
 
-  test("Kind offers only its protocol's, and with one it's set and folded", () => {
-    expect(view).toContain('auto: kindsFor(net.protocol).length === 1');
-    expect(view).toContain('{#if kindsFor(net.protocol).includes("lan")}');
-    expect(view).toContain('{#if kindsFor(net.protocol).includes("bus")}');
+  test("Kind offers both, asked first since v0.9 E309; the protocols are narrowed to it", () => {
+    expect(view).not.toContain('auto: kindsFor(net.protocol).length === 1');
+    expect(view).toContain('<button class="chip" class:on={net.kind === "lan"}');
+    expect(view).toContain('<button class="chip" class:on={net.kind === "bus"}');
+    expect(view).toContain("only={protocolsFor(net.kind)}");
   });
 });
 
@@ -76,8 +79,11 @@ describe("v0.9 E54: network equipment's ports edited in place (R49 turned round 
 
   test("no fly-out for them: the equipment's Set up holds its kind, device and description", () => {
     const fly = view.slice(view.indexOf("{#if setUp && eqPick}"), view.indexOf("{:else if setUp && net}"));
-    for (const s of ["setEquipmentKind(", "setDevices(", "Description"]) expect(fly).toContain(s);
-    for (const s of ['class="portrow"', "addEquipmentPorts(", "removeEquipmentPort("]) expect(fly).not.toContain(s);
+    // As steps since v0.9 E333: Kind, Device and Description, their bodies a snippet of their own.
+    const body = view.slice(view.indexOf("{#snippet eqBody"), view.indexOf("{#snippet netBody"));
+    expect(fly).toContain("<Steps steps={eqSteps} bind:open={eqOpen} body={eqBody} />");
+    for (const s of ["setEquipmentKind(", "setDevices(", 'aria-label="Description"']) expect(body).toContain(s);
+    for (const s of ['class="portrow"', "addEquipmentPorts(", "removeEquipmentPort("]) expect(fly + body).not.toContain(s);
   });
 });
 

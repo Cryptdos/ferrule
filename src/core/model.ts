@@ -128,8 +128,10 @@ export const FORMAT = "ferrule";
  * 118: v0.9.x7 PR 2, Ferrule's own letters: no designation standard or overrides (`designation`), and no plant classes
  *     (v0.9 E288).
  * 119: v0.9.x7 PR 3, the resistance curves controllers read (`signal`: 10K3A1 and the rest, v0.9 E313).
+ * 120: v0.9.x7 PR 5, a controller's *Spare IO wanted* (`spareWanted`, v0.9 E317); a module device's commons
+ *     (`commons`, v0.9 E330); *Suggest*'s answers (`suggest`, v0.9 E298).
  */
-export const FORMAT_VERSION = 119;
+export const FORMAT_VERSION = 120;
 
 export type ParamValue = string | number | boolean;
 
@@ -794,6 +796,23 @@ export interface Controller {
   slots: ControllerSlot[];
   /** Where every one of its module views says its name (v0.8 E144): unset, *Name on top*; `side`, *Name at the side*. */
   nameAt?: "side";
+  /**
+   * *Spare IO wanted* (v0.9 E317): the share of each kind of channel to leave free for the job's future, a percentage
+   * (10 to 20 is common, but it's the job's call); unset, none is asked. The Needs line and Check read it, and *Suggest*
+   * leaves it free on each module (E298).
+   */
+  spareWanted?: number;
+}
+
+/**
+ * *Suggest*'s answers (v0.9 E298): the systems in the order they're placed (their names; `""` *No system*,
+ * `"\u0000panel"` the panel's own), each system's plant in the order of `within`, and how the modules fill: each system
+ * kept *together* on one module where it fits, or the modules filled in *order*.
+ */
+export interface SuggestAnswers {
+  systems: string[];
+  within: "tag" | "description" | "type";
+  fill: "together" | "order";
 }
 
 /** A place on the controller's rail: a module (a plant item's id) or a spare slot. */
@@ -1491,6 +1510,8 @@ export interface Project {
   systems?: string[];
   /** Networks comms plant is on (design-v0.4 §7). */
   networks?: Network[];
+  /** *Suggest*'s answers (v0.9 E298), kept from its last *Apply*: the next goes in the same order. */
+  suggest?: SuggestAnswers;
   /** Supplies (v0.6 E29), each a voltage system. Starts empty. */
   supplies: Supply[];
   /** The supplies' conductors, which distribution blocks and power rails pick. */

@@ -173,17 +173,26 @@ export function removeEquipmentPort(project: Project, id: string, key: string): 
 }
 
 /**
- * *Add equipment* (v0.8 E324): one of its kind, in the panel, a comms device, its power terminals + and − (but a
+ * A new piece of equipment's description to change (v0.9 E290: network equipment always has one): its kind and the
+ * next number not taken among them, *Gateway 2*, *Switch 1*.
+ */
+export function genericDescription(project: Project, kind: EquipmentKind): string {
+  const label = equipmentLabel(kind);
+  const taken = new Set(equipmentOf(project).map((q) => (q.description ?? "").trim().toLowerCase()));
+  for (let n = 1; ; n++) if (!taken.has(`${label} ${n}`.toLowerCase())) return `${label} ${n}`;
+}
+
+/**
+ * *+ Equipment ▾* (v0.8 E324; a menu button since v0.9 E324): one of its kind, in the panel, a comms device, its power terminals + and − (but a
  * patch point's), with no ports yet. Tagged on its drawing as any panel part is.
  */
 export function addEquipment(project: Project, kind: EquipmentKind): PlantItem {
-  const word = EQUIPMENT_KINDS.find((k) => k.value === kind)!.word;
   const power = kind === "patch" ? [] : ["1", "2"];
   const it: PlantItem = {
     id: newId("p"),
     tag: "",
     prefix: kind === "patch" ? "X" : "U",
-    description: word,
+    description: genericDescription(project, kind),
     terminals: power,
     ...(power.length ? { pins: { "1": { id: "+" }, "2": { id: "−" } } } : {}),
     connects: "comms",

@@ -64,6 +64,18 @@ button.active {
   background: var(--picked);
   border-color: var(--accent);
 }
+/* Buttons coloured by what they do, the same in every window and fly-out (v0.9 E304, R54's P13): blue keeps your work
+   (Done, Apply, Save, Import), one to a window; red loses something (Throw away, Delete); plain changes nothing (Cancel,
+   Close, Back). A window's close stays its red circle, a fly-out's a grey ✕. */
+button.primary {
+  background: var(--fill);
+  border-color: var(--fill);
+  color: var(--on-fill);
+}
+button.primary:hover:not(:disabled) {
+  border-color: var(--fill);
+  filter: brightness(1.08);
+}
 button.danger {
   color: var(--error);
 }
