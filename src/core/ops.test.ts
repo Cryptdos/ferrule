@@ -55,11 +55,12 @@ describe("element operations", () => {
   test("update and display tag", () => {
     const { p, pg } = setup();
     const e = addElement(p, pg, "coil", [10, 10]);
-    expect(displayTag(e, p)).toBe("K?");
+    // Ferrule's letters (v0.9 E288): R a relay, C a contactor.
+    expect(displayTag(e, p)).toBe("R?");
     updateElement(p, pg, e.id, { params: { type: "contactor" } });
-    expect(displayTag(e, p)).toBe("Q?");
-    updateElement(p, pg, e.id, { tag: " K10-16 " });
-    expect(displayTag(e, p)).toBe("K10-16");
+    expect(displayTag(e, p)).toBe("C?");
+    updateElement(p, pg, e.id, { tag: " C10-16 " });
+    expect(displayTag(e, p)).toBe("C10-16");
   });
 
   test("duplicate copies with a new id and no tag", () => {

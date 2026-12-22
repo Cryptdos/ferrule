@@ -1,6 +1,6 @@
 import { blockLines, blockListing, blockParts } from "./runs";
 import { projectMemo } from "./elementindex";
-import { STANDARDS } from "./designations";
+import { partLetters } from "./designations";
 import { networkData } from "./network";
 import { EARTH_DIST, plantLabel, voltageBand, type Element, type Page, type Project } from "./model";
 import { textUnits } from "./geometry";
@@ -19,16 +19,16 @@ import { labelOnLinkEnd, routeOf, wireLabelOf } from "./wires";
 import { controllerMapEntries, makerModel, moduleTitle, otherSection, otherViewPlaces } from "./modules";
 import { legendEntries, revisionRows, wireSizeRows } from "./annotations";
 
-/** Tag prefix for an element under the project's designation standard. */
-export function tagPrefix(el: Element, project: Pick<Project, "designation">): string {
+/**
+ * A part's letters for its tag (v0.9 E288): Ferrule's one set, R a relay, C a contactor, TX a transformer and the rest
+ * (`designations.ts`), with no standard to pick and nothing to override. `_project` is no longer read.
+ */
+export function tagPrefix(el: Element, _project?: unknown): string {
   const kind = requireSymbol(el.symbol).kind(el);
   if (!kind) return "";
   // Terminals are numbered by position alone; the strip groups them.
   if (kind === "terminal" && el.symbol === "terminal") return "";
-  const override = project.designation.overrides[kind];
-  if (override) return override;
-  const std = STANDARDS.find((s) => s.id === project.designation.standard) ?? STANDARDS[0]!;
-  return std.prefixes[kind];
+  return partLetters(kind, el);
 }
 
 /**
@@ -51,7 +51,7 @@ export function displayTag(el: Element, project: Project): string {
 
 /**
  * A part's tag as it's drawn and named in the wire list (v0.8 E151): a contact worked by a coil says its pole after
- * the coil's tag, `K2-12/2`; everything else its tag as `displayTag` gives it.
+ * the coil's tag, `R2-12/2`; everything else its tag as `displayTag` gives it.
  */
 export function partTag(el: Element, project: Project): string {
   const tag = displayTag(el, project);

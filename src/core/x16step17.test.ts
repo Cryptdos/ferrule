@@ -50,8 +50,8 @@ describe("E383: a build pack", () => {
   test("a rail's parts in order along it, a step each or a few alike (E386); a device's tag and name both", () => {
     const on = pack.filter((p) => p.title.startsWith("On rail"));
     expect(on.length).toBeGreaterThan(0);
-    const k = on.flatMap((p) => p.rows).find((r) => r.what.startsWith("K8-8"))!;
-    expect(k.what).toBe("K8-8 · RELAY");
+    const k = on.flatMap((p) => p.rows).find((r) => r.what.startsWith("R8-8"))!;
+    expect(k.what).toBe("R8-8 · RELAY");
     expect(k.what).toContain("·");
   });
 

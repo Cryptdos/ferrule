@@ -761,6 +761,13 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   wires.twoOnU = byHand(w([g1, "9"], [twoOn, "U"]), [[127, 14], [127, 24]]);
   wires.twoOnV = byHand(w([g2, "12"], [twoOn, "V"]), [[130, 16], [130, 24]]);
   wires.twoOnW = byHand(w([g2, "15"], [twoOn, "W"]), [[133, 16], [133, 24]]);
+  // v0.9 E288: a tag typed before the Tag box was Renumber's, and fixed: kept, and Check warns it isn't its letter and a
+  // sheet-column (CK-136). Untick Tag fixed and Renumber makes it P6-26.
+  const typed = add("lamp", 50, 30, { label: "PILOT", params: { colour: "Wh" } });
+  updateElement(p, page.id, typed.id, { tag: "PL1", params: { locked: true } });
+  parts.typedTag = typed;
+  w([c24, "46"], [typed, "+V"]);
+  w([typed, "-V"], [c0, "46"]);
   note(96, 40, [
     "Check: no finding for the earth block's spare ways;",
     "one line, Spare: n controller channels;",
@@ -769,6 +776,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "NOWHERE has no partner (a warning). Both deliberate.",
     "JOINED's junction sits on CROSSED's wire: a warning (E104).",
     "TWO ON L2: V and W both on L2, a warning; it doesn't run (E124).",
+    "PL1, typed before v0.9 E288 and fixed: kept; a warning (CK-136).",
   ]);
 
   // ---------------------------------------------------------------- 7. Text on the sheet
@@ -865,8 +873,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   }
   note(6, 76, [
     "Each contact tagged with its pole, /1 to /3, and no terminal numbers; each table by pole, the relay's /4 SPARE.",
-    "The wire list and terminal plans keep each end's terminal: K8-8/2:22, a lamp's C or S.",
-    "Q8-31's main contacts (E362, E369): three poles print its coil's label; four, the last two closed with it off, their own.",
+    "The wire list and terminal plans keep each end's terminal: R8-8/2:22, a lamp's C or S.",
+    "C8-31's main contacts (E362, E369): three poles print its coil's label; four, the last two closed with it off, their own.",
   ]);
   // E362, E369 (v0.8.x16, step 11): the contactor's main contacts, unwired, below its rail. Three poles with no label
   // of their own print the coil's, CONTACTOR; four poles, the last two normally closed (R1-R2, R3-R4), print their own.
@@ -1321,7 +1329,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // E287 (v0.8.x11): a device on trunking, as a file made before it could have one. Nothing can put one there now, so it's
   // set there by hand here, as a file is read: Check says so once (CK-89), and nothing moves it.
   {
-    const c = gaCandidates(p, (el) => el.tag).find((x) => x.label === "K7-46" && !x.part)!;
+    const c = gaCandidates(p, (el) => el.tag).find((x) => x.label === "R7-46" && !x.part)!;
     const onRun = addGaItem(p, doorPlate!.id, { kind: "device", x: 100, y: 300, w: c.w, h: c.h, refs: c.refs });
     onRun.y = 180 - c.h / 2;
   }

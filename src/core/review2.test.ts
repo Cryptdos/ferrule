@@ -80,10 +80,10 @@ describe("renumber preview", () => {
     linkContact(p, s.id, k.id);
     renumber(p);
     expect(renumberPreview(p).changes).toEqual([]);
-    updateElement(p, pg, k.id, { tag: "K99" });
+    updateElement(p, pg, k.id, { tag: "R99" });
     const { changes } = renumberPreview(p);
-    expect(changes).toEqual([{ kind: "Tag", where: "1-11", from: "K99", to: "K1-11" }]);
-    expect(k.tag).toBe("K99");
+    expect(changes).toEqual([{ kind: "Tag", where: "1-11", from: "R99", to: "R1-11" }]);
+    expect(k.tag).toBe("R99");
     void contactTable;
   });
 });

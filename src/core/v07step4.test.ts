@@ -6,7 +6,7 @@ import { addElement, addPlant, connect, linkContact, placePlantView, updateDistr
 import { refreshConductors } from "./conductors";
 import { checkProject } from "./checks";
 import { roleProblems } from "./points";
-import { PLANT_CLASSES, POINT_FORMS, POINT_ROLES, plantLabel } from "./model";
+import { POINT_FORMS, POINT_ROLES, plantLabel } from "./model";
 import { updatePlant } from "./ops";
 import { parseProject } from "./validate";
 import { contactName, isolatorAux, localGeometry, requireSymbol } from "./symbols";
@@ -109,7 +109,7 @@ describe("v0.7 step 4: E24, emergency stop and key heads", () => {
 });
 
 describe("v0.7 step 4: E25, a contact worked by a quantity", () => {
-  test("Operated by is only on a contact no coil works; it's tagged B and drawn with its mark", () => {
+  test("Operated by is only on a contact no coil works; it's lettered by what works it (v0.9 E288) and drawn with its mark", () => {
     const { p, pg } = sheet();
     const plain = addElement(p, pg, "contact", [20, 40]);
     const ps = addElement(p, pg, "contact", [40, 40], { params: { operatedBy: "pressure" } });
@@ -121,8 +121,9 @@ describe("v0.7 step 4: E25, a contact worked by a quantity", () => {
     expect(param.options!.map((o) => o.label)).toEqual(["Nothing", "Pressure", "Temperature", "Level", "Flow", "Position"]);
     expect(param.when!(ps, p)).toBe(true);
     renumber(p);
-    expect(plain.tag.startsWith("K")).toBe(true);
-    for (const el of [ps, ts, ls, pos]) expect(el.tag).toMatch(/^B\d/);
+    // Ferrule's letters (v0.9 E288): R for a relay's contact; PS, TS, LS and AS by what works it (was B).
+    expect(plain.tag.startsWith("R")).toBe(true);
+    expect([ps, ts, ls, pos].map((el) => el.tag.split("-")[0])).toEqual(["PS", "TS", "LS", "AS"]);
     expect(texts(ps, p)).toContain("p");
     expect(texts(ts, p)).toContain("θ");
     expect(localGeometry(ls, "").prims.some((x) => x.t === "circle")).toBe(true);
@@ -255,22 +256,8 @@ describe("v0.7 step 4: E26, a plant point that passes power through", () => {
 });
 
 describe("v0.7 step 4: E28, plant has a class and no default prefix", () => {
-  test("the classes, each said in plant terms", () => {
-    expect(PLANT_CLASSES.map((c) => `${c.letter} ${c.label}`)).toEqual([
-      "B Sensor, switch or meter",
-      "G Fan or pump",
-      "M Motor or actuator",
-      "Q Valve, damper or isolator",
-      "T Drive or power supply",
-      "C Battery",
-      "E Heater or light",
-      "K Controller",
-      "P Indicator or display",
-      "X Socket or junction",
-    ]);
-  });
-
-  test("no default: plant with no class and no tag shows ?, Renumber leaves it, and Check counts it", () => {
+  // Its classes went with v0.9 E288: a plant's letters are always typed (v0.9's x7 test holds it).
+  test("no default: plant with no letters and no tag shows ?, Renumber leaves it, and Check counts it (no classes from v0.9 E288)", () => {
     const { p, pg } = sheet();
     const fan = addPlant(p, "", "Supply fan", ["1", "2"]);
     const sensor = addPlant(p, "", "Room sensor", ["1", "2"]);
@@ -279,16 +266,16 @@ describe("v0.7 step 4: E28, plant has a class and no default prefix", () => {
     placePlantView(p, pg, sensor.id, [60, 30]);
     renumber(p);
     expect([fan.tag, sensor.tag]).toEqual(["", ""]);
-    expect(checkProject(p).filter((f) => /no class or tag/.test(f.message)).map((f) => [f.level, f.message, f.ids.length])).toEqual([
-      ["warning", "2 plant items have no class or tag: pick a Prefix or type a tag in Design (Supply fan, Room sensor)", 2],
+    expect(checkProject(p).filter((f) => /no letters or tag/.test(f.message)).map((f) => [f.level, f.message, f.ids.length])).toEqual([
+      ["warning", "2 plant items have no letters or tag: type a Prefix or a tag in Design (Supply fan, Room sensor)", 2],
     ]);
-    // A class picked: Renumber tags it from where it's drawn.
+    // Letters typed: Renumber tags it from where it's drawn.
     updatePlant(p, fan.id, { prefix: "G" });
     updatePlant(p, sensor.id, { prefix: "b" });
     renumber(p);
     expect(fan.tag).toMatch(/^G1-\d+$/);
     expect(sensor.tag).toMatch(/^B1-\d+$/);
-    expect(checkProject(p).some((f) => /no class or tag/.test(f.message))).toBe(false);
+    expect(checkProject(p).some((f) => /no letters or tag/.test(f.message))).toBe(false);
     // Cleared again: back to ?.
     updatePlant(p, fan.id, { prefix: "" });
     renumber(p);
@@ -304,7 +291,7 @@ describe("v0.7 step 4: E28, plant has a class and no default prefix", () => {
     renumber(p);
     expect(sef.tag).toMatch(/^SEF-1-\d+$/);
     expect([ahu.tag, ahu.prefix]).toEqual(["AHU-01", "AHU"]);
-    expect(checkProject(p).some((f) => /no class or tag/.test(f.message))).toBe(false);
+    expect(checkProject(p).some((f) => /no letters or tag/.test(f.message))).toBe(false);
   });
 
   test("a file's plant with no prefix stays without one when opened", () => {

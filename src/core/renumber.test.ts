@@ -20,11 +20,11 @@ function rung() {
 }
 
 describe("renumber (position scheme)", () => {
-  test("tags are prefix + sheet-column", () => {
+  test("tags are letters + sheet-column (v0.9 E288: R a relay, B a button)", () => {
     const { p, s1, k1 } = rung();
     renumber(p);
-    expect(k1.tag).toBe("K1-16");
-    expect(s1.tag).toBe("S1-16");
+    expect(k1.tag).toBe("R1-16");
+    expect(s1.tag).toBe("B1-16");
   });
 
   test("the highest item in a column keeps the plain address, the rest get A, B…", () => {
@@ -50,11 +50,11 @@ describe("renumber (position scheme)", () => {
 
   test("locked tags and wire numbers are kept, and nobody else takes them", () => {
     const { p, pg, k1, s1 } = rung();
-    updateElement(p, pg, k1.id, { tag: "K1-16", params: { locked: true } });
+    updateElement(p, pg, k1.id, { tag: "R1-16", params: { locked: true } });
     const k2 = addElement(p, pg, "coil", [31, 40]);
     renumber(p);
-    expect(k1.tag).toBe("K1-16");
-    expect(k2.tag).toBe("K1-16A");
+    expect(k1.tag).toBe("R1-16");
+    expect(k2.tag).toBe("R1-16A");
     const c = p.conductors.find((x) => x.terminals.some(([e, n]) => e === s1.id && n === "14"))!;
     setConductorNumber(p, c.id, "SPARE-1");
     renumber(p);
@@ -81,12 +81,12 @@ describe("cross-references", () => {
     linkContact(p, a.id, k1.id);
     linkContact(p, b.id, k1.id);
     renumber(p);
-    expect(displayTag(a, p)).toBe("K1-16");
-    expect(displayTag(b, p)).toBe("K1-16");
+    expect(displayTag(a, p)).toBe("R1-16");
+    expect(displayTag(b, p)).toBe("R1-16");
     expect(a.params.pole).toBe(1);
     expect(b.params.pole).toBe(2);
     // Each contact's tag says its pole (v0.8 E151); the table names poles, not terminals (E154).
-    expect([elementTexts(a, p).tag, elementTexts(b, p).tag]).toEqual(["K1-16/1", "K1-16/2"]);
+    expect([elementTexts(a, p).tag, elementTexts(b, p).tag]).toEqual(["R1-16/1", "R1-16/2"]);
     expect(contactTable(p, k1)).toEqual([
       ["/1", "NO", "1-41"], // same sheet: still in full (21)
       ["/2", "NC", "2-21"],

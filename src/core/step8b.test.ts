@@ -77,10 +77,9 @@ describe("controllers and modules", () => {
     // *Generic* at its end, a new module ticked (v0.8 E139).
     expect(moduleTitle(p, v)).toBe("A3-23 · Module 2 · DI-8 · part of A1-5, AHU-1 outstation · Generic");
     expect(elementTexts(v, p).xref).toBe(moduleTitle(p, v));
-    // A prefix is the project's to change.
-    updateController(p, c.id, { prefix: "ac" });
+    // A controller and its modules are always A (R16): its Prefix box went with v0.9 E288.
     renumber(p);
-    expect(di.tag).toBe("AC-3-23");
+    expect(di.tag).toBe("A3-23");
   });
 
   test("a module view sits above its terminals: they're along the bottom, wires leave downwards", () => {

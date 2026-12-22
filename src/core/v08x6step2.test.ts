@@ -89,7 +89,7 @@ describe("E118: -- A stays, and says why", () => {
   });
   test("where amps are known, no why: on KS-01, sheet 7's transformer, which has no device, and sheet 5's analogue outputs (E126) say it", () => {
     expect(L.supplies.filter((x) => x.why).map((x) => [x.name, x.why])).toEqual([
-      ["T7-13", NO_VOLTS_GIVES],
+      ["TX-7-13", NO_VOLTS_GIVES],
       ["A5-6:IO7 (5-31)", NO_VOLTS_GIVES],
       ["Damper actuator Feedback (M5-34)", NO_VOLTS_GIVES],
       // Sheet 33's analogue outputs (v0.8 E341's cases): the module's IO6 and the sensors, the same.

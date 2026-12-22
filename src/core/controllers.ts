@@ -20,10 +20,9 @@ export function getController(project: Project, id: string): Controller {
   return c;
 }
 
-const prefixOrA = (p: string | undefined) => (p ?? "").trim().toUpperCase().replace(/[^A-Z]/g, "") || "A";
-
-export function addController(project: Project, description = "", prefix = "A"): Controller {
-  const c: Controller = { id: newId("ctl"), description: description.trim(), prefix: prefixOrA(prefix), slots: [] };
+/** A controller and its modules are always A (R16, v0.9 E288): its *Prefix* box went, an override of the kind E288 removes. */
+export function addController(project: Project, description = ""): Controller {
+  const c: Controller = { id: newId("ctl"), description: description.trim(), prefix: "A", slots: [] };
   // Assigned, then pushed to through the project: in the editor the project is
   // a reactive proxy, and a push to the bare array it was given isn't seen.
   project.controllers ??= [];
@@ -31,20 +30,12 @@ export function addController(project: Project, description = "", prefix = "A"):
   return c;
 }
 
-export function updateController(project: Project, id: string, patch: { description?: string; prefix?: string; nameAt?: "top" | "side" }): void {
+export function updateController(project: Project, id: string, patch: { description?: string; nameAt?: "top" | "side" }): void {
   const c = getController(project, id);
   if (patch.description !== undefined) c.description = patch.description.trim();
   // Where every one of its module views says its name (v0.8 E144): one choice for the whole controller.
   if (patch.nameAt === "side") c.nameAt = "side";
   else if (patch.nameAt === "top") delete c.nameAt;
-  if (patch.prefix !== undefined) {
-    c.prefix = prefixOrA(patch.prefix);
-    // Its modules' tags start with it.
-    for (const s of c.slots) {
-      const it = s.module ? project.plant.find((p) => p.id === s.module) : undefined;
-      if (it) it.prefix = c.prefix;
-    }
-  }
   syncPlantViews(project);
 }
 

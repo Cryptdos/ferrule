@@ -17,8 +17,6 @@
   let checked: Set<string> = $state(new Set());
   let find = $state("");
   let replace = $state("");
-  let inTags = $state(true);
-  let inLabels = $state(false);
 
   const rows = $derived.by(() => {
     const out = [];
@@ -72,7 +70,8 @@
   function doReplace() {
     let n = 0;
     const list = ids;
-    if (editor.apply((p) => (n = replaceInElements(p, list, find, replace, { tag: inTags, label: inLabels })))) {
+    // In labels only (v0.9 E288): a tag is Renumber's, never typed (R3, R53).
+    if (editor.apply((p) => (n = replaceInElements(p, list, find, replace, { label: true })))) {
       editor.flash(`Changed ${n} of ${list.length}`);
     }
   }
@@ -98,11 +97,9 @@
   </div>
   <div class="bulk">
     <span>{ids.length} ticked:</span>
-    <input bind:value={find} placeholder="Find" />
+    <input bind:value={find} placeholder="Find in labels" />
     <input bind:value={replace} placeholder="Replace with" />
-    <label><input type="checkbox" bind:checked={inTags} /> tags</label>
-    <label><input type="checkbox" bind:checked={inLabels} /> labels</label>
-    <button disabled={!ids.length || !find || (!inTags && !inLabels)} onclick={doReplace}>Replace</button>
+    <button disabled={!ids.length || !find} onclick={doReplace}>Replace</button>
     <span class="sep"></span>
     <button disabled={!ids.length} onclick={() => { const l = ids; editor.apply((p) => setTagLocks(p, l, true)); }}>Fix tags</button>
     <button disabled={!ids.length} onclick={() => { const l = ids; editor.apply((p) => setTagLocks(p, l, false)); }}>Unfix</button>
@@ -122,19 +119,8 @@
             <td>{r.page.number}</td>
             <td>{columnOf(r.el.pos[0])}</td>
             <td>
-              {#if r.linked || r.el.symbol === "plant-view" || !requireSymbol(r.el.symbol).kind(r.el)}
-                <span class="ro" title={r.linked ? "Takes its coil's tag" : ""}>{r.tag}</span>
-              {:else}
-                <input
-                  class="tag"
-                  value={r.el.tag}
-                  placeholder={r.tag}
-                  onchange={(e) => {
-                    const v = e.currentTarget.value;
-                    editor.apply((p) => updateElementAnywhere(p, r.el.id, { tag: v }));
-                  }}
-                />
-              {/if}
+              <!-- Renumber's, never typed (v0.9 E288, R3, R53): Tag fixed keeps it. -->
+              <span class="ro" title={r.linked ? "Takes its coil's tag" : r.el.symbol === "plant-view" || !requireSymbol(r.el.symbol).kind(r.el) ? "" : "Given by Renumber; Tag fixed keeps it as it is"}>{r.tag}</span>
             </td>
             <td>{r.type}</td>
             <td>
@@ -249,9 +235,6 @@
   td input:not([type="checkbox"]) {
     width: 100%;
     padding: 2px 4px;
-  }
-  input.tag {
-    width: 9em;
   }
   .ro {
     color: var(--text-2);

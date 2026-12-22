@@ -86,7 +86,7 @@ describe("v0.8 E83: a contact's terminal is named in words by its printed mark",
     let named = 0;
     for (const r of sheet.rows) {
       for (const end of [r[2]!, r[3]!]) {
-        const m = /^(K\d+-\d+[A-Z]?\/\d+):(\d\d)$/.exec(end);
+        const m = /^([RC]\d+-\d+[A-Z]?\/\d+):(\d\d)$/.exec(end);
         if (!m || !byTag.has(m[1]!)) continue;
         named++;
         expect(byTag.get(m[1]!)!.has(m[2]!)).toBe(true);

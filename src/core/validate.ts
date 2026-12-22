@@ -95,15 +95,6 @@ export function parseProject(input: unknown): Project {
     project: Object.fromEntries(
       Object.keys(base).map((k) => [k, strOr(info[k], base[k as keyof typeof base])]),
     ) as unknown as Project["project"],
-    designation: {
-      standard: isObj(input.designation) ? strOr(input.designation.standard, "iec-81346-2-2019") : "iec-81346-2-2019",
-      overrides:
-        isObj(input.designation) && isObj(input.designation.overrides)
-          ? (Object.fromEntries(
-              Object.entries(input.designation.overrides).filter(([, v]) => typeof v === "string"),
-            ) as Record<string, string>)
-          : {},
-    },
     titleBlock: strOr(input.titleBlock, "default-a4"),
     assets: {},
     backups: parseBackups(input.backups),
@@ -437,7 +428,8 @@ export function parsePlant(v: unknown): Project["plant"] {
     .map((pl) => ({
       id: pl.id as string,
       tag: strOr(pl.tag),
-      prefix: strOr(pl.prefix),
+      // A controller's module is always A (R16, v0.9 E288), whatever a file written by hand says; other plant's letters are typed.
+      prefix: isObj(pl.module) && typeof pl.module.controller === "string" && pl.module.controller ? "A" : strOr(pl.prefix),
       ...(pl.locked === true ? { locked: true } : {}),
       ...(PLANT_STEP_KEYS.some((k) => arr(pl.todo).includes(k)) ? { todo: PLANT_STEP_KEYS.filter((k) => arr(pl.todo).includes(k)) } : {}),
       ...(pl.released === true ? { released: true } : {}),
@@ -604,7 +596,7 @@ function parseControllers(v: unknown, plant: PlantItem[]): Controller[] | undefi
     }
     // A module its controller doesn't list goes on the end of its rail.
     for (const it of plant) if (it.module?.controller === id && !slots.some((x) => x.module === it.id)) slots.push({ module: it.id });
-    out.push({ id, description: strOr(c.description), prefix: strOr(c.prefix) || "A", slots, ...(c.nameAt === "side" ? { nameAt: "side" as const } : {}) });
+    out.push({ id, description: strOr(c.description), prefix: "A", slots, ...(c.nameAt === "side" ? { nameAt: "side" as const } : {}) });
   }
   // A module whose controller has gone is plain plant.
   for (const it of plant) if (it.module && !out.some((c) => c.id === it.module!.controller)) delete it.module;

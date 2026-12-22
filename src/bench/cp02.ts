@@ -304,7 +304,7 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   const AHU_PT = [1, 2].map((n) => [dpt(`AHU-0${n}-PT-01`, `Air handling unit ${n} remote pressure sensor 1`), dpt(`AHU-0${n}-PT-02`, `Air handling unit ${n} remote pressure sensor 2`)]);
 
   // --- The controller -----------------------------------------------------------------------
-  const ctrl = addController(p, "Plant room controller", "A");
+  const ctrl = addController(p, "Plant room controller");
   const psuM = addModule(p, ctrl.id, { type: "psu", pattern: { ids: "G G0 ⊥", roles: { G: "+v", G0: "0v", "⊥": "earth" } } });
   const host = addModule(p, ctrl.id, { type: "host" });
   host.terminals = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "~ETHERNET1", "~ETHERNET2", "~USB"];

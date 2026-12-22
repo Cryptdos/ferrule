@@ -199,7 +199,7 @@ export function moduleFace(item: PlantItem | undefined): ModuleFace {
 const OWN: Record<string, Carries> = { psu: "psu", di: "di", do: "do", uio: "uio", ai: "ai", ao: "ao" };
 
 type Fitted = "breaker" | "rcd" | "switch" | "rotary" | "blockSwitch" | "relay" | "timer" | "thermostat" | "contactor" | "fuse" | "strip" | "block" | "meter" | "socket" | "psu" | "net" | "module" | "transformer" | "drive" | "battery" | "heater" | "fan" | "filter" | "light" | "doorSwitch";
-function fittedKind(project: Project, page: Page, it: GaItem, els: ReadonlyMap<string, Element>): Fitted | null {
+export function fittedKind(project: Project, page: Page, it: GaItem, els: ReadonlyMap<string, Element>): Fitted | null {
   if (it.kind !== "device" || it.part) return null;
   if (itemStrip(project, it)) return "strip";
   const dev = gaItemDevice(project, it);
@@ -233,10 +233,9 @@ function fittedKind(project: Project, page: Page, it: GaItem, els: ReadonlyMap<s
   if (dev?.model3d) return dev.model3d;
   if (dev?.kind === "netEquipment") return "net";
   if (plant.mark === "meter" || plant.mark === "usage-meter") return "meter";
-  if (plant.mark === "battery" || plant.prefix === "C") return "battery";
+  // Not by its letters (v0.9 E288): they're the user's now. A module is its module, a battery its mark, a drive its device's pick.
+  if (plant.mark === "battery") return "battery";
   if (plant.mark === "power-supply") return "psu";
-  if (plant.prefix === "T") return "drive";
-  if (plant.prefix === "K") return "module";
   // Anything else that gives a supply (a DC UPS) is cased as one.
   return dev?.gives || plant.points?.some((q) => q.form === "supply-out" || q.form === "supply-io") ? "psu" : null;
 }

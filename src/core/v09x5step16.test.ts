@@ -33,8 +33,8 @@ function put(p: Project, page: Page, model3d: Model3d | undefined, [w, h, d]: [n
 const flat = (m: readonly Solid[]): Solid[] => m.flatMap((s) => (s.t === "group" ? flat(s.parts) : [s]));
 
 describe("v0.9 E195: what a plant's device is drawn as, where nothing on the drawing says", () => {
-  test("five to pick from, on a plant's device alone; kept by a save; not set, as it was", () => {
-    expect(MODELS_3D.map(([, n]) => n)).toEqual(["Heater", "Filter fan", "Exhaust filter", "Enclosure light", "Thermostat"]);
+  test("six to pick from (a drive since v0.9 E288), on a plant's device alone; kept by a save; not set, as it was", () => {
+    expect(MODELS_3D.map(([, n]) => n)).toEqual(["Heater", "Filter fan", "Exhaust filter", "Enclosure light", "Thermostat", "Drive"]);
     const p = panel();
     const d = addProjectDevice(p, { name: "H", maker: "", part: "", kind: "plant", w: 70, h: 150, d: 60, model3d: "heater" });
     expect(parseProjectDevices(JSON.parse(JSON.stringify([d])))[0]!.model3d).toBe("heater");

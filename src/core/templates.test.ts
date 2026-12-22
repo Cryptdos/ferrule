@@ -48,7 +48,7 @@ describe("sheet templates", () => {
     expect(main.links).toEqual([coil.id]);
     expect(page.segments).toHaveLength(2);
     renumber(p);
-    expect(coil.tag).toBe("K2-31");
+    expect(coil.tag).toBe("R2-31");
     expect(checkProject(p).filter((f) => f.level === "error")).toEqual([]);
   });
 

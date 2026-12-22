@@ -8,7 +8,7 @@
    * counts as answered only once it's picked; on a plant already set up, its defaults are answers.
    */
   import { notDrawn, setPlantDesign, type PlantDesign } from "../../core/design";
-  import { CONNECTS, MARK_LETTERS, PLANT_CLASSES, PLANT_MARKS, type PlantItem } from "../../core/model";
+  import { CONNECTS, MARK_LETTERS, PLANT_MARKS, type PlantItem } from "../../core/model";
   import { plantDiffersFromDevice, plantLabel, setDevices, takeDeviceTerminals, tookTerminalsText, updatePlant, type TookTerminals } from "../../core/ops";
   import { deviceRows, deviceSuits } from "../../core/devicerows";
   import { powerPointsOf } from "../../core/modules";
@@ -68,18 +68,6 @@
     else if (!families.length) tagWay = "renumber";
   });
   const proposed = $derived(tagWay === "family" && family && letters.trim() ? freeTag(editor.project, family, letters.trim(), plant.id) : "");
-  const classed = $derived(PLANT_CLASSES.some((c) => c.letter === plant.prefix));
-  /**
-   * *Other…* picked for its prefix (v0.9 E55): its box shows from then, for letters of its own, until a class is picked.
-   * Before E55 *Other…* kept the prefix it had (empty, or a class's letter), and the box showed only for a prefix that
-   * wasn't a class's, so it never showed.
-   */
-  let otherPrefix = $state(false);
-  let otherFor = "";
-  $effect(() => {
-    if (plant.id !== otherFor) ((otherFor = plant.id), (otherPrefix = false));
-  });
-  const ownPrefix = $derived(otherPrefix || (!!plant.prefix && !classed));
 
   const set = (patch: PlantDesign) => editor.apply((p) => setPlantDesign(p, plant.id, patch));
   function giveDevice(id: string) {
@@ -183,7 +171,7 @@
   {:else if k === "tag"}
     <div class="chips">
       {#each families as f (f)}<button class="chip" class:on={tagWay === "family" && family === f} onclick={() => ((tagWay = "family"), (family = f))}>{f}</button>{/each}
-      <button class="chip" class:on={tagWay === "renumber"} onclick={() => (tagWay = "renumber")} title="No tag typed: Renumber tags it from its prefix and where it's drawn (B → B3-12)">By Renumber</button>
+      <button class="chip" class:on={tagWay === "renumber"} onclick={() => (tagWay = "renumber")} title="No tag typed: Renumber tags it from its prefix and where it's drawn (SEF → SEF-3-12)">By Renumber</button>
       <button class="chip" class:on={tagWay === "typed"} onclick={() => (tagWay = "typed")}>Other…</button>
     </div>
     {#if tagWay === "family"}
@@ -192,16 +180,10 @@
         <div class="row"><span class="pill good">✓ {proposed} is free</span>{#if proposed !== plant.tag}<button onclick={(e) => (giveTag(proposed), picked(e))}>Use it</button>{/if}</div>
       {/if}
     {:else if tagWay === "renumber"}
-      <label title="The letters its tag starts with when Renumber tags it from where it's drawn (B → B3-12)">Prefix
-        <select value={ownPrefix ? "other" : (plant.prefix ?? "")} onchange={(e) => { const v = e.currentTarget.value; otherPrefix = v === "other"; editor.apply((p) => updatePlant(p, plant.id, { prefix: v === "other" ? (classed ? "" : (plant.prefix ?? "")) : v, tag: "" })); if (v !== "other") picked(e); }}>
-          <option value="">None</option>
-          {#each PLANT_CLASSES as c (c.letter)}<option value={c.letter}>{c.letter} · {c.label}</option>{/each}
-          <option value="other">Other…</option>
-        </select>
+      <!-- Its letters, always typed (v0.9 E288): no classes to pick from, as SEF, AHU and DPS are your own to choose. -->
+      <label title="The letters its tag starts with when Renumber tags it from where it's drawn (SEF → SEF-3-12)">Prefix
+        <input value={plant.prefix ?? ""} placeholder="e.g. SEF, AHU, DPS" onchange={(e) => (editor.apply((p) => updatePlant(p, plant.id, { prefix: e.currentTarget.value, tag: "" })), e.currentTarget.value.trim() && picked(e))} />
       </label>
-      {#if ownPrefix}
-        <label>Its letters <input value={plant.prefix ?? ""} placeholder="e.g. SEF, AHU" onchange={(e) => (editor.apply((p) => updatePlant(p, plant.id, { prefix: e.currentTarget.value })), e.currentTarget.value.trim() && picked(e))} /></label>
-      {/if}
     {:else}
       <label>Tag <input value={plant.tag} placeholder="Typed exactly as it's to print" onchange={(e) => (giveTag(e.currentTarget.value), e.currentTarget.value.trim() && picked(e))} /></label>
       {#if plant.tag && tagTaken(editor.project, plant.tag, plant.id)}<p class="pill warn">{plant.tag} is taken</p>{/if}

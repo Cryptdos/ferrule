@@ -355,7 +355,7 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
   // The heat and electricity meters on the second bus are two sets on it (v0.8 E336), not plant: see Networks.
 
   // --- The controller ------------------------------------------------------------------
-  const ctrl = addController(p, "AHU-01 controller", "A");
+  const ctrl = addController(p, "AHU-01 controller");
   const psuM = addModule(p, ctrl.id, { type: "psu", pattern: { ids: "L/+ N/- ⊥", roles: { "L/+": "+v", "N/-": "0v", "⊥": "earth" } } });
   const host = addModule(p, ctrl.id, { type: "host" });
   const di = () =>

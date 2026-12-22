@@ -322,7 +322,7 @@ export function cleanPoints(points: IoPoint[], terminals: string[]): IoPoint[] {
 
 export interface Thing {
   ref: string;
-  /** As people say it: K3-12, SF-01 Running, A3-23:DI2. */
+  /** As people say it: R3-12, SF-01 Running, A3-23:DI2. */
   name: string;
   /** What "on" means for it: energised, closed, lit, on. */
   onWord: string;
@@ -333,7 +333,7 @@ export interface Thing {
   form?: PointForm;
   /** How it's picked from a list (v0.8 E172): plant (a point) or a part on the drawing. */
   kind?: "plant" | "part";
-  /** Its tag (PSU-01, K3-12), its description or label, and a point's name (24V out). */
+  /** Its tag (PSU-01, R3-12), its description or label, and a point's name (24V out). */
   tag?: string;
   desc?: string;
   point?: string;
@@ -381,7 +381,7 @@ export function channelSaid(project: Project, item: PlantItem, point: IoPoint): 
 
 /**
  * A part as it's named wherever it's picked or named (v0.6 E15): its label,
- * then its tag in brackets, *Fan Run (K2-25)*; with no label, its tag. A
+ * then its tag in brackets, *Fan Run (R2-25)*; with no label, its tag. A
  * contact shares its coil's tag, and its label.
  */
 export function elementName(project: Project, el: Element): string {
@@ -438,7 +438,7 @@ export function pointByRef(project: Project, ref: string): { item: PlantItem; po
   return item && point ? { item, point } : null;
 }
 
-/** A condition in words: "K3-12 energised". */
+/** A condition in words: "R3-12 energised". */
 export function describeCondition(project: Project, c: Condition, list = things(project)): string {
   const t = list.find((x) => x.ref === c.ref);
   if (!t) return `(missing) ${c.on ? "on" : "off"}`;
@@ -449,7 +449,7 @@ export function describeConditions(project: Project, cs: Condition[], join: "and
   return cs.map((c) => describeCondition(project, c, list)).join(` ${join} `);
 }
 
-/** An expectation in words: "SF-01 Run should be on when K3-34 energised", "Never: K3-23 energised and K3-56 energised". */
+/** An expectation in words: "SF-01 Run should be on when R3-34 energised", "Never: R3-23 energised and R3-56 energised". */
 export function describeExpectation(project: Project, e: Expectation, list = things(project)): string {
   const when = describeConditions(project, e.when, e.join, list);
   if (e.kind === "never") return `Never: ${when}`;
@@ -465,7 +465,7 @@ export function missingRefs(project: Project, e: Expectation, list = things(proj
 }
 
 /**
- * A thing named by tag as people write it ("K3-12", "SF-01 Running",
+ * A thing named by tag as people write it ("R3-12", "SF-01 Running",
  * "SF-01:Running", "A3-23:DI2", "A3-23 DI2"), or by its ref. Where a point
  * is drawn, "(4-10)", needn't be given.
  */

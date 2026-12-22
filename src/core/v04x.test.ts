@@ -682,7 +682,7 @@ describe("step 8: routing clear of strips and pin rows (F6)", () => {
 });
 
 describe("step 9a: connector block, socket, motors (M9, T17, M8)", () => {
-  test("M9: a connector block of n terminals is one potential, in line pairs, growing taller, tagged X, sized on the GA by its count", () => {
+  test("M9: a connector block of n terminals is one potential, in line pairs, growing taller, tagged E (v0.9 E288; X before), sized on the GA by its count", () => {
     const p = newProject("c");
     const pg = p.pages[0]!.id;
     const b = addElement(p, pg, "connector-block", [40, 30], { label: "EARTH BLOCK", params: { terminals: 6 } });
@@ -709,7 +709,7 @@ describe("step 9a: connector block, socket, motors (M9, T17, M8)", () => {
     refreshConductors(p);
     expect(p.conductors.find((c) => c.terminals.some(([id, t]) => id === k.id && t === "A2"))!.terminals.some(([id]) => id === e.id)).toBe(true);
     renumber(p);
-    expect(b.tag.startsWith("X")).toBe(true);
+    expect(b.tag.startsWith("E")).toBe(true);
     expect(sizeKey(p, b)).toEqual({ key: "connBlock", poles: 3 });
   });
 

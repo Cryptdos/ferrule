@@ -71,7 +71,7 @@
   import { deviceKeyOf } from "../newdevice";
   import ConductorSelect from "./ConductorSelect.svelte";
   import { changeBar, changeWireColour, wireColourToAuto } from "../colourask";
-  import { displayTag, mainContactsCoilLabel, tagPrefix } from "../../core/tags";
+  import { displayTag, mainContactsCoilLabel } from "../../core/tags";
   import { EARTH_DIST, WIRE_SIZES, voltageBand, type ParamValue } from "../../core/model";
   import { isLitButton } from "../../core/ga";
   import { barSaid, panName, panOf, panWays } from "../../core/pan";
@@ -255,14 +255,16 @@
     {#if def.kind(one) && !master}
       <label>
         Tag
+        <!-- Generated, never typed (v0.9 E288, R3, R53): the tag Renumber gives, its letters and its sheet-column. -->
         <input
           value={one.tag}
-          placeholder={one.symbol === "terminal" ? "numbered by Renumber" : `${tagPrefix(one, editor.project)}? (numbered by Renumber)`}
-          onchange={(e) => patch({ tag: e.currentTarget.value })}
+          disabled
+          title="Given by Renumber: its letters and its sheet-column. Tag fixed keeps it as it is, through Renumber and a move"
+          placeholder={one.symbol === "terminal" ? "numbered by Renumber" : `${displayTag(one, editor.project)} (numbered by Renumber)`}
         />
       </label>
       <!-- A tag is fixed only where there's one (v0.8 E354: the box only ever shows what's held; Renumber numbers a part with none). -->
-      <label class="check" title={one.tag ? "" : "Type its tag first: a part with no tag is numbered by Renumber"}>
+      <label class="check" title={one.tag ? "" : "Renumber gives it a tag first: a part with no tag is numbered by Renumber"}>
         <input type="checkbox" checked={one.params.locked === true && !!one.tag} disabled={!one.tag && one.params.locked !== true} onchange={(e) => setParam("locked", e.currentTarget.checked)} />
         Tag fixed (Renumber keeps it as it is)
       </label>

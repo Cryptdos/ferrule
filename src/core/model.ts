@@ -124,8 +124,11 @@ export const FORMAT = "ferrule";
  * 116: v0.9.x6 PR 6, a section template keeps its terminals' jumpers and its wires' sizes (v0.9 E230); which of its
  *     sides a panel's gland plates are on, and whether it has a rain canopy (`panel.glandPlates` and
  *     `canopy`, v0.9 E259, E263).
+ * 117: v0.9.x7 PR 1, a module's point whose form was set by hand on it (`formByHand`, v0.9 E299).
+ * 118: v0.9.x7 PR 2, Ferrule's own letters: no designation standard or overrides (`designation`), and no plant classes
+ *     (v0.9 E288).
  */
-export const FORMAT_VERSION = 117;
+export const FORMAT_VERSION = 118;
 
 export type ParamValue = string | number | boolean;
 
@@ -1005,24 +1008,11 @@ export const OUTPUT_FORMS: PointForm[] = ["contact", "powered-out", "supply-out"
 export const ANALOGUE_FORMS: PointForm[] = ["analogue-in", "analogue-out"];
 
 /**
- * Plant's classes (v0.7 E28): IEC 81346-2's letters, each said in plant
- * terms, for its *Prefix*. Anything else is typed under *Other* (SEF, AHU).
- * There's no default: plant with no class and no typed tag shows `?`.
+ * A plant's letters are always typed (v0.9 E288, turning round v0.7 E28's classes): SEF, AHU, DPS. With none typed and
+ * no tag, it shows `?`, Renumber leaves it and Check counts it.
  */
-export const PLANT_CLASSES: { letter: string; label: string }[] = [
-  { letter: "B", label: "Sensor, switch or meter" },
-  { letter: "G", label: "Fan or pump" },
-  { letter: "M", label: "Motor or actuator" },
-  { letter: "Q", label: "Valve, damper or isolator" },
-  { letter: "T", label: "Drive or power supply" },
-  { letter: "C", label: "Battery" },
-  { letter: "E", label: "Heater or light" },
-  { letter: "K", label: "Controller" },
-  { letter: "P", label: "Indicator or display" },
-  { letter: "X", label: "Socket or junction" },
-];
 
-/** A plant item's tag as shown: its tag, or its prefix and "?" until Renumber gives it one; `?` alone with no class (v0.7 E28). */
+/** A plant item's tag as shown: its tag, or its prefix and "?" until Renumber gives it one; `?` alone with no prefix. */
 export function plantLabel(item: { tag: string; prefix?: string }): string {
   return item.tag || `${item.prefix ?? ""}?`;
 }
@@ -1483,7 +1473,6 @@ export interface Project {
   version: number;
   id: string;
   project: ProjectInfo;
-  designation: { standard: string; overrides: Record<string, string> };
   titleBlock: string;
   plant: PlantItem[];
   /** Controllers (controller.md §4): their modules are plant items with `module` set. */
@@ -1669,7 +1658,6 @@ export function newProject(id: string, title = "Untitled project"): Project {
     version: FORMAT_VERSION,
     id,
     project: { ...emptyInfo(title), serialNo: newSerialNo() },
-    designation: { standard: "iec-81346-2-2019", overrides: {} },
     titleBlock: "default-a4",
     plant: [],
     supplies: [],

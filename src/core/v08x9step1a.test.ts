@@ -33,7 +33,7 @@ describe("E221: a volt-free loop into an input is numbered from its switch", () 
   test("a wire with truly no feed keeps today's rule: nothing on a supply behind it, no feed", () => {
     // The earth block's wire on sheet 6 hangs off no supply's phase.
     const fed = feeds(p);
-    const x = byTag(p, "X6-11");
+    const x = byTag(p, "E6-11"); // the earth block, E from v0.9 E288
     const c = p.conductors.find((k) => k.terminals.some(([i]) => i === x.id));
     if (c) expect(fed.get(c.id)).toBeUndefined();
   });

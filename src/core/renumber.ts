@@ -4,7 +4,7 @@
  * numbers are kept.
  *
  * Position numbering:
- *  - component tags: prefix + sheet-column of the component, e.g. K10-16;
+ *  - component tags: letters + sheet-column of the component (v0.9 E288: Ferrule's own), e.g. R10-16;
  *  - terminals: sheet-column, e.g. 10-12 (the strip groups them);
  *  - wire numbers: a wire on a terminal takes the terminal's number (the
  *    first along the strip, by sheet then left to right, if it reaches
@@ -31,6 +31,7 @@ import { supplyMark, type Conductor, type Element, type Page, type Project } fro
 import { assignAddresses, collisionSuffix, type Placed } from "./numbering";
 import { requireSymbol, terminalPoint } from "./symbols";
 import { tagPrefix } from "./tags";
+import { lettered } from "./designations";
 import { plantTag, syncPlantViews } from "./ops";
 import { controllerMapEntries } from "./modules";
 import { controllerMapSlots } from "./symbols";
@@ -141,7 +142,8 @@ export function renumber(project: Project): RenumberResult {
       }
     }
   }
-  for (const [id, tag] of assign(tagItems, takenTags, (it, n) => it.group + n)) {
+  // Letters and a sheet-column, a hyphen after more than one letter (v0.9 E288): R1-12, TX-12-2.
+  for (const [id, tag] of assign(tagItems, takenTags, (it, n) => lettered(it.group, n))) {
     byId.get(id)!.tag = tag;
     result.tags++;
   }

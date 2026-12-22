@@ -378,7 +378,7 @@ const LABEL_Y = 3.0 - LABEL_CLOSE;
 
 /**
  * The coil (v0.8 E136): a box twice as wide as it's high, 8.65 by 4.33 mm, its tag inside at 2.5 mm (wide enough for
- * a sheet-column tag up to K99-99), 4 units from terminal to terminal as every in-line part (E95), A1 and A2 clear of
+ * a sheet-column tag up to R99-99), 4 units from terminal to terminal as every in-line part (E95), A1 and A2 clear of
  * the box. The tag is a block of its own (`ownTag`), dragged by itself (`tagAt`), apart from the label.
  */
 const COIL_W = 8.65 / UNIT_MM;
@@ -909,7 +909,7 @@ const SYMBOLS: SymbolDef[] = [
         hideOff: true,
       },
     ],
-    // Unlinked, a contact is K, or B when a quantity works it (v0.7 E25); linked, it takes its coil's tag (A36).
+    // Unlinked, a contact is R, or lettered by what works it, TS, PS, FS, LS or AS (v0.7 E25, v0.9 E288); linked, it takes its coil's tag (A36).
     kind: (el) => (contactOperator(el) ? "sensing" : "relay"),
     draw(el, t) {
       const worked = contactOperator(el);
@@ -1234,7 +1234,7 @@ const SYMBOLS: SymbolDef[] = [
     ],
     kind: (el) => {
       const f = str(el, "function", "isolator");
-      // An overload relay is F; a motor protection breaker, a breaker that switches, Q (v0.7 E23).
+      // An overload relay is F; a motor protection breaker, a breaker that switches, Q (v0.7 E23); a contactor's main contacts C (v0.9 E288).
       return f === "contactor" ? "contactor" : f === "breaker" || f === "rcd" || f === "overload" ? "breaker" : "isolator";
     },
     draw(el, t) {
@@ -1735,7 +1735,8 @@ const SYMBOLS: SymbolDef[] = [
       { key: "horizontal", label: "Horizontal", type: "bool", default: false, hidden: true },
     ],
     // An earth block (v0.6 E2): a solid, uninsulated bar, one potential throughout, for earths and screens.
-    kind: () => "terminal",
+    // An earth block is lettered as anything earth is, E (v0.9 E288): it was a terminal kind, so X.
+    kind: () => "earth",
     bridged: (el) => [[...connectorNames(el), "E1", "E2"]],
     draw(el) {
       // Four layouts (v0.6 E2): a single or double strip, vertical or horizontal. Numbers run along
