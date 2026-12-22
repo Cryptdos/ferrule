@@ -75,6 +75,9 @@
   import { lampGlow } from "../lamps";
   import { deviceById, doorCutout, gaWords, lampColourOf, railNumber } from "../../core/ga";
   import { LAYOUT_COLOURS, inkFor } from "../../core/models3d";
+  import { terminalColour } from "../../core/devices";
+  import { terminalSuits } from "../../core/strips";
+  import { barColour } from "../../core/wirecolours";
   import GaLayer from "./GaLayer.svelte";
 
   /** A GA sheet's enclosure (or door) and items, drawn at its scale (grid units, like the rest of the sheet). */
@@ -821,7 +824,10 @@
         {@const seat = seats.get(it.id)}
         {@const fit = it.upright && !seat?.pole ? fitUp(text, w, h) : fitLabel(text, w, h)}
         {@const sp = itemStrip(project, it) ? stripPartPieces(project, it.refs ?? []) : null}
-        <rect class="device" {x} {y} width={w} height={h} />
+        <!-- A distribution block in the colour of what it carries (v0.9 E273), as in 3D: it has one to set. -->
+        {@const one = n === 1 && !sp?.length ? byId.get(it.refs![0]!) : undefined}
+        {@const bc = one?.symbol === "busbar" ? LAYOUT_COLOURS.conductor(barColour(project, one)) : undefined}
+        <rect class="device" {x} {y} width={w} height={h} style:fill={bc} />
         {#if live}
           <!-- Live in Simulate (v0.9 E11): its coil energised, lit; flagged by hand, its flag; a breaker's, fuse's or
                isolator's body, I where it's closed and 0 where it's open, its box greyed open. Nothing of its own: it's
@@ -875,8 +881,12 @@
             {@const a = (along * sp.slice(0, i).reduce((acc, r) => acc + r.w, 0)) / total}
             {@const len = (along * q.w) / total}
             {@const shade = q.kind === "clamp" || q.kind === "plate" ? "stripend" : q.kind === "carrier" ? "carrier" : q.terminals[0]?.params.function === "earth" ? "earth" : ""}
+            <!-- Each terminal in its colour from its device (v0.9 E273): beige to start, a fuse terminal black. -->
+            {@const tc = !shade && q.kind === "block" && q.terminals[0] ? LAYOUT_COLOURS.terminal(terminalColour(q.device, terminalSuits(q.terminals[0]))) : undefined}
             {#if shade}
               {#if across}<rect class={shade} x={x + a} {y} width={len} height={h} />{:else}<rect class={shade} {x} y={y + a} width={w} height={len} />{/if}
+            {:else if tc}
+              {#if across}<rect class="tcol" x={x + a} {y} width={len} height={h} style:fill={tc} />{:else}<rect class="tcol" {x} y={y + a} width={w} height={len} style:fill={tc} />{/if}
             {/if}
             {#if i > 0}
               {#if across}<line class="slice" x1={x + a} y1={y} x2={x + a} y2={y + h} />{:else}<line class="slice" x1={x} y1={y + a} x2={x + w} y2={y + a} />{/if}
@@ -890,10 +900,12 @@
                 {@const off = (across ? h : w) * [0.13, 0.87, 0.3][n]!}
                 {@const nx = across ? x + a + len / 2 : x + off}
                 {@const ny = across ? y + off : y + a + len / 2}
-                {#if ns.size > 4 * screen}<text class="tag" x={nx} y={onCaps(ny, ns.size)} font-size={ns.size} text-anchor="middle" transform={ns.vertical ? `rotate(-90 ${nx} ${ny})` : undefined}>{terminalWord(t)}</text>{/if}
+                {#if ns.size > 4 * screen}<text class="tag" x={nx} y={onCaps(ny, ns.size)} font-size={ns.size} text-anchor="middle" transform={ns.vertical ? `rotate(-90 ${nx} ${ny})` : undefined} style:fill={tc ? inkFor(tc) : undefined} style:stroke={tc}>{terminalWord(t)}</text>{/if}
               {/each}
             {/if}
           {/each}
+          <!-- Its edge over its colours. -->
+          <rect class="edge-over" {x} {y} width={w} height={h} />
         {:else}
         <!-- Earth terminals are green-yellow, in their place in the strip (9). -->
         {#each (it.refs ?? []).map((r) => byId.get(r)) as t, i (i)}
@@ -924,6 +936,8 @@
           y={onCaps(y + h / 2, fit.size)}
           font-size={fit.size}
           text-anchor="middle"
+          style:fill={bc ? inkFor(bc) : undefined}
+          style:stroke={bc}
           transform={fit.vertical ? `rotate(-90 ${x + w / 2} ${y + h / 2})` : undefined}>{text}</text
         >
         {/if}
@@ -1280,6 +1294,15 @@
   .slice {
     stroke: #000;
     stroke-width: 0.06;
+  }
+  /* A terminal's colour (v0.9 E273); a strip's edge drawn again over its colours. */
+  .tcol {
+    stroke: none;
+  }
+  .edge-over {
+    fill: none;
+    stroke: #000;
+    stroke-width: 0.15;
   }
   .tag,
   .halo {

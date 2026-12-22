@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { CONNECTIONS, MODELS_3D, MOUNTINGS, MOUNTING_NAMES, hasFront, noShaft } from "../../core/devices";
+  import { CONNECTIONS, MODELS_3D, MOUNTINGS, MOUNTING_NAMES, TERMINAL_COLOURS, hasFront, noShaft, terminalColourStart } from "../../core/devices";
   import { TERMINAL_KINDS, TERMINAL_KIND_SHORT, levelKinds, levelName, levelsOf } from "../../core/strips";
   import type { Snippet } from "svelte";
   import { deviceChips, goesThrough, kindDrives, kindSection, type Drive } from "../../core/drives";
@@ -385,6 +385,15 @@
               {#each CONNECTIONS as c (c.value)}<option value={c.value}>{c.label}</option>{/each}
             </select>
           </label>
+          {#if TERMINAL_KINDS.includes(dev.kind) && dev.kind !== "earthTerminal"}
+            <!-- Its colour (v0.9 E273): beige to start, a fuse terminal black (E283); in 3D, on its layout, on the pick
+                 list and its strip's lines. An earth terminal is green and yellow, with none to set. -->
+            <label class="row" title="Its colour as it's made: shown in 3D, on the layout and in the build pack, so the builder picks up the right one. Ferrule doesn't choose it or check it">Colour
+              <select value={dev.colour ?? terminalColourStart(dev.kind)} onchange={(e) => save({ colour: e.currentTarget.value })}>
+                {#each TERMINAL_COLOURS as c (c.code)}<option value={c.code}>{c.label}</option>{/each}
+              </select>
+            </label>
+          {/if}
         {/if}
         {#if says.rated}
           <label class="row" title="What else prints with its rated current on the part: a curve, a breaking capacity">Prints <input value={dev.prints ?? ""} placeholder="e.g. type B" onchange={(e) => save({ prints: e.currentTarget.value })} /></label>

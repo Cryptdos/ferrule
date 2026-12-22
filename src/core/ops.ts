@@ -12,7 +12,7 @@ import { PLATE_COLOURS, PLATE_HOLE_MM, PLATE_SYMBOLS } from "./plates";
 import { fitBlock, freeCellX, spreadBlock } from "./blocks";
 import { addressField } from "./addresses";
 import { earthBarDiffers, partDiffers } from "./drives";
-import { drivenFields, hasFront, isMccb, mccbSize, isModel3d, noShaft, styleOf, isConnection, isSerial, parseChannelCaps, parseTakes, newSerial, nextName, parseComms, parseDeviceTerminals, parseModuleTemplate, projectCopy, syncPatch, parseMounting, suitsKind, type DeviceEntry, type DeviceTerminal, type ProjectDevice, CUTOUT_RE } from "./devices";
+import { TERMINAL_COLOURS, terminalColourStart, drivenFields, hasFront, isMccb, mccbSize, isModel3d, noShaft, styleOf, isConnection, isSerial, parseChannelCaps, parseTakes, newSerial, nextName, parseComms, parseDeviceTerminals, parseModuleTemplate, projectCopy, syncPatch, parseMounting, suitsKind, type DeviceEntry, type DeviceTerminal, type ProjectDevice, CUTOUT_RE } from "./devices";
 import { resolveFields } from "./fields";
 import { textWidth } from "./textwidth";
 import { displayTag } from "./tags";
@@ -4650,9 +4650,12 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
     if (v === undefined) delete dev[k];
     else (dev as unknown as Record<string, unknown>)[k] = v;
   }
-  // A push button's colour (v0.8 E141): black is the start, so it isn't kept.
+  // A push button's colour (v0.8 E141): black is the start, so it isn't kept. A terminal's (v0.9 E273): its start isn't
+  // kept either, beige, or a fuse terminal's black; an earth terminal has none to set.
   if ("colour" in patch) {
-    if (patch.colour && patch.colour !== "Bk") dev.colour = patch.colour;
+    const terminal = TERMINAL_KINDS.includes(dev.kind);
+    const start = terminal ? terminalColourStart(dev.kind) : "Bk";
+    if (patch.colour && patch.colour !== start && dev.kind !== "earthTerminal" && (!terminal || TERMINAL_COLOURS.some((c) => c.code === patch.colour))) dev.colour = patch.colour;
     else delete dev.colour;
   }
   if ("takes" in patch) {

@@ -831,10 +831,14 @@
       {@const st = pg.strip}
       {@const pickH = st.pick ? (st.pick.length + 2.4) * LINE : 0}
       {#if st.pick}
+        <!-- A terminal's colour in a column beside its device (v0.9 E273). -->
+        {@const cc = st.pick.some((r) => r.colour) ? 25 : 0}
         <text class="b cell" x={STRIP_L.x} y={PLATES_TOP}>Pick list</text>
+        {#if cc}<text class="b cell" x={STRIP_L.x + STRIP_L.w - cc} y={PLATES_TOP}>Colour</text>{/if}
         {#each st.pick as r, i (i)}
           <text class="cell b" x={STRIP_L.x} y={PLATES_TOP + (i + 1.4) * LINE}>{r.n} ×</text>
-          <text class="cell" x={STRIP_L.x + 10} y={PLATES_TOP + (i + 1.4) * LINE}>{clip(r.what, STRIP_L.w - 10)}</text>
+          <text class="cell" x={STRIP_L.x + 10} y={PLATES_TOP + (i + 1.4) * LINE}>{clip(r.what, STRIP_L.w - 10 - cc)}</text>
+          {#if r.colour}<text class="cell" x={STRIP_L.x + STRIP_L.w - cc} y={PLATES_TOP + (i + 1.4) * LINE}>{r.colour}</text>{/if}
         {/each}
       {/if}
       <!-- Where it goes: the whole backplate, the strip heavy, what's fitted already light. -->

@@ -639,8 +639,10 @@ export interface StripBit {
   says: string;
   /** Its place among the strip's terminals, from 1: its fuse's state is its own (*blown3*). */
   n?: number;
+  /** A block's colour from its device (v0.9 E273), CSS; an earth's is green and yellow whatever it says. */
+  colour?: string;
 }
-/** A terminal strip as it's built: each block's profile, screws and marker, the earths green and yellow, its ends. */
+/** A terminal strip as it's built: each block's profile, screws and marker in its colour (v0.9 E273), the earths green and yellow, its ends. */
 export function stripModel(s: Size, bits: readonly StripBit[]): Solid[] {
   const out: Solid[] = [];
   let x = 0;
@@ -663,7 +665,7 @@ export function stripModel(s: Size, bits: readonly StripBit[]): Solid[] {
       continue;
     }
     const earth = b.type === "earth";
-    const c = earth ? "#4f9a3c" : b.type === "fuse" ? TONE.dark : "#b7bcbf";
+    const c = earth ? "#4f9a3c" : (b.colour ?? (b.type === "fuse" ? TONE.dark : "#b7bcbf"));
     // Each level a step down and out from the one over it.
     const steps: [number, number][] = [[at(0), BACK]];
     for (let i = b.levels - 1; i >= 0; i--) {

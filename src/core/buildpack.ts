@@ -52,7 +52,7 @@ import { tickWhenDone } from "./tickdone";
 import { PUSH_RIVET, plateHoles, takesRivet } from "./plates";
 import type { Element, GaItem, Page, Project } from "./model";
 import { bomWhat, holdsTag, levelKinds, levelName, stripBom, stripRows, terminalSuits } from "./strips";
-import { connectionText, notPicked } from "./devices";
+import { connectionText, notPicked, terminalColour, terminalColourName } from "./devices";
 import { jumperName, jumperTags, stripJumpers } from "./jumpers";
 import { displayTag } from "./tags";
 import { plateCut, type Cut } from "./plateshape";
@@ -319,8 +319,8 @@ export interface StripPic {
 }
 export interface StripStep {
   name: string;
-  /** What to pick up for it, on its first page only: how many of each. */
-  pick?: { n: number; what: string }[];
+  /** What to pick up for it, on its first page only: how many of each, and a terminal's colour (v0.9 E273). */
+  pick?: { n: number; what: string; colour?: string }[];
   lines: StripLine[];
   pic: StripPic[];
   /** Jumpers by the pictured pieces they go from and to, and how far down them the level they're on ends (1 the foot). */
@@ -352,7 +352,8 @@ export function stripSteps(project: Project, it: GaItem, strip: string): StripSt
     else if (p.kind === "plate") lines.push({ piece: i, marker: "", what: `${p.device?.name ?? "End plate"}: click it on` });
     else {
       const k = terminalSuits(p.terminals[0]!);
-      const name = `${p.device?.name ?? kindName[k] ?? "Terminal"}${conn(p.device)}`;
+      // Its colour on its line (v0.9 E273), so the right one's picked up.
+      const name = `${p.device?.name ?? kindName[k] ?? "Terminal"}${conn(p.device)}, ${terminalColourName(terminalColour(p.device, k)).toLowerCase()}`;
       const tags = p.terminals.map(tag);
       const what = p.levels > 1 ? `${name}: markers ${tags.map((t, n) => `${t} (${levelName(p.levels, n).toLowerCase()})`).join(" and ")} in, click it on` : `${name}: marker in, click it on`;
       lines.push({ piece: i, marker: tags.join(" / "), what });
@@ -384,7 +385,7 @@ export function stripSteps(project: Project, it: GaItem, strip: string): StripSt
   cuts.push(lines.length);
   // The pick list: each device once, each thing with none by what it is; the jumpers; the markers, by tag.
   const bom = stripBom(pieces);
-  const pick: { n: number; what: string }[] = bom.map((l) => ({ n: l.n, what: l.device ? `${l.device.name}${conn(l.device)}` : l.terminals ? notPicked(l.what) : bomWhat(l) }));
+  const pick: { n: number; what: string; colour?: string }[] = bom.map((l) => ({ n: l.n, what: l.device ? `${l.device.name}${conn(l.device)}` : l.terminals ? notPicked(l.what) : bomWhat(l), ...(l.suits ? { colour: terminalColourName(terminalColour(l.device, l.suits)) } : {}) }));
   const jb = new Map<string, number>();
   for (const j of jumpers) {
     const d = j.device ? project.devices?.find((x) => x.id === j.device) : undefined;
@@ -445,14 +446,18 @@ function nameOf(project: Project, it: GaItem): string {
  */
 export function stripBuildRows(project: Project, it: GaItem): PackRow[] {
   const sheetOf = () => 0;
-  const rows = stripRows(stripPartPieces(project, it.refs ?? []), (el: Element) => displayTag(el, project), sheetOf);
+  const pieces = stripPartPieces(project, it.refs ?? []);
+  const rows = stripRows(pieces, (el: Element) => displayTag(el, project), sheetOf);
   return rows.map((r, i) => {
     const name = r.device ? r.device.name || r.what : r.what;
     const levels = r.levels > 1 ? `, ${r.levels} levels` : "";
     // Its terminals by their tags; more than three, the first and the last (in order along the strip), so the line fits.
     const tags = r.label.split(/, /);
     const terms = r.kind !== "block" ? "" : r.label.includes(" over ") ? `terminals ${r.label}` : tags.length > 3 ? `${tags.length} terminals, ${tags[0]} to ${tags.at(-1)}` : r.ids.length > 1 ? `terminals ${r.label}` : `terminal ${r.label}`;
-    return { no: i + 1, what: `${r.count > 1 ? `${r.count} × ` : ""}${name}${levels}`, size: `${r1(r.w)}${r.count > 1 ? " each" : ""}`, ...(terms ? { note: terms } : {}) };
+    // A terminal's colour (v0.9 E273), from its device.
+    const t = r.kind === "block" ? pieces[r.from]?.terminals[0] : undefined;
+    const colour = t ? `, ${terminalColourName(terminalColour(r.device, terminalSuits(t))).toLowerCase()}` : "";
+    return { no: i + 1, what: `${r.count > 1 ? `${r.count} × ` : ""}${name}${levels}${colour}`, size: `${r1(r.w)}${r.count > 1 ? " each" : ""}`, ...(terms ? { note: terms } : {}) };
   });
 }
 

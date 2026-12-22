@@ -18,10 +18,11 @@ describe("v0.9 E73: a terminal strip built up piece by piece, numbered as it goe
     expect(x5.strip!.pick).toEqual([
       { n: 2, what: "End clamp" },
       { n: 1, what: "Marker carrier, 8 mm" },
-      { n: 5, what: "Feed-through 2.5 mm², push-in" },
+      // Each terminal's colour beside it (v0.9 E273).
+      { n: 5, what: "Feed-through 2.5 mm², push-in", colour: "Grey" },
       { n: 3, what: "End plate" },
-      { n: 2, what: "Double-level 2.5 mm²" },
-      { n: 2, what: "Earth 2.5 mm², screw" },
+      { n: 2, what: "Double-level 2.5 mm²", colour: "Blue" },
+      { n: 2, what: "Earth 2.5 mm², screw", colour: "Green and yellow" },
       { n: 1, what: "Jumper, 3 way" },
       { n: 11, what: "Number markers, 25-37 to 25-64" },
     ]);
@@ -29,9 +30,9 @@ describe("v0.9 E73: a terminal strip built up piece by piece, numbered as it goe
   test("a line a piece, left to right: the marker (its tag, no strip name) in before it's clicked on; a jumper straight after its last terminal", () => {
     const l = x5.strip!.lines;
     expect(l.map((x) => x.no)).toEqual(l.map((_, i) => i + 1));
-    expect(l[2]).toEqual({ no: 3, marker: "25-37", what: "Feed-through 2.5 mm², push-in: marker in, click it on" });
+    expect(l[2]).toEqual({ no: 3, marker: "25-37", what: "Feed-through 2.5 mm², push-in, grey: marker in, click it on" });
     expect(l[5]).toEqual({ no: 6, marker: "", what: "Jumper, 3 way: into 25-37, 25-40, 25-42", jumper: true });
-    expect(l[9]!.what).toBe("Double-level 2.5 mm²: markers 25-51 (upper) and 25-53 (lower) in, click it on");
+    expect(l[9]!.what).toBe("Double-level 2.5 mm², blue: markers 25-51 (upper) and 25-53 (lower) in, click it on");
     expect(l[1]!.marker).toBe("X5");
   });
   test("the strip's picture: every piece, this page's now; its jumper; where it goes, the whole backplate", () => {

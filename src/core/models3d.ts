@@ -44,13 +44,22 @@ export const inkFor = (hex: string): string => {
 /**
  * What's coloured on a layout (v0.9 E270, ruled 20 Dec 2026): only what has a colour to set, as it's made. A lamp's lens
  * unlit, a push button's cap (an illuminated one's lens), an emergency stop's head red, a door isolator's handle by its
- * *Handle colours*: its collar and its grip. The schematic stays black and white.
+ * *Handle colours*: its collar and its grip; a terminal by its device and a distribution block by what it carries (v0.9
+ * E273). The schematic stays black and white.
  */
+/** A conductor's colour as a part's made in it (a distribution block, a pan's rail): by its code. */
+export const CONDUCTOR_CSS: Record<string, string> = { Bn: "#7a4a24", Bk: "#22262a", Gy: "#8c9499", Bu: "#2b62b8", Rd: "#b5271d", GnYe: "#4f9a3c", Gn: "#2f8f4a", Wh: "#e6e6e0", Ye: "#e2b41e", Og: "#d9752a", Vt: "#6c4a9c", Pk: "#e07aa8", Tq: "#1fa5a0" };
+/** A terminal's colours as it's made (v0.9 E273): beige the usual one's, as in its mock-up. */
+export const TERMINAL_CSS: Record<string, string> = { Be: "#d3c7ad", Lg: "#c9ccce", Gy: "#8c9499", Bu: "#2b62b8", Bn: "#7a4a24", Bk: "#25282c", Ye: "#e2b41e", Og: "#d9752a", Rd: "#b5271d", Wh: "#ecece7", Gn: "#2f8f4a" };
 export const LAYOUT_COLOURS = {
   lens: (code: string | undefined): string => (LENS[code ?? "Wh"] ?? LENS.Wh!)[0],
   cap: (code: string | undefined): string => CAP[code ?? "Bk"] ?? CAP.Bk!,
   estop: TONE.red,
   handle: (grey: boolean): { collar: string; grip: string; ink: string } => (grey ? { collar: TONE.dark, grip: "#708593", ink: TONE.white } : { collar: TONE.yellow, grip: TONE.red, ink: TONE.black }),
+  /** A terminal's body (v0.9 E273), by its colour's code; an earth's is its stripes, drawn as they are. */
+  terminal: (code: string): string => TERMINAL_CSS[code] ?? TERMINAL_CSS.Be!,
+  /** A distribution block's (v0.9 E273): what it carries, as in 3D; with none, none. */
+  conductor: (code: string): string | undefined => CONDUCTOR_CSS[code],
 } as const;
 
 /** Where a part through the door is: `w` × `h` its face, `cut` its hole's width, `proud` how far it stands in front, `gap` from its face to the door's inside, `d` its body behind that. */

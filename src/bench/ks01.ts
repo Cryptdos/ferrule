@@ -1845,10 +1845,10 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       if (from < 9) setWireColour(p, legendSheet.id, [seg.id], "Bu");
     }
   note(72, 78, [
-    "Strip X5 (E316): 5 feed-throughs, 2 double-level blocks,",
-    "2 earths; clamps, a carrier with no device, end plates.",
-    "Its window, sheet 13, its bill. A jumper over the first",
-    "three (v0.9 E75), drawn above them; the next two offered.",
+    "Strip X5 (E316): 5 feed-throughs, 2 double-level blocks, 2 earths; clamps,",
+    "a carrier with no device, end plates. Its window, sheet 13, its bill. A jumper",
+    "over the first three (v0.9 E75), drawn above them; the next two offered.",
+    "In 3D, on its layout and in its pack: grey and blue, by their devices (E273).",
   ]);
   routePage(avoid, legendSheet);
   const at = [[690, 345], [760, 320], [850, 330], [690, 450], [800, 455]] as const;
@@ -2505,8 +2505,10 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   {
     const tdev = (name: string, kind: string, w: number, h: number, extra: Partial<Parameters<typeof addProjectDevice>[1]> = {}) =>
       addProjectDevice(p, { name, maker: "Maker B", part: "", d: 45, kind, w, h, ...extra }).id;
-    const feed = tdev("Feed-through 2.5 mm²", "terminal", 5.1, 60, { conductor: 2.5, connection: "pushin" });
-    const dbl = tdev("Double-level 2.5 mm²", "terminal", 5.1, 69.5, { conductor: 2.5, levels: 2 });
+    // v0.9 E273: the feed-throughs grey and the double-levels blue, by their devices; X0's, with none, beige, its fuse
+    // terminal black (E283).
+    const feed = tdev("Feed-through 2.5 mm²", "terminal", 5.1, 60, { conductor: 2.5, connection: "pushin", colour: "Gy" });
+    const dbl = tdev("Double-level 2.5 mm²", "terminal", 5.1, 69.5, { conductor: 2.5, levels: 2, colour: "Bu" });
     const pe = tdev("Earth 2.5 mm²", "earthTerminal", 5.1, 60, { conductor: 2.5, connection: "screw" });
     setDevices(p, x5.slice(0, 5).map((e) => `el:${e.id}`), feed);
     setDevices(p, x5.slice(5, 9).map((e) => `el:${e.id}`), dbl);

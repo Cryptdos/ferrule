@@ -286,6 +286,8 @@ export interface StripBomLine {
   terminals: boolean;
   /** An end clamp, an end plate or a marker carrier with no device: the width it was laid out to, mm (v0.9 E206). */
   w?: number;
+  /** A terminal's: what its first upper terminal suits, for its colour (v0.9 E273). */
+  suits?: string;
 }
 /** What has no device as a list says it: an end, a plate or a carrier with its width, so what's bought is what was laid out: *End clamp, 8 mm*. */
 export const bomWhat = (l: Pick<StripBomLine, "what" | "w">): string => (l.w === undefined ? l.what : `${l.what}, ${Math.round(l.w * 10) / 10} mm`);
@@ -297,7 +299,7 @@ export function stripBom(pieces: StripPiece[]): StripBomLine[] {
     const what = pieceWhat(p);
     const key = p.device ? `dev:${p.device.id}` : `gen:${what}`;
     const n = p.device ? 1 : p.kind === "block" ? p.terminals.length : 1;
-    const line = m.get(key) ?? { ...(p.device ? { device: p.device } : {}), what, n: 0, terminals: !p.device && p.kind === "block", ...(!p.device && p.kind !== "block" ? { w: p.w } : {}) };
+    const line = m.get(key) ?? { ...(p.device ? { device: p.device } : {}), what, n: 0, terminals: !p.device && p.kind === "block", ...(!p.device && p.kind !== "block" ? { w: p.w } : {}), ...(p.kind === "block" && p.terminals[0] ? { suits: terminalSuits(p.terminals[0]) } : {}) };
     line.n += n;
     m.set(key, line);
   }

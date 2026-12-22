@@ -559,6 +559,37 @@ export const BUTTON_COLOURS: { code: string; label: string }[] = [
   { code: "Wh", label: "White" },
 ];
 
+/**
+ * A terminal's colours (v0.9 E273), as its device sets it: beige to start, as most are, and the rest as they're made.
+ * Ferrule doesn't choose one or check it, as what each is for varies by firm. An earth terminal is green and yellow, with
+ * none to set; a fuse terminal black to start (v0.9 E283).
+ */
+export const TERMINAL_COLOURS: { code: string; label: string }[] = [
+  { code: "Be", label: "Beige" },
+  { code: "Lg", label: "Light grey" },
+  { code: "Gy", label: "Grey" },
+  { code: "Bu", label: "Blue" },
+  { code: "Bn", label: "Brown" },
+  { code: "Bk", label: "Black" },
+  { code: "Ye", label: "Yellow" },
+  { code: "Og", label: "Orange" },
+  { code: "Rd", label: "Red" },
+  { code: "Wh", label: "White" },
+  { code: "Gn", label: "Green" },
+];
+/** A terminal's colour where its device sets none (v0.9 E273, E283): a fuse terminal's black, the rest beige. */
+export const terminalColourStart = (suits: string | undefined): string => (suits === "fuseTerminal" ? "Bk" : "Be");
+/**
+ * A terminal's colour (v0.9 E273): an earth terminal's green and yellow (*GnYe*), whatever its device; otherwise its
+ * device's, or its start by what it suits.
+ */
+export function terminalColour(dev: { colour?: string } | undefined, suits: string | undefined): string {
+  if (suits === "earthTerminal") return "GnYe";
+  return dev?.colour && TERMINAL_COLOURS.some((c) => c.code === dev.colour) ? dev.colour : terminalColourStart(suits);
+}
+/** A terminal's colour as the builder reads it: *Beige*, *Green and yellow*. */
+export const terminalColourName = (code: string): string => (code === "GnYe" ? "Green and yellow" : (TERMINAL_COLOURS.find((c) => c.code === code)?.label ?? code));
+
 /** A door cut-out as typed (v0.8 E297): a diameter (*22.3*) or a width by a height (*92 x 92*, *92 × 92*), mm. */
 export const CUTOUT_RE = /^\s*\d+(?:[.,]\d+)?\s*(?:[x×*]\s*\d+(?:[.,]\d+)?\s*)?$/i;
 
@@ -636,8 +667,9 @@ function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "take
     ...(pos(o.outMaxA) ? { outMaxA: o.outMaxA as number } : {}),
     ...(o.kind === "assembly" ? { pan: parsePan(o.pan) } : {}),
     ...(o.kind === "pushbutton" && o.illuminated === true ? { illuminated: true as const } : {}),
-    // A push button's or a lamp's alone (v0.9 E98): an isolator's is its handle's colours.
-    ...(typeof o.colour === "string" && o.kind !== "isolator" && BUTTON_COLOURS.some((c) => c.code === o.colour) ? { colour: o.colour } : {}),
+    // A push button's or a lamp's alone (v0.9 E98): an isolator's is its handle's colours. A terminal's from its own
+    // list (v0.9 E273); an earth terminal's none, as it's only ever green and yellow.
+    ...(typeof o.colour === "string" && o.kind !== "isolator" && o.kind !== "earthTerminal" && (TERMINAL_KINDS.includes(String(o.kind)) ? TERMINAL_COLOURS : BUTTON_COLOURS).some((c) => c.code === o.colour) ? { colour: o.colour } : {}),
     ...(typeof o.cutout === "string" && CUTOUT_RE.test(o.cutout) ? { cutout: o.cutout.trim() } : {}),
     ...(o.levels === 2 || o.levels === 3 ? { levels: o.levels } : {}),
     ...(tidyBelow(o as { kind?: string; levels?: number }, o.below) ? { below: tidyBelow(o as { kind?: string; levels?: number }, o.below)! } : {}),
