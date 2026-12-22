@@ -17,6 +17,7 @@
   import { itemMarks } from "../pointstatus";
   import { plantLabel } from "../../core/ops";
   import type { PlantItem } from "../../core/model";
+  import { PLANT_SORTS, sortPlant, type PlantSort } from "../../core/plantsort";
   import type { Editor } from "../editor.svelte";
 
   let { editor, actions }: { editor: Editor; actions?: Snippet } = $props();
@@ -44,7 +45,35 @@
     const t = q.trim().toLowerCase();
     return !t || [plantLabel(p), p.description, ...(p.points ?? []).map((x) => x.name)].join(" ").toLowerCase().includes(t);
   };
-  const groups = $derived(systemGroups(editor.project).map((g) => ({ ...g, shown: g.plant.filter(passes) })));
+  /**
+   * How the list is set on this machine (v0.9 E297): its order (*Sort by*, *Tag* to start; the same choice again
+   * reverses it). Kept as a setting is, never in the project, so changing it isn't a change to the project.
+   */
+  const PREFS = "ferrule.plantList";
+  type Prefs = { sort: PlantSort; desc: boolean };
+  function loadPrefs(): Prefs {
+    try {
+      const v = JSON.parse(localStorage.getItem(PREFS) ?? "{}");
+      return { sort: PLANT_SORTS.some((x) => x.key === v.sort) ? v.sort : "tag", desc: v.desc === true };
+    } catch {
+      return { sort: "tag", desc: false };
+    }
+  }
+  let prefs: Prefs = $state(loadPrefs());
+  function savePrefs() {
+    try {
+      localStorage.setItem(PREFS, JSON.stringify(prefs));
+    } catch {
+      /* storage may be unavailable */
+    }
+  }
+  function sortBy(by: PlantSort) {
+    prefs = { ...prefs, sort: by, desc: prefs.sort === by ? !prefs.desc : false };
+    savePrefs();
+  }
+  let sortMenu = $state(false);
+  const sortLabel = $derived(PLANT_SORTS.find((x) => x.key === prefs.sort)?.label ?? "Tag");
+  const groups = $derived(systemGroups(editor.project).map((g) => ({ ...g, shown: sortPlant(editor.project, g.plant.filter(passes), prefs.sort, prefs.desc) })));
   const systems = $derived(editor.project.systems ?? []);
   const folded = (k: string) => editor.designFolded.includes(k);
   const fold = (k: string) => (editor.designFolded = folded(k) ? editor.designFolded.filter((n) => n !== k) : [...editor.designFolded, k]);
@@ -151,19 +180,34 @@
 </script>
 
 <div class="plist">
+  <!-- Its head (v0.9 E297, as E318's sketch): its actions, then its order and *Collapse all* at the right; under them
+       the search and the chips. -->
   <div class="bar">
     <button onclick={newSystem} title="A name that groups plant: Chilled water, Ventilation">New system</button>
     <button onclick={() => newPlant()} title="An empty plant row, in the picked system (or the picked plant's)">New plant</button>
     <!-- Equipment's own, from the bar (v0.8 E348): with the list they act on. -->
     {#if actions}{@render actions()}{/if}
-  </div>
-  <div class="bar">
-    <input type="search" placeholder="Find plant…" bind:value={q} aria-label="Find plant" />
+    <span class="grow"></span>
+    <!-- Sort by (v0.9 E297): a menu, as the same choice picked again reverses it. -->
+    <span class="sortby">
+      <span class="k">Sort by</span>
+      <span class="menu" use:dismiss={{ isOpen: () => sortMenu, close: () => (sortMenu = false) }}>
+        <button class="small" aria-haspopup="menu" title="The list's order; the same again reverses it" onclick={() => (sortMenu = !sortMenu)}>{sortLabel}{prefs.desc ? " ↓" : ""} ▾</button>
+        {#if sortMenu}
+          <span class="items" role="menu">
+            {#each PLANT_SORTS as o (o.key)}
+              <button role="menuitemradio" aria-checked={prefs.sort === o.key} class:on={prefs.sort === o.key} title={o.hint} onclick={() => ((sortMenu = false), sortBy(o.key))}>{o.label}{prefs.sort === o.key ? (prefs.desc ? " ↓" : " ↑") : ""}</button>
+            {/each}
+          </span>
+        {/if}
+      </span>
+    </span>
     <!-- As the Devices window's (v0.9 E137). -->
     <button class="small foldall" disabled={!groups.length} onclick={() => (editor.designFolded = allFolded ? editor.designFolded.filter((k) => !keys.includes(k)) : [...new Set([...editor.designFolded, ...keys])])} title="Fold every group away, or open them all again">{allFolded ? "Expand all" : "Collapse all"}</button>
   </div>
-  <!-- Its filters as chips (v0.8 E348), each with how many. -->
+  <!-- The search, and its filters as chips (v0.8 E348), each with how many. -->
   <div class="bar chips" role="group" aria-label="Show">
+    <input type="search" placeholder="Find plant…" bind:value={q} aria-label="Find plant" />
     <button class="chip" class:on={filter === ""} onclick={() => (filter = "")}>All</button>
     <button class="chip" class:on={filter === "notdrawn"} onclick={() => (filter = "notdrawn")} title="Not drawn yet: To draw places them">To draw {counts.notdrawn}</button>
     <button class="chip" class:on={filter === "unallocated"} onclick={() => (filter = "unallocated")} title="A point that goes to a channel and has none">Unallocated {counts.unallocated}</button>
@@ -236,6 +280,21 @@
 </div>
 
 <style>
+  .grow {
+    flex: 1;
+  }
+  .sortby {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .sortby .k {
+    font-size: 12px;
+    color: var(--text-2);
+  }
+  .items button.on {
+    color: var(--accent);
+  }
   .foldall {
     flex: none;
     font-size: 12px;
@@ -259,8 +318,8 @@
     white-space: nowrap;
   }
   .bar input[type="search"] {
-    flex: 1;
-    min-width: 0;
+    flex: 1 1 160px;
+    min-width: 120px;
   }
   .scroll {
     background: color-mix(in srgb, var(--raised) 60%, var(--panel)); /* reads as one scroll area (v0.9 E46): a tint off its panel */
