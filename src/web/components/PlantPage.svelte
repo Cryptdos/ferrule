@@ -193,7 +193,7 @@
     <PointFly {editor} {plant} {point} onclose={closePoint} />
   {:else if plant && setUp}
     <!-- Set up (v0.8 E348): its settings as steps, in the fly-out. -->
-    <Flyout title="Plant: {plantLabel(plant)}" hint="{plant.description || 'its settings'} · Esc closes it" icon="setup" onclose={() => (setUpFor = "")}>
+    <Flyout title="Plant: {plantLabel(plant)}" hint="{plant.description || 'its settings'} · Esc closes it" icon="setup" onclose={() => (setUpFor = "")} done>
       {#key plant.id}<PlantSetUp {editor} {plant} />{/key}
     </Flyout>
   {/if}

@@ -485,7 +485,7 @@
              Unallocated) as its own, a module's channel or point as the channel's. ✕ or Esc closes it. -->
         <!-- A channel's fly-out has Expectations, as a point's has (v0.9 E60): its tabs, Set up and Expectations. -->
         {#if isChannel}
-          <Flyout title="Channel: {picked.point.name}" hint="of {plantLabel(picked.plant)} · {moduleTypeName(picked.plant.module!)} · Esc closes it" icon="channel" onclose={() => (editor.designPick = { plant: [picked.plant.id] })}>
+          <Flyout title="Channel: {picked.point.name}" hint="of {plantLabel(picked.plant)} · {moduleTypeName(picked.plant.module!)} · Esc closes it" icon="channel" onclose={() => (editor.designPick = { plant: [picked.plant.id] })} done>
             {#snippet tabs()}
               <button class="ftab" class:on={chanTab === "setup"} onclick={() => (editor.pointTab = "setup")}>Set up</button>
               <button class="ftab" class:on={chanTab === "expectations"} onclick={() => (editor.pointTab = "expectations")}>Expectations <span class="fdot" class:none={!chanExps}>{chanExps}</span></button>
@@ -502,12 +502,13 @@
             hint="of {plantLabel(picked.plant)}{picked.plant.module ? ` · ${moduleTypeName(picked.plant.module)}` : ''} · Esc closes it"
             icon="points"
             onclose={() => (editor.designPick = { plant: [picked.plant.id] })}
+            done
           >
             <ControllerProps {editor} part="point" />
           </Flyout>
         {/if}
       {:else if shown && setUp}
-        <Flyout title="Module: {plantLabel(shown)}" hint="{moduleTypeName(shown.module!)} · Esc closes it" icon="setup" onclose={() => (setUpFor = "")}>
+        <Flyout title="Module: {plantLabel(shown)}" hint="{moduleTypeName(shown.module!)} · Esc closes it" icon="setup" onclose={() => (setUpFor = "")} done>
           <ControllerProps {editor} part="strip" />
         </Flyout>
       {/if}

@@ -450,7 +450,7 @@
     </div>
     {#if setUp && eqPick}
       {@const q = eqPick}
-      <Flyout title="Equipment: {plantLabel(q)}" hint="{equipmentLabel(q.equipment!)} · Esc closes it" icon="setup" onclose={() => (setUp = false)}>
+      <Flyout title="Equipment: {plantLabel(q)}" hint="{equipmentLabel(q.equipment!)} · Esc closes it" icon="setup" onclose={() => (setUp = false)} done remove={{ label: "Delete equipment", run: () => { if (confirm(`Delete ${plantLabel(q)}? Its block on a sheet goes with it.`)) { editor.apply((p) => deletePlant(p, q.id)); equipPick = null; } } }}>
         <div class="sel eqsel">
           <div class="pair">
             <label>Kind
@@ -469,13 +469,12 @@
           {#if q.equipment === "patch"}<p class="hint">A patch point has no power: it passes a cable straight through, port to port.</p>
           {:else if q.ports?.some((x) => x.powers)}<p class="hint">Powered over {q.ports.find((x) => x.powers)!.name} (PoE): no + and − of its own.</p>
           {:else}<p class="hint">Power: its + and − terminals, drafted and checked as any part's.</p>{/if}
-          <!-- Its ports are edited in place on its page (v0.9 E54), not here. -->
-          <button class="danger" onclick={() => { if (confirm(`Delete ${plantLabel(q)}? Its block on a sheet goes with it.`)) { editor.apply((p) => deletePlant(p, q.id)); equipPick = null; } }}>Delete equipment</button>
+          <!-- Its ports are edited in place on its page (v0.9 E54), not here; its Delete is at the foot (v0.9 E335). -->
         </div>
       </Flyout>
     {:else if setUp && net}
       <!-- A network's fly-out (v0.8 E348): its settings, its devices in order and its sets, as tabs. -->
-      <Flyout title="Network: {net.name}" hint="{[net.protocol, net.kind === 'lan' ? 'LAN' : 'Bus', portName(net)].filter(Boolean).join(' · ')} · Esc closes it" icon="network" onclose={() => (setUp = false)}>
+      <Flyout title="Network: {net.name}" hint="{[net.protocol, net.kind === 'lan' ? 'LAN' : 'Bus', portName(net)].filter(Boolean).join(' · ')} · Esc closes it" icon="network" onclose={() => (setUp = false)} done remove={{ label: "Delete network", run: () => { if (confirm(`Delete ${net.name}? Its devices stay, on no network.`)) editor.apply((p) => deleteNetwork(p, net.id)); } }}>
         {#snippet tabs()}
           <button class="ftab" class:on={tab === "setup"} onclick={() => (tab = "setup")}>Set up</button>
           <button class="ftab" class:on={tab === "devices"} onclick={() => (tab = "devices")}>Devices <span class="n">{devices.length + unreached.length}</span></button>
@@ -487,11 +486,7 @@
           <!-- Its settings as steps (v0.8 E348): Protocol, Kind, Port, its protocol's fields (Baud rate, Parity and stop
                bits…), Addresses, Return leg on a bus. -->
           <Steps steps={netSteps} bind:open={netOpen} body={netBody} />
-            <div class="netbtns">
-              <button class="danger" onclick={() => {
-                if (confirm(`Delete ${net.name}? Its devices stay, on no network.`)) editor.apply((p) => deleteNetwork(p, net.id));
-              }}>Delete network</button>
-            </div>
+
           {:else if tab === "devices"}
           <div class="sub">Devices, in order {#if order.drawn}<span class="hint">(from the drawing)</span>{:else if net.kind === "bus"}<span class="hint">(along the bus)</span>{/if}</div>
           <ol>

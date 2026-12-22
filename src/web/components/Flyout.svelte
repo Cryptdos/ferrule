@@ -11,7 +11,29 @@
   import Icon from "./Icon.svelte";
   import type { IconName } from "../icons";
 
-  let { title, hint = "", icon = "setup", onclose, children, tabs, foot }: { title: string; hint?: string; icon?: IconName; onclose: () => void; children: Snippet; tabs?: Snippet; foot?: Snippet } = $props();
+  let {
+    title,
+    hint = "",
+    icon = "setup",
+    onclose,
+    children,
+    tabs,
+    foot,
+    done = false,
+    remove,
+  }: {
+    title: string;
+    hint?: string;
+    icon?: IconName;
+    onclose: () => void;
+    children: Snippet;
+    tabs?: Snippet;
+    foot?: Snippet;
+    /** A set-up's *Done*, blue, at its foot's right (v0.9 E305, R54's P15): it keeps what's set and closes, as ✕ does. */
+    done?: boolean;
+    /** Its *Delete*, red, at its foot's left (v0.9 E335): one foot for every fly-out with one. */
+    remove?: { label: string; run: () => void };
+  } = $props();
   /** Wide enough for the list, a page of 720 and the fly-out side by side (ruled 12 Dec 2026: a 1920 × 1080 laptop). */
   const FLYOUT_BESIDE = 1460;
   let w = $state(typeof window === "undefined" ? 1920 : window.innerWidth);
@@ -45,7 +67,15 @@
   </div>
   {#if tabs}<div class="ftabs">{@render tabs()}</div>{/if}
   <div class="fbody">{@render children()}</div>
-  {#if foot}<div class="ffoot">{@render foot()}</div>{/if}
+  {#if foot}<div class="ffoot">{@render foot()}</div>
+  {:else if done || remove}
+    <!-- One foot for every set-up (v0.9 E305, E335; P15): *Delete*, red, at its left, *Done*, blue, at its right. -->
+    <div class="ffoot std">
+      {#if remove}<button class="danger" onclick={remove.run}>{remove.label}</button>{/if}
+      <span class="grow"></span>
+      {#if done}<button class="done" onclick={onclose} title="Done: what's set is kept, and it closes">Done</button>{/if}
+    </div>
+  {/if}
 </aside>
 
 <style>
@@ -114,6 +144,16 @@
     gap: 8px;
     padding: 8px 12px;
     border-top: 1px solid var(--line);
+  }
+  .ffoot .grow {
+    flex: 1;
+  }
+  /* Blue, as what keeps your work is (R54's P13). */
+  .ffoot .done {
+    background: var(--fill);
+    color: var(--on-fill);
+    border-color: var(--fill);
+    font-weight: 600;
   }
   .x {
     border: none;
