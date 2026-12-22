@@ -228,8 +228,8 @@
       }}>Remove slot</button
     >
   </div>
-{:else if part === "strip" && ctrl && pick.controller}
-  <!-- The controller itself, in the same line (v0.8 E292). -->
+{:else if part === "strip" && ctrl && (pick.controller || (!pick.plant.length && pick.slot === undefined))}
+  <!-- The controller itself, in the same line (v0.8 E292): picked, or with nothing picked, on its page (v0.9 E312). -->
   <div class="strip">
     <div class="who"><strong>{controllerTag(editor.project, ctrl)}</strong> <span class="hint">the panel's controller</span></div>
     <label>Description <input value={ctrl.description} placeholder="e.g. AHU-1 outstation" onchange={(e) => editor.apply((p) => updateController(p, ctrl.id, { description: e.currentTarget.value }))} /></label>

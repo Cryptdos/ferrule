@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { listKeys, revealPicked } from "../listkeys";
+  import { listKeys, revealPicked, onHead } from "../listkeys";
   import { tick as settled, untrack, type Snippet } from "svelte";
   /**
    * The Controller view (design-v0.4 §4; v0.8 E348): a list, a page and its fly-out, as every Design view. The list is
@@ -135,8 +135,14 @@
     const one = kinds.size === 1 ? [...kinds][0]! : "";
     return one === "DI" || one === "DO" || one === "AI" || one === "AO" ? `io-${one.toLowerCase()}` : "io-mixed";
   }
-  /** The overview shown on its own (v0.9 E67): nothing picked, not the controller's settings, not a spare slot. */
-  const overview = $derived(!editor.designPick.plant.length && editor.designPick.controller === undefined);
+  /**
+   * The controller's page (v0.9 E312): its settings in place and every module's channels, opened by its one row,
+   * *Controller: set-up and channels*, and shown too with nothing picked (E67's overview, which it now is).
+   */
+  const ctrlPage = $derived(!editor.designPick.plant.length && editor.designPick.slot === undefined);
+  /** Its folded controllers (v0.9 E312): the header folds its rows away. */
+  let ctrlFolded: string[] = $state([]);
+  const foldCtrl = (id: string) => (ctrlFolded = ctrlFolded.includes(id) ? ctrlFolded.filter((x) => x !== id) : [...ctrlFolded, id]);
   /** The module the page shows (v0.8 E348): the one picked, or the one whose channel is. */
   const shown = $derived.by(() => {
     const id = editor.designPick.plant[0];
@@ -186,12 +192,17 @@
     if (editor.apply((p) => removeSlot(p, ctrl, at))) editor.designPick = { plant: [] };
   }
   const setUp = $derived(!!shown && setUpFor === shown.id && !picked);
-  let ctrlSetUp = $state(false);
   /** The pick in sight (v0.9 E336): a module, the controller or a point picked from outside the list is scrolled to. */
   let scrollBox: HTMLElement | undefined = $state();
   $effect(() => {
-    void editor.designPick;
-    untrack(() => void settled().then(() => revealPicked(scrollBox)));
+    const pick = editor.designPick;
+    untrack(() => {
+      // Its controller unfolded first, if it's folded (E312).
+      const m = pick.plant.length === 1 ? editor.project.plant.find((p) => p.id === pick.plant[0] && !!p.module) : undefined;
+      const c = m ? controllers.find((x) => x.slots.some((s) => s.module === m.id)) : pick.controller ? controllers.find((x) => x.id === pick.controller) : undefined;
+      if (c && ctrlFolded.includes(c.id)) foldCtrl(c.id);
+      void settled().then(() => revealPicked(scrollBox));
+    });
   });
 </script>
 
@@ -244,13 +255,15 @@
       {/if}
       {#each controllers as c (c.id)}
         {@const mods = modulesOf(editor.project, c)}
-        <button class="crow" class:picked={editor.designPick.controller === c.id && editor.designPick.slot === undefined && !editor.designPick.plant.length} onclick={() => ((editor.designPick = { plant: [], controller: c.id }), (ctrlSetUp = true))} title="The controller itself: its description and prefix">
-          ▾ {controllerTag(editor.project, c)} {c.description || "Controller"} · {c.slots.length} module{c.slots.length === 1 ? "" : "s"}
-        </button>
-        <!-- Back to the overview from a module (v0.9 E67): a row of its own, which doesn't open the controller's settings. -->
-        <div class="mrow ov" role="button" tabindex="-1" class:picked={overview} onclick={() => (editor.designPick = { plant: [] })} onkeydown={() => {}} title="Every module's channels side by side">
-          <strong>Overview</strong>
-          <span class="dim">every module's channels</span>
+        <!-- Its header folds and unfolds it (v0.9 E312, as a system's, E307), no longer a hidden button to its page. -->
+        <div class="crow ghead" role="button" tabindex="-1" aria-expanded={!ctrlFolded.includes(c.id)} title={ctrlFolded.includes(c.id) ? "Show its modules" : "Fold it away"} onclick={onHead(() => foldCtrl(c.id))} onkeydown={() => {}}>
+          <span class="fold" aria-hidden="true">{ctrlFolded.includes(c.id) ? "▸" : "▾"}</span> {controllerTag(editor.project, c)} {c.description || "Controller"} · {c.slots.length} module{c.slots.length === 1 ? "" : "s"}
+        </div>
+        {#if !ctrlFolded.includes(c.id)}
+        <!-- The one way to its page (v0.9 E312; *Overview* before): its set-up, in place, and every module's channels. -->
+        <div class="mrow ov" role="button" tabindex="-1" class:picked={ctrlPage} onclick={() => (editor.designPick = { plant: [], controller: c.id })} onkeydown={() => {}} title="Its description and module views, and every module's channels side by side">
+          <strong>Controller: set-up and channels</strong>
+          <span class="dim">its settings, and every module's channels</span>
         </div>
         {#each c.slots as sl, i (sl.module ?? `spare-${i}`)}
           {@const m = mods.find((x) => x.id === sl.module)}
@@ -268,6 +281,7 @@
             </div>
           {/if}
         {/each}
+        {/if}
       {/each}
     </div>
   </div>
@@ -427,8 +441,8 @@
               <p class="hint pad">{(m.terminals ?? []).length ? `${(m.terminals ?? []).length} terminals, no points: Terminals, in its head, groups them.` : "No terminals yet: Terminals, in its head, makes them."}</p>
             {/if}
           {:else}
-            {#if editor.designPick.controller === c.id && !editor.designPick.plant.length}
-              <!-- The controller itself, or a spare slot: its settings. -->
+            {#if ctrlPage || (editor.designPick.controller === c.id && !editor.designPick.plant.length)}
+              <!-- The controller itself, its settings in place (v0.9 E312), or a spare slot's. -->
               <div class="card"><div class="cbody"><ControllerProps {editor} part="strip" /></div></div>
             {/if}
             {#if !(editor.designPick.controller === c.id && editor.designPick.slot !== undefined)}
@@ -669,8 +683,13 @@
     color: var(--text-2);
     cursor: pointer;
   }
-  .crow.picked {
-    color: var(--accent);
+  /* Lit on hover as one button (v0.9 E312, E307). */
+  .crow:hover {
+    background: var(--hover);
+  }
+  .crow .fold {
+    display: inline-block;
+    width: 12px;
   }
   .mrow {
     display: grid;
