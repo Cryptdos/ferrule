@@ -416,7 +416,7 @@ export function networkData(project: Project): NetworkData {
     const settings = settingsText(net);
     // Its switches (v0.8 E293), each joined to the controller or the switch it hangs from.
     const sw = o.switches.map((s) => s.item.id);
-    const switches = o.switches.map((s) => ({ tag: tagOf(s.item), description: s.item.description, via: sw.indexOf(s.via) }));
+    const switches = o.switches.map((s) => ({ tag: tagOf(s.item), id: s.item.id, description: s.item.description, via: sw.indexOf(s.via) }));
     const via = devices.map((d) => sw.indexOf(o.via.get(d.id) ?? ""));
     // Its sets (v0.8 E295, E299), a group of them where the wiring reaches its block; not wired, where they sit
     // among its plant (drawn: after it). A box for each set.
@@ -432,10 +432,12 @@ export function networkData(project: Project): NetworkData {
     const back = net.kind === "bus" ? backInPanel(project, net) : "";
     // Leaving a gateway's or level converter's port (v0.8 E324): drawn from its box, where it's drawn.
     const src = net.port ? project.plant.find((p) => p.id === net.port!.plant) : undefined;
+    // By the item (v0.9 E290): its id, never its tag, so two not yet drawn (both *U?*) aren't one.
     return {
       net,
-      ...(src?.equipment ? { from: tagOf(src) } : {}),
+      ...(src?.equipment ? { from: src.id } : {}),
       devices: devices.map(tagOf),
+      ids: devices.map((d) => d.id),
       ...(descriptions.some(Boolean) ? { descriptions } : {}),
       ...(runs.length ? { runs } : {}),
       ...(back ? { back } : {}),
@@ -452,7 +454,7 @@ export function networkData(project: Project): NetworkData {
         const r = run(on);
         const owner = on.port ? project.plant.find((p) => p.id === on.port!.plant) : undefined;
         const address = owner ? addressText(on, owner) : "";
-        const others = r.devices.map((tag, i) => ({ tag, ...(r.descriptions?.[i] ? { description: r.descriptions[i]! } : {}), ...(r.addresses?.[i] ? { address: r.addresses[i]! } : {}) }));
+        const others = r.devices.map((tag, i) => ({ tag, ...(r.ids?.[i] ? { id: r.ids[i]! } : {}), ...(r.descriptions?.[i] ? { description: r.descriptions[i]! } : {}), ...(r.addresses?.[i] ? { address: r.addresses[i]! } : {}) }));
         return {
           net: on.id,
           heading: [on.name, on.protocol, settingsText(on)].filter(Boolean).join(" · "),

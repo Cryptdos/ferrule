@@ -17,7 +17,8 @@ describe("E338: the keyboard into a fly-out", () => {
     expect(fly.includes("const opener = typeof document === \"undefined\" ? null : (document.activeElement as HTMLElement | null);")).toBe(true);
     expect(fly.includes("opener.focus({ preventScroll: true })")).toBe(true);
     expect(fly.includes('<button class="x" title="Close (Esc)" onclick={close}>')).toBe(true);
-    expect(fly.includes('<button class="done" onclick={close}')).toBe(true);
+    // Greyed, saying why, where its set-up can't be finished yet (v0.9 E290).
+    expect(fly.includes('<button class="done" disabled={!!doneOff} onclick={close}')).toBe(true);
     expect((fly.match(/\n      close\(\);\n/g) ?? []).length).toBe(1);
   });
   test("Tab off its last stop goes on to the page, not trapped", () => {

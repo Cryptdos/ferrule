@@ -42,7 +42,8 @@ describe("E324b: a bus leaving the gateway's port", () => {
     const d = networkData(project);
     const mb = d.buses.find((r) => r.net.name === "M-Bus from the gateway")!;
     expect(mb.port).toBe(`${plant.mbusGateway!.tag} MBUS1`);
-    expect(mb.from).toBe(plant.mbusGateway!.tag);
+    // By the item since v0.9 E290.
+    expect(mb.from).toBe(plant.mbusGateway!.id);
     const dg = networkDiagram(d);
     const t = texts(dg.prims);
     expect(t.some((x) => x.startsWith(`${plant.mbusGateway!.tag} MBUS1: M-Bus from the gateway`))).toBe(true);

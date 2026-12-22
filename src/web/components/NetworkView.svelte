@@ -34,14 +34,19 @@
   const equipment = $derived(equipmentOf(editor.project));
   let equipPick: string | null = $state(null);
   const eqPick = $derived(equipment.find((q) => q.id === equipPick));
-  /** Network equipment by its tag on the diagram (v0.9 E69, E70). */
-  const eqByTag = $derived(new Map(equipment.map((q) => [plantLabel(q), q])));
+  /** Network equipment by the item on the diagram (v0.9 E69, E70; by its id since E290, never its tag, two *U?* not one). */
+  const eqById = $derived(new Map(equipment.map((q) => [q.id, q])));
+  /** An item as Network names it (v0.9 E290): its description first, its tag after it once it has one (not *U?*). */
+  const named = (it: { description?: string; tag: string; prefix?: string }) => {
+    const tag = plantLabel(it as never);
+    return it.description ? `${it.description}${tag.endsWith("?") ? "" : ` · ${tag}`}` : tag;
+  };
   /**
    * A click on the diagram (v0.9 E70): a piece of network equipment's box picks it; a network's line or words, or a
    * device's box on it, pick the network. The controller's box isn't Network's to pick.
    */
   function diagramPick(q: { net?: string; of?: string }) {
-    const eq = q.of ? eqByTag.get(q.of) : undefined;
+    const eq = q.of ? eqById.get(q.of) : undefined;
     if (eq) {
       equipPick = eq.id;
       return;
@@ -51,7 +56,7 @@
       equipPick = null;
     }
   }
-  const diagramCanPick = (q: { net?: string; of?: string }) => (q.of ? eqByTag.has(q.of) : false) || !!q.net;
+  const diagramCanPick = (q: { net?: string; of?: string }) => (q.of ? eqById.has(q.of) : false) || !!q.net;
   const eqDevices = $derived((editor.project.devices ?? []).filter((d) => suitsKind(d, "netEquipment")));
   let dragPort: string | undefined = $state();
   let addCount = $state(1);
@@ -239,8 +244,8 @@
       {#each listFolded.includes("equipment") ? [] : equipment.filter((x) => !onlyCheck || flags.has(x.id)) as q (q.id)}
         {@const qf = equipMark(q)}
         <div class="row" class:picked={q.id === eqPick?.id} role="button" tabindex="-1" onclick={() => (equipPick = q.id)} onkeydown={() => {}}>
-          <strong>{plantLabel(q)}</strong>
-          <span class="dim n">{equipmentLabel(q.equipment!)}</span>
+          <strong>{q.description || plantLabel(q)}</strong>
+          <span class="dim n">{[equipmentLabel(q.equipment!), q.description && !plantLabel(q).endsWith("?") ? plantLabel(q) : ""].filter(Boolean).join(" · ")}</span>
           <span class="dim">{portsText(q)}</span>
           {#if qf}<span class="dot {qf.level}" title={qf.said}>{qf.text}</span>{/if}
         </div>
@@ -258,8 +263,8 @@
         <div class="phead">
           <span class="tile"><Icon name="network" size={18} /></span>
           <div class="ptitle">
-            <strong class="tag">{plantLabel(q)}</strong>
-            <span class="sub">{[equipmentLabel(q.equipment!), q.description, portsText(q)].filter(Boolean).join(" · ")}</span>
+            <strong class="tag">{q.description || plantLabel(q)}</strong>
+            <span class="sub">{[equipmentLabel(q.equipment!), q.description && !plantLabel(q).endsWith("?") ? plantLabel(q) : "", portsText(q)].filter(Boolean).join(" · ")}</span>
           </div>
           <span class="grow"></span>
           <button class="icon" class:active={setUp} onclick={() => (setUp = !setUp)} title="Set up: its kind, device and description"><Icon name="setup" /></button>
@@ -289,7 +294,7 @@
           <span class="q" title="Every network as the network sheet draws it, the picked network or equipment in the accent; click a box or a network's line to pick it. Place as sheet and Export PDF are on Design's bar">?</span></div>
         <div class="picture">
           <svg viewBox="-2 -2 {diagram.w + 4} {diagram.h + 4}" style:aspect-ratio="{diagram.w + 4} / {diagram.h + 4}" style="--prim-ink: var(--text); --paper: var(--raised)">
-            <Prims prims={diagram.prims} pick={eqPick ? undefined : net?.id} pickOf={eqPick ? plantLabel(eqPick) : undefined} onpick={diagramPick} canPick={diagramCanPick} />
+            <Prims prims={diagram.prims} pick={eqPick ? undefined : net?.id} pickOf={eqPick ? eqPick.id : undefined} onpick={diagramPick} canPick={diagramCanPick} />
           </svg>
         </div>
       </div>
@@ -482,7 +487,19 @@
     </div>
     {#if setUp && eqPick}
       {@const q = eqPick}
-      <Flyout title="Equipment: {plantLabel(q)}" hint="{equipmentLabel(q.equipment!)} · Esc closes it" icon="setup" onclose={() => (setUp = false)} done remove={{ label: "Delete equipment", run: () => { if (confirm(`Delete ${plantLabel(q)}? Its block on a sheet goes with it.`)) { editor.apply((p) => deletePlant(p, q.id)); equipPick = null; } } }}>
+      <!-- Network equipment must have a description (v0.9 E290): its set-up can't be finished without one, only thrown
+           away (Delete); Done is greyed, and ✕ or Esc says so. -->
+      <Flyout
+        title="Equipment: {q.description || plantLabel(q)}"
+        hint="{equipmentLabel(q.equipment!)} · Esc closes it"
+        icon="setup"
+        onclose={() => {
+          if (!q.description.trim()) return void editor.flash("Network equipment needs a description: give it one, or Delete it");
+          setUp = false;
+        }}
+        done
+        doneOff={q.description.trim() ? undefined : "Give it a description first: network equipment always has one"}
+        remove={{ label: "Delete equipment", run: () => { if (confirm(`Delete ${q.description || plantLabel(q)}? Its block on a sheet goes with it.`)) { editor.apply((p) => deletePlant(p, q.id)); equipPick = null; setUp = false; } } }}>
         <div class="sel eqsel">
           <div class="pair">
             <label>Kind
@@ -563,7 +580,7 @@
               if (v) editor.apply((p) => putOnNetwork(p, [v], net.id));
             }}>
               <option value="">Put a device on it…</option>
-              {#each candidates as c (c.id)}<option value={c.id}>{plantLabel(c)} {c.description}</option>{/each}
+              {#each candidates as c (c.id)}<option value={c.id}>{named(c)}</option>{/each}
             </select>
           {/if}
           <p class="hint">{#if order.drawn}Its port is wired, so its devices and their order come from the drawing: followed from the port to each device's {net.kind === "lan" ? "Ethernet or serial" : "serial"} port and on.{:else}Order is the row order in the table: moving a device here moves its row.{/if}</p>
@@ -605,8 +622,13 @@
             <select value={net.port ? `${net.port.plant}|${net.port.group}` : ""} onchange={(e) => { const v = e.currentTarget.value; const [plant, group] = v.split("|"); editor.apply((p) => updateNetwork(p, net.id, { port: v ? { plant: plant!, group: group! } : null })); stepPicked(e); }}
               title={net.kind === "lan" ? "The switch's (or a device's) ports it's on: a group of Ethernet ports, or of terminals marked as a serial port, in Terminals…" : "The controller's (or a device's) serial port it's on: a group of terminals marked as a serial port in Terminals…"}>
               <option value="">Not set</option>
-              <!-- A LAN can be on a group of Ethernet ports, a switch's (v0.6 E48). -->
-              {#each editor.project.plant.flatMap((it) => [...new Set([...portGroups(it), ...(net.kind === "lan" ? ethernetGroups(it) : [])])].map((g) => ({ it, g }))) as o (o.it.id + o.g)}<option value="{o.it.id}|{o.g}">{plantLabel(o.it)} {o.g}</option>{/each}
+              <!-- A LAN can be on a group of Ethernet ports, a switch's (v0.6 E48). By the item (v0.9 E290), grouped by device,
+                   each reading its description first: *Media Converter 2 · COM A*. -->
+              {#each editor.project.plant.map((it) => ({ it, gs: [...new Set([...portGroups(it), ...(net.kind === "lan" ? ethernetGroups(it) : [])])] })).filter((x) => x.gs.length) as o (o.it.id)}
+                <optgroup label={named(o.it)}>
+                  {#each o.gs as g (g)}<option value="{o.it.id}|{g}">{o.it.description || plantLabel(o.it)} · {g}</option>{/each}
+                </optgroup>
+              {/each}
             </select>
           </label>
     {:else if k.startsWith("f:")}
