@@ -15,7 +15,7 @@
   import { formLabel } from "../../core/points";
   import { terminalLabel } from "../../core/terminals";
   import { deviceAddresses } from "../../core/addresses";
-  import { familyOf, freeTag, tagFamilies, tagTaken } from "../tagfamilies";
+  import { familyBare, familyOf, freeTag, tagFamilies, tagTaken } from "../tagfamilies";
   import type { Editor } from "../editor.svelte";
   import { answerStep, clearPlantStep, plantTodo, type PlantStep } from "../../core/steps";
   import FieldInput from "./FieldInput.svelte";
@@ -67,7 +67,11 @@
     else if (plant.tag) tagWay = "typed";
     else if (!families.length) tagWay = "renumber";
   });
-  const proposed = $derived(tagWay === "family" && family && letters.trim() ? freeTag(editor.project, family, letters.trim(), plant.id) : "");
+  /**
+   * The family's next free (v0.9 E295: a family is everything up to its unit number), once its letters are typed, or at
+   * once where the family's tags end at their number (*FCU-04-N-01*).
+   */
+  const proposed = $derived(tagWay === "family" && family && (letters.trim() || familyBare(editor.project, family, plant.id)) ? freeTag(editor.project, family, letters.trim(), plant.id) : "");
 
   const set = (patch: PlantDesign) => editor.apply((p) => setPlantDesign(p, plant.id, patch));
   function giveDevice(id: string) {
