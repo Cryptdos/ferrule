@@ -2255,6 +2255,15 @@
   - *As drafted:* KS-01's X5 has its last two feed-throughs blue, for neutrals, a device of their own the grey's size, so none between them; none is taken off there to start.
   - *To look at once built:* KS-01's X5 in its window, on the layout and on the pick list; a plate taken off and put back.
 
+## For the next build
+
+*Logged 22 Dec 2026, on your word in chat while PR 7 was being built, with your photos of panels as you saw them that day (kept out of the repo). **Ruled** is your word; **as drafted** is Claude's, to strike or change.*
+
+- [ ] **E345. A device's label, one, on the trunking above it, as an annotation of its words.** *Tweak, over v0.9 E253 and E286. `devicelabels.ts` (`labelsEach()`: two a device, one on it and one beside it, or one with *Second label* at *None*; `secondLabels()`, drawn on a run's lid or on the backplate), the Panel window's *Second label*, SC-18, LA-117.* *Your words:* device labels are more of a suggestion: you've always seen one label, mounted on the trunking; sometimes one on the part, and rarely, on occasion, one on the backplate. For the 3D and the drawings, just show it on the trunking. Then: a label is basically an annotation on the panel of what's on it; supporting labels as such becomes difficult, making sure what's on one matches what's available as a label.
+  - **Ruled 22 Dec 2026: one a device, on the trunking above it,** drawn there in 3D and on layouts. The label on the part goes, and *Second label*'s backplate choice with it; the inventory counts one each.
+  - *As drafted:* an annotation of its words, never matched to a stock item: Schedules' *Device labels* still lists each to print, and one with no trunking above it is still said there, for the builder's judgement. A door device's on its back stays.
+  - *To look at once built:* KS-01's backplates in 3D and on their layouts; *Device labels* and the inventory's count.
+
 ## Looked at and left as they are
 
 - **E68's colours** (ruled 17 Dec 2026, on 0.9.62): a Check warning and steps left both amber, as built; red for an error.
@@ -2277,6 +2286,8 @@
 - **MCCBs on a pan assembly's ways** (ruled 20 Dec 2026, with E268): not something you'd build. It's easy to add if it's ever asked for. One as the pan's incomer is in E268.
 - **Opening a door in 3D working its door switch** (ruled 21 Dec 2026, from the sweep): left. A door switch is worked by hand in Simulate, as any input is (E275).
 - **A window's red close** (ruled 21 Dec 2026, from the UX review, B13): kept. *Your words:* red pulls the eye to *I can close this to get it out of my way*. A fly-out's stays a grey ✕; P13 notes the window's as its one exception.
+- **Stickers** (ruled 22 Dec 2026, from your photos of a panel): not modelled or drawn. A danger or warning sticker isn't a build requirement and needn't be seen in 3D or on a layout; adding one is a builder's nicety. Label plates are for what a panel must say.
+- **A clear insulated cover over a row of breakers** (ruled 22 Dec 2026, from your photos): left out. It's made to order, laser cut, and needs tooling of its own, a minor thing for a panel shop starting out, and it does little to insulate: finger-safe breakers and trunking lids do that job. A generic part laid over the breakers would hide them in 3D, so there's no stand-in either.
 
 ## Carried from v0.8, to rule
 
