@@ -40,6 +40,15 @@ button {
 button:hover:not(:disabled) {
   border-color: var(--text-3);
 }
+/* A Design list holding the keyboard (v0.9 E337): outlined, and the row it's on. */
+.klist:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.klist:focus-visible .kat {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
 button:disabled {
   opacity: 0.45;
   cursor: default;

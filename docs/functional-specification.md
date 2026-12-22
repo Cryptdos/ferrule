@@ -365,6 +365,7 @@ Design lists what the panel has before anything is drawn: systems, plant and poi
 - **DE-137** **Each point of a module has a form of its own, in its *Terminals*** (v0.9 E294): a *Form* column, on the row of each point's first terminal, every form grouped as a point's are, so a *24V out* that *Generate* gave a channel's form is set to *Power output* where it is (a channel's set-up has no *Form*, and a universal channel's had none anywhere). A point whose form isn't a channel's isn't a channel: it isn't offered to a point, *Suggest* never uses it, and a plant point on one is Check's error (CK-135). A plant's points are set up in Design (DE-19), so a plant's *Terminals* has no *Form*.
 - **DE-138** **Every set-up fly-out ends with one foot** (v0.9 E305, E335, R54's P15): *Done*, blue, at its right, keeping what's set and closing it, as ✕ does; and where the thing is deleted from its fly-out, *Delete*, red, at its left: a point's (*Delete point*), a network's (*Delete network*) and a piece of equipment's (*Delete equipment*), each where it had its own place before (at the right under the steps, at the left under them, full width). A plant's, a part's, a module's and a channel's fly-outs have *Done* alone: plant, modules, the controller and systems keep their *Delete* in their page head's ··· (P5). *New plant* keeps its own foot, *Throw away* and *Done* (DE-12).
 - **DE-139** **A fly-out takes the keyboard as it opens** (v0.9 E338): onto its open step's first box or button (a plant's *Device* search, a point's *IO type*), else its first step still to set, else its name or description box. Tab goes through the fly-out first, then on to the page beside it, so nothing's trapped. Esc, ✕ or *Done* closes it and puts the keyboard back on what opened it: the button (its head's *Set up*, a point's *Set up*), or the list's row (DE-140).
+- **DE-140** **Design's lists are worked from the keyboard** (v0.9 E337): the plant list, Parts, the modules and the networks with their equipment are each one Tab stop, outlined while it holds the keyboard (before it Tab went from the chips to the groups' fold buttons, past every row). ↑ and ↓ move the pick, its page following, a group's header picked on the way (outlined, not folded); Home and End the first and the last; Space ticks or unticks a row, as Ctrl and a click does, and Shift with ↑ or ↓ ticks a range, as Shift and a click does (DE-141); Enter opens its set-up (DE-139 puts the keyboard in it) and Esc closes it, the keyboard back on the list; ← and → fold and unfold a group whose header is picked. While a list holds the keyboard, the bottom bar shows its keys, rows of their own in `keys.ts` (R41).
 
 ### Suggest…
 
@@ -1172,6 +1173,10 @@ Design's findings appear only once a project uses Design.
 | `Ctrl+V` | Paste a picture (Annotate) | – | – | – |
 | `Del` / `Backspace` | Delete | Remove from the GA | – | – |
 | `R` | Turn a part that turns, or switch an earth block (or one being placed) | Rotate | – | – |
+| `↑` `↓` · `Home` `End` | – | – | – | In a list holding the keyboard (v0.9 E337): move the pick, its page following |
+| `Space` · `Shift+↑` `↓` | – | – | – | In a list: tick or untick one (as `Ctrl+click`); tick a range (as `Shift+click`) (v0.9 E325, E337) |
+| `Enter` · `Esc` | – | – | – | In a list: open its set-up; close it again (v0.9 E337, E338) |
+| `←` `→` | – | – | – | In a list: fold and unfold a group whose header is picked (v0.9 E337) |
 | Arrows | Nudge 1 unit (`Shift`: 2) | Nudge 1 mm (`Shift`: 5 mm; LA-59) | – | – |
 | `W` | Wire tool (Draft) | – | – | – |
 | `B` | Section tool (Annotate) | – | – | – |

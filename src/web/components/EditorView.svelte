@@ -984,7 +984,8 @@
        the sheet, the zoom and when it was last saved. Nothing on it is a button; a newer release is a link (v0.9 E80). -->
   <footer class="bottombar" aria-label="Status">
     <div class="bb-hints" role="note" aria-label="Keys">
-      {#if bench !== "design" && editor.bar?.rows.length}
+      <!-- In Design only a list's keys, while it holds the keyboard (v0.9 E337). -->
+      {#if (bench !== "design" || editor.bar?.list) && editor.bar?.rows.length}
         {#if editor.bar.title}<span class="bb-title">{editor.bar.title}</span>{/if}
         {#each editor.bar.rows as r (r.id)}<span class="bb-row" class:lit={r.lit}><span class="bb-key">{r.key}</span> {r.does}</span>{/each}
       {/if}

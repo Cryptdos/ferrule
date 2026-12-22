@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { listKeys } from "../listkeys";
   import type { Snippet } from "svelte";
   /**
    * The Controller view (design-v0.4 §4; v0.8 E348): a list, a page and its fly-out, as every Design view. The list is
@@ -201,7 +202,7 @@
   >
     <!-- Controller's own, from the bar (v0.8 E348): + Module, Unallocate, Suggest…, with its list. -->
     {#if actions}<div class="acts">{@render actions()}</div>{/if}
-    <div class="scroll">
+    <div class="scroll" use:listKeys={{ editor, name: "Modules" }}>
       <!-- Its Check chip (v0.8 E348): only the modules Check flags. -->
       <div class="chiprow" role="group" aria-label="Show">
         <button class="chip" class:on={!onlyCheck} onclick={() => (onlyCheck = false)}>All</button>
@@ -217,7 +218,7 @@
         <div
           class="pt"
           role="button"
-          tabindex="0"
+          tabindex="-1"
           class:picked={picked?.plant === u.plant && picked.point === u.point}
           class:stuck={!!why}
           draggable={!why}

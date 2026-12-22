@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { listKeys } from "../listkeys";
   import type { Snippet } from "svelte";
   /**
    * Equipment's *Parts* list (v0.8 E265, once Design's Devices view, v0.5 A70): everything drawn that needs a device,
@@ -92,7 +93,7 @@
     <button class="chip" class:on={filter === "notplaced"} onclick={() => (filter = "notplaced")}>Not placed {counts.notplaced}</button>
     <button class="chip" class:on={filter === "check"} onclick={() => (filter = "check")} title="Check flags them">Check {counts.check}</button>
   </div>
-  <div class="scroll">
+  <div class="scroll" use:listKeys={{ editor, name: "Parts" }}>
     {#if !every.length}
       <p class="hint pad">Nothing yet. Parts show here once they're drawn in Draft, modules once they're made.</p>
     {:else if !rows.length}

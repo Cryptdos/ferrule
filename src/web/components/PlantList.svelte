@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { listKeys } from "../listkeys";
   import type { Snippet } from "svelte";
   /**
    * Equipment's *Plant* list (v0.8 E265): plant grouped by system, a line each with its tag, description, points, and
@@ -129,7 +130,7 @@
     <button class="chip" class:on={filter === "check"} onclick={() => (filter = "check")} title="Check flags them">Check {counts.check}</button>
     <button class="chip" class:on={filter === "nodevice"} onclick={() => (filter = "nodevice")} title="No device yet">No device {counts.nodevice}</button>
   </div>
-  <div class="scroll">
+  <div class="scroll" use:listKeys={{ editor, name: "Plant" }}>
     {#if !editor.project.plant.some((p) => !p.module)}
       <p class="hint pad">No plant yet. <strong>New system</strong> groups plant ("Chilled water"); <strong>New plant</strong> adds one, to give points on its page.</p>
     {/if}

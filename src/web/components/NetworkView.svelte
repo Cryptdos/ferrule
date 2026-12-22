@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { listKeys } from "../listkeys";
   import { asTag } from "../tagbox";
   import { suitsKind } from "../../core/devices";
   import type { Snippet } from "svelte";
@@ -186,7 +187,7 @@
           {#each EQUIPMENT_KINDS as k (k.value)}<option value={k.value}>{k.label}</option>{/each}
         </select>
     </div>
-    <div class="scroll">
+    <div class="scroll" use:listKeys={{ editor, name: "Networks" }}>
       <!-- Its Check chip (v0.8 E348): only what Check flags. -->
       <div class="chiprow" role="group" aria-label="Show">
         <button class="lchip" class:on={!onlyCheck} onclick={() => (onlyCheck = false)}>All</button>

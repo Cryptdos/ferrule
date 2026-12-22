@@ -52,7 +52,9 @@ export type KeyContext =
   | "sheet-list"
   | "window-title"
   /** A fly-out holding the keyboard (v0.9 E338). */
-  | "fly-out";
+  | "fly-out"
+  /** A Design list holding the keyboard (v0.9 E337): its rows, and its group headers. */
+  | "design-list";
 
 type Mod = "shift" | "ctrl" | "alt";
 
@@ -136,6 +138,12 @@ export const KEYS = [
   // A fly-out (v0.9 E338): Tab goes through it, then on to the page; Shift+Tab back as anywhere.
   { id: "fly-tab", on: ["fly-out"], key: "Tab", does: "through the fly-out, then on to the page beside it" },
   { id: "fly-back", on: ["fly-out"], key: "Shift+Tab", does: "back through it", mods: ["shift"] },
+  // Design's lists (v0.9 E325, E337): picked as any Windows list is, and worked from the keyboard.
+  { id: "list-tick", on: ["design-list"], key: "Ctrl+click · Space", does: "tick or untick one", mods: ["ctrl"] },
+  { id: "list-range", on: ["design-list"], key: "Shift+click · Shift+↑ ↓", does: "tick the range from the last ticked", mods: ["shift"] },
+  { id: "list-move", on: ["design-list"], key: "↑ ↓ · Home · End", does: "move the pick, its page following" },
+  { id: "list-open", on: ["design-list"], key: "Enter · Esc", does: "open its set-up, and close it again" },
+  { id: "list-fold", on: ["design-list"], key: "← →", does: "fold and unfold a picked group" },
 ] as const satisfies readonly KeyRow[];
 
 export type KeyId = (typeof KEYS)[number]["id"];
