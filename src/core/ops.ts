@@ -1811,6 +1811,32 @@ export function updatePin(
   updatePlant(project, plantId, {});
 }
 
+/**
+ * A terminal ticked or unticked on a point (v0.9 E306): ticked, it's this point's, taken off any other it was on;
+ * unticked, it's taken off this point only (a common another point shares keeps it there). The name link underneath
+ * (`pointOfPin()`) is the same one the terminals editor sets, so the two agree. Its roles go with it (`cleanPoints()`).
+ */
+export function tickPointPin(project: Project, plantId: string, pointName: string, pin: string, on: boolean): void {
+  const item = getPlant(project, plantId);
+  const key = keyOfTerminal(item, pin);
+  if (!item.terminals.includes(key)) throw new OpError(`No terminal ${pin}`);
+  if (!(item.points ?? []).some((p) => p.name === pointName)) throw new OpError(`No point "${pointName}"`);
+  item.points = (item.points ?? []).map((p) => {
+    if (p.name === pointName) return { ...p, pins: on ? item.terminals.filter((t) => t === key || p.pins.includes(t)) : p.pins.filter((t) => t !== key) };
+    return on ? { ...p, pins: p.pins.filter((t) => t !== key) } : p;
+  });
+  updatePlant(project, plantId, {});
+}
+
+/** A terminal added to a plant and ticked on one of its points at once (v0.9 E306): its number the next free. */
+export function addPointPin(project: Project, plantId: string, pointName: string): string {
+  const item = getPlant(project, plantId);
+  const n = nextPinNumber(item);
+  addPin(project, plantId, n);
+  tickPointPin(project, plantId, pointName, n, true);
+  return n;
+}
+
 /** Add a pin at the end, or after a given one. */
 export function addPin(project: Project, plantId: string, number: string, after?: string): void {
   const item = getPlant(project, plantId);

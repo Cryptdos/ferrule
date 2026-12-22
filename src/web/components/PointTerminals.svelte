@@ -7,7 +7,7 @@
    * (Design) and a module's (Controller), so a point is set up one way.
    */
   import { POINT_ROLES, ROLE_NOTES, type IoPoint, type PinRole, type PlantItem, type PointForm } from "../../core/model";
-  import { updatePoint } from "../../core/ops";
+  import { addPointPin, tickPointPin, updatePoint } from "../../core/ops";
   import { rolesFor } from "../../core/modules";
   import { formLabel, plantCommons, roleProblems, signalPins } from "../../core/points";
   import { terminalLabel } from "../../core/terminals";
@@ -18,6 +18,26 @@
   /** Its form's roles; a module's digital output's by its kind (v0.9 E61): IN, NO, and NC on a changeover relay only. */
   const offered = $derived(rolesFor(editor.project, item, point));
   const setRole = (pin: string, role: PinRole | "") => editor.apply((p) => updatePoint(p, item.id, point.name, { roles: { [pin]: role } }));
+
+  /**
+   * A plant's terminals, every one, to tick (v0.9 E306; before it only those given the point's name in its terminals
+   * showed): ticking ties one to this point, moving it off another (the list says so, *moved from Alarm*); unticking
+   * frees it from this point. *New terminal* adds one to the plant, ticked, without leaving the step. A module's are its
+   * Terminals window's, as before.
+   */
+  let moved: Record<string, string> = $state({});
+  /** The other point a terminal is on, if any. */
+  const onOther = (t: string) => (item.points ?? []).find((q) => q.name !== point.name && q.pins.includes(t))?.name;
+  function tickPin(t: string, on: boolean) {
+    const from = on ? onOther(t) : undefined;
+    if (!editor.apply((p) => tickPointPin(p, item.id, point.name, t, on))) return;
+    if (on && from) moved = { ...moved, [t]: from };
+    else if (!on) {
+      const { [t]: _gone, ...rest } = moved;
+      moved = rest;
+    }
+  }
+  const newTerminal = () => editor.apply((p) => void addPointPin(p, item.id, point.name));
 
   /** The quick reference on terminals' roles (v0.6 E27): the form picked, or every form. */
   let roleRef: "" | "form" | "all" = $state("");
@@ -69,7 +89,32 @@
     {/if}
   </div>
 {/if}
-{#if !point.pins.length}
+{#if !item.module}
+  <div class="ticks" role="group" aria-label="{point.name}'s terminals">
+    {#each item.terminals as t (t)}
+      {@const mine = point.pins.includes(t)}
+      {@const other = onOther(t)}
+      <div class="trow" class:mine>
+        <label class="tick"><input type="checkbox" checked={mine} onchange={(e) => tickPin(t, e.currentTarget.checked)} /> <span class="pin">{terminalName(t, point.name)}</span></label>
+        {#if mine && moved[t]}<span class="was">moved from {moved[t]}</span>{:else if !mine && other}<span class="was" title="Ticking it here moves it from {other}">{other}</span>{/if}
+        {#if mine && offered.length}
+          <!-- Its role as chips (v0.8 E346), from its form's roles; picked again, it's let go. -->
+          <span class="chips" role="group" aria-label="{terminalName(t, point.name)}'s role">
+            {#each offered as r (r.role)}<button type="button" class="chip" class:on={point.roles?.[t] === r.role} title={r.does} onclick={() => setRole(t, point.roles?.[t] === r.role ? "" : r.role)}>{r.label}</button>{/each}
+          </span>
+        {/if}
+      </div>
+    {:else}
+      <p class="hint">The plant has no terminals yet.</p>
+    {/each}
+    <button class="small newterm" onclick={newTerminal} title="A terminal added to the plant, its next number, ticked for this point">+ New terminal</button>
+  </div>
+  {@const sp = signalPins(point)}
+  {@const commons = plantCommons(item)}
+  {#if offered.length && sp.sig && !sp.ret && commons.length && point.form !== "contact" && point.form !== "dry-in" && point.form !== "supply-in" && point.form !== "supply-out" && point.form !== "supply-io"}
+    <div class="pinrole ret"><span>Return</span><span>{commons.map((c) => terminalName(c, point.name)).join(", ")}, the plant common</span></div>
+  {/if}
+{:else if !point.pins.length}
   <p class="hint">None yet.</p>
 {:else if offered.length}
   {#each point.pins as x (x)}
@@ -97,6 +142,44 @@
 {/if}
 
 <style>
+  /* Every terminal, to tick (v0.9 E306): its tick and name, where else it is, and once ticked its role's chips. */
+  .ticks {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 4px 0;
+  }
+  .trow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    min-height: 24px;
+  }
+  .trow .tick {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 5.5em;
+    font-size: 12px;
+  }
+  .trow .was {
+    font-size: 12px;
+    color: var(--text-3);
+  }
+  .trow .chips {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .newterm {
+    align-self: flex-start;
+    margin-top: 4px;
+  }
+  .small {
+    font-size: 12px;
+    padding: 2px 8px;
+  }
   .pinrole.chips {
     display: flex;
     flex-wrap: wrap;
