@@ -40,7 +40,8 @@ describe("E348: each view a list, a page and its fly-out", () => {
   test("Parts: chips; a part's device in its Set up", () => {
     const m = markup(src("DevicesView.svelte"));
     for (const c of [">All</button>", "No device {counts.nodevice}", "Not placed {counts.notplaced}"]) expect(m).toContain(c);
-    expect(markup(src("PartPage.svelte"))).toContain("<DeviceProps");
+    // Its device is edited in the Devices window, not on a second tab here (v0.9 E334).
+    expect(markup(src("PartPage.svelte"))).not.toContain("<DeviceProps");
   });
   test("Controller: Unallocated one row until something's in it, then its modules in rail order with how full each is", () => {
     const m = markup(src("ControllerView.svelte"));

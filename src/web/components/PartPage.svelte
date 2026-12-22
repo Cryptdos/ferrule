@@ -8,7 +8,6 @@
   import { deviceCell, kindColumns, sizeText, DEVICE_COL_LABELS } from "../../core/devices";
   import { setDevices } from "../../core/ops";
   import type { Editor } from "../editor.svelte";
-  import DeviceProps from "./DeviceProps.svelte";
   import DeviceSetUp from "./DeviceSetUp.svelte";
   import Flyout from "./Flyout.svelte";
   import Icon from "./Icon.svelte";
@@ -31,8 +30,6 @@
   /** *Set up* (v0.8 E348): its device in the fly-out, for the part it was opened on. */
   let setUpFor = $state("");
   const setUp = $derived(!!row && setUpFor === row.key);
-  const allRows = $derived(deviceRows(editor.project));
-  let tab: "steps" | "edit" = $state("steps");
   let menu = $state(false);
 </script>
 
@@ -47,7 +44,7 @@
         <span class="sub">{[row.what || row.type, strip ? stripSays : dev ? dev.name : bySize ? "by its size" : "no device yet"].join(" · ")}</span>
       </div>
       <span class="grow"></span>
-      {#if !strip}<button class="icon" class:active={setUp} onclick={() => ((setUpFor = setUp ? "" : row.key), (tab = "steps"))} title="Set up: its device, as steps"><Icon name="setup" /></button>{/if}
+      {#if !strip}<button class="icon" class:active={setUp} onclick={() => (setUpFor = setUp ? "" : row.key)} title="Set up: its device, as steps"><Icon name="setup" /></button>{/if}
       <!-- Its *···* (v0.9 E57, P4, P5): what's needed now and then, not a text button among the icons. -->
       <span class="menu" use:dismiss={{ isOpen: () => menu, close: () => (menu = false) }}>
         <button class="icon" class:active={menu} aria-label="More" title="Go to it on the drawing" aria-haspopup="menu" onclick={() => (menu = !menu)}><Icon name="more" /></button>
@@ -119,33 +116,21 @@
     <DeviceSetUp {editor} keys={editor.deviceTicks} />
   </Flyout>
 {:else if row && setUp && !strip}
-  <!-- Its device as steps (v0.8 E348), and the device itself edited on its second tab. -->
+  <!-- Its device as steps (v0.8 E348), and only them (v0.9 E334: no tab bar; its device was edited on a second tab, a
+       second place for what's the Devices window's, R48). Once one is picked, *Edit in Devices →*, as a point's says. -->
   <Flyout title="Part: {row.tag || row.type}" hint="{row.what || row.type} · Esc closes it" icon="devices" onclose={() => (setUpFor = "")} done>
-    {#snippet tabs()}
-      <button class="ftab" class:on={tab === "steps"} onclick={() => (tab = "steps")}>Its device</button>
-      {#if dev}<button class="ftab" class:on={tab === "edit"} onclick={() => (tab = "edit")} title="Every part given it follows">Edit {dev.name}</button>{/if}
-    {/snippet}
-    {#if tab === "edit" && dev}
-      <DeviceProps {editor} rows={allRows} pick={{ device: dev.id }} />
-    {:else}
-      {#key row.key}<DeviceSetUp {editor} keys={[row.key]} />{/key}
-    {/if}
+    {#key row.key}<DeviceSetUp {editor} keys={[row.key]} />{/key}
+    {#if dev}<p class="note">What it takes, draws and sets are its device's, {dev.name}. Set on its device. <button class="link" onclick={() => editor.goToDevice(dev.id)} title="The Devices window with its device picked, to edit it: every part given it follows">Edit in Devices →</button></p>{/if}
   </Flyout>
 {/if}
 </div>
 
 <style>
-  button.ftab {
-    border: none;
-    border-bottom: 2px solid transparent;
-    border-radius: 0;
-    background: none;
-    padding: 6px 10px;
+  /* Under its steps (v0.9 E334): whose its device's figures are, and where it's edited. */
+  .note {
+    margin: 10px 2px 0;
+    font-size: 12px;
     color: var(--text-2);
-  }
-  button.ftab.on {
-    color: var(--accent);
-    border-bottom-color: var(--accent);
   }
   /* The page and its fly-out (v0.8 E348). */
   .prow {
