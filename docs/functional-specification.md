@@ -376,9 +376,9 @@ Design lists what the panel has before anything is drawn: systems, plant and poi
 
 ### Suggest…
 
-- **DE-56** *Suggest…* proposes a channel for each point still to allocate, in table order: the first free channel of its type in rail order that takes it (DE-124: a channel its device doesn't let take it is passed by), a channel of the point's own type before a universal input, and a universal input before a universal channel.
-- **DE-57** Each line can be unticked or given another channel. *Accept ticked* allocates only the ticked lines, as one undo step. *Throw away* changes nothing.
-- **DE-58** It never runs by itself, and points already on channels aren't moved. A point with no room reads *no free channel of its type*.
+- **DE-56** *Suggest…* **asks how first** (v0.9 E298, as it does a lot of work at once), in a window with the answers on its left and **a preview** on its right, worked out again as an answer changes: **1 *System order***, the systems in a column dragged into the order they're placed in (safety systems first, north before south), each with how many points it has to place, in tag order to start (numbers as numbers; the panel's own first, *No system* last); **2 *Order within each system***, *Tag*, *Description* or *Type*, as the plant list sorts (E297); **3 *How the modules fill***, ***Each system together*** (kept on one module where it all fits, the first in rail order that takes it; one that fits none fills on in order) or ***Modules in order*** (each point on the first free channel of its type in rail order, the way it always went); **either way each module leaves its spare** (DE-150: as many of its channels as *Spare IO wanted* asks, rounded up). On a module, a channel of the point's own type comes before a universal input, a universal input before a universal channel, and one its device doesn't let take it is passed by (DE-124). **4 *Preview***: each point and the channel it'll get. **The answers are kept in the project**, so the next *Suggest* goes the same way (a system since added after the kept ones, in tag order).
+- **DE-57** Each line can be unticked or given another channel. ***Apply***, blue (R54's P13), places the ticked lines, as one undo step, and keeps the answers; *Cancel* changes nothing.
+- **DE-58** It never runs by itself, and only places points that have no channel: those already on one aren't moved. A point with no room reads *no free channel of its type* (*, its spare left* where *Spare IO wanted* holds some). **While no point is on a channel yet**, those with none are **one line in Check** (v0.9 E298), *46 points have no channel yet*, with ***Suggest…***, which opens it (in Design's Controller); once any point is on one, they're listed one by one (CK-31).
 
 ### Equipment: Parts (once the Devices view)
 
@@ -1060,7 +1060,7 @@ A layer over the workbenches, on or off (v0.9 E204; a workbench of its own befor
 | **CK-28** | warning | A module isn't drawn on any sheet (reported once, not also terminal by terminal) |
 | **CK-29** | warning | A module has no terminals: *Generate…* or *Terminals…* |
 | **CK-30** | info | Plant in Design's table isn't drawn yet (comms-only plant excepted), or one of its sections isn't and the other is (v0.9 E221): *AHU-01: its Controls aren't drawn yet (To draw)* |
-| **CK-31** | warning | A point goes to a channel and has none (once there's a controller) |
+| **CK-31** | warning | A point goes to a channel and has none (once there's a controller); while no point is on a channel yet, one line for them all with *Suggest…* (v0.9 E298, DE-58): *46 points have no channel yet* |
 | **CK-32** | warning | An allocated point isn't wired straight to its channel: check, then *Confirm by hand*. Once confirmed it's CK-77's info line instead |
 | **CK-33** | warning | Plant marked *In the panel* is drawn below the boundary |
 | **CK-34** | info | Equipment drawn in the field isn't plant in Design's table: a contact, a push button, a selector, a coil, a lamp or a fuse (R51). Local isolators and cable screens are left out, and since v0.9 E216 so are a socket outlet and a transformer, which stay parts, and an earth, an earth block, a connector and a strip line, which are wiring |

@@ -6,12 +6,13 @@
  * reference to something that's gone is let go, never guessed.
  */
 import { channelRuns, inputsOf, isDigitalOut, moduleType, SECTION_NAMES, sectionLeft, tidyOutputRoles, undrawnChannels } from "./modules";
-import { isDigitalVoltage, sortDigital, DIGITAL_GROUPS, DIGITAL_SIGNALS, DRIVEN_GROUPS, DRIVEN_SIGNALS, READ_GROUPS, READ_SIGNALS, SENSOR_KINDS, VOLT_FREE, clone, isOtherSignal, isOutputType, signalFamily, type OutputType, type SignalGroup, type SensorKind, markLetters, newId, type ChannelRef, type Condition, type DesignTemplate, type Interlock, type IoPoint, type PlantItem, type PlantMark, type PointForm, type Project, plantLabel } from "./model";
+import { isDigitalVoltage, sortDigital, DIGITAL_GROUPS, DIGITAL_SIGNALS, DRIVEN_GROUPS, DRIVEN_SIGNALS, READ_GROUPS, READ_SIGNALS, SENSOR_KINDS, VOLT_FREE, clone, isOtherSignal, isOutputType, signalFamily, type OutputType, type SignalGroup, type SensorKind, markLetters, newId, type ChannelRef, type Condition, type DesignTemplate, type Interlock, type IoPoint, type PlantItem, type PlantMark, type PointForm, type Project, type SuggestAnswers, plantLabel } from "./model";
 import { OpError, deletePlant, getPlant, renamePointRefs, syncPlantViews } from "./ops";
 import { MAX_CONDITIONS, newInterlock, syncInterlocks } from "./interlocks";
 import { things, tidyRoles } from "./points";
 import { PASSIVE_SIGNALS, type ChannelCaps } from "./devices";
 import { tagForm } from "./tagform";
+import { sortPlant } from "./plantsort";
 
 /** What the controller needs for a point (design-v0.4 §2, Type): shown, never stored. */
 export type IoType = "DI" | "DO" | "AI" | "AO";
@@ -1305,27 +1306,102 @@ export interface Proposed {
  * its own type before a universal one, so universal channels are kept for
  * what nothing else can take. Points already on channels are left alone.
  */
-export function suggestAllocation(project: Project): Proposed[] {
+export function suggestAllocation(project: Project, answers: SuggestAnswers = suggestAnswersOf(project)): Proposed[] {
+  const key = (m: string, c: string) => `${m}\u0000${c}`;
   const taken = new Set<string>();
-  for (const it of project.plant) for (const p of it.points ?? []) if (p.channel) taken.add(`${p.channel.module}\u0000${p.channel.point}`);
+  for (const it of project.plant) for (const p of it.points ?? []) if (p.channel) taken.add(key(p.channel.module, p.channel.point));
   const channels = channelsOfInRailOrder(project);
-  const out: Proposed[] = [];
-  for (const { plant, point } of unallocated(project)) {
+  // Each module leaves its spare (v0.9 E317, E298): as many of its channels as *Spare IO wanted* asks, rounded up.
+  const wanted = spareWanted(project) ?? 0;
+  const room = new Map<string, number>();
+  for (const c of channels) room.set(c.module.id, (room.get(c.module.id) ?? 0) + (taken.has(key(c.module.id, c.channel.name)) ? 0 : 1));
+  for (const id of room.keys()) {
+    const all = channels.filter((c) => c.module.id === id).length;
+    room.set(id, Math.max(0, room.get(id)! - Math.ceil((all * wanted) / 100)));
+  }
+  /** A free channel for a point: its own type first, then a universal input, then a universal IO (v0.6 E24); its device's capabilities applied (v0.8 E340); on `only` where given. */
+  const pick = (point: IoPoint, used: Set<string>, left: Map<string, number>, only?: string) => {
     const t = pointType(point.form)!;
-    // Its own type first, then a universal input, then a universal IO (v0.6 E24).
-    // Its device's capabilities applied (v0.8 E340): a channel that doesn't take it is passed by.
-    const free = (n: number) => channels.find((c) => c.types.includes(t) && c.n === n && !taken.has(`${c.module.id}\u0000${c.channel.name}`) && !channelRefuses(project, c.module, c.channel, point));
-    const c = free(1) ?? free(2) ?? free(4);
-    if (c) {
-      taken.add(`${c.module.id}\u0000${c.channel.name}`);
-      out.push({ plant: plant.id, point: point.name, channel: { module: c.module.id, point: c.channel.name } });
-    } else out.push({ plant: plant.id, point: point.name });
+    const free = (n: number) => channels.find((c) => (!only || c.module.id === only) && c.types.includes(t) && c.n === n && (left.get(c.module.id) ?? 0) > 0 && !used.has(key(c.module.id, c.channel.name)) && !channelRefuses(project, c.module, c.channel, point));
+    return free(1) ?? free(2) ?? free(4);
+  };
+  const out: Proposed[] = [];
+  const place = (plant: PlantItem, point: IoPoint, c: ReturnType<typeof pick>) => {
+    if (!c) return void out.push({ plant: plant.id, point: point.name });
+    taken.add(key(c.module.id, c.channel.name));
+    room.set(c.module.id, room.get(c.module.id)! - 1);
+    out.push({ plant: plant.id, point: point.name, channel: { module: c.module.id, point: c.channel.name } });
+  };
+  const modules = [...new Set(channels.map((c) => c.module.id))];
+  for (const { points: group } of suggestGroups(project, answers)) {
+    if (answers.fill === "together") {
+      // The system on one module where it all fits, the first in rail order that takes it (v0.9 E298).
+      const home = modules.find((m) => {
+        const used = new Set(taken);
+        const left = new Map(room);
+        return group.every(({ point }) => {
+          const c = pick(point, used, left, m);
+          if (!c) return false;
+          used.add(key(c.module.id, c.channel.name));
+          left.set(m, left.get(m)! - 1);
+          return true;
+        });
+      });
+      if (home) {
+        for (const { plant, point } of group) place(plant, point, pick(point, taken, room, home));
+        continue;
+      }
+    }
+    for (const { plant, point } of group) place(plant, point, pick(point, taken, room));
   }
   return out;
 }
 
-/** Accept a proposal, or the lines of it kept: each is allocated by hand, as if picked. */
-export function acceptSuggestion(project: Project, lines: Proposed[]): number {
+/** What *Suggest* asks first (v0.9 E298): its systems' order, the order within each, how the modules fill. */
+export const SUGGEST_WITHIN: { key: SuggestAnswers["within"]; label: string }[] = [
+  { key: "tag", label: "Tag" },
+  { key: "description", label: "Description" },
+  { key: "type", label: "Type" },
+];
+export const SUGGEST_FILL: { key: SuggestAnswers["fill"]; label: string; hint: string }[] = [
+  { key: "together", label: "Each system together", hint: "Each system kept together on one module where it fits; one that doesn't fit any fills on in order" },
+  { key: "order", label: "Modules in order", hint: "Each point on the first free channel of its type, the modules filled in rail order" },
+];
+/** A system's key in *Suggest*'s order: its name, `""` for *No system*, the panel's own apart. */
+export const PANEL_GROUP = "\u0000panel";
+const groupKey = (g: { name: string; panel?: true }) => (g.panel ? PANEL_GROUP : g.name);
+
+/**
+ * *Suggest*'s answers (v0.9 E298): the project's, kept from its last *Apply*, its systems as they are now, a system
+ * since added after them in tag order; to start, the systems in tag order (numbers as numbers), each system's plant by
+ * tag, each system together on one module where it fits.
+ */
+export function suggestAnswersOf(project: Project): SuggestAnswers {
+  const names = systemGroups(project).map(groupKey);
+  const tagOrder = (list: string[]) => [...list].sort((a, b) => rankOf(a) - rankOf(b) || a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }));
+  const saved = project.suggest;
+  const systems = saved ? [...saved.systems.filter((n) => names.includes(n)), ...tagOrder(names.filter((n) => !saved.systems.includes(n)))] : tagOrder(names);
+  return { systems, within: saved?.within ?? "tag", fill: saved?.fill ?? "together" };
+}
+/** The panel's own first, *No system* last, in tag order. */
+const rankOf = (n: string) => (n === PANEL_GROUP ? 0 : n === "" ? 2 : 1);
+
+/** Each system's points still to place (v0.9 E298), by its key, the systems in the answers' order, each system's plant in its order. */
+export function suggestGroups(project: Project, answers: SuggestAnswers): { key: string; points: { plant: PlantItem; point: IoPoint }[] }[] {
+  const groups = systemGroups(project);
+  const rank = new Map(answers.systems.map((n, i) => [n, i]));
+  const ordered = groups.map((g, i) => ({ g, i })).sort((a, b) => (rank.get(groupKey(a.g)) ?? 1e6 + a.i) - (rank.get(groupKey(b.g)) ?? 1e6 + b.i));
+  return ordered
+    .map(({ g }) => ({ key: groupKey(g), points: sortPlant(project, g.plant, answers.within).flatMap((plant) => (plant.points ?? []).filter((point) => needsChannel(point) && !point.channel).map((point) => ({ plant, point }))) }))
+    .filter((x) => x.points.length);
+}
+
+/**
+ * Accept a proposal, or the lines of it kept: each is allocated by hand, as if picked. Its answers are kept in the
+ * project (v0.9 E298), so the next *Suggest* goes the same way.
+ */
+export function acceptSuggestion(project: Project, lines: Proposed[], answers?: SuggestAnswers): number {
+  if (answers) project.suggest = { systems: [...answers.systems], within: answers.within, fill: answers.fill };
   let n = 0;
   for (const l of lines) {
     if (!l.channel) continue;

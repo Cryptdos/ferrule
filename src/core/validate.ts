@@ -79,6 +79,15 @@ function codesAtOf(v: unknown): { codesAt?: { left?: number; right?: number } } 
   return out.left !== undefined || out.right !== undefined ? { codesAt: out } : {};
 }
 
+/** *Suggest*'s answers (v0.9 E298), as kept: anything else is dropped, and the next *Suggest* asks again. */
+function parseSuggest(v: unknown): Project["suggest"] {
+  if (!isObj(v)) return undefined;
+  const systems = arr(v.systems).filter((x): x is string => typeof x === "string");
+  const within = v.within === "description" || v.within === "type" ? v.within : "tag";
+  const fill = v.fill === "order" ? "order" : "together";
+  return { systems: [...new Set(systems)], within, fill };
+}
+
 export function parseProject(input: unknown): Project {
   if (!isObj(input)) throw new ProjectFormatError("Not a project: expected a JSON object");
   if (input.format !== FORMAT) throw new ProjectFormatError('Not a Ferrule project (missing format: "ferrule")');
@@ -151,6 +160,8 @@ export function parseProject(input: unknown): Project {
   if (networks.length) project.networks = networks;
   const systems = arr(input.systems).filter((x): x is string => typeof x === "string").map((x) => x.trim()).filter(Boolean);
   if (systems.length) project.systems = [...new Set(systems)];
+  const suggest = parseSuggest(input.suggest);
+  if (suggest) project.suggest = suggest;
   // A plant's power ticks kept to its power points (v0.8 E112).
   for (const item of project.plant) tidyPower(item);
   tidyDesign(project);

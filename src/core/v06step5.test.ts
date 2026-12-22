@@ -459,9 +459,13 @@ describe("v0.6 step 5: E15, a point reads as its plant's description, then its t
     const pump = addPlant(p, "U1-21", "Condense pump", ["1", "2", "3", "4"], { points: [{ name: "Run", form: "dry-in", pins: ["1", "2"] }, { name: "Safety Switch", form: "contact", pins: ["3", "4"] }] });
     const il = addInterlock(p, pump.id, "Run", { ref: pointRef(pump.id, "Safety Switch"), on: false });
     expect(describeInterlock(p, pump, il)).toBe("Condense pump Run (U1-21) never on while Condense pump Safety Switch (U1-21) off");
-    addController(p, "Controller");
+    const c = addController(p, "Controller");
+    // While no point is on a channel yet, they're one line (v0.9 E298); once one is, each is named.
+    expect(designChecks(p).filter((f) => f.suggest).map((f) => f.message)).toEqual(["2 points have no channel yet"]);
+    const di = addModule(p, c.id, { type: "di", channels: 4 });
+    allocate(p, pump.id, "Safety Switch", { module: di.id, point: di.points![0]!.name });
     const msgs = designChecks(p).map((f) => f.message);
-    expect(msgs).toContain("Condense pump Safety Switch (U1-21) goes to a channel and has none");
+    expect(msgs).toContain("Condense pump Run (U1-21) goes to a channel and has none");
   });
 });
 

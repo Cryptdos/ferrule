@@ -62,6 +62,8 @@ export interface Finding {
   devices?: string;
   /** An expectation it's about (v0.6 E19): Show opens it, in the Expectations window. */
   expectation?: string;
+  /** Points with no channel yet, as one line (v0.9 E298): its *Suggest…* opens Suggest. */
+  suggest?: true;
 }
 
 const NO_TERMINAL_CHECK = new Set(["busbar", "rail", "junction", "plant-view", "isolator", "transformer", "socket"]);
@@ -1804,6 +1806,10 @@ export function designChecks(project: Project, opts: { oneHop?: boolean } = {}):
   const out: Finding[] = [];
   if (!usesDesign(project)) return out;
   const hasController = !!project.controllers?.length;
+  // While no point is on a channel yet, those with none are one line (v0.9 E298), its *Suggest…* running it; once any
+  // point is on one, they're listed one by one.
+  const noneOnChannels = hasController && !project.plant.some((p) => !p.module && (p.points ?? []).some((q) => q.channel));
+  let waiting = 0;
   const nets = new Nets(project);
   const tagOf = (p: { tag: string; prefix?: string }) => plantLabel(p);
   for (const plant of fieldPlant(project)) {
@@ -1827,7 +1833,8 @@ export function designChecks(project: Project, opts: { oneHop?: boolean } = {}):
         out.push({ level: "warning", message: `${pointName(project, plant, point)} has no terminals: give it some in its plant's Terminals, or delete it in its set-up`, ids: viewsOf(project, plant.id).map((v) => v.el.id), design: { plant: plant.id, point: point.name } });
       if (!needsChannel(point)) continue;
       if (!point.channel) {
-        if (hasController) out.push({ level: "warning", message: `${pointName(project, plant, point)} goes to a channel and has none`, ids: [], design: { plant: plant.id, point: point.name } });
+        if (noneOnChannels) waiting++;
+        else if (hasController) out.push({ level: "warning", message: `${pointName(project, plant, point)} goes to a channel and has none`, ids: [], design: { plant: plant.id, point: point.name } });
         continue;
       }
       const mod = project.plant.find((p) => p.id === point.channel!.module);
@@ -1890,6 +1897,7 @@ export function designChecks(project: Project, opts: { oneHop?: boolean } = {}):
   const devices = project.devices ?? [];
   for (const f of addressChecks(project, (it) => devices.find((d) => d.id === it.device)?.comms))
     out.push({ level: f.level, message: f.message, ids: f.plant.flatMap((id) => viewsOf(project, id).map((v) => v.el.id)), ...(f.plant[0] ? { design: { plant: f.plant[0] } } : {}) });
+  if (waiting) out.push({ level: "warning", message: `${waiting} point${waiting === 1 ? " has" : "s have"} no channel yet`, ids: [], suggest: true });
   // *Spare IO wanted* (v0.9 E317, CK-137): a kind of channel whose spare falls below the share the job asks for.
   const wanted = spareWanted(project);
   if (hasController && wanted !== undefined)
