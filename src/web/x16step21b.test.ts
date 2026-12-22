@@ -55,7 +55,9 @@ describe("E348: each view a list, a page and its fly-out", () => {
   });
   test("Network: its networks, then its network equipment; the page the picture, then Devices on it; its settings, devices and sets the fly-out's tabs", () => {
     const m = markup(src("NetworkView.svelte"));
-    expect(m.indexOf("▾ Networks · {nets.length}")).toBeLessThan(m.indexOf("▾ Network equipment · {equipment.length}"));
+    // Each heading folds since v0.9 E307, its arrow a mark of its own.
+    expect(m.indexOf(" Networks · {nets.length}")).toBeGreaterThan(0);
+    expect(m.indexOf(" Networks · {nets.length}")).toBeLessThan(m.indexOf(" Network equipment · {equipment.length}"));
     expect(m.indexOf('<div class="picture">')).toBeLessThan(m.indexOf("<strong>Devices on it</strong>"));
     for (const t of [">Set up</button>", ">Devices <span", ">Sets <span"]) expect(m).toContain(t);
   });

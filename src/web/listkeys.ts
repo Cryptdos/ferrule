@@ -40,6 +40,30 @@ function click(row: HTMLElement, mods: { ctrlKey?: boolean; shiftKey?: boolean }
 
 const isHead = (e: HTMLElement) => e.classList.contains("ghead");
 
+/**
+ * A group header's click (v0.9 E307, R54's P16): anywhere on it folds or unfolds it; a button, a box or a menu inside it
+ * (its name to rename or pick, its tick box, its ··· menu) does only its own job.
+ */
+export const onHead = (run: () => void) => (e: MouseEvent) => {
+  if ((e.target as HTMLElement | null)?.closest("button, input, select, a, [role=menu]")) return;
+  run();
+};
+
+/**
+ * The same for a header that's a table's row (E307): a set's on a network's page, a system's in a plant's points
+ * table. Its arrow stays its button for the keyboard; a click anywhere else on the row folds it too.
+ */
+export function foldOnClick(node: HTMLElement, run: () => void) {
+  let go = run;
+  const h = onHead(() => go());
+  node.addEventListener("click", h);
+  node.classList.add("foldrow");
+  return {
+    update: (next: () => void) => void (go = next),
+    destroy: () => node.removeEventListener("click", h),
+  };
+}
+
 export function listKeys(list: HTMLElement, opts: { editor: Editor; name: string }) {
   let o = opts;
   list.tabIndex = 0;

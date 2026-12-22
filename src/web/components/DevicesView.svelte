@@ -1,6 +1,6 @@
 <script lang="ts">
   import { held } from "../keys";
-  import { listKeys } from "../listkeys";
+  import { listKeys, onHead } from "../listkeys";
   import type { Snippet } from "svelte";
   /**
    * Equipment's *Parts* list (v0.8 E265, once Design's Devices view, v0.5 A70): everything drawn that needs a device,
@@ -138,10 +138,11 @@
       {@const gleft = g.rows.filter(rowLeft).length}
       <!-- A group's count of what's left (v0.9 E326): amber, red only where one of them is an error. -->
       {@const gerr = g.rows.some((r) => flagOf(r) === "error")}
-      <div class="ghead">
-        <button class="fold" onclick={() => fold(g.key)} title={folded.includes(g.key) ? "Show its rows" : "Fold it away"}>{folded.includes(g.key) ? "▸" : "▾"}</button>
+      <!-- A click anywhere on it folds it (v0.9 E307), lit on hover as one button; its tick box does its own. -->
+      <div class="ghead" role="button" tabindex="-1" aria-expanded={!folded.includes(g.key)} title={folded.includes(g.key) ? "Show its rows" : "Fold it away"} onclick={onHead(() => fold(g.key))} onkeydown={() => {}}>
+        <span class="fold" aria-hidden="true">{folded.includes(g.key) ? "▸" : "▾"}</span>
         {#if ticks}<input type="checkbox" checked={all} indeterminate={some && !all} onchange={(e) => tickGroup(g.key, e.currentTarget.checked)} title="Tick every line in the group" />{:else}<span class="notick"></span>{/if}
-        <button class="gname" onclick={() => fold(g.key)}>{g.label} ({g.rows.length})</button>
+        <span class="gname">{g.label} ({g.rows.length})</span>
         {#if gleft}<span class="left" class:error={gerr}>{gleft} left</span>{/if}
       </div>
       {#if !folded.includes(g.key)}
@@ -225,15 +226,14 @@
     background: var(--raised);
     border-bottom: 1px solid var(--line);
     font-size: 13px;
-  }
-  .fold,
-  .gname {
-    border: none;
-    background: none;
-    padding: 0;
     cursor: pointer;
-    text-align: left;
-    font: inherit;
+  }
+  /* Lit on hover as one button (v0.9 E307): the rows' hover over its own tint. */
+  .ghead:hover {
+    background-image: linear-gradient(var(--hover), var(--hover));
+  }
+  .fold {
+    color: var(--text-2);
   }
   .gname {
     font-weight: 600;

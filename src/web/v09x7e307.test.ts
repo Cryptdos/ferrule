@@ -1,0 +1,40 @@
+/** v0.9 E307: a click anywhere on a header folds it. */
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { foldOnClick, onHead } from "./listkeys";
+
+const src = (f: string) => readFileSync(new URL(`./components/${f}`, import.meta.url), "utf8");
+/** A click whose target is inside a button (or not), as the browser would hand it. */
+const clickOn = (inside: string | null) => ({ target: { closest: (sel: string) => (inside && sel.split(", ").includes(inside) ? {} : null) } }) as unknown as MouseEvent;
+
+describe("E307: the whole header folds; what's in it does its own job", () => {
+  test("a click on the header folds it; on a button, a box or a menu inside it, not", () => {
+    let n = 0;
+    const run = onHead(() => n++);
+    run(clickOn(null));
+    expect(n).toBe(1);
+    for (const inside of ["button", "input", "select", "[role=menu]"]) run(clickOn(inside));
+    expect(n).toBe(1);
+    expect(typeof foldOnClick).toBe("function");
+  });
+  test("every Design list's header: role button, folds on a click anywhere, its arrow a mark, lit on hover", () => {
+    for (const f of ["PlantList.svelte", "DevicesView.svelte", "NetworkView.svelte"]) {
+      const s = src(f);
+      expect(s.includes('class="ghead"') && s.includes('role="button" tabindex="-1" aria-expanded=')).toBe(true);
+      expect(s.includes("onclick={onHead(() => fold")).toBe(true);
+      expect(s.includes('<span class="fold" aria-hidden="true">')).toBe(true);
+      expect(/\.ghead:hover \{/.test(s)).toBe(true);
+    }
+  });
+  test("a header that's a table's row folds on a click anywhere too: a system's in the points table, a set's on a network's page", () => {
+    expect(src("DesignTable.svelte").includes('<tr class="system" class:picked={editor.designPick.system === g.name && !!g.name && !g.panel} use:foldOnClick={() => fold(gk)}>')).toBe(true);
+    expect(src("NetworkView.svelte").includes('<tr class="group" use:foldOnClick={')).toBe(true);
+    expect(readFileSync(new URL("./style.css", import.meta.url), "utf8").includes(".foldrow:hover > td {")).toBe(true);
+  });
+  test("Network's two headings fold", () => {
+    const s = src("NetworkView.svelte");
+    expect(s.includes('onclick={onHead(() => foldList("nets"))}')).toBe(true);
+    expect(s.includes('onclick={onHead(() => foldList("equipment"))}')).toBe(true);
+    expect(s.includes('{#each listFolded.includes("nets") ? [] :')).toBe(true);
+  });
+});

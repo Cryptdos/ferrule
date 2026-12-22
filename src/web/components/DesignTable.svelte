@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { foldOnClick } from "../listkeys";
   /**
    * Design's Plant view (design-v0.4 §2, v0.5 A69): system → plant →
    * point, one row per point, systems folding. A plant shares a line with its
@@ -90,7 +91,8 @@
         {#each groups as g (g.panel ? "\u0000panel" : g.name)}
           {@const gk = g.panel ? "\u0000panel" : g.name}
           {#if !onlyUnnamed}
-            <tr class="system" class:picked={editor.designPick.system === g.name && !!g.name && !g.panel}>
+            <!-- A click anywhere on it folds it (v0.9 E307); its arrow and its name do their own. -->
+            <tr class="system" class:picked={editor.designPick.system === g.name && !!g.name && !g.panel} use:foldOnClick={() => fold(gk)}>
               <td colspan="8">
                 <button class="fold" onclick={() => fold(gk)} title={folded(gk) ? "Unfold" : "Fold"} aria-label={folded(gk) ? "Unfold" : "Fold"}>{folded(gk) ? "▸" : "▾"}</button>
                 {#if g.panel}

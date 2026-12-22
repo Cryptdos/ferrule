@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { listKeys } from "../listkeys";
+  import { listKeys, onHead, foldOnClick } from "../listkeys";
   import { asTag } from "../tagbox";
   import { suitsKind } from "../../core/devices";
   import type { Snippet } from "svelte";
@@ -146,6 +146,9 @@
   /** Its fly-out (v0.8 E348): open by *Set up* on the page's head; a network's on one of its three tabs. */
   let setUp = $state(false);
   let onlyCheck = $state(false);
+  /** Its list's folded headings (v0.9 E307): *nets*, *equipment*. */
+  let listFolded: string[] = $state([]);
+  const foldList = (k: string) => (listFolded = listFolded.includes(k) ? listFolded.filter((x) => x !== k) : [...listFolded, k]);
   const flaggedNets = $derived(nets.filter((n) => !!netFlag(n.id)).length + equipment.filter((q) => flags.has(q.id)).length);
   let tab: "setup" | "devices" | "sets" = $state("setup");
   const flags = $derived(plantFlags(editor.project, editor.findings));
@@ -210,8 +213,9 @@
         <button class="lchip" class:on={!onlyCheck} onclick={() => (onlyCheck = false)}>All</button>
         <button class="lchip" class:on={onlyCheck} onclick={() => (onlyCheck = true)} title="The networks and equipment Check flags">Check {flaggedNets}</button>
       </div>
-      <div class="ghead">▾ Networks · {nets.length}</div>
-      {#each nets.filter((x) => !onlyCheck || netFlag(x.id)) as n (n.id)}
+      <!-- Its headings fold as every list's (v0.9 E307, R54's P3 and P16): a click anywhere on one, lit on hover. -->
+      <div class="ghead" role="button" tabindex="-1" aria-expanded={!listFolded.includes("nets")} title={listFolded.includes("nets") ? "Show them" : "Fold it away"} onclick={onHead(() => foldList("nets"))} onkeydown={() => {}}><span class="fold" aria-hidden="true">{listFolded.includes("nets") ? "▸" : "▾"}</span> Networks · {nets.length}</div>
+      {#each listFolded.includes("nets") ? [] : nets.filter((x) => !onlyCheck || netFlag(x.id)) as n (n.id)}
         {@const nf = netMark(n)}
         <div class="row" class:picked={!eqPick && n.id === net?.id} role="button" tabindex="-1" onclick={() => ((editor.networkPick = n.id), (equipPick = null))} onkeydown={() => {}}>
           <strong>{n.name}</strong>
@@ -220,10 +224,10 @@
           {#if nf}<span class="dot {nf.level}" title={nf.said}>{nf.text}</span>{/if}
         </div>
       {:else}
-        <p class="hint pad">No networks yet. <strong>+ Network</strong> adds one; then put comms plant on it, here or in the plant's Set up.</p>
+        {#if !listFolded.includes("nets")}<p class="hint pad">No networks yet. <strong>+ Network</strong> adds one; then put comms plant on it, here or in the plant's Set up.</p>{/if}
       {/each}
-      <div class="ghead">▾ Network equipment · {equipment.length}</div>
-      {#each equipment.filter((x) => !onlyCheck || flags.has(x.id)) as q (q.id)}
+      <div class="ghead" role="button" tabindex="-1" aria-expanded={!listFolded.includes("equipment")} title={listFolded.includes("equipment") ? "Show them" : "Fold it away"} onclick={onHead(() => foldList("equipment"))} onkeydown={() => {}}><span class="fold" aria-hidden="true">{listFolded.includes("equipment") ? "▸" : "▾"}</span> Network equipment · {equipment.length}</div>
+      {#each listFolded.includes("equipment") ? [] : equipment.filter((x) => !onlyCheck || flags.has(x.id)) as q (q.id)}
         {@const qf = equipMark(q)}
         <div class="row" class:picked={q.id === eqPick?.id} role="button" tabindex="-1" onclick={() => (equipPick = q.id)} onkeydown={() => {}}>
           <strong>{plantLabel(q)}</strong>
@@ -232,7 +236,7 @@
           {#if qf}<span class="dot {qf.level}" title={qf.said}>{qf.text}</span>{/if}
         </div>
       {:else}
-        <p class="hint pad">None yet: a switch, a gateway, a converter or a patch point in the panel, with its ports.</p>
+        {#if !listFolded.includes("equipment")}<p class="hint pad">None yet: a switch, a gateway, a converter or a patch point in the panel, with its ports.</p>{/if}
       {/each}
     </div>
   </div>
@@ -384,7 +388,8 @@
                     {@const open = opened.includes(set.id)}
                     {@const addr = setAddresses(net, set)}
                     {@const devs = runDevs.filter((d) => d.set.id === set.id)}
-                    <tr class="group">
+                    <!-- A click anywhere on it folds it (v0.9 E307); its box and its arrow do their own. -->
+                    <tr class="group" use:foldOnClick={() => (opened = open ? opened.filter((x) => x !== set.id) : [...opened, set.id])}>
                       <td><input type="checkbox" title="Pick the set" checked={devs.every((d) => picked.includes(d.key))} onchange={(e) => (picked = e.currentTarget.checked ? [...new Set([...picked, ...devs.map((d) => d.key)])] : picked.filter((k) => !devs.some((d) => d.key === k)))} /></td>
                       <td colspan={3 + fields.device.length}>
                         <button class="fold" title={open ? "Fold the set" : "Open the set: its fields and its devices"} onclick={() => (opened = open ? opened.filter((x) => x !== set.id) : [...opened, set.id])}>{open ? "▾" : "▸"}</button>
@@ -709,6 +714,15 @@
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--text-2);
+    cursor: pointer;
+  }
+  /* Lit on hover as one button (v0.9 E307). */
+  .ghead:hover {
+    background: var(--hover);
+  }
+  .ghead .fold {
+    display: inline-block;
+    width: 12px;
   }
   /* A row (v0.8 E348): its name and count on top, what it is under; the picked one tinted, an accent edge. */
   .row {

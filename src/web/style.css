@@ -49,6 +49,13 @@ button:hover:not(:disabled) {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
+/* A table's row that's a header (v0.9 E307): folds on a click anywhere, lit on hover as one button. */
+.foldrow {
+  cursor: pointer;
+}
+.foldrow:hover > td {
+  background-image: linear-gradient(var(--hover), var(--hover));
+}
 button:disabled {
   opacity: 0.45;
   cursor: default;

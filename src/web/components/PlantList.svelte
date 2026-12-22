@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { listKeys } from "../listkeys";
+  import { listKeys, onHead } from "../listkeys";
   import type { Snippet } from "svelte";
   /**
    * Equipment's *Plant* list (v0.8 E265): plant grouped by system, a line each with its tag, description, points, and
@@ -163,8 +163,9 @@
       {@const named = !!g.name && !g.panel}
       {@const gids = g.shown.map((p) => p.id)}
       {@const gall = gids.length > 0 && gids.every((x) => editor.designPick.plant.includes(x))}
-      <div class="ghead" class:picked={named && editor.designPick.system === g.name}>
-        <button class="fold" onclick={() => fold(gk)} title={folded(gk) ? "Show its plant" : "Fold it away"}>{folded(gk) ? "▸" : "▾"}</button>
+      <!-- A click anywhere on it folds it (v0.9 E307), lit on hover as one button; its name, box and ··· do their own. -->
+      <div class="ghead" class:picked={named && editor.designPick.system === g.name} role="button" tabindex="-1" aria-expanded={!folded(gk)} title={folded(gk) ? "Show its plant" : "Fold it away"} onclick={onHead(() => fold(gk))} onkeydown={() => {}}>
+        <span class="fold" aria-hidden="true">{folded(gk) ? "▸" : "▾"}</span>
         <!-- Its box ticks every plant shown in it (v0.9 E325). -->
         <input type="checkbox" class="gtk" checked={gall} indeterminate={!gall && gids.some((x) => editor.designPick.plant.includes(x))} disabled={!gids.length} onclick={(e) => e.stopPropagation()} onchange={(e) => tickGroup(gids, e.currentTarget.checked)} title="Tick every plant in the group" aria-label="Tick every plant in {g.panel ? 'Panel' : g.name || 'No system'}" />
         {#if named && renaming === g.name}
@@ -267,8 +268,19 @@
     border-bottom: 1px solid var(--line);
     font-size: 13px;
   }
+  .ghead {
+    cursor: pointer;
+  }
+  /* Lit on hover as one button (v0.9 E307): the rows' hover over its own tint. */
+  .ghead:hover {
+    background-image: linear-gradient(var(--hover), var(--hover));
+  }
   .ghead.picked {
     background: var(--picked);
+  }
+  .fold {
+    width: 12px;
+    color: var(--text-2);
   }
   .fold,
   .gname {
