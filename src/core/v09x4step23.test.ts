@@ -44,6 +44,8 @@ describe("E154: a fresh panel with no part left a box", () => {
       const [w, h, d] = size(b);
       // A UPS sled's lips stand above its top edge, the tray's (v0.9 E285).
       if (b.name === "TRAY") s.y[0] += 15;
+      // A block switch's lever, upright in its own frame (it lies across at rest), reaches a little past its foot (v0.9 E271).
+      if (b.name.startsWith("Q36-10")) s.y[1] -= 2;
       expect([b.name, s.x[0] >= -1.6, s.x[1] <= w + 1.6, s.y[0] >= -1.6, s.y[1] <= h + 1.6, s.z[0] >= -past, s.z[1] <= d * 1.2 + 2, s.z[1] >= d * 0.9]).toEqual([b.name, true, true, true, true, true, true, true]);
     }
   });
@@ -142,7 +144,8 @@ describe("E154: a model by what a part is", () => {
 
 describe("R45: nothing on a model is anyone's", () => {
   test("what's written on them is a rating, a number or what a part is", () => {
-    const ok = /^(\d+(\.\d+)? ?(A|V|V DC|V AC|Hz)?|T|kWh|m³|X\d+|L[123]|PSU|CPU|ADAP|0 OFF|I ON|DI|DO|UIO|AI|AO|X?\d*[A-Z]?\d+-\d+.*|\d+)$/;
+    // A block switch's marks and poles since v0.9 E271: O, OFF, I, ON, 4P.
+    const ok = /^(\d+(\.\d+)? ?(A|V|V DC|V AC|Hz)?|T|kWh|m³|X\d+|L[123]|PSU|CPU|ADAP|0 OFF|I ON|O|OFF|I|ON|\d+P|DI|DO|UIO|AI|AO|X?\d*[A-Z]?\d+-\d+.*|\d+)$/;
     const said = v.blocks.filter((b) => !b.door && b.kind !== "label").flatMap((b) => texts(b.model ?? []));
     expect(said.filter((s) => s && !ok.test(s))).toEqual([]);
   });

@@ -2638,7 +2638,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   {
     const c1 = panelPlates(p)[0]!;
     const made = (name: string, part: string, kind: string, w: number, h: number, more: Partial<Parameters<typeof addProjectDevice>[1]> = {}) => addProjectDevice(p, { name, maker: "Maker A", part, kind, w, h, d: 70, ...more }).id;
-    panMain.device = made("Switch disconnector 4P 125 A, block", "SD-125/4", "isolator", 180, 170, { d: 110, poles: 4, ratedA: 125, style: "block", mounting: ["backplate"] });
+    // A real one's size (v0.9 E271), as its pan's place for it is.
+    panMain.device = made("Switch disconnector 4P 125 A, block", "SD-125/4", "isolator", 140, 136, { d: 96, poles: 4, ratedA: 125, style: "block", mounting: ["backplate"] });
     const one = made("MCB 1P 6 A type B", "MCB-6B1", "mcb", 18, 90, { poles: 1, ratedA: 6, prints: "type B" });
     const tp = made("MCB 3P 10 A type C", "MCB-10C3", "mcb", 54, 90, { poles: 3, ratedA: 10, prints: "type C" });
     way1.device = way1b.device = way1c.device = wrongLine.device = offPan.device = one;

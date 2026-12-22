@@ -4,9 +4,10 @@
  * A part on a rail starts just over its lips.
  */
 import { TONE } from "./models3d";
-import { PAN_LINE, PAN_NUMBER, lineAt, numberAt, panBarLength, wayCoverBox, type PanParts, type PanPole, type PanSpec } from "./pan";
+import { PAN_LINE, PAN_NUMBER, blockSize, lineAt, numberAt, panBarLength, wayCoverBox, type PanParts, type PanPole, type PanSpec } from "./pan";
 import { symbolPaths } from "./plates";
-import { box, group, prism, ring, round, text, type Look, type Solid } from "./solids";
+import { box, group, prism, ring, round, text, turned, type Look, type Solid } from "./solids";
+import { textWidth } from "./textwidth";
 
 export interface Size {
   w: number;
@@ -88,46 +89,116 @@ export function switchModel(s: Size, poles: number): Solid[] {
   ];
 }
 
-/** How a block's lever lies, degrees from straight up: down when it's off, right when it's on, opposite its marks. */
-export const BLOCK_TURN = { off: 180, on: 90 } as const;
 /**
- * A block switch disconnector (v0.9 E187), to 250 A: a moulded case screwed down, a lug terminal a pole at each end between
- * its barriers, and a lever on its front, *0 OFF* at its top and *I ON* at its left. It's only ever worked there.
+ * How a block's lever lies, degrees clockwise from straight up by its short end (v0.9 E271, ruled 20 Dec 2026): straight
+ * across when it's off, its long end to the right; tilted 28° while it's on, its short end up to the left. Judged by eye.
  */
-export function blockSwitchModel(s: Size, poles: number): Solid[] {
-  const { w, h, d } = s;
-  const n = Math.max(3, Math.min(4, poles));
-  const p = w / n;
-  const end = h * 0.2;
-  const low = d * 0.34;
-  const top = d * 0.66;
-  const out: Solid[] = [box(0, 0, 0, w, h, low, "#3f454b"), box(0, end, low, w, h - end, top, "#4a5158"), box(w * 0.04, end * 1.25, top, w * 0.96, h - end * 1.25, top + d * 0.03, "#565e66")];
-  // The barriers between its poles, and at its sides, at each end.
-  for (const y of [0, h - end]) for (let i = 0; i <= n; i++) out.push(box(Math.min(w - 1.6, Math.max(0, i * p - 0.8)), y, low, Math.min(w, Math.max(1.6, i * p + 0.8)), y + end, top * 0.94, "#3f454b"));
-  for (let i = 0; i < n; i++)
-    for (const y of [end * 0.5, h - end * 0.5]) {
-      const x = (i + 0.5) * p;
-      const r = Math.min(p * 0.17, end * 0.2);
-      out.push(box(x - p * 0.3, y - end * 0.5, low, x + p * 0.3, y + end * 0.5, low + d * 0.045, TONE.zinc, SCREW));
-      out.push(round(x, y, r * 1.35, low + d * 0.045, low + d * 0.06, TONE.steel, SCREW), round(x, y, r, low + d * 0.06, low + d * 0.13, TONE.steel, { ...SCREW, sides: 6 }));
+export const BLOCK_TURN = { off: -90, on: -28 } as const;
+
+/** A model drawn at one size made another (v0.9 E271): across by `kx`, down by `ky`, out by `kz`; a round thing by the least of its two. */
+function scaled(ss: readonly Solid[], kx: number, ky: number, kz: number): Solid[] {
+  const axes = (axis: "x" | "y" | "z" = "z"): [number, number, number] => (axis === "z" ? [kx, ky, kz] : axis === "x" ? [ky, kz, kx] : [kx, kz, ky]);
+  return ss.map((s): Solid => {
+    switch (s.t) {
+      case "box":
+        return { ...s, x: [s.x[0] * kx, s.x[1] * kx], y: [s.y[0] * ky, s.y[1] * ky], z: [s.z[0] * kz, s.z[1] * kz] };
+      case "turned": {
+        const [a, b, c] = axes(s.axis);
+        return { ...s, at: [s.at[0] * a, s.at[1] * b], prof: s.prof.map(([r, z]): [number, number] => [r * Math.min(a, b), z * c]) };
+      }
+      case "prism": {
+        const [a, b, c] = axes(s.axis);
+        return { ...s, pts: s.pts.map(([x, y]): [number, number] => [x * a, y * b]), h: [s.h[0] * c, s.h[1] * c] };
+      }
+      case "text":
+        return { ...s, at: [s.at[0] * kx, s.at[1] * ky], z: s.z * kz, mm: s.mm * Math.min(kx, ky) };
+      case "paths":
+        return { ...s, at: [s.at[0] * kx, s.at[1] * ky], z: s.z * kz, size: s.size * Math.min(kx, ky) };
+      case "group":
+        return {
+          ...s,
+          at: [s.at[0] * kx, s.at[1] * ky],
+          ...(s.dy !== undefined ? { dy: s.dy * ky } : {}),
+          ...(s.dz !== undefined ? { dz: s.dz * kz } : {}),
+          ...(s.to ? { to: { ...(s.to.dx !== undefined ? { dx: s.to.dx * kx } : {}), ...(s.to.dy !== undefined ? { dy: s.to.dy * ky } : {}), ...(s.to.dz !== undefined ? { dz: s.to.dz * kz } : {}) } } : {}),
+          parts: scaled(s.parts, kx, ky, kz),
+        };
     }
-  // Its front: the plate its marks are on, and its lever on its hub.
-  const [cx, cy] = [w / 2, h / 2];
-  const R = Math.min(w * 0.32, (h - end * 2.5) * 0.46);
-  const face = top + d * 0.05;
-  const b = R * 0.2;
-  const L = R * 0.98;
-  return [
-    ...out,
-    box(cx - R, cy - R, top, cx + R, cy + R, face, "#dfe2e4"),
-    text(cx, cy - R * 0.8, face + 0.1, R * 0.2, "0 OFF", TONE.black),
-    text(cx - R * 0.72, cy, face + 0.1, R * 0.2, "I ON", TONE.black),
-    group("turn", [cx, cy], [
-      round(cx, cy, R * 0.4, face, face + (d - face) * 0.5, TONE.dark, { m: "gloss" }),
-      prism([[cx - b, cy + R * 0.3], [cx + b, cy + R * 0.3], [cx + b * 0.8, cy - L], [cx - b * 0.8, cy - L]], [face + (d - face) * 0.35, d], TONE.black, { m: "gloss" }),
-      box(cx - b * 0.18, cy - L * 0.92, d, cx + b * 0.18, cy - L * 0.5, d + 0.2, TONE.white),
-    ], { turn: BLOCK_TURN.off }),
+  });
+}
+
+/**
+ * A block switch disconnector (v0.9 E187, drawn as a real one is since v0.9 E271), to 250 A, generic: a near-black
+ * moulded case in one block, its middle standing forward of the bays at each end; a lug a pole in a bay of its own, a
+ * flat plated pad with a plain bolt on it, the bay's front wall over the bolt's foot with a U notched in it to reach it
+ * through; screwed down between its outer poles. On its front a broad paddle on a hub at its left, red (or black, by its
+ * *Handle colours*), *I ON* on white at the hub's top right and *O OFF* on green at its left, behind it; what it prints at
+ * its right, its rating over its *Prints* and poles. Drawn at a real one's size (`blockSize`) and made its own.
+ */
+export function blockSwitchModel(s: Size, poles: number, says: { amps: string; prints: string }, black = false): Solid[] {
+  const [W, H, D] = [blockSize.w, blockSize.h, blockSize.d];
+  const n = Math.max(3, Math.min(4, poles));
+  const p = W / n;
+  const [E, Z, WALL] = [27, 72, 60];
+  const [CASE, CASE2, FRONT, DARK, PAD, BOLT] = ["#30363c", "#383f46", "#343a40", "#15181b", "#cfc9ba", "#9aa0a5"];
+  const [RED, RED2, HUB] = black ? ["#1f2226", "#2a2e33", "#121416"] : ["#b51712", "#c21d17", "#8f1713"];
+  const metal = { m: "metal" as const };
+  const steel = { m: "steel" as const };
+  const out: Solid[] = [
+    // Its middle, and its front standing forward of the bays at each end.
+    box(0, E, 0, W, H - E, 66, CASE),
+    box(0, E + 4, 66, W, H - E - 4, Z, FRONT),
+    box(0, 0, 0, W, E, 14, CASE),
+    box(0, H - E, 0, W, H, 14, CASE),
+    // A seam on its front, as a moulding has.
+    box(W * 0.625 - 0.2, E + 4, Z, W * 0.625 + 0.2, 42, Z + 0.06, DARK),
   ];
+  for (const top of [true, false]) {
+    const Y = (y: number) => (top ? y : H - y);
+    for (let i = 0; i <= n; i++) {
+      const x = i * p;
+      out.push(box(Math.max(0, x - 1.9), Y(0), 14, Math.min(W, x + 1.9), Y(E), WALL, CASE2));
+      if (i && i < n) out.push(box(x - 0.35, Y(-0.05), 14, x + 0.35, Y(9), WALL + 0.06, DARK));
+    }
+    for (let i = 0; i < n; i++) {
+      const [c, l, r] = [(i + 0.5) * p, i * p + 1.9, (i + 1) * p - 1.9];
+      const [R, ny, y0] = [6.6, 12.5, 6.5];
+      const arc = Array.from({ length: 13 }, (_, k): [number, number] => [c - R * Math.cos((Math.PI * k) / 12), Y(ny + R * Math.sin((Math.PI * k) / 12))]);
+      // The bay's front wall, a U notched in it to reach the bolt through.
+      out.push(prism([[l, Y(y0)], [c - R, Y(y0)], ...arc, [c + R, Y(y0)], [r, Y(y0)], [r, Y(E)], [l, Y(E)]], [52, WALL], CASE2));
+      // Its lug: a flat plated pad, and a plain bolt on it.
+      out.push(box(c - 10, Y(2.5), 27, c + 10, Y(E), 32, PAD, metal));
+      out.push(round(c, Y(14.5), 6, 32, 33.2, BOLT, steel), round(c, Y(14.5), 5, 33.2, 39, BOLT, { ...steel, sides: 6 }), round(c, Y(14.5), 2.6, 39, 39.1, DARK, { sides: 6 }));
+    }
+    // Where it's screwed down, between its outer poles.
+    for (const x of [p, W - p]) out.push(round(x, Y(21), 3.6, WALL, WALL + 0.2, DARK), box(x - 3, Y(E), 66, x + 3, Y(E + 3.4), 66.15, DARK));
+  }
+  // Its marks, behind its lever: OFF on green at the hub's left, ON on white at its top right.
+  const [cx, cy] = [45, H / 2];
+  out.push(box(4, 50, Z, 33, 79, Z + 0.4, "#2a9a4b"), text(9.5, 57, Z + 0.5, 6.2, "O", TONE.white), text(9.8, 64.5, Z + 0.5, 4, "OFF", TONE.white));
+  out.push(box(50, 41, Z, 83, 70, Z + 0.4, "#f2f3f1"), text(77, 47.5, Z + 0.5, 6.2, "I", DARK), text(76.6, 54.5, Z + 0.5, 4, "ON", DARK));
+  // What it prints: its rating, over its Prints and its poles, each fitted to the plate.
+  const fit = (t: string, mm: number) => Math.min(mm, 38 / Math.max(0.01, textWidth(t, 1)));
+  const under = [says.prints, `${n}P`].filter(Boolean).join("   ");
+  out.push(box(88, 41, Z, 134, 92, Z + 0.4, "#23282d"), box(91, 45, Z + 0.4, 131, 46.2, Z + 0.5, "#e8eaea"));
+  if (says.amps) out.push(text(91, 54, Z + 0.5, fit(says.amps, 6.4), says.amps, TONE.white, { anchor: "start" }));
+  out.push(text(91, 62, Z + 0.5, fit(under, 3.6), under, "#cfd3d5", { anchor: "start" }));
+  for (const y of [70, 76, 82]) out.push(box(91, y, Z + 0.4, 131, y + 0.35, Z + 0.5, "#8d949a"));
+  out.push(box(119, 84, Z + 0.4, 131, 88, Z + 0.5, "#2a9a4b"));
+  // The socket a side handle's shaft would go in.
+  out.push(turned(60, 40, [[4, W], [9, W], [9, W + 1.2], [4, W + 1.2], [4, W]], "#c9cdd1", { axis: "x", ...steel }), turned(60, 40, [[0, W], [4, W], [4, W + 0.2], [0, W + 0.2]], DARK, { axis: "x" }));
+  // Its lever: a broad moulded paddle, widest over its hub and tapering to both ends, the long end the longer.
+  const pad = (k: number, e: number): [number, number][] =>
+    (
+      [[-7, -41], [7, -41], [10.5, -37.5], [12.5, -28], [18.5, -13], [20.5, 0], [19, 12], [14.5, 28], [12, 46], [11, 67], [9, 69], [-9, 69], [-11, 67], [-12, 46], [-14.5, 28], [-19, 12], [-20.5, 0], [-18.5, -13], [-12.5, -28], [-10.5, -37.5]] as [number, number][]
+    ).map(([x, y]) => [cx + x * k, cy + (y < 0 ? y + e : y - e)]);
+  out.push(round(cx, cy, 19, Z, 79, HUB, { m: "gloss", e: 1 }));
+  out.push(
+    group("turn", [cx, cy], [prism(pad(1, 0), [78, 89], RED, { m: "gloss" }), prism(pad(0.82, 1.6), [89, 92.5], RED, { m: "gloss" }), prism(pad(0.6, 3.4), [92.5, D], RED2, { m: "gloss" }), box(cx - 4.2, cy + 58, 80, cx + 4.2, cy + 69.4, 94, DARK)], {
+      turn: BLOCK_TURN.off,
+    }),
+  );
+  return scaled(out, s.w / W, s.h / H, s.d / D);
 }
 
 /**
@@ -960,4 +1031,4 @@ export function sledModel(s: Size): Solid[] {
 }
 
 /** How deep a part stands with no depth set, mm, by what it is: a stand-in, never checked against. */
-export const USUAL_DEPTH: Record<string, number> = { pocket: 30, sled: 200, breaker: 70, mccb: 70, switch: 70, rotary: 75, blockSwitch: 110, relay: 75, timer: 75, contactor: 85, fuse: 70, strip: 45, block: 45, meter: 65, socket: 55, psu: 115, net: 105, module: 60, transformer: 85, drive: 165, battery: 65, heater: 60, fan: 60, filter: 30, light: 30, doorSwitch: 30 };
+export const USUAL_DEPTH: Record<string, number> = { pocket: 30, sled: 200, breaker: 70, mccb: 70, switch: 70, rotary: 75, blockSwitch: 96, relay: 75, timer: 75, contactor: 85, fuse: 70, strip: 45, block: 45, meter: 65, socket: 55, psu: 115, net: 105, module: 60, transformer: 85, drive: 165, battery: 65, heater: 60, fan: 60, filter: 30, light: 30, doorSwitch: 30 };

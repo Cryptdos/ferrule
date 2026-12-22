@@ -508,7 +508,7 @@
           {/if}
           {#if dev.kind === "selector" || dev.kind === "isolator" || dev.kind === "mcb"}
             <!-- Its style (v0.9 E151, E158; a breaker's since E268): how the 3D view shows it; on the drawings it's as it was. -->
-            <label class="row" title={dev.kind === "selector" ? "22 mm: a bezel and a knob with a bar grip, its contact blocks behind the door. Cam switch: a square front plate and a lever. The 3D view shows which; its drawing is the same" : dev.kind === "mcb" ? "Modular: on a DIN rail, 18 mm a pole, a toggle a pole. Moulded case: 3 or 4 pole, screwed to the backplate or to a pan and never on a rail, a toggle in the middle of its front and its trip unit under it; made one, it takes a usual size (76 × 130 × 70 mm for 3 poles, 102 wide for 4), typed over as any size. The 3D view shows which; its drawing is the same" : "Rotary: worked by its front handle, or a handle on the door. Modular: on a DIN rail, 18 mm a pole, one toggle across its poles. Block: a moulded case to 250 A, 3 or 4 pole, screwed down (Backplate, under Mounting), a lever on its own front. Neither of those is worked through the door. The 3D view shows which"}>Style
+            <label class="row" title={dev.kind === "selector" ? "22 mm: a bezel and a knob with a bar grip, its contact blocks behind the door. Cam switch: a square front plate and a lever. The 3D view shows which; its drawing is the same" : dev.kind === "mcb" ? "Modular: on a DIN rail, 18 mm a pole, a toggle a pole. Moulded case: 3 or 4 pole, screwed to the backplate or to a pan and never on a rail, a toggle in the middle of its front and its trip unit under it; made one, it takes a usual size (76 × 130 × 70 mm for 3 poles, 102 wide for 4), typed over as any size. The 3D view shows which; its drawing is the same" : "Rotary: worked by its front handle, or a handle on the door. Modular: on a DIN rail, 18 mm a pole, one toggle across its poles. Block: a moulded case to 250 A, 3 or 4 pole, screwed down (Backplate, under Mounting), a red or black lever on its own front; made one, it takes a usual size (140 × 136 × 96 mm, 3 or 4 pole), typed over as any size. Neither of those is worked through the door. The 3D view shows which"}>Style
               <select value={dev.style ?? ""} onchange={(e) => save({ style: (e.currentTarget.value || undefined) as DeviceEntry["style"] })}>
                 <option value="">{dev.kind === "selector" ? "22 mm" : dev.kind === "mcb" ? "Modular" : "Rotary"}</option>
                 {#if dev.kind === "selector"}<option value="cam">Cam switch</option>{:else if dev.kind === "mcb"}<option value="mccb">Moulded case</option>{:else}<option value="modular">Modular</option><option value="block">Block</option>{/if}
@@ -524,6 +524,15 @@
                 </span>
               </div>
             {/if}
+          {/if}
+          {#if dev.kind === "isolator" && dev.style === "block"}
+            <!-- A block's lever (v0.9 E271): red to start, or black, as a door isolator's handle colours are set. -->
+            <label class="row" title="Its lever's colour in the 3D view. The drawings are line only">Handle colours
+              <select value={dev.handleColours ?? ""} onchange={(e) => save({ handleColours: e.currentTarget.value === "black-grey" ? "black-grey" : undefined })}>
+                <option value="">Red</option>
+                <option value="black-grey">Black</option>
+              </select>
+            </label>
           {/if}
           {#if dev.kind === "isolator" && !noShaft(dev)}
             <!-- Its door handle (v0.9 E7): rotary, as drawn before, or a lever on its shaft, its arm's length. -->

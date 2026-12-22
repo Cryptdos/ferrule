@@ -16,7 +16,7 @@ import { drivenFields, hasFront, isMccb, mccbSize, isModel3d, noShaft, styleOf, 
 import { resolveFields } from "./fields";
 import { textWidth } from "./textwidth";
 import { displayTag } from "./tags";
-import { PAN_START, canFeedPan, panById, panFeeders, panFitOf, panName, panOf, panSeat, panSize, pansOf, parsePan, seatOf, draftSeat, panWayChoices, panWayFit, panWayKey, parsePanWay, type PanSeat } from "./pan";
+import { PAN_START, blockSize, canFeedPan, panById, panFeeders, panFitOf, panName, panOf, panSeat, panSize, pansOf, parsePan, seatOf, draftSeat, panWayChoices, panWayFit, panWayKey, parsePanWay, type PanSeat } from "./pan";
 import { locatedById } from "./elementindex";
 import { canStand, isGeneric, offStand, seatStanding, standUnder, standsFor } from "./stands";
 import { AREA_UNITS, textUnits, type Rotation, type Vec, clampToArea, rotate, snapVec } from "./geometry";
@@ -4538,6 +4538,8 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
     const v = styleOf(dev.kind, patch.style);
     // Made a moulded-case breaker (v0.9 E268), it takes its usual size, unless one's given with it: typed over after.
     if (v === "mccb" && dev.style !== "mccb" && patch.w === undefined && patch.h === undefined) Object.assign(dev, mccbSize(dev.poles));
+    // Made a block (v0.9 E271), the same: a real 250 A one's size, 3 pole or 4.
+    if (v === "block" && dev.style !== "block" && patch.w === undefined && patch.h === undefined) Object.assign(dev, blockSize);
     if (v) dev.style = v;
     else delete dev.style;
   }
@@ -4548,7 +4550,8 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
   if (noShaft(dev)) {
     delete dev.handle;
     delete dev.leverLength;
-    delete dev.handleColours;
+    // A block's lever has its colours (v0.9 E271), red or black.
+    if (dev.style !== "block") delete dev.handleColours;
   }
   // A door isolator's handle's, or a cam switch's front plate's, own size (v0.9 E93), and an isolator's colours (E98).
   for (const k of ["handleW", "handleH"] as const) {
