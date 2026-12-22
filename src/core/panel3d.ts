@@ -11,7 +11,7 @@ import { GLAND_PLATE, bareCutout, bonds3d, canopyModel, glandPlates, glandScrews
 import { buttonModel, camModel, doorFrameModel, doorFurniture, doorMeterModel, edgingModel, estopModel, frameModel, glandModel, grommetModel, handleModel, lampModel, plateModel, screenModel, selectorModel, shaftModel, type Contact, type DoorFit } from "./models3d";
 import type { Element, GaItem, GlandSide, IoPoint, Page, PanelWall, PlantItem, Project } from "./model";
 import { batteryModel, blockModel, blockSwitchModel, breakerModel, mccbModel, contactorModel, doorSwitchModel, driveModel, earthBarModel, filterModel, fuseModel, heaterModel, lightModel, meterModel, moduleModel, type Carries, type ModuleFace, netSwitchModel, panModel, PAN_COLOURS, railModel, relayModel, rotaryModel, socketModel, stripModel, supplyModel, switchModel, thermostatDial, timerModel, transformerModel, trunkingModel, USUAL_DEPTH, type Size, type Toward } from "./partmodels";
-import { panOf, panParts, panSeats } from "./pan";
+import { panFreePoles, panOf, panParts, panSeats } from "./pan";
 import { fitPlateText, legendPlateBox, plateColours, plateLineSizes, plateLinesLayout, plateRoom, plateTextBox, symbolPaths } from "./plates";
 import { box as solid, round, text, type Solid } from "./solids";
 import { holdsTag } from "./strips";
@@ -510,7 +510,7 @@ export function panel3d(project: Project, at?: Page): Panel3d | null {
       model = earthBarModel(s, holes.points, holes.slots, Math.min(3.4, holes.d * 0.75));
     } else if (it.kind === "assembly") {
       const spec = panOf(project, it);
-      model = panModel(s, spec, panParts(spec, it.w, it.h), panLineColours(project, it, els));
+      model = panModel(s, spec, panParts(spec, it.w, it.h), panLineColours(project, it, els), panFreePoles(project, it));
     }
     else if (it.kind === "label") model = plateModel(it, LABEL_DEPTH, false, wordsOn(project, page, it, false));
     add({ id: it.id, kind, name: nameOf(project, it), ...at, ...(guessed ? { guessed: true as const } : {}), ...(model ? { model, frame } : {}), ...(it.refs?.length ? { els: it.refs.slice() } : {}), ...(it.module ? { plant: it.module } : {}), ...more });

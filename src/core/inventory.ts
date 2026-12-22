@@ -9,6 +9,7 @@ import { deviceLabels, labelsEach } from "./devicelabels";
 import { gaItemDevice } from "./ga";
 import type { Project } from "./model";
 import { PACK_LINE, wrapWords } from "./packpages";
+import { panFreePoles, panName, pansOf } from "./pan";
 import { PLATES_BOTTOM, PLATES_TOP } from "./platesheet";
 import { billOfMaterials, cutList, cutPieces, natural } from "./schedules";
 
@@ -82,6 +83,9 @@ export function inventory(project: Project): Inventory {
     for (const t of b.names) r.tags.add(t);
     parts.set(key, r);
   }
+  // A way cover on each pole of a pan with nothing on it (v0.9 E284): one line, however many pans.
+  const covers = pansOf(project).map(({ it }) => ({ it, n: panFreePoles(project, it).length })).filter((c) => c.n);
+  if (covers.length) parts.set(JSON.stringify(["Way cover"]), { n: covers.reduce((a, c) => a + c.n, 0), row: { n: "", what: "Way cover" }, tags: new Set(covers.map((c) => panName(c.it))) });
   return {
     cut,
     fixings,

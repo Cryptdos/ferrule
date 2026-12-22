@@ -2651,10 +2651,12 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     addGaItem(p, c1.id, { kind: "rail", x: 75, y: y0 + 212, w: 300, h: 35 });
     // The whole of C1 beside it, as every surface with something on it has a view on a sheet.
     updateGaItem(p, boardSheet.id, placeView(p, boardSheet.id, c1.id, [165, 66]).id, { zoom: 1 / 15 });
-    addElement(p, boardSheet.id, "text", [84, 12], { params: { width: 52 }, label: [
+    // Higher than it was, so its last lines clear the view's caption under it (v0.9 E284's lines added).
+    addElement(p, boardSheet.id, "text", [84, 9], { params: { width: 52 }, label: [
       "WHAT TO CHECK",
       "PAN1 (E153), one piece on backplate C1: eight ways of three poles at 18 mm, 1 at the top left, 2 at the top right, odds down the left, evens down the right (E185), each way's number and its lines, L1 to L3, on the cover between them (E208); its rails' length from its ways; the board switch, a block screwed down (E187), in its incomer's place, 0 OFF at its top and I ON at its left in 3D, its lever down when it's off and right when it's on; two neutral and two earth bars, their length from their holes.",
       "Panel follows Draft (E277): each breaker's way is its Pan way and the board switch is its Pan incomer, set in their Properties in Draft; each is put there by itself and isn't dragged off. Drag PAN1 and everything on it goes too. The build pack has it as one line and one step, then its ways.",
+      "Way covers (E284): one on each of the 13 poles with nothing on it, outlined with its danger triangle (yellow in 3D); 13 on the build inventory.",
     ].join("\n") });
     addElement(p, boardSheet.id, "text", [6, 72], { params: { width: 52 }, label: [
       "WHAT TO CHECK",

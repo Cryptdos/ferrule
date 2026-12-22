@@ -4,7 +4,8 @@
  * A part on a rail starts just over its lips.
  */
 import { TONE } from "./models3d";
-import { PAN_LINE, PAN_NUMBER, lineAt, numberAt, panBarLength, type PanParts, type PanSpec } from "./pan";
+import { PAN_LINE, PAN_NUMBER, lineAt, numberAt, panBarLength, wayCoverBox, type PanParts, type PanPole, type PanSpec } from "./pan";
+import { symbolPaths } from "./plates";
 import { box, group, prism, ring, round, text, type Look, type Solid } from "./solids";
 
 export interface Size {
@@ -854,7 +855,7 @@ const inkOn = (hex: string): string => {
  * its colour (`lines`), a line down the middle and one between ways: what's on a way never hides them. What's on it is
  * drawn by itself.
  */
-export function panModel(s: Size, spec: PanSpec, p: PanParts, lines: readonly string[] = PAN_COLOURS): Solid[] {
+export function panModel(s: Size, spec: PanSpec, p: PanParts, lines: readonly string[] = PAN_COLOURS, free: readonly PanPole[] = []): Solid[] {
   const lie = (b: { x: number; y: number; w: number; h: number }, z0: number, z1: number, c: string, look: Partial<Look> = {}) => box(b.x, b.y, z0, b.x + b.w, b.y + b.h, z1, c, look);
   const bar = (b: { x: number; y: number; w: number; h: number }, holes: number, foot: string, c: string): Solid[] => {
     const step = (b.h * (panBarLength(holes) - 20)) / panBarLength(holes) / holes;
@@ -891,6 +892,12 @@ export function panModel(s: Size, spec: PanSpec, p: PanParts, lines: readonly st
         out.push(box(x - w / 2, y - h / 2, top, x + w / 2, y + h / 2, top + 0.3, bg), text(x, y, top + 0.4, Math.min(6.2, h * 0.62), `L${q.line + 1}`, inkOn(bg)));
       }
       return out;
+    }),
+    // A way cover over each pole with nothing on it (v0.9 E284): yellow, with the danger triangle on its face.
+    ...free.flatMap((q) => {
+      const b = wayCoverBox(p, q);
+      const size = Math.min(b.h, b.w) * 0.8;
+      return [lie(b, 2, 30, TONE.yellow), { t: "paths", at: [b.x + (b.w - size) / 2, b.y + (b.h - size) / 2], z: 30.05, size, d: symbolPaths("electricity"), c: TONE.black } as Solid];
     }),
   ];
 }

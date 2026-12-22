@@ -488,6 +488,20 @@ function takenOn(project: Project, asm: GaItem, but?: string): Set<string> {
     }
   return out;
 }
+/** How far a way cover reaches out from the busbar's cover over a pole's busbar finger, mm (v0.9 E284). */
+export const WAY_COVER = 30;
+/**
+ * A pan's poles with nothing on them (v0.9 E284): each has a way cover, yellow with a danger triangle, that comes and goes
+ * as parts are given ways (*Pan way*, E277) and is never placed by hand.
+ */
+export function panFreePoles(project: Project, asm: GaItem): PanPole[] {
+  const taken = takenOn(project, asm);
+  const s = panOf(project, asm);
+  return panParts(s, asm.w, asm.h).poles.filter((q) => !taken.has(`${q.way}:${q.line}`));
+}
+/** A way cover's box over its pole (v0.9 E284), mm from the pan's top left: from the busbar's cover out over its finger. */
+export const wayCoverBox = (p: PanParts, q: PanPole): Box => ({ x: q.side === "left" ? p.cover.x - WAY_COVER : p.cover.x + p.cover.w, y: q.y + 0.5, w: WAY_COVER, h: q.h - 1 });
+
 /**
  * The ways a part can be given on its pan (v0.9 E277), as *Pan way* offers them: the pan's free ways whose poles are the
  * lines it's wired from, as a point's *Channel* offers only free channels of its type. None where no way takes it

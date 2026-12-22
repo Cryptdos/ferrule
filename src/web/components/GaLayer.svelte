@@ -70,7 +70,7 @@
   import { fitPlateText, plateRoom, legendPlateBox, plateColours, plateHoles, plateLineSizes, plateLinesLayout, plateTextBox, symbolBox, symbolPaths } from "../../core/plates";
   import { resolveFields } from "../../core/fields";
   import { lampIn } from "../../core/xref";
-  import { PAN_LINE, PAN_NUMBER, lineAt, numberAt, panName, panOf, panParts, panSeats } from "../../core/pan";
+  import { PAN_LINE, PAN_NUMBER, lineAt, numberAt, panFreePoles, panName, panOf, panParts, panSeats, wayCoverBox } from "../../core/pan";
   import { lampGlow } from "../lamps";
   import { deviceById, doorCutout, gaWords, lampColourOf, railNumber } from "../../core/ga";
   import GaLayer from "./GaLayer.svelte";
@@ -523,6 +523,19 @@
         {#if s.poles === 3 && (screen ? ls >= 5 * screen : lr >= SMALLEST)}
           {@const n = lineAt(pp.cover, q)}
           <text class="panename" x={X(it.x + n[0])} y={Y(it.y + n[1])} font-size={ls} text-anchor="middle" dominant-baseline="central">L{q.line + 1}</text>
+        {/if}
+      {/each}
+      <!-- A way cover over each pole with nothing on it (v0.9 E284): an outline with its danger triangle, not filled, so the
+           layout isn't crowded with colour; yellow in 3D. Too small on paper for the triangle, the outline alone. -->
+      {#each panFreePoles(project, it) as q (`${q.way}:${q.line}`)}
+        {@const b = wayCoverBox(pp, q)}
+        <rect class="waycover" {...at(b)} />
+        {@const sz = Math.min(b.w, b.h) * 0.8}
+        {#if screen ? u(sz) >= 5 * screen : u(sz) >= SMALLEST}
+          {@const k = u(sz) / 100}
+          <g transform="translate({X(it.x + b.x + (b.w - sz) / 2)} {Y(it.y + b.y + (b.h - sz) / 2)}) scale({k})">
+            {#each symbolPaths("electricity") as sp, i (i)}<path d={sp.d} class="psym" style:fill={sp.fill ? "#000" : "none"} style:stroke="#000" style:stroke-width={Math.max(4, 0.08 / k)} />{/each}
+          </g>
         {/if}
       {/each}
       <rect class="pole slot" {...at(pp.slot)} />
@@ -1092,6 +1105,12 @@
     stroke-width: 0.08;
   }
   /* A pan assembly's parts (v0.9 E153): each way's poles and its incomer's place dashed, its busbar and neutral grey, the busbar's cover plain. */
+  /* A way cover (v0.9 E284): an outline, not filled. */
+  .waycover {
+    fill: none;
+    stroke: #000;
+    stroke-width: 0.08;
+  }
   .pole {
     fill: none;
     stroke: #000;
