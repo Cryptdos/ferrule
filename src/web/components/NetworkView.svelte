@@ -192,7 +192,21 @@
         ]
       : [],
   );
-  /** Its fly-out (v0.8 E348): open by *Set up* on the page's head; a network's on one of its three tabs. */
+  /**
+   * A piece of equipment's set-up as steps (v0.9 E333): *Kind*, *Device* (none yet is still to set, as its row's *1*
+   * says, E326), *Description*, needed (E290): Network names it by it.
+   */
+  let eqOpen = $state("");
+  const eqSteps: StepDef[] = $derived(
+    eqPick
+      ? [
+          { key: "kind", label: "Kind", answer: equipmentLabel(eqPick.equipment!) },
+          { key: "device", label: "Device", hint: "its make, model and size", answer: eqDevices.find((d) => d.id === eqPick.device)?.name },
+          { key: "description", label: "Description", hint: "needed: Network names it by it", answer: eqPick.description.trim() || undefined },
+        ]
+      : [],
+  );
+  /** Its fly-out (v0.8 E348): open by *Set up* on the page's head; a network's is its *Set up* only (v0.9 E321). */
   let setUp = $state(false);
   let onlyCheck = $state(false);
   /** Its list's folded headings (v0.9 E307): *nets*, *equipment*. */
@@ -584,20 +598,9 @@
         doneOff={q.description.trim() ? undefined : "Give it a description first: network equipment always has one"}
         remove={{ label: "Delete equipment", run: () => { if (confirm(`Delete ${q.description || plantLabel(q)}? Its block on a sheet goes with it.`)) { editor.apply((p) => deletePlant(p, q.id)); equipPick = null; setUp = false; } } }}>
         <div class="sel eqsel">
-          <div class="pair">
-            <label>Kind
-              <select value={q.equipment} onchange={(e) => editor.apply((p) => setEquipmentKind(p, q.id, e.currentTarget.value as EquipmentKind))}>
-                {#each EQUIPMENT_KINDS as k (k.value)}<option value={k.value}>{k.label}</option>{/each}
-              </select>
-            </label>
-            <label>Device
-              <select value={q.device ?? ""} title="Its make, model and size: the panel and the bill of materials read it" onchange={(e) => editor.apply((p) => setDevices(p, [`plant:${q.id}`], e.currentTarget.value || null))}>
-                <option value="">None yet</option>
-                {#each eqDevices as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
-              </select>
-            </label>
-          </div>
-          <label>Description <input value={q.description} onchange={(e) => editor.apply((p) => updatePlant(p, q.id, { description: e.currentTarget.value }))} /></label>
+          <!-- Its set-up as steps, as every other (v0.9 E333, P9): Kind, Device, Description (needed, E290), with its
+               progress; Done and Delete at its foot (E335). -->
+          <Steps steps={eqSteps} bind:open={eqOpen} body={eqBody} />
           {#if q.equipment === "patch"}<p class="hint">A patch point has no power: it passes a cable straight through, port to port.</p>
           {:else if q.ports?.some((x) => x.powers)}<p class="hint">Powered over {q.ports.find((x) => x.powers)!.name} (PoE): no + and − of its own.</p>
           {:else}<p class="hint">Power: its + and − terminals, drafted and checked as any part's.</p>{/if}
@@ -617,6 +620,25 @@
     {/if}
   </div>
 </div>
+
+{#snippet eqBody(k: string)}
+  {#if eqPick}
+    {@const q = eqPick}
+    {#if k === "kind"}
+      <div class="chips">
+        {#each EQUIPMENT_KINDS as kind (kind.value)}<button class="chip" class:on={q.equipment === kind.value} onclick={(e) => (editor.apply((p) => setEquipmentKind(p, q.id, kind.value)), stepPicked(e))}>{kind.label}</button>{/each}
+      </div>
+    {:else if k === "device"}
+      <select value={q.device ?? ""} aria-label="Device" title="Its make, model and size: the panel and the bill of materials read it" onchange={(e) => { const v = e.currentTarget.value; editor.apply((p) => setDevices(p, [`plant:${q.id}`], v || null)); if (v) stepPicked(e); }}>
+        <option value="">None yet</option>
+        {#each eqDevices as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
+      </select>
+      <p>{#if q.device}<button class="link" onclick={() => editor.goToDevice(q.device!)} title="The Devices window with its device picked, to edit it">Go to device</button>{:else}<button class="link" onclick={() => editor.openDevices([])} title="The Devices window: make a device there, then pick it here">Devices →</button>{/if}</p>
+    {:else if k === "description"}
+      <input value={q.description} aria-label="Description" placeholder="e.g. Gateway to the meters" onchange={(e) => editor.apply((p) => updatePlant(p, q.id, { description: e.currentTarget.value }))} />
+    {/if}
+  {/if}
+{/snippet}
 
 {#snippet netBody(k: string)}
   {#if net}
@@ -1030,16 +1052,6 @@
     color: var(--text-2);
     gap: 2px;
     flex: 1;
-  }
-  .pair {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 6px;
-  }
-  .pair select {
-    width: 100%;
-    min-width: 0;
-    box-sizing: border-box;
   }
   .sub {
     font-size: 12px;

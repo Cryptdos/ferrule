@@ -79,8 +79,11 @@ describe("v0.9 E54: network equipment's ports edited in place (R49 turned round 
 
   test("no fly-out for them: the equipment's Set up holds its kind, device and description", () => {
     const fly = view.slice(view.indexOf("{#if setUp && eqPick}"), view.indexOf("{:else if setUp && net}"));
-    for (const s of ["setEquipmentKind(", "setDevices(", "Description"]) expect(fly).toContain(s);
-    for (const s of ['class="portrow"', "addEquipmentPorts(", "removeEquipmentPort("]) expect(fly).not.toContain(s);
+    // As steps since v0.9 E333: Kind, Device and Description, their bodies a snippet of their own.
+    const body = view.slice(view.indexOf("{#snippet eqBody"), view.indexOf("{#snippet netBody"));
+    expect(fly).toContain("<Steps steps={eqSteps} bind:open={eqOpen} body={eqBody} />");
+    for (const s of ["setEquipmentKind(", "setDevices(", 'aria-label="Description"']) expect(body).toContain(s);
+    for (const s of ['class="portrow"', "addEquipmentPorts(", "removeEquipmentPort("]) expect(fly + body).not.toContain(s);
   });
 });
 
