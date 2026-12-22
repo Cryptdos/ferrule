@@ -213,6 +213,28 @@ export function doorPanes(owner: Page): Pane[] {
   });
 }
 
+/**
+ * A door's two-leaf doors (v0.9 E280): two side by side the same height, hinged on their outer edges and meeting between,
+ * as `[left, right]` places among its doors.
+ */
+export function leafPairs(panes: readonly DoorCell[]): [number, number][] {
+  const out: [number, number][] = [];
+  panes.forEach((l, i) => {
+    if (l.hinge !== "left") return;
+    const j = panes.findIndex((r) => r.hinge === "right" && Math.abs(l.x + l.w - r.x) < 0.5 && Math.abs(l.y - r.y) < 0.5 && Math.abs(l.h - r.h) < 0.5);
+    if (j >= 0) out.push([i, j]);
+  });
+  return out;
+}
+/**
+ * The leaves of a door that shut first (v0.9 E280), by their places among its doors: of each two-leaf door, the one
+ * without the lock, the left to start, or the right where the door says its lock's on the left.
+ */
+export function passiveLeaves(owner: Page): Set<number> {
+  const right = owner.ga?.lockLeaf !== "left";
+  return new Set(leafPairs(doorPanes(owner)).map(([l, r]) => (right ? l : r)));
+}
+
 /** The doors as a sheet sees them: mirrored left to right on the door back, hinges with them. */
 export function sheetPanes(project: Project, page: Page): Pane[] {
   const owner = doorOwner(project, page);

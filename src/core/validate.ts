@@ -832,6 +832,8 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
       .filter((d) => [d.x, d.y, d.w, d.h].every((n) => typeof n === "number" && n >= 0))
       .map((d) => ({ x: d.x as number, y: d.y as number, w: d.w as number, h: d.h as number, hinge: hinge(d.hinge), ...(typeof d.name === "string" && d.name.trim() ? { name: d.name.trim() } : {}) }));
     if (ga.view === "door-front" && doors.length) ga.doors = doors;
+    // Which leaf of a two-leaf door has its lock (v0.9 E280): the right, unless the left's said.
+    if (ga.view === "door-front" && pg.ga.lockLeaf === "left") ga.lockLeaf = "left";
     const pane = arr(pg.ga.pane);
     // A backplate's compartment (v0.9 E85), and an internal wall's face (v0.9 E150).
     const at = arr(pg.ga.at);

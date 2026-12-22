@@ -3,8 +3,8 @@
    * The Panel window's first page (v0.9 E90): the panel's size, and its front drawn, its doors or its backplates, each
    * picked (Shift for several) and split, merged, matched, taken out, with internal walls between backplates (v0.9 E150).
    */
-  import { doorPanes, paneName, panelFront, panelPlates, plateCell, plateNames, wallName } from "../../core/ga";
-  import { addPlate, addWall, barePlaces, matchDoors, mergeDoors, mergePlates, removeDoor, removePlate, removeWall, resizePlate, setCanopy, setGlandPlates, setPanelFrame, setPanelSize, setStandoff, splitDoor, splitPlate, updateDoor } from "../../core/ops";
+  import { doorPanes, leafPairs, paneName, panelFront, panelPlates, plateCell, plateNames, wallName } from "../../core/ga";
+  import { addPlate, addWall, barePlaces, matchDoors, mergeDoors, mergePlates, removeDoor, removePlate, removeWall, resizePlate, setCanopy, setGlandPlates, setLockLeaf, setPanelFrame, setPanelSize, setStandoff, splitDoor, splitPlate, updateDoor } from "../../core/ops";
   import { SURFACE_TITLES } from "../../core/panel";
   import { glandSide } from "../../core/forshow";
   import { type Cell, lineBetween, unionOf } from "../../core/tiling";
@@ -23,6 +23,8 @@
   const front = $derived(panelFront(project));
   type Part = { key: string; name: string; cell: Cell; kind: "door" | "plate" | "bare" };
   const doors = $derived(front ? doorPanes(front) : []);
+  /** Whether it has a two-leaf door (v0.9 E280): which leaf has the lock is then to say. */
+  const twoLeaf = $derived(leafPairs(doors).length > 0);
   const doorParts = $derived(doors.map((d): Part => ({ key: `d:${d.col}:${d.row}`, name: doors.length > 1 ? `${SURFACE_TITLES["door-front"]} ${paneName(d)}` : d.name || SURFACE_TITLES["door-front"], cell: d, kind: "door" })));
   const names = $derived(plateNames(project));
   const plateParts = $derived([
@@ -186,6 +188,13 @@
           <option value="left">Hinge: left</option>
           <option value="right">Hinge: right</option>
         </select>
+        {#if twoLeaf}
+          <!-- Which leaf of a two-leaf door has its lock (v0.9 E280): the other shuts first, held by its rods. -->
+          <select value={front?.ga?.lockLeaf ?? "right"} onchange={(e) => act((p) => setLockLeaf(p, front!.id, e.currentTarget.value as "left" | "right"))} title="Of two doors meeting in the middle, the one with the lock, from the front. The other shuts first, with no lock of its own: a lever inside its free edge works a rod up and a rod down into the enclosure's top and bottom. The 3D view shows them">
+            <option value="right">Lock: right leaf</option>
+            <option value="left">Lock: left leaf</option>
+          </select>
+        {/if}
       {:else}
         <button disabled={!beside} onclick={() => act((p) => void addWall(p, [id(on[0]!), id(on[1]!)]))} title="An internal wall on the line between two picked backplates">Add wall</button>
       {/if}

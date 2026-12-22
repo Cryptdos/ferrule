@@ -2970,6 +2970,13 @@ export function removeDoor(project: Project, pageId: string, col: number, row: n
 }
 
 /** Change one door (v0.4.x M13): its width or height, what's beside it taking or giving the room (v0.9 E90); its hinge or its name. */
+/** Which leaf of a two-leaf door has its lock (v0.9 E280): the right, the start, or the left. */
+export function setLockLeaf(project: Project, pageId: string, leaf: "left" | "right"): void {
+  const page = doorFront(project, pageId);
+  if (leaf === "left") page.ga.lockLeaf = "left";
+  else delete page.ga.lockLeaf;
+}
+
 export function updateDoor(project: Project, pageId: string, col: number, row: number, patch: { w?: number; h?: number; hinge?: "left" | "right"; name?: string }): void {
   const page = doorFront(project, pageId);
   changeDoors(project, page, (doors, index) => {

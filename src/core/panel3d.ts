@@ -4,7 +4,7 @@
  * Nothing is stored and nothing is edited: it's read from the surfaces as they are.
  */
 import { socketBuilt, socketGangs } from "./sockets";
-import { DOOR_FRAME, FRAME_FACE, frameLayout, onFrame, boxOf, buttonColourOf, depthOf, deviceById, doorCutout, doorDeviceLayout, doorDevicePart, doorLegendText, doorMapping, doorPanes, earthBarHoles, gaItemDevice, gaItemName, handleAngles, handlePoints, isDoorMeter, isLitButton, isWallView, itemStrip, lampColourOf, layoutRules, legendLines, legendMm, legendPad, legendSizes, legendSymbolRoom, leverOf, panelPlates, RAIL_SLOT, railSlots, runsUp, stripPartPieces, panelWall, plateCell, plateOff, plateRect, plateUnder, selectorAngle, selectorAngles, selectorPlate, selectorWords, throughPage, throughPlate, wallBox, plateCutBand } from "./ga";
+import { DOOR_FRAME, FRAME_FACE, frameLayout, onFrame, boxOf, buttonColourOf, depthOf, deviceById, doorCutout, doorDeviceLayout, doorDevicePart, doorLegendText, doorMapping, doorPanes, earthBarHoles, gaItemDevice, gaItemName, handleAngles, handlePoints, isDoorMeter, isLitButton, isWallView, itemStrip, lampColourOf, layoutRules, legendLines, legendMm, legendPad, legendSizes, legendSymbolRoom, leverOf, panelPlates, passiveLeaves, RAIL_SLOT, railSlots, runsUp, stripPartPieces, panelWall, plateCell, plateOff, plateRect, plateUnder, selectorAngle, selectorAngles, selectorPlate, selectorWords, throughPage, throughPlate, wallBox, plateCutBand } from "./ga";
 import { formatTakes, terminalColour } from "./devices";
 import { resolveFields } from "./fields";
 import { lockKey, lockModel, lockSaid } from "./doorlock";
@@ -727,11 +727,13 @@ export function panel3d(project: Project, at?: Page): Panel3d | null {
     // The door's face: what's on its front stands from here (v0.9 E126: a plate was sunk in the door's sheet).
     const F = D + t;
     door = { x: dx, y: dy, w: fe.w, h: fe.h, t, hinge: front.ga!.leaves?.[0]?.hinge ?? "left" };
-    // Each of its doors by itself (v0.9 E90), hung where the enclosure's side is, or between two.
-    for (const p of doorPanes(front)) {
+    // Each of its doors by itself (v0.9 E90), hung where the enclosure's side is, or between two; of a two-leaf door, the
+    // leaf that shuts first with no lock of its own (v0.9 E280).
+    const passive = passiveLeaves(front);
+    doorPanes(front).forEach((p, i) => {
       const outside = p.hinge === "left" ? p.x < 0.5 : p.x + p.w > fe.w - 0.5;
-      leaves.push({ x: dx + p.x, y: dy + p.y, w: p.w, h: p.h, hinge: p.hinge, furniture: [...doorFurniture({ w: p.w, h: p.h, t, hinge: p.hinge }, outside, (x, y) => lockModel(x, y, key)), ...(project.panel?.frame ? doorFrameModel(p.w, p.h, t, DOOR_FRAME) : [])] });
-    }
+      leaves.push({ x: dx + p.x, y: dy + p.y, w: p.w, h: p.h, hinge: p.hinge, furniture: [...doorFurniture({ w: p.w, h: p.h, t, hinge: p.hinge }, outside, (x, y) => lockModel(x, y, key), passive.has(i)), ...(project.panel?.frame ? doorFrameModel(p.w, p.h, t, DOOR_FRAME) : [])] });
+    });
     const leafOf = (x: number, y: number) => Math.max(0, leaves.findIndex((l) => x >= l.x && x <= l.x + l.w && y >= l.y && y <= l.y + l.h));
     const fw = fe.w;
     const faces = [front, ...project.pages.filter((p) => p.ga?.view === "door-back" && p.ga.of === front.id)];

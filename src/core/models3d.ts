@@ -662,8 +662,31 @@ function behindLock(x: number, cy: number, leaf: { h: number; t: number }, left:
   return out;
 }
 
-/** A door's hinges outside its hinged edge, and its lock or its two by the other (v0.9 E262), mm on the door from its top left, its face at 0 and its sheet `t` behind that. */
-export function doorFurniture(leaf: { w: number; h: number; t: number; hinge: "left" | "right" }, outside: boolean, lockOn: (x: number, y: number) => Solid[] = () => []): Solid[] {
+/**
+ * What's behind the leaf of a two-leaf door that shuts first (v0.9 E280), in the door's mm from its face: no lock, and
+ * on its inside by its free edge a black lever, working a rod up and a rod down past its top and its foot into the
+ * enclosure's, each in its guides.
+ */
+function behindPassive(x: number, leaf: { h: number; t: number }): Solid[] {
+  const z = -leaf.t;
+  const cy = leaf.h / 2;
+  const metal = { m: "metal" as const };
+  const out: Solid[] = [box(x - 9, cy - 30, z - 12, x + 9, cy + 30, z, "#1d1f22"), box(x - 5, cy - 56, z - 22, x + 5, cy + 12, z - 12, "#16181a", { m: "gloss" }), round(x, cy, 6, z - 12, z - 23, "#16181a", { m: "gloss" })];
+  for (const up of [true, false]) {
+    const [from, to] = up ? [-12, cy - 30] : [cy + 30, leaf.h + 12];
+    out.push(round(x, z - 8, 4.5, from, to, TONE.steel, { m: "steel", axis: "y" }));
+    const end = up ? 26 : leaf.h - 26;
+    for (const y of to - from > 260 ? [end, (from + to) / 2] : [end]) out.push(box(x - 9, y - 7, z - 15, x + 9, y + 7, z, TONE.grey, metal));
+  }
+  return out;
+}
+
+/**
+ * A door's hinges outside its hinged edge, and its lock or its two by the other (v0.9 E262), mm on the door from its top
+ * left, its face at 0 and its sheet `t` behind that. The leaf of a two-leaf door that shuts first (`passive`, v0.9 E280)
+ * has no lock: nothing on its front, and its lever and rods behind it.
+ */
+export function doorFurniture(leaf: { w: number; h: number; t: number; hinge: "left" | "right" }, outside: boolean, lockOn: (x: number, y: number) => Solid[] = () => [], passive = false): Solid[] {
   const left = leaf.hinge === "left";
   const at = leaf.h > 1400 ? [0.1, 0.5, 0.9] : [0.14, 0.86];
   const H = Math.min(70, leaf.h * 0.12);
@@ -678,6 +701,6 @@ export function doorFurniture(leaf: { w: number; h: number; t: number; hinge: "l
         ? [box(x, y, -leaf.t - 16, x + s * 11, y + H, 0.5, TONE.zinc, { m: "metal" }), round(x + s * 11, -4, 4.5, y, y + H, TONE.steel, { m: "steel", axis: "y" })]
         : [box(x - s * 1, y, 0, x - s * 9, y + H, 2.5, TONE.zinc, { m: "metal" })];
     }),
-    ...locksAt(leaf.h).flatMap((y) => [...lockOn(lock, y), ...behindLock(lock, y, leaf, left)]),
+    ...(passive ? behindPassive(lock, leaf) : locksAt(leaf.h).flatMap((y) => [...lockOn(lock, y), ...behindLock(lock, y, leaf, left)])),
   ];
 }

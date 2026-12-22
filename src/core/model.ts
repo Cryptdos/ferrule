@@ -135,7 +135,8 @@ export const FORMAT = "ferrule";
  *     a generic part's *Shape* (`shape`, v0.9 E285); *Second label* on the trunking unless set (`secondLabel`, v0.9 E286);
  *     a label plate's text *Split* (`textAt`, v0.9 E287).
  * 122: v0.9.x7 PR 7, a terminal device's *Colour* (`colour`, v0.9 E273); a contactor's *Built-in auxiliaries*
- *     (`builtInAux`, v0.9 E276); network equipment's *Style* *Converter* (`converter`, v0.9 E282).
+ *     (`builtInAux`, v0.9 E276); network equipment's *Style* *Converter* (`converter`, v0.9 E282); which leaf of a
+ *     two-leaf door has its lock (`lockLeaf`, v0.9 E280).
  */
 export const FORMAT_VERSION = 122;
 
@@ -349,6 +350,11 @@ export interface GaSettings {
   leaves?: DoorLeaf[];
   /** Door front: a modular door's doors (v0.4.x M13), each where it is, filling the panel's front (v0.9 E90). Set, they take the place of `leaves`. */
   doors?: DoorCell[];
+  /**
+   * Door front: which leaf of a two-leaf door has its lock (v0.9 E280), the right to start, or the left; the other shuts
+   * first, held by its rods, with no lock of its own.
+   */
+  lockLeaf?: "left";
   /** A door view showing one door of a modular door: its column and which of that column's (from the front, from 0). */
   pane?: [number, number];
   /**
