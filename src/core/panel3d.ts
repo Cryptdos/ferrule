@@ -10,7 +10,7 @@ import { lockKey, lockModel, lockSaid } from "./doorlock";
 import { GLAND_PLATE, bareCutout, bonds3d, canopyModel, glandPlates, glandScrews, glandSide, type GlandPlate, type Lead3d } from "./forshow";
 import { buttonModel, camModel, doorFrameModel, doorFurniture, doorMeterModel, edgingModel, estopModel, frameModel, glandModel, grommetModel, handleModel, lampModel, plateModel, screenModel, selectorModel, shaftModel, type Contact, type DoorFit } from "./models3d";
 import type { Element, GaItem, GlandSide, IoPoint, Page, PanelWall, PlantItem, Project } from "./model";
-import { batteryModel, blockModel, blockSwitchModel, breakerModel, contactorModel, doorSwitchModel, driveModel, earthBarModel, filterModel, fuseModel, heaterModel, lightModel, meterModel, moduleModel, type Carries, type ModuleFace, netSwitchModel, panModel, PAN_COLOURS, railModel, relayModel, rotaryModel, socketModel, stripModel, supplyModel, switchModel, thermostatDial, timerModel, transformerModel, trunkingModel, USUAL_DEPTH, type Size, type Toward } from "./partmodels";
+import { batteryModel, blockModel, blockSwitchModel, breakerModel, mccbModel, contactorModel, doorSwitchModel, driveModel, earthBarModel, filterModel, fuseModel, heaterModel, lightModel, meterModel, moduleModel, type Carries, type ModuleFace, netSwitchModel, panModel, PAN_COLOURS, railModel, relayModel, rotaryModel, socketModel, stripModel, supplyModel, switchModel, thermostatDial, timerModel, transformerModel, trunkingModel, USUAL_DEPTH, type Size, type Toward } from "./partmodels";
 import { panOf, panParts, panSeats } from "./pan";
 import { fitPlateText, legendPlateBox, plateColours, plateLineSizes, plateLinesLayout, plateRoom, plateTextBox, symbolPaths } from "./plates";
 import { box as solid, round, text, type Solid } from "./solids";
@@ -198,7 +198,7 @@ export function moduleFace(item: PlantItem | undefined): ModuleFace {
 }
 const OWN: Record<string, Carries> = { psu: "psu", di: "di", do: "do", uio: "uio", ai: "ai", ao: "ao" };
 
-type Fitted = "breaker" | "rcd" | "switch" | "rotary" | "blockSwitch" | "relay" | "timer" | "thermostat" | "contactor" | "fuse" | "strip" | "block" | "meter" | "socket" | "psu" | "net" | "module" | "transformer" | "drive" | "battery" | "heater" | "fan" | "filter" | "light" | "doorSwitch";
+type Fitted = "breaker" | "mccb" | "rcd" | "switch" | "rotary" | "blockSwitch" | "relay" | "timer" | "thermostat" | "contactor" | "fuse" | "strip" | "block" | "meter" | "socket" | "psu" | "net" | "module" | "transformer" | "drive" | "battery" | "heater" | "fan" | "filter" | "light" | "doorSwitch";
 export function fittedKind(project: Project, page: Page, it: GaItem, els: ReadonlyMap<string, Element>): Fitted | null {
   if (it.kind !== "device" || it.part) return null;
   if (itemStrip(project, it)) return "strip";
@@ -208,7 +208,8 @@ export function fittedKind(project: Project, page: Page, it: GaItem, els: Readon
     switch (el.symbol) {
       case "isolator": {
         const f = String(el.params.function ?? "isolator");
-        return f === "isolator" ? (dev?.style === "modular" ? "switch" : dev?.style === "block" ? "blockSwitch" : "rotary") : f === "rcd" ? "rcd" : f === "contactor" ? "contactor" : "breaker";
+        // A breaker whose device is *Moulded case* (v0.9 E268) is drawn as one.
+        return f === "isolator" ? (dev?.style === "modular" ? "switch" : dev?.style === "block" ? "blockSwitch" : "rotary") : f === "rcd" ? "rcd" : f === "contactor" ? "contactor" : dev?.style === "mccb" ? "mccb" : "breaker";
       }
       case "coil":
         return dev?.kind === "timer" || el.params.type === "timer" ? "timer" : dev?.kind === "contactor" || el.params.type === "contactor" ? "contactor" : "relay";
@@ -251,6 +252,8 @@ function fittedModel(project: Project, page: Page, it: GaItem, kind: Fitted, s: 
     case "breaker":
     case "rcd":
       return breakerModel(s, poles, kind, amps);
+    case "mccb":
+      return mccbModel(s, poles, [amps, dev?.prints ?? ""].filter(Boolean).join(" · "));
     case "switch":
       return switchModel(s, poles);
     case "blockSwitch":

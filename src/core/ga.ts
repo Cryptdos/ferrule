@@ -15,7 +15,7 @@ import { AREA_UNITS, UNIT_MM, type Vec } from "./geometry";
 import { gridNames } from "./tiling";
 import type { DoorCell, DoorLeaf, Element, GaDimPoint, GaItem, GaSettings, GaView, Page, PanelBox, PanelWall, PlantItem, Project, TextPlace } from "./model";
 import { SURFACE_TITLES, sheetName } from "./panel";
-import type { Mounting, ProjectDevice } from "./devices";
+import { isMccb, type Mounting, type ProjectDevice } from "./devices";
 import { LAMP_COLOURS, OPERATOR_NAMES, contactKind, contactOperator, getSymbol, isTimerCoil, isProtective, selectorPositions } from "./symbols";
 import { controllerName, modulesOf, viewsOf } from "./modules";
 import { buttonOf, isSlave, lampIn, slavesOf } from "./xref";
@@ -1843,6 +1843,8 @@ export function overRail(page: Page, it: Pick<GaItem, "x" | "y" | "w" | "h">): G
 /** Where a placed part is, by itself (v0.9 E3): on a door; set by hand; on a rail where it's over one; else screwed down. */
 export function placedAs(project: Project, page: Page, it: GaItem): Mounting {
   if (isWallView(page.ga?.view) && throughPage(project, page, it)) return "side";
+  // A moulded-case breaker (v0.9 E268) is screwed down, never on a rail: to the backplate, or to a pan in its slot.
+  if (isMccb(gaItemDevice(project, it))) return "backplate";
   // On a pan assembly's way or in its slot (v0.9 E153): on its rail; a block's place is screwed to (v0.9 E187).
   const seat = seatOf(project, page, it);
   if (seat) return seat.slot && panOf(project, seat.asm).incomer === "block" ? "backplate" : "din";

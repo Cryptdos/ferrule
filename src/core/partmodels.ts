@@ -129,6 +129,49 @@ export function blockSwitchModel(s: Size, poles: number): Solid[] {
   ];
 }
 
+/**
+ * A moulded-case circuit breaker (v0.9 E268): 3 or 4 pole, a dark moulded case screwed down, a lug terminal a pole at each
+ * end between its barriers; on its raised front a toggle in the middle, *I ON* above it and *O OFF* below, and under it
+ * its trip unit with a test button, its rating and breaking capacity on it (its *Prints*). Told from a block switch
+ * disconnector (E187), whose front is a lever on a round plate. The toggle's up while it's on (*toggle*); tripped
+ * (*trip*), it stands midway; at rest, down.
+ */
+export function mccbModel(s: Size, poles: number, says: string): Solid[] {
+  const { w, h, d } = s;
+  const n = Math.max(3, Math.min(4, poles));
+  const p = w / n;
+  const end = h * 0.17;
+  const low = d * 0.4;
+  const top = d * 0.78;
+  const out: Solid[] = [box(0, 0, 0, w, h, low, "#2c3136"), box(0, end, low, w, h - end, top, "#353b41")];
+  for (const y of [0, h - end]) for (let i = 0; i <= n; i++) out.push(box(Math.min(w - 1.4, Math.max(0, i * p - 0.7)), y, low, Math.min(w, Math.max(1.4, i * p + 0.7)), y + end, low + d * 0.22, "#2c3136"));
+  for (let i = 0; i < n; i++)
+    for (const y of [end * 0.5, h - end * 0.5]) {
+      const x = (i + 0.5) * p;
+      const r = Math.min(p * 0.17, end * 0.22);
+      out.push(box(x - p * 0.3, y - end * 0.45, low, x + p * 0.3, y + end * 0.45, low + d * 0.04, TONE.zinc, SCREW));
+      out.push(round(x, y, r * 1.35, low + d * 0.04, low + d * 0.055, TONE.steel, SCREW), round(x, y, r, low + d * 0.055, low + d * 0.12, TONE.steel, { ...SCREW, sides: 6 }));
+    }
+  // Its raised front: the toggle's housing in the middle, and the trip unit's plate below it.
+  const face = top;
+  const [cx, cy] = [w / 2, end + (h - 2 * end) * 0.38];
+  const hw = Math.min(w * 0.22, 16);
+  const hh = (h - 2 * end) * 0.24;
+  const T = hh * 0.36;
+  out.push(box(cx - hw, cy - hh, face, cx + hw, cy + hh, face + d * 0.06, "#41474e"));
+  out.push(text(cx, cy - hh - 3.2, face + 0.1, Math.min(4, hw * 0.3), "I ON", TONE.white), text(cx, cy + hh + 4.6, face + 0.1, Math.min(4, hw * 0.3), "O OFF", TONE.white));
+  const lever = [box(cx - hw * 0.55, cy - T * 0.55, face + d * 0.06, cx + hw * 0.55, cy + T * 0.55, Math.min(d + 6, face + d * 0.24), TONE.black, { m: "gloss" as const })];
+  // Three places from two moves: down at rest, up while it's on, and tripped half way back from down (midway).
+  out.push(group("trip", [cx, cy], [group("toggle", [cx, cy], lever, { dy: hh * 0.55, to: { dy: -hh * 0.55 } })], { to: { dy: -hh * 0.55 } }));
+  const ty = cy + hh + (h - end - cy - hh) * 0.55;
+  const tw = w * 0.38;
+  const th = Math.min((h - end - cy - hh) * 0.36, 14);
+  out.push(box(cx - tw, ty - th, face, cx + tw, ty + th, face + d * 0.02, "#8d959c"));
+  out.push(round(cx + tw * 0.72, ty, Math.min(th * 0.38, 3.2), face + d * 0.02, face + d * 0.05, "#e0a91c", { m: "gloss" }), text(cx + tw * 0.72, ty + th * 0.8, face + d * 0.021, Math.min(2.2, th * 0.3), "T", TONE.black));
+  if (says) out.push(text(cx - tw * 0.18, ty + Math.min(1.2, th * 0.15), face + d * 0.021, Math.min(3.6, (tw * 1.3) / Math.max(4, says.length) * 1.6), says, TONE.black));
+  return out;
+}
+
 /** A rotary switch disconnector: its body, its terminals at each end under clear shrouds, and its front plate with a handle, or for one worked through the door the socket its shaft goes in. */
 export function rotaryModel(s: Size, poles: number, door: boolean): Solid[] {
   const end = s.h * 0.24;
@@ -853,4 +896,4 @@ export function panModel(s: Size, spec: PanSpec, p: PanParts, lines: readonly st
 }
 
 /** How deep a part stands with no depth set, mm, by what it is: a stand-in, never checked against. */
-export const USUAL_DEPTH: Record<string, number> = { breaker: 70, switch: 70, rotary: 75, blockSwitch: 110, relay: 75, timer: 75, contactor: 85, fuse: 70, strip: 45, block: 45, meter: 65, socket: 55, psu: 115, net: 105, module: 60, transformer: 85, drive: 165, battery: 65, heater: 60, fan: 60, filter: 30, light: 30, doorSwitch: 30 };
+export const USUAL_DEPTH: Record<string, number> = { breaker: 70, mccb: 70, switch: 70, rotary: 75, blockSwitch: 110, relay: 75, timer: 75, contactor: 85, fuse: 70, strip: 45, block: 45, meter: 65, socket: 55, psu: 115, net: 105, module: 60, transformer: 85, drive: 165, battery: 65, heater: 60, fan: 60, filter: 30, light: 30, doorSwitch: 30 };

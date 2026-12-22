@@ -74,8 +74,13 @@ export function stateReader(project: Project, circuit: Circuit, blocks: readonly
         const contactor = el.params.function === "contactor";
         // A block's lever hangs down when it's off, and points right when it's on (v0.9 E187).
         const off = deviceById(project, el.device)?.style === "block" ? BLOCK_TURN.off : 0;
+        // A moulded-case breaker (v0.9 E268) opened in Simulate has tripped: its toggle stands midway.
+        const mccb = deviceById(project, el.device)?.style === "mccb";
         return (s, on) => {
-          if (!at(s)) return off;
+          if (!at(s)) {
+            if (mccb) on.add("trip");
+            return off;
+          }
           for (const k of contactor ? ["coil", "plunger"] : ["closed", "toggle"]) on.add(k);
           return BLOCK_TURN.on;
         };

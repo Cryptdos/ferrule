@@ -578,8 +578,19 @@ export function parseMounting(v: unknown): Mounting[] {
 export const MODELS_3D = [["heater", "Heater"], ["fan", "Filter fan"], ["filter", "Exhaust filter"], ["light", "Enclosure light"], ["thermostat", "Thermostat"], ["drive", "Drive"]] as const;
 export type Model3d = (typeof MODELS_3D)[number][0];
 export const isModel3d = (v: unknown): v is Model3d => MODELS_3D.some(([k]) => k === v);
-export type DeviceStyle = "cam" | "modular" | "block";
-export const styleOf = (kind: unknown, v: unknown): DeviceStyle | undefined => (kind === "selector" && v === "cam" ? "cam" : kind === "isolator" && (v === "modular" || v === "block") ? v : undefined);
+export type DeviceStyle = "cam" | "modular" | "block" | "mccb";
+export const styleOf = (kind: unknown, v: unknown): DeviceStyle | undefined =>
+  kind === "selector" && v === "cam" ? "cam" : kind === "isolator" && (v === "modular" || v === "block") ? v : kind === "mcb" && v === "mccb" ? "mccb" : undefined;
+/**
+ * A moulded-case circuit breaker (v0.9 E268): a breaker's *Style*, *Moulded case* in place of *Modular*. 3 or 4 pole,
+ * screwed to the backplate or to a pan, never on a rail; on the schematic it's the breaker's part and symbol, as before.
+ */
+export const isMccb = (d: { style?: unknown } | undefined): boolean => d?.style === "mccb";
+/**
+ * A moulded-case breaker's usual size where none's typed (v0.9 E268), mm: a compact frame to 160 A, 25.4 mm a pole, 130
+ * high and 70 deep, 3 or 4 pole. Not the block switch disconnector's (E187), which is bigger.
+ */
+export const mccbSize = (poles: number | undefined): { w: number; h: number; d: number } => ({ w: Math.round(25.4 * (poles === 4 ? 4 : 3)), h: 130, d: 70 });
 /** A switch disconnector worked by itself, inside the panel (v0.9 E158, E187): *Modular* or *Block*. It has no shaft, so no handle on a door. */
 export const noShaft = (d: { style?: unknown } | undefined): boolean => d?.style === "modular" || d?.style === "block";
 /** Whether it has a part on the door with a size of its own (v0.9 E93): a rotary isolator's handle, a cam switch's front plate. */

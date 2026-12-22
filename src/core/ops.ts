@@ -12,7 +12,7 @@ import { PLATE_COLOURS, PLATE_HOLE_MM, PLATE_SYMBOLS } from "./plates";
 import { fitBlock, freeCellX, spreadBlock } from "./blocks";
 import { addressField } from "./addresses";
 import { earthBarDiffers, partDiffers } from "./drives";
-import { drivenFields, hasFront, isModel3d, noShaft, styleOf, isConnection, isSerial, parseChannelCaps, parseTakes, newSerial, nextName, parseComms, parseDeviceTerminals, parseModuleTemplate, projectCopy, syncPatch, parseMounting, suitsKind, type DeviceEntry, type DeviceTerminal, type ProjectDevice, CUTOUT_RE } from "./devices";
+import { drivenFields, hasFront, isMccb, mccbSize, isModel3d, noShaft, styleOf, isConnection, isSerial, parseChannelCaps, parseTakes, newSerial, nextName, parseComms, parseDeviceTerminals, parseModuleTemplate, projectCopy, syncPatch, parseMounting, suitsKind, type DeviceEntry, type DeviceTerminal, type ProjectDevice, CUTOUT_RE } from "./devices";
 import { resolveFields } from "./fields";
 import { textWidth } from "./textwidth";
 import { displayTag } from "./tags";
@@ -3933,7 +3933,9 @@ export function dropGaDevice(project: Project, pageId: string, id: string, to: {
   // As it stands on a level rail, its width along it; turned onto an upright rail or back (v0.8 E378).
   const level = it.upright ? { x: to.x + it.w / 2 - it.h / 2, y: to.y + it.h / 2 - it.w / 2, w: it.h, h: it.w } : { x: to.x, y: to.y, w: it.w, h: it.h };
   const seat = panPlace(project, page, it, level, id);
-  const at = seat ? { ...seat.at, turned: !seat.slot, pushes: [] } : it.kind === "device" ? placeOnRail(page, level, { free: opts.free, typed: opts.typed, ignore: [id], backplate: screwedOnly(gaItemDevice(project, it)?.mounting) }) : null;
+  // A moulded-case breaker (v0.9 E268) is screwed down, never on a rail, whatever its device's ticks.
+  const dev = gaItemDevice(project, it);
+  const at = seat ? { ...seat.at, turned: !seat.slot, pushes: [] } : it.kind === "device" ? placeOnRail(page, level, { free: opts.free, typed: opts.typed, ignore: [id], backplate: screwedOnly(dev?.mounting) || isMccb(dev) }) : null;
   if (at && "error" in at) throw new OpError(at.error);
   const go = at ?? { x: to.x, y: to.y, w: it.w, h: it.h, turned: !!it.upright, pushes: [] };
   for (const p of go.pushes) moveGaItems(project, pageId, [p.id], [p.dx, p.dy]);
@@ -4362,6 +4364,8 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
   // Its style (v0.9 E151, E158): a selector's, a switch disconnector's; a *Modular* one and a *Block* have no handle (v0.9 E187).
   if ("style" in patch) {
     const v = styleOf(dev.kind, patch.style);
+    // Made a moulded-case breaker (v0.9 E268), it takes its usual size, unless one's given with it: typed over after.
+    if (v === "mccb" && dev.style !== "mccb" && patch.w === undefined && patch.h === undefined) Object.assign(dev, mccbSize(dev.poles));
     if (v) dev.style = v;
     else delete dev.style;
   }
