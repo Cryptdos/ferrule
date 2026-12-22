@@ -12,7 +12,7 @@ import type { NetworkData, NetworkRun } from "./networkdraw";
 import { addressText, settingsText, type DeviceComms } from "./addresses";
 import { controllerTag } from "./modules";
 import { requireSymbol } from "./symbols";
-import { setAddresses, setGroups, setTags, syncSetBlocks, type SetGroup } from "./runs";
+import { dropOrphanBlocks, setAddresses, setGroups, setTags, syncSetBlocks, type SetGroup } from "./runs";
 import { elementTexts } from "./tags";
 
 const tagOf = (p: PlantItem) => plantLabel(p);
@@ -328,6 +328,39 @@ export function moveOnNetwork(project: Project, plantId: string, by: -1 | 1): vo
   const b = project.plant.indexOf(other);
   project.plant[a] = other;
   project.plant[b] = it;
+}
+
+/**
+ * A network's devices, switches and sets put in a new order (v0.9 E321): the order of the rows of *Devices on it*, its
+ * port's owner left out, as a row dragged by its handle leaves them. Its plant takes the rows it had in the plant list,
+ * in the new order (as ↑ and ↓ swapped two), and each set sits after as many of its devices as come before it, a switch
+ * not counted (v0.8 E299). Refused where the order is the drawing's.
+ */
+export function orderNetwork(project: Project, netId: string, seq: { kind: "d" | "s"; id: string }[]): void {
+  const net = project.networks?.find((n) => n.id === netId);
+  if (!net) throw new OpError("No such network");
+  if (networkChain(project, net).drawn) throw new OpError(`${net.name}'s order comes from the drawing`);
+  // Its port's owner heads the table and isn't dragged: on the network too, it keeps its row and isn't counted.
+  const owner = net.port?.plant;
+  const items = onNetworkList(project, netId).filter((x) => x.id !== owner);
+  const ids = seq.filter((x) => x.kind === "d").map((x) => x.id);
+  const sets = seq.filter((x) => x.kind === "s").map((x) => x.id);
+  const same = (a: string[], b: string[]) => a.length === b.length && new Set(a).size === a.length && a.every((x) => b.includes(x));
+  if (!same(ids, items.map((x) => x.id)) || !same(sets, (net.sets ?? []).map((s) => s.id))) throw new OpError(`That isn't ${net.name}'s devices and sets`);
+  const slots = items.map((x) => project.plant.indexOf(x)).sort((a, b) => a - b);
+  ids.forEach((id, k) => (project.plant[slots[k]!] = items.find((x) => x.id === id)!));
+  if (net.sets?.length) {
+    let k = 0;
+    const at = new Map<string, number>();
+    for (const x of seq) {
+      if (x.kind === "s") at.set(x.id, k);
+      else if (!isNetSwitch(project, getPlant(project, x.id))) k++;
+    }
+    net.sets = sets.map((id) => net.sets!.find((s) => s.id === id)!);
+    for (const s of net.sets) s.at = at.get(s.id)!;
+    // Brought together, or parted: blocks follow their groups; one left over goes.
+    dropOrphanBlocks(project);
+  }
 }
 
 /** Put devices on a network (or none, ""), as comms plant. */

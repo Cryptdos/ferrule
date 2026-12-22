@@ -278,7 +278,7 @@ export const blockSheets = (project: Project, groupId: string): number[] =>
   project.pages.flatMap((pg, i) => (pg.elements.some((e) => e.symbol === "run" && e.params.run === groupId) ? [i + 1] : []));
 
 /** Blocks whose group has gone (its sets removed, or brought together with the one before): deleted, with their wires. */
-function dropOrphanBlocks(project: Project): void {
+export function dropOrphanBlocks(project: Project): void {
   const live = new Set(allGroups(project).map((g) => g.group.id));
   for (const pg of project.pages) {
     const gone = new Set(pg.elements.filter((e) => e.symbol === "run" && !live.has(String(e.params.run))).map((e) => e.id));

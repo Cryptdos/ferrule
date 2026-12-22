@@ -57,7 +57,8 @@ describe("E327, turned round by E348: a network's devices are a card under the p
     expect(view.indexOf("<strong>Devices on it</strong>")).toBeLessThan(view.indexOf('<table class="addr">'));
   });
   test("Add set opens it in the table", () => {
-    expect(view).toMatch(/addNetSet\(p, net\.id\)\.id\)\); if \(id\) \{ opened = \[\.\.\.opened, id\]; \}/);
+    // *+ Set*, the card's own action since v0.9 E321.
+    expect(view).toContain("editor.apply((p) => void (id = addNetSet(p, nid).id));\n    if (id) opened = [...opened, id];");
   });
 });
 
@@ -113,6 +114,8 @@ describe("E328: Put a device on it lists only what can go on that network", () =
     const view = src("components/NetworkView.svelte");
     expect(view).toContain("const candidates = $derived(net ? offeredFor(editor.project, net) : []);");
     expect(view).not.toContain("hardwired now");
-    expect(view).toMatch(/\{#if candidates\.length\}\s*<select/);
+    // A menu button at the card's right since v0.9 E321, greyed with none, its hover saying why.
+    expect(view).toContain('label="Put a device on it…"');
+    expect(view).toContain("disabled={!candidates.length}");
   });
 });

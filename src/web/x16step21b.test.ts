@@ -54,13 +54,14 @@ describe("E348: each view a list, a page and its fly-out", () => {
     // An output set on the channel against its module's: amber.
     expect(m).toContain('<span class="pill" class:amber={odd}>');
   });
-  test("Network: its networks, then its network equipment; the page the picture, then Devices on it; its settings, devices and sets the fly-out's tabs", () => {
+  test("Network: its networks, then its network equipment; the page the picture, then Devices on it; its settings the fly-out (its devices and sets the card's since v0.9 E321)", () => {
     const m = markup(src("NetworkView.svelte"));
     // Each heading folds since v0.9 E307, its arrow a mark of its own.
     expect(m.indexOf(" Networks · {nets.length}")).toBeGreaterThan(0);
     expect(m.indexOf(" Networks · {nets.length}")).toBeLessThan(m.indexOf(" Network equipment · {equipment.length}"));
     expect(m.indexOf('<div class="picture">')).toBeLessThan(m.indexOf("<strong>Devices on it</strong>"));
-    for (const t of [">Set up</button>", ">Devices <span", ">Sets <span"]) expect(m).toContain(t);
+    for (const t of [">Set up</button>", ">Devices <span", ">Sets <span"]) expect(m).not.toContain(t);
+    expect(m).toContain('<Flyout title="Network: {net.name}"');
   });
   test("R49 is reworded", () => {
     expect(rules).toContain("(E292, ruled 10 Dec 2026; reworded by E320 and E321, 11 Dec 2026, and by E348, 12 Dec 2026). Every Design view is a list, a page and its fly-out.");

@@ -28,7 +28,9 @@ describe("E307: the whole header folds; what's in it does its own job", () => {
   });
   test("a header that's a table's row folds on a click anywhere too: a system's in the points table, a set's on a network's page", () => {
     expect(src("DesignTable.svelte").includes('<tr class="system" class:picked={editor.designPick.system === g.name && !!g.name && !g.panel} use:foldOnClick={() => fold(gk)}>')).toBe(true);
-    expect(src("NetworkView.svelte").includes('<tr class="group" use:foldOnClick={')).toBe(true);
+    // Its handle dragging it since v0.9 E321, and doing only that.
+    const row = src("NetworkView.svelte").split("\n").find((l) => l.includes('<tr class="group"')) ?? "";
+    expect(row.includes("use:foldOnClick={")).toBe(true);
     expect(readFileSync(new URL("./style.css", import.meta.url), "utf8").includes(".foldrow:hover > td {")).toBe(true);
   });
   test("Network's two headings fold", () => {
