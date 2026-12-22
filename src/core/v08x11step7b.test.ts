@@ -28,7 +28,8 @@ describe("E292: Controller has no Properties column; its layout stays", () => {
     // Delete is in its page's ··· since v0.9 E327.
     for (const t of [">← Move</button>", ">Move →</button>", ">Remove slot</button"]) expect(p).toContain(t);
     expect(p).not.toContain(">Delete controller</button");
-    for (const t of [">← Move</button>", ">Move →</button>", "foot?.toggle()", ">Delete</button>"]) expect(m).toContain(t);
+    // Its moves are two arrow icons since v0.9 E323.
+    for (const t of ['<Icon name="left" /></button>', '<Icon name="right" /></button>', "foot?.toggle()", ">Delete</button>"]) expect(m).toContain(t);
   });
   test("a channel or a point: the fly-out (v0.8 E348; E321's panel), Equipment's for a field plant's point", () => {
     const m = markup(view);

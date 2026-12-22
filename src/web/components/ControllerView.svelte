@@ -356,10 +356,11 @@
                 <span class="sub">{[moduleTypeName(m.module!), `module ${c.slots.findIndex((x) => x.module === m.id) + 1} of ${controllerTag(editor.project, c)} ${c.description || "Controller"}`, outLine(m), chans.length ? `${fill(m)} used` : fill(m)].filter(Boolean).join(" · ")}</span>
               </div>
               <span class="grow"></span>
-              <!-- Its actions in sight, above its channels (v0.9 E48, as Equipment's head, review P4, P5): moves, Terminals,
-                   Set up as buttons; Delete, now and then, in its ···. -->
-              <button class="small" disabled={at <= 0} onclick={() => editor.apply((p) => moveSlot(p, c.id, at, at - 1))} title="Move it one place left along the rail">← Move</button>
-              <button class="small" disabled={at >= c.slots.length - 1} onclick={() => editor.apply((p) => moveSlot(p, c.id, at, at + 1))} title="Move it one place right along the rail">Move →</button>
+              <!-- Its actions in sight, above its channels (v0.9 E48, as Equipment's head, review P4, P5): its moves as two
+                   arrow icons (v0.9 E323, R54's P12: *← Move* and *Move →* as text before), Terminals and Set up; Delete,
+                   now and then, in its ···. Dragging it along the rail moves it too. -->
+              <button class="icon" disabled={at <= 0} onclick={() => editor.apply((p) => moveSlot(p, c.id, at, at - 1))} title="Move it one place left along the rail" aria-label="Move it one place left along the rail"><Icon name="left" /></button>
+              <button class="icon" disabled={at >= c.slots.length - 1} onclick={() => editor.apply((p) => moveSlot(p, c.id, at, at + 1))} title="Move it one place right along the rail" aria-label="Move it one place right along the rail"><Icon name="right" /></button>
               <button class="icon" class:active={termsOpen} onclick={() => foot?.toggle()} title="Terminals: open its table at the page's foot, generated from its channels or typed"><Icon name="terminals" /></button>
               <button class="icon" class:active={setUp} onclick={() => ((setUpFor = setUp ? "" : m.id), picked && (editor.designPick = { plant: [m.id] }))} title="Set up: its type, channels, address, device, and its terminals, moves and delete"><Icon name="setup" /></button>
               <button class="icon" class:active={modMenu === m.id} onclick={() => (modMenu = modMenu === m.id ? "" : m.id)} title="More: Save as device, Delete" aria-haspopup="menu"><Icon name="more" /></button>
