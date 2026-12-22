@@ -17,6 +17,9 @@ import {
   doorOwner,
   doorPanes,
   fixingsAlong,
+  frameMembers,
+  frameSaid,
+  onFrame,
   gaItemDevice,
   gaItemName,
   gaSize,
@@ -1395,6 +1398,33 @@ function pagesOf(project: Project): PackPage[] {
   for (const page of platesP)
     for (const s of (page.gaItems ?? []).filter((it) => standingOn(page, it).length).sort(byPlace))
       fit(`On ${nameOf(project, s)}: what stands on it`, page, standingOn(page, s), fittedSet(page), () => "stands", (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it), note: `stands on ${nameOf(project, s)}, not fixed` }), undefined, { inOrder: true });
+  // On a mounting frame (v0.9 E267), a side or the top at a time, before it's put together: a door switch, a light or a
+  // generic part fixed to the frame's own holes, at the nearest hole to its figure. Nothing's marked or drilled for it,
+  // and its fixings are the frame's, not counted with the self-drilling screws.
+  for (const page of wallsP) {
+    const on = (page.gaItems ?? []).flatMap((it) => {
+      const at = onFrame(project, page, it);
+      return at ? [{ it, at }] : [];
+    });
+    if (!on.length) continue;
+    on.sort((a, b) => byPlace(a.it, b.it));
+    const size = gaSize(project, page);
+    const where = `The ${{ "side-right": "right side", "side-left": "left side", top: "top" }[page.ga!.view as string] ?? "side"}`;
+    out.push({
+      title: "On the frame",
+      head: `On the frame: ${where.toLowerCase()}`,
+      of: where,
+      area: areaOf(page, size.w, size.h),
+      say: "Fit each to the frame's own holes, at the nearest hole to its figure",
+      items: [
+        ...frameMembers(project, page).map((m, i): PackItem => ({ id: `frame:${page.id}:${i}`, kind: "frame", x: m.x, y: m.y, w: m.w, h: m.h, heavy: false })),
+        ...on.map(({ it }, i): PackItem => ({ id: it.id, kind: it.kind, x: it.x, y: it.y, w: it.w, h: it.h, heavy: true, no: i + 1 })),
+      ],
+      rows: on.map(({ it, at }, i): PackRow => ({ no: i + 1, what: nameOf(project, it), size: sizeOf(it), fixed: "the frame's own screws or nuts", note: `${capitalise(frameSaid(at))}, nearest hole` })),
+      dims: [],
+      ...placeOf(page),
+    });
+  }
   // Then the panel's put together and its metalwork earthed (v0.9 E254).
   if (steel.some((x) => x.kind === "plate" || x.kind === "door")) {
     togetherPages(togetherList(project, steel)).forEach((lines, i) => out.push({ title: i ? "Put together (continued)" : "Put together", of: "", area: null, items: [], rows: [], dims: [], say: "Everything is on the plate and the door: put the panel together and bond its metalwork", together: { lines, ...(i ? {} : { picture: bondPicture(project) }) } }));

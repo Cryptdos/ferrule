@@ -98,7 +98,8 @@ export function wallSize(box: PanelBox, view: GaView, wall?: PanelWall): { w: nu
  * side's front is at its left and the left side's at its right; the top from above, its front edge at its foot; the
  * bottom from below, its front edge at its head; an internal wall's face from the compartment it faces.
  */
-export function wallBox(box: PanelBox, page: Page, wall: PanelWall | undefined, it: Pick<GaItem, "x" | "y" | "w" | "h">, d: number): { x: [number, number]; y: [number, number]; z: [number, number] } {
+export function wallBox(box: PanelBox, page: Page, wall: PanelWall | undefined, it: Pick<GaItem, "x" | "y" | "w" | "h">, d: number, inset = 0): { x: [number, number]; y: [number, number]; z: [number, number] } {
+  // `inset`: where it stands off the side or the roof, on a mounting frame's face (v0.9 E267, `FRAME_FACE`).
   const across = (from = 0): [number, number] => [from + it.x, from + it.x + it.w];
   const down = (from = 0): [number, number] => [from + it.y, from + it.y + it.h];
   // Its front at the left of what's drawn, or at its right; at its foot, or at its head.
@@ -106,9 +107,9 @@ export function wallBox(box: PanelBox, page: Page, wall: PanelWall | undefined, 
   const frontHead: [number, number] = [box.d - it.y - it.h, box.d - it.y];
   switch (page.ga!.view) {
     case "side-right":
-      return { x: [box.w - d, box.w], y: down(), z: frontLeft };
+      return { x: [box.w - inset - d, box.w - inset], y: down(), z: frontLeft };
     case "top":
-      return { x: across(), y: [0, d], z: down() };
+      return { x: across(), y: [inset, inset + d], z: down() };
     case "bottom":
       return { x: across(), y: [box.h - d, box.h], z: frontHead };
     case "wall": {
@@ -118,7 +119,7 @@ export function wallBox(box: PanelBox, page: Page, wall: PanelWall | undefined, 
       return { x: face === "right" ? [at, at + d] : [at - d, at], y: down(wall?.from ?? 0), z: face === "right" ? frontLeft : across() };
     }
     default:
-      return { x: [0, d], y: down(), z: across() };
+      return { x: [inset, inset + d], y: down(), z: across() };
   }
 }
 
@@ -1858,6 +1859,8 @@ export function placedAs(project: Project, page: Page, it: GaItem): Mounting {
  */
 export function screwedHere(project: Project, page: Page, it: GaItem): boolean {
   if (it.kind !== "device" || it.stands || !page.ga || doorDevicePart(project, it) || seatOf(project, page, it)) return false;
+  // Fixed to a mounting frame (v0.9 E267): to its own holes, not screwed through the side.
+  if (onFrame(project, page, it)) return false;
   if (page.ga.view !== "door-back" && throughPage(project, page, it)) return false;
   return !overRail(page, it) || placedAs(project, page, it) === "backplate";
 }
@@ -2309,6 +2312,12 @@ export function wholeMm(project: Project, page: Page, it: GaItem): void {
     const [cx, cy] = doorHoleCentre(it);
     it.x = Math.round(cx) - it.w / 2;
     it.y = Math.round(cy) - it.h / 2;
+    return;
+  }
+  // On a mounting frame (v0.9 E267) it's measured by its middle, at a hole: that's what's whole.
+  if (onFrame(project, page, it)) {
+    it.x = Math.round(it.x + it.w / 2) - it.w / 2;
+    it.y = Math.round(it.y + it.h / 2) - it.h / 2;
     return;
   }
   it.x = Math.round(it.x);
@@ -2780,6 +2789,129 @@ export function socketIn(project: Project, it: GaItem): Element | undefined {
   return undefined;
 }
 
+/**
+ * What can be fixed to a mounting frame (v0.9 E267): a door switch (a contact worked by position), an enclosure light (a
+ * plant whose device is drawn as a light) and a generic part. Nothing else: rail across the frame stays out (E207).
+ */
+export function framesTo(project: Project, it: GaItem): "door switch" | "light" | "generic" | undefined {
+  // One with a cut-out goes through the side, not on it.
+  if (doorCutout(project, it)) return undefined;
+  if (isGeneric(it)) return "generic";
+  if (it.kind !== "device" || it.part) return undefined;
+  if (it.module) return gaItemDevice(project, it)?.model3d === "light" ? "light" : undefined;
+  const id = it.refs?.[0];
+  return id && project.pages.some((pg) => pg.elements.some((e) => e.id === id && e.symbol === "contact" && contactOperator(e) === "position")) ? "door switch" : undefined;
+}
+
+/** Its face, in from the enclosure's side or down from its roof, mm (v0.9 E267): where what's fixed to it stands. */
+export const FRAME_FACE = 45;
+/** Its holes' spacing along a post or a rail, mm (v0.9 E267): both makes looked at. */
+export const FRAME_PITCH = 25;
+
+/**
+ * A mounting frame's post or rail as a side or the top shows it (v0.9 E267), in that surface's mm, as the 3D view draws
+ * it (`frameModel()`): `along` is how a place on it is measured, *up* from the bottom on a post, *back* from the front on
+ * a side's rail, *in* from the left on a rail across the front or the back; a post's end, seen on the top, is drawn only.
+ */
+export interface FrameMember {
+  name: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  along: "up" | "back" | "in" | "none";
+}
+export function frameMembers(project: Project, page: Page): FrameMember[] {
+  const box = project.panel?.frame ? boxOf(project) : null;
+  const view = page.ga?.view;
+  if (!box?.d || (view !== "side-left" && view !== "side-right" && view !== "top")) return [];
+  const { w: W, h: H, d: D } = box;
+  const P = FRAME_FACE - 1;
+  // As the 3D frame: posts 1 mm off the sides, P thick; at the back from 2 mm, at the front ending 12 mm short of it.
+  const back: [number, number] = [2, 2 + P];
+  const front: [number, number] = [Math.max(2 + P, D - 12) - P, Math.max(2 + P, D - 12)];
+  const m = (name: string, x: [number, number], y: [number, number], along: FrameMember["along"]): FrameMember => ({ name, x: x[0], y: y[0], w: x[1] - x[0], h: y[1] - y[0], along });
+  const tall: [number, number] = [1, H - 1];
+  const topRail: [number, number] = [1, 1 + P];
+  const footRail: [number, number] = [H - 1 - P, H - 1];
+  if (view === "side-left") {
+    // Its back at the drawing's left, its front at its right.
+    const between: [number, number] = [back[1], front[0]];
+    return [m("back left post", back, tall, "up"), m("front left post", front, tall, "up"), m("left side's top rail", between, topRail, "back"), m("left side's bottom rail", between, footRail, "back")];
+  }
+  if (view === "side-right") {
+    const flip = (z: [number, number]): [number, number] => [D - z[1], D - z[0]];
+    const between = flip([back[1], front[0]]);
+    return [m("front right post", flip(front), tall, "up"), m("back right post", flip(back), tall, "up"), m("right side's top rail", between, topRail, "back"), m("right side's bottom rail", between, footRail, "back")];
+  }
+  // The top, seen from inside: its back at the drawing's head, its front at its foot.
+  const across: [number, number] = [1 + P, W - 1 - P];
+  const between: [number, number] = [back[1], front[0]];
+  const left: [number, number] = [1, 1 + P];
+  const right: [number, number] = [W - 1 - P, W - 1];
+  return [
+    m("back top rail", across, back, "in"),
+    m("front top rail", across, front, "in"),
+    m("left side's top rail", left, between, "back"),
+    m("right side's top rail", right, between, "back"),
+    ...[left, right].flatMap((x) => [back, front].map((y) => m("a post's end", x, y, "none"))),
+  ];
+}
+
+/**
+ * Where a part is on a mounting frame (v0.9 E267): over a post or a rail (its middle, as E286 has a device under a run),
+ * on a side or the top of a framed panel, one of the three a frame takes (`framesTo()`); anywhere else it's on the
+ * panel's side, as before. `at` is how far along, mm, as its member measures it.
+ */
+export function onFrame(project: Project, page: Page, it: GaItem): { member: FrameMember; at: number } | undefined {
+  if (!framesTo(project, it)) return undefined;
+  const cx = it.x + it.w / 2;
+  const cy = it.y + it.h / 2;
+  const member = frameMembers(project, page).find((m) => m.along !== "none" && cx >= m.x - 0.01 && cx <= m.x + m.w + 0.01 && cy >= m.y - 0.01 && cy <= m.y + m.h + 0.01);
+  if (!member) return undefined;
+  const box = boxOf(project)!;
+  const front = page.ga!.view === "side-left" ? box.d - cx : page.ga!.view === "side-right" ? cx : box.d - cy;
+  const at = member.along === "up" ? box.h - cy : member.along === "back" ? front : cx;
+  return { member, at: Math.round(at) };
+}
+
+/**
+ * Where a part placed over a post or a rail goes (v0.9 E267): on its middle line, and along it at its holes' 25 mm steps.
+ * `moved`, how it was just moved: a move along it short of half a step (an arrow key's) goes on to the next hole that way,
+ * never back to the one it was at.
+ */
+export function frameSnapped(project: Project, page: Page, it: GaItem, moved?: [number, number]): { x: number; y: number } | undefined {
+  const on = onFrame(project, page, it);
+  if (!on) return undefined;
+  const { member: m } = on;
+  const box = boxOf(project)!;
+  let [cx, cy] = [it.x + it.w / 2, it.y + it.h / 2];
+  // Along its member, as a number that grows one way: the drawing's x across, its y down.
+  const acrossIt = m.along === "in" || (m.along === "back" && page.ga!.view !== "top");
+  const step = (v: number, was?: number) => {
+    const to = Math.round(v / FRAME_PITCH) * FRAME_PITCH;
+    if (was === undefined || Math.abs(v - was) < 0.01) return to;
+    const from = Math.round(was / FRAME_PITCH) * FRAME_PITCH;
+    return to !== from ? to : from + Math.sign(v - was) * FRAME_PITCH;
+  };
+  const was = moved ? (acrossIt ? cx - moved[0] : cy - moved[1]) : undefined;
+  if (m.along === "up") [cx, cy] = [m.x + m.w / 2, box.h - step(box.h - cy, was === undefined ? undefined : box.h - was)];
+  else if (m.along === "in") [cx, cy] = [step(cx, was), m.y + m.h / 2];
+  else if (page.ga!.view === "top") [cx, cy] = [m.x + m.w / 2, box.d - step(box.d - cy, was === undefined ? undefined : box.d - was)];
+  else if (page.ga!.view === "side-left") [cx, cy] = [box.d - step(box.d - cx, was === undefined ? undefined : box.d - was), m.y + m.h / 2];
+  else [cx, cy] = [step(cx, was), m.y + m.h / 2];
+  // Kept on its member: a step past either end is brought back to its last hole.
+  const keep = (v: number, a: number, len: number) => Math.min(a + len, Math.max(a, v));
+  [cx, cy] = [keep(cx, m.x, m.w), keep(cy, m.y, m.h)];
+  return { x: Math.round((cx - it.w / 2) * 100) / 100, y: Math.round((cy - it.h / 2) * 100) / 100 };
+}
+
+/** Its frame's place said (v0.9 E267), as its Properties and the build pack have it: *front left post, 1050 mm up from the bottom*. */
+export function frameSaid(on: { member: FrameMember; at: number }): string {
+  const m = on.member;
+  return `${m.name}, ${on.at} mm ${m.along === "up" ? "up from the bottom" : m.along === "back" ? "back from the front" : "in from the left"}`;
+}
+
 /** A part that's never put through a side (v0.9 E209): a contact worked by position, a plant whose device is drawn as a light, a socket outlet (v0.9 E219), or a generic part (v0.9 E226). */
 function standsOnSide(project: Project, it: GaItem): boolean {
   if (isGeneric(it)) return true;
@@ -2863,7 +2995,8 @@ export function enclosureBoxes(project: Project, plate?: Page): { backplate: Dep
   for (const side of project.pages.filter((p) => isWallView(p.ga?.view)))
     for (const it of side.gaItems ?? []) {
       const d = depthOf(project, it);
-      if (d) out.sides.push({ page: side, it, d, ...wallBox(box, side, panelWall(project, side.ga!.wall?.id), it, d) });
+      // On a mounting frame it stands on the frame's face (v0.9 E267), and what meets what is measured from there.
+      if (d) out.sides.push({ page: side, it, d, ...wallBox(box, side, panelWall(project, side.ga!.wall?.id), it, d, onFrame(project, side, it) ? FRAME_FACE : 0) });
     }
   const { front, toEncl } = doorMapping(project, plate);
   if (front) {

@@ -4,7 +4,7 @@
  * Nothing is stored and nothing is edited: it's read from the surfaces as they are.
  */
 import { socketBuilt, socketGangs } from "./sockets";
-import { DOOR_FRAME, boxOf, buttonColourOf, depthOf, deviceById, doorCutout, doorDeviceLayout, doorDevicePart, doorLegendText, doorMapping, doorPanes, earthBarHoles, gaItemDevice, gaItemName, handleAngles, handlePoints, isDoorMeter, isLitButton, isWallView, itemStrip, lampColourOf, layoutRules, legendLines, legendMm, legendPad, legendSizes, legendSymbolRoom, leverOf, panelPlates, RAIL_SLOT, railSlots, runsUp, stripPartPieces, panelWall, plateCell, plateOff, plateRect, plateUnder, selectorAngle, selectorAngles, selectorPlate, selectorWords, throughPage, throughPlate, wallBox } from "./ga";
+import { DOOR_FRAME, FRAME_FACE, onFrame, boxOf, buttonColourOf, depthOf, deviceById, doorCutout, doorDeviceLayout, doorDevicePart, doorLegendText, doorMapping, doorPanes, earthBarHoles, gaItemDevice, gaItemName, handleAngles, handlePoints, isDoorMeter, isLitButton, isWallView, itemStrip, lampColourOf, layoutRules, legendLines, legendMm, legendPad, legendSizes, legendSymbolRoom, leverOf, panelPlates, RAIL_SLOT, railSlots, runsUp, stripPartPieces, panelWall, plateCell, plateOff, plateRect, plateUnder, selectorAngle, selectorAngles, selectorPlate, selectorWords, throughPage, throughPlate, wallBox } from "./ga";
 import { resolveFields } from "./fields";
 import { lockKey, lockModel, lockSaid } from "./doorlock";
 import { GLAND_PLATE, bareCutout, bonds3d, canopyModel, glandPlates, glandScrews, glandSide, type GlandPlate, type Lead3d } from "./forshow";
@@ -549,7 +549,9 @@ export function panel3d(project: Project, at?: Page): Panel3d | null {
       const c = bare(it);
       const { n, v } = wallWays(side);
       if (!c) {
-        fitted(side, it, kind, (k) => wallBox(whole, side, wall, it, k), n, v);
+        // On a mounting frame (v0.9 E267): on the frame's face, 45 mm in from the side or down from the roof.
+        const inset = onFrame(project, side, it) ? FRAME_FACE : 0;
+        fitted(side, it, kind, (k) => wallBox(whole, side, wall, it, k, inset), n, v);
         continue;
       }
       // With nothing else said, a round hole through an outer side, the top or the bottom is a cable gland's, and one in an

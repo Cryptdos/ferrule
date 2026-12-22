@@ -358,8 +358,9 @@ const FRAME = "#b9bfc3";
  * and a cross member between each two at the top and the bottom, all inside what the backplate leaves for it.
  */
 export function frameModel(w: number, h: number, d: number): Solid[] {
+  // Its faces 45 mm in from the sides and down from the roof (v0.9 E267: what's fixed to it stands on them; 46 before).
   const P = 44;
-  const [x0, x1, y0, y1] = [2, w - 2, 2, h - 2];
+  const [x0, x1, y0, y1] = [1, w - 1, 1, h - 1];
   const [z0, z1] = [2, Math.max(2 + 2 * P, d - 12)];
   const out: Solid[] = [];
   const bar = (a: [number, number, number], b: [number, number, number]) => out.push(box(...a, ...b, FRAME, { m: "metal" }));

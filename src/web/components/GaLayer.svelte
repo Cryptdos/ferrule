@@ -25,6 +25,7 @@
     isDoorView,
     isSideView,
     isWallView,
+    frameMembers,
     throughPage,
     leverOf,
     earthBarHoles,
@@ -161,6 +162,8 @@
   const side = $derived(isSideView(ga.view));
   /** Any wall of the panel (v0.9 E150): a side, its top or bottom, an internal wall's face. */
   const wall = $derived(isWallView(ga.view));
+  /** A mounting frame's posts and rails on a side or the top (v0.9 E267): what's over one is fixed to it. */
+  const frameBars = $derived(frameMembers(project, page));
   /** Whether a part goes through this surface (v0.9 E5): a door laid out here, or a side; on the top, the bottom or an internal wall, only one with a cut-out (v0.9 E150). */
   const goesThrough = (it: GaItem) => throughPage(project, page, it);
   const owner = $derived(doorOwner(project, page));
@@ -354,6 +357,13 @@
     {@const fs = markIn(Math.min(W, H) * 0.15)}
     {@const fx = ga.view === "side-right" || ga.wall?.face === "right" ? GA_ORIGIN[0] + fs * 1.4 : GA_ORIGIN[0] + W - fs * 0.6}
     <text class="panename" transform="rotate(-90 {fx} {GA_ORIGIN[1] + H / 2})" x={fx} y={GA_ORIGIN[1] + H / 2} text-anchor="middle" font-size={fs}>FRONT</text>
+  {/if}
+  {#if frameBars.length}
+    <!-- The mounting frame (v0.9 E267): its posts and rails as light outlines, where the 3D view has them. A door switch,
+         a light or a generic part over one is fixed to it. -->
+    {#each frameBars as m, i (i)}
+      <rect class="framebar" x={X(m.x)} y={Y(m.y)} width={u(m.w)} height={u(m.h)} />
+    {/each}
   {/if}
   {#if door}
     <!-- Each door: its outline where it meets another, and the hinge side shown by the usual converging swing lines. -->
@@ -1020,6 +1030,13 @@
   .encl.ref {
     stroke-width: 0.18;
     stroke-dasharray: 1.2 0.6;
+  }
+  /* A mounting frame's post or rail (v0.9 E267): light, behind what's on it. */
+  .framebar {
+    fill: none;
+    stroke: #8a8f94;
+    stroke-width: 0.12;
+    stroke-dasharray: 0.8 0.5;
   }
   .title {
     font-size: var(--tag);

@@ -37,6 +37,10 @@
     suitsKey,
     DETAIL_ZOOMS,
     placedAs,
+    onFrame,
+    frameSaid,
+    framesTo,
+    surfaceIn,
     viewScales,
     scaleText,
     detailOf,
@@ -417,6 +421,11 @@
           <option value="backplate">Backplate</option>
         </select>
       </label>
+    {/if}
+    {#if editor.project.panel?.frame && (ip.ga?.view === "side-left" || ip.ga?.view === "side-right" || ip.ga?.view === "top") && framesTo(editor.project, one)}
+      <!-- What it's fixed to (v0.9 E267), by where it's placed: over a post or a rail, the frame; anywhere else, the side. -->
+      {@const fr = onFrame(editor.project, ip, one)}
+      <p class="hint" title="Placed over a post or a rail, it's fixed to the frame's own holes, in 25 mm steps along it; anywhere else, to the panel's {ip.ga?.view === 'top' ? 'top' : 'side'}">{fr ? `On the frame, ${frameSaid(fr)}` : `On ${surfaceIn(ip.ga?.view)}, not the frame`}</p>
     {/if}
     {#if one.kind === "device" && !one.refs?.length && !one.module}
       <!-- The generic part (v0.4.x M5, v0.9 E226): its name, tag, depth and cut-out; its size with its place, as any part's. -->

@@ -10,6 +10,7 @@ import { drivenText, earthBarDiffers, partDiffers } from "./drives";
 import { levelKinds, levelName, stripFindings, stripNames, stripPieces, terminalSuits } from "./strips";
 import { jumperFault, jumperMisfit, jumperName, jumperTags, terminalConductors } from "./jumpers";
 import { drawnLines, panName, panOf, panSeats, panWays, pansOf, wayName } from "./pan";
+import { framesTo, onFrame } from "./ga";
 import { gaWords, layoutRules, nearTrunking, inClearance, leverFouls, handleFouls, nearDoorEdge, onDoorFrame, DOOR_FRAME, depthClashes, throughPage, placedAs, overRail, surfaceIn, SUITS, bareTerminalSize, deviceById, gaItemDevice, railUnder, uprightRailUnder, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, hasDoorHandle, paneName, panesUnder, isWallView, gaSize, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
 import { overCut } from "./plateshape";
 import { PLATE_HOLE_MM, fitPlateText, plateFitNote, plateFixing, plateHoles, plateLineSizes, plateRoom, plateTextBox, symbolBox } from "./plates";
@@ -468,6 +469,7 @@ function checkAll(project: Project): Finding[] {
   out.push(...leverChecks(project));
   out.push(...doorEdgeChecks(project));
   out.push(...doorFrameChecks(project));
+  out.push(...offFrameChecks(project));
   out.push(...deviceDiffersChecks(project));
   out.push(...stripChecks(project));
   out.push(...jumperChecks(project));
@@ -936,6 +938,26 @@ export function doorFrameChecks(project: Project): Finding[] {
       ids: [it.id],
     })),
   );
+}
+
+/**
+ * A door switch, a light or a generic part on a framed panel's side or top, not over the frame (v0.9 E267, CK-138): it
+ * would have to be fixed through the enclosure's skin. Over a post or a rail it's fixed to the frame's own holes.
+ */
+export function offFrameChecks(project: Project): Finding[] {
+  if (!project.panel?.frame) return [];
+  return project.pages
+    .filter((p) => p.ga?.view === "side-left" || p.ga?.view === "side-right" || p.ga?.view === "top")
+    .flatMap((page) =>
+      (page.gaItems ?? [])
+        .filter((it) => framesTo(project, it) && !onFrame(project, page, it))
+        .map((it) => ({
+          level: "warning" as const,
+          message: `${sheetName(page)}: ${gaItemName(project, it) || "a part"} on ${surfaceIn(page.ga!.view)} isn't over the frame, so it would be fixed through the enclosure's skin: put it over a post or a rail`,
+          pageId: page.id,
+          ids: [it.id],
+        })),
+    );
 }
 
 /** A door's parts and plates too near its edge (v0.9 E96), by the panel's *Door edge clearance*: a warning each. */

@@ -80,6 +80,7 @@ import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } f
 import { TERMINAL_KINDS, levelKinds, stripNames, terminalDeviceProblem, stripTerminals, terminalSuits, tidyBelow, type StripSetup } from "./strips";
 import { jumperProblem } from "./jumpers";
 import { clipOf, placeClip } from "./copy";
+import { frameSnapped } from "./ga";
 import { DETAIL_ZOOMS, isAngle, TRUNKING_WIDTHS, duplicable, placeOnRail, railPlacement, railRow, railUnder, gaFrame, sheetToGa, allDetails, detailOf, detailSpace, doorCells, doorOwner, doorPanes, ENCL, paneName, paneRef, panelPlates, plateRect, wallName, gaSize, isWallView, freeHandlesOutOfLine, panelFront, panelWall, plateBehind, plateCell, plateNames, surfaceName, wallSize, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, isView, viewScales, GA_SCALES, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, fitEarthBar, doorDevicePart, handleSize, deviceById, syncButtonLamps, METER_FRONT, partDeviceSize, doorDeviceSize, withRailKit, DIN_RAIL_MM, runsUp, onTrunking, gaItemName, wholeMm, isDoorView, isSideView, sideSize } from "./ga";
 import { panelDataJson, type PanelSet, type PanelDataRow } from "./annotations";
 import { netPlaces } from "./panelview";
@@ -3445,7 +3446,21 @@ function addGaItemAs(project: Project, pageId: string, item: Omit<GaItem, "id">)
   }
   page.gaItems.push(it);
   joinHandle(project, page, it);
+  onFrameHoles(project, page, [it.id]);
   return it;
+}
+
+/**
+ * A part over a mounting frame's post or rail (v0.9 E267) goes on its middle line and along it in its holes' 25 mm steps,
+ * as it's placed or moved: it's fixed to the frame's own holes.
+ */
+function onFrameHoles(project: Project, page: Page, ids: string[], moved?: Vec): void {
+  if (!project.panel?.frame) return;
+  for (const it of page.gaItems ?? []) {
+    if (!ids.includes(it.id) || it.dim) continue;
+    const at = frameSnapped(project, page, it, moved);
+    if (at) [it.x, it.y] = [at.x, at.y];
+  }
 }
 
 /**
@@ -3820,6 +3835,7 @@ function moveGaItemsAs(project: Project, pageId: string, ids0: string[], d: Vec,
     it.x = Math.round((it.x + d[0]) * 100) / 100;
     it.y = Math.round((it.y + d[1]) * 100) / 100;
   }
+  onFrameHoles(project, page, ids, d);
   // What stands on a part (v0.9 E196, E226), moved by itself clear of it, is off it; near it, back on its top edge.
   for (const it of page.gaItems) {
     const under = it.stands && ids.includes(it.id) && !ids.includes(it.stands) ? standUnder(page, it) : undefined;
