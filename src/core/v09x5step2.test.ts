@@ -33,7 +33,8 @@ describe("v0.9 E163: a square cut-out has a step that cuts it", () => {
   });
   test("a step a surface after every drilling and before any fitting: its size, what it's for, its four corners from the datum", () => {
     const at = pages.map((q, i) => (q.title === "Cut out" ? i : -1)).filter((i) => i >= 0);
-    expect(at.map((i) => pages[i]!.of)).toEqual(["Door", "Right side"]);
+    // And the wall's cable pass, an oval (v0.9 E279).
+    expect(at.map((i) => pages[i]!.of)).toEqual(["Door", "Right side", "Wall C1|C2: left face"]);
     expect(at[0]!).toBeGreaterThan(Math.max(...pages.map((q, i) => (q.title.startsWith("Drill ") ? i : -1))));
     expect(at.at(-1)!).toBeLessThan(pages.findIndex((q) => q.title === "Screwed down"));
     const q = pages[at[0]!]!;

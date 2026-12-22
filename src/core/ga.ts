@@ -1754,22 +1754,36 @@ export function dimLayout(project: Project, page: Page, it: GaItem, drawn = draw
 }
 
 /** A cut-out as written: round ("22.3", "Ø22.3") or rectangular ("92 x 92"), mm. */
-export function parseCutout(s: string | undefined): { d: number } | { w: number; h: number } | null {
+export function parseCutout(s: string | undefined): Cutout | null {
   if (!s) return null;
   const nums = s.replace(/,/g, ".").match(/\d+(\.\d+)?/g)?.map(Number) ?? [];
+  // An oval (v0.9 E279): its width by its height, its ends round, *120 x 40 oval*.
+  if (nums.length >= 2 && /oval/i.test(s)) return { w: nums[0]!, h: nums[1]!, oval: true };
   if (nums.length >= 2 && /[x×*]/i.test(s)) return { w: nums[0]!, h: nums[1]! };
   if (nums.length >= 1) return { d: nums[0]! };
   return null;
 }
 
-/** A cut-out as it's printed on the door back: Ø22.3, 92 × 92. */
+/** A cut-out as it's printed on the door back: Ø22.3, 92 × 92, 120 × 40 oval (v0.9 E279). */
 export function cutoutText(s: string | undefined): string {
   const c = parseCutout(s);
   if (!c) return "";
   // Cut-outs are given to a tenth of a millimetre (22.3), not rounded like dimensions.
   const t = (n: number) => String(Math.round(n * 10) / 10);
-  return "d" in c ? `Ø${t(c.d)}` : `${t(c.w)} × ${t(c.h)}`;
+  return "d" in c ? `Ø${t(c.d)}` : `${t(c.w)} × ${t(c.h)}${c.oval ? " oval" : ""}`;
 }
+/** How a cut-out's kept, as typed: *22.3*, *92x92*, *120x40 oval*. */
+export const cutoutString = (c: Cutout): string => ("d" in c ? String(c.d) : `${c.w}x${c.h}${c.oval ? " oval" : ""}`);
+/**
+ * An oval cut-out's two end centres and its width (v0.9 E279), mm from its top left: across where it's wider than high,
+ * else down; its ends round, as wide as it is.
+ */
+export function ovalEnds(w: number, h: number): { a: [number, number]; b: [number, number]; width: number } {
+  if (w >= h) return { a: [h / 2, h / 2], b: [w - h / 2, h / 2], width: h };
+  return { a: [w / 2, w / 2], b: [w / 2, h - w / 2], width: w };
+}
+/** The length round an oval (v0.9 E279), mm: its straight sides and its two half rounds; a grommet strip's length. */
+export const ovalRound = (w: number, h: number): number => 2 * Math.abs(w - h) + Math.PI * Math.min(w, h);
 
 // ---------------------------------------------------------------------------
 // Detail sheets (design-v0.3 §6)
@@ -2759,8 +2773,8 @@ export function partDevice(project: Project, it: GaItem): ProjectDevice | undefi
   return dp ? elementDevice(project, dp.el) : gaItemDevice(project, it);
 }
 
-/** A cut-out: round, or a width by a height, mm. */
-export type Cutout = { d: number } | { w: number; h: number };
+/** A cut-out: round, or a width by a height, mm, oval where its ends are round (v0.9 E279). */
+export type Cutout = { d: number } | { w: number; h: number; oval?: true };
 
 /**
  * The cut-out a part through a door or a side takes from its device (v0.8 E297, widened by v0.9 E5, E6): as typed on

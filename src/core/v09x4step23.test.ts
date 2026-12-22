@@ -35,7 +35,8 @@ describe("E154: a fresh panel with no part left a box", () => {
     expect(left).toEqual([["TRAY", "CL1", "Heater", "BR1", "Standing UPS"], [], [], []]);
   }, 60_000);
   test("each is made from its device's size, in its own frame, turned where it's on an upright rail or a way", () => {
-    for (const b of v.blocks.filter((x) => x.model && !x.door && x.kind !== "shaft" && !/gland|Grommet/.test(x.name))) {
+    // A cut-out's strip, a grommet's and an oval's (v0.9 E279), lies over both faces of its sheet.
+    for (const b of v.blocks.filter((x) => x.model && !x.door && x.kind !== "shaft" && !/gland|Grommet|Cable pass/.test(x.name))) {
       // A filter fan is put through its side from outside: its frame and gasket are past the sheet (v0.9 E195).
       const past = b.name.startsWith("M29-33") ? 20 : 0.1;
       const s = bounds(b.model!);

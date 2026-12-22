@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { buildCp01 } from "../bench/cp01";
 import { buildCp02 } from "../bench/cp02";
 import { buildKs01 } from "../bench/ks01";
-import { buildPack, type PackMark, type PackPage } from "./buildpack";
+import { buildPack, ovalCentres, type PackMark, type PackPage } from "./buildpack";
 import { layoutRules, panelPlates } from "./ga";
 import { newProject } from "./model";
 import { edgeFigures, frontEdge, listColumns, markBox, markFrame, markLetter, packLegend, pageKey, placeLetters, whereOf, EDGE_T, LETTER_T, MARK_ROOM, PACK_MARKS } from "./packpages";
@@ -49,9 +49,12 @@ describe("v0.9 E171: a letter by each mark and a list, with fewer figures round 
         const l = rows.find((r) => r.lines[0]!.letter === m.letter)!.lines;
         const [W, H] = [Math.round(p.area!.w), Math.round(p.area!.h)];
         const right = p.datum === "right";
-        expect(l[0]!.across!.replace(" CL", "")).toBe(right ? `${W - m.x} (${m.x})` : `${m.x} (${W - m.x})`);
-        expect(l[0]!.down!.replace(" CL", "")).toBe(`${m.y} (${H - m.y})`);
+        // An oval by its end centres (v0.9 E279), its first on its first line.
+        const [x, y] = m.kind === "oval" ? ovalCentres(m)[0] : [m.x, m.y];
+        expect(l[0]!.across!.replace(" CL", "")).toBe(right ? `${W - x} (${x})` : `${x} (${W - x})`);
+        expect(l[0]!.down!.replace(" CL", "")).toBe(`${y} (${H - y})`);
         if (m.kind === "rect") expect(l[1]!.across).toContain(`${m.x + m.w!} (`);
+        if (m.kind === "oval") expect(l[1]!.across).toContain(`${ovalCentres(m)[1][0]} (`);
       }
     }
     // The backplate's one, beside its lines and outlines (v0.9 E242): the isolator's shaft.
@@ -102,7 +105,7 @@ describe("v0.9 E171: a letter by each mark and a list, with fewer figures round 
       const over = (a: ReturnType<typeof box>, b: ReturnType<typeof box>) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
       places.forEach((l, i) => {
         for (const o of places.slice(i + 1)) expect(over(box(l), box(o))).toBe(false);
-        for (const m of p.marks!.filter((x) => x.letter && x.kind !== "rect")) {
+        for (const m of p.marks!.filter((x) => x.letter && x.kind !== "rect" && x.kind !== "oval")) {
           const b = markBox(m, f.k);
           expect(over(box(l), { x: (m.x - f.view.x) * f.k + b.x, y: (m.y - f.view.y) * f.k + b.y, w: b.w, h: b.h })).toBe(false);
         }

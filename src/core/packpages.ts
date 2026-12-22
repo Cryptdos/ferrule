@@ -193,7 +193,7 @@ export function markFrame(pg: Pick<PackPage, "area" | "view" | "runs" | "datum" 
 export const LETTER_T = 2.4;
 /** How much of the page a mark takes as it's drawn, mm from its point. */
 export function markBox(m: PackMark, k: number): Box {
-  if (m.kind === "rect") return { x: 0, y: 0, w: m.w! * k, h: m.h! * k };
+  if (m.kind === "rect" || m.kind === "oval") return { x: 0, y: 0, w: m.w! * k, h: m.h! * k };
   if (m.kind === "corner") return m.corner === "tl" ? { x: 0, y: 0, w: 3, h: 3 } : { x: -3, y: -3, w: 3, h: 3 };
   const r = m.kind === "hole" ? Math.max(1.2, (m.d ?? 2) / 2 * k) : m.kind === "shaft" ? 2.4 : m.kind === "unset" ? 2 : 1.4;
   return { x: -r, y: -r, w: 2 * r, h: 2 * r };
@@ -220,7 +220,7 @@ export function placeLetters(marks: PackMark[], k: number, view: Box, keep: Box[
   // A cut-out is its outline, not what's in it.
   const solid = (m: PackMark): Box[] => {
     const b = boxAt(m);
-    if (m.kind !== "rect") return [b];
+    if (m.kind !== "rect" && m.kind !== "oval") return [b];
     return [{ ...b, h: 0.2 }, { ...b, y: b.y + b.h, h: 0.2 }, { ...b, w: 0.2 }, { ...b, x: b.x + b.w, w: 0.2 }];
   };
   const theirs = named.flatMap(solid);
@@ -234,7 +234,7 @@ export function placeLetters(marks: PackMark[], k: number, view: Box, keep: Box[
     const b = boxAt(m);
     const c: Point = [b.x + b.w / 2, b.y + b.h / 2];
     const p: Point = [(m.x - view.x) * k, (m.y - view.y) * k];
-    const places: { at: Point; far: boolean }[] = m.kind === "rect" ? [{ at: c, far: false }] : [];
+    const places: { at: Point; far: boolean }[] = m.kind === "rect" || m.kind === "oval" ? [{ at: c, far: false }] : [];
     for (const g of [0.35, 1.6, 3.2, 4.8, 6.4]) {
       const [dx, dy] = [b.w / 2 + w / 2 + g, b.h / 2 + h / 2 + g];
       const [nx, ny] = [b.w / 2 + w * 0.3 + g, b.h / 2 + h * 0.3 + g];
@@ -355,6 +355,7 @@ export const PACK_MARKS = {
   corner: ["a corner of what's screwed down", "a corner of what's screwed down: hold it to its corners, and mark through its own holes"],
   shaft: ["a door isolator's shaft", "a door isolator's shaft, carried across from its handle's hole: the body is centred on it"],
   rect: ["a cut-out, by its corners", "a cut-out, by its corners; the thin line round it is what covers it"],
+  oval: ["an oval cut-out, by its end centres", "an oval cut-out, by the centres of its two ends: its width is in the list, and how it's cut is yours"],
   unset: ["a cut-out with no size set", "a cut-out with no size set yet: ask before cutting"],
   row: ["a row at even centres: see the list", "a row at even centres: the list says how many and how far apart"],
   light: ["another size, or done already", "grey: another size, or done on an earlier page"],

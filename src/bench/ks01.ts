@@ -2553,6 +2553,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   addGaItem(p, wallFace.id, { kind: "rail", x: 25, y: 120, w: 200, h: 35 });
   addGaItem(p, wallFace.id, { kind: "trunking", x: 25, y: 240, w: 200, h: 40 });
   addGaItem(p, wallFace.id, { kind: "device", x: 100, y: 340, w: 50, h: 50, refs: [], text: "Grommet", cutout: "40" });
+  // v0.9 E279: an oval cut-out through it, edged with a grommet strip, for wires from C1 to C2: in 3D, in the build pack
+  // by its end centres, and its strip on the build inventory by the length round it.
+  addGaItem(p, wallFace.id, { kind: "device", x: 50, y: 450, w: 140, h: 60, refs: [], text: "Cable pass", cutout: "120 x 40 oval" });
   // v0.9 E194: the service socket (sheet 9) on it, a double one with its RCD by its device.
   addGaItem(p, wallFace.id, { kind: "device", x: 52, y: 620, w: 146, h: 86, refs: [parts.serviceSocket!.id] });
   syncPanel(p);

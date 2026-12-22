@@ -9,6 +9,7 @@
     stripPartPieces,
     GA_ORIGIN,
     cutoutText,
+    cutoutString,
     deviceCutout,
     dimLayout,
     doorOwner,
@@ -765,7 +766,7 @@
              the door, a handle or a meter (v0.9 E5, E6), its cut-out where it's set, none where it isn't. -->
         {@const own = bp && bp.kind !== "handle" ? (deviceCutout(project, it) ?? it.cutout) : undefined}
         {@const oc = bp && bp.kind !== "handle" ? null : doorCutout(project, it)}
-        {@const cs = own ?? (oc ? ("d" in oc ? String(oc.d) : `${oc.w}x${oc.h}`) : undefined)}
+        {@const cs = own ?? (oc ? cutoutString(oc) : undefined)}
         {@const c = parseCutout(cs)}
         <!-- The cut-out round the hole's centre, wherever the legend is (v0.8 E5). -->
         <!-- The device is its own size (v0.8 E189): its cut-out round its middle. -->
@@ -777,7 +778,9 @@
         {#if c && "d" in c}
           <circle class="cutout" {cx} {cy} r={u(c.d) / 2} />
         {:else if c}
-          <rect class="cutout" x={cx - u(c.w) / 2} y={cy - u(c.h) / 2} width={u(c.w)} height={u(c.h)} />
+          <!-- An oval's ends round (v0.9 E279). -->
+          {@const r = c.oval ? Math.min(u(c.w), u(c.h)) / 2 : 0}
+          <rect class="cutout" x={cx - u(c.w) / 2} y={cy - u(c.h) / 2} width={u(c.w)} height={u(c.h)} rx={r} ry={r} />
         {/if}
         {@const lamp = bp?.kind === "lamp" ? bp.el : bp?.kind === "pushbutton" ? lampIn(project, bp.el)?.el : undefined}
         {#if lamp && lit?.has(lamp.id)}
@@ -844,7 +847,8 @@
           {#if c && "d" in c}
             <circle class="cutout" cx={x + w / 2} cy={y + h / 2} r={u(c.d) / 2} />
           {:else if c}
-            <rect class="cutout" x={x + w / 2 - u(c.w) / 2} y={y + h / 2 - u(c.h) / 2} width={u(c.w)} height={u(c.h)} />
+            {@const r = c.oval ? Math.min(u(c.w), u(c.h)) / 2 : 0}
+            <rect class="cutout" x={x + w / 2 - u(c.w) / 2} y={y + h / 2 - u(c.h) / 2} width={u(c.w)} height={u(c.h)} rx={r} ry={r} />
           {/if}
         {/if}
         <!-- The way up it's fitted (v0.8 E378): a small arrow at its top edge, at its left where it's turned onto an

@@ -345,6 +345,35 @@ export function edgingModel(size: { w: number; h: number }, w: number, h: number
   return [strip(x - lip, y - lip, x + w + lip, y + 1.5), strip(x - lip, y + h - 1.5, x + w + lip, y + h + lip), strip(x - lip, y + 1.5, x + 1.5, y + h - 1.5), strip(x + w - 1.5, y + 1.5, x + w + lip, y + h - 1.5)];
 }
 
+/**
+ * An oval's outline (v0.9 E279), `w` × `h` from (`x`, `y`), its ends round, out by `by` (in where it's less than none):
+ * points round it, `n` to each end, the same at any `by`, so two of them pair off point for point.
+ */
+export function ovalOutline(x: number, y: number, w: number, h: number, by = 0, n = 16): [number, number][] {
+  const across = w >= h;
+  const r = Math.min(w, h) / 2;
+  const R = Math.max(0.1, r + by);
+  const [a, b]: [number, number][] = across ? [[x + r, y + r], [x + w - r, y + r]] : [[x + r, y + r], [x + r, y + h - r]];
+  // Round the far end, then the near end, each half a turn, facing out.
+  const start = across ? -Math.PI / 2 : 0;
+  const half = (c: [number, number], from: number): [number, number][] => Array.from({ length: n + 1 }, (_, i) => [c[0] + R * Math.cos(from + (i * Math.PI) / n), c[1] + R * Math.sin(from + (i * Math.PI) / n)]);
+  return [...half(b, start), ...half(a, start + Math.PI)];
+}
+/**
+ * An oval cut-out's grommet strip (v0.9 E279), black, round its edge as a square one's edging strip is (E192): over both
+ * faces of the sheet, its lip on the face round it; a piece between each two points of its outline.
+ */
+export function ovalEdgingModel(size: { w: number; h: number }, w: number, h: number, sheet: number): Solid[] {
+  const [x, y] = [(size.w - w) / 2, (size.h - h) / 2];
+  const [z0, z1] = [-sheet - 2.5, 2.5];
+  const inner = ovalOutline(x, y, w, h, -1.5);
+  const outer = ovalOutline(x, y, w, h, 4);
+  return inner.map((p, i) => {
+    const j = (i + 1) % inner.length;
+    return prism([p, inner[j]!, outer[j]!, outer[i]!], [z0, z1], TONE.black, { m: "rubber" });
+  });
+}
+
 /** A frame's holes along a face, at 25 mm: each a dark slot a little proud of it. */
 function holesAlong(from: number, to: number, at: (a: number) => Solid): Solid[] {
   const n = Math.max(0, Math.floor((to - from - 20) / 25));

@@ -431,7 +431,8 @@
       <!-- The generic part (v0.4.x M5, v0.9 E226): its name, tag, depth and cut-out; its size with its place, as any part's. -->
       <label>Name (on the bill of materials)<input value={one.text ?? ""} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { text: e.currentTarget.value }))} /></label>
       <label>Tag (printed on it)<input value={one.tag ?? ""} placeholder="e.g. HMI1" oninput={asTag} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { tag: e.currentTarget.value }))} /></label>
-      <label>Cut-out (mm: 22.3 round, or 92 x 92)<input placeholder="e.g. 186 x 138" value={one.cutout ?? ""} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { cutout: e.currentTarget.value }))} /></label>
+      <!-- An oval too (v0.9 E279): its width by its height, its ends round, edged with a grommet strip where nothing's in it. -->
+      <label>Cut-out (mm: 22.3 round, 92 x 92, or 120 x 40 oval)<input placeholder="e.g. 186 x 138" value={one.cutout ?? ""} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { cutout: e.currentTarget.value }))} /></label>
       <label title="How far out it comes: the 3D view draws it so, and Check reads it for parts that meet. Empty, it isn't known and it's passed over">Depth (mm)<input type="number" min="1" step="1" placeholder="Not set" value={one.depth ?? ""} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { depth: e.currentTarget.value ? num(e.currentTarget.value) : undefined }))} /></label>
       {@const on = standingOn(ip, one)}
       {#if on.length}<p class="hint">{on.map((x) => gaItemName(editor.project, x)).join(", ")} {on.length === 1 ? "stands" : "stand"} on it.</p>{/if}

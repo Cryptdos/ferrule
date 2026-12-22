@@ -131,7 +131,7 @@ export const FORMAT = "ferrule";
  * 120: v0.9.x7 PR 5, a controller's *Spare IO wanted* (`spareWanted`, v0.9 E317); a module device's commons
  *     (`commons`, v0.9 E330); *Suggest*'s answers (`suggest`, v0.9 E298).
  * 121: v0.9.x7 PR 6, a part's way on a pan assembly and a pan's incomer, set in Draft (`panWay`, `panIncomer`, v0.9
- *     E277); a breaker device's *Style* *Moulded case* (`mccb`, v0.9 E268).
+ *     E277); a breaker device's *Style* *Moulded case* (`mccb`, v0.9 E268); an oval cut-out (`120 x 40 oval`, v0.9 E279).
  */
 export const FORMAT_VERSION = 121;
 

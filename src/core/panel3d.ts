@@ -8,7 +8,7 @@ import { DOOR_FRAME, FRAME_FACE, onFrame, boxOf, buttonColourOf, depthOf, device
 import { resolveFields } from "./fields";
 import { lockKey, lockModel, lockSaid } from "./doorlock";
 import { GLAND_PLATE, bareCutout, bonds3d, canopyModel, glandPlates, glandScrews, glandSide, type GlandPlate, type Lead3d } from "./forshow";
-import { buttonModel, camModel, doorFrameModel, doorFurniture, doorMeterModel, edgingModel, estopModel, frameModel, glandModel, grommetModel, handleModel, lampModel, plateModel, screenModel, selectorModel, shaftModel, type Contact, type DoorFit } from "./models3d";
+import { buttonModel, camModel, doorFrameModel, doorFurniture, doorMeterModel, edgingModel, ovalEdgingModel, estopModel, frameModel, glandModel, grommetModel, handleModel, lampModel, plateModel, screenModel, selectorModel, shaftModel, type Contact, type DoorFit } from "./models3d";
 import type { Element, GaItem, GlandSide, IoPoint, Page, PanelWall, PlantItem, Project } from "./model";
 import { batteryModel, blockModel, blockSwitchModel, breakerModel, mccbModel, contactorModel, doorSwitchModel, driveModel, earthBarModel, filterModel, fuseModel, heaterModel, lightModel, meterModel, moduleModel, type Carries, type ModuleFace, netSwitchModel, panModel, PAN_COLOURS, railModel, relayModel, rotaryModel, socketModel, stripModel, supplyModel, switchModel, thermostatDial, timerModel, transformerModel, trunkingModel, USUAL_DEPTH, type Size, type Toward } from "./partmodels";
 import { panFreePoles, panOf, panParts, panSeats } from "./pan";
@@ -69,6 +69,8 @@ export interface Hole3d {
   d?: number;
   w?: number;
   h?: number;
+  /** Its ends round (v0.9 E279), along the longer of its two ways. */
+  oval?: true;
 }
 
 /** One of the panel's doors (v0.9 E90): where it is on the front, and its hinge. */
@@ -522,8 +524,9 @@ export function panel3d(project: Project, at?: Page): Panel3d | null {
     const size = "d" in c ? { w: c.d, h: c.d } : c;
     const b = box({ x: it.x + (it.w - size.w) / 2, y: it.y + (it.h - size.h) / 2, ...size }, 0);
     const [p, q] = [b[flat[0]], b[flat[1]]];
-    holes.push({ on, at: [(p[0] + p[1]) / 2, (q[0] + q[1]) / 2], ...("d" in c ? { d: c.d } : { w: p[1] - p[0], h: q[1] - q[0] }) });
-    const m = "d" in c ? model : edgingModel(it, c.w, c.h, sheet);
+    holes.push({ on, at: [(p[0] + p[1]) / 2, (q[0] + q[1]) / 2], ...("d" in c ? { d: c.d } : { w: p[1] - p[0], h: q[1] - q[0], ...(c.oval ? { oval: true as const } : {}) }) });
+    // An oval's edged with a grommet strip round it (v0.9 E279), as a square one's edging is.
+    const m = "d" in c ? model : c.oval ? ovalEdgingModel(it, c.w, c.h, sheet) : edgingModel(it, c.w, c.h, sheet);
     if (!m) return;
     const at = box(it, sheet);
     add({ id: it.id, kind: "device", name: nameOf(project, it), ...at, model: m, frame: frameOn(at, n, v), ...more });
@@ -558,7 +561,8 @@ export function panel3d(project: Project, at?: Page): Panel3d | null {
         continue;
       }
       // With nothing else said, a round hole through an outer side, the top or the bottom is a cable gland's, and one in an
-      // internal wall a grommet's (v0.9 E150, E154, E192); a square one is an opening, its edge stripped.
+      // internal wall a grommet's (v0.9 E150, E154, E192); a square one is an opening, its edge stripped; an oval one's
+      // edged with a grommet strip (v0.9 E279).
       const inner = side.ga!.view === "wall";
       const on = inner ? `wall:${wall?.id}` : ({ "side-left": "left", "side-right": "right", top: "top", bottom: "bottom" } as Record<string, string>)[side.ga!.view]!;
       const thin = n[0] ? "x" : "y";

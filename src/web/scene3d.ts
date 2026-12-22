@@ -11,6 +11,7 @@ import type { SetView, Shot } from "../core/shots";
 import { GLAND_PLATE, LEAD_R, SWING, endOn, glandOutline, leadPath, lugModel, type Lead3d, type LeadEnd, type Swung } from "../core/forshow";
 import { PAINT, SHEET, backOf, panel3d, type Block3d, type BlockKind, type Frame, type Hole3d, type Panel3d } from "../core/panel3d";
 import { bounds, type Mat, type Range, type Solid } from "../core/solids";
+import { ovalOutline } from "../core/models3d";
 import type { PartState } from "../core/states3d";
 
 /** A part with no model of its own (v0.9 E154): a box, by its kind. */
@@ -234,11 +235,13 @@ function addLead(THREE: typeof T3, g: Gather, pts: V[], r: number, green: V, yel
     }
 }
 const corners = (a: Range, b: Range): [number, number][] => [[a[0], b[0]], [a[1], b[0]], [a[1], b[1]], [a[0], b[1]]];
-/** A hole's outline (v0.9 E192). */
+/** A hole's outline (v0.9 E192): round, square, or oval with its ends round (v0.9 E279). */
 const holeOutline = (q: Hole3d): [number, number][] =>
   q.d !== undefined
     ? Array.from({ length: 40 }, (_, i): [number, number] => [q.at[0] + (q.d! / 2) * Math.cos((i * Math.PI) / 20), q.at[1] + (q.d! / 2) * Math.sin((i * Math.PI) / 20)])
-    : corners([q.at[0] - q.w! / 2, q.at[0] + q.w! / 2], [q.at[1] - q.h! / 2, q.at[1] + q.h! / 2]);
+    : q.oval
+      ? ovalOutline(q.at[0] - q.w! / 2, q.at[1] - q.h! / 2, q.w!, q.h!)
+      : corners([q.at[0] - q.w! / 2, q.at[0] + q.w! / 2], [q.at[1] - q.h! / 2, q.at[1] + q.h! / 2]);
 
 /** How each material takes the light. */
 const MATERIAL: Record<Mat, { roughness: number; metalness: number; envMapIntensity?: number; opacity?: number }> = {

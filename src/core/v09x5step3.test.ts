@@ -35,7 +35,8 @@ describe("v0.9 E166: a self-drilling screw (no pilot of the pack's since v0.9 E2
 
 describe("v0.9 E167: self-drilling screws in a backplate only", () => {
   test("no surface has a pilot or a stud's place marked: a line each, and an outline for what's screwed down (v0.9 E242)", () => {
-    for (const pc of piecesOf(p)) expect(marksOf(p, pc).filter((m) => !["hole", "shaft", "rect", "unset"].includes(m.kind))).toEqual([]);
+    // An oval cut-out's marks too (v0.9 E279), KS-01's cable pass by its end centres.
+    for (const pc of piecesOf(p)) expect(marksOf(p, pc).filter((m) => !["hole", "shaft", "rect", "oval", "unset"].includes(m.kind))).toEqual([]);
     const left = piecesOf(p).find((x) => x.name === "Left side")!;
     // Its rail and its trunking, and since v0.9 E209 a door switch and a light screwed down there, and E226 a bracket, by their outlines.
     expect(linesOf(p, left).map((l) => l.what)).toEqual(["Trunking 40 mm wide", "DIN rail"]);

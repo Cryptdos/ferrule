@@ -9,7 +9,7 @@
   import { CAP_HEIGHT } from "../../core/textwidth";
   import { cornersIn, platePath } from "../../core/plateshape";
   import type { Project } from "../../core/model";
-  import { buildPack, cellLines, dimLevels, placeNumbers, PACK_NO_R, PACK_ROW, RAIL_LIST, railColumns, DIM_GAP, DIM_STEP, type PackDim, type PackItem, type PackMark, type PackPage, type PackRow, type PackRun, type StripStep } from "../../core/buildpack";
+  import { buildPack, cellLines, dimLevels, ovalCentres, placeNumbers, PACK_NO_R, PACK_ROW, RAIL_LIST, railColumns, DIM_GAP, DIM_STEP, type PackDim, type PackItem, type PackMark, type PackPage, type PackRow, type PackRun, type StripStep } from "../../core/buildpack";
   import { INV } from "../../core/inventory";
   import { FINISH, thisPack, TOGETHER, type BondPicture } from "../../core/packend";
   import { exportDetails } from "../../core/titleblock";
@@ -113,6 +113,11 @@
       if (m.kind === "rect") {
         far(cols, m.x + m.w!, m.y);
         far(rows, m.y + m.h!, m.x);
+      }
+      // An oval by its two end centres (v0.9 E279).
+      if (m.kind === "oval") for (const [x, y] of ovalCentres(m)) {
+        far(cols, x, y);
+        far(rows, y, x);
       }
     }
     const X = (x: number) => f.x + (x - f.view.x) * f.k;
@@ -255,6 +260,8 @@
     <g class="mark"><circle cx={x} cy={y} r="1.1" /><line x1={x - 1.6} y1={y} x2={x + 1.6} y2={y} /><line x1={x} y1={y - 1.6} x2={x} y2={y + 1.6} /></g>
   {:else if g === "rect"}
     <g class="mark"><rect class="face" x={x - 2} y={y - 1.5} width="4" height="3" /><rect class="dash" x={x - 1.6} y={y - 1.1} width="3.2" height="2.2" /></g>
+  {:else if g === "oval"}
+    <g class="mark"><rect class="dash" x={x - 2.2} y={y - 1.1} width="4.4" height="2.2" rx="1.1" ry="1.1" /><line x1={x - 1.6} y1={y} x2={x - 0.6} y2={y} /><line x1={x + 0.6} y1={y} x2={x + 1.6} y2={y} /></g>
   {:else if g === "unset"}
     <g class="mark"><line x1={x - 1.2} y1={y - 1.2} x2={x + 1.2} y2={y + 1.2} /><line x1={x - 1.2} y1={y + 1.2} x2={x + 1.2} y2={y - 1.2} /></g>
   {:else if g === "row"}
@@ -587,6 +594,7 @@
         {#each pg.marks ?? [] as m, i (i)}
           <g class="mark" transform="translate({wf.x + m.x * wf.k} {wf.y + m.y * wf.k})">
             {#if m.kind === "rect"}<rect class="dash" x="0" y="0" width={m.w! * wf.k} height={m.h! * wf.k} />
+            {:else if m.kind === "oval"}{@const r = Math.min(m.w!, m.h!) * wf.k / 2}<rect class="dash" x="0" y="0" width={m.w! * wf.k} height={m.h! * wf.k} rx={r} ry={r} />
             {:else if m.kind === "unset"}<line x1="-2" y1="-2" x2="2" y2="2" /><line x1="-2" y1="2" x2="2" y2="-2" />
             {:else}{@const r = m.kind === "shaft" ? 1.6 : Math.max(0.5, ((m.d ?? 2) / 2) * wf.k)}<circle {r} /><line x1={-r - 0.8} y1="0" x2={r + 0.8} y2="0" /><line x1="0" y1={-r - 0.8} x2="0" y2={r + 0.8} />{/if}
           </g>
@@ -680,6 +688,11 @@
           {:else if m.kind === "rect"}
             {#if m.face}<rect class="face" x={X(m.face.x)} y={Y(m.face.y)} width={m.face.w * mf.k} height={m.face.h * mf.k} />{/if}
             <rect class="dash" x={cx} y={cy} width={m.w! * mf.k} height={m.h! * mf.k} />
+          {:else if m.kind === "oval"}
+            <!-- An oval (v0.9 E279): its outline, its ends round, and a cross at each end's centre, which it's marked by. -->
+            {@const r = (Math.min(m.w!, m.h!) * mf.k) / 2}
+            <rect class="dash" x={cx} y={cy} width={m.w! * mf.k} height={m.h! * mf.k} rx={r} ry={r} />
+            {#each ovalCentres(m) as [ex, ey], j (j)}<line x1={X(ex) - 1.2} y1={Y(ey)} x2={X(ex) + 1.2} y2={Y(ey)} /><line x1={X(ex)} y1={Y(ey) - 1.2} x2={X(ex)} y2={Y(ey) + 1.2} />{/each}
           {:else if m.kind === "unset"}
             <line x1={cx - 2} y1={cy - 2} x2={cx + 2} y2={cy + 2} /><line x1={cx - 2} y1={cy + 2} x2={cx + 2} y2={cy - 2} />
           {/if}
