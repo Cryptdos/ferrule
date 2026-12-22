@@ -207,6 +207,7 @@ describe("v0.9 E277: a breaker's way on a pan assembly, set in Draft", () => {
     const ways = panWays(p);
     expect([parts.panLights, parts.panHeater, parts.panSocket2, parts.panFanWay, parts.panPumpWay, parts.wrongLine, parts.offPan].map((el) => ways.get(el!.id)?.name)).toEqual(["1L1", "1L2", "1L3", "2TP", "5TP", "3L2", "4L1"]);
     expect(checkProject(p).filter((f) => f.message.includes("isn't wired straight")).map((f) => f.message.replace(/F\d+-\d+/, "F#"))).toEqual(["Sheet 37: F# is given PAN1 4L1, and isn't wired straight to its lines: set its Pan way again, or Not set"]);
-    expect(FORMAT_VERSION).toBe(121);
+    // 121 in PR 6, and on since.
+    expect(FORMAT_VERSION).toBeGreaterThanOrEqual(121);
   });
 });

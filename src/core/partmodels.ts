@@ -1113,6 +1113,53 @@ export function netSwitchModel(s: Size, given: readonly NetPort[]): Solid[] {
   return scaled(o, s.w / W, s.h / H, s.d / D);
 }
 
+/** What's on a converter's front, from its data (v0.9 E282). */
+export interface ConverterFace {
+  /** What it speaks, on its front: *Ethernet  M-Bus*. */
+  speaks: string;
+  /** Its buses, a light each. */
+  buses: number;
+  /** An Ethernet port at its foot. */
+  eth: boolean;
+  /** Its terminals along its top, pluggable and green. */
+  terminals: number;
+}
+/**
+ * A network or bus converter (v0.9 E282), network equipment of *Style* *Converter*: a dark DIN module its device's width,
+ * vented; its supply's and buses' terminals pluggable and green along its top (green everywhere but a switch, E274); on
+ * its front its name, what it speaks and its lights, *PWR* and *RUN* lit while it's supplied (Simulate: *power*) and one
+ * for each bus, unlit; an Ethernet port at its foot where it has one. Narrower than 30 mm, an expansion module that clips
+ * beside one, each its own device: its lights and the socket it clips by. Drawn 85 high and 62 deep, as its mock-up is,
+ * and made its size.
+ */
+export function converterModel(s: Size, f: ConverterFace): Solid[] {
+  const narrow = s.w < 30;
+  const W = Math.max(12, (s.w * 85) / s.h);
+  const [D, B, ink, dim] = [62, "#262a2f", "#cfd5da", "#8d969e"];
+  const out: Solid[] = [profile(0, W, D, B), box(2, 30, 0, W - 2, 42, 5, "#3a3f44")];
+  for (let z = 50; z < D - 2; z += 2.2) out.push(box(1, 18.8, z, W - 1, 19.05, z + 0.9, "#15181b"));
+  // Its terminals along its top, pluggable and green.
+  const n = Math.max(2, Math.min(f.terminals || Math.floor((W - 6) / 5.08), Math.floor((W - 6) / 3.5)));
+  out.push(box(3, 2, 44, W - 3, 11, 52, "#2fa24a"));
+  for (let i = 0; i < n; i++) {
+    const x = 3 + (i + 0.5) * ((W - 6) / n);
+    out.push(round(x, 6.5, 1.5, 52, 52.6, "#c9cdd1", { m: "steel" }), box(x - 1.1, 6.35, 52.6, x + 1.1, 6.65, 52.7, "#3a3e42"));
+  }
+  const light = (x: number, y: number, key: string | null) => lamp(x, y, D, 0.9, key, "#3ce073", "#2a3a2e");
+  if (!narrow) {
+    if (f.eth) out.push(box(W - 22, 76, 44, W - 6, 85.2, 50, "#b9bfc3", { m: "metal" }), box(W - 20.5, 77.5, 50, W - 7.5, 85.25, 50.05, "#060708"), text(W - 4, 63, D + 0.05, 2, "ETH", ink, { anchor: "end" }));
+    out.push(box(4, 74, 44, Math.min(22, W / 2 - 2), 83, 52, "#2fa24a"));
+    out.push(text(6, 40, D + 0.05, Math.min(5, (W - 24) / 5.4), "Converter", "#e8eaec", { anchor: "start" }));
+    if (f.speaks) out.push(text(6, 46, D + 0.05, Math.min(2.4, (W - 24) / (f.speaks.length * 0.6)), f.speaks, dim, { anchor: "start" }));
+    const lights: [string, string | null][] = [["PWR", "power"], ["RUN", "power"], ...Array.from({ length: Math.min(4, f.buses) }, (_, i): [string, null] => [f.buses > 1 ? `BUS ${i + 1}` : "BUS", null])];
+    lights.forEach(([l, k], i) => out.push(light(W - 14, 30 + i * 6, k), text(W - 11, 30 + i * 6 + 0.9, D + 0.05, 2.1, l, ink, { anchor: "start" })));
+  } else {
+    ([["PWR", "power"], ["RUN", "power"], ["BUS", null]] as const).forEach(([l, k], i) => out.push(light(4.5, 27 + i * 6, k), text(7, 27 + i * 6 + 0.9, D + 0.05, 1.8, l, ink, { anchor: "start" })));
+    out.push(ring(W / 2, 52, 3.2, 4.2, D, D + 0.4, dim), round(W / 2, 52, 3.2, D, D + 0.2, B), text(W / 2, 60, D + 0.05, 2, "EXP", dim));
+  }
+  return scaled(out, s.w / W, s.h / 85, s.d / D);
+}
+
 /** What a terminal of a controller carries, for its plug's colour. */
 export type Carries = "psu" | "di" | "do" | "uio" | "ai" | "ao" | "comms" | "other";
 const PLUG: Record<Carries, string> = { psu: "#e8e8e3", di: "#2aa17a", do: TONE.orange, uio: "#e8e8e3", ai: "#3f86c6", ao: "#8a63b5", comms: "#c7ccd0", other: TONE.light };

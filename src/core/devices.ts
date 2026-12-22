@@ -619,9 +619,10 @@ export function parseMounting(v: unknown): Mounting[] {
 export const MODELS_3D = [["heater", "Heater"], ["fan", "Filter fan"], ["filter", "Exhaust filter"], ["light", "Enclosure light"], ["thermostat", "Thermostat"], ["drive", "Drive"]] as const;
 export type Model3d = (typeof MODELS_3D)[number][0];
 export const isModel3d = (v: unknown): v is Model3d => MODELS_3D.some(([k]) => k === v);
-export type DeviceStyle = "cam" | "modular" | "block" | "mccb";
+export type DeviceStyle = "cam" | "modular" | "block" | "mccb" | "converter";
+/** A device's *Style*, by its kind: a selector's *Cam switch*, an isolator's *Modular* or *Block*, a breaker's *Moulded case*, network equipment's *Converter* (v0.9 E282). */
 export const styleOf = (kind: unknown, v: unknown): DeviceStyle | undefined =>
-  kind === "selector" && v === "cam" ? "cam" : kind === "isolator" && (v === "modular" || v === "block") ? v : kind === "mcb" && v === "mccb" ? "mccb" : undefined;
+  kind === "selector" && v === "cam" ? "cam" : kind === "isolator" && (v === "modular" || v === "block") ? v : kind === "mcb" && v === "mccb" ? "mccb" : kind === "netEquipment" && v === "converter" ? "converter" : undefined;
 /**
  * A moulded-case circuit breaker (v0.9 E268): a breaker's *Style*, *Moulded case* in place of *Modular*. 3 or 4 pole,
  * screwed to the backplate or to a pan, never on a rail; on the schematic it's the breaker's part and symbol, as before.

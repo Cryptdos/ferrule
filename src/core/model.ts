@@ -134,8 +134,10 @@ export const FORMAT = "ferrule";
  *     E277); a breaker device's *Style* *Moulded case* (`mccb`, v0.9 E268); an oval cut-out (`120 x 40 oval`, v0.9 E279);
  *     a generic part's *Shape* (`shape`, v0.9 E285); *Second label* on the trunking unless set (`secondLabel`, v0.9 E286);
  *     a label plate's text *Split* (`textAt`, v0.9 E287).
+ * 122: v0.9.x7 PR 7, a terminal device's *Colour* (`colour`, v0.9 E273); a contactor's *Built-in auxiliaries*
+ *     (`builtInAux`, v0.9 E276); network equipment's *Style* *Converter* (`converter`, v0.9 E282).
  */
-export const FORMAT_VERSION = 121;
+export const FORMAT_VERSION = 122;
 
 export type ParamValue = string | number | boolean;
 

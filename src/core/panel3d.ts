@@ -11,7 +11,7 @@ import { lockKey, lockModel, lockSaid } from "./doorlock";
 import { GLAND_PLATE, bareCutout, canopyModel, glandPlates, glandScrews, glandSide, type GlandPlate } from "./forshow";
 import { buttonModel, camModel, doorFrameModel, type BlockSide, doorFurniture, doorMeterModel, edgingModel, ovalEdgingModel, estopModel, frameModel, glandModel, grommetModel, handleModel, lampModel, plateModel, screenModel, type ScreenBack, selectorModel, shaftModel, TERMINAL_CSS, CONDUCTOR_CSS, TONE, type Contact, type DoorFit } from "./models3d";
 import type { Element, GaItem, GlandSide, IoPoint, Page, PanelWall, PlantItem, Project } from "./model";
-import { pocketModel, sledModel, batteryModel, blockModel, blockSwitchModel, breakerModel, mccbModel, contactorModel, type ContactorAux, earthBlockModel, thermostatModel, doorSwitchModel, driveModel, earthBarModel, filterModel, fuseModel, heaterModel, lightModel, meterModel, moduleModel, type Carries, type ModuleFace, netSwitchModel, type NetPort, panModel, PAN_COLOURS, railModel, relayModel, rotaryModel, socketModel, stripModel, supplyModel, switchModel, thermostatDial, timerModel, transformerModel, trunkingModel, upsModel, USUAL_DEPTH, type Size, type Toward } from "./partmodels";
+import { pocketModel, sledModel, batteryModel, blockModel, blockSwitchModel, breakerModel, mccbModel, contactorModel, type ContactorAux, earthBlockModel, thermostatModel, doorSwitchModel, driveModel, earthBarModel, filterModel, fuseModel, heaterModel, lightModel, meterModel, moduleModel, type Carries, type ModuleFace, netSwitchModel, type NetPort, converterModel, type ConverterFace, panModel, PAN_COLOURS, railModel, relayModel, rotaryModel, socketModel, stripModel, supplyModel, switchModel, thermostatDial, timerModel, transformerModel, trunkingModel, upsModel, USUAL_DEPTH, type Size, type Toward } from "./partmodels";
 import { panFreePoles, panOf, panParts, panSeats } from "./pan";
 import { secondLabels } from "./devicelabels";
 import { isGeneric } from "./stands";
@@ -336,7 +336,8 @@ function fittedModel(project: Project, page: Page, it: GaItem, kind: Fitted, s: 
       return kind === "psu" ? supplyModel(s, gives) : upsModel(s, gives, dev?.gives?.ac === true);
     }
     case "net":
-      return netSwitchModel(s, netPorts(plant));
+      // A switch, or a converter by its device's *Style* (v0.9 E282).
+      return dev?.style === "converter" ? converterModel(s, converterFace(plant)) : netSwitchModel(s, netPorts(plant));
     case "module":
       return moduleModel(s, moduleFace(plant));
     case "transformer": {
@@ -512,6 +513,23 @@ function contactorAux(project: Project, it: GaItem, els: ReadonlyMap<string, Ele
   if (builtIn === "no" || builtIn === "nonc") take("no");
   if (builtIn === "nc" || builtIn === "nonc") take("nc");
   return { builtIn, more, coil: dev?.takes ? formatTakes(dev.takes) : "", rated: [dev?.ratedA ? `${dev.ratedA} A` : "", dev?.prints ?? ""].filter(Boolean).join("  ") };
+}
+
+/** A port kind's name, as a converter says what it speaks (v0.9 E282); its buses' kinds. */
+const SPEAKS: Record<string, string> = { ethernet: "Ethernet", fibre: "Fibre", rs485: "RS-485", rs232: "RS-232", mbus: "M-Bus", dali: "DALI" };
+const BUS_KINDS = ["rs485", "rs232", "mbus", "dali"];
+/**
+ * What's on a converter's front from its plant (v0.9 E282): what it speaks and its buses, by its ports; an Ethernet port
+ * where it has one; its other terminals, its supply's and its buses', along its top. With no ports of network equipment,
+ * its comms points are its buses.
+ */
+function converterFace(plant: PlantItem | undefined): ConverterFace {
+  const ports = plant?.ports ?? [];
+  const kinds = [...new Set(ports.map((q) => q.kind))].filter((k) => SPEAKS[k]);
+  const eth = ports.some((q) => q.kind === "ethernet") || portKeys(plant?.terminals ?? []).some((t) => plant?.pins?.[t]?.shownAs === "ethernet");
+  const buses = ports.length ? ports.filter((q) => BUS_KINDS.includes(q.kind)).length : (plant?.points ?? []).filter((q) => q.form === "comms").length;
+  const plain = (plant?.terminals ?? []).filter((t) => !(isPortKey(t) && (plant?.pins?.[t]?.shownAs === "ethernet" || plant?.pins?.[t]?.shownAs === "fibre")));
+  return { speaks: kinds.map((k) => SPEAKS[k]).join("  "), buses, eth, terminals: plain.length };
 }
 
 /**
