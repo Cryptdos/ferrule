@@ -1,0 +1,29 @@
+/** v0.9 E318: a compact plant list, and a wider bar to put it in. */
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+
+const src = (f: string) => readFileSync(new URL(`./components/${f}`, import.meta.url), "utf8");
+
+describe("E318: the bar's edge drags; Compact", () => {
+  test("the lists' edge drags, one width for every view, kept on this machine", () => {
+    const d = src("DesignView.svelte");
+    expect(d).toContain('const LIST_KEY = "ferrule.designList";');
+    expect(d).toContain('<div class="design" style:--design-list="{listW}px">');
+    expect(d).toContain('role="separator" aria-orientation="vertical"');
+    expect(d).toContain('window.addEventListener("pointermove", move);');
+    for (const f of ["DesignView.svelte", "ControllerView.svelte", "NetworkView.svelte"]) expect(src(f)).toContain("grid-template-columns: var(--design-list, 360px) minmax(0, 1fr);");
+  });
+  test("Compact: a switch at the head, remembered; two lines narrow, one line in named columns wide", () => {
+    const s = src("PlantList.svelte");
+    expect(s).toContain("compact: v.compact === true");
+    expect(s).toContain('<div class="plist" class:compact={prefs.compact}>');
+    expect(s).toContain('<span>Tag</span><span>Description</span><span>Points</span>');
+    expect(s).toContain("@container (min-width: 560px)");
+    expect(s).toContain('<span class="what" title={p.description || ""}>');
+  });
+  test("its badges in their IO type's colours", () => {
+    const s = src("PlantList.svelte");
+    expect(s).toContain('<span class="tb {b.kind.toLowerCase()}"');
+    for (const k of ["ai", "di", "do", "ao"]) expect(s).toContain(`.tb.${k} {`);
+  });
+});

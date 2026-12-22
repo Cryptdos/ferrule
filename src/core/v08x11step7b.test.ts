@@ -11,7 +11,8 @@ const markup = (s: string) => s.slice(s.indexOf("</script>"), s.indexOf("<style>
 describe("E292: Controller has no Properties column; its layout stays", () => {
   test("two columns, Unallocated and the controller", () => {
     // Equipment's list width since v0.9 E57.
-    expect(view).toContain("grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);");
+    // Dragged since v0.9 E318.
+    expect(view).toContain("grid-template-columns: var(--design-list, 360px) minmax(0, 1fr);");
     expect(markup(view)).not.toContain('<div class="side">');
   });
   test("a picked module's settings: its Set up fly-out (v0.8 E348); the controller's or a slot's, a card on the page", () => {

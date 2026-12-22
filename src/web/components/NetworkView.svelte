@@ -687,7 +687,7 @@
   .nview {
     display: grid;
     /* One width across Design's views, Equipment's (v0.9 E57). */
-    grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+    grid-template-columns: var(--design-list, 360px) minmax(0, 1fr);
     gap: 10px;
     height: 100%;
     min-height: 0;

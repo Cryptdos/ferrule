@@ -25,9 +25,44 @@
     editor.checkBack = null;
     editor.open.checks = true;
   }
+
+  /**
+   * The lists' width (v0.9 E318): their bar's edge dragged wider, every Design view's list the one width (v0.9 E57),
+   * 280 px at least and room left for the page; remembered on this machine, as the sheet browser's is, never in the project.
+   */
+  const LIST_KEY = "ferrule.designList";
+  const LIST_LEAST = 280;
+  function loadW(): number {
+    try {
+      const v = Number(JSON.parse(localStorage.getItem(LIST_KEY) ?? "{}").w);
+      return Number.isFinite(v) && v >= LIST_LEAST ? v : 360;
+    } catch {
+      return 360;
+    }
+  }
+  let listW = $state(loadW());
+  let row: HTMLDivElement | undefined = $state();
+  function dragEdge(e: PointerEvent) {
+    e.preventDefault();
+    const left = row?.getBoundingClientRect().left ?? 0;
+    const most = () => Math.max(LIST_LEAST, (row?.clientWidth ?? 1200) - 420);
+    const move = (m: PointerEvent) => (listW = Math.round(Math.min(most(), Math.max(LIST_LEAST, m.clientX - left - 15))));
+    // On the window while it's dragged, so the edge never loses the pointer as it moves under it.
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      try {
+        localStorage.setItem(LIST_KEY, JSON.stringify({ w: listW }));
+      } catch {
+        /* storage may be unavailable */
+      }
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  }
 </script>
 
-<div class="design">
+<div class="design" style:--design-list="{listW}px">
   {#if editor.checkBack && !editor.open.checks}
     <!-- The finding Check's Show came from (v0.8 E348), beside the thing it picked, with Back. -->
     <div class="back {editor.checkBack.level}">
@@ -37,7 +72,9 @@
       <button class="x" title="Dismiss" onclick={() => (editor.checkBack = null)}>✕</button>
     </div>
   {/if}
-  <div class="vrow">
+  <div class="vrow" bind:this={row}>
+  <!-- The lists' bar's edge (v0.9 E318): dragged wider, its width kept on this machine. -->
+  <div class="edge" role="separator" aria-orientation="vertical" aria-label="The list's width" title="Drag: the list wider or narrower" style:left="calc({listW}px + 12px)" onpointerdown={dragEdge}></div>
   {#if editor.designView === "controller"}
     <div class="views one"><ControllerView {editor} actions={controllerActions} /></div>
   {:else if editor.designView === "network"}
@@ -124,7 +161,21 @@
   }
   /* Two columns (v0.8 E265, E292): the list and the page. */
   .views.equip {
-    grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+    grid-template-columns: var(--design-list, 360px) minmax(0, 1fr);
+  }
+  /* The lists' edge (v0.9 E318): in the gap between the list and the page, the whole height. */
+  .edge {
+    position: absolute;
+    top: 10px;
+    bottom: 10px;
+    width: 6px;
+    z-index: 4;
+    cursor: col-resize;
+    border-radius: 3px;
+  }
+  .edge:hover {
+    background: var(--accent);
+    opacity: 0.4;
   }
   .panel {
     display: flex;

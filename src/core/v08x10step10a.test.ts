@@ -18,7 +18,8 @@ describe("E265: Equipment, three columns", () => {
     expect(bar).not.toContain('onclick={() => (editor.designView = "devices")}');
   });
   test("the list (Plant, or Parts as a view of its own since v0.8 E348), the page (its Properties column gone since v0.8 E292)", () => {
-    expect(view).toContain("grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);");
+    // Dragged since v0.9 E318.
+    expect(view).toContain("grid-template-columns: var(--design-list, 360px) minmax(0, 1fr);");
     expect(view).toContain('<div class="panel list"><DevicesView {editor} actions={partsActions} /></div>');
     expect(view).toContain('<div class="panel list"><PlantList {editor} actions={plantActions} /></div>');
   });

@@ -60,7 +60,9 @@ describe("E260: one palette", () => {
   test("every name a component reads is in the palette, the drawing's colours, set on the sheet or the ladder of heights (v0.9 E64)", () => {
     const drawing = read("drawing.css");
     const heights = Object.keys(Z).map((k) => `--z-${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`);
-    const known = new Set([...NAMES, ...heights, ...[...drawing.matchAll(/(--[a-z0-9-]+):/g)].map((m) => m[1]!), "--drawing-font", "--thin", "--thick", "--detail", "--tag", "--wire", "--heading", "--frame", "--paper", "--prim-ink"]);
+    const known = new Set([...NAMES, ...heights, ...[...drawing.matchAll(/(--[a-z0-9-]+):/g)].map((m) => m[1]!), "--drawing-font", "--thin", "--thick", "--detail", "--tag", "--wire", "--heading", "--frame", "--paper", "--prim-ink",
+      // The plant list's width, set where its bar is dragged (v0.9 E318).
+      "--design-list"]);
     const unknown = new Set<string>();
     for (const f of components()) for (const s of styleOf(read(f))) for (const m of s.matchAll(/var\((--[a-z0-9-]+)/g)) if (!known.has(m[1]!)) unknown.add(`${f}: ${m[1]}`);
     expect([...unknown]).toEqual([]);

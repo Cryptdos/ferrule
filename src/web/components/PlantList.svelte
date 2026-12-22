@@ -50,13 +50,14 @@
    * reverses it). Kept as a setting is, never in the project, so changing it isn't a change to the project.
    */
   const PREFS = "ferrule.plantList";
-  type Prefs = { sort: PlantSort; desc: boolean };
+  /** Its order (E297), and *Compact* (v0.9 E318): a row one line in columns where it's wide, two where it's narrow. */
+  type Prefs = { sort: PlantSort; desc: boolean; compact: boolean };
   function loadPrefs(): Prefs {
     try {
       const v = JSON.parse(localStorage.getItem(PREFS) ?? "{}");
-      return { sort: PLANT_SORTS.some((x) => x.key === v.sort) ? v.sort : "tag", desc: v.desc === true };
+      return { sort: PLANT_SORTS.some((x) => x.key === v.sort) ? v.sort : "tag", desc: v.desc === true, compact: v.compact === true };
     } catch {
-      return { sort: "tag", desc: false };
+      return { sort: "tag", desc: false, compact: false };
     }
   }
   let prefs: Prefs = $state(loadPrefs());
@@ -241,7 +242,7 @@
   const allFolded = $derived(keys.length > 0 && keys.every(folded));
 </script>
 
-<div class="plist">
+<div class="plist" class:compact={prefs.compact}>
   <!-- Its head (v0.9 E297, as E318's sketch): its actions, then its order and *Collapse all* at the right; under them
        the search and the chips. -->
   <div class="bar">
@@ -264,6 +265,11 @@
         {/if}
       </span>
     </span>
+    <!-- Compact (v0.9 E318): more rows to the screen, remembered on this machine. -->
+    <label class="switch" title="A row one line in columns where the list is wide, two where it's narrow">
+      <input type="checkbox" checked={prefs.compact} onchange={(e) => ((prefs = { ...prefs, compact: e.currentTarget.checked }), savePrefs())} />
+      <span class="track" aria-hidden="true"></span> Compact
+    </label>
     <!-- As the Devices window's (v0.9 E137). -->
     <button class="small foldall" disabled={!groups.length} onclick={() => (editor.designFolded = allFolded ? editor.designFolded.filter((k) => !keys.includes(k)) : [...new Set([...editor.designFolded, ...keys])])} title="Fold every group away, or open them all again">{allFolded ? "Expand all" : "Collapse all"}</button>
   </div>
@@ -277,6 +283,14 @@
     <button class="chip" class:on={filter === "nodevice"} onclick={() => (filter = "nodevice")} title="No device yet">No device {counts.nodevice}</button>
   </div>
   <div class="scroll" use:listKeys={{ editor, name: "Plant" }} bind:this={scrollBox}>
+    {#if prefs.compact && shownIds.length}
+      <!-- Its columns named (v0.9 E318), where it's wide enough for a row to be one line; its box ticks every one shown. -->
+      {@const allOn = shownIds.every((x) => editor.designPick.plant.includes(x))}
+      <div class="colhead">
+        <input type="checkbox" class="tk" checked={allOn} indeterminate={!allOn && shownIds.some((x) => editor.designPick.plant.includes(x))} onchange={(e) => tickGroup(shownIds, e.currentTarget.checked)} aria-label="Tick every plant shown" title="Tick every plant shown" />
+        <span>Tag</span><span>Description</span><span>Points</span><span></span>
+      </div>
+    {/if}
     {#if !editor.project.plant.some((p) => !p.module)}
       <p class="hint pad">No plant yet. <strong>New system</strong> groups plant ("Chilled water"); <strong>New plant</strong> adds one, to give points on its page.</p>
     {/if}
@@ -324,9 +338,10 @@
             <!-- Its tag on one line, its description under it, and its points' badges (v0.8 E348); Check's dot at its right. -->
             <span class="tag">{plantLabel(p)}{#if still}<span class="off" title="Not all on a sheet yet: To draw places it">{` · ${still}`}</span>{/if}</span>
             {#if mk}<span class="dot {mk.level}" title={mk.said}>{mk.text}</span>{/if}
-            <span class="what">{p.description || "–"}</span>
+            <!-- Its whole description on hover, where it's cut short (v0.9 E318). -->
+            <span class="what" title={p.description || ""}>{p.description || "–"}</span>
             <span class="badges">
-              {#each badges(p) as b (b.kind + b.dashed)}<span class="tb" class:grey={b.grey} class:dashed={b.dashed} title="{b.names.join(', ')}{b.dashed ? ' (panel only)' : ''}">{b.kind}{b.n > 1 ? ` ×${b.n}` : ""}</span>{/each}
+              {#each badges(p) as b (b.kind + b.dashed)}<span class="tb {b.kind.toLowerCase()}" class:grey={b.grey} class:dashed={b.dashed} title="{b.names.join(', ')}{b.dashed ? ' (panel only)' : ''}">{b.kind}{b.n > 1 ? ` ×${b.n}` : ""}</span>{/each}
             </span>
           </div>
         {/each}
@@ -542,9 +557,149 @@
     color: var(--accent);
     line-height: 15px;
   }
+  /* In their IO type's colours (v0.9 E318, as its sketches and TypeBadge): AI green, DI blue, DO amber, AO violet. */
+  .tb.ai {
+    border-color: var(--good);
+    color: var(--good);
+    background: var(--good-bg);
+  }
+  .tb.di {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--picked);
+  }
+  .tb.do {
+    border-color: var(--warn);
+    color: var(--warn);
+    background: var(--warn-bg);
+  }
+  .tb.ao {
+    border-color: var(--violet);
+    color: var(--violet);
+    background: var(--violet-bg);
+  }
   .tb.grey {
     border-color: var(--line-strong);
     color: var(--text-2);
+  }
+  /* Compact (v0.9 E318): narrow, two lines a row, its tag, badges and mark, then its description; wide, one line in
+     columns, lined up row to row under their names. */
+  .plist {
+    container-type: inline-size;
+  }
+  .switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    color: var(--text-2);
+    cursor: pointer;
+  }
+  .switch input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .switch .track {
+    width: 26px;
+    height: 14px;
+    border-radius: 7px;
+    background: var(--line-strong);
+    position: relative;
+    transition: background 0.15s;
+  }
+  .switch .track::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--panel);
+    transition: left 0.15s;
+  }
+  .switch input:checked + .track {
+    background: var(--accent);
+  }
+  .switch input:checked + .track::after {
+    left: 14px;
+  }
+  .switch input:focus-visible + .track {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  .colhead {
+    display: none;
+  }
+  .compact .row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 0 8px;
+    padding: 3px 10px 3px 26px;
+  }
+  .compact .row .tk {
+    top: 4px;
+  }
+  .compact .row .tag {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .compact .row .badges {
+    grid-column: 2;
+    grid-row: 1;
+    flex-wrap: nowrap;
+  }
+  .compact .row .dot {
+    grid-column: 3;
+    grid-row: 1;
+    align-self: center;
+  }
+  .compact .row .what {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  @container (min-width: 560px) {
+    /* Laid out as a row is, so its names sit over their columns; its box where the rows' are. */
+    .compact .colhead {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: minmax(120px, 26%) minmax(0, 1fr) 128px 20px;
+      gap: 0 8px;
+      align-items: center;
+      padding: 4px 10px 4px 26px;
+      font-size: 12px;
+      color: var(--text-2);
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+    }
+    .compact .colhead .tk {
+      position: absolute;
+      left: 7px;
+      top: 5px;
+      margin: 0;
+    }
+    .compact .row {
+      grid-template-columns: minmax(120px, 26%) minmax(0, 1fr) 128px 20px;
+    }
+    .compact .row .tag {
+      grid-column: 1;
+    }
+    .compact .row .what {
+      grid-column: 2;
+      grid-row: 1;
+      color: var(--text);
+      font-size: 13px;
+    }
+    .compact .row .badges {
+      grid-column: 3;
+    }
+    .compact .row .dot {
+      grid-column: 4;
+      justify-self: end;
+    }
   }
   .tb.dashed {
     border-style: dashed;
