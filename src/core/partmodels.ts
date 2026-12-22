@@ -878,12 +878,24 @@ export function stripModel(s: Size, bits: readonly StripBit[]): Solid[] {
     if (earth) out.push(box(x0 - 0.02, at(0.3), BACK + 2, x0 + (x1 - x0) * 0.45, at(0.7), d + 0.1, TONE.yellow));
     const r = Math.min(2.3, b.w * 0.3);
     for (const f of [0.14, 0.86]) out.push(...screw((x0 + x1) / 2, at(f), d * (b.levels === 1 ? 0.78 : 0.85), r));
-    if (b.type === "fuse") out.push(box(x0 + 0.2, at(0.32), d, x1 - 0.2, at(0.68), d * 1.18, "#3d4349"), box((x0 + x1) / 2 - b.w * 0.16, at(0.58), d * 1.18, (x0 + x1) / 2 + b.w * 0.16, at(0.64), d * 1.18 + 0.2, "#22272b", { glow: `blown${b.n ?? ""}`, on: "#ff2d20" }));
+    if (b.type === "fuse") {
+      // Its fuse in a carrier on its front that hinges out from its foot (v0.9 E283): a lever, a slot at its top to pull
+      // it by, its marker on it, and its window red while its fuse is blown in Simulate; LINE by its top terminal and LOAD
+      // by its foot.
+      const zc = d * 1.2;
+      const shoulder = d * (b.levels === 1 ? 0.78 : 0.85);
+      out.push(prism([[at(0.22), d * 0.96], [at(0.22), zc - d * 0.04], [at(0.28), zc], [at(0.74), zc], [at(0.78), zc - d * 0.06], [at(0.78), d * 0.96]], [x0 + 0.6, x1 - 0.6], "#1b1d20", { axis: "x" }));
+      out.push(box(x0 + b.w * 0.17, at(0.25), zc, x1 - b.w * 0.17, at(0.33), zc + 0.3, "#3a3e43"));
+      out.push(box((x0 + x1) / 2 - b.w * 0.18, at(0.67), zc, (x0 + x1) / 2 + b.w * 0.18, at(0.72), zc + 0.2, "#22272b", { glow: `blown${b.n ?? ""}`, on: "#ff2d20" }));
+      const t = Math.min(1.4, b.w * 0.18);
+      out.push(text((x0 + x1) / 2, at(0.2), shoulder + 0.05, t, "LINE", "#8d939a"), text((x0 + x1) / 2, at(0.82), shoulder + 0.05, t, "LOAD", "#8d939a"));
+    }
     if (b.type === "disconnect") out.push(box(x0 + b.w * 0.18, at(0.46), d, x1 - b.w * 0.18, at(0.64), d * 1.12, TONE.orange));
-    // Its marker, white, with what it's numbered.
-    const my = b.type === "fuse" || b.type === "disconnect" ? 0.37 : 0.5;
-    out.push(box(x0 + 0.1, at(my - 0.05), d * (b.type === "fuse" ? 1.18 : 1), x1 - 0.1, at(my + 0.05), d * (b.type === "fuse" ? 1.18 : 1) + 0.3, TONE.white));
-    if (b.says) out.push(text((x0 + x1) / 2, at(my), d * (b.type === "fuse" ? 1.18 : 1) + 0.32, Math.min(2.4, (b.w * 1.45) / b.says.length), b.says, TONE.black));
+    // Its marker, white, with what it's numbered: a fuse terminal's on its carrier.
+    const my = b.type === "fuse" ? 0.54 : b.type === "disconnect" ? 0.37 : 0.5;
+    const mz = b.type === "fuse" ? d * 1.2 : d;
+    out.push(box(x0 + 0.1 + (b.type === "fuse" ? b.w * 0.1 : 0), at(my - 0.05), mz, x1 - 0.1 - (b.type === "fuse" ? b.w * 0.1 : 0), at(my + 0.05), mz + 0.3, TONE.white));
+    if (b.says) out.push(text((x0 + x1) / 2, at(my), mz + 0.32, Math.min(2.4, (b.w * 1.45) / b.says.length), b.says, TONE.black));
   }
   return out;
 }
