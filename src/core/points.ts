@@ -45,6 +45,46 @@ export const isPowerForm = (f: PointForm) => f === "supply-in" || f === "supply-
 export const isAnalogueForm = (f: PointForm) => ANALOGUE_FORMS.includes(f);
 export const formLabel = (f: PointForm) => POINT_FORMS.find((x) => x.value === f)?.label ?? f;
 
+/** *a* or *an* before a word (v0.9 E340: *an analogue output*, not *a analogue*). */
+export const aOrAn = (word: string): string => `${/^[aeiou]/i.test(word) ? "an" : "a"} ${word}`;
+
+/**
+ * A role as it's written in the one line and the import's *Terminals* column (v0.9 E340): one word, any case, after
+ * its terminal and `=` (`Sig=Signal`), so nothing's guessed (v0.6 E27 stands).
+ */
+export const ROLE_WORDS: Record<PinRole, string> = { signal: "Signal", return: "Return", common: "Common", no: "NO", nc: "NC", input: "Input", line: "Line", neutral: "Neutral", earth: "Earth", "+v": "+V", "0v": "0V", in: "In", out: "Out" };
+export const ROLE_WORD_LIST = "Signal, Return, Common, NO, NC, Input, Line, Neutral, Earth, +V, 0V, In or Out";
+/** A role word read (any case), or none where it isn't one. */
+export function roleOfWord(word: string): PinRole | undefined {
+  const t = word.trim().toLowerCase();
+  return (Object.keys(ROLE_WORDS) as PinRole[]).find((r) => r === t);
+}
+/** The words a form's roles are written with, *Signal or Return*. */
+export function roleWordsFor(form: PointForm): string {
+  const w = POINT_ROLES[form].map((r) => ROLE_WORDS[r.role]);
+  return w.length < 2 ? (w[0] ?? "") : `${w.slice(0, -1).join(", ")} or ${w[w.length - 1]}`;
+}
+/**
+ * Why a role doesn't suit a form (v0.9 E340), with the fix: *NO doesn't suit an analogue output: use Signal or Return*;
+ * nothing where it does.
+ */
+export function roleMisfit(role: PinRole, form: PointForm): string | undefined {
+  if (POINT_ROLES[form].some((r) => r.role === role)) return undefined;
+  const words = roleWordsFor(form);
+  return `${ROLE_WORDS[role]} doesn't suit ${aOrAn(formLabel(form).toLowerCase())}: ${words ? `use ${words}` : "it has no roles"}`;
+}
+/**
+ * A point's terminals as written (v0.9 E340): `Sig=Signal Ret=Return`, each terminal's id (else its number) and its
+ * role, where it has one. The import's *Terminals* column, and its run in the one line.
+ */
+export function termsText(item: Pick<PlantItem, "pins">, p: IoPoint): string {
+  return p.pins.map((t) => `${shownPin(item, t)}${p.roles?.[t] ? `=${ROLE_WORDS[p.roles[t]!]}` : ""}`).join(" ");
+}
+/** A terminal as the one line shows it: its id, else its number (a port's `~` kept). */
+function shownPin(item: Pick<PlantItem, "pins">, t: string): string {
+  return isPortKey(t) && !isBlankKey(t) ? t : item.pins?.[t]?.id?.trim() || t;
+}
+
 /** A terminal key as printed: a port kept under its name without its `~`. */
 export function printedPin(pin: string, point?: string): string {
   // A port with no number (v0.6 E48) is kept under its name: `~ETHERNET1` prints ETHERNET1.
@@ -62,7 +102,14 @@ const bare = (pin: string) => pin.split(".").pop()!.toUpperCase();
  * START, RUN…) a powered input; any other pair a contact (volt-free, as
  * RUNNING, FAULT, PROVEN usually are). Changed in the pins table as needed.
  */
-export function guessForm(name: string, pins: string[]): PointForm {
+export function guessForm(name: string, pins: string[], roles: PinRole[] = []): PointForm {
+  const byName = guessByName(name, pins);
+  // Roles written in the line (v0.9 E340) weigh in: the guess where it has them all, else the first form that has.
+  if (!roles.length || roles.every((r) => !roleMisfit(r, byName))) return byName;
+  const order: PointForm[] = ["contact", "dry-in", "analogue-out", "powered-out", "powered-in", "analogue-in", "supply-in", "supply-out", "through"];
+  return order.find((f) => roles.every((r) => !roleMisfit(r, f))) ?? byName;
+}
+function guessByName(name: string, pins: string[]): PointForm {
   const names = pins.map(bare);
   if (names.some((t) => t === "C" || t === "COM") && names.some((t) => t === "NO" || t === "NC")) return "contact";
   if (names.some((t) => t === "L" || t === "+V" || t === "L1") && names.some((t) => t === "N" || t === "-V" || t === "0V")) return "supply-in";
@@ -205,7 +252,22 @@ export function quickEntrySettings(spec: string): { body: string; hideNumbers: b
 export function parseQuickEntry(spec: string, item?: Pick<PlantItem, "terminals" | "points" | "pins">): { terminals: string[]; points: IoPoint[]; pins: Record<string, PinInfo> } {
   const runs = quickEntrySettings(spec).body.split("|").map((run) => {
     const i = run.indexOf(":");
-    return { name: i >= 0 ? run.slice(0, i).trim() : "", toks: (i >= 0 ? run.slice(i + 1) : run).split(/[,\s]+/).map((t) => t.trim()).filter(Boolean) };
+    const name = i >= 0 ? run.slice(0, i).trim() : "";
+    // A terminal and its role (v0.9 E340): `Sig=Signal`; a role word that isn't one is refused, saying why.
+    const raw = (i >= 0 ? run.slice(i + 1) : run).split(/[,\s]+/).map((t) => t.trim()).filter(Boolean);
+    const roles: (PinRole | undefined)[] = [];
+    const toks = raw.map((t) => {
+      const eq = t.indexOf("=");
+      if (eq < 0) return void roles.push(undefined), t;
+      const id = t.slice(0, eq).trim();
+      const word = t.slice(eq + 1).trim();
+      if (!id) throw new QuickEntryError(`"${t}" has no terminal before its =`);
+      const role = roleOfWord(word);
+      if (!role) throw new QuickEntryError(`"${word}" isn't a role: ${ROLE_WORD_LIST}`);
+      roles.push(role);
+      return id;
+    });
+    return { name, toks, roles, hasRoles: roles.some(Boolean) };
   });
   // Which of the device's terminals a run typed again by id takes: the point's own, then any with that id.
   const pointOf = item ? pointOfPin(item) : new Map<string, string>();
@@ -225,22 +287,43 @@ export function parseQuickEntry(spec: string, item?: Pick<PlantItem, "terminals"
   for (const r of keyed) {
     const mine: string[] = [];
     const idsOf: string[] = [];
-    for (const k of r.keys) {
+    const roles: Record<string, PinRole> = {};
+    r.keys.forEach((k, j) => {
       const key = k.key ?? String(next++);
       if (k.id) pins[key] = { ...item?.pins?.[key], id: k.id };
       else if (item?.pins?.[key]) pins[key] = item.pins[key]!;
       if (!terminals.includes(key)) terminals.push(key);
       if (!mine.includes(key)) mine.push(key);
       idsOf.push(k.id ?? key);
+      if (r.roles[j]) roles[key] = r.roles[j]!;
+    });
+    if (!r.name || !mine.length) {
+      if (r.hasRoles) throw new QuickEntryError("A role needs a point: put its name and a colon before its terminals");
+      continue;
     }
-    if (!r.name || !mine.length) continue;
     const p = points.find((x) => x.name === r.name);
-    if (p) p.pins.push(...mine.filter((t) => !p.pins.includes(t)));
-    // Its form guessed from the ids (C, NO, NC is a contact; L, N, E a supply).
-    else points.push({ name: r.name, form: guessForm(r.name, idsOf), pins: mine });
+    if (p) {
+      p.pins.push(...mine.filter((t) => !p.pins.includes(t)));
+      if (r.hasRoles) p.roles = { ...p.roles, ...roles };
+    } else {
+      // Its form: the point's own where it's there; else guessed from the ids (C, NO, NC is a contact; L, N, E a
+      // supply) and any roles written (v0.9 E340).
+      const form = item?.points?.find((x) => x.name === r.name)?.form ?? guessForm(r.name, idsOf, Object.values(roles));
+      points.push({ name: r.name, form, pins: mine, ...(r.hasRoles ? { roles } : {}) });
+    }
+  }
+  // A role that doesn't suit its point's form is refused, saying why (v0.9 E340).
+  for (const p of points) {
+    for (const role of Object.values(p.roles ?? {})) {
+      const why = roleMisfit(role, p.form);
+      if (why) throw new QuickEntryError(`${p.name}: ${why}`);
+    }
   }
   return { terminals, points, pins };
 }
+
+/** The one line refused (v0.9 E340): a role word that isn't one, or one that doesn't suit its point's form. */
+export class QuickEntryError extends Error {}
 
 /**
  * The other way: a device's terminals and points as one line, each by its id, else its number (v0.7 E4); ending
@@ -254,7 +337,9 @@ export function formatQuickEntry(item: Pick<PlantItem, "terminals" | "points" | 
     const last = runs[runs.length - 1];
     // A port with no number (v0.6 E48) keeps its `~`, so the line gives it back; a terminal with no
     // number yet (v0.8 E31) is its id, or its `~#` key where it has none.
-    const shown = isPortKey(t) && !isBlankKey(t) ? t : item.pins?.[t]?.id?.trim() || t;
+    const role = name ? item.points?.find((x) => x.name === name)?.roles?.[t] : undefined;
+    // Its role after it (v0.9 E340): `Sig=Signal`, so a line copied from one fan to the next carries them.
+    const shown = `${shownPin(item, t)}${role ? `=${ROLE_WORDS[role]}` : ""}`;
     if (last && last.name === name) last.terms.push(shown);
     else runs.push({ name, terms: [shown] });
   }
@@ -276,7 +361,12 @@ export function pointOfPin(item: Pick<PlantItem, "points">): Map<string, string>
 export function mergePoints(before: IoPoint[], after: IoPoint[]): IoPoint[] {
   const merged = after.map((p) => {
     const old = before.find((x) => x.name === p.name);
-    return old ? { ...old, pins: p.pins } : p;
+    if (!old) return p;
+    // Roles written in the line are its (v0.9 E340), a terminal there with no `=` none; a run with none written keeps
+    // the roles it had, so a line typed without them takes nothing away.
+    const kept = { ...old, pins: p.pins };
+    if (p.roles) kept.roles = { ...p.roles };
+    return tidyRoles(kept);
   });
   // Points with no pins yet (made in Design) aren't in a quick-entry line: they stay.
   return [...merged, ...before.filter((x) => !x.pins.length && !after.some((p) => p.name === x.name))];

@@ -1,18 +1,21 @@
 /**
  * Import points (v0.7 E21): Ferrule's own points layout, and only that, read
- * back from a CSV: System, Tag, Description, Point, Form, Signal, Type, the
- * first columns of the points schedule it exports. What it would do is shown
- * first, row by row, and applied as one undo step. It allocates nothing,
- * picks no device and makes no terminals.
+ * back from a CSV: System, Tag, Description, Point, Form, Signal, Type and
+ * Terminals (v0.9 E340), the points schedule's own columns. What it would do
+ * is shown first, row by row, and applied as one undo step. It allocates
+ * nothing and picks no device; a point's terminals and their roles come in
+ * from its *Terminals* column, in the one line's grammar (`Sig=Signal`).
  */
 import { tagForm } from "./tagform";
-import { POINT_FORMS, type PointForm, type Project } from "./model";
-import { addDesignPlant, addDesignPoint, addSystem, deleteDesignPoint, pointType, setPlantDesign, signalsFor, updateDesignPoint } from "./design";
-import { deletePlant, OpError, plantLabel, updatePlant } from "./ops";
+import { POINT_FORMS, digitalVoltage, type PinRole, type PointForm, type Project } from "./model";
+import { addDesignPlant, addDesignPoint, addSystem, deleteDesignPoint, pointType, sensorKindsFor, setPlantDesign, signalsFor, updateDesignPoint } from "./design";
+import { deletePlant, getPlant, OpError, plantLabel, updatePlant } from "./ops";
+import { aOrAn, ROLE_WORD_LIST, ROLE_WORDS, roleMisfit, roleOfWord, termsText } from "./points";
+import { isWholeNumber } from "./terminals";
 import { viewsOf } from "./modules";
 import { pointsSchedule, toCsv } from "./schedules";
 
-/** The columns read, by their headings in the points schedule (`POINTS_COLS`). */
+/** The columns read, by their headings in the points schedule (`POINTS_COLS`): *Terminals* since v0.9 E340. */
 export const IMPORT_COLS = [
   ["system", "System"],
   ["tag", "Tag"],
@@ -21,6 +24,7 @@ export const IMPORT_COLS = [
   ["form", "Form"],
   ["signal", "Signal"],
   ["type", "Type"],
+  ["terminals", "Terminals"],
 ] as const;
 export type Col = (typeof IMPORT_COLS)[number][0];
 /** Which of the file's columns each of Ferrule's is read from (v0.8 E348): an index into its first line, or -1 for none. */
@@ -39,10 +43,25 @@ export function guessColumns(headings: string[]): ColumnMap {
 
 /** The columns a read can't go without: a row is matched by its tag. */
 export const NEEDED_COLS: Col[] = ["tag"];
+/** The columns Ferrule's own layout must have, read with nothing picked: its first seven, *Terminals* (v0.9 E340) not. */
+const LAYOUT_COLS: Col[] = ["system", "tag", "description", "point", "form", "signal", "type"];
 
-/** *Get points template*: an empty CSV with Ferrule's own columns. */
+/** A row whose tag starts `#` is an example, always skipped (v0.9 E340): the template's. */
+export const isExampleTag = (tag: string): boolean => tag.trim().startsWith("#");
+
+/**
+ * *Get the template* (v0.9 E340, from the Import window, E300): Ferrule's columns and a *Notes* column (read by heading,
+ * so it's passed over), with three example rows at its top, a sensor, a command and a contact, their made-up tags
+ * starting `#`, so they're always skipped: the notes filled only on them.
+ */
 export function pointsTemplate(): string {
-  return toCsv([] as Record<Col, string>[], IMPORT_COLS.map(([k, h]) => [k, h]) as [Col, string][]);
+  const cols: [Col | "notes", string][] = [...IMPORT_COLS.map(([k, h]) => [k, h] as [Col, string]), ["notes", "Notes"]];
+  const rows: Record<Col | "notes", string>[] = [
+    { system: "Ventilation", tag: "#FCU-01-TT", description: "Supply air temperature", point: "Value", form: "analogue output", signal: "NTC 10k", type: "AI", terminals: "Sig=Signal Ret=Return", notes: "An example (its tag starts #, so it's skipped). A sensor: a row a point. Terminals: each terminal, = and its role" },
+    { system: "Ventilation", tag: "#AHU-01-SF", description: "Supply fan", point: "Enable", form: "dry input", signal: "Volt-free", type: "DO", terminals: "1=Input 2=Common", notes: "A command the controller gives it. A terminal with no = gets no role" },
+    { system: "Ventilation", tag: "#AHU-01-SF", description: "Supply fan", point: "Fault", form: "volt-free contact", signal: "Volt-free", type: "DI", terminals: "C=Common NO=NO", notes: `A contact it gives the controller. Roles: ${ROLE_WORD_LIST}` },
+  ];
+  return toCsv(rows, cols);
 }
 
 /**
@@ -50,6 +69,7 @@ export function pointsTemplate(): string {
  * file goes out to a spreadsheet and comes back in: often the best template, as it's the user's own.
  */
 export function pointsExport(project: Project): string {
+  // Its terminals with their roles too (v0.9 E340), so a file goes out to a spreadsheet and back.
   const rows = pointsSchedule(project).map((r) => Object.fromEntries(IMPORT_COLS.map(([k]) => [k, r[k]])) as Record<Col, string>);
   return toCsv(rows, IMPORT_COLS.map(([k, h]) => [k, h]) as [Col, string][]);
 }
@@ -99,6 +119,23 @@ export interface ImportRow {
   /** "comms" for a comms device with no points, as the schedule lists one. */
   comms?: boolean;
   signal: string;
+  /** Its *Terminals* (v0.9 E340): each terminal's id and its role where it has `=` one, in order; unset with the cell empty. */
+  terms?: { id: string; role?: PinRole }[];
+}
+
+/** A row's terminals as read, for the preview (v0.9 E340): *Sig → Signal, Ret → Return*. */
+export const termsRead = (terms: { id: string; role?: PinRole }[]): string => terms.map((t) => (t.role ? `${t.id} → ${ROLE_WORDS[t.role]}` : t.id)).join(", ");
+
+/**
+ * A signal as Ferrule spells it (v0.9 E340): one of `ok` matched in any case (*NTC 10K* is *NTC 10k*), and a digital
+ * point's voltage as typed (*24vdc*, v0.9 E133); none where it isn't one of them.
+ */
+function signalAs(ok: string[], typed: string, form: PointForm): string | undefined {
+  const low = typed.trim().toLowerCase();
+  const found = ok.find((x) => x.toLowerCase() === low);
+  if (found) return found;
+  if (form === "powered-in" || form === "powered-out") return digitalVoltage(typed);
+  return undefined;
 }
 
 /** A form as the schedule writes it (*volt-free contact*), or its stored value. */
@@ -114,17 +151,20 @@ function formOf(text: string): PointForm | "comms" | undefined {
  * them, are passed over). With a `map` (v0.8 E348, *which column is which*), each of Ferrule's columns is read from the
  * file's column it names, and one set to none is read as empty; only *Tag* can't be none.
  */
-export function readPointsFile(text: string, map?: ColumnMap): { rows: ImportRow[]; problems: { line: number; text: string }[] } {
+export function readPointsFile(text: string, map?: ColumnMap): { rows: ImportRow[]; problems: { line: number; text: string }[]; examples: number } {
   const all = parseCsv(text);
   const at = map ?? guessColumns((all[0] ?? []).map((h) => h.trim()));
-  const missing = (map ? IMPORT_COLS.filter(([k]) => NEEDED_COLS.includes(k)) : IMPORT_COLS).filter(([k]) => at[k] < 0).map(([, h]) => h);
+  const missing = (map ? IMPORT_COLS.filter(([k]) => NEEDED_COLS.includes(k)) : IMPORT_COLS.filter(([k]) => LAYOUT_COLS.includes(k))).filter(([k]) => at[k] < 0).map(([, h]) => h);
   if (missing.length)
     throw new OpError(map ? `Pick the file's column for ${missing.join(", ")}: a row is matched by its tag` : `This isn't Ferrule's points layout: it has no ${missing.join(", ")} column${missing.length === 1 ? "" : "s"}. Paste the schedule into the points template.`);
   const rows: ImportRow[] = [];
   const problems: { line: number; text: string }[] = [];
+  let examples = 0;
   all.slice(1).forEach((cells, i) => {
     const line = i + 2;
     const get = (k: Col) => (at[k] < 0 ? "" : (cells[at[k]] ?? "")).trim();
+    // The template's examples (v0.9 E340): a tag starting # is always skipped, and counted.
+    if (isExampleTag(get("tag"))) return void examples++;
     // Made capitals and hyphens, as a typed one is (v0.9 E301): *fcu 04 n 02 tt* is FCU-04-N-02-TT.
     const tag = tagForm(get("tag"));
     if (!tag) return void problems.push({ line, text: "No tag: a row is matched by its tag" });
@@ -135,16 +175,44 @@ export function readPointsFile(text: string, map?: ColumnMap): { rows: ImportRow
     const point = get("point");
     if (point && form === "comms") return void problems.push({ line, text: `${tag} ${point}: a point can't be comms` });
     if (point && !form) return void problems.push({ line, text: `${tag} ${point}: no form` });
-    const signal = get("signal");
+    let signal = get("signal");
+    const formWord = form && form !== "comms" ? (POINT_FORMS.find((f) => f.value === form)?.label.toLowerCase() ?? formText.toLowerCase()) : "";
     if (form && form !== "comms" && signal) {
       const ok = signalsFor({ id: "", tag, terminals: [], description: "" }, { name: point, form, pins: [] });
-      if (!ok.includes(signal)) return void problems.push({ line, text: `${tag} ${point}: "${signal}" isn't a signal for a ${formText.toLowerCase()}${ok.length ? ` (${ok.join(", ")})` : ""}` });
+      // Matched in any case, kept in Ferrule's spelling (v0.9 E340).
+      const as = signalAs(ok, signal, form);
+      if (!as) return void problems.push({ line, text: `${tag} ${point}: "${signal}" isn't a signal for ${aOrAn(formWord)}${ok.length ? ` (${ok.join(", ")})` : ""}` });
+      signal = as;
     }
     const type = get("type").toUpperCase();
-    if (form && form !== "comms" && type && type !== (pointType(form) ?? "")) return void problems.push({ line, text: `${tag} ${point}: type ${type} isn't what a ${formText.toLowerCase()} needs (${pointType(form) ?? "none"})` });
-    rows.push({ line, system: get("system"), tag, description: get("description"), point, ...(form && form !== "comms" ? { form } : {}), ...(form === "comms" ? { comms: true } : {}), signal: form === "comms" ? "" : signal });
+    if (form && form !== "comms" && type && type !== (pointType(form) ?? "")) return void problems.push({ line, text: `${tag} ${point}: type ${type} isn't what ${aOrAn(formWord)} needs (${pointType(form) ?? "none"})` });
+    // Its terminals (v0.9 E340), in the one line's grammar: `Sig=Signal Ret=Return`, a role a word, any case.
+    const termText = get("terminals");
+    let terms: { id: string; role?: PinRole }[] | undefined;
+    if (termText) {
+      if (!point) return void problems.push({ line, text: `${tag}: terminals need a point to be on` });
+      terms = [];
+      for (const tok of termText.split(/[\s,]+/).filter(Boolean)) {
+        const eq = tok.indexOf("=");
+        const id = (eq < 0 ? tok : tok.slice(0, eq)).trim();
+        if (!id) return void problems.push({ line, text: `${tag} ${point}: "${tok}" has no terminal before its =` });
+        if (terms.some((t) => t.id === id)) return void problems.push({ line, text: `${tag} ${point}: terminal ${id} is in it twice` });
+        if (eq < 0) {
+          terms.push({ id });
+          continue;
+        }
+        const word = tok.slice(eq + 1);
+        const role = roleOfWord(word);
+        if (!role) return void problems.push({ line, text: `${tag} ${point}: "${word}" isn't a role: use ${ROLE_WORD_LIST}` });
+        // A role its form hasn't is flagged, with the fix (*NO doesn't suit an analogue output: use Signal or Return*).
+        const why = form && form !== "comms" ? roleMisfit(role, form) : undefined;
+        if (why) return void problems.push({ line, text: `${tag} ${point}: ${why}` });
+        terms.push({ id, role });
+      }
+    }
+    rows.push({ line, system: get("system"), tag, description: get("description"), point, ...(form && form !== "comms" ? { form } : {}), ...(form === "comms" ? { comms: true } : {}), signal: form === "comms" ? "" : signal, ...(terms ? { terms } : {}) });
   });
-  return { rows, problems };
+  return { rows, problems, examples };
 }
 
 /** How the file is taken. */
@@ -163,8 +231,10 @@ export interface ImportStep {
   line?: number;
   /** What changes, or why. */
   text: string;
-  /** Something removed that's drawn, allocated or named. */
+  /** Something removed that's drawn, allocated or named; a plant's only point given a second (v0.9 E340). */
   warn?: string;
+  /** Its terminals as read (v0.9 E340): *Sig → Signal, Ret → Return*. */
+  terms?: string;
 }
 
 /** What importing would do, row by row, for the way picked; nothing is changed. */
@@ -197,11 +267,19 @@ export function importPlan(project: Project, read: ReturnType<typeof readPointsF
     }
     seenPoint.add(key);
     const q = it?.points?.find((x) => x.name === r.point);
-    if (!q) steps.push({ what: "add point", tag: r.tag, point: r.point, line: r.line, text: [formLabelOf(r.form), r.signal].filter(Boolean).join(", ") });
-    else if (mode === "add") steps.push({ what: "skip", tag: r.tag, point: r.point, line: r.line, text: "already there" });
+    const terms = r.terms ? termsRead(r.terms) : "";
+    if (!q) {
+      // A plant's only point given a second (v0.9 E340): said plainly before anything's taken.
+      const own = (it?.points ?? []).filter((x) => !read.rows.some((o) => o.tag === r.tag && o.point === x.name));
+      const second = it && it.points?.length === 1 && own.length === 1 ? `${r.tag} has one point, ${own[0]!.name}: this gives it a second` : undefined;
+      const kinds = r.signal && r.form === "analogue-out" ? sensorKindsFor(r.signal) : [];
+      const signal = r.signal && kinds.length === 1 ? `${r.signal} (${kinds[0]!.label.toLowerCase()})` : r.signal;
+      steps.push({ what: "add point", tag: r.tag, point: r.point, line: r.line, text: [formLabelOf(r.form), signal].filter(Boolean).join(", "), ...(terms ? { terms } : {}), ...(second ? { warn: second } : {}) });
+    } else if (mode === "add") steps.push({ what: "skip", tag: r.tag, point: r.point, line: r.line, text: "already there" });
     else {
-      const changes = [r.form && q.form !== r.form && `form to ${formLabelOf(r.form)}`, (q.signal ?? "") !== r.signal && `signal to ${r.signal || "none"}`].filter(Boolean);
-      if (changes.length) steps.push({ what: "change point", tag: r.tag, point: r.point, line: r.line, text: changes.join(", ") });
+      const now = r.terms && termsText(it!, q) !== r.terms.map((t) => (t.role ? `${t.id}=${ROLE_WORDS[t.role]}` : t.id)).join(" ");
+      const changes = [r.form && q.form !== r.form && `form to ${formLabelOf(r.form)}`, (q.signal ?? "") !== r.signal && `signal to ${r.signal || "none"}`, now && "its terminals"].filter(Boolean);
+      if (changes.length) steps.push({ what: "change point", tag: r.tag, point: r.point, line: r.line, text: changes.join(", "), ...(now ? { terms } : {}) });
     }
   }
   if (mode === "match") {
@@ -236,8 +314,11 @@ export function applyImport(project: Project, read: ReturnType<typeof readPoints
     if (name && !(project.systems ?? []).includes(name)) addSystem(project, name);
   };
   const plantOf = (tag: string) => project.plant.find((p) => !p.module && p.tag === tag);
+  // A row the plan can't take is left out (v0.9 E340: a role its point's form hasn't, a point twice).
+  const cant = new Set(plan.filter((x) => x.what === "can't" && x.line && x.tag).map((x) => x.line));
   let n = 0;
   for (const r of read.rows) {
+    if (cant.has(r.line)) continue;
     let it = plantOf(r.tag);
     if (!it) {
       ensureSystem(r.system);
@@ -253,11 +334,19 @@ export function applyImport(project: Project, read: ReturnType<typeof readPoints
     }
     if (!r.point) continue;
     const q = it.points?.find((x) => x.name === r.point);
+    const changed = !!q && mode !== "add" && plan.some((s) => s.line === r.line && s.what === "change point");
     if (!q) {
       addDesignPoint(project, it.id, { name: r.point, ...(r.form ? { form: r.form } : {}), ...(r.signal ? { signal: r.signal } : {}) });
       n++;
-    } else if (mode !== "add" && plan.some((s) => s.line === r.line && s.what === "change point")) {
+    } else if (changed) {
       updateDesignPoint(project, it.id, r.point, { ...(r.form ? { form: r.form } : {}), signal: r.signal });
+    }
+    if (!q || changed) {
+      // A signal that's only ever one kind of sensor sets it (v0.9 E340): an NTC is always passive.
+      const kinds = r.signal && (r.form ?? q?.form) === "analogue-out" ? sensorKindsFor(r.signal) : [];
+      if (kinds.length === 1) updateDesignPoint(project, it.id, r.point, { sensor: kinds[0]!.value });
+      // Its terminals and their roles (v0.9 E340), as its run in the plant's one line.
+      if (r.terms) setPointTerms(project, it.id, r.point, r.terms);
     }
   }
   for (const s of plan) {
@@ -277,6 +366,52 @@ export function applyImport(project: Project, read: ReturnType<typeof readPoints
     }
   }
   return n;
+}
+
+/**
+ * A point's terminals set from the file (v0.9 E340): each written is a terminal's id (never its number: *1* is the
+ * terminal labelled 1), the point's own taken again by its id, then a terminal of the plant's on no point, else a new
+ * one, numbered on in order, as now. Its roles as written, a terminal with no `=` none; with none written, it keeps the
+ * roles it had. Its terminals not written, and on no other point, go.
+ */
+function setPointTerms(project: Project, plantId: string, point: string, terms: { id: string; role?: PinRole }[]): void {
+  const it = getPlant(project, plantId);
+  const p = it.points?.find((x) => x.name === point);
+  if (!p) return;
+  const idOf = (t: string) => it.pins?.[t]?.id?.trim() || t;
+  const others = new Set((it.points ?? []).filter((x) => x !== p).flatMap((x) => x.pins));
+  const pins = { ...(it.pins ?? {}) };
+  const terminals = [...it.terminals];
+  let next = Math.max(0, ...terminals.filter(isWholeNumber).map(Number)) + 1;
+  const mine: string[] = [];
+  const roles: Record<string, PinRole> = {};
+  for (const t of terms) {
+    let key = p.pins.find((k) => !mine.includes(k) && idOf(k) === t.id) ?? terminals.find((k) => !mine.includes(k) && !others.has(k) && !p.pins.includes(k) && idOf(k) === t.id);
+    if (!key) {
+      key = String(next++);
+      terminals.push(key);
+      pins[key] = { id: t.id };
+    }
+    mine.push(key);
+    if (t.role) roles[key] = t.role;
+  }
+  // Its terminals not written go, where no other point has them.
+  const gone = new Set(p.pins.filter((k) => !mine.includes(k) && !others.has(k)));
+  for (const k of gone) delete pins[k];
+  const written = terms.some((t) => t.role);
+  const points = (it.points ?? []).map((x) => (x === p ? { ...x, pins: mine, ...(written ? { roles } : x.roles ? { roles: x.roles } : {}) } : x));
+  updatePlant(project, plantId, { terminals: terminals.filter((k) => !gone.has(k)), pins, points });
+}
+
+/**
+ * The count line (v0.9 E340, B22): *6 rows: 4 to take, 2 can't be taken*, and the template's examples skipped; the plan's
+ * line after it. A row is a line of the file; one the plan can't take is counted once.
+ */
+export function countLine(read: { rows: { line: number }[]; problems: { line: number }[]; examples: number }, plan: { what: string; line?: number }[]): string {
+  const all = read.rows.length + read.problems.length;
+  const cant = new Set(plan.filter((s) => s.what === "can't" && s.line).map((s) => s.line)).size;
+  const rows = `${all} row${all === 1 ? "" : "s"}: ${all - cant} to take${cant ? `, ${cant} can't be taken` : ""}`;
+  return read.examples ? `${rows}; ${read.examples} example row${read.examples === 1 ? "" : "s"} skipped` : rows;
 }
 
 /** The plan's counts, for *Apply*: "Add 4 plant items and 12 points, remove 3 plant items, 1 of them drawn". */

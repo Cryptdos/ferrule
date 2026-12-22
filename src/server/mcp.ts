@@ -5,6 +5,7 @@
  */
 import { ProjectFormatError } from "../core/validate";
 import { OpError } from "../core/ops";
+import { QuickEntryError } from "../core/points";
 import { ArgError, INSTRUCTIONS, TOOLS, type Content, type ToolContext } from "./mcp-tools";
 import { StorageError } from "./storage";
 
@@ -106,7 +107,7 @@ export class McpServer {
     } catch (e) {
       // Mistakes in a call are reported to the model so it can correct them.
       const known =
-        e instanceof ArgError || e instanceof OpError || e instanceof StorageError || e instanceof ProjectFormatError;
+        e instanceof ArgError || e instanceof OpError || e instanceof StorageError || e instanceof ProjectFormatError || e instanceof QuickEntryError;
       if (!known) console.error(`MCP tool ${name} failed`, e);
       return {
         content: [{ type: "text", text: known ? (e as Error).message : `Internal error: ${(e as Error).message}` }],

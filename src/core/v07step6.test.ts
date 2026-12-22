@@ -153,8 +153,9 @@ describe("v0.7 step 6: E21, importing a points schedule", () => {
   ]);
 
   test("the template is Ferrule's own columns, the same layout the points schedule exports", () => {
-    expect(pointsTemplate()).toBe("System,Tag,Description,Point,Form,Signal,Type\n");
-    expect(POINTS_COLS.slice(0, 7).map(([, h]) => h)).toEqual(IMPORT_COLS.map(([, h]) => h));
+    // Terminals (v0.9 E340) and a Notes column, with three example rows at its top, skipped as they're read.
+    expect(pointsTemplate().split("\n")[0]).toBe("System,Tag,Description,Point,Form,Signal,Type,Terminals,Notes");
+    expect(POINTS_COLS.slice(0, 8).map(([, h]) => h)).toEqual(IMPORT_COLS.map(([, h]) => h));
     expect(parseCsv('a,"b, ""c""",d\r\n1,2,3')).toEqual([["a", 'b, "c"', "d"], ["1", "2", "3"]]);
     // No column mapping: another layout is refused.
     expect(() => readPointsFile("Tag,Name\nSF-01,Run")).toThrow(/isn't Ferrule's points layout/);

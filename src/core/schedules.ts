@@ -11,6 +11,7 @@ import type { Element, GaItem, IoPoint, Page, PlantItem, Project, Segment, Termi
 import { columnOf, rotate, type Vec } from "./geometry";
 import { channelLabel, goesTo, pointType, systemGroups } from "./design";
 import { Nets, wiringOf } from "./wiring";
+import { termsText } from "./points";
 import { displayTag, elementTexts, partTag } from "./tags";
 import { address, printedTerminal } from "./xref";
 import { bareTerminalSize, deviceById, earthBarSize, gaItemDevice, gaWords, partSays, stripPartPieces, plateTag } from "./ga";
@@ -825,6 +826,8 @@ export interface PointsRow {
   sensorType: string;
   /** DI, DO, AI or AO: what the controller needs; empty for supplies and comms. */
   type: string;
+  /** Its terminals and their roles (v0.9 E340), as its run in the one line: `Sig=Signal Ret=Return`. */
+  terminals: string;
   /** channel, via relay, panel only; empty where no channel is needed. */
   goesTo: string;
   controller: string;
@@ -844,7 +847,9 @@ export const POINTS_COLS: [keyof PointsRow, string][] = [
   ["form", "Form"],
   ["signal", "Signal"],
   ["type", "Type"],
-  // After the import's seven (v0.7 E21's layout), so a schedule still reads back in (v0.9 E61).
+  // Read back by the import too (v0.9 E340), in the one line's grammar: a file goes out to a spreadsheet and back.
+  ["terminals", "Terminals"],
+  // After the import's columns (v0.7 E21's layout), so a schedule still reads back in (v0.9 E61).
   ["measures", "Measures"],
   ["sensorType", "Sensor type"],
   ["goesTo", "Goes to"],
@@ -871,7 +876,7 @@ export function pointsSchedule(project: Project): PointsRow[] {
       const base = { system: g.name, tag: tag(plant), description: plant.description };
       const points = plant.points ?? [];
       if (!points.length) {
-        rows.push({ ...base, point: "", form: plant.connects === "comms" ? "comms" : "", signal: plant.protocol ?? "", measures: "", sensorType: "", type: "", goesTo: "", controller: "", module: "", channel: "", via: "", wired: "" });
+        rows.push({ ...base, point: "", form: plant.connects === "comms" ? "comms" : "", signal: plant.protocol ?? "", measures: "", sensorType: "", type: "", terminals: "", goesTo: "", controller: "", module: "", channel: "", via: "", wired: "" });
         continue;
       }
       for (const point of points) {
@@ -888,6 +893,7 @@ export function pointsSchedule(project: Project): PointsRow[] {
           measures: point.measures ?? "",
           sensorType: point.sensorType ?? "",
           type: t ?? "",
+          terminals: termsText(plant, point),
           goesTo: t ? { channel: "channel", relay: "via relay", panel: "panel only" }[go] : "",
           controller: ctrl ? controllerName(project, ctrl) : "",
           module: m ? tag(m) : "",
