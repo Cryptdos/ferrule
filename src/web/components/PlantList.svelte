@@ -11,7 +11,7 @@
    */
   import { held } from "../keys";
   import { dismiss } from "../dismiss";
-  import { addSystem, goesTo, moveSystem, needsChannel, notDrawn, pointType, renameSystem, systemGroups } from "../../core/design";
+  import { addSystem, goesTo, movePlantToSystem, needsChannel, notDrawn, placePlant, placeSystem, pointType, renameSystem, systemGroups } from "../../core/design";
   import { isPowerForm } from "../../core/points";
   import { plantFlags } from "../checkdots";
   import { itemMarks } from "../pointstatus";
@@ -139,6 +139,68 @@
   let menu = $state("");
 
   /**
+   * Dragging (v0.9 E315): a plant (or every one ticked with it) onto a system's header moves it in, the header lit as
+   * it's hovered; up or down among the rows it takes its place there, and the list shows *Your order* (E297); a system's
+   * header onto another's puts it before it (onto *No system*'s, last), in place of *Move up* and *Move down*. Each move is
+   * one undo; a plant drawn on a sheet is untouched, only its system changes. The Panel's group takes no plant dropped in.
+   */
+  let dragging: { plant?: string[]; system?: string } | null = $state(null);
+  let over = $state("");
+  const drop = () => ((dragging = null), (over = ""));
+  function startPlant(e: DragEvent, id: string) {
+    const picked = editor.designPick.plant;
+    dragging = { plant: picked.includes(id) ? [...picked] : [id] };
+    e.dataTransfer?.setData("text/plain", "plant");
+    if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+  }
+  function startSystem(e: DragEvent, name: string) {
+    dragging = { system: name };
+    e.dataTransfer?.setData("text/plain", "system");
+    if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+  }
+  type Group = (typeof groups)[number];
+  const keyOf = (g: Group) => (g.panel ? "\u0000panel" : g.name);
+  function overHead(e: DragEvent, g: Group) {
+    if (dragging?.plant && !g.panel) {
+      e.preventDefault();
+      over = keyOf(g);
+    } else if (dragging?.system && !g.panel && g.name !== dragging.system) {
+      e.preventDefault();
+      over = keyOf(g);
+    }
+  }
+  function dropOnHead(e: DragEvent, g: Group) {
+    e.preventDefault();
+    const d = dragging;
+    drop();
+    if (d?.plant && !g.panel) editor.apply((p) => movePlantToSystem(p, d.plant!, g.name));
+    else if (d?.system && !g.panel && g.name !== d.system) editor.apply((p) => placeSystem(p, d.system!, g.name || null));
+  }
+  const inPanel = (id: string) => !!editor.project.plant.find((x) => x.id === id)?.inPanel;
+  function overRow(e: DragEvent, id: string, g: Group) {
+    if (!dragging?.plant || dragging.plant.includes(id) || dragging.plant.some((x) => inPanel(x) !== !!g.panel)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    over = id;
+  }
+  function dropOnRow(e: DragEvent, id: string, g: Group) {
+    e.preventDefault();
+    e.stopPropagation();
+    const d = dragging;
+    drop();
+    if (!d?.plant || d.plant.includes(id)) return;
+    const ok = editor.apply((p) => {
+      if (!g.panel) movePlantToSystem(p, d.plant!.filter((x) => (p.plant.find((y) => y.id === x)?.system ?? "") !== g.name), g.name);
+      for (const x of d.plant!) placePlant(p, x, id);
+    });
+    // Dragging a row switches the list to your order (E297).
+    if (ok && prefs.sort !== "yours") {
+      prefs = { ...prefs, sort: "yours", desc: false };
+      savePrefs();
+    }
+  }
+
+  /**
    * A plant's badges (v0.8 E348): a badge for each kind of point it has, from the controller's side (*DI*, *DO*,
    * *AI*, *AO* blue; *PWR*, *COMMS* grey), solid where it goes to a channel, dashed where it's panel only, *×2* for two
    * alike; hovering names them.
@@ -224,7 +286,8 @@
       {@const gids = g.shown.map((p) => p.id)}
       {@const gall = gids.length > 0 && gids.every((x) => editor.designPick.plant.includes(x))}
       <!-- A click anywhere on it folds it (v0.9 E307), lit on hover as one button; its name, box and ··· do their own. -->
-      <div class="ghead" class:picked={named && editor.designPick.system === g.name} role="button" tabindex="-1" aria-expanded={!folded(gk)} title={folded(gk) ? "Show its plant" : "Fold it away"} onclick={onHead(() => fold(gk))} onkeydown={() => {}}>
+      <!-- Dragged, a system's header reorders the systems; a plant dropped on it moves in, the header lit (v0.9 E315). -->
+      <div class="ghead" class:picked={named && editor.designPick.system === g.name} class:dropin={over === gk} role="button" tabindex="-1" aria-expanded={!folded(gk)} title={folded(gk) ? "Show its plant" : "Fold it away"} onclick={onHead(() => fold(gk))} onkeydown={() => {}} draggable={named} ondragstart={(e) => startSystem(e, g.name)} ondragend={drop} ondragover={(e) => overHead(e, g)} ondragleave={() => over === gk && (over = "")} ondrop={(e) => dropOnHead(e, g)}>
         <span class="fold" aria-hidden="true">{folded(gk) ? "▸" : "▾"}</span>
         <!-- Its box ticks every plant shown in it (v0.9 E325). -->
         <input type="checkbox" class="gtk" checked={gall} indeterminate={!gall && gids.some((x) => editor.designPick.plant.includes(x))} disabled={!gids.length} onclick={(e) => e.stopPropagation()} onchange={(e) => tickGroup(gids, e.currentTarget.checked)} title="Tick every plant in the group" aria-label="Tick every plant in {g.panel ? 'Panel' : g.name || 'No system'}" />
@@ -239,12 +302,10 @@
         <span class="n">{g.plant.filter((x) => x.id !== settingUp).length}</span>
         {#if named}
           <span class="menu" use:dismiss={{ isOpen: () => menu === g.name, close: () => (menu = "") }}>
-            <button class="dots" aria-label="{g.name}: its menu" title="Rename, move, new plant in it, delete" onclick={() => (menu = menu === g.name ? "" : g.name)}>⋯</button>
+            <button class="dots" aria-label="{g.name}: its menu" title="Rename, new plant in it, delete (drag its header to move it)" onclick={() => (menu = menu === g.name ? "" : g.name)}>⋯</button>
             {#if menu === g.name}
               <span class="items" role="menu">
                 <button role="menuitem" onclick={() => ((menu = ""), (renaming = g.name))}>Rename</button>
-                <button role="menuitem" disabled={systems.indexOf(g.name) <= 0} onclick={() => ((menu = ""), editor.apply((p) => moveSystem(p, g.name, -1)))}>Move up</button>
-                <button role="menuitem" disabled={systems.indexOf(g.name) >= systems.length - 1} onclick={() => ((menu = ""), editor.apply((p) => moveSystem(p, g.name, 1)))}>Move down</button>
                 <button role="menuitem" onclick={() => ((menu = ""), newPlant(g.name))}>New plant in it</button>
                 <!-- With plant in it, it asks what becomes of its plant (v0.9 E310); an empty one just goes. -->
                 <button role="menuitem" class="danger" onclick={() => ((menu = ""), editor.askDeleteSystem(g.name))}>Delete system</button>
@@ -257,7 +318,7 @@
         {#each g.shown as p (p.id)}
           {@const still = left(p)}
           {@const mk = marks.get(p.id)}
-          <div class="row" class:picked={editor.designPick.plant.includes(p.id)} data-plant={p.id} role="button" tabindex="-1" onclick={(e) => pick(e, p.id)} onkeydown={() => {}}>
+          <div class="row" class:picked={editor.designPick.plant.includes(p.id)} class:dropat={over === p.id} data-plant={p.id} role="button" tabindex="-1" onclick={(e) => pick(e, p.id)} onkeydown={() => {}} draggable="true" ondragstart={(e) => startPlant(e, p.id)} ondragend={drop} ondragover={(e) => overRow(e, p.id, g)} ondragleave={() => over === p.id && (over = "")} ondrop={(e) => dropOnRow(e, p.id, g)}>
             <!-- Its tick box (v0.9 E325): as Ctrl and a click, it ticks or unticks it. -->
             <input type="checkbox" class="tk" tabindex="-1" checked={editor.designPick.plant.includes(p.id)} onclick={(e) => (e.stopPropagation(), tick(p.id))} aria-label="Tick {plantLabel(p)}" />
             <!-- Its tag on one line, its description under it, and its points' badges (v0.8 E348); Check's dot at its right. -->
@@ -348,6 +409,14 @@
   }
   .ghead.picked {
     background: var(--picked);
+  }
+  /* A plant dragged over it, or a system's header (v0.9 E315): lit, as where it goes. */
+  .ghead.dropin {
+    background: var(--picked);
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+  .row.dropat {
+    box-shadow: inset 0 2px 0 var(--accent);
   }
   .fold {
     width: 12px;

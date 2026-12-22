@@ -480,6 +480,43 @@ export function deleteSystemAndPlant(project: Project, name: string): void {
   deleteSystem(project, name);
 }
 
+/**
+ * Plant moved into a system (v0.9 E315): by *Move to* with several picked, or dragged onto a system's header. Only its
+ * system changes: a plant drawn on a sheet is untouched. "" is *No system*.
+ */
+export function movePlantToSystem(project: Project, ids: string[], system: string): void {
+  if (system && !(project.systems ?? []).includes(system)) throw new OpError(`There's no system "${system}"`);
+  for (const id of ids) setPlantDesign(project, id, { system });
+}
+
+/**
+ * A plant's place in your order (v0.9 E315): dragged up or down, put just before another plant, or at the end of its
+ * system with none. The list shows it so under *Your order* (E297); nothing else reads the order.
+ */
+export function placePlant(project: Project, id: string, before: string | null): void {
+  const it = project.plant.find((p) => p.id === id);
+  if (!it || id === before) return;
+  const rest = project.plant.filter((p) => p.id !== id);
+  let at = before ? rest.findIndex((p) => p.id === before) : -1;
+  if (at < 0) {
+    // At the end of its system: after the last plant in it, else where it was.
+    const last = rest.map((p, i) => [p, i] as const).filter(([p]) => !p.module && p.system === it.system && !p.inPanel === !it.inPanel).pop();
+    at = last ? last[1] + 1 : project.plant.indexOf(it);
+  }
+  rest.splice(at, 0, it);
+  project.plant = rest;
+}
+
+/** A system dragged in the list (v0.9 E315, in place of *Move up* and *Move down*): put just before another, or last. */
+export function placeSystem(project: Project, name: string, before: string | null): void {
+  const list = project.systems ?? [];
+  if (!list.includes(name) || name === before) return;
+  const rest = list.filter((s) => s !== name);
+  const at = before ? rest.indexOf(before) : -1;
+  rest.splice(at < 0 ? rest.length : at, 0, name);
+  project.systems = rest;
+}
+
 /** Move a system up (-1) or down (+1) in the table. */
 export function moveSystem(project: Project, name: string, by: -1 | 1): void {
   const list = [...(project.systems ?? [])];
