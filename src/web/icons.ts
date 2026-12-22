@@ -44,6 +44,11 @@ export const ICONS = {
   up: '<path d="M6 14l6-6 6 6"/>',
   down: '<path d="M6 10l6 6 6-6"/>',
   trash: '<path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13"/>',
+  // *Clear* on a step (v0.9 E329): it empties it, as an eraser does, not ✕, which takes off or deletes.
+  eraser: '<path d="M15.5 4.5l4 4-9.5 9.5H6l-2.5-2.5z"/><path d="M10.5 9.5l4 4"/><path d="M13 19.5h7"/>',
+  // A module moved along its rail (v0.9 E323): one place left, or right.
+  left: '<path d="M14 6l-6 6 6 6"/>',
+  right: '<path d="M10 6l6 6-6 6"/>',
   section: '<rect x="4" y="5" width="16" height="14" stroke-dasharray="3 2"/>',
   cloud:
     '<path d="M7 18a3 3 0 0 1-.5-6 4 4 0 0 1 7.7-2A3.5 3.5 0 0 1 18 13.5a2.5 2.5 0 0 1-.5 4.5z"/>',
