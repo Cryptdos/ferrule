@@ -24,17 +24,19 @@ const bars = (p: Project) => p.pages.flatMap((pg) => (pg.gaItems ?? []).filter((
 
 describe("E254: the thread's pitch and width", () => {
   test("pitch 3 × thread + 7; width 3 × thread, up to the next 5", () => {
-    expect(EARTH_BAR_THREADS.map(earthBarPitch)).toEqual([22, 25, 31, 37]);
-    expect(EARTH_BAR_THREADS.map(earthBarWidth)).toEqual([15, 20, 25, 30]);
+    // M4 first since v0.9 E343.
+    expect(EARTH_BAR_THREADS.map(earthBarPitch)).toEqual([19, 22, 25, 31, 37]);
+    expect(EARTH_BAR_THREADS.map(earthBarWidth)).toEqual([15, 15, 20, 25, 30]);
   });
   test("length (ways + 2) × pitch, up to the next 10: the entry's table", () => {
+    // M4's first since v0.9 E343: (ways + 2) × 19.
     const table: [number, number[]][] = [
-      [4, [140, 150, 190, 230]],
-      [6, [180, 200, 250, 300]],
-      [10, [270, 300, 380, 450]],
-      [16, [400, 450, 560, 670]],
-      [20, [490, 550, 690, 820]],
-      [30, [710, 800, 1000, 1190]],
+      [4, [120, 140, 150, 190, 230]],
+      [6, [160, 180, 200, 250, 300]],
+      [10, [230, 270, 300, 380, 450]],
+      [16, [350, 400, 450, 560, 670]],
+      [20, [420, 490, 550, 690, 820]],
+      [30, [610, 710, 800, 1000, 1190]],
     ];
     for (const [ways, lengths] of table) expect(EARTH_BAR_THREADS.map((t) => earthBarLength(ways, t))).toEqual(lengths);
   });
@@ -46,7 +48,7 @@ describe("E254: picked, the thread and the ways; nothing sized by hand", () => {
     const it = addEarthBar(p, b.id, [300, 400]);
     expect(earthBarSize(it)).toEqual({ length: 270, width: 15, points: 10, hole: "M5" });
   });
-  test("ways 2 to 40; threads M5, M6, M8, M10; the size follows, its start kept", () => {
+  test("ways 2 to 40; threads M4 (v0.9 E343), M5, M6, M8, M10; the size follows, its start kept", () => {
     const { p, b } = plate();
     const it = addEarthBar(p, b.id, [300, 400]);
     const x = it.x;
@@ -56,7 +58,7 @@ describe("E254: picked, the thread and the ways; nothing sized by hand", () => {
     expect([it.w, it.h, it.hole]).toEqual([130, 25, "M8"]);
     expect(() => updateGaItem(p, b.id, it.id, { points: 1 })).toThrow(/2 to 40 ways/);
     expect(() => updateGaItem(p, b.id, it.id, { points: 41 })).toThrow(/2 to 40 ways/);
-    expect(() => updateGaItem(p, b.id, it.id, { hole: "M4" })).toThrow(/M5, M6, M8, M10/);
+    expect(() => updateGaItem(p, b.id, it.id, { hole: "M3" })).toThrow(/M4, M5, M6, M8, M10/);
   });
   test("a length or width typed or dragged doesn't stick", () => {
     const { p, b } = plate();
@@ -110,7 +112,8 @@ describe("E254: drawn and listed", () => {
   });
   test("CK-84 reads the ways", () => {
     const { project } = buildKs01(null);
-    expect(earthPointsLine(project)).toBe("12 earth connections on the drawing; the layout's bars have 29 ways");
+    // 31 since v0.9 E343's M4 bar of 2 ways.
+    expect(earthPointsLine(project)).toBe("12 earth connections on the drawing; the layout's bars have 31 ways");
   });
 });
 

@@ -7,7 +7,7 @@
 import { parsePan, type PanSpec } from "./pan";
 import type { IoPoint, ModuleType, OutputType, PinInfo, PinRole, PortKind, SupplyType } from "./model";
 import type { DeviceComms } from "./addresses";
-import { isDigitalVoltage, sortDigital, DRIVEN_NAMED, POINT_FORMS, POINT_ROLES, PORT_KINDS, READ_NAMED, READ_SIGNALS, clone, isOutputType, signalFamily } from "./model";
+import { isDigitalVoltage, sortDigital, DRIVEN_NAMED, EARTH_BAR_THREADS, POINT_FORMS, POINT_ROLES, PORT_KINDS, READ_NAMED, READ_SIGNALS, clone, isOutputType, signalFamily } from "./model";
 import { MODULE_TYPES as TYPES } from "./modules";
 import { SUITS, isAngle } from "./ga";
 import { TERMINAL_KINDS, TERMINAL_KIND_SHORT, levelKinds, tidyBelow } from "./strips";
@@ -313,7 +313,7 @@ export interface DeviceEntry {
   testPin?: boolean;
   /** A transformer's safety isolating mark (v0.8 E291). */
   safety?: boolean;
-  /** An earth bar's thread (v0.8 E291): M5, M6, M8 or M10; its ways are `ways`. */
+  /** An earth bar's thread (v0.8 E291): M4 (v0.9 E343), M5, M6, M8 or M10; its ways are `ways`. */
   thread?: string;
   /** What a host can do on a network (v0.7 E22). */
   comms?: DeviceComms;
@@ -536,7 +536,7 @@ export interface ProjectDevice {
   testPin?: boolean;
   /** A transformer's safety isolating mark (v0.8 E291). */
   safety?: boolean;
-  /** An earth bar's thread (v0.8 E291): M5, M6, M8 or M10; its ways are `ways`. */
+  /** An earth bar's thread (v0.8 E291): M4 (v0.9 E343), M5, M6, M8 or M10; its ways are `ways`. */
   thread?: string;
   /** What a host can do on a network (v0.7 E22): the protocols each kind of port speaks, the most devices a bus port takes, its BACnet profile, BBMD and routing. */
   comms?: DeviceComms;
@@ -714,7 +714,8 @@ export function drivenFields(o: Record<string, unknown>): Pick<ProjectDevice, Dr
 }
 /** A timer's kinds of timing as stored (`TIMER_FUNCTIONS` in symbols.ts). */
 const TIMINGS = ["on", "off", "on-off", "interval", "flash-on", "flash-off"];
-const EARTH_THREADS = ["M5", "M6", "M8", "M10"];
+/** An earth bar device's threads: the bar's own (M4 since v0.9 E343). */
+const EARTH_THREADS: readonly string[] = EARTH_BAR_THREADS;
 
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const mm = (v: unknown, dflt: number) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.round(v * 10) / 10 : dflt);

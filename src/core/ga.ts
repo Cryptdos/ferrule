@@ -401,9 +401,9 @@ export function earthBarThread(hole: string): number {
   const d = Number(/^M\s*(\d+(?:\.\d+)?)$/i.exec(hole.trim())?.[1] ?? 5);
   return d > 0 ? d : 5;
 }
-/** An earth bar's pitch (v0.8 E254): three times its thread and 7 mm (M5: 22 mm, M6: 25, M8: 31, M10: 37). */
+/** An earth bar's pitch (v0.8 E254): three times its thread and 7 mm (M4: 19 mm, v0.9 E343; M5: 22, M6: 25, M8: 31, M10: 37). */
 export const earthBarPitch = (hole: string) => 3 * earthBarThread(hole) + 7;
-/** An earth bar's width (v0.8 E254): three times its thread, up to the next 5 mm (M5: 15, M6: 20, M8: 25, M10: 30). */
+/** An earth bar's width (v0.8 E254): three times its thread, up to the next 5 mm (M4: 15, v0.9 E343; M5: 15, M6: 20, M8: 25, M10: 30). */
 export const earthBarWidth = (hole: string) => Math.ceil((3 * earthBarThread(hole)) / 5 - 1e-9) * 5;
 /**
  * An earth bar's length (v0.8 E254): a pitch for each way and one at each end, which takes the fixing slot, up to the

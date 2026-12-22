@@ -137,7 +137,8 @@ export const FORMAT = "ferrule";
  * 122: v0.9.x7 PR 7, a terminal device's *Colour* (`colour`, v0.9 E273); a contactor's *Built-in auxiliaries*
  *     (`builtInAux`, v0.9 E276); network equipment's *Style* *Converter* (`converter`, v0.9 E282); which leaf of a
  *     two-leaf door has its lock (`lockLeaf`, v0.9 E280); *Fixing inset* and *Fixing spacing* gone, as no rail's or
- *     trunking's fixings are counted (`fixInset`, `fixSpacing`, v0.9 E342).
+ *     trunking's fixings are counted (`fixInset`, `fixSpacing`, v0.9 E342); an earth bar's thread *M4* (`hole`,
+ *     `thread`, v0.9 E343).
  */
 export const FORMAT_VERSION = 122;
 
@@ -564,8 +565,8 @@ export interface GaItem {
 /** An earth bar to start (v0.8 E149): 20 points at M5, so (20 + 3) × 15 mm long (E229), 15 × 5 mm. */
 /** An earth bar as it starts (v0.8 E254): M5, 10 ways, so 270 × 15 mm. Its size is worked out from these. */
 export const EARTH_BAR = { w: 270, h: 15, points: 10, hole: "M5" } as const;
-/** An earth bar's threads (v0.8 E254), and its ways, 2 to 40. */
-export const EARTH_BAR_THREADS = ["M5", "M6", "M8", "M10"] as const;
+/** An earth bar's threads (v0.8 E254; M4 since v0.9 E343, a steel bar), and its ways, 2 to 40. */
+export const EARTH_BAR_THREADS = ["M4", "M5", "M6", "M8", "M10"] as const;
 export const EARTH_BAR_WAYS = [2, 40] as const;
 
 /** One of nine places in a box, the middle being unset (v0.4.x T12). */

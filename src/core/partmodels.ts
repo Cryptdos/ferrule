@@ -103,18 +103,23 @@ export function trunkingModel(s: Size): Solid[] {
   return out;
 }
 
+/** An earth bar's metal (v0.9 E276, E343): brass, but an M4 one plated steel. */
+export const EARTH_BAR_BRASS = "#c9a24a";
+export const EARTH_BAR_STEEL = "#a7aeb4";
 /**
- * An earth bar (v0.9 E276): brass, on two metal stand-offs at its fixings, as they're conductive back to what it's fixed
- * to; an M5 screw at each way for a ring crimp, each on its washer, its head standing proud of the bar, centred along it
- * between its stand-offs, and no wire holes. `points` its ways, `slots` its fixings, `r` a screw's head.
+ * An earth bar (v0.9 E276): brass, or steel where it's M4 (`steel`, v0.9 E343), on two metal stand-offs at its fixings,
+ * as they're conductive back to what it's fixed to; a screw at each way for a ring crimp, each on its washer, its head
+ * standing proud of the bar, centred along it between its stand-offs, and no wire holes. `points` its ways, `slots` its
+ * fixings, `r` a screw's head.
  */
-export function earthBarModel(s: Size, points: readonly (readonly [number, number])[], slots: readonly (readonly [number, number])[], r: number): Solid[] {
+export function earthBarModel(s: Size, points: readonly (readonly [number, number])[], slots: readonly (readonly [number, number])[], r: number, steel = false): Solid[] {
   const t = Math.min(6, s.h * 0.4);
   const lift = Math.max(4, s.d - t - 3.3);
   const z = lift + t;
   const out: Solid[] = [];
   for (const [x, y] of slots) out.push(round(x, y, Math.min(6, s.h * 0.4), 0, lift, "#b9bec2", { sides: 6, m: "metal" }), round(x, y, Math.min(3.6, s.h * 0.24), z, z + 3.3, "#c9cdd1", { sides: 6, m: "steel" }));
-  out.push(box(0, 0, lift, s.w, s.h, z, "#c9a24a", { m: "metal" }));
+  // Brass, or plated steel for an M4 one (v0.9 E343).
+  out.push(box(0, 0, lift, s.w, s.h, z, steel ? EARTH_BAR_STEEL : EARTH_BAR_BRASS, { m: "metal" }));
   for (const [x, y] of points) {
     out.push(round(x, y, r * 1.22, z, z + 0.8, "#d5d8db", { m: "steel" }), round(x, y, r, z + 0.8, z + 3.2, "#c9cdd1", { m: "steel", e: 0.6 }));
     out.push(box(x - r * 0.68, y - 0.4, z + 3.2, x + r * 0.68, y + 0.4, z + 3.3, "#55595d"), box(x - 0.4, y - r * 0.68, z + 3.2, x + 0.4, y + r * 0.68, z + 3.3, "#55595d"));

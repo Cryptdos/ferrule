@@ -477,7 +477,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "The flow switch's and the sensor's text Down: each line up",
     "the page below its box, side by side (E144).",
     "Earth rail E: dash-dot, its sign by E, two screens on it;",
-    "sheet 13's two earth bars: delete one, Check: short (E149).",
+    "sheet 13's earth bars: Check counts their ways (E149).",
     "The sensor's device gives it terminals T1 and T2 (E267).",
   ]);
 
@@ -1329,6 +1329,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   updateGaItem(p, doorPlate!.id, bar1.id, { points: 3, hole: "M6", x: 20 });
   const bar2 = addEarthBar(p, doorPlate!.id, [200, 345]);
   updateGaItem(p, doorPlate!.id, bar2.id, { points: 2, x: 160 });
+  // v0.9 E343: an M4 bar beside them, steel in 3D where they're brass: 2 ways, (2 + 2) × 19 = 76, so 80 × 15 mm.
+  const bar3 = addEarthBar(p, doorPlate!.id, [300, 345]);
+  updateGaItem(p, doorPlate!.id, bar3.id, { points: 2, hole: "M4", x: 260 });
   // E287 (v0.8.x11): a device on trunking, as a file made before it could have one. Nothing can put one there now, so it's
   // set there by hand here, as a file is read: Check says so once (CK-89), and nothing moves it.
   {
@@ -1336,7 +1339,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     const onRun = addGaItem(p, doorPlate!.id, { kind: "device", x: 100, y: 300, w: c.w, h: c.h, refs: c.refs });
     onRun.y = 180 - c.h / 2;
   }
-  const ga: Record<string, GaItem> = { trunk1, trunk2, doorIsolatorBody: qBody, earthBar1: bar1, earthBar2: bar2, running: ga1, lamp1: ga2, lamp2: ga3, lampTest: ga4, estop: ga5, mode: ga6, inhibit: ga7, phasePlate, phase1: phaseGa[0]!, phase2: phaseGa[1]!, phase3: phaseGa[2]! };
+  const ga: Record<string, GaItem> = { trunk1, trunk2, doorIsolatorBody: qBody, earthBar1: bar1, earthBar2: bar2, earthBar3: bar3, running: ga1, lamp1: ga2, lamp2: ga3, lampTest: ga4, estop: ga5, mode: ga6, inhibit: ga7, phasePlate, phase1: phaseGa[0]!, phase2: phaseGa[1]!, phase3: phaseGa[2]! };
   // Beside the plate's view on its layout sheet (E150; v0.9 E14: held once on the project, in the Panel window, and no
   // longer on the surface): a Panel data table showing the panel data as it starts, and one showing the build notes,
   // the build rows ticked and one row of its own.
@@ -2635,6 +2638,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   addElement(p, plateSheet.id, "text", [40, 66], { params: { width: 32 }, label: [
     "WHAT TO CHECK",
     "A backplate's corners are cut off (v0.9 E260), here, in the build pack and in 3D. CL1 is put in one: Check says it's over a corner that's cut off. Move it up 10 mm and left 10 and it goes. The trunking at its bottom left is over one too, and Check doesn't ask (v0.9 E341).",
+    "Its third earth bar is M4 (v0.9 E343), 80 × 15 mm from its thread and 2 ways: steel in 3D, the others brass.",
   ].join("\n") });
   // v0.9 E226: a bracket on the left side, a generic part with no cut-out: screwed down, and not asked for one.
   addGaDevice(p, leftSide.id, { name: "Cable bracket", tag: "BR1", x: 180, y: 360, w: 60, h: 30, depth: 40 });

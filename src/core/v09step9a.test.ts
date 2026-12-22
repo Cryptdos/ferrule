@@ -84,7 +84,8 @@ describe("v0.9 E10 (step 9a): the build pack by routine", () => {
     // Q10-16, DOOR ISOLATOR's body, screwed down and tied to its handle: its outline and its shaft's centre.
     expect(pm.filter((m) => m.of === "Q10-16").map((m) => m.kind)).toEqual(["shaft"]);
     const outs = outlinesOf(ks, plate).map((o) => o.what);
-    expect(outs.filter((w) => /^(Q10-16|Earth bar)/.test(w))).toEqual(["Q10-16 · DOOR ISOLATOR", "Earth bar M6, 3 ways", "Earth bar M5, 2 ways"]);
+    // An M4 bar's too since v0.9 E343.
+    expect(outs.filter((w) => /^(Q10-16|Earth bar)/.test(w))).toEqual(["Q10-16 · DOOR ISOLATOR", "Earth bar M6, 3 ways", "Earth bar M5, 2 ways", "Earth bar M4, 2 ways"]);
     expect(linesOf(ks, plate).length).toBeGreaterThan(5);
     const inside = piecesOf(ks).find((x) => x.kind === "inside")!;
     const im = marksOf(ks, inside);

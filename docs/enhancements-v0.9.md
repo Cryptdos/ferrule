@@ -2244,6 +2244,11 @@
   - **The label plates' push rivets stay counted,** one a hole drawn, as *push rivet for a Ø3.2 hole*: its colour, grip and head go.
   - *To look at once built:* KS-01's build pack: the inventory's fixings, a *Rail and trunking* page and its foot, and the label plates' rivets; the Panel window's *Rules of thumb*.
 
+- [ ] **E343. An M4 earth bar, in steel.** *Feature. `EARTH_BAR_THREADS` (`model.ts`), `EARTH_THREADS` (`devices.ts`), `earthBarPitch()` and `earthBarWidth()` (`ga.ts`), `earthBarModel()` (`partmodels.ts`), LA-98.* *Your words:* add an M4 earth bar that's in steel colour, not copper.
+  - **Ruled 22 Dec 2026: M4 joins the threads,** M4 to M10, on a bar and on an earth bar's device; its pitch and width by the rule the others have (v0.8 E254): 19 mm a way, 15 mm wide.
+  - **An M4 bar is steel in 3D,** its stand-offs and screws as they are; the others stay brass. The layout draws every bar alike, in outline.
+  - *To look at once built:* KS-01's M4 bar in Panel and in 3D, beside its M5 and M6 ones.
+
 ## Looked at and left as they are
 
 - **E68's colours** (ruled 17 Dec 2026, on 0.9.62): a Check warning and steps left both amber, as built; red for an error.
