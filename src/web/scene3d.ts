@@ -628,7 +628,10 @@ export class PanelScene {
       light.shadow.camera.near = 2;
       light.shadow.camera.far = 6000;
       light.shadow.bias = -0.002;
-      light.visible = false;
+      // Kept in the scene at no brightness, never hidden (v0.9 E347): three.js builds every material's shader again when
+      // the number of lights changes, so a light switched by hiding it stalled the view the first time it came on. Its
+      // shadow isn't drawn again while it's off.
+      light.shadow.autoUpdate = false;
       on.add(light);
       (live.lights ??= []).push({ key: "power", on: light });
     }
@@ -798,8 +801,27 @@ export class PanelScene {
     this.sun.shadow.normalBias = big / 900;
     this.sun.shadow.bias = -0.0004;
     if (first) this.lookFrom(this.from ?? startLook(m, this.camera.aspect));
+    this.warm();
     this.show(this.states);
     this.redraw();
+  }
+
+  /**
+   * Every shader built once, as the view opens and before it's seen (v0.9 E347): what shows only while Simulate has it
+   * lit (a lamp's halo, a part drawn only then) is shown for the one compile and put back, so nothing waits on the
+   * driver the first time a light comes on or a breaker goes off.
+   */
+  private warm(): void {
+    if (!this.root) return;
+    const hid: T3.Object3D[] = [];
+    this.root.traverse((o) => {
+      if (!o.visible) {
+        hid.push(o);
+        o.visible = true;
+      }
+    });
+    this.renderer.compile(this.scene, this.camera);
+    for (const o of hid) o.visible = false;
   }
 
   /**
@@ -828,8 +850,9 @@ export class PanelScene {
         h.on.visible = h.lit && !this.roomOn;
       }
       for (const l of p.live.lights ?? []) {
-        l.on.visible = on(l.key);
+        // Brightness only (v0.9 E347): the light stays in the scene, so no shader is built again.
         l.on.intensity = on(l.key) ? ENCLOSURE_LIGHT : 0;
+        l.on.shadow.autoUpdate = on(l.key);
         moved = true;
       }
       for (const w of p.live.when) {
