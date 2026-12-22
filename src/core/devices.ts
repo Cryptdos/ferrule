@@ -278,6 +278,11 @@ export interface DeviceEntry {
   /** A door isolator's colours (v0.9 E98), shown in 3D: *Red on yellow* (unset) or *Black and grey*. */
   handleColours?: "black-grey";
   /**
+   * A contactor's auxiliaries built in (v0.9 E276): none to start, 1 NO (13 14), 1 NC (21 22) or both, as it depends on
+   * its range and size. Only its 3D model reads it: its body marks those, and its contacts drawn past them go on a block.
+   */
+  builtInAux?: "no" | "nc" | "nonc";
+  /**
    * Room to keep clear above and below it, mm (v0.9 E9: a drive's 100), for its air: Check says what's fitted there.
    * Unset, the panel's own (*Room from trunking*, v0.9 E142); 0, none.
    */
@@ -496,6 +501,11 @@ export interface ProjectDevice {
   /** A door isolator's colours (v0.9 E98), shown in 3D: *Red on yellow* (unset) or *Black and grey*. */
   handleColours?: "black-grey";
   /**
+   * A contactor's auxiliaries built in (v0.9 E276): none to start, 1 NO (13 14), 1 NC (21 22) or both, as it depends on
+   * its range and size. Only its 3D model reads it: its body marks those, and its contacts drawn past them go on a block.
+   */
+  builtInAux?: "no" | "nc" | "nonc";
+  /**
    * Room to keep clear above and below it, mm (v0.9 E9: a drive's 100), for its air: Check says what's fitted there.
    * Unset, the panel's own (*Room from trunking*, v0.9 E142); 0, none.
    */
@@ -627,7 +637,7 @@ export const noShaft = (d: { style?: unknown } | undefined): boolean => d?.style
 /** Whether it has a part on the door with a size of its own (v0.9 E93): a rotary isolator's handle, a cam switch's front plate. */
 export const hasFront = (d: { kind?: unknown; style?: unknown }): boolean => (d.kind === "isolator" && !noShaft(d)) || (d.kind === "selector" && d.style === "cam");
 
-function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "mounting" | "ownPlate" | "holdsMarker" | "model3d" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "pan" | "handleW" | "handleH" | "proud" | "handleColours" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | "diWets" | "diReads" | "commons" | DrivenField> {
+function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "mounting" | "ownPlate" | "holdsMarker" | "model3d" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "pan" | "handleW" | "handleH" | "proud" | "handleColours" | "builtInAux" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | "diWets" | "diReads" | "commons" | DrivenField> {
   const pos = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0;
   const t = o.takes as Record<string, unknown> | undefined;
   const g = o.gives as Record<string, unknown> | undefined;
@@ -655,6 +665,7 @@ function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "take
     ...(hasFront(o) && pos(o.handleH) ? { handleH: o.handleH as number } : {}),
     ...(pos(o.proud) ? { proud: o.proud as number } : {}),
     ...(o.kind === "isolator" && o.handleColours === "black-grey" ? { handleColours: "black-grey" as const } : {}),
+    ...(o.kind === "contactor" && (o.builtInAux === "no" || o.builtInAux === "nc" || o.builtInAux === "nonc") ? { builtInAux: o.builtInAux } : {}),
     // Its own clearances, 0 among them (v0.9 E142): none needed, whatever the panel's is.
     ...(pos(o.clearAbove) || o.clearAbove === 0 ? { clearAbove: o.clearAbove as number } : {}),
     ...(pos(o.clearBelow) || o.clearBelow === 0 ? { clearBelow: o.clearBelow as number } : {}),

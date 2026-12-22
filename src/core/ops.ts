@@ -4571,6 +4571,11 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
     if (patch.handleColours === "black-grey" && dev.kind === "isolator") dev.handleColours = "black-grey";
     else delete dev.handleColours;
   }
+  // A contactor's auxiliaries built in (v0.9 E276): none, the start, isn't kept.
+  if ("builtInAux" in patch) {
+    if (dev.kind === "contactor" && (patch.builtInAux === "no" || patch.builtInAux === "nc" || patch.builtInAux === "nonc")) dev.builtInAux = patch.builtInAux;
+    else delete dev.builtInAux;
+  }
   // An isolator's door handle (v0.9 E7): a lever keeps its length; back to rotary, its length goes.
   if ("handle" in patch) {
     if (patch.handle === "lever" && !noShaft(dev)) dev.handle = "lever";

@@ -97,7 +97,7 @@
     }
   }
 
-  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "pan" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "terminals" | "mounting" | "ownPlate" | "holdsMarker" | "model3d" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "handleW" | "proud" | "handleH" | "handleColours" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "diWets" | "diReads" | "commons" | "doMaxA" | "outMaxA" | DrivenField>>;
+  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "pan" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "terminals" | "mounting" | "ownPlate" | "holdsMarker" | "model3d" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "handleW" | "proud" | "handleH" | "handleColours" | "builtInAux" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "diWets" | "diReads" | "commons" | "doMaxA" | "outMaxA" | DrivenField>>;
   /** One change, where the device lives: the library's device in the library, the project's in the project. */
   function save(patch: Patch) {
     if (lib) {
@@ -397,6 +397,14 @@
         {/if}
         {#if says.rated}
           <label class="row" title="What else prints with its rated current on the part: a curve, a breaking capacity">Prints <input value={dev.prints ?? ""} placeholder="e.g. type B" onchange={(e) => save({ prints: e.currentTarget.value })} /></label>
+        {/if}
+        {#if dev.kind === "contactor"}
+          <!-- Its auxiliaries built in (v0.9 E276): only its 3D model reads them; its contacts drawn past them go on a block. -->
+          <label class="row" title="The auxiliary contacts built into it, as its range and size have them: its body in 3D marks these, and any more drawn on the schematic go on a block on its front">Built-in auxiliaries
+            <select value={dev.builtInAux ?? ""} onchange={(e) => save({ builtInAux: (e.currentTarget.value || undefined) as DeviceEntry["builtInAux"] })}>
+              <option value="">None</option><option value="no">1 NO (13 14)</option><option value="nc">1 NC (21 22)</option><option value="nonc">1 NO + 1 NC</option>
+            </select>
+          </label>
         {/if}
       </section>
       {#if usedBlock}

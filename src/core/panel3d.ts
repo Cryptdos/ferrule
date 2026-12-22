@@ -11,20 +11,20 @@ import { lockKey, lockModel, lockSaid } from "./doorlock";
 import { GLAND_PLATE, bareCutout, canopyModel, glandPlates, glandScrews, glandSide, type GlandPlate } from "./forshow";
 import { buttonModel, camModel, doorFrameModel, type BlockSide, doorFurniture, doorMeterModel, edgingModel, ovalEdgingModel, estopModel, frameModel, glandModel, grommetModel, handleModel, lampModel, plateModel, screenModel, type ScreenBack, selectorModel, shaftModel, TERMINAL_CSS, CONDUCTOR_CSS, TONE, type Contact, type DoorFit } from "./models3d";
 import type { Element, GaItem, GlandSide, IoPoint, Page, PanelWall, PlantItem, Project } from "./model";
-import { pocketModel, sledModel, batteryModel, blockModel, blockSwitchModel, breakerModel, mccbModel, contactorModel, doorSwitchModel, driveModel, earthBarModel, filterModel, fuseModel, heaterModel, lightModel, meterModel, moduleModel, type Carries, type ModuleFace, netSwitchModel, type NetPort, panModel, PAN_COLOURS, railModel, relayModel, rotaryModel, socketModel, stripModel, supplyModel, switchModel, thermostatDial, timerModel, transformerModel, trunkingModel, upsModel, USUAL_DEPTH, type Size, type Toward } from "./partmodels";
+import { pocketModel, sledModel, batteryModel, blockModel, blockSwitchModel, breakerModel, mccbModel, contactorModel, type ContactorAux, earthBlockModel, thermostatModel, doorSwitchModel, driveModel, earthBarModel, filterModel, fuseModel, heaterModel, lightModel, meterModel, moduleModel, type Carries, type ModuleFace, netSwitchModel, type NetPort, panModel, PAN_COLOURS, railModel, relayModel, rotaryModel, socketModel, stripModel, supplyModel, switchModel, thermostatDial, timerModel, transformerModel, trunkingModel, upsModel, USUAL_DEPTH, type Size, type Toward } from "./partmodels";
 import { panFreePoles, panOf, panParts, panSeats } from "./pan";
 import { secondLabels } from "./devicelabels";
 import { isGeneric } from "./stands";
 import { fitPlateText, fitPlateWords, legendPlateBox, plateColours, plateLineSizes, plateLinesLayout, plateRoom, plateTextBox, symbolPaths } from "./plates";
 import { box as solid, round, text, type Solid } from "./solids";
 import { holdsTag, terminalSuits } from "./strips";
-import { contactKind, contactOperator, selectorPoles, selectorPositions, terminalNames } from "./symbols";
+import { connectorNames, contactKind, contactOperator, earthStrip, selectorPoles, selectorPositions, terminalNames } from "./symbols";
 import { displayTag } from "./tags";
 import { isPortKey, portKeys } from "./terminals";
 import { textWidth } from "./textwidth";
 import { barColour } from "./wirecolours";
 import { blockWays } from "./wires";
-import { slavesOf } from "./xref";
+import { isMaster, masterOf, printedTerminal, slavesOf } from "./xref";
 
 /** What a block is, for its colour. */
 export type BlockKind = "device" | "rail" | "trunking" | "earthbar" | "label" | "handle" | "shaft" | "assembly";
@@ -201,7 +201,7 @@ export function moduleFace(item: PlantItem | undefined): ModuleFace {
 }
 const OWN: Record<string, Carries> = { psu: "psu", di: "di", do: "do", uio: "uio", ai: "ai", ao: "ao" };
 
-type Fitted = "pocket" | "sled" | "breaker" | "mccb" | "rcd" | "switch" | "rotary" | "blockSwitch" | "relay" | "timer" | "thermostat" | "contactor" | "fuse" | "strip" | "block" | "meter" | "socket" | "psu" | "ups" | "net" | "module" | "transformer" | "drive" | "battery" | "heater" | "fan" | "filter" | "light" | "doorSwitch";
+type Fitted = "pocket" | "sled" | "breaker" | "mccb" | "rcd" | "switch" | "rotary" | "blockSwitch" | "relay" | "timer" | "thermostat" | "contactor" | "fuse" | "strip" | "block" | "earthBlock" | "meter" | "socket" | "psu" | "ups" | "net" | "module" | "transformer" | "drive" | "battery" | "heater" | "fan" | "filter" | "light" | "doorSwitch";
 export function fittedKind(project: Project, page: Page, it: GaItem, els: ReadonlyMap<string, Element>): Fitted | null {
   if (it.kind !== "device" || it.part) return null;
   if (itemStrip(project, it)) return "strip";
@@ -225,6 +225,9 @@ export function fittedKind(project: Project, page: Page, it: GaItem, els: Readon
         return "fuse";
       case "busbar":
         return "block";
+      // An earth block (v0.9 E276): a box before.
+      case "connector-block":
+        return "earthBlock";
       case "transformer":
         return "transformer";
       case "socket":
@@ -274,7 +277,7 @@ function fittedModel(project: Project, page: Page, it: GaItem, kind: Fitted, s: 
     case "mccb":
       return mccbModel(s, poles, [amps, dev?.prints ?? ""].filter(Boolean).join(" · "));
     case "switch":
-      return switchModel(s, poles);
+      return switchModel(s, poles, amps);
     case "blockSwitch":
       return blockSwitchModel(s, poles, { amps, prints: dev?.prints ?? "" }, dev?.handleColours === "black-grey");
     case "rotary":
@@ -285,8 +288,8 @@ function fittedModel(project: Project, page: Page, it: GaItem, kind: Fitted, s: 
     case "timer":
       return timerModel(s);
     case "thermostat":
-      // Red or blue by its contact as it's drawn, where it's worked by temperature (v0.9 E195).
-      return timerModel(s, 1, thermostatDial(el && contactOperator(el) === "temperature" ? contactKind(el) : undefined));
+      // Red or blue by its contact as it's drawn, where it's worked by temperature (v0.9 E195); a model of its own (v0.9 E276).
+      return thermostatModel(s, el && contactOperator(el) === "temperature" ? contactKind(el) : undefined);
     case "doorSwitch":
       return doorSwitchModel(s, door);
     case "heater":
@@ -301,9 +304,9 @@ function fittedModel(project: Project, page: Page, it: GaItem, kind: Fitted, s: 
       return filterModel(s, kind === "fan", cut, through ? { in: (k) => k, out: (k) => -SHEET - k, proud: proudOf(project, it) } : null);
     }
     case "contactor":
-      return contactorModel(s);
+      return contactorModel(s, contactorAux(project, it, els, dev));
     case "fuse":
-      return fuseModel(s, poles, amps);
+      return fuseModel(s, poles, amps, dev?.prints ?? "");
     case "strip":
       return stripModel(
         s,
@@ -321,6 +324,8 @@ function fittedModel(project: Project, page: Page, it: GaItem, kind: Fitted, s: 
       const dist = el && typeof el.params.dist === "string" ? project.distributions.find((x) => x.id === el.params.dist) : undefined;
       return blockModel(s, dev?.ways ?? (el ? Math.max(2, blockWays(project, el)) : 5), el ? (SWATCH[barColour(project, el)] ?? "#3a4046") : "#3a4046", dist?.name ?? "", dist?.role === "pe");
     }
+    case "earthBlock":
+      return earthBlockModel(s, el ? connectorNames(el).length : 2, !el || earthStrip(el) === "double");
     case "meter":
       return meterModel(s, plant?.mark === "usage-meter" ? "m³" : "kWh");
     case "socket":
@@ -385,7 +390,7 @@ function depthFor(project: Project, it: GaItem, as?: Fitted | null): { d: number
   if (it.kind === "earthbar") return { d: EARTHBAR_DEPTH, guessed: false };
   if (it.kind === "label") return { d: LABEL_DEPTH, guessed: false };
   if (it.kind === "trunking") return { d: GUESS_DEPTH.trunking, guessed: true };
-  return { d: (it.kind === "device" && as && USUAL_DEPTH[as === "rcd" ? "breaker" : as === "thermostat" ? "timer" : as]) || GUESS_DEPTH.device, guessed: true };
+  return { d: (it.kind === "device" && as && USUAL_DEPTH[as === "rcd" ? "breaker" : as]) || GUESS_DEPTH.device, guessed: true };
 }
 
 const nameOf = (project: Project, it: GaItem): string => gaItemName(project, it) || (it.kind === "rail" ? "DIN rail" : it.kind === "trunking" ? "Trunking" : it.kind === "earthbar" ? "Earth bar" : it.kind === "label" ? "Label plate" : "Part");
@@ -484,6 +489,29 @@ function selectorSides(el: Element): BlockSide[] | undefined {
     if (works.length !== 1) return "middle";
     return pos === "3" ? (works[0] === 1 ? "left" : "right") : "right";
   });
+}
+
+/**
+ * A contactor's auxiliaries (v0.9 E276): what its device has built in; its contacts on the schematic past those, NO or NC
+ * and numbered as the schematic numbers them, in their order (a built-in NO takes the first NO drawn, a built-in NC the
+ * first NC); its coil's voltage and its rating, from its device.
+ */
+function contactorAux(project: Project, it: GaItem, els: ReadonlyMap<string, Element>, dev: ReturnType<typeof gaItemDevice>): ContactorAux {
+  const builtIn = dev?.builtInAux ?? "";
+  const first = (it.refs ?? []).map((r) => els.get(r)).find((e): e is Element => !!e);
+  const coil = first && isMaster(first) ? first : first ? masterOf(project, first)?.el : undefined;
+  const drawn = (coil ? slavesOf(project, coil).map((q) => q.el) : []).filter((e) => e.symbol === "contact");
+  const more = drawn.map((e): ContactorAux["more"][number] => {
+    const [a, b] = terminalNames(e);
+    return { kind: contactKind(e) === "nc" ? "nc" : "no", nums: [printedTerminal(project, e, a ?? "") ?? a ?? "", printedTerminal(project, e, b ?? "") ?? b ?? ""] };
+  });
+  const take = (k: "no" | "nc") => {
+    const i = more.findIndex((c) => c.kind === k);
+    if (i >= 0) more.splice(i, 1);
+  };
+  if (builtIn === "no" || builtIn === "nonc") take("no");
+  if (builtIn === "nc" || builtIn === "nonc") take("nc");
+  return { builtIn, more, coil: dev?.takes ? formatTakes(dev.takes) : "", rated: [dev?.ratedA ? `${dev.ratedA} A` : "", dev?.prints ?? ""].filter(Boolean).join("  ") };
 }
 
 /**
