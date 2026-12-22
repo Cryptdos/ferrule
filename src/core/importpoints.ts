@@ -10,7 +10,7 @@ import { POINT_FORMS, type PointForm, type Project } from "./model";
 import { addDesignPlant, addDesignPoint, addSystem, deleteDesignPoint, pointType, setPlantDesign, signalsFor, updateDesignPoint } from "./design";
 import { deletePlant, OpError, plantLabel, updatePlant } from "./ops";
 import { viewsOf } from "./modules";
-import { toCsv } from "./schedules";
+import { pointsSchedule, toCsv } from "./schedules";
 
 /** The columns read, by their headings in the points schedule (`POINTS_COLS`). */
 export const IMPORT_COLS = [
@@ -43,6 +43,15 @@ export const NEEDED_COLS: Col[] = ["tag"];
 /** *Get points template*: an empty CSV with Ferrule's own columns. */
 export function pointsTemplate(): string {
   return toCsv([] as Record<Col, string>[], IMPORT_COLS.map(([k, h]) => [k, h]) as [Col, string][]);
+}
+
+/**
+ * *Export what's here* (v0.9 E300): the project's plant and points in the import's own layout, its columns only, so the
+ * file goes out to a spreadsheet and comes back in: often the best template, as it's the user's own.
+ */
+export function pointsExport(project: Project): string {
+  const rows = pointsSchedule(project).map((r) => Object.fromEntries(IMPORT_COLS.map(([k]) => [k, r[k]])) as Record<Col, string>);
+  return toCsv(rows, IMPORT_COLS.map(([k, h]) => [k, h]) as [Col, string][]);
 }
 
 /** A CSV's rows and cells: quoted cells, doubled quotes, commas and line breaks inside quotes. */

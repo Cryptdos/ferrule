@@ -73,6 +73,7 @@
   import TableView from "./TableView.svelte";
   import DesignView from "./DesignView.svelte";
   import DuplicateDialog from "./DuplicateDialog.svelte";
+  import ImportDialog from "./ImportDialog.svelte";
   import DeleteSystemDialog from "./DeleteSystemDialog.svelte";
   import SuggestDialog from "./SuggestDialog.svelte";
   import { allocate } from "../../core/design";
@@ -952,6 +953,10 @@
     {/if}
     {#if bench === "design" && editor.open.designDuplicate}
       <DuplicateDialog {editor} onclose={() => (editor.open.designDuplicate = false)} />
+    {/if}
+    {#if bench === "design" && editor.open.designImport}
+      <!-- Import (v0.9 E300): a window of its own, from the plant list's head or New plant's Start from. -->
+      <ImportDialog {editor} onclose={() => (editor.open.designImport = false)} />
     {/if}
     {#if bench === "design" && editor.systemToDelete}
       <!-- A system's Delete, its plant asked about (v0.9 E310). -->

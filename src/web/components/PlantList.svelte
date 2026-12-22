@@ -3,7 +3,7 @@
   import { tick as settled, untrack, type Snippet } from "svelte";
   /**
    * Equipment's *Plant* list (v0.8 E265): plant grouped by system, a line each with its tag, description, points, and
-   * whether it's drawn and has a device. *New system* and *New plant* on its heading; each system has a menu: Rename,
+   * whether it's drawn and has a device. *New system*, *New plant* and *Import* (v0.9 E300) on its heading; each system has a menu: Rename,
    * Move up, Move down, New plant in it, Delete system (its plant then has no system, without asking). Several plant
    * are picked by tick boxes (v0.9 E325, P18), as every list that acts on several is: a plain click picks one and opens
    * its page; Ctrl and a click, or its box, ticks or unticks one; Shift and a click ticks the range from the last one
@@ -248,6 +248,8 @@
   <div class="bar">
     <button onclick={newSystem} title="A name that groups plant: Chilled water, Ventilation">New system</button>
     <button onclick={() => newPlant()} title="An empty plant row, in the picked system (or the picked plant's)">New plant</button>
+    <!-- Import (v0.9 E300): its own button and its own window, the template there. -->
+    <button onclick={() => (editor.open.designImport = true)} title="Plant and points from a CSV: its template, and an export of what's here, are in its window">Import</button>
     <!-- Equipment's own, from the bar (v0.8 E348): with the list they act on. -->
     {#if actions}{@render actions()}{/if}
     <span class="grow"></span>
