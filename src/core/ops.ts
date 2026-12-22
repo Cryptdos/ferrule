@@ -4378,7 +4378,7 @@ export function setLayoutRules(project: Project, patch: { trunkingRoom?: number 
     else r[k] = v;
   }
   // Where the label beside a device goes (v0.9 E253): on the backplate unless said.
-  if (patch.secondLabel === "backplate") delete r.secondLabel;
+  if (patch.secondLabel === "trunking") delete r.secondLabel;
   else if (patch.secondLabel) r.secondLabel = patch.secondLabel;
   if (Object.keys(r).length) project.layoutRules = r;
   else delete project.layoutRules;

@@ -538,7 +538,7 @@ export function railDrawn(rail: PackRail, band: { x: number; w: number; y: numbe
       ends[level] = box.x + half;
       fig = { x: box.x, y: low + 4.2 + level * 3.3, level, text };
     }
-    const second = rail.second && !part.strip && part.tag ? { second: { ...tag, y: mid - over * k - 0.9 - tag.h } } : {};
+    const second = rail.second && !part.strip && !part.alone && part.tag ? { second: { ...tag, y: mid - over * k - 0.9 - tag.h } } : {};
     return { part, box, no: { x: cx, y, size, up: noUp }, tag, ...second, ...(fig ? { fig } : {}) };
   });
   return { k, rail: { x: band.x, y: mid - 17.5 * k, w: rail.long * k, h: 35 * k }, parts, low, levels: Math.max(1, ends.length) };

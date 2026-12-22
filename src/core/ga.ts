@@ -3208,7 +3208,8 @@ export function layoutRules(project: Pick<Project, "layoutRules">): { trunkingRo
     clampW: r.clampW ?? LAYOUT_RULES.clampW,
     plateW: r.plateW ?? LAYOUT_RULES.plateW,
     carrierW: r.carrierW ?? LAYOUT_RULES.carrierW,
-    secondLabel: r.secondLabel ?? "backplate",
+    // On the trunking above it to start (v0.9 E286, turning round E253's backplate).
+    secondLabel: r.secondLabel ?? "trunking",
   };
 }
 

@@ -72,6 +72,7 @@
   import { resolveFields } from "../../core/fields";
   import { lampIn } from "../../core/xref";
   import { PAN_LINE, PAN_NUMBER, lineAt, numberAt, panFreePoles, panName, panOf, panParts, panSeats, wayCoverBox } from "../../core/pan";
+  import { secondLabels } from "../../core/devicelabels";
   import { lampGlow } from "../lamps";
   import { deviceById, doorCutout, gaWords, lampColourOf, railNumber } from "../../core/ga";
   import GaLayer from "./GaLayer.svelte";
@@ -939,6 +940,21 @@
         <text class="tag" x={q.cx} y={onCaps(q.cy, q.size)} font-size={q.size} text-anchor="middle">{q.text}</text>
       </g>
     {/if}
+  {/each}
+  <!-- Each device's second label (v0.9 E286), where Second label puts it: on the lid of the run above it, or turned on
+       the upright run to its left, or on the plate above it; no wider than its device, its tag fitted, to scale. It moves
+       with its device and is never placed by hand. -->
+  {#each secondLabels(project, page).placed as l (l.id + "tag2")}
+    {@const moved = preview?.get(l.id)}
+    {@const own = page.gaItems?.find((x) => x.id === l.id)}
+    {@const dx = moved && own ? moved.x - own.x : 0}
+    {@const dy = moved && own ? moved.y - own.y : 0}
+    {@const cx = X(l.x + dx + l.w / 2)}
+    {@const cy = Y(l.y + dy + l.h / 2)}
+    <g class="tag2">
+      <rect class="stripplate" x={X(l.x + dx)} y={Y(l.y + dy)} width={u(l.w)} height={u(l.h)} />
+      <text class="tag" x={cx} y={onCaps(cy, u(l.mm))} font-size={u(l.mm)} text-anchor="middle" transform={l.up ? `rotate(-90 ${cx} ${cy})` : undefined}>{l.tag}</text>
+    </g>
   {/each}
   <!-- Label plates' words, over what's on them (v0.8 E252): in one of nine places (v0.4.x T12), clear of the edge by
        half their height; a tag in the middle where they won't fit. -->
