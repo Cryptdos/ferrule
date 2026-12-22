@@ -376,7 +376,8 @@
           <p class="hint">This project doesn't use the shared library (Project settings): its devices are its own.</p>
         {/if}
         <span class="grow"></span>
-        <button class="primary" disabled={busy} onclick={addDevice} title={tab === "project" ? "A device made in this project, picked to edit here" : "A device made in the library, picked to edit here"}>New device</button>
+        <!-- Plain (v0.9 E331, P13): making one changes nothing yet, as New plant and + Network are plain. -->
+        <button disabled={busy} onclick={addDevice} title={tab === "project" ? "A device made in this project, picked to edit here" : "A device made in the library, picked to edit here"}>New device</button>
       </div>
       <div class="bar">
         <input type="search" placeholder="Find a device…" bind:value={q} aria-label="Find a device" />
@@ -561,11 +562,9 @@
     border-bottom: none;
     margin-bottom: -1px;
   }
-  .tabrow .primary {
+  /* New device, plain (v0.9 E331), sat on the tabs' line as it was. */
+  .tabrow > button {
     margin-bottom: 4px;
-    background: var(--fill);
-    color: var(--on-fill);
-    border-color: var(--fill);
   }
   .page {
     min-width: 0;
