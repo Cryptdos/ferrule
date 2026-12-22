@@ -64,7 +64,8 @@ describe("v0.9 E191, E262: a door's locks go by its height", () => {
     setPanelSize(p, { w: 1000, h: 1200, d: 300 });
     splitDoor(p, panelFront(p)!.id, 0, 0, "down");
     const v = panel3d(p)!;
-    expect(v.leaves.map((l) => [latch(l.furniture).length, rods(l.furniture).length])).toEqual([[1, 2], [1, 2]]);
+    // Since v0.9 E280 the leaf of a two-leaf door that shuts first has no lock, its rods worked by its lever.
+    expect(v.leaves.map((l) => [latch(l.furniture).length, rods(l.furniture).length])).toEqual([[0, 2], [1, 2]]);
     expect(v.blocks).toEqual([]);
     expect(billOfMaterials(buildKs01(null).project).some((r) => /\b(lock|latch|rods?)\b/i.test(r.item))).toBe(false);
   });

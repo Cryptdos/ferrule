@@ -51,20 +51,20 @@ describe("v0.9 E260: a backplate's corners", () => {
     for (const [x, y] of [[2, 2], [458, 2], [458, 868], [2, 868]] as const) expect(overCut(plate, { x, y, w: 40, h: 30 })).toBe(true);
     for (const [x, y] of [[20, 20], [0, 25], [18, 0], [442, 850]] as const) expect(overCut(plate, { x, y, w: 40, h: 30 })).toBe(false);
   });
-  test("Check warns of anything there, trunking and rail too, but not what stands on another part; a device can't be put there by its handle", () => {
+  test("Check warns of anything there, a rail too, but not what stands on another part, nor trunking (E341); a device can't be put there by its handle", () => {
     const p = newProject("t");
     ensurePanel(p);
     setPanelSize(p, { w: 600, h: 800, d: 250 });
     const plate = panelPlates(p)[0]!;
     const { w } = plateRect(plate.ga!, p.panel);
-    const tr = addGaItem(p, plate.id, { kind: "trunking", x: 0, y: 0, w, h: 40 });
-    expect(said(p)).toEqual([`${plate.title}: trunking is over a corner of the backplate that's cut off`]);
-    updateGaItem(p, plate.id, tr.id, { x: 20, y: 20, w: w - 40 });
+    const rail = addGaItem(p, plate.id, { kind: "rail", x: 0, y: 0, w, h: 35 });
+    expect(said(p)).toEqual([`${plate.title}: a DIN rail is over a corner of the backplate that's cut off`]);
+    updateGaItem(p, plate.id, rail.id, { x: 20, y: 20, w: w - 40 });
     expect(said(p)).toEqual([]);
     expect(wontGo(p, plate, { x: 1, y: 1, w: 30, h: 30 })).toBe("off the plate");
     expect(wontGo(p, plate, { x: 20, y: 20, w: 30, h: 30 })).toBeNull();
   });
-  test("KS-01's clamp is said, and nothing on the other examples is over one", () => {
+  test("KS-01's clamp is said, its trunking over the other corner isn't (E341), and nothing on the other examples is over one", () => {
     expect(said(buildKs01(null).project)).toEqual(["Backplate C2: CL1 is over a corner of the backplate that's cut off"]);
     for (const b of [buildCp01, buildCp02, buildDb01, buildBms01]) expect(said(b(null).project)).toEqual([]);
   }, 120_000);

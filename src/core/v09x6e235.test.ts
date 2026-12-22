@@ -41,7 +41,8 @@ describe("v0.9 E235: one list at the front", () => {
     const cp = inventory(all[2]![1]).parts.filter((r) => r.what === "Generic DI-16X");
     expect(cp.map((r) => [r.n, r.tags!.split("  ").length])).toEqual([["4", 4]]);
     const ks = inventory(all[0]![1]);
-    expect(ks.cut.map((s) => s.section)).toEqual(["Trunking 40 mm wide", "Trunking 30 mm wide", "DIN rail 35 mm", "Earth bar M6, 3 ways", "Earth bar M5, 2 ways"]);
+    // An M4 bar's since v0.9 E343.
+    expect(ks.cut.map((s) => s.section)).toEqual(["Trunking 40 mm wide", "Trunking 30 mm wide", "DIN rail 35 mm", "Earth bar M6, 3 ways", "Earth bar M5, 2 ways", "Earth bar M4, 2 ways"]);
     expect(ks.parts.find((r) => r.what.startsWith("Pan assembly"))!.what).toBe("Pan assembly, 8 way TP, fixings to suit");
     // A label plate by its number, as its step has it, not its words.
     expect(ks.parts.find((r) => r.what === "Label plate 80 × 40 mm")!.tags).toBe("LP27  LP28  LP29");

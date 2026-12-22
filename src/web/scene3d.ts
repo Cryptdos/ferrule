@@ -8,7 +8,7 @@ import type * as T3 from "three";
 import type { OrbitControls as Orbit } from "three/examples/jsm/controls/OrbitControls.js";
 import type { Asset, Project } from "../core/model";
 import type { SetView, Shot } from "../core/shots";
-import { GLAND_PLATE, LEAD_R, SWING, endOn, glandOutline, leadPath, lugModel, type Lead3d, type LeadEnd, type Swung } from "../core/forshow";
+import { GLAND_PLATE, glandOutline } from "../core/forshow";
 import { PAINT, SHEET, backOf, panel3d, type Block3d, type BlockKind, type Frame, type Hole3d, type Panel3d } from "../core/panel3d";
 import { bounds, type Mat, type Range, type Solid } from "../core/solids";
 import { ovalOutline } from "../core/models3d";
@@ -16,11 +16,8 @@ import type { PartState } from "../core/states3d";
 
 /** A part with no model of its own (v0.9 E154): a box, by its kind. */
 const COLOURS: Record<BlockKind, string> = { device: "#9db4cc", rail: "#c9ccd1", trunking: "#8a8f96", earthbar: "#c8814a", assembly: "#d9dbd6", label: "#f2f2ee", handle: "#2b2d31", shaft: "#c9cdd1" };
-/** The door's swing open, degrees: as far as its earth lead lets it. */
-const OPEN = SWING;
-/** An earth lead's two colours (v0.9 E261). */
-const GREEN = "#2f9b4c";
-const YELLOW = "#f0c51f";
+/** The door's swing open, degrees. */
+const OPEN = 100;
 
 type V = [number, number, number];
 /** Where it's looked from, and at: kept while the view's moved into a tile and out of it. */
@@ -207,33 +204,6 @@ function addSheet(THREE: typeof T3, g: Gather, outline: [number, number][], hole
       if (loop.length <= 4) g.edge.push(...at(p, 0), ...at(p, 1));
     });
 }
-/** A lead along a line (v0.9 E261), green with a yellow stripe turning slowly round it. */
-function addLead(THREE: typeof T3, g: Gather, pts: V[], r: number, green: V, yellow: V): void {
-  const at = pts.map((p) => new THREE.Vector3(...p));
-  const SIDES = 12;
-  let side = new THREE.Vector3(0, 0, 1);
-  const rings = at.map((p, i) => {
-    const along = at[Math.min(i + 1, at.length - 1)]!.clone().sub(at[Math.max(i - 1, 0)]!).normalize();
-    // Its side carried on from the ring before, so it doesn't twist of itself.
-    side = side.clone().addScaledVector(along, -side.dot(along));
-    if (side.lengthSq() < 1e-4) side = new THREE.Vector3(1, 0, 0).addScaledVector(along, -along.x);
-    side.normalize();
-    const up = along.clone().cross(side);
-    return Array.from({ length: SIDES }, (_, k) => {
-      const a = (k / SIDES) * Math.PI * 2;
-      const n = side.clone().multiplyScalar(Math.cos(a)).addScaledVector(up, Math.sin(a));
-      return { p: p.clone().addScaledVector(n, r).toArray() as V, n: n.toArray() as V };
-    });
-  });
-  for (let i = 0; i + 1 < rings.length; i++)
-    for (let k = 0; k < SIDES; k++) {
-      const j = (k + 1) % SIDES;
-      const [a, b, c, d] = [rings[i]![k]!, rings[i]![j]!, rings[i + 1]![j]!, rings[i + 1]![k]!];
-      const col = (k + Math.floor(i / 2)) % SIDES < 5 ? yellow : green;
-      tri(g, a.p, b.p, c.p, a.n, b.n, c.n, col);
-      tri(g, a.p, c.p, d.p, a.n, c.n, d.n, col);
-    }
-}
 const corners = (a: Range, b: Range): [number, number][] => [[a[0], b[0]], [a[1], b[0]], [a[1], b[1]], [a[0], b[1]]];
 /** A hole's outline (v0.9 E192): round, square, or oval with its ends round (v0.9 E279). */
 const holeOutline = (q: Hole3d): [number, number][] =>
@@ -263,7 +233,18 @@ export interface LivePart {
   glow: { key: string; mat: T3.MeshStandardMaterial; off: T3.Color; on: T3.Color }[];
   when: { key: string; on: T3.Object3D }[];
   moves: { key: string; on: T3.Group; x: number; y: number; turn: number; dz: number; dy: number; to: { dx?: number; dz?: number; dy?: number } }[];
+  /** A lamp's soft glow round its lens (v0.9 E275), seen while it's lit and the room's dimmed. */
+  halos?: { key: string; on: T3.Sprite; lit: boolean }[];
+  /** An enclosure light's light (v0.9 E275), shining into the enclosure while its own lights are lit. */
+  lights?: { key: string; on: T3.PointLight }[];
 }
+
+/** The room's light (v0.9 E275): the hemisphere's, the sun's and the room's reflections at full, and dimmed by `ROOM_DIM`. */
+const ROOM = { hemi: 0.65, sun: 1.45, env: 0.45 } as const;
+export const ROOM_DIM = 0.1;
+/** How bright a lit part glows (v0.9 E275: three times what it was), and an enclosure light's light inside. */
+export const GLOW = 2.7;
+export const ENCLOSURE_LIGHT = 0.75;
 
 export class PanelScene {
   private renderer: T3.WebGLRenderer;
@@ -272,13 +253,15 @@ export class PanelScene {
   private controls: Orbit;
   private root: T3.Group | null = null;
   private pivots: { on: T3.Group; hinge: "left" | "right" }[] = [];
-  /** Its earth leads on a door (v0.9 E261), drawn again as it swings. */
-  private leads: { lead: Lead3d; on: T3.Group; door: Omit<Swung, "deg"> }[] = [];
   private wallMats: T3.Material[] = [];
   private names = new Map<T3.Object3D, string>();
   /** Each part as drawn, by its id, with what it was drawn from: one that hasn't changed is kept. */
   private parts = new Map<string, { sig: string; on: T3.Object3D; live: LivePart }>();
   private sun: T3.DirectionalLight;
+  private hemi: T3.HemisphereLight;
+  /** The room's light on (v0.9 E275), or dimmed while Simulate runs so what's lit can be seen. Not kept with the project. */
+  private roomOn = true;
+  private haloTex: T3.Texture | null = null;
   private env: T3.Texture | null = null;
   private dirty = true;
   /** What Simulate has each part doing (v0.9 E154), by its id, and what each was last drawn as; null, all at rest. */
@@ -307,7 +290,7 @@ export class PanelScene {
     const pm = new THREE.PMREMGenerator(s.renderer);
     s.env = pm.fromScene(new RoomEnvironment(), 0.04).texture;
     s.scene.environment = s.env;
-    s.scene.environmentIntensity = 0.45;
+    s.scene.environmentIntensity = s.roomOn ? ROOM.env : ROOM.env * ROOM_DIM;
     pm.dispose();
     return s;
   }
@@ -321,8 +304,9 @@ export class PanelScene {
     this.renderer.shadowMap.autoUpdate = false;
     host.appendChild(this.renderer.domElement);
     this.scene = new THREE.Scene();
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0xa9adb4, 0.65));
-    this.sun = new THREE.DirectionalLight(0xffffff, 1.45);
+    this.hemi = new THREE.HemisphereLight(0xffffff, 0xa9adb4, ROOM.hemi);
+    this.scene.add(this.hemi);
+    this.sun = new THREE.DirectionalLight(0xffffff, ROOM.sun);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.scene.add(this.sun, this.sun.target);
@@ -391,7 +375,7 @@ export class PanelScene {
   }
   /** How it stands now, for a picture: a set view it's still in, else where it looks from. */
   shot(): Shot {
-    return { view: this.view ?? "own", open: this.open, walls: this.walls, ...(this.view ? {} : { look: { ...this.look(), ratio: this.camera.aspect } }) };
+    return { view: this.view ?? "own", open: this.open, walls: this.walls, ...(this.view ? {} : { look: { ...this.look(), ratio: this.camera.aspect } }), ...(this.roomOn ? {} : { dim: true as const }) };
   }
 
   /**
@@ -403,9 +387,12 @@ export class PanelScene {
     const out = document.createElement("canvas");
     const cx = out.getContext("2d");
     if (!this.model || !cx) return null;
-    const was = { look: this.look(), view: this.view, open: this.open, walls: this.walls, ratio: this.renderer.getPixelRatio() };
+    const was = { look: this.look(), view: this.view, open: this.open, walls: this.walls, ratio: this.renderer.getPixelRatio(), room: this.roomOn };
     this.setWalls(s.walls);
     this.swing(s.open);
+    // Its room light as the shot has it (v0.9 E275): on, unless it's an action shot with the room dimmed.
+    this.room(!s.dim);
+    this.renderer.shadowMap.needsUpdate = true;
     this.renderer.setPixelRatio(1);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
@@ -422,6 +409,7 @@ export class PanelScene {
     cx.drawImage(this.renderer.domElement, 0, 0, w, h);
     this.setWalls(was.walls);
     this.swing(was.open);
+    this.room(was.room);
     this.renderer.setPixelRatio(was.ratio);
     this.camera.zoom = 1;
     this.size();
@@ -459,7 +447,7 @@ export class PanelScene {
   private build(solids: readonly Solid[], to: T3.Group, live: LivePart): void {
     const { THREE } = this;
     const still = new Map<Mat, Gather>();
-    const words = new Map<string, { z: number; when?: string; list: Extract<Solid, { t: "text" | "paths" }>[] }>();
+    const words = new Map<string, { z: number; when?: string; back?: true; list: Extract<Solid, { t: "text" | "paths" }>[] }>();
     const put = (s: Exclude<Solid, { t: "text" | "paths" | "group" }>, g: Gather) => {
       const col = s.glow ? ([1, 1, 1] as V) : this.rgb(s.c);
       if (s.t === "box") addBox(g, s.x, s.y, s.z, col);
@@ -479,8 +467,10 @@ export class PanelScene {
         this.build(s.parts, inner, live);
       } else if (s.t === "text" || s.t === "paths") {
         const when = s.t === "text" ? s.when : undefined;
-        const key = `${s.z}|${when ?? ""}`;
-        const w = words.get(key) ?? { z: s.z, ...(when ? { when } : {}), list: [] };
+        // Words on a face that looks the other way (v0.9 E274) go on a plane of their own.
+        const back = s.t === "text" && s.back === true;
+        const key = `${s.z}|${when ?? ""}|${back ? "b" : ""}`;
+        const w = words.get(key) ?? { z: s.z, ...(when ? { when } : {}), ...(back ? { back: true as const } : {}), list: [] };
         w.list.push(s);
         words.set(key, w);
       } else if (s.glow || s.when) {
@@ -494,6 +484,17 @@ export class PanelScene {
           live.glow.push({ key: s.glow, mat, off, on: new THREE.Color(s.on ?? s.c) });
         }
         const mesh = this.mesh(g, mat, s.when ? 0 : 0.35);
+        // A lamp's lens: a soft glow round it while it's lit and the room's dimmed (v0.9 E275).
+        if (s.glow === "lamp") {
+          mesh.geometry.computeBoundingSphere();
+          const b = mesh.geometry.boundingSphere!;
+          // In front of its lens and its bezel, so neither hides it; wide enough to spill onto the door round it.
+          const halo = this.halo(s.on ?? s.c, b.radius * 5);
+          halo.position.set(b.center.x, b.center.y, b.center.z + b.radius);
+          halo.visible = false;
+          to.add(halo);
+          (live.halos ??= []).push({ key: s.glow, on: halo, lit: false });
+        }
         if (s.when) {
           mesh.visible = false;
           live.when.push({ key: s.when, on: mesh });
@@ -508,7 +509,7 @@ export class PanelScene {
     }
     for (const [m, g] of still) to.add(this.mesh(g, this.material(m), m === "clear" ? 0.2 : 0.35));
     for (const w of words.values()) {
-      const plane = this.words(w.list, w.z);
+      const plane = this.words(w.list, w.z, w.back === true);
       if (!plane) continue;
       if (w.when) {
         plane.visible = false;
@@ -518,8 +519,11 @@ export class PanelScene {
     }
   }
 
-  /** Words and symbols on one face, drawn to one picture as large as they reach. */
-  private words(list: Extract<Solid, { t: "text" | "paths" }>[], z: number): T3.Mesh | null {
+  /**
+   * Words and symbols on one face, drawn to one picture as large as they reach. `back` (v0.9 E274): a face looking toward
+   * −z, its picture mirrored so it reads from there, each word's anchor as it's read from there.
+   */
+  private words(list: Extract<Solid, { t: "text" | "paths" }>[], z: number, back = false): T3.Mesh | null {
     const { THREE } = this;
     const font = (mm: number) => `${mm}px osifont, "Segoe UI", sans-serif`;
     const cv = document.createElement("canvas");
@@ -533,7 +537,8 @@ export class PanelScene {
         cx.font = font(s.mm * 10);
         w = cx.measureText(s.s).width / 10;
         h = s.mm * 1.3;
-        x -= s.anchor === "start" ? 0 : s.anchor === "end" ? w : w / 2;
+        // Read from behind, *start* runs toward −x.
+        x -= back ? (s.anchor === "start" ? w : s.anchor === "end" ? 0 : w / 2) : s.anchor === "start" ? 0 : s.anchor === "end" ? w : w / 2;
         y -= h / 2;
       }
       b.x0 = Math.min(b.x0, x - 0.5);
@@ -548,7 +553,10 @@ export class PanelScene {
     cv.height = Math.max(2, Math.ceil(h * k));
     cx.textBaseline = "alphabetic";
     for (const s of list) {
-      cx.setTransform(k, 0, 0, k, -b.x0 * k, -b.y0 * k);
+      // For a face read from behind, the model's x runs right to left across its picture: each word's place is turned
+      // round, the word itself not, so it reads from there.
+      if (back) cx.setTransform(k, 0, 0, k, 0, -b.y0 * k);
+      else cx.setTransform(k, 0, 0, k, -b.x0 * k, -b.y0 * k);
       cx.fillStyle = s.c;
       cx.strokeStyle = s.c;
       if (s.t === "paths") {
@@ -565,7 +573,7 @@ export class PanelScene {
         cx.font = font(s.mm);
         cx.textAlign = s.anchor === "start" ? "left" : s.anchor === "end" ? "right" : "center";
         // Centred by its capitals' height, as the drawings centre it.
-        cx.fillText(s.s, s.at[0], s.at[1] + s.mm * 0.35);
+        cx.fillText(s.s, back ? b.x1 - s.at[0] : s.at[0], s.at[1] + s.mm * 0.35);
       }
     }
     const tex = new THREE.CanvasTexture(cv);
@@ -573,9 +581,10 @@ export class PanelScene {
     tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.Float32BufferAttribute([b.x0, b.y0, z, b.x1, b.y0, z, b.x1, b.y1, z, b.x0, b.y1, z], 3));
-    geo.setAttribute("normal", new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
-    geo.setAttribute("uv", new THREE.Float32BufferAttribute([0, 1, 1, 1, 1, 0, 0, 0], 2));
-    geo.setIndex([0, 1, 2, 0, 2, 3]);
+    const nz = back ? -1 : 1;
+    geo.setAttribute("normal", new THREE.Float32BufferAttribute([0, 0, nz, 0, 0, nz, 0, 0, nz, 0, 0, nz], 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(back ? [1, 1, 0, 1, 0, 0, 1, 0] : [0, 1, 1, 1, 1, 0, 0, 0], 2));
+    geo.setIndex(back ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]);
     const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false }));
     mesh.userData.words = true;
     return mesh;
@@ -606,6 +615,22 @@ export class PanelScene {
         mesh.add(e);
       }
       on.add(mesh);
+    }
+    // An enclosure light (v0.9 E275): a real light just in front of it, shining into the enclosure and casting shadows,
+    // lit with its own lights; only bright enough to bring the parts into view.
+    if (b.shines && b.model && b.frame) {
+      const light = new THREE.PointLight(0xfff3dc, 0, 0, 0);
+      // In its own mm: over the middle of its face, a little in front of it.
+      const bb = bounds(b.model);
+      light.position.set((bb.x[0] + bb.x[1]) / 2, (bb.y[0] + bb.y[1]) / 2, bb.z[1] + 6);
+      light.castShadow = true;
+      light.shadow.mapSize.set(1024, 1024);
+      light.shadow.camera.near = 2;
+      light.shadow.camera.far = 6000;
+      light.shadow.bias = -0.002;
+      light.visible = false;
+      on.add(light);
+      (live.lights ??= []).push({ key: "power", on: light });
     }
     const name = b.guessed ? `${b.name} (no depth set: drawn at a stand-in)` : b.name;
     on.traverse((o) => {
@@ -730,14 +755,6 @@ export class PanelScene {
       on.traverse((o) => void ((o as T3.Mesh).isMesh && (o.castShadow = o.receiveShadow = true)));
       root.add(on);
     }
-    // Its earth bonds (v0.9 E261): a door's as that stands, once it's swung below.
-    for (const b of m.bonds) {
-      const on = new THREE.Group();
-      root.add(on);
-      const l = b.leaf === undefined ? undefined : m.leaves[b.leaf];
-      if (l && m.door) this.leads.push({ lead: b, on, door: { x: l.hinge === "left" ? l.x : l.x + l.w, z: m.d + m.door.t, hinge: l.hinge } });
-      else this.lead(b, on);
-    }
     // Its internal walls (v0.9 E150), as see-through as the rest.
     for (const q of m.walls) wall([[q.upright ? [q.at - T / 2, q.at + T / 2] : [q.from, q.to], q.upright ? [q.from, q.to] : [q.at - T / 2, q.at + T / 2], [B, m.d]]], root, false, `wall:${q.id}`, q.upright ? "x" : "y");
     for (const b of m.blocks.filter((x) => !x.door)) draw(b, root);
@@ -803,8 +820,17 @@ export class PanelScene {
         const up = on(g.key);
         g.mat.color.copy(up ? g.on : g.off);
         g.mat.emissive.copy(g.on);
-        g.mat.emissiveIntensity = up ? 0.9 : 0;
+        g.mat.emissiveIntensity = up ? GLOW : 0;
         lit = true;
+      }
+      for (const h of p.live.halos ?? []) {
+        h.lit = on(h.key);
+        h.on.visible = h.lit && !this.roomOn;
+      }
+      for (const l of p.live.lights ?? []) {
+        l.on.visible = on(l.key);
+        l.on.intensity = on(l.key) ? ENCLOSURE_LIGHT : 0;
+        moved = true;
       }
       for (const w of p.live.when) {
         w.on.visible = on(w.key);
@@ -836,35 +862,45 @@ export class PanelScene {
     this.redraw();
   }
 
+  /** The room's light on, or dimmed to a tenth (v0.9 E275), so Simulate's lit parts can be seen. */
+  room(on: boolean): void {
+    if (this.roomOn === on) return;
+    this.roomOn = on;
+    const k = on ? 1 : ROOM_DIM;
+    this.hemi.intensity = ROOM.hemi * k;
+    this.sun.intensity = ROOM.sun * k;
+    this.scene.environmentIntensity = ROOM.env * k;
+    for (const p of this.parts.values()) for (const h of p.live.halos ?? []) h.on.visible = h.lit && !on;
+    this.redraw();
+  }
+  get roomLit(): boolean {
+    return this.roomOn;
+  }
+  /** A soft round glow in a colour, `size` across: drawn over what's round it, lighter where it's brighter. */
+  private halo(colour: string, size: number): T3.Sprite {
+    const { THREE } = this;
+    if (!this.haloTex) {
+      const cv = document.createElement("canvas");
+      cv.width = cv.height = 64;
+      const cx = cv.getContext("2d")!;
+      const g = cx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      g.addColorStop(0, "rgba(255,255,255,0.9)");
+      g.addColorStop(0.35, "rgba(255,255,255,0.35)");
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      cx.fillStyle = g;
+      cx.fillRect(0, 0, 64, 64);
+      this.haloTex = new THREE.CanvasTexture(cv);
+    }
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.haloTex, color: new THREE.Color(colour), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
+    sprite.scale.set(size, size, 1);
+    return sprite;
+  }
+
   swing(open: boolean): void {
     this.open = open;
     const a = ((open ? OPEN : 0) * Math.PI) / 180;
     for (const p of this.pivots) p.on.rotation.y = p.hinge === "left" ? -a : a;
-    for (const l of this.leads) this.lead(l.lead, l.on, { ...l.door, deg: open ? OPEN : 0 });
     this.redraw();
-  }
-
-  /** An earth lead with its lugs, in place of what was drawn of it. */
-  private lead(b: Lead3d, on: T3.Group, door?: Swung): void {
-    const { THREE } = this;
-    for (const c of [...on.children]) {
-      this.drop(c);
-      on.remove(c);
-    }
-    const g = gather();
-    addLead(THREE, g, leadPath(b, door), LEAD_R, this.rgb(GREEN), this.rgb(YELLOW));
-    on.add(this.mesh(g, this.material("plastic"), 0));
-    const lug = (e: LeadEnd) => {
-      const at = new THREE.Group();
-      this.build(lugModel(), at, { glow: [], when: [], moves: [] });
-      const [t, n] = [new THREE.Vector3(...e.t), new THREE.Vector3(...e.n)];
-      at.matrix.makeBasis(t, n.clone().cross(t), n).setPosition(...e.p);
-      at.matrixAutoUpdate = false;
-      on.add(at);
-    };
-    lug(b.a);
-    lug(door ? endOn(b.b, door) : b.b);
-    on.traverse((o) => void ((o as T3.Mesh).isMesh && (o.castShadow = o.receiveShadow = true)));
   }
 
   private move = (e: PointerEvent): void => {
@@ -895,7 +931,6 @@ export class PanelScene {
     }
     this.root = null;
     this.pivots = [];
-    this.leads = [];
     this.wallMats = [];
     this.names.clear();
   }
@@ -949,14 +984,14 @@ export function sheetPicture(s: PanelScene, shot: Shot): Asset | null {
 }
 
 /** A scene of its own for the panel as it stands, at rest, for as long as `use` takes: what's on screen is left alone. */
-async function aside<T>(project: Project, use: (s: PanelScene) => T): Promise<T | null> {
+async function aside<T>(project: Project, use: (s: PanelScene, m: Panel3d) => T): Promise<T | null> {
   const m = panel3d(project);
   if (!m) return null;
   let s: PanelScene | null = null;
   try {
     s = await PanelScene.load(document.createElement("div"), true);
     s.set(m);
-    return use(s);
+    return use(s, m);
   } catch {
     return null;
   } finally {
@@ -970,5 +1005,14 @@ async function aside<T>(project: Project, use: (s: PanelScene) => T): Promise<T 
  */
 export const packPictures = async (project: Project): Promise<string[]> =>
   (await aside(project, (s) => PACK_SHOTS.flatMap((q) => s.shoot({ view: q.open ? "open" : "three-quarter", open: q.open, walls: 1 }, q.w, q.h)?.toDataURL("image/png") ?? []))) ?? [];
-/** *Retake* (v0.9 E159): a picture on a sheet taken again the same way, of the panel as it now stands, at rest. */
-export const retaken = (project: Project, shot: Shot): Promise<Asset | null> => aside(project, (s) => sheetPicture(s, shot));
+/**
+ * *Retake* (v0.9 E159): a picture on a sheet taken again the same way, of the panel as it now stands. With Simulate running
+ * (`live`, v0.9 E275), its parts as Simulate has them and the room light the picture had; else at rest, nothing lit, so
+ * with the room light on.
+ */
+export const retaken = (project: Project, shot: Shot, live: ((blocks: Panel3d["blocks"]) => ReadonlyMap<string, PartState>) | null = null): Promise<Asset | null> =>
+  aside(project, (s, m) => {
+    if (live) s.show(live(m.blocks));
+    const { dim: _dim, ...lit } = shot;
+    return sheetPicture(s, live ? shot : lit);
+  });

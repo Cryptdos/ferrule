@@ -4,7 +4,7 @@ import { buildCp02 } from "../bench/cp02";
 import { buildKs01 } from "../bench/ks01";
 import { buildPack, drillsOf, fixingsCount, linesOf, marksOf, outlinesOf, piecesOf } from "./buildpack";
 import { inventory } from "./inventory";
-import { fixingsAlong, layoutRules } from "./ga";
+import { layoutRules } from "./ga";
 import { FORMAT_VERSION } from "./model";
 import { setLayoutRules } from "./ops";
 import { parseProject } from "./validate";
@@ -16,23 +16,17 @@ describe("v0.9 E10 (step 9a): the build pack by routine", () => {
   const pack = buildPack(ks);
   const { project: cp } = buildCp02(null);
 
-  test("fixings along a rail or trunking: 20 in from each end, evenly between, no more than 200 apart; never fewer than two", () => {
-    expect(fixingsAlong(330, 20, 200)).toEqual([20, 165, 310]);
-    expect(fixingsAlong(150, 20, 200)).toEqual([20, 130]);
-    expect(fixingsAlong(440, 20, 200)).toEqual([20, 220, 420]);
-    expect(fixingsAlong(441, 20, 200).length).toBe(4);
-    // Too short for the 20 mm: its two evenly spaced along it.
-    expect(fixingsAlong(28, 20, 200)).toEqual([28 / 3, 56 / 3]);
-  });
-
-  test("the figures: 20 in, 200 apart to start, no pilot (v0.9 E242), the panel's, kept in the file", () => {
-    expect(FORMAT_VERSION).toBeGreaterThanOrEqual(83);
-    expect(layoutRules(ks)).toMatchObject({ fixInset: 20, fixSpacing: 200 });
+  test("no rail's or trunking's fixings counted, so no figures to count them by (v0.9 E342: 20 in and 200 apart, before); no pilot (v0.9 E242)", () => {
+    expect(FORMAT_VERSION).toBeGreaterThanOrEqual(122);
+    expect(layoutRules(ks)).not.toHaveProperty("fixInset");
+    expect(layoutRules(ks)).not.toHaveProperty("fixSpacing");
     expect(layoutRules(ks)).not.toHaveProperty("pilot");
-    const { project: p } = buildKs01(null);
-    setLayoutRules(p, { fixInset: 25, fixSpacing: 150 });
-    expect(parseProject(JSON.parse(JSON.stringify(p))).layoutRules).toMatchObject({ fixInset: 25, fixSpacing: 150 });
-    expect(() => setLayoutRules(p, { fixSpacing: 0 })).toThrow(/more than 0/);
+    // A file that had them is read without them.
+    const old = JSON.parse(JSON.stringify(ks));
+    old.layoutRules = { fixInset: 25, fixSpacing: 150, trunkingRoom: 30 };
+    expect(parseProject(old).layoutRules).toEqual({ trunkingRoom: 30 });
+    expect(() => setLayoutRules(buildKs01(null).project, { doorThickness: 0 })).toThrow(/more than 0/);
+    expect(src("web/components/PanelWindow.svelte")).not.toMatch(/Fixing inset|Fixing spacing/);
   });
 
   test("the order, the whole panel through: inventory, mark out, drill, cut out, rail and trunking, screwed down (v0.9 E251), the door, on the rails", () => {
@@ -48,8 +42,8 @@ describe("v0.9 E10 (step 9a): the build pack by routine", () => {
     expect(inv.cut.length).toBeGreaterThan(0);
     // One line a kind, over every surface that takes it (v0.9 E235).
     expect(inv.fixings.filter((f) => !f.what.startsWith("device label")).map((f) => Number(f.n)).reduce((a, n) => a + n, 0)).toBe(fixingsCount(ks).reduce((a, f) => a + f.count, 0));
-    expect(inv.fixings.find((f) => f.what === "self-drilling screw")!.where).toBe("Backplate C1, Backplate C2: rail and trunking");
-    expect(inv.fixings.find((f) => f.what === "welded stud")!.where).toBe("Door: inside, Left side: rail and trunking");
+    // No line for the rail and trunking since v0.9 E342: their fixings aren't counted, and none is named by its type.
+    expect(inv.fixings.map((f) => f.what)).toEqual(["push rivet for a Ø3.2 hole", "fixing to suit a Ø4 hole", "device label, 2 each, 1 on a door device's back"]);
   });
 
   test("mark out a page a piece: the backplate, the door, inside the door, a side with something on it", () => {
@@ -90,7 +84,8 @@ describe("v0.9 E10 (step 9a): the build pack by routine", () => {
     // Q10-16, DOOR ISOLATOR's body, screwed down and tied to its handle: its outline and its shaft's centre.
     expect(pm.filter((m) => m.of === "Q10-16").map((m) => m.kind)).toEqual(["shaft"]);
     const outs = outlinesOf(ks, plate).map((o) => o.what);
-    expect(outs.filter((w) => /^(Q10-16|Earth bar)/.test(w))).toEqual(["Q10-16 · DOOR ISOLATOR", "Earth bar M6, 3 ways", "Earth bar M5, 2 ways"]);
+    // An M4 bar's too since v0.9 E343.
+    expect(outs.filter((w) => /^(Q10-16|Earth bar)/.test(w))).toEqual(["Q10-16 · DOOR ISOLATOR", "Earth bar M6, 3 ways", "Earth bar M5, 2 ways", "Earth bar M4, 2 ways"]);
     expect(linesOf(ks, plate).length).toBeGreaterThan(5);
     const inside = piecesOf(ks).find((x) => x.kind === "inside")!;
     const im = marksOf(ks, inside);

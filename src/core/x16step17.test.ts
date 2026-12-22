@@ -31,7 +31,8 @@ describe("E383: a build pack", () => {
   test("the build inventory: the cut list with each piece's numbers, and the parts to fit, counted by device", () => {
     const inv = inventory(ks);
     const rail = inv.cut.find((x) => x.section === "DIN rail 35 mm")!;
-    expect(rail.rows.find((r) => r.long === 150)).toEqual({ n: 2, long: 150, pieces: [20, 21] });
+    // 22 and 23 since v0.9 E341's trunking and E343's M4 bar on C2 came before them.
+    expect(rail.rows.find((r) => r.long === 150)).toEqual({ n: 2, long: 150, pieces: [22, 23] });
     expect(rail.foot).toBe("1.73 m in all");
     expect(inv.parts.length).toBeGreaterThan(5);
   });

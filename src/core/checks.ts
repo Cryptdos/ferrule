@@ -550,8 +550,9 @@ function checkAll(project: Project): Finding[] {
           if (it.x < -e || it.y < -e || it.x + it.w > W + e || it.y + it.h > H + e)
             // Worded as the part (v0.8 E186): *Q3-12 is off the backplate*.
             out.push({ level: "warning", message: `${sheetName(page)}: ${tag || what} is off ${onWall ? "its edge" : `the ${door ? "door" : "backplate"}`} (${W} × ${H} mm)`, pageId: page.id, ids: [it.id] });
-          // Over a corner that's cut off (v0.9 E260): no steel under it. What only stands on another part doesn't need any.
-          else if (page.ga.view === "backplate" && !it.stands && overCut({ w: W, h: H }, it)) out.push({ level: "warning", message: `${sheetName(page)}: ${tag || what} is over a corner of the backplate that's cut off`, pageId: page.id, ids: [it.id] });
+          // Over a corner that's cut off (v0.9 E260): no steel under it. What only stands on another part doesn't need any,
+          // and trunking isn't asked (v0.9 E341).
+          else if (page.ga.view === "backplate" && !it.stands && it.kind !== "trunking" && overCut({ w: W, h: H }, it)) out.push({ level: "warning", message: `${sheetName(page)}: ${tag || what} is over a corner of the backplate that's cut off`, pageId: page.id, ids: [it.id] });
           else if (leaves.length > 1 && it.kind !== "rail" && it.kind !== "trunking" && leaves.filter((l) => it.x < l.x + l.w - e && it.x + it.w > l.x + e).length > 1)
             out.push({ level: "warning", message: `${sheetName(page)}: ${thing} lies across both leaves of the door`, pageId: page.id, ids: [it.id] });
         }

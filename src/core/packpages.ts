@@ -420,7 +420,7 @@ export function pageKey(pg: PackPage): { marks: PackGlyph[]; forms: ShortForm[] 
     if (!pg.area?.cut) has.add("datum");
   } else if (pg.rail) {
     // A rail's page (v0.9 E241) says everything in words.
-  } else if (pg.rows.some((r) => r.screws !== undefined)) {
+  } else if (pg.fitRuns) {
     for (const it of pg.items) if (it.heavy && (it.kind === "trunking" || it.kind === "rail")) has.add(it.kind);
     if (pg.items.some((it) => it.next !== undefined)) has.add("next");
     if (pg.items.some((it) => !it.heavy && it.next === undefined)) has.add("fitted");

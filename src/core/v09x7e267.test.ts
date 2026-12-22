@@ -22,13 +22,14 @@ describe("E267: the frame on the surfaces, as the 3D view has it", () => {
   test("a side's posts and rails, the top's rails, 45 mm in from the side; none without a frame", () => {
     const { p, left } = framed();
     expect(frameMembers(p, left).map((m) => [m.name, m.x, m.y, m.w, m.h, m.along])).toEqual([
-      ["back left post", 2, 1, 44, 1038, "up"],
-      ["front left post", 194, 1, 44, 1038, "up"],
-      ["left side's top rail", 46, 1, 148, 44, "back"],
-      ["left side's bottom rail", 46, 995, 148, 44, "back"],
+      // As the 3D frame since v0.9 E265: the back post's front 50 mm off the back, each post 45 mm front to back.
+      ["back left post", 5, 1, 45, 1038, "up"],
+      ["front left post", 193, 1, 45, 1038, "up"],
+      ["left side's top rail", 50, 1, 143, 44, "back"],
+      ["left side's bottom rail", 50, 995, 143, 44, "back"],
     ]);
     const right = p.pages.find((x) => x.ga?.view === "side-right")!;
-    expect(frameMembers(p, right).map((m) => [m.name, m.x])).toEqual([["front right post", 12], ["back right post", 204], ["right side's top rail", 56], ["right side's bottom rail", 56]]);
+    expect(frameMembers(p, right).map((m) => [m.name, m.x])).toEqual([["front right post", 12], ["back right post", 200], ["right side's top rail", 57], ["right side's bottom rail", 57]]);
     const top = p.pages.find((x) => x.ga?.view === "top")!;
     expect(frameMembers(p, top).filter((m) => m.along !== "none").map((m) => m.name)).toEqual(["back top rail", "front top rail", "left side's top rail", "right side's top rail"]);
     expect(FRAME_FACE).toBe(45);
@@ -49,7 +50,8 @@ describe("E267: by where it's placed", () => {
     const { p, left, sw, box } = framed();
     const post = frameMembers(p, left).find((m) => m.name === "front left post")!;
     moveGaItems(p, left.id, [sw.id], [post.x + post.w / 2 - (sw.x + sw.w / 2) + 7, box.h - 593 - (sw.y + sw.h / 2)]);
-    expect(sw.x + sw.w / 2).toBe(post.x + post.w / 2);
+    // Its middle line to the whole mm (v0.9 E265: a post 45 mm across).
+    expect(sw.x + sw.w / 2).toBe(Math.round(post.x + post.w / 2));
     expect(onFrame(p, left, sw)!.at).toBe(600);
     moveGaItems(p, left.id, [sw.id], [0, -1]);
     expect(onFrame(p, left, sw)!.at).toBe(625);
@@ -71,7 +73,7 @@ describe("E267: by where it's placed", () => {
 });
 
 describe("E267: the build pack and Check", () => {
-  test("a step of its own, On the frame, before Put together: a line each, fixed by the frame's own screws or nuts, nothing marked", () => {
+  test("a step of its own, On the frame, before Put together: a line each, fixed by the frame's own fixings (named by no type since v0.9 E342), nothing marked", () => {
     const { p, left, sw } = framed();
     const pack = buildPack(p);
     const i = pack.findIndex((q) => q.title === "On the frame");
@@ -80,7 +82,7 @@ describe("E267: the build pack and Check", () => {
     const pg = pack[i]!;
     expect(pg.head).toBe("On the frame: the left side");
     const row = pg.rows.find((r) => r.what.includes("DOOR SWITCH"))!;
-    expect(row.fixed).toBe("the frame's own screws or nuts");
+    expect(row.fixed).toBe("the frame's own fixings");
     expect(row.note).toBe("Front left post, 725 mm up from the bottom, nearest hole");
     // Its posts and rails drawn light; the part heavy and numbered.
     expect(pg.items.filter((it) => it.kind === "frame" && !it.heavy).length).toBe(4);

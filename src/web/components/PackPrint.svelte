@@ -486,7 +486,7 @@
         <text class="cell b" x="152" {y}>{s.short}</text>
         {#each cellLines(s.says.replace(/\*/g, ""), 108) as ln, n (n)}<text class="cell" x="176" y={y + n * LINE}>{ln}</text>{/each}
       {/each}
-    {:else if pg.area && (pg.drawn || pg.rows.some((r) => r.screws !== undefined))}
+    {:else if pg.area && (pg.drawn || pg.fitRuns)}
       <!-- Rail and trunking, and what's screwed down (v0.9 E242): marked out by a centre line each, past both its ends with
            a tick where it starts and stops, and an outline by its corners; then fitted, in the order they butt up. Each in
            a row of its own at the left, the piece at the right with the same numbers on it. -->
@@ -537,14 +537,14 @@
         {/each}
       {/if}
       {#if pg.rows.length}
-        {@render tableHead(pg.say ?? "", top, [[0, "Done"], [9.5, "No."], [18, "What"], [66, "Length"], [84, pg.area.cut ? "Screws" : "Fixings"], [98, "Butts up to"]])}
+        <!-- No count of its fixings (v0.9 E342): how many and where are the builder's. -->
+        {@render tableHead(pg.say ?? "", top, [[0, "Done"], [9.5, "No."], [18, "What"], [66, "Length"], [84, "Butts up to"]])}
         {#each pg.rows as r, i (r.no)}
           {@const y = top + PACK_ROW.head + i * R}
           {@render rowAt(y, r.no)}
           <text class="cell" x={WIDE.x + 18} {y}>{r.what}</text>
           <text class="cell" x={WIDE.x + 66} {y}>{r.size}</text>
-          <text class="figure" x={WIDE.x + 89} {y} text-anchor="middle">{r.screws}</text>
-          <text class="cell" x={WIDE.x + 98} {y}>{r.butts ?? ""}</text>
+          <text class="cell" x={WIDE.x + 84} {y}>{r.butts ?? ""}</text>
         {/each}
         {#each wrapWords(pg.foot ?? "", WIDE.w, 2.2) as w, n (n)}<text class="note" x={WIDE.x} y={top + PACK_ROW.head + pg.rows.length * R + n * 3}>{w}</text>{/each}
       {/if}
@@ -831,10 +831,14 @@
       {@const st = pg.strip}
       {@const pickH = st.pick ? (st.pick.length + 2.4) * LINE : 0}
       {#if st.pick}
+        <!-- A terminal's colour in a column beside its device (v0.9 E273). -->
+        {@const cc = st.pick.some((r) => r.colour) ? 25 : 0}
         <text class="b cell" x={STRIP_L.x} y={PLATES_TOP}>Pick list</text>
+        {#if cc}<text class="b cell" x={STRIP_L.x + STRIP_L.w - cc} y={PLATES_TOP}>Colour</text>{/if}
         {#each st.pick as r, i (i)}
           <text class="cell b" x={STRIP_L.x} y={PLATES_TOP + (i + 1.4) * LINE}>{r.n} ×</text>
-          <text class="cell" x={STRIP_L.x + 10} y={PLATES_TOP + (i + 1.4) * LINE}>{clip(r.what, STRIP_L.w - 10)}</text>
+          <text class="cell" x={STRIP_L.x + 10} y={PLATES_TOP + (i + 1.4) * LINE}>{clip(r.what, STRIP_L.w - 10 - cc)}</text>
+          {#if r.colour}<text class="cell" x={STRIP_L.x + STRIP_L.w - cc} y={PLATES_TOP + (i + 1.4) * LINE}>{r.colour}</text>{/if}
         {/each}
       {/if}
       <!-- Where it goes: the whole backplate, the strip heavy, what's fitted already light. -->

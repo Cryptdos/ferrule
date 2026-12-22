@@ -12,11 +12,11 @@ import { PLATE_COLOURS, PLATE_HOLE_MM, PLATE_SYMBOLS } from "./plates";
 import { fitBlock, freeCellX, spreadBlock } from "./blocks";
 import { addressField } from "./addresses";
 import { earthBarDiffers, partDiffers } from "./drives";
-import { drivenFields, hasFront, isMccb, mccbSize, isModel3d, noShaft, styleOf, isConnection, isSerial, parseChannelCaps, parseTakes, newSerial, nextName, parseComms, parseDeviceTerminals, parseModuleTemplate, projectCopy, syncPatch, parseMounting, suitsKind, type DeviceEntry, type DeviceTerminal, type ProjectDevice, CUTOUT_RE } from "./devices";
+import { TERMINAL_COLOURS, terminalColourStart, drivenFields, hasFront, isMccb, mccbSize, isModel3d, noShaft, styleOf, isConnection, isSerial, parseChannelCaps, parseTakes, newSerial, nextName, parseComms, parseDeviceTerminals, parseModuleTemplate, projectCopy, syncPatch, parseMounting, suitsKind, type DeviceEntry, type DeviceTerminal, type ProjectDevice, CUTOUT_RE } from "./devices";
 import { resolveFields } from "./fields";
 import { textWidth } from "./textwidth";
 import { displayTag } from "./tags";
-import { PAN_START, canFeedPan, panById, panFeeders, panFitOf, panName, panOf, panSeat, panSize, pansOf, parsePan, seatOf, draftSeat, panWayChoices, panWayFit, panWayKey, parsePanWay, type PanSeat } from "./pan";
+import { PAN_START, blockSize, canFeedPan, panById, panFeeders, panFitOf, panName, panOf, panSeat, panSize, pansOf, parsePan, seatOf, draftSeat, panWayChoices, panWayFit, panWayKey, parsePanWay, type PanSeat } from "./pan";
 import { locatedById } from "./elementindex";
 import { canStand, isGeneric, offStand, seatStanding, standUnder, standsFor } from "./stands";
 import { AREA_UNITS, textUnits, type Rotation, type Vec, clampToArea, rotate, snapVec } from "./geometry";
@@ -2970,6 +2970,13 @@ export function removeDoor(project: Project, pageId: string, col: number, row: n
 }
 
 /** Change one door (v0.4.x M13): its width or height, what's beside it taking or giving the room (v0.9 E90); its hinge or its name. */
+/** Which leaf of a two-leaf door has its lock (v0.9 E280): the right, the start, or the left. */
+export function setLockLeaf(project: Project, pageId: string, leaf: "left" | "right"): void {
+  const page = doorFront(project, pageId);
+  if (leaf === "left") page.ga.lockLeaf = "left";
+  else delete page.ga.lockLeaf;
+}
+
 export function updateDoor(project: Project, pageId: string, col: number, row: number, patch: { w?: number; h?: number; hinge?: "left" | "right"; name?: string }): void {
   const page = doorFront(project, pageId);
   changeDoors(project, page, (doors, index) => {
@@ -4365,16 +4372,16 @@ export function setPanelSet(project: Project, which: PanelSet, rows: PanelDataRo
 
 /** Change a generic GA size for this project (null: back to the generic one). */
 /** The panel's rules of thumb (v0.9 E9): a figure set, or null for its usual one. */
-export function setLayoutRules(project: Project, patch: { trunkingRoom?: number | null; spareRail?: number | null; fixInset?: number | null; fixSpacing?: number | null; markSpacing?: number | null; doorEdge?: number | null; doorThickness?: number | null; clampW?: number | null; plateW?: number | null; carrierW?: number | null; secondLabel?: "backplate" | "trunking" | "none" }): void {
+export function setLayoutRules(project: Project, patch: { trunkingRoom?: number | null; spareRail?: number | null; markSpacing?: number | null; doorEdge?: number | null; doorThickness?: number | null; clampW?: number | null; plateW?: number | null; carrierW?: number | null; secondLabel?: "backplate" | "trunking" | "none" }): void {
   const r = { ...(project.layoutRules ?? {}) };
   const stripParts: string[] = ["clampW", "plateW", "carrierW"];
-  for (const k of ["trunkingRoom", "spareRail", "fixInset", "fixSpacing", "markSpacing", "doorEdge", "doorThickness", "clampW", "plateW", "carrierW"] as const) {
+  for (const k of ["trunkingRoom", "spareRail", "markSpacing", "doorEdge", "doorThickness", "clampW", "plateW", "carrierW"] as const) {
     if (!(k in patch)) continue;
     const v = patch[k];
     if (v === null || v === undefined) delete r[k];
     else if (stripParts.includes(k) && !(v > 0)) throw new OpError("A width is in mm, more than 0");
-    else if (!(v >= 0) || (k === "spareRail" && v > 100) || ((k === "fixSpacing" || k === "doorThickness") && !(v > 0)))
-      throw new OpError(k === "spareRail" ? "Spare rail is a percentage, 0 to 100" : k === "fixSpacing" || k === "doorThickness" ? "A pilot's size, the fixings' spacing and the door's thickness are in mm, more than 0" : "That figure is in mm, 0 or more");
+    else if (!(v >= 0) || (k === "spareRail" && v > 100) || (k === "doorThickness" && !(v > 0)))
+      throw new OpError(k === "spareRail" ? "Spare rail is a percentage, 0 to 100" : k === "doorThickness" ? "The door's thickness is in mm, more than 0" : "That figure is in mm, 0 or more");
     else r[k] = v;
   }
   // Where the label beside a device goes (v0.9 E253): on the backplate unless said.
@@ -4538,6 +4545,8 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
     const v = styleOf(dev.kind, patch.style);
     // Made a moulded-case breaker (v0.9 E268), it takes its usual size, unless one's given with it: typed over after.
     if (v === "mccb" && dev.style !== "mccb" && patch.w === undefined && patch.h === undefined) Object.assign(dev, mccbSize(dev.poles));
+    // Made a block (v0.9 E271), the same: a real 250 A one's size, 3 pole or 4.
+    if (v === "block" && dev.style !== "block" && patch.w === undefined && patch.h === undefined) Object.assign(dev, blockSize);
     if (v) dev.style = v;
     else delete dev.style;
   }
@@ -4548,7 +4557,8 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
   if (noShaft(dev)) {
     delete dev.handle;
     delete dev.leverLength;
-    delete dev.handleColours;
+    // A block's lever has its colours (v0.9 E271), red or black.
+    if (dev.style !== "block") delete dev.handleColours;
   }
   // A door isolator's handle's, or a cam switch's front plate's, own size (v0.9 E93), and an isolator's colours (E98).
   for (const k of ["handleW", "handleH"] as const) {
@@ -4567,6 +4577,11 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
   if ("handleColours" in patch) {
     if (patch.handleColours === "black-grey" && dev.kind === "isolator") dev.handleColours = "black-grey";
     else delete dev.handleColours;
+  }
+  // A contactor's auxiliaries built in (v0.9 E276): none, the start, isn't kept.
+  if ("builtInAux" in patch) {
+    if (dev.kind === "contactor" && (patch.builtInAux === "no" || patch.builtInAux === "nc" || patch.builtInAux === "nonc")) dev.builtInAux = patch.builtInAux;
+    else delete dev.builtInAux;
   }
   // An isolator's door handle (v0.9 E7): a lever keeps its length; back to rotary, its length goes.
   if ("handle" in patch) {
@@ -4647,9 +4662,12 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
     if (v === undefined) delete dev[k];
     else (dev as unknown as Record<string, unknown>)[k] = v;
   }
-  // A push button's colour (v0.8 E141): black is the start, so it isn't kept.
+  // A push button's colour (v0.8 E141): black is the start, so it isn't kept. A terminal's (v0.9 E273): its start isn't
+  // kept either, beige, or a fuse terminal's black; an earth terminal has none to set.
   if ("colour" in patch) {
-    if (patch.colour && patch.colour !== "Bk") dev.colour = patch.colour;
+    const terminal = TERMINAL_KINDS.includes(dev.kind);
+    const start = terminal ? terminalColourStart(dev.kind) : "Bk";
+    if (patch.colour && patch.colour !== start && dev.kind !== "earthTerminal" && (!terminal || TERMINAL_COLOURS.some((c) => c.code === patch.colour))) dev.colour = patch.colour;
     else delete dev.colour;
   }
   if ("takes" in patch) {
@@ -5338,10 +5356,28 @@ export function setStripSetup(project: Project, strip: string, patch: Partial<Re
       } else delete st[key];
     }
   }
+  keepStripSetup(project, strip, st);
+}
+/** A strip's set-up kept, or let go where it's empty; each placed part of the strip as long as it now is. */
+function keepStripSetup(project: Project, strip: string, st: StripSetup): void {
   if (Object.keys(st).length) (project.strips ??= {})[strip] = st;
   else if (project.strips) {
     delete project.strips[strip];
     if (!Object.keys(project.strips).length) delete project.strips;
   }
   for (const page of project.pages) for (const it of page.gaItems ?? []) if (itemStrip(project, it) === strip) fitGaItem(project, it);
+}
+/**
+ * One of a strip's end plates taken off by hand, or put back (v0.9 E344), by the first terminal of the block it follows:
+ * kept off, whatever's changed round it, till it's put back. *End plates* still turns them all on or off.
+ */
+export function setStripPlate(project: Project, strip: string, after: string, on: boolean): void {
+  if (!stripNames(project).includes(strip)) throw new OpError(`No terminal strip "${strip}"`);
+  const st: StripSetup = { ...(project.strips?.[strip] ?? {}) };
+  const off = new Set(st.platesOff ?? []);
+  if (on) off.delete(after);
+  else off.add(after);
+  if (off.size) st.platesOff = [...off];
+  else delete st.platesOff;
+  keepStripSetup(project, strip, st);
 }

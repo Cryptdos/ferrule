@@ -33,7 +33,9 @@ describe("v0.9 E187: a block switch disconnector, a third style", () => {
     updateProjectDevice(p, d.id, { handle: "lever", leverLength: 90, handleW: 70, handleH: 70, handleColours: "black-grey" });
     expect(d).toMatchObject({ handle: "lever", leverLength: 90, handleW: 70 });
     updateProjectDevice(p, d.id, { style: "block" });
-    for (const k of ["handle", "leverLength", "handleW", "handleH", "handleColours"]) expect(k in d).toBe(false);
+    for (const k of ["handle", "leverLength", "handleW", "handleH"]) expect(k in d).toBe(false);
+    // Its lever's colours are a block's own since v0.9 E271: red, or black.
+    expect(d.handleColours).toBe("black-grey");
     updateProjectDevice(p, d.id, { handle: "lever" });
     expect(d.handle).toBeUndefined();
     expect([hasFront(d), goesThrough(d), noShaft(d)]).toEqual([false, false, true]);
@@ -42,26 +44,25 @@ describe("v0.9 E187: a block switch disconnector, a third style", () => {
     updateProjectDevice(p, d.id, { style: undefined });
     expect(kindSection(d)).toContain("Handle");
   });
-  test("its model is its device's size: a lug a pole at each end, *0 OFF* at the top, *I ON* at the left, its lever down", () => {
+  test("its model is its device's size: a lug a pole at each end, its marks behind its lever, its lever across (since v0.9 E271)", () => {
     for (const poles of [3, 4]) {
-      const s = { w: poles * 45, h: 170, d: 110 };
-      const m = blockSwitchModel(s, poles);
+      const s = { w: 140, h: 136, d: 96 };
+      const m = blockSwitchModel(s, poles, { amps: "250 A", prints: "690 V AC" });
       const b = bounds(m);
       expect(b.x[0]).toBeGreaterThanOrEqual(0);
-      expect(b.x[1]).toBeLessThanOrEqual(s.w);
-      expect(b.y).toEqual([0, s.h]);
+      // Its side's shaft socket stands 1.2 mm off it, and its lever's long end, upright, a little past its foot.
+      expect(b.x[1]).toBeLessThanOrEqual(s.w + 1.2);
+      expect(b.y[0]).toBeGreaterThan(-0.1);
+      expect(b.y[1]).toBeLessThanOrEqual(s.h + 1.5);
       expect(b.z[1]).toBeCloseTo(s.d, 0);
-      expect(m.filter((x) => x.t === "turned" && x.sides === 6).length).toBe(poles * 2);
-      const words = m.flatMap((x) => (x.t === "text" ? [x] : []));
-      expect(words.map((w) => w.s)).toEqual(["0 OFF", "I ON"]);
-      expect(words[0]!.at[0]).toBe(s.w / 2);
-      expect(words[0]!.at[1]).toBeLessThan(s.h / 2);
-      expect(words[1]!.at[0]).toBeLessThan(s.w / 2);
-      expect(words[1]!.at[1]).toBe(s.h / 2);
-      expect(m.flatMap((x) => (x.t === "group" ? [x.turn] : []))).toEqual([180]);
+      // A plain bolt a pole at each end, its head and its socket six-sided.
+      expect(m.filter((x) => x.t === "turned" && x.sides === 6).length).toBe(poles * 2 * 2);
+      const words = m.flatMap((x) => (x.t === "text" ? [x.s] : []));
+      expect(words).toEqual(["O", "OFF", "I", "ON", "250 A", `690 V AC   ${poles}P`]);
+      expect(m.flatMap((x) => (x.t === "group" ? [x.turn] : []))).toEqual([BLOCK_TURN.off]);
     }
   });
-  test("in Simulate its lever hangs down when it's off and points right when it's on, opposite its marks", () => {
+  test("in Simulate its lever lies across when it's off and tilts up to the left when it's on (since v0.9 E271)", () => {
     const c = sim.compile(ks.project);
     const blocks = panel3d(ks.project)!.blocks;
     const b = blocks.find((x) => x.els?.includes(sw.id))!;
@@ -70,16 +71,18 @@ describe("v0.9 E187: a block switch disconnector, a third style", () => {
     const on = c.states.get(sw.id)!(rest);
     const seen = [states(rest).get(b.id)!.turn, states(sim.toggle(c, rest, sw.id)).get(b.id)!.turn];
     expect(on ? seen.reverse() : seen).toEqual([BLOCK_TURN.off, BLOCK_TURN.on]);
-    expect([BLOCK_TURN.off, BLOCK_TURN.on]).toEqual([180, 90]);
+    expect([BLOCK_TURN.off, BLOCK_TURN.on]).toEqual([-90, -28]);
   });
   test("a pan's incomer's place takes one: by its poles, or its own size; the pan's size from its parts grows with it", () => {
     const b = { ...PAN_START, incomer: "block" as const };
-    expect([panSlot(PAN_START), panSlot(b), panSlot({ ...b, incomerPoles: 3 })]).toEqual([{ w: 72, h: 90 }, { w: 180, h: 170 }, { w: 135, h: 170 }]);
+    // A real 250 A one's size, 3 pole or 4 (v0.9 E271; 45 mm a pole and 170 high before).
+    expect([panSlot(PAN_START), panSlot(b), panSlot({ ...b, incomerPoles: 3 })]).toEqual([{ w: 72, h: 90 }, { w: 140, h: 136 }, { w: 140, h: 136 }]);
     expect(panSlot({ ...b, incomerW: 230, incomerH: 260 })).toEqual({ w: 230, h: 260 });
     const [was, now, own] = [panSize(PAN_START), panSize(b), panSize({ ...b, incomerW: 230, incomerH: 260 })];
     expect(now.w).toBeGreaterThan(was.w);
     expect(now.d).toBeGreaterThan(was.d);
-    expect([own.w - now.w, own.h - now.h]).toEqual([50, 90]);
+    // A block's slot 136 high is shorter than the pan its ways make, so its height stays (v0.9 E271).
+    expect([own.w - now.w, own.h - now.h]).toEqual([90, 90]);
     // Clear of its bars, on both sides, and inside its outline.
     for (const [s, z] of [[b, now], [{ ...b, incomerW: 230, incomerH: 260 }, own]] as const) {
       const p = panParts(s, z.w, z.h);

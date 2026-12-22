@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { CONNECTIONS, MODELS_3D, MOUNTINGS, MOUNTING_NAMES, hasFront, noShaft } from "../../core/devices";
+  import { CONNECTIONS, MODELS_3D, MOUNTINGS, MOUNTING_NAMES, TERMINAL_COLOURS, hasFront, noShaft, terminalColourStart } from "../../core/devices";
   import { TERMINAL_KINDS, TERMINAL_KIND_SHORT, levelKinds, levelName, levelsOf } from "../../core/strips";
   import type { Snippet } from "svelte";
   import { deviceChips, goesThrough, kindDrives, kindSection, type Drive } from "../../core/drives";
@@ -97,7 +97,7 @@
     }
   }
 
-  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "pan" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "terminals" | "mounting" | "ownPlate" | "holdsMarker" | "model3d" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "handleW" | "proud" | "handleH" | "handleColours" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "diWets" | "diReads" | "commons" | "doMaxA" | "outMaxA" | DrivenField>>;
+  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "pan" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "terminals" | "mounting" | "ownPlate" | "holdsMarker" | "model3d" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "handleW" | "proud" | "handleH" | "handleColours" | "builtInAux" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "diWets" | "diReads" | "commons" | "doMaxA" | "outMaxA" | DrivenField>>;
   /** One change, where the device lives: the library's device in the library, the project's in the project. */
   function save(patch: Patch) {
     if (lib) {
@@ -385,9 +385,26 @@
               {#each CONNECTIONS as c (c.value)}<option value={c.value}>{c.label}</option>{/each}
             </select>
           </label>
+          {#if TERMINAL_KINDS.includes(dev.kind) && dev.kind !== "earthTerminal"}
+            <!-- Its colour (v0.9 E273): beige to start, a fuse terminal black (E283); in 3D, on its layout, on the pick
+                 list and its strip's lines. An earth terminal is green and yellow, with none to set. -->
+            <label class="row" title="Its colour as it's made: shown in 3D, on the layout and in the build pack, so the builder picks up the right one. Ferrule doesn't choose it or check it">Colour
+              <select value={dev.colour ?? terminalColourStart(dev.kind)} onchange={(e) => save({ colour: e.currentTarget.value })}>
+                {#each TERMINAL_COLOURS as c (c.code)}<option value={c.code}>{c.label}</option>{/each}
+              </select>
+            </label>
+          {/if}
         {/if}
         {#if says.rated}
           <label class="row" title="What else prints with its rated current on the part: a curve, a breaking capacity">Prints <input value={dev.prints ?? ""} placeholder="e.g. type B" onchange={(e) => save({ prints: e.currentTarget.value })} /></label>
+        {/if}
+        {#if dev.kind === "contactor"}
+          <!-- Its auxiliaries built in (v0.9 E276): only its 3D model reads them; its contacts drawn past them go on a block. -->
+          <label class="row" title="The auxiliary contacts built into it, as its range and size have them: its body in 3D marks these, and any more drawn on the schematic go on a block on its front">Built-in auxiliaries
+            <select value={dev.builtInAux ?? ""} onchange={(e) => save({ builtInAux: (e.currentTarget.value || undefined) as DeviceEntry["builtInAux"] })}>
+              <option value="">None</option><option value="no">1 NO (13 14)</option><option value="nc">1 NC (21 22)</option><option value="nonc">1 NO + 1 NC</option>
+            </select>
+          </label>
         {/if}
       </section>
       {#if usedBlock}
@@ -506,9 +523,17 @@
               </select>
             </label>
           {/if}
+          {#if dev.kind === "netEquipment"}
+            <!-- Network equipment's style (v0.9 E282): a switch, or a converter; the 3D view's only. -->
+            <label class="row" title="Switch: dark blue, its ports from its data, two abreast. Converter: a dark module its device's width, its terminals green, its lights for its supply, running and each bus, an Ethernet port at its foot where it has one; a narrow one is an expansion module that clips beside one. The 3D view shows which">Style
+              <select value={dev.style ?? ""} onchange={(e) => save({ style: (e.currentTarget.value || undefined) as DeviceEntry["style"] })}>
+                <option value="">Switch</option><option value="converter">Converter</option>
+              </select>
+            </label>
+          {/if}
           {#if dev.kind === "selector" || dev.kind === "isolator" || dev.kind === "mcb"}
             <!-- Its style (v0.9 E151, E158; a breaker's since E268): how the 3D view shows it; on the drawings it's as it was. -->
-            <label class="row" title={dev.kind === "selector" ? "22 mm: a bezel and a knob with a bar grip, its contact blocks behind the door. Cam switch: a square front plate and a lever. The 3D view shows which; its drawing is the same" : dev.kind === "mcb" ? "Modular: on a DIN rail, 18 mm a pole, a toggle a pole. Moulded case: 3 or 4 pole, screwed to the backplate or to a pan and never on a rail, a toggle in the middle of its front and its trip unit under it; made one, it takes a usual size (76 × 130 × 70 mm for 3 poles, 102 wide for 4), typed over as any size. The 3D view shows which; its drawing is the same" : "Rotary: worked by its front handle, or a handle on the door. Modular: on a DIN rail, 18 mm a pole, one toggle across its poles. Block: a moulded case to 250 A, 3 or 4 pole, screwed down (Backplate, under Mounting), a lever on its own front. Neither of those is worked through the door. The 3D view shows which"}>Style
+            <label class="row" title={dev.kind === "selector" ? "22 mm: a bezel and a knob with a bar grip, its contact blocks behind the door. Cam switch: a square front plate and a lever. The 3D view shows which; its drawing is the same" : dev.kind === "mcb" ? "Modular: on a DIN rail, 18 mm a pole, a toggle a pole. Moulded case: 3 or 4 pole, screwed to the backplate or to a pan and never on a rail, a toggle in the middle of its front and its trip unit under it; made one, it takes a usual size (76 × 130 × 70 mm for 3 poles, 102 wide for 4), typed over as any size. The 3D view shows which; its drawing is the same" : "Rotary: worked by its front handle, or a handle on the door. Modular: on a DIN rail, 18 mm a pole, one toggle across its poles. Block: a moulded case to 250 A, 3 or 4 pole, screwed down (Backplate, under Mounting), a red or black lever on its own front; made one, it takes a usual size (140 × 136 × 96 mm, 3 or 4 pole), typed over as any size. Neither of those is worked through the door. The 3D view shows which"}>Style
               <select value={dev.style ?? ""} onchange={(e) => save({ style: (e.currentTarget.value || undefined) as DeviceEntry["style"] })}>
                 <option value="">{dev.kind === "selector" ? "22 mm" : dev.kind === "mcb" ? "Modular" : "Rotary"}</option>
                 {#if dev.kind === "selector"}<option value="cam">Cam switch</option>{:else if dev.kind === "mcb"}<option value="mccb">Moulded case</option>{:else}<option value="modular">Modular</option><option value="block">Block</option>{/if}
@@ -524,6 +549,15 @@
                 </span>
               </div>
             {/if}
+          {/if}
+          {#if dev.kind === "isolator" && dev.style === "block"}
+            <!-- A block's lever (v0.9 E271): red to start, or black, as a door isolator's handle colours are set. -->
+            <label class="row" title="Its lever's colour in the 3D view. The drawings are line only">Handle colours
+              <select value={dev.handleColours ?? ""} onchange={(e) => save({ handleColours: e.currentTarget.value === "black-grey" ? "black-grey" : undefined })}>
+                <option value="">Red</option>
+                <option value="black-grey">Black</option>
+              </select>
+            </label>
           {/if}
           {#if dev.kind === "isolator" && !noShaft(dev)}
             <!-- Its door handle (v0.9 E7): rotary, as drawn before, or a lever on its shaft, its arm's length. -->

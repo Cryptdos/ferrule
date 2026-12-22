@@ -1,4 +1,4 @@
-/** v0.9 E259: gland plates in 3D, for show; E263: a rain canopy; E261: the panel's earth bonds. */
+/** v0.9 E259: gland plates in 3D, for show; E263: a rain canopy. (E261's earth bonds, tested here once, came out with v0.9 E264.) */
 import { describe, expect, test } from "bun:test";
 import { buildKs01 } from "../bench/ks01";
 import { glandOutline, glandPlates, glandSide } from "./forshow";

@@ -137,8 +137,8 @@ describe("E288: plant's letters are typed", () => {
     });
     const item = { id: "g", kind: "device" as const, x: 0, y: 0, w: 80, h: 200, module: drive.id };
     const els = new Map();
-    // T no longer says a drive: with nothing picked, what gives a supply is cased as a power supply.
-    expect(fittedKind(p, pg, item, els)).toBe("psu");
+    // T no longer says a drive: with nothing picked, what gives a supply and isn't AC to DC is a UPS (E272).
+    expect(fittedKind(p, pg, item, els)).toBe("ups");
     drive.device = addProjectDevice(p, { maker: "Maker A", name: "Drive 1.5 kW", part: "DRV-1", kind: "plant", w: 80, h: 200, d: 160, model3d: "drive" }).id;
     expect(fittedKind(p, pg, item, els)).toBe("drive");
     const battery = addPlant(p, "", "Battery", ["+", "-"], { prefix: "C" });

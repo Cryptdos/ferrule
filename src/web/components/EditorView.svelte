@@ -944,7 +944,7 @@
       {/if}
     {:else if editor.selection.length || editor.sheetSettings}
       <FloatBox title={editor.selection.length ? "Properties" : "Sheet"} store="props" onclose={closeProps}>
-        {#if editor.selection.length}<Props {editor} />{:else}<SheetProps {editor} />{/if}
+        {#if editor.selection.length}<Props {editor} {sim} />{:else}<SheetProps {editor} />{/if}
       </FloatBox>
     {/if}
     {#if editor.splitting}

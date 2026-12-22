@@ -44,6 +44,8 @@ describe("E154: a fresh panel with no part left a box", () => {
       const [w, h, d] = size(b);
       // A UPS sled's lips stand above its top edge, the tray's (v0.9 E285).
       if (b.name === "TRAY") s.y[0] += 15;
+      // A block switch's lever, upright in its own frame (it lies across at rest), reaches a little past its foot (v0.9 E271).
+      if (b.name.startsWith("Q36-10")) s.y[1] -= 2;
       expect([b.name, s.x[0] >= -1.6, s.x[1] <= w + 1.6, s.y[0] >= -1.6, s.y[1] <= h + 1.6, s.z[0] >= -past, s.z[1] <= d * 1.2 + 2, s.z[1] >= d * 0.9]).toEqual([b.name, true, true, true, true, true, true, true]);
     }
   });
@@ -59,7 +61,8 @@ describe("E154: a model by what a part is", () => {
       return { b, states: statesOf(b.model!).sort(), el, it };
     };
     expect(put("isolator", { function: "breaker", poles: 3 }, 54, 85).states).toEqual(["closed", "toggle"]);
-    expect(put("coil", { type: "contactor" }, 45, 85).states).toEqual(["coil", "plunger"]);
+    // A contactor's carrier goes in while its coil's on (v0.9 E276): it has no light of its own.
+    expect(put("coil", { type: "contactor" }, 45, 85).states).toEqual(["plunger"]);
     expect(put("coil", { type: "relay" }, 27, 80).states).toEqual(["coil"]);
     expect(put("coil", { type: "timer" }, 18, 90).states).toEqual(["coil", "timed"]);
     expect(put("fuse", {}, 18, 80).states).toEqual(["blown"]);
@@ -71,7 +74,8 @@ describe("E154: a model by what a part is", () => {
     const b = v.blocks.find((x) => /^Q14-6\b/.test(x.name) && x.kind === "device")!;
     const toggle = b.model!.find((s) => s.t === "group" && s.key === "toggle") as Extract<Solid, { t: "group" }>;
     expect(colours(toggle.parts)).toEqual([TONE.red]);
-    expect(bounds(toggle.parts).x[1] - bounds(toggle.parts).x[0]).toBeGreaterThan(30);
+    // Across all its poles (v0.9 E276: in its window, short of its edges).
+    expect(bounds(toggle.parts).x[1] - bounds(toggle.parts).x[0]).toBeGreaterThan(0.75 * (bounds(b.model!).x[1] - bounds(b.model!).x[0]));
   });
   test("plant: its mark, never its letters (v0.9 E288); a controller's modules one family, plugs by what they carry", () => {
     const { p, back } = plate();
@@ -142,8 +146,14 @@ describe("E154: a model by what a part is", () => {
 
 describe("R45: nothing on a model is anyone's", () => {
   test("what's written on them is a rating, a number or what a part is", () => {
-    const ok = /^(\d+(\.\d+)? ?(A|V|V DC|V AC|Hz)?|T|kWh|m³|X\d+|L[123]|PSU|CPU|ADAP|0 OFF|I ON|DI|DO|UIO|AI|AO|X?\d*[A-Z]?\d+-\d+.*|\d+)$/;
+    // A block switch's marks and poles since v0.9 E271: O, OFF, I, ON, 4P. Since v0.9 E272 the generic words on a relay, a
+    // supply, a UPS, a transformer and a breaker: what a part is, its terminals and its lights, never a maker's; since
+    // v0.9 E274 a switch's.
+    // Since v0.9 E276 a contactor's, a modular switch's, a timer's and a thermostat's: its terminals, its lights and scales;
+    // since v0.9 E283 a fuse terminal's LINE and LOAD.
+    const generic = /^(A[12]|[24] CO|DC OK|BAT FAIL|BAT DISCH\.|BAT|DC|DC UPS|DC power supply|V ADJ|Output .*|[+\-| ]+|L +N +PE|Control transformer|Primary|Secondary|N|L|RCBO 30 mA|\d+ ?V|\d+ VA +50\/60 Hz|Industrial switch|Managed switch|P1 +0V +0V +P2 +RELAY|Power|Status|USB|IP|Isolator|Contactor|\d\/[LT]\d|\d+(NO|NC)|\d NO( +\d NC)?|\d NC|S|s|m|h|d|U|R|°C|Heating \(NC\)|Cooling \(NO\)|LINE|LOAD)$/;
+    const ok = /^(\d+(\.\d+)? ?(A|V|V DC|V AC|Hz)?|T|kWh|m³|X\d+|L[123]|PSU|CPU|ADAP|0 OFF|I ON|O|OFF|I|ON|\d+P|DI|DO|UIO|AI|AO|X?\d*[A-Z]?\d+-\d+.*|\d+)$/;
     const said = v.blocks.filter((b) => !b.door && b.kind !== "label").flatMap((b) => texts(b.model ?? []));
-    expect(said.filter((s) => s && !ok.test(s))).toEqual([]);
+    expect(said.filter((s) => s && !ok.test(s) && !generic.test(s))).toEqual([]);
   });
 });

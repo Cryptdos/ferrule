@@ -44,13 +44,22 @@ export const inkFor = (hex: string): string => {
 /**
  * What's coloured on a layout (v0.9 E270, ruled 20 Dec 2026): only what has a colour to set, as it's made. A lamp's lens
  * unlit, a push button's cap (an illuminated one's lens), an emergency stop's head red, a door isolator's handle by its
- * *Handle colours*: its collar and its grip. The schematic stays black and white.
+ * *Handle colours*: its collar and its grip; a terminal by its device and a distribution block by what it carries (v0.9
+ * E273). The schematic stays black and white.
  */
+/** A conductor's colour as a part's made in it (a distribution block, a pan's rail): by its code. */
+export const CONDUCTOR_CSS: Record<string, string> = { Bn: "#7a4a24", Bk: "#22262a", Gy: "#8c9499", Bu: "#2b62b8", Rd: "#b5271d", GnYe: "#4f9a3c", Gn: "#2f8f4a", Wh: "#e6e6e0", Ye: "#e2b41e", Og: "#d9752a", Vt: "#6c4a9c", Pk: "#e07aa8", Tq: "#1fa5a0" };
+/** A terminal's colours as it's made (v0.9 E273): beige the usual one's, as in its mock-up. */
+export const TERMINAL_CSS: Record<string, string> = { Be: "#d3c7ad", Lg: "#c9ccce", Gy: "#8c9499", Bu: "#2b62b8", Bn: "#7a4a24", Bk: "#25282c", Ye: "#e2b41e", Og: "#d9752a", Rd: "#b5271d", Wh: "#ecece7", Gn: "#2f8f4a" };
 export const LAYOUT_COLOURS = {
   lens: (code: string | undefined): string => (LENS[code ?? "Wh"] ?? LENS.Wh!)[0],
   cap: (code: string | undefined): string => CAP[code ?? "Bk"] ?? CAP.Bk!,
   estop: TONE.red,
   handle: (grey: boolean): { collar: string; grip: string; ink: string } => (grey ? { collar: TONE.dark, grip: "#708593", ink: TONE.white } : { collar: TONE.yellow, grip: TONE.red, ink: TONE.black }),
+  /** A terminal's body (v0.9 E273), by its colour's code; an earth's is its stripes, drawn as they are. */
+  terminal: (code: string): string => TERMINAL_CSS[code] ?? TERMINAL_CSS.Be!,
+  /** A distribution block's (v0.9 E273): what it carries, as in 3D; with none, none. */
+  conductor: (code: string): string | undefined => CONDUCTOR_CSS[code],
 } as const;
 
 /** Where a part through the door is: `w` × `h` its face, `cut` its hole's width, `proud` how far it stands in front, `gap` from its face to the door's inside, `d` its body behind that. */
@@ -186,8 +195,48 @@ export function estopModel(f: DoorFit, contacts: readonly Contact[] = ["nc"]): S
   ];
 }
 
-/** A 22 mm selector (v0.9 E151): its bezel, its knob with a bar grip and a white line along where it points. A key in place of the grip for a key switch. */
-export function selectorModel(f: DoorFit, turn: number, key: boolean, contacts: readonly Contact[] = ["no"]): Solid[] {
+/** Which side of a selector's back a contact block goes (v0.9 E272): that of the position that works it, or the middle. */
+export type BlockSide = "left" | "middle" | "right";
+/**
+ * What's behind a 2 or 3 position selector (v0.9 E272): its neck, its nut and its collar, as a button's; its contact
+ * blocks in a column each side for the position that works them, one behind another, so the more a position has the
+ * further they reach in; a lit one's lamp block, and any contact whose position isn't known, in the middle. The deepest
+ * column reaches the part's depth.
+ */
+function behindSides(f: DoorFit, contacts: readonly { c: Contact; side: BlockSide }[], lit = false): Solid[] {
+  const [cx, cy, r] = [f.w / 2, f.h / 2, radius(f)];
+  const deep = Math.min(13, f.d * 0.28);
+  const n = neck(f, -f.gap - deep);
+  const back = n.nut - Math.min(7, f.d * 0.14);
+  const half = r * 1.08;
+  const out: Solid[] = [...n.solids, box(cx - half, cy - half, n.nut, cx + half, cy + half, back, TONE.dark), box(cx + half * 0.5, cy - half - r * 0.12, n.nut - 0.5, cx + half, cy - half, back + 0.5, TONE.grey)];
+  const cols: Record<BlockSide, (Contact | "lamp")[]> = { left: [], middle: lit ? ["lamp"] : [], right: [] };
+  for (const k of contacts) cols[k.side].push(k.c);
+  const most = Math.max(1, cols.left.length, cols.middle.length, cols.right.length);
+  const long = (f.gap + f.d + back) / most;
+  const wide = (half * 2) / 3;
+  for (const [side, list] of Object.entries(cols) as [BlockSide, (Contact | "lamp")[]][]) {
+    const x = cx + (side === "left" ? -wide : side === "right" ? wide : 0);
+    list.forEach((b, i) => {
+      const [z0, z1] = [back - i * long, back - (i + 1) * long + (i + 1 < most ? 0.4 : 0)];
+      out.push(box(x - wide / 2 + 0.25, cy - half * 0.94, z0, x + wide / 2 - 0.25, cy + half * 0.94, z1, b === "lamp" ? TONE.white : "#202326"));
+      for (const s of [-1, 1]) {
+        const y = cy + s * half * 0.62;
+        const q = Math.min(2.4, wide * 0.3);
+        out.push(round(x, y, q * 1.25, z1, z1 - 0.1, TONE.black), round(x, y, q, z1 - 0.1, z1 - 0.7, TONE.brass, { m: "metal" }), box(x - q * 0.8, y - 0.35, z1 - 0.82, x + q * 0.8, y + 0.35, z1 - 0.7, TONE.black));
+      }
+      if (b !== "lamp") out.push(box(x - wide / 2 + 0.1, cy - half * 0.3, z0 - 1, x + wide / 2 - 0.1, cy + half * 0.3, z1 + 1, b === "no" ? "#2a9a4b" : TONE.red));
+    });
+  }
+  return out;
+}
+
+/**
+ * A 22 mm selector (v0.9 E151): its bezel, its knob with a bar grip and a white line along where it points. A key in place
+ * of the grip for a key switch. Its contact blocks by the side of the position that works each (v0.9 E272), where `sides`
+ * says; else three abreast, as a button's.
+ */
+export function selectorModel(f: DoorFit, turn: number, key: boolean, contacts: readonly Contact[] = ["no"], sides?: readonly BlockSide[]): Solid[] {
   const [cx, cy, r, p] = [f.w / 2, f.h / 2, radius(f), f.proud];
   const knob: Solid[] = key
     ? [round(cx, cy, r * 0.62, 0, p * 0.42, TONE.steel, { m: "metal", e: 0.6 }), box(cx - r * 0.06, cy - r * 0.3, p * 0.42, cx + r * 0.06, cy + r * 0.3, p * 0.7, TONE.zinc, { m: "metal" }), ring(cx, cy, r * 0.26, r * 0.6, p * 0.7, p * 0.78, TONE.black)]
@@ -196,7 +245,8 @@ export function selectorModel(f: DoorFit, turn: number, key: boolean, contacts: 
         prism([[cx - r * 0.2, cy - r * 0.8], [cx + r * 0.2, cy - r * 0.8], [cx + r * 0.24, cy + r * 0.8], [cx - r * 0.24, cy + r * 0.8]], [p * 0.5, p], TONE.black, { m: "gloss" }),
         box(cx - r * 0.06, cy - r * 0.74, p, cx + r * 0.06, cy - r * 0.2, p + 0.25, TONE.white),
       ];
-  return [...facePlate(f), ring(cx, cy, r * 0.8, r, 0, p * 0.28, TONE.bezel, { m: "metal", e: p * 0.06 }), group("turn", [cx, cy], knob, { turn }), ...behind(f, contacts)];
+  const back = sides ? behindSides(f, contacts.map((c, i) => ({ c, side: sides[i] ?? "middle" }))) : behind(f, contacts);
+  return [...facePlate(f), ring(cx, cy, r * 0.8, r, 0, p * 0.28, TONE.bezel, { m: "metal", e: p * 0.06 }), group("turn", [cx, cy], knob, { turn }), ...back];
 }
 
 /** Words round a knob, each where its position is, `R` out from the middle. */
@@ -206,8 +256,8 @@ const wordsRound = (cx: number, cy: number, R: number, z: number, mm: number, wo
     return w ? [text(cx + R * Math.sin(a), cy - R * Math.cos(a), z, mm, w, c)] : [];
   });
 
-/** A cam switch (v0.9 E151): a square front plate, its positions round its top, and a lever. */
-export function camModel(f: DoorFit, turn: number, words: readonly string[], angles: readonly number[]): Solid[] {
+/** A cam switch (v0.9 E151): a square front plate, its positions round its top, and a lever; behind, its back (v0.9 E281). */
+export function camModel(f: DoorFit, turn: number, words: readonly string[], angles: readonly number[], contacts = 3): Solid[] {
   const [cx, cy, p] = [f.w / 2, f.h / 2, f.proud];
   const m = Math.min(f.w, f.h);
   const e = m * 0.07;
@@ -221,13 +271,42 @@ export function camModel(f: DoorFit, turn: number, words: readonly string[], ang
       prism([[cx - m * 0.07, cy - m * 0.24], [cx + m * 0.07, cy - m * 0.24], [cx + m * 0.12, cy + m * 0.32], [cx - m * 0.12, cy + m * 0.32]], [p * 0.5, p], TONE.black, { m: "gloss" }),
       box(cx - m * 0.015, cy - m * 0.22, p, cx + m * 0.015, cy - m * 0.04, p + 0.25, TONE.white),
     ], { turn }),
-    // Its body behind: its stages, square, on its shaft.
-    ...[0, 1, 2].map((i) => {
-      const s = Math.min(f.w, f.h) * 0.78;
-      const step = f.d / 3;
-      return box(cx - s / 2, cy - s / 2, -f.gap - i * step, cx + s / 2, cy + s / 2, -f.gap - (i + 1) * step + 0.6, i % 2 ? TONE.dark : TONE.black);
-    }),
+    ...camBack(f, Math.max(1, Math.ceil(contacts / 2))),
   ];
+}
+
+/**
+ * A cam switch's back (v0.9 E281), seen from inside the door: its adapter plate against the door with its four screws,
+ * then its ways built into one round blue body, a stage for each pair of its contacts, each with its terminals at its
+ * top and bottom reaching into it, their screws on them; and an end cap. Drawn for a 48 mm front, as its mock-up is,
+ * made its front's size, its stages filling its depth.
+ */
+function camBack(f: DoorFit, stages: number): Solid[] {
+  const [cx, cy] = [f.w / 2, f.h / 2];
+  const k = Math.min(f.w, f.h) / 48;
+  const kz = f.d / (3 + stages * 10 + 3.4);
+  // Back from the door's inside.
+  const Z = (z: number) => -f.gap - z * kz;
+  const [S, r, BODY, DARK] = [48 * k, 21 * k, "#34508a", "#22355c"];
+  const out: Solid[] = [box(cx - S / 2, cy - S / 2, Z(0), cx + S / 2, cy + S / 2, Z(3), "#b9bec2", { m: "metal" })];
+  for (const [x, y] of [[-19, -19], [19, -19], [-19, 19], [19, 19]] as const) out.push(round(cx + x * k, cy + y * k, 1.8 * k, Z(3), Z(3.6), "#c9cdd1", { m: "steel" }));
+  for (let i = 0; i < stages; i++) {
+    const [z0, z1] = [3 + i * 10, 3 + i * 10 + 9.4];
+    out.push(round(cx, cy, r, Z(z0), Z(z1), BODY), round(cx, cy, r - 0.6 * k, Z(z1), Z(z1 + 0.6), DARK));
+    for (const sgn of [-1, 1])
+      for (const dx of [-7, 7]) {
+        const yin = cy + sgn * (r - 6 * k);
+        const yout = cy + sgn * (r + 4 * k);
+        const [lo, hi] = [Math.min(yin, yout), Math.max(yin, yout)];
+        out.push(box(cx + (dx - 3.4) * k, lo, Z(z0 + 1), cx + (dx + 3.4) * k, hi, Z(z1 - 1), BODY));
+        // Its screw on the terminal's outer face, looking up or down the panel.
+        out.push(round(cx + dx * k, Z(z0 + 4.7), 2 * k, sgn > 0 ? hi : lo - 0.6, sgn > 0 ? hi + 0.6 : lo, "#c9cdd1", { axis: "y", m: "steel" }));
+      }
+  }
+  const zt = 3 + stages * 10;
+  out.push(round(cx, cy, r, Z(zt - 0.6), Z(zt + 2), BODY, { e: k }), ring(cx, cy, 8 * k, 10 * k, Z(zt + 2), Z(zt + 2.6), DARK), round(cx, cy, 5 * k, Z(zt + 2), Z(zt + 3.4), BODY));
+  for (const y of [-13, 13]) out.push(round(cx, cy + y * k, 2.2 * k, Z(zt + 2), Z(zt + 2.1), "#101318"));
+  return out;
 }
 
 export interface HandleLook {
@@ -295,8 +374,100 @@ const eased = (w: number, h: number, p: number, c: string): Solid[] => {
   return [box(0, 0, 0, w, h, p - e, c), box(e, e, p - e, w - e, h - e, p, c)];
 };
 
-/** An operator's screen (HMI): its dark front, its glass, dark until it's powered, then a plain picture on it, and its run light. */
-export function screenModel(f: DoorFit, cut: { w: number; h: number }): Solid[] {
+/** What's on an operator screen's back (v0.9 E274), from its data: its ports by kind, its serial comms points, and its rating. */
+export interface ScreenBack {
+  eth: number;
+  usb: number;
+  serial: number;
+  /** What it takes and draws, for its label: *24 V DC   25 VA*; empty, its label has none. */
+  rating: string;
+}
+/**
+ * An operator screen's back (v0.9 E274), seen from inside the enclosure, where its words read: dark, its edge ribbed; its
+ * supply's green pluggable terminal and its status light, lit while it's supplied (Simulate: *power*); its ports along its
+ * foot as its data has them, USB, Ethernet and a serial port for each serial comms point, each named; a white label with
+ * its rating and a warning label in yellow, with no maker's words. Drawn 200 × 150 × 46, as its mock-up is, and made its
+ * cut-out's size and its depth behind the door.
+ */
+function screenBack(f: DoorFit, cut: { w: number; h: number }, d: ScreenBack): Solid[] {
+  const [W, H, D] = [200, 150, 46];
+  const [kx, ky, kz] = [cut.w / W, cut.h / H, f.d / D];
+  const k = Math.min(kx, ky);
+  const [x1, y0] = [(f.w + cut.w) / 2, (f.h - cut.h) / 2];
+  // Its x as it's seen from inside, so toward −x; its depth back from the door's inside.
+  const X = (x: number) => x1 - x * kx;
+  const Y = (y: number) => y0 + y * ky;
+  const Z = (z: number) => -f.gap - z * kz;
+  const out: Solid[] = [box(X(0), Y(0), 0, X(W), Y(H), -f.gap, TONE.dark)];
+  const b = (xa: number, ya: number, za: number, xb: number, yb: number, zb: number, c: string, look: Parameters<typeof box>[7] = {}) => out.push(box(X(xa), Y(ya), Z(za), X(xb), Y(yb), Z(zb), c, look));
+  const t = (x: number, y: number, z: number, mm: number, s: string, c: string, anchor: "start" | "middle" | "end" = "middle") => out.push(text(X(x), Y(y), Z(z), mm * k, s, c, { anchor, back: true }));
+  const [B, RIB, INK] = ["#2d343d", "#1f252c", "#c9d0d8"];
+  b(0, 0, 0, W, H, D - 6, B);
+  b(8, 8, D - 6, W - 8, H - 8, D, "#323a44");
+  // Its ribs, round its edge.
+  for (let x = 14; x < W - 14; x += 9)
+    for (const y of [0, H]) {
+      b(x, y === 0 ? -0.2 : H, 6, x + 5, y === 0 ? 0 : H + 0.2, D - 8, RIB);
+      b(x, y === 0 ? 0 : H - 6, D - 6, x + 5, y === 0 ? 6 : H, D - 5.8, RIB);
+    }
+  for (let y = 14; y < H - 14; y += 9) for (const x of [0, W]) b(x === 0 ? 0 : W - 6, y, D - 6, x === 0 ? 6 : W, y + 5, D - 5.8, RIB);
+  b(84, -0.5, 30, 112, 9, D + 1, "#2fa24a");
+  // A warning label, and its own with its rating.
+  b(28, 20, D, 88, 46, D + 0.2, "#f4f4f1");
+  b(28, 20, D + 0.2, 88, 26, D + 0.3, "#f1a21f");
+  t(58, 24.6, D + 0.35, 3.4, "WARNING", "#1d1f22");
+  for (let y = 30; y < 44; y += 3) b(31, y, D + 0.2, 84, y + 0.8, D + 0.3, "#9aa0a5");
+  b(24, 52, D, 96, 92, D + 0.2, "#f4f4f1");
+  t(28, 59, D + 0.3, 3, "Operator screen", "#2a2d30", "start");
+  if (d.rating) t(28, 64, D + 0.3, 2.2, d.rating, "#555b60", "start");
+  for (let y = 69; y < 89; y += 3.2) b(28, y, D + 0.2, 72 + ((y * 7) % 14), y + 0.8, D + 0.3, "#9aa0a5");
+  b(78, 70, D + 0.2, 92, 84, D + 0.3, "#3a3f44");
+  // Its supply's terminal, green, its screws; its status light.
+  b(124, 36, D, 154, 46, D + 8, "#2fa24a");
+  for (let i = 0; i < 3; i++) {
+    const [cx, cy, z, r] = [X(130 + i * 9), Y(41), Z(D + 8), 1.8 * k];
+    out.push(round(cx, cy, r * 1.35, z + 0.05, z - 0.03, "#278a3e"), round(cx, cy, r, z - 0.03, z - 0.55, "#c4c8cc", { m: "steel" }), box(cx - r * 0.85, cy - r * 0.13, z - 0.55, cx + r * 0.85, cy + r * 0.13, z - 0.65, "#1b1d20"));
+  }
+  t(139, 33, D + 0.05, 2.4, "+ 24V -  FE", INK);
+  out.push(round(X(168), Y(34), 1.3 * k, Z(D), Z(D + 0.6), "#2a4a33", { m: "lens", glow: "power", on: "#35e06a" }));
+  t(172, 35, D + 0.05, 2.2, "STATUS", INK, "start");
+  b(186, 20, D, 192, 120, D + 0.3, "#252b32");
+  t(189, 128, D + 0.05, 2, "SD", INK);
+  // Its ports along its foot, from its data, closer together where they're many.
+  const need = d.usb * 19 + (d.usb && d.eth ? 6 : 0) + d.eth * 21 + ((d.usb || d.eth) && d.serial ? 6 : 0) + d.serial * 24;
+  const q = need > W - 40 ? (W - 40) / need : 1;
+  let x = 20;
+  const lab = (s: string, xa: number, xb: number) => t((xa + xb) / 2, H - 13, D + 0.05, 2.2 * Math.max(0.7, q), s, INK);
+  for (let i = 0; i < d.usb; i++) {
+    b(x, H - 27, D, x + 14 * q, H - 20, D + 0.4, "#b9bfc3", { m: "metal" });
+    b(x + 1.5 * q, H - 25.5, D + 0.4, x + 12.5 * q, H - 21.5, D + 0.45, "#060708");
+    lab(`USB${i + 1}`, x, x + 14 * q);
+    x += 19 * q;
+  }
+  if (d.usb && d.eth) x += 6 * q;
+  const e0 = x;
+  for (let i = 0; i < d.eth; i++) {
+    b(x, H - 30, D, x + 16 * q, H - 17, D + 0.5, "#b9bfc3", { m: "metal" });
+    b(x + 1.8 * q, H - 28.4, D + 0.5, x + 14.2 * q, H - 18, D + 0.55, "#060708");
+    lab(`ETH${i + 1}`, x, x + 16 * q);
+    x += 21 * q;
+  }
+  if (d.eth) b(e0 - 2, H - 10, D, x - 3 * q, H - 8.5, D + 0.1, "#2fa24a");
+  if ((d.usb || d.eth) && d.serial) x += 6 * q;
+  for (let i = 0; i < d.serial; i++) {
+    b(x, H - 30, D, x + 16 * q, H - 17, D + 0.5, "#1a1d21");
+    b(x + 2 * q, H - 28, D + 0.5, x + 14 * q, H - 19, D + 0.55, "#060708");
+    lab(`COM${i + 1}`, x, x + 16 * q);
+    x += 24 * q;
+  }
+  return out;
+}
+
+/**
+ * An operator's screen (HMI): its dark front, its glass, dark until it's powered, then a plain picture on it, and its run
+ * light; behind the door its back (v0.9 E274), from its data, where it has some, or a plain body.
+ */
+export function screenModel(f: DoorFit, cut: { w: number; h: number }, back?: ScreenBack): Solid[] {
   const { w, h, proud: p } = f;
   const e = Math.min(w, h) * 0.08;
   const [x0, y0, x1, y1] = [e, e, w - e, h - e * 1.6];
@@ -318,7 +489,7 @@ export function screenModel(f: DoorFit, cut: { w: number; h: number }): Solid[] 
     pic(0.7, 0.2, 0.95, 0.85, "#ffffff", 2),
     ...[0.28, 0.42, 0.56, 0.7].flatMap((y, i) => [pic(0.73, y, 0.83, y + 0.03, "#8fa3b3", 3), pic(0.86, y - 0.01, 0.92, y + 0.04, i === 2 ? "#e0a52c" : "#2f9e4f", 3)]),
     box(w / 2 - 4, h - e * 1.05, p, w / 2 + 4, h - e * 0.75, p + 0.3, "#1d3323", { m: "lens", glow: "power", on: "#3ce073" }),
-    box((w - cut.w) / 2, (h - cut.h) / 2, 0, (w + cut.w) / 2, (h + cut.h) / 2, -f.gap - f.d, TONE.slate),
+    ...(back ? screenBack(f, cut, back) : [box((w - cut.w) / 2, (h - cut.h) / 2, 0, (w + cut.w) / 2, (h + cut.h) / 2, -f.gap - f.d, TONE.slate)]),
   ];
 }
 
@@ -399,34 +570,50 @@ function holesAlong(from: number, to: number, at: (a: number) => Solid): Solid[]
 const HOLE = "#4b5157";
 const FRAME = "#b9bfc3";
 /**
- * A panel's mounting frame (v0.9 E190), generic, in the enclosure's mm: a perforated post in each corner, front and back,
- * and a cross member between each two at the top and the bottom, all inside what the backplate leaves for it.
+ * A panel's mounting frame (v0.9 E190, E265), generic, in the enclosure's mm, where `f` has its members (`frameLayout()`):
+ * a post of folded steel channel in each corner, open to the side, its inside face `face` in from it with the holes in it
+ * looking across to the opposite post, a broad flange back to the side and a narrow return at its front edge; a rail
+ * the same way front to back along the top and the foot of each side; and one across the top at the back and the front.
  */
-export function frameModel(w: number, h: number, d: number): Solid[] {
-  // Its faces 45 mm in from the sides and down from the roof (v0.9 E267: what's fixed to it stands on them; 46 before).
-  const P = 44;
-  const [x0, x1, y0, y1] = [1, w - 1, 1, h - 1];
-  const [z0, z1] = [2, Math.max(2 + 2 * P, d - 12)];
+export function frameModel(w: number, h: number, face: number, f: { back: [number, number]; front: [number, number]; between: [number, number]; crossBack: [number, number]; crossFront: [number, number] }): Solid[] {
+  const T = 2;
+  const LIP = 8;
+  const metal = { m: "metal" as const };
   const out: Solid[] = [];
-  const bar = (a: [number, number, number], b: [number, number, number]) => out.push(box(...a, ...b, FRAME, { m: "metal" }));
-  for (const left of [true, false])
-    for (const front of [false, true]) {
-      const [a, b] = left ? [x0, x0 + P] : [x1 - P, x1];
-      const [c, e] = front ? [z1 - P, z1] : [z0, z0 + P];
-      bar([a, y0, c], [b, y1, e]);
-      // Its holes: on its front, and on its face to the inside.
-      out.push(...holesAlong(y0 + P, y1 - P, (y) => box((a + b) / 2 - 4, y - 6, e, (a + b) / 2 + 4, y + 6, e + 0.15, HOLE)));
-      const s = left ? b : a;
-      out.push(...holesAlong(y0 + P, y1 - P, (y) => box(s, y - 6, (c + e) / 2 - 4, s + (left ? 0.15 : -0.15), y + 6, (c + e) / 2 + 4, HOLE)));
+  const sheet = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => out.push(box(x0, y0, z0, x1, y1, z1, FRAME, metal));
+  const [y0, y1] = [1, h - 1];
+  for (const left of [true, false]) {
+    // Across from the side wall, mirrored on the right.
+    const span = (a: number, b: number): [number, number] => (left ? [a, b] : [w - b, w - a]);
+    const web = span(face - T, face);
+    const broad = span(1, face);
+    const lip = span(face - LIP, face);
+    const inside = left ? face : w - face;
+    const hole = (y: number, z: number, along: "y" | "z") =>
+      along === "y" ? box(inside, y - 6, z - 4, inside + (left ? 0.15 : -0.15), y + 6, z + 4, HOLE) : box(inside, y - 4, z - 6, inside + (left ? 0.15 : -0.15), y + 4, z + 6, HOLE);
+    for (const [za, zb] of [f.back, f.front]) {
+      sheet(web[0], y0, za, web[1], y1, zb);
+      sheet(broad[0], y0, za, broad[1], y1, za + T);
+      sheet(lip[0], y0, zb - T, lip[1], y1, zb);
+      out.push(...holesAlong(y0 + face, y1 - face, (y) => hole(y, (za + zb) / 2, "y")));
     }
-  for (const top of [true, false]) {
-    const [a, b] = top ? [y0, y0 + P] : [y1 - P, y1];
-    for (const front of [false, true]) {
-      const [c, e] = front ? [z1 - P, z1] : [z0, z0 + P];
-      bar([x0 + P, a, c], [x1 - P, b, e]);
-      out.push(...holesAlong(x0 + P, x1 - P, (x) => box(x - 6, (a + b) / 2 - 4, e, x + 6, (a + b) / 2 + 4, e + 0.15, HOLE)));
-    }
-    for (const [c, e] of [[x0, x0 + P], [x1 - P, x1]] as const) bar([c, a, z0 + P], [e, b, z1 - P]);
+    // Its rails, front to back between the posts, at the top and the foot: the broad flange to the roof or the floor.
+    const [za, zb] = f.between;
+    if (zb - za > 1)
+      for (const top of [true, false]) {
+        const [ya, yb] = top ? [y0, face] : [h - face, y1];
+        sheet(web[0], ya, za, web[1], yb, zb);
+        if (top) sheet(broad[0], ya, za, broad[1], ya + T, zb);
+        else sheet(broad[0], yb - T, za, broad[1], yb, zb);
+        if (top) sheet(lip[0], yb - T, za, lip[1], yb, zb);
+        else sheet(lip[0], ya, za, lip[1], ya + T, zb);
+        out.push(...holesAlong(za, zb, (z) => hole((ya + yb) / 2, z, "z")));
+      }
+  }
+  // Across the top at the back and the front, 25 mm thick, its holes in its foot.
+  for (const [za, zb] of [f.crossBack, f.crossFront]) {
+    sheet(face, y0, za, w - face, face, zb);
+    out.push(...holesAlong(face, w - face, (x) => box(x - 6, face, (za + zb) / 2 - 4, x + 6, face + 0.15, (za + zb) / 2 + 4, HOLE)));
   }
   return out;
 }
@@ -475,8 +662,31 @@ function behindLock(x: number, cy: number, leaf: { h: number; t: number }, left:
   return out;
 }
 
-/** A door's hinges outside its hinged edge, and its lock or its two by the other (v0.9 E262), mm on the door from its top left, its face at 0 and its sheet `t` behind that. */
-export function doorFurniture(leaf: { w: number; h: number; t: number; hinge: "left" | "right" }, outside: boolean, lockOn: (x: number, y: number) => Solid[] = () => []): Solid[] {
+/**
+ * What's behind the leaf of a two-leaf door that shuts first (v0.9 E280), in the door's mm from its face: no lock, and
+ * on its inside by its free edge a black lever, working a rod up and a rod down past its top and its foot into the
+ * enclosure's, each in its guides.
+ */
+function behindPassive(x: number, leaf: { h: number; t: number }): Solid[] {
+  const z = -leaf.t;
+  const cy = leaf.h / 2;
+  const metal = { m: "metal" as const };
+  const out: Solid[] = [box(x - 9, cy - 30, z - 12, x + 9, cy + 30, z, "#1d1f22"), box(x - 5, cy - 56, z - 22, x + 5, cy + 12, z - 12, "#16181a", { m: "gloss" }), round(x, cy, 6, z - 12, z - 23, "#16181a", { m: "gloss" })];
+  for (const up of [true, false]) {
+    const [from, to] = up ? [-12, cy - 30] : [cy + 30, leaf.h + 12];
+    out.push(round(x, z - 8, 4.5, from, to, TONE.steel, { m: "steel", axis: "y" }));
+    const end = up ? 26 : leaf.h - 26;
+    for (const y of to - from > 260 ? [end, (from + to) / 2] : [end]) out.push(box(x - 9, y - 7, z - 15, x + 9, y + 7, z, TONE.grey, metal));
+  }
+  return out;
+}
+
+/**
+ * A door's hinges outside its hinged edge, and its lock or its two by the other (v0.9 E262), mm on the door from its top
+ * left, its face at 0 and its sheet `t` behind that. The leaf of a two-leaf door that shuts first (`passive`, v0.9 E280)
+ * has no lock: nothing on its front, and its lever and rods behind it.
+ */
+export function doorFurniture(leaf: { w: number; h: number; t: number; hinge: "left" | "right" }, outside: boolean, lockOn: (x: number, y: number) => Solid[] = () => [], passive = false): Solid[] {
   const left = leaf.hinge === "left";
   const at = leaf.h > 1400 ? [0.1, 0.5, 0.9] : [0.14, 0.86];
   const H = Math.min(70, leaf.h * 0.12);
@@ -491,6 +701,6 @@ export function doorFurniture(leaf: { w: number; h: number; t: number; hinge: "l
         ? [box(x, y, -leaf.t - 16, x + s * 11, y + H, 0.5, TONE.zinc, { m: "metal" }), round(x + s * 11, -4, 4.5, y, y + H, TONE.steel, { m: "steel", axis: "y" })]
         : [box(x - s * 1, y, 0, x - s * 9, y + H, 2.5, TONE.zinc, { m: "metal" })];
     }),
-    ...locksAt(leaf.h).flatMap((y) => [...lockOn(lock, y), ...behindLock(lock, y, leaf, left)]),
+    ...(passive ? behindPassive(lock, leaf) : locksAt(leaf.h).flatMap((y) => [...lockOn(lock, y), ...behindLock(lock, y, leaf, left)])),
   ];
 }

@@ -1,8 +1,8 @@
-/** v0.9.x5 step 3: what fixes what (E166 a self-drilling screw, E167 in a backplate only, E168 drawn where it goes). */
+/** v0.9.x5 step 3: what fixes what (E166 a self-drilling screw, E167 in a backplate only, E168 drawn where it goes; all of them fixings, uncounted, since v0.9 E342). */
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { buildKs01 } from "../bench/ks01";
-import { buildPack, fixedWith, fixingsCount, linesOf, marksOf, outlinesOf, piecesOf } from "./buildpack";
+import { buildPack, FIXING, fixingsCount, linesOf, marksOf, outlinesOf, piecesOf } from "./buildpack";
 import { newProject } from "./model";
 import { addGaItem, ensurePanel, setPanelSize } from "./ops";
 
@@ -11,29 +11,30 @@ const pages = buildPack(p);
 const src = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const counted = (piece: string) => fixingsCount(p).filter((f) => f.piece === piece).map((f) => `${f.one}, ${f.why}: ${f.count}`);
 
-describe("v0.9 E166: a self-drilling screw (no pilot of the pack's since v0.9 E242)", () => {
-  test("said with the count in the inventory, with no size, head or drive", () => {
-    expect(counted("Backplate C2")).toEqual(["self-drilling screw, rail and trunking: 22"]);
-    // C1's pan assembly takes its own, to suit, not counted (v0.9 E242): its rail's and trunking's alone.
-    expect(counted("Backplate C1")).toEqual(["self-drilling screw, rail and trunking: 19"]);
-    const said = pages.flatMap((q) => [q.foot ?? "", ...q.rows.map((r) => r.fixed ?? ""), ...(q.inventory ?? []).flatMap((l) => (l.t === "got" ? l.what : []))]).filter((s) => /self-drilling/i.test(s));
+describe("v0.9 E166: what holds a rail, a fixing since v0.9 E342 (no pilot of the pack's since v0.9 E242)", () => {
+  test("said with no type, size, head or drive, and not counted (v0.9 E342: a count a surface before)", () => {
+    for (const pc of piecesOf(p)) expect(counted(pc.name)).toEqual([]);
+    expect([...new Set(fixingsCount(p).map((f) => f.piece))]).toEqual(["Label plates"]);
+    const said = pages.flatMap((q) => [q.foot ?? "", ...q.rows.map((r) => r.fixed ?? ""), ...(q.inventory ?? []).flatMap((l) => (l.t === "got" ? l.what : []))]).filter((s) => /^fixings?\b(?! to suit)/i.test(s));
     expect(said.length).toBeGreaterThan(2);
-    for (const s of said) expect(s).not.toMatch(/Ø|\bM\d|pan head|hex|washer|\d\.\d/);
+    for (const s of said) expect(s).not.toMatch(/Ø|\bM\d|pan head|hex|washer|\d\.\d|screw|stud|bolt/i);
   });
-  test("and in each step that uses them: the steps' counts come to the inventory's", () => {
-    for (const pc of piecesOf(p)) {
-      const rows = pages.filter((q) => q.title === "Rail and trunking" && q.of === pc.name).flatMap((q) => q.rows);
-      const n = rows.reduce((a, r) => a + (r.screws ?? 0), 0);
-      const all = fixingsCount(p).filter((f) => f.piece === pc.name).reduce((a, f) => a + f.count, 0);
-      expect(`${pc.name} ${n}`).toBe(`${pc.name} ${all}`);
+  test("and none on each step that fits them: a row a piece, what it butts up to, and no count", () => {
+    const steps = pages.filter((q) => q.title.startsWith("Rail and trunking"));
+    expect(steps.length).toBeGreaterThan(2);
+    for (const q of steps) {
+      expect(q.fitRuns).toBe(true);
+      for (const r of q.rows) expect(Object.keys(r).sort()).toEqual(["no", "size", "what", ...(r.butts ? ["butts"] : [])].sort());
     }
+    // Its table has no column for them.
+    expect(src("web/components/PackPrint.svelte")).not.toMatch(/"Screws"|r\.screws/);
     // A part fixed through its own holes, which its device doesn't hold: what with, not how many.
     const bar = pages.filter((q) => q.title === "Screwed down" && q.of === "Backplate C2").flatMap((q) => q.rows).find((r) => r.what.startsWith("Earth bar"))!;
-    expect(bar.fixed).toBe("self-drilling screws, through its own holes");
+    expect(bar.fixed).toBe("fixings, through its own holes");
   });
 });
 
-describe("v0.9 E167: self-drilling screws in a backplate only", () => {
+describe("v0.9 E167: self-drilling screws in a backplate only (all fixings since v0.9 E342)", () => {
   test("no surface has a pilot or a stud's place marked: a line each, and an outline for what's screwed down (v0.9 E242)", () => {
     // An oval cut-out's marks too (v0.9 E279), KS-01's cable pass by its end centres.
     for (const pc of piecesOf(p)) expect(marksOf(p, pc).filter((m) => !["hole", "shaft", "rect", "oval", "unset"].includes(m.kind))).toEqual([]);
@@ -43,12 +44,13 @@ describe("v0.9 E167: self-drilling screws in a backplate only", () => {
     expect(outlinesOf(p, left)).toHaveLength(3);
     expect(pages.filter((q) => q.title === "Drill Ø2")).toEqual([]);
   });
-  test("a welded stud on an outer side, top or bottom and inside the door; a bolt or a welded stud on an internal wall", () => {
-    const of = (view: string) => fixedWith(p.pages.find((x) => x.surface && x.ga?.view === view)!).one;
-    expect(["backplate", "side-left", "side-right", "top", "bottom", "door-back", "wall"].map(of)).toEqual(["self-drilling screw", "welded stud", "welded stud", "welded stud", "welded stud", "welded stud", "bolt or welded stud"]);
-    expect(counted("Left side")).toEqual(["welded stud, rail and trunking: 4"]);
-    expect(counted("Door: inside")).toEqual(["welded stud, rail and trunking: 4"]);
-    expect(counted("Wall C1|C2: left face")).toEqual(["bolt or welded stud, rail and trunking: 4"]);
+  test("a fixing on every surface, an outer side, the top, the bottom, inside the door and an internal wall alike (v0.9 E342)", () => {
+    expect(FIXING).toEqual({ one: "fixing", many: "fixings" });
+    // Every page that fits a rail or trunking says the same at its foot, the backplate's too.
+    expect([...new Set(pages.filter((q) => q.fitRuns).map((q) => q.foot))]).toEqual(["Fixings, through its own slots. Slots off centre or none: mark the middle of the piece at each end, and line those up."]);
+    // No fixing's named by its type anywhere in the pack, a frame's own included.
+    const all = JSON.stringify(pages);
+    expect(all).not.toMatch(/self-drilling|welded stud|bolts? or|screws or nuts/i);
   });
 });
 
@@ -65,8 +67,8 @@ describe("v0.9 E168: a pan assembly's fixings on its step; a rail's and trunking
     const plate = q.pages.find((x) => x.ga?.view === "backplate")!;
     addGaItem(q, plate.id, { kind: "rail", x: 100, y: 100, w: 35, h: 440, upright: true });
     const step = buildPack(q).find((x) => x.title === "Rail and trunking")!;
-    expect([step.items[0]!.fixings, step.rows[0]!.screws, step.rows[0]!.what]).toEqual([undefined, 3, "DIN rail, upright"]);
-    expect(step.foot).toStartWith("Self-drilling screws, through its own slots, spread about evenly.");
+    expect([step.items[0]!.fixings, step.rows[0]!.what]).toEqual([undefined, "DIN rail, upright"]);
+    expect(step.foot).toStartWith("Fixings, through its own slots. Slots off centre");
     const [line] = linesOf(q, piecesOf(q)[0]!);
     expect([line!.up, line!.at, line!.from, line!.to]).toEqual([true, 118, 100, 540]);
     expect(src("web/components/PackPrint.svelte")).toContain("{#each it.fixings ?? [] as q, i (i)}");

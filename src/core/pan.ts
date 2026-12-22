@@ -89,11 +89,16 @@ const EDGE = 14;
 const E_W = 18;
 const N_W = 30;
 
-/** A block switch disconnector's usual size (v0.9 E187), to 250 A: 45 mm a pole, its lugs at each end. */
-const BLOCK_POLE = 45;
-const BLOCK_H = 170;
-/** Its incomer's place, mm: a modular switch's or a terminal block's by its poles, a block's its usual size or its own. */
-export const panSlot = (s: PanSpec): { w: number; h: number } => (s.incomer === "block" ? { w: s.incomerW ?? s.incomerPoles * BLOCK_POLE, h: s.incomerH ?? BLOCK_H } : { w: s.incomerPoles * POLE, h: PAN_DEVICE });
+/**
+ * A block switch disconnector's usual size where none's typed (v0.9 E271, over v0.9 E187's 180 × 170 × 110), mm: a real
+ * 250 A one's, 35 mm a pole, the 3 pole the same size as the 4. On a layout, in 3D and as a pan's place for its incomer.
+ */
+export const blockSize = { w: 140, h: 136, d: 96 } as const;
+/**
+ * Its incomer's place, mm: a modular switch's or a terminal block's by its poles, a block's its own size or a block switch
+ * disconnector's usual one (v0.9 E271: 140 × 136, 3 pole or 4; 45 mm a pole and 170 high before).
+ */
+export const panSlot = (s: PanSpec): { w: number; h: number } => (s.incomer === "block" ? { w: s.incomerW ?? blockSize.w, h: s.incomerH ?? blockSize.h } : { w: s.incomerPoles * POLE, h: PAN_DEVICE });
 
 export interface Box {
   x: number;

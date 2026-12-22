@@ -9,9 +9,9 @@
    * E75) with those Ferrule offers; its ends and markers, all set up there (v0.9 E143), and its bill.
    */
   import { SUITS, bareTerminalSize } from "../../core/ga";
-  import { TERMINAL_KIND_SHORT, bomWhat, levelKinds, levelName, levelsOf, stripBom, stripPartW, terminalDeviceProblem, stripExtent, stripNames, stripPieceRows, stripPieces, terminalSuits, type StripRow, type StripSetup } from "../../core/strips";
+  import { TERMINAL_KIND_SHORT, bomWhat, levelKinds, levelName, levelsOf, stripBom, stripPartW, terminalDeviceProblem, stripExtent, stripNames, stripPieceRows, stripPieces, stripPlatesOff, terminalSuits, type StripRow, type StripSetup } from "../../core/strips";
   import { TERMINAL_KINDS, connectionText, type ProjectDevice } from "../../core/devices";
-  import { addJumper, removeJumper, setDevices, setJumperDevice, setStripSetup } from "../../core/ops";
+  import { addJumper, removeJumper, setDevices, setJumperDevice, setStripPlate, setStripSetup } from "../../core/ops";
   import { jumperLevel, jumperName, jumperProblem, jumperTags, stripJumpers, suggestJumpers } from "../../core/jumpers";
   import { terminalsDo } from "../../core/schedules";
   import { stripTerminals } from "../../core/strips";
@@ -29,6 +29,10 @@
   const pieces = $derived(exists ? stripPieces(editor.project, name, (el) => bareTerminalSize(editor.project, el)) : []);
   const sheetOf = $derived(new Map(editor.project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, pg.number] as const))));
   const rows = $derived(stripPieceRows(pieces, (el: Element) => displayTag(el, editor.project), (el: Element) => sheetOf.get(el.id) ?? 0));
+  /** The end plates taken off by hand (v0.9 E344), by the row of the block each follows: listed there, greyed, to put back. */
+  const offAfter = $derived(
+    stripPlatesOff(editor.project, name, pieces).reduce((m, o) => m.set(o.after, [...(m.get(o.after) ?? []), o.key]), new Map<number, string[]>()),
+  );
   const ext = $derived(stripExtent(pieces));
   const terminals = $derived(pieces.reduce((a, p) => a + p.terminals.length, 0));
   const blocks = $derived(pieces.filter((p) => p.kind === "block").length);
@@ -131,13 +135,13 @@
     }
     editor.apply((pr) => setDevices(pr, ids.map((x) => `el:${x}`), device));
   }
-  /** A row's ×: a terminal's device taken off, or an end, carrier or plate turned off. */
+  /** A row's ×: a terminal's device taken off, an end or carrier turned off, or that one end plate taken off (v0.9 E344). */
   function takeOff(r: StripRow) {
     if (r.kind === "block") return editor.apply((p) => setDevices(p, r.ids.map((x) => `el:${x}`), null));
     const left = r.from === 0;
     if (r.kind === "clamp") return set({ clamps: clampSide(!left && has(setup.clamps, "left"), left && has(setup.clamps, "right")) });
     if (r.kind === "carrier") return set({ carrier: setup.carrier === "both" ? (left ? "right" : "left") : null });
-    if (r.kind === "plate") return set({ plates: null });
+    if (r.kind === "plate") return r.after ? editor.apply((p) => setStripPlate(p, name, r.after!, false)) : set({ plates: null });
   }
   const bom = $derived(stripBom(pieces));
 
@@ -261,10 +265,19 @@
                 <td class="where">{wheres(r)}</td>
                 <td class="x">
                   {#if r.kind !== "block" || r.device}
-                    <button class="x" title={r.kind === "block" ? "Take its device off" : "Take it off the strip"} onclick={(e) => (e.stopPropagation(), takeOff(r))}>×</button>
+                    <button class="x" title={r.kind === "block" ? "Take its device off" : r.kind === "plate" ? "Remove end plate: this one stays off, listed here to put back. End plate wherever the profile changes turns them all on or off" : "Take it off the strip"} onclick={(e) => (e.stopPropagation(), takeOff(r))}>×</button>
                   {/if}
                 </td>
               </tr>
+              {#each offAfter.get(r.from) ?? [] as key (key)}
+                <!-- An end plate taken off by hand (v0.9 E344): not on the strip, the bill or the pick list, till it's put back. -->
+                <tr class="part off">
+                  <td class="tag">—</td>
+                  <td>End plate, taken off</td>
+                  <td colspan="3"><button class="back" title="Put this end plate back on the strip" onclick={() => editor.apply((p) => setStripPlate(p, name, key, true))}>Put back</button><span class="hint">its neighbours differ in size, so one would go here</span></td>
+                  <td class="x"></td>
+                </tr>
+              {/each}
             {/each}
           </tbody>
         </table>
@@ -482,6 +495,18 @@
   }
   tr.part td {
     color: var(--text-2);
+  }
+  /* An end plate taken off (v0.9 E344): greyed and struck through, not picked. */
+  tr.off td {
+    color: var(--text-3);
+    cursor: default;
+  }
+  tr.off td:nth-child(2) {
+    text-decoration: line-through;
+  }
+  button.back {
+    margin-right: 8px;
+    white-space: nowrap;
   }
   .warn {
     color: var(--warn);

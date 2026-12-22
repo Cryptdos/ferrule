@@ -477,7 +477,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "The flow switch's and the sensor's text Down: each line up",
     "the page below its box, side by side (E144).",
     "Earth rail E: dash-dot, its sign by E, two screens on it;",
-    "sheet 13's two earth bars: delete one, Check: short (E149).",
+    "sheet 13's earth bars: Check counts their ways (E149).",
     "The sensor's device gives it terminals T1 and T2 (E267).",
   ]);
 
@@ -1329,6 +1329,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   updateGaItem(p, doorPlate!.id, bar1.id, { points: 3, hole: "M6", x: 20 });
   const bar2 = addEarthBar(p, doorPlate!.id, [200, 345]);
   updateGaItem(p, doorPlate!.id, bar2.id, { points: 2, x: 160 });
+  // v0.9 E343: an M4 bar beside them, steel in 3D where they're brass: 2 ways, (2 + 2) × 19 = 76, so 80 × 15 mm.
+  const bar3 = addEarthBar(p, doorPlate!.id, [300, 345]);
+  updateGaItem(p, doorPlate!.id, bar3.id, { points: 2, hole: "M4", x: 260 });
   // E287 (v0.8.x11): a device on trunking, as a file made before it could have one. Nothing can put one there now, so it's
   // set there by hand here, as a file is read: Check says so once (CK-89), and nothing moves it.
   {
@@ -1336,7 +1339,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     const onRun = addGaItem(p, doorPlate!.id, { kind: "device", x: 100, y: 300, w: c.w, h: c.h, refs: c.refs });
     onRun.y = 180 - c.h / 2;
   }
-  const ga: Record<string, GaItem> = { trunk1, trunk2, doorIsolatorBody: qBody, earthBar1: bar1, earthBar2: bar2, running: ga1, lamp1: ga2, lamp2: ga3, lampTest: ga4, estop: ga5, mode: ga6, inhibit: ga7, phasePlate, phase1: phaseGa[0]!, phase2: phaseGa[1]!, phase3: phaseGa[2]! };
+  const ga: Record<string, GaItem> = { trunk1, trunk2, doorIsolatorBody: qBody, earthBar1: bar1, earthBar2: bar2, earthBar3: bar3, running: ga1, lamp1: ga2, lamp2: ga3, lampTest: ga4, estop: ga5, mode: ga6, inhibit: ga7, phasePlate, phase1: phaseGa[0]!, phase2: phaseGa[1]!, phase3: phaseGa[2]! };
   // Beside the plate's view on its layout sheet (E150; v0.9 E14: held once on the project, in the Panel window, and no
   // longer on the surface): a Panel data table showing the panel data as it starts, and one showing the build notes,
   // the build rows ticked and one row of its own.
@@ -1845,10 +1848,10 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       if (from < 9) setWireColour(p, legendSheet.id, [seg.id], "Bu");
     }
   note(72, 78, [
-    "Strip X5 (E316): 5 feed-throughs, 2 double-level blocks,",
-    "2 earths; clamps, a carrier with no device, end plates.",
-    "Its window, sheet 13, its bill. A jumper over the first",
-    "three (v0.9 E75), drawn above them; the next two offered.",
+    "Strip X5 (E316): 5 feed-throughs, 2 double-level blocks, 2 earths; clamps, a",
+    "carrier with no device, end plates where the size changes (E344): none between",
+    "its grey and blue feed-throughs. Its window, sheet 13, its bill. A jumper over",
+    "the first three (E75), the next two offered. Grey and blue by device (E273).",
   ]);
   routePage(avoid, legendSheet);
   const at = [[690, 345], [760, 320], [850, 330], [690, 450], [800, 455]] as const;
@@ -2505,10 +2508,15 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   {
     const tdev = (name: string, kind: string, w: number, h: number, extra: Partial<Parameters<typeof addProjectDevice>[1]> = {}) =>
       addProjectDevice(p, { name, maker: "Maker B", part: "", d: 45, kind, w, h, ...extra }).id;
-    const feed = tdev("Feed-through 2.5 mm²", "terminal", 5.1, 60, { conductor: 2.5, connection: "pushin" });
-    const dbl = tdev("Double-level 2.5 mm²", "terminal", 5.1, 69.5, { conductor: 2.5, levels: 2 });
+    // v0.9 E273: the feed-throughs grey and the double-levels blue, by their devices; X0's, with none, beige, its fuse
+    // terminal black (E283).
+    const feed = tdev("Feed-through 2.5 mm²", "terminal", 5.1, 60, { conductor: 2.5, connection: "pushin", colour: "Gy" });
+    // v0.9 E344: its last two feed-throughs blue, for neutrals, a device of their own the grey's size: no end plate between them.
+    const feedBlue = tdev("Feed-through 2.5 mm², neutral", "terminal", 5.1, 60, { conductor: 2.5, connection: "pushin", colour: "Bu" });
+    const dbl = tdev("Double-level 2.5 mm²", "terminal", 5.1, 69.5, { conductor: 2.5, levels: 2, colour: "Bu" });
     const pe = tdev("Earth 2.5 mm²", "earthTerminal", 5.1, 60, { conductor: 2.5, connection: "screw" });
-    setDevices(p, x5.slice(0, 5).map((e) => `el:${e.id}`), feed);
+    setDevices(p, x5.slice(0, 3).map((e) => `el:${e.id}`), feed);
+    setDevices(p, x5.slice(3, 5).map((e) => `el:${e.id}`), feedBlue);
     setDevices(p, x5.slice(5, 9).map((e) => `el:${e.id}`), dbl);
     setDevices(p, x5.slice(9).map((e) => `el:${e.id}`), pe);
     setStripSetup(p, "X5", { clamps: "both", clampDevice: tdev("End clamp", "endClamp", 8, 45), carrier: "left", plates: true, plateDevice: tdev("End plate", "endPlate", 1.5, 60) });
@@ -2628,9 +2636,12 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   updateGaItem(p, panelPlates(p)[1]!.id, standing.id, { stands: tray.id });
   // v0.9 E260: a clamp put in the plate's very corner, which is cut off: Check says there's no steel under it.
   addGaDevice(p, panelPlates(p)[1]!.id, { name: "Cable clamp", tag: "CL1", x: 306, y: 956, w: 40, h: 30, depth: 30 });
+  // v0.9 E341: trunking run over the opposite corner, along the plate's foot from its left edge: Check doesn't ask.
+  ga.cornerRun = addGaItem(p, panelPlates(p)[1]!.id, { kind: "trunking", x: 0, y: 945, w: 140, h: 40 });
   addElement(p, plateSheet.id, "text", [40, 66], { params: { width: 32 }, label: [
     "WHAT TO CHECK",
-    "A backplate's corners are cut off (v0.9 E260), here, in the build pack and in 3D. CL1 is put in one: Check says it's over a corner that's cut off. Move it up 10 mm and left 10 and it goes.",
+    "A backplate's corners are cut off (v0.9 E260), here, in the build pack and in 3D. CL1 is put in one: Check says it's over a corner that's cut off. Move it up 10 mm and left 10 and it goes. The trunking at its bottom left is over one too, and Check doesn't ask (v0.9 E341).",
+    "Its third earth bar is M4 (v0.9 E343), 80 × 15 mm from its thread and 2 ways: steel in 3D, the others brass.",
   ].join("\n") });
   // v0.9 E226: a bracket on the left side, a generic part with no cut-out: screwed down, and not asked for one.
   addGaDevice(p, leftSide.id, { name: "Cable bracket", tag: "BR1", x: 180, y: 360, w: 60, h: 30, depth: 40 });
@@ -2638,7 +2649,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   {
     const c1 = panelPlates(p)[0]!;
     const made = (name: string, part: string, kind: string, w: number, h: number, more: Partial<Parameters<typeof addProjectDevice>[1]> = {}) => addProjectDevice(p, { name, maker: "Maker A", part, kind, w, h, d: 70, ...more }).id;
-    panMain.device = made("Switch disconnector 4P 125 A, block", "SD-125/4", "isolator", 180, 170, { d: 110, poles: 4, ratedA: 125, style: "block", mounting: ["backplate"] });
+    // A real one's size (v0.9 E271), as its pan's place for it is.
+    panMain.device = made("Switch disconnector 4P 125 A, block", "SD-125/4", "isolator", 140, 136, { d: 96, poles: 4, ratedA: 125, style: "block", mounting: ["backplate"] });
     const one = made("MCB 1P 6 A type B", "MCB-6B1", "mcb", 18, 90, { poles: 1, ratedA: 6, prints: "type B" });
     const tp = made("MCB 3P 10 A type C", "MCB-10C3", "mcb", 54, 90, { poles: 3, ratedA: 10, prints: "type C" });
     way1.device = way1b.device = way1c.device = wrongLine.device = offPan.device = one;
