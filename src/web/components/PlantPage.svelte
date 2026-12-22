@@ -7,7 +7,7 @@
    * point has none. A point picked opens in a panel at the right, over the page (E321; ✕ or Esc closes it); the table
    * keeps its width. Several picked: what can be done to them all. A system picked: its name and its plant.
    */
-  import { addDesignPoint, designTemplateOf, notDrawn, setPlantDesign } from "../../core/design";
+  import { addDesignPoint, designTemplateOf, notDrawn, setPlantDesign, deleteSystem } from "../../core/design";
   import { api } from "../api";
   import { viewsOf } from "../../core/modules";
   import { deletePlant, plantDiffersFromDevice, plantLabel } from "../../core/ops";
@@ -106,6 +106,8 @@
     return fs.length ? { level: fs.some((f) => f.level === "error") ? "error" : "warning", text: fs.map((f) => f.message).join("\n") } : undefined;
   });
   const said = $derived(plant ? [plant.description, plant.system, `${plant.points?.length ?? 0} point${plant.points?.length === 1 ? "" : "s"}`].filter(Boolean).join(" · ") : "");
+  /** A system's page's ··· (v0.9 E327). */
+  let sysMenu = $state(false);
 </script>
 
 <div class="prow">
@@ -165,9 +167,24 @@
     {:else if pick.system}
       {@const name = pick.system}
       {@const its = editor.project.plant.filter((p) => !p.module && p.system === name)}
-      <div class="phead"><strong class="tag">{name}</strong> <span class="who">System · {its.length} plant</span></div>
+      <!-- A system's page as every page (v0.9 E327, R54's P4 and P5): its head, its name in place, Delete in its ···. -->
+      <div class="phead">
+        <span class="tile"><Icon name="system" size={18} /></span>
+        <div class="ptitle">
+          <strong class="tag">{name}</strong>
+          <span class="sub">System · {its.length} plant</span>
+        </div>
+        <span class="grow"></span>
+        <span class="menu" use:dismiss={{ isOpen: () => sysMenu, close: () => (sysMenu = false) }}>
+          <button class="icon" aria-label="More" title="Delete" onclick={() => (sysMenu = !sysMenu)}><Icon name="more" /></button>
+          {#if sysMenu}
+            <span class="items" role="menu">
+              <button role="menuitem" class="danger" title="Its plant stays, under No system" onclick={() => ((sysMenu = false), editor.apply((p) => deleteSystem(p, name)), (editor.designPick = { plant: [] }))}>Delete</button>
+            </span>
+          {/if}
+        </span>
+      </div>
       <div class="block"><DesignProps {editor} part="system" /></div>
-      <p class="hint">Deleting it puts its plant under <em>No system</em>.</p>
       {#if its.length}<div class="points"><DesignTable {editor} only={its.map((p) => p.id)} /></div>{/if}
     {:else}
       <p class="hint pad">Pick a plant in the list to see its page: its settings, its points, each allocated to its channel here, and its terminals. <em>New plant</em> adds one.</p>
@@ -193,7 +210,7 @@
     <PointFly {editor} {plant} {point} onclose={closePoint} />
   {:else if plant && setUp}
     <!-- Set up (v0.8 E348): its settings as steps, in the fly-out. -->
-    <Flyout title="Set up: {plantLabel(plant)}" hint="{plant.description || 'its settings'} · Esc closes it" icon="setup" onclose={() => (setUpFor = "")}>
+    <Flyout title="Plant: {plantLabel(plant)}" hint="{plant.description || 'its settings'} · Esc closes it" icon="setup" onclose={() => (setUpFor = "")} done>
       {#key plant.id}<PlantSetUp {editor} {plant} />{/key}
     </Flyout>
   {/if}

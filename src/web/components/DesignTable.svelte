@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { foldOnClick } from "../listkeys";
   /**
    * Design's Plant view (design-v0.4 §2, v0.5 A69): system → plant →
    * point, one row per point, systems folding. A plant shares a line with its
@@ -30,6 +31,16 @@
     editor.designFolded = folded(name) ? editor.designFolded.filter((n) => n !== name) : [...editor.designFolded, name];
   }
 
+  /**
+   * A point's *Set up*, *Expectations* or *Interlocks* button (v0.9 E305): it opens the point's fly-out on that tab, and
+   * clicked again, with that tab open, it closes it, as the head's *Set up* does a plant's.
+   */
+  function openPoint(e: MouseEvent, id: string, name: string, tab: "setup" | "expectations" | "interlocks") {
+    e.stopPropagation();
+    const open = editor.designPick.point === name && editor.designPick.plant.length === 1 && editor.designPick.plant[0] === id && editor.pointTab === tab;
+    if (open) editor.designPick = { plant: [id] };
+    else ((editor.pointTab = tab), (editor.designPick = { plant: [id], point: name }));
+  }
   function pickPlant(e: MouseEvent, id: string, point?: string) {
     const cur = editor.designPick;
     if (held(e, "select-add")) {
@@ -80,7 +91,8 @@
         {#each groups as g (g.panel ? "\u0000panel" : g.name)}
           {@const gk = g.panel ? "\u0000panel" : g.name}
           {#if !onlyUnnamed}
-            <tr class="system" class:picked={editor.designPick.system === g.name && !!g.name && !g.panel}>
+            <!-- A click anywhere on it folds it (v0.9 E307); its arrow and its name do their own. -->
+            <tr class="system" class:picked={editor.designPick.system === g.name && !!g.name && !g.panel} use:foldOnClick={() => fold(gk)}>
               <td colspan="8">
                 <button class="fold" onclick={() => fold(gk)} title={folded(gk) ? "Unfold" : "Fold"} aria-label={folded(gk) ? "Unfold" : "Fold"}>{folded(gk) ? "▸" : "▾"}</button>
                 {#if g.panel}
@@ -128,10 +140,10 @@
                         {@const mk = setUpMark(left.names, sf)}
                         {@const ed = expectationDot(editor.project, p, pt, editor.findings)}
                         {@const id = interlockDot(editor.project, p, pt, editor.findings)}
-                        <button class="ib" class:open={pointPicked && editor.pointTab === "setup"} title="Set up{mk ? `\n${mk.said}` : ""}" onclick={(e) => (e.stopPropagation(), (editor.pointTab = "setup"), (editor.designPick = { plant: [p.id], point: pt.name }))}><Icon name="setup" size={14} />{#if mk}<span class="d {mk.level}">{mk.text}</span>{/if}</button>
-                        <button class="ib" class:open={pointPicked && editor.pointTab === "expectations"} title="Expectations: {ed.said}" onclick={(e) => (e.stopPropagation(), (editor.pointTab = "expectations"), (editor.designPick = { plant: [p.id], point: pt.name }))}><Icon name="expectations" size={14} />{#if ed.n}<span class="d {ed.level}">{ed.n}</span>{/if}</button>
+                        <button class="ib" class:open={pointPicked && editor.pointTab === "setup"} title="Set up{mk ? `\n${mk.said}` : ""}" onclick={(e) => openPoint(e, p.id, pt.name, "setup")}><Icon name="setup" size={14} />{#if mk}<span class="d {mk.level}">{mk.text}</span>{/if}</button>
+                        <button class="ib" class:open={pointPicked && editor.pointTab === "expectations"} title="Expectations: {ed.said}" onclick={(e) => openPoint(e, p.id, pt.name, "expectations")}><Icon name="expectations" size={14} />{#if ed.n}<span class="d {ed.level}">{ed.n}</span>{/if}</button>
                         {#if interlocksApply(pt)}
-                          <button class="ib" class:open={pointPicked && editor.pointTab === "interlocks"} title="Interlocks: {id.said}" onclick={(e) => (e.stopPropagation(), (editor.pointTab = "interlocks"), (editor.designPick = { plant: [p.id], point: pt.name }))}><Icon name="interlock" size={14} />{#if id.n}<span class="d {id.level}">{id.n}</span>{/if}</button>
+                          <button class="ib" class:open={pointPicked && editor.pointTab === "interlocks"} title="Interlocks: {id.said}" onclick={(e) => openPoint(e, p.id, pt.name, "interlocks")}><Icon name="interlock" size={14} />{#if id.n}<span class="d {id.level}">{id.n}</span>{/if}</button>
                         {:else}<span class="ib blank"></span>{/if}
                       {/if}
                     </td>

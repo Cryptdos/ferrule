@@ -17,15 +17,19 @@ describe("E292: Controller has no Properties column; its layout stays", () => {
   test("a picked module's settings: its Set up fly-out (v0.8 E348); the controller's or a slot's, a card on the page", () => {
     const m = markup(view);
     expect(m.indexOf('<div class="rail"')).toBeLessThan(m.indexOf('<div class="phead '));
-    expect(m).toContain('<Flyout title="Set up: {plantLabel(shown)}"');
+    // Titled by its kind and its name since v0.9 E328.
+    expect(m).toContain('<Flyout title="Module: {plantLabel(shown)}"');
     expect(m).toContain('<div class="card"><div class="cbody"><ControllerProps {editor} part="strip" /></div></div>');
     const p = markup(props);
     // Its Type and Device are steps since v0.8 E348 (their labels in its script).
     expect(props).toContain('{ key: "type", label: "Type"');
     expect(props).toContain('{ key: "device", label: "Device"');
-    // A module's moves, Terminals and Delete are in its page's head since v0.9 E48; a slot's and the controller's stay here.
-    for (const t of [">← Move</button>", ">Move →</button>", ">Remove slot</button", ">Delete controller</button"]) expect(p).toContain(t);
-    for (const t of [">← Move</button>", ">Move →</button>", "foot?.toggle()", ">Delete</button>"]) expect(m).toContain(t);
+    // A module's moves, Terminals and Delete are in its page's head since v0.9 E48; a slot's stay here. The controller's
+    // Delete is in its page's ··· since v0.9 E327.
+    for (const t of [">← Move</button>", ">Move →</button>", ">Remove slot</button"]) expect(p).toContain(t);
+    expect(p).not.toContain(">Delete controller</button");
+    // Its moves are two arrow icons since v0.9 E323.
+    for (const t of ['<Icon name="left" /></button>', '<Icon name="right" /></button>', "foot?.toggle()", ">Delete</button>"]) expect(m).toContain(t);
   });
   test("a channel or a point: the fly-out (v0.8 E348; E321's panel), Equipment's for a field plant's point", () => {
     const m = markup(view);

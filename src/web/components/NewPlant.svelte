@@ -57,9 +57,10 @@
   ];
 </script>
 
+<!-- Once, at the fly-out's foot (v0.9 E322, R54's P15; before it in the page's head too). Greyed, Done says why. -->
 {#snippet buttons()}
   <button onclick={throwAway} title="Throw it away: nothing is added">Throw away</button>
-  <button class="primary" disabled={!plant} onclick={done} title="Add it to the list, picked">Done</button>
+  <button class="primary" disabled={!plant} onclick={done} title={plant ? "Add it to the list, picked" : "Pick where it starts from first"}>Done</button>
 {/snippet}
 {#snippet startBody()}<StartFrom {editor} {made} />{/snippet}
 {#snippet only(k: string)}{#if k === "start"}<StartFrom {editor} {made} />{/if}{/snippet}
@@ -72,8 +73,6 @@
         <strong class="tag">New plant</strong>
         <span class="sub">being set up{np.said ? ` · from ${np.said.charAt(0).toLowerCase()}${np.said.slice(1)}` : " · pick where it starts from"}</span>
       </div>
-      <span class="grow"></span>
-      {@render buttons()}
     </div>
     {#if plant}
       <div class="card">
@@ -123,9 +122,6 @@
   .sub {
     font-size: 12px;
     color: var(--text-2);
-  }
-  .grow {
-    flex: 1;
   }
   .tile {
     display: grid;

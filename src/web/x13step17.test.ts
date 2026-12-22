@@ -44,7 +44,8 @@ describe("E321, turned round by E348: a point opens in the fly-out", () => {
   test("beside the page where there's room, over it where there isn't; ✕ and Esc close it", () => {
     expect(fly).toContain("const FLYOUT_BESIDE = 1460;");
     expect(fly).toMatch(/\.fly\.over \{[^}]*position: absolute;[^}]*right: 0;[^}]*bottom: 0;/);
-    expect(markup(fly)).toContain('<button class="x" title="Close (Esc)" onclick={onclose}>✕</button>');
+    // Closing gives the keyboard back to what opened it since v0.9 E338.
+    expect(markup(fly)).toContain('<button class="x" title="Close (Esc)" onclick={close}>✕</button>');
     expect(fly).toContain('window.addEventListener("keydown", key, true);');
     expect(page).toMatch(/\.prow \{[^}]*position: relative;[^}]*display: flex;/);
     expect(markup(page)).toContain("<Flyout");

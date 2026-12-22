@@ -1,16 +1,19 @@
 <script lang="ts">
   /**
-   * A point's set-up as a drill-down (v0.8 E346), in its fly-out's *Set up* section: ***Group*** → ***Form*** (only that
-   * group's) → ***Signal*** (only its form's, grouped *Voltage*, *Current*, *Resistance*) → ***Sensor*** (a plant's
-   * analogue output) → ***Goes to*** → ***Channel*** (only free channels that take it; those that don't folded under,
-   * each with why) → ***Terminals*** (each terminal's role) → ***In Simulate*** (an output's). A step that doesn't apply
-   * isn't shown. One step open at a time, as buttons and chips; the signal a list grouped by family (v0.9 E61); each step
-   * offers only what the steps before allow, and one option left is set by itself and folded (E61); *Change* on a line
-   * reopens it, and what's below it that no longer fits is cleared.
+   * A point's set-up as a drill-down (v0.8 E346), in its fly-out's *Set up* section: ***IO type*** (v0.9 E319: AI, DI, DO,
+   * AO, Power or Comms, its code and name first and a plain line under it, P11) → ***What kind*** (for an AI a resistance,
+   * a voltage, a current or a potentiometer) → ***Sensor*** (a resistance's curve, E313's list, searchable) or
+   * ***Signal*** → ***Powered*** (a current's sensor: by its loop or its own supply) → ***Goes to*** → ***Channel*** (only
+   * free channels that take it; those that don't folded under, each with why) → ***Terminals*** (each terminal's role) →
+   * ***In Simulate*** (an output's). The form is worked out from the IO type and its kind, said under its name, so
+   * *Group* and *Form* went (E319). Done, the IO type's steps fold to one line, *AI · Resistance · 10K3A1*. A step that
+   * doesn't apply isn't shown; one option left is set by itself (E61); what's below a changed step that no longer fits
+   * is cleared.
    */
   import { allocate, channelRefuses, channelTypes, channelsFor, channelsOfInRailOrder, goesTo, pointOnChannel, pointType, sensorKindsFor, signalGroups, signalsOffered, updateDesignPoint, type PointDesign } from "../../core/design";
-  import { FORM_GROUPS, GOES_TO, MEASURES, POINT_FORMS, SENSOR_KINDS, isOtherSignal, type IoPoint, type PlantItem, type PointForm } from "../../core/model";
-  import { pointRef, things, isOutputForm, formLabel } from "../../core/points";
+  import { GOES_TO, MEASURES, RESISTANCE_CURVES, SENSOR_KINDS, isOtherSignal, type IoPoint, type PlantItem, type PointForm } from "../../core/model";
+  import { IO_KINDS, IO_TYPES, formWorkedOut, ioTypeOf, kindBySignal, kindOf, kindSignals, type IoKind, type IoType } from "../../core/iotype";
+  import { pointRef, things, isOutputForm } from "../../core/points";
   import { plantLabel, updatePoint } from "../../core/ops";
   import { answerStep, clearPointStep, type PointStepKey } from "../../core/steps";
   import { confirmWiring, wiringOf } from "../../core/wiring";
@@ -26,10 +29,19 @@
   let { editor, plant, point }: { editor: Editor; plant: PlantItem; point: IoPoint } = $props();
 
   let open = $state("");
-  /** A group picked before a form (it isn't held: a form's group is its own). */
-  let groupPick = $state<string>("");
-  const formOf = (f: PointForm) => POINT_FORMS.find((x) => x.value === f);
-  const group = $derived(point.form !== "none" ? formOf(point.form)?.group : groupPick || undefined);
+  /**
+   * An IO type picked before its form is known (v0.9 E319: a DI's, DO's or Power's form is its kind's), and an analogue
+   * point's kind before its signal: neither is held, as the form and the signal say them once they're set.
+   */
+  let ioPick = $state<IoType | "">("");
+  let kindPick = $state("");
+  let pickFor = "";
+  $effect(() => {
+    if (`${plant.id}:${point.name}` !== pickFor) ((pickFor = `${plant.id}:${point.name}`), (ioPick = ""), (kindPick = ""));
+  });
+  const io = $derived<IoType | undefined>(ioTypeOf(point.form) ?? (ioPick || undefined));
+  const kinds = $derived(io ? IO_KINDS[io] : []);
+  const kind = $derived<IoKind | undefined>(kindOf(point) ?? (kindBySignal(io) && point.form !== "none" ? kinds.find((k) => k.value === kindPick) : undefined));
   const t = $derived(pointType(point.form));
   /** Only what its form allows, and on a digital input only the voltages its channel reads (v0.9 E61). */
   const sigs = $derived(point.form === "none" ? [] : signalsOffered(editor.project, plant, point));
@@ -38,8 +50,16 @@
 
   /** Its signals in a list grouped by family, each group's *Other* last (v0.9 E61; a list, not a wrap of chips). */
   const sigGroups = $derived(signalGroups(sigs));
+  /** An analogue point's signals are its kind's alone (v0.9 E319). */
+  const kindSigs = $derived(kindSignals(kind, sigs));
+  /** A resistance's curve, picked by name from E313's list (v0.9 E319): searched as it's typed. */
+  let curveFind = $state("");
+  const curves = $derived(
+    RESISTANCE_CURVES.map((g) => ({ label: g.label, list: g.list.filter((c) => kindSigs.includes(c) && c.toLowerCase().includes(curveFind.trim().toLowerCase())) })).filter((g) => g.list.length),
+  );
+  const resistance = $derived(kind?.value === "resistance");
   /** Its sensor's kinds: only those its signal can be (v0.9 E61). */
-  const kinds = $derived(sensorKindsFor(point.signal));
+  const sensorKinds = $derived(sensorKindsFor(point.signal));
   const reading = $derived(point.form === "analogue-out" && !plant.module);
 
   /** Free channels of its type that won't take it, each with why (v0.8 E340, E341). */
@@ -71,9 +91,17 @@
       if (point.channel && pointType(f) !== was) allocate(p, id, name, null);
     });
   }
-  function pickGroup(g: string) {
-    groupPick = g;
-    if (point.form !== "none" && formOf(point.form)?.group !== g) {
+  /**
+   * An IO type picked (v0.9 E319): an AI's or AO's form is its own, set now; Comms is its form; a DI's, DO's or Power's
+   * waits for its kind. Another IO type than it had lets its form go, and its channel.
+   */
+  function pickIo(v: IoType) {
+    ioPick = v;
+    const forms = IO_TYPES.find((x) => x.value === v)!.forms;
+    if (forms.includes(point.form)) return;
+    kindPick = "";
+    if (forms.length === 1) pickForm(forms[0]!);
+    else if (point.form !== "none") {
       const id = plant.id;
       const name = point.name;
       editor.apply((p) => {
@@ -81,6 +109,15 @@
         updateDesignPoint(p, id, name, { form: "none" as PointForm });
       });
     }
+  }
+  /** What kind picked (v0.9 E319): a DI's, DO's or Power's is its form; an analogue one's its signals' family, a signal of another family let go. */
+  function pickKind(k: IoKind) {
+    kindPick = k.value;
+    if (!kindBySignal(io)) {
+      if (point.form !== k.form) pickForm(k.form);
+      return;
+    }
+    if (point.signal && kindOf(point)?.value !== k.value) set({ signal: "" });
   }
   /** A signal picked: its sensor follows by the op (one kind left is set); a channel that won't take it is let go. */
   function pickSignal(s: string) {
@@ -98,15 +135,27 @@
   }
   const simPoint = (patch: Parameters<typeof updatePoint>[3]) => editor.apply((p) => updatePoint(p, plant.id, point.name, patch));
 
-  const groupLabel = (g?: string) => FORM_GROUPS.find((x) => x.value === g)?.label;
-  const drawn: StepDef[] = $derived([
-    { key: "group", label: "Group", hint: "From the plant, To the plant, Power, Other", answer: groupLabel(group) },
-    { key: "form", label: "Form", hint: group ? `only ${groupLabel(group)?.toLowerCase()}'s` : "its group first", answer: point.form !== "none" ? formOf(point.form)?.label : undefined },
+  const ioType = $derived(IO_TYPES.find((x) => x.value === io));
+  /** The IO type's steps (v0.9 E319): *IO type*, *What kind* (none for Comms), then *Sensor* or *Signal*, and *Powered*. */
+  const ioSteps: StepDef[] = $derived([
+    { key: "io", label: "IO type", hint: "what it is to the controller", answer: ioType?.label, badge: io },
+    ...(io !== "COMMS" ? [{ key: "kind", label: "What kind", hint: io ? `of ${ioType!.label.toLowerCase()}` : "after its IO type", answer: kind?.label }] : []),
     // A step left with one choice is set and skipped, folded to show what was set (v0.9 E61).
-    ...(sigs.length ? [{ key: "signal", label: "Signal", hint: point.form === "powered-out" && point.channel && sigs.length ? "what its channel reads" : "only its form's", answer: point.signal, auto: sigs.length === 1 && point.signal === sigs[0] }] : []),
+    ...(sigs.length && (!kindBySignal(io) || kind)
+      ? [{ key: "signal", label: resistance ? "Sensor" : "Signal", hint: resistance ? "its curve, by name" : point.form === "powered-out" && point.channel && sigs.length ? "what its channel reads" : `only ${kind ? `a ${kind.label.toLowerCase()}'s` : "its form's"}`, answer: point.signal, auto: kindSigs.length === 1 && point.signal === kindSigs[0] }]
+      : []),
+    ...(reading && point.signal && sensorKinds.length > 1
+      ? [{ key: "sensor", label: "Powered", hint: "by its loop, or on its own supply", answer: SENSOR_KINDS.find((k) => k.value === point.sensor)?.label, flag: flagFor(/sensor; |powers its loop|power input|isn't powered/i) }]
+      : []),
+  ]);
+  /** Done and none of them open, the IO type's steps fold to one line (E319): *AI · Resistance · 10K3A1*. */
+  const ioKeys = $derived(ioSteps.map((s) => s.key));
+  const ioDone = $derived(point.form !== "none" && ioSteps.every((s) => !!s.answer) && !ioKeys.includes(open));
+  const ioLine = $derived([kind?.label, point.signal, point.sensor && sensorKinds.length > 1 ? SENSOR_KINDS.find((k) => k.value === point.sensor)?.label : ""].filter(Boolean).join(" · ") || ioType?.label);
+  const drawn: StepDef[] = $derived([
+    ...(ioDone ? [{ key: "io", label: "IO type", answer: ioLine, badge: io }] : ioSteps),
     ...(reading
-      ? [{ key: "sensor", label: "Sensor", hint: point.signal ? `what a ${point.signal} sensor can be` : "what kind of sensor it is", answer: SENSOR_KINDS.find((k) => k.value === point.sensor)?.label, auto: kinds.length === 1 && point.sensor === kinds[0]!.value, flag: flagFor(/sensor; |powers its loop|power input|isn't powered/i) },
-         { key: "measures", label: "Measures", hint: "what it measures and its exact type, for reference", answer: [point.measures, point.sensorType].filter(Boolean).join(" · ") || undefined }]
+      ? [{ key: "measures", label: "Measures", hint: "what it measures and its exact type, for reference", answer: [point.measures, point.sensorType].filter(Boolean).join(" · ") || undefined }]
       : []),
     ...(t ? [{ key: "goes", label: "Goes to", hint: "Channel, Channel, via relay, Panel only", answer: GOES_TO.find((g) => g.value === where)?.label }] : []),
     ...(t && where !== "panel"
@@ -119,13 +168,17 @@
   function clear(key: string) {
     const id = plant.id;
     const name = point.name;
-    if (key === "form") groupPick = group ?? "";
-    if (key === "group") groupPick = "";
+    if (key === "io") ((ioPick = ""), (kindPick = ""));
+    if (key === "kind") ((ioPick = io ?? ""), (kindPick = ""));
     editor.apply((p) => clearPointStep(p, id, name, key as PointStepKey));
   }
   /** What's still to set is counted in one place (v0.9 E130, `pointSteps()`), with its row's mark and its tab's. */
   const steps: StepDef[] = $derived.by(() => {
     const set = new Map(pointSteps(editor.project, plant, point).map((s) => [s.key, s.set]));
+    // The folded IO type's line is set once its steps are; an analogue kind picked counts here before its signal is.
+    if (ioDone) set.set("io", true);
+    if (kindBySignal(io) && kind) set.set("kind", true);
+    if (!ioDone && io && point.form === "none") set.set("io", true);
     return drawn.map((s) => ({ ...s, ...(set.has(s.key) ? { todo: !set.get(s.key) } : { optional: true }), clear: () => clear(s.key) }));
   });
   /** Check's findings by the step they're about (v0.8 E346). */
@@ -133,15 +186,11 @@
     const f = editor.findings.find((x) => x.level !== "info" && x.design?.plant === plant.id && x.design.point === point.name && re.test(x.message));
     return f ? { level: f.level as "error" | "warning", text: f.message } : undefined;
   }
-  /** Its set-up so far, as one line (*Analogue output · 0–10 V · Active voltage → A24-25 AI2*). */
-  const said = $derived.by(() => {
-    const parts = [point.form !== "none" ? formLabel(point.form) : "", point.signal ?? "", point.sensor ? (SENSOR_KINDS.find((k) => k.value === point.sensor)?.label ?? "") : "", point.measures ?? ""].filter(Boolean).join(" · ");
-    const to = where === "panel" ? " · panel only" : point.channel ? ` → ${plantLabel(editor.project.plant.find((x) => x.id === point.channel!.module) ?? plant)} ${point.channel.point}` : "";
-    return parts + to;
-  });
+  /** Its form, worked out from its IO type and kind (v0.9 E319), said under its name while its steps are open. */
+  const worked = $derived(point.form !== "none" ? formWorkedOut(point.form) : undefined);
 </script>
 
-<p class="said">{said || "Not set up yet"}</p>
+{#if worked && !ioDone}<p class="said">Its form, worked out: <em>{worked.form}</em>{#if worked.side}, the plant's side of {worked.side === "AI" || worked.side === "AO" ? "an" : "a"} <TypeBadge type={worked.side} />{/if}</p>{/if}
 <Steps {steps} bind:open {body} />
 {#if point.form === "supply-out" || point.form === "powered-out" || point.form === "supply-in" || point.form === "powered-in" || point.form === "supply-io"}
   <!-- No voltages or loads here (v0.5 A38, DE-22): they're the plant's device's. -->
@@ -155,19 +204,45 @@
 {/if}
 
 {#snippet body(k: string)}
-  {#if k === "group"}
-    <div class="chips">{#each FORM_GROUPS as g (g.value)}<button class="chip" class:on={group === g.value} onclick={(e) => (pickGroup(g.value), picked(e))}>{g.label}</button>{/each}</div>
-  {:else if k === "form"}
-    {#if !group}
-      <p class="hint">Pick its group first.</p>
+  {#if k === "io"}
+    <!-- The trade's code first, its name, and a plain line under it (v0.9 E319, P11). -->
+    {#each IO_TYPES as x (x.value)}
+      <button class="card io" class:on={io === x.value} onclick={(e) => (pickIo(x.value), picked(e))}>
+        <span class="ct"><TypeBadge type={x.value} /><strong>{x.label}</strong></span>
+        <span class="cs">{x.plain}</span>
+      </button>
+    {/each}
+  {:else if k === "kind"}
+    {#if !io}
+      <p class="hint">Pick its IO type first.</p>
     {:else}
-      {#each POINT_FORMS.filter((f) => f.group === group) as f (f.value)}
-        <button class="card" class:on={point.form === f.value} onclick={(e) => (pickForm(f.value), picked(e))}>
-          <span class="ct"><strong>{f.label}</strong>{#if pointType(f.value)}<TypeBadge type={pointType(f.value)!} />{/if}</span>
-          <span class="cs">{f.hint}</span>
+      {#each kinds as x (x.value)}
+        <button class="card" class:on={kind?.value === x.value} onclick={(e) => (pickKind(x), picked(e))}>
+          <span class="ct"><strong>{x.label}</strong></span>
+          <span class="cs">{x.plain}</span>
         </button>
       {/each}
     {/if}
+  {:else if k === "signal" && resistance}
+    <!-- A resistance's curve by name (v0.9 E313, E319): searched as it's typed, the RTDs then the thermistors, Other last. -->
+    <input class="find" type="search" placeholder="Find a sensor…" aria-label="Find a sensor" bind:value={curveFind} />
+    <div class="curves" role="listbox" aria-label="Sensor">
+      {#each curves as g (g.label)}
+        <div class="cgroup">{g.label}</div>
+        {#each g.list as c (c)}<button class="curve" role="option" aria-selected={point.signal === c} class:on={point.signal === c} onclick={(e) => (pickSignal(c), picked(e))}>{c}</button>{/each}
+      {/each}
+      {#if kindSigs.includes("Other resistance") && "other resistance".includes(curveFind.trim().toLowerCase())}
+        <div class="cgroup">Other</div>
+        <button class="curve" role="option" aria-selected={point.signal === "Other resistance"} class:on={point.signal === "Other resistance"} title="A curve not listed: its exact type in Measures, for reference" onclick={(e) => (pickSignal("Other resistance"), picked(e))}>Other resistance</button>
+      {/if}
+      {#if !curves.length && !"other resistance".includes(curveFind.trim().toLowerCase())}<p class="hint">No sensor matches “{curveFind}”: pick Other resistance, its type typed in Measures.</p>{/if}
+    </div>
+  {:else if k === "signal" && kindBySignal(io)}
+    <!-- An analogue point's signals are its kind's alone (v0.9 E319), its Other last. -->
+    <div class="chips">
+      {#each kindSigs as sg (sg)}<button class="chip" class:on={point.signal === sg} onclick={(e) => (pickSignal(sg), picked(e))}>{isOtherSignal(sg) ? "Other" : sg}</button>{/each}
+    </div>
+    {#if point.signal && isOtherSignal(point.signal)}<p class="hint">An {point.signal.toLowerCase()}: its channel is judged only as far as that.</p>{/if}
   {:else if k === "signal"}
     <!-- A list grouped by family (v0.9 E61), each group ending with its Other. -->
     <select class="sigs" aria-label="Signal" value={point.signal ?? ""} onchange={(e) => { const v = e.currentTarget.value; if (v) { pickSignal(v); picked(e); } else set({ signal: "" }); }}>
@@ -179,9 +254,9 @@
     {#if point.signal && isOtherSignal(point.signal)}<p class="hint">An {point.signal.toLowerCase()}: its channel is judged only as far as that.</p>{/if}
   {:else if k === "sensor"}
     <div class="chips">
-      {#each kinds as kd (kd.value)}<button class="chip" class:on={point.sensor === kd.value} title={kd.hint} onclick={(e) => (set({ sensor: kd.value }), picked(e))}>{kd.label}</button>{/each}
+      {#each sensorKinds as kd (kd.value)}<button class="chip" class:on={point.sensor === kd.value} title={kd.hint} onclick={(e) => (set({ sensor: kd.value }), picked(e))}>{kd.label}</button>{/each}
     </div>
-    {#if kinds.length < 4 && point.signal}<p class="hint">Only what a {point.signal} sensor can be.</p>{/if}
+    {#if sensorKinds.length < 4 && point.signal}<p class="hint">Only what a {point.signal} sensor can be.</p>{/if}
   {:else if k === "measures"}
     <!-- For reference only (v0.9 E61): shown in the schedules; nothing reads them. -->
     <datalist id="measures-list">{#each MEASURES as m (m)}<option value={m}></option>{/each}</datalist>
@@ -287,6 +362,43 @@
   .cs {
     font-size: 12px;
     color: var(--text-2);
+  }
+  /* A resistance's curve by name (v0.9 E319): a search over a list, the RTDs then the thermistors. */
+  .find {
+    width: 100%;
+    margin-bottom: 6px;
+  }
+  .curves {
+    max-height: 300px;
+    overflow-y: auto;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+  }
+  .cgroup {
+    padding: 4px 10px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-2);
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+  }
+  .curve {
+    display: block;
+    width: 100%;
+    padding: 5px 10px;
+    border: none;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    background: none;
+    text-align: left;
+  }
+  .curve:hover {
+    background: var(--hover);
+  }
+  .curve.on {
+    color: var(--accent);
+    background: var(--picked);
+    font-weight: 600;
   }
   .free {
     font-size: 11px;

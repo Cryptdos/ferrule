@@ -140,7 +140,7 @@ describe("E341: a sensor's kind, its loop supply, its reference (KS-01 sheet 33)
     expect(sensorKindsFor("0–10 V").map((k) => k.value)).toEqual(["active-v"]);
     expect(sensorKindsFor(undefined)).toHaveLength(4);
     expect(sensorKindsFor("PT1000")).toHaveLength(1);
-    // Its Sensor step since v0.8 E346.
-    expect(src("PointSetUp.svelte")).toContain("label: \"Sensor\"");
+    // Its Sensor step since v0.8 E346, *Powered* since v0.9 E319 (*Sensor* is a resistance's signal step now).
+    expect(src("PointSetUp.svelte")).toContain('{ key: "sensor", label: "Powered"');
   });
 });

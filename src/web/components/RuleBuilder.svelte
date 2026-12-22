@@ -15,6 +15,7 @@
   import { interlockable } from "../../core/design";
   import type { Editor } from "../editor.svelte";
   import Steps, { type StepDef } from "./Steps.svelte";
+  import { picked } from "../stepnext";
   import ThingChips from "./ThingChips.svelte";
 
   type Draft = { kind: "should" | "never"; on: boolean; conds: { ref: string; on?: boolean }[]; join?: "and" | "or"; note: string; done: boolean };
@@ -102,29 +103,29 @@
 {#snippet body(k: string)}
   {#if k === "kind"}
     <div class="chips">
-      {#each kinds as kd (kd)}<button class="chip" class:on={d.kind === kd} onclick={() => (d.kind = kd)}>{kd === "should" ? "Should be … when" : "Never both"}</button>{/each}
+      {#each kinds as kd (kd)}<button class="chip" class:on={d.kind === kd} onclick={(e) => ((d.kind = kd), picked(e))}>{kd === "should" ? "Should be … when" : "Never both"}</button>{/each}
     </div>
   {:else if k === "should"}
     <div class="chips">
-      <button class="chip" class:on={d.on} onclick={() => (d.on = true)}>on</button>
-      <button class="chip" class:on={!d.on} onclick={() => (d.on = false)}>off</button>
+      <button class="chip" class:on={d.on} onclick={(e) => ((d.on = true), picked(e))}>on</button>
+      <button class="chip" class:on={!d.on} onclick={(e) => ((d.on = false), picked(e))}>off</button>
     </div>
   {:else if k.startsWith("what")}
     {@const i = Number(k.slice(4))}
-    <ThingChips project={editor.project} list={offered} value={d.conds[i]?.ref} exclude={[self, ...d.conds.filter((_, j) => j !== i).map((c) => c.ref)]} onpick={(ref) => (d.conds[i] = { ref, on: d.conds[i]?.ref === ref ? d.conds[i]?.on : undefined })} />
+    <ThingChips project={editor.project} list={offered} value={d.conds[i]?.ref} exclude={[self, ...d.conds.filter((_, j) => j !== i).map((c) => c.ref)]} onpick={(ref, e) => ((d.conds[i] = { ref, on: d.conds[i]?.ref === ref ? d.conds[i]?.on : undefined }), e && picked(e))} />
   {:else if k.startsWith("state")}
     {@const i = Number(k.slice(5))}
     {@const c = d.conds[i]}
     {#if c?.ref}
       {@const t = thing(c.ref)}
       <div class="chips">
-        <button class="chip" class:on={c.on === true} onclick={() => (d.conds[i] = { ref: c.ref, on: true })}>{t?.onWord ?? "on"}</button>
-        <button class="chip" class:on={c.on === false} onclick={() => (d.conds[i] = { ref: c.ref, on: false })}>{t?.offWord ?? "off"}</button>
+        <button class="chip" class:on={c.on === true} onclick={(e) => ((d.conds[i] = { ref: c.ref, on: true }), picked(e))}>{t?.onWord ?? "on"}</button>
+        <button class="chip" class:on={c.on === false} onclick={(e) => ((d.conds[i] = { ref: c.ref, on: false }), picked(e))}>{t?.offWord ?? "off"}</button>
       </div>
     {:else}<p class="hint">Pick what it names first.</p>{/if}
   {:else if k === "another"}
     <div class="chips">
-      <button class="chip" class:on={decided} onclick={() => another()}>Done</button>
+      <button class="chip" class:on={decided} onclick={(e) => (another(), picked(e))}>Done</button>
       {#if d.conds.length < max}
         {#if mode === "interlock"}
           {#if !d.join || d.join === "and"}<button class="chip" onclick={() => another("and")} title="Never on while every condition holds">+ all of</button>{/if}

@@ -8,10 +8,35 @@
    * The page it's in is a row (`display: flex`, `position: relative`) with the page's own column first.
    */
   import type { Snippet } from "svelte";
+  import { tick } from "svelte";
+  import { flyoutFocus, focusables } from "../flyfocus";
+  import { held } from "../keys";
   import Icon from "./Icon.svelte";
   import type { IconName } from "../icons";
 
-  let { title, hint = "", icon = "setup", onclose, children, tabs, foot }: { title: string; hint?: string; icon?: IconName; onclose: () => void; children: Snippet; tabs?: Snippet; foot?: Snippet } = $props();
+  let {
+    title,
+    hint = "",
+    icon = "setup",
+    onclose,
+    children,
+    tabs,
+    foot,
+    done = false,
+    remove,
+  }: {
+    title: string;
+    hint?: string;
+    icon?: IconName;
+    onclose: () => void;
+    children: Snippet;
+    tabs?: Snippet;
+    foot?: Snippet;
+    /** A set-up's *Done*, blue, at its foot's right (v0.9 E305, R54's P15): it keeps what's set and closes, as ✕ does. */
+    done?: boolean;
+    /** Its *Delete*, red, at its foot's left (v0.9 E335): one foot for every fly-out with one. */
+    remove?: { label: string; run: () => void };
+  } = $props();
   /** Wide enough for the list, a page of 720 and the fly-out side by side (ruled 12 Dec 2026: a 1920 × 1080 laptop). */
   const FLYOUT_BESIDE = 1460;
   let w = $state(typeof window === "undefined" ? 1920 : window.innerWidth);
@@ -25,27 +50,71 @@
       if (t && (t.tagName === "SELECT" || t.isContentEditable)) return;
       e.stopImmediatePropagation();
       e.preventDefault();
-      onclose();
+      close();
     };
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
   });
+
+  /**
+   * The keyboard moves into it as it opens (v0.9 E338): onto its open step's first box, else its first step still to
+   * set, else its name or description box. What opened it (a button, a list's row) is kept, and closed by Esc, ✕ or
+   * *Done* the keyboard goes back there. Tab goes through the fly-out first, then on to the page: nothing's trapped.
+   */
+  let aside: HTMLElement | undefined = $state();
+  const opener = typeof document === "undefined" ? null : (document.activeElement as HTMLElement | null);
+  $effect(() => {
+    void tick().then(() => {
+      const to = aside ? flyoutFocus(aside) : null;
+      to?.focus({ preventScroll: true });
+    });
+  });
+  function close() {
+    onclose();
+    if (opener && opener.isConnected && opener !== document.body) void tick().then(() => opener.focus({ preventScroll: true }));
+  }
+  /** Its keys on the fly-out itself, not on the window (a region takes no handler of its own in markup). */
+  $effect(() => {
+    const el = aside;
+    if (!el) return;
+    el.addEventListener("keydown", onkey);
+    return () => el.removeEventListener("keydown", onkey);
+  });
+  /** Tab off its last stop goes on to the page beside it (E338), not round to the top of the window. */
+  function onkey(e: KeyboardEvent) {
+    if (e.key !== "Tab" || held(e, "fly-back") || !aside) return;
+    const own = focusables(aside);
+    if (document.activeElement !== own[own.length - 1]) return;
+    const page = aside.previousElementSibling as HTMLElement | null;
+    const next = page ? focusables(page)[0] : undefined;
+    if (!next) return;
+    e.preventDefault();
+    next.focus();
+  }
 </script>
 
 <svelte:window bind:innerWidth={w} />
 
-<aside class="fly" class:over={w < FLYOUT_BESIDE} role="region" aria-label={title}>
+<aside class="fly" class:over={w < FLYOUT_BESIDE} role="region" aria-label={title} bind:this={aside}>
   <div class="fhead">
     <span class="tile"><Icon name={icon} size={16} /></span>
     <div class="ftitle">
       <strong>{title}</strong>
       {#if hint}<span class="fhint">{hint}</span>{/if}
     </div>
-    <button class="x" title="Close (Esc)" onclick={onclose}>✕</button>
+    <button class="x" title="Close (Esc)" onclick={close}>✕</button>
   </div>
   {#if tabs}<div class="ftabs">{@render tabs()}</div>{/if}
   <div class="fbody">{@render children()}</div>
-  {#if foot}<div class="ffoot">{@render foot()}</div>{/if}
+  {#if foot}<div class="ffoot">{@render foot()}</div>
+  {:else if done || remove}
+    <!-- One foot for every set-up (v0.9 E305, E335; P15): *Delete*, red, at its left, *Done*, blue, at its right. -->
+    <div class="ffoot std">
+      {#if remove}<button class="danger" onclick={remove.run}>{remove.label}</button>{/if}
+      <span class="grow"></span>
+      {#if done}<button class="done" onclick={close} title="Done: what's set is kept, and it closes">Done</button>{/if}
+    </div>
+  {/if}
 </aside>
 
 <style>
@@ -114,6 +183,16 @@
     gap: 8px;
     padding: 8px 12px;
     border-top: 1px solid var(--line);
+  }
+  .ffoot .grow {
+    flex: 1;
+  }
+  /* Blue, as what keeps your work is (R54's P13). */
+  .ffoot .done {
+    background: var(--fill);
+    color: var(--on-fill);
+    border-color: var(--fill);
+    font-weight: 600;
   }
   .x {
     border: none;

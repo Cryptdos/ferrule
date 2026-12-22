@@ -7,12 +7,14 @@
 import { setSlotAddress, updateModule } from "./controllers";
 import { allocate, setPlantDesign, updateChannel, updateDesignPoint } from "./design";
 import type { IoPoint, PlantItem, PointForm, Project } from "./model";
+import { ioTypeOf, kindBySignal } from "./iotype";
 import { OpError, setDevices, updatePlant, updatePoint } from "./ops";
 
 /** A plant's and a module's steps that can be cleared, by key, as their fly-outs have them. */
 export const PLANT_STEPS = ["device", "tag", "system", "connects", "protocol", "network", "mark", "power", "info", "address", "inputs", "outputs"] as const;
 export type PlantStep = (typeof PLANT_STEPS)[number];
-export const POINT_STEPS = ["group", "form", "signal", "sensor", "measures", "goes", "channel", "terms", "sim"] as const;
+/** A point's (v0.9 E319: *IO type* and *What kind* in place of *Group* and *Form*, its form worked out from them). */
+export const POINT_STEPS = ["io", "kind", "signal", "sensor", "measures", "goes", "channel", "terms", "sim"] as const;
 export type PointStepKey = (typeof POINT_STEPS)[number];
 
 /** Whether a plant's step holds something of its own, past its default. */
@@ -86,10 +88,11 @@ export function clearPointStep(project: Project, id: string, name: string, key: 
   const it = plantOf(project, id);
   const pt = it.points?.find((q) => q.name === name);
   if (!pt) throw new OpError(`No point ${name}`);
-  if (key === "group" || key === "form") {
+  if (key === "io" || (key === "kind" && !kindBySignal(ioTypeOf(pt.form)))) {
+    // Its IO type, or a kind that is its form (v0.9 E319): the form goes, and its channel with it.
     if (pt.channel) allocate(project, id, name, null);
     updateDesignPoint(project, id, name, { form: "none" as PointForm });
-  } else if (key === "signal") updateDesignPoint(project, id, name, { signal: "" });
+  } else if (key === "signal" || key === "kind") updateDesignPoint(project, id, name, { signal: "" });
   else if (key === "sensor") updateDesignPoint(project, id, name, { sensor: "" });
   else if (key === "measures") updateDesignPoint(project, id, name, { measures: "", sensorType: "" });
   else if (key === "goes") updateDesignPoint(project, id, name, { goesTo: "channel" });

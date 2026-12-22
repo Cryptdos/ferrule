@@ -4,7 +4,8 @@
  * warning, CK-59; else blue, grey with none).
  */
 import type { Finding } from "../core/checks";
-import { goesTo, pointType, signalsOffered } from "../core/design";
+import { goesTo, pointType, sensorKindsFor, signalsOffered } from "../core/design";
+import { ioTypeOf, kindBySignal, kindOf } from "../core/iotype";
 import type { IoPoint, PlantItem, Project } from "../core/model";
 import { plantLabel } from "../core/ops";
 import { plantTodo, pointTodo, type PlantStep } from "../core/steps";
@@ -24,15 +25,17 @@ export type PointStep = { key: string; label: string; set: boolean };
  */
 export function pointSteps(project: Project, plant: PlantItem, point: IoPoint): PointStep[] {
   const formed = point.form !== "none";
-  const out: PointStep[] = [
-    { key: "group", label: "Group", set: formed },
-    { key: "form", label: "Form", set: formed },
-  ];
-  if (!formed) return out;
+  // *IO type* and *What kind* (v0.9 E319), in place of *Group* and *Form*: the form is worked out from them.
+  const io = ioTypeOf(point.form);
+  const out: PointStep[] = [{ key: "io", label: "IO type", set: formed }];
+  if (!formed) return [...out, { key: "kind", label: "What kind", set: false }];
+  // An analogue point's kind is its signal's family, so it's set with its signal; the rest's is their form.
+  if (io !== "COMMS") out.push({ key: "kind", label: "What kind", set: !kindBySignal(io) || !!kindOf(point) });
   const t = pointType(point.form);
   const where = goesTo(point);
-  if (signalsOffered(project, plant, point).length) out.push({ key: "signal", label: "Signal", set: !!point.signal });
-  if (point.form === "analogue-out" && !plant.module) out.push({ key: "sensor", label: "Sensor", set: !!point.sensor });
+  if (signalsOffered(project, plant, point).length) out.push({ key: "signal", label: kindOf(point)?.value === "resistance" ? "Sensor" : "Signal", set: !!point.signal });
+  // Its sensor's kind only where its signal leaves more than one (a current: loop-powered or active); else it's set by itself.
+  if (point.form === "analogue-out" && !plant.module && point.signal && sensorKindsFor(point.signal).length > 1) out.push({ key: "sensor", label: "Powered", set: !!point.sensor });
   if (t) out.push({ key: "goes", label: "Goes to", set: !pointTodo(point, "goes") });
   if (t && where !== "panel") out.push({ key: "channel", label: "Channel", set: !!point.channel });
   out.push({ key: "terms", label: "Terminals", set: !!point.pins.length && point.pins.every((x) => !!point.roles?.[x]) });

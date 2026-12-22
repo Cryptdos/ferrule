@@ -1,16 +1,16 @@
 <script lang="ts">
   /**
-   * A system picked in Equipment (v0.8 E292; once Design's Properties): its name and order. A plant's settings are
+   * A system picked in Equipment (v0.8 E292; once Design's Properties): its name, edited in place (v0.9 E327: its
+   * *Move up* and *Move down* went, as systems are dragged, E315, and *Delete* is in its page's ···). A plant's settings are
    * `PlantSetUp`'s steps (v0.8 E348), a point's `PointSetUp`'s and its interlocks and expectations `RuleSection`'s
    * (v0.8 E346, E347). Every field saves when you leave it.
    */
-  import { deleteSystem, moveSystem, renameSystem } from "../../core/design";
+  import { renameSystem } from "../../core/design";
   import type { Editor } from "../editor.svelte";
   import { SUPPLY_CHOICES } from "../../core/supplies";
 
   let { editor, part }: { editor: Editor; part: "system" } = $props();
   const pick = $derived(editor.designPick);
-  const systems = $derived(editor.project.systems ?? []);
 </script>
 
 <div class="dprops">
@@ -26,14 +26,6 @@
           }}
         />
       </label>
-      <div class="actions">
-        <button onclick={() => editor.apply((p) => moveSystem(p, name, -1))} disabled={systems.indexOf(name) <= 0}>Move up</button>
-        <button onclick={() => editor.apply((p) => moveSystem(p, name, 1))} disabled={systems.indexOf(name) >= systems.length - 1}>Move down</button>
-        <button class="danger" title="Its plant stays, with no system" onclick={() => {
-          editor.apply((p) => deleteSystem(p, name));
-          editor.designPick = { plant: [] };
-        }}>Delete system</button>
-      </div>
     {/if}
   </div>
   <datalist id="ferrule-supplies">{#each SUPPLY_CHOICES as s (s)}<option value={s}></option>{/each}</datalist>
@@ -59,12 +51,6 @@
     gap: 2px;
     font-size: 12px;
     color: var(--text-2);
-  }
-  .actions {
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
-    margin-top: 6px;
   }
 
 </style>

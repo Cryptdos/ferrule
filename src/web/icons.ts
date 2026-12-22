@@ -44,6 +44,11 @@ export const ICONS = {
   up: '<path d="M6 14l6-6 6 6"/>',
   down: '<path d="M6 10l6 6 6-6"/>',
   trash: '<path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13"/>',
+  // *Clear* on a step (v0.9 E329): it empties it, as an eraser does, not ✕, which takes off or deletes.
+  eraser: '<path d="M15.5 4.5l4 4-9.5 9.5H6l-2.5-2.5z"/><path d="M10.5 9.5l4 4"/><path d="M13 19.5h7"/>',
+  // A module moved along its rail (v0.9 E323): one place left, or right.
+  left: '<path d="M14 6l-6 6 6 6"/>',
+  right: '<path d="M10 6l6 6-6 6"/>',
   section: '<rect x="4" y="5" width="16" height="14" stroke-dasharray="3 2"/>',
   cloud:
     '<path d="M7 18a3 3 0 0 1-.5-6 4 4 0 0 1 7.7-2A3.5 3.5 0 0 1 18 13.5a2.5 2.5 0 0 1-.5 4.5z"/>',
@@ -65,6 +70,8 @@ export const ICONS = {
   simulate: '<path d="M7 4l12 8-12 8z"/>',
   renumber: '<path d="M9 4L7 20M17 4l-2 16M4 9h16M3 15h16"/>',
   templates: '<rect x="7" y="3" width="13" height="15" rx="1"/><path d="M4 7v14h12"/><path d="M10 8h7M10 11h7M10 14h4"/>',
+  // A system (v0.9 E327): plant grouped, two in a dashed box.
+  system: '<rect x="3" y="4" width="18" height="16" rx="1" stroke-dasharray="3 2"/><circle cx="8.5" cy="12" r="2.6"/><circle cx="15.5" cy="12" r="2.6"/>',
   plant: '<circle cx="12" cy="12" r="8"/><path d="M12 12l-2-5M12 12l5 2M12 12l-3 4"/><circle cx="12" cy="12" r="1"/>',
   controllers: '<rect x="5" y="3" width="14" height="18" rx="1"/><path d="M5 7h14M5 17h14"/><path d="M8 20v1M11 20v1M14 20v1M17 20v1"/><path d="M9 10h2M9 13h2M13 10h2M13 13h2"/>',
   distribution: '<path d="M3 6h18" stroke-width="3"/><path d="M7 6v12M12 6v12M17 6v12"/><circle cx="7" cy="6" r="1"/><circle cx="12" cy="6" r="1"/><circle cx="17" cy="6" r="1"/>',

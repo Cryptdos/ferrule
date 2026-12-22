@@ -19,7 +19,8 @@ describe("v0.9 E52: + Add equipment at the list's head", () => {
     const add = view.indexOf('aria-label="Add equipment"');
     expect(head).toBeGreaterThan(0);
     expect(add).toBeGreaterThan(head);
-    expect(add).toBeLessThan(view.indexOf("▾ Networks ·"));
+    // Its heading folds since v0.9 E307, its arrow a mark of its own.
+    expect(add).toBeLessThan(view.indexOf(" Networks · {nets.length}"));
     expect(view).not.toContain("+ Add equipment…");
   });
 });

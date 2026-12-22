@@ -70,7 +70,8 @@ describe("v0.9 E132: a set-up step can be cleared", () => {
     expect(back(p).plant.find((x) => x.id === item.id)!.points!.find((q) => q.name === name)!.todo).toEqual(["goes"]);
     answerStep(p, item.id, "goes", name);
     expect(pointSteps(p, item, at()).find((s) => s.key === "goes")!.set).toBe(true);
-    clearPointStep(p, item.id, name, "form");
+    // Its IO type cleared (v0.9 E319, in place of its Form): its form goes.
+    clearPointStep(p, item.id, name, "io");
     expect(at().form).toBe("none");
     expect(POINT_STEPS).toContain("sim");
   });

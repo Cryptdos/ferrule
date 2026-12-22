@@ -1,5 +1,7 @@
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { held } from "../keys";
+  import { listKeys, onHead, revealPicked } from "../listkeys";
+  import { tick as settled, untrack, type Snippet } from "svelte";
   /**
    * Equipment's *Parts* list (v0.8 E265, once Design's Devices view, v0.5 A70): everything drawn that needs a device,
    * grouped by kind (plant has its own list, *Plant*). A device is picked in a line's drop-down, or for the ticked lines
@@ -7,6 +9,7 @@
    * themselves are in the Devices window (v0.8 E266).
    */
   import { DEVICE_GROUPS, deviceRows, rowHasDevice, rowLeft, rowPlaced, stripDevices, type DeviceGroup, type DeviceRow } from "../../core/devicerows";
+  import { markOf, type Mark } from "../checkdots";
   import { elementFlags } from "../checkdots";
   import type { Editor } from "../editor.svelte";
 
@@ -20,6 +23,16 @@
   /** Check's dot on a part (v0.8 E348): a finding that picks it. */
   const flags = $derived(elementFlags(editor.findings));
   const flagOf = (r: DeviceRow) => (r.key.startsWith("el:") ? flags.get(r.key.slice(3)) : undefined);
+  /**
+   * Its row's mark, the one every list has (v0.9 E326; E68, E131's `markOf()`): *1*, amber, with no device yet; a finding
+   * in its colour; *!* where Check's is all that's left. Before E326 a part's was a plain dot, its device *● none yet*.
+   */
+  function markFor(r: DeviceRow): Mark | undefined {
+    const f = flagOf(r);
+    const id = r.key.startsWith("el:") ? r.key.slice(3) : "";
+    const said = f ? editor.findings.filter((x) => x.level !== "info" && (x.ids ?? []).includes(id)).map((x) => x.message).join("\n") : "";
+    return markOf(rowLeft(r) ? 1 : 0, rowLeft(r) ? ["No device yet: pick one on its page, or tick it and Set device"] : [], f ? { level: f, said } : undefined);
+  }
   const counts = $derived({ nodevice: every.filter(rowLeft).length, notplaced: every.filter((r) => !rowPlaced(editor.project, r.key)).length, check: every.filter((r) => flagOf(r)).length });
   const rows = $derived(
     every.filter((r) => {
@@ -38,6 +51,16 @@
   let folded: string[] = $state([]);
   const allFolded = $derived(groups.length > 0 && groups.every((g) => folded.includes(g.key)));
   const fold = (k: string) => (folded = folded.includes(k) ? folded.filter((x) => x !== k) : [...folded, k]);
+  /** The pick in sight (v0.9 E336): a part picked from outside the list unfolds its group and is scrolled to. */
+  let scrollBox: HTMLElement | undefined = $state();
+  $effect(() => {
+    const key = editor.designPick.row;
+    untrack(() => {
+      const g = key ? every.find((r) => r.key === key)?.group : undefined;
+      if (g && folded.includes(g)) fold(g);
+      void settled().then(() => revealPicked(scrollBox));
+    });
+  });
 
   const ticked = (k: string) => editor.deviceTicks.includes(k);
   function tick(k: string, on: boolean) {
@@ -53,8 +76,27 @@
     if (editor.deviceTicks.some((k) => !keys.has(k))) editor.deviceTicks = editor.deviceTicks.filter((k) => keys.has(k));
   });
 
-  function pickRow(r: DeviceRow) {
+  /**
+   * A row clicked (v0.9 E325, P18): picked and its page opened; with Ctrl, ticked or unticked; with Shift, the range from
+   * the last one ticked ticked, along the rows as they're shown. A strip's rows are never ticked (v0.9 E214).
+   */
+  let anchor = "";
+  const shownKeys = $derived(groups.filter((g) => g.key !== "strips" && !folded.includes(g.key)).flatMap((g) => g.rows.map((r) => r.key)));
+  function pickRow(r: DeviceRow, e?: MouseEvent) {
+    const tickable = !r.key.startsWith("strip:");
+    if (e && tickable && held(e, "list-tick")) {
+      tick(r.key, !ticked(r.key));
+      anchor = r.key;
+      return;
+    }
+    if (e && tickable && held(e, "list-range")) {
+      const from = shownKeys.indexOf(anchor || editor.designPick.row || r.key);
+      const to = shownKeys.indexOf(r.key);
+      if (from >= 0 && to >= 0) editor.deviceTicks = [...new Set([...editor.deviceTicks, ...shownKeys.slice(Math.min(from, to), Math.max(from, to) + 1)])];
+      return;
+    }
     editor.designPick = { plant: [], row: r.key };
+    anchor = r.key;
   }
   /**
    * The ticked rows (v0.8 E348): *n picked · Set device · Like these · Clear* in the list's head. *Set device* gives them
@@ -92,7 +134,7 @@
     <button class="chip" class:on={filter === "notplaced"} onclick={() => (filter = "notplaced")}>Not placed {counts.notplaced}</button>
     <button class="chip" class:on={filter === "check"} onclick={() => (filter = "check")} title="Check flags them">Check {counts.check}</button>
   </div>
-  <div class="scroll">
+  <div class="scroll" use:listKeys={{ editor, name: "Parts" }} bind:this={scrollBox}>
     {#if !every.length}
       <p class="hint pad">Nothing yet. Parts show here once they're drawn in Draft, modules once they're made.</p>
     {:else if !rows.length}
@@ -104,16 +146,19 @@
       {@const all = g.rows.every((r) => ticked(r.key))}
       {@const some = g.rows.some((r) => ticked(r.key))}
       {@const gleft = g.rows.filter(rowLeft).length}
-      <div class="ghead">
-        <button class="fold" onclick={() => fold(g.key)} title={folded.includes(g.key) ? "Show its rows" : "Fold it away"}>{folded.includes(g.key) ? "▸" : "▾"}</button>
+      <!-- A group's count of what's left (v0.9 E326): amber, red only where one of them is an error. -->
+      {@const gerr = g.rows.some((r) => flagOf(r) === "error")}
+      <!-- A click anywhere on it folds it (v0.9 E307), lit on hover as one button; its tick box does its own. -->
+      <div class="ghead" role="button" tabindex="-1" aria-expanded={!folded.includes(g.key)} title={folded.includes(g.key) ? "Show its rows" : "Fold it away"} onclick={onHead(() => fold(g.key))} onkeydown={() => {}}>
+        <span class="fold" aria-hidden="true">{folded.includes(g.key) ? "▸" : "▾"}</span>
         {#if ticks}<input type="checkbox" checked={all} indeterminate={some && !all} onchange={(e) => tickGroup(g.key, e.currentTarget.checked)} title="Tick every line in the group" />{:else}<span class="notick"></span>{/if}
-        <button class="gname" onclick={() => fold(g.key)}>{g.label} ({g.rows.length})</button>
-        {#if gleft}<span class="left">{gleft} left</span>{/if}
+        <span class="gname">{g.label} ({g.rows.length})</span>
+        {#if gleft}<span class="left" class:error={gerr}>{gleft} left</span>{/if}
       </div>
       {#if !folded.includes(g.key)}
         {#each g.rows as r (r.key)}
-          <div class="row" class:picked={editor.designPick.row === r.key} class:ticked={ticked(r.key)} role="button" tabindex="-1" onclick={() => pickRow(r)} onkeydown={() => {}}>
-            {#if ticks}<input type="checkbox" checked={ticked(r.key)} onclick={(e) => e.stopPropagation()} onchange={(e) => tick(r.key, e.currentTarget.checked)} />{:else}<span class="notick"></span>{/if}
+          <div class="row" class:picked={editor.designPick.row === r.key} class:ticked={ticked(r.key)} role="button" tabindex="-1" onclick={(e) => pickRow(r, e)} onkeydown={() => {}}>
+            {#if ticks}<input type="checkbox" tabindex="-1" checked={ticked(r.key)} onclick={(e) => ((anchor = r.key), e.stopPropagation())} onchange={(e) => tick(r.key, e.currentTarget.checked)} aria-label="Tick {r.tag}" />{:else}<span class="notick"></span>{/if}
             <span class="tag">{r.tag}</span>
             <span class="what">{r.what}</span>
             {#if r.key.startsWith("strip:")}
@@ -127,9 +172,9 @@
               <span class="dev" title="Its size is worked out from its thread and its ways: a device is only for a bar of a size of its own">by its size</span>
             {:else}
               <!-- Its device as text (v0.8 E348): picked on its page. -->
-              <span class="dev" class:none={!r.device} title={r.device ? r.device.name : "No device yet: pick one on its page, or tick it and Set device"}>{r.device ? r.device.name : "● none yet"}</span>
+              <span class="dev" class:none={!r.device} title={r.device ? r.device.name : "No device yet: pick one on its page, or tick it and Set device"}>{r.device ? r.device.name : "none yet"}</span>
             {/if}
-            {#if flagOf(r)}<span class="dot {flagOf(r)}" title="Check flags it"></span>{/if}
+            {#if markFor(r)}<span class="dot {markFor(r)!.level}" title={markFor(r)!.said}>{markFor(r)!.text}</span>{/if}
           </div>
         {/each}
       {/if}
@@ -191,23 +236,25 @@
     background: var(--raised);
     border-bottom: 1px solid var(--line);
     font-size: 13px;
-  }
-  .fold,
-  .gname {
-    border: none;
-    background: none;
-    padding: 0;
     cursor: pointer;
-    text-align: left;
-    font: inherit;
+  }
+  /* Lit on hover as one button (v0.9 E307): the rows' hover over its own tint. */
+  .ghead:hover {
+    background-image: linear-gradient(var(--hover), var(--hover));
+  }
+  .fold {
+    color: var(--text-2);
   }
   .gname {
     font-weight: 600;
   }
   .left {
     justify-self: end;
-    color: var(--error);
+    color: var(--warn);
     font-size: 12px;
+  }
+  .left.error {
+    color: var(--error);
   }
   /* A part's row (v0.8 E348): its tick, its tag, what it is under it, then its device as text; Check's dot at its right. */
   .row {
@@ -253,20 +300,25 @@
   .dev {
     color: var(--text);
   }
-  .dev.none,
-  button.strip.none {
-    color: var(--warn);
+  .dev.none {
+    color: var(--text-3);
   }
   button.strip {
     text-align: left;
     justify-self: start;
   }
+  /* The one mark (v0.9 E326), as the plant list's: a count in Check's colour, or *!*. */
   .dot {
     grid-column: 3;
     grid-row: 1;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
+    min-width: 16px;
+    height: 16px;
+    border-radius: 8px;
+    padding: 0 4px;
+    font-size: 10px;
+    line-height: 16px;
+    text-align: center;
+    color: var(--on-accent);
   }
   .dot.error {
     background: var(--error);

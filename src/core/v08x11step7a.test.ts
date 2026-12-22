@@ -18,7 +18,8 @@ describe("E292: Equipment has no Properties column", () => {
   });
   test("a plant's settings are its Set up fly-out (v0.8 E348); a point's the fly-out too (E321's panel); a system's on its page", () => {
     const m = markup(page);
-    const fly = m.indexOf('<Flyout title="Set up: {plantLabel(plant)}"');
+    // Titled by its kind and its name since v0.9 E328.
+    const fly = m.indexOf('<Flyout title="Plant: {plantLabel(plant)}"');
     expect(fly).toBeGreaterThan(0);
     expect(m.indexOf("<PlantSetUp {editor} {plant} />")).toBeGreaterThan(fly);
     expect(m).toContain("<PointFly {editor} {plant} {point} onclose={closePoint} />");

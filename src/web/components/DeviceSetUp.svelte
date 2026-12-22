@@ -13,6 +13,7 @@
   import { deviceLibrary } from "../devices.svelte";
   import type { Editor } from "../editor.svelte";
   import Steps, { type StepDef } from "./Steps.svelte";
+  import { picked } from "../stepnext";
 
   let { editor, keys }: { editor: Editor; keys: string[] } = $props();
 
@@ -76,7 +77,7 @@
 {#snippet body(k: string)}
   {#if k === "kind"}
     {#if kinds.length}
-      <div class="chips">{#each kinds as kd (kd)}<button class="chip" class:on={kind === kd} onclick={() => (kindPick = kd)}>{kindLabel(kd)}</button>{/each}</div>
+      <div class="chips">{#each kinds as kd (kd)}<button class="chip" class:on={kind === kd} onclick={(e) => ((kindPick = kd), picked(e))}>{kindLabel(kd)}</button>{/each}</div>
     {:else}
       <p class="hint">These parts take no one kind of device: tick parts of one kind.</p>
     {/if}
@@ -92,11 +93,12 @@
     {:else}
       <p class="hint">Nothing to narrow: its devices don't differ in what they say.</p>
     {/each}
-    <button class="link" onclick={() => (saidAny = true)}>Any will do</button>
+    <!-- A pick that ends the step (v0.9 E289, R54's P14); a column's chips only narrow, so it's kept open for more. -->
+    <button class="link" onclick={(e) => ((saidAny = true), picked(e))}>Any will do</button>
   {:else if k === "device"}
     {#if useLib && !deviceLibrary.loaded}<p class="hint">Reading the library…</p>{/if}
     {#each offered as c (c.id + (c.lib ? "L" : ""))}
-      <button class="dev" class:on={!c.lib && current?.id === c.id} onclick={() => give(c)}>
+      <button class="dev" class:on={!c.lib && current?.id === c.id} onclick={(e) => (give(c), picked(e))}>
         <span class="name">{c.d.name}{#if c.lib}<span class="pill">library</span>{/if}</span>
         <span class="says">{says(c.d) || "says nothing yet"}</span>
       </button>

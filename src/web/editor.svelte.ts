@@ -254,7 +254,7 @@ export class Editor {
    * The bottom bar's left side and where the pointer is (v0.8 E289), from the active tile's canvas: what's hovered or the
    * tool in use and its keys, read from the one table of keys (E207); the pointer's place; the zoom.
    */
-  bar: { title: string; rows: { id: string; key: string; does: string; lit: boolean }[]; place: string; zoom: string } | null = $state(null);
+  bar: { title: string; rows: { id: string; key: string; does: string; lit: boolean }[]; place: string; zoom: string; list?: boolean } | null = $state(null);
   message: string = $state("");
   /** A question with named answers, each its own change (v0.6 E4's colour pop-up). */
   ask: { text: string; answers: { label: string; run: () => void }[] } | null = $state(null);

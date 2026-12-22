@@ -1961,7 +1961,7 @@
   - **Ruled 21 Dec 2026: the build sweeps them all,** every window and fly-out, and lists any button that's none of the three, for you to rule. It's one of E319's rules.
   - *To look at once built:* the sweep's list; *New plant*, *Suggest*, a point's set-up and a system's delete.
 
-- [ ] **E305. A point's set-up closes from its button, and has *Done*.** *Tweak (T6). The point's fly-out (`PointFly.svelte`: its frame, ✕ and *Delete point*), its button on the points' table (`DesignTable.svelte`).* *Your note:* clicking the point set-up button again doesn't close it; there's a *Delete* and an ✕, but nothing tells you that closing keeps what you've set.
+- [x] **E305. A point's set-up closes from its button, and has *Done*.** *Built: PR 560.* *Tweak (T6). The point's fly-out (`PointFly.svelte`: its frame, ✕ and *Delete point*), its button on the points' table (`DesignTable.svelte`).* *Your note:* clicking the point set-up button again doesn't close it; there's a *Delete* and an ✕, but nothing tells you that closing keeps what you've set.
   - **Ruled 21 Dec 2026:**
     - The button toggles: clicked again, the set-up closes.
     - *Done*, blue (E304), at the foot: it keeps what's set and closes. The ✕ keeps it too, as now.
@@ -1974,7 +1974,7 @@
     - *New terminal* at its foot adds one to the plant and ticks it, without leaving the step.
   - *To look at once built:* a fan's *Enable* given terminals 1 and 2 by ticks alone; one moved from *Fault*.
 
-- [ ] **E307. A click anywhere on a header folds it.** *Tweak (T8). A system's header (`.ghead`, `PlantList.svelte`), the controller's (E312), every foldable header in Design.* *Your note:* you have to click the arrow itself.
+- [x] **E307. A click anywhere on a header folds it.** *Built: PR 560.* *Tweak (T8). A system's header (`.ghead`, `PlantList.svelte`), the controller's (E312), every foldable header in Design.* *Your note:* you have to click the arrow itself.
   - **Ruled 21 Dec 2026:** the whole header row folds and unfolds, lit on hover so it reads as one button. A button inside it (its name to rename, its ··· menu) does only its own job. The same for every foldable header in Design; E319 checks for any missed.
 
 - [ ] **E308. *Hide terminal numbers* in the one line.** *Tweak (T9). `formatQuickEntry()` and `parseQuickEntry()` (`points.ts`), `setQuickEntry()` (`ops.ts`), `numbersHidden()` (`terminals.ts`), *In one line* (`TerminalsBody.svelte`), the MCP tool's description of the line (`mcp-tools.ts`).* *Your notes:* copying the one line from one extract fan to the next was amazing, a great time saver; could *Hide terminal numbers* go with it?
@@ -2007,12 +2007,12 @@
   - E316 is the same rule in Design's lists. It's one of E319's rules.
   - *To look at once built:* two power rails given one name at both ends; three relays with a mixed setting.
 
-- [ ] **E312. One way into the controller.** *Tweak (T13). `ControllerView.svelte` (its header, *A? Panel controller*, and *Overview*).* *Your note:* *Overview* opens the same page as the controller's header, which holds its description, its modules' set-up and *Delete controller* but doesn't look like a button, so *Overview* is a second way to the same place.
+- [x] **E312. One way into the controller.** *Built: PR 560.* *Tweak (T13). `ControllerView.svelte` (its header, *A? Panel controller*, and *Overview*).* *Your note:* *Overview* opens the same page as the controller's header, which holds its description, its modules' set-up and *Delete controller* but doesn't look like a button, so *Overview* is a second way to the same place.
   - **Ruled 21 Dec 2026:**
     - The header folds and unfolds the controller, as a system's does (E307), and is no longer a hidden button.
     - The row under it, *Overview* now, is named for what it opens, *Controller: set-up and channels*: the one way to its page, with its description, its modules, its spare IO (E317) and *Delete controller*. *From the sweep, 21 Dec 2026:* by E327 its *Delete* is in its head's ···, and by E317 (B11) the page holds *Spare IO wanted*, its figures being the Needs line's.
 
-- [ ] **E313. Resistance sensors: the curves controllers read.** *Tweak (N2). `READ_GROUPS` (`model.ts`: *Resistance (passive)* has PT100, PT1000, Ni1000, NTC 10k, NTC 20k and *Other resistance*), a module device's signal ticks (`READ_NAMED`).* *Your note:* a list of the thermistor and RTD curves controllers use, from a controller maker's lettered table. Ferrule draws and checks no curves (ruled 15 Dec 2026), so these are names only.
+- [x] **E313. Resistance sensors: the curves controllers read.** *Built: PR 560.* *Tweak (N2). `READ_GROUPS` (`model.ts`: *Resistance (passive)* has PT100, PT1000, Ni1000, NTC 10k, NTC 20k and *Other resistance*), a module device's signal ticks (`READ_NAMED`).* *Your note:* a list of the thermistor and RTD curves controllers use, from a controller maker's lettered table. Ferrule draws and checks no curves (ruled 15 Dec 2026), so these are names only.
   - **Ruled 21 Dec 2026, the group's list:**
     - RTDs: PT100, PT1000, Ni1000, Ni1000 TK5000.
     - Thermistors: NTC 10k, NTC 20k, 10K3A1, 10K4A1, 20K6A1, 2.2K3A1, 3K3A1, 30K6A1, 50K6A1, 100K6A1.
@@ -2068,7 +2068,7 @@
   - **Mock-ups, ruled 21 Dec 2026 as drawn:** `mockups\ux-review\e318-compact-list.png` (wide: one line a row in columns, tick box, *Tag*, *Description*, *Points* in their IO colours, Check's mark; a header naming the columns; a group's own tick and count; about 30 rows at 1080 high against 12) and `e318-compact-list-narrow.png` (two lines a row). The list's head: *New system*, *New plant*, *Import* (E300), *Sort by: Tag ▾* (E297), the *Compact* switch, *Collapse all*; then the search and the chips. The bar's edge drags.
   - *To look at once built:* Level 4's 43 plant in compact rows at two widths.
 
-- [ ] **E319. A UX and UI review of Design, before anything else in Design is built.** *Review, first of the two (E320 follows it). Every window, fly-out and step in Design. Started 21 Dec 2026: `ux-review-design.md` in this folder.* *Your words:* this is most of the UI for the whole project, and it's vital that it's consistent, usable and capable. It builds on the Design review of 15 Dec 2026 (`design-review.md`: the Equipment page as the strong design the rest of Design follows).
+- [x] **E319. A UX and UI review of Design, before anything else in Design is built.** *Built: PR 560.* *Review, first of the two (E320 follows it). Every window, fly-out and step in Design. Started 21 Dec 2026: `ux-review-design.md` in this folder.* *Your words:* this is most of the UI for the whole project, and it's vital that it's consistent, usable and capable. It builds on the Design review of 15 Dec 2026 (`design-review.md`: the Equipment page as the strong design the rest of Design follows).
   - **Ruled 21 Dec 2026, how it's done:**
     1. Every window, fly-out and step in Design, a screenshot each, so nothing's missed.
     2. The rules they should all follow, written down and numbered as the R rules are.
@@ -2125,17 +2125,17 @@
   - **Ruled 21 Dec 2026:** the card is the one place. Each row has a drag handle to reorder, as the equipment's ports card has (`grip`), and a ✕; addresses and *Fill down* as now; sets as rows that open, as now; E291's switches rows like any device. *Put a device on it…* and *+ Set* are the card's actions at its right (P6). Where the port is wired and the order is the drawing's, there's no reordering, as now.
   - The fly-out keeps only *Set up*, with no tabs.
 
-- [ ] **E322. *New plant*'s *Throw away* and *Done* once, at the fly-out's foot.** *Tweak (B2). `NewPlant.svelte` (the pair in the page's head and again in the fly-out's foot).* Breaks P22 and P13.
+- [x] **E322. *New plant*'s *Throw away* and *Done* once, at the fly-out's foot.** *Built: PR 560.* *Tweak (B2). `NewPlant.svelte` (the pair in the page's head and again in the fly-out's foot).* Breaks P22 and P13.
   - **Ruled 21 Dec 2026:** the pair at the fly-out's foot only (P15). The page's head keeps its title and its line, *being set up · pick where it starts from*.
   - **Ruled with it:** while *Done* is greyed, its hover says why, *Pick where it starts from first*, as *Unallocate*'s does (*Pick an allocated point first*). It says *Add it to the list, picked* today, greyed or not.
 
-- [ ] **E323. A module's *Move* as two arrow icons.** *Tweak (B3), as v0.9 E48 ruled. A module page's head (`ControllerView.svelte`: *← Move*, *Move →* as text buttons beside the *Terminals*, *Set up* and ··· icons).* Breaks P4.
+- [x] **E323. A module's *Move* as two arrow icons.** *Built: PR 560.* *Tweak (B3), as v0.9 E48 ruled. A module page's head (`ControllerView.svelte`: *← Move*, *Move →* as text buttons beside the *Terminals*, *Set up* and ··· icons).* Breaks P4.
   - **Ruled 21 Dec 2026:** two arrow icons, each with its hover hint (P12), *Move it one place left along the rail* and *…right*, before the other three. Dragging a module along the rail stays.
 
 - [ ] **E324. *+ Equipment ▾*, a menu button.** *Tweak (B4). *+ Add equipment* in Network's list head (`NetworkView.svelte`: a `<select>`), `EQUIPMENT_KINDS` (`equipment.ts`).* *As found:* *+ Network ▾* and *+ Module ▾* are menu buttons; *+ Add equipment* is a list box that looks and acts differently.
   - **Ruled 21 Dec 2026 (P23):** ***+ Equipment ▾***, a menu button: Switch, Gateway, Level converter, Serial converter, Pulse converter, DALI converter, Media converter, Patch point. Picking one adds it and opens its set-up, as now, with a generic description to start (*Gateway 3*, E290).
 
-- [ ] **E325. Several picked by tick boxes, in every list.** *Tweak (B5), settling P18. Parts' list and the Devices window (tick boxes with a group tick, `DevicesView.svelte`), *Devices on it* (ticks for *Fill down*), the plant list (no way to pick several), `keys.ts` (R41's *select-add* on a sheet).* E315 and E316 had ruled Ctrl or Shift and a click.
+- [x] **E325. Several picked by tick boxes, in every list.** *Built: PR 560.* *Tweak (B5), settling P18. Parts' list and the Devices window (tick boxes with a group tick, `DevicesView.svelte`), *Devices on it* (ticks for *Fill down*), the plant list (no way to pick several), `keys.ts` (R41's *select-add* on a sheet).* E315 and E316 had ruled Ctrl or Shift and a click.
   - **Ruled 21 Dec 2026:** tick boxes in every list that acts on several, as Parts and Network have.
     - A plain click picks one row and opens its page, as now.
     - Ctrl and a click ticks or unticks one; Shift and a click ticks the range from the last one ticked, so *01 to 14* is two clicks: as any Windows list does, so R41's *keys people already know keep their meaning*. A row of its own in `keys.ts`, for lists.
@@ -2143,18 +2143,18 @@
     - With several ticked, the page shows what they share (E311, E316); the foot counts them, as now (*3 picked*).
   - E315's *Move to* and E316's shared settings use these ticks.
 
-- [ ] **E326. Check's mark the same on every list's rows.** *Tweak (B6). The one mark (v0.9 E68, E131: `markOf()` in `checkdots.ts`), Parts' rows (`DevicesView.svelte`: a plain `dot`, *● none yet*, and a red *N left* on a group), Network's rows (no mark).* Breaks P3.
+- [x] **E326. Check's mark the same on every list's rows.** *Built: PR 560.* *Tweak (B6). The one mark (v0.9 E68, E131: `markOf()` in `checkdots.ts`), Parts' rows (`DevicesView.svelte`: a plain `dot`, *● none yet*, and a red *N left* on a group), Network's rows (no mark).* Breaks P3.
   - *As found (corrected from the review's first pass):* the one mark is a number, the steps left to set, in Check's colour (red for an error, amber otherwise), or *!* where a finding is all that's left. Plant and module rows have it.
   - **Ruled 21 Dec 2026:** Parts' and Network's rows take it. A part with no device shows *1*, amber; a finding shows in its colour; *!* where Check is all that's left. A group's count of what's left is amber, red only where one is an error.
 
-- [ ] **E327. A system's page and the controller's page as every other page.** *Tweak (B7). The system's page (*Name*, *Move up*, *Move down*, a red *Delete system* in sight), the controller's (`ControllerView.svelte`: *Description*, *Prefix*, *Module views*, a red *Delete controller* in sight).* Breaks P4 and P5.
+- [x] **E327. A system's page and the controller's page as every other page.** *Built: PR 560.* *Tweak (B7). The system's page (*Name*, *Move up*, *Move down*, a red *Delete system* in sight), the controller's (`ControllerView.svelte`: *Description*, *Prefix*, *Module views*, a red *Delete controller* in sight).* Breaks P4 and P5.
   - **Ruled 21 Dec 2026:** both heads as P4: icon tile, title, summary (*System 1 · 14 plant*; *A5-6 · the panel's controller · 8 modules*), and ··· at the right with *Delete*, red, last. A system's *Delete* asks what becomes of its plant (E310).
   - Their settings stay edited in place on the page: the system's name; the controller's description, *Module views* and *Spare IO wanted* (E317). The controller's *Prefix* box goes (E288). *Move up* and *Move down* go, as systems are dragged (E315).
 
-- [ ] **E328. A fly-out titled by its kind and its name.** *Tweak (B8). Every fly-out's head (`Flyout.svelte`'s `title`): *Set up: U1-8*, *Set up: A33-7*, but *Point: Run* and *Network: LAN through a switch*.*
+- [x] **E328. A fly-out titled by its kind and its name.** *Built: PR 560.* *Tweak (B8). Every fly-out's head (`Flyout.svelte`'s `title`): *Set up: U1-8*, *Set up: A33-7*, but *Point: Run* and *Network: LAN through a switch*.*
   - **Ruled 21 Dec 2026:** *Plant: U1-8*, *Point: Run*, *Module: A33-7*, *Network: LAN through a switch*, *Equipment: X18-21*, and so on for every fly-out, as a point's tabs would make *Set up: Run* read wrongly over *Expectations*. The line under it stays (*Supply fan · 7 of 7 set · Esc closes it*). *New plant* stays, as it's being made. P9's example is reworded with it.
 
-- [ ] **E329. A done step opens on a click, and its answer isn't cut short.** *Tweak (B9). `Steps.svelte` (a done step's row: its answer, *Change* and *Clear* as text).* *As found:* answers cut to *Supply fa…*, *From the …*, *Digital inp…*, *Universal …* (the plant's, a point's and a module's set-ups), the two links taking about a quarter of the row.
+- [x] **E329. A done step opens on a click, and its answer isn't cut short.** *Built: PR 560.* *Tweak (B9). `Steps.svelte` (a done step's row: its answer, *Change* and *Clear* as text).* *As found:* answers cut to *Supply fa…*, *From the …*, *Digital inp…*, *Universal …* (the plant's, a point's and a module's set-ups), the two links taking about a quarter of the row.
   - **Ruled 21 Dec 2026:**
     - A click anywhere on a done step opens it, as a header folds on a click anywhere (P16), so *Change* goes.
     - *Clear* becomes a small eraser icon with its hover hint (P12), shown while the row is hovered: not ✕, which takes off or deletes.
@@ -2167,7 +2167,7 @@
 - [ ] **E331. The Devices window's *New device* plain.** *Tweak (B12). `DevicesWindow.svelte` (*New device*, filled blue).* Breaks P13.
   - **Ruled 21 Dec 2026:** plain, as *New plant* and *+ Network* are.
 
-- [ ] **E332. Schedules as a list and a page, its list folding away.** *Tweak (B14), to try. `SchedulesDialog.svelte` (eleven tabs, wrapping onto two rows at 1920 wide).* *Mock-ups:* `mockups\ux-review\b14-schedules-open.png`, `b14-schedules-folded.png`.
+- [x] **E332. Schedules as a list and a page, its list folding away.** *Built: PR 560.* *Tweak (B14), to try. `SchedulesDialog.svelte` (eleven tabs, wrapping onto two rows at 1920 wide).* *Mock-ups:* `mockups\ux-review\b14-schedules-open.png`, `b14-schedules-folded.png`.
   - **Ruled 21 Dec 2026, to try:** the Supplies window's model. A list down the window's left, each schedule with its count and a plain line under it (P11), grouped *Wiring* (Terminals, Cables, Markers), *Points* (Points, IO points, Plant points, Network), *Panel* (Bill of materials, Cut list, Device labels) and *Testing* (Test sheets): *the groups as drafted*. The picked schedule is the page: icon tile, its name and count, what it is, *Download CSV* (or *Print test sheets*) at its head's right.
   - **Your addition, ruled:** the list folds away with the sheet browser's collapse icon (`Browser.svelte`), a *» Schedules* tab at the window's left bringing it back, the table then the window's full width; which way it was left is remembered on your machine, as the browser's is.
   - **Schedules only:** Devices, Supplies and Expectations keep their lists as they are. It's the width of Schedules' tables that wants it.
@@ -2176,16 +2176,16 @@
 - [ ] **E333. A piece of equipment's set-up as steps.** *Tweak (B15). The equipment's fly-out (`NetworkView.svelte`: *Kind* and *Device* lists, a *Description* box, a full-width red *Delete equipment*).* Breaks P9 and P15.
   - **Ruled 21 Dec 2026:** steps, as every other set-up: *Kind*, *Device*, *Description* (needed, E290), with its progress; *Done* and *Delete* at its foot (E335).
 
-- [ ] **E334. A part's set-up: its steps, and *Edit in Devices →*.** *Tweak (B16). `PartPage.svelte` (tabs *Its device* and, once a device is picked, *Edit {device}*, which edits the device there).* *As found:* a device can be changed in two places, the Devices window and this tab: P22, and R48 has it as the Devices window's.
+- [x] **E334. A part's set-up: its steps, and *Edit in Devices →*.** *Built: PR 560.* *Tweak (B16). `PartPage.svelte` (tabs *Its device* and, once a device is picked, *Edit {device}*, which edits the device there).* *As found:* a device can be changed in two places, the Devices window and this tab: P22, and R48 has it as the Devices window's.
   - **Ruled 21 Dec 2026:** the part's set-up has its steps only, with no tab bar. Once a device is picked, *Edit in Devices →* opens the Devices window on it, as a point's set-up does already (*Set on its device. Edit in Devices →*).
 
-- [ ] **E335. Every fly-out's *Delete* at its foot, opposite *Done*.** *Tweak (B17), with E305 and E333. *Delete point* (right, under the steps, `PointFly.svelte`), *Delete network* (left, under the steps), *Delete equipment* (full width).* Breaks P15.
+- [x] **E335. Every fly-out's *Delete* at its foot, opposite *Done*.** *Built: PR 560.* *Tweak (B17), with E305 and E333. *Delete point* (right, under the steps, `PointFly.svelte`), *Delete network* (left, under the steps), *Delete equipment* (full width).* Breaks P15.
   - **Ruled 21 Dec 2026:** one foot for every fly-out with a *Delete*: *Delete*, red, at its left; *Done*, blue, at its right. Plant, modules, the controller and systems keep theirs in their page head's ··· (P5, E327). Checked in E304's sweep.
 
-- [ ] **E336. *Show* scrolls the list to what it picks.** *Tweak (B18). Check's *Show* into Design (`editor.checkBack`, `DesignView.svelte`), the lists.* *As found:* *Show* on a finding about B40-13 picked it and opened its point, with *← Back to Check*, but the list stayed at its top, B40-13 far below.
+- [x] **E336. *Show* scrolls the list to what it picks.** *Built: PR 560.* *Tweak (B18). Check's *Show* into Design (`editor.checkBack`, `DesignView.svelte`), the lists.* *As found:* *Show* on a finding about B40-13 picked it and opened its point, with *← Back to Check*, but the list stayed at its top, B40-13 far below.
   - **Ruled 21 Dec 2026:** the list scrolls to the row *Show* picks, unfolding its group first if it's folded, in every Design list.
 
-- [ ] **E337. Design's lists worked from the keyboard.** *Tweak (B19). Every Design list's rows (`role="button" tabindex="-1"` and an empty `onkeydown`: `PlantList.svelte`, `DevicesView.svelte`, `ControllerView.svelte`, `NetworkView.svelte`), `keys.ts`.* *As found:* Tab goes from the chips to the groups' fold buttons, past every row, and ↑ and ↓ don't move the pick. *Your words:* quality of life with no negative impact.
+- [x] **E337. Design's lists worked from the keyboard.** *Built: PR 560.* *Tweak (B19). Every Design list's rows (`role="button" tabindex="-1"` and an empty `onkeydown`: `PlantList.svelte`, `DevicesView.svelte`, `ControllerView.svelte`, `NetworkView.svelte`), `keys.ts`.* *As found:* Tab goes from the chips to the groups' fold buttons, past every row, and ↑ and ↓ don't move the pick. *Your words:* quality of life with no negative impact.
   - **Ruled 21 Dec 2026:**
     - Tab reaches a list as one stop, outlined while it holds the keyboard.
     - ↑ and ↓ move the pick, its page following; Home and End.
@@ -2194,7 +2194,7 @@
     - ← and → fold and unfold a group whose header is picked.
     - The keys are rows of their own in `keys.ts` (R41), so the bottom bar's hints show them.
 
-- [ ] **E338. A fly-out takes the keyboard as it opens.** *Tweak (B20). `Flyout.svelte`, `Steps.svelte`.* *As found:* with a plant's set-up open, Tab walks the page behind it (*Terminals*, ···, *+ New point*, the points' icons). *Your words:* useful, no downsides; you use Tab to sift through things.
+- [x] **E338. A fly-out takes the keyboard as it opens.** *Built: PR 560.* *Tweak (B20). `Flyout.svelte`, `Steps.svelte`.* *As found:* with a plant's set-up open, Tab walks the page behind it (*Terminals*, ···, *+ New point*, the points' icons). *Your words:* useful, no downsides; you use Tab to sift through things.
   - **Ruled 21 Dec 2026:**
     - As a fly-out opens, the keyboard moves into it: onto the open step's first box, or the first step still to set, or its name or description box.
     - Tab goes through the fly-out first, then on to the page, so nothing's trapped.

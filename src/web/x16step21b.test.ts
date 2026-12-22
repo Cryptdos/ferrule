@@ -40,7 +40,8 @@ describe("E348: each view a list, a page and its fly-out", () => {
   test("Parts: chips; a part's device in its Set up", () => {
     const m = markup(src("DevicesView.svelte"));
     for (const c of [">All</button>", "No device {counts.nodevice}", "Not placed {counts.notplaced}"]) expect(m).toContain(c);
-    expect(markup(src("PartPage.svelte"))).toContain("<DeviceProps");
+    // Its device is edited in the Devices window, not on a second tab here (v0.9 E334).
+    expect(markup(src("PartPage.svelte"))).not.toContain("<DeviceProps");
   });
   test("Controller: Unallocated one row until something's in it, then its modules in rail order with how full each is", () => {
     const m = markup(src("ControllerView.svelte"));
@@ -55,7 +56,9 @@ describe("E348: each view a list, a page and its fly-out", () => {
   });
   test("Network: its networks, then its network equipment; the page the picture, then Devices on it; its settings, devices and sets the fly-out's tabs", () => {
     const m = markup(src("NetworkView.svelte"));
-    expect(m.indexOf("▾ Networks · {nets.length}")).toBeLessThan(m.indexOf("▾ Network equipment · {equipment.length}"));
+    // Each heading folds since v0.9 E307, its arrow a mark of its own.
+    expect(m.indexOf(" Networks · {nets.length}")).toBeGreaterThan(0);
+    expect(m.indexOf(" Networks · {nets.length}")).toBeLessThan(m.indexOf(" Network equipment · {equipment.length}"));
     expect(m.indexOf('<div class="picture">')).toBeLessThan(m.indexOf("<strong>Devices on it</strong>"));
     for (const t of [">Set up</button>", ">Devices <span", ">Sets <span"]) expect(m).toContain(t);
   });

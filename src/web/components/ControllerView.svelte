@@ -1,5 +1,6 @@
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { listKeys, revealPicked, onHead } from "../listkeys";
+  import { tick as settled, untrack, type Snippet } from "svelte";
   /**
    * The Controller view (design-v0.4 §4; v0.8 E348): a list, a page and its fly-out, as every Design view. The list is
    * *Unallocated*, one row until something's in it, then the controller's modules in rail order with how full each is.
@@ -9,7 +10,7 @@
    * channel picked opens in the fly-out; the module's settings are its *Set up*.
    */
   import { allocate, channelKind, channelRefuses, channelTypes, noChannelReason, takenTypes, pointOnChannel, pointType, unallocated, type IoType } from "../../core/design";
-  import { addController, moveSlot, removeSlot, saveModuleDevice } from "../../core/controllers";
+  import { addController, deleteController, moveSlot, removeSlot, saveModuleDevice } from "../../core/controllers";
   import type { PlantItem } from "../../core/model";
   import ControllerProps from "./ControllerProps.svelte";
   import DesignProps from "./DesignProps.svelte";
@@ -134,8 +135,14 @@
     const one = kinds.size === 1 ? [...kinds][0]! : "";
     return one === "DI" || one === "DO" || one === "AI" || one === "AO" ? `io-${one.toLowerCase()}` : "io-mixed";
   }
-  /** The overview shown on its own (v0.9 E67): nothing picked, not the controller's settings, not a spare slot. */
-  const overview = $derived(!editor.designPick.plant.length && editor.designPick.controller === undefined);
+  /**
+   * The controller's page (v0.9 E312): its settings in place and every module's channels, opened by its one row,
+   * *Controller: set-up and channels*, and shown too with nothing picked (E67's overview, which it now is).
+   */
+  const ctrlPage = $derived(!editor.designPick.plant.length && editor.designPick.slot === undefined);
+  /** Its folded controllers (v0.9 E312): the header folds its rows away. */
+  let ctrlFolded: string[] = $state([]);
+  const foldCtrl = (id: string) => (ctrlFolded = ctrlFolded.includes(id) ? ctrlFolded.filter((x) => x !== id) : [...ctrlFolded, id]);
   /** The module the page shows (v0.8 E348): the one picked, or the one whose channel is. */
   const shown = $derived.by(() => {
     const id = editor.designPick.plant[0];
@@ -174,6 +181,12 @@
   let setUpFor = $state("");
   /** A module's ··· (v0.9 E48): Save as device and Delete, the now and then of its head. */
   let modMenu = $state("");
+  /** The controller deleted from its page's ··· (v0.9 E327), its modules and every view of them, once asked. */
+  function deleteCtrl(id: string) {
+    const c = controllers.find((x) => x.id === id);
+    if (!c || !confirm(`Delete ${controllerTag(editor.project, c)} ${c.description}, its modules and every view of them?`)) return;
+    if (editor.apply((p) => deleteController(p, id))) editor.designPick = { plant: [] };
+  }
   $effect(() => {
     if (!modMenu) return;
     const away = (e: PointerEvent) => !(e.target as HTMLElement).closest?.(".modmenu, [aria-haspopup='menu']") && (modMenu = "");
@@ -185,7 +198,18 @@
     if (editor.apply((p) => removeSlot(p, ctrl, at))) editor.designPick = { plant: [] };
   }
   const setUp = $derived(!!shown && setUpFor === shown.id && !picked);
-  let ctrlSetUp = $state(false);
+  /** The pick in sight (v0.9 E336): a module, the controller or a point picked from outside the list is scrolled to. */
+  let scrollBox: HTMLElement | undefined = $state();
+  $effect(() => {
+    const pick = editor.designPick;
+    untrack(() => {
+      // Its controller unfolded first, if it's folded (E312).
+      const m = pick.plant.length === 1 ? editor.project.plant.find((p) => p.id === pick.plant[0] && !!p.module) : undefined;
+      const c = m ? controllers.find((x) => x.slots.some((s) => s.module === m.id)) : pick.controller ? controllers.find((x) => x.id === pick.controller) : undefined;
+      if (c && ctrlFolded.includes(c.id)) foldCtrl(c.id);
+      void settled().then(() => revealPicked(scrollBox));
+    });
+  });
 </script>
 
 <div class="cview" bind:this={view}>
@@ -201,7 +225,7 @@
   >
     <!-- Controller's own, from the bar (v0.8 E348): + Module, Unallocate, Suggest…, with its list. -->
     {#if actions}<div class="acts">{@render actions()}</div>{/if}
-    <div class="scroll">
+    <div class="scroll" use:listKeys={{ editor, name: "Modules" }} bind:this={scrollBox}>
       <!-- Its Check chip (v0.8 E348): only the modules Check flags. -->
       <div class="chiprow" role="group" aria-label="Show">
         <button class="chip" class:on={!onlyCheck} onclick={() => (onlyCheck = false)}>All</button>
@@ -217,7 +241,7 @@
         <div
           class="pt"
           role="button"
-          tabindex="0"
+          tabindex="-1"
           class:picked={picked?.plant === u.plant && picked.point === u.point}
           class:stuck={!!why}
           draggable={!why}
@@ -237,13 +261,15 @@
       {/if}
       {#each controllers as c (c.id)}
         {@const mods = modulesOf(editor.project, c)}
-        <button class="crow" class:picked={editor.designPick.controller === c.id && editor.designPick.slot === undefined && !editor.designPick.plant.length} onclick={() => ((editor.designPick = { plant: [], controller: c.id }), (ctrlSetUp = true))} title="The controller itself: its description and prefix">
-          ▾ {controllerTag(editor.project, c)} {c.description || "Controller"} · {c.slots.length} module{c.slots.length === 1 ? "" : "s"}
-        </button>
-        <!-- Back to the overview from a module (v0.9 E67): a row of its own, which doesn't open the controller's settings. -->
-        <div class="mrow ov" role="button" tabindex="-1" class:picked={overview} onclick={() => (editor.designPick = { plant: [] })} onkeydown={() => {}} title="Every module's channels side by side">
-          <strong>Overview</strong>
-          <span class="dim">every module's channels</span>
+        <!-- Its header folds and unfolds it (v0.9 E312, as a system's, E307), no longer a hidden button to its page. -->
+        <div class="crow ghead" role="button" tabindex="-1" aria-expanded={!ctrlFolded.includes(c.id)} title={ctrlFolded.includes(c.id) ? "Show its modules" : "Fold it away"} onclick={onHead(() => foldCtrl(c.id))} onkeydown={() => {}}>
+          <span class="fold" aria-hidden="true">{ctrlFolded.includes(c.id) ? "▸" : "▾"}</span> {controllerTag(editor.project, c)} {c.description || "Controller"} · {c.slots.length} module{c.slots.length === 1 ? "" : "s"}
+        </div>
+        {#if !ctrlFolded.includes(c.id)}
+        <!-- The one way to its page (v0.9 E312; *Overview* before): its set-up, in place, and every module's channels. -->
+        <div class="mrow ov" role="button" tabindex="-1" class:picked={ctrlPage} onclick={() => (editor.designPick = { plant: [], controller: c.id })} onkeydown={() => {}} title="Its description and module views, and every module's channels side by side">
+          <strong>Controller: set-up and channels</strong>
+          <span class="dim">its settings, and every module's channels</span>
         </div>
         {#each c.slots as sl, i (sl.module ?? `spare-${i}`)}
           {@const m = mods.find((x) => x.id === sl.module)}
@@ -261,6 +287,7 @@
             </div>
           {/if}
         {/each}
+        {/if}
       {/each}
     </div>
   </div>
@@ -329,10 +356,11 @@
                 <span class="sub">{[moduleTypeName(m.module!), `module ${c.slots.findIndex((x) => x.module === m.id) + 1} of ${controllerTag(editor.project, c)} ${c.description || "Controller"}`, outLine(m), chans.length ? `${fill(m)} used` : fill(m)].filter(Boolean).join(" · ")}</span>
               </div>
               <span class="grow"></span>
-              <!-- Its actions in sight, above its channels (v0.9 E48, as Equipment's head, review P4, P5): moves, Terminals,
-                   Set up as buttons; Delete, now and then, in its ···. -->
-              <button class="small" disabled={at <= 0} onclick={() => editor.apply((p) => moveSlot(p, c.id, at, at - 1))} title="Move it one place left along the rail">← Move</button>
-              <button class="small" disabled={at >= c.slots.length - 1} onclick={() => editor.apply((p) => moveSlot(p, c.id, at, at + 1))} title="Move it one place right along the rail">Move →</button>
+              <!-- Its actions in sight, above its channels (v0.9 E48, as Equipment's head, review P4, P5): its moves as two
+                   arrow icons (v0.9 E323, R54's P12: *← Move* and *Move →* as text before), Terminals and Set up; Delete,
+                   now and then, in its ···. Dragging it along the rail moves it too. -->
+              <button class="icon" disabled={at <= 0} onclick={() => editor.apply((p) => moveSlot(p, c.id, at, at - 1))} title="Move it one place left along the rail" aria-label="Move it one place left along the rail"><Icon name="left" /></button>
+              <button class="icon" disabled={at >= c.slots.length - 1} onclick={() => editor.apply((p) => moveSlot(p, c.id, at, at + 1))} title="Move it one place right along the rail" aria-label="Move it one place right along the rail"><Icon name="right" /></button>
               <button class="icon" class:active={termsOpen} onclick={() => foot?.toggle()} title="Terminals: open its table at the page's foot, generated from its channels or typed"><Icon name="terminals" /></button>
               <button class="icon" class:active={setUp} onclick={() => ((setUpFor = setUp ? "" : m.id), picked && (editor.designPick = { plant: [m.id] }))} title="Set up: its type, channels, address, device, and its terminals, moves and delete"><Icon name="setup" /></button>
               <button class="icon" class:active={modMenu === m.id} onclick={() => (modMenu = modMenu === m.id ? "" : m.id)} title="More: Save as device, Delete" aria-haspopup="menu"><Icon name="more" /></button>
@@ -420,8 +448,26 @@
               <p class="hint pad">{(m.terminals ?? []).length ? `${(m.terminals ?? []).length} terminals, no points: Terminals, in its head, groups them.` : "No terminals yet: Terminals, in its head, makes them."}</p>
             {/if}
           {:else}
-            {#if editor.designPick.controller === c.id && !editor.designPick.plant.length}
-              <!-- The controller itself, or a spare slot: its settings. -->
+            {#if ctrlPage}
+              <!-- The controller's page as every page (v0.9 E327, R54's P4 and P5): its head, its settings in place under
+                   it, and *Delete* in its ···. Its *Prefix* went with v0.9 E288. -->
+              <div class="phead">
+                <span class="tile"><Icon name="controllers" size={18} /></span>
+                <div class="ptitle">
+                  <strong class="tag">{controllerTag(editor.project, c)}</strong>
+                  <span class="sub">the panel's controller · {c.slots.length} module{c.slots.length === 1 ? "" : "s"}</span>
+                </div>
+                <span class="grow"></span>
+                <button class="icon" class:active={modMenu === `ctrl:${c.id}`} onclick={() => (modMenu = modMenu === `ctrl:${c.id}` ? "" : `ctrl:${c.id}`)} title="More: Delete" aria-haspopup="menu"><Icon name="more" /></button>
+                {#if modMenu === `ctrl:${c.id}`}
+                  <div class="modmenu" role="menu">
+                    <button role="menuitem" class="danger" onclick={() => ((modMenu = ""), deleteCtrl(c.id))}>Delete</button>
+                  </div>
+                {/if}
+              </div>
+            {/if}
+            {#if ctrlPage || (editor.designPick.controller === c.id && !editor.designPick.plant.length)}
+              <!-- The controller itself, its settings in place (v0.9 E312), or a spare slot's. -->
               <div class="card"><div class="cbody"><ControllerProps {editor} part="strip" /></div></div>
             {/if}
             {#if !(editor.designPick.controller === c.id && editor.designPick.slot !== undefined)}
@@ -485,7 +531,7 @@
              Unallocated) as its own, a module's channel or point as the channel's. ✕ or Esc closes it. -->
         <!-- A channel's fly-out has Expectations, as a point's has (v0.9 E60): its tabs, Set up and Expectations. -->
         {#if isChannel}
-          <Flyout title="Channel: {picked.point.name}" hint="of {plantLabel(picked.plant)} · {moduleTypeName(picked.plant.module!)} · Esc closes it" icon="channel" onclose={() => (editor.designPick = { plant: [picked.plant.id] })}>
+          <Flyout title="Channel: {picked.point.name}" hint="of {plantLabel(picked.plant)} · {moduleTypeName(picked.plant.module!)} · Esc closes it" icon="channel" onclose={() => (editor.designPick = { plant: [picked.plant.id] })} done>
             {#snippet tabs()}
               <button class="ftab" class:on={chanTab === "setup"} onclick={() => (editor.pointTab = "setup")}>Set up</button>
               <button class="ftab" class:on={chanTab === "expectations"} onclick={() => (editor.pointTab = "expectations")}>Expectations <span class="fdot" class:none={!chanExps}>{chanExps}</span></button>
@@ -502,12 +548,13 @@
             hint="of {plantLabel(picked.plant)}{picked.plant.module ? ` · ${moduleTypeName(picked.plant.module)}` : ''} · Esc closes it"
             icon="points"
             onclose={() => (editor.designPick = { plant: [picked.plant.id] })}
+            done
           >
             <ControllerProps {editor} part="point" />
           </Flyout>
         {/if}
       {:else if shown && setUp}
-        <Flyout title="Set up: {plantLabel(shown)}" hint="{moduleTypeName(shown.module!)} · Esc closes it" icon="setup" onclose={() => (setUpFor = "")}>
+        <Flyout title="Module: {plantLabel(shown)}" hint="{moduleTypeName(shown.module!)} · Esc closes it" icon="setup" onclose={() => (setUpFor = "")} done>
           <ControllerProps {editor} part="strip" />
         </Flyout>
       {/if}
@@ -661,8 +708,13 @@
     color: var(--text-2);
     cursor: pointer;
   }
-  .crow.picked {
-    color: var(--accent);
+  /* Lit on hover as one button (v0.9 E312, E307). */
+  .crow:hover {
+    background: var(--hover);
+  }
+  .crow .fold {
+    display: inline-block;
+    width: 12px;
   }
   .mrow {
     display: grid;

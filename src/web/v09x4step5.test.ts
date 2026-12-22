@@ -23,7 +23,8 @@ describe("v0.9 E130: a point's steps are counted in one place", () => {
   });
   test("the keys counted are the keys the fly-out draws, Measures not one of them", () => {
     const set = src("PointSetUp.svelte");
-    for (const key of ["group", "form", "signal", "sensor", "goes", "channel", "terms", "sim"]) expect(set).toContain(`{ key: "${key}"`);
+    // IO type and What kind in place of Group and Form since v0.9 E319.
+    for (const key of ["io", "kind", "signal", "sensor", "goes", "channel", "terms", "sim"]) expect(set).toContain(`{ key: "${key}"`);
     const all = new Set(p.plant.flatMap((x) => (x.module ? [] : (x.points ?? []).flatMap((q) => pointSteps(p, x, q).map((s) => s.key)))));
     expect(all.has("measures")).toBe(false);
   });

@@ -39,7 +39,7 @@
 
 {#snippet dotOf(d: Dot)}<span class="dot {d.level}" title={d.said}>{d.n}</span>{/snippet}
 
-<Flyout title="Point: {point.name}" hint="of {plantLabel(plant)} · {steps.of - steps.left} of {steps.of} set · Esc closes it" icon="points" {onclose}>
+<Flyout title="Point: {point.name}" hint="of {plantLabel(plant)} · {steps.of - steps.left} of {steps.of} set · Esc closes it" icon="points" {onclose} done remove={{ label: "Delete point", run: remove }}>
   {#snippet tabs()}
     <button class="ftab" class:on={tab === "setup"} onclick={() => (editor.pointTab = "setup")}>Set up{#if mark}<span class="dot {mark.level}" title={mark.said}>{mark.text}</span>{/if}</button>
     <button class="ftab" class:on={tab === "expectations"} onclick={() => (editor.pointTab = "expectations")}>Expectations {@render dotOf(exp)}</button>
@@ -48,7 +48,6 @@
   {#if tab === "setup"}
     <label class="name">Name <input value={point.name} onchange={(e) => rename(e.currentTarget.value)} /></label>
     {#key point.name}<PointSetUp {editor} {plant} {point} />{/key}
-    <div class="end"><button class="danger" onclick={remove}>Delete point</button></div>
   {:else if tab === "expectations"}
     <RuleSection {editor} mode="expectation" {plant} {point} />
   {:else}
@@ -102,10 +101,5 @@
     font-size: 12px;
     color: var(--text-2);
     margin-bottom: 8px;
-  }
-  .end {
-    margin-top: 12px;
-    display: flex;
-    justify-content: flex-end;
   }
 </style>

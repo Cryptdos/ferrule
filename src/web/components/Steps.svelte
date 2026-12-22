@@ -19,6 +19,8 @@
     flag?: { level: "error" | "warning"; text: string };
     /** Kept open though it's answered (v0.9 E289): what was picked asks for more in the step (a plant's power points to tick). */
     hold?: boolean;
+    /** An IO type's coloured badge before its answer (v0.9 E319): *AI* green, *DI* blue, *DO* amber, *AO* violet. */
+    badge?: "AI" | "DI" | "DO" | "AO" | "PWR" | "COMMS";
   };
 </script>
 
@@ -34,6 +36,8 @@
   import { tick, untrack } from "svelte";
   import { shortWords } from "../checkdots";
   import { FOLDED, STEP_PICK, afterPick } from "../stepnext";
+  import TypeBadge from "./TypeBadge.svelte";
+  import Icon from "./Icon.svelte";
 
   let { steps, open = $bindable(""), body, progress = true }: { steps: StepDef[]; open?: string; body: Snippet<[string]>; progress?: boolean } = $props();
 
@@ -116,20 +120,21 @@
         </button>
         {#if s.flag}<p class="banner {s.flag.level}">{s.flag.level === "error" ? "✕" : "⚠"} {s.flag.text}</p>{/if}
         <div class="sbody" use:pickIn={s.key}>{@render body(s.key)}</div>
-        {#if s.clear && s.answer}<div class="sfoot"><button class="clear" onclick={() => clear(s)} title="Empty it: still to set again, to come back to. Undo brings it back">Clear</button></div>{/if}
+        {#if s.clear && s.answer}<div class="sfoot"><button class="clear" aria-label="Clear" onclick={() => clear(s)} title="Clear: empty it, still to set again, to come back to. Undo brings it back"><Icon name="eraser" /></button></div>{/if}
       {:else}
         <div class="lrow">
-        <button class="line" onclick={() => (open = s.key)} title={ok ? `Change its ${s.label.toLowerCase()}` : s.hint ?? s.label}>
+        <!-- A click anywhere on it opens it (v0.9 E329, as a header folds on a click anywhere, P16): no *Change*. -->
+        <button class="line" onclick={() => (open = s.key)} title={ok ? `Open it to change its ${s.label.toLowerCase()}` : s.hint ?? s.label}>
           {#if ok && !(s.optional && !s.answer)}<span class="num tick" aria-label="set">✓</span>{:else}<span class="num">{i + 1}</span>{/if}
           <span class="lbl">{s.label}</span>
-          <span class="val" class:todo={!s.answer}>{s.answer || (s.hint ?? "")}{#if ok && s.auto}<span class="auto"> · set by itself</span>{/if}</span>
+          <span class="val" class:todo={!s.answer}>{#if s.badge && s.answer}<TypeBadge type={s.badge} />{" "}{/if}{s.answer || (s.hint ?? "")}{#if ok && s.auto}<span class="auto"> · set by itself</span>{/if}</span>
           <!-- A step still to set carries the mark its row's count comes from (v0.9 E130), Check's colour first. -->
           {#if s.flag}<span class="dot {s.flag.level}" title={s.flag.text}></span>{:else if !ok}<span class="dot warning" title="Still to set"></span>{/if}
-          {#if ok && s.answer}<span class="chg">Change</span>{/if}
           <!-- Its warning's words, shortened, on its line (v0.9 E63), not only once it's open. -->
           {#if s.flag}<span class="fwords {s.flag.level}" title={s.flag.text}>{shortWords(s.flag.text)}</span>{/if}
         </button>
-        {#if ok && s.clear && s.answer}<button class="clear" onclick={() => clear(s)} title="Empty it: still to set again, to come back to. Undo brings it back">Clear</button>{/if}
+        <!-- *Clear* an eraser with its hint (v0.9 E329, P12), shown while the row's hovered. -->
+        {#if ok && s.clear && s.answer}<button class="clear" aria-label="Clear" onclick={() => clear(s)} title="Clear: empty it, still to set again, to come back to. Undo brings it back"><Icon name="eraser" /></button>{/if}
         </div>
       {/if}
     </div>
@@ -151,17 +156,33 @@
     justify-content: flex-end;
     padding: 0 10px 8px;
   }
-  /* As *Change* beside it: words, not a box, to leave the answer its room. */
+  /* *Clear*, an eraser (v0.9 E329): small, shown while its row is hovered, to leave the answer its room. */
   .clear {
     flex: none;
-    font-size: 12px;
-    padding: 2px 4px;
+    display: inline-grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
     border: none;
+    border-radius: 4px;
     background: none;
     color: var(--text-2);
   }
+  .clear :global(svg) {
+    width: 16px;
+    height: 16px;
+  }
   .clear:hover {
-    text-decoration: underline;
+    color: var(--text);
+    background: var(--hover);
+  }
+  .lrow > .clear {
+    visibility: hidden;
+  }
+  .lrow:hover > .clear,
+  .lrow > .clear:focus-visible {
+    visibility: visible;
   }
   .steps {
     display: flex;
@@ -261,21 +282,16 @@
   .step:not(.done) .lbl {
     color: var(--text-2);
   }
+  /* The answer gets the room, and wraps rather than being cut (v0.9 E329). */
   .val {
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   .val.todo {
     color: var(--text-3);
   }
   .auto {
     color: var(--text-3);
-  }
-  .chg {
-    color: var(--accent);
-    font-size: 12px;
   }
   .num {
     display: inline-grid;

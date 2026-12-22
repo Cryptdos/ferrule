@@ -47,8 +47,9 @@ describe("v0.9 E289: the set-ups send their picks to their step", () => {
     expect(plant.includes('{#if fresh}<button onclick={() => saw("info")}>Nothing to add</button>{/if}')).toBe(false);
     expect(holds(plant, '<button onclick={(e) => (saw("info"), picked(e))}>Nothing to add</button>')).toBe('<button onclick={(e) => (saw("info"), picked(e))}>Nothing to add</button>');
   });
-  test("a point's group, form, signal, sensor, goes to, channel and Clicked are picks", () => {
-    for (const k of ["pickGroup(g.value), picked(e)", "pickForm(f.value), picked(e)", "set({ sensor: kd.value }), picked(e)", "picked(e);", "allocate(p, plant.id, point.name, on ? null"])
+  // Its group and form went with v0.9 E319: its IO type and what kind are the picks now.
+  test("a point's IO type, what kind, signal, sensor, goes to, channel and Clicked are picks", () => {
+    for (const k of ["pickIo(x.value), picked(e)", "pickKind(x), picked(e)", "set({ sensor: kd.value }), picked(e)", "picked(e);", "allocate(p, plant.id, point.name, on ? null"])
       expect(holds(point, k)).toBe(k);
   });
 });

@@ -64,7 +64,8 @@ describe("E348: a part's device, what isn't offered and why", () => {
 describe("E348: set-ups as steps", () => {
   const steps = src("Steps.svelte");
   test("one open at a time; answered folds to its line with Change; the next to answer opens; n of m set", () => {
-    expect(steps).toContain("{#if ok && s.answer}<span class=\"chg\">Change</span>{/if}");
+    // A done step opens on a click anywhere on it since v0.9 E329: no *Change*.
+    expect(steps).not.toContain('<span class="chg">Change</span>');
     expect(steps).toContain("const next = [...steps.slice(i + 1), ...steps.slice(0, i)].find((x) => !answered(x));");
     expect(steps).toContain("<span class=\"n\">{done} of {counted.length} set</span>");
     expect(steps).toContain('{#if s.flag}<p class="banner {s.flag.level}">');

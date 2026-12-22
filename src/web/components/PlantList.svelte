@@ -1,10 +1,13 @@
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { listKeys, onHead, revealPicked } from "../listkeys";
+  import { tick as settled, untrack, type Snippet } from "svelte";
   /**
    * Equipment's *Plant* list (v0.8 E265): plant grouped by system, a line each with its tag, description, points, and
    * whether it's drawn and has a device. *New system* and *New plant* on its heading; each system has a menu: Rename,
    * Move up, Move down, New plant in it, Delete system (its plant then has no system, without asking). Several plant
-   * are picked with Shift or Ctrl and a click, for *Duplicate ×n…*, a move or a delete.
+   * are picked by tick boxes (v0.9 E325, P18), as every list that acts on several is: a plain click picks one and opens
+   * its page; Ctrl and a click, or its box, ticks or unticks one; Shift and a click ticks the range from the last one
+   * ticked; a group's header box ticks its group. For *Duplicate ×n…*, a move or a delete, and what they share.
    */
   import { held } from "../keys";
   import { dismiss } from "../dismiss";
@@ -54,11 +57,33 @@
       const made = np.id ? editor.project.plant.find((p) => p.id === np.id) : undefined;
       if (made) editor.flash(`${plantLabel(made)} kept: it's in the list`);
     }
-    const cur = editor.designPick;
-    if (held(e, "select-add")) {
-      const has = cur.plant.includes(id);
-      editor.designPick = { plant: has ? cur.plant.filter((x) => x !== id) : [...cur.plant, id] };
-    } else editor.designPick = { plant: [id] };
+    if (held(e, "list-tick")) tick(id);
+    else if (held(e, "list-range")) range(id);
+    else {
+      editor.designPick = { plant: [id] };
+      anchor = id;
+    }
+  }
+  /** The last one ticked or picked (v0.9 E325): a Shift and a click ticks from it. */
+  let anchor = "";
+  /** The rows as they're shown, top to bottom, folded groups' left out: a range is read along them. */
+  const shownIds = $derived(groups.flatMap((g) => (folded(g.panel ? "\u0000panel" : g.name) ? [] : g.shown.map((p) => p.id))));
+  function tick(id: string) {
+    const cur = editor.designPick.plant;
+    editor.designPick = { plant: cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id] };
+    anchor = id;
+  }
+  function range(id: string) {
+    const from = shownIds.indexOf(anchor || editor.designPick.plant[editor.designPick.plant.length - 1] || id);
+    const to = shownIds.indexOf(id);
+    if (from < 0 || to < 0) return tick(id);
+    const span = shownIds.slice(Math.min(from, to), Math.max(from, to) + 1);
+    editor.designPick = { plant: [...new Set([...editor.designPick.plant, ...span])] };
+  }
+  /** A group's header box: every plant shown in it ticked, or every one unticked. */
+  function tickGroup(ids: string[], on: boolean) {
+    const cur = editor.designPick.plant.filter((x) => !ids.includes(x));
+    editor.designPick = { plant: on ? [...cur, ...ids] : cur };
   }
   function newSystem() {
     let name = "";
@@ -104,6 +129,22 @@
     }
     return out;
   }
+  /**
+   * The pick in sight (v0.9 E336): a plant or a system picked from outside the list (Check's *Show*, a jump from a
+   * sheet) unfolds its group if it's folded, and the list scrolls to it. Only the pick sets it off, so a group folded
+   * by hand with its plant picked stays folded.
+   */
+  let scrollBox: HTMLElement | undefined = $state();
+  $effect(() => {
+    const pick = editor.designPick;
+    untrack(() => {
+      const one = pick.plant.length === 1 ? pick.plant[0] : undefined;
+      const g = one ? groups.find((x) => x.plant.some((p) => p.id === one)) : pick.system ? groups.find((x) => x.name === pick.system && !x.panel) : undefined;
+      const gk = g ? (g.panel ? "\u0000panel" : g.name) : "";
+      if (g && one && folded(gk)) fold(gk);
+      void settled().then(() => revealPicked(scrollBox));
+    });
+  });
   /** Every group's key, and whether all are folded (v0.9 E137). */
   const keys = $derived(groups.map((g) => (g.panel ? "\u0000panel" : g.name)));
   const allFolded = $derived(keys.length > 0 && keys.every(folded));
@@ -129,15 +170,20 @@
     <button class="chip" class:on={filter === "check"} onclick={() => (filter = "check")} title="Check flags them">Check {counts.check}</button>
     <button class="chip" class:on={filter === "nodevice"} onclick={() => (filter = "nodevice")} title="No device yet">No device {counts.nodevice}</button>
   </div>
-  <div class="scroll">
+  <div class="scroll" use:listKeys={{ editor, name: "Plant" }} bind:this={scrollBox}>
     {#if !editor.project.plant.some((p) => !p.module)}
       <p class="hint pad">No plant yet. <strong>New system</strong> groups plant ("Chilled water"); <strong>New plant</strong> adds one, to give points on its page.</p>
     {/if}
     {#each groups as g (g.panel ? "\u0000panel" : g.name)}
       {@const gk = g.panel ? "\u0000panel" : g.name}
       {@const named = !!g.name && !g.panel}
-      <div class="ghead" class:picked={named && editor.designPick.system === g.name}>
-        <button class="fold" onclick={() => fold(gk)} title={folded(gk) ? "Show its plant" : "Fold it away"}>{folded(gk) ? "▸" : "▾"}</button>
+      {@const gids = g.shown.map((p) => p.id)}
+      {@const gall = gids.length > 0 && gids.every((x) => editor.designPick.plant.includes(x))}
+      <!-- A click anywhere on it folds it (v0.9 E307), lit on hover as one button; its name, box and ··· do their own. -->
+      <div class="ghead" class:picked={named && editor.designPick.system === g.name} role="button" tabindex="-1" aria-expanded={!folded(gk)} title={folded(gk) ? "Show its plant" : "Fold it away"} onclick={onHead(() => fold(gk))} onkeydown={() => {}}>
+        <span class="fold" aria-hidden="true">{folded(gk) ? "▸" : "▾"}</span>
+        <!-- Its box ticks every plant shown in it (v0.9 E325). -->
+        <input type="checkbox" class="gtk" checked={gall} indeterminate={!gall && gids.some((x) => editor.designPick.plant.includes(x))} disabled={!gids.length} onclick={(e) => e.stopPropagation()} onchange={(e) => tickGroup(gids, e.currentTarget.checked)} title="Tick every plant in the group" aria-label="Tick every plant in {g.panel ? 'Panel' : g.name || 'No system'}" />
         {#if named && renaming === g.name}
           <!-- svelte-ignore a11y_autofocus -->
           <input class="rename" value={g.name} autofocus onkeydown={(e) => (e.key === "Enter" ? rename(g.name, e.currentTarget.value) : e.key === "Escape" ? (renaming = "") : null)} onblur={(e) => rename(g.name, e.currentTarget.value)} />
@@ -172,6 +218,8 @@
           {@const still = left(p)}
           {@const mk = marks.get(p.id)}
           <div class="row" class:picked={editor.designPick.plant.includes(p.id)} data-plant={p.id} role="button" tabindex="-1" onclick={(e) => pick(e, p.id)} onkeydown={() => {}}>
+            <!-- Its tick box (v0.9 E325): as Ctrl and a click, it ticks or unticks it. -->
+            <input type="checkbox" class="tk" tabindex="-1" checked={editor.designPick.plant.includes(p.id)} onclick={(e) => (e.stopPropagation(), tick(p.id))} aria-label="Tick {plantLabel(p)}" />
             <!-- Its tag on one line, its description under it, and its points' badges (v0.8 E348); Check's dot at its right. -->
             <span class="tag">{plantLabel(p)}{#if still}<span class="off" title="Not all on a sheet yet: To draw places it">{` · ${still}`}</span>{/if}</span>
             {#if mk}<span class="dot {mk.level}" title={mk.said}>{mk.text}</span>{/if}
@@ -236,8 +284,19 @@
     border-bottom: 1px solid var(--line);
     font-size: 13px;
   }
+  .ghead {
+    cursor: pointer;
+  }
+  /* Lit on hover as one button (v0.9 E307): the rows' hover over its own tint. */
+  .ghead:hover {
+    background-image: linear-gradient(var(--hover), var(--hover));
+  }
   .ghead.picked {
     background: var(--picked);
+  }
+  .fold {
+    width: 12px;
+    color: var(--text-2);
   }
   .fold,
   .gname {
@@ -301,6 +360,7 @@
   }
   /* A plant's row (v0.8 E348): its tag on one line with Check's dot at the right, its description under it, its badges under that. */
   .row {
+    position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 1px 8px;
@@ -315,6 +375,16 @@
   .row.picked {
     background: var(--picked);
     box-shadow: inset 3px 0 0 var(--accent);
+  }
+  /* Its tick box in the row's left margin (v0.9 E325). */
+  .row .tk {
+    position: absolute;
+    left: 7px;
+    top: 8px;
+    margin: 0;
+  }
+  .ghead .gtk {
+    margin: 0;
   }
   .tag {
     font-weight: 600;

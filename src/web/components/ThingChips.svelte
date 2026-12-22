@@ -7,7 +7,7 @@
   import type { Project } from "../../core/model";
   import type { Thing } from "../../core/points";
 
-  let { project, list, value = "", exclude = [], onpick }: { project: Project; list: Thing[]; value?: string; exclude?: string[]; onpick: (ref: string) => void } = $props();
+  let { project, list, value = "", exclude = [], onpick }: { project: Project; list: Thing[]; value?: string; exclude?: string[]; onpick: (ref: string, e?: Event) => void } = $props();
 
   let q = $state("");
   const symbolOf = $derived.by(() => {
@@ -39,7 +39,7 @@
 {#each groups as g (g.k)}
   <div class="lbl">{g.label} <span class="n">{g.items.length}</span></div>
   <div class="chips">
-    {#each g.items.slice(0, q.trim() ? 60 : MAX) as t (t.ref)}<button class="chip" class:on={value === t.ref} title={t.page ? `Sheet ${t.page}` : "Not on a sheet"} onclick={() => onpick(t.ref)}>{t.name}</button>{/each}
+    {#each g.items.slice(0, q.trim() ? 60 : MAX) as t (t.ref)}<button class="chip" class:on={value === t.ref} title={t.page ? `Sheet ${t.page}` : "Not on a sheet"} onclick={(e) => onpick(t.ref, e)}>{t.name}</button>{/each}
     {#if g.items.length > (q.trim() ? 60 : MAX)}<span class="more">+{g.items.length - (q.trim() ? 60 : MAX)}: search to narrow</span>{/if}
   </div>
 {:else}

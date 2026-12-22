@@ -1,9 +1,9 @@
 <script lang="ts">
   /**
    * What the controller needs for a point (design-v0.4 §2): DI, DO, AI or AO, each its own colour; or a channel that can
-   * be more than one, universal, in one of its own (v0.9 E198).
+   * be more than one, universal, in one of its own (v0.9 E198); *PWR* and *COMMS* grey, as the plant list's (v0.9 E319).
    */
-  let { type }: { type: "DI" | "DO" | "AI" | "AO" | "UI" | "UIO" } = $props();
+  let { type }: { type: "DI" | "DO" | "AI" | "AO" | "UI" | "UIO" | "PWR" | "COMMS" } = $props();
   const UNIVERSAL: Record<string, string> = { UI: "A universal input: takes a DI or an AI", UIO: "A universal channel: takes any of the four" };
 </script>
 
@@ -38,6 +38,12 @@
     color: var(--violet);
     background: var(--violet-bg);
     border-color: var(--violet);
+  }
+  .pwr,
+  .comms {
+    color: var(--text-2);
+    background: var(--panel);
+    border-color: var(--line-strong);
   }
   .ui,
   .uio {

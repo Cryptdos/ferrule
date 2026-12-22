@@ -100,8 +100,9 @@ describe("E293: addresses", () => {
   test("LAN and Bus, and no *LAN, off a switch*", () => {
     const view = readFileSync(new URL("../web/components/NetworkView.svelte", import.meta.url), "utf8");
     // Chips in its Kind step since v0.8 E348.
-    expect(view).toContain('{ kind: "lan" }))}>LAN</button>');
-    expect(view).toContain('{ kind: "bus" }))}>Bus</button>');
+    // Picks that move the step on since v0.9 E319's sweep (P14).
+    expect(view).toContain('{ kind: "lan" })), stepPicked(e))}>LAN</button>');
+    expect(view).toContain('{ kind: "bus" })), stepPicked(e))}>Bus</button>');
     expect(view).not.toContain("LAN, off a switch");
     expect(readFileSync(new URL("../web/components/AddNetworkMenu.svelte", import.meta.url), "utf8")).not.toContain("off a switch");
   });
