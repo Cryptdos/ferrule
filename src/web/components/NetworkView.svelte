@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { asTag } from "../tagbox";
   import { suitsKind } from "../../core/devices";
   import type { Snippet } from "svelte";
   /**
@@ -387,7 +388,7 @@
                               </div>
                             </div>
                             {#if !set.names}
-                              <label>Tags from <input value={set.tagFrom} title="Counted on in its last digits: {setTags(set)}" onchange={(e) => editor.apply((p) => updateNetSet(p, net.id, set.id, { tagFrom: e.currentTarget.value }))} /></label>
+                              <label>Tags from <input value={set.tagFrom} oninput={asTag} title="Counted on in its last digits: {setTags(set)}" onchange={(e) => editor.apply((p) => updateNetSet(p, net.id, set.id, { tagFrom: e.currentTarget.value }))} /></label>
                             {/if}
                             <label>First address <input value={set.firstAddress ?? ""} placeholder={counted?.label ?? ""} title="Its {counted?.label.toLowerCase() ?? "address"}, counted on by Step" onchange={(e) => editor.apply((p) => updateNetSet(p, net.id, set.id, { firstAddress: e.currentTarget.value }))} /></label>
                             <label>Step <input type="number" min="1" value={set.step ?? 1} onchange={(e) => editor.apply((p) => updateNetSet(p, net.id, set.id, { step: Number(e.currentTarget.value) }))} /></label>
@@ -414,7 +415,7 @@
                           <td><input type="checkbox" checked={picked.includes(d.key)} onchange={(e) => (picked = e.currentTarget.checked ? [...picked, d.key] : picked.filter((x) => x !== d.key))} /></td>
                           {#if set.names}
                             <!-- A named set's row (v0.8 E329): its tag typed, moved and removed here. -->
-                            <td class="tag"><input class="nametag" value={d.tag} aria-label="Tag" onchange={(e) => editor.apply((p) => updateNetSetName(p, net.id, set.id, d.index, { tag: e.currentTarget.value }))} /></td>
+                            <td class="tag"><input class="nametag" value={d.tag} aria-label="Tag" oninput={asTag} onchange={(e) => editor.apply((p) => updateNetSetName(p, net.id, set.id, d.index, { tag: e.currentTarget.value }))} /></td>
                             <td class="desc">{d.description}</td>
                             <td class="rowbtns">
                               <button disabled={d.index === 0} title="Earlier" onclick={() => editor.apply((p) => moveNetSetName(p, net.id, set.id, d.index, -1))}>↑</button>

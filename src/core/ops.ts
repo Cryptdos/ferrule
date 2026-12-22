@@ -4,6 +4,7 @@
  * §3, §12). They change the project in place; callers that want undo take
  * a copy first.
  */
+import { tagForm } from "./tagform";
 import { isSocket, socketFollows, socketSame } from "./sockets";
 import { SURFACE_ORDER, SURFACE_TITLES, sheetCount } from "./panel";
 import { MIN_CELL, type Cell, type Line, closeOver, crosses, extendLine, holds, lineBetween, overlaps, resizeCell, splitCell, unionOf } from "./tiling";
@@ -391,7 +392,8 @@ export function labelWidthFor(label: string, project?: Pick<Project, "plant" | "
 
 export function updateElement(project: Project, pageId: string, id: string, patch: ElementPatch): void {
   const el = getElement(getPage(project, pageId), id);
-  if (patch.tag !== undefined) el.tag = patch.tag.trim();
+  // Capitals and hyphens (v0.9 E301): a tag written in by MCP or a file, as a part's is never typed (E288).
+  if (patch.tag !== undefined) el.tag = tagForm(patch.tag);
   // A label is one line, wrapped by its width (v0.2.1 note 18); Text keeps its lines.
   if (patch.label !== undefined) el.label = el.symbol === "text" ? patch.label : patch.label.replace(/\s*\n\s*/g, " ");
   if (patch.zone !== undefined) el.zone = patch.zone;
@@ -1512,9 +1514,10 @@ export function addPlant(
   terminals: string[] = [],
   more: { points?: IoPoint[]; pins?: Record<string, PinInfo>; info?: string; prefix?: string; power?: "others" | "panel"; powerPoints?: string[] } = {},
 ): PlantItem {
-  const t = tag.trim();
+  // Capitals and hyphens (v0.9 E301), however it came: typed, pasted, imported or over MCP.
+  const t = tagForm(tag);
   // No default class (v0.7 E28): a typed tag's letters, or none.
-  const prefix = (more.prefix?.trim() || prefixOf(t) || "").toUpperCase();
+  const prefix = tagForm(more.prefix ?? "") || prefixOf(t);
   if (t && project.plant.some((p) => p.tag === t)) throw new OpError(`There's already a plant item ${t}`);
   // Names given where numbers go are ids, each on a number of its own (v0.7 E4).
   const num = numberTerminals(cleanTerminals(terminals), more.pins, more.points);
@@ -1576,14 +1579,15 @@ export function updatePlant(
     if (num.map.size) patch = { ...patch, terminals: num.terminals, pins: num.pins, ...(num.points ? { points: num.points } : {}) };
   }
   if (patch.tag !== undefined) {
-    const t = patch.tag.trim();
+    // Capitals and hyphens (v0.9 E301).
+    const t = tagForm(patch.tag);
     if (t && project.plant.some((p) => p.id !== id && p.tag === t)) throw new OpError(`There's already a plant item ${t}`);
     // Typing a tag locks it; clearing it hands it back to Renumber.
     item.tag = t;
     if (t) item.locked = true;
     else delete item.locked;
   }
-  if (patch.prefix !== undefined) item.prefix = patch.prefix.trim().toUpperCase();
+  if (patch.prefix !== undefined) item.prefix = tagForm(patch.prefix);
   // Its power (v0.8 E112): *By others* or *None* lets its ticks go.
   if (patch.power !== undefined) {
     if (patch.power === "none") delete item.power;
@@ -3551,7 +3555,8 @@ function updateGaItemAs(project: Project, pageId: string, id: string, patch: Par
   if (patch.h !== undefined) it.h = Math.max(1, r(patch.h));
   if (patch.text !== undefined && !door) it.text = patch.text;
   if (patch.tag !== undefined) {
-    if (patch.tag.trim()) it.tag = patch.tag.trim();
+    // Capitals and hyphens (v0.9 E301): PAN1, HMI1.
+    if (tagForm(patch.tag)) it.tag = tagForm(patch.tag);
     else delete it.tag;
   }
   if (patch.cutout !== undefined) {

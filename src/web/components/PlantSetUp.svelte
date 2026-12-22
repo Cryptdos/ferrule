@@ -22,6 +22,8 @@
   import ProtocolSelect from "./ProtocolSelect.svelte";
   import Steps, { type StepDef } from "./Steps.svelte";
   import { picked } from "../stepnext";
+  import { asTag } from "../tagbox";
+  import { tagForm } from "../../core/tagform";
 
   let { editor, plant, fresh = false, lead, start }: { editor: Editor; plant: PlantItem; fresh?: boolean; lead?: import("svelte").Snippet; start?: { answer?: string; body: import("svelte").Snippet } } = $props();
 
@@ -71,7 +73,7 @@
    * The family's next free (v0.9 E295: a family is everything up to its unit number), once its letters are typed, or at
    * once where the family's tags end at their number (*FCU-04-N-01*).
    */
-  const proposed = $derived(tagWay === "family" && family && (letters.trim() || familyBare(editor.project, family, plant.id)) ? freeTag(editor.project, family, letters.trim(), plant.id) : "");
+  const proposed = $derived(tagWay === "family" && family && (tagForm(letters) || familyBare(editor.project, family, plant.id)) ? freeTag(editor.project, family, tagForm(letters), plant.id) : "");
 
   const set = (patch: PlantDesign) => editor.apply((p) => setPlantDesign(p, plant.id, patch));
   function giveDevice(id: string) {
@@ -179,17 +181,17 @@
       <button class="chip" class:on={tagWay === "typed"} onclick={() => (tagWay = "typed")}>Other…</button>
     </div>
     {#if tagWay === "family"}
-      <label class="row">Letters <input value={letters} placeholder="e.g. SF" oninput={(e) => (letters = e.currentTarget.value.toUpperCase())} onkeydown={(e) => e.key === "Enter" && proposed && (giveTag(proposed), picked(e))} /></label>
+      <label class="row">Letters <input value={letters} placeholder="e.g. SF" oninput={(e) => (letters = asTag(e))} onkeydown={(e) => e.key === "Enter" && proposed && (giveTag(proposed), picked(e))} /></label>
       {#if proposed}
         <div class="row"><span class="pill good">✓ {proposed} is free</span>{#if proposed !== plant.tag}<button onclick={(e) => (giveTag(proposed), picked(e))}>Use it</button>{/if}</div>
       {/if}
     {:else if tagWay === "renumber"}
       <!-- Its letters, always typed (v0.9 E288): no classes to pick from, as SEF, AHU and DPS are your own to choose. -->
       <label title="The letters its tag starts with when Renumber tags it from where it's drawn (SEF → SEF-3-12)">Prefix
-        <input value={plant.prefix ?? ""} placeholder="e.g. SEF, AHU, DPS" onchange={(e) => (editor.apply((p) => updatePlant(p, plant.id, { prefix: e.currentTarget.value, tag: "" })), e.currentTarget.value.trim() && picked(e))} />
+        <input value={plant.prefix ?? ""} placeholder="e.g. SEF, AHU, DPS" oninput={asTag} onchange={(e) => (editor.apply((p) => updatePlant(p, plant.id, { prefix: e.currentTarget.value, tag: "" })), e.currentTarget.value.trim() && picked(e))} />
       </label>
     {:else}
-      <label>Tag <input value={plant.tag} placeholder="Typed exactly as it's to print" onchange={(e) => (giveTag(e.currentTarget.value), e.currentTarget.value.trim() && picked(e))} /></label>
+      <label>Tag <input value={plant.tag} placeholder="Typed as it's to print: capitals, a space a hyphen" oninput={asTag} onchange={(e) => (giveTag(e.currentTarget.value), e.currentTarget.value.trim() && picked(e))} /></label>
       {#if plant.tag && tagTaken(editor.project, plant.tag, plant.id)}<p class="pill warn">{plant.tag} is taken</p>{/if}
     {/if}
     {#if editor.project.numberingLock && plant.tag && !plant.locked}
