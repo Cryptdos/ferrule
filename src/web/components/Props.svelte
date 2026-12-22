@@ -74,7 +74,8 @@
   import { displayTag, mainContactsCoilLabel } from "../../core/tags";
   import { EARTH_DIST, WIRE_SIZES, voltageBand, type ParamValue } from "../../core/model";
   import { isLitButton } from "../../core/ga";
-  import { barSaid, panName, panOf, panWays } from "../../core/pan";
+  import { barSaid, canFeedPan, panFeeders, panFeeding, panName, panOf, panWayChoices, panWayFit, panWays, pansOf, parsePanWay, straightTo } from "../../core/pan";
+  import { setPanIncomer, setPanWay } from "../../core/ops";
   import { supplyOf, wireSize } from "../../core/conductors";
   import { describeExpectation, formLabel, isInputForm, pointRef } from "../../core/points";
   import { terminalLabel } from "../../core/terminals";
@@ -929,8 +930,36 @@
         {/if}
       {/if}
     {/if}
-    {#if one.symbol === "isolator" || one.symbol === "fuse"}
-      <!-- Which way of a pan assembly it's on, read from the layout, and the bar and the hole its neutral and earth go in (v0.9 E153, E185). -->
+    {#if (one.symbol === "isolator" || one.symbol === "fuse" || one.symbol === "terminal") && pansOf(editor.project).length}
+      <!-- A pan assembly's way, set here (v0.9 E277, in place of where it stands in Panel, E153): offered only to what's
+           wired straight to a pan's lines, its free ways on those lines; Panel follows. The bar and the hole its neutral and
+           earth go in (E185). What switches a supply onto a pan's lines is marked its incomer, here too. -->
+      {@const fed = panFeeding(editor.project, one)}
+      {@const mine = parsePanWay(one.params.panWay)}
+      {#if (fed && !canFeedPan(editor.project, one)) || mine}
+        {@const choices = panWayChoices(editor.project, one)}
+        {@const fit = panWayFit(editor.project, one)}
+        <label title={fed ? `Wired straight to ${panName(fed.asm)}'s lines: its free ways on the lines it's wired from. Panel puts it there, and it isn't dragged off` : "Not wired straight to a pan's lines any more: Check says so"}>
+          Pan way
+          <select value={one.params.panWay ?? ""} onchange={(e) => { const v = e.currentTarget.value; editor.apply((p) => setPanWay(p, one.id, v || null)); }}>
+            <option value="">Not set</option>
+            {#if mine && !choices.some((c) => c.key === one.params.panWay)}<option value={one.params.panWay}>{panWays(editor.project).get(one.id)?.name ?? "its way"} (as it was)</option>{/if}
+            {#each choices as c (c.key)}<option value={c.key}>{c.name}</option>{/each}
+          </select>
+        </label>
+        {#if fit && "why" in fit && !mine}<p class="hint warn">No way of {panName(fit.asm)} takes it: {fit.why}.</p>
+        {:else if fit && !choices.length && !mine}<p class="hint warn">Every way of {panName(fit.asm)} on its lines is taken.</p>{/if}
+      {:else if canFeedPan(editor.project, one) && (typeof one.params.panIncomer === "string" || straightTo(editor.project, one, "out").some(Boolean))}
+        {@const into = typeof one.params.panIncomer === "string" ? one.params.panIncomer : ""}
+        {@const strip = one.symbol === "terminal" ? String(one.params.strip ?? "X1") : null}
+        <label title="The device that switches a supply onto a pan's lines: Panel puts it in the pan's incomer's place, and the place's style and size follow its device. A strip's terminals are marked together, each of them">
+          Pan incomer
+          <select value={into} onchange={(e) => { const v = e.currentTarget.value; editor.apply((p) => setPanIncomer(p, one.id, v || null)); }}>
+            <option value="">None</option>
+            {#each pansOf(editor.project) as q (q.it.id)}<option value={q.it.id} disabled={q.it.id !== into && panFeeders(editor.project, q.it).some((g) => !g.some((e) => e.id === one.id || (strip !== null && e.symbol === "terminal" && String(e.params.strip ?? "X1") === strip)))}>{panName(q.it)}</option>{/each}
+          </select>
+        </label>
+      {/if}
       {@const on = panWays(editor.project).get(one.id)}
       {#if on}<p class="hint">On {panName(on.asm)} at {on.name}. {barSaid(panOf(editor.project, on.asm), on.hole)}.</p>{/if}
     {/if}

@@ -2149,16 +2149,6 @@ export function doorDeviceSize(project: Project, it: Pick<GaItem, "kind" | "refs
  */
 export function syncDoorDevices(project: Project): boolean {
   let changed = syncButtonLamps(project);
-  // What's on a pan assembly stays on its seat (v0.9 E153), to the hundredth, as its assembly or its device is changed.
-  for (const { it, seat } of panSeats(project)) {
-    const [x, y] = [Math.round(seat.at.x * 100) / 100, Math.round(seat.at.y * 100) / 100];
-    const up = !seat.slot;
-    if (it.x === x && it.y === y && it.w === seat.at.w && it.h === seat.at.h && !!it.upright === up) continue;
-    Object.assign(it, { x, y, w: seat.at.w, h: seat.at.h });
-    if (up) it.upright = true;
-    else delete it.upright;
-    changed = true;
-  }
   for (const pg of project.pages) {
     for (const it of pg.gaItems ?? []) {
       const dp = doorDevicePart(project, it);
@@ -2194,6 +2184,17 @@ export function syncDoorDevices(project: Project): boolean {
     }
     // What stands on a generic part is on its top edge (v0.9 E226), after whatever either's size is now.
     if (seatStanding(pg)) changed = true;
+  }
+  // What's on a pan assembly stays on its seat (v0.9 E153), to the hundredth, as its assembly or its device is changed:
+  // where Draft puts it (v0.9 E277), at the size it is now.
+  for (const { it, seat } of panSeats(project)) {
+    const [x, y] = [Math.round(seat.at.x * 100) / 100, Math.round(seat.at.y * 100) / 100];
+    const up = !seat.slot;
+    if (it.x === x && it.y === y && it.w === seat.at.w && it.h === seat.at.h && !!it.upright === up) continue;
+    Object.assign(it, { x, y, w: seat.at.w, h: seat.at.h });
+    if (up) it.upright = true;
+    else delete it.upright;
+    changed = true;
   }
   return changed;
 }

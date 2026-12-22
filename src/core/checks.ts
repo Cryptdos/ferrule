@@ -9,7 +9,7 @@ import { distributionChecks, supplyChecks, supplyJoins, switchedLineChecks, rcdC
 import { drivenText, earthBarDiffers, partDiffers } from "./drives";
 import { levelKinds, levelName, stripFindings, stripNames, stripPieces, terminalSuits } from "./strips";
 import { jumperFault, jumperMisfit, jumperName, jumperTags, terminalConductors } from "./jumpers";
-import { drawnLines, panName, panOf, panSeats, panWays, pansOf, wayName } from "./pan";
+import { drawnLines, panById, panFeeders, panFeeding, panFitOf, panName, panOf, panSeats, panWayFit, panWays, pansOf, parsePanWay, wayName } from "./pan";
 import { framesTo, onFrame } from "./ga";
 import { gaWords, layoutRules, nearTrunking, inClearance, leverFouls, handleFouls, nearDoorEdge, onDoorFrame, DOOR_FRAME, depthClashes, throughPage, placedAs, overRail, surfaceIn, SUITS, bareTerminalSize, deviceById, gaItemDevice, railUnder, uprightRailUnder, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, hasDoorHandle, paneName, panesUnder, isWallView, gaSize, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
 import { overCut } from "./plateshape";
@@ -1229,12 +1229,12 @@ export function panLineChecks(project: Project): Finding[] {
 }
 
 /**
- * A pan assembly (v0.9 E153): a way in use whose hole its neutral or its earth bars don't reach to; parts on its ways with
- * nothing in its incomer's place.
+ * A pan assembly (v0.9 E153): a way in use whose hole its neutral or its earth bars don't reach to. Its incomer and its
+ * ways are Draft's (v0.9 E277): its lines fed by nothing marked *Pan incomer*, or by two things; a part wired straight to
+ * its lines with no *Pan way*, or that no way takes; one given a way on a pan it isn't wired straight to.
  */
 export function panChecks(project: Project): Finding[] {
   const out: Finding[] = [];
-  const seats = panSeats(project);
   const ways = panWays(project);
   for (const { it, page } of pansOf(project)) {
     const s = panOf(project, it);
@@ -1243,9 +1243,31 @@ export function panChecks(project: Project): Finding[] {
       const past = n ? [...ways].filter(([, w]) => w.asm.id === it.id && w.hole > n * holes).sort((a, b) => a[1].hole - b[1].hole) : [];
       if (past.length) out.push({ level: "warning", message: `${sheetName(page)}: ${name}'s ${what} bar${n === 1 ? " has" : "s have"} ${n * holes} holes, and ${past[0]![1].name}'s is ${past[0]![1].hole}${past.length > 1 ? ` (and ${past.length - 1} more past the end)` : ""}`, pageId: page.id, ids: [it.id] });
     }
-    const on = seats.filter((x) => x.seat.asm.id === it.id);
-    if (on.some((x) => x.seat.pole) && !on.some((x) => x.seat.slot)) out.push({ level: "warning", message: `${sheetName(page)}: ${name} has parts on its ways and nothing in its incomer's place`, pageId: page.id, ids: [it.id] });
+    // Its incomer is Draft's (v0.9 E277, CK-123): the device that switches a supply onto its lines, one and only one.
+    const feeds = panFeeders(project, it);
+    const said = (g: Element[]) => (g[0]!.symbol === "terminal" ? `strip ${String(g[0]!.params.strip ?? "X1")}` : g[0]!.tag || "one untagged");
+    if (!feeds.length) out.push({ level: "warning", message: `${sheetName(page)}: nothing feeds ${name}'s lines: in Draft, give the device that switches its supply onto them Pan incomer ${name}`, pageId: page.id, ids: [it.id] });
+    else if (feeds.length > 1) out.push({ level: "error", message: `${sheetName(page)}: ${name}'s lines are fed by ${feeds.length} incomers, ${feeds.map(said).join(" and ")}: one feeds them`, pageId: page.id, ids: [it.id] });
   }
+  // Each part's way is Draft's (v0.9 E277): wired straight to a pan's lines with none, or one on a pan it isn't wired to.
+  for (const pg of project.pages)
+    for (const e of pg.elements) {
+      if (panFitOf([e]) !== "way") continue;
+      const f = panFeeding(project, e);
+      const w = parsePanWay(e.params.panWay);
+      const tag = e.tag || "a breaker";
+      if (w) {
+        const asm = panById(project, w.asm);
+        const said = panWays(project).get(e.id)?.name;
+        if (!asm) out.push({ level: "warning", message: `${sheetName(pg)}: ${tag}'s Pan way is on a pan assembly that's gone: set it again, or Not set`, pageId: pg.id, ids: [e.id] });
+        else if (f?.asm.id !== asm.id) out.push({ level: "warning", message: `${sheetName(pg)}: ${tag} is given ${panName(asm)} ${said ?? "a way"}, and isn't wired straight to its lines: set its Pan way again, or Not set`, pageId: pg.id, ids: [e.id] });
+        continue;
+      }
+      const fit = f?.lines.length ? panWayFit(project, e) : null;
+      if (!fit) continue;
+      if ("why" in fit) out.push({ level: "warning", message: `${sheetName(pg)}: ${tag} is wired straight to ${panName(fit.asm)}'s lines, and no way takes it: ${fit.why}`, pageId: pg.id, ids: [e.id] });
+      else out.push({ level: "warning", message: `${sheetName(pg)}: ${tag} is wired straight to ${panName(fit.asm)}'s lines and has no Pan way: set it in its Properties, in Draft`, pageId: pg.id, ids: [e.id] });
+    }
   return out;
 }
 

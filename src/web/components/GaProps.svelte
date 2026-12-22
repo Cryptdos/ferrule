@@ -549,8 +549,9 @@
       {@const s = panOf(editor.project, one)}
       {@const on = panSeats(editor.project).filter((x) => x.seat.asm.id === one.id)}
       <label>Tag<input value={one.tag ?? ""} placeholder="e.g. PAN1" oninput={asTag} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { tag: e.currentTarget.value }))} /></label>
-      <p class="hint">{s.ways} ways of {s.poles} pole{s.poles === 1 ? "" : "s"} at {s.pitch} mm, {on.filter((x) => x.seat.pole).length} part{on.filter((x) => x.seat.pole).length === 1 ? "" : "s"} on them; its incomer {on.some((x) => x.seat.slot) ? `is ${on.filter((x) => x.seat.slot).map((x) => gaItemName(editor.project, x.it)).join(", ")}` : `isn't placed yet: a ${s.incomerPoles} pole ${s.incomer === "terminals" ? "terminal block" : "modular switch disconnector"}`}.</p>
-      <p class="hint">Breakers, RCDs, RCBOs and fuses go on its ways, the incomer in its place, from <em>Place parts…</em> or dragged. Each is wired on the sheets as any part is; its way says which hole its neutral and earth go in.</p>
+      <p class="hint">{s.ways} ways of {s.poles} pole{s.poles === 1 ? "" : "s"} at {s.pitch} mm, {on.filter((x) => x.seat.pole).length} part{on.filter((x) => x.seat.pole).length === 1 ? "" : "s"} on them; its incomer {on.some((x) => x.seat.slot) ? `is ${on.filter((x) => x.seat.slot).map((x) => gaItemName(editor.project, x.it)).join(", ")}` : `isn't marked yet: a ${s.incomerPoles} pole ${s.incomer === "terminals" ? "terminal block" : "modular switch disconnector"}`}.</p>
+      <!-- What's on it is Draft's (v0.9 E277): Panel only follows. -->
+      <p class="hint">Each breaker's way is set in Draft, its <em>Pan way</em> in its Properties, and the device that switches a supply onto its lines is marked its <em>Pan incomer</em> there: Panel puts each in place by itself, and they move with it. Each is wired on the sheets as any part is; its way says which hole its neutral and earth go in.</p>
     {/if}
     {#if one.kind === "earthbar"}
       <!-- An earth bar (v0.8 E149, E254): its thread and its ways picked; its size worked out, nothing sized by hand. No tag. -->
