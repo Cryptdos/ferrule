@@ -50,7 +50,9 @@ export type KeyContext =
   | "layout-dimension"
   | "layout-rail"
   | "sheet-list"
-  | "window-title";
+  | "window-title"
+  /** A fly-out holding the keyboard (v0.9 E338). */
+  | "fly-out";
 
 type Mod = "shift" | "ctrl" | "alt";
 
@@ -131,6 +133,9 @@ export const KEYS = [
   { id: "dbl-dimension", bench: ["layout"], on: ["layout-dimension"], key: "Double-click", does: "put the dimension's line here" },
   { id: "dbl-sheet", on: ["sheet-list"], key: "Double-click a sheet's name", does: "open its settings" },
   { id: "dbl-window", on: ["window-title"], key: "Double-click the title bar", does: "fold the window to its title, or open it again" },
+  // A fly-out (v0.9 E338): Tab goes through it, then on to the page; Shift+Tab back as anywhere.
+  { id: "fly-tab", on: ["fly-out"], key: "Tab", does: "through the fly-out, then on to the page beside it" },
+  { id: "fly-back", on: ["fly-out"], key: "Shift+Tab", does: "back through it", mods: ["shift"] },
 ] as const satisfies readonly KeyRow[];
 
 export type KeyId = (typeof KEYS)[number]["id"];

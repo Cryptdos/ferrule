@@ -9,7 +9,8 @@ describe("E335: one foot, Delete left and Done right", () => {
     const f = src("Flyout.svelte");
     const foot = f.slice(f.indexOf('<div class="ffoot std">'), f.indexOf("</div>", f.indexOf('<div class="ffoot std">')));
     expect(foot.indexOf('<button class="danger"')).toBeLessThan(foot.indexOf('<span class="grow"></span>'));
-    expect(foot.indexOf('<span class="grow"></span>')).toBeLessThan(foot.indexOf('<button class="done" onclick={onclose}'));
+    // Done closes as ✕ does, the keyboard back where it was since v0.9 E338.
+    expect(foot.indexOf('<span class="grow"></span>')).toBeLessThan(foot.indexOf('<button class="done" onclick={close}'));
     expect(f.includes("background: var(--fill);")).toBe(true);
   });
   test("a point's, a network's and a piece of equipment's Delete at the foot; none left in their bodies", () => {
