@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { SUITS, SUIT_GROUPS, suitGroup, suitsGrouped } from "./ga";
+import { SUITS, SUITS_FIRST, SUIT_GROUPS, suitGroup, suitsGrouped } from "./ga";
 
 const web = (f: string) => readFileSync(join(import.meta.dir, "../web", f), "utf8");
 
@@ -9,7 +9,8 @@ describe("v0.9 E45: device kinds in order, under headings", () => {
   test("every kind under one of six headings, in the headings' order, alphabetical within each", () => {
     const g = suitsGrouped();
     expect(g.map((x) => x.group)).toEqual([...SUIT_GROUPS]);
-    expect(g.flatMap((x) => x.kinds.map((k) => k.key)).sort()).toEqual(SUITS.map((k) => k.key).sort());
+    // Plant first of all, before the headings, since v0.9 E303.
+    expect([...SUITS_FIRST, ...g.flatMap((x) => x.kinds.map((k) => k.key))].sort()).toEqual(SUITS.map((k) => k.key).sort());
     for (const x of g) expect(x.kinds.map((k) => k.label)).toEqual([...x.kinds.map((k) => k.label)].sort((a, b) => a.localeCompare(b)));
     expect(suitGroup("lamp")).toBe("On the door");
     expect(suitGroup("endClamp")).toBe("Terminals and strip parts");

@@ -703,8 +703,17 @@ export const suitGroup = (key: string): (typeof SUIT_GROUPS)[number] => SUIT_GRO
  * window's filter offers the kinds its devices have). `label` names a kind not in SUITS.
  */
 export function suitsGrouped(keys?: string[], label: (k: string) => string = (k) => SUITS.find((x) => x.key === k)?.label ?? k): { group: string; kinds: { key: string; label: string }[] }[] {
-  const list = (keys ?? SUITS.map((k) => k.key)).map((key) => ({ key, label: label(key) }));
+  const list = (keys ?? SUITS.map((k) => k.key)).filter((k) => !SUITS_FIRST.includes(k)).map((key) => ({ key, label: label(key) }));
   return SUIT_GROUPS.map((group) => ({ group, kinds: list.filter((k) => suitGroup(k.key) === group).sort((a, b) => a.label.localeCompare(b.label)) })).filter((g) => g.kinds.length);
+}
+
+/**
+ * What *Suits* lists first, after *Anything* and before the headings (v0.9 E303): *Plant*, what many devices end up as
+ * and fitting none of the other kinds. The Devices window's filter follows it, as it follows the rest.
+ */
+export const SUITS_FIRST: readonly string[] = ["plant"];
+export function suitsFirst(keys?: string[], label: (k: string) => string = (k) => SUITS.find((x) => x.key === k)?.label ?? k): { key: string; label: string }[] {
+  return SUITS_FIRST.filter((k) => !keys || keys.includes(k)).map((key) => ({ key, label: label(key) }));
 }
 
 // ---------------------------------------------------------------------------
