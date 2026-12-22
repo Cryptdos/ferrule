@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { held } from "../keys";
   import { listKeys } from "../listkeys";
   import type { Snippet } from "svelte";
   /**
@@ -54,8 +55,27 @@
     if (editor.deviceTicks.some((k) => !keys.has(k))) editor.deviceTicks = editor.deviceTicks.filter((k) => keys.has(k));
   });
 
-  function pickRow(r: DeviceRow) {
+  /**
+   * A row clicked (v0.9 E325, P18): picked and its page opened; with Ctrl, ticked or unticked; with Shift, the range from
+   * the last one ticked ticked, along the rows as they're shown. A strip's rows are never ticked (v0.9 E214).
+   */
+  let anchor = "";
+  const shownKeys = $derived(groups.filter((g) => g.key !== "strips" && !folded.includes(g.key)).flatMap((g) => g.rows.map((r) => r.key)));
+  function pickRow(r: DeviceRow, e?: MouseEvent) {
+    const tickable = !r.key.startsWith("strip:");
+    if (e && tickable && held(e, "list-tick")) {
+      tick(r.key, !ticked(r.key));
+      anchor = r.key;
+      return;
+    }
+    if (e && tickable && held(e, "list-range")) {
+      const from = shownKeys.indexOf(anchor || editor.designPick.row || r.key);
+      const to = shownKeys.indexOf(r.key);
+      if (from >= 0 && to >= 0) editor.deviceTicks = [...new Set([...editor.deviceTicks, ...shownKeys.slice(Math.min(from, to), Math.max(from, to) + 1)])];
+      return;
+    }
     editor.designPick = { plant: [], row: r.key };
+    anchor = r.key;
   }
   /**
    * The ticked rows (v0.8 E348): *n picked · Set device · Like these · Clear* in the list's head. *Set device* gives them
@@ -113,8 +133,8 @@
       </div>
       {#if !folded.includes(g.key)}
         {#each g.rows as r (r.key)}
-          <div class="row" class:picked={editor.designPick.row === r.key} class:ticked={ticked(r.key)} role="button" tabindex="-1" onclick={() => pickRow(r)} onkeydown={() => {}}>
-            {#if ticks}<input type="checkbox" checked={ticked(r.key)} onclick={(e) => e.stopPropagation()} onchange={(e) => tick(r.key, e.currentTarget.checked)} />{:else}<span class="notick"></span>{/if}
+          <div class="row" class:picked={editor.designPick.row === r.key} class:ticked={ticked(r.key)} role="button" tabindex="-1" onclick={(e) => pickRow(r, e)} onkeydown={() => {}}>
+            {#if ticks}<input type="checkbox" tabindex="-1" checked={ticked(r.key)} onclick={(e) => ((anchor = r.key), e.stopPropagation())} onchange={(e) => tick(r.key, e.currentTarget.checked)} aria-label="Tick {r.tag}" />{:else}<span class="notick"></span>{/if}
             <span class="tag">{r.tag}</span>
             <span class="what">{r.what}</span>
             {#if r.key.startsWith("strip:")}
