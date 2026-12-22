@@ -4,7 +4,7 @@
  * Nothing is stored and nothing is edited: it's read from the surfaces as they are.
  */
 import { socketBuilt, socketGangs } from "./sockets";
-import { DOOR_FRAME, FRAME_FACE, onFrame, boxOf, buttonColourOf, depthOf, deviceById, doorCutout, doorDeviceLayout, doorDevicePart, doorLegendText, doorMapping, doorPanes, earthBarHoles, gaItemDevice, gaItemName, handleAngles, handlePoints, isDoorMeter, isLitButton, isWallView, itemStrip, lampColourOf, layoutRules, legendLines, legendMm, legendPad, legendSizes, legendSymbolRoom, leverOf, panelPlates, RAIL_SLOT, railSlots, runsUp, stripPartPieces, panelWall, plateCell, plateOff, plateRect, plateUnder, selectorAngle, selectorAngles, selectorPlate, selectorWords, throughPage, throughPlate, wallBox, plateCutBand } from "./ga";
+import { DOOR_FRAME, FRAME_FACE, frameLayout, onFrame, boxOf, buttonColourOf, depthOf, deviceById, doorCutout, doorDeviceLayout, doorDevicePart, doorLegendText, doorMapping, doorPanes, earthBarHoles, gaItemDevice, gaItemName, handleAngles, handlePoints, isDoorMeter, isLitButton, isWallView, itemStrip, lampColourOf, layoutRules, legendLines, legendMm, legendPad, legendSizes, legendSymbolRoom, leverOf, panelPlates, RAIL_SLOT, railSlots, runsUp, stripPartPieces, panelWall, plateCell, plateOff, plateRect, plateUnder, selectorAngle, selectorAngles, selectorPlate, selectorWords, throughPage, throughPlate, wallBox, plateCutBand } from "./ga";
 import { resolveFields } from "./fields";
 import { lockKey, lockModel, lockSaid } from "./doorlock";
 import { GLAND_PLATE, bareCutout, canopyModel, glandPlates, glandScrews, glandSide, type GlandPlate } from "./forshow";
@@ -704,5 +704,5 @@ export function panel3d(project: Project, at?: Page): Panel3d | null {
   }
   const side = glandSide(project);
   const gp = glandPlates(W, D);
-  return { w: W, h: H, d: D, depthSet, off, ...(project.panel?.frame ? { frame: frameModel(W, H, D) } : {}), ...(project.panel?.canopy ? { canopy: canopyModel(W, SHEET, D + layoutRules(project).doorThickness, backOf(off) - SHEET, PAINT) } : {}), glands: { side, plates: gp, screws: gp.flatMap((g) => glandScrews(g, side === "top" ? -SHEET - GLAND_PLATE : H + SHEET + GLAND_PLATE, side === "top" ? -1 : 1)) }, plates: plates.map(({ x, y, w, h }) => ({ x, y, w, h })), walls: project.panel?.walls ?? [], holes, door, leaves, blocks };
+  return { w: W, h: H, d: D, depthSet, off, ...(project.panel?.frame ? { frame: frameModel(W, H, FRAME_FACE, frameLayout(D)) } : {}), ...(project.panel?.canopy ? { canopy: canopyModel(W, SHEET, D + layoutRules(project).doorThickness, backOf(off) - SHEET, PAINT) } : {}), glands: { side, plates: gp, screws: gp.flatMap((g) => glandScrews(g, side === "top" ? -SHEET - GLAND_PLATE : H + SHEET + GLAND_PLATE, side === "top" ? -1 : 1)) }, plates: plates.map(({ x, y, w, h }) => ({ x, y, w, h })), walls: project.panel?.walls ?? [], holes, door, leaves, blocks };
 }

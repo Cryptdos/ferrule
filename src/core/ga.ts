@@ -2844,6 +2844,32 @@ export const FRAME_FACE = 45;
 export const FRAME_PITCH = 25;
 
 /**
+ * Where a mounting frame's members are (v0.9 E265), front to back in the enclosure's mm out of its back: the 3D view
+ * draws them (`frameModel()`) and the sides and the top show them (`frameMembers()`). A post of folded channel in each
+ * corner, its inside face `FRAME_FACE` in from the side and 45 mm front to back, the back ones' front about 50 mm off the
+ * enclosure's back (level with a backplate fully back, at 51); the front ones' front 12 mm short of the enclosure's. A
+ * rail front to back along the top and the foot of each side, between the posts, `FRAME_FACE` tall; one across the top at
+ * the back and at the front, 25 mm thick. Nothing halfway up.
+ */
+export interface FrameLayout {
+  back: [number, number];
+  front: [number, number];
+  /** The sides' rails, between the posts. */
+  between: [number, number];
+  /** The rails across the top. */
+  crossBack: [number, number];
+  crossFront: [number, number];
+}
+export const FRAME_POST = { deep: 45, backFront: 50, cross: 25 } as const;
+export function frameLayout(d: number): FrameLayout {
+  const { deep, backFront, cross } = FRAME_POST;
+  const back: [number, number] = [backFront - deep, backFront];
+  const fz = Math.max(backFront + 2 * deep, d - 12);
+  const front: [number, number] = [fz - deep, fz];
+  return { back, front, between: [back[1], front[0]], crossBack: [back[0], back[0] + cross], crossFront: [fz - cross, fz] };
+}
+
+/**
  * A mounting frame's post or rail as a side or the top shows it (v0.9 E267), in that surface's mm, as the 3D view draws
  * it (`frameModel()`): `along` is how a place on it is measured, *up* from the bottom on a post, *back* from the front on
  * a side's rail, *in* from the left on a rail across the front or the back; a post's end, seen on the top, is drawn only.
@@ -2861,32 +2887,27 @@ export function frameMembers(project: Project, page: Page): FrameMember[] {
   const view = page.ga?.view;
   if (!box?.d || (view !== "side-left" && view !== "side-right" && view !== "top")) return [];
   const { w: W, h: H, d: D } = box;
-  const P = FRAME_FACE - 1;
-  // As the 3D frame: posts 1 mm off the sides, P thick; at the back from 2 mm, at the front ending 12 mm short of it.
-  const back: [number, number] = [2, 2 + P];
-  const front: [number, number] = [Math.max(2 + P, D - 12) - P, Math.max(2 + P, D - 12)];
+  // As the 3D frame (v0.9 E265): from 1 mm off the sides and the roof to its face, `FRAME_FACE` in.
+  const { back, front, between, crossBack, crossFront } = frameLayout(D);
   const m = (name: string, x: [number, number], y: [number, number], along: FrameMember["along"]): FrameMember => ({ name, x: x[0], y: y[0], w: x[1] - x[0], h: y[1] - y[0], along });
   const tall: [number, number] = [1, H - 1];
-  const topRail: [number, number] = [1, 1 + P];
-  const footRail: [number, number] = [H - 1 - P, H - 1];
+  const topRail: [number, number] = [1, FRAME_FACE];
+  const footRail: [number, number] = [H - FRAME_FACE, H - 1];
   if (view === "side-left") {
     // Its back at the drawing's left, its front at its right.
-    const between: [number, number] = [back[1], front[0]];
     return [m("back left post", back, tall, "up"), m("front left post", front, tall, "up"), m("left side's top rail", between, topRail, "back"), m("left side's bottom rail", between, footRail, "back")];
   }
   if (view === "side-right") {
     const flip = (z: [number, number]): [number, number] => [D - z[1], D - z[0]];
-    const between = flip([back[1], front[0]]);
-    return [m("front right post", flip(front), tall, "up"), m("back right post", flip(back), tall, "up"), m("right side's top rail", between, topRail, "back"), m("right side's bottom rail", between, footRail, "back")];
+    return [m("front right post", flip(front), tall, "up"), m("back right post", flip(back), tall, "up"), m("right side's top rail", flip(between), topRail, "back"), m("right side's bottom rail", flip(between), footRail, "back")];
   }
   // The top, seen from inside: its back at the drawing's head, its front at its foot.
-  const across: [number, number] = [1 + P, W - 1 - P];
-  const between: [number, number] = [back[1], front[0]];
-  const left: [number, number] = [1, 1 + P];
-  const right: [number, number] = [W - 1 - P, W - 1];
+  const across: [number, number] = [FRAME_FACE, W - FRAME_FACE];
+  const left: [number, number] = [1, FRAME_FACE];
+  const right: [number, number] = [W - FRAME_FACE, W - 1];
   return [
-    m("back top rail", across, back, "in"),
-    m("front top rail", across, front, "in"),
+    m("back top rail", across, crossBack, "in"),
+    m("front top rail", across, crossFront, "in"),
     m("left side's top rail", left, between, "back"),
     m("right side's top rail", right, between, "back"),
     ...[left, right].flatMap((x) => [back, front].map((y) => m("a post's end", x, y, "none"))),
@@ -2930,11 +2951,13 @@ export function frameSnapped(project: Project, page: Page, it: GaItem, moved?: [
     return to !== from ? to : from + Math.sign(v - was) * FRAME_PITCH;
   };
   const was = moved ? (acrossIt ? cx - moved[0] : cy - moved[1]) : undefined;
-  if (m.along === "up") [cx, cy] = [m.x + m.w / 2, box.h - step(box.h - cy, was === undefined ? undefined : box.h - was)];
-  else if (m.along === "in") [cx, cy] = [step(cx, was), m.y + m.h / 2];
-  else if (page.ga!.view === "top") [cx, cy] = [m.x + m.w / 2, box.d - step(box.d - cy, was === undefined ? undefined : box.d - was)];
-  else if (page.ga!.view === "side-left") [cx, cy] = [box.d - step(box.d - cx, was === undefined ? undefined : box.d - was), m.y + m.h / 2];
-  else [cx, cy] = [step(cx, was), m.y + m.h / 2];
+  // Its middle line to the whole mm, as a part on the frame is measured by its middle (v0.9 E265: a member 45 mm across).
+  const [mx, my] = [Math.round(m.x + m.w / 2), Math.round(m.y + m.h / 2)];
+  if (m.along === "up") [cx, cy] = [mx, box.h - step(box.h - cy, was === undefined ? undefined : box.h - was)];
+  else if (m.along === "in") [cx, cy] = [step(cx, was), my];
+  else if (page.ga!.view === "top") [cx, cy] = [mx, box.d - step(box.d - cy, was === undefined ? undefined : box.d - was)];
+  else if (page.ga!.view === "side-left") [cx, cy] = [box.d - step(box.d - cx, was === undefined ? undefined : box.d - was), my];
+  else [cx, cy] = [step(cx, was), my];
   // Kept on its member: a step past either end is brought back to its last hole.
   const keep = (v: number, a: number, len: number) => Math.min(a + len, Math.max(a, v));
   [cx, cy] = [keep(cx, m.x, m.w), keep(cy, m.y, m.h)];

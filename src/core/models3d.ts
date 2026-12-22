@@ -399,34 +399,50 @@ function holesAlong(from: number, to: number, at: (a: number) => Solid): Solid[]
 const HOLE = "#4b5157";
 const FRAME = "#b9bfc3";
 /**
- * A panel's mounting frame (v0.9 E190), generic, in the enclosure's mm: a perforated post in each corner, front and back,
- * and a cross member between each two at the top and the bottom, all inside what the backplate leaves for it.
+ * A panel's mounting frame (v0.9 E190, E265), generic, in the enclosure's mm, where `f` has its members (`frameLayout()`):
+ * a post of folded steel channel in each corner, open to the side, its inside face `face` in from it with the holes in it
+ * looking across to the opposite post, a broad flange back to the side and a narrow return at its front edge; a rail
+ * the same way front to back along the top and the foot of each side; and one across the top at the back and the front.
  */
-export function frameModel(w: number, h: number, d: number): Solid[] {
-  // Its faces 45 mm in from the sides and down from the roof (v0.9 E267: what's fixed to it stands on them; 46 before).
-  const P = 44;
-  const [x0, x1, y0, y1] = [1, w - 1, 1, h - 1];
-  const [z0, z1] = [2, Math.max(2 + 2 * P, d - 12)];
+export function frameModel(w: number, h: number, face: number, f: { back: [number, number]; front: [number, number]; between: [number, number]; crossBack: [number, number]; crossFront: [number, number] }): Solid[] {
+  const T = 2;
+  const LIP = 8;
+  const metal = { m: "metal" as const };
   const out: Solid[] = [];
-  const bar = (a: [number, number, number], b: [number, number, number]) => out.push(box(...a, ...b, FRAME, { m: "metal" }));
-  for (const left of [true, false])
-    for (const front of [false, true]) {
-      const [a, b] = left ? [x0, x0 + P] : [x1 - P, x1];
-      const [c, e] = front ? [z1 - P, z1] : [z0, z0 + P];
-      bar([a, y0, c], [b, y1, e]);
-      // Its holes: on its front, and on its face to the inside.
-      out.push(...holesAlong(y0 + P, y1 - P, (y) => box((a + b) / 2 - 4, y - 6, e, (a + b) / 2 + 4, y + 6, e + 0.15, HOLE)));
-      const s = left ? b : a;
-      out.push(...holesAlong(y0 + P, y1 - P, (y) => box(s, y - 6, (c + e) / 2 - 4, s + (left ? 0.15 : -0.15), y + 6, (c + e) / 2 + 4, HOLE)));
+  const sheet = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => out.push(box(x0, y0, z0, x1, y1, z1, FRAME, metal));
+  const [y0, y1] = [1, h - 1];
+  for (const left of [true, false]) {
+    // Across from the side wall, mirrored on the right.
+    const span = (a: number, b: number): [number, number] => (left ? [a, b] : [w - b, w - a]);
+    const web = span(face - T, face);
+    const broad = span(1, face);
+    const lip = span(face - LIP, face);
+    const inside = left ? face : w - face;
+    const hole = (y: number, z: number, along: "y" | "z") =>
+      along === "y" ? box(inside, y - 6, z - 4, inside + (left ? 0.15 : -0.15), y + 6, z + 4, HOLE) : box(inside, y - 4, z - 6, inside + (left ? 0.15 : -0.15), y + 4, z + 6, HOLE);
+    for (const [za, zb] of [f.back, f.front]) {
+      sheet(web[0], y0, za, web[1], y1, zb);
+      sheet(broad[0], y0, za, broad[1], y1, za + T);
+      sheet(lip[0], y0, zb - T, lip[1], y1, zb);
+      out.push(...holesAlong(y0 + face, y1 - face, (y) => hole(y, (za + zb) / 2, "y")));
     }
-  for (const top of [true, false]) {
-    const [a, b] = top ? [y0, y0 + P] : [y1 - P, y1];
-    for (const front of [false, true]) {
-      const [c, e] = front ? [z1 - P, z1] : [z0, z0 + P];
-      bar([x0 + P, a, c], [x1 - P, b, e]);
-      out.push(...holesAlong(x0 + P, x1 - P, (x) => box(x - 6, (a + b) / 2 - 4, e, x + 6, (a + b) / 2 + 4, e + 0.15, HOLE)));
-    }
-    for (const [c, e] of [[x0, x0 + P], [x1 - P, x1]] as const) bar([c, a, z0 + P], [e, b, z1 - P]);
+    // Its rails, front to back between the posts, at the top and the foot: the broad flange to the roof or the floor.
+    const [za, zb] = f.between;
+    if (zb - za > 1)
+      for (const top of [true, false]) {
+        const [ya, yb] = top ? [y0, face] : [h - face, y1];
+        sheet(web[0], ya, za, web[1], yb, zb);
+        if (top) sheet(broad[0], ya, za, broad[1], ya + T, zb);
+        else sheet(broad[0], yb - T, za, broad[1], yb, zb);
+        if (top) sheet(lip[0], yb - T, za, lip[1], yb, zb);
+        else sheet(lip[0], ya, za, lip[1], ya + T, zb);
+        out.push(...holesAlong(za, zb, (z) => hole((ya + yb) / 2, z, "z")));
+      }
+  }
+  // Across the top at the back and the front, 25 mm thick, its holes in its foot.
+  for (const [za, zb] of [f.crossBack, f.crossFront]) {
+    sheet(face, y0, za, w - face, face, zb);
+    out.push(...holesAlong(face, w - face, (x) => box(x - 6, face, (za + zb) / 2 - 4, x + 6, face + 0.15, (za + zb) / 2 + 4, HOLE)));
   }
   return out;
 }

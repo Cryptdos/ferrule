@@ -5,7 +5,7 @@ import { buildCp02 } from "../bench/cp02";
 import { buildDb01 } from "../bench/db01";
 import { buildKs01 } from "../bench/ks01";
 import { checkProject } from "./checks";
-import { DOOR_FRAME, FRAME_ROOM, depthClashes, enclosureBoxes, gaItemName, handleInLine, handleTie, onDoorFrame, panelPlates, plateOff, plateRect } from "./ga";
+import { DOOR_FRAME, FRAME_FACE, FRAME_ROOM, depthClashes, frameLayout, enclosureBoxes, gaItemName, handleInLine, handleTie, onDoorFrame, panelPlates, plateOff, plateRect } from "./ga";
 import { BACKPLATE_OFF, newProject, type Project } from "./model";
 import { doorFrameModel, frameModel } from "./models3d";
 import { ensurePanel, setPanelFrame, setPanelSize, setStandoff, setGaSettings, splitPlate } from "./ops";
@@ -134,8 +134,9 @@ describe("v0.9 E190: an enclosure with a frame has a smaller backplate", () => {
     const b = bounds(v.frame!);
     expect([b.x[0] >= 0, b.x[1] <= 800, b.y[0] >= 0, b.y[1] <= 1200, b.z[0] >= 0, b.z[1] <= 400]).toEqual([true, true, true, true, true, true]);
     // Its posts and cross members are clear of the backplate, which goes inside them.
-    const bars = frameModel(800, 1200, 400).filter((s) => s.t === "box" && s.m === "metal");
-    expect(bars.length).toBe(4 + 8);
+    const bars = frameModel(800, 1200, FRAME_FACE, frameLayout(400)).filter((s) => s.t === "box" && s.m === "metal");
+    // Each post and each side's rail a channel of three sheets, and the two across the top (v0.9 E265; 4 + 8 bars before).
+    expect(bars.length).toBe(4 * 3 + 4 * 3 + 2);
     const r = rect(p);
     for (const s of bars) if (s.t === "box") expect(s.x[1] <= r.x || s.x[0] >= r.x + r.w || s.y[1] <= r.y || s.y[0] >= r.y + r.h).toBe(true);
     expect(v.leaves[0]!.furniture.length).toBeGreaterThan(plain);
