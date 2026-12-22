@@ -5,13 +5,13 @@
  */
 import { socketBuilt, socketGangs } from "./sockets";
 import { DOOR_FRAME, FRAME_FACE, frameLayout, onFrame, boxOf, buttonColourOf, depthOf, deviceById, doorCutout, doorDeviceLayout, doorDevicePart, doorLegendText, doorMapping, doorPanes, earthBarHoles, gaItemDevice, gaItemName, handleAngles, handlePoints, isDoorMeter, isLitButton, isWallView, itemStrip, lampColourOf, layoutRules, legendLines, legendMm, legendPad, legendSizes, legendSymbolRoom, leverOf, panelPlates, RAIL_SLOT, railSlots, runsUp, stripPartPieces, panelWall, plateCell, plateOff, plateRect, plateUnder, selectorAngle, selectorAngles, selectorPlate, selectorWords, throughPage, throughPlate, wallBox, plateCutBand } from "./ga";
-import { terminalColour } from "./devices";
+import { formatTakes, terminalColour } from "./devices";
 import { resolveFields } from "./fields";
 import { lockKey, lockModel, lockSaid } from "./doorlock";
 import { GLAND_PLATE, bareCutout, canopyModel, glandPlates, glandScrews, glandSide, type GlandPlate } from "./forshow";
-import { buttonModel, camModel, doorFrameModel, type BlockSide, doorFurniture, doorMeterModel, edgingModel, ovalEdgingModel, estopModel, frameModel, glandModel, grommetModel, handleModel, lampModel, plateModel, screenModel, selectorModel, shaftModel, TERMINAL_CSS, CONDUCTOR_CSS, TONE, type Contact, type DoorFit } from "./models3d";
+import { buttonModel, camModel, doorFrameModel, type BlockSide, doorFurniture, doorMeterModel, edgingModel, ovalEdgingModel, estopModel, frameModel, glandModel, grommetModel, handleModel, lampModel, plateModel, screenModel, type ScreenBack, selectorModel, shaftModel, TERMINAL_CSS, CONDUCTOR_CSS, TONE, type Contact, type DoorFit } from "./models3d";
 import type { Element, GaItem, GlandSide, IoPoint, Page, PanelWall, PlantItem, Project } from "./model";
-import { pocketModel, sledModel, batteryModel, blockModel, blockSwitchModel, breakerModel, mccbModel, contactorModel, doorSwitchModel, driveModel, earthBarModel, filterModel, fuseModel, heaterModel, lightModel, meterModel, moduleModel, type Carries, type ModuleFace, netSwitchModel, panModel, PAN_COLOURS, railModel, relayModel, rotaryModel, socketModel, stripModel, supplyModel, switchModel, thermostatDial, timerModel, transformerModel, trunkingModel, upsModel, USUAL_DEPTH, type Size, type Toward } from "./partmodels";
+import { pocketModel, sledModel, batteryModel, blockModel, blockSwitchModel, breakerModel, mccbModel, contactorModel, doorSwitchModel, driveModel, earthBarModel, filterModel, fuseModel, heaterModel, lightModel, meterModel, moduleModel, type Carries, type ModuleFace, netSwitchModel, type NetPort, panModel, PAN_COLOURS, railModel, relayModel, rotaryModel, socketModel, stripModel, supplyModel, switchModel, thermostatDial, timerModel, transformerModel, trunkingModel, upsModel, USUAL_DEPTH, type Size, type Toward } from "./partmodels";
 import { panFreePoles, panOf, panParts, panSeats } from "./pan";
 import { secondLabels } from "./devicelabels";
 import { isGeneric } from "./stands";
@@ -331,7 +331,7 @@ function fittedModel(project: Project, page: Page, it: GaItem, kind: Fitted, s: 
       return kind === "psu" ? supplyModel(s, gives) : upsModel(s, gives, dev?.gives?.ac === true);
     }
     case "net":
-      return netSwitchModel(s, Math.max(1, Math.min(16, (plant?.points ?? []).flatMap((q) => q.pins).filter(isPortKey).length || (plant?.points ?? []).filter((q) => q.form === "comms").length || 8)));
+      return netSwitchModel(s, netPorts(plant));
     case "module":
       return moduleModel(s, moduleFace(plant));
     case "transformer": {
@@ -486,6 +486,34 @@ function selectorSides(el: Element): BlockSide[] | undefined {
   });
 }
 
+/**
+ * A switch's ports from its plant (v0.9 E274): its Ethernet and fibre ports by their kinds, each with its link light's
+ * place among its ports, as Simulate lights them (a bus's terminals, kept as ports too, aren't among them); with none, a
+ * port for each comms point; with neither, none, and the model has its 8.
+ */
+function netPorts(plant: PlantItem | undefined): NetPort[] {
+  const keys = portKeys(plant?.terminals ?? []);
+  const ports = keys.flatMap((t, i): NetPort[] => {
+    const k = plant?.pins?.[t]?.shownAs ?? (plant?.pins?.[t]?.port ? undefined : "ethernet");
+    return k === "ethernet" || k === "fibre" ? [{ kind: k, link: i + 1 }] : [];
+  });
+  return (ports.length ? ports : (plant?.points ?? []).filter((q) => q.form === "comms").map((): NetPort => ({ kind: "ethernet" }))).slice(0, 48);
+}
+
+/**
+ * What an operator screen's back has, from its plant (v0.9 E274): its ports by kind (an Ethernet or fibre one, a USB
+ * one), a serial port for each comms point on terminals, and its rating from its device.
+ */
+function screenBackOf(plant: PlantItem, dev: ReturnType<typeof gaItemDevice>): ScreenBack {
+  const kinds = portKeys(plant.terminals).map((t) => plant.pins?.[t]?.shownAs ?? "ethernet");
+  return {
+    eth: kinds.filter((k) => k === "ethernet" || k === "fibre").length,
+    usb: kinds.filter((k) => k.startsWith("usb")).length,
+    serial: (plant.points ?? []).filter((q) => q.form === "comms" && !q.pins.some(isPortKey)).length,
+    rating: dev?.takes ? `${formatTakes(dev.takes)}${dev.va ? `   ${dev.va} VA` : ""}` : "",
+  };
+}
+
 /** A model of what's on the door's front (v0.9 E128, E154), by its schematic part, its plant or what it is; none, it's a box. */
 function doorModel(project: Project, front: Page, it: GaItem, fit: DoorFit): Solid[] | undefined {
   const dp = doorDevicePart(project, it);
@@ -512,7 +540,7 @@ function doorModel(project: Project, front: Page, it: GaItem, fit: DoorFit): Sol
   if (isDoorMeter(project, front, it)) return doorMeterModel(fit, cut);
   // Anything else a plant is drawn as on a door with no mark of its own is taken as an operator's screen (HMI).
   const plant = it.module ? project.plant.find((p) => p.id === it.module) : undefined;
-  if (plant && !plant.module && !plant.mark && dev?.kind === "plant") return screenModel(fit, cut);
+  if (plant && !plant.module && !plant.mark && dev?.kind === "plant") return screenModel(fit, cut, screenBackOf(plant, dev));
   return undefined;
 }
 

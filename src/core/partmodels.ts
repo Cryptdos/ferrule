@@ -831,28 +831,87 @@ export function supplyModel(s: Size, out: string): Solid[] {
   return scaled(o, s.w / W, s.h / H, s.d / D);
 }
 
-/** A network switch, or another piece of network equipment: its ports in two columns, a link light by each. */
-export function netSwitchModel(s: Size, ports: number): Solid[] {
-  const { w, h, d } = s;
-  const cols = w > 34 ? 2 : 1;
-  const rows = Math.max(1, Math.ceil(ports / cols));
-  const pw = Math.min(15, (w * 0.8) / cols);
-  const ph = Math.min(13, (h * 0.7) / rows - 2);
-  return [
-    box(0, 0, BACK, w, h, d, TONE.black),
-    box(w * 0.06, h * 0.03, d, w * 0.94, h * 0.12, d + 0.3, TONE.dark),
-    box(w * 0.3, -0.5, d * 0.5, w * 0.7, h * 0.02, d * 0.8, TONE.green),
-    ...Array.from({ length: Math.min(ports, rows * cols) }, (_, i): Solid[] => {
-      const x = w / 2 + ((i % cols) - (cols - 1) / 2) * (pw + 2);
-      const y = h * 0.18 + Math.floor(i / cols) * (ph + 2) + ph / 2;
-      return [
-        box(x - pw / 2, y - ph / 2, d, x + pw / 2, y + ph / 2, d + 0.6, "#b9bfc3", { m: "metal" }),
-        box(x - pw * 0.38, y - ph * 0.34, d + 0.6, x + pw * 0.38, y + ph * 0.36, d + 0.7, "#050708"),
-        box(x - pw * 0.36, y - ph * 0.47, d + 0.6, x - pw * 0.16, y - ph * 0.37, d + 0.8, "#1d3323", { m: "lens", glow: `link${i + 1}`, on: "#3ce073" }),
-      ];
-    }).flat(),
-    led(w * 0.18, h * 0.93, d, 1.6, "power", "#35e06a"),
-  ];
+/** A switch's port, as its data has it (v0.9 E274): its kind, and its place among the plant's ports, for its link light. */
+export interface NetPort {
+  kind: "ethernet" | "fibre";
+  /** Its link light's state (*link3*): its place among its plant's ports, from 1; none, it has no light of its own. */
+  link?: number;
+}
+/**
+ * A network switch (v0.9 E274, ruled 21 Dec 2026: one model, the dark blue one), built from its ports as a controller's
+ * module is from its channels: on its front, from the top, its supplies' and alarm contact's pluggable terminal, black in
+ * this one instance, flanged; its lights, *Power* lit while it's supplied (Simulate: *power*) and *Status*, unlit; its fibre
+ * ports down its left, a duplex pair each, and its Ethernet ports two abreast, numbered in that order, a link light by
+ * each lit while a lead's in it, as before; an earth screw with its mark, and a white strip to write its address on.
+ * With no ports given, 8 Ethernet. Drawn 62 wide and as tall as its ports need (140 for 8 and 2 fibre), and made its size.
+ */
+export function netSwitchModel(s: Size, given: readonly NetPort[]): Solid[] {
+  const ports = given.length ? given : Array.from({ length: 8 }, (): NetPort => ({ kind: "ethernet" }));
+  const fibre = ports.filter((p) => p.kind === "fibre");
+  const eth = ports.filter((p) => p.kind !== "fibre");
+  const rows = Math.ceil(eth.length / 2);
+  const W = 62;
+  const D = 108;
+  const H = Math.max(140, 80 + rows * 13.6, 86 + fibre.length * 27);
+  const [BODY, FACE, FIN, ink, dim] = ["#2f3947", "#36414f", "#1c232b", "#c9d0d8", "#8d98a5"];
+  const lit = (x0: number, y0: number, x1: number, y1: number, z: number, key: string | undefined): Solid => box(x0, y0, z, x1, y1, z + 0.3, "#1d3323", { m: "lens", ...(key ? { glow: key, on: "#3ce073" } : {}) });
+  const o: Solid[] = [box(1, 2, 0, W - 1, H - 2, 5, "#23292f"), box(0, 0, 5, W, H, D - 1, BODY), box(2, 2, D - 1, W - 2, H - 2, D, FACE)];
+  // Its fins, along its top and down its sides at the back.
+  for (let z = 12; z < D - 10; z += 4) o.push(box(4, -0.3, z, W - 4, 0.2, z + 1.6, FIN));
+  for (const x of [-0.25, W]) for (let y = 6; y < 46; y += 3.2) o.push(box(x, y, 8, x + 0.25, y + 1.4, D * 0.55, FIN));
+  o.push(text(9, 9, D + 0.05, 2.6, "Industrial switch", ink, { anchor: "start" }));
+  // Its supplies' and alarm contact's terminal, pluggable, flanged: black, as ruled for a switch alone.
+  const [t0, t1] = [14, W - 6];
+  o.push(text((t0 + t1) / 2, 15.5, D + 0.05, 2, "P1   0V   0V   P2   RELAY", dim));
+  o.push(box(t0, 17, D, t1, 27, D + 9, "#141619"));
+  for (const x of [t0 - 3.2, t1 + 3.2]) o.push(round(x, 22, 2, D, D + 7, "#141619"), round(x, 22, 1.4, D + 7, D + 8, "#c4c8cc", { m: "steel" }));
+  const pw = (t1 - t0) / 6;
+  for (let i = 0; i < 6; i++) {
+    const x = t0 + (i + 0.5) * pw;
+    o.push(box(x - pw * 0.34, 23, D + 9, x + pw * 0.34, 26.4, D + 9.05, "#050506"));
+    o.push(round(x, 19.6, 1.25, D + 8.4, D + 9.05, "#c4c8cc", { m: "steel" }), box(x - 1, 19.45, D + 9.05, x + 1, 19.75, D + 9.1, "#1b1d20"));
+  }
+  // Its fibre ports, a duplex pair each, down its left, numbered first.
+  let no = 0;
+  fibre.forEach((p, f) => {
+    const fy = 34 + f * 27;
+    o.push(box(7, fy, D, 20, fy + 24, D + 1.2, "#1a1d21"));
+    for (const k of [0, 1]) {
+      const cy = fy + 6 + k * 12;
+      o.push(round(13.5, cy, 4.2, D + 1.2, D + 1.6, "#3b2a1a"), ring(13.5, cy, 2.2, 3.4, D + 1.2, D + 2.4, "#c8752e", { m: "metal" }), round(13.5, cy, 1.1, D + 0.2, D + 1.3, "#e8e2d4"));
+    }
+    o.push(lit(16.6, fy + 0.8, 19.2, fy + 2.2, D + 1.2, p.link ? `link${p.link}` : undefined));
+    o.push(text(4.4, fy + 13.5, D + 0.05, 2.4, String(++no), ink));
+  });
+  // Its lights, its own small input's terminal and its USB port.
+  // *Status* is never lit: Simulate knows nothing of what it would show.
+  [["Power", "power"], ["Status", ""]].forEach(([l, key], i) => {
+    const y = 37 + i * 6;
+    o.push(box(36.5, y - 1.2, D, 39, y + 1.2, D + 0.6, "#1d3323", { m: "lens", ...(key ? { glow: key, on: "#3ce073" } : {}) }), text(35.4, y + 1, D + 0.05, 2.2, l!, ink, { anchor: "end" }));
+  });
+  o.push(box(43, 33, D, 54, 45, D + 7, "#141619"), box(45, 41.6, D + 7, 48, 44.4, D + 7.05, "#050506"), box(49, 41.6, D + 7, 52, 44.4, D + 7.05, "#050506"));
+  o.push(box(32, 52, D, 35, 61, D + 0.6, "#0f1113"), round(40, 56.5, 1.3, D, D + 0.4, "#0f1113"), text(46, 58, D + 0.05, 2, "USB", ink));
+  // Its Ethernet ports, two abreast, each its number by it and its link light.
+  const [ph, gap] = [12.2, 1.4];
+  const top = H - 18 - rows * (ph + gap);
+  if (eth.length) o.push(box(29.5, top - 1.2, D, 59.5, H - 16.6, D + 0.1, "#2a333f"));
+  eth.forEach((p, i) => {
+    const [c, r] = [i % 2, Math.floor(i / 2)];
+    const x0 = c ? 45 : 31;
+    const x1 = x0 + 13;
+    const y0 = top + r * (ph + gap);
+    const y1 = y0 + ph;
+    o.push(box(x0, y0, D, x1, y1, D + 0.5, "#b9bfc3", { m: "metal" }), box(x0 + 1.5, y0 + 1.6, D + 0.5, x1 - 1.5, y1 - 1, D + 0.55, "#060708"), box(x0 + 4.5, y1 - 2.8, D + 0.55, x1 - 4.5, y1 - 1, D + 0.6, "#060708"));
+    for (let k = 0; k < 6; k++) o.push(box(x0 + 3 + k * 1.3, y0 + 1.7, D + 0.56, x0 + 3.5 + k * 1.3, y0 + 3.4, D + 0.6, "#b99a3a"));
+    o.push(lit(x1 - 3.4, y0 + 0.35, x1 - 1.5, y0 + 1.35, D + 0.5, p.link ? `link${p.link}` : undefined));
+    o.push(text(c ? x1 + 2.6 : x0 - 2.6, y0 + ph / 2 + 1, D + 0.05, 2.4, String(++no), ink));
+  });
+  // A strip to write its address on, its earth screw and its mark.
+  o.push(box(6, H - 52, D, 12, H - 12, D + 0.2, "#eef0ee"), text(9, H - 8.5, D + 0.05, 1.8, "IP", dim));
+  o.push(round(19, H - 9, 2.4, D, D + 1.6, "#c4c8cc", { m: "steel" }), box(17.4, H - 9.2, D + 1.6, 20.6, H - 8.8, D + 1.65, "#1b1d20"));
+  o.push(box(25.8, H - 13, D, 26.2, H - 9, D + 0.1, ink), box(24, H - 9, D, 28, H - 8.6, D + 0.1, ink), box(24.6, H - 7.8, D, 27.4, H - 7.4, D + 0.1, ink), box(25.3, H - 6.6, D, 26.7, H - 6.2, D + 0.1, ink));
+  o.push(text(W - 4, H - 4.6, D + 0.05, 2.2, "Managed switch", dim, { anchor: "end" }));
+  return scaled(o, s.w / W, s.h / H, s.d / D);
 }
 
 /** What a terminal of a controller carries, for its plug's colour. */

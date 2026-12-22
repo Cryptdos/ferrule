@@ -345,8 +345,100 @@ const eased = (w: number, h: number, p: number, c: string): Solid[] => {
   return [box(0, 0, 0, w, h, p - e, c), box(e, e, p - e, w - e, h - e, p, c)];
 };
 
-/** An operator's screen (HMI): its dark front, its glass, dark until it's powered, then a plain picture on it, and its run light. */
-export function screenModel(f: DoorFit, cut: { w: number; h: number }): Solid[] {
+/** What's on an operator screen's back (v0.9 E274), from its data: its ports by kind, its serial comms points, and its rating. */
+export interface ScreenBack {
+  eth: number;
+  usb: number;
+  serial: number;
+  /** What it takes and draws, for its label: *24 V DC   25 VA*; empty, its label has none. */
+  rating: string;
+}
+/**
+ * An operator screen's back (v0.9 E274), seen from inside the enclosure, where its words read: dark, its edge ribbed; its
+ * supply's green pluggable terminal and its status light, lit while it's supplied (Simulate: *power*); its ports along its
+ * foot as its data has them, USB, Ethernet and a serial port for each serial comms point, each named; a white label with
+ * its rating and a warning label in yellow, with no maker's words. Drawn 200 × 150 × 46, as its mock-up is, and made its
+ * cut-out's size and its depth behind the door.
+ */
+function screenBack(f: DoorFit, cut: { w: number; h: number }, d: ScreenBack): Solid[] {
+  const [W, H, D] = [200, 150, 46];
+  const [kx, ky, kz] = [cut.w / W, cut.h / H, f.d / D];
+  const k = Math.min(kx, ky);
+  const [x1, y0] = [(f.w + cut.w) / 2, (f.h - cut.h) / 2];
+  // Its x as it's seen from inside, so toward −x; its depth back from the door's inside.
+  const X = (x: number) => x1 - x * kx;
+  const Y = (y: number) => y0 + y * ky;
+  const Z = (z: number) => -f.gap - z * kz;
+  const out: Solid[] = [box(X(0), Y(0), 0, X(W), Y(H), -f.gap, TONE.dark)];
+  const b = (xa: number, ya: number, za: number, xb: number, yb: number, zb: number, c: string, look: Parameters<typeof box>[7] = {}) => out.push(box(X(xa), Y(ya), Z(za), X(xb), Y(yb), Z(zb), c, look));
+  const t = (x: number, y: number, z: number, mm: number, s: string, c: string, anchor: "start" | "middle" | "end" = "middle") => out.push(text(X(x), Y(y), Z(z), mm * k, s, c, { anchor, back: true }));
+  const [B, RIB, INK] = ["#2d343d", "#1f252c", "#c9d0d8"];
+  b(0, 0, 0, W, H, D - 6, B);
+  b(8, 8, D - 6, W - 8, H - 8, D, "#323a44");
+  // Its ribs, round its edge.
+  for (let x = 14; x < W - 14; x += 9)
+    for (const y of [0, H]) {
+      b(x, y === 0 ? -0.2 : H, 6, x + 5, y === 0 ? 0 : H + 0.2, D - 8, RIB);
+      b(x, y === 0 ? 0 : H - 6, D - 6, x + 5, y === 0 ? 6 : H, D - 5.8, RIB);
+    }
+  for (let y = 14; y < H - 14; y += 9) for (const x of [0, W]) b(x === 0 ? 0 : W - 6, y, D - 6, x === 0 ? 6 : W, y + 5, D - 5.8, RIB);
+  b(84, -0.5, 30, 112, 9, D + 1, "#2fa24a");
+  // A warning label, and its own with its rating.
+  b(28, 20, D, 88, 46, D + 0.2, "#f4f4f1");
+  b(28, 20, D + 0.2, 88, 26, D + 0.3, "#f1a21f");
+  t(58, 24.6, D + 0.35, 3.4, "WARNING", "#1d1f22");
+  for (let y = 30; y < 44; y += 3) b(31, y, D + 0.2, 84, y + 0.8, D + 0.3, "#9aa0a5");
+  b(24, 52, D, 96, 92, D + 0.2, "#f4f4f1");
+  t(28, 59, D + 0.3, 3, "Operator screen", "#2a2d30", "start");
+  if (d.rating) t(28, 64, D + 0.3, 2.2, d.rating, "#555b60", "start");
+  for (let y = 69; y < 89; y += 3.2) b(28, y, D + 0.2, 72 + ((y * 7) % 14), y + 0.8, D + 0.3, "#9aa0a5");
+  b(78, 70, D + 0.2, 92, 84, D + 0.3, "#3a3f44");
+  // Its supply's terminal, green, its screws; its status light.
+  b(124, 36, D, 154, 46, D + 8, "#2fa24a");
+  for (let i = 0; i < 3; i++) {
+    const [cx, cy, z, r] = [X(130 + i * 9), Y(41), Z(D + 8), 1.8 * k];
+    out.push(round(cx, cy, r * 1.35, z + 0.05, z - 0.03, "#278a3e"), round(cx, cy, r, z - 0.03, z - 0.55, "#c4c8cc", { m: "steel" }), box(cx - r * 0.85, cy - r * 0.13, z - 0.55, cx + r * 0.85, cy + r * 0.13, z - 0.65, "#1b1d20"));
+  }
+  t(139, 33, D + 0.05, 2.4, "+ 24V -  FE", INK);
+  out.push(round(X(168), Y(34), 1.3 * k, Z(D), Z(D + 0.6), "#2a4a33", { m: "lens", glow: "power", on: "#35e06a" }));
+  t(172, 35, D + 0.05, 2.2, "STATUS", INK, "start");
+  b(186, 20, D, 192, 120, D + 0.3, "#252b32");
+  t(189, 128, D + 0.05, 2, "SD", INK);
+  // Its ports along its foot, from its data, closer together where they're many.
+  const need = d.usb * 19 + (d.usb && d.eth ? 6 : 0) + d.eth * 21 + ((d.usb || d.eth) && d.serial ? 6 : 0) + d.serial * 24;
+  const q = need > W - 40 ? (W - 40) / need : 1;
+  let x = 20;
+  const lab = (s: string, xa: number, xb: number) => t((xa + xb) / 2, H - 13, D + 0.05, 2.2 * Math.max(0.7, q), s, INK);
+  for (let i = 0; i < d.usb; i++) {
+    b(x, H - 27, D, x + 14 * q, H - 20, D + 0.4, "#b9bfc3", { m: "metal" });
+    b(x + 1.5 * q, H - 25.5, D + 0.4, x + 12.5 * q, H - 21.5, D + 0.45, "#060708");
+    lab(`USB${i + 1}`, x, x + 14 * q);
+    x += 19 * q;
+  }
+  if (d.usb && d.eth) x += 6 * q;
+  const e0 = x;
+  for (let i = 0; i < d.eth; i++) {
+    b(x, H - 30, D, x + 16 * q, H - 17, D + 0.5, "#b9bfc3", { m: "metal" });
+    b(x + 1.8 * q, H - 28.4, D + 0.5, x + 14.2 * q, H - 18, D + 0.55, "#060708");
+    lab(`ETH${i + 1}`, x, x + 16 * q);
+    x += 21 * q;
+  }
+  if (d.eth) b(e0 - 2, H - 10, D, x - 3 * q, H - 8.5, D + 0.1, "#2fa24a");
+  if ((d.usb || d.eth) && d.serial) x += 6 * q;
+  for (let i = 0; i < d.serial; i++) {
+    b(x, H - 30, D, x + 16 * q, H - 17, D + 0.5, "#1a1d21");
+    b(x + 2 * q, H - 28, D + 0.5, x + 14 * q, H - 19, D + 0.55, "#060708");
+    lab(`COM${i + 1}`, x, x + 16 * q);
+    x += 24 * q;
+  }
+  return out;
+}
+
+/**
+ * An operator's screen (HMI): its dark front, its glass, dark until it's powered, then a plain picture on it, and its run
+ * light; behind the door its back (v0.9 E274), from its data, where it has some, or a plain body.
+ */
+export function screenModel(f: DoorFit, cut: { w: number; h: number }, back?: ScreenBack): Solid[] {
   const { w, h, proud: p } = f;
   const e = Math.min(w, h) * 0.08;
   const [x0, y0, x1, y1] = [e, e, w - e, h - e * 1.6];
@@ -368,7 +460,7 @@ export function screenModel(f: DoorFit, cut: { w: number; h: number }): Solid[] 
     pic(0.7, 0.2, 0.95, 0.85, "#ffffff", 2),
     ...[0.28, 0.42, 0.56, 0.7].flatMap((y, i) => [pic(0.73, y, 0.83, y + 0.03, "#8fa3b3", 3), pic(0.86, y - 0.01, 0.92, y + 0.04, i === 2 ? "#e0a52c" : "#2f9e4f", 3)]),
     box(w / 2 - 4, h - e * 1.05, p, w / 2 + 4, h - e * 0.75, p + 0.3, "#1d3323", { m: "lens", glow: "power", on: "#3ce073" }),
-    box((w - cut.w) / 2, (h - cut.h) / 2, 0, (w + cut.w) / 2, (h + cut.h) / 2, -f.gap - f.d, TONE.slate),
+    ...(back ? screenBack(f, cut, back) : [box((w - cut.w) / 2, (h - cut.h) / 2, 0, (w + cut.w) / 2, (h + cut.h) / 2, -f.gap - f.d, TONE.slate)]),
   ];
 }
 

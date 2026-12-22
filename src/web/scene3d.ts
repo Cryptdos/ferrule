@@ -427,7 +427,7 @@ export class PanelScene {
   private build(solids: readonly Solid[], to: T3.Group, live: LivePart): void {
     const { THREE } = this;
     const still = new Map<Mat, Gather>();
-    const words = new Map<string, { z: number; when?: string; list: Extract<Solid, { t: "text" | "paths" }>[] }>();
+    const words = new Map<string, { z: number; when?: string; back?: true; list: Extract<Solid, { t: "text" | "paths" }>[] }>();
     const put = (s: Exclude<Solid, { t: "text" | "paths" | "group" }>, g: Gather) => {
       const col = s.glow ? ([1, 1, 1] as V) : this.rgb(s.c);
       if (s.t === "box") addBox(g, s.x, s.y, s.z, col);
@@ -447,8 +447,10 @@ export class PanelScene {
         this.build(s.parts, inner, live);
       } else if (s.t === "text" || s.t === "paths") {
         const when = s.t === "text" ? s.when : undefined;
-        const key = `${s.z}|${when ?? ""}`;
-        const w = words.get(key) ?? { z: s.z, ...(when ? { when } : {}), list: [] };
+        // Words on a face that looks the other way (v0.9 E274) go on a plane of their own.
+        const back = s.t === "text" && s.back === true;
+        const key = `${s.z}|${when ?? ""}|${back ? "b" : ""}`;
+        const w = words.get(key) ?? { z: s.z, ...(when ? { when } : {}), ...(back ? { back: true as const } : {}), list: [] };
         w.list.push(s);
         words.set(key, w);
       } else if (s.glow || s.when) {
@@ -476,7 +478,7 @@ export class PanelScene {
     }
     for (const [m, g] of still) to.add(this.mesh(g, this.material(m), m === "clear" ? 0.2 : 0.35));
     for (const w of words.values()) {
-      const plane = this.words(w.list, w.z);
+      const plane = this.words(w.list, w.z, w.back === true);
       if (!plane) continue;
       if (w.when) {
         plane.visible = false;
@@ -486,8 +488,11 @@ export class PanelScene {
     }
   }
 
-  /** Words and symbols on one face, drawn to one picture as large as they reach. */
-  private words(list: Extract<Solid, { t: "text" | "paths" }>[], z: number): T3.Mesh | null {
+  /**
+   * Words and symbols on one face, drawn to one picture as large as they reach. `back` (v0.9 E274): a face looking toward
+   * −z, its picture mirrored so it reads from there, each word's anchor as it's read from there.
+   */
+  private words(list: Extract<Solid, { t: "text" | "paths" }>[], z: number, back = false): T3.Mesh | null {
     const { THREE } = this;
     const font = (mm: number) => `${mm}px osifont, "Segoe UI", sans-serif`;
     const cv = document.createElement("canvas");
@@ -501,7 +506,8 @@ export class PanelScene {
         cx.font = font(s.mm * 10);
         w = cx.measureText(s.s).width / 10;
         h = s.mm * 1.3;
-        x -= s.anchor === "start" ? 0 : s.anchor === "end" ? w : w / 2;
+        // Read from behind, *start* runs toward −x.
+        x -= back ? (s.anchor === "start" ? w : s.anchor === "end" ? 0 : w / 2) : s.anchor === "start" ? 0 : s.anchor === "end" ? w : w / 2;
         y -= h / 2;
       }
       b.x0 = Math.min(b.x0, x - 0.5);
@@ -516,7 +522,10 @@ export class PanelScene {
     cv.height = Math.max(2, Math.ceil(h * k));
     cx.textBaseline = "alphabetic";
     for (const s of list) {
-      cx.setTransform(k, 0, 0, k, -b.x0 * k, -b.y0 * k);
+      // For a face read from behind, the model's x runs right to left across its picture: each word's place is turned
+      // round, the word itself not, so it reads from there.
+      if (back) cx.setTransform(k, 0, 0, k, 0, -b.y0 * k);
+      else cx.setTransform(k, 0, 0, k, -b.x0 * k, -b.y0 * k);
       cx.fillStyle = s.c;
       cx.strokeStyle = s.c;
       if (s.t === "paths") {
@@ -533,7 +542,7 @@ export class PanelScene {
         cx.font = font(s.mm);
         cx.textAlign = s.anchor === "start" ? "left" : s.anchor === "end" ? "right" : "center";
         // Centred by its capitals' height, as the drawings centre it.
-        cx.fillText(s.s, s.at[0], s.at[1] + s.mm * 0.35);
+        cx.fillText(s.s, back ? b.x1 - s.at[0] : s.at[0], s.at[1] + s.mm * 0.35);
       }
     }
     const tex = new THREE.CanvasTexture(cv);
@@ -541,9 +550,10 @@ export class PanelScene {
     tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.Float32BufferAttribute([b.x0, b.y0, z, b.x1, b.y0, z, b.x1, b.y1, z, b.x0, b.y1, z], 3));
-    geo.setAttribute("normal", new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
-    geo.setAttribute("uv", new THREE.Float32BufferAttribute([0, 1, 1, 1, 1, 0, 0, 0], 2));
-    geo.setIndex([0, 1, 2, 0, 2, 3]);
+    const nz = back ? -1 : 1;
+    geo.setAttribute("normal", new THREE.Float32BufferAttribute([0, 0, nz, 0, 0, nz, 0, 0, nz, 0, 0, nz], 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(back ? [1, 1, 0, 1, 0, 0, 1, 0] : [0, 1, 1, 1, 1, 0, 0, 0], 2));
+    geo.setIndex(back ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]);
     const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthWrite: false }));
     mesh.userData.words = true;
     return mesh;

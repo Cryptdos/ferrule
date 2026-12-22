@@ -23,7 +23,11 @@ export type Solid =
   | ({ t: "turned"; at: [number, number]; prof: [number, number][]; axis?: "x" | "y" | "z"; sides?: number } & Look)
   /** A flat shape `pts`, made as thick as `h` along its axis: z's are [x, y], x's [y, z], y's [x, z]. */
   | ({ t: "prism"; pts: [number, number][]; h: Range; axis?: "x" | "y" | "z" } & Look)
-  | { t: "text"; at: [number, number]; z: number; mm: number; s: string; c: string; anchor?: "start" | "middle" | "end"; when?: string }
+  /**
+   * Words on a face at `z`. `back` (v0.9 E274): on a face that looks the other way, toward −z, read from there (a screen's
+   * back from inside the enclosure), its anchor as it's read: *start* runs toward −x.
+   */
+  | { t: "text"; at: [number, number]; z: number; mm: number; s: string; c: string; anchor?: "start" | "middle" | "end"; when?: string; back?: true }
   | { t: "paths"; at: [number, number]; z: number; size: number; d: SymbolPath[]; c: string }
   /**
    * Parts that move together about `at` while Simulate runs, by the state `key`: turned (degrees from straight up,
@@ -46,7 +50,7 @@ export const ring = (x: number, y: number, r0: number, r1: number, z0: number, z
   return turned(x, y, [[r0, z0], [r1, z0], ...(e ? ([[r1, z1 - s * e], [r1 - e, z1]] as [number, number][]) : ([[r1, z1]] as [number, number][])), [r0, z1], [r0, z0]], c, rest);
 };
 export const prism = (pts: [number, number][], h: Range, c: string, look: Partial<Look> & { axis?: "x" | "y" | "z" } = {}): Solid => ({ t: "prism", pts, h, c, ...look });
-export const text = (x: number, y: number, z: number, mm: number, s: string, c: string, more: { anchor?: "start" | "middle" | "end"; when?: string } = {}): Solid => ({ t: "text", at: [x, y], z, mm, s, c, ...more });
+export const text = (x: number, y: number, z: number, mm: number, s: string, c: string, more: { anchor?: "start" | "middle" | "end"; when?: string; back?: true } = {}): Solid => ({ t: "text", at: [x, y], z, mm, s, c, ...more });
 export const group = (key: string, at: [number, number], parts: Solid[], rest: { turn?: number; dz?: number; dy?: number; to?: { dx?: number; dz?: number; dy?: number } } = {}): Solid => ({ t: "group", key, at, parts, ...rest });
 
 /** What a model takes up at rest, mm, its moving parts where they rest (not turned): for tests and for its outline. */

@@ -145,8 +145,9 @@ describe("E154: a model by what a part is", () => {
 describe("R45: nothing on a model is anyone's", () => {
   test("what's written on them is a rating, a number or what a part is", () => {
     // A block switch's marks and poles since v0.9 E271: O, OFF, I, ON, 4P. Since v0.9 E272 the generic words on a relay, a
-    // supply, a UPS, a transformer and a breaker: what a part is, its terminals and its lights, never a maker's.
-    const generic = /^(A[12]|[24] CO|DC OK|BAT FAIL|BAT DISCH\.|BAT|DC|DC UPS|DC power supply|V ADJ|Output .*|[+\-| ]+|L +N +PE|Control transformer|Primary|Secondary|N|L|RCBO 30 mA|\d+ ?V|\d+ VA +50\/60 Hz)$/;
+    // supply, a UPS, a transformer and a breaker: what a part is, its terminals and its lights, never a maker's; since
+    // v0.9 E274 a switch's.
+    const generic = /^(A[12]|[24] CO|DC OK|BAT FAIL|BAT DISCH\.|BAT|DC|DC UPS|DC power supply|V ADJ|Output .*|[+\-| ]+|L +N +PE|Control transformer|Primary|Secondary|N|L|RCBO 30 mA|\d+ ?V|\d+ VA +50\/60 Hz|Industrial switch|Managed switch|P1 +0V +0V +P2 +RELAY|Power|Status|USB|IP)$/;
     const ok = /^(\d+(\.\d+)? ?(A|V|V DC|V AC|Hz)?|T|kWh|m³|X\d+|L[123]|PSU|CPU|ADAP|0 OFF|I ON|O|OFF|I|ON|\d+P|DI|DO|UIO|AI|AO|X?\d*[A-Z]?\d+-\d+.*|\d+)$/;
     const said = v.blocks.filter((b) => !b.door && b.kind !== "label").flatMap((b) => texts(b.model ?? []));
     expect(said.filter((s) => s && !ok.test(s) && !generic.test(s))).toEqual([]);

@@ -129,7 +129,8 @@ describe("E157 and the screen: their displays dark until they're on", () => {
   test("CP-01's touchscreen is a screen, with no one's words on it", () => {
     const m = panel3d(buildCp01(null).project)!.blocks.find((b) => b.door && b.plant)!;
     expect(statesOf(m.model!).sort()).toEqual(["power", "screen"]);
-    expect(texts(m.model!)).toEqual([]);
+    // Its back's since v0.9 E274: its labels, its terminal's, its light's, its ports' and what it takes, no maker's.
+    expect(texts(m.model!).filter((s) => !/^(WARNING|Operator screen|\+ 24V - {2}FE|STATUS|SD|(USB|ETH|COM)\d+|\d+ V (AC|DC)( +\d+ VA)?)$/.test(s))).toEqual([]);
   });
 });
 
