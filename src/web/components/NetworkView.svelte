@@ -13,7 +13,7 @@
   import { deletePlant, ethernetGroups, portGroups, setDevices, updatePlant } from "../../core/ops";
   import { EQUIPMENT_KINDS, NET_PORT_KINDS, addEquipment, addEquipmentPorts, equipmentLabel, equipmentOf, moveEquipmentPort, portsText, removeEquipmentPort, setEquipmentKind, updateEquipmentPort } from "../../core/equipment";
   import { FIBRE_CONNECTORS, type EquipmentKind, type FibreConnector, type NetPortKind } from "../../core/model";
-  import { deleteNetwork, devicesOn, kindsFor, moveOnNetwork, networkData, networkOrder, networkDiagram, offeredFor, putOnNetwork, setGroupPlaces, updateNetwork } from "../../core/network";
+  import { deleteNetwork, devicesOn, kindsFor, moveOnNetwork, networkData, networkOrder, networkDiagram, offeredFor, onNetworkList, putOnNetwork, setGroupPlaces, updateNetwork } from "../../core/network";
   import { NET_SHEET_H } from "../../core/networkdraw";
   import { plantLabel } from "../../core/ops";
   import type { Editor } from "../editor.svelte";
@@ -70,7 +70,8 @@
   const order = $derived(net ? networkOrder(editor.project, net) : { drawn: false, devices: [], switches: [], via: new Map<string, string>() });
   const devices = $derived(order.devices);
   /** On it in Design but not reached by the wiring from its port. */
-  const unreached = $derived(net && order.drawn ? devicesOn(editor.project, net.id).filter((d) => !order.devices.includes(d)) : []);
+  // A switch on it in Design not reached by the wiring is listed as unreached too (v0.9 E291).
+  const unreached = $derived(net && order.drawn ? onNetworkList(editor.project, net.id).filter((d) => !order.devices.includes(d) && !order.switches.some((s) => s.item === d)) : []);
   /** Its devices, each by its port, its port's owner first, with their addresses (v0.7 E22). */
   const members = $derived(net ? networkMembers(editor.project, net) : []);
   const fields = $derived(net ? { ...protocolFields(net.protocol), network: networkFields(net) } : { network: [], device: [] });
@@ -107,13 +108,18 @@
     if (lead) for (const set of setsAfter(0)) out.push({ kind: "s", set });
     return out;
   });
-  /** *Devices, in order* (v0.8 E299): its plant with its sets where they fall, each moved as a row while nothing's wired. */
+  /**
+   * *Devices, in order* (v0.8 E299): its plant with its sets where they fall, each moved as a row while nothing's wired;
+   * its switches among them in their place (v0.9 E291), not counted where a set falls.
+   */
+  const onList = $derived(net && !order.drawn ? onNetworkList(editor.project, net.id) : devices);
   const listed = $derived.by(() => {
     const out: ({ kind: "d"; d: PlantItem } | { kind: "s"; set: NetSet })[] = setsAfter(0).map((set) => ({ kind: "s" as const, set }));
-    devices.forEach((d, i) => {
+    let k = 0;
+    for (const d of onList) {
       out.push({ kind: "d", d });
-      for (const set of setsAfter(i + 1)) out.push({ kind: "s", set });
-    });
+      if (d.equipment !== "switch") for (const set of setsAfter(++k)) out.push({ kind: "s", set });
+    }
     return out;
   });
   const allKeys = $derived([...members.map((m) => m.item.id), ...runDevs.map((d) => d.key)]);
@@ -264,7 +270,9 @@
           <span class="tile"><Icon name="network" size={18} /></span>
           <div class="ptitle">
             <strong class="tag">{q.description || plantLabel(q)}</strong>
-            <span class="sub">{[equipmentLabel(q.equipment!), q.description && !plantLabel(q).endsWith("?") ? plantLabel(q) : "", portsText(q)].filter(Boolean).join(" · ")}</span>
+            <span class="sub">{[equipmentLabel(q.equipment!), q.description && !plantLabel(q).endsWith("?") ? plantLabel(q) : "", portsText(q)].filter(Boolean).join(" · ")}{#if q.network && nets.some((n) => n.id === q.network)}
+                <!-- Which network it's on, with the ✕ that takes it off (v0.9 E291, as drafted). -->
+                {" · on "}{nets.find((n) => n.id === q.network)!.name}<button class="x onnet" title="Take it off {nets.find((n) => n.id === q.network)!.name}" aria-label="Take it off its network" onclick={() => editor.apply((p) => putOnNetwork(p, [q.id], ""))}>✕</button>{/if}</span>
           </div>
           <span class="grow"></span>
           <button class="icon" class:active={setUp} onclick={() => (setUp = !setUp)} title="Set up: its kind, device and description"><Icon name="setup" /></button>
@@ -543,10 +551,10 @@
               {#if row.kind === "d"}
               {@const d = row.d}
               <li>
-                <span class="tag">{plantLabel(d)}</span><span class="desc">{d.description}{#if order.drawn && d.network !== net.id} <em class="warn">wired on it, not on it in Design</em>{/if}</span>
+                <span class="tag">{plantLabel(d)}</span><span class="desc">{d.description}{#if d.equipment === "switch"} <em>a network switch</em>{/if}{#if order.drawn && d.network !== net.id} <em class="warn">wired on it, not on it in Design</em>{/if}</span>
                 {#if !order.drawn}
-                  <button disabled={devices.indexOf(d) === 0} title="Earlier" onclick={() => editor.apply((p) => moveOnNetwork(p, d.id, -1))}>↑</button>
-                  <button disabled={devices.indexOf(d) === devices.length - 1} title="Later" onclick={() => editor.apply((p) => moveOnNetwork(p, d.id, 1))}>↓</button>
+                  <button disabled={onList.indexOf(d) === 0} title="Earlier" onclick={() => editor.apply((p) => moveOnNetwork(p, d.id, -1))}>↑</button>
+                  <button disabled={onList.indexOf(d) === onList.length - 1} title="Later" onclick={() => editor.apply((p) => moveOnNetwork(p, d.id, 1))}>↓</button>
                 {/if}
                 {#if d.network === net.id}<button class="x" title="Take it off this network" onclick={() => editor.apply((p) => putOnNetwork(p, [d.id], ""))}>×</button>
                 {:else}<button title="Put it on this network" onclick={() => editor.apply((p) => putOnNetwork(p, [d.id], net.id))}>+</button>{/if}

@@ -23,6 +23,15 @@ export function isNetSwitch(_project: Project, item: PlantItem): boolean {
   return item.equipment === "switch";
 }
 
+/**
+ * A network's plant as its list shows it (v0.9 E291): its devices and its switches, in row order. A switch isn't one of
+ * its devices on the diagram (`devicesOn`), where it's a layer once something's wired through it, but it's listed as
+ * one, to move and to take off.
+ */
+export function onNetworkList(project: Project, net: string): PlantItem[] {
+  return project.plant.filter((p) => !p.module && p.network === net);
+}
+
 /** A network's devices, in row order. A switch isn't one of them (v0.8 E293). */
 export function devicesOn(project: Project, net: string): PlantItem[] {
   return project.plant.filter((p) => !p.module && p.network === net && !isNetSwitch(project, p));
@@ -310,7 +319,8 @@ export function moveOnNetwork(project: Project, plantId: string, by: -1 | 1): vo
   if (!it.network) throw new OpError("It isn't on a network");
   const n = project.networks?.find((x) => x.id === it.network);
   if (n && networkChain(project, n).drawn) throw new OpError(`${n.name}'s order comes from the drawing`);
-  const list = devicesOn(project, it.network);
+  // Its switches move among its devices as any device (v0.9 E291).
+  const list = onNetworkList(project, it.network);
   const i = list.indexOf(it);
   const other = list[i + by];
   if (!other) return;
