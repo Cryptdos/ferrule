@@ -127,8 +127,9 @@ export const FORMAT = "ferrule";
  * 117: v0.9.x7 PR 1, a module's point whose form was set by hand on it (`formByHand`, v0.9 E299).
  * 118: v0.9.x7 PR 2, Ferrule's own letters: no designation standard or overrides (`designation`), and no plant classes
  *     (v0.9 E288).
+ * 119: v0.9.x7 PR 3, the resistance curves controllers read (`signal`: 10K3A1 and the rest, v0.9 E313).
  */
-export const FORMAT_VERSION = 118;
+export const FORMAT_VERSION = 119;
 
 export type ParamValue = string | number | boolean;
 
@@ -1179,10 +1180,19 @@ export const DIGITAL_GROUPS: SignalGroup[] = [
   { label: "AC", list: ["24 V AC", "110 V AC", "230 V AC", "Other AC"] },
 ];
 /** What the controller reads: a plant's analogue output, a controller's AI. */
+/**
+ * The curves controllers read, by name (v0.9 E313): the RTDs and the thermistors, a resistance sensor's curve, picked in a
+ * point's *Sensor* step (E319), searchable. Names only: Ferrule draws and checks no curves. A maker's own code is *Other
+ * resistance*, its exact type typed into *Sensor type* (R45: no maker's names, letters or codes here).
+ */
+export const RESISTANCE_CURVES: SignalGroup[] = [
+  { label: "RTDs", list: ["PT100", "PT1000", "Ni1000", "Ni1000 TK5000"] },
+  { label: "Thermistors", list: ["NTC 10k", "NTC 20k", "10K3A1", "10K4A1", "20K6A1", "2.2K3A1", "3K3A1", "30K6A1", "50K6A1", "100K6A1"] },
+];
 export const READ_GROUPS: SignalGroup[] = [
   { label: "Voltage", list: ["0–10 V", "2–10 V", "0–5 V", "Other voltage"] },
   { label: "Current", list: ["4–20 mA", "0–20 mA", "Other current"] },
-  { label: "Resistance (passive)", list: ["PT100", "PT1000", "Ni1000", "NTC 10k", "NTC 20k", "Other resistance"] },
+  { label: "Resistance (passive)", list: [...RESISTANCE_CURVES.flatMap((g) => g.list), "Other resistance"] },
   { label: "Potentiometer", list: ["Potentiometer", "Other potentiometer"] },
 ];
 /** What the controller drives: a plant's analogue input, a controller's AO. */

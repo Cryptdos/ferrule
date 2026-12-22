@@ -477,7 +477,8 @@ describe("v0.6 step 5: E41, signals and protocols from lists, and checked", () =
     // By family since v0.9 E61, each group ending with its Other.
     expect(sigs("powered-in")).toEqual(["12 V DC", "24 V DC", "48 V DC", "Other DC", "24 V AC", "110 V AC", "230 V AC", "Other AC"]);
     // A plant's analogue output is what the controller reads: a sensor's PT100 or NTC, a potentiometer (v0.9 E61).
-    expect(sigs("analogue-out")).toEqual(["0–10 V", "2–10 V", "0–5 V", "Other voltage", "4–20 mA", "0–20 mA", "Other current", "PT100", "PT1000", "Ni1000", "NTC 10k", "NTC 20k", "Other resistance", "Potentiometer", "Other potentiometer"]);
+    // The resistance curves controllers read since v0.9 E313, RTDs then thermistors.
+    expect(sigs("analogue-out")).toEqual(["0–10 V", "2–10 V", "0–5 V", "Other voltage", "4–20 mA", "0–20 mA", "Other current", "PT100", "PT1000", "Ni1000", "Ni1000 TK5000", "NTC 10k", "NTC 20k", "10K3A1", "10K4A1", "20K6A1", "2.2K3A1", "3K3A1", "30K6A1", "50K6A1", "100K6A1", "Other resistance", "Potentiometer", "Other potentiometer"]);
     // Its analogue input is what the controller drives.
     expect(sigs("analogue-in")).toEqual(["0–10 V", "2–10 V", "Other voltage", "4–20 mA", "0–20 mA", "Other current", "PWM", "Other pulse"]);
     expect(sigs("supply-in")).toEqual([]);

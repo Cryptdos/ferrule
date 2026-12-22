@@ -297,7 +297,7 @@ Design lists what the panel has before anything is drawn: systems, plant and poi
   |---|---|
   | Volt-free contact, dry input | Volt-free |
   | Digital input (voltage), digital output (voltage) | *DC*: 12 V DC, 24 V DC, 48 V DC, Other; *AC*: 24 V AC, 110 V AC, 230 V AC, Other |
-  | Analogue output (the controller reads it) | *Voltage*: 0–10 V, 2–10 V, 0–5 V, Other; *Current*: 4–20 mA, 0–20 mA, Other; *Resistance (passive)*: PT100, PT1000, Ni1000, NTC 10k, NTC 20k, Other; *Potentiometer*: Potentiometer, Other (a resistance the input reads) |
+  | Analogue output (the controller reads it) | *Voltage*: 0–10 V, 2–10 V, 0–5 V, Other; *Current*: 4–20 mA, 0–20 mA, Other; *Resistance (passive)*, the curves controllers read, by name (v0.9 E313): RTDs PT100, PT1000, Ni1000, Ni1000 TK5000; thermistors NTC 10k, NTC 20k, 10K3A1, 10K4A1, 20K6A1, 2.2K3A1, 3K3A1, 30K6A1, 50K6A1, 100K6A1; Other (a maker's own code is *Other*, its exact type typed into *Sensor type*, shown in the schedules; no curve is drawn or checked); *Potentiometer*: Potentiometer, Other (a resistance the input reads) |
   | Analogue input (the controller drives it) | *Voltage*: 0–10 V, 2–10 V, Other; *Current*: 4–20 mA, 0–20 mA, Other; *Pulse*: PWM, Other |
   | Power input or output, through, comms | none |
 
