@@ -554,7 +554,8 @@ function doorModel(project: Project, front: Page, it: GaItem, fit: DoorFit): Sol
   }
   if (dp?.kind === "selector") {
     const turn = selectorAngle(dp.el, 0, project);
-    return dev?.style === "cam" ? camModel(fit, turn, selectorWords(dp.el), selectorAngles(project, dp.el)) : selectorModel(fit, turn, dp.el.params.head === "key", contactsOf(project, dp.el), selectorSides(dp.el));
+    // A cam switch's back a stage for each pair of its contacts (v0.9 E281).
+    return dev?.style === "cam" ? camModel(fit, turn, selectorWords(dp.el), selectorAngles(project, dp.el), selectorPoles(dp.el).length) : selectorModel(fit, turn, dp.el.params.head === "key", contactsOf(project, dp.el), selectorSides(dp.el));
   }
   if (dp?.kind === "handle") {
     const angles = handleAngles(project, dp.el);
