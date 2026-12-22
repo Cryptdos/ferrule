@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ManyPlantProps from "./ManyPlantProps.svelte";
   import SystemPick from "./SystemPick.svelte";
   /**
    * A plant's page in Equipment (v0.8 E265), edited in place (v0.8 E292): its heading (tag, description, and
@@ -166,6 +167,8 @@
         <span class="k">Move to</span>
         <SystemPick {systems} value={theirs} onpick={(name) => moveTo(name)} onnew={(name) => moveTo(name, true)} />
       </div>
+      <!-- What they share (v0.9 E316): one device, one network, their other settings, set on them all at once. -->
+      <ManyPlantProps {editor} {many} />
       <div class="points"><DesignTable {editor} only={many.map((p) => p.id)} /></div>
     {:else if pick.system}
       {@const name = pick.system}
