@@ -22,7 +22,7 @@
   import Steps, { type StepDef } from "./Steps.svelte";
   import { picked as stepPicked } from "../stepnext";
   import Icon from "./Icon.svelte";
-  import { plantFlags } from "../checkdots";
+  import { leftSaid, markOf, plantFlags, type Mark } from "../checkdots";
   import ProtocolSelect from "./ProtocolSelect.svelte";
   import { addressChecks, addressOf, fieldProblem, fillDown, networkFields, networkMembers, protocolFields, setAddress, setNetworkAddressing, setNetworkSetting, settingsText } from "../../core/addresses";
   import { addNetSet, addNetSetName, countedField, devicesOfSets, moveNetSet, moveNetSetName, netSetDevices, pasteNetSetNames, removeNetSet, removeNetSetName, setAddresses, setDeviceNames, setNetSetAddress, setNetSetTags, setTags, updateNetSet, updateNetSetName } from "../../core/runs";
@@ -150,7 +150,7 @@
   let tab: "setup" | "devices" | "sets" = $state("setup");
   const flags = $derived(plantFlags(editor.project, editor.findings));
   /** A network's Check dot (v0.8 E348): what Check says of its addresses, as *Devices on it* lists it. */
-  function netFlag(id: string): { level: "error" | "warning"; n: number } | undefined {
+  function netFlag(id: string): { level: "error" | "warning"; n: number; said: string } | undefined {
     const n = nets.find((x) => x.id === id);
     if (!n) return undefined;
     const on = networkMembers(editor.project, n);
@@ -159,8 +159,25 @@
     );
     // Its devices' own Check findings too (v0.9 E63), so a warning on one is followed down from the network's row.
     const theirs = editor.findings.filter((f) => f.level !== "info" && !!f.design?.plant && on.some((m) => m.item.id === f.design!.plant));
-    const all = [...fs.map((f) => f.level), ...theirs.map((f) => f.level)];
-    return all.length ? { level: all.includes("error") ? "error" : "warning", n: all.length } : undefined;
+    const all = [...fs, ...theirs];
+    return all.length ? { level: all.some((f) => f.level === "error") ? "error" : "warning", n: all.length, said: all.map((f) => f.message).join("\n") } : undefined;
+  }
+  /**
+   * A network's steps still to set (v0.9 E326), as its fly-out's Steps count them: its port, and its protocol's settings
+   * with nothing in them. Its row's mark is their count, in Check's colour, or *!* where Check is all that's left.
+   */
+  function netLeft(n: (typeof nets)[number]): string[] {
+    return [...(portName(n) ? [] : ["Port"]), ...networkFields(n).filter((f) => !n.settings?.[f.key]).map((f) => f.label)];
+  }
+  function netMark(n: (typeof nets)[number]): Mark | undefined {
+    const left = netLeft(n);
+    const f = netFlag(n.id);
+    return markOf(left.length, left.length ? [leftSaid(left)] : [], f ? { level: f.level, said: f.said } : undefined);
+  }
+  /** Network equipment's mark (v0.9 E326), as a part's in Parts: *1*, amber, with no device yet; Check's finding in its colour. */
+  function equipMark(q: PlantItem): Mark | undefined {
+    const f = flags.get(q.id);
+    return markOf(q.device ? 0 : 1, q.device ? [] : ["No device yet: pick one in its Set up"], f ? { level: f.level, said: f.said } : undefined);
   }
   /** Its port, as its head says it: the port's owner and group. */
   function portName(n: { port?: { plant: string; group: string } }): string {
@@ -195,24 +212,24 @@
       </div>
       <div class="ghead">▾ Networks · {nets.length}</div>
       {#each nets.filter((x) => !onlyCheck || netFlag(x.id)) as n (n.id)}
-        {@const nf = netFlag(n.id)}
+        {@const nf = netMark(n)}
         <div class="row" class:picked={!eqPick && n.id === net?.id} role="button" tabindex="-1" onclick={() => ((editor.networkPick = n.id), (equipPick = null))} onkeydown={() => {}}>
           <strong>{n.name}</strong>
           <span class="dim n" title="Its plant and its sets' devices">{plural(devicesOn(editor.project, n.id).length + netSetDevices(editor.project, n).length, "device")}</span>
           <span class="dim">{[n.protocol, n.kind === "lan" ? "LAN" : "Bus", portName(n)].filter(Boolean).join(" · ")}</span>
-          {#if nf}<span class="dot {nf.level}" title="Check: {nf.n}">{nf.n}</span>{/if}
+          {#if nf}<span class="dot {nf.level}" title={nf.said}>{nf.text}</span>{/if}
         </div>
       {:else}
         <p class="hint pad">No networks yet. <strong>+ Network</strong> adds one; then put comms plant on it, here or in the plant's Set up.</p>
       {/each}
       <div class="ghead">▾ Network equipment · {equipment.length}</div>
       {#each equipment.filter((x) => !onlyCheck || flags.has(x.id)) as q (q.id)}
-        {@const qf = flags.get(q.id)}
+        {@const qf = equipMark(q)}
         <div class="row" class:picked={q.id === eqPick?.id} role="button" tabindex="-1" onclick={() => (equipPick = q.id)} onkeydown={() => {}}>
           <strong>{plantLabel(q)}</strong>
           <span class="dim n">{equipmentLabel(q.equipment!)}</span>
           <span class="dim">{portsText(q)}</span>
-          {#if qf}<span class="dot {qf.level}" title="Check: {qf.n}">{qf.n}</span>{/if}
+          {#if qf}<span class="dot {qf.level}" title={qf.said}>{qf.text}</span>{/if}
         </div>
       {:else}
         <p class="hint pad">None yet: a switch, a gateway, a converter or a patch point in the panel, with its ports.</p>

@@ -9,6 +9,7 @@
    * themselves are in the Devices window (v0.8 E266).
    */
   import { DEVICE_GROUPS, deviceRows, rowHasDevice, rowLeft, rowPlaced, stripDevices, type DeviceGroup, type DeviceRow } from "../../core/devicerows";
+  import { markOf, type Mark } from "../checkdots";
   import { elementFlags } from "../checkdots";
   import type { Editor } from "../editor.svelte";
 
@@ -22,6 +23,16 @@
   /** Check's dot on a part (v0.8 E348): a finding that picks it. */
   const flags = $derived(elementFlags(editor.findings));
   const flagOf = (r: DeviceRow) => (r.key.startsWith("el:") ? flags.get(r.key.slice(3)) : undefined);
+  /**
+   * Its row's mark, the one every list has (v0.9 E326; E68, E131's `markOf()`): *1*, amber, with no device yet; a finding
+   * in its colour; *!* where Check's is all that's left. Before E326 a part's was a plain dot, its device *● none yet*.
+   */
+  function markFor(r: DeviceRow): Mark | undefined {
+    const f = flagOf(r);
+    const id = r.key.startsWith("el:") ? r.key.slice(3) : "";
+    const said = f ? editor.findings.filter((x) => x.level !== "info" && (x.ids ?? []).includes(id)).map((x) => x.message).join("\n") : "";
+    return markOf(rowLeft(r) ? 1 : 0, rowLeft(r) ? ["No device yet: pick one on its page, or tick it and Set device"] : [], f ? { level: f, said } : undefined);
+  }
   const counts = $derived({ nodevice: every.filter(rowLeft).length, notplaced: every.filter((r) => !rowPlaced(editor.project, r.key)).length, check: every.filter((r) => flagOf(r)).length });
   const rows = $derived(
     every.filter((r) => {
@@ -125,11 +136,13 @@
       {@const all = g.rows.every((r) => ticked(r.key))}
       {@const some = g.rows.some((r) => ticked(r.key))}
       {@const gleft = g.rows.filter(rowLeft).length}
+      <!-- A group's count of what's left (v0.9 E326): amber, red only where one of them is an error. -->
+      {@const gerr = g.rows.some((r) => flagOf(r) === "error")}
       <div class="ghead">
         <button class="fold" onclick={() => fold(g.key)} title={folded.includes(g.key) ? "Show its rows" : "Fold it away"}>{folded.includes(g.key) ? "▸" : "▾"}</button>
         {#if ticks}<input type="checkbox" checked={all} indeterminate={some && !all} onchange={(e) => tickGroup(g.key, e.currentTarget.checked)} title="Tick every line in the group" />{:else}<span class="notick"></span>{/if}
         <button class="gname" onclick={() => fold(g.key)}>{g.label} ({g.rows.length})</button>
-        {#if gleft}<span class="left">{gleft} left</span>{/if}
+        {#if gleft}<span class="left" class:error={gerr}>{gleft} left</span>{/if}
       </div>
       {#if !folded.includes(g.key)}
         {#each g.rows as r (r.key)}
@@ -148,9 +161,9 @@
               <span class="dev" title="Its size is worked out from its thread and its ways: a device is only for a bar of a size of its own">by its size</span>
             {:else}
               <!-- Its device as text (v0.8 E348): picked on its page. -->
-              <span class="dev" class:none={!r.device} title={r.device ? r.device.name : "No device yet: pick one on its page, or tick it and Set device"}>{r.device ? r.device.name : "● none yet"}</span>
+              <span class="dev" class:none={!r.device} title={r.device ? r.device.name : "No device yet: pick one on its page, or tick it and Set device"}>{r.device ? r.device.name : "none yet"}</span>
             {/if}
-            {#if flagOf(r)}<span class="dot {flagOf(r)}" title="Check flags it"></span>{/if}
+            {#if markFor(r)}<span class="dot {markFor(r)!.level}" title={markFor(r)!.said}>{markFor(r)!.text}</span>{/if}
           </div>
         {/each}
       {/if}
@@ -227,8 +240,11 @@
   }
   .left {
     justify-self: end;
-    color: var(--error);
+    color: var(--warn);
     font-size: 12px;
+  }
+  .left.error {
+    color: var(--error);
   }
   /* A part's row (v0.8 E348): its tick, its tag, what it is under it, then its device as text; Check's dot at its right. */
   .row {
@@ -274,20 +290,25 @@
   .dev {
     color: var(--text);
   }
-  .dev.none,
-  button.strip.none {
-    color: var(--warn);
+  .dev.none {
+    color: var(--text-3);
   }
   button.strip {
     text-align: left;
     justify-self: start;
   }
+  /* The one mark (v0.9 E326), as the plant list's: a count in Check's colour, or *!*. */
   .dot {
     grid-column: 3;
     grid-row: 1;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
+    min-width: 16px;
+    height: 16px;
+    border-radius: 8px;
+    padding: 0 4px;
+    font-size: 10px;
+    line-height: 16px;
+    text-align: center;
+    color: var(--on-accent);
   }
   .dot.error {
     background: var(--error);
