@@ -62,6 +62,8 @@
   import { readImage } from "../images";
   import { parseShot, retakeShot, shotName } from "../../core/shots";
   import { retaken } from "../scene3d";
+  import { stateReader } from "../../core/states3d";
+  import type { Simulator } from "../sim.svelte";
   import { address, contactMade, contactMarksIn, linkPlace, contactType, isMaster, isSlave, isTimed, lampIn, masterOf, partnerOf, printedTerminal, slavesOf } from "../../core/xref";
   import PositionsGrid from "./PositionsGrid.svelte";
   import { canFlip, canRotate, contactPole, isBar, positionCode, selectorNames, selectorPoles, selectorPositions, localGeometry, paramApplies, partName, parsePlantPins, requireSymbol, textDown, viewLayout, viewLeastWidth, viewSides, viewWidth, type ViewSide } from "../../core/symbols";
@@ -86,7 +88,8 @@
   import SheetProps from "./SheetProps.svelte";
   import MarkdownEditor from "./MarkdownEditor.svelte";
 
-  let { editor }: { editor: Editor } = $props();
+  /** `sim`, while Simulate runs: a picture of the 3D view's retaken with its parts as they are (v0.9 E275). */
+  let { editor, sim = null }: { editor: Editor; sim?: Simulator | null } = $props();
   /** A picture of the 3D view being taken again (v0.9 E159). */
   let retaking = $state(false);
 
@@ -390,11 +393,13 @@
         <p class="hint">The panel in 3D: {shotName(shot).toLowerCase()}. It doesn't follow the panel as that changes.</p>
         <div class="buttons"><button
           disabled={retaking}
-          title="Take it again from the same view, of the panel as it stands now, at rest. Where it is on the sheet stays"
+          title={sim ? "Take it again from the same view and with its room light as it was, of the panel as it stands now and as Simulate has it. Where it is on the sheet stays" : "Take it again from the same view, of the panel as it stands now, at rest, with the room light on. Where it is on the sheet stays"}
           onclick={async () => {
             const [pg, id] = [editor.pageId, one.id];
             retaking = true;
-            const asset = await retaken(editor.project, shot);
+            // While Simulate runs, its parts as they are now, and the room light the picture had (v0.9 E275).
+            const run = sim;
+            const asset = await retaken(editor.project, shot, run ? (blocks) => stateReader(editor.project, run.circuit, blocks)(run.state) : null);
             retaking = false;
             if (!asset) editor.flash("The picture couldn't be taken here: no panel, or no 3D");
             else if (editor.apply((p) => retakeShot(p, pg, id, asset))) editor.flash("Taken again");

@@ -22,13 +22,15 @@ export interface Shot {
   walls: number;
   /** Looked from by hand: the camera's place and what it's aimed at, mm from the panel's middle, and how wide to high the window was. */
   look?: { from: V3; at: V3; ratio: number };
+  /** Taken in Simulate with the room light dimmed (v0.9 E275); none, with it on. */
+  dim?: true;
 }
 
 const num = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const v3 = (v: unknown): v is V3 => Array.isArray(v) && v.length === 3 && v.every(num);
 /** As a picture on a sheet keeps it, in one value. */
 export const shotText = (s: Shot): string =>
-  JSON.stringify({ view: s.view, open: s.open, walls: Math.round(s.walls * 100) / 100, ...(s.view === "own" && s.look ? { look: { from: s.look.from.map(Math.round), at: s.look.at.map(Math.round), ratio: Math.round(s.look.ratio * 100) / 100 } } : {}) });
+  JSON.stringify({ view: s.view, open: s.open, walls: Math.round(s.walls * 100) / 100, ...(s.view === "own" && s.look ? { look: { from: s.look.from.map(Math.round), at: s.look.at.map(Math.round), ratio: Math.round(s.look.ratio * 100) / 100 } } : {}), ...(s.dim ? { dim: true } : {}) });
 /** Read back; null for a picture that's none of the 3D view's, or one that can't be taken again. */
 export function parseShot(v: unknown): Shot | null {
   if (typeof v !== "string" || !v) return null;
@@ -37,7 +39,7 @@ export function parseShot(v: unknown): Shot | null {
     const look = o.look as { from?: unknown; at?: unknown; ratio?: unknown } | undefined;
     const own = o.view === "own" && v3(look?.from) && v3(look?.at);
     if (!own && !SET_VIEWS.some((x) => x.view === o.view)) return null;
-    return { view: o.view as Shot["view"], open: o.open === true, walls: num(o.walls) ? Math.max(0, Math.min(1, o.walls)) : 1, ...(own ? { look: { from: look!.from as V3, at: look!.at as V3, ratio: num(look!.ratio) && look!.ratio > 0 ? look!.ratio : 1.5 } } : {}) };
+    return { view: o.view as Shot["view"], open: o.open === true, walls: num(o.walls) ? Math.max(0, Math.min(1, o.walls)) : 1, ...(own ? { look: { from: look!.from as V3, at: look!.at as V3, ratio: num(look!.ratio) && look!.ratio > 0 ? look!.ratio : 1.5 } } : {}), ...(o.dim === true ? { dim: true as const } : {}) };
   } catch {
     return null;
   }

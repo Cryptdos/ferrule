@@ -49,6 +49,8 @@ export interface Block3d {
   /** What its model's states are read from in Simulate: its schematic parts, and its plant. */
   els?: string[];
   plant?: string;
+  /** An enclosure light (v0.9 E275): it lights the enclosure while its own lights are lit. */
+  shines?: true;
 }
 
 /** Where a model stands in the enclosure: its top left corner `o`, and which way its right (`u`), its down (`v`) and its front (`n`) are. */
@@ -636,7 +638,7 @@ export function panel3d(project: Project, at?: Page): Panel3d | null {
       model = panModel(s, spec, panParts(spec, it.w, it.h), panLineColours(project, it, els), panFreePoles(project, it));
     }
     else if (it.kind === "label") model = plateModel(it, LABEL_DEPTH, false, wordsOn(project, page, it, false));
-    add({ id: it.id, kind, name: nameOf(project, it), ...at, ...(guessed ? { guessed: true as const } : {}), ...(model ? { model, frame } : {}), ...(it.refs?.length ? { els: it.refs.slice() } : {}), ...(it.module ? { plant: it.module } : {}), ...more });
+    add({ id: it.id, kind, name: nameOf(project, it), ...at, ...(guessed ? { guessed: true as const } : {}), ...(model ? { model, frame } : {}), ...(as === "light" && model ? { shines: true as const } : {}), ...(it.refs?.length ? { els: it.refs.slice() } : {}), ...(it.module ? { plant: it.module } : {}), ...more });
   };
   const holes: Hole3d[] = [];
   /**

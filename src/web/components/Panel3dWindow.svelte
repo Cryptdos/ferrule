@@ -5,7 +5,8 @@
    * Simulate runs its parts show what they're doing (v0.9 E154, `states3d`), the scene and its camera kept. It's a
    * window as the others are, floating or in a tile beside the panel (v0.9 E129), and follows the layout as it's
    * changed, looking from where it was (v0.9 E87). *Export picture…* saves what it shows, or a set view of it (v0.9 E155);
-   * *Place on a sheet…* puts that on a Layout sheet (v0.9 E159), the window folded away while its box is drawn.
+   * *Place on a sheet…* puts that on a Layout sheet (v0.9 E159), the window folded away while its box is drawn. While
+   * Simulate runs, its *Room light* is dimmed so what's lit can be seen (v0.9 E275), and a picture's taken as it's shown.
    * Its scene is `scene3d.ts`; three.js is loaded only when this opens.
    */
   import { onMount } from "svelte";
@@ -56,6 +57,15 @@
   /** What each part reads, worked out once a simulation; then its state, each time that changes. */
   const reader = $derived(sim && model ? stateReader(editor.project, sim.circuit, model.blocks) : null);
   $effect(() => scene?.show(reader && sim ? reader(sim.state) : null));
+  /**
+   * The room's light (v0.9 E275): dimmed when Simulate starts, so the panel's lights can be seen, and on again when it
+   * stops, as nothing's lit then. Its button turns it back on, or down again. Not kept with the project.
+   */
+  let roomLit = $state(true);
+  $effect(() => {
+    roomLit = !sim;
+  });
+  $effect(() => scene?.room(roomLit));
 
   // Export picture… (v0.9 E155): a set view moves the camera here, and what's here is what's saved.
   let exporting = $state(false);
@@ -96,6 +106,7 @@
     <div class="bar">
       {#if model}<span class="dim">{model.w} × {model.h} × {model.d} mm{model.depthSet ? "" : " (no depth set: drawn 250 mm deep, dashed)"}</span>{/if}
       <span class="grow"></span>
+      {#if sim && model}<button class:active={roomLit} onclick={() => (roomLit = !roomLit)} title={roomLit ? "The room's light is on: turn it down, so what's lit on the panel can be seen" : "The room's light is down, so what's lit on the panel can be seen: turn it back on"}>Room light</button>{/if}
       <button onclick={() => scene?.reset()} title="Look at the whole panel from where it opens">Reset view</button>
       {#if model?.door}
         <span class="seg">

@@ -233,7 +233,18 @@ export interface LivePart {
   glow: { key: string; mat: T3.MeshStandardMaterial; off: T3.Color; on: T3.Color }[];
   when: { key: string; on: T3.Object3D }[];
   moves: { key: string; on: T3.Group; x: number; y: number; turn: number; dz: number; dy: number; to: { dx?: number; dz?: number; dy?: number } }[];
+  /** A lamp's soft glow round its lens (v0.9 E275), seen while it's lit and the room's dimmed. */
+  halos?: { key: string; on: T3.Sprite; lit: boolean }[];
+  /** An enclosure light's light (v0.9 E275), shining into the enclosure while its own lights are lit. */
+  lights?: { key: string; on: T3.PointLight }[];
 }
+
+/** The room's light (v0.9 E275): the hemisphere's, the sun's and the room's reflections at full, and dimmed by `ROOM_DIM`. */
+const ROOM = { hemi: 0.65, sun: 1.45, env: 0.45 } as const;
+export const ROOM_DIM = 0.1;
+/** How bright a lit part glows (v0.9 E275: three times what it was), and an enclosure light's light inside. */
+export const GLOW = 2.7;
+export const ENCLOSURE_LIGHT = 0.75;
 
 export class PanelScene {
   private renderer: T3.WebGLRenderer;
@@ -247,6 +258,10 @@ export class PanelScene {
   /** Each part as drawn, by its id, with what it was drawn from: one that hasn't changed is kept. */
   private parts = new Map<string, { sig: string; on: T3.Object3D; live: LivePart }>();
   private sun: T3.DirectionalLight;
+  private hemi: T3.HemisphereLight;
+  /** The room's light on (v0.9 E275), or dimmed while Simulate runs so what's lit can be seen. Not kept with the project. */
+  private roomOn = true;
+  private haloTex: T3.Texture | null = null;
   private env: T3.Texture | null = null;
   private dirty = true;
   /** What Simulate has each part doing (v0.9 E154), by its id, and what each was last drawn as; null, all at rest. */
@@ -275,7 +290,7 @@ export class PanelScene {
     const pm = new THREE.PMREMGenerator(s.renderer);
     s.env = pm.fromScene(new RoomEnvironment(), 0.04).texture;
     s.scene.environment = s.env;
-    s.scene.environmentIntensity = 0.45;
+    s.scene.environmentIntensity = s.roomOn ? ROOM.env : ROOM.env * ROOM_DIM;
     pm.dispose();
     return s;
   }
@@ -289,8 +304,9 @@ export class PanelScene {
     this.renderer.shadowMap.autoUpdate = false;
     host.appendChild(this.renderer.domElement);
     this.scene = new THREE.Scene();
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0xa9adb4, 0.65));
-    this.sun = new THREE.DirectionalLight(0xffffff, 1.45);
+    this.hemi = new THREE.HemisphereLight(0xffffff, 0xa9adb4, ROOM.hemi);
+    this.scene.add(this.hemi);
+    this.sun = new THREE.DirectionalLight(0xffffff, ROOM.sun);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.scene.add(this.sun, this.sun.target);
@@ -359,7 +375,7 @@ export class PanelScene {
   }
   /** How it stands now, for a picture: a set view it's still in, else where it looks from. */
   shot(): Shot {
-    return { view: this.view ?? "own", open: this.open, walls: this.walls, ...(this.view ? {} : { look: { ...this.look(), ratio: this.camera.aspect } }) };
+    return { view: this.view ?? "own", open: this.open, walls: this.walls, ...(this.view ? {} : { look: { ...this.look(), ratio: this.camera.aspect } }), ...(this.roomOn ? {} : { dim: true as const }) };
   }
 
   /**
@@ -371,9 +387,12 @@ export class PanelScene {
     const out = document.createElement("canvas");
     const cx = out.getContext("2d");
     if (!this.model || !cx) return null;
-    const was = { look: this.look(), view: this.view, open: this.open, walls: this.walls, ratio: this.renderer.getPixelRatio() };
+    const was = { look: this.look(), view: this.view, open: this.open, walls: this.walls, ratio: this.renderer.getPixelRatio(), room: this.roomOn };
     this.setWalls(s.walls);
     this.swing(s.open);
+    // Its room light as the shot has it (v0.9 E275): on, unless it's an action shot with the room dimmed.
+    this.room(!s.dim);
+    this.renderer.shadowMap.needsUpdate = true;
     this.renderer.setPixelRatio(1);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
@@ -390,6 +409,7 @@ export class PanelScene {
     cx.drawImage(this.renderer.domElement, 0, 0, w, h);
     this.setWalls(was.walls);
     this.swing(was.open);
+    this.room(was.room);
     this.renderer.setPixelRatio(was.ratio);
     this.camera.zoom = 1;
     this.size();
@@ -464,6 +484,17 @@ export class PanelScene {
           live.glow.push({ key: s.glow, mat, off, on: new THREE.Color(s.on ?? s.c) });
         }
         const mesh = this.mesh(g, mat, s.when ? 0 : 0.35);
+        // A lamp's lens: a soft glow round it while it's lit and the room's dimmed (v0.9 E275).
+        if (s.glow === "lamp") {
+          mesh.geometry.computeBoundingSphere();
+          const b = mesh.geometry.boundingSphere!;
+          // In front of its lens and its bezel, so neither hides it; wide enough to spill onto the door round it.
+          const halo = this.halo(s.on ?? s.c, b.radius * 5);
+          halo.position.set(b.center.x, b.center.y, b.center.z + b.radius);
+          halo.visible = false;
+          to.add(halo);
+          (live.halos ??= []).push({ key: s.glow, on: halo, lit: false });
+        }
         if (s.when) {
           mesh.visible = false;
           live.when.push({ key: s.when, on: mesh });
@@ -584,6 +615,22 @@ export class PanelScene {
         mesh.add(e);
       }
       on.add(mesh);
+    }
+    // An enclosure light (v0.9 E275): a real light just in front of it, shining into the enclosure and casting shadows,
+    // lit with its own lights; only bright enough to bring the parts into view.
+    if (b.shines && b.model && b.frame) {
+      const light = new THREE.PointLight(0xfff3dc, 0, 0, 0);
+      // In its own mm: over the middle of its face, a little in front of it.
+      const bb = bounds(b.model);
+      light.position.set((bb.x[0] + bb.x[1]) / 2, (bb.y[0] + bb.y[1]) / 2, bb.z[1] + 6);
+      light.castShadow = true;
+      light.shadow.mapSize.set(1024, 1024);
+      light.shadow.camera.near = 2;
+      light.shadow.camera.far = 6000;
+      light.shadow.bias = -0.002;
+      light.visible = false;
+      on.add(light);
+      (live.lights ??= []).push({ key: "power", on: light });
     }
     const name = b.guessed ? `${b.name} (no depth set: drawn at a stand-in)` : b.name;
     on.traverse((o) => {
@@ -773,8 +820,17 @@ export class PanelScene {
         const up = on(g.key);
         g.mat.color.copy(up ? g.on : g.off);
         g.mat.emissive.copy(g.on);
-        g.mat.emissiveIntensity = up ? 0.9 : 0;
+        g.mat.emissiveIntensity = up ? GLOW : 0;
         lit = true;
+      }
+      for (const h of p.live.halos ?? []) {
+        h.lit = on(h.key);
+        h.on.visible = h.lit && !this.roomOn;
+      }
+      for (const l of p.live.lights ?? []) {
+        l.on.visible = on(l.key);
+        l.on.intensity = on(l.key) ? ENCLOSURE_LIGHT : 0;
+        moved = true;
       }
       for (const w of p.live.when) {
         w.on.visible = on(w.key);
@@ -804,6 +860,40 @@ export class PanelScene {
       if (x.isMesh && this.wallMats.includes(x.material as T3.Material)) x.castShadow = v >= 1;
     });
     this.redraw();
+  }
+
+  /** The room's light on, or dimmed to a tenth (v0.9 E275), so Simulate's lit parts can be seen. */
+  room(on: boolean): void {
+    if (this.roomOn === on) return;
+    this.roomOn = on;
+    const k = on ? 1 : ROOM_DIM;
+    this.hemi.intensity = ROOM.hemi * k;
+    this.sun.intensity = ROOM.sun * k;
+    this.scene.environmentIntensity = ROOM.env * k;
+    for (const p of this.parts.values()) for (const h of p.live.halos ?? []) h.on.visible = h.lit && !on;
+    this.redraw();
+  }
+  get roomLit(): boolean {
+    return this.roomOn;
+  }
+  /** A soft round glow in a colour, `size` across: drawn over what's round it, lighter where it's brighter. */
+  private halo(colour: string, size: number): T3.Sprite {
+    const { THREE } = this;
+    if (!this.haloTex) {
+      const cv = document.createElement("canvas");
+      cv.width = cv.height = 64;
+      const cx = cv.getContext("2d")!;
+      const g = cx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      g.addColorStop(0, "rgba(255,255,255,0.9)");
+      g.addColorStop(0.35, "rgba(255,255,255,0.35)");
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      cx.fillStyle = g;
+      cx.fillRect(0, 0, 64, 64);
+      this.haloTex = new THREE.CanvasTexture(cv);
+    }
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.haloTex, color: new THREE.Color(colour), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
+    sprite.scale.set(size, size, 1);
+    return sprite;
   }
 
   swing(open: boolean): void {
@@ -894,14 +984,14 @@ export function sheetPicture(s: PanelScene, shot: Shot): Asset | null {
 }
 
 /** A scene of its own for the panel as it stands, at rest, for as long as `use` takes: what's on screen is left alone. */
-async function aside<T>(project: Project, use: (s: PanelScene) => T): Promise<T | null> {
+async function aside<T>(project: Project, use: (s: PanelScene, m: Panel3d) => T): Promise<T | null> {
   const m = panel3d(project);
   if (!m) return null;
   let s: PanelScene | null = null;
   try {
     s = await PanelScene.load(document.createElement("div"), true);
     s.set(m);
-    return use(s);
+    return use(s, m);
   } catch {
     return null;
   } finally {
@@ -915,5 +1005,14 @@ async function aside<T>(project: Project, use: (s: PanelScene) => T): Promise<T 
  */
 export const packPictures = async (project: Project): Promise<string[]> =>
   (await aside(project, (s) => PACK_SHOTS.flatMap((q) => s.shoot({ view: q.open ? "open" : "three-quarter", open: q.open, walls: 1 }, q.w, q.h)?.toDataURL("image/png") ?? []))) ?? [];
-/** *Retake* (v0.9 E159): a picture on a sheet taken again the same way, of the panel as it now stands, at rest. */
-export const retaken = (project: Project, shot: Shot): Promise<Asset | null> => aside(project, (s) => sheetPicture(s, shot));
+/**
+ * *Retake* (v0.9 E159): a picture on a sheet taken again the same way, of the panel as it now stands. With Simulate running
+ * (`live`, v0.9 E275), its parts as Simulate has them and the room light the picture had; else at rest, nothing lit, so
+ * with the room light on.
+ */
+export const retaken = (project: Project, shot: Shot, live: ((blocks: Panel3d["blocks"]) => ReadonlyMap<string, PartState>) | null = null): Promise<Asset | null> =>
+  aside(project, (s, m) => {
+    if (live) s.show(live(m.blocks));
+    const { dim: _dim, ...lit } = shot;
+    return sheetPicture(s, live ? shot : lit);
+  });
