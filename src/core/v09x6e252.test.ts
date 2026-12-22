@@ -13,7 +13,8 @@ import { textWidth } from "./textwidth";
 const ks = buildKs01(null).project;
 const of = (p: Project, title: RegExp) => buildPack(p).filter((q) => title.test(q.title));
 const DRILL = ["Every hole and cut edge deburred", "Anti-corrosion treatment on all bare metal", "Swarf cleared"];
-const LABELS = "Device labels on: one on it, one on the backplate above it, or on the trunking where it can't be seen there";
+// On the trunking to start (v0.9 E286).
+const LABELS = "Device labels on: one on it, one on the trunking above it or to its left, as the layout shows";
 const job = (q: PackPage) => `${q.title.replace(" (continued)", "")}|${q.of.replace(/ \((part|pass) .*\)$/, "")}`;
 
 describe("v0.9 E252: tick when done", () => {
@@ -66,8 +67,8 @@ describe("v0.9 E252: tick when done", () => {
     // Glands have no tag, so no label.
     expect(of(ks, /^The bottom: what's fitted/).at(-1)!.done).toEqual(["Every part held, the right way up"]);
     const p = buildKs01(null).project;
-    setLayoutRules(p, { secondLabel: "trunking" });
-    expect(of(p, /^On rail 12$/)[0]!.done![1]).toBe("Device labels on: one on it, one on the trunking above it");
+    setLayoutRules(p, { secondLabel: "backplate" });
+    expect(of(p, /^On rail 12$/)[0]!.done![1]).toBe("Device labels on: one on it, one on the backplate above it, or on the trunking where it can't be seen there");
     setLayoutRules(p, { secondLabel: "none" });
     expect(of(p, /^On rail 12$/)[0]!.done![1]).toBe("Device labels on");
   });

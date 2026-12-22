@@ -21,8 +21,9 @@ describe("v0.9 E37: a layout prints as it's drawn", () => {
     expect(at(5)!.w).toBe(at(2)!.w);
   });
 
-  test("a lens's hatch scales with the lens", () => {
+  test("a lens's in its colour (v0.9 E270, where its hatch scaled with it): drawn the same on the canvas and in any view", () => {
     const s = readFileSync(join(import.meta.dir, "../web/components/GaLayer.svelte"), "utf8");
-    expect(s).toMatch(/<pattern id="ga-lens-hatch"[^>]*patternUnits="objectBoundingBox"/);
+    expect(s).not.toContain("ga-lens-hatch");
+    expect(s).toContain('<circle class="lens" class:off={!!lit} {cx} {cy} r={r * 0.72} style:fill={lc} />');
   });
 });

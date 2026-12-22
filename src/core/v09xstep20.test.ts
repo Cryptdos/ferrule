@@ -47,10 +47,11 @@ describe("v0.9 E26: a selector's and a rotary handle's positions at set angles",
   });
 });
 
-describe("v0.9 E39, line only since v0.9 E94: a door handle drawn as the door devices are", () => {
-  test("its plate, the heavy collar, its grip's two sides and a solid pointer; no colour", () => {
+describe("v0.9 E39, in its colours since v0.9 E270 (line only from v0.9 E94): a door handle drawn as the door devices are", () => {
+  test("its plate, the heavy collar, its grip's two sides and a solid pointer; its grip and collar in its Handle colours", () => {
     const s = web("GaLayer.svelte");
-    expect(s).toContain('<circle class="bezel" {cx} {cy} r={R} style:stroke-width={ringW} />');
+    expect(s).toContain('<circle class="bezel" {cx} {cy} r={R} style:stroke-width={ringW} style:fill={hc.grip} />');
+    expect(s).toContain('<circle class="collar" {cx} {cy} r={m / 2} style:fill={hc.collar} />');
     expect(s.match(/<polyline class="grip"/g)!.length).toBe(2);
     expect(s).toContain('<polygon class="knob" points=');
     expect(s).not.toContain("gripFill");

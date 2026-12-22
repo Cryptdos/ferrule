@@ -43,7 +43,8 @@ describe("E154: every part on a door is modelled", () => {
     expect(v.blocks.some((b) => b.id.endsWith("#legend"))).toBe(true);
   }, 60_000);
   test("each is made from its device's size: its front within its face, and as far out as it stands proud", () => {
-    for (const b of v.blocks.filter((x) => x.door && x.model && x.kind === "device")) {
+    // What's on the door's front: inside it (KS-01's drawing pocket, v0.9 E285) nothing stands proud.
+    for (const b of v.blocks.filter((x) => x.door && x.model && x.kind === "device" && x.z[1] > v.d)) {
       const s = bounds(b.model!);
       const [w, h] = [b.x[1] - b.x[0], b.y[1] - b.y[0]];
       // Behind the door its nut and its collar are wider than its hole, as they hold it there (v0.9 E193).

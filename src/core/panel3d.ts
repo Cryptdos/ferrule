@@ -4,15 +4,17 @@
  * Nothing is stored and nothing is edited: it's read from the surfaces as they are.
  */
 import { socketBuilt, socketGangs } from "./sockets";
-import { DOOR_FRAME, boxOf, buttonColourOf, depthOf, deviceById, doorCutout, doorDeviceLayout, doorDevicePart, doorLegendText, doorMapping, doorPanes, earthBarHoles, gaItemDevice, gaItemName, handleAngles, handlePoints, isDoorMeter, isLitButton, isWallView, itemStrip, lampColourOf, layoutRules, legendLines, legendMm, legendPad, legendSizes, legendSymbolRoom, leverOf, panelPlates, RAIL_SLOT, railSlots, runsUp, stripPartPieces, panelWall, plateCell, plateOff, plateRect, plateUnder, selectorAngle, selectorAngles, selectorPlate, selectorWords, throughPage, throughPlate, wallBox } from "./ga";
+import { DOOR_FRAME, FRAME_FACE, onFrame, boxOf, buttonColourOf, depthOf, deviceById, doorCutout, doorDeviceLayout, doorDevicePart, doorLegendText, doorMapping, doorPanes, earthBarHoles, gaItemDevice, gaItemName, handleAngles, handlePoints, isDoorMeter, isLitButton, isWallView, itemStrip, lampColourOf, layoutRules, legendLines, legendMm, legendPad, legendSizes, legendSymbolRoom, leverOf, panelPlates, RAIL_SLOT, railSlots, runsUp, stripPartPieces, panelWall, plateCell, plateOff, plateRect, plateUnder, selectorAngle, selectorAngles, selectorPlate, selectorWords, throughPage, throughPlate, wallBox, plateCutBand } from "./ga";
 import { resolveFields } from "./fields";
 import { lockKey, lockModel, lockSaid } from "./doorlock";
 import { GLAND_PLATE, bareCutout, bonds3d, canopyModel, glandPlates, glandScrews, glandSide, type GlandPlate, type Lead3d } from "./forshow";
-import { buttonModel, camModel, doorFrameModel, doorFurniture, doorMeterModel, edgingModel, estopModel, frameModel, glandModel, grommetModel, handleModel, lampModel, plateModel, screenModel, selectorModel, shaftModel, type Contact, type DoorFit } from "./models3d";
+import { buttonModel, camModel, doorFrameModel, doorFurniture, doorMeterModel, edgingModel, ovalEdgingModel, estopModel, frameModel, glandModel, grommetModel, handleModel, lampModel, plateModel, screenModel, selectorModel, shaftModel, TONE, type Contact, type DoorFit } from "./models3d";
 import type { Element, GaItem, GlandSide, IoPoint, Page, PanelWall, PlantItem, Project } from "./model";
-import { batteryModel, blockModel, blockSwitchModel, breakerModel, contactorModel, doorSwitchModel, driveModel, earthBarModel, filterModel, fuseModel, heaterModel, lightModel, meterModel, moduleModel, type Carries, type ModuleFace, netSwitchModel, panModel, PAN_COLOURS, railModel, relayModel, rotaryModel, socketModel, stripModel, supplyModel, switchModel, thermostatDial, timerModel, transformerModel, trunkingModel, USUAL_DEPTH, type Size, type Toward } from "./partmodels";
-import { panOf, panParts, panSeats } from "./pan";
-import { fitPlateText, legendPlateBox, plateColours, plateLineSizes, plateLinesLayout, plateRoom, plateTextBox, symbolPaths } from "./plates";
+import { pocketModel, sledModel, batteryModel, blockModel, blockSwitchModel, breakerModel, mccbModel, contactorModel, doorSwitchModel, driveModel, earthBarModel, filterModel, fuseModel, heaterModel, lightModel, meterModel, moduleModel, type Carries, type ModuleFace, netSwitchModel, panModel, PAN_COLOURS, railModel, relayModel, rotaryModel, socketModel, stripModel, supplyModel, switchModel, thermostatDial, timerModel, transformerModel, trunkingModel, USUAL_DEPTH, type Size, type Toward } from "./partmodels";
+import { panFreePoles, panOf, panParts, panSeats } from "./pan";
+import { secondLabels } from "./devicelabels";
+import { isGeneric } from "./stands";
+import { fitPlateText, fitPlateWords, legendPlateBox, plateColours, plateLineSizes, plateLinesLayout, plateRoom, plateTextBox, symbolPaths } from "./plates";
 import { box as solid, round, text, type Solid } from "./solids";
 import { holdsTag } from "./strips";
 import { contactKind, contactOperator, terminalNames } from "./symbols";
@@ -69,6 +71,8 @@ export interface Hole3d {
   d?: number;
   w?: number;
   h?: number;
+  /** Its ends round (v0.9 E279), along the longer of its two ways. */
+  oval?: true;
 }
 
 /** One of the panel's doors (v0.9 E90): where it is on the front, and its hinge. */
@@ -198,17 +202,20 @@ export function moduleFace(item: PlantItem | undefined): ModuleFace {
 }
 const OWN: Record<string, Carries> = { psu: "psu", di: "di", do: "do", uio: "uio", ai: "ai", ao: "ao" };
 
-type Fitted = "breaker" | "rcd" | "switch" | "rotary" | "blockSwitch" | "relay" | "timer" | "thermostat" | "contactor" | "fuse" | "strip" | "block" | "meter" | "socket" | "psu" | "net" | "module" | "transformer" | "drive" | "battery" | "heater" | "fan" | "filter" | "light" | "doorSwitch";
+type Fitted = "pocket" | "sled" | "breaker" | "mccb" | "rcd" | "switch" | "rotary" | "blockSwitch" | "relay" | "timer" | "thermostat" | "contactor" | "fuse" | "strip" | "block" | "meter" | "socket" | "psu" | "net" | "module" | "transformer" | "drive" | "battery" | "heater" | "fan" | "filter" | "light" | "doorSwitch";
 export function fittedKind(project: Project, page: Page, it: GaItem, els: ReadonlyMap<string, Element>): Fitted | null {
   if (it.kind !== "device" || it.part) return null;
   if (itemStrip(project, it)) return "strip";
+  // A generic part drawn as a drawing pocket or a UPS sled (v0.9 E285); a box where it has no shape.
+  if (isGeneric(it) && it.shape) return it.shape;
   const dev = gaItemDevice(project, it);
   const el = it.refs?.length ? els.get(it.refs[0]!) : undefined;
   if (el)
     switch (el.symbol) {
       case "isolator": {
         const f = String(el.params.function ?? "isolator");
-        return f === "isolator" ? (dev?.style === "modular" ? "switch" : dev?.style === "block" ? "blockSwitch" : "rotary") : f === "rcd" ? "rcd" : f === "contactor" ? "contactor" : "breaker";
+        // A breaker whose device is *Moulded case* (v0.9 E268) is drawn as one.
+        return f === "isolator" ? (dev?.style === "modular" ? "switch" : dev?.style === "block" ? "blockSwitch" : "rotary") : f === "rcd" ? "rcd" : f === "contactor" ? "contactor" : dev?.style === "mccb" ? "mccb" : "breaker";
       }
       case "coil":
         return dev?.kind === "timer" || el.params.type === "timer" ? "timer" : dev?.kind === "contactor" || el.params.type === "contactor" ? "contactor" : "relay";
@@ -248,9 +255,15 @@ function fittedModel(project: Project, page: Page, it: GaItem, kind: Fitted, s: 
   const poles = Math.max(1, Math.min(6, Number(el?.params.poles) || dev?.poles || 1));
   const amps = dev?.ratedA ? `${dev.ratedA} A` : "";
   switch (kind) {
+    case "pocket":
+      return pocketModel(s);
+    case "sled":
+      return sledModel(s);
     case "breaker":
     case "rcd":
       return breakerModel(s, poles, kind, amps);
+    case "mccb":
+      return mccbModel(s, poles, [amps, dev?.prints ?? ""].filter(Boolean).join(" · "));
     case "switch":
       return switchModel(s, poles);
     case "blockSwitch":
@@ -389,8 +402,9 @@ function wallWays(page: Page): { n: Vec3; v: Vec3 } {
 function wordsOn(project: Project, page: Page, it: GaItem, back: boolean): Parameters<typeof plateModel>[3] {
   const typed = (resolveFields(it.text || "LABEL", project, { page }) || "LABEL").split("\n");
   const tb = plateTextBox(it, back);
-  const fitted = fitPlateText(typed, plateLineSizes(it, typed.length), plateRoom(it, back), textWidth);
-  const lay = plateLinesLayout(it.textAt, tb, fitted.sizes, Math.max(0.6, Math.min(Math.max(...fitted.sizes) * 0.5, tb.w * 0.1, it.h * 0.1)));
+  // Split above and below its cut-out (v0.9 E287).
+  const fitted = fitPlateWords(it, typed, plateRoom(it, back), textWidth);
+  const lay = plateLinesLayout(it.textAt, tb, fitted.sizes, Math.max(0.6, Math.min(Math.max(...fitted.sizes) * 0.5, tb.w * 0.1, it.h * 0.1)), it.textAt === "split" ? { above: fitted.above ?? 1, band: back ? null : plateCutBand(project, page, it) } : undefined);
   return fitted.lines.map((s, i) => ({ s, x: lay.x, y: lay.ys[i]!, mm: fitted.sizes[i]!, anchor: lay.anchor }));
 }
 
@@ -507,20 +521,37 @@ export function panel3d(project: Project, at?: Page): Panel3d | null {
       model = earthBarModel(s, holes.points, holes.slots, Math.min(3.4, holes.d * 0.75));
     } else if (it.kind === "assembly") {
       const spec = panOf(project, it);
-      model = panModel(s, spec, panParts(spec, it.w, it.h), panLineColours(project, it, els));
+      model = panModel(s, spec, panParts(spec, it.w, it.h), panLineColours(project, it, els), panFreePoles(project, it));
     }
     else if (it.kind === "label") model = plateModel(it, LABEL_DEPTH, false, wordsOn(project, page, it, false));
     add({ id: it.id, kind, name: nameOf(project, it), ...at, ...(guessed ? { guessed: true as const } : {}), ...(model ? { model, frame } : {}), ...(it.refs?.length ? { els: it.refs.slice() } : {}), ...(it.module ? { plant: it.module } : {}), ...more });
   };
   const holes: Hole3d[] = [];
+  /**
+   * Each device's second label on a surface (v0.9 E286): white, its tag on it, on its run's lid or on the plate above
+   * its device. `boxed` maps its box and how far out it stands to the enclosure; `n` and `v` are the surface's ways.
+   */
+  const secondsOn = (page: Page, boxed: (q: { x: number; y: number; w: number; h: number }, z0: number, z1: number) => Pick<Block3d, "x" | "y" | "z">, n: Vec3, v: Vec3, more: (at: Pick<Block3d, "x" | "y" | "z">) => Partial<Block3d> = () => ({})) => {
+    const right: Vec3 = [v[1] * n[2] - v[2] * n[1], v[2] * n[0] - v[0] * n[2], v[0] * n[1] - v[1] * n[0]];
+    for (const l of secondLabels(project, page).placed) {
+      const run = l.run ? (page.gaItems ?? []).find((x) => x.id === l.run) : undefined;
+      const z0 = run ? depthFor(project, run).d : 0;
+      const at = boxed(l, z0, z0 + LABEL_DEPTH);
+      // Turned on an upright run: along it, reading up.
+      const s = l.up ? { w: l.h, h: l.w } : { w: l.w, h: l.h };
+      const model: Solid[] = [solid(0, 0, 0, s.w, s.h, LABEL_DEPTH, TONE.white, { m: "plastic" }), text(s.w / 2, s.h / 2, LABEL_DEPTH + 0.02, l.mm, l.tag, "#111111")];
+      add({ id: `${l.id}#tag2`, kind: "label", name: `${l.tag}: its second label`, ...at, model, frame: frameOn(at, n, l.up ? right : v), ...more(at) });
+    }
+  };
   const bare = (it: GaItem) => bareCutout(project, it);
   /** That hole through its sheet, and the block for what's round it: an edging strip where it's square, its model where it has one; a plain round hole has none. `box` is where a thing the cut-out's size would be. */
   const opening = (it: GaItem, c: NonNullable<ReturnType<typeof doorCutout>>, on: string, box: (q: Pick<GaItem, "x" | "y" | "w" | "h">, d: number) => Pick<Block3d, "x" | "y" | "z">, flat: readonly ["x" | "y" | "z", "x" | "y" | "z"], n: Vec3, v: Vec3, sheet: number, model: Solid[] | undefined, more: Partial<Block3d> = {}) => {
     const size = "d" in c ? { w: c.d, h: c.d } : c;
     const b = box({ x: it.x + (it.w - size.w) / 2, y: it.y + (it.h - size.h) / 2, ...size }, 0);
     const [p, q] = [b[flat[0]], b[flat[1]]];
-    holes.push({ on, at: [(p[0] + p[1]) / 2, (q[0] + q[1]) / 2], ...("d" in c ? { d: c.d } : { w: p[1] - p[0], h: q[1] - q[0] }) });
-    const m = "d" in c ? model : edgingModel(it, c.w, c.h, sheet);
+    holes.push({ on, at: [(p[0] + p[1]) / 2, (q[0] + q[1]) / 2], ...("d" in c ? { d: c.d } : { w: p[1] - p[0], h: q[1] - q[0], ...(c.oval ? { oval: true as const } : {}) }) });
+    // An oval's edged with a grommet strip round it (v0.9 E279), as a square one's edging is.
+    const m = "d" in c ? model : c.oval ? ovalEdgingModel(it, c.w, c.h, sheet) : edgingModel(it, c.w, c.h, sheet);
     if (!m) return;
     const at = box(it, sheet);
     add({ id: it.id, kind: "device", name: nameOf(project, it), ...at, model: m, frame: frameOn(at, n, v), ...more });
@@ -541,6 +572,7 @@ export function panel3d(project: Project, at?: Page): Panel3d | null {
       }
       fitted(pr.page, it, kind, (d) => ({ x: [pr.x + it.x, pr.x + it.x + it.w], y: [pr.y + it.y, pr.y + it.y + it.h], z: [off, Math.min(off + d, Math.max(D, off + 1))] }), [0, 0, 1], [0, 1, 0]);
     }
+  for (const pr of plates) secondsOn(pr.page, (q, z0, z1) => ({ x: [pr.x + q.x, pr.x + q.x + q.w], y: [pr.y + q.y, pr.y + q.y + q.h], z: [off + z0, off + z1] }), [0, 0, 1], [0, 1, 0]);
   for (const side of project.pages.filter((p) => isWallView(p.ga?.view)))
     for (const it of side.gaItems ?? []) {
       const kind = kindOf(it);
@@ -549,16 +581,29 @@ export function panel3d(project: Project, at?: Page): Panel3d | null {
       const c = bare(it);
       const { n, v } = wallWays(side);
       if (!c) {
-        fitted(side, it, kind, (k) => wallBox(whole, side, wall, it, k), n, v);
+        // On a mounting frame (v0.9 E267): on the frame's face, 45 mm in from the side or down from the roof.
+        const inset = onFrame(project, side, it) ? FRAME_FACE : 0;
+        fitted(side, it, kind, (k) => wallBox(whole, side, wall, it, k, inset), n, v);
         continue;
       }
       // With nothing else said, a round hole through an outer side, the top or the bottom is a cable gland's, and one in an
-      // internal wall a grommet's (v0.9 E150, E154, E192); a square one is an opening, its edge stripped.
+      // internal wall a grommet's (v0.9 E150, E154, E192); a square one is an opening, its edge stripped; an oval one's
+      // edged with a grommet strip (v0.9 E279).
       const inner = side.ga!.view === "wall";
       const on = inner ? `wall:${wall?.id}` : ({ "side-left": "left", "side-right": "right", top: "top", bottom: "bottom" } as Record<string, string>)[side.ga!.view]!;
       const thin = n[0] ? "x" : "y";
       opening(it, c, on, (q, d) => wallBox(whole, side, wall, q, d), thin === "x" ? ["y", "z"] : ["x", "z"], n, v, SHEET, "d" in c ? (inner ? grommetModel(it.w, it.h, c.d, SHEET) : glandModel(it.w, it.h, c.d, SHEET)) : undefined);
     }
+  for (const side of project.pages.filter((p) => isWallView(p.ga?.view) && p.surface)) {
+    const wall = panelWall(project, side.ga!.wall?.id);
+    const { n, v } = wallWays(side);
+    const a = n.findIndex((k) => k !== 0);
+    const key = (["x", "y", "z"] as const)[a]!;
+    secondsOn(side, (q, z0, z1) => {
+      const [b0, b1] = [wallBox(whole, side, wall, q, z0), wallBox(whole, side, wall, q, z1)];
+      return { ...b1, [key]: n[a]! > 0 ? [b0[key][1], b1[key][1]] : [b1[key][0], b0[key][0]] };
+    }, n, v);
+  }
   const { front, toEncl } = doorMapping(project, at);
   let door: Panel3d["door"] = null;
   const leaves: Leaf3d[] = [];
@@ -652,6 +697,12 @@ export function panel3d(project: Project, at?: Page): Panel3d | null {
         add({ id: it.id, kind, name: nameOf(project, it), ...at, door: true, leaf, ...(refs?.length ? { els: refs } : {}), ...(plant ? { plant } : {}), ...(guessed ? { guessed: true as const } : {}), ...(model ? { model: [...model, ...engraved], frame: stand(at, sits) } : {}) });
       }
     }
+    // Inside the door: seen from inside, its x mirrored to the front's, each on its leaf.
+    for (const face of faces.filter((f) => f.ga!.view === "door-back"))
+      secondsOn(face, (q, z0, z1) => {
+        const [x, y] = toEncl(fw - q.x - q.w, q.y);
+        return { x: [x, x + q.w], y: [y, y + q.h], z: [D - z1, D - z0] };
+      }, [0, 0, -1], [0, 1, 0], (at) => ({ door: true, leaf: leafOf((at.x[0] + at.x[1]) / 2, (at.y[0] + at.y[1]) / 2) }));
   }
   const side = glandSide(project);
   const gp = glandPlates(W, D);

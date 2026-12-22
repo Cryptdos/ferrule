@@ -4,7 +4,8 @@
  * A part on a rail starts just over its lips.
  */
 import { TONE } from "./models3d";
-import { PAN_LINE, PAN_NUMBER, lineAt, numberAt, panBarLength, type PanParts, type PanSpec } from "./pan";
+import { PAN_LINE, PAN_NUMBER, lineAt, numberAt, panBarLength, wayCoverBox, type PanParts, type PanPole, type PanSpec } from "./pan";
+import { symbolPaths } from "./plates";
 import { box, group, prism, ring, round, text, type Look, type Solid } from "./solids";
 
 export interface Size {
@@ -127,6 +128,49 @@ export function blockSwitchModel(s: Size, poles: number): Solid[] {
       box(cx - b * 0.18, cy - L * 0.92, d, cx + b * 0.18, cy - L * 0.5, d + 0.2, TONE.white),
     ], { turn: BLOCK_TURN.off }),
   ];
+}
+
+/**
+ * A moulded-case circuit breaker (v0.9 E268): 3 or 4 pole, a dark moulded case screwed down, a lug terminal a pole at each
+ * end between its barriers; on its raised front a toggle in the middle, *I ON* above it and *O OFF* below, and under it
+ * its trip unit with a test button, its rating and breaking capacity on it (its *Prints*). Told from a block switch
+ * disconnector (E187), whose front is a lever on a round plate. The toggle's up while it's on (*toggle*); tripped
+ * (*trip*), it stands midway; at rest, down.
+ */
+export function mccbModel(s: Size, poles: number, says: string): Solid[] {
+  const { w, h, d } = s;
+  const n = Math.max(3, Math.min(4, poles));
+  const p = w / n;
+  const end = h * 0.17;
+  const low = d * 0.4;
+  const top = d * 0.78;
+  const out: Solid[] = [box(0, 0, 0, w, h, low, "#2c3136"), box(0, end, low, w, h - end, top, "#353b41")];
+  for (const y of [0, h - end]) for (let i = 0; i <= n; i++) out.push(box(Math.min(w - 1.4, Math.max(0, i * p - 0.7)), y, low, Math.min(w, Math.max(1.4, i * p + 0.7)), y + end, low + d * 0.22, "#2c3136"));
+  for (let i = 0; i < n; i++)
+    for (const y of [end * 0.5, h - end * 0.5]) {
+      const x = (i + 0.5) * p;
+      const r = Math.min(p * 0.17, end * 0.22);
+      out.push(box(x - p * 0.3, y - end * 0.45, low, x + p * 0.3, y + end * 0.45, low + d * 0.04, TONE.zinc, SCREW));
+      out.push(round(x, y, r * 1.35, low + d * 0.04, low + d * 0.055, TONE.steel, SCREW), round(x, y, r, low + d * 0.055, low + d * 0.12, TONE.steel, { ...SCREW, sides: 6 }));
+    }
+  // Its raised front: the toggle's housing in the middle, and the trip unit's plate below it.
+  const face = top;
+  const [cx, cy] = [w / 2, end + (h - 2 * end) * 0.38];
+  const hw = Math.min(w * 0.22, 16);
+  const hh = (h - 2 * end) * 0.24;
+  const T = hh * 0.36;
+  out.push(box(cx - hw, cy - hh, face, cx + hw, cy + hh, face + d * 0.06, "#41474e"));
+  out.push(text(cx, cy - hh - 3.2, face + 0.1, Math.min(4, hw * 0.3), "I ON", TONE.white), text(cx, cy + hh + 4.6, face + 0.1, Math.min(4, hw * 0.3), "O OFF", TONE.white));
+  const lever = [box(cx - hw * 0.55, cy - T * 0.55, face + d * 0.06, cx + hw * 0.55, cy + T * 0.55, Math.min(d + 6, face + d * 0.24), TONE.black, { m: "gloss" as const })];
+  // Three places from two moves: down at rest, up while it's on, and tripped half way back from down (midway).
+  out.push(group("trip", [cx, cy], [group("toggle", [cx, cy], lever, { dy: hh * 0.55, to: { dy: -hh * 0.55 } })], { to: { dy: -hh * 0.55 } }));
+  const ty = cy + hh + (h - end - cy - hh) * 0.55;
+  const tw = w * 0.38;
+  const th = Math.min((h - end - cy - hh) * 0.36, 14);
+  out.push(box(cx - tw, ty - th, face, cx + tw, ty + th, face + d * 0.02, "#8d959c"));
+  out.push(round(cx + tw * 0.72, ty, Math.min(th * 0.38, 3.2), face + d * 0.02, face + d * 0.05, "#e0a91c", { m: "gloss" }), text(cx + tw * 0.72, ty + th * 0.8, face + d * 0.021, Math.min(2.2, th * 0.3), "T", TONE.black));
+  if (says) out.push(text(cx - tw * 0.18, ty + Math.min(1.2, th * 0.15), face + d * 0.021, Math.min(3.6, (tw * 1.3) / Math.max(4, says.length) * 1.6), says, TONE.black));
+  return out;
 }
 
 /** A rotary switch disconnector: its body, its terminals at each end under clear shrouds, and its front plate with a handle, or for one worked through the door the socket its shaft goes in. */
@@ -811,7 +855,7 @@ const inkOn = (hex: string): string => {
  * its colour (`lines`), a line down the middle and one between ways: what's on a way never hides them. What's on it is
  * drawn by itself.
  */
-export function panModel(s: Size, spec: PanSpec, p: PanParts, lines: readonly string[] = PAN_COLOURS): Solid[] {
+export function panModel(s: Size, spec: PanSpec, p: PanParts, lines: readonly string[] = PAN_COLOURS, free: readonly PanPole[] = []): Solid[] {
   const lie = (b: { x: number; y: number; w: number; h: number }, z0: number, z1: number, c: string, look: Partial<Look> = {}) => box(b.x, b.y, z0, b.x + b.w, b.y + b.h, z1, c, look);
   const bar = (b: { x: number; y: number; w: number; h: number }, holes: number, foot: string, c: string): Solid[] => {
     const step = (b.h * (panBarLength(holes) - 20)) / panBarLength(holes) / holes;
@@ -849,8 +893,71 @@ export function panModel(s: Size, spec: PanSpec, p: PanParts, lines: readonly st
       }
       return out;
     }),
+    // A way cover over each pole with nothing on it (v0.9 E284): yellow, with the danger triangle on its face.
+    ...free.flatMap((q) => {
+      const b = wayCoverBox(p, q);
+      const size = Math.min(b.h, b.w) * 0.8;
+      return [lie(b, 2, 30, TONE.yellow), { t: "paths", at: [b.x + (b.w - size) / 2, b.y + (b.h - size) / 2], z: 30.05, size, d: symbolPaths("electricity"), c: TONE.black } as Solid];
+    }),
+  ];
+}
+
+/**
+ * A drawing pocket (v0.9 E285), on a door's back: a grey tray open at its top, its back the part's face, its front about
+ * two thirds of its height and its sides and bottom between, with drawings standing in it, their tops showing, and a
+ * screw at each corner of its front. Generic: a shape of the generic part, never a part of its own (R52).
+ */
+export function pocketModel(s: Size): Solid[] {
+  const d = Math.max(6, s.d);
+  const t = 1.2;
+  const grey = "#9aa2a8";
+  const low = s.h - s.h * (2 / 3);
+  const paper = "#f1f1ec";
+  const [p0, p1] = [s.w * 0.05, s.w * 0.95];
+  const lines = Array.from({ length: Math.max(0, Math.floor((low - s.h * 0.12) / 7)) }, (_, i) => s.h * 0.12 + 6 + i * 7);
+  return [
+    box(0, 0, 0, s.w, s.h, t, grey, { m: "paint" }),
+    box(0, low, t, t, s.h, d, grey, { m: "paint" }),
+    box(s.w - t, low, t, s.w, s.h, d, grey, { m: "paint" }),
+    box(t, s.h - t, t, s.w - t, s.h, d, grey, { m: "paint" }),
+    box(t, low, d - t, s.w - t, s.h - t, d, grey, { m: "paint" }),
+    // The drawings, their tops above its front.
+    box(p0, s.h * 0.08, t, p1, s.h - t, t + Math.min(5, d * 0.4), paper),
+    ...lines.map((y, i) => box(p0 + s.w * 0.06, y, t + Math.min(5, d * 0.4) + 0.02, p0 + s.w * (i % 3 === 2 ? 0.42 : 0.62), y + 0.8, t + Math.min(5, d * 0.4) + 0.06, TONE.slate)),
+    text(s.w / 2, low + (s.h - low) / 2, d + 0.05, Math.min(7, s.w * 0.05), "DRAWINGS", TONE.dark),
+    ...[[8, low + 8], [s.w - 8, low + 8], [8, s.h - 8], [s.w - 8, s.h - 8]].flatMap(([x, y]) => screw(x!, y!, d, 2)),
+  ];
+}
+
+/**
+ * A UPS sled (v0.9 E285): a steel tray as wide and as deep as the part, along its top edge, with a low lip along its front
+ * and sides, held by a diagonal brace under each end from its front edge back down to the plate; screwed to the backplate
+ * through its back flange and the braces' feet. Its top edge is the tray's, so what stands on it stands on the tray.
+ */
+export function sledModel(s: Size): Solid[] {
+  const t = 2;
+  const lip = 15;
+  const d = Math.max(20, s.d);
+  const drop = Math.max(t + 10, s.h);
+  const flange = Math.min(drop, 40);
+  const steel = TONE.zinc;
+  const look = { m: "steel" } as const;
+  const brace = (x0: number): Solid[] => [
+    prism([[t, d - 18], [t, d - 4], [drop, 14], [drop, 0]], [x0, x0 + 3], steel, { ...look, axis: "x" }),
+    box(x0 - 7, drop - 24, 0, x0 + 10, drop, t, steel, look),
+    ...screw(x0 + 1.5, drop - 12, t, 2.2),
+  ];
+  return [
+    box(0, 0, 0, s.w, t, d, steel, look),
+    box(0, -lip, d - t, s.w, 0, d, steel, look),
+    box(0, -lip, 0, t, 0, d, steel, look),
+    box(s.w - t, -lip, 0, s.w, 0, d, steel, look),
+    box(0, 0, 0, s.w, flange, t, steel, look),
+    ...[s.w * 0.25, s.w * 0.75].flatMap((x) => screw(x, flange / 2 + 1, t, 2.2)),
+    ...brace(10),
+    ...brace(s.w - 13),
   ];
 }
 
 /** How deep a part stands with no depth set, mm, by what it is: a stand-in, never checked against. */
-export const USUAL_DEPTH: Record<string, number> = { breaker: 70, switch: 70, rotary: 75, blockSwitch: 110, relay: 75, timer: 75, contactor: 85, fuse: 70, strip: 45, block: 45, meter: 65, socket: 55, psu: 115, net: 105, module: 60, transformer: 85, drive: 165, battery: 65, heater: 60, fan: 60, filter: 30, light: 30, doorSwitch: 30 };
+export const USUAL_DEPTH: Record<string, number> = { pocket: 30, sled: 200, breaker: 70, mccb: 70, switch: 70, rotary: 75, blockSwitch: 110, relay: 75, timer: 75, contactor: 85, fuse: 70, strip: 45, block: 45, meter: 65, socket: 55, psu: 115, net: 105, module: 60, transformer: 85, drive: 165, battery: 65, heater: 60, fan: 60, filter: 30, light: 30, doorSwitch: 30 };

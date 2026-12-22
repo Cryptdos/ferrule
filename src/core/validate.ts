@@ -18,7 +18,7 @@ import { tidyPower } from "./modules";
 import { fitEarthBar, freeHandlesOutOfLine, syncDoorDevices } from "./ga";
 import { RELEASES_URL, VERSION } from "./version";
 import { MAX_CONDITIONS } from "./interlocks";
-import { type FinishingChecks, NEW_PANEL, isDigitalVoltage, isSignal, sortDigital, isOutputType, SENSOR_KINDS, type SensorKind, PLANT_MARKS, PORT_KINDS, markLetters, TEXT_PLACES, type TextPlace, type DoorLegend, SUPPLY_SYSTEMS, type Jumper, type ConductorRole, type SupplySystem, roleSwitches, POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type ControllerSlot, type DesignTemplate, type ModuleInfo, type ModuleType, type PlantItem, type Expectation, type IoPoint, type Interlock, type Network, type NetSet, type PinInfo, type PointForm, cleanSize, DEFAULT_FINISHING_CHECKS, DEFAULT_INSPECTION_CHECKS, FINISHING_PARTS, FORMAT, FORMAT_VERSION, type Backups, BACKUP_LIMITS, DEFAULT_BACKUPS, type GaDim, type GaDimPoint, type GaItem, type Page, type Project, emptyInfo, EARTH_DIST, EARTH_BAR_THREADS, EARTH_BAR_WAYS, earthDistribution } from "./model";
+import { type FinishingChecks, GENERIC_SHAPES, type GenericShape, NEW_PANEL, isDigitalVoltage, isSignal, sortDigital, isOutputType, SENSOR_KINDS, type SensorKind, PLANT_MARKS, PORT_KINDS, markLetters, TEXT_PLACES, type TextPlace, type DoorLegend, SUPPLY_SYSTEMS, type Jumper, type ConductorRole, type SupplySystem, roleSwitches, POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type ControllerSlot, type DesignTemplate, type ModuleInfo, type ModuleType, type PlantItem, type Expectation, type IoPoint, type Interlock, type Network, type NetSet, type PinInfo, type PointForm, cleanSize, DEFAULT_FINISHING_CHECKS, DEFAULT_INSPECTION_CHECKS, FINISHING_PARTS, FORMAT, FORMAT_VERSION, type Backups, BACKUP_LIMITS, DEFAULT_BACKUPS, type GaDim, type GaDimPoint, type GaItem, type Page, type Project, emptyInfo, EARTH_DIST, EARTH_BAR_THREADS, EARTH_BAR_WAYS, earthDistribution } from "./model";
 import { allowedRotation, canFlip, defaultParams, getSymbol, viewSides } from "./symbols";
 import { gaToSheet } from "./ga";
 import { MODULE_TYPES } from "./modules";
@@ -218,7 +218,7 @@ export function parseProject(input: unknown): Project {
       ...(pos(r.doorEdge) ? { doorEdge: r.doorEdge as number } : {}),
       ...(pos(r.doorThickness) && (r.doorThickness as number) > 0 ? { doorThickness: r.doorThickness as number } : {}),
       ...Object.fromEntries((["clampW", "plateW", "carrierW"] as const).flatMap((k) => (pos(r[k]) && (r[k] as number) > 0 ? [[k, r[k] as number]] : []))),
-      ...(r.secondLabel === "trunking" || r.secondLabel === "none" ? { secondLabel: r.secondLabel as "trunking" | "none" } : {}),
+      ...(r.secondLabel === "backplate" || r.secondLabel === "none" ? { secondLabel: r.secondLabel as "backplate" | "none" } : {}),
     };
     if (Object.keys(lr).length) project.layoutRules = lr;
   }
@@ -899,6 +899,8 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
       ...(it.kind === "device" && (it.mount === "din" || it.mount === "backplate") ? { mount: it.mount } : {}),
       // The generic part it stands on (v0.9 E196, E226).
       ...(it.kind === "device" && typeof it.stands === "string" && it.stands ? { stands: it.stands } : {}),
+      // How a generic part's drawn (v0.9 E285).
+      ...(it.kind === "device" && !it.module && !(Array.isArray(it.refs) && it.refs.length) && GENERIC_SHAPES.includes(it.shape as GenericShape) ? { shape: it.shape as GenericShape } : {}),
       ...(it.kind === "frame" && typeof it.zoom === "number" && it.zoom > 0 ? { zoom: it.zoom } : {}),
       ...(it.kind === "frame" && it.turned === true ? { turned: true as const } : {}),
       // A device on an upright rail is drawn turned (v0.8 E378).

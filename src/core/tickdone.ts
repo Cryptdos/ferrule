@@ -53,11 +53,11 @@ function doneFor(project: Project, pg: PackPage, job: PackPage[], labelled: (id:
   return title === "Screwed down" ? [...checks.drilling, ...parts] : parts;
 }
 
-/** Where a device's two labels go, by *Second label* (v0.9 E253); one on its back, on a door. */
+/** Where a device's two labels go, by *Second label* (v0.9 E253, E286, its run drawn on the layout); one on its back, on a door. */
 function labelSaid(project: Project, door: boolean): string {
   if (door) return ": one on the back of each";
   if (labelsEach(project) < 2) return "";
-  return layoutRules(project).secondLabel === "trunking" ? ": one on it, one on the trunking above it" : ": one on it, one on the backplate above it, or on the trunking where it can't be seen there";
+  return layoutRules(project).secondLabel === "trunking" ? ": one on it, one on the trunking above it or to its left, as the layout shows" : ": one on it, one on the backplate above it, or on the trunking where it can't be seen there";
 }
 
 /** Whether a plate has trunking near enough its edge to lie over the studs or bolts that hold it. */

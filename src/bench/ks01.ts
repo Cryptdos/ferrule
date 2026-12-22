@@ -28,7 +28,7 @@ import { fillDevicesFromParts } from "./devicefill";
 import type { Avoid } from "libavoid-js";
 import { addController, addModule, generateModule } from "../core/controllers";
 import { allocate, setPlantDesign, updateChannel, updateDesignPoint } from "../core/design";
-import { PAN_START, panOf, panParts, panSize } from "../core/pan";
+import { PAN_START, panSize } from "../core/pan";
 import { CAPTION_MM, detailAround, detailSpace, deviceSize, gaCandidates, plateTag } from "../core/ga";
 import { refreshConductors } from "../core/conductors";
 import { PANEL_DATA_ROWS, addPanelDataRow, panelSet } from "../core/annotations";
@@ -45,6 +45,9 @@ import { setPanelSet, addWall, arrangeAsNet, ensurePanel, setPanelSize, splitPla
   setGaSettings,
   addLayoutSheet,
   addAssembly,
+  setGenericShape,
+  setPanIncomer,
+  setPanWay,
   placeView,
   addPage,
   addProjectDevice,
@@ -1725,6 +1728,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   addGaItem(p, insideDoor.id, { kind: "label", x: 312, y: 170, w: 60, h: 30, text: "OVER A LAMP", textMm: 5 });
   // E382 (v0.8.x16, step 16): two DIN rails of one length inside the door, counted together in the cut list.
   for (const y of [300, 380]) addGaItem(p, insideDoor.id, { kind: "rail", x: 20, y, w: 150, h: 35 });
+  // v0.9 E285: a drawing pocket inside the door, A4 portrait, a generic part drawn as one in 3D.
+  const pocket = addGaDevice(p, insideDoor.id, { name: "Generic part", x: 420, y: 450, w: 100, h: 80 });
+  setGenericShape(p, insideDoor.id, pocket.id, "pocket");
 
   // ---------------------------------------------------------------- 23. Filter lamps, and 24 a plate's detail (E4)
   // Three lamps and a selector, drawn here to sit on a label plate on sheet 21's door: FILTERS, behind a triangle of the
@@ -1804,6 +1810,10 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const widenedDetail = addGaItem(p, platesSheet.id, { kind: "detail", ...detailAround(p, platesSheet, widened)!, text: plateTag(widened), around: widened.id });
   updateGaItem(p, platesSheet.id, widened.id, { w: 180 });
   addGaItem(p, plateDetails.id, { kind: "frame", detail: widenedDetail.id, x: pdsp.x + 165, y: pdsp.y + 5, w: 1, h: 1, zoom: 1 / 2 });
+  // v0.9 E287: a plate's text split, above its cut-out and below it, here with none, so at its top and its foot; the blank
+  // line in its text marks where.
+  const split = plateAt(30, 480, 120, 30, "CAUTION\n\nTWO SUPPLIES", 4);
+  updateGaItem(p, platesSheet.id, split.id, { textAt: "split" });
 
   // ---------------------------------------------------------------- 25. Legend plates (E296)
   // Five lamps for sheet 21's door: four with their legend through their plate, one on each side, the lamp's hole where
@@ -2472,11 +2482,15 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const wrongLamp = add("lamp", 48, 36, { label: "BOARD LIGHT" });
   w([wrongLine, "2"], [wrongLamp, "+V"]);
   w([wrongLamp, "-V"], [rail(PAN[3]!.id, 44, 44, 10), "4"]);
-  add("text", 8, 78, { params: { width: 70 }, label: [
+  // v0.9 E277: a breaker drawn off the supply's own L1, not the pan's, and given a way all the same (its supply changed since).
+  const offPan = add("isolator", 112, 25, { label: "OFF SUPPLY", params: { poles: 1, function: "breaker" } });
+  down(rail(P1!.id, 108, 10, 10), offPan, "1");
+  // Wider than it was, so its lines stay inside the frame round the sheet's drawing (v0.9 E277's lines added).
+  add("text", 8, 78, { params: { width: 100 }, label: [
     "WHAT TO CHECK",
-    "The same pan on a second sheet (E153): SOCKET 2 is 1L3, PUMP is 5TP. Pick a breaker: Properties says its way, and the bar and hole its neutral and earth go in (1L3: left bar, hole 3). Move it to another way on the backplate and both follow. WRONG LINE (E220) is drawn on L1 and sits at 3L2: Check says so. Drag it along its way and it goes back to its own line.",
+    "The same pan on a second sheet (E153): SOCKET 2 is 1L3, PUMP is 5TP. Pick a breaker: Properties says its way, its Pan way (E277), set here in Draft, and the bar and hole its neutral and earth go in (1L3: left bar, hole 3). Give it another way and Panel follows, its holes too; it offers only free ways on the lines it's wired from. WRONG LINE (E220) is drawn on L1 and is given 3L2: Check says so. OFF SUPPLY (E277) is drawn off L1 itself, not PAN_L1, and is given 4L1: Check says it isn't wired straight to the pan's lines.",
   ].join("\n") });
-  Object.assign(parts, { panLights: way1, panHeater: way1b, panFanWay: way2, panPumpWay: way5, panLamp, panSocket2: way1c, wrongLine, panN1: sock1.n, panE1: sock1.e, panN2: sock2.n, panE2: sock2.e });
+  Object.assign(parts, { panLights: way1, panHeater: way1b, panFanWay: way2, panPumpWay: way5, panLamp, panSocket2: way1c, wrongLine, offPan, panN1: sock1.n, panE1: sock1.e, panN2: sock2.n, panE2: sock2.e });
   const boardSheet = addLayoutSheet(p, "Board");
   parts.apartOff = apartOff;
   parts.apartMains = apartMains;
@@ -2547,6 +2561,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   addGaItem(p, wallFace.id, { kind: "rail", x: 25, y: 120, w: 200, h: 35 });
   addGaItem(p, wallFace.id, { kind: "trunking", x: 25, y: 240, w: 200, h: 40 });
   addGaItem(p, wallFace.id, { kind: "device", x: 100, y: 340, w: 50, h: 50, refs: [], text: "Grommet", cutout: "40" });
+  // v0.9 E279: an oval cut-out through it, edged with a grommet strip, for wires from C1 to C2: in 3D, in the build pack
+  // by its end centres, and its strip on the build inventory by the length round it.
+  addGaItem(p, wallFace.id, { kind: "device", x: 50, y: 450, w: 140, h: 60, refs: [], text: "Cable pass", cutout: "120 x 40 oval" });
   // v0.9 E194: the service socket (sheet 9) on it, a double one with its RCD by its device.
   addGaItem(p, wallFace.id, { kind: "device", x: 52, y: 620, w: 146, h: 86, refs: [parts.serviceSocket!.id] });
   syncPanel(p);
@@ -2577,14 +2594,14 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   addElement(p, insideSheet.id, "text", [88, 25], {
     params: { width: 48 },
     label: [
+      // Wider lines than the rest, so E285's clear the left side's caption under them.
       "WHAT TO CHECK",
-      "The panel's bottom, a gland plate, seen from",
-      "below, its front edge at its head (v0.9 E150):",
-      "three glands through it, each with its cut-out;",
-      "the UPS stands inside on it, no hole. Panel",
-      "shows its top and bottom by its backplate (E85).",
-      "Its left side has a rail, trunking and a heater",
-      "on the rail (E88).",
+      "The panel's bottom, a gland plate, seen from below, its front edge",
+      "at its head (v0.9 E150): three glands through it, each with its",
+      "cut-out; the UPS stands inside on it, no hole. Panel shows its top",
+      "and bottom by its backplate (E85). Its left side has a rail,",
+      "trunking and a heater on the rail (E88). Inside the door, a drawing",
+      "pocket (E285): in 3D a grey tray with drawings standing in it.",
     ].join("\n"),
   });
   // v0.9 E209: sheet 17's door switch and the light it works, on the panel's left side with no cut-out: the switch at its
@@ -2605,6 +2622,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // v0.9 E226: a tray below it, a generic part 200 wide, 20 high and 120 deep, and the second UPS (T14-23) standing on it:
   // on the bill by its name and marked out as anything screwed down is; what stands on it isn't, and goes with it.
   const tray = addGaDevice(p, panelPlates(p)[1]!.id, { name: "Tray", tag: "TRAY", x: 30, y: 770, w: 200, h: 20, depth: 120 });
+  // v0.9 E285: drawn as a UPS sled, its tray along its top edge, the UPS standing on it.
+  setGenericShape(p, panelPlates(p)[1]!.id, tray.id, "sled");
   const standing = addGaItem(p, panelPlates(p)[1]!.id, { kind: "device", x: 90, y: 600, w: 45, h: 90, refs: [], module: plant.ups2!.id });
   updateGaItem(p, panelPlates(p)[1]!.id, standing.id, { stands: tray.id });
   // v0.9 E260: a clamp put in the plate's very corner, which is cut off: Check says there's no steel under it.
@@ -2622,25 +2641,19 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     panMain.device = made("Switch disconnector 4P 125 A, block", "SD-125/4", "isolator", 180, 170, { d: 110, poles: 4, ratedA: 125, style: "block", mounting: ["backplate"] });
     const one = made("MCB 1P 6 A type B", "MCB-6B1", "mcb", 18, 90, { poles: 1, ratedA: 6, prints: "type B" });
     const tp = made("MCB 3P 10 A type C", "MCB-10C3", "mcb", 54, 90, { poles: 3, ratedA: 10, prints: "type C" });
-    way1.device = way1b.device = way1c.device = wrongLine.device = one;
+    way1.device = way1b.device = way1c.device = wrongLine.device = offPan.device = one;
     way2.device = way5.device = tp;
     // Its incomer a block (v0.9 E187), so its place, and the pan with it, are wider than a modular switch's.
     const pan = { ...PAN_START, incomer: "block" as const };
     made("Pan assembly, 8 way TP", "PAN-8TP", "assembly", panSize(pan).w, panSize(pan).h, { d: panSize(pan).d, pan });
     const asm = addAssembly(p, c1.id, [225, 300]);
     ga.pan = asm;
-    const at = panParts(panOf(p, asm), asm.w, asm.h);
-    const put = (el: Element, x: number, y: number) => {
-      const c = gaCandidates(p, () => "").find((q) => q.refs.includes(el.id))!;
-      placeGaDevice(p, c1.id, { kind: "device", x: asm.x + x - c.w / 2, y: asm.y + y - c.h / 2, w: c.w, h: c.h, refs: c.refs });
-    };
-    put(panMain, at.slot.x + at.slot.w / 2, at.slot.y + at.slot.h / 2);
-    for (const [el, w, line, rows] of [[way1, 1, 0, 1], [way1b, 1, 1, 1], [way1c, 1, 2, 1], [way2, 2, 0, 3], [way5, 5, 0, 3]] as const) {
-      const q = at.poles.find((x) => x.way === w && x.line === line)!;
-      put(el, q.x + q.w / 2, q.y + (rows * q.h) / 2);
-    }
-    const q3 = at.poles.find((x) => x.way === 3 && x.line === 1)!;
-    addGaItem(p, c1.id, { kind: "device", x: asm.x + q3.x, y: asm.y + q3.y, w: q3.w, h: q3.h, upright: true, refs: [wrongLine.id] });
+    // Its incomer and its ways set in Draft (v0.9 E277): Panel puts each where Draft says, by itself.
+    setPanIncomer(p, panMain.id, asm.id);
+    for (const [el, way, line] of [[way1, 1, 0], [way1b, 1, 1], [way1c, 1, 2], [way2, 2, 0], [way5, 5, 0]] as const) setPanWay(p, el.id, `${asm.id}:${way}:${line}`);
+    // WRONG LINE kept on 3L2 and OFF SUPPLY on 4L1, as a file from before had them: Check says each (E220, E277).
+    setPanWay(p, wrongLine.id, `${asm.id}:3:1`, { force: true });
+    setPanWay(p, offPan.id, `${asm.id}:4:0`, { force: true });
     const board = addGaItem(p, c1.id, { kind: "detail", x: asm.x - 10, y: asm.y - 10, w: asm.w + 20, h: asm.h + 20, text: "BOARD" });
     addGaItem(p, boardSheet.id, { kind: "frame", detail: board.id, x: 20, y: 0, w: 1, h: 1, zoom: 1 / 3 });
     // v0.9 E242: trunking under it that butts up: a run across, two lengths end to end at the foot, an upright down each
@@ -2651,10 +2664,12 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     addGaItem(p, c1.id, { kind: "rail", x: 75, y: y0 + 212, w: 300, h: 35 });
     // The whole of C1 beside it, as every surface with something on it has a view on a sheet.
     updateGaItem(p, boardSheet.id, placeView(p, boardSheet.id, c1.id, [165, 66]).id, { zoom: 1 / 15 });
-    addElement(p, boardSheet.id, "text", [84, 12], { params: { width: 52 }, label: [
+    // Higher than it was, so its last lines clear the view's caption under it (v0.9 E284's lines added).
+    addElement(p, boardSheet.id, "text", [84, 9], { params: { width: 52 }, label: [
       "WHAT TO CHECK",
       "PAN1 (E153), one piece on backplate C1: eight ways of three poles at 18 mm, 1 at the top left, 2 at the top right, odds down the left, evens down the right (E185), each way's number and its lines, L1 to L3, on the cover between them (E208); its rails' length from its ways; the board switch, a block screwed down (E187), in its incomer's place, 0 OFF at its top and I ON at its left in 3D, its lever down when it's off and right when it's on; two neutral and two earth bars, their length from their holes.",
-      "Panel: drag a breaker to another way and it goes onto it; drag PAN1 and everything on it goes too. The build pack has it as one line and one step, then its ways.",
+      "Panel follows Draft (E277): each breaker's way is its Pan way and the board switch is its Pan incomer, set in their Properties in Draft; each is put there by itself and isn't dragged off. Drag PAN1 and everything on it goes too. The build pack has it as one line and one step, then its ways.",
+      "Way covers (E284): one on each of the 13 poles with nothing on it, outlined with its danger triangle (yellow in 3D); 13 on the build inventory.",
     ].join("\n") });
     addElement(p, boardSheet.id, "text", [6, 72], { params: { width: 52 }, label: [
       "WHAT TO CHECK",

@@ -36,6 +36,22 @@ export const LENS: Record<string, [string, string]> = { Rd: ["#a3302a", "#ff3b2e
 const lensOf = (code: string | undefined): [string, string] => LENS[code ?? "Wh"] ?? LENS.Wh!;
 /** A push button's cap by its colour's code. */
 export const CAP: Record<string, string> = { Bk: "#1d1f22", Rd: TONE.red, Gn: "#2a9a4b", Bu: TONE.blue, Ye: TONE.yellow, Wh: TONE.white };
+/** Black or white, whichever reads better on a colour (a lamp's code on its lens, v0.9 E270). */
+export const inkFor = (hex: string): string => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];
+  return 0.2126 * r ** 2.2 + 0.7152 * g ** 2.2 + 0.0722 * b ** 2.2 > 0.18 ? "#000000" : "#ffffff";
+};
+/**
+ * What's coloured on a layout (v0.9 E270, ruled 20 Dec 2026): only what has a colour to set, as it's made. A lamp's lens
+ * unlit, a push button's cap (an illuminated one's lens), an emergency stop's head red, a door isolator's handle by its
+ * *Handle colours*: its collar and its grip. The schematic stays black and white.
+ */
+export const LAYOUT_COLOURS = {
+  lens: (code: string | undefined): string => (LENS[code ?? "Wh"] ?? LENS.Wh!)[0],
+  cap: (code: string | undefined): string => CAP[code ?? "Bk"] ?? CAP.Bk!,
+  estop: TONE.red,
+  handle: (grey: boolean): { collar: string; grip: string; ink: string } => (grey ? { collar: TONE.dark, grip: "#708593", ink: TONE.white } : { collar: TONE.yellow, grip: TONE.red, ink: TONE.black }),
+} as const;
 
 /** Where a part through the door is: `w` × `h` its face, `cut` its hole's width, `proud` how far it stands in front, `gap` from its face to the door's inside, `d` its body behind that. */
 export interface DoorFit {
@@ -345,6 +361,35 @@ export function edgingModel(size: { w: number; h: number }, w: number, h: number
   return [strip(x - lip, y - lip, x + w + lip, y + 1.5), strip(x - lip, y + h - 1.5, x + w + lip, y + h + lip), strip(x - lip, y + 1.5, x + 1.5, y + h - 1.5), strip(x + w - 1.5, y + 1.5, x + w + lip, y + h - 1.5)];
 }
 
+/**
+ * An oval's outline (v0.9 E279), `w` × `h` from (`x`, `y`), its ends round, out by `by` (in where it's less than none):
+ * points round it, `n` to each end, the same at any `by`, so two of them pair off point for point.
+ */
+export function ovalOutline(x: number, y: number, w: number, h: number, by = 0, n = 16): [number, number][] {
+  const across = w >= h;
+  const r = Math.min(w, h) / 2;
+  const R = Math.max(0.1, r + by);
+  const [a, b]: [number, number][] = across ? [[x + r, y + r], [x + w - r, y + r]] : [[x + r, y + r], [x + r, y + h - r]];
+  // Round the far end, then the near end, each half a turn, facing out.
+  const start = across ? -Math.PI / 2 : 0;
+  const half = (c: [number, number], from: number): [number, number][] => Array.from({ length: n + 1 }, (_, i) => [c[0] + R * Math.cos(from + (i * Math.PI) / n), c[1] + R * Math.sin(from + (i * Math.PI) / n)]);
+  return [...half(b, start), ...half(a, start + Math.PI)];
+}
+/**
+ * An oval cut-out's grommet strip (v0.9 E279), black, round its edge as a square one's edging strip is (E192): over both
+ * faces of the sheet, its lip on the face round it; a piece between each two points of its outline.
+ */
+export function ovalEdgingModel(size: { w: number; h: number }, w: number, h: number, sheet: number): Solid[] {
+  const [x, y] = [(size.w - w) / 2, (size.h - h) / 2];
+  const [z0, z1] = [-sheet - 2.5, 2.5];
+  const inner = ovalOutline(x, y, w, h, -1.5);
+  const outer = ovalOutline(x, y, w, h, 4);
+  return inner.map((p, i) => {
+    const j = (i + 1) % inner.length;
+    return prism([p, inner[j]!, outer[j]!, outer[i]!], [z0, z1], TONE.black, { m: "rubber" });
+  });
+}
+
 /** A frame's holes along a face, at 25 mm: each a dark slot a little proud of it. */
 function holesAlong(from: number, to: number, at: (a: number) => Solid): Solid[] {
   const n = Math.max(0, Math.floor((to - from - 20) / 25));
@@ -358,8 +403,9 @@ const FRAME = "#b9bfc3";
  * and a cross member between each two at the top and the bottom, all inside what the backplate leaves for it.
  */
 export function frameModel(w: number, h: number, d: number): Solid[] {
+  // Its faces 45 mm in from the sides and down from the roof (v0.9 E267: what's fixed to it stands on them; 46 before).
   const P = 44;
-  const [x0, x1, y0, y1] = [2, w - 2, 2, h - 2];
+  const [x0, x1, y0, y1] = [1, w - 1, 1, h - 1];
   const [z0, z1] = [2, Math.max(2 + 2 * P, d - 12)];
   const out: Solid[] = [];
   const bar = (a: [number, number, number], b: [number, number, number]) => out.push(box(...a, ...b, FRAME, { m: "metal" }));

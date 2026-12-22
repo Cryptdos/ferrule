@@ -9,6 +9,7 @@
     stripPartPieces,
     GA_ORIGIN,
     cutoutText,
+    cutoutString,
     deviceCutout,
     dimLayout,
     doorOwner,
@@ -25,6 +26,7 @@
     isDoorView,
     isSideView,
     isWallView,
+    frameMembers,
     throughPage,
     leverOf,
     earthBarHoles,
@@ -61,17 +63,18 @@
     handlePoints,
     plateShowsText,
     plateTag,
-    type DrawnGaItem,
-  } from "../../core/ga";
+    type DrawnGaItem, plateCutBand } from "../../core/ga";
   import { textUnits } from "../../core/geometry";
   import { CAP_HEIGHT, textWidth } from "../../core/textwidth";
   import { displayTag } from "../../core/tags";
-  import { fitPlateText, plateRoom, legendPlateBox, plateColours, plateHoles, plateLineSizes, plateLinesLayout, plateTextBox, symbolBox, symbolPaths } from "../../core/plates";
+  import { fitPlateText, fitPlateWords, plateRoom, legendPlateBox, plateColours, plateHoles, plateLineSizes, plateLinesLayout, plateTextBox, symbolBox, symbolPaths } from "../../core/plates";
   import { resolveFields } from "../../core/fields";
   import { lampIn } from "../../core/xref";
-  import { PAN_LINE, PAN_NUMBER, lineAt, numberAt, panName, panOf, panParts, panSeats } from "../../core/pan";
+  import { PAN_LINE, PAN_NUMBER, lineAt, numberAt, panFreePoles, panName, panOf, panParts, panSeats, wayCoverBox } from "../../core/pan";
+  import { secondLabels } from "../../core/devicelabels";
   import { lampGlow } from "../lamps";
   import { deviceById, doorCutout, gaWords, lampColourOf, railNumber } from "../../core/ga";
+  import { LAYOUT_COLOURS, inkFor } from "../../core/models3d";
   import GaLayer from "./GaLayer.svelte";
 
   /** A GA sheet's enclosure (or door) and items, drawn at its scale (grid units, like the rest of the sheet). */
@@ -161,6 +164,8 @@
   const side = $derived(isSideView(ga.view));
   /** Any wall of the panel (v0.9 E150): a side, its top or bottom, an internal wall's face. */
   const wall = $derived(isWallView(ga.view));
+  /** A mounting frame's posts and rails on a side or the top (v0.9 E267): what's over one is fixed to it. */
+  const frameBars = $derived(frameMembers(project, page));
   /** Whether a part goes through this surface (v0.9 E5): a door laid out here, or a side; on the top, the bottom or an internal wall, only one with a cut-out (v0.9 E150). */
   const goesThrough = (it: GaItem) => throughPage(project, page, it);
   const owner = $derived(doorOwner(project, page));
@@ -306,11 +311,6 @@
     <rect width="1.2" height="1.2" fill="#f2d21b" />
     <rect width="0.6" height="1.2" fill="#2f9e44" />
   </pattern>
-  <!-- A lamp's lens on the door (v0.8 E141, E231): a bold diagonal hatch in black under its colour code. -->
-  <!-- In the lens's own units (v0.9 E37): it scales with the part, the same on the canvas and in any view or export. -->
-  <pattern id="ga-lens-hatch" width="0.16" height="0.16" patternUnits="objectBoundingBox" patternContentUnits="objectBoundingBox" patternTransform="rotate(45)">
-    <line x1="0" y1="0" x2="0" y2="0.16" stroke="#000" stroke-width="0.036" />
-  </pattern>
 </defs>
 <!-- A door device's tag: under it on paper; on the canvas at its foot, inside its outline (v0.9 E117). -->
 {#snippet under(text: string, cx: number, x: number, y: number, w: number, h: number)}
@@ -354,6 +354,13 @@
     {@const fs = markIn(Math.min(W, H) * 0.15)}
     {@const fx = ga.view === "side-right" || ga.wall?.face === "right" ? GA_ORIGIN[0] + fs * 1.4 : GA_ORIGIN[0] + W - fs * 0.6}
     <text class="panename" transform="rotate(-90 {fx} {GA_ORIGIN[1] + H / 2})" x={fx} y={GA_ORIGIN[1] + H / 2} text-anchor="middle" font-size={fs}>FRONT</text>
+  {/if}
+  {#if frameBars.length}
+    <!-- The mounting frame (v0.9 E267): its posts and rails as light outlines, where the 3D view has them. A door switch,
+         a light or a generic part over one is fixed to it. -->
+    {#each frameBars as m, i (i)}
+      <rect class="framebar" x={X(m.x)} y={Y(m.y)} width={u(m.w)} height={u(m.h)} />
+    {/each}
   {/if}
   {#if door}
     <!-- Each door: its outline where it meets another, and the hinge side shown by the usual converging swing lines. -->
@@ -515,6 +522,19 @@
           <text class="panename" x={X(it.x + n[0])} y={Y(it.y + n[1])} font-size={ls} text-anchor="middle" dominant-baseline="central">L{q.line + 1}</text>
         {/if}
       {/each}
+      <!-- A way cover over each pole with nothing on it (v0.9 E284): an outline with its danger triangle, not filled, so the
+           layout isn't crowded with colour; yellow in 3D. Too small on paper for the triangle, the outline alone. -->
+      {#each panFreePoles(project, it) as q (`${q.way}:${q.line}`)}
+        {@const b = wayCoverBox(pp, q)}
+        <rect class="waycover" {...at(b)} />
+        {@const sz = Math.min(b.w, b.h) * 0.8}
+        {#if screen ? u(sz) >= 5 * screen : u(sz) >= SMALLEST}
+          {@const k = u(sz) / 100}
+          <g transform="translate({X(it.x + b.x + (b.w - sz) / 2)} {Y(it.y + b.y + (b.h - sz) / 2)}) scale({k})">
+            {#each symbolPaths("electricity") as sp, i (i)}<path d={sp.d} class="psym" style:fill={sp.fill ? "#000" : "none"} style:stroke="#000" style:stroke-width={Math.max(4, 0.08 / k)} />{/each}
+          </g>
+        {/if}
+      {/each}
       <rect class="pole slot" {...at(pp.slot)} />
       {#each [...pp.neutral.map((b) => ["N", b] as const), ...pp.earth.map((b) => ["E", b] as const)] as [nm, b], i (i)}
         <rect class={nm === "N" ? "busbar" : "ebar"} {...at(b)} />
@@ -598,22 +618,25 @@
           {@const ringW = Math.min(0.25, R * 0.33)}
           <!-- 0 and I just past their ticks, on the plate, or past its edge where it's too small on paper to hold them. -->
           {@const at = m / 2 - R < ms * 0.95 ? m / 2 + ms * 0.65 : Math.min(R * 1.65, m / 2 - ms * 0.5)}
+          <!-- By its device's Handle colours (v0.9 E270, shown in 3D before): its collar, red on yellow or black and grey. -->
+          {@const hc = LAYOUT_COLOURS.handle(deviceById(project, dp.el.device)?.handleColours === "black-grey")}
           <rect class="device" {x} {y} width={w} height={h} />
+          <circle class="collar" {cx} {cy} r={m / 2} style:fill={hc.collar} />
           {#each [a0, a1] as a, i (i)}
             {@const d = dir(a)}
             {@const far = Math.min(R * 1.35, at - ms * 0.45)}
             <line class="tick" x1={cx + d[0] * R} y1={cy + d[1] * R} x2={cx + d[0] * far} y2={cy + d[1] * far} />
-            <text class="mark" x={cx + d[0] * at} y={cy + d[1] * at + ms * 0.35} style:font-size="{ms}px" text-anchor="middle">{i ? "I" : "0"}</text>
+            <text class="mark" x={cx + d[0] * at} y={cy + d[1] * at + ms * 0.35} style:font-size="{ms}px" style:fill={at < m / 2 ? hc.ink : undefined} text-anchor="middle">{i ? "I" : "0"}</text>
           {/each}
           {#if lv}
             {@const L = u(lv.length)}
             {@const d0 = dir(p0)}
             {@const d1 = dir(p1)}
             <path class="lever-swing" d="M {cx + d0[0] * L} {cy + d0[1] * L} A {L} {L} 0 {Math.abs(p1 - p0) > 180 ? 1 : 0} {p1 > p0 ? 1 : 0} {cx + d1[0] * L} {cy + d1[1] * L}" />
-            <polygon class="lever" points="{P(0, -R * 0.5)} {P(Math.max(R, L - R * 0.35), -R * 0.32)} {P(L, 0)} {P(Math.max(R, L - R * 0.35), R * 0.32)} {P(0, R * 0.5)}" />
-            <circle class="bezel" {cx} {cy} r={R} style:stroke-width={ringW} />
+            <polygon class="lever" points="{P(0, -R * 0.5)} {P(Math.max(R, L - R * 0.35), -R * 0.32)} {P(L, 0)} {P(Math.max(R, L - R * 0.35), R * 0.32)} {P(0, R * 0.5)}" style:fill={hc.grip} />
+            <circle class="bezel" {cx} {cy} r={R} style:stroke-width={ringW} style:fill={hc.grip} />
           {:else}
-            <circle class="bezel" {cx} {cy} r={R} style:stroke-width={ringW} />
+            <circle class="bezel" {cx} {cy} r={R} style:stroke-width={ringW} style:fill={hc.grip} />
             <!-- Each side from the ring to the ring: where a line that far off the middle meets it. -->
             {@const on2 = (s: number) => Math.sqrt(Math.max(0, 1 - s * s)) * R}
             <polyline class="grip" points="{P(on2(0.17), -R * 0.17)} {P(-on2(0.38), -R * 0.38)}" />
@@ -653,8 +676,9 @@
           <!-- Its bezel, a heavy outer ring (E231). An emergency stop's mushroom head is a dashed ring outside its bezel, wider
                than its hole: at the device's edge, its bezel inside it, so it keeps off its legend. -->
           {@const estop = dp.kind === "pushbutton" && dp.el.params.head === "estop"}
-          {#if estop}<circle class="head" {cx} {cy} r={Math.min(w, h) / 2} pathLength="100" />{/if}
-          <circle class="bezel" {cx} {cy} r={estop ? r * 0.85 : r} style:stroke-width={bezelW} />
+          <!-- Its head red (v0.9 E270): what has a colour to set is drawn in it, as it's made. -->
+          {#if estop}<circle class="head" {cx} {cy} r={Math.min(w, h) / 2} pathLength="100" style:fill={LAYOUT_COLOURS.estop} />{/if}
+          <circle class="bezel" {cx} {cy} r={estop ? r * 0.85 : r} style:stroke-width={bezelW} style:fill={estop ? LAYOUT_COLOURS.estop : undefined} />
           {#if dp.kind === "lamp"}
             {@const code = lampColourOf(project, dp.el)}
             {@const on = !!lit?.has(dp.el.id)}
@@ -663,18 +687,18 @@
               <circle class="glow" {cx} {cy} r={r * 1.9} style:fill={lampGlow(lampColourOf(project, dp.el))} />
               <circle class="lens lit" {cx} {cy} r={r * 0.72} style:fill={lampGlow(lampColourOf(project, dp.el))} />
             {:else}
-              <!-- Its colour said by its code over a bold hatch (v0.8 E141, E231): nothing on a layout is printed in colour.
-                   In Simulate an unlit lamp is drawn dim, its code too. -->
-              <circle class="lens" class:off={!!lit} {cx} {cy} r={r * 0.72} />
-              <circle class="lens-hatch" class:off={!!lit} {cx} {cy} r={r * 0.72} />
+              <!-- In its colour, unlit (v0.9 E270, in place of v0.8 E141's hatch), its code on it in black or white, whichever
+                   reads, so printed in black and white nothing's lost. In Simulate an unlit lamp is drawn dim, its code too. -->
+              {@const lc = LAYOUT_COLOURS.lens(code)}
+              <circle class="lens" class:off={!!lit} {cx} {cy} r={r * 0.72} style:fill={lc} />
               {@const c = codeIn([code], r * 0.72)}
-              {#if c}<text class="code halo" class:off={!!lit} x={cx} y={cy + c.baselines[0]!} font-size={c.size} style:stroke-width={c.size * 0.2} text-anchor="middle">{code}</text>{/if}
+              {#if c}<text class="code halo" class:off={!!lit} x={cx} y={cy + c.baselines[0]!} font-size={c.size} style:stroke-width={c.size * 0.2} style:fill={inkFor(lc)} style:stroke={lc} text-anchor="middle">{code}</text>{/if}
             {/if}
           {:else if dp.kind === "pushbutton"}
             {#if estop}
               <!-- An emergency stop is identified only (v0.8 E141): ES, large, inside its bezel (E231). -->
               {@const c = doorCode(["ES"], r * 0.85 - 0.16, CODE_MIN, CODE_MAX) ?? doorCode(["ES"], r * 0.85, CODE_MIN, CODE_MAX)}
-              {#if c}<text class="code halo" x={cx} y={cy + c.baselines[0]!} font-size={c.size} style:stroke-width={c.size * 0.2} text-anchor="middle">ES</text>{/if}
+              {#if c}<text class="code halo" x={cx} y={cy + c.baselines[0]!} font-size={c.size} style:stroke-width={c.size * 0.2} style:fill={inkFor(LAYOUT_COLOURS.estop)} style:stroke={LAYOUT_COLOURS.estop} text-anchor="middle">ES</text>{/if}
             {:else}
               <!-- PB over its device's colour, black with none (v0.8 E141); a second thin ring inside the first, its cap
                    (E231), so a button is told from a lamp even where the code won't fit. -->
@@ -688,12 +712,14 @@
                 <circle class="glow" {cx} {cy} r={r * 1.9} style:fill={lampGlow(pc)} />
                 <circle class="lens lit" {cx} {cy} r={r * 0.72} style:fill={lampGlow(pc)} />
               {/if}
-              <circle class="button-in" class:clear={on} {cx} {cy} r={r * 0.58} />
-              {#if lens && !on}<circle class="lens-hatch" class:off={!!lit} {cx} {cy} r={r * 0.58} />{/if}
+              <!-- Its cap in its device's colour, an illuminated one's lens in its lens's, unlit (v0.9 E270); PB and the code on
+                   it in black or white, whichever reads. -->
+              {@const capc = lens ? LAYOUT_COLOURS.lens(pc) : LAYOUT_COLOURS.cap(pc)}
+              <circle class="button-in" class:clear={on} class:off={lens && !!lit && !on} {cx} {cy} r={r * 0.58} style:fill={on ? undefined : capc} />
               {@const c = on ? null : codeIn(["PB", pc], r * 0.58)}
               {#if c}
                 {#each ["PB", pc] as t, i (i)}
-                  <text class="code halo" class:off={lens && !!lit} x={cx} y={cy + c.baselines[i]!} font-size={c.size} style:stroke-width={c.size * 0.2} text-anchor="middle">{t}</text>
+                  <text class="code halo" class:off={lens && !!lit} x={cx} y={cy + c.baselines[i]!} font-size={c.size} style:stroke-width={c.size * 0.2} style:fill={inkFor(capc)} style:stroke={capc} text-anchor="middle">{t}</text>
                 {/each}
               {/if}
             {/if}
@@ -742,7 +768,7 @@
              the door, a handle or a meter (v0.9 E5, E6), its cut-out where it's set, none where it isn't. -->
         {@const own = bp && bp.kind !== "handle" ? (deviceCutout(project, it) ?? it.cutout) : undefined}
         {@const oc = bp && bp.kind !== "handle" ? null : doorCutout(project, it)}
-        {@const cs = own ?? (oc ? ("d" in oc ? String(oc.d) : `${oc.w}x${oc.h}`) : undefined)}
+        {@const cs = own ?? (oc ? cutoutString(oc) : undefined)}
         {@const c = parseCutout(cs)}
         <!-- The cut-out round the hole's centre, wherever the legend is (v0.8 E5). -->
         <!-- The device is its own size (v0.8 E189): its cut-out round its middle. -->
@@ -754,7 +780,9 @@
         {#if c && "d" in c}
           <circle class="cutout" {cx} {cy} r={u(c.d) / 2} />
         {:else if c}
-          <rect class="cutout" x={cx - u(c.w) / 2} y={cy - u(c.h) / 2} width={u(c.w)} height={u(c.h)} />
+          <!-- An oval's ends round (v0.9 E279). -->
+          {@const r = c.oval ? Math.min(u(c.w), u(c.h)) / 2 : 0}
+          <rect class="cutout" x={cx - u(c.w) / 2} y={cy - u(c.h) / 2} width={u(c.w)} height={u(c.h)} rx={r} ry={r} />
         {/if}
         {@const lamp = bp?.kind === "lamp" ? bp.el : bp?.kind === "pushbutton" ? lampIn(project, bp.el)?.el : undefined}
         {#if lamp && lit?.has(lamp.id)}
@@ -821,7 +849,8 @@
           {#if c && "d" in c}
             <circle class="cutout" cx={x + w / 2} cy={y + h / 2} r={u(c.d) / 2} />
           {:else if c}
-            <rect class="cutout" x={x + w / 2 - u(c.w) / 2} y={y + h / 2 - u(c.h) / 2} width={u(c.w)} height={u(c.h)} />
+            {@const r = c.oval ? Math.min(u(c.w), u(c.h)) / 2 : 0}
+            <rect class="cutout" x={x + w / 2 - u(c.w) / 2} y={y + h / 2 - u(c.h) / 2} width={u(c.w)} height={u(c.h)} rx={r} ry={r} />
           {/if}
         {/if}
         <!-- The way up it's fitted (v0.8 E378): a small arrow at its top edge, at its left where it's turned onto an
@@ -913,6 +942,21 @@
       </g>
     {/if}
   {/each}
+  <!-- Each device's second label (v0.9 E286), where Second label puts it: on the lid of the run above it, or turned on
+       the upright run to its left, or on the plate above it; no wider than its device, its tag fitted, to scale. It moves
+       with its device and is never placed by hand. -->
+  {#each secondLabels(project, page).placed as l (l.id + "tag2")}
+    {@const moved = preview?.get(l.id)}
+    {@const own = page.gaItems?.find((x) => x.id === l.id)}
+    {@const dx = moved && own ? moved.x - own.x : 0}
+    {@const dy = moved && own ? moved.y - own.y : 0}
+    {@const cx = X(l.x + dx + l.w / 2)}
+    {@const cy = Y(l.y + dy + l.h / 2)}
+    <g class="tag2">
+      <rect class="stripplate" x={X(l.x + dx)} y={Y(l.y + dy)} width={u(l.w)} height={u(l.h)} />
+      <text class="tag" x={cx} y={onCaps(cy, u(l.mm))} font-size={u(l.mm)} text-anchor="middle" transform={l.up ? `rotate(-90 ${cx} ${cy})` : undefined}>{l.tag}</text>
+    </g>
+  {/each}
   <!-- Label plates' words, over what's on them (v0.8 E252): in one of nine places (v0.4.x T12), clear of the edge by
        half their height; a tag in the middle where they won't fit. -->
   {#each drawn.filter((d) => d.it.kind === "label" && !d.back) as d (d.it.id + (d.own ? "" : "~") + "words")}
@@ -929,13 +973,15 @@
     <!-- Wrapped at its spaces to the plate (v0.8 E373), each line at its engraved height, to scale (E374): a drawing of
          what's made, so under 1.8 mm on paper where the layout is small, as a detail shows it larger. Where it won't fit
          the plate it's drawn anyway, amber on screen. Its tag is no longer drawn in its words' place. -->
-    {@const fitted = fitPlateText(words, plateLineSizes(it, words.length), plateRoom(it, ga.view === "door-back"), textWidth)}
+    <!-- Split above and below its cut-out (v0.9 E287), at a blank line in its text. -->
+    {@const fitted = fitPlateWords(it, words, plateRoom(it, ga.view === "door-back"), textWidth)}
     {@const sizes = fitted.sizes.map((m) => u(m))}
     {@const showWords = true}
     {@const lines = showWords ? fitted.lines : [plateTag(it)]}
     {@const fit = showWords ? { size: sizes[0]!, halo: false } : fitLabel(lines[0]!, tw * 0.92, h, SMALLEST)}
     {@const lineSizes = showWords ? sizes : [fit.size]}
-    {@const at = plateLinesLayout(showWords ? it.textAt : undefined, { x: tx, y, w: tw, h }, lineSizes, Math.max(0.6, Math.min(Math.max(...lineSizes) * 0.5, tw * 0.1, h * 0.1)))}
+    {@const cb = it.textAt === "split" ? plateCutBand(project, page, it) : null}
+    {@const at = plateLinesLayout(showWords ? it.textAt : undefined, { x: tx, y, w: tw, h }, lineSizes, Math.max(0.6, Math.min(Math.max(...lineSizes) * 0.5, tw * 0.1, h * 0.1)), it.textAt === "split" ? { above: fitted.above ?? 1, band: cb ? { top: Y(it.y + cb.top), bottom: Y(it.y + cb.bottom) } : null } : undefined)}
     {#each lines as line, i (i)}
       <text class="tag" class:halo={fit.halo} class:overfit={!fitted.fits} x={at.x} y={at.ys[i]} font-size={lineSizes[i]} text-anchor={at.anchor} dominant-baseline="central" style:fill={fitted.fits ? plateColours(it).text : undefined} style:stroke={plateColours(it).fill}>{line}</text>
     {/each}
@@ -1021,6 +1067,13 @@
     stroke-width: 0.18;
     stroke-dasharray: 1.2 0.6;
   }
+  /* A mounting frame's post or rail (v0.9 E267): light, behind what's on it. */
+  .framebar {
+    fill: none;
+    stroke: #8a8f94;
+    stroke-width: 0.12;
+    stroke-dasharray: 0.8 0.5;
+  }
   .title {
     font-size: var(--tag);
   }
@@ -1075,6 +1128,12 @@
     stroke-width: 0.08;
   }
   /* A pan assembly's parts (v0.9 E153): each way's poles and its incomer's place dashed, its busbar and neutral grey, the busbar's cover plain. */
+  /* A way cover (v0.9 E284): an outline, not filled. */
+  .waycover {
+    fill: none;
+    stroke: #000;
+    stroke-width: 0.08;
+  }
   .pole {
     fill: none;
     stroke: #000;
@@ -1174,12 +1233,9 @@
     stroke: #000;
     stroke-width: 0.07;
   }
-  .lens-hatch {
-    fill: url(#ga-lens-hatch);
-    stroke: none;
-  }
-  .lens-hatch.off {
-    opacity: 0.4;
+  /* An illuminated button's lens unlit in Simulate (v0.9 E270): dim, as a lamp's is. */
+  .button-in.off {
+    fill-opacity: 0.25;
   }
   .code {
     font-weight: 600;
@@ -1249,6 +1305,11 @@
   }
   .grip {
     fill: none;
+  }
+  /* A handle's collar (v0.9 E270): in its colour, under its marks. */
+  .collar {
+    stroke: #000;
+    stroke-width: 0.07;
   }
   .lever-swing {
     fill: none;

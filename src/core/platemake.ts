@@ -22,10 +22,9 @@ import {
   plateTag,
   plateUnder,
   selectorPlate,
-  throughPlate,
-} from "./ga";
+  throughPlate, plateCutBand } from "./ga";
 import type { GaItem, Page, Project } from "./model";
-import { FIXING_NAMES, fitPlateText, plateColours, plateFitNote, plateRoom, plateFixing, plateHoles, plateLineSizes, plateLinesLayout, plateTextBox, symbolBox, symbolName, PLATE_HOLE_MM, type PlateArrow } from "./plates";
+import { FIXING_NAMES, fitPlateText, fitPlateWords, plateColours, plateFitNote, plateRoom, plateFixing, plateHoles, plateLineSizes, plateLinesLayout, plateTextBox, symbolBox, symbolName, PLATE_HOLE_MM, type PlateArrow } from "./plates";
 import { displayTag } from "./tags";
 import { textWidth } from "./textwidth";
 
@@ -113,10 +112,11 @@ function labelPlate(project: Project, page: Page, pl: GaItem): PlateToMake {
   const typed = (resolveFields(pl.text || "LABEL", project, { page }) || "LABEL").split("\n");
   const tb = plateTextBox(pl, back);
   // Wrapped at its spaces to the plate (v0.8 E373); where it still won't fit, made as it is and said.
-  const fitted = fitPlateText(typed, plateLineSizes(pl, typed.length), plateRoom(pl, back), textWidth);
+  // Split above and below its cut-out (v0.9 E287), at a blank line in its text.
+  const fitted = fitPlateWords(pl, typed, plateRoom(pl, back), textWidth);
   const words = fitted.lines;
   const sizes = fitted.sizes;
-  const lay = plateLinesLayout(pl.textAt, tb, sizes, Math.max(1, Math.max(...sizes) * 0.5));
+  const lay = plateLinesLayout(pl.textAt, tb, sizes, Math.max(1, Math.max(...sizes) * 0.5), pl.textAt === "split" ? { above: fitted.above ?? 1, band: back ? null : plateCutBand(project, page, pl) } : undefined);
   const sb = symbolBox(pl, back);
   const captions: PlateText[] = [];
   const cutouts: PlateToMake["cutouts"] = [];
@@ -361,6 +361,6 @@ export function heightsText(p: PlateToMake): string {
 export function plateTooBig(project: Project, page: Page, pl: GaItem): string {
   if (pl.kind !== "label") return "";
   const typed = (resolveFields(pl.text || "LABEL", project, { page }) || "LABEL").split("\n");
-  const fitted = fitPlateText(typed, plateLineSizes(pl, typed.length), plateRoom(pl, page.ga?.view === "door-back"), textWidth);
+  const fitted = fitPlateWords(pl, typed, plateRoom(pl, page.ga?.view === "door-back"), textWidth);
   return plateFitNote(fitted, plateLineSizes(pl, 1)[0]!, pl);
 }

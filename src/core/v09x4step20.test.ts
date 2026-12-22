@@ -8,9 +8,9 @@ import { deviceRows, newDeviceFor } from "./devicerows";
 import { parseProjectDevices } from "./devices";
 import { gaCandidates } from "./ga";
 import { newProject, type Element, type Project } from "./model";
-import { addAssembly, addElement, addProjectDevice, addSupply, conductorsOf, connect, deleteGaItems, dropGaDevice, ensurePanel, moveGaItems, placeGaDevice, rotateGaItems, setShowPanWays, setPanelSize, updateProjectDevice } from "./ops";
+import { addAssembly, addElement, addProjectDevice, addSupply, addSwitchedLine, conductorsOf, connect, deleteGaItems, dropGaDevice, ensurePanel, moveGaItems, placeGaDevice, rotateGaItems, setPanIncomer, setPanWay, setShowPanWays, setPanelSize, updateProjectDevice } from "./ops";
 import { panel3d } from "./panel3d";
-import { PAN_START, barHole, panOf, panParts, panRailLength, panSeats, panSize, panWays, parsePan, wayName } from "./pan";
+import { PAN_START, barHole, panOf, panParts, panRailLength, panSeats, panSize, panWayChoices, panWays, parsePan, wayName } from "./pan";
 import { renumber } from "./renumber";
 import { billOfMaterials } from "./schedules";
 import * as sim from "./sim";
@@ -22,7 +22,11 @@ import { parseProject } from "./validate";
 const ks = buildKs01(null);
 const tagOf = (p: Project) => (el: Element) => displayTag(el, p);
 
-/** A panel with a pan assembly: a 4 pole switch in its slot, a 1P breaker on way 1's L2, a 3P one on way 2. */
+/**
+ * A panel with a pan assembly: a 4 pole switch switching the mains onto PAN_L1 to PAN_N, a 1P breaker wired from PAN_L2
+ * and a 3P one from all three lines. Since v0.9 E277 Draft puts them on it: `incomer()` and `way()`, as *Pan incomer*
+ * and *Pan way* in their Properties; `put()` puts a part down on the backplate by hand, as *Place parts* does.
+ */
 function board() {
   const p = newProject("board");
   ensurePanel(p);
@@ -30,18 +34,32 @@ function board() {
   const pg = p.pages.find((x) => !x.surface)!;
   const plate = p.pages.find((x) => x.ga?.view === "backplate")!;
   const add = (s: string, x: number, y: number, params = {}) => addElement(p, pg.id, s, [x, y], { params });
+  const mains = addSupply(p, { name: "Mains", voltage: 400, system: "3ph" });
+  const lines = conductorsOf(p, mains.id);
+  const pan = lines.map((d) => addSwitchedLine(p, d.id, { name: `PAN_${d.name}` }));
+  const rail = (dist: string, y: number) => addElement(p, pg.id, "rail", [6, y], { params: { dist, length: 120 } });
+  const inR = lines.map((d, i) => rail(d.id, 6 + 2 * i));
+  const outR = pan.map((d, i) => rail(d.id, 32 + 2 * i));
   const sw = add("isolator", 10, 20, { poles: 4 });
-  const one = add("isolator", 40, 20, { poles: 1, function: "breaker" });
-  const tp = add("isolator", 60, 20, { poles: 3, function: "breaker" });
-  const lamp = add("lamp", 40, 40);
+  const one = add("isolator", 40, 50, { poles: 1, function: "breaker" });
+  const tp = add("isolator", 60, 50, { poles: 3, function: "breaker" });
+  const lamp = add("lamp", 40, 70);
+  inR.forEach((r, i) => connect(p, pg.id, [r.id, String(10 + i)], [sw.id, String(2 * i + 1)]));
+  outR.forEach((r, i) => connect(p, pg.id, [sw.id, String(2 * i + 2)], [r.id, String(10 + i)]));
+  connect(p, pg.id, [outR[1]!.id, "34"], [one.id, "1"]);
+  [0, 1, 2].forEach((i) => connect(p, pg.id, [outR[i]!.id, String(54 + 2 * i)], [tp.id, String(2 * i + 1)]));
   connect(p, pg.id, [one.id, "2"], [lamp.id, "+V"]);
+  refreshConductors(p);
   const asm = addAssembly(p, plate.id, [400, 400]);
   const at = panParts(panOf(p, asm), asm.w, asm.h);
   const put = (el: Element, x: number, y: number) => {
     const c = gaCandidates(p, tagOf(p)).find((q) => q.refs.includes(el.id))!;
     return placeGaDevice(p, plate.id, { kind: "device", x: asm.x + x - c.w / 2, y: asm.y + y - c.h / 2, w: c.w, h: c.h, refs: c.refs });
   };
-  return { p, pg, plate, sw, one, tp, lamp, asm, at, put };
+  const incomer = () => setPanIncomer(p, sw.id, asm.id);
+  const way = (el: Element, w: number, line: number) => setPanWay(p, el.id, `${asm.id}:${w}:${line}`);
+  const itemOf = (el: Element) => plate.gaItems!.find((x) => x.refs?.includes(el.id));
+  return { p, pg, plate, sw, one, tp, lamp, asm, at, put, incomer, way, itemOf };
 }
 const seat = (p: Project, id: string) => panSeats(p).find((s) => s.els[0]!.id === id)?.seat;
 
@@ -82,37 +100,44 @@ describe("E153: a pan assembly's make-up", () => {
 });
 
 describe("E153: placed as one piece, its ways and its slot snap points", () => {
-  test("a breaker put near a way goes onto it, turned; the switch into the slot, level", () => {
-    const { p, sw, one, tp, at, put, asm } = board();
+  test("given its way in Draft (v0.9 E277), a breaker goes onto it by itself, turned; its incomer into the slot, level; put down by hand, neither", () => {
+    const { p, sw, one, tp, at, put, asm, incomer, way, itemOf } = board();
     const l2 = at.poles.find((x) => x.way === 1 && x.line === 1)!;
-    const w5 = at.poles.find((x) => x.way === 5 && x.line === 0)!;
-    const b = put(one, l2.x + l2.w / 2 + 12, l2.y + l2.h / 2 + 4);
-    expect(b.upright).toBe(true);
+    // Put down by a way by hand, it's refused: Draft says what's on a pan.
+    expect(() => put(one, l2.x + l2.w / 2 + 12, l2.y + l2.h / 2 + 4)).toThrow("goes on PAN1 by its Pan way, set in Draft in its Properties");
+    expect(() => put(sw, at.slot.x + at.slot.w / 2, at.slot.y + at.slot.h / 2)).toThrow("goes on PAN1 as its incomer by Pan incomer");
+    expect(seat(p, one.id)).toBeUndefined();
+    incomer();
+    way(one, 1, 1);
+    expect(itemOf(one)!.upright).toBe(true);
     expect(seat(p, one.id)!.pole).toMatchObject({ way: 1, line: 1 });
-    const t = put(tp, w5.x + w5.w / 2, w5.y + 27);
+    way(tp, 5, 0);
+    const t = itemOf(tp)!;
     expect(seat(p, tp.id)!.pole).toMatchObject({ way: 5, line: 0 });
     expect(t.h).toBeGreaterThan(t.w / 3);
-    const q = put(sw, at.slot.x + at.slot.w / 2 + 9, at.slot.y + at.slot.h / 2 - 8);
+    const q = itemOf(sw)!;
     expect(q.upright).toBeFalsy();
     expect(seat(p, sw.id)!.slot).toBe(true);
     expect(q.x + q.w / 2).toBeCloseTo(asm.x + at.slot.x + at.slot.w / 2, 6);
   });
-  test("a three-pole breaker never straddles two ways, and two parts never take one pole", () => {
-    const { p, one, tp, at, put } = board();
-    const l2 = at.poles.find((x) => x.way === 1 && x.line === 1)!;
-    put(tp, l2.x + l2.w / 2, l2.y + l2.h + 2);
-    expect(seat(p, tp.id)!.pole!.line).toBe(0);
-    const on = seat(p, tp.id)!.pole!;
-    expect(() => put(one, on.x + on.w / 2, on.y + on.h / 2)).toThrow();
+  test("a three-pole breaker never straddles two ways, and two parts never take one pole: they aren't offered", () => {
+    const { p, one, tp, incomer, way } = board();
+    incomer();
+    // Its ways' three poles together, from its first line: never two ways'.
+    expect(panWayChoices(p, tp).map((c) => c.name)).toEqual(["PAN1 1TP", "PAN1 2TP", "PAN1 3TP", "PAN1 4TP", "PAN1 5TP", "PAN1 6TP", "PAN1 7TP", "PAN1 8TP"]);
+    way(tp, 1, 0);
+    expect(panWayChoices(p, one).map((c) => c.name)).not.toContain("PAN1 1L2");
+    expect(() => way(one, 1, 1)).toThrow("only a free way on the lines it's wired from");
   });
-  test("moved, what's on it goes with it and keeps its ways", () => {
-    const { p, plate, one, sw, at, put, asm } = board();
-    const l1 = at.poles.find((x) => x.way === 3 && x.line === 0)!;
-    put(one, l1.x + l1.w / 2, l1.y + l1.h / 2);
-    put(sw, at.slot.x + 36, at.slot.y + 45);
+  test("moved, what's on it goes with it and keeps its ways; by itself, what's on it isn't moved", () => {
+    const { p, plate, one, sw, asm, incomer, way, itemOf } = board();
+    incomer();
+    way(one, 3, 1);
+    expect(() => moveGaItems(p, plate.id, [itemOf(one)!.id], [0, 18])).toThrow("set in Draft");
+    expect(() => moveGaItems(p, plate.id, [itemOf(sw)!.id], [10, 0])).toThrow("incomer");
     const ids = [asm.id, ...panSeats(p).map((s) => s.it.id)];
     moveGaItems(p, plate.id, ids, [-40, 60]);
-    expect(seat(p, one.id)!.pole).toMatchObject({ way: 3, line: 0 });
+    expect(seat(p, one.id)!.pole).toMatchObject({ way: 3, line: 1 });
     expect(seat(p, sw.id)!.slot).toBe(true);
   });
   test("only on a backplate, and not turned", () => {
@@ -130,18 +155,21 @@ describe("E153: placed as one piece, its ways and its slot snap points", () => {
 describe("E153: on the schematic, nothing that isn't drawn", () => {
   function wired() {
     const b = board();
-    const { one, tp, sw, at, put } = b;
-    const l2 = at.poles.find((x) => x.way === 1 && x.line === 1)!;
-    const w2 = at.poles.find((x) => x.way === 2 && x.line === 0)!;
-    put(sw, at.slot.x + 36, at.slot.y + 45);
-    put(one, l2.x + l2.w / 2, l2.y + l2.h / 2);
-    put(tp, w2.x + w2.w / 2, w2.y + 27);
+    const { one, tp, incomer, way } = b;
+    incomer();
+    way(one, 1, 1);
+    way(tp, 2, 0);
     return b;
   }
   test("the incomer in its place and a breaker on a way aren't joined: their conductors are the wires'", () => {
-    const { p, sw, one, tp } = wired();
-    refreshConductors(p);
-    for (const c of p.conductors) expect(new Set(c.terminals.map(([id]) => id).filter((id) => [sw.id, one.id, tp.id].includes(id))).size).toBeLessThan(2);
+    const b = board();
+    const { p } = b;
+    const joins = () => (refreshConductors(p), p.conductors.map((c) => c.terminals.map(([id, t]) => `${id}:${t}`).sort().join()).sort());
+    const before = joins();
+    b.incomer();
+    b.way(b.one, 1, 1);
+    b.way(b.tp, 2, 0);
+    expect(joins()).toEqual(before);
   });
   test("KS-01: the board switch switches the mains onto the pan's supply, every breaker wired from it; opened, all dead", () => {
     const { project, parts } = ks;
@@ -159,7 +187,8 @@ describe("E153: on the schematic, nothing that isn't drawn", () => {
     const says = checkProject(project).map((f) => f.message);
     expect(says).toContain("TWO ON L2 Power (M6-64): V and W are both on L2");
     // But the one case on a wrong line (v0.9 E220), which names the pan's own.
-    expect(says.filter((m) => m.includes("PAN1") || m.includes("PAN_"))).toHaveLength(1);
+    // And OFF SUPPLY's, drawn off L1 and given a way (v0.9 E277).
+    expect(says.filter((m) => m.includes("PAN1") || m.includes("PAN_"))).toHaveLength(2);
     // A 24 V lamp on the pan's side: said of the pan's supply alone.
     const p = newProject("two");
     const pg = p.pages[0]!;
@@ -190,17 +219,20 @@ describe("E153: on the schematic, nothing that isn't drawn", () => {
     // A single-pole board's ways are a hole each.
     expect([wayName({ poles: 1 }, 5, 0, 1), barHole({ poles: 1 }, 5, 0)]).toEqual(["5", 5]);
   });
-  test("read from where the breaker is: moved to another way, its hole moves with it", () => {
-    const { p, plate, one, at, asm } = wired();
+  test("read from its Pan way (v0.9 E277): given another, Panel follows and its hole moves with it; dragged there, it's refused", () => {
+    const { p, plate, one, at, asm, way, itemOf } = wired();
     expect(panWays(p).get(one.id)).toMatchObject({ name: "1L2", hole: 2 });
-    const it = plate.gaItems!.find((x) => x.refs?.includes(one.id))!;
-    const l1 = at.poles.find((x) => x.way === 6 && x.line === 0)!;
-    dropGaDevice(p, plate.id, it.id, { x: asm.x + l1.x + l1.w / 2 - it.w / 2, y: asm.y + l1.y + l1.h / 2 - it.h / 2 });
-    expect(panWays(p).get(one.id)).toMatchObject({ name: "6L1", hole: 16 });
+    const it = itemOf(one)!;
+    const l1 = at.poles.find((x) => x.way === 6 && x.line === 1)!;
+    expect(() => dropGaDevice(p, plate.id, it.id, { x: asm.x + l1.x + l1.w / 2 - it.w / 2, y: asm.y + l1.y + l1.h / 2 - it.h / 2 })).toThrow("set in Draft");
+    way(one, 6, 1);
+    expect(panWays(p).get(one.id)).toMatchObject({ name: "6L2", hole: 17 });
+    expect(seat(p, one.id)!.pole).toMatchObject({ way: 6, line: 1 });
   });
   test("KS-01: the neutrals and earths come off their rails to the boundary, with no bar drawn", () => {
     const { project: p, parts } = ks;
-    expect([...panWays(p).values()].map((w) => [w.name, w.hole]).sort((a, b) => Number(a[1]) - Number(b[1]))).toEqual([["1L1", 1], ["1L2", 2], ["1L3", 3], ["2TP", 4], ["3L2", 8], ["5TP", 13]]);
+    // OFF SUPPLY's 4L1 too, given it though it's drawn off L1 itself (v0.9 E277).
+    expect([...panWays(p).values()].map((w) => [w.name, w.hole]).sort((a, b) => Number(a[1]) - Number(b[1]))).toEqual([["1L1", 1], ["1L2", 2], ["1L3", 3], ["2TP", 4], ["3L2", 8], ["4L1", 10], ["5TP", 13]]);
     for (const el of [parts.panN1!, parts.panE1!, parts.panN2!, parts.panE2!]) expect(el.params.strip).toBe("X13");
     const feeds = p.pages.flatMap((pg) => pg.segments.map((s) => [s, new Map(pg.elements.map((e) => [e.id, e]))] as const)).filter(([s]) => [s.from[0], s.to[0]].includes(parts.panN1!.id));
     expect(feeds.some(([s, m]) => [s.from[0], s.to[0]].some((id) => m.get(id)?.symbol === "rail"))).toBe(true);
@@ -230,19 +262,19 @@ describe("E153: on the schematic, nothing that isn't drawn", () => {
 });
 
 describe("E153: Check, the bill of materials, the pack and the 3D view", () => {
-  test("nothing in its incomer's place, or a way whose hole is past the end of its neutral bar: each warned", () => {
-    const { p, plate, one, tp, at, put, asm } = board();
-    const l1 = at.poles[0]!;
-    put(one, l1.x + l1.w / 2, l1.y + l1.h / 2);
+  test("nothing feeding its lines (v0.9 E277, CK-123), or a way whose hole is past the end of its neutral bar: each warned", () => {
+    const { p, plate, one, tp, asm, incomer, way } = board();
     const says = () => checkProject(p).map((f) => f.message);
-    expect(says().some((m) => m.includes("PAN1 has parts on its ways and nothing in its incomer's place"))).toBe(true);
-    const w3 = at.poles.find((x) => x.way === 5 && x.line === 1)!;
-    put(tp, w3.x + w3.w / 2, w3.y + w3.h / 2);
+    expect(says().some((m) => m.includes("nothing feeds PAN1's lines"))).toBe(true);
+    incomer();
+    expect(says().some((m) => m.includes("nothing feeds PAN1's lines"))).toBe(false);
+    way(one, 1, 1);
+    way(tp, 5, 0);
     expect(says().some((m) => m.includes("holes, and"))).toBe(false);
     updateProjectDevice(p, asm.device!, { pan: { ...PAN_START, nBars: 1, nHoles: 12 } });
     expect(says().some((m) => m.includes("PAN1's neutral bar has 12 holes, and 5TP's is 13"))).toBe(true);
     deleteGaItems(p, plate.id, [asm.id]);
-    expect(says().some((m) => m.includes("incomer's place"))).toBe(false);
+    expect(says().some((m) => m.includes("nothing feeds"))).toBe(false);
   });
   test("one line on the bill of materials, its bars none; one step that fits it, then its ways", () => {
     const { project: p, ga } = ks;
@@ -254,10 +286,10 @@ describe("E153: Check, the bill of materials, the pack and the 3D view", () => {
     expect(steps.some((s) => s.title.includes("On PAN1: its incomer"))).toBe(true);
     // Four to a step, as any run of parts is.
     const ways = steps.filter((s) => s.title.includes("On PAN1: its ways"));
-    expect(ways.flatMap((s) => s.rows!).map((r) => r.note)).toEqual(["1L1", "1L2", "1L3", "2TP", "3L2", "5TP"]);
+    expect(ways.flatMap((s) => s.rows!).map((r) => r.note)).toEqual(["1L1", "1L2", "1L3", "2TP", "3L2", "4L1", "5TP"]);
     expect(ga.pan!.kind).toBe("assembly");
     // Each with its top where it is: towards the busbar, the left's at their right and the right's at their left.
-    expect(ways.flatMap((s) => s.items).filter((x) => x.heavy).map((x) => x.top)).toEqual(["right", "right", "right", "left", "right", "right"]);
+    expect(ways.flatMap((s) => s.items).filter((x) => x.heavy).map((x) => x.top)).toEqual(["right", "right", "right", "left", "right", "left", "right"]);
     // Marked by its outline, as what's screwed down is (v0.9 E242); its four fixings drawn on it, not marked.
     const mark = pack.find((s) => s.title === "Mark out" && s.of === "Backplate C1")!;
     expect([mark.marks, mark.outlines!.map((o) => [o.what, o.fixings?.length])]).toEqual([[], [["PAN1", 4]]]);
@@ -279,6 +311,8 @@ describe("E153: the interface", () => {
     expect(readFileSync("src/web/partkeys.ts", "utf8")).toContain('tool: "ga-pan"');
     expect(readFileSync("src/web/components/DeviceProps.svelte", "utf8")).toContain("<h4>Pan assembly</h4>");
     expect(readFileSync("src/web/components/Props.svelte", "utf8")).toContain("{barSaid(panOf(editor.project, on.asm), on.hole)}");
+    // Its way, set there since v0.9 E277.
+    expect(readFileSync("src/web/components/Props.svelte", "utf8")).toContain("editor.apply((p) => setPanWay(p, one.id, v || null))");
     expect(readFileSync("src/web/components/ProjectDialog.svelte", "utf8")).toContain("Show pan ways");
   });
 });

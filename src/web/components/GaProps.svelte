@@ -9,7 +9,7 @@
   import FieldInput from "./FieldInput.svelte";
   import { moduleTypeName } from "../../core/modules";
   import { FIXING_NAMES, PLATE_COLOURS, PLATE_HOLE_MM, PLATE_SYMBOL_GROUPS, PLATE_SYMBOLS, plateColours, plateFixing, symbolPaths, type PlateArrow, type PlateColour } from "../../core/plates";
-  import { lockSurface, setHandleFree, setTrunkingWidth, setTrunkingDepth, deleteGaItems, rotateGaItems, setDevices, setGaSettings, setGaSize, setLayoutRules, updateGaItem, updateElementAnywhere, takeEarthBarDevice } from "../../core/ops";
+  import { lockSurface, setHandleFree, setTrunkingWidth, setTrunkingDepth, deleteGaItems, rotateGaItems, setDevices, setGaSettings, setGaSize, setGenericShape, setLayoutRules, setPocketPaper, updateGaItem, updateElementAnywhere, takeEarthBarDevice } from "../../core/ops";
   import { earthBarDiffers, earthBarDriven } from "../../core/drives";
   import {
     GA_SCALES,
@@ -37,6 +37,10 @@
     suitsKey,
     DETAIL_ZOOMS,
     placedAs,
+    onFrame,
+    frameSaid,
+    framesTo,
+    surfaceIn,
     viewScales,
     scaleText,
     detailOf,
@@ -49,7 +53,7 @@
   import type { DoorLegend, GaView, TextPlace } from "../../core/model";
   import { earthPointsLine } from "../../core/checks";
   import { clockText, handleAngles, throughPage, deviceCutout, doorDevicePart, doorDeviceSize, partDeviceSize, earthBarPitch, earthBarSize, handleTie, hasDoorHandle, placedParts, TRUNKING_WIDTHS, trunkingSize } from "../../core/ga";
-  import { DOOR_LEGENDS, EARTH_BAR_THREADS, EARTH_BAR_WAYS } from "../../core/model";
+  import { DOOR_LEGENDS, EARTH_BAR_THREADS, EARTH_BAR_WAYS, GENERIC_SHAPES, SHAPE_NAMES, type GenericShape } from "../../core/model";
   /** The nine places for a label plate's text, row by row. */
   const PLACES: (TextPlace | "middle")[] = ["top-left", "top", "top-right", "left", "middle", "right", "bottom-left", "bottom", "bottom-right"];
   import { deviceLabel } from "../../core/devices";
@@ -277,6 +281,11 @@
           <button class:on={(one.textAt ?? "middle") === pl} title={pl} aria-label={`Text ${pl}`} onclick={() => editor.apply((p) => updateGaItem(p, ip.id, one.id, { textAt: pl === "middle" ? undefined : pl }))}><span class="dot"></span></button>
         {/each}
       </div>
+      <!-- Split above and below its cut-out (v0.9 E287), or at its top and its foot with none. -->
+      <div class="splitrow">
+        <button class:on={one.textAt === "split"} onclick={() => editor.apply((p) => updateGaItem(p, ip.id, one.id, { textAt: "split" }))}>Split</button>
+        <span class="q" title="Its text above its cut-out and below it, or at its top and its foot where it has none. A blank line in its text marks where it's split; with none, its first line goes above and the rest below">?</span>
+      </div>
     {/if}
     {#if one.kind === "device" && one.part === "handle"}
       <!-- Its type, a lever's length and its positions (v0.9 E40, E26): its isolator's device's, read only here, as its
@@ -418,12 +427,32 @@
         </select>
       </label>
     {/if}
+    {#if editor.project.panel?.frame && (ip.ga?.view === "side-left" || ip.ga?.view === "side-right" || ip.ga?.view === "top") && framesTo(editor.project, one)}
+      <!-- What it's fixed to (v0.9 E267), by where it's placed: over a post or a rail, the frame; anywhere else, the side. -->
+      {@const fr = onFrame(editor.project, ip, one)}
+      <p class="hint" title="Placed over a post or a rail, it's fixed to the frame's own holes, in 25 mm steps along it; anywhere else, to the panel's {ip.ga?.view === 'top' ? 'top' : 'side'}">{fr ? `On the frame, ${frameSaid(fr)}` : `On ${surfaceIn(ip.ga?.view)}, not the frame`}</p>
+    {/if}
     {#if one.kind === "device" && !one.refs?.length && !one.module}
       <!-- The generic part (v0.4.x M5, v0.9 E226): its name, tag, depth and cut-out; its size with its place, as any part's. -->
       <label>Name (on the bill of materials)<input value={one.text ?? ""} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { text: e.currentTarget.value }))} /></label>
       <label>Tag (printed on it)<input value={one.tag ?? ""} placeholder="e.g. HMI1" oninput={asTag} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { tag: e.currentTarget.value }))} /></label>
-      <label>Cut-out (mm: 22.3 round, or 92 x 92)<input placeholder="e.g. 186 x 138" value={one.cutout ?? ""} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { cutout: e.currentTarget.value }))} /></label>
+      <!-- An oval too (v0.9 E279): its width by its height, its ends round, edged with a grommet strip where nothing's in it. -->
+      <label>Cut-out (mm: 22.3 round, 92 x 92, or 120 x 40 oval)<input placeholder="e.g. 186 x 138" value={one.cutout ?? ""} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { cutout: e.currentTarget.value }))} /></label>
       <label title="How far out it comes: the 3D view draws it so, and Check reads it for parts that meet. Empty, it isn't known and it's passed over">Depth (mm)<input type="number" min="1" step="1" placeholder="Not set" value={one.depth ?? ""} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { depth: e.currentTarget.value ? num(e.currentTarget.value) : undefined }))} /></label>
+      <!-- How it's drawn in 3D (v0.9 E285): a box, a drawing pocket or a UPS sled. Only how it's drawn: still the generic part. -->
+      <label title="How it's drawn in 3D: still a generic part, with its size, its depth and its cut-out, on the bill by its name">
+        Shape
+        <select value={one.shape ?? ""} onchange={(e) => { const v = e.currentTarget.value; editor.apply((p) => setGenericShape(p, ip.id, one.id, (v || null) as GenericShape | null)); }}>
+          <option value="">{SHAPE_NAMES.box}</option>
+          {#each GENERIC_SHAPES as sh (sh)}<option value={sh}>{SHAPE_NAMES[sh]}</option>{/each}
+        </select>
+      </label>
+      {#if one.shape === "pocket"}
+        <div class="buttons paper" role="group" aria-label="Its paper">
+          <button class:on={one.h >= one.w} title="An A4 pocket, portrait: 240 × 320 mm" onclick={() => editor.apply((p) => setPocketPaper(p, ip.id, one.id, "portrait"))}>A4 portrait</button>
+          <button class:on={one.w > one.h} title="An A4 pocket, landscape: 320 × 240 mm" onclick={() => editor.apply((p) => setPocketPaper(p, ip.id, one.id, "landscape"))}>A4 landscape</button>
+        </div>
+      {:else if one.shape === "sled"}<p class="hint">A steel tray along its top edge, braced to the plate under each end: what stands on it stands on the tray.</p>{/if}
       {@const on = standingOn(ip, one)}
       {#if on.length}<p class="hint">{on.map((x) => gaItemName(editor.project, x)).join(", ")} {on.length === 1 ? "stands" : "stand"} on it.</p>{/if}
     {/if}
@@ -540,8 +569,9 @@
       {@const s = panOf(editor.project, one)}
       {@const on = panSeats(editor.project).filter((x) => x.seat.asm.id === one.id)}
       <label>Tag<input value={one.tag ?? ""} placeholder="e.g. PAN1" oninput={asTag} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { tag: e.currentTarget.value }))} /></label>
-      <p class="hint">{s.ways} ways of {s.poles} pole{s.poles === 1 ? "" : "s"} at {s.pitch} mm, {on.filter((x) => x.seat.pole).length} part{on.filter((x) => x.seat.pole).length === 1 ? "" : "s"} on them; its incomer {on.some((x) => x.seat.slot) ? `is ${on.filter((x) => x.seat.slot).map((x) => gaItemName(editor.project, x.it)).join(", ")}` : `isn't placed yet: a ${s.incomerPoles} pole ${s.incomer === "terminals" ? "terminal block" : "modular switch disconnector"}`}.</p>
-      <p class="hint">Breakers, RCDs, RCBOs and fuses go on its ways, the incomer in its place, from <em>Place parts…</em> or dragged. Each is wired on the sheets as any part is; its way says which hole its neutral and earth go in.</p>
+      <p class="hint">{s.ways} ways of {s.poles} pole{s.poles === 1 ? "" : "s"} at {s.pitch} mm, {on.filter((x) => x.seat.pole).length} part{on.filter((x) => x.seat.pole).length === 1 ? "" : "s"} on them; its incomer {on.some((x) => x.seat.slot) ? `is ${on.filter((x) => x.seat.slot).map((x) => gaItemName(editor.project, x.it)).join(", ")}` : `isn't marked yet: a ${s.incomerPoles} pole ${s.incomer === "terminals" ? "terminal block" : "modular switch disconnector"}`}.</p>
+      <!-- What's on it is Draft's (v0.9 E277): Panel only follows. -->
+      <p class="hint">Each breaker's way is set in Draft, its <em>Pan way</em> in its Properties, and the device that switches a supply onto its lines is marked its <em>Pan incomer</em> there: Panel puts each in place by itself, and they move with it. Each is wired on the sheets as any part is; its way says which hole its neutral and earth go in.</p>
     {/if}
     {#if one.kind === "earthbar"}
       <!-- An earth bar (v0.8 E149, E254): its thread and its ways picked; its size worked out, nothing sized by hand. No tag. -->
@@ -873,6 +903,10 @@
     flex-wrap: wrap;
     gap: 6px;
   }
+  /* A drawing pocket's paper (v0.9 E285): the one it is, marked. */
+  .paper button.on {
+    outline: 2px solid var(--accent);
+  }
   .danger {
     color: var(--error);
   }
@@ -917,6 +951,26 @@
   .placelabel {
     font-size: 12px;
     color: var(--text-2);
+  }
+  /* *Split* (v0.9 E287): under the places, with its help. */
+  .splitrow {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .splitrow button.on {
+    outline: 2px solid var(--accent);
+  }
+  .q {
+    display: inline-grid;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    border: 1px solid var(--line-strong);
+    border-radius: 50%;
+    font-size: 11px;
+    color: var(--text-3);
+    cursor: help;
   }
   .places {
     display: grid;

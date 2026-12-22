@@ -6,9 +6,12 @@
  */
 import { fixingsCount } from "./buildpack";
 import { deviceLabels, labelsEach } from "./devicelabels";
-import { gaItemDevice } from "./ga";
+import { gaItemDevice, gaItemName, gaWords, ovalRound } from "./ga";
+import { bareCutout } from "./forshow";
 import type { Project } from "./model";
 import { PACK_LINE, wrapWords } from "./packpages";
+import { doorLooms } from "./packend";
+import { panFreePoles, panName, pansOf } from "./pan";
 import { PLATES_BOTTOM, PLATES_TOP } from "./platesheet";
 import { billOfMaterials, cutList, cutPieces, natural } from "./schedules";
 
@@ -82,6 +85,26 @@ export function inventory(project: Project): Inventory {
     for (const t of b.names) r.tags.add(t);
     parts.set(key, r);
   }
+  // A grommet strip round each oval cut-out (v0.9 E279), by the length round it, to the next mm: a line a length.
+  const strips = new Map<number, { n: number; tags: Set<string> }>();
+  for (const pg of project.pages)
+    for (const it of pg.gaItems ?? []) {
+      const c = bareCutout(project, it);
+      if (!c || "d" in c || !c.oval) continue;
+      const long = Math.ceil(ovalRound(c.w, c.h) - 1e-6);
+      const r = strips.get(long) ?? { n: 0, tags: new Set<string>() };
+      r.n++;
+      const name = gaItemName(project, it) || gaWords(project, it.text);
+      if (name) r.tags.add(name);
+      strips.set(long, r);
+    }
+  for (const [long, r] of [...strips].sort((a, b) => a[0] - b[0])) parts.set(JSON.stringify(["Grommet strip", long]), { n: r.n, row: { n: "", what: `Grommet strip, ${long} mm` }, tags: r.tags });
+  // A way cover on each pole of a pan with nothing on it (v0.9 E284): one line, however many pans.
+  const covers = pansOf(project).map(({ it }) => ({ it, n: panFreePoles(project, it).length })).filter((c) => c.n);
+  if (covers.length) parts.set(JSON.stringify(["Way cover"]), { n: covers.reduce((a, c) => a + c.n, 0), row: { n: "", what: "Way cover" }, tags: new Set(covers.map((c) => panName(c.it))) });
+  // A door loom for each door, or leaf of one, with a wired part on it (v0.9 E269): its type and size the builder's.
+  const looms = doorLooms(project);
+  if (looms.length) parts.set(JSON.stringify(["Door loom"]), { n: looms.length, row: { n: "", what: "Door loom, type and size to suit" }, tags: new Set(looms) });
   return {
     cut,
     fixings,

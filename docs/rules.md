@@ -53,7 +53,7 @@ Settled, and not to creep back.
 - **R19. Allocation is manual.** Suggest only proposes.
 - **R20. One controller per panel; one project is one panel** (v0.7 E29).
 - **R21. No Help window, ever** (E11). Help is documentation, outside the application. A hint shown as you work, with nothing to open (the bottom bar's hints, E289, which took E207's box's place; a toast), isn't a Help window; a Help window is one you have to open and read (ruled 8 Dec 2026, with E207).
-- **R22. One drawing, drawn one way** (E140, E152). No Streamlined view, no colour print; print and PDF ask nothing.
+- **R22. One drawing, drawn one way** (E140, E152). No Streamlined view; print and PDF ask nothing. The schematic is black and white; colour is only for what's physically made with a colour to set, as a lamp's lens, a push button's cap, an emergency stop's head, a door isolator's handle, a label plate and the earth are, drawn in it on a layout always (v0.9 E270, reworded from *no colour print*).
 - ~~**R23. No terminal markings on parts, and no switch for them** (E151). A contact's pole is in its tag, `K2-12/2`.~~ *Its example changed by v0.9 E288, 21 Dec 2026: a relay is R.*
 - **R23. No terminal markings on parts, and no switch for them** (E151). A contact's pole is in its tag, `R2-12/2`.
 - **R24. No guides in Draft** (E178).

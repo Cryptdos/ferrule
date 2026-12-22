@@ -130,8 +130,12 @@ export const FORMAT = "ferrule";
  * 119: v0.9.x7 PR 3, the resistance curves controllers read (`signal`: 10K3A1 and the rest, v0.9 E313).
  * 120: v0.9.x7 PR 5, a controller's *Spare IO wanted* (`spareWanted`, v0.9 E317); a module device's commons
  *     (`commons`, v0.9 E330); *Suggest*'s answers (`suggest`, v0.9 E298).
+ * 121: v0.9.x7 PR 6, a part's way on a pan assembly and a pan's incomer, set in Draft (`panWay`, `panIncomer`, v0.9
+ *     E277); a breaker device's *Style* *Moulded case* (`mccb`, v0.9 E268); an oval cut-out (`120 x 40 oval`, v0.9 E279);
+ *     a generic part's *Shape* (`shape`, v0.9 E285); *Second label* on the trunking unless set (`secondLabel`, v0.9 E286);
+ *     a label plate's text *Split* (`textAt`, v0.9 E287).
  */
-export const FORMAT_VERSION = 120;
+export const FORMAT_VERSION = 121;
 
 export type ParamValue = string | number | boolean;
 
@@ -314,6 +318,11 @@ export interface Page {
   alone?: boolean;
 }
 
+/** The shapes a generic part can be drawn as (v0.9 E285), more as they're asked for: a box where none's set. */
+export const GENERIC_SHAPES = ["pocket", "sled"] as const;
+export type GenericShape = (typeof GENERIC_SHAPES)[number];
+export const SHAPE_NAMES: Record<GenericShape | "box", string> = { box: "Box", pocket: "Drawing pocket", sled: "UPS sled" };
+
 export interface GaSettings {
   /** Drawn at 1:scale. */
   scale: number;
@@ -452,6 +461,11 @@ export interface GaItem {
   /** The generic part it stands on (v0.9 E196, E226), that item's id on the same layout: not fixed, its foot on that one's top edge. */
   stands?: string;
   /**
+   * How a generic part's drawn (v0.9 E285): a drawing pocket or a UPS sled; a box where it's unset. Only how it's drawn:
+   * it's still the generic part (R52), with its size, its depth and its cut-out, on the bill by its name.
+   */
+  shape?: GenericShape;
+  /**
    * A door handle freed from its body (v0.8 E115, *Free its handle*): placed and moved apart from it, as on an
    * offset shaft kit. Unset, a handle and its body are kept in line through the door.
    */
@@ -546,7 +560,8 @@ export const EARTH_BAR_THREADS = ["M5", "M6", "M8", "M10"] as const;
 export const EARTH_BAR_WAYS = [2, 40] as const;
 
 /** One of nine places in a box, the middle being unset (v0.4.x T12). */
-export const TEXT_PLACES = ["top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right"] as const;
+/** Where a label plate's text goes (v0.4.x T12): a corner, a side, the middle (unset), or split above and below its cut-out (v0.9 E287). */
+export const TEXT_PLACES = ["top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right", "split"] as const;
 export type TextPlace = (typeof TEXT_PLACES)[number];
 
 /** A horizontal or vertical dimension on a GA, in mm from the GA's own scale. */
@@ -1538,7 +1553,7 @@ export interface Project {
    * rail's spare length, % (20); and the build pack's rail and trunking fixings (v0.9 E10): their
    * inset from each end (20) and their most spacing (200). Unset, those figures.
    */
-  layoutRules?: { trunkingRoom?: number; spareRail?: number; fixInset?: number; fixSpacing?: number; /** *Mark-out spacing* (v0.9 E109), mm: marks nearer than this go on another pass. */ markSpacing?: number; /** *Door edge clearance* (v0.9 E96), mm (25): Check warns of anything nearer a door's edge. */ doorEdge?: number; /** *Door thickness* (v0.9 E127), mm (2): the door's sheet, in the 3D view. */ doorThickness?: number; /** With no device (v0.9 E206), mm: an end clamp's width, an end plate's, a marker carrier's. */ clampW?: number; plateW?: number; carrierW?: number; /** *Second label* (v0.9 E253): where the one beside a device goes, on the backplate above it unless set, or none. */ secondLabel?: "trunking" | "none" };
+  layoutRules?: { trunkingRoom?: number; spareRail?: number; fixInset?: number; fixSpacing?: number; /** *Mark-out spacing* (v0.9 E109), mm: marks nearer than this go on another pass. */ markSpacing?: number; /** *Door edge clearance* (v0.9 E96), mm (25): Check warns of anything nearer a door's edge. */ doorEdge?: number; /** *Door thickness* (v0.9 E127), mm (2): the door's sheet, in the 3D view. */ doorThickness?: number; /** With no device (v0.9 E206), mm: an end clamp's width, an end plate's, a marker carrier's. */ clampW?: number; plateW?: number; carrierW?: number; /** *Second label* (v0.9 E253, E286): where the one beside a device goes, on the trunking above it unless set, on the backplate above it, or none. */ secondLabel?: "backplate" | "none" };
   /**
    * The panel data and the build notes (v0.9 E14), held once for the panel and set in its Panel window: each row's tick
    * and value, rows of the drafter's own, and their order, as JSON (`panelDataOf`). A Panel data table on a sheet

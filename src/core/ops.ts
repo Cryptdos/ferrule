@@ -12,15 +12,18 @@ import { PLATE_COLOURS, PLATE_HOLE_MM, PLATE_SYMBOLS } from "./plates";
 import { fitBlock, freeCellX, spreadBlock } from "./blocks";
 import { addressField } from "./addresses";
 import { earthBarDiffers, partDiffers } from "./drives";
-import { drivenFields, hasFront, isModel3d, noShaft, styleOf, isConnection, isSerial, parseChannelCaps, parseTakes, newSerial, nextName, parseComms, parseDeviceTerminals, parseModuleTemplate, projectCopy, syncPatch, parseMounting, suitsKind, type DeviceEntry, type DeviceTerminal, type ProjectDevice, CUTOUT_RE } from "./devices";
+import { drivenFields, hasFront, isMccb, mccbSize, isModel3d, noShaft, styleOf, isConnection, isSerial, parseChannelCaps, parseTakes, newSerial, nextName, parseComms, parseDeviceTerminals, parseModuleTemplate, projectCopy, syncPatch, parseMounting, suitsKind, type DeviceEntry, type DeviceTerminal, type ProjectDevice, CUTOUT_RE } from "./devices";
 import { resolveFields } from "./fields";
 import { textWidth } from "./textwidth";
 import { displayTag } from "./tags";
-import { PAN_START, panById, panFitOf, panName, panOf, seatFor, ownLineSeat, panSize, pansOf, parsePan, seatOf, type PanSeat } from "./pan";
+import { PAN_START, canFeedPan, panById, panFeeders, panFitOf, panName, panOf, panSeat, panSize, pansOf, parsePan, seatOf, draftSeat, panWayChoices, panWayFit, panWayKey, parsePanWay, type PanSeat } from "./pan";
+import { locatedById } from "./elementindex";
 import { canStand, isGeneric, offStand, seatStanding, standUnder, standsFor } from "./stands";
 import { AREA_UNITS, textUnits, type Rotation, type Vec, clampToArea, rotate, snapVec } from "./geometry";
 import { refreshConductors, supplyOf } from "./conductors";
 import {
+  SHAPE_NAMES,
+  type GenericShape,
   type Distribution,
   type Supply,
   type SupplySystem,
@@ -80,6 +83,7 @@ import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } f
 import { TERMINAL_KINDS, levelKinds, stripNames, terminalDeviceProblem, stripTerminals, terminalSuits, tidyBelow, type StripSetup } from "./strips";
 import { jumperProblem } from "./jumpers";
 import { clipOf, placeClip } from "./copy";
+import { frameSnapped, gaCandidates } from "./ga";
 import { DETAIL_ZOOMS, isAngle, TRUNKING_WIDTHS, duplicable, placeOnRail, railPlacement, railRow, railUnder, gaFrame, sheetToGa, allDetails, detailOf, detailSpace, doorCells, doorOwner, doorPanes, ENCL, paneName, paneRef, panelPlates, plateRect, wallName, gaSize, isWallView, freeHandlesOutOfLine, panelFront, panelWall, plateBehind, plateCell, plateNames, surfaceName, wallSize, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, isView, viewScales, GA_SCALES, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, fitEarthBar, doorDevicePart, handleSize, deviceById, syncButtonLamps, METER_FRONT, partDeviceSize, doorDeviceSize, withRailKit, DIN_RAIL_MM, runsUp, onTrunking, gaItemName, wholeMm, isDoorView, isSideView, sideSize } from "./ga";
 import { panelDataJson, type PanelSet, type PanelDataRow } from "./annotations";
 import { netPlaces } from "./panelview";
@@ -3445,7 +3449,21 @@ function addGaItemAs(project: Project, pageId: string, item: Omit<GaItem, "id">)
   }
   page.gaItems.push(it);
   joinHandle(project, page, it);
+  onFrameHoles(project, page, [it.id]);
   return it;
+}
+
+/**
+ * A part over a mounting frame's post or rail (v0.9 E267) goes on its middle line and along it in its holes' 25 mm steps,
+ * as it's placed or moved: it's fixed to the frame's own holes.
+ */
+function onFrameHoles(project: Project, page: Page, ids: string[], moved?: Vec): void {
+  if (!project.panel?.frame) return;
+  for (const it of page.gaItems ?? []) {
+    if (!ids.includes(it.id) || it.dim) continue;
+    const at = frameSnapped(project, page, it, moved);
+    if (at) [it.x, it.y] = [at.x, at.y];
+  }
 }
 
 /**
@@ -3540,6 +3558,46 @@ export function setHandleFree(project: Project, elId: string, free: boolean): vo
 export function addGaDevice(project: Project, pageId: string, d: { name: string; tag?: string; x: number; y: number; w: number; h: number; depth?: number; cutout?: string }): GaItem {
   return addGaItem(project, pageId, { kind: "device", x: d.x, y: d.y, w: d.w, h: d.h, text: d.name.trim() || "Generic part", ...(d.depth && d.depth > 0 ? { depth: d.depth } : {}), ...(d.tag?.trim() ? { tag: d.tag.trim() } : {}), ...(d.cutout?.trim() ? { cutout: d.cutout.trim() } : {}) });
 }
+
+/** A drawing pocket's size to start (v0.9 E285), mm: an A4 one, portrait or landscape, and its depth. */
+export const POCKET = { portrait: { w: 240, h: 320 }, landscape: { w: 320, h: 240 }, d: 30 } as const;
+/** A UPS sled's depth to start (v0.9 E285), mm, where its part has none. */
+export const SLED_D = 200;
+
+/**
+ * How a generic part's drawn (v0.9 E285): *Box* (null), *Drawing pocket* or *UPS sled*, only how it's drawn (R52). A
+ * pocket starts at an A4 portrait one's size, about its middle, and depth; a sled at 200 deep where its part has no
+ * depth; one still called *Generic part* takes the shape's name. Its size and depth stay its own after.
+ */
+export function setGenericShape(project: Project, pageId: string, id: string, shape: GenericShape | null): void {
+  offTrunking(project, pageId, () => {
+    const it = gaPage(project, pageId).gaItems.find((x) => x.id === id);
+    if (!it || !isGeneric(it)) throw new OpError("Only a generic part has a shape");
+    if (!shape) {
+      delete it.shape;
+      return;
+    }
+    it.shape = shape;
+    if (!it.text?.trim() || it.text.trim() === "Generic part") it.text = SHAPE_NAMES[shape];
+    if (shape === "pocket") {
+      sizedAbout(it, POCKET.portrait);
+      if (!it.depth) it.depth = POCKET.d;
+    }
+    if (shape === "sled" && !it.depth) it.depth = SLED_D;
+  });
+}
+/** A drawing pocket turned to A4 portrait or landscape (v0.9 E285), about its middle. */
+export function setPocketPaper(project: Project, pageId: string, id: string, way: "portrait" | "landscape"): void {
+  offTrunking(project, pageId, () => {
+    const it = gaPage(project, pageId).gaItems.find((x) => x.id === id);
+    if (!it || it.shape !== "pocket") throw new OpError("Only a drawing pocket is A4");
+    sizedAbout(it, POCKET[way]);
+  });
+}
+const sizedAbout = (it: GaItem, to: { w: number; h: number }) => {
+  [it.x, it.y] = [Math.round(it.x + it.w / 2 - to.w / 2), Math.round(it.y + it.h / 2 - to.h / 2)];
+  [it.w, it.h] = [to.w, to.h];
+};
 
 export function addGaDim(project: Project, pageId: string, dim: GaDim, frame?: string): GaItem {
   if (dim.points.length < 2) throw new OpError("A dimension needs two points at least");
@@ -3761,17 +3819,131 @@ function panPlace(project: Project, page: Page, item: Omit<GaItem, "id">, level:
   if (item.kind !== "device" || item.part || !item.refs?.length || !page.gaItems?.some((x) => x.kind === "assembly")) return null;
   const els = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
   const on = item.refs.map((r) => els.get(r));
-  const by = seatFor(project, page, on, level);
-  if (!by) return null;
-  if (by.pole && by.rows! > panOf(project, by.asm).poles) throw new OpError(`That's too wide for one way of ${panName(by.asm)}`);
+  // Draft says what goes on a pan, and where (v0.9 E277): its *Pan way* or *Pan incomer*, wherever it's put down. One
+  // without either isn't put on a pan's ways or in its incomer's place by hand.
+  const seat = draftSeat(project, page, on, level);
+  if (!seat) {
+    const by = panSeat(project, page, level, panFitOf(on));
+    if (by) throw new OpError(`${gaItemName(project, { ...item, id: "" } as GaItem) || "That"} goes on ${panName(by.asm)} ${by.slot ? "as its incomer by Pan incomer" : "by its Pan way"}, set in Draft in its Properties: Panel puts it there`);
+    return null;
+  }
+  if (seat.pole && seat.rows! > panOf(project, seat.asm).poles) throw new OpError(`That's too wide for one way of ${panName(seat.asm)}`);
   const e = 0.5;
   const at = (b: { x: number; y: number; w: number; h: number }) => page.gaItems!.find((o) => o.kind === "device" && o.id !== ignore && o.x < b.x + b.w - e && b.x < o.x + o.w - e && o.y < b.y + b.h - e && b.y < o.y + o.h - e);
-  // A wired breaker goes to the nearest free pole of its own line (v0.9 E220).
-  const seat = by.pole && on[0] ? ownLineSeat(project, page, on[0], by, level, (b) => !!at(b)) : by;
-  if (!seat) throw new OpError(`${panName(by.asm)} has no free pole on ${gaItemName(project, { ...item, id: "" } as GaItem) || "that breaker"}'s line`);
   const there = at(seat.at);
   if (there) throw new OpError(`${panName(seat.asm)}'s ${seat.slot ? "incomer's place" : `way ${seat.pole!.way}`} has ${gaItemName(project, there)} there`);
   return seat;
+}
+
+/**
+ * A part's way on a pan assembly, set in Draft (v0.9 E277): one of `panWayChoices()`, or null for *Not set*. Panel follows:
+ * it's put on that way by itself, placed if it wasn't, moved there if it was; *Not set* takes it off again, back to
+ * *Place parts*. `force` keeps one given as it is, for a file's own (a way it isn't fed from, to be said by Check).
+ */
+export function setPanWay(project: Project, elId: string, key: string | null, opts: { force?: boolean } = {}): void {
+  const found = locatedById(project, elId);
+  if (!found) throw new OpError("No such part");
+  const el = found.el;
+  if (key === null) {
+    delete el.params.panWay;
+    offPan(project, elId);
+    return;
+  }
+  const w = parsePanWay(key);
+  if (!w) throw new OpError("Not a way");
+  if (!opts.force && !panWayChoices(project, el).some((c) => c.key === key)) {
+    const fit = panWayFit(project, el);
+    throw new OpError(fit && "why" in fit ? `No way of ${panName(fit.asm)} takes ${el.tag || "it"}: ${fit.why}` : `${el.tag || "That"} can't go on that way: only a free way on the lines it's wired from`);
+  }
+  // One thing or the other on a pan: on a way, or its incomer.
+  if (el.params.panIncomer) {
+    delete el.params.panIncomer;
+    offPan(project, elId);
+  }
+  el.params.panWay = panWayKey(w);
+  followPan(project, elId);
+}
+
+/**
+ * A pan assembly's incomer, set in Draft (v0.9 E277): the device that switches a supply onto its lines (a switch
+ * disconnector, a moulded-case breaker or a strip's terminals, `canFeedPan`), or null. Panel puts it in the pan's slot by
+ * itself; it's one pan's at a time, and a pan has one (a strip's terminals together counting as one).
+ */
+export function setPanIncomer(project: Project, elId: string, asmId: string | null): void {
+  const found = locatedById(project, elId);
+  if (!found) throw new OpError("No such part");
+  const el = found.el;
+  const was = typeof el.params.panIncomer === "string" ? panById(project, el.params.panIncomer) : undefined;
+  if (asmId === null) {
+    delete el.params.panIncomer;
+    // A strip's other terminals still marked keep it in the slot.
+    if (!was || !panFeeders(project, was).length) offPan(project, elId);
+    else followPan(project);
+    return;
+  }
+  const asm = panById(project, asmId);
+  if (!asm) throw new OpError("No such pan assembly");
+  if (!canFeedPan(project, el)) throw new OpError(`${el.tag || "That"} can't be a pan's incomer: a switch disconnector, a moulded-case breaker or terminals can`);
+  const strip = el.symbol === "terminal" ? String(el.params.strip ?? "X1") : null;
+  const other = panFeeders(project, asm).flat().find((e) => e.id !== elId && !(strip !== null && e.symbol === "terminal" && String(e.params.strip ?? "X1") === strip));
+  if (other) throw new OpError(`${panName(asm)}'s incomer is ${other.symbol === "terminal" ? `strip ${String(other.params.strip ?? "X1")}` : other.tag || "set"} already`);
+  if (el.params.panWay) {
+    delete el.params.panWay;
+    offPan(project, elId);
+  }
+  el.params.panIncomer = asm.id;
+  followPan(project, elId);
+}
+
+/** Why a part on a pan isn't moved, or deleted by itself (v0.9 E277). */
+function onPanSaid(project: Project, it: GaItem, off = false): string {
+  const el = (it.refs ?? []).map((r) => locatedById(project, r)?.el).find((e) => e?.params.panIncomer || e?.params.panWay);
+  const name = gaItemName(project, it) || "It";
+  if (el?.params.panIncomer) return `${name} is its pan's incomer, set in Draft (Pan incomer in its Properties): ${off ? "None takes it off" : "Panel follows it"}`;
+  return `${name}'s way is set in Draft (Pan way in its Properties): ${off ? "Not set takes it off the pan" : "Panel follows it"}`;
+}
+
+/** A part Draft has taken off its pan (v0.9 E277): its item on the pan goes, back to *Place parts*. */
+function offPan(project: Project, elId: string): void {
+  for (const pg of project.pages) {
+    const it = (pg.gaItems ?? []).find((x) => x.kind === "device" && x.refs?.includes(elId) && pg.gaItems!.some((a) => a.kind === "assembly" && x.x < a.x + a.w && a.x < x.x + x.w && x.y < a.y + a.h && a.y < x.y + x.h));
+    if (it) pg.gaItems = pg.gaItems!.filter((x) => x.id !== it.id);
+  }
+}
+
+/**
+ * Panel following Draft (v0.9 E277): a part with a *Pan way* or a *Pan incomer* on its pan's surface, where Draft puts it,
+ * placed if it wasn't and moved from anywhere else. `only`, the one part to follow; otherwise every one there is.
+ */
+export function followPan(project: Project, only?: string): void {
+  if (!pansOf(project).length) return;
+  const byEl = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
+  let cands: ReturnType<typeof gaCandidates> | undefined;
+  for (const { it: asm, page } of pansOf(project)) {
+    for (const pg of project.pages)
+      for (const el of pg.elements) {
+        if (only && el.id !== only) continue;
+        if (el.params.panIncomer !== asm.id && parsePanWay(el.params.panWay)?.asm !== asm.id) continue;
+        const placed = project.pages.flatMap((p) => (p.gaItems ?? []).filter((x) => x.kind === "device" && x.refs?.includes(el.id)).map((x) => ({ p, x })));
+        // Not placed yet: as *Place parts* would put it down (read once, and only then).
+        const c = placed.length ? undefined : (cands ??= gaCandidates(project, () => "")).find((q) => q.refs.includes(el.id));
+        const level = placed[0] ? (placed[0].x.upright ? { x: 0, y: 0, w: placed[0].x.h, h: placed[0].x.w } : { x: 0, y: 0, w: placed[0].x.w, h: placed[0].x.h }) : c ? { x: 0, y: 0, w: c.w, h: c.h } : null;
+        if (!level) continue;
+        const refs = placed[0]?.x.refs ?? c?.refs ?? [el.id];
+        const seat = draftSeat(project, page, refs.map((r) => byEl.get(r)), level);
+        if (!seat) continue;
+        const go = seat.at;
+        const here = placed.find((q) => q.p.id === page.id)?.x;
+        for (const q of placed) if (q.x !== here) q.p.gaItems = q.p.gaItems!.filter((x) => x.id !== q.x.id);
+        if (here) {
+          [here.x, here.y, here.w, here.h] = [go.x, go.y, go.w, go.h];
+          if (seat.slot) delete here.upright;
+          else here.upright = true;
+        } else {
+          addGaItem(project, page.id, { kind: "device", x: go.x, y: go.y, w: go.w, h: go.h, refs, ...(seat.slot ? {} : { upright: true }) });
+        }
+      }
+  }
 }
 
 /**
@@ -3805,6 +3977,12 @@ function moveGaItemsAs(project: Project, pageId: string, ids0: string[], d: Vec,
   const page = gaPage(project, pageId);
   // A rail carries its kit with it (v0.8 E253), unless moved alone (Alt and a drag).
   const ids = opts.alone ? ids0 : withRailKit(page, ids0, project);
+  // What's on a pan is where Draft puts it (v0.9 E277): it moves with its pan, never by itself.
+  if (d[0] || d[1])
+    for (const it of page.gaItems) {
+      const seat = ids.includes(it.id) ? seatOf(project, page, it) : null;
+      if (seat && !ids.includes(seat.asm.id)) throw new OpError(onPanSaid(project, it));
+    }
   // A tied body or handle moved: the other follows, through the door (v0.8 E115).
   partnerFollows(project, page, page.gaItems.filter((it) => ids.includes(it.id) && !it.dim), [Math.round(d[0] * 100) / 100, Math.round(d[1] * 100) / 100]);
   for (const it of page.gaItems) {
@@ -3820,6 +3998,7 @@ function moveGaItemsAs(project: Project, pageId: string, ids0: string[], d: Vec,
     it.x = Math.round((it.x + d[0]) * 100) / 100;
     it.y = Math.round((it.y + d[1]) * 100) / 100;
   }
+  onFrameHoles(project, page, ids, d);
   // What stands on a part (v0.9 E196, E226), moved by itself clear of it, is off it; near it, back on its top edge.
   for (const it of page.gaItems) {
     const under = it.stands && ids.includes(it.id) && !ids.includes(it.stands) ? standUnder(page, it) : undefined;
@@ -3917,11 +4096,17 @@ export function dropGaDevice(project: Project, pageId: string, id: string, to: {
   // As it stands on a level rail, its width along it; turned onto an upright rail or back (v0.8 E378).
   const level = it.upright ? { x: to.x + it.w / 2 - it.h / 2, y: to.y + it.h / 2 - it.w / 2, w: it.h, h: it.w } : { x: to.x, y: to.y, w: it.w, h: it.h };
   const seat = panPlace(project, page, it, level, id);
-  const at = seat ? { ...seat.at, turned: !seat.slot, pushes: [] } : it.kind === "device" ? placeOnRail(page, level, { free: opts.free, typed: opts.typed, ignore: [id], backplate: screwedOnly(gaItemDevice(project, it)?.mounting) }) : null;
+  // On a pan, where Draft puts it (v0.9 E277): it isn't dragged to another way, nor off it.
+  if (seat && Math.hypot(seat.at.x - level.x, seat.at.y - level.y) > 5 && seatOf(project, page, it)) throw new OpError(onPanSaid(project, it));
+  // A moulded-case breaker (v0.9 E268) is screwed down, never on a rail, whatever its device's ticks.
+  const dev = gaItemDevice(project, it);
+  const at = seat ? { ...seat.at, turned: !seat.slot, pushes: [] } : it.kind === "device" ? placeOnRail(page, level, { free: opts.free, typed: opts.typed, ignore: [id], backplate: screwedOnly(dev?.mounting) || isMccb(dev) }) : null;
   if (at && "error" in at) throw new OpError(at.error);
   const go = at ?? { x: to.x, y: to.y, w: it.w, h: it.h, turned: !!it.upright, pushes: [] };
   for (const p of go.pushes) moveGaItems(project, pageId, [p.id], [p.dx, p.dy]);
-  moveGaItems(project, pageId, [id], [go.x - it.x, go.y - it.y]);
+  // Back on its seat on a pan (v0.9 E277): put there, not moved there, as nothing on a pan moves by itself.
+  if (seat) [it.x, it.y] = [go.x, go.y];
+  else moveGaItems(project, pageId, [id], [go.x - it.x, go.y - it.y]);
   it.w = go.w;
   it.h = go.h;
   if (go.turned) it.upright = true;
@@ -4141,6 +4326,11 @@ export function splitGaStrip(project: Project, pageId: string, id: string, at: s
 
 export function deleteGaItems(project: Project, pageId: string, ids: string[]): void {
   const page = gaPage(project, pageId);
+  // What's on a pan is Draft's (v0.9 E277): it goes off by its Pan way or Pan incomer, or with its pan.
+  for (const it of page.gaItems) {
+    const seat = ids.includes(it.id) ? seatOf(project, page, it) : null;
+    if (seat && !ids.includes(seat.asm.id)) throw new OpError(onPanSaid(project, it, true));
+  }
   // A frame's dimensions go with it.
   const gone = new Set([...ids, ...page.gaItems.filter((x) => x.frame && ids.includes(x.frame)).map((x) => x.id)]);
   page.gaItems = page.gaItems.filter((x) => !gone.has(x.id));
@@ -4188,7 +4378,7 @@ export function setLayoutRules(project: Project, patch: { trunkingRoom?: number 
     else r[k] = v;
   }
   // Where the label beside a device goes (v0.9 E253): on the backplate unless said.
-  if (patch.secondLabel === "backplate") delete r.secondLabel;
+  if (patch.secondLabel === "trunking") delete r.secondLabel;
   else if (patch.secondLabel) r.secondLabel = patch.secondLabel;
   if (Object.keys(r).length) project.layoutRules = r;
   else delete project.layoutRules;
@@ -4346,6 +4536,8 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
   // Its style (v0.9 E151, E158): a selector's, a switch disconnector's; a *Modular* one and a *Block* have no handle (v0.9 E187).
   if ("style" in patch) {
     const v = styleOf(dev.kind, patch.style);
+    // Made a moulded-case breaker (v0.9 E268), it takes its usual size, unless one's given with it: typed over after.
+    if (v === "mccb" && dev.style !== "mccb" && patch.w === undefined && patch.h === undefined) Object.assign(dev, mccbSize(dev.poles));
     if (v) dev.style = v;
     else delete dev.style;
   }
@@ -4512,6 +4704,8 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
     else dev.connection = v;
   }
   if (old.w !== dev.w || old.h !== dev.h || "levels" in patch) resizeDeviceItems(project, id, old, dev);
+  // A pan's ways or its incomer's size changed (v0.9 E277): what's on it follows Draft again.
+  if ("pan" in patch || "style" in patch || old.w !== dev.w || old.h !== dev.h) followPan(project);
 }
 
 /**

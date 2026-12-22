@@ -8,6 +8,7 @@
  */
 import { panName, panOf, panParts, panSeats, seatOf, wayName } from "./pan";
 import { standingOn } from "./stands";
+import { bareCutout } from "./forshow";
 import { resolveFields } from "./fields";
 import { billOfMaterials, cutList, cutPieces, pieceNumbers } from "./schedules";
 import {
@@ -17,6 +18,9 @@ import {
   doorOwner,
   doorPanes,
   fixingsAlong,
+  frameMembers,
+  frameSaid,
+  onFrame,
   gaItemDevice,
   gaItemName,
   gaSize,
@@ -37,10 +41,11 @@ import {
   throughPage,
   uprightRailUnder,
   gaWords,
+  ovalEnds,
 } from "./ga";
 import { SURFACE_TITLES } from "./panel";
 import { legendPlateOf } from "./platemake";
-import { labelsEach } from "./devicelabels";
+import { labelsEach, secondLabels } from "./devicelabels";
 import { inventory, inventoryPages, type InvLine } from "./inventory";
 import { bondPicture, finishPages, togetherList, togetherPages, type BondPicture, type FinishLine, type TogetherLine } from "./packend";
 import { tickWhenDone } from "./tickdone";
@@ -106,11 +111,12 @@ export interface PackDim {
 /**
  * A mark on a piece of steel (v0.9 E10), in its mm from its datum: a hole to drill (`hole`, its size), a `corner` of
  * something screwed down, a `shaft` centre carried across from a door handle, a rectangular `rect` cut-out by its corners
- * (its face light round it), or a cut-out `unset`. Rail and trunking have a line (`PackLine`) and what's screwed down its
- * outline (`PackOutline`), not holes (v0.9 E242).
+ * (its face light round it), an `oval` cut-out by its two end centres and its width (v0.9 E279; its box as a rectangle's),
+ * or a cut-out `unset`. Rail and trunking have a line (`PackLine`) and what's screwed down its outline (`PackOutline`),
+ * not holes (v0.9 E242).
  */
 export interface PackMark {
-  kind: "hole" | "corner" | "shaft" | "rect" | "unset";
+  kind: "hole" | "corner" | "shaft" | "rect" | "oval" | "unset";
   x: number;
   y: number;
   /** A hole's size. */
@@ -175,7 +181,7 @@ export interface PackOutline {
  */
 export function passesOf(marks: PackMark[], gap: number = LAYOUT_RULES.markSpacing, room: { lines: (m: PackMark) => number; max: number } = { lines: () => 0, max: 0 }): PackMark[][] {
   const passes: { marks: PackMark[]; xs: number[]; ys: number[]; lines: number }[] = [];
-  const figs = (m: PackMark) => (m.kind === "rect" ? { xs: [m.x, m.x + m.w!], ys: [m.y, m.y + m.h!] } : { xs: [m.x], ys: [m.y] });
+  const figs = (m: PackMark) => (m.kind === "rect" ? { xs: [m.x, m.x + m.w!], ys: [m.y, m.y + m.h!] } : m.kind === "oval" ? { xs: ovalCentres(m).map((c) => c[0]), ys: ovalCentres(m).map((c) => c[1]) } : { xs: [m.x], ys: [m.y] });
   const fits = (have: number[], want: number[]) => want.every((v) => have.some((h) => Math.abs(h - v) < 0.5) || have.every((h) => Math.abs(h - v) >= gap - 1e-9));
   const sorted = [...marks].sort((a, b) => a.x - b.x || a.y - b.y);
   for (const m of sorted) {
@@ -226,6 +232,8 @@ export interface PackRailPart {
   from?: number;
   /** On this page's list: another page's is light. */
   here: boolean;
+  /** No run to put its second label on (v0.9 E286): none drawn, so the gap shows. */
+  alone?: true;
 }
 /** A whole rail on a page (v0.9 E241): its length, and everything on it, in order from its left end (an upright one's top). */
 export interface PackRail {
@@ -776,12 +784,21 @@ export function marksOf(project: Project, piece: Piece): PackMark[] {
       const of = gaItemName(project, it) || gaWords(project, it.text);
       if (!c) out.push({ kind: "unset", x: cx, y: cy, of });
       else if ("d" in c) out.push({ kind: "hole", x: cx, y: cy, d: c.d, of });
+      else if (c.oval) out.push({ kind: "oval", x: cx - c.w / 2, y: cy - c.h / 2, w: c.w, h: c.h, of });
       else {
         const [fx, fy] = pt(it.x, it.y);
         out.push({ kind: "rect", x: cx - c.w / 2, y: cy - c.h / 2, w: c.w, h: c.h, of, ...(it.w > c.w + 0.5 || it.h > c.h + 0.5 ? { face: { x: fx, y: fy, w: it.w, h: it.h } } : {}) });
       }
     }
   }
+  // An oval cut-out with nothing in it on a backplate (v0.9 E279), as one in a wall is: by its end centres and its width.
+  if (piece.kind === "plate")
+    for (const it of items) {
+      const c = bareCutout(project, it);
+      if (!c || "d" in c || !c.oval) continue;
+      const [cx, cy] = pt(it.x + it.w / 2, it.y + it.h / 2);
+      out.push({ kind: "oval", x: cx - c.w / 2, y: cy - c.h / 2, w: c.w, h: c.h, of: gaItemName(project, it) || gaWords(project, it.text) });
+    }
   // A label plate's fixing holes, each with its size (none inside the door: stuck down).
   if (piece.kind !== "inside")
     for (const pl of items.filter((x) => x.kind === "label")) {
@@ -796,6 +813,13 @@ export function marksOf(project: Project, piece: Piece): PackMark[] {
   return out.map((m) => ({ ...m, x: whole(m.x), y: whole(m.y), ...(m.w !== undefined ? { w: whole(m.w), h: whole(m.h!) } : {}) }));
 }
 const xy = (p: [number, number]) => ({ x: p[0], y: p[1] });
+/** An oval cut-out's two end centres (v0.9 E279), whole mm from the datum: what it's marked by. */
+export function ovalCentres(m: Pick<PackMark, "x" | "y" | "w" | "h">): [[number, number], [number, number]] {
+  const e = ovalEnds(m.w!, m.h!);
+  return [[whole(m.x + e.a[0]), whole(m.y + e.a[1])], [whole(m.x + e.b[0]), whole(m.y + e.b[1])]];
+}
+/** An oval's width (v0.9 E279): its ends' diameter, the narrower of its two sizes. */
+export const ovalWidth = (m: Pick<PackMark, "w" | "h">): number => Math.min(m.w!, m.h!);
 
 /** Holes to drill on a piece by size (v0.9 E10): not a rectangular cut-out (cut after them, v0.9 E163) or a shaft. */
 export function drillsOf(marks: PackMark[]): Map<number, PackMark[]> {
@@ -815,7 +839,7 @@ function evenRow(xs: number[]): { n: number; gap: number; x1: number; x2: number
 /** The rows at set centres among marks (v0.9 E110): those `runsOf` says *n at m mm centres* of. */
 export function centresOf(marks: PackMark[]): PackCentres[] {
   const rows = new Map<number, Set<number>>();
-  for (const m of marks) if (m.kind !== "rect") rows.set(m.y, (rows.get(m.y) ?? new Set()).add(m.x));
+  for (const m of marks) if (m.kind !== "rect" && m.kind !== "oval") rows.set(m.y, (rows.get(m.y) ?? new Set()).add(m.x));
   return [...rows].flatMap(([y, xs]) => {
     const e = evenRow([...xs]);
     return e ? [{ y, x1: e.x1, x2: e.x2 }] : [];
@@ -842,6 +866,12 @@ export function runsOf(piece: Pick<Piece, "w" | "h">, marks: PackMark[], opts: {
     if (m.kind === "rect") {
       xs.add(m.x).add(m.x + m.w!);
       ys.add(m.y).add(m.y + m.h!);
+    } else if (m.kind === "oval") {
+      // By its two end centres (v0.9 E279).
+      for (const [x, y] of ovalCentres(m)) {
+        xs.add(x);
+        ys.add(y);
+      }
     } else at(m.x, m.y);
   }
   const right = opts.datum === "right";
@@ -864,7 +894,7 @@ export function runsOf(piece: Pick<Piece, "w" | "h">, marks: PackMark[], opts: {
 }
 
 /** A piece's rows (v0.9 E10): the y of each mark that isn't a rectangle's, for *level with* on another leaf. */
-const rowsOf = (marks: PackMark[]) => new Set(marks.filter((m) => m.kind !== "rect").map((m) => m.y));
+const rowsOf = (marks: PackMark[]) => new Set(marks.filter((m) => m.kind !== "rect" && m.kind !== "oval").map((m) => m.y));
 
 /**
  * A piece too big to read on a page, split (v0.9 E10): into parts across and down, each at no less than `minK` page mm
@@ -989,11 +1019,18 @@ function listRow(m: PackMark, title: string, across: (x: number) => string, down
             ? `cut-out not set · ${of}`
             : m.kind === "rect"
               ? `${m.w} × ${m.h} · ${of}`
-              : title === "Mark out" && m.d
+              : m.kind === "oval"
+                ? `${m.w} × ${m.h} oval, ${ovalWidth(m)} wide, its end centres · ${of}`
+                : title === "Mark out" && m.d
                 ? `${holeText(m.d)} · ${of}`
                 : of;
-  const first = { letter: m.letter!, across: across(m.x), down: down(m.y) };
   const words = on(name.replace(/ · $/, ""));
+  // An oval by its end centres (v0.9 E279), a line each.
+  if (m.kind === "oval") {
+    const [a, b] = ovalCentres(m);
+    return { lines: [{ letter: m.letter!, across: across(a[0]), down: down(a[1]), what: words[0]! }, { across: across(b[0]), down: down(b[1]), what: words[1] ?? "its other end" }, ...words.slice(2).map((what) => ({ what }))] };
+  }
+  const first = { letter: m.letter!, across: across(m.x), down: down(m.y) };
   if (m.kind !== "rect") return { lines: words.map((what, i) => (i ? { what } : { ...first, what })) };
   // Its top left corner, then its bottom right.
   const far = { across: across(m.x + m.w!), down: down(m.y + m.h!) };
@@ -1034,7 +1071,7 @@ function pagesOf(project: Project): PackPage[] {
     const foot = title === "Mark out" ? undefined : footOf({ done: project.finishingChecks.drilling });
     const parts = wins.map((win) => {
       const inWin = (x: number, y: number) => x >= win.x - 0.5 && x <= win.x + win.w + 0.5 && y >= win.y - 0.5 && y <= win.y + win.h + 0.5;
-      const holds = (m: PackMark) => inWin(m.x, m.y) || (m.kind === "rect" && inWin(m.x + m.w!, m.y + m.h!));
+      const holds = (m: PackMark) => (m.kind === "oval" ? ovalCentres(m).some(([x, y]) => inWin(x, y)) : inWin(m.x, m.y) || (m.kind === "rect" && inWin(m.x + m.w!, m.y + m.h!)));
       return { win, these: these.filter(holds), inWin: wins.length === 1 ? () => true : holds };
     });
     const W = whole(pc.w);
@@ -1067,7 +1104,7 @@ function pagesOf(project: Project): PackPage[] {
           // A row at even centres, or level with one on another leaf, said under the list by its letters (v0.9 E171).
           const notes = runs.flatMap((r): ListRow[] => {
             const words = r.dir === "v" ? (r.note ?? "").split(", ").filter((s) => s && s !== "CL") : [];
-            const row = listed.filter((m) => m.kind !== "rect" && m.y === r.at).map(say);
+            const row = listed.filter((m) => m.kind !== "rect" && m.kind !== "oval" && m.y === r.at).map(say);
             return words.length && row.length ? [{ note: true, lines: wrapWords(`${lettersSaid(row)}: ${words.join(", ")}`, PACK_LIST.w).map((what) => ({ what })) }] : [];
           });
           const pg: PackPage = {
@@ -1165,16 +1202,17 @@ function pagesOf(project: Project): PackPage[] {
       markPages(pc, `Drill ${holeText(d)}`, hs, (pass) => [{ no: pass.length, what: `${pass.length} hole${pass.length === 1 ? "" : "s"}, ${holeText(d)}`, size: [...new Set(pass.map((h) => h.of).filter(Boolean))].join(", ") }], ms);
   }
   // Then cut out (v0.9 E163), a piece at a time: its square holes, each by its four corners from the datum, its size and
-  // what it's for. One not set isn't cut.
+  // what it's for; an oval by its end centres (v0.9 E279), how it's cut the builder's. One not set isn't cut.
   for (const pc of steel) {
     const ms = marks.get(pc)!;
-    const size = (m: PackMark) => `${m.w} × ${m.h}`;
+    const size = (m: PackMark) => `${m.kind === "oval" ? "oval " : ""}${m.w} × ${m.h}`;
     const rows = (pass: PackMark[]) =>
       [...new Set(pass.map(size))].map((s) => {
         const these = pass.filter((m) => size(m) === s);
-        return { no: these.length, what: `${these.length} cut-out${these.length === 1 ? "" : "s"}, ${s} mm`, size: these.map((m) => m.of).filter(Boolean).join(", ") };
+        const oval = these[0]!.kind === "oval";
+        return { no: these.length, what: `${these.length} ${oval ? "oval " : ""}cut-out${these.length === 1 ? "" : "s"}, ${s.replace(/^oval /, "")} mm${oval ? ", its ends round" : ""}`, size: these.map((m) => m.of).filter(Boolean).join(", ") };
       });
-    markPages(pc, "Cut out", ms.filter((m) => m.kind === "rect"), rows, ms);
+    markPages(pc, "Cut out", ms.filter((m) => m.kind === "rect" || m.kind === "oval"), rows, ms);
   }
   // 5 to 8. Fitting, by surface: rail and trunking (backplate, then inside the door), what's screwed down, the door (plates
   // first, then what goes through them) and the sides, then what goes on the rails, a rail at a time, left to right.
@@ -1349,6 +1387,8 @@ function pagesOf(project: Project): PackPage[] {
       const mid = r.upright ? r.x + r.w / 2 : r.y + r.h / 2;
       const stripOf = (it: GaItem) => itemStrip(project, it);
       const said = (it: GaItem) => (stripOf(it) ? `Terminal strip ${stripOf(it)}: built up on the next page` : nameOf(project, it));
+      // With no run for its second label (v0.9 E286), it has none drawn: the gap shows.
+      const alone = new Set(secondLabels(project, page).none);
       const drawn = parts.map((it, i): PackRailPart => ({
         id: it.id,
         no: i + 1,
@@ -1360,6 +1400,7 @@ function pagesOf(project: Project): PackPage[] {
         tag: stripOf(it) ?? nameOf(project, it).split(" · ")[0]!,
         ...(stripOf(it) ? { strip: true as const } : {}),
         ...(touching(it) ? {} : { from: whole(startOf(it) - startOf(r)) }),
+        ...(alone.has(it.id) ? { alone: true as const } : {}),
         here: false,
       }));
       for (let i = 0; i < parts.length; ) {
@@ -1395,6 +1436,33 @@ function pagesOf(project: Project): PackPage[] {
   for (const page of platesP)
     for (const s of (page.gaItems ?? []).filter((it) => standingOn(page, it).length).sort(byPlace))
       fit(`On ${nameOf(project, s)}: what stands on it`, page, standingOn(page, s), fittedSet(page), () => "stands", (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it), note: `stands on ${nameOf(project, s)}, not fixed` }), undefined, { inOrder: true });
+  // On a mounting frame (v0.9 E267), a side or the top at a time, before it's put together: a door switch, a light or a
+  // generic part fixed to the frame's own holes, at the nearest hole to its figure. Nothing's marked or drilled for it,
+  // and its fixings are the frame's, not counted with the self-drilling screws.
+  for (const page of wallsP) {
+    const on = (page.gaItems ?? []).flatMap((it) => {
+      const at = onFrame(project, page, it);
+      return at ? [{ it, at }] : [];
+    });
+    if (!on.length) continue;
+    on.sort((a, b) => byPlace(a.it, b.it));
+    const size = gaSize(project, page);
+    const where = `The ${{ "side-right": "right side", "side-left": "left side", top: "top" }[page.ga!.view as string] ?? "side"}`;
+    out.push({
+      title: "On the frame",
+      head: `On the frame: ${where.toLowerCase()}`,
+      of: where,
+      area: areaOf(page, size.w, size.h),
+      say: "Fit each to the frame's own holes, at the nearest hole to its figure",
+      items: [
+        ...frameMembers(project, page).map((m, i): PackItem => ({ id: `frame:${page.id}:${i}`, kind: "frame", x: m.x, y: m.y, w: m.w, h: m.h, heavy: false })),
+        ...on.map(({ it }, i): PackItem => ({ id: it.id, kind: it.kind, x: it.x, y: it.y, w: it.w, h: it.h, heavy: true, no: i + 1 })),
+      ],
+      rows: on.map(({ it, at }, i): PackRow => ({ no: i + 1, what: nameOf(project, it), size: sizeOf(it), fixed: "the frame's own screws or nuts", note: `${capitalise(frameSaid(at))}, nearest hole` })),
+      dims: [],
+      ...placeOf(page),
+    });
+  }
   // Then the panel's put together and its metalwork earthed (v0.9 E254).
   if (steel.some((x) => x.kind === "plate" || x.kind === "door")) {
     togetherPages(togetherList(project, steel)).forEach((lines, i) => out.push({ title: i ? "Put together (continued)" : "Put together", of: "", area: null, items: [], rows: [], dims: [], say: "Everything is on the plate and the door: put the panel together and bond its metalwork", together: { lines, ...(i ? {} : { picture: bondPicture(project) }) } }));

@@ -23,6 +23,8 @@ describe("v0.9 E254: put together", () => {
     const list = togetherList(project, piecesOf(project));
     expect(list).toEqual({
       into: ["Backplate in", "Door on"],
+      // Its door's wired parts take a loom (v0.9 E269).
+      looms: ["Door loom fixed both sides of the hinge; the door opens fully without pulling it and shuts without pinching it"],
       bonds: [
         ["Door", "the enclosure"],
         ["Gland plates, every one", "the enclosure"],
