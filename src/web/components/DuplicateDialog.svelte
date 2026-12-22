@@ -4,7 +4,8 @@
    * copied n times, each copy's tags stepping on. A tag that's taken is
    * shown in red and left empty, for typing or Renumber.
    */
-  import { duplicatePlant, tagPlan, type TagStep } from "../../core/design";
+  import { addSystem, duplicatePlant, setPlantDesign, tagPlan, type TagStep } from "../../core/design";
+  import SystemPick from "./SystemPick.svelte";
   import { plantLabel } from "../../core/ops";
   import type { Editor } from "../editor.svelte";
   import Modal from "./Modal.svelte";
@@ -18,13 +19,24 @@
   const rows = $derived(editor.project.plant.filter((p) => !p.module && editor.designPick.plant.includes(p.id)));
   const plan = $derived(tagPlan(editor.project, rows.map((p) => p.tag), Math.max(1, Math.min(200, Math.floor(copies) || 1)), Math.floor(step) || 0, 1, at));
 
+  /**
+   * *Put copies in:* (v0.9 E302): to start, the original's system (each copy its own original's); another picked, or
+   * one made here by *New system…*, made with the copies at *Duplicate*, as one undo.
+   */
+  const systems = $derived(editor.project.systems ?? []);
+  let into: string | undefined = $state(undefined);
+  let made = $state("");
+  const shownInto = $derived(into ?? rows[0]?.system ?? "");
+
   function go() {
     let ids: string[] = [];
     let untagged = 0;
     const ok = editor.apply((p) => {
+      if (made && !(p.systems ?? []).includes(made)) addSystem(p, made);
       const r = duplicatePlant(p, rows.map((x) => x.id), copies, step, at);
       ids = r.plant.map((x) => x.id);
       untagged = r.untagged;
+      if (into !== undefined) for (const id of ids) setPlantDesign(p, id, { system: into });
     });
     if (!ok) return;
     editor.designPick = { plant: ids };
@@ -49,6 +61,10 @@
           </select>
         </label>
         {#if at !== "blank"}<label>by <input type="number" min="0" bind:value={step} /></label>{/if}
+      </div>
+      <div class="into">
+        <span class="k">Put copies in</span>
+        <SystemPick systems={made && !systems.includes(made) ? [...systems, made] : systems} value={shownInto} onpick={(name) => (into = name)} onnew={(name) => ((made = name), (into = name))} />
       </div>
       <div class="plan">
         {#each plan.slice(0, 12) as copy, k (k)}
@@ -85,6 +101,15 @@
   }
   label input {
     width: 8em;
+  }
+  .into {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .into .k {
+    font-size: 12px;
+    color: var(--text-2);
   }
   .plan {
     font-size: 13px;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SystemPick from "./SystemPick.svelte";
   import MarkTile from "./MarkTile.svelte";
   /**
    * A plant's set-up as steps (v0.8 E348, after E346's point), in its *Set up* fly-out and *New plant*'s: *Device*, *Tag*,
@@ -7,7 +8,7 @@
    * set (they're DE-12's, nothing new is held). On a new plant (`fresh`), a choice that has a default (*Hardwired*, *None*)
    * counts as answered only once it's picked; on a plant already set up, its defaults are answers.
    */
-  import { notDrawn, setPlantDesign, type PlantDesign } from "../../core/design";
+  import { notDrawn, setPlantDesign, type PlantDesign, addSystem } from "../../core/design";
   import { CONNECTS, MARK_LETTERS, PLANT_MARKS, type PlantItem } from "../../core/model";
   import { plantDiffersFromDevice, plantLabel, setDevices, takeDeviceTerminals, tookTerminalsText, updatePlant, type TookTerminals } from "../../core/ops";
   import { deviceRows, deviceSuits } from "../../core/devicerows";
@@ -198,10 +199,13 @@
       <label class="tick" title="Kept on it until Lock numbering is turned off"><input type="checkbox" checked={plant.released === true} onchange={(e) => editor.apply((p) => updatePlant(p, plant.id, { released: e.currentTarget.checked }))} /> Released from Lock numbering</label>
     {/if}
   {:else if k === "system"}
-    <div class="chips">
-      {#each systems as s (s)}<button class="chip" class:on={plant.system === s} onclick={(e) => ((autoSystem = false), set({ system: s }), saw("system"), picked(e))}>{s}</button>{/each}
-      <button class="chip" class:on={!plant.system} onclick={(e) => ((autoSystem = false), set({ system: "" }), saw("system"), picked(e))}>No system</button>
-    </div>
+    <!-- Ending with *New system…* (v0.9 E302): made and the plant put in it, one undo, the set-up staying where it was. -->
+    <SystemPick
+      {systems}
+      value={plant.system ?? ""}
+      onpick={(name, e) => ((autoSystem = false), set({ system: name }), saw("system"), picked(e))}
+      onnew={(name, e) => ((autoSystem = false), editor.apply((p) => (addSystem(p, name), setPlantDesign(p, plant.id, { system: name }))), saw("system"), picked(e))}
+    />
   {:else if k === "connects"}
     <div class="chips">
       {#each CONNECTS as c (c.value)}<button class="chip" class:on={(plant.connects ?? "hardwired") === c.value && has("connects", !!plant.connects)} onclick={(e) => (set({ connects: c.value }), saw("connects"), picked(e))}>{c.label}</button>{/each}
