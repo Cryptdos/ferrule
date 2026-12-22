@@ -7,10 +7,11 @@
  */
 import { channelRuns, inputsOf, isDigitalOut, moduleType, SECTION_NAMES, sectionLeft, tidyOutputRoles, undrawnChannels } from "./modules";
 import { isDigitalVoltage, sortDigital, DIGITAL_GROUPS, DIGITAL_SIGNALS, DRIVEN_GROUPS, DRIVEN_SIGNALS, READ_GROUPS, READ_SIGNALS, SENSOR_KINDS, VOLT_FREE, clone, isOtherSignal, isOutputType, signalFamily, type OutputType, type SignalGroup, type SensorKind, markLetters, newId, type ChannelRef, type Condition, type DesignTemplate, type Interlock, type IoPoint, type PlantItem, type PlantMark, type PointForm, type Project, plantLabel } from "./model";
-import { OpError, getPlant, renamePointRefs, syncPlantViews } from "./ops";
+import { OpError, deletePlant, getPlant, renamePointRefs, syncPlantViews } from "./ops";
 import { MAX_CONDITIONS, newInterlock, syncInterlocks } from "./interlocks";
 import { things, tidyRoles } from "./points";
 import { PASSIVE_SIGNALS, type ChannelCaps } from "./devices";
+import { tagForm } from "./tagform";
 
 /** What the controller needs for a point (design-v0.4 §2, Type): shown, never stored. */
 export type IoType = "DI" | "DO" | "AI" | "AO";
@@ -449,6 +450,74 @@ export function deleteSystem(project: Project, name: string): void {
   tidyDesign(project);
 }
 
+/** A system's own plant (v0.9 E310), as the list shows it under its heading: not plant in the panel, not network equipment. */
+export const systemPlant = (project: Project, name: string): PlantItem[] => fieldPlant(project).filter((p) => !p.equipment && !p.inPanel && p.system === name);
+
+/**
+ * What a system's *Delete its plant too* takes (v0.9 E310), said before it's done: its plant, how many views of them are
+ * drawn and on which sheets. *14 plant, their points' channels freed, and 9 views of them drawn on sheets 3 and 4.*
+ */
+export function systemTakes(project: Project, name: string): { plant: number; views: number; sheets: number[]; said: string } {
+  const plant = systemPlant(project, name);
+  const ids = new Set(plant.map((p) => p.id));
+  const sheets = new Set<number>();
+  let views = 0;
+  for (const pg of project.pages)
+    for (const el of pg.elements)
+      if (el.symbol === "plant-view" && ids.has(String(el.params.plant))) {
+        views++;
+        sheets.add(pg.number);
+      }
+  const list = [...sheets].sort((a, b) => a - b);
+  const onSheets = list.length === 1 ? `sheet ${list[0]}` : `sheets ${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`;
+  const viewsSaid = views ? `, and ${views} view${views === 1 ? "" : "s"} of them drawn on ${onSheets}` : ", none of them drawn";
+  const channels = plant.some((p) => (p.points ?? []).some((q) => q.channel)) ? ", their points' channels freed" : "";
+  return { plant: plant.length, views, sheets: list, said: `${plant.length} plant${channels}${viewsSaid}` };
+}
+
+/** A system deleted with its plant (v0.9 E310): each plant with its views and its points' channels, then the system. */
+export function deleteSystemAndPlant(project: Project, name: string): void {
+  for (const p of systemPlant(project, name)) deletePlant(project, p.id);
+  deleteSystem(project, name);
+}
+
+/**
+ * Plant moved into a system (v0.9 E315): by *Move to* with several picked, or dragged onto a system's header. Only its
+ * system changes: a plant drawn on a sheet is untouched. "" is *No system*.
+ */
+export function movePlantToSystem(project: Project, ids: string[], system: string): void {
+  if (system && !(project.systems ?? []).includes(system)) throw new OpError(`There's no system "${system}"`);
+  for (const id of ids) setPlantDesign(project, id, { system });
+}
+
+/**
+ * A plant's place in your order (v0.9 E315): dragged up or down, put just before another plant, or at the end of its
+ * system with none. The list shows it so under *Your order* (E297); nothing else reads the order.
+ */
+export function placePlant(project: Project, id: string, before: string | null): void {
+  const it = project.plant.find((p) => p.id === id);
+  if (!it || id === before) return;
+  const rest = project.plant.filter((p) => p.id !== id);
+  let at = before ? rest.findIndex((p) => p.id === before) : -1;
+  if (at < 0) {
+    // At the end of its system: after the last plant in it, else where it was.
+    const last = rest.map((p, i) => [p, i] as const).filter(([p]) => !p.module && p.system === it.system && !p.inPanel === !it.inPanel).pop();
+    at = last ? last[1] + 1 : project.plant.indexOf(it);
+  }
+  rest.splice(at, 0, it);
+  project.plant = rest;
+}
+
+/** A system dragged in the list (v0.9 E315, in place of *Move up* and *Move down*): put just before another, or last. */
+export function placeSystem(project: Project, name: string, before: string | null): void {
+  const list = project.systems ?? [];
+  if (!list.includes(name) || name === before) return;
+  const rest = list.filter((s) => s !== name);
+  const at = before ? rest.indexOf(before) : -1;
+  rest.splice(at < 0 ? rest.length : at, 0, name);
+  project.systems = rest;
+}
+
 /** Move a system up (-1) or down (+1) in the table. */
 export function moveSystem(project: Project, name: string, by: -1 | 1): void {
   const list = [...(project.systems ?? [])];
@@ -766,6 +835,19 @@ export function tagPlan(project: Project, tags: string[], copies: number, step: 
   return out;
 }
 
+/** Tags given copy by copy (v0.9 E314), each as kept (E301), and whether it's free: one in the project, or given an earlier copy, isn't. */
+function givenPlan(project: Project, tags: string[][]): { tag: string; taken: boolean }[][] {
+  const used = new Set(project.plant.map((p) => p.tag).filter(Boolean));
+  return tags.map((row) =>
+    row.map((t) => {
+      const tag = tagForm(t);
+      const taken = !!tag && used.has(tag);
+      if (tag && !taken) used.add(tag);
+      return { tag, taken };
+    }),
+  );
+}
+
 /**
  * Copies of plant rows, `copies` times, each copy's tags moved on by
  * `step` more (copy k by step × (first + k)). Within the group, points
@@ -776,10 +858,10 @@ export function tagPlan(project: Project, tags: string[], copies: number, step: 
 function copyRows(
   project: Project,
   source: PlantItem[],
-  opts: { copies: number; step: number; first: number; system?: string; after?: string; at?: TagStep; blank?: boolean },
+  opts: { copies: number; step: number; first: number; system?: string; after?: string; at?: TagStep; blank?: boolean; tags?: string[][] },
 ): { plant: PlantItem[]; untagged: number } {
   const copies = Math.max(1, Math.min(200, Math.floor(opts.copies)));
-  const plan = tagPlan(project, source.map((p) => p.tag), copies, opts.step, opts.first, opts.at);
+  const plan = opts.tags ? givenPlan(project, opts.tags) : tagPlan(project, source.map((p) => p.tag), copies, opts.step, opts.first, opts.at);
   const made: PlantItem[] = [];
   let untagged = 0;
   let after = opts.after;
@@ -845,6 +927,20 @@ function rowsOf(project: Project, ids: string[]): PlantItem[] {
 export function duplicatePlant(project: Project, ids: string[], copies = 1, step = 1, at: TagStep = "last"): { plant: PlantItem[]; untagged: number } {
   const rows = rowsOf(project, ids);
   return copyRows(project, rows, { copies, step, first: 1, after: rows[rows.length - 1]!.id, at, blank: true });
+}
+
+/**
+ * Duplicate by ranges (v0.9 E314): the picked plant copied once for each row of tags, `tags[k][i]` copy k's tag for
+ * picked plant i, as the window's ranges give them ("" leaves one empty, for typing or Renumber). Made after the last
+ * of them, as one undo, with their points; not on any channel, not drawn, their descriptions empty (v0.5 A74). A tag
+ * already in the project, or given an earlier copy, is left empty on that copy: the window skips such a copy.
+ */
+export function duplicateAsTagged(project: Project, ids: string[], tags: string[][]): { plant: PlantItem[]; untagged: number } {
+  const rows = rowsOf(project, ids);
+  if (!tags.length) throw new OpError("Nothing to make: every copy is skipped or dropped");
+  if (tags.length > 200) throw new OpError("200 copies at most at once");
+  if (tags.some((t) => t.length !== rows.length)) throw new OpError("Each copy needs a tag for each plant picked");
+  return copyRows(project, rows, { copies: tags.length, step: 0, first: 0, after: rows[rows.length - 1]!.id, blank: true, tags });
 }
 
 /** Save picked rows as a Design template: copies, with no module, channels or system. */

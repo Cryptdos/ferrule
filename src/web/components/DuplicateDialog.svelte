@@ -1,123 +1,668 @@
 <script lang="ts">
   /**
-   * Duplicate ×n (design-v0.4 §3): the picked rows, one item or a group,
-   * copied n times, each copy's tags stepping on. A tag that's taken is
-   * shown in red and left empty, for typing or Renumber.
+   * Duplicate ×n by ranges (v0.9 E314; design-v0.4 §3 before it): the picked plant, one or a group, copied once for
+   * each tag its ranges give. The first's tag shows as its parts; a range changes some and counts one; every copy is
+   * listed, each with its icons: edit its tag, split it or add the next letter below it, drop it. A tag already in the
+   * project is marked and skipped. *Create* makes them all, as one undo.
    */
-  import { duplicatePlant, tagPlan, type TagStep } from "../../core/design";
+  import { tick, untrack } from "svelte";
+  import { addSystem, duplicateAsTagged, duplicatePlant, setPlantDesign } from "../../core/design";
   import { plantLabel } from "../../core/ops";
+  import { tagTyping } from "../../core/tagform";
+  import { alongside, firstRange, joinParts, lettered, rangeRows, tagParts, type RangeRow, type TagRange } from "../../core/tagranges";
   import type { Editor } from "../editor.svelte";
+  import Icon from "./Icon.svelte";
   import Modal from "./Modal.svelte";
+  import SystemPick from "./SystemPick.svelte";
 
   let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
 
-  let copies = $state(1);
-  let step = $state(1);
-  /** Which number steps, or none (v0.4.x T8). */
-  let at: TagStep = $state("last");
   const rows = $derived(editor.project.plant.filter((p) => !p.module && editor.designPick.plant.includes(p.id)));
-  const plan = $derived(tagPlan(editor.project, rows.map((p) => p.tag), Math.max(1, Math.min(200, Math.floor(copies) || 1)), Math.floor(step) || 0, 1, at));
+  /** The first picked plant's tag, its parts between the hyphens: the ranges are built from them. */
+  const base = $derived(tagParts(rows[0]?.tag ?? ""));
+  /** The last of a tag's parts that's a number, letters after it included (*08B*), from `from` on; -1 for none. */
+  function lastNumber(parts: string[], from = 0): number {
+    for (let i = parts.length - 1; i >= from; i--) if (/^\d+[A-Z]*$/.test(parts[i]!)) return i;
+    return -1;
+  }
+  /** The tag's unit (v0.9 E295): its last number, letters after it included, never its first part. */
+  const unitAt = $derived(lastNumber(base, 1));
+
+  /** A range, and what was done to its copies: by the tag it gives, the rows it became (split, a letter added, edited, dropped). */
+  interface Range extends TagRange {
+    rows: Record<string, RangeRow[]>;
+  }
+  let ranges: Range[] = $state([]);
+  /** The range being edited. */
+  let open = $state(0);
+  /** Their tags left blank, for Renumber (v0.4.x T8), n copies: the ranges aside. */
+  let blank = $state(false);
+  let blankCopies = $state(1);
+  let shownFor: string | null = null;
+  $effect(() => {
+    const key = base.join("-");
+    untrack(() => {
+      if (key === shownFor) return;
+      shownFor = key;
+      ranges = base.length ? [{ ...firstRange(base), rows: {} }] : [];
+      open = 0;
+      blank = !base.length;
+    });
+  });
+
+  let dlg: HTMLDivElement | undefined = $state();
+  async function focusBox(k: string) {
+    await tick();
+    const el = dlg?.querySelector<HTMLInputElement>(`[data-k="${k}"]`);
+    el?.focus();
+    el?.select();
+  }
+  const isNum = (v: string) => /^\d+$/.test(v);
+  /** The next of a number, as wide (*02* gives *03*). */
+  const nextOf = (v: string) => (/^\d+$/.test(v) ? String(Number(v) + 1).padStart(v.length, "0") : v);
+
+  /**
+   * A part clicked (v0.9 E314), in its tag or in a range: in the range being edited, a number counts where none does
+   * yet, and anything else is changed, its box focused; one already counting or changed has its box focused.
+   */
+  function clickPart(i: number, ri = open) {
+    if (!ranges.length) addRange();
+    open = Math.min(ri, ranges.length - 1);
+    const r = ranges[open]!;
+    if (r.count?.at === i) return focusBox("from");
+    if (r.changes[i] !== undefined) return focusBox(`change-${i}`);
+    if (!r.count && /^\d+$/.test(base[i]!)) {
+      r.count = { at: i, from: nextOf(base[i]!), to: nextOf(base[i]!), by: 1 };
+      return focusBox("from");
+    }
+    r.changes[i] = base[i]!;
+    focusBox(`change-${i}`);
+  }
+  /** A changed part made the one that counts, from what it was changed to. */
+  function countIt(i: number) {
+    const r = ranges[open]!;
+    const from = r.changes[i] || base[i]!;
+    delete r.changes[i];
+    r.count = { at: i, from, to: from, by: 1 };
+    focusBox("to");
+  }
+  /** Another range, starting as the one being edited, to change: *S* to *E*, *15* to *11*. */
+  function addRange() {
+    const r = ranges[open];
+    ranges.push(r ? { changes: { ...r.changes }, count: r.count ? { ...r.count } : null, rows: {} } : { ...firstRange(base), rows: {} });
+    open = ranges.length - 1;
+  }
+  function removeRange(ri: number) {
+    ranges.splice(ri, 1);
+    open = Math.max(0, Math.min(open > ri ? open - 1 : open, ranges.length - 1));
+  }
+
+  /** A copy as listed: its range, the tag its range gave (`key`) and its place among what that became. */
+  interface Copy {
+    range: number;
+    key: string;
+    j: number;
+    parts: string[];
+    tag: string;
+    /** The others picked with the first: their copies' tags, following its changes; "" can't follow, left empty. */
+    others: { tag: string; taken: boolean }[];
+    state: "make" | "taken" | "listed" | "dropped";
+  }
+  const inProject = $derived(new Set(editor.project.plant.map((p) => p.tag).filter(Boolean)));
+  const copies: Copy[] = $derived.by(() => {
+    const listed = new Set<string>();
+    const out: Copy[] = [];
+    ranges.forEach((r, ri) => {
+      for (const g of rangeRows(base, r)) {
+        const key = joinParts(g.parts);
+        (r.rows[key] ?? [{ parts: g.parts }]).forEach((x, j) => {
+          const tag = joinParts(x.parts);
+          const c: Copy = { range: ri, key, j, parts: x.parts, tag, others: [], state: "make" };
+          if (x.dropped) c.state = "dropped";
+          else if (inProject.has(tag)) c.state = "taken";
+          else if (listed.has(tag)) c.state = "listed";
+          else {
+            listed.add(tag);
+            c.others = rows.slice(1).map((o) => {
+              const t = alongside(base, x.parts, o.tag ?? "");
+              const taken = !!t && (inProject.has(t) || listed.has(t));
+              if (t && !taken) listed.add(t);
+              return { tag: t, taken };
+            });
+          }
+          out.push(c);
+        });
+      }
+    });
+    return out;
+  });
+  const toMake = $derived(copies.filter((c) => c.state === "make"));
+  const made = $derived(blank ? Math.max(1, Math.min(200, Math.floor(blankCopies) || 1)) : toMake.length);
+  const skipped = $derived(copies.filter((c) => c.state === "taken").length);
+  const twice = $derived(copies.filter((c) => c.state === "listed").length);
+  const dropped = $derived(copies.filter((c) => c.state === "dropped").length);
+  const tooMany = $derived(!blank && toMake.length > 200);
+
+  /** What a closed range says: *N changed to S · the unit counts 01 to 15*. */
+  function said(r: Range): string {
+    const bits = Object.entries(r.changes)
+      .filter(([i, v]) => v && v !== base[Number(i)])
+      .map(([i, v]) => `${base[Number(i)]} changed to ${v}`);
+    if (r.count) {
+      const what = r.count.at === unitAt ? "the unit" : base[r.count.at];
+      bits.push(`${what} counts ${r.count.from}${r.count.to !== r.count.from ? ` to ${r.count.to}` : ""}${r.count.by > 1 ? ` by ${r.count.by}` : ""}`);
+    }
+    return bits.join(" · ") || "Nothing changed yet: click a part of its tag";
+  }
+  /** A range's heading in the list: *Range 1 · FCU-04-S-01 to 15 · 15*, its tag up to the part that counts. */
+  function heading(r: Range, ri: number): string {
+    const all = rangeRows(base, r);
+    if (!all.length) return `Range ${ri + 1}`;
+    if (!r.count || all.length < 2) return `Range ${ri + 1} · ${joinParts(all[0]!.parts)} · ${all.length}`;
+    return `Range ${ri + 1} · ${joinParts(all[0]!.parts.slice(0, r.count.at + 1))} to ${all[all.length - 1]!.parts[r.count.at]} · ${all.length}`;
+  }
+  /** A range's count: how many tags it gives (*01 to 15*, 15). */
+  const countOf = (ri: number) => rangeRows(base, ranges[ri]!).length;
+
+  /** Where a copy is split or given its next letter: the counting part, or its last number. */
+  function letterAt(c: Copy): number {
+    const r = ranges[c.range]!;
+    if (r.count && c.parts.length === base.length) return r.count.at;
+    return lastNumber(c.parts);
+  }
+  function letterHint(c: Copy): string {
+    const at = letterAt(c);
+    if (at < 0) return "";
+    const l = lettered(c.parts[at]!);
+    return "split" in l ? `Split it into ${l.split[0]} and ${l.split[1]}` : `Add the next letter below it: ${nextFree(c, at)}`;
+  }
+  /** What a range's tag became, as it's kept (read back through the state, so a change to it is seen). */
+  function listOf(c: Copy): RangeRow[] {
+    const r = ranges[c.range]!;
+    if (!r.rows[c.key]) r.rows[c.key] = rangeRows(base, r).filter((g) => joinParts(g.parts) === c.key).map((g) => ({ parts: [...g.parts] }));
+    return r.rows[c.key]!;
+  }
+  /** The next letter after a copy's that none of its fellows has (*03A* gives *03B*, or *03C* where *03B* is there). */
+  function nextFree(c: Copy, at: number): string {
+    const have = new Set((ranges[c.range]!.rows[c.key] ?? [{ parts: c.parts }]).map((x) => x.parts[at]));
+    let v = c.parts[at]!;
+    do {
+      const l = lettered(v);
+      if ("split" in l) return l.split[1];
+      v = l.next;
+    } while (have.has(v));
+    return v;
+  }
+  /** The copy's icon: *03* becomes *03A* and *03B*; *03A* gets *03B* below it. */
+  function letter(c: Copy) {
+    const at = letterAt(c);
+    if (at < 0) return;
+    const list = listOf(c);
+    const l = lettered(c.parts[at]!);
+    const make = (v: string) => ({ parts: c.parts.map((p, i) => (i === at ? v : p)) });
+    if ("split" in l) list.splice(c.j, 1, make(l.split[0]), make(l.split[1]));
+    else list.splice(c.j + 1, 0, make(nextFree(c, at)));
+  }
+  function drop(c: Copy, on: boolean) {
+    const list = listOf(c);
+    list[c.j] = { ...list[c.j]!, dropped: on };
+    if (!on) delete list[c.j]!.dropped;
+  }
+  /** A copy's tag edited in place (*03* to *03A*): capitals and hyphens as typed (E301). */
+  let editing: { range: number; key: string; j: number; value: string } | null = $state(null);
+  function edit(c: Copy) {
+    editing = { range: c.range, key: c.key, j: c.j, value: c.tag };
+    focusBox("row");
+  }
+  function saveEdit() {
+    const e = editing;
+    editing = null;
+    if (!e) return;
+    const parts = tagParts(e.value);
+    const c = copies.find((x) => x.range === e.range && x.key === e.key && x.j === e.j);
+    if (!c || !parts.length || joinParts(parts) === c.tag) return;
+    const list = listOf(c);
+    list[c.j] = { parts };
+  }
+  const isEditing = (c: Copy) => !!editing && editing.range === c.range && editing.key === c.key && editing.j === c.j;
+
+  /** *Put copies in:* (v0.9 E302): to start, the original's system; another picked, or one made here, with the copies. */
+  const systems = $derived(editor.project.systems ?? []);
+  let into: string | undefined = $state(undefined);
+  let newSystem = $state("");
+  const shownInto = $derived(into ?? rows[0]?.system ?? "");
 
   function go() {
+    if (!made || tooMany) return;
     let ids: string[] = [];
     let untagged = 0;
     const ok = editor.apply((p) => {
-      const r = duplicatePlant(p, rows.map((x) => x.id), copies, step, at);
+      if (newSystem && !(p.systems ?? []).includes(newSystem)) addSystem(p, newSystem);
+      const r = blank
+        ? duplicatePlant(p, rows.map((x) => x.id), made, 1, "blank")
+        : duplicateAsTagged(p, rows.map((x) => x.id), toMake.map((c) => [c.tag, ...c.others.map((o) => (o.taken ? "" : o.tag))]));
       ids = r.plant.map((x) => x.id);
       untagged = r.untagged;
+      if (into !== undefined) for (const id of ids) setPlantDesign(p, id, { system: into });
     });
     if (!ok) return;
     editor.designPick = { plant: ids };
-    if (untagged) editor.flash(`${untagged} tag${untagged === 1 ? " was" : "s were"} taken: left empty for you to type, or for Renumber`);
+    if (untagged) editor.flash(`${untagged} tag${untagged === 1 ? " was" : "s were"} taken, or couldn't follow the first's: left empty for you to type, or for Renumber`);
     onclose();
   }
+  const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+  /** The foot's line: *25 to make · 1 skipped, already in the project · 1 dropped*. */
+  const footSaid = $derived(
+    [
+      `${made} to make${rows.length > 1 && made ? ` (${made * rows.length} plant)` : ""}`,
+      skipped ? `${skipped} skipped, already in the project` : "",
+      twice ? `${twice} skipped, listed above` : "",
+      dropped ? `${dropped} dropped` : "",
+    ]
+      .filter(Boolean)
+      .join(" · "),
+  );
 </script>
 
-<Modal title="Duplicate ×n" store="design-duplicate" {onclose}>
-  <div class="body">
+<Modal title="Duplicate ×n" store="design-duplicate-ranges" width={1320} {onclose}>
+  <div class="dup" bind:this={dlg}>
     {#if !rows.length}
-      <p class="hint">Pick one or more plant rows in the table first (Ctrl+click for a group).</p>
+      <p class="hint pad">Pick one or more plant in the list first (Ctrl+click for a group).</p>
     {:else}
-      <p class="hint">Copies of {rows.map(plantLabel).join(", ")}, after the last of them, with their points. Copies aren't on any channel, and aren't drawn.</p>
-      <div class="fields">
-        <label>Copies <input type="number" min="1" max="200" bind:value={copies} /></label>
-        <label>Step
-          <select bind:value={at} title="P1-12: the last number gives P1-13, the first P2-12; blank leaves the tags to Renumber">
-            <option value="last">the last number</option>
-            <option value="first">the first number</option>
-            <option value="blank">leave tags blank</option>
-          </select>
-        </label>
-        {#if at !== "blank"}<label>by <input type="number" min="0" bind:value={step} /></label>{/if}
-      </div>
-      <div class="plan">
-        {#each plan.slice(0, 12) as copy, k (k)}
-          <div class="copy">
-            <span class="n">{k + 1}</span>
-            {#each copy as t, i (i)}<span class:taken={t.taken} class:none={!t.tag} title={t.taken ? "Taken: this copy's tag is left empty" : ""}>{t.tag || (at === "blank" ? "?" : rows[i]?.tag ? "—" : "?")}</span>{/each}
+      <div class="left">
+        <p class="hint">
+          Copies of <b>{rows.map(plantLabel).join(", ")}</b>, with {rows.length === 1 ? "its" : "their"} points. Copies aren't on any channel, and aren't drawn.{#if rows.length > 1}
+            The others' tags take the same changes as the first's.{/if}
+        </p>
+        {#if base.length}
+          <div class="k">Its tag</div>
+          <div class="chips">
+            {#each base as part, i (i)}
+              {#if i}<span class="dash">-</span>{/if}
+              <button class="chip" disabled={blank} title={isNum(part) ? "Count it, or change it" : "Change it"} onclick={() => clickPart(i)}>{part}</button>
+            {/each}
+            {#if !blank}<span class="hint">click a part to change or count it</span>{/if}
           </div>
-        {/each}
-        {#if plan.length > 12}<div class="hint">…and {plan.length - 12} more</div>{/if}
+        {:else}
+          <p class="hint">{rows[0] ? plantLabel(rows[0]) : "It"} has no tag: its copies' tags are left blank, for Renumber.</p>
+        {/if}
+        <label class="tickline"><input type="checkbox" bind:checked={blank} disabled={!base.length} /> Leave their tags blank, for Renumber</label>
+        {#if blank}
+          <label class="copies">Copies <input type="number" min="1" max="200" bind:value={blankCopies} /></label>
+        {:else}
+          <div class="k">Ranges</div>
+          {#each ranges as r, ri (ri)}
+            <div class="range" class:open={ri === open} role="group" aria-label="Range {ri + 1}">
+              <div class="rhead">
+                <span class="chips">
+                  {#each base as part, i (i)}
+                    {#if i}<span class="dash">-</span>{/if}
+                    {#if r.count?.at === i}
+                      <button class="chip counts" title="It counts: {r.count.from} to {r.count.to}" onclick={() => clickPart(i, ri)}>{r.count.from === r.count.to ? r.count.from : `${r.count.from}–${r.count.to}`}</button>
+                    {:else if r.changes[i] !== undefined && r.changes[i] !== part}
+                      <button class="chip changed" title="Changed from {part}" onclick={() => clickPart(i, ri)}>{r.changes[i] || part}</button>
+                    {:else}
+                      <button class="chip" title={isNum(part) ? "Count it, or change it" : "Change it"} onclick={() => clickPart(i, ri)}>{part}</button>
+                    {/if}
+                  {/each}
+                </span>
+                <span class="n" title="Tags it gives">{countOf(ri)}</span>
+                <button class="icon x" title="Remove this range" aria-label="Remove range {ri + 1}" onclick={() => removeRange(ri)}><Icon name="close" size={12} /></button>
+              </div>
+              {#if ri === open}
+                <div class="edits">
+                  {#each Object.keys(r.changes).map(Number) as i (i)}
+                    <div class="edit">
+                      Change <b>{base[i]}</b> to
+                      <input data-k="change-{i}" value={r.changes[i]} oninput={(e) => (r.changes[i] = tagTyping(e.currentTarget.value).replace(/-/g, ""))} />
+                      {#if !r.count}<button class="link" title="Count it instead, from what it's changed to" onclick={() => countIt(i)}>count it</button>{/if}
+                      <button class="icon" title="Put it back to {base[i]}" aria-label="Put {base[i]} back" onclick={() => delete r.changes[i]}><Icon name="close" size={12} /></button>
+                    </div>
+                  {/each}
+                  {#if r.count}
+                    <div class="edit">
+                      Count <b>{base[r.count.at]}</b> from
+                      <input data-k="from" class="short" value={r.count.from} oninput={(e) => (r.count!.from = tagTyping(e.currentTarget.value).replace(/-/g, ""))} />
+                      to <input data-k="to" class="short" value={r.count.to} oninput={(e) => (r.count!.to = tagTyping(e.currentTarget.value).replace(/-/g, ""))} />
+                      by <input class="short" type="number" min="1" value={r.count.by} oninput={(e) => (r.count!.by = Math.max(1, Math.floor(Number(e.currentTarget.value)) || 1))} />
+                      <span class="hint">· {isNum(r.count.from) ? `keeps its width, ${r.count.from}, ${nextOf(r.count.from)}…` : "letters step as letters"}</span>
+                      <button class="icon" title="Stop counting it" aria-label="Stop counting {base[r.count.at]}" onclick={() => (r.count = null)}><Icon name="close" size={12} /></button>
+                    </div>
+                  {/if}
+                  {#if !r.count && !Object.keys(r.changes).length}<div class="hint">Click a part of its tag to change it, or a number to count it.</div>{/if}
+                </div>
+              {:else}
+                <button class="said open-it" title="Edit this range" onclick={() => (open = ri)}>{said(r)}</button>
+              {/if}
+            </div>
+          {/each}
+          <div><button onclick={addRange} title="Another range, starting as this one">+ Range</button></div>
+        {/if}
+        <div class="k">Put copies in</div>
+        <SystemPick systems={newSystem && !systems.includes(newSystem) ? [...systems, newSystem] : systems} value={shownInto} onpick={(name) => (into = name)} onnew={(name) => ((newSystem = name), (into = name))} />
+        <p class="hint grow">Each copy's description starts empty, ready to type. A tag already in the project is marked and skipped.</p>
       </div>
-      <div class="buttons"><button onclick={onclose}>Cancel</button><button class="primary" onclick={go}>Duplicate</button></div>
+      <div class="right">
+        <div class="thead">Tag</div>
+        <div class="list">
+          {#if blank}
+            <div class="group">{count(made, "copy")}</div>
+            <div class="rows" class:long={made > 12}>
+              {#each Array.from({ length: made }, (_, k) => k) as k (k)}
+                <div class="row"><span class="tag none">Copy {k + 1}</span><span class="note">left blank, for Renumber</span></div>
+              {/each}
+            </div>
+          {:else}
+            {#each ranges as r, ri (ri)}
+              {@const mine = copies.filter((c) => c.range === ri)}
+              <div class="group">{heading(r, ri)}</div>
+              <div class="rows" class:long={mine.length > 12}>
+                {#each mine as c (`${c.key}:${c.j}`)}
+                  {#if c.state === "dropped"}
+                    <button class="row dropped" title="Put it back" onclick={() => drop(c, false)}><span class="tag">{c.tag}</span><span class="note">dropped: not on site · click to put back</span></button>
+                  {:else}
+                  <div class="row {c.state}">
+                    {#if isEditing(c) && editing}
+                      <input
+                        class="tagbox"
+                        data-k="row"
+                        value={editing.value}
+                        oninput={(e) => editing && (editing.value = tagTyping(e.currentTarget.value))}
+                        onkeydown={(e) => {
+                          if (e.key === "Enter") saveEdit();
+                          if (e.key === "Escape") (e.stopPropagation(), (editing = null));
+                        }}
+                        onblur={saveEdit}
+                      />
+                    {:else}
+                      <span class="tag">{c.tag}</span>
+                    {/if}
+                    {#each c.others as o, k (k)}<span class="other" class:taken={o.taken} title={o.taken ? "Taken: left empty" : !o.tag ? "Can't follow the first's: left empty" : ""}>{o.tag || "—"}</span>{/each}
+                    <span class="note">{c.state === "taken" ? "already in the project · skipped" : c.state === "listed" ? "listed above · skipped" : ""}</span>
+                    {#if !isEditing(c)}
+                      <span class="acts">
+                        <button class="icon" title="Edit this copy's tag" aria-label="Edit {c.tag}" onclick={() => edit(c)}><Icon name="edit" size={14} /></button>
+                        {#if c.state === "make" && letterHint(c)}<button class="icon" title={letterHint(c)} aria-label={letterHint(c)} onclick={() => letter(c)}><Icon name="duplicate" size={14} /></button>{/if}
+                        {#if c.state === "make"}<button class="icon x" title="Drop it: not on site" aria-label="Drop {c.tag}" onclick={() => drop(c, true)}><Icon name="close" size={13} /></button>{/if}
+                      </span>
+                    {/if}
+                  </div>
+                  {/if}
+                {/each}
+              </div>
+            {/each}
+            {#if !ranges.length}<div class="hint pad">No ranges: <i>+ Range</i> adds one.</div>{/if}
+          {/if}
+        </div>
+      </div>
     {/if}
   </div>
+  {#if rows.length}
+    <div class="foot">
+      <span class="said">{footSaid}{#if tooMany}{" · "}<span class="warn">200 at most at once</span>{/if}</span>
+      <button onclick={onclose}>Cancel</button>
+      <button class="primary" disabled={!made || tooMany} title={!made ? "Nothing to make: every copy is skipped or dropped" : ""} onclick={go}>Create {made * rows.length} plant</button>
+    </div>
+  {/if}
 </Modal>
 
 <style>
-  .body {
-    padding: 10px 14px;
+  .dup {
+    display: grid;
+    grid-template-columns: minmax(420px, 40%) minmax(0, 1fr);
+    gap: 18px;
+    padding: 12px 16px;
+    height: min(720px, calc(100vh - 200px));
+    min-height: 0;
+  }
+  .left {
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    min-width: 360px;
-  }
-  .fields {
-    display: flex;
-    gap: 12px;
-  }
-  label {
-    display: flex;
-    flex-direction: column;
-    font-size: 12px;
-    color: var(--text-2);
-    gap: 2px;
-  }
-  label input {
-    width: 8em;
-  }
-  .plan {
-    font-size: 13px;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    max-height: 260px;
+    gap: 8px;
+    min-height: 0;
     overflow: auto;
   }
-  .copy {
-    display: flex;
-    gap: 10px;
-  }
-  .n {
-    color: var(--text-3);
-    width: 2em;
-  }
-  .taken {
-    color: var(--error);
-    text-decoration: line-through;
-  }
-  .none {
-    color: var(--text-3);
+  .k {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-2);
+    margin-top: 6px;
   }
   .hint {
     font-size: 12px;
     color: var(--text-3);
     margin: 0;
   }
-  .buttons {
+  .pad {
+    padding: 10px 0;
+  }
+  .grow {
+    margin-top: auto;
+    padding-top: 10px;
+  }
+  .chips {
     display: flex;
-    justify-content: flex-end;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .dash {
+    color: var(--text-3);
+  }
+  .chip {
+    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-size: 12px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    border: 1px solid var(--line-strong);
+    background: var(--button);
+    color: var(--text);
+  }
+  .chip.changed {
+    background: var(--warn-bg);
+    color: var(--warn);
+    border-color: color-mix(in srgb, var(--warn) 55%, transparent);
+    font-weight: 600;
+  }
+  .chip.counts {
+    background: var(--picked);
+    color: var(--accent);
+    border-color: var(--accent);
+    font-weight: 600;
+  }
+  .tickline,
+  .copies {
+    display: flex;
+    align-items: center;
     gap: 6px;
+    font-size: 12px;
+    color: var(--text-2);
+  }
+  .copies input {
+    width: 6em;
+  }
+  .range {
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--panel);
+  }
+  .range.open {
+    border-color: var(--accent);
+  }
+  .rhead {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    background: var(--raised);
+    border-radius: 6px 6px 0 0;
+  }
+  .rhead .chips {
+    flex: 1;
+  }
+  .rhead .n {
+    font-size: 12px;
+    color: var(--text-2);
+  }
+  .said {
+    font-size: 12px;
+    color: var(--text-2);
+    padding: 6px 10px 8px;
+  }
+  .edits {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 10px 10px;
+  }
+  .edit {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--text-2);
+    flex-wrap: wrap;
+  }
+  .edit input {
+    width: 6em;
+  }
+  .edit input.short {
+    width: 3.6em;
+  }
+  button.icon {
+    border: none;
+    background: none;
+    padding: 3px;
+    color: var(--text-2);
+    border-radius: 3px;
+  }
+  button.icon:hover:not(:disabled) {
+    background: var(--hover);
+  }
+  button.icon.x {
+    color: var(--error);
+  }
+  .right {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--panel);
+  }
+  .thead {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-2);
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .list {
+    overflow: auto;
+    min-height: 0;
+    flex: 1;
+  }
+  .group {
+    font-size: 12px;
+    color: var(--text-2);
+    padding: 6px 10px;
+    background: var(--raised);
+    border-bottom: 1px solid var(--line);
+  }
+  .rows {
+    padding: 2px 0;
+  }
+  /* All of them, in two or three columns when long (v0.9 E314, F4). */
+  .rows.long {
+    columns: 3 260px;
+    column-gap: 14px;
+    column-rule: 1px solid var(--line);
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 10px;
+    min-height: 24px;
+    break-inside: avoid;
+    font-size: 12px;
+  }
+  .row:hover {
+    background: var(--hover);
+  }
+  .tag {
+    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    color: var(--text);
+    white-space: nowrap;
+  }
+  .tag.none {
+    color: var(--text-3);
+  }
+  .other {
+    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    color: var(--text-3);
+    white-space: nowrap;
+  }
+  .other.taken {
+    text-decoration: line-through;
+  }
+  .note {
+    flex: 1;
+    min-width: 0;
+    color: var(--text-3);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .row.taken .tag,
+  .row.listed .tag,
+  .row.dropped .tag {
+    color: var(--text-3);
+    text-decoration: line-through;
+  }
+  button.row.dropped {
+    width: 100%;
+    border: none;
+    border-radius: 0;
+    background: none;
+    text-align: left;
+    cursor: pointer;
+  }
+  button.row.dropped:hover {
+    background: var(--hover);
+  }
+  button.said.open-it {
+    display: block;
+    width: 100%;
+    border: none;
+    border-radius: 0 0 6px 6px;
+    background: none;
+    text-align: left;
+    cursor: pointer;
+  }
+  .acts {
+    display: flex;
+    gap: 1px;
+    flex: none;
+  }
+  .tagbox {
+    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-size: 12px;
+    width: 15em;
+  }
+  .foot {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border-top: 1px solid var(--line);
+  }
+  .foot .said {
+    flex: 1;
+    padding: 0;
+  }
+  .warn {
+    color: var(--warn);
   }
   .primary {
     background: var(--fill);

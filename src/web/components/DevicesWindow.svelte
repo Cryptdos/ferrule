@@ -9,7 +9,7 @@
    *
    * The library is read when this window opens, never before: a project opens with its own devices.
    */
-  import { SUITS, deviceCategory, suitsGrouped } from "../../core/ga";
+  import { SUITS, deviceCategory, suitsGrouped, suitsFirst } from "../../core/ga";
   import { deviceRows, rowDevices, rowsUsing } from "../../core/devicerows";
   import { deviceKeyOf, newDevice as newDeviceOf, plainDevice } from "../newdevice";
   import { viewsOf } from "../../core/modules";
@@ -384,7 +384,8 @@
       <div class="bar">
         <select bind:value={kindPick} aria-label="Kind">
           <option value="*">Every kind</option>
-          <!-- In the order and under the headings of a device's Suits (v0.9 E45). -->
+          <!-- In the order and under the headings of a device's Suits (v0.9 E45), Plant first (v0.9 E303). -->
+          {#each suitsFirst(kindsHere.filter((k) => k), categoryLabel) as k (k.key)}<option value={k.key}>{k.label}</option>{/each}
           {#each suitsGrouped(kindsHere.filter((k) => k), categoryLabel) as g (g.group)}<optgroup label={g.group}>{#each g.kinds as k (k.key)}<option value={k.key}>{k.label}</option>{/each}</optgroup>{/each}
           {#if kindsHere.includes("")}<option value="">{kindLabel("")}</option>{/if}
         </select>

@@ -18,7 +18,8 @@ describe("v0.9 E57: Design's views follow Equipment's pattern", () => {
     expect(s).toContain("<strong>Diagram</strong>");
   });
   test("one list width across the views: Equipment's", () => {
-    const w = "grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);";
+    // The width a name, set where the bar is dragged (v0.9 E318).
+    const w = "grid-template-columns: var(--design-list, 360px) minmax(0, 1fr);";
     for (const f of ["DesignView.svelte", "ControllerView.svelte", "NetworkView.svelte"]) expect(src(f)).toContain(w);
   });
 });

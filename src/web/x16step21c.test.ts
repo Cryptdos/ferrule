@@ -46,7 +46,8 @@ describe("E348: Import points, which column is which", () => {
   test("an exported schedule reads back with nothing to pick", () => {
     const heads = ["System", "Tag", "Description", "Point", "Form", "Signal", "Type"];
     const g = guessColumns(heads);
-    expect(g).toEqual({ system: 0, tag: 1, description: 2, point: 3, form: 4, signal: 5, type: 6 });
+    // Terminals (v0.9 E340) isn't in an older schedule: none, and it reads back all the same.
+    expect(g).toEqual({ system: 0, tag: 1, description: 2, point: 3, form: 4, signal: 5, type: 6, terminals: -1 });
   });
 });
 

@@ -12,7 +12,8 @@ const markup = (s: string) => s.slice(s.indexOf("</script>"), s.indexOf("<style>
 
 describe("E292: Equipment has no Properties column", () => {
   test("two columns, the list and the page; nothing at the side", () => {
-    expect(view).toContain("grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);");
+    // Dragged wider or narrower since v0.9 E318: its width a name set on the views.
+    expect(view).toContain("grid-template-columns: var(--design-list, 360px) minmax(0, 1fr);");
     expect(view).not.toContain("<DesignProps");
     expect(view).not.toContain("<DeviceProps");
   });

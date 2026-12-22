@@ -1,4 +1,6 @@
 <script lang="ts">
+  import ManyPlantProps from "./ManyPlantProps.svelte";
+  import SystemPick from "./SystemPick.svelte";
   /**
    * A plant's page in Equipment (v0.8 E265), edited in place (v0.8 E292): its heading (tag, description, and
    * *Duplicate ×n…*, *Save as template…*, *Delete*, E278); a block of its settings, its device first; its points, each
@@ -7,7 +9,7 @@
    * point has none. A point picked opens in a panel at the right, over the page (E321; ✕ or Esc closes it); the table
    * keeps its width. Several picked: what can be done to them all. A system picked: its name and its plant.
    */
-  import { addDesignPoint, designTemplateOf, notDrawn, setPlantDesign, deleteSystem } from "../../core/design";
+  import { addDesignPoint, addSystem, designTemplateOf, movePlantToSystem, notDrawn } from "../../core/design";
   import { api } from "../api";
   import { viewsOf } from "../../core/modules";
   import { deletePlant, plantDiffersFromDevice, plantLabel } from "../../core/ops";
@@ -62,9 +64,13 @@
       editor.flash((err as Error).message);
     }
   }
-  function moveTo(system: string) {
+  /** *Move to* (v0.9 E315): every system, *No system* and *New system…* (E302), the picked plant moved in, one undo. */
+  function moveTo(system: string, made = false) {
     const ids = many.map((p) => p.id);
-    editor.apply((p) => ids.forEach((id) => setPlantDesign(p, id, { system })));
+    editor.apply((p) => {
+      if (made) addSystem(p, system);
+      movePlantToSystem(p, ids, system);
+    });
   }
   /** ✕ (or Esc, in EditorView): the point's panel closes, its plant still picked. */
   function closePoint() {
@@ -155,14 +161,14 @@
         <button onclick={() => (saving = true)}>Save as template…</button>
         <button class="danger" onclick={remove}>Delete</button>
       </div>
+      <!-- Move to (v0.9 E315), as a plant's System step has it (E302): theirs lit where they share one. -->
+      {@const theirs = many.every((x) => (x.system ?? "") === (many[0]!.system ?? "")) ? (many[0]!.system ?? "") : "\u0000"}
       <div class="block line">
-        <span class="k">System</span>
-        <select value="" onchange={(e) => moveTo(e.currentTarget.value)}>
-          <option value="" disabled>Move them to…</option>
-          <option value="">No system</option>
-          {#each systems as s (s)}<option value={s}>{s}</option>{/each}
-        </select>
+        <span class="k">Move to</span>
+        <SystemPick {systems} value={theirs} onpick={(name) => moveTo(name)} onnew={(name) => moveTo(name, true)} />
       </div>
+      <!-- What they share (v0.9 E316): one device, one network, their other settings, set on them all at once. -->
+      <ManyPlantProps {editor} {many} />
       <div class="points"><DesignTable {editor} only={many.map((p) => p.id)} /></div>
     {:else if pick.system}
       {@const name = pick.system}
@@ -179,7 +185,7 @@
           <button class="icon" aria-label="More" title="Delete" onclick={() => (sysMenu = !sysMenu)}><Icon name="more" /></button>
           {#if sysMenu}
             <span class="items" role="menu">
-              <button role="menuitem" class="danger" title="Its plant stays, under No system" onclick={() => ((sysMenu = false), editor.apply((p) => deleteSystem(p, name)), (editor.designPick = { plant: [] }))}>Delete</button>
+              <button role="menuitem" class="danger" title="With plant in it, it asks what becomes of its plant" onclick={() => ((sysMenu = false), editor.askDeleteSystem(name))}>Delete</button>
             </span>
           {/if}
         </span>

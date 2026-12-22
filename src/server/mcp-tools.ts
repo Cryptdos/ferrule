@@ -683,7 +683,7 @@ export const TOOLS: Tool[] = [
         quick: {
           type: "string",
           description:
-            "Terminals and points in one line, as in the Terminals window: 'Mains: L N E | Run: 1 2 | Running: C NO NC'. A name typed is a terminal's id, on a number counted on from the highest; a whole number is the terminal's number, with no id. Forms are guessed from the ids (C/NO/NC a contact, L/N a supply in, ENABLE/START/RUN a powered input); set them with points. It gives no roles: set each terminal's with points. Replaces terminals",
+            "Terminals and points in one line, as in the Terminals window: 'Mains: L N E | Run: 1 2 | Running: C NO NC'. A name typed is a terminal's id, on a number counted on from the highest; a whole number is the terminal's number, with no id. Forms are guessed from the ids (C/NO/NC a contact, L/N a supply in, ENABLE/START/RUN a powered input); set them with points. It may end with settings in square brackets: '[hide numbers]' ticks Hide terminal numbers (effective once every terminal has an id), and leaving it off unticks it; brackets at the end are never terminals. A terminal may carry its role after '=' (v0.9 E340): 'Enable: Sig=Signal Ret=Return | Fault: C=Common NO=NO', the role one word in any case (Signal, Return, Common, NO, NC, Input, Line, Neutral, Earth, +V, 0V, In, Out); a run with any '=' sets its point's roles as written, one with none keeps the roles it had, and a role its point's form hasn't is refused, saying why. Replaces terminals",
         },
         points: {
           type: "array",

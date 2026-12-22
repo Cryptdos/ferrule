@@ -9,7 +9,8 @@ describe("E327: the system's and the controller's heads as every page's", () => 
     const page = src("PlantPage.svelte");
     expect(page).toContain('<span class="tile"><Icon name="system" size={18} /></span>');
     expect(page).toContain('<span class="sub">System · {its.length} plant</span>');
-    expect(page).toContain('<button role="menuitem" class="danger" title="Its plant stays, under No system"');
+    // Its Delete asks what becomes of its plant since v0.9 E310.
+    expect(page).toContain('<button role="menuitem" class="danger" title="With plant in it, it asks what becomes of its plant"');
     const props = src("DesignProps.svelte");
     expect(props).toContain("renameSystem(p, name, to)");
     for (const t of [">Move up</button>", ">Move down</button>", ">Delete system</button>"]) expect(props).not.toContain(t);

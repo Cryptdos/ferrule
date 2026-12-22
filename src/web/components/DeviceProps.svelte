@@ -15,7 +15,7 @@
    * in the place it lives (v0.8 E114): a project's device in the project, a library device in the library.
    * Editing one never changes the other; they're brought together only by a sync, from the Devices window.
    */
-  import { ANGLE_STEP, SELECTOR_ANGLES, SUITS, clockText, gaSizes, layoutRules, suitsGrouped, usualHandleAngles } from "../../core/ga";
+  import { ANGLE_STEP, SELECTOR_ANGLES, SUITS, clockText, gaSizes, layoutRules, suitsFirst, suitsGrouped, usualHandleAngles } from "../../core/ga";
   import { rowsUsing, type DeviceRow } from "../../core/devicerows";
   import { BUTTON_COLOURS, deviceSays, editGives, editTakes, everyCap, type ChannelCaps, type ChannelCapsSet, type DeviceEntry, type DeviceTerminal, type ProjectDevice, type Takes } from "../../core/devices";
   import { usualProud } from "../../core/panel3d";
@@ -260,7 +260,8 @@
         <label class="row">Suits
           <select value={dev.kind} onchange={(e) => save({ kind: e.currentTarget.value })}>
             <option value="">Anything</option>
-            <!-- Under their headings, alphabetical (v0.9 E45). -->
+            <!-- Plant first, after Anything (v0.9 E303); the rest under their headings, alphabetical (v0.9 E45). -->
+            {#each suitsFirst() as k (k.key)}<option value={k.key}>{k.label}</option>{/each}
             {#each suitsGrouped() as g (g.group)}<optgroup label={g.group}>{#each g.kinds as k (k.key)}<option value={k.key}>{k.label}</option>{/each}</optgroup>{/each}
           </select>
         </label>

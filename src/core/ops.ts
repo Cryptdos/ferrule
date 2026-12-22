@@ -70,7 +70,7 @@ import {
 import { canFlip, linkEndTurn, partName, viewLayout, viewLeastWidth, viewTerminalKey, allowedRotation, benchOf, canRotate, nextRotation, tidySelector, parseMade, selectorPoles, selectorPositions, defaultParams, isBar, formatPoints, getSymbol, partPoints, requireSymbol, terminalPoint, terminalNames, viewSides, type ViewSide } from "./symbols";
 import { channelShown, controllerOfModule, moduleTitle, channelRuns, channelsFree, freeSections, goneOn, goneText, moduleDrawn, moduleRuns, moduleType, moduleTypeName, nextRun, otherSection, plantDrawnOnce, powerTerminals, runFromTerminals, runOf, undrawnChannels, runTerminals, sectionTerminals, sectionsDrawn, sharedPins, tidyPower, tidyRuns, viewSections, viewsOf, wiresOnGone, type PlantSection, rolesFor, tidyOutputRoles } from "./modules";
 import { channelLabel, renamePointDesign, tidyDesign } from "./design";
-import { cleanPoints, formLabel, formatQuickEntry, mergePoints, isInputForm, missingRefs, parseQuickEntry, pointOfPin, printedPin, tidyRoles } from "./points";
+import { cleanPoints, formLabel, formatQuickEntry, mergePoints, isInputForm, missingRefs, parseQuickEntry, pointOfPin, printedPin, QuickEntryError, quickEntrySettings, tidyRoles } from "./points";
 import { goneWas, isBlankKey, isGone, isWholeNumber, numberTerminals, numbersHidden, terminalById, terminalName, terminalNumber, terminalLabel, terminalsWithoutId } from "./terminals";
 import { isFieldWire, isOrthogonal, nearestPointOnRoute, routeOf, simplifyRoute, wiresOffPart } from "./wires";
 import { turnLinkEnd } from "./routing";
@@ -1655,9 +1655,21 @@ export function renamePointRefs(project: Project, plantId: string, from: string,
 /** Quick entry edited: pins and points from one line, keeping what unchanged points had. */
 export function setQuickEntry(project: Project, plantId: string, spec: string): void {
   const item = getPlant(project, plantId);
-  // What's typed goes into Id, numbered on from the highest; a terminal typed again keeps its number (v0.7 E4).
-  const v = parseQuickEntry(spec, item);
+  // What's typed goes into Id, numbered on from the highest; a terminal typed again keeps its number (v0.7 E4). A role
+  // word that isn't one, or one its point's form hasn't, is refused, saying why (v0.9 E340).
+  let v: ReturnType<typeof parseQuickEntry>;
+  try {
+    v = parseQuickEntry(spec, item);
+  } catch (e) {
+    if (e instanceof QuickEntryError) throw new OpError(e.message);
+    throw e;
+  }
   updatePlant(project, plantId, { terminals: v.terminals, points: mergePoints(item.points ?? [], v.points), pins: v.pins });
+  // Its settings (v0.9 E308): `[hide numbers]` typed or deleted ticks or unticks the box. It takes effect only as the
+  // box does, once every terminal has an id: with a bare number in the line the setting waits, and the box says why.
+  const after = getPlant(project, plantId);
+  if (quickEntrySettings(spec).hideNumbers) after.hideNumbers = true;
+  else delete after.hideNumbers;
 }
 
 /** Change one point's form or behaviour: what it follows, its delay, its distributions. */
@@ -1809,6 +1821,32 @@ export function updatePin(
     item.points = points;
   }
   updatePlant(project, plantId, {});
+}
+
+/**
+ * A terminal ticked or unticked on a point (v0.9 E306): ticked, it's this point's, taken off any other it was on;
+ * unticked, it's taken off this point only (a common another point shares keeps it there). The name link underneath
+ * (`pointOfPin()`) is the same one the terminals editor sets, so the two agree. Its roles go with it (`cleanPoints()`).
+ */
+export function tickPointPin(project: Project, plantId: string, pointName: string, pin: string, on: boolean): void {
+  const item = getPlant(project, plantId);
+  const key = keyOfTerminal(item, pin);
+  if (!item.terminals.includes(key)) throw new OpError(`No terminal ${pin}`);
+  if (!(item.points ?? []).some((p) => p.name === pointName)) throw new OpError(`No point "${pointName}"`);
+  item.points = (item.points ?? []).map((p) => {
+    if (p.name === pointName) return { ...p, pins: on ? item.terminals.filter((t) => t === key || p.pins.includes(t)) : p.pins.filter((t) => t !== key) };
+    return on ? { ...p, pins: p.pins.filter((t) => t !== key) } : p;
+  });
+  updatePlant(project, plantId, {});
+}
+
+/** A terminal added to a plant and ticked on one of its points at once (v0.9 E306): its number the next free. */
+export function addPointPin(project: Project, plantId: string, pointName: string): string {
+  const item = getPlant(project, plantId);
+  const n = nextPinNumber(item);
+  addPin(project, plantId, n);
+  tickPointPin(project, plantId, pointName, n, true);
+  return n;
 }
 
 /** Add a pin at the end, or after a given one. */

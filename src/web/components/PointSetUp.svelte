@@ -4,7 +4,7 @@
    * AO, Power or Comms, its code and name first and a plain line under it, P11) → ***What kind*** (for an AI a resistance,
    * a voltage, a current or a potentiometer) → ***Sensor*** (a resistance's curve, E313's list, searchable) or
    * ***Signal*** → ***Powered*** (a current's sensor: by its loop or its own supply) → ***Goes to*** → ***Channel*** (only
-   * free channels that take it; those that don't folded under, each with why) → ***Terminals*** (each terminal's role) →
+   * free channels that take it; those that don't folded under, each with why) → ***Terminals*** (every terminal of the plant to tick, v0.9 E306, and each one's role) →
    * ***In Simulate*** (an output's). The form is worked out from the IO type and its kind, said under its name, so
    * *Group* and *Form* went (E319). Done, the IO type's steps fold to one line, *AI · Resistance · 10K3A1*. A step that
    * doesn't apply isn't shown; one option left is set by itself (E61); what's below a changed step that no longer fits
@@ -161,7 +161,7 @@
     ...(t && where !== "panel"
       ? [{ key: "channel", label: "Channel", hint: `${offered.length} free that take it`, answer: point.channel ? `${plantLabel(editor.project.plant.find((x) => x.id === point.channel!.module) ?? plant)} ${point.channel.point}` : undefined, flag: flagFor(/channel|allocat/i) }]
       : []),
-    ...(point.form !== "none" ? [{ key: "terms", label: "Terminals", hint: "each terminal's role", answer: point.pins.length && point.roles && point.pins.every((x) => point.roles?.[x]) ? point.pins.map((x) => point.roles![x]).join(" · ") : undefined, flag: flagFor(/role|terminal/i) }] : []),
+    ...(point.form !== "none" ? [{ key: "terms", label: "Terminals", hint: plant.module ? "each terminal's role" : "its terminals, ticked, and each one's role", answer: point.pins.length && point.roles && point.pins.every((x) => point.roles?.[x]) ? point.pins.map((x) => point.roles![x]).join(" · ") : undefined, flag: flagFor(/role|terminal/i) }] : []),
     ...(isOutputForm(point.form) ? [{ key: "sim", label: "In Simulate", hint: "clicked, or follows", answer: point.follows?.length ? "Follows" : "Clicked" }] : []),
   ]);
   /** *Clear* on a step (v0.9 E132): what it holds emptied, and it's still to set again. */

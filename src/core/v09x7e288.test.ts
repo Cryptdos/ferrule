@@ -189,3 +189,14 @@ describe("E288: the Tag box is Renumber's", () => {
     expect(kinds.every((t) => /^(R|C)\d/.test(t))).toBe(true);
   });
 });
+
+describe("v0.9 E288's letters in the parts' choices (found building E311)", () => {
+  test("a coil's Type and an isolator's Function name the letters each now takes", async () => {
+    const { requireSymbol } = await import("./symbols");
+    const coil = requireSymbol("coil").params.find((p) => p.key === "type")!.options!.map((o) => o.label);
+    expect(coil).toEqual(["Relay (R)", "Contactor (C)", "Timer (R)"]);
+    const fn = requireSymbol("isolator").params.find((p) => p.key === "function")!.options!.map((o) => o.label);
+    expect(fn).toContain("Contactor main contacts (C), coil operated");
+    for (const l of [...coil, ...fn]) expect(/\((K|T)\)/.test(l)).toBe(false);
+  });
+});

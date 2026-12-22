@@ -790,8 +790,10 @@ describe("points schedule (§9)", () => {
     const open = rows.find((r) => r.tag === "AHU-01-DMP-01" && r.point === "Open")!;
     expect(open).toEqual({
       system: "AHU-01 Air handling unit", tag: "AHU-01-DMP-01", description: "Inlet air damper actuator", point: "Open", form: "volt-free contact", signal: "Volt-free",
-      measures: "", sensorType: "", type: "DI", goesTo: "via relay", controller: open.controller, module: "A?", channel: "DI1", via: ex.relays.kOpen!.tag, wired: "via",
+      measures: "", sensorType: "", type: "DI", terminals: open.terminals, goesTo: "via relay", controller: open.controller, module: "A?", channel: "DI1", via: ex.relays.kOpen!.tag, wired: "via",
     });
+    // Its terminals and their roles, as its run in the one line (v0.9 E340).
+    expect(open.terminals).toMatch(/=Common .*=NO/);
     expect(open.controller).toMatch(/AHU-01 controller/);
     // Straight to its channel; panel only; unallocated: no channel.
     const row = (tag: string, point: string) => rows.find((r) => r.tag === tag && r.point === point)!;
@@ -802,7 +804,7 @@ describe("points schedule (§9)", () => {
     expect([run.system, run.type, run.goesTo, run.channel, run.wired]).toEqual(["AHU-01 Air handling unit", "DI", "channel", "", ""]);
     // Field plant with no points (comms-only meters) are a row each; CSV has the design's columns.
     expect(rows.some((r) => r.tag === "HM-01" && r.point === "")).toBe(true);
-    expect(toCsv(rows, POINTS_COLS).split("\n")[0]).toBe("System,Tag,Description,Point,Form,Signal,Type,Measures,Sensor type,Goes to,Controller,Module,Channel,Via,Wired");
+    expect(toCsv(rows, POINTS_COLS).split("\n")[0]).toBe("System,Tag,Description,Point,Form,Signal,Type,Terminals,Measures,Sensor type,Goes to,Controller,Module,Channel,Via,Wired");
   });
 });
 
