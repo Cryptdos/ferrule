@@ -11,7 +11,7 @@
   import type { Project } from "../../core/model";
   import { buildPack, cellLines, dimLevels, ovalCentres, placeNumbers, PACK_NO_R, PACK_ROW, RAIL_LIST, railColumns, DIM_GAP, DIM_STEP, type PackDim, type PackItem, type PackMark, type PackPage, type PackRow, type PackRun, type StripStep } from "../../core/buildpack";
   import { INV } from "../../core/inventory";
-  import { FINISH, thisPack, TOGETHER, type BondPicture } from "../../core/packend";
+  import { FINISH, GUIDE, thisPack, TOGETHER, type BondPicture } from "../../core/packend";
   import { exportDetails } from "../../core/titleblock";
   import ExportHead from "./ExportHead.svelte";
   import { PLATES_BOTTOM, PLATES_PAGE, PLATES_TOP } from "../../core/platesheet";
@@ -716,12 +716,20 @@
       {#each pg.together.lines as l, i (i)}
         {#if l.t === "sub"}<text class="cell b" x={G.x} y={l.y}>{l.text}</text>
         {:else if l.t === "foot"}<text class="note" x={G.x} y={l.y}>{l.text}</text>
+        {:else if l.t === "guide"}
+          <!-- *Choosing a door loom* (v0.9 E269): guidance, set apart from the steps, with nothing in it to tick. -->
+          {@const g = l.box}
+          <rect class="guide" x={GUIDE.x} y={g.y} width={GUIDE.r - GUIDE.x} height={g.h} />
+          <text class="cell b" x={GUIDE.x + GUIDE.pad} y={g.y + GUIDE.pad + 2.4}>Choosing a door loom</text>
+          {#each g.lines as gl, n (n)}<text class="cell" x={GUIDE.x + GUIDE.pad} y={gl.y}>{#if gl.lead}<tspan class="b">{gl.lead}</tspan>{" "}{/if}{gl.text}</text>{/each}
         {:else}
+          {@const more = l.more ?? []}
           <rect class="tick" x={G.x + 1} y={l.y - 2.4} width="3" height="3" />
           {#if l.na}<rect class="tick" x={G.na + 1} y={l.y - 2.4} width="3" height="3" />{/if}
           <text class="cell" x={G.what} y={l.y}>{l.what}</text>
+          {#each more as m, n (n)}<text class="cell" x={G.what} y={l.y + (n + 1) * LINE}>{m}</text>{/each}
           {#if l.to}<text class="cell" x={G.to} y={l.y}>{l.to}</text>{/if}
-          <line class="rule light" x1={G.x} y1={l.y + 2.4} x2={G.r} y2={l.y + 2.4} />
+          <line class="rule light" x1={G.x} y1={l.y + 2.4 + more.length * LINE} x2={G.r} y2={l.y + 2.4 + more.length * LINE} />
         {/if}
       {/each}
       {#if pg.together.picture}{@render bonds(pg.together.picture)}{/if}
@@ -1075,6 +1083,11 @@
   .many {
     font-size: 3.6px;
     font-weight: bold;
+  }
+  .guide {
+    fill: #f5f5f5;
+    stroke: #999;
+    stroke-width: 0.15;
   }
   .thispack {
     fill: #f5f5f5;
