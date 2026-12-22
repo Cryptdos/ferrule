@@ -49,31 +49,36 @@ const poleScrews = (s: Size, poles: number, z: number): Solid[] => {
 };
 
 /**
- * A breaker, an RCD, an RCBO or an overload: a module a pole, its toggles linked, a window by each; a test button on one
- * that trips on earth leakage. One narrower than a module a pole has as many as it's wide (v0.9 E243): a two-pole RCBO
- * 18 mm wide, its neutral through it, is one module with one toggle, a terminal a pole at each end.
+ * A modular breaker, an RCD or an RCBO (v0.9 E128, drawn as real ones are since v0.9 E272): 18 mm a module, light grey,
+ * its terminals on its shoulders, its curve and rating and its breaking capacity on its front, a window with a thin
+ * black handle in it, one across its poles. Behind the handle a mark, green above it while it's off and red below it
+ * while it's on (Simulate: *closed*). An RCBO's (`rcbo`) N and L side by side at its load end, its foot, and its test
+ * button; an RCD's test button. Drawn at 85 × 70 a module and made its size.
  */
-export function breakerModel(s: Size, poles: number, kind: "breaker" | "rcd", says: string): Solid[] {
-  const m = modular(s, "#e9eae7");
-  const mods = Math.min(poles, Math.max(1, Math.round(s.w / 18)));
-  const p = s.w / mods;
-  const cy = (m.y0 + m.y1) / 2;
-  const th = (m.y1 - m.y0) * 0.17;
-  const out: Solid[] = [...m.solids, ...poleScrews(s, poles, m.step)];
-  for (let i = 1; i < mods; i++) out.push(box(i * p - 0.15, 0.5, BACK, i * p + 0.15, s.h - 0.5, s.d + 0.05, "#b4b8ba"));
-  for (let i = 0; i < mods; i++) {
-    const x = (i + 0.5) * p;
-    out.push(box(x - p * 0.24, cy - th * 2.1, m.z, x + p * 0.24, cy + th * 2.1, m.z + 0.2, "#c9cccd"), box(x - p * 0.17, cy - th * 2.9, m.z, x + p * 0.17, cy - th * 2.35, m.z + 0.2, "#2f8f4a", { glow: "closed", on: "#d2281e" }));
-  }
-  out.push(
-    group("toggle", [s.w / 2, cy], [
-      ...Array.from({ length: mods }, (_, i) => box((i + 0.5) * p - p * 0.2, cy - th, m.z, (i + 0.5) * p + p * 0.2, cy + th, m.z + Math.min(9, s.d * 0.12), TONE.black, { m: "gloss" })),
-      ...(mods > 1 ? [box(p * 0.3, cy - th * 0.35, m.z + 4, s.w - p * 0.3, cy + th * 0.35, m.z + Math.min(8, s.d * 0.11), TONE.black, { m: "gloss" })] : []),
-    ], { dy: th * 1.05, to: { dy: -th * 1.05 } }),
-  );
-  if (kind === "rcd") out.push(box(s.w - p * 0.42, m.y1 - 6, m.z, s.w - p * 0.16, m.y1 - 2.2, m.z + 1.4, TONE.white), text(s.w - p * 0.29, m.y1 - 4.1, m.z + 1.45, 2, "T", TONE.black));
-  if (says) out.push(text(p * 0.5, m.y0 + 4.2, m.z + 0.06, Math.min(3, (p * 1.5) / says.length), says, "#33383d"));
-  return out;
+export function breakerModel(s: Size, poles: number, kind: "breaker" | "rcd", says: string, rcbo = false): Solid[] {
+  const [H, D] = [85, 70];
+  const mods = Math.max(1, Math.min(poles, Math.round(s.w / 18)));
+  const W = 18;
+  const C = "#e6e7e4";
+  const ink = "#3c4146";
+  const out: Solid[] = [];
+  for (let i = 0; i < mods; i++) mcbModule(i * W, W, rcbo && i === mods - 1, C, out);
+  const all = mods * W;
+  // Its marks: its rating, its breaking capacity in a box, its kind's.
+  if (says) out.push(text(all / 2, 27, D + 0.05, Math.min(4, (all * 1.6) / Math.max(3, says.length)), says, ink));
+  out.push(box(all / 2 - 5, 30, D, all / 2 + 5, 35.4, D + 0.05, ink), box(all / 2 - 4.7, 30.3, D + 0.05, all / 2 + 4.7, 35.1, D + 0.1, C), text(all / 2, 34.2, D + 0.12, 2.6, "6000", ink));
+  if (rcbo || kind === "rcd") out.push(round(all - 3, 39, 1.6, D, D + 1.5, "#4a6fb0", { m: "gloss" }), text(all - 3, 39.8, D + 1.55, 1.8, "T", TONE.white));
+  if (rcbo) out.push(text(all / 2, 22, D + 0.05, 2, "RCBO 30 mA", ink), text((mods - 1) * W + W * 0.255, 66, D + 0.05, 2.2, "N", "#2f6fd0"), text((mods - 1) * W + W * 0.745, 66, D + 0.05, 2.2, "L", ink));
+  // Its window: the mark behind its handle, green and red while it's on, and the handle in front, up while it's on.
+  const [w0, w1] = [41, 61];
+  out.push(box(2.2, w0, D - 5, all - 2.2, w1, D + 0.06, "#2a2c2e"));
+  out.push(box(3, w0 + 0.8, D + 0.06, all - 3, w1 - 0.8, D + 0.14, "#2a9a4b", { glow: "closed", on: "#d22a1f" }));
+  // A handle a module, joined by a bar across them where there's more than one (v0.9 E243).
+  const handle = (x0: number, x1: number, hy: number): Solid => prism([[hy, D + 0.1], [hy, D + 4], [hy + 1.2, D + 6], [hy + 5.2, D + 6], [hy + 6, D + 4], [hy + 6, D + 0.1]], [x0, x1], "#1d1f22", { axis: "x", m: "gloss" });
+  const hy = w1 - 7;
+  const handles = [...Array.from({ length: mods }, (_, i) => handle(i * W + 2.6, (i + 1) * W - 2.6, hy)), ...(mods > 1 ? [box(W / 2, hy + 2.2, D + 5, all - W / 2, hy + 3.8, D + 6.2, "#1d1f22", { m: "gloss" })] : [])];
+  out.push(group("toggle", [all / 2, (w0 + w1) / 2], handles, { dy: 0, to: { dy: w0 + 1 - hy } }));
+  return scaled(out, s.w / all, s.h / H, s.d / D);
 }
 
 /** A modular switch disconnector (v0.9 E158): 18 mm a pole, one red toggle across its poles, its strip green while it's on. */
@@ -125,6 +130,87 @@ function scaled(ss: readonly Solid[], kx: number, ky: number, kz: number): Solid
         };
     }
   });
+}
+
+/** A screw head standing proud of `z`: its recess, its silver head and its slot (v0.9 E272). */
+const head = (x: number, y: number, z: number, r: number, recess = "#141618"): Solid[] => [
+  round(x, y, r * 1.35, z - 0.05, z + 0.03, recess),
+  round(x, y, r, z + 0.03, z + 0.55, "#c4c8cc", { m: "steel" }),
+  box(x - r * 0.85, y - r * 0.13, z + 0.55, x + r * 0.85, y + r * 0.13, z + 0.65, "#1b1d20"),
+];
+/** A wire's way in, on a face looking up (`dir` -1) or down (1) the panel. */
+const entry = (x0: number, x1: number, y: number, z0: number, z1: number, dir: number): Solid => box(x0, y, z0, x1, y + dir * 0.25, z1, "#0c0d0e");
+/**
+ * A modular breaker's body a module of `W`, 85 high and 70 deep (v0.9 E272): its terminals on its shoulders, its window.
+ * A module at `x0`, its screws' heads at `ends` (one at each end, or an RCBO's two at its load end, its foot).
+ */
+function mcbModule(x0: number, W: number, rcbo: boolean, c: string, out: Solid[]): void {
+  const [H, D] = [85, 70];
+  out.push(prism([[0, 5], [0, 44], [11, 44], [13, 50], [19, 50], [19, D], [66, D], [66, 50], [72, 50], [74, 44], [H, 44], [H, 5]], [x0, x0 + W], c, { axis: "x" }));
+  out.push(box(x0 + 2, 30, 0, x0 + W - 2, 42, 5, "#b9bbb8"));
+  out.push(box(x0 - 0.05, 19, 20, x0, 66, D - 2, "#d7d8d5"), box(x0 + W, 19, 20, x0 + W + 0.05, 66, D - 2, "#d7d8d5"));
+  const term = (x: number, y: number, top: boolean, r = 3) => out.push(...head(x, y, 44, r), box(x - 3, top ? 0 : H, 22, x + 3, top ? -0.25 : H + 0.25, 32, "#0c0d0e"));
+  term(x0 + W / 2, 5.5, true);
+  if (rcbo) {
+    term(x0 + W * 0.255, 79.5, false, 2.4);
+    term(x0 + W * 0.745, 79.5, false, 2.4);
+  } else term(x0 + W / 2, 79.5, false);
+}
+/** A plug-in relay's socket's silver screw, its recess round it (v0.9 E272). */
+const silver = (x: number, y: number, z: number, r: number): Solid[] => [round(x, y, r * 1.3, z - 0.05, z + 0.03, "#141618"), round(x, y, r, z + 0.03, z + 0.6, "#c9cdd1", { m: "steel" }), box(x - r * 0.85, y - r * 0.13, z + 0.6, x + r * 0.85, y + r * 0.13, z + 0.7, "#3a3e42")];
+/** A pluggable terminal on a part's front, green (v0.9 E272): its screws to the front, its wires in from above (`dir` -1) or below (1). */
+function plug(x0: number, x1: number, y0: number, y1: number, z: number, n: number, dir: number, out: Solid[], c = "#2fa24a", c2 = "#278a3e"): void {
+  out.push(box(x0, y0, z - 2, x1, y1, z + 9, c));
+  const p = (x1 - x0) / n;
+  for (let i = 0; i < n; i++) {
+    const cx = x0 + (i + 0.5) * p;
+    out.push(box(cx - p / 2 + 0.15, y0, z + 9, cx - p / 2 + 0.45, y1, z + 9.05, c2));
+    out.push(...head(cx, (y0 + y1) / 2 + dir * 0.8, z + 9, Math.min(1.7, p * 0.32), c2));
+    const ey = dir < 0 ? y0 : y1;
+    out.push(box(cx - p * 0.3, ey, z + 1, cx + p * 0.3, ey + dir * 0.25, z + 6, "#0b0c0d"));
+  }
+}
+/** A metal-cased DIN supply's body (v0.9 E272): its grey case, its top vented, its front grey above and slate blue below. */
+function supplyBody(W: number, H: number, D: number, out: Solid[]): void {
+  out.push(box(0, 0, 5, W, H, D - 1, "#c3c8cc", { m: "metal" }), box(1, 1, 0, W - 1, H - 1, 5, "#3a3f44"));
+  for (let r = 0; r < 9; r++)
+    for (let c = 0; c < 6; c++) {
+      const [x, z] = [5 + c * 6 + (r % 2) * 3, 14 + r * 9.5];
+      if (x < W - 3) out.push(round(x, z, 1.9, -0.2, 0.3, "#24282c", { axis: "y", sides: 6 }));
+    }
+  out.push(box(1.2, 1.2, D - 1, W - 1.2, H - 1.2, D, "#d5dade"));
+  out.push(prism([[1.2, H * 0.55], [W - 1.2, H * 0.47], [W - 1.2, H - 1.2], [1.2, H - 1.2]], [D, D + 0.25], "#34536e"));
+}
+const lamp = (x: number, y: number, z: number, r: number, key: string | null, on: string, off: string): Solid => round(x, y, r, z, z + 0.6, off, { m: "lens", ...(key ? { glow: key, on } : {}) });
+/**
+ * A DC UPS on a rail (v0.9 E272; cased as a supply before): the same body, its alarm contacts' green terminal at its top and
+ * its battery's and its DC's at its foot, three lights, *DC OK* lit while it's supplied (Simulate: *power*), *BAT FAIL*
+ * and *BAT DISCH.* unlit, as Simulate knows nothing of its battery. Drawn 40 × 125 × 113 and made its size. One that
+ * gives AC is a *UPS* on its front, not a DC one.
+ */
+export function upsModel(s: Size, out: string, ac = false): Solid[] {
+  const [W, H, D] = [40, 125, 113];
+  const o: Solid[] = [];
+  supplyBody(W, H, D, o);
+  plug(4, W - 4, 6, 15, D, 6, -1, o);
+  const ink = "#3a4148";
+  (
+    [
+      ["DC OK", "power", "#35e06a"],
+      ["BAT FAIL", null, "#ff3b2e"],
+      ["BAT DISCH.", null, "#ffab1f"],
+    ] as const
+  ).forEach(([l, k, c], i) => {
+    const y = 23 + i * 6;
+    o.push(lamp(7, y, D, 1.3, k, c, "#3b3f43"), text(10, y + 1, D + 0.05, 2, l, ink, { anchor: "start" }));
+  });
+  o.push(box(25, 21, D, 37, 25, D + 0.05, ink), box(25.3, 21.3, D + 0.05, 36.7, 24.7, D + 0.1, "#d5dade"));
+  for (let i = 0; i < 6; i++) o.push(round(26.2 + i * 2, 23, 0.7, D + 0.1, D + 0.15, ink));
+  o.push(text(5, 78, D + 0.3, 3.2, ac ? "UPS" : "DC UPS", "#eef2f5", { anchor: "start" }));
+  if (out) o.push(text(5, 84, D + 0.3, 2.2, `Output ${out}`, "#b9c8d6", { anchor: "start" }));
+  o.push(text(11, 100, D + 0.3, 2, "BAT", "#eef2f5"), text(29, 100, D + 0.3, 2, "DC", "#eef2f5"), text(W / 2, 104, D + 0.3, 2.2, "+     -  |  -     +", "#eef2f5"));
+  plug(4, W - 4, 108, 118, D, 4, 1, o);
+  return scaled(o, s.w / W, s.h / H, s.d / D);
 }
 
 /**
@@ -266,35 +352,58 @@ export function rotaryModel(s: Size, poles: number, door: boolean): Solid[] {
   ];
 }
 
-/** A plug-in relay on its base: the stepped base with its screws, the relay in its clear case with its coil and contacts, its test button, its light and flag, and the clip that holds it. */
-export function relayModel(s: Size): Solid[] {
-  const { w, h, d } = s;
-  const base = d * 0.42;
-  const [y0, y1] = [h * 0.24, h * 0.76];
-  const out: Solid[] = [
-    prism([[0, BACK], [0, base * 0.72], [h * 0.12, base * 0.72], [h * 0.12, base * 1.1], [h * 0.23, base * 1.1], [h * 0.23, base], [h * 0.77, base], [h * 0.77, base * 1.1], [h * 0.88, base * 1.1], [h * 0.88, base * 0.72], [h, base * 0.72], [h, BACK]], [0.2, w - 0.2], TONE.black, { axis: "x" }),
-  ];
-  const n = Math.max(2, Math.round(w / 7));
-  for (let i = 0; i < n; i++) {
-    const x = ((i + 0.5) * w) / n;
-    for (const [y, z] of [[h * 0.06, base * 0.72], [h * 0.175, base * 1.1], [h * 0.825, base * 1.1], [h * 0.94, base * 0.72]] as const) out.push(...screw(x, y, z, Math.min(1.8, (w / n) * 0.24)));
+/**
+ * A plug-in relay on its socket (v0.9 E128, drawn as a real one is since v0.9 E272), 2 or 4 changeovers (`co`), as wide as
+ * its device: the socket dark grey, its release clip orange at its foot, the commons' terminals at its bottom with A1 and A2
+ * just above them, the relay's seat, and its NC and NO above it at the top, each terminal's number by it (11, 21…; A1,
+ * A2; 14, 12…), silver screws, ribs between the terminals. The relay its long side out, in a clear case with its works
+ * inside, a red flag in its corner (worked by hand: it stays put in Simulate) and a small red light, lit while its coil's
+ * energised (Simulate: *coil*). Drawn 78 high and 59.2 deep and made its size.
+ */
+export function relayModel(s: Size, co: 2 | 4 = 4): Solid[] {
+  const W = s.w;
+  // Its flag's top the front.
+  const [H, D] = [78, 59.2];
+  const out: Solid[] = [];
+  out.push(prism([[0, 5], [0, 17], [10, 17], [10, 24], [20, 24], [20, 21], [49, 21], [49, 24], [59, 24], [59, 17], [72, 17], [72, 5]], [0, W], "#2d3034", { axis: "x" }));
+  out.push(box(1, 30, 0, W - 1, 42, 5, "#24272a"));
+  const p = W / co;
+  const xs = Array.from({ length: co }, (_, i) => (i + 0.5) * p);
+  // Its ribs, between the terminals: clear of their screws.
+  for (let i = 1; i < co; i++) for (const [y0, y1] of [[0, 20], [49, 72]] as const) out.push(box(i * p - 0.2, y0, 5, i * p + 0.2, y1, 24.05, "#1d1f22"));
+  const r = Math.min(2.1, p * 0.31);
+  const ink = "#d9dcde";
+  const row = (y: number, z: number, outer: number | null, labels: string[], at = xs) =>
+    labels.forEach((l, i) => {
+      out.push(...silver(at[i]!, y, z, r), text(at[i]!, y + (outer === -1 ? 4.5 : -3.2), z + 0.05, 1.7, l, ink));
+      if (outer !== null) out.push(entry(at[i]! - r, at[i]! + r, outer === -1 ? 0 : 72, 7, 13, outer));
+    });
+  const n = (a: number) => xs.map((_, i) => String((i + 1) * 10 + a));
+  row(5, 17, -1, n(4));
+  row(14.5, 24, null, n(2));
+  for (const x of xs) out.push(box(x - r, 10, 18, x + r, 9.75, 22, "#0c0d0e"));
+  const coil = [W * 0.24, W * 0.76];
+  row(53.5, 24, null, ["A1", "A2"], coil);
+  for (const x of coil) out.push(box(x - 2, 59, 18, x + 2, 59.25, 22, "#0c0d0e"));
+  row(66, 17, 1, n(1));
+  out.push(text(W / 2, 47.2, 21.05, 1.6, `${co} CO`, "#8b9196"));
+  out.push(box(W / 2 - Math.min(5.5, W * 0.35), 72, 4, W / 2 + Math.min(5.5, W * 0.35), 78, 11, "#ef7d1d"), box(W / 2 - Math.min(5.5, W * 0.35), 76, 11, W / 2 + Math.min(5.5, W * 0.35), 78, 15, "#ef7d1d"));
+  // The relay, its long side out: clear, its works inside.
+  const RW = Math.min(W - 2, co > 2 ? 21 : 13.5);
+  const [rx, cx] = [(W - RW) / 2, W / 2];
+  const [y0, y1, zb, zt] = [21, 48.5, 21, 57];
+  out.push(box(rx, y0, zb, rx + RW, y1, zb + 3.5, "#e7e8e5"));
+  out.push(box(rx + 2, y0 + 1.5, zb + 3.5, rx + RW - 2, y0 + 14, zt - 9, "#d6dade"));
+  out.push(round(cx, y0 + 20, Math.min(5.2, RW * 0.3), zb + 6, zt - 6, "#b96a32"));
+  out.push(box(rx + 3, y0 + 2, zt - 8, rx + RW - 3, y0 + 16, zt - 3.5, "#f0965a"), box(rx + RW * 0.25, y0 + 4, zt - 3, rx + RW * 0.75, y0 + 13, zt - 1.2, "#f6f6f4"));
+  for (let i = 0; i < co; i++) {
+    const x = rx + ((i + 0.5) * RW) / co;
+    out.push(box(x - 0.6, y0 + 15, zb + 4, x + 0.6, y0 + 17, zt - 4, "#c9a24a", { m: "metal" }));
   }
-  const e = w * 0.07;
-  out.push(
-    // Its coil and its contacts, seen through the case.
-    round(w / 2, (y0 + y1) / 2 + h * 0.06, w * 0.24, base + 3, d * 0.82, "#c9c2a8"),
-    round(w / 2, (y0 + y1) / 2 + h * 0.06, w * 0.3, d * 0.8, d * 0.84, "#7d848a", SCREW),
-    ...[0.22, 0.4, 0.6, 0.78].map((f) => box(w * f - 0.8, y0 + h * 0.05, base + 4, w * f + 0.8, y0 + h * 0.13, d * 0.86, TONE.brass, SCREW)),
-    box(e, y0, base, w - e, y1, d, "#8fb6d6", { m: "clear" }),
-    // On its front: its light, its flag and its test button.
-    led(w * 0.32, y0 + h * 0.045, d, Math.min(2.2, w * 0.1), "coil", "#ff8a1e", "#5a3a1e"),
-    box(w * 0.55, y0 + h * 0.03, d, w * 0.8, y0 + h * 0.06, d + 0.3, "#3a4147", { glow: "coil", on: "#ff5a36" }),
-    round(w * 0.5, y1 - h * 0.05, Math.min(2.6, w * 0.11), d, d + 1.2, TONE.orange),
-    // Its clip, over both ends.
-    ...[y0, y1].map((y, i) => box(w * 0.2, i ? y : y - 1.2, base, w * 0.8, i ? y + 1.2 : y, d + 1.6, TONE.black)),
-    ...[y0 - 1.2, y1 - 2.5].map((y) => box(w * 0.2, y, d, w * 0.8, y + 3.7, d + 1.6, TONE.black)),
-  );
-  return out;
+  out.push(box(rx, y0, zb + 3.5, rx + RW, y1, zt, "#b9cbd8", { m: "clear" }));
+  out.push(box(rx + RW - 6.5, y0 + 1.2, zt, rx + RW - 1.4, y0 + 3.8, zt + 2.2, "#d5231a", { m: "gloss" }), round(rx + RW - 2.8, y0 + 5.5, 1.7, zt, zt + 1.4, "#d5231a", { m: "gloss" }));
+  out.push(round(rx + 3.2, y0 + 3.2, 1.1, zt, zt + 0.5, "#5c2420", { m: "lens", glow: "coil", on: "#ff3426" }));
+  return scaled(out, 1, s.h / H, s.d / D);
 }
 
 /** A dial with a pointer, `r` its knob. */
@@ -578,17 +687,34 @@ export function stripModel(s: Size, bits: readonly StripBit[]): Solid[] {
   return out;
 }
 
-/** A distribution block: its conductor's colour, a row of screws along it, under a clear cover. */
-export function blockModel(s: Size, ways: number, c: string): Solid[] {
-  const { w, h, d } = s;
-  const along = w >= h;
-  const n = Math.max(2, Math.min(ways, Math.floor((along ? w : h) / 7)));
-  return [
-    box(0, 0, BACK, w, h, d * 0.8, c),
-    box(along ? 1.5 : w * 0.28, along ? h * 0.28 : 1.5, d * 0.8, along ? w - 1.5 : w * 0.72, along ? h * 0.72 : h - 1.5, d * 0.86, TONE.brass, SCREW),
-    ...Array.from({ length: n }, (_, i) => (along ? screw(((i + 0.5) * w) / n, h / 2, d * 0.86, Math.min(3, h * 0.14)) : screw(w / 2, ((i + 0.5) * h) / n, d * 0.86, Math.min(3, w * 0.14)))).flat(),
-    box(0.4, 0.4, d * 0.8, w - 0.4, h - 0.4, d, "#c7dbe8", { m: "clear" }),
-  ];
+/**
+ * A distribution block (v0.9 E128, drawn as real ones are since v0.9 E272): a block a pole, solid in the colour of what it
+ * carries (`c`), its name on its front (`name`: L1, N, or the earth's mark), one screw for its cover; its cables in at its
+ * top and out at its foot, more ways at the top as it's wider (`ways`: three over two, apart, to start). Drawn 22 × 48 ×
+ * 38 and made its size.
+ */
+export function blockModel(s: Size, ways: number, c: string, name = "", earth = false): Solid[] {
+  const [w, h, d] = [22, 48, 38];
+  const ink = earth ? "#1d5a1a" : c === "#22262a" || c === "#7a4a24" || c === "#2b62b8" || c === "#b5271d" ? "#f2ece6" : "#3a3f44";
+  const out: Solid[] = [box(0, 0, 2, w, h, d, c, { m: "gloss" }), box(1, 1, 0, w - 1, h - 1, 2, "#2a2d30"), box(1.2, 1.2, d, w - 1.2, h * 0.68, d + 0.6, c, { m: "gloss" })];
+  if (earth) {
+    out.push(ring(w / 2, 15, 4.6, 5.4, d + 0.6, d + 0.7, ink));
+    for (const [k, y] of [[3, 13.2], [2.1, 15.4], [1.2, 17.4]] as const) out.push(box(w / 2 - k, y, d + 0.6, w / 2 + k, y + 0.6, d + 0.7, ink));
+    out.push(box(w / 2 - 0.3, 10.8, d + 0.6, w / 2 + 0.3, 13.2, d + 0.7, ink));
+  } else if (name) out.push(text(w / 2, 18, d + 0.65, Math.min(7, 30 / Math.max(1, name.length)), name, ink));
+  out.push(box(7, h * 0.74, d - 1, w - 7, h * 0.74 + 7, d, "#141618"), ...head(w / 2, h * 0.74 + 3.5, d - 0.5, 1.9));
+  // Its ways: more at the top than the foot, at least one each.
+  const top = Math.max(1, Math.ceil(ways * 0.6));
+  const foot = Math.max(1, ways - top);
+  for (let i = 0; i < top; i++) {
+    const k = (i + 0.5) / top;
+    out.push(box(w * k - Math.min(2.4, w / top / 2.4), -0.25, 10, w * k + Math.min(2.4, w / top / 2.4), 0, 22, "#0b0c0d"));
+  }
+  for (let i = 0; i < foot; i++) {
+    const k = foot === 1 ? 0.5 : 0.25 + (0.5 * i) / (foot - 1);
+    out.push(box(w * k - 2.6, h, 10, w * k + 2.6, h + 0.25, 23, "#0b0c0d"));
+  }
+  return scaled(out, s.w / w, s.h / h, s.d / d);
 }
 
 /** An energy or a usage meter on its rail: its display, its pulse light and its buttons. */
@@ -682,20 +808,25 @@ export function socketModel(s: Size, gangs?: 1 | 2, rcd = true): Solid[] {
   return out;
 }
 
-/** A DIN rail power supply: a metal case with its vents, its terminals at each end, its light and its adjuster. */
-export function supplyModel(s: Size, says: string): Solid[] {
-  const { w, h, d } = s;
-  const n = Math.max(3, Math.min(10, Math.round(w / 8)));
-  const ends = (y: number): Solid[] => [box(w * 0.05, y, d, w * 0.95, y + h * 0.09, d + 0.4, TONE.black), ...Array.from({ length: n }, (_, i) => screw(w * 0.05 + ((i + 0.5) * w * 0.9) / n, y + h * 0.045, d + 0.4, Math.min(2.2, (w / n) * 0.26))).flat()];
-  return [
-    box(0, 0, BACK, w, h, d, "#c6cbce", { m: "metal" }),
-    ...Array.from({ length: Math.floor((d - 24) / 6) }, (_, i) => box(w * 0.12, -0.05, 14 + i * 6, w * 0.88, 0.2, 16.5 + i * 6, TONE.black)),
-    ...ends(h * 0.03),
-    ...ends(h * 0.88),
-    led(w * 0.5, h * 0.22, d, Math.min(2.4, w * 0.06), "power", "#35e06a"),
-    ...dial(w * 0.5, h * 0.31, d, Math.min(3, w * 0.07), TONE.blue, 40),
-    ...(says ? [text(w / 2, h * 0.52, d + 0.1, Math.min(6, (w * 1.4) / says.length), says, "#33383d")] : []),
-  ];
+/**
+ * A DC power supply on a rail (v0.9 E128, drawn as a real one is since v0.9 E272): a light grey metal case, its top
+ * vented, its front grey above and slate blue below; its input's green pluggable terminal at its top and its output's at
+ * its foot, as on the schematic; *DC OK* lit green while it's supplied (Simulate: *power*) and its voltage's adjuster.
+ * What it gives (`out`) on its front. Drawn 40 × 125 × 113 and made its size.
+ */
+export function supplyModel(s: Size, out: string): Solid[] {
+  const [W, H, D] = [40, 125, 113];
+  const o: Solid[] = [];
+  supplyBody(W, H, D, o);
+  plug(4, W - 4, 6, 15, D, 3, -1, o);
+  o.push(text(W / 2, 19.5, D + 0.05, 2.2, "L    N    PE", "#3a4148"));
+  o.push(lamp(9, 27, D, 1.4, "power", "#35e06a", "#2a4a33"), text(13, 28, D + 0.05, 2.2, "DC OK", "#3a4148", { anchor: "start" }));
+  o.push(ring(9, 34, 0.9, 1.8, D, D + 0.8, "#9aa0a5", { m: "metal" }), text(13, 35, D + 0.05, 2.2, "V ADJ", "#3a4148", { anchor: "start" }));
+  o.push(text(5, 78, D + 0.3, 3.2, "DC power supply", "#eef2f5", { anchor: "start" }));
+  if (out) o.push(text(5, 84, D + 0.3, 2.2, `Output ${out}`, "#b9c8d6", { anchor: "start" }));
+  o.push(text(W / 2, 104, D + 0.3, 2.2, "+     +     -     -", "#eef2f5"));
+  plug(4, W - 4, 108, 118, D, 4, 1, o);
+  return scaled(o, s.w / W, s.h / H, s.d / D);
 }
 
 /** A network switch, or another piece of network equipment: its ports in two columns, a link light by each. */
@@ -829,19 +960,60 @@ export function moduleModel(s: Size, f: ModuleFace): Solid[] {
   return out;
 }
 
-/** A control transformer: its foot, its core, its two windings and its terminal board. */
-export function transformerModel(s: Size): Solid[] {
-  const { w, h, d } = s;
-  return [
-    ...[0, 1].map((i) => box(i ? w * 0.88 : 0, h * 0.06, 0, i ? w : w * 0.12, h * 0.94, 3, TONE.zinc, SCREW)),
-    ...[0.06, 0.94].flatMap((x) => [h * 0.14, h * 0.86].flatMap((y) => screw(w * x, y, 3, Math.min(3, w * 0.035)))),
-    box(w * 0.08, h * 0.2, 2, w * 0.92, h * 0.8, d * 0.8, "#4a5056", { m: "metal" }),
-    ...Array.from({ length: 6 }, (_, i) => box(w * 0.08 - 0.1, h * 0.2 + ((i + 0.5) * h * 0.6) / 6, 2, w * 0.92 + 0.1, h * 0.2 + ((i + 0.5) * h * 0.6) / 6 + 0.4, d * 0.8 + 0.1, "#2f3438")),
-    ...[0.3, 0.7].map((x) => round(w * x, h * 0.5, Math.min(w * 0.17, h * 0.3), d * 0.2, d * 0.86, TONE.copper, { e: 2 })),
-    box(w * 0.1, h * 0.04, d * 0.66, w * 0.9, h * 0.2, d, TONE.black),
-    box(w * 0.1, h * 0.8, d * 0.66, w * 0.9, h * 0.96, d, TONE.black),
-    ...[0.12, 0.88].flatMap((y) => [0.2, 0.35, 0.5, 0.65, 0.8].flatMap((x) => screw(w * x, h * y, d, Math.min(2.4, w * 0.03)))),
-  ];
+/**
+ * A control transformer (v0.9 E128, drawn as a real one is since v0.9 E272): screwed down on a steel foot with slotted
+ * holes; its iron core's layers, grey and finely lined, its windings' black wrap showing each side of it, their carrier
+ * pale yellow where it meets the terminals; a white label on the core's front, its rating; its ELV terminals at one end and
+ * its LV ones and its earth at the other, orange (the earth green and yellow), each with its white label, its pins'.
+ * Drawn 84 × 104 × 74 and made its size.
+ */
+export function transformerModel(s: Size, says: { va: string; lv: string; elv: string } = { va: "", lv: "230V", elv: "24V" }): Solid[] {
+  const [W, H, D] = [84, 104, 74];
+  const [CORE, LINE, WRAP, BOB, OR, OR2] = ["#8e9296", "#6c7175", "#1d1e20", "#d8cd86", "#e8732b", "#cf5f1d"];
+  const metal = { m: "metal" as const };
+  const out: Solid[] = [];
+  // Its foot, screwed down, slotted at each end.
+  out.push(box(0, 34, 0, W, 70, 2, "#aab0b4", metal));
+  for (const x of [5, W - 13]) for (const y of [38, 62]) out.push(box(x, y, 2, x + 8, y + 3.4, 2.1, "#262a2e"));
+  out.push(box(10, 34, 2, 12, 70, 16, "#aab0b4", metal), box(W - 12, 34, 2, W - 10, 70, 16, "#aab0b4", metal));
+  // Its windings, wrapped black, out past the core each way; the bobbin's pale flanges.
+  out.push(prism([[20, 6], [20, D - 24], [24, D - 19], [80, D - 19], [84, D - 24], [84, 6]], [17, W - 17], WRAP, { axis: "x" }));
+  for (const y of [18, 84]) out.push(box(13, y, 4, W - 13, y + 2, D - 16, BOB));
+  // The core, its layers in fine lines.
+  out.push(box(12, 30, 2, W - 12, 74, D - 9, CORE, metal));
+  for (let y = 31; y < 74; y += 1.25) out.push(box(12, y, D - 9, W - 12, y + 0.3, D - 8.95, LINE), box(11.95, y, 2, 12, y + 0.3, D - 9, LINE), box(W - 12, y, 2, W - 11.95, y + 0.3, D - 9, LINE));
+  for (const x of [17, W - 17]) for (const [y0, y1] of [[27.5, 30], [74, 76.5]] as const) for (const z of [9, D - 15]) out.push(round(x, z, 2.6, y0, y1, "#c7cbce", { axis: "y", sides: 6, m: "steel" }));
+  // Its label.
+  const ink = "#2a2d30";
+  out.push(box(17, 37, D - 9, W - 17, 67, D - 8.7, "#f3f2ec"));
+  out.push(text(42, 42.5, D - 8.6, 3.2, "Control transformer", ink), ...(says.va ? [text(42, 47.5, D - 8.6, 2.4, `${says.va}   50/60 Hz`, "#555b60")] : []));
+  out.push(box(18, 50, D - 8.65, W - 18, 50.3, D - 8.6, "#9aa0a4"), box(41.85, 50, D - 8.65, 42.15, 66, D - 8.6, "#9aa0a4"));
+  out.push(text(29.5, 55, D - 8.6, 2.3, "Primary", "#555b60"), text(29.5, 61, D - 8.6, 3, says.lv.replace(/V$/, " V"), ink), text(54.5, 55, D - 8.6, 2.3, "Secondary", "#555b60"), text(54.5, 61, D - 8.6, 3, says.elv.replace(/V$/, " V"), ink));
+  // The terminals' carriers, with their combs.
+  for (const [y0, y1] of [[8, 20], [84, 96]] as const) {
+    out.push(box(10, y0, D - 30, W - 10, y1, D - 24, BOB));
+    for (let x = 12; x < W - 12; x += 7) out.push(box(x, y0 + 2, D - 24, x + 3.5, y1 - 2, D - 19, BOB));
+  }
+  // Its terminals: the ELV pair at one end, the earth and the LV pair at the other, each with its label at its outer end.
+  const term = (x: number, top: boolean, c: string, label: string, earth = false) => {
+    const [y0, y1] = top ? [0, 22] : [82, 104];
+    const w = 11.5;
+    out.push(box(x, y0, D - 30, x + w, y1, D, c));
+    out.push(box(x - 0.2, top ? y0 + 9 : y1 - 15, D - 30, x + w + 0.2, top ? y0 + 15 : y1 - 9, D - 3, earth ? "#4a9a33" : OR2));
+    if (earth) for (const k of [0, 1, 2]) out.push(box(x + 1 + k * 3.6, y0 + 2, D, x + 2.6 + k * 3.6, y1 - 2, D + 0.05, "#e6d64a"));
+    out.push(...head(x + w / 2, top ? y0 + 12 : y1 - 12, D - 0.55, 3.1));
+    out.push(entry(x + 2.5, x + w - 2.5, top ? y0 : y1, D - 24, D - 14, top ? -1 : 1));
+    if (label) {
+      const ly = top ? y0 : y1 - 6;
+      out.push(box(x + 0.6, ly + 0.3, D, x + w - 0.6, ly + 5.7, D + 0.25, "#f6f6f2"), text(x + w / 2, ly + 4.4, D + 0.3, Math.min(3, 18 / Math.max(2, label.length)), label, ink));
+    }
+  };
+  term(30, true, OR, says.elv);
+  term(42.5, true, OR, "0V");
+  term(23.5, false, "#5cb83c", "", true);
+  term(36, false, OR, "0V");
+  term(48.5, false, OR, says.lv);
+  return scaled(out, s.w / W, s.h / H, s.d / D);
 }
 
 /** A variable speed drive: its case, its vents, its keypad and display, and its terminal cover. */
@@ -1031,4 +1203,4 @@ export function sledModel(s: Size): Solid[] {
 }
 
 /** How deep a part stands with no depth set, mm, by what it is: a stand-in, never checked against. */
-export const USUAL_DEPTH: Record<string, number> = { pocket: 30, sled: 200, breaker: 70, mccb: 70, switch: 70, rotary: 75, blockSwitch: 96, relay: 75, timer: 75, contactor: 85, fuse: 70, strip: 45, block: 45, meter: 65, socket: 55, psu: 115, net: 105, module: 60, transformer: 85, drive: 165, battery: 65, heater: 60, fan: 60, filter: 30, light: 30, doorSwitch: 30 };
+export const USUAL_DEPTH: Record<string, number> = { pocket: 30, sled: 200, breaker: 70, mccb: 70, switch: 70, rotary: 75, blockSwitch: 96, relay: 75, timer: 75, contactor: 85, fuse: 70, strip: 45, block: 45, meter: 65, socket: 55, psu: 115, ups: 115, net: 105, module: 60, transformer: 85, drive: 165, battery: 65, heater: 60, fan: 60, filter: 30, light: 30, doorSwitch: 30 };

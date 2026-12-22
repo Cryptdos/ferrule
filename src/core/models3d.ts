@@ -186,8 +186,48 @@ export function estopModel(f: DoorFit, contacts: readonly Contact[] = ["nc"]): S
   ];
 }
 
-/** A 22 mm selector (v0.9 E151): its bezel, its knob with a bar grip and a white line along where it points. A key in place of the grip for a key switch. */
-export function selectorModel(f: DoorFit, turn: number, key: boolean, contacts: readonly Contact[] = ["no"]): Solid[] {
+/** Which side of a selector's back a contact block goes (v0.9 E272): that of the position that works it, or the middle. */
+export type BlockSide = "left" | "middle" | "right";
+/**
+ * What's behind a 2 or 3 position selector (v0.9 E272): its neck, its nut and its collar, as a button's; its contact
+ * blocks in a column each side for the position that works them, one behind another, so the more a position has the
+ * further they reach in; a lit one's lamp block, and any contact whose position isn't known, in the middle. The deepest
+ * column reaches the part's depth.
+ */
+function behindSides(f: DoorFit, contacts: readonly { c: Contact; side: BlockSide }[], lit = false): Solid[] {
+  const [cx, cy, r] = [f.w / 2, f.h / 2, radius(f)];
+  const deep = Math.min(13, f.d * 0.28);
+  const n = neck(f, -f.gap - deep);
+  const back = n.nut - Math.min(7, f.d * 0.14);
+  const half = r * 1.08;
+  const out: Solid[] = [...n.solids, box(cx - half, cy - half, n.nut, cx + half, cy + half, back, TONE.dark), box(cx + half * 0.5, cy - half - r * 0.12, n.nut - 0.5, cx + half, cy - half, back + 0.5, TONE.grey)];
+  const cols: Record<BlockSide, (Contact | "lamp")[]> = { left: [], middle: lit ? ["lamp"] : [], right: [] };
+  for (const k of contacts) cols[k.side].push(k.c);
+  const most = Math.max(1, cols.left.length, cols.middle.length, cols.right.length);
+  const long = (f.gap + f.d + back) / most;
+  const wide = (half * 2) / 3;
+  for (const [side, list] of Object.entries(cols) as [BlockSide, (Contact | "lamp")[]][]) {
+    const x = cx + (side === "left" ? -wide : side === "right" ? wide : 0);
+    list.forEach((b, i) => {
+      const [z0, z1] = [back - i * long, back - (i + 1) * long + (i + 1 < most ? 0.4 : 0)];
+      out.push(box(x - wide / 2 + 0.25, cy - half * 0.94, z0, x + wide / 2 - 0.25, cy + half * 0.94, z1, b === "lamp" ? TONE.white : "#202326"));
+      for (const s of [-1, 1]) {
+        const y = cy + s * half * 0.62;
+        const q = Math.min(2.4, wide * 0.3);
+        out.push(round(x, y, q * 1.25, z1, z1 - 0.1, TONE.black), round(x, y, q, z1 - 0.1, z1 - 0.7, TONE.brass, { m: "metal" }), box(x - q * 0.8, y - 0.35, z1 - 0.82, x + q * 0.8, y + 0.35, z1 - 0.7, TONE.black));
+      }
+      if (b !== "lamp") out.push(box(x - wide / 2 + 0.1, cy - half * 0.3, z0 - 1, x + wide / 2 - 0.1, cy + half * 0.3, z1 + 1, b === "no" ? "#2a9a4b" : TONE.red));
+    });
+  }
+  return out;
+}
+
+/**
+ * A 22 mm selector (v0.9 E151): its bezel, its knob with a bar grip and a white line along where it points. A key in place
+ * of the grip for a key switch. Its contact blocks by the side of the position that works each (v0.9 E272), where `sides`
+ * says; else three abreast, as a button's.
+ */
+export function selectorModel(f: DoorFit, turn: number, key: boolean, contacts: readonly Contact[] = ["no"], sides?: readonly BlockSide[]): Solid[] {
   const [cx, cy, r, p] = [f.w / 2, f.h / 2, radius(f), f.proud];
   const knob: Solid[] = key
     ? [round(cx, cy, r * 0.62, 0, p * 0.42, TONE.steel, { m: "metal", e: 0.6 }), box(cx - r * 0.06, cy - r * 0.3, p * 0.42, cx + r * 0.06, cy + r * 0.3, p * 0.7, TONE.zinc, { m: "metal" }), ring(cx, cy, r * 0.26, r * 0.6, p * 0.7, p * 0.78, TONE.black)]
@@ -196,7 +236,8 @@ export function selectorModel(f: DoorFit, turn: number, key: boolean, contacts: 
         prism([[cx - r * 0.2, cy - r * 0.8], [cx + r * 0.2, cy - r * 0.8], [cx + r * 0.24, cy + r * 0.8], [cx - r * 0.24, cy + r * 0.8]], [p * 0.5, p], TONE.black, { m: "gloss" }),
         box(cx - r * 0.06, cy - r * 0.74, p, cx + r * 0.06, cy - r * 0.2, p + 0.25, TONE.white),
       ];
-  return [...facePlate(f), ring(cx, cy, r * 0.8, r, 0, p * 0.28, TONE.bezel, { m: "metal", e: p * 0.06 }), group("turn", [cx, cy], knob, { turn }), ...behind(f, contacts)];
+  const back = sides ? behindSides(f, contacts.map((c, i) => ({ c, side: sides[i] ?? "middle" }))) : behind(f, contacts);
+  return [...facePlate(f), ring(cx, cy, r * 0.8, r, 0, p * 0.28, TONE.bezel, { m: "metal", e: p * 0.06 }), group("turn", [cx, cy], knob, { turn }), ...back];
 }
 
 /** Words round a knob, each where its position is, `R` out from the middle. */

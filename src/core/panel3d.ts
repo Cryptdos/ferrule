@@ -8,16 +8,16 @@ import { DOOR_FRAME, FRAME_FACE, frameLayout, onFrame, boxOf, buttonColourOf, de
 import { resolveFields } from "./fields";
 import { lockKey, lockModel, lockSaid } from "./doorlock";
 import { GLAND_PLATE, bareCutout, canopyModel, glandPlates, glandScrews, glandSide, type GlandPlate } from "./forshow";
-import { buttonModel, camModel, doorFrameModel, doorFurniture, doorMeterModel, edgingModel, ovalEdgingModel, estopModel, frameModel, glandModel, grommetModel, handleModel, lampModel, plateModel, screenModel, selectorModel, shaftModel, TONE, type Contact, type DoorFit } from "./models3d";
+import { buttonModel, camModel, doorFrameModel, type BlockSide, doorFurniture, doorMeterModel, edgingModel, ovalEdgingModel, estopModel, frameModel, glandModel, grommetModel, handleModel, lampModel, plateModel, screenModel, selectorModel, shaftModel, TONE, type Contact, type DoorFit } from "./models3d";
 import type { Element, GaItem, GlandSide, IoPoint, Page, PanelWall, PlantItem, Project } from "./model";
-import { pocketModel, sledModel, batteryModel, blockModel, blockSwitchModel, breakerModel, mccbModel, contactorModel, doorSwitchModel, driveModel, earthBarModel, filterModel, fuseModel, heaterModel, lightModel, meterModel, moduleModel, type Carries, type ModuleFace, netSwitchModel, panModel, PAN_COLOURS, railModel, relayModel, rotaryModel, socketModel, stripModel, supplyModel, switchModel, thermostatDial, timerModel, transformerModel, trunkingModel, USUAL_DEPTH, type Size, type Toward } from "./partmodels";
+import { pocketModel, sledModel, batteryModel, blockModel, blockSwitchModel, breakerModel, mccbModel, contactorModel, doorSwitchModel, driveModel, earthBarModel, filterModel, fuseModel, heaterModel, lightModel, meterModel, moduleModel, type Carries, type ModuleFace, netSwitchModel, panModel, PAN_COLOURS, railModel, relayModel, rotaryModel, socketModel, stripModel, supplyModel, switchModel, thermostatDial, timerModel, transformerModel, trunkingModel, upsModel, USUAL_DEPTH, type Size, type Toward } from "./partmodels";
 import { panFreePoles, panOf, panParts, panSeats } from "./pan";
 import { secondLabels } from "./devicelabels";
 import { isGeneric } from "./stands";
 import { fitPlateText, fitPlateWords, legendPlateBox, plateColours, plateLineSizes, plateLinesLayout, plateRoom, plateTextBox, symbolPaths } from "./plates";
 import { box as solid, round, text, type Solid } from "./solids";
 import { holdsTag } from "./strips";
-import { contactKind, contactOperator, terminalNames } from "./symbols";
+import { contactKind, contactOperator, selectorPoles, selectorPositions, terminalNames } from "./symbols";
 import { displayTag } from "./tags";
 import { isPortKey, portKeys } from "./terminals";
 import { textWidth } from "./textwidth";
@@ -200,7 +200,7 @@ export function moduleFace(item: PlantItem | undefined): ModuleFace {
 }
 const OWN: Record<string, Carries> = { psu: "psu", di: "di", do: "do", uio: "uio", ai: "ai", ao: "ao" };
 
-type Fitted = "pocket" | "sled" | "breaker" | "mccb" | "rcd" | "switch" | "rotary" | "blockSwitch" | "relay" | "timer" | "thermostat" | "contactor" | "fuse" | "strip" | "block" | "meter" | "socket" | "psu" | "net" | "module" | "transformer" | "drive" | "battery" | "heater" | "fan" | "filter" | "light" | "doorSwitch";
+type Fitted = "pocket" | "sled" | "breaker" | "mccb" | "rcd" | "switch" | "rotary" | "blockSwitch" | "relay" | "timer" | "thermostat" | "contactor" | "fuse" | "strip" | "block" | "meter" | "socket" | "psu" | "ups" | "net" | "module" | "transformer" | "drive" | "battery" | "heater" | "fan" | "filter" | "light" | "doorSwitch";
 export function fittedKind(project: Project, page: Page, it: GaItem, els: ReadonlyMap<string, Element>): Fitted | null {
   if (it.kind !== "device" || it.part) return null;
   if (itemStrip(project, it)) return "strip";
@@ -241,8 +241,17 @@ export function fittedKind(project: Project, page: Page, it: GaItem, els: Readon
   // Not by its letters (v0.9 E288): they're the user's now. A module is its module, a battery its mark, a drive its device's pick.
   if (plant.mark === "battery") return "battery";
   if (plant.mark === "power-supply") return "psu";
-  // Anything else that gives a supply (a DC UPS) is cased as one.
-  return dev?.gives || plant.points?.some((q) => q.form === "supply-out" || q.form === "supply-io") ? "psu" : null;
+  if (!dev?.gives && !plant.points?.some((q) => q.form === "supply-out" || q.form === "supply-io")) return null;
+  // What gives a supply (v0.9 E272): taking AC and giving DC, a power supply, as one marked so is; anything else a UPS,
+  // cased as a supply before.
+  return takesAcGivesDc(plant, dev) ? "psu" : "ups";
+}
+/** Whether a part that gives a supply takes AC and gives DC (v0.9 E272): by its device, or by its points' roles where it has none. */
+function takesAcGivesDc(plant: PlantItem, dev: ReturnType<typeof gaItemDevice>): boolean {
+  const roles = (form: string) => (plant.points ?? []).filter((q) => q.form === form).flatMap((q) => Object.values(q.roles ?? {}));
+  const takesAc = dev?.takes ? dev.takes.kind === "ac" || dev.takes.kind === "both" : roles("supply-in").includes("line");
+  const givesAc = dev?.gives ? dev.gives.ac === true : roles("supply-out").includes("line");
+  return takesAc && !givesAc;
 }
 
 /** The model of a part fitted inside (v0.9 E154), at its own size. */
@@ -259,7 +268,8 @@ function fittedModel(project: Project, page: Page, it: GaItem, kind: Fitted, s: 
       return sledModel(s);
     case "breaker":
     case "rcd":
-      return breakerModel(s, poles, kind, amps);
+      // An RCBO: an RCD's poles in fewer modules, its neutral through it (v0.9 E243, E272).
+      return breakerModel(s, poles, kind, amps, kind === "rcd" && Math.max(1, Math.round(s.w / 18)) < poles);
     case "mccb":
       return mccbModel(s, poles, [amps, dev?.prints ?? ""].filter(Boolean).join(" · "));
     case "switch":
@@ -269,7 +279,8 @@ function fittedModel(project: Project, page: Page, it: GaItem, kind: Fitted, s: 
     case "rotary":
       return rotaryModel(s, Math.max(2, poles), el?.params.operator === "door");
     case "relay":
-      return relayModel(s);
+      // Its changeovers, 2 or 4, from its device's poles, or its width (v0.9 E272).
+      return relayModel(s, (dev?.poles ?? (s.w >= 22 ? 4 : 2)) > 2 ? 4 : 2);
     case "timer":
       return timerModel(s);
     case "thermostat":
@@ -302,20 +313,29 @@ function fittedModel(project: Project, page: Page, it: GaItem, kind: Fitted, s: 
           return { kind: p.kind, w: p.w, h: Math.min(p.h, s.h), levels: Math.max(1, Math.min(3, p.levels)), type: f === "fuse" || f === "disconnect" || f === "earth" ? f : "plain", says: t ? displayTag(t, project) : holdsTag(p) ? name : "", ...(t ? { n: (it.refs ?? []).indexOf(t.id) + 1 } : {}) };
         }),
       );
-    case "block":
-      return blockModel(s, dev?.ways ?? (el ? Math.max(2, blockWays(project, el)) : 4), el ? (SWATCH[barColour(project, el)] ?? "#3a4046") : "#3a4046");
+    case "block": {
+      // Named on its front for what it carries, the earth's by its mark (v0.9 E272).
+      const dist = el && typeof el.params.dist === "string" ? project.distributions.find((x) => x.id === el.params.dist) : undefined;
+      return blockModel(s, dev?.ways ?? (el ? Math.max(2, blockWays(project, el)) : 5), el ? (SWATCH[barColour(project, el)] ?? "#3a4046") : "#3a4046", dist?.name ?? "", dist?.role === "pe");
+    }
     case "meter":
       return meterModel(s, plant?.mark === "usage-meter" ? "m³" : "kWh");
     case "socket":
       return socketModel(s, el ? socketGangs(el) : 2, !el || socketBuilt(el) !== "none");
     case "psu":
-      return supplyModel(s, dev?.gives?.v ? `${dev.gives.v} V${dev.gives.ac === undefined ? "" : dev.gives.ac ? " AC" : " DC"}` : "");
+    case "ups": {
+      const gives = dev?.gives?.v ? `${dev.gives.v} V${dev.gives.ac === undefined ? "" : dev.gives.ac ? " AC" : " DC"}` : "";
+      return kind === "psu" ? supplyModel(s, gives) : upsModel(s, gives, dev?.gives?.ac === true);
+    }
     case "net":
       return netSwitchModel(s, Math.max(1, Math.min(16, (plant?.points ?? []).flatMap((q) => q.pins).filter(isPortKey).length || (plant?.points ?? []).filter((q) => q.form === "comms").length || 8)));
     case "module":
       return moduleModel(s, moduleFace(plant));
-    case "transformer":
-      return transformerModel(s);
+    case "transformer": {
+      // Its terminals' labels its pins', by what it takes and gives (v0.9 E272).
+      const v = (q?: { v?: number }, or = "") => (q?.v ? `${q.v}V` : or);
+      return transformerModel(s, { va: dev?.ratingVa ? `${dev.ratingVa} VA` : "", lv: v(dev?.takes, "230V"), elv: v(dev?.gives, "24V") });
+    }
     case "drive":
       return driveModel(s);
     case "battery":
@@ -447,6 +467,22 @@ function contactsOf(project: Project, el: Element): Contact[] {
   return names.map((n) => (/[12]$/.test(n) ? "nc" : "no"));
 }
 
+/**
+ * Which side of a 2 or 3 position selector's back each of its contacts goes (v0.9 E272), in `contactsOf()`'s order: its own
+ * poles by the position that works each, I at the left of a 3 position switch and II at its right, I at the right of a 2;
+ * worked in both, a changeover or one drawn apart from it, the middle.
+ */
+function selectorSides(el: Element): BlockSide[] | undefined {
+  const pos = selectorPositions(el);
+  if (pos === "4") return undefined;
+  const all = pos === "3" ? [0, 1, 2] : [0, 1];
+  return selectorPoles(el).map((p): BlockSide => {
+    const works = p.kind === "nc" ? all.filter((k) => !p.closed.includes(k)) : p.closed.filter((k) => k !== 0);
+    if (works.length !== 1) return "middle";
+    return pos === "3" ? (works[0] === 1 ? "left" : "right") : "right";
+  });
+}
+
 /** A model of what's on the door's front (v0.9 E128, E154), by its schematic part, its plant or what it is; none, it's a box. */
 function doorModel(project: Project, front: Page, it: GaItem, fit: DoorFit): Solid[] | undefined {
   const dp = doorDevicePart(project, it);
@@ -459,7 +495,7 @@ function doorModel(project: Project, front: Page, it: GaItem, fit: DoorFit): Sol
   }
   if (dp?.kind === "selector") {
     const turn = selectorAngle(dp.el, 0, project);
-    return dev?.style === "cam" ? camModel(fit, turn, selectorWords(dp.el), selectorAngles(project, dp.el)) : selectorModel(fit, turn, dp.el.params.head === "key", contactsOf(project, dp.el));
+    return dev?.style === "cam" ? camModel(fit, turn, selectorWords(dp.el), selectorAngles(project, dp.el)) : selectorModel(fit, turn, dp.el.params.head === "key", contactsOf(project, dp.el), selectorSides(dp.el));
   }
   if (dp?.kind === "handle") {
     const angles = handleAngles(project, dp.el);
