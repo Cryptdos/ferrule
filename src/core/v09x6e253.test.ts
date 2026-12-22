@@ -78,7 +78,9 @@ describe("v0.9 E253: device labels", () => {
   });
   test("a tab of its own in Schedules, with its CSV", () => {
     const s = readFileSync(new URL("../web/components/SchedulesDialog.svelte", import.meta.url), "utf8");
-    expect(s).toContain("Device labels ({labels.length})");
+    // A row of the list since v0.9 E332 (a tab before), its count beside it.
+    expect(s).toContain('{ key: "labels", name: "Device labels"');
+    expect(s).toContain("count: labels.length");
     expect(s).toContain("device labels.csv");
   });
 });
