@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { listKeys, onHead, foldOnClick } from "../listkeys";
+  import { listKeys, onHead, foldOnClick, revealPicked } from "../listkeys";
   import { asTag } from "../tagbox";
   import { suitsKind } from "../../core/devices";
-  import type { Snippet } from "svelte";
+  import { tick as settled, untrack, type Snippet } from "svelte";
   /**
    * The Network view (design-v0.4 §7; v0.8 E348): a list, a page and its fly-out, as every Design view. The list is its
    * networks, then its network equipment. A network's page is its head, the picture (drawn from the comms rows of the
@@ -149,6 +149,15 @@
   /** Its list's folded headings (v0.9 E307): *nets*, *equipment*. */
   let listFolded: string[] = $state([]);
   const foldList = (k: string) => (listFolded = listFolded.includes(k) ? listFolded.filter((x) => x !== k) : [...listFolded, k]);
+  /** The pick in sight (v0.9 E336): a network or equipment picked from outside the list unfolds its heading and is scrolled to. */
+  let scrollBox: HTMLElement | undefined = $state();
+  $effect(() => {
+    const k = equipPick ? "equipment" : editor.networkPick ? "nets" : "";
+    untrack(() => {
+      if (k && listFolded.includes(k)) foldList(k);
+      void settled().then(() => revealPicked(scrollBox));
+    });
+  });
   const flaggedNets = $derived(nets.filter((n) => !!netFlag(n.id)).length + equipment.filter((q) => flags.has(q.id)).length);
   let tab: "setup" | "devices" | "sets" = $state("setup");
   const flags = $derived(plantFlags(editor.project, editor.findings));
@@ -207,7 +216,7 @@
           {#each EQUIPMENT_KINDS as k (k.value)}<option value={k.value}>{k.label}</option>{/each}
         </select>
     </div>
-    <div class="scroll" use:listKeys={{ editor, name: "Networks" }}>
+    <div class="scroll" use:listKeys={{ editor, name: "Networks" }} bind:this={scrollBox}>
       <!-- Its Check chip (v0.8 E348): only what Check flags. -->
       <div class="chiprow" role="group" aria-label="Show">
         <button class="lchip" class:on={!onlyCheck} onclick={() => (onlyCheck = false)}>All</button>

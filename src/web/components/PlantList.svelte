@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { listKeys, onHead } from "../listkeys";
-  import type { Snippet } from "svelte";
+  import { listKeys, onHead, revealPicked } from "../listkeys";
+  import { tick as settled, untrack, type Snippet } from "svelte";
   /**
    * Equipment's *Plant* list (v0.8 E265): plant grouped by system, a line each with its tag, description, points, and
    * whether it's drawn and has a device. *New system* and *New plant* on its heading; each system has a menu: Rename,
@@ -129,6 +129,22 @@
     }
     return out;
   }
+  /**
+   * The pick in sight (v0.9 E336): a plant or a system picked from outside the list (Check's *Show*, a jump from a
+   * sheet) unfolds its group if it's folded, and the list scrolls to it. Only the pick sets it off, so a group folded
+   * by hand with its plant picked stays folded.
+   */
+  let scrollBox: HTMLElement | undefined = $state();
+  $effect(() => {
+    const pick = editor.designPick;
+    untrack(() => {
+      const one = pick.plant.length === 1 ? pick.plant[0] : undefined;
+      const g = one ? groups.find((x) => x.plant.some((p) => p.id === one)) : pick.system ? groups.find((x) => x.name === pick.system && !x.panel) : undefined;
+      const gk = g ? (g.panel ? "\u0000panel" : g.name) : "";
+      if (g && one && folded(gk)) fold(gk);
+      void settled().then(() => revealPicked(scrollBox));
+    });
+  });
   /** Every group's key, and whether all are folded (v0.9 E137). */
   const keys = $derived(groups.map((g) => (g.panel ? "\u0000panel" : g.name)));
   const allFolded = $derived(keys.length > 0 && keys.every(folded));
@@ -154,7 +170,7 @@
     <button class="chip" class:on={filter === "check"} onclick={() => (filter = "check")} title="Check flags them">Check {counts.check}</button>
     <button class="chip" class:on={filter === "nodevice"} onclick={() => (filter = "nodevice")} title="No device yet">No device {counts.nodevice}</button>
   </div>
-  <div class="scroll" use:listKeys={{ editor, name: "Plant" }}>
+  <div class="scroll" use:listKeys={{ editor, name: "Plant" }} bind:this={scrollBox}>
     {#if !editor.project.plant.some((p) => !p.module)}
       <p class="hint pad">No plant yet. <strong>New system</strong> groups plant ("Chilled water"); <strong>New plant</strong> adds one, to give points on its page.</p>
     {/if}

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { held } from "../keys";
-  import { listKeys, onHead } from "../listkeys";
-  import type { Snippet } from "svelte";
+  import { listKeys, onHead, revealPicked } from "../listkeys";
+  import { tick as settled, untrack, type Snippet } from "svelte";
   /**
    * Equipment's *Parts* list (v0.8 E265, once Design's Devices view, v0.5 A70): everything drawn that needs a device,
    * grouped by kind (plant has its own list, *Plant*). A device is picked in a line's drop-down, or for the ticked lines
@@ -51,6 +51,16 @@
   let folded: string[] = $state([]);
   const allFolded = $derived(groups.length > 0 && groups.every((g) => folded.includes(g.key)));
   const fold = (k: string) => (folded = folded.includes(k) ? folded.filter((x) => x !== k) : [...folded, k]);
+  /** The pick in sight (v0.9 E336): a part picked from outside the list unfolds its group and is scrolled to. */
+  let scrollBox: HTMLElement | undefined = $state();
+  $effect(() => {
+    const key = editor.designPick.row;
+    untrack(() => {
+      const g = key ? every.find((r) => r.key === key)?.group : undefined;
+      if (g && folded.includes(g)) fold(g);
+      void settled().then(() => revealPicked(scrollBox));
+    });
+  });
 
   const ticked = (k: string) => editor.deviceTicks.includes(k);
   function tick(k: string, on: boolean) {
@@ -124,7 +134,7 @@
     <button class="chip" class:on={filter === "notplaced"} onclick={() => (filter = "notplaced")}>Not placed {counts.notplaced}</button>
     <button class="chip" class:on={filter === "check"} onclick={() => (filter = "check")} title="Check flags them">Check {counts.check}</button>
   </div>
-  <div class="scroll" use:listKeys={{ editor, name: "Parts" }}>
+  <div class="scroll" use:listKeys={{ editor, name: "Parts" }} bind:this={scrollBox}>
     {#if !every.length}
       <p class="hint pad">Nothing yet. Parts show here once they're drawn in Draft, modules once they're made.</p>
     {:else if !rows.length}

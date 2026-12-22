@@ -9,7 +9,7 @@ const src = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
 describe("E337: a list is one Tab stop, worked by its keys", () => {
   test("the four lists take the keys", () => {
     for (const [f, name] of [["PlantList", "Plant"], ["DevicesView", "Parts"], ["ControllerView", "Modules"], ["NetworkView", "Networks"]])
-      expect(src(`./components/${f}.svelte`).includes(`<div class="scroll" use:listKeys={{ editor, name: "${name}" }}>`)).toBe(true);
+      expect(src(`./components/${f}.svelte`).includes(`<div class="scroll" use:listKeys={{ editor, name: "${name}" }}`)).toBe(true);
     // Its rows stay out of Tab's way: the list is the one stop.
     expect(src("./components/ControllerView.svelte").includes('class="pt"\n          role="button"\n          tabindex="0"')).toBe(false);
   });

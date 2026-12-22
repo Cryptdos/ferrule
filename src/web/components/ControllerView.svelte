@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { listKeys } from "../listkeys";
-  import type { Snippet } from "svelte";
+  import { listKeys, revealPicked } from "../listkeys";
+  import { tick as settled, untrack, type Snippet } from "svelte";
   /**
    * The Controller view (design-v0.4 §4; v0.8 E348): a list, a page and its fly-out, as every Design view. The list is
    * *Unallocated*, one row until something's in it, then the controller's modules in rail order with how full each is.
@@ -187,6 +187,12 @@
   }
   const setUp = $derived(!!shown && setUpFor === shown.id && !picked);
   let ctrlSetUp = $state(false);
+  /** The pick in sight (v0.9 E336): a module, the controller or a point picked from outside the list is scrolled to. */
+  let scrollBox: HTMLElement | undefined = $state();
+  $effect(() => {
+    void editor.designPick;
+    untrack(() => void settled().then(() => revealPicked(scrollBox)));
+  });
 </script>
 
 <div class="cview" bind:this={view}>
@@ -202,7 +208,7 @@
   >
     <!-- Controller's own, from the bar (v0.8 E348): + Module, Unallocate, Suggest…, with its list. -->
     {#if actions}<div class="acts">{@render actions()}</div>{/if}
-    <div class="scroll" use:listKeys={{ editor, name: "Modules" }}>
+    <div class="scroll" use:listKeys={{ editor, name: "Modules" }} bind:this={scrollBox}>
       <!-- Its Check chip (v0.8 E348): only the modules Check flags. -->
       <div class="chiprow" role="group" aria-label="Show">
         <button class="chip" class:on={!onlyCheck} onclick={() => (onlyCheck = false)}>All</button>

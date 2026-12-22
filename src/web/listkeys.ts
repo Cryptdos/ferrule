@@ -49,6 +49,23 @@ export const onHead = (run: () => void) => (e: MouseEvent) => {
   run();
 };
 
+/** What a list draws as picked: a row, or a group's header (a system picked). */
+const PICKED = ".row.picked, .mrow.picked, .pt.picked, .crow.picked, .ghead.picked";
+
+/**
+ * The picked row brought into sight (v0.9 E336): where *Show* (or any pick from outside the list) has picked a row
+ * that's out of sight, the list scrolls it to the middle; one in sight is left where it is, so a click never jumps.
+ * Its group is unfolded first by the list itself, which knows its groups.
+ */
+export function revealPicked(list: HTMLElement | undefined): void {
+  const row = list?.querySelector<HTMLElement>(PICKED);
+  if (!list || !row) return;
+  const r = row.getBoundingClientRect();
+  const box = list.getBoundingClientRect();
+  if (r.top >= box.top && r.bottom <= box.bottom) return;
+  row.scrollIntoView({ block: "center" });
+}
+
 /**
  * The same for a header that's a table's row (E307): a set's on a network's page, a system's in a plant's points
  * table. Its arrow stays its button for the keyboard; a click anywhere else on the row folds it too.
