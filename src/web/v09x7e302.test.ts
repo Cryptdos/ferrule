@@ -25,8 +25,9 @@ describe("E302: New system… where a system's picked", () => {
   });
   test("Duplicate: Put copies in, to start the original's; a new one made with the copies", () => {
     const s = src("DuplicateDialog.svelte");
-    expect(s).toContain('<span class="k">Put copies in</span>');
-    expect(s).toContain("if (made && !(p.systems ?? []).includes(made)) addSystem(p, made);");
+    // v0.9 E314's window: the new system's name is kept as newSystem (made counts the copies).
+    expect(s).toContain('<div class="k">Put copies in</div>');
+    expect(s).toContain("if (newSystem && !(p.systems ?? []).includes(newSystem)) addSystem(p, newSystem);");
     expect(s).toContain("if (into !== undefined) for (const id of ids) setPlantDesign(p, id, { system: into });");
     const p = newProject("t");
     addSystem(p, "Level 1");

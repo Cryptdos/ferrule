@@ -11,6 +11,7 @@ import { OpError, deletePlant, getPlant, renamePointRefs, syncPlantViews } from 
 import { MAX_CONDITIONS, newInterlock, syncInterlocks } from "./interlocks";
 import { things, tidyRoles } from "./points";
 import { PASSIVE_SIGNALS, type ChannelCaps } from "./devices";
+import { tagForm } from "./tagform";
 
 /** What the controller needs for a point (design-v0.4 §2, Type): shown, never stored. */
 export type IoType = "DI" | "DO" | "AI" | "AO";
@@ -834,6 +835,19 @@ export function tagPlan(project: Project, tags: string[], copies: number, step: 
   return out;
 }
 
+/** Tags given copy by copy (v0.9 E314), each as kept (E301), and whether it's free: one in the project, or given an earlier copy, isn't. */
+function givenPlan(project: Project, tags: string[][]): { tag: string; taken: boolean }[][] {
+  const used = new Set(project.plant.map((p) => p.tag).filter(Boolean));
+  return tags.map((row) =>
+    row.map((t) => {
+      const tag = tagForm(t);
+      const taken = !!tag && used.has(tag);
+      if (tag && !taken) used.add(tag);
+      return { tag, taken };
+    }),
+  );
+}
+
 /**
  * Copies of plant rows, `copies` times, each copy's tags moved on by
  * `step` more (copy k by step × (first + k)). Within the group, points
@@ -844,10 +858,10 @@ export function tagPlan(project: Project, tags: string[], copies: number, step: 
 function copyRows(
   project: Project,
   source: PlantItem[],
-  opts: { copies: number; step: number; first: number; system?: string; after?: string; at?: TagStep; blank?: boolean },
+  opts: { copies: number; step: number; first: number; system?: string; after?: string; at?: TagStep; blank?: boolean; tags?: string[][] },
 ): { plant: PlantItem[]; untagged: number } {
   const copies = Math.max(1, Math.min(200, Math.floor(opts.copies)));
-  const plan = tagPlan(project, source.map((p) => p.tag), copies, opts.step, opts.first, opts.at);
+  const plan = opts.tags ? givenPlan(project, opts.tags) : tagPlan(project, source.map((p) => p.tag), copies, opts.step, opts.first, opts.at);
   const made: PlantItem[] = [];
   let untagged = 0;
   let after = opts.after;
@@ -913,6 +927,20 @@ function rowsOf(project: Project, ids: string[]): PlantItem[] {
 export function duplicatePlant(project: Project, ids: string[], copies = 1, step = 1, at: TagStep = "last"): { plant: PlantItem[]; untagged: number } {
   const rows = rowsOf(project, ids);
   return copyRows(project, rows, { copies, step, first: 1, after: rows[rows.length - 1]!.id, at, blank: true });
+}
+
+/**
+ * Duplicate by ranges (v0.9 E314): the picked plant copied once for each row of tags, `tags[k][i]` copy k's tag for
+ * picked plant i, as the window's ranges give them ("" leaves one empty, for typing or Renumber). Made after the last
+ * of them, as one undo, with their points; not on any channel, not drawn, their descriptions empty (v0.5 A74). A tag
+ * already in the project, or given an earlier copy, is left empty on that copy: the window skips such a copy.
+ */
+export function duplicateAsTagged(project: Project, ids: string[], tags: string[][]): { plant: PlantItem[]; untagged: number } {
+  const rows = rowsOf(project, ids);
+  if (!tags.length) throw new OpError("Nothing to make: every copy is skipped or dropped");
+  if (tags.length > 200) throw new OpError("200 copies at most at once");
+  if (tags.some((t) => t.length !== rows.length)) throw new OpError("Each copy needs a tag for each plant picked");
+  return copyRows(project, rows, { copies: tags.length, step: 0, first: 0, after: rows[rows.length - 1]!.id, blank: true, tags });
 }
 
 /** Save picked rows as a Design template: copies, with no module, channels or system. */
