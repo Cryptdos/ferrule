@@ -1905,7 +1905,7 @@
   - *To look at once built:* *FCU-04-N-02-TT* described once, thirteen copies described by themselves; *FCU-04-S-09A-TT* asking *South?* once.
   - **Held for N1's review (E320), 21 Dec 2026, planning the eighth build:** its interface is that review's to design, so it's built with it. Until then a copy's description stays as v0.5 A74 has it.
 
-- [ ] **E297. The plant list sorts by your choice.** *Tweak (X3). `PlantList.svelte` (each system's plant in the order it was made).* *Your screenshot:* *FCU-04-N-09B-TT* above *09A*, as *09B* was made first.
+- [x] **E297. The plant list sorts by your choice.** *Built: PR 561.* *Tweak (X3). `PlantList.svelte` (each system's plant in the order it was made).* *Your screenshot:* *FCU-04-N-09B-TT* above *09A*, as *09B* was made first.
   - **Ruled 21 Dec 2026:** a *Sort by* choice at the list's head: *Tag* (to start), *Description*, *Type* (by device kind, then tag), *Channel* (by controller and channel, the unwired ones first) and *Your order* (as dragged, E315; dragging a row switches to it).
   - Numbers sort as numbers in every one (*08A*, *08B*, *09*, *10*). Picking the same choice again reverses it.
   - It's remembered for that list on your machine, as a setting is, and isn't saved in the project, so it isn't a change to it.
@@ -1926,7 +1926,7 @@
   - **Ruled 21 Dec 2026:** *Its other points* lists any point named as a supply (*24V*, *0V*, *+V* and the like) whatever its form, until its form is set by hand; then the form decides where it's listed.
   - *To look at once built:* a universal module's *24V out* under *Its other points*, its *Form* there.
 
-- [ ] **E300. *Import* gets its own button and its own window, and the template moves there.** *Tweak (T1). `PlantList.svelte` (its bar: *New system*, *New plant*), `StartFrom.svelte` (the import and *Get points template*, reached through *New plant*).* *Your notes:* the import works very well, but it's hard to find through *New plant*, and the fly-out is too small for it; it's the main thing you're doing at that point.
+- [x] **E300. *Import* gets its own button and its own window, and the template moves there.** *Built: PR 561.* *Tweak (T1). `PlantList.svelte` (its bar: *New system*, *New plant*), `StartFrom.svelte` (the import and *Get points template*, reached through *New plant*).* *Your notes:* the import works very well, but it's hard to find through *New plant*, and the fly-out is too small for it; it's the main thing you're doing at that point.
   - **Ruled 21 Dec 2026:** an *Import* button beside *New system* and *New plant*, opening in a window of its own, not the fly-out.
   - **Ruled 21 Dec 2026: the template lives there.** The window's first screen offers three things side by side: *Choose a file…*, *Get the template* (blank but for its example rows, E320) and *Export what's here* (the current plant in the same layout, often the best template, as it's your own data). *Start from* keeps a link that opens the window.
   - What's inside the window is N1's (E320); this is the way in, to build now.
@@ -1942,14 +1942,14 @@
   - So every tag splits cleanly into its parts, which E295's family and E296's pattern rely on.
   - *To look at once built:* *fcu 04  n 02 tt* typed, giving *FCU-04-N-02-TT*; a file with a lowercase tag opened.
 
-- [ ] **E302. A system made where you pick one.** *Tweak (T3). The plant set-up's System step (`PlantSetUp.svelte`), `DuplicateDialog.svelte`, `addSystem()` (`design.ts`).* *Your notes:* the System step only offered *No system*; you want to make the sensor and put it straight into the system it belongs in, without losing what you're doing, and move copies into a new system the same way.
+- [x] **E302. A system made where you pick one.** *Built: PR 561.* *Tweak (T3). The plant set-up's System step (`PlantSetUp.svelte`), `DuplicateDialog.svelte`, `addSystem()` (`design.ts`).* *Your notes:* the System step only offered *No system*; you want to make the sensor and put it straight into the system it belongs in, without losing what you're doing, and move copies into a new system the same way.
   - **Ruled 21 Dec 2026:**
     - The System step's list ends with *New system…*: a name box there and then, Enter, and the plant goes into it. The set-up stays open where it was.
     - The Duplicate window has *Put copies in:*, with the same list and *New system…*; to start, the original's system.
     - Dragging plant between systems is E315's.
   - *To look at once built:* a plant made straight into a new system; copies put into another.
 
-- [ ] **E303. *Plant* at the top of a device's *Suits*.** *Tweak (T4). `SUITS` (`ga.ts`), *Suits* in `DeviceProps.svelte`.* *Your note:* *Plant* is at the foot, but it's what many devices end up as and fits none of the other kinds.
+- [x] **E303. *Plant* at the top of a device's *Suits*.** *Built: PR 561.* *Tweak (T4). `SUITS` (`ga.ts`), *Suits* in `DeviceProps.svelte`.* *Your note:* *Plant* is at the foot, but it's what many devices end up as and fits none of the other kinds.
   - **Ruled 21 Dec 2026:** *Suits* opens with *Anything*, then *Plant*, then the rest in their order now.
 
 - [ ] **E304. Buttons coloured by what they do, everywhere.** *Tweak (T5). Every window and fly-out; *Done* and *Throw away* in `NewPlant.svelte` and `SuggestDialog.svelte` to start.* *Your note:* in *New plant*, *Done* should be blue and *Throw away* red, and the same wherever such a pair is.
@@ -1967,7 +1967,7 @@
     - *Done*, blue (E304), at the foot: it keeps what's set and closes. The ✕ keeps it too, as now.
     - *Delete* stays red, at the other end of the foot from *Done*.
 
-- [ ] **E306. A point's Terminals step lists all the plant's terminals, to tick.** *Tweak (T7). The Terminals step (`PointTerminals.svelte`, in `PointSetUp.svelte`), the name link between a point and its terminals (`pointOfPin()`, `points.ts`).* *Your note:* a terminal only shows in step 8 once it's been given the point's name in the terminals editor, and from then on they're tied: it works, but isn't intuitive.
+- [x] **E306. A point's Terminals step lists all the plant's terminals, to tick.** *Built: PR 561.* *Tweak (T7). The Terminals step (`PointTerminals.svelte`, in `PointSetUp.svelte`), the name link between a point and its terminals (`pointOfPin()`, `points.ts`).* *Your note:* a terminal only shows in step 8 once it's been given the point's name in the terminals editor, and from then on they're tied: it works, but isn't intuitive.
   - **Ruled 21 Dec 2026:**
     - The step lists every terminal the plant has, each with a tick. Ticking one ties it to this point; unticking frees it. The name link underneath stays as it is, so it needn't be known about.
     - A terminal on another point shows that point's name in grey; ticking it here moves it, and the list says so: *Sig, moved from Alarm*.
@@ -1977,7 +1977,7 @@
 - [x] **E307. A click anywhere on a header folds it.** *Built: PR 560.* *Tweak (T8). A system's header (`.ghead`, `PlantList.svelte`), the controller's (E312), every foldable header in Design.* *Your note:* you have to click the arrow itself.
   - **Ruled 21 Dec 2026:** the whole header row folds and unfolds, lit on hover so it reads as one button. A button inside it (its name to rename, its ··· menu) does only its own job. The same for every foldable header in Design; E319 checks for any missed.
 
-- [ ] **E308. *Hide terminal numbers* in the one line.** *Tweak (T9). `formatQuickEntry()` and `parseQuickEntry()` (`points.ts`), `setQuickEntry()` (`ops.ts`), `numbersHidden()` (`terminals.ts`), *In one line* (`TerminalsBody.svelte`), the MCP tool's description of the line (`mcp-tools.ts`).* *Your notes:* copying the one line from one extract fan to the next was amazing, a great time saver; could *Hide terminal numbers* go with it?
+- [x] **E308. *Hide terminal numbers* in the one line.** *Built: PR 561.* *Tweak (T9). `formatQuickEntry()` and `parseQuickEntry()` (`points.ts`), `setQuickEntry()` (`ops.ts`), `numbersHidden()` (`terminals.ts`), *In one line* (`TerminalsBody.svelte`), the MCP tool's description of the line (`mcp-tools.ts`).* *Your notes:* copying the one line from one extract fan to the next was amazing, a great time saver; could *Hide terminal numbers* go with it?
   - **Ruled 21 Dec 2026:** the line can end with a setting in square brackets: `Enable: Sig Ret | Fault: C NO [hide numbers]`.
     - It's written whenever the box is ticked, so a line copied from one fan carries it to the next. Typed or deleted, it ticks or unticks the box.
     - It takes effect only as the box does, once every terminal has an id; with a bare number in the line (*Fault: 3 4*), the terminals are set, the setting waits, and the box says why, as now.
@@ -1993,13 +1993,13 @@
     4. Its protocol's settings, and a bus's return leg, as now.
   - Changing the kind after a protocol that doesn't run on it clears the protocol and opens its step again, so it's never left on something that can't work.
 
-- [ ] **E310. A system's delete asks what becomes of its plant.** *Tweak (T11). `deleteSystem()` (`design.ts`: its plant moves to *No system*), the system's ··· menu (`PlantList.svelte`), `deletePlant()` (`ops.ts`: takes its views off the sheets).* *Your note:* you can delete a system but not all the plant in it.
+- [x] **E310. A system's delete asks what becomes of its plant.** *Built: PR 561.* *Tweak (T11). `deleteSystem()` (`design.ts`: its plant moves to *No system*), the system's ··· menu (`PlantList.svelte`), `deletePlant()` (`ops.ts`: takes its views off the sheets).* *Your note:* you can delete a system but not all the plant in it.
   - **Ruled 21 Dec 2026:** *Delete* on a system with plant in it asks:
     - ***Keep its plant*** (plain): it moves to *No system*, as now.
     - ***Delete its plant too*** (red): it says first exactly what goes, *14 plant, their points' channels freed, and 9 views of them drawn on sheets 3 and 4*.
   - Either is one undo. An empty system just goes.
 
-- [ ] **E311. What picked parts have in common, edited together.** *Tweak (T12), as a rule. The several-picked part of `Props.svelte` (the device when alike, v0.9 E225; terminal strip; jumper; *Flip*; a plant view's text; a lamp's test feed, each added on its own).* *Your note:* with two power rails picked, edit *Name at both ends* on both together.
+- [x] **E311. What picked parts have in common, edited together.** *Built: PR 561.* *Tweak (T12), as a rule. The several-picked part of `Props.svelte` (the device when alike, v0.9 E225; terminal strip; jumper; *Flip*; a plant view's text; a lamp's test feed, each added on its own).* *Your note:* with two power rails picked, edit *Name at both ends* on both together.
   - **Ruled 21 Dec 2026: a general rule, not more one-offs.**
     - Several of one kind picked: Properties shows every setting they have, as for one. One they differ on shows *(mixed)*, or a half-ticked box. A change sets it on them all, as one undo.
     - A setting that belongs to one part alone, such as its place, isn't shown.
@@ -2020,7 +2020,7 @@
   - **Left out, by R45:** the makers' names; the table's letters A to Z, one maker's ordering scheme; and the codes with a maker in them (SAT1 to SAT3, STA1 and STA2, TAC1, SIE1). A sensor of one of those is *Other resistance*, its exact type typed into its *Sensor type* box, which is there now, for reference, and shows in the schedules.
   - A module's device ticks the curves it reads, as now.
 
-- [ ] **E314. Duplicate by ranges, every copy shown.** *Feature (N4), with F4. `DuplicateDialog.svelte` (steps a tag's first or last number; its preview shows the first 12, `plan.slice(0, 12)`, of up to 200), `web/tagfamilies.ts`.* *Your notes:* the preview stops at 12 rows though many more would fit; duplicating could step more than the first or last number, and you're fluent-ish in regex.
+- [x] **E314. Duplicate by ranges, every copy shown.** *Built: PR 561.* *Feature (N4), with F4. `DuplicateDialog.svelte` (steps a tag's first or last number; its preview shows the first 12, `plan.slice(0, 12)`, of up to 200), `web/tagfamilies.ts`.* *Your notes:* the preview stops at 12 rows though many more would fit; duplicating could step more than the first or last number, and you're fluent-ish in regex.
   - **Ruled 21 Dec 2026, as you laid it out, building ranges from the tag's parts:**
     - The tag shows as chips, its parts between the hyphens: FCU · 04 · N · 02 · TT.
     - **A range** is the tag with chips changed, and one chip set to count. Click *N* and change it to *S* (or *A*, *AA*…); click *02* and count it from *01* to *15*, or *by 2*. One counter to a range keeps it simple: a different count is another range. So *S* can run to 15 and *E* to 11.
@@ -2034,7 +2034,7 @@
   - *Until E296 is built,* a copy's description is left empty, as v0.5 A74 has it now, and the new letters aren't asked.
   - *To look at once built:* *FCU-04-N-02-TT* made into *S* 01 to 15 and *E* 01 to 11, *E-03* split into *03A* and *03B*, *E-07* dropped: 26 made at once.
 
-- [ ] **E315. Systems kept in order as you work: move, drag, reorder.** *Feature (N5). `PlantList.svelte` (`pick()`, the system's ··· menu with *Move up* and *Move down*), `moveSystem()` and `setPlantDesign()` (`design.ts`).* *Your notes:* a way to organise systems inline without losing what you're doing, and move copies into a new one; and dragging from one system to the next, which is an automatic instinct.
+- [x] **E315. Systems kept in order as you work: move, drag, reorder.** *Built: PR 561.* *Feature (N5). `PlantList.svelte` (`pick()`, the system's ··· menu with *Move up* and *Move down*), `moveSystem()` and `setPlantDesign()` (`design.ts`).* *Your notes:* a way to organise systems inline without losing what you're doing, and move copies into a new one; and dragging from one system to the next, which is an automatic instinct.
   - **Ruled 21 Dec 2026:**
     - Several plant picked in the list (Ctrl or Shift and a click) show *Move to*, with every system and *New system…*, as E302. *From the sweep, 21 Dec 2026:* picked by E325's tick boxes, Ctrl and a click ticking one, Shift and a click a range.
     - A plant dragged onto a system's header moves into it, or all those picked do. The header lights as it's hovered.
@@ -2042,7 +2042,7 @@
     - A system's header dragged reorders the systems, in place of *Move up* and *Move down*.
   - Each move is one undo. A plant drawn on a sheet is untouched: only its system changes.
 
-- [ ] **E316. One device, or one network, for everything picked in Design.** *Feature (N6): E311's rule in Design's lists. *Equipment* and the plant list (`DesignProps.svelte`), `putOnNetwork()` (`network.ts`); on a sheet, v0.9 E225 does it already.* *Your note:* there's no way to give several picked pieces of equipment one device.
+- [x] **E316. One device, or one network, for everything picked in Design.** *Built: PR 561.* *Feature (N6): E311's rule in Design's lists. *Equipment* and the plant list (`DesignProps.svelte`), `putOnNetwork()` (`network.ts`); on a sheet, v0.9 E225 does it already.* *Your note:* there's no way to give several picked pieces of equipment one device.
   - **Ruled 21 Dec 2026:** several picked in *Equipment*, or in the plant list (ticked, by E325), and the page shows what they share:
     - *Device*, offering only devices that suit them all, *(mixed)* where theirs differ.
     - *Put on network*, putting them all on a LAN or bus at once.
@@ -2058,7 +2058,7 @@
   - E298's *Suggest* leaves it free.
   - **Ruled 21 Dec 2026, from the UX review (B11), turning round the page's figures:** the spare figures stay on the Needs line along Design's foot (*Spare DI 4 · DO 2 · AI 0 · AO 0 · UIO 8*), where they are already, and aren't repeated on the controller's page. Once a target is set, each spare figure gains its percentage (*UIO 8 · 40 %*) and turns amber when it falls below what's wanted. The page holds the setting, beside the controller's description; its *Delete* goes into its head's ··· (E327).
 
-- [ ] **E318. A compact plant list, and a wider bar to put it in.** *Feature (N9). `PlantList.svelte` (a row is three lines: its tag and Check's dot, its description, its points' badges, `.row`), `DesignView.svelte` (the list's column, `minmax(280px, 360px)`).* *Your note:* only about 9 plant fit on a 27-inch screen, which makes going through the list tedious: sorting and dragging help, but density is the root of it.
+- [x] **E318. A compact plant list, and a wider bar to put it in.** *Built: PR 561.* *Feature (N9). `PlantList.svelte` (a row is three lines: its tag and Check's dot, its description, its points' badges, `.row`), `DesignView.svelte` (the list's column, `minmax(280px, 360px)`).* *Your note:* only about 9 plant fit on a 27-inch screen, which makes going through the list tedious: sorting and dragging help, but density is the root of it.
   - **Ruled 21 Dec 2026:**
     - The left bar's edge can be dragged wider, and its width is remembered on your machine.
     - A *Compact* toggle at the list's head. Wide, a row is one line in columns, lined up row to row: `FCU-04-N-02-TT   Supply air temp, level 04 north   AI   ●`. Narrow, two lines: the tag, badges and dot, then the description.
@@ -2203,7 +2203,7 @@
 - [ ] **E339. The network diagram zooms with the wheel.** *Tweak (B21). The diagram card (`NetworkView.svelte`: an `svg` with its `viewBox` scaled to the card's width, `.picture` with `max-height: 52vh; overflow: auto`).* *As found:* with KS-01's six networks, its boxes' text is too small to read at 1920 wide, and there's no zoom.
   - **Ruled 21 Dec 2026, simply:** the wheel over the diagram zooms in and out round the pointer. When it's bigger than its card, the card's own scrollbars move round it. No refitting and no new buttons: picking another network leaves the zoom as it is. *Your words:* so long as it's simple and doesn't need the network viewer's technology changing much. It's the same drawing, drawn bigger.
 
-- [ ] **E340. N1's ruled parts: the import reads and writes terminals, roles and networks.** *Feature, split from E320 on your word (21 Dec 2026, option 1: build what's ruled now, keep the rest for N1's review). `importpoints.ts` (`IMPORT_COLS`: System, Tag, Description, Point, Form, Signal, Type; it makes no terminals and matches a signal's text exactly), the points schedule's export (`POINTS_COLS`), `parseQuickEntry()` and `formatQuickEntry()` (`points.ts`), the Import window (E300), `network.ts`, `equipment.ts`.* What stays for E320's review: the grid, the review engine, how *sets* come in, and E296's look.
+- [x] **E340. N1's ruled parts: the import reads and writes terminals, roles and networks.** *Built: PR 561.* *Feature, split from E320 on your word (21 Dec 2026, option 1: build what's ruled now, keep the rest for N1's review). `importpoints.ts` (`IMPORT_COLS`: System, Tag, Description, Point, Form, Signal, Type; it makes no terminals and matches a signal's text exactly), the points schedule's export (`POINTS_COLS`), `parseQuickEntry()` and `formatQuickEntry()` (`points.ts`), the Import window (E300), `network.ts`, `equipment.ts`.* What stays for E320's review: the grid, the review engine, how *sets* come in, and E296's look.
   - **F3, ruled 21 Dec 2026, as suggested.** *Your notes:* step 3 came in as *Other resistance* with nothing in step 4; *Sig* and *Ret* weren't set; *NTC 10k* and *NTC 10K* didn't match; no terminals came in.
     - A signal's text is matched in any case, and stored in Ferrule's spelling (*NTC 10K* is *NTC 10k*).
     - A signal that's only ever one kind of sensor sets it on import (an NTC is always passive). In a point's set-up, E319's *What kind* does it.
