@@ -63,6 +63,33 @@
   let addCount = $state(1);
   let addKind: NetPortKind = $state("ethernet");
 
+  /**
+   * The diagram zoomed by the wheel round the pointer (v0.9 E339): the same drawing drawn bigger, 1 (fitting its card, as
+   * before) to 8 times; bigger than its card, the card's own scrollbars move round it. Kept as it is when another network
+   * is picked: no refitting, no buttons.
+   */
+  let zoom = $state(1);
+  function wheelZoom(node: HTMLElement) {
+    const on = (e: WheelEvent) => {
+      const svg = node.querySelector("svg");
+      if (!e.deltaY || !svg) return;
+      e.preventDefault();
+      const next = Math.min(8, Math.max(1, zoom * (e.deltaY < 0 ? 1.2 : 1 / 1.2)));
+      if (Math.abs(next - zoom) < 1e-6) return;
+      // Where the pointer is across the drawing, kept under it once it's redrawn at its new size.
+      const r = svg.getBoundingClientRect();
+      const u = (e.clientX - r.left) / r.width;
+      const v = (e.clientY - r.top) / r.height;
+      zoom = next;
+      void settled().then(() => {
+        const q = svg.getBoundingClientRect();
+        node.scrollLeft += q.left + u * q.width - e.clientX;
+        node.scrollTop += q.top + v * q.height - e.clientY;
+      });
+    };
+    node.addEventListener("wheel", on, { passive: false });
+    return { destroy: () => node.removeEventListener("wheel", on) };
+  }
   /** Every part of the diagram as its sheets have it (v0.8 E325), one under the other. */
   const diagram = $derived(networkDiagram(networkData(editor.project), 146, { height: NET_SHEET_H, part: 0 }));
   const nets = $derived(editor.project.networks ?? []);
@@ -353,9 +380,9 @@
            Design's bar (E42). -->
       <div class="card diagram">
         <div class="chead"><span class="tile sm"><Icon name="network" size={14} /></span><strong>Diagram</strong><span class="dim">{nets.length} {nets.length === 1 ? "network" : "networks"}</span>
-          <span class="q" title="Every network as the network sheet draws it, the picked network or equipment in the accent; click a box or a network's line to pick it. Place as sheet and Export PDF are on Design's bar">?</span></div>
-        <div class="picture">
-          <svg viewBox="-2 -2 {diagram.w + 4} {diagram.h + 4}" style:aspect-ratio="{diagram.w + 4} / {diagram.h + 4}" style="--prim-ink: var(--text); --paper: var(--raised)">
+          <span class="q" title="Every network as the network sheet draws it, the picked network or equipment in the accent; click a box or a network's line to pick it. The wheel over it zooms in and out round the pointer, its scrollbars moving round it. Place as sheet and Export PDF are on Design's bar">?</span></div>
+        <div class="picture" use:wheelZoom>
+          <svg viewBox="-2 -2 {diagram.w + 4} {diagram.h + 4}" style:aspect-ratio="{diagram.w + 4} / {diagram.h + 4}" style:width="{zoom * 100}%" style:max-width="{980 * zoom}px" style="--prim-ink: var(--text); --paper: var(--raised)">
             <Prims prims={diagram.prims} pick={eqPick ? undefined : net?.id} pickOf={eqPick ? eqPick.id : undefined} onpick={diagramPick} canPick={diagramCanPick} />
           </svg>
         </div>
