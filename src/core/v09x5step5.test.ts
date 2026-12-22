@@ -58,7 +58,8 @@ describe("v0.9 E171: a letter by each mark and a list, with fewer figures round 
       }
     }
     // The backplate's one, beside its lines and outlines (v0.9 E242): the isolator's shaft.
-    const plate = marked(pack).find((p) => p.title === "Mark out" && p.of.startsWith("Backplate C2"))!;
+    // Its lines fill one page since v0.9 E341's trunking along its foot: the shaft's on the next.
+    const plate = marked(pack).find((p) => p.title === "Mark out" && p.of.startsWith("Backplate C2") && !!p.list?.length)!;
     expect(plate.list![0]!.lines[0]).toEqual({ letter: "A", across: "158 (192)", down: "103 (887)", what: "shaft · Q10-16" });
     // A row at even centres by its letters.
     const door = marked(pack).find((p) => p.title === "Mark out" && p.of.startsWith("Door ("))!;

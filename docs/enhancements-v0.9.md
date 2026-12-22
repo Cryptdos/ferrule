@@ -2230,6 +2230,14 @@
     - *As drafted:* the Import window takes either sheet, knowing a network sheet by its *Network* column, and offers both templates; *Export what's here* writes both.
   - *To look at once built:* the template filled in Excel and imported; a fan's line copied with its roles; *NTC 10K* taken; a network sheet with a LAN, a gateway on it and a bus under the gateway, into a project with no controller.
 
+## Raised during the eighth build
+
+*Logged 22 Dec 2026, on your word in chat while PR 7 was being built, from a panel you were looking at; built in PR 7, the last before the build. **Ruled** is your word; **as drafted** is Claude's, to strike or change.*
+
+- [ ] **E341. Trunking over a cut-off corner isn't warned of.** *Tweak. Check's cut corners (v0.9 E260: `overCut()`, `checks.ts`), CK-44, LA-103.* *Your words:* don't flag a warning in Check if trunking goes over the corner of the backplate.
+  - **Ruled 22 Dec 2026:** trunking over a corner that's cut off isn't said; anything else laid out over one still is, as it has no steel under it.
+  - *To look at once built:* KS-01's backplate C2: its trunking along the foot from the left edge, over the corner, and Check says only CL1.
+
 ## Looked at and left as they are
 
 - **E68's colours** (ruled 17 Dec 2026, on 0.9.62): a Check warning and steps left both amber, as built; red for an error.

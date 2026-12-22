@@ -38,7 +38,8 @@ describe("E382: a cut list", () => {
   test("a sheet that can be placed: KS-01's and CP-02's *Cut list* sheets", { timeout: 60000 }, () => {
     const { project: p, parts } = buildKs01(null);
     const t = texts(localGeometry(parts.cutList!, elementTexts(parts.cutList!, p)).prims);
-    expect(t).toEqual(expect.arrayContaining(["CUT LIST", "SECTION", "20–21", "TOTAL DIN rail 35 mm"]));
+    // 21–22 since v0.9 E341's trunking on C2 came before them.
+    expect(t).toEqual(expect.arrayContaining(["CUT LIST", "SECTION", "21–22", "TOTAL DIN rail 35 mm"]));
     const cp = buildCp02(null).project;
     const sheet = sheetsOf(cp).at(-1)!;
     expect(sheet.title).toBe("Cut list");

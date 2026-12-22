@@ -13,7 +13,8 @@ const counted = (piece: string) => fixingsCount(p).filter((f) => f.piece === pie
 
 describe("v0.9 E166: a self-drilling screw (no pilot of the pack's since v0.9 E242)", () => {
   test("said with the count in the inventory, with no size, head or drive", () => {
-    expect(counted("Backplate C2")).toEqual(["self-drilling screw, rail and trunking: 22"]);
+    // 24 since v0.9 E341's trunking along its foot.
+    expect(counted("Backplate C2")).toEqual(["self-drilling screw, rail and trunking: 24"]);
     // C1's pan assembly takes its own, to suit, not counted (v0.9 E242): its rail's and trunking's alone.
     expect(counted("Backplate C1")).toEqual(["self-drilling screw, rail and trunking: 19"]);
     const said = pages.flatMap((q) => [q.foot ?? "", ...q.rows.map((r) => r.fixed ?? ""), ...(q.inventory ?? []).flatMap((l) => (l.t === "got" ? l.what : []))]).filter((s) => /self-drilling/i.test(s));

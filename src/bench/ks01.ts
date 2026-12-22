@@ -2630,9 +2630,11 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   updateGaItem(p, panelPlates(p)[1]!.id, standing.id, { stands: tray.id });
   // v0.9 E260: a clamp put in the plate's very corner, which is cut off: Check says there's no steel under it.
   addGaDevice(p, panelPlates(p)[1]!.id, { name: "Cable clamp", tag: "CL1", x: 306, y: 956, w: 40, h: 30, depth: 30 });
+  // v0.9 E341: trunking run over the opposite corner, along the plate's foot from its left edge: Check doesn't ask.
+  ga.cornerRun = addGaItem(p, panelPlates(p)[1]!.id, { kind: "trunking", x: 0, y: 945, w: 140, h: 40 });
   addElement(p, plateSheet.id, "text", [40, 66], { params: { width: 32 }, label: [
     "WHAT TO CHECK",
-    "A backplate's corners are cut off (v0.9 E260), here, in the build pack and in 3D. CL1 is put in one: Check says it's over a corner that's cut off. Move it up 10 mm and left 10 and it goes.",
+    "A backplate's corners are cut off (v0.9 E260), here, in the build pack and in 3D. CL1 is put in one: Check says it's over a corner that's cut off. Move it up 10 mm and left 10 and it goes. The trunking at its bottom left is over one too, and Check doesn't ask (v0.9 E341).",
   ].join("\n") });
   // v0.9 E226: a bracket on the left side, a generic part with no cut-out: screwed down, and not asked for one.
   addGaDevice(p, leftSide.id, { name: "Cable bracket", tag: "BR1", x: 180, y: 360, w: 60, h: 30, depth: 40 });

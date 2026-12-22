@@ -64,7 +64,8 @@ describe("v0.9 E239: where you are", () => {
         expect([pg.title, title.includes(piece.toLowerCase())]).toEqual([pg.title, true]);
       }
     const heads = new Set(packs[0]!.map((p) => p.head));
-    for (const h of ["Screwed down on backplate C1", "On PAN1, on backplate C1: its ways", "On rail 12, on backplate C2: terminal strip X0", "Cut-outs in the door", "On rail 23, on the left side"]) expect(heads).toContain(h);
+    // Rails 13 and 24 since v0.9 E341's trunking on C2 was numbered before them.
+    for (const h of ["Screwed down on backplate C1", "On PAN1, on backplate C1: its ways", "On rail 13, on backplate C2: terminal strip X0", "Cut-outs in the door", "On rail 24, on the left side"]) expect(heads).toContain(h);
   });
 
   test("no title runs into the set's details at its right", () => {
