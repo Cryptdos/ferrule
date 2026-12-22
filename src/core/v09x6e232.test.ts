@@ -18,7 +18,8 @@ const crosses = (el: Element) => localGeometry(el, "").prims.filter((x) => x.t =
 const said = (p: Project, re: RegExp) => checkProject(p).filter((f) => re.test(f.message)).map((f) => `${f.level}: ${f.message}`);
 
 describe("v0.9 E232: a module made smaller, and made as it was", () => {
-  const pattern = (channels: number) => ({ ...defaultPattern("uio", channels), ids: "IO C", group: "IO#", roles: { IO: "input", C: "common" } as const });
+  // A16-7's own form, analogue in: Generate gives its channels the form picked (v0.9 E294), where it kept theirs before.
+  const pattern = (channels: number) => ({ ...defaultPattern("uio", channels), form: "analogue-in" as const, ids: "IO C", group: "IO#", roles: { IO: "input", C: "common" } as const });
 
   test("CP-02's A16-7 from a 16 to an 8: sheet 17 has 12 crossed terminals and its 9 wires, where they were; made a 16 again, as it was", () => {
     const p = buildCp02(null).project;

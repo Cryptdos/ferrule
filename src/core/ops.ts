@@ -1673,6 +1673,8 @@ export function updatePoint(
     label?: string;
     /** What each pin does (v0.6 E27), set by hand; an empty one clears it. */
     roles?: Record<string, PinRole | "">;
+    /** Its form set by hand on the point (v0.9 E299): a module's point named as a supply is then listed by its form. */
+    formByHand?: boolean;
   },
 ): void {
   const item = getPlant(project, plantId);
@@ -1687,6 +1689,7 @@ export function updatePoint(
       p.name = n;
     }
   }
+  if (patch.form && patch.formByHand && item.module) p.formByHand = true;
   if (patch.form && patch.form !== p.form) {
     // A new form keeps the roles it also has and clears the rest (v0.6 E27).
     p.form = patch.form;
@@ -1790,8 +1793,9 @@ export function updatePin(
   }
   if (patch.point !== undefined) {
     const name = patch.point.trim();
-    // A point that loses its last pin here goes, as before; one that never had pins (Design) stays.
-    const points = (item.points ?? []).map((p) => ({ ...p, pins: p.pins.filter((t) => t !== key) })).filter((p, i) => p.pins.length || !item.points![i]!.pins.length);
+    // A point that loses its last pin here stays, as everything set on it does (v0.9 E292; before it, it went): only
+    // *Delete* in its own set-up deletes a point. One that never had pins (Design) stays, as always.
+    const points = (item.points ?? []).map((p) => ({ ...p, pins: p.pins.filter((t) => t !== key) }));
     if (name) {
       const p = points.find((x) => x.name === name);
       if (p) p.pins = item.terminals.filter((t) => t === key || p.pins.includes(t));

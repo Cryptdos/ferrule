@@ -6,7 +6,7 @@
    * a module's *Terminals…* opens in Controller.
    */
   import { FORM_GROUPS, OUTPUT_TYPES, PORT_KINDS, POINT_FORMS, POINT_ROLES, type PinRole, type PointForm, type PortKind } from "../../core/model";
-  import { addPin, autoNumberTerminals, clearTerminalNumbers, deletePin, isUnnumbered, movePin, nextPinNumber, pinGroups, portGroups, setGroupPort, setQuickEntry, updatePin, updatePlant } from "../../core/ops";
+  import { addPin, autoNumberTerminals, clearTerminalNumbers, deletePin, isUnnumbered, movePin, nextPinNumber, pinGroups, portGroups, setGroupPort, setQuickEntry, updatePin, updatePlant, updatePoint } from "../../core/ops";
   import { formatQuickEntry, pointOfPin } from "../../core/points";
   import { terminalLabel, terminalName, terminalsWithoutId } from "../../core/terminals";
   import { generateModule } from "../../core/controllers";
@@ -101,6 +101,17 @@
   }
   /** A plant item, not a module, can have plant commons (v0.6 E14): a module's commons are linked as they were. */
   const plantItem = $derived(!!item && !item.module);
+  /**
+   * A module's points each have a form of their own (v0.9 E294), set where they are: on the row of each point's first
+   * terminal, so a *24V out* Generate gave a channel's form is set to *Power output* here. A plant's points are set up
+   * in Design.
+   */
+  const formRow = $derived.by(() => {
+    const m = new Map<string, NonNullable<typeof item>["points"]>();
+    if (!item?.module) return m;
+    for (const q of item.points ?? []) if (q.pins[0]) m.set(q.pins[0], [...(m.get(q.pins[0]) ?? []), q]);
+    return m;
+  });
 
   function generate() {
     if (!item || !pattern) return;
@@ -185,7 +196,7 @@
     </section>
   {/if}
   <table>
-    <thead><tr><th></th><th title="A whole number, the maker's reference">Number</th><th title="What's read at the terminal: L, N, COM, Y1. Several terminals can share one">Id</th><th>Group</th><th>Point</th><th title="A terminal, or a port drawn as its symbol in the box's place: Ethernet, USB">Shown as</th>{#if plantItem}<th title="The return for the device's points that have no Return of their own: every plant common on it is linked inside it">Plant common</th>{/if}<th></th></tr></thead>
+    <thead><tr><th></th><th title="A whole number, the maker's reference">Number</th><th title="What's read at the terminal: L, N, COM, Y1. Several terminals can share one">Id</th><th>Group</th><th>Point</th><th title="A terminal, or a port drawn as its symbol in the box's place: Ethernet, USB">Shown as</th>{#if !plantItem}<th title="Each point's form, set where it is: a channel's, or a power or comms point's">Form</th>{/if}{#if plantItem}<th title="The return for the device's points that have no Return of their own: every plant common on it is linked inside it">Plant common</th>{/if}<th></th></tr></thead>
     <tbody>
       {#each item.terminals as t, i (t)}
         {@const pt = pointOf.get(t) ?? ""}
@@ -221,6 +232,18 @@
               {#each PORT_KINDS as k (k.value)}<option value={k.value}>{k.label}</option>{/each}
             </select>
           </td>
+          {#if !plantItem}
+            <td class="form">
+              {#each formRow.get(t) ?? [] as q (q.name)}
+                <select value={q.form} aria-label={`${q.name}'s form`} title={`${q.name}'s form`} onchange={(e) => editor.apply((p) => updatePoint(p, item.id, q.name, { form: e.currentTarget.value as PointForm, formByHand: true }))}>
+                  {#if q.form === "none"}<option value="none" disabled>Its form…</option>{/if}
+                  {#each FORM_GROUPS as g (g.value)}
+                    <optgroup label={g.label}>{#each POINT_FORMS.filter((f) => f.group === g.value) as f (f.value)}<option value={f.value}>{f.label}{f.side ? `  → ${f.side}` : ""}</option>{/each}</optgroup>
+                  {/each}
+                </select>
+              {/each}
+            </td>
+          {/if}
           {#if plantItem}<td class="common"><input type="checkbox" checked={item.pins?.[t]?.common === true} aria-label={`${terminalLabel(item, t)} is a plant common`} onchange={(e) => pin(t, { common: e.currentTarget.checked })} /></td>{/if}
           <td><button class="x" title="Delete this terminal: the others keep their numbers" onclick={() => editor.apply((p) => deletePin(p, item.id, t))}>✕</button></td>
         </tr>
@@ -238,7 +261,7 @@
           e.preventDefault();
           drop(item.terminals.length);
         }}
-      ><td colspan={plantItem ? 8 : 7}></td></tr>
+      ><td colspan={8}></td></tr>
     </tbody>
   </table>
   <datalist id={`pts-${item.id}`}>{#each item.points ?? [] as p (p.name)}<option value={p.name}></option>{/each}</datalist>
@@ -272,6 +295,11 @@
 {/if}
 
 <style>
+  /* A module point's form (v0.9 E294), on its first terminal's row. */
+  td.form select {
+    width: 12em;
+    font-size: 12px;
+  }
   .hint {
     font-size: 12px;
     color: var(--text-3);

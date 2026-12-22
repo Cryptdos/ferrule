@@ -17,6 +17,8 @@
     auto?: boolean;
     /** Check's finding about it, by its step (amber or red banner when open, a dot when folded). */
     flag?: { level: "error" | "warning"; text: string };
+    /** Kept open though it's answered (v0.9 E289): what was picked asks for more in the step (a plant's power points to tick). */
+    hold?: boolean;
   };
 </script>
 
@@ -24,12 +26,14 @@
   /**
    * A set-up as steps (v0.8 E348, after E346's point): one step open at a time, numbered; an answered step folds to a
    * line with what's set and *Change*; a step to come is grey, its number in a grey circle. Answering the open step
-   * opens the next one still to answer. *n of m set* and its bar at the top. What each step holds is the caller's: the
-   * `body` snippet is drawn for the open step's key.
+   * opens the next one still to answer, and so does any pick made by hand in it (v0.9 E289), a default picked again
+   * included: the caller's choice calls `picked()` (`stepnext.ts`). *n of m set* and its bar at the top. What each step
+   * holds is the caller's: the `body` snippet is drawn for the open step's key.
    */
   import type { Snippet } from "svelte";
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
   import { shortWords } from "../checkdots";
+  import { FOLDED, STEP_PICK, afterPick } from "../stepnext";
 
   let { steps, open = $bindable(""), body, progress = true }: { steps: StepDef[]; open?: string; body: Snippet<[string]>; progress?: boolean } = $props();
 
@@ -41,7 +45,25 @@
     open = NONE;
   }
   /** Every step folded (v0.9 E65: an open step's header clicked), not to be opened again by itself. */
-  const NONE = "~folded";
+  const NONE = FOLDED;
+  /**
+   * A pick made by hand in the open step (v0.9 E289): it folds, and the next still to answer opens; none left, every
+   * step folds. Once what was picked has been applied, so a step it answers counts as answered.
+   */
+  async function onPick(key: string) {
+    await tick();
+    if (open === key) open = afterPick(steps, key, answered);
+  }
+  /** Listens in a step's body for its picks (v0.9 E289), sent up by `picked()`. */
+  function pickIn(node: HTMLElement, key: string) {
+    let k = key;
+    const on = () => void onPick(k);
+    node.addEventListener(STEP_PICK, on);
+    return {
+      update: (next: string) => void (k = next),
+      destroy: () => node.removeEventListener(STEP_PICK, on),
+    };
+  }
   const done = $derived(counted.filter(answered).length);
   /** Opened with nothing chosen: the first step still to answer; all answered, every one folded to its line. */
   $effect(() => {
@@ -64,6 +86,7 @@
     }
     if (now && !w.was) {
       wasAnswered = { key: open, was: true };
+      if (s.hold) return;
       const i = steps.indexOf(s);
       const next = [...steps.slice(i + 1), ...steps.slice(0, i)].find((x) => !answered(x));
       if (next) untrack(() => (open = next.key));
@@ -92,7 +115,7 @@
           <span class="fold" aria-hidden="true">▾</span>
         </button>
         {#if s.flag}<p class="banner {s.flag.level}">{s.flag.level === "error" ? "✕" : "⚠"} {s.flag.text}</p>{/if}
-        <div class="sbody">{@render body(s.key)}</div>
+        <div class="sbody" use:pickIn={s.key}>{@render body(s.key)}</div>
         {#if s.clear && s.answer}<div class="sfoot"><button class="clear" onclick={() => clear(s)} title="Empty it: still to set again, to come back to. Undo brings it back">Clear</button></div>{/if}
       {:else}
         <div class="lrow">

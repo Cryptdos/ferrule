@@ -79,6 +79,9 @@ export interface ModulePattern {
   maxA?: number;
 }
 
+/** The forms a controller's channel can have (v0.9 E294): an input's or an output's, digital or analogue. */
+const CHANNEL_FORMS = new Set<PointForm>(["contact", "powered-out", "dry-in", "powered-in", "analogue-in", "analogue-out"]);
+
 /** A form a digital output has (v0.8 E338): a contact, or a voltage it puts out. */
 export const isDigitalOut = (f: PointForm): boolean => f === "contact" || f === "powered-out";
 
@@ -209,7 +212,9 @@ export function generatePins(p: ModulePattern): { terminals: string[]; pins: Rec
       mine.push(num);
       if (p.roles?.[id]) roles[num] = p.roles[id]!;
     }
-    if (mine.length) points.push({ name: group || `Ch${ch}`, form: p.form, pins: mine, ...(Object.keys(roles).length ? { roles } : {}), ...(p.universal ? { universal: p.universal } : {}), ...outputSettings(p) });
+    // Universal only where it's a channel's form (v0.9 E294): a run of a power or comms form made on a host isn't a channel.
+    const universal = p.universal && CHANNEL_FORMS.has(p.form) ? { universal: p.universal } : {};
+    if (mine.length) points.push({ name: group || `Ch${ch}`, form: p.form, pins: mine, ...(Object.keys(roles).length ? { roles } : {}), ...universal, ...outputSettings(p) });
   }
   // No channels (a power supply or host): one point of the ids, if any.
   if (!n && ids.length) {

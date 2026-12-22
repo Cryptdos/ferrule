@@ -1,0 +1,156 @@
+# v0.9's eighth build: the QA of 0.9.116, the UX review of Design, and the panel's models (74 entries, seven PRs, one build)
+
+*Written 21 Dec 2026, from `main` at 0.9.116 (v0.9's seventh build). The list is `docs/enhancements-v0.9.md` (`enhancements.md` in `C:\Temp\eCAD\v0.9.0 Notes\`), entries **E264 to E340** but E278 (struck through), E296 and E320 (held for N1's review, below): logged and ruled 20 and 21 Dec 2026 in chat. E264 to E288 are from the user's `qa_notes` and his pictures of real panels; E289 to E318 from his QA of 0.9.116 with Level 4 (Part A, 1 to 4), ruled one by one; E319 is the UX review of Design and E321 to E339 its breaks; E340 is N1's ruled parts, split from E320 to be built now.*
+
+**Started 21 Dec 2026, on the user's word, while his QA of 0.9.116 goes on.** What he finds is logged from E341; an entry marked for this build is brought in at the next PR.
+
+## 1. What to read
+
+1. `CLAUDE.md` and `docs/rules.md`.
+2. The list, E264 to E340, in full, with each section's note, and the entries they name. **Ruled** is the user's word. **As drafted** is a proposal he has seen: build it as written. Pointers are as read at 0.9.116; most of E289 to E339's were checked against its code in chat, and some run (§4a).
+3. `ux-review-design.md` in the v0.9 folder: the UX review E319 to E339 come from. Its §2 is R54's pattern; P1 to P10 are `design-review.md`'s §1 (15 Dec 2026).
+4. `docs/functional-specification.md`: the statements each entry leads to.
+
+**Sketches brought into `docs/mockups/` at step 0** from the folder's `mockups\`:
+- From the UX review, `mockups\ux-review\`: `n3-io-type.png` (E319), `e314-duplicate-ranges.png`, `e318-compact-list.png`, `e318-compact-list-narrow.png`, `b14-schedules-open.png` and `b14-schedules-folded.png` (E332).
+- From 20 and 21 Dec: `e271-block-isolator.png`, `e272-distribution-blocks.png`, `e272-mcb-and-rcbo.png`, `e272-relay.png`, `e272-selector-and-hmi.png`, `e272-supply-and-ups.png`, `e272-transformer.png`, `e274-network-switch.png`, `e276-contactor.png`, `e276-earth-block.png`, `e276-switch-and-fuse-holder.png`, `e276-timer-and-thermostat.png`, `e276-trunking-and-earth-bar.png`, `e281-to-e285-mock-ups.png`, `e286-tags-on-trunking.png`.
+
+**Read from the folder, never brought in:** the `*-parts-model.ts` files beside those sketches (how they were drawn: generic geometry, a guide only); the UX review's screenshots (`mockups\ux-review\` 01 to 31, d01 to d25, of KS-01); and **every `ref-*-not-for-repo` picture**, the user's photographs of real parts and panels (R45). `frame-dimensions.md` stays the folder's (E265, E266).
+
+## 2. Ground rules
+
+### How the PRs go (as the seventh build's, ruled 19 Dec 2026)
+
+- **Seven PRs, by theme** (§3), in order.
+- **Each entry is a commit of its own in its PR,** named for it (*v0.9 E289: a step moves on when you answer it*), with its tests, its specification and its KS-01 case in the same commit. Each PR is merged with a **merge commit**, not squashed.
+- **The whole test run is done here once before each PR goes up,** with `bun run typecheck`. While an entry is being built, only its own tests and those near it.
+- The version moves on by one a PR. The documents are synced to the v0.9 folder after each PR, through the mtime guard, never forced.
+- No waiting is needed for the sake of usage.
+
+### Rules
+
+- **The version** goes on from `0.9.116`: PR 1 is `0.9.117`, so the build is `v0.9.123`.
+- **Two rules are added,** in the commits that build them: **R53,** *a tag identifies; it never describes* (E288), beside R3; and **R54,** *Design follows its pattern, P1 to P23* (E319), under G, the interface, its text written from `ux-review-design.md` §2 and `design-review.md` §1, with P9 as E328 rewords it.
+- **R23's example** becomes `R2-12/2` (E288). **R16** stands. **R41** stands, with new rows in `keys.ts`: a list's ticks (E325), a list's keys (E337). **R46** gives a module's device its commons (E330). **R22** is reworded by E270: its *no colour print* becomes the schematic's, colour being for what's physically made (*added at step 0, from the list*). **R20** stands: E340's *A2*, a second controller, isn't taken (*step 0*). **R31** gives way in one place, by E277's ruling: a breaker given its *Pan way* in Draft is put on its way in Panel by itself, and a pan's incomer in its slot, as Panel only follows Draft there (*added at step 0, from the list*). **R48** stands, and E334 takes away the one place it was bent (a part's *Edit {device}* tab).
+- **R39, Check:** it gains E293's error (a supply shorted to its return through contacts alone), E294's error (a plant point on a module point that isn't a channel), E292's line (a point with no terminals), E317's warning (a kind below *Spare IO wanted*), E298's one line in place of a line a point while nothing's on a channel, and E290's (network equipment with no description can't exist, so no line). *Corrected at step 0, from the list:* also E267's warning (a door switch, an enclosure light or a generic part on a framed panel's side or top and not over the frame), E277's (a breaker on a pan's supply with no *Pan way*, one given a way on a pan it isn't fed from, a 4-pole one wired straight to a pan's lines, a pan whose lines nothing feeds or two things do) and E288's (a fixed tag that isn't a letter and a sheet-column). Nothing else.
+- **R40, the new names:** *IO type*, *What kind*, *Sensor* (E319); *Sort by*, *Your order*, *Compact* (E297, E318); *Import*, *Get the template*, *Export what's here* (E300); *Put copies in*, *+ Range* (E302, E314); *Spare IO wanted* (E317); *Keep its plant*, *Delete its plant too* (E310); *Commons*, *Linked inside*, *Each its own* (E330); *Edit in Devices →* (E334); *Put a device on it…* and *+ Set* on a network's card (E321); *+ Equipment* (E324). E288's letters; E328's fly-out titles. E339 adds no button.
+- **Entries turned round,** each by the one that says so: v0.5 A74 (E296, held); v0.6 E27 stands (E340's `=` pairs set roles by hand); v0.7 E28's plant classes (E288); v0.8 E348 in part: Parts' device tab (E334), the network fly-out's devices (E321); v0.9 E48 as ruled, not as built (E323); v0.9 E253's second label's start (E286); v0.9 E261 (E264); v0.9 E190 in part (E265 to E267); v0.9 E68 and E131 carried to Parts and Network (E326).
+- **The file format moves where an entry needs it,** once at most in a PR: E288 (no *standard* or *overrides*, no plant classes), E298 (*Suggest*'s answers kept in the project), E317 (*Spare IO wanted*), E330 (a module device's commons), E268, E273, E277, E279, E285 and E287 (their fields). The examples and KS-01 are rebuilt; nothing older is converted or opened (R42, R43). *Ruled again 21 Dec 2026, asked at step 0:* the user carries on his QA of Level 4 on 0.9.116, and what he finds there that isn't fixed stays valid. So E277's, E288's and E301's lines for *a file from before* are the example scripts' to do, as E119's were in the fifth build, and the to-look-ats on Level 4 are tried on KS-01 and in scratch projects. E301's capitals on opening stay, for a file of this format whose tags aren't capitals (one written by hand or over MCP).
+- **R45, hard:** none of the user's photographs, no maker's name, number, mark or distinctive look. The models are generic, to the sketches. A maker's trade-marked name for a kind of unit is never a name in the repo: KS-01's cases use *FCU* and the like, and the list's copy here says *FCU* where the user's notes had the trade mark (step 0).
+- **No library is added.**
+
+## 2a. Where the entries meet
+
+- **Tags:** E288 (the letters, R53, the controller's *Prefix* box gone) first; E295 (a family up to its unit number) and E301 (capitals and hyphens) read tags as E288 leaves them. E327 also removes the *Prefix* box: done once, by E288.
+- **Steps:** E289 (a pick made by hand folds a step) is the base; E329 (a done step opens on a click, *Change* gone, *Clear* an eraser, answers wrap) reworks every step's row; E319's *IO type*, E330's *Commons* and E333's equipment steps are built on it.
+- **A point's set-up:** E292 (it keeps its settings with no terminals), E305 (its button closes it, *Done* at its foot), E306 (its terminals ticked), E319 (*IO type* in place of *Group* and *Form*, E313's curves), E328 (*Point: Value*), E335 (*Delete* at the foot) and E338 (the keyboard into it): one fly-out, built in that order.
+- **Fly-outs:** E328's titles, E335's foot and E338's keyboard are for every fly-out at once, in `Flyout.svelte` and `Steps.svelte`, not one at a time.
+- **Picking several:** E325's tick boxes come before E311 and E316 (what's ticked is edited together) and E315 (*Move to*, dragging). E337's Space ticks as E325's Ctrl does.
+- **The plant list:** E325 and E337, then E297 (*Sort by*, *Your order*), E315 (dragging sets *Your order*), E318 (compact, the bar's edge), E326 (the one mark), E336 (*Show* scrolls to a row), E307 (a header folds on a click). One list.
+- **The controller:** E312 (its header folds, *Controller: set-up and channels*), E327 (its page as P4, *Delete* in ···), E317 (*Spare IO wanted* beside its description; the spare figures stay on the Needs line, with their percentage), E294 and E299 (a module's points), E330 (*Commons*), E323 (*Move* icons), E298 (*Suggest*'s questions, leaving E317's spare).
+- **Network:** E290 (by the item, never the tag; the description first and needed) is the base. Then E291 (switches listed), E321 (the page's card the one place, the fly-out *Set up* only), E309 (kind, then protocol), E324 (*+ Equipment ▾*), E333 (equipment's steps) and E339 (the wheel zooms the diagram). The port picker's slip (E290) is found with the user's file, `C:\Temp\eCAD\v0.9.0 Notes\QA 0.9.116 with Level 4\L4-01_20261221.ferrule`: read it there, never bring it in (it's a job's).
+- **The import:** E300 (its button and its window, the template there) before E340 (what it reads and writes). A network sheet naming *A2* has those rows listed as can't be taken, as there's one controller to a panel (R20). E340's *Terminals* column is the one line's grammar (E308), so E308 comes first. *Sets* aren't imported yet (E320 settles how).
+- **Duplicating:** E314 (ranges) reads E301 (capitals) and E302 (*Put copies in*), and uses E325's icons rule (P12). Until E296, a copy's description is left empty and new letters aren't asked (E314 says so).
+- **Buttons:** E304's sweep is last in PR 5, after every Design change, with E331 (*New device* plain) and E322 (*New plant*'s pair once); it lists any button that's none of the three for the user, in §6.
+- **The panel:** E266 (a framed backplate 106 mm smaller) before E267 (what's fixed to the frame); E277 (a breaker's way set in Draft) before E284 (covers on unused ways); E274 (the network switch) before E282 (converters, the same build); E271 to E276 and E281 to E283 to one standard of model, the sketches' look.
+
+## 3. The order of work
+
+| PR | Version | Entries, in order | Moves on a print |
+|---|---|---|---|
+| 1. Step 0 and the QA's fixes | 0.9.117 | Step 0, E289, E292, E293, E294, E299 | None |
+| 2. Tags | 0.9.118 | E288, E295, E301 | Every tag of a relay, contactor, transformer, socket, earth block, button, emergency stop and quantity switch on every example's sheets, and their cross-references and labels (E288) |
+| 3. Design's pattern | 0.9.119 | E313, E319, E328, E329, E335, E305, E338, E337, E325, E326, E307, E336, E312, E327, E322, E334, E323, E332 | None (Design and the Schedules window only) |
+| 4. Plant in Design | 0.9.120 | E297, E302, E303, E306, E308, E310, E311, E315, E316, E318, E314, E300, E340 | None |
+| 5. Controller and networks | 0.9.121 | E317, E330, E298, E290, E291, E321, E309, E324, E333, E339, E331, E304 | The network sheet's boxes, their descriptions first (E290) |
+| 6. The panel | 0.9.122 | E266, E267, E268, E277, E284, E279, E285, E286, E287, E270, E269 | Every layout with a framed enclosure (E266); a breaker on a pan's ways (E277, E284); lamps, buttons and handles in colour on layouts (E270); E286's second labels on layouts; split plates (E287); the build pack's inventory (E269, E284, E286) |
+| 7. The 3D models | 0.9.123 | E264, E265, E271, E272, E273, E274, E276, E281, E282, E283, E280, E275 | 3D pictures on sheets and the pack's front page, taken again |
+| — | **Build v0.9.123** | | |
+
+## 4. The work
+
+### PR 1. Step 0 and the QA's fixes
+
+- **Step 0.** This plan in as `docs/design-v0.9.x7.md`; the list level with the folder's (to E340, and any from E341 marked for this build); `package.json` to `0.9.117`; `CLAUDE.md` naming this build and its plan, with `kickoff-v0.9.x7.md`, `ux-review-design.md`'s screenshots and every `ref-*-not-for-repo` file among what never comes in; §1's sketches into `docs/mockups/`. Read the rules against the entries, and correct §2 if another is turned round.
+- **E289.** Steps: a pick made by hand folds and moves on; *Other* holds Mark open; *Nothing to add* always. Fail first: picking a step's default today does nothing.
+- **E292.** A point kept when its terminals go. Fail first: `deletePin()` twice on a two-terminal point leaves no point (seen on a copy of the user's file).
+- **E293.** Check's error for a supply shorted to its return through contacts. Fail first: KS-01 with a relay's switched output wired to 0 V: no finding today.
+- **E294, E299.** A module's points each their form; *Generate* forms its channels only; *Suggest* only channels; Check's error; supplies under *Its other points*. Fail first: a universal module's *Generate* with the line not emptied leaves its channels' forms (Part C, 1).
+
+### PR 2. Tags
+
+- **E288.** One set of letters, R53, plant's prefix typed, the controller's *Prefix* box gone, files from before renamed on opening, the 3D model picked without plant classes. Its entry says what moves; the examples are rebuilt.
+- **E295.** A family up to its unit number. Fail first: `familyOf("FCU-04-N-08B-TT")` gives family *FCU* today.
+- **E301.** Tags typed, pasted and imported in capitals, spaces to hyphens; a file's tags made capitals on opening, with its note; pairs that would clash left and listed.
+
+### PR 3. Design's pattern
+
+- **E313** first, the list E319's *Sensor* step offers. Then **E319**: R54 in `docs/rules.md`, and a point's *IO type* as `n3-io-type.png`, its colours `TypeBadge.svelte`'s.
+- **E328, E329, E335, E338** in `Flyout.svelte` and `Steps.svelte`, once for every fly-out; **E305** a point's on top of them.
+- **E337, E325, E326, E307, E336** on the four lists together.
+- **E312, E327, E322, E334, E323**: the pages and heads.
+- **E332**, Schedules as a list and a page, its list folding with the browser's icon, as `b14-schedules-*.png`. *To try:* the user judges its width.
+- Interface screenshots, dark and light, of every Design view and fly-out, before and after this PR.
+
+### PR 4. Plant in Design
+
+- **E297** (*Sort by*, kept on the machine), **E302** (*New system…* in the step and *Put copies in*), **E303**, **E306**, **E308** (*[hide numbers]*), **E310**, **E311** and **E316** (what's ticked, edited together), **E315** (*Move to*, dragging), **E318** (compact, as its two sketches; the bar's edge kept on the machine).
+- **E314**, the Duplicate window as `e314-duplicate-ranges.png`.
+- **E300**, then **E340**: the import's window, its template and what it reads and writes. Make E340's case-matching fail first with *NTC 10K*.
+
+### PR 5. Controller and networks
+
+- **E317** (*Spare IO wanted*; the Needs line's percentages), **E330**, **E298** (*Suggest*'s four questions and its preview).
+- **E290** first of Network: by the item, never the tag. Fail first: two undrawn gateways, a bus on each one's *COM A*: both drawn under one today. Then the port picker's slip, with the user's file, read where it is.
+- **E291, E321, E309, E324, E333, E339.**
+- **E331**, then **E304**'s sweep last: every window and fly-out's buttons; what's none of the three goes in §6 for the user.
+
+### PR 6. The panel
+
+- **E266, E267** (`frame-dimensions.md`'s sizes, read from the folder), **E268, E277, E284, E279, E285, E286, E287, E270, E269**, each as its entry. Print pictures diffed; KS-01's whole pack looked at as a PDF, every page.
+
+### PR 7. The 3D models
+
+- **E264, E265, E271, E272, E273, E274, E276, E281, E282, E283, E280, E275**, to the sketches' look, generic. **E275** last: Simulate's light on the finished models.
+- 3D pictures, door shut and open, of KS-01 and CP-01, before and after.
+
+## 4a. Checked against 0.9.116 in chat, before the build
+
+- **E290:** in the user's file both MS/TP buses are on one converter's *COM A* while the diagram draws them under the other; `networkdraw.ts` matches a bus's `from` by tag, and `NetworkView.svelte` picks a box by its tag (`eqByTag`, `pickOf`), so two *U?* boxes light together (the user's screenshot).
+- **E292** run on a copy of the user's file: deleting both of a point's terminals leaves no point (`updatePlant()` → `cleanPoints()`).
+- **E293** run on a copy: a wire from 0 V to a terminal carrying CCT through a closed contact: no Check finding; Simulate finds it only running (`sim.ts`).
+- **E294:** in the user's file, *Suggest* put three sensors on *24V out*.
+- **E295:** `familyOf()` reads `/^([A-Za-z]+)-(\d+)-(.+)$/`.
+- **E326:** `markOf()` (`checkdots.ts`) is the one mark; `DevicesView.svelte` draws a plain dot; `NetworkView.svelte` none.
+- **E334:** `PartPage.svelte` has *Its device* and, with a device, *Edit {device}*.
+- **E336, E337, E338** run in 0.9.116 with KS-01: *Show* leaves the list at its top; Tab passes every row (`tabindex="-1"` in all four lists); with a set-up open, Tab walks the page behind.
+- **E339:** the diagram is an `svg` scaled to its card (`.picture`, `max-height: 52vh; overflow: auto`): zooming it is its width, and the card scrolls already.
+- **E340 / B22:** `StartFrom.svelte` prints `read.rows.length` (the rows it can take) as *rows read*.
+
+## 5. Built as drafted, to be judged in testing
+
+1. **E291:** the switch's own page says which network it's on, with a ✕.
+2. **E295:** the unit number is the tag's last number, letters after it included (*08B*).
+3. **E332:** the schedules' groups, *Wiring*, *Points*, *Panel*, *Testing*.
+4. **E319:** the plain lines' words for DI, DO and AO.
+5. Each line marked *as drafted* in E264 to E288, as their entries have them.
+
+## 6. Changed during build
+
+*(The builder's notes, an entry at a time.)*
+
+- **Step 0, asked of the user before the build, 21 Dec 2026.** *Files from before:* R42 stands. He carries on his QA of Level 4 on 0.9.116, and what he finds there that isn't fixed stays valid. So nothing older is opened or converted: E277's, E288's and E301's lines for *a file from before* are the example scripts' to do, and the to-look-ats on Level 4 are tried on KS-01 and in scratch projects. *E268's question* (where Check or Simulate looks for the panel's isolator, whether an MCCB as a pan's incomer counts): **it counts as the pan's incomer, nothing more.** It fills the incomer's place (E277); no isolator check is added (R39); it's never checked for a shaft, having no handle through the door; in Simulate it's a breaker, as E268 has it.
+- **Step 0, the plan corrected from the list.** §2: R22 reworded by E270; R31 giving way to E277; R39's findings from E267, E277 and E288 added; R20 standing over E340's *A2*. §2a: the import's *A2*. *Until E296,* E314's copies have no description and its new letters aren't asked, as E314 says; its mock-up's *Read S as South* line waits with E296.
+- **Step 0, R45.** The list's copy in the repo says *FCU* where the user's notes had a maker's trade mark for a kind of unit, and E288 no longer names the job drawing it was read from. The folder's copy takes these wordings when it's synced after PR 1.
+- **PR 1, E289.** A pick sends itself up to its step (`picked()`, `stepnext.ts`), and the step folds and opens the next still to answer (`afterPick()`), so it holds for any set-up built on `Steps.svelte`. In PR 1 the plant's and the point's set-ups send theirs; the other set-ups (a device's, a module's, a channel's, a network's, a rule's) follow with E319's sweep in PR 3, as P14 makes it a rule for all. *Kept open,* as *Other* on a mark is: a prefix's and a protocol's *Other…* until something's typed, and *From the panel* on *Power* while the plant has power points to tick (it folded with them out of sight before, on a new plant). *Not picks:* what's typed or ticked beside an answer, a plant's *Information* and *In the panel*, a point's *Measures* and *Type*: *Nothing to add* ends *Information*. Letting a point's own channel go again leaves *Channel* open to pick another.
+- **PR 1, E292.** A point's roles go with its terminals, as each is a terminal's role; everything else on it stays. A point whose last terminal is given to another point in *Terminals* (`updatePin()`) stays too, as the ruling has it for any route (found in the whole test run, `v04.test.ts`, which said it went). Check's line is a warning, CK-133, on a point with its form set: a point just made with *New point* has no terminals and no form yet, and its steps say what's left. *For you:* the one line (*In one line*) still drops a point left out of it, its settings with it; E292's *a point is deleted only by Delete in its set-up* could take that in too. Left as built.
+- **PR 1, E293.** CK-134, on Simulate's own circuit (`shorts.ts`): every switch judged by what works it (a coil or timer at rest or made, a button pressed or not, a selector's positions, a plant's contact clicked or following), and a path counted only where they can all be closed at once. A path of plain joins, fuses and breakers alone stays CK-53's. Named by the first rail met from each end (*24V*, *0V*); one finding a line and return. None in the five fixtures.
+- **PR 1, E294.** `v09x6e232.test.ts` generated CP-02's A16-7 again with the default *dry in* pattern, which before E294 kept its channels' analogue forms: it's given A16-7's own form now. A module point's *Form* is a column in its *Terminals*, on the row of its first terminal (a module's channel set-up has no *Form*). A run *Generate* makes of a power or comms form is never universal. CK-135 is the error; roles as before (the pattern's).
+- **PR 1, E299.** *Named as a supply* is a voltage in its name, *24V*, *24V out*, *0V*, *+V*, *V-*, *230 V AC* (`supplyNamed()`), read in `channelTypes()`, so the listing, *Suggest*, the Channel step and Check agree. *Set by hand* is a flag on the point (`formByHand`), set from its *Terminals* or its set-up and never by *Generate*: **the format moves in PR 1 too** (117), not listed in §2.
+- **PR 1, print pictures.** One sheet moved, CP-02's sheet 11: one wire's route at a junction, which changes from build to build on `main` too (rebuilt twice, its other such junction moved). Not this PR's.
+
+## 7. What follows
+
+- The user's QA of 0.9.116 goes on (Part A from drawing 2, then B, C and D); what it finds is logged from E341.
+- **N1's review (E320):** the grid, the import's review engine, how *sets* come in, and E296's look, with mock-ups, as R54 has them. Then E296 and the rest of E320 are built.
+- v0.10: Verify, v0.8's round two and the rest, as the list says.

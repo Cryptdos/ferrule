@@ -15,7 +15,8 @@ import { overCut } from "./plateshape";
 import { PLATE_HOLE_MM, fitPlateText, plateFitNote, plateFixing, plateHoles, plateLineSizes, plateRoom, plateTextBox, symbolBox } from "./plates";
 import { textWidth } from "./textwidth";
 import { resolveFields } from "./fields";
-import { compile, pinNode } from "./sim";
+import { compile, pinNode, type Circuit } from "./sim";
+import { contactShorts, shortSaid } from "./shorts";
 import { suppliedNodes } from "./feed";
 import { ampsText, highestPole, supplyLoads } from "./supplyload";
 import { screenCrossings } from "./schedules";
@@ -35,7 +36,7 @@ import { elementLocked, keepsTag, numberingLocked } from "./locks";
 import { columnOf } from "./geometry";
 import { addressChecks } from "./addresses";
 import { address, isMaster, isSlave, isSwitch, lampIn, masterOf, partnerOf, slavesOf, switchPoles } from "./xref";
-import { channelCaps, channelRefuses, drawnOn, fieldPlant, needsChannel, onNetworkOnly } from "./design";
+import { channelCaps, channelRefuses, channelTypes, drawnOn, fieldPlant, needsChannel, onNetworkOnly } from "./design";
 import { devicesOn, networkChain, portName } from "./network";
 import { channelRefs } from "./otherwire";
 import { Nets, wiringOf } from "./wiring";
@@ -425,6 +426,8 @@ function checkAll(project: Project): Finding[] {
   if (project.pages.some((pg) => pg.segments.length)) {
     const circuit = compile(project);
     out.push(...distributionChecks(project, circuit), ...supplyChecks(project, circuit), ...switchedLineChecks(project, circuit), ...rcdChecks(project, circuit));
+    // A supply shorted to its return through contacts alone (v0.9 E293), closed at rest or once something makes.
+    out.push(...contactShortChecks(project, circuit));
     // A supply's load against its rating is Simulate's alone (v0.8 E107): CK-18 is withdrawn.
   }
 
@@ -812,6 +815,18 @@ export function portChecks(project: Project): Finding[] {
  * CCT*. Two returns joined (0V to 0V, N to 0V) is bonding and says nothing. A
  * join through a contact, button, selector or isolator is Simulate's, as a short.
  */
+/**
+ * A supply shorted to its return through contacts (CK-134, v0.9 E293): an error, named by the supply's line and return
+ * and what has to make, *CCT is shorted to 0V when R1-36 makes (sheet 1)*. Worked out on Simulate's circuit, as its own
+ * short is while it runs; a join through plain wires, fuses or breakers alone is CK-53's.
+ */
+export function contactShortChecks(project: Project, circuit: Circuit): Finding[] {
+  return contactShorts(project, circuit).map((sh) => {
+    const page = sh.sheets.length ? project.pages.find((pg) => pg.number === sh.sheets[0]) : undefined;
+    return { level: "error" as const, message: shortSaid(sh), ...(page ? { pageId: page.id } : {}), ids: sh.through };
+  });
+}
+
 export function supplyJoinChecks(project: Project): Finding[] {
   // One a jumper makes is said of the jumper (CK-120, v0.9 E152), not again here.
   const byJumper = new Set([...jumperShorts(project).values()].flat());
@@ -1800,14 +1815,23 @@ export function designChecks(project: Project, opts: { oneHop?: boolean } = {}):
       out.push({ level: "info", message: `${tagOf(plant)}: its ${SECTION_NAMES[sectionLeft(project, plant)!]} ${sectionLeft(project, plant) === "power" ? "isn't" : "aren't"} drawn yet (To draw)`, ids: viewsOf(project, plant.id).map((v) => v.el.id), pageId: viewsOf(project, plant.id)[0]!.page.id, design: { plant: plant.id } });
     }
     for (const point of plant.points ?? []) {
+      // Its terminals gone, it's kept (v0.9 E292): said, so it's given some again or deleted in its set-up. A point just
+      // made, with no form yet, is still being set up, and its steps say so.
+      if (!point.pins.length && point.form !== "none")
+        out.push({ level: "warning", message: `${pointName(project, plant, point)} has no terminals: give it some in its plant's Terminals, or delete it in its set-up`, ids: viewsOf(project, plant.id).map((v) => v.el.id), design: { plant: plant.id, point: point.name } });
       if (!needsChannel(point)) continue;
       if (!point.channel) {
         if (hasController) out.push({ level: "warning", message: `${pointName(project, plant, point)} goes to a channel and has none`, ids: [], design: { plant: plant.id, point: point.name } });
         continue;
       }
-      const w = wiringOf(project, plant, point, nets, oneHop);
       const mod = project.plant.find((p) => p.id === point.channel!.module);
       const ch = mod?.points?.find((q) => q.name === point.channel!.point);
+      // On a module's point that isn't a channel (v0.9 E294): its *24V out*, a power or comms point.
+      if (mod && ch && !channelTypes(mod, ch).length) {
+        out.push({ level: "error", message: `${tagOf(plant)} ${point.name} is on ${ch.name}, which isn't a channel`, ids: [], design: { plant: plant.id, point: point.name } });
+        continue;
+      }
+      const w = wiringOf(project, plant, point, nets, oneHop);
       const on = mod && ch ? pointName(project, mod, ch) : `${tagOf(mod ?? { tag: "", prefix: "A" })}:${point.channel.point}`;
       if (w.kind === "review") {
         out.push({

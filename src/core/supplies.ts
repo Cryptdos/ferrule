@@ -182,7 +182,7 @@ function loadAccepts(project: Project, id: string): SupplyType[] | null {
 }
 
 /** A conductor of a supply (v0.6 E29), as a check sees it: the supply, the conductor and its role. */
-interface On {
+export interface On {
   supply: Supply;
   dist: Distribution;
   /** Reached only past another supply's conductor, as the mains behind a pan's isolator are from its ways (v0.9 E153). */
@@ -193,7 +193,7 @@ interface On {
  * The supply conductors on each wire (v0.6 E30): the blocks and rails that
  * pick a conductor, and an Incoming supply's arrows by role. By conductor id.
  */
-function conductorsOnWires(project: Project): Map<string, On[]> {
+export function conductorsOnWires(project: Project): Map<string, On[]> {
   const out = new Map<string, On[]>();
   const byId = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
   const add = (cond: string, d: Distribution | undefined) => {

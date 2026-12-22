@@ -125,7 +125,7 @@ export const FORMAT = "ferrule";
  *     sides a panel's gland plates are on, and whether it has a rain canopy (`panel.glandPlates` and
  *     `canopy`, v0.9 E259, E263).
  */
-export const FORMAT_VERSION = 116;
+export const FORMAT_VERSION = 117;
 
 export type ParamValue = string | number | boolean;
 
@@ -1089,6 +1089,11 @@ export interface IoPoint {
    * all universal IO, set or not.
    */
   universal?: "in" | "io";
+  /**
+   * Its form set by hand on the point itself (v0.9 E299), in a module's *Terminals* or its set-up, not by *Generate*:
+   * a point named as a supply (*24V out*) is listed among a module's other points, whatever its form, until it is.
+   */
+  formByHand?: true;
   /**
    * A controller module's digital output's kind (v0.8 E338): a relay's contact or a transistor (which switches DC
    * only). Set at Generate and on each output; its module's device's governs where it holds one (R46).

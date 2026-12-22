@@ -43,6 +43,9 @@ export const goesTo = (p: IoPoint): "channel" | "relay" | "panel" => p.goesTo ??
 /** A point that needs a controller channel: it has a type and doesn't stay in the panel. */
 export const needsChannel = (p: IoPoint): boolean => !!pointType(p.form) && goesTo(p) !== "panel";
 
+/** A point named as a supply (v0.9 E299): *24V*, *24V out*, *0V*, *+V*, *V-*, *230 V AC*. */
+export const supplyNamed = (name: string): boolean => /(^|[^A-Za-z0-9])([+-]?\d+(?:\.\d+)?\s?V(?:AC|DC)?|[+-]V|V[+-])(?![A-Za-z0-9])/i.test(name);
+
 /**
  * What a module's channel is, from the controller's side: a module input
  * (a DI channel) takes a plant contact, and so on. A universal input takes
@@ -53,6 +56,9 @@ export const needsChannel = (p: IoPoint): boolean => !!pointType(p.form) && goes
  */
 export function channelTypes(module: PlantItem, channel: IoPoint): IoType[] {
   if (!module.module || !moduleType(module.module.type).io) return [];
+  // A point named as a supply (*24V out*, *0V*, *+V*) isn't a channel, whatever its form, until its form is set by hand
+  // (v0.9 E299): *Generate* gave one a channel's form, and *Suggest* put sensors on it.
+  if (supplyNamed(channel.name) && !channel.formByHand) return [];
   const own = ((): IoType[] => {
     switch (channel.form) {
       case "dry-in":

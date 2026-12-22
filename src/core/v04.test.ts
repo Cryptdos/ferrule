@@ -112,7 +112,7 @@ describe("the Design fields round-trip (§2, §4, §6, §7)", () => {
 });
 
 describe("points without pins (§2)", () => {
-  test("a point made with no pins is kept through edits; one that loses its pins goes, as before", () => {
+  test("a point made with no pins is kept through edits; one that loses its pins stays too (v0.9 E292)", () => {
     const p = newProject("t");
     const it = addPlant(p, "P1", "Pump", ["1", "2", "3"], {
       points: [
@@ -123,16 +123,21 @@ describe("points without pins (§2)", () => {
     expect(it.points!.map((q) => q.name)).toEqual(["Run", "Fault"]);
     updatePlant(p, it.id, { description: "Primary pump" });
     expect(it.points!.map((q) => q.name)).toEqual(["Run", "Fault"]);
-    // Moving Run's pins to another point: Run goes, Fault (never pinned) stays.
+    // Moving Run's pins to another point: Run stays, with none (v0.9 E292), as Fault (never pinned) does.
     updatePin(p, it.id, "1", { point: "Trip" });
     updatePin(p, it.id, "2", { point: "Trip" });
     expect(it.points!.map((q) => [q.name, q.pins])).toEqual([
+      ["Run", []],
       ["Fault", []],
       ["Trip", ["1", "2"]],
     ]);
-    // Pins taken off the device: Trip goes with them; Fault stays.
+    // Pins taken off the device: Trip stays, with none; only Delete in a point's set-up deletes it.
     updatePlant(p, it.id, { terminals: ["3"] });
-    expect(it.points!.map((q) => q.name)).toEqual(["Fault"]);
+    expect(it.points!.map((q) => [q.name, q.pins])).toEqual([
+      ["Run", []],
+      ["Fault", []],
+      ["Trip", []],
+    ]);
   });
   test("Check doesn't call a point with no pins unwired: it isn't drawn yet", () => {
     const p = newProject("t");
@@ -528,7 +533,11 @@ describe("checks: a point wired to its channel (§5)", () => {
     const pu = pump(p, "P1", [{ name: "fault", form: "contact" }]);
     const f = designChecks(p);
     expect(f.find((x) => x.confirm?.plant === fs.id)?.message).toMatch(/^Flow switch flow \(FS1\) isn't wired straight to its channel A\?:DI1/);
-    expect(f.find((x) => x.design?.point === "fault")?.message).toBe("Pump fault (P1) goes to a channel and has none");
+    // A point with no terminals is said so too (v0.9 E292), before its channel.
+    expect(f.filter((x) => x.design?.point === "fault").map((x) => x.message)).toEqual([
+      "Pump fault (P1) has no terminals: give it some in its plant's Terminals, or delete it in its set-up",
+      "Pump fault (P1) goes to a channel and has none",
+    ]);
     expect(f.find((x) => x.design?.plant === pu.id && !x.design.point)?.message).toMatch(/not drawn yet/);
     expect(di.module).toBeDefined();
   });
