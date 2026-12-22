@@ -5356,10 +5356,28 @@ export function setStripSetup(project: Project, strip: string, patch: Partial<Re
       } else delete st[key];
     }
   }
+  keepStripSetup(project, strip, st);
+}
+/** A strip's set-up kept, or let go where it's empty; each placed part of the strip as long as it now is. */
+function keepStripSetup(project: Project, strip: string, st: StripSetup): void {
   if (Object.keys(st).length) (project.strips ??= {})[strip] = st;
   else if (project.strips) {
     delete project.strips[strip];
     if (!Object.keys(project.strips).length) delete project.strips;
   }
   for (const page of project.pages) for (const it of page.gaItems ?? []) if (itemStrip(project, it) === strip) fitGaItem(project, it);
+}
+/**
+ * One of a strip's end plates taken off by hand, or put back (v0.9 E344), by the first terminal of the block it follows:
+ * kept off, whatever's changed round it, till it's put back. *End plates* still turns them all on or off.
+ */
+export function setStripPlate(project: Project, strip: string, after: string, on: boolean): void {
+  if (!stripNames(project).includes(strip)) throw new OpError(`No terminal strip "${strip}"`);
+  const st: StripSetup = { ...(project.strips?.[strip] ?? {}) };
+  const off = new Set(st.platesOff ?? []);
+  if (on) off.delete(after);
+  else off.add(after);
+  if (off.size) st.platesOff = [...off];
+  else delete st.platesOff;
+  keepStripSetup(project, strip, st);
 }

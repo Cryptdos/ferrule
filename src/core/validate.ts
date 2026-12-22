@@ -251,6 +251,8 @@ export function parseProject(input: unknown): Project {
         ...(dev(o.carrierDevice) ? { carrierDevice: dev(o.carrierDevice) } : {}),
         ...(o.plates === true ? { plates: true as const } : {}),
         ...(dev(o.plateDevice) ? { plateDevice: dev(o.plateDevice) } : {}),
+        // The end plates taken off by hand (v0.9 E344).
+        ...(Array.isArray(o.platesOff) && o.platesOff.some((x) => typeof x === "string" && x) ? { platesOff: [...new Set(o.platesOff.filter((x): x is string => typeof x === "string" && !!x))] } : {}),
       };
       if (Object.keys(st).length) out[k] = st;
     }

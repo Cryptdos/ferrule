@@ -12,6 +12,7 @@ import type { Vec } from "./geometry";
 import { BLOCK_HALF } from "./blocks";
 import type { ProjectDevice } from "./devices";
 import { displayTag } from "./tags";
+import { bareTerminalSize } from "./ga";
 
 /** Each terminal's conductors (its sides'), by element id. */
 export function terminalConductors(project: Project): Map<string, Set<string>> {
@@ -45,7 +46,8 @@ interface Seat {
 function stripSeats(project: Project, strip: string): { seats: Seat[]; plate: boolean }[] {
   const out: { seats: Seat[]; plate: boolean }[] = [];
   let plate = false;
-  for (const p of stripPieces(project, strip, () => ({ w: 0, h: 0 }))) {
+  // Each terminal at its size, so its plates are where the strip's are (v0.9 E344: they go by size).
+  for (const p of stripPieces(project, strip, (el) => bareTerminalSize(project, el))) {
     if (p.kind !== "block") {
       plate = plate || p.kind === "plate";
       continue;

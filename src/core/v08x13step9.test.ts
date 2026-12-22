@@ -15,10 +15,12 @@ describe("E316b: KS-01's X5", () => {
   const pieces = stripPieces(p, "X5", (el) => bareTerminalSize(p, el));
   test("listed as it's built: clamp, carrier, a run of feed-throughs, plates where the profile changes, two blocks of two, earths, clamp", () => {
     const rows = stripRows(pieces, (el) => displayTag(el, p), () => 25);
+    // The last two feed-throughs a device of their own, the grey's size, so no plate between (v0.9 E344).
     expect(rows.map((r) => `${r.kind}:${r.device?.name ?? r.what}:${r.ids.length}`)).toEqual([
       "clamp:End clamp:0",
       "carrier:Marker carrier:0",
-      "block:Feed-through 2.5 mm²:5",
+      "block:Feed-through 2.5 mm²:3",
+      "block:Feed-through 2.5 mm², neutral:2",
       "plate:End plate:0",
       "block:Double-level 2.5 mm²:2",
       "block:Double-level 2.5 mm²:2",
@@ -27,7 +29,7 @@ describe("E316b: KS-01's X5", () => {
       "plate:End plate:0",
       "clamp:End clamp:0",
     ]);
-    expect(rows[4]!.label).toContain(" over ");
+    expect(rows[5]!.label).toContain(" over ");
   });
   test("its length is the sum; Layout's strip on sheet 13 is placed at it", () => {
     // 2 × 8 + 8 + 5 × 5.1 + 3 × 1.5 + 2 × 5.1 + 2 × 5.1 = 74.4; tallest the double-level's 69.5.
@@ -41,7 +43,9 @@ describe("E316b: KS-01's X5", () => {
     const bom = billOfMaterials(p).filter((r) => r.tags.split(" ").includes("X5"));
     expect(Object.fromEntries(bom.map((r) => [r.item, r.quantity]))).toEqual({
       // Each named with its connection where its device says one (v0.9 E74).
-      "Feed-through 2.5 mm², push-in": 5,
+      "Feed-through 2.5 mm², push-in": 3,
+      // Its neutrals' (v0.9 E344).
+      "Feed-through 2.5 mm², neutral, push-in": 2,
       "Double-level 2.5 mm²": 2,
       "Earth 2.5 mm², screw": 2,
       "End clamp": 2,
@@ -55,7 +59,8 @@ describe("E316b: KS-01's X5", () => {
   test("its row in Devices is done, uses every device it's built of, and its carrier with none isn't counted by Check (v0.9 E176)", () => {
     const row = deviceRows(p).find((r) => r.key === "strip:X5")!;
     expect(rowHasDevice(row)).toBe(true);
-    expect(row.uses!.length).toBe(5);
+    // Six since v0.9 E344's neutral feed-through.
+    expect(row.uses!.length).toBe(6);
     const clamp = p.devices!.find((d) => d.name === "End clamp")!;
     expect(rowsUsing(deviceRows(p), clamp.id).map((r) => r.tag)).toEqual(["X5"]);
     const count = () => Number(/^(\d+) of/.exec(checkProject(p).find((x) => /no device yet/.test(x.message))!.message)![1]);

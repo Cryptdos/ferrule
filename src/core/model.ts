@@ -138,7 +138,7 @@ export const FORMAT = "ferrule";
  *     (`builtInAux`, v0.9 E276); network equipment's *Style* *Converter* (`converter`, v0.9 E282); which leaf of a
  *     two-leaf door has its lock (`lockLeaf`, v0.9 E280); *Fixing inset* and *Fixing spacing* gone, as no rail's or
  *     trunking's fixings are counted (`fixInset`, `fixSpacing`, v0.9 E342); an earth bar's thread *M4* (`hole`,
- *     `thread`, v0.9 E343).
+ *     `thread`, v0.9 E343); a strip's end plates taken off by hand (`platesOff`, v0.9 E344).
  */
 export const FORMAT_VERSION = 122;
 

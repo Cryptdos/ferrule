@@ -1848,10 +1848,10 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       if (from < 9) setWireColour(p, legendSheet.id, [seg.id], "Bu");
     }
   note(72, 78, [
-    "Strip X5 (E316): 5 feed-throughs, 2 double-level blocks, 2 earths; clamps,",
-    "a carrier with no device, end plates. Its window, sheet 13, its bill. A jumper",
-    "over the first three (v0.9 E75), drawn above them; the next two offered.",
-    "In 3D, on its layout and in its pack: grey and blue, by their devices (E273).",
+    "Strip X5 (E316): 5 feed-throughs, 2 double-level blocks, 2 earths; clamps, a",
+    "carrier with no device, end plates where the size changes (E344): none between",
+    "its grey and blue feed-throughs. Its window, sheet 13, its bill. A jumper over",
+    "the first three (E75), the next two offered. Grey and blue by device (E273).",
   ]);
   routePage(avoid, legendSheet);
   const at = [[690, 345], [760, 320], [850, 330], [690, 450], [800, 455]] as const;
@@ -2511,9 +2511,12 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     // v0.9 E273: the feed-throughs grey and the double-levels blue, by their devices; X0's, with none, beige, its fuse
     // terminal black (E283).
     const feed = tdev("Feed-through 2.5 mm²", "terminal", 5.1, 60, { conductor: 2.5, connection: "pushin", colour: "Gy" });
+    // v0.9 E344: its last two feed-throughs blue, for neutrals, a device of their own the grey's size: no end plate between them.
+    const feedBlue = tdev("Feed-through 2.5 mm², neutral", "terminal", 5.1, 60, { conductor: 2.5, connection: "pushin", colour: "Bu" });
     const dbl = tdev("Double-level 2.5 mm²", "terminal", 5.1, 69.5, { conductor: 2.5, levels: 2, colour: "Bu" });
     const pe = tdev("Earth 2.5 mm²", "earthTerminal", 5.1, 60, { conductor: 2.5, connection: "screw" });
-    setDevices(p, x5.slice(0, 5).map((e) => `el:${e.id}`), feed);
+    setDevices(p, x5.slice(0, 3).map((e) => `el:${e.id}`), feed);
+    setDevices(p, x5.slice(3, 5).map((e) => `el:${e.id}`), feedBlue);
     setDevices(p, x5.slice(5, 9).map((e) => `el:${e.id}`), dbl);
     setDevices(p, x5.slice(9).map((e) => `el:${e.id}`), pe);
     setStripSetup(p, "X5", { clamps: "both", clampDevice: tdev("End clamp", "endClamp", 8, 45), carrier: "left", plates: true, plateDevice: tdev("End plate", "endPlate", 1.5, 60) });

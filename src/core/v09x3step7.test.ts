@@ -19,7 +19,9 @@ describe("v0.9 E73: a terminal strip built up piece by piece, numbered as it goe
       { n: 2, what: "End clamp" },
       { n: 1, what: "Marker carrier, 8 mm" },
       // Each terminal's colour beside it (v0.9 E273).
-      { n: 5, what: "Feed-through 2.5 mm², push-in", colour: "Grey" },
+      { n: 3, what: "Feed-through 2.5 mm², push-in", colour: "Grey" },
+      // Its neutrals, the grey's size: no plate between (v0.9 E344).
+      { n: 2, what: "Feed-through 2.5 mm², neutral, push-in", colour: "Blue" },
       { n: 3, what: "End plate" },
       { n: 2, what: "Double-level 2.5 mm²", colour: "Blue" },
       { n: 2, what: "Earth 2.5 mm², screw", colour: "Green and yellow" },

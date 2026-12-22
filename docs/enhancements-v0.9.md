@@ -2249,6 +2249,12 @@
   - **An M4 bar is steel in 3D,** its stand-offs and screws as they are; the others stay brass. The layout draws every bar alike, in outline.
   - *To look at once built:* KS-01's M4 bar in Panel and in 3D, beside its M5 and M6 ones.
 
+- [ ] **E344. End plates where the terminals side by side differ in size.** *Feature. `stripPieces()` (`strips.ts`: with *End plates* ticked, a plate goes wherever the device changes, and one at the strip's end), `StripWindow.svelte`, the pick list, LA-73, LA-74.* *Your words:* automatic end plates where terminals next to each other aren't dimensionally equivalent in height or width; able to remove if wanted.
+  - **Ruled 22 Dec 2026:** with *End plates* ticked, **a plate goes between two blocks that differ in width or height,** and one at the strip's end, as now. Two blocks the same size side by side take none, whatever their devices or colours.
+  - **Any one of them can be taken off,** and it's kept off: its row's × in the strip's window, *Remove end plate*. A plate taken off stays in the list, greyed, with *Put back*. *End plates* still turns them all on or off, and the pick list and the bill count those there.
+  - *As drafted:* KS-01's X5 has its last two feed-throughs blue, for neutrals, a device of their own the grey's size, so none between them; none is taken off there to start.
+  - *To look at once built:* KS-01's X5 in its window, on the layout and on the pick list; a plate taken off and put back.
+
 ## Looked at and left as they are
 
 - **E68's colours** (ruled 17 Dec 2026, on 0.9.62): a Check warning and steps left both amber, as built; red for an error.

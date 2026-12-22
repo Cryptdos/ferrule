@@ -17,10 +17,18 @@ export interface StripSetup {
   /** Marker carriers, reading the strip's tag: at the left, the right or both. */
   carrier?: "left" | "right" | "both";
   carrierDevice?: string;
-  /** An end plate wherever the profile changes (from one terminal device to another), and closing the strip's open side. */
+  /**
+   * An end plate wherever the profile changes, between two blocks that differ in width or height (v0.9 E344; where one
+   * terminal device gave way to another, before), and closing the strip's open side.
+   */
   plates?: true;
   plateDevice?: string;
+  /** The end plates taken off by hand (v0.9 E344), each by the first terminal of the block it follows: off till put back. */
+  platesOff?: string[];
 }
+
+/** Whether an end plate goes after a block (v0.9 E344): where the next block differs from it in width or height, and after the last. */
+export const plateAfter = (a: Pick<StripPiece, "w" | "h">, b: Pick<StripPiece, "w" | "h"> | null): boolean => !b || Math.abs(a.w - b.w) > 0.05 || Math.abs(a.h - b.h) > 0.05;
 
 /** With no device: a clamp's and a carrier's width, and an end plate's, to start (ruled as drafted, 11 Dec 2026). */
 export const STRIP_PART_W = { clamp: 8, carrier: 8, plate: 1.5 } as const;
@@ -100,14 +108,17 @@ export interface StripPiece {
   spare: number;
   w: number;
   h: number;
+  /** An end plate's: the first terminal of the block it follows (v0.9 E344), by which it's taken off and put back. */
+  after?: string;
 }
 
 const byId = (project: Project, id: string | undefined) => (id ? project.devices?.find((d) => d.id === id) : undefined);
 
 /**
  * A strip as built (v0.8 E316): the left clamp and carrier, then its terminals, a device of n levels taking n that
- * follow each other on it (upper first), an end plate where one device gives way to another, then the right carrier
- * and clamp. `size(el)` is a terminal's size with no device (the built-in one for its kind). `terms`, where given, is
+ * follow each other on it (upper first), an end plate where the blocks either side differ in width or height and after
+ * the last (v0.9 E344; where one device gave way to another, before), but those taken off by hand, then the right
+ * carrier and clamp. `size(el)` is a terminal's size with no device (the built-in one for its kind). `terms`, where given, is
  * one part of a strip split on Layout: each part is a run of its own on its rail, and takes the strip's ends and
  * markers.
  */
@@ -115,31 +126,50 @@ export function stripPieces(project: Project, strip: string, size: (el: Element)
   const setup = project.strips?.[strip] ?? {};
   const widths = stripPartW(project);
   const out: StripPiece[] = [];
-  const part = (kind: "clamp" | "carrier" | "plate", device: string | undefined) => {
+  const part = (kind: "clamp" | "carrier" | "plate", device: string | undefined, after?: string) => {
     const d = byId(project, device);
-    out.push({ kind, terminals: [], ...(d ? { device: d } : {}), levels: 1, spare: 0, w: d?.w ?? widths[kind], h: d?.h ?? 0 });
+    out.push({ kind, terminals: [], ...(d ? { device: d } : {}), levels: 1, spare: 0, w: d?.w ?? widths[kind], h: d?.h ?? 0, ...(after ? { after } : {}) });
   };
   const at = (side: "left" | "right", v: StripSetup["clamps"]) => v === side || v === "both";
   if (at("left", setup.clamps)) part("clamp", setup.clampDevice);
   if (at("left", setup.carrier)) part("carrier", setup.carrierDevice);
   const ts = terms ?? stripTerminals(project, strip);
-  let prev: string | null | undefined;
+  const blocks: StripPiece[] = [];
   for (let i = 0; i < ts.length; ) {
     const d = byId(project, ts[i]!.device);
     const n = levelsOf(d);
     const block: Element[] = [ts[i]!];
     while (block.length < n && i + block.length < ts.length && ts[i + block.length]!.device === ts[i]!.device) block.push(ts[i + block.length]!);
-    const key = d?.id ?? null;
-    if (setup.plates && prev !== undefined && prev !== key) part("plate", setup.plateDevice);
     const own = d ? { w: d.w, h: d.h } : size(ts[i]!);
-    out.push({ kind: "block", terminals: block, ...(d ? { device: d } : {}), levels: n, spare: n - block.length, w: own.w, h: own.h });
-    prev = key;
+    blocks.push({ kind: "block", terminals: block, ...(d ? { device: d } : {}), levels: n, spare: n - block.length, w: own.w, h: own.h });
     i += block.length;
   }
-  if (setup.plates && ts.length) part("plate", setup.plateDevice);
+  // An end plate after a block where the next differs from it in width or height, and after the last (v0.9 E344), but
+  // one taken off by hand.
+  const off = new Set(setup.platesOff ?? []);
+  blocks.forEach((b, k) => {
+    out.push(b);
+    const key = b.terminals[0]!.id;
+    if (setup.plates && plateAfter(b, blocks[k + 1] ?? null) && !off.has(key)) part("plate", setup.plateDevice, key);
+  });
   if (at("right", setup.carrier)) part("carrier", setup.carrierDevice);
   if (at("right", setup.clamps)) part("clamp", setup.clampDevice);
   return out;
+}
+
+/**
+ * The end plates taken off a strip by hand that would otherwise go there (v0.9 E344): each after the block at `after`
+ * among `pieces`, and its key, to put it back. A key whose block no longer takes a plate is passed over.
+ */
+export function stripPlatesOff(project: Project, strip: string, pieces: StripPiece[]): { after: number; key: string }[] {
+  const setup = project.strips?.[strip] ?? {};
+  if (!setup.plates || !setup.platesOff?.length) return [];
+  const off = new Set(setup.platesOff);
+  const blocks = pieces.flatMap((p, i) => (p.kind === "block" ? [{ p, i }] : []));
+  return blocks.flatMap(({ p, i }, k) => {
+    const key = p.terminals[0]!.id;
+    return off.has(key) && plateAfter(p, blocks[k + 1]?.p ?? null) ? [{ after: i, key }] : [];
+  });
 }
 
 /** A strip's worked-out length and tallest height (v0.8 E316), mm: what Layout draws. */
@@ -215,6 +245,8 @@ export interface StripRow {
   /** Where in `stripPieces` its pieces start, and how many. */
   from: number;
   count: number;
+  /** An end plate's: the first terminal of the block it follows (v0.9 E344). */
+  after?: string;
 }
 
 const PART_NAMES = { clamp: "End clamp", carrier: "Marker carrier", plate: "End plate" } as const;
@@ -273,6 +305,7 @@ export function stripPieceRows(pieces: StripPiece[], tag: (el: Element) => strin
     sheets: [...new Set(p.terminals.map(sheetOf))],
     from: i,
     count: 1,
+    ...(p.after ? { after: p.after } : {}),
   }));
 }
 

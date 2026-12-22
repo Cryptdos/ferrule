@@ -74,12 +74,13 @@ describe("v0.9 E273: a terminal's colour, from its device", () => {
   });
   test("in the build pack: a colour column on the pick list, and the colour on each terminal's line and in the strip's build-out", () => {
     const x5 = buildPack(ks).find((pg) => pg.strip?.name === "X5")!.strip!;
-    expect(x5.pick!.filter((r) => r.colour).map((r) => r.colour)).toEqual(["Grey", "Blue", "Green and yellow"]);
+    // Its neutral feed-throughs blue too since v0.9 E344.
+    expect(x5.pick!.filter((r) => r.colour).map((r) => r.colour)).toEqual(["Grey", "Blue", "Blue", "Green and yellow"]);
     expect(x5.lines.filter((l) => / grey: | blue: | green and yellow: /.test(l.what)).length).toBe(9);
     const x0 = buildPack(ks).find((pg) => pg.strip?.name === "X0")!.strip!;
     expect(x0.pick!.map((r) => r.colour).filter(Boolean)).toEqual(expect.arrayContaining(["Beige", "Black", "Green and yellow"]));
     const it = panelPlates(ks).flatMap((pg) => pg.gaItems ?? []).find((i) => itemStrip(ks, i) === "X5")!;
-    expect(stripBuildRows(ks, it).map((r) => r.what)).toEqual(expect.arrayContaining(["5 × Feed-through 2.5 mm², grey", "Double-level 2.5 mm², 2 levels, blue", "2 × Earth 2.5 mm², green and yellow"]));
+    expect(stripBuildRows(ks, it).map((r) => r.what)).toEqual(expect.arrayContaining(["3 × Feed-through 2.5 mm², grey", "2 × Feed-through 2.5 mm², neutral, blue", "Double-level 2.5 mm², 2 levels, blue", "2 × Earth 2.5 mm², green and yellow"]));
     const pp = src("../web/components/PackPrint.svelte");
     expect(pp).toContain('{#if cc}<text class="b cell" x={STRIP_L.x + STRIP_L.w - cc} y={PLATES_TOP}>Colour</text>{/if}');
   });
