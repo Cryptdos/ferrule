@@ -53,7 +53,8 @@ describe("v0.9 E164: every label plate, and a part screwed inside the door, has 
     const steps = new Map<string, number>();
     for (const q of pages) if (q.title.endsWith(": label plates")) for (const it of q.items.filter((x) => x.heavy)) steps.set(it.id, (steps.get(it.id) ?? 0) + 1);
     const plates = p.pages.filter((x) => x.surface).flatMap((x) => (x.gaItems ?? []).filter((it) => it.kind === "label"));
-    expect(plates.length).toBe(31);
+    // LP31, E287's split plate, is one more (v0.9 E287).
+    expect(plates.length).toBe(32);
     expect(plates.every((it) => steps.get(it.id) === 1)).toBe(true);
     expect(fittedIn(p, onPlate)).toEqual(["The backplate: label plates | Backplate C2"]);
     const stuck = inside.gaItems!.find((it) => it.kind === "label")!;
@@ -112,10 +113,11 @@ describe("v0.9 E165: as many rivets as holes", () => {
     const counted = fixingsCount(p).filter((f) => f.piece === "Label plates");
     expect(counted.reduce((a, f) => a + f.count, 0)).toBe(holes.length);
     expect(counted.find((f) => f.one.startsWith("push rivet"))!.count).toBe(holes.filter((m) => m.d === 3.2).length);
-    // KS-01 as it is: 54 rivets, 54 holes (52 marked before); this copy's plate on the backplate is two more.
+    // KS-01 as it is: 56 rivets, 56 holes (52 marked before; LP31, E287's split plate, two more); this copy's plate on
+    // the backplate is two more.
     const k = buildKs01(null).project;
-    expect(fixingsCount(k).find((f) => f.one.startsWith("push rivet"))!.count).toBe(54);
-    expect(piecesOf(k).flatMap((pc) => marksOf(k, pc)).filter((m) => m.d === 3.2).length).toBe(54);
+    expect(fixingsCount(k).find((f) => f.one.startsWith("push rivet"))!.count).toBe(56);
+    expect(piecesOf(k).flatMap((pc) => marksOf(k, pc)).filter((m) => m.d === 3.2).length).toBe(56);
     expect(plate.gaItems!.includes(onPlate)).toBe(true);
   });
   test("with no legend plate made (it sits on a label plate), none of its holes are counted or marked", () => {

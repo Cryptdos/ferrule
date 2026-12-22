@@ -2438,6 +2438,24 @@ export function plateUnder(page: Page, it: Pick<GaItem, "x" | "y" | "w" | "h">, 
 }
 
 /**
+ * The cut-outs through a label plate, top to bottom (v0.9 E287): the top of the highest and the foot of the lowest, mm down
+ * from the plate's top, of every part through the door on it; null with none, so *Split* text goes at its top and its foot.
+ */
+export function plateCutBand(project: Project, page: Page, pl: GaItem): { top: number; bottom: number } | null {
+  if (pl.kind !== "label" || page.ga?.view !== "door-front") return null;
+  let [top, bottom] = [Infinity, -Infinity];
+  for (const it of page.gaItems ?? []) {
+    if (it.kind !== "device" || it.part === "handle" || plateUnder(page, it) !== pl) continue;
+    const c = doorCutout(project, it);
+    if (!c) continue;
+    const cy = doorHoleCentre(it)[1] - pl.y;
+    const half = "d" in c ? c.d / 2 : c.h / 2;
+    [top, bottom] = [Math.min(top, cy - half), Math.max(bottom, cy + half)];
+  }
+  return top <= bottom ? { top, bottom } : null;
+}
+
+/**
  * A selector's legend plate on the door (v0.8 E192), mm: a square the switch goes through, a word at each position
  * round its top, each with a tick along its direction, the words level (v0.8 E310), and the switch's label under it. Sized from the switch
  * and its longest word, no part of the switch's own size (E189). `onPlate`: it sits on a label plate, so no plate of

@@ -132,7 +132,8 @@ export const FORMAT = "ferrule";
  *     (`commons`, v0.9 E330); *Suggest*'s answers (`suggest`, v0.9 E298).
  * 121: v0.9.x7 PR 6, a part's way on a pan assembly and a pan's incomer, set in Draft (`panWay`, `panIncomer`, v0.9
  *     E277); a breaker device's *Style* *Moulded case* (`mccb`, v0.9 E268); an oval cut-out (`120 x 40 oval`, v0.9 E279);
- *     a generic part's *Shape* (`shape`, v0.9 E285); *Second label* on the trunking unless set (`secondLabel`, v0.9 E286).
+ *     a generic part's *Shape* (`shape`, v0.9 E285); *Second label* on the trunking unless set (`secondLabel`, v0.9 E286);
+ *     a label plate's text *Split* (`textAt`, v0.9 E287).
  */
 export const FORMAT_VERSION = 121;
 
@@ -559,7 +560,8 @@ export const EARTH_BAR_THREADS = ["M5", "M6", "M8", "M10"] as const;
 export const EARTH_BAR_WAYS = [2, 40] as const;
 
 /** One of nine places in a box, the middle being unset (v0.4.x T12). */
-export const TEXT_PLACES = ["top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right"] as const;
+/** Where a label plate's text goes (v0.4.x T12): a corner, a side, the middle (unset), or split above and below its cut-out (v0.9 E287). */
+export const TEXT_PLACES = ["top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right", "split"] as const;
 export type TextPlace = (typeof TEXT_PLACES)[number];
 
 /** A horizontal or vertical dimension on a GA, in mm from the GA's own scale. */

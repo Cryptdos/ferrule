@@ -63,12 +63,11 @@
     handlePoints,
     plateShowsText,
     plateTag,
-    type DrawnGaItem,
-  } from "../../core/ga";
+    type DrawnGaItem, plateCutBand } from "../../core/ga";
   import { textUnits } from "../../core/geometry";
   import { CAP_HEIGHT, textWidth } from "../../core/textwidth";
   import { displayTag } from "../../core/tags";
-  import { fitPlateText, plateRoom, legendPlateBox, plateColours, plateHoles, plateLineSizes, plateLinesLayout, plateTextBox, symbolBox, symbolPaths } from "../../core/plates";
+  import { fitPlateText, fitPlateWords, plateRoom, legendPlateBox, plateColours, plateHoles, plateLineSizes, plateLinesLayout, plateTextBox, symbolBox, symbolPaths } from "../../core/plates";
   import { resolveFields } from "../../core/fields";
   import { lampIn } from "../../core/xref";
   import { PAN_LINE, PAN_NUMBER, lineAt, numberAt, panFreePoles, panName, panOf, panParts, panSeats, wayCoverBox } from "../../core/pan";
@@ -972,13 +971,15 @@
     <!-- Wrapped at its spaces to the plate (v0.8 E373), each line at its engraved height, to scale (E374): a drawing of
          what's made, so under 1.8 mm on paper where the layout is small, as a detail shows it larger. Where it won't fit
          the plate it's drawn anyway, amber on screen. Its tag is no longer drawn in its words' place. -->
-    {@const fitted = fitPlateText(words, plateLineSizes(it, words.length), plateRoom(it, ga.view === "door-back"), textWidth)}
+    <!-- Split above and below its cut-out (v0.9 E287), at a blank line in its text. -->
+    {@const fitted = fitPlateWords(it, words, plateRoom(it, ga.view === "door-back"), textWidth)}
     {@const sizes = fitted.sizes.map((m) => u(m))}
     {@const showWords = true}
     {@const lines = showWords ? fitted.lines : [plateTag(it)]}
     {@const fit = showWords ? { size: sizes[0]!, halo: false } : fitLabel(lines[0]!, tw * 0.92, h, SMALLEST)}
     {@const lineSizes = showWords ? sizes : [fit.size]}
-    {@const at = plateLinesLayout(showWords ? it.textAt : undefined, { x: tx, y, w: tw, h }, lineSizes, Math.max(0.6, Math.min(Math.max(...lineSizes) * 0.5, tw * 0.1, h * 0.1)))}
+    {@const cb = it.textAt === "split" ? plateCutBand(project, page, it) : null}
+    {@const at = plateLinesLayout(showWords ? it.textAt : undefined, { x: tx, y, w: tw, h }, lineSizes, Math.max(0.6, Math.min(Math.max(...lineSizes) * 0.5, tw * 0.1, h * 0.1)), it.textAt === "split" ? { above: fitted.above ?? 1, band: cb ? { top: Y(it.y + cb.top), bottom: Y(it.y + cb.bottom) } : null } : undefined)}
     {#each lines as line, i (i)}
       <text class="tag" class:halo={fit.halo} class:overfit={!fitted.fits} x={at.x} y={at.ys[i]} font-size={lineSizes[i]} text-anchor={at.anchor} dominant-baseline="central" style:fill={fitted.fits ? plateColours(it).text : undefined} style:stroke={plateColours(it).fill}>{line}</text>
     {/each}

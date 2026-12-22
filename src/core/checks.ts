@@ -13,7 +13,7 @@ import { drawnLines, panById, panFeeders, panFeeding, panFitOf, panName, panOf, 
 import { framesTo, onFrame } from "./ga";
 import { gaWords, layoutRules, nearTrunking, inClearance, leverFouls, handleFouls, nearDoorEdge, onDoorFrame, DOOR_FRAME, depthClashes, throughPage, placedAs, overRail, surfaceIn, SUITS, bareTerminalSize, deviceById, gaItemDevice, railUnder, uprightRailUnder, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, hasDoorHandle, paneName, panesUnder, isWallView, gaSize, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
 import { overCut } from "./plateshape";
-import { PLATE_HOLE_MM, fitPlateText, plateFitNote, plateFixing, plateHoles, plateLineSizes, plateRoom, plateTextBox, symbolBox } from "./plates";
+import { PLATE_HOLE_MM, fitPlateText, fitPlateWords, plateFitNote, plateFixing, plateHoles, plateLineSizes, plateRoom, plateTextBox, symbolBox } from "./plates";
 import { textWidth } from "./textwidth";
 import { resolveFields } from "./fields";
 import { compile, pinNode, type Circuit } from "./sim";
@@ -1988,7 +1988,8 @@ export function plateChecks(project: Project, page: Page): Finding[] {
     const room = { w: pl.w - clear - left, h: pl.h };
     // Wrapped at their spaces first (v0.8 E373), as they're drawn and made: only what still won't fit is said, with
     // what it needs and what would fit.
-    const big = plateFitNote(fitPlateText(words, sizes, plateRoom(pl, back), textWidth), sizes[0]!, pl);
+    // Split, its blank line isn't engraved (v0.9 E287).
+    const big = plateFitNote(fitPlateWords(pl, words, plateRoom(pl, back), textWidth), sizes[0]!, pl);
     if (big) out.push({ level: "warning", message: `${sheetName(page)}: ${tagOfPlate(pl)}'s words are too big for its plate: ${big.replace(/^Too big for the plate: /, "")}`, pageId: page.id, ids: [pl.id] });
     void room;
   }

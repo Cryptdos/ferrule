@@ -4,7 +4,7 @@
  * Nothing is stored and nothing is edited: it's read from the surfaces as they are.
  */
 import { socketBuilt, socketGangs } from "./sockets";
-import { DOOR_FRAME, FRAME_FACE, onFrame, boxOf, buttonColourOf, depthOf, deviceById, doorCutout, doorDeviceLayout, doorDevicePart, doorLegendText, doorMapping, doorPanes, earthBarHoles, gaItemDevice, gaItemName, handleAngles, handlePoints, isDoorMeter, isLitButton, isWallView, itemStrip, lampColourOf, layoutRules, legendLines, legendMm, legendPad, legendSizes, legendSymbolRoom, leverOf, panelPlates, RAIL_SLOT, railSlots, runsUp, stripPartPieces, panelWall, plateCell, plateOff, plateRect, plateUnder, selectorAngle, selectorAngles, selectorPlate, selectorWords, throughPage, throughPlate, wallBox } from "./ga";
+import { DOOR_FRAME, FRAME_FACE, onFrame, boxOf, buttonColourOf, depthOf, deviceById, doorCutout, doorDeviceLayout, doorDevicePart, doorLegendText, doorMapping, doorPanes, earthBarHoles, gaItemDevice, gaItemName, handleAngles, handlePoints, isDoorMeter, isLitButton, isWallView, itemStrip, lampColourOf, layoutRules, legendLines, legendMm, legendPad, legendSizes, legendSymbolRoom, leverOf, panelPlates, RAIL_SLOT, railSlots, runsUp, stripPartPieces, panelWall, plateCell, plateOff, plateRect, plateUnder, selectorAngle, selectorAngles, selectorPlate, selectorWords, throughPage, throughPlate, wallBox, plateCutBand } from "./ga";
 import { resolveFields } from "./fields";
 import { lockKey, lockModel, lockSaid } from "./doorlock";
 import { GLAND_PLATE, bareCutout, bonds3d, canopyModel, glandPlates, glandScrews, glandSide, type GlandPlate, type Lead3d } from "./forshow";
@@ -14,7 +14,7 @@ import { pocketModel, sledModel, batteryModel, blockModel, blockSwitchModel, bre
 import { panFreePoles, panOf, panParts, panSeats } from "./pan";
 import { secondLabels } from "./devicelabels";
 import { isGeneric } from "./stands";
-import { fitPlateText, legendPlateBox, plateColours, plateLineSizes, plateLinesLayout, plateRoom, plateTextBox, symbolPaths } from "./plates";
+import { fitPlateText, fitPlateWords, legendPlateBox, plateColours, plateLineSizes, plateLinesLayout, plateRoom, plateTextBox, symbolPaths } from "./plates";
 import { box as solid, round, text, type Solid } from "./solids";
 import { holdsTag } from "./strips";
 import { contactKind, contactOperator, terminalNames } from "./symbols";
@@ -402,8 +402,9 @@ function wallWays(page: Page): { n: Vec3; v: Vec3 } {
 function wordsOn(project: Project, page: Page, it: GaItem, back: boolean): Parameters<typeof plateModel>[3] {
   const typed = (resolveFields(it.text || "LABEL", project, { page }) || "LABEL").split("\n");
   const tb = plateTextBox(it, back);
-  const fitted = fitPlateText(typed, plateLineSizes(it, typed.length), plateRoom(it, back), textWidth);
-  const lay = plateLinesLayout(it.textAt, tb, fitted.sizes, Math.max(0.6, Math.min(Math.max(...fitted.sizes) * 0.5, tb.w * 0.1, it.h * 0.1)));
+  // Split above and below its cut-out (v0.9 E287).
+  const fitted = fitPlateWords(it, typed, plateRoom(it, back), textWidth);
+  const lay = plateLinesLayout(it.textAt, tb, fitted.sizes, Math.max(0.6, Math.min(Math.max(...fitted.sizes) * 0.5, tb.w * 0.1, it.h * 0.1)), it.textAt === "split" ? { above: fitted.above ?? 1, band: back ? null : plateCutBand(project, page, it) } : undefined);
   return fitted.lines.map((s, i) => ({ s, x: lay.x, y: lay.ys[i]!, mm: fitted.sizes[i]!, anchor: lay.anchor }));
 }
 

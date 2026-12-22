@@ -1810,6 +1810,10 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const widenedDetail = addGaItem(p, platesSheet.id, { kind: "detail", ...detailAround(p, platesSheet, widened)!, text: plateTag(widened), around: widened.id });
   updateGaItem(p, platesSheet.id, widened.id, { w: 180 });
   addGaItem(p, plateDetails.id, { kind: "frame", detail: widenedDetail.id, x: pdsp.x + 165, y: pdsp.y + 5, w: 1, h: 1, zoom: 1 / 2 });
+  // v0.9 E287: a plate's text split, above its cut-out and below it, here with none, so at its top and its foot; the blank
+  // line in its text marks where.
+  const split = plateAt(30, 480, 120, 30, "CAUTION\n\nTWO SUPPLIES", 4);
+  updateGaItem(p, platesSheet.id, split.id, { textAt: "split" });
 
   // ---------------------------------------------------------------- 25. Legend plates (E296)
   // Five lamps for sheet 21's door: four with their legend through their plate, one on each side, the lamp's hole where

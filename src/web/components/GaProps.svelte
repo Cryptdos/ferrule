@@ -281,6 +281,11 @@
           <button class:on={(one.textAt ?? "middle") === pl} title={pl} aria-label={`Text ${pl}`} onclick={() => editor.apply((p) => updateGaItem(p, ip.id, one.id, { textAt: pl === "middle" ? undefined : pl }))}><span class="dot"></span></button>
         {/each}
       </div>
+      <!-- Split above and below its cut-out (v0.9 E287), or at its top and its foot with none. -->
+      <div class="splitrow">
+        <button class:on={one.textAt === "split"} onclick={() => editor.apply((p) => updateGaItem(p, ip.id, one.id, { textAt: "split" }))}>Split</button>
+        <span class="q" title="Its text above its cut-out and below it, or at its top and its foot where it has none. A blank line in its text marks where it's split; with none, its first line goes above and the rest below">?</span>
+      </div>
     {/if}
     {#if one.kind === "device" && one.part === "handle"}
       <!-- Its type, a lever's length and its positions (v0.9 E40, E26): its isolator's device's, read only here, as its
@@ -946,6 +951,26 @@
   .placelabel {
     font-size: 12px;
     color: var(--text-2);
+  }
+  /* *Split* (v0.9 E287): under the places, with its help. */
+  .splitrow {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .splitrow button.on {
+    outline: 2px solid var(--accent);
+  }
+  .q {
+    display: inline-grid;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    border: 1px solid var(--line-strong);
+    border-radius: 50%;
+    font-size: 11px;
+    color: var(--text-3);
+    cursor: help;
   }
   .places {
     display: grid;

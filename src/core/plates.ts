@@ -163,26 +163,70 @@ export function plateLineSizes(it: Pick<GaItem, "textMm" | "text2Mm">, lines: nu
 
 /**
  * Where a plate's lines go, each at its own height (v0.8 E23): middle heights, and where they start across with their
- * anchor. The block keeps `pad` clear of the box's edges; between lines a quarter of the larger's height.
+ * anchor. The block keeps `pad` clear of the box's edges; between lines a quarter of the larger's height. *Split* (v0.9
+ * E287): its first `split.above` lines above its cut-out and the rest below, each midway between the cut-out's edge and
+ * the plate's on its side, centred; with no cut-out (`band`), at its top and at its foot. `band`, the cut-out's top and
+ * bottom in the box's own units.
  */
 export function plateLinesLayout(
   at: string | undefined,
   box: { x: number; y: number; w: number; h: number },
   sizes: number[],
   pad: number,
+  split?: { above: number; band?: { top: number; bottom: number } | null },
 ): { x: number; anchor: "start" | "middle" | "end"; ys: number[] } {
   const p = at ?? "";
   const anchor = p.endsWith("left") ? "start" : p.endsWith("right") ? "end" : "middle";
   const x = anchor === "start" ? box.x + pad : anchor === "end" ? box.x + box.w - pad : box.x + box.w / 2;
-  const gaps = sizes.slice(1).map((s, i) => Math.max(s, sizes[i]!) * 0.25);
-  const total = sizes.reduce((a, s) => a + s, 0) + gaps.reduce((a, g) => a + g, 0);
-  let y = p.startsWith("top") ? box.y + pad : p.startsWith("bottom") ? box.y + box.h - pad - total : box.y + box.h / 2 - total / 2;
-  const ys: number[] = [];
-  sizes.forEach((s, i) => {
-    ys.push(y + s / 2);
-    y += s + (gaps[i] ?? 0);
-  });
-  return { x, anchor, ys };
+  const stack = (ss: number[], from: number): number[] => {
+    const gaps = ss.slice(1).map((s, i) => Math.max(s, ss[i]!) * 0.25);
+    const out: number[] = [];
+    let y = from;
+    ss.forEach((s, i) => {
+      out.push(y + s / 2);
+      y += s + (gaps[i] ?? 0);
+    });
+    return out;
+  };
+  const tall = (ss: number[]) => ss.reduce((a, s) => a + s, 0) + ss.slice(1).reduce((a, s, i) => a + Math.max(s, ss[i]!) * 0.25, 0);
+  if (p === "split" && split) {
+    const [up, down] = [sizes.slice(0, split.above), sizes.slice(split.above)];
+    const b = split.band;
+    const aboveFrom = b ? (box.y + b.top) / 2 - tall(up) / 2 : box.y + pad;
+    const belowFrom = b ? (b.bottom + box.y + box.h) / 2 - tall(down) / 2 : box.y + box.h - pad - tall(down);
+    return { x, anchor, ys: [...stack(up, aboveFrom), ...stack(down, belowFrom)] };
+  }
+  const total = tall(sizes);
+  const y = p.startsWith("top") ? box.y + pad : p.startsWith("bottom") ? box.y + box.h - pad - total : box.y + box.h / 2 - total / 2;
+  return { x, anchor, ys: stack(sizes, y) };
+}
+
+/**
+ * A plate's words split above and below its cut-out (v0.9 E287): at the first blank line, which isn't engraved, or after
+ * its first line where it has none.
+ */
+export function splitWords(typed: string[]): { above: string[]; below: string[] } {
+  const b = typed.findIndex((l) => !l.trim());
+  return b >= 0 ? { above: typed.slice(0, b), below: typed.slice(b + 1) } : { above: typed.slice(0, 1), below: typed.slice(1) };
+}
+/**
+ * A plate's words fitted (v0.8 E373, `fitPlateText`), split above and below its cut-out where its text is *Split* (v0.9
+ * E287): `above`, how many of its lines go above. Each line at its height as typed, the blank line left out.
+ */
+export function fitPlateWords(
+  it: Pick<GaItem, "textAt" | "textMm" | "text2Mm">,
+  typed: string[],
+  box: { w: number; h: number },
+  measure: (s: string, size: number) => number,
+): ReturnType<typeof fitPlateText> & { above?: number } {
+  if (it.textAt !== "split") return fitPlateText(typed, plateLineSizes(it, typed.length), box, measure);
+  const sp = splitWords(typed);
+  const sizes = plateLineSizes(it, sp.above.length + sp.below.length);
+  const a = fitPlateText(sp.above, sizes.slice(0, sp.above.length), box, measure);
+  const b = fitPlateText(sp.below, sizes.slice(sp.above.length), box, measure);
+  const needW = Math.max(a.needW, b.needW);
+  const needH = a.needH + b.needH;
+  return { lines: [...a.lines, ...b.lines], sizes: [...a.sizes, ...b.sizes], fits: needW <= a.roomW + 1e-6 && needH <= a.roomH + 1e-6, needW, needH, roomW: a.roomW, roomH: a.roomH, above: a.lines.length };
 }
 
 /**
