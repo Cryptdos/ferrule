@@ -2,7 +2,7 @@
   /**
    * The Panel window (v0.9 E14), from Layout's bar: one place for the panel's settings, built to the Supplies window's
    * model, a list at the left and the picked one's page beside it. *Enclosure*, the
-   * panel's size (v0.9 E85) and its doors and backplates, drawn and set out by picking (v0.9 E90); *Rules of thumb*, Check's info lines and the pack's fixings; *Panel data* and *Build notes*, held once
+   * panel's size (v0.9 E85) and its doors and backplates, drawn and set out by picking (v0.9 E90); *Rules of thumb*, Check's info lines and the pack's marking out (its fixings' figures gone, v0.9 E342); *Panel data* and *Build notes*, held once
    * for the panel, every Panel data table showing them following.
    */
   import { addPanelDataRow, movePanelDataRow, panelSet, type PanelSet } from "../../core/annotations";
@@ -18,7 +18,7 @@
   type Pick = "enclosure" | "rules" | PanelSet;
   const ROWS: { v: Pick; name: string; sub: string }[] = [
     { v: "enclosure", name: "Enclosure", sub: "Its size, its doors and its backplates" },
-    { v: "rules", name: "Rules of thumb", sub: "Check's info lines, the pack's fixings" },
+    { v: "rules", name: "Rules of thumb", sub: "Check's info lines, the pack's marking out" },
     { v: "panel", name: "Panel data", sub: "The assembly's ratings, for a Panel data table" },
     { v: "build", name: "Build notes", sub: "What the builder works to" },
   ];
@@ -58,8 +58,6 @@
             <label title="A rail with less than this of its length free: an info line">Spare rail (%)<input type="number" min="0" max="100" step="5" value={lr.spareRail} onchange={(e) => editor.apply((p) => setLayoutRules(p, { spareRail: e.currentTarget.value === "" ? null : num(e.currentTarget.value) }))} /></label>
             <label title="A part on the door, or its plate, nearer a door's edge than this: a warning. 0, none">Door edge clearance (mm)<input type="number" min="0" step="5" value={lr.doorEdge} onchange={(e) => editor.apply((p) => setLayoutRules(p, { doorEdge: num(e.currentTarget.value) }))} /></label>
             <label title="The door's sheet, in the 3D view: what's on the door's front stands from its face">Door thickness (mm)<input type="number" min="0.5" step="0.5" value={lr.doorThickness} onchange={(e) => editor.apply((p) => setLayoutRules(p, { doorThickness: num(e.currentTarget.value) || null }))} /></label>
-            <label title="For how many fixings the build pack counts for a rail or trunking: one this far in from each end">Fixing inset (mm)<input type="number" min="0" step="5" value={lr.fixInset} onchange={(e) => editor.apply((p) => setLayoutRules(p, { fixInset: e.currentTarget.value === "" ? null : num(e.currentTarget.value) }))} /></label>
-            <label title="For how many fixings the build pack counts: the rest between those, no more than this apart">Fixing spacing (mm)<input type="number" min="10" step="10" value={lr.fixSpacing} onchange={(e) => editor.apply((p) => setLayoutRules(p, { fixSpacing: e.currentTarget.value === "" ? null : num(e.currentTarget.value) }))} /></label>
             <label title="Marks nearer than this to one another go on another pass of a mark-out or a drill step (v0.9 E109), so each figure is plainly its mark's">Mark-out spacing (mm)<input type="number" min="1" step="1" value={lr.markSpacing} onchange={(e) => editor.apply((p) => setLayoutRules(p, { markSpacing: e.currentTarget.value === "" ? null : num(e.currentTarget.value) }))} /></label>
             <label title="How wide an end clamp is where a strip's has no device picked: what the strip is laid out to, and said on the bill and the pick list, so what's bought is what fits">End clamp (mm)<input type="number" min="0.5" step="0.5" value={lr.clampW} onchange={(e) => editor.apply((p) => setLayoutRules(p, { clampW: e.currentTarget.value === "" ? null : num(e.currentTarget.value) }))} /></label>
             <label title="How wide an end plate is where a strip's has no device picked">End plate (mm)<input type="number" min="0.1" step="0.1" value={lr.plateW} onchange={(e) => editor.apply((p) => setLayoutRules(p, { plateW: e.currentTarget.value === "" ? null : num(e.currentTarget.value) }))} /></label>

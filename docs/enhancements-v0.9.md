@@ -2238,6 +2238,12 @@
   - **Ruled 22 Dec 2026:** trunking over a corner that's cut off isn't said; anything else laid out over one still is, as it has no steel under it.
   - *To look at once built:* KS-01's backplate C2: its trunking along the foot from the left edge, over the corner, and Check says only CL1.
 
+- [ ] **E342. Fixings neither named nor counted.** *Tweak. `fixedWith()` (`buildpack.ts`) and the lines that use it (the inventory, the fitting pages' foot, E242), `screwsOf()` and `fixingsAlong()` (the count, by *Fixing inset* and *Fixing spacing*, v0.9 E10), the label plates' push rivet (`PUSH_RIVET`, `plates.ts`), LA-75, LA-104, LA-106.* *Your words:* holes are drilled and tapped, not self-tappers. Do we want to specify every screw type? Builders might need to use different to what we suggest for certain reasons, and ultimately specifying something wrong is worse than not specifying. Say where to put the fixing holes, as we do, then just count fixings. *Then, with your photo of trunking fixed at its four corners:* we should ignore fixing count all together.
+  - **Ruled 22 Dec 2026:** no fixing is named by its type. A backplate's *self-drilling screws*, the *welded studs* on a side, the top, the bottom and the door's inside, an internal wall's *bolts or welded studs*, and a frame's own *screws or nuts* (E267) are each just ***fixings***.
+  - **Ruled 22 Dec 2026, later: a rail's and trunking's fixings aren't counted,** on the inventory or on their *Rail and trunking* page, and *Fixing inset* and *Fixing spacing* go from the Panel window's *Rules of thumb* with the count: how many and where are the builder's. Where each piece goes is marked as before.
+  - **The label plates' push rivets stay counted,** one a hole drawn, as *push rivet for a Ø3.2 hole*: its colour, grip and head go.
+  - *To look at once built:* KS-01's build pack: the inventory's fixings, a *Rail and trunking* page and its foot, and the label plates' rivets; the Panel window's *Rules of thumb*.
+
 ## Looked at and left as they are
 
 - **E68's colours** (ruled 17 Dec 2026, on 0.9.62): a Check warning and steps left both amber, as built; red for an error.

@@ -138,10 +138,13 @@ export function plateFixing(it: Pick<GaItem, "fixing">, doorBack: boolean): "2" 
   return it.fixing === "4" ? "4" : it.fixing === "adhesive" ? "adhesive" : "2";
 }
 export const FIXING_NAMES = { "2": "2 holes", "4": "4 holes", adhesive: "Adhesive" } as const;
-/** A plate's fixing hole to start (v0.9 E25): Ø3.2, for the usual nylon push rivet (it was Ø4). */
+/** A plate's fixing hole to start (v0.9 E25): Ø3.2, for the usual push rivet (it was Ø4). */
 export const PLATE_HOLE_MM = 3.2;
-/** The push rivet a Ø3.1–3.2 hole takes (v0.9 E25), named in the pack: a standard engraved plate's on thin and thick panels. */
-export const PUSH_RIVET = "push rivet, white nylon, Ø3.1–3.2 hole, 3.0–4.0 mm grip, head Ø6.4";
+/**
+ * The push rivet a Ø3.1–3.2 hole takes (v0.9 E25), named in the pack by its hole alone (v0.9 E342: its colour, grip and
+ * head were named too), as which one is the builder's.
+ */
+export const PUSH_RIVET = "push rivet for a Ø3.2 hole";
 /** Whether a hole takes the push rivet (v0.9 E25): Ø3.1 to 3.2. */
 export const takesRivet = (d: number): boolean => d >= 3.1 && d <= 3.2;
 

@@ -87,22 +87,23 @@ describe("v0.9 E242: marked out by a centre line each", () => {
     expect(mark!.marks).toEqual([]);
     expect(buildPack(p).some((q) => q.of.startsWith("Backplate") && q.title.startsWith("Drill"))).toBe(false);
   });
-  test("one step fits them all, in that order, with how many screws and what each butts up to", () => {
+  test("one step fits them all, in that order, with what each butts up to (how many fixings, no longer: v0.9 E342)", () => {
     const p = small();
     const steps = step(p, "Rail and trunking");
     expect(steps).toHaveLength(1);
     expect(steps[0]!.head).toBe("Rail and trunking on the backplate");
-    expect(steps[0]!.rows.map((r) => [r.no, r.size, r.screws, r.butts ?? ""])).toEqual([
-      [1, "710 mm", 5, ""],
-      [2, "710 mm", 5, ""],
-      [3, "530 mm", 4, "1, at its top"],
-      [4, "530 mm", 4, "1, at its top"],
-      [5, "390 mm", 3, "3 and 4"],
-      [6, "230 mm", 2, ""],
-      [7, "230 mm", 2, ""],
-      [8, "230 mm", 2, ""],
-      [9, "690 mm", 5, ""],
-      [10, "690 mm", 5, ""],
+    expect(steps[0]!.fitRuns).toBe(true);
+    expect(steps[0]!.rows.map((r) => [r.no, r.size, r.butts ?? ""])).toEqual([
+      [1, "710 mm", ""],
+      [2, "710 mm", ""],
+      [3, "530 mm", "1, at its top"],
+      [4, "530 mm", "1, at its top"],
+      [5, "390 mm", "3 and 4"],
+      [6, "230 mm", ""],
+      [7, "230 mm", ""],
+      [8, "230 mm", ""],
+      [9, "690 mm", ""],
+      [10, "690 mm", ""],
     ]);
     // The cut list's numbers are the same ones.
     expect(cutPieces(p).map((c) => [c.no, c.length])).toEqual(steps[0]!.rows.map((r) => [r.no, Number(r.size.split(" ")[0])]));
@@ -149,7 +150,7 @@ describe("v0.9 E242: KS-01", () => {
     // Earth bars are cut too, and are screwed down by an outline.
     const cut = cutPieces(p).filter((c) => !c.section.startsWith("Earth bar")).length;
     expect(pack.filter((q) => q.lines).flatMap((q) => q.lines!)).toHaveLength(cut);
-    expect(pack.filter((q) => q.rows.some((r) => r.screws !== undefined)).flatMap((q) => q.rows)).toHaveLength(cut);
+    expect(pack.filter((q) => q.fitRuns).flatMap((q) => q.rows)).toHaveLength(cut);
   });
   test("a piece butts up only to one numbered before it, or to one of a ring with it", () => {
     for (const q of pack.filter((q) => q.rows.some((r) => r.butts)))

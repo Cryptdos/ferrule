@@ -90,10 +90,9 @@ describe("E88: rail and trunking on the sides", () => {
     expect(pages.some((x) => x.title === "Rail and trunking")).toBe(true);
     expect(pages.some((x) => x.title.startsWith("On rail") && x.rows.some((r) => r.what.includes("Heater")))).toBe(true);
     const marks = pages.flatMap((x) => x.marks ?? []);
-    // A line for its rail and one for its trunking, welded studs to suit (v0.9 E242): a self-drilling screw through a side
-    // comes out of the enclosure (v0.9 E167).
+    // A line for its rail and one for its trunking (v0.9 E242), held by fixings, named by no type (v0.9 E342).
     expect(pages.flatMap((x) => x.lines ?? [])).toHaveLength(2);
-    expect(pages.find((x) => x.title === "Rail and trunking")!.foot).toStartWith("Welded studs");
+    expect(pages.find((x) => x.title === "Rail and trunking")!.foot).toStartWith("Fixings, through its own slots.");
     // Nothing goes through it, so no cut-out is asked for, in the pack or by Check.
     expect(marks.filter((m) => ["unset", "hole", "rect"].includes(m.kind))).toEqual([]);
     expect(checkProject(ks).some((f) => f.message.startsWith("Left side") && f.message.includes("cut-out"))).toBe(false);

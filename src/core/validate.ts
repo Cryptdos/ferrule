@@ -212,8 +212,6 @@ export function parseProject(input: unknown): Project {
     const lr = {
       ...(pos(r.trunkingRoom) ? { trunkingRoom: r.trunkingRoom as number } : {}),
       ...(pos(r.spareRail) && (r.spareRail as number) <= 100 ? { spareRail: r.spareRail as number } : {}),
-      ...(pos(r.fixInset) ? { fixInset: r.fixInset as number } : {}),
-      ...(pos(r.fixSpacing) && (r.fixSpacing as number) > 0 ? { fixSpacing: r.fixSpacing as number } : {}),
       ...(pos(r.markSpacing) && (r.markSpacing as number) > 0 ? { markSpacing: r.markSpacing as number } : {}),
       ...(pos(r.doorEdge) ? { doorEdge: r.doorEdge as number } : {}),
       ...(pos(r.doorThickness) && (r.doorThickness as number) > 0 ? { doorThickness: r.doorThickness as number } : {}),

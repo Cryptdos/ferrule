@@ -4372,16 +4372,16 @@ export function setPanelSet(project: Project, which: PanelSet, rows: PanelDataRo
 
 /** Change a generic GA size for this project (null: back to the generic one). */
 /** The panel's rules of thumb (v0.9 E9): a figure set, or null for its usual one. */
-export function setLayoutRules(project: Project, patch: { trunkingRoom?: number | null; spareRail?: number | null; fixInset?: number | null; fixSpacing?: number | null; markSpacing?: number | null; doorEdge?: number | null; doorThickness?: number | null; clampW?: number | null; plateW?: number | null; carrierW?: number | null; secondLabel?: "backplate" | "trunking" | "none" }): void {
+export function setLayoutRules(project: Project, patch: { trunkingRoom?: number | null; spareRail?: number | null; markSpacing?: number | null; doorEdge?: number | null; doorThickness?: number | null; clampW?: number | null; plateW?: number | null; carrierW?: number | null; secondLabel?: "backplate" | "trunking" | "none" }): void {
   const r = { ...(project.layoutRules ?? {}) };
   const stripParts: string[] = ["clampW", "plateW", "carrierW"];
-  for (const k of ["trunkingRoom", "spareRail", "fixInset", "fixSpacing", "markSpacing", "doorEdge", "doorThickness", "clampW", "plateW", "carrierW"] as const) {
+  for (const k of ["trunkingRoom", "spareRail", "markSpacing", "doorEdge", "doorThickness", "clampW", "plateW", "carrierW"] as const) {
     if (!(k in patch)) continue;
     const v = patch[k];
     if (v === null || v === undefined) delete r[k];
     else if (stripParts.includes(k) && !(v > 0)) throw new OpError("A width is in mm, more than 0");
-    else if (!(v >= 0) || (k === "spareRail" && v > 100) || ((k === "fixSpacing" || k === "doorThickness") && !(v > 0)))
-      throw new OpError(k === "spareRail" ? "Spare rail is a percentage, 0 to 100" : k === "fixSpacing" || k === "doorThickness" ? "A pilot's size, the fixings' spacing and the door's thickness are in mm, more than 0" : "That figure is in mm, 0 or more");
+    else if (!(v >= 0) || (k === "spareRail" && v > 100) || (k === "doorThickness" && !(v > 0)))
+      throw new OpError(k === "spareRail" ? "Spare rail is a percentage, 0 to 100" : k === "doorThickness" ? "The door's thickness is in mm, more than 0" : "That figure is in mm, 0 or more");
     else r[k] = v;
   }
   // Where the label beside a device goes (v0.9 E253): on the backplate unless said.

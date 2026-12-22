@@ -73,7 +73,7 @@ describe("E267: by where it's placed", () => {
 });
 
 describe("E267: the build pack and Check", () => {
-  test("a step of its own, On the frame, before Put together: a line each, fixed by the frame's own screws or nuts, nothing marked", () => {
+  test("a step of its own, On the frame, before Put together: a line each, fixed by the frame's own fixings (named by no type since v0.9 E342), nothing marked", () => {
     const { p, left, sw } = framed();
     const pack = buildPack(p);
     const i = pack.findIndex((q) => q.title === "On the frame");
@@ -82,7 +82,7 @@ describe("E267: the build pack and Check", () => {
     const pg = pack[i]!;
     expect(pg.head).toBe("On the frame: the left side");
     const row = pg.rows.find((r) => r.what.includes("DOOR SWITCH"))!;
-    expect(row.fixed).toBe("the frame's own screws or nuts");
+    expect(row.fixed).toBe("the frame's own fixings");
     expect(row.note).toBe("Front left post, 725 mm up from the bottom, nearest hole");
     // Its posts and rails drawn light; the part heavy and numbered.
     expect(pg.items.filter((it) => it.kind === "frame" && !it.heavy).length).toBe(4);
