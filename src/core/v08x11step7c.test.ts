@@ -101,8 +101,9 @@ describe("E293: addresses", () => {
     const view = readFileSync(new URL("../web/components/NetworkView.svelte", import.meta.url), "utf8");
     // Chips in its Kind step since v0.8 E348.
     // Picks that move the step on since v0.9 E319's sweep (P14).
-    expect(view).toContain('{ kind: "lan" })), stepPicked(e))}>LAN</button>');
-    expect(view).toContain('{ kind: "bus" })), stepPicked(e))}>Bus</button>');
+    // Through kindTo since v0.9 E321's ruling: its note where it's taken off a port.
+    expect(view).toContain('onclick={(e) => (kindTo(net.id, "lan"), stepPicked(e))}>LAN</button>');
+    expect(view).toContain('onclick={(e) => (kindTo(net.id, "bus"), stepPicked(e))}>Bus</button>');
     expect(view).not.toContain("LAN, off a switch");
     expect(readFileSync(new URL("../web/components/AddNetworkMenu.svelte", import.meta.url), "utf8")).not.toContain("off a switch");
   });

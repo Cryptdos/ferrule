@@ -13,7 +13,7 @@
   import { deletePlant, ethernetGroups, portGroups, setDevices, updatePlant } from "../../core/ops";
   import { EQUIPMENT_KINDS, NET_PORT_KINDS, addEquipment, addEquipmentPorts, equipmentLabel, equipmentOf, moveEquipmentPort, portsText, removeEquipmentPort, setEquipmentKind, updateEquipmentPort } from "../../core/equipment";
   import { FIBRE_CONNECTORS, type EquipmentKind, type FibreConnector, type NetPortKind } from "../../core/model";
-  import { deleteNetwork, devicesOn, kindsFor, protocolsFor, networkData, networkOrder, networkDiagram, offeredFor, onNetworkList, orderNetwork, putOnNetwork, setGroupPlaces, updateNetwork } from "../../core/network";
+  import { deleteNetwork, devicesOn, kindsFor, protocolsFor, networkData, networkOrder, networkDiagram, offeredFor, onNetworkList, orderNetwork, putOnNetwork, setGroupPlaces, updateNetwork, wiredOn, netOf, isNetSwitch } from "../../core/network";
   import { NET_SHEET_H } from "../../core/networkdraw";
   import { plantLabel } from "../../core/ops";
   import type { Editor } from "../editor.svelte";
@@ -98,8 +98,11 @@
   const order = $derived(net ? networkOrder(editor.project, net) : { drawn: false, devices: [], switches: [], via: new Map<string, string>() });
   const devices = $derived(order.devices);
   /** On it in Design but not reached by the wiring from its port. */
-  // A switch on it in Design not reached by the wiring is listed as unreached too (v0.9 E291).
-  const unreached = $derived(net && order.drawn ? onNetworkList(editor.project, net.id).filter((d) => !order.devices.includes(d) && !order.switches.some((s) => s.item === d)) : []);
+  // A switch on it in Design not reached by the wiring is listed as unreached too (v0.9 E291). Design follows Draft (v0.9
+  // E376): a device on it in Design only is a row of *Devices on it*, marked so; only a switch is listed apart.
+  const unreached = $derived(net && order.drawn ? onNetworkList(editor.project, net.id).filter((d) => isNetSwitch(editor.project, d) && !order.switches.some((s) => s.item === d)) : []);
+  /** Where each plant's network comes from (v0.9 E376). */
+  const wired = $derived(wiredOn(editor.project));
   /** Its devices, each by its port, its port's owner first, with their addresses (v0.7 E22). */
   const members = $derived(net ? networkMembers(editor.project, net) : []);
   const fields = $derived(net ? { ...protocolFields(net.protocol), network: networkFields(net) } : { network: [], device: [] });
@@ -363,9 +366,10 @@
           <span class="tile"><Icon name="network" size={18} /></span>
           <div class="ptitle">
             <strong class="tag">{q.description || plantLabel(q)}</strong>
-            <span class="sub">{[equipmentLabel(q.equipment!), q.description && !plantLabel(q).endsWith("?") ? plantLabel(q) : "", portsText(q)].filter(Boolean).join(" · ")}{#if q.network && nets.some((n) => n.id === q.network)}
-                <!-- Which network it's on, with the ✕ that takes it off (v0.9 E291, as drafted). -->
-                {" · on "}{nets.find((n) => n.id === q.network)!.name}<button class="x onnet" title="Take it off {nets.find((n) => n.id === q.network)!.name}" aria-label="Take it off its network" onclick={() => editor.apply((p) => putOnNetwork(p, [q.id], ""))}>✕</button>{/if}</span>
+            <span class="sub">{[equipmentLabel(q.equipment!), q.description && !plantLabel(q).endsWith("?") ? plantLabel(q) : "", portsText(q)].filter(Boolean).join(" · ")}{#if netOf(q, wired) && nets.some((n) => n.id === netOf(q, wired))}
+                <!-- Which network it's on (v0.9 E291), wherever it's wired on one (v0.9 E376); the ✕ takes it off one it's on in
+                     Design only. -->
+                {" · on "}{nets.find((n) => n.id === netOf(q, wired))!.name}{#if wired.has(q.id)}{" "}<span class="by">from the drawing</span>{:else}<button class="x onnet" title="Take it off {nets.find((n) => n.id === q.network)!.name}" aria-label="Take it off its network" onclick={() => editor.apply((p) => putOnNetwork(p, [q.id], ""))}>✕</button>{/if}{/if}</span>
           </div>
           <span class="grow"></span>
           <button class="icon" class:active={setUp} onclick={() => (setUp = !setUp)} title="Set up: its kind, device and description"><Icon name="setup" /></button>
@@ -495,7 +499,7 @@
                       <td class="gripcol">{#if canOrder && !m.host}<span class="grip" role="button" tabindex="-1" title="Drag to reorder" draggable="true" ondragstart={(e) => { dragRow = key; e.dataTransfer?.setData("text/plain", key); }} ondragend={() => (dragRow = undefined)}>⋮⋮</span>{/if}</td>
                       <td><input type="checkbox" checked={picked.includes(m.item.id)} onchange={(e) => (picked = e.currentTarget.checked ? [...picked, m.item.id] : picked.filter((x) => x !== m.item.id))} /></td>
                       <td class="tag">{plantLabel(m.item)}</td>
-                      <td class="desc">{m.item.description}{m.host ? " (its port's owner)" : m.switch ? " (a network switch)" : ""}{#if order.drawn && !m.host && m.item.network !== net.id}{" "}<em class="warn">wired on it, not on it in Design</em>{/if}</td>
+                      <td class="desc">{m.item.description}{m.host ? " (its port's owner)" : m.switch ? " (a network switch)" : ""}{#if !m.host && m.by}{" "}<span class="by" class:design={m.by === "design"} title={m.by === "drawing" ? "The wiring puts it on this network: it's on it in Design by itself" : "Put on it in Design; it isn't wired on it yet"}>{m.by === "drawing" ? "from the drawing" : "in Design only"}</span>{/if}</td>
                       <td>{m.port || "–"}</td>
                       {#each fields.device as f (f.key)}
                         {@const v = a[f.key] ?? ""}
@@ -510,12 +514,10 @@
                         <td><input class:bad={!!fieldProblem(f, v)} class:others={net.byOthers && !v} title={fieldProblem(f, v) ?? ""} value={v} placeholder={hintOf(f)} onchange={(e) => editor.apply((p) => setAddress(p, m.item.id, net.id, f.key, e.currentTarget.value))} /></td>
                         {/if}
                       {/each}
-                      <!-- Taken off here (v0.9 E321); one wired on it but not on it in Design is put on. The owner's is its port. -->
+                      <!-- Taken off here (v0.9 E321): one in Design only. One from the drawing is on it by its wiring (v0.9 E376), so
+                           there's nothing to take off or put on: no ✕ and no +. The owner's is its port. -->
                       <td class="xcol">
-                        {#if !m.host}
-                          {#if m.item.network === net.id}<button class="x" title="Take it off this network" onclick={() => editor.apply((p) => putOnNetwork(p, [m.item.id], ""))}>✕</button>
-                          {:else}<button class="put" title="Put it on this network" onclick={() => editor.apply((p) => putOnNetwork(p, [m.item.id], net.id))}>+</button>{/if}
-                        {/if}
+                        {#if !m.host && m.by === "design" && m.item.network === net.id}<button class="x" title="Take it off this network" onclick={() => editor.apply((p) => putOnNetwork(p, [m.item.id], ""))}>✕</button>{/if}
                       </td>
                     </tr>
                     {:else}
@@ -1095,6 +1097,17 @@
   .sub {
     font-size: 12px;
     color: var(--text-2);
+  }
+  .by {
+    font-size: 11px;
+    color: var(--text-3);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 0 6px;
+    white-space: nowrap;
+  }
+  .by.design {
+    border-style: dashed;
   }
   .unreached {
     margin: 0;

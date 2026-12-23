@@ -921,15 +921,16 @@ describe("step 10b: serial ports (M7, T5)", () => {
     drives2[1]!.e.params.plant = SFD.id;
     expect(networkChain(p, drives).devices).toEqual([EFD, SFD]);
     expect(networkData(p).buses[0]!.devices).toEqual([EFD.tag, SFD.tag]);
-    // Cut the loop on to the second drive (the link ends leaving the first's sheet): Check says the chain doesn't reach it.
+    // Cut the loop on to the second drive (the link ends leaving the first's sheet): it's on the bus in Design only, and
+    // Check says nothing of it (v0.9 E376: Design adds what isn't drawn yet).
     const page = drives2[0]!.pg;
     const onward = new Set(page.elements.filter((e) => e.symbol === "link" && e.params.source !== false && e.pos[0] === 140).map((e) => e.id));
     page.segments = page.segments.filter((s) => !onward.has(s.from[0]) && !onward.has(s.to[0]));
     expect(networkChain(p, drives).devices).toEqual([EFD]);
-    expect(msgs()).toEqual([`${SFD.tag} is on Drives bus in Design, but the wiring from COM A doesn't reach it (at a terminal of a serial port)`]);
-    // A device wired on the bus but not on the network in Design.
+    expect(msgs()).toEqual([]);
+    // A device wired on the bus but not on the network in Design is on it all the same, from the drawing (v0.9 E376).
     putOnNetwork(p, [EFD.id], "");
-    expect(msgs()).toContain(`${EFD.tag} is wired on Drives bus from COM A, but isn't on it in Design`);
+    expect(msgs()).toEqual([]);
     // A device whose comms pins aren't a serial port ends the trail: not reached.
     for (const t of EFD.terminals.filter((x) => ["A+", "B-"].includes(EFD.pins?.[x]?.id ?? ""))) delete EFD.pins![t]!.port;
     expect(networkChain(p, drives)).toMatchObject({ drawn: true, devices: [] });
