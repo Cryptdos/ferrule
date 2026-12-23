@@ -1121,6 +1121,7 @@ Design's findings appear only once a project uses Design.
 | **CK-140** | warning | A breaker, RCD, RCBO, motor protection breaker or fuse wired straight to a pan's lines with no *Pan way* (v0.9 E277, DR-118): *Sheet 36: F36-30 is wired straight to PAN1's lines and has no Pan way: set it in its Properties, in Draft*. |
 | **CK-141** | warning | One wired straight to a pan's lines that no way takes (v0.9 E277), said in place of CK-140: four poles, a moulded-case breaker, wider than a way, wired from lines no way's poles are together, or as wide as all its poles with one on the neutral: *Sheet 36: F36-31 is wired straight to PAN1's lines, and no way takes it: it has 4 poles, and a way is three poles*. |
 | **CK-142** | error | A pan's lines fed by two incomers (v0.9 E277): *Backplate C1: PAN1's lines are fed by 2 incomers, Q1 and Q2: one feeds them*. A strip's terminals marked together are one. |
+| **CK-143** | warning | A part through an internal wall (v0.9 E351, R39): its depth crosses the wall's sheet, which runs from the enclosure's back to its front: a part on the backplates, a side, the top or bottom, another internal wall or the door, never one on the wall's own faces: *Top: E39-53 crosses internal wall C1\|C2*. Only where the enclosure's depth and the part's are set. |
 
 ---
 
