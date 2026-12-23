@@ -132,10 +132,10 @@
       {#each SCHEDULES as g (g.group)}
         <div class="ghead">{g.group}</div>
         {#each g.rows as r (r.key)}
-          <button class="srow" class:picked={now.key === r.key} onclick={() => (tab = r.key)} title={r.says}>
+          <button class="pt-srow" class:picked={now.key === r.key} onclick={() => (tab = r.key)} title={r.says}>
             <span class="sname">{r.name}</span>
             <span class="n">{r.count ?? ""}</span>
-            <span class="ssub">{r.line}</span>
+            <span class="pt-ssub">{r.line}</span>
           </button>
         {/each}
       {/each}
@@ -424,7 +424,7 @@
     text-transform: uppercase;
     color: var(--text-3);
   }
-  .srow {
+  .pt-srow {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 1px 8px;
@@ -437,22 +437,10 @@
     cursor: pointer;
     font-size: 13px;
   }
-  .srow:hover {
-    background: var(--hover);
-  }
-  .srow.picked {
-    background: var(--picked);
-    box-shadow: inset 3px 0 0 var(--accent);
-  }
   .sname {
     font-weight: 600;
   }
-  .srow .n {
-    font-size: 12px;
-    color: var(--text-2);
-  }
-  .ssub {
-    grid-column: 1 / -1;
+  .pt-srow .n {
     font-size: 12px;
     color: var(--text-2);
   }

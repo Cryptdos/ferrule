@@ -60,7 +60,7 @@
   {:else if items.length === 0}
     <p class="muted">Nothing has been deleted.</p>
   {:else}
-    <ul class="deleted">
+    <ul class="pt-files">
       {#each items as d (d.file)}
         <li>
           <div class="what">
@@ -87,31 +87,6 @@
 </Modal>
 
 <style>
-  .deleted {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    max-height: 60vh;
-    overflow: auto;
-  }
-  li {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    align-items: center;
-    padding: 6px 0;
-    border-bottom: 1px solid var(--line);
-  }
-  .what {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-  }
-  .what span {
-    color: var(--text-3);
-    font-size: 12px;
-  }
   .ttl {
     margin-left: 0.6em;
     font-weight: normal;
@@ -124,14 +99,6 @@
   .acts button {
     font-size: 12px;
     padding: 2px 8px;
-  }
-  .ask {
-    display: flex;
-    flex-basis: 100%;
-    gap: 6px;
-  }
-  .ask input {
-    flex: 1;
   }
   .danger {
     color: var(--error);

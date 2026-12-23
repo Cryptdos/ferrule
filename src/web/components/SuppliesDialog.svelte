@@ -144,8 +144,8 @@
 <Modal title="Supplies" {onclose} width={1310}>
   <!-- A list and a page (v0.8 E350, E348's without a fly-out): the supplies at the left, the picked one's page beside it. -->
   <div class="sview">
-    <div class="slist">
-      <div class="lhead"><strong>Supplies</strong><span class="grow"></span><button onclick={() => (adding = !adding)} class:active={adding}>+ New supply</button></div>
+    <div class="pt-slist">
+      <div class="pt-lhead"><strong>Supplies</strong><span class="grow"></span><button onclick={() => (adding = !adding)} class:active={adding}>+ New supply</button></div>
       {#if adding}
         <!-- New supply (v0.8 E350): a short form, not steps; the rest set inline once it's in the list. -->
         <form class="newcard" onsubmit={add}>
@@ -163,17 +163,17 @@
         </form>
       {/if}
       <div class="ghead">Built in</div>
-      <button class="srow" class:picked={picked === EARTH_DIST} onclick={() => (picked = EARTH_DIST)}>
+      <button class="pt-srow" class:picked={picked === EARTH_DIST} onclick={() => (picked = EARTH_DIST)}>
         <span class="sname"><strong>E</strong> Earth <span class="lock" title="Built in: nothing to set up">🔒</span></span>
         <span class="dots"><Swatch code="GnYe" size={10} /></span>
-        <span class="ssub">no voltage and no load</span>
+        <span class="pt-ssub">no voltage and no load</span>
       </button>
       <div class="ghead">Supplies · {editor.project.supplies.length}</div>
       {#each editor.project.supplies as s (s.id)}
-        <button class="srow" class:picked={picked === s.id} onclick={() => (picked = s.id)}>
+        <button class="pt-srow" class:picked={picked === s.id} onclick={() => (picked = s.id)}>
           <span class="sname"><strong>{s.name}</strong></span>
           <span class="dots">{#each conductorsOf(editor.project, s.id) as d (d.id)}<Swatch code={d.colour} size={10} />{/each}</span>
-          <span class="ssub">{s.voltage ? `${s.voltage} V` : "no voltage yet"} · {systemOf(s.system).label}</span>
+          <span class="pt-ssub">{s.voltage ? `${s.voltage} V` : "no voltage yet"} · {systemOf(s.system).label}</span>
         </button>
       {:else}
         <p class="hint pad">No supplies yet. Projects start bare: keep a preferred set in a template or a project you duplicate.</p>
@@ -348,19 +348,6 @@
     gap: 12px;
     min-height: 420px;
   }
-  .slist {
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    background: var(--panel);
-    overflow: auto;
-  }
-  .lhead {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 10px;
-    border-bottom: 1px solid var(--line);
-  }
   .ghead {
     padding: 8px 10px 4px;
     font-size: 11px;
@@ -370,7 +357,7 @@
     color: var(--text-2);
     border-bottom: 1px solid var(--line);
   }
-  .srow {
+  .pt-srow {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 2px 8px;
@@ -382,18 +369,6 @@
     background: none;
     text-align: left;
     cursor: pointer;
-  }
-  .srow:hover {
-    background: var(--hover);
-  }
-  .srow.picked {
-    background: var(--picked);
-    box-shadow: inset 3px 0 0 var(--accent);
-  }
-  .ssub {
-    grid-column: 1 / -1;
-    font-size: 12px;
-    color: var(--text-2);
   }
   .dots {
     display: inline-flex;
@@ -466,7 +441,7 @@
     padding: 0;
   }
   button.icon.active,
-  .lhead button.active {
+  .pt-lhead button.active {
     border-color: var(--accent);
     color: var(--accent);
     background: var(--picked);
