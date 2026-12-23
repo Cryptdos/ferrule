@@ -147,6 +147,19 @@
 
 *(The builder's notes, an entry at a time.)*
 
+### PR 1 (0.9.124)
+
+- **Step 0:** Bun 1.5.0, as fixed (`bun run bun:check`: the newest, out 18 Dec 2026). The list brought level with the folder's: E345 to E379, E35 marked, the rulings on the nine built entries; *Carried from v0.8, to rule* is now *Carried from v0.8: dropped*, as the folder has it. No other rule is turned round.
+- **The user's file** (`L4-01_20261221.ferrule`) is format 116, saved by 0.9.116, not 0.9.123: 0.9.123 refuses it (R42). It was read through a scratch copy outside the repo marked as 0.9.123's format, which opened as it was, and nothing of it came in.
+- **E347:** the user's file has no enclosure light, so its breaker's freeze wasn't the light's. What a breaker turns off shows parts drawn only while lit and lamps' halos, each built the first time it's seen; `warm()` builds those too, as the view opens. Not measured here: there's no graphics card to time a driver on.
+- **E348:** a new colour-only state, `shows`, beside `glow`: a breaker's and a switch disconnector's window, a fused terminal's window and a socket RCD's flag. A fuse holder has no window in its model.
+- **E349:** the relay's red lever moves 3 mm down its case while it's flagged; a contactor flagged keeps its plunger in, as before.
+- **E351 (CK-143):** a wall runs from the enclosure's back to its front, as the 3D view draws it, so a door part over its line crosses it too. KS-01 has three: the enclosure light on the top (the user's case), a push button on the door at the wall's line and the drawing pocket inside the door, each said; its snapshot and benchmark have them. **To judge:** whether a door part should count, as a wall may stop short of the door.
+- **E352:** KS-01's TESTED is still routed round to the right of its test dot, as FAULT's contact above it is in the way; with it moved, the wire comes straight down (its test). A wire into the dot from its left is never offered.
+- **E353, found:** in a window too short for the modules' cards, the page's column squeezed the settings' card (its overflow hidden) to nothing, whatever was picked. Seen at 1100 × 800 with the user's file; nothing on the page shrinks now.
+- **E372:** the balloon follows the pointer, 14 px right of and below it; a part with no tag of its own (a rail, a generic part) shows its name alone, *Generic part* for a generic part. Its words in the footer are four rows, as the footer's keys are.
+- **Parked: E35** (the *Mounting* list closing on a click beside it). Tried in Chrome with puppeteer: KS-01's backplate unlocked and its part clicked, but the pick couldn't be made from a script, so the list was never opened; the built app's web view (Windows) can't be run here. Nothing in the canvas's pointer handling holds the click from it (no `preventDefault` but with Alt). To try again with the user, in the built app.
+
 ## 7. What follows
 
 - The user's QA of 0.9.128.
