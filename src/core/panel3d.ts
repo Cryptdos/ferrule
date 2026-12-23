@@ -4,7 +4,7 @@
  * Nothing is stored and nothing is edited: it's read from the surfaces as they are.
  */
 import { socketBuilt, socketGangs } from "./sockets";
-import { DOOR_FRAME, FRAME_FACE, frameLayout, onFrame, boxOf, buttonColourOf, depthOf, deviceById, doorCutout, doorDeviceLayout, doorDevicePart, doorLegendText, doorMapping, doorPanes, earthBarHoles, earthBarSize, gaItemDevice, gaItemName, handleAngles, handlePoints, isDoorMeter, isLitButton, isWallView, itemStrip, lampColourOf, layoutRules, legendLines, legendMm, legendPad, legendSizes, legendSymbolRoom, leverOf, panelPlates, passiveLeaves, RAIL_SLOT, railSlots, runsUp, stripPartPieces, panelWall, plateCell, plateOff, plateRect, plateUnder, selectorAngle, selectorAngles, selectorPlate, selectorWords, throughPage, throughPlate, wallBox, plateCutBand } from "./ga";
+import { camSize, DOOR_FRAME, FRAME_FACE, frameLayout, onFrame, boxOf, buttonColourOf, depthOf, deviceById, doorCutout, doorDeviceLayout, doorDevicePart, doorLegendText, doorMapping, doorPanes, earthBarHoles, earthBarSize, gaItemDevice, gaItemName, handleAngles, handlePoints, isDoorMeter, isLitButton, isWallView, itemStrip, lampColourOf, layoutRules, legendLines, legendMm, legendPad, legendSizes, legendSymbolRoom, leverOf, panelPlates, passiveLeaves, RAIL_SLOT, railSlots, runsUp, stripPartPieces, panelWall, plateCell, plateOff, plateRect, plateUnder, selectorAngle, selectorAngles, selectorPlate, selectorWords, throughPage, throughPlate, wallBox, plateCutBand } from "./ga";
 import { formatTakes, terminalColour } from "./devices";
 import { resolveFields } from "./fields";
 import { lockKey, lockModel, lockSaid } from "./doorlock";
@@ -607,7 +607,9 @@ function doorModel(project: Project, front: Page, it: GaItem, fit: DoorFit): Sol
   if (dp?.kind === "selector") {
     const turn = selectorAngle(dp.el, 0, project);
     // A cam switch's back a stage for each pair of its contacts (v0.9 E281).
-    return dev?.style === "cam" ? camModel(fit, turn, selectorWords(dp.el), selectorAngles(project, dp.el), selectorPoles(dp.el).length) : selectorModel(fit, turn, dp.el.params.head === "key", contactsOf(project, dp.el), selectorSides(dp.el));
+    // Its body to the 48 mm size where its W × H and D aren't typed (v0.9 E378).
+    const cam = dev?.style === "cam" ? camSize(project, it) : null;
+    return cam ? camModel({ ...fit, d: cam.d }, turn, selectorWords(dp.el), selectorAngles(project, dp.el), selectorPoles(dp.el).length, cam) : selectorModel(fit, turn, dp.el.params.head === "key", contactsOf(project, dp.el), selectorSides(dp.el));
   }
   if (dp?.kind === "handle") {
     const angles = handleAngles(project, dp.el);

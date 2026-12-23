@@ -535,11 +535,11 @@
             </label>
             {#if dev.style === "cam"}
               <!-- Its front plate on the door, apart from its body behind it (v0.9 E93). -->
-              <div class="row" title="Its front plate on the door. Empty, as wide and as high as its body, under Size and print">
+              <div class="row" title="Its front plate on the door. Empty, the 48 mm size's (v0.9 E378); W × H under Size and print are its body's behind the door, 43 × 43 where they're empty">
                 <span>Front plate</span>
                 <span class="wh">
-                  <input class="mm" type="number" min="1" step="0.1" value={dev.handleW ?? ""} placeholder={String(dev.w)} aria-label="Front plate's width, mm" onchange={(e) => save({ handleW: num(e.currentTarget.value) || undefined })} /> ×
-                  <input class="mm" type="number" min="1" step="0.1" value={dev.handleH ?? ""} placeholder={String(dev.h)} aria-label="Front plate's height, mm" onchange={(e) => save({ handleH: num(e.currentTarget.value) || undefined })} /> mm
+                  <input class="mm" type="number" min="1" step="0.1" value={dev.handleW ?? ""} placeholder="48" aria-label="Front plate's width, mm" onchange={(e) => save({ handleW: num(e.currentTarget.value) || undefined })} /> ×
+                  <input class="mm" type="number" min="1" step="0.1" value={dev.handleH ?? ""} placeholder="48" aria-label="Front plate's height, mm" onchange={(e) => save({ handleH: num(e.currentTarget.value) || undefined })} /> mm
                 </span>
               </div>
             {/if}
