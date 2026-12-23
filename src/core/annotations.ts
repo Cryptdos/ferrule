@@ -357,11 +357,20 @@ export function revisionRows(project: Project): string[][] {
 
 /** A revision list: heading row and one row per revision, with blank rows to make up `min` rows. */
 export function revisionTable(rows: string[][], min: number, size: number): { prims: Prim[]; w: number; h: number } {
-  const rowH = size * 1.8;
-  const cols = REV_COLUMNS.map((c) => ({ ...c, w: c.w * size }));
-  const total = cols.reduce((a, c) => a + c.w, 0);
   const all = [...rows];
   while (all.length < min) all.push(REV_COLUMNS.map(() => ""));
+  return columnsTable(REV_COLUMNS, all, size);
+}
+
+/**
+ * A table of columns under a bold head row (v0.9 E382: written once for the revisions and the bill of materials):
+ * each column its width in multiples of the text size, text cut to its column with …, ruled heavy round the head and
+ * the outside.
+ */
+function columnsTable(columns: readonly { title: string; w: number }[], all: string[][], size: number): { prims: Prim[]; w: number; h: number } {
+  const rowH = size * 1.8;
+  const cols = columns.map((c) => ({ ...c, w: c.w * size }));
+  const total = cols.reduce((a, c) => a + c.w, 0);
   const prims: Prim[] = [];
   const n = all.length + 1;
   const mid = (r: number) => r * rowH + rowH / 2 + (size * CAP_HEIGHT) / 2;
@@ -370,12 +379,12 @@ export function revisionTable(rows: string[][], min: number, size: number): { pr
     prims.push(txt(x + size * 0.5, mid(0), c.title, size, true));
     all.forEach((r, ri) => {
       let s = r[ci] ?? "";
-      // Long descriptions are cut to the column.
+      // Long text is cut to the column.
       while (s && textWidth(s, size) > c.w - size) s = s.slice(0, -2) + "…";
       if (s) prims.push(txt(x + size * 0.5, mid(ri + 1), s, size));
     });
     x += c.w;
-    prims.push(vline(x, 0, n * rowH, ci === REV_COLUMNS.length - 1 ? RULE : THIN));
+    prims.push(vline(x, 0, n * rowH, ci === cols.length - 1 ? RULE : THIN));
   });
   prims.push(vline(0, 0, n * rowH, RULE));
   for (let r = 0; r <= n; r++) prims.push(hline(0, total, r * rowH, r === 0 || r === 1 || r === n ? RULE : THIN));
@@ -613,27 +622,7 @@ export const BOM_COLUMNS = [
  * column; the table grows with its rows.
  */
 export function bomTable(rows: string[][], size: number): { prims: Prim[]; w: number; h: number } {
-  const rowH = size * 1.8;
-  const cols = BOM_COLUMNS.map((c) => ({ ...c, w: c.w * size }));
-  const total = cols.reduce((a, c) => a + c.w, 0);
-  const all = rows.length ? rows : [["", "Nothing placed on the panel yet", "", "", "", "", ""]];
-  const prims: Prim[] = [];
-  const n = all.length + 1;
-  const mid = (r: number) => r * rowH + rowH / 2 + (size * CAP_HEIGHT) / 2;
-  let x = 0;
-  cols.forEach((c, ci) => {
-    prims.push(txt(x + size * 0.5, mid(0), c.title, size, true));
-    all.forEach((r, ri) => {
-      let s = r[ci] ?? "";
-      while (s && textWidth(s, size) > c.w - size) s = s.slice(0, -2) + "…";
-      if (s) prims.push(txt(x + size * 0.5, mid(ri + 1), s, size));
-    });
-    x += c.w;
-    prims.push(vline(x, 0, n * rowH, ci === cols.length - 1 ? RULE : THIN));
-  });
-  prims.push(vline(0, 0, n * rowH, RULE));
-  for (let r = 0; r <= n; r++) prims.push(hline(0, total, r * rowH, r === 0 || r === 1 || r === n ? RULE : THIN));
-  return { prims, w: total, h: n * rowH };
+  return columnsTable(BOM_COLUMNS, rows.length ? rows : [["", "Nothing placed on the panel yet", "", "", "", "", ""]], size);
 }
 
 // ---------------------------------------------------------------------------
