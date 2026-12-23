@@ -25,7 +25,8 @@ describe("v0.9 E364", () => {
     expect(c).toContain("(editor.termsAsk = id)");
   });
   test("Parts the same with several ticked", () => {
-    expect(read("PartPage.svelte")).toMatch(/\{#if editor\.deviceTicks\.length > 1\}[\s\S]*?<PartsPicked \{editor\} \/>/);
+    // Its Set up opens its fly-out over the Picked page since v0.9 E384.
+    expect(read("PartPage.svelte")).toMatch(/\{#if editor\.deviceTicks\.length > 1\}[\s\S]*?<PartsPicked \{editor\} onsetup=\{\(k\) => \(setUpFor = k\)\} \/>/);
     expect(read("PartsPicked.svelte")).toContain("setDevices(p, [r.key], e.currentTarget.value || null)");
   });
 });

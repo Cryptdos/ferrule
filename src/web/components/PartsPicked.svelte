@@ -5,7 +5,8 @@
    * them all, *(mixed)* where theirs differ, one change setting them all as one undo (a part's page edits only its
    * device, so that's what they share here); then a row each: its tick box (unticked, it's let go), its tag and what it
    * is (a part's tag is Renumber's, R53, so it's read here, not typed), its device picked there, Check's mark, and *Set
-   * up*. A click on a row away from its fields opens that one's page.
+   * up*, opening its fly-out over this page with the ticks kept (v0.9 E384). A click on a row away from its fields opens
+   * that one's page.
    */
   import { deviceRows, deviceSuits, rowLeft, type DeviceRow } from "../../core/devicerows";
   import { setDevices } from "../../core/ops";
@@ -16,7 +17,7 @@
   import PickedTable from "./PickedTable.svelte";
   import SharedCard, { type SharedField } from "./SharedCard.svelte";
 
-  let { editor }: { editor: Editor } = $props();
+  let { editor, onsetup }: { editor: Editor; onsetup: (key: string) => void } = $props();
   const rows = $derived(deviceRows(editor.project).filter((r) => editor.deviceTicks.includes(r.key)));
   const flags = $derived(elementFlags(editor.findings));
   const offered = (r: DeviceRow) => [...(editor.project.devices ?? [])].filter((d) => deviceSuits(d, r) || d.id === r.device?.id).sort((a, b) => a.name.localeCompare(b.name));
@@ -62,7 +63,8 @@
     </td>
   {/snippet}
   {#snippet acts(key: string)}
-    <button class="icon" title="Its page" onclick={() => open(key)}><Icon name="setup" /></button>
+    <!-- Its Set up (v0.9 E384): its fly-out over this page, the ticks kept. -->
+    <button class="icon" title="Set up: its device, as steps" onclick={() => onsetup(key)}><Icon name="setup" /></button>
   {/snippet}
 </PickedTable>
 
