@@ -13,7 +13,7 @@ import { goneOn, channelItems, elsewhereByView, viewsOf } from "../core/modules"
 import { deleteElements, duplicateElements, placePlantView, setPlantViewShows, setWireColour } from "../core/ops";
 import { deadPins, pointRef } from "../core/points";
 import * as sim from "../core/sim";
-import { localGeometry, textBounds, viewLayout } from "../core/symbols";
+import { localGeometry, textBounds, viewLayout, type Prim } from "../core/symbols";
 import { elementTexts } from "../core/tags";
 import { terminalLabel } from "../core/terminals";
 import { parseProject } from "../core/validate";
@@ -456,6 +456,18 @@ describe("KS-01 sheet 7: text on the sheet", () => {
       return r.pos[0] + (b ? b.x + b.w : 0);
     });
     expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(0.1);
+  });
+  const noteTexts = (e: Element) => localGeometry(e, elementTexts(e, p)).prims.filter((q) => q.t === "text") as Extract<Prim, { t: "text" }>[];
+  test("a note's heading of each level and its small text (v0.9 E391)", () => {
+    const lv = noteTexts(parts.noteLevels!);
+    const size = (t: string) => lv.find((q) => q.text === t)!.size;
+    const note = textUnits("note");
+    expect(size("Title")).toBeCloseTo(note * 2, 6);
+    expect(size("Heading")).toBeCloseTo(note * 1.4, 6);
+    // ### a heading at the body's size, bold, as Markdown has it; -# small, at the labels' size.
+    expect(size("Subheading")).toBeCloseTo(note, 6);
+    expect(lv.find((q) => q.text === "Subheading")!.bold).toBe(true);
+    expect(size("Small, as labels.")).toBeCloseTo(textUnits("tag"), 6);
   });
 });
 

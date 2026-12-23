@@ -46,7 +46,7 @@
   <div class="bar">
     <button title="Title (5 mm)" onclick={() => prefixLines(() => "# ")}>H1</button>
     <button title="Heading (3.5 mm)" onclick={() => prefixLines(() => "## ")}>H2</button>
-    <button title="Small heading (bold)" onclick={() => prefixLines(() => "### ")}>H3</button>
+    <button title="Subheading (bold, at the body's size)" onclick={() => prefixLines(() => "### ")}>H3</button>
     <button title="Bold" onclick={() => wrapSel("**")}><b>B</b></button>
     <button title="Italic" onclick={() => wrapSel("*")}><i>I</i></button>
     <button title="Strikethrough" onclick={() => wrapSel("~~")}><s>S</s></button>
@@ -66,10 +66,12 @@
     oninput={(e) => oninput(e.currentTarget.value)}
   ></textarea>
   <div class="hint">
-    Markdown: <code># Title</code> · <code>## Heading</code> · <code>### Small</code> · <code>**bold**</code> · <code>*italic*</code> ·
+    Markdown: <code># Title</code> · <code>## Heading</code> · <code>### Subheading</code> · <code>**bold**</code> · <code>*italic*</code> ·
     <code>~~struck~~</code> · <code>`code`</code> · <code>- bullet</code> · <code>1. step</code> · <code>- [ ] task</code> ·
     <code>&gt; quote</code> · <code>```</code> code block · <code>| a | b |</code> table (a <code>|---|</code> row under the first makes it a
     heading row) · <code>---</code> line. Two spaces indent a list. Body text is Note (2.5 mm).
+    <!-- Small text (v0.9 E391), apart from Markdown's own, as Markdown has no small text. -->
+    <br />Not Markdown: <code>-# small</code> makes a line small, at the labels' size (2.3 mm).
   </div>
 </div>
 

@@ -794,6 +794,11 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "every lamp's colour below right, T or not (E218).",
     "Wire sizes: supplies, then Signals and External voltages.",
   ]);
+  // A note with a heading of each level and small text (v0.9 E391): ### a heading at the body's size, bold, as
+  // Markdown has it; -# small, at the labels' size. Each line says what it is.
+  parts.noteLevels = add("text", 106, 12, {
+    label: ["# Title", "## Heading", "### Subheading", "Body, at Note.", "-# Small, as labels.", "-# E391, each level."].join("\n"),
+  });
 
   // ---------------------------------------------------------------- 8. Contacts
   // A relay, a contactor and a timer, each with a normally open, a normally closed and a changeover

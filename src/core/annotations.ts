@@ -3,7 +3,7 @@
  * (a small Markdown), the revision list and the symbol legend.
  */
 import { withDevice } from "./drives";
-import { lineUnits, type Vec } from "./geometry";
+import { TEXT_MM, lineUnits, type Vec } from "./geometry";
 import { cleanSize, sizeText, type Element, type Project } from "./model";
 import { colourText } from "./wirecolours";
 import { COIL_NAMES, coilType, contactName, contactKind, getSymbol, isBar, listSymbols, localGeometry, partName, timerFunction, type Prim } from "./symbols";
@@ -200,12 +200,14 @@ const plainWidth = (s: string, size: number) => runsOf(s).reduce((a, r) => a + t
 /**
  * Formatted notes, top-left at (0, 0), in Markdown (v0.2.1 note 8): all of
  * its basic syntax and some extended. Headings `#` (Title), `##` (Heading),
- * `###` and below (Note, bold); bold, italic, struck and code spans; links
- * and images as their text; `>` quotes; `-`, `*` or `+` bullets, `1.`
- * numbered lists and `- [ ]` / `- [x]` task lists (two spaces indent a
- * level); fenced code blocks; `|` tables (a `|---|` line under the first row
- * makes it a heading row); `---` rules. Each line of the source is a line
- * on the drawing; long lines wrap to `width`. `size` is the body text size.
+ * `###` and below (headings at the body's size, bold, as Markdown has them:
+ * v0.9 E391); bold, italic, struck and code spans; links and images as their
+ * text; `>` quotes; `-`, `*` or `+` bullets, `1.` numbered lists and `- [ ]`
+ * / `- [x]` task lists (two spaces indent a level); fenced code blocks; `|`
+ * tables (a `|---|` line under the first row makes it a heading row); `---` rules. Not
+ * Markdown: a line that starts `-# ` is small text, at the labels' size
+ * (`TEXT_MM.tag`, v0.9 E391). Each line of the source is a line on the
+ * drawing; long lines wrap to `width`. `size` is the body text size (Note).
  */
 export function notesLayout(md: string, size: number, width: number): { prims: Prim[]; w: number; h: number } {
   const prims: Prim[] = [];
@@ -280,6 +282,16 @@ export function notesLayout(md: string, size: number, width: number): { prims: P
     if (/^\s*([-*_])\s*\1\s*\1[\s\-*_]*$/.test(line)) {
       prims.push(hline(0, width, y + lh * 0.45, RULE));
       y += lh;
+      continue;
+    }
+    // Small text (v0.9 E391), not Markdown: a line that starts `-# `, at the labels' size, as body text otherwise.
+    const small = /^\s*-#\s+(.*)$/.exec(line);
+    if (small) {
+      const s = (size * TEXT_MM.tag) / TEXT_MM.note;
+      for (const l of wrap(runsOf(small[1]!), s, Math.max(size * 4, width))) {
+        prims.push(...runPrims(l, 0, y + s * (0.5 + CAP_HEIGHT / 2) + s * 0.25, s));
+        y += s * 1.45;
+      }
       continue;
     }
     const h = /^(#{1,6})\s+(.*)$/.exec(line);
