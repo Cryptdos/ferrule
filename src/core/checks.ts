@@ -2,6 +2,7 @@
  * Rule checks (DESIGN.md §6, §7, §10). Each finding names the elements
  * involved so the UI can jump to them.
  */
+import { cutDescriptions } from "./titleblock";
 import { isGeneric } from "./stands";
 import { sheetName } from "./panel";
 import { distributionChecks, supplyChecks, supplyJoins, switchedLineChecks, rcdChecks } from "./supplies";
@@ -466,6 +467,7 @@ function checkAll(project: Project): Finding[] {
   out.push(...mountingChecks(project));
   out.push(...depthChecks(project));
   out.push(...wallCrossingChecks(project));
+  out.push(...cutDescriptionChecks(project));
   out.push(...cutoutChecks(project));
   out.push(...leverChecks(project));
   out.push(...doorEdgeChecks(project));
@@ -995,6 +997,15 @@ export function wallCrossingChecks(project: Project): Finding[] {
     message: `${sheetName(it.page)}: ${gaItemName(project, it.it) || "a device"} crosses internal ${wallName(project, wall).replace(/^Wall /, "wall ")}`,
     pageId: it.page.id,
     ids: [it.it.id],
+  }));
+}
+
+/** A revision's description the title block cuts (v0.9 E377, CK-144): it reads in full in Project… and the revision list. */
+export function cutDescriptionChecks(project: Project): Finding[] {
+  return cutDescriptions(project).map((rev) => ({
+    level: "warning" as const,
+    message: `Revision ${rev}: its description is cut short in the title block (it shows in full in Project… and the revision list)`,
+    ids: [],
   }));
 }
 

@@ -5,8 +5,9 @@
  */
 import { sheetCount } from "./panel";
 import { TITLE_BLOCK_MM } from "./geometry";
-import type { Page, Project } from "./model";
+import { REVISION_STATUSES, type Page, type Project, type RevisionStatus } from "./model";
 import { resolveFields } from "./fields";
+import { textWidth } from "./textwidth";
 
 export interface TitleCell {
   x: number;
@@ -24,21 +25,70 @@ export interface TitleBlock {
   h: number;
   logo: { x: number; y: number; w: number; h: number };
   cells: TitleCell[];
+  /**
+   * The drawing's status as dots (v0.9 E377, mock-up n12-status-dots, in place of v0.7 E31's band): a column of the five
+   * statuses, a dot each, the latest revision's filled, and at each one's right the issues that went out at it.
+   */
+  status: { x: number; w: number; dots: { status: RevisionStatus; filled: boolean; issues: string }[] };
   revisions: {
     x: number;
     y: number;
     w: number;
-    /** The band along its top with the latest revision's status (v0.7 E31), and the rows under it. */
-    statusH: number;
-    status: string;
+    /** The row of its columns' names along its top. */
+    headH: number;
     rowH: number;
     cols: { label: string; w: number }[];
     rows: string[][];
+    /** Each row's description as printed: at 1.8 mm, squeezed by a fifth at most (`squeeze`), else cut at a word with *…*. */
+    desc: { text: string; squeeze?: number; cut: boolean }[];
   };
 }
 
-/** How many revisions fit in the table; older ones drop off the top. */
-export const REVISION_ROWS = 4;
+/** How many revisions fit in the table; older ones drop off the top (five since v0.9 E377). */
+export const REVISION_ROWS = 5;
+/** A description's text size in the title block (v0.9 E377): the block's label size, always. */
+export const DESC_MM = 1.8;
+/** The *Description* column's width, and the room its text has, mm. */
+const DESC_W = 28;
+const DESC_ROOM = DESC_W - 1.6;
+
+/**
+ * Issues as a status's dot lists them (v0.9 E377): issues next to each other in the list at that status a run, *C–F*,
+ * by the list's order, not the alphabet; one that comes back to it later after a comma.
+ */
+export function issueRuns(revs: readonly { rev: string; status: string }[], status: string): string {
+  const out: string[] = [];
+  let run: string[] = [];
+  const flush = () => {
+    // Two side by side read as two (*A, B*, as the mock-up has them); three or more a run (*C–F*).
+    if (run.length) out.push(run.length < 3 ? run.join(", ") : `${run[0]}–${run[run.length - 1]}`);
+    run = [];
+  };
+  for (const r of revs) {
+    if (r.status === status) run.push(r.rev);
+    else flush();
+  }
+  flush();
+  return out.join(", ");
+}
+
+/** A description as the title block prints it (v0.9 E377): squeezed by a fifth at most, else cut at a word with *…*. */
+export function fitDescription(text: string, room = DESC_ROOM, size = DESC_MM): { text: string; squeeze?: number; cut: boolean } {
+  const t = text.trim();
+  const w = textWidth(t, size);
+  if (w <= room) return { text: t, cut: false };
+  if (w <= room * 1.25) return { text: t, squeeze: room, cut: false };
+  const words = t.split(/\s+/);
+  for (let n = words.length - 1; n > 0; n--) {
+    const s = `${words.slice(0, n).join(" ")}…`;
+    if (textWidth(s, size) <= room * 1.25) return { text: s, ...(textWidth(s, size) > room ? { squeeze: room } : {}), cut: true };
+  }
+  return { text: `${words[0]!.slice(0, Math.max(1, Math.floor((room * 1.25) / (size * 0.5)) - 1))}…`, squeeze: room, cut: true };
+}
+
+/** The revisions whose description the title block cuts (v0.9 E377, Check's CK-144): those in its table. */
+export const cutDescriptions = (project: Project): string[] =>
+  project.revisions.slice(-REVISION_ROWS).filter((r) => fitDescription(r.description).cut).map((r) => r.rev);
 
 /**
  * `opts` for a page that isn't a sheet of the set (v0.8 E311: the label plates export's foot): its *Sheet* figure as
@@ -48,9 +98,11 @@ export function titleBlock(project: Project, page: Page, opts: { sheet?: string;
   const { w, h } = TITLE_BLOCK_MM;
   const info = project.project;
   const logoW = 40;
-  const projW = 110;
+  // *Project* 80 mm, its 30 to the Status column (v0.9 E377).
+  const projW = 80;
   const sheetW = 72;
-  const revW = w - logoW - projW - sheetW;
+  const statusW = 30;
+  const revW = w - logoW - projW - sheetW - statusW;
   const third = h / 3;
   const sx = logoW + projW;
   const half = sheetW / 2;
@@ -75,29 +127,35 @@ export function titleBlock(project: Project, page: Page, opts: { sheet?: string;
     { x: sx, y: 2 * third, w: sheetW, h: third, label: "Client", value: info.client },
   ];
 
-  // Each row: issue, date, drawn and its own status (v0.7 E31). The latest's status is
-  // printed large in a band along the top, in place of a row of column labels.
-  const rows = project.revisions.slice(-REVISION_ROWS).map((r) => [r.rev, r.date, r.drawnBy, r.status]);
-  const statusH = 5;
+  // Each row: issue, date, drawn and its description (v0.9 E377); its status is its dot's.
+  const shown = project.revisions.slice(-REVISION_ROWS);
+  const rows = shown.map((r) => [r.rev, r.date, r.drawnBy, r.description]);
+  const rowH = 3.6;
+  const latest = project.revisions[project.revisions.length - 1]?.status;
   return {
     w,
     h,
     logo: { x: 0, y: 0, w: logoW, h },
     cells,
-    revisions: {
+    status: {
       x: logoW + projW + sheetW,
+      w: statusW,
+      dots: REVISION_STATUSES.map((s) => ({ status: s, filled: s === latest, issues: issueRuns(project.revisions, s) })),
+    },
+    revisions: {
+      x: logoW + projW + sheetW + statusW,
       y: 0,
       w: revW,
-      statusH,
-      status: project.revisions[project.revisions.length - 1]?.status ?? "",
-      rowH: (h - statusH) / REVISION_ROWS,
+      headH: h - REVISION_ROWS * rowH,
+      rowH,
       cols: [
-        { label: "Issue", w: 7 },
-        { label: "Date", w: 15 },
-        { label: "Drawn", w: 10 },
-        { label: "Status", w: revW - 32 },
+        { label: "Issue", w: 6 },
+        { label: "Date", w: 14 },
+        { label: "Drawn", w: 7 },
+        { label: "Description", w: revW - 27 },
       ],
       rows,
+      desc: shown.map((r) => fitDescription(r.description)),
     },
   };
 }

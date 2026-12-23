@@ -13,7 +13,7 @@ describe("E236: what the mouse does is a row too", () => {
   test("every double-click the canvas reads has a row", () => {
     expect(lines(keysFor("draft", ["part", "contact"]))).toContain("Double-click: go to its coil");
     expect(lines(keysFor("draft", ["part", "link"]))).toContain("Double-click: go to its partner");
-    expect(lines(keysFor("draft", ["coil"]))).toContain("Double-click a row of its table: go to that contact");
+    expect(lines(keysFor("draft", ["coil"]))).toContain("Click a row of its table: go to that contact");
     expect(lines(keysFor("draft", ["plant", "break-words"]))).toContain("Double-click: go to the plant's other section");
     expect(lines(keysFor("annotate", ["drawing-polygon"]))).toContain("Double-click: close the polygon");
     expect(lines(keysFor("layout", ["layout-dimension"]))).toContain("Double-click: put the dimension's line here");

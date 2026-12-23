@@ -129,7 +129,7 @@ export const KEYS = [
   // --- What the mouse does: every double-click Ferrule reads (v0.8 E236) -------------------------------------------
   { id: "dbl-contact", bench: ["draft", "simulate"], on: ["contact"], key: "Double-click", does: "go to its coil" },
   { id: "dbl-link", bench: ["draft", "simulate"], on: ["link"], key: "Double-click", does: "go to its partner" },
-  { id: "dbl-table", bench: ["draft", "simulate"], on: ["coil"], key: "Double-click a row of its table", does: "go to that contact" },
+  { id: "click-table", bench: ["draft", "simulate"], on: ["coil"], key: "Click a row of its table", does: "go to that contact" },
   { id: "dbl-break", bench: ["draft", "simulate"], on: ["break-words"], key: "Double-click", does: "go to the plant's other section" },
   { id: "dbl-polygon", bench: ["annotate"], on: ["drawing-polygon"], key: "Double-click", does: "close the polygon" },
   { id: "dbl-dimension", bench: ["layout"], on: ["layout-dimension"], key: "Double-click", does: "put the dimension's line here" },

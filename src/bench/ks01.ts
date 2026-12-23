@@ -84,6 +84,7 @@ import { setPanelSet, addWall, arrangeAsNet, ensurePanel, setPanelSize, splitPla
   updatePoint,
   setContactMade,
   placeGaDevice,
+  addRevision,
 } from "../core/ops";
 import { pointRef } from "../core/points";
 import { renumber } from "../core/renumber";
@@ -94,7 +95,7 @@ import { confirmWiring } from "../core/wiring";
 export interface Ks01 {
   project: Project;
   /** Sheets by theme. */
-  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram" | "run" | "plates" | "insideDoor" | "filters" | "plateDetails" | "legends" | "netEquipment" | "fields" | "fields2" | "blank" | "below" | "rightSide" | "pan" | "board" | "sockets", Page>;
+  sheets: Record<"title" | "current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram" | "run" | "plates" | "insideDoor" | "filters" | "plateDetails" | "legends" | "netEquipment" | "fields" | "fields2" | "blank" | "below" | "rightSide" | "pan" | "board" | "sockets", Page>;
   /** GA items by a short name (v0.8 E115). */
   ga: Record<string, GaItem>;
   /** Parts by a short name, for tests. */
@@ -2856,10 +2857,29 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     refreshConductors(p);
     routePage(avoid, bothSheet);
   }
+
+  // ---------------------------------------------------------------- Title block (v0.9 E377)
+  // Revisions at each status but As fitted, one coming back to Issued for construction after As built, and the
+  // latest's description too long for its column: every sheet's title block shows the dots and runs.
+  const titleSheet = sheet("Title block");
+  page = titleSheet;
+  addRevision(p, { date: "14/12/2026", drawnBy: "AB", description: "For the client's comments", status: "For approval" });
+  for (const [d, t] of [["16/12/2026", "Issued"], ["17/12/2026", "Door layout"], ["18/12/2026", "Schedules"]] as const)
+    addRevision(p, { date: d, drawnBy: "AB", description: t, status: "Issued for construction" });
+  addRevision(p, { date: "19/12/2026", drawnBy: "AB", description: "As built", status: "As built" });
+  addRevision(p, { date: "20/12/2026", drawnBy: "AB", description: "Door changed on site", status: "Issued for construction" });
+  addRevision(p, { date: "22/12/2026", drawnBy: "AB", description: "As fitted after the second board was moved to suit the door", status: "As fitted" });
+  note(6, 12, [
+    "TITLE BLOCK (v0.9 E377): at the foot, the Status column's five",
+    "dots, As fitted filled; beside each its issues: A; B; C-E, G;",
+    "F; H. Five rows of revisions, D to H; H's description cut at a",
+    "word with an ellipsis, and Check warns. Every sheet's title block",
+    "has it.",
+  ]);
   arrangeAsNet(p);
   return {
     project: p,
-    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet, plates: doorFront, insideDoor, filters: filterSheet, plateDetails, legends: legendSheet, netEquipment: eqSheet, fields: fieldsSheet, fields2: fieldsSheet2, blank, below, rightSide, pan: panSheet, board: boardSheet, sockets: socketSheet },
+    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet, plates: doorFront, insideDoor, filters: filterSheet, plateDetails, legends: legendSheet, netEquipment: eqSheet, fields: fieldsSheet, fields2: fieldsSheet2, blank, below, rightSide, pan: panSheet, board: boardSheet, sockets: socketSheet, title: titleSheet },
     ga,
     parts,
     wires,

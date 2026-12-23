@@ -69,6 +69,7 @@ import {
   NEW_PANEL,
   plantLabel,
   type Jumper,
+  REVISION_STATUSES,
 } from "./model";
 import { canFlip, linkEndTurn, partName, viewLayout, viewLeastWidth, viewTerminalKey, allowedRotation, benchOf, canRotate, nextRotation, tidySelector, parseMade, selectorPoles, selectorPositions, defaultParams, isBar, formatPoints, getSymbol, partPoints, requireSymbol, terminalPoint, terminalNames, viewSides, type ViewSide } from "./symbols";
 import { channelShown, controllerOfModule, moduleTitle, channelRuns, channelsFree, freeSections, goneOn, goneText, moduleDrawn, moduleRuns, moduleType, moduleTypeName, nextRun, otherSection, plantDrawnOnce, powerTerminals, runFromTerminals, runOf, undrawnChannels, runTerminals, sectionTerminals, sectionsDrawn, sharedPins, syncModuleCommons, tidyPower, tidyRuns, viewSections, viewsOf, wiresOnGone, type PlantSection, rolesFor, tidyOutputRoles } from "./modules";
@@ -1105,12 +1106,15 @@ export function addRevision(project: Project, rev: Partial<Project["revisions"][
   const last = project.revisions[project.revisions.length - 1]?.rev ?? "";
   // A, B, C… or 1, 2, 3… following the last issue.
   const next = /^\d+$/.test(last) ? String(Number(last) + 1) : /^[A-Y]$/.test(last) ? String.fromCharCode(last.charCodeAt(0) + 1) : "A";
-  project.revisions.push({ rev: next, date: "", drawnBy: "", description: "", status: "", ...rev, clouds: rev.clouds ?? [] });
+  if (rev.status !== undefined && !REVISION_STATUSES.includes(rev.status)) throw new OpError(`A revision's status is one of: ${REVISION_STATUSES.join(", ")}`);
+  project.revisions.push({ rev: next, date: "", drawnBy: "", description: "", status: "Provisional", ...rev, clouds: rev.clouds ?? [] });
 }
 
 export function updateRevision(project: Project, index: number, patch: Partial<Project["revisions"][number]>): void {
   const r = project.revisions[index];
   if (!r) throw new OpError(`No revision ${index + 1}`);
+  // One of five (v0.9 E377): no free text.
+  if (patch.status !== undefined && !REVISION_STATUSES.includes(patch.status)) throw new OpError(`A revision's status is one of: ${REVISION_STATUSES.join(", ")}`);
   Object.assign(r, patch);
 }
 

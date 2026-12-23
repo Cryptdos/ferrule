@@ -1528,9 +1528,13 @@
         editor.highlight = null;
         editor.selection = [];
       }
-      // A coil's contact table takes a click and does nothing with it: a double click on a row goes to that
-      // contact, as in Draft (v0.8 E156). The table isn't dragged here: nothing is edited in Simulate.
-      if (hitTable(pt)) return;
+      // A click on a row of a coil's contact table goes to that contact, as in Draft (v0.9 E362). The table isn't
+      // dragged here: nothing is edited in Simulate.
+      const tbl = hitTable(pt);
+      if (tbl) {
+        goToRow(tbl.coil.id, tbl.row);
+        return;
+      }
       // A door device is its schematic part (v0.8 E223), held, latched, stepped or turned as that is.
       const hit = (other ? null : hitElement(pt)) ?? there;
       const input = hit ? simInputAt(hit, pt) : null;
@@ -2446,9 +2450,9 @@
         // Kept to the hundredth, as a label's place is (v0.8 E37, E42).
         const at: Vec = [Math.round((g.at[0] + g.delta[0]) * 100) / 100, Math.round((g.at[1] + g.delta[1]) * 100) / 100];
         editor.apply((p) => updateElement(p, editor.pageId, g.coil, { params: { xrefDx: at[0], xrefDy: at[1] } }));
-      } else if (done === "select") {
-        // A click selects the table, its coil, so it can be dragged; it goes nowhere (v0.8 E156): a double click does.
-        editor.selection = [g.coil];
+      } else if (done === "go") {
+        // A click on a row goes to its contact (v0.9 E362); a spare pole's row (v0.8 E154) has none to go to.
+        goToRow(g.coil, g.row);
       }
     } else if (g.kind === "boundary" && g.y !== page.boundaryY) {
       const y = g.y;
@@ -2634,19 +2638,18 @@
         return;
       }
     }
-    // A row of a coil's contact table goes to its contact (v0.8 E156), as a link end goes to its partner.
-    const table = hitTable(pt);
-    if (table) {
-      const coil = page.elements.find((x) => x.id === table.coil.id);
-      const row = coil && table.row >= 0 ? contactRows(editor.project, coil)[table.row] : undefined;
-      // A spare pole's row (v0.8 E154) has no contact to go to.
-      if (row?.id) editor.goTo(row.id);
-      return;
-    }
+    // A coil's contact table: a single click went to its row's contact already (v0.9 E362).
+    if (hitTable(pt)) return;
     const hit = hitElement(pt);
     if (!hit) return;
     const target = linkedTarget(editor.project, hit);
     if (target) editor.goTo(target);
+  }
+  /** A row of a coil's contact table: its contact, gone to (v0.9 E362: on a click, as a link end goes to its partner). */
+  function goToRow(coilId: string, rowNo: number) {
+    const coil = page.elements.find((x) => x.id === coilId);
+    const row = coil && rowNo >= 0 ? contactRows(editor.project, coil)[rowNo] : undefined;
+    if (row?.id) editor.goTo(row.id);
   }
   /** The other section's view, where `pt` is on a plant view's words saying where it is (v0.8 E120). */
   function breakWordsAt(el: Element, pt: [number, number]): string | null {

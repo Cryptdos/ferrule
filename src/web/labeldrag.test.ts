@@ -18,9 +18,9 @@ describe("v0.8 E46: a coil's contact table is dragged only once its coil is sele
   test("its coil selected: it moves", () => {
     expect(tableRelease({ movable: true, moved: true, delta: [1.23, 0], row: 1 })).toBe("move");
   });
-  test("a click on the table selects it and goes nowhere, on a row or not (v0.8 E156): a double click goes", () => {
-    expect(tableRelease({ movable: false, moved: false, delta: [0, 0], row: 2 })).toBe("select");
-    expect(tableRelease({ movable: true, moved: false, delta: [0, 0], row: 0 })).toBe("select");
-    expect(tableRelease({ movable: false, moved: false, delta: [0, 0], row: -1 })).toBe("select");
+  test("a click on a row goes to its contact; off its rows it picks nothing (v0.9 E362, turning v0.8 E156 round)", () => {
+    expect(tableRelease({ movable: false, moved: false, delta: [0, 0], row: 2 })).toBe("go");
+    expect(tableRelease({ movable: true, moved: false, delta: [0, 0], row: 0 })).toBe("go");
+    expect(tableRelease({ movable: false, moved: false, delta: [0, 0], row: -1 })).toBe("none");
   });
 });

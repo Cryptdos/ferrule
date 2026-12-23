@@ -20,7 +20,7 @@ describe("E335: more short codes", () => {
   });
   test("the latest revision's date, by and description", () => {
     const { project: p } = ks();
-    p.revisions.push({ rev: "B", date: "13/12/2026", drawnBy: "CD", description: "Fields added", status: "", clouds: [] });
+    p.revisions.push({ rev: "B", date: "13/12/2026", drawnBy: "CD", description: "Fields added", status: "Provisional", clouds: [] });
     expect(resolveFields("{rev} {rev:date} {rev:by} {rev:description}", p)).toBe("B 13/12/2026 CD Fields added");
   });
   test("a plant's places, device, and network and address; its places follow a renumber of sheets", () => {
