@@ -65,6 +65,8 @@
 
   /** Layout workbench (GA sheets), right side: the selected item, or the sheet's enclosure and the size library. */
   let { editor }: { editor: Editor } = $props();
+  /** Ids for a word labelling its list (v0.9 E35). */
+  const uid = $props.id();
 
   const page = $derived(editor.page);
   /** The sheet the picked items are on: this one, or one a frame shows (design-v0.3 §6). */
@@ -418,14 +420,16 @@
     {#if one.kind === "device" && !doorDevice && !one.stands && (gaItemDevice(editor.project, one)?.mounting ?? []).filter((m) => m === "din" || m === "backplate").length > 1}
       <!-- A part whose device can go on a rail or be screwed down (v0.9 E3): where it's placed, or as set here by hand. -->
       {@const as = placedAs(editor.project, ip, one)}
-      <label>
-        Mounting
-        <select value={one.mount ?? ""} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { mount: (e.currentTarget.value || undefined) as "din" | "backplate" | undefined }))}>
+      <!-- Its word its label, the list beside it in a box (v0.9 E35, as v0.9 E388's rows): a label round both sent a click
+           beside the word, off the list, to the list, opening it again. -->
+      <div class="field">
+        <label for="{uid}-mount">Mounting</label>
+        <select id="{uid}-mount" value={one.mount ?? ""} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { mount: (e.currentTarget.value || undefined) as "din" | "backplate" | undefined }))}>
           <option value="">By where it's placed: {as === "din" ? "DIN rail" : "Backplate"}</option>
           <option value="din">DIN rail</option>
           <option value="backplate">Backplate</option>
         </select>
-      </label>
+      </div>
     {/if}
     {#if editor.project.panel?.frame && (ip.ga?.view === "side-left" || ip.ga?.view === "side-right" || ip.ga?.view === "top") && framesTo(editor.project, one)}
       <!-- What it's fixed to (v0.9 E267), by where it's placed: over a post or a rail, the frame; anywhere else, the side. -->
@@ -892,6 +896,22 @@
     width: 100%;
     box-sizing: border-box;
     min-width: 0;
+  }
+  /* A list with its word over it, the word its label alone (v0.9 E35): laid out as a label holding one. */
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 12px;
+  }
+  .field select {
+    width: 100%;
+    box-sizing: border-box;
+    min-width: 0;
+  }
+  /* The word only as wide as it is, so a click beside it is off it. */
+  .field > label {
+    align-self: flex-start;
   }
   .grid {
     display: grid;
