@@ -820,7 +820,8 @@ export function louvreModel(s: Size, cut: { w: number; h: number }, t: Through |
       ...Array.from({ length: n }, (_, i) => box(w * 0.1, h * 0.12 + i * slat + slat * 0.3, at.out(p), w * 0.9, h * 0.12 + (i + 1) * slat - slat * 0.12, at.out(p + 0.12), "#4b5157")),
     );
   }
-  const deep = Math.max(2, Math.min(d, 15));
+  // Its frame inside the cut-out, to its depth.
+  const deep = Math.max(2, d);
   const e = 1.5;
   out.push(
     box(cx - a / 2, cy - b / 2, at.in(0), cx + a / 2, cy - b / 2 + e, at.in(deep), "#c3c8ca"),

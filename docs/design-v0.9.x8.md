@@ -200,7 +200,7 @@
 - **E369:** on the door's layouts the cam switch is its square front plate and its lever, its square body dashed behind on the inside view. The lever is kept to the hub's height, so the plate's words under it (KS-01's *SOURCE*) still show.
 - **E276:** the device's fields are *Contact block, proud (mm)* (empty, 34) and *Contact block's part*; the bill's line is *<device>: contact block, 2 way* or *4 way*, by the contacts drawn past those built in. The format moves (125), with E358's *Louvre*.
 - **E373:** the hint and the notes name *a drawing pocket, a louvre* among the generic parts.
-- **E358:** *Louvre* is a generic part's shape: drawn with its slats in 3D, a bill line *Louvre, W × H × D*; KS-01 has one on its right side, 150 × 150, its cut-out 125 × 125: a KS-01 case, so its right side's layouts move with it.
+- **E358:** *Louvre* is a generic part's shape: drawn with its slats in 3D, a bill line *Louvre, W × H × D*; KS-01 has one on its right side, 150 × 150, its cut-out 112 × 112, under the fan and in line with it so the side still marks out in one pass: a KS-01 case, so its right side's layouts move with it.
 
 ## 7. What follows
 

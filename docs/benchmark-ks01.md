@@ -86,4 +86,4 @@ Every finding, pinned in `src/bench/__snapshots__/ks01.test.ts.snap` (numbers wr
 
 A change in this list is a change in Check: read it before updating the snapshot (`bun test --update-snapshots src/bench/ks01.test.ts`).
 
-- **A louvre** (v0.9 E358): on the right side, a generic part of *Shape* *Louvre*, 150 × 150 × 20, its cut-out 125 × 125: its louvred frame outside in 3D; *Louvre, 150 × 150 × 20* on the bill and the inventory.
+- **A louvre** (v0.9 E358): on the right side, a generic part of *Shape* *Louvre*, 150 × 150 × 20, under the fan and in line with it, its cut-out the fan's, 112 × 112 (one pass marks the side out): its louvred frame outside in 3D; *Louvre, 150 × 150 × 20* on the bill and the inventory.

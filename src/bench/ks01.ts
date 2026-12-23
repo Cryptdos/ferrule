@@ -2901,8 +2901,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   }
 
   // v0.9 E358: a louvre on the right side, a generic part with no device: its louvred frame in 3D, its cut-out in the
-  // pack, one line on the inventory and the bill by its size.
-  addGaItem(p, rightSide.id, { kind: "device", x: 60, y: 760, w: 150, h: 150, text: "Louvre", shape: "louvre", depth: 20, cutout: "125 x 125" });
+  // pack, one line on the inventory and the bill by its size. Under the fan, its cut-out the fan's size and in line with
+  // it, so the side is marked out in one pass.
+  addGaItem(p, rightSide.id, { kind: "device", x: 45, y: 760, w: 150, h: 150, text: "Louvre", shape: "louvre", depth: 20, cutout: "112 x 112" });
 
   // ---------------------------------------------------------------- Title block (v0.9 E377)
   // Revisions at each status but As fitted, one coming back to Issued for construction after As built, and the
