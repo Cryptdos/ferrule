@@ -24,6 +24,9 @@
   } from "../../core/ops";
   import { EARTH_DIST, ROLE_NAMES, ROLE_SLOT, SUPPLY_SYSTEMS, VOLTAGES_OFFERED, WIRE_SIZES, roleFeeds, roleLetter, systemOf, toNeutral, voltageBand, type Distribution, type Supply, type SupplySystem } from "../../core/model";
   import { switchings } from "../../core/supplies";
+  import { throughs } from "../../core/feeds";
+  import { panBusbars, panName } from "../../core/pan";
+  import { compile } from "../../core/sim";
   import { resolveFields } from "../../core/fields";
   import { displayTag } from "../../core/tags";
   import ColourSelect from "./ColourSelect.svelte";
@@ -104,8 +107,13 @@
     editor.apply((p) => updateSupply(p, s.id, { system: to }));
   }
 
-  // What switches each switched line, read from the drawing (E49).
-  const switching = $derived(switchings(editor.project));
+  // What switches each switched line, read from the drawing (E49), and what each line's fed through (v0.9 E396): one
+  // circuit, worked out once a change, read by both.
+  const circuit = $derived(compile(editor.project));
+  const switching = $derived(switchings(editor.project, circuit));
+  const through = $derived(throughs(editor.project, circuit));
+  // Each pan's own lines (v0.9 E396), named from its incomer's *Pan incomer*.
+  const pans = $derived(panBusbars(editor.project));
   /** A switch as the window names it: its tag and label, or a plant's tag and point. */
   function switchName(id: string): string {
     const m = /^plant:([^:]+):(.+)$/.exec(id);
@@ -127,7 +135,16 @@
     if (!s.reached && !roleFeeds(d.role)) return { text: `Nothing on the drawing joins it to ${from}`, warn: true, drawn: true };
     if (s.straight) return { text: `Wired straight to ${from}: nothing switches it`, warn: true, drawn: true };
     if (!s.reached) return { text: `Nothing on the drawing switches it from ${from}`, warn: true, drawn: true };
+    // A pan's own line (v0.9 E396): which pan's, read from its incomer, nothing typed.
+    const pan = pans.get(d.id);
+    if (pan) return { text: `${panName(pan.asm)}'s ${pan.line < 0 ? "neutral" : "busbar"}, switched on by ${s.switches.map(switchName).join(", then ")}`, warn: false, drawn: true };
     return { text: `Switched by ${s.switches.map(switchName).join(", then ")}, from the drawing`, warn: false, drawn: true };
+  }
+  /** What a supply's own line is fed through (v0.9 E396), the other way round from what a part feeds in Simulate: none off the drawing. */
+  function throughText(d: Distribution): string {
+    const t = through.get(d.id);
+    if (!t) return "";
+    return t.parts.length ? `Through ${t.parts.map(switchName).join(", then ")}` : t.from ? `Straight from ${switchName(t.from)}` : "";
   }
   /** A new switched line, from where the next one starts (v0.9 E161: three phase, L1 to N one after another). */
   function addSwitched(s: Supply) {
@@ -327,6 +344,9 @@
                   {@const t = switchedText(d)}
                   <!-- What switches it, a pill under it (v0.8 E350): green read from the drawing, amber where nothing does (R36). -->
                   <tr class="by"><td></td><td colspan="8"><span class="pt-pill" class:warn={t.warn} class:good={!t.warn && t.drawn}>{t.text}</span></td></tr>
+                {:else if throughText(d)}
+                  <!-- What it's fed through (v0.9 E396), green, read from the drawing as what switches a switched line is. -->
+                  <tr class="by"><td></td><td colspan="8"><span class="pt-pill good">{throughText(d)}</span></td></tr>
                 {/if}
               {/each}
             </tbody>

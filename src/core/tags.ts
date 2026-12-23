@@ -9,7 +9,7 @@ import { drawnFromDevice, withDevice } from "./drives";
 import { coilType, contactPole, isBar, madeCode, selectorPositions, ratedByDevice, ratingDevice, requireSymbol, spareChannels, type GeometryText } from "./symbols";
 import { deviceRatingText, transformerRatingText } from "./devices";
 import { colourText } from "./wirecolours";
-import { panWays } from "./pan";
+import { panBusbars, panName, panWays } from "./pan";
 import { numberUp, ratingAside } from "./crowding";
 import { contactMade, isSwitch, isTimed, linkPlace, locate, masterOf, xrefText } from "./xref";
 import { resolveFields } from "./fields";
@@ -171,7 +171,12 @@ function elementTextsOf(el: Element, project: Project): GeometryText {
     if (d?.id === EARTH_DIST) t.earth = true;
     // Printed number first, the conductor's name small in brackets after it (v0.8 E36): `1 (L)`, `4 (CCT)`.
     // Ticked *Mark with name* (v0.8 E232): its name in the number's place, at its size, no brackets and no number.
-    else if (d) t.barName = d.markWithName && d.name.trim() ? { number: d.name.trim(), conductor: "", marked: true } : { number: d.tag === undefined ? "" : String(d.tag), conductor: d.name };
+    else if (d) {
+      t.barName = d.markWithName && d.name.trim() ? { number: d.name.trim(), conductor: "", marked: true } : { number: d.tag === undefined ? "" : String(d.tag), conductor: d.name };
+      // A pan's own line (v0.9 E396), with *Show pan ways*: its end's name carries the pan's, read from its incomer.
+      const pan = project.showPanWays ? projectMemo(project, project, "panBusbars", () => panBusbars(project)).get(d.id) : undefined;
+      if (pan) t.barName.pan = panName(pan.asm);
+    }
     // Its colour, as Colour check reads it: its own, else its distribution's (v0.8 E132).
     const code = colourText(String(el.params.colour ?? "") || d?.colour);
     if (code) t.barColour = code;

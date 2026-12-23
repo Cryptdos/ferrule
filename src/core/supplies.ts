@@ -667,6 +667,46 @@ function isSwitch(project: Project, link: Circuit["links"][number], els: Map<str
   return ["contact", "pushbutton", "selector", "isolator"].includes(el.symbol);
 }
 
+/** Each node's links, both ways round, once a circuit (v0.9 E396): what the shortest ways are found along. */
+const linksAt = new WeakMap<Circuit, Map<string, { to: string; link: Circuit["links"][number] }[]>>();
+/**
+ * The shortest way from any of `from` to any of `to` through a circuit's links that `ok` lets by, every switch closed:
+ * its links in order from where it starts, or null. What switches a switched line (E49) and what a line's fed through
+ * (v0.9 E396) are both read along it.
+ */
+export function shortestWay(c: Circuit, from: string[], to: Set<string>, ok: (l: Circuit["links"][number]) => boolean = () => true): Circuit["links"][number][] | null {
+  let adj = linksAt.get(c);
+  if (!adj) {
+    const made = new Map<string, { to: string; link: Circuit["links"][number] }[]>();
+    const edge = (a: string, b: string, link: Circuit["links"][number]) => {
+      const list = made.get(a);
+      if (list) list.push({ to: b, link });
+      else made.set(a, [{ to: b, link }]);
+    };
+    for (const l of c.links) {
+      edge(l.a, l.b, l);
+      edge(l.b, l.a, l);
+    }
+    linksAt.set(c, (adj = made));
+  }
+  const prev = new Map<string, { at: string; link: Circuit["links"][number] } | null>(from.map((n) => [n, null]));
+  const queue = [...from];
+  for (let i = 0; i < queue.length; i++) {
+    const at = queue[i]!;
+    if (to.has(at)) {
+      const path: Circuit["links"][number][] = [];
+      for (let p = prev.get(at); p; p = prev.get(p.at)) path.unshift(p.link);
+      return path;
+    }
+    for (const { to: next, link } of adj.get(at) ?? []) {
+      if (prev.has(next) || !ok(link)) continue;
+      prev.set(next, { at, link });
+      queue.push(next);
+    }
+  }
+  return null;
+}
+
 /**
  * What switches each switched line (E49), from the drawing: the parts
  * between a block or rail on it and one on its line (or its supply's Incoming
@@ -679,38 +719,13 @@ export function switchings(project: Project, c = compile(project)): Map<string, 
   const els = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
   const wires = conductorsOnWires(project);
   const nodesOn = (dist: string) => [...wires].filter(([, list]) => list.some((o) => o.dist.id === dist)).map(([cond]) => cond);
-  const adj = new Map<string, { to: string; link: Circuit["links"][number] }[]>();
-  const edge = (a: string, b: string, link: Circuit["links"][number]) => adj.set(a, [...(adj.get(a) ?? []), { to: b, link }]);
-  for (const l of c.links) {
-    edge(l.a, l.b, l);
-    edge(l.b, l.a, l);
-  }
-  /** The shortest way from any of `from` to any of `to`, through links `ok` lets by: its links, or null. */
-  const way = (from: string[], to: Set<string>, ok: (l: Circuit["links"][number]) => boolean) => {
-    const prev = new Map<string, { at: string; link: Circuit["links"][number] } | null>(from.map((n) => [n, null]));
-    const queue = [...from];
-    while (queue.length) {
-      const at = queue.shift()!;
-      if (to.has(at)) {
-        const path: Circuit["links"][number][] = [];
-        for (let p = prev.get(at); p; p = prev.get(p.at)) path.unshift(p.link);
-        return path;
-      }
-      for (const { to: next, link } of adj.get(at) ?? []) {
-        if (prev.has(next) || !ok(link)) continue;
-        prev.set(next, { at, link });
-        queue.push(next);
-      }
-    }
-    return null;
-  };
   for (const d of lines) {
     const mine = nodesOn(d.id);
     const theirs = nodesOn(d.from!);
     const drawn = mine.length > 0;
     const target = new Set(mine);
-    const any = drawn && theirs.length ? way(theirs, target, () => true) : null;
-    const plain = any ? way(theirs, target, (l) => !isSwitch(project, l, els)) : null;
+    const any = drawn && theirs.length ? shortestWay(c, theirs, target) : null;
+    const plain = any ? shortestWay(c, theirs, target, (l) => !isSwitch(project, l, els)) : null;
     const switches = [...new Set((any ?? []).filter((l) => isSwitch(project, l, els)).map((l) => l.el))];
     out.set(d.id, { drawn, reached: !!any, straight: !!plain, switches });
   }
