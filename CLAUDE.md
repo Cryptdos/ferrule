@@ -35,6 +35,7 @@ v0.9, version `0.9.<n>`: the last number counts the PRs under 0.9 (`0.9.0` is st
 | In the folder | In the repo |
 |---|---|
 | `enhancements.md` | `docs/enhancements-v0.9.md` |
+| `enhancements-built.md` | `docs/enhancements-v0.9-built.md` (the archive: E1 to E344, built, word for word; v0.9 E381) |
 | `design-review.md` | `docs/design-review-v0.9.md` |
 | `design-v0.9.md` | `docs/design-v0.9.md` (the first build's, history) |
 | `design-v0.9.x.md` | `docs/design-v0.9.x.md` (the second build's, history) |

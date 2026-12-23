@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
-import { builtEntries, changeLog, listOf, parked, prsInLog } from "./changelog-lib";
+import { archiveOf, builtEntries, changeLog, entryNumbers, listOf, parked, prsInLog } from "./changelog-lib";
 
 const LIST = [
   "- [x] **E1. A fix in this build.** *Built: PR 410.* *Fix. CK-1. Raised 14 Dec 2026.*",
@@ -101,5 +101,41 @@ describe("v0.9 step 0: the list and plan CLAUDE.md names", () => {
   });
   test("no list named is an error, not a silent empty log", () => {
     expect(() => listOf("nothing here")).toThrow();
+  });
+});
+
+describe("v0.9 E381: the list split, built entries archived", () => {
+  test("the archive is the file beside the list", () => {
+    expect(archiveOf("docs/enhancements-v0.9.md")).toBe("docs/enhancements-v0.9-built.md");
+  });
+
+  test("an archive's pointer to an entry kept open isn't the entry", () => {
+    const text = [
+      "- [x] **E34. Built.** *Built: PR 1.* *Fix.*",
+      "",
+      "- **E35. Still open.** *Open: in the live list (`enhancements.md`), under* Open from earlier builds *.*",
+      "- ~~**E36. Struck.**~~ *Not wanted.*",
+      "  - **E37. A sub-bullet naming one** isn't one.",
+    ].join("\n");
+    expect(entryNumbers(text)).toEqual({ entries: [34, 36], pointers: [35] });
+  });
+
+  test("the list and its archive hold every entry once between them, each pointer at an open entry", () => {
+    const listPath = listOf(readFileSync("CLAUDE.md", "utf8"));
+    const live = entryNumbers(readFileSync(listPath, "utf8"));
+    const archive = entryNumbers(readFileSync(archiveOf(listPath), "utf8"));
+    const all = [...archive.entries, ...live.entries].sort((a, b) => a - b);
+    expect(new Set(all).size).toBe(all.length);
+    const top = all[all.length - 1]!;
+    expect(all).toEqual(Array.from({ length: top }, (_, i) => i + 1));
+    expect(live.pointers).toEqual([]);
+    for (const n of archive.pointers) expect(live.entries).toContain(n);
+  });
+
+  test("the change log finds an entry built in either file", () => {
+    const archive = "- [x] **E1. Old.** *Built: PR 100.* *Fix.*";
+    const list = "- [x] **E380. New.** *Built: PR 570.* *Tweak.*";
+    expect(builtEntries(`${archive}\n${list}`, [570]).map((e) => e.id)).toEqual(["E380"]);
+    expect(builtEntries(`${archive}\n${list}`, [100, 570]).map((e) => e.id)).toEqual(["E1", "E380"]);
   });
 });

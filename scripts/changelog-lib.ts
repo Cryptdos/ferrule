@@ -41,6 +41,31 @@ export function listOf(claudeMd: string): string {
 }
 
 /**
+ * The list's archive (v0.9 E381): its built entries moved word for word to a file beside it,
+ * `docs/enhancements-v0.9.md` → `docs/enhancements-v0.9-built.md`. The change log reads both.
+ */
+export function archiveOf(listPath: string): string {
+  return listPath.replace(/\.md$/, "-built.md");
+}
+
+/**
+ * Every entry a list file holds, by number (v0.9 E381): open, ticked or struck through, each
+ * once. An archive's pointer to an entry kept open in the list (`- **E35. …** *Open: in the live
+ * list …*`) isn't the entry, so it's counted apart.
+ */
+export function entryNumbers(text: string): { entries: number[]; pointers: number[] } {
+  const entries: number[] = [];
+  const pointers: number[] = [];
+  for (const line of text.split("\n")) {
+    const m = /^- (?:\[[ x]\] )?(~~)?\*\*E(\d+)\./.exec(line);
+    if (!m) continue;
+    if (!/^- \[/.test(line) && !m[1] && /\*Open: in the live list/.test(line)) pointers.push(Number(m[2]));
+    else entries.push(Number(m[2]));
+  }
+  return { entries, pointers };
+}
+
+/**
  * The PR numbers merged commits name in their subjects: a squash's `… (#408)`,
  * or a merge commit's `Merge pull request #552 from …` (v0.9 E212: a PR of
  * several entries keeps each one's commit).
