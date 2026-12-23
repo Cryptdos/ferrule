@@ -29,7 +29,7 @@ export interface PanSpec {
   /** What its incomer's place takes: a modular switch disconnector, a block one screwed down (v0.9 E187), or a terminal block; 3 or 4 pole. */
   incomer: "switch" | "block" | "terminals";
   incomerPoles: 3 | 4;
-  /** A block's place, mm, where its device isn't the usual size (v0.9 E187). */
+  /** A block's place, mm: its feeding device's size, from Draft (v0.9 E277), never typed (v0.9 E370: *Its size* gone). */
   incomerW?: number;
   incomerH?: number;
   /** Its neutral and earth bars: how many (none, one or two, one each side) and the holes in each. */
@@ -52,17 +52,13 @@ export function parsePan(v: unknown): PanSpec {
   const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
   const whole = (x: unknown, lo: number, hi: number, d: number) => (typeof x === "number" && Number.isInteger(x) && x >= lo && x <= hi ? x : d);
   const s = PAN_START;
-  const mm = (x: unknown) => (typeof x === "number" && Number.isFinite(x) && x >= 20 && x <= 600 ? x : undefined);
   const incomer = o.incomer === "terminals" || o.incomer === "block" ? o.incomer : "switch";
-  const [iw, ih] = incomer === "block" ? [mm(o.incomerW), mm(o.incomerH)] : [];
   return {
     ways: whole(o.ways, PAN_WAYS[0], PAN_WAYS[1], s.ways),
     poles: o.poles === 1 ? 1 : 3,
     pitch: o.pitch === 9 ? 9 : 18,
     incomer,
     incomerPoles: o.incomerPoles === 3 ? 3 : 4,
-    ...(iw ? { incomerW: iw } : {}),
-    ...(ih ? { incomerH: ih } : {}),
     nBars: whole(o.nBars, 0, 2, s.nBars) as PanSpec["nBars"],
     nHoles: whole(o.nHoles, PAN_HOLES[0], PAN_HOLES[1], s.nHoles),
     eBars: whole(o.eBars, 0, 2, s.eBars) as PanSpec["eBars"],

@@ -90,7 +90,8 @@ describe("v0.9 E187: a block switch disconnector, a third style", () => {
       expect(p.slot.y + p.slot.h).toBeLessThan(z.h);
     }
     // Its size is a block's alone; read from a file, a size no block could be isn't one.
-    expect(parsePan({ incomer: "block", incomerW: 230, incomerH: 4 })).toEqual({ ...b, incomerW: 230 });
+    // Its size isn't kept on its device since v0.9 E370: its place is its feeding device's, from Draft.
+    expect(parsePan({ incomer: "block", incomerW: 230, incomerH: 4 })).toEqual(b);
     expect(parsePan({ incomer: "switch", incomerW: 230 })).toEqual(PAN_START);
   });
   test("a pan's device's size, its depth too, follows its incomer until it's typed", () => {
