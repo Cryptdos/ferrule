@@ -1197,7 +1197,9 @@
       </div>
     {/if}
     <div class="buttons">
+      <!-- Red (v0.9 E304, ruled 22 Dec 2026): it throws away a route drawn by hand. -->
       <button
+        class="danger"
         disabled={seg.route !== "manual"}
         onclick={() => editor.apply((p) => resetRoute(p, editor.pageId, [seg.id]))}>Reset route</button
       >
@@ -1272,7 +1274,9 @@
     {/if}
     {#if segs.some((s) => s.route === "manual")}
       <div class="buttons">
+        <!-- Red (v0.9 E304): it throws away routes drawn by hand. -->
         <button
+          class="danger"
           onclick={() => {
             const ids = segs.map((s) => s.id);
             editor.apply((p) => resetRoute(p, editor.pageId, ids));

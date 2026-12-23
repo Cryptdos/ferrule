@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ruleBusy } from "../rulebusy.svelte";
   /**
    * A point's *Interlocks* or *Expectations* section (v0.8 E347, in its fly-out, E346): each existing one a line as it
    * reads, with *Change* and ✕, and Check's finding on it under it; *+ Interlock* or *+ Expectation* builds a new one a
@@ -20,6 +21,12 @@
   const exps = $derived(editor.project.expectations.filter((x) => !x.interlock && (x.point === self || (x.kind === "never" && x.when.some((c) => c.ref === self)))));
   /** Which is being built: "new", or the id of one being changed. */
   let building = $state("");
+  // A rule being built makes its Done the window's one blue button (v0.9 E304): the fly-out's own goes plain.
+  $effect(() => {
+    if (!building) return;
+    ruleBusy.n++;
+    return () => void ruleBusy.n--;
+  });
 
   const findingsOn = (expIds: string[]) => editor.findings.filter((f) => f.level !== "info" && f.expectation && expIds.includes(f.expectation));
   const ilExpIds = (il: Interlock) => editor.project.expectations.filter((x) => x.interlock === il.id).map((x) => x.id);

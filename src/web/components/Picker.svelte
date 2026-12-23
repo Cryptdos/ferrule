@@ -183,7 +183,7 @@
   {/if}
   <form onsubmit={create}>
     <input bind:value={name} placeholder="New project's file name" title="What you type is the file you get, capitals and spaces included (none of \ / : * ? &quot; < > |). Its title and the rest of the title block go in Project… once it's made" />
-    <button type="submit" disabled={!name.trim()}>Create project</button>
+    <button type="submit" class="primary" disabled={!name.trim()}>Create project</button>
     <button type="button" onclick={() => (browsing = true)} title="Open a .ferrule file from any folder on the machine Ferrule runs on">Open file…</button>
     <button type="button" onclick={() => uploader?.click()} title="Add a .ferrule file from this computer to the projects folder">Upload…</button>
     <input type="file" accept=".ferrule" hidden bind:this={uploader} onchange={upload} />
