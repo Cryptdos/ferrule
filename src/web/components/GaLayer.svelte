@@ -549,6 +549,10 @@
           </g>
         {/if}
       {/each}
+      <!-- Its n-shaped shroud under the ways (v0.9 E379): the band across, a leg each side of the incomer; the neutral bars
+           under the legs drawn over them, so they're seen. -->
+      <rect class="shroud" {...at(pp.shroud.band)} />
+      {#each pp.shroud.legs as l, i (i)}<rect class="shroud" {...at(l)} />{/each}
       <rect class="pole slot" {...at(pp.slot)} />
       {#each [...pp.neutral.map((b) => ["N", b] as const), ...pp.earth.map((b) => ["E", b] as const)] as [nm, b], i (i)}
         <rect class={nm === "N" ? "busbar" : "ebar"} {...at(b)} />
@@ -1099,6 +1103,11 @@
     fill: none;
     stroke: #000;
     stroke-width: 0.25;
+  }
+  .shroud {
+    fill: #ecece8;
+    stroke: #000;
+    stroke-width: 0.06;
   }
   .ga .earth {
     fill: url(#ga-gnye);

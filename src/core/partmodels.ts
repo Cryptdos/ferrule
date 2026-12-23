@@ -1477,6 +1477,10 @@ export function panModel(s: Size, spec: PanSpec, p: PanParts, lines: readonly st
     ...(spec.incomer === "block" ? [] : [box(p.slot.x - 6, p.slot.y + p.slot.h / 2 - 17, 2, p.slot.x + p.slot.w + 6, p.slot.y + p.slot.h / 2 + 18, 7.5, TONE.steel, { m: "steel" })]),
     ...p.neutral.flatMap((b) => bar(b, spec.nHoles, TONE.blue, TONE.brass)),
     ...p.earth.flatMap((b) => bar(b, spec.eHoles, TONE.yellow, TONE.brass)),
+    // The n-shaped moulded shroud under the ways (v0.9 E379): its band across, and its legs either side of the incomer,
+    // standing over the neutral bars.
+    lie(p.shroud.band, 2, 46, "#2b2e31", { m: "plastic" }),
+    ...p.shroud.legs.map((l) => lie(l, 20, 46, "#2b2e31", { m: "plastic" })),
     ...p.fixings.flatMap(([x, y]) => screw(x, y, 2, 3.4)),
     // The busbar's cover, as high as a breaker's terminals, so its edges are seen past them.
     lie(p.cover, 2, top, "#f3f3ef"),
