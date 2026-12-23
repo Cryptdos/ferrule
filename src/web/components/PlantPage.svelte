@@ -15,7 +15,7 @@
   import { addDesignPoint, addSystem, designTemplateOf, movePlantToSystem, notDrawn } from "../../core/design";
   import { api } from "../api";
   import { viewsOf } from "../../core/modules";
-  import { deletePlant, plantDiffersFromDevice, plantLabel } from "../../core/ops";
+  import { deletePlant, plantLabel } from "../../core/ops";
   import type { Editor } from "../editor.svelte";
   import DesignProps from "./DesignProps.svelte";
   import PlantSetUp from "./PlantSetUp.svelte";
@@ -32,7 +32,6 @@
   // Plant only (v0.8 E349): a module is never opened here; it's Controller's.
   const many = $derived(pick.plant.map((id) => editor.project.plant.find((p) => p.id === id)).filter((p): p is NonNullable<typeof p> => !!p && !p.module));
   const plant = $derived(many.length === 1 ? many[0] : undefined);
-  const dev = $derived(plant?.device ? editor.project.devices?.find((d) => d.id === plant.device) : undefined);
   const point = $derived(plant && pick.point ? plant.points?.find((q) => q.name === pick.point) : undefined);
   /** What of it isn't on a sheet yet (v0.9 E221), as *To draw* has it. */
   const left = $derived(plant ? notDrawn(editor.project, plant) : "");
@@ -88,15 +87,9 @@
   function closePoint() {
     if (plant) editor.designPick = { plant: [plant.id] };
   }
-  /** Its terminals (v0.8 E320): folded, but open by themselves where they differ from its device's or a point has none. */
-  const differs = $derived(!!plant && !!dev?.terminals?.length && plantDiffersFromDevice(plant, dev));
-  const pointBare = $derived(!!plant && (plant.points ?? []).some((q) => q.form !== "none" && !q.pins.length));
-  const termsAuto = $derived(differs || pointBare);
+  /** Its terminals (v0.8 E320): folded at the foot; how they stand is the foot's to work out (v0.9 E395). */
   let foot: TermFoot | undefined = $state();
   let termsOpen = $state(false);
-  const termsSaid = $derived(
-    plant ? `${plant.terminals.length}${dev?.terminals?.length ? (differs ? " · not as its device's" : " · the same as its device's") : ""}${pointBare ? " · a point has none" : ""}` : "",
-  );
   /**
    * *Set up* (v0.8 E348): the plant's settings in the fly-out, for the plant it was opened on, from its page or from
    * its row on the Picked page (v0.9 E385), over that page, the pick kept; a point picked takes the fly-out's place.
@@ -118,12 +111,6 @@
     editor.mode = "draft";
     editor.open.todraw = true;
   }
-  /** Check's dot on its terminals' line (v0.8 E348): a finding about this plant that names a terminal. */
-  const termFlag = $derived.by(() => {
-    if (!plant) return undefined;
-    const fs = editor.findings.filter((f) => f.level !== "info" && f.design?.plant === plant.id && /terminal/i.test(f.message));
-    return fs.length ? { level: fs.some((f) => f.level === "error") ? "error" : "warning", text: fs.map((f) => f.message).join("\n") } : undefined;
-  });
   const said = $derived(plant ? [plant.description, plant.system, `${plant.points?.length ?? 0} point${plant.points?.length === 1 ? "" : "s"}`].filter(Boolean).join(" · ") : "");
   /** A system's page's ··· (v0.9 E327). */
   let sysMenu = $state(false);
@@ -224,7 +211,7 @@
   {#if plant}
     <!-- Its terminals, folded at the page's foot (v0.8 E320): a click opens the table upward, over the points. Edited
          in the table, never a pop-up (E277). One piece of code with a module's (R8, v0.9 E136). -->
-    <TermFoot bind:this={foot} bind:open={termsOpen} {editor} item={plant} auto={termsAuto} said={termsSaid} warn={differs || pointBare} flag={termFlag} />
+    <TermFoot bind:this={foot} bind:open={termsOpen} {editor} item={plant} />
   {/if}
 </div>
   {#if saving && saved.length}

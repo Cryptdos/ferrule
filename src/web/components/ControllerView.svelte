@@ -546,7 +546,8 @@
       </div>
       {#if shown}
         <!-- Its terminals at the page's foot (v0.9 E136), as a plant's are: a click opens the table upward. It was a window. -->
-        <TermFoot bind:this={foot} bind:open={termsOpen} {editor} item={shown} said={`${(shown.terminals ?? []).length}`} />
+        <!-- It says what a plant's does (v0.9 E395): how they stand with its device's, amber, open by itself, Check's dot. -->
+        <TermFoot bind:this={foot} bind:open={termsOpen} {editor} item={shown} />
       {/if}
       </div>
       {#if picked && plantPointPicked}

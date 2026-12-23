@@ -17,8 +17,11 @@ describe("E320: a plant's terminals fold away at the foot of its page", () => {
     expect(m.indexOf("<TermFoot ")).toBeGreaterThan(m.indexOf('<div class="scroll">'));
     expect(foot).toContain('<span class="tk">Terminals</span>');
     expect(foot).toContain('<span class="chip">{t}</span>');
-    expect(page).toContain(`" · the same as its device's"`);
-    expect(page).toContain(`" · not as its device's"`);
+    // How they stand is worked out for the foot since v0.9 E395, a module's the same.
+    const ops = readFileSync(new URL("../core/ops.ts", import.meta.url), "utf8");
+    expect(ops).toContain(`" · the same as its device's"`);
+    expect(ops).toContain(`" · not as its device's"`);
+    expect(foot).toContain("const line = $derived(terminalsLine(editor.project, item));");
     // No table always open under the points any more.
     expect(m).not.toContain('<div class="terms">');
   });
@@ -28,9 +31,11 @@ describe("E320: a plant's terminals fold away at the foot of its page", () => {
     expect(foot).toMatch(/\.tpanel \{[^}]*position: absolute;[^}]*bottom: 100%;/);
   });
   test("it opens by itself where its terminals differ from its device's, or a point has none", () => {
-    expect(page).toContain("const termsAuto = $derived(differs || pointBare);");
-    expect(page).toContain("(plant.points ?? []).some((q) => q.form !== \"none\" && !q.pins.length)");
-    expect(foot).toContain("hand?.id === item.id ? hand.open : auto");
+    // Worked out in the foot since v0.9 E395, for a plant and a module alike.
+    const ops = readFileSync(new URL("../core/ops.ts", import.meta.url), "utf8");
+    expect(ops).toContain("return { said, warn: differs || pointBare, auto: differs || pointBare };");
+    expect(ops).toContain("(item.points ?? []).some((q) => q.form !== \"none\" && !q.pins.length)");
+    expect(foot).toContain("hand?.id === item.id ? hand.open : line.auto");
   });
   test("the settings as steps since v0.8 E348 (E320's one row of boxes before); Power's points only with Power from the panel", () => {
     const setup = src("PlantSetUp.svelte");
