@@ -340,7 +340,22 @@ export class PanelScene {
     this.renderer.setSize(w, h);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    this.dirty = true;
+    // Drawn again in the same step (v0.9 E354): a new size clears the picture, which showed blank till the next frame.
+    this.renderer.render(this.scene, this.camera);
+    this.dirty = false;
+  }
+
+  /**
+   * Into a new box (v0.9 E354): a window folded away and opened again makes its body afresh, so the picture's moved
+   * into the new box and its size followed there, never drawn into the old one.
+   */
+  moveTo(host: HTMLElement): void {
+    if (host === this.host) return;
+    this.ro?.disconnect();
+    this.host = host;
+    host.appendChild(this.renderer.domElement);
+    this.ro?.observe(host);
+    this.size();
   }
   /** Something's moved or changed colour: drawn again, its shadows with it. */
   private redraw(): void {

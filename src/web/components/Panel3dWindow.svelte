@@ -49,6 +49,10 @@
       mine?.dispose();
     };
   });
+  // Folded away and opened again, its body's made afresh (v0.9 E354): the picture goes into the new box.
+  $effect(() => {
+    if (host && scene) scene.moveTo(host);
+  });
   $effect(() => scene?.setWalls(view.walls));
   $effect(() => scene?.swing(view.open));
   $effect(() => {
