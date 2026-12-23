@@ -781,10 +781,11 @@
                  drawing it points as it always has. -->
             {@const turn = positions && positions[dp.el.id] !== undefined ? selectorAngle(dp.el, positions[dp.el.id]!, project) : 0}
             {#if camOf(it)}
-              <!-- Its lever on its hub, a pointer, turned as the knob is (v0.9 E369). -->
+              <!-- Its lever on its hub, a pointer, turned as the knob is (v0.9 E369): kept to the hub's height, clear of the
+                   plate's words under it. -->
               {@const m = Math.min(w, h)}
               <circle class="button" {cx} {cy} r={m * 0.18} />
-              <polygon class="knob" points="{cx - m * 0.07},{cy - m * 0.26} {cx + m * 0.07},{cy - m * 0.26} {cx + m * 0.12},{cy + m * 0.32} {cx - m * 0.12},{cy + m * 0.32}" transform={turn ? `rotate(${turn} ${cx} ${cy})` : undefined} />
+              <polygon class="knob" points="{cx - m * 0.04},{cy - m * 0.27} {cx + m * 0.04},{cy - m * 0.27} {cx + m * 0.08},{cy + m * 0.13} {cx - m * 0.08},{cy + m * 0.13}" transform={turn ? `rotate(${turn} ${cx} ${cy})` : undefined} />
             {:else if dp.el.params.head === "key"}
               <rect class="knob" x={cx - r * 0.08} y={cy - r * 0.35} width={r * 0.16} height={r * 0.7} transform={turn ? `rotate(${turn} ${cx} ${cy})` : undefined} />
             {:else}
