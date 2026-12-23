@@ -82,7 +82,7 @@
     const room = words.reduce((a, t) => a + textWidth(t, 1), 0) + 0.6 * Math.max(0, words.length - 1);
     const size = Math.min(T, w * 0.8, (STRIP_PIC.h * 0.5) / Math.max(0.1, room));
     const jumped = q.kinds.map((_, n) => st.jumpers.some((j) => i >= j.from && i <= j.to && lvl(j) === n));
-    return { size, bl: blockLine({ words, kinds: q.kinds, along: Math.min(w, 4.5), jumped }, size, true, textWidth), lvl };
+    return { size, bl: blockLine({ words, kinds: q.kinds, along: Math.min(w, 4.5), jumped, deep: STRIP_PIC.h }, size, true, textWidth), lvl };
   }
   function stripPic(st: StripStep): { xs: number[]; k: number; w: number } {
     const total = st.pic.reduce((a, q) => a + q.w, 0) || 1;

@@ -44,6 +44,8 @@ export interface LineBlock {
   along: number;
   /** Which of its levels a jumper joins (v0.9 E375), upper first. */
   jumped?: boolean[];
+  /** Its length across the strip, where its marks must keep inside it: each one is held in from its ends. */
+  deep?: number;
 }
 
 /** How the strip's numbers read: their size, and whether they turn to read along its blocks. */
@@ -114,6 +116,12 @@ export function blockLine(b: LineBlock, size: number, turned: boolean, measure: 
       marks.push({ level: k, kind, at: below + len / 2, len, w });
       below += len + clear;
     }
+  }
+  // Kept inside the block, where it's said how long it is.
+  if (b.deep) {
+    const room = (len: number) => Math.max(0, b.deep! / 2 - len / 2 - b.along * 0.1);
+    for (const m of marks) m.at = Math.max(-room(m.len), Math.min(room(m.len), m.at));
+    for (const j of jumps) j.at = Math.max(-room(j.h), Math.min(room(j.h), j.at));
   }
   return { words, jumps, seps, sepHalf: turned ? b.along * 0.3 : b.along * 0.35, marks };
 }

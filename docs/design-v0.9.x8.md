@@ -175,6 +175,24 @@
 - **E366:** *Import…* toggles its window, as *Check* does.
 - **E304:** the fly-out's *Done* goes plain while any point's rule is being built in it.
 
+### PR 3 (0.9.126)
+
+- **E377:** a run of two at one status is written as the mock-up writes it, *A, B*; three or more as a run, *C–E*. A status that isn't one of the five, in a file or over MCP, is mapped as it opens (*For construction* to *Issued for construction*, anything else *Provisional*, its words put at the end of that revision's description). The revision list on a sheet (AN-14) now shows *Provisional* where its status was empty, as every revision has one of the five: CP-01's and DB-01's cover sheets moved for it. The *Description* row's text is at 1.8 mm; a status's name squeezes, by *textLength*, where its issues leave it too little room. KS-01's case is a new sheet, *Title block* (its last), revisions A to H across the five, H cut: the fields sheets' latest revision reads H, so sheets 27 and 28 moved too.
+- **E362:** Simulate's click on a row goes too, as Draft's does; the key list's row is *Click a row of its table*.
+- **A `node_modules` link** went into PR 2's E292 commit by mistake (the worktree's link, which `node_modules/` in `.gitignore` didn't match); PR 2 takes it out and `.gitignore` matches a link too.
+
+### PR 4 (0.9.127)
+
+- **E361:** a block's numbers turn to read along it when it's half as long again as it's wide, once each number's size is worked out (uncapped), so all of a strip's turn together or none do. The one line is the canvas's; a printed layout keeps its strip as before, with its fuses, knives and jumpers as E375 draws them.
+- **E375 with E361:** a block's fuse, knife and jumper marks are held inside the block, in the pack's pictures as on the canvas: X19's lone disconnect's mark had run off its block's top in the pack.
+- **E345:** a door device's label is drawn on the door's inside view, above the device's back, and not on the door's front; where a device has no trunking above it, the line says *on the backplate above it*.
+- **E379:** a six-way pan is 350 × 421 mm, a new one's place 350 × 475 as before; the shroud is a band over the busbar and two legs; the neutral bars sit under the legs, the earth bars right, then left.
+- **E279:** a round cut-out on a side, the top or the bottom is a gland's, and isn't given a grommet; on a backplate every bare one is, one size a line.
+- **E284:** a pan's way covers are a line of the bill (*Way cover*, by pan), and the inventory's own line goes.
+- **E269:** with the loom's box gone, a generic part's hint loses *operator screen*; nothing else of it moves.
+- **E346:** the *Initials* box is 28 × 9 mm at the foot of each step's *Tick when done*, its label 4 mm.
+- **Looked at once built:** KS-01's whole pack as a PDF, every page (83), and the 3D window for KS-01 and CP-01, door shut and open, before (0.9.123) and after: nothing out of place but the mark above, fixed.
+
 ## 7. What follows
 
 - The user's QA of 0.9.128.

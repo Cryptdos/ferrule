@@ -115,7 +115,7 @@ describe("CP-02 fixture", () => {
   });
 
   test("revisions to As built, each with its status (E31)", () => {
-    expect(p.revisions.map((r) => `${r.rev} ${r.status}`)).toEqual(["A For approval", "B For construction", "C As built"]);
+    expect(p.revisions.map((r) => `${r.rev} ${r.status}`)).toEqual(["A For approval", "B Issued for construction", "C As built"]);
   });
 
   test("checks: no errors; six warnings, the door isolator's handle with no cut-out set (v0.9 E6), the analogue signals' reference (v0.8 E341), and 25 unscreened (E342); its notes the ones the benchmark lists, the modules' spares one of them", () => {
