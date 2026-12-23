@@ -88,7 +88,8 @@ describe("v0.9 E74: the strip window after Design's pattern", () => {
     expect(w).toContain("takeOff(r)");
     expect(w).toContain("suggestJumpers(editor.project, name)");
     const d = readFileSync(new URL("../web/components/StripDrawing.svelte", import.meta.url), "utf8");
-    for (const k of ["fuseTerminal", "disconnectTerminal", "earthTerminal", "jumper offered"]) expect(d).toContain(k);
+    // A disconnect's knife is a block line's mark since v0.9 E361 (`knife`).
+    for (const k of ["fuseTerminal", "knife", "earthTerminal", "jumper offered"]) expect(d).toContain(k);
   });
 });
 
