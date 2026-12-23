@@ -7,7 +7,7 @@ import { buildKs01 } from "../bench/ks01";
 import { buildPack, piecesOf } from "./buildpack";
 import { inventory } from "./inventory";
 import type { GaItem, Page, Project } from "./model";
-import { doorLooms, TOGETHER, togetherList, togetherPages, type TogetherLine } from "./packend";
+import { doorLooms, TOGETHER, togetherPages, type TogetherLine } from "./packend";
 import { PACK_T } from "./packpages";
 import { PLATES_BOTTOM } from "./platesheet";
 import { textWidth } from "./textwidth";

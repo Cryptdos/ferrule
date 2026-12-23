@@ -1,5 +1,5 @@
 /** v0.8.x12 step 5: a label plate's colours, symbol, fixing holes, a height a line, fields in its text (E23). */
-import { sheetCount, sheetsOf, surfacesOf } from "./panel";
+import { sheetsOf } from "./panel";
 import { describe, expect, test } from "bun:test";
 import { buildKs01 } from "../bench/ks01";
 import { resolveFields } from "./fields";

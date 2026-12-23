@@ -182,7 +182,7 @@ export const jumperName = (j: Jumper): string => `Jumper, ${j.terminals.length} 
  * past one at its height, and left one drawn lower with a dot by itself. A jumper going on to another sheet is drawn
  * open at that end, the line carried half a column past it.
  */
-export interface JumperMark {
+interface JumperMark {
   id: string;
   /** The dashed line, a point at each turn, left to right. */
   path: Vec[];

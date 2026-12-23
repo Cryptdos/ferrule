@@ -1,4 +1,4 @@
-import { sheetCount, sheetsOf, surfacesOf } from "./panel";
+import { sheetsOf, surfacesOf } from "./panel";
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { buildCp02 } from "../bench/cp02";

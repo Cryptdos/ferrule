@@ -3,7 +3,7 @@
  * While it's typed, a number the setting can't hold (under its least, over its most, or not whole) changes nothing, so
  * 135 isn't 150 by way of a 1 made a 2; left, or on Enter, it's put to the nearest the setting holds.
  */
-export interface NumberRange {
+interface NumberRange {
   min?: number;
   max?: number;
 }

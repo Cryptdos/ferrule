@@ -45,15 +45,15 @@ export function parseSupplies(text: string): SupplyType[] {
   return out;
 }
 
-export const formatSupply = (s: SupplyType & { to?: number }) => `${s.v}${s.to ? `–${s.to}` : ""} V ${s.ac ? "AC" : "DC"}`;
-export const formatSupplies = (s: (SupplyType & { to?: number })[]) => s.map(formatSupply).join(", ");
+const formatSupply = (s: SupplyType & { to?: number }) => `${s.v}${s.to ? `–${s.to}` : ""} V ${s.ac ? "AC" : "DC"}`;
+const formatSupplies = (s: (SupplyType & { to?: number })[]) => s.map(formatSupply).join(", ");
 /** The same supply: AC or DC alike, and the voltage within 3% (400 V's 230.9 V to a line and Neutral is 230 V). */
 const same = (a: SupplyType, b: SupplyType) => a.ac === b.ac && Math.abs(a.v - b.v) <= 0.03 * Math.max(a.v, b.v);
 /** What's taken takes this supply (v0.8 E370): the same, or, for a range, AC or DC alike and the voltage within it (3% either side). */
 const takesIt = (t: Taken, b: SupplyType) => (t.to ? t.ac === b.ac && b.v >= t.v * 0.97 && b.v <= t.to * 1.03 : same(t, b));
 
 /** The supply an Incoming supply part picks (v0.6 E29). */
-export function pickedSupply(project: Project, el: Element): Supply | undefined {
+function pickedSupply(project: Project, el: Element): Supply | undefined {
   return el.symbol === "supply" && typeof el.params.supply === "string" ? project.supplies.find((x) => x.id === el.params.supply) : undefined;
 }
 
@@ -87,7 +87,7 @@ export function elementGives(project: Project, el: Element): SupplyType | undefi
 }
 
 /** What a placed part takes, if it's a load and its device says. */
-export function elementAccepts(project: Project, el: Element): SupplyType[] {
+function elementAccepts(project: Project, el: Element): SupplyType[] {
   if (el.symbol === "socket") return [socketTakes(el)];
   return TAKERS.has(el.symbol) ? takesList(deviceOf(project, el.device)?.takes) : [];
 }
@@ -96,9 +96,9 @@ export function elementAccepts(project: Project, el: Element): SupplyType[] {
 export const plantGives = (project: Project, item: PlantItem | undefined): SupplyType | undefined => (item ? givesOf(deviceOf(project, item.device)?.gives) : undefined);
 
 /** What a plant item's supply in takes: its device's (v0.5 A38). */
-export const plantTakes = (project: Project, item: PlantItem | undefined): SupplyType[] => (item ? takesList(deviceOf(project, item.device)?.takes) : []);
+const plantTakes = (project: Project, item: PlantItem | undefined): SupplyType[] => (item ? takesList(deviceOf(project, item.device)?.takes) : []);
 
-export interface SupplyFinding {
+interface SupplyFinding {
   level: "error" | "warning" | "info";
   message: string;
   ids: string[];
@@ -170,7 +170,7 @@ function loadAccepts(project: Project, id: string): SupplyType[] | null {
 }
 
 /** A conductor of a supply (v0.6 E29), as a check sees it: the supply, the conductor and its role. */
-export interface On {
+interface On {
   supply: Supply;
   dist: Distribution;
   /** Reached only past another supply's conductor, as the mains behind a pan's isolator are from its ways (v0.9 E153). */
@@ -643,7 +643,7 @@ export function distributionChecks(project: Project, c = compile(project)): Supp
 }
 
 /** How a switched line (E49) is switched from its line, read from the drawing, every switch closed. */
-export interface Switching {
+interface Switching {
   /** A block or rail is on it. */
   drawn: boolean;
   /** Joined to its line at all, every switch closed. */

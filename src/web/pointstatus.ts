@@ -15,7 +15,7 @@ import { type Flag, leftSaid, type Mark, markOf, plantFlags } from "./checkdots"
 export type Dot = { n: number; level: "error" | "warning" | "count" | "none"; said: string };
 
 /** One step of a point's set-up that counts (v0.9 E130): its key and name in the fly-out, and whether it's set. */
-export type PointStep = { key: string; label: string; set: boolean };
+type PointStep = { key: string; label: string; set: boolean };
 
 /**
  * A point's set-up, step by step (v0.9 E130): the one place they're counted, read by its row's mark, its tip, the

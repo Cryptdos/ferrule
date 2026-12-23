@@ -14,7 +14,7 @@ import { lessStubs } from "./routing";
 import { contactTableAt, contactTableRect, contactTableW, isMaster, tableRowsOf } from "./xref";
 import { benchOf } from "./symbols";
 
-export interface RouteFaults {
+interface RouteFaults {
   /** Wires running along, or turning on, a rail or busbar they aren't wired to. */
   rail: number;
   /** Wires through a part's tag, label, rating or contact table, the wire's own parts' included. */
@@ -73,7 +73,7 @@ function partTexts(project: Project, el: Element): { own: Rect[]; table: Rect | 
 }
 
 /** The route scan of one sheet. */
-export function routeFaults(project: Project, page: Page): RouteFaults {
+function routeFaults(project: Project, page: Page): RouteFaults {
   const out: RouteFaults = { rail: 0, text: 0, crossings: 0, found: [] };
   const segs = page.segments.filter((s) => s.points.length >= 2);
   // 1. Along or turning on a bar the wire isn't wired to.

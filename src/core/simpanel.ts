@@ -47,7 +47,7 @@ export interface PanelRow {
 const placeOf = (pageIndex: number, el: Element) => pageIndex * 1e6 + Math.round(el.pos[0]) * 1e3 + Math.round(el.pos[1]);
 
 /** A part's tag and its label (its master's where it has none), apart. */
-export function tagAndLabel(project: Project, el: Element): { tag: string; label: string } {
+function tagAndLabel(project: Project, el: Element): { tag: string; label: string } {
   const raw = el.label || masterOf(project, el)?.el.label || "";
   return { tag: displayTag(el, project) || el.symbol, label: raw ? resolveFields(raw, project).replace(/\s+/g, " ").trim() : "" };
 }

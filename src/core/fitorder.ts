@@ -12,7 +12,7 @@ export interface Run {
   /** Its own way, however short it is. */
   up: boolean;
 }
-export type RunEnd = "left" | "right" | "top" | "foot";
+type RunEnd = "left" | "right" | "top" | "foot";
 
 /** How near an end is to another's side or end to butt up to it, mm. */
 const TOUCH = 1;

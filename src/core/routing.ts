@@ -23,7 +23,7 @@ const STUB_LEN = 1;
  * its whole length, out past its cells' ends to just short of the stub, so
  * no wire runs along its top or bottom edge, only the stubs into its cells.
  */
-export function blockRect(page: Page): Rect | null {
+function blockRect(page: Page): Rect | null {
   if (page.boundaryY === null) return null;
   const cells = page.elements.filter((e) => e.symbol === "terminal" && e.params.onBlock === true);
   if (!cells.length) return null;
@@ -490,7 +490,7 @@ function stubPoint(page: Page, ref: TerminalRef, at: Vec): Vec {
   return [at[0] + v[0] * STUB, at[1] + v[1] * STUB];
 }
 
-export interface RouteOptions {
+interface RouteOptions {
   /** Only these segments are re-routed; others keep their points. Default: all auto segments. */
   only?: Set<string>;
 }

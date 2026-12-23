@@ -2,10 +2,9 @@
 import { describe, expect, test } from "bun:test";
 import { buildKs01 } from "../bench/ks01";
 import { newProject, type Element, type Project } from "./model";
-import { addPlant, placePlantView, updatePlant } from "./ops";
+import { addPlant, placePlantView } from "./ops";
 import { addController, addModule } from "./controllers";
 import { moduleTitle } from "./modules";
-import { parseProject } from "./validate";
 import { localGeometry, viewLayout } from "./symbols";
 import { elementTexts } from "./tags";
 

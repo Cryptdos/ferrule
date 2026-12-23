@@ -9,7 +9,7 @@ import { clone, type Element, type GaItem, type Page, type PlantItem, type Proje
 import { pasteGaItems } from "../core/ops";
 import { benchOf } from "../core/symbols";
 
-export const CLIP_TYPE = "application/x-ferrule-parts";
+const CLIP_TYPE = "application/x-ferrule-parts";
 
 interface Held {
   key: string;
@@ -22,7 +22,7 @@ interface Held {
 let held: Held | null = null;
 
 /** What of the editor copying reads and does. */
-export interface CopyEditor {
+interface CopyEditor {
   mode: string;
   simulating: boolean;
   onLayout: boolean;

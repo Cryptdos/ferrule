@@ -1,5 +1,5 @@
 /** v0.8.x15 step 3: more short codes and characters (E335). */
-import { sheetCount, sheetsOf, surfacesOf } from "./panel";
+import { sheetCount } from "./panel";
 import { describe, expect, test } from "bun:test";
 import { buildKs01 } from "../bench/ks01";
 import { DRAFTING_CHARACTERS, fieldChoices, resolveFields } from "./fields";

@@ -25,7 +25,6 @@ import { refreshConductors } from "../core/conductors";
 import { addController, addModule, placeModulesOnGa } from "../core/controllers";
 import { addInterlock, addInterlockCondition, addSystem, allocate, setPlantDesign, updateInterlock } from "../core/design";
 import { ENCL, fitScale, gaCandidates } from "../core/ga";
-import type { Vec } from "../core/geometry";
 import { type Distribution, type Element, type IoPoint, type Page, type PinRole, type ParamValue, type PlantItem, type PlantMark, type Project, newProject } from "../core/model";
 import { addNetwork, placeNetworkSheet, putOnNetwork } from "../core/network";
 import { arrangeAsNet, ensurePanel,
@@ -61,7 +60,7 @@ import { terminalPoint } from "../core/symbols";
 
 type End = [Element, string];
 
-export interface Bms01 {
+interface Bms01 {
   project: Project;
   /** Plant by a short name, for tests. */
   plant: Record<string, PlantItem>;

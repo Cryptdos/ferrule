@@ -1,7 +1,7 @@
 /** v0.8.x11 step 3: a wire's colour slides by itself (E276); a wrapped link label is justified to its arrow's side (E285). */
 import { describe, expect, test } from "bun:test";
 import { buildKs01 } from "../bench/ks01";
-import { FORMAT_VERSION, type Project } from "./model";
+import { FORMAT_VERSION } from "./model";
 import { resetWireTexts, setWireColourAt, setWireLabelAt } from "./ops";
 import { localGeometry } from "./symbols";
 import { elementTexts } from "./tags";

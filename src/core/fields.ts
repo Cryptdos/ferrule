@@ -25,13 +25,13 @@ type FieldProject = Pick<Project, "plant"> &
   Partial<Pick<Project, "project" | "pages" | "revisions" | "networks" | "supplies" | "distributions" | "devices">>;
 
 /** Where a text is drawn, for `{sheet}`: its sheet, or the element it's on (its sheet found when it's asked for). */
-export interface FieldPlace {
+interface FieldPlace {
   page?: Pick<Page, "number">;
   el?: string;
 }
 
 /** A network's line: *Bus 1 · Modbus RTU · 19200 8E1*. */
-export function networkLine(net: Network): string {
+function networkLine(net: Network): string {
   return [net.name, net.protocol, settingsText(net)].filter(Boolean).join(" · ");
 }
 /** A supply's voltage as it's said: *24 V DC*, *400 V AC*; nothing where it's not set. */
@@ -41,7 +41,7 @@ function voltageText(s: Supply): string {
   return `${s.system === "dc-split" ? "±" : ""}${s.voltage} V ${ac ? "AC" : "DC"}`;
 }
 /** A supply's conductor as its rails carry it: *24DC · 24 V DC (4)*. */
-export function conductorLine(project: FieldProject, d: Distribution): string {
+function conductorLine(project: FieldProject, d: Distribution): string {
   const s = project.supplies?.find((x) => x.id === d.supply);
   const v = s ? voltageText(s) : "";
   return `${[d.name, v].filter(Boolean).join(" · ")}${d.tag !== undefined ? ` (${d.tag})` : ""}`;

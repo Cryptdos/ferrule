@@ -11,11 +11,11 @@ import type { DeviceEntry, ModuleTemplate, ProjectDevice } from "./devices";
 import { moduleGaSize, snapToRail } from "./ga";
 import type { GaItem } from "./model";
 import { moduleTypeName, defaultPattern, deviceCommons, generateAdds, generatePins, moduleType, type ModulePattern } from "./modules";
-export { deviceCommons, syncModuleCommons } from "./modules";
+export { deviceCommons } from "./modules";
 import { cleanPoints } from "./points";
 import { tidyDesign } from "./design";
 
-export function getController(project: Project, id: string): Controller {
+function getController(project: Project, id: string): Controller {
   const c = project.controllers?.find((x) => x.id === id);
   if (!c) throw new OpError(`No controller "${id}"`);
   return c;
@@ -55,7 +55,7 @@ export function deleteController(project: Project, id: string): void {
   if (!project.controllers.length) delete project.controllers;
 }
 
-export interface NewModule {
+interface NewModule {
   type: ModuleType;
   channels?: number;
   /** Pins from a pattern (default: the type's usual one). Pass `null` for a module with no pins yet. */

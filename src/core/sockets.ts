@@ -13,16 +13,16 @@ export const isSocket = (el: Pick<Element, "symbol"> | undefined): boolean => el
 export const isCommando = (el: SocketEl): boolean => el.params.type === "commando";
 
 /** A commando socket's *Phases*: single, three and neutral, or three alone. A 13 A one is single. */
-export type SocketPhases = "1" | "3n" | "3";
+type SocketPhases = "1" | "3n" | "3";
 export const SOCKET_PHASES: { value: SocketPhases; label: string }[] = [
   { value: "1", label: "Single (L N E)" },
   { value: "3n", label: "Three and neutral (L1 L2 L3 N E)" },
   { value: "3", label: "Three (L1 L2 L3 E)" },
 ];
-export const socketPhases = (el: SocketEl): SocketPhases => (isCommando(el) && (el.params.phases === "3n" || el.params.phases === "3") ? el.params.phases : "1");
+const socketPhases = (el: SocketEl): SocketPhases => (isCommando(el) && (el.params.phases === "3n" || el.params.phases === "3") ? el.params.phases : "1");
 
 /** What's built into it, ahead of its contacts: drawn in its box, and worked in Simulate by a click. */
-export type SocketBuilt = "none" | "isolator" | "rcd" | "both";
+type SocketBuilt = "none" | "isolator" | "rcd" | "both";
 export const SOCKET_BUILT: { value: SocketBuilt; label: string }[] = [
   { value: "none", label: "None" },
   { value: "isolator", label: "Isolator" },
@@ -32,7 +32,7 @@ export const SOCKET_BUILT: { value: SocketBuilt; label: string }[] = [
 /** A 13 A one has an RCD or nothing; a commando one any of them. */
 export const socketBuiltFor = (el: SocketEl) => SOCKET_BUILT.filter((o) => isCommando(el) || o.value === "none" || o.value === "rcd");
 /** What a new one starts with: a 13 A one its RCD, as most in a panel have (v0.9 E219, R9's exception); a commando one nothing. */
-export const socketBuiltStart = (el: SocketEl): SocketBuilt => (isCommando(el) ? "none" : "rcd");
+const socketBuiltStart = (el: SocketEl): SocketBuilt => (isCommando(el) ? "none" : "rcd");
 export const socketBuilt = (el: SocketEl): SocketBuilt => {
   const v = socketBuiltFor(el).find((o) => o.value === el.params.built)?.value;
   return v ?? socketBuiltStart(el);
@@ -61,9 +61,9 @@ export const socketSame = (el: SocketEl, was: string): string | undefined => {
 export const SOCKET_AMPS = [16, 32, 63] as const;
 export const socketAmps = (el: SocketEl): number => (isCommando(el) ? (SOCKET_AMPS.find((a) => a === Number(el.params.amps)) ?? 16) : 13);
 /** What it allows for to start, A: its rating. */
-export const socketAllowStart = socketAmps;
+const socketAllowStart = socketAmps;
 /** What it allows for, A, on each Line: as typed. */
-export const socketAllow = (el: SocketEl): number => (typeof el.params.allow === "number" && el.params.allow > 0 ? el.params.allow : socketAllowStart(el));
+const socketAllow = (el: SocketEl): number => (typeof el.params.allow === "number" && el.params.allow > 0 ? el.params.allow : socketAllowStart(el));
 
 /** What it takes: 230 V AC, or 400 V between its lines. */
 export const socketTakes = (el: SocketEl): SupplyType => ({ v: socketPhases(el) === "1" ? 230 : 400, ac: true });

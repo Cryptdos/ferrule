@@ -9,7 +9,7 @@ import { addElement, addPlant, addSupply, connect, conductorsOf, placePlantView,
 import { terminalNames } from "./symbols";
 
 /** A 24 V DC Controls supply, its +V named CCT and its 0V 0V, made once. */
-export function controls(project: Project): { cct: Distribution; ov: Distribution } {
+function controls(project: Project): { cct: Distribution; ov: Distribution } {
   const s = project.supplies.find((x) => x.name === "Controls") ?? addSupply(project, { name: "Controls", voltage: 24, system: "dc", conductors: [{ name: "CCT" }, { name: "0V" }] });
   const [cct, ov] = conductorsOf(project, s.id);
   return { cct: cct!, ov: ov! };

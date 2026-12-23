@@ -11,17 +11,7 @@ import { tidyDesign } from "./design";
 import { placeClip, wiringOf } from "./copy";
 import { fieldPlantRefs, remapFields } from "./fields";
 import { AREA_UNITS, type Vec, pointInRect } from "./geometry";
-import {
-  type Element,
-  type Page,
-  type PlantItem,
-  type Project,
-  type Section,
-  type Segment,
-  type Template,
-  clone,
-  newId,
-} from "./model";
+import { type Element, type Page, type PlantItem, type Project, type Section, type Template, clone, newId } from "./model";
 import { isSerial, newSerial, type ProjectDevice } from "./devices";
 import { OpError, addPage, addPlant, addSwitchedLine, distParamKeys, getPage, prefixOf } from "./ops";
 import { isMaster, isSlave, locate } from "./xref";
@@ -92,7 +82,7 @@ function capture(
 }
 
 /** The devices a template's parts and plant are, to bring with it (v0.5 A70). */
-export function devicesFor(project: Project, ids: (string | undefined)[]): { devices?: ProjectDevice[] } {
+function devicesFor(project: Project, ids: (string | undefined)[]): { devices?: ProjectDevice[] } {
   const want = new Set(ids.filter((x): x is string => !!x));
   const devices = (project.devices ?? []).filter((d) => want.has(d.id));
   return devices.length ? { devices: clone(devices) } : {};
@@ -151,7 +141,7 @@ export function importTemplate(project: Project, template: Template): Template {
 /** Where each of the template's plant items goes: an existing plant id, or a new item with this tag. */
 export type PlantMapping = Record<string, { plant: string } | { newTag: string; description?: string }>;
 
-export interface StampOptions {
+interface StampOptions {
   /** Sheet templates: insert the new sheet after this one (default: at the end). */
   afterPageId?: string;
   /** Section templates: the sheet to stamp onto, and the top-left corner. */
@@ -162,7 +152,7 @@ export interface StampOptions {
   title?: string;
 }
 
-export interface StampResult {
+interface StampResult {
   page: Page;
   elementIds: string[];
   /** Contacts that kept their link to a coil outside the stamp (v0.4.x T6). */

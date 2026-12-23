@@ -19,7 +19,7 @@ import { billOfMaterials, cableSchedule, namedCables, ioSchedule, plantPointsSch
 import { listSymbols, localGeometry } from "../core/symbols";
 import { displayTag, elementTexts } from "../core/tags";
 import { saveSectionTemplate, saveSheetTemplate, stampTemplate, type PlantMapping } from "../core/templates";
-import { contactTable, isMaster, masterOf, partnerOf } from "../core/xref";
+import { contactTable, masterOf, partnerOf } from "../core/xref";
 import { deviceFigureLines, deviceOver, highestPole, loadFigureLines, loadText, noDrawText, overRating, overText, supplyFigureLines, supplyLoads, usesLoads } from "../core/supplyload";
 import { advance, compile, describeAction, initialState, judge, press, toggle, type Action, type Circuit, type SimState } from "../core/sim";
 import { describeExpectation, findThing, parseQuickEntry, pointRef, things } from "../core/points";
@@ -42,7 +42,7 @@ export interface ToolContext {
 
 export type Content = { type: "text"; text: string } | { type: "image"; data: string; mimeType: string };
 
-export interface Tool {
+interface Tool {
   name: string;
   description: string;
   inputSchema: Record<string, unknown>;

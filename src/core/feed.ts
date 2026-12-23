@@ -19,7 +19,7 @@ import { terminalPoint } from "./symbols";
 import { isFieldWire } from "./wires";
 import { colourCode } from "./wirecolours";
 
-export interface Feed {
+interface Feed {
   el: Element;
   page: Page;
   terminal: string;

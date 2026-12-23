@@ -22,7 +22,7 @@ import { templateCounts, type Counts } from "../core/design";
 import { fileKey, fileNameProblem } from "../core/filenames";
 
 /** The project file extension. */
-export const EXT = ".ferrule";
+const EXT = ".ferrule";
 const ID_RE = /^[a-z0-9][a-z0-9-]{0,80}$/;
 const RECENT_FILE = ".ferrule-recent.json";
 const RECENT_MAX = 30;
@@ -36,7 +36,7 @@ export class StorageError extends Error {
   }
 }
 
-export interface ProjectSummary {
+interface ProjectSummary {
   id: string;
   /** Its file's name, as typed (v0.5 A17): what the project is known by. */
   name: string;
@@ -59,7 +59,7 @@ export interface ProjectSummary {
 }
 
 /** A project in the Deleted folder (v0.5 A16). */
-export interface DeletedProject {
+interface DeletedProject {
   /** Its file's name in the Deleted folder: what Restore and Delete permanently are given. */
   file: string;
   /** The name it had, which Restore starts from. */
@@ -72,7 +72,7 @@ export interface DeletedProject {
   error?: string;
 }
 
-export interface FolderListing {
+interface FolderListing {
   path: string;
   parent: string | null;
   folders: string[];
@@ -654,7 +654,7 @@ export class Storage {
 
 const TEMPLATE_EXT = ".ferrule-template.json";
 
-export interface LibraryEntry {
+interface LibraryEntry {
   file: string;
   name: string;
   kind: Template["kind"];

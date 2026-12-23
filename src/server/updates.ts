@@ -17,7 +17,7 @@ export interface Updates {
 }
 
 export const RELEASES = "https://api.github.com/repos/Cryptdos/ferrule/releases";
-export const HOUR = 3600_000;
+const HOUR = 3600_000;
 
 /** A version's numbers: `v0.9.63` is [0, 9, 63]; null for what isn't one (`dev`). */
 function numbers(v: string): number[] | null {

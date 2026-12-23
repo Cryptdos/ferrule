@@ -251,7 +251,7 @@ export function patternSummary(p: ModulePattern, adds = false): string {
 // ---------------------------------------------------------------------------
 // Controllers and where things are drawn
 
-export const isModule = (item: PlantItem | undefined): item is PlantItem & { module: ModuleInfo } => !!item?.module;
+const isModule = (item: PlantItem | undefined): item is PlantItem & { module: ModuleInfo } => !!item?.module;
 
 export function controllerById(project: Project, id: string | undefined): Controller | undefined {
   return id ? project.controllers?.find((c) => c.id === id) : undefined;
@@ -270,7 +270,7 @@ export function modulesOf(project: Project, ctrl: Controller): (PlantItem & { mo
 }
 
 /** The module a controller is known by: its host, else its first module. */
-export function controllerHead(project: Project, ctrl: Controller): PlantItem | undefined {
+function controllerHead(project: Project, ctrl: Controller): PlantItem | undefined {
   const mods = modulesOf(project, ctrl);
   return mods.find((m) => m.module.type === "host") ?? mods[0];
 }
@@ -297,7 +297,7 @@ export function slotAddress(project: Project, ctrl: Controller, i: number): numb
   return i + 1;
 }
 
-export interface ViewAt {
+interface ViewAt {
   el: Element;
   page: Page;
   /** Sheet-column, e.g. 3-23. */
@@ -410,7 +410,7 @@ export function sharedPins(item: PlantItem): Set<string> {
 }
 
 /** Does a view, by what it shows, show a channel (a point) relying on terminal t (v0.8 E85). */
-export function showsChannelOn(item: PlantItem, t: string, shown: ReadonlySet<string>): boolean {
+function showsChannelOn(item: PlantItem, t: string, shown: ReadonlySet<string>): boolean {
   return (item.points ?? []).some((q) => q.pins.includes(t) && channelShown(item, q, shown));
 }
 
@@ -420,7 +420,7 @@ export function showsChannelOn(item: PlantItem, t: string, shown: ReadonlySet<st
  * channel no other view has drawn (v0.9 E227), dialled back in its *Channels*.
  * A module with no channels (a host) has no run: its view shows every terminal.
  */
-export interface Run {
+interface Run {
   first: number;
   count: number;
 }
@@ -465,7 +465,7 @@ export function tidyRuns(project: Project, item: PlantItem): void {
 }
 
 /** The first channel no view but `except` draws (v0.8 E94), or the module's channel count with none free. */
-export function firstFreeChannel(project: Project, item: PlantItem, except?: Element): number {
+function firstFreeChannel(project: Project, item: PlantItem, except?: Element): number {
   const n = (item.points ?? []).length;
   const taken = new Set<number>();
   for (const { at, run } of moduleRuns(project, item)) if (run && at.el.id !== except?.id) for (let i = run.first; i < run.first + run.count; i++) taken.add(i);
@@ -488,7 +488,7 @@ export function nextRun(project: Project, item: PlantItem): Run | null {
 export const moduleDrawn = (project: Project, item: PlantItem): boolean =>
   (item.points ?? []).length ? !undrawnChannels(project, item).length : viewsOf(project, item.id).length > 0;
 /** Why another view of a module isn't placed (v0.9 E227): where its channels are, and what frees some. */
-export function moduleDrawnWhere(project: Project, item: PlantItem): string {
+function moduleDrawnWhere(project: Project, item: PlantItem): string {
   const at = moduleRuns(project, item).filter((r) => r.run);
   if (!at.length) return `${plantLabel(item)} is drawn already, on ${viewsOf(project, item.id)[0]?.address ?? "a sheet"}, with all its terminals`;
   const where = at.map(({ at: v, run }) => `${channelRuns(item, Array.from({ length: run!.count }, (_, i) => run!.first + i))} on ${v.address}`);
@@ -738,7 +738,7 @@ export function controllerMapEntries(project: Project, ctrlId: string): import("
 /** A plant's sections: its Power (the points ticked under *From the panel*) and its Controls (the rest). */
 export type PlantSection = "power" | "controls";
 /** The forms a Power section is ticked from: *Power input*, *Power output*, *Through*. */
-export const POWER_FORMS: readonly PointForm[] = ["supply-in", "supply-out", "supply-io", "through"];
+const POWER_FORMS: readonly PointForm[] = ["supply-in", "supply-out", "supply-io", "through"];
 
 /** The points a plant's Power section can be ticked from. */
 export const powerPointsOf = (item: PlantItem): IoPoint[] => (item.points ?? []).filter((p) => POWER_FORMS.includes(p.form));
@@ -773,7 +773,7 @@ export function sectionTerminals(item: PlantItem, sections: readonly PlantSectio
 }
 
 /** What a view of plant asks to show (its *Shows*): both sections, or one. Without a Power section, the whole plant. */
-export function viewWants(item: PlantItem, el: Element): PlantSection[] {
+function viewWants(item: PlantItem, el: Element): PlantSection[] {
   if (!powerTerminals(item)) return ["power", "controls"];
   const s = String(el.params.shows ?? "");
   return s === "power" ? ["power"] : s === "controls" ? ["controls"] : ["power", "controls"];

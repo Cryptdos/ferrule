@@ -151,7 +151,7 @@ const isOpenable = (el: Element) =>
  * larger of the two gives the number, as when one's drawn; as large as each other, or the other with none, it's the
  * moved wire's.
  */
-export interface MovedWire {
+interface MovedWire {
   wire: string;
   was: Conductor;
 }

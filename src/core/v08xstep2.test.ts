@@ -7,7 +7,7 @@ import { describe, expect, test } from "bun:test";
 import { addController, addModule, generateModule } from "./controllers";
 import { newProject } from "./model";
 import { defaultPattern, elsewhereByView } from "./modules";
-import { addPage, addPlant, placePlantView, setPlantViewTerminals } from "./ops";
+import { addPage, placePlantView, setPlantViewTerminals } from "./ops";
 
 describe("v0.8 E51: what's on another view is one line a view", () => {
   test("a module's channels: one line, a run written as a range, and those channels out of the tick list", () => {

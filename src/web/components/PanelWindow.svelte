@@ -162,25 +162,6 @@
     font-size: 12px;
     color: var(--text-2);
   }
-  table {
-    width: 100%;
-    border-collapse: collapse;
-  }
-  th,
-  td {
-    padding: 5px 10px;
-    text-align: left;
-    border-bottom: 1px solid var(--line);
-    font-size: 13px;
-  }
-  th {
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--text-2);
-  }
-  td input {
-    width: 90px;
-  }
   .grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

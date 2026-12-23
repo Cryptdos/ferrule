@@ -5,7 +5,6 @@ import { checkProject } from "./checks";
 import { addElement, connect } from "./ops";
 import { conductorsOnWires } from "./supplies";
 import { displayTag } from "./tags";
-import { contactShorts } from "./shorts";
 import type { Element, Project } from "./model";
 
 const ks = buildKs01(null).project;

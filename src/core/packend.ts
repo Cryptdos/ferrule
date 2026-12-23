@@ -7,7 +7,7 @@ import { glandSide } from "./forshow";
 import { doorOwner, doorPanes, gaSize, panelFront, plateCell } from "./ga";
 import { FINISHING_PARTS, type GaItem, type GlandSide, type Project } from "./model";
 import { PACK_ROW, piecesOf } from "./buildpack";
-import { PACK_LINE, PACK_T, wrapWords } from "./packpages";
+import { PACK_LINE, wrapWords } from "./packpages";
 import { PLATES_BOTTOM, PLATES_TOP } from "./platesheet";
 
 /** A piece of steel by its name in a line: *Door*, *Door, leaf 1*, *Door C1:R2*, *Backplate C1*. */

@@ -16,7 +16,7 @@ import { AREA_UNITS } from "./geometry";
 import { tidyDesign } from "./design";
 import { tidyPower } from "./modules";
 import { fitEarthBar, freeHandlesOutOfLine, syncDoorDevices } from "./ga";
-import { RELEASES_URL, VERSION } from "./version";
+import { RELEASES_URL } from "./version";
 import { MAX_CONDITIONS } from "./interlocks";
 import { asStatus, type FinishingChecks, GENERIC_SHAPES, type GenericShape, NEW_PANEL, isDigitalVoltage, isSignal, sortDigital, isOutputType, SENSOR_KINDS, type SensorKind, PLANT_MARKS, PORT_KINDS, markLetters, TEXT_PLACES, type TextPlace, type DoorLegend, SUPPLY_SYSTEMS, type Jumper, type ConductorRole, type SupplySystem, roleSwitches, POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type ControllerSlot, type DesignTemplate, type ModuleInfo, type ModuleType, type PlantItem, type Expectation, type IoPoint, type Interlock, type Network, type NetSet, type PinInfo, type PointForm, cleanSize, DEFAULT_FINISHING_CHECKS, DEFAULT_INSPECTION_CHECKS, FINISHING_PARTS, FORMAT, FORMAT_VERSION, type Backups, BACKUP_LIMITS, DEFAULT_BACKUPS, type GaDim, type GaDimPoint, type GaItem, type Page, type Project, emptyInfo, EARTH_DIST, EARTH_BAR_THREADS, EARTH_BAR_WAYS, earthDistribution } from "./model";
 import { allowedRotation, canFlip, defaultParams, getSymbol, viewSides } from "./symbols";
@@ -47,7 +47,7 @@ export function parseBackups(input: unknown): Backups {
   return { every: within(b.every, "every"), keep: within(b.keep, "keep") };
 }
 
-export function notOpened(version: number, savedBy: unknown): string {
+function notOpened(version: number, savedBy: unknown): string {
   const by = typeof savedBy === "string" ? savedBy.trim() : "";
   if (by) return `Not opened. This file needs Ferrule ${by}${version > FORMAT_VERSION ? " or later" : ""}. Builds: ${RELEASES_URL}`;
   return version > FORMAT_VERSION
@@ -378,7 +378,7 @@ function parseAssets(v: unknown): Project["assets"] {
  * and has one of its system's roles, each role once; one that doesn't is
  * dropped, and a supply missing a role gets it, as a new supply would.
  */
-export function parseSupplies(sv: unknown, dv: unknown, project = false): { supplies: Project["supplies"]; distributions: Project["distributions"] } {
+function parseSupplies(sv: unknown, dv: unknown, project = false): { supplies: Project["supplies"]; distributions: Project["distributions"] } {
   const systems = new Set(SUPPLY_SYSTEMS.map((x) => x.value as string));
   const supplies = arr(sv)
     .filter(isObj)
@@ -435,7 +435,7 @@ export function parseSupplies(sv: unknown, dv: unknown, project = false): { supp
   return { supplies, distributions };
 }
 
-export function parsePlant(v: unknown): Project["plant"] {
+function parsePlant(v: unknown): Project["plant"] {
   return arr(v)
     .filter(isObj)
     .filter((pl) => typeof pl.id === "string")
@@ -509,7 +509,7 @@ function strMap(v: unknown): Record<string, string> | undefined {
   return Object.keys(out).length ? out : undefined;
 }
 
-export function parseNetworks(v: unknown): Network[] {
+function parseNetworks(v: unknown): Network[] {
   const out: Network[] = [];
   for (const n of arr(v).filter(isObj)) {
     if (typeof n.id !== "string" || !n.id || out.some((x) => x.id === n.id)) continue;
@@ -701,7 +701,7 @@ function parsePoints(points: unknown, pins: unknown): { points?: IoPoint[]; pins
   return out;
 }
 
-export function parseExpectations(v: unknown): Expectation[] {
+function parseExpectations(v: unknown): Expectation[] {
   return arr(v)
     .filter(isObj)
     .filter((e) => typeof e.id === "string")

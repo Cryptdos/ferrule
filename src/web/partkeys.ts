@@ -45,7 +45,7 @@ export function paletteItems(bench: "draft" | "annotate"): PaletteItem[] {
   return [...groups.values()].flat();
 }
 
-export type GaToolKey = "ga-rail" | "ga-trunking" | "ga-dim" | "ga-label" | "ga-detail" | "ga-device" | "ga-earthbar" | "ga-pan";
+type GaToolKey = "ga-rail" | "ga-trunking" | "ga-dim" | "ga-label" | "ga-detail" | "ga-device" | "ga-earthbar" | "ga-pan";
 /** Layout's tools, in the order they're listed. */
 export const GA_TOOLS: { tool: GaToolKey; kind: GaItem["kind"]; name: string; icon: "rail" | "trunking" | "dimension" | "plate" | "detail" | "earthbar" | "pan"; how: string }[] = [
   { tool: "ga-rail", kind: "rail", name: "DIN rail", icon: "rail", how: "Drag along where it goes (35 mm); between two runs of trunking it's held midway, Alt for free." },
@@ -61,17 +61,12 @@ export const GA_TOOLS: { tool: GaToolKey; kind: GaItem["kind"]; name: string; ic
 ];
 
 export type KeyBench = "draft" | "annotate" | "layout";
-export const KEY_BENCHES: { bench: KeyBench; name: string }[] = [
-  { bench: "draft", name: "Draft" },
-  { bench: "annotate", name: "Annotate" },
-  { bench: "layout", name: "Panel" },
-];
 /** How many number keys pick a part: the hotbar's squares (v0.9 E76). */
 export const PART_KEYS = 6;
-export type Bar = Partial<Record<KeyBench, string[]>>;
+type Bar = Partial<Record<KeyBench, string[]>>;
 
 /** A workbench's list as key and name. */
-export function benchList(bench: KeyBench): { key: string; name: string }[] {
+function benchList(bench: KeyBench): { key: string; name: string }[] {
   return bench === "layout" ? GA_TOOLS.map((t) => ({ key: t.tool, name: t.name })) : paletteItems(bench).map((i) => ({ key: i.key, name: i.name }));
 }
 

@@ -204,7 +204,7 @@ export function markBox(m: PackMark, k: number): Box {
   const r = m.kind === "hole" ? Math.max(1.2, (m.d ?? 2) / 2 * k) : m.kind === "shaft" ? 2.4 : m.kind === "unset" ? 2 : 1.4;
   return { x: -r, y: -r, w: 2 * r, h: 2 * r };
 }
-export interface LetterPlace {
+interface LetterPlace {
   letter: string;
   /** Its middle, mm from the piece's (or the part's) corner on the page. */
   at: Point;
@@ -504,7 +504,7 @@ export function runNumbers(runs: { no: number; up: boolean; box: Box }[], k: num
 /** A rail's page: its list from the left, *Where you are* and the plate beside it, the rail along the foot, mm. */
 export const RAIL_PAGE = { x: 10, side: 182, plate: { x: 231, y: 36, w: 56, h: 77 }, foot: { x: 10, w: 277, y: 129, h: 39, title: 116 }, fig: 2.6, tag: 1.8, no: 2.6 } as const;
 /** A part on the rail along the foot: its box, its number's place and its tag's, read up it (`up`) where it's too narrow across. */
-export interface RailBox {
+interface RailBox {
   part: PackRailPart;
   box: Box;
   no: { x: number; y: number; size: number; up: boolean };

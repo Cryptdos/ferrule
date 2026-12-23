@@ -13,7 +13,7 @@ const THIN = lineUnits("thin");
 const RULE = lineUnits("thick");
 
 /** A prim moved by (dx, dy). */
-export function movePrim(p: Prim, dx: number, dy: number): Prim {
+function movePrim(p: Prim, dx: number, dy: number): Prim {
   const m = (v: Vec): Vec => [v[0] + dx, v[1] + dy];
   switch (p.t) {
     case "line":
@@ -341,7 +341,7 @@ export function notesLayout(md: string, size: number, width: number): { prims: P
 // Revision list
 
 /** Column widths, in multiples of the text size, so the table keeps its shape at any size. */
-export const REV_COLUMNS = [
+const REV_COLUMNS = [
   { key: "rev", title: "REV", w: 3.5 },
   { key: "date", title: "DATE", w: 7 },
   { key: "description", title: "DESCRIPTION", w: 26 },
@@ -456,17 +456,8 @@ export interface PanelDataRow {
   own?: true;
 }
 
-/**
- * A Panel data table's rows as set on it, in its order: each built-in row's tick and value (`params.data`, JSON), the
- * rows marked on ticked when it says nothing; and its own rows (v0.8 E150, `_own`), placed among them by `_order`.
- * A row the order doesn't name goes where it stands in the list (a built-in row after the one before it).
- */
-export function panelData(el: Element): PanelDataRow[] {
-  return panelDataOf(String(el.params.data ?? "{}"));
-}
-
 /** The panel data's or the build notes' rows (v0.9 E14), from their JSON (as `panelDataJson` writes it). */
-export function panelDataOf(json: string, starts?: (r: (typeof PANEL_DATA_ROWS)[number], i: number) => boolean): PanelDataRow[] {
+function panelDataOf(json: string, starts?: (r: (typeof PANEL_DATA_ROWS)[number], i: number) => boolean): PanelDataRow[] {
   let set: Record<string, unknown> = {};
   try {
     const raw = JSON.parse(json || "{}") as unknown;
@@ -606,7 +597,7 @@ export function wireSizesTable(rows: string[][], size: number): { prims: Prim[];
 // Bill of materials (v0.5 A71)
 
 /** The bill of materials table's columns: widths in multiples of the text size. */
-export const BOM_COLUMNS = [
+const BOM_COLUMNS = [
   { title: "SHEET", w: 4.5 },
   { title: "ITEM", w: 30 },
   { title: "MAKER", w: 12 },
@@ -628,7 +619,7 @@ export function bomTable(rows: string[][], size: number): { prims: Prim[]; w: nu
 // ---------------------------------------------------------------------------
 // The cut list (v0.8 E382)
 
-export const CUT_COLUMNS = [
+const CUT_COLUMNS = [
   { title: "SECTION", w: 22 },
   { title: "LENGTH, MM", w: 9 },
   { title: "QTY", w: 4.5 },

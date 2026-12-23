@@ -160,7 +160,7 @@ function fills(pts: Pt[], layer: DxfLayer, out: DxfEntity[]): void {
 }
 
 /** One printed sheet's SVG (viewBox in millimetres, drawn at one unit a millimetre) as DXF entities. */
-export function sheetEntities(svg: SVGSVGElement): DxfEntity[] {
+function sheetEntities(svg: SVGSVGElement): DxfEntity[] {
   const out: DxfEntity[] = [];
   for (const el of svg.querySelectorAll<SVGGraphicsElement>("line, polyline, polygon, rect, circle, ellipse, path, text")) {
     const how = drawn(el);

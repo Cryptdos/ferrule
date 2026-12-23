@@ -55,7 +55,7 @@ function fromElement(project: Project, el: Element, kind: string, terminals: boo
 }
 
 /** A plant's terminals as a device holds them: number, id, group and how each is shown. */
-export function terminalsOf(item: PlantItem): DeviceTerminal[] {
+function terminalsOf(item: PlantItem): DeviceTerminal[] {
   return item.terminals.map((t) => {
     const pin = item.pins?.[t];
     const id = terminalId(item, t) || (terminalNumber(t) || t.startsWith("~#") ? "" : t.slice(1));

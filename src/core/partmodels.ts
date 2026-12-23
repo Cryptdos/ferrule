@@ -4,7 +4,7 @@
  * A part on a rail starts just over its lips.
  */
 import { TONE } from "./models3d";
-import { PAN_LINE, PAN_NUMBER, blockSize, lineAt, numberAt, panBarLength, wayCoverBox, type PanParts, type PanPole, type PanSpec } from "./pan";
+import { PAN_LINE, PAN_NUMBER, blockSize, lineAt, numberAt, wayCoverBox, type PanParts, type PanPole, type PanSpec } from "./pan";
 import { symbolPaths } from "./plates";
 import { box, group, prism, ring, round, text, turned, type Look, type Solid } from "./solids";
 import { textWidth } from "./textwidth";
@@ -682,12 +682,6 @@ export function relayModel(s: Size, co: 2 | 4 = 4): Solid[] {
   return scaled(out, 1, s.h / H, s.d / D);
 }
 
-/** A dial with a pointer, `r` its knob. */
-const dial = (x: number, y: number, z: number, r: number, c: string, turn: number): Solid[] => {
-  const a = (turn * Math.PI) / 180;
-  return [round(x, y, r, z, z + r * 0.8, c, { e: r * 0.15, m: "gloss" }), prism([[x + Math.cos(a) * r * 0.12, y + Math.sin(a) * r * 0.12], [x + Math.sin(a) * r * 0.9 + Math.cos(a) * r * 0.12, y - Math.cos(a) * r * 0.9 + Math.sin(a) * r * 0.12], [x + Math.sin(a) * r * 0.9 - Math.cos(a) * r * 0.12, y - Math.cos(a) * r * 0.9 - Math.sin(a) * r * 0.12], [x - Math.cos(a) * r * 0.12, y - Math.sin(a) * r * 0.12]], [z + r * 0.8, z + r * 0.8 + 0.15], TONE.white)];
-};
-
 /** A thermostat's dial (v0.9 E195): red for heating, whose contact opens as it warms, blue for cooling, whose closes; neither said, plain. */
 export const thermostatDial = (contact: "no" | "nc" | "co" | undefined): string => (contact === "nc" ? TONE.red : contact === "no" ? TONE.blue : "#c9cccd");
 
@@ -794,7 +788,7 @@ export function lightModel(s: Size): Solid[] {
   ];
 }
 /** How a part through a door or a side lies (v0.9 E195): a depth inside it, and a distance out from its outside face, as z in its model. */
-export interface Through {
+interface Through {
   in: (k: number) => number;
   out: (k: number) => number;
   proud: number;
@@ -1077,7 +1071,7 @@ export function meterModel(s: Size, unit: string): Solid[] {
 }
 
 /** A flat shape with its corners rounded by `r`. */
-export const rounded = (x0: number, y0: number, x1: number, y1: number, r: number): [number, number][] =>
+const rounded = (x0: number, y0: number, x1: number, y1: number, r: number): [number, number][] =>
   ([[x1 - r, y1 - r, 0], [x0 + r, y1 - r, 90], [x0 + r, y0 + r, 180], [x1 - r, y0 + r, 270]] as const).flatMap(([cx, cy, from]) =>
     Array.from({ length: 7 }, (_, i): [number, number] => {
       const a = ((from + i * 15) * Math.PI) / 180;
@@ -1520,11 +1514,6 @@ const inkOn = (hex: string): string => {
  */
 export function panModel(s: Size, spec: PanSpec, p: PanParts, lines: readonly string[] = PAN_COLOURS, free: readonly PanPole[] = []): Solid[] {
   const lie = (b: { x: number; y: number; w: number; h: number }, z0: number, z1: number, c: string, look: Partial<Look> = {}) => box(b.x, b.y, z0, b.x + b.w, b.y + b.h, z1, c, look);
-  const bar = (b: { x: number; y: number; w: number; h: number }, holes: number, foot: string, c: string): Solid[] => {
-    const step = (b.h * (panBarLength(holes) - 20)) / panBarLength(holes) / holes;
-    const from = (b.h - step * holes) / 2;
-    return [lie({ x: b.x + b.w * 0.1, y: b.y + 2, w: b.w * 0.8, h: 12 }, 2, 14, foot), lie({ x: b.x + b.w * 0.1, y: b.y + b.h - 14, w: b.w * 0.8, h: 12 }, 2, 14, foot), lie(b, 14, 22, c, { m: "metal" }), ...Array.from({ length: holes }, (_, i) => screw(b.x + b.w / 2, b.y + from + (i + 0.5) * step, 22, 2.6)).flat()];
-  };
   const c = p.cover;
   const top = 48;
   return [

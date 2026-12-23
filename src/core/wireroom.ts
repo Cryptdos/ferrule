@@ -15,7 +15,7 @@ import { BLOCK_INSET, labelOnLinkEnd, legLabels, routeOf, wireTextBox, wireTexts
 const NOT_IN_THE_WAY = new Set(["junction", "text", "box", "arrow", "highlight", "callout", "polygon", "image", "strip-line", "screen"]);
 
 /** What a wire's text has met, as Check names it. */
-export interface Hit {
+interface Hit {
   /** A wire's id, or a part's. */
   id: string;
   kind: "wire" | "part";

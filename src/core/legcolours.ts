@@ -154,7 +154,7 @@ function colourGraph(project: Project): ColourGraph {
 }
 
 /** Where a fill or a search starts: legs, and blocks or rails. */
-export interface ColourSeed {
+interface ColourSeed {
   legs?: string[];
   bars?: string[];
 }

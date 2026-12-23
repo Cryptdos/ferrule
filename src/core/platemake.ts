@@ -24,12 +24,12 @@ import {
   selectorPlate,
   throughPlate, plateCutBand } from "./ga";
 import type { GaItem, Page, Project } from "./model";
-import { FIXING_NAMES, fitPlateText, fitPlateWords, plateColours, plateFitNote, plateRoom, plateFixing, plateHoles, plateLineSizes, plateLinesLayout, plateTextBox, symbolBox, symbolName, PLATE_HOLE_MM, type PlateArrow } from "./plates";
+import { FIXING_NAMES, fitPlateWords, plateColours, plateFitNote, plateRoom, plateFixing, plateHoles, plateLineSizes, plateLinesLayout, plateTextBox, symbolBox, symbolName, PLATE_HOLE_MM, type PlateArrow } from "./plates";
 import { displayTag } from "./tags";
 import { textWidth } from "./textwidth";
 
 /** A legend plate's engraved text, mm (ruled 11 Dec 2026: to be judged on the printout at full size). */
-export const LEGEND_PLATE_TEXT_MM = 4;
+const LEGEND_PLATE_TEXT_MM = 4;
 /** Clear round a legend plate's words, mm. */
 const LEGEND_PLATE_CLEAR = 3;
 
@@ -331,7 +331,7 @@ function ownLegendPlate(it: GaItem, p: PlateToMake): PlateToMake {
 const round = (v: number) => Math.round(v * 10) / 10;
 
 /** A cut-out as the schedule writes it: *Ø22.3*, *92 × 92*. */
-export const cutoutName = (c: PlateToMake["cutouts"][number]): string => (c.d ? `Ø${round(c.d)}` : `${round(c.w!)} × ${round(c.h!)}`);
+const cutoutName = (c: PlateToMake["cutouts"][number]): string => (c.d ? `Ø${round(c.d)}` : `${round(c.w!)} × ${round(c.h!)}`);
 
 /** A plate's cut-outs, counted: *3 × Ø22.3*, or *none*. */
 export function cutoutsText(p: PlateToMake): string {

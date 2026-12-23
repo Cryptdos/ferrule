@@ -29,7 +29,7 @@ function toSchematic(editor: Editor): boolean {
 }
 
 /** Nothing's placed while Simulate's on (v0.9 E204): the sheets aren't edited. Says so, and whether it's so. */
-export function heldBySimulate(editor: Editor): boolean {
+function heldBySimulate(editor: Editor): boolean {
   if (editor.simulating) editor.flash("Simulate is on: turn it off to place something on a sheet");
   return editor.simulating;
 }

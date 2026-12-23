@@ -358,11 +358,6 @@
 {/snippet}
 
 <style>
-  .lbl {
-    font-size: 12px;
-    color: var(--text-2);
-    margin: 6px 0 4px;
-  }
   /* One line under the rail (v0.8 E292): labels over their boxes, the buttons at the right; it wraps rather than grow a card. */
   .strip {
     display: flex;

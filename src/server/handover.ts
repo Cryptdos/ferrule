@@ -7,7 +7,7 @@
  */
 
 /** What to do on finding a Ferrule already at the port. */
-export type OnRunning = "relay" | "reopen" | "ask" | "leave";
+type OnRunning = "relay" | "reopen" | "ask" | "leave";
 
 export function onRunning(o: { running: string; self: string; open: boolean; mcp: boolean; terminal: boolean }): OnRunning {
   if (o.mcp) return "relay";
@@ -25,7 +25,7 @@ export function answerOf(key: string): "replace" | "open" | "leave" | null {
 }
 
 /** What the running one says of itself (its `/api/status`), as far as it says it. */
-export interface RunningInfo {
+interface RunningInfo {
   version: string;
   address: string;
   projects?: string;

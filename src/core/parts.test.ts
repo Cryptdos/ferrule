@@ -23,7 +23,6 @@ import { compile, initialState, press, advance, stepTimer, timerEvent, toggle } 
 import { localGeometry, paramApplies, viewLayout, requireSymbol, terminalNames } from "./symbols";
 import { textUnits } from "./geometry";
 import { textWidth } from "./textwidth";
-import { parseProject } from "./validate";
 import { displayTag } from "./tags";
 import { contactTable, linkedTarget } from "./xref";
 

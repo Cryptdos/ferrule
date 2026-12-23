@@ -1257,7 +1257,7 @@ export const DIGITAL_SIGNALS = flat(DIGITAL_GROUPS);
 export const READ_SIGNALS = flat(READ_GROUPS);
 export const DRIVEN_SIGNALS = flat(DRIVEN_GROUPS);
 /** The named ones, for what a channel's device ticks: an *Other* is judged by its family, never ticked. */
-export const DIGITAL_NAMED = DIGITAL_SIGNALS.filter((s) => !isOtherSignal(s));
+const DIGITAL_NAMED = DIGITAL_SIGNALS.filter((s) => !isOtherSignal(s));
 export const READ_NAMED = READ_SIGNALS.filter((s) => !isOtherSignal(s));
 export const DRIVEN_NAMED = DRIVEN_SIGNALS.filter((s) => !isOtherSignal(s));
 /**
@@ -1278,7 +1278,7 @@ export function sortDigital(list: string[]): string[] {
   return [...new Set(list.filter(isDigitalVoltage))].sort((a, b) => at(a) - at(b));
 }
 /** Every signal on any list: what a file may hold, with any digital voltage (`isSignal`). */
-export const ALL_SIGNALS = new Set([VOLT_FREE, ...DIGITAL_SIGNALS, ...READ_SIGNALS, ...DRIVEN_SIGNALS]);
+const ALL_SIGNALS = new Set([VOLT_FREE, ...DIGITAL_SIGNALS, ...READ_SIGNALS, ...DRIVEN_SIGNALS]);
 export const isSignal = (s: string): boolean => ALL_SIGNALS.has(s) || isDigitalVoltage(s);
 /** A signal's family (v0.9 E61): what its channel is judged by, an *Other* with its group. */
 export function signalFamily(s: string): "voltage" | "current" | "passive" | "pulse" | "digital" | "volt-free" | undefined {

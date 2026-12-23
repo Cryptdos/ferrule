@@ -9,7 +9,7 @@ import { suitsKind, type ProjectDevice } from "./devices";
 import { EARTH_BAR, type Element, type Project } from "./model";
 import { moduleTypeName, viewsOf } from "./modules";
 import { deviceKeySuits, plantLabel } from "./ops";
-import { getSymbol, isolatorAux } from "./symbols";
+import { isolatorAux } from "./symbols";
 import { slavesOf } from "./xref";
 import { PAN_START, panOf, panSize } from "./pan";
 import { displayTag } from "./tags";
@@ -242,7 +242,7 @@ export function rowPlaced(project: Project, key: string): boolean {
 }
 
 /** How many poles a coil's contacts use (its symbol's own, and the Contacts it drives), as Check counts them (v0.8 E363). */
-export function polesUsed(project: Project, el: Element): number {
+function polesUsed(project: Project, el: Element): number {
   if (el.symbol !== "coil") return 0;
   return slavesOf(project, el).reduce((n, s) => n + (s.el.symbol === "isolator" ? (Number(s.el.params.poles) || 1) + isolatorAux(s.el).length : 1), 0);
 }

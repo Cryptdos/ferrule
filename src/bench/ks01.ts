@@ -21,7 +21,7 @@
 import { routeOf } from "../core/wires";
 import { PLATE_SYMBOLS } from "../core/plates";
 import { addNetwork, placeNetworkSheet, putOnNetwork, updateNetwork } from "../core/network";
-import { addNetSet, pasteNetSetNames, placeSetBlock, setBlockListing, setGroups, setNetSetTags, updateNetSet } from "../core/runs";
+import { addNetSet, pasteNetSetNames, placeSetBlock, setBlockListing, setGroups, setNetSetTags } from "../core/runs";
 import { addEquipment, addEquipmentPorts, setEquipmentPorts, updateEquipmentPort } from "../core/equipment";
 import { setAddress, setNetworkAddressing, setNetworkSetting } from "../core/addresses";
 import { fillDevicesFromParts } from "./devicefill";
@@ -36,56 +36,7 @@ import { EARTH_DIST, type IoPoint, type Element, type GaItem, type Page, type Pa
 import { UNIT_MM, type Vec } from "../core/geometry";
 import { defaultPattern, type ModulePattern } from "../core/modules";
 import { panelPlates } from "../core/ga";
-import { setPanelSet, addWall, arrangeAsNet, ensurePanel, setPanelSize, splitPlate, syncPanel,
-  addElement,
-  addEarthBar,
-  addGaDevice,
-  addGaItem,
-  addGaPage,
-  setGaSettings,
-  addLayoutSheet,
-  addAssembly,
-  setGenericShape,
-  setPanIncomer,
-  setPanWay,
-  placeView,
-  addPage,
-  addProjectDevice,
-  setDevices,
-  setStripSetup,
-  addJumper,
-  addPlant,
-  addSection,
-  addSupply,
-  addSwitchedLine,
-  setLampTestFeed,
-  conductorsOf,
-  updateDistribution,
-  connect,
-  linkContact,
-  tieLamp,
-  pairLinkEnds,
-  splitSegment,
-  setConductorNumber,
-  placePlantView,
-  setBoundary,
-  setGroupSide,
-  setPlantViewShows,
-  updateElement,
-  updateGaItem,
-  updateProjectDevice,
-  updatePlant,
-  updateProjectInfo,
-  setWireColour,
-  setWireColourAt,
-  setWireKind,
-  setWireLabelAt,
-  setExpectation,
-  updatePoint,
-  setContactMade,
-  placeGaDevice,
-  addRevision,
-} from "../core/ops";
+import { setPanelSet, addWall, arrangeAsNet, ensurePanel, setPanelSize, splitPlate, syncPanel, addElement, addEarthBar, addGaDevice, addGaItem, addGaPage, addLayoutSheet, addAssembly, setGenericShape, setPanIncomer, setPanWay, placeView, addPage, addProjectDevice, setDevices, setStripSetup, addJumper, addPlant, addSection, addSupply, addSwitchedLine, setLampTestFeed, conductorsOf, updateDistribution, connect, linkContact, tieLamp, pairLinkEnds, splitSegment, setConductorNumber, placePlantView, setBoundary, setGroupSide, setPlantViewShows, updateElement, updateGaItem, updateProjectDevice, updateProjectInfo, setWireColour, setWireColourAt, setWireKind, setWireLabelAt, setExpectation, updatePoint, setContactMade, placeGaDevice, addRevision } from "../core/ops";
 import { pointRef } from "../core/points";
 import { renumber } from "../core/renumber";
 import { routePage } from "../core/routing";

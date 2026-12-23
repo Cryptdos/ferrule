@@ -24,10 +24,9 @@
 import { fitBlock } from "./blocks";
 import { feeds } from "./feed";
 import { refreshConductors, markingSupply, numberingTerminal } from "./conductors";
-export { numberingTerminal } from "./conductors";
 import { keepsNumber, keepsPlantTag, keepsTag, numberingLocked } from "./locks";
 import { columnOf, type Vec } from "./geometry";
-import { supplyMark, type Conductor, type Element, type Page, type Project } from "./model";
+import { supplyMark, type Element, type Page, type Project } from "./model";
 import { assignAddresses, collisionSuffix, type Placed } from "./numbering";
 import { requireSymbol, terminalPoint } from "./symbols";
 import { tagPrefix } from "./tags";
@@ -37,7 +36,7 @@ import { controllerMapEntries } from "./modules";
 import { controllerMapSlots } from "./symbols";
 import { isMaster, masterOf, slavesOf, switchPoles } from "./xref";
 
-export interface RenumberResult {
+interface RenumberResult {
   tags: number;
   terminals: number;
   wires: number;
@@ -307,7 +306,7 @@ export function renumber(project: Project): RenumberResult {
   return result;
 }
 
-export interface RenumberChange {
+interface RenumberChange {
   kind: "Tag" | "Terminal" | "Plant" | "Wire" | "Pole";
   /** Sheet-column of the thing, or its sheet for a wire. */
   where: string;

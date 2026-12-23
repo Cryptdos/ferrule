@@ -6,7 +6,7 @@
  */
 import type { Thing } from "./points";
 
-export interface PickLine {
+interface PickLine {
   ref: string;
   kind: "plant" | "part";
   tag: string;
@@ -16,7 +16,7 @@ export interface PickLine {
   text: string;
 }
 
-export interface PickGroup {
+interface PickGroup {
   kind: "plant" | "part";
   heading: string;
   lines: PickLine[];

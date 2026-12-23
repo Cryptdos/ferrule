@@ -2,7 +2,7 @@
  * The KS-01 fixture (v0.8 E70, docs/benchmark-ks01.md): every sheet's *What
  * to check*, held as a test, so a build that changes one fails.
  */
-import { sheetCount, sheetsOf, surfacesOf } from "../core/panel";
+import { sheetsOf } from "../core/panel";
 import { describe, expect, test } from "bun:test";
 import { AvoidLib } from "libavoid-js";
 import { checkProject } from "../core/checks";

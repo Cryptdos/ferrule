@@ -4,7 +4,7 @@
  * workbench is open.
  */
 import type { Expectation, Project } from "../core/model";
-import { supplyLoads, usesLoads, type DeviceLoad, type SupplyLoad } from "../core/supplyload";
+import { supplyLoads, usesLoads } from "../core/supplyload";
 import {
   advance,
   carryState,

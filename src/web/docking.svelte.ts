@@ -31,7 +31,7 @@ export const docking = $state<{
 // The panel in 3D (v0.9 E129) tiles beside the panel, and follows it as it's worked on.
 // The Panel window (v0.9 E14) moves and tiles as the Supplies window does.
 export const DOCKABLE = ["todraw", "templates", "schedules", "table", "distribution", "expectations", "checks", "place", "project", "settings", "devices", "chars", "panel", "view3d"] as const;
-export type DockableName = (typeof DOCKABLE)[number];
+type DockableName = (typeof DOCKABLE)[number];
 export const isDockable = (name: string): name is DockableName => (DOCKABLE as readonly string[]).includes(name);
 
 /** Window titles, for a docked window's tile bar. */

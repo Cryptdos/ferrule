@@ -28,7 +28,6 @@ import type { Avoid } from "libavoid-js";
 import { colourTheRest } from "./colours";
 import { setAddress, setNetworkSetting } from "../core/addresses";
 import { refreshConductors } from "../core/conductors";
-import { resolveFields } from "../core/fields";
 import { addController, addModule, placeModulesOnGa } from "../core/controllers";
 import { addSystem, allocate, setPlantDesign } from "../core/design";
 import { deviceRows, newDeviceFor } from "../core/devicerows";
@@ -77,7 +76,7 @@ import { localGeometry, terminalPoint } from "../core/symbols";
 
 type End = [Element, string];
 
-export interface Cp02 {
+interface Cp02 {
   project: Project;
   /** Plant by a short name, for tests. */
   plant: Record<string, PlantItem>;

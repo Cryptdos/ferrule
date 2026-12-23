@@ -26,7 +26,7 @@ export class PdfError extends Error {
 }
 
 /** A command line as it would be typed: an argument with a space or a quote in it is quoted. */
-export function commandLine(args: string[]): string {
+function commandLine(args: string[]): string {
   return args.map((a) => (/[\s"&|<>^]/.test(a) ? `"${a.replace(/"/g, '\\"')}"` : a)).join(" ");
 }
 
@@ -34,7 +34,7 @@ export function commandLine(args: string[]): string {
  * Waits for a file the browser writes (v0.8 E371): a browser's first process can hand on to
  * another and end before the file is there. True once it's there and has stopped growing.
  */
-export async function waitForFile(path: string, until: number, pollMs = 250): Promise<boolean> {
+async function waitForFile(path: string, until: number, pollMs = 250): Promise<boolean> {
   let last = -1;
   for (;;) {
     const size = await stat(path).then((s) => s.size, () => -1);
@@ -80,7 +80,7 @@ function candidates(): string[] {
   return list;
 }
 
-export function findBrowser(): string | null {
+function findBrowser(): string | null {
   return candidates().find((p) => existsSync(p)) ?? null;
 }
 

@@ -18,7 +18,7 @@ interface Request {
   params?: Record<string, unknown>;
 }
 
-export type Reply = {
+type Reply = {
   jsonrpc: "2.0";
   id: string | number | null;
   result?: unknown;
@@ -26,7 +26,7 @@ export type Reply = {
 };
 
 /** What the Status page shows about Claude's connection. */
-export interface McpActivity {
+interface McpActivity {
   /** The client that last said hello (initialize), e.g. "claude-ai". */
   client?: string;
   connectedAt?: number;

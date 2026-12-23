@@ -12,9 +12,9 @@ import { levelKinds, levelName, stripFindings, stripNames, stripPieces, terminal
 import { jumperFault, jumperMisfit, jumperName, jumperTags, terminalConductors } from "./jumpers";
 import { drawnLines, panById, panFeeders, panFeeding, panFitOf, panName, panOf, panSeats, panWayFit, panWays, pansOf, parsePanWay, wayName } from "./pan";
 import { framesTo, onFrame } from "./ga";
-import { gaWords, layoutRules, nearTrunking, inClearance, leverFouls, handleFouls, nearDoorEdge, onDoorFrame, DOOR_FRAME, depthClashes, wallCrossings, wallName, throughPage, placedAs, overRail, surfaceIn, SUITS, bareTerminalSize, deviceById, gaItemDevice, railUnder, uprightRailUnder, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, hasDoorHandle, paneName, panesUnder, isWallView, gaSize, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
+import { gaWords, layoutRules, nearTrunking, inClearance, leverFouls, handleFouls, nearDoorEdge, onDoorFrame, DOOR_FRAME, depthClashes, wallCrossings, wallName, throughPage, placedAs, overRail, surfaceIn, SUITS, bareTerminalSize, deviceById, gaItemDevice, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, hasDoorHandle, paneName, panesUnder, isWallView, gaSize, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
 import { overCut } from "./plateshape";
-import { PLATE_HOLE_MM, fitPlateText, fitPlateWords, plateFitNote, plateFixing, plateHoles, plateLineSizes, plateRoom, plateTextBox, symbolBox } from "./plates";
+import { PLATE_HOLE_MM, fitPlateWords, plateFitNote, plateFixing, plateHoles, plateLineSizes, plateRoom, plateTextBox, symbolBox } from "./plates";
 import { textWidth } from "./textwidth";
 import { resolveFields } from "./fields";
 import { compile, pinNode, type Circuit } from "./sim";
@@ -25,7 +25,7 @@ import { screenCrossings } from "./schedules";
 import { MOUNTING_NAMES, TERMINAL_KINDS, ampsRating, noShaft } from "./devices";
 import { controllerName, goneOn, modulesOf, moduleTypeName, outputLimit, runs, SECTION_NAMES, sectionLeft, slotAddress, viewsOf, wiresOnGone } from "./modules";
 import { isBlankKey, isGone, isWholeNumber, terminalLabel, terminalName, terminalsWithoutId } from "./terminals";
-import { contactPins, elementName, isAnalogueForm, isInputForm, missingRefs, describeExpectation, plantCommons, pointName, printedPin, signalPins, things } from "./points";
+import { contactPins, elementName, isAnalogueForm, isInputForm, missingRefs, describeExpectation, plantCommons, pointName, signalPins, things } from "./points";
 import type { Conductor, Element, GaItem, IoPoint, Page, PlantItem, PointForm, PortKind, Project, Segment } from "./model";
 import { EARTH_DIST, clone, portLabel, portsMate, plantLabel, supplyMark } from "./model";
 import { benchOf, codeRects, contactKind, contactOperator, contactPole, isolatorAux, getSymbol, isBar, labelBlockRect, localGeometry, mainPoles, ratingBlockRect, requireSymbol, terminalNames } from "./symbols";
@@ -38,7 +38,7 @@ import { elementLocked, keepsTag, numberingLocked } from "./locks";
 import { columnOf } from "./geometry";
 import { isLetteredTag, lettered } from "./designations";
 import { addressChecks } from "./addresses";
-import { address, isMaster, isSlave, isSwitch, lampIn, masterOf, partnerOf, slavesOf, switchPoles } from "./xref";
+import { address, isSlave, isSwitch, lampIn, masterOf, partnerOf, slavesOf, switchPoles } from "./xref";
 import { channelCaps, channelRefuses, channelTypes, drawnOn, fieldPlant, needsChannel, onNetworkOnly, spareShares, spareWanted } from "./design";
 import { portName, wiredOn } from "./network";
 import { channelRefs } from "./otherwire";
@@ -123,7 +123,7 @@ function wiredTerminals(page: Page): Map<string, Set<string>> {
  * released and what's been added since. Either way: a kept tag that no longer
  * says where its part is.
  */
-export function lockChecks(project: Project): Finding[] {
+function lockChecks(project: Project): Finding[] {
   const out: Finding[] = [];
   const on = numberingLocked(project);
   const plantViews = (id: string) => project.pages.flatMap((pg) => pg.elements.filter((e) => e.symbol === "plant-view" && e.params.plant === id).map((e) => e.id));
@@ -603,7 +603,7 @@ function undrawnPoint(project: Project, ref: string): string | undefined {
  * outputs wired to nothing (spare); a module's channels wired to nothing, counted
  * on one line (v0.8 E49); analogue points wired to digital ones.
  */
-export function pointChecks(project: Project): Finding[] {
+function pointChecks(project: Project): Finding[] {
   const out: Finding[] = [];
   const list = things(project);
   for (const e of project.expectations) {
@@ -647,8 +647,6 @@ export function pointChecks(project: Project): Finding[] {
   const kinds = new Map<string, Set<"a" | "d">>();
   let spares = 0;
   for (const item of project.plant) {
-    const tag = plantLabel(item);
-    const lead = item.module ? `Module ${tag}` : `Plant ${tag}`;
     for (const pt of item.points ?? []) {
       // A point with no pins yet (Design) isn't drawn: there's nothing to wire.
       if (!pt.pins.length) continue;
@@ -695,7 +693,7 @@ export function pointChecks(project: Project): Finding[] {
  * their points): two slots at one bus address, modules not drawn or with no
  * pins, a controller with nothing on its rail.
  */
-export function controllerChecks(project: Project): Finding[] {
+function controllerChecks(project: Project): Finding[] {
   const out: Finding[] = [];
   for (const c of project.controllers ?? []) {
     const name = controllerName(project, c);
@@ -726,7 +724,7 @@ export function controllerChecks(project: Project): Finding[] {
  * supplies with one tag, and a block or rail on no supply, which gives out
  * no number.
  */
-export function supplyTagChecks(project: Project): Finding[] {
+function supplyTagChecks(project: Project): Finding[] {
   const out: Finding[] = [];
   const byTag = new Map<number, string[]>();
   for (const d of project.distributions) if (d.tag !== undefined) byTag.set(d.tag, [...(byTag.get(d.tag) ?? []), d.name]);
@@ -792,7 +790,7 @@ export function hiddenNumberChecks(project: Project): Finding[] {
   return out;
 }
 
-export function portChecks(project: Project): Finding[] {
+function portChecks(project: Project): Finding[] {
   const els = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
   const out: Finding[] = [];
   for (const c of project.conductors) {
@@ -834,7 +832,7 @@ export function portChecks(project: Project): Finding[] {
  * and what has to make, *CCT is shorted to 0V when R1-36 makes (sheet 1)*. Worked out on Simulate's circuit, as its own
  * short is while it runs; a join through plain wires, fuses or breakers alone is CK-53's.
  */
-export function contactShortChecks(project: Project, circuit: Circuit): Finding[] {
+function contactShortChecks(project: Project, circuit: Circuit): Finding[] {
   return contactShorts(project, circuit).map((sh) => {
     const page = sh.sheets.length ? project.pages.find((pg) => pg.number === sh.sheets[0]) : undefined;
     return { level: "error" as const, message: shortSaid(sh), ...(page ? { pageId: page.id } : {}), ids: sh.through };
@@ -866,7 +864,7 @@ export function supplyJoinChecks(project: Project): Finding[] {
  * How devices are mounted (v0.8 E378): one on a DIN rail by its device that's on no rail, one screwed to the backplate
  * that sits over a rail.
  */
-export function mountingChecks(project: Project): Finding[] {
+function mountingChecks(project: Project): Finding[] {
   // A part mounted a way its device doesn't tick (v0.9 E3, widening v0.8 E378's two).
   const out: Finding[] = [];
   for (const page of project.pages)
@@ -916,7 +914,7 @@ export function cutoutChecks(project: Project): Finding[] {
  * handle itself, a lever's or a rotary's (v0.9 E95: only a lever's swing was looked at, so a lamp on its boss said
  * nothing until it was moved into the swing).
  */
-export function leverChecks(project: Project): Finding[] {
+function leverChecks(project: Project): Finding[] {
   const out: Finding[] = [];
   for (const page of project.pages) {
     if (page.ga?.view !== "door-front") continue;
@@ -933,7 +931,7 @@ export function leverChecks(project: Project): Finding[] {
 }
 
 /** A part on a door that's on the frame inside it (v0.9 E190), where the panel has one: what goes through or is fixed there would be on the frame. */
-export function doorFrameChecks(project: Project): Finding[] {
+function doorFrameChecks(project: Project): Finding[] {
   return project.pages.flatMap((page) =>
     onDoorFrame(project, page).map(({ it, gap, edge }) => ({
       level: "warning" as const,
@@ -948,7 +946,7 @@ export function doorFrameChecks(project: Project): Finding[] {
  * A door switch, a light or a generic part on a framed panel's side or top, not over the frame (v0.9 E267, CK-138): it
  * would have to be fixed through the enclosure's skin. Over a post or a rail it's fixed to the frame's own holes.
  */
-export function offFrameChecks(project: Project): Finding[] {
+function offFrameChecks(project: Project): Finding[] {
   if (!project.panel?.frame) return [];
   return project.pages
     .filter((p) => p.ga?.view === "side-left" || p.ga?.view === "side-right" || p.ga?.view === "top")
@@ -965,7 +963,7 @@ export function offFrameChecks(project: Project): Finding[] {
 }
 
 /** A door's parts and plates too near its edge (v0.9 E96), by the panel's *Door edge clearance*: a warning each. */
-export function doorEdgeChecks(project: Project): Finding[] {
+function doorEdgeChecks(project: Project): Finding[] {
   const room = layoutRules(project).doorEdge;
   return project.pages.flatMap((page) =>
     nearDoorEdge(project, page, room).map(({ it, gap, plate }) => ({
@@ -978,7 +976,7 @@ export function doorEdgeChecks(project: Project): Finding[] {
 }
 
 /** Parts that meet inside the enclosure by their depths (v0.9 E4), naming both. Only where every depth is set. */
-export function depthChecks(project: Project): Finding[] {
+function depthChecks(project: Project): Finding[] {
   return depthClashes(project).map(({ a, b }) => ({
     level: "warning" as const,
     message: `${sheetName(a.page)}: ${gaItemName(project, a.it) || "a device"} meets ${gaItemName(project, b.it) || "a device"} on ${sheetName(b.page)} inside the enclosure (depths ${a.d} and ${b.d} mm)`,
@@ -1010,7 +1008,7 @@ export function cutDescriptionChecks(project: Project): Finding[] {
 }
 
 /** Label plates' tags (v0.8 E372): two with one, should a file ever hold them (each is given the next, never reused). */
-export function plateTagChecks(project: Project): Finding[] {
+function plateTagChecks(project: Project): Finding[] {
   const out: Finding[] = [];
   const byTag = new Map<number, { it: GaItem; page: Page }[]>();
   for (const page of project.pages)
@@ -1020,7 +1018,7 @@ export function plateTagChecks(project: Project): Finding[] {
   return out;
 }
 
-export function polesChecks(project: Project): Finding[] {
+function polesChecks(project: Project): Finding[] {
   const out: Finding[] = [];
   for (const page of project.pages) {
     if (page.ga) continue;
@@ -1161,7 +1159,7 @@ export function jumperChecks(project: Project): Finding[] {
   return out;
 }
 
-export function deviceDiffersChecks(project: Project): Finding[] {
+function deviceDiffersChecks(project: Project): Finding[] {
   const out: Finding[] = [];
   // A plant whose terminals aren't its device's, by their numbers alone (v0.9 E232): said, not warned of, as it can be
   // meant, and one line a plant. An id, a group or their order reading otherwise is said on its page in Design.
@@ -1197,7 +1195,7 @@ export function deviceDiffersChecks(project: Project): Finding[] {
  * A distribution block needs a way for each wire drawn onto it (v0.5 A23): a
  * device picked for it with fewer ways is too small.
  */
-export function blockWaysChecks(project: Project): Finding[] {
+function blockWaysChecks(project: Project): Finding[] {
   const out: Finding[] = [...panChecks(project), ...panLineChecks(project)];
   for (const page of project.pages) {
     if (page.ga) continue;
@@ -1225,7 +1223,7 @@ const LINE_NAMES = ["L1", "L2", "L3"];
  * said too, where the breaker is as wide as its poles and so puts it on a line. One not wired yet is passed over, and a
  * board of single pole ways has no lines marked to compare.
  */
-export function panLineChecks(project: Project): Finding[] {
+function panLineChecks(project: Project): Finding[] {
   const out: Finding[] = [];
   const and = (xs: string[]) => (xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
   for (const { it, page, seat, els } of panSeats(project)) {
@@ -1259,7 +1257,7 @@ export function panLineChecks(project: Project): Finding[] {
  * ways are Draft's (v0.9 E277): its lines fed by nothing marked *Pan incomer*, or by two things; a part wired straight to
  * its lines with no *Pan way*, or that no way takes; one given a way on a pan it isn't wired straight to.
  */
-export function panChecks(project: Project): Finding[] {
+function panChecks(project: Project): Finding[] {
   const out: Finding[] = [];
   const ways = panWays(project);
   for (const { it, page } of pansOf(project)) {
@@ -1302,7 +1300,7 @@ export function panChecks(project: Project): Finding[] {
  * terminal's, and one number on two wires (terminals of different strips in
  * the same place).
  */
-export function terminalNumberChecks(project: Project): Finding[] {
+function terminalNumberChecks(project: Project): Finding[] {
   const out: Finding[] = [];
   const seen = new Map<string, string[]>();
   for (const c of project.conductors) {
@@ -1343,7 +1341,7 @@ function gaItemName(project: Project, it: { refs?: string[]; module?: string; ta
 }
 
 /** A project worked on in Design: it has systems, a controller, or plant with Design's fields. */
-export function usesDesign(project: Project): boolean {
+function usesDesign(project: Project): boolean {
   if (project.systems?.length || project.controllers?.length || project.networks?.length) return true;
   return project.plant.some((p) => p.system || p.connects || p.interlocks?.length || (p.points ?? []).some((q) => q.signal || q.goesTo || q.channel));
 }
@@ -1367,7 +1365,7 @@ const NOT_A_BODY = new Set(["busbar", "rail", "terminal", "junction", "text", "b
  * another part's body or label block. Nothing moves by itself: drag the
  * label clear (T14).
  */
-export function labelOverlaps(project: Project): Finding[] {
+function labelOverlaps(project: Project): Finding[] {
   const out: Finding[] = [];
   const over = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }) =>
     Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0.15 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0.15;
@@ -1427,7 +1425,7 @@ export function uncolouredWires(project: Project): Finding[] {
  * A wire's number or colour code that still sits on another wire or a part once placed where it has room (v0.8 E153,
  * CK-85): said, as a label over a part is (CK-11), to slide it clear along its wire. Nothing moves by itself.
  */
-export function wireTextOverlaps(project: Project): Finding[] {
+function wireTextOverlaps(project: Project): Finding[] {
   const out: Finding[] = [];
   for (const page of project.pages) {
     if (page.ga) continue;

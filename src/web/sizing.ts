@@ -7,7 +7,7 @@ export type Edge = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
 export const EDGES: Edge[] = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];
 /** The least a window is sized to (v0.9 E146; it was 380 × 160). */
 export const LEAST = { w: 500, h: 300 };
-export interface Box {
+interface Box {
   x: number;
   y: number;
   w: number;

@@ -36,7 +36,7 @@ interface Box extends Rect {
 }
 
 /** Where a set of boxes moves to line up on `how` against `target`. */
-export function alignDeltas(boxes: Box[], how: AlignHow, target: Rect): Map<string, Vec> {
+function alignDeltas(boxes: Box[], how: AlignHow, target: Rect): Map<string, Vec> {
   const out = new Map<string, Vec>();
   for (const b of boxes) {
     let dx = 0;
@@ -53,7 +53,7 @@ export function alignDeltas(boxes: Box[], how: AlignHow, target: Rect): Map<stri
 }
 
 /** Equal gaps between bodies, the outer two staying put. */
-export function distributeDeltas(boxes: Box[], how: DistributeHow): Map<string, Vec> {
+function distributeDeltas(boxes: Box[], how: DistributeHow): Map<string, Vec> {
   const across = how === "across";
   const start = (b: Box) => (across ? b.x : b.y);
   const size = (b: Box) => (across ? b.w : b.h);

@@ -23,7 +23,7 @@
 import { withDevice } from "./drives";
 import type { Condition, Element, Expectation, Project } from "./model";
 import { roleFeeds, plantLabel } from "./model";
-import { contactPins, isAnalogueForm, linePins, throughPins, pinWithRole, plantCommons, pointName, pointRef, signalPins } from "./points";
+import { contactPins, linePins, throughPins, plantCommons, pointName, pointRef, signalPins } from "./points";
 import { outputLimit, viewsOf } from "./modules";
 import { requireSymbol, changeoverTerms, contactKind, contactName, contactOperator, isolatorAux, mainPoles, isTimerCoil, pushPoles, roleTerminal, selectorPoles, selectorPositions, supplyRoles } from "./symbols";
 import { hasIsolator, socketBuilt, socketLines, socketNeutral } from "./sockets";
@@ -196,7 +196,7 @@ export interface SimState {
 }
 
 /** Delay in seconds from text like "10s", "500ms", "2m", "10". */
-export function parseDelay(text: unknown): number {
+function parseDelay(text: unknown): number {
   const m = /^\s*([\d.]+)\s*(ms|s|m|min)?\s*$/i.exec(String(text ?? ""));
   if (!m) return 0;
   const n = Number(m[1]);
@@ -471,7 +471,6 @@ export function compile(project: Project): Circuit {
   }
   // Plant points (controller.md §6), once per device, on its own pins.
   for (const item of project.plant) {
-    const tag = plantLabel(item);
     const pn = (t: string) => pinNode(item.id, t);
     const views = viewsOf(project, item.id);
     // Its plant commons (v0.6 E14): the return of its digital points that have no Return of their own.
@@ -622,7 +621,7 @@ export function conditionMet(c: Circuit, s: SimState, cond: Condition): boolean 
 }
 
 /** One or two conditions, joined. */
-export function conditionsMet(c: Circuit, s: SimState, when: Condition[], join: "and" | "or" = "and"): boolean {
+function conditionsMet(c: Circuit, s: SimState, when: Condition[], join: "and" | "or" = "and"): boolean {
   if (!when.length) return false;
   return join === "or" ? when.some((x) => conditionMet(c, s, x)) : when.every((x) => conditionMet(c, s, x));
 }
@@ -768,7 +767,7 @@ function liveSupplies(c: Circuit, s: SimState, uf: UnionFind, backups?: Set<stri
 }
 
 /** A part or link on the way current takes (v0.6 E17): between two nodes, its element; a live supply's own, `virtual`. */
-export interface FlowEdge {
+interface FlowEdge {
   a: string;
   b: string;
   el: string;
@@ -1177,7 +1176,7 @@ export type Action = { do: "toggle"; el: string; back?: true } | { do: "press"; 
  * stops). "Should be … when …" is only judged at rest, so an input that
  * follows a few seconds behind isn't red while it catches up.
  */
-export function atRest(c: Circuit, s: SimState, only?: Set<string>): boolean {
+function atRest(c: Circuit, s: SimState, only?: Set<string>): boolean {
   for (const [id, t] of c.timers) {
     if (t.mode === "flash-on" || t.mode === "flash-off") continue;
     if (only && !only.has(id)) continue;
@@ -1241,7 +1240,7 @@ export function timersFor(c: Circuit, e: Expectation): Set<string> {
 }
 
 /** What the given things depend on: the inputs that can change them, and every load, output and part passed on the way. */
-export function trace(c: Circuit, refs: string[]): { inputs: Set<string>; seen: Set<string> } {
+function trace(c: Circuit, refs: string[]): { inputs: Set<string>; seen: Set<string> } {
   const uf = new UnionFind();
   const rails = new Set([...c.supplies.flatMap((x) => [...x.phases, ...x.ret]), ...c.railNodes]);
   for (const l of c.links) if (!rails.has(l.a) && !rails.has(l.b)) uf.union(l.a, l.b);
@@ -1311,7 +1310,7 @@ export function describeAction(c: Circuit, a: Action, inputLabel = true): string
  * its arrows by role, Line, L1 to L3, +V and -V feeding, and Neutral, 0V or M
  * the return.
  */
-export function supplySystem(el: Element): { phases: string[]; ret: string | null } {
+function supplySystem(el: Element): { phases: string[]; ret: string | null } {
   const roles = supplyRoles(el);
   const ret = roles.find((r) => !roleFeeds(r));
   return { phases: roles.filter(roleFeeds).map(roleTerminal), ret: ret ? roleTerminal(ret) : null };

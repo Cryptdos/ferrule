@@ -81,7 +81,7 @@ export function ownParam(el: Pick<Element, "symbol" | "params">, key: string): P
 }
 
 /** One property a part's device sets (v0.8 E291): the row, the device's value, and the part's own. */
-export interface DrivenParam {
+interface DrivenParam {
   drive: Drive;
   value: ParamValue;
   own: ParamValue;
@@ -109,11 +109,6 @@ export function partDriven(project: Project, el: Element): DrivenParam[] {
     else out.push({ drive: d, value, own: ownParam(el, d.param) });
   }
   return out;
-}
-
-/** A device's value for one of a part's params, where it sets it (v0.8 E291). */
-export function drivenValue(project: Project, el: Element, key: string): DrivenParam | undefined {
-  return partDriven(project, el).find((x) => x.drive.param === key);
 }
 
 /** What the part is drawn and simulated with from its device (v0.8 E291): the settings that change no terminal. */
@@ -162,7 +157,7 @@ export function earthBarDiffers(project: Project, it: GaItem): ReturnType<typeof
 // A device's chips (v0.8 E290): what matters for its kind, short and labelled, on its row and its page's heading.
 
 /** One chip: *Takes 24 V AC*, *Draw not set* (amber). */
-export interface DeviceChip {
+interface DeviceChip {
   key: string;
   label: string;
   text: string;

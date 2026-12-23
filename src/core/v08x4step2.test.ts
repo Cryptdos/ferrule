@@ -7,7 +7,7 @@ import { checkProject } from "./checks";
 import { addController, addModule, generateModule } from "./controllers";
 import { newProject, type Element } from "./model";
 import { channelItems, channelsFree, elsewhereByView, moduleTitle, undrawnChannels, channelRuns, type ModulePattern } from "./modules";
-import { addElement, addPage, connect, deleteElements, deletePage, duplicateElements, placePlantView, setPlantViewTerminals, setViewChannels } from "./ops";
+import { addElement, addPage, connect, deleteElements, deletePage, placePlantView, setPlantViewTerminals, setViewChannels } from "./ops";
 import { parseProject } from "./validate";
 import { terminalLabel } from "./terminals";
 import { FORMAT_VERSION } from "./model";

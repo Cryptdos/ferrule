@@ -71,7 +71,7 @@ import { saveSheetTemplate, stampTemplate } from "../core/templates";
 
 type End = [Element, string];
 
-export interface Cp01 {
+interface Cp01 {
   project: Project;
   /** Plant by a short name, for tests. */
   plant: Record<string, PlantItem>;

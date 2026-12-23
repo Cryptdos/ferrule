@@ -24,7 +24,7 @@ export const canStand = (page: Page, it: GaItem): boolean => it.kind === "device
 const OFF = 40;
 const r2 = (v: number) => Math.round(v * 100) / 100;
 /** Where a part stands on another: its foot on its top edge, its middle over it. */
-export function standAt(under: GaItem, it: Pick<GaItem, "x" | "w" | "h">): { x: number; y: number } {
+function standAt(under: GaItem, it: Pick<GaItem, "x" | "w" | "h">): { x: number; y: number } {
   const mid = Math.max(under.x, Math.min(under.x + under.w, it.x + it.w / 2));
   return { x: r2(mid - it.w / 2), y: r2(under.y - it.h) };
 }

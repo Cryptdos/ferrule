@@ -12,14 +12,14 @@
  */
 
 /** What a level is, as it shows on the line: its fuse or its knife (the rest plain). */
-export type LevelMarkKind = "fuseTerminal" | "disconnectTerminal";
+type LevelMarkKind = "fuseTerminal" | "disconnectTerminal";
 
-export interface LineWord {
+interface LineWord {
   text: string;
   /** Its middle, across the strip from the line's middle. */
   at: number;
 }
-export interface LineMark {
+interface LineMark {
   level: number;
   kind: LevelMarkKind;
   /** Its middle, across the strip from the line's middle, and its length that way; its width along the strip. */
@@ -27,7 +27,7 @@ export interface LineMark {
   len: number;
   w: number;
 }
-export interface BlockLine {
+interface BlockLine {
   words: LineWord[];
   /** Its levels' jumpers (v0.9 E375): each a bar across the block, its middle across the strip, and its thickness. */
   jumps: { level: number; at: number; h: number }[];
@@ -38,7 +38,7 @@ export interface BlockLine {
 }
 
 /** A block's numbers and its levels' kinds, upper first, and its width along the strip. */
-export interface LineBlock {
+interface LineBlock {
   words: string[];
   kinds: string[];
   along: number;

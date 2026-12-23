@@ -16,7 +16,7 @@ import { displayTag } from "./tags";
 import { isProtective } from "./symbols";
 import type { Element, Project } from "./model";
 
-export interface ContactShort {
+interface ContactShort {
   /** What the line and the return are called: their distributions' names (CCT, 0V), or the supply's. */
   line: string;
   ret: string;

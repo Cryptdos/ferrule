@@ -3,7 +3,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { checkProject } from "./checks";
-import { addController, addModule, addModuleFromDevice, addSpareSlot, deleteController, generateModule, moveSlot, placeModulesOnGa, removeSlot, saveModuleDevice, updateController, updateModule } from "./controllers";
+import { addController, addModule, addModuleFromDevice, addSpareSlot, deleteController, generateModule, moveSlot, placeModulesOnGa, removeSlot, saveModuleDevice, updateModule } from "./controllers";
 import { gaCandidates } from "./ga";
 import { billOfMaterials, ioSchedule, plantPointsSchedule } from "./schedules";
 import { newProject, type Project } from "./model";

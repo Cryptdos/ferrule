@@ -14,7 +14,7 @@ import { collisionSuffix } from "./numbering";
 import { coilType, contactKind, contactMarkMap, contactPole, isolatorAux, isTimerCoil, parseMade, positionCode, pushPoles, selectorNames, selectorPoles, selectorPositions, type CoilType, type Prim } from "./symbols";
 
 // A selector or a push button drives the contacts drawn apart from it (v0.8 E363), as a coil does.
-export const MASTER_SYMBOLS = new Set(["coil", "selector", "pushbutton"]);
+const MASTER_SYMBOLS = new Set(["coil", "selector", "pushbutton"]);
 const SLAVE_SYMBOLS = new Set(["contact"]);
 
 export function isMaster(el: Element): boolean {
@@ -43,7 +43,7 @@ export function isSlave(el: Element): boolean {
   return SLAVE_SYMBOLS.has(el.symbol) || (el.symbol === "isolator" && el.params.function === "contactor");
 }
 
-export interface Located {
+interface Located {
   el: Element;
   page: Page;
 }
@@ -159,7 +159,7 @@ export function isTimed(project: Project, el: Element): boolean {
  * Printed terminal marks of a contact, e.g. "21-24"; a timed one "15-18". Draft numbers its pole; its
  * coil's type numbers the rest (v0.8 E75, `contactMarkMap`); a device doesn't change them (v0.5 A70).
  */
-export function contactMarks(el: Element, coil?: CoilType, timed = false): string {
+function contactMarks(el: Element, coil?: CoilType, timed = false): string {
   if (el.symbol === "isolator") {
     const n = typeof el.params.poles === "number" ? el.params.poles : 3;
     return `1-${2 * n}`;
@@ -193,10 +193,10 @@ export function printedTerminal(project: Project, el: Element, terminal: string)
   return contactMarkAt(project, el, terminal);
 }
 /** A lamp's terminals by what they are (v0.8 E151): kept as +V, -V and LT in the file, named C, S and T. */
-export const LAMP_TERMINALS: Record<string, string> = { "-V": "C", "+V": "S", LT: "T" };
+const LAMP_TERMINALS: Record<string, string> = { "-V": "C", "+V": "S", LT: "T" };
 
 /** An illuminated push button's lamp's (v0.9 E156): X1 and X2, apart from its contacts' 13 and 14. */
-export const BUTTON_LAMP_TERMINALS: Record<string, string> = { "+V": "X1", "-V": "X2", LT: "T" };
+const BUTTON_LAMP_TERMINALS: Record<string, string> = { "+V": "X1", "-V": "X2", LT: "T" };
 
 /**
  * Rows of a coil's contact table (v0.8 E154): each a pole, a kind and a place, `/2`, `NC`, `8-16`. In pole order; a
@@ -252,7 +252,7 @@ export function contactRows(project: Project, el: Element): { row: [string, stri
  * row a pole, the switch's own (`/1`) and those drawn apart (`/3`, with where), each its positions made as `1` and `0`
  * in the head's order: drawn as dots. A row's id is the contact apart, or none.
  */
-export function positionRows(project: Project, el: Element): { row: [string, string, string]; id: string }[] {
+function positionRows(project: Project, el: Element): { row: [string, string, string]; id: string }[] {
   if (el.symbol !== "selector" || el.params.table !== true) return [];
   const here = locate(project, el.id)?.page;
   const pos = selectorPositions(el);

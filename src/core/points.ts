@@ -60,7 +60,7 @@ export function roleOfWord(word: string): PinRole | undefined {
   return (Object.keys(ROLE_WORDS) as PinRole[]).find((r) => r === t);
 }
 /** The words a form's roles are written with, *Signal or Return*. */
-export function roleWordsFor(form: PointForm): string {
+function roleWordsFor(form: PointForm): string {
   const w = POINT_ROLES[form].map((r) => ROLE_WORDS[r.role]);
   return w.length < 2 ? (w[0] ?? "") : `${w.slice(0, -1).join(", ")} or ${w[w.length - 1]}`;
 }
@@ -102,7 +102,7 @@ const bare = (pin: string) => pin.split(".").pop()!.toUpperCase();
  * START, RUN…) a powered input; any other pair a contact (volt-free, as
  * RUNNING, FAULT, PROVEN usually are). Changed in the pins table as needed.
  */
-export function guessForm(name: string, pins: string[], roles: PinRole[] = []): PointForm {
+function guessForm(name: string, pins: string[], roles: PinRole[] = []): PointForm {
   const byName = guessByName(name, pins);
   // Roles written in the line (v0.9 E340) weigh in: the guess where it has them all, else the first form that has.
   if (!roles.length || roles.every((r) => !roleMisfit(r, byName))) return byName;
@@ -547,17 +547,8 @@ export function things(project: Project): Thing[] {
   return out;
 }
 
-/** A point by its ref. */
-export function pointByRef(project: Project, ref: string): { item: PlantItem; point: IoPoint } | null {
-  const r = parsePointRef(ref);
-  if (!r) return null;
-  const item = project.plant.find((p) => p.id === r.plant);
-  const point = item?.points?.find((p) => p.name === r.point);
-  return item && point ? { item, point } : null;
-}
-
 /** A condition in words: "R3-12 energised". */
-export function describeCondition(project: Project, c: Condition, list = things(project)): string {
+function describeCondition(project: Project, c: Condition, list = things(project)): string {
   const t = list.find((x) => x.ref === c.ref);
   if (!t) return `(missing) ${c.on ? "on" : "off"}`;
   return `${t.name} ${c.on ? t.onWord : t.offWord}`;

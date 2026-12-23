@@ -10,7 +10,7 @@
 import type { PlantItem, Project } from "../core/model";
 
 /** A tag read as its family, its unit number and what follows it (v0.9 E295); none where it has no unit number. */
-export function tagShape(tag: string): { family: string; number: string; letters: string } | undefined {
+function tagShape(tag: string): { family: string; number: string; letters: string } | undefined {
   const segs = tag.split("-");
   for (let i = segs.length - 1; i >= 1; i--) {
     if (!/^\d+[A-Za-z]*$/.test(segs[i]!)) continue;

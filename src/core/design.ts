@@ -225,7 +225,7 @@ export function universalChannels(project: Project | null, dev: { id?: string; m
 }
 
 /** A channel as named in a reason (v0.8 E340): its module's tag and its own name, as Check names a channel, *A5-20:IO3*. */
-export const channelName = (module: PlantItem, channel: IoPoint): string => `${plantLabel(module)}:${channel.name}`;
+const channelName = (module: PlantItem, channel: IoPoint): string => `${plantLabel(module)}:${channel.name}`;
 
 /** A channel's kind, as its badge says: its one type, UI (a universal input) or UIO (v0.6 E24). */
 export function channelKind(module: PlantItem, channel: IoPoint): IoType | "UI" | "UIO" | undefined {
@@ -632,7 +632,7 @@ export function addDesignPlant(project: Project, system = "", after?: string): P
 }
 
 /** Put plant into the project's list after a given item, or after the last of its system, or at the end. */
-export function insertPlant(project: Project, it: PlantItem, after?: string): void {
+function insertPlant(project: Project, it: PlantItem, after?: string): void {
   let i = after ? project.plant.findIndex((p) => p.id === after) : -1;
   if (i < 0) {
     for (let k = project.plant.length - 1; k >= 0; k--) {
@@ -717,7 +717,6 @@ export function updateChannel(project: Project, moduleId: string, name: string, 
 }
 
 function editDesignPoint(project: Project, it: PlantItem, name: string, patch: PointDesign): void {
-  const plantId = it.id;
   const p = it.points?.find((q) => q.name === name);
   if (!p) throw new OpError(`No point "${name}"`);
   if (patch.name !== undefined) {
@@ -831,7 +830,7 @@ export function channelText(project: Project, ref: ChannelRef | undefined): stri
 // copy rows, with no idea what kind of plant they are.
 
 /** Which number of a tag Duplicate steps (v0.4.x T8), or none: tags left for Renumber. */
-export type TagStep = "last" | "first" | "blank";
+type TagStep = "last" | "first" | "blank";
 
 /**
  * A tag moved on by `by`: its last number plus `by`, keeping leading zeros
