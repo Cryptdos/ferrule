@@ -1,4 +1,5 @@
 <script lang="ts">
+  import CompactSwitch from "./CompactSwitch.svelte";
   import { listKeys, revealPicked, onHead } from "../listkeys";
   import { tick as settled, untrack, type Snippet } from "svelte";
   /**
@@ -215,6 +216,23 @@
       void settled().then(() => revealPicked(scrollBox));
     });
   });
+  /** *Compact* (v0.9 E367), on to start (E363), kept on this machine: a row on one line. */
+  const COMPACT = "ferrule.ctrlList.compact";
+  let compact = $state(((): boolean => {
+    try {
+      return localStorage.getItem(COMPACT) !== "0";
+    } catch {
+      return true;
+    }
+  })());
+  function setCompact(on: boolean) {
+    compact = on;
+    try {
+      localStorage.setItem(COMPACT, on ? "1" : "0");
+    } catch {
+      /* kept for this session only */
+    }
+  }
 </script>
 
 <div class="cview" bind:this={view}>
@@ -230,11 +248,13 @@
   >
     <!-- Controller's own, from the bar (v0.8 E348): + Module, Unallocate, Suggest…, with its list. -->
     {#if actions}<div class="acts">{@render actions()}</div>{/if}
-    <div class="scroll" use:listKeys={{ editor, name: "Modules" }} bind:this={scrollBox}>
+    <div class="scroll" class:compact use:listKeys={{ editor, name: "Modules" }} bind:this={scrollBox}>
       <!-- Its Check chip (v0.8 E348): only the modules Check flags. -->
       <div class="chiprow" role="group" aria-label="Show">
         <button class="chip" class:on={!onlyCheck} onclick={() => (onlyCheck = false)}>All</button>
         <button class="chip" class:on={onlyCheck} onclick={() => (onlyCheck = true)} title="The modules Check flags">Check {flaggedMods}</button>
+        <span class="grow"></span>
+        <CompactSwitch checked={compact} onchange={setCompact} />
       </div>
       <div class="urow" class:some={left.length > 0} title="Drag a point here to take it off its channel">
         <span><strong>Unallocated</strong><span class="dim">&nbsp;· drag here to take off</span></span>
@@ -601,6 +621,7 @@
   }
   .chiprow {
     display: flex;
+    align-items: center;
     gap: 4px;
     padding: 6px 12px;
     border-bottom: 1px solid var(--line);
@@ -721,6 +742,18 @@
   .crow .fold {
     display: inline-block;
     width: 12px;
+  }
+  /* Compact (v0.9 E367): a row on one line, what it is beside its name. */
+  .compact .mrow {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    padding-top: 3px;
+    padding-bottom: 3px;
+  }
+  .compact .mrow > .dim {
+    grid-column: auto !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .mrow {
     display: grid;
