@@ -297,7 +297,8 @@ function fittedModel(project: Project, page: Page, it: GaItem, kind: Fitted, s: 
     case "switch":
       return switchModel(s, poles, amps);
     case "blockSwitch":
-      return blockSwitchModel(s, poles, { amps, prints: dev?.prints ?? "" }, dev?.handleColours === "black-grey");
+      // Worked from the door (v0.9 E360): its body shows I and O by its coupling, a pointer on it.
+      return blockSwitchModel(s, poles, { amps, prints: dev?.prints ?? "" }, dev?.handleColours === "black-grey", el?.params.operator === "door");
     case "rotary":
       return rotaryModel(s, Math.max(2, poles), el?.params.operator === "door");
     case "relay":

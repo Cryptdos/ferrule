@@ -470,7 +470,7 @@ export function upsModel(s: Size, out: string, ac = false): Solid[] {
  * *Handle colours*), *I ON* on white at the hub's top right and *O OFF* on green at its left, behind it; what it prints at
  * its right, its rating over its *Prints* and poles. Drawn at a real one's size (`blockSize`) and made its own.
  */
-export function blockSwitchModel(s: Size, poles: number, says: { amps: string; prints: string }, black = false): Solid[] {
+export function blockSwitchModel(s: Size, poles: number, says: { amps: string; prints: string }, black = false, door = false): Solid[] {
   const [W, H, D] = [blockSize.w, blockSize.h, blockSize.d];
   const n = Math.max(3, Math.min(4, poles));
   const p = W / n;
@@ -522,6 +522,17 @@ export function blockSwitchModel(s: Size, poles: number, says: { amps: string; p
   out.push(box(119, 84, Z + 0.4, 131, 88, Z + 0.5, "#2a9a4b"));
   // The socket a side handle's shaft would go in.
   out.push(turned(60, 40, [[4, W], [9, W], [9, W + 1.2], [4, W + 1.2], [4, W]], "#c9cdd1", { axis: "x", ...steel }), turned(60, 40, [[0, W], [4, W], [4, W + 0.2], [0, W + 0.2]], DARK, { axis: "x" }));
+  // Worked from the door (v0.9 E360): no paddle; its shaft's coupling on its hub, a pointer on it that turns with the handle,
+  // and *I* and *O* by it, as a real one's body has, so whether it's on shows without looking at the door.
+  if (door) {
+    out.push(round(cx, cy, 19, Z, 79, HUB, { m: "gloss", e: 1 }));
+    // Where its pointer is: off across to the left, on tilted up to the left (BLOCK_TURN).
+    out.push(text(cx - 13, cy - 27, Z + 0.5, 7, "I", TONE.white), text(cx - 29, cy + 2.5, Z + 0.5, 7, "O", TONE.white));
+    out.push(
+      group("turn", [cx, cy], [round(cx, cy, 9, 79, 86, "#c9cdd1", { ...steel, sides: 8 }), box(cx - 2.6, cy - 17, 86, cx + 2.6, cy - 3, 87.5, TONE.white), box(cx - 3.2, cy - 3.2, 86, cx + 3.2, cy + 3.2, 88, DARK)], { turn: BLOCK_TURN.off }),
+    );
+    return scaled(out, s.w / W, s.h / H, s.d / D);
+  }
   // Its lever: a broad moulded paddle, widest over its hub and tapering to both ends, the long end the longer.
   const pad = (k: number, e: number): [number, number][] =>
     (
@@ -593,7 +604,19 @@ export function rotaryModel(s: Size, poles: number, door: boolean): Solid[] {
   for (const y of [0, s.h - end * 0.8]) out.push(box(0.5, y, top * 0.55, s.w - 0.5, y + end * 0.8, top * 0.86, "#9fc3dd", { m: "clear" }));
   const [cx, cy] = [s.w / 2, s.h / 2];
   const r = Math.min(s.w, s.h - end * 1.6) * 0.36;
-  if (door) return [...out, round(cx, cy, r * 0.5, top, s.d, "#708593", { m: "gloss" })];
+  // Worked from the door (v0.9 E360): the socket its shaft goes in on a coupling that turns with the handle, a white
+  // pointer on it, and *I* and *O* by it, so its body shows whether it's on.
+  if (door) {
+    const t = Math.min(r * 0.45, 5);
+    return [
+      ...out,
+      round(cx, cy, r, top, top + (s.d - top) * 0.3, "#708593", { m: "gloss" }),
+      // Off straight up, on a quarter turn to the right.
+      text(cx, cy - r * 0.74, top + (s.d - top) * 0.3 + 0.05, t, "O", TONE.white),
+      text(cx + r * 0.76, cy + t * 0.35, top + (s.d - top) * 0.3 + 0.05, t, "I", TONE.white),
+      group("turn", [cx, cy], [round(cx, cy, r * 0.5, top + (s.d - top) * 0.3, s.d, "#8ba0ae", { m: "gloss" }), box(cx - r * 0.06, cy - r * 0.48, s.d, cx + r * 0.06, cy - r * 0.12, s.d + 0.2, TONE.white)], { turn: 0 }),
+    ];
+  }
   return [
     ...out,
     round(cx, cy, r, top, top + (s.d - top) * 0.3, "#708593", { m: "gloss" }),
