@@ -34,7 +34,7 @@ describe("E282: Design's bar", () => {
     const at = bar.indexOf("<!-- Design's bar (v0.9 E42");
     const seg = bar.slice(at, bar.indexOf("{:else}", at));
     expect([...seg.matchAll(/>(Equipment|Parts|Controller|Network)<\/button>/g)].map((m) => m[1])).toEqual(["Equipment", "Parts", "Controller", "Network"]);
-    expect([...seg.matchAll(/ label="([^"]+)"/g)].map((m) => m[1])).toEqual(["Check", "Schedules", "Expectations…", "Devices"]);
+    expect([...seg.matchAll(/ label="([^"]+)"/g)].map((m) => m[1])).toEqual(["Check", "Schedules", "Import…", "Expectations…", "Devices"]);
     expect(seg).not.toMatch(/Devices…|Templates…|Import points…|To draw…|Suggest…/);
     expect(seg).toContain(">Place as sheet</button>");
   });
