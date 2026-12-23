@@ -155,7 +155,7 @@ Settled, and not to creep back.
   - **P1.** List, page, fly-out.
   - **P2.** The list's head holds the list's actions, then the search, then filter chips with counts.
   - **P3.** A list's rows: grouped under folding headings with counts; the tag bold, its description under it, its kinds as badges, Check's mark at the right where it has something to say.
-  - **P4.** A page's head: icon tile, title, one-line summary; at the right, icon buttons that light while what they open is open.
+  - **P4.** A page's head: icon tile, title, one-line summary; at the right, icon buttons that light while what they open is open. Widened by v0.9 E394: a page whose settings are few and short holds them in its head, on the summary's line, each edited where it's shown (the controller's page: its description, module count, *Spare IO wanted* and *Module views*).
   - **P5.** The ··· menu holds the now-and-then: *Delete* in red, last.
   - **P6.** Cards: icon, title, count, *?*, and the card's own action at its right.
   - **P7.** Row actions as icons, with badges for what's left to do.

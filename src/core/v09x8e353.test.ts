@@ -9,7 +9,8 @@ describe("v0.9 E353", () => {
     expect(s).toMatch(/\.cpage \{[^}]*flex-direction: column;[^}]*overflow: auto;/);
     expect(s).toMatch(/\.card \{[^}]*overflow: hidden;/);
     expect(s).toMatch(/\.cpage > :global\(\*\) \{\s*flex-shrink: 0;\s*\}/);
-    // Its settings are there whatever was picked before: the controller's page shows them under its head.
-    expect(s).toContain('{#if ctrlPage || (editor.designPick.controller === c.id && !editor.designPick.plant.length)}');
+    // Its settings are there whatever was picked before: on the controller's page, in its head since v0.9 E394.
+    expect(s).toContain('{#if ctrlPage}');
+    expect(s).toContain('<span class="pt-sub hline"><ControllerProps {editor} part="head" id={c.id} /></span>');
   });
 });

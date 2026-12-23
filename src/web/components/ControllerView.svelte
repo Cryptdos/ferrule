@@ -475,15 +475,15 @@
             {/if}
           {:else}
             {#if ctrlPage}
-              <!-- The controller's page as every page (v0.9 E327, R54's P4 and P5): its head, its settings in place under
-                   it, and *Delete* in its ···. Its *Prefix* went with v0.9 E288. -->
+              <!-- The controller's page as every page (v0.9 E327, R54's P4 and P5): its head, its settings on the line
+                   under its tag (v0.9 E394, P4 widened: a card under the head before), and *Delete* in its ···. Its
+                   *Prefix* went with v0.9 E288. -->
               <div class="phead">
                 <span class="pt-tile"><Icon name="controllers" size={18} /></span>
-                <div class="pt-ptitle">
+                <div class="pt-ptitle fill">
                   <strong class="pt-tag">{controllerTag(editor.project, c)}</strong>
-                  <span class="pt-sub">the panel's controller · {c.slots.length} module{c.slots.length === 1 ? "" : "s"}</span>
+                  <span class="pt-sub hline"><ControllerProps {editor} part="head" id={c.id} /></span>
                 </div>
-                <span class="grow"></span>
                 <button class="icon" class:active={modMenu === `ctrl:${c.id}`} onclick={() => (modMenu = modMenu === `ctrl:${c.id}` ? "" : `ctrl:${c.id}`)} title="More: Delete" aria-haspopup="menu"><Icon name="more" /></button>
                 {#if modMenu === `ctrl:${c.id}`}
                   <div class="modmenu" role="menu">
@@ -492,8 +492,8 @@
                 {/if}
               </div>
             {/if}
-            {#if ctrlPage || (editor.designPick.controller === c.id && !editor.designPick.plant.length)}
-              <!-- The controller itself, its settings in place (v0.9 E312), or a spare slot's. -->
+            {#if !ctrlPage && editor.designPick.controller === c.id && editor.designPick.slot !== undefined}
+              <!-- A spare slot's line (its moves and Remove slot); the controller's settings are in its head (v0.9 E394). -->
               <div class="card"><div class="cbody"><ControllerProps {editor} part="strip" /></div></div>
             {/if}
             {#if !(editor.designPick.controller === c.id && editor.designPick.slot !== undefined)}
@@ -589,6 +589,18 @@
 </div>
 
 <style>
+  /* The controller's head's line (v0.9 E394): its description and settings, wrapping where it's narrow. */
+  .hline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 6px;
+  }
+  /* Its title takes the room, its line wrapping in it, so ··· stays at the head's right. */
+  .fill {
+    flex: 1 1 0;
+    min-width: 0;
+  }
   button.ftab {
     display: inline-flex;
     align-items: center;

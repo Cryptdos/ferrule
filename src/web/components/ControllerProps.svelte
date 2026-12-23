@@ -23,10 +23,11 @@
   import { picked } from "../stepnext";
   import { terminalLabel } from "../../core/terminals";
 
-  let { editor, part }: { editor: Editor; part: "strip" | "point" } = $props();
+  /** `head`: the controller's settings on its page's head's line (v0.9 E394), for the controller `id`. */
+  let { editor, part, id }: { editor: Editor; part: "strip" | "point" | "head"; id?: string } = $props();
 
   const pick = $derived(editor.designPick);
-  const ctrl = $derived(editor.project.controllers?.find((c) => c.id === pick.controller) ?? editor.project.controllers?.[0]);
+  const ctrl = $derived(editor.project.controllers?.find((c) => c.id === (id ?? pick.controller)) ?? editor.project.controllers?.[0]);
   const module = $derived(pick.plant.length === 1 ? editor.project.plant.find((p) => p.id === pick.plant[0] && p.module) : undefined);
   const slotIndex = $derived(module && ctrl ? ctrl.slots.findIndex((s) => s.module === module.id) : pick.slot ?? -1);
   const point = $derived(module && pick.point ? module.points?.find((q) => q.name === pick.point) : undefined);
@@ -227,23 +228,26 @@
       }}>Remove slot</button
     >
   </div>
-{:else if part === "strip" && ctrl && (pick.controller || (!pick.plant.length && pick.slot === undefined))}
-  <!-- The controller itself, in the same line (v0.8 E292): picked, or with nothing picked, on its page (v0.9 E312);
-       its tag and what it is in the page's head, and its *Delete* in the head's ··· (v0.9 E327). -->
-  <div class="strip">
-    <label>Description <input value={ctrl.description} placeholder="e.g. AHU-1 outstation" onchange={(e) => editor.apply((p) => updateController(p, ctrl.id, { description: e.currentTarget.value }))} /></label>
-    <!-- Spare IO wanted (v0.9 E317): a share of each kind to leave free, empty to start; the Needs line and Check read it. -->
-    <label title="The share of each kind of channel to leave free for the job's future, as its specification asks (10 to 20 % is common). The Needs line shows each spare's share, amber below it, and Check warns; Suggest leaves it free">Spare IO wanted
-      <input class="short" type="number" min="0" max="90" step="1" value={ctrl.spareWanted ?? ""} placeholder="none" onchange={(e) => { const v = e.currentTarget.value; editor.apply((p) => updateController(p, ctrl.id, { spareWanted: v === "" ? null : Number(v) })); }} /> %
-    </label>
-    <!-- Where every module view of it says its name, inside its outline (v0.8 E144): one choice for the controller. -->
-    <label title="Where each of its module views says its tag, type and channels' name, inside the box">Module views
-      <select value={ctrl.nameAt === "side" ? "side" : "top"} onchange={(e) => { const v = e.currentTarget.value as "top" | "side"; editor.apply((p) => updateController(p, ctrl.id, { nameAt: v })); }}>
-        <option value="top">Name on top</option>
-        <option value="side">Name at the side</option>
-      </select>
-    </label>
-  </div>
+{:else if part === "head" && ctrl}
+  <!-- The controller's settings on its head's line (v0.9 E394, R54's P4 widened; a card under the head before, v0.9
+       E312): its description, edited where it's shown, *the panel's controller* dimmed in its place until one is typed;
+       its module count; *Spare IO wanted*; *Module views*. -->
+  <input class="said" value={ctrl.description ?? ""} placeholder="the panel's controller" size={Math.max(10, (ctrl.description || "the panel's controller").length)} aria-label="Description" title="Its description: type it here, where it's shown" onchange={(e) => editor.apply((p) => updateController(p, ctrl.id, { description: e.currentTarget.value }))} />
+  <span class="sep">·</span>
+  <span>{ctrl.slots.length} module{ctrl.slots.length === 1 ? "" : "s"}</span>
+  <span class="sep">·</span>
+  <!-- Spare IO wanted (v0.9 E317): a share of each kind to leave free, empty to start; the Needs line and Check read it. -->
+  <label class="inl" title="The share of each kind of channel to leave free for the job's future, as its specification asks (10 to 20 % is common). The Needs line shows each spare's share, amber below it, and Check warns; Suggest leaves it free">Spare IO wanted
+    <input class="short" type="number" min="0" max="90" step="1" value={ctrl.spareWanted ?? ""} placeholder="none" onchange={(e) => { const v = e.currentTarget.value; editor.apply((p) => updateController(p, ctrl.id, { spareWanted: v === "" ? null : Number(v) })); }} /> %</label
+  >
+  <span class="sep">·</span>
+  <!-- Where every module view of it says its name, inside its outline (v0.8 E144): one choice for the controller. -->
+  <label class="inl" title="Where each of its module views says its tag, type and channels' name, inside the box">Module views
+    <select value={ctrl.nameAt === "side" ? "side" : "top"} onchange={(e) => { const v = e.currentTarget.value as "top" | "side"; editor.apply((p) => updateController(p, ctrl.id, { nameAt: v })); }}>
+      <option value="top">Name on top</option>
+      <option value="side">Name at the side</option>
+    </select></label
+  >
 {/if}
 
 {#snippet modBody(k: string)}
@@ -359,6 +363,40 @@
 
 <style>
   /* One line under the rail (v0.8 E292): labels over their boxes, the buttons at the right; it wraps rather than grow a card. */
+  /* Its settings on its head's line (v0.9 E394): read as the line, each edited where it's shown. */
+  input.said {
+    border: 1px solid transparent;
+    border-radius: 4px;
+    background: none;
+    padding: 1px 4px;
+    margin-left: -5px;
+    font: inherit;
+    color: var(--text);
+    min-width: 0;
+    /* As wide as what it says, so the line reads on from it. */
+    field-sizing: content;
+  }
+  input.said::placeholder {
+    color: var(--text-3);
+  }
+  input.said:hover,
+  input.said:focus {
+    border-color: var(--accent);
+    background: var(--panel);
+  }
+  .sep {
+    color: var(--text-3);
+  }
+  label.inl {
+    display: inline-flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  label.inl input.short {
+    width: 5em;
+  }
   .strip {
     display: flex;
     align-items: flex-end;
