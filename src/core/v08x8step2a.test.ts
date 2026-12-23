@@ -13,9 +13,10 @@ import { tableRelease } from "../web/labeldrag";
 await AvoidLib.load();
 const { project: ks } = buildKs01(AvoidLib.getInstance());
 
-describe("E156: a coil's table goes to a contact on a double click, not a click", () => {
-  test("a click on it, a row or not, selects it and goes nowhere", () => {
-    for (const row of [-1, 0, 3]) expect(tableRelease({ movable: false, moved: false, delta: [0, 0], row })).toBe("select");
+describe("E156, turned round by v0.9 E362: a click on a row of a coil's table goes to its contact", () => {
+  test("on a row it goes; off its rows nothing", () => {
+    for (const row of [0, 3]) expect(tableRelease({ movable: false, moved: false, delta: [0, 0], row })).toBe("go");
+    expect(tableRelease({ movable: false, moved: false, delta: [0, 0], row: -1 })).toBe("none");
   });
 });
 
