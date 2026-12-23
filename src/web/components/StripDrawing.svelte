@@ -77,7 +77,7 @@
     pieces.map((p, i) => {
       if (p.kind !== "block") return null;
       const jumped = Array.from({ length: p.levels }, (_, n) => [...jumpers, ...offered].some((j) => i >= j.from && i <= j.to && levelOf(j) === n));
-      return blockLine({ words: Array.from({ length: p.levels }, (_, n) => (p.terminals[n] ? tag(p.terminals[n]!) : "spare")), kinds: kindsOf(p), along: Math.min((p.w * scale), 22), jumped }, 11, false, (t, size) => t.length * 0.6 * size);
+      return blockLine({ words: Array.from({ length: p.levels }, (_, n) => (p.terminals[n] ? tag(p.terminals[n]!) : "spare")), kinds: kindsOf(p), along: Math.min((p.w * scale), 22), jumped, deep: BODY }, 11, false, (t, size) => t.length * 0.6 * size);
     }),
   );
   /** Where a jumper's bar is across the strip: beside its level's numbers on its first block. */

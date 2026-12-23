@@ -916,7 +916,7 @@
               {@const cx = across ? x + a + len / 2 : x + w / 2}
               {@const cy = across ? y + h / 2 : y + a + len / 2}
               {@const kinds = blockKinds(q)}
-              {@const bl = blockLine({ words: q.terminals.map((t) => terminalWord(t)), kinds, along: len, jumped: q.terminals.map((t) => jumperEnds.has(t.id)) }, line.size, line.turned, measureTag)}
+              {@const bl = blockLine({ words: q.terminals.map((t) => terminalWord(t)), kinds, along: len, jumped: q.terminals.map((t) => jumperEnds.has(t.id)), deep }, line.size, line.turned, measureTag)}
               <g transform={across ? undefined : `rotate(-90 ${cx} ${cy})`}>
                 {#if q.levels > 1}
                   {#each kinds as k, n (n)}
