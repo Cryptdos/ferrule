@@ -331,6 +331,16 @@ export function spareShares(project: Project, n = needsLine(project)): { type: k
 }
 
 /**
+ * How near a kind's spare is to what's wanted (v0.9 E359): *near* once three quarters of what can be used before the
+ * spare wanted is used, *past* once fewer are spare than wanted; "" with plenty, or nothing wanted.
+ */
+export function spareLevel(sh: { spare: number; have: number; below: boolean }, wanted: number | undefined): "" | "near" | "past" {
+  if (wanted === undefined || !sh.have) return "";
+  if (sh.below) return "past";
+  return sh.have - sh.spare >= 0.75 * sh.have * (1 - wanted / 100) ? "near" : "";
+}
+
+/**
  * Put a point on a channel, or take it off (null). By hand only
  * (design-v0.4 §4): the channel must be a module's, able to serve the
  * point's type, and not already taken; a panel-only point takes none.

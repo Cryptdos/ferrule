@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { netOf, wiredOn } from "../../core/network";
   import ManyPlantProps from "./ManyPlantProps.svelte";
+  import PickedCard from "./PickedCard.svelte";
   import SystemPick from "./SystemPick.svelte";
   /**
    * A plant's page in Equipment (v0.8 E265), edited in place (v0.8 E292): its heading (tag, description, and
@@ -90,6 +92,13 @@
    * the fly-out's place.
    */
   let setUpFor = $state("");
+  // *Terminals* on a Picked row (v0.9 E364): its page with its table open.
+  $effect(() => {
+    if (editor.termsAsk && plant?.id === editor.termsAsk && foot) {
+      editor.termsAsk = "";
+      if (!termsOpen) foot.toggle();
+    }
+  });
   // Check's Show (v0.8 E348): its set-up opened on the plant it picked.
   $effect(() => {
     if (editor.setUpAsk && plant?.id === editor.setUpAsk) {
@@ -114,6 +123,8 @@
   const said = $derived(plant ? [plant.description, plant.system, `${plant.points?.length ?? 0} point${plant.points?.length === 1 ? "" : "s"}`].filter(Boolean).join(" · ") : "");
   /** A system's page's ··· (v0.9 E327). */
   let sysMenu = $state(false);
+  /** The network it's on (v0.9 E368, E376): *Go to network* on its head. */
+  const onNet = $derived(plant ? netOf(plant, wiredOn(editor.project)) : undefined);
 </script>
 
 <div class="prow">
@@ -125,7 +136,7 @@
         <span class="tile"><Icon name="plant" size={18} /></span>
         <div class="ptitle">
           <strong class="tag">{plantLabel(plant)}</strong>
-          <span class="sub">{said}{#if plant && left} · <span class="nd">{left}</span> <button class="link" onclick={placeIt} title="Draft's To draw, to place its view on a sheet">Place it in Draft →</button>{/if}</span>
+          <span class="sub">{said}{#if plant && left} · <span class="nd">{left}</span> <button class="link" onclick={placeIt} title="Draft's To draw, to place its view on a sheet">Place it in Draft →</button>{/if}{#if onNet} · <button class="link" onclick={() => editor.goToNetwork(plant.id, onNet)} title="Design's Network view on its network, its row picked">Go to network →</button>{/if}</span>
         </div>
         <span class="grow"></span>
         <button class="icon" class:active={setUp} onclick={() => ((setUpFor = setUp ? "" : plant.id), point && (editor.designPick = { plant: [plant.id] }))} title="Set up: its description, device, tag, system and the rest"><Icon name="setup" /></button>
@@ -169,6 +180,8 @@
       </div>
       <!-- What they share (v0.9 E316): one device, one network, their other settings, set on them all at once. -->
       <ManyPlantProps {editor} {many} />
+      <!-- Each picked one a row (v0.9 E364), under What they share. -->
+      <PickedCard {editor} {many} />
       <div class="points"><DesignTable {editor} only={many.map((p) => p.id)} /></div>
     {:else if pick.system}
       {@const name = pick.system}

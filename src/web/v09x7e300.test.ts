@@ -11,8 +11,9 @@ const src = (f: string) => readFileSync(new URL(`./components/${f}`, import.meta
 describe("E300: Import, its own button and its own window", () => {
   test("an Import button beside New system and New plant, opening the window", () => {
     const list = src("PlantList.svelte");
-    expect(list).toContain('onclick={() => (editor.open.designImport = true)}');
-    expect(list.indexOf(">New plant</button>")).toBeLessThan(list.indexOf(">Import</button>"));
+    // On Design's bar since v0.9 E366, not Equipment's heading.
+    expect(list).not.toContain(">Import</button>");
+    expect(src("EditorView.svelte")).toContain('<LabelButton icon="table" label="Import…"');
     expect(src("EditorView.svelte")).toContain('<ImportDialog {editor} onclose={() => (editor.open.designImport = false)} />');
   });
   test("its first screen: Choose a file…, Get the template, Export what's here, side by side", () => {

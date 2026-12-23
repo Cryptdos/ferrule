@@ -160,6 +160,21 @@
 - **E372:** the balloon follows the pointer, 14 px right of and below it; a part with no tag of its own (a rail, a generic part) shows its name alone, *Generic part* for a generic part. Its words in the footer are four rows, as the footer's keys are.
 - **Parked: E35** (the *Mounting* list closing on a click beside it). Tried in Chrome with puppeteer: KS-01's backplate unlocked and its part clicked, but the pick couldn't be made from a script, so the list was never opened; the built app's web view (Windows) can't be run here. Nothing in the canvas's pointer handling holds the click from it (no `preventDefault` but with Alt). To try again with the user, in the built app.
 
+### PR 2 (0.9.125)
+
+- **E292:** the one line asks *This line leaves out the point Alarm: keep it, with no terminals, or delete it?*, *Keep* first and bold (the ask's lead). Where the line can't be read, nothing is asked and its error shows as before.
+- **E301:** MCP's `update_element` refuses any tag given to it; its description no longer offers one. The fixtures set their typed tags through `updateElement()`, not MCP.
+- **E336:** each list says *Filter cleared to show …* in the flash line. The controller's and Network's lists have only *Check* to clear.
+- **E321:** read by the ruling's example both ways: a LAN goes on Ethernet ports and a bus on a serial port, so a kind changed takes it off a port of the other sort. **To judge:** a LAN can still be put on a serial port's group by hand, as before (*Pick a group of Ethernet ports, or of terminals marked as a serial port*); the kind change doesn't allow that.
+- **E376:** worked out, never stored: `wiredOn()` follows every wired port, and a plant's network is the one the wiring puts it on, else Design's. Nothing is written to the plant, so nothing goes stale. A plant's *Network* step still counts as to set where it was left so, though the wiring has put it on one: the step's test can't see the drawing (`plantStepHolds()`), to tidy later. **With the user's file:** its LAN's port (A? ETH1) has no wire on the drawing, so nothing on the LAN is followed from it and the display on the door isn't put on; its four devices read *in Design only*. Once that port is wired, Design follows.
+- **E368:** *Go to network* lights its row on the network's table and scrolls to it; it stays lit until another is gone to.
+- **E359:** the bar's spare % is the least share of the kinds there are, as the mock-up's one figure.
+- **E367:** Parts' *Sort by* is *Tag*, *What it is* or *Device*, within its kinds. The controller's and Network's lists took *Compact* and keep their headings that fold; **neither took *Sort by*** (a controller's modules keep their order on the rail, a network's devices theirs) **nor tick boxes**, as nothing is done to several modules or networks at once. *Compact* there puts a row on one line: its name, what it is, its count and its mark.
+- **E364:** *···* on a *Picked* row opens that one's own page, where its ··· is: a menu in each row was more than the page could carry. Several ticked parts get the same page (*N picked*, a row each), their tags read, as R53 has a part's tag Renumber's.
+- **E365:** each range's *Put in* starts as the original's system; *Put copies in* stays only for blank copies, which have no ranges.
+- **E366:** *Import…* toggles its window, as *Check* does.
+- **E304:** the fly-out's *Done* goes plain while any point's rule is being built in it.
+
 ## 7. What follows
 
 - The user's QA of 0.9.128.

@@ -39,7 +39,7 @@ import { isLetteredTag, lettered } from "./designations";
 import { addressChecks } from "./addresses";
 import { address, isMaster, isSlave, isSwitch, lampIn, masterOf, partnerOf, slavesOf, switchPoles } from "./xref";
 import { channelCaps, channelRefuses, channelTypes, drawnOn, fieldPlant, needsChannel, onNetworkOnly, spareShares, spareWanted } from "./design";
-import { devicesOn, networkChain, portName } from "./network";
+import { portName, wiredOn } from "./network";
 import { channelRefs } from "./otherwire";
 import { Nets, wiringOf } from "./wiring";
 
@@ -1934,17 +1934,16 @@ export function designChecks(project: Project, opts: { oneHop?: boolean } = {}):
       }
     }
   }
-  // A network built from the drawing (v0.4.x M7): Design and the wiring from its port agree.
-  for (const n of project.networks ?? []) {
-    const ch = networkChain(project, n);
-    if (!ch.drawn) continue;
-    const port = portName(project, n);
-    for (const d of devicesOn(project, n.id))
-      if (!ch.devices.includes(d))
-        out.push({ level: "warning", message: `${tagOf(d)} is on ${n.name} in Design, but the wiring from ${port} doesn't reach it (at a terminal of a serial port)`, ids: viewsOf(project, d.id).map((v) => v.el.id), design: { plant: d.id } });
-    for (const d of ch.devices)
-      if (d.network !== n.id)
-        out.push({ level: "warning", message: `${tagOf(d)} is wired on ${n.name} from ${port}, but isn't on it in Design`, ids: viewsOf(project, d.id).map((v) => v.el.id), design: { plant: d.id } });
+  // Design follows Draft on networks (v0.9 E376, CK-36): what the wiring puts on a network is on it, and what Design adds
+  // waits till it's wired. The one thing left to say: a device wired to one network and put on another in Design.
+  const wired = wiredOn(project);
+  for (const d of project.plant) {
+    const on = wired.get(d.id);
+    if (!on || !d.network || d.network === on) continue;
+    const a = project.networks?.find((x) => x.id === on);
+    const b = project.networks?.find((x) => x.id === d.network);
+    if (!a || !b) continue;
+    out.push({ level: "warning", message: `${tagOf(d)} is wired on ${a.name} from ${portName(project, a)}, and put on ${b.name} in Design`, ids: viewsOf(project, d.id).map((v) => v.el.id), design: { plant: d.id } });
   }
   // A plant on a network that talks another protocol (v0.6 E41); Other compares by what's typed.
   for (const plant of project.plant) {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import CompactSwitch from "./CompactSwitch.svelte";
   import { listKeys, onHead, foldOnClick, revealPicked } from "../listkeys";
   import { asTag } from "../tagbox";
   import { suitsKind } from "../../core/devices";
@@ -13,7 +14,7 @@
   import { deletePlant, ethernetGroups, portGroups, setDevices, updatePlant } from "../../core/ops";
   import { EQUIPMENT_KINDS, NET_PORT_KINDS, addEquipment, addEquipmentPorts, equipmentLabel, equipmentOf, moveEquipmentPort, portsText, removeEquipmentPort, setEquipmentKind, updateEquipmentPort } from "../../core/equipment";
   import { FIBRE_CONNECTORS, type EquipmentKind, type FibreConnector, type NetPortKind } from "../../core/model";
-  import { deleteNetwork, devicesOn, kindsFor, protocolsFor, networkData, networkOrder, networkDiagram, offeredFor, onNetworkList, orderNetwork, putOnNetwork, setGroupPlaces, updateNetwork } from "../../core/network";
+  import { deleteNetwork, devicesOn, kindsFor, protocolsFor, networkData, networkOrder, networkDiagram, offeredFor, onNetworkList, orderNetwork, putOnNetwork, setGroupPlaces, updateNetwork, wiredOn, netOf, isNetSwitch } from "../../core/network";
   import { NET_SHEET_H } from "../../core/networkdraw";
   import { plantLabel } from "../../core/ops";
   import type { Editor } from "../editor.svelte";
@@ -98,8 +99,11 @@
   const order = $derived(net ? networkOrder(editor.project, net) : { drawn: false, devices: [], switches: [], via: new Map<string, string>() });
   const devices = $derived(order.devices);
   /** On it in Design but not reached by the wiring from its port. */
-  // A switch on it in Design not reached by the wiring is listed as unreached too (v0.9 E291).
-  const unreached = $derived(net && order.drawn ? onNetworkList(editor.project, net.id).filter((d) => !order.devices.includes(d) && !order.switches.some((s) => s.item === d)) : []);
+  // A switch on it in Design not reached by the wiring is listed as unreached too (v0.9 E291). Design follows Draft (v0.9
+  // E376): a device on it in Design only is a row of *Devices on it*, marked so; only a switch is listed apart.
+  const unreached = $derived(net && order.drawn ? onNetworkList(editor.project, net.id).filter((d) => isNetSwitch(editor.project, d) && !order.switches.some((s) => s.item === d)) : []);
+  /** Where each plant's network comes from (v0.9 E376). */
+  const wired = $derived(wiredOn(editor.project));
   /** Its devices, each by its port, its port's owner first, with their addresses (v0.7 E22). */
   const members = $derived(net ? networkMembers(editor.project, net) : []);
   const fields = $derived(net ? { ...protocolFields(net.protocol), network: networkFields(net) } : { network: [], device: [] });
@@ -245,6 +249,12 @@
     const k = equipPick ? "equipment" : editor.networkPick ? "nets" : "";
     untrack(() => {
       if (k && listFolded.includes(k)) foldList(k);
+      // *Check* hiding its row is cleared, saying so (v0.9 E336, ruled 22 Dec 2026).
+      const hidden = equipPick ? !flags.has(equipPick) : editor.networkPick ? !netFlag(editor.networkPick) : false;
+      if (k && onlyCheck && hidden) {
+        onlyCheck = false;
+        editor.flash("Filter cleared to show it");
+      }
       void settled().then(() => revealPicked(scrollBox));
     });
   });
@@ -292,6 +302,34 @@
   const devSaid = $derived(
     net ? [plural(devices.length + unreached.length, "device"), ...(net.sets?.length ? [`${plural(net.sets.length, "set")} of ${runDevs.length}`] : [])].join(" · ") : "",
   );
+  /** Its kind changed (v0.9 E321): one undo, and a note where it's taken off a port it can't be on. */
+  function kindTo(id: string, kind: "lan" | "bus") {
+    let note: string | undefined;
+    editor.apply((p) => void (note = updateNetwork(p, id, { kind })));
+    if (note) editor.flash(note);
+  }
+  // *Go to network* (v0.9 E368): its row picked and scrolled to.
+  $effect(() => {
+    if (!editor.networkRow) return;
+    void settled().then(() => document.querySelector(".nview .addr tr.picked")?.scrollIntoView({ block: "nearest" }));
+  });
+  /** *Compact* (v0.9 E367), on to start (E363), kept on this machine: a row on one line. */
+  const COMPACT = "ferrule.netList.compact";
+  let compact = $state(((): boolean => {
+    try {
+      return localStorage.getItem(COMPACT) !== "0";
+    } catch {
+      return true;
+    }
+  })());
+  function setCompact(on: boolean) {
+    compact = on;
+    try {
+      localStorage.setItem(COMPACT, on ? "1" : "0");
+    } catch {
+      /* kept for this session only */
+    }
+  }
 </script>
 
 <div class="nview">
@@ -308,11 +346,13 @@
         items={EQUIPMENT_KINDS.map((k) => ({ key: k.value, label: k.label }))}
         onpick={(k) => { let id = ""; editor.apply((p) => void (id = addEquipment(p, k as EquipmentKind).id)); if (id) ((equipPick = id), (setUp = true)); }} />
     </div>
-    <div class="scroll" use:listKeys={{ editor, name: "Networks" }} bind:this={scrollBox}>
+    <div class="scroll" class:compact use:listKeys={{ editor, name: "Networks" }} bind:this={scrollBox}>
       <!-- Its Check chip (v0.8 E348): only what Check flags. -->
       <div class="chiprow" role="group" aria-label="Show">
         <button class="lchip" class:on={!onlyCheck} onclick={() => (onlyCheck = false)}>All</button>
         <button class="lchip" class:on={onlyCheck} onclick={() => (onlyCheck = true)} title="The networks and equipment Check flags">Check {flaggedNets}</button>
+        <span class="grow"></span>
+        <CompactSwitch checked={compact} onchange={setCompact} />
       </div>
       <!-- Its headings fold as every list's (v0.9 E307, R54's P3 and P16): a click anywhere on one, lit on hover. -->
       <div class="ghead" role="button" tabindex="-1" aria-expanded={!listFolded.includes("nets")} title={listFolded.includes("nets") ? "Show them" : "Fold it away"} onclick={onHead(() => foldList("nets"))} onkeydown={() => {}}><span class="fold" aria-hidden="true">{listFolded.includes("nets") ? "▸" : "▾"}</span> Networks · {nets.length}</div>
@@ -351,9 +391,10 @@
           <span class="tile"><Icon name="network" size={18} /></span>
           <div class="ptitle">
             <strong class="tag">{q.description || plantLabel(q)}</strong>
-            <span class="sub">{[equipmentLabel(q.equipment!), q.description && !plantLabel(q).endsWith("?") ? plantLabel(q) : "", portsText(q)].filter(Boolean).join(" · ")}{#if q.network && nets.some((n) => n.id === q.network)}
-                <!-- Which network it's on, with the ✕ that takes it off (v0.9 E291, as drafted). -->
-                {" · on "}{nets.find((n) => n.id === q.network)!.name}<button class="x onnet" title="Take it off {nets.find((n) => n.id === q.network)!.name}" aria-label="Take it off its network" onclick={() => editor.apply((p) => putOnNetwork(p, [q.id], ""))}>✕</button>{/if}</span>
+            <span class="sub">{[equipmentLabel(q.equipment!), q.description && !plantLabel(q).endsWith("?") ? plantLabel(q) : "", portsText(q)].filter(Boolean).join(" · ")}{#if netOf(q, wired) && nets.some((n) => n.id === netOf(q, wired))}
+                <!-- Which network it's on (v0.9 E291), wherever it's wired on one (v0.9 E376); the ✕ takes it off one it's on in
+                     Design only. -->
+                {" · on "}{nets.find((n) => n.id === netOf(q, wired))!.name}{#if wired.has(q.id)}{" "}<span class="by">from the drawing</span>{:else}<button class="x onnet" title="Take it off {nets.find((n) => n.id === q.network)!.name}" aria-label="Take it off its network" onclick={() => editor.apply((p) => putOnNetwork(p, [q.id], ""))}>✕</button>{/if}{/if}</span>
           </div>
           <span class="grow"></span>
           <button class="icon" class:active={setUp} onclick={() => (setUp = !setUp)} title="Set up: its kind, device and description"><Icon name="setup" /></button>
@@ -479,11 +520,11 @@
                     {@const m = row.m}
                     {@const a = addressOf(m.item, net.id)}
                     {@const key = m.host ? "owner" : `d:${m.item.id}`}
-                    <tr class:dragged={dragRow === key} class:over={!!dragRow && dragRow !== key} use:dropZone={() => key}>
+                    <tr class:dragged={dragRow === key} class:over={!!dragRow && dragRow !== key} class:picked={!m.host && editor.networkRow === m.item.id} use:dropZone={() => key}>
                       <td class="gripcol">{#if canOrder && !m.host}<span class="grip" role="button" tabindex="-1" title="Drag to reorder" draggable="true" ondragstart={(e) => { dragRow = key; e.dataTransfer?.setData("text/plain", key); }} ondragend={() => (dragRow = undefined)}>⋮⋮</span>{/if}</td>
                       <td><input type="checkbox" checked={picked.includes(m.item.id)} onchange={(e) => (picked = e.currentTarget.checked ? [...picked, m.item.id] : picked.filter((x) => x !== m.item.id))} /></td>
                       <td class="tag">{plantLabel(m.item)}</td>
-                      <td class="desc">{m.item.description}{m.host ? " (its port's owner)" : m.switch ? " (a network switch)" : ""}{#if order.drawn && !m.host && m.item.network !== net.id}{" "}<em class="warn">wired on it, not on it in Design</em>{/if}</td>
+                      <td class="desc">{m.item.description}{m.host ? " (its port's owner)" : m.switch ? " (a network switch)" : ""}{#if !m.host && m.by}{" "}<span class="by" class:design={m.by === "design"} title={m.by === "drawing" ? "The wiring puts it on this network: it's on it in Design by itself" : "Put on it in Design; it isn't wired on it yet"}>{m.by === "drawing" ? "from the drawing" : "in Design only"}</span>{/if}</td>
                       <td>{m.port || "–"}</td>
                       {#each fields.device as f (f.key)}
                         {@const v = a[f.key] ?? ""}
@@ -498,12 +539,10 @@
                         <td><input class:bad={!!fieldProblem(f, v)} class:others={net.byOthers && !v} title={fieldProblem(f, v) ?? ""} value={v} placeholder={hintOf(f)} onchange={(e) => editor.apply((p) => setAddress(p, m.item.id, net.id, f.key, e.currentTarget.value))} /></td>
                         {/if}
                       {/each}
-                      <!-- Taken off here (v0.9 E321); one wired on it but not on it in Design is put on. The owner's is its port. -->
+                      <!-- Taken off here (v0.9 E321): one in Design only. One from the drawing is on it by its wiring (v0.9 E376), so
+                           there's nothing to take off or put on: no ✕ and no +. The owner's is its port. -->
                       <td class="xcol">
-                        {#if !m.host}
-                          {#if m.item.network === net.id}<button class="x" title="Take it off this network" onclick={() => editor.apply((p) => putOnNetwork(p, [m.item.id], ""))}>✕</button>
-                          {:else}<button class="put" title="Put it on this network" onclick={() => editor.apply((p) => putOnNetwork(p, [m.item.id], net.id))}>+</button>{/if}
-                        {/if}
+                        {#if !m.host && m.by === "design" && m.item.network === net.id}<button class="x" title="Take it off this network" onclick={() => editor.apply((p) => putOnNetwork(p, [m.item.id], ""))}>✕</button>{/if}
                       </td>
                     </tr>
                     {:else}
@@ -676,8 +715,8 @@
       <!-- A LAN or a bus (v0.8 E293), asked first (v0.9 E309): a LAN is drawn as it's wired, through any network switch it
            passes. Changed to one its protocol doesn't run on, the protocol is cleared and its step opens. -->
       <div class="chips">
-        <button class="chip" class:on={net.kind === "lan"} onclick={(e) => (editor.apply((p) => updateNetwork(p, net.id, { kind: "lan" })), stepPicked(e))}>LAN</button>
-        <button class="chip" class:on={net.kind === "bus"} onclick={(e) => (editor.apply((p) => updateNetwork(p, net.id, { kind: "bus" })), stepPicked(e))}>Bus</button>
+        <button class="chip" class:on={net.kind === "lan"} onclick={(e) => (kindTo(net.id, "lan"), stepPicked(e))}>LAN</button>
+        <button class="chip" class:on={net.kind === "bus"} onclick={(e) => (kindTo(net.id, "bus"), stepPicked(e))}>Bus</button>
       </div>
       {#if net.protocol && kindsFor(net.protocol).length === 1}<p class="hint">{net.protocol} runs only on a {net.kind === "lan" ? "LAN" : "bus"}: changing the kind clears it, to pick one that runs on the other.</p>{/if}
     {:else if k === "port"}
@@ -737,6 +776,7 @@
 <style>
   .chiprow {
     display: flex;
+    align-items: center;
     gap: 4px;
     padding: 6px 12px;
     border-bottom: 1px solid var(--line);
@@ -819,6 +859,33 @@
     width: 12px;
   }
   /* A row (v0.8 E348): its name and count on top, what it is under; the picked one tinted, an accent edge. */
+  /* Compact (v0.9 E367): a row on one line: its name, what it is, its count, its mark. */
+  .compact .row {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    padding-top: 3px;
+    padding-bottom: 3px;
+  }
+  .compact .row > strong {
+    grid-column: 1;
+    grid-row: 1;
+    white-space: nowrap;
+  }
+  .compact .row > .dim:not(.n) {
+    grid-column: 2 !important;
+    grid-row: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .compact .row > .dim.n {
+    grid-column: 3;
+    grid-row: 1;
+    white-space: nowrap;
+  }
+  .compact .row > .dot {
+    grid-column: 4;
+    grid-row: 1;
+  }
   .row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto auto;
@@ -1083,6 +1150,20 @@
   .sub {
     font-size: 12px;
     color: var(--text-2);
+  }
+  .addr tr.picked td {
+    background: var(--picked);
+  }
+  .by {
+    font-size: 11px;
+    color: var(--text-3);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 0 6px;
+    white-space: nowrap;
+  }
+  .by.design {
+    border-style: dashed;
   }
   .unreached {
     margin: 0;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { netOf, wiredOn } from "../../core/network";
   import { jumperName, jumperOf, jumperProblem, jumperTags } from "../../core/jumpers";
   import { blockListing, findGroup, setBlockListing, setTags } from "../../core/runs";
   import { channelLabel, pointOnChannel } from "../../core/design";
@@ -762,6 +763,9 @@
             editor.designPick = { plant: [item.id] };
           }}>{item.module ? "Go to module" : "Go to plant"}</button
         >
+        <!-- Beside it, for a plant on a network (v0.9 E368): to its row on its network. -->
+        {@const onNet = item.module ? undefined : netOf(item, wiredOn(editor.project))}
+        {#if onNet}<button class="goto-plant" title="Open Design's Network view on its network, its row picked" onclick={() => editor.goToNetwork(item.id, onNet)}>Go to network</button>{/if}
       {/if}
       {@const gone = goneOn(one)}
       {#if gone.length && item}
@@ -1193,7 +1197,9 @@
       </div>
     {/if}
     <div class="buttons">
+      <!-- Red (v0.9 E304, ruled 22 Dec 2026): it throws away a route drawn by hand. -->
       <button
+        class="danger"
         disabled={seg.route !== "manual"}
         onclick={() => editor.apply((p) => resetRoute(p, editor.pageId, [seg.id]))}>Reset route</button
       >
@@ -1268,7 +1274,9 @@
     {/if}
     {#if segs.some((s) => s.route === "manual")}
       <div class="buttons">
+        <!-- Red (v0.9 E304): it throws away routes drawn by hand. -->
         <button
+          class="danger"
           onclick={() => {
             const ids = segs.map((s) => s.id);
             editor.apply((p) => resetRoute(p, editor.pageId, ids));

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ruleBusy } from "../rulebusy.svelte";
   /**
    * The picked thing's fly-out (v0.8 E348, R49; after E321's point panel): the third column of every Design view, a
    * list, a page and this. Where the window is wide enough for all three (1460 px: the list, a page of 720 and this),
@@ -115,7 +116,7 @@
     <div class="ffoot std">
       {#if remove}<button class="danger" onclick={remove.run}>{remove.label}</button>{/if}
       <span class="grow"></span>
-      {#if done}<button class="done" disabled={!!doneOff} onclick={close} title={doneOff ?? "Done: what's set is kept, and it closes"}>Done</button>{/if}
+      {#if done}<button class="done" class:plain={ruleBusy.n > 0} disabled={!!doneOff} onclick={close} title={doneOff ?? "Done: what's set is kept, and it closes"}>Done</button>{/if}
     </div>
   {/if}
 </aside>
@@ -196,6 +197,13 @@
     color: var(--on-fill);
     border-color: var(--fill);
     font-weight: 600;
+  }
+  /* Plain while a point's rule is built (v0.9 E304): the rule's *Done* is the one blue. */
+  .ffoot .done.plain {
+    background: none;
+    color: var(--text);
+    border-color: var(--line-strong);
+    font-weight: normal;
   }
   .x {
     border: none;

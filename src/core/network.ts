@@ -29,12 +29,35 @@ export function isNetSwitch(_project: Project, item: PlantItem): boolean {
  * one, to move and to take off.
  */
 export function onNetworkList(project: Project, net: string): PlantItem[] {
-  return project.plant.filter((p) => !p.module && p.network === net);
+  const wired = wiredOn(project);
+  return project.plant.filter((p) => !p.module && netOf(p, wired) === net);
 }
 
 /** A network's devices, in row order. A switch isn't one of them (v0.8 E293). */
 export function devicesOn(project: Project, net: string): PlantItem[] {
-  return project.plant.filter((p) => !p.module && p.network === net && !isNetSwitch(project, p));
+  const wired = wiredOn(project);
+  return project.plant.filter((p) => !p.module && netOf(p, wired) === net && !isNetSwitch(project, p));
+}
+
+/**
+ * Design follows Draft on networks (v0.9 E376, over v0.9 E321): each plant the wiring puts on a network, by its id, the
+ * network's: from every network whose port is wired, its devices and the switches its wires pass through.
+ */
+export function wiredOn(project: Project): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const n of project.networks ?? []) {
+    const ch = networkChain(project, n);
+    if (!ch.drawn) continue;
+    for (const d of ch.devices) if (!out.has(d.id)) out.set(d.id, n.id);
+    for (const s of ch.switches) if (!out.has(s.item.id)) out.set(s.item.id, n.id);
+  }
+  return out;
+}
+/** The network a plant is on (v0.9 E376): the one the wiring puts it on, else the one Design puts it on. */
+export const netOf = (item: PlantItem, wired: Map<string, string>): string | undefined => wired.get(item.id) ?? (item.network || undefined);
+/** How a plant's on its network (v0.9 E376): *from the drawing*, or *in Design only* until it's wired. */
+export function onBy(item: PlantItem, wired: Map<string, string>): "drawing" | "design" | null {
+  return wired.has(item.id) ? "drawing" : item.network ? "design" : null;
 }
 
 /** A network as the drawing has it (v0.8 E293): its devices in order, the switches its wires pass through, and which each hangs from. */
@@ -254,7 +277,9 @@ export function addNetwork(project: Project, kind: "lan" | "bus" = "lan", protoc
   return n;
 }
 
-export function updateNetwork(project: Project, id: string, patch: Partial<Omit<Network, "id" | "port" | "returnInPanel" | "sitsOn">> & { port?: Network["port"] | null; returnInPanel?: boolean; sitsOn?: boolean }): void {
+/** What changing a network said (v0.9 E321): a note where its kind took it off a port it can't be on. */
+export function updateNetwork(project: Project, id: string, patch: Partial<Omit<Network, "id" | "port" | "returnInPanel" | "sitsOn">> & { port?: Network["port"] | null; returnInPanel?: boolean; sitsOn?: boolean }): string | undefined {
+  let note: string | undefined;
   const n = project.networks?.find((x) => x.id === id);
   if (!n) throw new OpError("No such network");
   // Its kind is one its protocol can be (v0.9 E53): a protocol with one sets it. The kind is asked first since v0.9 E309:
@@ -286,6 +311,16 @@ export function updateNetwork(project: Project, id: string, patch: Partial<Omit<
   }
   if (patch.kind !== undefined) {
     n.kind = patch.kind === "lan" ? "lan" : "bus";
+    // A kind it can't be on takes it off its port (v0.9 E321, ruled 22 Dec 2026), said so: a bus's serial port once it's
+    // a LAN, which goes on Ethernet ports; a LAN's Ethernet ports once it's a bus, which goes on a serial port.
+    if (n.port && patch.port === undefined) {
+      const it = project.plant.find((p) => p.id === n.port!.plant);
+      const fits = !!it && (n.kind === "lan" ? ethernetGroups(it).includes(n.port.group) : portGroups(it).includes(n.port.group));
+      if (!fits) {
+        note = `${n.name} taken off ${it ? plantLabel(it) : "its port"}'s ${n.port.group}: a ${n.kind === "lan" ? "LAN" : "bus"} can't be on it`;
+        delete n.port;
+      }
+    }
     // Its sets' blocks follow (v0.8 E295): a LAN's has one Ethernet port and no return.
     syncSetBlocks(project);
   }
@@ -305,6 +340,7 @@ export function updateNetwork(project: Project, id: string, patch: Partial<Omit<
     else delete n.returnInPanel;
     syncSetBlocks(project);
   }
+  return note;
 }
 
 /** Remove a network: its devices stay, on no network. */

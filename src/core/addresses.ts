@@ -7,7 +7,7 @@
  * and point mapping, which are commissioning.
  */
 import type { Network, PlantItem, Project } from "./model";
-import { isNetSwitch, networkOrder } from "./network";
+import { isNetSwitch, netOf, networkOrder, wiredOn } from "./network";
 import { ethernetGroups, getPlant, OpError, plantLabel, portGroups, syncPlantViews } from "./ops";
 import { countedField, netSetDevices, orderedSets, setNetSetAddress, setTags, setTagsTwice, setAddresses } from "./runs";
 
@@ -87,6 +87,8 @@ export interface NetworkMember {
   host: boolean;
   /** A network switch its wires pass through (v0.8 E293): an IP can be typed, none is asked for, and it has no instance. */
   switch?: boolean;
+  /** How it's on it (v0.9 E376): *from the drawing*, or *in Design only* until it's wired. Its port's owner has none. */
+  by?: "drawing" | "design";
 }
 
 /** A network's devices with the port each is on by: its port's owner first (the controller's host, a switch), then its devices in order. */
@@ -95,19 +97,25 @@ export function networkMembers(project: Project, net: Network): NetworkMember[] 
   const owner = net.port ? project.plant.find((p) => p.id === net.port!.plant) : undefined;
   if (owner) out.push({ item: owner, port: net.port!.group, host: true });
   const order = networkOrder(project, net);
+  const wired = wiredOn(project);
+  const by = (d: PlantItem) => (wired.has(d.id) ? "drawing" : "design") as "drawing" | "design";
   // Its switches next, each headed as the switch (v0.8 E293).
-  for (const s of order.switches) out.push({ item: s.item, port: ethernetGroups(s.item)[0] ?? "", host: false, switch: true });
+  for (const s of order.switches) out.push({ item: s.item, port: ethernetGroups(s.item)[0] ?? "", host: false, switch: true, by: by(s.item) });
+  const portOf = (d: PlantItem) => (net.kind === "lan" ? [...ethernetGroups(d), ...portGroups(d)] : portGroups(d))[0] ?? "";
   for (const d of order.devices) {
     if (d === owner) continue;
-    const ports = net.kind === "lan" ? [...ethernetGroups(d), ...portGroups(d)] : portGroups(d);
-    out.push({ item: d, port: ports[0] ?? "", host: false });
+    out.push({ item: d, port: portOf(d), host: false, by: by(d) });
   }
+  // Design adds what isn't drawn yet (v0.9 E376): on it in Design and wired on no network, after what's drawn.
+  if (order.drawn)
+    for (const d of project.plant)
+      if (!d.module && d !== owner && d.network === net.id && !wired.has(d.id) && !isNetSwitch(project, d)) out.push({ item: d, port: portOf(d), host: false, by: "design" });
   // A switch put on it in Design that nothing's wired through yet is listed too (v0.9 E291), in its place in row order;
   // the diagram's rule stays: it's drawn as a layer only once something's wired through it.
   const at = (it: PlantItem) => project.plant.indexOf(it);
   for (const s of project.plant) {
-    if (s.module || s.network !== net.id || !isNetSwitch(project, s) || out.some((m) => m.item.id === s.id)) continue;
-    const m: NetworkMember = { item: s, port: ethernetGroups(s)[0] ?? "", host: false, switch: true };
+    if (s.module || netOf(s, wired) !== net.id || !isNetSwitch(project, s) || out.some((m) => m.item.id === s.id)) continue;
+    const m: NetworkMember = { item: s, port: ethernetGroups(s)[0] ?? "", host: false, switch: true, by: by(s) };
     const before = order.drawn ? -1 : out.findIndex((x) => !x.host && !x.switch && at(x.item) > at(s));
     if (before < 0) out.push(m);
     else out.splice(before, 0, m);

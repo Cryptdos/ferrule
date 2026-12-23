@@ -31,6 +31,9 @@
   /** A range, and what was done to its copies: by the tag it gives, the rows it became (split, a letter added, edited, dropped). */
   interface Range extends TagRange {
     rows: Record<string, RangeRow[]>;
+    /** Its own *Put in* (v0.9 E365): a system for its copies, one made here as now; none set, the original's. */
+    into?: string;
+    newSystem?: string;
   }
   let ranges: Range[] = $state([]);
   /** The range being edited. */
@@ -89,7 +92,7 @@
   /** Another range, starting as the one being edited, to change: *S* to *E*, *15* to *11*. */
   function addRange() {
     const r = ranges[open];
-    ranges.push(r ? { changes: { ...r.changes }, count: r.count ? { ...r.count } : null, rows: {} } : { ...firstRange(base), rows: {} });
+    ranges.push(r ? { changes: { ...r.changes }, count: r.count ? { ...r.count } : null, rows: {}, ...(r.into !== undefined ? { into: r.into } : {}) } : { ...firstRange(base), rows: {} });
     open = ranges.length - 1;
   }
   function removeRange(ri: number) {
@@ -232,18 +235,28 @@
   let newSystem = $state("");
   const shownInto = $derived(into ?? rows[0]?.system ?? "");
 
+  /** The systems made here, by *Put copies in* or a range's *Put in* (v0.9 E365), offered to every range. */
+  const madeHere = $derived([...new Set([newSystem, ...ranges.map((r) => r.newSystem ?? "")].filter((x) => x && !systems.includes(x)))]);
   function go() {
     if (!made || tooMany) return;
     let ids: string[] = [];
     let untagged = 0;
     const ok = editor.apply((p) => {
-      if (newSystem && !(p.systems ?? []).includes(newSystem)) addSystem(p, newSystem);
+      for (const s of madeHere) if (!(p.systems ?? []).includes(s)) addSystem(p, s);
       const r = blank
         ? duplicatePlant(p, rows.map((x) => x.id), made, 1, "blank")
         : duplicateAsTagged(p, rows.map((x) => x.id), toMake.map((c) => [c.tag, ...c.others.map((o) => (o.taken ? "" : o.tag))]));
       ids = r.plant.map((x) => x.id);
       untagged = r.untagged;
-      if (into !== undefined) for (const id of ids) setPlantDesign(p, id, { system: into });
+      if (blank) {
+        if (into !== undefined) for (const id of ids) setPlantDesign(p, id, { system: into });
+      } else
+        // Each range's copies into its own *Put in* (v0.9 E365), as one undo: a copy k of the picked rows is made k-th.
+        r.plant.forEach((x, i) => {
+          const c = toMake[Math.floor(i / rows.length)];
+          const to = c ? ranges[c.range]?.into : undefined;
+          if (to !== undefined) setPlantDesign(p, x.id, { system: to });
+        });
     });
     if (!ok) return;
     editor.designPick = { plant: ids };
@@ -309,6 +322,11 @@
                 <span class="n" title="Tags it gives">{countOf(ri)}</span>
                 <button class="icon x" title="Remove this range" aria-label="Remove range {ri + 1}" onclick={() => removeRange(ri)}><Icon name="close" size={12} /></button>
               </div>
+              <!-- Each range its own *Put in* (v0.9 E365): a new system made there, so two ranges can go into two. -->
+              <div class="putin">
+                <span class="hint">Put in</span>
+                <SystemPick systems={[...systems, ...madeHere]} value={r.into ?? rows[0]?.system ?? ""} onpick={(name) => (r.into = name)} onnew={(name) => ((r.newSystem = name), (r.into = name))} />
+              </div>
               {#if ri === open}
                 <div class="edits">
                   {#each Object.keys(r.changes).map(Number) as i (i)}
@@ -338,8 +356,10 @@
           {/each}
           <div><button onclick={addRange} title="Another range, starting as this one">+ Range</button></div>
         {/if}
-        <div class="k">Put copies in</div>
-        <SystemPick systems={newSystem && !systems.includes(newSystem) ? [...systems, newSystem] : systems} value={shownInto} onpick={(name) => (into = name)} onnew={(name) => ((newSystem = name), (into = name))} />
+        {#if blank}
+          <div class="k">Put copies in</div>
+          <SystemPick systems={[...systems, ...madeHere]} value={shownInto} onpick={(name) => (into = name)} onnew={(name) => ((newSystem = name), (into = name))} />
+        {/if}
         <p class="hint grow">Each copy's description starts empty, ready to type. A tag already in the project is marked and skipped.</p>
       </div>
       <div class="right">
@@ -407,6 +427,12 @@
 </Modal>
 
 <style>
+  .putin {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 4px 0 2px;
+  }
   .dup {
     display: grid;
     grid-template-columns: minmax(420px, 40%) minmax(0, 1fr);

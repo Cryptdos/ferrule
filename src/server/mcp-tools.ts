@@ -529,7 +529,7 @@ export const TOOLS: Tool[] = [
   {
     name: "update_element",
     description:
-      "Change an element's label, tag, rotation or settings (params). Set params.locked true to keep its tag on renumber.",
+      "Change an element's label, rotation or settings (params). A part's tag is never written: Renumber gives it, its letters and its sheet-column, as in the editor (R53). Set params.locked true to keep its tag on renumber.",
     inputSchema: obj(
       {
         project,
@@ -545,9 +545,11 @@ export const TOOLS: Tool[] = [
       edit(ctx, str(a, "project"), (p) => {
         const id = str(a, "id");
         const page = pageOfElement(p, id);
+        // MCP follows the editor (v0.9 E301, ruled 22 Dec 2026): a part's tag is Renumber's to give, so it's refused here
+        // with the editor's reason, as no one can type it.
+        if (typeof a.tag === "string") throw new op.OpError("A part's tag isn't written: it's given by Renumber, its letters and its sheet-column (R53). Tag fixed keeps it as it is");
         op.updateElement(p, page.id, id, {
           label: typeof a.label === "string" ? a.label : undefined,
-          tag: typeof a.tag === "string" ? a.tag : undefined,
           rot: [0, 90, 180, 270].includes(a.rot as number) ? (a.rot as 0) : undefined,
           params: (a.params as Record<string, ParamValue>) ?? undefined,
         });

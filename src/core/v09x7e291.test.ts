@@ -39,8 +39,8 @@ describe("E291: a switch on a network is listed with its devices", () => {
     putOnNetwork(p, [sw.id], "");
     expect(onNetworkList(p, net.id).map((x) => x.description)).toEqual(["Supervisor PC", "Engineer's PC"]);
   });
-  test("its own page says which network it's on, with a ✕", () => {
+  test("its own page says which network it's on, wherever it's wired on one (v0.9 E376), with a ✕ where it's on it in Design only", () => {
     const v = readFileSync(new URL("../web/components/NetworkView.svelte", import.meta.url), "utf8");
-    expect(v).toContain('{" · on "}{nets.find((n) => n.id === q.network)!.name}<button class="x onnet"');
+    expect(v).toContain('{" · on "}{nets.find((n) => n.id === netOf(q, wired))!.name}{#if wired.has(q.id)}{" "}<span class="by">from the drawing</span>{:else}<button class="x onnet"');
   });
 });

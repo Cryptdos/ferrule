@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { wiredOn } from "../../core/network";
   import SystemPick from "./SystemPick.svelte";
   import MarkTile from "./MarkTile.svelte";
   /**
@@ -47,6 +48,8 @@
   const comms = $derived(plant.connects === "comms" || plant.connects === "both");
   const systems = $derived(editor.project.systems ?? []);
   const nets = $derived(editor.project.networks ?? []);
+  /** The network its wiring puts it on (v0.9 E376): Design follows Draft, so it's on it there by itself. */
+  const wiredNet = $derived(wiredOn(editor.project).get(plant.id));
   const dev = $derived(plant.device ? editor.project.devices?.find((d) => d.id === plant.device) : undefined);
   const row = $derived(deviceRows(editor.project).find((r) => r.key === `plant:${plant.id}`));
   const offered = $derived(row ? [...(editor.project.devices ?? [])].filter((d) => deviceSuits(d, row) || d.id === dev?.id).sort((a, b) => a.name.localeCompare(b.name)) : []);
@@ -132,7 +135,7 @@
     ...(comms
       ? [
           { key: "protocol", label: "Protocol", hint: "for comms", answer: plant.protocol, flag: flagFor(/protocol/i) },
-          { key: "network", label: "Network", hint: "its protocol's", answer: plant.network ? (nets.find((n) => n.id === plant.network)?.name ?? "") : has("network", false) ? "None" : undefined, auto: nets.length === 1 && !!plant.network },
+          { key: "network", label: "Network", hint: "its protocol's", answer: wiredNet ? `${nets.find((n) => n.id === wiredNet)?.name ?? ""} (from the drawing)` : plant.network ? (nets.find((n) => n.id === plant.network)?.name ?? "") : has("network", false) ? "None" : undefined, auto: nets.length === 1 && !!plant.network },
         ]
       : []),
     { key: "mark", label: "Mark", hint: "Fan, Pump, Damper…", answer: has("mark", !!plant.mark) ? markLabel(plant.mark) : undefined },

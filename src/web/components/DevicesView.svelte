@@ -12,6 +12,9 @@
   import { markOf, type Mark } from "../checkdots";
   import { elementFlags } from "../checkdots";
   import type { Editor } from "../editor.svelte";
+  import SortMenu from "./SortMenu.svelte";
+  import CompactSwitch from "./CompactSwitch.svelte";
+  import { natural } from "../../core/plantsort";
 
   let { editor, actions }: { editor: Editor; actions?: Snippet } = $props();
 
@@ -45,7 +48,40 @@
   );
   const devices = $derived([...(editor.project.devices ?? [])].sort((a, b) => a.name.localeCompare(b.name)));
   const left = $derived(every.filter(rowLeft).length);
-  const groups = $derived(DEVICE_GROUPS.map((g) => ({ ...g, rows: rows.filter((r) => r.group === g.key) })).filter((g) => g.rows.length));
+  /**
+   * Parts as the plant list (v0.9 E367): *Sort by* its tag, what it is or its device, the same again reversing it, and
+   * *Compact*, on to start (E363); kept on this machine, never in the project. Its kinds are its headings.
+   */
+  const PREFS = "ferrule.partsList";
+  const SORTS = [
+    { key: "tag", label: "Tag", hint: "By its tag, numbers as numbers" },
+    { key: "what", label: "What it is", hint: "By what it is, then its tag" },
+    { key: "device", label: "Device", hint: "By its device, none first, then its tag" },
+  ] as const;
+  type Prefs = { sort: string; desc: boolean; compact: boolean };
+  function loadPrefs(): Prefs {
+    try {
+      const v = JSON.parse(localStorage.getItem(PREFS) ?? "{}");
+      return { sort: SORTS.some((x) => x.key === v.sort) ? v.sort : "tag", desc: v.desc === true, compact: v.compact !== false };
+    } catch {
+      return { sort: "tag", desc: false, compact: true };
+    }
+  }
+  let prefs: Prefs = $state(loadPrefs());
+  function savePrefs() {
+    try {
+      localStorage.setItem(PREFS, JSON.stringify(prefs));
+    } catch {
+      /* kept for this session only */
+    }
+  }
+  const sortBy = (k: string) => ((prefs = { ...prefs, desc: prefs.sort === k ? !prefs.desc : false, sort: k }), savePrefs());
+  function order(a: DeviceRow, b: DeviceRow): number {
+    const by = prefs.sort === "what" ? natural(a.what, b.what) : prefs.sort === "device" ? natural(a.device?.name ?? "", b.device?.name ?? "") : 0;
+    const n = by || natural(a.tag, b.tag);
+    return prefs.desc ? -n : n;
+  }
+  const groups = $derived(DEVICE_GROUPS.map((g) => ({ ...g, rows: rows.filter((r) => r.group === g.key).sort(order) })).filter((g) => g.rows.length));
 
   /** Folded groups, by key. Not saved. */
   let folded: string[] = $state([]);
@@ -57,6 +93,13 @@
     const key = editor.designPick.row;
     untrack(() => {
       const g = key ? every.find((r) => r.key === key)?.group : undefined;
+      // A filter hiding its row is cleared, saying so (v0.9 E336, ruled 22 Dec 2026).
+      const row = key ? every.find((r) => r.key === key) : undefined;
+      if (row && !rows.includes(row) && (filter || q.trim())) {
+        filter = "";
+        q = "";
+        editor.flash(`Filter cleared to show ${row.tag || row.what}`);
+      }
       if (g && folded.includes(g)) fold(g);
       void settled().then(() => revealPicked(scrollBox));
     });
@@ -109,7 +152,7 @@
   }
 </script>
 
-<div class="plist">
+<div class="plist" class:compact={prefs.compact}>
   <!-- Parts' own, from the bar (v0.8 E348): with the list they act on. -->
   {#if actions}<div class="bar acts">{@render actions()}</div>{/if}
   {#if tickedRows.length}
@@ -121,9 +164,11 @@
       <button onclick={() => (editor.deviceTicks = [])} title="Let go of every ticked row">Clear</button>
     </div>
   {/if}
-  <div class="bar">
+  <div class="bar find">
     <input type="search" placeholder="Find a part…" bind:value={q} aria-label="Find a part" />
     <span class="hint">{left} left of {every.length}</span>
+    <SortMenu options={SORTS} sort={prefs.sort} desc={prefs.desc} onpick={sortBy} />
+    <CompactSwitch checked={prefs.compact} onchange={(on) => ((prefs = { ...prefs, compact: on }), savePrefs())} />
     <!-- As the Devices window's (v0.9 E137). -->
     <button class="small foldall" disabled={!groups.length} onclick={() => (folded = allFolded ? [] : groups.map((g) => g.key))} title="Fold every group away, or open them all again">{allFolded ? "Expand all" : "Collapse all"}</button>
   </div>
@@ -207,12 +252,17 @@
     padding: 8px 10px;
     border-bottom: 1px solid var(--line);
   }
-  .bar.acts {
+  .bar.acts,
+  .bar.find {
     flex-wrap: wrap;
   }
   .bar input[type="search"] {
     flex: 1;
     min-width: 0;
+  }
+  /* The search on a line of its own (v0.9 E367), its count, order and Compact under it. */
+  .bar.find input[type="search"] {
+    flex: 1 1 100%;
   }
   .hint {
     font-size: 12px;
@@ -306,6 +356,25 @@
   button.strip {
     text-align: left;
     justify-self: start;
+  }
+  /* Compact (v0.9 E367): a row on one line, its tag, what it is and its device in columns. */
+  .compact .row {
+    grid-template-columns: 22px minmax(70px, 0.8fr) minmax(0, 1.2fr) minmax(0, 1fr) auto;
+    padding-top: 3px;
+    padding-bottom: 3px;
+  }
+  .compact .row > input[type="checkbox"] {
+    grid-row: auto;
+    margin-top: 0;
+    align-self: center;
+  }
+  .compact .row .what,
+  .compact .row .dev,
+  .compact .row button.strip {
+    grid-column: auto;
+  }
+  .compact .row .dot {
+    grid-column: 5;
   }
   /* The one mark (v0.9 E326), as the plant list's: a count in Check's colour, or *!*. */
   .dot {

@@ -55,7 +55,8 @@ describe("E317: Spare IO wanted", () => {
     const props = readFileSync(new URL("../web/components/ControllerProps.svelte", import.meta.url), "utf8");
     expect(props).toContain(">Spare IO wanted");
     const needs = readFileSync(new URL("../web/components/NeedsLine.svelte", import.meta.url), "utf8");
-    expect(needs).toContain("{t} {n.spare[t]}{pct(t)}</span>");
-    expect(needs).toContain(".pill.below {");
+    // Since v0.9 E359 the number carries the warning: amber nearing what's wanted, red past it.
+    expect(needs).toContain('<span class="num {level(t)}" title={hint(t)}>{n.spare[t]}</span>');
+    expect(needs).toContain(".num.past {");
   });
 });

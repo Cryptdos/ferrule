@@ -73,7 +73,7 @@ import {
 import { canFlip, linkEndTurn, partName, viewLayout, viewLeastWidth, viewTerminalKey, allowedRotation, benchOf, canRotate, nextRotation, tidySelector, parseMade, selectorPoles, selectorPositions, defaultParams, isBar, formatPoints, getSymbol, partPoints, requireSymbol, terminalPoint, terminalNames, viewSides, type ViewSide } from "./symbols";
 import { channelShown, controllerOfModule, moduleTitle, channelRuns, channelsFree, freeSections, goneOn, goneText, moduleDrawn, moduleRuns, moduleType, moduleTypeName, nextRun, otherSection, plantDrawnOnce, powerTerminals, runFromTerminals, runOf, undrawnChannels, runTerminals, sectionTerminals, sectionsDrawn, sharedPins, syncModuleCommons, tidyPower, tidyRuns, viewSections, viewsOf, wiresOnGone, type PlantSection, rolesFor, tidyOutputRoles } from "./modules";
 import { channelLabel, renamePointDesign, tidyDesign } from "./design";
-import { cleanPoints, formLabel, formatQuickEntry, mergePoints, isInputForm, missingRefs, parseQuickEntry, pointOfPin, printedPin, QuickEntryError, quickEntrySettings, tidyRoles } from "./points";
+import { cleanPoints, droppedByLine, formLabel, formatQuickEntry, mergePoints, isInputForm, missingRefs, parseQuickEntry, pointOfPin, printedPin, QuickEntryError, quickEntrySettings, tidyRoles } from "./points";
 import { goneWas, isBlankKey, isGone, isWholeNumber, numberTerminals, numbersHidden, terminalById, terminalName, terminalNumber, terminalLabel, terminalsWithoutId } from "./terminals";
 import { isFieldWire, isOrthogonal, nearestPointOnRoute, routeOf, simplifyRoute, wiresOffPart } from "./wires";
 import { turnLinkEnd } from "./routing";
@@ -1658,7 +1658,18 @@ export function renamePointRefs(project: Project, plantId: string, from: string,
 }
 
 /** Quick entry edited: pins and points from one line, keeping what unchanged points had. */
-export function setQuickEntry(project: Project, plantId: string, spec: string): void {
+/** The points a one-line edit would delete (v0.9 E292), by name; none where the line can't be read. */
+export function quickEntryDrops(project: Project, plantId: string, spec: string): string[] {
+  const item = getPlant(project, plantId);
+  try {
+    return droppedByLine(item.points ?? [], parseQuickEntry(spec, item).points).map((p) => p.name);
+  } catch {
+    return [];
+  }
+}
+
+/** `keep` (v0.9 E292): a point the line leaves out is kept, with no terminals. */
+export function setQuickEntry(project: Project, plantId: string, spec: string, keep = false): void {
   const item = getPlant(project, plantId);
   // What's typed goes into Id, numbered on from the highest; a terminal typed again keeps its number (v0.7 E4). A role
   // word that isn't one, or one its point's form hasn't, is refused, saying why (v0.9 E340).
@@ -1669,7 +1680,7 @@ export function setQuickEntry(project: Project, plantId: string, spec: string): 
     if (e instanceof QuickEntryError) throw new OpError(e.message);
     throw e;
   }
-  updatePlant(project, plantId, { terminals: v.terminals, points: mergePoints(item.points ?? [], v.points), pins: v.pins });
+  updatePlant(project, plantId, { terminals: v.terminals, points: mergePoints(item.points ?? [], v.points, keep), pins: v.pins });
   // Its settings (v0.9 E308): `[hide numbers]` typed or deleted ticks or unticks the box. It takes effect only as the
   // box does, once every terminal has an id: with a bare number in the line the setting waits, and the box says why.
   const after = getPlant(project, plantId);

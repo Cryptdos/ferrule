@@ -124,6 +124,15 @@ export class Editor {
   }
   /** The network picked in Design's Network view (its id). Not saved. */
   networkPick: string = $state("");
+  /** A plant's row on its network (v0.9 E368), lit and scrolled to by *Go to network*. Not saved. */
+  networkRow: string = $state("");
+  /** *Go to network* (v0.9 E368): Design's Network view, on the network a plant is on, its row picked. */
+  goToNetwork(plantId: string, netId: string): void {
+    this.mode = "design";
+    this.designView = "network";
+    this.networkPick = netId;
+    this.networkRow = plantId;
+  }
   /**
    * A plant being set up (v0.8 E348, *New plant*): where it's to go, and, once *Start from* is answered, the plant made
    * for it. The list leaves it out until *Done*; ✕ throws it away. Not saved.
@@ -203,6 +212,8 @@ export class Editor {
   pointTab: "setup" | "expectations" | "interlocks" = $state("setup");
   /** A plant whose *Set up* fly-out is to open (v0.8 E348: Check's *Show*), taken by its page. Not saved. */
   setUpAsk: string = $state("");
+  /** A plant whose page opens with its terminals' table (v0.9 E364: *Terminals* on a *Picked* row). Not saved. */
+  termsAsk: string = $state("");
   /** The finding Check's *Show* came from (v0.8 E348), over the view with *Back to Check* until it's dismissed. */
   checkBack: { message: string; level: string } | null = $state(null);
   /** Devices the Devices window lists first (v0.8 E164), until it's closed. */

@@ -1,0 +1,16 @@
+/** v0.9.x8 PR 2: *Go to network* beside *Go to plant* (E368). */
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+
+const read = (f: string) => readFileSync(f, "utf8");
+
+describe("v0.9 E368", () => {
+  test("from a plant's part in Draft and from its page in Equipment, to its row on its network", () => {
+    const props = read("src/web/components/Props.svelte");
+    expect(props).toMatch(/\{#if onNet\}<button class="goto-plant"[^>]*onclick=\{\(\) => editor\.goToNetwork\(item\.id, onNet\)\}>Go to network<\/button>\{\/if\}/);
+    expect(read("src/web/components/PlantPage.svelte")).toContain("editor.goToNetwork(plant.id, onNet)");
+    const ed = read("src/web/editor.svelte.ts");
+    expect(ed).toMatch(/goToNetwork\(plantId: string, netId: string\): void \{\s*this\.mode = "design";\s*this\.designView = "network";\s*this\.networkPick = netId;\s*this\.networkRow = plantId;/);
+    expect(read("src/web/components/NetworkView.svelte")).toContain('class:picked={!m.host && editor.networkRow === m.item.id}');
+  });
+});
