@@ -89,7 +89,8 @@
         {#each offered(p) as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
       </select>
     </td>
-    <td class="badges">{#each kinds(p) as k (k)}<TypeBadge type={k} />{/each}</td>
+    <!-- A table cell, its badges in a box inside it (v0.9 E387: the cell was a flex box, short of its row). -->
+    <td><span class="badges">{#each kinds(p) as k (k)}<TypeBadge type={k} />{/each}</span></td>
   {/snippet}
   {#snippet acts(id: string)}
     <button class="icon" title="Set up: its description, device, tag, system and the rest, over this page" onclick={() => onsetup(id)}><Icon name="setup" /></button>
@@ -133,8 +134,9 @@
     color: var(--text-3);
   }
   .badges {
-    display: flex;
+    display: inline-flex;
     gap: 3px;
+    vertical-align: middle;
   }
   .dim {
     color: var(--text-2);
