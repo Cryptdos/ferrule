@@ -1475,8 +1475,23 @@ export function panModel(s: Size, spec: PanSpec, p: PanParts, lines: readonly st
     ...p.rails.map((r) => lie(r, 2, 7.5, TONE.steel, { m: "steel" })),
     // Its incomer's rail; a block's screwed down, so it has none (v0.9 E187).
     ...(spec.incomer === "block" ? [] : [box(p.slot.x - 6, p.slot.y + p.slot.h / 2 - 17, 2, p.slot.x + p.slot.w + 6, p.slot.y + p.slot.h / 2 + 18, 7.5, TONE.steel, { m: "steel" })]),
-    ...p.neutral.flatMap((b) => bar(b, spec.nHoles, TONE.blue, TONE.brass)),
-    ...p.earth.flatMap((b) => bar(b, spec.eHoles, TONE.yellow, TONE.brass)),
+    // Each neutral bar blue-cased, its N on a disc at its foot (v0.9 E371); each earth bar brass, screwed straight to the
+    // pan as it's bonded to it, a yellow earth disc by its foot.
+    ...p.neutral.flatMap((b) => [
+      lie({ x: b.x - 1, y: b.y - 1, w: b.w + 2, h: b.h + 2 }, 2, 16, TONE.blue, { m: "plastic" }),
+      box(b.x + b.w * 0.2, b.y, 16, b.x + b.w * 0.8, b.y + b.h, 18, TONE.brass, { m: "metal" }),
+      ...Array.from({ length: spec.nHoles }, (_, i) => screw(b.x + b.w / 2, b.y + 10 + (i + 0.5) * ((b.h - 20) / spec.nHoles), 18, 2.2)).flat(),
+      round(b.x + b.w / 2, b.y + b.h + 6, 4.5, 2, 3, TONE.blue),
+      text(b.x + b.w / 2, b.y + b.h + 6, 3.05, 5, "N", TONE.white),
+    ]),
+    ...p.earth.flatMap((b) => [
+      lie(b, 2, 8, TONE.brass, { m: "metal" }),
+      ...screw(b.x + b.w / 2, b.y - 4, 2, 2.6),
+      ...screw(b.x + b.w / 2, b.y + b.h + 4, 2, 2.6),
+      ...Array.from({ length: spec.eHoles }, (_, i) => screw(b.x + b.w / 2, b.y + 10 + (i + 0.5) * ((b.h - 20) / spec.eHoles), 8, 2.2)).flat(),
+      round(b.x + b.w / 2, b.y + b.h + 13, 4.5, 2, 3, TONE.yellow),
+      { t: "paths", at: [b.x + b.w / 2 - 3, b.y + b.h + 10], z: 3.05, size: 6, d: symbolPaths("earth"), c: TONE.black } as Solid,
+    ]),
     // The n-shaped moulded shroud under the ways (v0.9 E379): its band across, and its legs either side of the incomer,
     // standing over the neutral bars.
     lie(p.shroud.band, 2, 46, "#2b2e31", { m: "plastic" }),
