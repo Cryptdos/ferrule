@@ -6,7 +6,7 @@
    * a module's *Terminals…* opens in Controller.
    */
   import { FORM_GROUPS, OUTPUT_TYPES, PORT_KINDS, POINT_FORMS, POINT_ROLES, type PinRole, type PointForm, type PortKind } from "../../core/model";
-  import { addPin, autoNumberTerminals, clearTerminalNumbers, deletePin, isUnnumbered, movePin, nextPinNumber, pinGroups, portGroups, setGroupPort, setQuickEntry, updatePin, updatePlant, updatePoint } from "../../core/ops";
+  import { addPin, autoNumberTerminals, clearTerminalNumbers, deletePin, isUnnumbered, movePin, nextPinNumber, pinGroups, portGroups, setGroupPort, setQuickEntry, quickEntryDrops, updatePin, updatePlant, updatePoint } from "../../core/ops";
   import { formatQuickEntry, pointOfPin } from "../../core/points";
   import { terminalLabel, terminalName, terminalsWithoutId } from "../../core/terminals";
   import { generateModule } from "../../core/controllers";
@@ -128,6 +128,25 @@
   }
   /** Its terminals with no id (v0.8 E384): *Hide terminal numbers* waits on them. */
   const noId = $derived(item ? terminalsWithoutId(item) : []);
+
+  /**
+   * A one-line edit (v0.9 E292): one that would delete a point asks first, naming it, *Keep* the default, as such an
+   * edit may be by accident. Kept, the point stays with everything set on it, its terminals gone.
+   */
+  function oneLine(spec: string) {
+    if (!item) return;
+    const id = item.id;
+    const drops = quickEntryDrops(editor.project, id, spec);
+    if (!drops.length) return void editor.apply((p) => setQuickEntry(p, id, spec));
+    const names = drops.length === 1 ? `the point ${drops[0]}` : `the points ${drops.slice(0, -1).join(", ")} and ${drops.at(-1)}`;
+    editor.ask = {
+      text: `This line leaves out ${names}: keep ${drops.length === 1 ? "it" : "them"}, with no terminals, or delete ${drops.length === 1 ? "it" : "them"}?`,
+      answers: [
+        { label: "Keep", run: () => editor.apply((p) => setQuickEntry(p, id, spec, true)) },
+        { label: "Delete", run: () => editor.apply((p) => setQuickEntry(p, id, spec)) },
+      ],
+    };
+  }
 </script>
 
 {#if item}
@@ -290,7 +309,7 @@
   {/if}
   <label class="oneline" title="Each point and its terminals, | between: a name is a terminal's id, numbered on from the highest; a whole number is its number. Typing or pasting here changes the list above">
     In one line
-    <input class="mono" value={formatQuickEntry(item)} placeholder="e.g. Mains: L N E | Enable: 1 2 | Run: COM NO" onchange={(e) => editor.apply((p) => setQuickEntry(p, item.id, e.currentTarget.value))} />
+    <input class="mono" value={formatQuickEntry(item)} placeholder="e.g. Mains: L N E | Enable: 1 2 | Run: COM NO" onchange={(e) => oneLine(e.currentTarget.value)} />
   </label>
 {/if}
 
