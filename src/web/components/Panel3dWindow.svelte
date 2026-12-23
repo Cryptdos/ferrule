@@ -157,7 +157,7 @@
     <div class="view" bind:this={host} role="img" aria-label="The panel in 3D" onpointerenter={() => (editor.over3d = true)} onpointerleave={() => ((editor.over3d = false), (hover = null))}>
       {#if balloon && hover}
         <div class="balloon" style:left="{hover.at.x + 14}px" style:top="{hover.at.y + 14}px">
-          {#if balloon.tag}<strong>{balloon.tag}</strong> {/if}{balloon.name}{#if balloon.guessed}<span class="dim">no depth set: drawn at a stand-in</span>{/if}
+          {#if balloon.tag}<strong>{balloon.tag}</strong>{" "}{/if}{balloon.name}{#if balloon.guessed}<span class="dim">no depth set: drawn at a stand-in</span>{/if}
         </div>
       {/if}
     </div>

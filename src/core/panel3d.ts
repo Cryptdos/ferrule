@@ -60,7 +60,7 @@ export function balloonOf(project: Project, model: { blocks: readonly Block3d[] 
   const own = id.split("#")[0]!;
   const it = project.pages.flatMap((p) => p.gaItems ?? []).find((g) => g.id === own);
   const dev = it ? gaItemDevice(project, it) : undefined;
-  const what = BLOCK_WHAT[b.kind];
+  const what = it && isGeneric(it) ? "Generic part" : BLOCK_WHAT[b.kind];
   const name = dev?.name ?? (b.name !== what && /: /.test(b.name) ? b.name.slice(b.name.indexOf(": ") + 2) : what);
   const tag = b.name.includes(": ") ? b.name.slice(0, b.name.indexOf(": ")) : b.name;
   // A name that's only a stand-in for having none isn't a tag.
