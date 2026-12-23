@@ -2,6 +2,7 @@
   import { netOf, wiredOn } from "../../core/network";
   import ManyPlantProps from "./ManyPlantProps.svelte";
   import PickedCard from "./PickedCard.svelte";
+  import PickedHead from "./PickedHead.svelte";
   import SystemPick from "./SystemPick.svelte";
   /**
    * A plant's page in Equipment (v0.8 E265), edited in place (v0.8 E292): its heading (tag, description, and
@@ -14,7 +15,7 @@
   import { addDesignPoint, addSystem, designTemplateOf, movePlantToSystem, notDrawn } from "../../core/design";
   import { api } from "../api";
   import { viewsOf } from "../../core/modules";
-  import { deletePlant, plantDiffersFromDevice, plantLabel } from "../../core/ops";
+  import { deletePlant, plantLabel } from "../../core/ops";
   import type { Editor } from "../editor.svelte";
   import DesignProps from "./DesignProps.svelte";
   import PlantSetUp from "./PlantSetUp.svelte";
@@ -31,19 +32,23 @@
   // Plant only (v0.8 E349): a module is never opened here; it's Controller's.
   const many = $derived(pick.plant.map((id) => editor.project.plant.find((p) => p.id === id)).filter((p): p is NonNullable<typeof p> => !!p && !p.module));
   const plant = $derived(many.length === 1 ? many[0] : undefined);
-  const dev = $derived(plant?.device ? editor.project.devices?.find((d) => d.id === plant.device) : undefined);
   const point = $derived(plant && pick.point ? plant.points?.find((q) => q.name === pick.point) : undefined);
-  const sheets = $derived(plant ? [...new Set(viewsOf(editor.project, plant.id).map((v) => v.page.number))] : []);
   /** What of it isn't on a sheet yet (v0.9 E221), as *To draw* has it. */
   const left = $derived(plant ? notDrawn(editor.project, plant) : "");
   const systems = $derived(editor.project.systems ?? []);
 
-  function remove() {
-    const list = many;
-    const where = list.length === 1 && sheets.length ? ` It's drawn on sheet ${sheets.join(", ")}: its views go too.` : "";
+  /**
+   * Delete: the picked plant, or one of them from its row's ··· (v0.9 E385), the rest staying picked. One plant's
+   * sheets are named, as its views go with it.
+   */
+  function remove(ids = many.map((p) => p.id)) {
+    const list = many.filter((p) => ids.includes(p.id));
+    if (!list.length) return;
+    const on = list.length === 1 ? [...new Set(viewsOf(editor.project, list[0]!.id).map((v) => v.page.number))] : [];
+    const where = on.length ? ` It's drawn on sheet ${on.join(", ")}: its views go too.` : "";
     if (!confirm(`Delete ${list.map(plantLabel).join(", ")}?${where}`)) return;
     editor.apply((p) => list.forEach((it) => deletePlant(p, it.id)));
-    editor.designPick = { plant: [] };
+    editor.designPick = { plant: pick.plant.filter((id) => !ids.includes(id)) };
   }
   function newPoint() {
     if (!plant) return;
@@ -54,13 +59,17 @@
   /** Save as template (v0.8 E348): in the fly-out, in place of the Templates window. */
   let saving = $state(false);
   let tplName = $state("");
+  /** The plant it saves: the picked, or one of them from its row's ··· (v0.9 E385). */
+  let saveOf: string[] = $state([]);
+  const saved = $derived(saveOf.length ? many.filter((p) => saveOf.includes(p.id)) : many);
   async function saveTemplate(e: SubmitEvent) {
     e.preventDefault();
     try {
-      const t = designTemplateOf($state.snapshot(editor.project) as typeof editor.project, many.map((p) => p.id), tplName);
+      const t = designTemplateOf($state.snapshot(editor.project) as typeof editor.project, saved.map((p) => p.id), tplName);
       await api.saveDesignTemplate(t);
       editor.flash(`Saved "${t.name}" as a template: New plant's A template makes plant from it`);
       saving = false;
+      saveOf = [];
       tplName = "";
     } catch (err) {
       editor.flash((err as Error).message);
@@ -78,27 +87,15 @@
   function closePoint() {
     if (plant) editor.designPick = { plant: [plant.id] };
   }
-  /** Its terminals (v0.8 E320): folded, but open by themselves where they differ from its device's or a point has none. */
-  const differs = $derived(!!plant && !!dev?.terminals?.length && plantDiffersFromDevice(plant, dev));
-  const pointBare = $derived(!!plant && (plant.points ?? []).some((q) => q.form !== "none" && !q.pins.length));
-  const termsAuto = $derived(differs || pointBare);
+  /** Its terminals (v0.8 E320): folded at the foot; how they stand is the foot's to work out (v0.9 E395). */
   let foot: TermFoot | undefined = $state();
   let termsOpen = $state(false);
-  const termsSaid = $derived(
-    plant ? `${plant.terminals.length}${dev?.terminals?.length ? (differs ? " · not as its device's" : " · the same as its device's") : ""}${pointBare ? " · a point has none" : ""}` : "",
-  );
   /**
-   * *Set up* (v0.8 E348): the plant's settings in the fly-out, for the plant it was opened on; a point picked takes
-   * the fly-out's place.
+   * *Set up* (v0.8 E348): the plant's settings in the fly-out, for the plant it was opened on, from its page or from
+   * its row on the Picked page (v0.9 E385), over that page, the pick kept; a point picked takes the fly-out's place.
    */
   let setUpFor = $state("");
-  // *Terminals* on a Picked row (v0.9 E364): its page with its table open.
-  $effect(() => {
-    if (editor.termsAsk && plant?.id === editor.termsAsk && foot) {
-      editor.termsAsk = "";
-      if (!termsOpen) foot.toggle();
-    }
-  });
+  const fly = $derived(!point && setUpFor ? many.find((p) => p.id === setUpFor) : undefined);
   // Check's Show (v0.8 E348): its set-up opened on the plant it picked.
   $effect(() => {
     if (editor.setUpAsk && plant?.id === editor.setUpAsk) {
@@ -106,7 +103,7 @@
       editor.setUpAsk = "";
     }
   });
-  const setUp = $derived(!!plant && setUpFor === plant.id && !point);
+  const setUp = $derived(!!plant && fly?.id === plant.id);
   let menu = $state(false);
   /** The line under its tag (v0.8 E348): what it is, its system, its points. */
   /** Not drawn (v0.8 E348: To draw is the list's chip in Design): placed from Draft's To draw, opened from here. */
@@ -114,12 +111,6 @@
     editor.mode = "draft";
     editor.open.todraw = true;
   }
-  /** Check's dot on its terminals' line (v0.8 E348): a finding about this plant that names a terminal. */
-  const termFlag = $derived.by(() => {
-    if (!plant) return undefined;
-    const fs = editor.findings.filter((f) => f.level !== "info" && f.design?.plant === plant.id && /terminal/i.test(f.message));
-    return fs.length ? { level: fs.some((f) => f.level === "error") ? "error" : "warning", text: fs.map((f) => f.message).join("\n") } : undefined;
-  });
   const said = $derived(plant ? [plant.description, plant.system, `${plant.points?.length ?? 0} point${plant.points?.length === 1 ? "" : "s"}`].filter(Boolean).join(" · ") : "");
   /** A system's page's ··· (v0.9 E327). */
   let sysMenu = $state(false);
@@ -147,7 +138,7 @@
             <span class="pt-items" role="menu">
               <!-- Once, here, in this order (v0.8 E278). -->
               <button role="menuitem" onclick={() => ((menu = false), (editor.open.designDuplicate = true))}>Duplicate ×n…</button>
-              <button role="menuitem" onclick={() => ((menu = false), (saving = true))}>Save as template…</button>
+              <button role="menuitem" onclick={() => ((menu = false), (saveOf = []), (saving = true))}>Save as template…</button>
               <button role="menuitem" class="danger" onclick={() => ((menu = false), remove())}>Delete</button>
             </span>
           {/if}
@@ -165,13 +156,14 @@
         <DesignTable {editor} only={[plant.id]} bare />
       </div>
     {:else if many.length > 1}
-      <div class="phead">
-        <strong class="pt-tag">{many.length} plant picked</strong> <span class="who">{many.map(plantLabel).join(", ")}</span>
-        <span class="grow"></span>
-        <button onclick={() => (editor.open.designDuplicate = true)}>Duplicate ×n…</button>
-        <button onclick={() => (saving = true)}>Save as template…</button>
-        <button class="danger" onclick={remove}>Delete</button>
-      </div>
+      <!-- The one Picked page's head (v0.9 E383), as Parts' is; the plant's own buttons at its right. -->
+      <PickedHead count={many.length} noun="plant" who={many.map(plantLabel).join(", ")}>
+        {#snippet actions()}
+          <button onclick={() => (editor.open.designDuplicate = true)}>Duplicate ×n…</button>
+          <button onclick={() => ((saveOf = []), (saving = true))}>Save as template…</button>
+          <button class="danger" onclick={() => remove()}>Delete</button>
+        {/snippet}
+      </PickedHead>
       <!-- Move to (v0.9 E315), as a plant's System step has it (E302): theirs lit where they share one. -->
       {@const theirs = many.every((x) => (x.system ?? "") === (many[0]!.system ?? "")) ? (many[0]!.system ?? "") : "\u0000"}
       <div class="block line">
@@ -180,8 +172,15 @@
       </div>
       <!-- What they share (v0.9 E316): one device, one network, their other settings, set on them all at once. -->
       <ManyPlantProps {editor} {many} />
-      <!-- Each picked one a row (v0.9 E364), under What they share. -->
-      <PickedCard {editor} {many} />
+      <!-- Each picked one a row (v0.9 E364), under What they share; its buttons work here (v0.9 E385). -->
+      <PickedCard
+        {editor}
+        {many}
+        onsetup={(id) => (setUpFor = id)}
+        onduplicate={(id) => ((editor.duplicateOf = [id]), (editor.open.designDuplicate = true))}
+        onsave={(id) => ((saveOf = [id]), (saving = true))}
+        ondelete={(id) => remove([id])}
+      />
       <div class="points"><DesignTable {editor} only={many.map((p) => p.id)} /></div>
     {:else if pick.system}
       {@const name = pick.system}
@@ -212,12 +211,12 @@
   {#if plant}
     <!-- Its terminals, folded at the page's foot (v0.8 E320): a click opens the table upward, over the points. Edited
          in the table, never a pop-up (E277). One piece of code with a module's (R8, v0.9 E136). -->
-    <TermFoot bind:this={foot} bind:open={termsOpen} {editor} item={plant} auto={termsAuto} said={termsSaid} warn={differs || pointBare} flag={termFlag} />
+    <TermFoot bind:this={foot} bind:open={termsOpen} {editor} item={plant} />
   {/if}
 </div>
-  {#if saving && many.length}
+  {#if saving && saved.length}
     <!-- Save as template (v0.8 E348, once in the Templates window): its name, kept in the library for every project. -->
-    <Flyout title="Save as template" hint="{many.map(plantLabel).join(', ')} · Esc closes it" icon="points" onclose={() => (saving = false)}>
+    <Flyout title="Save as template" hint="{saved.map(plantLabel).join(', ')} · Esc closes it" icon="points" onclose={() => ((saving = false), (saveOf = []))}>
       <form class="save" onsubmit={saveTemplate}>
         <label class="k">Its name <input bind:value={tplName} placeholder="e.g. Pump pair, flow proved" /></label>
         <p class="hint">Its points, device and settings, without channels, module or system. Kept in the library beside your projects, for every project: New plant's <strong>A template</strong> makes plant from it, and renames or deletes it.</p>
@@ -227,10 +226,10 @@
   {:else if plant && point}
     <!-- The picked point's settings, in the fly-out (v0.8 E348; E321's panel): beside the page where there's room. -->
     <PointFly {editor} {plant} {point} onclose={closePoint} />
-  {:else if plant && setUp}
-    <!-- Set up (v0.8 E348): its settings as steps, in the fly-out. -->
-    <Flyout title="Plant: {plantLabel(plant)}" hint="{plant.description || 'its settings'} · Esc closes it" icon="setup" onclose={() => (setUpFor = "")} done>
-      {#key plant.id}<PlantSetUp {editor} {plant} />{/key}
+  {:else if fly}
+    <!-- Set up (v0.8 E348): its settings as steps, in the fly-out; over the Picked page too (v0.9 E385). -->
+    <Flyout title="Plant: {plantLabel(fly)}" hint="{fly.description || 'its settings'} · Esc closes it" icon="setup" onclose={() => (setUpFor = "")} done>
+      {#key fly.id}<PlantSetUp {editor} plant={fly} />{/key}
     </Flyout>
   {/if}
 </div>
@@ -317,9 +316,6 @@
   }
   .pt-items button:hover {
     background: var(--hover);
-  }
-  .who {
-    color: var(--text-2);
   }
   .grow {
     flex: 1;

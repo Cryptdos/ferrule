@@ -12,8 +12,10 @@ describe("E316: what several picked share, set on them all", () => {
     const s = src("ManyPlantProps.svelte");
     expect(s).toContain("rows.every((r) => deviceSuits(d, r))");
     expect(s).toContain("editor.apply((p) => putOnNetwork(p, ids, v))");
-    for (const k of ["Device", "Put on network", "Connects by", "Mark", "Power"]) expect(s).toContain(`<span class="k">${k}</span>`);
-    expect(s).toContain("(mixed)</option>");
+    // Drawn by the one card of what several share since v0.9 E383, its fields named here.
+    for (const k of ["Device", "Put on network", "Connects by", "Mark", "Power"]) expect(s).toContain(`label: "${k}"`);
+    expect(src("SharedCard.svelte")).toContain('<span class="k">{f.label}</span>');
+    expect(src("SharedCard.svelte")).toContain("(mixed)</option>");
     expect(src("PlantPage.svelte")).toContain("<ManyPlantProps {editor} {many} />");
   });
   test("one network for them all, as one change", () => {

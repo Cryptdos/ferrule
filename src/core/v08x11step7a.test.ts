@@ -20,9 +20,10 @@ describe("E292: Equipment has no Properties column", () => {
   test("a plant's settings are its Set up fly-out (v0.8 E348); a point's the fly-out too (E321's panel); a system's on its page", () => {
     const m = markup(page);
     // Titled by its kind and its name since v0.9 E328.
-    const fly = m.indexOf('<Flyout title="Plant: {plantLabel(plant)}"');
+    // For the plant it was opened on since v0.9 E385, over the Picked page too.
+    const fly = m.indexOf('<Flyout title="Plant: {plantLabel(fly)}"');
     expect(fly).toBeGreaterThan(0);
-    expect(m.indexOf("<PlantSetUp {editor} {plant} />")).toBeGreaterThan(fly);
+    expect(m.indexOf("<PlantSetUp {editor} plant={fly} />")).toBeGreaterThan(fly);
     expect(m).toContain("<PointFly {editor} {plant} {point} onclose={closePoint} />");
     expect(m).toContain('<div class="block"><DesignProps {editor} part="system" /></div>');
     // The fly-out after the page's own column, in its row.
@@ -44,7 +45,8 @@ describe("E292: Equipment has no Properties column", () => {
 describe("E278: Duplicate, Save as template and Delete, once, on the heading", () => {
   test("in that order, for one plant and for several", () => {
     const m = markup(page);
-    const heads = m.split(/<div class="phead"[^>]*>/).slice(1, 3);
+    // One plant's head, and several's: the one Picked page's head since v0.9 E383.
+    const heads = [m.split(/<div class="phead"[^>]*>/)[1]!, m.slice(m.indexOf("<PickedHead"), m.indexOf("</PickedHead>"))];
     for (const h of heads) {
       const a = h.indexOf(">Duplicate ×n…</button>");
       const b = h.indexOf(">Save as template…</button>");

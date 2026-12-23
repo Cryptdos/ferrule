@@ -371,6 +371,17 @@
     if (key) newDeviceOf(editor, [key]);
     else plainDevice(editor);
   }
+  /**
+   * Equipment's *New device* (v0.9 E389), as Parts' is: made from the picked plant as it's set up and given to it; with
+   * several picked, from the first, given to them all, as What they share gives one device and Draft's *New…* does
+   * (E225); with none, a plain one. Each takes its terminals, as a device given to plant does (v0.8 E267).
+   */
+  const pickedPlant = $derived(editor.designPick.plant.filter((id) => editor.project.plant.some((p) => p.id === id && !p.module)));
+  function newPlantDevice() {
+    const ids = pickedPlant;
+    if (ids.length) newDeviceOf(editor, ids.map((id) => `plant:${id}`));
+    else plainDevice(editor);
+  }
   /** The point picked in Design, when it's on a channel. */
   const pickedAllocated = $derived.by(() => {
     const pk = editor.designPick;
@@ -931,7 +942,7 @@
   </header>
   <main>
     {#if bench === "design"}
-      <div class="pane"><DesignView {editor} {partsActions} {controllerActions} {networkActions} /></div>
+      <div class="pane"><DesignView {editor} {plantActions} {partsActions} {controllerActions} {networkActions} /></div>
     {:else}
       <div class="pane"><Tiles {editor} node={editor.tiles} {sim} insetLeft={browserWidth} window={tileWindow} /></div>
       <Browser {editor} onbench={pickBench} bind:width={browserWidth} onplace={() => (open.place = true)} />
@@ -958,7 +969,7 @@
       <SplitStripDialog {editor} after={editor.splitting.after} ga={editor.splitting.ga} onclose={() => (editor.splitting = null)} />
     {/if}
     {#if bench === "design" && editor.open.designDuplicate}
-      <DuplicateDialog {editor} onclose={() => (editor.open.designDuplicate = false)} />
+      <DuplicateDialog {editor} onclose={() => ((editor.open.designDuplicate = false), (editor.duplicateOf = []))} />
     {/if}
     {#if bench === "design" && editor.open.designImport}
       <!-- Import (v0.9 E300): a window of its own, from the plant list's head or New plant's Start from. -->
@@ -1070,8 +1081,12 @@
 <!-- Each Design view's own buttons (v0.8 E348), drawn in its list's or its page's head. Templates and Import points are
      New plant's Start from, and To draw the plant list's chip (Draft keeps its To draw). -->
 {#snippet partsActions()}
+  <!-- *Devices* went from here (v0.9 E389): it's on Design's bar (P22). -->
   <button onclick={newDevice} title={editor.designPick.row ? "A device for the picked part, made in this project" : "A device made in this project"}>New device</button>
-  <button onclick={() => (editor.open.devices = true)} title="Every device, the project's and the shared library's, in its window (v0.9 E43): edit, duplicate, and sync the two by hand">Devices</button>
+{/snippet}
+{#snippet plantActions()}
+  <!-- After New system and New plant (v0.9 E389). -->
+  <button onclick={newPlantDevice} title={pickedPlant.length > 1 ? "A device made from the first picked plant as it's set up, given to them all" : pickedPlant.length ? "A device made from the picked plant as it's set up, given to it" : "A device made in this project"}>New device</button>
 {/snippet}
 {#snippet controllerActions()}
   <AddModuleMenu {editor} />

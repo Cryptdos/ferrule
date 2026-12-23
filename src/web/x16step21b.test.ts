@@ -35,11 +35,12 @@ describe("E348: the fly-out", () => {
 describe("E348: each view a list, a page and its fly-out", () => {
   test("Equipment: a row each, its tag, Check's dot, what it is and its badges; chips to filter", () => {
     const m = markup(src("PlantList.svelte"));
-    for (const c of [">All</button>", "To draw {counts.notdrawn}", "Unallocated {counts.unallocated}", "Check {counts.check}", "No device {counts.nodevice}"]) expect(m).toContain(c);
+    // Its chips the parent list's to draw since v0.9 E383, their words its own.
+    for (const c of ['{ key: "", label: "All" }', "`To draw ${counts.notdrawn}`", "`Unallocated ${counts.unallocated}`", "`Check ${counts.check}`", "`No device ${counts.nodevice}`"]) expect(m).toContain(c);
   });
   test("Parts: chips; a part's device in its Set up", () => {
     const m = markup(src("DevicesView.svelte"));
-    for (const c of [">All</button>", "No device {counts.nodevice}", "Not placed {counts.notplaced}"]) expect(m).toContain(c);
+    for (const c of ['{ key: "", label: "All" }', "`No device ${counts.nodevice}`", "`Not placed ${counts.notplaced}`"]) expect(m).toContain(c);
     // Its device is edited in the Devices window, not on a second tab here (v0.9 E334).
     expect(markup(src("PartPage.svelte"))).not.toContain("<DeviceProps");
   });

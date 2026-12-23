@@ -17,7 +17,9 @@ describe("E327: the system's and the controller's heads as every page's", () => 
   });
   test("the controller's page: tile, tag, its summary, and ··· with Delete; its settings in place; no Prefix", () => {
     const view = src("ControllerView.svelte");
-    expect(view).toContain('<span class="pt-sub">the panel\'s controller · {c.slots.length} module{c.slots.length === 1 ? "" : "s"}</span>');
+    // Its settings on its head's line since v0.9 E394: the panel's controller is its description's placeholder.
+    expect(view).toContain('<span class="pt-sub hline"><ControllerProps {editor} part="head" id={c.id} /></span>');
+    expect(src("ControllerProps.svelte")).toContain('placeholder="the panel\'s controller"');
     expect(view).toContain('<button role="menuitem" class="danger" onclick={() => ((modMenu = ""), deleteCtrl(c.id))}>Delete</button>');
     const props = src("ControllerProps.svelte");
     expect(props).not.toContain(">Delete controller</button");

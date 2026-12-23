@@ -2,25 +2,29 @@
   /**
    * A plant's or a module's terminals at its page's foot (v0.8 E320; a module's by v0.9 E136, in place of a window): one
    * line, each id a chip; a click opens the table upward, over the page, and folds it again. Edited in the table. Opened
-   * or folded by hand for the thing it was done on; another picked goes back to what it says itself (`auto`).
+   * or folded by hand for the thing it was done on; another picked goes back to what it says itself. What it says is
+   * worked out here, for a plant and a module alike (v0.9 E395: a module's said only how many): how many and how they
+   * stand with its device's, amber and open by itself where they differ or a point has none, and Check's dot where a
+   * finding about it names a terminal.
    */
   import type { PlantItem } from "../../core/model";
+  import { terminalsLine } from "../../core/ops";
   import type { Editor } from "../editor.svelte";
   import TerminalsBody from "./TerminalsBody.svelte";
 
-  let { editor, item, said, auto = false, warn = false, flag, open = $bindable(false) }: {
-    editor: Editor;
-    item: PlantItem;
-    /** Beside *Terminals*: how many, and how they stand with its device's. */
-    said: string;
-    auto?: boolean;
-    warn?: boolean;
-    flag?: { level: string; text: string } | null;
-    open?: boolean;
-  } = $props();
+  let { editor, item, open = $bindable(false) }: { editor: Editor; item: PlantItem; open?: boolean } = $props();
+
+  const line = $derived(terminalsLine(editor.project, item));
+  const said = $derived(line.said);
+  const warn = $derived(line.warn);
+  /** Check's dot on its line (v0.8 E348): a finding about it that names a terminal. */
+  const flag = $derived.by(() => {
+    const fs = editor.findings.filter((f) => f.level !== "info" && f.design?.plant === item.id && /terminal/i.test(f.message));
+    return fs.length ? { level: fs.some((f) => f.level === "error") ? "error" : "warning", text: fs.map((f) => f.message).join("\n") } : undefined;
+  });
 
   let hand = $state<{ id: string; open: boolean } | null>(null);
-  const shown = $derived(hand?.id === item.id ? hand.open : auto);
+  const shown = $derived(hand?.id === item.id ? hand.open : line.auto);
   $effect(() => {
     open = shown;
   });

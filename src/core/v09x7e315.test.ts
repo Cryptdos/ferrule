@@ -41,9 +41,13 @@ describe("E315: Move to, drag, reorder", () => {
   });
   test("the list: rows and named headers draggable, a header lit as it's hovered, no Move up or down; the page's Move to", () => {
     const list = readFileSync(new URL("../web/components/PlantList.svelte", import.meta.url), "utf8");
-    expect(list).toContain('draggable="true" ondragstart={(e) => startPlant(e, p.id)}');
-    expect(list).toContain("draggable={named} ondragstart={(e) => startSystem(e, g.name)}");
-    expect(list).toContain("class:dropin={over === gk}");
+    // Through the parent list's rows and headings since v0.9 E383: the plant list's own drag.
+    const parent = readFileSync(new URL("../web/components/DesignList.svelte", import.meta.url), "utf8");
+    expect(list).toContain("startRow: (e, r) => startPlant(e, r.key)");
+    expect(list).toContain("if (g?.name && !g.panel) startSystem(e, g.name);");
+    expect(list).toContain("draggable: !!g.name && !g.panel");
+    expect(parent).toContain("draggable={!!drag && !!g.draggable}");
+    expect(parent).toContain("class:dropin={drag?.over === g.key}");
     expect(list).not.toContain(">Move up</button>");
     expect(list).toContain('prefs = { ...prefs, sort: "yours", desc: false };');
     const page = readFileSync(new URL("../web/components/PlantPage.svelte", import.meta.url), "utf8");

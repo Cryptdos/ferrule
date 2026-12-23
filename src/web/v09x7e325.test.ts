@@ -7,8 +7,10 @@ const src = (f: string) => readFileSync(new URL(`./components/${f}`, import.meta
 describe("E325: tick boxes, Ctrl and Shift as any Windows list", () => {
   test("the plant list: a box a row and a group; Ctrl ticks one, Shift a range, a plain click picks one", () => {
     const s = src("PlantList.svelte");
-    expect(s.includes('<input type="checkbox" class="tk" tabindex="-1" checked={editor.designPick.plant.includes(p.id)}')).toBe(true);
-    expect(s.includes('<input type="checkbox" class="gtk"')).toBe(true);
+    // Its boxes the parent list's since v0.9 E383; a plant's ticked where it's picked.
+    expect(s.includes("const on = editor.designPick.plant.includes(p.id);")).toBe(true);
+    expect(src("DesignList.svelte").includes('<input type="checkbox" class="tk" tabindex="-1" checked={r.ticked}')).toBe(true);
+    expect(src("DesignList.svelte").includes('<input type="checkbox" class="gtk"')).toBe(true);
     expect(s.includes('if (held(e, "list-tick")) tick(id);')).toBe(true);
     expect(s.includes('else if (held(e, "list-range")) range(id);')).toBe(true);
     expect(s.includes('held(e, "select-add")')).toBe(false);

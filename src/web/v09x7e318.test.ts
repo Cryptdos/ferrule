@@ -17,10 +17,14 @@ describe("E318: the bar's edge drags; Compact", () => {
     const s = src("PlantList.svelte");
     // On to start since v0.9 E363.
     expect(s).toContain("compact: v.compact !== false");
-    expect(s).toContain('<div class="plist" class:compact={prefs.compact}>');
-    expect(s).toContain('<span>Tag</span><span>Description</span><span>Points</span>');
-    expect(s).toContain("@container (min-width: 560px)");
-    expect(s).toContain('<span class="what" title={p.description || ""}>');
+    // Laid out by the parent list since v0.9 E383, its columns named by the plant list.
+    const list = src("DesignList.svelte");
+    expect(list).toContain('<div class="plist" class:compact={prefs.compact}');
+    expect(s).toContain('columns={["Tag", "Description", "Points", ""]}');
+    expect(list).toContain("{#each columns as c, i (i)}<span>{c}</span>{/each}");
+    expect(list).toContain("@container (min-width: 560px)");
+    expect(s).toContain('whatTitle: p.description || ""');
+    expect(list).toContain('<span class="what" title={r.whatTitle ?? ""}>');
   });
   test("its badges in their IO type's colours", () => {
     const s = src("PlantList.svelte");

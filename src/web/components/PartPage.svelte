@@ -28,9 +28,13 @@
   /** An earth bar (v0.9 E213): its size is worked out, and a device is only for one of a size of its own. */
   const bySize = $derived(!!row && !strip && !rowNeedsDevice(row));
   const stripSays = $derived(strip ? (!strip.none && strip.devices.length === 1 ? strip.devices[0]!.device.name : strip.none === strip.terminals ? "no devices yet" : strip.none ? `${strip.none} with no device yet` : `${strip.devices.length} devices`) : "");
-  /** *Set up* (v0.8 E348): its device in the fly-out, for the part it was opened on. */
+  /**
+   * *Set up* (v0.8 E348): its device in the fly-out, for the part it was opened on: from its page, or from the Picked
+   * page (v0.9 E384), over it, the ticks kept, so closing it comes back to the Picked list.
+   */
   let setUpFor = $state("");
   const setUp = $derived(!!row && setUpFor === row.key);
+  const fly = $derived(setUpFor ? rows.find((r) => r.key === setUpFor) : undefined);
   let menu = $state(false);
 </script>
 
@@ -38,7 +42,7 @@
 <div class="ppage">
   {#if editor.deviceTicks.length > 1}
     <!-- Several ticked (v0.9 E364, E367): the page lists them, a row each. -->
-    <PartsPicked {editor} />
+    <PartsPicked {editor} onsetup={(k) => (setUpFor = k)} />
   {:else if row}
     <!-- Its head (v0.8 E348): its tag, a line saying what it is and its device, and its icon buttons. -->
     <div class="pt-phead">
@@ -105,26 +109,21 @@
         {:else if bySize}
           <p class="hint">Its size is worked out from its thread and its ways, and it's on the bill by it. Pick a device only for a bar of a size of its own, which it then takes.</p>
         {:else}
-          <p class="hint">No device yet: pick one, or tick several in the list and use <em>Set device</em>. A device is made with <em>New device</em> in the list's head, or in the Devices window: <!-- With no device, the Devices window itself (v0.8 E279). --><button class="link" onclick={() => editor.openDevices([])} title="The Devices window: make a device there, then pick it here">Devices →</button></p>
+          <p class="hint">No device yet: pick one, or tick several in the list and give them one in <em>What they share</em>. A device is made with <em>New device</em> in the list's head, or in the Devices window: <!-- With no device, the Devices window itself (v0.8 E279). --><button class="link" onclick={() => editor.openDevices([])} title="The Devices window: make a device there, then pick it here">Devices →</button></p>
         {/if}
       </div>
     </div>
     {/if}
   {:else}
-    <p class="hint">Pick a part in the list to see its page: its device, and what its device says. {#if ticked}{ticked} ticked: <em>Set device</em> in the list's head gives them all one.{/if} Parts are made and deleted in Draft.</p>
+    <p class="hint">Pick a part in the list to see its page: its device, and what its device says. {#if ticked}{ticked} ticked: with more ticked, <em>What they share</em> on their page gives them all one device.{/if} Parts are made and deleted in Draft.</p>
   {/if}
 </div>
-{#if editor.ticksSetUp && editor.deviceTicks.length}
-  <!-- The ticked parts' device, set together (v0.8 E348: Set device), as steps. -->
-  <Flyout title="Parts: {editor.deviceTicks.length} picked" hint="every ticked part · Esc closes it" icon="devices" onclose={() => (editor.ticksSetUp = false)} done>
-    <DeviceSetUp {editor} keys={editor.deviceTicks} />
-  </Flyout>
-{:else if row && setUp && !strip}
+{#if fly && fly.group !== "strips"}
   <!-- Its device as steps (v0.8 E348), and only them (v0.9 E334: no tab bar; its device was edited on a second tab, a
        second place for what's the Devices window's, R48). Once one is picked, *Edit in Devices →*, as a point's says. -->
-  <Flyout title="Part: {row.tag || row.type}" hint="{row.what || row.type} · Esc closes it" icon="devices" onclose={() => (setUpFor = "")} done>
-    {#key row.key}<DeviceSetUp {editor} keys={[row.key]} />{/key}
-    {#if dev}<p class="note">What it takes, draws and sets are its device's, {dev.name}. Set on its device. <button class="link" onclick={() => editor.goToDevice(dev.id)} title="The Devices window with its device picked, to edit it: every part given it follows">Edit in Devices →</button></p>{/if}
+  <Flyout title="Part: {fly.tag || fly.type}" hint="{fly.what || fly.type} · Esc closes it" icon="devices" onclose={() => (setUpFor = "")} done>
+    {#key fly.key}<DeviceSetUp {editor} keys={[fly.key]} />{/key}
+    {#if fly.device}{@const fd = fly.device}<p class="note">What it takes, draws and sets are its device's, {fd.name}. Set on its device. <button class="link" onclick={() => editor.goToDevice(fd.id)} title="The Devices window with its device picked, to edit it: every part given it follows">Edit in Devices →</button></p>{/if}
   </Flyout>
 {/if}
 </div>

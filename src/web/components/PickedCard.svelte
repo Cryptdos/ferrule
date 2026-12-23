@@ -3,8 +3,10 @@
    * *Picked* (v0.9 E364, mock-up t18-several-picked): with several plant picked, under *What they share*, a row each:
    * its tick box (unticked, it comes off the page and out of the pick), its tag and description edited in place (P10),
    * its system where the picked ones come from more than one, its device picked there, its points as IO badges and
-   * Check's mark to read, and its buttons as its own page's head has them (*Set up*, *Terminals*, ···). A click on a
-   * row away from its fields opens that one's own page.
+   * Check's mark to read, and its buttons as its own page's head has them, each working in place (v0.9 E385): *Set up*
+   * opens its fly-out over this page, the pick kept; *Terminals* folds its table open under its row; ··· opens its menu
+   * where it's clicked, for that plant alone. A click on a row away from its fields opens that one's own page (E364),
+   * the one way to the single view.
    */
   import { goesTo, pointType } from "../../core/design";
   import { deviceRows, deviceSuits } from "../../core/devicerows";
@@ -13,11 +15,46 @@
   import type { PlantItem } from "../../core/model";
   import { itemMarks } from "../pointstatus";
   import { asTag } from "../tagbox";
+  import { dismiss } from "../dismiss";
+  import { fixedAt } from "../fixedat";
   import type { Editor } from "../editor.svelte";
   import Icon from "./Icon.svelte";
+  import PickedTable from "./PickedTable.svelte";
+  import TerminalsBody from "./TerminalsBody.svelte";
   import TypeBadge from "./TypeBadge.svelte";
 
-  let { editor, many }: { editor: Editor; many: PlantItem[] } = $props();
+  let {
+    editor,
+    many,
+    onsetup,
+    onduplicate,
+    onsave,
+    ondelete,
+  }: {
+    editor: Editor;
+    many: PlantItem[];
+    /** Its *Set up*: its fly-out over the Picked page. */
+    onsetup: (id: string) => void;
+    /** Its ···'s items, for that plant alone. */
+    onduplicate: (id: string) => void;
+    onsave: (id: string) => void;
+    ondelete: (id: string) => void;
+  } = $props();
+
+  /** The rows whose terminals are folded open under them (P8). */
+  let folds: string[] = $state([]);
+  const fold = (id: string) => (folds = folds.includes(id) ? folds.filter((x) => x !== id) : [...folds, id]);
+  /** The row whose ··· is open, and where: under its button, its right edge on the button's. */
+  let menuFor = $state("");
+  let menuAt = $state({ x: 0, y: 0 });
+  const MENU_W = 180;
+  function more(e: MouseEvent, id: string) {
+    if (menuFor === id) return void (menuFor = "");
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    menuAt = { x: Math.max(8, r.right - MENU_W), y: r.bottom + 2 };
+    menuFor = id;
+  }
+  const item = (f: (id: string) => void, id: string) => () => ((menuFor = ""), f(id));
 
   const systems = $derived(new Set(many.map((p) => p.system ?? "")));
   const marks = $derived(itemMarks(editor.project, editor.findings));
@@ -35,105 +72,47 @@
   }
   const open = (id: string) => (editor.designPick = { plant: [id] });
   const untick = (id: string) => (editor.designPick = { ...editor.designPick, plant: editor.designPick.plant.filter((x) => x !== id) });
-  /** A click on a row away from its fields: that one's own page. */
-  function rowClick(e: MouseEvent, id: string) {
-    if ((e.target as HTMLElement).closest("input, select, button, label")) return;
-    open(id);
-  }
+  const cols = $derived(["Tag", "Description", ...(systems.size > 1 ? ["System"] : []), "Device", "Points"]);
+  const prows = $derived(many.map((p) => ({ key: p.id, label: plantLabel(p), mark: marks.get(p.id) })));
 </script>
 
-<div class="card">
-  <div class="chead">
-    <span class="tile sm"><Icon name="plant" size={14} /></span>
-    <strong>Picked</strong><span class="count">{many.length}</span>
-    <span class="q" title="Tag and description edited here; a click on a row away from its fields opens it">?</span>
-  </div>
-  <table class="picked">
-    <thead>
-      <tr><th></th><th>Tag</th><th>Description</th>{#if systems.size > 1}<th>System</th>{/if}<th>Device</th><th>Points</th><th>Check</th><th></th></tr>
-    </thead>
-    <tbody>
-      {#each many as p (p.id)}
-        {@const mk = marks.get(p.id)}
-        <tr onclick={(e) => rowClick(e, p.id)}>
-          <td><input type="checkbox" checked aria-label="Keep {plantLabel(p)} picked" onchange={() => untick(p.id)} /></td>
-          <td><input class="tag" value={p.tag} placeholder={plantLabel(p)} oninput={asTag} onchange={(e) => editor.apply((q) => updatePlant(q, p.id, { tag: e.currentTarget.value }))} aria-label="Tag" /></td>
-          <td><input class="desc" value={p.description} onchange={(e) => editor.apply((q) => updatePlant(q, p.id, { description: e.currentTarget.value }))} aria-label="Description" /></td>
-          {#if systems.size > 1}<td class="dim">{p.system || "No system"}</td>{/if}
-          <td>
-            <select value={p.device ?? ""} class:unset={!p.device} onchange={(e) => giveDevice(p.id, e.currentTarget.value)} aria-label="Device">
-              <option value="">none yet</option>
-              {#each offered(p) as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
-            </select>
-          </td>
-          <td class="badges">{#each kinds(p) as k (k)}<TypeBadge type={k} />{/each}</td>
-          <td class="mark">{#if mk}<span class="dot {mk.level}" title={mk.said}>{mk.text}</span>{:else}<span class="ok" title="Nothing left to set, and Check says nothing of it">✓</span>{/if}</td>
-          <td class="acts">
-            <button class="icon" title="Set up: its description, device, tag, system and the rest" onclick={() => (open(p.id), (editor.setUpAsk = p.id))}><Icon name="setup" /></button>
-            <button class="icon" title="Terminals: its page, its table at the foot" onclick={() => (open(p.id), (editor.termsAsk = p.id))}><Icon name="terminals" /></button>
-            <button class="icon" title="More: its page, with its ···" aria-label="More" onclick={() => open(p.id)}><Icon name="more" /></button>
-          </td>
-        </tr>
-      {/each}
-    </tbody>
-  </table>
-</div>
+<!-- On the one Picked card (v0.9 E383), as Parts' page is: its tag and description edited in place, its device, its points. -->
+<PickedTable icon="plant" hint="Tag and description edited here; a click on a row away from its fields opens it" columns={cols} rows={prows} onopen={open} onuntick={untick} unfolded={folds}>
+  {#snippet cells(id: string)}
+    {@const p = many.find((x) => x.id === id)!}
+    <td><input class="tag" value={p.tag} placeholder={plantLabel(p)} oninput={asTag} onchange={(e) => editor.apply((q) => updatePlant(q, p.id, { tag: e.currentTarget.value }))} aria-label="Tag" /></td>
+    <td><input class="desc" value={p.description} onchange={(e) => editor.apply((q) => updatePlant(q, p.id, { description: e.currentTarget.value }))} aria-label="Description" /></td>
+    {#if systems.size > 1}<td class="dim">{p.system || "No system"}</td>{/if}
+    <td>
+      <select value={p.device ?? ""} class:unset={!p.device} onchange={(e) => giveDevice(p.id, e.currentTarget.value)} aria-label="Device">
+        <option value="">none yet</option>
+        {#each offered(p) as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
+      </select>
+    </td>
+    <!-- A table cell, its badges in a box inside it (v0.9 E387: the cell was a flex box, short of its row). -->
+    <td><span class="badges">{#each kinds(p) as k (k)}<TypeBadge type={k} />{/each}</span></td>
+  {/snippet}
+  {#snippet acts(id: string)}
+    <button class="icon" title="Set up: its description, device, tag, system and the rest, over this page" onclick={() => onsetup(id)}><Icon name="setup" /></button>
+    <button class="icon" class:active={folds.includes(id)} title={folds.includes(id) ? "Fold its terminals away" : "Terminals: its table, open under its row"} aria-expanded={folds.includes(id)} onclick={() => fold(id)}><Icon name="terminals" /></button>
+    <span class="menu" use:dismiss={{ isOpen: () => menuFor === id, close: () => (menuFor = "") }}>
+      <button class="icon" class:active={menuFor === id} aria-label="More" title="Duplicate, save as a template, delete: this one" aria-haspopup="menu" aria-expanded={menuFor === id} onclick={(e) => more(e, id)}><Icon name="more" /></button>
+      {#if menuFor === id}
+        <span class="pt-items items" role="menu" use:fixedAt={menuAt} style:width="{MENU_W}px">
+          <button role="menuitem" onclick={item(onduplicate, id)}>Duplicate ×n…</button>
+          <button role="menuitem" onclick={item(onsave, id)}>Save as template…</button>
+          <button role="menuitem" class="danger" onclick={item(ondelete, id)}>Delete</button>
+        </span>
+      {/if}
+    </span>
+  {/snippet}
+  {#snippet below(id: string)}
+    <!-- Its terminals (v0.9 E385), as its page's foot opens them (P8): edited in the table, never a pop-up (E277). -->
+    <TerminalsBody {editor} {id} />
+  {/snippet}
+</PickedTable>
 
 <style>
-  .card {
-    flex-shrink: 0;
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    background: var(--panel);
-    overflow: auto;
-  }
-  .chead {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 10px;
-    border-bottom: 1px solid var(--line);
-  }
-  .count {
-    font-size: 11px;
-    padding: 0 6px;
-    border-radius: 8px;
-    background: var(--raised);
-    color: var(--text-2);
-  }
-  .q {
-    font-size: 11px;
-    color: var(--text-3);
-    border: 1px solid var(--line);
-    border-radius: 50%;
-    width: 14px;
-    height: 14px;
-    display: inline-grid;
-    place-items: center;
-    cursor: help;
-  }
-  table.picked {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 13px;
-  }
-  th {
-    text-align: left;
-    font-weight: 600;
-    font-size: 12px;
-    color: var(--text-2);
-    padding: 4px 6px;
-    border-bottom: 1px solid var(--line);
-  }
-  td {
-    padding: 3px 6px;
-    border-bottom: 1px solid var(--line);
-    white-space: nowrap;
-  }
-  tr:hover td {
-    background: var(--hover);
-    cursor: pointer;
-  }
   input.tag,
   input.desc {
     border: 1px solid transparent;
@@ -155,36 +134,34 @@
     color: var(--text-3);
   }
   .badges {
-    display: flex;
+    display: inline-flex;
     gap: 3px;
+    vertical-align: middle;
   }
   .dim {
     color: var(--text-2);
   }
-  .ok {
-    color: var(--good);
-  }
-  .dot {
+  /* Its ··· (v0.9 E385): its menu where it's clicked, over the page, as a page head's is. */
+  .menu {
+    position: relative;
     display: inline-block;
-    min-width: 16px;
-    height: 16px;
-    border-radius: 8px;
-    padding: 0 4px;
-    font-size: 10px;
-    line-height: 16px;
-    text-align: center;
-    color: var(--on-accent);
   }
-  .dot.error {
-    background: var(--error);
+  .items {
+    position: fixed;
+    z-index: var(--z-popup);
+    display: flex;
+    flex-direction: column;
+    padding: 4px;
+    text-align: left;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    box-shadow: 0 6px 16px var(--shadow);
   }
-  .dot.warning {
-    background: var(--warn);
+  .items button:hover {
+    background: var(--hover);
   }
-  .acts {
-    text-align: right;
-  }
-  .icon {
-    padding: 2px 4px;
+  .danger {
+    color: var(--error);
   }
 </style>

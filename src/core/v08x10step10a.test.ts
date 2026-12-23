@@ -26,17 +26,17 @@ describe("E265: Equipment, three columns", () => {
   test("Plant: New system and New plant head the list; a system's menu; filters No device and Not drawn (chips since v0.8 E348)", () => {
     const list = web("components/PlantList.svelte");
     // Its Move up and Move down went with v0.9 E315: a system's header is dragged.
-    for (const t of [">New system</button>", ">New plant</button>", '>Rename</button>', ">New plant in it</button>", ">Delete system</button>", 'No device {counts.nodevice}', 'To draw {counts.notdrawn}']) expect(list).toContain(t);
+    for (const t of [">New system</button>", ">New plant</button>", '>Rename</button>', ">New plant in it</button>", ">Delete system</button>", "`No device ${counts.nodevice}`", "`To draw ${counts.notdrawn}`"]) expect(list).toContain(t);
   });
   test("a plant's page: Duplicate and Delete, its device, its terminals, New point and its Points table", () => {
     const page = web("components/PlantPage.svelte");
     // Its device in its block, and its terminals in their table on the page, since v0.8 E292 and E277.
-    for (const t of [">Duplicate ×n…</button>", ">Delete</button>", '<PlantSetUp {editor} {plant} />', "<TermFoot ", ">+ New point</button>", "<DesignTable {editor} only={[plant.id]} bare />"]) expect(page).toContain(t);
+    for (const t of [">Duplicate ×n…</button>", ">Delete</button>", '<PlantSetUp {editor} plant={fly} />', "<TermFoot ", ">+ New point</button>", "<DesignTable {editor} only={[plant.id]} bare />"]) expect(page).toContain(t);
   });
   test("Parts: plant out, filters No device and Not placed; a part's page says what its device says", () => {
     const parts = web("components/DevicesView.svelte");
     expect(parts).toContain('deviceRows(editor.project).filter((r) => r.group !== "plant")');
-    expect(parts).toContain('Not placed {counts.notplaced}');
+    expect(parts).toContain("`Not placed ${counts.notplaced}`");
     expect(web("components/PartPage.svelte")).toContain("kindColumns(dev.kind, [dev])");
   });
   test("rowTarget and rowPlaced on KS-01", () => {
