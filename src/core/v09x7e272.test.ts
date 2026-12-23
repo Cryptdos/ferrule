@@ -11,6 +11,8 @@ import { bounds, type Solid } from "./solids";
 const flat = (ss: Solid[]): Solid[] => ss.flatMap((s) => (s.t === "group" ? [s, ...flat(s.parts)] : [s]));
 const words = (ss: Solid[]) => flat(ss).flatMap((s) => (s.t === "text" ? [s.s] : []));
 const glows = (ss: Solid[]) => flat(ss).flatMap((s) => (s.t !== "group" && s.t !== "text" && s.t !== "paths" && s.glow ? [[s.glow, s.on]] : []));
+/** A colour-only state (v0.9 E348): no light of its own. */
+const shows = (ss: Solid[]) => flat(ss).flatMap((s) => (s.t !== "group" && s.t !== "text" && s.t !== "paths" && s.shows ? [[s.shows, s.on]] : []));
 const fit: Parameters<typeof selectorModel>[0] = { w: 30, h: 30, cut: 22.3, d: 45, proud: 18, gap: 2 };
 
 describe("v0.9 E272: the 3D models of a panel's common parts", () => {
@@ -67,8 +69,8 @@ describe("v0.9 E272: the 3D models of a panel's common parts", () => {
       const n = (a: number) => Array.from({ length: co }, (_, i) => String((i + 1) * 10 + a));
       expect(words(m)).toEqual(expect.arrayContaining([...n(4), ...n(2), ...n(1), "A1", "A2", `${co} CO`]));
       expect(glows(m)).toEqual([["coil", "#ff3426"]]);
-      // Nothing moves: its flag's worked by hand.
-      expect(flat(m).some((s) => s.t === "group")).toBe(false);
+      // Its lever, and nothing else, moves: with its flag (v0.9 E349, turning E272's still flag round).
+      expect(flat(m).filter((s) => s.t === "group").map((s) => (s as { key: string }).key)).toEqual(["lever"]);
       // Its release clip orange, its screws silver.
       expect(flat(m).some((s) => "c" in s && s.c === "#ef7d1d")).toBe(true);
     }
@@ -78,7 +80,7 @@ describe("v0.9 E272: the 3D models of a panel's common parts", () => {
   });
   test("an MCB: a thin handle a module, linked; behind it green while it's off, red while it's on; an RCBO's N and L at its foot", () => {
     const m = breakerModel({ w: 18, h: 85, d: 70 }, 1, "breaker", "6 A");
-    expect(glows(m)).toEqual([["closed", "#d22a1f"]]);
+    expect(shows(m)).toEqual([["closed", "#d22a1f"]]);
     const toggle = flat(m).find((s) => s.t === "group" && s.key === "toggle") as Extract<Solid, { t: "group" }>;
     // Up while it's on.
     expect(toggle.to!.dy!).toBeLessThan(toggle.dy!);

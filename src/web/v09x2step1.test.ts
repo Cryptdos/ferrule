@@ -31,7 +31,7 @@ describe("v0.9 E71: every window sized by dragging its edges", () => {
     expect(m).toMatch(/\.window\.sized \.body \{\s+flex: 1 1 auto;/);
   });
   test("the 3D view grows with its window", () => {
-    expect(read("components/Panel3dWindow.svelte")).toMatch(/\.view \{\s+height: 560px;\s+flex: 1 1 auto;\s+min-height: 200px;/);
+    expect(read("components/Panel3dWindow.svelte")).toMatch(/\.view \{\s+(position: relative;\s+)?height: 560px;\s+flex: 1 1 auto;\s+min-height: 200px;/);
   });
 });
 

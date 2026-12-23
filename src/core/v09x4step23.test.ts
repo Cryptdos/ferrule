@@ -63,7 +63,7 @@ describe("E154: a model by what a part is", () => {
     expect(put("isolator", { function: "breaker", poles: 3 }, 54, 85).states).toEqual(["closed", "toggle"]);
     // A contactor's carrier goes in while its coil's on (v0.9 E276): it has no light of its own.
     expect(put("coil", { type: "contactor" }, 45, 85).states).toEqual(["plunger"]);
-    expect(put("coil", { type: "relay" }, 27, 80).states).toEqual(["coil"]);
+    expect(put("coil", { type: "relay" }, 27, 80).states).toEqual(["coil", "lever"]);
     expect(put("coil", { type: "timer" }, 18, 90).states).toEqual(["coil", "timed"]);
     expect(put("fuse", {}, 18, 80).states).toEqual(["blown"]);
     expect(put("isolator", { poles: 3 }, 60, 90).states).toEqual(["turn"]);

@@ -102,9 +102,11 @@ describe("E154: each part reads the simulation as the sheets do", () => {
     for (const r of [K, C]) {
       const rest = sim.initialState(r.c);
       for (const [b, e] of of(r, (x) => x.symbol === "coil").slice(0, 12)) {
-        expect(at(r, rest, b).on.has("coil")).toBe(!!rest.energised[e.id] || !!rest.flags[e.id]);
+        // Lit only while energised (v0.9 E349): flagged by hand, its lever's over and its light dark.
+        expect(at(r, rest, b).on.has("coil")).toBe(!!rest.energised[e.id]);
         expect(at(r, { ...rest, energised: { ...rest.energised, [e.id]: true } }, b).on.has("plunger")).toBe(true);
-        expect(at(r, { ...rest, energised: {}, flags: { [e.id]: "run" } }, b).on.has("coil")).toBe(true);
+        expect(at(r, { ...rest, energised: {}, flags: { [e.id]: "run" } }, b).on.has("coil")).toBe(false);
+        expect(at(r, { ...rest, energised: {}, flags: { [e.id]: "run" } }, b).on.has("lever")).toBe(true);
         expect(at(r, { ...rest, timed: { [e.id]: true } }, b).on.has("timed")).toBe(true);
         seen++;
       }
@@ -134,7 +136,7 @@ describe("E154: each part reads the simulation as the sheets do", () => {
     item.points!.forEach((q, i) => expect(on.has(`io${i + 1}`)).toBe(C.c.states.get(pointRef(item.id, q.name))?.(rest) ?? false));
   });
   test("every state a model names is one that's read: nothing that can light is never lit", () => {
-    const known = /^(lamp|press|turn|toggle|closed|coil|plunger|timed|blown\d*|power|pulse|screen|link\d+|io\d+)$/;
+    const known = /^(lamp|press|turn|toggle|lever|closed|coil|plunger|timed|blown\d*|power|pulse|screen|link\d+|io\d+)$/;
     const named = new Set([K, C].flatMap((r) => r.blocks.flatMap((b) => (b.model ? statesOf(b.model) : []))));
     for (const k of named) expect(k).toMatch(known);
     for (const k of ["lamp", "press", "turn", "toggle", "closed", "coil", "timed", "power", "screen"]) expect([...named]).toContain(k);
@@ -149,7 +151,8 @@ describe("E154: each part reads the simulation as the sheets do", () => {
     for (const [b, g] of all) {
       if (g.key === "turn") continue;
       expect(g.to).toBeDefined();
-      if (g.key === "toggle") expect(g.to!.dy!).toBeLessThan(g.dy!);
+      // A breaker's toggle, and a relay's lever over to manual (v0.9 E349), go up.
+      if (g.key === "toggle" || g.key === "lever") expect(g.to!.dy!).toBeLessThan(g.dy!);
       // A door switch's plunger on a wall goes along it, away from the door (v0.9 E209).
       else if (g.to!.dz === undefined) expect((b.frame!.u[2] * (g.to!.dx ?? 0)) + (b.frame!.v[2] * (g.to!.dy ?? 0))).toBeLessThan(0);
       else expect(g.to!.dz!).toBeLessThan(0);
