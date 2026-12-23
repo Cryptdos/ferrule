@@ -18,7 +18,7 @@ const AT = "kat";
 export const listKeyRows = (): KeyRow[] => (KEYS as readonly KeyRow[]).filter((r) => r.on.includes("design-list"));
 
 function rowsOf(list: HTMLElement): HTMLElement[] {
-  return [...list.querySelectorAll<HTMLElement>(ROWS)].filter((e) => e.offsetParent !== null && !e.closest(".items"));
+  return [...list.querySelectorAll<HTMLElement>(ROWS)].filter((e) => e.offsetParent !== null && !e.closest(".items, .pt-items"));
 }
 
 function current(list: HTMLElement, rows: HTMLElement[]): number {
@@ -123,7 +123,7 @@ export function listKeys(list: HTMLElement, opts: { editor: Editor; name: string
         }
         // Its set-up: the page head's *Set up*, as a click on it would open it.
         const view = list.closest(".views") ?? document;
-        const setUp = [...view.querySelectorAll<HTMLButtonElement>(".phead button.icon, .phead button")].find((b) => (b.getAttribute("title") ?? "").startsWith("Set up") && !b.classList.contains("active"));
+        const setUp = [...view.querySelectorAll<HTMLButtonElement>(":is(.phead, .pt-phead) button.icon, :is(.phead, .pt-phead) button")].find((b) => (b.getAttribute("title") ?? "").startsWith("Set up") && !b.classList.contains("active"));
         setUp?.click();
         break;
       }

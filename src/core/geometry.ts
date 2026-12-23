@@ -51,7 +51,7 @@ export const TEXT_MM = {
   note: 2.5,
 } as const;
 
-export type TextStyle = keyof typeof TEXT_MM;
+type TextStyle = keyof typeof TEXT_MM;
 
 /** The smallest text drawn, in millimetres. */
 export const MIN_TEXT_MM = TEXT_MM.detail;
@@ -80,7 +80,7 @@ export function lineUnits(weight: keyof typeof LINE_MM): number {
 export const AREA_H_MM = AREA_UNITS.h * UNIT_MM;
 
 /** Column-number strip below the frame. */
-export const COLUMN_STRIP_MM = 5;
+const COLUMN_STRIP_MM = 5;
 
 /** Title block, below the column strip. */
 export const TITLE_BLOCK_MM = {
@@ -102,7 +102,7 @@ export function columnOf(x: number): number {
 }
 
 /** Snap a value to the grid (whole units). */
-export function snap(v: number): number {
+function snap(v: number): number {
   return Math.round(v);
 }
 

@@ -114,7 +114,7 @@
       <Icon name={min ? "down" : "minimise"} size={14} />
     </button>
     {#if onclose}
-      <button class="icon close" title="Close" onclick={onclose}><Icon name="close" size={12} /></button>
+      <button class="icon pt-close" title="Close" onclick={onclose}><Icon name="close" size={12} /></button>
     {/if}
   </div>
   {#if !min}
@@ -168,17 +168,6 @@
   }
   button.icon:hover {
     background: var(--hover);
-  }
-  /* Close: a white cross in a red circle, easy to find in either theme (after v0.6). */
-  button.icon.close {
-    margin-left: 4px;
-    padding: 3px;
-    border-radius: 50%;
-    background: var(--error);
-    color: var(--on-accent);
-  }
-  button.icon.close:hover {
-    background: var(--error);
   }
   .body {
     overflow-y: auto;

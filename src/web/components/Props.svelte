@@ -1445,11 +1445,6 @@
     color: var(--text);
     margin-top: 4px;
   }
-  .ticks {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 12px;
-  }
   .link-btn {
     text-align: left;
     font-size: 12px;

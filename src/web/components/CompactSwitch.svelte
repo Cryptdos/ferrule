@@ -1,9 +1,13 @@
 <script lang="ts">
-  /** *Compact* (v0.9 E318; Parts', the controller's and Network's lists since v0.9 E367): more rows to the screen. */
-  let { checked, onchange }: { checked: boolean; onchange: (on: boolean) => void } = $props();
+  /** *Compact* (v0.9 E318; Parts', the controller's and Network's lists since v0.9 E367, and the plant list's own copy folded in by v0.9 E382): more rows to the screen. */
+  let {
+    checked,
+    onchange,
+    title = "A row on one line, more of them to the screen",
+  }: { checked: boolean; onchange: (on: boolean) => void; title?: string } = $props();
 </script>
 
-<label class="switch" title="A row on one line, more of them to the screen">
+<label class="switch" {title}>
   <input type="checkbox" {checked} onchange={(e) => onchange(e.currentTarget.checked)} />
   <span class="track" aria-hidden="true"></span> Compact
 </label>

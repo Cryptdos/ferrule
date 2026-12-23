@@ -4,9 +4,9 @@ import { viewsOf } from "./modules";
 import { AvoidLib } from "libavoid-js";
 import { buildBms01 } from "../bench/bms01";
 import { newProject } from "./model";
-import { addElement, connect, placePlantView, setWireColour } from "./ops";
+import { addElement, connect, setWireColour } from "./ops";
 import { legendEntries, legendTable } from "./annotations";
-import { localGeometry, partName, requireSymbol } from "./symbols";
+import { localGeometry } from "./symbols";
 
 await AvoidLib.load();
 

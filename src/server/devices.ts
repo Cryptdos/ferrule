@@ -16,7 +16,7 @@ const FILE_RE = /^[\w][\w .()+-]{0,120}\.(png|jpe?g|webp|gif)$/i;
 const MAX_FILE = 25 * 1024 * 1024;
 const PICTURES_ONLY = "Pictures only: PNG, JPEG, WebP or GIF. Datasheets aren't kept in the library: the maker's site has the current one";
 
-export const FILE_TYPES: Record<string, string> = {
+const FILE_TYPES: Record<string, string> = {
   ".png": "image/png",
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",

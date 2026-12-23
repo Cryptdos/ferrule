@@ -7,8 +7,8 @@ const src = (f: string) => readFileSync(new URL(`./components/${f}`, import.meta
 describe("E327: the system's and the controller's heads as every page's", () => {
   test("a system's page: tile, name, its summary, and ··· with Delete; its name in place; no Move up or down", () => {
     const page = src("PlantPage.svelte");
-    expect(page).toContain('<span class="tile"><Icon name="system" size={18} /></span>');
-    expect(page).toContain('<span class="sub">System · {its.length} plant</span>');
+    expect(page).toContain('<span class="pt-tile"><Icon name="system" size={18} /></span>');
+    expect(page).toContain('<span class="pt-sub">System · {its.length} plant</span>');
     // Its Delete asks what becomes of its plant since v0.9 E310.
     expect(page).toContain('<button role="menuitem" class="danger" title="With plant in it, it asks what becomes of its plant"');
     const props = src("DesignProps.svelte");
@@ -17,7 +17,7 @@ describe("E327: the system's and the controller's heads as every page's", () => 
   });
   test("the controller's page: tile, tag, its summary, and ··· with Delete; its settings in place; no Prefix", () => {
     const view = src("ControllerView.svelte");
-    expect(view).toContain('<span class="sub">the panel\'s controller · {c.slots.length} module{c.slots.length === 1 ? "" : "s"}</span>');
+    expect(view).toContain('<span class="pt-sub">the panel\'s controller · {c.slots.length} module{c.slots.length === 1 ? "" : "s"}</span>');
     expect(view).toContain('<button role="menuitem" class="danger" onclick={() => ((modMenu = ""), deleteCtrl(c.id))}>Delete</button>');
     const props = src("ControllerProps.svelte");
     expect(props).not.toContain(">Delete controller</button");

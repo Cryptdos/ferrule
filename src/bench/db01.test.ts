@@ -2,7 +2,7 @@
  * The DB-01 fixture (docs/benchmark-db01.md): what code can judge of it.
  * Layout and readability are judged by eye on the printed sheets.
  */
-import { sheetCount, sheetsOf, surfacesOf } from "../core/panel";
+import { sheetsOf } from "../core/panel";
 import { describe, expect, test } from "bun:test";
 import { AvoidLib } from "libavoid-js";
 import { checkProject } from "../core/checks";

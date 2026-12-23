@@ -35,10 +35,10 @@
 
 <Modal title="Panel" {onclose} width={980}>
   <div class="sview">
-    <div class="slist">
-      <div class="lhead"><strong>Panel</strong></div>
+    <div class="pt-slist">
+      <div class="pt-lhead"><strong>Panel</strong></div>
       {#each ROWS as r (r.v)}
-        <button class="srow" class:picked={picked === r.v} onclick={() => (picked = r.v)}>
+        <button class="pt-srow" class:picked={picked === r.v} onclick={() => (picked = r.v)}>
           <span>{r.name}</span>
           <span class="ssub">{r.sub}</span>
         </button>
@@ -113,20 +113,7 @@
     gap: 12px;
     min-height: 420px;
   }
-  .slist {
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    background: var(--panel);
-    overflow: auto;
-  }
-  .lhead {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 10px;
-    border-bottom: 1px solid var(--line);
-  }
-  .srow {
+  .pt-srow {
     display: grid;
     gap: 2px;
     width: 100%;
@@ -137,13 +124,6 @@
     background: none;
     text-align: left;
     cursor: pointer;
-  }
-  .srow:hover {
-    background: var(--hover);
-  }
-  .srow.picked {
-    background: var(--picked);
-    box-shadow: inset 3px 0 0 var(--accent);
   }
   .ssub {
     font-size: 12px;
@@ -181,25 +161,6 @@
     margin: 8px 10px 0;
     font-size: 12px;
     color: var(--text-2);
-  }
-  table {
-    width: 100%;
-    border-collapse: collapse;
-  }
-  th,
-  td {
-    padding: 5px 10px;
-    text-align: left;
-    border-bottom: 1px solid var(--line);
-    font-size: 13px;
-  }
-  th {
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--text-2);
-  }
-  td input {
-    width: 90px;
   }
   .grid {
     display: grid;

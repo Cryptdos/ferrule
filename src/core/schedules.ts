@@ -28,7 +28,7 @@ import { markingSupply, railFedTests, supplyOf, wireSize } from "./conductors";
 import { lockedBlank } from "./locks";
 import { conductorBand } from "./supplies";
 
-export interface TerminalRow {
+interface TerminalRow {
   strip: string;
   terminal: string;
   where: string;
@@ -38,7 +38,7 @@ export interface TerminalRow {
 }
 
 /** A core of a field cable (v0.6 E43): its number (E for earth), the plant's terminal, where it lands in the panel, its wire. */
-export interface CableCore {
+interface CableCore {
   core: string;
   plantTerminal: string;
   panelEnd: string;
@@ -48,7 +48,7 @@ export interface CableCore {
 }
 
 /** A field cable (v0.6 E43): one per band a field device's cores are in, with its cores. */
-export interface FieldCable {
+interface FieldCable {
   plant: string;
   description: string;
   /** *Low voltage* or *Extra-low voltage*. */
@@ -57,7 +57,7 @@ export interface FieldCable {
 }
 
 /** A field cable's rows for a CSV: one a core, the cable's columns on each. */
-export interface CableCsvRow {
+interface CableCsvRow {
   plant: string;
   description: string;
   cable: string;
@@ -147,7 +147,7 @@ export function terminalSchedule(project: Project): TerminalRow[] {
 }
 
 /** What a terminal does (v0.9 E101): what its wires go to on each side, and where it's drawn (*25 · 37*). */
-export interface TerminalDoes {
+interface TerminalDoes {
   panel: string;
   field: string;
   where: string;
@@ -296,14 +296,14 @@ export function cableSchedule(project: Project): FieldCable[] {
 const tagOf = (p: PlantItem) => plantLabel(p);
 
 /** A cable named on a wire or a cable screen (v0.6 E48): a patch lead, a bus cable. */
-export interface NamedCable {
+interface NamedCable {
   cable: string;
   where: string;
   cores: { core: string; from: string; to: string; wire: string; size: string }[];
 }
 
 /** A named cable's rows for a CSV: one a core. */
-export interface NamedCableCsvRow {
+interface NamedCableCsvRow {
   cable: string;
   where: string;
   cores: number;
@@ -398,7 +398,7 @@ export function screenCrossings(page: Page, el: Element): { conductor: string; s
   return sorted.map(({ conductor, seg }) => ({ conductor, seg }));
 }
 
-export interface MarkerRow {
+interface MarkerRow {
   /** What the marker says. */
   text: string;
   /** A terminal's marker and a strip's own (v0.8 E317) are in the same export, after the wires'. */
@@ -469,7 +469,7 @@ export function wireMarkers(project: Project): MarkerRow[] {
 }
 
 /** A terminal strip's markers (v0.8 E317): its terminals' in the order they're fitted, and its own on its carriers. */
-export interface StripMarkers {
+interface StripMarkers {
   strip: string;
   /** Each terminal's, left to right; a block of levels upper then lower. */
   markers: { text: string; where: string }[];
@@ -540,7 +540,7 @@ export function toCsv<T extends object>(rows: T[], headers: [keyof T, string][])
 // ---------------------------------------------------------------------------
 // Bill of materials (design-v0.2 §8): from the GA sheets and the device table
 
-export interface BomRow {
+interface BomRow {
   /** Where it's laid out (v0.9 E1): a surface by its name (*Backplate*), or a layout still on a sheet, as "5". */
   sheet: string;
   item: string;
@@ -694,7 +694,7 @@ const waysNeeded = (n: number) => `, needs at least ${n} way${n === 1 ? "" : "s"
 // ---------------------------------------------------------------------------
 // Points lists (controller.md §7)
 
-export interface IoRow {
+interface IoRow {
   controller: string;
   module: string;
   /** The point, with where it's drawn when that's on a continuation: DO5 (4-10). */
@@ -705,7 +705,7 @@ export interface IoRow {
   wiredTo: string;
 }
 
-export interface PlantPointRow {
+interface PlantPointRow {
   device: string;
   description: string;
   point: string;
@@ -766,12 +766,12 @@ function pinEnds(project: Project, item: PlantItem, point: IoPoint): { pin: stri
 }
 
 /** What a point is wired to, as one list (IO points, SC-6): *A1-23:DI1, X1:4*. */
-export function wiredTo(project: Project, item: PlantItem, point: IoPoint): string {
+function wiredTo(project: Project, item: PlantItem, point: IoPoint): string {
   return [...new Set(pinEnds(project, item, point).flatMap((x) => x.ends))].join(", ");
 }
 
 /** What each terminal of a point is wired to (Plant points, v0.6 E44): *C → CCT 4 · NC → R2-7:A1*. */
-export function wiredByTerminal(project: Project, item: PlantItem, point: IoPoint): string {
+function wiredByTerminal(project: Project, item: PlantItem, point: IoPoint): string {
   return pinEnds(project, item, point)
     .filter((x) => x.ends.length)
     .map((x) => `${terminalLabel(item, x.pin)} → ${x.ends.join(", ")}`)
@@ -827,7 +827,7 @@ export function plantPointsSchedule(project: Project): PlantPointRow[] {
 // ---------------------------------------------------------------------------
 // Points schedule (design-v0.4 §9): an export of Design, by system.
 
-export interface PointsRow {
+interface PointsRow {
   system: string;
   tag: string;
   description: string;
@@ -924,7 +924,7 @@ export function pointsSchedule(project: Project): PointsRow[] {
 // The cut list (v0.8 E382): what's cut to length on the layouts.
 
 /** A piece cut to length on a layout (v0.8 E382): its number, its section and its length, mm. */
-export interface CutPiece {
+interface CutPiece {
   no: number;
   id: string;
   page: string;
@@ -934,7 +934,7 @@ export interface CutPiece {
 }
 
 /** A row of the cut list (v0.8 E382): a section at a length, how many, and the pieces' numbers. */
-export interface CutRow {
+interface CutRow {
   section: string;
   length: number;
   count: number;

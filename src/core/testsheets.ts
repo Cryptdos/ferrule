@@ -20,7 +20,7 @@ import { displayTag } from "./tags";
 /** The columns every sheet ends with, left empty to fill in. */
 export const RESULT_COLUMNS = ["Pass / Fail", "Value", "Remarks"];
 
-export interface TestSheet {
+interface TestSheet {
   key: "inspection" | "wires" | "insulation" | "supplies" | "io" | "functions" | "signoff";
   title: string;
   /** What each row is for, in a line. */

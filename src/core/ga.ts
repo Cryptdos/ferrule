@@ -43,7 +43,7 @@ export function mmToUnits(ga: Pick<GaSettings, "scale">, mm: number): number {
  * across w (one leaf of a door, or all of it), h high. A position x mm on the
  * panel is drawn at x - x0.
  */
-export interface GaFrame {
+interface GaFrame {
   scale: number;
   x0: number;
   /** From the top: one door of a modular door starts lower down (v0.4.x M13). Unset: 0. */
@@ -180,7 +180,7 @@ export function sheetLeaves(project: Project, page: Page): { x: number; w: numbe
 // Modular doors (v0.4.x M13): doors filling the panel's front, set out in the Panel window (v0.9 E90)
 
 /** One door of a door, where it is (mm from the front's top-left), its hinge and name. */
-export interface Pane extends DoorCell {
+interface Pane extends DoorCell {
   /** Its column, and which of the doors starting in that column it is, from the top: how a sheet says which it shows. */
   col: number;
   row: number;
@@ -397,7 +397,7 @@ export function earthBarSize(it: GaItem): { length: number; width: number; point
 }
 
 /** An earth bar's thread (v0.8 E149): M5 is 5 mm; 5 where its size doesn't say. */
-export function earthBarThread(hole: string): number {
+function earthBarThread(hole: string): number {
   const d = Number(/^M\s*(\d+(?:\.\d+)?)$/i.exec(hole.trim())?.[1] ?? 5);
   return d > 0 ? d : 5;
 }
@@ -543,7 +543,7 @@ export const scaleText = (n: number) => `1:${Number.isInteger(n) ? n : n.toFixed
 // ---------------------------------------------------------------------------
 // Device sizes
 
-export interface GaSize {
+interface GaSize {
   w: number;
   h: number;
   label: string;
@@ -835,10 +835,10 @@ export function isDoorDevice(project: Project, el: Element): boolean {
 export const hasDoorHandle = (el: Element) => el.symbol === "isolator" && el.params.operator === "door" && el.zone !== "external";
 
 /** How a placed element is known: its id, or id#handle for its door handle. */
-export const placeKey = (ref: string, part?: string) => (part ? `${ref}#${part}` : ref);
+const placeKey = (ref: string, part?: string) => (part ? `${ref}#${part}` : ref);
 
 /** Every element (and door handle) already on some GA sheet. */
-export function placedOnGa(project: Project): Set<string> {
+function placedOnGa(project: Project): Set<string> {
   const out = new Set<string>();
   for (const pg of project.pages)
     for (const it of pg.gaItems ?? []) {
@@ -1633,12 +1633,12 @@ export function nearestDimTarget(targets: DimTarget[], v: number, across: number
 export const dimText = (mm: number) => String(Math.round(Math.abs(mm)));
 
 /** Baseline dimension lines are stacked this far apart (sheet units), away from the panel. */
-export const DIM_STEP_UNITS = 4;
+const DIM_STEP_UNITS = 4;
 
 // ---------------------------------------------------------------------------
 // Rail fill (Check, and the rail's properties)
 
-export interface RailFill {
+interface RailFill {
   rail: GaItem;
   /** Rail length, mm. */
   length: number;
@@ -1696,7 +1696,7 @@ export function railNumber(page: Page, rail: GaItem): number {
   return rails.findIndex((r) => r.id === rail.id) + 1;
 }
 
-export interface DimLayout {
+interface DimLayout {
   /** Lines in sheet units: dimension lines, extension lines and ticks. */
   lines: [number, number, number, number][];
   texts: { at: Vec; text: string; vertical: boolean }[];
@@ -2615,7 +2615,7 @@ export function plateBehind(project: Project, x: number, y: number): Page | null
 }
 
 /** One placed GA item and its sheet. */
-export interface PlacedItem {
+interface PlacedItem {
   page: Page;
   it: GaItem;
 }
@@ -2752,7 +2752,7 @@ export function gaItemName(project: Project, it: GaItem): string {
 /** A perforated 35 mm DIN rail's slots (v0.8 E286, ruled 10 Dec 2026): 18 × 6.3 mm, round ended, every 25 mm. */
 export const RAIL_SLOT = { length: 18, width: 6.3, pitch: 25, lip: 4 } as const;
 /** Under these a rail has no slot (v0.8 E313): a whole slot and its 4 mm lip each end long; a slot and 3 mm of metal each side wide. */
-export const RAIL_SOLID_UNDER = { length: RAIL_SLOT.length + 2 * RAIL_SLOT.lip, width: RAIL_SLOT.width + 6 } as const;
+const RAIL_SOLID_UNDER = { length: RAIL_SLOT.length + 2 * RAIL_SLOT.lip, width: RAIL_SLOT.width + 6 } as const;
 
 /**
  * How a DIN rail is drawn (v0.8 E286): along its own way, a thin line `lip` in from each long edge for the hat's lips,
@@ -2816,7 +2816,7 @@ export function partDevice(project: Project, it: GaItem): ProjectDevice | undefi
 }
 
 /** A cut-out: round, or a width by a height, mm, oval where its ends are round (v0.9 E279). */
-export type Cutout = { d: number } | { w: number; h: number; oval?: true };
+type Cutout = { d: number } | { w: number; h: number; oval?: true };
 
 /**
  * The cut-out a part through a door or a side takes from its device (v0.8 E297, widened by v0.9 E5, E6): as typed on
@@ -2838,7 +2838,7 @@ export const throughPage = (project: Project, page: Page, it?: GaItem): boolean 
   !!page.ga && ((page.ga.view === "door-front" && doorOwner(project, page) === page) || (isSideView(page.ga.view) && !(it && (overRail(page, it) || standsOnSide(project, it)) && !doorCutout(project, it))) || (isWallView(page.ga.view) && !!it && !!doorCutout(project, it)));
 
 /** The socket outlet a thing on the panel is, if it's one (v0.9 E219). */
-export function socketIn(project: Project, it: GaItem): Element | undefined {
+function socketIn(project: Project, it: GaItem): Element | undefined {
   if (it.kind !== "device" || it.part || it.refs?.length !== 1) return undefined;
   const id = it.refs[0]!;
   for (const pg of project.pages) {
@@ -2865,7 +2865,7 @@ export function framesTo(project: Project, it: GaItem): "door switch" | "light" 
 /** Its face, in from the enclosure's side or down from its roof, mm (v0.9 E267): where what's fixed to it stands. */
 export const FRAME_FACE = 45;
 /** Its holes' spacing along a post or a rail, mm (v0.9 E267): both makes looked at. */
-export const FRAME_PITCH = 25;
+const FRAME_PITCH = 25;
 
 /**
  * Where a mounting frame's members are (v0.9 E265), front to back in the enclosure's mm out of its back: the 3D view
@@ -2875,7 +2875,7 @@ export const FRAME_PITCH = 25;
  * rail front to back along the top and the foot of each side, between the posts, `FRAME_FACE` tall; one across the top at
  * the back and at the front, 25 mm thick. Nothing halfway up.
  */
-export interface FrameLayout {
+interface FrameLayout {
   back: [number, number];
   front: [number, number];
   /** The sides' rails, between the posts. */
@@ -2898,7 +2898,7 @@ export function frameLayout(d: number): FrameLayout {
  * it (`frameModel()`): `along` is how a place on it is measured, *up* from the bottom on a post, *back* from the front on
  * a side's rail, *in* from the left on a rail across the front or the back; a post's end, seen on the top, is drawn only.
  */
-export interface FrameMember {
+interface FrameMember {
   name: string;
   x: number;
   y: number;
@@ -3013,7 +3013,7 @@ export function cutoutBox(c: { d: number } | { w: number; h: number }, at: [numb
 // A panel's sides and its depth (v0.9 E4)
 
 /** A part as a box inside its enclosure (v0.9 E4): x across from the left and y down, as seen from the front; z forward from the back. */
-export interface DepthBox {
+interface DepthBox {
   page: Page;
   it: GaItem;
   /** Its device's depth, mm. */
@@ -3040,7 +3040,7 @@ export function depthOf(project: Project, it: GaItem): number | null {
 }
 
 /** How far a contactor's added contact block stands proud where its device says nothing (v0.9 E276), mm. */
-export const AUX_BLOCK_D = 34;
+const AUX_BLOCK_D = 34;
 /**
  * A contactor's added contact block (v0.9 E276, ruled 22 Dec 2026), where it has one: its contacts drawn on the schematic
  * past those built into its device, how far it stands proud and its part. Null where none's past them.
@@ -3201,7 +3201,7 @@ export function leverOf(project: Project, it: GaItem): { length: number } | null
 }
 
 /** A lever's swing, seen from the front: about its shaft at the handle's centre, out to its length, between where it points off and on. */
-export interface LeverSwing {
+interface LeverSwing {
   cx: number;
   cy: number;
   r: number;

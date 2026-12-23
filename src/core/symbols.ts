@@ -3454,16 +3454,6 @@ export function textBounds(p: Extract<Prim, { t: "text" }>): Rect {
   return { x: p.at[0] - w * k, y: p.at[1] - h, w, h };
 }
 
-/** The box round a set of prims' shapes (text left out), or null if there are none. */
-function primsBounds(prims: Prim[]): Rect | null {
-  let r: Rect | null = null;
-  for (const p of prims) {
-    const b = primBounds(p);
-    if (b) r = r ? unionRect(r, b) : b;
-  }
-  return r;
-}
-
 function primBounds(p: Prim): Rect | null {
   const fromPts = (pts: Vec[]): Rect => {
     const xs = pts.map((v) => v[0]);

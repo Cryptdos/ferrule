@@ -61,7 +61,7 @@ export function wiringOf(project: Project, segments: readonly Segment[], has: Re
   return { ...(Object.keys(sizes).length ? { sizes } : {}), ...(jumpers.length ? { jumpers } : {}) };
 }
 
-export interface PlaceOptions {
+interface PlaceOptions {
   /** How far from where it stood. */
   by?: Vec;
   /** Moved less where that would put some of it off the sheet, all of it by the same amount. */
@@ -70,7 +70,7 @@ export interface PlaceOptions {
   coil?: (id: string) => Element | undefined;
 }
 
-export interface Placed {
+interface Placed {
   /** The copies on the sheet, tees apart, in the order they were copied. */
   ids: string[];
   /** Each copy by the part it's of. */

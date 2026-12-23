@@ -19,7 +19,7 @@ import { displayTag } from "./tags";
 import { PAN_START, blockSize, canFeedPan, panById, panFeeders, panFitOf, panName, panOf, panSeat, panSize, pansOf, parsePan, seatOf, draftSeat, panWayChoices, panWayFit, panWayKey, parsePanWay, type PanSeat } from "./pan";
 import { locatedById } from "./elementindex";
 import { canStand, isGeneric, offStand, seatStanding, standUnder, standsFor } from "./stands";
-import { AREA_UNITS, textUnits, type Rotation, type Vec, clampToArea, rotate, snapVec } from "./geometry";
+import { AREA_UNITS, textUnits, type Rotation, type Vec, clampToArea, snapVec } from "./geometry";
 import { refreshConductors, supplyOf } from "./conductors";
 import {
   SHAPE_NAMES,
@@ -74,8 +74,8 @@ import {
 import { canFlip, linkEndTurn, partName, viewLayout, viewLeastWidth, viewTerminalKey, allowedRotation, benchOf, canRotate, nextRotation, tidySelector, parseMade, selectorPoles, selectorPositions, defaultParams, isBar, formatPoints, getSymbol, partPoints, requireSymbol, terminalPoint, terminalNames, viewSides, type ViewSide } from "./symbols";
 import { channelShown, controllerOfModule, moduleTitle, channelRuns, channelsFree, freeSections, goneOn, goneText, moduleDrawn, moduleRuns, moduleType, moduleTypeName, nextRun, otherSection, plantDrawnOnce, powerTerminals, runFromTerminals, runOf, undrawnChannels, runTerminals, sectionTerminals, sectionsDrawn, sharedPins, syncModuleCommons, tidyPower, tidyRuns, viewSections, viewsOf, wiresOnGone, type PlantSection, rolesFor, tidyOutputRoles } from "./modules";
 import { channelLabel, renamePointDesign, tidyDesign } from "./design";
-import { cleanPoints, droppedByLine, formLabel, formatQuickEntry, mergePoints, isInputForm, missingRefs, parseQuickEntry, pointOfPin, printedPin, QuickEntryError, quickEntrySettings, tidyRoles } from "./points";
-import { goneWas, isBlankKey, isGone, isWholeNumber, numberTerminals, numbersHidden, terminalById, terminalName, terminalNumber, terminalLabel, terminalsWithoutId } from "./terminals";
+import { cleanPoints, droppedByLine, formLabel, formatQuickEntry, mergePoints, isInputForm, missingRefs, parseQuickEntry, pointOfPin, QuickEntryError, quickEntrySettings, tidyRoles } from "./points";
+import { goneWas, isBlankKey, isGone, isWholeNumber, numberTerminals, numbersHidden, terminalById, terminalName, terminalNumber, terminalsWithoutId } from "./terminals";
 import { isFieldWire, isOrthogonal, nearestPointOnRoute, routeOf, simplifyRoute, wiresOffPart } from "./wires";
 import { turnLinkEnd } from "./routing";
 import { contactMade, isMaster, isSlave, isSwitch, lampIn, locate, masterOf } from "./xref";
@@ -85,7 +85,7 @@ import { TERMINAL_KINDS, levelKinds, stripNames, terminalDeviceProblem, stripTer
 import { jumperProblem } from "./jumpers";
 import { clipOf, placeClip } from "./copy";
 import { frameSnapped, gaCandidates } from "./ga";
-import { DETAIL_ZOOMS, isAngle, TRUNKING_WIDTHS, duplicable, placeOnRail, railPlacement, railRow, railUnder, gaFrame, sheetToGa, allDetails, detailOf, detailSpace, doorCells, doorOwner, doorPanes, ENCL, paneName, paneRef, panelPlates, plateRect, wallName, gaSize, isWallView, freeHandlesOutOfLine, panelFront, panelWall, plateBehind, plateCell, plateNames, surfaceName, wallSize, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, isView, viewScales, GA_SCALES, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, fitEarthBar, doorDevicePart, handleSize, deviceById, syncButtonLamps, METER_FRONT, partDeviceSize, doorDeviceSize, withRailKit, DIN_RAIL_MM, runsUp, onTrunking, gaItemName, wholeMm, isDoorView, isSideView, sideSize } from "./ga";
+import { DETAIL_ZOOMS, isAngle, TRUNKING_WIDTHS, duplicable, placeOnRail, railRow, railUnder, gaFrame, sheetToGa, allDetails, detailOf, detailSpace, doorCells, doorOwner, doorPanes, ENCL, paneName, paneRef, panelPlates, plateRect, wallName, gaSize, isWallView, freeHandlesOutOfLine, panelFront, panelWall, plateBehind, plateCell, plateNames, surfaceName, wallSize, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, isView, viewScales, GA_SCALES, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, fitEarthBar, doorDevicePart, handleSize, deviceById, syncButtonLamps, METER_FRONT, partDeviceSize, doorDeviceSize, withRailKit, DIN_RAIL_MM, runsUp, onTrunking, gaItemName, wholeMm, isDoorView, isSideView, sideSize } from "./ga";
 import { panelDataJson, type PanelSet, type PanelDataRow } from "./annotations";
 import { netPlaces } from "./panelview";
 export { earthBarSize } from "./ga";
@@ -98,13 +98,13 @@ export function getPage(project: Project, pageId: string): Page {
   return page;
 }
 
-export function getElement(page: Page, id: string): Element {
+function getElement(page: Page, id: string): Element {
   const el = page.elements.find((e) => e.id === id);
   if (!el) throw new OpError(`No element "${id}" on page ${page.number}`);
   return el;
 }
 
-export interface AddElementOptions {
+interface AddElementOptions {
   tag?: string;
   label?: string;
   rot?: Rotation;
@@ -381,7 +381,7 @@ export interface ElementPatch {
 }
 
 /** A legend written as words ("HAND OFF AUTO", "1  2") as position names, when there's one word per position. */
-export function legendToPositions(legend: string, three: boolean): Record<string, string> {
+function legendToPositions(legend: string, three: boolean): Record<string, string> {
   const w = legend.trim().split(/\s+/).filter(Boolean);
   if (three && w.length === 3) return { pos1: w[0]!, pos0: w[1]!, pos2: w[2]! };
   if (!three && w.length === 2) return { pos0: w[0]!, pos1: w[1]! };
@@ -528,7 +528,7 @@ export { duplicateElements } from "./copy";
 // ---------------------------------------------------------------------------
 // Wires
 
-export function getSegment(page: Page, id: string): Segment {
+function getSegment(page: Page, id: string): Segment {
   const seg = page.segments.find((s) => s.id === id);
   if (!seg) throw new OpError(`No wire "${id}" on page ${page.number}`);
   return seg;
@@ -1434,7 +1434,7 @@ export function plantPinsParam(item: PlantItem, project?: Project, shown?: Reado
 }
 
 /** What a module view draws besides its pins: its type and heading. JSON. */
-export function moduleParam(item: PlantItem, project?: Project): string {
+function moduleParam(item: PlantItem, project?: Project): string {
   if (!item.module) return "";
   // Its controller's one choice of where its views say their name (v0.8 E144).
   const side = project ? controllerOfModule(project, item)?.nameAt === "side" : false;
@@ -2068,7 +2068,6 @@ export function viewToPlace(project: Project, pageId: string, plantId: string): 
   return placePlantView(copy, page.id, plantId, [AREA_UNITS.w, AREA_UNITS.h]).params;
 }
 
-export { plantDrawnOnce } from "./modules";
 
 /**
  * A plant view's *Shows* (v0.8 E112): both its sections, its Power, or its Controls. A section already on another
@@ -2091,7 +2090,7 @@ export function setPlantViewShows(project: Project, pageId: string, elId: string
 }
 
 /** A terminal named by its number, or by an id only one of the device's terminals has (v0.7 E4). */
-export function keyOfTerminal(item: PlantItem, name: string): string {
+function keyOfTerminal(item: PlantItem, name: string): string {
   return item.terminals.includes(name) ? name : (terminalById(item, name) ?? name);
 }
 
@@ -3938,7 +3937,7 @@ function offPan(project: Project, elId: string): void {
  * Panel following Draft (v0.9 E277): a part with a *Pan way* or a *Pan incomer* on its pan's surface, where Draft puts it,
  * placed if it wasn't and moved from anywhere else. `only`, the one part to follow; otherwise every one there is.
  */
-export function followPan(project: Project, only?: string): void {
+function followPan(project: Project, only?: string): void {
   if (!pansOf(project).length) return;
   const byEl = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
   let cands: ReturnType<typeof gaCandidates> | undefined;
@@ -4775,15 +4774,6 @@ function forStripDevices(project: Project, fn: (st: StripSetup, k: "clampDevice"
   for (const st of Object.values(project.strips ?? {})) for (const k of ["clampDevice", "carrierDevice", "plateDevice"] as const) fn(st, k);
 }
 
-/** A device's id changed (an own device put in the library): everything that was it is the new one. */
-export function renameDevice(project: Project, from: string, to: string): void {
-  for (const page of project.pages) for (const el of page.elements) if (el.device === from) el.device = to;
-  forStripDevices(project, (st, k) => {
-    if (st[k] === from) st[k] = to;
-  });
-  for (const it of project.plant) if (it.device === from) it.device = to;
-}
-
 /** Items of a device that had its old size (not sized by hand) get the new one, turned the same way. A strip follows its terminals. */
 function resizeDeviceItems(project: Project, id: string, old: { w: number; h: number }, now: { w: number; h: number }): void {
   for (const page of project.pages) {
@@ -5021,7 +5011,7 @@ export function earthBarById(project: Project, id: string): GaItem | undefined {
 }
 
 /** How a Devices-view key is spoken of: a part's tag, a strip's name, a plant item's tag. */
-export function deviceKeyName(project: Project, key: string): string {
+function deviceKeyName(project: Project, key: string): string {
   const [kind, ...rest] = key.split(":");
   const id = rest.join(":");
   if (kind === "strip") return `strip ${id}`;
@@ -5045,14 +5035,8 @@ export function distParamKeys(el: Element): string[] {
   return isBar(el) ? ["dist"] : [];
 }
 
-/** The distribution a block or rail is on, if any. */
-export function distributionOf(project: Project, el: Element): Distribution | undefined {
-  const id = isBar(el) ? el.params.dist : undefined;
-  return typeof id === "string" && id ? project.distributions.find((d) => d.id === id) : undefined;
-}
-
 /** A conductor's supply. */
-export function supplyOfConductor(project: Project, d: Distribution): Supply | undefined {
+function supplyOfConductor(project: Project, d: Distribution): Supply | undefined {
   return project.supplies.find((x) => x.id === d.supply);
 }
 
@@ -5076,7 +5060,7 @@ export function conductorsOf(project: Project, supplyId: string): Distribution[]
 }
 
 /** The switched lines switched straight from a line, in the order they were made (E49). */
-export const switchedFrom = (project: Project, lineId: string): Distribution[] => project.distributions.filter((d) => d.from === lineId);
+const switchedFrom = (project: Project, lineId: string): Distribution[] => project.distributions.filter((d) => d.from === lineId);
 
 /**
  * A supply's conductors as the Supplies window lists them (E49): its own in
@@ -5286,7 +5270,7 @@ function supplyTag(v: unknown): number {
 }
 
 /** The lowest tag from 1 that no supply has. */
-export function nextSupplyTag(project: Project): number {
+function nextSupplyTag(project: Project): number {
   const used = new Set(project.distributions.map((d) => d.tag));
   let n = 1;
   while (used.has(n)) n++;

@@ -14,7 +14,7 @@ import { panName, panOf, panSeats, wayName, type PanSeat } from "./pan";
 import { BUILD_ORDER } from "./panel";
 import { cutPieces } from "./schedules";
 
-export interface DeviceLabel {
+interface DeviceLabel {
   /** The layout item it's for. */
   id: string;
   tag: string;
@@ -80,7 +80,7 @@ function labelOf(project: Project, it: GaItem, els: Map<string, { e: Project["pa
 }
 
 /** A device's label as it's drawn (v0.9 E286, E345), on its surface, mm: its box, turned (`up`) on an upright run, its tag's size to fit. */
-export interface LabelPlace {
+interface LabelPlace {
   /** The device's layout item. */
   id: string;
   tag: string;

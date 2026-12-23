@@ -93,7 +93,7 @@ export function addressAt(from: string, n: number): string {
 export const countedField = (protocol: string): AddressField | undefined => protocolFields(protocol).device.find((f) => f.unique === "network");
 
 /** One device of a set, worked out. */
-export interface SetDevice {
+interface SetDevice {
   set: NetSet;
   /** Its place in its set, from 0. */
   index: number;
@@ -108,7 +108,7 @@ export interface SetDevice {
 }
 
 /** A set's devices' tags, in order (v0.8 E329): its list's where it's *Named*, else counted on from *Tags from*. */
-export const tagsOf = (set: NetSet): string[] => (set.names ? set.names.map((n) => n.tag) : Array.from({ length: set.count }, (_v, i) => tagAt(set.tagFrom, i)));
+const tagsOf = (set: NetSet): string[] => (set.names ? set.names.map((n) => n.tag) : Array.from({ length: set.count }, (_v, i) => tagAt(set.tagFrom, i)));
 
 /** A list of sets' devices, set by set, as listed. */
 export function devicesOfSets(net: Network, sets: NetSet[]): SetDevice[] {
@@ -168,16 +168,6 @@ export function setAddresses(net: Network, set: NetSet): string {
   return set.count > 1 ? `${p(set.firstAddress)} to ${last}` : p(set.firstAddress);
 }
 
-/** Some sets' addresses as one line: the first's first to the last's last, a number with its field's word (*unit 10 to 41*). */
-export function setsAddresses(net: Network, sets: NetSet[], worded = false): string {
-  const ds = devicesOfSets(net, sets);
-  const f = countedField(net.protocol);
-  const vs = f ? ds.map((d) => d.address[f.key]).filter((v): v is string => !!v) : [];
-  if (!vs.length) return "";
-  const first = worded && f?.kind === "int" && f.print ? f.print(vs[0]!) : vs[0]!;
-  return vs.length > 1 ? `${first} to ${vs[vs.length - 1]}` : first;
-}
-
 /**
  * A block's lines (v0.8 E295, E301): a line a set, in wiring order, its tags, how many, what it is and its addresses
  * (*VAV-S-001 to VAV-S-016 · 16 · VAV controller · unit 10 to 25*); past eight sets the first seven and *and n more
@@ -193,7 +183,7 @@ export function blockLines(project: Project, groupId: string): string[] {
 }
 
 /** One part of a block (v0.8 E329): a set's line, or a set ticked *List each on its block*, its heading and a row a device. */
-export type BlockPart = { line: string } | { head: string; rows: { tag: string; address: string }[]; perCol?: number };
+type BlockPart = { line: string } | { head: string; rows: { tag: string; address: string }[]; perCol?: number };
 
 /**
  * A block's listing (v0.8 E337): the sets it lists, each with its *Rows* (v0.8 E345, in place of *Columns*; 0: twelve),

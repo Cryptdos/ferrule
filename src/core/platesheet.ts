@@ -15,7 +15,7 @@ export const PLATES_TOP = 30;
 /** Down to the border's margin (v0.8 E385): the set's details are in the head, with no title block at the foot. */
 export const PLATES_BOTTOM = PLATES_PAGE.h - 10;
 /** The scales a plate is drawn at, the largest that fits (§5 point 10): 1:1, 1:2, 1:5, 1:10. */
-export const PLATE_SCALES = [1, 2, 5, 10] as const;
+const PLATE_SCALES = [1, 2, 5, 10] as const;
 
 export const SCHEDULE_TEXT = 2.5;
 const ROW_PAD = 1.4;
@@ -30,11 +30,11 @@ export const SCHEDULE_COLUMNS = [
   { key: "where", label: "Where", w: 26 },
 ] as const;
 
-export interface ScheduleRow {
+interface ScheduleRow {
   cells: string[][];
   h: number;
 }
-export interface PlateCell {
+interface PlateCell {
   plate: PlateToMake;
   /** 1 for 1:1, 2 for 1:2… */
   scale: number;
@@ -44,13 +44,13 @@ export interface PlateCell {
   /** How wide its drawing and the words round it are, mm: its tag and scale above, its notes under. */
   w: number;
 }
-export interface PlatesPage {
+interface PlatesPage {
   schedule?: { y: number; rows: ScheduleRow[]; head: boolean };
   cells: PlateCell[];
 }
 
 /** A text onto lines no wider than `w` at `size`, broken at spaces (a word too long stays on its own line). */
-export function wrap(text: string, w: number, size = SCHEDULE_TEXT): string[] {
+function wrap(text: string, w: number, size = SCHEDULE_TEXT): string[] {
   const out: string[] = [];
   for (const word of text.split(/\s+/).filter(Boolean)) {
     const last = out[out.length - 1];
@@ -71,7 +71,7 @@ export const SCHEDULE_HEAD_H = SCHEDULE_TEXT * 1.3 + 2 * ROW_PAD;
 
 /** Room round a plate's drawing: its tag and scale and the ordinates above it, the ordinates left of it, its note under it. */
 export const CELL = { left: 14, top: 14, right: 8, bottom: 12 };
-export const NOTE_TEXT = 2.4;
+const NOTE_TEXT = 2.4;
 
 /** The largest scale a plate fits at in the content area, never over 1:1. */
 export function plateScale(p: Pick<PlateToMake, "w" | "h">): number {
@@ -138,7 +138,7 @@ export function layoutPlates(plates: PlateToMake[]): PlatesPage[] {
 export const plateSizeNote = (p: PlateToMake): string => `${p.w} × ${p.h} mm · ${p.colour.name} · ${p.where}`;
 
 /** The width its drawing takes with the words round it: never a note running into the next plate's. */
-export function contentWidth(p: PlateToMake, s: number): number {
+function contentWidth(p: PlateToMake, s: number): number {
   return Math.max(p.w / s, textWidth(plateSizeNote(p), NOTE_TEXT), textWidth(plateNote(p), NOTE_TEXT), textWidth(p.tag, 3.5) + textWidth(scaleNote(s), NOTE_TEXT) + 4);
 }
 

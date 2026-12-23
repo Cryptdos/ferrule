@@ -6,9 +6,8 @@ import { buildPack } from "./buildpack";
 import { stripChecks } from "./checks";
 import { deviceCell, suitsKind } from "./devices";
 import { newProject, type Project } from "./model";
-import { addElement, addProjectDevice, setDevices, updateProjectDevice, updateElementAnywhere, addGaItem, addGaPage, placeGaDevice } from "./ops";
+import { addElement, addProjectDevice, setDevices, updateProjectDevice, updateElementAnywhere } from "./ops";
 import { levelKinds, stripPieces, stripTerminals } from "./strips";
-import { stripSize } from "./ga";
 import { ratedByDevice } from "./symbols";
 import { parseProject } from "./validate";
 

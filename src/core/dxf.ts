@@ -14,7 +14,7 @@ export type DxfLayer = (typeof DXF_LAYERS)[number];
 /** The text style: ISO 3098 lettering. A CAD program without the font substitutes one. */
 export const DXF_STYLE = "ISO3098";
 /** The dashed line type, as the sheet's dashes print (0.6 and 0.4 grid units, in mm). */
-export const DXF_DASH = "DASHED";
+const DXF_DASH = "DASHED";
 
 export type DxfEntity =
   | { t: "line"; layer: DxfLayer; a: [number, number]; b: [number, number]; dash?: boolean }

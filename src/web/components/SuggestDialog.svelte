@@ -120,7 +120,7 @@
       </section>
       <section>
         <h4><span class="no">2</span> Order within each system</h4>
-        <div class="chips">
+        <div class="pt-chips">
           {#each SUGGEST_WITHIN as w (w.key)}
             <button class="chip" class:on={answers.within === w.key} onclick={() => (answers = { ...answers, within: w.key })}>{w.label}</button>
           {/each}
@@ -129,7 +129,7 @@
       </section>
       <section>
         <h4><span class="no">3</span> How the modules fill</h4>
-        <div class="chips">
+        <div class="pt-chips">
           {#each SUGGEST_FILL as f (f.key)}
             <button class="chip" class:on={answers.fill === f.key} title={f.hint} onclick={() => (answers = { ...answers, fill: f.key })}>{f.label}</button>
           {/each}
@@ -268,11 +268,6 @@
   .n {
     font-size: 12px;
     color: var(--text-2);
-  }
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
   }
   .preview {
     min-height: 0;

@@ -5,7 +5,7 @@
  * window in its usual place. Settings are kept for the browser instead
  * (`settings.svelte.ts`); layout isn't.
  */
-export interface Place {
+interface Place {
   x?: number;
   y?: number;
   min?: boolean;

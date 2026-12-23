@@ -132,10 +132,10 @@
       {#each SCHEDULES as g (g.group)}
         <div class="ghead">{g.group}</div>
         {#each g.rows as r (r.key)}
-          <button class="srow" class:picked={now.key === r.key} onclick={() => (tab = r.key)} title={r.says}>
+          <button class="pt-srow" class:picked={now.key === r.key} onclick={() => (tab = r.key)} title={r.says}>
             <span class="sname">{r.name}</span>
             <span class="n">{r.count ?? ""}</span>
-            <span class="ssub">{r.line}</span>
+            <span class="pt-ssub">{r.line}</span>
           </button>
         {/each}
       {/each}
@@ -144,9 +144,9 @@
   <div class="spage">
   <!-- Its head (v0.9 E332, R54's P4): a tile, its name and count, what it is, and its own action at the right. -->
   <div class="phead">
-    <span class="tile"><Icon name="schedules" size={18} /></span>
-    <div class="ptitle">
-      <span><strong class="tag">{now.name}</strong>{#if now.count !== undefined} <span class="count">{now.count}</span>{/if}</span>
+    <span class="pt-tile"><Icon name="schedules" size={18} /></span>
+    <div class="pt-ptitle">
+      <span><strong class="pt-tag">{now.name}</strong>{#if now.count !== undefined} <span class="count">{now.count}</span>{/if}</span>
       <span class="sub">{now.says}</span>
     </div>
     <span class="grow"></span>
@@ -424,7 +424,7 @@
     text-transform: uppercase;
     color: var(--text-3);
   }
-  .srow {
+  .pt-srow {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 1px 8px;
@@ -437,22 +437,10 @@
     cursor: pointer;
     font-size: 13px;
   }
-  .srow:hover {
-    background: var(--hover);
-  }
-  .srow.picked {
-    background: var(--picked);
-    box-shadow: inset 3px 0 0 var(--accent);
-  }
   .sname {
     font-weight: 600;
   }
-  .srow .n {
-    font-size: 12px;
-    color: var(--text-2);
-  }
-  .ssub {
-    grid-column: 1 / -1;
+  .pt-srow .n {
     font-size: 12px;
     color: var(--text-2);
   }
@@ -481,24 +469,6 @@
     align-items: center;
     gap: 10px;
     margin-bottom: 8px;
-  }
-  .tile {
-    display: grid;
-    place-items: center;
-    width: 30px;
-    height: 30px;
-    border-radius: 6px;
-    background: var(--picked);
-    color: var(--accent);
-    flex: none;
-  }
-  .ptitle {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-  }
-  .tag {
-    font-size: 16px;
   }
   .count {
     margin-left: 6px;

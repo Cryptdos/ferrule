@@ -1,0 +1,130 @@
+# v0.9's eleventh build: V2, terminal strips (17 items, six PRs, one build)
+
+*Written 23 Dec 2026, to follow v0.9's tenth build (`design-v0.9.x9.md`, published as v0.9.132) in the same kickoff (`kickoff-v0.9.x9.md`). The list is `docs/enhancements-v0.9.md`: its section* V2: terminal strips (N17)*, **E397 to E413**, logged 23 Dec 2026 from the terminal strips review held that day, `design-terminals-v2.md`, and ruled in chat from 09:57 to 18:17. The review's drafted TS1 to TS14 are redrawn there for V32 (designer first, a loose strip) and concept B as refined. The twelfth build, N11 and N1 (`design-v0.9.x11.md`), follows straight on and takes up this build's property grid.*
+
+## 1. What to read
+
+1. `CLAUDE.md` and `docs/rules.md` (R1 to R54).
+2. The list: the section *V2: terminal strips (N17)* in full, with its two notes. **Ruled** is the user's word, cited by its time (*15:40*) or its call (*V32*, *C3*). **As drafted** is a proposal he has seen: build it as written. Search the archive (`docs/enhancements-v0.9-built.md`) for the entries these turn round (§2).
+3. **`design-terminals-v2.md`,** the review, read in the folder; step 0 brings it in as `docs/design-terminals-v2.md` with its prices taken out (§2, R45). Its §0 is every ruling, newest first; §4.2 V32; §5 what a block is decided by, from the sweep (§5.6) and its sizes (§5.11); §7 the four places; §8 elsewhere in Ferrule; §10 the settled table. **Where the review's earlier sections (§6's steps, §8's Check list, §11's TS drafts) and a later ruling disagree, the later ruling wins, as the list's entries have it.** So, for one: Check says nothing of a strip's arrangement (V32), only E411's two lines.
+4. `ux-review-design.md` §2 and `design-review.md` §1: R54's pattern, which the window and its grid keep.
+5. `docs/functional-specification.md`: the strip window's statements, Panel's strips, the bill, the pack and the 3D view's, each rewritten for what it now does.
+
+**Mock-ups brought into `docs/mockups/` at step 0** from the folder's `mockups\`, each looked at for R45 first (no maker's name, code, price or look; one that has any stays in the folder, read only):
+
+| Picture | What it's for | How far it's current |
+|---|---|---|
+| `v2-loose-b3.png` | E400 to E405: the window, its table, numbers list, rail, jumper lanes and a block's page | **The window's structure.** Rough: its grid's look is `property-grid.png`'s; its example strip is generic |
+| `property-grid.png` | E404: the property grid's look, a part's in Draft and a block's | **Current** for the look |
+| `v2-anatomy.png` | E403, E413: how a block is drawn (its clamps, levels stepped, what each level does), what goes round it, jumpers in their channel, the rules of thumb's table | Rough. Current: the blocks' drawing, brackets, end plates where the profile changes, a gap measured, jumpers in their channel. Superseded: the states *the cursor in Assign* and *offered in Finish* (there's no Assign or Finish now); *partition plate, put in by hand* (partitions are generated only, E406); its 1.5 mm² row (out of scope, V22); its *Colours a block can be* panel with a meaning for each colour (colour is the designer's, beige standard, any other exotic, green/yellow deliberate: C7, 15:57). Its jumpers are now made in the window (E402) |
+| `v2-stacks.png` | E399: the common stacks, push-in and screw, by size, with each one's plug-in points | Rough: the figures are the rules of thumb's, edited there; its 1.5 mm² sizes are out of scope (V22); a stack's colour (the blue neutral) is the designer's choice and exotic (C7); a jumper's side on a switchable level is V13's (16:16) where the picture differs |
+| `v2-panel.png` | E410: Panel's rail with a strip picked, slid along it, its Properties as a grid | Rough: its grid's look is `property-grid.png`'s; its *Brackets* ticks and *Open side* aren't settings, as a run is always completed (C3, E406); *Terminals…* opens the window on the strip (there's no Build step now); a strip over another part is also Check's (E411) |
+
+**Superseded, not brought in, not built from:** `v2-concepts`, `v2-walk`, `v2-build`, `v2-assign`, `v2-finish`, `v2-hierarchy`, `v2-table`, `v2-select`, `v2-loose-a`, `v2-loose-b`, `v2-loose-b2` (V32 and concept B replace them).
+
+**Read from the folder, never brought in:** `ref-terminals-catalogue-not-for-repo.md` (the sweep's maker data: its figures are read and written generically, its names, codes and prices never), every `ref-*-not-for-repo` file and picture (the user's photographs and a maker's pages), `mockups\terminals-review\` (0.9.128's captures, c01 to c16), `qa-v0.9.128-findings.md`.
+
+## 2. Ground rules
+
+### How the PRs go (as the tenth build's)
+
+- **Six PRs, by theme** (§3), in order. The biggest change to Panel in v0.9: no rush.
+- **Each entry is a commit of its own in its PR,** named for it (*v0.9 E400: the Terminals window, the table first*), with its tests, its specification and its KS-01 case in the same commit. An entry too big for one reviewable commit is split into commits named for it (*v0.9 E397: the model (1 of 3)*). Each PR is merged with a **merge commit**.
+- **The whole test run is done here once before each PR goes up,** with `bun run typecheck`.
+- The version moves on by one a PR; the documents are synced to the v0.9 folder after each, through the mtime guard.
+
+### Rules
+
+- **The version** goes on from `0.9.132`: PR 1 is `0.9.133`, so the build is `v0.9.138`.
+- **No rule is added.** R55, proposed at 11:34, was withdrawn at 15:40 (V32): it isn't added.
+- **R12, R46 and R48** (devices govern parts) **stop applying to terminal blocks and the parts round them** (09:57; E397). Each rule's line in `docs/rules.md` says so, in E397's commit.
+- **R9** stands: a project's first strip asks for its connection and size (E405). **R22:** a block's geometry is the core's (E413). **R31:** nothing on the rail moves by itself (E401). **R41:** the window's keys are listed. **R47:** the window's canvas is paper white (E403).
+- **R40, the new names:** *Terminals* (the window), *Generate from numbers…*, *Add a block*, *Put in number order*, *What this rail takes*, *Field 1*, *Field 2*, *Panel 1*, *Panel 2*, *Two on*, *Linked levels*, *Add cover*, *by itself*, *suggested*, *exotic* (*usually to order*), *discouraged*, *Export as…*, *Function* (Draft's *Type* renamed). **Gone:** the strip window, *Split strip after this terminal*, *Update Draft*, Draft's jumper, the terminal and strip-part kinds of device.
+- **Entries turned round,** each by the one that says so: v0.9 E103 (a switch only on the upper level) by E397; v0.9 E178 (terminal devices) by E397; v0.4.x T4 (a strip split on the layout) by E397; v0.8 E316 and v0.9 E74 (the strip window) by E400; v0.9 E75, E102, E104, E152 and E175 to E177 (jumpers on the schematic), and Check's finding on drawn jumpers, by E398; v0.9 E344's taking an end plate off by E406; v0.9 E206's bracket width, a device's, now a rule of thumb (E399); v0.9 E272 and E273's terminals in 3D by device, now by setup (E413).
+- **The file format moves in PR 1,** once (E397 and E398: a rail's strips and pieces, a block's levels, connections, numbers and jumpers, a strip's settings with its default block, covers and notes; terminal devices, strip parts and Draft's jumpers gone). The examples and KS-01 are rebuilt, each strip laid on its rail as it stands at 0.9.132, its drawn jumpers as strip jumpers. **R42 stands:** a file of another format is refused, and nothing older is converted. Should a later entry need more in the file, the format moves again in its PR, once.
+- **R45, hard:** no maker's name, code, price or distinctive look, anywhere: the rules of thumb's terminal table (E399) is generic, its figures read from the folder's reference file; the review comes in with its prices out (§1).
+- **No library is added.**
+
+## 2a. Where the entries meet
+
+- **The model first** (E397), with E398 and E399 in the same PR: every reader of a strip (Panel, layouts, 3D, the pack, the bill, schedules) reads the rail from PR 1, drawing as close to 0.9.132 as the model allows, until E413 draws the four places from one geometry in PR 6. The old strip window goes in PR 1; the new one comes in PR 2.
+- **The grid before the window:** E404 (the component and a block's page) is built first in PR 2, then E400 (the window) and E403 (its rail) round it, and E405's strip page on it. It's one component, the twelfth build's too (E414, E415): it takes rows, never knows of terminals.
+- **On the table:** E401 (numbers) and E402 (jumpers' lanes) are the table's columns; E406's generated rows and E407's generated blocks go in as rows; E408 (covers) and E409 (the fold) read it.
+- **The rules of thumb** (E399) feed widths and heights (E413, C4's tolerance), the marks (E404), the jumper slots (E402, V13) and what's generated (E407).
+- **Check** (E411) after E398 (its jumper finding gone): two lines only, and nothing on the arrangement (V32).
+- **Markers** (E412) read E406's markers and E405's group-marker setting.
+- **With the tenth build:** the window is built on E382's shared parents and stylesheet; its numbers list on E383's parent list where it fits; the pack names a rail as the layout does (E390), which E413's fitting steps keep.
+
+## 3. The order of work
+
+| PR | Version | Entries, in order | Moves on a print |
+|---|---|---|---|
+| 1. The model | 0.9.133 | Step 0, E397, E398, E399 | Every strip on every layout, in the pack and in 3D, as the rail now holds it (widths from the rules of thumb); every schematic with a drawn jumper (E398); the bill's terminal lines, by generic name |
+| 2. The window and its grid | 0.9.134 | E404, E400, E403, E405 | None |
+| 3. Numbers, runs and what's generated | 0.9.135 | E401, E406, E407, E408, E409 | Layouts and the pack where end plates, brackets and partitions are now put in by themselves (E406); covers where KS-01's case adds them (E408); the bill |
+| 4. Jumpers | 0.9.136 | E402 | Jumpers on layouts, in the pack and in 3D, now from the strips |
+| 5. Panel, Draft, Design, Schedules, Check, markers | 0.9.137 | E410, E411, E412 | Layouts where a strip is slid in KS-01's case (E410); the *Terminals* and *Markers* schedules and the bill (E411, E412) |
+| 6. One geometry, four places | 0.9.138 | E413 | Every layout's strips, the pack's strip pages and pictures, and 3D pictures, taken again |
+| — | **Build v0.9.138** | | |
+
+## 4. The work
+
+### PR 1. The model
+
+- **Step 0.** This plan already in (the tenth build's step 0); `docs/design-terminals-v2.md` in from the folder with its prices taken out (§5.12's table and the lines quoting them) and checked for R45; §1's mock-ups in; `package.json` to `0.9.133`; `CLAUDE.md` naming this build and its plan. Read the rules against the entries, and correct §2 if another is turned round.
+- **E397.** The model, the format, the readers, the example scripts. KS-01's and CP-02's strips compared with 0.9.132's: the same blocks, numbers and order.
+- **E398.** Draft's jumper and its data out; Check's finding out; the examples' jumpers onto their strips.
+- **E399.** The terminal table in *Rules of thumb*, generic.
+- Print pictures: every example's layouts, pack and 3D, before and after, side by side; what moved said in §6.
+
+### PR 2. The window and its grid
+
+- **E404** first: the component, its editors each tested, then a block's page.
+- **E400, E403, E405.** Interface screenshots, dark and light, against `v2-loose-b3.png` (structure) and `property-grid.png` (look).
+
+### PR 3. Numbers, runs and what's generated
+
+- **E401, E406, E407, E408, E409.** KS-01's cases: a boundary number and its dashed panel end; a four-connection ring block; a run of numbers dropped; plates, brackets and a partition put in; a strip generated from its unplaced numbers; covers in each form.
+
+### PR 4. Jumpers
+
+- **E402.** The lanes against `v2-loose-b3.png`; each of J1 to J5 tried at its limit; V13's sides on fused and disconnect levels.
+
+### PR 5. Panel, Draft, Design, Schedules, Check, markers
+
+- **E410, E411, E412.** Check's two lines made to fail first on KS-01 (a fused number on a feed-through; a strip off its rail's end). The marker export of a two-level run read against E412's example.
+
+### PR 6. One geometry, four places
+
+- **E413.** KS-01's whole pack looked at as a PDF, every page; 3D pictures of KS-01 and CP-01, door shut and open, before and after; every example's layouts.
+
+## 4a. Checked against 0.9.128, before the build
+
+- **Captured for the review** (`mockups\terminals-review\`, c01 to c16, never brought in): the strip window, a strip on a layout, the pack's strip pages and 3D, as built at 0.9.128.
+- **E397:** strips are items on a layout (`ga.ts`), split into parts there (v0.4.x T4); terminal and strip-part kinds are devices (`devices.ts`); `stripPieces()` (`strips.ts`) puts end plates in where the device changes (E344).
+- **E398:** jumpers are drawn on a schematic and read by Check (v0.9 E75, E175 to E177).
+- **E411:** a terminal's *Type* in Draft's Properties; *Split strip after this terminal* on a terminal's menu.
+- **E413:** `stripModel()` draws a block by its device, levels stepped (E272, E273); E361 puts each level's number on one line; E375 draws jumpers on layouts and in 3D.
+
+## 5. Built as drafted, to be judged in testing
+
+1. **E400:** the window at its narrowest; the + menu's place on hover; *Put in number order* in ···.
+2. **E401:** the drop feedback's wording and where it sits.
+3. **E402:** a lane's width and spacing beside a long table; where a lane's reason shows.
+4. **E403:** the bands' colours by potential; the arrow's size.
+5. **E404:** each editor's look in dark and light; the description pane's height.
+6. **E406:** a partition's look standing proud.
+7. **E407:** the preview's lines.
+8. **E408:** each cover's form drawn.
+9. **E412:** the export's columns, to check with the two suppliers.
+10. **E413:** each place's drawing against the window's.
+
+## 6. Changed during build
+
+*(The builder's notes, an entry at a time.)*
+
+## 7. What follows
+
+- **v0.9's twelfth build, straight on:** N11 and N1 (`design-v0.9.x11.md`), which take up E404's grid.
+- The user's QA of 0.9.138.
+- **v0.10:** the wiring pack lands each wire on the connection its number was dropped on, and makes the jumpers (V32); a builder note where a block is sized below a wire's ferruled figure (V23, 14:53); a disconnect worked in Simulate, its lever drawn open, could come later.

@@ -179,13 +179,6 @@ export function stripExtent(pieces: StripPiece[]): { w: number; h: number } {
   return { w: Math.round(w * 10) / 10, h };
 }
 
-/** The devices a strip uses (v0.8 E316): each block's, and its clamps', carriers' and plates', counted. */
-export function stripDeviceCounts(pieces: StripPiece[]): Map<string, { device: ProjectDevice; n: number }> {
-  const m = new Map<string, { device: ProjectDevice; n: number }>();
-  for (const p of pieces) if (p.device) m.set(p.device.id, { device: p.device, n: (m.get(p.device.id)?.n ?? 0) + 1 });
-  return m;
-}
-
 /** A terminal by its kind as a sentence has it, a level by its kind, and its *Type* in Draft. */
 const KIND_IS: Record<string, string> = { terminal: "an ordinary terminal", fuseTerminal: "a fused terminal", disconnectTerminal: "a disconnect terminal", earthTerminal: "an earth terminal" };
 const LEVEL_IS: Record<string, string> = { terminal: "a feed-through", fuseTerminal: "fused", disconnectTerminal: "a disconnect", earthTerminal: "an earth" };
@@ -209,7 +202,7 @@ export function terminalDeviceProblem(project: Project, dev: ProjectDevice, ids:
  * Why a device of levels of different kinds (v0.9 E103) can't be given to these terminals, or "" where it can: each
  * would be on a level of its own kind, as the strip would then be built.
  */
-export function levelProblem(project: Project, dev: ProjectDevice, ids: ReadonlySet<string>, tag: (el: Element) => string): string {
+function levelProblem(project: Project, dev: ProjectDevice, ids: ReadonlySet<string>, tag: (el: Element) => string): string {
   if (!dev.below) return "";
   const strips = new Set(project.pages.flatMap((pg) => (pg.ga ? [] : pg.elements)).filter((e) => ids.has(e.id)).map((e) => String(e.params.strip ?? "X1")));
   const kinds = levelKinds(dev);
@@ -253,7 +246,7 @@ const PART_NAMES = { clamp: "End clamp", carrier: "Marker carrier", plate: "End 
 export const TERMINAL_NAMES: Record<string, string> = { terminal: "Terminal", fuseTerminal: "Fused terminal", disconnectTerminal: "Disconnect terminal", earthTerminal: "Earth terminal" };
 
 /** What a piece is, named with no device: an end, a marker, a plate, or the kind of terminal its first is. */
-export function pieceWhat(p: StripPiece): string {
+function pieceWhat(p: StripPiece): string {
   return p.kind === "block" ? TERMINAL_NAMES[terminalSuits(p.terminals[0]!)]! : PART_NAMES[p.kind];
 }
 
@@ -310,7 +303,7 @@ export function stripPieceRows(pieces: StripPiece[], tag: (el: Element) => strin
 }
 
 /** A line of a strip's bill of materials (v0.8 E316): a device and how many, or what has none and how many. */
-export interface StripBomLine {
+interface StripBomLine {
   device?: ProjectDevice;
   /** With no device: what it is (*Fused terminal*, *End plate*). */
   what: string;

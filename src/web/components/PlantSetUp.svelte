@@ -181,19 +181,19 @@
       }}>Take the device's</button></p>
     {/if}
   {:else if k === "tag"}
-    <div class="chips">
-      {#each families as f (f)}<button class="chip" class:on={tagWay === "family" && family === f} onclick={() => ((tagWay = "family"), (family = f))}>{f}</button>{/each}
-      <button class="chip" class:on={tagWay === "typed"} onclick={() => (tagWay = "typed")}>Other…</button>
+    <div class="pt-chips">
+      {#each families as f (f)}<button class="pt-chip" class:on={tagWay === "family" && family === f} onclick={() => ((tagWay = "family"), (family = f))}>{f}</button>{/each}
+      <button class="pt-chip" class:on={tagWay === "typed"} onclick={() => (tagWay = "typed")}>Other…</button>
     </div>
     {#if tagWay === "family"}
       <label class="row">Letters <input value={letters} placeholder="e.g. SF" oninput={(e) => (letters = asTag(e))} onkeydown={(e) => e.key === "Enter" && proposed && (giveTag(proposed), picked(e))} /></label>
       {#if proposed}
-        <div class="row"><span class="pill good">✓ {proposed} is free</span>{#if proposed !== plant.tag}<button onclick={(e) => (giveTag(proposed), picked(e))}>Use it</button>{/if}</div>
+        <div class="row"><span class="pt-pill good">✓ {proposed} is free</span>{#if proposed !== plant.tag}<button onclick={(e) => (giveTag(proposed), picked(e))}>Use it</button>{/if}</div>
       {/if}
     {:else}
       <!-- One with only a prefix, from before, shows it here as its tag, to keep or retype (v0.9 E355). -->
       <label>Tag <input value={plant.tag || plant.prefix || ""} placeholder="Typed as it's to print: capitals, a space a hyphen" oninput={asTag} onchange={(e) => (giveTag(e.currentTarget.value), e.currentTarget.value.trim() && picked(e))} /></label>
-      {#if plant.tag && tagTaken(editor.project, plant.tag, plant.id)}<p class="pill warn">{plant.tag} is taken</p>{/if}
+      {#if plant.tag && tagTaken(editor.project, plant.tag, plant.id)}<p class="pt-pill warn">{plant.tag} is taken</p>{/if}
     {/if}
     {#if editor.project.numberingLock && plant.tag && !plant.locked}
       <label class="tick" title="Kept on it until Lock numbering is turned off"><input type="checkbox" checked={plant.released === true} onchange={(e) => editor.apply((p) => updatePlant(p, plant.id, { released: e.currentTarget.checked }))} /> Released from Lock numbering</label>
@@ -207,16 +207,16 @@
       onnew={(name, e) => ((autoSystem = false), editor.apply((p) => (addSystem(p, name), setPlantDesign(p, plant.id, { system: name }))), saw("system"), picked(e))}
     />
   {:else if k === "connects"}
-    <div class="chips">
-      {#each CONNECTS as c (c.value)}<button class="chip" class:on={(plant.connects ?? "hardwired") === c.value && has("connects", !!plant.connects)} onclick={(e) => (set({ connects: c.value }), saw("connects"), picked(e))}>{c.label}</button>{/each}
+    <div class="pt-chips">
+      {#each CONNECTS as c (c.value)}<button class="pt-chip" class:on={(plant.connects ?? "hardwired") === c.value && has("connects", !!plant.connects)} onclick={(e) => (set({ connects: c.value }), saw("connects"), picked(e))}>{c.label}</button>{/each}
     </div>
   {:else if k === "protocol"}
     <ProtocolSelect value={plant.protocol ?? ""} onchange={(v, e) => (set({ protocol: v }), v && e && picked(e))} />
   {:else if k === "network"}
     {#if nets.length}
-      <div class="chips">
-        {#each nets as n (n.id)}<button class="chip" class:on={plant.network === n.id} onclick={(e) => (set({ network: n.id }), saw("network"), picked(e))}>{n.name || "(unnamed)"}{n.protocol ? ` · ${n.protocol}` : ""}</button>{/each}
-        <button class="chip" class:on={!plant.network} onclick={(e) => (set({ network: "" }), saw("network"), picked(e))}>None</button>
+      <div class="pt-chips">
+        {#each nets as n (n.id)}<button class="pt-chip" class:on={plant.network === n.id} onclick={(e) => (set({ network: n.id }), saw("network"), picked(e))}>{n.name || "(unnamed)"}{n.protocol ? ` · ${n.protocol}` : ""}</button>{/each}
+        <button class="pt-chip" class:on={!plant.network} onclick={(e) => (set({ network: "" }), saw("network"), picked(e))}>None</button>
       </div>
     {:else}
       <p class="hint">No networks yet: + Network in the Network view.</p>
@@ -237,11 +237,11 @@
       </label>
     {/if}
   {:else if k === "power"}
-    <div class="chips">
-      <button class="chip" class:on={!plant.power && has("power", false)} onclick={(e) => (setPower("none"), picked(e))}>None</button>
-      <button class="chip" class:on={plant.power === "others"} onclick={(e) => (setPower("others"), picked(e))} title="Its view prints POWER BY OTHERS">By others</button>
+    <div class="pt-chips">
+      <button class="pt-chip" class:on={!plant.power && has("power", false)} onclick={(e) => (setPower("none"), picked(e))}>None</button>
+      <button class="pt-chip" class:on={plant.power === "others"} onclick={(e) => (setPower("others"), picked(e))} title="Its view prints POWER BY OTHERS">By others</button>
       <!-- With power points to tick it stays open for them (v0.9 E289), as *Other* does on a mark for its letters. -->
-      <button class="chip" class:on={plant.power === "panel"} onclick={(e) => (setPower("panel"), !powerPointsOf(plant).length && picked(e))}>From the panel</button>
+      <button class="pt-chip" class:on={plant.power === "panel"} onclick={(e) => (setPower("panel"), !powerPointsOf(plant).length && picked(e))}>From the panel</button>
     </div>
     {#if plant.power === "panel"}
       {@const pts = powerPointsOf(plant)}
@@ -307,36 +307,12 @@
   select.unset {
     color: var(--text-3);
   }
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .chip {
-    border: 1px solid var(--line-strong);
-    border-radius: 14px;
-    padding: 3px 12px;
-    background: var(--panel);
-  }
-  .chip.on {
-    border-color: var(--accent);
-    background: var(--picked);
-    color: var(--accent);
-  }
-  .pill {
+  .pt-pill {
     display: inline-block;
     border-radius: 10px;
     padding: 1px 8px;
     font-size: 12px;
     margin: 0;
-  }
-  .pill.good {
-    background: var(--good-bg);
-    color: var(--good);
-  }
-  .pill.warn {
-    background: var(--warn-bg);
-    color: var(--warn);
   }
   .quiet {
     font-size: 12px;

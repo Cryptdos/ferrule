@@ -14,7 +14,7 @@ describe("v0.9 E57: Design's views follow Equipment's pattern", () => {
   });
   test("Network's diagram is a titled card", () => {
     const s = src("NetworkView.svelte");
-    expect(s).toContain('<div class="card diagram">');
+    expect(s).toContain('<div class="pt-card diagram">');
     expect(s).toContain("<strong>Diagram</strong>");
   });
   test("one list width across the views: Equipment's", () => {

@@ -12,7 +12,7 @@ import { localGeometry } from "./symbols";
 import { elementTexts } from "./tags";
 
 /** The gap between two views on a page, paper mm, and the room each takes beside it for its title and size. */
-export const LAYOUT_VIEW_GAP = 10;
+const LAYOUT_VIEW_GAP = 10;
 const SIDE_ROOM = 12;
 const HEAD_ROOM = 16;
 

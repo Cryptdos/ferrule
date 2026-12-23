@@ -304,7 +304,7 @@
               <strong>{plantLabel(m)}</strong>
               <span class="dim fill">{fill(m)}</span>
               <span class="dim">{moduleTypeName(m.module!)}{outLine(m) ? ` · ${outLine(m)}` : ""}</span>
-              {#if mk}<span class="dot {mk.level}" title={mk.said}>{mk.text}</span>{/if}
+              {#if mk}<span class="pt-dot {mk.level}" title={mk.said}>{mk.text}</span>{/if}
             </div>
           {:else if !m && !onlyCheck}
             <div class="mrow spare" role="button" tabindex="-1" class:picked={editor.designPick.controller === c.id && editor.designPick.slot === i} onclick={() => (editor.designPick = { plant: [], controller: c.id, slot: i })} onkeydown={() => {}}>
@@ -375,11 +375,11 @@
             {@const others = (m.points ?? []).filter((q) => !channelTypes(m, q).length)}
             <!-- Its head (v0.8 E348): its tag, a line saying what it is with its few numbers, and its icon buttons. -->
             <div class="phead {ioKind(m)}">
-              <span class="tile"><Icon name="controllers" size={18} /></span>
-              <div class="ptitle">
-                <strong class="tag">{plantLabel(m)}</strong>
+              <span class="pt-tile"><Icon name="controllers" size={18} /></span>
+              <div class="pt-ptitle">
+                <strong class="pt-tag">{plantLabel(m)}</strong>
                 <!-- Its views' link here, in its summary (v0.9 E330, from under its steps): *sheet 33, column 7*. -->
-                <span class="sub">{[moduleTypeName(m.module!), `module ${c.slots.findIndex((x) => x.module === m.id) + 1} of ${controllerTag(editor.project, c)} ${c.description || "Controller"}`, outLine(m), chans.length ? `${fill(m)} used` : fill(m)].filter(Boolean).join(" · ")}{#each viewsOf(editor.project, m.id) as v (v.el.id)}{" · "}<button class="link" onclick={() => editor.goTo(v.el.id)} title="Go to it on the drawing">sheet {v.page.number}, column {v.address.split("-")[1]}</button>{:else}{" · not drawn yet"}{/each}</span>
+                <span class="pt-sub">{[moduleTypeName(m.module!), `module ${c.slots.findIndex((x) => x.module === m.id) + 1} of ${controllerTag(editor.project, c)} ${c.description || "Controller"}`, outLine(m), chans.length ? `${fill(m)} used` : fill(m)].filter(Boolean).join(" · ")}{#each viewsOf(editor.project, m.id) as v (v.el.id)}{" · "}<button class="link" onclick={() => editor.goTo(v.el.id)} title="Go to it on the drawing">sheet {v.page.number}, column {v.address.split("-")[1]}</button>{:else}{" · not drawn yet"}{/each}</span>
               </div>
               <span class="grow"></span>
               <!-- Its actions in sight, above its channels (v0.9 E48, as Equipment's head, review P4, P5): its moves as two
@@ -399,10 +399,10 @@
             </div>
             {#if chans.length}
               <div class="card" data-module={m.id}>
-                <div class="chead">
-                  <span class="tile sm"><Icon name="channel" size={14} /></span>
+                <div class="pt-chead">
+                  <span class="pt-tile sm"><Icon name="channel" size={14} /></span>
                   <strong>Channels</strong><span class="dim">{chans.length}</span>
-                  <span class="q" title="Its channels, each with the point on it: drag a point from Unallocated onto one, or pick one to set it up in the fly-out">?</span>
+                  <span class="pt-q" title="Its channels, each with the point on it: drag a point from Unallocated onto one, or pick one to set it up in the fly-out">?</span>
                 </div>
                 <table class="chans">
                   <thead><tr><th>Channel</th><th>Type</th><th>Point</th><th>Signal</th><th>Output</th><th>Max</th><th></th></tr></thead>
@@ -447,7 +447,7 @@
                         <!-- Its kind (v0.8 E338): an override of its module's marked amber. -->
                         <td>{#if lim?.type}<span class="pill" class:amber={odd}>{lim.type}{odd ? " · set here" : ""}</span>{/if}</td>
                         <td class="dim">{lim?.maxA ? `${lim.maxA} A` : ""}</td>
-                        <td class="end">{#if cf}<span class="dot {cf.level}" title={cf.said}>{cf.text}</span>{/if}<Icon name="setup" size={14} /></td>
+                        <td class="end">{#if cf}<span class="pt-dot {cf.level}" title={cf.said}>{cf.text}</span>{/if}<Icon name="setup" size={14} /></td>
                       </tr>
                     {/each}
                   </tbody>
@@ -456,7 +456,7 @@
             {/if}
             {#if others.length}
               <div class="card">
-                <div class="chead"><strong>Its other points</strong><span class="q" title="A power input, a power output, a comms port: points that aren't channels">?</span></div>
+                <div class="pt-chead"><strong>Its other points</strong><span class="pt-q" title="A power input, a power output, a comms port: points that aren't channels">?</span></div>
                 <table class="chans">
                   <tbody>
                     {#each others as q (q.name)}
@@ -478,10 +478,10 @@
               <!-- The controller's page as every page (v0.9 E327, R54's P4 and P5): its head, its settings in place under
                    it, and *Delete* in its ···. Its *Prefix* went with v0.9 E288. -->
               <div class="phead">
-                <span class="tile"><Icon name="controllers" size={18} /></span>
-                <div class="ptitle">
-                  <strong class="tag">{controllerTag(editor.project, c)}</strong>
-                  <span class="sub">the panel's controller · {c.slots.length} module{c.slots.length === 1 ? "" : "s"}</span>
+                <span class="pt-tile"><Icon name="controllers" size={18} /></span>
+                <div class="pt-ptitle">
+                  <strong class="pt-tag">{controllerTag(editor.project, c)}</strong>
+                  <span class="pt-sub">the panel's controller · {c.slots.length} module{c.slots.length === 1 ? "" : "s"}</span>
                 </div>
                 <span class="grow"></span>
                 <button class="icon" class:active={modMenu === `ctrl:${c.id}`} onclick={() => (modMenu = modMenu === `ctrl:${c.id}` ? "" : `ctrl:${c.id}`)} title="More: Delete" aria-haspopup="menu"><Icon name="more" /></button>
@@ -511,7 +511,7 @@
                         <button class="ohead {ioKind(om)}" onclick={() => (editor.designPick = { plant: [om.id] })} title="Open {plantLabel(om)}'s page">
                           <strong>{plantLabel(om)}</strong>
                           <span class="dim">{moduleTypeName(om.module!)} · {fill(om)}</span>
-                          {#if of}<span class="dot {of.level}" title={of.said}>{of.text}</span>{/if}
+                          {#if of}<span class="pt-dot {of.level}" title={of.said}>{of.text}</span>{/if}
                         </button>
                         {#if ochans.length}
                           <table class="ochans">
@@ -523,7 +523,7 @@
                                 <tr onclick={() => openChannel(om.id, ch.name)} title="Open {plantLabel(om)} with {ch.name} picked">
                                   <td class="cname">{ch.name}</td>
                                   <td>{#if on}<span title={on.point.signal ?? ""}>{plantLabel(on.plant)} {on.point.name}</span>{:else}<span class="pill">spare</span>{/if}</td>
-                                  <td class="end">{#if cf}<span class="dot {cf.level}" title={cf.said}>{cf.text}</span>{/if}</td>
+                                  <td class="end">{#if cf}<span class="pt-dot {cf.level}" title={cf.said}>{cf.text}</span>{/if}</td>
                                 </tr>
                               {/each}
                             </tbody>
@@ -766,7 +766,7 @@
     grid-row: 1;
     white-space: nowrap;
   }
-  .compact .mrow > .dot {
+  .compact .mrow > .pt-dot {
     grid-column: 4;
     grid-row: 1;
   }
@@ -788,7 +788,7 @@
     grid-column: 2;
     grid-row: 1;
   }
-  .mrow .dot {
+  .mrow .pt-dot {
     grid-column: 3;
     grid-row: 1 / 3;
   }
@@ -807,7 +807,7 @@
     grid-column: 1 / 3;
     font-size: 12px;
   }
-  .dot {
+  .pt-dot {
     align-self: start;
     min-width: 16px;
     height: 16px;
@@ -819,15 +819,9 @@
     color: var(--on-accent);
     display: inline-block;
   }
-  td .dot {
+  td .pt-dot {
     margin-right: 6px;
     vertical-align: middle;
-  }
-  .dot.error {
-    background: var(--error);
-  }
-  .dot.warning {
-    background: var(--warn);
   }
   /* The page and its fly-out (v0.8 E348). */
   .prow {
@@ -940,33 +934,6 @@
     gap: 8px;
     flex-wrap: wrap;
   }
-  .tag {
-    font-size: 16px;
-  }
-  .ptitle {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-  }
-  .sub {
-    font-size: 12px;
-    color: var(--text-2);
-  }
-  .tile {
-    display: grid;
-    place-items: center;
-    width: 30px;
-    height: 30px;
-    border-radius: 6px;
-    background: var(--picked);
-    color: var(--accent);
-    flex: none;
-  }
-  .tile.sm {
-    width: 22px;
-    height: 22px;
-    border-radius: 5px;
-  }
   .grow {
     flex: 1;
   }
@@ -978,24 +945,6 @@
   }
   .cbody {
     padding: 10px 12px;
-  }
-  .chead {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 10px;
-    border-bottom: 1px solid var(--line);
-  }
-  .q {
-    display: inline-grid;
-    place-items: center;
-    width: 16px;
-    height: 16px;
-    border: 1px solid var(--line-strong);
-    border-radius: 50%;
-    font-size: 11px;
-    color: var(--text-3);
-    cursor: help;
   }
   table.chans {
     width: 100%;
@@ -1126,7 +1075,7 @@
   button.ohead:hover {
     background: var(--hover);
   }
-  .ohead .dot {
+  .ohead .pt-dot {
     margin-left: auto;
   }
   .ochans {

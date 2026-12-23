@@ -37,11 +37,11 @@
   }
 </script>
 
-{#snippet dotOf(d: Dot)}<span class="dot {d.level}" title={d.said}>{d.n}</span>{/snippet}
+{#snippet dotOf(d: Dot)}<span class="pt-dot {d.level}" title={d.said}>{d.n}</span>{/snippet}
 
 <Flyout title="Point: {point.name}" hint="of {plantLabel(plant)} · {steps.of - steps.left} of {steps.of} set · Esc closes it" icon="points" {onclose} done remove={{ label: "Delete point", run: remove }}>
   {#snippet tabs()}
-    <button class="ftab" class:on={tab === "setup"} onclick={() => (editor.pointTab = "setup")}>Set up{#if mark}<span class="dot {mark.level}" title={mark.said}>{mark.text}</span>{/if}</button>
+    <button class="ftab" class:on={tab === "setup"} onclick={() => (editor.pointTab = "setup")}>Set up{#if mark}<span class="pt-dot {mark.level}" title={mark.said}>{mark.text}</span>{/if}</button>
     <button class="ftab" class:on={tab === "expectations"} onclick={() => (editor.pointTab = "expectations")}>Expectations {@render dotOf(exp)}</button>
     {#if interlocksApply(point)}<button class="ftab" class:on={tab === "interlocks"} onclick={() => (editor.pointTab = "interlocks")}>Interlocks {@render dotOf(il)}</button>{/if}
   {/snippet}
@@ -71,7 +71,7 @@
     color: var(--accent);
     border-bottom-color: var(--accent);
   }
-  .dot {
+  .pt-dot {
     min-width: 15px;
     height: 15px;
     border-radius: 8px;
@@ -81,16 +81,10 @@
     text-align: center;
     color: var(--on-accent);
   }
-  .dot.error {
-    background: var(--error);
-  }
-  .dot.warning {
-    background: var(--warn);
-  }
-  .dot.count {
+  .pt-dot.count {
     background: var(--accent);
   }
-  .dot.none {
+  .pt-dot.none {
     background: var(--raised);
     color: var(--text-3);
   }

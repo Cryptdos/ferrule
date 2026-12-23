@@ -174,7 +174,7 @@ export interface DeviceFile {
 }
 
 /** What a device's picture can be stored as. */
-export const PICTURE_RE = /\.(png|jpe?g|webp|gif)$/i;
+const PICTURE_RE = /\.(png|jpe?g|webp|gif)$/i;
 
 /** A device in the shared library. */
 export interface DeviceEntry {
@@ -970,7 +970,7 @@ function fieldsOf(a: object, b: object): string[] {
 }
 
 /** One line of a rundown: a field, from what to what. */
-export interface FieldChange {
+interface FieldChange {
   field: string;
   label: string;
   from: string;

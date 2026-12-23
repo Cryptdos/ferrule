@@ -22,7 +22,7 @@ import { isExampleTag, parseCsv } from "./importpoints";
 import { toCsv } from "./schedules";
 
 /** The network sheet's columns (v0.9 E340), by their headings; *Notes* is passed over, as any other. */
-export const NETWORK_COLS = [
+const NETWORK_COLS = [
   ["network", "Network"],
   ["kind", "Kind"],
   ["protocol", "Protocol"],
@@ -37,7 +37,7 @@ type NetCol = (typeof NETWORK_COLS)[number][0];
 export const isNetworkSheet = (headings: string[]): boolean => headings.some((h) => h.trim().toLowerCase() === "network");
 
 /** A row as read: its network (carried down from the row above where it's empty) and the device on it. */
-export interface NetRow {
+interface NetRow {
   line: number;
   network: string;
   kind?: "lan" | "bus";
@@ -85,7 +85,7 @@ export const NET_MODES: { value: NetMode; label: string }[] = [
 ];
 
 /** What a row, a network or a port comes to. */
-export interface NetStep {
+interface NetStep {
   what: "add controller" | "add network" | "add equipment" | "add device" | "put on" | "change" | "port" | "skip" | "can't";
   network?: string;
   device?: string;

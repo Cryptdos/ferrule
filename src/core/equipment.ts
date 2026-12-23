@@ -176,7 +176,7 @@ export function removeEquipmentPort(project: Project, id: string, key: string): 
  * A new piece of equipment's description to change (v0.9 E290: network equipment always has one): its kind and the
  * next number not taken among them, *Gateway 2*, *Switch 1*.
  */
-export function genericDescription(project: Project, kind: EquipmentKind): string {
+function genericDescription(project: Project, kind: EquipmentKind): string {
   const label = equipmentLabel(kind);
   const taken = new Set(equipmentOf(project).map((q) => (q.description ?? "").trim().toLowerCase()));
   for (let n = 1; ; n++) if (!taken.has(`${label} ${n}`.toLowerCase())) return `${label} ${n}`;

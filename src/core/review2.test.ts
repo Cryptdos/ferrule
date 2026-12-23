@@ -7,7 +7,6 @@ import { addElement, addPage, addPlant, connect, linkContact, pairLinkEnds, plac
 import { renumber, renumberPreview } from "./renumber";
 import { slideRailTaps } from "./routing";
 import { localGeometry, terminalNames } from "./symbols";
-import { parseProject } from "./validate";
 import { isFieldWire } from "./wires";
 import { contactTable, xrefText } from "./xref";
 

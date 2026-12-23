@@ -234,7 +234,7 @@ function elementTextsOf(el: Element, project: Project): GeometryText {
  * call-outs on its sheet, in the order they were placed, skipping numbers
  * that call-outs numbered by hand have taken.
  */
-export function calloutNumber(project: Project, el: Element): number {
+function calloutNumber(project: Project, el: Element): number {
   const page = project.pages.find((p) => p.elements.includes(el)) ?? project.pages.find((p) => p.elements.some((e) => e.id === el.id));
   const all = (page?.elements ?? []).filter((e) => e.symbol === "callout");
   const taken = new Set(all.filter((e) => e.params.auto === false).map((e) => Math.round(Number(e.params.n) || 1)));

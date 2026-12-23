@@ -71,11 +71,11 @@ export function parsePan(v: unknown): PanSpec {
  * Its parts' usual sizes, mm: the busbar's width; the cover over it (v0.9 E208), each side of its middle a way's number
  * and, at its edge by the ways, a pole's line; a protective device's length across its rail; a modular pole.
  */
-export const PAN_BUS = 30;
+const PAN_BUS = 30;
 export const PAN_LINE = 12;
 export const PAN_NUMBER = 13;
 export const PAN_COVER = 2 * (PAN_LINE + PAN_NUMBER);
-export const PAN_DEVICE = 90;
+const PAN_DEVICE = 90;
 const POLE = 18;
 const RAIL = 35;
 /**
@@ -220,7 +220,7 @@ export const panOf = (project: Project, it: GaItem): PanSpec => {
 };
 
 /** A breaker's way as it's kept (v0.9 E277): its pan, its way, and the line its first pole is on (0 L1, 1 L2, 2 L3). */
-export interface PanWay {
+interface PanWay {
   asm: string;
   way: number;
   line: number;
@@ -231,7 +231,7 @@ export function parsePanWay(v: unknown): PanWay | null {
 }
 export const panWayKey = (w: PanWay): string => `${w.asm}:${w.way}:${w.line}`;
 /** What Draft has marked as a pan's incomer (v0.9 E277): its device that switches a supply onto its lines. */
-export const panIncomers = (project: Project, asm: GaItem): Element[] => project.pages.flatMap((pg) => pg.elements.filter((e) => e.params.panIncomer === asm.id));
+const panIncomers = (project: Project, asm: GaItem): Element[] => project.pages.flatMap((pg) => pg.elements.filter((e) => e.params.panIncomer === asm.id));
 /** A pan's incomers, each one thing that feeds it (v0.9 E277): a strip's terminals marked together are one, as they go in its slot together. */
 export function panFeeders(project: Project, asm: GaItem): Element[][] {
   const out = new Map<string, Element[]>();
@@ -270,7 +270,7 @@ export interface PanSeat {
 }
 
 /** How a part goes on one (v0.9 E153): a protective device on its ways, its incomer in its slot; anything else, nowhere. */
-export type PanFit = "way" | "slot" | null;
+type PanFit = "way" | "slot" | null;
 
 /**
  * Where a part put down by an assembly would stand by place alone (v0.9 E153): a protective device on the nearest pole,
@@ -311,7 +311,7 @@ export function panSeat(project: Project, page: Page, level: Box, fit: PanFit): 
  * it isn't wired to a supply yet. A switched line counts as the line it's switched from. Read from the model: from the
  * pole's wires out through terminals, fuses, switches and breakers to the nearest rail, block or Incoming supply.
  */
-export function poleRoles(project: Project, el: Element): (ConductorRole | undefined)[] {
+function poleRoles(project: Project, el: Element): (ConductorRole | undefined)[] {
   const at = new Map<string, number>();
   project.conductors.forEach((c, i) => c.terminals.forEach(([id, t]) => at.set(`${id}:${t}`, i)));
   const els = elementIndex(project);

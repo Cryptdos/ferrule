@@ -6,7 +6,7 @@ import { buildKs01 } from "../bench/ks01";
 import { buildPack, type PackPage } from "./buildpack";
 import { panelPlates, plateRect } from "./ga";
 import { newProject, type Project } from "./model";
-import { addGaItem, ensurePanel, setLayoutRules, setPanelSize } from "./ops";
+import { addGaItem, ensurePanel, setPanelSize } from "./ops";
 import { DONE, doneRows, footOf, listColumns, markFrame, pageKey } from "./packpages";
 import { textWidth } from "./textwidth";
 

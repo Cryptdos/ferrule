@@ -15,19 +15,19 @@ import { PLATES_BOTTOM, PLATES_TOP } from "./platesheet";
 import { billOfMaterials, cutList, cutPieces, natural } from "./schedules";
 
 /** A length to cut: how many, how long, and the pieces by number, each with its box. */
-export interface InvCut {
+interface InvCut {
   n: number;
   long: number;
   pieces: number[];
 }
-export interface InvSection {
+interface InvSection {
   section: string;
   rows: InvCut[];
   /** Its metres in all; an earth bar's, which is bought by its ways, the maker and part of the device picked for it. */
   foot?: string;
 }
 /** A fixing or a part to get: how many, what, and where it goes or what's bought, and its tags. */
-export interface InvGot {
+interface InvGot {
   n: string;
   what: string;
   /** A fixing's: where it goes. */
@@ -37,7 +37,7 @@ export interface InvGot {
   unpicked?: true;
   tags?: string;
 }
-export interface Inventory {
+interface Inventory {
   cut: InvSection[];
   fixings: InvGot[];
   parts: InvGot[];

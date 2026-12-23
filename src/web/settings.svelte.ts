@@ -4,7 +4,7 @@ import { fontFamily } from "./uifont";
  * Preferences for this browser (not saved in projects): how placing works,
  * the interface theme (design-v0.2 §10) and how buttons show (design-v0.3 §8).
  */
-export interface Settings {
+interface Settings {
   /** Keep placing the same part until Esc, rather than one and back to Select (note 72). */
   keepPlacing: boolean;
   /** The interface's theme (v0.8 E260): one set of the palette's colours. The sheet stays a paper colour with black drawing. */
@@ -39,7 +39,7 @@ export const THEMES = [
   { value: "solarized-light", label: "Solarized Light" },
   { value: "solarized-dark", label: "Solarized Dark" },
 ] as const;
-export type ThemeName = (typeof THEMES)[number]["value"];
+type ThemeName = (typeof THEMES)[number]["value"];
 
 /**
  * The paper's presets (v0.6 E42), lightest first: chosen so black lines and
@@ -52,7 +52,7 @@ export const PAPERS = [
   { value: "grey", label: "Grey", colour: "#dededd" },
   { value: "dim", label: "Dim", colour: "#bcbcb7" },
 ] as const;
-export type PaperName = (typeof PAPERS)[number]["value"] | "custom";
+type PaperName = (typeof PAPERS)[number]["value"] | "custom";
 
 /** The paper's colour on screen: a preset's, or the custom one as typed (nothing refuses it); a custom colour that isn't one is Warm's. */
 export function paperColour(s: Pick<Settings, "paper" | "paperCustom">): string {

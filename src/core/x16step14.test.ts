@@ -1,10 +1,10 @@
-import { sheetCount, sheetsOf, surfacesOf } from "./panel";
+import { surfacesOf } from "./panel";
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { buildKs01 } from "../bench/ks01";
 import { checkProject } from "./checks";
 import { doorLegendBox, gaCandidates, placeOnRail, selectorPlate } from "./ga";
-import { addGaItem, dropGaDevice, placeGaDevice, updateProjectDevice } from "./ops";
+import { dropGaDevice, placeGaDevice, updateProjectDevice } from "./ops";
 import { platesToMake } from "./platemake";
 import { parseProject } from "./validate";
 

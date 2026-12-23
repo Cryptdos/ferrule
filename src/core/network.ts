@@ -55,13 +55,9 @@ export function wiredOn(project: Project): Map<string, string> {
 }
 /** The network a plant is on (v0.9 E376): the one the wiring puts it on, else the one Design puts it on. */
 export const netOf = (item: PlantItem, wired: Map<string, string>): string | undefined => wired.get(item.id) ?? (item.network || undefined);
-/** How a plant's on its network (v0.9 E376): *from the drawing*, or *in Design only* until it's wired. */
-export function onBy(item: PlantItem, wired: Map<string, string>): "drawing" | "design" | null {
-  return wired.has(item.id) ? "drawing" : item.network ? "design" : null;
-}
 
 /** A network as the drawing has it (v0.8 E293): its devices in order, the switches its wires pass through, and which each hangs from. */
-export interface NetworkChain {
+interface NetworkChain {
   drawn: boolean;
   devices: PlantItem[];
   /** The switches reached, nearest first, each with the switch it hangs from ("": the controller). */
@@ -444,7 +440,7 @@ export function portKindsFor(net: Network): NetPortKind[] {
  * what it has says it can: its own protocol, where set, the network's; its own ports, where it has any, the network's
  * kind (an Ethernet or fibre port for a LAN, a serial port for a bus). Hardwired plant never.
  */
-export function canGoOn(project: Project, item: PlantItem, net: Network, commsOf: (item: PlantItem) => DeviceComms | undefined): boolean {
+function canGoOn(project: Project, item: PlantItem, net: Network, commsOf: (item: PlantItem) => DeviceComms | undefined): boolean {
   if (item.module || item.network === net.id) return false;
   if (item.equipment) {
     if (item.equipment === "patch") return false;
@@ -605,7 +601,7 @@ export function placeNetworkSheets(project: Project): Page[] {
   return out;
 }
 
-export { networkDiagram, type NetworkData } from "./networkdraw";
+export { networkDiagram } from "./networkdraw";
 import { NET_SHEET_H, networkDiagram } from "./networkdraw";
 
 /**

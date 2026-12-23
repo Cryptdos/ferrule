@@ -99,7 +99,7 @@ const txt = (x: number, y: number, s: string, size = TAG, anchor: "start" | "mid
 const rest = (tags: string[]) => (tags.length === 1 ? `… and ${tags[0]}` : `… ${tags[0]} to ${tags[tags.length - 1]} (${tags.length} more)`);
 
 /** What `networkDiagram` gives: its prims, its size, and how many parts (sheets) it takes (v0.8 E325). */
-export interface NetworkDrawing {
+interface NetworkDrawing {
   prims: Prim[];
   w: number;
   h: number;

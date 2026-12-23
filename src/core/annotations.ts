@@ -13,7 +13,7 @@ const THIN = lineUnits("thin");
 const RULE = lineUnits("thick");
 
 /** A prim moved by (dx, dy). */
-export function movePrim(p: Prim, dx: number, dy: number): Prim {
+function movePrim(p: Prim, dx: number, dy: number): Prim {
   const m = (v: Vec): Vec => [v[0] + dx, v[1] + dy];
   switch (p.t) {
     case "line":
@@ -341,7 +341,7 @@ export function notesLayout(md: string, size: number, width: number): { prims: P
 // Revision list
 
 /** Column widths, in multiples of the text size, so the table keeps its shape at any size. */
-export const REV_COLUMNS = [
+const REV_COLUMNS = [
   { key: "rev", title: "REV", w: 3.5 },
   { key: "date", title: "DATE", w: 7 },
   { key: "description", title: "DESCRIPTION", w: 26 },
@@ -357,11 +357,20 @@ export function revisionRows(project: Project): string[][] {
 
 /** A revision list: heading row and one row per revision, with blank rows to make up `min` rows. */
 export function revisionTable(rows: string[][], min: number, size: number): { prims: Prim[]; w: number; h: number } {
-  const rowH = size * 1.8;
-  const cols = REV_COLUMNS.map((c) => ({ ...c, w: c.w * size }));
-  const total = cols.reduce((a, c) => a + c.w, 0);
   const all = [...rows];
   while (all.length < min) all.push(REV_COLUMNS.map(() => ""));
+  return columnsTable(REV_COLUMNS, all, size);
+}
+
+/**
+ * A table of columns under a bold head row (v0.9 E382: written once for the revisions and the bill of materials):
+ * each column its width in multiples of the text size, text cut to its column with …, ruled heavy round the head and
+ * the outside.
+ */
+function columnsTable(columns: readonly { title: string; w: number }[], all: string[][], size: number): { prims: Prim[]; w: number; h: number } {
+  const rowH = size * 1.8;
+  const cols = columns.map((c) => ({ ...c, w: c.w * size }));
+  const total = cols.reduce((a, c) => a + c.w, 0);
   const prims: Prim[] = [];
   const n = all.length + 1;
   const mid = (r: number) => r * rowH + rowH / 2 + (size * CAP_HEIGHT) / 2;
@@ -370,12 +379,12 @@ export function revisionTable(rows: string[][], min: number, size: number): { pr
     prims.push(txt(x + size * 0.5, mid(0), c.title, size, true));
     all.forEach((r, ri) => {
       let s = r[ci] ?? "";
-      // Long descriptions are cut to the column.
+      // Long text is cut to the column.
       while (s && textWidth(s, size) > c.w - size) s = s.slice(0, -2) + "…";
       if (s) prims.push(txt(x + size * 0.5, mid(ri + 1), s, size));
     });
     x += c.w;
-    prims.push(vline(x, 0, n * rowH, ci === REV_COLUMNS.length - 1 ? RULE : THIN));
+    prims.push(vline(x, 0, n * rowH, ci === cols.length - 1 ? RULE : THIN));
   });
   prims.push(vline(0, 0, n * rowH, RULE));
   for (let r = 0; r <= n; r++) prims.push(hline(0, total, r * rowH, r === 0 || r === 1 || r === n ? RULE : THIN));
@@ -447,17 +456,8 @@ export interface PanelDataRow {
   own?: true;
 }
 
-/**
- * A Panel data table's rows as set on it, in its order: each built-in row's tick and value (`params.data`, JSON), the
- * rows marked on ticked when it says nothing; and its own rows (v0.8 E150, `_own`), placed among them by `_order`.
- * A row the order doesn't name goes where it stands in the list (a built-in row after the one before it).
- */
-export function panelData(el: Element): PanelDataRow[] {
-  return panelDataOf(String(el.params.data ?? "{}"));
-}
-
 /** The panel data's or the build notes' rows (v0.9 E14), from their JSON (as `panelDataJson` writes it). */
-export function panelDataOf(json: string, starts?: (r: (typeof PANEL_DATA_ROWS)[number], i: number) => boolean): PanelDataRow[] {
+function panelDataOf(json: string, starts?: (r: (typeof PANEL_DATA_ROWS)[number], i: number) => boolean): PanelDataRow[] {
   let set: Record<string, unknown> = {};
   try {
     const raw = JSON.parse(json || "{}") as unknown;
@@ -597,7 +597,7 @@ export function wireSizesTable(rows: string[][], size: number): { prims: Prim[];
 // Bill of materials (v0.5 A71)
 
 /** The bill of materials table's columns: widths in multiples of the text size. */
-export const BOM_COLUMNS = [
+const BOM_COLUMNS = [
   { title: "SHEET", w: 4.5 },
   { title: "ITEM", w: 30 },
   { title: "MAKER", w: 12 },
@@ -613,33 +613,13 @@ export const BOM_COLUMNS = [
  * column; the table grows with its rows.
  */
 export function bomTable(rows: string[][], size: number): { prims: Prim[]; w: number; h: number } {
-  const rowH = size * 1.8;
-  const cols = BOM_COLUMNS.map((c) => ({ ...c, w: c.w * size }));
-  const total = cols.reduce((a, c) => a + c.w, 0);
-  const all = rows.length ? rows : [["", "Nothing placed on the panel yet", "", "", "", "", ""]];
-  const prims: Prim[] = [];
-  const n = all.length + 1;
-  const mid = (r: number) => r * rowH + rowH / 2 + (size * CAP_HEIGHT) / 2;
-  let x = 0;
-  cols.forEach((c, ci) => {
-    prims.push(txt(x + size * 0.5, mid(0), c.title, size, true));
-    all.forEach((r, ri) => {
-      let s = r[ci] ?? "";
-      while (s && textWidth(s, size) > c.w - size) s = s.slice(0, -2) + "…";
-      if (s) prims.push(txt(x + size * 0.5, mid(ri + 1), s, size));
-    });
-    x += c.w;
-    prims.push(vline(x, 0, n * rowH, ci === cols.length - 1 ? RULE : THIN));
-  });
-  prims.push(vline(0, 0, n * rowH, RULE));
-  for (let r = 0; r <= n; r++) prims.push(hline(0, total, r * rowH, r === 0 || r === 1 || r === n ? RULE : THIN));
-  return { prims, w: total, h: n * rowH };
+  return columnsTable(BOM_COLUMNS, rows.length ? rows : [["", "Nothing placed on the panel yet", "", "", "", "", ""]], size);
 }
 
 // ---------------------------------------------------------------------------
 // The cut list (v0.8 E382)
 
-export const CUT_COLUMNS = [
+const CUT_COLUMNS = [
   { title: "SECTION", w: 22 },
   { title: "LENGTH, MM", w: 9 },
   { title: "QTY", w: 4.5 },

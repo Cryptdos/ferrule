@@ -27,7 +27,7 @@ export function collisionSuffix(index: number): string {
   return s;
 }
 
-export function baseAddress(page: number, column: number): string {
+function baseAddress(page: number, column: number): string {
   return `${page}-${column}`;
 }
 

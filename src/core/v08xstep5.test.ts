@@ -7,7 +7,7 @@ import { textUnits } from "./geometry";
 import { newProject } from "./model";
 import { addElement } from "./ops";
 import { localGeometry } from "./symbols";
-import { CAP_HEIGHT, textWidth } from "./textwidth";
+import { CAP_HEIGHT } from "./textwidth";
 
 const TAG = textUnits("tag");
 const DETAIL = textUnits("detail");

@@ -3,7 +3,6 @@ import { describe, expect, test } from "bun:test";
 import { newProject } from "./model";
 import { addElement, connect, setWireColour, splitSegment } from "./ops";
 import { earthConductors, isScreenWire, numberedSegments, routeOf } from "./wires";
-import { parseProject } from "./validate";
 import { textUnits } from "./geometry";
 import { CAP_HEIGHT } from "./textwidth";
 

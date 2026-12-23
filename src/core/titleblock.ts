@@ -9,7 +9,7 @@ import { REVISION_STATUSES, type Page, type Project, type RevisionStatus } from 
 import { resolveFields } from "./fields";
 import { textWidth } from "./textwidth";
 
-export interface TitleCell {
+interface TitleCell {
   x: number;
   y: number;
   w: number;
@@ -20,7 +20,7 @@ export interface TitleCell {
   big?: boolean;
 }
 
-export interface TitleBlock {
+interface TitleBlock {
   w: number;
   h: number;
   logo: { x: number; y: number; w: number; h: number };

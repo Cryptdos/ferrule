@@ -24,7 +24,7 @@ export interface Guide {
 const lines = (r: Rect, axis: "x" | "y"): number[] => (axis === "x" ? [r.x, r.x + r.w / 2, r.x + r.w] : [r.y, r.y + r.h / 2, r.y + r.h]);
 
 /** How far apart two rectangles are: 0 where they touch or overlap. */
-export function rectGap(a: Rect, b: Rect): number {
+function rectGap(a: Rect, b: Rect): number {
   const dx = Math.max(0, b.x - (a.x + a.w), a.x - (b.x + b.w));
   const dy = Math.max(0, b.y - (a.y + a.h), a.y - (b.y + b.h));
   return Math.hypot(dx, dy);

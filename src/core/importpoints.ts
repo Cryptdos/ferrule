@@ -42,7 +42,7 @@ export function guessColumns(headings: string[]): ColumnMap {
 }
 
 /** The columns a read can't go without: a row is matched by its tag. */
-export const NEEDED_COLS: Col[] = ["tag"];
+const NEEDED_COLS: Col[] = ["tag"];
 /** The columns Ferrule's own layout must have, read with nothing picked: its first seven, *Terminals* (v0.9 E340) not. */
 const LAYOUT_COLS: Col[] = ["system", "tag", "description", "point", "form", "signal", "type"];
 
@@ -109,7 +109,7 @@ export function parseCsv(text: string): string[][] {
 }
 
 /** One row of the file as read: its line, and each column's text. */
-export interface ImportRow {
+interface ImportRow {
   line: number;
   system: string;
   tag: string;
@@ -124,7 +124,7 @@ export interface ImportRow {
 }
 
 /** A row's terminals as read, for the preview (v0.9 E340): *Sig → Signal, Ret → Return*. */
-export const termsRead = (terms: { id: string; role?: PinRole }[]): string => terms.map((t) => (t.role ? `${t.id} → ${ROLE_WORDS[t.role]}` : t.id)).join(", ");
+const termsRead = (terms: { id: string; role?: PinRole }[]): string => terms.map((t) => (t.role ? `${t.id} → ${ROLE_WORDS[t.role]}` : t.id)).join(", ");
 
 /**
  * A signal as Ferrule spells it (v0.9 E340): one of `ok` matched in any case (*NTC 10K* is *NTC 10k*), and a digital
@@ -224,7 +224,7 @@ export const IMPORT_MODES: { value: ImportMode; label: string }[] = [
 ];
 
 /** What a row (or a project's plant or point) comes to. */
-export interface ImportStep {
+interface ImportStep {
   what: "add plant" | "add point" | "change plant" | "change point" | "skip" | "remove plant" | "remove point" | "can't";
   tag: string;
   point?: string;

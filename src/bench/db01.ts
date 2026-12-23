@@ -60,7 +60,7 @@ import { terminalPoint } from "../core/symbols";
 
 type End = [Element, string];
 
-export interface Db01 {
+interface Db01 {
   project: Project;
   /** Plant by a short name, for tests. */
   plant: Record<string, PlantItem>;

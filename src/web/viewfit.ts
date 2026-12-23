@@ -2,16 +2,16 @@
  * A sheet's view as its tile changes size (v0.9 E202): fitted again where the whole of it was in view, else left at its
  * zoom about the same middle. Pure, in the sheet's mm: a view is its top left and how much of the sheet its width takes.
  */
-export interface View {
+interface View {
   x: number;
   y: number;
   w: number;
 }
-export interface Box {
+interface Box {
   w: number;
   h: number;
 }
-export interface Span {
+interface Span {
   x0: number;
   y0: number;
   x1: number;

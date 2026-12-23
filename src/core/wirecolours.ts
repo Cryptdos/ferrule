@@ -1,4 +1,4 @@
-import { roleLetter, type ConductorRole, type Element, type Project } from "./model";
+import { roleLetter, type Element, type Project } from "./model";
 
 /** Core colours (IEC 60757 letters, written Bu, GnYe… for readability), offered for a wire, a block or rail and a distribution. */
 export const WIRE_COLOURS = [
@@ -18,7 +18,7 @@ export const WIRE_COLOURS = [
 ];
 
 /** How each core colour is drawn in Colour check (v0.2.1 note 31). */
-export const CORE_CSS: Record<string, string> = {
+const CORE_CSS: Record<string, string> = {
   Bk: "#1a1a1a",
   Bn: "#8b4a1c",
   Rd: "#e02020",

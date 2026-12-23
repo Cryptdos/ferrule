@@ -28,7 +28,7 @@ export interface AddressField {
   print?: (v: string) => string;
 }
 
-export interface ProtocolFields {
+interface ProtocolFields {
   network: AddressField[];
   device: AddressField[];
   /** The port's owner is the bus's master and has no address of its own (Modbus RTU). */
@@ -80,7 +80,7 @@ export function networkFields(net: Pick<Network, "protocol" | "kind">): AddressF
 }
 
 /** One device on a network, by one of its ports: the port's owner (the host) first, then the devices in order. */
-export interface NetworkMember {
+interface NetworkMember {
   item: PlantItem;
   /** The port it's on by: a group of its terminals marked as a port, or nothing for comms plant with none. */
   port: string;
@@ -221,7 +221,7 @@ const ipNumber = (v: string): number | undefined => {
   return ((parts[0]! * 256 + parts[1]!) * 256 + parts[2]!) * 256 + parts[3]!;
 };
 /** A subnet as typed: 192.168.10.0/24, or with a mask (192.168.10.0 255.255.255.0). */
-export function parseSubnet(v: string): { base: number; bits: number } | undefined {
+function parseSubnet(v: string): { base: number; bits: number } | undefined {
   const m = /^\s*([\d.]+)\s*(?:\/\s*(\d{1,2})|\s+([\d.]+))\s*$/.exec(v);
   if (!m) return undefined;
   const base = ipNumber(m[1]!);
@@ -317,7 +317,7 @@ export function addressField(project: Project, item: PlantItem): string {
 // ---------------------------------------------------------------------------
 // The Network schedule
 
-export interface NetworkRow {
+interface NetworkRow {
   network: string;
   protocol: string;
   settings: string;
@@ -380,7 +380,7 @@ interface Addressed {
   a: Record<string, string>;
 }
 
-export interface AddressFinding {
+interface AddressFinding {
   level: "error" | "warning" | "info";
   message: string;
   plant: string[];

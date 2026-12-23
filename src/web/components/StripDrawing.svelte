@@ -195,9 +195,6 @@
   .rail {
     fill: #a9adb1;
   }
-  .earth {
-    fill: #7fb069;
-  }
   .stripe {
     fill: #e8d44d;
     stroke: none;

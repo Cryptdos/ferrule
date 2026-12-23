@@ -122,10 +122,15 @@ describe("E348: where the information is a colour, the colour is shown", () => {
   test("Ferrule's own lists, each colour with its swatch; the conductor picker too", () => {
     const cs = src("ColourSelect.svelte");
     expect(cs).not.toContain("<select");
-    expect(cs).toContain("<Swatch code={c.code} /><span>{name(c)}</span>");
+    // Both pickers draw their lists with one piece since v0.9 E382: each row its swatch, then its name.
+    expect(cs).toContain("...WIRE_COLOURS.map((c) => ({ key: c.code, label: name(c), colour: c.code,");
+    expect(cs).toContain("<SwatchPick box={mainBox} rows={mainRows}");
+    expect(src("SwatchPick.svelte")).toContain("<Swatch code={r.colour} />{/if}<span>{r.label}</span>");
     const props = src("Props.svelte");
     expect(props.match(/<ConductorSelect /g)?.length).toBe(2);
-    expect(src("ConductorSelect.svelte")).toContain("<Swatch code={it.colour} />");
+    const cond = src("ConductorSelect.svelte");
+    expect(cond).toContain("colour: x.colour");
+    expect(cond).toContain("<SwatchPick ");
   });
   test("a supply's conductor in Characters and fields carries its colour", () => {
     const g = fieldChoices(cp01).find((x) => x.group === "Supplies")!;

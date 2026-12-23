@@ -310,7 +310,7 @@ function camBack(f: DoorFit, stages: number, body: { w: number; h: number }): So
   return out;
 }
 
-export interface HandleLook {
+interface HandleLook {
   w: number;
   h: number;
   proud: number;
@@ -636,7 +636,7 @@ export function doorFrameModel(w: number, h: number, t: number, inner: { side: n
 }
 
 /** A door's locks by its height, mm (v0.9 E262): one, two of them from `two`, `in` from its top and its foot, and one working rods from `rods`. */
-export const LOCKS = { two: 600, rods: 1000, in: 150 } as const;
+const LOCKS = { two: 600, rods: 1000, in: 150 } as const;
 /** Where a door's locks are, down it from its top. */
 export const locksAt = (h: number): number[] => (h >= LOCKS.two && h < LOCKS.rods ? [LOCKS.in, h - LOCKS.in] : [h / 2]);
 /**

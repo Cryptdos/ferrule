@@ -4,7 +4,7 @@ import { buildCp01 } from "../bench/cp01";
 import { buildCp02 } from "../bench/cp02";
 import { buildKs01 } from "../bench/ks01";
 import { buildPack } from "./buildpack";
-import { GA_SCALES, isView, viewRect } from "./ga";
+import { GA_SCALES, isView } from "./ga";
 import { layoutsToExport } from "./layoutsexport";
 import type { Project } from "./model";
 import { deletePage } from "./ops";

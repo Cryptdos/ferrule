@@ -284,7 +284,7 @@
       <!-- Split above and below its cut-out (v0.9 E287), or at its top and its foot with none. -->
       <div class="splitrow">
         <button class:on={one.textAt === "split"} onclick={() => editor.apply((p) => updateGaItem(p, ip.id, one.id, { textAt: "split" }))}>Split</button>
-        <span class="q" title="Its text above its cut-out and below it, or at its top and its foot where it has none. A blank line in its text marks where it's split; with none, its first line goes above and the rest below">?</span>
+        <span class="pt-q" title="Its text above its cut-out and below it, or at its top and its foot where it has none. A blank line in its text marks where it's split; with none, its first line goes above and the rest below">?</span>
       </div>
     {/if}
     {#if one.kind === "device" && one.part === "handle"}
@@ -960,17 +960,6 @@
   }
   .splitrow button.on {
     outline: 2px solid var(--accent);
-  }
-  .q {
-    display: inline-grid;
-    place-items: center;
-    width: 16px;
-    height: 16px;
-    border: 1px solid var(--line-strong);
-    border-radius: 50%;
-    font-size: 11px;
-    color: var(--text-3);
-    cursor: help;
   }
   .places {
     display: grid;

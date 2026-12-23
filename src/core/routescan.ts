@@ -9,10 +9,12 @@ import type { Rect, Vec } from "./geometry";
 import type { Element, Page, Project, Segment } from "./model";
 import { isBar, localGeometry, textBounds } from "./symbols";
 import { elementTexts } from "./tags";
+// A route without its stubs at either end, as the router judges one (v0.9 E382: this copied it).
+import { lessStubs } from "./routing";
 import { contactTableAt, contactTableRect, contactTableW, isMaster, tableRowsOf } from "./xref";
 import { benchOf } from "./symbols";
 
-export interface RouteFaults {
+interface RouteFaults {
   /** Wires running along, or turning on, a rail or busbar they aren't wired to. */
   rail: number;
   /** Wires through a part's tag, label, rating or contact table, the wire's own parts' included. */
@@ -26,23 +28,6 @@ export interface RouteFaults {
 const EPS = 1e-6;
 const runs = (pts: Vec[]): [Vec, Vec][] => pts.slice(1).map((p, i) => [pts[i]!, p]);
 
-/** A run less a unit at each end of the route: a wire's stub into its terminal is its own. */
-function inner(pts: Vec[]): Vec[] {
-  const out = pts.map((p) => [p[0], p[1]] as Vec);
-  const cut = (i: number, j: number) => {
-    const a = out[i]!;
-    const b = out[j]!;
-    const len = Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]);
-    if (!len) return;
-    const k = Math.min(1, 0.99 / len);
-    out[i] = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
-  };
-  if (out.length >= 2) {
-    cut(0, 1);
-    cut(out.length - 1, out.length - 2);
-  }
-  return out;
-}
 
 function through(p: Vec, q: Vec, r: Rect): boolean {
   const e = 0.05;
@@ -88,7 +73,7 @@ function partTexts(project: Project, el: Element): { own: Rect[]; table: Rect | 
 }
 
 /** The route scan of one sheet. */
-export function routeFaults(project: Project, page: Page): RouteFaults {
+function routeFaults(project: Project, page: Page): RouteFaults {
   const out: RouteFaults = { rail: 0, text: 0, crossings: 0, found: [] };
   const segs = page.segments.filter((s) => s.points.length >= 2);
   // 1. Along or turning on a bar the wire isn't wired to.
@@ -116,7 +101,7 @@ export function routeFaults(project: Project, page: Page): RouteFaults {
   const parts = page.elements.filter((e) => benchOf(e) === "draft" && !isBar(e) && e.symbol !== "junction" && e.symbol !== "link" && !(e.symbol === "terminal" && e.params.onBlock === true));
   const texts = parts.map((e) => ({ e, ...partTexts(project, e) }));
   for (const s of segs) {
-    const pts = inner(s.points);
+    const pts = lessStubs(s.points);
     const hit = texts.find(({ e, own, table }) => {
       // Its own parts' text too (v0.8.x4, E74's rework): a wire through its own coil's tag reads as badly.
       const rects = [...own, ...(table ? [table] : [])];

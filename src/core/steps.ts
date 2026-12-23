@@ -18,7 +18,7 @@ export const POINT_STEPS = ["io", "kind", "signal", "sensor", "measures", "goes"
 export type PointStepKey = (typeof POINT_STEPS)[number];
 
 /** Whether a plant's step holds something of its own, past its default. */
-export function plantStepHolds(item: PlantItem, key: PlantStep): boolean {
+function plantStepHolds(item: PlantItem, key: PlantStep): boolean {
   switch (key) {
     case "device":
       return !!item.device;

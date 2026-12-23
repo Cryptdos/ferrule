@@ -1,7 +1,7 @@
 /** v0.8 round one, step 4: wires, link ends and names on the sheet (design-v0.8.md §4). */
 import { describe, expect, test } from "bun:test";
 import { newProject } from "./model";
-import { addElement, addPage, addPlant, addSupply, connect, pairLinkEnds, placePlantView, setBoundary, setWireColour, setWireKind, updateDistribution, updateElement } from "./ops";
+import { addElement, addPage, addPlant, addSupply, connect, pairLinkEnds, placePlantView, setBoundary, setWireColour, setWireKind, updateDistribution } from "./ops";
 import { controlBusbars } from "./testing";
 import { isFieldWire } from "./wires";
 import { localGeometry, textBounds } from "./symbols";

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { listKeys, onHead, revealPicked } from "../listkeys";
   import { tick as settled, untrack, type Snippet } from "svelte";
+  import CompactSwitch from "./CompactSwitch.svelte";
   /**
    * Equipment's *Plant* list (v0.8 E265): plant grouped by system, a line each with its tag, description, points, and
    * whether it's drawn and has a device. *New system*, *New plant* and *Import* (v0.9 E300) on its heading; each system has a menu: Rename,
@@ -275,10 +276,7 @@
       </span>
     </span>
     <!-- Compact (v0.9 E318): more rows to the screen, remembered on this machine. -->
-    <label class="switch" title="A row one line in columns where the list is wide, two where it's narrow">
-      <input type="checkbox" checked={prefs.compact} onchange={(e) => ((prefs = { ...prefs, compact: e.currentTarget.checked }), savePrefs())} />
-      <span class="track" aria-hidden="true"></span> Compact
-    </label>
+    <CompactSwitch checked={prefs.compact} onchange={(on) => ((prefs = { ...prefs, compact: on }), savePrefs())} title="A row one line in columns where the list is wide, two where it's narrow" />
     <!-- As the Devices window's (v0.9 E137). -->
     <button class="small foldall" disabled={!groups.length} onclick={() => (editor.designFolded = allFolded ? editor.designFolded.filter((k) => !keys.includes(k)) : [...new Set([...editor.designFolded, ...keys])])} title="Fold every group away, or open them all again">{allFolded ? "Expand all" : "Collapse all"}</button>
   </div>
@@ -595,48 +593,6 @@
      columns, lined up row to row under their names. */
   .plist {
     container-type: inline-size;
-  }
-  .switch {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    font-size: 12px;
-    color: var(--text-2);
-    cursor: pointer;
-  }
-  .switch input {
-    position: absolute;
-    opacity: 0;
-    pointer-events: none;
-  }
-  .switch .track {
-    width: 26px;
-    height: 14px;
-    border-radius: 7px;
-    background: var(--line-strong);
-    position: relative;
-    transition: background 0.15s;
-  }
-  .switch .track::after {
-    content: "";
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: var(--panel);
-    transition: left 0.15s;
-  }
-  .switch input:checked + .track {
-    background: var(--accent);
-  }
-  .switch input:checked + .track::after {
-    left: 14px;
-  }
-  .switch input:focus-visible + .track {
-    outline: 2px solid var(--accent);
-    outline-offset: 1px;
   }
   .colhead {
     display: none;

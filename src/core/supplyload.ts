@@ -27,6 +27,7 @@ import { type Circuit, type SimState } from "./sim";
 import { elementGives, plantGives } from "./supplies";
 import { supplyOf } from "./conductors";
 import { ratingDevice, typedAmps } from "./symbols";
+import { UnionFind } from "./unionfind";
 
 /** A power supply's efficiency when none is set. */
 export const DEFAULT_EFFICIENCY = 0.85;
@@ -118,19 +119,6 @@ export interface FeedNode {
   parent?: string;
 }
 
-class UF {
-  private p = new Map<string, string>();
-  find(x: string): string {
-    let r = x;
-    while (this.p.has(r) && this.p.get(r) !== r) r = this.p.get(r)!;
-    return r;
-  }
-  union(a: string, b: string) {
-    const ra = this.find(a);
-    const rb = this.find(b);
-    if (ra !== rb) this.p.set(ra, rb);
-  }
-}
 
 const positive = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : undefined);
 const POINT = /^plant:([^:]+):(.+)$/;
@@ -269,7 +257,7 @@ export function supplyLoads(project: Project, c: Circuit, state?: SimState): { s
   };
 
   const solve = (mode: "worst" | "live") => {
-    const uf = new UF();
+    const uf = new UnionFind();
     for (const l of c.links) if (mode === "worst" || l.closed(state!)) uf.union(l.a, l.b);
     // A backup point (v0.8 E174) comes last: what else feeds its wires carries them for the max.
     const supplies = c.supplies.filter((s) => mode === "worst" || !s.when || !!state!.energised[s.when]).sort((a, b) => (a.backup ? 1 : 0) - (b.backup ? 1 : 0));
@@ -373,7 +361,7 @@ export function supplyLoads(project: Project, c: Circuit, state?: SimState): { s
       const carried = new Set<string>();
       const amps = dev.poles.map((pole) => {
         if (mode === "live" && !pole.closed(state!)) return 0;
-        const cut = new UF();
+        const cut = new UnionFind();
         for (const l of base) if (l !== pole) cut.union(l.a, l.b);
         const [pa, pb] = [cut.find(pole.a), cut.find(pole.b)];
         // The supply's node one side of the pole and the load's end the other (both in it where the pole is
@@ -517,7 +505,7 @@ export function supplyLoads(project: Project, c: Circuit, state?: SimState): { s
  */
 function feedTree(
   c: Circuit,
-  w: { devices: Map<string, { supply?: string; carried: Set<string> }>; byLoad: Map<string, string>; uf: UF; base: Circuit["links"]; supplies: Circuit["supplies"] },
+  w: { devices: Map<string, { supply?: string; carried: Set<string> }>; byLoad: Map<string, string>; uf: UnionFind; base: Circuit["links"]; supplies: Circuit["supplies"] },
   fedBy: Map<string, string>,
   loads: LoadFigure[],
 ): FeedNode[] {
@@ -543,7 +531,7 @@ function feedTree(
   for (const a of ids) {
     const sa = supplyOfDevice.get(a);
     if (!sa) continue;
-    const cut = new UF();
+    const cut = new UnionFind();
     const mine = new Set(poles.get(a)!.poles);
     for (const l of w.base) if (!mine.has(l)) cut.union(l.a, l.b);
     const roots = new Set(nodesOf(sa).map((n) => cut.find(n)));

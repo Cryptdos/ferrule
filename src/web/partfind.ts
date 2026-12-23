@@ -52,7 +52,7 @@ const short = (label: string) => label.replace(/ \([^)]*\)(?=$|[:,]).*$/, "").tr
 
 const said = (q: string, words: readonly string[]) => words.find((w) => w === q || w === `${q}s` || `${w}s` === q) ?? (q.length > 2 ? words.find((w) => w.startsWith(q)) : undefined);
 
-export type Where = { text: string; go?: "plant" | "panel" | "draft" | "annotate" };
+type Where = { text: string; go?: "plant" | "panel" | "draft" | "annotate" };
 
 /** What *Find a part…* lists: the parts by group, a part whose own name matches first, and where else to look. */
 export function findParts(bench: "draft" | "annotate", typed: string, again = true): { groups: [string, Found[]][]; first: Found | null; where: Where | null } {

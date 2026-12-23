@@ -9,8 +9,27 @@ import { viewToPlace } from "../core/ops";
 import type { Editor } from "./editor.svelte";
 import { blockParams, blockSheets, findGroup } from "../core/runs";
 
+/**
+ * Draft, on a schematic sheet, to place on (v0.9 E382: written once for a plant's view and a network's block): from a
+ * layout, the nearest schematic sheet, the first one after it, else before. False, said, where there's none.
+ */
+function toSchematic(editor: Editor): boolean {
+  if (editor.mode !== "draft") editor.mode = "draft";
+  if (editor.page.ga) {
+    const pages = editor.project.pages;
+    const i = editor.pageIndex;
+    const next = [...pages.slice(i + 1), ...pages.slice(0, i).reverse()].find((pg) => !pg.ga);
+    if (!next) {
+      editor.flash("There's no schematic sheet to place it on: add one first");
+      return false;
+    }
+    editor.setPage(next.id);
+  }
+  return true;
+}
+
 /** Nothing's placed while Simulate's on (v0.9 E204): the sheets aren't edited. Says so, and whether it's so. */
-export function heldBySimulate(editor: Editor): boolean {
+function heldBySimulate(editor: Editor): boolean {
   if (editor.simulating) editor.flash("Simulate is on: turn it off to place something on a sheet");
   return editor.simulating;
 }
@@ -27,18 +46,7 @@ export function startPlacing(editor: Editor, item: PlantItem): boolean {
     return false;
   }
   const shows = sectionLeft(editor.project, item);
-  if (editor.mode !== "draft") editor.mode = "draft";
-  if (editor.page.ga) {
-    // The nearest schematic sheet: the first one after this, else before.
-    const pages = editor.project.pages;
-    const i = editor.pageIndex;
-    const next = [...pages.slice(i + 1), ...pages.slice(0, i).reverse()].find((pg) => !pg.ga);
-    if (!next) {
-      editor.flash("There's no schematic sheet to place it on: add one first");
-      return false;
-    }
-    editor.setPage(next.id);
-  }
+  if (!toSchematic(editor)) return false;
   editor.tool = "place";
   editor.placeSymbol = "plant-view";
   // What follows the pointer is what lands, always (v0.9 E227): a view made as it would be, on a copy.
@@ -56,17 +64,7 @@ export function startPlacingSets(editor: Editor, groupId: string): boolean {
     editor.flash(`${f.net.name}'s Networked Devices are drawn already, on sheet ${where[0]}`);
     return false;
   }
-  if (editor.mode !== "draft") editor.mode = "draft";
-  if (editor.page.ga) {
-    const pages = editor.project.pages;
-    const i = editor.pageIndex;
-    const next = [...pages.slice(i + 1), ...pages.slice(0, i).reverse()].find((pg) => !pg.ga);
-    if (!next) {
-      editor.flash("There's no schematic sheet to place it on: add one first");
-      return false;
-    }
-    editor.setPage(next.id);
-  }
+  if (!toSchematic(editor)) return false;
   editor.tool = "place";
   editor.placeSymbol = "run";
   editor.placeParams = blockParams(editor.project, groupId);

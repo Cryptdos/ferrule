@@ -25,7 +25,7 @@ import { terminalNames } from "./symbols";
 import { OpError } from "./ops";
 import { Joins, otherWire } from "./otherwire";
 
-export type Wired =
+type Wired =
   | { kind: "direct" }
   | { kind: "via"; relay: string; coil: string }
   /** Its signal reaches its channel and its other wire is missing (v0.9 E249): what's missing, worded for after its name. */
@@ -36,7 +36,7 @@ export type Wired =
   | { kind: "no-channel" };
 
 /** A point's own pins: those it doesn't share with another point of its device (a common). */
-export function ownPins(item: PlantItem, point: IoPoint): string[] {
+function ownPins(item: PlantItem, point: IoPoint): string[] {
   const own = point.pins.filter((t) => !(item.points ?? []).some((q) => q !== point && q.pins.includes(t)));
   return own.length ? own : point.pins;
 }
@@ -161,7 +161,7 @@ export function wiringOf(project: Project, plant: PlantItem, point: IoPoint, net
  * point's own pins and of its channel's own pins. A confirmation stores
  * this; any change to either end changes it.
  */
-export function wiringSignature(project: Project, plant: PlantItem, point: IoPoint, nets = new Nets(project)): string {
+function wiringSignature(project: Project, plant: PlantItem, point: IoPoint, nets = new Nets(project)): string {
   if (!point.channel) return "";
   const module = project.plant.find((p) => p.id === point.channel!.module);
   const ch = module?.points?.find((q) => q.name === point.channel!.point);

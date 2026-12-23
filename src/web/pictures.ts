@@ -4,10 +4,10 @@
  * WebP, or JPEG where the browser can't write WebP. The server has no image
  * library, so it's done here, on a canvas.
  */
-export const PICTURE_MAX_PX = 1024;
+const PICTURE_MAX_PX = 1024;
 
 /** The size a picture is drawn at: its longer side at most `max`, never larger than it is. */
-export function smallSize(w: number, h: number, max = PICTURE_MAX_PX): [number, number] {
+function smallSize(w: number, h: number, max = PICTURE_MAX_PX): [number, number] {
   const k = Math.min(1, max / Math.max(w, h, 1));
   return [Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))];
 }

@@ -6,7 +6,6 @@ import { advance, compile, initialState, toggle } from "./sim";
 import { listSymbols, localGeometry, terminalNames, terminalPoint } from "./symbols";
 import { elementTexts } from "./tags";
 import { controlBusbars } from "./testing";
-import { parseProject } from "./validate";
 import { contactMarkAt, contactTable } from "./xref";
 
 function ladder() {

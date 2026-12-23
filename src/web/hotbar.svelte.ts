@@ -5,7 +5,7 @@
  */
 import type { KeyBench } from "./partkeys";
 
-export interface HotDrag {
+interface HotDrag {
   bench: KeyBench;
   key: string;
   from: "list" | "bar";

@@ -44,12 +44,12 @@
 </script>
 
 <div class="chips">
-  {#each systems as s (s)}<button class="chip" class:on={value === s} onclick={(e) => onpick(s, e)}>{s}</button>{/each}
-  <button class="chip" class:on={!value} onclick={(e) => onpick("", e)}>{none}</button>
+  {#each systems as s (s)}<button class="pt-chip" class:on={value === s} onclick={(e) => onpick(s, e)}>{s}</button>{/each}
+  <button class="pt-chip" class:on={!value} onclick={(e) => onpick("", e)}>{none}</button>
   {#if adding}
     <input class="newsys" bind:value={name} placeholder="Its name, then Enter" aria-label="New system's name" use:focusNow onkeydown={enter} onblur={() => !name.trim() && (adding = false)} />
   {:else}
-    <button class="chip" onclick={() => (adding = true)} title="A system made here and now, its name typed and Enter: what's set up goes in it">New system…</button>
+    <button class="pt-chip" onclick={() => (adding = true)} title="A system made here and now, its name typed and Enter: what's set up goes in it">New system…</button>
   {/if}
 </div>
 
@@ -59,18 +59,6 @@
     flex-wrap: wrap;
     gap: 6px;
     align-items: center;
-  }
-  /* As the set-up's chips. */
-  .chip {
-    border: 1px solid var(--line-strong);
-    border-radius: 14px;
-    padding: 3px 12px;
-    background: var(--panel);
-  }
-  .chip.on {
-    border-color: var(--accent);
-    background: var(--picked);
-    color: var(--accent);
   }
   .newsys {
     width: 14em;

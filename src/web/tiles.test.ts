@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { dropOn, findLeaf, leaves, removeLeaf, setRatio, sheetLeaf, splitLeaf, targetAt, dockTargets, type TileNode } from "./tiles";
+import { dropOn, leaves, removeLeaf, setRatio, sheetLeaf, splitLeaf, targetAt, dockTargets, type TileNode } from "./tiles";
 
 describe("tiles (design-v0.3 §7)", () => {
   test("split a tile right, then the new one down; close one and its sibling takes its place", () => {

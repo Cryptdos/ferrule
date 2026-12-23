@@ -239,8 +239,8 @@
     </div>
   {:else if k === "signal" && kindBySignal(io)}
     <!-- An analogue point's signals are its kind's alone (v0.9 E319), its Other last. -->
-    <div class="chips">
-      {#each kindSigs as sg (sg)}<button class="chip" class:on={point.signal === sg} onclick={(e) => (pickSignal(sg), picked(e))}>{isOtherSignal(sg) ? "Other" : sg}</button>{/each}
+    <div class="pt-chips">
+      {#each kindSigs as sg (sg)}<button class="pt-chip" class:on={point.signal === sg} onclick={(e) => (pickSignal(sg), picked(e))}>{isOtherSignal(sg) ? "Other" : sg}</button>{/each}
     </div>
     {#if point.signal && isOtherSignal(point.signal)}<p class="hint">An {point.signal.toLowerCase()}: its channel is judged only as far as that.</p>{/if}
   {:else if k === "signal"}
@@ -253,8 +253,8 @@
     </select>
     {#if point.signal && isOtherSignal(point.signal)}<p class="hint">An {point.signal.toLowerCase()}: its channel is judged only as far as that.</p>{/if}
   {:else if k === "sensor"}
-    <div class="chips">
-      {#each sensorKinds as kd (kd.value)}<button class="chip" class:on={point.sensor === kd.value} title={kd.hint} onclick={(e) => (set({ sensor: kd.value }), picked(e))}>{kd.label}</button>{/each}
+    <div class="pt-chips">
+      {#each sensorKinds as kd (kd.value)}<button class="pt-chip" class:on={point.sensor === kd.value} title={kd.hint} onclick={(e) => (set({ sensor: kd.value }), picked(e))}>{kd.label}</button>{/each}
     </div>
     {#if sensorKinds.length < 4 && point.signal}<p class="hint">Only what a {point.signal} sensor can be.</p>{/if}
   {:else if k === "measures"}
@@ -263,8 +263,8 @@
     <label class="field">Measures <input list="measures-list" value={point.measures ?? ""} placeholder="e.g. Temperature" onchange={(e) => set({ measures: e.currentTarget.value })} /></label>
     <label class="field">Type <input value={point.sensorType ?? ""} placeholder="a curve code or a part number" title="The exact sensor, for reference: shown in the schedules, never read" onchange={(e) => set({ sensorType: e.currentTarget.value })} /></label>
   {:else if k === "goes"}
-    <div class="chips">
-      {#each GOES_TO as g (g.value)}<button class="chip" class:on={where === g.value} title={g.hint} onclick={(e) => { const id = plant.id; const name = point.name; editor.apply((p) => { updateDesignPoint(p, id, name, { goesTo: g.value }); answerStep(p, id, "goes", name); if (g.value === "panel" && point.channel) allocate(p, id, name, null); }); picked(e); }}>{g.label}</button>{/each}
+    <div class="pt-chips">
+      {#each GOES_TO as g (g.value)}<button class="pt-chip" class:on={where === g.value} title={g.hint} onclick={(e) => { const id = plant.id; const name = point.name; editor.apply((p) => { updateDesignPoint(p, id, name, { goesTo: g.value }); answerStep(p, id, "goes", name); if (g.value === "panel" && point.channel) allocate(p, id, name, null); }); picked(e); }}>{g.label}</button>{/each}
     </div>
   {:else if k === "channel"}
     {#each offered as o (o.module.id + o.channel.name)}
@@ -297,9 +297,9 @@
   {:else if k === "terms"}
     <PointTerminals {editor} item={plant} {point} />
   {:else if k === "sim"}
-    <div class="chips">
-      <button class="chip" class:on={!point.follows?.length} onclick={(e) => (editor.apply((p) => { updatePoint(p, plant.id, point.name, { follows: null }); answerStep(p, plant.id, "sim", point.name); }), picked(e))}>Clicked</button>
-      <button class="chip" class:on={!!point.follows?.length} onclick={() => { const first = list.find((x) => x.ref !== pointRef(plant.id, point.name)); if (first) simPoint({ follows: [{ ref: first.ref, on: true }] }); }}>Follows</button>
+    <div class="pt-chips">
+      <button class="pt-chip" class:on={!point.follows?.length} onclick={(e) => (editor.apply((p) => { updatePoint(p, plant.id, point.name, { follows: null }); answerStep(p, plant.id, "sim", point.name); }), picked(e))}>Clicked</button>
+      <button class="pt-chip" class:on={!!point.follows?.length} onclick={() => { const first = list.find((x) => x.ref !== pointRef(plant.id, point.name)); if (first) simPoint({ follows: [{ ref: first.ref, on: true }] }); }}>Follows</button>
     </div>
     {#if point.follows?.length}
       <Conditions {list} value={point.follows} join={point.join ?? "and"} exclude={pointRef(plant.id, point.name)} onchange={(v, join) => simPoint({ follows: v, join })} />
@@ -318,22 +318,6 @@
     margin: 0 0 8px;
     font-size: 12px;
     color: var(--text-2);
-  }
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .chip {
-    border: 1px solid var(--line-strong);
-    border-radius: 14px;
-    padding: 3px 12px;
-    background: var(--panel);
-  }
-  .chip.on {
-    border-color: var(--accent);
-    background: var(--picked);
-    color: var(--accent);
   }
   .card {
     display: flex;

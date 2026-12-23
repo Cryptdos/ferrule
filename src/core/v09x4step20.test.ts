@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { buildKs01 } from "../bench/ks01";
 import { buildPack } from "./buildpack";
 import { checkProject } from "./checks";
-import { deviceRows, newDeviceFor } from "./devicerows";
+import { newDeviceFor } from "./devicerows";
 import { parseProjectDevices } from "./devices";
 import { gaCandidates } from "./ga";
 import { newProject, type Element, type Project } from "./model";

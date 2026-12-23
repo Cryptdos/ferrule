@@ -362,7 +362,7 @@
           <strong>{n.name}</strong>
           <span class="dim n" title="Its plant and its sets' devices">{plural(devicesOn(editor.project, n.id).length + netSetDevices(editor.project, n).length, "device")}</span>
           <span class="dim">{[n.protocol, n.kind === "lan" ? "LAN" : "Bus", portName(n)].filter(Boolean).join(" · ")}</span>
-          {#if nf}<span class="dot {nf.level}" title={nf.said}>{nf.text}</span>{/if}
+          {#if nf}<span class="pt-dot {nf.level}" title={nf.said}>{nf.text}</span>{/if}
         </div>
       {:else}
         {#if !listFolded.includes("nets")}<p class="hint pad">No networks yet. <strong>+ Network</strong> adds one; then put comms plant on it, here or in the plant's Set up.</p>{/if}
@@ -374,7 +374,7 @@
           <strong>{q.description || plantLabel(q)}</strong>
           <span class="dim n">{[equipmentLabel(q.equipment!), q.description && !plantLabel(q).endsWith("?") ? plantLabel(q) : ""].filter(Boolean).join(" · ")}</span>
           <span class="dim">{portsText(q)}</span>
-          {#if qf}<span class="dot {qf.level}" title={qf.said}>{qf.text}</span>{/if}
+          {#if qf}<span class="pt-dot {qf.level}" title={qf.said}>{qf.text}</span>{/if}
         </div>
       {:else}
         {#if !listFolded.includes("equipment")}<p class="hint pad">None yet: a switch, a gateway, a converter or a patch point in the panel, with its ports.</p>{/if}
@@ -388,10 +388,10 @@
         {@const q = eqPick}
         <!-- A piece of equipment's page (v0.8 E348): its head and its ports; its settings are its Set up. -->
         <div class="phead">
-          <span class="tile"><Icon name="network" size={18} /></span>
-          <div class="ptitle">
+          <span class="pt-tile"><Icon name="network" size={18} /></span>
+          <div class="pt-ptitle">
             <strong class="tag">{q.description || plantLabel(q)}</strong>
-            <span class="sub">{[equipmentLabel(q.equipment!), q.description && !plantLabel(q).endsWith("?") ? plantLabel(q) : "", portsText(q)].filter(Boolean).join(" · ")}{#if netOf(q, wired) && nets.some((n) => n.id === netOf(q, wired))}
+            <span class="pt-sub">{[equipmentLabel(q.equipment!), q.description && !plantLabel(q).endsWith("?") ? plantLabel(q) : "", portsText(q)].filter(Boolean).join(" · ")}{#if netOf(q, wired) && nets.some((n) => n.id === netOf(q, wired))}
                 <!-- Which network it's on (v0.9 E291), wherever it's wired on one (v0.9 E376); the ✕ takes it off one it's on in
                      Design only. -->
                 {" · on "}{nets.find((n) => n.id === netOf(q, wired))!.name}{#if wired.has(q.id)}{" "}<span class="by">from the drawing</span>{:else}<button class="x onnet" title="Take it off {nets.find((n) => n.id === q.network)!.name}" aria-label="Take it off its network" onclick={() => editor.apply((p) => putOnNetwork(p, [q.id], ""))}>✕</button>{/if}{/if}</span>
@@ -402,10 +402,10 @@
       {:else if net}
         <!-- A network's page (v0.8 E348): its head, the picture, then Devices on it, each row with its address. -->
         <div class="phead">
-          <span class="tile"><Icon name="network" size={18} /></span>
-          <div class="ptitle">
+          <span class="pt-tile"><Icon name="network" size={18} /></span>
+          <div class="pt-ptitle">
             <strong class="tag">{net.name}</strong>
-            <span class="sub">{[net.protocol, net.kind === "lan" ? "LAN" : "Bus", portName(net), settingsText(net), net.byOthers ? "addresses by others" : `${addressed} of ${members.filter((m) => !m.host && !m.switch).length} addressed`].filter(Boolean).join(" · ")}</span>
+            <span class="pt-sub">{[net.protocol, net.kind === "lan" ? "LAN" : "Bus", portName(net), settingsText(net), net.byOthers ? "addresses by others" : `${addressed} of ${members.filter((m) => !m.host && !m.switch).length} addressed`].filter(Boolean).join(" · ")}</span>
           </div>
           <span class="grow"></span>
           <!-- Its page's own (v0.8 E348): Place as sheet, Export PDF. -->
@@ -419,8 +419,8 @@
            The picked network's prims in the accent (v0.8 E326). -->
       <!-- The diagram a titled card (v0.9 E57, P6): its icon, title, how many networks and its ?; placed and exported from
            Design's bar (E42). -->
-      <div class="card diagram">
-        <div class="chead"><span class="tile sm"><Icon name="network" size={14} /></span><strong>Diagram</strong><span class="dim">{nets.length} {nets.length === 1 ? "network" : "networks"}</span>
+      <div class="pt-card diagram">
+        <div class="pt-chead"><span class="pt-tile sm"><Icon name="network" size={14} /></span><strong>Diagram</strong><span class="dim">{nets.length} {nets.length === 1 ? "network" : "networks"}</span>
           <span class="q" title="Every network as the network sheet draws it, the picked network or equipment in the accent; click a box or a network's line to pick it. The wheel over it zooms in and out round the pointer, its scrollbars moving round it. Place as sheet and Export PDF are on Design's bar">?</span></div>
         <div class="picture" use:wheelZoom>
           <svg viewBox="-2 -2 {diagram.w + 4} {diagram.h + 4}" style:aspect-ratio="{diagram.w + 4} / {diagram.h + 4}" style:width="{zoom * 100}%" style:max-width="{980 * zoom}px" style="--prim-ink: var(--text); --paper: var(--raised)">
@@ -432,8 +432,8 @@
         {@const q = eqPick}
         <!-- Its ports, a card under the diagram as Devices on it is, edited in place (v0.9 E54, turning R49 round in part: no fly-out for them): a row a port, its
              kind, name, a fibre's connector or an Ethernet port's *Powers it*, ✕; *Add* at its foot. -->
-        <div class="card ports">
-          <div class="chead"><span class="tile sm"><Icon name="network" size={14} /></span><strong>Ports</strong><span class="dim">{(q.ports ?? []).length}</span>
+        <div class="pt-card ports">
+          <div class="pt-chead"><span class="pt-tile sm"><Icon name="network" size={14} /></span><strong>Ports</strong><span class="dim">{(q.ports ?? []).length}</span>
             <span class="q" title="Its ports, as a module's terminals are named: drag a row by its handle to reorder; PoE on one Ethernet port at most">?</span></div>
           <div class="pbody">
             {#if !q.ports?.length}<p class="hint">No ports yet: add them below.</p>{/if}
@@ -474,9 +474,9 @@
       {#if net && !eqPick}
         <!-- Devices on it and their addresses (v0.7 E22), a card under the picture (v0.8 E348; E327's fold went); it fits
              its rows, with a least height (v0.9 E51). -->
-        <div class="card fits">
-          <div class="chead">
-            <span class="tile sm"><Icon name="points" size={14} /></span>
+        <div class="pt-card fits">
+          <div class="pt-chead">
+            <span class="pt-tile sm"><Icon name="points" size={14} /></span>
             <strong>Devices on it</strong><span class="dim">{devSaid}{order.drawn ? ", in order from the drawing" : net.kind === "bus" ? ", along the bus" : ""}</span>
             <span class="q" title="Its devices in order, its port's owner first, each with its address; its sets as rows that open. The one place they're put on, ordered and taken off (v0.9 E321)">?</span>
             <span class="grow"></span>
@@ -637,7 +637,7 @@
             {/if}
             <!-- On it in Design but not reached by the wiring (its port wired): listed here, the card the one place (v0.9 E321). -->
             {#if unreached.length}
-              <div class="sub">On it in Design, not reached by the wiring</div>
+              <div class="pt-sub">On it in Design, not reached by the wiring</div>
               <ul class="unreached">
                 {#each unreached as d (d.id)}
                   <li><span class="tag">{plantLabel(d)}</span><span class="desc">{d.description}{#if d.equipment === "switch"} <em>a network switch</em>{/if}</span><button class="x" title="Take it off this network" onclick={() => editor.apply((p) => putOnNetwork(p, [d.id], ""))}>✕</button></li>
@@ -691,8 +691,8 @@
   {#if eqPick}
     {@const q = eqPick}
     {#if k === "kind"}
-      <div class="chips">
-        {#each EQUIPMENT_KINDS as kind (kind.value)}<button class="chip" class:on={q.equipment === kind.value} onclick={(e) => (editor.apply((p) => setEquipmentKind(p, q.id, kind.value)), stepPicked(e))}>{kind.label}</button>{/each}
+      <div class="pt-chips">
+        {#each EQUIPMENT_KINDS as kind (kind.value)}<button class="pt-chip" class:on={q.equipment === kind.value} onclick={(e) => (editor.apply((p) => setEquipmentKind(p, q.id, kind.value)), stepPicked(e))}>{kind.label}</button>{/each}
       </div>
     {:else if k === "device"}
       <select value={q.device ?? ""} aria-label="Device" title="Its make, model and size: the panel and the bill of materials read it" onchange={(e) => { const v = e.currentTarget.value; editor.apply((p) => setDevices(p, [`plant:${q.id}`], v || null)); if (v) stepPicked(e); }}>
@@ -714,9 +714,9 @@
     {:else if k === "kind"}
       <!-- A LAN or a bus (v0.8 E293), asked first (v0.9 E309): a LAN is drawn as it's wired, through any network switch it
            passes. Changed to one its protocol doesn't run on, the protocol is cleared and its step opens. -->
-      <div class="chips">
-        <button class="chip" class:on={net.kind === "lan"} onclick={(e) => (kindTo(net.id, "lan"), stepPicked(e))}>LAN</button>
-        <button class="chip" class:on={net.kind === "bus"} onclick={(e) => (kindTo(net.id, "bus"), stepPicked(e))}>Bus</button>
+      <div class="pt-chips">
+        <button class="pt-chip" class:on={net.kind === "lan"} onclick={(e) => (kindTo(net.id, "lan"), stepPicked(e))}>LAN</button>
+        <button class="pt-chip" class:on={net.kind === "bus"} onclick={(e) => (kindTo(net.id, "bus"), stepPicked(e))}>Bus</button>
       </div>
       {#if net.protocol && kindsFor(net.protocol).length === 1}<p class="hint">{net.protocol} runs only on a {net.kind === "lan" ? "LAN" : "bus"}: changing the kind clears it, to pick one that runs on the other.</p>{/if}
     {:else if k === "port"}
@@ -738,9 +738,9 @@
       {#if f}
         {@const v = net.settings?.[f.key] ?? ""}
         {#if f.kind === "pick"}
-          <div class="chips">
-            {#each f.options ?? [] as o (o)}<button class="chip" class:on={v === o} onclick={(e) => (editor.apply((p) => setNetworkSetting(p, net.id, f.key, o)), stepPicked(e))}>{o}</button>{/each}
-            <button class="chip" class:on={!v} onclick={(e) => (editor.apply((p) => setNetworkSetting(p, net.id, f.key, "")), stepPicked(e))}>Not set</button>
+          <div class="pt-chips">
+            {#each f.options ?? [] as o (o)}<button class="pt-chip" class:on={v === o} onclick={(e) => (editor.apply((p) => setNetworkSetting(p, net.id, f.key, o)), stepPicked(e))}>{o}</button>{/each}
+            <button class="pt-chip" class:on={!v} onclick={(e) => (editor.apply((p) => setNetworkSetting(p, net.id, f.key, "")), stepPicked(e))}>Not set</button>
           </div>
         {:else}
           <input class:bad={!!fieldProblem(f, v)} title={fieldProblem(f, v) ?? ""} value={v} placeholder={f.usual ?? (f.kind === "subnet" ? "e.g. 192.168.10.0/24" : f.kind === "ip" ? "e.g. 192.168.10.1" : "")} onchange={(e) => editor.apply((p) => setNetworkSetting(p, net.id, f.key, e.currentTarget.value))} />
@@ -789,22 +789,6 @@
     background: none;
   }
   .lchip.on {
-    border-color: var(--accent);
-    background: var(--picked);
-    color: var(--accent);
-  }
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .chip {
-    border: 1px solid var(--line-strong);
-    border-radius: 14px;
-    padding: 3px 12px;
-    background: var(--panel);
-  }
-  .chip.on {
     border-color: var(--accent);
     background: var(--picked);
     color: var(--accent);
@@ -882,7 +866,7 @@
     grid-row: 1;
     white-space: nowrap;
   }
-  .compact .row > .dot {
+  .compact .row > .pt-dot {
     grid-column: 4;
     grid-row: 1;
   }
@@ -904,7 +888,7 @@
     grid-column: 2;
     grid-row: 1;
   }
-  .row .dot {
+  .row .pt-dot {
     grid-column: 3;
     grid-row: 1 / 3;
   }
@@ -915,7 +899,7 @@
     background: var(--picked);
     box-shadow: inset 3px 0 0 var(--accent);
   }
-  .dot {
+  .pt-dot {
     align-self: start;
     min-width: 16px;
     height: 16px;
@@ -925,12 +909,6 @@
     line-height: 16px;
     text-align: center;
     color: var(--on-accent);
-  }
-  .dot.error {
-    background: var(--error);
-  }
-  .dot.warning {
-    background: var(--warn);
   }
   .dim {
     color: var(--text-3);
@@ -965,33 +943,13 @@
   .phead .tag {
     font-size: 16px;
   }
-  .ptitle {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-  }
-  .phead .sub {
+  .phead .pt-sub {
     font-size: 12px;
     color: var(--text-2);
     margin: 0;
     font-weight: normal;
     letter-spacing: 0;
     text-transform: none;
-  }
-  .tile {
-    display: grid;
-    place-items: center;
-    width: 30px;
-    height: 30px;
-    border-radius: 6px;
-    background: var(--picked);
-    color: var(--accent);
-    flex: none;
-  }
-  .tile.sm {
-    width: 22px;
-    height: 22px;
-    border-radius: 5px;
   }
   .grow {
     flex: 1;
@@ -1009,7 +967,7 @@
     background: var(--picked);
   }
   /* The picture (v0.8 E348): the whole diagram, on the theme's raised panel; it scrolls in its own box. */
-  .card.diagram {
+  .pt-card.diagram {
     flex: none;
   }
   .picture {
@@ -1026,24 +984,12 @@
     height: auto;
     margin: 0 auto;
   }
-  .card {
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    background: var(--panel);
-  }
   /* A card that fits its rows (v0.9 E51): never shrunk to a set height in the page's column, never under 96 px. */
-  .card.fits {
+  .pt-card.fits {
     flex: none;
     min-height: 96px;
   }
-  .chead {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 10px;
-    border-bottom: 1px solid var(--line);
-  }
-  .card .addresses {
+  .pt-card .addresses {
     padding: 8px 10px;
   }
   .portrow,
@@ -1146,10 +1092,6 @@
     color: var(--text-2);
     gap: 2px;
     flex: 1;
-  }
-  .sub {
-    font-size: 12px;
-    color: var(--text-2);
   }
   .addr tr.picked td {
     background: var(--picked);

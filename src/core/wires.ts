@@ -192,30 +192,6 @@ export function blockWays(project: Project, el: Element): number {
 }
 
 /**
- * Where a wire's number is printed: beside the middle of its longest leg,
- * reading up the page on vertical legs. Null for legs too short to label.
- */
-export function wireLabelSpot(points: Vec[], minLength = 3): { at: Vec; vertical: boolean } | null {
-  let best = -1;
-  let len = 0;
-  for (let i = 0; i < points.length - 1; i++) {
-    const a = points[i]!;
-    const b = points[i + 1]!;
-    const l = Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]);
-    if (l > len) {
-      len = l;
-      best = i;
-    }
-  }
-  if (best < 0 || len < minLength) return null;
-  const a = points[best]!;
-  const b = points[best + 1]!;
-  const vertical = a[0] === b[0];
-  const mid: Vec = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-  return { at: vertical ? [mid[0] - 0.35, mid[1]] : [mid[0], mid[1] - 0.35], vertical };
-}
-
-/**
  * Is a wire's end out in the field: on a part outside the panel boundary, or on the field side
  * of a terminal in the boundary's block, the connection below it (v0.8 E65)? An Incoming
  * supply's arrow isn't (v0.8 E82, E68's arrow reverted): its legs are field wires only when
@@ -266,7 +242,7 @@ export function isDataCable(project: Pick<Project, "plant">, page: Page, seg: Se
 }
 
 /** Is this part an earth: the earth symbol, or a terminal of the Earth type (9, 24)? */
-export function isEarthPart(el: Element | undefined): boolean {
+function isEarthPart(el: Element | undefined): boolean {
   return !!el && (el.symbol === "earth" || (el.symbol === "terminal" && el.params.function === "earth"));
 }
 
@@ -316,7 +292,7 @@ export function numberByDefault(page: Page, seg: Segment, earth: Set<string>): b
  * field wire, whose cores aren't the panel builder's to choose. The colour is
  * still held, shown in Colour check and passed on; only the label holds it back.
  */
-export function colourByDefault(page: Page, seg: Segment): boolean {
+function colourByDefault(page: Page, seg: Segment): boolean {
   // A field wire prints a colour set on it by hand (v0.8 E90); by itself it has none.
   return !isFieldWire(page, seg) || !!seg.colourSet;
 }
@@ -354,7 +330,7 @@ export function numberedSegments(page: Page, earth: Set<string>, route: (seg: Se
 }
 
 /** What a wire's label prints, in its order: number, colour, size (v0.7 E33), cable (v0.6 E48). */
-export interface WireLabel {
+interface WireLabel {
   number?: string;
   /** The number is its supply's (v0.5 A23), printed at the tag size, not a sheet-column number (v0.8 E220). */
   supplyNumber?: boolean;
@@ -630,7 +606,7 @@ const allClear = (texts: WireText[], room: Room): boolean => texts.every((t) => 
 const labelLength = (parts: Part[]) => parts.reduce((s, p) => s + textLen(p.text, p.size), 0) + TEXT_GAP * (parts.length - 1);
 
 /** Does a label fit its wire: no longer than the wire's longest run? */
-export function labelFits(points: Vec[], label: WireLabel): boolean {
+function labelFits(points: Vec[], label: WireLabel): boolean {
   const parts = labelParts(label);
   if (!parts.length) return true;
   let longest = 0;
@@ -650,7 +626,7 @@ export function labelFits(points: Vec[], label: WireLabel): boolean {
  * whether or not it's numbered yet: the leg its label sits on, and a leg of
  * another colour, but a field or earth leg only when *Show number* is ticked.
  */
-export function legsShowingNumber(project: Project, page: Page, route: (seg: Segment) => Vec[] = (s) => routeOf(page, s)): Set<string> {
+function legsShowingNumber(project: Project, page: Page, route: (seg: Segment) => Vec[] = (s) => routeOf(page, s)): Set<string> {
   const earth = earthConductors(project);
   const numbered = numberedSegments(page, earth, route);
   const labelColour = new Map<string, string>();
@@ -768,8 +744,6 @@ function legLabelsOf(project: Project, page: Page, route: (seg: Segment) => Vec[
   }
   const out = new Map<string, WireLabel>();
   const bars = new Map(page.elements.filter((e) => isBar(e)).map((e) => [e.id, e]));
-  // What each wire's supply side is coloured (v0.8 E268), worked out once for the sheet.
-  const fed = feedColoursOf(project);
   // Which legs print their colour by default: one a run a sheet (v0.8 E360).
   const byDefault = colourLegs(project, page);
   // A wire whose number is its supply's (v0.5 A23) prints it at the tag size (v0.8 E220).
@@ -881,7 +855,7 @@ export function fractionAlong(points: Vec[], p: Vec): number {
   return best.f;
 }
 
-export { BLOCK_HALF, BLOCK_INSET } from "./blocks";
+export { BLOCK_INSET } from "./blocks";
 
 /**
  * The strip names along a boundary's terminal block: one at the left end and
@@ -967,12 +941,12 @@ export function removeLoops(points: Vec[]): Vec[] {
 
 
 /** A wire end drawn fanned in (v0.6 E46): its last run as routed, and how far across it's drawn. */
-export interface FanEnd {
+interface FanEnd {
   run: [Vec, Vec];
   d: Vec;
 }
 /** A wire as drawn when it shares a terminal: its points, and the runs moved. */
-export interface Fanned {
+interface Fanned {
   points: Vec[];
   moved: FanEnd[];
 }

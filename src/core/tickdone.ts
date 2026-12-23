@@ -9,7 +9,7 @@ import type { Project } from "./model";
 import type { PackPage } from "./buildpack";
 
 /** How near a plate's edge trunking is to lie over the plate's own fixings, near its corners, mm. */
-export const OVER_FIXINGS = 60;
+const OVER_FIXINGS = 60;
 
 /** What a page's step is, whatever pages it's over: a run of pages of the one job has its list on the last. */
 const jobOf = (pg: PackPage): string => `${pg.title.replace(" (continued)", "")}|${pg.of.replace(/ \((?:part|pass) .*\)$/, "")}`;

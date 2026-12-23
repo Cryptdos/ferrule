@@ -189,11 +189,6 @@
   .bulk {
     background: var(--raised);
   }
-  .bulk label {
-    display: flex;
-    align-items: center;
-    gap: 3px;
-  }
   .sep {
     width: 1px;
     height: 18px;

@@ -5,7 +5,7 @@ import { checkProject } from "./checks";
 import { addController, addModule } from "./controllers";
 import { newProject, type Element, type Project } from "./model";
 import { channelItems, elsewhereByView } from "./modules";
-import { addElement, addPlant, connect, deleteElements, deletePage, addPage, placePlantView, setPlantViewTerminals } from "./ops";
+import { addPlant, placePlantView } from "./ops";
 import { terminalLabel } from "./terminals";
 
 const shownOf = (el: Element) => String(el.params.show ?? "").split(",").filter(Boolean);

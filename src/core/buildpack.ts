@@ -6,42 +6,12 @@
  * on the rails, a rail at a time. It ends when everything is mounted: nothing of the wiring. Read from the layouts,
  * changing none of them; measured in whole millimetres from each piece's own datum.
  */
-import { panName, panOf, panParts, panSeats, seatOf, wayName } from "./pan";
+import { panName, panOf, panParts, panSeats, wayName } from "./pan";
 import { standingOn } from "./stands";
 import { bareCutout } from "./forshow";
 import { resolveFields } from "./fields";
-import { billOfMaterials, cutList, cutPieces, pieceNumbers } from "./schedules";
-import {
-  doorCutout,
-  doorDevicePart,
-  doorHoleCentre,
-  doorOwner,
-  doorPanes,
-  frameMembers,
-  frameSaid,
-  onFrame,
-  gaItemDevice,
-  gaItemName,
-  gaSize,
-  handleTie,
-  isSideView,
-  isWallView,
-  itemStrip,
-  layoutRules,
-  LAYOUT_RULES,
-  overRail,
-  paneName,
-  screwedHere,
-  plateRect,
-  plateTag,
-  railUnder,
-  runsUp,
-  stripPartPieces,
-  throughPage,
-  uprightRailUnder,
-  gaWords,
-  ovalEnds,
-} from "./ga";
+import { cutPieces } from "./schedules";
+import { doorCutout, doorDevicePart, doorHoleCentre, doorOwner, doorPanes, frameMembers, frameSaid, onFrame, gaItemName, gaSize, handleTie, isSideView, isWallView, itemStrip, layoutRules, LAYOUT_RULES, overRail, paneName, screwedHere, plateRect, plateTag, railUnder, runsUp, stripPartPieces, throughPage, uprightRailUnder, gaWords, ovalEnds } from "./ga";
 import { SURFACE_TITLES } from "./panel";
 import { legendPlateOf } from "./platemake";
 import { inventory, inventoryPages, type InvLine } from "./inventory";
@@ -538,7 +508,7 @@ export function dimLevels(dims: PackDim[], k: number, charW = 1.15): number[] {
 /** A number's circle on a fitting step, its radius in page mm. */
 export const PACK_NO_R = 2.2;
 /** Where a thing's number goes on a fitting step, in the piece's mm: over it, or clear beside it with an arrow to it. */
-export interface NumberPlace {
+interface NumberPlace {
   at: [number, number];
   arrow?: { from: [number, number]; to: [number, number] };
 }
@@ -636,7 +606,7 @@ export const DIM_GAP = 2.5;
  * Its marks are in its mm from its own top left corner (inside the door,
  * as seen from inside, from its top right: step 9b), whatever surface they're laid out on.
  */
-export interface Piece {
+interface Piece {
   name: string;
   kind: "plate" | "door" | "inside" | "side" | "wall";
   page: Page;
@@ -813,7 +783,7 @@ export function ovalCentres(m: Pick<PackMark, "x" | "y" | "w" | "h">): [[number,
   return [[whole(m.x + e.a[0]), whole(m.y + e.a[1])], [whole(m.x + e.b[0]), whole(m.y + e.b[1])]];
 }
 /** An oval's width (v0.9 E279): its ends' diameter, the narrower of its two sizes. */
-export const ovalWidth = (m: Pick<PackMark, "w" | "h">): number => Math.min(m.w!, m.h!);
+const ovalWidth = (m: Pick<PackMark, "w" | "h">): number => Math.min(m.w!, m.h!);
 
 /** Holes to drill on a piece by size (v0.9 E10): not a rectangular cut-out (cut after them, v0.9 E163) or a shaft. */
 export function drillsOf(marks: PackMark[]): Map<number, PackMark[]> {
@@ -902,8 +872,8 @@ export function splitOf(piece: Pick<Piece, "w" | "h">, room = PACK_MARK_ROOM, mi
   return out;
 }
 /** A mark-out page's room for its drawing, page mm, beside its list (v0.9 E171), and the smallest scale it reads at (1:12). */
-export const PACK_MARK_ROOM = { w: 95, h: 156 };
-export const PACK_MARK_MIN_K = 1 / 12;
+const PACK_MARK_ROOM = { w: 95, h: 156 };
+const PACK_MARK_MIN_K = 1 / 12;
 
 /**
  * The label plates' fixings (v0.9 E25), counted off the holes marked for them (E165), what each is by its hole: `one`,
@@ -929,7 +899,7 @@ export function fixingsCount(project: Project): { piece: string; one: string; wh
  * What a plate's fixed by (v0.9 E23, E169), short: its push rivets where its holes are the usual Ø3.2 (which rivet is in
  * the inventory), else fixings for its holes; none, it's stuck on.
  */
-export function plateFixingWords(h: { d: number; at: unknown[] }): string {
+function plateFixingWords(h: { d: number; at: unknown[] }): string {
   if (!h.at.length) return "Adhesive: no holes";
   return takesRivet(h.d) ? `${h.at.length} × push rivet Ø${r1(h.d)}` : `${h.at.length} fixings to suit Ø${r1(h.d)}`;
 }
@@ -940,7 +910,7 @@ const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 // The pages
 
 /** A surface or a piece of it in a heading (v0.9 E242): *the backplate*, *backplate C1*, *the door, leaf 1*, *the left side*; with what's done there. */
-export function pieceSaid(page: Page, name: string, op: string, by: "" | " on" | " in" = ""): string {
+function pieceSaid(page: Page, name: string, op: string, by: "" | " on" | " in" = ""): string {
   const view = page.ga?.view;
   if (view === "door-back") return `${op} inside the door`;
   const [, rest = ""] = /^[^:]*: (.*)$/.exec(name) ?? [];
@@ -958,7 +928,7 @@ export const PACK_RAIL_COL = 72;
 /** A rail page's list (v0.9 E241): a column's width and the gap between the two, and where a part's name is in one, mm. */
 export const RAIL_LIST = { w: 79, gap: 5, what: 20, whatW: 38 } as const;
 /** A row's height on it: two lines of its name in an ordinary row, more where they need it. */
-export const railRowTall = (what: string): number => Math.max(PACK_ROW.row, wrapWords(what, RAIL_LIST.whatW).length * 2.8 + 0.4);
+const railRowTall = (what: string): number => Math.max(PACK_ROW.row, wrapWords(what, RAIL_LIST.whatW).length * 2.8 + 0.4);
 /** Where each of a rail's rows goes (v0.9 E241): twelve down the first column, then the second, fewer where names are long; as many as a page holds. */
 export function railColumns(whats: string[]): { col: number; y: number; tall: number }[] {
   const out: { col: number; y: number; tall: number }[] = [];
