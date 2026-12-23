@@ -51,8 +51,8 @@ describe("E117: on the panel's canvas, tags at a set size on screen", () => {
     expect(g).toContain("const CODE_MAX = $derived(screen ? BEST : Infinity);");
   });
   test("a terminal's number is on its piece", () => {
-    expect(g).toContain('{#if screen && q.kind === "block"}');
-    expect(g).toContain("{#each q.terminals.slice(0, 3) as t, n (t.id)}");
+    // On one line along the strip's middle since v0.9 E361, still on the canvas only.
+    expect(g).toContain('{#if screen && line.size > 4 * screen}');
   });
   test("a lamp's code is no larger than the set size, its place the same", () => {
     const big = doorCode(["Rd"], 20, 0)!;

@@ -29,7 +29,7 @@ export interface PanSpec {
   /** What its incomer's place takes: a modular switch disconnector, a block one screwed down (v0.9 E187), or a terminal block; 3 or 4 pole. */
   incomer: "switch" | "block" | "terminals";
   incomerPoles: 3 | 4;
-  /** A block's place, mm, where its device isn't the usual size (v0.9 E187). */
+  /** A block's place, mm: its feeding device's size, from Draft (v0.9 E277), never typed (v0.9 E370: *Its size* gone). */
   incomerW?: number;
   incomerH?: number;
   /** Its neutral and earth bars: how many (none, one or two, one each side) and the holes in each. */
@@ -52,17 +52,13 @@ export function parsePan(v: unknown): PanSpec {
   const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
   const whole = (x: unknown, lo: number, hi: number, d: number) => (typeof x === "number" && Number.isInteger(x) && x >= lo && x <= hi ? x : d);
   const s = PAN_START;
-  const mm = (x: unknown) => (typeof x === "number" && Number.isFinite(x) && x >= 20 && x <= 600 ? x : undefined);
   const incomer = o.incomer === "terminals" || o.incomer === "block" ? o.incomer : "switch";
-  const [iw, ih] = incomer === "block" ? [mm(o.incomerW), mm(o.incomerH)] : [];
   return {
     ways: whole(o.ways, PAN_WAYS[0], PAN_WAYS[1], s.ways),
     poles: o.poles === 1 ? 1 : 3,
     pitch: o.pitch === 9 ? 9 : 18,
     incomer,
     incomerPoles: o.incomerPoles === 3 ? 3 : 4,
-    ...(iw ? { incomerW: iw } : {}),
-    ...(ih ? { incomerH: ih } : {}),
     nBars: whole(o.nBars, 0, 2, s.nBars) as PanSpec["nBars"],
     nHoles: whole(o.nHoles, PAN_HOLES[0], PAN_HOLES[1], s.nHoles),
     eBars: whole(o.eBars, 0, 2, s.eBars) as PanSpec["eBars"],
@@ -82,12 +78,21 @@ export const PAN_COVER = 2 * (PAN_LINE + PAN_NUMBER);
 export const PAN_DEVICE = 90;
 const POLE = 18;
 const RAIL = 35;
-const TOP = 15;
-const GAP = 25;
-const FOOT = 45;
-const EDGE = 14;
-const E_W = 18;
-const N_W = 30;
+/**
+ * After the common design (v0.9 E379), mm: the busbar from 33 mm down, its ways from 5 below; under them an n-shaped
+ * moulded shroud, its band across and a leg each side, the incomer between its legs; a blue-cased neutral bar under each
+ * leg; an earth bar upright down the right edge, screwed to the pan, and one down each edge with two.
+ */
+const TOP = 38;
+const BAND = 35;
+const LEG = 32;
+const LEGS = 140;
+const OPENING = 160;
+const FOOT = 41;
+const EDGE = 2;
+const E_W = 10;
+const N_W = 20;
+const SIDE = 60;
 
 /**
  * A block switch disconnector's usual size where none's typed (v0.9 E271, over v0.9 E187's 180 × 170 × 110), mm: a real
@@ -111,20 +116,22 @@ export interface Box {
 const rowsOf = (s: PanSpec): number => Math.ceil(s.ways / 2) * s.poles;
 /** Its rails' length (v0.9 E153): from its ways. */
 export const panRailLength = (s: PanSpec): number => rowsOf(s) * s.pitch;
-/** A neutral or earth bar's length, from its holes: 12.5 mm a hole and its ends. */
-export const panBarLength = (holes: number): number => holes * 12.5 + 20;
+/** A neutral or earth bar's length, from its holes: 8 mm a hole (v0.9 E379; 12.5 before) and its ends. */
+export const panBarLength = (holes: number): number => holes * 8 + 20;
 
 /** Where a way's number goes on the cover, and a pole's line (v0.9 E208): the middle of each, mm from the pan's top left. */
 export const numberAt = (s: PanSpec, c: Box, q: PanPole): [number, number] => [c.x + c.w / 2 + (q.side === "left" ? -1 : 1) * (PAN_NUMBER / 2), q.y - q.line * s.pitch + (s.poles * s.pitch) / 2];
 export const lineAt = (c: Box, q: PanPole): [number, number] => [q.side === "left" ? c.x + PAN_LINE / 2 : c.x + c.w - PAN_LINE / 2, q.y + q.h / 2];
 
-/** Its outer size from its parts, to start: typed over, since each maker's surround is its own. */
+/** The shroud's opening between its legs, and how long its legs are, mm: round its incomer, the common size at least. */
+const opening = (s: PanSpec): number => Math.max(OPENING, panSlot(s).w + 40);
+const legsOf = (s: PanSpec): number => Math.max(LEGS, panSlot(s).h + 20, s.nBars ? panBarLength(s.nHoles) + 10 : 0);
+
+/** Its outer size from its parts, to start: typed over, since each maker's surround is its own (v0.9 E379's design). */
 export function panSize(s: PanSpec): { w: number; h: number; d: number } {
-  const slot = panSlot(s);
   const block = s.incomer === "block";
-  const bars = (s.nBars ? N_W : 0) + (s.eBars ? E_W + EDGE : 0) + 28;
-  const low = Math.max(slot.h, s.nBars ? panBarLength(s.nHoles) : 0, s.eBars ? panBarLength(s.eHoles) : 0);
-  return { w: Math.max(PAN_COVER + 2 * (PAN_DEVICE + TOP), slot.w + 2 * (bars + (block ? 25 : 49))), h: TOP + panRailLength(s) + GAP + low + FOOT, d: block ? 130 : 105 };
+  const shroud = opening(s) + 2 * LEG;
+  return { w: Math.max(PAN_COVER + 2 * (PAN_DEVICE + SIDE), shroud + 2 * (E_W + EDGE + 25)), h: TOP + panRailLength(s) + 5 + BAND + legsOf(s) + FOOT, d: block ? 130 : 105 };
 }
 
 /** A pole's place on the busbar: the way it's of, its line in it (0 L1, 1 L2, 2 L3), its side and its box. */
@@ -141,6 +148,8 @@ export interface PanParts {
   rails: Box[];
   poles: PanPole[];
   slot: Box;
+  /** Its n-shaped shroud (v0.9 E379): the band across under the ways, and a leg each side of the incomer. */
+  shroud: { band: Box; legs: [Box, Box] };
   neutral: Box[];
   earth: Box[];
   fixings: [number, number][];
@@ -150,6 +159,7 @@ export interface PanParts {
 export function panParts(s: PanSpec, w: number, h: number): PanParts {
   const cx = w / 2;
   const len = panRailLength(s);
+  // The busbar from 33 mm down (v0.9 E379), its ways from 5 below.
   const bus = { x: cx - PAN_BUS / 2, y: TOP - 5, w: PAN_BUS, h: len + 10 };
   const cover = { x: cx - PAN_COVER / 2, y: TOP - 1, w: PAN_COVER, h: len + 2 };
   const left = cover.x - PAN_DEVICE;
@@ -162,18 +172,32 @@ export function panParts(s: PanSpec, w: number, h: number): PanParts {
     const row = Math.floor(i / 2) * s.poles;
     for (let k = 0; k < s.poles; k++) poles.push({ way: i + 1, line: k, side, x: side === "left" ? left : right, y: TOP + (row + k) * s.pitch, w: PAN_DEVICE, h: s.pitch });
   }
-  const low = TOP + len + GAP;
+  // The shroud under the ways: its band, and its legs either side of the incomer, which sits between them.
+  const bandY = TOP + len + 5;
+  const open = opening(s);
+  const legLen = legsOf(s);
+  const band = { x: cx - open / 2 - LEG, y: bandY, w: open + 2 * LEG, h: BAND };
+  const legs: [Box, Box] = [
+    { x: band.x, y: bandY + BAND, w: LEG, h: legLen },
+    { x: cx + open / 2, y: bandY + BAND, w: LEG, h: legLen },
+  ];
   const place = panSlot(s);
-  const slot = { x: cx - place.w / 2, y: low, ...place };
-  const pair = (n: number, x: number, bw: number, bh: number): Box[] => (n === 0 ? [] : n === 1 ? [{ x, y: low, w: bw, h: bh }] : [{ x, y: low, w: bw, h: bh }, { x: w - x - bw, y: low, w: bw, h: bh }]);
+  const slot = { x: cx - place.w / 2, y: bandY + BAND + Math.max(5, (legLen - place.h) / 2), ...place };
+  // A neutral bar under each leg, the first under the left; an earth bar down the right edge, then the left too.
+  const nLen = panBarLength(s.nHoles);
+  const neutral = legs.slice(0, s.nBars).map((l) => ({ x: l.x + (LEG - N_W) / 2, y: l.y + 5, w: N_W, h: nLen }));
+  const eLen = panBarLength(s.eHoles);
+  const eY = bandY + BAND + legLen - eLen;
+  const earth = [{ x: w - EDGE - E_W, y: eY, w: E_W, h: eLen }, { x: EDGE, y: eY, w: E_W, h: eLen }].slice(0, s.eBars);
   return {
     bus,
     cover,
     rails: [rail(left), rail(right)],
     poles,
     slot,
-    earth: pair(s.eBars, EDGE, E_W, panBarLength(s.eHoles)),
-    neutral: pair(s.nBars, EDGE + (s.eBars ? E_W + 28 : 0), N_W, panBarLength(s.nHoles)),
+    shroud: { band, legs },
+    earth,
+    neutral,
     fixings: [[s.fix, s.fix], [w - s.fix, s.fix], [s.fix, h - s.fix], [w - s.fix, h - s.fix]],
   };
 }

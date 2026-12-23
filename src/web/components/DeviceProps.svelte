@@ -434,12 +434,6 @@
           <label class="row">Incomer's poles
             <select value={String(s.incomerPoles)} onchange={(e) => setPan({ incomerPoles: num(e.currentTarget.value) as 3 | 4 })}><option value="4">4: with the neutral</option><option value="3">3</option></select>
           </label>
-          {#if s.incomer === "block"}
-            <!-- A block's place (v0.9 E187): the usual size till its device's own is typed. -->
-            <label class="row" title="The place its block takes: type its device's width and height. Empty, a usual one's to 250 A">Its size <span class="wh">
-              <input class="short" type="number" min="20" max="600" step="any" aria-label="Incomer's width, mm" value={s.incomerW ?? ""} placeholder={String(panSlot(s).w)} onchange={(e) => setPan({ incomerW: num(e.currentTarget.value) || undefined })} /> ×
-              <input class="short" type="number" min="20" max="600" step="any" aria-label="Incomer's height, mm" value={s.incomerH ?? ""} placeholder={String(panSlot(s).h)} onchange={(e) => setPan({ incomerH: num(e.currentTarget.value) || undefined })} /> mm</span></label>
-          {/if}
           {#each [["nBars", "nHoles", "Neutral bars"], ["eBars", "eHoles", "Earth bars"]] as const as [bars, holes, label] (bars)}
             <label class="row" title="How many: one on its left, or one each side; and the holes in each, which give its length">{label}
               <span class="wh">

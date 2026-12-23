@@ -65,7 +65,7 @@ describe("v0.9 E239: where you are", () => {
       }
     const heads = new Set(packs[0]!.map((p) => p.head));
     // Rails 13 and 25 since v0.9 E341's trunking and E343's M4 bar on C2 were numbered before them.
-    for (const h of ["Screwed down on backplate C1", "On PAN1, on backplate C1: its ways", "On rail 13, on backplate C2: terminal strip X0", "Cut-outs in the door", "On rail 25, on the left side"]) expect(heads).toContain(h);
+    for (const h of ["Screwed down on backplate C1", "On PAN1, on backplate C1: its ways", "On rail 13, on backplate C2: terminal strip X0", "Cut-outs in the door", "On rail 26, on the left side"]) expect(heads).toContain(h);
   });
 
   test("no title runs into the set's details at its right", () => {

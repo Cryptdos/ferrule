@@ -71,40 +71,8 @@ export type TogetherLine = { y: number } & (
   /** A row, its words carried on to lines under it (`more`) where they're too long for one. */
   | { t: "row"; what: string; more?: string[]; to?: string; na?: true }
   | { t: "foot"; text: string }
-  | { t: "guide"; box: LoomGuide }
 );
 
-/**
- * *Choosing a door loom* (v0.9 E269), guidance and no more, as the pack says what's to be done and leaves how to the
- * builder: a point by what it's about. The size is a rule of thumb, not from a standard.
- */
-export const LOOM_GUIDE: readonly (readonly [string, string])[] = [
-  ["Spiral wrap:", "a wire can leave it anywhere, and one can be added later."],
-  ["Braided sleeve:", "neater, but harder to add a wire to."],
-  ["Flexible conduit:", "the best protection, but stiffer, with a fitting at each end."],
-  ["Size:", "the bundle's diameter is about 1.2 × √(number of wires) × a wire's outside diameter. In 3 mm wire, 10 wires come to about 11 mm, 20 to 16, 30 to 20 and 50 to 25. Allow some spare."],
-  ["Wire:", "flexible only, with no joints where it bends. The door's earth bond is separate from it."],
-];
-/** The box, mm: at the right of the page, under the picture on the first page (its foot at most 125 mm down) or at its top. */
-export const GUIDE = { x: 210, r: 287, pad: 3, head: 6, gap: 1.4, under: 132 } as const;
-/** The box where it's drawn: its top and height, and its lines, a point's first starting with what it's about, in bold. */
-export interface LoomGuide {
-  y: number;
-  h: number;
-  lines: { y: number; lead?: string; text: string }[];
-}
-export function loomGuide(top: number): LoomGuide {
-  const w = GUIDE.r - GUIDE.x - 2 * GUIDE.pad;
-  const lines: LoomGuide["lines"] = [];
-  let y = top + GUIDE.pad + GUIDE.head + PACK_T;
-  for (const [lead, text] of LOOM_GUIDE) {
-    // Bold is a little wider than the measure: kept clear of the box's edge. A figure stays on its line with its unit.
-    const words = wrapWords(`${lead} ${text.replace(/(\d) mm\b/g, "$1\u0001mm")}`, w - 2).map((l) => l.replaceAll("\u0001", " "));
-    words.forEach((l, i) => lines.push({ y: y + i * PACK_LINE, ...(i ? { text: l } : { lead, text: l.slice(lead.length).trimStart() }) }));
-    y += words.length * PACK_LINE + GUIDE.gap;
-  }
-  return { y: top, h: y - GUIDE.gap - PACK_LINE + GUIDE.pad + 1 - top, lines };
-}
 
 /** Down as many pages as it takes: a list carried on has its heading again. The looms' box once, on their first page. */
 export function togetherPages(list: { into: string[]; looms?: string[]; bonds: [string, string][] }): TogetherLine[][] {
@@ -136,11 +104,7 @@ export function togetherPages(list: { into: string[]; looms?: string[]; bonds: [
   part("Into the enclosure", list.into.map((what) => ({ what })));
   const looms = list.looms ?? [];
   part(looms.length > 1 ? "Door looms" : "Door loom", looms.map((what) => ({ what })));
-  if (looms.length) {
-    // Beside the looms' lines, on the page they start on: under the picture on the first page.
-    const on = pages.findIndex((pg) => pg.some((l) => l.t === "sub" && l.text.startsWith("Door loom")));
-    pages[on]!.push({ t: "guide", y: 0, box: loomGuide(on ? TOGETHER.pic.y : GUIDE.under) });
-  }
+  // No *Choosing a door loom* box since v0.9 E269's ruling of 22 Dec 2026: the loom's a line item, its type the builder's.
   part("Bonding", list.bonds.map(([what, to]) => ({ what, to, na: true as const })));
   pages.at(-1)!.push({ t: "foot", text: "Sized to suit the panel. None of this is on the schematic.", y: y - 2 });
   return pages;

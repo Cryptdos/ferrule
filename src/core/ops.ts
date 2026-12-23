@@ -3574,8 +3574,8 @@ export function setHandleFree(project: Project, elId: string, free: boolean): vo
 
 /** Put a dimension on a GA sheet: its points along the axis, its line at `at` across it. */
 /**
- * The generic part (v0.4.x M5, v0.9 E226): an operator screen, a tray, a
- * grommet and the like, on no schematic, with a name, a tag, a size, a depth
+ * The generic part (v0.4.x M5, v0.9 E226): a tray, a bracket, a
+ * grommet and the like (a screen is plant: v0.9 E269), on no schematic, with a name, a tag, a size, a depth
  * and an optional cut-out. It prints its tag and is on the bill of materials.
  */
 export function addGaDevice(project: Project, pageId: string, d: { name: string; tag?: string; x: number; y: number; w: number; h: number; depth?: number; cutout?: string }): GaItem {
@@ -4388,7 +4388,7 @@ export function setPanelSet(project: Project, which: PanelSet, rows: PanelDataRo
 
 /** Change a generic GA size for this project (null: back to the generic one). */
 /** The panel's rules of thumb (v0.9 E9): a figure set, or null for its usual one. */
-export function setLayoutRules(project: Project, patch: { trunkingRoom?: number | null; spareRail?: number | null; markSpacing?: number | null; doorEdge?: number | null; doorThickness?: number | null; clampW?: number | null; plateW?: number | null; carrierW?: number | null; secondLabel?: "backplate" | "trunking" | "none" }): void {
+export function setLayoutRules(project: Project, patch: { trunkingRoom?: number | null; spareRail?: number | null; markSpacing?: number | null; doorEdge?: number | null; doorThickness?: number | null; clampW?: number | null; plateW?: number | null; carrierW?: number | null }): void {
   const r = { ...(project.layoutRules ?? {}) };
   const stripParts: string[] = ["clampW", "plateW", "carrierW"];
   for (const k of ["trunkingRoom", "spareRail", "markSpacing", "doorEdge", "doorThickness", "clampW", "plateW", "carrierW"] as const) {
@@ -4400,9 +4400,6 @@ export function setLayoutRules(project: Project, patch: { trunkingRoom?: number 
       throw new OpError(k === "spareRail" ? "Spare rail is a percentage, 0 to 100" : k === "doorThickness" ? "The door's thickness is in mm, more than 0" : "That figure is in mm, 0 or more");
     else r[k] = v;
   }
-  // Where the label beside a device goes (v0.9 E253): on the backplate unless said.
-  if (patch.secondLabel === "trunking") delete r.secondLabel;
-  else if (patch.secondLabel) r.secondLabel = patch.secondLabel;
   if (Object.keys(r).length) project.layoutRules = r;
   else delete project.layoutRules;
   // A strip with an end, a plate or a carrier that has no device is as long as they now make it (v0.9 E206).

@@ -108,11 +108,11 @@ describe("v0.9 E208: a pan's ways and lines are on its busbar's cover", () => {
     const lines = texts.filter((t) => t.s.startsWith("L"));
     expect(lines.length).toBe(24);
     for (const [i, t] of lines.entries()) expect([t.s, t.at]).toEqual([`L${p.poles[i]!.line + 1}`, lineAt(c, p.poles[i]!)]);
-    // All of it on the cover, so nothing on a way is over it.
-    for (const t of texts) expect(t.at[0] > c.x && t.at[0] < c.x + c.w && t.at[1] > c.y && t.at[1] < c.y + c.h).toBe(true);
+    // All of it on the cover, so nothing on a way is over it (the neutral bars' N discs aside, v0.9 E371).
+    for (const t of texts.filter((x) => x.s !== "N")) expect(t.at[0] > c.x && t.at[0] < c.x + c.w && t.at[1] > c.y && t.at[1] < c.y + c.h).toBe(true);
   });
   test("a board of single-pole ways has its numbers and no lines", () => {
-    expect(words({ poles: 1, ways: 12 }).texts.map((t) => t.s)).toEqual(Array.from({ length: 12 }, (_, i) => String(i + 1)));
+    expect(words({ poles: 1, ways: 12 }).texts.map((t) => t.s).filter((t) => t !== "N")).toEqual(Array.from({ length: 12 }, (_, i) => String(i + 1)));
   });
   test("its lines are in the colours of what feeds it, or brown, black and grey where nothing says", () => {
     const tags = (k: ReturnType<typeof buildKs01>) => {

@@ -83,7 +83,7 @@ describe("v0.9 E242: marked out by a centre line each", () => {
       [10, "DIN rail", 862, 88, false, 30, 720],
     ]);
     // What's screwed down: an outline in one row, no hole of its own to drill.
-    expect(mark!.outlines!.map((o) => [o.what, o.size, o.down, o.across])).toEqual([["PAN1", "350 × 471", [80, 551], [80, 430]]]);
+    expect(mark!.outlines!.map((o) => [o.what, o.size, o.down, o.across])).toEqual([["PAN1", "350 × 475", [80, 555], [80, 430]]]);
     expect(mark!.marks).toEqual([]);
     expect(buildPack(p).some((q) => q.of.startsWith("Backplate") && q.title.startsWith("Drill"))).toBe(false);
   });

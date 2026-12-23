@@ -75,11 +75,11 @@ describe("v0.9 E112: more done in one step", () => {
     const fitted = plates.flatMap((x) => x.items.filter((i) => i.heavy).map((i) => i.id));
     expect(new Set(fitted).size).toBe(fitted.length);
     // PAN1's own pages (v0.9 E153) aside, and the cutting out and the plates inside the door (v0.9 E163, E164).
-    expect(pack.filter((x) => !x.of.startsWith("Backplate C1") && x.title !== "Cut out" && x.title !== "Inside the door: label plates" && x.title !== "Mark out" && !x.title.startsWith("Drill")).length).toBeLessThan(48); // the top's two since v0.9 E222, a door switch and a light on the left side since v0.9 E209, a shelf since E196
+    expect(pack.filter((x) => !x.of.startsWith("Backplate C1") && x.title !== "Cut out" && x.title !== "Inside the door: label plates" && x.title !== "Mark out" && !x.title.startsWith("Drill")).length).toBeLessThan(50); // X19's pages since v0.9 E361; the top's two since v0.9 E222, a door switch and a light on the left side since v0.9 E209, a shelf since E196
   });
 });
 
 test("v0.9 E113: a fused terminal has its carrier outlined with its fuse on it", () => {
   expect(print).toContain('class="sp-carrier"');
-  expect(print).toContain('<line class="sp-fuse"');
+  expect(print).toContain('<rect class="sp-fuse"');
 });

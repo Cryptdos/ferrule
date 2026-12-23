@@ -1,0 +1,60 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { blockLine, stripLine } from "./stripnums";
+import { stripModel, levelStep, type StripBit } from "./partmodels";
+import type { Solid } from "./solids";
+
+const m = (t: string, size: number) => t.length * 0.62 * size;
+const web = (f: string) => readFileSync(new URL(`../web/components/${f}`, import.meta.url), "utf8");
+const flat = (ss: Solid[]): Solid[] => ss.flatMap((s) => (s.t === "group" ? flat(s.parts) : [s]));
+const words = (ss: Solid[]) => flat(ss).flatMap((s) => (s.t === "text" ? [s.s] : []));
+
+describe("v0.9 E361: a strip's numbers on one line, a block's levels stacked on it", () => {
+  test("short numbers read across, a block's levels upper first round the middle, a line between; nothing at its ends", () => {
+    const line = stripLine([{ words: ["12", "13", "14"], kinds: [], along: 5.2 }, { words: ["1"], kinds: [], along: 5.2 }], 80, m, 3);
+    expect(line.turned).toBe(false);
+    const b = blockLine({ words: ["12", "13", "14"], kinds: ["terminal", "terminal", "terminal"], along: 5.2 }, line.size, false, m);
+    expect(b.words.map((w) => w.text)).toEqual(["12", "13", "14"]);
+    expect(b.words[0]!.at).toBeLessThan(0);
+    expect(b.words[1]!.at).toBeCloseTo(0);
+    expect(b.seps.length).toBe(2);
+    // The whole group near the middle: within a fifth of the block's length either way.
+    for (const w of b.words) expect(Math.abs(w.at)).toBeLessThan(80 / 5);
+  });
+  test("a level's fuse or knife against its own number: the upper's above the group, a lower's below", () => {
+    const b = blockLine({ words: ["8", "9"], kinds: ["fuseTerminal", "terminal"], along: 6 }, 2, false, m);
+    expect(b.marks).toEqual([expect.objectContaining({ level: 0, kind: "fuseTerminal" })]);
+    expect(b.marks[0]!.at + b.marks[0]!.len / 2).toBeLessThan(b.words[0]!.at);
+    const c = blockLine({ words: ["41-9", "41-14", "41-19"], kinds: ["terminal", "disconnectTerminal", "terminal"], along: 5.2 }, 2, true, m);
+    expect(c.marks[0]!.level).toBe(1);
+    expect(c.marks[0]!.at - c.marks[0]!.len / 2).toBeGreaterThan(c.words[2]!.at);
+    // A knife a blade along the block: longer than it's wide.
+    expect(c.marks[0]!.len).toBeGreaterThan(c.marks[0]!.w * 3);
+  });
+  test("sheet-and-column numbers turn, and if one does they all do; turned, a block's levels end to end, upper first", () => {
+    const line = stripLine([{ words: ["25-51", "25-53"], kinds: [], along: 5.2 }, { words: ["1"], kinds: [], along: 5.2 }], 80, m, 3);
+    expect(line.turned).toBe(true);
+    const b = blockLine({ words: ["25-51", "25-53"], kinds: ["terminal", "terminal"], along: 5.2 }, line.size, true, m);
+    expect(b.words[0]!.at).toBeLessThan(b.words[1]!.at);
+    expect(b.words[1]!.at - b.words[0]!.at).toBeGreaterThan(m("25-51", line.size));
+  });
+  test("in 3D each level its own screws, colour and knife on its own step; every number on the middle marker, upper first", () => {
+    const bit: StripBit = { kind: "block", w: 5.2, h: 80, levels: 3, type: "plain", says: "41-9", lv: [{ type: "plain", says: "41-9", colour: "#8c949a" }, { type: "disconnect", says: "41-14", colour: "#8c949a" }, { type: "plain", says: "41-19", colour: "#2b62b8" }] };
+    const ss = flat(stripModel({ w: 5.2, h: 80, d: 60 }, [bit]));
+    expect(words(ss)).toEqual(["41-9", "41-14", "41-19"]);
+    // Six screws' heads (steel rounds), two a level.
+    expect(ss.filter((s) => s.t === "turned" && s.c === "#c9cdd1").length).toBe(6);
+    // The knife on the middle level's step.
+    const z1 = levelStep(1, 3, 60).z;
+    expect(ss.some((s) => s.t === "box" && s.c === "#e0792a" && Math.abs(s.z[0] - z1) < 0.01)).toBe(true);
+    // The lower level's colour on its step.
+    expect(ss.some((s) => s.t === "box" && s.c === "#2b62b8")).toBe(true);
+  });
+  test("drawn: the layout, the strip window and the pack read the one line; the knife a blade", () => {
+    expect(web("GaLayer.svelte")).toContain("stripLine(");
+    expect(web("GaLayer.svelte")).not.toContain("[0.13, 0.87, 0.3][n]");
+    expect(web("StripDrawing.svelte")).toContain("blockLine(");
+    expect(web("PackPrint.svelte")).toContain("blockLine(");
+    expect(web("PackPrint.svelte")).not.toContain("Each level's band (v0.9 E103)");
+  });
+});

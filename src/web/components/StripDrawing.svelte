@@ -3,15 +3,16 @@
    * A terminal strip drawn as it's built (v0.8 E316), left to right, to scale: a drawing of the strip, as a sheet is,
    * so its colours are its own (E260 exempts drawing components). Since v0.9 E74 each kind shows by its look, as the
    * build pack draws it: a feed-through grey, an earth green with its yellow stripe, a fused terminal with its fuse
-   * carrier, a disconnect with its orange knife; a block of two or three levels in bands, upper first, each band its
-   * own; end clamps and plates dark grey, the marker carrier white with the strip's name. Each terminal's marker, its
-   * tag, is at the top of its band, **reading left to right** (v0.9 E101): the strip is drawn as wide as that needs,
+   * carrier, a disconnect with its orange knife; end clamps and plates dark grey, the marker carrier white with the strip's
+   * name. A block's tags are on one marker along the middle, its levels stacked upper first (v0.9 E361), **reading left
+   * to right** (v0.9 E101): the strip is drawn as wide as that needs,
    * across the window, and scrolls where it's longer. A terminal with no device is edged in amber (v0.9 E144). Jumpers
    * (v0.9 E75) a red bar across their terminals, those offered dashed. A click on a piece picks its row; a device from
    * the window's list dropped on one is given to it (`ondrop`).
    */
   import { holdsTag, levelKinds, terminalSuits, type StripPiece, type StripRow } from "../../core/strips";
   import type { Element } from "../../core/model";
+  import { blockLine } from "../../core/stripnums";
 
   let {
     pieces,
@@ -68,6 +69,19 @@
   const fillOf = (k: string, bare: boolean) => (k === "clamp" || k === "plate" ? END : k === "carrier" ? "#ffffff" : k === "earthTerminal" ? "#7fb069" : bare ? "#dcd3bf" : "#c8ccd1");
   const mid = (i: number) => xs[i]! + (pieces[i]!.w * scale) / 2;
   let over: number | null = $state(null);
+  /** A jumper's level on its blocks (`foot`: how far down them its level ends). */
+  const levelOf = (j: { from: number; foot: number }) => Math.max(0, Math.round(j.foot * (pieces[j.from]?.levels ?? 1)) - 1);
+  const kindsOf = (p: StripPiece) => Array.from({ length: p.levels }, (_, n) => (p.terminals[n] ? terminalSuits(p.terminals[n]!) : p.device ? (levelKinds(p.device)[n] ?? "terminal") : "terminal"));
+  /** Each block's line (v0.9 E361), its jumpers placed and offered beside its levels' numbers (v0.9 E375). */
+  const lines = $derived(
+    pieces.map((p, i) => {
+      if (p.kind !== "block") return null;
+      const jumped = Array.from({ length: p.levels }, (_, n) => [...jumpers, ...offered].some((j) => i >= j.from && i <= j.to && levelOf(j) === n));
+      return blockLine({ words: Array.from({ length: p.levels }, (_, n) => (p.terminals[n] ? tag(p.terminals[n]!) : "spare")), kinds: kindsOf(p), along: Math.min((p.w * scale), 22), jumped, deep: BODY }, 11, false, (t, size) => t.length * 0.6 * size);
+    }),
+  );
+  /** Where a jumper's bar is across the strip: beside its level's numbers on its first block. */
+  const jumpY = (j: { from: number; foot: number }) => TOP + BODY / 2 + (lines[j.from]?.jumps.find((x) => x.level === levelOf(j))?.at ?? 0);
 
   /** The row picked last brought into the strip's view, where the strip scrolls. */
   let box: HTMLDivElement | undefined = $state();
@@ -110,25 +124,27 @@
         <title>{p.kind === "block" ? p.terminals.map(tag).join(" over ") + (p.device ? ` · ${p.device.name}` : " · no device") : p.kind === "carrier" ? `Marker carrier, ${name}` : p.kind === "clamp" ? `${p.device?.name ?? "End clamp"}${holdsTag(p) ? `, holding ${name}'s marker` : ""}` : "End plate"}</title>
         <rect {x} y={TOP} width={w} height={BODY} fill={fillOf(kindOf(p), bare)} class:on class:bare />
         {#if p.kind === "block"}
-          {@const lh = BODY / p.levels}
-          {#each Array.from({ length: p.levels }, (_, n) => n) as n (n)}
-            {@const y0 = TOP + lh * n}
-            {@const k = p.terminals[n] ? terminalSuits(p.terminals[n]!) : p.device ? (levelKinds(p.device)[n] ?? "terminal") : "terminal"}
-            {#if n > 0}<line class="level" x1={x} y1={y0} x2={x + w} y2={y0} />{/if}
-            {#if k === "earthTerminal" && kindOf(p) !== k}<rect class="earth" {x} y={y0} width={w} height={lh} />{/if}
-            {#if k === "earthTerminal"}<rect class="stripe" x={x + w * 0.06} y={y0 + 1} width={w * 0.14} height={lh - 2} />{/if}
-            <!-- Its marker, the terminal's tag, across the top of its band. -->
-            <rect class="marker" x={x + 3} y={y0 + 4} width={Math.max(0, w - 6)} height={MARK} />
-            <text x={x + w / 2} y={y0 + 4 + MARK / 2} class="num" text-anchor="middle" dominant-baseline="central">{p.terminals[n] ? tag(p.terminals[n]!) : "spare"}</text>
-            {@const by = y0 + MARK + 8}
-            {@const bh = Math.min(30, lh - MARK - 22)}
-            {#if k === "fuseTerminal"}
+          <!-- Its numbers on one line along the middle (v0.9 E361): its levels together on one marker, upper first, a line
+               between; a level's fuse or knife against its own number, the upper's above and a lower's below, the knife a
+               blade along the block. -->
+          {@const kinds = kindsOf(p)}
+          {@const bl = lines[i]!}
+          {@const cy = TOP + BODY / 2}
+          {@const half = (bl.words.length * 11 * 1.35) / 2}
+          {#if kinds.includes("earthTerminal")}<rect class="stripe" x={x + w * 0.06} y={TOP + 1} width={w * 0.14} height={BODY - 2} />{/if}
+          <rect class="marker" x={x + 3} y={cy - half - 2} width={Math.max(0, w - 6)} height={half * 2 + 4} />
+          {#each bl.words as t, n (n)}
+            <text x={x + w / 2} y={cy + t.at} class="num" text-anchor="middle" dominant-baseline="central">{t.text}</text>
+          {/each}
+          {#each bl.seps as sy, n (n)}<line class="level" x1={x + 6} y1={cy + sy} x2={x + w - 6} y2={cy + sy} />{/each}
+          {#each bl.marks as m (m.level)}
+            {#if m.kind === "fuseTerminal"}
               <!-- Its fuse carrier, its fuse across it. -->
-              <rect class="carrier" x={x + w * 0.14} y={by} width={w * 0.72} height={bh} />
-              <rect class="fuse" x={x + w * 0.28} y={by + bh * 0.32} width={w * 0.44} height={bh * 0.36} />
-            {:else if k === "disconnectTerminal"}
-              <!-- Its knife, orange. -->
-              <rect class="knife" x={x + w * 0.12} y={by + bh * 0.3} width={w * 0.76} height={Math.min(11, bh * 0.5)} />
+              <rect class="carrier" x={x + w / 2 - m.w / 2} y={cy + m.at - m.len / 2} width={m.w} height={m.len} />
+              <rect class="fuse" x={x + w / 2 - m.w * 0.3} y={cy + m.at - m.len * 0.32} width={m.w * 0.6} height={m.len * 0.64} />
+            {:else}
+              <!-- Its knife, orange, a blade along the block. -->
+              <rect class="knife" x={x + w / 2 - m.w / 2} y={cy + m.at - m.len / 2} width={m.w} height={m.len} />
             {/if}
           {/each}
         {:else if holdsTag(p) && w > 7}
@@ -140,10 +156,10 @@
     {/each}
     <!-- Jumpers across their terminals: placed solid, offered dashed. -->
     {#each offered as j, n (n)}
-      <rect class="jumper offered" x={mid(j.from) - 4} y={TOP + BODY * j.foot - 14} width={mid(j.to) - mid(j.from) + 8} height={7}><title>{j.title}</title></rect>
+      <rect class="jumper offered" x={mid(j.from) - 4} y={jumpY(j) - 3.5} width={mid(j.to) - mid(j.from) + 8} height={7}><title>{j.title}</title></rect>
     {/each}
     {#each jumpers as j, n (n)}
-      <rect class="jumper" x={mid(j.from) - 4} y={TOP + BODY * j.foot - 14} width={mid(j.to) - mid(j.from) + 8} height={7}><title>{j.title}</title></rect>
+      <rect class="jumper" x={mid(j.from) - 4} y={jumpY(j) - 3.5} width={mid(j.to) - mid(j.from) + 8} height={7}><title>{j.title}</title></rect>
     {/each}
     <!-- The rail under it. -->
     <rect class="rail" x={PAD - 4} y={TOP + BODY + 6} width={Math.max(0, total * scale + 8)} height={8} />

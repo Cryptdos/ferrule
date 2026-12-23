@@ -62,15 +62,17 @@ describe("v0.9 E284: covers over a pan assembly's unused ways", () => {
     const free = panFreePoles(p, asm);
     const m = panModel({ w: asm.w, h: asm.h, d: 105 }, spec, pp, PAN_COLOURS, free);
     const yellow = m.filter((x) => x.t === "box" && x.c === TONE.yellow);
-    expect(yellow.length).toBe(free.length + spec.eBars * 2);
+    // The earth bars screwed straight down since v0.9 E371: no yellow feet.
+    expect(yellow.length).toBe(free.length);
     const marks = m.filter((x) => x.t === "paths");
-    expect(marks).toHaveLength(free.length);
+    // And an earth disc's mark by each earth bar's foot (v0.9 E371).
+    expect(marks).toHaveLength(free.length + spec.eBars);
     const b = wayCoverBox(pp, free[0]!);
     expect([b.w, free[0]!.side === "left" ? b.x + b.w : b.x]).toEqual([WAY_COVER, free[0]!.side === "left" ? pp.cover.x : pp.cover.x + pp.cover.w]);
     // On the panel's own 3D view, with what's given its way.
     const v = panel3d(p)!;
     const pan = v.blocks.find((x) => x.id === asm.id)!;
-    expect(pan.model!.filter((x) => x.t === "paths")).toHaveLength(15);
+    expect(pan.model!.filter((x) => x.t === "paths")).toHaveLength(17);
   });
   test("on a layout each is an outline with its triangle, not filled", () => {
     const g = readFileSync("src/web/components/GaLayer.svelte", "utf8");
@@ -84,5 +86,17 @@ describe("v0.9 E284: covers over a pan assembly's unused ways", () => {
     const ks = buildKs01(null).project;
     expect(panFreePoles(ks, ks.pages.flatMap((pg) => pg.gaItems ?? []).find((it) => it.kind === "assembly")!)).toHaveLength(13);
     expect(inventory(ks).parts.find((x) => x.what === "Way cover")).toMatchObject({ n: "13", tags: "PAN1" });
+  });
+});
+
+describe("v0.9 E284, ruled 22 Dec 2026: the way covers on the bill of materials", () => {
+  test("one a pole left uncovered, the pan's tag by it; the inventory's line from it, once", async () => {
+    const { buildKs01 } = await import("../bench/ks01");
+    const { billOfMaterials } = await import("./schedules");
+    const { inventory } = await import("./inventory");
+    const { project } = buildKs01(null);
+    const row = billOfMaterials(project).find((r) => r.item === "Way cover")!;
+    expect([row.quantity, row.tags]).toEqual([13, "PAN1"]);
+    expect(inventory(project).parts.filter((p) => p.what === "Way cover").map((p) => p.n)).toEqual(["13"]);
   });
 });

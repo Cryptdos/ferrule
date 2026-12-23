@@ -79,10 +79,13 @@ describe("v0.9 E187: a block switch disconnector, a third style", () => {
     expect([panSlot(PAN_START), panSlot(b), panSlot({ ...b, incomerPoles: 3 })]).toEqual([{ w: 72, h: 90 }, { w: 140, h: 136 }, { w: 140, h: 136 }]);
     expect(panSlot({ ...b, incomerW: 230, incomerH: 260 })).toEqual({ w: 230, h: 260 });
     const [was, now, own] = [panSize(PAN_START), panSize(b), panSize({ ...b, incomerW: 230, incomerH: 260 })];
-    expect(now.w).toBeGreaterThan(was.w);
+    // As wide as the common design's 350 at least (v0.9 E379).
+    expect(now.w).toBeGreaterThanOrEqual(was.w);
     expect(now.d).toBeGreaterThan(was.d);
     // A block's slot 136 high is shorter than the pan its ways make, so its height stays (v0.9 E271).
-    expect([own.w - now.w, own.h - now.h]).toEqual([90, 90]);
+    // A bigger one widens the shroud's opening and lengthens its legs (v0.9 E379).
+    expect(own.w).toBeGreaterThan(now.w);
+    expect(own.h).toBeGreaterThan(now.h);
     // Clear of its bars, on both sides, and inside its outline.
     for (const [s, z] of [[b, now], [{ ...b, incomerW: 230, incomerH: 260 }, own]] as const) {
       const p = panParts(s, z.w, z.h);
@@ -90,7 +93,8 @@ describe("v0.9 E187: a block switch disconnector, a third style", () => {
       expect(p.slot.y + p.slot.h).toBeLessThan(z.h);
     }
     // Its size is a block's alone; read from a file, a size no block could be isn't one.
-    expect(parsePan({ incomer: "block", incomerW: 230, incomerH: 4 })).toEqual({ ...b, incomerW: 230 });
+    // Its size isn't kept on its device since v0.9 E370: its place is its feeding device's, from Draft.
+    expect(parsePan({ incomer: "block", incomerW: 230, incomerH: 4 })).toEqual(b);
     expect(parsePan({ incomer: "switch", incomerW: 230 })).toEqual(PAN_START);
   });
   test("a pan's device's size, its depth too, follows its incomer until it's typed", () => {

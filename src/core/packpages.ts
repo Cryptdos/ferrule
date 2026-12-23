@@ -53,13 +53,19 @@ const TOP = 30;
 const BOTTOM = 200;
 /** *Tick when done* at a page's foot (v0.9 E252): its rule and heading, and a row of it, mm; its lines flow across the page. */
 export const DONE = { x: 10, w: 277, head: 10, row: 5.2, box: 5, gap: 9 } as const;
+/**
+ * Each step's *Initials* (v0.9 E346): one box at the right of its *Tick when done*, where the work changes hands, no
+ * date (the last page's *Built by* and *Checked by* have theirs). Its lines keep clear of it.
+ */
+export const INITIALS = { w: 28, h: 9, label: 4 } as const;
+const DONE_ROOM = DONE.w - INITIALS.w - 6;
 /** Where each of its lines goes: mm from its left, and on which row. */
 export function doneRows(lines: readonly string[]): { text: string; x: number; row: number }[] {
   let x = 0;
   let row = 0;
   return lines.map((text) => {
     const w = DONE.box + textWidth(text, PACK_T);
-    if (x && x + w > DONE.w) {
+    if (x && x + w > DONE_ROOM) {
       x = 0;
       row++;
     }
@@ -69,7 +75,7 @@ export function doneRows(lines: readonly string[]): { text: string; x: number; r
   });
 }
 /** How much of a page's foot it takes, mm; none, nothing. */
-export const doneTall = (lines: readonly string[] | undefined): number => (lines?.length ? DONE.head + DONE.row * (doneRows(lines).at(-1)!.row + 1) : 0);
+export const doneTall = (lines: readonly string[] | undefined): number => (lines?.length ? Math.max(DONE.head + DONE.row * (doneRows(lines).at(-1)!.row + 1), DONE.head + INITIALS.h) : 0);
 /** The foot of what's over it. */
 export const footOf = (pg: { done?: string[] }): number => BOTTOM - doneTall(pg.done);
 /** What the list's own heading and its head row take, mm. */
@@ -538,7 +544,7 @@ export function railDrawn(rail: PackRail, band: { x: number; w: number; y: numbe
       ends[level] = box.x + half;
       fig = { x: box.x, y: low + 4.2 + level * 3.3, level, text };
     }
-    const second = rail.second && !part.strip && !part.alone && part.tag ? { second: { ...tag, y: mid - over * k - 0.9 - tag.h } } : {};
+    const second = rail.second && !part.strip && part.tag ? { second: { ...tag, y: mid - over * k - 0.9 - tag.h } } : {};
     return { part, box, no: { x: cx, y, size, up: noUp }, tag, ...second, ...(fig ? { fig } : {}) };
   });
   return { k, rail: { x: band.x, y: mid - 17.5 * k, w: rail.long * k, h: 35 * k }, parts, low, levels: Math.max(1, ends.length) };

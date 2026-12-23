@@ -6,16 +6,17 @@
    * beside what they measure, a level further out where a figure would touch another (`dimLevels`). Each device's
    * arrow, the way up it's fitted (E378), is drawn here as on screen.
    */
-  import { CAP_HEIGHT } from "../../core/textwidth";
+  import { CAP_HEIGHT, textWidth } from "../../core/textwidth";
+  import { blockLine } from "../../core/stripnums";
   import { cornersIn, platePath } from "../../core/plateshape";
   import type { Project } from "../../core/model";
   import { buildPack, cellLines, dimLevels, ovalCentres, placeNumbers, PACK_NO_R, PACK_ROW, RAIL_LIST, railColumns, DIM_GAP, DIM_STEP, type PackDim, type PackItem, type PackMark, type PackPage, type PackRow, type PackRun, type StripStep } from "../../core/buildpack";
   import { INV } from "../../core/inventory";
-  import { FINISH, GUIDE, thisPack, TOGETHER, type BondPicture } from "../../core/packend";
+  import { FINISH, thisPack, TOGETHER, type BondPicture } from "../../core/packend";
   import { exportDetails } from "../../core/titleblock";
   import ExportHead from "./ExportHead.svelte";
   import { PLATES_BOTTOM, PLATES_PAGE, PLATES_TOP } from "../../core/platesheet";
-  import { DONE, doneRows, footOf, listColumns, listRoom, listTall, LIST_ROW, wherePlace, WHERE_CUT, WHERE_IN, markFrame, packLegend, pageKey, placeLetters, runNumbers, wideFrame, wrapWords, railDrawn, RAIL_PAGE, EDGE_STEP, EDGE_T, LETTER_T, PACK_LIST, PACK_MARKS, PACK_WHERE, RUN_NO_R, WIDE, type ListRow, type MarkFrame, type PackGlyph, type PackWhere, type ShortForm } from "../../core/packpages";
+  import { DONE, INITIALS, doneRows, footOf, listColumns, listRoom, listTall, LIST_ROW, wherePlace, WHERE_CUT, WHERE_IN, markFrame, packLegend, pageKey, placeLetters, runNumbers, wideFrame, wrapWords, railDrawn, RAIL_PAGE, EDGE_STEP, EDGE_T, LETTER_T, PACK_LIST, PACK_MARKS, PACK_WHERE, RUN_NO_R, WIDE, type ListRow, type MarkFrame, type PackGlyph, type PackWhere, type ShortForm } from "../../core/packpages";
 
   /** `shots`: the finished panel, its door shut and open (v0.9 E160); none, and there's no front page. */
   let { project, shots = [] }: { project: Project; shots?: string[] } = $props();
@@ -72,6 +73,16 @@
     // Beside it, where the plate is on the panel (v0.9 E172).
     const k = Math.min((STRIP_L.w - PACK_WHERE.w - 3) / area.w, h / area.h);
     return { x: STRIP_L.x, y: y0, k, top };
+  }
+  /** A piece's line in the strip's picture (v0.9 E361), its jumpers beside its levels' numbers (v0.9 E375). */
+  function packLine(st: StripStep, i: number, w: number) {
+    const q = st.pic[i]!;
+    const lvl = (j: { from: number; foot: number }) => Math.max(0, Math.round(j.foot * (st.pic[j.from]?.levels ?? 1)) - 1);
+    const words = q.kinds.map((_, n) => q.tags[n] ?? "");
+    const room = words.reduce((a, t) => a + textWidth(t, 1), 0) + 0.6 * Math.max(0, words.length - 1);
+    const size = Math.min(T, w * 0.8, (STRIP_PIC.h * 0.5) / Math.max(0.1, room));
+    const jumped = q.kinds.map((_, n) => st.jumpers.some((j) => i >= j.from && i <= j.to && lvl(j) === n));
+    return { size, bl: blockLine({ words, kinds: q.kinds, along: Math.min(w, 4.5), jumped, deep: STRIP_PIC.h }, size, true, textWidth), lvl };
   }
   function stripPic(st: StripStep): { xs: number[]; k: number; w: number } {
     const total = st.pic.reduce((a, q) => a + q.w, 0) || 1;
@@ -440,6 +451,9 @@
         <rect class="tick" x={DONE.x + l.x} y={y + DONE.head + l.row * DONE.row} width="3" height="3" />
         <text class="cell" x={DONE.x + l.x + DONE.box} y={y + DONE.head + l.row * DONE.row + 2.4}>{l.text}</text>
       {/each}
+      <!-- *Initials* (v0.9 E346): one box a step, at the right of its list; no date. -->
+      <text class="cell b" x={DONE.x + DONE.w - INITIALS.w} y={y + 7.2}>Initials</text>
+      <rect class="tick" x={DONE.x + DONE.w - INITIALS.w} y={y + DONE.head - 1.6} width={INITIALS.w} height={INITIALS.h} />
     {/if}
 
     {#if pg.inventory}
@@ -716,12 +730,6 @@
       {#each pg.together.lines as l, i (i)}
         {#if l.t === "sub"}<text class="cell b" x={G.x} y={l.y}>{l.text}</text>
         {:else if l.t === "foot"}<text class="note" x={G.x} y={l.y}>{l.text}</text>
-        {:else if l.t === "guide"}
-          <!-- *Choosing a door loom* (v0.9 E269): guidance, set apart from the steps, with nothing in it to tick. -->
-          {@const g = l.box}
-          <rect class="guide" x={GUIDE.x} y={g.y} width={GUIDE.r - GUIDE.x} height={g.h} />
-          <text class="cell b" x={GUIDE.x + GUIDE.pad} y={g.y + GUIDE.pad + 2.4}>Choosing a door loom</text>
-          {#each g.lines as gl, n (n)}<text class="cell" x={GUIDE.x + GUIDE.pad} y={gl.y}>{#if gl.lead}<tspan class="b">{gl.lead}</tspan>{" "}{/if}{gl.text}</text>{/each}
         {:else}
           {@const more = l.more ?? []}
           <rect class="tick" x={G.x + 1} y={l.y - 2.4} width="3" height="3" />
@@ -871,29 +879,38 @@
         {@const w = q.w * sp.k}
         <g class="sp {q.at}">
           <rect class="sp-body {q.kind}" {x} y={py} width={w} height={STRIP_PIC.h} />
-          {#each q.kinds as k, n (n)}
-            <!-- Each level's band (v0.9 E103): its kind's look, its marker at its top. -->
-            {@const bh = STRIP_PIC.h / Math.max(1, q.levels)}
-            {@const by = py + bh * n}
-            {#if n > 0}<line class="sp-level" x1={x} y1={by} x2={x + w} y2={by} />{/if}
-            {#if k === "earthTerminal" && q.at === "now"}<rect class="sp-stripe" x={x + w * 0.08} y={by + 0.3} width={w * 0.18} height={bh - 0.6} />{/if}
-            {#if k === "fuseTerminal"}
-              <!-- Its carrier, outlined, with its fuse on it (v0.9 E113): a small rectangle, its element a line through it. -->
-              {@const cy = by + bh * 0.52}
-              {@const ch = bh * 0.3}
-              {@const fw = w * 0.34}
-              <rect class="sp-carrier" x={x + w * 0.1} y={cy} width={w * 0.8} height={ch} />
-              <rect class="sp-fuse" x={x + (w - fw) / 2} y={cy + ch * 0.2} width={fw} height={ch * 0.6} />
-              <line class="sp-fuse" x1={x + w / 2} y1={cy + ch * 0.06} x2={x + w / 2} y2={cy + ch * 0.94} />
+          {#if q.kinds.length}
+            <!-- Its numbers on one line along its middle (v0.9 E361), turned to read along it, its levels end to end, upper
+                 first nearest its top, a short line between; a level's fuse or knife against its own number, the upper's
+                 above and a lower's below, the knife a blade along the block. -->
+            {@const pl = packLine(st, i, w)}
+            {@const size = pl.size}
+            {@const bl = pl.bl}
+            {@const cx = x + w / 2}
+            {@const cy = py + STRIP_PIC.h / 2}
+            {#if q.kinds.includes("earthTerminal") && q.at === "now"}<rect class="sp-stripe" x={x + w * 0.08} y={py + 0.3} width={w * 0.18} height={STRIP_PIC.h - 0.6} />{/if}
+            {#each bl.marks as m (m.level)}
+              {#if m.kind === "fuseTerminal"}
+                <rect class="sp-carrier" x={cx - Math.min(w * 0.8, m.w) / 2} y={cy + m.at - m.len / 2} width={Math.min(w * 0.8, m.w)} height={m.len} />
+                <rect class="sp-fuse" x={cx - Math.min(w * 0.8, m.w) * 0.3} y={cy + m.at - m.len * 0.32} width={Math.min(w * 0.8, m.w) * 0.6} height={m.len * 0.64} />
+              {:else}
+                <rect class="sp-knife" x={cx - m.w / 2} y={cy + m.at - m.len / 2} width={m.w} height={m.len} />
+              {/if}
+            {/each}
+            {#if w > size * 0.9}
+              {#each bl.words as t, n (n)}
+                <text class="sp-tag" x={cx} y={cy + t.at} transform="rotate(-90 {cx} {cy + t.at})" font-size={size} text-anchor="middle" dominant-baseline="central">{t.text}</text>
+              {/each}
+              {#each bl.seps as sy, n (n)}<line class="sp-level" x1={cx - bl.sepHalf} y1={cy + sy} x2={cx + bl.sepHalf} y2={cy + sy} />{/each}
             {/if}
-            {#if k === "disconnectTerminal"}<rect class="sp-knife" x={x + w * 0.1} y={by + bh * 0.66} width={w * 0.8} height={bh * 0.08} />{/if}
-            {#if q.tags[n] && w > T * 0.9}<text class="sp-tag" x={x + w / 2 + T * 0.3} y={by + 1} transform="rotate(90 {x + w / 2 + T * 0.3} {by + 1})" font-size={Math.min(T, w * 0.8)}>{q.tags[n]}</text>{/if}
-          {/each}
+          {/if}
           {#if q.named && w > T * 0.9}<text class="sp-tag" class:onclamp={q.kind === "clamp" && q.at === "now"} x={x + w / 2 + T * 0.3} y={py + 1} transform="rotate(90 {x + w / 2 + T * 0.3} {py + 1})" font-size={Math.min(T, w * 0.8)}>{st.name}</text>{/if}
         </g>
       {/each}
       {#each st.jumpers as j, i (i)}
-        <rect class="sp-jumper {j.at}" x={sp.xs[j.from]! + (st.pic[j.from]!.w * sp.k) / 2 - 0.6} y={py + STRIP_PIC.h * j.foot - 3} width={sp.xs[j.to]! - sp.xs[j.from]! + ((st.pic[j.to]!.w - st.pic[j.from]!.w) * sp.k) / 2 + 1.2} height="1.6" />
+        {@const pl = packLine(st, j.from, st.pic[j.from]!.w * sp.k)}
+        {@const jy = py + STRIP_PIC.h / 2 + (pl.bl.jumps.find((x) => x.level === pl.lvl(j))?.at ?? 0)}
+        <rect class="sp-jumper {j.at}" x={sp.xs[j.from]! + (st.pic[j.from]!.w * sp.k) / 2 - 0.6} y={jy - 0.8} width={sp.xs[j.to]! - sp.xs[j.from]! + ((st.pic[j.to]!.w - st.pic[j.from]!.w) * sp.k) / 2 + 1.2} height="1.6" />
       {/each}
       <rect class="sp-rail" x={sp.xs[0]! - 1} y={py + STRIP_PIC.h + 1} width={sp.w + 2} height="2" />
     {:else if f && pg.area}

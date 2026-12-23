@@ -3290,7 +3290,7 @@ export function leverFouls(project: Project, page: Page): { it: GaItem; over: Ga
 
 /** The panel's figures (v0.9 E9): room from trunking to a rail's parts, mm, and a rail's spare length, %. */
 export const LAYOUT_RULES = { trunkingRoom: 25, spareRail: 20, markSpacing: 15, doorEdge: 25, doorThickness: 2, clampW: STRIP_PART_W.clamp, plateW: STRIP_PART_W.plate, carrierW: STRIP_PART_W.carrier } as const;
-export function layoutRules(project: Pick<Project, "layoutRules">): { trunkingRoom: number; spareRail: number; markSpacing: number; doorEdge: number; doorThickness: number; clampW: number; plateW: number; carrierW: number; secondLabel: "backplate" | "trunking" | "none" } {
+export function layoutRules(project: Pick<Project, "layoutRules">): { trunkingRoom: number; spareRail: number; markSpacing: number; doorEdge: number; doorThickness: number; clampW: number; plateW: number; carrierW: number } {
   const r = project.layoutRules ?? {};
   return {
     trunkingRoom: r.trunkingRoom ?? LAYOUT_RULES.trunkingRoom,
@@ -3301,8 +3301,6 @@ export function layoutRules(project: Pick<Project, "layoutRules">): { trunkingRo
     clampW: r.clampW ?? LAYOUT_RULES.clampW,
     plateW: r.plateW ?? LAYOUT_RULES.plateW,
     carrierW: r.carrierW ?? LAYOUT_RULES.carrierW,
-    // On the trunking above it to start (v0.9 E286, turning round E253's backplate).
-    secondLabel: r.secondLabel ?? "trunking",
   };
 }
 
