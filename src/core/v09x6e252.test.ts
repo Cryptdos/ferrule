@@ -59,7 +59,7 @@ describe("v0.9 E252: tick when done", () => {
     expect(JSON.stringify(buildPack(p).at(-1)!.finish)).not.toMatch(/laid on it|plate's fixings/);
   });
   test("what fits parts: held and labelled, by *Second label*; label plates by their own line; a strip has its markers", () => {
-    expect(of(ks, /^On rail 12$/)[0]!.done).toEqual(["Every part held, the right way up", LABELS]);
+    expect(of(ks, /^On rail 2, cut piece 12$/)[0]!.done).toEqual(["Every part held, the right way up", LABELS]);
     expect(of(ks, /^Screwed down$/).find((q) => q.of === "Left side")!.done).toEqual([...DRILL, "Every part held, the right way up", LABELS]);
     expect(of(ks, /^The door: label plates/).filter((q) => q.done).map((q) => q.done)).toEqual([["Label plates on, as the drawings"]]);
     expect(of(ks, /^The door: what's fitted/).at(-1)!.done).toEqual(["Every part held, the right way up", "Device labels on: one inside the door, above each"]);

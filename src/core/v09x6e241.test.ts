@@ -35,7 +35,8 @@ describe("v0.9 E241: what goes on one rail is one step, on one page", () => {
       const pack = buildPack(p);
       const strips = pack.flatMap((q, i) => (q.rail?.parts ?? []).filter((x) => x.strip && x.here).map((x) => ({ x, i, title: q.title })));
       for (const s of strips) {
-        const at = pack.findIndex((q) => q.title === `${s.title.replace(" (continued)", "")}: terminal strip ${s.x.tag}`);
+        // Its rail's page names the rail and its cut piece; the strip's names the rail alone (v0.9 E390).
+        const at = pack.findIndex((q) => q.title === `${s.title.replace(" (continued)", "").replace(/, cut piece \d+$/, "")}: terminal strip ${s.x.tag}`);
         expect(at).toBeGreaterThan(s.i);
         expect(pack.slice(s.i + 1, at).every((q) => q.rail?.id === pack[s.i]!.rail!.id || q.strip)).toBe(true);
       }
