@@ -1,6 +1,6 @@
 /**
- * The generic part (v0.9 E226, R52): what's purely physical and on no schematic (a grommet, a tray, a bracket; a screen is plant,
- * v0.9 E269's ruling of 22 Dec 2026), mocked up on the panel with its size, its depth and its cut-out. It's never a part or a device of its
+ * The generic part (v0.9 E226, R52): what's purely physical and on no schematic (a grommet, a tray, a bracket, a drawing pocket, a
+ * louvre; never an operator screen, which is plant, v0.9 E373), mocked up on the panel with its size, its depth and its cut-out. It's never a part or a device of its
  * own. One on a backplate can have another part standing on it (a tray with a UPS, v0.9 E196): the part's foot is on its
  * top edge, it goes with it, and the pack doesn't mark it out as screwed down.
  *

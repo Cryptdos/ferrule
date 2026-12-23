@@ -52,7 +52,7 @@ export const GA_TOOLS: { tool: GaToolKey; kind: GaItem["kind"]; name: string; ic
   { tool: "ga-trunking", kind: "trunking", name: "Trunking", icon: "trunking", how: "Click where it starts, then where it ends, at the width in use; it butts up to the runs it meets." },
   { tool: "ga-dim", kind: "dim", name: "Dimension", icon: "dimension", how: "Click each point (it snaps to edges and middles), then double-click where the line goes." },
   { tool: "ga-label", kind: "label", name: "Label plate", icon: "plate", how: "Click where it goes on the door; set its text and size in its properties." },
-  { tool: "ga-device", kind: "device", name: "Generic part", icon: "plate", how: "Click where it goes: what's purely physical and on no schematic: a tray, a bracket, a grommet. Set its name, tag, size, depth and cut-out in its properties; another part can stand on it." },
+  { tool: "ga-device", kind: "device", name: "Generic part", icon: "plate", how: "Click where it goes: what's purely physical and on no schematic: a tray, a bracket, a grommet, a drawing pocket, a louvre. Set its name, tag, size, depth and cut-out in its properties; another part can stand on it." },
   { tool: "ga-detail", kind: "detail", name: "Detail", icon: "detail", how: "Drag a box round an area to show it larger on a layout sheet; give it a title in its properties." },
   // An earth bar (v0.8 E149): a part of its own, with no tag. Last, so the number keys pick what they did.
   { tool: "ga-earthbar", kind: "earthbar", name: "Earth bar", icon: "earthbar", how: "Click where it goes on the backplate; pick its thread and ways in its properties." },
