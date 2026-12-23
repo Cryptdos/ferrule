@@ -10,7 +10,8 @@ describe("v0.9 E55, then E288: Renumber's prefix is a box of its own letters", (
   test("no classes to pick and no Other… to open: the letters are typed, always (v0.9 E288)", () => {
     const s = read("PlantSetUp.svelte");
     expect(s.includes("PLANT_CLASSES")).toBe(false);
-    expect(s.includes('placeholder="e.g. SEF, AHU, DPS"')).toBe(true);
+    // Its Prefix box went with *By Renumber* (v0.9 E355).
+    expect(s.includes('placeholder="e.g. SEF, AHU, DPS"')).toBe(false);
   });
 });
 

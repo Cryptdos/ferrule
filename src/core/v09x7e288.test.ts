@@ -120,7 +120,8 @@ describe("E288: plant's letters are typed", () => {
   test("Plant set up's Prefix is a box, and a controller's Properties has none", () => {
     const setUp = src("../web/components/PlantSetUp.svelte");
     expect(setUp).not.toMatch(/PLANT_CLASSES|otherPrefix|ownPrefix/);
-    expect(setUp).toContain('placeholder="e.g. SEF, AHU, DPS"');
+    // Its Prefix box went with *By Renumber* (v0.9 E355): a plant's tag is typed whole.
+    expect(setUp).not.toContain('placeholder="e.g. SEF, AHU, DPS"');
     expect(src("../web/components/ControllerProps.svelte")).not.toMatch(/Prefix/);
   });
 
