@@ -152,7 +152,8 @@ describe("v0.9 E4: a panel's sides, and its depth", () => {
     const { p } = ks();
     const pages = buildPack(p).filter((x) => x.of === "Right side");
     // Marked out by itself, cut out (a rectangle isn't drilled: v0.9 E163), then fitted (v0.9 E10's routine).
-    expect(pages.map((x) => x.title)).toEqual(["Mark out", "Cut out", "The right side: what's fitted"]);
+    // The fan, then KS-01's louvre under it (v0.9 E358), a step each.
+    expect(pages.map((x) => x.title)).toEqual(["Mark out", "Cut out", "The right side: what's fitted", "The right side: what's fitted"]);
     expect(pages[2]!.rows[0]!.what).toContain("M29-33");
   });
 
