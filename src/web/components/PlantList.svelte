@@ -55,9 +55,10 @@
   function loadPrefs(): Prefs {
     try {
       const v = JSON.parse(localStorage.getItem(PREFS) ?? "{}");
-      return { sort: PLANT_SORTS.some((x) => x.key === v.sort) ? v.sort : "tag", desc: v.desc === true, compact: v.compact === true };
+      // *Compact* on to start (v0.9 E363), then as you leave it, kept on this machine.
+      return { sort: PLANT_SORTS.some((x) => x.key === v.sort) ? v.sort : "tag", desc: v.desc === true, compact: v.compact !== false };
     } catch {
-      return { sort: "tag", desc: false, compact: false };
+      return { sort: "tag", desc: false, compact: true };
     }
   }
   let prefs: Prefs = $state(loadPrefs());

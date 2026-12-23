@@ -15,7 +15,8 @@ describe("E318: the bar's edge drags; Compact", () => {
   });
   test("Compact: a switch at the head, remembered; two lines narrow, one line in named columns wide", () => {
     const s = src("PlantList.svelte");
-    expect(s).toContain("compact: v.compact === true");
+    // On to start since v0.9 E363.
+    expect(s).toContain("compact: v.compact !== false");
     expect(s).toContain('<div class="plist" class:compact={prefs.compact}>');
     expect(s).toContain('<span>Tag</span><span>Description</span><span>Points</span>');
     expect(s).toContain("@container (min-width: 560px)");
