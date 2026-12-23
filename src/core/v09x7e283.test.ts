@@ -20,7 +20,7 @@ describe("v0.9 E283: a fuse terminal's hinged carrier", () => {
     // Its marker on its carrier, its window red while it's blown, by its place.
     const marker = m.find((s) => s.t === "text" && s.s === "4")!;
     expect(marker.t === "text" && marker.z).toBeGreaterThan(45 * 1.2);
-    expect(m.some((s) => s.t === "box" && s.glow === "blown4" && s.on === "#ff2d20")).toBe(true);
+    expect(m.some((s) => s.t === "box" && s.shows === "blown4" && s.on === "#ff2d20")).toBe(true);
   });
   test("its colour its device's where set, as any terminal's (E273); a feed-through beside it beige", () => {
     const m = stripModel({ w: 13.4, h: 60, d: 45 }, [bit("plain", TERMINAL_CSS.Be, 1), bit("fuse", TERMINAL_CSS.Rd, 2)]);

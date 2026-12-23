@@ -84,7 +84,9 @@ describe("v0.9 E276: seven more models to the same standard", () => {
   });
   test("a modular switch: the MCB's body, one wide red handle in a dark window, its strip green while it's off and red while it's on", () => {
     const m = switchModel({ w: 72, h: 85, d: 70 }, 4, "63 A");
-    expect(glows(m)).toEqual([["closed", "#2a9a4b", "#d22a1f"]]);
+    expect(glows(m)).toEqual([]);
+    // Its strip changes colour, giving no light (v0.9 E348).
+    expect(flat(m).some((s) => s.t === "box" && s.shows === "closed" && s.c === "#2a9a4b" && s.on === "#d22a1f")).toBe(true);
     const toggle = groups(m).find((g) => g.key === "toggle")!;
     expect(toggle.to!.dy!).toBeLessThan(0);
     expect(of(toggle.parts, TONE.red).length).toBe(1);

@@ -20,7 +20,7 @@ const on = (m: readonly Solid[]) => ({
   flash: m.filter((s) => s.t === "prism" && s.glow === "power").length,
   reset: m.filter((s) => s.t === "prism" && s.c === "#2a9a4b").map(faceOf),
   test: m.filter((s) => s.t === "prism" && s.c === TONE.blue).map(faceOf),
-  flag: m.filter((s) => s.t === "box" && s.glow === "power").map(faceOf),
+  flag: m.filter((s) => s.t === "box" && s.shows === "power").map(faceOf),
 });
 const SIZES = [[146, 86], [86, 86], [86, 146], [45, 90], [146, 146], [215, 138]] as const;
 

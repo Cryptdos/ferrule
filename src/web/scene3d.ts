@@ -230,7 +230,7 @@ const TEXT_PX = 8;
 
 /** What a part's model can show while Simulate runs: its lit solids, what's only there then, and what moves. */
 export interface LivePart {
-  glow: { key: string; mat: T3.MeshStandardMaterial; off: T3.Color; on: T3.Color }[];
+  glow: { key: string; mat: T3.MeshStandardMaterial; off: T3.Color; on: T3.Color; light: boolean }[];
   when: { key: string; on: T3.Object3D }[];
   moves: { key: string; on: T3.Group; x: number; y: number; turn: number; dz: number; dy: number; to: { dx?: number; dz?: number; dy?: number } }[];
   /** A lamp's soft glow round its lens (v0.9 E275), seen while it's lit and the room's dimmed. */
@@ -449,7 +449,7 @@ export class PanelScene {
     const still = new Map<Mat, Gather>();
     const words = new Map<string, { z: number; when?: string; back?: true; list: Extract<Solid, { t: "text" | "paths" }>[] }>();
     const put = (s: Exclude<Solid, { t: "text" | "paths" | "group" }>, g: Gather) => {
-      const col = s.glow ? ([1, 1, 1] as V) : this.rgb(s.c);
+      const col = s.glow || s.shows ? ([1, 1, 1] as V) : this.rgb(s.c);
       if (s.t === "box") addBox(g, s.x, s.y, s.z, col);
       else if (s.t === "turned") addTurned(g, s, col);
       else addPrism(THREE, g, s, col);
@@ -473,15 +473,16 @@ export class PanelScene {
         const w = words.get(key) ?? { z: s.z, ...(when ? { when } : {}), ...(back ? { back: true as const } : {}), list: [] };
         w.list.push(s);
         words.set(key, w);
-      } else if (s.glow || s.when) {
+      } else if (s.glow || s.shows || s.when) {
         const g = gather();
         put(s, g);
         const mat = this.material(s.m ?? "plastic");
-        if (s.glow) {
+        if (s.glow || s.shows) {
           mat.vertexColors = false;
           const off = new THREE.Color(s.c);
           mat.color.copy(off);
-          live.glow.push({ key: s.glow, mat, off, on: new THREE.Color(s.on ?? s.c) });
+          // Only what really gives light glows (v0.9 E348); what only changes colour doesn't.
+          live.glow.push({ key: (s.glow ?? s.shows)!, mat, off, on: new THREE.Color(s.on ?? s.c), light: !!s.glow });
         }
         const mesh = this.mesh(g, mat, s.when ? 0 : 0.35);
         // A lamp's lens: a soft glow round it while it's lit and the room's dimmed (v0.9 E275).
@@ -842,7 +843,7 @@ export class PanelScene {
         const up = on(g.key);
         g.mat.color.copy(up ? g.on : g.off);
         g.mat.emissive.copy(g.on);
-        g.mat.emissiveIntensity = up ? GLOW : 0;
+        g.mat.emissiveIntensity = up && g.light ? GLOW : 0;
         lit = true;
       }
       for (const h of p.live.halos ?? []) {

@@ -80,6 +80,6 @@ describe("v0.9 E275: the room light, the lit parts and the enclosure light", () 
     expect(s).toContain("h.on.visible = h.lit && !on;");
     expect(s).toContain('(live.lights ??= []).push({ key: "power", on: light });');
     expect(s).toContain("l.on.intensity = on(l.key) ? ENCLOSURE_LIGHT : 0;");
-    expect(s).toContain("g.mat.emissiveIntensity = up ? GLOW : 0;");
+    expect(s).toContain("g.mat.emissiveIntensity = up && g.light ? GLOW : 0;");
   });
 });

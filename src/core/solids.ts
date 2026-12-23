@@ -13,6 +13,11 @@ export interface Look {
   m?: Mat;
   /** Lit while this state of its part's is on (`states3d.ts`), in `on` or its own colour. */
   glow?: string;
+  /**
+   * Changes to `on` while this state is on, giving no light (v0.9 E348): a breaker's window, a switch's strip, a fuse's
+   * flag. Only what really gives light glows: lamps, a relay's LED, screens and displays, the enclosure light.
+   */
+  shows?: string;
   on?: string;
   /** Drawn only while this state is on: a screen's picture, a display's figures. */
   when?: string;
@@ -112,6 +117,7 @@ export function statesOf(solids: readonly Solid[]): string[] {
         continue;
       }
       if ("glow" in s && s.glow) out.add(s.glow);
+      if ("shows" in s && s.shows) out.add(s.shows);
       if ("when" in s && s.when) out.add(s.when);
     }
   };
