@@ -606,8 +606,8 @@ export function rotaryModel(s: Size, poles: number, door: boolean): Solid[] {
  * its device: the socket dark grey, its release clip orange at its foot, the commons' terminals at its bottom with A1 and A2
  * just above them, the relay's seat, and its NC and NO above it at the top, each terminal's number by it (11, 21…; A1,
  * A2; 14, 12…), silver screws, ribs between the terminals. The relay its long side out, in a clear case with its works
- * inside, a red flag in its corner (worked by hand: it stays put in Simulate) and a small red light, lit while its coil's
- * energised (Simulate: *coil*). Drawn 78 high and 59.2 deep and made its size.
+ * inside, a red lever in its corner, over to manual while it's flagged by hand (Simulate: *lever*, v0.9 E349), and a
+ * small red light, lit only while its coil's energised (Simulate: *coil*), never by the flag. Drawn 78 high and 59.2 deep and made its size.
  */
 export function relayModel(s: Size, co: 2 | 4 = 4): Solid[] {
   const W = s.w;
@@ -650,7 +650,8 @@ export function relayModel(s: Size, co: 2 | 4 = 4): Solid[] {
     out.push(box(x - 0.6, y0 + 15, zb + 4, x + 0.6, y0 + 17, zt - 4, "#c9a24a", { m: "metal" }));
   }
   out.push(box(rx, y0, zb + 3.5, rx + RW, y1, zt, "#b9cbd8", { m: "clear" }));
-  out.push(box(rx + RW - 6.5, y0 + 1.2, zt, rx + RW - 1.4, y0 + 3.8, zt + 2.2, "#d5231a", { m: "gloss" }), round(rx + RW - 2.8, y0 + 5.5, 1.7, zt, zt + 1.4, "#d5231a", { m: "gloss" }));
+  // Its lever (v0.9 E349): over to manual while it's flagged by hand, its light staying dark.
+  out.push(group("lever", [rx + RW - 4, y0 + 3], [box(rx + RW - 6.5, y0 + 1.2, zt, rx + RW - 1.4, y0 + 3.8, zt + 2.2, "#d5231a", { m: "gloss" }), round(rx + RW - 2.8, y0 + 5.5, 1.7, zt, zt + 1.4, "#d5231a", { m: "gloss" })], { to: { dy: 3 } }));
   out.push(round(rx + 3.2, y0 + 3.2, 1.1, zt, zt + 0.5, "#5c2420", { m: "lens", glow: "coil", on: "#ff3426" }));
   return scaled(out, 1, s.h / H, s.d / D);
 }
