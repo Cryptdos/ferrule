@@ -800,6 +800,38 @@ export interface Through {
   proud: number;
 }
 /**
+ * A louvre (v0.9 E358), a generic part through a door or a side, for air with no fan: outside, its louvred frame on its
+ * gasket, as a filter fan's is; inside, a short sleeve round its cut-out, open. Not through anything, the sleeve alone.
+ */
+export function louvreModel(s: Size, cut: { w: number; h: number }, t: Through | null): Solid[] {
+  const { w, h, d } = s;
+  const [cx, cy] = [w / 2, h / 2];
+  const [a, b] = [Math.min(cut.w, w), Math.min(cut.h, h)];
+  const at = t ?? { in: (k: number) => k, out: (k: number) => -k, proud: 0 };
+  const out: Solid[] = [];
+  if (t) {
+    const p = Math.max(4, at.proud);
+    const r = Math.min(w, h) * 0.06;
+    const n = Math.max(4, Math.round((h * 0.76) / 11));
+    const slat = (h * 0.76) / n;
+    out.push(
+      prism(rounded(0.6, 0.6, w - 0.6, h - 0.6, r), [at.out(0), at.out(1.2)], TONE.black, { m: "rubber" }),
+      prism(rounded(0, 0, w, h, r), [at.out(1.2), at.out(p)], "#c3c8ca"),
+      ...Array.from({ length: n }, (_, i) => box(w * 0.1, h * 0.12 + i * slat + slat * 0.3, at.out(p), w * 0.9, h * 0.12 + (i + 1) * slat - slat * 0.12, at.out(p + 0.12), "#4b5157")),
+    );
+  }
+  const deep = Math.max(2, Math.min(d, 15));
+  const e = 1.5;
+  out.push(
+    box(cx - a / 2, cy - b / 2, at.in(0), cx + a / 2, cy - b / 2 + e, at.in(deep), "#c3c8ca"),
+    box(cx - a / 2, cy + b / 2 - e, at.in(0), cx + a / 2, cy + b / 2, at.in(deep), "#c3c8ca"),
+    box(cx - a / 2, cy - b / 2, at.in(0), cx - a / 2 + e, cy + b / 2, at.in(deep), "#c3c8ca"),
+    box(cx + a / 2 - e, cy - b / 2, at.in(0), cx + a / 2, cy + b / 2, at.in(deep), "#c3c8ca"),
+  );
+  return out;
+}
+
+/**
  * A filter fan, or an exhaust filter (v0.9 E195), through a door or a side: outside, its louvred frame on its gasket; inside,
  * its filter's housing in the cut-out, and a fan its blades behind a wire guard. `cut` its cut-out's size. Not through
  * anything (`t` null), what's inside alone.
