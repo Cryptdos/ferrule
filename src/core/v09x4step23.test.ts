@@ -39,7 +39,8 @@ describe("E154: a fresh panel with no part left a box", () => {
     // A cut-out's strip, a grommet's and an oval's (v0.9 E279), lies over both faces of its sheet.
     for (const b of v.blocks.filter((x) => x.model && !x.door && x.kind !== "shaft" && !/gland|Grommet|Cable pass/.test(x.name))) {
       // A filter fan is put through its side from outside: its frame and gasket are past the sheet (v0.9 E195).
-      const past = b.name.startsWith("M29-33") ? 20 : 0.1;
+      // So is a louvre (v0.9 E358): its hood outside, its frame in the cut-out.
+      const past = b.name.startsWith("M29-33") || b.name === "Louvre" ? 20 : 0.1;
       const s = bounds(b.model!);
       const [w, h, d] = size(b);
       // A UPS sled's lips stand above its top edge, the tray's (v0.9 E285).
@@ -67,7 +68,8 @@ describe("E154: a model by what a part is", () => {
     expect(put("coil", { type: "timer" }, 18, 90).states).toEqual(["coil", "timed"]);
     expect(put("fuse", {}, 18, 80).states).toEqual(["blown"]);
     expect(put("isolator", { poles: 3 }, 60, 90).states).toEqual(["turn"]);
-    expect(put("isolator", { poles: 3, operator: "door" }, 60, 90).states).toEqual([]);
+    // A door isolator's body shows whether it's on, as the handle does (v0.9 E360).
+    expect(put("isolator", { poles: 3, operator: "door" }, 60, 90).states).toEqual(["turn"]);
   });
   test("E158: a modular switch disconnector has one red toggle, whatever its poles, and its strip", () => {
     // MAINS (Q14-6), on the plate beside the fan; the pan's is a block (v0.9 E187).
