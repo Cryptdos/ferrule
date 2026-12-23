@@ -115,7 +115,7 @@
           <span class="num on">{i + 1}</span>
           <strong>{s.label}</strong>
           {#if s.hint}<span class="hint">{s.hint}</span>{/if}
-          {#if !ok}<span class="dot warning" title="Still to set"></span>{/if}
+          {#if !ok}<span class="pt-dot warning" title="Still to set"></span>{/if}
           <span class="fold" aria-hidden="true">▾</span>
         </button>
         {#if s.flag}<p class="banner {s.flag.level}">{s.flag.level === "error" ? "✕" : "⚠"} {s.flag.text}</p>{/if}
@@ -129,7 +129,7 @@
           <span class="lbl">{s.label}</span>
           <span class="val" class:todo={!s.answer}>{#if s.badge && s.answer}<TypeBadge type={s.badge} />{" "}{/if}{s.answer || (s.hint ?? "")}{#if ok && s.auto}<span class="auto"> · set by itself</span>{/if}</span>
           <!-- A step still to set carries the mark its row's count comes from (v0.9 E130), Check's colour first. -->
-          {#if s.flag}<span class="dot {s.flag.level}" title={s.flag.text}></span>{:else if !ok}<span class="dot warning" title="Still to set"></span>{/if}
+          {#if s.flag}<span class="pt-dot {s.flag.level}" title={s.flag.text}></span>{:else if !ok}<span class="pt-dot warning" title="Still to set"></span>{/if}
           <!-- Its warning's words, shortened, on its line (v0.9 E63), not only once it's open. -->
           {#if s.flag}<span class="fwords {s.flag.level}" title={s.flag.text}>{shortWords(s.flag.text)}</span>{/if}
         </button>
@@ -312,16 +312,10 @@
     background: var(--good);
     color: var(--on-accent);
   }
-  .dot {
+  .pt-dot {
     width: 8px;
     height: 8px;
     border-radius: 50%;
-  }
-  .dot.error {
-    background: var(--error);
-  }
-  .dot.warning {
-    background: var(--warn);
   }
   /* Check's, by its step (v0.8 E348): a tinted banner, amber or red. */
   .banner {

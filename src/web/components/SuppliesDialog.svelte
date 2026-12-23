@@ -182,25 +182,25 @@
 
     <div class="spage">
       {#if picked === EARTH_DIST}
-        <div class="phead">
-          <span class="tile"><Swatch code="GnYe" size={14} /></span>
-          <div class="ptitle"><strong class="tag">Earth (E)</strong><span class="sub">built in · green-yellow · no voltage and no load</span></div>
+        <div class="pt-phead">
+          <span class="pt-tile"><Swatch code="GnYe" size={14} /></span>
+          <div class="pt-ptitle"><strong class="tag">Earth (E)</strong><span class="pt-sub">built in · green-yellow · no voltage and no load</span></div>
         </div>
         <p class="banner">ⓘ The panel's one Earth (v0.8 E149): every earth symbol, earth terminal and earth block is on it; a rail on it is an earth rail{usedOn(EARTH_DIST).length ? ` (sheets ${usedOn(EARTH_DIST).join(", ")})` : ""}. There's nothing to set up.</p>
       {:else if sup}
         {@const s = sup}
-        <div class="phead">
-          <span class="tile"><Icon name="distribution" /></span>
-          <div class="ptitle">
+        <div class="pt-phead">
+          <span class="pt-tile"><Icon name="distribution" /></span>
+          <div class="pt-ptitle">
             <strong class="tag">{s.name}</strong>
-            <span class="sub">{headLine(s)}</span>
+            <span class="pt-sub">{headLine(s)}</span>
           </div>
           <span class="grow"></span>
           <button class="icon" class:active={setUp} onclick={() => (setUp = !setUp)} title="Set up: its name, system and voltage"><Icon name="setup" /></button>
           <span class="menu" use:dismiss={{ isOpen: () => menu, close: () => (menu = false) }}>
             <button class="icon" aria-label="More" title="Delete supply" onclick={() => (menu = !menu)}><Icon name="more" /></button>
             {#if menu}
-              <span class="items" role="menu">
+              <span class="pt-items" role="menu">
                 <button
                   role="menuitem"
                   class="danger"
@@ -242,10 +242,10 @@
             </label>
           </div>
         {/if}
-        <div class="card">
-          <div class="chead">
+        <div class="pt-card">
+          <div class="pt-chead">
             <strong>Conductors</strong><span class="dim">{supplyTree(editor.project, s.id).length}</span>
-            <span class="q" title="Each supply is one voltage system. Its conductors are what blocks and rails pick: joined on every sheet, and every wire on one carries its tag (or its name, marked with it), its colour and its size">?</span>
+            <span class="pt-q" title="Each supply is one voltage system. Its conductors are what blocks and rails pick: joined on every sheet, and every wire on one carries its tag (or its name, marked with it), its colour and its size">?</span>
             <span class="grow"></span>
             <button title="A line, or a neutral, fed from one of this supply's through a switch on the drawing: its own name, tag and colour, the supply's voltage. On a three phase supply each starts from the next conductor with none, L1 to N: pick another in from" onclick={() => addSwitched(s)}>+ Switched line</button>
           </div>
@@ -326,7 +326,7 @@
                 {#if d.from}
                   {@const t = switchedText(d)}
                   <!-- What switches it, a pill under it (v0.8 E350): green read from the drawing, amber where nothing does (R36). -->
-                  <tr class="by"><td></td><td colspan="8"><span class="pill" class:warn={t.warn} class:good={!t.warn && t.drawn}>{t.text}</span></td></tr>
+                  <tr class="by"><td></td><td colspan="8"><span class="pt-pill" class:warn={t.warn} class:good={!t.warn && t.drawn}>{t.text}</span></td></tr>
                 {/if}
               {/each}
             </tbody>
@@ -452,32 +452,8 @@
     gap: 10px;
     min-width: 0;
   }
-  .phead {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .ptitle {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-  }
-  .ptitle .tag {
+  .pt-ptitle .tag {
     font-size: 16px;
-  }
-  .sub {
-    font-size: 12px;
-    color: var(--text-2);
-  }
-  .tile {
-    display: grid;
-    place-items: center;
-    width: 30px;
-    height: 30px;
-    border-radius: 6px;
-    background: var(--picked);
-    color: var(--accent);
-    flex: none;
   }
   .grow {
     flex: 1;
@@ -498,7 +474,7 @@
   .menu {
     position: relative;
   }
-  .items {
+  .pt-items {
     position: absolute;
     right: 0;
     top: 100%;
@@ -511,11 +487,6 @@
     border: 1px solid var(--line);
     border-radius: 6px;
     box-shadow: 0 6px 16px var(--shadow);
-  }
-  .items button {
-    text-align: left;
-    border: none;
-    background: none;
   }
   .setup {
     display: flex;
@@ -537,32 +508,9 @@
   .volts input {
     width: 6.5em;
   }
-  .card {
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    background: var(--panel);
-  }
-  .chead {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 10px;
-    border-bottom: 1px solid var(--line);
-  }
   .dim {
     color: var(--text-3);
     font-size: 12px;
-  }
-  .q {
-    display: inline-grid;
-    place-items: center;
-    width: 16px;
-    height: 16px;
-    border: 1px solid var(--line-strong);
-    border-radius: 50%;
-    font-size: 11px;
-    color: var(--text-3);
-    cursor: help;
   }
   /* Its columns fixed, each wide enough for what's in it (v0.8 E350). */
   table {
@@ -637,21 +585,13 @@
   tr.by td {
     padding-top: 0;
   }
-  .pill {
+  .pt-pill {
     display: inline-block;
     border-radius: 10px;
     padding: 1px 8px;
     font-size: 12px;
     background: var(--raised);
     color: var(--text-2);
-  }
-  .pill.good {
-    background: var(--good-bg);
-    color: var(--good);
-  }
-  .pill.warn {
-    background: var(--warn-bg);
-    color: var(--warn);
   }
   .x {
     border: none;

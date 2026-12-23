@@ -133,10 +133,10 @@
     {#if plant}
       <!-- Its head (v0.8 E348): its tag, a line saying what it is, and its icon buttons. -->
       <div class="phead">
-        <span class="tile"><Icon name="plant" size={18} /></span>
-        <div class="ptitle">
-          <strong class="tag">{plantLabel(plant)}</strong>
-          <span class="sub">{said}{#if plant && left} · <span class="nd">{left}</span> <button class="link" onclick={placeIt} title="Draft's To draw, to place its view on a sheet">Place it in Draft →</button>{/if}{#if onNet} · <button class="link" onclick={() => editor.goToNetwork(plant.id, onNet)} title="Design's Network view on its network, its row picked">Go to network →</button>{/if}</span>
+        <span class="pt-tile"><Icon name="plant" size={18} /></span>
+        <div class="pt-ptitle">
+          <strong class="pt-tag">{plantLabel(plant)}</strong>
+          <span class="pt-sub">{said}{#if plant && left} · <span class="nd">{left}</span> <button class="link" onclick={placeIt} title="Draft's To draw, to place its view on a sheet">Place it in Draft →</button>{/if}{#if onNet} · <button class="link" onclick={() => editor.goToNetwork(plant.id, onNet)} title="Design's Network view on its network, its row picked">Go to network →</button>{/if}</span>
         </div>
         <span class="grow"></span>
         <button class="icon" class:active={setUp} onclick={() => ((setUpFor = setUp ? "" : plant.id), point && (editor.designPick = { plant: [plant.id] }))} title="Set up: its description, device, tag, system and the rest"><Icon name="setup" /></button>
@@ -144,7 +144,7 @@
         <span class="menu" use:dismiss={{ isOpen: () => menu, close: () => (menu = false) }}>
           <button class="icon" aria-label="More" title="Duplicate, save as a template, delete" onclick={() => (menu = !menu)}><Icon name="more" /></button>
           {#if menu}
-            <span class="items" role="menu">
+            <span class="pt-items" role="menu">
               <!-- Once, here, in this order (v0.8 E278). -->
               <button role="menuitem" onclick={() => ((menu = false), (editor.open.designDuplicate = true))}>Duplicate ×n…</button>
               <button role="menuitem" onclick={() => ((menu = false), (saving = true))}>Save as template…</button>
@@ -155,10 +155,10 @@
       </div>
       <!-- Its points (v0.8 E348): a card, its own table not saying the plant's tag again. -->
       <div class="card points">
-        <div class="chead">
-          <span class="tile sm"><Icon name="points" size={14} /></span>
+        <div class="pt-chead">
+          <span class="pt-tile sm"><Icon name="points" size={14} /></span>
           <strong>Points</strong>
-          <span class="q" title="Each point the plant has: what it is, its signal, the controller's side it needs, and the channel it's on. Pick one to set it up in the fly-out">?</span>
+          <span class="pt-q" title="Each point the plant has: what it is, its signal, the controller's side it needs, and the channel it's on. Pick one to set it up in the fly-out">?</span>
           <span class="grow"></span>
           <button onclick={newPoint} title="An empty point, picked to set up in the fly-out">+ New point</button>
         </div>
@@ -166,7 +166,7 @@
       </div>
     {:else if many.length > 1}
       <div class="phead">
-        <strong class="tag">{many.length} plant picked</strong> <span class="who">{many.map(plantLabel).join(", ")}</span>
+        <strong class="pt-tag">{many.length} plant picked</strong> <span class="who">{many.map(plantLabel).join(", ")}</span>
         <span class="grow"></span>
         <button onclick={() => (editor.open.designDuplicate = true)}>Duplicate ×n…</button>
         <button onclick={() => (saving = true)}>Save as template…</button>
@@ -188,16 +188,16 @@
       {@const its = editor.project.plant.filter((p) => !p.module && p.system === name)}
       <!-- A system's page as every page (v0.9 E327, R54's P4 and P5): its head, its name in place, Delete in its ···. -->
       <div class="phead">
-        <span class="tile"><Icon name="system" size={18} /></span>
-        <div class="ptitle">
-          <strong class="tag">{name}</strong>
-          <span class="sub">System · {its.length} plant</span>
+        <span class="pt-tile"><Icon name="system" size={18} /></span>
+        <div class="pt-ptitle">
+          <strong class="pt-tag">{name}</strong>
+          <span class="pt-sub">System · {its.length} plant</span>
         </div>
         <span class="grow"></span>
         <span class="menu" use:dismiss={{ isOpen: () => sysMenu, close: () => (sysMenu = false) }}>
           <button class="icon" aria-label="More" title="Delete" onclick={() => (sysMenu = !sysMenu)}><Icon name="more" /></button>
           {#if sysMenu}
-            <span class="items" role="menu">
+            <span class="pt-items" role="menu">
               <button role="menuitem" class="danger" title="With plant in it, it asks what becomes of its plant" onclick={() => ((sysMenu = false), editor.askDeleteSystem(name))}>Delete</button>
             </span>
           {/if}
@@ -292,63 +292,16 @@
     gap: 8px;
     flex-wrap: wrap;
   }
-  .tag {
-    font-size: 16px;
-  }
-  .ptitle {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-  }
-  .sub {
-    font-size: 12px;
-    color: var(--text-2);
-  }
-  /* Icon tiles only on heads (v0.8 E348): accent on picked. */
-  .tile {
-    display: grid;
-    place-items: center;
-    width: 30px;
-    height: 30px;
-    border-radius: 6px;
-    background: var(--picked);
-    color: var(--accent);
-    flex: none;
-  }
-  .tile.sm {
-    width: 22px;
-    height: 22px;
-    border-radius: 5px;
-  }
   .card {
     border: 1px solid var(--line);
     border-radius: 6px;
     background: var(--panel);
     overflow: hidden;
   }
-  .chead {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 10px;
-    border-bottom: 1px solid var(--line);
-  }
-  /* What a card is, on hover (v0.8 E348, R21): a hint, nothing opened. */
-  .q {
-    display: inline-grid;
-    place-items: center;
-    width: 16px;
-    height: 16px;
-    border: 1px solid var(--line-strong);
-    border-radius: 50%;
-    font-size: 11px;
-    color: var(--text-3);
-    cursor: help;
-  }
   .menu {
     position: relative;
   }
-  .items {
+  .pt-items {
     position: absolute;
     right: 0;
     top: 100%;
@@ -362,12 +315,7 @@
     border-radius: 6px;
     box-shadow: 0 6px 16px var(--shadow);
   }
-  .items button {
-    text-align: left;
-    border: none;
-    background: none;
-  }
-  .items button:hover {
+  .pt-items button:hover {
     background: var(--hover);
   }
   .who {

@@ -144,9 +144,9 @@
   <div class="spage">
   <!-- Its head (v0.9 E332, R54's P4): a tile, its name and count, what it is, and its own action at the right. -->
   <div class="phead">
-    <span class="tile"><Icon name="schedules" size={18} /></span>
-    <div class="ptitle">
-      <span><strong class="tag">{now.name}</strong>{#if now.count !== undefined} <span class="count">{now.count}</span>{/if}</span>
+    <span class="pt-tile"><Icon name="schedules" size={18} /></span>
+    <div class="pt-ptitle">
+      <span><strong class="pt-tag">{now.name}</strong>{#if now.count !== undefined} <span class="count">{now.count}</span>{/if}</span>
       <span class="sub">{now.says}</span>
     </div>
     <span class="grow"></span>
@@ -481,24 +481,6 @@
     align-items: center;
     gap: 10px;
     margin-bottom: 8px;
-  }
-  .tile {
-    display: grid;
-    place-items: center;
-    width: 30px;
-    height: 30px;
-    border-radius: 6px;
-    background: var(--picked);
-    color: var(--accent);
-    flex: none;
-  }
-  .ptitle {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-  }
-  .tag {
-    font-size: 16px;
   }
   .count {
     margin-left: 6px;

@@ -41,11 +41,11 @@
     <PartsPicked {editor} />
   {:else if row}
     <!-- Its head (v0.8 E348): its tag, a line saying what it is and its device, and its icon buttons. -->
-    <div class="phead">
-      <span class="tile"><Icon name="devices" size={18} /></span>
-      <div class="ptitle">
-        <strong class="tag">{row.tag || row.type}</strong>
-        <span class="sub">{[row.what || row.type, strip ? stripSays : dev ? dev.name : bySize ? "by its size" : "no device yet"].join(" · ")}</span>
+    <div class="pt-phead">
+      <span class="pt-tile"><Icon name="devices" size={18} /></span>
+      <div class="pt-ptitle">
+        <strong class="pt-tag">{row.tag || row.type}</strong>
+        <span class="pt-sub">{[row.what || row.type, strip ? stripSays : dev ? dev.name : bySize ? "by its size" : "no device yet"].join(" · ")}</span>
       </div>
       <span class="grow"></span>
       {#if !strip}<button class="icon" class:active={setUp} onclick={() => (setUpFor = setUp ? "" : row.key)} title="Set up: its device, as steps"><Icon name="setup" /></button>{/if}
@@ -53,7 +53,7 @@
       <span class="menu" use:dismiss={{ isOpen: () => menu, close: () => (menu = false) }}>
         <button class="icon" class:active={menu} aria-label="More" title="Go to it on the drawing" aria-haspopup="menu" onclick={() => (menu = !menu)}><Icon name="more" /></button>
         {#if menu}
-          <span class="items" role="menu">
+          <span class="pt-items" role="menu">
             <button role="menuitem" disabled={!at} title={at ? "" : "Not drawn"} onclick={() => { menu = false; if (at) editor.goTo(at); }}>Go to it on the drawing</button>
           </span>
         {/if}
@@ -61,11 +61,11 @@
     </div>
     {#if strip}
     <!-- A strip has no device of its own (v0.9 E214): what its terminals are, and the one place they're picked (R6). -->
-    <div class="card">
-      <div class="chead">
-        <span class="tile sm"><Icon name="devices" size={14} /></span>
+    <div class="pt-card">
+      <div class="pt-chead">
+        <span class="pt-tile sm"><Icon name="devices" size={14} /></span>
         <strong>Its terminals</strong>
-        <span class="q" title="A strip is built of its terminals, so each of them has a device and the strip has none. They're picked in its window, with its ends, its markers and its jumpers">?</span>
+        <span class="pt-q" title="A strip is built of its terminals, so each of them has a device and the strip has none. They're picked in its window, with its ends, its markers and its jumpers">?</span>
         <span class="grow"></span>
         <button onclick={() => editor.openStrip(row.tag)} title="Its terminals' devices, and its ends and markers, in the strip's window">Terminals…</button>
       </div>
@@ -77,11 +77,11 @@
       </div>
     </div>
     {:else}
-    <div class="card">
-      <div class="chead">
-        <span class="tile sm"><Icon name="devices" size={14} /></span>
+    <div class="pt-card">
+      <div class="pt-chead">
+        <span class="pt-tile sm"><Icon name="devices" size={14} /></span>
         <strong>Device</strong>
-        <span class="q" title="The real device it is: its size on the layout, what it takes and draws in Simulate, what it sets on the part. Pick one that suits it">?</span>
+        <span class="pt-q" title="The real device it is: its size on the layout, what it takes and draws in Simulate, what it sets on the part. Pick one that suits it">?</span>
       </div>
       <div class="cbody">
         <div class="line">
@@ -155,7 +155,7 @@
   .menu {
     position: relative;
   }
-  .items {
+  .pt-items {
     position: absolute;
     right: 0;
     top: 100%;
@@ -169,75 +169,14 @@
     border-radius: 6px;
     box-shadow: 0 6px 16px var(--shadow);
   }
-  .items button {
-    text-align: left;
-    border: none;
-    background: none;
-  }
-  .items button:hover:not(:disabled) {
+  .pt-items button:hover:not(:disabled) {
     background: var(--hover);
-  }
-  .phead {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .ptitle {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-  }
-  .tag {
-    font-size: 16px;
-  }
-  .sub {
-    font-size: 12px;
-    color: var(--text-2);
-  }
-  /* Icon tiles only on heads (v0.8 E348): accent on picked. */
-  .tile {
-    display: grid;
-    place-items: center;
-    width: 30px;
-    height: 30px;
-    border-radius: 6px;
-    background: var(--picked);
-    color: var(--accent);
-    flex: none;
-  }
-  .tile.sm {
-    width: 22px;
-    height: 22px;
-    border-radius: 5px;
-  }
-  .card {
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    background: var(--panel);
-  }
-  .chead {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 10px;
-    border-bottom: 1px solid var(--line);
   }
   .cbody {
     display: flex;
     flex-direction: column;
     gap: 8px;
     padding: 8px 10px;
-  }
-  .q {
-    display: inline-grid;
-    place-items: center;
-    width: 16px;
-    height: 16px;
-    border: 1px solid var(--line-strong);
-    border-radius: 50%;
-    font-size: 11px;
-    color: var(--text-3);
-    cursor: help;
   }
   .grow {
     flex: 1;

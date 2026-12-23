@@ -77,7 +77,7 @@
 {#snippet body(k: string)}
   {#if k === "kind"}
     {#if kinds.length}
-      <div class="chips">{#each kinds as kd (kd)}<button class="chip" class:on={kind === kd} onclick={(e) => ((kindPick = kd), picked(e))}>{kindLabel(kd)}</button>{/each}</div>
+      <div class="pt-chips">{#each kinds as kd (kd)}<button class="pt-chip" class:on={kind === kd} onclick={(e) => ((kindPick = kd), picked(e))}>{kindLabel(kd)}</button>{/each}</div>
     {:else}
       <p class="hint">These parts take no one kind of device: tick parts of one kind.</p>
     {/if}
@@ -86,9 +86,9 @@
     {#each cols as c (c)}
       {@const vals = [...new Set(all.map((x) => cellText(x.d, c)).filter(Boolean))].sort()}
       <div class="lbl">{DEVICE_COL_LABELS[c]}</div>
-      <div class="chips">
-        <button class="chip" class:on={!filters[c]} onclick={() => ((filters = { ...filters, [c]: "" }), (saidAny = true))}>Any</button>
-        {#each vals as v (v)}<button class="chip" class:on={filters[c] === v} onclick={() => (filters = { ...filters, [c]: v })}>{v}</button>{/each}
+      <div class="pt-chips">
+        <button class="pt-chip" class:on={!filters[c]} onclick={() => ((filters = { ...filters, [c]: "" }), (saidAny = true))}>Any</button>
+        {#each vals as v (v)}<button class="pt-chip" class:on={filters[c] === v} onclick={() => (filters = { ...filters, [c]: v })}>{v}</button>{/each}
       </div>
     {:else}
       <p class="hint">Nothing to narrow: its devices don't differ in what they say.</p>
@@ -114,22 +114,6 @@
 {/snippet}
 
 <style>
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .chip {
-    border: 1px solid var(--line-strong);
-    border-radius: 14px;
-    padding: 3px 12px;
-    background: var(--panel);
-  }
-  .chip.on {
-    border-color: var(--accent);
-    background: var(--picked);
-    color: var(--accent);
-  }
   .lbl {
     font-size: 12px;
     color: var(--text-2);

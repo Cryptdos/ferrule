@@ -102,13 +102,13 @@
 
 {#snippet body(k: string)}
   {#if k === "kind"}
-    <div class="chips">
-      {#each kinds as kd (kd)}<button class="chip" class:on={d.kind === kd} onclick={(e) => ((d.kind = kd), picked(e))}>{kd === "should" ? "Should be … when" : "Never both"}</button>{/each}
+    <div class="pt-chips">
+      {#each kinds as kd (kd)}<button class="pt-chip" class:on={d.kind === kd} onclick={(e) => ((d.kind = kd), picked(e))}>{kd === "should" ? "Should be … when" : "Never both"}</button>{/each}
     </div>
   {:else if k === "should"}
-    <div class="chips">
-      <button class="chip" class:on={d.on} onclick={(e) => ((d.on = true), picked(e))}>on</button>
-      <button class="chip" class:on={!d.on} onclick={(e) => ((d.on = false), picked(e))}>off</button>
+    <div class="pt-chips">
+      <button class="pt-chip" class:on={d.on} onclick={(e) => ((d.on = true), picked(e))}>on</button>
+      <button class="pt-chip" class:on={!d.on} onclick={(e) => ((d.on = false), picked(e))}>off</button>
     </div>
   {:else if k.startsWith("what")}
     {@const i = Number(k.slice(4))}
@@ -118,21 +118,21 @@
     {@const c = d.conds[i]}
     {#if c?.ref}
       {@const t = thing(c.ref)}
-      <div class="chips">
-        <button class="chip" class:on={c.on === true} onclick={(e) => ((d.conds[i] = { ref: c.ref, on: true }), picked(e))}>{t?.onWord ?? "on"}</button>
-        <button class="chip" class:on={c.on === false} onclick={(e) => ((d.conds[i] = { ref: c.ref, on: false }), picked(e))}>{t?.offWord ?? "off"}</button>
+      <div class="pt-chips">
+        <button class="pt-chip" class:on={c.on === true} onclick={(e) => ((d.conds[i] = { ref: c.ref, on: true }), picked(e))}>{t?.onWord ?? "on"}</button>
+        <button class="pt-chip" class:on={c.on === false} onclick={(e) => ((d.conds[i] = { ref: c.ref, on: false }), picked(e))}>{t?.offWord ?? "off"}</button>
       </div>
     {:else}<p class="hint">Pick what it names first.</p>{/if}
   {:else if k === "another"}
-    <div class="chips">
-      <button class="chip" class:on={decided} onclick={(e) => (another(), picked(e))}>Done</button>
+    <div class="pt-chips">
+      <button class="pt-chip" class:on={decided} onclick={(e) => (another(), picked(e))}>Done</button>
       {#if d.conds.length < max}
         {#if mode === "interlock"}
-          {#if !d.join || d.join === "and"}<button class="chip" onclick={() => another("and")} title="Never on while every condition holds">+ all of</button>{/if}
-          {#if !d.join || d.join === "or"}<button class="chip" onclick={() => another("or")} title="Never on while any one of them holds">+ any of</button>{/if}
+          {#if !d.join || d.join === "and"}<button class="pt-chip" onclick={() => another("and")} title="Never on while every condition holds">+ all of</button>{/if}
+          {#if !d.join || d.join === "or"}<button class="pt-chip" onclick={() => another("or")} title="Never on while any one of them holds">+ any of</button>{/if}
         {:else}
-          {#if !d.join || d.join === "and"}<button class="chip" onclick={() => another("and")}>+ and</button>{/if}
-          {#if !d.join || d.join === "or"}<button class="chip" onclick={() => another("or")}>+ or</button>{/if}
+          {#if !d.join || d.join === "and"}<button class="pt-chip" onclick={() => another("and")}>+ and</button>{/if}
+          {#if !d.join || d.join === "or"}<button class="pt-chip" onclick={() => another("or")}>+ or</button>{/if}
         {/if}
       {/if}
     </div>
@@ -148,22 +148,6 @@
     border-radius: 6px;
     padding: 8px;
     margin: 6px 0;
-  }
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .chip {
-    border: 1px solid var(--line-strong);
-    border-radius: 14px;
-    padding: 3px 12px;
-    background: var(--panel);
-  }
-  .chip.on {
-    border-color: var(--accent);
-    background: var(--picked);
-    color: var(--accent);
   }
   .reads {
     margin: 8px 0 0;

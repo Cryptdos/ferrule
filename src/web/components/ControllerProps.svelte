@@ -282,8 +282,8 @@
       {#if fromDev?.typeFromDevice}
         <p class="hint">Its device says {OUTPUT_TYPES.find((t) => t.value === fromDev.type)?.label ?? fromDev.type}{fromDev.maxFromDevice ? `, ${fromDev.maxA} A` : ""}, for all its digital outputs.</p>
       {:else}
-        <div class="chips">
-          {#each OUTPUT_TYPES as t (t.value)}<button class="chip" class:on={modOut.type === t.value} title={t.hint} onclick={(e) => (setOutputs({ outType: t.value }), picked(e))}>{t.label}</button>{/each}
+        <div class="pt-chips">
+          {#each OUTPUT_TYPES as t (t.value)}<button class="pt-chip" class:on={modOut.type === t.value} title={t.hint} onclick={(e) => (setOutputs({ outType: t.value }), picked(e))}>{t.label}</button>{/each}
         </div>
       {/if}
       {#if !fromDev?.maxFromDevice}
@@ -307,9 +307,9 @@
       {#if commonsSaid}
         <p class="hint">Its device says its commons are {commonsSaid === "linked" ? "linked inside" : "each its own"}: change it on the device.</p>
       {:else}
-        <div class="chips">
-          <button class="chip" class:on={commonsLinked} title="Joined inside the module, as its datasheet has it: one return carries them all, and its view shows the link" onclick={(e) => (editor.apply((p) => setModuleCommons(p, module.id, true)), picked(e))}>Linked inside</button>
-          <button class="chip" class:on={!commonsLinked} title="Each a terminal of its own" onclick={(e) => (editor.apply((p) => setModuleCommons(p, module.id, false)), picked(e))}>Each its own</button>
+        <div class="pt-chips">
+          <button class="pt-chip" class:on={commonsLinked} title="Joined inside the module, as its datasheet has it: one return carries them all, and its view shows the link" onclick={(e) => (editor.apply((p) => setModuleCommons(p, module.id, true)), picked(e))}>Linked inside</button>
+          <button class="pt-chip" class:on={!commonsLinked} title="Each a terminal of its own" onclick={(e) => (editor.apply((p) => setModuleCommons(p, module.id, false)), picked(e))}>Each its own</button>
         </div>
       {/if}
       <p class="hint">Its {sharedPins(module).length} commons: {sharedPins(module).map((t) => terminalLabel(module, t)).join(", ")}.</p>
@@ -340,9 +340,9 @@
       {#if lim.typeFromDevice}
         <p class="hint">Its module's device says {OUTPUT_TYPES.find((t) => t.value === lim.type)?.label ?? lim.type}, for all its digital outputs.</p>
       {:else}
-        <div class="chips">
-          {#each OUTPUT_TYPES as t (t.value)}<button class="chip" title={t.hint} class:on={point.outType === t.value} onclick={(e) => (editor.apply((p) => updateChannel(p, module.id, point.name, { outType: t.value })), picked(e))}>{t.label}</button>{/each}
-          <button class="chip" class:on={!point.outType} onclick={(e) => (editor.apply((p) => updateChannel(p, module.id, point.name, { outType: "" })), picked(e))}>Not said</button>
+        <div class="pt-chips">
+          {#each OUTPUT_TYPES as t (t.value)}<button class="pt-chip" title={t.hint} class:on={point.outType === t.value} onclick={(e) => (editor.apply((p) => updateChannel(p, module.id, point.name, { outType: t.value })), picked(e))}>{t.label}</button>{/each}
+          <button class="pt-chip" class:on={!point.outType} onclick={(e) => (editor.apply((p) => updateChannel(p, module.id, point.name, { outType: "" })), picked(e))}>Not said</button>
         </div>
         <p class="hint">A transistor switches DC only: Check warns where one switches AC.</p>
       {/if}
@@ -362,22 +362,6 @@
     font-size: 12px;
     color: var(--text-2);
     margin: 6px 0 4px;
-  }
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .chip {
-    border: 1px solid var(--line-strong);
-    border-radius: 14px;
-    padding: 3px 12px;
-    background: var(--panel);
-  }
-  .chip.on {
-    border-color: var(--accent);
-    background: var(--picked);
-    color: var(--accent);
   }
   /* One line under the rail (v0.8 E292): labels over their boxes, the buttons at the right; it wraps rather than grow a card. */
   .strip {

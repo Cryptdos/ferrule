@@ -1,0 +1,116 @@
+/*
+ * The pattern's pieces (R54, P1 to P23), styled once (v0.9 E382): a chip, an icon tile, a card's head, a page's
+ * head, the ? on a card, a menu's items, Check's dots and the pills. A component takes a piece by its class (`pt-chip`)
+ * and keeps a rule of its own only where it differs. A piece's look is changed here, for everyone who takes it.
+ *
+ * Each selector names its first class twice (`.pt-chip.pt-chip`): Svelte weighs a component's own rule by one class
+ * more than it's written (`.chip.svelte-x`), so a piece weighs here what it did in each component, and nothing it
+ * beat or lost to before changes. A component that takes a piece writes no rule for that exact selector, only rules
+ * that add to it (`.row .pt-chip`), which weigh more.
+ */
+
+/* Filter and pick chips (P2, P14): a row of them, one lit when it's on. */
+.pt-chips.pt-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pt-chip.pt-chip {
+  padding: 3px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--panel);
+}
+.pt-chip.pt-chip.on {
+  background: var(--picked);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* Icon tiles only on heads (v0.8 E348, P4, P6): accent on picked. */
+.pt-tile.pt-tile {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  background: var(--picked);
+  color: var(--accent);
+  flex: none;
+}
+.pt-tile.pt-tile.sm {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+}
+
+/* A page's head (P4): its title, its tag and the line under it. */
+.pt-phead.pt-phead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pt-ptitle.pt-ptitle {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.pt-tag.pt-tag {
+  font-size: 16px;
+}
+.pt-sub.pt-sub {
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+/* A card (P6) and its head. */
+.pt-card.pt-card {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+}
+.pt-chead.pt-chead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+/* What a card is, on hover (v0.8 E348, R21, P6): a hint, nothing opened. */
+.pt-q.pt-q {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  font-size: 11px;
+  color: var(--text-3);
+  cursor: help;
+}
+
+/* A ··· menu's items (P5). */
+.pt-items.pt-items button {
+  text-align: left;
+  border: none;
+  background: none;
+}
+
+/* Check's mark on a row (P3): red for an error, amber for a warning (R36). */
+.pt-dot.pt-dot.error {
+  background: var(--error);
+}
+.pt-dot.pt-dot.warning {
+  background: var(--warn);
+}
+
+/* A pill's state. */
+.pt-pill.pt-pill.warn {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+.pt-pill.pt-pill.good {
+  background: var(--good-bg);
+  color: var(--good);
+}

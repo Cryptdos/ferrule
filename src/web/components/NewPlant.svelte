@@ -67,16 +67,16 @@
 
 <div class="prow">
   <div class="npage">
-    <div class="phead">
-      <span class="tile"><Icon name="plant" size={18} /></span>
+    <div class="pt-phead">
+      <span class="pt-tile"><Icon name="plant" size={18} /></span>
       <div class="ptitle">
-        <strong class="tag">New plant</strong>
-        <span class="sub">being set up{np.said ? ` · from ${np.said.charAt(0).toLowerCase()}${np.said.slice(1)}` : " · pick where it starts from"}</span>
+        <strong class="pt-tag">New plant</strong>
+        <span class="pt-sub">being set up{np.said ? ` · from ${np.said.charAt(0).toLowerCase()}${np.said.slice(1)}` : " · pick where it starts from"}</span>
       </div>
     </div>
     {#if plant}
       <div class="card">
-        <div class="chead"><span class="tile sm"><Icon name="points" size={14} /></span><strong>Points</strong><span class="dim">{(plant.points ?? []).length}{np.from === "template" ? " from the template" : np.from === "copy" ? " from the copy" : ""}</span></div>
+        <div class="pt-chead"><span class="pt-tile sm"><Icon name="points" size={14} /></span><strong>Points</strong><span class="dim">{(plant.points ?? []).length}{np.from === "template" ? " from the template" : np.from === "copy" ? " from the copy" : ""}</span></div>
         <DesignTable {editor} only={[plant.id]} bare />
       </div>
     {/if}
@@ -107,49 +107,15 @@
     padding: 10px 12px;
     overflow: auto;
   }
-  .phead {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
   .ptitle {
     display: flex;
     flex-direction: column;
-  }
-  .tag {
-    font-size: 16px;
-  }
-  .sub {
-    font-size: 12px;
-    color: var(--text-2);
-  }
-  .tile {
-    display: grid;
-    place-items: center;
-    width: 30px;
-    height: 30px;
-    border-radius: 6px;
-    background: var(--picked);
-    color: var(--accent);
-    flex: none;
-  }
-  .tile.sm {
-    width: 22px;
-    height: 22px;
-    border-radius: 5px;
   }
   .card {
     border: 1px solid var(--line);
     border-radius: 6px;
     background: var(--panel);
     overflow: hidden;
-  }
-  .chead {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 10px;
-    border-bottom: 1px solid var(--line);
   }
   .dim {
     color: var(--text-3);

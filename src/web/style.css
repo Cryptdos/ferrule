@@ -1,6 +1,8 @@
 /* The interface's palette and the drawing's colours (v0.8 E260). */
 @import "./palette.css";
 @import "./drawing.css";
+/* The pattern's pieces, styled once (v0.9 E382). */
+@import "./pattern.css";
 
 /* osifont (ISO 3098 lettering), LGPL-3 with font exception: see fonts/README.md.
    The one font used on drawings, on screen and in the PDF. */
