@@ -7,7 +7,7 @@ import { setManualRoute } from "./ops";
 import { routePage } from "./routing";
 import { refitManual } from "./wires";
 
-let avoid: Avoid;
+let avoid: Avoid | null;
 beforeAll(async () => {
   avoid = await loadServerAvoid();
 });
