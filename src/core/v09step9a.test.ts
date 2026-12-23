@@ -43,7 +43,7 @@ describe("v0.9 E10 (step 9a): the build pack by routine", () => {
     // One line a kind, over every surface that takes it (v0.9 E235).
     expect(inv.fixings.filter((f) => !f.what.startsWith("device label")).map((f) => Number(f.n)).reduce((a, n) => a + n, 0)).toBe(fixingsCount(ks).reduce((a, f) => a + f.count, 0));
     // No line for the rail and trunking since v0.9 E342: their fixings aren't counted, and none is named by its type.
-    expect(inv.fixings.map((f) => f.what)).toEqual(["push rivet for a Ø3.2 hole", "fixing to suit a Ø4 hole", "device label, 2 each, 1 on a door device's back"]);
+    expect(inv.fixings.map((f) => f.what)).toEqual(["push rivet for a Ø3.2 hole", "fixing to suit a Ø4 hole", "device label, 1 each"]); // One a device since v0.9 E345.
   });
 
   test("mark out a page a piece: the backplate, the door, inside the door, a side with something on it", () => {
