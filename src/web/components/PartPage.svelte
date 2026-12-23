@@ -9,6 +9,7 @@
   import { setDevices } from "../../core/ops";
   import type { Editor } from "../editor.svelte";
   import DeviceSetUp from "./DeviceSetUp.svelte";
+  import PartsPicked from "./PartsPicked.svelte";
   import Flyout from "./Flyout.svelte";
   import Icon from "./Icon.svelte";
   import { dismiss } from "../dismiss";
@@ -35,7 +36,10 @@
 
 <div class="prow">
 <div class="ppage">
-  {#if row}
+  {#if editor.deviceTicks.length > 1}
+    <!-- Several ticked (v0.9 E364, E367): the page lists them, a row each. -->
+    <PartsPicked {editor} />
+  {:else if row}
     <!-- Its head (v0.8 E348): its tag, a line saying what it is and its device, and its icon buttons. -->
     <div class="phead">
       <span class="tile"><Icon name="devices" size={18} /></span>

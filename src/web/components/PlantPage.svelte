@@ -1,6 +1,7 @@
 <script lang="ts">
   import { netOf, wiredOn } from "../../core/network";
   import ManyPlantProps from "./ManyPlantProps.svelte";
+  import PickedCard from "./PickedCard.svelte";
   import SystemPick from "./SystemPick.svelte";
   /**
    * A plant's page in Equipment (v0.8 E265), edited in place (v0.8 E292): its heading (tag, description, and
@@ -91,6 +92,13 @@
    * the fly-out's place.
    */
   let setUpFor = $state("");
+  // *Terminals* on a Picked row (v0.9 E364): its page with its table open.
+  $effect(() => {
+    if (editor.termsAsk && plant?.id === editor.termsAsk && foot) {
+      editor.termsAsk = "";
+      if (!termsOpen) foot.toggle();
+    }
+  });
   // Check's Show (v0.8 E348): its set-up opened on the plant it picked.
   $effect(() => {
     if (editor.setUpAsk && plant?.id === editor.setUpAsk) {
@@ -172,6 +180,8 @@
       </div>
       <!-- What they share (v0.9 E316): one device, one network, their other settings, set on them all at once. -->
       <ManyPlantProps {editor} {many} />
+      <!-- Each picked one a row (v0.9 E364), under What they share. -->
+      <PickedCard {editor} {many} />
       <div class="points"><DesignTable {editor} only={many.map((p) => p.id)} /></div>
     {:else if pick.system}
       {@const name = pick.system}
