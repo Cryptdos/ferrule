@@ -72,6 +72,7 @@
     color: var(--text-2);
   }
   .card {
+    flex-shrink: 0;
     border: 1px solid var(--line);
     border-radius: 6px;
     background: var(--panel);
