@@ -651,7 +651,7 @@ export function relayModel(s: Size, co: 2 | 4 = 4): Solid[] {
   }
   out.push(box(rx, y0, zb + 3.5, rx + RW, y1, zt, "#b9cbd8", { m: "clear" }));
   // Its lever (v0.9 E349): over to manual while it's flagged by hand, its light staying dark.
-  out.push(group("lever", [rx + RW - 4, y0 + 3], [box(rx + RW - 6.5, y0 + 1.2, zt, rx + RW - 1.4, y0 + 3.8, zt + 2.2, "#d5231a", { m: "gloss" }), round(rx + RW - 2.8, y0 + 5.5, 1.7, zt, zt + 1.4, "#d5231a", { m: "gloss" })], { to: { dy: 3 } }));
+  out.push(group("lever", [rx + RW - 4, y0 + 3], [box(rx + RW - 6.5, y0 + 1.2, zt, rx + RW - 1.4, y0 + 3.8, zt + 2.2, "#d5231a", { m: "gloss" }), round(rx + RW - 2.8, y0 + 5.5, 1.7, zt, zt + 1.4, "#d5231a", { m: "gloss" })], { dy: 0, to: { dy: -3 } }));
   out.push(round(rx + 3.2, y0 + 3.2, 1.1, zt, zt + 0.5, "#5c2420", { m: "lens", glow: "coil", on: "#ff3426" }));
   return scaled(out, 1, s.h / H, s.d / D);
 }
