@@ -256,8 +256,7 @@
   <div class="bar">
     <button onclick={newSystem} title="A name that groups plant: Chilled water, Ventilation">New system</button>
     <button onclick={() => newPlant()} title="An empty plant row, in the picked system (or the picked plant's)">New plant</button>
-    <!-- Import (v0.9 E300): its own button and its own window, the template there. -->
-    <button onclick={() => (editor.open.designImport = true)} title="Plant and points from a CSV: its template, and an export of what's here, are in its window">Import</button>
+    <!-- *Import…* is on Design's bar since v0.9 E366, as its window takes networks as well as plant. -->
     <!-- Equipment's own, from the bar (v0.8 E348): with the list they act on. -->
     {#if actions}{@render actions()}{/if}
     <span class="grow"></span>

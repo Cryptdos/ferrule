@@ -817,6 +817,8 @@
         <span class="sep"></span>
         <LabelButton icon="check" label="Check" active={!!open.checks} badge={checkCount} onclick={() => toggle("checks")} title={checkHover} />
         <LabelButton icon="schedules" label="Schedules" onclick={pointsScheduleTab} title="Every point, by system, with its channel and how it's wired: Schedules, on its Points tab" />
+        <!-- *Import…* (v0.9 E366): its window takes both sheets, plant and networks, so it's on Design's bar in every view. -->
+        <LabelButton icon="table" label="Import…" active={!!editor.open.designImport} onclick={() => (editor.open.designImport = !editor.open.designImport)} title="Plant and points, and networks, from a CSV: its templates, and an export of what's here, are in its window" />
         <LabelButton icon="expectations" label="Expectations…" active={!!open.expectations} onclick={() => toggle("expectations")} title="What the drawing should do: judged live in Simulate as you operate it" />
         <LabelButton icon="devices" label="Devices" active={!!open.devices} onclick={() => toggle("devices")} title="Every device, the project's and the shared library's, in its window: edit, duplicate, and sync the two by hand" />
         {#if editor.designView === "network"}
