@@ -839,6 +839,10 @@
         <button class="icon" class:active={editor.gaNames} onclick={() => { editor.gaNames = !editor.gaNames; saveGaNames(editor); }} title="Names: each device by its name (its legend, or its label) in place of its tag, on screen. Print and PDF are with tags, always"><Icon name="names" /></button>
       {/if}
       {/if}
+      {#if bench === "live" && editor.page.surface}
+        <!-- *Names* on Simulate's bar too while it shows the panel (v0.9 E350), doing what it does in Panel and kept as Panel's is. -->
+        <button class="icon" class:active={editor.gaNames} onclick={() => { editor.gaNames = !editor.gaNames; saveGaNames(editor); }} title="Names: each device by its name (its legend, or its label) in place of its tag, on screen. Print and PDF are with tags, always"><Icon name="names" /></button>
+      {/if}
       {#if editor.page.surface && (bench === "ga" || bench === "live")}
         <!-- The panel's views (v0.9 E116): the net, where it's laid out, and three presets of it, in Panel and in Simulate, which opens on the one showing. -->
         <span class="sep"></span>
