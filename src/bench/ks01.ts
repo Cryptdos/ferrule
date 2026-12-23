@@ -799,6 +799,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   parts.noteLevels = add("text", 106, 12, {
     label: ["# Title", "## Heading", "### Subheading", "Body, at Note.", "-# Small, as labels.", "-# E391, each level."].join("\n"),
   });
+  // A code block at Wrap at 1 (v0.9 E392): its box as wide as its lines, as code doesn't wrap.
+  parts.noteCode = add("text", 106, 46, { label: ["```", "box fits", "its lines", "(E392)", "```"].join("\n"), params: { width: 1 } });
 
   // ---------------------------------------------------------------- 8. Contacts
   // A relay, a contactor and a timer, each with a normally open, a normally closed and a changeover

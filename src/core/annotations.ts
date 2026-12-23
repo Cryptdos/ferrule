@@ -203,8 +203,9 @@ const plainWidth = (s: string, size: number) => runsOf(s).reduce((a, r) => a + t
  * `###` and below (headings at the body's size, bold, as Markdown has them:
  * v0.9 E391); bold, italic, struck and code spans; links and images as their
  * text; `>` quotes; `-`, `*` or `+` bullets, `1.` numbered lists and `- [ ]`
- * / `- [x]` task lists (two spaces indent a level); fenced code blocks; `|`
- * tables (a `|---|` line under the first row makes it a heading row); `---` rules. Not
+ * / `- [x]` task lists (two spaces indent a level); fenced code blocks, their
+ * box as wide as their lines, as code doesn't wrap (v0.9 E392); `|` tables (a
+ * `|---|` line under the first row makes it a heading row); `---` rules. Not
  * Markdown: a line that starts `-# ` is small text, at the labels' size
  * (`TEXT_MM.tag`, v0.9 E391). Each line of the source is a line on the
  * drawing; long lines wrap to `width`. `size` is the body text size (Note).
@@ -231,7 +232,9 @@ export function notesLayout(md: string, size: number, width: number): { prims: P
       while (i < lines.length && !lines[i]!.trim().startsWith(fence)) code.push(lines[i++]!.replace(/\t/g, "  "));
       const pad = size * 0.5;
       const top = y + size * 0.2;
-      const w = Math.min(width, Math.max(size * 4, ...code.map((c) => textWidth(c, size) + pad * 2)));
+      // As wide as its lines (v0.9 E392): code doesn't wrap, so *Wrap at* doesn't narrow its box.
+      const w = Math.max(size * 4, ...code.map((c) => textWidth(c, size) + pad * 2));
+      maxW = Math.max(maxW, w);
       code.forEach((c, k) => {
         if (c.trim()) prims.push(txt(pad, top + pad + k * lh + base - size * 0.25, c, size));
       });

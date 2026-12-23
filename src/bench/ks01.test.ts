@@ -469,6 +469,14 @@ describe("KS-01 sheet 7: text on the sheet", () => {
     expect(lv.find((q) => q.text === "Subheading")!.bold).toBe(true);
     expect(size("Small, as labels.")).toBeCloseTo(textUnits("tag"), 6);
   });
+  test("a code block's box at Wrap at 1 (v0.9 E392)", () => {
+    // The code block's box: as wide as its longest line, though the note wraps at 1.
+    const g = localGeometry(parts.noteCode!, elementTexts(parts.noteCode!, p));
+    const box = g.prims.find((q) => q.t === "line") as Extract<Prim, { t: "line" }>;
+    const xs = box.pts.map((q) => q[0]);
+    const widest = Math.max(...noteTexts(parts.noteCode!).map((q) => q.at[0] + textBounds(q).w));
+    expect(Math.max(...xs)).toBeGreaterThanOrEqual(widest);
+  });
 });
 
 describe("KS-01 sheet 8: contacts numbered as the devices in the field are (E75, E83, E151, E154)", () => {
