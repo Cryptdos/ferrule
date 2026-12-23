@@ -298,6 +298,12 @@
   const devSaid = $derived(
     net ? [plural(devices.length + unreached.length, "device"), ...(net.sets?.length ? [`${plural(net.sets.length, "set")} of ${runDevs.length}`] : [])].join(" · ") : "",
   );
+  /** Its kind changed (v0.9 E321): one undo, and a note where it's taken off a port it can't be on. */
+  function kindTo(id: string, kind: "lan" | "bus") {
+    let note: string | undefined;
+    editor.apply((p) => void (note = updateNetwork(p, id, { kind })));
+    if (note) editor.flash(note);
+  }
 </script>
 
 <div class="nview">
@@ -682,8 +688,8 @@
       <!-- A LAN or a bus (v0.8 E293), asked first (v0.9 E309): a LAN is drawn as it's wired, through any network switch it
            passes. Changed to one its protocol doesn't run on, the protocol is cleared and its step opens. -->
       <div class="chips">
-        <button class="chip" class:on={net.kind === "lan"} onclick={(e) => (editor.apply((p) => updateNetwork(p, net.id, { kind: "lan" })), stepPicked(e))}>LAN</button>
-        <button class="chip" class:on={net.kind === "bus"} onclick={(e) => (editor.apply((p) => updateNetwork(p, net.id, { kind: "bus" })), stepPicked(e))}>Bus</button>
+        <button class="chip" class:on={net.kind === "lan"} onclick={(e) => (kindTo(net.id, "lan"), stepPicked(e))}>LAN</button>
+        <button class="chip" class:on={net.kind === "bus"} onclick={(e) => (kindTo(net.id, "bus"), stepPicked(e))}>Bus</button>
       </div>
       {#if net.protocol && kindsFor(net.protocol).length === 1}<p class="hint">{net.protocol} runs only on a {net.kind === "lan" ? "LAN" : "bus"}: changing the kind clears it, to pick one that runs on the other.</p>{/if}
     {:else if k === "port"}

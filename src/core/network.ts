@@ -254,7 +254,9 @@ export function addNetwork(project: Project, kind: "lan" | "bus" = "lan", protoc
   return n;
 }
 
-export function updateNetwork(project: Project, id: string, patch: Partial<Omit<Network, "id" | "port" | "returnInPanel" | "sitsOn">> & { port?: Network["port"] | null; returnInPanel?: boolean; sitsOn?: boolean }): void {
+/** What changing a network said (v0.9 E321): a note where its kind took it off a port it can't be on. */
+export function updateNetwork(project: Project, id: string, patch: Partial<Omit<Network, "id" | "port" | "returnInPanel" | "sitsOn">> & { port?: Network["port"] | null; returnInPanel?: boolean; sitsOn?: boolean }): string | undefined {
+  let note: string | undefined;
   const n = project.networks?.find((x) => x.id === id);
   if (!n) throw new OpError("No such network");
   // Its kind is one its protocol can be (v0.9 E53): a protocol with one sets it. The kind is asked first since v0.9 E309:
@@ -286,6 +288,16 @@ export function updateNetwork(project: Project, id: string, patch: Partial<Omit<
   }
   if (patch.kind !== undefined) {
     n.kind = patch.kind === "lan" ? "lan" : "bus";
+    // A kind it can't be on takes it off its port (v0.9 E321, ruled 22 Dec 2026), said so: a bus's serial port once it's
+    // a LAN, which goes on Ethernet ports; a LAN's Ethernet ports once it's a bus, which goes on a serial port.
+    if (n.port && patch.port === undefined) {
+      const it = project.plant.find((p) => p.id === n.port!.plant);
+      const fits = !!it && (n.kind === "lan" ? ethernetGroups(it).includes(n.port.group) : portGroups(it).includes(n.port.group));
+      if (!fits) {
+        note = `${n.name} taken off ${it ? plantLabel(it) : "its port"}'s ${n.port.group}: a ${n.kind === "lan" ? "LAN" : "bus"} can't be on it`;
+        delete n.port;
+      }
+    }
     // Its sets' blocks follow (v0.8 E295): a LAN's has one Ethernet port and no return.
     syncSetBlocks(project);
   }
@@ -305,6 +317,7 @@ export function updateNetwork(project: Project, id: string, patch: Partial<Omit<
     else delete n.returnInPanel;
     syncSetBlocks(project);
   }
+  return note;
 }
 
 /** Remove a network: its devices stay, on no network. */
