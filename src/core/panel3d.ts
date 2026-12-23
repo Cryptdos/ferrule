@@ -344,7 +344,12 @@ function fittedModel(project: Project, page: Page, it: GaItem, kind: Fitted, s: 
                   return { type: typeOf(k), says: e ? displayTag(e, project).replace(/^.*[:.]/, "") : "", colour: TERMINAL_CSS[terminalColour(p.device, k as Parameters<typeof terminalColour>[1])], ...(e ? { n: (it.refs ?? []).indexOf(e.id) + 1 } : {}) };
                 })
               : undefined;
-          return { kind: p.kind, w: p.w, h: Math.min(p.h, s.h), levels: Math.max(1, Math.min(3, p.levels)), type: f === "fuse" || f === "disconnect" || f === "earth" ? f : "plain", says: t ? displayTag(t, project) : holdsTag(p) ? name : "", ...(t ? { n: (it.refs ?? []).indexOf(t.id) + 1 } : {}), ...(colour ? { colour } : {}), ...(lv ? { lv } : {}) };
+          // Its jumpers (v0.9 E375), by level.
+          const jump = p.terminals.flatMap((e, level) => {
+            const j = (project.jumpers ?? []).find((x) => x.terminals.includes(e.id));
+            return j ? [{ level, first: j.terminals[0] === e.id, last: j.terminals[j.terminals.length - 1] === e.id }] : [];
+          });
+          return { ...(jump.length ? { jump } : {}), kind: p.kind, w: p.w, h: Math.min(p.h, s.h), levels: Math.max(1, Math.min(3, p.levels)), type: f === "fuse" || f === "disconnect" || f === "earth" ? f : "plain", says: t ? displayTag(t, project) : holdsTag(p) ? name : "", ...(t ? { n: (it.refs ?? []).indexOf(t.id) + 1 } : {}), ...(colour ? { colour } : {}), ...(lv ? { lv } : {}) };
         }),
       );
     case "block": {

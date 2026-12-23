@@ -29,6 +29,8 @@ export interface LineMark {
 }
 export interface BlockLine {
   words: LineWord[];
+  /** Its levels' jumpers (v0.9 E375): each a bar across the block, its middle across the strip, and its thickness. */
+  jumps: { level: number; at: number; h: number }[];
   /** The lines between levels: their place across the strip, and half their length along it (a turned block's) or across it. */
   seps: number[];
   sepHalf: number;
@@ -40,6 +42,8 @@ export interface LineBlock {
   words: string[];
   kinds: string[];
   along: number;
+  /** Which of its levels a jumper joins (v0.9 E375), upper first. */
+  jumped?: boolean[];
 }
 
 /** How the strip's numbers read: their size, and whether they turn to read along its blocks. */
@@ -78,21 +82,38 @@ export function blockLine(b: LineBlock, size: number, turned: boolean, measure: 
       } else seps.push(at);
     }
   }
+  // A level's jumper against its number, as a fuse or knife is (v0.9 E375): the upper level's (a single terminal's) just
+  // above the group, a lower level's just below; a fuse or knife moves out past it.
+  const clear = size * 0.5;
+  const jh = size * 0.45;
+  const jumps: BlockLine["jumps"] = [];
+  let above = -span / 2 - clear * 0.6;
+  let below = span / 2 + clear * 0.6;
+  (b.jumped ?? []).forEach((on, k) => {
+    if (!on) return;
+    if (k === 0) {
+      jumps.push({ level: k, at: above - jh / 2, h: jh });
+      above -= jh + clear * 0.6;
+    } else {
+      jumps.push({ level: k, at: below + jh / 2, h: jh });
+      below += jh + clear * 0.6;
+    }
+  });
   // A level's fuse or knife against its number: the upper level's just above the group, a lower level's just below.
   const marks: LineMark[] = [];
-  const clear = size * 0.5;
-  let below = span / 2 + clear;
+  above -= clear * 0.4;
+  below += clear * 0.4;
   for (let k = 0; k < b.kinds.length; k++) {
     const kind = b.kinds[k];
     if (kind !== "fuseTerminal" && kind !== "disconnectTerminal") continue;
     // A fuse's carrier a little longer than the block is wide; a knife a blade along the block (as its picture).
     const len = kind === "fuseTerminal" ? b.along * 1.25 : b.along * 1.5;
     const w = kind === "fuseTerminal" ? b.along * 0.75 : b.along * 0.36;
-    if (k === 0) marks.push({ level: k, kind, at: -span / 2 - clear - len / 2, len, w });
+    if (k === 0) marks.push({ level: k, kind, at: above - len / 2, len, w });
     else {
       marks.push({ level: k, kind, at: below + len / 2, len, w });
       below += len + clear;
     }
   }
-  return { words, seps, sepHalf: turned ? b.along * 0.3 : b.along * 0.35, marks };
+  return { words, jumps, seps, sepHalf: turned ? b.along * 0.3 : b.along * 0.35, marks };
 }

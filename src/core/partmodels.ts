@@ -851,6 +851,23 @@ export interface StripBit {
    * strip's terminals, so each has its own screws, colour and fuse or knife on its own step, and its number on the marker.
    */
   lv?: { type: StripBit["type"]; says: string; colour?: string; n?: number }[];
+  /** Its levels a jumper joins (v0.9 E375): each its level and whether this is the jumper's first block and its last. */
+  jump?: { level: number; first: boolean; last: boolean }[];
+}
+/**
+ * A jumper's piece on a block (v0.9 E375): a plug-in bridge, red, in the terminals' centre channel on its level's step
+ * (a single terminal's just inside its middle), across the block and on to the next, its ends short of the first's
+ * and the last's edges.
+ */
+function bridges(b: StripBit, xa: number, xb: number, at: (f: number) => number, d: number): Solid[] {
+  return (b.jump ?? []).map((j) => {
+    const [x0, x1] = [xa + (j.first ? b.w * 0.25 : 0), xb - (j.last ? b.w * 0.25 : 0)];
+    if (b.levels > 1) {
+      const { f1, z } = levelStep(j.level, b.levels, d);
+      return box(x0, at(f1 - 0.035), z, x1, at(f1 - 0.01), z + 1.6, "#d22a1f");
+    }
+    return box(x0, at(0.33), d, x1, at(0.38), d + 1.6, "#d22a1f");
+  });
 }
 /** A level's step on a block of levels (v0.9 E361): its span, as fractions down the block from its field side, and its height. */
 export const levelStep = (i: number, n: number, d: number): { f0: number; f1: number; z: number } => ({ f0: 0.22 - (0.22 * (i + 1)) / n, f1: 0.24 - (0.24 * i) / n, z: d * (0.45 + (0.4 * (n - i)) / n) });
@@ -924,6 +941,7 @@ export function stripModel(s: Size, bits: readonly StripBit[]): Solid[] {
     out.push(prism([...steps, ...mirror], [x0, x1], c, { axis: "x" }));
     if (earth) out.push(box(x0 - 0.02, at(0.3), BACK + 2, x0 + (x1 - x0) * 0.45, at(0.7), d + 0.1, TONE.yellow));
     const r = Math.min(2.3, b.w * 0.3);
+    out.push(...bridges(b, x - b.w, x, at, d));
     if (b.levels > 1 && b.lv?.length) {
       out.push(...levelsOnSteps(b, x0, x1, at, d, r));
       continue;

@@ -240,6 +240,8 @@
   const insideAt = (text: string, size: number, len: number, across: number) => size * CAP_HEIGHT <= across * 0.86 && Math.max(1, text.length) * CHAR * size <= len * 0.98;
   /** A tag's width as the canvas measures it (`fitLabel`'s). */
   const measureTag = (t: string, size: number) => Math.max(1, t.length) * CHAR * size;
+  /** Each jumpered terminal's place on its jumper (v0.9 E375): whether it's the jumper's first and its last. */
+  const jumperEnds = $derived(new Map((project.jumpers ?? []).flatMap((j) => j.terminals.map((t, i) => [t, { first: i === 0, last: i === j.terminals.length - 1 }] as const))));
   /** A block's levels' kinds, upper first: its terminals', a spare level's from its device (v0.9 E361). */
   const blockKinds = (q: StripPiece): string[] => Array.from({ length: Math.max(1, q.levels) }, (_, n) => (q.terminals[n] ? terminalSuits(q.terminals[n]!) : q.device ? (levelKinds(q.device)[n] ?? "terminal") : "terminal"));
   /** A level's band on its step (v0.9 E361), as fractions of the block's length across the strip, the field side's and the panel side's. */
@@ -910,7 +912,7 @@
               {@const cx = across ? x + a + len / 2 : x + w / 2}
               {@const cy = across ? y + h / 2 : y + a + len / 2}
               {@const kinds = blockKinds(q)}
-              {@const bl = blockLine({ words: q.terminals.map((t) => terminalWord(t)), kinds, along: len }, line.size, line.turned, measureTag)}
+              {@const bl = blockLine({ words: q.terminals.map((t) => terminalWord(t)), kinds, along: len, jumped: q.terminals.map((t) => jumperEnds.has(t.id)) }, line.size, line.turned, measureTag)}
               <g transform={across ? undefined : `rotate(-90 ${cx} ${cy})`}>
                 {#if q.levels > 1}
                   {#each kinds as k, n (n)}
@@ -922,6 +924,13 @@
                     {/if}
                   {/each}
                 {/if}
+                {#each bl.jumps as j (j.level)}
+                  <!-- Its jumper (v0.9 E375): a red bar across the terminals it joins, inset at its ends. -->
+                  {@const e = jumperEnds.get(q.terminals[j.level]!.id)!}
+                  {@const x0 = cx - len / 2 + (e.first ? len * 0.15 : 0)}
+                  {@const x1 = cx + len / 2 - (e.last ? len * 0.15 : 0)}
+                  <rect class="lv-jumper" x={x0} y={cy + j.at - j.h / 2} width={Math.max(0, x1 - x0)} height={j.h} />
+                {/each}
                 {#each bl.marks as m (m.level)}
                   {#if m.kind === "fuseTerminal"}
                     <rect class="lv-carrier" x={cx - m.w / 2} y={cy + m.at - m.len / 2} width={m.w} height={m.len} rx={m.w * 0.12} />
@@ -1350,6 +1359,11 @@
     fill: #ef7d1d;
     stroke: #9a4a0c;
     stroke-width: 0.06;
+  }
+  .lv-jumper {
+    fill: #d22a1f;
+    stroke: #7a1610;
+    stroke-width: 0.05;
   }
   .lv-sep {
     stroke: #222;

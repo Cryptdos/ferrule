@@ -74,6 +74,16 @@
     const k = Math.min((STRIP_L.w - PACK_WHERE.w - 3) / area.w, h / area.h);
     return { x: STRIP_L.x, y: y0, k, top };
   }
+  /** A piece's line in the strip's picture (v0.9 E361), its jumpers beside its levels' numbers (v0.9 E375). */
+  function packLine(st: StripStep, i: number, w: number) {
+    const q = st.pic[i]!;
+    const lvl = (j: { from: number; foot: number }) => Math.max(0, Math.round(j.foot * (st.pic[j.from]?.levels ?? 1)) - 1);
+    const words = q.kinds.map((_, n) => q.tags[n] ?? "");
+    const room = words.reduce((a, t) => a + textWidth(t, 1), 0) + 0.6 * Math.max(0, words.length - 1);
+    const size = Math.min(T, w * 0.8, (STRIP_PIC.h * 0.5) / Math.max(0.1, room));
+    const jumped = q.kinds.map((_, n) => st.jumpers.some((j) => i >= j.from && i <= j.to && lvl(j) === n));
+    return { size, bl: blockLine({ words, kinds: q.kinds, along: Math.min(w, 4.5), jumped }, size, true, textWidth), lvl };
+  }
   function stripPic(st: StripStep): { xs: number[]; k: number; w: number } {
     const total = st.pic.reduce((a, q) => a + q.w, 0) || 1;
     const k = Math.min(4, STRIP_PIC.w / total);
@@ -876,10 +886,9 @@
             <!-- Its numbers on one line along its middle (v0.9 E361), turned to read along it, its levels end to end, upper
                  first nearest its top, a short line between; a level's fuse or knife against its own number, the upper's
                  above and a lower's below, the knife a blade along the block. -->
-            {@const words = q.kinds.map((_, n) => q.tags[n] ?? "")}
-            {@const room = words.reduce((a, t) => a + textWidth(t, 1), 0) + 0.6 * Math.max(0, words.length - 1)}
-            {@const size = Math.min(T, w * 0.8, (STRIP_PIC.h * 0.5) / Math.max(0.1, room))}
-            {@const bl = blockLine({ words, kinds: q.kinds, along: Math.min(w, 4.5) }, size, true, textWidth)}
+            {@const pl = packLine(st, i, w)}
+            {@const size = pl.size}
+            {@const bl = pl.bl}
             {@const cx = x + w / 2}
             {@const cy = py + STRIP_PIC.h / 2}
             {#if q.kinds.includes("earthTerminal") && q.at === "now"}<rect class="sp-stripe" x={x + w * 0.08} y={py + 0.3} width={w * 0.18} height={STRIP_PIC.h - 0.6} />{/if}
@@ -902,7 +911,9 @@
         </g>
       {/each}
       {#each st.jumpers as j, i (i)}
-        <rect class="sp-jumper {j.at}" x={sp.xs[j.from]! + (st.pic[j.from]!.w * sp.k) / 2 - 0.6} y={py + STRIP_PIC.h * j.foot - 3} width={sp.xs[j.to]! - sp.xs[j.from]! + ((st.pic[j.to]!.w - st.pic[j.from]!.w) * sp.k) / 2 + 1.2} height="1.6" />
+        {@const pl = packLine(st, j.from, st.pic[j.from]!.w * sp.k)}
+        {@const jy = py + STRIP_PIC.h / 2 + (pl.bl.jumps.find((x) => x.level === pl.lvl(j))?.at ?? 0)}
+        <rect class="sp-jumper {j.at}" x={sp.xs[j.from]! + (st.pic[j.from]!.w * sp.k) / 2 - 0.6} y={jy - 0.8} width={sp.xs[j.to]! - sp.xs[j.from]! + ((st.pic[j.to]!.w - st.pic[j.from]!.w) * sp.k) / 2 + 1.2} height="1.6" />
       {/each}
       <rect class="sp-rail" x={sp.xs[0]! - 1} y={py + STRIP_PIC.h + 1} width={sp.w + 2} height="2" />
     {:else if f && pg.area}

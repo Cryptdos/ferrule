@@ -69,6 +69,19 @@
   const fillOf = (k: string, bare: boolean) => (k === "clamp" || k === "plate" ? END : k === "carrier" ? "#ffffff" : k === "earthTerminal" ? "#7fb069" : bare ? "#dcd3bf" : "#c8ccd1");
   const mid = (i: number) => xs[i]! + (pieces[i]!.w * scale) / 2;
   let over: number | null = $state(null);
+  /** A jumper's level on its blocks (`foot`: how far down them its level ends). */
+  const levelOf = (j: { from: number; foot: number }) => Math.max(0, Math.round(j.foot * (pieces[j.from]?.levels ?? 1)) - 1);
+  const kindsOf = (p: StripPiece) => Array.from({ length: p.levels }, (_, n) => (p.terminals[n] ? terminalSuits(p.terminals[n]!) : p.device ? (levelKinds(p.device)[n] ?? "terminal") : "terminal"));
+  /** Each block's line (v0.9 E361), its jumpers placed and offered beside its levels' numbers (v0.9 E375). */
+  const lines = $derived(
+    pieces.map((p, i) => {
+      if (p.kind !== "block") return null;
+      const jumped = Array.from({ length: p.levels }, (_, n) => [...jumpers, ...offered].some((j) => i >= j.from && i <= j.to && levelOf(j) === n));
+      return blockLine({ words: Array.from({ length: p.levels }, (_, n) => (p.terminals[n] ? tag(p.terminals[n]!) : "spare")), kinds: kindsOf(p), along: Math.min((p.w * scale), 22), jumped }, 11, false, (t, size) => t.length * 0.6 * size);
+    }),
+  );
+  /** Where a jumper's bar is across the strip: beside its level's numbers on its first block. */
+  const jumpY = (j: { from: number; foot: number }) => TOP + BODY / 2 + (lines[j.from]?.jumps.find((x) => x.level === levelOf(j))?.at ?? 0);
 
   /** The row picked last brought into the strip's view, where the strip scrolls. */
   let box: HTMLDivElement | undefined = $state();
@@ -114,8 +127,8 @@
           <!-- Its numbers on one line along the middle (v0.9 E361): its levels together on one marker, upper first, a line
                between; a level's fuse or knife against its own number, the upper's above and a lower's below, the knife a
                blade along the block. -->
-          {@const kinds = Array.from({ length: p.levels }, (_, n) => (p.terminals[n] ? terminalSuits(p.terminals[n]!) : p.device ? (levelKinds(p.device)[n] ?? "terminal") : "terminal"))}
-          {@const bl = blockLine({ words: Array.from({ length: p.levels }, (_, n) => (p.terminals[n] ? tag(p.terminals[n]!) : "spare")), kinds, along: Math.min(w, 22) }, 11, false, (t, size) => t.length * 0.6 * size)}
+          {@const kinds = kindsOf(p)}
+          {@const bl = lines[i]!}
           {@const cy = TOP + BODY / 2}
           {@const half = (bl.words.length * 11 * 1.35) / 2}
           {#if kinds.includes("earthTerminal")}<rect class="stripe" x={x + w * 0.06} y={TOP + 1} width={w * 0.14} height={BODY - 2} />{/if}
@@ -143,10 +156,10 @@
     {/each}
     <!-- Jumpers across their terminals: placed solid, offered dashed. -->
     {#each offered as j, n (n)}
-      <rect class="jumper offered" x={mid(j.from) - 4} y={TOP + BODY * j.foot - 14} width={mid(j.to) - mid(j.from) + 8} height={7}><title>{j.title}</title></rect>
+      <rect class="jumper offered" x={mid(j.from) - 4} y={jumpY(j) - 3.5} width={mid(j.to) - mid(j.from) + 8} height={7}><title>{j.title}</title></rect>
     {/each}
     {#each jumpers as j, n (n)}
-      <rect class="jumper" x={mid(j.from) - 4} y={TOP + BODY * j.foot - 14} width={mid(j.to) - mid(j.from) + 8} height={7}><title>{j.title}</title></rect>
+      <rect class="jumper" x={mid(j.from) - 4} y={jumpY(j) - 3.5} width={mid(j.to) - mid(j.from) + 8} height={7}><title>{j.title}</title></rect>
     {/each}
     <!-- The rail under it. -->
     <rect class="rail" x={PAD - 4} y={TOP + BODY + 6} width={Math.max(0, total * scale + 8)} height={8} />
