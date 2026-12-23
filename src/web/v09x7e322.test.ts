@@ -8,7 +8,7 @@ describe("E322: the pair at the fly-out's foot only", () => {
   test("rendered once, as the fly-out's foot; the page's head keeps its title and line", () => {
     expect(s.match(/\{@render buttons\(\)\}/g) ?? []).toHaveLength(0);
     expect(s).toContain("foot={buttons}");
-    expect(s).toContain('<strong class="tag">New plant</strong>');
+    expect(s).toContain('<strong class="pt-tag">New plant</strong>');
     expect(s).toContain(' · pick where it starts from"}</span>');
   });
   test("Done, greyed, says why", () => {

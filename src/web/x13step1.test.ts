@@ -84,7 +84,9 @@ describe("E304: a menu closes on a press away from it, Escape, or a pick", () =>
     }
   });
   test("every menu Ferrule draws uses it, or closes on a press as the project row's does", () => {
-    for (const f of ["AddNetworkMenu.svelte", "AddModuleMenu.svelte", "SheetTree.svelte", "PlantList.svelte"]) expect(src(`components/${f}`)).toContain("use:dismiss=");
+    for (const f of ["MenuButton.svelte", "AddModuleMenu.svelte", "SheetTree.svelte", "PlantList.svelte"]) expect(src(`components/${f}`)).toContain("use:dismiss=");
+    // `+ Network ▾` is a MenuButton since v0.9 E382, so it closes as every menu button does.
+    expect(src("components/AddNetworkMenu.svelte")).toContain("<MenuButton ");
     expect(src("components/Picker.svelte")).toMatch(/<svelte:window\s+onpointerdown=/);
   });
 });

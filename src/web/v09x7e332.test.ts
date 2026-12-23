@@ -11,10 +11,10 @@ describe("E332: a list and a page, as the Supplies window", () => {
     expect(groups).toEqual(["Wiring", "Points", "Panel", "Testing"]);
     const rows = [...s.matchAll(/\{ key: "([a-z]+)", name: "([^"]+)", line: "/g)].map((m) => m[2]);
     expect(rows).toEqual(["Terminals", "Cables", "Markers", "Points", "IO points", "Plant points", "Network", "Bill of materials", "Cut list", "Device labels", "Test sheets"]);
-    expect(s).toContain('<span class="ssub">{r.line}</span>');
+    expect(s).toContain('<span class="pt-ssub">{r.line}</span>');
   });
   test("the picked one is the page: a tile, its name and count, what it is, its download at the head's right", () => {
-    expect(s).toContain('<span class="tile"><Icon name="schedules" size={18} /></span>');
+    expect(s).toContain('<span class="pt-tile"><Icon name="schedules" size={18} /></span>');
     expect(s).toContain('<span class="sub">{now.says}</span>');
     const head = s.slice(s.indexOf('<div class="phead">'), s.indexOf('<p class="hint">'));
     expect(head).toContain(">Download CSV</button");

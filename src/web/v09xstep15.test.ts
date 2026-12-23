@@ -8,8 +8,8 @@ const view = readFileSync(join(import.meta.dir, "components/NetworkView.svelte")
 
 describe("v0.9 E51: Devices on it fits its rows", () => {
   test("the card is sized by its rows, with a least height, not stretched to fill", () => {
-    expect(view).toContain('<div class="card fits">');
-    expect(view).toMatch(/\.card\.fits \{[^}]*flex: none;[^}]*min-height: 96px;/);
+    expect(view).toContain('<div class="pt-card fits">');
+    expect(view).toMatch(/\.pt-card\.fits \{[^}]*flex: none;[^}]*min-height: 96px;/);
   });
 });
 
@@ -62,15 +62,15 @@ describe("v0.9 E53: a network's kind offered by its protocol", () => {
 
   test("Kind offers both, asked first since v0.9 E309; the protocols are narrowed to it", () => {
     expect(view).not.toContain('auto: kindsFor(net.protocol).length === 1');
-    expect(view).toContain('<button class="chip" class:on={net.kind === "lan"}');
-    expect(view).toContain('<button class="chip" class:on={net.kind === "bus"}');
+    expect(view).toContain('<button class="pt-chip" class:on={net.kind === "lan"}');
+    expect(view).toContain('<button class="pt-chip" class:on={net.kind === "bus"}');
     expect(view).toContain("only={protocolsFor(net.kind)}");
   });
 });
 
 describe("v0.9 E54: network equipment's ports edited in place (R49 turned round in part)", () => {
   test("a Ports card under the diagram, its rows edited there: kind, name, Powers it, ✕ and Add", () => {
-    const card = view.indexOf('<div class="card ports">');
+    const card = view.indexOf('<div class="pt-card ports">');
     expect(card).toBeGreaterThan(view.indexOf('<div class="picture">'));
     const body = view.slice(card, view.indexOf("{#if net && !eqPick}", card));
     for (const s of ['class="portrow"', "updateEquipmentPort(", "Powers it", "removeEquipmentPort(", "addEquipmentPorts(", "moveEquipmentPort("]) expect(body).toContain(s);

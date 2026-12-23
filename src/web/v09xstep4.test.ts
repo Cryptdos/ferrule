@@ -30,12 +30,15 @@ describe("v0.9 E64: one ladder of heights for windows and what opens from them",
   });
 
   test("the colour and conductor lists, the add menus and the canvas's menu are over every window", () => {
-    for (const f of ["components/ColourSelect.svelte", "components/ConductorSelect.svelte", "components/AddModuleMenu.svelte", "components/AddNetworkMenu.svelte"]) {
+    // The colour and conductor lists are one picker, and `+ Network ▾` a MenuButton, since v0.9 E382.
+    for (const f of ["components/SwatchPick.svelte", "components/AddModuleMenu.svelte", "components/MenuButton.svelte"]) {
       expect(read(f)).toContain("z-index: var(--z-popup)");
     }
+    for (const f of ["components/ColourSelect.svelte", "components/ConductorSelect.svelte"]) expect(read(f)).toContain("<SwatchPick ");
+    expect(read("components/AddNetworkMenu.svelte")).toContain("<MenuButton ");
     expect(read("components/Canvas.svelte")).toContain("calc(var(--z-popup) + 1)");
     // No list on the page's body at a fixed height under the windows' band's top any more (it was 60).
-    for (const f of ["components/ColourSelect.svelte", "components/ConductorSelect.svelte"]) expect(read(f)).not.toMatch(/z-index: *60;/);
+    for (const f of ["components/ColourSelect.svelte", "components/ConductorSelect.svelte", "components/SwatchPick.svelte"]) expect(read(f)).not.toMatch(/z-index: *60;/);
   });
 
   test("Modal raises within the band (it took ++topZ with no end)", () => {

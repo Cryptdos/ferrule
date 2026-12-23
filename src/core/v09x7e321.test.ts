@@ -113,10 +113,10 @@ describe("E321: the card the one place, the fly-out Set up only", () => {
   test("no tabs in its fly-out, and no second list of its devices or sets", () => {
     expect(m).not.toContain("{#snippet tabs()}");
     expect(m).not.toContain("Devices, in order");
-    expect(m).not.toContain('<div class="sub">Sets</div>');
+    expect(m).not.toMatch(/<div class="(pt-)?sub">Sets<\/div>/);
     expect(m).not.toMatch(/\bmoveOnNetwork\(/);
     expect(m).not.toMatch(/\bmoveNetSet\(/);
     // Not reached by the wiring: listed on the card.
-    expect(m).toContain('<div class="sub">On it in Design, not reached by the wiring</div>');
+    expect(m).toContain('<div class="pt-sub">On it in Design, not reached by the wiring</div>');
   });
 });

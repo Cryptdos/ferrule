@@ -19,14 +19,14 @@ describe("v0.8 E350: the Supplies window as a list and a page", () => {
     expect(src).toContain('<Icon name="setup" />');
     expect(src).toContain(">Delete supply</button");
     expect(src).toContain("<strong>Conductors</strong>");
-    expect(src).toContain('class="q"');
+    expect(src).toContain('class="pt-q"');
     expect(src).not.toContain("<p class=\"hint\">Each supply is one voltage system");
   });
   test("the table's columns are fixed, the ✕ its own column, the pill its own row", () => {
     expect(style).toContain("table-layout: fixed");
     for (const c of ["c-role", "c-name", "c-tag", "c-mark", "c-colour", "c-size", "c-sheets", "c-del"]) expect(src).toContain(`<col class="${c}" />`);
     expect(src).toContain('<tr class="by">');
-    expect(src).toMatch(/class="pill" class:warn=\{t\.warn\} class:good=/);
+    expect(src).toMatch(/class="pt-pill" class:warn=\{t\.warn\} class:good=/);
   });
   test("New supply is a short form: name, system and voltage chips with Other…, then Add and Cancel", () => {
     const form = src.slice(src.indexOf('<form class="newcard"'), src.indexOf("</form>"));
