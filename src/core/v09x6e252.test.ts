@@ -14,7 +14,7 @@ const ks = buildKs01(null).project;
 const of = (p: Project, title: RegExp) => buildPack(p).filter((q) => title.test(q.title));
 const DRILL = ["Every hole and cut edge deburred", "Anti-corrosion treatment on all bare metal", "Swarf cleared"];
 // On the trunking to start (v0.9 E286).
-const LABELS = "Device labels on: one on it, one on the trunking above it or to its left, as the layout shows";
+const LABELS = "Device labels on: one on the trunking above each or to its left, or on the backplate above it where there's none, as the layout shows";
 const job = (q: PackPage) => `${q.title.replace(" (continued)", "")}|${q.of.replace(/ \((part|pass) .*\)$/, "")}`;
 
 describe("v0.9 E252: tick when done", () => {
@@ -62,15 +62,10 @@ describe("v0.9 E252: tick when done", () => {
     expect(of(ks, /^On rail 12$/)[0]!.done).toEqual(["Every part held, the right way up", LABELS]);
     expect(of(ks, /^Screwed down$/).find((q) => q.of === "Left side")!.done).toEqual([...DRILL, "Every part held, the right way up", LABELS]);
     expect(of(ks, /^The door: label plates/).filter((q) => q.done).map((q) => q.done)).toEqual([["Label plates on, as the drawings"]]);
-    expect(of(ks, /^The door: what's fitted/).at(-1)!.done).toEqual(["Every part held, the right way up", "Device labels on: one on the back of each"]);
+    expect(of(ks, /^The door: what's fitted/).at(-1)!.done).toEqual(["Every part held, the right way up", "Device labels on: one inside the door, above each"]);
     expect(of(ks, /terminal strip X0/).at(-1)!.done).toEqual(["Every part held, the right way up"]);
     // Glands have no tag, so no label.
     expect(of(ks, /^The bottom: what's fitted/).at(-1)!.done).toEqual(["Every part held, the right way up"]);
-    const p = buildKs01(null).project;
-    setLayoutRules(p, { secondLabel: "backplate" });
-    expect(of(p, /^On rail 12$/)[0]!.done![1]).toBe("Device labels on: one on it, one on the backplate above it, or on the trunking where it can't be seen there");
-    setLayoutRules(p, { secondLabel: "none" });
-    expect(of(p, /^On rail 12$/)[0]!.done![1]).toBe("Device labels on");
   });
   test("the project's own list: a line changed there changes at its steps and on the last page", () => {
     const p = buildKs01(null).project;

@@ -71,7 +71,7 @@
   import { resolveFields } from "../../core/fields";
   import { lampIn } from "../../core/xref";
   import { PAN_LINE, PAN_NUMBER, lineAt, numberAt, panFreePoles, panName, panOf, panParts, panSeats, wayCoverBox } from "../../core/pan";
-  import { secondLabels } from "../../core/devicelabels";
+  import { labelPlaces } from "../../core/devicelabels";
   import { lampGlow } from "../lamps";
   import { deviceById, doorCutout, gaWords, lampColourOf, railNumber } from "../../core/ga";
   import { LAYOUT_COLOURS, inkFor } from "../../core/models3d";
@@ -1002,10 +1002,10 @@
       </g>
     {/if}
   {/each}
-  <!-- Each device's second label (v0.9 E286), where Second label puts it: on the lid of the run above it, or turned on
-       the upright run to its left, or on the plate above it; no wider than its device, its tag fitted, to scale. It moves
-       with its device and is never placed by hand. -->
-  {#each secondLabels(project, page).placed as l (l.id + "tag2")}
+  <!-- Each device's label (v0.9 E345, over E286): on the lid of the run above it, or turned on the upright run to its
+       left, or with neither on the surface above it (the inside of the door for a door device); no wider than its device,
+       its tag fitted, to scale. It moves with its device and is never placed by hand. -->
+  {#each labelPlaces(project, page) as l (l.id + "tag2")}
     {@const moved = preview?.get(l.id)}
     {@const own = page.gaItems?.find((x) => x.id === l.id)}
     {@const dx = moved && own ? moved.x - own.x : 0}

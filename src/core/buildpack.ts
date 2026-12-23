@@ -44,7 +44,6 @@ import {
 } from "./ga";
 import { SURFACE_TITLES } from "./panel";
 import { legendPlateOf } from "./platemake";
-import { labelsEach, secondLabels } from "./devicelabels";
 import { inventory, inventoryPages, type InvLine } from "./inventory";
 import { bondPicture, finishPages, togetherList, togetherPages, type BondPicture, type FinishLine, type TogetherLine } from "./packend";
 import { tickWhenDone } from "./tickdone";
@@ -229,8 +228,6 @@ export interface PackRailPart {
   from?: number;
   /** On this page's list: another page's is light. */
   here: boolean;
-  /** No run to put its second label on (v0.9 E286): none drawn, so the gap shows. */
-  alone?: true;
 }
 /** A whole rail on a page (v0.9 E241): its length, and everything on it, in order from its left end (an upright one's top). */
 export interface PackRail {
@@ -238,7 +235,7 @@ export interface PackRail {
   long: number;
   up: boolean;
   parts: PackRailPart[];
-  /** A second label above each (v0.9 E253), on the backplate or the trunking; none, *Second label* says so. */
+  /** Its label above each (v0.9 E253, one since v0.9 E345), on the trunking above it or the backplate. */
   second: boolean;
 }
 
@@ -1379,8 +1376,6 @@ function pagesOf(project: Project): PackPage[] {
       const mid = r.upright ? r.x + r.w / 2 : r.y + r.h / 2;
       const stripOf = (it: GaItem) => itemStrip(project, it);
       const said = (it: GaItem) => (stripOf(it) ? `Terminal strip ${stripOf(it)}: built up on the next page` : nameOf(project, it));
-      // With no run for its second label (v0.9 E286), it has none drawn: the gap shows.
-      const alone = new Set(secondLabels(project, page).none);
       const drawn = parts.map((it, i): PackRailPart => ({
         id: it.id,
         no: i + 1,
@@ -1392,7 +1387,6 @@ function pagesOf(project: Project): PackPage[] {
         tag: stripOf(it) ?? nameOf(project, it).split(" · ")[0]!,
         ...(stripOf(it) ? { strip: true as const } : {}),
         ...(touching(it) ? {} : { from: whole(startOf(it) - startOf(r)) }),
-        ...(alone.has(it.id) ? { alone: true as const } : {}),
         here: false,
       }));
       for (let i = 0; i < parts.length; ) {
@@ -1410,7 +1404,7 @@ function pagesOf(project: Project): PackPage[] {
           items: [...all.filter((it) => fitted.has(it.id)).map((it): PackItem => ({ ...box(it), heavy: false })), ...parts.slice(i, end).filter((it) => !stripOf(it)).map((it): PackItem => ({ ...box(it), heavy: true, no: parts.indexOf(it) + 1 }))],
           rows: mine.filter((q) => q.here).map((q): PackRow => ({ no: q.no, what: said(parts[q.no - 1]!), size: sizeOf(parts[q.no - 1]!), along: q.from === undefined ? "touching the last" : `${q.from} mm` })),
           dims: [],
-          rail: { id: r.id, long: r.upright ? r.h : r.w, up: !!r.upright, parts: mine, second: labelsEach(project) > 1 },
+          rail: { id: r.id, long: r.upright ? r.h : r.w, up: !!r.upright, parts: mine, second: true },
           ...placeOf(page),
         });
         for (const it of parts.slice(i, end)) if (!stripOf(it)) fitted.add(it.id);

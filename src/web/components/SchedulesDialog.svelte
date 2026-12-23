@@ -203,7 +203,7 @@
     {:else if tab === "network"}
       Every device on each network, its port's owner first, with its port and the address fields its protocol has, as typed in Design's Network view.
     {:else if tab === "labels"}
-      Printed on tape by a label printer: one on each device and one beside it, still there when the device is changed (Panel…: Rules of thumb, Second label). A door device has one on its back, as its legend or plate says it at the front. Terminal strips have their markers. In the order they're fitted.
+      Printed on tape by a label printer: one a device, on the trunking above it, still there when the device is changed; with no trunking, on the backplate above it, or inside the door above a door device. Terminal strips have their markers. In the order they're fitted.
     {:else if tab === "bom"}
       Counted from the GA sheets: devices by the device picked from the device table (or their generic size), terminals each, label plates, and DIN rail and trunking by length.
     {:else}

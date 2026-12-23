@@ -5,7 +5,7 @@
  * two devices that read alike, is one line.
  */
 import { fixingsCount } from "./buildpack";
-import { deviceLabels, labelsEach } from "./devicelabels";
+import { deviceLabels } from "./devicelabels";
 import { gaItemDevice, gaItemName, gaWords, ovalRound } from "./ga";
 import { bareCutout } from "./forshow";
 import type { Project } from "./model";
@@ -69,9 +69,9 @@ export function inventory(project: Project): Inventory {
     fix.set(f.one, r);
   }
   const fixings = [...fix].map(([what, r]): InvGot => ({ n: String(r.n), what, where: `${r.at.join(", ")}${r.why ? `: ${r.why}` : ""}` }));
-  // A label on each device and one beside it (v0.9 E253), printed from their own list.
+  // A label for each device, on the trunking above it (v0.9 E253, one since v0.9 E345), printed from their own list.
   const labels = deviceLabels(project);
-  if (labels.length) fixings.push({ n: String(labels.reduce((a, l) => a + l.n, 0)), what: `device label, ${labelsEach(project)} each${labelsEach(project) > 1 && labels.some((l) => l.back) ? ", 1 on a door device's back" : ""}`, where: "From Schedules, Device labels" });
+  if (labels.length) fixings.push({ n: String(labels.reduce((a, l) => a + l.n, 0)), what: "device label, 1 each", where: "From Schedules, Device labels" });
   const parts = new Map<string, { n: number; row: InvGot; tags: Set<string> }>();
   for (const b of billOfMaterials(project)) {
     if (b.cut) continue;

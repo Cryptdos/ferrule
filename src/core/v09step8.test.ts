@@ -16,7 +16,7 @@ const CLEAR = / clear (above|below) has /;
 describe("v0.9 E9: three layout checks, each a figure to set", () => {
   test("the figures: 25 mm and 20% to start, held once for the panel, kept in the file", () => {
     const { project: p } = buildKs01(null);
-    expect(layoutRules(p)).toEqual({ ...LAYOUT_RULES, secondLabel: "trunking" });
+    expect(layoutRules(p)).toEqual({ ...LAYOUT_RULES });
     setLayoutRules(p, { trunkingRoom: 30, spareRail: 10 });
     expect(parseProject(JSON.parse(JSON.stringify(p))).layoutRules).toEqual({ trunkingRoom: 30, spareRail: 10 });
     setLayoutRules(p, { trunkingRoom: null, spareRail: null });

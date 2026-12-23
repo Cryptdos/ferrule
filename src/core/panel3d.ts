@@ -13,7 +13,7 @@ import { buttonModel, camModel, doorFrameModel, type BlockSide, doorFurniture, d
 import type { Element, GaItem, GlandSide, IoPoint, Page, PanelWall, PlantItem, Project } from "./model";
 import { pocketModel, sledModel, batteryModel, blockModel, blockSwitchModel, breakerModel, mccbModel, contactorModel, type ContactorAux, earthBlockModel, thermostatModel, doorSwitchModel, driveModel, earthBarModel, filterModel, fuseModel, heaterModel, lightModel, meterModel, moduleModel, type Carries, type ModuleFace, netSwitchModel, type NetPort, converterModel, type ConverterFace, panModel, PAN_COLOURS, railModel, relayModel, rotaryModel, socketModel, stripModel, type StripBit, supplyModel, switchModel, thermostatDial, timerModel, transformerModel, trunkingModel, upsModel, USUAL_DEPTH, type Size, type Toward } from "./partmodels";
 import { panFreePoles, panOf, panParts, panSeats } from "./pan";
-import { secondLabels } from "./devicelabels";
+import { labelPlaces } from "./devicelabels";
 import { isGeneric } from "./stands";
 import { fitPlateText, fitPlateWords, legendPlateBox, plateColours, plateLineSizes, plateLinesLayout, plateRoom, plateTextBox, symbolPaths } from "./plates";
 import { box as solid, round, text, type Solid } from "./solids";
@@ -678,14 +678,14 @@ export function panel3d(project: Project, at?: Page): Panel3d | null {
    */
   const secondsOn = (page: Page, boxed: (q: { x: number; y: number; w: number; h: number }, z0: number, z1: number) => Pick<Block3d, "x" | "y" | "z">, n: Vec3, v: Vec3, more: (at: Pick<Block3d, "x" | "y" | "z">) => Partial<Block3d> = () => ({})) => {
     const right: Vec3 = [v[1] * n[2] - v[2] * n[1], v[2] * n[0] - v[0] * n[2], v[0] * n[1] - v[1] * n[0]];
-    for (const l of secondLabels(project, page).placed) {
+    for (const l of labelPlaces(project, page)) {
       const run = l.run ? (page.gaItems ?? []).find((x) => x.id === l.run) : undefined;
       const z0 = run ? depthFor(project, run).d : 0;
       const at = boxed(l, z0, z0 + LABEL_DEPTH);
       // Turned on an upright run: along it, reading up.
       const s = l.up ? { w: l.h, h: l.w } : { w: l.w, h: l.h };
       const model: Solid[] = [solid(0, 0, 0, s.w, s.h, LABEL_DEPTH, TONE.white, { m: "plastic" }), text(s.w / 2, s.h / 2, LABEL_DEPTH + 0.02, l.mm, l.tag, "#111111")];
-      add({ id: `${l.id}#tag2`, kind: "label", name: `${l.tag}: its second label`, ...at, model, frame: frameOn(at, n, l.up ? right : v), ...more(at) });
+      add({ id: `${l.id}#tag2`, kind: "label", name: `${l.tag}: its label`, ...at, model, frame: frameOn(at, n, l.up ? right : v), ...more(at) });
     }
   };
   const bare = (it: GaItem) => bareCutout(project, it);

@@ -3,8 +3,8 @@
  * starts, said as what's been done. The lines are the project's *Finishing checks* (E256), each under the steps it belongs
  * to; two are Ferrule's own, said only where they apply.
  */
-import { deviceLabels, labelsEach } from "./devicelabels";
-import { layoutRules, plateRect } from "./ga";
+import { deviceLabels } from "./devicelabels";
+import { plateRect } from "./ga";
 import type { Project } from "./model";
 import type { PackPage } from "./buildpack";
 
@@ -53,11 +53,10 @@ function doneFor(project: Project, pg: PackPage, job: PackPage[], labelled: (id:
   return title === "Screwed down" ? [...checks.drilling, ...parts] : parts;
 }
 
-/** Where a device's two labels go, by *Second label* (v0.9 E253, E286, its run drawn on the layout); one on its back, on a door. */
-function labelSaid(project: Project, door: boolean): string {
-  if (door) return ": one on the back of each";
-  if (labelsEach(project) < 2) return "";
-  return layoutRules(project).secondLabel === "trunking" ? ": one on it, one on the trunking above it or to its left, as the layout shows" : ": one on it, one on the backplate above it, or on the trunking where it can't be seen there";
+/** Where a device's one label goes (v0.9 E345): on the trunking above it, else above it on what it's fixed to. */
+function labelSaid(_project: Project, door: boolean): string {
+  if (door) return ": one inside the door, above each";
+  return ": one on the trunking above each or to its left, or on the backplate above it where there's none, as the layout shows";
 }
 
 /** Whether a plate has trunking near enough its edge to lie over the studs or bolts that hold it. */
