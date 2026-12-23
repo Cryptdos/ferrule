@@ -175,6 +175,12 @@
 - **E366:** *Import…* toggles its window, as *Check* does.
 - **E304:** the fly-out's *Done* goes plain while any point's rule is being built in it.
 
+### PR 3 (0.9.126)
+
+- **E377:** a run of two at one status is written as the mock-up writes it, *A, B*; three or more as a run, *C–E*. A status that isn't one of the five, in a file or over MCP, is mapped as it opens (*For construction* to *Issued for construction*, anything else *Provisional*, its words put at the end of that revision's description). The revision list on a sheet (AN-14) now shows *Provisional* where its status was empty, as every revision has one of the five: CP-01's and DB-01's cover sheets moved for it. The *Description* row's text is at 1.8 mm; a status's name squeezes, by *textLength*, where its issues leave it too little room. KS-01's case is a new sheet, *Title block* (its last), revisions A to H across the five, H cut: the fields sheets' latest revision reads H, so sheets 27 and 28 moved too.
+- **E362:** Simulate's click on a row goes too, as Draft's does; the key list's row is *Click a row of its table*.
+- **A `node_modules` link** went into PR 2's E292 commit by mistake (the worktree's link, which `node_modules/` in `.gitignore` didn't match); PR 2 takes it out and `.gitignore` matches a link too.
+
 ## 7. What follows
 
 - The user's QA of 0.9.128.
