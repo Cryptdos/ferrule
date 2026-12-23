@@ -743,17 +743,32 @@
     display: inline-block;
     width: 12px;
   }
-  /* Compact (v0.9 E367): a row on one line, what it is beside its name. */
+  /* Compact (v0.9 E367): a row on one line: its name, what it is, its count, its mark. */
   .compact .mrow {
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
     padding-top: 3px;
     padding-bottom: 3px;
   }
-  .compact .mrow > .dim {
-    grid-column: auto !important;
+  .compact .mrow > strong {
+    grid-column: 1;
+    grid-row: 1;
+    white-space: nowrap;
+  }
+  .compact .mrow > .dim:not(.fill) {
+    grid-column: 2 !important;
+    grid-row: 1;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .compact .mrow > .dim.fill {
+    grid-column: 3;
+    grid-row: 1;
+    white-space: nowrap;
+  }
+  .compact .mrow > .dot {
+    grid-column: 4;
+    grid-row: 1;
   }
   .mrow {
     display: grid;

@@ -859,17 +859,32 @@
     width: 12px;
   }
   /* A row (v0.8 E348): its name and count on top, what it is under; the picked one tinted, an accent edge. */
-  /* Compact (v0.9 E367): a row on one line, what it is beside its name. */
+  /* Compact (v0.9 E367): a row on one line: its name, what it is, its count, its mark. */
   .compact .row {
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
     padding-top: 3px;
     padding-bottom: 3px;
   }
-  .compact .row > .dim {
-    grid-column: auto !important;
+  .compact .row > strong {
+    grid-column: 1;
+    grid-row: 1;
+    white-space: nowrap;
+  }
+  .compact .row > .dim:not(.n) {
+    grid-column: 2 !important;
+    grid-row: 1;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .compact .row > .dim.n {
+    grid-column: 3;
+    grid-row: 1;
+    white-space: nowrap;
+  }
+  .compact .row > .dot {
+    grid-column: 4;
+    grid-row: 1;
   }
   .row {
     display: grid;

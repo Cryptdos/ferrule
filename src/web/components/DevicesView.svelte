@@ -260,6 +260,10 @@
     flex: 1;
     min-width: 0;
   }
+  /* The search on a line of its own (v0.9 E367), its count, order and Compact under it. */
+  .bar.find input[type="search"] {
+    flex: 1 1 100%;
+  }
   .hint {
     font-size: 12px;
     color: var(--text-3);
