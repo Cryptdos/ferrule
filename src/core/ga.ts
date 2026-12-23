@@ -3030,11 +3030,34 @@ export function depthOf(project: Project, it: GaItem): number | null {
   // A socket outlet's box (v0.9 E219): it has no device to say it.
   const socket = socketIn(project, it);
   if (socket) return socketSize(socket).d;
-  const d = gaItemDevice(project, it)?.d;
-  if (d && d > 0) return d;
+  const dev = gaItemDevice(project, it);
+  const d = dev?.d;
+  // A contactor's added contact block stands proud of it (v0.9 E276, ruled 22 Dec 2026): counted in its depth.
+  if (d && d > 0) return d + (contactorBlock(project, it)?.proud ?? 0);
   // A cam switch with no depth typed (v0.9 E378): the 48 mm size's, 33.5 mm with one stage and 9.5 more a stage after it.
   const cam = camSize(project, it);
   return cam ? cam.d : null;
+}
+
+/** How far a contactor's added contact block stands proud where its device says nothing (v0.9 E276), mm. */
+export const AUX_BLOCK_D = 34;
+/**
+ * A contactor's added contact block (v0.9 E276, ruled 22 Dec 2026), where it has one: its contacts drawn on the schematic
+ * past those built into its device, how far it stands proud and its part. Null where none's past them.
+ */
+export function contactorBlock(project: Project, it: GaItem): { n: number; proud: number; part: string } | null {
+  const dev = gaItemDevice(project, it);
+  if (dev?.kind !== "contactor") return null;
+  const coil = (it.refs ?? []).map((r) => project.pages.flatMap((pg) => pg.elements).find((e) => e.id === r)).find((e) => e && !isSlave(e));
+  if (!coil) return null;
+  const drawn = slavesOf(project, coil).map((q) => q.el).filter((e) => e.symbol === "contact");
+  let no = drawn.filter((e) => contactKind(e) !== "nc").length;
+  let nc = drawn.length - no;
+  const b = dev.builtInAux;
+  if (b === "no" || b === "nonc") no = Math.max(0, no - 1);
+  if (b === "nc" || b === "nonc") nc = Math.max(0, nc - 1);
+  const n = Math.min(4, no + nc);
+  return n ? { n, proud: dev.auxBlockD ?? AUX_BLOCK_D, part: dev.auxBlockPart ?? "" } : null;
 }
 
 /** A cam switch's stages (v0.9 E378): two contacts a stage, so 1 to 4 poles take 1 or 2. */

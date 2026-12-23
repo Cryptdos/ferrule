@@ -4,7 +4,7 @@
  * Nothing is stored and nothing is edited: it's read from the surfaces as they are.
  */
 import { socketBuilt, socketGangs } from "./sockets";
-import { camSize, DOOR_FRAME, FRAME_FACE, frameLayout, onFrame, boxOf, buttonColourOf, depthOf, deviceById, doorCutout, doorDeviceLayout, doorDevicePart, doorLegendText, doorMapping, doorPanes, earthBarHoles, earthBarSize, gaItemDevice, gaItemName, handleAngles, handlePoints, isDoorMeter, isLitButton, isWallView, itemStrip, lampColourOf, layoutRules, legendLines, legendMm, legendPad, legendSizes, legendSymbolRoom, leverOf, panelPlates, passiveLeaves, RAIL_SLOT, railSlots, runsUp, stripPartPieces, panelWall, plateCell, plateOff, plateRect, plateUnder, selectorAngle, selectorAngles, selectorPlate, selectorWords, throughPage, throughPlate, wallBox, plateCutBand } from "./ga";
+import { camSize, contactorBlock, DOOR_FRAME, FRAME_FACE, frameLayout, onFrame, boxOf, buttonColourOf, depthOf, deviceById, doorCutout, doorDeviceLayout, doorDevicePart, doorLegendText, doorMapping, doorPanes, earthBarHoles, earthBarSize, gaItemDevice, gaItemName, handleAngles, handlePoints, isDoorMeter, isLitButton, isWallView, itemStrip, lampColourOf, layoutRules, legendLines, legendMm, legendPad, legendSizes, legendSymbolRoom, leverOf, panelPlates, passiveLeaves, RAIL_SLOT, railSlots, runsUp, stripPartPieces, panelWall, plateCell, plateOff, plateRect, plateUnder, selectorAngle, selectorAngles, selectorPlate, selectorWords, throughPage, throughPlate, wallBox, plateCutBand } from "./ga";
 import { formatTakes, terminalColour } from "./devices";
 import { resolveFields } from "./fields";
 import { lockKey, lockModel, lockSaid } from "./doorlock";
@@ -322,8 +322,11 @@ function fittedModel(project: Project, page: Page, it: GaItem, kind: Fitted, s: 
       const through = throughPage(project, page, it);
       return filterModel(s, kind === "fan", cut, through ? { in: (k) => k, out: (k) => -SHEET - k, proud: proudOf(project, it) } : null);
     }
-    case "contactor":
-      return contactorModel(s, contactorAux(project, it, els, dev));
+    case "contactor": {
+      // Its depth counts its added block (v0.9 E276): the body's is the rest.
+      const blk = contactorBlock(project, it);
+      return contactorModel(blk && depthOf(project, it) ? { ...s, d: s.d - blk.proud } : s, contactorAux(project, it, els, dev));
+    }
     case "fuse":
       return fuseModel(s, poles, amps, dev?.prints ?? "");
     case "strip":
@@ -546,7 +549,7 @@ function contactorAux(project: Project, it: GaItem, els: ReadonlyMap<string, Ele
   };
   if (builtIn === "no" || builtIn === "nonc") take("no");
   if (builtIn === "nc" || builtIn === "nonc") take("nc");
-  return { builtIn, more, coil: dev?.takes ? formatTakes(dev.takes) : "", rated: [dev?.ratedA ? `${dev.ratedA} A` : "", dev?.prints ?? ""].filter(Boolean).join("  ") };
+  return { builtIn, more, coil: dev?.takes ? formatTakes(dev.takes) : "", rated: [dev?.ratedA ? `${dev.ratedA} A` : "", dev?.prints ?? ""].filter(Boolean).join("  "), ...(dev?.auxBlockD ? { blockD: dev.auxBlockD } : {}) };
 }
 
 /** A port kind's name, as a converter says what it speaks (v0.9 E282); its buses' kinds. */

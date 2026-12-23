@@ -4596,6 +4596,15 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
     if (dev.kind === "contactor" && (patch.builtInAux === "no" || patch.builtInAux === "nc" || patch.builtInAux === "nonc")) dev.builtInAux = patch.builtInAux;
     else delete dev.builtInAux;
   }
+  // Its added contact block (v0.9 E276, ruled 22 Dec 2026): its size proud of it, and its part.
+  if ("auxBlockD" in patch) {
+    if (dev.kind === "contactor" && typeof patch.auxBlockD === "number" && patch.auxBlockD > 0) dev.auxBlockD = patch.auxBlockD;
+    else delete dev.auxBlockD;
+  }
+  if ("auxBlockPart" in patch) {
+    if (dev.kind === "contactor" && patch.auxBlockPart?.trim()) dev.auxBlockPart = patch.auxBlockPart.trim();
+    else delete dev.auxBlockPart;
+  }
   // An isolator's door handle (v0.9 E7): a lever keeps its length; back to rotary, its length goes.
   if ("handle" in patch) {
     if (patch.handle === "lever" && !noShaft(dev)) dev.handle = "lever";

@@ -283,6 +283,13 @@ export interface DeviceEntry {
    */
   builtInAux?: "no" | "nc" | "nonc";
   /**
+   * The contact block added to its front for contacts past those built in (v0.9 E276, ruled 22 Dec 2026): a setting of the
+   * contactor's, not a device of its own; how far it stands proud of the contactor, mm (34 where it's empty), drawn so in
+   * 3D and counted in Check's depth test; and its maker's part, so the bill lists it under the contactor.
+   */
+  auxBlockD?: number;
+  auxBlockPart?: string;
+  /**
    * Room to keep clear above and below it, mm (v0.9 E9: a drive's 100), for its air: Check says what's fitted there.
    * Unset, the panel's own (*Room from trunking*, v0.9 E142); 0, none.
    */
@@ -506,6 +513,13 @@ export interface ProjectDevice {
    */
   builtInAux?: "no" | "nc" | "nonc";
   /**
+   * The contact block added to its front for contacts past those built in (v0.9 E276, ruled 22 Dec 2026): a setting of the
+   * contactor's, not a device of its own; how far it stands proud of the contactor, mm (34 where it's empty), drawn so in
+   * 3D and counted in Check's depth test; and its maker's part, so the bill lists it under the contactor.
+   */
+  auxBlockD?: number;
+  auxBlockPart?: string;
+  /**
    * Room to keep clear above and below it, mm (v0.9 E9: a drive's 100), for its air: Check says what's fitted there.
    * Unset, the panel's own (*Room from trunking*, v0.9 E142); 0, none.
    */
@@ -638,7 +652,7 @@ export const noShaft = (d: { style?: unknown } | undefined): boolean => d?.style
 /** Whether it has a part on the door with a size of its own (v0.9 E93): a rotary isolator's handle, a cam switch's front plate. */
 export const hasFront = (d: { kind?: unknown; style?: unknown }): boolean => (d.kind === "isolator" && !noShaft(d)) || (d.kind === "selector" && d.style === "cam");
 
-function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "mounting" | "ownPlate" | "holdsMarker" | "model3d" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "pan" | "handleW" | "handleH" | "proud" | "handleColours" | "builtInAux" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | "diWets" | "diReads" | "commons" | DrivenField> {
+function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "mounting" | "ownPlate" | "holdsMarker" | "model3d" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "pan" | "handleW" | "handleH" | "proud" | "handleColours" | "builtInAux" | "auxBlockD" | "auxBlockPart" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | "diWets" | "diReads" | "commons" | DrivenField> {
   const pos = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0;
   const t = o.takes as Record<string, unknown> | undefined;
   const g = o.gives as Record<string, unknown> | undefined;
@@ -667,6 +681,8 @@ function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "take
     ...(pos(o.proud) ? { proud: o.proud as number } : {}),
     ...(o.kind === "isolator" && o.handleColours === "black-grey" ? { handleColours: "black-grey" as const } : {}),
     ...(o.kind === "contactor" && (o.builtInAux === "no" || o.builtInAux === "nc" || o.builtInAux === "nonc") ? { builtInAux: o.builtInAux } : {}),
+    ...(o.kind === "contactor" && pos(o.auxBlockD) ? { auxBlockD: o.auxBlockD as number } : {}),
+    ...(o.kind === "contactor" && typeof o.auxBlockPart === "string" && o.auxBlockPart.trim() ? { auxBlockPart: o.auxBlockPart.trim() } : {}),
     // Its own clearances, 0 among them (v0.9 E142): none needed, whatever the panel's is.
     ...(pos(o.clearAbove) || o.clearAbove === 0 ? { clearAbove: o.clearAbove as number } : {}),
     ...(pos(o.clearBelow) || o.clearBelow === 0 ? { clearBelow: o.clearBelow as number } : {}),

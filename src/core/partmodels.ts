@@ -159,6 +159,8 @@ export interface ContactorAux {
   /** Its coil's voltage for its label (*24 V AC*), and its rating (*AC-3  9 A*); either empty, none. */
   coil: string;
   rated: string;
+  /** How far its added block stands proud of it, mm (v0.9 E276, ruled 22 Dec 2026: its device's; 34 to start). */
+  blockD?: number;
 }
 /**
  * A three-pole contactor (v0.9 E276), dark grey: its base with its fixing slots; its main terminals at each end (*1/L1*,
@@ -202,8 +204,9 @@ export function contactorModel(s: Size, aux: ContactorAux = { builtIn: "", more:
   out.push(box(mx - 1.5, y(31), D + 1.6, mx + 5.5, y(35), D + 3.2, B2), box(mx + 12.5, y(37.5), D, mx + 18, y(43), D + 0.6, O), box(mx - 8.5, y(48), D, mx + 14.5, y(57), D + 0.9, B2));
   const shown = aux.more.slice(0, 4);
   if (shown.length) {
-    // A block of 2 or 4 on its front, as many as it takes, numbered as the schematic numbers them.
-    const z1 = D + 34;
+    // A block of 2 or 4 on its front, as many as it takes, numbered as the schematic numbers them; standing proud by its
+    // device's size (v0.9 E276, ruled 22 Dec 2026), in real mm however the body's scaled to its depth.
+    const z1 = D + ((aux.blockD ?? 34) * D) / Math.max(1, s.d);
     out.push(box(6, y(22), D, W - 6, y(60), z1, B));
     const n = shown.length > 2 ? 4 : 2;
     const xs = Array.from({ length: n }, (_, i) => 6 + ((i + 0.5) * (W - 12)) / n);
