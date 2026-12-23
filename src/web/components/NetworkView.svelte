@@ -307,6 +307,11 @@
     editor.apply((p) => void (note = updateNetwork(p, id, { kind })));
     if (note) editor.flash(note);
   }
+  // *Go to network* (v0.9 E368): its row picked and scrolled to.
+  $effect(() => {
+    if (!editor.networkRow) return;
+    void settled().then(() => document.querySelector(".nview .addr tr.picked")?.scrollIntoView({ block: "nearest" }));
+  });
 </script>
 
 <div class="nview">
@@ -495,7 +500,7 @@
                     {@const m = row.m}
                     {@const a = addressOf(m.item, net.id)}
                     {@const key = m.host ? "owner" : `d:${m.item.id}`}
-                    <tr class:dragged={dragRow === key} class:over={!!dragRow && dragRow !== key} use:dropZone={() => key}>
+                    <tr class:dragged={dragRow === key} class:over={!!dragRow && dragRow !== key} class:picked={!m.host && editor.networkRow === m.item.id} use:dropZone={() => key}>
                       <td class="gripcol">{#if canOrder && !m.host}<span class="grip" role="button" tabindex="-1" title="Drag to reorder" draggable="true" ondragstart={(e) => { dragRow = key; e.dataTransfer?.setData("text/plain", key); }} ondragend={() => (dragRow = undefined)}>⋮⋮</span>{/if}</td>
                       <td><input type="checkbox" checked={picked.includes(m.item.id)} onchange={(e) => (picked = e.currentTarget.checked ? [...picked, m.item.id] : picked.filter((x) => x !== m.item.id))} /></td>
                       <td class="tag">{plantLabel(m.item)}</td>
@@ -1097,6 +1102,9 @@
   .sub {
     font-size: 12px;
     color: var(--text-2);
+  }
+  .addr tr.picked td {
+    background: var(--picked);
   }
   .by {
     font-size: 11px;

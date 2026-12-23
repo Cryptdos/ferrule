@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { netOf, wiredOn } from "../../core/network";
   import ManyPlantProps from "./ManyPlantProps.svelte";
   import SystemPick from "./SystemPick.svelte";
   /**
@@ -114,6 +115,8 @@
   const said = $derived(plant ? [plant.description, plant.system, `${plant.points?.length ?? 0} point${plant.points?.length === 1 ? "" : "s"}`].filter(Boolean).join(" · ") : "");
   /** A system's page's ··· (v0.9 E327). */
   let sysMenu = $state(false);
+  /** The network it's on (v0.9 E368, E376): *Go to network* on its head. */
+  const onNet = $derived(plant ? netOf(plant, wiredOn(editor.project)) : undefined);
 </script>
 
 <div class="prow">
@@ -125,7 +128,7 @@
         <span class="tile"><Icon name="plant" size={18} /></span>
         <div class="ptitle">
           <strong class="tag">{plantLabel(plant)}</strong>
-          <span class="sub">{said}{#if plant && left} · <span class="nd">{left}</span> <button class="link" onclick={placeIt} title="Draft's To draw, to place its view on a sheet">Place it in Draft →</button>{/if}</span>
+          <span class="sub">{said}{#if plant && left} · <span class="nd">{left}</span> <button class="link" onclick={placeIt} title="Draft's To draw, to place its view on a sheet">Place it in Draft →</button>{/if}{#if onNet} · <button class="link" onclick={() => editor.goToNetwork(plant.id, onNet)} title="Design's Network view on its network, its row picked">Go to network →</button>{/if}</span>
         </div>
         <span class="grow"></span>
         <button class="icon" class:active={setUp} onclick={() => ((setUpFor = setUp ? "" : plant.id), point && (editor.designPick = { plant: [plant.id] }))} title="Set up: its description, device, tag, system and the rest"><Icon name="setup" /></button>

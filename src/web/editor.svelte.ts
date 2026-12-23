@@ -124,6 +124,15 @@ export class Editor {
   }
   /** The network picked in Design's Network view (its id). Not saved. */
   networkPick: string = $state("");
+  /** A plant's row on its network (v0.9 E368), lit and scrolled to by *Go to network*. Not saved. */
+  networkRow: string = $state("");
+  /** *Go to network* (v0.9 E368): Design's Network view, on the network a plant is on, its row picked. */
+  goToNetwork(plantId: string, netId: string): void {
+    this.mode = "design";
+    this.designView = "network";
+    this.networkPick = netId;
+    this.networkRow = plantId;
+  }
   /**
    * A plant being set up (v0.8 E348, *New plant*): where it's to go, and, once *Start from* is answered, the plant made
    * for it. The list leaves it out until *Done*; ✕ throws it away. Not saved.
