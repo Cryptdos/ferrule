@@ -273,7 +273,7 @@ function throughRect(p: Vec, q: Vec, r: Rect): boolean {
 }
 
 /** A route less its stubs: the clearance round a pin row or the terminal block is the stub's to cross (v0.4.x F6). */
-function lessStubs(pts: Vec[]): Vec[] {
+export function lessStubs(pts: Vec[]): Vec[] {
   const out = pts.map((p) => [p[0], p[1]] as Vec);
   const cut = (i: number, j: number) => {
     const a = out[i]!;
