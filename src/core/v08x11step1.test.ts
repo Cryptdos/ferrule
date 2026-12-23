@@ -43,11 +43,11 @@ describe("E282: Design's bar", () => {
     expect(bar).not.toContain('label="Points schedule"');
     expect(bar).not.toContain(">Duplicate ×n…</button>");
   });
-  // v0.9 E43: in Design too the Devices window, from its bar and Parts' list head.
+  // v0.9 E43: in Design too the Devices window, from its bar; Parts' list head's went with v0.9 E389 (P22).
   test("Devices… is on the bar once, not again in Parts' own buttons; in Design it opens the window (v0.9 E43)", () => {
     expect(bar.match(/>Devices…<\/button>/g)).toBeNull();
-    expect(bar.match(/>Devices<\/button>/g)?.length).toBe(1);
-    expect(bar).toContain("onclick={() => (editor.open.devices = true)}");
+    expect(bar.match(/>Devices<\/button>/g)).toBeNull();
+    expect(bar).toContain('<LabelButton icon="devices" label="Devices" active={!!open.devices} onclick={() => toggle("devices")}');
   });
 });
 

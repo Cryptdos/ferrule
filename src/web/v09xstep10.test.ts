@@ -23,11 +23,11 @@ describe("v0.9 E42: Design's bar, its buttons in their usual place", () => {
 });
 
 describe("v0.9 E43: Devices is a window, from Design's bar", () => {
-  test("Parts' Devices tab goes; the bar's and Parts' list head's Devices open the window", () => {
+  test("Parts' Devices tab goes; the bar's Devices opens the window (Parts' list head's went with v0.9 E389)", () => {
     expect(src("DesignView.svelte")).not.toContain("partsShow");
     expect(src("DesignView.svelte")).not.toContain('role="tablist" aria-label="Parts or devices"');
     expect(designBar).toContain('onclick={() => toggle("devices")}');
-    expect(bar).toContain("onclick={() => (editor.open.devices = true)}");
+    expect(bar).not.toContain("onclick={() => (editor.open.devices = true)}");
     expect(readFileSync(join(import.meta.dir, "editor.svelte.ts"), "utf8")).not.toContain("showPartsDevices");
   });
   test("R12 reworded", () => {

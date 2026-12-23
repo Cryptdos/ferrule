@@ -49,9 +49,16 @@ export function plainDevice(editor: Editor): string {
   return id;
 }
 
-/** *New…* for some parts: made from the first, given to them all, and open to be named. */
+/**
+ * *New…* for some parts: made from the first, given to them all, and open to be named. Plant given it take its
+ * terminals (v0.8 E267), said as What they share's *Device* says it (v0.9 E389).
+ */
 export function newDevice(editor: Editor, keys: string[]): string {
   let id = "";
-  if (editor.apply((p) => void (id = makeDeviceFor(p, keys).id)) && id) editor.nameDevice(id);
+  let took: TookTerminals[] = [];
+  if (editor.apply((p) => void ({ id, took } = makeDeviceFor(p, keys))) && id) {
+    editor.nameDevice(id);
+    if (took.length) editor.flash(took.map(tookTerminalsText).join("; "));
+  }
   return id;
 }
