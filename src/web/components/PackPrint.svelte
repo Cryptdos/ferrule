@@ -6,7 +6,8 @@
    * beside what they measure, a level further out where a figure would touch another (`dimLevels`). Each device's
    * arrow, the way up it's fitted (E378), is drawn here as on screen.
    */
-  import { CAP_HEIGHT } from "../../core/textwidth";
+  import { CAP_HEIGHT, textWidth } from "../../core/textwidth";
+  import { blockLine } from "../../core/stripnums";
   import { cornersIn, platePath } from "../../core/plateshape";
   import type { Project } from "../../core/model";
   import { buildPack, cellLines, dimLevels, ovalCentres, placeNumbers, PACK_NO_R, PACK_ROW, RAIL_LIST, railColumns, DIM_GAP, DIM_STEP, type PackDim, type PackItem, type PackMark, type PackPage, type PackRow, type PackRun, type StripStep } from "../../core/buildpack";
@@ -871,24 +872,32 @@
         {@const w = q.w * sp.k}
         <g class="sp {q.at}">
           <rect class="sp-body {q.kind}" {x} y={py} width={w} height={STRIP_PIC.h} />
-          {#each q.kinds as k, n (n)}
-            <!-- Each level's band (v0.9 E103): its kind's look, its marker at its top. -->
-            {@const bh = STRIP_PIC.h / Math.max(1, q.levels)}
-            {@const by = py + bh * n}
-            {#if n > 0}<line class="sp-level" x1={x} y1={by} x2={x + w} y2={by} />{/if}
-            {#if k === "earthTerminal" && q.at === "now"}<rect class="sp-stripe" x={x + w * 0.08} y={by + 0.3} width={w * 0.18} height={bh - 0.6} />{/if}
-            {#if k === "fuseTerminal"}
-              <!-- Its carrier, outlined, with its fuse on it (v0.9 E113): a small rectangle, its element a line through it. -->
-              {@const cy = by + bh * 0.52}
-              {@const ch = bh * 0.3}
-              {@const fw = w * 0.34}
-              <rect class="sp-carrier" x={x + w * 0.1} y={cy} width={w * 0.8} height={ch} />
-              <rect class="sp-fuse" x={x + (w - fw) / 2} y={cy + ch * 0.2} width={fw} height={ch * 0.6} />
-              <line class="sp-fuse" x1={x + w / 2} y1={cy + ch * 0.06} x2={x + w / 2} y2={cy + ch * 0.94} />
+          {#if q.kinds.length}
+            <!-- Its numbers on one line along its middle (v0.9 E361), turned to read along it, its levels end to end, upper
+                 first nearest its top, a short line between; a level's fuse or knife against its own number, the upper's
+                 above and a lower's below, the knife a blade along the block. -->
+            {@const words = q.kinds.map((_, n) => q.tags[n] ?? "")}
+            {@const room = words.reduce((a, t) => a + textWidth(t, 1), 0) + 0.6 * Math.max(0, words.length - 1)}
+            {@const size = Math.min(T, w * 0.8, (STRIP_PIC.h * 0.5) / Math.max(0.1, room))}
+            {@const bl = blockLine({ words, kinds: q.kinds, along: Math.min(w, 4.5) }, size, true, textWidth)}
+            {@const cx = x + w / 2}
+            {@const cy = py + STRIP_PIC.h / 2}
+            {#if q.kinds.includes("earthTerminal") && q.at === "now"}<rect class="sp-stripe" x={x + w * 0.08} y={py + 0.3} width={w * 0.18} height={STRIP_PIC.h - 0.6} />{/if}
+            {#each bl.marks as m (m.level)}
+              {#if m.kind === "fuseTerminal"}
+                <rect class="sp-carrier" x={cx - Math.min(w * 0.8, m.w) / 2} y={cy + m.at - m.len / 2} width={Math.min(w * 0.8, m.w)} height={m.len} />
+                <rect class="sp-fuse" x={cx - Math.min(w * 0.8, m.w) * 0.3} y={cy + m.at - m.len * 0.32} width={Math.min(w * 0.8, m.w) * 0.6} height={m.len * 0.64} />
+              {:else}
+                <rect class="sp-knife" x={cx - m.w / 2} y={cy + m.at - m.len / 2} width={m.w} height={m.len} />
+              {/if}
+            {/each}
+            {#if w > size * 0.9}
+              {#each bl.words as t, n (n)}
+                <text class="sp-tag" x={cx} y={cy + t.at} transform="rotate(-90 {cx} {cy + t.at})" font-size={size} text-anchor="middle" dominant-baseline="central">{t.text}</text>
+              {/each}
+              {#each bl.seps as sy, n (n)}<line class="sp-level" x1={cx - bl.sepHalf} y1={cy + sy} x2={cx + bl.sepHalf} y2={cy + sy} />{/each}
             {/if}
-            {#if k === "disconnectTerminal"}<rect class="sp-knife" x={x + w * 0.1} y={by + bh * 0.66} width={w * 0.8} height={bh * 0.08} />{/if}
-            {#if q.tags[n] && w > T * 0.9}<text class="sp-tag" x={x + w / 2 + T * 0.3} y={by + 1} transform="rotate(90 {x + w / 2 + T * 0.3} {by + 1})" font-size={Math.min(T, w * 0.8)}>{q.tags[n]}</text>{/if}
-          {/each}
+          {/if}
           {#if q.named && w > T * 0.9}<text class="sp-tag" class:onclamp={q.kind === "clamp" && q.at === "now"} x={x + w / 2 + T * 0.3} y={py + 1} transform="rotate(90 {x + w / 2 + T * 0.3} {py + 1})" font-size={Math.min(T, w * 0.8)}>{st.name}</text>{/if}
         </g>
       {/each}

@@ -11,13 +11,13 @@ import { lockKey, lockModel, lockSaid } from "./doorlock";
 import { GLAND_PLATE, bareCutout, canopyModel, glandPlates, glandScrews, glandSide, type GlandPlate } from "./forshow";
 import { buttonModel, camModel, doorFrameModel, type BlockSide, doorFurniture, doorMeterModel, edgingModel, ovalEdgingModel, estopModel, frameModel, glandModel, grommetModel, handleModel, lampModel, plateModel, screenModel, type ScreenBack, selectorModel, shaftModel, TERMINAL_CSS, CONDUCTOR_CSS, TONE, type Contact, type DoorFit } from "./models3d";
 import type { Element, GaItem, GlandSide, IoPoint, Page, PanelWall, PlantItem, Project } from "./model";
-import { pocketModel, sledModel, batteryModel, blockModel, blockSwitchModel, breakerModel, mccbModel, contactorModel, type ContactorAux, earthBlockModel, thermostatModel, doorSwitchModel, driveModel, earthBarModel, filterModel, fuseModel, heaterModel, lightModel, meterModel, moduleModel, type Carries, type ModuleFace, netSwitchModel, type NetPort, converterModel, type ConverterFace, panModel, PAN_COLOURS, railModel, relayModel, rotaryModel, socketModel, stripModel, supplyModel, switchModel, thermostatDial, timerModel, transformerModel, trunkingModel, upsModel, USUAL_DEPTH, type Size, type Toward } from "./partmodels";
+import { pocketModel, sledModel, batteryModel, blockModel, blockSwitchModel, breakerModel, mccbModel, contactorModel, type ContactorAux, earthBlockModel, thermostatModel, doorSwitchModel, driveModel, earthBarModel, filterModel, fuseModel, heaterModel, lightModel, meterModel, moduleModel, type Carries, type ModuleFace, netSwitchModel, type NetPort, converterModel, type ConverterFace, panModel, PAN_COLOURS, railModel, relayModel, rotaryModel, socketModel, stripModel, type StripBit, supplyModel, switchModel, thermostatDial, timerModel, transformerModel, trunkingModel, upsModel, USUAL_DEPTH, type Size, type Toward } from "./partmodels";
 import { panFreePoles, panOf, panParts, panSeats } from "./pan";
 import { secondLabels } from "./devicelabels";
 import { isGeneric } from "./stands";
 import { fitPlateText, fitPlateWords, legendPlateBox, plateColours, plateLineSizes, plateLinesLayout, plateRoom, plateTextBox, symbolPaths } from "./plates";
 import { box as solid, round, text, type Solid } from "./solids";
-import { holdsTag, terminalSuits } from "./strips";
+import { holdsTag, levelKinds, terminalSuits } from "./strips";
 import { connectorNames, contactKind, contactOperator, earthStrip, selectorPoles, selectorPositions, terminalNames } from "./symbols";
 import { displayTag } from "./tags";
 import { isPortKey, portKeys } from "./terminals";
@@ -334,7 +334,17 @@ function fittedModel(project: Project, page: Page, it: GaItem, kind: Fitted, s: 
           const f = String(t?.params.function ?? "plain");
           // Its colour from its device (v0.9 E273): beige to start, a fuse terminal black.
           const colour = p.kind === "block" && t ? TERMINAL_CSS[terminalColour(p.device, terminalSuits(t))] : undefined;
-          return { kind: p.kind, w: p.w, h: Math.min(p.h, s.h), levels: Math.max(1, Math.min(3, p.levels)), type: f === "fuse" || f === "disconnect" || f === "earth" ? f : "plain", says: t ? displayTag(t, project) : holdsTag(p) ? name : "", ...(t ? { n: (it.refs ?? []).indexOf(t.id) + 1 } : {}), ...(colour ? { colour } : {}) };
+          // A block of levels: each level its own (v0.9 E361), a spare one by its device.
+          const typeOf = (k: string): StripBit["type"] => (k === "fuseTerminal" ? "fuse" : k === "disconnectTerminal" ? "disconnect" : k === "earthTerminal" ? "earth" : "plain");
+          const lv =
+            p.kind === "block" && p.levels > 1
+              ? Array.from({ length: Math.min(3, p.levels) }, (_, n) => {
+                  const e = p.terminals[n];
+                  const k = e ? terminalSuits(e) : p.device ? (levelKinds(p.device)[n] ?? "terminal") : "terminal";
+                  return { type: typeOf(k), says: e ? displayTag(e, project).replace(/^.*[:.]/, "") : "", colour: TERMINAL_CSS[terminalColour(p.device, k as Parameters<typeof terminalColour>[1])], ...(e ? { n: (it.refs ?? []).indexOf(e.id) + 1 } : {}) };
+                })
+              : undefined;
+          return { kind: p.kind, w: p.w, h: Math.min(p.h, s.h), levels: Math.max(1, Math.min(3, p.levels)), type: f === "fuse" || f === "disconnect" || f === "earth" ? f : "plain", says: t ? displayTag(t, project) : holdsTag(p) ? name : "", ...(t ? { n: (it.refs ?? []).indexOf(t.id) + 1 } : {}), ...(colour ? { colour } : {}), ...(lv ? { lv } : {}) };
         }),
       );
     case "block": {

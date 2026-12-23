@@ -846,7 +846,48 @@ export interface StripBit {
   n?: number;
   /** A block's colour from its device (v0.9 E273), CSS; an earth's is green and yellow whatever it says. */
   colour?: string;
+  /**
+   * A block of two or three levels' own (v0.9 E361), upper first: each level's kind, number, colour and place among the
+   * strip's terminals, so each has its own screws, colour and fuse or knife on its own step, and its number on the marker.
+   */
+  lv?: { type: StripBit["type"]; says: string; colour?: string; n?: number }[];
 }
+/** A level's step on a block of levels (v0.9 E361): its span, as fractions down the block from its field side, and its height. */
+export const levelStep = (i: number, n: number, d: number): { f0: number; f1: number; z: number } => ({ f0: 0.22 - (0.22 * (i + 1)) / n, f1: 0.24 - (0.24 * i) / n, z: d * (0.45 + (0.4 * (n - i)) / n) });
+/**
+ * A block of levels' own parts (v0.9 E361): each level's two screws on its own step, its field side's and its panel
+ * side's; its colour on its step; its fuse (a carrier, its window red while it's blown) or its knife on its own step;
+ * and every level's number on the marker in the middle, upper first.
+ */
+function levelsOnSteps(b: StripBit, x0: number, x1: number, at: (f: number) => number, d: number, r: number): Solid[] {
+  const out: Solid[] = [];
+  const n = b.levels;
+  const cx = (x0 + x1) / 2;
+  b.lv!.slice(0, n).forEach((l, i) => {
+    const { f0, f1, z } = levelStep(i, n, d);
+    const rr = Math.min(r, (b.h * (f1 - f0)) / 2.4);
+    const earth = l.type === "earth";
+    const c = earth ? "#4f9a3c" : (l.colour ?? (l.type === "fuse" ? TONE.dark : "#b7bcbf"));
+    for (const a of [f0, 1 - f1]) out.push(box(x0, at(a), z - 0.6, x1, at(a + (f1 - f0)), z + 0.02, c));
+    for (const f of [(f0 + f1) / 2, 1 - (f0 + f1) / 2]) out.push(...screw(cx, at(f), z + 0.02, rr));
+    // Its fuse or knife on its own step, by its field side's screw, toward the middle.
+    const [g0, g1] = [f1, Math.min(0.3, f1 + 0.06)];
+    if (l.type === "fuse") {
+      out.push(box(x0 + 0.5, at(g0), z, x1 - 0.5, at(g1), z + d * 0.18, "#1b1d20"));
+      out.push(box(cx - b.w * 0.18, at(g0 + (g1 - g0) * 0.3), z + d * 0.18, cx + b.w * 0.18, at(g0 + (g1 - g0) * 0.7), z + d * 0.18 + 0.2, "#22272b", { shows: `blown${l.n ?? ""}`, on: "#ff2d20" }));
+    } else if (l.type === "disconnect") out.push(box(cx - b.w * 0.16, at(g0), z, cx + b.w * 0.16, at(g1), z + d * 0.1, TONE.orange));
+  });
+  // The marker in the middle, its numbers upper first.
+  const says = b.lv!.slice(0, n).map((l) => l.says);
+  const size = Math.min(2.2, (b.w * 1.45) / Math.max(1, ...says.map((t) => t.length)), (b.h * 0.32) / (says.length * 1.4));
+  const span = says.length * size * 1.4;
+  out.push(box(x0 + 0.1, at(0.5) - span / 2 - 0.6, d, x1 - 0.1, at(0.5) + span / 2 + 0.6, d + 0.3, TONE.white));
+  says.forEach((t, k) => {
+    if (t) out.push(text(cx, at(0.5) - span / 2 + size * 1.4 * (k + 0.5), d + 0.32, size, t, TONE.black));
+  });
+  return out;
+}
+
 /** A terminal strip as it's built: each block's profile, screws and marker in its colour (v0.9 E273), the earths green and yellow, its ends. */
 export function stripModel(s: Size, bits: readonly StripBit[]): Solid[] {
   const out: Solid[] = [];
@@ -883,6 +924,10 @@ export function stripModel(s: Size, bits: readonly StripBit[]): Solid[] {
     out.push(prism([...steps, ...mirror], [x0, x1], c, { axis: "x" }));
     if (earth) out.push(box(x0 - 0.02, at(0.3), BACK + 2, x0 + (x1 - x0) * 0.45, at(0.7), d + 0.1, TONE.yellow));
     const r = Math.min(2.3, b.w * 0.3);
+    if (b.levels > 1 && b.lv?.length) {
+      out.push(...levelsOnSteps(b, x0, x1, at, d, r));
+      continue;
+    }
     for (const f of [0.14, 0.86]) out.push(...screw((x0 + x1) / 2, at(f), d * (b.levels === 1 ? 0.78 : 0.85), r));
     if (b.type === "fuse") {
       // Its fuse in a carrier on its front that hinges out from its foot (v0.9 E283): a lever, a slot at its top to pull

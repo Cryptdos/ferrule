@@ -76,7 +76,8 @@
   import { deviceById, doorCutout, gaWords, lampColourOf, railNumber } from "../../core/ga";
   import { LAYOUT_COLOURS, inkFor } from "../../core/models3d";
   import { terminalColour } from "../../core/devices";
-  import { terminalSuits } from "../../core/strips";
+  import { levelKinds, terminalSuits, type StripPiece } from "../../core/strips";
+  import { blockLine, stripLine } from "../../core/stripnums";
   import { barColour } from "../../core/wirecolours";
   import GaLayer from "./GaLayer.svelte";
 
@@ -237,6 +238,12 @@
   const onCaps = (cy: number, size: number) => cy + (size * CAP_HEIGHT) / 2;
   /** A name at the smallest size that's still inside its box (v0.9 E245), its capitals clear of the box's lines: nothing's knocked out round it. */
   const insideAt = (text: string, size: number, len: number, across: number) => size * CAP_HEIGHT <= across * 0.86 && Math.max(1, text.length) * CHAR * size <= len * 0.98;
+  /** A tag's width as the canvas measures it (`fitLabel`'s). */
+  const measureTag = (t: string, size: number) => Math.max(1, t.length) * CHAR * size;
+  /** A block's levels' kinds, upper first: its terminals', a spare level's from its device (v0.9 E361). */
+  const blockKinds = (q: StripPiece): string[] => Array.from({ length: Math.max(1, q.levels) }, (_, n) => (q.terminals[n] ? terminalSuits(q.terminals[n]!) : q.device ? (levelKinds(q.device)[n] ?? "terminal") : "terminal"));
+  /** A level's band on its step (v0.9 E361), as fractions of the block's length across the strip, the field side's and the panel side's. */
+  const levelBand = (i: number, n: number): [number, number] => [0.22 - (0.22 * (i + 1)) / n, 0.24 - (0.24 * i) / n];
   function fitLabel(text: string, w: number, h: number, best = BEST): { size: number; vertical: boolean; halo: boolean } {
     const n = Math.max(1, text.length);
     const fits = (len: number, across: number) => Math.min(best, (len * 0.9) / (n * CHAR), across * 1.15);
@@ -279,7 +286,9 @@
     // Kept on the strip, where it's long enough for it; one of a terminal or two reads across its rail, so it's least over what's beside it.
     const along = w >= len ? len / 2 : Math.max(w / 2, Math.min(len - w / 2, mid));
     const short = w > len && deep >= w;
-    return { text, cx: X(it.x) + (up ? deep / 2 : along), cy: Y(it.y) + (up ? along : deep / 2), w, h, size, up: short ? !up : up };
+    // With no carrier, by its field side, clear of the numbers' line along the middle (v0.9 E361).
+    const across = at < 0 ? Math.min(deep / 2, h / 2 + deep * 0.06) : deep / 2;
+    return { text, cx: X(it.x) + (up ? across : along), cy: Y(it.y) + (up ? along : across), w, h, size, up: short ? !up : up };
   }
   const LENS: Record<string, string> = { Rd: "#e03131", Ye: "#fcc419", Gn: "#2f9e44", Bu: "#1c7ed6", Wh: "#ffffff", Cl: "#f1f3f5" };
   /** A backplate sheet's plate, in its own mm (it's measured from its corner). */
@@ -877,6 +886,8 @@
           {@const across = !it.upright}
           {@const along = across ? w : h}
           {@const total = sp.reduce((a, q) => a + q.w, 0) || 1}
+          <!-- The strip's numbers read one way (v0.9 E361): turned along its blocks where any must. -->
+          {@const line = stripLine(sp.filter((q) => q.kind === "block").map((q) => ({ words: q.terminals.map((t) => terminalWord(t)), kinds: [], along: ((across ? w : h) * q.w) / total })), across ? h : w, measureTag, BEST)}
           {#each sp as q, i (i)}
             {@const a = (along * sp.slice(0, i).reduce((acc, r) => acc + r.w, 0)) / total}
             {@const len = (along * q.w) / total}
@@ -891,17 +902,43 @@
             {#if i > 0}
               {#if across}<line class="slice" x1={x + a} y1={y} x2={x + a} y2={y + h} />{:else}<line class="slice" x1={x} y1={y + a} x2={x + w} y2={y + a} />{/if}
             {/if}
-            {#if screen && q.kind === "block"}
-              <!-- On the canvas each terminal's number (v0.9 E117), where it can be read: the upper level's at its top, the
-                   next at its foot, a third's under the first. -->
-              {#each q.terminals.slice(0, 3) as t, n (t.id)}
-                {@const deep = (across ? h : w) * 0.2}
-                {@const ns = fitLabel(terminalWord(t), across ? len : deep, across ? deep : len, SMALLEST)}
-                {@const off = (across ? h : w) * [0.13, 0.87, 0.3][n]!}
-                {@const nx = across ? x + a + len / 2 : x + off}
-                {@const ny = across ? y + off : y + a + len / 2}
-                {#if ns.size > 4 * screen}<text class="tag" x={nx} y={onCaps(ny, ns.size)} font-size={ns.size} text-anchor="middle" transform={ns.vertical ? `rotate(-90 ${nx} ${ny})` : undefined} style:fill={tc ? inkFor(tc) : undefined} style:stroke={tc}>{terminalWord(t)}</text>{/if}
-              {/each}
+            {#if q.kind === "block"}
+              <!-- On one line along the strip's middle (v0.9 E361): a block's levels together, upper first, a line between;
+                   a level's fuse or knife against its own number, the upper's above and a lower's below; nothing at its
+                   ends. Turned with it on an upright rail. Each level in its own colour on its own step. -->
+              {@const deep = across ? h : w}
+              {@const cx = across ? x + a + len / 2 : x + w / 2}
+              {@const cy = across ? y + h / 2 : y + a + len / 2}
+              {@const kinds = blockKinds(q)}
+              {@const bl = blockLine({ words: q.terminals.map((t) => terminalWord(t)), kinds, along: len }, line.size, line.turned, measureTag)}
+              <g transform={across ? undefined : `rotate(-90 ${cx} ${cy})`}>
+                {#if q.levels > 1}
+                  {#each kinds as k, n (n)}
+                    {@const lc = LAYOUT_COLOURS.terminal(terminalColour(q.device, k as Parameters<typeof terminalColour>[1]))}
+                    {#if lc !== tc}
+                      {@const [f0, f1] = levelBand(n, q.levels)}
+                      <rect class="tcol" x={cx - len / 2} y={cy - deep / 2 + deep * f0} width={len} height={deep * (f1 - f0)} style:fill={lc} />
+                      <rect class="tcol" x={cx - len / 2} y={cy + deep / 2 - deep * f1} width={len} height={deep * (f1 - f0)} style:fill={lc} />
+                    {/if}
+                  {/each}
+                {/if}
+                {#each bl.marks as m (m.level)}
+                  {#if m.kind === "fuseTerminal"}
+                    <rect class="lv-carrier" x={cx - m.w / 2} y={cy + m.at - m.len / 2} width={m.w} height={m.len} rx={m.w * 0.12} />
+                    <rect class="lv-fuse" x={cx - m.w * 0.3} y={cy + m.at - m.len * 0.32} width={m.w * 0.6} height={m.len * 0.64} />
+                  {:else}
+                    <rect class="lv-knife" x={cx - m.w / 2} y={cy + m.at - m.len / 2} width={m.w} height={m.len} />
+                  {/if}
+                {/each}
+                {#if screen && line.size > 4 * screen}
+                  {#each bl.words as t, n (n)}
+                    <text class="tag" x={cx} y={line.turned ? onCaps(cy + t.at, line.size) : onCaps(cy + t.at, line.size)} font-size={line.size} text-anchor="middle" transform={line.turned ? `rotate(-90 ${cx} ${cy + t.at})` : undefined} style:fill={tc ? inkFor(tc) : undefined} style:stroke={tc}>{t.text}</text>
+                  {/each}
+                  {#each bl.seps as sy, n (n)}
+                    <line class="lv-sep" x1={cx - bl.sepHalf} y1={cy + sy} x2={cx + bl.sepHalf} y2={cy + sy} style:stroke={tc ? inkFor(tc) : undefined} />
+                  {/each}
+                {/if}
+              </g>
             {/if}
           {/each}
           <!-- Its edge over its colours. -->
@@ -1298,6 +1335,25 @@
   /* A terminal's colour (v0.9 E273); a strip's edge drawn again over its colours. */
   .tcol {
     stroke: none;
+  }
+  /* A level's fuse carrier, its fuse, and a disconnect's knife, a blade along the block (v0.9 E361). */
+  .lv-carrier {
+    fill: #26292d;
+    stroke: #5b6168;
+    stroke-width: 0.06;
+  }
+  .lv-fuse {
+    fill: #f4f4f2;
+    stroke: none;
+  }
+  .lv-knife {
+    fill: #ef7d1d;
+    stroke: #9a4a0c;
+    stroke-width: 0.06;
+  }
+  .lv-sep {
+    stroke: #222;
+    stroke-width: 0.08;
   }
   .edge-over {
     fill: none;

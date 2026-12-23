@@ -95,7 +95,7 @@ import { confirmWiring } from "../core/wiring";
 export interface Ks01 {
   project: Project;
   /** Sheets by theme. */
-  sheets: Record<"title" | "current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram" | "run" | "plates" | "insideDoor" | "filters" | "plateDetails" | "legends" | "netEquipment" | "fields" | "fields2" | "blank" | "below" | "rightSide" | "pan" | "board" | "sockets", Page>;
+  sheets: Record<"stacked" | "title" | "current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram" | "run" | "plates" | "insideDoor" | "filters" | "plateDetails" | "legends" | "netEquipment" | "fields" | "fields2" | "blank" | "below" | "rightSide" | "pan" | "board" | "sockets", Page>;
   /** GA items by a short name (v0.8 E115). */
   ga: Record<string, GaItem>;
   /** Parts by a short name, for tests. */
@@ -2858,6 +2858,48 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     routePage(avoid, bothSheet);
   }
 
+  // ---------------------------------------------------------------- Stacked terminals (v0.9 E361)
+  // X19: a block of three levels, its middle a disconnect, and a disconnect alone; with X6 (a fused upper level over a
+  // feed-through, E103) and X0 (numbered by sheet and column) on the backplate, every number on one line.
+  const stackSheet = sheet("Stacked terminals");
+  page = stackSheet;
+  {
+    const s24 = rail(V24!.id, 10, 22, 60);
+    const s0 = rail(V0!.id, 10, 60, 60);
+    const fns = ["plain", "disconnect", "plain", "disconnect"] as const;
+    const x19 = fns.map((fn, i) => add("terminal", 16 + 10 * i, 32, { params: { strip: "X19", ...(fn === "plain" ? {} : { function: fn }) } }));
+    x19.forEach((t, i) => {
+      const l = add("lamp", t.pos[0], t.pos[1] + 12, { label: ["UPPER", "MIDDLE", "LOWER", "ALONE"][i]! });
+      w([s24, String(t.pos[0] - 10)], [t, "1"]);
+      w([t, "2"], [l, "+V"]);
+      w([l, "-V"], [s0, String(t.pos[0] - 10)]);
+    });
+    const three = addProjectDevice(p, { name: "Three-level, a disconnect between", maker: "Maker B", part: "", d: 60, kind: "terminal", w: 5.2, h: 80, levels: 3, below: ["disconnectTerminal", "terminal"], conductor: 2.5, connection: "pushin", colour: "Gy" });
+    const knife = addProjectDevice(p, { name: "Disconnect 2.5 mm²", maker: "Maker B", part: "", d: 50, kind: "disconnectTerminal", w: 5.2, h: 62, conductor: 2.5, connection: "pushin", colour: "Gy" });
+    setDevices(p, x19.slice(0, 3).map((e) => `el:${e.id}`), three.id);
+    setDevices(p, [`el:${x19[3]!.id}`], knife.id);
+    note(80, 12, [
+      "STACKED TERMINALS (v0.9 E361): on the backplate, X19, X6",
+      "and X0 have every number on one line along the strip's",
+      "middle: a block's levels together, upper first, a line",
+      "between, nothing at its ends. X19's middle level's knife",
+      "is a blade along the block, just below its numbers; X6's",
+      "fuse just above. X0's sheet-and-column numbers turn to",
+      "read along their blocks, all of them. In 3D each level",
+      "has its own screws, fuse or knife on its own step.",
+    ]);
+    renumber(p);
+    refreshConductors(p);
+    routePage(avoid, stackSheet);
+    addGaItem(p, doorPlate!.id, { kind: "rail", x: 20, y: 590, w: 150, h: 35 });
+    let rx = 30;
+    for (const name of ["X19", "X6"]) {
+      const c = gaCandidates(p, () => "").find((x) => x.label.startsWith(name) && !x.part)!;
+      addGaItem(p, doorPlate!.id, { kind: "device", x: rx, y: 607.5 - c.h / 2, w: c.w, h: c.h, refs: c.refs });
+      rx += c.w + 10;
+    }
+  }
+
   // ---------------------------------------------------------------- Title block (v0.9 E377)
   // Revisions at each status but As fitted, one coming back to Issued for construction after As built, and the
   // latest's description too long for its column: every sheet's title block shows the dots and runs.
@@ -2879,7 +2921,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   arrangeAsNet(p);
   return {
     project: p,
-    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet, plates: doorFront, insideDoor, filters: filterSheet, plateDetails, legends: legendSheet, netEquipment: eqSheet, fields: fieldsSheet, fields2: fieldsSheet2, blank, below, rightSide, pan: panSheet, board: boardSheet, sockets: socketSheet, title: titleSheet },
+    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet, plates: doorFront, insideDoor, filters: filterSheet, plateDetails, legends: legendSheet, netEquipment: eqSheet, fields: fieldsSheet, fields2: fieldsSheet2, blank, below, rightSide, pan: panSheet, board: boardSheet, sockets: socketSheet, title: titleSheet, stacked: stackSheet },
     ga,
     parts,
     wires,
