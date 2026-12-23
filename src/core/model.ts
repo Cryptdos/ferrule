@@ -1648,7 +1648,7 @@ export const DEFAULT_INSPECTION_CHECKS = [
   "Cable entries and gland plates as specified",
   "Nothing loose, no sharp edges",
   "Ventilation and fans fitted and clear",
-  "Power and signal wiring kept apart",
+  "Every wire and cable rated for the highest voltage in its trunking, or kept apart",
   "Terminals tight",
 ];
 
