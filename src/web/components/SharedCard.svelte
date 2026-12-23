@@ -19,9 +19,11 @@
 <script lang="ts">
   /**
    * *What they share* (v0.9 E316; one card for Equipment's and Parts' Picked pages since v0.9 E383): every setting the
-   * picked have, edited together, one change setting them all as one undo.
+   * picked have, edited together, one change setting them all as one undo. Each row a box, its label only its word
+   * (v0.9 E388): a label round the row sent a click beside its list, off it, to the list, opening it again.
    */
   let { count, fields }: { count: number; fields: SharedField[] } = $props();
+  const uid = $props.id();
   const MIXED = "\u0000mixed";
 </script>
 
@@ -30,14 +32,14 @@
   <div class="cbody">
     {#each fields as f (f.key)}
       {#if f.kind === "select"}
-        <label class="row">
-          <span class="k">{f.label}</span>
-          <select value={f.mixed ? MIXED : f.value} onchange={(e) => e.currentTarget.value !== MIXED && f.onpick(e.currentTarget.value)} title={f.title}>
+        <div class="row">
+          <label class="k" for="{uid}-{f.key}">{f.label}</label>
+          <select id="{uid}-{f.key}" value={f.mixed ? MIXED : f.value} onchange={(e) => e.currentTarget.value !== MIXED && f.onpick(e.currentTarget.value)} title={f.title}>
             {#if f.mixed}<option value={MIXED} disabled>(mixed)</option>{/if}
             {#each f.options as o (o.value)}<option value={o.value}>{o.label}</option>{/each}
           </select>
           {#if f.note}<span class="dim">{f.note}</span>{/if}
-        </label>
+        </div>
       {:else}
         <div class="row">
           <span class="k">{f.label}</span>

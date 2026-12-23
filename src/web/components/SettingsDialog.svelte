@@ -84,30 +84,31 @@
     <input type="checkbox" bind:checked={settings.keepPlacing} onchange={saveSettings} />
     Keep placing until Esc (otherwise place one part, then back to Select)
   </label>
-  <label class="row">
-    Theme
-    <select bind:value={settings.theme} onchange={saveSettings} title="The interface's colours; the sheet stays paper-coloured, the drawing black, and print and PDF are untouched">
+  <!-- Each a row with its word as its label (v0.9 E388): a label round the row sent a click beside its list to the list. -->
+  <div class="row">
+    <label for="set-theme">Theme</label>
+    <select id="set-theme" bind:value={settings.theme} onchange={saveSettings} title="The interface's colours; the sheet stays paper-coloured, the drawing black, and print and PDF are untouched">
       {#each THEMES as t (t.value)}<option value={t.value}>{t.label}</option>{/each}
     </select>
-  </label>
-  <label class="row">
-    Font
-    <select bind:value={settings.font} onchange={saveSettings} title="The interface's font, for a screen it's hard to read on; drawings, print and PDF keep theirs">
+  </div>
+  <div class="row">
+    <label for="set-font">Font</label>
+    <select id="set-font" bind:value={settings.font} onchange={saveSettings} title="The interface's font, for a screen it's hard to read on; drawings, print and PDF keep theirs">
       <option value="">Ferrule's own</option>
       {#each fonts as f (f)}<option value={f} style:font-family={f}>{f}</option>{/each}
     </select>
-  </label>
-  <label class="row">
-    Buttons
-    <select bind:value={settings.buttons} onchange={saveSettings}>
+  </div>
+  <div class="row">
+    <label for="set-buttons">Buttons</label>
+    <select id="set-buttons" bind:value={settings.buttons} onchange={saveSettings}>
       <option value="labels">Labels</option>
       <option value="both">Labels and icons</option>
       <option value="icons">Icons (the name shows on hover)</option>
     </select>
-  </label>
-  <label class="row">
-    Paper
-    <select bind:value={settings.paper} onchange={saveSettings} title="The sheet's colour on screen, in either interface; print and PDF stay white">
+  </div>
+  <div class="row">
+    <label for="set-paper">Paper</label>
+    <select id="set-paper" bind:value={settings.paper} onchange={saveSettings} title="The sheet's colour on screen, in either interface; print and PDF stay white">
       {#each PAPERS as p (p.value)}<option value={p.value}>{p.label}{p.value === "warm" ? " (the default)" : ""}</option>{/each}
       <option value="custom">Custom</option>
     </select>
@@ -115,7 +116,7 @@
       <input class="hex" placeholder="#e8e4da" bind:value={settings.paperCustom} oninput={saveSettings} title="A colour as #rrggbb" />
     {/if}
     <span class="swatch" style:background={paperColour(settings)}></span>
-  </label>
+  </div>
 
   <!-- The hotbar (v0.9 E76) in place of the Part keys list: set by dragging a part onto it. -->
   <label class="row" title="Six squares at the foot of the sheet, one bar for each of Draft, Annotate and Panel: drag a part from the list onto a square, then press its number to pick it">
@@ -184,7 +185,8 @@
 </Modal>
 
 <style>
-  label.row {
+  label.row,
+  div.row {
     display: flex;
     align-items: center;
     gap: 8px;
