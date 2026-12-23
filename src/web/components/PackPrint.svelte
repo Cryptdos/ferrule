@@ -16,7 +16,7 @@
   import { exportDetails } from "../../core/titleblock";
   import ExportHead from "./ExportHead.svelte";
   import { PLATES_BOTTOM, PLATES_PAGE, PLATES_TOP } from "../../core/platesheet";
-  import { DONE, doneRows, footOf, listColumns, listRoom, listTall, LIST_ROW, wherePlace, WHERE_CUT, WHERE_IN, markFrame, packLegend, pageKey, placeLetters, runNumbers, wideFrame, wrapWords, railDrawn, RAIL_PAGE, EDGE_STEP, EDGE_T, LETTER_T, PACK_LIST, PACK_MARKS, PACK_WHERE, RUN_NO_R, WIDE, type ListRow, type MarkFrame, type PackGlyph, type PackWhere, type ShortForm } from "../../core/packpages";
+  import { DONE, INITIALS, doneRows, footOf, listColumns, listRoom, listTall, LIST_ROW, wherePlace, WHERE_CUT, WHERE_IN, markFrame, packLegend, pageKey, placeLetters, runNumbers, wideFrame, wrapWords, railDrawn, RAIL_PAGE, EDGE_STEP, EDGE_T, LETTER_T, PACK_LIST, PACK_MARKS, PACK_WHERE, RUN_NO_R, WIDE, type ListRow, type MarkFrame, type PackGlyph, type PackWhere, type ShortForm } from "../../core/packpages";
 
   /** `shots`: the finished panel, its door shut and open (v0.9 E160); none, and there's no front page. */
   let { project, shots = [] }: { project: Project; shots?: string[] } = $props();
@@ -451,6 +451,9 @@
         <rect class="tick" x={DONE.x + l.x} y={y + DONE.head + l.row * DONE.row} width="3" height="3" />
         <text class="cell" x={DONE.x + l.x + DONE.box} y={y + DONE.head + l.row * DONE.row + 2.4}>{l.text}</text>
       {/each}
+      <!-- *Initials* (v0.9 E346): one box a step, at the right of its list; no date. -->
+      <text class="cell b" x={DONE.x + DONE.w - INITIALS.w} y={y + 7.2}>Initials</text>
+      <rect class="tick" x={DONE.x + DONE.w - INITIALS.w} y={y + DONE.head - 1.6} width={INITIALS.w} height={INITIALS.h} />
     {/if}
 
     {#if pg.inventory}
