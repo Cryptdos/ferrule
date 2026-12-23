@@ -115,6 +115,39 @@
 
 *(The builder's notes, an entry at a time.)*
 
+### PR 1 (0.9.129): step 0 and the sweep
+
+- **Step 0.** The three plans in; `package.json` to `0.9.129`. `bun run bun:check`: *Fixed at Bun 1.5.0 (package.json's packageManager). That's the newest, out 18 Dec 2026.* The session started on Bun 1.4.5 and took 1.5.0 up to match. Read against the rules: no other rule is turned round by E380 to E396 (§2 stands).
+- **E381.** Both files in as the folder had them. Counted: E1 to E425, each once between them (84 in the list, 341 in the archive, struck entries counted), and the archive's three pointers (E35, E296, E320) each at an entry open in the list; a test now counts them (`scripts/changelog.test.ts`), and the change log reads the archive beside the list (`archiveOf()`).
+- **E380.** `CLAUDE.md` 27 KB to 21 KB: each earlier plan's summary, each build's PRs and releases, the folder's names for plans long built and v0.8's long never-list (now one line) go; the kickoff's three builds, the list and its archive, and the folder's names for what's still synced stay. One thing it says that the old didn't: the kickoff's *no stop*, so where it would once have stopped, an entry is parked and the build goes on.
+- **E382, the families,** each copy's size at 0.9.128 and what it does differently:
+  - **The two Picked pages and their lists** (`PlantList` 748 lines, `DevicesView` 416; `PickedCard` 190 with `ManyPlantProps` 142, `PartsPicked` 148). Parts' have fallen behind Equipment's (F24, F25, F33): **E383's**, ruled, so built there, on one parent each, in PR 2. Left alone here but for `PlantList`'s Compact switch (below).
+  - **The pages of a plant, a part and a supply** (`PlantPage` 409, `PartPage` 278, `SuppliesDialog` 678, with `NewPlant` 167): the same head, tile, card head, *?* and ··· menu, copied. **On the stylesheet** (below); each keeps its own content. `PlantPage`'s head and card, and `NewPlant`'s card, differ from the rest, so keep their own.
+  - **The set-up fly-outs** (`PlantSetUp`, `PointSetUp`, `RuleBuilder`, `DeviceSetUp`, `ControllerProps`, `SystemPick`): already on one parent (`Flyout`, `Steps`); their chips were copied. **On the stylesheet.**
+  - **The windows' frames** (`Modal` 428, `FloatBox` 189, `Browser` 225): the red close was copied (**on the stylesheet**); their icon buttons and bodies differ (padding, a body that never scrolls sideways), so stay each its own.
+  - **A window's list down its left** (`SuppliesDialog`, `PanelWindow` 252, `SchedulesDialog` 573): frame, head, a row's hover and picked, the line under a name. **On the stylesheet;** each row differs, so stays its own.
+  - **The pickers** (`ColourSelect` 181, `ConductorSelect` 115): **merged onto `SwatchPick`**. Differences kept as settings: a conductor's box fills its line and its options sit in under their supply; a colour's box shrinks in its column and its list is 340 wide.
+  - **The menu buttons** (`MenuButton` 92, `AddNetworkMenu` 73, `AddModuleMenu` 139): `AddNetworkMenu` was a copy of `MenuButton`, **merged onto it.** `AddModuleMenu` differs (a channel count, headings, saved devices; a wider frame with no height limit, its items wrapping), so it's **left** (below).
+  - **The Compact switch** (`CompactSwitch` 55, a copy in `PlantList`): **merged**, `CompactSwitch` taking a hint where a list words its own.
+  - **The terminals' tables** (`TerminalsBody` 479 through `TermFoot` 133; `PointTerminals` 298): already one parent each, a plant's and a module's alike. What a module's foot lacks is `PlantPage`'s working-out: **E395's**, in PR 2.
+  - **The lists of files** (`BackupsDialog` 129, `DeletedDialog` 145): **on the stylesheet** (`pt-files`); each keeps its own buttons.
+  - **Union-find**, four copies (`conductors.ts`, `sim.ts`, `supplies.ts`, `supplyload.ts`): **merged** into `unionfind.ts`, taking each one's behaviour (a group's root as it was; `has`, `add`, `groups`; a find that compresses its path). `wiring.ts`'s, a method of a larger class, is left.
+  - **Tables in `annotations.ts`:** the revisions' and the bill's drew the same table: **merged** (`columnsTable`). The cut list's (a title row, bold totals) and the wire sizes' (sized to their text) differ, so stay.
+  - **Placing to a schematic sheet** (`placing.ts`, twice): **merged** (`toSchematic`).
+  - **A route's stubs** (`routing.ts`, a copy in `routescan.ts`): **merged** (the scan reads the router's `lessStubs`).
+  - **Draft's and Design's template libraries** (`storage.ts`): **merged onto `TemplateFolder`**; Design's keeps its `remove`.
+  - **`strips.ts`'s copy of itself** (20 lines): left, as the eleventh build's E397 rewrites the file.
+  - **Small style copies between components of different jobs,** left: the foot of `ImportDialog`, `SuggestDialog` and `StartFrom` (13 to 18 lines); `DesignTable`'s and `ToDrawView`'s heads (19); `GaPanel`'s and `Palette`'s keys (14); `SharedProps`'s and `SheetProps`'s labels (15); `DuplicateDialog`'s and `SheetTree`'s icon buttons (13); `GroupedList`'s and `StripWindow`'s chips (16; the strip window goes in the eleventh build); `DeviceBox`'s and `DeviceSetUp`'s pills (12).
+- **E382, the stylesheet** (`src/web/pattern.css`): a chip, an icon tile, a page's head, a card and its head, the *?*, a menu's items, Check's dots, the pills, a window's close, a window's list, a list of files. A component takes a piece by its `pt-` class; 110 identical rules came out of 22 components. **Each selector names its first class twice** (`.pt-chip.pt-chip`): Svelte weighs a component's own rule one class heavier than it's written, so a piece weighs what it did where it was, and nothing it beat or lost to before changes. `listkeys.ts` reads `.pt-items` and `.pt-phead` beside the old names.
+- **E382, what's unused:** 298 exports nothing else reads no longer exported (and five names out of re-exports), ten functions read nowhere deleted, 93 unused imports, five unused values and three unused inner functions, nine style rules that matched nothing. Knip, the one-off tool that found them (run outside the repo, not added), missed two reads: `DesignLibraryEntry` (an `import()` type in `api.ts`, caught by the typecheck) and `embeddedAssets`, which `build-exe.ts` writes into the exe's entry: both stay exported. No file is unused. The tests' own unused locals (six) are left.
+- **E382, copies behind their parent,** where catching up would change what's seen: listed for you, not built.
+  - Network's page writes its *?* (`.q`) with no style, so it reads as a plain *?* where the other pages draw it in a circle.
+  - Suggest's chips (`.chip`) have no style: they're plain buttons where every other window's are chips.
+  - The Picked cards' tiles (`PickedCard`, `PartsPicked`) have no style: E383 builds that parent, and leaves them as they are.
+  - Twelve components' chips and eleven cards each differ a little from the pattern's (padding, radius, size): left each its own.
+  - `AddModuleMenu`'s frame (wider, no height limit, items that wrap) differs from `MenuButton`'s.
+- **E382, checked:** print pictures of every sheet of the five examples, before and after: none moved. Interface screenshots of Design's four views and the pages, the Picked pages, the fly-outs (a plant's, a point's, *New plant*), the ··· menus, the windows (Devices, Check, Schedules, Import, Expectations, Suggest, Supplies, To draw, Renumber, Templates, Table, Panel…, Place parts, Backups, Deleted projects) and the open pickers, dark and light, before and after: none moved but the times they show (a fixture's saved time, Simulate's clock).
+
 ## 7. What follows
 
 - **v0.9's eleventh build, straight on:** V2, the terminals (`design-v0.9.x10.md`).
