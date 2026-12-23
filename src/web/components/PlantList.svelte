@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { listKeys, onHead, revealPicked } from "../listkeys";
+  import { revealPicked } from "../listkeys";
   import { tick as settled, untrack, type Snippet } from "svelte";
-  import CompactSwitch from "./CompactSwitch.svelte";
+  import DesignList, { type ListDrag, type ListGroup, type ListRow } from "./DesignList.svelte";
   /**
    * Equipment's *Plant* list (v0.8 E265): plant grouped by system, a line each with its tag, description, points, and
    * whether it's drawn and has a device. *New system*, *New plant* and *Import* (v0.9 E300) on its heading; each system has a menu: Rename,
@@ -74,8 +74,6 @@
     prefs = { ...prefs, sort: by, desc: prefs.sort === by ? !prefs.desc : false };
     savePrefs();
   }
-  let sortMenu = $state(false);
-  const sortLabel = $derived(PLANT_SORTS.find((x) => x.key === prefs.sort)?.label ?? "Tag");
   const groups = $derived(systemGroups(editor.project).map((g) => ({ ...g, shown: sortPlant(editor.project, g.plant.filter(passes), prefs.sort, prefs.desc) })));
   const systems = $derived(editor.project.systems ?? []);
   const folded = (k: string) => editor.designFolded.includes(k);
@@ -246,165 +244,139 @@
       void settled().then(() => revealPicked(scrollBox));
     });
   });
-  /** Every group's key, and whether all are folded (v0.9 E137). */
-  const keys = $derived(groups.map((g) => (g.panel ? "\u0000panel" : g.name)));
-  const allFolded = $derived(keys.length > 0 && keys.every(folded));
+  /**
+   * Its groups and rows for the parent list (v0.9 E383): a system's heading, picked where its page is open, dragged to
+   * reorder; a plant's row, its tag with what isn't drawn yet, its description, its mark, ticked where it's picked.
+   */
+  const groupOf = $derived(new Map(groups.map((g) => [keyOf(g), g])));
+  const listGroups: ListGroup[] = $derived(
+    groups.map((g) => ({
+      key: keyOf(g),
+      tickable: true,
+      picked: !!g.name && !g.panel && editor.designPick.system === g.name,
+      draggable: !!g.name && !g.panel,
+      tickTitle: "Tick every plant in the group",
+      tickLabel: `Tick every plant in ${g.panel ? "Panel" : g.name || "No system"}`,
+      rows: g.shown.map((p) => {
+        const still = left(p);
+        const on = editor.designPick.plant.includes(p.id);
+        return {
+          key: p.id,
+          tag: plantLabel(p),
+          note: still ? { text: ` · ${still}`, title: "Not all on a sheet yet: To draw places it" } : undefined,
+          what: p.description,
+          whatTitle: p.description || "",
+          mark: marks.get(p.id),
+          picked: on,
+          ticked: on,
+          plant: p.id,
+        };
+      }),
+    })),
+  );
+  /** Dragging (v0.9 E315), the plant list's own, through the parent's rows and headings. */
+  const drag: ListDrag = {
+    get over() {
+      return over;
+    },
+    startRow: (e, r) => startPlant(e, r.key),
+    startHead: (e, lg) => {
+      const g = groupOf.get(lg.key);
+      if (g?.name && !g.panel) startSystem(e, g.name);
+    },
+    end: drop,
+    overRow: (e, r, lg) => overRow(e, r.key, groupOf.get(lg.key)!),
+    overHead: (e, lg) => overHead(e, groupOf.get(lg.key)!),
+    leave: (k) => {
+      if (over === k) over = "";
+    },
+    dropOnRow: (e, r, lg) => dropOnRow(e, r.key, groupOf.get(lg.key)!),
+    dropOnHead: (e, lg) => dropOnHead(e, groupOf.get(lg.key)!),
+  };
 </script>
 
-<div class="plist" class:compact={prefs.compact}>
-  <!-- Its head (v0.9 E297, as E318's sketch): its actions, then its order and *Collapse all* at the right; under them
-       the search and the chips. -->
-  <div class="bar">
+<!-- On the one parent list (v0.9 E383), as Parts' is: its head, search, chips, rows and Compact are DesignList's; the
+     plant list's own are its systems' headings (a name to pick, rename and its menu), its points' badges, and dragging. -->
+<DesignList
+  {editor}
+  name="Plant"
+  groups={listGroups}
+  columns={["Tag", "Description", "Points", ""]}
+  chips={[
+    { key: "", label: "All" },
+    { key: "notdrawn", label: `To draw ${counts.notdrawn}`, title: "Not drawn yet: To draw places them" },
+    { key: "unallocated", label: `Unallocated ${counts.unallocated}`, title: "A point that goes to a channel and has none" },
+    { key: "check", label: `Check ${counts.check}`, title: "Check flags them" },
+    { key: "nodevice", label: `No device ${counts.nodevice}`, title: "No device yet" },
+  ]}
+  bind:filter
+  bind:q
+  placeholder="Find plant…"
+  {prefs}
+  sorts={PLANT_SORTS}
+  onsort={(k) => sortBy(k as PlantSort)}
+  oncompact={(on) => ((prefs = { ...prefs, compact: on }), savePrefs())}
+  compactTitle="A row one line in columns where the list is wide, two where it's narrow"
+  {folded}
+  onfold={fold}
+  onfoldall={(ks, f) => (editor.designFolded = f ? [...new Set([...editor.designFolded, ...ks])] : editor.designFolded.filter((k) => !ks.includes(k)))}
+  onrow={(e, r) => pick(e, r.key)}
+  ontick={(r) => tick(r.key)}
+  ontickall={tickGroup}
+  {drag}
+  showTitle="Show its plant"
+  tickAllTitle="Tick every plant shown"
+  bind:scrollBox
+>
+  {#snippet head()}
     <button onclick={newSystem} title="A name that groups plant: Chilled water, Ventilation">New system</button>
     <button onclick={() => newPlant()} title="An empty plant row, in the picked system (or the picked plant's)">New plant</button>
     <!-- *Import…* is on Design's bar since v0.9 E366, as its window takes networks as well as plant. -->
     <!-- Equipment's own, from the bar (v0.8 E348): with the list they act on. -->
     {#if actions}{@render actions()}{/if}
-    <span class="grow"></span>
-    <!-- Sort by (v0.9 E297): a menu, as the same choice picked again reverses it. -->
-    <span class="sortby">
-      <span class="k">Sort by</span>
-      <span class="menu" use:dismiss={{ isOpen: () => sortMenu, close: () => (sortMenu = false) }}>
-        <button class="small" aria-haspopup="menu" title="The list's order; the same again reverses it" onclick={() => (sortMenu = !sortMenu)}>{sortLabel}{prefs.desc ? " ↓" : ""} ▾</button>
-        {#if sortMenu}
-          <span class="items" role="menu">
-            {#each PLANT_SORTS as o (o.key)}
-              <button role="menuitemradio" aria-checked={prefs.sort === o.key} class:on={prefs.sort === o.key} title={o.hint} onclick={() => ((sortMenu = false), sortBy(o.key))}>{o.label}{prefs.sort === o.key ? (prefs.desc ? " ↓" : " ↑") : ""}</button>
-            {/each}
-          </span>
-        {/if}
-      </span>
-    </span>
-    <!-- Compact (v0.9 E318): more rows to the screen, remembered on this machine. -->
-    <CompactSwitch checked={prefs.compact} onchange={(on) => ((prefs = { ...prefs, compact: on }), savePrefs())} title="A row one line in columns where the list is wide, two where it's narrow" />
-    <!-- As the Devices window's (v0.9 E137). -->
-    <button class="small foldall" disabled={!groups.length} onclick={() => (editor.designFolded = allFolded ? editor.designFolded.filter((k) => !keys.includes(k)) : [...new Set([...editor.designFolded, ...keys])])} title="Fold every group away, or open them all again">{allFolded ? "Expand all" : "Collapse all"}</button>
-  </div>
-  <!-- The search, and its filters as chips (v0.8 E348), each with how many. -->
-  <div class="bar chips" role="group" aria-label="Show">
-    <input type="search" placeholder="Find plant…" bind:value={q} aria-label="Find plant" />
-    <button class="chip" class:on={filter === ""} onclick={() => (filter = "")}>All</button>
-    <button class="chip" class:on={filter === "notdrawn"} onclick={() => (filter = "notdrawn")} title="Not drawn yet: To draw places them">To draw {counts.notdrawn}</button>
-    <button class="chip" class:on={filter === "unallocated"} onclick={() => (filter = "unallocated")} title="A point that goes to a channel and has none">Unallocated {counts.unallocated}</button>
-    <button class="chip" class:on={filter === "check"} onclick={() => (filter = "check")} title="Check flags them">Check {counts.check}</button>
-    <button class="chip" class:on={filter === "nodevice"} onclick={() => (filter = "nodevice")} title="No device yet">No device {counts.nodevice}</button>
-  </div>
-  <div class="scroll" use:listKeys={{ editor, name: "Plant" }} bind:this={scrollBox}>
-    {#if prefs.compact && shownIds.length}
-      <!-- Its columns named (v0.9 E318), where it's wide enough for a row to be one line; its box ticks every one shown. -->
-      {@const allOn = shownIds.every((x) => editor.designPick.plant.includes(x))}
-      <div class="colhead">
-        <input type="checkbox" class="tk" checked={allOn} indeterminate={!allOn && shownIds.some((x) => editor.designPick.plant.includes(x))} onchange={(e) => tickGroup(shownIds, e.currentTarget.checked)} aria-label="Tick every plant shown" title="Tick every plant shown" />
-        <span>Tag</span><span>Description</span><span>Points</span><span></span>
-      </div>
-    {/if}
+  {/snippet}
+  {#snippet empty()}
     {#if !editor.project.plant.some((p) => !p.module)}
       <p class="hint pad">No plant yet. <strong>New system</strong> groups plant ("Chilled water"); <strong>New plant</strong> adds one, to give points on its page.</p>
     {/if}
-    {#each groups as g (g.panel ? "\u0000panel" : g.name)}
-      {@const gk = g.panel ? "\u0000panel" : g.name}
-      {@const named = !!g.name && !g.panel}
-      {@const gids = g.shown.map((p) => p.id)}
-      {@const gall = gids.length > 0 && gids.every((x) => editor.designPick.plant.includes(x))}
-      <!-- A click anywhere on it folds it (v0.9 E307), lit on hover as one button; its name, box and ··· do their own. -->
-      <!-- Dragged, a system's header reorders the systems; a plant dropped on it moves in, the header lit (v0.9 E315). -->
-      <div class="ghead" class:picked={named && editor.designPick.system === g.name} class:dropin={over === gk} role="button" tabindex="-1" aria-expanded={!folded(gk)} title={folded(gk) ? "Show its plant" : "Fold it away"} onclick={onHead(() => fold(gk))} onkeydown={() => {}} draggable={named} ondragstart={(e) => startSystem(e, g.name)} ondragend={drop} ondragover={(e) => overHead(e, g)} ondragleave={() => over === gk && (over = "")} ondrop={(e) => dropOnHead(e, g)}>
-        <span class="fold" aria-hidden="true">{folded(gk) ? "▸" : "▾"}</span>
-        <!-- Its box ticks every plant shown in it (v0.9 E325). -->
-        <input type="checkbox" class="gtk" checked={gall} indeterminate={!gall && gids.some((x) => editor.designPick.plant.includes(x))} disabled={!gids.length} onclick={(e) => e.stopPropagation()} onchange={(e) => tickGroup(gids, e.currentTarget.checked)} title="Tick every plant in the group" aria-label="Tick every plant in {g.panel ? 'Panel' : g.name || 'No system'}" />
-        {#if named && renaming === g.name}
-          <!-- svelte-ignore a11y_autofocus -->
-          <input class="rename" value={g.name} autofocus onkeydown={(e) => (e.key === "Enter" ? rename(g.name, e.currentTarget.value) : e.key === "Escape" ? (renaming = "") : null)} onblur={(e) => rename(g.name, e.currentTarget.value)} />
-        {:else if named}
-          <button class="gname" onclick={() => (editor.designPick = { plant: [], system: g.name })}>{g.name}</button>
-        {:else}
-          <span class="gname none">{g.panel ? "Panel" : "No system"}</span>
-        {/if}
-        <span class="n">{g.plant.filter((x) => x.id !== settingUp).length}</span>
-        {#if named}
-          <span class="menu" use:dismiss={{ isOpen: () => menu === g.name, close: () => (menu = "") }}>
-            <button class="dots" aria-label="{g.name}: its menu" title="Rename, new plant in it, delete (drag its header to move it)" onclick={() => (menu = menu === g.name ? "" : g.name)}>⋯</button>
-            {#if menu === g.name}
-              <span class="items" role="menu">
-                <button role="menuitem" onclick={() => ((menu = ""), (renaming = g.name))}>Rename</button>
-                <button role="menuitem" onclick={() => ((menu = ""), newPlant(g.name))}>New plant in it</button>
-                <!-- With plant in it, it asks what becomes of its plant (v0.9 E310); an empty one just goes. -->
-                <button role="menuitem" class="danger" onclick={() => ((menu = ""), editor.askDeleteSystem(g.name))}>Delete system</button>
-              </span>
-            {/if}
+  {/snippet}
+  {#snippet ghead(lg: ListGroup)}
+    {@const g = groupOf.get(lg.key)!}
+    {@const named = !!g.name && !g.panel}
+    {#if named && renaming === g.name}
+      <!-- svelte-ignore a11y_autofocus -->
+      <input class="rename" value={g.name} autofocus onkeydown={(e) => (e.key === "Enter" ? rename(g.name, e.currentTarget.value) : e.key === "Escape" ? (renaming = "") : null)} onblur={(e) => rename(g.name, e.currentTarget.value)} />
+    {:else if named}
+      <button class="gname" onclick={() => (editor.designPick = { plant: [], system: g.name })}>{g.name}</button>
+    {:else}
+      <span class="gname none">{g.panel ? "Panel" : "No system"}</span>
+    {/if}
+    <span class="n">{g.plant.filter((x) => x.id !== settingUp).length}</span>
+    {#if named}
+      <span class="menu" use:dismiss={{ isOpen: () => menu === g.name, close: () => (menu = "") }}>
+        <button class="dots" aria-label="{g.name}: its menu" title="Rename, new plant in it, delete (drag its header to move it)" onclick={() => (menu = menu === g.name ? "" : g.name)}>⋯</button>
+        {#if menu === g.name}
+          <span class="items" role="menu">
+            <button role="menuitem" onclick={() => ((menu = ""), (renaming = g.name))}>Rename</button>
+            <button role="menuitem" onclick={() => ((menu = ""), newPlant(g.name))}>New plant in it</button>
+            <!-- With plant in it, it asks what becomes of its plant (v0.9 E310); an empty one just goes. -->
+            <button role="menuitem" class="danger" onclick={() => ((menu = ""), editor.askDeleteSystem(g.name))}>Delete system</button>
           </span>
         {/if}
-      </div>
-      {#if !folded(gk)}
-        {#each g.shown as p (p.id)}
-          {@const still = left(p)}
-          {@const mk = marks.get(p.id)}
-          <div class="row" class:picked={editor.designPick.plant.includes(p.id)} class:dropat={over === p.id} data-plant={p.id} role="button" tabindex="-1" onclick={(e) => pick(e, p.id)} onkeydown={() => {}} draggable="true" ondragstart={(e) => startPlant(e, p.id)} ondragend={drop} ondragover={(e) => overRow(e, p.id, g)} ondragleave={() => over === p.id && (over = "")} ondrop={(e) => dropOnRow(e, p.id, g)}>
-            <!-- Its tick box (v0.9 E325): as Ctrl and a click, it ticks or unticks it. -->
-            <input type="checkbox" class="tk" tabindex="-1" checked={editor.designPick.plant.includes(p.id)} onclick={(e) => (e.stopPropagation(), tick(p.id))} aria-label="Tick {plantLabel(p)}" />
-            <!-- Its tag on one line, its description under it, and its points' badges (v0.8 E348); Check's dot at its right. -->
-            <span class="tag">{plantLabel(p)}{#if still}<span class="off" title="Not all on a sheet yet: To draw places it">{` · ${still}`}</span>{/if}</span>
-            {#if mk}<span class="dot {mk.level}" title={mk.said}>{mk.text}</span>{/if}
-            <!-- Its whole description on hover, where it's cut short (v0.9 E318). -->
-            <span class="what" title={p.description || ""}>{p.description || "–"}</span>
-            <span class="badges">
-              {#each badges(p) as b (b.kind + b.dashed)}<span class="tb {b.kind.toLowerCase()}" class:grey={b.grey} class:dashed={b.dashed} title="{b.names.join(', ')}{b.dashed ? ' (panel only)' : ''}">{b.kind}{b.n > 1 ? ` ×${b.n}` : ""}</span>{/each}
-            </span>
-          </div>
-        {/each}
-        {#if named && !g.plant.length}<p class="hint pad">Empty: its menu's <em>New plant in it</em> adds one.</p>{/if}
-      {/if}
-    {/each}
-  </div>
-</div>
+      </span>
+    {/if}
+  {/snippet}
+  {#snippet third(r: ListRow)}
+    {@const p = editor.project.plant.find((x) => x.id === r.key)!}
+    {#each badges(p) as b (b.kind + b.dashed)}<span class="tb {b.kind.toLowerCase()}" class:grey={b.grey} class:dashed={b.dashed} title="{b.names.join(', ')}{b.dashed ? ' (panel only)' : ''}">{b.kind}{b.n > 1 ? ` ×${b.n}` : ""}</span>{/each}
+  {/snippet}
+  {#snippet gfoot(lg: ListGroup)}
+    {@const g = groupOf.get(lg.key)!}
+    {#if !!g.name && !g.panel && !g.plant.length}<p class="hint pad">Empty: its menu's <em>New plant in it</em> adds one.</p>{/if}
+  {/snippet}
+</DesignList>
 
 <style>
-  .grow {
-    flex: 1;
-  }
-  .sortby {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .sortby .k {
-    font-size: 12px;
-    color: var(--text-2);
-  }
-  .items button.on {
-    color: var(--accent);
-  }
-  .foldall {
-    flex: none;
-    font-size: 12px;
-    padding: 3px 8px;
-  }
-  .plist {
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    height: 100%;
-  }
-  .bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    align-items: center;
-    padding: 8px 10px;
-    border-bottom: 1px solid var(--line);
-  }
-  .bar :global(button) {
-    white-space: nowrap;
-  }
-  .bar input[type="search"] {
-    flex: 1 1 160px;
-    min-width: 120px;
-  }
-  .scroll {
-    background: color-mix(in srgb, var(--raised) 60%, var(--panel)); /* reads as one scroll area (v0.9 E46): a tint off its panel */
-    overflow: auto;
-    flex: 1;
-  }
   .hint {
     font-size: 12px;
     color: var(--text-3);
@@ -413,38 +385,6 @@
     padding: 6px 12px;
     margin: 0;
   }
-  .ghead {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 5px 10px;
-    background: var(--raised);
-    border-bottom: 1px solid var(--line);
-    font-size: 13px;
-  }
-  .ghead {
-    cursor: pointer;
-  }
-  /* Lit on hover as one button (v0.9 E307): the rows' hover over its own tint. */
-  .ghead:hover {
-    background-image: linear-gradient(var(--hover), var(--hover));
-  }
-  .ghead.picked {
-    background: var(--picked);
-  }
-  /* A plant dragged over it, or a system's header (v0.9 E315): lit, as where it goes. */
-  .ghead.dropin {
-    background: var(--picked);
-    box-shadow: inset 0 0 0 1px var(--accent);
-  }
-  .row.dropat {
-    box-shadow: inset 0 2px 0 var(--accent);
-  }
-  .fold {
-    width: 12px;
-    color: var(--text-2);
-  }
-  .fold,
   .gname {
     border: none;
     background: none;
@@ -504,57 +444,6 @@
   .items .danger {
     color: var(--error);
   }
-  /* A plant's row (v0.8 E348): its tag on one line with Check's dot at the right, its description under it, its badges under that. */
-  .row {
-    position: relative;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 1px 8px;
-    padding: 6px 10px 6px 26px;
-    border-bottom: 1px solid var(--line);
-    cursor: pointer;
-    font-size: 13px;
-  }
-  .row:hover {
-    background: var(--hover);
-  }
-  .row.picked {
-    background: var(--picked);
-    box-shadow: inset 3px 0 0 var(--accent);
-  }
-  /* Its tick box in the row's left margin (v0.9 E325). */
-  .row .tk {
-    position: absolute;
-    left: 7px;
-    top: 8px;
-    margin: 0;
-  }
-  .ghead .gtk {
-    margin: 0;
-  }
-  .tag {
-    font-weight: 600;
-  }
-  .tag .off {
-    font-weight: normal;
-    font-size: 12px;
-    color: var(--text-3);
-  }
-  .what {
-    grid-column: 1 / -1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    color: var(--text-2);
-    font-size: 12px;
-  }
-  .badges {
-    grid-column: 1 / -1;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 3px;
-  }
   /* Its points' badges (v0.8 E348): blue for a channel's type, grey for power and comms; dashed, panel only. */
   .tb {
     font-size: 10px;
@@ -589,116 +478,7 @@
     border-color: var(--line-strong);
     color: var(--text-2);
   }
-  /* Compact (v0.9 E318): narrow, two lines a row, its tag, badges and mark, then its description; wide, one line in
-     columns, lined up row to row under their names. */
-  .plist {
-    container-type: inline-size;
-  }
-  .colhead {
-    display: none;
-  }
-  .compact .row {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    align-items: center;
-    gap: 0 8px;
-    padding: 3px 10px 3px 26px;
-  }
-  .compact .row .tk {
-    top: 4px;
-  }
-  .compact .row .tag {
-    grid-column: 1;
-    grid-row: 1;
-  }
-  .compact .row .badges {
-    grid-column: 2;
-    grid-row: 1;
-    flex-wrap: nowrap;
-  }
-  .compact .row .dot {
-    grid-column: 3;
-    grid-row: 1;
-    align-self: center;
-  }
-  .compact .row .what {
-    grid-column: 1 / -1;
-    grid-row: 2;
-  }
-  @container (min-width: 560px) {
-    /* Laid out as a row is, so its names sit over their columns; its box where the rows' are. */
-    .compact .colhead {
-      position: sticky;
-      top: 0;
-      z-index: 2;
-      display: grid;
-      grid-template-columns: minmax(120px, 26%) minmax(0, 1fr) 128px 20px;
-      gap: 0 8px;
-      align-items: center;
-      padding: 4px 10px 4px 26px;
-      font-size: 12px;
-      color: var(--text-2);
-      background: var(--panel);
-      border-bottom: 1px solid var(--line);
-    }
-    .compact .colhead .tk {
-      position: absolute;
-      left: 7px;
-      top: 5px;
-      margin: 0;
-    }
-    .compact .row {
-      grid-template-columns: minmax(120px, 26%) minmax(0, 1fr) 128px 20px;
-    }
-    .compact .row .tag {
-      grid-column: 1;
-    }
-    .compact .row .what {
-      grid-column: 2;
-      grid-row: 1;
-      color: var(--text);
-      font-size: 13px;
-    }
-    .compact .row .badges {
-      grid-column: 3;
-    }
-    .compact .row .dot {
-      grid-column: 4;
-      justify-self: end;
-    }
-  }
   .tb.dashed {
     border-style: dashed;
-  }
-  /* Check's dot (v0.8 E348, R36): red an error, amber a warning, with how many. */
-  .dot {
-    align-self: start;
-    min-width: 16px;
-    height: 16px;
-    border-radius: 8px;
-    padding: 0 4px;
-    font-size: 10px;
-    line-height: 16px;
-    text-align: center;
-    color: var(--on-accent);
-  }
-  .dot.error {
-    background: var(--error);
-  }
-  .dot.warning {
-    background: var(--warn);
-  }
-  .chips {
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-  .chip {
-    border-radius: 12px;
-    padding: 1px 9px;
-    font-size: 12px;
-  }
-  .chip.on {
-    border-color: var(--accent);
-    background: var(--picked);
-    color: var(--accent);
   }
 </style>

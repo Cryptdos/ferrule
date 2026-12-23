@@ -8,8 +8,12 @@ const src = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
 
 describe("E337: a list is one Tab stop, worked by its keys", () => {
   test("the four lists take the keys", () => {
-    for (const [f, name] of [["PlantList", "Plant"], ["DevicesView", "Parts"], ["ControllerView", "Modules"], ["NetworkView", "Networks"]])
+    for (const [f, name] of [["ControllerView", "Modules"], ["NetworkView", "Networks"]])
       expect(src(`./components/${f}.svelte`)).toMatch(new RegExp(`<div class="scroll"( class:compact)? use:listKeys=\\{\\{ editor, name: "${name}" \\}\\}`));
+    // Equipment's and Parts' through their one parent list (v0.9 E383), each naming itself.
+    expect(src("./components/DesignList.svelte")).toContain('<div class="scroll" use:listKeys={{ editor, name }}');
+    expect(src("./components/PlantList.svelte")).toContain('name="Plant"');
+    expect(src("./components/DevicesView.svelte")).toContain('name="Parts"');
     // Its rows stay out of Tab's way: the list is the one stop.
     expect(src("./components/ControllerView.svelte").includes('class="pt"\n          role="button"\n          tabindex="0"')).toBe(false);
   });

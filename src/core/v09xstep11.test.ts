@@ -24,7 +24,8 @@ describe("v0.9 E45: device kinds in order, under headings", () => {
 
 describe("v0.9 E46: a list's scroll area reads as one", () => {
   test("Design's lists and the Devices window's sit on a tint off their panel, from the palette's names (no new name)", () => {
-    for (const f of ["PlantList", "DevicesView", "ControllerView", "NetworkView", "DevicesWindow"])
+    // Equipment's and Parts' on their one parent list since v0.9 E383.
+    for (const f of ["DesignList", "ControllerView", "NetworkView", "DevicesWindow"])
       expect(web(`components/${f}.svelte`)).toContain("background: color-mix(in srgb, var(--raised) 60%, var(--panel));");
   });
 });

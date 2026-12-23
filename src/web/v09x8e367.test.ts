@@ -9,8 +9,11 @@ describe("v0.9 E367", () => {
     const s = read("DevicesView.svelte");
     expect(s).toContain('const PREFS = "ferrule.partsList";');
     expect(s).toContain("compact: v.compact !== false");
-    expect(s).toContain("<SortMenu options={SORTS} sort={prefs.sort} desc={prefs.desc} onpick={sortBy} />");
-    expect(s).toContain('<div class="plist" class:compact={prefs.compact}>');
+    // Its Sort by and Compact the parent list's since v0.9 E383.
+    expect(s).toContain("sorts={SORTS}");
+    expect(s).toContain("onsort={sortBy}");
+    expect(read("DesignList.svelte")).toContain("<SortMenu options={sorts} sort={prefs.sort} desc={prefs.desc} onpick={onsort} />");
+    expect(read("DesignList.svelte")).toContain('<div class="plist" class:compact={prefs.compact}');
     expect(s).toMatch(/rows: rows\.filter\(\(r\) => r\.group === g\.key\)\.sort\(order\)/);
   });
   test("the controller's and Network's lists take Compact and keep their headings that fold; no Sort by, as their order is the panel's", () => {

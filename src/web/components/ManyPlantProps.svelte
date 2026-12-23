@@ -11,6 +11,7 @@
   import { setPlantDesign } from "../../core/design";
   import { putOnNetwork } from "../../core/network";
   import type { Editor } from "../editor.svelte";
+  import SharedCard, { type SharedField } from "./SharedCard.svelte";
 
   let { editor, many }: { editor: Editor; many: PlantItem[] } = $props();
   const MIXED = "\u0000mixed";
@@ -36,107 +37,35 @@
   function setPower(v: "none" | "others" | "panel") {
     editor.apply((p) => ids.forEach((id) => updatePlant(p, id, { power: v, ...(v !== "panel" ? { powerPoints: [] } : {}) })));
   }
+  const one = (v: string) => (v === MIXED ? { value: "", mixed: true } : { value: v, mixed: false });
+  const fields: SharedField[] = $derived([
+    { key: "device", label: "Device", kind: "select", ...one(device), options: [{ value: "", label: "None yet" }, ...offered.map((d) => ({ value: d.id, label: d.name }))], onpick: giveDevice, title: "Only the devices that suit them all", note: offered.length ? undefined : "no device suits them all" },
+    {
+      key: "network",
+      label: "Put on network",
+      kind: "select",
+      ...one(network),
+      options: [{ value: "", label: "None" }, ...nets.map((n) => ({ value: n.id, label: `${n.name || "(unnamed)"}${n.protocol ? ` · ${n.protocol}` : ""}` }))],
+      onpick: (v) => editor.apply((p) => putOnNetwork(p, ids, v)),
+      title: "Every one of them on this LAN or bus at once",
+      note: nets.length ? undefined : "no networks yet: + Network in Network",
+    },
+    { key: "connects", label: "Connects by", kind: "chips", ...one(connects), options: CONNECTS.map((c) => ({ value: c.value, label: c.label })), onpick: (v) => editor.apply((p) => ids.forEach((id) => setPlantDesign(p, id, { connects: v as (typeof CONNECTS)[number]["value"] }))) },
+    { key: "mark", label: "Mark", kind: "select", ...one(mark), options: [{ value: "", label: "No mark" }, ...PLANT_MARKS.map((m) => ({ value: m.value, label: m.label }))], onpick: (v) => editor.apply((p) => ids.forEach((id) => setPlantDesign(p, id, { mark: v as PlantMark | "" }))) },
+    {
+      key: "power",
+      label: "Power",
+      kind: "chips",
+      ...one(power),
+      options: [
+        { value: "none", label: "None" },
+        { value: "others", label: "By others", title: "Each view prints POWER BY OTHERS" },
+        { value: "panel", label: "From the panel", title: "Its power points are ticked on each plant's own set-up" },
+      ],
+      onpick: (v) => setPower(v as "none" | "others" | "panel"),
+    },
+  ]);
 </script>
 
-<div class="card">
-  <div class="chead"><strong>What they share</strong><span class="dim">{many.length} picked · one change sets them all</span></div>
-  <div class="cbody">
-    <label class="row">
-      <span class="k">Device</span>
-      <select value={device} onchange={(e) => e.currentTarget.value !== MIXED && giveDevice(e.currentTarget.value)} title="Only the devices that suit them all">
-        {#if device === MIXED}<option value={MIXED} disabled>(mixed)</option>{/if}
-        <option value="">None yet</option>
-        {#each offered as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
-      </select>
-      {#if !offered.length}<span class="dim">no device suits them all</span>{/if}
-    </label>
-    <label class="row">
-      <span class="k">Put on network</span>
-      <select value={network} onchange={(e) => { const v = e.currentTarget.value; if (v !== MIXED) editor.apply((p) => putOnNetwork(p, ids, v)); }} title="Every one of them on this LAN or bus at once">
-        {#if network === MIXED}<option value={MIXED} disabled>(mixed)</option>{/if}
-        <option value="">None</option>
-        {#each nets as n (n.id)}<option value={n.id}>{n.name || "(unnamed)"}{n.protocol ? ` · ${n.protocol}` : ""}</option>{/each}
-      </select>
-      {#if !nets.length}<span class="dim">no networks yet: + Network in Network</span>{/if}
-    </label>
-    <div class="row">
-      <span class="k">Connects by</span>
-      <span class="chips">
-        {#each CONNECTS as c (c.value)}<button class="chip" class:on={connects === c.value} onclick={() => editor.apply((p) => ids.forEach((id) => setPlantDesign(p, id, { connects: c.value })))}>{c.label}</button>{/each}
-        {#if connects === MIXED}<span class="dim">(mixed)</span>{/if}
-      </span>
-    </div>
-    <label class="row">
-      <span class="k">Mark</span>
-      <select value={mark} onchange={(e) => { const v = e.currentTarget.value; if (v !== MIXED) editor.apply((p) => ids.forEach((id) => setPlantDesign(p, id, { mark: v as PlantMark | "" }))); }}>
-        {#if mark === MIXED}<option value={MIXED} disabled>(mixed)</option>{/if}
-        <option value="">No mark</option>
-        {#each PLANT_MARKS as m (m.value)}<option value={m.value}>{m.label}</option>{/each}
-      </select>
-    </label>
-    <div class="row">
-      <span class="k">Power</span>
-      <span class="chips">
-        <button class="chip" class:on={power === "none"} onclick={() => setPower("none")}>None</button>
-        <button class="chip" class:on={power === "others"} onclick={() => setPower("others")} title="Each view prints POWER BY OTHERS">By others</button>
-        <button class="chip" class:on={power === "panel"} onclick={() => setPower("panel")} title="Its power points are ticked on each plant's own set-up">From the panel</button>
-        {#if power === MIXED}<span class="dim">(mixed)</span>{/if}
-      </span>
-    </div>
-  </div>
-</div>
-
-<style>
-  .card {
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    background: var(--panel);
-  }
-  .chead {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-    padding: 8px 12px;
-    border-bottom: 1px solid var(--line);
-    font-size: 13px;
-  }
-  .cbody {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 10px 12px;
-  }
-  .row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-  }
-  .k {
-    width: 8.5em;
-    font-size: 12px;
-    color: var(--text-2);
-  }
-  .dim {
-    font-size: 12px;
-    color: var(--text-3);
-  }
-  .chips {
-    display: inline-flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    align-items: center;
-  }
-  .chip {
-    border: 1px solid var(--line-strong);
-    border-radius: 14px;
-    padding: 2px 10px;
-    font-size: 12px;
-    background: var(--panel);
-  }
-  .chip.on {
-    border-color: var(--accent);
-    background: var(--picked);
-    color: var(--accent);
-  }
-</style>
+<!-- On the one card of what several share (v0.9 E383), as Parts' Picked page is. -->
+<SharedCard count={many.length} {fields} />

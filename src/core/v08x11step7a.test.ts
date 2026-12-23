@@ -44,7 +44,8 @@ describe("E292: Equipment has no Properties column", () => {
 describe("E278: Duplicate, Save as template and Delete, once, on the heading", () => {
   test("in that order, for one plant and for several", () => {
     const m = markup(page);
-    const heads = m.split(/<div class="phead"[^>]*>/).slice(1, 3);
+    // One plant's head, and several's: the one Picked page's head since v0.9 E383.
+    const heads = [m.split(/<div class="phead"[^>]*>/)[1]!, m.slice(m.indexOf("<PickedHead"), m.indexOf("</PickedHead>"))];
     for (const h of heads) {
       const a = h.indexOf(">Duplicate ×n…</button>");
       const b = h.indexOf(">Save as template…</button>");

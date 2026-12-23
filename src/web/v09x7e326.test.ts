@@ -17,8 +17,9 @@ describe("E326: one mark, on Parts' and Network's rows too", () => {
     expect(s.includes("return markOf(rowLeft(r) ? 1 : 0,")).toBe(true);
     expect(s.includes('title="Check flags it"')).toBe(false);
     expect(s.includes(": \"● none yet\"")).toBe(false);
-    expect(s.includes('<span class="left" class:error={gerr}>{gleft} left</span>')).toBe(true);
-    expect(/\.left \{\s*justify-self: end;\s*color: var\(--warn\);/.test(s)).toBe(true);
+    // On the parent list since v0.9 E383: its heading's words Parts' own, its count pushed right.
+    expect(s.includes('<span class="left" class:error={g.rows.some((r) => flagOf(r) === "error")}>{gleft} left</span>')).toBe(true);
+    expect(/\.left \{\s*margin-left: auto;\s*color: var\(--warn\);/.test(s)).toBe(true);
   });
   test("Network: a network's row its steps left to set; equipment's 1 with no device", () => {
     const s = src("NetworkView.svelte");

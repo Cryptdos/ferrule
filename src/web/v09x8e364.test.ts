@@ -10,16 +10,19 @@ describe("v0.9 E364", () => {
     expect(page.indexOf("<ManyPlantProps {editor} {many} />")).toBeLessThan(page.indexOf("<PickedCard {editor} {many} />"));
     const c = read("PickedCard.svelte");
     // Its tick box lets it go; its tag and description in place; its system only where they come from more than one.
-    expect(c).toContain("onchange={() => untick(p.id)}");
+    // On the one Picked card since v0.9 E383: its rows, boxes and clicks the card's, its cells the plant's.
+    const t = read("PickedTable.svelte");
+    expect(c).toContain("onuntick={untick}");
+    expect(t).toContain("onchange={() => onuntick(r.key)}");
     expect(c).toContain("updatePlant(q, p.id, { tag: e.currentTarget.value })");
     expect(c).toContain("updatePlant(q, p.id, { description: e.currentTarget.value })");
-    expect(c).toContain("{#if systems.size > 1}<th>System</th>{/if}");
+    expect(c).toContain('...(systems.size > 1 ? ["System"] : [])');
     // Its device, its badges, Check's mark, and its buttons; a click away from its fields opens its page.
     expect(c).toContain("giveDevice(p.id, e.currentTarget.value)");
     expect(c).toContain("<TypeBadge type={k} />");
-    expect(c).toContain('if ((e.target as HTMLElement).closest("input, select, button, label")) return;');
-    expect(c).toContain("(editor.setUpAsk = p.id)");
-    expect(c).toContain("(editor.termsAsk = p.id)");
+    expect(t).toContain('if ((e.target as HTMLElement).closest("input, select, button, label")) return;');
+    expect(c).toContain("(editor.setUpAsk = id)");
+    expect(c).toContain("(editor.termsAsk = id)");
   });
   test("Parts the same with several ticked", () => {
     expect(read("PartPage.svelte")).toMatch(/\{#if editor\.deviceTicks\.length > 1\}[\s\S]*?<PartsPicked \{editor\} \/>/);

@@ -2,6 +2,7 @@
   import { netOf, wiredOn } from "../../core/network";
   import ManyPlantProps from "./ManyPlantProps.svelte";
   import PickedCard from "./PickedCard.svelte";
+  import PickedHead from "./PickedHead.svelte";
   import SystemPick from "./SystemPick.svelte";
   /**
    * A plant's page in Equipment (v0.8 E265), edited in place (v0.8 E292): its heading (tag, description, and
@@ -165,13 +166,14 @@
         <DesignTable {editor} only={[plant.id]} bare />
       </div>
     {:else if many.length > 1}
-      <div class="phead">
-        <strong class="pt-tag">{many.length} plant picked</strong> <span class="who">{many.map(plantLabel).join(", ")}</span>
-        <span class="grow"></span>
-        <button onclick={() => (editor.open.designDuplicate = true)}>Duplicate ×n…</button>
-        <button onclick={() => (saving = true)}>Save as template…</button>
-        <button class="danger" onclick={remove}>Delete</button>
-      </div>
+      <!-- The one Picked page's head (v0.9 E383), as Parts' is; the plant's own buttons at its right. -->
+      <PickedHead count={many.length} noun="plant" who={many.map(plantLabel).join(", ")}>
+        {#snippet actions()}
+          <button onclick={() => (editor.open.designDuplicate = true)}>Duplicate ×n…</button>
+          <button onclick={() => (saving = true)}>Save as template…</button>
+          <button class="danger" onclick={remove}>Delete</button>
+        {/snippet}
+      </PickedHead>
       <!-- Move to (v0.9 E315), as a plant's System step has it (E302): theirs lit where they share one. -->
       {@const theirs = many.every((x) => (x.system ?? "") === (many[0]!.system ?? "")) ? (many[0]!.system ?? "") : "\u0000"}
       <div class="block line">
@@ -317,9 +319,6 @@
   }
   .pt-items button:hover {
     background: var(--hover);
-  }
-  .who {
-    color: var(--text-2);
   }
   .grow {
     flex: 1;

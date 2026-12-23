@@ -18,10 +18,11 @@ describe("E307: the whole header folds; what's in it does its own job", () => {
     expect(typeof foldOnClick).toBe("function");
   });
   test("every Design list's header: role button, folds on a click anywhere, its arrow a mark, lit on hover", () => {
-    for (const f of ["PlantList.svelte", "DevicesView.svelte", "NetworkView.svelte"]) {
+    // Equipment's and Parts' headings the parent list's since v0.9 E383.
+    for (const f of ["DesignList.svelte", "NetworkView.svelte"]) {
       const s = src(f);
-      expect(s.includes('class="ghead"') && s.includes('role="button" tabindex="-1" aria-expanded=')).toBe(true);
-      expect(s.includes("onclick={onHead(() => fold")).toBe(true);
+      expect(s.includes('class="ghead"') && /role="button"\s+tabindex="-1"\s+aria-expanded=/.test(s)).toBe(true);
+      expect(s.includes("onclick={onHead(() => fold") || s.includes("onclick={onHead(() => onfold(g.key))}")).toBe(true);
       expect(s.includes('<span class="fold" aria-hidden="true">')).toBe(true);
       expect(/\.ghead:hover \{/.test(s)).toBe(true);
     }

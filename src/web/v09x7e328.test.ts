@@ -8,8 +8,10 @@ const all = readdirSync(dir).filter((f) => f.endsWith(".svelte")).map((f) => [f,
 describe("E328: every fly-out titled with its kind and its name", () => {
   test("Plant, Point, Module, Part, Network, Equipment, Channel; none Set up: any more", () => {
     const titles = all.flatMap(([, s]) => [...s.matchAll(/<Flyout\s+title="([^"]+)"/g)].map((m) => m[1]!));
-    for (const t of ["Plant: {plantLabel(plant)}", "Point: {point.name}", "Module: {plantLabel(shown)}", "Part: {row.tag || row.type}", "Network: {net.name}", "Equipment: {q.description || plantLabel(q)}", "Channel: {picked.point.name}", "Parts: {editor.deviceTicks.length} picked"])
+    for (const t of ["Plant: {plantLabel(plant)}", "Point: {point.name}", "Module: {plantLabel(shown)}", "Part: {row.tag || row.type}", "Network: {net.name}", "Equipment: {q.description || plantLabel(q)}", "Channel: {picked.point.name}"])
       expect(titles).toContain(t);
+    // Several parts' device is set in what they share, on their Picked page (v0.9 E383, F24): no fly-out of its own.
+    expect(titles).not.toContain("Parts: {editor.deviceTicks.length} picked");
     expect(titles.filter((t) => t.startsWith("Set up:") || t.startsWith("Set device:"))).toEqual([]);
     // Equipment's by its description first since v0.9 E290. Things done, not set up, keep theirs.
     expect(titles).toContain("New plant");
