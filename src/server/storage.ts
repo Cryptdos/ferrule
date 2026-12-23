@@ -662,29 +662,38 @@ export interface LibraryEntry {
 }
 
 /**
- * The shared template library: one file per template in a folder (by
- * default "library" next to the program). Projects import copies.
+ * A folder of templates, a file each (v0.9 E382: the one parent of Draft's library and Design's, which were written
+ * twice): made as it's first used, listed by name with what can't be read left alone, and saved whole or not at all.
+ * Each kind says what its file holds and what's listed of it.
  */
-export class Library {
-  constructor(readonly dir: string) {}
+abstract class TemplateFolder<T extends { name: string }, E extends { name: string }> {
+  constructor(
+    readonly dir: string,
+    private readonly ext: string,
+    private readonly format: string,
+  ) {}
 
   async init(): Promise<void> {
     await mkdir(this.dir, { recursive: true });
   }
 
-  private path(file: string): string {
+  protected path(file: string): string {
     if (!ID_RE.test(file)) throw new StorageError(`Invalid template name "${file}"`);
-    return join(this.dir, file + TEMPLATE_EXT);
+    return join(this.dir, file + this.ext);
   }
 
-  async list(): Promise<LibraryEntry[]> {
+  protected abstract entry(file: string, t: T): E;
+  protected abstract missing(file: string): string;
+  /** The template a file holds, or ProjectFormatError where it isn't one of this kind. */
+  protected abstract parse(data: { format?: unknown; template?: unknown }): T;
+
+  async list(): Promise<E[]> {
     await this.init();
-    const out: LibraryEntry[] = [];
-    for (const name of (await readdir(this.dir)).filter((n) => n.endsWith(TEMPLATE_EXT))) {
-      const file = name.slice(0, -TEMPLATE_EXT.length);
+    const out: E[] = [];
+    for (const name of (await readdir(this.dir)).filter((n) => n.endsWith(this.ext))) {
+      const file = name.slice(0, -this.ext.length);
       try {
-        const t = await this.load(file);
-        out.push({ file, name: t.name, kind: t.kind, plant: t.plant.map((p) => p.tag) });
+        out.push(this.entry(file, await this.load(file)));
       } catch {
         // Unreadable files are left alone.
       }
@@ -692,27 +701,49 @@ export class Library {
     return out.sort((a, b) => a.name.localeCompare(b.name));
   }
 
-  async load(file: string): Promise<Template> {
+  async load(file: string): Promise<T> {
     const path = this.path(file);
-    if (!existsSync(path)) throw new StorageError(`No template "${file}" in the library`, 404);
-    const data = JSON.parse(await readFile(path, "utf8"));
+    if (!existsSync(path)) throw new StorageError(this.missing(file), 404);
+    return this.parse(JSON.parse(await readFile(path, "utf8")));
+  }
+
+  /** Writes it under its name, slugged, through a .tmp file; returns the file name. */
+  protected async write(t: T): Promise<string> {
+    await this.init();
+    const file = slugify(t.name);
+    const path = this.path(file);
+    const tmp = path + ".tmp";
+    await writeFile(tmp, JSON.stringify({ format: this.format, version: 1, template: t }, null, 1));
+    await rename(tmp, path);
+    return file;
+  }
+}
+
+/**
+ * The shared template library: one file per template in a folder (by
+ * default "library" next to the program). Projects import copies.
+ */
+export class Library extends TemplateFolder<Template, LibraryEntry> {
+  constructor(dir: string) {
+    super(dir, TEMPLATE_EXT, "ferrule-template");
+  }
+  protected entry(file: string, t: Template): LibraryEntry {
+    return { file, name: t.name, kind: t.kind, plant: t.plant.map((p) => p.tag) };
+  }
+  protected missing(file: string): string {
+    return `No template "${file}" in the library`;
+  }
+  protected parse(data: { format?: unknown; template?: unknown }): Template {
     if (data?.format !== "ferrule-template" || typeof data.template !== "object") {
       throw new ProjectFormatError("Not a Ferrule template file");
     }
-    return parseTemplate(data.template);
+    return parseTemplate(data.template as Record<string, unknown>);
   }
 
   /** Save a template; returns the file name used. An existing file of the same name is replaced. */
   async save(template: unknown): Promise<string> {
     if (typeof template !== "object" || template === null) throw new ProjectFormatError("No template given");
-    const t = parseTemplate(template as Record<string, unknown>);
-    await this.init();
-    const file = slugify(t.name);
-    const path = this.path(file);
-    const tmp = path + ".tmp";
-    await writeFile(tmp, JSON.stringify({ format: "ferrule-template", version: 1, template: t }, null, 1));
-    await rename(tmp, path);
-    return file;
+    return this.write(parseTemplate(template as Record<string, unknown>));
   }
 }
 
@@ -731,37 +762,17 @@ export interface DesignLibraryEntry {
  * the library's "design" folder. A list of their own, apart from Draft's
  * templates. Nothing is built in: the folder starts empty.
  */
-export class DesignLibrary {
-  constructor(readonly dir: string) {}
-
-  async init(): Promise<void> {
-    await mkdir(this.dir, { recursive: true });
+export class DesignLibrary extends TemplateFolder<DesignTemplate, DesignLibraryEntry> {
+  constructor(dir: string) {
+    super(dir, DESIGN_EXT, "ferrule-design-template");
   }
-
-  private path(file: string): string {
-    if (!ID_RE.test(file)) throw new StorageError(`Invalid template name "${file}"`);
-    return join(this.dir, file + DESIGN_EXT);
+  protected entry(file: string, t: DesignTemplate): DesignLibraryEntry {
+    return { file, name: t.name, plant: t.plant.map((p) => p.tag), total: templateCounts(t).total };
   }
-
-  async list(): Promise<DesignLibraryEntry[]> {
-    await this.init();
-    const out: DesignLibraryEntry[] = [];
-    for (const name of (await readdir(this.dir)).filter((n) => n.endsWith(DESIGN_EXT))) {
-      const file = name.slice(0, -DESIGN_EXT.length);
-      try {
-        const t = await this.load(file);
-        out.push({ file, name: t.name, plant: t.plant.map((p) => p.tag), total: templateCounts(t).total });
-      } catch {
-        // Unreadable files are left alone.
-      }
-    }
-    return out.sort((a, b) => a.name.localeCompare(b.name));
+  protected missing(file: string): string {
+    return `No Design template "${file}"`;
   }
-
-  async load(file: string): Promise<DesignTemplate> {
-    const path = this.path(file);
-    if (!existsSync(path)) throw new StorageError(`No Design template "${file}"`, 404);
-    const data = JSON.parse(await readFile(path, "utf8"));
+  protected parse(data: { format?: unknown; template?: unknown }): DesignTemplate {
     if (data?.format !== "ferrule-design-template") throw new ProjectFormatError("Not a Ferrule Design template file");
     return parseDesignTemplate(data.template);
   }
@@ -770,13 +781,7 @@ export class DesignLibrary {
   async save(template: unknown): Promise<string> {
     const t = parseDesignTemplate(template);
     if (!t.plant.length) throw new ProjectFormatError("A Design template needs rows");
-    await this.init();
-    const file = slugify(t.name);
-    const path = this.path(file);
-    const tmp = path + ".tmp";
-    await writeFile(tmp, JSON.stringify({ format: "ferrule-design-template", version: 1, template: t }, null, 1));
-    await rename(tmp, path);
-    return file;
+    return this.write(t);
   }
 
   async remove(file: string): Promise<void> {
