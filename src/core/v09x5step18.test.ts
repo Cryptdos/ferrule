@@ -65,7 +65,8 @@ describe("v0.9 E198: universal IO has a colour of its own, cyan", () => {
   });
   test("on the UIO and UI pills, the Needs line's, and a universal module's head; mixed fixed types stay grey", () => {
     expect(read("web/components/TypeBadge.svelte")).toMatch(/\.ui,\s*\.uio \{\s*color: var\(--cyan\);/);
-    expect(read("web/components/NeedsLine.svelte").match(/class="pill uio"/g)!.length).toBe(2);
+    // The Needs line's universal kinds are their badges since v0.9 E359.
+    expect(read("web/components/NeedsLine.svelte").match(/<TypeBadge type="UIO" \/>/g)!.length).toBe(2);
     const c = read("web/components/ControllerView.svelte");
     expect(c).toContain('every((k) => k === "UI" || k === "UIO")) return "io-uio"');
     expect(c).toMatch(/\.phead\.io-uio \{\s*background: var\(--cyan-bg\);/);
