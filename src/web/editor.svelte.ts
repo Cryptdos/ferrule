@@ -265,6 +265,8 @@ export class Editor {
    * The bottom bar's left side and where the pointer is (v0.8 E289), from the active tile's canvas: what's hovered or the
    * tool in use and its keys, read from the one table of keys (E207); the pointer's place; the zoom.
    */
+  /** The pointer's over the 3D view (v0.9 E372): the footer holds its controls. */
+  over3d = $state(false);
   bar: { title: string; rows: { id: string; key: string; does: string; lit: boolean }[]; place: string; zoom: string; list?: boolean } | null = $state(null);
   message: string = $state("");
   /** A question with named answers, each its own change (v0.6 E4's colour pop-up). */

@@ -61,7 +61,7 @@
   import PanelWindow from "./PanelWindow.svelte";
   import type { Asset } from "../../core/model";
   import type { Shot } from "../../core/shots";
-  import Panel3dWindow from "./Panel3dWindow.svelte";
+  import Panel3dWindow, { VIEW3D_KEYS } from "./Panel3dWindow.svelte";
   import { packPictures } from "../scene3d";
   import SuppliesDialog from "./SuppliesDialog.svelte";
   import ExpectationsDialog from "./ExpectationsDialog.svelte";
@@ -839,6 +839,10 @@
         <button class="icon" class:active={editor.gaNames} onclick={() => { editor.gaNames = !editor.gaNames; saveGaNames(editor); }} title="Names: each device by its name (its legend, or its label) in place of its tag, on screen. Print and PDF are with tags, always"><Icon name="names" /></button>
       {/if}
       {/if}
+      {#if bench === "live" && editor.page.surface}
+        <!-- *Names* on Simulate's bar too while it shows the panel (v0.9 E350), doing what it does in Panel and kept as Panel's is. -->
+        <button class="icon" class:active={editor.gaNames} onclick={() => { editor.gaNames = !editor.gaNames; saveGaNames(editor); }} title="Names: each device by its name (its legend, or its label) in place of its tag, on screen. Print and PDF are with tags, always"><Icon name="names" /></button>
+      {/if}
       {#if editor.page.surface && (bench === "ga" || bench === "live")}
         <!-- The panel's views (v0.9 E116): the net, where it's laid out, and three presets of it, in Panel and in Simulate, which opens on the one showing. -->
         <span class="sep"></span>
@@ -995,7 +999,10 @@
   <footer class="bottombar" aria-label="Status">
     <div class="bb-hints" role="note" aria-label="Keys">
       <!-- In Design only a list's keys, while it holds the keyboard (v0.9 E337). -->
-      {#if (bench !== "design" || editor.bar?.list) && editor.bar?.rows.length}
+      {#if editor.over3d}
+        <!-- The 3D view's controls while the pointer's over it (v0.9 E372). -->
+        {#each VIEW3D_KEYS as r (r.key)}<span class="bb-row"><span class="bb-key">{r.key}</span> {r.does}</span>{/each}<span class="bb-row">Nothing is edited here</span>
+      {:else if (bench !== "design" || editor.bar?.list) && editor.bar?.rows.length}
         {#if editor.bar.title}<span class="bb-title">{editor.bar.title}</span>{/if}
         {#each editor.bar.rows as r (r.id)}<span class="bb-row" class:lit={r.lit}><span class="bb-key">{r.key}</span> {r.does}</span>{/each}
       {/if}

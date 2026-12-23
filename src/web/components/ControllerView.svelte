@@ -840,6 +840,11 @@
     overflow: auto;
     min-height: 0;
   }
+  /* Nothing on the page is squeezed to fit (v0.9 E353): the page scrolls. A card with its overflow hidden, the
+     controller's settings among them, shrank to nothing where the modules' cards didn't fit the window's height. */
+  .cpage > :global(*) {
+    flex-shrink: 0;
+  }
   .rail {
     display: flex;
     flex-wrap: wrap;

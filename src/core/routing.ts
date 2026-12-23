@@ -13,7 +13,7 @@ import type { Rect, Vec } from "./geometry";
 import type { Element, Page, Segment, TerminalRef } from "./model";
 import { benchOf, contactPole, isBar, linkEndTurn, localGeometry, spareChannels, textBounds, type Prim } from "./symbols";
 import { contactTableAt, contactTableRect, contactTableW, isMaster, tableRowsOf } from "./xref";
-import { endDir, endPoint, findElement, refitManual, removeLoops, simpleRoute, simplifyRoute } from "./wires";
+import { endDir as faceOf, endPoint, findElement, refitManual, removeLoops, simpleRoute, simplifyRoute } from "./wires";
 
 /** How far a wire runs straight out of a terminal before it may turn. */
 const STUB_LEN = 1;
@@ -99,6 +99,10 @@ function obstacleRect(el: Element): Rect | null {
   if (ts.some((t) => on(t[1], r.y + r.h))) y1 -= INSET;
   if (ts.some((t) => on(t[0], r.x))) x0 += INSET;
   if (ts.some((t) => on(t[0], r.x + r.w))) x1 -= INSET;
+  // A lamp's test dot (v0.9 E352) stands just outside it too, its little circle past the end of its stub, so a wire can
+  // come down into it from above or up from below.
+  const lt = el.symbol === "lamp" ? g.terminals.find((t) => t.name === "LT") : undefined;
+  if (lt) x1 = Math.min(x1, lt.at[0] - INSET);
   if (x1 - x0 < 0.2 || y1 - y0 < 0.2) return null;
   return { x: el.pos[0] + x0, y: el.pos[1] + y0, w: x1 - x0, h: y1 - y0 };
 }
@@ -214,6 +218,11 @@ function dirFlags(avoid: Avoid, page: Page, ref: [string, string]): number {
     // Busbars are tapped from above or below, never along their length.
     return el.rot % 180 === 0 ? F.ConnDirUp | F.ConnDirDown : F.ConnDirLeft | F.ConnDirRight;
   }
+  // A lamp's test dot from above, below or its right, never through the lamp (v0.9 E352).
+  if (isDot(page, ref)) {
+    const d = faceOf(page, ref);
+    return d === "right" || d === "left" ? (d === "right" ? F.ConnDirRight : F.ConnDirLeft) | F.ConnDirUp | F.ConnDirDown : F.ConnDirAll;
+  }
   switch (endDir(page, ref)) {
     case "up":
       return F.ConnDirUp;
@@ -300,6 +309,17 @@ function judge(pts: Vec[], others: Vec[][], rects: Rect[], bars?: { list: { id: 
     }
   }
   return { ok: true, crossings };
+}
+
+/**
+ * A lamp's test terminal (v0.9 E352): a dot at the end of a stub out of its right side, which a wire may come into from
+ * above or below as well as from the right, as a strip's terminal is, when nothing's in the way. The router reads it as
+ * facing any way; `dirFlags` keeps it off the lamp's side.
+ */
+const isDot = (page: Page, ref: TerminalRef): boolean => ref[1] === "LT" && findElement(page, ref[0])?.symbol === "lamp";
+/** Which way a wire leaves a terminal, for routing: as it faces, a lamp's test dot any way (v0.9 E352). */
+function endDir(page: Page, ref: TerminalRef): string {
+  return isDot(page, ref) ? "any" : faceOf(page, ref);
 }
 
 const STEP: Record<string, Vec> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };

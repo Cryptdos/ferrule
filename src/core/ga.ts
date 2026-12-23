@@ -3113,6 +3113,38 @@ export function depthClashes(project: Project): { a: DepthBox; b: DepthBox }[] {
   return out;
 }
 
+/** An internal wall's sheet, mm: as the 3D view draws it (`SHEET`, `panel3d.ts`). */
+const WALL_SHEET = 2;
+
+/**
+ * Parts that cross an internal wall's sheet (v0.9 E351): a part on the backplates, a side, the top or bottom, another
+ * internal wall or the door whose depth goes through the wall, which runs from the enclosure's back to its front. A
+ * part on the wall's own faces stands against it and never crosses it. Only where the enclosure's depth and the part's
+ * are set.
+ */
+export function wallCrossings(project: Project): { it: DepthBox; wall: PanelWall }[] {
+  const walls = project.panel?.walls ?? [];
+  if (!walls.length) return [];
+  const boxes = enclosureBoxes(project);
+  const box = boxOf(project);
+  if (!boxes || !box?.d) return [];
+  const e = 0.01;
+  const meet = (p: [number, number], q: [number, number]) => p[0] < q[1] - e && q[0] < p[1] - e;
+  const out: { it: DepthBox; wall: PanelWall }[] = [];
+  for (const w of walls) {
+    const slab = {
+      x: (w.upright ? [w.at - WALL_SHEET / 2, w.at + WALL_SHEET / 2] : [w.from, w.to]) as [number, number],
+      y: (w.upright ? [w.from, w.to] : [w.at - WALL_SHEET / 2, w.at + WALL_SHEET / 2]) as [number, number],
+      z: [0, box.d] as [number, number],
+    };
+    for (const b of [...boxes.backplate, ...boxes.sides, ...boxes.door]) {
+      if (b.page.ga?.view === "wall" && b.page.ga.wall?.id === w.id) continue;
+      if (meet(b.x, slab.x) && meet(b.y, slab.y) && meet(b.z, slab.z)) out.push({ it: b, wall: w });
+    }
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------------------
 // A door isolator's lever handle (v0.9 E7)
 

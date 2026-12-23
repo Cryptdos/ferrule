@@ -72,7 +72,7 @@ export function breakerModel(s: Size, poles: number, kind: "breaker" | "rcd", sa
   // Its window: the mark behind its handle, green and red while it's on, and the handle in front, up while it's on.
   const [w0, w1] = [41, 61];
   out.push(box(2.2, w0, D - 5, all - 2.2, w1, D + 0.06, "#2a2c2e"));
-  out.push(box(3, w0 + 0.8, D + 0.06, all - 3, w1 - 0.8, D + 0.14, "#2a9a4b", { glow: "closed", on: "#d22a1f" }));
+  out.push(box(3, w0 + 0.8, D + 0.06, all - 3, w1 - 0.8, D + 0.14, "#2a9a4b", { shows: "closed", on: "#d22a1f" }));
   // A handle a module, joined by a bar across them where there's more than one (v0.9 E243).
   const handle = (x0: number, x1: number, hy: number): Solid => prism([[hy, D + 0.1], [hy, D + 4], [hy + 1.2, D + 6], [hy + 5.2, D + 6], [hy + 6, D + 4], [hy + 6, D + 0.1]], [x0, x1], "#1d1f22", { axis: "x", m: "gloss" });
   const hy = w1 - 7;
@@ -239,7 +239,7 @@ export function switchModel(s: Size, poles: number, says = ""): Solid[] {
   out.push(text(W / 2, 33.5, D + 0.05, Math.min(2.4, W / 7), "Isolator", "#6a7075"));
   const [w0, w1] = [41, 61];
   out.push(box(3, w0, D - 5, W - 3, w1, D + 0.06, "#2a2c2e"));
-  out.push(box(3, 36.5, D, W - 3, 39.6, D + 0.2, "#2a9a4b", { glow: "closed", on: "#d22a1f" }));
+  out.push(box(3, 36.5, D, W - 3, 39.6, D + 0.2, "#2a9a4b", { shows: "closed", on: "#d22a1f" }));
   const hy = w1 - 7;
   const handle = prism([[hy, D + 0.1], [hy, D + 4], [hy + 1.2, D + 6], [hy + 5.2, D + 6], [hy + 6, D + 4], [hy + 6, D + 0.1]], [3.6, W - 3.6], TONE.red, { axis: "x", m: "gloss" });
   out.push(group("toggle", [W / 2, (w0 + w1) / 2], [handle], { dy: 0, to: { dy: w0 + 1 - hy } }));
@@ -606,8 +606,8 @@ export function rotaryModel(s: Size, poles: number, door: boolean): Solid[] {
  * its device: the socket dark grey, its release clip orange at its foot, the commons' terminals at its bottom with A1 and A2
  * just above them, the relay's seat, and its NC and NO above it at the top, each terminal's number by it (11, 21…; A1,
  * A2; 14, 12…), silver screws, ribs between the terminals. The relay its long side out, in a clear case with its works
- * inside, a red flag in its corner (worked by hand: it stays put in Simulate) and a small red light, lit while its coil's
- * energised (Simulate: *coil*). Drawn 78 high and 59.2 deep and made its size.
+ * inside, a red lever in its corner, over to manual while it's flagged by hand (Simulate: *lever*, v0.9 E349), and a
+ * small red light, lit only while its coil's energised (Simulate: *coil*), never by the flag. Drawn 78 high and 59.2 deep and made its size.
  */
 export function relayModel(s: Size, co: 2 | 4 = 4): Solid[] {
   const W = s.w;
@@ -650,7 +650,8 @@ export function relayModel(s: Size, co: 2 | 4 = 4): Solid[] {
     out.push(box(x - 0.6, y0 + 15, zb + 4, x + 0.6, y0 + 17, zt - 4, "#c9a24a", { m: "metal" }));
   }
   out.push(box(rx, y0, zb + 3.5, rx + RW, y1, zt, "#b9cbd8", { m: "clear" }));
-  out.push(box(rx + RW - 6.5, y0 + 1.2, zt, rx + RW - 1.4, y0 + 3.8, zt + 2.2, "#d5231a", { m: "gloss" }), round(rx + RW - 2.8, y0 + 5.5, 1.7, zt, zt + 1.4, "#d5231a", { m: "gloss" }));
+  // Its lever (v0.9 E349): over to manual while it's flagged by hand, its light staying dark.
+  out.push(group("lever", [rx + RW - 4, y0 + 3], [box(rx + RW - 6.5, y0 + 1.2, zt, rx + RW - 1.4, y0 + 3.8, zt + 2.2, "#d5231a", { m: "gloss" }), round(rx + RW - 2.8, y0 + 5.5, 1.7, zt, zt + 1.4, "#d5231a", { m: "gloss" })], { dy: 0, to: { dy: -3 } }));
   out.push(round(rx + 3.2, y0 + 3.2, 1.1, zt, zt + 0.5, "#5c2420", { m: "lens", glow: "coil", on: "#ff3426" }));
   return scaled(out, 1, s.h / H, s.d / D);
 }
@@ -891,7 +892,7 @@ export function stripModel(s: Size, bits: readonly StripBit[]): Solid[] {
       const shoulder = d * (b.levels === 1 ? 0.78 : 0.85);
       out.push(prism([[at(0.22), d * 0.96], [at(0.22), zc - d * 0.04], [at(0.28), zc], [at(0.74), zc], [at(0.78), zc - d * 0.06], [at(0.78), d * 0.96]], [x0 + 0.6, x1 - 0.6], "#1b1d20", { axis: "x" }));
       out.push(box(x0 + b.w * 0.17, at(0.25), zc, x1 - b.w * 0.17, at(0.33), zc + 0.3, "#3a3e43"));
-      out.push(box((x0 + x1) / 2 - b.w * 0.18, at(0.67), zc, (x0 + x1) / 2 + b.w * 0.18, at(0.72), zc + 0.2, "#22272b", { glow: `blown${b.n ?? ""}`, on: "#ff2d20" }));
+      out.push(box((x0 + x1) / 2 - b.w * 0.18, at(0.67), zc, (x0 + x1) / 2 + b.w * 0.18, at(0.72), zc + 0.2, "#22272b", { shows: `blown${b.n ?? ""}`, on: "#ff2d20" }));
       const t = Math.min(1.4, b.w * 0.18);
       out.push(text((x0 + x1) / 2, at(0.2), shoulder + 0.05, t, "LINE", "#8d939a"), text((x0 + x1) / 2, at(0.82), shoulder + 0.05, t, "LOAD", "#8d939a"));
     }
@@ -981,7 +982,7 @@ const socketSwitch = (x: number, y: number, z: number, k: number): Solid[] => {
 const socketRcd = (cx: number, y: number, z: number, k: number): Solid[] => [
   prism(rounded(cx - 10 * k, y, cx + 10 * k, y + 37 * k, 2 * k), [z, z + 1.2], TONE.white),
   prism(rounded(cx - 7.5 * k, y + 3 * k, cx + 7.5 * k, y + 12.5 * k, 1.5 * k), [z + 1.2, z + 3.2], "#2a9a4b", { m: "gloss" }),
-  box(cx - 5 * k, y + 15.5 * k, z + 1.2, cx + 5 * k, y + 21.5 * k, z + 1.4, "#15181b", { glow: "power", on: "#e0281e" }),
+  box(cx - 5 * k, y + 15.5 * k, z + 1.2, cx + 5 * k, y + 21.5 * k, z + 1.4, "#15181b", { shows: "power", on: "#e0281e" }),
   prism(rounded(cx - 7.5 * k, y + 24.5 * k, cx + 7.5 * k, y + 34 * k, 1.5 * k), [z + 1.2, z + 3.2], TONE.blue, { m: "gloss" }),
 ];
 /**

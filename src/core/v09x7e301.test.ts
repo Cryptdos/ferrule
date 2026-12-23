@@ -24,7 +24,8 @@ describe("E301: as it's typed", () => {
 
   test("the boxes show it as it's typed: the plant's tag, its letters and prefix, a panel item's, a network set's", () => {
     const setUp = web("components/PlantSetUp.svelte");
-    expect((setUp.match(/oninput=\{asTag\}/g) ?? []).length).toBe(2);
+    // One: the Prefix box went with v0.9 E355.
+    expect((setUp.match(/oninput=\{asTag\}/g) ?? []).length).toBe(1);
     expect(setUp.includes("(letters = asTag(e))")).toBe(true);
     expect((web("components/GaProps.svelte").match(/oninput=\{asTag\}/g) ?? []).length).toBe(2);
     expect((web("components/NetworkView.svelte").match(/oninput=\{asTag\}/g) ?? []).length).toBe(2);

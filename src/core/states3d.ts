@@ -89,7 +89,9 @@ export function stateReader(project: Project, circuit: Circuit, blocks: readonly
       }
       case "coil":
         return (s, on) => {
-          if (s.energised[el.id] || s.flags[el.id]) on.add("coil").add("plunger");
+          // Lit only while its coil's energised (v0.9 E349); flagged by hand, its lever's over and its plunger in, its light dark.
+          if (s.energised[el.id]) on.add("coil").add("plunger");
+          if (s.flags[el.id]) on.add("lever").add("plunger");
           if (s.timed[el.id]) on.add("timed");
         };
       case "fuse":

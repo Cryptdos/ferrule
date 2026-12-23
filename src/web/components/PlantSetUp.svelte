@@ -55,8 +55,11 @@
   const found = $derived(devFind.trim() ? offered.filter((d) => d.id === dev?.id || [d.name, d.maker, d.part].join(" ").toLowerCase().includes(devFind.trim().toLowerCase())) : offered);
   const drawn = $derived(editor.project.pages.filter((pg) => pg.elements.some((e) => e.symbol === "plant-view" && e.params.plant === plant.id)).map((pg) => pg.number));
   const families = $derived(tagFamilies(editor.project, plant.id));
-  /** How its tag is given (v0.8 E348): a family's next free, by Renumber from its prefix, or typed. */
-  let tagWay = $state<"family" | "renumber" | "typed">("family");
+  /**
+   * How its tag is given (v0.8 E348): a family's next free, or typed. *By Renumber* is gone for plant (v0.9 E355,
+   * finishing E288): a plant's tag is whatever's typed, with no sheet and column in it.
+   */
+  let tagWay = $state<"family" | "typed">("family");
   let family = $state("");
   let letters = $state("");
   $effect(() => {
@@ -66,9 +69,7 @@
       tagWay = "family";
       family = f.family;
       letters = f.letters;
-    } else if (!plant.tag && plant.prefix) tagWay = "renumber";
-    else if (plant.tag) tagWay = "typed";
-    else if (!families.length) tagWay = "renumber";
+    } else if (plant.tag || plant.prefix || !families.length) tagWay = "typed";
   });
   /**
    * The family's next free (v0.9 E295: a family is everything up to its unit number), once its letters are typed, or at
@@ -121,8 +122,9 @@
     {
       key: "tag",
       label: "Tag",
-      hint: families.length ? "its family and letters; the number the next free" : "typed, or by Renumber from its prefix",
-      answer: plant.tag || (plant.prefix ? `${plant.prefix}? by Renumber` : undefined),
+      hint: families.length ? "its family and letters; the number the next free, or typed" : "typed",
+      // One with only a prefix, from before, shows it as its tag, to keep or retype (v0.9 E355).
+      answer: plant.tag || plant.prefix || undefined,
       flag: flagFor(/\btag/i),
     },
     { key: "system", label: "System", hint: "set by its tag's family where one matches", answer: plant.system || (has("system", false) ? "No system" : undefined), auto: autoSystem && !!plant.system },
@@ -178,7 +180,6 @@
   {:else if k === "tag"}
     <div class="chips">
       {#each families as f (f)}<button class="chip" class:on={tagWay === "family" && family === f} onclick={() => ((tagWay = "family"), (family = f))}>{f}</button>{/each}
-      <button class="chip" class:on={tagWay === "renumber"} onclick={() => (tagWay = "renumber")} title="No tag typed: Renumber tags it from its prefix and where it's drawn (SEF → SEF-3-12)">By Renumber</button>
       <button class="chip" class:on={tagWay === "typed"} onclick={() => (tagWay = "typed")}>Other…</button>
     </div>
     {#if tagWay === "family"}
@@ -186,13 +187,9 @@
       {#if proposed}
         <div class="row"><span class="pill good">✓ {proposed} is free</span>{#if proposed !== plant.tag}<button onclick={(e) => (giveTag(proposed), picked(e))}>Use it</button>{/if}</div>
       {/if}
-    {:else if tagWay === "renumber"}
-      <!-- Its letters, always typed (v0.9 E288): no classes to pick from, as SEF, AHU and DPS are your own to choose. -->
-      <label title="The letters its tag starts with when Renumber tags it from where it's drawn (SEF → SEF-3-12)">Prefix
-        <input value={plant.prefix ?? ""} placeholder="e.g. SEF, AHU, DPS" oninput={asTag} onchange={(e) => (editor.apply((p) => updatePlant(p, plant.id, { prefix: e.currentTarget.value, tag: "" })), e.currentTarget.value.trim() && picked(e))} />
-      </label>
     {:else}
-      <label>Tag <input value={plant.tag} placeholder="Typed as it's to print: capitals, a space a hyphen" oninput={asTag} onchange={(e) => (giveTag(e.currentTarget.value), e.currentTarget.value.trim() && picked(e))} /></label>
+      <!-- One with only a prefix, from before, shows it here as its tag, to keep or retype (v0.9 E355). -->
+      <label>Tag <input value={plant.tag || plant.prefix || ""} placeholder="Typed as it's to print: capitals, a space a hyphen" oninput={asTag} onchange={(e) => (giveTag(e.currentTarget.value), e.currentTarget.value.trim() && picked(e))} /></label>
       {#if plant.tag && tagTaken(editor.project, plant.tag, plant.id)}<p class="pill warn">{plant.tag} is taken</p>{/if}
     {/if}
     {#if editor.project.numberingLock && plant.tag && !plant.locked}

@@ -1,3 +1,12 @@
+<script lang="ts" module>
+  /** The 3D view's controls (v0.9 E372), short, in the footer while the pointer's over it. */
+  export const VIEW3D_KEYS = [
+    { key: "Drag", does: "turn" },
+    { key: "Right-drag or Shift-drag", does: "move" },
+    { key: "Scroll", does: "zoom" },
+  ] as const;
+</script>
+
 <script lang="ts">
   /**
    * The panel in 3D (v0.9 E18), to look at: each part a block of its size and depth on its surface (`panel3d`), the
@@ -10,7 +19,7 @@
    * Its scene is `scene3d.ts`; three.js is loaded only when this opens.
    */
   import { onMount } from "svelte";
-  import { panel3d } from "../../core/panel3d";
+  import { balloonOf, panel3d } from "../../core/panel3d";
   import { SET_VIEWS, SHOT_SIZES, type SetView, type Shot } from "../../core/shots";
   import type { Asset } from "../../core/model";
   import type { Editor } from "../editor.svelte";
@@ -24,7 +33,9 @@
   const model = $derived(panel3d(editor.project));
   /** Its slider and its door are kept with the editor, so moved into a tile and out it's as it was. */
   const view = $derived(editor.view3d);
-  let hover = $state("");
+  /** The part under the pointer and where (v0.9 E372): named in a balloon beside it. */
+  let hover = $state<{ id: string; at: { x: number; y: number } } | null>(null);
+  const balloon = $derived(hover && model ? balloonOf(editor.project, model, hover.id) : null);
   let host: HTMLDivElement | undefined = $state();
   let failed = $state("");
   let scene: PanelScene | null = $state.raw(null);
@@ -37,7 +48,7 @@
         if (!host) return;
         const s = await PanelScene.load(host);
         if (!alive) return s.dispose();
-        s.onhover = (n) => (hover = n);
+        s.onhover = (id, at) => (hover = id && at ? { id, at } : null);
         mine = s;
         scene = s;
       } catch (e) {
@@ -48,6 +59,10 @@
       alive = false;
       mine?.dispose();
     };
+  });
+  // Folded away and opened again, its body's made afresh (v0.9 E354): the picture goes into the new box.
+  $effect(() => {
+    if (host && scene) scene.moveTo(host);
   });
   $effect(() => scene?.setWalls(view.walls));
   $effect(() => scene?.swing(view.open));
@@ -137,8 +152,15 @@
         </span>
       </div>
     {/if}
-    <div class="view" bind:this={host}></div>
-    <p class="hint">{hover || "Drag to turn it, right-drag or Shift-drag to move it, scroll to zoom. A part with no depth set is drawn dashed at a stand-in depth. Nothing is edited here."}</p>
+    <!-- Its controls in the footer while the pointer's over it, and the part under it in a balloon (v0.9 E372); nothing under
+         it that changes its height (v0.9 E356), so it never flickers as the pointer crosses parts. -->
+    <div class="view" bind:this={host} role="img" aria-label="The panel in 3D" onpointerenter={() => (editor.over3d = true)} onpointerleave={() => ((editor.over3d = false), (hover = null))}>
+      {#if balloon && hover}
+        <div class="balloon" style:left="{hover.at.x + 14}px" style:top="{hover.at.y + 14}px">
+          {#if balloon.tag}<strong>{balloon.tag}</strong>{" "}{/if}{balloon.name}{#if balloon.guessed}<span class="dim">no depth set: drawn at a stand-in</span>{/if}
+        </div>
+      {/if}
+    </div>
     {#if failed}<p class="hint warn">The 3D view couldn't start here: {failed}</p>{/if}
   </div>
 </Modal>
@@ -224,6 +246,7 @@
   }
   /* 560 px tall; in a window sized by its edges (v0.9 E71), as tall as the window lets it be. */
   .view {
+    position: relative;
     height: 560px;
     flex: 1 1 auto;
     min-height: 200px;
@@ -231,6 +254,23 @@
     border-radius: 6px;
     background: var(--panel);
     overflow: hidden;
+  }
+  .balloon {
+    position: absolute;
+    z-index: 2;
+    max-width: 260px;
+    padding: 4px 8px;
+    border: 1px solid var(--line-strong);
+    border-radius: 5px;
+    background: var(--panel);
+    color: var(--text);
+    font-size: 12px;
+    pointer-events: none;
+    box-shadow: 0 2px 6px var(--shadow);
+  }
+  .balloon .dim {
+    display: block;
+    color: var(--text-2);
   }
   .hint {
     margin: 8px 0 0;

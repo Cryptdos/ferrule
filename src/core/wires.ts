@@ -88,6 +88,8 @@ export function dragLeg(points: Vec[], index: number, delta: Vec): Vec[] {
  * should go back to automatic routing.
  */
 export function refitManual(points: Vec[], start: Vec, end: Vec): Vec[] | null {
+  // A straight wire laid by hand (v0.9 E352) is kept straight while its ends stay in line; out of line, the router has it.
+  if (points.length === 2) return start[0] === end[0] || start[1] === end[1] ? [[start[0], start[1]], [end[0], end[1]]] : null;
   if (points.length < 3) return null;
   const pts = points.map((p) => [p[0], p[1]] as Vec);
   const move = (endIdx: number, nextIdx: number, to: Vec) => {
@@ -991,6 +993,7 @@ export function fanOffsets(n: number): number[] {
  * one wire: none of them fan.
  */
 export function fanIn(page: Page, route: (seg: Segment) => Vec[]): Map<string, Fanned> {
+  const order = new Map(page.segments.map((s, i) => [s, i] as const));
   type End = { seg: Segment; last: boolean; u: Vec; v: Vec; key: number };
   const groups = new Map<string, End[]>();
   const routes = new Map<string, Vec[]>();
@@ -1022,7 +1025,9 @@ export function fanIn(page: Page, route: (seg: Segment) => Vec[]): Map<string, F
   const out = new Map<string, Fanned>();
   for (const g of groups.values()) {
     if (g.length < 2) continue;
-    g.sort((a, b) => a.key - b.key || (a.seg.id < b.seg.id ? -1 : a.seg.id > b.seg.id ? 1 : 0) || Number(a.last) - Number(b.last));
+    // An exact tie is broken by the wires' order on the page (v0.9 E357), never their ids, which an example makes afresh
+    // each build: a drawing's routes come out the same every time, and a copy fans as its original does.
+    g.sort((a, b) => a.key - b.key || order.get(a.seg)! - order.get(b.seg)! || Number(a.last) - Number(b.last));
     fanOffsets(g.length).forEach((off, i) => {
       if (!off) return;
       const e = g[i]!;

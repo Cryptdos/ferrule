@@ -670,7 +670,8 @@ export function setManualRoute(project: Project, pageId: string, id: string, poi
   }
   if (!isOrthogonal(pts)) throw new OpError("Wire routes must be horizontal and vertical runs");
   seg.points = pts;
-  seg.route = pts.length >= 3 ? "manual" : "auto";
+  // A straight one laid by hand is kept too (v0.9 E352), straight while its ends stay in line.
+  seg.route = "manual";
   clearSocketFlag(getPage(project, pageId), [id]);
 }
 

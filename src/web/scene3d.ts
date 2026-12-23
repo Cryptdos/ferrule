@@ -230,7 +230,7 @@ const TEXT_PX = 8;
 
 /** What a part's model can show while Simulate runs: its lit solids, what's only there then, and what moves. */
 export interface LivePart {
-  glow: { key: string; mat: T3.MeshStandardMaterial; off: T3.Color; on: T3.Color }[];
+  glow: { key: string; mat: T3.MeshStandardMaterial; off: T3.Color; on: T3.Color; light: boolean }[];
   when: { key: string; on: T3.Object3D }[];
   moves: { key: string; on: T3.Group; x: number; y: number; turn: number; dz: number; dy: number; to: { dx?: number; dz?: number; dy?: number } }[];
   /** A lamp's soft glow round its lens (v0.9 E275), seen while it's lit and the room's dimmed. */
@@ -274,7 +274,8 @@ export class PanelScene {
   private open = false;
   /** Where it's looked from, taken from the view it was before, if it was only moved. */
   private from: Look | null;
-  onhover: (name: string) => void = () => {};
+  /** The block under the pointer (v0.9 E372), by its id, and where the pointer is in the view; "" and null off every part. */
+  onhover: (id: string, at: { x: number; y: number } | null) => void = () => {};
   /** Which set view it's in (v0.9 E155), until it's turned, moved or zoomed by hand. */
   private view: SetView | null = "three-quarter";
 
@@ -340,7 +341,22 @@ export class PanelScene {
     this.renderer.setSize(w, h);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    this.dirty = true;
+    // Drawn again in the same step (v0.9 E354): a new size clears the picture, which showed blank till the next frame.
+    this.renderer.render(this.scene, this.camera);
+    this.dirty = false;
+  }
+
+  /**
+   * Into a new box (v0.9 E354): a window folded away and opened again makes its body afresh, so the picture's moved
+   * into the new box and its size followed there, never drawn into the old one.
+   */
+  moveTo(host: HTMLElement): void {
+    if (host === this.host) return;
+    this.ro?.disconnect();
+    this.host = host;
+    host.appendChild(this.renderer.domElement);
+    this.ro?.observe(host);
+    this.size();
   }
   /** Something's moved or changed colour: drawn again, its shadows with it. */
   private redraw(): void {
@@ -449,7 +465,7 @@ export class PanelScene {
     const still = new Map<Mat, Gather>();
     const words = new Map<string, { z: number; when?: string; back?: true; list: Extract<Solid, { t: "text" | "paths" }>[] }>();
     const put = (s: Exclude<Solid, { t: "text" | "paths" | "group" }>, g: Gather) => {
-      const col = s.glow ? ([1, 1, 1] as V) : this.rgb(s.c);
+      const col = s.glow || s.shows ? ([1, 1, 1] as V) : this.rgb(s.c);
       if (s.t === "box") addBox(g, s.x, s.y, s.z, col);
       else if (s.t === "turned") addTurned(g, s, col);
       else addPrism(THREE, g, s, col);
@@ -473,15 +489,16 @@ export class PanelScene {
         const w = words.get(key) ?? { z: s.z, ...(when ? { when } : {}), ...(back ? { back: true as const } : {}), list: [] };
         w.list.push(s);
         words.set(key, w);
-      } else if (s.glow || s.when) {
+      } else if (s.glow || s.shows || s.when) {
         const g = gather();
         put(s, g);
         const mat = this.material(s.m ?? "plastic");
-        if (s.glow) {
+        if (s.glow || s.shows) {
           mat.vertexColors = false;
           const off = new THREE.Color(s.c);
           mat.color.copy(off);
-          live.glow.push({ key: s.glow, mat, off, on: new THREE.Color(s.on ?? s.c) });
+          // Only what really gives light glows (v0.9 E348); what only changes colour doesn't.
+          live.glow.push({ key: (s.glow ?? s.shows)!, mat, off, on: new THREE.Color(s.on ?? s.c), light: !!s.glow });
         }
         const mesh = this.mesh(g, mat, s.when ? 0 : 0.35);
         // A lamp's lens: a soft glow round it while it's lit and the room's dimmed (v0.9 E275).
@@ -628,11 +645,15 @@ export class PanelScene {
       light.shadow.camera.near = 2;
       light.shadow.camera.far = 6000;
       light.shadow.bias = -0.002;
-      light.visible = false;
+      // Kept in the scene at no brightness, never hidden (v0.9 E347): three.js builds every material's shader again when
+      // the number of lights changes, so a light switched by hiding it stalled the view the first time it came on. Its
+      // shadow isn't drawn again while it's off.
+      light.shadow.autoUpdate = false;
       on.add(light);
       (live.lights ??= []).push({ key: "power", on: light });
     }
-    const name = b.guessed ? `${b.name} (no depth set: drawn at a stand-in)` : b.name;
+    // What the pointer's over is its block (v0.9 E372): the window names it in a balloon.
+    const name = b.id;
     on.traverse((o) => {
       const m = o as T3.Mesh;
       if (!m.isMesh) return;
@@ -798,8 +819,27 @@ export class PanelScene {
     this.sun.shadow.normalBias = big / 900;
     this.sun.shadow.bias = -0.0004;
     if (first) this.lookFrom(this.from ?? startLook(m, this.camera.aspect));
+    this.warm();
     this.show(this.states);
     this.redraw();
+  }
+
+  /**
+   * Every shader built once, as the view opens and before it's seen (v0.9 E347): what shows only while Simulate has it
+   * lit (a lamp's halo, a part drawn only then) is shown for the one compile and put back, so nothing waits on the
+   * driver the first time a light comes on or a breaker goes off.
+   */
+  private warm(): void {
+    if (!this.root) return;
+    const hid: T3.Object3D[] = [];
+    this.root.traverse((o) => {
+      if (!o.visible) {
+        hid.push(o);
+        o.visible = true;
+      }
+    });
+    this.renderer.compile(this.scene, this.camera);
+    for (const o of hid) o.visible = false;
   }
 
   /**
@@ -820,7 +860,7 @@ export class PanelScene {
         const up = on(g.key);
         g.mat.color.copy(up ? g.on : g.off);
         g.mat.emissive.copy(g.on);
-        g.mat.emissiveIntensity = up ? GLOW : 0;
+        g.mat.emissiveIntensity = up && g.light ? GLOW : 0;
         lit = true;
       }
       for (const h of p.live.halos ?? []) {
@@ -828,8 +868,9 @@ export class PanelScene {
         h.on.visible = h.lit && !this.roomOn;
       }
       for (const l of p.live.lights ?? []) {
-        l.on.visible = on(l.key);
+        // Brightness only (v0.9 E347): the light stays in the scene, so no shader is built again.
         l.on.intensity = on(l.key) ? ENCLOSURE_LIGHT : 0;
+        l.on.shadow.autoUpdate = on(l.key);
         moved = true;
       }
       for (const w of p.live.when) {
@@ -909,7 +950,7 @@ export class PanelScene {
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), this.camera);
     const hit = ray.intersectObjects([...this.names.keys()], false).find((h) => h.object.visible);
-    this.onhover(hit ? (this.names.get(hit.object) ?? "") : "");
+    this.onhover(hit ? (this.names.get(hit.object) ?? "") : "", hit ? { x: e.clientX - r.left, y: e.clientY - r.top } : null);
   };
 
   /** A thing's memory on the graphics card, given back. */

@@ -11,7 +11,7 @@ import { levelKinds, levelName, stripFindings, stripNames, stripPieces, terminal
 import { jumperFault, jumperMisfit, jumperName, jumperTags, terminalConductors } from "./jumpers";
 import { drawnLines, panById, panFeeders, panFeeding, panFitOf, panName, panOf, panSeats, panWayFit, panWays, pansOf, parsePanWay, wayName } from "./pan";
 import { framesTo, onFrame } from "./ga";
-import { gaWords, layoutRules, nearTrunking, inClearance, leverFouls, handleFouls, nearDoorEdge, onDoorFrame, DOOR_FRAME, depthClashes, throughPage, placedAs, overRail, surfaceIn, SUITS, bareTerminalSize, deviceById, gaItemDevice, railUnder, uprightRailUnder, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, hasDoorHandle, paneName, panesUnder, isWallView, gaSize, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
+import { gaWords, layoutRules, nearTrunking, inClearance, leverFouls, handleFouls, nearDoorEdge, onDoorFrame, DOOR_FRAME, depthClashes, wallCrossings, wallName, throughPage, placedAs, overRail, surfaceIn, SUITS, bareTerminalSize, deviceById, gaItemDevice, railUnder, uprightRailUnder, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, hasDoorHandle, paneName, panesUnder, isWallView, gaSize, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
 import { overCut } from "./plateshape";
 import { PLATE_HOLE_MM, fitPlateText, fitPlateWords, plateFitNote, plateFixing, plateHoles, plateLineSizes, plateRoom, plateTextBox, symbolBox } from "./plates";
 import { textWidth } from "./textwidth";
@@ -465,6 +465,7 @@ function checkAll(project: Project): Finding[] {
   out.push(...plateTagChecks(project));
   out.push(...mountingChecks(project));
   out.push(...depthChecks(project));
+  out.push(...wallCrossingChecks(project));
   out.push(...cutoutChecks(project));
   out.push(...leverChecks(project));
   out.push(...doorEdgeChecks(project));
@@ -981,6 +982,19 @@ export function depthChecks(project: Project): Finding[] {
     message: `${sheetName(a.page)}: ${gaItemName(project, a.it) || "a device"} meets ${gaItemName(project, b.it) || "a device"} on ${sheetName(b.page)} inside the enclosure (depths ${a.d} and ${b.d} mm)`,
     pageId: a.page.id,
     ids: [a.it.id, b.it.id],
+  }));
+}
+
+/**
+ * A part through an internal wall (v0.9 E351, R39: asked for): its depth crosses the wall's sheet, *Top: the enclosure
+ * light crosses internal wall C1|C2*. Only where the enclosure's depth and the part's are set.
+ */
+export function wallCrossingChecks(project: Project): Finding[] {
+  return wallCrossings(project).map(({ it, wall }) => ({
+    level: "warning" as const,
+    message: `${sheetName(it.page)}: ${gaItemName(project, it.it) || "a device"} crosses internal ${wallName(project, wall).replace(/^Wall /, "wall ")}`,
+    pageId: it.page.id,
+    ids: [it.it.id],
   }));
 }
 
