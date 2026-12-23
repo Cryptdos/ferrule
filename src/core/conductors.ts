@@ -21,45 +21,11 @@ import { fieldEnd, isOnEarth } from "./wires";
 import { elementById } from "./elementindex";
 export { withElementIndex } from "./elementindex";
 import { isBar, requireSymbol } from "./symbols";
+import { UnionFind } from "./unionfind";
 
 const key = (r: TerminalRef) => `${r[0]}\u0000${r[1]}`;
 const unkey = (k: string): TerminalRef => k.split("\u0000") as TerminalRef;
 
-class UnionFind {
-  private parent = new Map<string, string>();
-  has(x: string) {
-    return this.parent.has(x);
-  }
-  add(x: string) {
-    if (!this.parent.has(x)) this.parent.set(x, x);
-  }
-  find(x: string): string {
-    let r = x;
-    while (this.parent.get(r) !== r) r = this.parent.get(r)!;
-    let c = x;
-    while (c !== r) {
-      const n = this.parent.get(c)!;
-      this.parent.set(c, r);
-      c = n;
-    }
-    return r;
-  }
-  union(a: string, b: string) {
-    this.add(a);
-    this.add(b);
-    const ra = this.find(a);
-    const rb = this.find(b);
-    if (ra !== rb) this.parent.set(ra, rb);
-  }
-  groups(): string[][] {
-    const out = new Map<string, string[]>();
-    for (const x of this.parent.keys()) {
-      const r = this.find(x);
-      out.set(r, [...(out.get(r) ?? []), x]);
-    }
-    return [...out.values()];
-  }
-}
 
 /**
  * What's joined (v0.8 E80): the groups of terminals that wires, a part's

@@ -21,6 +21,7 @@ import { givesOf, takesList, type Taken } from "./devices";
 import { linePins } from "./points";
 import { socketTakes } from "./sockets";
 import { compile, pinNode, type Circuit } from "./sim";
+import { UnionFind } from "./unionfind";
 
 /** The short list offered; any other can be typed. */
 export const SUPPLY_CHOICES = ["24 V AC", "24 V DC", "230 V AC", "400 V AC", "12 V DC"];
@@ -103,23 +104,10 @@ export interface SupplyFinding {
   ids: string[];
 }
 
-class UF {
-  private p = new Map<string, string>();
-  find(x: string): string {
-    let r = x;
-    while (this.p.has(r) && this.p.get(r) !== r) r = this.p.get(r)!;
-    return r;
-  }
-  union(a: string, b: string) {
-    const ra = this.find(a);
-    const rb = this.find(b);
-    if (ra !== rb) this.p.set(ra, rb);
-  }
-}
 
 interface Reach {
   c: Circuit;
-  uf: UF;
+  uf: UnionFind;
   /** Each supply: what it is, its name, what it gives, the component of each phase. */
   supplies: { el: string; name: string; gives?: SupplyType; phases: Set<string>; rets: Set<string>; picked?: Supply; roles?: Map<string, ConductorRole> }[];
 }
@@ -130,7 +118,7 @@ interface Reach {
  * either of its ends shares a component with one of the supply's phases.
  */
 function reach(project: Project, c = compile(project)): Reach {
-  const uf = new UF();
+  const uf = new UnionFind();
   for (const l of c.links) uf.union(l.a, l.b);
   const els = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
   const supplies = c.supplies.map((s) => {
@@ -544,7 +532,7 @@ function returnChecks(project: Project, c: Circuit, r: Reach, at: (node: string)
  */
 export function supplyJoins(project: Project): { message: string; conductors: string[]; wires?: string[]; level?: "warning" }[] {
   const wires = conductorsOnWires(project);
-  const uf = new UF();
+  const uf = new UnionFind();
   const condOf = new Map<string, string>();
   for (const c of project.conductors) for (const [id, t] of c.terminals) condOf.set(`${id}\u0000${t}`, c.id);
   const join = (a: string, b: string) => {
@@ -769,7 +757,7 @@ export function rcdChecks(project: Project, c = compile(project)): SupplyFinding
   const sources = [...conductorsOnWires(project)].flatMap(([cond, list]) => list.filter((o) => !o.dist.from).map((o) => ({ cond, o })));
   /** The supplies each node reaches, by what it reaches of them: a line, or the neutral. */
   const reached = (without?: Set<Circuit["links"][number]>) => {
-    const uf = new UF();
+    const uf = new UnionFind();
     for (const l of c.links) if (!without?.has(l)) uf.union(l.a, l.b);
     const line = new Map<string, Set<string>>();
     const neutral = new Map<string, Set<string>>();

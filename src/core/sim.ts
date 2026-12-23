@@ -31,6 +31,7 @@ import { contactMade, masterOf } from "./xref";
 import { joinGroups, netJoins } from "./conductors";
 import { displayTag } from "./tags";
 import { isGone, terminalLabel } from "./terminals";
+import { UnionFind } from "./unionfind";
 
 // ---------------------------------------------------------------------------
 // Compiled circuit
@@ -580,7 +581,7 @@ export function compile(project: Project): Circuit {
   // A plant supply out feeds the distributions its wiring reaches, through switches and
   // fuses whatever their state (v0.5 A57). Two sources reaching one distribution feed it
   // together, which isn't a short.
-  const wiring = new UF();
+  const wiring = new UnionFind();
   for (const l of links) wiring.union(l.a, l.b);
   for (const o of plantOuts) {
     const reach = [...barNode].filter(([, at]) => wiring.find(at) === wiring.find(o.sig)).map(([d]) => d);
@@ -629,26 +630,6 @@ export function conditionsMet(c: Circuit, s: SimState, when: Condition[], join: 
 // ---------------------------------------------------------------------------
 // Solving
 
-class UF {
-  private p = new Map<string, string>();
-  find(x: string): string {
-    let r = x;
-    while (this.p.has(r) && this.p.get(r) !== r) r = this.p.get(r)!;
-    // Path compression: the next find is one step.
-    let y = x;
-    while (y !== r) {
-      const next = this.p.get(y)!;
-      this.p.set(y, r);
-      y = next;
-    }
-    return r;
-  }
-  union(a: string, b: string) {
-    const ra = this.find(a);
-    const rb = this.find(b);
-    if (ra !== rb) this.p.set(ra, rb);
-  }
-}
 
 /** Everything off (isolators and breakers on), at time zero, solved. */
 export function initialState(c: Circuit): SimState {
@@ -683,7 +664,7 @@ export function carryState(c: Circuit, s: SimState): SimState {
 
 /** One pass: which loads are energised with the contacts as they are. */
 function pass(c: Circuit, s: SimState) {
-  const uf = new UF();
+  const uf = new UnionFind();
   for (const l of c.links) if (l.closed(s)) uf.union(l.a, l.b);
   const domsOf = (list: Supply[]) =>
     list.map((x) => ({
@@ -761,7 +742,7 @@ function pass(c: Circuit, s: SimState) {
  * whose primary is energised, with its secondary turned the way its primary
  * is fed. (A transformer fed from another transformer is worked out after it.)
  */
-function liveSupplies(c: Circuit, s: SimState, uf: UF, backups?: Set<string>): Supply[] {
+function liveSupplies(c: Circuit, s: SimState, uf: UnionFind, backups?: Set<string>): Supply[] {
   const out: Supply[] = c.supplies.filter((x) => !x.when);
   // A backup point (v0.8 E174) is live as `pass` decides it, or as settled.
   const pending = c.supplies.filter((x) => x.when && (x.backup && backups ? backups.has(x.when) : s.energised[x.when]));
@@ -820,7 +801,7 @@ export function unsupplied(c: Circuit): boolean {
 }
 
 export function currentFlow(c: Circuit, s: SimState): { edges: FlowEdge[]; dist: Map<string, number>; lines: { el: string; phases: string[] }[] } {
-  const uf = new UF();
+  const uf = new UnionFind();
   const closed = c.links.filter((l) => l.closed(s));
   for (const l of closed) uf.union(l.a, l.b);
   const all: FlowEdge[] = closed.map((l) => ({ a: l.a, b: l.b, el: l.el, ...(c.openable?.has(l.el) ? { zero: true as const } : {}) }));
@@ -1261,7 +1242,7 @@ export function timersFor(c: Circuit, e: Expectation): Set<string> {
 
 /** What the given things depend on: the inputs that can change them, and every load, output and part passed on the way. */
 export function trace(c: Circuit, refs: string[]): { inputs: Set<string>; seen: Set<string> } {
-  const uf = new UF();
+  const uf = new UnionFind();
   const rails = new Set([...c.supplies.flatMap((x) => [...x.phases, ...x.ret]), ...c.railNodes]);
   for (const l of c.links) if (!rails.has(l.a) && !rails.has(l.b)) uf.union(l.a, l.b);
   const linksByComp = new Map<string, Link[]>();
