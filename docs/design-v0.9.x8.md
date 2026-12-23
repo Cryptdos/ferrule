@@ -193,6 +193,15 @@
 - **E346:** the *Initials* box is 28 × 9 mm at the foot of each step's *Tick when done*, its label 4 mm.
 - **Looked at once built:** KS-01's whole pack as a PDF, every page (83), and the 3D window for KS-01 and CP-01, door shut and open, before (0.9.123) and after: nothing out of place but the mark above, fixed.
 
+### PR 5 (0.9.128)
+
+- **E360:** a cam switch or rotary on the door, in 3D, gets its coupling behind the door and its pointer and *I*/*O* marks on the front; the pointer is what Simulate turns.
+- **E378:** a cam switch's body is square, 43 mm a side unless its device gives its size; its depth 33.5 mm and 9.5 mm a stage after the first, unless given. Its front plate is its device's *Handle width*, else 48 mm (the device's field shows 48); KS-01's cam switch is given 64 × 64.
+- **E369:** on the door's layouts the cam switch is its square front plate and its lever, its square body dashed behind on the inside view.
+- **E276:** the device's fields are *Contact block, proud (mm)* (empty, 34) and *Contact block's part*; the bill's line is *<device>: contact block, 2 way* or *4 way*, by the contacts drawn past those built in. The format moves (125), with E358's *Louvre*.
+- **E373:** the hint and the notes name *a drawing pocket, a louvre* among the generic parts.
+- **E358:** *Louvre* is a generic part's shape: drawn with its slats in 3D, a bill line *Louvre, W × H × D*; KS-01 has one on its right side, 150 × 150, its cut-out 125 × 125.
+
 ## 7. What follows
 
 - The user's QA of 0.9.128.
