@@ -29,6 +29,7 @@
     frameMembers,
     throughPage,
     leverOf,
+    camSize,
     earthBarHoles,
     railSlots,
     RAIL_SLOT,
@@ -238,6 +239,8 @@
   const onCaps = (cy: number, size: number) => cy + (size * CAP_HEIGHT) / 2;
   /** A name at the smallest size that's still inside its box (v0.9 E245), its capitals clear of the box's lines: nothing's knocked out round it. */
   const insideAt = (text: string, size: number, len: number, across: number) => size * CAP_HEIGHT <= across * 0.86 && Math.max(1, text.length) * CHAR * size <= len * 0.98;
+  /** A cam switch's body (v0.9 E378), where the item is one: drawn as itself on a layout (v0.9 E369). */
+  const camOf = (it: GaItem) => camSize(project, it);
   /** A tag's width as the canvas measures it (`fitLabel`'s). */
   const measureTag = (t: string, size: number) => Math.max(1, t.length) * CHAR * size;
   /** Each jumpered terminal's place on its jumper (v0.9 E375): whether it's the jumper's first and its last. */
@@ -753,7 +756,12 @@
                 <rect class="legend" x={X(lb.x)} y={Y(lb.y)} width={u(lb.w)} height={u(lb.h)} style:fill={it.legendPlate?.colour ? lpc.fill : undefined} />
                 {#each lb.holes as q, i (i)}<circle class="phole" cx={X(q[0])} cy={Y(q[1])} r={Math.max(0.1, u(q[2]) / 2)} style:stroke={lpc.text} />{/each}
               {/if}
+              {#if camOf(it)}
+                <!-- A cam switch as itself (v0.9 E369, as its 3D model is): its square front plate, its words round it. -->
+                <rect class="camplate" {x} {y} width={w} height={h} />
+              {:else}
               <circle class="bezel" {cx} {cy} {r} style:stroke-width={bezelW} />
+              {/if}
               {#each sp.ticks as t, i (i)}
                 {@const a = (t.angle * Math.PI) / 180}
                 <line class="tick" x1={cx + Math.sin(a) * r} y1={cy - Math.cos(a) * r} x2={cx + Math.sin(a) * r * 1.35} y2={cy - Math.cos(a) * r * 1.35} />
@@ -768,11 +776,17 @@
                 {/each}
               {/if}
             {/if}
-            <circle class="button" {cx} {cy} r={r * 0.72} />
+            {#if !camOf(it)}<circle class="button" {cx} {cy} r={r * 0.72} />{/if}
             <!-- In Simulate the knob points at the position it's stepped to, by E192's directions (v0.8 E255); on the
                  drawing it points as it always has. -->
             {@const turn = positions && positions[dp.el.id] !== undefined ? selectorAngle(dp.el, positions[dp.el.id]!, project) : 0}
-            {#if dp.el.params.head === "key"}
+            {#if camOf(it)}
+              <!-- Its lever on its hub, a pointer, turned as the knob is (v0.9 E369): kept to the hub's height, clear of the
+                   plate's words under it. -->
+              {@const m = Math.min(w, h)}
+              <circle class="button" {cx} {cy} r={m * 0.18} />
+              <polygon class="knob" points="{cx - m * 0.04},{cy - m * 0.27} {cx + m * 0.04},{cy - m * 0.27} {cx + m * 0.08},{cy + m * 0.13} {cx - m * 0.08},{cy + m * 0.13}" transform={turn ? `rotate(${turn} ${cx} ${cy})` : undefined} />
+            {:else if dp.el.params.head === "key"}
               <rect class="knob" x={cx - r * 0.08} y={cy - r * 0.35} width={r * 0.16} height={r * 0.7} transform={turn ? `rotate(${turn} ${cx} ${cy})` : undefined} />
             {:else}
               <rect class="knob" x={cx - r * 0.14} y={cy - r * 0.68} width={r * 0.28} height={r * 1.36} rx={r * 0.1} transform={turn ? `rotate(${turn} ${cx} ${cy})` : undefined} />
@@ -794,7 +808,13 @@
         {@const top = hole.h}
         {@const cx = hole.x + hole.w / 2}
         {@const cy = hole.y + hole.h / 2}
+        {@const cam = camOf(it)}
+        {#if cam}
+          <!-- A cam switch's body behind the door (v0.9 E369, E378): square, at its size; no fixing screws. -->
+          <rect class="behind" x={cx - u(cam.w) / 2} y={cy - u(cam.h) / 2} width={u(cam.w)} height={u(cam.h)} />
+        {:else}
         <rect class="behind" {x} {y} width={w} height={h} />
+        {/if}
         {#if c && "d" in c}
           <circle class="cutout" {cx} {cy} r={u(c.d) / 2} />
         {:else if c}
@@ -1351,6 +1371,11 @@
     stroke-width: 0.06;
   }
   /* A terminal's colour (v0.9 E273); a strip's edge drawn again over its colours. */
+  .camplate {
+    fill: #fff;
+    stroke: #000;
+    stroke-width: 0.12;
+  }
   .tcol {
     stroke: none;
   }

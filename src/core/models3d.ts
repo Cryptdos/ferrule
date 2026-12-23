@@ -257,7 +257,7 @@ const wordsRound = (cx: number, cy: number, R: number, z: number, mm: number, wo
   });
 
 /** A cam switch (v0.9 E151): a square front plate, its positions round its top, and a lever; behind, its back (v0.9 E281). */
-export function camModel(f: DoorFit, turn: number, words: readonly string[], angles: readonly number[], contacts = 3): Solid[] {
+export function camModel(f: DoorFit, turn: number, words: readonly string[], angles: readonly number[], contacts = 3, body: { w: number; h: number } = { w: 43, h: 43 }): Solid[] {
   const [cx, cy, p] = [f.w / 2, f.h / 2, f.proud];
   const m = Math.min(f.w, f.h);
   const e = m * 0.07;
@@ -271,41 +271,42 @@ export function camModel(f: DoorFit, turn: number, words: readonly string[], ang
       prism([[cx - m * 0.07, cy - m * 0.24], [cx + m * 0.07, cy - m * 0.24], [cx + m * 0.12, cy + m * 0.32], [cx - m * 0.12, cy + m * 0.32]], [p * 0.5, p], TONE.black, { m: "gloss" }),
       box(cx - m * 0.015, cy - m * 0.22, p, cx + m * 0.015, cy - m * 0.04, p + 0.25, TONE.white),
     ], { turn }),
-    ...camBack(f, Math.max(1, Math.ceil(contacts / 2))),
+    // Two contacts a stage (v0.9 E378).
+    ...camBack(f, Math.max(1, Math.ceil(contacts / 2)), body),
   ];
 }
 
 /**
- * A cam switch's back (v0.9 E281), seen from inside the door: its adapter plate against the door with its four screws,
- * then its ways built into one round blue body, a stage for each pair of its contacts, each with its terminals at its
- * top and bottom reaching into it, their screws on them; and an end cap. Drawn for a 48 mm front, as its mock-up is,
- * made its front's size, its stages filling its depth.
+ * A cam switch's back (v0.9 E281, to the 48 mm size since v0.9 E378), seen from inside the door: its body alone, square,
+ * `body` mm (43 × 43 where its device's W × H aren't typed), a stage for each pair of its contacts filling its depth
+ * (33.5 mm with one stage and 9.5 more a stage after it where its D isn't typed), each with its terminals at its top and
+ * bottom, their screws on them; and an end cap. No fixing screws: those are the builder's (N14).
  */
-function camBack(f: DoorFit, stages: number): Solid[] {
+function camBack(f: DoorFit, stages: number, body: { w: number; h: number }): Solid[] {
   const [cx, cy] = [f.w / 2, f.h / 2];
-  const k = Math.min(f.w, f.h) / 48;
-  const kz = f.d / (3 + stages * 10 + 3.4);
-  // Back from the door's inside.
-  const Z = (z: number) => -f.gap - z * kz;
-  const [S, r, BODY, DARK] = [48 * k, 21 * k, "#34508a", "#22355c"];
-  const out: Solid[] = [box(cx - S / 2, cy - S / 2, Z(0), cx + S / 2, cy + S / 2, Z(3), "#b9bec2", { m: "metal" })];
-  for (const [x, y] of [[-19, -19], [19, -19], [-19, 19], [19, 19]] as const) out.push(round(cx + x * k, cy + y * k, 1.8 * k, Z(3), Z(3.6), "#c9cdd1", { m: "steel" }));
+  const k = Math.min(body.w, body.h) / 43;
+  // Its depth: an adapter 3 deep against the door, its stages filling the rest, its cap 2.6 at the back.
+  const room = Math.max(4, f.d - 3 - 2.6);
+  const step = room / stages;
+  const Z = (z: number) => -f.gap - z;
+  const [BODY, DARK] = ["#34508a", "#22355c"];
+  const [hw, hh] = [body.w / 2, body.h / 2];
+  const out: Solid[] = [box(cx - hw, cy - hh, Z(0), cx + hw, cy + hh, Z(3), DARK)];
   for (let i = 0; i < stages; i++) {
-    const [z0, z1] = [3 + i * 10, 3 + i * 10 + 9.4];
-    out.push(round(cx, cy, r, Z(z0), Z(z1), BODY), round(cx, cy, r - 0.6 * k, Z(z1), Z(z1 + 0.6), DARK));
+    const [z0, z1] = [3 + i * step, 3 + (i + 1) * step - 0.6];
+    out.push(box(cx - hw, cy - hh, Z(z0), cx + hw, cy + hh, Z(z1), BODY), box(cx - hw + 0.6, cy - hh + 0.6, Z(z1), cx + hw - 0.6, cy + hh - 0.6, Z(z1 + 0.6), DARK));
     for (const sgn of [-1, 1])
-      for (const dx of [-7, 7]) {
-        const yin = cy + sgn * (r - 6 * k);
-        const yout = cy + sgn * (r + 4 * k);
-        const [lo, hi] = [Math.min(yin, yout), Math.max(yin, yout)];
-        out.push(box(cx + (dx - 3.4) * k, lo, Z(z0 + 1), cx + (dx + 3.4) * k, hi, Z(z1 - 1), BODY));
+      for (const dx of [-0.3, 0.3]) {
+        const x = cx + dx * body.w;
+        const edge = cy + sgn * hh;
+        const [lo, hi] = sgn > 0 ? [edge - 5 * k, edge + 3 * k] : [edge - 3 * k, edge + 5 * k];
+        out.push(box(x - 3.4 * k, lo, Z(z0 + 0.8), x + 3.4 * k, hi, Z(z1 - 0.8), BODY));
         // Its screw on the terminal's outer face, looking up or down the panel.
-        out.push(round(cx + dx * k, Z(z0 + 4.7), 2 * k, sgn > 0 ? hi : lo - 0.6, sgn > 0 ? hi + 0.6 : lo, "#c9cdd1", { axis: "y", m: "steel" }));
+        out.push(round(x, Z((z0 + z1) / 2), 2 * k, sgn > 0 ? hi : lo - 0.6, sgn > 0 ? hi + 0.6 : lo, "#c9cdd1", { axis: "y", m: "steel" }));
       }
   }
-  const zt = 3 + stages * 10;
-  out.push(round(cx, cy, r, Z(zt - 0.6), Z(zt + 2), BODY, { e: k }), ring(cx, cy, 8 * k, 10 * k, Z(zt + 2), Z(zt + 2.6), DARK), round(cx, cy, 5 * k, Z(zt + 2), Z(zt + 3.4), BODY));
-  for (const y of [-13, 13]) out.push(round(cx, cy + y * k, 2.2 * k, Z(zt + 2), Z(zt + 2.1), "#101318"));
+  const zt = 3 + room;
+  out.push(box(cx - hw, cy - hh, Z(zt - 0.6), cx + hw, cy + hh, Z(zt + 2), BODY), round(cx, cy, 5 * k, Z(zt + 2), Z(zt + 2.6), DARK));
   return out;
 }
 

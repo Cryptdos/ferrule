@@ -159,6 +159,8 @@ export interface ContactorAux {
   /** Its coil's voltage for its label (*24 V AC*), and its rating (*AC-3  9 A*); either empty, none. */
   coil: string;
   rated: string;
+  /** How far its added block stands proud of it, mm (v0.9 E276, ruled 22 Dec 2026: its device's; 34 to start). */
+  blockD?: number;
 }
 /**
  * A three-pole contactor (v0.9 E276), dark grey: its base with its fixing slots; its main terminals at each end (*1/L1*,
@@ -202,8 +204,9 @@ export function contactorModel(s: Size, aux: ContactorAux = { builtIn: "", more:
   out.push(box(mx - 1.5, y(31), D + 1.6, mx + 5.5, y(35), D + 3.2, B2), box(mx + 12.5, y(37.5), D, mx + 18, y(43), D + 0.6, O), box(mx - 8.5, y(48), D, mx + 14.5, y(57), D + 0.9, B2));
   const shown = aux.more.slice(0, 4);
   if (shown.length) {
-    // A block of 2 or 4 on its front, as many as it takes, numbered as the schematic numbers them.
-    const z1 = D + 34;
+    // A block of 2 or 4 on its front, as many as it takes, numbered as the schematic numbers them; standing proud by its
+    // device's size (v0.9 E276, ruled 22 Dec 2026), in real mm however the body's scaled to its depth.
+    const z1 = D + ((aux.blockD ?? 34) * D) / Math.max(1, s.d);
     out.push(box(6, y(22), D, W - 6, y(60), z1, B));
     const n = shown.length > 2 ? 4 : 2;
     const xs = Array.from({ length: n }, (_, i) => 6 + ((i + 0.5) * (W - 12)) / n);
@@ -470,7 +473,7 @@ export function upsModel(s: Size, out: string, ac = false): Solid[] {
  * *Handle colours*), *I ON* on white at the hub's top right and *O OFF* on green at its left, behind it; what it prints at
  * its right, its rating over its *Prints* and poles. Drawn at a real one's size (`blockSize`) and made its own.
  */
-export function blockSwitchModel(s: Size, poles: number, says: { amps: string; prints: string }, black = false): Solid[] {
+export function blockSwitchModel(s: Size, poles: number, says: { amps: string; prints: string }, black = false, door = false): Solid[] {
   const [W, H, D] = [blockSize.w, blockSize.h, blockSize.d];
   const n = Math.max(3, Math.min(4, poles));
   const p = W / n;
@@ -522,6 +525,17 @@ export function blockSwitchModel(s: Size, poles: number, says: { amps: string; p
   out.push(box(119, 84, Z + 0.4, 131, 88, Z + 0.5, "#2a9a4b"));
   // The socket a side handle's shaft would go in.
   out.push(turned(60, 40, [[4, W], [9, W], [9, W + 1.2], [4, W + 1.2], [4, W]], "#c9cdd1", { axis: "x", ...steel }), turned(60, 40, [[0, W], [4, W], [4, W + 0.2], [0, W + 0.2]], DARK, { axis: "x" }));
+  // Worked from the door (v0.9 E360): no paddle; its shaft's coupling on its hub, a pointer on it that turns with the handle,
+  // and *I* and *O* by it, as a real one's body has, so whether it's on shows without looking at the door.
+  if (door) {
+    out.push(round(cx, cy, 19, Z, 79, HUB, { m: "gloss", e: 1 }));
+    // Where its pointer is: off across to the left, on tilted up to the left (BLOCK_TURN).
+    out.push(text(cx - 13, cy - 27, Z + 0.5, 7, "I", TONE.white), text(cx - 29, cy + 2.5, Z + 0.5, 7, "O", TONE.white));
+    out.push(
+      group("turn", [cx, cy], [round(cx, cy, 9, 79, 86, "#c9cdd1", { ...steel, sides: 8 }), box(cx - 2.6, cy - 17, 86, cx + 2.6, cy - 3, 87.5, TONE.white), box(cx - 3.2, cy - 3.2, 86, cx + 3.2, cy + 3.2, 88, DARK)], { turn: BLOCK_TURN.off }),
+    );
+    return scaled(out, s.w / W, s.h / H, s.d / D);
+  }
   // Its lever: a broad moulded paddle, widest over its hub and tapering to both ends, the long end the longer.
   const pad = (k: number, e: number): [number, number][] =>
     (
@@ -593,7 +607,19 @@ export function rotaryModel(s: Size, poles: number, door: boolean): Solid[] {
   for (const y of [0, s.h - end * 0.8]) out.push(box(0.5, y, top * 0.55, s.w - 0.5, y + end * 0.8, top * 0.86, "#9fc3dd", { m: "clear" }));
   const [cx, cy] = [s.w / 2, s.h / 2];
   const r = Math.min(s.w, s.h - end * 1.6) * 0.36;
-  if (door) return [...out, round(cx, cy, r * 0.5, top, s.d, "#708593", { m: "gloss" })];
+  // Worked from the door (v0.9 E360): the socket its shaft goes in on a coupling that turns with the handle, a white
+  // pointer on it, and *I* and *O* by it, so its body shows whether it's on.
+  if (door) {
+    const t = Math.min(r * 0.45, 5);
+    return [
+      ...out,
+      round(cx, cy, r, top, top + (s.d - top) * 0.3, "#708593", { m: "gloss" }),
+      // Off straight up, on a quarter turn to the right.
+      text(cx, cy - r * 0.74, top + (s.d - top) * 0.3 + 0.05, t, "O", TONE.white),
+      text(cx + r * 0.76, cy + t * 0.35, top + (s.d - top) * 0.3 + 0.05, t, "I", TONE.white),
+      group("turn", [cx, cy], [round(cx, cy, r * 0.5, top + (s.d - top) * 0.3, s.d, "#8ba0ae", { m: "gloss" }), box(cx - r * 0.06, cy - r * 0.48, s.d, cx + r * 0.06, cy - r * 0.12, s.d + 0.2, TONE.white)], { turn: 0 }),
+    ];
+  }
   return [
     ...out,
     round(cx, cy, r, top, top + (s.d - top) * 0.3, "#708593", { m: "gloss" }),
@@ -773,6 +799,39 @@ export interface Through {
   out: (k: number) => number;
   proud: number;
 }
+/**
+ * A louvre (v0.9 E358), a generic part through a door or a side, for air with no fan: outside, its louvred frame on its
+ * gasket, as a filter fan's is; inside, a short sleeve round its cut-out, open. Not through anything, the sleeve alone.
+ */
+export function louvreModel(s: Size, cut: { w: number; h: number }, t: Through | null): Solid[] {
+  const { w, h, d } = s;
+  const [cx, cy] = [w / 2, h / 2];
+  const [a, b] = [Math.min(cut.w, w), Math.min(cut.h, h)];
+  const at = t ?? { in: (k: number) => k, out: (k: number) => -k, proud: 0 };
+  const out: Solid[] = [];
+  if (t) {
+    const p = Math.max(4, at.proud);
+    const r = Math.min(w, h) * 0.06;
+    const n = Math.max(4, Math.round((h * 0.76) / 11));
+    const slat = (h * 0.76) / n;
+    out.push(
+      prism(rounded(0.6, 0.6, w - 0.6, h - 0.6, r), [at.out(0), at.out(1.2)], TONE.black, { m: "rubber" }),
+      prism(rounded(0, 0, w, h, r), [at.out(1.2), at.out(p)], "#c3c8ca"),
+      ...Array.from({ length: n }, (_, i) => box(w * 0.1, h * 0.12 + i * slat + slat * 0.3, at.out(p), w * 0.9, h * 0.12 + (i + 1) * slat - slat * 0.12, at.out(p + 0.12), "#4b5157")),
+    );
+  }
+  // Its frame inside the cut-out, to its depth.
+  const deep = Math.max(2, d);
+  const e = 1.5;
+  out.push(
+    box(cx - a / 2, cy - b / 2, at.in(0), cx + a / 2, cy - b / 2 + e, at.in(deep), "#c3c8ca"),
+    box(cx - a / 2, cy + b / 2 - e, at.in(0), cx + a / 2, cy + b / 2, at.in(deep), "#c3c8ca"),
+    box(cx - a / 2, cy - b / 2, at.in(0), cx - a / 2 + e, cy + b / 2, at.in(deep), "#c3c8ca"),
+    box(cx + a / 2 - e, cy - b / 2, at.in(0), cx + a / 2, cy + b / 2, at.in(deep), "#c3c8ca"),
+  );
+  return out;
+}
+
 /**
  * A filter fan, or an exhaust filter (v0.9 E195), through a door or a side: outside, its louvred frame on its gasket; inside,
  * its filter's housing in the cut-out, and a fan its blades behind a wire guard. `cut` its cut-out's size. Not through

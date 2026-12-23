@@ -4,14 +4,14 @@
  * Nothing is stored and nothing is edited: it's read from the surfaces as they are.
  */
 import { socketBuilt, socketGangs } from "./sockets";
-import { DOOR_FRAME, FRAME_FACE, frameLayout, onFrame, boxOf, buttonColourOf, depthOf, deviceById, doorCutout, doorDeviceLayout, doorDevicePart, doorLegendText, doorMapping, doorPanes, earthBarHoles, earthBarSize, gaItemDevice, gaItemName, handleAngles, handlePoints, isDoorMeter, isLitButton, isWallView, itemStrip, lampColourOf, layoutRules, legendLines, legendMm, legendPad, legendSizes, legendSymbolRoom, leverOf, panelPlates, passiveLeaves, RAIL_SLOT, railSlots, runsUp, stripPartPieces, panelWall, plateCell, plateOff, plateRect, plateUnder, selectorAngle, selectorAngles, selectorPlate, selectorWords, throughPage, throughPlate, wallBox, plateCutBand } from "./ga";
+import { camSize, contactorBlock, DOOR_FRAME, FRAME_FACE, frameLayout, onFrame, boxOf, buttonColourOf, depthOf, deviceById, doorCutout, doorDeviceLayout, doorDevicePart, doorLegendText, doorMapping, doorPanes, earthBarHoles, earthBarSize, gaItemDevice, gaItemName, handleAngles, handlePoints, isDoorMeter, isLitButton, isWallView, itemStrip, lampColourOf, layoutRules, legendLines, legendMm, legendPad, legendSizes, legendSymbolRoom, leverOf, panelPlates, passiveLeaves, RAIL_SLOT, railSlots, runsUp, stripPartPieces, panelWall, plateCell, plateOff, plateRect, plateUnder, selectorAngle, selectorAngles, selectorPlate, selectorWords, throughPage, throughPlate, wallBox, plateCutBand } from "./ga";
 import { formatTakes, terminalColour } from "./devices";
 import { resolveFields } from "./fields";
 import { lockKey, lockModel, lockSaid } from "./doorlock";
 import { GLAND_PLATE, bareCutout, canopyModel, glandPlates, glandScrews, glandSide, type GlandPlate } from "./forshow";
 import { buttonModel, camModel, doorFrameModel, type BlockSide, doorFurniture, doorMeterModel, edgingModel, ovalEdgingModel, estopModel, frameModel, glandModel, grommetModel, handleModel, lampModel, plateModel, screenModel, type ScreenBack, selectorModel, shaftModel, TERMINAL_CSS, CONDUCTOR_CSS, TONE, type Contact, type DoorFit } from "./models3d";
 import type { Element, GaItem, GlandSide, IoPoint, Page, PanelWall, PlantItem, Project } from "./model";
-import { pocketModel, sledModel, batteryModel, blockModel, blockSwitchModel, breakerModel, mccbModel, contactorModel, type ContactorAux, earthBlockModel, thermostatModel, doorSwitchModel, driveModel, earthBarModel, filterModel, fuseModel, heaterModel, lightModel, meterModel, moduleModel, type Carries, type ModuleFace, netSwitchModel, type NetPort, converterModel, type ConverterFace, panModel, PAN_COLOURS, railModel, relayModel, rotaryModel, socketModel, stripModel, type StripBit, supplyModel, switchModel, thermostatDial, timerModel, transformerModel, trunkingModel, upsModel, USUAL_DEPTH, type Size, type Toward } from "./partmodels";
+import { louvreModel, pocketModel, sledModel, batteryModel, blockModel, blockSwitchModel, breakerModel, mccbModel, contactorModel, type ContactorAux, earthBlockModel, thermostatModel, doorSwitchModel, driveModel, earthBarModel, filterModel, fuseModel, heaterModel, lightModel, meterModel, moduleModel, type Carries, type ModuleFace, netSwitchModel, type NetPort, converterModel, type ConverterFace, panModel, PAN_COLOURS, railModel, relayModel, rotaryModel, socketModel, stripModel, type StripBit, supplyModel, switchModel, thermostatDial, timerModel, transformerModel, trunkingModel, upsModel, USUAL_DEPTH, type Size, type Toward } from "./partmodels";
 import { panFreePoles, panOf, panParts, panSeats } from "./pan";
 import { labelPlaces } from "./devicelabels";
 import { isGeneric } from "./stands";
@@ -219,7 +219,7 @@ export function moduleFace(item: PlantItem | undefined): ModuleFace {
 }
 const OWN: Record<string, Carries> = { psu: "psu", di: "di", do: "do", uio: "uio", ai: "ai", ao: "ao" };
 
-type Fitted = "pocket" | "sled" | "breaker" | "mccb" | "rcd" | "switch" | "rotary" | "blockSwitch" | "relay" | "timer" | "thermostat" | "contactor" | "fuse" | "strip" | "block" | "earthBlock" | "meter" | "socket" | "psu" | "ups" | "net" | "module" | "transformer" | "drive" | "battery" | "heater" | "fan" | "filter" | "light" | "doorSwitch";
+type Fitted = "pocket" | "sled" | "louvre" | "breaker" | "mccb" | "rcd" | "switch" | "rotary" | "blockSwitch" | "relay" | "timer" | "thermostat" | "contactor" | "fuse" | "strip" | "block" | "earthBlock" | "meter" | "socket" | "psu" | "ups" | "net" | "module" | "transformer" | "drive" | "battery" | "heater" | "fan" | "filter" | "light" | "doorSwitch";
 export function fittedKind(project: Project, page: Page, it: GaItem, els: ReadonlyMap<string, Element>): Fitted | null {
   if (it.kind !== "device" || it.part) return null;
   if (itemStrip(project, it)) return "strip";
@@ -288,6 +288,13 @@ function fittedModel(project: Project, page: Page, it: GaItem, kind: Fitted, s: 
       return pocketModel(s);
     case "sled":
       return sledModel(s);
+    case "louvre": {
+      // A louvre (v0.9 E358): its louvred frame outside, a sleeve round its cut-out inside.
+      const c = doorCutout(project, it);
+      const cut = c ? ("d" in c ? { w: c.d, h: c.d } : c) : { w: s.w * 0.8, h: s.h * 0.8 };
+      const through = throughPage(project, page, it);
+      return louvreModel(s, cut, through ? { in: (k) => k, out: (k) => -SHEET - k, proud: proudOf(project, it) } : null);
+    }
     case "breaker":
     case "rcd":
       // An RCBO: an RCD's poles in fewer modules, its neutral through it (v0.9 E243, E272).
@@ -297,7 +304,8 @@ function fittedModel(project: Project, page: Page, it: GaItem, kind: Fitted, s: 
     case "switch":
       return switchModel(s, poles, amps);
     case "blockSwitch":
-      return blockSwitchModel(s, poles, { amps, prints: dev?.prints ?? "" }, dev?.handleColours === "black-grey");
+      // Worked from the door (v0.9 E360): its body shows I and O by its coupling, a pointer on it.
+      return blockSwitchModel(s, poles, { amps, prints: dev?.prints ?? "" }, dev?.handleColours === "black-grey", el?.params.operator === "door");
     case "rotary":
       return rotaryModel(s, Math.max(2, poles), el?.params.operator === "door");
     case "relay":
@@ -321,8 +329,11 @@ function fittedModel(project: Project, page: Page, it: GaItem, kind: Fitted, s: 
       const through = throughPage(project, page, it);
       return filterModel(s, kind === "fan", cut, through ? { in: (k) => k, out: (k) => -SHEET - k, proud: proudOf(project, it) } : null);
     }
-    case "contactor":
-      return contactorModel(s, contactorAux(project, it, els, dev));
+    case "contactor": {
+      // Its depth counts its added block (v0.9 E276): the body's is the rest.
+      const blk = contactorBlock(project, it);
+      return contactorModel(blk && depthOf(project, it) ? { ...s, d: s.d - blk.proud } : s, contactorAux(project, it, els, dev));
+    }
     case "fuse":
       return fuseModel(s, poles, amps, dev?.prints ?? "");
     case "strip":
@@ -545,7 +556,7 @@ function contactorAux(project: Project, it: GaItem, els: ReadonlyMap<string, Ele
   };
   if (builtIn === "no" || builtIn === "nonc") take("no");
   if (builtIn === "nc" || builtIn === "nonc") take("nc");
-  return { builtIn, more, coil: dev?.takes ? formatTakes(dev.takes) : "", rated: [dev?.ratedA ? `${dev.ratedA} A` : "", dev?.prints ?? ""].filter(Boolean).join("  ") };
+  return { builtIn, more, coil: dev?.takes ? formatTakes(dev.takes) : "", rated: [dev?.ratedA ? `${dev.ratedA} A` : "", dev?.prints ?? ""].filter(Boolean).join("  "), ...(dev?.auxBlockD ? { blockD: dev.auxBlockD } : {}) };
 }
 
 /** A port kind's name, as a converter says what it speaks (v0.9 E282); its buses' kinds. */
@@ -606,7 +617,9 @@ function doorModel(project: Project, front: Page, it: GaItem, fit: DoorFit): Sol
   if (dp?.kind === "selector") {
     const turn = selectorAngle(dp.el, 0, project);
     // A cam switch's back a stage for each pair of its contacts (v0.9 E281).
-    return dev?.style === "cam" ? camModel(fit, turn, selectorWords(dp.el), selectorAngles(project, dp.el), selectorPoles(dp.el).length) : selectorModel(fit, turn, dp.el.params.head === "key", contactsOf(project, dp.el), selectorSides(dp.el));
+    // Its body to the 48 mm size where its W × H and D aren't typed (v0.9 E378).
+    const cam = dev?.style === "cam" ? camSize(project, it) : null;
+    return cam ? camModel({ ...fit, d: cam.d }, turn, selectorWords(dp.el), selectorAngles(project, dp.el), selectorPoles(dp.el).length, cam) : selectorModel(fit, turn, dp.el.params.head === "key", contactsOf(project, dp.el), selectorSides(dp.el));
   }
   if (dp?.kind === "handle") {
     const angles = handleAngles(project, dp.el);

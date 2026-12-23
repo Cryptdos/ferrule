@@ -97,7 +97,7 @@
     }
   }
 
-  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "pan" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "terminals" | "mounting" | "ownPlate" | "holdsMarker" | "model3d" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "handleW" | "proud" | "handleH" | "handleColours" | "builtInAux" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "diWets" | "diReads" | "commons" | "doMaxA" | "outMaxA" | DrivenField>>;
+  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "pan" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "terminals" | "mounting" | "ownPlate" | "holdsMarker" | "model3d" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "handleW" | "proud" | "handleH" | "handleColours" | "builtInAux" | "auxBlockD" | "auxBlockPart" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "diWets" | "diReads" | "commons" | "doMaxA" | "outMaxA" | DrivenField>>;
   /** One change, where the device lives: the library's device in the library, the project's in the project. */
   function save(patch: Patch) {
     if (lib) {
@@ -405,6 +405,9 @@
               <option value="">None</option><option value="no">1 NO (13 14)</option><option value="nc">1 NC (21 22)</option><option value="nonc">1 NO + 1 NC</option>
             </select>
           </label>
+          <!-- Its added contact block (v0.9 E276, ruled 22 Dec 2026): a setting of the contactor's, its size and its part. -->
+          <label class="row" title="The block on its front for contacts drawn past those built in: how far it stands proud of the contactor, drawn so in 3D and counted in Check's depth test. Empty, 34 mm">Contact block, proud (mm)<input type="number" min="1" step="0.5" value={dev.auxBlockD ?? ""} placeholder="34" onchange={(e) => save({ auxBlockD: num(e.currentTarget.value) || undefined })} /></label>
+          <label class="row" title="Its maker's part, so the bill lists the block under the contactor, as it's ordered on its own">Contact block's part<input value={dev.auxBlockPart ?? ""} onchange={(e) => save({ auxBlockPart: e.currentTarget.value.trim() || undefined })} /></label>
         {/if}
       </section>
       {#if usedBlock}
@@ -535,11 +538,11 @@
             </label>
             {#if dev.style === "cam"}
               <!-- Its front plate on the door, apart from its body behind it (v0.9 E93). -->
-              <div class="row" title="Its front plate on the door. Empty, as wide and as high as its body, under Size and print">
+              <div class="row" title="Its front plate on the door. Empty, the 48 mm size's (v0.9 E378); W × H under Size and print are its body's behind the door, 43 × 43 where they're empty">
                 <span>Front plate</span>
                 <span class="wh">
-                  <input class="mm" type="number" min="1" step="0.1" value={dev.handleW ?? ""} placeholder={String(dev.w)} aria-label="Front plate's width, mm" onchange={(e) => save({ handleW: num(e.currentTarget.value) || undefined })} /> ×
-                  <input class="mm" type="number" min="1" step="0.1" value={dev.handleH ?? ""} placeholder={String(dev.h)} aria-label="Front plate's height, mm" onchange={(e) => save({ handleH: num(e.currentTarget.value) || undefined })} /> mm
+                  <input class="mm" type="number" min="1" step="0.1" value={dev.handleW ?? ""} placeholder="48" aria-label="Front plate's width, mm" onchange={(e) => save({ handleW: num(e.currentTarget.value) || undefined })} /> ×
+                  <input class="mm" type="number" min="1" step="0.1" value={dev.handleH ?? ""} placeholder="48" aria-label="Front plate's height, mm" onchange={(e) => save({ handleH: num(e.currentTarget.value) || undefined })} /> mm
                 </span>
               </div>
             {/if}

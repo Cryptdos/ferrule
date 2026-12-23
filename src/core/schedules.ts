@@ -15,7 +15,7 @@ import { Nets, wiringOf } from "./wiring";
 import { termsText } from "./points";
 import { displayTag, elementTexts, partTag } from "./tags";
 import { address, printedTerminal } from "./xref";
-import { bareTerminalSize, deviceById, earthBarSize, gaItemDevice, gaWords, partSays, stripPartPieces, plateTag } from "./ga";
+import { contactorBlock, bareTerminalSize, deviceById, earthBarSize, gaItemDevice, gaWords, partSays, stripPartPieces, plateTag } from "./ga";
 import { bomWhat, holdsTag, stripBom, stripNames, stripPieces } from "./strips";
 import { controllerName, controllerOfModule, controllersInOrder, moduleTypeName, pointLabel, viewsOf } from "./modules";
 import { formLabel, pointOfPin, printedPin } from "./points";
@@ -639,12 +639,21 @@ export function billOfMaterials(project: Project): BomRow[] {
         const block = first?.symbol === "busbar" ? waysNeeded(blockWays(project, first)) : "";
         if (dev) {
           add(block ? `blk:${it.id}` : `dev:${dev.id}`, { item: dev.name + block, maker: dev.maker, part: dev.part, quantity: qty, unit: "each" }, tags);
+          // A contactor's added contact block (v0.9 E276, ruled 22 Dec 2026), listed under it, its part its device's.
+          const cb = contactorBlock(project, it);
+          if (cb) add(`auxblk:${dev.id}`, { item: `${dev.name}: contact block, ${cb.n > 2 ? 4 : 2} way`, maker: cb.part ? dev.maker : "", part: cb.part, quantity: 1, unit: "each" }, tags);
           continue;
         }
         // The generic part (v0.4.x M5, v0.9 E226): by its name, with its tag.
         if (!refs.length && !it.module && !it.refs?.length) {
           // Its short codes filled in (v0.9 E36).
           const nm = gaWords(project, it.text), tg = gaWords(project, it.tag);
+          // A louvre (v0.9 E358): by its size, for the builder to source, counted, as grommets and way covers are.
+          if (it.shape === "louvre") {
+            const what = `Louvre, ${it.w} × ${it.h}${it.depth && it.depth > 0 ? ` × ${it.depth}` : ""}`;
+            add(`louvre:${what}`, { item: what, maker: "", part: "", quantity: 1, unit: "each" }, tg ? [tg] : []);
+            continue;
+          }
           add(`own:${nm || "Device"}`, { item: nm || "Device", maker: "", part: "", quantity: 1, unit: "each" }, tg ? [tg] : []);
           continue;
         }

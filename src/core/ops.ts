@@ -3574,8 +3574,8 @@ export function setHandleFree(project: Project, elId: string, free: boolean): vo
 
 /** Put a dimension on a GA sheet: its points along the axis, its line at `at` across it. */
 /**
- * The generic part (v0.4.x M5, v0.9 E226): a tray, a bracket, a
- * grommet and the like (a screen is plant: v0.9 E269), on no schematic, with a name, a tag, a size, a depth
+ * The generic part (v0.4.x M5, v0.9 E226): a tray, a bracket, a grommet, a
+ * drawing pocket, a louvre and the like (never an operator screen, which is plant: v0.9 E373), on no schematic, with a name, a tag, a size, a depth
  * and an optional cut-out. It prints its tag and is on the bill of materials.
  */
 export function addGaDevice(project: Project, pageId: string, d: { name: string; tag?: string; x: number; y: number; w: number; h: number; depth?: number; cutout?: string }): GaItem {
@@ -4595,6 +4595,15 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
   if ("builtInAux" in patch) {
     if (dev.kind === "contactor" && (patch.builtInAux === "no" || patch.builtInAux === "nc" || patch.builtInAux === "nonc")) dev.builtInAux = patch.builtInAux;
     else delete dev.builtInAux;
+  }
+  // Its added contact block (v0.9 E276, ruled 22 Dec 2026): its size proud of it, and its part.
+  if ("auxBlockD" in patch) {
+    if (dev.kind === "contactor" && typeof patch.auxBlockD === "number" && patch.auxBlockD > 0) dev.auxBlockD = patch.auxBlockD;
+    else delete dev.auxBlockD;
+  }
+  if ("auxBlockPart" in patch) {
+    if (dev.kind === "contactor" && patch.auxBlockPart?.trim()) dev.auxBlockPart = patch.auxBlockPart.trim();
+    else delete dev.auxBlockPart;
   }
   // An isolator's door handle (v0.9 E7): a lever keeps its length; back to rotary, its length goes.
   if ("handle" in patch) {

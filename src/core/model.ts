@@ -142,8 +142,10 @@ export const FORMAT = "ferrule";
  * 123: v0.9.x8 PR 3, a revision's *Status* one of five, no free text (`status`, v0.9 E377).
  * 124: v0.9.x8 PR 4, *Second label* gone from the rules of thumb, a device's one label on the trunking above it
  *     (`layoutRules.secondLabel`, v0.9 E345).
+ * 125: v0.9.x8 PR 5, a contactor's device's added contact block, its size proud and its part (`auxBlockD`,
+ *     `auxBlockPart`, v0.9 E276); a generic part's *Louvre* shape (`shape`, v0.9 E358).
  */
-export const FORMAT_VERSION = 124;
+export const FORMAT_VERSION = 125;
 
 export type ParamValue = string | number | boolean;
 
@@ -327,9 +329,9 @@ export interface Page {
 }
 
 /** The shapes a generic part can be drawn as (v0.9 E285), more as they're asked for: a box where none's set. */
-export const GENERIC_SHAPES = ["pocket", "sled"] as const;
+export const GENERIC_SHAPES = ["pocket", "sled", "louvre"] as const;
 export type GenericShape = (typeof GENERIC_SHAPES)[number];
-export const SHAPE_NAMES: Record<GenericShape | "box", string> = { box: "Box", pocket: "Drawing pocket", sled: "UPS sled" };
+export const SHAPE_NAMES: Record<GenericShape | "box", string> = { box: "Box", pocket: "Drawing pocket", sled: "UPS sled", louvre: "Louvre" };
 
 export interface GaSettings {
   /** Drawn at 1:scale. */

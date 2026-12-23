@@ -2177,7 +2177,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   setContactMade(p, apartMains.id, [1]);
   // E377 (v0.8.x16, step 14): SOURCE on sheet 21's door, a cam switch (its *Style*, v0.9 E151) with a 64 mm square face and its own legend
   // plate, its cut-out 30 mm: a 30 mm knob on its face, MAINS, OFF and GEN on it, and no legend plate made for it.
-  setDevices(p, [`el:${sw3.id}`], addProjectDevice(p, { name: "Cam switch 64 mm, own plate", maker: "Maker A", part: "CAM-64", kind: "selector", w: 64, h: 64, d: 80, cutout: "30", ownPlate: true, style: "cam" }).id);
+  setDevices(p, [`el:${sw3.id}`], addProjectDevice(p, { name: "Cam switch 64 mm, own plate", maker: "Maker A", part: "CAM-64", kind: "selector", w: 64, h: 64, d: 80, handleW: 64, handleH: 64, cutout: "30", ownPlate: true, style: "cam" }).id);
   addGaItem(p, platesSheet.id, { kind: "device", x: 770, y: 30, w: 64, h: 64, refs: [sw3.id] });
   // E378: on the backplate, an upright rail at the top, the relay and the timer from Contacts on it, turned, each with
   // its arrow.
@@ -2899,6 +2899,11 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       rx += c.w + 10;
     }
   }
+
+  // v0.9 E358: a louvre on the right side, a generic part with no device: its louvred frame in 3D, its cut-out in the
+  // pack, one line on the inventory and the bill by its size. Under the fan, its cut-out the fan's size and in line with
+  // it, so the side is marked out in one pass.
+  addGaItem(p, rightSide.id, { kind: "device", x: 45, y: 760, w: 150, h: 150, text: "Louvre", shape: "louvre", depth: 20, cutout: "112 x 112" });
 
   // ---------------------------------------------------------------- Title block (v0.9 E377)
   // Revisions at each status but As fitted, one coming back to Issued for construction after As built, and the

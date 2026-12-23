@@ -16,7 +16,7 @@ import { gridNames } from "./tiling";
 import type { DoorCell, DoorLeaf, Element, GaDimPoint, GaItem, GaSettings, GaView, Page, PanelBox, PanelWall, PlantItem, Project, TextPlace } from "./model";
 import { SURFACE_TITLES, sheetName } from "./panel";
 import { isMccb, type Mounting, type ProjectDevice } from "./devices";
-import { LAMP_COLOURS, OPERATOR_NAMES, contactKind, contactOperator, getSymbol, isTimerCoil, isProtective, selectorPositions } from "./symbols";
+import { LAMP_COLOURS, OPERATOR_NAMES, contactKind, contactOperator, getSymbol, isTimerCoil, isProtective, selectorPoles, selectorPositions } from "./symbols";
 import { controllerName, modulesOf, viewsOf } from "./modules";
 import { buttonOf, isSlave, lampIn, slavesOf } from "./xref";
 import { PAN_START, onPan, panName, panOf, panSeats, panSize, seatOf } from "./pan";
@@ -2174,7 +2174,9 @@ export function doorDeviceSize(project: Project, it: Pick<GaItem, "kind" | "refs
   if (dp.kind === "handle") return handleSize(project, dp.el);
   const dev = deviceById(project, dp.el.device);
   // A cam switch's front plate (v0.9 E93, E151), where its device gives it a size of its own.
-  if (dev) return { w: (dev.style === "cam" && dev.handleW) || dev.w, h: (dev.style === "cam" && dev.handleH) || dev.h, from: "device" };
+  // A cam switch's front plate (v0.9 E378): the 48 mm size's where its own isn't typed; its W × H are its body's.
+  if (dev?.style === "cam") return { w: dev.handleW || 48, h: dev.handleH || 48, from: "device" };
+  if (dev) return { w: dev.w, h: dev.h, from: "device" };
   const s = gaSizes(project).door!;
   return { w: s.w, h: s.h, from: "default" };
 }
@@ -3028,8 +3030,48 @@ export function depthOf(project: Project, it: GaItem): number | null {
   // A socket outlet's box (v0.9 E219): it has no device to say it.
   const socket = socketIn(project, it);
   if (socket) return socketSize(socket).d;
-  const d = gaItemDevice(project, it)?.d;
-  return d && d > 0 ? d : null;
+  const dev = gaItemDevice(project, it);
+  const d = dev?.d;
+  // A contactor's added contact block stands proud of it (v0.9 E276, ruled 22 Dec 2026): counted in its depth.
+  if (d && d > 0) return d + (contactorBlock(project, it)?.proud ?? 0);
+  // A cam switch with no depth typed (v0.9 E378): the 48 mm size's, 33.5 mm with one stage and 9.5 more a stage after it.
+  const cam = camSize(project, it);
+  return cam ? cam.d : null;
+}
+
+/** How far a contactor's added contact block stands proud where its device says nothing (v0.9 E276), mm. */
+export const AUX_BLOCK_D = 34;
+/**
+ * A contactor's added contact block (v0.9 E276, ruled 22 Dec 2026), where it has one: its contacts drawn on the schematic
+ * past those built into its device, how far it stands proud and its part. Null where none's past them.
+ */
+export function contactorBlock(project: Project, it: GaItem): { n: number; proud: number; part: string } | null {
+  const dev = gaItemDevice(project, it);
+  if (dev?.kind !== "contactor") return null;
+  const coil = (it.refs ?? []).map((r) => project.pages.flatMap((pg) => pg.elements).find((e) => e.id === r)).find((e) => e && !isSlave(e));
+  if (!coil) return null;
+  const drawn = slavesOf(project, coil).map((q) => q.el).filter((e) => e.symbol === "contact");
+  let no = drawn.filter((e) => contactKind(e) !== "nc").length;
+  let nc = drawn.length - no;
+  const b = dev.builtInAux;
+  if (b === "no" || b === "nonc") no = Math.max(0, no - 1);
+  if (b === "nc" || b === "nonc") nc = Math.max(0, nc - 1);
+  const n = Math.min(4, no + nc);
+  return n ? { n, proud: dev.auxBlockD ?? AUX_BLOCK_D, part: dev.auxBlockPart ?? "" } : null;
+}
+
+/** A cam switch's stages (v0.9 E378): two contacts a stage, so 1 to 4 poles take 1 or 2. */
+export const camStages = (poles: number): number => Math.max(1, Math.ceil(poles / 2));
+/**
+ * A cam switch's body behind the door (v0.9 E378), mm: square, its device's *W* × *H* where they're typed, else the 48 mm
+ * size's 43 × 43; its depth its *D*, else 33.5 with one stage and 9.5 more a stage after the first. Null for anything else.
+ */
+export function camSize(project: Project, it: GaItem): { w: number; h: number; d: number; stages: number } | null {
+  const dp = doorDevicePart(project, it);
+  const dev = dp?.kind === "selector" ? deviceById(project, dp.el.device) : undefined;
+  if (!dp || dev?.style !== "cam") return null;
+  const stages = camStages(selectorPoles(dp.el).length);
+  return { w: dev.w > 0 ? dev.w : 43, h: dev.h > 0 ? dev.h : 43, d: dev.d && dev.d > 0 ? dev.d : 33.5 + 9.5 * (stages - 1), stages };
 }
 
 /** The panel's box (v0.9 E85), or, of a project held by itself with none, a backplate's enclosure; its depth 0 where none's set. */
