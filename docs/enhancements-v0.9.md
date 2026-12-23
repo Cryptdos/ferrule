@@ -262,19 +262,19 @@
 
 *Logged 23 Dec 2026, on your word, from your QA of 0.9.128 (your notes in chat, 10:39 to 18:57, with your pictures), looked into in `qa-v0.9.128-findings.md` (its F, T and N numbers are named in each entry) and ruled one by one in chat. **Ruled** is your word; **as drafted** is Claude's, to strike or change. Pointers are as read at 0.9.128 (the `v0.9.128` tag, PR 569). **For v0.9's tenth build,** with E35 carried. V2, the terminals (N17), is the eleventh build's; N11 and N1, with E296 and E320, the twelfth's.*
 
-- [ ] **E380. `CLAUDE.md` trimmed.** *Tweak (T37). `CLAUDE.md`.* *Your words (17:52):* trim the history that's no longer relevant in any way.
+- [x] **E380. `CLAUDE.md` trimmed.** *Built: PR 570.* *Tweak (T37). `CLAUDE.md`.* *Your words (17:52):* trim the history that's no longer relevant in any way.
   - *As found:* every session reads it whole (26 KB), and most of it is the history of past builds: each earlier plan named and summed up, each build's PRs and releases, the folder's names for plans long built.
   - **Ruled 23 Dec 2026, 17:52:** what's no longer relevant in any way goes. What stays: the rules of work; where the work is now (the build being built, its plan, the list and its archive, the rules, the record); the folder's names for what's still synced; anything still owed to a later version (v0.8 round two's stops, now v0.10's). The plans and the record (`docs/DESIGN.md`) keep the history.
   - It says to search the archive with the list whenever a change touches earlier work (E381).
   - *To look at once built:* `CLAUDE.md` read through: nothing about a build long done, and nothing a builder needs gone.
 
-- [ ] **E381. The list split: built entries archived.** *Tweak (T38). `docs/enhancements-v0.9.md`, a new `docs/enhancements-v0.9-built.md` (`enhancements-built.md` in the folder), `scripts/changelog.ts`, `CLAUDE.md`'s table of names.*
+- [x] **E381. The list split: built entries archived.** *Built: PR 570.* *Tweak (T38). `docs/enhancements-v0.9.md`, a new `docs/enhancements-v0.9-built.md` (`enhancements-built.md` in the folder), `scripts/changelog.ts`, `CLAUDE.md`'s table of names.*
   - **Ruled 23 Dec 2026, 17:52:** E1 to E344, v0.9's first eight builds, built, move word for word to the archive. E35, E296 and E320, open, stay in the list, and a line at each one's place in the archive says so. The ninth build's entries and later stay. The change log reads both files.
   - *Your question:* is the list used to cross-check earlier rulings? Yes: whenever a finding or a ruling touches earlier work, the list is searched, with the rules, the record and the code's own citations. So the archive is searched as the list is, and `CLAUDE.md` and the kickoff say so.
   - *Done in the folder on 23 Dec 2026, before the build:* the build's step 0 brings both files in as they are.
   - *To look at once built:* the two files hold E1 to E425 once each between them; the change log for v0.9.132 reads its entries.
 
-- [ ] **E382. A sweep for code written twice.** *Tweak (T36). `src/web` and `src/core`.* *Your words (17:37):* a sweep of the code base for refactors such as E383's, to compress it and its duplicates. *And (17:43):* where copies differ, aligned off the same parent, each with its own behaviour.
+- [x] **E382. A sweep for code written twice.** *Built: PR 570.* *Tweak (T36). `src/web` and `src/core`.* *Your words (17:37):* a sweep of the code base for refactors such as E383's, to compress it and its duplicates. *And (17:43):* where copies differ, aligned off the same parent, each with its own behaviour.
   - *As found, a scan of `main` (23 Dec, a copy-and-paste detector, tests and fixtures left out):* copied code is about 820 lines of 70,000 (1.2 %), nearly all styles, copied between components that do one job: the two Picked pages and their lists; the pages of a plant, a part and a supply; the set-up fly-outs (plant, point, rule); the windows' frames; two pickers (colour, conductor). The larger duplication is components written twice, which a detector can't see, as the copies are written differently.
   - **Ruled 23 Dec 2026, 17:48:**
     - **the sweep:** every family of components that do one job, listed in the plan's §6 with each copy's size and what it does differently;
