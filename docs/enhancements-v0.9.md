@@ -286,34 +286,34 @@
     - each family a commit of its own, guarded by the full tests, the print pictures (nothing on a sheet moves) and the interface screenshots.
   - *To look at once built:* §6's list; the print pictures unchanged; Design's views and the windows, before and after, alike.
 
-- [ ] **E383. Parts on Equipment's list and Picked page.** *Fix (F34, with F24, F25 and F33). The lists `PlantList.svelte` and `DevicesView.svelte`, the Picked pages `PickedCard.svelte` with `ManyPlantProps.svelte`, and `PartsPicked.svelte`: they share only `listkeys.ts`.* *Your question (17:37):* do they pull from the same code?
+- [x] **E383. Parts on Equipment's list and Picked page.** *Built: PR 571.* *Fix (F34, with F24, F25 and F33). The lists `PlantList.svelte` and `DevicesView.svelte`, the Picked pages `PickedCard.svelte` with `ManyPlantProps.svelte`, and `PartsPicked.svelte`: they share only `listkeys.ts`.* *Your question (17:37):* do they pull from the same code?
   - **Ruled 23 Dec 2026, 17:43: one parent list and one parent Picked page that both are built on,** each taking its own behaviour where they differ: Equipment's rows drag to move plant between systems, Parts' don't; a plant's tag, description and device are edited in place, a part's device only, as its tag and *What it is* are the drawing's (P22).
   - **F24, ruled 17:37:** *What they share* at the top of Parts' Picked page: *Device*, offering only devices that suit them all, *(mixed)* where theirs differ; any other setting they share (E311); one change sets them all, as one undo. *Set device* goes from the list's head (P22).
   - **F25, with it:** Parts' compact rows laid out as the plant list's (E318): set column widths, the mark's column kept on every row, text left-aligned in each column with the same gap, and a head naming the columns (*Tag*, *What it is*, *Device*, Check).
   - **F33, with it:** a list's rows never select text on a click or a Shift-click, the find box and any cell edited in place excepted. *As found:* it's the browser's own text selection; Equipment's rows are draggable, which stops it, and Parts' aren't (tried in Chrome: Shift-clicking down plain rows selects their text, down draggable rows nothing).
   - *To look at once built:* KS-01's Parts: a Shift-click down twelve rows, no text lit; the compact columns in line; three parts picked and given one device from *What they share*; Equipment's list and Picked page as before.
 
-- [ ] **E384. A picked part's *Set up* opens its fly-out over the Picked page.** *Fix (F21). `PartsPicked.svelte` (`open()` sets `editor.designPick.row`), `PartPage.svelte` (the Picked list while more than one is ticked).*
+- [x] **E384. A picked part's *Set up* opens its fly-out over the Picked page.** *Built: PR 571.* *Fix (F21). `PartsPicked.svelte` (`open()` sets `editor.designPick.row`), `PartPage.svelte` (the Picked list while more than one is ticked).*
   - **Ruled 23 Dec 2026, 17:31:** its fly-out (*Part: R1-30*) opens over the Picked page and the ticks stay; closing it comes back to the Picked list. E385 does the same for plant.
   - *To look at once built:* two parts ticked, *Set up* on one, then its ✕.
 
-- [ ] **E385. A picked plant's buttons work in place.** *Fix (F22). `PickedCard.svelte` (`open()` sets `designPick` to `{ plant: [id] }`).*
+- [x] **E385. A picked plant's buttons work in place.** *Built: PR 571.* *Fix (F22). `PickedCard.svelte` (`open()` sets `designPick` to `{ plant: [id] }`).*
   - **Ruled 23 Dec 2026, 17:32:** *Set up* opens that plant's fly-out over the Picked page, the pick kept, and closing it comes back to the Picked page; *Terminals* folds its table open under its row, as the fold at a page's foot does (P8); ··· opens its menu where it's clicked. A click on the row away from its buttons still opens its own page (E364): the one way to the single view.
   - *To look at once built:* three plant ticked, each button tried on one.
 
-- [ ] **E386. A plain click in Parts' list replaces the pick.** *Fix (F23). `DevicesView.svelte` (`pickRow()` sets `designPick.row` and leaves the ticks).*
+- [x] **E386. A plain click in Parts' list replaces the pick.** *Built: PR 571.* *Fix (F23). `DevicesView.svelte` (`pickRow()` sets `designPick.row` and leaves the ticks).*
   - **Ruled 23 Dec 2026, 17:32:** a plain click on a row lets go of the ticks and opens that part's page, as the plant list does (E325). Shift-click still picks a range and Ctrl-click adds or takes one (your words).
   - *To look at once built:* parts ticked, then a plain click on another, a Shift-click and a Ctrl-click.
 
-- [ ] **E387. The badges' cell on a Picked card stays a table cell.** *Fix (F26). `PickedCard.svelte` (`.badges { display: flex }` on the `<td>`).*
+- [x] **E387. The badges' cell on a Picked card stays a table cell.** *Built: PR 571.* *Fix (F26). `PickedCard.svelte` (`.badges { display: flex }` on the `<td>`).*
   - **Ruled 23 Dec 2026, 17:55:** the cell a table cell, the badges in a box inside it, so they keep their spacing. *Your try in the app:* taking `display: flex` off the cell clears the dark box. With E383 it lands on both Picked pages.
   - *To look at once built:* a Picked card's *Points* for a plant with an AI and a DI.
 
-- [ ] **E388. *What they share*'s rows aren't labels.** *Fix (F27). `ManyPlantProps.svelte` (`<label class="row">` round *Device*, *Put on network* and *Mark*).*
+- [x] **E388. *What they share*'s rows aren't labels.** *Built: PR 571.* *Fix (F27). `ManyPlantProps.svelte` (`<label class="row">` round *Device*, *Put on network* and *Mark*).*
   - **Ruled 23 Dec 2026, 17:56:** each row a `<div>`, the label only its word. Made to fail first (a click along the row, off the open list, opens it again). Every other page with a list in a row-wide label is checked for the same. With E383, both Picked pages.
   - *To look at once built:* each list opened, then a click beside it on its row.
 
-- [ ] **E389. Parts' *Devices* goes; Equipment's head gets *New device*.** *Tweak (T29). `EditorView.svelte` (`partsActions`; the plant list's head), `newdevice.ts`.*
+- [x] **E389. Parts' *Devices* goes; Equipment's head gets *New device*.** *Built: PR 571.* *Tweak (T29). `EditorView.svelte` (`partsActions`; the plant list's head), `newdevice.ts`.*
   - **Ruled 23 Dec 2026, 17:56:** *Devices* goes from Parts' head, as it's on Design's bar (P22); *New device* stays, as it makes a device for the picked part.
   - **Your 17:58:** by the same logic Equipment's head reads *New system*, *New plant*, *New device*. It makes a device from the picked plant as it's set up and gives it to it, or a plain one with none picked, as Parts' does (v0.9 E225). With several picked, decided in keeping and said in §6.
   - *To look at once built:* both heads; *New device* with a plant picked.
@@ -341,12 +341,12 @@
     - deleting the part deletes the wires joined to it, as it does now (your 18:03: expected).
   - *To look at once built:* a line drawn first, then a contact dropped on it; a lamp dropped with Alt; the numbers either side. A KS-01 case.
 
-- [ ] **E394. The controller's settings in its head.** *Tweak (T35), widening R54's P4. `ControllerView.svelte` (the page's head, E327), `ControllerProps.svelte` (its settings' strip, E312).* *Your picture and sketch (17:43):* this is clunky; move the description, spare IO and the rest into the same header.
+- [x] **E394. The controller's settings in its head.** *Built: PR 571.* *Tweak (T35), widening R54's P4. `ControllerView.svelte` (the page's head, E327), `ControllerProps.svelte` (its settings' strip, E312).* *Your picture and sketch (17:43):* this is clunky; move the description, spare IO and the rest into the same header.
   - **Ruled 23 Dec 2026, 17:46:** one head: its tile and tag, and on the line under the tag its description, edited where it's shown (*the panel's controller* dimmed in its place until one is typed), its module count, *Spare IO wanted* (%) and *Module views*; ··· at the right, as now. The card under the head goes. Where the controller is picked without its page open, its line stays as it is (v0.8 E292).
   - **P4 widened** (`docs/rules.md`, R54): a page whose settings are few and short holds them in its head.
   - *To look at once built:* KS-01's controller page, narrow and wide.
 
-- [ ] **E395. A module's terminals foot says what a plant's does.** *Fix (your question with E382, 17:48). `TermFoot.svelte` (one foot for both, v0.9 E136), `PlantPage.svelte` (`differs`, `pointBare`, `termsAuto`, `termsSaid`, `termFlag`), `ControllerView.svelte` (a module's foot: the count alone).*
+- [x] **E395. A module's terminals foot says what a plant's does.** *Built: PR 571.* *Fix (your question with E382, 17:48). `TermFoot.svelte` (one foot for both, v0.9 E136), `PlantPage.svelte` (`differs`, `pointBare`, `termsAuto`, `termsSaid`, `termFlag`), `ControllerView.svelte` (a module's foot: the count alone).*
   - *As found:* a plant's foot says how its terminals stand against its device's (*the same as its device's*, *not as its device's*) and *a point has none*, turns amber and opens by itself when either is so, and carries Check's flag; a module's says only how many.
   - **Ruled 23 Dec 2026, 17:52:** the working-out moves into the foot, so a module's foot gets the same line, amber, opening and flag as a plant's: a module is a plant item, so the same tests apply.
   - *To look at once built:* a module whose terminals differ from its device's.
