@@ -23,7 +23,7 @@ describe("E337: a list is one Tab stop, worked by its keys", () => {
   test("its keys are rows of their own (R41), shown in the bottom bar while it holds the keyboard", () => {
     expect(listKeyRows().map((r) => r.id)).toEqual(["list-tick", "list-range", "list-move", "list-open", "list-fold"]);
     expect((KEYS as readonly { on: readonly string[] }[]).filter((r) => r.on.includes("design-list")).length).toBe(5);
-    expect(src("./components/EditorView.svelte").includes('{#if (bench !== "design" || editor.bar?.list) && editor.bar?.rows.length}')).toBe(true);
+    expect(src("./components/EditorView.svelte").includes('{:else if (bench !== "design" || editor.bar?.list) && editor.bar?.rows.length}')).toBe(true);
     expect(src("./style.css").includes(".klist:focus-visible .kat {")).toBe(true);
   });
 });

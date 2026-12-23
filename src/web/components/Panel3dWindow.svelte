@@ -266,7 +266,7 @@
     color: var(--text);
     font-size: 12px;
     pointer-events: none;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+    box-shadow: 0 2px 6px var(--shadow);
   }
   .balloon .dim {
     display: block;
