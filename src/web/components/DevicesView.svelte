@@ -146,6 +146,9 @@
       if (from >= 0 && to >= 0) editor.deviceTicks = [...new Set([...editor.deviceTicks, ...shownKeys.slice(Math.min(from, to), Math.max(from, to) + 1)])];
       return;
     }
+    // A plain click (v0.9 E386): the ticks let go, that one ticked and its page open, as the plant list's (E325); a
+    // strip's row is never ticked (DE-135). It left the ticks, so the Picked page stayed.
+    editor.deviceTicks = tickable ? [r.key] : [];
     editor.designPick = { plant: [], row: r.key };
     anchor = r.key;
   }
