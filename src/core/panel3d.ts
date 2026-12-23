@@ -53,6 +53,22 @@ export interface Block3d {
   shines?: true;
 }
 
+/** What a block's balloon says (v0.9 E372): its tag, its name (its device's, else what it is), and whether it's drawn at a stand-in depth. */
+export function balloonOf(project: Project, model: { blocks: readonly Block3d[] }, id: string): { tag: string; name: string; guessed: boolean } | null {
+  const b = model.blocks.find((x) => x.id === id);
+  if (!b) return null;
+  const own = id.split("#")[0]!;
+  const it = project.pages.flatMap((p) => p.gaItems ?? []).find((g) => g.id === own);
+  const dev = it ? gaItemDevice(project, it) : undefined;
+  const what = BLOCK_WHAT[b.kind];
+  const name = dev?.name ?? (b.name !== what && /: /.test(b.name) ? b.name.slice(b.name.indexOf(": ") + 2) : what);
+  const tag = b.name.includes(": ") ? b.name.slice(0, b.name.indexOf(": ")) : b.name;
+  // A name that's only a stand-in for having none isn't a tag.
+  return { tag: tag === name || tag === "A device" || tag === what ? "" : tag, name, guessed: !!b.guessed };
+}
+/** What a block is, where nothing more is known of it. */
+const BLOCK_WHAT: Record<BlockKind, string> = { device: "A device", rail: "DIN rail", trunking: "Trunking", earthbar: "Earth bar", label: "Label plate", handle: "A door isolator's handle", shaft: "A door isolator's shaft", assembly: "Pan assembly" };
+
 /** Where a model stands in the enclosure: its top left corner `o`, and which way its right (`u`), its down (`v`) and its front (`n`) are. */
 export type Vec3 = [number, number, number];
 export interface Frame {

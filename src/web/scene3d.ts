@@ -274,7 +274,8 @@ export class PanelScene {
   private open = false;
   /** Where it's looked from, taken from the view it was before, if it was only moved. */
   private from: Look | null;
-  onhover: (name: string) => void = () => {};
+  /** The block under the pointer (v0.9 E372), by its id, and where the pointer is in the view; "" and null off every part. */
+  onhover: (id: string, at: { x: number; y: number } | null) => void = () => {};
   /** Which set view it's in (v0.9 E155), until it's turned, moved or zoomed by hand. */
   private view: SetView | null = "three-quarter";
 
@@ -651,7 +652,8 @@ export class PanelScene {
       on.add(light);
       (live.lights ??= []).push({ key: "power", on: light });
     }
-    const name = b.guessed ? `${b.name} (no depth set: drawn at a stand-in)` : b.name;
+    // What the pointer's over is its block (v0.9 E372): the window names it in a balloon.
+    const name = b.id;
     on.traverse((o) => {
       const m = o as T3.Mesh;
       if (!m.isMesh) return;
@@ -948,7 +950,7 @@ export class PanelScene {
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), this.camera);
     const hit = ray.intersectObjects([...this.names.keys()], false).find((h) => h.object.visible);
-    this.onhover(hit ? (this.names.get(hit.object) ?? "") : "");
+    this.onhover(hit ? (this.names.get(hit.object) ?? "") : "", hit ? { x: e.clientX - r.left, y: e.clientY - r.top } : null);
   };
 
   /** A thing's memory on the graphics card, given back. */
