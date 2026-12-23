@@ -506,6 +506,19 @@ describe("KS-01 sheet 8: contacts numbered as the devices in the field are (E75,
 });
 
 describe("KS-01 sheet 9: in-line parts at 4 units (E95)", () => {
+  test("a part cut into a wire (v0.9 E393): the lower contact on its line, a wire on each side; the lamp placed with Alt joins nothing", () => {
+    const k = parts.cutContact!;
+    const on = (id: string) => sheets.chain.segments.filter((x) => x.from[0] === id || x.to[0] === id);
+    const toK = on(k.id);
+    expect(toK.map((x) => (x.from[0] === k.id ? x.from[1] : x.to[1])).sort()).toEqual(["13", "14"]);
+    // A number either side: its two wires are two conductors, each numbered.
+    const [a, b] = toK.map((x) => p.conductors.find((c) => c.id === x.conductor)!);
+    expect(a!.id).not.toBe(b!.id);
+    expect(a!.number && b!.number).toBeTruthy();
+    expect(on(parts.altLamp!.id)).toHaveLength(0);
+    // The line drawn first is gone, its two pieces in its place.
+    expect(sheets.chain.segments.some((x) => x.id === wires.cutLine!.id)).toBe(false);
+  });
   const strokes = (e: Element) => localGeometry(e, elementTexts(e, p)).prims.filter((q) => q.t !== "text");
   test("contacts, buttons, coils, lamps and breakers are 4 units from terminal to terminal", () => {
     for (const e of sheets.chain.elements.filter((x) => ["contact", "pushbutton", "coil", "lamp", "isolator"].includes(x.symbol))) {

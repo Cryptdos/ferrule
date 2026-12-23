@@ -36,6 +36,7 @@ import { EARTH_DIST, type IoPoint, type Element, type GaItem, type Page, type Pa
 import { UNIT_MM, type Vec } from "../core/geometry";
 import { defaultPattern, type ModulePattern } from "../core/modules";
 import { panelPlates } from "../core/ga";
+import { cutFor, cutIntoWire } from "../core/ops";
 import { setPanelSet, addWall, arrangeAsNet, ensurePanel, setPanelSize, splitPlate, syncPanel, addElement, addEarthBar, addGaDevice, addGaItem, addGaPage, addLayoutSheet, addAssembly, setGenericShape, setPanIncomer, setPanWay, placeView, addPage, addProjectDevice, setDevices, setStripSetup, addJumper, addPlant, addSection, addSupply, addSwitchedLine, setLampTestFeed, conductorsOf, updateDistribution, connect, linkContact, tieLamp, pairLinkEnds, splitSegment, setConductorNumber, placePlantView, setBoundary, setGroupSide, setPlantViewShows, updateElement, updateGaItem, updateProjectDevice, updateProjectInfo, setWireColour, setWireColourAt, setWireKind, setWireLabelAt, setExpectation, updatePoint, setContactMade, placeGaDevice, addRevision } from "../core/ops";
 import { pointRef } from "../core/points";
 import { renumber } from "../core/renumber";
@@ -887,6 +888,31 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   w([x1, "2"], [av, "EN1"]);
   w([av, "EN2"], [x2, "2"]);
   w([x2, "1"], [h0, String(x2.pos[0] - 4)]);
+  // A part cut into a wire (v0.9 E393): each line drawn first. On the left, from a contact fed off the rail down to a
+  // lamp, a second contact dropped on it is cut into it, a number either side; on the right, from the rail down to a
+  // relay's coil, a lamp placed with Alt is placed as before, the line jogging round it, joined to nothing.
+  const cutLamp = add("lamp", 46, 44, { label: "CUT IN" });
+  const altCoil = add("coil", 58, 44);
+  const feedContact = add("contact", 46, 14);
+  linkContact(p, feedContact.id, altCoil.id);
+  w([h24, String(46 - 4)], [feedContact, "13"]);
+  wires.cutLine = w([feedContact, "14"], [cutLamp, "+V"]);
+  w([cutLamp, "-V"], [h0, String(46 - 4)]);
+  w([h24, String(58 - 4)], [altCoil, "A1"]);
+  w([altCoil, "A2"], [h0, String(58 - 4)]);
+  const cutContact = add("contact", 46, 28);
+  linkContact(p, cutContact.id, altCoil.id);
+  cutIntoWire(p, page.id, cutContact.id, cutFor(page, cutContact)!);
+  parts.cutContact = cutContact;
+  parts.cutLamp = cutLamp;
+  parts.altLamp = add("lamp", 58, 24, { label: "ALT" });
+  note(46, 66, [
+    "A part cut into a wire (E393): each line drawn first.",
+    "The lower contact on the left was dropped on its line:",
+    "cut into it, a number either side, the piece between gone.",
+    "The lamp was placed on the right line with Alt: the",
+    "line jogs round it, and it joins nothing.",
+  ]);
   // The parts drawn anew (E95): an emergency stop and a key switch in a chain to a relay, its lamp through a
   // breaker, and a residual current breaker on a pair of rails of its own.
   // A step of 7 here (8 before E153): a number upright beside its wire takes a line's height however long it is

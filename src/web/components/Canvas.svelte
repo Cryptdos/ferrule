@@ -60,6 +60,9 @@
     type WireEnd,
     placeSurface,
     lockSurface,
+    cutFor,
+    cutIntoWire,
+    routeBetween,
   } from "../../core/ops";
   import { paperColour, settings } from "../settings.svelte";
   import { goneOn, goneText } from "../../core/modules";
@@ -2306,7 +2309,16 @@
       if (loose) editor.flash(PAIRED);
     }
     if (g.kind === "drag" && (g.delta[0] || g.delta[1])) {
-      editor.apply((p) => moveElements(p, editor.pageId, g.ids, g.delta));
+      const cutting = movedCut(g.ids, g.delta);
+      editor.apply((p) => {
+        moveElements(p, editor.pageId, g.ids, g.delta);
+        // Moved onto a wire with none of its terminals wired, it's cut into it (v0.9 E393), as one undo with its move.
+        if (cutting) {
+          const pg = p.pages.find((x) => x.id === editor.pageId)!;
+          const cut = cutFor(pg, pg.elements.find((x) => x.id === g.ids[0]));
+          if (cut) cutIntoWire(p, editor.pageId, g.ids[0]!, cut);
+        }
+      });
     } else if (g.kind === "leg") {
       const pts = simplifyRoute(g.points);
       if (JSON.stringify(pts) !== JSON.stringify(simplifyRoute(g.original))) {
@@ -2561,6 +2573,12 @@
             ? // A network's Networked Devices block (v0.8 E295, E299), placed once.
               placeSetBlock(p, editor.pageId, String(params.run), at).id
             : addElement(p, editor.pageId, symbol, at, { params, rot: editor.placeRot }).id;
+      // Dropped on a wire with two of its terminals on its run, it's cut into it (v0.9 E393), as one undo with its
+      // placing; with Alt, it's placed as before, the wire jogging out of its way.
+      const pg = p.pages.find((x) => x.id === editor.pageId)!;
+      const made = pg.elements.find((x) => x.id === id);
+      const cut = !held(e, "place-uncut") ? cutFor(pg, made) : null;
+      if (cut) cutIntoWire(p, editor.pageId, id, cut);
     });
     if (id) editor.selection = [id];
     // Place one, then back to Select (note 72), unless the setting says keep placing or
@@ -2975,6 +2993,39 @@
     };
   });
 
+  /**
+   * A part moved onto a wire is cut into it (v0.9 E393) where it's moved alone, in Draft, with none of its terminals
+   * wired, Alt not held, and two of its terminals land on one wire's run.
+   */
+  function movedCut(ids: string[], delta: Vec): boolean {
+    if (editor.mode !== "draft" || ids.length !== 1 || held(mods, "place-uncut")) return false;
+    const el = page.elements.find((x) => x.id === ids[0]);
+    if (!el || page.segments.some((s) => s.from[0] === el.id || s.to[0] === el.id)) return false;
+    return !!cutFor(page, { ...el, pos: [el.pos[0] + delta[0], el.pos[1] + delta[1]] });
+  }
+  /**
+   * Carried over a wire it can cut into (v0.9 E393), placed new or moved: the wire lit, the piece that goes between
+   * its two terminals, and where its ends join them.
+   */
+  const cutIn = $derived.by((): { pts: Vec[]; gap: Vec[]; ends: Vec[] } | null => {
+    if (held(mods, "place-uncut")) return null;
+    let el: Element | null = null;
+    if (ghost && editor.mode === "draft") el = ghost;
+    else {
+      const g = gesture as Gesture;
+      if (g?.kind === "drag" && (g.delta[0] || g.delta[1]) && movedCut(g.ids, g.delta)) {
+        const it = page.elements.find((x) => x.id === g.ids[0])!;
+        el = { ...it, pos: [it.pos[0] + g.delta[0], it.pos[1] + g.delta[1]] };
+      }
+    }
+    if (!el) return null;
+    const cut = cutFor(page, el);
+    const seg = cut && page.segments.find((s) => s.id === cut.seg);
+    if (!cut || !seg) return null;
+    const pts = routeOf(page, seg);
+    const ends = [terminalPoint(el, cut.first), terminalPoint(el, cut.second)].filter((q): q is Vec => !!q);
+    return { pts, gap: routeBetween(pts, cut.along[0], cut.along[1]), ends };
+  });
   const hover = $derived(editor.tool === "wire" && pointer ? wireTarget(pointer) : null);
   /** A wire's end being dragged (v0.9 E233): what it would join lit, as a wire drawn lights it. */
   const endOver = $derived.by((): { at: Vec | null } | null => {
@@ -3637,6 +3688,12 @@
       {#if cloudPreview}
         <path class="cloud-ghost" d={cloudPath(cloudPreview)} />
       {/if}
+      {#if cutIn}
+        <!-- The cut, while it's carried (v0.9 E393): the wire lit, the piece that goes, where its ends join. -->
+        <polyline class="cutwire" points={cutIn.pts.map((q) => q.join(",")).join(" ")} />
+        <polyline class="cutgap" points={cutIn.gap.map((q) => q.join(",")).join(" ")} />
+        {#each cutIn.ends as q, i (i)}<circle class="cutend" cx={q[0]} cy={q[1]} r="0.55" />{/each}
+      {/if}
       {#if ghost}
         <g class="ghost"><ElementView el={ghost} project={editor.project} /></g>
       {/if}
@@ -4137,6 +4194,25 @@
   .hover.start {
     fill: color-mix(in srgb, var(--good) 30%, transparent);
     stroke: var(--good);
+  }
+  /* A part carried over a wire it cuts into (v0.9 E393): the wire lit, the piece that goes dashed, its new ends dots. */
+  .cutwire {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 0.45;
+    opacity: 0.55;
+    pointer-events: none;
+  }
+  .cutgap {
+    fill: none;
+    stroke: var(--error);
+    stroke-width: 0.3;
+    stroke-dasharray: 0.5 0.4;
+    pointer-events: none;
+  }
+  .cutend {
+    fill: var(--accent);
+    pointer-events: none;
   }
   .rubber {
     fill: none;

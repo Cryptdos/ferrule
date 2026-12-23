@@ -849,6 +849,151 @@ export function splitSegment(project: Project, pageId: string, id: string, at: V
 }
 
 /**
+ * Where a part dropped on a wire cuts into it (v0.9 E393): the wire, and the two of the part's terminals on its run,
+ * named in the order the wire reaches them from its `from` end, with how far along it each is.
+ */
+export interface CutIn {
+  seg: string;
+  first: string;
+  second: string;
+  along: [number, number];
+}
+
+/** How far along a route a point is, where it's on one of the route's legs; null where it isn't on the route. */
+function alongRoute(pts: Vec[], q: Vec): number | null {
+  let s = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i]!;
+    const b = pts[i + 1]!;
+    const len = Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]);
+    const within = (v: number, lo: number, hi: number) => v >= Math.min(lo, hi) - 1e-9 && v <= Math.max(lo, hi) + 1e-9;
+    if ((a[0] === b[0] && Math.abs(q[0] - a[0]) < 1e-9 && within(q[1], a[1], b[1])) || (a[1] === b[1] && Math.abs(q[1] - a[1]) < 1e-9 && within(q[0], a[0], b[0]))) {
+      return s + Math.abs(q[0] - a[0]) + Math.abs(q[1] - a[1]);
+    }
+    s += len;
+  }
+  return null;
+}
+
+/** The parts a wire is never cut by (v0.9 E393): a bar, a junction, a link's end, a plant or module view, a block. */
+const NOT_CUT = new Set(["junction", "link", "plant-view", "run"]);
+
+/**
+ * Where a part (`el`, placed or carried) would cut into a wire on `page` (v0.9 E393), or null: two of its terminals on
+ * one wire's run, away from the wire's ends. Where more than two are on it, the first and last along it; where two
+ * wires take it, the first on the sheet. The route is the wire's as it is, before the part's placing reroutes it.
+ */
+export function cutFor(page: Page, el: Element | undefined): CutIn | null {
+  if (!el || NOT_CUT.has(el.symbol) || isBar(el)) return null;
+  const names = requireSymbol(el.symbol)
+    .draw(el)
+    .terminals.map((t) => t.name)
+    .filter((n) => !isGone(n));
+  if (names.length < 2) return null;
+  const at = names.map((n) => ({ n, q: terminalPoint(el, n) })).filter((x): x is { n: string; q: Vec } => !!x.q);
+  for (const seg of page.segments) {
+    if (seg.from[0] === el.id || seg.to[0] === el.id) continue;
+    const pts = routeOf(page, seg);
+    if (pts.length < 2) continue;
+    let total = 0;
+    for (let i = 0; i < pts.length - 1; i++) total += Math.abs(pts[i + 1]![0] - pts[i]![0]) + Math.abs(pts[i + 1]![1] - pts[i]![1]);
+    const on = at
+      .map((x) => ({ ...x, s: alongRoute(pts, x.q) }))
+      .filter((x): x is { n: string; q: Vec; s: number } => x.s !== null && x.s > 1e-9 && x.s < total - 1e-9)
+      .sort((a, b) => a.s - b.s);
+    if (on.length < 2 || on[0]!.s === on.at(-1)!.s) continue;
+    return { seg: seg.id, first: on[0]!.n, second: on.at(-1)!.n, along: [on[0]!.s, on.at(-1)!.s] };
+  }
+  return null;
+}
+
+/** The piece of a route between two distances along it (v0.9 E393: the piece a cut takes out, shown while carried). */
+export function routeBetween(pts: Vec[], from: number, to: number): Vec[] {
+  const out: Vec[] = [];
+  let s = 0;
+  const at = (a: Vec, b: Vec, d: number): Vec => [a[0] + Math.sign(b[0] - a[0]) * d, a[1] + Math.sign(b[1] - a[1]) * d];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i]!;
+    const b = pts[i + 1]!;
+    const len = Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]);
+    if (s + len >= from && s <= to) {
+      if (!out.length) out.push(at(a, b, Math.max(0, from - s)));
+      out.push(s + len <= to ? b : at(a, b, to - s));
+    }
+    s += len;
+  }
+  return out;
+}
+
+/**
+ * Cut a part into a wire (v0.9 E393), as `cutFor` found it: the wire split where the part lands, its two ends joined to
+ * those terminals, and the piece between them gone. The wire's number stays on the piece it's printed on (where it's
+ * been slid to, or the middle of its longest leg); the other piece is numbered as a new wire is; a locked number stays
+ * locked on its piece. Where the wire was a leg of a larger one, its number stays with the rest of it (as a wire's end
+ * moved leaves it, v0.9 E233). Both pieces keep its colour, as a tee leaves them.
+ */
+export function cutIntoWire(project: Project, pageId: string, elId: string, cut: CutIn): Segment[] {
+  const page = getPage(project, pageId);
+  const seg = getSegment(page, cut.seg);
+  const el = getElement(page, elId);
+  const pts = routeOf(page, seg);
+  const [s1, s2] = cut.along;
+  const a = terminalPoint(el, cut.first);
+  const b = terminalPoint(el, cut.second);
+  if (!a || !b) throw new OpError("That part has no such terminals");
+  /** The route up to (or from) a distance along it, ending (or starting) at `q`. */
+  const upTo = (to: number, q: Vec): Vec[] => {
+    const out: Vec[] = [pts[0]!];
+    let s = 0;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const len = Math.abs(pts[i + 1]![0] - pts[i]![0]) + Math.abs(pts[i + 1]![1] - pts[i]![1]);
+      if (s + len >= to) break;
+      out.push(pts[i + 1]!);
+      s += len;
+    }
+    out.push(q);
+    return simplifyRoute(out);
+  };
+  const fromOn = (from: number, q: Vec): Vec[] => {
+    const out: Vec[] = [q];
+    let s = 0;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const len = Math.abs(pts[i + 1]![0] - pts[i]![0]) + Math.abs(pts[i + 1]![1] - pts[i]![1]);
+      s += len;
+      if (s > from) out.push(pts[i + 1]!);
+    }
+    return simplifyRoute(out);
+  };
+  const keep = {
+    ...(seg.colour ? { colour: seg.colour } : {}),
+    ...(seg.colourSet ? { colourSet: true } : {}),
+    ...(seg.showColour === false ? { showColour: false } : {}),
+    ...(seg.field !== undefined ? { field: seg.field } : {}),
+    ...(seg.showNumber !== undefined ? { showNumber: seg.showNumber } : {}),
+  };
+  const first: Segment = { id: newId("w"), conductor: seg.conductor, from: seg.from, to: [el.id, cut.first], route: seg.route, points: seg.route === "manual" ? upTo(s1, a) : [], ...keep };
+  const second: Segment = { id: newId("w"), conductor: "", from: [el.id, cut.second], to: seg.to, route: seg.route, points: seg.route === "manual" ? fromOn(s2, b) : [], ...keep };
+  for (const x of [first, second]) if (x.route === "manual" && x.points.length < 2) x.route = "auto";
+  // Neither end may be one a wire can't take (DR-9), as a wire drawn to it.
+  mayJoin(page, first.from, first.to, seg);
+  mayJoin(page, second.from, second.to, seg);
+  // Where its number is printed: slid there, or the middle of its longest leg.
+  let total = 0;
+  let longest = { at: 0, len: -1 };
+  for (let i = 0; i < pts.length - 1; i++) {
+    const len = Math.abs(pts[i + 1]![0] - pts[i]![0]) + Math.abs(pts[i + 1]![1] - pts[i]![1]);
+    if (len > longest.len) longest = { at: total + len / 2, len };
+    total += len;
+  }
+  const printed = seg.labelAt !== undefined ? seg.labelAt * total : longest.at;
+  const kept = printed <= s1 ? first : printed >= s2 ? second : printed - s1 <= s2 - printed ? first : second;
+  const was = project.conductors.find((c) => c.id === seg.conductor);
+  page.segments.splice(page.segments.indexOf(seg), 1, first, second);
+  refreshConductors(project, was ? { wire: kept.id, was: clone(was) } : undefined);
+  return [first, second];
+}
+
+/**
  * Junctions left with fewer than three wires aren't junctions any more:
  * with two, join the wires back into one; with none or one, remove it.
  */
