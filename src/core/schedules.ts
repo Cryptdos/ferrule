@@ -1,6 +1,7 @@
 /**
  * Terminal and cable schedules, generated from the drawing (DESIGN.md §7).
  */
+import { panFreePoles } from "./pan";
 import { fitOrder } from "./fitorder";
 import { isSocket, socketWords } from "./sockets";
 import { resolveFields } from "./fields";
@@ -586,6 +587,9 @@ export function billOfMaterials(project: Project): BomRow[] {
         // A pan assembly (v0.9 E153): one part, its rails, its busbar and its bars in it.
         const dev = gaItemDevice(project, it);
         add(dev ? `dev:${dev.id}` : "assembly", { item: dev?.name ?? notPicked("Pan assembly"), maker: dev?.maker ?? "", part: dev?.part ?? "", quantity: 1, unit: "each", own: true }, [it.tag ?? ""]);
+        // Its way covers, one a pole left uncovered (v0.9 E284, ruled 22 Dec 2026), so they're ordered.
+        const free = panFreePoles(project, it).length;
+        if (free) add("waycover", { item: "Way cover", maker: "", part: "", quantity: free, unit: "each" }, [it.tag ?? ""]);
       } else if (it.kind === "earthbar") {
         // An earth bar (v0.8 E149, E254): its device when one's picked, else its thread, ways and length × width. No tag.
         const dev = gaItemDevice(project, it);

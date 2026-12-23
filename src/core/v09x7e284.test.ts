@@ -88,3 +88,15 @@ describe("v0.9 E284: covers over a pan assembly's unused ways", () => {
     expect(inventory(ks).parts.find((x) => x.what === "Way cover")).toMatchObject({ n: "13", tags: "PAN1" });
   });
 });
+
+describe("v0.9 E284, ruled 22 Dec 2026: the way covers on the bill of materials", () => {
+  test("one a pole left uncovered, the pan's tag by it; the inventory's line from it, once", async () => {
+    const { buildKs01 } = await import("../bench/ks01");
+    const { billOfMaterials } = await import("./schedules");
+    const { inventory } = await import("./inventory");
+    const { project } = buildKs01(null);
+    const row = billOfMaterials(project).find((r) => r.item === "Way cover")!;
+    expect([row.quantity, row.tags]).toEqual([13, "PAN1"]);
+    expect(inventory(project).parts.filter((p) => p.what === "Way cover").map((p) => p.n)).toEqual(["13"]);
+  });
+});
