@@ -115,7 +115,7 @@ describe("DB-01 fixture", () => {
 
   test("the cover's wire sizes, the revision list's status, the door's label plate and panel data", () => {
     expect(sheet(1).elements.some((e) => e.symbol === "wiresizes")).toBe(true);
-    expect(p.revisions[0]!.status).toBe("For construction");
+    expect(p.revisions[0]!.status).toBe("Issued for construction");
     const door = p.pages.find((x) => x.ga?.view === "door-front")!;
     expect((door.gaItems ?? []).filter((it) => it.kind === "label").map((it) => it.text!.split("\n")[0])).toEqual(["DANGER 400 VOLTS"]);
     expect((door.gaItems ?? []).some((it) => it.part === "handle")).toBe(true);

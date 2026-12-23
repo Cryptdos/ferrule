@@ -2,6 +2,7 @@
   import { LINE_MM, TEXT_MM, TITLE_BLOCK_MM } from "../../core/geometry";
   import type { Page, Project } from "../../core/model";
   import { REVISION_ROWS, titleBlock } from "../../core/titleblock";
+  import { textWidth } from "../../core/textwidth";
 
   /** `sheet` and `refSuffix`: on a page that isn't a sheet of the set (v0.8 E311, the label plates export). */
   let { project, page, sheet, refSuffix }: { project: Project; page: Page; sheet?: string; refSuffix?: string } = $props();
@@ -50,37 +51,37 @@
       >
     {/if}
   {/each}
-  <!-- The latest revision's status, large along the top (v0.7 E31); none with no revisions. -->
-  <line x1={rv.x} y1={rv.statusH} x2={tb.w} y2={rv.statusH} />
-  <text class="label" x={rv.x + 0.8} y={1.8}>Status</text>
-  {#if rv.status}
-    {@const room = rv.w - 16}
-    <text
-      class="value status"
-      x={rv.x + 8 + room / 2}
-      y={rv.statusH - 1}
-      text-anchor="middle"
-      font-size={TEXT_MM.heading}
-      textLength={fit(rv.status, TEXT_MM.heading, room)}
-      lengthAdjust="spacingAndGlyphs">{rv.status}</text
-    >
-  {/if}
-  {#each Array.from({ length: REVISION_ROWS }) as _, i (i)}
-    {@const y = rv.statusH + (i + 1) * rv.rowH}
-    {#if i < REVISION_ROWS - 1}<line x1={rv.x} y1={y} x2={tb.w} y2={y} />{/if}
+  <!-- The drawing's status as dots (v0.9 E377): the five, a dot each, the latest revision's filled, each with the issues
+       that went out at it, in line with the revisions' rows. -->
+  <rect x={tb.status.x} y="0" width={tb.status.w} height={tb.h} />
+  <text class="label" x={tb.status.x + 0.8} y={1.8}>Status</text>
+  {#each tb.status.dots as d, i (d.status)}
+    {@const cy = rv.headH + rv.rowH * (i + 0.5)}
+    {@const room = tb.status.w - 4.4 - (d.issues ? textWidth(d.issues, TEXT_MM.detail) + 1 : 0)}
+    <circle class="dot" class:filled={d.filled} cx={tb.status.x + 1.9} cy={cy} r={0.9} />
+    <text class="label" x={tb.status.x + 3.4} y={cy + 0.65} textLength={textWidth(d.status, TEXT_MM.detail) > room ? room : undefined} lengthAdjust="spacingAndGlyphs">{d.status}</text>
+    {#if d.issues}<text class="label" x={tb.status.x + tb.status.w - 0.8} y={cy + 0.65} text-anchor="end">{d.issues}</text>{/if}
+  {/each}
+  <!-- The revisions (v0.9 E377): their columns named along the top, five rows of 3.6 mm under them, the oldest dropping off
+       the top; each issue's description at 1.8 mm, squeezed by a fifth at most, else cut at a word. -->
+  <line x1={rv.x} y1={rv.headH} x2={tb.w} y2={rv.headH} />
+  {#each Array.from({ length: REVISION_ROWS - 1 }) as _, i (i)}
+    {@const y = rv.headH + (i + 1) * rv.rowH}
+    <line x1={rv.x} y1={y} x2={tb.w} y2={y} />
   {/each}
   {#each rv.cols as col, i (col.label)}
     {@const x = rv.x + rv.cols.slice(0, i).reduce((s, c) => s + c.w, 0)}
-    <line x1={x} y1={i ? rv.statusH : 0} x2={x} y2={tb.h} />
+    {#if i}<line x1={x} y1={0} x2={x} y2={tb.h} />{/if}
+    <text class="label" x={x + 0.6} y={rv.headH - 0.8}>{col.label}</text>
     {#each rv.rows as row, r (r)}
-      {@const v = row[i] ?? ""}
-      <text
-        class="rev"
-        x={x + 1}
-        y={rv.statusH + rv.rowH * (r + 1 + REVISION_ROWS - rv.rows.length) - 1.1}
-        textLength={fit(v, TEXT_MM.note, col.w - 1.6)}
-        lengthAdjust="spacingAndGlyphs">{v}</text
-      >
+      {@const y = rv.headH + rv.rowH * (r + 1 + REVISION_ROWS - rv.rows.length) - 0.9}
+      {#if col.label === "Description"}
+        {@const d = rv.desc[r]!}
+        <text class="label" x={x + 0.8} y={y} textLength={d.squeeze} lengthAdjust="spacingAndGlyphs">{d.text}</text>
+      {:else}
+        {@const v = row[i] ?? ""}
+        <text class="rev" x={x + 0.8} y={y} textLength={fit(v, TEXT_MM.note, col.w - 1.4)} lengthAdjust="spacingAndGlyphs">{v}</text>
+      {/if}
     {/each}
   {/each}
   {#if footer}
@@ -108,5 +109,13 @@
   }
   .rev {
     font-size: var(--tag);
+  }
+  circle.dot {
+    fill: none;
+    stroke: #000;
+    stroke-width: var(--thin);
+  }
+  circle.dot.filled {
+    fill: #000;
   }
 </style>

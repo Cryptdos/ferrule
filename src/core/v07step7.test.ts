@@ -92,7 +92,7 @@ describe("v0.7 step 7: E35, test sheets", () => {
     p.project.title = "Example building";
     p.project.panelName = "CP-99";
     p.project.drawingNo = "EX-1";
-    updateRevision(p, 0, { status: "For construction" });
+    updateRevision(p, 0, { status: "Issued for construction" });
     const pg = p.pages[0]!.id;
     const { cct, ov } = controlBusbars(p, pg, 10, 80, 140, true);
     const k = addElement(p, pg, "coil", [40, 45]);
@@ -111,7 +111,7 @@ describe("v0.7 step 7: E35, test sheets", () => {
       { label: "Project", value: "Example building" },
       { label: "Panel", value: "CP-99" },
       { label: "Drawing ref.", value: "EX-1" },
-      { label: "Issue tested", value: "A, For construction" },
+      { label: "Issue tested", value: "A, Issued for construction" },
     ]);
     expect(RESULT_COLUMNS).toEqual(["Pass / Fail", "Value", "Remarks"]);
     expect(sheets.filter((s) => s.results).map((s) => s.title)).toEqual(sheets.slice(0, 6).map((s) => s.title));

@@ -11,7 +11,7 @@ describe("v0.8 E385: every PDF export but the drawing set has a head of the set'
     const p = newProject("t", "Kitchen sink");
     p.project.panelName = "KS-01 TEST PANEL";
     p.project.client = "";
-    p.revisions = [{ rev: "A", date: "12/12/2026", drawnBy: "AB", status: "For comment", description: "" } as (typeof p.revisions)[number]];
+    p.revisions = [{ rev: "A", date: "12/12/2026", drawnBy: "AB", status: "For approval", description: "" } as (typeof p.revisions)[number]];
     const d = exportDetails(p, new Date(2026, 11, 14));
     expect(d).toEqual([
       { label: "Project", value: "Kitchen sink" },

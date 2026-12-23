@@ -24,34 +24,32 @@ const texts = (el: Parameters<typeof localGeometry>[0], p: ReturnType<typeof she
   localGeometry(el, elementTexts(el, p)).prims.flatMap((x) => (x.t === "text" ? [x.text] : []));
 
 describe("v0.7 step 5: E31, a revision has a status", () => {
-  test("free text, three offered; the latest's is printed in the title block, each row has its own", () => {
-    expect(REVISION_STATUSES).toEqual(["For approval", "For construction", "As built"]);
+  test("one of five since v0.9 E377; the latest's is the title block's filled dot, each row has its description", () => {
+    expect(REVISION_STATUSES).toEqual(["Provisional", "For approval", "Issued for construction", "As built", "As fitted"]);
     const { p } = sheet();
     updateRevision(p, 0, { status: "For approval", date: "01/01/27", drawnBy: "AB" });
-    addRevision(p, { status: "For construction", date: "02/01/27", drawnBy: "AB" });
+    addRevision(p, { status: "Issued for construction", date: "02/01/27", drawnBy: "AB", description: "Built" });
     const tb = titleBlock(p, p.pages[0]!);
-    expect(tb.revisions.status).toBe("For construction");
+    expect(tb.status.dots.filter((d) => d.filled).map((d) => d.status)).toEqual(["Issued for construction"]);
     expect(tb.revisions.rows).toEqual([
-      ["A", "01/01/27", "AB", "For approval"],
-      ["B", "02/01/27", "AB", "For construction"],
+      ["A", "01/01/27", "AB", "First issue"],
+      ["B", "02/01/27", "AB", "Built"],
     ]);
-    expect(tb.revisions.cols.map((c) => c.label)).toEqual(["Issue", "Date", "Drawn", "Status"]);
-    // It still fits the page: the band and four rows fill its height.
+    expect(tb.revisions.cols.map((c) => c.label)).toEqual(["Issue", "Date", "Drawn", "Description"]);
     expect(tb.revisions.x + tb.revisions.cols.reduce((s, c) => s + c.w, 0)).toBeCloseTo(tb.w);
-    expect(tb.revisions.statusH + 4 * tb.revisions.rowH).toBeCloseTo(tb.h);
-    // Typed: anything goes, and it's kept in the file.
-    updateRevision(p, 1, { status: "For tender" });
-    expect(parseProject(JSON.parse(JSON.stringify(p))).revisions.map((r) => r.status)).toEqual(["For approval", "For tender"]);
+    expect(tb.revisions.headH + 5 * tb.revisions.rowH).toBeCloseTo(tb.h);
+    // Not typed: no status but the five.
+    expect(() => updateRevision(p, 1, { status: "For tender" as never })).toThrow(/one of/);
   });
 
-  test("the revision list has it as a column; no revisions, no status", () => {
+  test("the revision list has it as a column; no revisions, no dot filled", () => {
     const { p, pg } = sheet();
     updateRevision(p, 0, { status: "As built" });
     expect(revisionRows(p)[0]).toEqual(["A", "", "First issue", "", "As built"]);
     const el = addElement(p, pg, "revtable", [10, 10]);
     expect(texts(el, p)).toEqual(expect.arrayContaining(["STATUS", "As built"]));
     p.revisions = [];
-    expect(titleBlock(p, p.pages[0]!).revisions.status).toBe("");
+    expect(titleBlock(p, p.pages[0]!).status.dots.some((d) => d.filled)).toBe(false);
   });
 });
 

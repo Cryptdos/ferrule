@@ -84,7 +84,7 @@ describe("notes", () => {
 describe("revision list and symbol legend", () => {
   test("the revision list has the project's revisions and blank rows", () => {
     const { p, pg } = project();
-    p.revisions = [{ rev: "A", date: "01/01/26", drawnBy: "AB", description: "First issue", status: "", clouds: [] }];
+    p.revisions = [{ rev: "A", date: "01/01/26", drawnBy: "AB", description: "First issue", status: "Provisional", clouds: [] }];
     const el = addElement(p, pg, "revtable", [10, 10], { params: { rows: 4 } });
     expect(texts(localGeometry(el, elementTexts(el, p)).prims)).toContain("First issue");
     // With its status (v0.7 E31), empty here.

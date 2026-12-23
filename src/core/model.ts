@@ -139,8 +139,9 @@ export const FORMAT = "ferrule";
  *     two-leaf door has its lock (`lockLeaf`, v0.9 E280); *Fixing inset* and *Fixing spacing* gone, as no rail's or
  *     trunking's fixings are counted (`fixInset`, `fixSpacing`, v0.9 E342); an earth bar's thread *M4* (`hole`,
  *     `thread`, v0.9 E343); a strip's end plates taken off by hand (`platesOff`, v0.9 E344).
+ * 123: v0.9.x8 PR 3, a revision's *Status* one of five, no free text (`status`, v0.9 E377).
  */
-export const FORMAT_VERSION = 122;
+export const FORMAT_VERSION = 123;
 
 export type ParamValue = string | number | boolean;
 
@@ -1344,15 +1345,28 @@ export function cleanSize(v: string): string {
 }
 
 /** A revision's status as offered (v0.7 E31); any other text can be typed. */
-export const REVISION_STATUSES = ["For approval", "For construction", "As built"];
+/** A revision's status (v0.9 E377): a set process, its stage a dot in the title block. */
+export const REVISION_STATUSES = ["Provisional", "For approval", "Issued for construction", "As built", "As fitted"] as const;
+export type RevisionStatus = (typeof REVISION_STATUSES)[number];
+/**
+ * Text as a status (v0.9 E377): one of the five as it is; *For construction* (offered before) as *Issued for
+ * construction*; anything else *Provisional*, its words kept to go at the end of its revision's description.
+ */
+export function asStatus(text: string): { status: RevisionStatus; kept?: string } {
+  const t = text.trim();
+  const one = REVISION_STATUSES.find((s) => s.toLowerCase() === t.toLowerCase());
+  if (one) return { status: one };
+  if (/^for construction$/i.test(t)) return { status: "Issued for construction" };
+  return t ? { status: "Provisional", kept: t } : { status: "Provisional" };
+}
 
 export interface Revision {
   rev: string;
   date: string;
   drawnBy: string;
   description: string;
-  /** What the issue is for (v0.7 E31): free text, with *For approval*, *For construction* and *As built* offered. */
-  status: string;
+  /** What the issue is for: one of five since v0.9 E377 (free text before, v0.7 E31), shown as the title block's dots. */
+  status: RevisionStatus;
   /** Clouds marking this revision's changes. Only the latest revision's clouds are drawn. */
   clouds: Cloud[];
 }
@@ -1720,7 +1734,7 @@ export function newProject(id: string, title = "Untitled project"): Project {
     distributions: [earthDistribution()],
     pages: [newPage(1, "Sheet 1")],
     conductors: [],
-    revisions: [{ rev: "A", date: "", drawnBy: "", description: "First issue", status: "", clouds: [] }],
+    revisions: [{ rev: "A", date: "", drawnBy: "", description: "First issue", status: "Provisional", clouds: [] }],
     templates: [],
     expectations: [],
     assets: {},

@@ -34,7 +34,7 @@
     { key: "date", label: "Date", w: "7em" },
     { key: "drawnBy", label: "Drawn", w: "5em" },
     { key: "description", label: "Description", w: "auto" },
-    { key: "status", label: "Status", w: "10em" },
+    { key: "status", label: "Status", w: "12em" },
   ];
 </script>
 
@@ -219,15 +219,20 @@
           <tr>
             {#each revCols as c (c.key)}
               <td>
+                {#if c.key === "status"}
+                  <!-- One of five (v0.9 E377): the title block shows it as its dot. -->
+                  <select value={r.status} onchange={(e) => editor.apply((p) => updateRevision(p, i, { status: e.currentTarget.value as Revision["status"] }))}>
+                    {#each REVISION_STATUSES as s (s)}<option value={s}>{s}</option>{/each}
+                  </select>
+                {:else}
                 <input
-                  list={c.key === "status" ? "rev-statuses" : undefined}
-                  placeholder={c.key === "status" ? "For approval…" : undefined}
                   value={r[c.key]}
                   onchange={(e) => {
                     const v = e.currentTarget.value;
                     editor.apply((p) => updateRevision(p, i, { [c.key]: v }));
                   }}
                 />
+                {/if}
               </td>
             {/each}
             <td><button class="danger" title="Remove" onclick={() => editor.apply((p) => deleteRevision(p, i))}>✕</button></td>
@@ -241,8 +246,7 @@
           editor.apply((p) => addRevision(p, { date: dateText(), drawnBy: p.project.drawnBy }))}
         >Add revision</button
       >
-      <span class="hint">The latest four show in the title block, newest at the bottom; the latest's status is printed large above them.</span>
-      <datalist id="rev-statuses">{#each REVISION_STATUSES as s (s)}<option value={s}></option>{/each}</datalist>
+      <span class="hint">The latest five show in the title block, newest at the bottom; the latest's status is its filled dot.</span>
     </div>
 </Modal>
 
