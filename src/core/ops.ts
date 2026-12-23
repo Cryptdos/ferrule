@@ -3574,8 +3574,8 @@ export function setHandleFree(project: Project, elId: string, free: boolean): vo
 
 /** Put a dimension on a GA sheet: its points along the axis, its line at `at` across it. */
 /**
- * The generic part (v0.4.x M5, v0.9 E226): an operator screen, a tray, a
- * grommet and the like, on no schematic, with a name, a tag, a size, a depth
+ * The generic part (v0.4.x M5, v0.9 E226): a tray, a bracket, a
+ * grommet and the like (a screen is plant: v0.9 E269), on no schematic, with a name, a tag, a size, a depth
  * and an optional cut-out. It prints its tag and is on the bill of materials.
  */
 export function addGaDevice(project: Project, pageId: string, d: { name: string; tag?: string; x: number; y: number; w: number; h: number; depth?: number; cutout?: string }): GaItem {

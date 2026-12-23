@@ -7,7 +7,7 @@ import { buildKs01 } from "../bench/ks01";
 import { buildPack, piecesOf } from "./buildpack";
 import { inventory } from "./inventory";
 import type { GaItem, Page, Project } from "./model";
-import { doorLooms, GUIDE, LOOM_GUIDE, loomGuide, TOGETHER, togetherList, togetherPages, type TogetherLine } from "./packend";
+import { doorLooms, TOGETHER, togetherList, togetherPages, type TogetherLine } from "./packend";
 import { PACK_T } from "./packpages";
 import { PLATES_BOTTOM } from "./platesheet";
 import { textWidth } from "./textwidth";
@@ -35,7 +35,8 @@ describe("v0.9 E269: a door loom, in the build pack", () => {
     // As drafted, a door's line, with nothing to say it's N/A.
     expect(rows[0]).toMatchObject({ what: LOOM.charAt(0).toUpperCase() + LOOM.slice(1) });
     expect((rows[0] as { na?: true }).na).toBeUndefined();
-    expect(ls.filter((l) => l.t === "guide")).toHaveLength(1);
+    // No *Choosing a door loom* box since v0.9 E269's ruling of 22 Dec 2026.
+    expect(JSON.stringify(ls)).not.toContain("Choosing a door loom");
   });
 
   test("two leaves with wired parts on one (CP-01): the leaf by name, one line, one tick, the box once", () => {
@@ -45,7 +46,8 @@ describe("v0.9 E269: a door loom, in the build pack", () => {
     expect(loomRows(project)).toEqual([{ n: "1", what: "Door loom, type and size to suit", tags: "Door, leaf 1" }]);
     const ls = lines(project);
     expect(ls.filter((l) => l.t === "row" && /loom/i.test(l.what)).map((l) => (l as { what: string }).what)).toEqual([`Door, leaf 1: ${LOOM}`]);
-    expect(ls.filter((l) => l.t === "guide")).toHaveLength(1);
+    // No *Choosing a door loom* box since v0.9 E269's ruling of 22 Dec 2026.
+    expect(JSON.stringify(ls)).not.toContain("Choosing a door loom");
   });
 
   test("a wired part on each leaf: a loom each, counted on one line with both names; the box still once", () => {
@@ -59,7 +61,8 @@ describe("v0.9 E269: a door loom, in the build pack", () => {
     const ls = lines(project);
     expect(ls.filter((l) => l.t === "sub").map((l) => (l as { text: string }).text)).toContain("Door looms");
     expect(ls.filter((l) => l.t === "row" && /loom/i.test(l.what))).toHaveLength(2);
-    expect(ls.filter((l) => l.t === "guide")).toHaveLength(1);
+    // No *Choosing a door loom* box since v0.9 E269's ruling of 22 Dec 2026.
+    expect(JSON.stringify(ls)).not.toContain("Choosing a door loom");
   });
 
   test("a door with nothing wired on it has none: a handle, a plate and a generic part aren't wired", () => {
@@ -67,7 +70,7 @@ describe("v0.9 E269: a door loom, in the build pack", () => {
     const db = buildDb01(null).project;
     expect(doorLooms(db)).toEqual([]);
     expect(loomRows(db)).toEqual([]);
-    expect(lines(db).some((l) => l.t === "guide" || (l.t === "sub" && /loom/i.test(l.text)))).toBe(false);
+    expect(lines(db).some((l) => l.t === "sub" && /loom/i.test(l.text))).toBe(false);
     // KS-01's door with its wired parts taken off: its isolator's handle, its plates and the generic part inside it are left.
     const { project } = buildKs01(null);
     unwire(door(project));
@@ -96,43 +99,7 @@ describe("v0.9 E269: a door loom, in the build pack", () => {
     expect(doorLooms(project)).toEqual(["Door, leaf 2"]);
   });
 
-  test("the box: its five points as drafted, each starting with what it's about, inside it and the page", () => {
-    expect(LOOM_GUIDE.map(([lead]) => lead)).toEqual(["Spiral wrap:", "Braided sleeve:", "Flexible conduit:", "Size:", "Wire:"]);
-    const size = LOOM_GUIDE.find(([l]) => l === "Size:")![1];
-    expect(size).toContain("1.2 × √(number of wires) × a wire's outside diameter");
-    // The rule of thumb's figures, in 3 mm wire, to the nearest mm.
-    for (const [n, d] of [[10, 11], [20, 16], [30, 20], [50, 25]] as const) {
-      expect(Math.round(1.2 * Math.sqrt(n) * 3)).toBe(d);
-      expect(size).toMatch(new RegExp(`\\b${n}\\b[^,]*\\b${d}\\b`));
-    }
-    for (const top of [GUIDE.under, TOGETHER.pic.y]) {
-      const box = loomGuide(top);
-      expect(box.y).toBe(top);
-      expect(box.y + box.h).toBeLessThanOrEqual(PLATES_BOTTOM);
-      expect(box.lines.filter((l) => l.lead).map((l) => l.lead)).toEqual(LOOM_GUIDE.map(([l]) => l));
-      for (const l of box.lines) {
-        expect(l.y).toBeGreaterThan(box.y + GUIDE.head);
-        expect(l.y).toBeLessThan(box.y + box.h);
-        // Its lead in bold, a little wider than the measure.
-        expect((l.lead ? textWidth(`${l.lead} `, PACK_T) * 1.08 : 0) + textWidth(l.text, PACK_T)).toBeLessThanOrEqual(GUIDE.r - GUIDE.x - 2 * GUIDE.pad);
-      }
-      // A figure stays on its line with its unit.
-      for (const l of box.lines) expect(l.text).not.toMatch(/\d$/);
-      expect(box.lines.map((l) => (l.lead ? `${l.lead} ${l.text}` : l.text)).join(" ")).toBe(LOOM_GUIDE.map(([a, b]) => `${a} ${b}`).join(" "));
-    }
-    // Under the picture on the first page, its foot at most 125 mm down: clear of it.
-    expect(GUIDE.under).toBeGreaterThanOrEqual(TOGETHER.pic.y + TOGETHER.pic.h + 4);
-  });
 
-  test("on a page carried on, the box is at the top of the right, on the page the looms start on", () => {
-    const pages = togetherPages({ into: Array.from({ length: 22 }, (_, i) => `Backplate ${i} in`), looms: ["Door, leaf 1: x", "Door, leaf 2: y"], bonds: [["Door", "the enclosure"]] });
-    const on = pages.findIndex((q) => q.some((l) => l.t === "sub" && l.text === "Door looms"));
-    expect(on).toBeGreaterThan(0);
-    const guides = pages.flatMap((q, i) => q.filter((l) => l.t === "guide").map((l) => [i, l] as const));
-    expect(guides).toHaveLength(1);
-    expect(guides[0]![0]).toBe(on);
-    expect((guides[0]![1] as { box: { y: number } }).box.y).toBe(TOGETHER.pic.y);
-  });
 
   test("a line too long for its column goes on under itself, never past the page's foot", () => {
     const long = `Door C1:R2, the long name of a door: ${LOOM}; and more words than a line can hold, so it's carried on`;
@@ -154,8 +121,6 @@ describe("v0.9 E269: a door loom, in the build pack", () => {
     expect(loomRows(project)[0]!.maker).toBeUndefined();
     // The list says what's done; the box alone says how to choose, with nothing in it to tick.
     const print = readFileSync("src/web/components/PackPrint.svelte", "utf8");
-    const box = print.slice(print.indexOf('l.t === "guide"'), print.indexOf("{:else}", print.indexOf('l.t === "guide"')));
-    expect(box).toContain("Choosing a door loom");
-    expect(box).not.toContain('class="tick"');
+    expect(print).not.toContain("Choosing a door loom");
   });
 });
