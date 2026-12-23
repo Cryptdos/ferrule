@@ -245,6 +245,12 @@
     const k = equipPick ? "equipment" : editor.networkPick ? "nets" : "";
     untrack(() => {
       if (k && listFolded.includes(k)) foldList(k);
+      // *Check* hiding its row is cleared, saying so (v0.9 E336, ruled 22 Dec 2026).
+      const hidden = equipPick ? !flags.has(equipPick) : editor.networkPick ? !netFlag(editor.networkPick) : false;
+      if (k && onlyCheck && hidden) {
+        onlyCheck = false;
+        editor.flash("Filter cleared to show it");
+      }
       void settled().then(() => revealPicked(scrollBox));
     });
   });

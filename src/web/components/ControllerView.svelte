@@ -207,6 +207,11 @@
       const m = pick.plant.length === 1 ? editor.project.plant.find((p) => p.id === pick.plant[0] && !!p.module) : undefined;
       const c = m ? controllers.find((x) => x.slots.some((s) => s.module === m.id)) : pick.controller ? controllers.find((x) => x.id === pick.controller) : undefined;
       if (c && ctrlFolded.includes(c.id)) foldCtrl(c.id);
+      // *Check* hiding its row is cleared, saying so (v0.9 E336, ruled 22 Dec 2026).
+      if (m && onlyCheck && !flags.has(m.id)) {
+        onlyCheck = false;
+        editor.flash(`Filter cleared to show ${plantLabel(m)}`);
+      }
       void settled().then(() => revealPicked(scrollBox));
     });
   });

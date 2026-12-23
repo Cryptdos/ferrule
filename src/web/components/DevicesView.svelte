@@ -57,6 +57,13 @@
     const key = editor.designPick.row;
     untrack(() => {
       const g = key ? every.find((r) => r.key === key)?.group : undefined;
+      // A filter hiding its row is cleared, saying so (v0.9 E336, ruled 22 Dec 2026).
+      const row = key ? every.find((r) => r.key === key) : undefined;
+      if (row && !rows.includes(row) && (filter || q.trim())) {
+        filter = "";
+        q = "";
+        editor.flash(`Filter cleared to show ${row.tag || row.what}`);
+      }
       if (g && folded.includes(g)) fold(g);
       void settled().then(() => revealPicked(scrollBox));
     });

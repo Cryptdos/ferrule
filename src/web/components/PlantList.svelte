@@ -231,6 +231,13 @@
     const pick = editor.designPick;
     untrack(() => {
       const one = pick.plant.length === 1 ? pick.plant[0] : undefined;
+      // A filter hiding its row is cleared, saying so (v0.9 E336, ruled 22 Dec 2026), so *Show* always shows what it picks.
+      const it = one ? field.find((p) => p.id === one) : undefined;
+      if (it && !passes(it) && (filter || q.trim())) {
+        filter = "";
+        q = "";
+        editor.flash(`Filter cleared to show ${plantLabel(it)}`);
+      }
       const g = one ? groups.find((x) => x.plant.some((p) => p.id === one)) : pick.system ? groups.find((x) => x.name === pick.system && !x.panel) : undefined;
       const gk = g ? (g.panel ? "\u0000panel" : g.name) : "";
       if (g && one && folded(gk)) fold(gk);
