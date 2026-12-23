@@ -84,20 +84,25 @@ export function inventory(project: Project): Inventory {
     for (const t of b.names) r.tags.add(t);
     parts.set(key, r);
   }
-  // A grommet strip round each oval cut-out (v0.9 E279), by the length round it, to the next mm: a line a length.
-  const strips = new Map<number, { n: number; tags: Set<string> }>();
+  // A grommet for every cut-out with nothing in it (v0.9 E279, ruled 22 Dec 2026), generic, by its size: a round one's
+  // diameter; an oval's or a rectangle's size, then the length round it, as strip is bought by the metre. One size a line,
+  // counted. A round one in a side, the top or the bottom is a cable gland's, so none.
+  const grommets = new Map<string, { n: number; tags: Set<string> }>();
   for (const pg of project.pages)
     for (const it of pg.gaItems ?? []) {
       const c = bareCutout(project, it);
-      if (!c || "d" in c || !c.oval) continue;
-      const long = Math.ceil(ovalRound(c.w, c.h) - 1e-6);
-      const r = strips.get(long) ?? { n: 0, tags: new Set<string>() };
+      if (!c) continue;
+      const v = pg.ga?.view;
+      if ("d" in c && (v === "top" || v === "bottom" || v === "side-left" || v === "side-right")) continue;
+      const metres = (mm: number) => `${(Math.ceil(mm) / 1000).toFixed(2)} m`;
+      const what = "d" in c ? `Grommet, Ø${c.d}` : c.oval ? `Grommet, ${c.w} × ${c.h} oval, ${metres(ovalRound(c.w, c.h))}` : `Grommet, ${c.w} × ${c.h}, ${metres(2 * (c.w + c.h))}`;
+      const r = grommets.get(what) ?? { n: 0, tags: new Set<string>() };
       r.n++;
       const name = gaItemName(project, it) || gaWords(project, it.text);
       if (name) r.tags.add(name);
-      strips.set(long, r);
+      grommets.set(what, r);
     }
-  for (const [long, r] of [...strips].sort((a, b) => a[0] - b[0])) parts.set(JSON.stringify(["Grommet strip", long]), { n: r.n, row: { n: "", what: `Grommet strip, ${long} mm` }, tags: r.tags });
+  for (const [what, r] of grommets) parts.set(JSON.stringify(["Grommet", what]), { n: r.n, row: { n: "", what }, tags: r.tags });
   // A way cover on each pole of a pan with nothing on it (v0.9 E284): from the bill of materials since its ruling of 22 Dec 2026.
   // A door loom for each door, or leaf of one, with a wired part on it (v0.9 E269): its type and size the builder's.
   const looms = doorLooms(project);

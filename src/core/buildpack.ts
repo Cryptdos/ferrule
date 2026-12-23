@@ -782,13 +782,16 @@ export function marksOf(project: Project, piece: Piece): PackMark[] {
       }
     }
   }
-  // An oval cut-out with nothing in it on a backplate (v0.9 E279), as one in a wall is: by its end centres and its width.
+  // Every cut-out with nothing in it on a backplate (v0.9 E279, ruled 22 Dec 2026: every cut-out is marked), as one in a
+  // wall is: a round one to its centre with its size, a square one by its corners, an oval by its end centres and width.
   if (piece.kind === "plate")
     for (const it of items) {
       const c = bareCutout(project, it);
-      if (!c || "d" in c || !c.oval) continue;
+      if (!c) continue;
       const [cx, cy] = pt(it.x + it.w / 2, it.y + it.h / 2);
-      out.push({ kind: "oval", x: cx - c.w / 2, y: cy - c.h / 2, w: c.w, h: c.h, of: gaItemName(project, it) || gaWords(project, it.text) });
+      const of = gaItemName(project, it) || gaWords(project, it.text);
+      if ("d" in c) out.push({ kind: "hole", x: cx, y: cy, d: c.d, of });
+      else out.push({ kind: c.oval ? "oval" : "rect", x: cx - c.w / 2, y: cy - c.h / 2, w: c.w, h: c.h, of });
     }
   // A label plate's fixing holes, each with its size (none inside the door: stuck down).
   if (piece.kind !== "inside")
