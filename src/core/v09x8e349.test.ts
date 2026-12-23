@@ -12,7 +12,7 @@ describe("v0.9 E349: a flagged relay", () => {
     const m = relayModel({ w: 16, h: 78, d: 60 }, 2);
     const lever = m.find((s) => s.t === "group" && s.key === "lever") as Extract<Solid, { t: "group" }>;
     expect(lever).toBeDefined();
-    expect(lever.to).toEqual({ dy: 3 });
+    expect(lever.to).toEqual({ dy: -3 });
     expect(glows(lever.parts)).toEqual([]);
     expect(glows(m).map((s) => (s as { glow?: string }).glow)).toEqual(["coil"]);
   });
