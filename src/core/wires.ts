@@ -88,6 +88,8 @@ export function dragLeg(points: Vec[], index: number, delta: Vec): Vec[] {
  * should go back to automatic routing.
  */
 export function refitManual(points: Vec[], start: Vec, end: Vec): Vec[] | null {
+  // A straight wire laid by hand (v0.9 E352) is kept straight while its ends stay in line; out of line, the router has it.
+  if (points.length === 2) return start[0] === end[0] || start[1] === end[1] ? [[start[0], start[1]], [end[0], end[1]]] : null;
   if (points.length < 3) return null;
   const pts = points.map((p) => [p[0], p[1]] as Vec);
   const move = (endIdx: number, nextIdx: number, to: Vec) => {
