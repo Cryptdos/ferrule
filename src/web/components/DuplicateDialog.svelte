@@ -17,7 +17,9 @@
 
   let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
 
-  const rows = $derived(editor.project.plant.filter((p) => !p.module && editor.designPick.plant.includes(p.id)));
+  /** The picked plant, or the one plant of them whose row's ··· opened it (v0.9 E385). */
+  const from = $derived(editor.duplicateOf.length ? editor.duplicateOf : editor.designPick.plant);
+  const rows = $derived(editor.project.plant.filter((p) => !p.module && from.includes(p.id)));
   /** The first picked plant's tag, its parts between the hyphens: the ranges are built from them. */
   const base = $derived(tagParts(rows[0]?.tag ?? ""));
   /** The last of a tag's parts that's a number, letters after it included (*08B*), from `from` on; -1 for none. */

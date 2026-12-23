@@ -13,7 +13,8 @@
    * *Picked* (v0.9 E364; one card for Equipment's and Parts' Picked pages since v0.9 E383): a row each, its tick box
    * (unticked, it comes off the page and out of the pick), its cells as the list it's from has them, Check's mark (a ✓
    * where there's nothing to say), and its buttons. A click on a row away from its fields opens that one's own page. A
-   * row never selects its text on a click (F33); a field edited in place still does.
+   * row never selects its text on a click (F33); a field edited in place still does. A row's fold (v0.9 E385: a plant's
+   * *Terminals*) opens under it, across the table, as the fold at a page's foot does (P8).
    */
   import type { Snippet } from "svelte";
   import type { IconName } from "../icons";
@@ -26,6 +27,8 @@
     rows,
     cells,
     acts,
+    below,
+    unfolded = [],
     onopen,
     onuntick,
   }: {
@@ -38,6 +41,10 @@
     /** A row's cells, one `<td>` a column. */
     cells: Snippet<[string]>;
     acts: Snippet<[string]>;
+    /** What a row's fold opens under it, across the table. */
+    below?: Snippet<[string]>;
+    /** The rows whose fold is open. */
+    unfolded?: string[];
     onopen: (key: string) => void;
     onuntick: (key: string) => void;
   } = $props();
@@ -61,12 +68,15 @@
     </thead>
     <tbody>
       {#each rows as r (r.key)}
-        <tr onclick={(e) => rowClick(e, r.key)}>
+        <tr class="row" onclick={(e) => rowClick(e, r.key)}>
           <td><input type="checkbox" checked aria-label="Keep {r.label} picked" onchange={() => onuntick(r.key)} /></td>
           {@render cells(r.key)}
           <td class="mark">{#if r.mark}<span class="dot {r.mark.level}" title={r.mark.said}>{r.mark.text}</span>{:else}<span class="ok" title="Nothing left to set, and Check says nothing of it">✓</span>{/if}</td>
           <td class="acts">{@render acts(r.key)}</td>
         </tr>
+        {#if below && unfolded.includes(r.key)}
+          <tr class="under"><td colspan={columns.length + 3}>{@render below(r.key)}</td></tr>
+        {/if}
       {/each}
     </tbody>
   </table>
@@ -118,18 +128,25 @@
     padding: 4px 6px;
     border-bottom: 1px solid var(--line);
   }
-  /* Every cell, the page's own and the list's (its cells are written where its list is). */
-  table.picked :global(td) {
+  /* Every cell, the page's own and the list's (its cells are written where its list is): its own rows' only, so a
+     table opened under a row (v0.9 E385) keeps its look. */
+  table.picked > tbody > tr > :global(td) {
     padding: 3px 6px;
     border-bottom: 1px solid var(--line);
     white-space: nowrap;
   }
-  table.picked tbody tr {
+  table.picked tbody tr.row {
     user-select: none;
   }
-  table.picked tr:hover :global(td) {
+  table.picked > tbody > tr.row:hover > :global(td) {
     background: var(--hover);
     cursor: pointer;
+  }
+  /* A row's fold (v0.9 E385): under it, across the table, its own text selectable. */
+  table.picked > tbody > tr.under > td {
+    padding: 6px 10px 10px 34px;
+    white-space: normal;
+    background: var(--raised);
   }
   .ok {
     color: var(--good);

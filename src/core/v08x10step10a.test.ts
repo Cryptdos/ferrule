@@ -31,7 +31,7 @@ describe("E265: Equipment, three columns", () => {
   test("a plant's page: Duplicate and Delete, its device, its terminals, New point and its Points table", () => {
     const page = web("components/PlantPage.svelte");
     // Its device in its block, and its terminals in their table on the page, since v0.8 E292 and E277.
-    for (const t of [">Duplicate ×n…</button>", ">Delete</button>", '<PlantSetUp {editor} {plant} />', "<TermFoot ", ">+ New point</button>", "<DesignTable {editor} only={[plant.id]} bare />"]) expect(page).toContain(t);
+    for (const t of [">Duplicate ×n…</button>", ">Delete</button>", '<PlantSetUp {editor} plant={fly} />', "<TermFoot ", ">+ New point</button>", "<DesignTable {editor} only={[plant.id]} bare />"]) expect(page).toContain(t);
   });
   test("Parts: plant out, filters No device and Not placed; a part's page says what its device says", () => {
     const parts = web("components/DevicesView.svelte");

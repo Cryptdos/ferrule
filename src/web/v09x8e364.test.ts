@@ -7,7 +7,7 @@ const read = (f: string) => readFileSync(`src/web/components/${f}`, "utf8");
 describe("v0.9 E364", () => {
   test("the plant page for several: What they share, then Picked, a row each", () => {
     const page = read("PlantPage.svelte");
-    expect(page.indexOf("<ManyPlantProps {editor} {many} />")).toBeLessThan(page.indexOf("<PickedCard {editor} {many} />"));
+    expect(page.indexOf("<ManyPlantProps {editor} {many} />")).toBeLessThan(page.indexOf("<PickedCard"));
     const c = read("PickedCard.svelte");
     // Its tick box lets it go; its tag and description in place; its system only where they come from more than one.
     // On the one Picked card since v0.9 E383: its rows, boxes and clicks the card's, its cells the plant's.
@@ -21,8 +21,9 @@ describe("v0.9 E364", () => {
     expect(c).toContain("giveDevice(p.id, e.currentTarget.value)");
     expect(c).toContain("<TypeBadge type={k} />");
     expect(t).toContain('if ((e.target as HTMLElement).closest("input, select, button, label")) return;');
-    expect(c).toContain("(editor.setUpAsk = id)");
-    expect(c).toContain("(editor.termsAsk = id)");
+    // Its buttons work in place since v0.9 E385: Set up over the page, Terminals folded open under its row.
+    expect(c).toContain("onclick={() => onsetup(id)}");
+    expect(c).toContain("onclick={() => fold(id)}");
   });
   test("Parts the same with several ticked", () => {
     // Its Set up opens its fly-out over the Picked page since v0.9 E384.

@@ -26,7 +26,8 @@ describe("v0.9 E383: Parts on Equipment's list and Picked page", () => {
   test("F33: a row never selects its text on a click or a Shift and a click", () => {
     expect(src("DesignList.svelte")).toMatch(/\.row \{[^}]*user-select: none;/);
     expect(src("DesignList.svelte")).toMatch(/\.ghead \{[^}]*user-select: none;/);
-    expect(src("PickedTable.svelte")).toMatch(/table\.picked tbody tr \{\s*user-select: none;/);
+    // Its own rows (v0.9 E385: not a fold under one, whose table's text can be picked).
+    expect(src("PickedTable.svelte")).toMatch(/table\.picked tbody tr\.row \{\s*user-select: none;/);
   });
   test("F24: what they share on Parts' Picked page, their Device, only what suits them all; Set device gone from the list's head", () => {
     const parts = src("PartsPicked.svelte");
