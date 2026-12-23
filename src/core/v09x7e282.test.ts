@@ -39,7 +39,8 @@ describe("v0.9 E282: network and bus converters", () => {
     expect(of(m, "#b9bfc3").length).toBe(0);
   });
   test("the format moves on, once in PR 7: a terminal's colour (E273), a contactor's built-in auxiliaries (E276), this style", () => {
-    expect(FORMAT_VERSION).toBe(122);
+    // Moved on since by later builds (v0.9.x8: 123 by E377, 124 by E345).
+    expect(FORMAT_VERSION).toBeGreaterThanOrEqual(122);
   });
   test("in a panel: network equipment by its device's Style, its buses and what it speaks from its ports", () => {
     const p = newProject("t");

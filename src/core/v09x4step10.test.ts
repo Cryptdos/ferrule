@@ -79,15 +79,12 @@ describe("E103: KS-01's case, the strip window and the pack", () => {
   });
   test("the pack draws each level its kind on its band", () => {
     const q = buildKs01(null).project;
-    const refs = stripTerminals(q, "X6").map((e) => e.id);
-    const plate = addGaPage(q, "Spare plate", { view: "backplate", scale: 5, enclosure: { w: 600, h: 800 } }).id;
-    const s = stripSize(q, refs);
-    addGaItem(q, plate, { kind: "rail", x: 50, y: 90, w: 300, h: 35 });
-    placeGaDevice(q, plate, { kind: "device", x: 60, y: 60, w: s.w, h: s.h, refs });
+    // X6 is on Backplate C2 in KS-01 since v0.9 E361.
     const step = buildPack(q).find((pg) => pg.strip?.name === "X6")!;
     expect(step.strip!.pic.at(-1)!.kinds).toEqual(["fuseTerminal", "terminal"]);
     expect(step.strip!.lines.some((l) => /\(upper\) and .*\(lower\) in/.test(l.what))).toBe(true);
-    expect(read("PackPrint.svelte")).toContain("{#each q.kinds as k, n (n)}");
+    // Its levels on one line since v0.9 E361.
+    expect(read("PackPrint.svelte")).toContain("packLine(st, i, w)");
   });
   test("the windows: a row each level on its device's page; its pills; the devices offered suit every level", () => {
     expect(read("DeviceProps.svelte")).toContain("{levelName(kinds.length, n)} level");
