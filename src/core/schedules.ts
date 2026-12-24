@@ -8,15 +8,17 @@ import { resolveFields } from "./fields";
 import { plantLabel, supplyMark } from "./model";
 import { BUILD_ORDER } from "./panel";
 import { colourText } from "./wirecolours";
-import type { Element, GaItem, IoPoint, Page, PlantItem, Project, Segment, TerminalRef } from "./model";
+import type { Element, GaItem, IoPoint, Page, PlantItem, Project, Segment, TermBlock, TerminalRef } from "./model";
 import { columnOf, rotate, type Vec } from "./geometry";
 import { channelLabel, goesTo, pointType, systemGroups } from "./design";
 import { Nets, wiringOf } from "./wiring";
 import { termsText } from "./points";
 import { displayTag, elementTexts, partTag } from "./tags";
 import { address, printedTerminal } from "./xref";
-import { contactorBlock, deviceById, earthBarSize, gaItemDevice, gaWords, partSays, plateTag } from "./ga";
-import { CONN_LABELS, levelName, levelNumbers, numberSeats, placedStrips, stripBom, stripNames, stripSettingsOf, stripTerminals } from "./strips";
+import { contactorBlock, deviceById, earthBarSize, gaItemDevice, gaWords, partSays, plateTag, railNumber, surfaceName } from "./ga";
+import { CONN_LABELS, blockWidth, levelName, levelNumbers, numberSeats, placedStrips, stripBom, stripNames, stripSettingsOf, stripTerminals } from "./strips";
+import { termFigures } from "./termrules";
+import { elementById } from "./elementindex";
 import { controllerName, controllerOfModule, controllersInOrder, moduleTypeName, pointLabel, viewsOf } from "./modules";
 import { formLabel, pointOfPin, printedPin } from "./points";
 import { terminalLabel } from "./terminals";
@@ -416,6 +418,8 @@ export function screenCrossings(page: Page, el: Element): { conductor: string; s
 interface MarkerRow {
   /** What the marker says. */
   text: string;
+  /** Where its end lands, named as the Terminals schedule names it (*X1:11-3*, *R1-21:14*; v0.9 E412). */
+  end: string;
   /** A terminal's marker and a strip's own (v0.8 E317) are in the same export, after the wires'. */
   what: "wire" | "core, panel end" | "core, field end" | "terminal" | "strip";
   /** The wire's number on the drawing, and where its end is. */
@@ -471,14 +475,15 @@ export function wireMarkers(project: Project): MarkerRow[] {
       for (const e of ends) {
         if (!real(e)) continue;
         const what = !field ? "wire" : e === fieldEnd ? "core, field end" : "core, panel end";
-        rows.push({ text, what, wire: own, where: address(page, e.el!.pos), colour, size });
+        rows.push({ text, end: endName(project, e.el, e.t), what, wire: own, where: address(page, e.el!.pos), colour, size });
       }
     }
   }
   // A lamp's test wire from a rail by name (v0.8 E142): a panel wire on that supply, both its ends marked.
   for (const f of railFedTests(project)) {
     const text = supplyMark(f.dist);
-    for (let i = 0; i < 2; i++) rows.push({ text, what: "wire", wire: text, where: address(f.page, f.el.pos), colour: colourText(f.dist.colour), size: f.dist.size ?? "" });
+    // Its two ends: the lamp's test terminal, and the rail it's fed from, by its name (v0.9 E412).
+    for (const end of [endName(project, f.el, "LT"), f.dist.name || text]) rows.push({ text, end, what: "wire", wire: text, where: address(f.page, f.el.pos), colour: colourText(f.dist.colour), size: f.dist.size ?? "" });
   }
   return rows;
 }
@@ -528,8 +533,8 @@ export function terminalMarkers(project: Project): StripMarkers[] {
 export function terminalMarkerRows(strips: StripMarkers[]): MarkerRow[] {
   const out: MarkerRow[] = [];
   for (const s of strips) {
-    for (let i = 0; i < s.carriers; i++) out.push({ text: s.strip, what: "strip", wire: "", where: "", colour: "", size: "" });
-    for (const m of s.markers) out.push({ text: m.text, what: "terminal", wire: "", where: m.where, colour: "", size: "" });
+    for (let i = 0; i < s.carriers; i++) out.push({ text: s.strip, end: "", what: "strip", wire: "", where: "", colour: "", size: "" });
+    for (const m of s.markers) out.push({ text: m.text, end: "", what: "terminal", wire: "", where: m.where, colour: "", size: "" });
   }
   return out;
 }
@@ -556,12 +561,139 @@ export function groupMarkers(rows: MarkerRow[]): { text: string; what: string; c
 }
 
 /** CSV text for a list of rows, for spreadsheets. */
-export function toCsv<T extends object>(rows: T[], headers: [keyof T, string][]): string {
+export function toCsv<T extends object>(rows: T[], headers: [keyof T, string][], opts: { header?: boolean; sep?: "," | ";" | "\t" } = {}): string {
+  // A separator and a header row as asked (v0.9 E412's *Export as…*): comma and a header to start.
+  const sep = opts.sep ?? ",";
   const esc = (v: unknown) => {
     const s = String(v ?? "");
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    return s.includes(sep) || /["\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  return [headers.map(([, h]) => esc(h)).join(","), ...rows.map((r) => headers.map(([k]) => esc(r[k])).join(","))].join("\n") + "\n";
+  const body = rows.map((r) => headers.map(([k]) => esc(r[k])).join(sep));
+  return [...(opts.header === false ? [] : [headers.map(([, h]) => esc(h)).join(sep)]), ...body].join("\n") + "\n";
+}
+
+// ---------------------------------------------------------------------------
+// Marker exports (v0.9 E412, V29, ruled 16:07 and 16:59): plain tables a marking service maps in, one marker a row.
+
+/** A terminal marker, in the order it's fitted: each level's channel along each run, its brackets' group markers apart. */
+export interface TerminalMarkerRow {
+  strip: string;
+  /** Its run on its strip, 1 on, along its rails. */
+  run: number;
+  channel: "Upper" | "Middle" | "Lower" | "Bracket";
+  /** Its place along its channel of its run, 1 on; a run's two brackets 1 and 2. */
+  order: number;
+  /** The number alone (16:59), blank on a level with none (C3); the strip's name on a bracket. */
+  text: string;
+  /** The block's width, or the bracket's, mm: the card's pitch. */
+  pitch: number;
+  kind: "Terminal" | "Group";
+  /** What else Ferrule knows of it, for *Export as…*: its block on its strip, its rail by name. */
+  block: string;
+  rail: string;
+}
+
+/**
+ * The terminal markers, in fitted order (V29): for each strip, run by run along its rails, the group marker on its first
+ * bracket where the strip shows its name (v0.9 E405), then each channel along the run, upper first (a block of one level
+ * is in the upper channel), then the group marker on its last bracket. Every level of every block has one (C3), blank
+ * where it has no number; a level holding a ring of numbers (v0.9 E401) says them all, a slash between.
+ */
+export function terminalMarkerExport(project: Project): TerminalMarkerRow[] {
+  const out: TerminalMarkerRow[] = [];
+  const f = termFigures(project);
+  const placed = placedStrips(project);
+  for (const strip of stripNames(project)) {
+    const group = stripSettingsOf(project, strip).group;
+    let run = 0;
+    for (const ps of placed.filter((q) => q.rs.strip === strip)) {
+      // Its rail named as the layout names it (`railTitle`'s words, read here so Schedules needn't load the table).
+      const rail = [`Rail ${railNumber(ps.page, ps.rail)}`, ps.page.ga ? surfaceName(project, ps.page) : ps.page.title].filter(Boolean).join(" · ");
+      const runs: { b: TermBlock; no: number }[][] = [[]];
+      let no = 0;
+      for (const p of ps.rs.pieces) {
+        if (p.kind === "gap") {
+          if (runs[runs.length - 1]!.length) runs.push([]);
+        } else if (p.kind === "block") runs[runs.length - 1]!.push({ b: p, no: ++no });
+      }
+      for (const blocks of runs.filter((r) => r.length)) {
+        run++;
+        const bracket = (order: number) => out.push({ strip, run, channel: "Bracket", order, text: strip, pitch: f.bracket, kind: "Group", block: "", rail });
+        if (group) bracket(1);
+        for (const channel of ["Upper", "Middle", "Lower"] as const) {
+          let order = 0;
+          for (const { b, no } of blocks)
+            b.levels.forEach((l, n) => {
+              if (levelName(b.levels.length, n) !== channel) return;
+              const text = levelNumbers(l).map((id) => { const e = elementById(project, id); return e ? displayTag(e, project) : ""; }).filter(Boolean).join("/");
+              out.push({ strip, run, channel, order: ++order, text, pitch: blockWidth(project, strip, b), kind: "Terminal", block: String(no), rail });
+            });
+        }
+        if (group) bracket(2);
+      }
+    }
+  }
+  return out;
+}
+
+/** A wire marker (V29): its wire, where it lands (*X1:11-3*), what it says and its size, a row a wire end. */
+export interface WireMarkerRow {
+  wire: string;
+  end: string;
+  text: string;
+  size: string;
+  /** What else Ferrule knows of it, for *Export as…*: a wire's or a core's end, its sheet-column and its colour. */
+  what: string;
+  where: string;
+  colour: string;
+}
+
+/** The wire markers (V29), one a wire end, as the Markers schedule lists them, with where each lands. */
+export function wireMarkerExport(project: Project): WireMarkerRow[] {
+  return wireMarkers(project).map((r) => ({ wire: r.wire, end: r.end, text: r.text, size: r.size, what: r.what, where: r.where, colour: r.colour }));
+}
+
+/** What to order (V29): each kind of marker by its pitch or size, counted. */
+export interface MarkerCountRow {
+  kind: string;
+  pitch: string;
+  count: number;
+}
+
+/** The marker counts (V29): terminal markers by pitch, group markers apart, wire markers by their wire's size. */
+export function markerCounts(terminals: TerminalMarkerRow[], wires: WireMarkerRow[]): MarkerCountRow[] {
+  const m = new Map<string, MarkerCountRow>();
+  const add = (kind: string, pitch: string) => {
+    const r = m.get(`${kind}|${pitch}`) ?? { kind, pitch, count: 0 };
+    r.count++;
+    m.set(`${kind}|${pitch}`, r);
+  };
+  for (const t of terminals) add(t.kind, String(t.pitch));
+  for (const w of wires) add("Wire", w.size);
+  const rank = (k: string) => ["Terminal", "Group", "Wire"].indexOf(k);
+  return [...m.values()].sort((a, b) => rank(a.kind) - rank(b.kind) || (Number(a.pitch) || 0) - (Number(b.pitch) || 0) || natural(a.pitch, b.pitch));
+}
+
+/** *Export*'s three tables (V29, 16:07): their files' columns, fixed. */
+export const TERMINAL_MARKER_COLS: [keyof TerminalMarkerRow, string][] = [["strip", "Strip"], ["run", "Run"], ["channel", "Channel"], ["order", "Order"], ["text", "Text"], ["pitch", "Pitch mm"], ["kind", "Kind"]];
+export const WIRE_MARKER_COLS: [keyof WireMarkerRow, string][] = [["wire", "Wire"], ["end", "End"], ["text", "Text"], ["size", "Size mm²"]];
+export const MARKER_COUNT_COLS: [keyof MarkerCountRow, string][] = [["kind", "Kind"], ["pitch", "Pitch or size"], ["count", "Count"]];
+/** What Ferrule knows of each, for *Export as…*'s columns (V29: picked and put in order each time, not saved). */
+export const TERMINAL_MARKER_KNOWN: [keyof TerminalMarkerRow, string][] = [...TERMINAL_MARKER_COLS, ["block", "Block"], ["rail", "Rail"]];
+export const WIRE_MARKER_KNOWN: [keyof WireMarkerRow, string][] = [...WIRE_MARKER_COLS, ["what", "What"], ["where", "Sheet-col"], ["colour", "Colour"]];
+
+/**
+ * *Export* (V29, 16:07): Ferrule's own three tables in one download, `<ref> markers.zip`: `<ref> terminal markers.csv`,
+ * `<ref> wire markers.csv` and `<ref> marker counts.csv`.
+ */
+export function markerExportFiles(project: Project, ref: string): { name: string; text: string }[] {
+  const t = terminalMarkerExport(project);
+  const w = wireMarkerExport(project);
+  return [
+    { name: `${ref} terminal markers.csv`, text: toCsv(t, TERMINAL_MARKER_COLS) },
+    { name: `${ref} wire markers.csv`, text: toCsv(w, WIRE_MARKER_COLS) },
+    { name: `${ref} marker counts.csv`, text: toCsv(markerCounts(t, w), MARKER_COUNT_COLS) },
+  ];
 }
 
 // ---------------------------------------------------------------------------
