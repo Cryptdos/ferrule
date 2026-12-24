@@ -158,7 +158,7 @@
 
   const total = $derived({ plant: groups.reduce((a, g) => a + g.plant.length, 0), points: groups.reduce((a, g) => a + g.plant.reduce((b, p) => b + (p.points?.length ?? 0), 0), 0), systems: (editor.project.systems ?? []).length });
   /** Its keys along its foot (18:45), brief: `keys.ts`'s rows (R41). */
-  const footKeys = (KEYS as readonly KeyRow[]).filter((k) => k.on.includes("grid") && !["grid-range", "grid-add", "grid-back"].includes(k.id));
+  const footKeys = (KEYS as readonly KeyRow[]).filter((k) => k.on.includes("grid") && !["grid-range", "grid-add", "grid-back", "grid-copy-heads"].includes(k.id));
 </script>
 
 <DataGrid

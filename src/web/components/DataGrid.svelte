@@ -14,6 +14,8 @@
     badge?: string;
     /** A chip: E420's *~ drawing* or *Design only* (dashed). */
     chip?: { text: string; dashed?: boolean; title?: string };
+    /** A wire colour's swatch before its words (an IEC code: a schedule's *Colour*, v0.9 E424). */
+    swatch?: string;
     title?: string;
   }
   /** A row: its cells by column, its number, Check's mark at its end; a set's row folds open (v0.9 E420). */
@@ -67,6 +69,7 @@
   import { tick, type Snippet } from "svelte";
   import { held, ctrlHeld, type KeyRow } from "../keys";
   import TypeBadge from "./TypeBadge.svelte";
+  import Swatch from "./Swatch.svelte";
 
   let {
     groups,
@@ -430,6 +433,7 @@
                       {#if ci === 0 && l.r.fold}<button class="rfold" onclick={(e) => (e.stopPropagation(), onrowfold?.(l.r))} onpointerdown={(e) => e.stopPropagation()} aria-label={l.r.fold.open ? "Fold its rows away" : "Open it, a row each"} title={l.r.fold.open ? "Fold its rows away" : "Open it: a row each"}>{l.r.fold.open ? "▾" : "▸"}</button>{/if}
                       {#if cell.chip}<span class="chip" class:dashed={cell.chip.dashed} title={cell.chip.title ?? ""}>{cell.chip.text}</span>
                       {:else if cell.badge && IO.has(cell.badge) && !cell.wrong}<TypeBadge type={cell.badge as "DI"} />
+                      {:else if cell.swatch}<span class="t sw"><Swatch code={cell.swatch} /> {cell.text}</span>
                       {:else}<span class="t">{cell.text}</span>{/if}
                     {/if}
                     {#if isAt && cell.wrong && !edit}
@@ -523,6 +527,11 @@
     overflow: hidden;
     text-overflow: ellipsis;
     position: relative;
+  }
+  .t.sw {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
   }
   td.n,
   th.n {

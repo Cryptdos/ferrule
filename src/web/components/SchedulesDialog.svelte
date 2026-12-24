@@ -9,7 +9,7 @@
   import type { Editor } from "../editor.svelte";
   import Modal from "./Modal.svelte";
   import Icon from "./Icon.svelte";
-  import Swatch from "./Swatch.svelte";
+  import SchedGrid from "./SchedGrid.svelte";
   import { colourCode } from "../../core/wirecolours";
   import { deviceLabels, LABEL_COLS } from "../../core/devicelabels";
   import { networkCsvRows, networkSchedule } from "../../core/addresses";
@@ -224,77 +224,34 @@
       Generated from the drawing. Press Renumber first so terminals and wires have their numbers.
     {/if}
   </p>{/if}
+  <!-- Each schedule as the grid, read only (v0.9 E424): its rows and columns as its table had them, cells picked by a
+       click and a drag, Shift and Ctrl as a spreadsheet's, Ctrl+C copying them with their column heads. -->
   {#if tab === "terminals"}
-    <table>
-      <!-- Each number's block and connection (v0.9 E411), after its number: the columns its CSV has. -->
-      <thead><tr>{#each TERMINAL_COLS as [, h] (h)}<th>{h}</th>{/each}</tr></thead>
-      <tbody>
-        {#each terms as r, i (i)}
-          <tr>{#each TERMINAL_COLS as [k] (k)}<td>{r[k]}</td>{/each}</tr>
-        {/each}
-      </tbody>
-    </table>
+    <!-- Each number's block and connection (v0.9 E411), after its number: the columns its CSV has. -->
+    <SchedGrid cols={TERMINAL_COLS} parts={[{ key: "t", rows: terms }]} label="Terminals" empty="No terminals yet." flash={editor.flash} />
   {:else if tab === "markers"}
     {#if exportAs}<MarkerExportAs project={editor.project} {base} ondownload={download} onclose={() => (exportAs = false)} />{/if}
-    <table>
-      {#if grouped}
-        <thead><tr><th>Marker</th><th>Count</th><th>Goes on</th></tr></thead>
-        <tbody>
-          {#each groups as g, i (i)}<tr><td>{g.text}</td><td>{g.count}</td><td>{g.what}</td></tr>{/each}
-        </tbody>
-      {:else}
-        <thead><tr><th>Marker</th><th>What</th><th>Wire</th><th>Colour</th><th>Size (mm²)</th><th>Sheet-col</th></tr></thead>
-        <tbody>
-          {#each wires as r, i (i)}<tr><td>{r.text}</td><td>{r.what}</td><td>{r.wire}</td><td>{#if r.colour}<span class="cw"><Swatch code={colourCode(r.colour)} /> {r.colour}</span>{/if}</td><td>{r.size}</td><td>{r.where}</td></tr>{/each}
-        </tbody>
-      {/if}
-    </table>
+    {#if grouped}
+      <SchedGrid cols={[["text", "Marker"], ["count", "Count"], ["what", "Goes on"]]} parts={[{ key: "g", rows: groups }]} label="Markers, grouped" empty="No markers yet." flash={editor.flash} />
+    {:else}
+      <SchedGrid cols={[["text", "Marker"], ["what", "What"], ["wire", "Wire"], ["colour", "Colour"], ["size", "Size (mm²)"], ["where", "Sheet-col"]]} parts={[{ key: "w", rows: wires }]} label="Wire markers" empty="No wire markers yet." flash={editor.flash} swatch={{ col: "colour", code: colourCode }} />
+    {/if}
     {#if !grouped && stripMarks.length}
       <!-- Terminal markers (v0.8 E317): a row a strip, its markers in the order they're fitted. -->
       <h4 class="sub">Terminal markers</h4>
-      <table class="tmark">
-        <thead><tr><th>Strip</th><th>Markers, as fitted</th><th>Count</th></tr></thead>
-        <tbody>
-          {#each stripMarks as s (s.strip)}
-            {#if s.carriers}<tr><td>{s.strip}</td><td>{s.strip}, its own, on {s.on}</td><td>{s.carriers}</td></tr>{/if}
-            <tr><td>{s.strip}</td><td>{s.markers.map((m) => m.text).join(", ")}</td><td>{s.markers.length}</td></tr>
-          {/each}
-        </tbody>
-      </table>
+      <SchedGrid
+        cols={[["strip", "Strip"], ["markers", "Markers, as fitted"], ["count", "Count"]]}
+        parts={[{ key: "s", rows: stripMarks.flatMap((s) => [...(s.carriers ? [{ strip: s.strip, markers: `${s.strip}, its own, on ${s.on}`, count: s.carriers }] : []), { strip: s.strip, markers: s.markers.map((m) => m.text).join(", "), count: s.markers.length }]) }]}
+        label="Terminal markers"
+        empty="No terminal markers yet."
+        flash={editor.flash} />
     {/if}
   {:else if tab === "points"}
-    <table>
-      <thead><tr>{#each POINTS_COLS as [, h] (h)}<th>{h}</th>{/each}</tr></thead>
-      <tbody>
-        {#each points as r, i (i)}
-          <tr>{#each POINTS_COLS as [k] (k)}<td>{r[k]}</td>{/each}</tr>
-        {:else}
-          <tr><td colspan={POINTS_COLS.length} class="hint">No points in Design yet.</td></tr>
-        {/each}
-      </tbody>
-    </table>
+    <SchedGrid cols={POINTS_COLS} parts={[{ key: "p", rows: points }]} label="Points" empty="No points in Design yet." flash={editor.flash} />
   {:else if tab === "io"}
-    <table>
-      <thead><tr>{#each IO_COLS as [, h] (h)}<th>{h}</th>{/each}</tr></thead>
-      <tbody>
-        {#each io as r, i (i)}
-          <tr>{#each IO_COLS as [k] (k)}<td>{r[k]}</td>{/each}</tr>
-        {:else}
-          <tr><td colspan="7" class="hint">No controller yet (Design → Controller).</td></tr>
-        {/each}
-      </tbody>
-    </table>
+    <SchedGrid cols={IO_COLS} parts={[{ key: "io", rows: io }]} label="IO points" empty="No controller yet (Design → Controller)." flash={editor.flash} />
   {:else if tab === "plant"}
-    <table>
-      <thead><tr>{#each PLANT_COLS as [, h] (h)}<th>{h}</th>{/each}</tr></thead>
-      <tbody>
-        {#each plantPts as r, i (i)}
-          <tr>{#each PLANT_COLS as [k] (k)}<td>{r[k]}</td>{/each}</tr>
-        {:else}
-          <tr><td colspan="6" class="hint">No plant with points yet.</td></tr>
-        {/each}
-      </tbody>
-    </table>
+    <SchedGrid cols={PLANT_COLS} parts={[{ key: "pl", rows: plantPts }]} label="Plant points" empty="No plant with points yet." flash={editor.flash} />
   {:else if tab === "tests"}
     <table>
       <thead><tr><th>Sheet</th><th>A row for</th><th>Rows</th><th></th></tr></thead>
@@ -305,72 +262,29 @@
       </tbody>
     </table>
   {:else if tab === "network"}
-    <table>
-      <thead><tr>{#each NET_COLS as [, h] (h)}<th>{h}</th>{/each}</tr></thead>
-      <tbody>
-        {#each networkCsvRows(netSched) as r, i (i)}
-          <tr>{#each NET_COLS as [k] (k)}<td>{r[k]}</td>{/each}</tr>
-        {:else}
-          <tr><td colspan={NET_COLS.length} class="hint">No networks yet.</td></tr>
-        {/each}
-      </tbody>
-    </table>
+    <SchedGrid cols={NET_COLS} parts={[{ key: "n", rows: networkCsvRows(netSched) }]} label="Network" empty="No networks yet." flash={editor.flash} />
   {:else if tab === "cut"}
     <!-- The cut list (v0.8 E382): a row a section at a length, then each section's total. -->
-    <table>
-      <thead><tr><th>Section</th><th>Length, mm</th><th>Qty</th><th>Pieces</th></tr></thead>
-      <tbody>
-        {#each cut.rows as r, i (i)}
-          <tr><td>{r.section}</td><td>{r.length}</td><td>{r.count}</td><td>{pieceNumbers(r.pieces)}</td></tr>
-        {:else}
-          <tr><td colspan="4" class="hint">Nothing cut to length on a layout yet.</td></tr>
-        {/each}
-        {#each cut.totals as t (t.section)}
-          <tr><td><b>Total {t.section}</b></td><td><b>{t.length}</b></td><td></td><td></td></tr>
-        {/each}
-      </tbody>
-    </table>
+    <!-- Each section's total after its rows, in bold, as the table had them. -->
+    <SchedGrid
+      cols={[["section", "Section"], ["length", "Length, mm"], ["count", "Qty"], ["pieces", "Pieces"]]}
+      parts={cut.rows.length ? [{ key: "c", rows: [...cut.rows.map((r) => ({ ...r, pieces: pieceNumbers(r.pieces) })), ...cut.totals.map((t) => ({ section: `Total ${t.section}`, length: t.length }))] }] : []}
+      label="Cut list"
+      empty="Nothing cut to length on a layout yet."
+      flash={editor.flash}
+      strong={(_, i) => i >= cut.rows.length} />
   {:else if tab === "labels"}
-    <table>
-      <thead><tr>{#each LABEL_COLS as [, h] (h)}<th>{h}</th>{/each}</tr></thead>
-      <tbody>
-        {#each labels as r (r.id)}
-          <tr>{#each LABEL_COLS as [k] (k)}<td>{r[k]}</td>{/each}</tr>
-        {:else}
-          <tr><td colspan="4" class="hint">No device with a tag laid out on the panel yet.</td></tr>
-        {/each}
-      </tbody>
-    </table>
+    <SchedGrid cols={LABEL_COLS} parts={[{ key: "l", rows: labels }]} label="Device labels" empty="No device with a tag laid out on the panel yet." flash={editor.flash} />
   {:else if tab === "bom"}
-    <table>
-      <thead><tr><th>Surface</th><th>Item</th><th>Maker</th><th>Part number</th><th>Qty</th><th>Unit</th><th>Tags</th></tr></thead>
-      <tbody>
-        {#each bom as r, i (i)}
-          <tr><td>{r.sheet}</td><td>{r.item}</td><td>{r.maker}</td><td>{r.part}</td><td>{r.quantity}</td><td>{r.unit}</td><td>{r.tags}</td></tr>
-        {:else}
-          <tr><td colspan="7" class="hint">Nothing laid out on the panel yet.</td></tr>
-        {/each}
-      </tbody>
-    </table>
+    <SchedGrid cols={[["sheet", "Surface"], ["item", "Item"], ["maker", "Maker"], ["part", "Part number"], ["quantity", "Qty"], ["unit", "Unit"], ["tags", "Tags"]]} parts={[{ key: "b", rows: bom }]} label="Bill of materials" empty="Nothing laid out on the panel yet." flash={editor.flash} />
   {:else}
-    <table class="cables">
-      <thead><tr><th>Plant</th><th>Description</th><th>Cable</th><th>Cores</th></tr></thead>
-      {#each cables as c, i (i)}
-        <tbody>
-          <tr class="cable"><td>{c.plant}</td><td>{c.description}</td><td>{c.cable}</td><td>{c.cores.length}</td></tr>
-          <tr class="sub"><td></td><td colspan="3">
-            <table>
-              <thead><tr><th>Core</th><th>Plant terminal</th><th>Panel end</th><th>Wire</th><th>Size (mm²)</th></tr></thead>
-              <tbody>
-                {#each c.cores as k, j (j)}<tr><td>{k.core}</td><td>{k.plantTerminal}</td><td>{k.panelEnd}</td><td>{k.wire}</td><td>{k.size}</td></tr>{/each}
-              </tbody>
-            </table>
-          </td></tr>
-        </tbody>
-      {:else}
-        <tbody><tr><td colspan="4" class="hint">No field plant wired yet.</td></tr></tbody>
-      {/each}
-    </table>
+    <!-- A cable a heading (its plant, its cable and its cores' count), its cores its rows under it, folding as it did. -->
+    <SchedGrid
+      cols={[["core", "Core"], ["plantTerminal", "Plant terminal"], ["panelEnd", "Panel end"], ["wire", "Wire"], ["size", "Size (mm²)"]]}
+      parts={cables.map((c, i) => ({ key: `c${i}`, head: { label: `${c.plant} · ${c.cable}`, sub: `${c.description ? `${c.description} · ` : ""}${c.cores.length} core${c.cores.length === 1 ? "" : "s"}` }, rows: c.cores }))}
+      label="Cables"
+      empty="No field plant wired yet."
+      flash={editor.flash} />
     <!-- Cables named on wires and screens (v0.6 E48): patch leads and bus cables. -->
     {#if named.length}
       <div class="tabs second">
@@ -378,22 +292,12 @@
         <span class="grow"></span>
         <button onclick={() => download(`${base} named cables.csv`, toCsv(namedCableCsvRows(named), NAMED_CABLE_COLS))}>Download CSV</button>
       </div>
-      <table class="cables">
-        <thead><tr><th>Cable</th><th>Sheet-col</th><th>Cores</th></tr></thead>
-        {#each named as c, i (i)}
-          <tbody>
-            <tr class="cable"><td>{c.cable}</td><td>{c.where}</td><td>{c.cores.length}</td></tr>
-            <tr class="sub"><td colspan="3">
-              <table>
-                <thead><tr><th>Core</th><th>From</th><th>To</th><th>Wire</th><th>Size (mm²)</th></tr></thead>
-                <tbody>
-                  {#each c.cores as k, j (j)}<tr><td>{k.core}</td><td>{k.from}</td><td>{k.to}</td><td>{k.wire}</td><td>{k.size}</td></tr>{/each}
-                </tbody>
-              </table>
-            </td></tr>
-          </tbody>
-        {/each}
-      </table>
+      <SchedGrid
+        cols={[["core", "Core"], ["from", "From"], ["to", "To"], ["wire", "Wire"], ["size", "Size (mm²)"]]}
+        parts={named.map((c, i) => ({ key: `n${i}`, head: { label: c.cable, sub: `${c.where} · ${c.cores.length} core${c.cores.length === 1 ? "" : "s"}` }, rows: c.cores }))}
+        label="Patch leads and bus cables"
+        empty="No patch leads or bus cables yet."
+        flash={editor.flash} />
     {/if}
   {/if}
   </div>
@@ -498,11 +402,6 @@
     margin: 14px 0 6px;
     font-size: 12px;
   }
-  table.tmark th,
-  table.tmark td {
-    padding: 2px 10px 2px 0;
-    vertical-align: top;
-  }
   .tabs {
     display: flex;
     gap: 6px;
@@ -519,23 +418,13 @@
     margin: 0;
     font-size: 14px;
   }
-  .cables tr.cable td {
-    font-weight: 600;
-    border-bottom: none;
-    padding-top: 6px;
-  }
-  .cables tr.sub > td {
-    padding-bottom: 6px;
-  }
-  .cables tr.sub table {
-    font-size: 12px;
-  }
   .check {
     display: flex;
     align-items: center;
     gap: 4px;
     font-size: 13px;
   }
+  /* The test sheets' list, the one table left (v0.9 E424): a row a sheet, each with its own download. */
   table {
     width: 100%;
     border-collapse: collapse;

@@ -179,6 +179,8 @@ export const KEYS = [
   { id: "grid-range", on: ["grid"], key: "Shift+click · Shift+arrows · drag", does: "pick a range of cells", mods: ["shift"] },
   { id: "grid-back", on: ["grid"], key: "Shift+Tab", does: "the cell before", mods: ["shift"] },
   { id: "grid-add", on: ["grid"], key: "Ctrl+click", does: "pick another range as well", mods: ["ctrl"] },
+  // A schedule, read only (v0.9 E424): what's picked copied for a spreadsheet, its column heads first.
+  { id: "grid-copy-heads", on: ["grid"], key: "Ctrl+C", does: "copy, with the column heads" },
 ] as const satisfies readonly KeyRow[];
 
 export type KeyId = (typeof KEYS)[number]["id"];
