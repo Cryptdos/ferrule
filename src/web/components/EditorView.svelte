@@ -55,7 +55,6 @@
   import Props from "./Props.svelte";
   import ProjectDialog from "./ProjectDialog.svelte";
   import ToDrawView from "./ToDrawView.svelte";
-  import StripWindow from "./StripWindow.svelte";
   import AddModuleMenu from "./AddModuleMenu.svelte";
   import AddNetworkMenu from "./AddNetworkMenu.svelte";
   import PanelWindow from "./PanelWindow.svelte";
@@ -148,7 +147,7 @@
   });
   /** Open windows: they don't block the drawing, and several can be open at once. */
   watchUpdates();
-  type DialogName = "panel" | "expectations" | "todraw" | "table" | "distribution" | "checks" | "schedules" | "templates" | "renumber" | "devices" | "settings" | "place" | "project" | "strip" | "chars" | "view3d";
+  type DialogName = "panel" | "expectations" | "todraw" | "table" | "distribution" | "checks" | "schedules" | "templates" | "renumber" | "devices" | "settings" | "place" | "project" | "chars" | "view3d";
   const open: Partial<Record<DialogName, boolean>> = editor.open;
   /** Windows in tiles (design-v0.3 §7), and where a dragged window would go. */
   const inTile = $derived(new Set(leaves(editor.tiles).flatMap((l) => (l.content.type === "window" ? [l.content.name] : []))));
@@ -965,8 +964,8 @@
       </FloatBox>
     {/if}
     {#if editor.splitting}
-      <!-- A strip split into two strips (v0.9 E79), from Draft's Properties or Layout's Split here. -->
-      <SplitStripDialog {editor} after={editor.splitting.after} ga={editor.splitting.ga} onclose={() => (editor.splitting = null)} />
+      <!-- A strip split into two strips (v0.9 E79), from Draft's Properties. -->
+      <SplitStripDialog {editor} after={editor.splitting.after} onclose={() => (editor.splitting = null)} />
     {/if}
     {#if bench === "design" && editor.open.designDuplicate}
       <DuplicateDialog {editor} onclose={() => ((editor.open.designDuplicate = false), (editor.duplicateOf = []))} />
@@ -1136,10 +1135,6 @@
 {/if}
 {#if open.renumber}
   <RenumberDialog {editor} onclose={() => (open.renumber = false)} />
-{/if}
-<!-- A terminal strip's window (v0.8 E316) floats as Terminals does. -->
-{#if open.strip}
-  <StripWindow {editor} onclose={() => toggle("strip")} />
 {/if}
 {#if noPlates}
   <Modal title="Export label plates" store="no-plates" width={440} onclose={() => (noPlates = false)}>

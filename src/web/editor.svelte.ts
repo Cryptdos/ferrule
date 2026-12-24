@@ -12,7 +12,8 @@ import { type PanelView, inView } from "../core/panelview";
 import { OpError, ensurePanel } from "../core/ops";
 import { routePage } from "../core/routing";
 import { routesStale } from "../core/wires";
-import { markGaSeen, syncDetailFrames, syncDoorDevices, syncGaStrips } from "../core/ga";
+import { syncDetailFrames, syncDoorDevices } from "../core/ga";
+import { syncStripNumbers } from "../core/strips";
 import { refreshConductors } from "../core/conductors";
 import { benchOf } from "../core/symbols";
 import { checkProject, findingKey, type Finding } from "../core/checks";
@@ -240,17 +241,10 @@ export class Editor {
     this.terminalsAsk = id;
   }
   /**
-   * A strip being split (v0.9 E79): after which terminal, and from Layout where on the layout. Its window is the
-   * editor's, not Properties', so it isn't held inside the floating box.
+   * A strip being split (v0.9 E79): after which terminal. Its window is the editor's, not Properties', so it isn't held
+   * inside the floating box.
    */
-  splitting: { after: string; ga?: { pageId: string; item: string; at: string } } | null = $state(null);
-  /** The terminal strip its window shows (v0.8 E316), by name. */
-  stripOf: string | null = $state(null);
-  /** Open a terminal strip's window (v0.8 E316): from its *Terminals…* in Layout, or its row in Devices. */
-  openStrip(name: string): void {
-    this.stripOf = name;
-    this.open.strip = true;
-  }
+  splitting: { after: string } | null = $state(null);
   placeSymbol: string | null = $state(null);
   /** A section template waiting to be stamped where you click. */
   stamp: { templateId: string; plant: import("../core/templates").PlantMapping; size: [number, number]; name: string } | null =
@@ -354,14 +348,13 @@ export class Editor {
     }
     // The panel and its surfaces are always there (v0.9 E85).
     ensurePanel(project);
-    syncGaStrips(project);
+    syncStripNumbers(project);
     syncDoorDevices(project);
     this.project = project;
     this.version = version;
     this.pageId = project.pages[0]?.id ?? "";
     this.tiles = sheetLeaf(this.pageId);
     this.activeTile = this.tiles.id;
-    this.markSeen();
     this.runCheck();
   }
 
@@ -464,17 +457,6 @@ export class Editor {
     this.scheduleSave();
   }
 
-  private markSeen(): void {
-    // Worked out on a copy: the project is replaced only where a strip was seen changed (v0.8 E234).
-    const was = this.page;
-    if (!was) return;
-    const page = JSON.parse(JSON.stringify(was));
-    if (markGaSeen(page)) {
-      this.project = { ...this.project, pages: this.project.pages.map((x) => (x === was ? page : x)) };
-      this.scheduleSave();
-    }
-  }
-
   get page() {
     return this.project.pages.find((p) => p.id === this.pageId) ?? this.project.pages[0]!;
   }
@@ -556,8 +538,8 @@ export class Editor {
       const page = draft.pages.find((p) => p.id === this.pageId) ?? draft.pages[0];
       if (page) routePage(getAvoid(), page);
       refreshConductors(draft);
-      // Placed terminal strips follow the schematic (note 45); detail frames follow their details.
-      syncGaStrips(draft);
+      // A strip's numbers follow the schematic (v0.9 E397); detail frames follow their details.
+      syncStripNumbers(draft);
       // Door devices at their devices' sizes (v0.8 E189).
       syncDoorDevices(draft);
       syncDetailFrames(draft);
@@ -651,7 +633,6 @@ export class Editor {
     // One the view doesn't show is shown on the net (v0.9 E116).
     if (to?.surface && !inView(this.panelView, to)) this.panelView = "net";
     this.selection = [];
-    this.markSeen();
   }
 
   /** The sheet a tile shows: the active one follows the sheet being worked on. */

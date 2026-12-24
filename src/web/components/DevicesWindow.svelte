@@ -312,7 +312,6 @@
     const id = rest.join(":");
     if (kind === "el" || kind === "ebar" || kind === "asm") return id;
     if (kind === "plant") return viewsOf(editor.project, id)[0]?.el.id;
-    if (kind === "strip") return editor.project.pages.flatMap((pg) => pg.elements).find((e) => e.symbol === "terminal" && String(e.params.strip ?? "X1") === id)?.id;
     return undefined;
   }
   /** *To library*: a project device the library hasn't, sent with its serial. */

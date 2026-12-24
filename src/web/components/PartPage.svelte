@@ -4,7 +4,7 @@
    * poles, rating, size, colour). Ticked parts are set together with *Set picked to…*. Parts are made and deleted in
    * Draft only; a device is edited in the Devices window (E266).
    */
-  import { deviceRows, deviceSuits, rowNeedsDevice, rowTarget, stripDevices } from "../../core/devicerows";
+  import { deviceRows, deviceSuits, rowNeedsDevice, rowTarget } from "../../core/devicerows";
   import { deviceCell, kindColumns, sizeText, DEVICE_COL_LABELS } from "../../core/devices";
   import { setDevices } from "../../core/ops";
   import type { Editor } from "../editor.svelte";
@@ -23,11 +23,8 @@
   const says = $derived(dev ? kindColumns(dev.kind, [dev]).map((c) => ({ label: DEVICE_COL_LABELS[c], cell: deviceCell(dev, c, dev.kind) })) : []);
   const at = $derived(row ? rowTarget(editor.project, row.key) : undefined);
   const ticked = $derived(editor.deviceTicks.length);
-  /** A strip's terminals by device (v0.9 E214): its page says what they are, and its window is where they're picked. */
-  const strip = $derived(row?.group === "strips" ? stripDevices(editor.project, row.tag) : undefined);
   /** An earth bar (v0.9 E213): its size is worked out, and a device is only for one of a size of its own. */
-  const bySize = $derived(!!row && !strip && !rowNeedsDevice(row));
-  const stripSays = $derived(strip ? (!strip.none && strip.devices.length === 1 ? strip.devices[0]!.device.name : strip.none === strip.terminals ? "no devices yet" : strip.none ? `${strip.none} with no device yet` : `${strip.devices.length} devices`) : "");
+  const bySize = $derived(!!row && !rowNeedsDevice(row));
   /**
    * *Set up* (v0.8 E348): its device in the fly-out, for the part it was opened on: from its page, or from the Picked
    * page (v0.9 E384), over it, the ticks kept, so closing it comes back to the Picked list.
@@ -49,10 +46,10 @@
       <span class="pt-tile"><Icon name="devices" size={18} /></span>
       <div class="pt-ptitle">
         <strong class="pt-tag">{row.tag || row.type}</strong>
-        <span class="pt-sub">{[row.what || row.type, strip ? stripSays : dev ? dev.name : bySize ? "by its size" : "no device yet"].join(" · ")}</span>
+        <span class="pt-sub">{[row.what || row.type, dev ? dev.name : bySize ? "by its size" : "no device yet"].join(" · ")}</span>
       </div>
       <span class="grow"></span>
-      {#if !strip}<button class="icon" class:active={setUp} onclick={() => (setUpFor = setUp ? "" : row.key)} title="Set up: its device, as steps"><Icon name="setup" /></button>{/if}
+      <button class="icon" class:active={setUp} onclick={() => (setUpFor = setUp ? "" : row.key)} title="Set up: its device, as steps"><Icon name="setup" /></button>
       <!-- Its *···* (v0.9 E57, P4, P5): what's needed now and then, not a text button among the icons. -->
       <span class="menu" use:dismiss={{ isOpen: () => menu, close: () => (menu = false) }}>
         <button class="icon" class:active={menu} aria-label="More" title="Go to it on the drawing" aria-haspopup="menu" onclick={() => (menu = !menu)}><Icon name="more" /></button>
@@ -63,24 +60,6 @@
         {/if}
       </span>
     </div>
-    {#if strip}
-    <!-- A strip has no device of its own (v0.9 E214): what its terminals are, and the one place they're picked (R6). -->
-    <div class="pt-card">
-      <div class="pt-chead">
-        <span class="pt-tile sm"><Icon name="devices" size={14} /></span>
-        <strong>Its terminals</strong>
-        <span class="pt-q" title="A strip is built of its terminals, so each of them has a device and the strip has none. They're picked in its window, with its ends, its markers and its jumpers">?</span>
-        <span class="grow"></span>
-        <button onclick={() => editor.openStrip(row.tag)} title="Its terminals' devices, and its ends and markers, in the strip's window">Terminals…</button>
-      </div>
-      <div class="cbody">
-        <div class="says">
-          {#each strip.devices as d (d.device.id)}<div class="kv"><span class="n">{d.n} ×</span><span>{d.device.name}</span></div>{/each}
-          {#if strip.none}<div class="kv"><span class="n">{strip.none} ×</span><span class="unset">no device yet</span></div>{/if}
-        </div>
-      </div>
-    </div>
-    {:else}
     <div class="pt-card">
       <div class="pt-chead">
         <span class="pt-tile sm"><Icon name="devices" size={14} /></span>
@@ -113,12 +92,11 @@
         {/if}
       </div>
     </div>
-    {/if}
   {:else}
     <p class="hint">Pick a part in the list to see its page: its device, and what its device says. {#if ticked}{ticked} ticked: with more ticked, <em>What they share</em> on their page gives them all one device.{/if} Parts are made and deleted in Draft.</p>
   {/if}
 </div>
-{#if fly && fly.group !== "strips"}
+{#if fly}
   <!-- Its device as steps (v0.8 E348), and only them (v0.9 E334: no tab bar; its device was edited on a second tab, a
        second place for what's the Devices window's, R48). Once one is picked, *Edit in Devices →*, as a point's says. -->
   <Flyout title="Part: {fly.tag || fly.type}" hint="{fly.what || fly.type} · Esc closes it" icon="devices" onclose={() => (setUpFor = "")} done>
@@ -194,11 +172,6 @@
     display: flex;
     flex-direction: column;
     gap: 3px;
-  }
-  .n {
-    min-width: 42px;
-    text-align: right;
-    font-variant-numeric: tabular-nums;
   }
   .kv {
     display: flex;

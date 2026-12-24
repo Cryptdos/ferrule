@@ -8,7 +8,7 @@
    * at once with *Set picked to…*; a line picked shows its page. Parts are made and deleted in Draft only. The devices
    * themselves are in the Devices window (v0.8 E266).
    */
-  import { DEVICE_GROUPS, deviceRows, rowHasDevice, rowLeft, rowPlaced, stripDevices, type DeviceRow } from "../../core/devicerows";
+  import { DEVICE_GROUPS, deviceRows, rowLeft, rowPlaced, type DeviceRow } from "../../core/devicerows";
   import { markOf, type Mark } from "../checkdots";
   import { elementFlags } from "../checkdots";
   import type { Editor } from "../editor.svelte";
@@ -82,13 +82,13 @@
   }
   const groups = $derived(DEVICE_GROUPS.map((g) => ({ ...g, rows: rows.filter((r) => r.group === g.key).sort(order) })).filter((g) => g.rows.length));
 
-  /** Its groups and rows for the parent list (v0.9 E383): a strip's are never ticked (v0.9 E214). */
+  /** Its groups and rows for the parent list (v0.9 E383). */
   const listGroups: ListGroup[] = $derived(
     groups.map((g) => ({
       key: g.key,
-      tickable: g.key !== "strips",
+      tickable: true,
       tickTitle: "Tick every line in the group",
-      rows: g.rows.map((r) => ({ key: r.key, tag: r.tag, what: r.what, mark: markFor(r), picked: editor.designPick.row === r.key, ticked: ticked(r.key), tickable: g.key !== "strips" })),
+      rows: g.rows.map((r) => ({ key: r.key, tag: r.tag, what: r.what, mark: markFor(r), picked: editor.designPick.row === r.key, ticked: ticked(r.key), tickable: true })),
     })),
   );
   /** Folded groups, by key. Not saved. */
@@ -128,27 +128,26 @@
 
   /**
    * A row clicked (v0.9 E325, P18): picked and its page opened; with Ctrl, ticked or unticked; with Shift, the range from
-   * the last one ticked ticked, along the rows as they're shown. A strip's rows are never ticked (v0.9 E214).
+   * the last one ticked ticked, along the rows as they're shown.
    */
   let anchor = "";
-  const shownKeys = $derived(groups.filter((g) => g.key !== "strips" && !folded.includes(g.key)).flatMap((g) => g.rows.map((r) => r.key)));
+  const shownKeys = $derived(groups.filter((g) => !folded.includes(g.key)).flatMap((g) => g.rows.map((r) => r.key)));
   function pickRow(key: string, e?: MouseEvent) {
     const r = every.find((x) => x.key === key)!;
-    const tickable = !r.key.startsWith("strip:");
-    if (e && tickable && held(e, "list-tick")) {
+    if (e && held(e, "list-tick")) {
       tick(r.key, !ticked(r.key));
       anchor = r.key;
       return;
     }
-    if (e && tickable && held(e, "list-range")) {
+    if (e && held(e, "list-range")) {
       const from = shownKeys.indexOf(anchor || editor.designPick.row || r.key);
       const to = shownKeys.indexOf(r.key);
       if (from >= 0 && to >= 0) editor.deviceTicks = [...new Set([...editor.deviceTicks, ...shownKeys.slice(Math.min(from, to), Math.max(from, to) + 1)])];
       return;
     }
-    // A plain click (v0.9 E386): the ticks let go, that one ticked and its page open, as the plant list's (E325); a
-    // strip's row is never ticked (DE-135). It left the ticks, so the Picked page stayed.
-    editor.deviceTicks = tickable ? [r.key] : [];
+    // A plain click (v0.9 E386): the ticks let go, that one ticked and its page open, as the plant list's (E325). It
+    // left the ticks, so the Picked page stayed.
+    editor.deviceTicks = [r.key];
     editor.designPick = { plant: [], row: r.key };
     anchor = r.key;
   }
@@ -228,13 +227,7 @@
   {/snippet}
   {#snippet third(lr: ListRow)}
     {@const r = every.find((x) => x.key === lr.key)!}
-    {#if r.key.startsWith("strip:")}
-      <!-- A strip's devices are its terminals' (v0.8 E316): its row opens its window. -->
-      {@const none = stripDevices(editor.project, r.tag).none}
-      <button class="strip" onclick={(e) => (e.stopPropagation(), editor.openStrip(r.key.slice(6)))} title="Its terminals' devices, and its ends and markers, in the strip's window"
-        >{rowHasDevice(r) ? (r.device?.name ?? "Terminals…") : `Terminals… (${none} with none)`}</button
-      >
-    {:else if !r.device && !rowLeft(r)}
+    {#if !r.device && !rowLeft(r)}
       <!-- An earth bar needs none (v0.9 E213): its size is worked out. -->
       <span class="dev" title="Its size is worked out from its thread and its ways: a device is only for a bar of a size of its own">by its size</span>
     {:else}
@@ -264,9 +257,8 @@
   .left.error {
     color: var(--error);
   }
-  /* Its third cell: its device as text, cut short in its column, or a strip's button. */
-  .dev,
-  button.strip {
+  /* Its third cell: its device as text, cut short in its column. */
+  .dev {
     min-width: 0;
     font-size: 12px;
     overflow: hidden;
@@ -278,9 +270,6 @@
   }
   .dev.none {
     color: var(--text-3);
-  }
-  button.strip {
-    text-align: left;
   }
   /* The ticked rows' bar (v0.8 E348), under the list's head. */
   .bar.picked {

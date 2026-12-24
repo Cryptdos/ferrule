@@ -107,7 +107,7 @@
   import { routePage } from "../../core/routing";
   import { stampTemplate } from "../../core/templates";
   import { leftOutText } from "../../core/copy";
-  import { doorOwner, itemStrip, detailAround, lampColourOf, withRailKit, doorDevicePart, handleTie, dragGaps, gapMove, nextAtPitch, nextOnRail, placedParts, railMidway, rowGap, trunkingRun, onTrunking, plateTag } from "../../core/ga";
+  import { doorOwner, detailAround, lampColourOf, withRailKit, doorDevicePart, handleTie, dragGaps, gapMove, nextAtPitch, nextOnRail, placedParts, railMidway, rowGap, trunkingRun, onTrunking, plateTag } from "../../core/ga";
   import { deviceFigureLines, deviceOver, loadFigureLines, overRating, placeFigures, supplyFigureLines } from "../../core/supplyload";
   import { placeShot } from "../../core/shots";
   import { distanceToRoute, dragLeg, fanIn, fractionAlong, nearestPointOnRoute, routeOf, simpleRoute, simplifyRoute } from "../../core/wires";
@@ -874,7 +874,7 @@
     const it = (page.gaItems ?? []).find((x) => x.id === editor.selection[0]);
     // A frame's size comes from its detail and its scale; a door device's from its device (v0.8 E189).
     // An earth bar's from its thread and ways (v0.8 E254), a terminal strip's from its blocks (v0.9 E123), and any other part's with a device from that (v0.9 E92): no handle.
-    if (it && (it.kind === "dim" || it.kind === "frame" || it.kind === "earthbar" || doorDevicePart(editor.project, it) || partDeviceSize(editor.project, it) || itemStrip(editor.project, it))) return null;
+    if (it && (it.kind === "dim" || it.kind === "frame" || it.kind === "earthbar" || doorDevicePart(editor.project, it) || partDeviceSize(editor.project, it))) return null;
     if (!it) return null;
     const r = gaRect(it);
     return it && r ? { it, at: handleAt(it, r) } : null;
@@ -1140,7 +1140,7 @@
       if (!n) return null;
       return { x: n.cx - pl.w / 2, y: n.cy - pl.h / 2, w: pl.w, h: pl.h, pitch: { from: [last.x + last.w / 2, last.y + last.h / 2], to: [n.cx, n.cy], mm: n.pitch } };
     }
-    const nr = nextOnRail(page, last, pl);
+    const nr = nextOnRail(page, last, pl, editor.project);
     return nr && !("full" in nr) ? { ...nr, w: pl.w, h: pl.h } : null;
   });
   /** Whether the pointer is on the offered place: within its size again round it. */
@@ -1165,7 +1165,7 @@
         editor.gaPlace = next;
         // At a rail's end the next is picked up free (v0.8 E196).
         const it = placed ? (page.gaItems ?? []).find((i) => i.id === placed) : undefined;
-        const full = next && it && !doorDevicePart(editor.project, it) ? nextOnRail(page, it, next) : null;
+        const full = next && it && !doorDevicePart(editor.project, it) ? nextOnRail(page, it, next, editor.project) : null;
         editor.flash(
           next
             ? `Placed. Picked up ${next.label}${full && "full" in full ? ": the rail is full, click where it goes" : ": click to place it"}`
@@ -3381,7 +3381,7 @@
             <!-- Over the layout (v0.8 E225), so a label plate doesn't hide the outlines of the devices on it. -->
             <rect class="sel through" x={r.x - 0.3} y={r.y - 0.3} width={r.w + 0.6} height={r.h + 0.6} />
             <!-- No corner square on a door device: it's its device's size (v0.8 E189); nor on an earth bar (E254), a terminal strip (v0.9 E123) or any other part with a device (v0.9 E92). -->
-            {#if editor.selection.length === 1 && it.kind !== "frame" && it.kind !== "dim" && it.kind !== "earthbar" && !doorDevicePart(editor.project, it) && !partDeviceSize(editor.project, it) && !itemStrip(editor.project, it)}
+            {#if editor.selection.length === 1 && it.kind !== "frame" && it.kind !== "dim" && it.kind !== "earthbar" && !doorDevicePart(editor.project, it) && !partDeviceSize(editor.project, it)}
               {@const at = handleAt(it, r)}
               <rect class="handle" x={at[0] - grip / 2} y={at[1] - grip / 2} width={grip} height={grip} />
               <!-- A rail's or trunking's second handle, at its start (v0.8 E379). -->
