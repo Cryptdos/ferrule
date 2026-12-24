@@ -12,16 +12,16 @@
  * a switchable level's fuse carrier or knife with its plug-in points either side, else the level's plug-in points in its
  * jumper channel.
  */
-import type { TermConn, TermFn, TermLevel } from "./model";
-import type { BuiltPiece } from "./strips";
-import { levelConns } from "./strips";
+import type { Project, TermConn, TermFn, TermLevel } from "./model";
+import type { BuiltPiece, PlacedStrip } from "./strips";
+import { blockSetup, levelConns, stripSettingsOf } from "./strips";
 import { stackOf, switchable, type TermStack } from "./termrules";
 import { TERMINAL_CSS } from "./models3d";
 
 /** One shape of a piece, in mm in the piece's own place (see above). */
 export type TermShape =
   | { t: "rect"; x: number; y: number; w: number; h: number; fill: string; stroke?: string; sw?: number; rx?: number; role?: string }
-  | { t: "circle"; cx: number; cy: number; r: number; fill: string; stroke?: string; sw?: number }
+  | { t: "circle"; cx: number; cy: number; r: number; fill: string; stroke?: string; sw?: number; role?: string }
   | { t: "line"; x1: number; y1: number; x2: number; y2: number; stroke: string; sw: number }
   | { t: "text"; x: number; y: number; text: string; size: number; fill: string; turn?: boolean; role?: string };
 
@@ -88,9 +88,11 @@ function sideConns(l: TermLevel): { field: TermConn[]; panel: TermConn[] } {
 
 /**
  * A block's shapes (v0.9 E403): `numbers` gives each level's marker text, upper first; `markers` the side they go;
- * `connection` the block's own or its strip's.
+ * `connection` the block's own or its strip's. Drawn on a layout and in the pack (v0.9 E413) as in the window, but for
+ * what a print can't read: `opts.middle` false leaves out the middle's rows (the numbers' line, E361, is there, a fuse
+ * or a knife marked beside its own number), `opts.text` false the markers' words (too small at a layout's scale).
  */
-export function blockShapes(p: Pick<BuiltPiece, "w" | "h" | "colour">, levels: readonly TermLevel[], connection: "push" | "screw", size: number, numbers: readonly string[], markers: "field" | "panel" = "field"): TermShape[] {
+export function blockShapes(p: Pick<BuiltPiece, "w" | "h" | "colour">, levels: readonly TermLevel[], connection: "push" | "screw", size: number, numbers: readonly string[], markers: "field" | "panel" = "field", opts: { middle?: boolean; text?: boolean } = {}): TermShape[] {
   const out: TermShape[] = [];
   const w = p.w;
   const n = Math.max(1, levels.length);
@@ -124,7 +126,7 @@ export function blockShapes(p: Pick<BuiltPiece, "w" | "h" | "colour">, levels: r
       if (marker) {
         const my = side === "field" ? y : y - markerH;
         out.push({ t: "rect", x: mx, y: my, w: mw, h: markerH, fill: ink.marker, stroke: ink.edge, sw: 0.12, rx: 0.3, role: "marker" });
-        const text = numbers[k] ?? "";
+        const text = opts.text === false ? "" : (numbers[k] ?? "");
         if (text) out.push({ t: "text", x: w / 2, y: my + markerH / 2, text, size: Math.min(markerH * 0.62, mw * 0.8, 2.6), fill: ink.markerText, turn: markerH > mw, role: "number" });
         y += dir * (markerH + 0.5);
       }
@@ -144,6 +146,7 @@ export function blockShapes(p: Pick<BuiltPiece, "w" | "h" | "colour">, levels: r
       }
     }
   });
+  if (opts.middle === false) return out;
   // The middle: a row a level, upper first, field side first.
   const rows = levels.flatMap((l, k) => (switchable(l.fn) ? [{ k, kind: "switch" as const, fn: l.fn }, { k, kind: "channel" as const, fn: l.fn }] : [{ k, kind: "channel" as const, fn: l.fn }]));
   const rowH = (b.core * 2) / Math.max(1, rows.length);
@@ -180,8 +183,12 @@ export function channelY(h: number, levels: readonly { fn: TermFn }[], level: nu
   return -b.core + (Math.max(0, i) + 0.5) * rowH;
 }
 
-/** An end bracket's shapes (v0.9 E406's, generated): its body, a screw at each end, and the strip's name on it where it shows it. */
-export function bracketShapes(w: number, h: number, name: string): TermShape[] {
+/**
+ * An end bracket's shapes (v0.9 E406's, generated): its body, and the strip's name on it as a group marker where it
+ * shows it. **By the blocks it holds** (ruled 24 Dec 2026, 11:27, v0.9 E413): a screw strip's bracket is screwed down,
+ * a screw at each end; a push-in strip's clips on, a release slot at each end in their place. Generic shapes (R45).
+ */
+export function bracketShapes(w: number, h: number, name: string, connection: "push" | "screw" = "screw", text = true): TermShape[] {
   const ink = TERM_INK;
   const out: TermShape[] = [
     { t: "rect", x: 0, y: -h / 2, w, h, fill: ink.bracket, stroke: ink.edge, sw: 0.22, rx: 0.6, role: "bracket" },
@@ -189,14 +196,45 @@ export function bracketShapes(w: number, h: number, name: string): TermShape[] {
   ];
   for (const s of [-1, 1]) {
     const cy = s * (h / 2 - Math.min(4, h * 0.08));
-    out.push({ t: "circle", cx: w / 2, cy, r: Math.min(1.6, w * 0.22), fill: ink.screw, stroke: ink.edge, sw: 0.12 });
-    out.push({ t: "line", x1: w / 2 - 1, y1: cy, x2: w / 2 + 1, y2: cy, stroke: ink.edge, sw: 0.2 });
+    if (connection === "screw") {
+      out.push({ t: "circle", cx: w / 2, cy, r: Math.min(1.6, w * 0.22), fill: ink.screw, stroke: ink.edge, sw: 0.12, role: "screw" });
+      out.push({ t: "line", x1: w / 2 - 1, y1: cy, x2: w / 2 + 1, y2: cy, stroke: ink.edge, sw: 0.2 });
+    } else out.push({ t: "rect", x: w * 0.3, y: cy - Math.min(1.2, h * 0.03), w: w * 0.4, h: Math.min(2.4, h * 0.06), fill: ink.slot, stroke: ink.edge, sw: 0.1, rx: 0.3, role: "clip" });
   }
   if (name) {
     out.push({ t: "rect", x: w * 0.24, y: -h * 0.22, w: w * 0.52, h: h * 0.44, fill: ink.marker, stroke: ink.edge, sw: 0.1, rx: 0.3, role: "group" });
-    out.push({ t: "text", x: w / 2, y: 0, text: name, size: Math.min(w * 0.42, 3.2), fill: ink.markerText, turn: true, role: "group" });
+    if (text) out.push({ t: "text", x: w / 2, y: 0, text: name, size: Math.min(w * 0.42, 3.2), fill: ink.markerText, turn: true, role: "group" });
   }
   return out;
+}
+
+/**
+ * Where a strip's up is, as mounted (v0.9 E413's tag, B, ruled 07:29 to 07:38): its field side (22 Dec), toward the
+ * rail's top on a level rail; on an upright one to its right, as the 22 Dec board draws it (*field to the right*) and the
+ * rail's 3D arrow points (v0.9 E403): the strip as the Terminals window draws it, turned a quarter clockwise, its start
+ * at the rail's top.
+ */
+export const stripUp = (upright: boolean): "up" | "right" => (upright ? "right" : "up");
+
+/** Where a strip's field side is (v0.9 E413): its up where a terminal of it is at the boundary; one with none (both sides panel wiring) has none. */
+export function stripFieldSide(upright: boolean, hasField: boolean): "up" | "right" | null {
+  return hasField ? stripUp(upright) : null;
+}
+
+/**
+ * A strip piece's shapes (v0.9 E413): the one geometry the Terminals window, the layouts and the pack's strip pictures
+ * draw, each at its own scale. A block from its setup (`numbers` its levels' marker words, upper first); a bracket by its
+ * connection, its height `tall` at most; a plate in its block's profile; a partition standing proud. `middle` and `text`
+ * as `blockShapes` takes them: a layout and the pack leave both out, for what they can't read.
+ */
+export function stripPieceShapes(project: Project, ps: Pick<PlacedStrip, "rs" | "pieces">, p: BuiltPiece, opts: { numbers?: readonly string[]; middle?: boolean; text?: boolean; tall?: number } = {}): TermShape[] {
+  const st = stripSettingsOf(project, ps.rs.strip);
+  if (p.kind === "bracket") return bracketShapes(p.w, Math.min(opts.tall ?? Infinity, (Math.max(0, ...ps.pieces.map((q) => q.h)) || 45) * 0.86), st.group ? ps.rs.strip : "", st.connection, opts.text !== false);
+  if (p.kind === "plate") return p.partition ? partitionShapes(p.w, p.h) : plateShapes(p.w, p.h, Math.max(1, p.fns.length), p.colour);
+  if (p.kind !== "block" || p.piece?.kind !== "block") return [];
+  const b = p.piece;
+  const setup = blockSetup(project, ps.rs.strip, b);
+  return blockShapes(p, b.levels, setup.connection, setup.size, opts.numbers ?? [], st.markers === "panel" ? "panel" : "field", { ...(opts.middle === false ? { middle: false } : {}), ...(opts.text === false ? { text: false } : {}) });
 }
 
 /** An end plate's shapes: a thin plate in the block's profile and colour, its steps marked as the block's. */
