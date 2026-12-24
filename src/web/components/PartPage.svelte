@@ -13,6 +13,9 @@
   import Flyout from "./Flyout.svelte";
   import Icon from "./Icon.svelte";
   import { dismiss } from "../dismiss";
+  import { railTitle, stripPlacedSaid, stripsPlaced } from "../../core/termtable";
+  import { stripTerminals, numberSeats } from "../../core/strips";
+  import { displayTag } from "../../core/tags";
 
   let { editor }: { editor: Editor } = $props();
 
@@ -33,6 +36,13 @@
   const setUp = $derived(!!row && setUpFor === row.key);
   const fly = $derived(setUpFor ? rows.find((r) => r.key === setUpFor) : undefined);
   let menu = $state(false);
+  /** A terminal strip's row (v0.9 E411): its numbers placed, where it's laid, and Terminals…. */
+  const stripRow = $derived(editor.designPick.row?.startsWith("strip:") ? stripsPlaced(editor.project).find((s) => `strip:${s.strip}` === editor.designPick.row) : undefined);
+  const unplaced = $derived.by(() => {
+    if (!stripRow) return [];
+    const seats = numberSeats(editor.project);
+    return stripTerminals(editor.project, stripRow.strip).filter((e) => !seats.has(e.id)).map((e) => displayTag(e, editor.project));
+  });
 </script>
 
 <div class="prow">
@@ -40,6 +50,26 @@
   {#if editor.deviceTicks.length > 1}
     <!-- Several ticked (v0.9 E364, E367): the page lists them, a row each. -->
     <PartsPicked {editor} onsetup={(k) => (setUpFor = k)} />
+  {:else if stripRow}
+    {@const s = stripRow}
+    <!-- A terminal strip (v0.9 E411, ruled 13:27): its numbers are Draft's, its blocks the Terminals window's. -->
+    <div class="pt-phead">
+      <span class="pt-tile"><Icon name="terminals" size={18} /></span>
+      <div class="pt-ptitle">
+        <strong class="pt-tag">{s.strip}</strong>
+        <span class="pt-sub">Terminal strip · {stripPlacedSaid(s)}</span>
+      </div>
+      <span class="grow"></span>
+      <button onclick={() => editor.openStrips(s.rails[0]?.page.id ?? "", s.rails[0]?.rail.id ?? "", s.strip)} title="This strip in the Terminals window, where its blocks are edited">Terminals…</button>
+    </div>
+    <div class="pt-card">
+      <div class="cbody">
+        <div class="kv"><span class="k">Laid on</span><span>{s.rails.length ? s.rails.map((r) => railTitle(editor.project, r.page, r.rail)).join("; ") : "No rail yet: Terminals… lays it"}</span></div>
+        <div class="kv"><span class="k">Numbers</span><span>{s.placed} of {s.numbers} placed on its blocks</span></div>
+        {#if unplaced.length}<div class="kv"><span class="k">Not placed</span><span>{unplaced.join(", ")}</span></div>{/if}
+        <p class="hint">Its numbers, strip and functions are Draft's; its blocks are set up in Terminals. No device is picked for it.</p>
+      </div>
+    </div>
   {:else if row}
     <!-- Its head (v0.8 E348): its tag, a line saying what it is and its device, and its icon buttons. -->
     <div class="pt-phead">

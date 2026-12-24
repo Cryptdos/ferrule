@@ -16,7 +16,7 @@ import { termsText } from "./points";
 import { displayTag, elementTexts, partTag } from "./tags";
 import { address, printedTerminal } from "./xref";
 import { contactorBlock, deviceById, earthBarSize, gaItemDevice, gaWords, partSays, plateTag } from "./ga";
-import { levelNumbers, placedStrips, stripBom, stripNames, stripSettingsOf, stripTerminals } from "./strips";
+import { CONN_LABELS, levelName, levelNumbers, numberSeats, placedStrips, stripBom, stripNames, stripSettingsOf, stripTerminals } from "./strips";
 import { controllerName, controllerOfModule, controllersInOrder, moduleTypeName, pointLabel, viewsOf } from "./modules";
 import { formLabel, pointOfPin, printedPin } from "./points";
 import { terminalLabel } from "./terminals";
@@ -30,6 +30,10 @@ import { conductorBand } from "./supplies";
 interface TerminalRow {
   strip: string;
   terminal: string;
+  /** The block it's placed on (v0.9 E411): its number on its strip, its level on a block of two or three; "" on none. */
+  block: string;
+  /** Its connection on the block (v0.9 E411): *Field 1*, *Panel 2*; "" on none. */
+  connection: string;
   where: string;
   wire: string;
   internal: string;
@@ -113,6 +117,8 @@ export function natural(a: string, b: string) {
 
 export function terminalSchedule(project: Project): TerminalRow[] {
   const rows: TerminalRow[] = [];
+  // Where each number's placed (v0.9 E411): its block and connection, read from its strip's rail.
+  const seats = numberSeats(project);
   for (const page of project.pages) {
     const byId = new Map(page.elements.map((e) => [e.id, e]));
     for (const el of page.elements) {
@@ -132,9 +138,12 @@ export function terminalSchedule(project: Project): TerminalRow[] {
         const field = o ? o.zone === "external" : false;
         (field || (page.boundaryY === null && mine[1] === "2") ? external : internal).push(name);
       }
+      const seat = seats.get(el.id);
       rows.push({
         strip: String(el.params.strip ?? "X1"),
         terminal: displayTag(el, project),
+        block: seat ? `${seat.no}${seat.block.levels.length > 1 ? `, ${levelName(seat.block.levels.length, seat.level).toLowerCase()}` : ""}` : "",
+        connection: seat ? CONN_LABELS[seat.conn] : "",
         where: address(page, el.pos),
         wire,
         internal: internal.join(", "),
@@ -144,6 +153,18 @@ export function terminalSchedule(project: Project): TerminalRow[] {
   }
   return rows.sort((a, b) => natural(a.strip, b.strip) || natural(a.terminal, b.terminal));
 }
+
+/** The Terminals schedule's columns (v0.9 E411: its block and connection after its number), its table's and its CSV's. */
+export const TERMINAL_COLS: [keyof TerminalRow, string][] = [
+  ["strip", "Strip"],
+  ["terminal", "Terminal"],
+  ["block", "Block"],
+  ["connection", "Connection"],
+  ["where", "Sheet-col"],
+  ["wire", "Wire"],
+  ["internal", "Internal"],
+  ["external", "External"],
+];
 
 /** What a terminal does (v0.9 E101): what its wires go to on each side, and where it's drawn (*25 · 37*). */
 interface TerminalDoes {

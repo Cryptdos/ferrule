@@ -3,7 +3,7 @@
 </script>
 
 <script lang="ts">
-  import { CABLE_COLS, NAMED_CABLE_COLS, POINTS_COLS, billOfMaterials, cutList, pieceNumbers, cableCsvRows, cableSchedule, namedCableCsvRows, namedCables, groupMarkers, ioSchedule, terminalMarkerRows, terminalMarkers, plantPointsSchedule, pointsSchedule, terminalSchedule, toCsv, wireMarkers } from "../../core/schedules";
+  import { CABLE_COLS, NAMED_CABLE_COLS, POINTS_COLS, billOfMaterials, cutList, pieceNumbers, cableCsvRows, cableSchedule, namedCableCsvRows, namedCables, groupMarkers, ioSchedule, terminalMarkerRows, terminalMarkers, plantPointsSchedule, pointsSchedule, terminalSchedule, TERMINAL_COLS, toCsv, wireMarkers } from "../../core/schedules";
   import type { Editor } from "../editor.svelte";
   import Modal from "./Modal.svelte";
   import Icon from "./Icon.svelte";
@@ -69,7 +69,7 @@
     {
       group: "Wiring",
       rows: [
-        { key: "terminals", name: "Terminals", line: "every terminal, strip by strip", says: "Every terminal, strip by strip: its place, its wire, and what it joins inside and outside", count: terms.length },
+        { key: "terminals", name: "Terminals", line: "every terminal, strip by strip", says: "Every terminal, strip by strip: its block and connection, its place, its wire, and what it joins inside and outside", count: terms.length },
         { key: "cables", name: "Cables", line: "field cables, their cores under each", says: "Field cables, one row a cable with its cores under it, and the cables named on wires and screens", count: cables.length + named.length },
         { key: "markers", name: "Markers", line: "wire, core and strip markers, to print", says: "Wire and core markers, one per wire end, and terminal strips' markers, for a marker supplier", count: markers.length },
       ],
@@ -155,7 +155,7 @@
         onclick={() =>
           download(
             `${base} terminals.csv`,
-            toCsv(terms, [["strip", "Strip"], ["terminal", "Terminal"], ["where", "Sheet-col"], ["wire", "Wire"], ["internal", "Internal"], ["external", "External"]]),
+            toCsv(terms, TERMINAL_COLS),
           )}>Download CSV</button
       >
     {:else if tab === "markers"}
@@ -212,10 +212,11 @@
   </p>{/if}
   {#if tab === "terminals"}
     <table>
-      <thead><tr><th>Strip</th><th>Terminal</th><th>Sheet-col</th><th>Wire</th><th>Internal</th><th>External</th></tr></thead>
+      <!-- Each number's block and connection (v0.9 E411), after its number: the columns its CSV has. -->
+      <thead><tr>{#each TERMINAL_COLS as [, h] (h)}<th>{h}</th>{/each}</tr></thead>
       <tbody>
         {#each terms as r, i (i)}
-          <tr><td>{r.strip}</td><td>{r.terminal}</td><td>{r.where}</td><td>{r.wire}</td><td>{r.internal}</td><td>{r.external}</td></tr>
+          <tr>{#each TERMINAL_COLS as [k] (k)}<td>{r[k]}</td>{/each}</tr>
         {/each}
       </tbody>
     </table>

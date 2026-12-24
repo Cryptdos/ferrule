@@ -1,0 +1,73 @@
+// v0.9 E411 (2 of 3): Design's Parts and Schedules read the rail (ruled 13:27 to 17:28). A strip's row says how many of
+// its numbers are placed (X1 · 15 of 17 placed, rail 5), with Terminals…; the Terminals schedule adds each number's block
+// and connection; the bill counts markers, group markers and fuse holders, exotic not marked (V24).
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { buildKs01 } from "../bench/ks01";
+import type { Project } from "./model";
+import { stripPlacedSaid, stripsPlaced } from "./termtable";
+import { TERMINAL_COLS, billOfMaterials, terminalSchedule } from "./schedules";
+import { placedStrips, stripBom } from "./strips";
+
+const src = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
+const ks = () => (buildKs01(null) as { project: Project }).project;
+
+describe("v0.9 E411: Design's Parts, a row a strip", () => {
+  test("how many of its numbers are placed, and the rail it's on", () => {
+    const p = ks();
+    const said = Object.fromEntries(stripsPlaced(p).map((s) => [s.strip, stripPlacedSaid(s)]));
+    expect(said).toMatchObject({ X0: "28 of 32 placed, rail 3", X5: "11 of 11 placed, rail 4", X22: "7 of 7 placed, rail 10", X12: "0 of 7 placed, on no rail" });
+    expect(said.X19).toBe("4 of 4 placed, rail 9");
+  }, 120000);
+  test("on two rails, both said", () => {
+    expect(stripPlacedSaid({ strip: "X1", numbers: 17, placed: 15, rails: [3, 5].map((no) => ({ no }) as never) })).toBe("15 of 17 placed, rails 3 and 5");
+  });
+  test("the list: a Terminal strips group, never ticked, Terminals… in its device's place; its page", () => {
+    const list = src("../web/components/DevicesView.svelte");
+    expect(list).toContain('key: "strips",');
+    expect(list).toContain("tickable: false,");
+    expect(list).toContain("<span class=\"gname\">Terminal strips ({stripsShown.length})</span>");
+    expect(list).toContain("onclick={(e) => { e.stopPropagation(); openStrip(s); }}>Terminals…</button>");
+    const page = src("../web/components/PartPage.svelte");
+    expect(page).toContain('<span class="pt-sub">Terminal strip · {stripPlacedSaid(s)}</span>');
+    expect(page).toContain("editor.openStrips(s.rails[0]?.page.id ?? \"\", s.rails[0]?.rail.id ?? \"\", s.strip)");
+  });
+});
+
+describe("v0.9 E411: the Terminals schedule, each number's block and connection", () => {
+  test("its columns, the table's and the CSV's", () => {
+    expect(TERMINAL_COLS.map(([, h]) => h)).toEqual(["Strip", "Terminal", "Block", "Connection", "Sheet-col", "Wire", "Internal", "External"]);
+    const dlg = src("../web/components/SchedulesDialog.svelte");
+    expect(dlg).toContain("toCsv(terms, TERMINAL_COLS)");
+    expect(dlg).toContain("{#each TERMINAL_COLS as [, h] (h)}<th>{h}</th>{/each}");
+  });
+  test("a number's block, its level on a block of two or three, and its connection; blank on none", () => {
+    const p = ks();
+    const by = Object.fromEntries(terminalSchedule(p).map((r) => [r.terminal, [r.block, r.connection]]));
+    expect(by["1-68"]).toEqual(["10", "Field 1"]);
+    expect(by["28-66"]).toEqual(["5, upper", "Field 1"]);
+    expect(by["41-14"]).toEqual(["1, middle", "Field 1"]);
+    expect(by["41-25A"]).toEqual(["4, lower", "Field 1"]);
+    expect(by["35-11"]).toEqual(["", ""]);
+  }, 120000);
+});
+
+describe("v0.9 E411: the bill, by setup and generic name (V19)", () => {
+  test("a strip's markers by pitch, its group markers apart, and a fuse holder a fused level", () => {
+    const p = ks();
+    const bom = (s: string) => Object.fromEntries(placedStrips(p).filter((q) => q.rs.strip === s).flatMap((q) => stripBom(p, q.rs, q.pieces).map((l) => [l.what, l.n])));
+    expect(bom("X6")).toMatchObject({ "Terminal marker, 5.1 mm": 4, "Terminal marker, 8 mm": 2, "Fuse holder, for a fused terminal": 1 });
+    expect(bom("X7")).toMatchObject({ "Group marker, 8 mm": 2, "Terminal marker, 6.1 mm": 4 });
+    expect(bom("X22")).toMatchObject({ "Terminal marker, 5.1 mm": 7, "Fuse holder, for a fused terminal": 2 });
+    expect(bom("X0")["Group marker, 8 mm"]).toBeUndefined();
+  }, 120000);
+  test("on Schedules' bill, each counted with its strips in Tags; exotic isn't marked (V24)", () => {
+    const p = ks();
+    const rows = billOfMaterials(p);
+    const row = (item: string) => rows.find((r) => r.item === item);
+    expect(row("Fuse holder, for a fused terminal")).toMatchObject({ quantity: 4, tags: "X0 X6 X22" });
+    expect(row("Group marker, 8 mm")).toMatchObject({ quantity: 2, tags: "X7" });
+    expect(row("Terminal marker, 5.1 mm")?.quantity).toBe(55);
+    expect(rows.some((r) => /exotic|usually to order/i.test(r.item))).toBe(false);
+  }, 120000);
+});

@@ -71,7 +71,9 @@ describe("v0.9 E397: a terminal strip is driven by no device (E214 turned round)
     expect(deviceRows(p).filter(rowNeedsDevice)).toEqual([]);
     expect(noDevice(p)).toEqual([]);
     expect(checkProject(p).some((f) => /^X3: /.test(f.message))).toBe(false);
-    expect(read("web/components/PartPage.svelte")).not.toContain("openStrip");
+    // E214's strip page went with v0.9 E397; v0.9 E411 brings a strip's row and page back, read from its rail, with no
+    // device to pick (its blocks are set up in Terminals).
+    expect(read("web/components/PartPage.svelte")).toContain("No device is picked for it.");
     const { project: cp } = buildCp01(AvoidLib.getInstance());
     expect(deviceRows(cp).some((r) => r.key.startsWith("strip:"))).toBe(false);
   });

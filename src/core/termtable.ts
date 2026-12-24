@@ -5,7 +5,7 @@
  * (V32): the window has no validation and no Check (10:55).
  */
 import type { Conductor, Distribution, Element, GaItem, Page, Project, RailStrip, TermBlock, TermConn, TermCover, TermLevel } from "./model";
-import { blockBand, blockSetup, builtExtent, levelConns, levelName, levelPlace, levelsLowerFirst, numberBand, placedStrips, stackWords, stripBom, stripBuilt, stripSettingsOf, type BuiltPiece, type PlacedStrip } from "./strips";
+import { blockBand, blockSetup, builtExtent, levelConns, levelName, levelPlace, levelsLowerFirst, numberBand, placedNumbers, placedStrips, stackWords, stripBom, stripBuilt, stripNames, stripSettingsOf, stripTerminals, type BuiltPiece, type PlacedStrip } from "./strips";
 import { FN_WORDS, impossible, madeAs } from "./termrules";
 import { displayTag } from "./tags";
 import { railNumber, runsUp, surfaceName } from "./ga";
@@ -16,7 +16,8 @@ import { jumperLabel } from "./jumpers";
 
 /** A level's connections, in the table's order: a block's two sides, named by role (17:08). */
 export const CONNS: readonly TermConn[] = ["f1", "f2", "p1", "p2"];
-export const CONN_LABELS: Record<TermConn, string> = { f1: "Field 1", f2: "Field 2", p1: "Panel 1", p2: "Panel 2" };
+/** A connection's name (17:08), held with the strips (v0.9 E411) so Schedules reads it as the window does. */
+export { CONN_LABELS } from "./strips";
 
 /** A level's potential, as its first number's wire says it: its line and number (*0V 4*), else the wire's number. */
 export interface Potential {
@@ -373,6 +374,32 @@ export function clearSaid(c: ReturnType<typeof stripClear>): string {
   return parts.join("; ");
 }
 
+/** A strip in Design's Parts (v0.9 E411): how many of Draft's numbers on it are placed on its blocks, and where it's laid. */
+export interface StripPlaced {
+  strip: string;
+  numbers: number;
+  placed: number;
+  rails: { page: Page; rail: GaItem; no: number }[];
+}
+
+/** Each strip the project has (`stripNames`), with how many of its numbers are placed and the rails it's laid on. */
+export function stripsPlaced(project: Project): StripPlaced[] {
+  const laid = placedStrips(project);
+  return stripNames(project).map((strip) => {
+    const mine = laid.filter((q) => q.rs.strip === strip);
+    const on = new Set(mine.flatMap((q) => placedNumbers(q)));
+    const nums = stripTerminals(project, strip);
+    return { strip, numbers: nums.length, placed: nums.filter((e) => on.has(e.id)).length, rails: mine.map((q) => ({ page: q.page, rail: q.rail, no: railNumber(q.page, q.rail) })) };
+  });
+}
+
+/** A strip's row in Design's Parts, in words (v0.9 E411, ruled 13:27): *15 of 17 placed, rail 5*. */
+export function stripPlacedSaid(s: StripPlaced): string {
+  const nos = [...new Set(s.rails.map((r) => r.no))];
+  const rails = !nos.length ? "on no rail" : nos.length === 1 ? `rail ${nos[0]}` : `rails ${nos.slice(0, -1).join(", ")} and ${nos[nos.length - 1]}`;
+  return `${s.placed} of ${s.numbers} placed, ${rails}`;
+}
+
 /** A strip on a rail, as placed, by the rail's id and the strip's name. */
 export function placedOn(project: Project, railId: string, strip: string): PlacedStrip | undefined {
   return placedStrips(project).find((q) => q.rail.id === railId && q.rs.strip === strip);
@@ -398,7 +425,9 @@ export function railTakes(project: Project, view: Pick<RailView, "strips">): { w
   let blank = 0;
   let plugs = 0;
   for (const ps of view.strips) {
-    for (const l of stripBom(project, ps.rs, ps.pieces)) add(l.what + (l.colour ? `, ${terminalColourName(l.colour).toLowerCase()}` : ""), l.n);
+    // The bill's lines (V16: the fold counts what Schedules does), but its markers by pitch and its fuse holders (v0.9
+    // E411), which the fold counts as E409 has them: markers numbered or blank, and fuse plugs. Group markers it takes.
+    for (const l of stripBom(project, ps.rs, ps.pieces)) if (!/^(Terminal marker|Fuse holder),/.test(l.what)) add(l.what + (l.colour ? `, ${terminalColourName(l.colour).toLowerCase()}` : ""), l.n);
     for (const b of ps.rs.pieces) {
       if (b.kind !== "block") continue;
       for (const l of b.levels) {
@@ -412,6 +441,6 @@ export function railTakes(project: Project, view: Pick<RailView, "strips">): { w
   add("Blank markers", blank);
   add("Fuse plugs", plugs);
   // In the entry's order: blocks, brackets, plates, partitions, markers, jumpers, fuse plugs, covers.
-  const rank = (w: string) => ["Terminal block", "End bracket", "End plate", "Partition plate", "Number markers", "Blank markers", "Jumper", "Fuse plugs", "Warning"].findIndex((k) => w.startsWith(k));
+  const rank = (w: string) => ["Terminal block", "End bracket", "End plate", "Partition plate", "Number markers", "Blank markers", "Group marker", "Jumper", "Fuse plugs", "Warning"].findIndex((k) => w.startsWith(k));
   return [...m.values()].sort((a, b) => rank(a.what) - rank(b.what));
 }

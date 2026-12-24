@@ -23,6 +23,9 @@ export function terminalFn(el: Pick<Element, "params">): TermFn {
   return fn === "fuse" ? "fuse" : fn === "disconnect" ? "disconnect" : fn === "earth" ? "earth" : "feed";
 }
 
+/** A connection's name (17:08): a block's two sides, by role. */
+export const CONN_LABELS: Record<TermConn, string> = { f1: "Field 1", f2: "Field 2", p1: "Panel 1", p2: "Panel 2" };
+
 /** A level's name on a block of two or three: *Upper*, *Middle*, *Lower*. */
 export const levelName = (levels: number, n: number): string => (n === 0 ? "Upper" : n === levels - 1 ? "Lower" : "Middle");
 
@@ -423,10 +426,14 @@ export interface StripBomLine {
 
 /**
  * What a strip on a rail is made of, counted (v0.9 E397): blocks by setup (their generic name, part number and colour),
- * brackets, plates by colour, partition plates (v0.9 E406), jumpers by ways, and warning covers (v0.9 E408).
+ * brackets, plates by colour, partition plates (v0.9 E406), jumpers by ways, and warning covers (v0.9 E408); since v0.9
+ * E411 its markers too, one a level of every block (C3) by its block's width, its name on each end bracket where it
+ * shows it as a group marker (v0.9 E405), and a fuse holder for each fused level (a disconnect level with a fuse holder
+ * in it, the review's §5.6). Exotic isn't marked (V24): the bill doesn't present what can't be guaranteed.
  */
 export function stripBom(project: Project, rs: RailStrip, pieces: BuiltPiece[]): StripBomLine[] {
   const f = termFigures(project);
+  const group = stripSettingsOf(project, rs.strip).group;
   const m = new Map<string, StripBomLine>();
   const add = (key: string, line: Omit<StripBomLine, "n">, n = 1) => {
     const l = m.get(key) ?? { ...line, n: 0 };
@@ -439,7 +446,16 @@ export function stripBom(project: Project, rs: RailStrip, pieces: BuiltPiece[]):
       const s = blockSetup(project, rs.strip, b);
       const name = blockName(b, s.connection, s.size);
       add(`block:${name}:${b.part ?? ""}:${s.colour}`, { what: name, ...(b.part ? { part: b.part } : {}), ...(s.colour !== "Be" ? { colour: s.colour } : {}) });
-    } else if (p.kind === "bracket") add("bracket", { what: `End bracket, ${f.bracket} mm` });
+      // Its markers, one a level, blank where it has no number (C3), by the block's width: the marker's pitch (v0.9 E411).
+      const pitch = blockWidth(project, rs.strip, b);
+      add(`marker:${pitch}`, { what: `Terminal marker, ${pitch} mm` }, b.levels.length);
+      const fused = b.levels.filter((l) => l.fn === "fuse").length;
+      if (fused) add("fuseholder", { what: "Fuse holder, for a fused terminal" }, fused);
+    } else if (p.kind === "bracket") {
+      add("bracket", { what: `End bracket, ${f.bracket} mm` });
+      // Its name on each end bracket where the strip shows it (v0.9 E405, E411): a group marker, counted apart.
+      if (group) add("group", { what: `Group marker, ${f.bracket} mm` });
+    }
     else if (p.kind === "plate" && p.partition) add("partition", { what: `Partition plate, ${f.partition} mm` });
     else if (p.kind === "plate") add(`plate:${p.colour}`, { what: `End plate, ${f.plate} mm`, ...(p.colour !== "Be" ? { colour: p.colour } : {}) });
   }
