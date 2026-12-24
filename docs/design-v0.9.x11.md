@@ -123,6 +123,14 @@
 - **Built on E382's parents:** the new windows and sections take the shared card, card head and mark (`pt-card`, `pt-chead`, `pt-dot`).
 - **On a print, none moved,** as §3 has it: 140 sheet pictures and 213 build pack pages, against PR 6's. No KS-01 case: none of these is a case on a drawing.
 
+*PR 2 (0.9.140): networks and Duplicate.*
+
+- **The one grid** (§2a): E420 takes up E419's grid as a parent, `DataGrid.svelte` (cells, ranges, editing, drop-downs, the flag, the empty row, copy and paste, its foot), the plant grid and the network grid each giving it their cells and what each does. With it, Ctrl and a click picks another range, as a spreadsheet's (E424's words, here for every grid); the keys' rows are the grid's (`keys.ts`, *grid*).
+- **E420, decided:** *On, at its port* is read from the drawing, never edited: the model holds no port on a switch for a device in Design only (its place comes from its wiring), so the cell says *through U18-33, its Ethernet*, *off A15-21 · ETH A* or *not wired yet*, and the board's drop-down of ports (*port 1 P18-55*, *port 4 free*) isn't built. **A call for you:** picking a switch's port in Design would be a new thing for the model to hold (a widening, not this entry). A plant owning the network's port is *Device* in *Kind* (a controller's module *Controller*). A clashing address's row is marked red, a *Design only* row amber (the board's marks). The empty row's tag puts that plant on the network, or makes a comms device with it (*a device on … : type its tag*). A paste goes through the network sheet's review (E340's columns: its network, tag, description and its protocol's own address).
+- **E421, decided:** the network section shows for one device picked (for a group, Duplicate is as it was). Its fields start at the original's next (*10.10.5.21*, *1002*, *Room controller 2*); a name's `{n}` counts from 1. *A set* counts its tags on from the first where they count by one, else names a row each. The board's *Widen it to /23* was an example: the width offered is what the copies need (10.10.5.x and 10.10.6.x share a /22). The board's *Make a set…* button wasn't in the app (*+ Set* on a network's page, v0.9 E321, stays); *Duplicate ×n…* is in the grid's head.
+- **The grid fills its box** (ruled 24 Dec 2026, 21:39, judging §5's first point, *the grid's columns' widths*): wider than its columns, they grow in proportion to fill it, the row number's and the mark's as they are; narrower, it scrolls sideways at their own widths. It's the one grid's, so the plant's, the network's and the schedules' (E424) all fill theirs.
+- **E320** is ticked with E420 and E421, the last of N1's entries (E419 to E423) built.
+
 ## 7. What follows
 
 - The user's QA of 0.9.142, and of 0.9.132 and 0.9.138 if not yet done.
