@@ -16,7 +16,8 @@
   import Flyout from "./Flyout.svelte";
   import PointSetUp from "./PointSetUp.svelte";
 
-  let { editor, plant, point, onclose }: { editor: Editor; plant: PlantItem; point: IoPoint; onclose: () => void } = $props();
+  /** `step`: its set-up's step open to start (the plant grid's *Set up its terminals…*, v0.9 E419). */
+  let { editor, plant, point, onclose, step = "" }: { editor: Editor; plant: PlantItem; point: IoPoint; onclose: () => void; step?: string } = $props();
 
   const steps = $derived(stepsLeft(editor.project, plant, point));
   /** The same mark as its row's (v0.9 E68, E130). */
@@ -47,7 +48,7 @@
   {/snippet}
   {#if tab === "setup"}
     <label class="name">Name <input value={point.name} onchange={(e) => rename(e.currentTarget.value)} /></label>
-    {#key point.name}<PointSetUp {editor} {plant} {point} />{/key}
+    {#key point.name}<PointSetUp {editor} {plant} {point} {step} />{/key}
   {:else if tab === "expectations"}
     <RuleSection {editor} mode="expectation" {plant} {point} />
   {:else}

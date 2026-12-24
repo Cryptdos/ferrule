@@ -3,6 +3,7 @@
  * involved so the UI can jump to them.
  */
 import { cutDescriptions } from "./titleblock";
+import { PLANT_COLS, keptValues, meantWord } from "./plantgrid";
 import { isGeneric } from "./stands";
 import { sheetName } from "./panel";
 import { distributionChecks, supplyChecks, supplyJoins, switchedLineChecks, rcdChecks } from "./supplies";
@@ -206,6 +207,8 @@ export type CheckGroup = (typeof CHECK_GROUP_NAMES)[number];
 export const CHECK_GROUPS: [RegExp, CheckGroup][] = [
   // Wiring first where its words would read as another's.
   [/a junction of .* sits on|crosses the panel boundary|link end|linked link ends|switched from .* nothing on the drawing switches it|is wired straight to .*: nothing switches it/, "Wiring"],
+  // A value kept as typed in the plant grid (v0.9 E419), whatever its column says.
+  [/kept as typed/, "Plant and controller"],
   // Network.
   [/network|address|Address|talks |serial port|BACnet|subnet|port takes|port doesn't speak|bus address|devices; .* port/, "Network"],
   // Devices before plant: *Design → Devices* and a device's ways or poles.
@@ -1915,6 +1918,7 @@ export function designChecks(project: Project, opts: { oneHop?: boolean } = {}):
       if (s.below)
         out.push({ level: "warning", message: `Spare ${s.type} is ${s.spare} of ${s.have}, ${s.share} %: below the ${wanted} % of spare IO wanted`, ids: [] });
   out.push(...signalChecks(project, nets));
+  out.push(...keptChecks(project));
   out.push(...analogueChecks(project));
   out.push(...outputChecks(project));
   out.push(...screenChecks(project));
@@ -1927,6 +1931,23 @@ export function designChecks(project: Project, opts: { oneHop?: boolean } = {}):
     }
   }
   return out;
+}
+
+/**
+ * A value typed in the plant grid that isn't right, kept as typed and flagged (v0.9 E419, CK-146): one a value, with
+ * what's wrong and what's meant; *Show* goes to its plant.
+ */
+function keptChecks(project: Project): Finding[] {
+  return keptValues(project).map((k) => {
+    const col = PLANT_COLS.find((c) => c.key === k.col)?.label ?? k.col;
+    const who = k.point ? pointName(project, k.plant, k.point) : plantLabel(k.plant);
+    return {
+      level: "warning" as const,
+      message: `${who}: ${col} "${k.typed}" kept as typed in the plant grid: ${k.says}${k.meant ? `. You may want ${meantWord(k.typed, k.meant)}` : ""}`,
+      ids: viewsOf(project, k.plant.id).map((v) => v.el.id),
+      design: { plant: k.plant.id, ...(k.point ? { point: k.point.name } : {}) },
+    };
+  });
 }
 
 /**

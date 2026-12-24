@@ -423,6 +423,7 @@ function parsePlant(v: unknown): Project["plant"] {
       ...(pl.power === "others" || pl.power === "panel" ? { power: pl.power } : {}),
       ...(pl.power === "panel" && Array.isArray(pl.powerPoints) ? { powerPoints: [...new Set(pl.powerPoints.filter((x): x is string => typeof x === "string"))] } : {}),
       ...(pl.hideNumbers === true ? { hideNumbers: true } : {}),
+      ...(typedOf(pl.typed) ? { typed: typedOf(pl.typed)! } : {}),
       ...(pl.inPanel === true ? { inPanel: true } : {}),
       ...(isEquipmentKind(pl.equipment) ? { equipment: pl.equipment } : {}),
       ...(isEquipmentKind(pl.equipment) && Array.isArray(pl.ports) ? { ports: netPortsOf(pl.ports) } : {}),
@@ -606,6 +607,13 @@ function parseConditions(v: unknown, max = 2): Condition[] {
     .map((c) => ({ ref: c.ref as string, on: c.on !== false }));
 }
 
+/** Values kept as typed in the plant grid (v0.9 E419), by column: text only, none where there are none. */
+function typedOf(v: unknown): Record<string, string> | undefined {
+  if (!isObj(v)) return undefined;
+  const out = Object.fromEntries(Object.entries(v).filter(([k, x]) => /^[a-z]+$/.test(k) && typeof x === "string"));
+  return Object.keys(out).length ? (out as Record<string, string>) : undefined;
+}
+
 function parsePoints(points: unknown, pins: unknown): { points?: IoPoint[]; pins?: Record<string, PinInfo> } {
   const out: { points?: IoPoint[]; pins?: Record<string, PinInfo> } = {};
   const list = arr(points)
@@ -640,6 +648,7 @@ function parsePoints(points: unknown, pins: unknown): { points?: IoPoint[]; pins
         ...(p.formByHand === true ? { formByHand: true as const } : {}),
         ...(isOutputType(p.outType) ? { outType: p.outType } : {}),
         ...(typeof p.maxA === "number" && Number.isFinite(p.maxA) && p.maxA > 0 ? { maxA: p.maxA } : {}),
+        ...(typedOf(p.typed) ? { typed: typedOf(p.typed)! } : {}),
       };
       // What each pin does (v0.6 E27), as the form offers.
       if (isObj(p.roles)) {

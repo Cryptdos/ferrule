@@ -216,6 +216,8 @@ export class Editor {
    * empty, the pick. Not saved.
    */
   duplicateOf: string[] = $state([]);
+  /** Equipment's plant shown as a grid (v0.9 E419): the list's *List | Grid*, kept on this machine by the list. */
+  plantGrid = $state(false);
   /** The finding Check's *Show* came from (v0.8 E348), over the view with *Back to Check* until it's dismissed. */
   checkBack: { message: string; level: string } | null = $state(null);
   /** Devices the Devices window lists first (v0.8 E164), until it's closed. */

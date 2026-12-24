@@ -95,6 +95,9 @@
     third,
     gfoot,
     empty,
+    tools,
+    body,
+    compactSwitch = true,
     thirdShrinks = false,
     markWidth = 20,
     showTitle = "Show its rows",
@@ -137,6 +140,12 @@
     gfoot?: Snippet<[ListGroup]>;
     /** What the list says with nothing in it. */
     empty?: Snippet;
+    /** Its view's own switches, after *Sort by* (the plant list's *List | Grid*, *Group by* and *Columns*, v0.9 E419). */
+    tools?: Snippet;
+    /** A view of its own in place of the rows (the plant grid, v0.9 E419): its head, search and chips stay. */
+    body?: Snippet;
+    /** *Compact*, where its rows are a list. */
+    compactSwitch?: boolean;
     /** A third cell of words, cut short in its column. */
     thirdShrinks?: boolean;
     /** The mark's column's width, wide, where its name needs more (Parts' *Check*). */
@@ -161,7 +170,8 @@
     {#if head}{@render head()}{/if}
     <span class="grow"></span>
     <SortMenu options={sorts} sort={prefs.sort} desc={prefs.desc} onpick={onsort} />
-    <CompactSwitch checked={prefs.compact} onchange={oncompact} title={compactTitle} />
+    {#if tools}{@render tools()}{/if}
+    {#if compactSwitch}<CompactSwitch checked={prefs.compact} onchange={oncompact} title={compactTitle} />{/if}
     <!-- As the Devices window's (v0.9 E137). -->
     <button class="small foldall" disabled={!groups.length} onclick={() => onfoldall(keys, !allFolded)} title="Fold every group away, or open them all again">{allFolded ? "Expand all" : "Collapse all"}</button>
   </div>
@@ -174,6 +184,7 @@
       <button class="chip" class:on={filter === c.key} onclick={() => (filter = c.key)} title={c.title}>{c.label}</button>
     {/each}
   </div>
+  {#if body}{@render body()}{:else}
   <div class="scroll" use:listKeys={{ editor, name }} bind:this={scrollBox}>
     {#if prefs.compact && shown.length}
       <!-- Its columns named (v0.9 E318), where it's wide enough for a row to be one line; its box ticks every one shown. -->
@@ -246,6 +257,7 @@
       {/if}
     {/each}
   </div>
+  {/if}
 </div>
 
 <style>

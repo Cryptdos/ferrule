@@ -74,7 +74,7 @@
   {/if}
   <div class="vrow" bind:this={row}>
   <!-- The lists' bar's edge (v0.9 E318): dragged wider, its width kept on this machine. -->
-  <div class="edge" role="separator" aria-orientation="vertical" aria-label="The list's width" title="Drag: the list wider or narrower" style:left="calc({listW}px + 12px)" onpointerdown={dragEdge}></div>
+  {#if !(editor.designView === "equipment" && editor.plantGrid)}<div class="edge" role="separator" aria-orientation="vertical" aria-label="The list's width" title="Drag: the list wider or narrower" style:left="calc({listW}px + 12px)" onpointerdown={dragEdge}></div>{/if}
   {#if editor.designView === "controller"}
     <div class="views one"><ControllerView {editor} actions={controllerActions} /></div>
   {:else if editor.designView === "network"}
@@ -85,9 +85,10 @@
       <div class="panel page"><PartPage {editor} /></div>
     </div>
   {:else}
-    <div class="views equip">
+    <!-- As a grid (v0.9 E419): a view of its own, the whole width; the list and its page for everything else. -->
+    <div class="views equip" class:wide={editor.plantGrid}>
       <div class="panel list"><PlantList {editor} actions={plantActions} /></div>
-      <div class="panel page">{#if editor.newPlant}<NewPlant {editor} />{:else}<PlantPage {editor} />{/if}</div>
+      {#if !editor.plantGrid}<div class="panel page">{#if editor.newPlant}<NewPlant {editor} />{:else}<PlantPage {editor} />{/if}</div>{/if}
     </div>
   {/if}
   </div>
@@ -162,6 +163,10 @@
   /* Two columns (v0.8 E265, E292): the list and the page. */
   .views.equip {
     grid-template-columns: var(--design-list, 360px) minmax(0, 1fr);
+  }
+  /* The plant as a grid (v0.9 E419): the whole width. */
+  .views.equip.wide {
+    grid-template-columns: minmax(0, 1fr);
   }
   /* The lists' edge (v0.9 E318): in the gap between the list and the page, the whole height. */
   .edge {

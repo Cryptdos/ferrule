@@ -151,8 +151,10 @@ export const FORMAT = "ferrule";
  *     (`layoutRules.terminals`, v0.9 E399). Gone: a strip as a layout item (`strip`, `seen`), terminal and strip-part
  *     devices (`terminal`, `fuseTerminal`, `disconnectTerminal`, `earthTerminal`, `endClamp`, `markerCarrier`,
  *     `endPlate`, `jumper`), the old strip set-up, Draft's jumpers (`jumpers`) and a template's.
+ * 127: v0.9.x11 PR 1, a value typed in the plant grid that isn't right, kept as typed on its point or plant (`typed`,
+ *     v0.9 E419).
  */
-export const FORMAT_VERSION = 126;
+export const FORMAT_VERSION = 127;
 
 export type ParamValue = string | number | boolean;
 
@@ -775,6 +777,8 @@ export interface PlantItem {
   pins?: Record<string, PinInfo>;
   /** Its signals, each made of pins (controller.md §3): what's drawn under the boxes, and how it simulates. */
   points?: IoPoint[];
+  /** A value of its own typed in the plant grid that isn't right (its device, network or system), kept as typed (v0.9 E419). */
+  typed?: Record<string, string>;
   /** More information shown under the box (model, rating, supply…). May have several lines. */
   info?: string;
   /**
@@ -1282,6 +1286,11 @@ export interface IoPoint {
   confirmed?: string;
   /** The channel it was let go from when its module lost it (v0.9 E232): given back if the module has it again. */
   channelWas?: ChannelRef;
+  /**
+   * A value typed in the plant grid that isn't right, kept as typed and flagged (v0.9 E419), by its column (`terminals`,
+   * `signal`…): what's meant is offered, and Check counts it, till it's put right.
+   */
+  typed?: Record<string, string>;
 }
 
 /** A module's channel: the module (a plant item with `module` set) and the point that is the channel. */
