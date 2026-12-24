@@ -10,7 +10,8 @@ describe("E262: To draw, a window", () => {
     expect(bar.match(/label="To draw…" active=\{!!open\.todraw\} onclick=\{\(\) => toggle\("todraw"\)\}/g)?.length).toBe(1);
     expect(bar).not.toContain('<button class:active={!!open.todraw} onclick={() => toggle("todraw")}');
     expect(readFileSync(new URL("../web/components/PlantPage.svelte", import.meta.url), "utf8")).toContain("Place it in Draft →");
-    expect(bar).toContain('<Modal title="To draw" store="todraw" width={760} away={editor.todrawAway} onclose={() => toggle("todraw")}>');
+    // Wider since v0.9 E418: a list and a page.
+    expect(bar).toContain('<Modal title="To draw" store="todraw" width={1180} away={editor.todrawAway} onclose={() => toggle("todraw")}>');
     expect(web("docking.svelte.ts")).toContain('export const DOCKABLE = ["todraw",');
   });
   test("it leaves Design's tabs; Draft's Plant window is gone", () => {

@@ -1081,7 +1081,7 @@
   {:else if name === "distribution"}
     <SuppliesDialog {editor} onclose={() => toggle("distribution")} />
   {:else if name === "todraw"}
-    <Modal title="To draw" store="todraw" width={760} away={editor.todrawAway} onclose={() => toggle("todraw")}>
+    <Modal title="To draw" store="todraw" width={1180} away={editor.todrawAway} onclose={() => toggle("todraw")}>
       <ToDrawView {editor} />
     </Modal>
   {:else if name === "expectations"}

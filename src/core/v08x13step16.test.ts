@@ -73,7 +73,8 @@ describe("E324b: To draw, Layout and the bill of materials", () => {
     expect(eq.every((t) => t.sheets.length === 1)).toBe(true);
     expect(toDraw(project).panel.some((t) => t.item.equipment)).toBe(false);
     const view = readFileSync(new URL("../web/components/ToDrawView.svelte", import.meta.url), "utf8");
-    expect(view).toContain("lists.equipment as t");
+    // A group of its list since v0.9 E418, a row each.
+    expect(view).toContain("...lists.equipment.map((t) =>");
   });
   test("on the backplate by its device, so on the bill of materials; with none picked, by its description", () => {
     const { project, plant } = ks();
