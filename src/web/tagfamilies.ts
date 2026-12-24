@@ -8,19 +8,8 @@
  * *AHU*, *01*, *SF*, as before. Before E295 a family was letters alone, so the number counted on was the first (*04*).
  */
 import type { PlantItem, Project } from "../core/model";
-
-/** A tag read as its family, its unit number and what follows it (v0.9 E295); none where it has no unit number. */
-function tagShape(tag: string): { family: string; number: string; letters: string } | undefined {
-  const segs = tag.split("-");
-  for (let i = segs.length - 1; i >= 1; i--) {
-    if (!/^\d+[A-Za-z]*$/.test(segs[i]!)) continue;
-    const head = segs.slice(0, i);
-    // A family starts with a letter and has no empty part.
-    if (!/^[A-Za-z]/.test(head[0]!) || head.some((s) => !s)) return undefined;
-    return { family: head.join("-"), number: segs[i]!, letters: segs.slice(i + 1).join("-") };
-  }
-  return undefined;
-}
+// One reading of a tag, the core's, shared with a description worked out from it (v0.9 E296).
+import { tagShape } from "../core/descfromtag";
 
 /**
  * A tag that makes a family: one typed (the site's name, or a family's next free), not one Renumber gave from its

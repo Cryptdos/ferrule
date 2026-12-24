@@ -21,7 +21,8 @@ describe("E300: Import, its own button and its own window", () => {
     expect(w).toContain('<Modal title="Import"');
     for (const c of ["<strong>Choose a file…</strong>", "<strong>Get the template</strong>", "<strong>Export what's here</strong>"]) expect(w).toContain(c);
     expect(w).toContain("grid-template-columns: repeat(3, minmax(0, 1fr));");
-    expect(w).toContain('class="primary" disabled={!doing}');
+    // What takes it is the review's (v0.9 E422): *Take n rows*, blue, with nothing to take till a row's taken.
+    expect(w).toContain('class="primary" disabled={!summary.taking}');
   });
   test("Start from keeps a link that opens the window", () => {
     const sf = src("StartFrom.svelte");

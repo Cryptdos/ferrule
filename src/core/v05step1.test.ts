@@ -44,12 +44,14 @@ describe("v0.5 step 1", () => {
     }
   });
 
-  test("A74: copies from Duplicate ×n start with no description; a template keeps its own", () => {
+  // A74 is turned round by v0.9 E296: a copy's description is worked out from its tag where a pattern knows its shape,
+  // else kept as typed (SF1 has no unit number to follow, so its copies keep it).
+  test("A74 as v0.9 E296 has it: copies from Duplicate ×n keep a description that doesn't follow a tag; a template keeps its own", () => {
     const p = newProject("d");
     const a = addDesignPlant(p);
     Object.assign(a, { tag: "SF1", description: "Supply fan 1" });
     const r = duplicatePlant(p, [a.id], 3, 1);
-    expect(r.plant.map((x) => x.description)).toEqual(["", "", ""]);
+    expect(r.plant.map((x) => x.description)).toEqual(["Supply fan 1", "Supply fan 1", "Supply fan 1"]);
     expect(a.description).toBe("Supply fan 1");
     const t = designTemplateOf(p, [a.id], "Fan");
     const ins = insertDesignTemplate(p, t);

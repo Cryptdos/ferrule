@@ -72,8 +72,10 @@ describe("E314: Create makes them all, as one apply", () => {
     expect(r.plant.map((x) => x.tag)).toEqual(tags);
     expect(p.plant.map((x) => x.tag)).toContain("FCU-04-E-03B-TT");
     expect(p.plant.map((x) => x.tag)).not.toContain("FCU-04-E-07-TT");
-    // Their descriptions start empty (v0.5 A74; E296 isn't built), their tags kept as typed.
-    expect(r.plant.every((x) => x.description === "" && x.locked === true)).toBe(true);
+    // Their tags kept as typed; their descriptions as v0.9 E296 has them: worked out where a pattern knows the shape,
+    // else the original's, kept as typed.
+    expect(r.plant.every((x) => x.locked === true)).toBe(true);
+    expect(r.plant.every((x) => (x.descByTag === "worked") === !!p.tagPatterns?.["FCU…TT"])).toBe(true);
   });
   test("a tag already in the project is left empty on that copy (the window skips it before)", () => {
     const p = newProject("t");

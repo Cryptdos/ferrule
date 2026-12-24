@@ -25,10 +25,12 @@
   import Steps, { type StepDef } from "./Steps.svelte";
   import TypeBadge from "./TypeBadge.svelte";
   import { picked } from "../stepnext";
+  import { untrack } from "svelte";
 
-  let { editor, plant, point }: { editor: Editor; plant: PlantItem; point: IoPoint } = $props();
+  /** `step`: a step open to start (the plant grid's *Set up its terminals…* opens *Terminals*, v0.9 E419). */
+  let { editor, plant, point, step = "" }: { editor: Editor; plant: PlantItem; point: IoPoint; step?: string } = $props();
 
-  let open = $state("");
+  let open = $state(untrack(() => step));
   /**
    * An IO type picked before its form is known (v0.9 E319: a DI's, DO's or Power's form is its kind's), and an analogue
    * point's kind before its signal: neither is held, as the form and the signal say them once they're set.

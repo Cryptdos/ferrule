@@ -13,6 +13,7 @@ import { things, tidyRoles } from "./points";
 import { PASSIVE_SIGNALS, type ChannelCaps } from "./devices";
 import { tagForm } from "./tagform";
 import { sortPlant } from "./plantsort";
+import { followTag, patternOf } from "./descfromtag";
 
 /** What the controller needs for a point (design-v0.4 §2, Type): shown, never stored. */
 export type IoType = "DI" | "DO" | "AI" | "AO";
@@ -904,10 +905,17 @@ function copyRows(
     source.forEach((src, i) => {
       const { module: _m, ...rest } = plain(src);
       const it: PlantItem = { ...rest, id: ids.get(src.id)! };
-      // A duplicate is always something else, so its description starts empty, ready to type (A74).
-      if (opts.blank) it.description = "";
       const t = plan[k]![i]!;
       it.tag = t.taken ? "" : t.tag;
+      // A copy's description is worked out from its tag (v0.9 E296, reversing v0.5 A74: it started empty), grey till
+      // it's kept; with no pattern for its tag's shape, it keeps the description as typed.
+      if (opts.blank) {
+        delete it.descByTag;
+        if (it.tag && patternOf(project, it.tag)) {
+          it.descByTag = "worked";
+          followTag(project, it);
+        }
+      }
       if (src.tag && !it.tag && opts.at !== "blank") untagged++;
       if (it.tag) it.locked = true;
       else delete it.locked;
@@ -961,7 +969,8 @@ export function duplicatePlant(project: Project, ids: string[], copies = 1, step
 /**
  * Duplicate by ranges (v0.9 E314): the picked plant copied once for each row of tags, `tags[k][i]` copy k's tag for
  * picked plant i, as the window's ranges give them ("" leaves one empty, for typing or Renumber). Made after the last
- * of them, as one undo, with their points; not on any channel, not drawn, their descriptions empty (v0.5 A74). A tag
+ * of them, as one undo, with their points; not on any channel, not drawn, their descriptions worked out from their tags
+ * where a pattern knows their shape, else as typed (v0.9 E296, reversing v0.5 A74's empty descriptions). A tag
  * already in the project, or given an earlier copy, is left empty on that copy: the window skips such a copy.
  */
 export function duplicateAsTagged(project: Project, ids: string[], tags: string[][]): { plant: PlantItem[]; untagged: number } {

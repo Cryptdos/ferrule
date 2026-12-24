@@ -29,8 +29,8 @@ function rig(n: number) {
 const blocksOf = (p: Project, strip: string) => placedStrips(p).find((q) => q.rs.strip === strip)!.rs.pieces.filter((q): q is TermBlock => q.kind === "block");
 
 describe("v0.9 E397: a rail holds its strips' pieces in rail order", () => {
-  test("the format moves on: 126; a file of 125 is refused, naming the Ferrule it needs", () => {
-    expect(FORMAT_VERSION).toBe(126);
+  test("the format moves on: 126 (on since: v0.9 E419's 127); a file of 125 is refused, naming the Ferrule it needs", () => {
+    expect(FORMAT_VERSION).toBeGreaterThanOrEqual(126);
     const old = JSON.parse(JSON.stringify(newProject("t")));
     old.version = 125;
     expect(() => parseProject(old)).toThrow(/Ferrule/);

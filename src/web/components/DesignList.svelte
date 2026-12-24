@@ -9,6 +9,8 @@
     what: string;
     /** Its whole description on hover, where it's cut short (v0.9 E318). */
     whatTitle?: string;
+    /** Its words worked out and not yet kept (a description from its tag, v0.9 E296): grey italic. */
+    whatWorked?: boolean;
     mark?: Mark;
     /** Its page is open. */
     picked: boolean;
@@ -95,6 +97,9 @@
     third,
     gfoot,
     empty,
+    tools,
+    body,
+    compactSwitch = true,
     thirdShrinks = false,
     markWidth = 20,
     showTitle = "Show its rows",
@@ -137,6 +142,12 @@
     gfoot?: Snippet<[ListGroup]>;
     /** What the list says with nothing in it. */
     empty?: Snippet;
+    /** Its view's own switches, after *Sort by* (the plant list's *List | Grid*, *Group by* and *Columns*, v0.9 E419). */
+    tools?: Snippet;
+    /** A view of its own in place of the rows (the plant grid, v0.9 E419): its head, search and chips stay. */
+    body?: Snippet;
+    /** *Compact*, where its rows are a list. */
+    compactSwitch?: boolean;
     /** A third cell of words, cut short in its column. */
     thirdShrinks?: boolean;
     /** The mark's column's width, wide, where its name needs more (Parts' *Check*). */
@@ -161,7 +172,8 @@
     {#if head}{@render head()}{/if}
     <span class="grow"></span>
     <SortMenu options={sorts} sort={prefs.sort} desc={prefs.desc} onpick={onsort} />
-    <CompactSwitch checked={prefs.compact} onchange={oncompact} title={compactTitle} />
+    {#if tools}{@render tools()}{/if}
+    {#if compactSwitch}<CompactSwitch checked={prefs.compact} onchange={oncompact} title={compactTitle} />{/if}
     <!-- As the Devices window's (v0.9 E137). -->
     <button class="small foldall" disabled={!groups.length} onclick={() => onfoldall(keys, !allFolded)} title="Fold every group away, or open them all again">{allFolded ? "Expand all" : "Collapse all"}</button>
   </div>
@@ -174,6 +186,7 @@
       <button class="chip" class:on={filter === c.key} onclick={() => (filter = c.key)} title={c.title}>{c.label}</button>
     {/each}
   </div>
+  {#if body}{@render body()}{:else}
   <div class="scroll" use:listKeys={{ editor, name }} bind:this={scrollBox}>
     {#if prefs.compact && shown.length}
       <!-- Its columns named (v0.9 E318), where it's wide enough for a row to be one line; its box ticks every one shown. -->
@@ -238,7 +251,7 @@
             <!-- Its tag on one line, its words under it, and its third cell (v0.8 E348); Check's mark at its right. -->
             <span class="tag">{r.tag}{#if r.note}<span class="off" title={r.note.title}>{r.note.text}</span>{/if}</span>
             {#if r.mark}<span class="dot {r.mark.level}" title={r.mark.said}>{r.mark.text}</span>{/if}
-            <span class="what" title={r.whatTitle ?? ""}>{r.what || "–"}</span>
+            <span class="what" class:worked={r.whatWorked} title={r.whatWorked ? `${r.whatTitle ?? ""}: worked out from its tag, not yet kept` : (r.whatTitle ?? "")}>{r.what || "–"}</span>
             <span class="third">{@render third(r)}</span>
           </div>
         {/each}
@@ -246,9 +259,15 @@
       {/if}
     {/each}
   </div>
+  {/if}
 </div>
 
 <style>
+  /* Worked out from its tag, not yet kept (v0.9 E296, 18:56). */
+  .what.worked {
+    font-style: italic;
+    color: var(--text-3);
+  }
   .grow {
     flex: 1;
   }

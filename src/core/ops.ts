@@ -99,6 +99,7 @@ import { frameSnapped, gaCandidates } from "./ga";
 import { DETAIL_ZOOMS, isAngle, TRUNKING_WIDTHS, duplicable, placeOnRail, railRow, railUnder, gaFrame, sheetToGa, allDetails, detailOf, detailSpace, doorCells, doorOwner, doorPanes, ENCL, paneName, paneRef, panelPlates, plateRect, wallName, gaSize, isWallView, freeHandlesOutOfLine, panelFront, panelWall, plateBehind, plateCell, plateNames, surfaceName, wallSize, fitScale, fitZoom, frameOf, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, isView, viewScales, GA_SCALES, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, fitEarthBar, doorDevicePart, handleSize, deviceById, syncButtonLamps, METER_FRONT, partDeviceSize, doorDeviceSize, withRailKit, DIN_RAIL_MM, onTrunking, gaItemName, wholeMm, isDoorView, isSideView, sideSize } from "./ga";
 import { panelDataJson, type PanelSet, type PanelDataRow } from "./annotations";
 import { netPlaces } from "./panelview";
+import { descriptionTyped, followTag } from "./descfromtag";
 export { earthBarSize } from "./ga";
 
 export class OpError extends Error {}
@@ -1689,6 +1690,8 @@ export function addPlant(
   const terms = num.terminals;
   // *Generic* to start (v0.8 E139): a placeholder until it's a particular product.
   const item: PlantItem = { id: newId("p"), tag: t, prefix, description: description.trim(), terminals: terms };
+  // Its description typed teaches its tag's shape; none, it's worked out where there's a pattern (v0.9 E296).
+  if (t) descriptionTyped(project, item);
   // A tag typed in is kept; otherwise Renumber gives it one from where its first view is.
   if (t && more.prefix === undefined) item.locked = true;
   const points = cleanPoints(num.points ?? [], terms);
@@ -1759,7 +1762,14 @@ export function updatePlant(
     else item.power = patch.power;
   }
   if (patch.powerPoints !== undefined) item.powerPoints = [...patch.powerPoints];
-  if (patch.description !== undefined) item.description = patch.description.trim();
+  if (patch.description !== undefined) {
+    item.description = patch.description.trim();
+    // Typed, it's yours (v0.9 E296), and teaches its tag's shape a pattern where it has none; left empty, it's worked out.
+    descriptionTyped(project, item);
+  } else if (patch.tag !== undefined && (item.descByTag || !item.description)) {
+    // Renaming a tag fills its description again; a new plant's tag works its description out (v0.9 E296).
+    followTag(project, item);
+  }
   if (patch.terminals !== undefined) {
     item.terminals = cleanTerminals(patch.terminals);
   }

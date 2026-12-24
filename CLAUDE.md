@@ -4,7 +4,7 @@ Read this first. **The standing rules are `docs/rules.md`** (R1 on): what Ferrul
 
 ## Where the work is
 
-**The plan being built is `docs/design-v0.9.x10.md`**, v0.9's eleventh build. It's the second of three builds in one kickoff (23 Dec 2026), built straight through by one model, with no stop between them:
+**The plan being built is `docs/design-v0.9.x11.md`**, v0.9's twelfth build. It's the last of three builds in one kickoff (23 Dec 2026), built straight through by one model, with no stop between them:
 
 1. **The tenth,** `docs/design-v0.9.x9.md`: the QA of 0.9.128, E380 to E396 with E35, in four PRs (0.9.129 to 0.9.132), published as v0.9.132.
 2. **The eleventh,** `docs/design-v0.9.x10.md`: V2, terminal strips, E397 to E413, in six PRs (0.9.133 to 0.9.138), published as v0.9.138.

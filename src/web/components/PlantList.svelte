@@ -19,6 +19,8 @@
   import { plantLabel } from "../../core/ops";
   import type { PlantItem } from "../../core/model";
   import { PLANT_SORTS, sortPlant, type PlantSort } from "../../core/plantsort";
+  import { PANEL_GROUP, PLANT_COLS, type PCol } from "../../core/plantgrid";
+  import PlantGrid from "./PlantGrid.svelte";
   import type { Editor } from "../editor.svelte";
 
   let { editor, actions }: { editor: Editor; actions?: Snippet } = $props();
@@ -51,18 +53,32 @@
    * reverses it). Kept as a setting is, never in the project, so changing it isn't a change to the project.
    */
   const PREFS = "ferrule.plantList";
-  /** Its order (E297), and *Compact* (v0.9 E318): a row one line in columns where it's wide, two where it's narrow. */
-  type Prefs = { sort: PlantSort; desc: boolean; compact: boolean };
+  /**
+   * Its order (E297), and *Compact* (v0.9 E318): a row one line in columns where it's wide, two where it's narrow. As a
+   * grid (v0.9 E419): *List | Grid*, *Group by: System* (on to start) and the columns *Columns ▾* shows (every one to
+   * start).
+   */
+  type Prefs = { sort: PlantSort; desc: boolean; compact: boolean; grid: boolean; group: boolean; cols: PCol[] };
+  const ALL_COLS = PLANT_COLS.map((c) => c.key);
   function loadPrefs(): Prefs {
     try {
       const v = JSON.parse(localStorage.getItem(PREFS) ?? "{}");
+      const cols = Array.isArray(v.cols) ? ALL_COLS.filter((c) => c === "tag" || v.cols.includes(c)) : ALL_COLS;
       // *Compact* on to start (v0.9 E363), then as you leave it, kept on this machine.
-      return { sort: PLANT_SORTS.some((x) => x.key === v.sort) ? v.sort : "tag", desc: v.desc === true, compact: v.compact !== false };
+      return { sort: PLANT_SORTS.some((x) => x.key === v.sort) ? v.sort : "tag", desc: v.desc === true, compact: v.compact !== false, grid: v.grid === true, group: v.group !== false, cols };
     } catch {
-      return { sort: "tag", desc: false, compact: true };
+      return { sort: "tag", desc: false, compact: true, grid: false, group: true, cols: ALL_COLS };
     }
   }
   let prefs: Prefs = $state(loadPrefs());
+  // Equipment lays itself out for the grid (v0.9 E419): the list's panel the whole width, no page beside it.
+  $effect(() => {
+    editor.plantGrid = prefs.grid;
+  });
+  function setPrefs(p: Partial<Prefs>) {
+    prefs = { ...prefs, ...p };
+    savePrefs();
+  }
   function savePrefs() {
     try {
       localStorage.setItem(PREFS, JSON.stringify(prefs));
@@ -75,6 +91,17 @@
     savePrefs();
   }
   const groups = $derived(systemGroups(editor.project).map((g) => ({ ...g, shown: sortPlant(editor.project, g.plant.filter(passes), prefs.sort, prefs.desc) })));
+  /**
+   * The grid's groups (v0.9 E419): grouped by system, each the list's group keyed as the list folds it; not grouped,
+   * one of every plant shown, in the order picked.
+   */
+  const gridGroups = $derived(
+    prefs.group
+      ? groups.map((g) => ({ key: g.panel ? PANEL_GROUP : g.name, label: g.panel ? "Panel" : g.name || "No system", system: g.panel ? PANEL_GROUP : g.name, plant: g.shown }))
+      : [{ key: "", label: "", system: "", plant: sortPlant(editor.project, groups.flatMap((g) => g.plant).filter(passes), prefs.sort, prefs.desc) }],
+  );
+  /** The grid's columns shown: *Tag* always; *System* only where it isn't grouped by, as its value heads each group. */
+  const gridCols = $derived(prefs.cols.filter((c) => !(c === "system" && prefs.group)));
   const systems = $derived(editor.project.systems ?? []);
   const folded = (k: string) => editor.designFolded.includes(k);
   const fold = (k: string) => (editor.designFolded = folded(k) ? editor.designFolded.filter((n) => n !== k) : [...editor.designFolded, k]);
@@ -266,6 +293,7 @@
           note: still ? { text: ` · ${still}`, title: "Not all on a sheet yet: To draw places it" } : undefined,
           what: p.description,
           whatTitle: p.description || "",
+          whatWorked: p.descByTag === "worked",
           mark: marks.get(p.id),
           picked: on,
           ticked: on,
@@ -294,6 +322,10 @@
     dropOnHead: (e, lg) => dropOnHead(e, groupOf.get(lg.key)!),
   };
 </script>
+
+{#snippet gridBody()}
+  <PlantGrid {editor} groups={gridGroups} grouped={prefs.group} cols={gridCols} {folded} onfold={fold} />
+{/snippet}
 
 <!-- On the one parent list (v0.9 E383), as Parts' is: its head, search, chips, rows and Compact are DesignList's; the
      plant list's own are its systems' headings (a name to pick, rename and its menu), its points' badges, and dragging. -->
@@ -326,8 +358,41 @@
   {drag}
   showTitle="Show its plant"
   tickAllTitle="Tick every plant shown"
+  compactSwitch={!prefs.grid}
+  body={prefs.grid ? gridBody : undefined}
   bind:scrollBox
 >
+  {#snippet tools()}
+    <!-- *List | Grid* in Equipment's head (v0.9 E419, 18:38); the grid's *Group by* and *Columns* with it. -->
+    <span class="seg" role="group" aria-label="The plant as a list or a grid">
+      <button class:on={!prefs.grid} aria-pressed={!prefs.grid} onclick={() => setPrefs({ grid: false })} title="The list: a row a plant, its page beside it">List</button>
+      <button class:on={prefs.grid} aria-pressed={prefs.grid} onclick={() => setPrefs({ grid: true })} title="The grid: a row a point, for setting up, copy and paste">Grid</button>
+    </span>
+    {#if prefs.grid}
+      <span class="menu tool" use:dismiss={{ isOpen: () => menu === "\u0000group", close: () => (menu = "") }}>
+        <button class="small" class:on={prefs.group} onclick={() => (menu = menu === "\u0000group" ? "" : "\u0000group")} title="Grouped by system, each group headed by its name; or not, System a column again">Group by: {prefs.group ? "System" : "nothing"} ▾</button>
+        {#if menu === "\u0000group"}
+          <span class="items" role="menu">
+            <button role="menuitemradio" aria-checked={prefs.group} onclick={() => ((menu = ""), setPrefs({ group: true }))}>System</button>
+            <button role="menuitemradio" aria-checked={!prefs.group} onclick={() => ((menu = ""), setPrefs({ group: false }))}>Nothing: System a column again</button>
+          </span>
+        {/if}
+      </span>
+      <span class="menu tool" use:dismiss={{ isOpen: () => menu === "\u0000cols", close: () => (menu = "") }}>
+        <button class="small" onclick={() => (menu = menu === "\u0000cols" ? "" : "\u0000cols")} title="The columns the grid shows">Columns ▾</button>
+        {#if menu === "\u0000cols"}
+          <span class="items cols" role="menu">
+            {#each PLANT_COLS as c (c.key)}
+              <label class="ck">
+                <input type="checkbox" checked={prefs.cols.includes(c.key) && !(c.key === "system" && prefs.group)} disabled={c.key === "tag" || (c.key === "system" && prefs.group)} onchange={(e) => setPrefs({ cols: ALL_COLS.filter((k) => (k === c.key ? e.currentTarget.checked : prefs.cols.includes(k))) })} />
+                {c.label}{#if c.key === "system" && prefs.group}<span class="n">: each group's heading</span>{:else if c.key === "tag"}<span class="n">: always</span>{/if}
+              </label>
+            {/each}
+          </span>
+        {/if}
+      </span>
+    {/if}
+  {/snippet}
   {#snippet head()}
     <button onclick={newSystem} title="A name that groups plant: Chilled water, Ventilation">New system</button>
     <button onclick={() => newPlant()} title="An empty plant row, in the picked system (or the picked plant's)">New plant</button>
@@ -480,5 +545,39 @@
   }
   .tb.dashed {
     border-style: dashed;
+  }
+  /* *List | Grid* (v0.9 E419): two buttons as one, the one shown lit. */
+  .seg {
+    display: inline-flex;
+  }
+  .seg button {
+    border-radius: 0;
+    padding: 2px 10px;
+  }
+  .seg button:first-child {
+    border-radius: 4px 0 0 4px;
+  }
+  .seg button:last-child {
+    border-radius: 0 4px 4px 0;
+    margin-left: -1px;
+  }
+  .seg button.on {
+    background: var(--fill);
+    border-color: var(--fill);
+    color: var(--on-fill);
+  }
+  .menu.tool {
+    margin-left: 0;
+  }
+  .items.cols {
+    min-width: 230px;
+    padding: 6px 8px;
+    gap: 3px;
+  }
+  .ck {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
   }
 </style>

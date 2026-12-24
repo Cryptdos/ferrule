@@ -1,0 +1,330 @@
+/**
+ * A description worked out from its tag (v0.9 E296, ruled 21 Dec 2026; its look on N1's board 5, ruled 23 Dec 18:56):
+ * a description follows its tag, from a pattern Ferrule learns from the first description typed for a tag's shape, with
+ * nothing to set up first.
+ *
+ * - **A tag's shape** is its family's first part and its ending (`FCU…TT`): every *FCU-04-N-…-TT* shares one, as does
+ *   *FCU-04-S-09A-TT*; *EF-04-N-001* and *EF-04-N-001-TT* have one each. Its parts are kept by their place: the family's
+ *   parts from the start (`f0`, `f1`…), its unit number (`unit`, the tag's last number, letters after it included, as a
+ *   family's next free counts on it, v0.9 E295) and its ending (`end`).
+ * - **A part found word for word in the description is linked to it by value** (*FCU*, *04*, *02*; *2* for *02*). **A part
+ *   that stands for a word is linked by meaning** (*N* for *North*, *SF* for *Supply fan*), its words kept by the part's
+ *   place, so *N* third means *North* without meaning it everywhere.
+ * - **A new code asks once:** worked out, it shows as a gap (*South?*, guessed where the place's codes are a compass's);
+ *   answered, it's known from then on.
+ * - **A tag with fewer parts than its pattern needs** leaves the gap blank, marked for you to type it.
+ *
+ * The file keeps each plant's finished description as text, as before, and whether it follows its tag
+ * (`descByTag`: *worked*, shown grey until it's kept, or *kept*); each tag shape its pattern (`project.tagPatterns`).
+ */
+import type { DescSeg, PlantItem, Project, TagPattern } from "./model";
+import { OpError } from "./ops";
+
+/** A tag read as its family, its unit number and its ending (v0.9 E295); none where it has no unit number. */
+export function tagShape(tag: string): { family: string; number: string; letters: string } | undefined {
+  const segs = tag.split("-");
+  for (let i = segs.length - 1; i >= 1; i--) {
+    if (!/^\d+[A-Za-z]*$/.test(segs[i]!)) continue;
+    const head = segs.slice(0, i);
+    // A family starts with a letter and has no empty part.
+    if (!/^[A-Za-z]/.test(head[0]!) || head.some((s) => !s)) return undefined;
+    return { family: head.join("-"), number: segs[i]!, letters: segs.slice(i + 1).join("-") };
+  }
+  return undefined;
+}
+
+export interface TagPart {
+  place: string;
+  text: string;
+}
+/** A tag's parts by their places: its family's from the start (`f0`, `f1`…), its unit number, its ending. */
+export function tagParts(tag: string): TagPart[] | undefined {
+  const s = tagShape(tag);
+  if (!s) return undefined;
+  return [...s.family.split("-").map((t, k) => ({ place: `f${k}`, text: t })), { place: "unit", text: s.number }, ...(s.letters ? [{ place: "end", text: s.letters }] : [])];
+}
+/** A tag's shape's key: its family's first part and its ending (`FCU…TT`); none where it has no unit number. */
+export function shapeKey(tag: string): string | undefined {
+  const s = tagShape(tag);
+  return s ? `${s.family.split("-")[0]}…${s.letters}` : undefined;
+}
+/** A shape as it's shown: *FCU-…-TT*, *EF-…*. */
+export const shapeName = (key: string): string => {
+  const [first, end] = key.split("…") as [string, string];
+  return end ? `${first}-…-${end}` : `${first}-…`;
+};
+/** A place in words: *the third part*, *its unit*, *its ending*. */
+export function placeWords(place: string): string {
+  if (place === "unit") return "its unit";
+  if (place === "end") return "its ending";
+  const n = Number(place.slice(1)) + 1;
+  return `the ${["first", "second", "third", "fourth", "fifth", "sixth"][n - 1] ?? `${n}th`} part`;
+}
+
+/** The compass's codes: a place whose codes are among them guesses a new one (*S* where *N* is *North*). */
+const COMPASS: Record<string, string> = { N: "North", S: "South", E: "East", W: "West", NE: "North East", NW: "North West", SE: "South East", SW: "South West" };
+const isCompassWord = (w: string) => Object.values(COMPASS).some((x) => x.toLowerCase() === w.toLowerCase());
+
+interface Tok {
+  text: string;
+  at: number;
+  end: number;
+}
+const toksOf = (s: string): Tok[] => [...s.matchAll(/[A-Za-z0-9]+/g)].map((m) => ({ text: m[0], at: m.index!, end: m.index! + m[0].length }));
+const strip0 = (s: string) => s.replace(/^0+(?=\d)/, "");
+const isWord = (s: string) => /^[A-Za-z]+$/.test(s);
+
+/**
+ * The pattern a typed description teaches its tag's shape (v0.9 E296): each part found word for word linked by value
+ * (its digits without their leading noughts too: *2* for *02*), then each part of letters linked by meaning to the words
+ * it stands for: words whose initials spell it (*Supply fan*), then spell its start (*Fan coil* for *FCU*), then one word
+ * starting with its letter (*North* for *N*, a compass's word first). None where nothing in it is linked.
+ */
+export function learnPattern(tag: string, description: string): TagPattern | undefined {
+  const parts = tagParts(tag);
+  const text = description.trim();
+  if (!parts || !text) return undefined;
+  const toks = toksOf(text);
+  const used = new Set<number>();
+  type Link = { from: number; to: number; place: string; by: "value" | "meaning"; trim0?: boolean };
+  const links: Link[] = [];
+  const linked = (place: string) => links.some((l) => l.place === place);
+  // By value: the same word first, then the same number without its leading noughts.
+  for (const pass of [0, 1])
+    for (const p of parts) {
+      if (linked(p.place)) continue;
+      const k = toks.findIndex((t, i) => !used.has(i) && (pass === 0 ? t.text.toLowerCase() === p.text.toLowerCase() : /^0\d/.test(p.text) && strip0(t.text).toLowerCase() === strip0(p.text).toLowerCase()));
+      if (k < 0) continue;
+      used.add(k);
+      links.push({ from: k, to: k, place: p.place, by: "value", ...(pass ? { trim0: true } : {}) });
+    }
+  // By meaning: a part of letters, to the words it stands for.
+  const free = (i: number) => i < toks.length && !used.has(i) && isWord(toks[i]!.text);
+  for (const p of parts) {
+    if (linked(p.place) || !isWord(p.text)) continue;
+    const code = p.text.toLowerCase();
+    let run: [number, number] | undefined;
+    for (const tier of [0, 1, 2, 3]) {
+      for (let i = 0; i < toks.length && !run; i++) {
+        if (!free(i)) continue;
+        if (tier >= 2) {
+          // One word starting with its letter: a compass's word first for a compass's code.
+          const w = toks[i]!.text;
+          if (w[0]!.toLowerCase() === code[0] && (tier === 3 || (COMPASS[p.text.toUpperCase()] && isCompassWord(w)))) run = [i, i];
+          continue;
+        }
+        if (code.length < 2) continue;
+        let ini = "";
+        for (let j = i; free(j) && ini.length < code.length; j++) {
+          ini += toks[j]!.text[0]!.toLowerCase();
+          if (j > i && (tier === 0 ? ini === code : code.startsWith(ini) && ini.length < code.length)) {
+            if (tier === 0 || !free(j + 1) || !code.startsWith(ini + toks[j + 1]!.text[0]!.toLowerCase())) {
+              run = [i, j];
+              break;
+            }
+          }
+        }
+      }
+      if (run) break;
+    }
+    if (!run) continue;
+    for (let i = run[0]; i <= run[1]; i++) used.add(i);
+    links.push({ from: run[0], to: run[1], place: p.place, by: "meaning" });
+  }
+  if (!links.length) return undefined;
+  links.sort((a, b) => a.from - b.from);
+  const segs: DescSeg[] = [];
+  const words: Record<string, Record<string, string>> = {};
+  let at = 0;
+  for (const l of links) {
+    const a = toks[l.from]!.at;
+    const b = toks[l.to]!.end;
+    if (a > at) segs.push({ t: text.slice(at, a) });
+    segs.push({ place: l.place, by: l.by, ...(l.trim0 ? { trim0: true } : {}) });
+    if (l.by === "meaning") (words[l.place] ??= {})[parts.find((p) => p.place === l.place)!.text.toUpperCase()] = text.slice(a, b);
+    at = b;
+  }
+  if (at < text.length) segs.push({ t: text.slice(at) });
+  return { segs, words };
+}
+
+/** A piece of a worked-out description, for drawing it: a linked part's (by value or meaning), a gap's, or words. */
+export interface Piece {
+  text: string;
+  /** The pattern's segment it's from. */
+  seg: number;
+  place?: string;
+  by?: "value" | "meaning";
+  /** A code new to its place (*S*), shown as its guess (*South?*), or a part the tag hasn't got, left blank. */
+  gap?: "new" | "missing";
+  code?: string;
+  guess?: string;
+}
+
+/** A code's guess where it's new: a compass's where the place's known codes are a compass's. */
+export function guessWord(pattern: TagPattern, place: string, code: string): string | undefined {
+  const known = Object.keys(pattern.words[place] ?? {});
+  return known.length && known.every((k) => COMPASS[k]) ? COMPASS[code.toUpperCase()] : undefined;
+}
+
+/** A description worked out from a tag by its pattern, as pieces (a new code as its guess and `?`, a missing part blank). */
+export function workOut(pattern: TagPattern, tag: string): { text: string; pieces: Piece[]; gaps: Piece[] } {
+  const parts = tagParts(tag) ?? [];
+  const pieces: Piece[] = pattern.segs.map((s, seg): Piece => {
+    if ("t" in s) return { text: s.t, seg };
+    const part = parts.find((p) => p.place === s.place);
+    if (!part) return { text: "", seg, place: s.place, by: s.by, gap: "missing" };
+    if (s.by === "value") return { text: s.trim0 ? strip0(part.text) : part.text, seg, place: s.place, by: "value" };
+    const code = part.text.toUpperCase();
+    const w = pattern.words[s.place]?.[code];
+    if (w !== undefined) return { text: w, seg, place: s.place, by: "meaning", code };
+    const guess = guessWord(pattern, s.place, code);
+    return { text: `${guess ?? part.text}?`, seg, place: s.place, by: "meaning", gap: "new", code, ...(guess ? { guess } : {}) };
+  });
+  const text = pieces
+    .map((p) => p.text)
+    .join("")
+    .replace(/\s{2,}/g, " ")
+    .replace(/\s+([,.;:])/g, "$1")
+    .replace(/([,;:])(\s*[,;:])+/g, "$1")
+    .trim();
+  return { text, pieces, gaps: pieces.filter((p) => p.gap) };
+}
+
+/** A tag's shape's pattern, where it has one. */
+export function patternOf(project: Project, tag: string): TagPattern | undefined {
+  const k = shapeKey(tag);
+  return k ? project.tagPatterns?.[k] : undefined;
+}
+/** A plant's description worked out from its tag, where its shape has a pattern. */
+export const describedByTag = (project: Project, tag: string): string | undefined => {
+  const p = patternOf(project, tag);
+  return p ? workOut(p, tag).text : undefined;
+};
+
+/**
+ * A description typed (v0.9 E296): it's yours, and the pattern leaves it alone. It teaches its tag's shape a pattern
+ * where it has none; an empty one is worked out again where there's a pattern.
+ */
+export function descriptionTyped(project: Project, item: PlantItem): void {
+  delete item.descByTag;
+  if (!item.description) return followTag(project, item);
+  const k = shapeKey(item.tag);
+  if (!k || project.tagPatterns?.[k]) return;
+  const p = learnPattern(item.tag, item.description);
+  if (p) project.tagPatterns = { ...(project.tagPatterns ?? {}), [k]: p };
+}
+
+/**
+ * A plant's description worked out from its tag where its shape has a pattern: grey till it's kept (`worked`), or still
+ * `kept`. One that follows its tag with no pattern for its shape now keeps its text, plain.
+ */
+export function followTag(project: Project, item: PlantItem): void {
+  const p = patternOf(project, item.tag);
+  if (!p) {
+    delete item.descByTag;
+    return;
+  }
+  item.description = workOut(p, item.tag).text;
+  item.descByTag = item.descByTag === "kept" ? "kept" : "worked";
+}
+
+/** Every description that follows its tag of a shape, worked out again: a pattern changed updates each (one undo). */
+export function refollow(project: Project, key: string): void {
+  for (const it of project.plant) if (it.descByTag && !it.module && shapeKey(it.tag) === key) followTag(project, it);
+}
+
+/** The plant of a shape whose descriptions don't follow their tag: typed by hand, or none yet. */
+export function notFollowing(project: Project, key: string): PlantItem[] {
+  return project.plant.filter((it) => !it.module && !it.descByTag && shapeKey(it.tag) === key);
+}
+
+/** The ops on a pattern, from the plant fly-out's *Description* (board 5): each one undo (the caller's). */
+const patternFor = (project: Project, key: string): TagPattern => {
+  const p = project.tagPatterns?.[key];
+  if (!p) throw new OpError(`No pattern for ${shapeName(key)}`);
+  return p;
+};
+const plantById = (project: Project, id: string): PlantItem => {
+  const it = project.plant.find((p) => p.id === id);
+  if (!it) throw new OpError("That plant is gone");
+  return it;
+};
+
+/** A worked-out description kept: black from now on, still following its tag. */
+export function keepDescription(project: Project, id: string): void {
+  const it = plantById(project, id);
+  if (it.descByTag === "worked") it.descByTag = "kept";
+}
+
+/** A new code answered (*Read S as South from now on*): known at its place from then on, every description following. */
+export function teachWord(project: Project, key: string, place: string, code: string, words: string): void {
+  const w = words.trim();
+  if (!w) throw new OpError(`Type what ${code} reads as`);
+  const p = patternFor(project, key);
+  p.words = { ...p.words, [place]: { ...(p.words[place] ?? {}), [code.toUpperCase()]: w } };
+  refollow(project, key);
+}
+
+/**
+ * A link switched (board 5: *By its value*, *By its meaning*, *Unlink*), read on a plant's tag: to its meaning, the part's
+ * text now is its words; to its value, its words are dropped from the pattern; unlinked, it's the words it reads as now.
+ */
+export function relink(project: Project, plantId: string, seg: number, to: "value" | "meaning" | "unlink"): void {
+  const it = plantById(project, plantId);
+  const key = shapeKey(it.tag);
+  if (!key) throw new OpError("Its tag has no shape");
+  const p = patternFor(project, key);
+  const s = p.segs[seg];
+  if (!s || "t" in s) throw new OpError("That isn't a link");
+  const piece = workOut(p, it.tag).pieces[seg]!;
+  const part = tagParts(it.tag)?.find((x) => x.place === s.place);
+  if (to === "unlink") p.segs = p.segs.map((x, i) => (i === seg ? { t: piece.text.replace(/\?$/, "") } : x));
+  else if (to === "meaning" && s.by === "value") {
+    if (!part) throw new OpError("Its tag hasn't that part");
+    p.words = { ...p.words, [s.place]: { ...(p.words[s.place] ?? {}), [part.text.toUpperCase()]: piece.text } };
+    p.segs = p.segs.map((x, i) => (i === seg ? { place: s.place, by: "meaning" as const } : x));
+  } else if (to === "value" && s.by === "meaning") p.segs = p.segs.map((x, i) => (i === seg ? { place: s.place, by: "value" as const } : x));
+  // Neighbouring words joined.
+  p.segs = p.segs.reduce<DescSeg[]>((a, x) => {
+    const last = a[a.length - 1];
+    if (last && "t" in last && "t" in x) a[a.length - 1] = { t: last.t + x.t };
+    else a.push(x);
+    return a;
+  }, []);
+  if (!p.segs.some((x) => !("t" in x))) {
+    // Nothing linked: no pattern, every description that followed it kept as plain text.
+    const { [key]: _gone, ...rest } = project.tagPatterns!;
+    project.tagPatterns = rest;
+    for (const x of project.plant) if (x.descByTag && shapeKey(x.tag) === key) delete x.descByTag;
+    return;
+  }
+  refollow(project, key);
+}
+
+/**
+ * The pattern edited (board 5's *Edit the pattern*): its words between the links, and a meaning's words (the shape's own
+ * codes', as *Fan coil*), typed afresh; every description following it worked out again, never one typed.
+ */
+export function editPattern(project: Project, key: string, edits: Record<number, string>, codes: Record<number, string> = {}): void {
+  const p = patternFor(project, key);
+  p.segs = p.segs.map((s, i) => ("t" in s && edits[i] !== undefined ? { t: edits[i]! } : s));
+  for (const [i, words] of Object.entries(codes)) {
+    const s = p.segs[Number(i)];
+    if (!s || "t" in s || s.by !== "meaning") continue;
+    const code = Object.keys(p.words[s.place] ?? {})[0];
+    if (code && words.trim()) p.words = { ...p.words, [s.place]: { ...p.words[s.place], [code]: words.trim() } };
+  }
+  refollow(project, key);
+}
+
+/** *Fill them from it?* (18:56): the plant of a shape typed by hand (or with none yet) worked out from its pattern. */
+export function fillFromPattern(project: Project, key: string): number {
+  patternFor(project, key);
+  const them = notFollowing(project, key);
+  for (const it of them) {
+    it.descByTag = "worked";
+    followTag(project, it);
+  }
+  return them.length;
+}
