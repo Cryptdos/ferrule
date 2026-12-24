@@ -415,7 +415,7 @@
   - **Its foot:** a status bar with the rail's length used and free, blocks, numbers placed of all, jumpers and markers, and *What this rail takes* (E409). No validation in it, and no Check in the window (10:55, V32).
   - *To look at once built:* KS-01's X1 in the window: a block added, one inserted, a gap, rows dragged, a stacked block.
 
-- [ ] **E401. Numbers dropped onto connections.** *Feature (V32). The window's numbers list and the table's cells.*
+- [x] **E401. Numbers dropped onto connections.** *Built: PR 576.* *Feature (V32). The window's numbers list and the table's cells.*
   - **Ruled 15:40 (ruling 21), with 16:20 to 17:08:**
     - **the numbers list** down the left: the drawing's numbers for the strip, in number order, each with its potential as a chip (16:33), with *Unplaced* and *All* and a find; each says where it sits (*5 · panel 1*) or *unplaced*;
     - **a number is dropped on a cell,** or typed there with a drop-down offering only numbers at the block's potential, unplaced first;
@@ -473,7 +473,7 @@
   - Each is changed on the strip, and on a block by exception (■). The strip's page is the property grid (E404).
   - *To look at once built:* a new strip in KS-01; its default changed and used.
 
-- [ ] **E406. Runs completed by themselves.** *Feature (C3, C4, V7). `strips.ts`.*
+- [x] **E406. Runs completed by themselves.** *Built: PR 576.* *Feature (C3, C4, V7). `strips.ts`.*
   - **Ruled 15:50 (ruling 22), 15:52, 16:01 and 16:48:**
     - strips are built left to right, and a block's open side is its right, so **the block to the left dictates the end plate to its right**, its profile and colour;
     - **end plates** go wherever the profile changes and at each run's right end, always, and are counted. There's no option to leave one out: a gap at a profile change is bad practice. This turns round v0.9 E344's taking one off;
@@ -484,17 +484,17 @@
     - their rows say *by itself* (E400).
   - *To look at once built:* KS-01's X1: plates at its profile changes and its end, a partition between its mains and its 24 V blocks, brackets either side of its gap.
 
-- [ ] **E407. *Generate from numbers…*: common blocks only.** *Feature (V32, V3, V22). The window's head.*
+- [x] **E407. *Generate from numbers…*: common blocks only.** *Built: PR 576.* *Feature (V32, V3, V22). The window's head.*
   - **Ruled 11:24, 13:33, 14:16 and 15:36 to 15:54:** from the picked numbers, or the strip's unplaced ones, a block each with its numbers on, in number order. **Only common blocks** (your 15:36: anything generated is never exotic, so it's buildable): standard beige, no colours, no spares (C5), no linked bodies (V18); fused levels at 4 mm² (V22).
   - Previewed and ticked line by line before it goes in (V3's *Fill from design rules…*), as one undo. The strip is then the designer's.
   - *To look at once built:* KS-01's unplaced numbers generated, previewed and taken.
 
-- [ ] **E408. Spares, covers and notes.** *Feature (C5, V28).*
+- [x] **E408. Spares, covers and notes.** *Built: PR 576.* *Feature (C5, V28).*
   - **Ruled 15:52 (ruling 24):** spares are never offered or generated. A spare is the designer's, placed like any block, with a note of what it's provision for.
   - **Ruled 16:04 (ruling 27): warning covers are the designer's.** The grid shows the mains numbers by their supply, and *Add cover* on picked blocks covers them in one go; nothing is offered or added by itself. Its form is picked: a clip-on cover over a screw block's screw; on push-in, a flash-symbol marker in the marker slot, or a cover across a group. Named generically (*Warning cover, flash symbol, for 2.5 mm² terminal blocks*; *Warning marker, flash symbol*), counted on the bill and the pick list, drawn in 3D and the pack. Nothing is printed on it, so it isn't in the marker export.
   - *To look at once built:* covers added to KS-01's mains blocks, each form.
 
-- [ ] **E409. *What this rail takes*.** *Feature (V16).*
+- [x] **E409. *What this rail takes*.** *Built: PR 576.* *Feature (V16).*
   - **Ruled 13:25:** no bill tab in the window; the bill's one place is Schedules (P22). A read-only fold at the window's foot counts blocks by stack and size, brackets, plates, partitions, markers, jumpers by ways, fuse plugs and covers.
   - *To look at once built:* KS-01's rail 5, its fold against its blocks.
 
