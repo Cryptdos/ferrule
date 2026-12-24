@@ -374,7 +374,7 @@ export function applyImport(project: Project, read: ReturnType<typeof readPoints
  * one, numbered on in order, as now. Its roles as written, a terminal with no `=` none; with none written, it keeps the
  * roles it had. Its terminals not written, and on no other point, go.
  */
-function setPointTerms(project: Project, plantId: string, point: string, terms: { id: string; role?: PinRole }[]): void {
+export function setPointTerms(project: Project, plantId: string, point: string, terms: { id: string; role?: PinRole }[]): void {
   const it = getPlant(project, plantId);
   const p = it.points?.find((x) => x.name === point);
   if (!p) return;
