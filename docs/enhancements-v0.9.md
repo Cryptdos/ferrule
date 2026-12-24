@@ -15,7 +15,7 @@
 
 *E35, E296 and E320, kept here when E1 to E344 went to the archive (23 Dec 2026, E381). E35 is carried into the tenth build as it was marked; E296 and E320 are ruled and are the twelfth build's.*
 
-- [ ] **E35. The *Mounting* list closes on a click beside it.** *Fix. Layout. E3. The *Mounting* list in a part's Properties (`GaProps.svelte`), a native `<select>`, which a browser closes on any click outside it: so the click is being kept from it (a canvas or window handler taking the pointer, or the built app's web view), to be found. v0.8 E361's case (parked: not made to fail in Chrome). Raised 15 Dec 2026 in chat, on build 0.9.13.*
+- [x] **E35. The *Mounting* list closes on a click beside it.** *Built: PR 572.* *Fix. Layout. E3. The *Mounting* list in a part's Properties (`GaProps.svelte`), a native `<select>`, which a browser closes on any click outside it: so the click is being kept from it (a canvas or window handler taking the pointer, or the built app's web view), to be found. v0.8 E361's case (parked: not made to fail in Chrome). Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
   **What's wanted.** Clicking off the *Mounting* list closes it.
 
@@ -322,15 +322,15 @@
   - **Ruled 23 Dec 2026, 17:58:** the pack names a rail as the layout does (*On rail 3*), with its cut piece beside it where it helps (*rail 3, cut piece 13*).
   - *To look at once built:* KS-01's pack, X0's fitting step, against its layout.
 
-- [ ] **E391. `###` stays a heading; small text is `-# `.** *Fix (F30). `MarkdownEditor.svelte` (its hint's `### Small`), `notesLayout()` (`annotations.ts`: `###` and below at the body size, bold), `TEXT_MM` (`geometry.ts`).* *Your words:* `### Small` isn't small, it's a heading; is there anything for small, about a label's size?
+- [x] **E391. `###` stays a heading; small text is `-# `.** *Built: PR 572.* *Fix (F30). `MarkdownEditor.svelte` (its hint's `### Small`), `notesLayout()` (`annotations.ts`: `###` and below at the body size, bold), `TEXT_MM` (`geometry.ts`).* *Your words:* `### Small` isn't small, it's a heading; is there anything for small, about a label's size?
   - **Ruled 23 Dec 2026, 17:59** (your 15:36: don't bend standard Markdown; set small up outside it): `###` is a heading, as Markdown has it, and the hint says *### Subheading*. A line that starts `-# ` is small text, at the labels' size (*tag*, 2.3 mm), and the hint lists it apart, as not Markdown.
   - *To look at once built:* a note with a heading of each level and a `-# ` line, on a sheet and printed. A KS-01 case.
 
-- [ ] **E392. A code block's box takes its lines' width.** *Fix (F31). `annotations.ts`, fenced code (`Math.min(width, …)`).* *Your picture:* a code block with *Wrap at* 1, its text running on past a narrow box.
+- [x] **E392. A code block's box takes its lines' width.** *Built: PR 572.* *Fix (F31). `annotations.ts`, fenced code (`Math.min(width, …)`).* *Your picture:* a code block with *Wrap at* 1, its text running on past a narrow box.
   - **Ruled 23 Dec 2026, 17:59:** the box takes its lines' own width, as code doesn't wrap; *Wrap at* goes on applying to the rest.
   - *To look at once built:* the same note at *Wrap at* 1. A KS-01 case.
 
-- [ ] **E393. A part cut into a wire.** *Feature (N32, logged as F32). Draft's placing and moving of a part (`Canvas.svelte`), `ops.ts` (a wire split where a tee is drawn; `connect()`), wire numbering (`conductors.ts`, *Lock number*).* *Your words (18:01):* a line is often drawn before its contact exists, and adding the contact is easier if it can be cut into the wire: a split and remake.
+- [x] **E393. A part cut into a wire.** *Built: PR 572.* *Feature (N32, logged as F32). Draft's placing and moving of a part (`Canvas.svelte`), `ops.ts` (a wire split where a tee is drawn; `connect()`), wire numbering (`conductors.ts`, *Lock number*).* *Your words (18:01):* a line is often drawn before its contact exists, and adding the contact is easier if it can be cut into the wire: a split and remake.
   - *As found (your 18:03):* a part placed on a wire jogs the wire out of its way, as intended, and joins nothing.
   - **Ruled 23 Dec 2026, 18:03:**
     - a part placed on a wire with two of its terminals on the wire's run is cut into it, as one undo: the wire is split where it lands, its two ends joined to those terminals, and the piece between them goes;

@@ -13,7 +13,7 @@ import { goneOn, channelItems, elsewhereByView, viewsOf } from "../core/modules"
 import { deleteElements, duplicateElements, placePlantView, setPlantViewShows, setWireColour } from "../core/ops";
 import { deadPins, pointRef } from "../core/points";
 import * as sim from "../core/sim";
-import { localGeometry, textBounds, viewLayout } from "../core/symbols";
+import { localGeometry, textBounds, viewLayout, type Prim } from "../core/symbols";
 import { elementTexts } from "../core/tags";
 import { terminalLabel } from "../core/terminals";
 import { parseProject } from "../core/validate";
@@ -457,6 +457,26 @@ describe("KS-01 sheet 7: text on the sheet", () => {
     });
     expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(0.1);
   });
+  const noteTexts = (e: Element) => localGeometry(e, elementTexts(e, p)).prims.filter((q) => q.t === "text") as Extract<Prim, { t: "text" }>[];
+  test("a note's heading of each level and its small text (v0.9 E391)", () => {
+    const lv = noteTexts(parts.noteLevels!);
+    const size = (t: string) => lv.find((q) => q.text === t)!.size;
+    const note = textUnits("note");
+    expect(size("Title")).toBeCloseTo(note * 2, 6);
+    expect(size("Heading")).toBeCloseTo(note * 1.4, 6);
+    // ### a heading at the body's size, bold, as Markdown has it; -# small, at the labels' size.
+    expect(size("Subheading")).toBeCloseTo(note, 6);
+    expect(lv.find((q) => q.text === "Subheading")!.bold).toBe(true);
+    expect(size("Small, as labels.")).toBeCloseTo(textUnits("tag"), 6);
+  });
+  test("a code block's box at Wrap at 1 (v0.9 E392)", () => {
+    // The code block's box: as wide as its longest line, though the note wraps at 1.
+    const g = localGeometry(parts.noteCode!, elementTexts(parts.noteCode!, p));
+    const box = g.prims.find((q) => q.t === "line") as Extract<Prim, { t: "line" }>;
+    const xs = box.pts.map((q) => q[0]);
+    const widest = Math.max(...noteTexts(parts.noteCode!).map((q) => q.at[0] + textBounds(q).w));
+    expect(Math.max(...xs)).toBeGreaterThanOrEqual(widest);
+  });
 });
 
 describe("KS-01 sheet 8: contacts numbered as the devices in the field are (E75, E83, E151, E154)", () => {
@@ -486,6 +506,19 @@ describe("KS-01 sheet 8: contacts numbered as the devices in the field are (E75,
 });
 
 describe("KS-01 sheet 9: in-line parts at 4 units (E95)", () => {
+  test("a part cut into a wire (v0.9 E393): the lower contact on its line, a wire on each side; the lamp placed with Alt joins nothing", () => {
+    const k = parts.cutContact!;
+    const on = (id: string) => sheets.chain.segments.filter((x) => x.from[0] === id || x.to[0] === id);
+    const toK = on(k.id);
+    expect(toK.map((x) => (x.from[0] === k.id ? x.from[1] : x.to[1])).sort()).toEqual(["13", "14"]);
+    // A number either side: its two wires are two conductors, each numbered.
+    const [a, b] = toK.map((x) => p.conductors.find((c) => c.id === x.conductor)!);
+    expect(a!.id).not.toBe(b!.id);
+    expect(a!.number && b!.number).toBeTruthy();
+    expect(on(parts.altLamp!.id)).toHaveLength(0);
+    // The line drawn first is gone, its two pieces in its place.
+    expect(sheets.chain.segments.some((x) => x.id === wires.cutLine!.id)).toBe(false);
+  });
   const strokes = (e: Element) => localGeometry(e, elementTexts(e, p)).prims.filter((q) => q.t !== "text");
   test("contacts, buttons, coils, lamps and breakers are 4 units from terminal to terminal", () => {
     for (const e of sheets.chain.elements.filter((x) => ["contact", "pushbutton", "coil", "lamp", "isolator"].includes(x.symbol))) {

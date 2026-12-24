@@ -166,6 +166,22 @@
   - A point's *Signal* step says *only a a voltage to the plant's*: its hint puts *a* before a kind's name that has its own (`PointSetUp.svelte`, the Signal step's hint).
   - A module's page head wraps its icon buttons onto a second row under its tile where its line is long (its sheets, v0.9 E330); the controller's head (E394) keeps ··· at its right by letting its title take the room, which would serve the module's too.
 
+### PR 3 (0.9.131): Draft and its notes
+
+- **E391.** `###` was already a heading in the drawing; the hint is what said *### Small*. A line that starts `-# ` is small: at the labels' size where the body is Note (`TEXT_MM.tag` over `TEXT_MM.note` of it), wrapping as body text does, with no mark beside it. *My call:* no toolbar button for it, as the ruling has the hint list it apart, as not Markdown; the H3 button's hint says *Subheading (bold, at the body's size)*.
+- **E392.** Made to fail first in a test (the box held to *Wrap at*). The note's width now takes its widest code block, so a note is as wide as its box.
+- **E391 and E392's case.** KS-01 has no notes sheet, and a sheet added would move every sheet's *n of 42*, so both cases are on *Text on the sheet* (sheet 7), the sheet for text, in the free column between its 24V rail's end and its Wire sizes table: a note with a heading of each level and two small lines, and a code block at *Wrap at* 1, each line saying what it is. Only sheet 7 moves for them.
+- **E393.**
+  - *My calls:* cut in where two of the part's terminals are on one wire's run, away from its ends: where more than two are on it, the first and last along it; where two wires take it, the first on the sheet. Never a bar, a junction, a link's end, a plant or module view or a network's block.
+  - *The number:* where it's printed is where it's been slid to, or the middle of its longest leg; printed on the piece that goes, it stays with the nearer piece. A leg of a larger wire leaves its number with the rest of it (as a wire's moved end does, v0.9 E233), so a line from a rail keeps the rail's on its rail side.
+  - *Alt:* the ruling's *with Alt held, placed as now* is Alt+click's *place and keep placing* as it was, so Alt+click keeps placing and doesn't cut; a plain click cuts. A new row in the keys table says so on the bar: *Alt: onto a wire without cutting it in*.
+  - *While it's carried:* the wire lit in the accent, the piece that goes dashed red, the two new ends dots, placing or moving.
+  - *§5, 3:* a terminal is on the run when it's exactly on it (to the grid's half unit, as a tee is): the cut is shown only then.
+  - *The case,* on KS-01's *In-line parts at 4 units* (sheet 9), in its free middle: a line from a contact off 24V down to a lamp, a second contact cut into it (*9-24* above it, *9-24A* below), and a line from 24V down to a coil with a lamp placed on it with Alt, the line jogging round it. Check gains *Sheet 9: P9-30 isn't connected*, deliberate, and its counts move with the new parts; the benchmark doc says so.
+- **E35.** Made to fail in Chrome, through a real pick on Panel's own canvas (the ninth build's pick went through the browser's list, which has no layout items): a click beside the word *Mounting*, off the list, reached the list through the label round both, and in a screenshot opened it again. Its word alone is now its label, the list in a box laid out as before, and the same click leaves it shut. A click on the canvas shut the list in Chrome (the pick let go): the QA document asks for both in the built app.
+  - **For you, not built:** every other list in a Properties panel (Panel's, Draft's, a sheet's, a channel's) sits under its word in a label as wide as the panel, so a click beside its word opens it again. Not E35's (the Mounting list) or E388's (pages): one entry would take them all, as E35 did the one.
+- **Checked:** print pictures of every sheet of the five examples: only KS-01's sheets 7 and 9 moved, as §3 allows. Each entry's *To look at once built* driven in the browser, dark and light.
+
 ## 7. What follows
 
 - **v0.9's eleventh build, straight on:** V2, the terminals (`design-v0.9.x10.md`).

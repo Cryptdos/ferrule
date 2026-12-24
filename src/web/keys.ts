@@ -91,6 +91,8 @@ export const KEYS = [
   { id: "zoom-fast", on: ["sheet"], key: "Ctrl+wheel", does: "zoom in bigger steps", mods: ["ctrl"] },
   // --- Alt, the alternative -------------------------------------------------------------------------------------
   { id: "keep-placing", bench: ["draft", "annotate"], on: ["placing"], key: "Alt+click", does: "place and keep placing", mods: ["alt"] },
+  // A part placed or moved onto a wire is cut into it (v0.9 E393); with Alt it's placed as before, the wire jogging round it.
+  { id: "place-uncut", bench: ["draft"], on: ["placing", "dragging"], key: "Alt", does: "onto a wire without cutting it in: the wire jogs out of its way", mods: ["alt"] },
   { id: "layout-place-next", bench: ["layout"], on: ["layout-placing"], key: "Alt+click", does: "place and pick up the next", mods: ["alt"] },
   { id: "coil-tag-out", bench: ["draft"], on: ["coil", "coil-tag"], key: "Alt+drag", does: "pull the tag out of its box", mods: ["alt"] },
   { id: "layout-free", bench: ["layout"], on: ["layout-dragging"], key: "Alt", does: "no helpers: no guides or distances, no butting, no midway", mods: ["alt"] },
