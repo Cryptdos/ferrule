@@ -14,6 +14,7 @@ import { FN_WORDS, TERM_SIZES, blockName, grownLevels, impossible, sizeKey, stac
 import { coverOff, levelConns, levelName, levelNumbers, levelsLowerFirst, stripBlocks, stripSettingsOf, terminalFn, type PlacedStrip } from "./strips";
 import { CONN_LABELS, potentials } from "./termtable";
 import { displayTag } from "./tags";
+import { jumperLabel } from "./jumpers";
 import { wireSize } from "./conductors";
 import { OpError, setBlockLevel, setBlocks, setStripSettings } from "./ops";
 
@@ -172,7 +173,7 @@ export function blockRows(project: Project, ps: PlacedStrip, b: TermBlock, railN
         why: `The block's ${c.startsWith("f") ? "field" : "panel"} side, ${c.endsWith("1") ? "first" : "second"} connection: the number dropped on it, from the numbers list (v0.9 E401).`,
       });
     }
-    rows.push({ id: `L${n}.jumpers`, category: cat, label: "Jumpers", value: "", shown: jumpersOn(ps, b, n), editor: { kind: "read" }, why: "Jumpers are made in the table: J on picked rows (v0.9 E402)." });
+    rows.push({ id: `L${n}.jumpers`, category: cat, label: "Jumpers", value: "", shown: jumpersOn(project, ps, b, n), editor: { kind: "read" }, why: "Jumpers are made in the table: J on picked rows, each drawn as a lane beside them; a dot clicked takes its tooth out, an end dragged stretches it, Del takes it off (v0.9 E402)." });
   }
   rows.push(
     { id: "colour", category: "5 · Finish", label: "Colour", value: b.colour ?? st.colour, editor: { kind: "colour", options: COLOURS }, from: b.colour ? "here" : "the strip's", why: "Beige is the standard; any other is usually to order (C7). Green and yellow is an earth block's, by its function." },
@@ -193,17 +194,17 @@ export function blockRows(project: Project, ps: PlacedStrip, b: TermBlock, railN
 /** A level's category on a block's page: *4 · Level*, or a stacked block's by its place (*4 · Lower level*). */
 export const levelCategory = (levels: number, n: number): string => (levels === 1 ? "4 · Level" : `4 · ${levelName(levels, n)} level`);
 
-/** The jumpers on a block's level, by name, as its row reads them. */
-function jumpersOn(ps: PlacedStrip, b: TermBlock, level: number): string {
+/** The jumpers on a block's level, as its lanes name them (*J1 · ch 1*), a tooth out said; *none · J on picked rows*. */
+function jumpersOn(project: Project, ps: PlacedStrip, b: TermBlock, level: number): string {
   const bs = stripBlocks(ps.rs);
   const i = bs.indexOf(b);
-  const on = (ps.rs.jumpers ?? []).filter((j, k) => {
+  const on = (ps.rs.jumpers ?? []).filter((j) => {
     if (j.level !== level) return false;
     const a = bs.findIndex((x) => x.id === j.from);
     const z = bs.findIndex((x) => x.id === j.to);
-    return i >= Math.min(a, z) && i <= Math.max(a, z) && !(j.out ?? []).includes(b.id) && k >= 0;
+    return i >= Math.min(a, z) && i <= Math.max(a, z);
   });
-  return on.length ? on.map((j) => `J${(ps.rs.jumpers ?? []).indexOf(j) + 1}`).join(", ") : "none";
+  return on.length ? on.map((j) => `${jumperLabel(project, ps.rs, j)}${(j.out ?? []).includes(b.id) ? ", its tooth out here" : ""}`).join("; ") : "none · J on picked rows";
 }
 
 /** A category's note at its right (*the strip's*, a level's potential). */

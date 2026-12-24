@@ -2859,6 +2859,26 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     const s24b = rail(V24!.id, 84, 66, 44);
     const x21 = [0, 1, 2, 3].map((i) => add("terminal", 90 + 10 * i, 76, { params: { strip: "X21" } }));
     x21.forEach((t) => w([s24b, String(t.pos[0] - 84)], [t, "1"]));
+    // v0.9 E402: X22, for jumpers made as lanes: an N block either side of the board's switched L1, and two fused blocks,
+    // each its fuse at 24 V over a 0 V level; on its rail a partition plate between the two kinds.
+    // Clear of the frame's edge for the switched line's longer name, its terminals off X19's columns.
+    const sPan = rail(PAN[0]!.id, 14, 64, 20);
+    const sN = rail(PN!.id, 14, 67, 20);
+    const x22 = [18, 24, 30].map((x, i) => {
+      const t = add("terminal", x, 74, { params: { strip: "X22" } });
+      w([i === 1 ? sPan : sN, String(x - 14)], [t, "1"]);
+      return t;
+    });
+    const f24 = rail(V24!.id, 44, 64, 16);
+    const f0 = rail(V0!.id, 44, 86, 16);
+    const x22f = [48, 54].map((x) => {
+      const fuse = add("terminal", x, 72, { params: { strip: "X22", function: "fuse", rating: "2A" } });
+      const back = add("terminal", x, 80, { params: { strip: "X22" } });
+      w([f24, String(x - 44)], [fuse, "1"]);
+      w([back, "2"], [f0, String(x - 44)]);
+      return fuse;
+    });
+    Object.assign(parts, { x22: x22[0]!, x22Fused: x22f[0]! });
     note(80, 12, [
       "STACKED TERMINALS (v0.9 E361): on the backplate, X19, X6",
       "and X0 have every number on one line along the strip's",
@@ -2877,6 +2897,10 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       "mains and extra-low voltage meet (v0.9 E406). Warning",
       "covers (v0.9 E408): a flash marker on X0's L1, one cover",
       "across its L2 and L3, a clip-on cover on X6's screw block.",
+      "X22 (v0.9 E402): jumpers made in Terminals, as lanes: J1",
+      "across its two N blocks, its tooth out over the switched",
+      "line between; J2 before its two fuses, J3 across their",
+      "0 V levels; none across its partition plate.",
     ]);
     renumber(p);
     refreshConductors(p);
@@ -2915,6 +2939,15 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     });
     const r21 = s21.rail.strips!.find((x) => x.strip === "X21")!;
     r21.pieces = r21.pieces.filter((x) => x.kind !== "block" || x.id === s21.blocks[0]!.id);
+    // v0.9 E402: X22 on a rail of its own under rail 9's right, clear of the parts round it, for jumpers made as lanes
+    // in Terminals: J1 across its two N blocks, its tooth out over the switched line between; J2 before its two fuses
+    // and J3 across their 0 V levels, the two fused blocks each carrying two.
+    const r22 = addGaItem(p, doorPlate!.id, { kind: "rail", x: 225, y: 690, w: 70, h: 35 });
+    layStripAt(p, doorPlate!.id, "X22", 232, 707.5, [1, 1, 1, 2, 2]);
+    const b22 = r22.strips!.find((x) => x.strip === "X22")!.pieces.filter((x) => x.kind === "block").map((b) => b.id);
+    addStripJumper(p, doorPlate!.id, r22.id, "X22", [b22[0]!, b22[2]!], 0);
+    addStripJumper(p, doorPlate!.id, r22.id, "X22", [b22[3]!, b22[4]!], 0);
+    addStripJumper(p, doorPlate!.id, r22.id, "X22", [b22[3]!, b22[4]!], 1);
   }
 
   // v0.9 E358: a louvre on the right side, a generic part with no device: its louvred frame in 3D, its cut-out in the

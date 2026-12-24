@@ -12,6 +12,7 @@ import { railNumber, surfaceName } from "./ga";
 import { conductorsOnWires } from "./supplies";
 import { terminalColourName } from "./devices";
 import { workedEnds } from "./termnums";
+import { jumperLabel } from "./jumpers";
 
 /** A level's connections, in the table's order: a block's two sides, named by role (17:08). */
 export const CONNS: readonly TermConn[] = ["f1", "f2", "p1", "p2"];
@@ -171,6 +172,84 @@ export function tableRows(project: Project, ps: Pick<PlacedStrip, "rs" | "pieces
     }
   });
   return out;
+}
+
+/** A jumper's lane through a row (v0.9 E402): its line in from above and on below, and a dot or a ring where it's on the row's level. */
+export interface LaneCell {
+  /** The jumper, by id, and its lane, 0 the first beside the rows. */
+  jumper: string;
+  lane: number;
+  /** Its line comes in from the row above, and goes on to the row below. */
+  up: boolean;
+  down: boolean;
+  /** A dot where it bridges the row's block, a ring where its tooth is out; none past a row on another level. */
+  mark?: "dot" | "ring";
+  /** Its first block's row or its last's: an end, dragged to stretch or shorten it. */
+  end?: "first" | "last";
+}
+
+/** A jumper as the table's lanes draw it: its name at its head, its lane, and its rows. */
+export interface TableJumper {
+  id: string;
+  /** *J1 · ch 1*, *J2 · ch 1 · before the fuse* (17:23). */
+  label: string;
+  lane: number;
+  level: number;
+  /** Its first and last rows in the table, by index. */
+  first: number;
+  last: number;
+}
+
+/** The *Jumpers* column (v0.9 E402): how many lanes, each jumper's, and each row's cells, by its key. */
+export interface TableLanes {
+  lanes: number;
+  jumpers: TableJumper[];
+  rows: Record<string, LaneCell[]>;
+}
+
+/**
+ * A strip's jumpers as lanes beside its rows (v0.9 E402, ruled 17:23, as a branch graph is drawn): each from the row of
+ * its first block's level to its last's, a dot where it bridges, a ring where its tooth is out, a plain line past a row
+ * on another level (a stacked block's other levels, its own row). A lane is reused down the strip where spans don't meet:
+ * each jumper takes the first lane free at its head. Drawn a row at a time, so it scrolls and follows a dragged row.
+ * `spans` stands in for jumpers' ends while one is dragged.
+ */
+export function tableLanes(project: Project, ps: Pick<PlacedStrip, "rs">, rows: TableRow[], spans: Record<string, { from: string; to: string }> = {}): TableLanes {
+  const blocks = ps.rs.pieces.filter((p): p is TermBlock => p.kind === "block");
+  const at = new Map(blocks.map((b, i) => [b.id, i]));
+  const found: (TableJumper & { cells: Map<number, LaneCell> })[] = [];
+  for (const j of ps.rs.jumpers ?? []) {
+    const s = spans[j.id] ?? j;
+    const [a, z] = [at.get(s.from) ?? -1, at.get(s.to) ?? -1].sort((x, y) => x - y);
+    if (a! < 0) continue;
+    const span = new Set(blocks.slice(a, z! + 1).map((b) => b.id));
+    const out = new Set(j.out ?? []);
+    const marks = rows.flatMap((r, i) => (r.cells && r.block && span.has(r.block) && (r.level ?? 0) === j.level ? [i] : []));
+    if (marks.length < 2) continue;
+    const first = marks[0]!;
+    const last = marks[marks.length - 1]!;
+    const cells = new Map<number, LaneCell>();
+    for (let i = first; i <= last; i++) {
+      const on = marks.includes(i);
+      const r = rows[i]!;
+      const end = r.block === blocks[a!]!.id ? "first" : r.block === blocks[z!]!.id ? "last" : undefined;
+      cells.set(i, { jumper: j.id, lane: 0, up: i > first, down: i < last, ...(on ? { mark: out.has(r.block!) ? "ring" : "dot" } : {}), ...(on && end ? { end } : {}) });
+    }
+    found.push({ id: j.id, label: jumperLabel(project, ps.rs as RailStrip, j), lane: 0, level: j.level, first, last, cells });
+  }
+  // The first lane free at each one's head: free once the jumper in it has ended above.
+  const ends: number[] = [];
+  for (const f of [...found].sort((x, y) => x.first - y.first || x.last - y.last)) {
+    let lane = ends.findIndex((e) => e < f.first);
+    if (lane < 0) lane = ends.push(-1) - 1;
+    ends[lane] = f.last;
+    f.lane = lane;
+  }
+  const out: Record<string, LaneCell[]> = {};
+  for (const f of found)
+    for (const [i, c] of f.cells) (out[rows[i]!.key] ??= []).push({ ...c, lane: f.lane });
+  for (const k of Object.keys(out)) out[k]!.sort((x, y) => x.lane - y.lane);
+  return { lanes: ends.length, jumpers: found.map(({ cells: _c, ...f }) => f), rows: out };
 }
 
 /** Something else on a rail (v0.9 E403): a part, or another strip, along it from the rail's start, mm. */
