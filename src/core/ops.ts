@@ -90,10 +90,10 @@ import { turnLinkEnd } from "./routing";
 import { contactMade, isMaster, isSlave, isSwitch, lampIn, locate, masterOf } from "./xref";
 import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
-import { blockSetup, levelConns, levelsLowerFirst, placedStripOf, stripBlocks, stripNames, stripTerminals, syncStripNumbers, terminalFn } from "./strips";
+import { blockSetup, levelConns, levelsLowerFirst, placedStripOf, stripBlocks, stripNames, stripSettingsOf, stripTerminals, syncStripNumbers, terminalFn } from "./strips";
 import { jumperProblem, jumperSide } from "./jumpers";
-import { putOn, runPlaces, takeOff, type NumberTarget } from "./termnums";
-import { TERM_FIGURES, grownLevels, impossible, type TermFiguresOwn } from "./termrules";
+import { generatedBlocks, putOn, runPlaces, takeOff, type NumberTarget } from "./termnums";
+import { TERM_FIGURES, grownLevels, impossible, termSize, type TermFiguresOwn } from "./termrules";
 import { clipOf, placeClip } from "./copy";
 import { frameSnapped, gaCandidates } from "./ga";
 import { DETAIL_ZOOMS, isAngle, TRUNKING_WIDTHS, duplicable, placeOnRail, railRow, railUnder, gaFrame, sheetToGa, allDetails, detailOf, detailSpace, doorCells, doorOwner, doorPanes, ENCL, paneName, paneRef, panelPlates, plateRect, wallName, gaSize, isWallView, freeHandlesOutOfLine, panelFront, panelWall, plateBehind, plateCell, plateNames, surfaceName, wallSize, fitScale, fitZoom, frameOf, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, isView, viewScales, GA_SCALES, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, fitEarthBar, doorDevicePart, handleSize, deviceById, syncButtonLamps, METER_FRONT, partDeviceSize, doorDeviceSize, withRailKit, DIN_RAIL_MM, onTrunking, gaItemName, wholeMm, isDoorView, isSideView, sideSize } from "./ga";
@@ -5692,6 +5692,31 @@ export function placeNumbers(project: Project, pageId: string, railId: string, s
     putOn(rs, q.id, q.at);
   }
   return { placed: placed.length, left };
+}
+
+/**
+ * *Generate from numbers…* taken (v0.9 E407): the blocks proposed and ticked, at the strip's foot, each with its number
+ * on, in number order (a number placed already moves onto its new block); one undo. The strip is then the designer's.
+ */
+export function generateFromNumbers(project: Project, pageId: string, railId: string, strip: string, ids: string[]): TermBlock[] {
+  const rs = stripOnRail(project, pageId, railId, strip);
+  const st = stripSettingsOf(project, strip);
+  const made: TermBlock[] = [];
+  for (const g of ids.length ? generatedBlocks(project, strip, ids) : []) {
+    for (const pg of project.pages) for (const it of pg.gaItems ?? []) for (const other of it.strips ?? []) if (other.strip === strip) takeOff(other, g.id);
+    const b: TermBlock = {
+      id: newId("tb"),
+      kind: "block",
+      levels: [{ fn: g.fn, on: { f1: g.id } }],
+      // Standard beige, whatever the strip's colour; a fused one at 4 mm² where the strip's another size (V22).
+      ...(st.colour !== "Be" ? { colour: "Be" } : {}),
+      ...(g.size !== termSize(st.size) ? { size: g.size } : {}),
+    };
+    rs.pieces.push(b);
+    made.push(b);
+  }
+  if (!made.length) throw new OpError("Nothing to generate: no number picked, or none left unplaced, that a common block takes");
+  return made;
 }
 
 /** A number taken off a connection (v0.9 E401): the connection left empty, the block where it is (R31). */

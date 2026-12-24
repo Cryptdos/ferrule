@@ -19,8 +19,8 @@
   import { gridMerged } from "../../core/grid";
   import { CONN_LABELS, CONNS, railTitle, railView, tableRows, type TableRow } from "../../core/termtable";
   import { applyBlockRow, applyStripRow, blockMarks, blockNotes, blockRows, stripDefault, stripRows } from "../../core/termpage";
-  import { addStripPiece, moveStripPieces, newStripOnRail, placeNumbers, removeStripPieces, setStripDefault, setStripGap, splitIntoCommon, stripInNumberOrder, takeNumberOff } from "../../core/ops";
-  import { cellOffers, dropSaid, numberGoes, stripNumbers, type NumberTarget, type StripNumber } from "../../core/termnums";
+  import { addStripPiece, generateFromNumbers, moveStripPieces, newStripOnRail, placeNumbers, removeStripPieces, setStripDefault, setStripGap, splitIntoCommon, stripInNumberOrder, takeNumberOff } from "../../core/ops";
+  import { cellOffers, dropSaid, generatedBlocks, numberGoes, stripNumbers, type GeneratedBlock, type NumberTarget, type StripNumber } from "../../core/termnums";
   import type { GridRow } from "../../core/grid";
   import type { TermConn } from "../../core/model";
   import { placedNumbers, placedStrips, stripBlocks, stripNames, stripTerminals } from "../../core/strips";
@@ -366,6 +366,26 @@
     el.select();
   };
 
+  // --- *Generate from numbers…* (E407): common blocks only, previewed and ticked, one undo ---
+  let gen = $state<{ lines: GeneratedBlock[]; ticked: string[]; from: "picked" | "unplaced" } | null>(null);
+  function startGenerate() {
+    if (!strip) return;
+    const lines = generatedBlocks(project, strip, numsPicked.length ? numsPicked : undefined);
+    gen = { lines, ticked: lines.map((l) => l.id), from: numsPicked.length ? "picked" : "unplaced" };
+  }
+  function takeGenerated() {
+    const g = gen;
+    if (!g) return;
+    const ids = g.lines.filter((l) => g.ticked.includes(l.id)).map((l) => l.id);
+    let made: string[] = [];
+    if (ids.length && apply((p) => (made = generateFromNumbers(p, at().page, at().rail, strip, ids).map((b) => b.id)))) {
+      picked = made;
+      pageOf = "block";
+      numsPicked = [];
+    }
+    gen = null;
+  }
+
   // --- Dropped on a connection's row in a block's page as well (16:20) ---
   const pageTarget = (r: GridRow): NumberTarget | null => {
     const m = /^L(\d)\.(f1|f2|p1|p2)$/.exec(r.id);
@@ -399,6 +419,7 @@
             {#each view.strips as s (s.rs.strip)}<option value={s.rs.strip}>{s.rs.strip}</option>{/each}
           </select>
         {/if}
+        {#if ps}<button class="genb" onclick={startGenerate} title="A common block for each number picked in the list, or each unplaced one, at the strip's foot in number order: previewed and ticked first, one undo">Generate from numbers… <span class="dim">common blocks only</span></button>{/if}
         <button onclick={startLaying} title="A strip laid on this rail: a new one takes the project's last strip's settings">Lay a strip here…</button>
         <select class="rails" value="" aria-label="Another rail" onchange={(e) => { const r = rails.find((x) => x.rail === e.currentTarget.value); if (r) editor.openStrips(r.page, r.rail); }}>
           <option value="" disabled>Another rail ▾</option>
@@ -414,6 +435,33 @@
           {/if}
         </span>
       </header>
+      {#if gen}
+        <div class="gen" role="dialog" aria-label="Generate from numbers">
+          <div class="gh">
+            <strong>Generate from numbers · {gen.lines.length} common block{gen.lines.length === 1 ? "" : "s"}</strong>
+            <span class="sub">{gen.from === "picked" ? "from the numbers picked" : "from the strip's unplaced numbers"}, a block each at the strip's foot, in number order: standard beige, a fused one 4 mm²; tick what to take</span>
+          </div>
+          {#if gen.lines.length}
+            <div class="glist">
+              {#each gen.lines as l (l.id)}
+                <label class="gline">
+                  <input type="checkbox" checked={gen.ticked.includes(l.id)} onchange={(e) => gen && (gen.ticked = e.currentTarget.checked ? [...gen.ticked, l.id] : gen.ticked.filter((x) => x !== l.id))} />
+                  <span class="ntag">{l.tag}</span>
+                  {#if l.potential}<span class="chip" style:background={potColour(l.potential.colour)} style:color={inkOn(potColour(l.potential.colour))}>{l.potential.name}</span>{:else}<span></span>{/if}
+                  <span>{l.name}</span>
+                  <span class="dim">{l.from ? `moves from ${l.from}` : ""}</span>
+                </label>
+              {/each}
+            </div>
+          {:else}
+            <p class="hint">Nothing to generate: {gen.from === "picked" ? "none of the numbers picked takes a common block" : "every number's placed"}.</p>
+          {/if}
+          <div class="gacts">
+            <button class="primary" disabled={!gen.ticked.length} onclick={takeGenerated}>Take {gen.ticked.length}</button>
+            <button onclick={() => (gen = null)}>Cancel</button>
+          </div>
+        </div>
+      {/if}
       {#if laying}
         <form class="lay" onsubmit={(e) => (e.preventDefault(), lay())}>
           <label>Strip <input list="strip-names" bind:value={laying.name} size="6" /></label>
@@ -838,6 +886,40 @@
   }
   .offers button.hi {
     background: var(--picked);
+  }
+  .genb .dim {
+    color: var(--text-3);
+    font-size: 11px;
+  }
+  .gen {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px;
+    border-bottom: 1px solid var(--line);
+    background: var(--raised);
+  }
+  .gh {
+    display: flex;
+    flex-direction: column;
+  }
+  .glist {
+    max-height: 180px;
+    overflow: auto;
+    border: 1px solid var(--line);
+    border-radius: 3px;
+  }
+  .gline {
+    display: grid;
+    grid-template-columns: 18px 56px auto 1fr auto;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 6px;
+    border-bottom: 1px solid var(--line);
+  }
+  .gacts {
+    display: flex;
+    gap: 6px;
   }
   .droptip {
     position: fixed;

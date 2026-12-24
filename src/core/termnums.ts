@@ -8,8 +8,9 @@
  * order picked. **Nothing checks the arrangement** (R55 withdrawn): no number order, no warnings; the list shows what's
  * still unplaced. A block's levels are taken the lower first (R56).
  */
-import type { Element, Project, RailStrip, TermBlock, TermConn, TermLevel } from "./model";
-import { levelConns, levelName, levelPlace, levelsLowerFirst, numberSeats, stripBlocks, stripTerminals } from "./strips";
+import type { Element, Project, RailStrip, TermBlock, TermConn, TermFn, TermLevel } from "./model";
+import { levelConns, levelName, levelPlace, levelsLowerFirst, numberSeats, stripBlocks, stripSettingsOf, stripTerminals, terminalFn } from "./strips";
+import { blockName, stackOf, termSize } from "./termrules";
 import { displayTag } from "./tags";
 import { CONN_LABELS, potentials, type Potential } from "./termtable";
 
@@ -216,3 +217,39 @@ export function dropSaid(rs: Pick<RailStrip, "pieces">, tags: readonly string[],
 
 /** A level's name in a stacked block, for what's said of it: *Lower*, *Upper*. */
 export const levelSaid = (levels: number, n: number): string => (levels > 1 ? levelName(levels, n) : "");
+
+/** A block *Generate from numbers…* proposes (v0.9 E407): its number, its function and setup, and what it'd be called. */
+export interface GeneratedBlock {
+  id: string;
+  tag: string;
+  potential?: Potential;
+  fn: TermFn;
+  size: number;
+  name: string;
+  /** Where the number sits now, where it's placed already: it moves onto its new block. */
+  from?: string;
+}
+
+/**
+ * *Generate from numbers…* (v0.9 E407, ruled 11:24, 13:33, 14:16 and 15:36 to 15:54): from the numbers given (the list's
+ * pick), or the strip's unplaced ones, **a block each with its number on, in number order**, common blocks only (15:36:
+ * anything generated is never exotic, so it's buildable): its terminal's function on one level, at the strip's connection
+ * and size (a fused one at 4 mm², V22), standard beige, no colour, no spare (C5), no linked body (V18). A function with no
+ * common block at that connection and size isn't proposed. Previewed and ticked line by line before it goes in.
+ */
+export function generatedBlocks(project: Project, strip: string, ids?: readonly string[]): GeneratedBlock[] {
+  const st = stripSettingsOf(project, strip);
+  const els = elementsOf(project);
+  const ns = stripNumbers(project, strip);
+  const want = ids?.length ? ns.filter((n) => ids.includes(n.id)) : ns.filter((n) => !n.at);
+  const out: GeneratedBlock[] = [];
+  for (const n of want) {
+    const el = els.get(n.id);
+    if (!el) continue;
+    const fn = terminalFn(el);
+    const size = fn === "fuse" ? 4 : termSize(st.size);
+    if (!stackOf([fn], st.connection, size)) continue;
+    out.push({ id: n.id, tag: n.tag, ...(n.potential ? { potential: n.potential } : {}), fn, size, name: blockName({ levels: [{ fn }] }, st.connection, size), ...(n.at ? { from: n.at.said } : {}) });
+  }
+  return out;
+}

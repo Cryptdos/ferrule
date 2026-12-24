@@ -36,3 +36,13 @@ describe("v0.9 E401: the numbers list down the Terminals window's left", () => {
     expect([...grid.matchAll(/^\s*import .* from "([^"]+)";$/gm)].map((m) => m[1])).toEqual(["../../core/grid"]);
   });
 });
+
+describe("v0.9 E407: Generate from numbers… at the window's head", () => {
+  test("common blocks only, previewed and ticked line by line, then one undo", () => {
+    expect(win).toContain("Generate from numbers… <span class=\"dim\">common blocks only</span>");
+    expect(win).toContain("generatedBlocks(project, strip, numsPicked.length ? numsPicked : undefined)");
+    expect(win).toContain('type="checkbox" checked={gen.ticked.includes(l.id)}');
+    expect(win).toContain("generateFromNumbers(p, at().page, at().rail, strip, ids)");
+    expect(win).toContain("Take {gen.ticked.length}");
+  });
+});
