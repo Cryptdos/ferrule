@@ -92,7 +92,7 @@ import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
 import { blockSetup, COVER_WORDS, coverOff, levelConns, levelsLowerFirst, placedStripOf, stripBlocks, stripNames, stripSettingsOf, stripTerminals, syncStripNumbers, terminalFn } from "./strips";
 import { jumperProblem, jumperSide } from "./jumpers";
-import { generatedBlocks, putOn, runPlaces, takeOff, type NumberTarget } from "./termnums";
+import { generatedBlocks, numberGoes, putOn, runPlaces, takeOff, type NumberTarget } from "./termnums";
 import { TERM_FIGURES, grownLevels, impossible, termSize, type TermFiguresOwn } from "./termrules";
 import { clipOf, placeClip } from "./copy";
 import { frameSnapped, gaCandidates } from "./ga";
@@ -5758,6 +5758,42 @@ export function placeNumbers(project: Project, pageId: string, railId: string, s
     putOn(rs, q.id, q.at);
   }
   return { placed: placed.length, left };
+}
+
+/**
+ * A run of numbers dropped on the table's foot row (v0.9 E400, 16:48): a block each at the strip's foot, a copy of the
+ * last (its levels and setup, never its numbers), the strip's default where it has none, each number on its copy's
+ * lower level (R56) where it goes (`numberGoes`: a boundary number on a field end); one undo. A number that goes on no
+ * copy is left, and said; none going, nothing changes.
+ */
+export function blocksForNumbers(project: Project, pageId: string, railId: string, strip: string, ids: string[]): { made: TermBlock[]; left: string[] } {
+  const rs = stripOnRail(project, pageId, railId, strip);
+  if (!ids.length) throw new OpError("No numbers to place");
+  const made: TermBlock[] = [];
+  const left: string[] = [];
+  const mine = new Set(stripTerminals(project, strip).map((e) => e.id));
+  for (const id of ids) {
+    // Only the strip's own numbers, as its list has them.
+    if (!mine.has(id)) {
+      left.push(id);
+      continue;
+    }
+    const last = stripBlocks(rs).at(-1);
+    const b = addStripPiece(project, pageId, railId, strip, last ? "copy" : "default", rs.pieces.at(-1)?.id ?? null) as TermBlock;
+    const lower = b.levels.length - 1;
+    const conn = levelConns(b.levels[lower]!)[0] ?? "f1";
+    const at = numberGoes(project, rs, { block: b.id, level: lower, conn }, id);
+    if (!at) {
+      rs.pieces = rs.pieces.filter((p) => p.id !== b.id);
+      left.push(id);
+      continue;
+    }
+    for (const pg of project.pages) for (const it of pg.gaItems ?? []) for (const other of it.strips ?? []) if (other.strip === strip && other !== rs) takeOff(other, id);
+    putOn(rs, id, at);
+    made.push(b);
+  }
+  if (!made.length) throw new OpError(ids.length > 1 ? "None of those numbers goes on a copy of the last block" : "That number doesn't go on a copy of the last block");
+  return { made, left };
 }
 
 /**

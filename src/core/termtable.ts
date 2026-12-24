@@ -72,10 +72,17 @@ export interface TableRow {
   w: number;
 }
 
-/** Each terminal's wire, by the terminal's element id. */
-function wiresOf(project: Project): Map<string, Conductor> {
+/**
+ * Each terminal's wire, by the terminal's element id: of a fused or disconnect terminal's two, the one on a line (its
+ * supply side, *24V 3*), so its potential doesn't hang on the order the wires were made in; else the first.
+ */
+function wiresOf(project: Project, lines = conductorsOnWires(project)): Map<string, Conductor> {
   const out = new Map<string, Conductor>();
-  for (const c of project.conductors) for (const [e] of c.terminals) if (!out.has(e)) out.set(e, c);
+  for (const c of project.conductors)
+    for (const [e] of c.terminals) {
+      const had = out.get(e);
+      if (!had || (!lines.get(had.id)?.[0]?.dist && lines.get(c.id)?.[0]?.dist)) out.set(e, c);
+    }
   return out;
 }
 
@@ -84,8 +91,8 @@ const lineSaid = (d: Distribution) => (d.markWithName || d.tag === undefined ? d
 
 /** Each terminal's potential, by its element id: what the table's *Potential* shows and the rail's bands colour. */
 export function potentials(project: Project): (id: string | undefined) => Potential | undefined {
-  const wires = wiresOf(project);
   const lines = conductorsOnWires(project);
+  const wires = wiresOf(project, lines);
   return (id) => {
     const c = id ? wires.get(id) : undefined;
     if (!c) return undefined;
