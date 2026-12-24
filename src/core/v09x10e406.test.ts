@@ -71,6 +71,7 @@ describe("v0.9 E406: every block gets its markers (C3)", () => {
     const x5 = buildPack(p).filter((pg) => pg.strip?.name === "X5");
     const lines = x5.flatMap((pg) => pg.strip!.lines);
     expect(lines.some((l) => l.what === "Feed-through: blank marker in, click it on")).toBe(true);
-    expect(x5[0]!.strip!.pick!.find((l) => l.what === "Blank markers")).toEqual({ n: 1, what: "Blank markers" });
+    // By its width since v0.9 E413's pick list by setup.
+    expect(x5[0]!.strip!.pick!.find((l) => l.what.startsWith("Blank marker"))).toEqual({ n: 1, what: "Blank marker, 5.1 mm" });
   });
 });

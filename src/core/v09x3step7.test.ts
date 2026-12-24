@@ -14,19 +14,19 @@ const cp02 = () => {
 describe("v0.9 E73: a terminal strip built up piece by piece, numbered as it goes", () => {
   const { project: ks } = buildKs01(null);
   const x5 = buildPack(ks).find((pg) => pg.strip?.name === "X5")!;
-  test("its pick list: each block by its setup's generic name and colour, brackets, plates, the jumpers, the number markers by tag (v0.9 E397)", () => {
+  test("its pick list by setup (v0.9 E413, over E397's by generic name): its blocks, then the bill's brackets, plates and jumpers, then its markers by width", () => {
     expect(x5.strip!.pick).toEqual([
-      { n: 2, what: "End bracket, 8 mm" },
-      { n: 3, what: "Terminal block, push-in, 2.5 mm², feed-through", colour: "Grey" },
+      { n: 3, what: "Feed-through, 2.5 mm², push-in, grey" },
       // Its blue ones, the grey's body: no plate between (a colour alone isn't a profile).
-      { n: 2, what: "Terminal block, push-in, 2.5 mm², feed-through", colour: "Blue" },
-      { n: 2, what: "End plate, 1.5 mm", colour: "Blue" },
-      { n: 2, what: "Terminal block, push-in, 2.5 mm², double-level: feed-through / feed-through", colour: "Blue" },
+      { n: 2, what: "Feed-through, 2.5 mm², push-in, blue" },
+      { n: 2, what: "Feed-through / Feed-through, 2.5 mm², push-in, blue" },
       // Its earths screw blocks, as their device had them; green and yellow by their function, their plate as they are.
-      { n: 2, what: "Terminal block, screw, 2.5 mm², earth (PE)", colour: "Green and yellow" },
-      { n: 1, what: "End plate, 1.5 mm", colour: "Green and yellow" },
+      { n: 2, what: "Earth, 2.5 mm², screw, green and yellow" },
+      { n: 2, what: "End bracket, 8 mm" },
+      { n: 2, what: "End plate, 1.5 mm, blue" },
+      { n: 1, what: "End plate, 1.5 mm, green and yellow" },
       { n: 1, what: "Jumper, 3 way" },
-      { n: 11, what: "Number markers, 25-37 to 25-64" },
+      { n: 11, what: "Marker, 5.1 mm, 25-37 to 25-64" },
     ]);
   });
   test("a line a piece, left to right: the marker (its number, no strip name) in before it's clicked on; a jumper straight after its last block", () => {
@@ -86,6 +86,6 @@ describe("v0.9 E73: a terminal strip built up piece by piece, numbered as it goe
   });
   test("drawn: pick list and where it goes at the left, the fitting list at the right, the strip across the foot", () => {
     const pp = readFileSync(new URL("../web/components/PackPrint.svelte", import.meta.url), "utf8");
-    for (const t of ["Pick list", "Where it goes", '["Done", "#", "Marker", "Do"]', "stripPic(st)"]) expect(pp).toContain(t);
+    for (const t of ["Pick list", "Where it goes", '["Done", "#", "Marker", "Do"]', "stripPic(st, band.h)"]) expect(pp).toContain(t);
   });
 });

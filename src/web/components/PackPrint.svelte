@@ -8,6 +8,7 @@
    */
   import { CAP_HEIGHT, textWidth } from "../../core/textwidth";
   import { blockLine, lowerFirst } from "../../core/stripnums";
+  import type { TermShape } from "../../core/termdraw";
   import { cornersIn, platePath } from "../../core/plateshape";
   import type { Project } from "../../core/model";
   import { buildPack, cellLines, dimLevels, ovalCentres, placeNumbers, PACK_NO_R, PACK_ROW, RAIL_LIST, railColumns, DIM_GAP, DIM_STEP, type PackDim, type PackItem, type PackMark, type PackPage, type PackRow, type PackRun, type StripStep } from "../../core/buildpack";
@@ -65,8 +66,21 @@
   const STRIP_COLS = [0, 9, 18, 42, STRIP_R.w];
   const STRIP_ROW = 4.2;
   const STRIP_PIC = { x: 10, w: PLATES_PAGE.w - 20, h: 26, foot: 34 };
+  /** Room at the band's left for the strip's tag (v0.9 E413, B): its name and *field*, pointing to its field side. */
+  const STRIP_TAG = 20;
   /** Where its picture starts: over what's ticked at its foot (v0.9 E252). */
-  const stripY = (pg: PackPage) => footOf(pg) - STRIP_PIC.foot;
+  const stripY = (pg: PackPage) => stripBand(pg).y;
+  /**
+   * A strip page's band for its picture (v0.9 E413): its foot where it's always been, 26 mm tall, and taller, to 44 mm,
+   * where the fitting list leaves room above it: drawn to scale both ways, a short strip's the larger for it.
+   */
+  function stripBand(pg: PackPage): { y: number; h: number } {
+    const foot = footOf(pg) - STRIP_PIC.foot + STRIP_PIC.h;
+    const lines = pg.strip?.lines.length ?? 0;
+    const listEnd = PLATES_TOP + 5 + Math.max(0, lines - 1) * STRIP_ROW + 2;
+    const h = Math.min(44, Math.max(STRIP_PIC.h, foot - listEnd - 10));
+    return { y: foot - h, h };
+  }
   function overFrame(area: { w: number; h: number }, top: number, foot: number): { x: number; y: number; k: number; top: number } {
     const y0 = top + LINE * 1.2;
     const h = foot - 8 - y0;
@@ -78,22 +92,25 @@
    * A piece's line in the strip's picture (v0.9 E361), its jumpers beside its levels' numbers (v0.9 E375): its levels the
    * lower first (09:45), so `lvl` gives a jumper's place in that order.
    */
-  function packLine(st: StripStep, i: number, w: number) {
+  function packLine(st: StripStep, i: number, w: number, bandH: number) {
     const q = st.pic[i]!;
     const n0 = q.kinds.length;
     const level = (j: { from: number; foot: number }) => Math.max(0, Math.round(j.foot * (st.pic[j.from]?.levels ?? 1)) - 1);
     const lvl = (j: { from: number; foot: number }) => n0 - 1 - level(j);
     const words = lowerFirst(q.kinds.map((_, n) => q.tags[n] ?? ""));
     const room = words.reduce((a, t) => a + textWidth(t, 1), 0) + 0.6 * Math.max(0, words.length - 1);
-    const size = Math.min(T, w * 0.8, (STRIP_PIC.h * 0.5) / Math.max(0.1, room));
+    const size = Math.min(T, w * 0.8, (bandH * 0.5) / Math.max(0.1, room));
     const jumped = lowerFirst(q.kinds.map((_, n) => st.jumpers.some((j) => i >= j.from && i <= j.to && level(j) === n)));
-    return { size, bl: blockLine({ words, kinds: lowerFirst(q.kinds), along: Math.min(w, 4.5), jumped, deep: STRIP_PIC.h }, size, true, textWidth), lvl };
+    return { size, bl: blockLine({ words, kinds: lowerFirst(q.kinds), along: Math.min(w, 4.5), jumped, deep: bandH }, size, true, textWidth), lvl };
   }
-  function stripPic(st: StripStep): { xs: number[]; k: number; w: number } {
+  function stripPic(st: StripStep, bandH: number): { xs: number[]; k: number; w: number } {
     const total = st.pic.reduce((a, q) => a + q.w, 0) || 1;
-    const k = Math.min(4, STRIP_PIC.w / total);
+    // To scale both ways (v0.9 E413): its pieces as the window draws them, as large as the band takes; a partition
+    // stands proud of it.
+    const tall = Math.max(1, ...st.pic.filter((q) => !q.partition).map((q) => q.h));
+    const k = Math.min(4, (STRIP_PIC.w - STRIP_TAG) / total, bandH / tall);
     const w = total * k;
-    let x = STRIP_PIC.x + (STRIP_PIC.w - w) / 2;
+    let x = STRIP_PIC.x + STRIP_TAG + (STRIP_PIC.w - STRIP_TAG - w) / 2;
     const xs = st.pic.map((q) => {
       const at = x;
       x += q.w * k;
@@ -189,6 +206,23 @@
   /** An arrowhead at (x, y) pointing along +1 or -1 of its axis. */
   const arrow = (x: number, y: number, h: boolean, s: 1 | -1) => (h ? `${x},${y} ${x - s * 1.2},${y - 0.4} ${x - s * 1.2},${y + 0.4}` : `${x},${y} ${x - 0.4},${y - s * 1.2} ${x + 0.4},${y - s * 1.2}`);
 </script>
+
+{#snippet pshape(s: TermShape, k: number, at: "done" | "now" | "later")}
+  <!-- One of the one geometry's shapes (v0.9 E413), in mm under its piece's scale: no line thinner than a print shows;
+       a piece still to come its outline alone. -->
+  {@const thin = 0.05 / k}
+  {#if at === "later"}
+    {#if s.t === "rect" && (s.role === "body" || s.role === "bracket" || s.role === "plate" || s.role === "partition")}
+      <rect class="sp-outline" x={s.x} y={s.y} width={s.w} height={s.h} rx={s.rx ?? 0} stroke-width={0.2 / k} />
+    {/if}
+  {:else if s.t === "rect"}
+    <rect x={s.x} y={s.y} width={s.w} height={s.h} fill={s.fill === "url(#gnye)" ? "url(#sp-gnye)" : s.fill} stroke={s.stroke ?? "none"} stroke-width={s.stroke ? Math.max(s.sw ?? 0, thin) : 0} rx={s.rx ?? 0} />
+  {:else if s.t === "circle"}
+    <circle cx={s.cx} cy={s.cy} r={s.r} fill={s.fill} stroke={s.stroke ?? "none"} stroke-width={s.stroke ? Math.max(s.sw ?? 0, thin) : 0} />
+  {:else if s.t === "line"}
+    <line x1={s.x1} y1={s.y1} x2={s.x2} y2={s.y2} stroke={s.stroke} stroke-width={Math.max(s.sw, thin)} />
+  {/if}
+{/snippet}
 
 <!-- The running figures from a piece's datum (v0.9 E10): across along its top, down its left side, each at its tick; on a
      mark-out, a drill page and a screw-down step alike (v0.9 E111). -->
@@ -844,14 +878,11 @@
       {@const st = pg.strip}
       {@const pickH = st.pick ? (st.pick.length + 2.4) * LINE : 0}
       {#if st.pick}
-        <!-- A terminal's colour in a column beside its device (v0.9 E273). -->
-        {@const cc = st.pick.some((r) => r.colour) ? 25 : 0}
+        <!-- By setup (v0.9 E413), a block's colour in its words, as an end plate's (a column of its own before, v0.9 E273). -->
         <text class="b cell" x={STRIP_L.x} y={PLATES_TOP}>Pick list</text>
-        {#if cc}<text class="b cell" x={STRIP_L.x + STRIP_L.w - cc} y={PLATES_TOP}>Colour</text>{/if}
         {#each st.pick as r, i (i)}
           <text class="cell b" x={STRIP_L.x} y={PLATES_TOP + (i + 1.4) * LINE}>{r.n} ×</text>
-          <text class="cell" x={STRIP_L.x + 10} y={PLATES_TOP + (i + 1.4) * LINE}>{clip(r.what, STRIP_L.w - 10 - cc)}</text>
-          {#if r.colour}<text class="cell" x={STRIP_L.x + STRIP_L.w - cc} y={PLATES_TOP + (i + 1.4) * LINE}>{r.colour}</text>{/if}
+          <text class="cell" x={STRIP_L.x + 10} y={PLATES_TOP + (i + 1.4) * LINE}>{clip(r.what, STRIP_L.w - 10)}</text>
         {/each}
       {/if}
       <!-- Where it goes: the whole backplate, the strip heavy, what's fitted already light. -->
@@ -877,30 +908,45 @@
         <text class="cell" class:jump={l.jumper} x={STRIP_R.x + STRIP_COLS[3]!} {y}>{clip(l.what, STRIP_COLS[4]! - STRIP_COLS[3]! - 1)}</text>
       {/each}
       <!-- The strip across the foot: fitted on earlier pages grey, this page's solid, still to come outlined. -->
-      {@const sp = stripPic(st)}
-      {@const py = stripY(pg)}
+      {@const band = stripBand(pg)}
+      {@const sp = stripPic(st, band.h)}
+      {@const py = band.y}
+      <defs>
+        <!-- Green-yellow stripes for an earth block, in its own mm (v0.9 E413), as the window draws them. -->
+        <pattern id="sp-gnye" width="2.4" height="2.4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect width="2.4" height="2.4" fill="#4f9a3c" /><rect width="1.2" height="2.4" fill="#e2c21e" />
+        </pattern>
+      </defs>
       {#each st.pic as q, i (i)}
         {@const x = sp.xs[i]!}
         {@const w = q.w * sp.k}
         <g class="sp {q.at}">
-          <!-- A partition plate stands proud of the strip, top and foot (v0.9 E406). -->
-          <rect class="sp-body {q.kind}" class:partition={q.partition} {x} y={q.partition ? py - 1.6 : py} width={w} height={q.partition ? STRIP_PIC.h + 3.2 : STRIP_PIC.h} />
+          <!-- Each piece from the one geometry (v0.9 E413), as the window and the layouts draw it: fitted on an earlier
+               page faint, on this one whole, still to come its outline. -->
+          {#if q.kind !== "gap"}
+            <g class="sp-shapes" transform="translate({x} {py + band.h / 2}) scale({sp.k})">
+              {#each q.shapes as s, n (n)}{@render pshape(s, sp.k, q.at)}{/each}
+            </g>
+          {/if}
+          {#if q.named && w > T * 0.9}
+            <!-- Its name on its end bracket's group marker (v0.9 E405), turned to read up it. -->
+            <text class="sp-tag" x={x + w / 2} y={py + band.h / 2} transform="rotate(-90 {x + w / 2} {py + band.h / 2})" font-size={Math.min(T, w * 0.7)} text-anchor="middle" dominant-baseline="central">{st.name}</text>
+          {/if}
           {#if q.kinds.length}
             <!-- Its numbers on one line along its middle (v0.9 E361), turned to read along it, its levels end to end, the
                  lower first nearest its top (09:45), a short line between; a level's fuse or knife against its own number,
                  the knife a blade along the block. -->
-            {@const pl = packLine(st, i, w)}
+            {@const pl = packLine(st, i, w, band.h)}
             {@const size = pl.size}
             {@const bl = pl.bl}
             {@const cx = x + w / 2}
-            {@const cy = py + STRIP_PIC.h / 2}
-            {#if q.kinds.includes("earthTerminal") && q.at === "now"}<rect class="sp-stripe" x={x + w * 0.08} y={py + 0.3} width={w * 0.18} height={STRIP_PIC.h - 0.6} />{/if}
+            {@const cy = py + band.h / 2}
             {#each bl.marks as m (m.level)}
               {#if m.kind === "fuseTerminal"}
                 <rect class="sp-carrier" x={cx - Math.min(w * 0.8, m.w) / 2} y={cy + m.at - m.len / 2} width={Math.min(w * 0.8, m.w)} height={m.len} />
                 <rect class="sp-fuse" x={cx - Math.min(w * 0.8, m.w) * 0.3} y={cy + m.at - m.len * 0.32} width={Math.min(w * 0.8, m.w) * 0.6} height={m.len * 0.64} />
               {:else}
-                <rect class="sp-knife" x={cx - m.w / 2} y={cy + m.at - m.len / 2} width={m.w} height={m.len} />
+                <rect class="sp-knife" x={cx - Math.min(w * 0.8, m.w) / 2} y={cy + m.at - m.len / 2} width={Math.min(w * 0.8, m.w)} height={m.len} />
               {/if}
             {/each}
             {#if w > size * 0.9}
@@ -910,15 +956,33 @@
               {#each bl.seps as sy, n (n)}<line class="sp-level" x1={cx - bl.sepHalf} y1={cy + sy} x2={cx + bl.sepHalf} y2={cy + sy} />{/each}
             {/if}
           {/if}
-          {#if q.named && w > T * 0.9}<text class="sp-tag" class:onclamp={q.kind === "clamp" && q.at === "now"} x={x + w / 2 + T * 0.3} y={py + 1} transform="rotate(90 {x + w / 2 + T * 0.3} {py + 1})" font-size={Math.min(T, w * 0.8)}>{st.name}</text>{/if}
         </g>
       {/each}
       {#each st.jumpers as j, i (i)}
-        {@const pl = packLine(st, j.from, st.pic[j.from]!.w * sp.k)}
-        {@const jy = py + STRIP_PIC.h / 2 + (pl.bl.jumps.find((x) => x.level === pl.lvl(j))?.at ?? 0)}
+        {@const pl = packLine(st, j.from, st.pic[j.from]!.w * sp.k, band.h)}
+        {@const jy = py + band.h / 2 + (pl.bl.jumps.find((x) => x.level === pl.lvl(j))?.at ?? 0)}
         <rect class="sp-jumper {j.at}" x={sp.xs[j.from]! + (st.pic[j.from]!.w * sp.k) / 2 - 0.6} y={jy - 0.8} width={sp.xs[j.to]! - sp.xs[j.from]! + ((st.pic[j.to]!.w - st.pic[j.from]!.w) * sp.k) / 2 + 1.2} height="1.6" />
       {/each}
-      <rect class="sp-rail" x={sp.xs[0]! - 1} y={py + STRIP_PIC.h + 1} width={sp.w + 2} height="2" />
+      <rect class="sp-rail" x={sp.xs[0]! - 1} y={py + band.h + 1} width={sp.w + 2} height="2" />
+      <!-- Its tag at the band's left (v0.9 E413, B): its name and *field* over it, pointing up to its field side, as
+           on the layouts; with no field side its name alone, and the plain up arrow any part has. -->
+      {@const small = Math.max(1.8, T * 0.78)}
+      {@const tw = Math.max(textWidth(st.name, T), st.field ? textWidth("field", small) : 0) + T * 0.8}
+      {@const th = T * (CAP_HEIGHT + 0.5) + (st.field ? small * (CAP_HEIGHT + 0.4) : 0)}
+      {@const pt = st.field ? Math.min(th, tw) * 0.34 : 0}
+      {@const tx = STRIP_PIC.x + STRIP_TAG / 2}
+      {@const ty = py + band.h / 2 + pt / 2}
+      <g class="sp-label">
+        {#if st.field}
+          <polygon class="sp-plate" points="{tx - tw / 2},{ty + th / 2} {tx - tw / 2},{ty - th / 2} {tx},{ty - th / 2 - pt} {tx + tw / 2},{ty - th / 2} {tx + tw / 2},{ty + th / 2}" />
+          <text class="sp-field" x={tx} y={ty - th / 2 + (small * (CAP_HEIGHT + 0.4)) / 2 + T * 0.12 + (small * CAP_HEIGHT) / 2} font-size={small} text-anchor="middle">field</text>
+          <text class="sp-name" x={tx} y={ty + th / 2 - (T * (CAP_HEIGHT + 0.5)) / 2 + (T * CAP_HEIGHT) / 2} font-size={T} text-anchor="middle">{st.name}</text>
+        {:else}
+          <rect class="sp-plate" x={tx - tw / 2} y={ty - th / 2} width={tw} height={th} />
+          <text class="sp-name" x={tx} y={ty + (T * CAP_HEIGHT) / 2} font-size={T} text-anchor="middle">{st.name}</text>
+          <polygon class="sp-up" points="{tx},{ty - th / 2 - 3.2} {tx - 1.2},{ty - th / 2 - 1.2} {tx + 1.2},{ty - th / 2 - 1.2}" />
+        {/if}
+      </g>
     {:else if f && pg.area}
       <!-- What to take for this step (v0.8 E386): its box to tick (v0.9 E236), its number, its tag and name, its size or cut length. -->
       {@const cols = colsOf(pg)}
@@ -1189,36 +1253,29 @@
   .cell.jump {
     fill: #8a2a20;
   }
-  .sp-body {
+  /* A strip's pieces from the one geometry (v0.9 E413): fitted on an earlier page faint, still to come outlined. */
+  .done .sp-shapes {
+    opacity: 0.38;
+  }
+  .sp-outline {
+    fill: none;
+    stroke: #9a9ea3;
+  }
+  /* Its tag (v0.9 E413, B). */
+  .sp-plate {
+    fill: #fff;
     stroke: #000;
-    stroke-width: 0.2;
-    fill: #fff;
+    stroke-width: 0.25;
   }
-  .now .sp-body {
-    fill: #c8ccd1;
+  .sp-name,
+  .sp-field {
+    fill: #000;
   }
-  .now .sp-body.earthTerminal {
-    fill: #7fb069;
+  .sp-name {
+    font-weight: 700;
   }
-  .now .sp-body.clamp,
-  .now .sp-body.plate {
-    fill: #5f6469;
-  }
-  .now .sp-body.partition {
-    fill: #3d4246;
-  }
-  .now .sp-body.carrier {
-    fill: #fff;
-  }
-  .done .sp-body {
-    fill: #e6e7e9;
-    stroke: #9a9ea3;
-  }
-  .later .sp-body {
-    stroke: #9a9ea3;
-  }
-  .sp-stripe {
-    fill: #e8d44d;
+  .sp-up {
+    fill: #000;
   }
   .sp-carrier,
   .sp-fuse {
@@ -1246,9 +1303,6 @@
   .sp-tag {
     font-family: inherit;
     fill: #000;
-  }
-  .sp-tag.onclamp {
-    fill: #fff;
   }
   .done .sp-tag,
   .later .sp-tag {

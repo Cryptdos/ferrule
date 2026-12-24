@@ -43,13 +43,14 @@ describe("v0.9 E273: a terminal's colour, its block's since v0.9 E397", () => {
     // Orange as a wire's code is written (Og), so a block on an orange conductor is orange in 3D too.
     expect(CONDUCTOR_CSS.Og).toBeTruthy();
   });
-  test("in the build pack: a colour column on the pick list, and the colour on each block's line and in the strip's build-out", () => {
+  test("in the build pack: the colour in each pick list line's words (v0.9 E413: a column before), on each block's line and in the strip's build-out", () => {
     const x5 = buildPack(ks).find((pg) => pg.strip?.name === "X5")!.strip!;
-    expect(x5.pick!.filter((r) => r.colour).map((r) => r.colour)).toEqual(["Grey", "Blue", "Blue", "Blue", "Green and yellow", "Green and yellow"]);
+    expect(x5.pick!.some((r) => "colour" in r)).toBe(false);
+    expect(x5.pick!.map((r) => r.what.match(/, (grey|blue|green and yellow)$/)?.[1]).filter(Boolean)).toEqual(["grey", "blue", "blue", "green and yellow", "blue", "green and yellow"]);
     expect(x5.lines.filter((l) => / grey: | blue: | green and yellow: /.test(l.what)).length).toBe(9);
     const ps = placedStrips(ks).find((q) => q.rs.strip === "X5")!;
     expect(stripBuildRows(ks, ps).map((r) => r.what)).toEqual(expect.arrayContaining(["3 × Feed-through, 2.5 mm², push-in, grey", "2 × Feed-through, 2.5 mm², push-in, blue", "Feed-through / Feed-through, 2.5 mm², push-in, blue", "2 × Earth, 2.5 mm², screw, green and yellow"]));
     const pp = src("../web/components/PackPrint.svelte");
-    expect(pp).toContain('{#if cc}<text class="b cell" x={STRIP_L.x + STRIP_L.w - cc} y={PLATES_TOP}>Colour</text>{/if}');
+    expect(pp).not.toContain(">Colour</text>");
   });
 });
