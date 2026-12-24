@@ -518,7 +518,7 @@
   - *As drafted:* the format is checked with the two suppliers by sending each the export of one example.
   - *To look at once built:* KS-01's export: a two-level run's markers in fitted order, its group markers apart.
 
-- [ ] **E413. One geometry, drawn in four places.** *Feature (TS13; your scope of 10:58). The geometry in the core (`strips.ts`, R22); `GaLayer.svelte`; `buildpack.ts` and `PackPrint.svelte`; `panel3d.ts` and `partmodels.ts` (`stripModel()`).*
+- [x] **E413. One geometry, drawn in four places.** *Built: PR 579.* *Feature (TS13; your scope of 10:58). The geometry in the core (`strips.ts`, R22); `GaLayer.svelte`; `buildpack.ts` and `PackPrint.svelte`; `panel3d.ts` and `partmodels.ts` (`stripModel()`).*
   - **Ruled 10:58 and 16:49:**
     - **a block's geometry** is worked out once, from its setup: its width, each level's outline and step, where its markers, clamps and inserts sit;
     - **the window** (E403);
