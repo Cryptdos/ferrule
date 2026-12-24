@@ -37,8 +37,8 @@ import { PANEL_DATA_ROWS, addPanelDataRow, panelSet } from "../core/annotations"
 import { EARTH_DIST, type IoPoint, type Element, type GaItem, type Page, type ParamValue, type PlantItem, type Project, type RailStrip, type Segment, type TermBlock, newId, newProject } from "../core/model";
 import { UNIT_MM, type Vec } from "../core/geometry";
 import { defaultPattern, type ModulePattern } from "../core/modules";
-import { panelPlates } from "../core/ga";
-import { cutFor, cutIntoWire, getPage, setBlockLevel, slideStrip } from "../core/ops";
+import { panelPlates, stripRuns } from "../core/ga";
+import { addGaDim, cutFor, cutIntoWire, getPage, setBlockLevel, slideStrip } from "../core/ops";
 import { setPanelSet, addWall, arrangeAsNet, ensurePanel, setPanelSize, splitPlate, syncPanel, addElement, addEarthBar, addGaDevice, addGaItem, addGaPage, addLayoutSheet, addAssembly, setGenericShape, setPanIncomer, setPanWay, placeView, addPage, addProjectDevice, setDevices, addStripJumper, setStripSettings, addPlant, addSection, addSupply, addSwitchedLine, setLampTestFeed, conductorsOf, updateDistribution, connect, linkContact, tieLamp, pairLinkEnds, splitSegment, setConductorNumber, placePlantView, setBoundary, setGroupSide, setPlantViewShows, updateElement, updateGaItem, updateProjectDevice, updateProjectInfo, setWireColour, setWireColourAt, setWireKind, setWireLabelAt, setExpectation, updatePoint, setContactMade, placeGaDevice, addRevision } from "../core/ops";
 import { pointRef } from "../core/points";
 import { renumber } from "../core/renumber";
@@ -2624,6 +2624,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "WHAT TO CHECK",
     "A backplate's corners are cut off (v0.9 E260), here, in the build pack and in 3D. CL1 is put in one: Check says it's over a corner that's cut off. Move it up 10 mm and left 10 and it goes. The trunking at its bottom left is over one too, and Check doesn't ask (v0.9 E341).",
     "Its third earth bar is M4 (v0.9 E343), 80 × 15 mm from its thread and 2 ways: steel in 3D, the others brass.",
+    "Strips as in Terminals (v0.9 E413): X0's tag points to its field side; X19's gap is dimensioned.",
   ].join("\n") });
   // v0.9 E226: a bracket on the left side, a generic part with no cut-out: screwed down, and not asked for one.
   addGaDevice(p, leftSide.id, { name: "Cable bracket", tag: "BR1", x: 180, y: 360, w: 60, h: 30, depth: 40 });
@@ -2967,6 +2968,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     addStripJumper(p, doorPlate!.id, r22.id, "X22", [b22[3]!, b22[4]!], 1);
     // v0.9 E410: slid along rail 10 on Panel, as far as it goes: kept on the rail, at its far end.
     slideStrip(p, doorPlate!.id, r22.id, "X22", 70);
+    // v0.9 E413: X19's 5 mm gap dimensioned where it's placed, a chain from its first run's end to its second's start.
+    const runs19 = stripRuns(p, getPage(p, doorPlate!.id)).filter((r) => r.id.endsWith(":X19:1") || r.id.endsWith(":X19:2"));
+    addGaDim(p, doorPlate!.id, { axis: "h", style: "chain", at: Math.round(runs19[0]!.y - 8), points: [{ v: runs19[0]!.x + runs19[0]!.w, item: runs19[0]!.id, edge: "end" }, { v: runs19[1]!.x, item: runs19[1]!.id, edge: "start" }] });
   }
 
   // v0.9 E358: a louvre on the right side, a generic part with no device: its louvred frame in 3D, its cut-out in the

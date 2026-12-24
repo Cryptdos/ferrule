@@ -27,6 +27,33 @@ import { displayTag } from "./tags";
 import { CAP_HEIGHT, textWidth } from "./textwidth";
 import { placedStripOf, placedStrips, stripItem, terminalFn, type PlacedStrip } from "./strips";
 
+/**
+ * A layout's strips by their runs (v0.9 E413: a strip's gaps dimensioned where Annotate places them): each run of pieces
+ * between its gaps an item to measure from, `run:<rail>:<strip>:<n>` from 1, its box along its rail; a strip of one run
+ * is one. Never held, never drawn: a dimension's ends snap to them and read them back.
+ */
+export function stripRuns(project: Project, page: Page): GaItem[] {
+  const out: GaItem[] = [];
+  for (const ps of placedStrips(project, page)) {
+    let run: { from: number; to: number } | null = null;
+    let n = 0;
+    const across = ps.upright ? ps.w : ps.h;
+    const push = () => {
+      if (!run) return;
+      n++;
+      const box = ps.upright ? { x: ps.x, y: ps.rail.y + run.from, w: across, h: run.to - run.from } : { x: ps.rail.x + run.from, y: ps.y, w: run.to - run.from, h: across };
+      out.push({ id: `run:${ps.rail.id}:${ps.rs.strip}:${n}`, kind: "device", ...box });
+      run = null;
+    };
+    for (const p of ps.pieces) {
+      if (p.kind === "gap") push();
+      else run = run ? { from: run.from, to: p.at + p.w } : { from: p.at, to: p.at + p.w };
+    }
+    push();
+  }
+  return out;
+}
+
 /** Where the enclosure's top-left corner sits on the sheet, in grid units. */
 export const GA_ORIGIN: Vec = [8, 9];
 
@@ -1523,7 +1550,9 @@ export function dimLayout(project: Project, page: Page, it: GaItem, drawn = draw
   const d = it.dim!;
   const frame = gaFrame(project, page);
   const { size, panes } = dimFrame(project, page);
-  const items = new Map<string, Pick<GaItem, "x" | "y" | "w" | "h">>([...drawn.map((x) => [x.it.id, x.it] as const), ...panes.map((p) => [p.id, p] as const)]);
+  // A strip's runs too (v0.9 E413), its gaps measured between them.
+  const runs = d.points.some((p) => p.item?.startsWith("run:")) ? stripRuns(project, page) : [];
+  const items = new Map<string, Pick<GaItem, "x" | "y" | "w" | "h">>([...drawn.map((x) => [x.it.id, x.it] as const), ...panes.map((p) => [p.id, p] as const), ...runs.map((r) => [r.id, r] as const)]);
   const holes = isDoorView(page.ga?.view) ? doorHoles(project, drawn) : undefined;
   const vals = d.points.map((p) => dimValue(p, d.axis, items, size, holes));
   const crossOf = (i: number): [number, number] | null => {
