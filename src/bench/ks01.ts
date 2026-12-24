@@ -2454,9 +2454,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   w([panLamp, "-V"], [rail(PAN[3]!.id, 48, 44, 10), "4"]);
   const sock1 = singlePhase(r36, way1b, 74, "Field sockets");
   threePhase(r36, way2, 106, "Board fan", true);
-  add("text", 8, 74, { params: { width: 70 }, label: [
+  add("text", 8, 72, { params: { width: 70 }, label: [
     "WHAT TO CHECK",
-    "PAN ASSEMBLY (E153): the board switch switches L1 to N onto PAN_L1 to PAN_N (Supplies has each switched from its own, the neutral too, E161), and every breaker on its ways is wired from that, here and on sheet 37: nothing is joined that isn't drawn. In Simulate, open the switch: both sheets go dead. PAN_N is ticked Number by terminal (E162): its wire to 36-42 is 36-42, not 19. Show pan ways (Project details, on to start, E186) puts 1L1, 1L2 and 2TP beside the breakers.",
+    "PAN ASSEMBLY (E153): the board switch switches L1 to N onto PAN_L1 to PAN_N (Supplies has each switched from its own, the neutral too, E161), and every breaker on its ways is wired from that, here and on sheet 37: nothing is joined that isn't drawn. In Simulate, open the switch: both sheets go dead. PAN_N is ticked Number by terminal (E162): its wire to 36-42 is 36-42, not 19. Show pan ways (Project details, on to start, E186) puts 1L1, 1L2 and 2TP beside the breakers, and PAN1 at the ends of the pan's rails, read from the board switch's Pan incomer (E396). Supplies says PAN_L1 is PAN1's busbar, switched on by the board switch; in Simulate the switch's row says what it feeds.",
   ].join("\n") });
   const panSheet2 = sheet("Pan assembly, continued");
   setBoundary(p, page.id, FIELD);

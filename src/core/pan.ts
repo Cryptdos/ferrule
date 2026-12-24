@@ -448,6 +448,18 @@ export function panLines(project: Project, asm: GaItem): Map<string, number> {
   return out;
 }
 /**
+ * Each pan's own lines (v0.9 E396): the switched lines its incomer switches a supply onto, by line id, with the pan and
+ * the line each is (-1 its neutral). Read from the incomer's *Pan incomer*, so nothing is typed: Supplies says each is
+ * *PAN1's busbar*, and with *Show pan ways* a rail on one carries the pan's name. A supply's own neutral, where the
+ * incomer doesn't switch it, isn't the pan's alone, so it isn't here.
+ */
+export function panBusbars(project: Project): Map<string, { asm: GaItem; line: number }> {
+  const out = new Map<string, { asm: GaItem; line: number }>();
+  for (const { it } of pansOf(project))
+    for (const [d, line] of panLines(project, it)) if (project.distributions.some((x) => x.id === d && x.from)) out.set(d, { asm: it, line });
+  return out;
+}
+/**
  * The pan a part's wired straight to (v0.9 E277), and the lines its poles are on there: a breaker, an RCD, an RCBO or a
  * fuse each of whose wired poles lands on one pan's lines. Null where it's wired to none, or to two pans' or another
  * supply's as well.

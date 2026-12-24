@@ -5,6 +5,7 @@
  */
 import type { Expectation, Project } from "../core/model";
 import { supplyLoads, usesLoads } from "../core/supplyload";
+import { feedLines, type FeedLine } from "../core/feeds";
 import {
   advance,
   carryState,
@@ -42,6 +43,13 @@ export class Simulator {
    * that says no draws or ratings at all.
    */
   loads: ReturnType<typeof supplyLoads> | null = $state(null);
+  /**
+   * What each switch, breaker and isolator feeds (v0.9 E396), as things start: worked out off the drawing's thread
+   * once its circuit is, so it doesn't change as things are worked. Null until worked out.
+   */
+  feeds: Map<string, FeedLine[]> | null = $state.raw(null);
+  private feeder: Worker | null = null;
+  private feedId = 0;
   private project: Project;
   private loader: Worker | null = null;
   private loadId = 0;
@@ -54,6 +62,24 @@ export class Simulator {
     this.state = initialState(this.circuit);
     this.timer = setInterval(() => this.tick(0.1), 100);
     this.followLoads();
+    this.requestFeeds();
+  }
+
+  /** What each part feeds, asked for again with each circuit (v0.9 E396): the newest answer wins. */
+  private requestFeeds(): void {
+    if (typeof Worker === "undefined") {
+      this.feeds = feedLines(this.project, this.circuit);
+      return;
+    }
+    if (!this.feeder) {
+      this.feeder = new Worker(new URL("./feedworker.ts", import.meta.url), { type: "module" });
+      this.feeder.onmessage = (e: MessageEvent<{ id: number; feeds?: [string, FeedLine[]][]; error?: string }>) => {
+        if (e.data.id !== this.feedId) return;
+        // A worker that fails gives way to working them out here.
+        this.feeds = e.data.feeds ? new Map(e.data.feeds) : feedLines(this.project, this.circuit);
+      };
+    }
+    this.feeder.postMessage({ id: ++this.feedId, project: this.project });
   }
 
   /** Loads follow the state: each change asks again, the newest answer wins. Only where a device says a draw or a rating. */
@@ -81,6 +107,7 @@ export class Simulator {
     if (this.stopEffect) this.requestLoads(this.state);
     else this.followLoads();
     if (!usesLoads(project)) this.loads = null;
+    this.requestFeeds();
   }
 
   private requestLoads(state: SimState): void {
@@ -108,6 +135,8 @@ export class Simulator {
     this.stopEffect = null;
     this.loader?.terminate();
     this.loader = null;
+    this.feeder?.terminate();
+    this.feeder = null;
   }
 
   private tick(dt: number) {

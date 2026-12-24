@@ -51,7 +51,7 @@
 | 1. Step 0 and the sweep | 0.9.129 | Step 0, E381, E380, E382 | None |
 | 2. Design's lists and pages | 0.9.130 | E383, E384, E385, E386, E387, E388, E389, E394, E395 | None |
 | 3. Draft and its notes | 0.9.131 | E391, E392, E393, E35 | KS-01's notes sheet, where its cases are added (E391, E392); KS-01's new case for E393 |
-| 4. The pack and Simulate | 0.9.132 | E390, E396 | KS-01's and the examples' build packs, the fitting steps that name a rail (E390) |
+| 4. The pack and Simulate | 0.9.132 | E390, E396 | KS-01's and the examples' build packs, the fitting steps that name a rail (E390); KS-01's pan sheets, 36 and 37, where the pan's rails carry PAN1, and 36's note (E396: corrected in the build, §6) |
 | — | **Build v0.9.132** | | |
 
 ## 4. The work
@@ -181,6 +181,20 @@
 - **E35.** Made to fail in Chrome, through a real pick on Panel's own canvas (the ninth build's pick went through the browser's list, which has no layout items): a click beside the word *Mounting*, off the list, reached the list through the label round both, and in a screenshot opened it again. Its word alone is now its label, the list in a box laid out as before, and the same click leaves it shut. A click on the canvas shut the list in Chrome (the pick let go): the QA document asks for both in the built app.
   - **For you, not built:** every other list in a Properties panel (Panel's, Draft's, a sheet's, a channel's) sits under its word in a label as wide as the panel, so a click beside its word opens it again. Not E35's (the Mounting list) or E388's (pages): one entry would take them all, as E35 did the one.
 - **Checked:** print pictures of every sheet of the five examples: only KS-01's sheets 7 and 9 moved, as §3 allows. Each entry's *To look at once built* driven in the browser, dark and light.
+
+### PR 4 (0.9.132): the pack and Simulate
+
+- **E390.** Made to fail first: KS-01's X0 step said *On rail 13*, its cut piece, where the layout badges the rail 3. A fitting step's head now says the rail's number on its sheet, its cut piece after it where the two differ (*On rail 1, cut piece 11, on backplate C2*). *My call:* a terminal strip's steps name the rail alone (*On rail 3, on backplate C2: terminal strip X0*): with the cut piece too, the head ran into its set's details, and the piece is said on the rail's own step. The packs of BMS-01, CP-01 and KS-01 move there; CP-02's and DB-01's don't, their rails' numbers and cut pieces being the same.
+- **E396.**
+  - *Which rows:* every part worked by hand, in *Operate* and *★ Pinned*: switches, breakers, isolators and RCDs, fuses, fused and knife terminals, push buttons, selectors, a socket's own switch and plant outputs; not a coil or timer to flag. Worked out in a worker, as the loads are, once a circuit: a change to the project, a pin among them, asks again, and the newest answer wins.
+  - *My calls:* a part closed as things start *feeds* what goes dead when it's opened; one open as things start *switches* what comes on when it's closed; one doing both says both (*Feeds …; switches …*). Lines are named as their wires are marked (*24V 3*, the name alone where it marks them), in number order, the wires on no line counted after them. A selector has a line for each position it turns to, in the order they're on its face (*At I: switches 4-20*). A part whose working changes nothing as things start (*Q10-16 DOOR ISOLATOR*) has no line.
+  - *§5, 5, a breaker with no line of its own:* its circuit's wires by number, the first six, then *and 2 more*; none numbered yet, *3 wires*.
+  - *Supplies:* *Through …* under each of a supply's own lines; its switched lines keep *Switched by …*. The parts on the shortest way from its source, every switch closed, each that can open (a switch, breaker, fuse, fused terminal, a contactor's poles), named as Supplies names a switch. *My call:* a line wired straight from its source says *Straight from 400V 3PH+N 50Hz*, so every line says where it comes from.
+  - *§5, 5, the pan's busbar line:* *PAN1's busbar, switched on by Q36-10 BOARD SWITCH*, the switch named as *Switched by* names it; PAN_N *PAN1's neutral, …*. A supply's own neutral, where the incomer doesn't switch it, isn't the pan's alone and isn't named.
+  - *The rail's end label, which the entry says can carry PAN1:* read as *Show pan ways*' (Project details, on to start), which already puts a breaker's way by its tag. With it on, a block or rail on the pan's own line carries the pan's name, small and outermost: *16 (PAN_L1) · PAN1*, *PAN1 · (PAN_L1) 16* at the left end. No new setting, so the format doesn't move (§2). A rail drawn as a *Feed* has no end, and doesn't carry it. **§3 corrected:** KS-01's pan sheets, 36 and 37, move for it (the list wins over the plan), and 36's note gains a sentence saying where to look, moved up two units to stay clear of the boundary.
+  - The search for the shortest way is shared now between what switches a switched line and what a line's fed through (`shortestWay()`), the same answers as before.
+  - The README's Simulate picture retaken, each switch's line under its name.
+- **Checked:** print pictures of every sheet of the five examples: only KS-01's 36 and 37 moved, as §3 now allows; of their build packs: only fitting steps' heads (E390). PR 3's set was taken again from its merged tree first: the set its PR was checked against was taken before the last change to E393's case on sheet 9, and only that differed. Simulate's *Operate* and *★ Pinned* and Supplies' pages driven on KS-01, dark and light; KS-01's whole pack looked at as pictures, every page.
 
 ## 7. What follows
 

@@ -2835,10 +2835,13 @@ function drawBar(el: Element, t: GeometryText | undefined, weight: number, tagge
   const nmb: Run[] = t?.barName?.number ? [{ s: t.barName.number, size: TAG }] : [];
   // Marked with its name (v0.8 E232): the name alone, in the number's place.
   const cond: Run[] = t?.barName && !t.barName.marked ? [{ s: `(${t.barName.conductor})`, size: DETAIL }] : [];
-  const parts: Run[] = t?.barName ? [...nmb, ...cond] : name ? [{ s: name, size: TAG }] : [];
+  // A pan's own line (v0.9 E396): the pan's name, small, outermost, as a breaker's way follows its tag (*F3 · 1L1*).
+  const pan: Run[] = t?.barName?.pan ? [{ s: `· ${t.barName.pan}`, size: DETAIL }] : [];
+  const panLeft: Run[] = t?.barName?.pan ? [{ s: `${t.barName.pan} ·`, size: DETAIL }] : [];
+  const parts: Run[] = t?.barName ? [...nmb, ...cond, ...pan] : name ? [{ s: name, size: TAG }] : [];
   // Laid out left to right from where the name starts: before the left end, after the right one. The number is next
   // to the bar at both ends (v0.8 E39): `(FCCT) 9` at the left, `9 (FCCT)` at the right.
-  const runs = (end: "left" | "right"): Run[] => (t?.barName ? (end === "left" ? [...cond, ...nmb] : parts) : parts);
+  const runs = (end: "left" | "right"): Run[] => (t?.barName ? (end === "left" ? [...panLeft, ...cond, ...nmb] : parts) : parts);
   const GAP = 0.45;
   const widthOf = (rs: Run[]) => rs.reduce((a, q) => a + textWidth(q.s, q.size), 0) + GAP * Math.max(0, rs.length - 1);
   const nameW = widthOf(parts);
@@ -3518,8 +3521,11 @@ export interface GeometryText {
   wireLabel?: { number?: string; colour?: string; size?: string; cable?: string };
   /** A busbar's name: its distribution's, or its own when it's local. */
   name?: string;
-  /** On a supply (v0.8 E36): a block's or rail's number and its conductor's name, printed `1 (L)`. */
-  barName?: { number: string; conductor: string; marked?: boolean };
+  /**
+   * On a supply (v0.8 E36): a block's or rail's number and its conductor's name, printed `1 (L)`; on a pan's own line
+   * with *Show pan ways* (v0.9 E396), the pan's name after them, `16 (PAN_L1) · PAN1`.
+   */
+  barName?: { number: string; conductor: string; marked?: boolean; pan?: string };
   /** A rail's or block's colour code, its own else its distribution's (v0.8 E132): `Rd`. */
   barColour?: string;
   /** An Incoming supply's conductors' names, by role (v0.6 E29). */

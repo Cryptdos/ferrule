@@ -83,6 +83,8 @@
   }
   /** Operate rows are clicked: a push button held while the mouse is down, Shift+click holding it. */
   const operable = (r: PanelRow) => r.tab === "operate";
+  /** What a switch, breaker or isolator feeds (v0.9 E396), as things start: a line under its name, or one a position. */
+  const feedsOf = (r: PanelRow) => (operable(r) && r.kind !== "flag" ? (sim.feeds?.get(r.ref) ?? []) : []);
 
   // --- When each row last changed, for *Changed first*: in real seconds, as the clock stands still with no timer
   let changed: Record<string, number> = $state({});
@@ -323,6 +325,8 @@
     <span class="who">
       <button class="go" onclick={() => go(r.at)} title={r.at ? "Show it on the drawing" : "Not on a sheet"}><strong>{r.tag}</strong>{#if r.label}<span class="label">{r.label}</span>{/if}</button>
       {#if r.sub || place.sort === "changed"}<span class="sub">{[r.sub, place.sort === "changed" ? `${ago(r.key)}${place.scope === "all" && r.sheet ? ` · sh. ${r.sheet}` : ""}` : ""].filter(Boolean).join(" · ")}</span>{/if}
+      <!-- What it feeds or switches (v0.9 E396): every wire on hovering it. -->
+      {#each feedsOf(r) as f, i (i)}<span class="sub feeds" title={f.title}>{f.text}</span>{/each}
     </span>
     {#if operable(r)}{@render control(r)}{:else}<span class="pill {st.tone}">{st.text}</span>{/if}
   </div>
@@ -650,6 +654,10 @@
   }
   .sub.warn {
     color: var(--warn);
+  }
+  /* What a part feeds (v0.9 E396): every wire it names, on hovering it. */
+  .sub.feeds {
+    cursor: help;
   }
   /* A figure that says why it's *-- A* on hovering (v0.8 E118). */
   .sub.why {

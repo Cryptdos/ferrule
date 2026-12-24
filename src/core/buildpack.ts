@@ -11,7 +11,7 @@ import { standingOn } from "./stands";
 import { bareCutout } from "./forshow";
 import { resolveFields } from "./fields";
 import { cutPieces } from "./schedules";
-import { doorCutout, doorDevicePart, doorHoleCentre, doorOwner, doorPanes, frameMembers, frameSaid, onFrame, gaItemName, gaSize, handleTie, isSideView, isWallView, itemStrip, layoutRules, LAYOUT_RULES, overRail, paneName, screwedHere, plateRect, plateTag, railUnder, runsUp, stripPartPieces, throughPage, uprightRailUnder, gaWords, ovalEnds } from "./ga";
+import { doorCutout, doorDevicePart, railNumber, doorHoleCentre, doorOwner, doorPanes, frameMembers, frameSaid, onFrame, gaItemName, gaSize, handleTie, isSideView, isWallView, itemStrip, layoutRules, LAYOUT_RULES, overRail, paneName, screwedHere, plateRect, plateTag, railUnder, runsUp, stripPartPieces, throughPage, uprightRailUnder, gaWords, ovalEnds } from "./ga";
 import { SURFACE_TITLES } from "./panel";
 import { legendPlateOf } from "./platemake";
 import { inventory, inventoryPages, type InvLine } from "./inventory";
@@ -1341,7 +1341,13 @@ function pagesOf(project: Project): PackPage[] {
       };
       // One step, on one page (v0.9 E241): nothing on a rail overlaps, so it can all go on in one go; more than a page
       // holds carries on. Each says how far along it starts, from the one end (v0.9 E238), but where it touches the last.
-      const railName = `On rail ${pieces.get(r.id) ?? ""}`.trim();
+      // The rail as the layout numbers it (v0.9 E390: its sheet's rails, top to bottom), its cut piece beside it where
+      // the two differ, so it's found in the cut list too. It named the cut piece alone.
+      const railNo = railNumber(page, r);
+      const piece = pieces.get(r.id);
+      const railName = `On rail ${railNo}${piece !== undefined && piece !== railNo ? `, cut piece ${piece}` : ""}`;
+      // A terminal strip's own pages are about the strip, so its rail is named as the layout has it, alone.
+      const railOnly = `On rail ${railNo}`;
       const fitted = fittedSet(page);
       const pc = steel.find((x) => x.page === page);
       const name = pc?.name ?? page.title;
@@ -1385,9 +1391,9 @@ function pagesOf(project: Project): PackPage[] {
       }
       // A terminal strip on it keeps its own pages, built up piece by piece (v0.9 E73), after its rail's.
       for (const it of parts.filter(stripOf))
-        fit(railName, page, [it], fitted, () => "clipped", (q, no) => ({ no, what: nameOf(project, q), size: sizeOf(q) }), undefined, {
+        fit(railOnly, page, [it], fitted, () => "clipped", (q, no) => ({ no, what: nameOf(project, q), size: sizeOf(q) }), undefined, {
           inOrder: true,
-          built: () => ({ title: `${railName}: terminal strip ${stripOf(it)}`, rows: stripBuildRows(project, it), strip: stripSteps(project, it, stripOf(it)!) }),
+          built: () => ({ title: `${railOnly}: terminal strip ${stripOf(it)}`, rows: stripBuildRows(project, it), strip: stripSteps(project, it, stripOf(it)!) }),
         });
     }
   }
