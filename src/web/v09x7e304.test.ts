@@ -41,7 +41,8 @@ describe("E304: blue keeps your work, red loses something, plain changes nothing
       ["NewPlant.svelte", "Done"],
       ["SuggestDialog.svelte", "Apply"],
       ["DuplicateDialog.svelte", "Create plant"],
-      ["ImportDialog.svelte", "Import"],
+      // The import's *Take n rows* (v0.9 E422).
+      ["ImportDialog.svelte", "Take row"],
       ["FileBrowser.svelte", "Save here"],
       ["Panel3dWindow.svelte", "Save PNG"],
       ["PlantPage.svelte", "Save"],

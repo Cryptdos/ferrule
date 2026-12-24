@@ -5,16 +5,18 @@ import { readFileSync } from "node:fs";
 const w = readFileSync(new URL("./components/ImportDialog.svelte", import.meta.url), "utf8");
 
 describe("E340: the Import window", () => {
-  test("the count line, then the plan; each row's terminals as read, a help dot listing every role word", () => {
-    expect(w).toContain('<p class="said">{countLine(read, plan)}. {summary}.</p>');
-    expect(w).toContain('<th>Terminals <span class="help" title="Each terminal, and its role after =: {ROLE_WORD_LIST}. A terminal with no = gets no role.">?</span></th>');
-    expect(w).toContain("<td>{st.terms ?? \"\"}</td>");
+  // Its count line and plan are the review's since v0.9 E422 (the matching's since E423): each row's terminals read in
+  // the review, a problem's fix beside it; every role word still listed on its first screen.
+  test("every role word listed; each row's terminals read in the review", () => {
+    expect(w).toContain("(<code>Sig=Signal</code>: {ROLE_WORD_LIST})");
+    expect(w).toContain('REVIEW_COLS.filter(([k]) => k !== "form")');
+    expect(w).toContain("<ReviewTable");
   });
-  test("either sheet: a network sheet known by its Network column; both templates offered, both written", () => {
-    expect(w).toContain('step = isNetworkSheet(heads) ? "take" : "columns";');
+  test("either sheet: a network sheet known by its Network column, straight to its review; both templates offered, both written", () => {
+    expect(w).toContain("if (isNetworkSheet(heads)) {");
     expect(w).toContain('download("network template.csv", networksTemplate())');
     expect(w).toContain("networksExport(editor.project)");
-    expect(w).toContain("<th>Network</th><th>Device</th>");
-    expect(w).toContain("onclick={applyNetworks}>Import</button>");
+    expect(w).toContain("netReviewRows(snap(), netRead, edits");
+    expect(w).toContain("applyNetReview(p, r, e,");
   });
 });
