@@ -35,6 +35,7 @@ export function inkOn(hex: string): string {
 }
 
 export const TERM_INK = {
+  partition: "#7d8489",
   edge: "#3d4043",
   line: "#5d6166",
   marker: "#ffffff",
@@ -199,6 +200,17 @@ export function bracketShapes(w: number, h: number, name: string): TermShape[] {
 }
 
 /** An end plate's shapes: a thin plate in the block's profile and colour, its steps marked as the block's. */
+/**
+ * A partition plate (v0.9 E406): a plain plate standing proud of the blocks either side (its `h` the taller block's and
+ * a margin each end), in a darker grey than an end plate, so it reads as the break between mains and extra-low voltage.
+ */
+export function partitionShapes(w: number, h: number): TermShape[] {
+  return [
+    { t: "rect", x: 0, y: -h / 2, w: Math.max(0.8, w), h, fill: TERM_INK.partition, stroke: TERM_INK.edge, sw: 0.2, role: "partition" },
+    { t: "line", x1: Math.max(0.8, w) / 2, y1: -h / 2 + 1.5, x2: Math.max(0.8, w) / 2, y2: h / 2 - 1.5, stroke: TERM_INK.line, sw: 0.1 },
+  ];
+}
+
 export function plateShapes(w: number, h: number, levels: number, colour: string): TermShape[] {
   const b = blockBands(h, Math.max(1, levels));
   const out: TermShape[] = [{ t: "rect", x: 0, y: -b.half, w: Math.max(0.6, w), h, fill: bodyFill(colour), stroke: TERM_INK.edge, sw: 0.2, role: "plate" }];

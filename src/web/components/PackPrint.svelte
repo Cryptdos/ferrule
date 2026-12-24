@@ -883,7 +883,8 @@
         {@const x = sp.xs[i]!}
         {@const w = q.w * sp.k}
         <g class="sp {q.at}">
-          <rect class="sp-body {q.kind}" {x} y={py} width={w} height={STRIP_PIC.h} />
+          <!-- A partition plate stands proud of the strip, top and foot (v0.9 E406). -->
+          <rect class="sp-body {q.kind}" class:partition={q.partition} {x} y={q.partition ? py - 1.6 : py} width={w} height={q.partition ? STRIP_PIC.h + 3.2 : STRIP_PIC.h} />
           {#if q.kinds.length}
             <!-- Its numbers on one line along its middle (v0.9 E361), turned to read along it, its levels end to end, the
                  lower first nearest its top (09:45), a short line between; a level's fuse or knife against its own number,
@@ -1202,6 +1203,9 @@
   .now .sp-body.clamp,
   .now .sp-body.plate {
     fill: #5f6469;
+  }
+  .now .sp-body.partition {
+    fill: #3d4246;
   }
   .now .sp-body.carrier {
     fill: #fff;

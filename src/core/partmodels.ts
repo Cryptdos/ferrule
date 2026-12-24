@@ -907,6 +907,8 @@ export interface StripBit {
   lv?: { type: StripBit["type"]; says: string; colour?: string; n?: number }[];
   /** Its levels a jumper joins (v0.9 E375): each its level and whether this is the jumper's first block and its last. */
   jump?: { level: number; first: boolean; last: boolean }[];
+  /** A partition plate (v0.9 E406): standing proud of the blocks, out from the plate as well as across it. */
+  partition?: true;
 }
 /**
  * A jumper's piece on a block (v0.9 E375): a plug-in bridge, red, in the terminals' centre channel on its level's step
@@ -974,8 +976,8 @@ export function stripModel(s: Size, bits: readonly StripBit[]): Solid[] {
     const d = s.d;
     x += b.w;
     if (b.kind !== "block") {
-      const tall = b.kind === "plate" ? 0.98 : b.kind === "clamp" ? 0.8 : 1.02;
-      out.push(prism([[at(0.04), BACK], [at(0.04), d * 0.5], [at(0.3), d * tall], [at(0.7), d * tall], [at(0.96), d * 0.5], [at(0.96), BACK]], [x0, x1], b.kind === "plate" ? "#8f979d" : TONE.slate, { axis: "x" }));
+      const tall = b.partition ? 1.12 : b.kind === "plate" ? 0.98 : b.kind === "clamp" ? 0.8 : 1.02;
+      out.push(prism([[at(0.04), BACK], [at(0.04), d * 0.5], [at(0.3), d * tall], [at(0.7), d * tall], [at(0.96), d * 0.5], [at(0.96), BACK]], [x0, x1], b.partition ? "#5f666b" : b.kind === "plate" ? "#8f979d" : TONE.slate, { axis: "x" }));
       if (b.kind === "clamp") out.push(...screw((x0 + x1) / 2, at(b.says ? 0.62 : 0.5), d * tall, Math.min(2.4, b.w * 0.28)));
       // The strip's own marker, its tag on it: a carrier's, or a clamp's that holds it (v0.9 E179).
       if (b.kind === "carrier" || (b.kind === "clamp" && b.says)) {

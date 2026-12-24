@@ -13,6 +13,7 @@
  */
 import type { Element, GaItem, Page, Project, RailStrip, StripJumper, StripSettings, TermBlock, TermConn, TermConnection, TermFn, TermLevel, TermPiece } from "./model";
 import { FN_WORDS, switchable, termFigures, termSize, sizeKey, blockName, type HeightKey } from "./termrules";
+import { conductorBand } from "./supplies";
 
 const nat = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
 
@@ -124,6 +125,9 @@ export function levelConns(l: Pick<TermLevel, "conns" | "twoOn">): TermConn[] {
 /** The terminals on a level, by element id, field side first: each number once. */
 export const levelNumbers = (l: Pick<TermLevel, "on">): string[] => [...new Set((["f1", "f2", "p1", "p2"] as TermConn[]).map((c) => l.on?.[c]).filter((x): x is string => !!x))];
 
+/** How far a partition plate stands proud of the blocks either side, each end, mm (v0.9 E406). */
+export const PARTITION_PROUD = 6;
+
 /** One piece of a strip as built on its rail (v0.9 E397, E406), left to right: what it is, where, and how big. */
 export interface BuiltPiece {
   kind: "bracket" | "plate" | "block" | "gap";
@@ -144,12 +148,56 @@ export interface BuiltPiece {
   colour: string;
   /** Put in by itself (v0.9 E406): a bracket or a plate. */
   byItself?: true;
+  /**
+   * A partition plate (v0.9 E406, ruled 16:01 and 16:48): a plate where the run changes between mains and extra-low
+   * voltage, in place of the end plate there, standing proud of the blocks; the bands either side, left to right.
+   */
+  partition?: { left: Band; right: Band };
+}
+
+/** A supply's voltage band, as a strip's partitions read it (BS 7671): low voltage, *mains*, or extra-low. */
+export type Band = "lv" | "elv";
+
+/** Each project's numbers' bands, worked out once for its wiring as it stands (a project's conductors change with it). */
+const BANDS = new WeakMap<object, { sig: string; band: (id: string) => Band | undefined }>();
+
+/**
+ * A number's band (v0.9 E406): mains where its wire reaches a low-voltage supply, extra-low where it doesn't
+ * (`conductorBand`); none for a terminal with no wire.
+ */
+export function numberBand(project: Project): (id: string) => Band | undefined {
+  const sig = `${project.conductors.length}:${project.pages.length}`;
+  const was = BANDS.get(project.conductors);
+  if (was && was.sig === sig) return was.band;
+  const wire = new Map<string, string>();
+  for (const c of project.conductors) for (const [e] of c.terminals) if (!wire.has(e)) wire.set(e, c.id);
+  let of: ((conductor: string) => Band) | undefined;
+  const band = (id: string): Band | undefined => {
+    const c = wire.get(id);
+    if (!c) return undefined;
+    of ??= conductorBand(project);
+    return of(c);
+  };
+  BANDS.set(project.conductors, { sig, band });
+  return band;
+}
+
+/**
+ * A block's band (v0.9 E406): mains where any of its numbers is, else extra-low where it has one; none where it has no
+ * number, or only on earth levels (an earth goes with the circuit it's beside, and makes no change).
+ */
+export function blockBand(b: Pick<TermBlock, "levels">, band: (id: string) => Band | undefined): Band | undefined {
+  const bands = b.levels.filter((l) => l.fn !== "earth").flatMap((l) => levelNumbers(l).map(band));
+  return bands.includes("lv") ? "lv" : bands.includes("elv") ? "elv" : undefined;
 }
 
 /**
  * A strip as built on its rail (v0.9 E397, E406): from `at`, an end bracket, then its blocks, an end plate wherever the
  * profile changes (its width or height) and at the right end of each run, an end bracket; a gap closes one run and
- * starts the next. A run's length counts each block's width and the mounting tolerance (C4).
+ * starts the next. A run's length counts each block's width and the mounting tolerance (C4). **A partition plate**
+ * goes wherever a run changes between mains and extra-low voltage (16:01), before the first block of the new band (a
+ * block with no number, or an earth, between them changes nothing), in place of the end plate there: put in by itself
+ * only, never by hand (16:48), and nowhere else.
  */
 export function stripBuilt(project: Project, rs: RailStrip, els?: Map<string, Element>): BuiltPiece[] {
   const f = termFigures(project);
@@ -163,6 +211,18 @@ export function stripBuilt(project: Project, rs: RailStrip, els?: Map<string, El
   };
   const bracket = () => push({ kind: "bracket", w: f.bracket, h: 0, fns: [], terminals: [], colour: "", byItself: true });
   const blocks = rs.pieces;
+  // Where a partition goes (16:01): after a block, where the next has a band and the last band in its run differs.
+  const band = numberBand(project);
+  const bands = blocks.map((p) => (p.kind === "block" ? blockBand(p, band) : undefined));
+  const partitionAfter = new Map<number, { left: Band; right: Band }>();
+  let last: Band | undefined;
+  blocks.forEach((p, i) => {
+    if (p.kind === "gap") return void (last = undefined);
+    const next = blocks[i + 1];
+    if (bands[i]) last = bands[i];
+    const nb = next?.kind === "block" ? bands[i + 1] : undefined;
+    if (last && nb && nb !== last) partitionAfter.set(i, { left: last, right: nb });
+  });
   let open = false;
   blocks.forEach((p, i) => {
     if (p.kind === "gap") {
@@ -183,7 +243,10 @@ export function stripBuilt(project: Project, rs: RailStrip, els?: Map<string, El
     // The block to the left dictates the plate to its right (C3): wherever the profile (its width or height) changes, and
     // at a run's end. A colour alone isn't a profile: the next block's body closes it.
     const changes = !nextBlock || Math.abs(blockWidth(project, rs.strip, nextBlock) - (w - f.tolerance)) > 0.05 || Math.abs(blockHeight(project, rs.strip, nextBlock) - h) > 0.05;
-    if (changes) push({ kind: "plate", w: f.plate, h, fns, terminals: [], colour: setup.colour, byItself: true });
+    const part = partitionAfter.get(i);
+    // A partition stands proud of the blocks either side: as tall as the taller and a margin.
+    if (part) push({ kind: "plate", w: f.partition, h: Math.max(h, nextBlock ? blockHeight(project, rs.strip, nextBlock) : 0) + 2 * PARTITION_PROUD, fns, terminals: [], colour: "", byItself: true, partition: part });
+    else if (changes) push({ kind: "plate", w: f.plate, h, fns, terminals: [], colour: setup.colour, byItself: true });
   });
   if (open) bracket();
   return out;
@@ -322,7 +385,7 @@ export interface StripBomLine {
 
 /**
  * What a strip on a rail is made of, counted (v0.9 E397): blocks by setup (their generic name, part number and colour),
- * brackets, plates by colour, and jumpers by ways.
+ * brackets, plates by colour, partition plates (v0.9 E406), and jumpers by ways.
  */
 export function stripBom(project: Project, rs: RailStrip, pieces: BuiltPiece[]): StripBomLine[] {
   const f = termFigures(project);
@@ -339,6 +402,7 @@ export function stripBom(project: Project, rs: RailStrip, pieces: BuiltPiece[]):
       const name = blockName(b, s.connection, s.size);
       add(`block:${name}:${b.part ?? ""}:${s.colour}`, { what: name, ...(b.part ? { part: b.part } : {}), ...(s.colour !== "Be" ? { colour: s.colour } : {}) });
     } else if (p.kind === "bracket") add("bracket", { what: `End bracket, ${f.bracket} mm` });
+    else if (p.kind === "plate" && p.partition) add("partition", { what: `Partition plate, ${f.partition} mm` });
     else if (p.kind === "plate") add(`plate:${p.colour}`, { what: `End plate, ${f.plate} mm`, ...(p.colour !== "Be" ? { colour: p.colour } : {}) });
   }
   for (const j of rs.jumpers ?? []) add(`jumper:${jumperName(rs, j)}`, { what: jumperName(rs, j) });

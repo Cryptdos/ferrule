@@ -34,7 +34,7 @@ import { PAN_START, panSize } from "../core/pan";
 import { CAPTION_MM, detailAround, detailSpace, deviceSize, gaCandidates, plateTag } from "../core/ga";
 import { refreshConductors } from "../core/conductors";
 import { PANEL_DATA_ROWS, addPanelDataRow, panelSet } from "../core/annotations";
-import { EARTH_DIST, type IoPoint, type Element, type GaItem, type Page, type ParamValue, type PlantItem, type Project, type Segment, type TermBlock, newProject } from "../core/model";
+import { EARTH_DIST, type IoPoint, type Element, type GaItem, type Page, type ParamValue, type PlantItem, type Project, type RailStrip, type Segment, type TermBlock, newId, newProject } from "../core/model";
 import { UNIT_MM, type Vec } from "../core/geometry";
 import { defaultPattern, type ModulePattern } from "../core/modules";
 import { panelPlates } from "../core/ga";
@@ -1292,13 +1292,13 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // v0.9 E397: X0's blocks laid on the rail from 20 mm, a terminal a block in Draft's order, its brackets and plates put
   // in by themselves.
   const x0Rail = layStripAt(p, doorPlate!.id, "X0", 20, 267.5);
-  // A row of four breakers and isolators on the same rail, touching, from the first 5 mm mark past X0 with 5 mm clear
-  // (E195; from 170 mm before v0.9 E397, X0 being longer as it's now built). 2A TYPE B, left to place, dropped between
-  // two of them is refused now, the row leaving no room for it before the rail's end; with Q14-6 taken off first, it
-  // goes in and pushes the rest along.
+  // A row of four breakers and isolators on the same rail, touching, from the first whole millimetre past X0 with 2 mm
+  // clear (E195; from 170 mm before v0.9 E397, X0 being longer as it's now built; 5 mm clear to a 5 mm mark before v0.9
+  // E406's partition plates made it longer again). 2A TYPE B, left to place, dropped between two of them is refused now,
+  // the row leaving no room for it before the rail's end; with Q14-6 taken off first, it goes in and pushes the rest along.
   {
     const x0 = placedStrips(p, getPage(p, doorPlate!.id)).find((q) => q.rail.id === x0Rail.id && q.rs.strip === "X0")!;
-    let rx = Math.ceil((x0.x + x0.w + 5) / 5) * 5;
+    let rx = Math.ceil(x0.x + x0.w + 2);
     const byRef = (el: Element) => gaCandidates(p, () => "").find((c) => c.refs.length === 1 && c.refs[0] === el.id && !c.part)!;
     for (const el of [q1, fS, rcd, qm]) {
       const c = byRef(el);
@@ -2865,6 +2865,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       "X21 (v0.9 E401): a ring, four panel numbers at 24 V on",
       "one block of four connections, as dragged in Terminals;",
       "there X0's boundary numbers show their panel ends dashed.",
+      "X19's blocks have a 5 mm gap, a bracket each side; X0 a",
+      "partition plate after its earth and before 10-11, where",
+      "mains and extra-low voltage meet (v0.9 E406).",
     ]);
     renumber(p);
     refreshConductors(p);
@@ -2872,18 +2875,23 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     // v0.9 E397: X19, X6 and X7 laid on a rail of their own, each from Draft's numbers: X19 a block of three levels and
     // a disconnect alone, grey; X6 four feed-throughs and a block of two, its upper level fused; X7 two blocks of two.
     // v0.9 E398: X6's jumper across its four, X7's across its blocks' upper levels, each made on its strip.
-    // 190 mm since v0.9 E401, for X21 after X7 (150 before).
-    addGaItem(p, doorPlate!.id, { kind: "rail", x: 20, y: 590, w: 190, h: 35 });
+    // 200 mm since v0.9 E401 and E406, for X21 after X7 and X19's gap (150 before).
+    addGaItem(p, doorPlate!.id, { kind: "rail", x: 20, y: 590, w: 200, h: 35 });
     let rx = 30;
-    const laid = (strip: string, levels: number[], set: (blocks: TermBlock[]) => void) => {
+    const laid = (strip: string, levels: number[], set: (blocks: TermBlock[], rs: RailStrip) => void) => {
       const rail = layStripAt(p, doorPlate!.id, strip, rx, 607.5, levels);
-      const blocks = rail.strips!.find((x) => x.strip === strip)!.pieces.filter((x): x is TermBlock => x.kind === "block");
-      set(blocks);
+      const rs = rail.strips!.find((x) => x.strip === strip)!;
+      const blocks = rs.pieces.filter((x): x is TermBlock => x.kind === "block");
+      set(blocks, rs);
       const q = placedStrips(p, getPage(p, doorPlate!.id)).find((x) => x.rail.id === rail.id && x.rs.strip === strip)!;
       rx = q.x + q.w + 10;
       return { rail, blocks };
     };
-    laid("X19", [3, 1], (bs) => bs.forEach((b) => (b.colour = "Gy")));
+    // v0.9 E406: a 5 mm gap between X19's two blocks, closing one run and starting the next, a bracket each side of it.
+    laid("X19", [3, 1], (bs, rs) => {
+      bs.forEach((b) => (b.colour = "Gy"));
+      rs.pieces.splice(1, 0, { id: newId("tg"), kind: "gap", len: 5 });
+    });
     // X6's fused block and X7's two at 4 mm², as their devices were before v0.9 E397, X6's a screw block.
     const s6 = laid("X6", [1, 1, 1, 1, 2], (bs) => Object.assign(bs[4]!, { size: 4, connection: "screw" }));
     addStripJumper(p, doorPlate!.id, s6.rail.id, "X6", s6.blocks.slice(0, 4).map((b) => b.id), 0);

@@ -118,6 +118,12 @@ export function tableRows(project: Project, ps: Pick<PlacedStrip, "rs" | "pieces
       out.push({ key: `bracket:${i}`, kind: "bracket", what: "End bracket", byItself: true, note: group ? `${ps.rs.strip} on it as the group marker, the strip's setting` : "", ...base });
       return;
     }
+    if (p.kind === "plate" && p.partition) {
+      // A partition plate (v0.9 E406, V7): where the run changes between mains and extra-low voltage, by itself only.
+      const said = (b: "lv" | "elv") => (b === "lv" ? "mains" : "extra-low voltage");
+      out.push({ key: `plate:${i}`, kind: "plate", what: "Partition plate", byItself: true, note: `${said(p.partition.left)} to ${said(p.partition.right)}: put in by itself, in place of an end plate (V7)`, ...base });
+      return;
+    }
     if (p.kind === "plate") {
       const left = [...ps.pieces.slice(0, i)].reverse().find((q) => q.kind === "block");
       const next = ps.pieces[i + 1];

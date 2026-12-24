@@ -23,7 +23,7 @@
   import { cellOffers, dropSaid, numberGoes, stripNumbers, type NumberTarget, type StripNumber } from "../../core/termnums";
   import type { GridRow } from "../../core/grid";
   import type { TermConn } from "../../core/model";
-  import { levelNumbers, placedNumbers, placedStrips, stripBlocks, stripNames, stripTerminals } from "../../core/strips";
+  import { placedNumbers, placedStrips, stripBlocks, stripNames, stripTerminals } from "../../core/strips";
   import { FN_WORDS, TERM_SIZES, sizeKey, stackOf } from "../../core/termrules";
   import { CONDUCTOR_CSS } from "../../core/models3d";
   import { inkOn } from "../../core/termdraw";
@@ -200,7 +200,8 @@
   const free = $derived(view ? Math.round(view.free.reduce((a, f) => a + f.to - f.from, 0) * 10) / 10 : 0);
   const allNumbers = $derived(strip ? stripTerminals(project, strip).length : 0);
   const placedHere = $derived(strip ? new Set(placedStrips(project).filter((q) => q.rs.strip === strip).flatMap(placedNumbers)).size : 0);
-  const markers = $derived(blocks.reduce((a, b) => a + b.levels.filter((l) => levelNumbers(l).length).length, 0));
+  // Every block gets its markers (v0.9 E406, C3): one a level, blank where it has no number.
+  const markers = $derived(blocks.reduce((a, b) => a + b.levels.length, 0));
   let moreOpen = $state(false);
   function startLaying() {
     const known = stripNames(project).filter((n) => !view?.strips.some((s) => s.rs.strip === n));

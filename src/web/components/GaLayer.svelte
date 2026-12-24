@@ -73,7 +73,7 @@
   import { lampGlow } from "../lamps";
   import { deviceById, doorCutout, gaWords, lampColourOf, railNumber } from "../../core/ga";
   import { LAYOUT_COLOURS, inkFor } from "../../core/models3d";
-  import { jumperSpan, placedStripOf, placedStrips, stripItem, stripSettingsOf, type PlacedStrip } from "../../core/strips";
+  import { jumperSpan, placedStripOf, placedStrips, stripItem, stripSettingsOf, type PlacedStrip, PARTITION_PROUD } from "../../core/strips";
   import { jumpersOn } from "../../core/jumpers";
   import { blockLine, stripLine, lowerFirst } from "../../core/stripnums";
   import { barColour } from "../../core/wirecolours";
@@ -255,6 +255,8 @@
     kinds: string[];
     colour: string;
     jumps: { level: number; first: boolean; last: boolean }[];
+    /** A partition plate (v0.9 E406): drawn standing proud of the strip, by how much each side, mm. */
+    proud?: number;
   }
   const KIND_OF: Record<string, string> = { feed: "terminal", fuse: "fuseTerminal", disconnect: "disconnectTerminal", earth: "earthTerminal" };
   /** A strip's runs, gap to gap: where each starts along it and its length, in the pieces' mm. */
@@ -281,7 +283,7 @@
             return { level: j.level, first: span[0]?.id === b.id, last: span[span.length - 1]?.id === b.id };
           })
         : [];
-      return { kind: p.kind === "bracket" ? "clamp" : p.kind, w: p.w, levels: Math.max(1, b?.levels.length ?? 1), terminals: p.terminals, kinds: p.fns.map((f) => KIND_OF[f] ?? "terminal"), colour: p.colour, jumps };
+      return { kind: p.kind === "bracket" ? "clamp" : p.kind, w: p.w, levels: Math.max(1, b?.levels.length ?? 1), terminals: p.terminals, kinds: p.fns.map((f) => KIND_OF[f] ?? "terminal"), colour: p.colour, jumps, ...(p.partition ? { proud: PARTITION_PROUD } : {}) };
     });
   }
   function fitLabel(text: string, w: number, h: number, best = BEST): { size: number; vertical: boolean; halo: boolean } {
@@ -968,6 +970,10 @@
             {@const tc = !shade && q.kind === "block" ? LAYOUT_COLOURS.terminal(q.colour) : undefined}
             {#if q.kind === "gap"}
               <!-- Room left on the rail: nothing drawn. -->
+            {:else if q.proud}
+              <!-- A partition plate (v0.9 E406): standing proud of the strip either side, between mains and extra-low voltage. -->
+              {@const pr = (q.proud * len) / Math.max(0.01, q.w)}
+              {#if across}<rect class="partition" x={x + a} y={y - pr} width={len} height={h + 2 * pr} />{:else}<rect class="partition" x={x - pr} y={y + a} width={w + 2 * pr} height={len} />{/if}
             {:else if shade}
               {#if across}<rect class={shade} x={x + a} {y} width={len} height={h} />{:else}<rect class={shade} {x} y={y + a} width={w} height={len} />{/if}
             {:else if tc}
@@ -1177,6 +1183,11 @@
   .ga .stripend {
     fill: #8a8f94;
     stroke: none;
+  }
+  .ga .partition {
+    fill: #5f666b;
+    stroke: #2f3337;
+    stroke-width: 0.15;
   }
   .ga text {
     font-family: var(--drawing-font);
