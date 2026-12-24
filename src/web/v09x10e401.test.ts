@@ -57,3 +57,12 @@ describe("v0.9 E408: Add cover on the blocks picked; mains marked by supply", ()
     expect(win).toContain('<span class="said"');
   });
 });
+
+describe("v0.9 E409: What this rail takes, a read-only fold at the foot", () => {
+  test("folded, every strip on the rail counted, no bill tab", () => {
+    expect(win).toContain('<details class="takes">');
+    expect(win).toContain("<strong>What this rail takes</strong>");
+    expect(win).toContain("railTakes(project, view)");
+    expect(win).not.toMatch(/role="tab"[^>]*>Bill/);
+  });
+});

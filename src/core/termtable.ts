@@ -5,11 +5,12 @@
  * (V32): the window has no validation and no Check (10:55).
  */
 import type { Conductor, Distribution, Element, GaItem, Page, Project, RailStrip, TermBlock, TermConn, TermCover, TermLevel } from "./model";
-import { blockBand, blockSetup, builtExtent, levelConns, levelName, levelPlace, levelsLowerFirst, numberBand, placedStrips, stackWords, stripBuilt, stripSettingsOf, type BuiltPiece, type PlacedStrip } from "./strips";
+import { blockBand, blockSetup, builtExtent, levelConns, levelName, levelPlace, levelsLowerFirst, numberBand, placedStrips, stackWords, stripBom, stripBuilt, stripSettingsOf, type BuiltPiece, type PlacedStrip } from "./strips";
 import { FN_WORDS, impossible, madeAs } from "./termrules";
 import { displayTag } from "./tags";
 import { railNumber, surfaceName } from "./ga";
 import { conductorsOnWires } from "./supplies";
+import { terminalColourName } from "./devices";
 import { workedEnds } from "./termnums";
 
 /** A level's connections, in the table's order: a block's two sides, named by role (17:08). */
@@ -249,3 +250,38 @@ export function placedOn(project: Project, railId: string, strip: string): Place
 
 /** A strip's built pieces again, for one just changed. */
 export const builtOf = (project: Project, rs: RailStrip): BuiltPiece[] => stripBuilt(project, rs);
+
+/**
+ * *What this rail takes* (v0.9 E409, ruled 13:25, V16: no bill tab in the window, the bill's one place being Schedules):
+ * the whole rail's strips counted, read only: blocks by stack and size, brackets, plates, partition plates, markers
+ * (every level of every block, numbered or blank), jumpers by ways, fuse plugs (one a fused level) and warning covers.
+ */
+export function railTakes(project: Project, view: Pick<RailView, "strips">): { what: string; n: number }[] {
+  const m = new Map<string, { what: string; n: number }>();
+  const add = (what: string, n: number) => {
+    if (!n) return;
+    const l = m.get(what) ?? { what, n: 0 };
+    l.n += n;
+    m.set(what, l);
+  };
+  let numbered = 0;
+  let blank = 0;
+  let plugs = 0;
+  for (const ps of view.strips) {
+    for (const l of stripBom(project, ps.rs, ps.pieces)) add(l.what + (l.colour ? `, ${terminalColourName(l.colour).toLowerCase()}` : ""), l.n);
+    for (const b of ps.rs.pieces) {
+      if (b.kind !== "block") continue;
+      for (const l of b.levels) {
+        if (levelNumbersOf(l).length) numbered++;
+        else blank++;
+        if (l.fn === "fuse") plugs++;
+      }
+    }
+  }
+  add("Number markers", numbered);
+  add("Blank markers", blank);
+  add("Fuse plugs", plugs);
+  // In the entry's order: blocks, brackets, plates, partitions, markers, jumpers, fuse plugs, covers.
+  const rank = (w: string) => ["Terminal block", "End bracket", "End plate", "Partition plate", "Number markers", "Blank markers", "Jumper", "Fuse plugs", "Warning"].findIndex((k) => w.startsWith(k));
+  return [...m.values()].sort((a, b) => rank(a.what) - rank(b.what));
+}

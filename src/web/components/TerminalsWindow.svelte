@@ -17,7 +17,7 @@
   import TermRail from "./TermRail.svelte";
   import TermRail3d from "./TermRail3d.svelte";
   import { gridMerged } from "../../core/grid";
-  import { CONN_LABELS, CONNS, railTitle, railView, tableRows, type TableRow } from "../../core/termtable";
+  import { CONN_LABELS, CONNS, railTakes, railTitle, railView, tableRows, type TableRow } from "../../core/termtable";
   import { applyBlockRow, applyStripRow, blockMarks, blockNotes, blockRows, stripDefault, stripRows } from "../../core/termpage";
   import { addCovers, addStripPiece, generateFromNumbers, moveStripPieces, newStripOnRail, placeNumbers, removeStripPieces, setStripDefault, setStripGap, splitIntoCommon, stripInNumberOrder, takeNumberOff } from "../../core/ops";
   import { cellOffers, dropSaid, generatedBlocks, numberGoes, stripNumbers, type GeneratedBlock, type NumberTarget, type StripNumber } from "../../core/termnums";
@@ -387,6 +387,9 @@
     gen = null;
   }
 
+  // --- *What this rail takes* (E409, 13:25): a read-only fold at the foot; the bill's one place is Schedules ---
+  const railTakesN = $derived(view ? railTakes(project, view) : []);
+
   // --- *Add cover* on the blocks picked (E408, 16:04): the designer's, never offered or added by itself ---
   let coverOpen = $state(false);
   function cover(form: TermCover | null) {
@@ -682,6 +685,14 @@
           {/if}
         </div>
       </section>
+      {#if view.strips.length}
+        <details class="takes">
+          <summary><strong>What this rail takes</strong> <span class="sub">every strip on it, counted, read only: the bill is in Schedules</span></summary>
+          <div class="tl">
+            {#each railTakesN as l (l.what)}<span class="tn">{l.n} ×</span><span>{l.what}</span>{/each}
+          </div>
+        </details>
+      {/if}
       <footer class="status">
         <span>{view.name} · {view.used} mm used of {Math.round(view.length * 10) / 10} mm · {free} mm free</span>
         {#if ps}
@@ -926,6 +937,26 @@
     margin-left: 6px;
     color: var(--text-3);
     font-style: italic;
+  }
+  .takes {
+    border-top: 1px solid var(--line);
+    padding: 3px 6px;
+  }
+  .takes summary {
+    cursor: pointer;
+  }
+  .tl {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 1px 8px;
+    max-height: 140px;
+    overflow: auto;
+    padding: 4px 0 2px 14px;
+  }
+  .tn {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-2);
   }
   .genb .dim {
     color: var(--text-3);
