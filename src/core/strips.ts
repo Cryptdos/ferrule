@@ -51,6 +51,9 @@ export function stripTerminals(project: Project, strip: string): Element[] {
   return out;
 }
 
+/** Whether a strip has a field side (v0.9 E413's tag): a terminal of it at the boundary, in the boundary block (E401). */
+export const stripHasField = (project: Project, strip: string): boolean => stripTerminals(project, strip).some((e) => e.params.onBlock === true);
+
 /** Every strip in the project, by name: those Draft's terminals are on, and those built on a rail with none yet. */
 export function stripNames(project: Project): string[] {
   const s = new Set<string>();

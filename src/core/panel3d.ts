@@ -17,7 +17,7 @@ import { labelPlaces } from "./devicelabels";
 import { isGeneric } from "./stands";
 import { fitPlateWords, legendPlateBox, plateColours, plateLinesLayout, plateRoom, plateTextBox, symbolPaths } from "./plates";
 import { box as solid, round, text, type Solid } from "./solids";
-import { jumperSpan, levelNumbers, placedNumbers, placedStripOf, placedStrips, stripItem, stripSettingsOf, type PlacedStrip } from "./strips";
+import { blockSetup, jumperSpan, levelNumbers, placedNumbers, placedStripOf, placedStrips, stripItem, stripSettingsOf, type PlacedStrip } from "./strips";
 import { jumpersOn } from "./jumpers";
 import { connectorNames, contactKind, contactOperator, earthStrip, selectorPoles, selectorPositions, terminalNames } from "./symbols";
 import { displayTag } from "./tags";
@@ -285,7 +285,9 @@ function takesAcGivesDc(plant: PlantItem, dev: ReturnType<typeof gaItemDevice>):
  */
 function stripBits(project: Project, ps: PlacedStrip): StripBit[] {
   const nums = placedNumbers(ps);
-  const group = stripSettingsOf(project, ps.rs.strip).group;
+  const st = stripSettingsOf(project, ps.rs.strip);
+  const group = st.group;
+  const markers = st.markers === "panel" ? ("panel" as const) : ("field" as const);
   const tall = Math.max(1, ...ps.pieces.map((p) => p.h));
   const typeOf = (f: string): StripBit["type"] => (f === "fuse" || f === "disconnect" || f === "earth" ? f : "plain");
   const tagOf = (id: string | undefined) => {
@@ -297,7 +299,8 @@ function stripBits(project: Project, ps: PlacedStrip): StripBit[] {
   };
   return ps.pieces.map((p): StripBit => {
     if (p.kind === "gap") return { kind: "gap", w: p.w, h: tall, levels: 1, type: "plain", says: "" };
-    if (p.kind === "bracket") return { kind: "clamp", w: p.w, h: tall * 0.9, levels: 1, type: "plain", says: group ? ps.rs.strip : "" };
+    // A bracket as the one geometry draws it (v0.9 E413): its height the window's, by its strip's connection.
+    if (p.kind === "bracket") return { kind: "clamp", w: p.w, h: tall * 0.86, levels: 1, type: "plain", says: group ? ps.rs.strip : "", conn: st.connection };
     if (p.kind === "plate") return { kind: "plate", w: p.w, h: p.h, levels: Math.max(1, Math.min(3, p.fns.length)), type: typeOf(p.fns[0] ?? "feed"), says: "", ...(p.partition ? { partition: true as const } : {}) };
     const b = p.piece!.kind === "block" ? p.piece! : undefined;
     const levels = b?.levels ?? [];
@@ -310,7 +313,8 @@ function stripBits(project: Project, ps: PlacedStrip): StripBit[] {
           return { level: j.level, first: span[0]?.id === b.id, last: span[span.length - 1]?.id === b.id };
         })
       : [];
-    return { kind: "block", w: p.w, h: p.h, levels: Math.max(1, Math.min(3, levels.length)), type: typeOf(levels[0]?.fn ?? "feed"), says: tagOf(first), ...(first ? { n: nums.indexOf(first) + 1 } : {}), ...(colour ? { colour } : {}), ...(lv ? { lv } : {}), ...(b?.cover ? { cover: b.cover } : {}), ...(jump.length ? { jump } : {}) };
+    const conn = b ? blockSetup(project, ps.rs.strip, b).connection : st.connection;
+    return { kind: "block", w: p.w, h: p.h, levels: Math.max(1, Math.min(3, levels.length)), type: typeOf(levels[0]?.fn ?? "feed"), says: tagOf(first), ...(first ? { n: nums.indexOf(first) + 1 } : {}), ...(colour ? { colour } : {}), ...(lv ? { lv } : {}), ...(b?.cover ? { cover: b.cover } : {}), ...(jump.length ? { jump } : {}), conn, markers };
   });
 }
 
@@ -679,8 +683,9 @@ export function panel3d(project: Project, at?: Page): Panel3d | null {
     const dev = it.kind === "device" ? gaItemDevice(project, it) : undefined;
     const turned = it.kind === "rail" || it.kind === "trunking" ? runsUp(it) : !!it.upright || (!!dev && it.kind === "device" && dev.w !== dev.h && it.w === dev.h && it.h === dev.w);
     const u: Vec3 = [v[1] * n[2] - v[2] * n[1], v[2] * n[0] - v[0] * n[2], v[0] * n[1] - v[1] * n[0]];
-    // Turned, its top is at its left; on the left of a pan assembly's busbar, at its right (v0.9 E153).
-    const right = seats.get(it.id)?.pole?.side === "left";
+    // Turned, its top is at its left; on the left of a pan assembly's busbar, at its right (v0.9 E153); a terminal
+    // strip's top, its field side, at its right, its start at the rail's top (v0.9 E413, B; the rail's arrow, E403).
+    const right = seats.get(it.id)?.pole?.side === "left" || (turned && !!placedStripOf(it));
     const down: Vec3 = !turned ? v : right ? (u.map((k) => -k + 0) as Vec3) : u;
     const frame = frameOn(at, n, down);
     const s: Size = turned ? { w: it.h, h: it.w, d } : { w: it.w, h: it.h, d };

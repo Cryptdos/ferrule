@@ -75,6 +75,8 @@
   import { LAYOUT_COLOURS, inkFor } from "../../core/models3d";
   import { jumperSpan, placedStripOf, placedStrips, stripItem, stripSettingsOf, type PlacedStrip, PARTITION_PROUD } from "../../core/strips";
   import { jumpersOn } from "../../core/jumpers";
+  import { stripFieldSide, stripPieceShapes, type TermShape } from "../../core/termdraw";
+  import { stripHasField } from "../../core/strips";
   import { stripClear } from "../../core/termtable";
   import { blockLine, stripLine, lowerFirst } from "../../core/stripnums";
   import { barColour } from "../../core/wirecolours";
@@ -252,6 +254,8 @@
   const CHAR = 0.62;
   const BEST = $derived(screen ? 12 * screen : textUnits("tag"));
   const SMALLEST = $derived(screen ? 10 * screen : textUnits("detail"));
+  /** Earth stripes for a strip's pieces, drawn in their own mm (v0.9 E413): as wide on the sheet as the layout's. */
+  const GNYE_MM = $derived(1.2 / u(1));
   /** A mark's size: on the canvas (v0.9 E117) no larger than the room it has in its part; else as it's printed. */
   const markIn = (room: number) => (screen ? Math.min(SMALLEST, room) : SMALLEST);
   /** The least a door device's code is written at: on the canvas whatever fits, as its part is read by zooming in. */
@@ -334,30 +338,52 @@
     if (screen) return { size, vertical: true, halo: false };
     return { size: Math.max(SMALLEST, size), vertical: true, halo: size < SMALLEST && !insideAt(text, SMALLEST, h, w) };
   }
-  /** A strip's name plate (v0.9 E245): its middle, its size and which way it reads, in the sheet's units. */
-  function stripPlate(it: GaItem): { text: string; cx: number; cy: number; w: number; h: number; size: number; up: boolean } | null {
+  /**
+   * A strip's tag (v0.9 E413, B, ruled 07:29 to 07:38, over v0.9 E245's plate): its name and *field* in one tag, a point
+   * to its field side; always reading level (turning E245 round for a strip on an upright rail, where its name read up
+   * it); *field* next to the side it names, on top when it points up, under the name when it points right. With no field
+   * side, its name alone on a plate, level. In its middle, or on its first bracket where it shows its name there (v0.9
+   * E405), kept on the strip, by its field side (its up) clear of the numbers' line (E361); on paper at a tag's full size,
+   * on the canvas no deeper than the strip leaves.
+   */
+  function stripTag(it: GaItem): { text: string; field: "up" | "right" | null; cx: number; cy: number; w: number; h: number; pt: number; size: number; small: number; points: string } | null {
     const ps = placedStripOf(it);
     const pieces = ps ? stripPieces(ps) : [];
     const text = label(it);
-    if (!pieces.length || !text) return null;
+    if (!ps || !pieces.length || !text) return null;
     const up = !!it.upright;
+    const field = stripFieldSide(up, stripHasField(project, ps.rs.strip));
     const [len, deep] = up ? [u(it.h), u(it.w)] : [u(it.w), u(it.h)];
-    // On the canvas never deeper than the strip leaves between its terminals' numbers; on paper a tag's full size.
-    const size = screen ? Math.min(BEST, (deep * 0.4) / (CAP_HEIGHT + 0.5)) : BEST;
-    const w = textWidth(text, size) + size * 0.7;
-    const h = size * (CAP_HEIGHT + 0.5);
-    // In its middle, or on its first bracket where it's a group marker (v0.9 E405).
+    // Its parts at a size of 1: the name's line, *field*'s, the point.
+    const box = (size: number, small: number) => {
+      const w = Math.max(textWidth(text, size), field ? textWidth("field", small) : 0) + size * 0.8;
+      const h = size * (CAP_HEIGHT + 0.5) + (field ? small * (CAP_HEIGHT + 0.4) : 0);
+      return { w, h, pt: field ? Math.min(h, w) * 0.34 : 0 };
+    };
+    const one = box(1, 0.78);
+    // Across the strip: its height and point on a level rail, its width and point on an upright one.
+    const fit = screen ? Math.min(BEST, (deep * 0.5) / (up ? one.w + one.pt : one.h + one.pt)) : BEST;
+    const size = fit;
+    const small = screen ? size * 0.78 : Math.max(SMALLEST, size * 0.78);
+    const b = box(size, small);
     const total = pieces.reduce((a, q) => a + q.w, 0) || 1;
-    const at = ps && stripSettingsOf(project, ps.rs.strip).group ? pieces.findIndex((q) => q.kind === "clamp") : -1;
+    const at = stripSettingsOf(project, ps.rs.strip).group ? pieces.findIndex((q) => q.kind === "clamp") : -1;
     const mid = at < 0 ? len / 2 : (len * (pieces.slice(0, at).reduce((a, q) => a + q.w, 0) + pieces[at]!.w / 2)) / total;
-    // Kept on the strip, where it's long enough for it; one of a terminal or two reads across its rail, so it's least over
-    // what's beside it, and its length along the strip is then its height: a group marker stays on its bracket so.
-    const short = w > len && deep >= w;
-    const ext = short ? h : w;
+    const ext = up ? b.h : b.w;
     const along = ext >= len ? len / 2 : Math.max(ext / 2, Math.min(len - ext / 2, mid));
-    // Not on a bracket, by its field side, clear of the numbers' line along the middle (v0.9 E361).
-    const across = at < 0 ? Math.min(deep / 2, h / 2 + deep * 0.06) : deep / 2;
-    return { text, cx: X(it.x) + (up ? across : along), cy: Y(it.y) + (up ? along : across), w, h, size, up: short ? !up : up };
+    // From its up edge: its top on a level rail, its right on an upright one.
+    const reach = (up ? b.w / 2 : b.h / 2) + b.pt;
+    const fromUp = Math.min(deep / 2, reach + deep * 0.06);
+    const cx = X(it.x) + (up ? u(it.w) - fromUp + b.pt / 2 : along);
+    const cy = Y(it.y) + (up ? along : fromUp + b.pt / 2);
+    const [x0, x1, y0, y1] = field === "right" ? [cx - b.w / 2 - b.pt / 2, cx + b.w / 2 - b.pt / 2, cy - b.h / 2, cy + b.h / 2] : field === "up" ? [cx - b.w / 2, cx + b.w / 2, cy - b.h / 2 + b.pt / 2, cy + b.h / 2 + b.pt / 2] : [cx - b.w / 2, cx + b.w / 2, cy - b.h / 2, cy + b.h / 2];
+    const points =
+      field === "right"
+        ? `${x0},${y0} ${x1},${y0} ${x1 + b.pt},${(y0 + y1) / 2} ${x1},${y1} ${x0},${y1}`
+        : field === "up"
+          ? `${x0},${y1} ${x0},${y0} ${(x0 + x1) / 2},${y0 - b.pt} ${x1},${y0} ${x1},${y1}`
+          : `${x0},${y0} ${x1},${y0} ${x1},${y1} ${x0},${y1}`;
+    return { text, field, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, w: b.w, h: b.h, pt: b.pt, size, small, points };
   }
   const LENS: Record<string, string> = { Rd: "#e03131", Ye: "#fcc419", Gn: "#2f9e44", Bu: "#1c7ed6", Wh: "#ffffff", Cl: "#f1f3f5" };
   /** A backplate sheet's plate, in its own mm (it's measured from its corner). */
@@ -386,6 +412,19 @@
   });
 </script>
 
+{#snippet tshape(s: TermShape, k: number)}
+  <!-- One of the one geometry's shapes (v0.9 E413), in mm under its piece's scale: a line never thinner than a print or a
+       screen shows. The window's earth stripes are the layout's own. -->
+  {@const thin = (screen ? screen * 0.5 : 0.025) / k}
+  {#if s.t === "rect"}
+    <rect x={s.x} y={s.y} width={s.w} height={s.h} fill={s.fill === "url(#gnye)" ? "url(#ga-gnye-mm)" : s.fill} stroke={s.stroke ?? "none"} stroke-width={s.stroke ? Math.max(s.sw ?? 0, thin) : 0} rx={s.rx ?? 0} />
+  {:else if s.t === "circle"}
+    <circle cx={s.cx} cy={s.cy} r={s.r} fill={s.fill} stroke={s.stroke ?? "none"} stroke-width={s.stroke ? Math.max(s.sw ?? 0, thin) : 0} />
+  {:else if s.t === "line"}
+    <line x1={s.x1} y1={s.y1} x2={s.x2} y2={s.y2} stroke={s.stroke} stroke-width={Math.max(s.sw, thin)} />
+  {/if}
+{/snippet}
+
 <defs>
   <!-- A strip over a part (v0.9 E410): red stripes, on the canvas only. -->
   {#if screen}
@@ -397,6 +436,11 @@
   <pattern id="ga-gnye" width="1.2" height="1.2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
     <rect width="1.2" height="1.2" fill="#f2d21b" />
     <rect width="0.6" height="1.2" fill="#2f9e44" />
+  </pattern>
+  <!-- The same, for a strip's pieces drawn in their own mm (v0.9 E413): the same stripes on the sheet. -->
+  <pattern id="ga-gnye-mm" width={GNYE_MM} height={GNYE_MM} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+    <rect width={GNYE_MM} height={GNYE_MM} fill="#f2d21b" />
+    <rect width={GNYE_MM / 2} height={GNYE_MM} fill="#2f9e44" />
   </pattern>
 </defs>
 <!-- A door device's tag: under it on paper; on the canvas at its foot, inside its outline (v0.9 E117). -->
@@ -968,7 +1012,12 @@
         <!-- The way up it's fitted (v0.8 E378): a small arrow at its top edge, at its left where it's turned onto an
              upright rail. On screen and in the build pack; not on a layout's own print. -->
         {@const ah = Math.min(SMALLEST * 0.9, w * 0.3, h * 0.3)}
-        {#if seat?.pole?.side === "left"}
+        {#if ps && stripHasField(project, ps.rs.strip)}
+          <!-- A strip with a field side says it on its tag (v0.9 E413): no arrow. -->
+        {:else if ps && it.upright}
+          <!-- A strip's up on an upright rail is to its right (v0.9 E413, B). -->
+          <polygon class="uparrow" points="{x + w - ah * 0.2},{y + h / 2} {x + w - ah},{y + h / 2 - ah * 0.5} {x + w - ah},{y + h / 2 + ah * 0.5}" />
+        {:else if seat?.pole?.side === "left"}
           <!-- Left of the busbar, its top is towards it: at its right. -->
           <polygon class="uparrow" points="{x + w - ah * 0.2},{y + h / 2} {x + w - ah},{y + h / 2 - ah * 0.5} {x + w - ah},{y + h / 2 + ah * 0.5}" />
         {:else if it.upright}
@@ -985,31 +1034,21 @@
           {@const total = sp.reduce((a, q) => a + q.w, 0) || 1}
           <!-- The strip's numbers read one way (v0.9 E361): turned along its blocks where any must. -->
           {@const line = stripLine(sp.filter((q) => q.kind === "block").map((q) => ({ words: q.terminals.map((t) => (t ? terminalWord(t) : "")), kinds: [], along: ((across ? w : h) * q.w) / total })), across ? h : w, measureTag, BEST)}
-          <!-- Each run outlined by itself (v0.9 E397): a gap between runs is left empty. -->
-          {#each runsOf(sp) as run (run.from)}
-            {@const a = (along * run.from) / total}
-            {@const len = (along * run.len) / total}
-            {#if across}<rect class="device" x={x + a} {y} width={len} height={h} />{:else}<rect class="device" {x} y={y + a} width={w} height={len} />{/if}
-          {/each}
+          <!-- Each piece drawn from the one geometry (v0.9 E413, ruled 09:03), as the Terminals window draws it: a block's
+               body, its levels stepped, its decks with their markers, wire entries and releases or screws; a bracket by
+               its connection, a plate in its block's profile, a partition standing proud. Its middle is the numbers'
+               line (E361), and a marker's words are too small to print: both left out here. On an upright rail turned
+               a quarter clockwise, its start at the rail's top and its up (its field side) to its right (B). -->
+          {@const k = along / total}
           {#each sp as q, i (i)}
             {@const a = (along * sp.slice(0, i).reduce((acc, r) => acc + r.w, 0)) / total}
             {@const len = (along * q.w) / total}
-            {@const shade = q.kind === "clamp" || q.kind === "plate" ? "stripend" : q.kind === "block" && q.kinds[0] === "earthTerminal" ? "earth" : ""}
-            <!-- Each block in its own colour (v0.9 E397): beige to start, any other the designer's (C7). -->
-            {@const tc = !shade && q.kind === "block" ? LAYOUT_COLOURS.terminal(q.colour) : undefined}
-            {#if q.kind === "gap"}
-              <!-- Room left on the rail: nothing drawn. -->
-            {:else if q.proud}
-              <!-- A partition plate (v0.9 E406): standing proud of the strip either side, between mains and extra-low voltage. -->
-              {@const pr = (q.proud * len) / Math.max(0.01, q.w)}
-              {#if across}<rect class="partition" x={x + a} y={y - pr} width={len} height={h + 2 * pr} />{:else}<rect class="partition" x={x - pr} y={y + a} width={w + 2 * pr} height={len} />{/if}
-            {:else if shade}
-              {#if across}<rect class={shade} x={x + a} {y} width={len} height={h} />{:else}<rect class={shade} {x} y={y + a} width={w} height={len} />{/if}
-            {:else if tc}
-              {#if across}<rect class="tcol" x={x + a} {y} width={len} height={h} style:fill={tc} />{:else}<rect class="tcol" {x} y={y + a} width={w} height={len} style:fill={tc} />{/if}
-            {/if}
-            {#if i > 0 && q.kind !== "gap" && sp[i - 1]!.kind !== "gap"}
-              {#if across}<line class="slice" x1={x + a} y1={y} x2={x + a} y2={y + h} />{:else}<line class="slice" x1={x} y1={y + a} x2={x + w} y2={y + a} />{/if}
+            {@const tc = q.kind === "block" ? LAYOUT_COLOURS.terminal(q.colour) : undefined}
+            {@const p = ps?.pieces[i]}
+            {#if p && p.kind !== "gap"}
+              <g transform={across ? `translate(${x + a} ${y + h / 2}) scale(${k})` : `translate(${x + w / 2} ${y + a}) scale(${k}) rotate(90)`}>
+                {#each stripPieceShapes(project, ps!, p, { middle: false, text: false }) as s, n (n)}{@render tshape(s, k)}{/each}
+              </g>
             {/if}
             {#if q.kind === "block"}
               <!-- On one line along the strip's middle (v0.9 E361): a block's levels together, the lower first (09:45: the
@@ -1021,7 +1060,8 @@
               {@const kinds = lowerFirst(q.kinds)}
               {@const lv = (k: number) => q.kinds.length - 1 - k}
               {@const bl = blockLine({ words: lowerFirst(q.terminals.map((t) => (t ? terminalWord(t) : ""))), kinds, along: len, jumped: kinds.map((_, k) => q.jumps.some((j) => j.level === lv(k))), deep }, line.size, line.turned, measureTag)}
-              <g transform={across ? undefined : `rotate(-90 ${cx} ${cy})`}>
+              <!-- Turned with its blocks on an upright rail, its up to the right (v0.9 E413); its words still read up or level. -->
+              <g transform={across ? undefined : `rotate(90 ${cx} ${cy})`}>
                 {#each bl.jumps as j (j.level)}
                   <!-- Its jumper (v0.9 E375, E398): a red bar across the blocks it joins on its level, inset at its ends. -->
                   {@const e = q.jumps.find((x) => x.level === lv(j.level))!}
@@ -1039,7 +1079,7 @@
                 {/each}
                 {#if screen && line.size > 4 * screen}
                   {#each bl.words as t, n (n)}
-                    <text class="tag" x={cx} y={line.turned ? onCaps(cy + t.at, line.size) : onCaps(cy + t.at, line.size)} font-size={line.size} text-anchor="middle" transform={line.turned ? `rotate(-90 ${cx} ${cy + t.at})` : undefined} style:fill={tc ? inkFor(tc) : undefined} style:stroke={tc}>{t.text}</text>
+                    <text class="tag" x={cx} y={onCaps(cy + t.at, line.size)} font-size={line.size} text-anchor="middle" transform={line.turned ? `rotate(-90 ${cx} ${cy + t.at})` : across ? undefined : `rotate(180 ${cx} ${cy + t.at})`} style:fill={tc ? inkFor(tc) : undefined} style:stroke={tc}>{t.text}</text>
                   {/each}
                   {#each bl.seps as sy, n (n)}
                     <line class="lv-sep" x1={cx - bl.sepHalf} y1={cy + sy} x2={cx + bl.sepHalf} y2={cy + sy} style:stroke={tc ? inkFor(tc) : undefined} />
@@ -1048,8 +1088,6 @@
               </g>
             {/if}
           {/each}
-          <!-- Its edge over its colours. -->
-          <rect class="edge-over" {x} {y} width={w} height={h} />
         {:else}
         <!-- Earth terminals are green-yellow, in their place in the strip (9). -->
         {#each (it.refs ?? []).map((r) => byId.get(r)) as t, i (i)}
@@ -1092,15 +1130,17 @@
     <!-- Over another part on its rail (v0.9 E410): hatched, outlined, over both, so it's seen whichever is on top. -->
     <rect class="stripover" x={X(o.x)} y={Y(o.y)} width={u(o.w)} height={u(o.h)} stroke-width={(screen ?? 0) * 1.5} />
   {/each}
-  <!-- Each terminal strip's name (v0.9 E245), over the strips: on a small white plate with an outline at a tag's full size,
-       on its first bracket where it shows its name there (v0.9 E405), else in its middle; up it on an upright rail. -->
+  <!-- Each terminal strip's tag (v0.9 E413, B, over E245's plate), over the strips: its name and *field*, pointing to its
+       field side, always level; its name alone where it has none. -->
   {#each drawn.filter((d) => d.it.kind === "device" && !d.back && placedStripOf(d.it)) as d (d.it.id + (d.own ? "" : "~") + "strip")}
-    {@const it = d.it}
-    {@const q = stripPlate(it)}
+    {@const q = stripTag(d.it)}
     {#if q}
-      <g transform={q.up ? `rotate(-90 ${q.cx} ${q.cy})` : undefined}>
-        <rect class="stripplate" x={q.cx - q.w / 2} y={q.cy - q.h / 2} width={q.w} height={q.h} />
-        <text class="tag" x={q.cx} y={onCaps(q.cy, q.size)} font-size={q.size} text-anchor="middle">{q.text}</text>
+      {@const nameY = q.field === "up" ? q.cy + q.h / 2 - (q.size * (CAP_HEIGHT + 0.5)) / 2 : q.field === "right" ? q.cy - q.h / 2 + (q.size * (CAP_HEIGHT + 0.5)) / 2 : q.cy}
+      {@const fieldY = q.field === "up" ? q.cy - q.h / 2 + (q.small * (CAP_HEIGHT + 0.4)) / 2 + q.size * 0.12 : q.cy + q.h / 2 - (q.small * (CAP_HEIGHT + 0.4)) / 2 - q.size * 0.12}
+      <g class="striptag">
+        <polygon class="stripplate" points={q.points} />
+        <text class="tag" x={q.cx} y={onCaps(nameY, q.size)} font-size={q.size} text-anchor="middle">{q.text}</text>
+        {#if q.field}<text class="fieldword" x={q.cx} y={onCaps(fieldY, q.small)} font-size={q.small} text-anchor="middle">field</text>{/if}
       </g>
     {/if}
   {/each}
@@ -1439,7 +1479,10 @@
     stroke: #000;
     stroke-width: 0.18;
   }
-  /* A strip's name plate (v0.9 E245). */
+  /* A strip's tag (v0.9 E413, over E245's plate): its name, and *field* smaller, in the tag's own ink. */
+  .fieldword {
+    fill: #000;
+  }
   /* A strip over a part (v0.9 E410), on the canvas only: the error colour, hatched. */
   .overstripe {
     fill: var(--error);

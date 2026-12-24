@@ -1,0 +1,45 @@
+// v0.9 E413 (3 of 4): the build pack: a strip's pick list by setup (16:49), its picture from the one geometry.
+import { describe, expect, test } from "bun:test";
+import { buildKs01 } from "../bench/ks01";
+import type { Project } from "./model";
+import { placedStrips, type PlacedStrip } from "./strips";
+import { buildPack, stripSteps } from "./buildpack";
+
+const ks = buildKs01(null).project as Project;
+const strip = (p: Project, name: string): PlacedStrip => placedStrips(p).find((q) => q.rs.strip === name)!;
+
+describe("v0.9 E413: the build pack", () => {
+  test("a strip's pick list by setup (16:49), its fuse holders, then the bill's other lines, then its markers by width", () => {
+    const st = stripSteps(ks, strip(ks, "X22"))[0]!;
+    expect(st.pick!.map((r) => `${r.n} × ${r.what}`)).toEqual([
+      "3 × Feed-through, 2.5 mm², push-in, beige",
+      "2 × Fused / Feed-through, 2.5 mm², push-in, beige",
+      "2 × Fuse holder",
+      "2 × End bracket, 8 mm",
+      "1 × Partition plate, 2 mm",
+      "1 × End plate, 1.5 mm",
+      "1 × Jumper, 3 way, tooth out at 2",
+      "2 × Jumper, 2 way",
+      "7 × Marker, 5.1 mm, 41-10 to 41-28A",
+    ]);
+    const x0 = stripSteps(ks, strip(ks, "X0"))[0]!;
+    expect(x0.pick!.find((r) => r.what.startsWith("Earth,"))!.what).toBe("Earth, 2.5 mm², push-in, green and yellow");
+    expect(x0.pick!.find((r) => r.what === "Fuse holder")!.n).toBe(1);
+  });
+  test("its picture from the one geometry: each piece its height and shapes; a strip says whether it has a field side, for its tag", () => {
+    const x0 = stripSteps(ks, strip(ks, "X0"));
+    expect(x0.every((s) => s.field)).toBe(true);
+    expect(stripSteps(ks, strip(ks, "X5"))[0]!.field).toBe(false);
+    for (const q of x0[0]!.pic.filter((x) => x.kind !== "gap")) {
+      expect(q.h).toBeGreaterThan(0);
+      expect(q.shapes.length).toBeGreaterThan(0);
+      expect(q.shapes.some((s) => s.t === "text")).toBe(false);
+    }
+  });
+  test("every strip in the pack has its pieces' shapes", () => {
+    const pages = buildPack(ks).filter((pg) => pg.strip);
+    expect(pages.length).toBeGreaterThan(5);
+    for (const pg of pages) expect(pg.strip!.pic.filter((q) => q.kind !== "gap").every((q) => q.shapes.length > 0)).toBe(true);
+  });
+});
+

@@ -13,10 +13,10 @@
   import type { Project } from "../../core/model";
   import type { BuiltPiece } from "../../core/strips";
   import { jumperLabel } from "../../core/jumpers";
-  import { blockSetup, jumperName, jumperSpan, levelName, levelNumbers, levelsLowerFirst, stripSettingsOf } from "../../core/strips";
+  import { jumperName, jumperSpan, levelName, levelNumbers, levelsLowerFirst } from "../../core/strips";
   import { FN_WORDS } from "../../core/termrules";
   import { potentials, type RailView } from "../../core/termtable";
-  import { blockShapes, bracketShapes, channelY, inkOn, partitionShapes, plateShapes, TERM_INK, type TermShape } from "../../core/termdraw";
+  import { channelY, inkOn, stripPieceShapes, TERM_INK, type TermShape } from "../../core/termdraw";
   import { displayTag } from "../../core/tags";
   import { CONDUCTOR_CSS } from "../../core/models3d";
 
@@ -70,22 +70,11 @@
   const potFill = (code: string | undefined) => (code ? (CONDUCTOR_CSS[code] ?? "#9aa0a6") : "#b9bec4");
   const fitsAcross = (w: number, text: string, size = T) => text.length * size * 0.62 <= w;
 
-  /** A piece's shapes, in its own place. */
+  /** A piece's shapes, in its own place: the one geometry (v0.9 E413), as the layouts and the pack draw it. */
   function shapesOf(s: RailView["strips"][number], p: BuiltPiece): TermShape[] {
-    const st = stripSettingsOf(project, s.rs.strip);
-    if (p.kind === "bracket") {
-      const h = Math.min(tall, (Math.max(...s.pieces.map((q) => q.h)) || 45) * 0.86);
-      return bracketShapes(p.w, h, st.group ? s.rs.strip : "");
-    }
-    if (p.kind === "plate") return p.partition ? partitionShapes(p.w, p.h) : plateShapes(p.w, p.h, Math.max(1, p.fns.length), p.colour);
-    if (p.kind === "block" && p.piece?.kind === "block") {
-      const b = p.piece;
-      const setup = blockSetup(project, s.rs.strip, b);
-      const nums = b.levels.map((l) => [...new Set(levelNumbers(l).map(tagOf).filter(Boolean))].join("/"));
-      const all = blockShapes(p, b.levels, setup.connection, setup.size, nums, st.markers === "panel" ? "panel" : "field");
-      return overlays.markers ? all : all.filter((x) => !(x.t === "text" && x.role === "number"));
-    }
-    return [];
+    const nums = p.piece?.kind === "block" ? p.piece.levels.map((l) => [...new Set(levelNumbers(l).map(tagOf).filter(Boolean))].join("/")) : [];
+    const all = stripPieceShapes(project, s, p, { numbers: nums, tall });
+    return overlays.markers ? all : all.filter((x) => !(x.t === "text" && x.role === "number"));
   }
   const what = (p: BuiltPiece) => {
     if (p.kind !== "block" || p.piece?.kind !== "block") return p.kind === "gap" ? `Gap · ${p.w} mm` : p.kind === "plate" ? (p.partition ? `Partition plate, by itself: ${p.partition.left === "lv" ? "mains" : "extra-low voltage"} to ${p.partition.right === "lv" ? "mains" : "extra-low voltage"}` : "End plate, by itself") : "End bracket, by itself";

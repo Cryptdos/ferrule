@@ -84,6 +84,7 @@
     dimLayout,
     dimFrame,
     dimTargets,
+    stripRuns,
     doorHoles,
     isDoorView,
     drawnGaItems,
@@ -920,7 +921,8 @@
     const on = dimThrough ? dimThrough.page : page;
     // In a frame: only what the frame shows can be measured.
     const det = dimThrough?.det;
-    const drawn = drawnGaItems(editor.project, on).filter(
+    // A strip's runs as well (v0.9 E413), so its gaps can be measured where the designer places it.
+    const drawn = [...drawnGaItems(editor.project, on), ...stripRuns(editor.project, on).map((it) => ({ it, own: true, back: false }))].filter(
       (d) => !det || (d.own && d.it.x < det.x + det.w && d.it.x + d.it.w > det.x && d.it.y < det.y + det.h && d.it.y + d.it.h > det.y),
     );
     // Measured from the part the sheet shows (a leaf, or one door), and each door's own edges (v0.4.x M13).

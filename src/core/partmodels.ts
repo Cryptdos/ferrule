@@ -911,6 +911,40 @@ export interface StripBit {
   partition?: true;
   /** Its warning cover (v0.9 E408): a clip-on cover over its middle, a flash marker in its marker slot, or a group's. */
   cover?: "clip" | "marker" | "group";
+  /**
+   * From its setup (v0.9 E413): a block's connection, its clamps a screw's heads or a push-in's wire entries with their
+   * releases, and a bracket's, screwed down or clipped on (ruled 11:27); which end its markers go, the field side's to
+   * start (its top as mounted) or the panel side's.
+   */
+  conn?: "push" | "screw";
+  markers?: "field" | "panel";
+}
+/**
+ * A connection's clamp on its deck (v0.9 E413, from its setup): a screw's head, or a push-in's wire entry, toward the
+ * deck's end (`out` -1 up, 1 down), with its release beside it, orange. Generic (R45).
+ */
+function clamp3d(conn: StripBit["conn"], x: number, y: number, z: number, r: number, w: number, out: number): Solid[] {
+  if (conn !== "push") return screw(x, y, z, r);
+  const half = Math.min(w * 0.3, r * 0.9);
+  return [round(x, y + out * r * 0.55, Math.min(r * 0.6, w * 0.3), z - 0.5, z + 0.04, "#0c0d0e"), box(x - half, y - out * r * 0.25 - r * 0.7, z, x + half, y - out * r * 0.25, z + 0.45, TONE.orange, { m: "plastic" })];
+}
+/** A block's number marker on its deck (v0.9 E413: the field side's to start), white, with its number. */
+function marker3d(x0: number, x1: number, y0: number, y1: number, z: number, says: string, w: number): Solid[] {
+  const out: Solid[] = [box(x0 + 0.1, y0, z, x1 - 0.1, y1, z + 0.3, TONE.white)];
+  if (says) out.push(text((x0 + x1) / 2, (y0 + y1) / 2, z + 0.32, Math.min(2.2, (w * 1.45) / says.length, (y1 - y0) * 0.72), says, TONE.black));
+  return out;
+}
+/** A block's or an end plate's profile, stepped by its levels (v0.9 E361): an end plate in its block's (v0.9 E413). */
+function stepProfile(levels: number, at: (f: number) => number, d: number): [number, number][] {
+  const steps: [number, number][] = [[at(0), BACK]];
+  for (let i = levels - 1; i >= 0; i--) {
+    const z = d * (levels === 1 ? 0.78 : 0.45 + (0.4 * (levels - i)) / levels);
+    const f = 0.24 - (i * 0.24) / Math.max(1, levels);
+    steps.push([at(levels === 1 ? 0 : 0.22 - 0.22 * ((i + 1) / levels) + 0.0), z], [at(levels === 1 ? 0.24 : f), z]);
+  }
+  steps.push([at(0.3), d], [at(0.7), d]);
+  const mirror = steps.slice(0, -1).filter((_, i) => i < steps.length - 2).reverse().map(([y, z]) => [2 * at(0.5) - y, z] as [number, number]);
+  return [...steps, ...mirror];
 }
 /**
  * A jumper's piece on a block (v0.9 E375): a plug-in bridge, red, in the terminals' centre channel on its level's step
@@ -930,9 +964,9 @@ function bridges(b: StripBit, xa: number, xb: number, at: (f: number) => number,
 /** A level's step on a block of levels (v0.9 E361): its span, as fractions down the block from its field side, and its height. */
 export const levelStep = (i: number, n: number, d: number): { f0: number; f1: number; z: number } => ({ f0: 0.22 - (0.22 * (i + 1)) / n, f1: 0.24 - (0.24 * i) / n, z: d * (0.45 + (0.4 * (n - i)) / n) });
 /**
- * A block of levels' own parts (v0.9 E361): each level's two screws on its own step, its field side's and its panel
- * side's; its colour on its step; its fuse (a carrier, its window red while it's blown) or its knife on its own step;
- * and every level's number on the marker in the middle, the lower first (ruled 24 Dec 2026, 09:45).
+ * A block of levels' own parts (v0.9 E361): each level's two clamps on its own step, its field side's and its panel
+ * side's, by its connection (v0.9 E413); its colour on its step; its fuse (a carrier, its window red while it's blown) or
+ * its knife on its own step; and each level's number on its own marker at its deck's end, on the markers' side (E413).
  */
 function levelsOnSteps(b: StripBit, x0: number, x1: number, at: (f: number) => number, d: number, r: number): Solid[] {
   const out: Solid[] = [];
@@ -940,11 +974,25 @@ function levelsOnSteps(b: StripBit, x0: number, x1: number, at: (f: number) => n
   const cx = (x0 + x1) / 2;
   b.lv!.slice(0, n).forEach((l, i) => {
     const { f0, f1, z } = levelStep(i, n, d);
-    const rr = Math.min(r, (b.h * (f1 - f0)) / 2.4);
+    const rr = Math.min(r, (b.h * (f1 - f0)) / 3.2);
     const earth = l.type === "earth";
     const c = earth ? "#4f9a3c" : (l.colour ?? (l.type === "fuse" ? TONE.dark : "#b7bcbf"));
     for (const a of [f0, 1 - f1]) out.push(box(x0, at(a), z - 0.6, x1, at(a + (f1 - f0)), z + 0.02, c));
-    for (const f of [(f0 + f1) / 2, 1 - (f0 + f1) / 2]) out.push(...screw(cx, at(f), z + 0.02, rr));
+    // On each deck its clamp by its connection (v0.9 E413); on its markers' side, its marker at the deck's end first.
+    const deck = f1 - f0;
+    const fieldMk = b.markers !== "panel";
+    for (const top of [true, false]) {
+      const mk = top === fieldMk;
+      const [a0, a1] = top ? [f0, f1] : [1 - f1, 1 - f0];
+      const ends = top ? a0 : a1;
+      const inward = top ? 1 : -1;
+      const cf = mk ? ends + inward * deck * 0.7 : (a0 + a1) / 2;
+      out.push(...clamp3d(b.conn, cx, at(cf), z + 0.02, rr, b.w, top ? -1 : 1));
+      if (mk) {
+        const [m0, m1] = [ends + inward * deck * 0.06, ends + inward * deck * 0.42].sort((p, q) => p - q) as [number, number];
+        out.push(...marker3d(x0, x1, at(m0), at(m1), z + 0.02, l.says, b.w));
+      }
+    }
     // Its fuse or knife on its own step, by its field side's screw, toward the middle.
     const [g0, g1] = [f1, Math.min(0.3, f1 + 0.06)];
     if (l.type === "fuse") {
@@ -952,18 +1000,14 @@ function levelsOnSteps(b: StripBit, x0: number, x1: number, at: (f: number) => n
       out.push(box(cx - b.w * 0.18, at(g0 + (g1 - g0) * 0.3), z + d * 0.18, cx + b.w * 0.18, at(g0 + (g1 - g0) * 0.7), z + d * 0.18 + 0.2, "#22272b", { shows: `blown${l.n ?? ""}`, on: "#ff2d20" }));
     } else if (l.type === "disconnect") out.push(box(cx - b.w * 0.16, at(g0), z, cx + b.w * 0.16, at(g1), z + d * 0.1, TONE.orange));
   });
-  // The marker in the middle, its numbers the lower first (09:45: the lower level takes the lower number).
-  const says = b.lv!.slice(0, n).map((l) => l.says).reverse();
-  const size = Math.min(2.2, (b.w * 1.45) / Math.max(1, ...says.map((t) => t.length)), (b.h * 0.32) / (says.length * 1.4));
-  const span = says.length * size * 1.4;
-  out.push(box(x0 + 0.1, at(0.5) - span / 2 - 0.6, d, x1 - 0.1, at(0.5) + span / 2 + 0.6, d + 0.3, TONE.white));
-  says.forEach((t, k) => {
-    if (t) out.push(text(cx, at(0.5) - span / 2 + size * 1.4 * (k + 0.5), d + 0.32, size, t, TONE.black));
-  });
   return out;
 }
 
-/** A terminal strip as it's built: each block's profile, screws and marker in its colour (v0.9 E273), the earths green and yellow, its ends. */
+/**
+ * A terminal strip as it's built: each block's profile in its colour (v0.9 E273), the earths green and yellow, its ends;
+ * from its setup (v0.9 E413) its clamps by connection and its markers at its decks' ends, its brackets by connection, its
+ * end plates in their blocks' profile.
+ */
 export function stripModel(s: Size, bits: readonly StripBit[]): Solid[] {
   const out: Solid[] = [];
   let x = 0;
@@ -977,10 +1021,17 @@ export function stripModel(s: Size, bits: readonly StripBit[]): Solid[] {
     const at = (f: number) => top + b.h * f;
     const d = s.d;
     x += b.w;
+    if (b.kind === "plate" && !b.partition) {
+      // An end plate in its block's profile (v0.9 E413), stepped as it is.
+      out.push(prism(stepProfile(Math.max(1, b.levels), at, d), [x0, x1], "#8f979d", { axis: "x" }));
+      continue;
+    }
     if (b.kind !== "block") {
-      const tall = b.partition ? 1.12 : b.kind === "plate" ? 0.98 : b.kind === "clamp" ? 0.8 : 1.02;
-      out.push(prism([[at(0.04), BACK], [at(0.04), d * 0.5], [at(0.3), d * tall], [at(0.7), d * tall], [at(0.96), d * 0.5], [at(0.96), BACK]], [x0, x1], b.partition ? "#5f666b" : b.kind === "plate" ? "#8f979d" : TONE.slate, { axis: "x" }));
-      if (b.kind === "clamp") out.push(...screw((x0 + x1) / 2, at(b.says ? 0.62 : 0.5), d * tall, Math.min(2.4, b.w * 0.28)));
+      const tall = b.partition ? 1.12 : b.kind === "clamp" ? 0.8 : 1.02;
+      out.push(prism([[at(0.04), BACK], [at(0.04), d * 0.5], [at(0.3), d * tall], [at(0.7), d * tall], [at(0.96), d * 0.5], [at(0.96), BACK]], [x0, x1], b.partition ? "#5f666b" : TONE.slate, { axis: "x" }));
+      // A bracket by the blocks it holds (ruled 11:27): screwed down on a screw strip, clipped on a push-in one.
+      if (b.kind === "clamp" && b.conn !== "push") out.push(...screw((x0 + x1) / 2, at(b.says ? 0.62 : 0.5), d * tall, Math.min(2.4, b.w * 0.28)));
+      else if (b.kind === "clamp") out.push(box(x0 + b.w * 0.25, at(b.says ? 0.6 : 0.47), d * tall, x1 - b.w * 0.25, at(b.says ? 0.64 : 0.53), d * tall + 0.3, "#1c1f22"));
       // The strip's own marker, its tag on it: a carrier's, or a clamp's that holds it (v0.9 E179).
       if (b.kind === "carrier" || (b.kind === "clamp" && b.says)) {
         const [y0, y1] = b.kind === "carrier" ? [0.34, 0.66] : [0.34, 0.5];
@@ -992,15 +1043,7 @@ export function stripModel(s: Size, bits: readonly StripBit[]): Solid[] {
     const earth = b.type === "earth";
     const c = earth ? "#4f9a3c" : (b.colour ?? (b.type === "fuse" ? TONE.dark : "#b7bcbf"));
     // Each level a step down and out from the one over it.
-    const steps: [number, number][] = [[at(0), BACK]];
-    for (let i = b.levels - 1; i >= 0; i--) {
-      const z = d * (b.levels === 1 ? 0.78 : 0.45 + (0.4 * (b.levels - i)) / b.levels);
-      const f = 0.24 - (i * 0.24) / Math.max(1, b.levels);
-      steps.push([at(b.levels === 1 ? 0 : 0.22 - 0.22 * ((i + 1) / b.levels) + 0.0), z], [at(b.levels === 1 ? 0.24 : f), z]);
-    }
-    steps.push([at(0.3), d], [at(0.7), d]);
-    const mirror = steps.slice(0, -1).filter((_, i) => i < steps.length - 2).reverse().map(([y, z]) => [2 * at(0.5) - y, z] as [number, number]);
-    out.push(prism([...steps, ...mirror], [x0, x1], c, { axis: "x" }));
+    out.push(prism(stepProfile(b.levels, at, d), [x0, x1], c, { axis: "x" }));
     if (earth) out.push(box(x0 - 0.02, at(0.3), BACK + 2, x0 + (x1 - x0) * 0.45, at(0.7), d + 0.1, TONE.yellow));
     // Its warning cover (v0.9 E408): yellow, a flash symbol's ground; a clip-on or a group's over its middle, a flash
     // marker a small one by its marker.
@@ -1012,7 +1055,15 @@ export function stripModel(s: Size, bits: readonly StripBit[]): Solid[] {
       out.push(...levelsOnSteps(b, x0, x1, at, d, r));
       continue;
     }
-    for (const f of [0.14, 0.86]) out.push(...screw((x0 + x1) / 2, at(f), d * (b.levels === 1 ? 0.78 : 0.85), r));
+    // Its clamps by its connection (v0.9 E413), its marker at the end of its markers' side's deck, the field side's
+    // (its top) to start.
+    const fieldMk = b.markers !== "panel";
+    const zd = d * 0.78;
+    for (const top of [true, false]) {
+      const mk = top === fieldMk;
+      out.push(...clamp3d(b.conn, (x0 + x1) / 2, at(top ? (mk ? 0.165 : 0.12) : mk ? 0.835 : 0.88), zd, r, b.w, top ? -1 : 1));
+      if (mk) out.push(...marker3d(x0, x1, at(top ? 0.02 : 0.9), at(top ? 0.1 : 0.98), zd, b.says, b.w));
+    }
     if (b.type === "fuse") {
       // Its fuse in a carrier on its front that hinges out from its foot (v0.9 E283): a lever, a slot at its top to pull
       // it by, its marker on it, and its window red while its fuse is blown in Simulate; LINE by its top terminal and LOAD
@@ -1026,11 +1077,6 @@ export function stripModel(s: Size, bits: readonly StripBit[]): Solid[] {
       out.push(text((x0 + x1) / 2, at(0.2), shoulder + 0.05, t, "LINE", "#8d939a"), text((x0 + x1) / 2, at(0.82), shoulder + 0.05, t, "LOAD", "#8d939a"));
     }
     if (b.type === "disconnect") out.push(box(x0 + b.w * 0.18, at(0.46), d, x1 - b.w * 0.18, at(0.64), d * 1.12, TONE.orange));
-    // Its marker, white, with what it's numbered: a fuse terminal's on its carrier.
-    const my = b.type === "fuse" ? 0.54 : b.type === "disconnect" ? 0.37 : 0.5;
-    const mz = b.type === "fuse" ? d * 1.2 : d;
-    out.push(box(x0 + 0.1 + (b.type === "fuse" ? b.w * 0.1 : 0), at(my - 0.05), mz, x1 - 0.1 - (b.type === "fuse" ? b.w * 0.1 : 0), at(my + 0.05), mz + 0.3, TONE.white));
-    if (b.says) out.push(text((x0 + x1) / 2, at(my), mz + 0.32, Math.min(2.4, (b.w * 1.45) / b.says.length), b.says, TONE.black));
   }
   return out;
 }
