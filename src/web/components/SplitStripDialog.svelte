@@ -1,27 +1,24 @@
 <script lang="ts">
   /**
-   * A strip split into two strips (v0.9 E79), from a terminal on the schematic or Layout's *Split here*: the terminals
-   * after it go to a new strip, named here. Each choice says what it changes: the next in the run where it's free; the
+   * A strip split into two strips (v0.9 E79), from a terminal on the schematic: the terminals after it go to a new
+   * strip, named here; their numbers come off the old strip's blocks on its rail (v0.9 E397), leaving them where they are. Each choice says what it changes: the next in the run where it's free; the
    * strip's own letter after it (*X0A*), renaming nothing else; the next with the strips after it moved up one; or a
    * name typed.
    */
   import type { Editor } from "../editor.svelte";
   import Modal from "./Modal.svelte";
-  import { splitGaStrip, splitProblem, splitStrip, stripSplitNames } from "../../core/ops";
+  import { splitProblem, splitStrip, stripSplitNames } from "../../core/ops";
   import { stripTerminals } from "../../core/strips";
   import { displayTag } from "../../core/tags";
 
   let {
     editor,
     after,
-    ga,
     onclose,
   }: {
     editor: Editor;
     /** The terminal it's split after. */
     after: string;
-    /** From Layout: the placed strip, cut at the terminal after `after`, its second part on the next rail down. */
-    ga?: { pageId: string; item: string; at: string };
     onclose: () => void;
   } = $props();
 
@@ -43,12 +40,9 @@
   function go() {
     error = "";
     const renumber = pick === "renumber";
-    const ok = editor.apply((p) => {
-      if (ga) splitGaStrip(p, ga.pageId, ga.item, ga.at, name, { renumber });
-      else splitStrip(p, after, name, { renumber });
-    });
+    const ok = editor.apply((p) => splitStrip(p, after, name, { renumber }));
     if (ok) {
-      editor.flash(`${tail.length} terminal${tail.length === 1 ? "" : "s"} now on ${name}${ga ? ", on the next rail down" : ""}`);
+      editor.flash(`${tail.length} terminal${tail.length === 1 ? "" : "s"} now on ${name}`);
       onclose();
     }
   }
@@ -61,8 +55,8 @@
   {:else}
     <p>
       The {tail.length} terminal{tail.length === 1 ? "" : "s"} after {el ? displayTag(el, editor.project) : ""}
-      ({tail.length ? `${displayTag(tail[0]!, editor.project)} to ${displayTag(tail[tail.length - 1]!, editor.project)}` : ""}) go to a new strip, their numbers kept,
-      with {strip}'s ends and markers. Its name:
+      ({tail.length ? `${displayTag(tail[0]!, editor.project)} to ${displayTag(tail[tail.length - 1]!, editor.project)}` : ""}) go to a new strip, their numbers kept.
+      Its name:
     </p>
     <div class="choices" role="radiogroup">
       {#if !names.taken}

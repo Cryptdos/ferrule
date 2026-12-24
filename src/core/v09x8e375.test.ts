@@ -31,9 +31,9 @@ describe("v0.9 E375: jumpers drawn on layouts and in 3D", () => {
     expect(red[1]!.x).toEqual([5, 10]);
     expect(red[2]!.x[1]).toBeLessThan(14.5);
   });
-  test("drawn on the layout, in the strip window and the pack beside their level's numbers", () => {
+  test("drawn on the layout and in the pack beside their level's numbers, read from the rail (the strip window went with v0.9 E397)", () => {
     expect(web("GaLayer.svelte")).toContain('class="lv-jumper"');
-    expect(web("StripDrawing.svelte")).toContain("y={jumpY(j) - 3.5}");
+    expect(() => web("StripDrawing.svelte")).toThrow();
     expect(web("PackPrint.svelte")).toContain("pl.bl.jumps.find(");
   });
 });

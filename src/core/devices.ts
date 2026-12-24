@@ -10,7 +10,6 @@ import type { DeviceComms } from "./addresses";
 import { isDigitalVoltage, sortDigital, DRIVEN_NAMED, EARTH_BAR_THREADS, POINT_FORMS, POINT_ROLES, PORT_KINDS, READ_NAMED, READ_SIGNALS, clone, isOutputType, signalFamily } from "./model";
 import { MODULE_TYPES as TYPES } from "./modules";
 import { SUITS, isAngle } from "./ga";
-import { TERMINAL_KINDS, TERMINAL_KIND_SHORT, levelKinds, tidyBelow } from "./strips";
 
 /**
  * A controller module's model as entered from its datasheet (controller.md
@@ -151,7 +150,22 @@ const suitsFrom = (k: unknown) => {
  * project, so nothing in it is lost. A motor's is a plant's; a socket outlet's (E219) and a metal
  * shelf's (E226) suit nothing now, and stay to be deleted by hand.
  */
-const KINDS_GONE: Record<string, string> = { motor: "plant", socket: "", shelf: "" };
+const KINDS_GONE: Record<string, string> = {
+  motor: "plant",
+  socket: "",
+  shelf: "",
+  // Terminals aren't driven by devices (v0.9 E397, 09:57): a strip's blocks are set up in the *Terminals* window.
+  terminal: "",
+  fuseTerminal: "",
+  disconnectTerminal: "",
+  earthTerminal: "",
+  endPlate: "",
+  endClamp: "",
+  markerCarrier: "",
+  jumper: "",
+};
+/** The kinds that went with v0.9 E397: a terminal's, a strip part's and a jumper's. */
+const TERMINAL_GONE = ["terminal", "fuseTerminal", "disconnectTerminal", "earthTerminal", "endPlate", "endClamp", "markerCarrier", "jumper"];
 /** What a device of a kind that's gone said and its new kind can't: a line for its notes, so it isn't lost (v0.9 E216). */
 const goneNote = (o: Record<string, unknown>): string => {
   const was =
@@ -161,7 +175,9 @@ const goneNote = (o: Record<string, unknown>): string => {
         ? ["Socket outlet", ...(o.gangs === 1 || o.gangs === 2 ? [`${o.gangs} gang`] : []), ...(typeof o.rcd === "boolean" ? [o.rcd ? "with RCD" : "no RCD"] : [])].join(", ")
         : o.kind === "shelf"
           ? `Metal shelf, ${o.w} wide, ${o.h} up the plate, ${o.d} out`
-          : "";
+          : TERMINAL_GONE.includes(String(o.kind))
+            ? `Was a terminal strip part (${String(o.kind)}): a strip's blocks are set up in the Terminals window now`
+            : "";
   const notes = typeof o.notes === "string" ? o.notes : "";
   return was && !notes.includes(was) ? [notes.trimEnd(), was].filter(Boolean).join("\n") : notes;
 };
@@ -223,14 +239,6 @@ export interface DeviceEntry {
   illuminated?: boolean;
   /** Its door cut-out (v0.8 E297), mm, as typed: *22.3* round or *92 x 92*. Set, every door device given it takes it. */
   cutout?: string;
-  /** A terminal device's levels (v0.8 E316): 1, 2 or 3; one of two takes two terminals that follow each other. */
-  levels?: number;
-  /** The kinds of its levels under its upper one (v0.9 E103), where they aren't the upper's: a fuse over a feed-through. */
-  below?: string[];
-  /** A terminal device's conductor size, mm² (v0.8 E316). */
-  conductor?: number;
-  /** How a terminal device clamps its conductors (v0.9 E74): screw, spring clamp or push-in. Not drawn; on the pick list and the bill. */
-  connection?: TerminalConnection;
   /** What a device sets on its part (v0.8 E291, src/core/drives.ts): a timer's kind of timing and its maker's code. */
   timing?: string;
   code?: string;
@@ -249,8 +257,6 @@ export interface DeviceEntry {
   mounting?: Mounting[];
   /** A door device with its own legend plate (v0.8 E377): its words on its face, and no plate made for it. */
   ownPlate?: boolean;
-  /** An end clamp that holds the strip's marker (v0.9 E179): its tag is on it, and no marker carrier's needed. */
-  holdsMarker?: boolean;
   /** What the 3D view draws it as (v0.9 E195), where nothing on the drawing says: a plant's. */
   model3d?: Model3d;
   /** An isolator's door handle (v0.9 E7): *Rotary* (unset) or *Lever*, a lever its arm's length from its shaft, mm. */
@@ -453,14 +459,6 @@ export interface ProjectDevice {
   illuminated?: boolean;
   /** Its door cut-out (v0.8 E297), mm, as typed: *22.3* round or *92 x 92*. Set, every door device given it takes it. */
   cutout?: string;
-  /** A terminal device's levels (v0.8 E316): 1, 2 or 3; one of two takes two terminals that follow each other. */
-  levels?: number;
-  /** The kinds of its levels under its upper one (v0.9 E103), where they aren't the upper's: a fuse over a feed-through. */
-  below?: string[];
-  /** A terminal device's conductor size, mm² (v0.8 E316). */
-  conductor?: number;
-  /** How a terminal device clamps its conductors (v0.9 E74): screw, spring clamp or push-in. Not drawn; on the pick list and the bill. */
-  connection?: TerminalConnection;
   /** What a device sets on its part (v0.8 E291, src/core/drives.ts): a timer's kind of timing and its maker's code. */
   timing?: string;
   code?: string;
@@ -479,8 +477,6 @@ export interface ProjectDevice {
   mounting?: Mounting[];
   /** A door device with its own legend plate (v0.8 E377): its words on its face, and no plate made for it. */
   ownPlate?: boolean;
-  /** An end clamp that holds the strip's marker (v0.9 E179): its tag is on it, and no marker carrier's needed. */
-  holdsMarker?: boolean;
   /** What the 3D view draws it as (v0.9 E195), where nothing on the drawing says: a plant's. */
   model3d?: Model3d;
   /** An isolator's door handle (v0.9 E7): *Rotary* (unset) or *Lever*, a lever its arm's length from its shaft, mm. */
@@ -652,7 +648,7 @@ export const noShaft = (d: { style?: unknown } | undefined): boolean => d?.style
 /** Whether it has a part on the door with a size of its own (v0.9 E93): a rotary isolator's handle, a cam switch's front plate. */
 export const hasFront = (d: { kind?: unknown; style?: unknown }): boolean => (d.kind === "isolator" && !noShaft(d)) || (d.kind === "selector" && d.style === "cam");
 
-function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "mounting" | "ownPlate" | "holdsMarker" | "model3d" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "pan" | "handleW" | "handleH" | "proud" | "handleColours" | "builtInAux" | "auxBlockD" | "auxBlockPart" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | "diWets" | "diReads" | "commons" | DrivenField> {
+function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "mounting" | "ownPlate" | "model3d" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "pan" | "handleW" | "handleH" | "proud" | "handleColours" | "builtInAux" | "auxBlockD" | "auxBlockPart" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | "diWets" | "diReads" | "commons" | DrivenField> {
   const pos = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0;
   const t = o.takes as Record<string, unknown> | undefined;
   const g = o.gives as Record<string, unknown> | undefined;
@@ -670,7 +666,6 @@ function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "take
     // Ticks (v0.9 E3): each once, in their order; v0.8 E378's one way read as its one tick.
     ...(parseMounting(o.mounting).length ? { mounting: parseMounting(o.mounting) } : {}),
     ...(o.ownPlate === true ? { ownPlate: true as const } : {}),
-    ...(o.kind === "endClamp" && o.holdsMarker === true ? { holdsMarker: true as const } : {}),
     ...(o.kind === "plant" && isModel3d(o.model3d) ? { model3d: o.model3d } : {}),
     ...(o.handle === "lever" ? { handle: "lever" as const } : {}),
     ...(Array.isArray(o.angles) && o.angles.length >= 2 && o.angles.length <= 4 && o.angles.every(isAngle) ? { angles: o.angles as number[] } : {}),
@@ -695,14 +690,9 @@ function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "take
     ...(pos(o.outMaxA) ? { outMaxA: o.outMaxA as number } : {}),
     ...(o.kind === "assembly" ? { pan: parsePan(o.pan) } : {}),
     ...(o.kind === "pushbutton" && o.illuminated === true ? { illuminated: true as const } : {}),
-    // A push button's or a lamp's alone (v0.9 E98): an isolator's is its handle's colours. A terminal's from its own
-    // list (v0.9 E273); an earth terminal's none, as it's only ever green and yellow.
-    ...(typeof o.colour === "string" && o.kind !== "isolator" && o.kind !== "earthTerminal" && (TERMINAL_KINDS.includes(String(o.kind)) ? TERMINAL_COLOURS : BUTTON_COLOURS).some((c) => c.code === o.colour) ? { colour: o.colour } : {}),
+    // A push button's or a lamp's alone (v0.9 E98): an isolator's is its handle's colours.
+    ...(typeof o.colour === "string" && o.kind !== "isolator" && BUTTON_COLOURS.some((c) => c.code === o.colour) ? { colour: o.colour } : {}),
     ...(typeof o.cutout === "string" && CUTOUT_RE.test(o.cutout) ? { cutout: o.cutout.trim() } : {}),
-    ...(o.levels === 2 || o.levels === 3 ? { levels: o.levels } : {}),
-    ...(tidyBelow(o as { kind?: string; levels?: number }, o.below) ? { below: tidyBelow(o as { kind?: string; levels?: number }, o.below)! } : {}),
-    ...(pos(o.conductor) ? { conductor: o.conductor as number } : {}),
-    ...(isConnection(o.connection) ? { connection: o.connection } : {}),
     ...drivenFields(o),
   };
 }
@@ -815,7 +805,7 @@ export function deviceLabel(d: Pick<ProjectDevice, "name" | "maker" | "part" | "
  * and draws, a supply what it gives with its rating and efficiency, a relay
  * its poles, a block its ways. A device for anything says all of it.
  */
-export function deviceSays(kind: string, illuminated = false): { takes: boolean; gives: boolean; poles: boolean; ways: boolean; comms: boolean; rated: boolean; terminal: boolean } {
+export function deviceSays(kind: string, illuminated = false): { takes: boolean; gives: boolean; poles: boolean; ways: boolean; comms: boolean; rated: boolean } {
   const any = !kind;
   return {
     // What it can do on a network (v0.7 E22): a controller's module or plant.
@@ -826,28 +816,12 @@ export function deviceSays(kind: string, illuminated = false): { takes: boolean;
     // A switching or protective part's poles are its part's (v0.8 E291) as well as a relay's for Check.
     poles: any || ["relay", "contactor", "timer", "mcb", "isolator", "fuse", "pushbutton", "selector"].includes(kind),
     // An earth block's terminals, a connector's ways and an earth bar's ways are its part's (v0.8 E291).
-    ways: any || ["block", "connBlock", "plugSocket", "earthBar", "jumper"].includes(kind),
-    // A protective or switching device's rated current and what prints with it (v0.8 E107), and a fused terminal's
-    // (E167); not a plain terminal strip's.
-    rated: any || ["mcb", "isolator", "fuse", "contactor", "fuseTerminal"].includes(kind),
-    // A terminal's levels and conductor size (v0.8 E316): the four terminal kinds.
-    terminal: any || TERMINAL_KINDS.includes(kind),
+    ways: any || ["block", "connBlock", "plugSocket", "earthBar"].includes(kind),
+    // A protective or switching device's rated current and what prints with it (v0.8 E107).
+    rated: any || ["mcb", "isolator", "fuse", "contactor"].includes(kind),
   };
 }
 
-/** How a terminal device clamps its conductors (v0.9 E74), as the standard for terminal blocks splits them. */
-export type TerminalConnection = "screw" | "spring" | "pushin";
-export const CONNECTIONS: { value: TerminalConnection; label: string }[] = [
-  { value: "screw", label: "Screw" },
-  { value: "spring", label: "Spring clamp" },
-  { value: "pushin", label: "Push-in" },
-];
-export const isConnection = (v: unknown): v is TerminalConnection => CONNECTIONS.some((c) => c.value === v);
-/** A terminal device's connection, as said: *Push-in*; "" with none. */
-export const connectionText = (d: { connection?: string } | undefined): string => CONNECTIONS.find((c) => c.value === d?.connection)?.label ?? "";
-
-/** The four kinds a terminal is (v0.8 E316), as Draft draws it. */
-export { TERMINAL_KINDS };
 
 /** "24 V AC", "24 V DC", "24 V AC or DC"; with nothing picked, "24 V". */
 export const formatTakes = (t: Takes): string => {
@@ -907,11 +881,6 @@ const FIELD_LABEL: Record<string, string> = {
   efficiency: "Efficiency %",
   ratedA: "Rated current (A)",
   cutout: "Door cut-out (mm)",
-  levels: "Levels",
-  below: "Levels under its upper",
-  conductor: "Conductor size (mm²)",
-  connection: "Connection",
-  holdsMarker: "Holds the strip's marker",
   gangs: "Gangs",
   rcd: "RCD",
   model3d: "3D model",
@@ -947,8 +916,6 @@ export function fieldText(k: string, d: object): string {
   if (k === "efficiency") return `${Math.round((v as number) * 100)}`;
   if (typeof v === "boolean") return v ? "Yes" : "No";
   if (k === "kind") return SUITS.find((x) => x.key === v)?.label ?? String(v);
-  if (k === "below") return (v as string[]).map((x) => TERMINAL_KIND_SHORT[x] ?? x).join(", ");
-  if (k === "connection") return connectionText({ connection: v as string }) || String(v);
   if (k === "module") return `${(v as ModuleTemplate).type}, ${(v as ModuleTemplate).terminals.length} terminals`;
   // A plant device's terminals (v0.8 E267): how many, and each as it's read (*3 terminals: 1 L, 2 N, 3 PE*).
   if (k === "terminals") {
@@ -1007,7 +974,7 @@ export function nextName(name: string, names: string[]): string {
 
 
 /** A column of the Devices window's table, by kind (v0.8 E125): a field a device says. */
-export type DeviceCol = "takes" | "va" | "poles" | "ratedA" | "prints" | "gives" | "ratingVa" | "efficiency" | "ways" | "comms" | "levels" | "conductor" | "connection";
+export type DeviceCol = "takes" | "va" | "poles" | "ratedA" | "prints" | "gives" | "ratingVa" | "efficiency" | "ways" | "comms";
 /** Each column's heading. */
 export const DEVICE_COL_LABELS: Record<DeviceCol, string> = {
   takes: "Takes",
@@ -1020,11 +987,8 @@ export const DEVICE_COL_LABELS: Record<DeviceCol, string> = {
   efficiency: "Efficiency",
   ways: "Ways",
   comms: "Network",
-  levels: "Levels",
-  conductor: "Conductor",
-  connection: "Connection",
 };
-const COL_ORDER: DeviceCol[] = ["takes", "va", "gives", "ratingVa", "efficiency", "poles", "ratedA", "prints", "ways", "comms", "levels", "conductor", "connection"];
+const COL_ORDER: DeviceCol[] = ["takes", "va", "gives", "ratingVa", "efficiency", "poles", "ratedA", "prints", "ways", "comms"];
 /** The columns each kind has (v0.8 E125); a kind not named shows every one its devices have set. */
 const KIND_COLS: Record<string, DeviceCol[]> = {
   relay: ["takes", "va", "poles"],
@@ -1033,14 +997,6 @@ const KIND_COLS: Record<string, DeviceCol[]> = {
   mcb: ["ratedA", "prints"],
   isolator: ["ratedA", "prints"],
   fuse: ["ratedA", "prints"],
-  terminal: ["levels", "conductor", "connection"],
-  fuseTerminal: ["levels", "conductor", "connection", "ratedA"],
-  disconnectTerminal: ["levels", "conductor", "connection"],
-  earthTerminal: ["levels", "conductor", "connection"],
-  endPlate: [],
-  jumper: ["ways"],
-  endClamp: [],
-  markerCarrier: [],
   transformer: ["takes", "gives", "ratingVa", "efficiency"],
   lamp: ["takes", "va"],
   block: ["ways"],
@@ -1065,7 +1021,7 @@ export function kindColumns(kind: string, devices: readonly Partial<ProjectDevic
 function simulateReads(kind: string, col: DeviceCol): boolean {
   if (col === "va") return ["relay", "timer", "contactor", "lamp", "module", "plant"].includes(kind);
   if (col === "ratingVa") return kind === "transformer";
-  if (col === "ratedA") return ["mcb", "isolator", "fuse", "contactor", "fuseTerminal"].includes(kind);
+  if (col === "ratedA") return ["mcb", "isolator", "fuse", "contactor"].includes(kind);
   if (col === "efficiency") return kind === "transformer";
   return false;
 }
@@ -1084,10 +1040,7 @@ export function deviceCell(d: Partial<ProjectDevice>, col: DeviceCol, kind: stri
   if (col === "ratingVa") return { text: `${v} VA`, unset: false, sort: v as number };
   if (col === "ratedA") return { text: ampsRating(v as number), unset: false, sort: v as number };
   if (col === "efficiency") return { text: `${Math.round((v as number) * 100)}%`, unset: false, sort: v as number };
-  // A block of levels of different kinds says each (v0.9 E103): *2, fused over feed-through*.
-  if (col === "levels" && d.below) return { text: `${v}, ${levelKinds(d).map((k) => TERMINAL_KIND_SHORT[k] ?? k).join(" over ").toLowerCase()}`, unset: false, sort: v as number };
-  if (col === "poles" || col === "ways" || col === "levels") return { text: String(v), unset: false, sort: v as number };
-  if (col === "conductor") return { text: `${v} mm²`, unset: false, sort: v as number };
+  if (col === "poles" || col === "ways") return { text: String(v), unset: false, sort: v as number };
   if (col === "takes") return { text: fieldText("takes", d), unset: false, sort: (v as Takes).v ?? 0 };
   if (col === "gives") return { text: fieldText("gives", d), unset: false, sort: (v as Gives).v ?? 0 };
   return { text: fieldText(col, d), unset: false, sort: fieldText(col, d) };
@@ -1104,6 +1057,4 @@ export function sizeText(d: Partial<ProjectDevice>): string {
  * terminal, a module or network equipment is never offered a fan or a meter. Before E49 *Anything* suited every part.
  * One rule for every *Device* list: a plant's, a part's, a module's, a strip's, network equipment's, and the op.
  */
-export const suitsKind = (d: { kind?: string; levels?: number; below?: string[] }, kind: string): boolean =>
-  // A terminal device of levels of different kinds suits each of them (v0.9 E103).
-  d.below && TERMINAL_KINDS.includes(kind) ? levelKinds(d).includes(kind) : d.kind ? d.kind === kind : !kind;
+export const suitsKind = (d: { kind?: string }, kind: string): boolean => (d.kind ? d.kind === kind : !kind);

@@ -15,7 +15,8 @@ import { earthConductors, legLabels, routeOf } from "./wires";
 import { moveElements } from "./ops";
 import { routePage } from "./routing";
 import { refreshConductors } from "./conductors";
-import { syncDetailFrames, syncDoorDevices, syncGaStrips } from "./ga";
+import { syncDetailFrames, syncDoorDevices } from "./ga";
+import { syncStripNumbers } from "./strips";
 import type { Project } from "./model";
 
 await AvoidLib.load();
@@ -38,7 +39,7 @@ function nudge(p0: string, pageNo: number, id: string, dx: number): { p: Project
   moveElements(p, page.id, [id], [dx, 0]);
   routePage(avoid, page);
   refreshConductors(p);
-  syncGaStrips(p);
+  syncStripNumbers(p);
   syncDoorDevices(p);
   syncDetailFrames(p);
   settleProject(p);

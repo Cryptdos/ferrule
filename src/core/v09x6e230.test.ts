@@ -5,14 +5,14 @@ import { checkProject } from "./checks";
 import { clipOf, leftOutText, pasteClip } from "./copy";
 import { newProject, type Element, type Page, type PlantItem } from "./model";
 import { viewsOf } from "./modules";
-import { addElement, addLayoutSheet, addJumper, setTagLocks, addPage, addPlant, addProjectDevice, connect, deleteElements, duplicateElements, duplicatePage, linkContact, linkFromSource, pasteGaItems, placePlantView, setConductorCable, setConductorSize, tieLamp, wire } from "./ops";
+import { addElement, addLayoutSheet, setTagLocks, addPage, addPlant, addProjectDevice, connect, deleteElements, duplicateElements, duplicatePage, linkContact, linkFromSource, pasteGaItems, placePlantView, setConductorCable, setConductorSize, tieLamp, wire } from "./ops";
 import { renumber } from "./renumber";
 import { saveSheetTemplate, stampTemplate } from "./templates";
 import { buttonOf, lampIn, masterOf } from "./xref";
 import { keysFor } from "../web/keys";
 import { parseProject } from "./validate";
 
-/** A start and stop circuit: a button with its lamp, a coil and its own contact, two terminals jumpered, a wire teed. */
+/** A start and stop circuit: a button with its lamp, a coil and its own contact, two terminals, a wire teed. */
 function circuit() {
   const p = newProject("t");
   const pg = p.pages[0]!;
@@ -27,7 +27,6 @@ function circuit() {
   setConductorSize(p, b.conductor, "2.5");
   setConductorCable(p, b.conductor, "Cat6");
   renumber(p);
-  addJumper(p, [x1.id, x2.id]);
   const parts = [pb, k, hold, lamp, x1, x2];
   return { p, pg, pb, k, hold, lamp, x1, x2, out, b, away, parts };
 }
@@ -57,9 +56,9 @@ const ways: [string, (r: Rig) => { page: Page; made: Element[] }][] = [
 
 describe("v0.9 E230: the same parts copied, whichever way", () => {
   for (const [how, copy] of ways)
-    test(`${how}: wired, worked by its own coil, its lamp in its own button, its wire's size and cable, and its jumper`, () => {
+    test(`${how}: wired, worked by its own coil, its lamp in its own button, its wire's size and cable`, () => {
       const r = circuit();
-      const before = { segments: r.pg.segments.length, jumpers: r.p.jumpers!.length };
+      const before = { segments: r.pg.segments.length };
       (r.k.tag = "KX", setTagLocks(r.p, [r.k.id], true));
       const { page, made } = copy(r);
       const of = (s: string) => made.filter((e) => e.symbol === s);
@@ -79,8 +78,6 @@ describe("v0.9 E230: the same parts copied, whichever way", () => {
       const b = mine.find((s) => [s.from[0], s.to[0]].includes(lamp.id))!;
       const c = r.p.conductors.find((x) => x.id === b.conductor)!;
       expect([c.size, c.cable, c.number]).toEqual(["2.5", "Cat6", ""]);
-      expect(r.p.jumpers!.length).toBe(before.jumpers + 1);
-      expect(r.p.jumpers!.at(-1)!.terminals.every((t) => ids.has(t))).toBe(true);
       // A tag fixed by hand isn't the copy's: Renumber gives it one.
       expect(made.every((e) => !e.tag && !e.params.locked)).toBe(true);
       renumber(r.p);
@@ -120,12 +117,11 @@ describe("v0.9 E230: the same parts copied, whichever way", () => {
     expect(pg.elements.find((e) => e.id === back.from[0])!.links).toEqual([gone.to[0]]);
   });
 
-  test("a template's sizes, cables and jumpers are kept in the file", () => {
+  test("a template's sizes and cables are kept in the file (its jumpers went with v0.9 E398: a jumper is a strip's)", () => {
     const { p, pg } = circuit();
     saveSheetTemplate(p, pg.id, "Start");
     const back = parseProject(JSON.parse(JSON.stringify(p))).templates[0]!;
-    // Each leg of the wire it's on: the jumper joins the two terminals' wires.
-    expect([new Set(Object.values(back.sizes ?? {}).map((x) => `${x.size} ${x.cable}`)), back.jumpers?.length]).toEqual([new Set(["2.5 Cat6"]), 1]);
+    expect([new Set(Object.values(back.sizes ?? {}).map((x) => `${x.size} ${x.cable}`)), "jumpers" in back]).toEqual([new Set(["2.5 Cat6"]), false]);
   });
 
   test("a device stays the copy's, and a rail its supply's; on the same sheet the copies keep together at its edge", () => {

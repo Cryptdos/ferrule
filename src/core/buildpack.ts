@@ -11,7 +11,7 @@ import { standingOn } from "./stands";
 import { bareCutout } from "./forshow";
 import { resolveFields } from "./fields";
 import { cutPieces } from "./schedules";
-import { doorCutout, doorDevicePart, railNumber, doorHoleCentre, doorOwner, doorPanes, frameMembers, frameSaid, onFrame, gaItemName, gaSize, handleTie, isSideView, isWallView, itemStrip, layoutRules, LAYOUT_RULES, overRail, paneName, screwedHere, plateRect, plateTag, railUnder, runsUp, stripPartPieces, throughPage, uprightRailUnder, gaWords, ovalEnds } from "./ga";
+import { doorCutout, doorDevicePart, railNumber, doorHoleCentre, doorOwner, doorPanes, frameMembers, frameSaid, onFrame, gaItemName, gaSize, handleTie, isSideView, isWallView, layoutRules, LAYOUT_RULES, overRail, paneName, screwedHere, plateRect, plateTag, railUnder, runsUp, throughPage, uprightRailUnder, gaWords, ovalEnds } from "./ga";
 import { SURFACE_TITLES } from "./panel";
 import { legendPlateOf } from "./platemake";
 import { inventory, inventoryPages, type InvLine } from "./inventory";
@@ -19,9 +19,9 @@ import { bondPicture, finishPages, togetherList, togetherPages, type BondPicture
 import { tickWhenDone } from "./tickdone";
 import { PUSH_RIVET, plateHoles, takesRivet } from "./plates";
 import type { Element, GaItem, Page, Project } from "./model";
-import { bomWhat, holdsTag, levelKinds, levelName, stripBom, stripRows, terminalSuits } from "./strips";
-import { connectionText, notPicked, terminalColour, terminalColourName } from "./devices";
-import { jumperName, jumperTags, stripJumpers } from "./jumpers";
+import { blockSetup, jumperName, jumperSpan, levelName, levelNumbers, placedStrips, stackWords, stripBlocks, stripItem, stripBom, stripSettingsOf, type BuiltPiece, type PlacedStrip } from "./strips";
+import { blockName, sizeKey, termSize } from "./termrules";
+import { terminalColourName } from "./devices";
 import { displayTag } from "./tags";
 import { plateCut, type Cut } from "./plateshape";
 import { buttsWords, type Run } from "./fitorder";
@@ -270,22 +270,24 @@ export interface StripLine {
   what: string;
   jumper?: true;
 }
-/** A piece of the strip's picture across the page's foot (v0.9 E73). */
+/** A piece of the strip's picture across the page's foot (v0.9 E73, E397): a bracket, a plate, a gap or a block. */
 export interface StripPic {
-  kind: "clamp" | "carrier" | "plate" | "terminal" | "fuseTerminal" | "disconnectTerminal" | "earthTerminal";
+  kind: "clamp" | "plate" | "gap" | "terminal" | "fuseTerminal" | "disconnectTerminal" | "earthTerminal";
   w: number;
   levels: number;
   /** A block's levels' kinds, upper first (v0.9 E103): each drawn on its band. */
   kinds: string[];
   tags: string[];
-  /** The strip's own marker on it: a carrier's, or an end clamp's that holds it (v0.9 E179). */
+  /** The strip's own name on it (v0.9 E405): an end bracket's, where the strip shows it as a group marker. */
   named?: true;
+  /** A block's colour, where it isn't beige (C7). */
+  colour?: string;
   /** Fitted on an earlier page (grey), on this one (solid), or still to come (outline). */
   at: "done" | "now" | "later";
 }
 export interface StripStep {
   name: string;
-  /** What to pick up for it, on its first page only: how many of each, and a terminal's colour (v0.9 E273). */
+  /** What to pick up for it, on its first page only: how many of each, and a block's colour where it isn't beige. */
   pick?: { n: number; what: string; colour?: string }[];
   lines: StripLine[];
   pic: StripPic[];
@@ -297,45 +299,58 @@ export interface StripStep {
  *  picture at its foot, at 2.4 mm text on 3.24 mm lines. */
 export const STRIP_PACK_LINES = 26;
 
+/** A level's function as the strip's picture names its kind (v0.9 E397). */
+const PIC_KIND = { feed: "terminal", fuse: "fuseTerminal", disconnect: "disconnectTerminal", earth: "earthTerminal" } as const;
+
 /**
- * A terminal strip built up piece by piece, numbered as it goes (v0.9 E73): a line a piece, left to right along its
- * rail, each terminal's marker (its tag) put in before it's clicked on; a jumper a line of its own straight after the
- * last terminal it joins; its pick list. Pages: lines run on, a page broken early to keep a jumpered run on one (where
- * the run fits a page), the pick list on the first only.
+ * A terminal strip built up piece by piece, numbered as it goes (v0.9 E73), from its rail (v0.9 E397): a line a piece,
+ * left to right along its rail, each block's markers (its numbers) put in before it's clicked on; a jumper a line of
+ * its own straight after the last block it joins; its pick list. Pages: lines run on, a page broken early to keep a
+ * jumpered run on one (where the run fits a page), the pick list on the first only.
  */
-export function stripSteps(project: Project, it: GaItem, strip: string): StripStep[] {
-  const pieces = stripPartPieces(project, it.refs ?? []);
-  const tag = (e: Element) => displayTag(e, project);
-  const conn = (d?: { connection?: string }) => (connectionText(d) ? `, ${connectionText(d).toLowerCase()}` : "");
-  const jumpers = stripJumpers(project, strip).filter((j) => (it.refs ?? []).includes(j.terminals[0]!));
-  const pieceOf = (id: string) => pieces.findIndex((p) => p.terminals.some((e) => e.id === id));
-  const kindName: Record<string, string> = { terminal: "Feed-through", fuseTerminal: "Fused terminal", disconnectTerminal: "Disconnect terminal", earthTerminal: "Earth terminal" };
+export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
+  const strip = ps.rs.strip;
+  const pieces = ps.pieces;
+  const st = stripSettingsOf(project, strip);
+  const tag = (e: Element | undefined) => (e ? displayTag(e, project) : "");
+  const blocks = stripBlocks(ps.rs);
+  const pieceOfBlock = (id: string) => pieces.findIndex((p) => p.piece?.id === id);
+  const jumpers = ps.rs.jumpers ?? [];
+  const named = (i: number) => st.group && (i === 0 || i === pieces.length - 1);
+  const els = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
+  /** Each level's numbers, upper first: *1-23*, or *1-40, 1-42* where several share it. */
+  const numbersOn = (p: BuiltPiece) => (p.piece?.kind === "block" ? p.piece.levels.map((l) => levelNumbers(l).map((id) => tag(els.get(id))).filter(Boolean).join(", ")) : []);
   type L = Omit<StripLine, "no"> & { piece: number };
   const lines: L[] = [];
   pieces.forEach((p, i) => {
-    if (p.kind === "clamp") lines.push({ piece: i, marker: holdsTag(p) ? strip : "", what: `${p.device?.name ?? "End clamp"}: ${holdsTag(p) ? `its ${strip} marker in, ` : ""}click it on, tight against the ${i === 0 ? "first piece" : "last piece"}` });
-    else if (p.kind === "carrier") lines.push({ piece: i, marker: strip, what: `${p.device?.name ?? "Marker carrier"}: its ${strip} marker in, click it on` });
-    else if (p.kind === "plate") lines.push({ piece: i, marker: "", what: `${p.device?.name ?? "End plate"}: click it on` });
-    else {
-      const k = terminalSuits(p.terminals[0]!);
-      // Its colour on its line (v0.9 E273), so the right one's picked up.
-      const name = `${p.device?.name ?? kindName[k] ?? "Terminal"}${conn(p.device)}, ${terminalColourName(terminalColour(p.device, k)).toLowerCase()}`;
-      const tags = p.terminals.map(tag);
-      const what = p.levels > 1 ? `${name}: markers ${tags.map((t, n) => `${t} (${levelName(p.levels, n).toLowerCase()})`).join(" and ")} in, click it on` : `${name}: marker in, click it on`;
-      lines.push({ piece: i, marker: tags.join(" / "), what });
+    if (p.kind === "bracket") lines.push({ piece: i, marker: named(i) ? strip : "", what: `End bracket: ${named(i) ? `its ${strip} marker in, ` : ""}click it on, tight against the ${i === 0 ? "first piece" : "last piece"}` });
+    else if (p.kind === "plate") lines.push({ piece: i, marker: "", what: "End plate: click it on" });
+    else if (p.kind === "gap") lines.push({ piece: i, marker: "", what: `Leave ${r1(p.w)} mm` });
+    else if (p.piece?.kind === "block") {
+      const b = p.piece;
+      const s = blockSetup(project, strip, b);
+      // Its levels, and its size and connection only where they aren't its strip's (the pick list names them in full),
+      // its colour where it isn't beige: the line stays in its column.
+      const own = [s.size !== termSize(st.size) ? `${sizeKey(s.size)} mm²` : "", s.connection !== st.connection ? (s.connection === "screw" ? "screw" : "push-in") : "", s.colour !== "Be" ? terminalColourName(s.colour).toLowerCase() : ""];
+      const name = [stackWords(b.levels.map((l) => l.fn)), ...own].filter(Boolean).join(", ");
+      const tags = numbersOn(p);
+      const levels = b.levels.length;
+      const what = levels > 1 ? `${name}: markers ${tags.map((t, n) => `${t || "none"} (${levelName(levels, n).toLowerCase()})`).join(" and ")} in, click it on` : `${name}: ${tags[0] ? "marker in, " : ""}click it on`;
+      lines.push({ piece: i, marker: tags.filter(Boolean).join(" / "), what });
     }
-    // A jumper straight after the last terminal it joins.
-    for (const j of jumpers.filter((x) => pieceOf(x.terminals[x.terminals.length - 1]!) === i)) {
-      const d = j.device ? project.devices?.find((x) => x.id === j.device) : undefined;
-      lines.push({ piece: i, marker: "", what: `${d?.name ?? jumperName(j)}: into ${jumperTags(project, j.terminals)}`, jumper: true });
+    // A jumper straight after the last block it joins.
+    for (const j of jumpers.filter((x) => pieceOfBlock(jumperSpan(ps.rs, x).blocks.at(-1)?.id ?? "") === i)) {
+      const on = jumperSpan(ps.rs, j).bridged.map((b) => numbersOn(pieces[pieceOfBlock(b.id)]!)[j.level] || "").filter(Boolean);
+      lines.push({ piece: i, marker: "", what: `${jumperName(ps.rs, j)}: into ${on.length ? on.join(", ") : "its blocks"}`, jumper: true });
     }
   });
   // Pages: STRIP_PACK_LINES each, broken early before a jumpered run that would cross a page and fits on one.
   const runOf = (n: number) => {
     const l = lines[n]!;
-    const j = jumpers.find((x) => pieceOf(x.terminals[0]!) === l.piece && !l.jumper);
+    const j = jumpers.find((x) => pieceOfBlock(jumperSpan(ps.rs, x).blocks[0]?.id ?? "") === l.piece && !l.jumper);
     if (!j) return 0;
-    const last = lines.findIndex((q, k) => k >= n && q.jumper && q.piece === pieceOf(j.terminals[j.terminals.length - 1]!));
+    const lastPiece = pieceOfBlock(jumperSpan(ps.rs, j).blocks.at(-1)?.id ?? "");
+    const last = lines.findIndex((q, k) => k >= n && q.jumper && q.piece === lastPiece);
     return last < 0 ? 0 : last - n + 1;
   };
   const cuts: number[] = [0];
@@ -349,19 +364,14 @@ export function stripSteps(project: Project, it: GaItem, strip: string): StripSt
     used++;
   }
   cuts.push(lines.length);
-  // The pick list: each device once, each thing with none by what it is; the jumpers; the markers, by tag.
-  const bom = stripBom(pieces);
-  const pick: { n: number; what: string; colour?: string }[] = bom.map((l) => ({ n: l.n, what: l.device ? `${l.device.name}${conn(l.device)}` : l.terminals ? notPicked(l.what) : bomWhat(l), ...(l.suits ? { colour: terminalColourName(terminalColour(l.device, l.suits)) } : {}) }));
-  const jb = new Map<string, number>();
-  for (const j of jumpers) {
-    const d = j.device ? project.devices?.find((x) => x.id === j.device) : undefined;
-    const k = d?.name ?? jumperName(j);
-    jb.set(k, (jb.get(k) ?? 0) + 1);
-  }
-  for (const [k, n] of jb) pick.push({ n, what: k });
-  const tags = pieces.flatMap((p) => p.terminals.map(tag));
-  if (tags.length) pick.push({ n: tags.length, what: `Number markers, ${tags[0]} to ${tags[tags.length - 1]}` });
-  const pieceKind = (p: (typeof pieces)[number]): StripPic["kind"] => (p.kind === "block" ? terminalSuits(p.terminals[0]!) : p.kind);
+  // The pick list: blocks by setup and generic name, brackets, plates, jumpers by ways; the markers, by number.
+  const pick: { n: number; what: string; colour?: string }[] = stripBom(project, ps.rs, pieces).map((l) => ({ n: l.n, what: `${l.what}${l.part ? ` (${l.part})` : ""}`, ...(l.colour ? { colour: terminalColourName(l.colour) } : {}) }));
+  const tags = blocks.flatMap((b) => b.levels.flatMap((l) => levelNumbers(l)));
+  if (tags.length) pick.push({ n: tags.length, what: `Number markers, ${tag(els.get(tags[0]!))} to ${tag(els.get(tags[tags.length - 1]!))}` });
+  const pic = (p: BuiltPiece, i: number, at: StripPic["at"]): StripPic => {
+    if (p.kind !== "block") return { kind: p.kind === "bracket" ? "clamp" : p.kind === "plate" ? "plate" : "gap", w: p.w, levels: 1, kinds: [], tags: [], ...(p.kind === "bracket" && named(i) ? { named: true as const } : {}), at };
+    return { kind: PIC_KIND[p.fns[0] ?? "feed"], w: p.w, levels: p.fns.length, kinds: p.fns.map((f) => PIC_KIND[f]), tags: numbersOn(p), ...(p.colour !== "Be" ? { colour: p.colour } : {}), at };
+  };
   const out: StripStep[] = [];
   for (let c = 0; c + 1 < cuts.length; c++) {
     const from = cuts[c]!;
@@ -375,13 +385,14 @@ export function stripSteps(project: Project, it: GaItem, strip: string): StripSt
       name: strip,
       ...(c === 0 ? { pick } : {}),
       lines: page.map((l, k) => ({ no: from + k + 1, marker: l.marker, what: l.what, ...(l.jumper ? { jumper: true as const } : {}) })),
-      pic: pieces.map((p, i) => ({ kind: pieceKind(p), w: p.w, ...(holdsTag(p) ? { named: true as const } : {}), levels: p.levels, kinds: p.kind === "block" ? Array.from({ length: p.levels }, (_, n) => (p.terminals[n] ? terminalSuits(p.terminals[n]!) : p.device ? (levelKinds(p.device)[n] ?? "terminal") : "terminal")) : [], tags: p.terminals.map(tag), at: at(i) })),
+      pic: pieces.map((p, i) => pic(p, i, at(i))),
       jumpers: jumpers.map((j) => {
-        const a = pieceOf(j.terminals[0]!);
-        const b = pieceOf(j.terminals[j.terminals.length - 1]!);
+        const span = jumperSpan(ps.rs, j).blocks;
+        const a = pieceOfBlock(span[0]?.id ?? "");
+        const b = pieceOfBlock(span.at(-1)?.id ?? "");
         const done = lines.findIndex((l) => l.jumper && l.piece === b) < from;
         const now = lines.slice(from, to).some((l) => l.jumper && l.piece === b);
-        const foot = ((pieces[a]?.terminals.findIndex((e) => e.id === j.terminals[0]) ?? 0) + 1) / (pieces[a]?.levels ?? 1);
+        const foot = (j.level + 1) / Math.max(1, pieces[a]?.fns.length ?? 1);
         return { from: a, to: b, foot, at: done ? ("done" as const) : now ? ("now" as const) : ("later" as const) };
       }),
     });
@@ -405,25 +416,38 @@ function nameOf(project: Project, it: GaItem): string {
 }
 
 /**
- * A terminal strip built up a piece at a time (v0.9 E24), left to right along its rail, as its strip window lists it
- * (`stripRows`): a run of one piece is one line with its count; its end clamps, marker carriers and end plates in
- * their places. Each line: its number, the piece (its device's name, or what it is with none), its width, and the
- * terminals it takes.
+ * A terminal strip built up a piece at a time (v0.9 E24), left to right along its rail (v0.9 E397): a run of blocks set
+ * up alike is one line with its count; its brackets, plates and gaps in their places. Each line: its number, the piece,
+ * its width, and the numbers it takes.
  */
-export function stripBuildRows(project: Project, it: GaItem): PackRow[] {
-  const sheetOf = () => 0;
-  const pieces = stripPartPieces(project, it.refs ?? []);
-  const rows = stripRows(pieces, (el: Element) => displayTag(el, project), sheetOf);
+export function stripBuildRows(project: Project, ps: PlacedStrip): PackRow[] {
+  const els = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
+  const tag = (id: string) => {
+    const e = els.get(id);
+    return e ? displayTag(e, project) : "";
+  };
+  type Row = { what: string; w: number; count: number; tags: string[]; block: boolean };
+  const rows: Row[] = [];
+  for (const p of ps.pieces) {
+    let what = p.kind === "bracket" ? "End bracket" : p.kind === "plate" ? "End plate" : p.kind === "gap" ? "Gap" : "";
+    const tags: string[] = [];
+    if (p.piece?.kind === "block") {
+      const s = blockSetup(project, ps.rs.strip, p.piece);
+      what = `${blockName(p.piece, s.connection, s.size, true)}${s.colour !== "Be" ? `, ${terminalColourName(s.colour).toLowerCase()}` : ""}`;
+      for (const l of p.piece.levels) tags.push(...levelNumbers(l).map(tag).filter(Boolean));
+    }
+    const last = rows.at(-1);
+    if (last && last.block && p.kind === "block" && p.fns.length === 1 && last.what === what && Math.abs(last.w - p.w) < 0.05) {
+      last.count++;
+      last.tags.push(...tags);
+      continue;
+    }
+    rows.push({ what, w: p.w, count: 1, tags, block: p.kind === "block" && p.fns.length === 1 });
+  }
   return rows.map((r, i) => {
-    const name = r.device ? r.device.name || r.what : r.what;
-    const levels = r.levels > 1 ? `, ${r.levels} levels` : "";
-    // Its terminals by their tags; more than three, the first and the last (in order along the strip), so the line fits.
-    const tags = r.label.split(/, /);
-    const terms = r.kind !== "block" ? "" : r.label.includes(" over ") ? `terminals ${r.label}` : tags.length > 3 ? `${tags.length} terminals, ${tags[0]} to ${tags.at(-1)}` : r.ids.length > 1 ? `terminals ${r.label}` : `terminal ${r.label}`;
-    // A terminal's colour (v0.9 E273), from its device.
-    const t = r.kind === "block" ? pieces[r.from]?.terminals[0] : undefined;
-    const colour = t ? `, ${terminalColourName(terminalColour(r.device, terminalSuits(t))).toLowerCase()}` : "";
-    return { no: i + 1, what: `${r.count > 1 ? `${r.count} × ` : ""}${name}${levels}${colour}`, size: `${r1(r.w)}${r.count > 1 ? " each" : ""}`, ...(terms ? { note: terms } : {}) };
+    const t = r.tags;
+    const terms = !t.length ? "" : t.length > 3 ? `${t.length} numbers, ${t[0]} to ${t.at(-1)}` : t.length > 1 ? `numbers ${t.join(", ")}` : `number ${t[0]}`;
+    return { no: i + 1, what: `${r.count > 1 ? `${r.count} × ` : ""}${r.what}`, size: `${r1(r.w)}${r.count > 1 ? " each" : ""}`, ...(terms ? { note: terms } : {}) };
   });
 }
 
@@ -1326,12 +1350,22 @@ function pagesOf(project: Project): PackPage[] {
       fit(`On ${panName(asm)}: its incomer`, page, on.filter((s) => s.seat.slot).map((s) => s.it), fittedSet(page), () => "slot", (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it), note: spec.incomer === "block" ? "in the incomer's place, screwed to the pan" : "in the incomer's place" }));
       fit(`On ${panName(asm)}: its ways`, page, onWays, fittedSet(page), () => "ways", (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it), note: place(it) }), undefined, { inOrder: true });
     }
+    const stripsHere = placedStrips(project, page);
     for (const r of rails) {
       const onIt = (d: GaItem) => {
         const under = overRail(page, d) ?? (d.upright ? uprightRailUnder(page, d) : railUnder(page, d));
         return under?.id === r.id;
       };
-      const parts = devices.filter(onIt).sort((a, b) => (r.upright ? a.y - b.y : a.x - b.x));
+      // Its terminal strips (v0.9 E397), each a piece of the rail's fitting as a part on it is.
+      const virtual = new Map<string, PlacedStrip>();
+      const stripItems = stripsHere
+        .filter((q) => q.rail.id === r.id)
+        .map((q) => {
+          const it = stripItem(q);
+          virtual.set(it.id, q);
+          return it;
+        });
+      const parts = [...devices.filter(onIt), ...stripItems].sort((a, b) => (r.upright ? a.y - b.y : a.x - b.x));
       if (!parts.length) continue;
       const startOf = (a: GaItem) => (r.upright ? a.y : a.x);
       const endOf = (a: GaItem) => (r.upright ? a.y + a.h : a.x + a.w);
@@ -1353,7 +1387,7 @@ function pagesOf(project: Project): PackPage[] {
       const name = pc?.name ?? page.title;
       const size = pc ? { w: pc.w, h: pc.h } : gaSize(project, page);
       const mid = r.upright ? r.x + r.w / 2 : r.y + r.h / 2;
-      const stripOf = (it: GaItem) => itemStrip(project, it);
+      const stripOf = (it: GaItem) => virtual.get(it.id)?.rs.strip ?? null;
       const said = (it: GaItem) => (stripOf(it) ? `Terminal strip ${stripOf(it)}: built up on the next page` : nameOf(project, it));
       const drawn = parts.map((it, i): PackRailPart => ({
         id: it.id,
@@ -1393,7 +1427,7 @@ function pagesOf(project: Project): PackPage[] {
       for (const it of parts.filter(stripOf))
         fit(railOnly, page, [it], fitted, () => "clipped", (q, no) => ({ no, what: nameOf(project, q), size: sizeOf(q) }), undefined, {
           inOrder: true,
-          built: () => ({ title: `${railOnly}: terminal strip ${stripOf(it)}`, rows: stripBuildRows(project, it), strip: stripSteps(project, it, stripOf(it)!) }),
+          built: () => ({ title: `${railOnly}: terminal strip ${stripOf(it)}`, rows: stripBuildRows(project, virtual.get(it.id)!), strip: stripSteps(project, virtual.get(it.id)!) }),
         });
     }
   }

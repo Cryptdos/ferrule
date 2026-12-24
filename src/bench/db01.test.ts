@@ -145,13 +145,15 @@ describe("DB-01 fixture", () => {
       // Wire 13-10's number, between a breaker's poles 3 apart, fits at 2.0 mm (v0.8 E220): no finding.
       "rail 1: 207 of 680 mm used (30%), 4 devices",
       "rail 2: 324 of 680 mm used (48%), 8 devices",
-      "rail 3: 52 of 680 mm used (8%), 1 device",
+      // Its strip laid on rail 3 as blocks (v0.9 E397), counted at its length and named apart.
+      "rail 3: 70.5 of 680 mm used (10%), 1 strip",
     ].map((m) => m.replace(/Sheet \d+: /, "")));
   });
 
   test("the bill of materials has every part in the board", () => {
     const items = billOfMaterials(p).map((r) => r.item);
-    expect(items).toEqual(expect.arrayContaining(["Energy meter, three phase, 100 A direct, Modbus RTU", "Enclosure heater 30 W, 230 V", "10 terminals, screw"]));
+    // Its strip by what's laid on its rail (v0.9 E397): screw blocks, as its generic devices had them.
+    expect(items).toEqual(expect.arrayContaining(["Energy meter, three phase, 100 A direct, Modbus RTU", "Enclosure heater 30 W, 230 V", "Terminal block, screw, 2.5 mm², feed-through", "Terminal block, screw, 2.5 mm², earth (PE), green and yellow", "End bracket, 8 mm"]));
   });
 
   test("it saves and opens again unchanged", () => {

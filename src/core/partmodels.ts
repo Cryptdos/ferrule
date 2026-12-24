@@ -888,7 +888,8 @@ export function filterModel(s: Size, fan: boolean, cut: { w: number; h: number }
 
 /** One piece of a terminal strip: an end clamp, a marker carrier, an end plate, or a block of one to three levels. */
 export interface StripBit {
-  kind: "clamp" | "carrier" | "plate" | "block";
+  /** A clamp is an end bracket; a gap is room left on the rail between runs (v0.9 E397), with nothing drawn. */
+  kind: "clamp" | "carrier" | "plate" | "block" | "gap";
   w: number;
   h: number;
   levels: number;
@@ -963,6 +964,10 @@ export function stripModel(s: Size, bits: readonly StripBit[]): Solid[] {
   const out: Solid[] = [];
   let x = 0;
   for (const b of bits) {
+    if (b.kind === "gap") {
+      x += b.w;
+      continue;
+    }
     const [x0, x1] = [x + 0.12, x + b.w - 0.12];
     const top = (s.h - b.h) / 2;
     const at = (f: number) => top + b.h * f;

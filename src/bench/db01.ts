@@ -18,7 +18,8 @@
  * - The cover's wire sizes table, a revision list with its status, the door
  *   with its rain hood, danger label plate and panel data, the backplate.
  */
-import { fillStripKinds, fillDevicesFromParts } from "./devicefill";
+import { fillDevicesFromParts } from "./devicefill";
+import { isStripCand, layStripAt, withStrips } from "./strips";
 import type { Avoid } from "libavoid-js";
 import { refreshConductors } from "../core/conductors";
 import { addSystem, setPlantDesign } from "../core/design";
@@ -51,6 +52,7 @@ import { arrangeAsNet, ensurePanel,
   updateProjectInfo,
   updateRevision,
   setWireKind,
+  setStripSettings,
 } from "../core/ops";
 import { deviceRows, newDeviceFor } from "../core/devicerows";
 import type { ProjectDevice } from "../core/devices";
@@ -357,8 +359,6 @@ export function buildDb01(avoid: Avoid | null): Db01 {
         made.set(`${kind}:${name}`, id);
       }
       setDevices(p, [r.key], id);
-      // A strip's fused, disconnect and earth terminals a device of their own kind (v0.8 E316).
-      if (r.key.startsWith("strip:")) fillStripKinds(p, r.key.slice(6));
     }
   }
 
@@ -410,12 +410,18 @@ export function buildDb01(avoid: Avoid | null): Db01 {
     const cands = gaCandidates(p, () => "").filter((c) => !c.door && c.part !== "handle");
     // The incomer, the meter and the heater on the top rail; the breakers on the next; the outgoing terminals on the last.
     const breakers = cands.filter((c) => c.label.startsWith("Isolator") && c.w < 70);
-    const strips = cands.filter((c) => c.label.includes("terminals"));
-    const rows = [cands.filter((c) => !breakers.includes(c) && !strips.includes(c)), breakers, strips];
+    // The strips (v0.9 E397) laid on their rail as blocks, at their length as built.
+    const strips = withStrips(p, []);
+    const rows = [cands.filter((c) => !breakers.includes(c)), breakers, strips];
     rows.forEach((row, r) => {
       let x = 70;
       for (const c of row) {
-        addGaItem(p, back.id, { kind: "device", x, y: railsY[r]! - c.h / 2, w: c.w, h: c.h, refs: c.refs, ...(c.modules ? { module: c.modules[0]!.id } : {}) });
+        // Screw blocks, as its generic terminal devices had it at 0.9.132 (v0.9 E397: the strip's setting now).
+        if (isStripCand(c)) {
+          setStripSettings(p, c.strip, { connection: "screw" });
+          layStripAt(p, back.id, c.strip, x, railsY[r]!);
+        }
+        else addGaItem(p, back.id, { kind: "device", x, y: railsY[r]! - c.h / 2, w: c.w, h: c.h, refs: c.refs, ...(c.modules ? { module: c.modules[0]!.id } : {}) });
         x += c.w + 8;
       }
     });

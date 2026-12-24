@@ -25,7 +25,7 @@ import { resolveFields } from "./fields";
 import { overCut } from "./plateshape";
 import { displayTag } from "./tags";
 import { CAP_HEIGHT, textWidth } from "./textwidth";
-import { STRIP_PART_W, TERMINAL_KINDS, TERMINAL_NAMES, stripExtent, stripPieces, terminalSuits, type StripPiece } from "./strips";
+import { placedStripOf, placedStrips, stripItem, terminalFn, type PlacedStrip } from "./strips";
 
 /** Where the enclosure's top-left corner sits on the sheet, in grid units. */
 export const GA_ORIGIN: Vec = [8, 9];
@@ -559,9 +559,6 @@ export const GA_SIZES: Record<string, GaSize> = {
   mcb: { w: 18, h: 90, label: "MCB / breaker, per pole", perPole: true },
   isolator: { w: 18, h: 90, label: "DIN isolator, per pole", perPole: true },
   fuse: { w: 18, h: 81, label: "Fuse carrier, per pole", perPole: true },
-  terminal: { w: 5.2, h: 45, label: "Terminal (each)" },
-  fuseTerminal: { w: 8.2, h: 65, label: "Fused terminal (each)" },
-  disconnectTerminal: { w: 6.2, h: 60, label: "Disconnect terminal (each)" },
   transformer: { w: 80, h: 75, label: "Control transformer" },
   block: { w: 60, h: 50, label: "Distribution block" },
   // A door device alone (v0.8 E189): its legend is drawn outside it and is no part of its size.
@@ -614,8 +611,9 @@ export function sizeKey(project: Project, el: Element): { key: string; poles: nu
       return { key: isProtective(el) ? "mcb" : "isolator", poles: poles + (Number(el.params.aux) || 0) * 0.5 };
     case "fuse":
       return { key: "fuse", poles };
+    // A terminal is a number on a strip's block (v0.9 E397): its block is on its rail, not a part of its own.
     case "terminal":
-      return { key: "terminal", poles: 1 };
+      return null;
     case "transformer":
       return { key: "transformer", poles: 1 };
     // A commando one is field equipment (v0.9 E217): never on the panel, whichever side of the boundary it's drawn.
@@ -655,16 +653,6 @@ export const SUITS: { key: string; label: string }[] = [
   { key: "mcb", label: "Circuit breaker / MCB" },
   { key: "isolator", label: "Isolator / switch-disconnector" },
   { key: "fuse", label: "Fuse" },
-  { key: "terminal", label: "Terminal" },
-  { key: "fuseTerminal", label: "Fused terminal" },
-  { key: "disconnectTerminal", label: "Disconnect terminal" },
-  { key: "earthTerminal", label: "Earth terminal" },
-  // Round a terminal strip (v0.8 E316): each has a width; none is drawn on a sheet.
-  { key: "endPlate", label: "End plate" },
-  { key: "endClamp", label: "End clamp" },
-  { key: "markerCarrier", label: "Marker carrier" },
-  // A jumper across neighbouring terminals (v0.9 E75): its ways set; on the bill with its strip.
-  { key: "jumper", label: "Jumper" },
   { key: "transformer", label: "Transformer" },
   { key: "connBlock", label: "Earth block" },
   { key: "plugSocket", label: "Connector (plug and socket)" },
@@ -687,7 +675,7 @@ export const SUITS: { key: string; label: string }[] = [
  * The kinds' headings (v0.9 E45): a device's *Suits* list and the Devices window's kind filter, each kind under its
  * heading, alphabetical within it. Before E45 *Suits* ran in the order kinds were added.
  */
-export const SUIT_GROUPS = ["Coils and relays", "Protection and switching", "Terminals and strip parts", "Power", "On the door", "Other"] as const;
+export const SUIT_GROUPS = ["Coils and relays", "Protection and switching", "Terminals", "Power", "On the door", "Other"] as const;
 const SUIT_GROUP: Record<string, (typeof SUIT_GROUPS)[number]> = {
   relay: "Coils and relays",
   contactor: "Coils and relays",
@@ -697,15 +685,7 @@ const SUIT_GROUP: Record<string, (typeof SUIT_GROUPS)[number]> = {
   isolator: "Protection and switching",
   fuse: "Protection and switching",
   panelSwitch: "Protection and switching",
-  terminal: "Terminals and strip parts",
-  fuseTerminal: "Terminals and strip parts",
-  disconnectTerminal: "Terminals and strip parts",
-  earthTerminal: "Terminals and strip parts",
-  endPlate: "Terminals and strip parts",
-  endClamp: "Terminals and strip parts",
-  markerCarrier: "Terminals and strip parts",
-  jumper: "Terminals and strip parts",
-  connBlock: "Terminals and strip parts",
+  connBlock: "Terminals",
   transformer: "Power",
   block: "Power",
   earthBar: "Power",
@@ -717,11 +697,8 @@ const SUIT_GROUP: Record<string, (typeof SUIT_GROUPS)[number]> = {
   plant: "Other",
   plugSocket: "Other",
 };
-/**
- * The Devices window's category for a kind (v0.9 E141): every terminal device (feed-through, fused, disconnect, earth,
- * one of levels) is under *Terminals*; any other kind is its own. A device's *Suits* still says which terminal it is.
- */
-export const deviceCategory = (kind: string): string => (TERMINAL_KINDS.includes(kind) ? "terminal" : kind);
+/** The Devices window's category for a kind (v0.9 E141): its own (terminals have none since v0.9 E397). */
+export const deviceCategory = (kind: string): string => kind;
 /** A kind's heading (v0.9 E45); one not listed is *Other*. */
 export const suitGroup = (key: string): (typeof SUIT_GROUPS)[number] => SUIT_GROUP[key] ?? "Other";
 
@@ -768,8 +745,6 @@ export function gaItemDevice(project: Project, it: GaItem): ProjectDevice | unde
   if (it.kind === "earthbar" || it.kind === "assembly") return deviceById(project, it.device);
   if (it.kind !== "device" || it.part) return undefined;
   if (it.module) return deviceById(project, project.plant.find((x) => x.id === it.module)?.device);
-  const strip = itemStrip(project, it);
-  if (strip) return stripCommonDevice(project, it.refs ?? []);
   const id = it.refs?.[0];
   for (const pg of project.pages) {
     const el = id ? pg.elements.find((e) => e.id === id) : undefined;
@@ -784,10 +759,6 @@ export function suitsKey(project: Project, el: Element): string {
   // A socket outlet goes on the panel and never has a device (v0.9 E219).
   if (k === "socket") return "";
   if (k === "door") return el.symbol;
-  if (k === "terminal") {
-    const fn = el.params.function;
-    return fn === "fuse" ? "fuseTerminal" : fn === "disconnect" ? "disconnectTerminal" : fn === "earth" ? "earthTerminal" : "terminal";
-  }
   return k;
 }
 
@@ -885,6 +856,8 @@ const KIND_NAMES: Record<string, string> = {
   connBlock: "Earth block",
   block: "Distribution block",
 };
+/** A terminal by its function (v0.9 E397, V1), as Draft's *Function* says it. */
+const TERMINAL_NAMES = { feed: "Terminal", fuse: "Fused terminal", disconnect: "Disconnect terminal", earth: "Earth terminal" } as const;
 /** A protective switch by its function (v0.9 E224): never a breaker for an RCBO. */
 const GUARD_NAMES: Record<string, string> = { breaker: "Circuit breaker", rcd: "RCD / RCBO", overload: "Overload relay", mpcb: "Motor protection breaker" };
 /**
@@ -895,7 +868,7 @@ export function partKind(project: Project, el: Element): string {
   if (el.symbol === "lamp") return "Indicator lamp";
   if (el.symbol === "pushbutton") return el.params.head === "estop" ? "Emergency stop" : el.params.head === "key" ? "Key switch" : "Push button";
   if (el.symbol === "selector") return "Selector";
-  if (el.symbol === "terminal") return TERMINAL_NAMES[terminalSuits(el)]!;
+  if (el.symbol === "terminal") return TERMINAL_NAMES[terminalFn(el)];
   if (isProtective(el)) return GUARD_NAMES[String(el.params.function)]!;
   if (el.symbol === "isolator" && el.params.function === "contactor") return "Contactor";
   const op = contactOperator(el);
@@ -961,26 +934,17 @@ export function kindPlural(kind: string): string {
 }
 
 /**
- * Panel devices from the schematic that aren't on a GA yet. Terminals come
- * as whole strips (all of X1 together), as they'd be fitted.
+ * Panel devices from the schematic that aren't on a GA yet. Terminals aren't among them since v0.9 E397: a strip is
+ * built on its rail in the *Terminals* window.
  */
 export function gaCandidates(project: Project, tagOf: (el: Element) => string): GaCandidate[] {
   const placed = placedOnGa(project);
   const out: GaCandidate[] = [];
-  const strips = new Map<string, { refs: string[]; sheet: number }>();
   for (const pg of project.pages) {
     if (pg.ga) continue;
-    // Left to right across the sheet, so a strip's terminals are in the order they're built in (v0.3 §2).
     const across = [...pg.elements].sort((a, b) => a.pos[0] - b.pos[0] || a.pos[1] - b.pos[1]);
     for (const el of across) {
       if (placed.has(el.id) || !sizeKey(project, el)) continue;
-      if (el.symbol === "terminal") {
-        const strip = String(el.params.strip ?? "X1");
-        const s = strips.get(strip) ?? { refs: [], sheet: pg.number };
-        s.refs.push(el.id);
-        strips.set(strip, s);
-        continue;
-      }
       const size = deviceSize(project, el);
       const code = el.symbol === "lamp" ? lampColourOf(project, el) : el.symbol === "pushbutton" && el.params.head !== "estop" ? buttonColourOf(project, el) : undefined;
       out.push({ refs: [el.id], label: tagOf(el) || getSymbol(el.symbol)?.name || el.symbol, kind: partKind(project, el), ...(el.label?.trim() ? { text: el.label.trim() } : {}), ...(code ? { code } : {}), sheet: pg.number, ...doorAndPlate(project, el), ...size });
@@ -990,10 +954,6 @@ export function gaCandidates(project: Project, tagOf: (el: Element) => string): 
       const s = handleSize(project, el);
       out.push({ refs: [el.id], part: "handle", label: `${tagOf(el) || "Isolator"} handle`, kind: "Isolator handle", ...(el.label?.trim() ? { text: el.label.trim() } : {}), sheet: pg.number, door: true, w: s.w, h: s.h });
     }
-  }
-  for (const [strip, s] of strips) {
-    const { w, h } = stripSize(project, s.refs);
-    out.push({ refs: s.refs, label: `${strip} (${s.refs.length} terminals)`, kind: "Terminal strip", sheet: s.sheet, door: false, w, h });
   }
   // Plant in the panel (v0.4.x T3), once drawn: one item each, like any panel part.
   for (const it of project.plant) {
@@ -1022,39 +982,6 @@ export function gaCandidates(project: Project, tagOf: (el: Element) => string): 
     });
   }
   return out.sort((a, b) => a.sheet - b.sheet || a.label.localeCompare(b.label, undefined, { numeric: true }));
-}
-
-/** A terminal's size with no device: the built-in one for what it is (fused and disconnect ones are wider). */
-export function bareTerminalSize(project: Project, el: Pick<Element, "params">): { w: number; h: number } {
-  const sizes = gaSizes(project);
-  const fn = el.params.function;
-  const t = (fn === "fuse" ? sizes.fuseTerminal : fn === "disconnect" ? sizes.disconnectTerminal : sizes.terminal)!;
-  return { w: t.w, h: t.h };
-}
-
-/** A strip's (or a part's) pieces as built (v0.8 E316), from the terminals it places. */
-export function stripPartPieces(project: Project, refs: string[]): StripPiece[] {
-  const byId = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
-  const terms = refs.map((r) => byId.get(r)).filter((e): e is Element => !!e && e.symbol === "terminal");
-  if (!terms.length) return [];
-  return stripPieces(project, String(terms[0]!.params.strip ?? "X1"), (el) => bareTerminalSize(project, el), terms);
-}
-
-/**
- * A strip's length on the rail (v0.8 E316): the sum of what it's built of, left to right (its terminals, each by its
- * own device or the built-in size for its kind, a block of levels once; its ticked clamps, carriers and plates), and
- * its tallest.
- */
-export function stripSize(project: Project, refs: string[]): { w: number; h: number } {
-  const ext = stripExtent(stripPartPieces(project, refs));
-  return { w: ext.w, h: ext.h || gaSizes(project).terminal!.h };
-}
-
-/** The one device every terminal placed shares, or none where they differ or have none. */
-export function stripCommonDevice(project: Project, refs: string[]): ProjectDevice | undefined {
-  const byId = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
-  const ids = new Set(refs.map((r) => byId.get(r)?.device));
-  return ids.size === 1 ? deviceById(project, [...ids][0]) : undefined;
 }
 
 /** Snap a device onto the nearest DIN rail it's dropped near: centred on the rail's line. */
@@ -1109,7 +1036,7 @@ const turnBox = <T extends { x: number; y: number; w: number; h: number }>(b: T)
 export function placeOnRail(
   page: Page,
   item: Pick<GaItem, "x" | "y" | "w" | "h">,
-  opts: { ignore?: string[]; free?: boolean; typed?: boolean; backplate?: boolean } = {},
+  opts: { ignore?: string[]; free?: boolean; typed?: boolean; backplate?: boolean; project?: Project } = {},
 ): { x: number; y: number; w: number; h: number; turned: boolean; pushes: { id: string; dx: number; dy: number }[] } | { error: string } {
   if (opts.backplate) return { ...item, turned: false, pushes: [] };
   const level = railUnder(page, item);
@@ -1127,12 +1054,15 @@ export function placeOnRail(
   return { x: at.y, y: at.x, w: item.h, h: item.w, turned: true, pushes: at.pushes.map((p) => ({ id: p.id, dx: 0, dy: p.dx })) };
 }
 
-/** The devices on a rail, left to right: centred on it and along it. */
-export function railRow(page: Page, rail: GaItem, ignore: string[] = []): GaItem[] {
+/**
+ * The devices on a rail, left to right: centred on it and along it; with the project, its strips among them, each as its
+ * `stripItem` (v0.9 E397), which a part is put against as against a device, and which nothing pushes along.
+ */
+export function railRow(page: Page, rail: GaItem, ignore: string[] = [], project?: Project): GaItem[] {
   const c = rail.y + rail.h / 2;
-  return (page.gaItems ?? [])
-    .filter((it) => it.kind === "device" && !ignore.includes(it.id) && Math.abs(it.y + it.h / 2 - c) < 1 && it.x + it.w > rail.x && it.x < rail.x + rail.w)
-    .sort((a, b) => a.x - b.x);
+  const devices = (page.gaItems ?? []).filter((it) => it.kind === "device" && !ignore.includes(it.id) && Math.abs(it.y + it.h / 2 - c) < 1 && it.x + it.w > rail.x && it.x < rail.x + rail.w);
+  const strips = project ? placedStrips(project, page).filter((q) => q.rail.id === rail.id).map(stripItem) : [];
+  return [...devices, ...strips].sort((a, b) => a.x - b.x);
 }
 
 /**
@@ -1145,13 +1075,14 @@ export function railRow(page: Page, rail: GaItem, ignore: string[] = []): GaItem
 export function railPlacement(
   page: Page,
   item: Pick<GaItem, "x" | "y" | "w" | "h">,
-  opts: { ignore?: string[]; free?: boolean; typed?: boolean } = {},
+  opts: { ignore?: string[]; free?: boolean; typed?: boolean; project?: Project } = {},
 ): { x: number; y: number; rail: GaItem | null; pushes: { id: string; dx: number }[] } | { error: string } {
   const rail = railUnder(page, item);
   if (!rail) return { x: item.x, y: item.y, rail: null, pushes: [] };
   const y = rail.y + rail.h / 2 - item.h / 2;
   if (opts.free) return { x: item.x, y, rail, pushes: [] };
-  const row = railRow(page, rail, opts.ignore);
+  // Its strips are in the row (v0.9 E397), with the project: put against, never pushed.
+  const row = railRow(page, rail, opts.ignore, opts.project);
   if (opts.typed) {
     if (item.x < rail.x - 0.01 || item.x + item.w > rail.x + rail.w + 0.01) return { error: "That would run it off the rail's end: nothing moved" };
     const over = row.find((d) => d.x < item.x + item.w - 0.01 && d.x + d.w > item.x + 0.01);
@@ -1174,6 +1105,9 @@ export function railPlacement(
   for (let j = i; j < row.length; j++) {
     const d = row[j]!;
     if (d.x >= end - 0.01) break;
+    // A strip isn't pushed along by a part (v0.9 E397): its place is its rail's.
+    const strip = placedStripOf(d);
+    if (strip) return { error: `No room on the rail: strip ${strip.rs.strip} is in the way, and a part doesn't push it along` };
     const dx = r(end - d.x);
     pushes.push({ id: d.id, dx });
     end = d.x + dx + d.w;
@@ -1194,12 +1128,15 @@ export function rowGap(page: Page, it: GaItem): { rail: string; x: number; w: nu
   return row.some((d) => Math.abs(d.x - (it.x + it.w)) < 0.6) ? { rail: rail.id, x: it.x, w: it.w } : null;
 }
 
-/** The next place along a rail after a device, for the next part to go against it (v0.8 E196); none past its end. */
-export function nextOnRail(page: Page, last: GaItem, next: { w: number; h: number }): { x: number; y: number } | { full: true } | null {
+/**
+ * The next place along a rail after a device, for the next part to go against it (v0.8 E196); none past its end, or
+ * where what's next (a part, or with the project a strip, v0.9 E397) leaves no room.
+ */
+export function nextOnRail(page: Page, last: GaItem, next: { w: number; h: number }, project?: Project): { x: number; y: number } | { full: true } | null {
   const rail = railUnder(page, last);
   if (!rail || Math.abs(last.y + last.h / 2 - (rail.y + rail.h / 2)) > 1) return null;
   const x = last.x + last.w;
-  const after = railRow(page, rail).find((d) => d.x >= x - 0.01 && d.id !== last.id);
+  const after = railRow(page, rail, [], project).find((d) => d.x >= x - 0.01 && d.id !== last.id);
   if (x + next.w > rail.x + rail.w + 0.01 || (after && after.x < x + next.w - 0.01)) return { full: true };
   return { x, y: rail.y + rail.h / 2 - next.h / 2 };
 }
@@ -1359,116 +1296,6 @@ export function dragGaps(moving: Box, others: Box[], area: { x0: number; y0: num
   return out;
 }
 
-// ---------------------------------------------------------------------------
-// Terminal strips keep up with the schematic (note 45)
-
-/** A GA item's strip name: set, or (an item from before) its first terminal's strip. */
-export function itemStrip(project: Project, it: GaItem): string | null {
-  if (it.kind !== "device" || !it.refs?.length) return null;
-  if (it.strip) return it.strip;
-  const els = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
-  const first = it.refs.map((r) => els.get(r)).find((e) => !!e);
-  return first?.symbol === "terminal" ? String(first.params.strip ?? "X1") : null;
-}
-
-/**
- * Bring every placed terminal strip up to date: terminals added to the
- * strip in the schematic join it (and the strip grows on the GA), deleted
- * or moved ones leave it. Its length is its blocks' (v0.9 E123), worked out again each time: it isn't sized by hand.
- * Returns whether anything changed.
- */
-export function syncGaStrips(project: Project): boolean {
-  let changed = false;
-  const placedElsewhere = new Set<string>();
-  const stripItems: { it: GaItem; strip: string }[] = [];
-  for (const pg of project.pages)
-    for (const it of pg.gaItems ?? []) {
-      const strip = itemStrip(project, it);
-      if (strip) stripItems.push({ it, strip });
-      else for (const r of it.refs ?? []) placedElsewhere.add(r);
-    }
-  if (!stripItems.length) return false;
-  // Every panel terminal on the schematic, by strip, in sheet order then across the sheet.
-  const byStrip = new Map<string, string[]>();
-  for (const pg of project.pages) {
-    if (pg.ga) continue;
-    const terms = pg.elements.filter((e) => e.symbol === "terminal" && e.zone !== "external" && !placedElsewhere.has(e.id));
-    terms.sort((a, b) => a.pos[0] - b.pos[0] || a.pos[1] - b.pos[1]);
-    for (const t of terms) {
-      const s = String(t.params.strip ?? "X1");
-      byStrip.set(s, [...(byStrip.get(s) ?? []), t.id]);
-    }
-  }
-  // A strip split on the GA (v0.4.x T4) is in parts, in order along it: each
-  // part runs from the first of its terminals still on the strip to the next
-  // part's; the first part from the start, the last to the end. Deleting a
-  // part gives its terminals back to the one before.
-  const parts = new Map<GaItem, string[]>();
-  const byName = new Map<string, GaItem[]>();
-  for (const { it, strip } of stripItems) byName.set(strip, [...(byName.get(strip) ?? []), it]);
-  for (const [strip, items] of byName) {
-    const list = byStrip.get(strip) ?? [];
-    const startOf = (it: GaItem) => {
-      const at = (it.refs ?? []).map((r) => list.indexOf(r)).filter((i) => i >= 0);
-      return at.length ? Math.min(...at) : Infinity;
-    };
-    const sorted = items.map((it) => ({ it, start: startOf(it) })).sort((a, b) => a.start - b.start);
-    sorted.forEach((p, i) => {
-      const from = i === 0 ? 0 : p.start;
-      const to = sorted[i + 1]?.start ?? list.length;
-      parts.set(p.it, Number.isFinite(from) ? list.slice(from, Math.min(to, list.length)) : []);
-    });
-  }
-  const taken = new Set<string>();
-  for (const { it, strip } of stripItems) {
-    const now = (parts.get(it) ?? byStrip.get(strip) ?? []).filter((id) => !taken.has(id));
-    now.forEach((id) => taken.add(id));
-    // By sheet, then left to right along the boundary: always the order it's built in (v0.3 §2, 28).
-    const refs = now;
-    if (!it.strip) {
-      it.strip = strip;
-      changed = true;
-    }
-    if (!it.seen) it.seen = [...(it.refs ?? [])];
-    if (refs.join(",") !== (it.refs ?? []).join(",")) {
-      it.refs = refs;
-      changed = true;
-    }
-    if (!refs.length) continue;
-    // Along its rail, whichever way that runs: its own `upright`, never its longer side (v0.9 E122).
-    const { w, h } = stripSize(project, refs);
-    const [bw, bh] = it.upright ? [h, w] : [w, h];
-    if (Math.abs(it.w - bw) > 0.01 || Math.abs(it.h - bh) > 0.01) {
-      // Its middle stays on the rail.
-      if (it.upright) it.x += (it.w - bw) / 2;
-      else it.y += (it.h - bh) / 2;
-      it.w = bw;
-      it.h = bh;
-      changed = true;
-    }
-  }
-  return changed;
-}
-
-/** The GA items a strip is placed as: one, or its parts once split (v0.4.x T4). */
-export function stripParts(project: Project, strip: string): GaItem[] {
-  return project.pages.flatMap((pg) => (pg.gaItems ?? []).filter((it) => itemStrip(project, it) === strip));
-}
-
-/**
- * What a placed strip prints: its name, and once it's split, the range of
- * terminals in each part (X1: 1–48).
- */
-export function stripLabel(project: Project, it: GaItem): string | null {
-  const strip = itemStrip(project, it);
-  if (!strip) return null;
-  if (stripParts(project, strip).length < 2) return strip;
-  const els = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
-  const tags = (it.refs ?? []).map((r) => els.get(r)?.tag || "?");
-  if (!tags.length) return strip;
-  return tags.length === 1 ? `${strip}: ${tags[0]}` : `${strip}: ${tags[0]}\u2013${tags[tags.length - 1]}`;
-}
-
 /**
  * Where a label plate's lines go (v0.4.x T12): each line's middle height,
  * and where they start across (x, with its text anchor). The text keeps
@@ -1489,32 +1316,6 @@ export function plateTextLayout(
   const block = (lines - 1) * step;
   const first = p.startsWith("top") ? box.y + pad + size / 2 : p.startsWith("bottom") ? box.y + box.h - pad - size / 2 - block : box.y + box.h / 2 - block / 2;
   return { x, anchor, ys: Array.from({ length: lines }, (_, i) => first + i * step) };
-}
-
-/** Placed strips whose terminals changed since their GA sheet was last open. */
-export function changedGaStrips(project: Project): { page: Page; it: GaItem; added: number; removed: number }[] {
-  const out: { page: Page; it: GaItem; added: number; removed: number }[] = [];
-  for (const page of project.pages)
-    for (const it of page.gaItems ?? []) {
-      if (!it.strip || !it.seen) continue;
-      const added = (it.refs ?? []).filter((r) => !it.seen!.includes(r)).length;
-      const removed = it.seen.filter((r) => !(it.refs ?? []).includes(r)).length;
-      if (added || removed) out.push({ page, it, added, removed });
-    }
-  return out;
-}
-
-/** Opening a GA sheet: its strips are as seen now. Returns whether anything changed. */
-export function markGaSeen(page: Page): boolean {
-  let changed = false;
-  for (const it of page.gaItems ?? []) {
-    if (!it.strip) continue;
-    if ((it.seen ?? []).join(",") !== (it.refs ?? []).join(",")) {
-      it.seen = [...(it.refs ?? [])];
-      changed = true;
-    }
-  }
-  return changed;
 }
 
 // ---------------------------------------------------------------------------
@@ -1642,20 +1443,26 @@ interface RailFill {
   rail: GaItem;
   /** Rail length, mm. */
   length: number;
-  /** Taken by devices on it, mm (clipped to the rail). */
+  /** Taken by devices and strips on it, mm (clipped to the rail). */
   used: number;
   /** Devices on it, along it. */
   devices: GaItem[];
-  /** Devices on it that overlap each other. */
+  /** Devices and strips on it that overlap each other, a strip as its `stripItem`. */
   overlaps: [GaItem, GaItem][];
-  /** Devices that run off its ends. */
+  /** Devices and strips that run off its ends. */
   overhang: GaItem[];
+  /** Its terminal strips (v0.9 E397), with a project to read them by. */
+  strips: PlacedStrip[];
 }
 
-/** How full each DIN rail on a sheet is: the devices sitting across its line, in mm and as a share of it. */
-export function railFill(page: Page): RailFill[] {
+/**
+ * How full each DIN rail on a sheet is: the devices sitting across its line, in mm and as a share of it, and its terminal
+ * strips (v0.9 E397), read where the project's given: each takes its length, and clashes and runs off as a device does.
+ */
+export function railFill(page: Page, project?: Project): RailFill[] {
   const items = page.gaItems ?? [];
   const out: RailFill[] = [];
+  const strips = project ? placedStrips(project, page) : [];
   for (const rail of items) {
     if (rail.kind !== "rail") continue;
     const horiz = !runsUp(rail);
@@ -1673,19 +1480,22 @@ export function railFill(page: Page): RailFill[] {
       })
       .sort((a, b) => (horiz ? a.x - b.x : a.y - b.y));
     const span = (d: GaItem): [number, number] => (horiz ? [d.x, d.x + d.w] : [d.y, d.y + d.h]);
+    const mine = strips.filter((p) => p.rail.id === rail.id);
+    // Its strips as items along it (v0.9 E397), so one over a device or off its end is said as a device is.
+    const all = [...on, ...mine.map(stripItem)].sort((a, b) => span(a)[0] - span(b)[0]);
     let used = 0;
     const overlaps: [GaItem, GaItem][] = [];
     const overhang: GaItem[] = [];
-    on.forEach((d, i) => {
+    all.forEach((d, i) => {
       const [a, b] = span(d);
       used += Math.max(0, Math.min(b, r1) - Math.max(a, r0));
       if (a < r0 - 0.01 || b > r1 + 0.01) overhang.push(d);
-      for (const e of on.slice(i + 1)) {
+      for (const e of all.slice(i + 1)) {
         const [c, f] = span(e);
         if (Math.min(b, f) - Math.max(a, c) > 0.5) overlaps.push([d, e]);
       }
     });
-    out.push({ rail, length: r1 - r0, used: Math.round(used * 10) / 10, devices: on, overlaps, overhang });
+    out.push({ rail, length: r1 - r0, used: Math.round(used * 10) / 10, devices: on, overlaps, overhang, strips: mine });
   }
   return out;
 }
@@ -2119,7 +1929,7 @@ export function partDeviceSize(project: Project, it: GaItem): { w: number; h: nu
     const dev = gaItemDevice(project, it);
     return dev ? { w: dev.w, h: dev.h, d: dev.d } : panSize(PAN_START);
   }
-  if (it.kind !== "device" || it.part || doorDevicePart(project, it) || itemStrip(project, it)) return null;
+  if (it.kind !== "device" || it.part || doorDevicePart(project, it)) return null;
   const dev = gaItemDevice(project, it);
   if (!dev) return null;
   // Turned on its side (R), or onto an upright rail: its width and height changed over.
@@ -3331,8 +3141,8 @@ export function leverFouls(project: Project, page: Page): { it: GaItem; over: Ga
 // Three rules of thumb (v0.9 E9)
 
 /** The panel's figures (v0.9 E9): room from trunking to a rail's parts, mm, and a rail's spare length, %. */
-export const LAYOUT_RULES = { trunkingRoom: 25, spareRail: 20, markSpacing: 15, doorEdge: 25, doorThickness: 2, clampW: STRIP_PART_W.clamp, plateW: STRIP_PART_W.plate, carrierW: STRIP_PART_W.carrier } as const;
-export function layoutRules(project: Pick<Project, "layoutRules">): { trunkingRoom: number; spareRail: number; markSpacing: number; doorEdge: number; doorThickness: number; clampW: number; plateW: number; carrierW: number } {
+export const LAYOUT_RULES = { trunkingRoom: 25, spareRail: 20, markSpacing: 15, doorEdge: 25, doorThickness: 2 } as const;
+export function layoutRules(project: Pick<Project, "layoutRules">): { trunkingRoom: number; spareRail: number; markSpacing: number; doorEdge: number; doorThickness: number } {
   const r = project.layoutRules ?? {};
   return {
     trunkingRoom: r.trunkingRoom ?? LAYOUT_RULES.trunkingRoom,
@@ -3340,9 +3150,6 @@ export function layoutRules(project: Pick<Project, "layoutRules">): { trunkingRo
     markSpacing: r.markSpacing ?? LAYOUT_RULES.markSpacing,
     doorEdge: r.doorEdge ?? LAYOUT_RULES.doorEdge,
     doorThickness: r.doorThickness ?? LAYOUT_RULES.doorThickness,
-    clampW: r.clampW ?? LAYOUT_RULES.clampW,
-    plateW: r.plateW ?? LAYOUT_RULES.plateW,
-    carrierW: r.carrierW ?? LAYOUT_RULES.carrierW,
   };
 }
 
@@ -3351,15 +3158,16 @@ export function layoutRules(project: Pick<Project, "layoutRules">): { trunkingRo
  * below them, an upright rail's to a run up beside them; the gap between their boxes, where they overlap along it. A
  * device with a clearance of its own on that side (v0.9 E142) is left to it (`inClearance`).
  */
-export function nearTrunking(page: Page, room: number, own?: (it: GaItem) => { clearAbove?: number; clearBelow?: number } | undefined): { rail: GaItem; run: GaItem; parts: { it: GaItem; gap: number }[] }[] {
+export function nearTrunking(page: Page, room: number, own?: (it: GaItem) => { clearAbove?: number; clearBelow?: number } | undefined, project?: Project): { rail: GaItem; run: GaItem; parts: { it: GaItem; gap: number }[] }[] {
   const out: { rail: GaItem; run: GaItem; parts: { it: GaItem; gap: number }[] }[] = [];
   const items = page.gaItems ?? [];
   const e = 0.01;
-  for (const f of railFill(page)) {
+  for (const f of railFill(page, project)) {
     const up = runsUp(f.rail);
     for (const run of items.filter((t) => t.kind === "trunking" && runsUp(t) === up)) {
       const parts: { it: GaItem; gap: number }[] = [];
-      for (const it of f.devices) {
+      // Its strips too (v0.9 E397), each as its `stripItem`.
+      for (const it of [...f.devices, ...f.strips.map(stripItem)].sort((a, b) => (up ? a.y - b.y : a.x - b.x))) {
         const along = up ? it.y < run.y + run.h - e && run.y < it.y + it.h - e : it.x < run.x + run.w - e && run.x < it.x + it.w - e;
         if (!along) continue;
         // Its top is at its head, or at its left on an upright rail, where it's turned (v0.8 E378).
@@ -3380,6 +3188,7 @@ export function inClearance(project: Project, page: Page): { it: GaItem; where: 
   const items = page.gaItems ?? [];
   const e = 0.01;
   const meets = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }) => a.x < b.x + b.w - e && b.x < a.x + a.w - e && a.y < b.y + b.h - e && b.y < a.y + a.h - e;
+  const strips = placedStrips(project, page).map(stripItem);
   for (const it of items) {
     if (it.kind !== "device") continue;
     const dev = gaItemDevice(project, it);
@@ -3391,7 +3200,8 @@ export function inClearance(project: Project, page: Page): { it: GaItem; where: 
       const zone = it.upright
         ? where === "above" ? { x: it.x - mm, y: it.y, w: mm, h: it.h } : { x: it.x + it.w, y: it.y, w: mm, h: it.h }
         : where === "above" ? { x: it.x, y: it.y - mm, w: it.w, h: mm } : { x: it.x, y: it.y + it.h, w: it.w, h: mm };
-      const over = items.filter((o) => o.id !== it.id && o.id !== own?.id && (o.kind === "device" || o.kind === "trunking" || o.kind === "rail" || o.kind === "earthbar") && meets(zone, o));
+      // A strip in it is said too (v0.9 E397), as its `stripItem`.
+      const over = [...items, ...strips].filter((o) => o.id !== it.id && o.id !== own?.id && (o.kind === "device" || o.kind === "trunking" || o.kind === "rail" || o.kind === "earthbar") && meets(zone, o));
       if (over.length) out.push({ it, where, mm, over });
     }
   }

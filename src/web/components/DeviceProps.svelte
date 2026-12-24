@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { CONNECTIONS, MODELS_3D, MOUNTINGS, MOUNTING_NAMES, TERMINAL_COLOURS, hasFront, noShaft, terminalColourStart } from "../../core/devices";
-  import { TERMINAL_KINDS, TERMINAL_KIND_SHORT, levelKinds, levelName, levelsOf } from "../../core/strips";
+  import { MODELS_3D, MOUNTINGS, MOUNTING_NAMES, hasFront, noShaft } from "../../core/devices";
   import type { Snippet } from "svelte";
   import { deviceChips, goesThrough, kindDrives, kindSection, type Drive } from "../../core/drives";
   import { positionCode } from "../../core/symbols";
@@ -97,7 +96,7 @@
     }
   }
 
-  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "pan" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "terminals" | "mounting" | "ownPlate" | "holdsMarker" | "model3d" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "handleW" | "proud" | "handleH" | "handleColours" | "builtInAux" | "auxBlockD" | "auxBlockPart" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "diWets" | "diReads" | "commons" | "doMaxA" | "outMaxA" | DrivenField>>;
+  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "pan" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "terminals" | "mounting" | "ownPlate" | "model3d" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "handleW" | "proud" | "handleH" | "handleColours" | "builtInAux" | "auxBlockD" | "auxBlockPart" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "diWets" | "diReads" | "commons" | "doMaxA" | "outMaxA" | DrivenField>>;
   /** One change, where the device lives: the library's device in the library, the project's in the project. */
   function save(patch: Patch) {
     if (lib) {
@@ -133,11 +132,7 @@
     const nums = terms.map((t) => Number(t.n)).filter((n) => Number.isInteger(n) && n > 0);
     setTerms([...terms, { n: String(nums.length ? Math.max(...nums) + 1 : 1) }]);
   }
-  const says = $derived.by(() => {
-    const s = deviceSays(dev?.kind ?? "", dev?.illuminated === true);
-    // A block with a fuse on a level under its upper one is rated too (v0.9 E103).
-    return dev?.below?.includes("fuseTerminal") ? { ...s, rated: true } : s;
-  });
+  const says = $derived(deviceSays(dev?.kind ?? "", dev?.illuminated === true));
   /** What it sets on its part (v0.8 E291): poles and ways have their own rows; the rest by block. */
   const drives = $derived(kindDrives(dev?.kind ?? "").filter((d) => d.field !== "poles" && d.field !== "ways"));
   /** Of those, what's electrical (v0.8 E290); the rest go in a block named for the kind. */
@@ -353,48 +348,6 @@
             <input class="mm" type="number" min="0" step="0.1" value={dev.d} onchange={(e) => save({ d: num(e.currentTarget.value) || 0 })} /> mm
           </span>
         </div>
-        {#if dev.kind === "endClamp"}
-          <!-- An end clamp that holds the strip's marker (v0.9 E179): the tag is drawn on it, and no carrier's needed. -->
-          <label class="row check" title="Ticked: the clamp holds the strip's own marker, so its tag is drawn on it, counted with the terminal markers, and no marker carrier is needed">
-            <input type="checkbox" checked={dev.holdsMarker === true} onchange={(e) => save({ holdsMarker: e.currentTarget.checked || undefined })} /> Holds the strip's marker
-          </label>
-        {/if}
-        {#if says.terminal}
-          <!-- A terminal's levels and conductor size (v0.8 E316): a block of two or three takes that many terminals that follow each other. -->
-          <label class="row" title="How many terminals one block takes, one above the other: two or three take that many terminals that follow each other on its strip, upper first; one left over leaves a level spare, and Check says so">Levels
-            <select value={String(dev.levels ?? 1)} onchange={(e) => save({ levels: Number(e.currentTarget.value) })}>
-              <option value="1">1</option><option value="2">2</option><option value="3">3</option>
-            </select>
-          </label>
-          {#if levelsOf(dev) > 1 && TERMINAL_KINDS.includes(dev.kind)}
-            <!-- Each level's kind (v0.9 E103): its upper one's is what it suits; a terminal on a level must be its kind. -->
-            {@const kinds = levelKinds(dev)}
-            {#each kinds as k, n (n)}
-              <label class="row" title={n ? "What the terminal on this level must be: a feed-through under a fuse or a disconnect, say" : "Its upper level: what it suits"}>{levelName(kinds.length, n)} level
-                <select value={k} onchange={(e) => { const v = e.currentTarget.value; const under = kinds.slice(1); save(n ? { below: under.map((x, i) => (i === n - 1 ? v : x)) } : { kind: v, below: under }); }}>
-                  {#each TERMINAL_KINDS as t (t)}<option value={t}>{TERMINAL_KIND_SHORT[t]}</option>{/each}
-                </select>
-              </label>
-            {/each}
-          {/if}
-          <label class="row" title="The largest conductor it takes, from the datasheet">Conductor size <span class="wh"><input class="short" type="number" min="0" step="any" value={dev.conductor ?? ""} placeholder="–" onchange={(e) => save({ conductor: num(e.currentTarget.value) || 0 })} /> mm²</span></label>
-          <!-- How it clamps (v0.9 E74): named on the pick list and the bill; Check warns with none. -->
-          <label class="row" title="How it clamps its conductors: named on the strip's pick list and the bill of materials, so the right part is picked; Check warns where it isn't set">Connection
-            <select value={dev.connection ?? ""} onchange={(e) => save({ connection: (e.currentTarget.value || undefined) as DeviceEntry["connection"] })}>
-              <option value="">Not set</option>
-              {#each CONNECTIONS as c (c.value)}<option value={c.value}>{c.label}</option>{/each}
-            </select>
-          </label>
-          {#if TERMINAL_KINDS.includes(dev.kind) && dev.kind !== "earthTerminal"}
-            <!-- Its colour (v0.9 E273): beige to start, a fuse terminal black (E283); in 3D, on its layout, on the pick
-                 list and its strip's lines. An earth terminal is green and yellow, with none to set. -->
-            <label class="row" title="Its colour as it's made: shown in 3D, on the layout and in the build pack, so the builder picks up the right one. Ferrule doesn't choose it or check it">Colour
-              <select value={dev.colour ?? terminalColourStart(dev.kind)} onchange={(e) => save({ colour: e.currentTarget.value })}>
-                {#each TERMINAL_COLOURS as c (c.code)}<option value={c.code}>{c.label}</option>{/each}
-              </select>
-            </label>
-          {/if}
-        {/if}
         {#if says.rated}
           <label class="row" title="What else prints with its rated current on the part: a curve, a breaking capacity">Prints <input value={dev.prints ?? ""} placeholder="e.g. type B" onchange={(e) => save({ prints: e.currentTarget.value })} /></label>
         {/if}

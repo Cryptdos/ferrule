@@ -16,9 +16,9 @@ describe("v0.9 E245: names on a layout", () => {
   test("inside its box at 1.8 mm, nothing's knocked out round it", () => {
     expect(layer).toContain("halo: size < SMALLEST && !insideAt(");
   });
-  test("a strip's name is on a plate over the strips, where its marker carrier is, and it has no tag across its terminals", () => {
+  test("a strip's name is on a plate over the strips, on its first bracket where it shows it there (v0.9 E405), and it has no tag across its terminals", () => {
     expect(layer).toContain('<rect class="stripplate"');
-    expect(layer).toContain('pieces.findIndex((q) => q.kind === "carrier")');
+    expect(layer).toContain('pieces.findIndex((q) => q.kind === "clamp")');
     expect(layer).toMatch(/\{#if !sp\?\.length\}\s*<text\s+class="tag"/);
     expect(layer.indexOf('class="stripplate"')).toBeGreaterThan(layer.indexOf('class="stripend"') === -1 ? 0 : layer.indexOf('class="stripend"'));
   });

@@ -8,7 +8,7 @@ import { buildDb01 } from "../bench/db01";
 import { buildKs01 } from "../bench/ks01";
 import { buildPack } from "./buildpack";
 import { deviceLabels, LABEL_COLS } from "./devicelabels";
-import { gaItemName, itemStrip } from "./ga";
+import { gaItemName } from "./ga";
 import { inventory } from "./inventory";
 import { panSeats } from "./pan";
 import type { Project } from "./model";
@@ -27,7 +27,8 @@ describe("v0.9 E253: device labels", () => {
       const laid = p.pages.filter((x) => x.surface && x.ga && x.ga.view !== "detail").flatMap((x) => x.gaItems ?? []);
       // A breaker on a pan's ways has none (v0.9 E286).
       const onWays = new Set(panSeats(p).filter((s) => s.seat.pole).map((s) => s.it.id));
-      const want = laid.filter((it) => it.kind === "device" && it.part !== "handle" && !itemStrip(p, it) && !onWays.has(it.id) && (it.refs?.length || it.module || it.tag) && gaItemName(p, it));
+      // A strip's on its rail, not an item (v0.9 E397), so isn't among them.
+      const want = laid.filter((it) => it.kind === "device" && it.part !== "handle" && !onWays.has(it.id) && (it.refs?.length || it.module || it.tag) && gaItemName(p, it));
       expect([name, want.filter((it) => !ids.includes(it.id)).map((it) => gaItemName(p, it))]).toEqual([name, []]);
       for (const l of labels) expect(l.tag.trim()).not.toBe("");
     }

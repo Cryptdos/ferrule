@@ -7,7 +7,6 @@
  * FORMAT_VERSION on.
  */
 import { isEquipmentKind, netPortsOf } from "./equipment";
-import type { StripSetup } from "./strips";
 import { PLATE_COLOURS, PLATE_HOLE_MM, PLATE_SYMBOLS, type PlateArrow, type PlateColour, type PlateSymbol } from "./plates";
 import { spreadBlock } from "./blocks";
 import { PLANT_VIEW_KEYS, labelWidthFor } from "./ops";
@@ -18,9 +17,11 @@ import { tidyPower } from "./modules";
 import { fitEarthBar, freeHandlesOutOfLine, syncDoorDevices } from "./ga";
 import { RELEASES_URL } from "./version";
 import { MAX_CONDITIONS } from "./interlocks";
-import { asStatus, type FinishingChecks, GENERIC_SHAPES, type GenericShape, NEW_PANEL, isDigitalVoltage, isSignal, sortDigital, isOutputType, SENSOR_KINDS, type SensorKind, PLANT_MARKS, PORT_KINDS, markLetters, TEXT_PLACES, type TextPlace, type DoorLegend, SUPPLY_SYSTEMS, type Jumper, type ConductorRole, type SupplySystem, roleSwitches, POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type ControllerSlot, type DesignTemplate, type ModuleInfo, type ModuleType, type PlantItem, type Expectation, type IoPoint, type Interlock, type Network, type NetSet, type PinInfo, type PointForm, cleanSize, DEFAULT_FINISHING_CHECKS, DEFAULT_INSPECTION_CHECKS, FINISHING_PARTS, FORMAT, FORMAT_VERSION, type Backups, BACKUP_LIMITS, DEFAULT_BACKUPS, type GaDim, type GaDimPoint, type GaItem, type Page, type Project, emptyInfo, EARTH_DIST, EARTH_BAR_THREADS, EARTH_BAR_WAYS, earthDistribution } from "./model";
+import { asStatus, type FinishingChecks, GENERIC_SHAPES, type GenericShape, NEW_PANEL, isDigitalVoltage, isSignal, sortDigital, isOutputType, SENSOR_KINDS, type SensorKind, PLANT_MARKS, PORT_KINDS, markLetters, TEXT_PLACES, type TextPlace, type DoorLegend, SUPPLY_SYSTEMS, type ConductorRole, type SupplySystem, roleSwitches, POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type ControllerSlot, type DesignTemplate, type ModuleInfo, type ModuleType, type PlantItem, type Expectation, type IoPoint, type Interlock, type Network, type NetSet, type PinInfo, type PointForm, cleanSize, DEFAULT_FINISHING_CHECKS, DEFAULT_INSPECTION_CHECKS, FINISHING_PARTS, FORMAT, FORMAT_VERSION, type Backups, BACKUP_LIMITS, DEFAULT_BACKUPS, type GaDim, type GaDimPoint, type GaItem, type Page, type Project, emptyInfo, EARTH_DIST, EARTH_BAR_THREADS, EARTH_BAR_WAYS, earthDistribution } from "./model";
 import { allowedRotation, canFlip, defaultParams, getSymbol, viewSides } from "./symbols";
 import { gaToSheet } from "./ga";
+import { HEIGHT_KEYS, TERM_SIZES, type TermFiguresOwn } from "./termrules";
+import type { RailStrip, StripJumper, StripSettings, TermBlock, TermConn, TermConnection, TermCover, TermFn, TermLevel, TermPiece } from "./model";
 import { MODULE_TYPES } from "./modules";
 import { colourCode, lampColour } from "./wirecolours";
 import { fieldEnd, wiresOffPart } from "./wires";
@@ -219,7 +220,7 @@ export function parseProject(input: unknown): Project {
       ...(pos(r.markSpacing) && (r.markSpacing as number) > 0 ? { markSpacing: r.markSpacing as number } : {}),
       ...(pos(r.doorEdge) ? { doorEdge: r.doorEdge as number } : {}),
       ...(pos(r.doorThickness) && (r.doorThickness as number) > 0 ? { doorThickness: r.doorThickness as number } : {}),
-      ...Object.fromEntries((["clampW", "plateW", "carrierW"] as const).flatMap((k) => (pos(r[k]) && (r[k] as number) > 0 ? [[k, r[k] as number]] : []))),
+      ...(isObj(r.terminals) ? termFiguresOf(r.terminals) : {}),
     };
     if (Object.keys(lr).length) project.layoutRules = lr;
   }
@@ -239,28 +240,17 @@ export function parseProject(input: unknown): Project {
   if (typeof input.logo === "string" && project.assets[input.logo]) project.logo = input.logo;
   const devices = parseProjectDevices(input.devices);
   if (devices.length) project.devices = devices;
-  // What sits round each strip (v0.8 E316): its ticks, each device where it's in the project.
+  // Each strip's settings and default block (v0.9 E405), by its name.
   if (isObj(input.strips)) {
-    const dev = (v: unknown) => (typeof v === "string" && devices.some((d) => d.id === v) ? v : undefined);
-    const side = (v: unknown) => (v === "left" || v === "right" || v === "both" ? v : undefined);
-    const out: Record<string, StripSetup> = {};
+    const out: Record<string, StripSettings> = {};
     for (const [k, v] of Object.entries(input.strips)) {
       if (!k || !isObj(v)) continue;
-      const o = v as Record<string, unknown>;
-      const st: StripSetup = {
-        ...(side(o.clamps) ? { clamps: side(o.clamps) } : {}),
-        ...(dev(o.clampDevice) ? { clampDevice: dev(o.clampDevice) } : {}),
-        ...(side(o.carrier) ? { carrier: side(o.carrier) } : {}),
-        ...(dev(o.carrierDevice) ? { carrierDevice: dev(o.carrierDevice) } : {}),
-        ...(o.plates === true ? { plates: true as const } : {}),
-        ...(dev(o.plateDevice) ? { plateDevice: dev(o.plateDevice) } : {}),
-        // The end plates taken off by hand (v0.9 E344).
-        ...(Array.isArray(o.platesOff) && o.platesOff.some((x) => typeof x === "string" && x) ? { platesOff: [...new Set(o.platesOff.filter((x): x is string => typeof x === "string" && !!x))] } : {}),
-      };
+      const st = stripSettingsFrom(v);
       if (Object.keys(st).length) out[k] = st;
     }
     if (Object.keys(out).length) project.strips = out;
   }
+  if (input.groupMarkers === true) project.groupMarkers = true;
   // The panel (v0.9 E85): its size and its internal walls.
   if (isObj(input.panel)) {
     const o = input.panel as Record<string, unknown>;
@@ -273,19 +263,6 @@ export function parseProject(input: unknown): Project {
   }
   // A door handle placed out of line with its body reads as freed (v0.8 E115): nothing moves by itself.
   freeHandlesOutOfLine(project);
-  // Jumpers (v0.9 E75): each over two or more terminals by id, its device where it's in the project. Check says
-  // where one no longer fits the drawing.
-  if (Array.isArray(input.jumpers)) {
-    const out: Jumper[] = [];
-    for (const v of input.jumpers) {
-      if (!isObj(v)) continue;
-      const o = v as Record<string, unknown>;
-      const ts = Array.isArray(o.terminals) ? [...new Set(o.terminals.filter((t): t is string => typeof t === "string" && !!t))] : [];
-      if (typeof o.id !== "string" || !o.id || ts.length < 2) continue;
-      out.push({ id: o.id, terminals: ts, ...(typeof o.device === "string" && devices.some((d) => d.id === o.device) ? { device: o.device } : {}) });
-    }
-    if (out.length) project.jumpers = out;
-  }
   if (input.useDeviceLibrary === false) project.useDeviceLibrary = false;
   project.conductors = parseConductors(input.conductors);
   // A wire on a terminal its part no longer has (v0.8 E76), from a file saved before such wires went with
@@ -318,8 +295,8 @@ export function parseDesignTemplate(v: unknown): DesignTemplate {
 }
 
 /** A template, from a project file or a library file. */
-/** A template's wires' own sizes and cables, and its jumpers (v0.9 E230). */
-function templateWiring(t: Record<string, unknown>): Pick<Project["templates"][number], "sizes" | "jumpers"> {
+/** A template's wires' own sizes and cables (v0.9 E230). */
+function templateWiring(t: Record<string, unknown>): Pick<Project["templates"][number], "sizes"> {
   const sizes: NonNullable<Project["templates"][number]["sizes"]> = {};
   if (isObj(t.sizes))
     for (const [id, v] of Object.entries(t.sizes)) {
@@ -327,11 +304,7 @@ function templateWiring(t: Record<string, unknown>): Pick<Project["templates"][n
       const own = { ...(typeof v.size === "string" && v.size ? { size: v.size } : {}), ...(typeof v.cable === "string" && v.cable ? { cable: v.cable } : {}) };
       if (Object.keys(own).length) sizes[id] = own;
     }
-  const jumpers = arr(t.jumpers).filter(isObj).flatMap((j) => {
-    const terminals = [...new Set(arr(j.terminals).filter((x): x is string => typeof x === "string" && !!x))];
-    return terminals.length > 1 ? [{ terminals, ...(typeof j.device === "string" && j.device ? { device: j.device } : {}) }] : [];
-  });
-  return { ...(Object.keys(sizes).length ? { sizes } : {}), ...(jumpers.length ? { jumpers } : {}) };
+  return Object.keys(sizes).length ? { sizes } : {};
 }
 
 export function parseTemplate(t: Record<string, unknown>, i = 0): Project["templates"][number] {
@@ -878,8 +851,8 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
       ...(it.part === "handle" ? { part: "handle" as const, ...(it.free === true ? { free: true as const } : {}) } : {}),
       ...(typeof it.text === "string" ? { text: it.text } : {}),
       ...(typeof it.tag === "string" && it.tag.trim() ? { tag: it.tag.trim() } : {}),
-      ...(typeof it.strip === "string" && it.strip ? { strip: it.strip } : {}),
-      ...(Array.isArray(it.seen) ? { seen: it.seen.filter((r): r is string => typeof r === "string") } : {}),
+      // A rail's terminal strips (v0.9 E397).
+      ...(it.kind === "rail" ? railStripsOf(it.strips) : {}),
       ...(typeof it.cutout === "string" && it.cutout.trim() ? { cutout: it.cutout.trim() } : {}),
       ...(typeof it.textMm === "number" && it.textMm > 0 ? { textMm: it.textMm } : {}),
       ...(it.kind === "label" && (TEXT_PLACES as readonly unknown[]).includes(it.textAt) ? { textAt: it.textAt as TextPlace } : {}),
@@ -991,4 +964,109 @@ function legendPlateOf(v: unknown): { legendPlate?: GaItem["legendPlate"] } {
     ...(typeof o.text2Mm === "number" && o.text2Mm > 0 ? { text2Mm: o.text2Mm } : {}),
   };
   return Object.keys(lp).length ? { legendPlate: lp } : {};
+}
+
+// ---------------------------------------------------------------------------
+// Terminal strips as data on their rails (v0.9 E397, E398, E405, E399)
+
+const TERM_FNS: readonly TermFn[] = ["feed", "fuse", "disconnect", "earth"];
+const TERM_CONNS: readonly TermConn[] = ["f1", "f2", "p1", "p2"];
+const COVERS: readonly TermCover[] = ["clip", "marker", "group"];
+const posNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v > 0;
+
+/** A block's own setup, as a block or a strip's default block holds it: each where it's given and sensible. */
+function blockSetupFrom(o: Record<string, unknown>): Omit<TermBlock, "id" | "kind"> {
+  const levels = arr(o.levels)
+    .filter(isObj)
+    .slice(0, 3)
+    .map((l): TermLevel => {
+      const on: Partial<Record<TermConn, string>> = {};
+      if (isObj(l.on)) for (const c of TERM_CONNS) if (typeof l.on[c] === "string" && l.on[c]) on[c] = l.on[c] as string;
+      const conns = l.conns === 3 || l.conns === 4 ? l.conns : undefined;
+      return {
+        fn: TERM_FNS.includes(l.fn as TermFn) ? (l.fn as TermFn) : "feed",
+        ...(conns ? { conns } : {}),
+        ...(conns === 3 && l.twoOn === "panel" ? { twoOn: "panel" as const } : {}),
+        ...(Object.keys(on).length ? { on } : {}),
+      };
+    });
+  return {
+    levels: levels.length ? levels : [{ fn: "feed" }],
+    ...(posNum(o.size) ? { size: o.size } : {}),
+    ...(o.connection === "push" || o.connection === "screw" ? { connection: o.connection } : {}),
+    ...(typeof o.colour === "string" && o.colour ? { colour: o.colour } : {}),
+    ...(COVERS.includes(o.cover as TermCover) ? { cover: o.cover as TermCover } : {}),
+    ...(typeof o.note === "string" && o.note.trim() ? { note: o.note } : {}),
+    ...(o.linked === true ? { linked: true as const } : {}),
+    ...(typeof o.part === "string" && o.part.trim() ? { part: o.part.trim() } : {}),
+  };
+}
+
+/** A rail's terminal strips (v0.9 E397): each its blocks and gaps, and its jumpers across blocks it holds. */
+function railStripsOf(v: unknown): Pick<GaItem, "strips"> {
+  const out: RailStrip[] = [];
+  for (const s of arr(v).filter(isObj)) {
+    if (typeof s.strip !== "string" || !s.strip) continue;
+    const pieces: TermPiece[] = [];
+    const ids = new Set<string>();
+    for (const p of arr(s.pieces).filter(isObj)) {
+      if (typeof p.id !== "string" || !p.id || ids.has(p.id)) continue;
+      ids.add(p.id);
+      if (p.kind === "gap") pieces.push({ id: p.id, kind: "gap", len: typeof p.len === "number" && Number.isFinite(p.len) && p.len >= 0 ? p.len : 10 });
+      else if (p.kind === "block") pieces.push({ id: p.id, kind: "block", ...blockSetupFrom(p) });
+    }
+    const blocks = new Set(pieces.filter((p) => p.kind === "block").map((p) => p.id));
+    const jumpers: StripJumper[] = arr(s.jumpers)
+      .filter(isObj)
+      .filter((j) => typeof j.id === "string" && blocks.has(j.from as string) && blocks.has(j.to as string) && j.from !== j.to && typeof j.level === "number" && Number.isInteger(j.level) && j.level >= 0)
+      .map((j) => ({
+        id: j.id as string,
+        from: j.from as string,
+        to: j.to as string,
+        level: j.level as number,
+        ...(j.channel === 2 ? { channel: 2 as const } : {}),
+        ...(j.side === "field" || j.side === "panel" ? { side: j.side } : {}),
+        ...(Array.isArray(j.out) && j.out.some((x) => blocks.has(x as string)) ? { out: [...new Set(j.out.filter((x): x is string => typeof x === "string" && blocks.has(x)))] } : {}),
+      }));
+    out.push({ strip: s.strip, at: typeof s.at === "number" && Number.isFinite(s.at) && s.at >= 0 ? s.at : 0, pieces, ...(jumpers.length ? { jumpers } : {}) });
+  }
+  return out.length ? { strips: out } : {};
+}
+
+/** A strip's settings (v0.9 E405): each where it's given and sensible. */
+function stripSettingsFrom(o: Record<string, unknown>): StripSettings {
+  return {
+    ...(o.connection === "push" || o.connection === "screw" ? { connection: o.connection } : {}),
+    ...(posNum(o.size) ? { size: o.size } : {}),
+    ...(typeof o.colour === "string" && o.colour ? { colour: o.colour } : {}),
+    ...(o.markers === "panel" ? { markers: "panel" as const } : {}),
+    ...(typeof o.group === "boolean" ? { group: o.group } : {}),
+    ...(isObj(o.dflt) ? { dflt: blockSetupFrom(o.dflt) } : {}),
+  };
+}
+
+/** The terminal table's figures typed over in the rules of thumb (v0.9 E399): each a positive number where given. */
+function termFiguresOf(r: Record<string, unknown>): { terminals?: TermFiguresOwn } {
+  const t: TermFiguresOwn = {};
+  const table = (v: unknown, keys: string[]) => {
+    if (!isObj(v)) return undefined;
+    const out: Partial<Record<TermConnection, Record<string, number>>> = {};
+    for (const c of ["push", "screw"] as const) {
+      const row = v[c];
+      if (!isObj(row)) continue;
+      const kept = Object.fromEntries(Object.entries(row).filter(([k, n]) => keys.includes(k) && posNum(n)));
+      if (Object.keys(kept).length) out[c] = kept as Record<string, number>;
+    }
+    return Object.keys(out).length ? out : undefined;
+  };
+  const w = table(r.width, TERM_SIZES.map(String));
+  if (w) t.width = w;
+  const fw = table(r.fusedWidth, TERM_SIZES.map(String));
+  if (fw) t.fusedWidth = fw;
+  const h = table(r.height, [...HEIGHT_KEYS]);
+  if (h) t.height = h as TermFiguresOwn["height"];
+  for (const k of ["bracket", "plate", "partition"] as const) if (posNum(r[k])) t[k] = r[k] as number;
+  if (typeof r.tolerance === "number" && Number.isFinite(r.tolerance) && r.tolerance >= 0) t.tolerance = r.tolerance;
+  if (r.markers === "panel" || r.markers === "field") t.markers = r.markers;
+  return Object.keys(t).length ? { terminals: t } : {};
 }

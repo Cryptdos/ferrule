@@ -13,8 +13,8 @@
  * number of each conductor that still exists (matched by the terminals it
  * shares with its old self), so numbers don't jump about while drawing.
  *
- * A jumper across neighbouring terminals of a strip joins their conductors
- * (v0.9 E152), as a wire between them would.
+ * A strip's jumper joins nothing here (v0.9 E398, turning v0.9 E152 round):
+ * the drawing says what exists, so a link is drawn as a wire.
  */
 import { EARTH_DIST, type Conductor, type Distribution, type Element, type Page, type Project, type Segment, type TerminalRef, newId, sizeText } from "./model";
 import { fieldEnd, isOnEarth } from "./wires";
@@ -35,10 +35,10 @@ const unkey = (k: string): TerminalRef => k.split("\u0000") as TerminalRef;
  * Simulate: Simulate leaves the bridges of the parts `unbridged` says out, so
  * an openable terminal's two sides are pieces of their own.
  *
- * A jumper joins its terminals as a wire would (v0.9 E152), on one side of them: their panel side, where it's drawn
- * (E104), or their other where that's the side they already share. It matters only for a terminal that opens.
+ * A jumper joins nothing here since v0.9 E398: the drawing says what exists, its wires included, and a strip's jumpers
+ * are made in the *Terminals* window.
  */
-export function joinGroups(project: Project, unbridged?: (el: Element) => boolean): { groups: string[][]; segKey: Map<string, string>; jumpers: Map<string, TerminalRef[]> } {
+export function joinGroups(project: Project, unbridged?: (el: Element) => boolean): { groups: string[][]; segKey: Map<string, string> } {
   const uf = new UnionFind();
   /** Segment id → a terminal key on it, to label the segment afterwards. */
   const segKey = new Map<string, string>();
@@ -65,21 +65,6 @@ export function joinGroups(project: Project, unbridged?: (el: Element) => boolea
     }
   }
 
-  // Jumpers (v0.9 E152): each joins the terminals it goes across that are still on the drawing.
-  const jumpers = new Map<string, TerminalRef[]>();
-  for (const j of project.jumpers ?? []) {
-    const ts = j.terminals.filter((id) => parts.get(id)?.symbol === "terminal");
-    if (ts.length < 2) continue;
-    const shared = (side: string) => ts.every((id) => uf.has(key([id, side])) && uf.find(key([id, side])) === uf.find(key([ts[0]!, side])));
-    const side = shared("2") && !shared("1") ? "2" : "1";
-    const ends = ts.map((id): TerminalRef => [id, side]);
-    for (const e of ends) {
-      uf.union(key(ends[0]!), key(e));
-      wired.set(e[0], (wired.get(e[0]) ?? new Set()).add(side));
-    }
-    jumpers.set(j.id, ends);
-  }
-
   // Pass the potential through terminal blocks, rails and busbars.
   for (const [elId, names] of wired) {
     const el = parts.get(elId);
@@ -102,7 +87,7 @@ export function joinGroups(project: Project, unbridged?: (el: Element) => boolea
       }
     }
   }
-  return { groups: uf.groups().sort((a, b) => a[0]!.localeCompare(b[0]!)), segKey, jumpers };
+  return { groups: uf.groups().sort((a, b) => a[0]!.localeCompare(b[0]!)), segKey };
 }
 
 /**

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { newProject, type Project } from "./model";
 import { addElement, addGaItem } from "./ops";
 import { getSymbol } from "./symbols";
-import { terminalSuits } from "./strips";
+import { terminalFn } from "./strips";
 import { panel3d, proudOf } from "./panel3d";
 import { buildKs01 } from "../bench/ks01";
 
@@ -28,12 +28,13 @@ describe("v0.9 E78: no switched fuse terminal; a fused terminal is the one that 
     const def = getSymbol("terminal")!.params.find((x) => x.key === "function")!;
     expect(def.options!.map((o) => o.value)).toEqual(["plain", "fuse", "disconnect", "earth"]);
   });
-  test("strips, layout sizes and the schedules agree: fused is fused, a knife a disconnect terminal", () => {
+  test("a terminal's function is its level's on the strip (v0.9 E397): fused is fused, a knife a disconnect", () => {
     const p: Project = newProject("x");
     const pg = p.pages[0]!.id;
     const f = addElement(p, pg, "terminal", [10, 10], { params: { function: "fuse" } });
     const k = addElement(p, pg, "terminal", [20, 10], { params: { function: "disconnect" } });
-    expect([terminalSuits(f), terminalSuits(k)]).toEqual(["fuseTerminal", "disconnectTerminal"]);
+    const t = addElement(p, pg, "terminal", [30, 10]);
+    expect([terminalFn(f), terminalFn(k), terminalFn(t)]).toEqual(["fuse", "disconnect", "feed"]);
     void addGaItem;
   });
 });

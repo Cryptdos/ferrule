@@ -24,16 +24,20 @@ describe("v0.9 E9: three layout checks, each a figure to set", () => {
     expect(() => setLayoutRules(p, { spareRail: 120 })).toThrow(/0 to 100/);
   });
 
-  test("room from trunking: KS-01's Q14-6 22.5 mm under the run across; the figure at 20, the line gone", () => {
+  test("room from trunking: on KS-01's rail 3, nothing nearer than 25 mm; the figure at 30, X0 and the row under the run; at 20, gone", () => {
     const { project: p } = buildKs01(null);
-    expect(lines(p, ROOM)).toEqual(["info: Backplate C2: rail 3: Q14-6 (22.5 mm) nearer than 25 mm to trunking"]);
+    // X0 is longer since v0.9 E397, so the row after it moved along, Q14-6 out from under the run (it was 22.5 mm).
+    expect(lines(p, ROOM)).toEqual([]);
+    setLayoutRules(p, { trunkingRoom: 30 });
+    expect(lines(p, ROOM)).toEqual(["info: Backplate C2: rail 3: X0 (28.8 mm), Q1-5 (25 mm), F1-16 (25 mm), F9-61 (25 mm) nearer than 30 mm to trunking"]);
     setLayoutRules(p, { trunkingRoom: 20 });
     expect(lines(p, ROOM)).toEqual([]);
   });
 
   test("spare rail: rails 2 and 3 with less than 20% free; the figure at 0, the lines gone", () => {
     const { project: p } = buildKs01(null);
-    expect(lines(p, SPARE)).toEqual(["info: Backplate C2: rail 3: 11% spare, less than 20%", "info: Backplate C2: rail 2: 2% spare, less than 20%"]);
+    // Rail 3 holds X0, longer since v0.9 E397, counted with its parts.
+    expect(lines(p, SPARE)).toEqual(["info: Backplate C2: rail 3: 5% spare, less than 20%", "info: Backplate C2: rail 2: 2% spare, less than 20%"]);
     setLayoutRules(p, { spareRail: 0 });
     expect(lines(p, SPARE)).toEqual([]);
   });

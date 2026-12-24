@@ -50,10 +50,10 @@ describe("v0.9 E361: a strip's numbers on one line, a block's levels stacked on 
     // The lower level's colour on its step.
     expect(ss.some((s) => s.t === "box" && s.c === "#2b62b8")).toBe(true);
   });
-  test("drawn: the layout, the strip window and the pack read the one line; the knife a blade", () => {
+  test("drawn: the layout and the pack read the one line; the knife a blade (the strip window went with v0.9 E397)", () => {
     expect(web("GaLayer.svelte")).toContain("stripLine(");
     expect(web("GaLayer.svelte")).not.toContain("[0.13, 0.87, 0.3][n]");
-    expect(web("StripDrawing.svelte")).toContain("blockLine(");
+    expect(() => web("StripDrawing.svelte")).toThrow();
     expect(web("PackPrint.svelte")).toContain("blockLine(");
     expect(web("PackPrint.svelte")).not.toContain("Each level's band (v0.9 E103)");
   });

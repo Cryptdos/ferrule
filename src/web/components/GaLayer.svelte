@@ -5,8 +5,6 @@
   import type { Element, GaItem, Page, Project } from "../../core/model";
   import { plantLabel } from "../../core/model";
   import {
-    itemStrip,
-    stripPartPieces,
     GA_ORIGIN,
     cutoutText,
     cutoutString,
@@ -43,7 +41,6 @@
     sheetLeaves,
     sheetPanes,
     shownPane,
-    stripLabel,
     plateTextLayout,
     doorDeviceLayout,
     throughPlate,
@@ -76,8 +73,8 @@
   import { lampGlow } from "../lamps";
   import { deviceById, doorCutout, gaWords, lampColourOf, railNumber } from "../../core/ga";
   import { LAYOUT_COLOURS, inkFor } from "../../core/models3d";
-  import { terminalColour } from "../../core/devices";
-  import { levelKinds, terminalSuits, type StripPiece } from "../../core/strips";
+  import { jumperSpan, placedStripOf, placedStrips, stripItem, stripSettingsOf, type PlacedStrip } from "../../core/strips";
+  import { jumpersOn } from "../../core/jumpers";
   import { blockLine, stripLine } from "../../core/stripnums";
   import { barColour } from "../../core/wirecolours";
   import GaLayer from "./GaLayer.svelte";
@@ -151,8 +148,8 @@
   const W = $derived(u(frame.w));
   const H = $derived(u(frame.h));
   const byId = $derived(new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e]))));
-  const drawn = $derived(
-    drawnGaItems(project, page).map((d): DrawnGaItem => {
+  const drawn = $derived.by(() => {
+    const items = drawnGaItems(project, page).map((d): DrawnGaItem => {
       const p = preview?.get(d.it.id);
       if (!p) return d;
       if (d.own) return { ...d, it: p };
@@ -162,8 +159,12 @@
         return { ...d, it: { ...d.it, x: W - p.x - p.w, y: p.y } };
       }
       return d;
-    }),
-  );
+    });
+    // Each rail's terminal strips (v0.9 E397), drawn with the parts, over their rails: from the rail, never picked here.
+    const strips = placedStrips(project, page).map((ps): DrawnGaItem => ({ it: stripItem(ps), own: false, back: false }));
+    const at = items.findIndex((d) => d.it.kind !== "label" && d.it.kind !== "trunking" && d.it.kind !== "rail" && d.it.kind !== "earthbar" && d.it.kind !== "assembly");
+    return at < 0 ? [...items, ...strips] : [...items.slice(0, at), ...strips, ...items.slice(at)];
+  });
   const door = $derived(isDoorView(ga.view));
   /** A side (v0.9 E4), seen from outside: the panel's front at its left on the right side, at its right on the left. */
   const side = $derived(isSideView(ga.view));
@@ -197,10 +198,11 @@
       if (m && !m.module) return plantLabel(m); // plant in the panel (v0.4.x T3)
       return m?.module ? `${m.tag || `${m.prefix || "A"}?`} ${moduleTypeName(m.module)}` : "(deleted)";
     }
+    // A strip on its rail (v0.9 E397): its name.
+    const ps = placedStripOf(it);
+    if (ps) return ps.rs.strip;
     const els = (it.refs ?? []).map((r) => byId.get(r)).filter((e) => !!e);
     if (!els.length) return it.refs?.length ? "(deleted)" : "";
-    // A strip: its name, and its range once it's split (v0.4.x T4).
-    if (els[0]!.symbol === "terminal") return stripLabel(project, it) ?? String(els[0]!.params.strip ?? "X1");
     // By its name with *Names* on (v0.8 E381): its legend, else its label, else its tag.
     // A door device is as it is either way: its text is its legend or label already (R13, E375).
     if (names && !doorDevicePart(project, it)) {
@@ -243,12 +245,45 @@
   const camOf = (it: GaItem) => camSize(project, it);
   /** A tag's width as the canvas measures it (`fitLabel`'s). */
   const measureTag = (t: string, size: number) => Math.max(1, t.length) * CHAR * size;
-  /** Each jumpered terminal's place on its jumper (v0.9 E375): whether it's the jumper's first and its last. */
-  const jumperEnds = $derived(new Map((project.jumpers ?? []).flatMap((j) => j.terminals.map((t, i) => [t, { first: i === 0, last: i === j.terminals.length - 1 }] as const))));
-  /** A block's levels' kinds, upper first: its terminals', a spare level's from its device (v0.9 E361). */
-  const blockKinds = (q: StripPiece): string[] => Array.from({ length: Math.max(1, q.levels) }, (_, n) => (q.terminals[n] ? terminalSuits(q.terminals[n]!) : q.device ? (levelKinds(q.device)[n] ?? "terminal") : "terminal"));
-  /** A level's band on its step (v0.9 E361), as fractions of the block's length across the strip, the field side's and the panel side's. */
-  const levelBand = (i: number, n: number): [number, number] => [0.22 - (0.22 * (i + 1)) / n, 0.24 - (0.24 * i) / n];
+  /** A strip's piece as it's drawn on a layout (v0.9 E397): what it is, its length along the rail, each level's number,
+   * kind and jumpers (v0.9 E375), and its colour. A bracket is drawn as an end was. */
+  interface DrawPiece {
+    kind: "clamp" | "plate" | "gap" | "block";
+    w: number;
+    levels: number;
+    terminals: (Element | undefined)[];
+    kinds: string[];
+    colour: string;
+    jumps: { level: number; first: boolean; last: boolean }[];
+  }
+  const KIND_OF: Record<string, string> = { feed: "terminal", fuse: "fuseTerminal", disconnect: "disconnectTerminal", earth: "earthTerminal" };
+  /** A strip's runs, gap to gap: where each starts along it and its length, in the pieces' mm. */
+  function runsOf(sp: DrawPiece[]): { from: number; len: number }[] {
+    const out: { from: number; len: number }[] = [];
+    let at = 0;
+    for (const q of sp) {
+      if (q.kind === "gap") at += q.w;
+      else {
+        const last = out[out.length - 1];
+        if (last && Math.abs(last.from + last.len - at) < 1e-6) last.len += q.w;
+        else out.push({ from: at, len: q.w });
+        at += q.w;
+      }
+    }
+    return out;
+  }
+  function stripPieces(ps: PlacedStrip): DrawPiece[] {
+    return ps.pieces.map((p) => {
+      const b = p.piece?.kind === "block" ? p.piece : undefined;
+      const jumps = b
+        ? jumpersOn(ps.rs, b.id).map((j) => {
+            const span = jumperSpan(ps.rs, j).blocks;
+            return { level: j.level, first: span[0]?.id === b.id, last: span[span.length - 1]?.id === b.id };
+          })
+        : [];
+      return { kind: p.kind === "bracket" ? "clamp" : p.kind, w: p.w, levels: Math.max(1, b?.levels.length ?? 1), terminals: p.terminals, kinds: p.fns.map((f) => KIND_OF[f] ?? "terminal"), colour: p.colour, jumps };
+    });
+  }
   function fitLabel(text: string, w: number, h: number, best = BEST): { size: number; vertical: boolean; halo: boolean } {
     const n = Math.max(1, text.length);
     const fits = (len: number, across: number) => Math.min(best, (len * 0.9) / (n * CHAR), across * 1.15);
@@ -276,7 +311,8 @@
   }
   /** A strip's name plate (v0.9 E245): its middle, its size and which way it reads, in the sheet's units. */
   function stripPlate(it: GaItem): { text: string; cx: number; cy: number; w: number; h: number; size: number; up: boolean } | null {
-    const pieces = stripPartPieces(project, it.refs ?? []);
+    const ps = placedStripOf(it);
+    const pieces = ps ? stripPieces(ps) : [];
     const text = label(it);
     if (!pieces.length || !text) return null;
     const up = !!it.upright;
@@ -285,13 +321,16 @@
     const size = screen ? Math.min(BEST, (deep * 0.4) / (CAP_HEIGHT + 0.5)) : BEST;
     const w = textWidth(text, size) + size * 0.7;
     const h = size * (CAP_HEIGHT + 0.5);
+    // In its middle, or on its first bracket where it's a group marker (v0.9 E405).
     const total = pieces.reduce((a, q) => a + q.w, 0) || 1;
-    const at = pieces.findIndex((q) => q.kind === "carrier");
+    const at = ps && stripSettingsOf(project, ps.rs.strip).group ? pieces.findIndex((q) => q.kind === "clamp") : -1;
     const mid = at < 0 ? len / 2 : (len * (pieces.slice(0, at).reduce((a, q) => a + q.w, 0) + pieces[at]!.w / 2)) / total;
-    // Kept on the strip, where it's long enough for it; one of a terminal or two reads across its rail, so it's least over what's beside it.
-    const along = w >= len ? len / 2 : Math.max(w / 2, Math.min(len - w / 2, mid));
+    // Kept on the strip, where it's long enough for it; one of a terminal or two reads across its rail, so it's least over
+    // what's beside it, and its length along the strip is then its height: a group marker stays on its bracket so.
     const short = w > len && deep >= w;
-    // With no carrier, by its field side, clear of the numbers' line along the middle (v0.9 E361).
+    const ext = short ? h : w;
+    const along = ext >= len ? len / 2 : Math.max(ext / 2, Math.min(len - ext / 2, mid));
+    // Not on a bracket, by its field side, clear of the numbers' line along the middle (v0.9 E361).
     const across = at < 0 ? Math.min(deep / 2, h / 2 + deep * 0.06) : deep / 2;
     return { text, cx: X(it.x) + (up ? across : along), cy: Y(it.y) + (up ? along : across), w, h, size, up: short ? !up : up };
   }
@@ -858,11 +897,12 @@
         <!-- On a pan assembly's way (v0.9 E153) it reads across, as its devices' fronts do. -->
         {@const seat = seats.get(it.id)}
         {@const fit = it.upright && !seat?.pole ? fitUp(text, w, h) : fitLabel(text, w, h)}
-        {@const sp = itemStrip(project, it) ? stripPartPieces(project, it.refs ?? []) : null}
+        {@const ps = placedStripOf(it)}
+        {@const sp = ps ? stripPieces(ps) : null}
         <!-- A distribution block in the colour of what it carries (v0.9 E273), as in 3D: it has one to set. -->
         {@const one = n === 1 && !sp?.length ? byId.get(it.refs![0]!) : undefined}
         {@const bc = one?.symbol === "busbar" ? LAYOUT_COLOURS.conductor(barColour(project, one)) : undefined}
-        <rect class="device" {x} {y} width={w} height={h} style:fill={bc} />
+        {#if !sp}<rect class="device" {x} {y} width={w} height={h} style:fill={bc} />{/if}
         {#if live}
           <!-- Live in Simulate (v0.9 E11): its coil energised, lit; flagged by hand, its flag; a breaker's, fuse's or
                isolator's body, I where it's closed and 0 where it's open, its box greyed open. Nothing of its own: it's
@@ -913,19 +953,27 @@
           {@const along = across ? w : h}
           {@const total = sp.reduce((a, q) => a + q.w, 0) || 1}
           <!-- The strip's numbers read one way (v0.9 E361): turned along its blocks where any must. -->
-          {@const line = stripLine(sp.filter((q) => q.kind === "block").map((q) => ({ words: q.terminals.map((t) => terminalWord(t)), kinds: [], along: ((across ? w : h) * q.w) / total })), across ? h : w, measureTag, BEST)}
+          {@const line = stripLine(sp.filter((q) => q.kind === "block").map((q) => ({ words: q.terminals.map((t) => (t ? terminalWord(t) : "")), kinds: [], along: ((across ? w : h) * q.w) / total })), across ? h : w, measureTag, BEST)}
+          <!-- Each run outlined by itself (v0.9 E397): a gap between runs is left empty. -->
+          {#each runsOf(sp) as run (run.from)}
+            {@const a = (along * run.from) / total}
+            {@const len = (along * run.len) / total}
+            {#if across}<rect class="device" x={x + a} {y} width={len} height={h} />{:else}<rect class="device" {x} y={y + a} width={w} height={len} />{/if}
+          {/each}
           {#each sp as q, i (i)}
             {@const a = (along * sp.slice(0, i).reduce((acc, r) => acc + r.w, 0)) / total}
             {@const len = (along * q.w) / total}
-            {@const shade = q.kind === "clamp" || q.kind === "plate" ? "stripend" : q.kind === "carrier" ? "carrier" : q.terminals[0]?.params.function === "earth" ? "earth" : ""}
-            <!-- Each terminal in its colour from its device (v0.9 E273): beige to start, a fuse terminal black. -->
-            {@const tc = !shade && q.kind === "block" && q.terminals[0] ? LAYOUT_COLOURS.terminal(terminalColour(q.device, terminalSuits(q.terminals[0]))) : undefined}
-            {#if shade}
+            {@const shade = q.kind === "clamp" || q.kind === "plate" ? "stripend" : q.kind === "block" && q.kinds[0] === "earthTerminal" ? "earth" : ""}
+            <!-- Each block in its own colour (v0.9 E397): beige to start, any other the designer's (C7). -->
+            {@const tc = !shade && q.kind === "block" ? LAYOUT_COLOURS.terminal(q.colour) : undefined}
+            {#if q.kind === "gap"}
+              <!-- Room left on the rail: nothing drawn. -->
+            {:else if shade}
               {#if across}<rect class={shade} x={x + a} {y} width={len} height={h} />{:else}<rect class={shade} {x} y={y + a} width={w} height={len} />{/if}
             {:else if tc}
               {#if across}<rect class="tcol" x={x + a} {y} width={len} height={h} style:fill={tc} />{:else}<rect class="tcol" {x} y={y + a} width={w} height={len} style:fill={tc} />{/if}
             {/if}
-            {#if i > 0}
+            {#if i > 0 && q.kind !== "gap" && sp[i - 1]!.kind !== "gap"}
               {#if across}<line class="slice" x1={x + a} y1={y} x2={x + a} y2={y + h} />{:else}<line class="slice" x1={x} y1={y + a} x2={x + w} y2={y + a} />{/if}
             {/if}
             {#if q.kind === "block"}
@@ -935,22 +983,12 @@
               {@const deep = across ? h : w}
               {@const cx = across ? x + a + len / 2 : x + w / 2}
               {@const cy = across ? y + h / 2 : y + a + len / 2}
-              {@const kinds = blockKinds(q)}
-              {@const bl = blockLine({ words: q.terminals.map((t) => terminalWord(t)), kinds, along: len, jumped: q.terminals.map((t) => jumperEnds.has(t.id)), deep }, line.size, line.turned, measureTag)}
+              {@const kinds = q.kinds}
+              {@const bl = blockLine({ words: q.terminals.map((t) => (t ? terminalWord(t) : "")), kinds, along: len, jumped: kinds.map((_, n) => q.jumps.some((j) => j.level === n)), deep }, line.size, line.turned, measureTag)}
               <g transform={across ? undefined : `rotate(-90 ${cx} ${cy})`}>
-                {#if q.levels > 1}
-                  {#each kinds as k, n (n)}
-                    {@const lc = LAYOUT_COLOURS.terminal(terminalColour(q.device, k as Parameters<typeof terminalColour>[1]))}
-                    {#if lc !== tc}
-                      {@const [f0, f1] = levelBand(n, q.levels)}
-                      <rect class="tcol" x={cx - len / 2} y={cy - deep / 2 + deep * f0} width={len} height={deep * (f1 - f0)} style:fill={lc} />
-                      <rect class="tcol" x={cx - len / 2} y={cy + deep / 2 - deep * f1} width={len} height={deep * (f1 - f0)} style:fill={lc} />
-                    {/if}
-                  {/each}
-                {/if}
                 {#each bl.jumps as j (j.level)}
-                  <!-- Its jumper (v0.9 E375): a red bar across the terminals it joins, inset at its ends. -->
-                  {@const e = jumperEnds.get(q.terminals[j.level]!.id)!}
+                  <!-- Its jumper (v0.9 E375, E398): a red bar across the blocks it joins on its level, inset at its ends. -->
+                  {@const e = q.jumps.find((x) => x.level === j.level)!}
                   {@const x0 = cx - len / 2 + (e.first ? len * 0.15 : 0)}
                   {@const x1 = cx + len / 2 - (e.last ? len * 0.15 : 0)}
                   <rect class="lv-jumper" x={x0} y={cy + j.at - j.h / 2} width={Math.max(0, x1 - x0)} height={j.h} />
@@ -1015,8 +1053,8 @@
     {/if}
   {/each}
   <!-- Each terminal strip's name (v0.9 E245), over the strips: on a small white plate with an outline at a tag's full size,
-       where its marker carrier is, else in its middle; up it on an upright rail. -->
-  {#each drawn.filter((d) => d.it.kind === "device" && !d.back && itemStrip(project, d.it)) as d (d.it.id + (d.own ? "" : "~") + "strip")}
+       on its first bracket where it shows its name there (v0.9 E405), else in its middle; up it on an upright rail. -->
+  {#each drawn.filter((d) => d.it.kind === "device" && !d.back && placedStripOf(d.it)) as d (d.it.id + (d.own ? "" : "~") + "strip")}
     {@const it = d.it}
     {@const q = stripPlate(it)}
     {#if q}
@@ -1134,13 +1172,9 @@
     stroke: none;
     opacity: 0.85;
   }
-  /* A strip's ends and plates grey, its marker carrier white (v0.8 E316). */
+  /* A strip's brackets and plates grey (v0.8 E316, v0.9 E397). */
   .ga .stripend {
     fill: #8a8f94;
-    stroke: none;
-  }
-  .ga .carrier {
-    fill: #ffffff;
     stroke: none;
   }
   .ga text {

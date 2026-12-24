@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { allDetails, candidateFits, CAPTION_MM, DETAIL_ZOOMS, detailSpace, doorCutout, fitZoom, frameOf, gaCandidates, gaItemDevice, itemStrip, kindPlural, zoomText, type GaCandidate } from "../../core/ga";
+  import { allDetails, candidateFits, CAPTION_MM, DETAIL_ZOOMS, detailSpace, doorCutout, fitZoom, frameOf, gaCandidates, gaItemDevice, kindPlural, zoomText, type GaCandidate } from "../../core/ga";
   import { rotateGaItems, updateGaItem } from "../../core/ops";
   import { displayTag } from "../../core/tags";
   import type { Editor, GaPlace } from "../editor.svelte";
@@ -84,13 +84,12 @@
   /** Parts that go on the other kind of sheet: counted, not listed. */
   const elsewhere = $derived(all.filter((c) => !fits(c)));
   const doorElsewhere = $derived(elsewhere.filter((c) => c.door).length);
-  /** What its device is, as its row says it (v0.8 E315): a strip's is its terminals'. */
+  /** What its device is, as its row says it (v0.8 E315). Strips aren't placed here: they're laid on their rails (v0.9 E397). */
   const asItem = (c: GaCandidate): GaItem => ({ id: "", kind: "device", x: 0, y: 0, w: c.w, h: c.h, refs: c.refs, ...(c.part ? { part: c.part } : {}) });
   function rowOf(c: GaCandidate): ListRow {
     const k = key(c);
     const placed = !leftKeys.has(k);
     const it = asItem(c);
-    const strip = itemStrip(editor.project, it);
     const dev = c.modules ? undefined : gaItemDevice(editor.project, it);
     const chips: ListRow["chips"] = [];
     if (c.code) chips.push({ key: "code", text: c.code });
@@ -99,10 +98,7 @@
     const cut = hole ? ("d" in hole ? `Ø${mm(hole.d)}` : `${mm(hole.w)} × ${mm(hole.h)}`) : "";
     chips.push({ key: "size", text: cut ? `${cut} cut-out` : `${c.w} × ${c.h}` });
     if (c.modules) chips.push({ key: "mods", text: `${c.modules.length} module${c.modules.length === 1 ? "" : "s"}` });
-    else if (strip && !dev) {
-      const done = c.refs.every((r) => !!editor.project.devices?.some((d) => d.id === editor.project.pages.flatMap((pg) => pg.elements).find((e) => e.id === r)?.device));
-      chips.push(done ? { key: "dev", text: "its terminals' devices" } : { key: "dev", text: "no device", unset: true });
-    } else if (c.part !== "handle") chips.push(dev ? { key: "dev", text: dev.name } : { key: "dev", text: "no device", unset: true });
+    else if (c.part !== "handle") chips.push(dev ? { key: "dev", text: dev.name } : { key: "dev", text: "no device", unset: true });
     return {
       id: k,
       title: c.label,

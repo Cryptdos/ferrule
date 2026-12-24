@@ -1,10 +1,11 @@
 /**
  * Design's Devices view (v0.5 A70, design-design-workbench.md §8): everything
  * in the job that needs a real device, in one list, each with the device it
- * is. One row for each drawn part, one for each terminal strip, and one for
- * each module and plant item, in the field or in the panel.
+ * is. One row for each drawn part and one for each module and plant item, in
+ * the field or in the panel. A terminal strip has none: its blocks are set up
+ * on their rail, driven by no device (v0.9 E397).
  */
-import { SUITS, earthBarSize, deviceById, stripCommonDevice, deviceSize, gaSizes, moduleGaSize, partKind, sizeKey, suitsKey } from "./ga";
+import { SUITS, earthBarSize, deviceById, deviceSize, moduleGaSize, partKind, sizeKey, suitsKey } from "./ga";
 import { suitsKind, type ProjectDevice } from "./devices";
 import { EARTH_BAR, type Element, type Project } from "./model";
 import { moduleTypeName, viewsOf } from "./modules";
@@ -14,9 +15,8 @@ import { slavesOf } from "./xref";
 import { PAN_START, panOf, panSize } from "./pan";
 import { displayTag } from "./tags";
 import { resolveFields } from "./fields";
-import { stripTerminals } from "./strips";
 
-export type DeviceGroup = "coils" | "switchgear" | "door" | "other" | "strips" | "controller" | "plant";
+export type DeviceGroup = "coils" | "switchgear" | "door" | "other" | "controller" | "plant";
 
 /** The groups, in the order they're listed. */
 export const DEVICE_GROUPS: { key: DeviceGroup; label: string }[] = [
@@ -24,29 +24,22 @@ export const DEVICE_GROUPS: { key: DeviceGroup; label: string }[] = [
   { key: "switchgear", label: "Breakers, isolators and fuses" },
   { key: "door", label: "Lamps, push buttons and selectors" },
   { key: "other", label: "Blocks and transformers" },
-  { key: "strips", label: "Terminal strips" },
   { key: "controller", label: "Controller" },
   { key: "plant", label: "Plant" },
 ];
 
 export interface DeviceRow {
-  /** `el:<element id>`, `strip:<name>` or `plant:<plant id>`: what `setDevices` takes. */
+  /** `el:<element id>` or `plant:<plant id>` (an earth bar's `ebar:`, a pan assembly's `asm:`): what `setDevices` takes. */
   key: string;
   group: DeviceGroup;
   tag: string;
   /** What it is, in a few words: "Coil, relay · Supply fan run". */
   what: string;
-  /** Its type, for *Pick by type* (v0.8 E108): "Coil, relay", "Indicator lamp", "Terminal strip", "Plant". */
+  /** Its type, for *Pick by type* (v0.8 E108): "Coil, relay", "Indicator lamp", "Plant". */
   type: string;
   /** The SUITS keys a device for it may have: a device of one of them (v0.9 E49: one suiting *Anything* none). */
   suits: string[];
   device?: ProjectDevice;
-  /**
-   * A strip (v0.8 E316): every device it uses (its terminals', ends', markers' and plates'), and whether each terminal
-   * has one: a strip is done when every terminal has a device, whichever.
-   */
-  uses?: string[];
-  done?: boolean;
   /** The sheet it's first on, for sorting; 0 for plant not drawn yet. */
   sheet: number;
 }
@@ -80,30 +73,15 @@ function partWhat(project: Project, el: Element): string {
 /** Every row of the Devices view, grouped in order, each group by sheet then tag. */
 export function deviceRows(project: Project): DeviceRow[] {
   const rows: DeviceRow[] = [];
-  const strips = new Map<string, { n: number; sheet: number }>();
   for (const pg of project.pages) {
     if (pg.ga) continue;
     for (const el of pg.elements) {
       if (!sizeKey(project, el)) continue;
-      if (el.symbol === "terminal") {
-        const s = String(el.params.strip ?? "X1");
-        const was = strips.get(s);
-        strips.set(s, { n: (was?.n ?? 0) + 1, sheet: was?.sheet ?? pg.number });
-        continue;
-      }
       const k = suitsKey(project, el);
       if (!k) continue;
       const group = k === "contactor" && el.symbol !== "coil" ? "switchgear" : (GROUP_OF[k] ?? "other");
       rows.push({ key: `el:${el.id}`, group, tag: displayTag(el, project), what: partWhat(project, el), type: kindOf(project, el), suits: [k], device: deviceById(project, el.device), sheet: pg.number });
     }
-  }
-  for (const [name, s] of strips) {
-    const key = `strip:${name}`;
-    const ts = stripTerminals(project, name);
-    const st = project.strips?.[name] ?? {};
-    const uses = [...new Set([...ts.map((e) => e.device), st.clampDevice, st.carrierDevice, st.plateDevice].filter((d): d is string => !!d && !!deviceById(project, d)))];
-    const done = ts.every((e) => !!deviceById(project, e.device));
-    rows.push({ key, group: "strips", tag: name, what: `${s.n} terminal${s.n === 1 ? "" : "s"}`, type: "Terminal strip", suits: deviceKeySuits(project, key) ?? [], device: stripCommonDevice(project, ts.map((e) => e.id)), uses, done, sheet: s.sheet });
   }
   // Each earth bar on the layout (v0.8 E149): no tag, by its size, with the other blocks.
   for (const pg of project.pages)
@@ -144,35 +122,22 @@ export function deviceRows(project: Project): DeviceRow[] {
 export const deviceSuits = (d: Pick<ProjectDevice, "kind">, row: Pick<DeviceRow, "suits">): boolean =>
   row.suits.length ? row.suits.some((k) => suitsKind(d, k)) : !d.kind;
 
-/** Whether a row has its device (a strip: every terminal has one, v0.8 E316). */
-export const rowHasDevice = (r: DeviceRow): boolean => r.done ?? !!r.device;
+/** Whether a row has its device. */
+export const rowHasDevice = (r: DeviceRow): boolean => !!r.device;
 
 /**
- * Whether a row's thing needs a device (v0.9 E213, E214), read alike by Design's *No device* and Check's line. An earth
- * bar's size is worked out from its thread and ways, so a device is only for one of a size of its own; a terminal strip's
- * devices are its terminals', and what they take and draw is nothing: Check says those by strip.
+ * Whether a row's thing needs a device (v0.9 E213), read alike by Design's *No device* and Check's line. An earth bar's
+ * size is worked out from its thread and ways, so a device is only for one of a size of its own.
  */
-export const rowNeedsDevice = (r: DeviceRow): boolean => r.type !== "Earth bar" && r.group !== "strips";
+export const rowNeedsDevice = (r: DeviceRow): boolean => r.type !== "Earth bar";
 /** What's left to give a device: what needs one and has none. */
 export const rowLeft = (r: DeviceRow): boolean => rowNeedsDevice(r) && !rowHasDevice(r);
 
-/** A strip's terminals by device (v0.9 E214): each device with how many have it, the most first, and how many have none. */
-export function stripDevices(project: Project, strip: string): { devices: { device: ProjectDevice; n: number }[]; none: number; terminals: number } {
-  const ts = stripTerminals(project, strip);
-  const by = new Map<string, number>();
-  let none = 0;
-  for (const e of ts) {
-    if (deviceById(project, e.device)) by.set(e.device!, (by.get(e.device!) ?? 0) + 1);
-    else none++;
-  }
-  return { devices: [...by].map(([id, n]) => ({ device: deviceById(project, id)!, n })).sort((a, b) => b.n - a.n || a.device.name.localeCompare(b.device.name)), none, terminals: ts.length };
-}
-
-/** The devices a row uses (a strip: all of them, v0.8 E316). */
-export const rowDevices = (r: DeviceRow): string[] => r.uses ?? (r.device ? [r.device.id] : []);
+/** The devices a row uses: its own. */
+export const rowDevices = (r: DeviceRow): string[] => (r.device ? [r.device.id] : []);
 
 export function rowsUsing(rows: DeviceRow[], deviceId: string): DeviceRow[] {
-  return rows.filter((r) => (r.uses ? r.uses.includes(deviceId) : r.device?.id === deviceId));
+  return rows.filter((r) => r.device?.id === deviceId);
 }
 
 /**
@@ -186,8 +151,6 @@ export function newDeviceFor(project: Project, key: string | undefined): { kind:
   const id = rest.join(":");
   const suits = deviceKeySuits(project, key);
   if (!suits) return plain;
-  const sizes = gaSizes(project);
-  if (kind === "strip") return { kind: "terminal", w: sizes.terminal!.w, h: sizes.terminal!.h };
   if (kind === "ebar") return { kind: "earthBar", w: EARTH_BAR.w, h: EARTH_BAR.h };
   if (kind === "asm") return { kind: "assembly", ...panSize(PAN_START) };
   if (kind === "plant") {
@@ -206,21 +169,20 @@ export function rowTypes(rows: DeviceRow[]): { type: string; n: number }[] {
 }
 
 /**
- * Where a row's thing is on the drawing (v0.8 E265, E266): a part itself, a plant's first view, a strip's first
- * terminal, an earth bar on its layout; for *Go to it* and *Used by*.
+ * Where a row's thing is on the drawing (v0.8 E265, E266): a part itself, a plant's first view, an earth bar on its
+ * layout; for *Go to it* and *Used by*.
  */
 export function rowTarget(project: Project, key: string): string | undefined {
   const [kind, ...rest] = key.split(":");
   const id = rest.join(":");
   if (kind === "el" || kind === "ebar" || kind === "asm") return id;
   if (kind === "plant") return viewsOf(project, id)[0]?.el.id;
-  if (kind === "strip") return project.pages.flatMap((pg) => pg.elements).find((e) => e.symbol === "terminal" && String(e.params.strip ?? "X1") === id)?.id;
   return undefined;
 }
 
 /**
- * Is a row's thing on a layout (v0.8 E265's *Not placed*): a part on a GA sheet, a strip with a terminal placed, a
- * module, a plant in the panel; an earth bar always is. Field plant isn't placed.
+ * Is a row's thing on a layout (v0.8 E265's *Not placed*): a part on a GA sheet, a module, a plant in the panel; an
+ * earth bar always is. Field plant isn't placed.
  */
 export function rowPlaced(project: Project, key: string): boolean {
   const [kind, ...rest] = key.split(":");
@@ -228,10 +190,6 @@ export function rowPlaced(project: Project, key: string): boolean {
   if (kind === "ebar" || kind === "asm") return true;
   const onGa = (pred: (refs: string[], module?: string) => boolean) => project.pages.some((pg) => (pg.gaItems ?? []).some((it) => it.kind === "device" && pred(it.refs ?? [], it.module)));
   if (kind === "el") return onGa((refs) => refs.includes(id));
-  if (kind === "strip") {
-    const terms = new Set(project.pages.flatMap((pg) => pg.elements).filter((e) => e.symbol === "terminal" && String(e.params.strip ?? "X1") === id).map((e) => e.id));
-    return onGa((refs) => refs.some((r) => terms.has(r)));
-  }
   if (kind === "plant") {
     const it = project.plant.find((p) => p.id === id);
     if (it?.module) return onGa((_, m) => m === id);

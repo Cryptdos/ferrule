@@ -7,7 +7,7 @@
  * (v0.9 E286), which the pan's cover names by its way.
  */
 import { resolveFields } from "./fields";
-import { drawnGaItems, gaItemName, gaWords, itemStrip, overRail, railUnder, runsUp, uprightRailUnder } from "./ga";
+import { drawnGaItems, gaItemName, gaWords, overRail, railUnder, runsUp, uprightRailUnder } from "./ga";
 import { textWidth } from "./textwidth";
 import type { GaItem, Page, Project } from "./model";
 import { panName, panOf, panSeats, wayName, type PanSeat } from "./pan";
@@ -41,7 +41,7 @@ export function deviceLabels(project: Project): DeviceLabel[] {
     .filter((pg) => pg.surface && pg.ga && pg.ga.view !== "detail")
     .forEach((pg, p) => {
       for (const it of pg.gaItems ?? []) {
-        if ((it.kind !== "device" && it.kind !== "assembly") || it.part === "handle" || itemStrip(project, it)) continue;
+        if ((it.kind !== "device" && it.kind !== "assembly") || it.part === "handle") continue;
         const tag = it.kind === "assembly" ? panName(it) : taggedAs(project, it);
         if (!tag) continue;
         const door = pg.ga!.view === "door-front";
@@ -132,7 +132,7 @@ export function labelPlaces(project: Project, page: Page): LabelPlace[] {
   const items = page.gaItems ?? [];
   const runs = items.filter((x) => x.kind === "trunking");
   for (const it of items) {
-    if ((it.kind !== "device" && it.kind !== "assembly") || it.part === "handle" || itemStrip(project, it) || seats.get(it.id)?.seat.pole) continue;
+    if ((it.kind !== "device" && it.kind !== "assembly") || it.part === "handle" || seats.get(it.id)?.seat.pole) continue;
     const tag = it.kind === "assembly" ? panName(it) : taggedAs(project, it);
     if (!tag) continue;
     const [mx, my] = [it.x + it.w / 2, it.y + it.h / 2];

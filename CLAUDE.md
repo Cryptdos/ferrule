@@ -4,7 +4,7 @@ Read this first. **The standing rules are `docs/rules.md`** (R1 on): what Ferrul
 
 ## Where the work is
 
-**The plan being built is `docs/design-v0.9.x9.md`**, v0.9's tenth build. It's the first of three builds in one kickoff (23 Dec 2026), built straight through by one model, with no stop between them:
+**The plan being built is `docs/design-v0.9.x10.md`**, v0.9's eleventh build. It's the second of three builds in one kickoff (23 Dec 2026), built straight through by one model, with no stop between them:
 
 1. **The tenth,** `docs/design-v0.9.x9.md`: the QA of 0.9.128, E380 to E396 with E35, in four PRs (0.9.129 to 0.9.132), published as v0.9.132.
 2. **The eleventh,** `docs/design-v0.9.x10.md`: V2, terminal strips, E397 to E413, in six PRs (0.9.133 to 0.9.138), published as v0.9.138.
@@ -49,7 +49,7 @@ Each build's step 0 names it here as the plan being built.
 | `enhancements-built.md` | `docs/enhancements-v0.9-built.md` (the archive; both ways) |
 | `design-v0.9.x9.md`, `design-v0.9.x10.md`, `design-v0.9.x11.md` | the same names in `docs/` (both ways) |
 | `design-review.md` | `docs/design-review-v0.9.md` |
-| `design-terminals-v2.md` | `docs/design-terminals-v2.md` (in at the eleventh build's step 0, its prices taken out; R45) |
+| `design-terminals-v2.md` | `docs/design-terminals-v2.md` (in since the eleventh build's step 0, its prices taken out; R45) |
 | the pictures each plan's §1 names, in `mockups\` and its folders | `docs/mockups/` (brought in at that build's step 0, each looked at for R45 first) |
 | `functional-specification.md` | `docs/functional-specification.md` (one way, out to the folder) |
 | `rules.md` | `docs/rules.md` (one way, out to the folder: the repo's is the list) |

@@ -297,7 +297,7 @@ export function stampTemplate(project: Project, templateId: string, opts: StampO
       rect: [s.rect[0] + offset[0], s.rect[1] + offset[1], s.rect[2], s.rect[3]] as Section["rect"],
     })),
   );
-  const put = placeClip(project, page, { elements, segments: t.segments, sizes: t.sizes, jumpers: t.jumpers }, { by: offset, coil: (id) => coils.get(id) });
+  const put = placeClip(project, page, { elements, segments: t.segments, sizes: t.sizes }, { by: offset, coil: (id) => coils.get(id) });
   // A contact on a coil that isn't in the template stays on it (v0.4.x T6), listed; one whose coil isn't in the project,
   // or a link end with no partner, is to be linked by hand.
   const kept: StampResult["kept"] = [];

@@ -33,12 +33,16 @@ describe("v0.9 E2: a layout places in whole millimetres", () => {
   });
 
   test("a part clipped to a rail keeps its real size and its place along it: a 22.5 mm relay's neighbour sits on a half", () => {
-    const { project: p } = buildKs01(null);
-    const plate = surfacesOf(p).find((s) => s.title === "Backplate C2")!;
-    const onRails = plate.gaItems!.filter((it) => it.kind === "device" && railUnder(plate, it));
-    expect(onRails.length).toBeGreaterThan(3);
-    expect(onRails.some((it) => !whole(it.x) || !whole(it.w))).toBe(true);
-  }, 60_000);
+    // Its own case (KS-01's halves were its strips' ends, and a strip isn't a layout item since v0.9 E397).
+    const p = newProject("t");
+    const b = addGaPage(p, "Backplate", { scale: 5, enclosure: { w: 600, h: 800 }, view: "backplate" });
+    addGaItem(p, b.id, { kind: "rail", x: 10, y: 100, w: 300, h: 35 });
+    const relay = addGaItem(p, b.id, { kind: "device", x: 20, y: 77.5, w: 22.5, h: 80, refs: [] });
+    const next = addGaItem(p, b.id, { kind: "device", x: 42.5, y: 77.5, w: 36, h: 80, refs: [] });
+    expect([relay.w, next.x]).toEqual([22.5, 42.5]);
+    expect([relay, next].every((it) => railUnder(b, it))).toBe(true);
+    expect(whole(next.x)).toBe(false);
+  });
 
   test("a device through a door: its cut-out's centre whole, its own size kept (a 65 mm handle's corner on a half)", () => {
     const { project: p } = buildKs01(null);

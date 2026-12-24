@@ -25,6 +25,8 @@ import { addNetSet, pasteNetSetNames, placeSetBlock, setBlockListing, setGroups,
 import { addEquipment, addEquipmentPorts, setEquipmentPorts, updateEquipmentPort } from "../core/equipment";
 import { setAddress, setNetworkAddressing, setNetworkSetting } from "../core/addresses";
 import { fillDevicesFromParts } from "./devicefill";
+import { layStripAt } from "./strips";
+import { placedStrips } from "../core/strips";
 import type { Avoid } from "libavoid-js";
 import { addController, addModule, generateModule } from "../core/controllers";
 import { allocate, setPlantDesign, updateChannel, updateDesignPoint } from "../core/design";
@@ -32,12 +34,12 @@ import { PAN_START, panSize } from "../core/pan";
 import { CAPTION_MM, detailAround, detailSpace, deviceSize, gaCandidates, plateTag } from "../core/ga";
 import { refreshConductors } from "../core/conductors";
 import { PANEL_DATA_ROWS, addPanelDataRow, panelSet } from "../core/annotations";
-import { EARTH_DIST, type IoPoint, type Element, type GaItem, type Page, type ParamValue, type PlantItem, type Project, type Segment, newProject } from "../core/model";
+import { EARTH_DIST, type IoPoint, type Element, type GaItem, type Page, type ParamValue, type PlantItem, type Project, type Segment, type TermBlock, newProject } from "../core/model";
 import { UNIT_MM, type Vec } from "../core/geometry";
 import { defaultPattern, type ModulePattern } from "../core/modules";
 import { panelPlates } from "../core/ga";
-import { cutFor, cutIntoWire } from "../core/ops";
-import { setPanelSet, addWall, arrangeAsNet, ensurePanel, setPanelSize, splitPlate, syncPanel, addElement, addEarthBar, addGaDevice, addGaItem, addGaPage, addLayoutSheet, addAssembly, setGenericShape, setPanIncomer, setPanWay, placeView, addPage, addProjectDevice, setDevices, setStripSetup, addJumper, addPlant, addSection, addSupply, addSwitchedLine, setLampTestFeed, conductorsOf, updateDistribution, connect, linkContact, tieLamp, pairLinkEnds, splitSegment, setConductorNumber, placePlantView, setBoundary, setGroupSide, setPlantViewShows, updateElement, updateGaItem, updateProjectDevice, updateProjectInfo, setWireColour, setWireColourAt, setWireKind, setWireLabelAt, setExpectation, updatePoint, setContactMade, placeGaDevice, addRevision } from "../core/ops";
+import { cutFor, cutIntoWire, getPage } from "../core/ops";
+import { setPanelSet, addWall, arrangeAsNet, ensurePanel, setPanelSize, splitPlate, syncPanel, addElement, addEarthBar, addGaDevice, addGaItem, addGaPage, addLayoutSheet, addAssembly, setGenericShape, setPanIncomer, setPanWay, placeView, addPage, addProjectDevice, setDevices, addStripJumper, setStripSettings, addPlant, addSection, addSupply, addSwitchedLine, setLampTestFeed, conductorsOf, updateDistribution, connect, linkContact, tieLamp, pairLinkEnds, splitSegment, setConductorNumber, placePlantView, setBoundary, setGroupSide, setPlantViewShows, updateElement, updateGaItem, updateProjectDevice, updateProjectInfo, setWireColour, setWireColourAt, setWireKind, setWireLabelAt, setExpectation, updatePoint, setContactMade, placeGaDevice, addRevision } from "../core/ops";
 import { pointRef } from "../core/points";
 import { renumber } from "../core/renumber";
 import { routePage } from "../core/routing";
@@ -1287,15 +1289,16 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // with its lip each end (26 mm): drawn solid, no slot shortened.
   addGaItem(p, doorPlate!.id, { kind: "rail", x: 10, y: 395, w: 28, h: 35, upright: undefined });
   for (const [x, w] of [[45, 20], [72, 15], [94, 8]] as const) addGaItem(p, doorPlate!.id, { kind: "rail", x, y: 395, w, h: 35, upright: undefined });
-  let sx = 20;
-  for (const c of gaCandidates(p, () => "").filter((c) => c.label.startsWith("X0"))) {
-    addGaItem(p, doorPlate!.id, { kind: "device", x: sx, y: 267.5 - c.h / 2, w: c.w, h: c.h, refs: c.refs });
-    sx += c.w;
-  }
-  // A row of four breakers and isolators on the same rail, touching, from 170 mm (E195): 2A TYPE B, left to place, goes
-  // in between two of them and pushes the rest along; there's room for it before the rail's end.
+  // v0.9 E397: X0's blocks laid on the rail from 20 mm, a terminal a block in Draft's order, its brackets and plates put
+  // in by themselves.
+  const x0Rail = layStripAt(p, doorPlate!.id, "X0", 20, 267.5);
+  // A row of four breakers and isolators on the same rail, touching, from the first 5 mm mark past X0 with 5 mm clear
+  // (E195; from 170 mm before v0.9 E397, X0 being longer as it's now built). 2A TYPE B, left to place, dropped between
+  // two of them is refused now, the row leaving no room for it before the rail's end; with Q14-6 taken off first, it
+  // goes in and pushes the rest along.
   {
-    let rx = 170;
+    const x0 = placedStrips(p, getPage(p, doorPlate!.id)).find((q) => q.rail.id === x0Rail.id && q.rs.strip === "X0")!;
+    let rx = Math.ceil((x0.x + x0.w + 5) / 5) * 5;
     const byRef = (el: Element) => gaCandidates(p, () => "").find((c) => c.refs.length === 1 && c.refs[0] === el.id && !c.part)!;
     for (const el of [q1, fS, rcd, qm]) {
       const c = byRef(el);
@@ -1833,10 +1836,10 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       if (from < 9) setWireColour(p, legendSheet.id, [seg.id], "Bu");
     }
   note(72, 78, [
-    "Strip X5 (E316): 5 feed-throughs, 2 double-level blocks, 2 earths; clamps, a",
-    "carrier with no device, end plates where the size changes (E344): none between",
-    "its grey and blue feed-throughs. Its window, sheet 13, its bill. A jumper over",
-    "the first three (E75), the next two offered. Grey and blue by device (E273).",
+    "Strip X5 (v0.9 E397): 5 feed-throughs, 2 double-level blocks, 2 earths,",
+    "laid on its rail on sheet 13; brackets and plates put in by themselves,",
+    "none between the grey and blue feed-throughs (one body). A jumper over",
+    "the first three, made on the strip (E398). The colours are its blocks'.",
   ]);
   routePage(avoid, legendSheet);
   const at = [[690, 345], [760, 320], [850, 330], [690, 450], [800, 455]] as const;
@@ -1919,38 +1922,38 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     const j0 = rail(V0!.id, 52, 58, 88);
     const x6 = [60, 78, 96, 114].map((x) => add("terminal", x, 24, { params: { strip: "X6" } }));
     w([j24, "8"], [x6[0]!, "1"]);
+    // v0.9 E398: the drawing says what exists, so the four are linked on it, along their top; the jumper that makes the
+    // link is the strip's, made on its rail.
+    for (let i = 0; i < 3; i++) w([x6[i]!, "1"], [x6[i + 1]!, "1"]);
     ["SECOND", "THIRD", "FOURTH"].forEach((name, i) => {
       const l = add("lamp", 78 + 18 * i, 42, { label: name });
       w([x6[i + 1]!, "2"], [l, "+V"]);
       w([l, "-V"], [j0, String(26 + 18 * i)]);
     });
-    addJumper(p, x6.map((e) => e.id));
+    parts.x6 = x6[0]!;
     note(60, 64, [
-      "X6 (v0.9 E152): the jumper is the only link. Its first",
-      "terminal takes 24 V in; the rest have it through the",
-      "jumper, a dot on each and dashed between (E104), and",
-      "their wires are all the one wire. Simulate lights the",
-      "three lamps; taken off, all three go out.",
+      "X6 (v0.9 E398): its first terminal takes 24 V in, and",
+      "the four are linked on the drawing, which says what",
+      "exists. The link is built as a jumper across their",
+      "blocks, made on the strip: nothing of it is drawn here.",
+      "Simulate lights the three lamps.",
     ]);
     // v0.9 E103: X6's last two on one block, its upper level a fuse and its lower a feed-through, by its device.
-    const fused = add("terminal", 130, 24, { params: { strip: "X6", function: "fuse" } });
+    const fused = add("terminal", 130, 24, { params: { strip: "X6", function: "fuse", rating: "2A" } });
     const lampF = add("lamp", 130, 36, { label: "FUSED" });
     const back = add("terminal", 130, 48, { params: { strip: "X6" } });
     w([j24, "78"], [fused, "1"]);
     w([fused, "2"], [lampF, "+V"]);
     w([lampF, "-V"], [back, "1"]);
     w([back, "2"], [j0, "78"]);
-    const block = addProjectDevice(p, { name: "Fuse over feed-through 4 mm²", maker: "Maker B", part: "", d: 60, kind: "fuseTerminal", w: 6.2, h: 92, levels: 2, below: ["terminal"], conductor: 4, connection: "screw", ratedA: 2 });
-    setDevices(p, [fused, back].map((e) => `el:${e.id}`), block.id);
     note(108, 64, [
-      "X6's last two (v0.9 E103): one block, its upper",
-      "level a fuse and its lower a feed-through, as its",
-      "device says. Its fuse's rating is the device's.",
-      "Pull it in Simulate: FUSED goes out, alone.",
+      "X6's last two (v0.9 E397): one block on its rail, its",
+      "upper level a fuse and its lower a feed-through, laid",
+      "so. Its fuse's rating is its terminal's, 2 A. Pull it",
+      "in Simulate: FUSED goes out, alone.",
     ]);
-    // v0.9 E175, E177: X7, two double-level blocks, a jumper across their upper levels: its second terminal is drawn
-    // lower than its first, and beside the first is the lower level of its block, not on the jumper.
-    const dbl = addProjectDevice(p, { name: "Double-level 4 mm²", maker: "Maker B", part: "", d: 48, kind: "terminal", w: 6.2, h: 72, conductor: 4, levels: 2, connection: "pushin" });
+    // v0.9 E397, E398: X7, two double-level blocks, a jumper across their upper levels, made on the strip; the drawing
+    // links the two upper levels' terminals, as it says what exists.
     const k24 = rail(V24!.id, 10, 22, 38);
     const k0 = rail(V0!.id, 10, 56, 38);
     const x7 = ([[14, 30], [24, 30], [34, 38], [44, 38]] as const).map(([x, y]) => add("terminal", x, y, { params: { strip: "X7" } }));
@@ -1960,18 +1963,14 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       w([t, "2"], [l, "+V"]);
       w([l, "-V"], [k0, String(t.pos[0] - 10)]);
     });
-    setDevices(p, x7.map((e) => `el:${e.id}`), dbl.id);
-    addJumper(p, [x7[0]!.id, x7[2]!.id]);
-    // v0.9 E179: its end clamps hold its marker themselves, so it has no carrier.
-    const holder = addProjectDevice(p, { name: "End clamp, marker on it", maker: "Maker B", part: "", d: 45, kind: "endClamp", w: 8, h: 50, holdsMarker: true });
-    setStripSetup(p, "X7", { clamps: "both", clampDevice: holder.id });
+    w([x7[0]!, "1"], [x7[2]!, "1"]);
+    parts.x7 = x7[0]!;
     note(6, 67, [
-      "X7 (v0.9 E175, E177): two double-level blocks, a",
-      "jumper across their upper levels. The dashed line",
-      "goes over the lower level beside its first dot, which",
-      "isn't on it, then steps down to its second, drawn",
-      "lower. UPPER 2 has its 24 V through the jumper alone.",
-      "Its end clamps hold its marker (E179): no carrier.",
+      "X7 (v0.9 E397, E398): two double-level blocks on a",
+      "rail, a jumper across their upper levels made on the",
+      "strip. UPPER 2 has its 24 V by the link drawn from",
+      "UPPER 1, the jumper as built; nothing of the strip",
+      "is drawn here. Its name on its end brackets (E405).",
     ]);
     routePage(avoid, fieldsSheet2);
   }
@@ -2486,30 +2485,21 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   refreshConductors(p);
   // The door switch reaches DI1 through a selector: to review, and confirmed by hand (E57).
   confirmWiring(p, sw.id, "Open");
-  // v0.9 E74: the feed-through device says push-in and the earth screw, on the pick list and the bill; the double
-  // level says none, and Check warns (CK-119).
-  // E316 (v0.8.x13): X5's terminals each take a device; its clamps and plates a device each, its carrier none (what
-  // it is says enough: v0.9 E176). Placed on sheet 13 on a rail of its own, at its worked-out length.
+  // v0.9 E397: X5 on sheet 13, on a rail of its own: its blocks laid from Draft's numbers, a feed-through each but its
+  // two double-level blocks; its first three grey and its next two and its double levels blue, the blocks' own colours;
+  // brackets and plates put in by themselves. v0.9 E398: a jumper over its first three, made on the strip.
   {
-    const tdev = (name: string, kind: string, w: number, h: number, extra: Partial<Parameters<typeof addProjectDevice>[1]> = {}) =>
-      addProjectDevice(p, { name, maker: "Maker B", part: "", d: 45, kind, w, h, ...extra }).id;
-    // v0.9 E273: the feed-throughs grey and the double-levels blue, by their devices; X0's, with none, beige, its fuse
-    // terminal black (E283).
-    const feed = tdev("Feed-through 2.5 mm²", "terminal", 5.1, 60, { conductor: 2.5, connection: "pushin", colour: "Gy" });
-    // v0.9 E344: its last two feed-throughs blue, for neutrals, a device of their own the grey's size: no end plate between them.
-    const feedBlue = tdev("Feed-through 2.5 mm², neutral", "terminal", 5.1, 60, { conductor: 2.5, connection: "pushin", colour: "Bu" });
-    const dbl = tdev("Double-level 2.5 mm²", "terminal", 5.1, 69.5, { conductor: 2.5, levels: 2, colour: "Bu" });
-    const pe = tdev("Earth 2.5 mm²", "earthTerminal", 5.1, 60, { conductor: 2.5, connection: "screw" });
-    setDevices(p, x5.slice(0, 3).map((e) => `el:${e.id}`), feed);
-    setDevices(p, x5.slice(3, 5).map((e) => `el:${e.id}`), feedBlue);
-    setDevices(p, x5.slice(5, 9).map((e) => `el:${e.id}`), dbl);
-    setDevices(p, x5.slice(9).map((e) => `el:${e.id}`), pe);
-    setStripSetup(p, "X5", { clamps: "both", clampDevice: tdev("End clamp", "endClamp", 8, 45), carrier: "left", plates: true, plateDevice: tdev("End plate", "endPlate", 1.5, 60) });
-    // v0.9 E75: a jumper over X5's first three feed-throughs, one conductor along their top; the rest offered.
-    addJumper(p, x5.slice(0, 3).map((e) => e.id));
     addGaItem(p, doorPlate!.id, { kind: "rail", x: 120, y: 390, w: 100, h: 35 });
-    const c = gaCandidates(p, () => "").find((x) => x.label.startsWith("X5"))!;
-    addGaItem(p, doorPlate!.id, { kind: "device", x: 130, y: 407.5 - c.h / 2, w: c.w, h: c.h, refs: c.refs });
+    const rail = layStripAt(p, doorPlate!.id, "X5", 130, 407.5, [1, 1, 1, 1, 1, 2, 2, 1, 1]);
+    const rs = rail.strips!.find((q) => q.strip === "X5")!;
+    const blocks = rs.pieces.filter((q) => q.kind === "block");
+    blocks.forEach((b, i) => {
+      if (i < 3) b.colour = "Gy";
+      else if (i < 7) b.colour = "Bu";
+      // Its earths screw blocks in a push-in strip, as their device had them at 0.9.128 (v0.9 E74's case).
+      else b.connection = "screw";
+    });
+    addStripJumper(p, doorPlate!.id, rail.id, "X5", blocks.slice(0, 3).map((b) => b.id), 0);
   }
   // Network equipment (v0.8 E324) on the backplate, by its devices, on a rail of its own at the top left, beside the
   // isolator's body (clear of the cases on the plate's lower half): the switch, the gateway and the patch point, so
@@ -2858,10 +2848,6 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       w([t, "2"], [l, "+V"]);
       w([l, "-V"], [s0, String(t.pos[0] - 10)]);
     });
-    const three = addProjectDevice(p, { name: "Three-level, a disconnect between", maker: "Maker B", part: "", d: 60, kind: "terminal", w: 5.2, h: 80, levels: 3, below: ["disconnectTerminal", "terminal"], conductor: 2.5, connection: "pushin", colour: "Gy" });
-    const knife = addProjectDevice(p, { name: "Disconnect 2.5 mm²", maker: "Maker B", part: "", d: 50, kind: "disconnectTerminal", w: 5.2, h: 62, conductor: 2.5, connection: "pushin", colour: "Gy" });
-    setDevices(p, x19.slice(0, 3).map((e) => `el:${e.id}`), three.id);
-    setDevices(p, [`el:${x19[3]!.id}`], knife.id);
     note(80, 12, [
       "STACKED TERMINALS (v0.9 E361): on the backplate, X19, X6",
       "and X0 have every number on one line along the strip's",
@@ -2875,13 +2861,26 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     renumber(p);
     refreshConductors(p);
     routePage(avoid, stackSheet);
+    // v0.9 E397: X19, X6 and X7 laid on a rail of their own, each from Draft's numbers: X19 a block of three levels and
+    // a disconnect alone, grey; X6 four feed-throughs and a block of two, its upper level fused; X7 two blocks of two.
+    // v0.9 E398: X6's jumper across its four, X7's across its blocks' upper levels, each made on its strip.
     addGaItem(p, doorPlate!.id, { kind: "rail", x: 20, y: 590, w: 150, h: 35 });
     let rx = 30;
-    for (const name of ["X19", "X6"]) {
-      const c = gaCandidates(p, () => "").find((x) => x.label.startsWith(name) && !x.part)!;
-      addGaItem(p, doorPlate!.id, { kind: "device", x: rx, y: 607.5 - c.h / 2, w: c.w, h: c.h, refs: c.refs });
-      rx += c.w + 10;
-    }
+    const laid = (strip: string, levels: number[], set: (blocks: TermBlock[]) => void) => {
+      const rail = layStripAt(p, doorPlate!.id, strip, rx, 607.5, levels);
+      const blocks = rail.strips!.find((x) => x.strip === strip)!.pieces.filter((x): x is TermBlock => x.kind === "block");
+      set(blocks);
+      const q = placedStrips(p, getPage(p, doorPlate!.id)).find((x) => x.rail.id === rail.id && x.rs.strip === strip)!;
+      rx = q.x + q.w + 10;
+      return { rail, blocks };
+    };
+    laid("X19", [3, 1], (bs) => bs.forEach((b) => (b.colour = "Gy")));
+    // X6's fused block and X7's two at 4 mm², as their devices were before v0.9 E397, X6's a screw block.
+    const s6 = laid("X6", [1, 1, 1, 1, 2], (bs) => Object.assign(bs[4]!, { size: 4, connection: "screw" }));
+    addStripJumper(p, doorPlate!.id, s6.rail.id, "X6", s6.blocks.slice(0, 4).map((b) => b.id), 0);
+    const s7 = laid("X7", [2, 2], (bs) => bs.forEach((b) => (b.size = 4)));
+    addStripJumper(p, doorPlate!.id, s7.rail.id, "X7", s7.blocks.map((b) => b.id), 0);
+    setStripSettings(p, "X7", { group: true });
   }
 
   // v0.9 E358: a louvre on the right side, a generic part with no device: its louvred frame in 3D, its cut-out in the

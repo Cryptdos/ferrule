@@ -1518,17 +1518,16 @@ const SYMBOLS: SymbolDef[] = [
         when: (el) => el.params.onBlock !== true,
         fixed: "Shown on the terminal block",
       },
-      // A fused terminal's fuse rating (v0.8 E167): its strip's device's rated current where that
-      // says one, else typed; read against its load in Simulate, printed with it.
+      // A fused terminal's fuse rating (v0.8 E167): typed, its own (its strip's device's could stand in before v0.9
+      // E397, a terminal taking no device now); read against its load in Simulate, printed with it.
       {
         key: "rating",
         label: "Rating",
         type: "text",
         default: "",
         placeholder: "e.g. 2A",
-        when: (el, project) => isFusedTerminal(el) && (!project || !ratedByDevice(project, el)),
+        when: (el) => isFusedTerminal(el),
         hideOff: (el) => !isFusedTerminal(el),
-        fixed: "From its device",
       },
       // Set by the sheet: the terminal sits in the panel boundary's terminal block.
       { key: "onBlock", label: "In the terminal block", type: "bool", default: false, hidden: true },
@@ -4820,11 +4819,8 @@ export function ratedByDevice(project: Project, el: Element): boolean {
  */
 export function ratingDevice(project: Project, el: Element): NonNullable<Project["devices"]>[number] | undefined {
   if (el.symbol === "transformer") return el.device ? project.devices?.find((x) => x.id === el.device) : undefined;
-  // A fused terminal (v0.8 E167): its own device (E316), where that's a fused terminal's.
-  if (isFusedTerminal(el)) {
-    const d = el.device ? project.devices?.find((x) => x.id === el.device) : undefined;
-    return d && (d.kind === "fuseTerminal" || !d.kind || d.below?.includes("fuseTerminal")) ? d : undefined;
-  }
+  // A fused terminal (v0.8 E167) has no device (v0.9 E397): its rating is its own.
+  if (isFusedTerminal(el)) return undefined;
   if (!(el.symbol === "fuse" || (el.symbol === "isolator" && str(el, "function", "isolator") !== "overload"))) return undefined;
   let id = el.device;
   if (!id && el.symbol === "isolator" && str(el, "function", "isolator") === "contactor" && el.links.length) {

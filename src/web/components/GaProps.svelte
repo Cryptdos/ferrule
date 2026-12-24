@@ -17,7 +17,6 @@
     isWallView,
     gaItemDevice,
     partDevice,
-    itemStrip,
     plateRect,
     doorLeaves,
     doorPanes,
@@ -91,14 +90,9 @@
     if (one?.kind === "assembly") return `asm:${one.id}`;
     if (!one || one.kind !== "device" || one.part) return "";
     if (mod) return `plant:${mod.id}`;
-    const strip = itemStrip(editor.project, one);
-    if (strip) return `strip:${strip}`;
     return first && suitsKey(editor.project, first) ? `el:${first.id}` : "";
   });
   const dev = $derived(one ? gaItemDevice(editor.project, one) : undefined);
-  /** A strip's name, and whether each of its terminals has a device (v0.8 E316). */
-  const stripName = $derived(one && one.kind === "device" && !one.part ? itemStrip(editor.project, one) : null);
-  const stripDone = $derived(!!stripName && (one?.refs ?? []).every((r) => !!byId.get(r)?.e.device && editor.project.devices?.some((d) => d.id === byId.get(r)!.e.device)));
   const libEntry = $derived(dev && useLib ? deviceLibrary.bySerial(dev.serial) : undefined);
   /** The size it takes from its device (v0.9 E92), as it's turned: shown, not typed; none with no device. */
   const devSize = $derived(one ? partDeviceSize(editor.project, one) : null);
@@ -113,7 +107,7 @@
   const panes = $derived(owner ? sheetPanes(editor.project, owner) : []);
   const frame = $derived(page.ga ? gaFrame(editor.project, page) : null);
   const fits = $derived(frame ? fitScale(frame.w, frame.h) : 1);
-  const fill = $derived(one?.kind === "rail" ? railFill(ip).find((f) => f.rail.id === one.id) : undefined);
+  const fill = $derived(one?.kind === "rail" && ip ? railFill(ip, editor.project).find((f) => f.rail.id === one.id) : undefined);
   /** A door device's size and where it's from (v0.8 E189): its device's, or the default. */
   const doorSize = $derived(one ? doorDeviceSize(editor.project, one) : null);
   const doorDevice = $derived(!!first && one?.kind === "device" && (one.part === "handle" || isDoorDevice(editor.project, first)));
@@ -134,7 +128,7 @@
     <h3>Panel</h3>
   {:else if one}
     {#if ip.id !== page.id}<p class="hint">On {where(ip)}: changes are made there.</p>{/if}
-    <h3>{one.kind === "rail" ? `DIN rail ${railNumber(ip, one)}` : one.kind === "trunking" ? "Trunking" : one.kind === "earthbar" ? "Earth bar" : one.kind === "assembly" ? "Pan assembly" : one.kind === "label" ? "Label plate" : one.kind === "dim" ? "Dimension" : one.kind === "detail" ? `Detail ${one.letter ?? ""}` : one.kind === "frame" ? (one.surface ? "View" : "Detail frame") : one.part === "handle" ? "Door handle" : stripName ? `Terminal strip ${stripName}` : isGeneric(one) ? "Generic part" : "Device"}</h3>
+    <h3>{one.kind === "rail" ? `DIN rail ${railNumber(ip, one)}` : one.kind === "trunking" ? "Trunking" : one.kind === "earthbar" ? "Earth bar" : one.kind === "assembly" ? "Pan assembly" : one.kind === "label" ? "Label plate" : one.kind === "dim" ? "Dimension" : one.kind === "detail" ? `Detail ${one.letter ?? ""}` : one.kind === "frame" ? (one.surface ? "View" : "Detail frame") : one.part === "handle" ? "Door handle" : isGeneric(one) ? "Generic part" : "Device"}</h3>
     {#if one.kind === "detail"}
       {@const f = frameOf(editor.project, one.id)}
       <div class="grid">
@@ -179,7 +173,7 @@
     {/if}
     {#if fill}
       <p class="fill" class:over={fill.overlaps.length || fill.overhang.length}>
-        Fill: {fill.used} of {fill.length} mm ({pct(fill.used, fill.length)}%), {fill.devices.length} device{fill.devices.length === 1 ? "" : "s"}.
+        Fill: {fill.used} of {fill.length} mm ({pct(fill.used, fill.length)}%), {fill.devices.length} device{fill.devices.length === 1 ? "" : "s"}{#if fill.strips.length}, {fill.strips.map((q) => q.rs.strip).join(", ")}{/if}.
         {#if fill.overlaps.length}{fill.overlaps.length} overlap{fill.overlaps.length === 1 ? "s" : ""}.{/if}
         {#if fill.overhang.length}{fill.overhang.length} run{fill.overhang.length === 1 ? "s" : ""} off the end.{/if}
       </p>
@@ -366,39 +360,10 @@
         {#if one.refs.length > 12}<span class="hint">and {one.refs.length - 12} more</span>{/if}
       </div>
     {/if}
-    {#if first?.symbol === "terminal" && !one.part && (one.refs?.length ?? 0) > 1}
-      <!-- A strip longer than its rail is split, the rest on the next rail (v0.4.x T4); a strip of its own since
-           v0.9 E79, named in the split's window, so a strip's name points to one place. -->
-      <label title="This terminal and the ones after it go to a new strip, named in the next window, on the next rail down">
-        Split here
-        <select value="" onchange={(e) => {
-          const at = e.currentTarget.value;
-          e.currentTarget.value = "";
-          if (!at) return;
-          const refs = one.refs ?? [];
-          const before = refs[refs.indexOf(at) - 1];
-          if (before) editor.splitting = { after: before, ga: { pageId: ip.id, item: one.id, at } };
-        }}>
-          <option value="">Split the strip at…</option>
-          {#each (one.refs ?? []).slice(1) as r (r)}
-            {@const x = byId.get(r)}
-            <option value={r}>{x ? displayTag(x.e, editor.project) || "?" : r}{x ? ` (sheet ${x.pg.number})` : ""}</option>
-          {/each}
-        </select>
-      </label>
-    {/if}
     {#if mod?.module}
       <p class="hint">{mod.tag || `${mod.prefix || "A"}?`} · {moduleTypeName(mod.module)}, a controller's module (Design's Controller view).</p>
     {/if}
-    {#if stripName}
-      <!-- A strip's devices are its terminals' (v0.8 E316): its window says what it's built of. -->
-      <div class="devline">
-        <span>Built of</span>
-        <span class:none={!stripDone}>{dev ? deviceLabel(dev) : stripDone ? "its terminals' devices" : "terminals with no device: their generic sizes"}</span>
-        <button class="link-btn" onclick={() => editor.openStrip(stripName)} title="The strip as it's built: each terminal's device, its ends and markers">Terminals…</button>
-      </div>
-      <p class="hint">{one.upright ? one.h : one.w} mm, from its blocks.</p>
-    {:else if rowKey}
+    {#if rowKey}
       <!-- Shown, not set (v0.5 A70): a device is picked in Design. -->
       <div class="devline">
         <span>Device</span>
@@ -622,10 +587,6 @@
         <!-- A door device is its device's size, or the default for its kind (v0.8 E189): read only here. -->
         <label>Width (mm)<input type="number" value={one.w} disabled /></label>
         <label>Height (mm)<input type="number" value={one.h} disabled /></label>
-      {:else if stripName}
-        <!-- A terminal strip is as long as its blocks make it, and as tall as its tallest (v0.9 E123): read only here. -->
-        <label title="Its blocks, ends, markers and end plates side by side: changed in its window, Terminals…">Length (mm)<input type="number" value={one.upright ? one.h : one.w} disabled /></label>
-        <label title="Its tallest block">Height (mm)<input type="number" value={one.upright ? one.w : one.h} disabled /></label>
       {:else if one.kind === "trunking"}
         <!-- Trunking comes in standard widths, picked here; only its length is typed or dragged (v0.8 E190). -->
         {@const ts = trunkingSize(one)}
@@ -770,7 +731,7 @@
     {:else if owner && !ownDoor}
       <p class="hint">The door's devices and label plates are laid out on {where(owner)}; dimension them here.</p>
     {/if}
-    {#each railFill(page) as f (f.rail.id)}
+    {#each railFill(page, editor.project) as f (f.rail.id)}
       <p class="fill" class:over={f.overlaps.length || f.overhang.length}>Rail {railNumber(page, f.rail)}: {f.used} of {f.length} mm ({pct(f.used, f.length)}%)</p>
     {/each}
     <p class="hint">

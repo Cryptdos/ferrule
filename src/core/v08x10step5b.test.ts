@@ -88,7 +88,8 @@ describe("E254: picked, the thread and the ways; nothing sized by hand", () => {
     expect(props).toContain("<label>Thread");
     expect(props).toContain("<label>Ways<input");
     expect(props).not.toMatch(/Thickness \(mm\)|sizeEarthBar|Length \(mm\), from its points/);
-    expect(canvas).toContain('it.kind === "earthbar" || doorDevicePart(editor.project, it) || partDeviceSize(editor.project, it) || itemStrip(editor.project, it))) return null;');
+    // A strip's drag handle went with the strip item (v0.9 E397): its blocks are its rail's.
+    expect(canvas).toContain('it.kind === "earthbar" || doorDevicePart(editor.project, it) || partDeviceSize(editor.project, it))) return null;');
   });
 });
 

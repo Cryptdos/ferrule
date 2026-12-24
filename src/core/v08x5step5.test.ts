@@ -19,7 +19,8 @@ describe("v0.8 E108: rows picked by type", () => {
     expect(lamps.n).toBe(rows.filter((r) => r.key.startsWith("el:") && p.pages.some((pg) => pg.elements.some((e) => `el:${e.id}` === r.key && e.symbol === "lamp"))).length);
     expect(types.some((t) => t.type === "Coil, relay")).toBe(true);
     expect(types.some((t) => t.type === "Plant")).toBe(true);
-    expect(types.some((t) => t.type === "Terminal strip")).toBe(true);
+    // A strip has no row since v0.9 E397: its blocks are set up on their rail, driven by no device.
+    expect(types.some((t) => t.type === "Terminal strip")).toBe(false);
   });
 });
 

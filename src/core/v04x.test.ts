@@ -32,8 +32,9 @@ import { designChecks } from "./checks";
 import { networkDiagram } from "./networkdraw";
 import { ENCL, PLATE_MARGIN, plateRect, gaCandidates, sizeKey, dimLayout, doorPanes, doorsOver, plateNames, drawnGaItems, gaFrame, paneOf, paneRef, sheetPanes } from "./ga";
 import { renumber } from "./renumber";
-import { deleteGaItems, deleteElements, splitGaStrip, updateGaItem } from "./ops";
-import { itemStrip, plateTextLayout, stripLabel, stripParts, syncGaStrips } from "./ga";
+import { deleteGaItems, deleteElements, updateGaItem } from "./ops";
+import { plateTextLayout } from "./ga";
+import { levelNumbers, placedStrips, syncStripNumbers } from "./strips";
 import { importTemplate, saveSheetTemplate, stampTemplate } from "./templates";
 import { duplicatePlant, stepTag } from "./design";
 import { masterOf } from "./xref";
@@ -969,45 +970,27 @@ describe("step 11: terminal strips (T4; follow on since v0.5 A51)", () => {
     expect(stripsOf(p)).toEqual(once);
   });
 
-  test("a strip on the GA splits at a terminal onto the next rail, a strip of its own since v0.9 E79; each keeps up with the schematic", () => {
+  test("a strip on its rail keeps up with the schematic (v0.9 E397, T4's split gone): a terminal deleted leaves its connection empty, its block where it is", () => {
     const { project: p } = fresh();
-    const ga = p.pages.find((pg) => pg.ga?.view === "backplate")!;
-    const x1 = ga.gaItems!.find((it) => itemStrip(p, it) === "X1")!;
-    const all = [...x1.refs!];
-    const w = x1.w;
-    expect(stripLabel(p, x1)).toBe("X1");
-    expect(() => splitGaStrip(p, ga.id, x1.id, all[0]!, "X9")).toThrow(/after the first/);
-    const part = splitGaStrip(p, ga.id, x1.id, all[30]!, "X9");
-    expect(x1.refs).toEqual(all.slice(0, 30));
-    expect(part.refs).toEqual(all.slice(30));
-    expect(Math.abs(x1.w + part.w - w)).toBeLessThan(0.5);
-    // On the next rail down, from its left end.
-    const rails = ga.gaItems!.filter((r) => r.kind === "rail").sort((a, b) => a.y - b.y);
-    const next = rails.find((r) => r.y > x1.y + x1.h / 2)!;
-    expect(part.x).toBe(next.x);
-    expect(part.y + part.h / 2).toBeCloseTo(next.y + next.h / 2, 0);
-    const els = new Map(p.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
-    const tag = (id: string) => els.get(id)!.tag;
-    void tag;
-    // Two strips now (v0.9 E79): X1 and X9, each its own.
-    expect(stripLabel(p, x1)).toBe("X1");
-    expect(stripLabel(p, part)).toBe("X9");
-    expect(stripParts(p, "X1")).toHaveLength(1);
-    expect(all.slice(30).every((id) => els.get(id)!.params.strip === "X9")).toBe(true);
-    // Sync keeps the split where it is.
-    syncGaStrips(p);
-    expect(x1.refs).toEqual(all.slice(0, 30));
-    expect(part.refs).toEqual(all.slice(30));
-    // A terminal deleted from the first part leaves it; the second part is untouched.
-    const pg5 = p.pages.find((pg) => pg.elements.some((e) => e.id === all[3]))!;
-    deleteElements(p, pg5.id, [all[3]!]);
-    syncGaStrips(p);
-    expect(x1.refs).toEqual(all.slice(0, 30).filter((_, i) => i !== 3));
-    expect(part.refs).toEqual(all.slice(30));
-    // Delete the second part: its strip is unplaced, X1 as it was.
-    deleteGaItems(p, ga.id, [part.id]);
-    syncGaStrips(p);
-    expect(x1.refs).toEqual(all.slice(0, 30).filter((_, i) => i !== 3));
+    const x1 = placedStrips(p).find((q) => q.rs.strip === "X1")!;
+    const blocks = x1.rs.pieces.filter((q) => q.kind === "block");
+    const nums = blocks.map((b) => levelNumbers(b.levels[0]!)[0]!);
+    const pieces = x1.pieces.map((q) => `${q.kind}@${q.at}`);
+    const pg = p.pages.find((x) => x.elements.some((e) => e.id === nums[3]))!;
+    deleteElements(p, pg.id, [nums[3]!]);
+    expect(syncStripNumbers(p)).toBe(true);
+    const after = placedStrips(p).find((q) => q.rs.strip === "X1")!;
+    const left: (string | undefined)[] = after.rs.pieces.filter((q) => q.kind === "block").map((b) => levelNumbers(b.levels[0]!)[0]);
+    expect(left).toEqual(nums.map((n, i) => (i === 3 ? undefined : n)));
+    // Nothing moves or closes up by itself (V8, R31).
+    expect(after.pieces.map((q) => `${q.kind}@${q.at}`)).toEqual(pieces);
+    // A terminal put on another strip in Draft comes off too.
+    const e = p.pages.flatMap((x) => x.elements).find((x) => x.id === nums[5])!;
+    e.params.strip = "X9";
+    syncStripNumbers(p);
+    expect(levelNumbers(placedStrips(p).find((q) => q.rs.strip === "X1")!.rs.pieces.filter((q) => q.kind === "block")[5]!.levels[0]!)).toEqual([]);
+    expect(syncStripNumbers(p)).toBe(false);
+    void deleteGaItems;
   });
 });
 

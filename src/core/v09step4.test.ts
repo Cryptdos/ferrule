@@ -82,7 +82,9 @@ describe("v0.9 E4: a panel's sides, and its depth", () => {
 
   test("a part with no depth is passed over, never guessed", () => {
     const { p, plate } = ks();
-    const q = plate.gaItems!.find((it) => it.kind === "device" && it.x === 278)!;
+    // Q14-6, by its tag: the row it's in starts past X0, which is longer since v0.9 E397, so it isn't at 278 now.
+    const els = new Map(p.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
+    const q = plate.gaItems!.find((it) => it.kind === "device" && it.refs?.length === 1 && els.get(it.refs[0]!)?.tag === "Q14-6")!;
     const devId = p.devices!.find((d) => d.part === "ISO-63D")!.id;
     expect(enclosureBoxes(p, plate)!.backplate.some((b) => b.it.id === q.id)).toBe(true);
     updateProjectDevice(p, devId, { d: 0 });

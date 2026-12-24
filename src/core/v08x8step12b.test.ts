@@ -67,17 +67,22 @@ describe("E195: a device dropped on a rail butts up to its neighbour, and pushes
     addGaItem(p, back.id, { kind: "device", x: 62, y: 77.5, w: 10, h: 80, tag: "IN" });
     expect(() => closeUpGap(p, back.id, gap)).toThrow(/in the gap/);
   });
-  test("KS-01: 2A TYPE B dropped between two of the row of four pushes the rest along", () => {
+  test("KS-01: 2A TYPE B dropped between two of the row of four is refused, with no room; Q14-6 off, it pushes the rest along", () => {
     const ks = buildKs01(AvoidLib.getInstance());
     const plate = ks.sheets.doorPlate;
     const rail = railUnder(plate, plate.gaItems!.find((i) => i.refs?.[0] === ks.parts.row1!.id)!)!;
+    const second = () => railRow(plate, rail).find((d) => d.refs?.[0] === ks.parts.row2!.id)!;
+    const drop = () => placeGaDevice(ks.project, plate.id, { kind: "device", x: second().x - 2, y: second().y, w: 18, h: 90, refs: [ks.parts.mcb!.id] });
+    // X0 is longer since v0.9 E397, so the row of four ends 1 mm short of the rail's end.
+    expect(drop).toThrow("No room on the rail: the 3 parts after it would run off its end");
+    const last = railRow(plate, rail).find((d) => d.refs?.[0] === ks.parts.row4!.id)!;
+    deleteGaItems(ks.project, plate.id, [last.id]);
     const before = railRow(plate, rail).map((d) => d.x);
-    const second = railRow(plate, rail).find((d) => d.refs?.[0] === ks.parts.row2!.id)!;
-    placeGaDevice(ks.project, plate.id, { kind: "device", x: second.x - 2, y: second.y, w: 18, h: 90, refs: [ks.parts.mcb!.id] });
+    drop();
     const after = railRow(plate, rail);
     const i = after.findIndex((d) => d.refs?.[0] === ks.parts.mcb!.id);
     expect(after[i - 1]!.refs?.[0]).toBe(ks.parts.row1!.id);
-    expect(after.slice(i + 1).map((d) => d.x)).toEqual(before.slice(before.length - 3).map((x) => x + 18));
+    expect(after.slice(i + 1).map((d) => d.x)).toEqual(before.slice(before.length - 2).map((x) => x + 18));
   });
 });
 

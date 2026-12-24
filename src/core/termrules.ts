@@ -1,0 +1,207 @@
+/**
+ * The rules of thumb's terminal table (v0.9 E399), from the sweep (the review's §5.6): generic figures for terminal
+ * blocks by their size, connection and levels, the common stacks each connection comes in, where a jumper can go on
+ * each, and the marks a stack takes. Read from a maker's catalogue and written generically: no maker's name, code or
+ * price (R45). The figures can be typed over in *Rules of thumb* (V3), as the other rules are; the stacks are read only.
+ *
+ * Sizes are 2.5 to 35 mm² (V22): 1.5 mm² is out of scope, and above 35 mm² a wire goes to its breaker. A block takes
+ * its named size ferruled; bare is usually a size up, shown and not relied on. No rated current is held (maker data).
+ */
+import type { TermConnection, TermFn } from "./model";
+
+/** The sizes a block comes in, mm² (V22). */
+export const TERM_SIZES = [2.5, 4, 6, 10, 16, 35] as const;
+export type TermSize = (typeof TERM_SIZES)[number];
+
+/** A block's height by its levels, and with a switchable level (a fuse or a disconnect): `1s`, `2s`. */
+export const HEIGHT_KEYS = ["1", "2", "3", "1s", "2s"] as const;
+export type HeightKey = (typeof HEIGHT_KEYS)[number];
+
+/** The figures a strip's laid out to (v0.9 E399), mm, each typed over in *Rules of thumb*. */
+export interface TermFigures {
+  /** A block's width by its connection and size (09:57: 2.5 mm² push-in is 5.1, the middle of 5.0 to 5.2). */
+  width: Record<TermConnection, Record<string, number>>;
+  /** A block with a fused level, where its body differs (push-in 6 mm² is 8; a screw 4 or 6 mm² one 8). */
+  fusedWidth: Record<TermConnection, Record<string, number>>;
+  /** A block's height across the rail by its connection and its levels, and with a switchable level. */
+  height: Record<TermConnection, Record<HeightKey, number>>;
+  /** An end bracket (10:28), an end plate and a partition plate. */
+  bracket: number;
+  plate: number;
+  partition: number;
+  /** Mounting tolerance a block (C4): a run's length counts each block's width and this. */
+  tolerance: number;
+  /** Which side a strip's markers go to start (10:19). */
+  markers: "field" | "panel";
+}
+
+/**
+ * The figures as Ferrule starts them, from the sweep's (the review's §5.6): its widths by size, and its heights by
+ * levels, a switchable level's body taller (push-in's 77.5 and 115, screw's 60 and 72.5). Three levels are push-in's
+ * alone; screw's is estimated as push-in's.
+ */
+export const TERM_FIGURES: TermFigures = {
+  width: {
+    push: { "2.5": 5.1, "4": 6.1, "6": 8.1, "10": 10, "16": 12, "35": 16 },
+    screw: { "2.5": 5.1, "4": 6.1, "6": 7.9, "10": 9.9, "16": 12, "35": 16 },
+  },
+  fusedWidth: { push: { "2.5": 5.1, "4": 6.1, "6": 8 }, screw: { "2.5": 5.1, "4": 8, "6": 8 } },
+  height: {
+    push: { "1": 55, "2": 90, "3": 116, "1s": 77.5, "2s": 115 },
+    screw: { "1": 60, "2": 69.5, "3": 116, "1s": 60, "2s": 72.5 },
+  },
+  bracket: 8,
+  plate: 1.5,
+  partition: 2,
+  tolerance: 0.2,
+  markers: "field",
+};
+
+/** What a project types over (V3): any figure, a table's by its connection and column, the rest Ferrule's. */
+export type TermFiguresOwn = Partial<Pick<TermFigures, "bracket" | "plate" | "partition" | "tolerance" | "markers">> & {
+  width?: Partial<Record<TermConnection, Partial<Record<string, number>>>>;
+  fusedWidth?: Partial<Record<TermConnection, Partial<Record<string, number>>>>;
+  height?: Partial<Record<TermConnection, Partial<Record<HeightKey, number>>>>;
+};
+
+/** The project's figures: Ferrule's, each typed over where the project says (`layoutRules.terminals`). */
+export function termFigures(project: { layoutRules?: { terminals?: TermFiguresOwn } }): TermFigures {
+  const own = project.layoutRules?.terminals ?? {};
+  const each = <T extends string>(base: Record<TermConnection, Record<T, number>>, over: Partial<Record<TermConnection, Partial<Record<T, number>>>> | undefined) =>
+    ({ push: { ...base.push, ...over?.push }, screw: { ...base.screw, ...over?.screw } }) as Record<TermConnection, Record<T, number>>;
+  return {
+    ...TERM_FIGURES,
+    ...own,
+    width: each(TERM_FIGURES.width, own.width),
+    fusedWidth: each(TERM_FIGURES.fusedWidth, own.fusedWidth),
+    height: each(TERM_FIGURES.height, own.height),
+  };
+}
+
+/** A size as the tables key it: *2.5*, *10*. */
+export const sizeKey = (size: number): string => String(size);
+/** The nearest size the table has at or above one (a block's size is one of them; anything else is sized up). */
+export function termSize(size: number | undefined): TermSize {
+  const s = Number(size) || 2.5;
+  return TERM_SIZES.find((x) => x >= s - 1e-6) ?? 35;
+}
+
+/** Where a jumper or a test plug can go on a level (V13, the review's §5.6): how many plug-in points before and after its switch. */
+export interface PlugPoints {
+  /** A plain level's, in its middle. */
+  middle?: number;
+  /** A switchable level's, before its switch (the supply side, a fuse's hinge) and after it. */
+  before?: number;
+  after?: number;
+}
+
+/**
+ * A common stack (V17): its levels upper first, the sizes it comes in for each connection, mm², with its body (width ×
+ * height, mm) at each where the sweep gives one, and each level's plug-in points. *Common* is the trade's, not one
+ * maker's range.
+ */
+export interface TermStack {
+  levels: TermFn[];
+  /** Its levels joined inside (V18): earth over earth. */
+  linked?: true;
+  /** Its lowest level an earth clamp at its foot rather than a level of its own body (the review's §5.6). */
+  foot?: true;
+  /** Each connection's sizes, mm², each with its body, [width, height] mm, as the sweep read it. */
+  push?: Record<string, [number, number]>;
+  screw?: Record<string, [number, number]>;
+  /** Each level's plug-in points, upper first, by connection. */
+  plugs: Partial<Record<TermConnection, PlugPoints[]>>;
+}
+
+const plain = (n: number): PlugPoints => ({ middle: n });
+/** Sizes with one height, each its width from the width table. */
+const bodies = (c: TermConnection, sizes: number[], h: number, at: Record<string, [number, number]> = {}): Record<string, [number, number]> =>
+  Object.fromEntries(sizes.map((z) => [sizeKey(z), at[sizeKey(z)] ?? [TERM_FIGURES.width[c][sizeKey(z)]!, h]]));
+/**
+ * The common stacks, from the sweep (§5.6), within scope (2.5 to 35 mm²; linked feed-through bodies out, ruling 20).
+ * A neutral is a feed-through by its function (E397's four): its blue is its block's colour (C7), so the sweep's
+ * neutral stacks are its feed-through ones.
+ */
+export const TERM_STACKS: TermStack[] = [
+  { levels: ["feed"], push: bodies("push", [2.5, 4, 6, 10, 16], 55), screw: bodies("screw", [2.5, 4, 6, 10, 16, 35], 60), plugs: { push: [plain(3)], screw: [plain(3)] } },
+  { levels: ["disconnect"], push: bodies("push", [2.5, 4], 77.5), screw: bodies("screw", [2.5, 4], 60), plugs: { push: [{ before: 3, after: 1 }], screw: [{ after: 1 }] } },
+  { levels: ["fuse"], push: bodies("push", [2.5, 4, 6], 77.5, { "4": [6.1, 74], "6": [8, 83] }), screw: bodies("screw", [2.5, 4, 6], 60, { "4": [8, 51], "6": [8, 51] }), plugs: { push: [{ before: 3, after: 1 }], screw: [{}] } },
+  { levels: ["earth"], push: bodies("push", [2.5, 4, 6, 10, 16], 55), screw: bodies("screw", [2.5, 4, 6, 10, 16, 35], 60), plugs: { push: [plain(3)], screw: [{}] } },
+  { levels: ["feed", "feed"], push: bodies("push", [2.5, 4], 90), screw: bodies("screw", [2.5, 4, 10], 69.5, { "4": [6.1, 95.5], "10": [9.9, 85] }), plugs: { push: [plain(3), plain(2)], screw: [plain(1), plain(1)] } },
+  { levels: ["feed", "earth"], push: bodies("push", [2.5, 4], 90), screw: bodies("screw", [2.5, 10], 69.5), plugs: { push: [plain(3), plain(2)], screw: [plain(1), plain(1)] } },
+  { levels: ["earth", "earth"], linked: true, push: bodies("push", [2.5, 4], 90), screw: bodies("screw", [2.5, 10], 69.5), plugs: { push: [plain(3), plain(1)], screw: [{}, plain(1)] } },
+  { levels: ["disconnect", "feed"], push: bodies("push", [2.5, 4], 115, { "4": [6.1, 126.5] }), screw: bodies("screw", [2.5, 4], 72.5, { "4": [6.1, 95.5] }), plugs: { push: [{ before: 2, after: 2 }, plain(2)], screw: [{}, plain(1)] } },
+  { levels: ["fuse", "feed"], push: bodies("push", [2.5, 4], 115, { "4": [6.1, 126.5] }), screw: bodies("screw", [4], 95.5), plugs: { push: [{ before: 2, after: 1 }, plain(2)], screw: [{ before: 1 }, plain(1)] } },
+  { levels: ["disconnect", "disconnect"], push: bodies("push", [2.5], 115), plugs: { push: [{ before: 2, after: 2 }, { before: 2, after: 2 }] } },
+  { levels: ["fuse", "disconnect"], push: bodies("push", [2.5], 115), plugs: { push: [{ before: 2, after: 2 }, { before: 2, after: 2 }] } },
+  { levels: ["disconnect", "fuse"], push: bodies("push", [2.5], 115), plugs: { push: [{ before: 2, after: 2 }, { before: 2, after: 2 }] } },
+  { levels: ["fuse", "fuse"], push: bodies("push", [2.5], 115), plugs: { push: [{ before: 2, after: 2 }, { before: 2, after: 2 }] } },
+  { levels: ["feed", "feed", "feed"], push: bodies("push", [2.5], 116), plugs: { push: [plain(2), plain(1), plain(1)] } },
+  { levels: ["feed", "feed", "earth"], push: bodies("push", [2.5], 116), plugs: { push: [plain(2), plain(1), plain(1)] } },
+  { levels: ["earth", "earth", "earth"], linked: true, push: bodies("push", [2.5], 116), plugs: { push: [plain(2), plain(1), plain(1)] } },
+  { levels: ["disconnect", "feed", "earth"], foot: true, push: bodies("push", [4], 126.5), screw: bodies("screw", [2.5, 4], 80.5, { "4": [6.1, 106.5] }), plugs: { push: [{ before: 2, after: 1 }, plain(2), {}], screw: [{}, plain(1), {}] } },
+  { levels: ["fuse", "feed", "earth"], foot: true, push: bodies("push", [4], 126.5), screw: bodies("screw", [4], 106.5), plugs: { push: [{ before: 2, after: 1 }, plain(2), {}], screw: [{ before: 1 }, plain(1), {}] } },
+];
+
+/** The sizes a stack comes in for a connection, mm². */
+export const stackSizes = (s: TermStack, c: TermConnection): number[] => Object.keys(s[c] ?? {}).map(Number).sort((a, b) => a - b);
+
+/** A level's function in plain words, as the window, the bill and the pack say it. */
+export const FN_WORDS: Record<TermFn, string> = { feed: "Feed-through", fuse: "Fused", disconnect: "Disconnect", earth: "Earth" };
+/** Whether a level's function switches: a fuse or a disconnect. */
+export const switchable = (fn: TermFn): boolean => fn === "fuse" || fn === "disconnect";
+
+/** The common stack a block of these levels is, if any, for its connection and size (V17). */
+export function stackOf(levels: readonly TermFn[], connection: TermConnection, size: number): TermStack | undefined {
+  return TERM_STACKS.find((s) => s.levels.length === levels.length && s.levels.every((f, i) => f === levels[i]) && !!s[connection]?.[sizeKey(termSize(size))]);
+}
+
+/** A block's marks (V26), in the order they're offered after the plain stacks: none, *exotic* or *discouraged*, with why. */
+export interface TermMark {
+  mark: "exotic" | "discouraged";
+  why: string;
+}
+
+/**
+ * Why a block is *exotic* or *discouraged* (V24, V26, C7), or nothing: exotic where a switch shares its body with
+ * another terminal, where no common body makes its stack (a two-level block of four connections isn't made, V30), or
+ * in any colour but beige; discouraged where its ferruled range is smaller than its wire (`wire`, mm², the largest on
+ * its numbers, where it's known), where it's a screw block in a push-in strip or the reverse, or where it has three
+ * levels. Nothing is refused.
+ */
+export function termMarks(b: { levels: readonly { fn: TermFn; conns?: 3 | 4 }[]; colour?: string }, connection: TermConnection, size: number, stripConnection: TermConnection, wire?: number): TermMark[] {
+  const out: TermMark[] = [];
+  const fns = b.levels.map((l) => l.fn);
+  const multi = b.levels.length > 1;
+  if (multi && fns.some(switchable)) out.push({ mark: "exotic", why: "a switch shares its body with another terminal: usually to order" });
+  else if (multi && b.levels.some((l) => l.conns === 4)) out.push({ mark: "exotic", why: "no common body: a two-level block of four connections isn't made, so its figures are estimated" });
+  else if (!stackOf(fns, connection, size)) out.push({ mark: "exotic", why: "no common body: its figures are estimated" });
+  if (multi && b.levels.some((l) => l.conns === 3)) out.push({ mark: "exotic", why: "a two-level block of three connections is made in one range only" });
+  if (b.colour && b.colour !== "Be") out.push({ mark: "exotic", why: "a colour other than beige is usually to order" });
+  if (wire && termSize(size) < wire - 1e-6) out.push({ mark: "discouraged", why: `its ${sizeKey(termSize(size))} mm² takes less than its ${sizeKey(wire)} mm² wire` });
+  if (connection !== stripConnection) out.push({ mark: "discouraged", why: connection === "screw" ? "a screw block in a push-in strip" : "a push-in block in a screw strip" });
+  if (b.levels.length === 3) out.push({ mark: "discouraged", why: "three levels" });
+  return out;
+}
+
+/** A level's function as the long name says it (V19's tested names, 14:04): *fuse*, *earth (PE)*. */
+const FN_NAME: Record<TermFn, string> = { feed: "feed-through", fuse: "fuse", disconnect: "disconnect", earth: "earth (PE)" };
+
+/**
+ * A block's generic name (V19, ruled 14:04 as tested on procurement): what it is, its connection, size and levels, in
+ * plain words, upper level first; no width, maker, code or colour (a colour that means something is said beside it, where
+ * it's listed): *Terminal block, push-in, 2.5 mm², double-level: fuse / feed-through*; *Terminal block, push-in, 2.5 mm²,
+ * 4 connections, feed-through*; a body with an earth foot *…, disconnect / feed-through, with PE foot*. `short` where room
+ * is tight, as the pack's pick list has it (v0.9 E413): *Fused / Feed-through, 2.5 mm², push-in*.
+ */
+export function blockName(b: { levels: readonly { fn: TermFn; conns?: 3 | 4 }[]; linked?: true }, connection: TermConnection, size: number, short = false): string {
+  const conn = connection === "screw" ? "screw" : "push-in";
+  // An earth foot (the review's §5.6) is the body's, not a level of its own: said after the levels.
+  const foot = stackOf(b.levels.map((l) => l.fn), connection, size)?.foot ? b.levels.length - 1 : -1;
+  const levels = b.levels.filter((_, i) => i !== foot);
+  const conns = levels.some((l) => l.conns) ? `${[...new Set(levels.map((l) => l.conns ?? 2))].join(" / ")} connections, ` : "";
+  const linked = b.linked ? ", levels linked" : "";
+  if (short) return `${levels.map((l) => FN_WORDS[l.fn]).join(" / ")}${foot >= 0 ? " with PE foot" : ""}, ${sizeKey(size)} mm², ${conn}${conns ? `, ${conns.slice(0, -2)}` : ""}${linked}`;
+  const deck = levels.length === 2 ? "double-level: " : levels.length === 3 ? "triple-level: " : "";
+  return `Terminal block, ${conn}, ${sizeKey(size)} mm², ${conns}${deck}${levels.map((l) => FN_NAME[l.fn]).join(" / ")}${foot >= 0 ? ", with PE foot" : ""}${linked}`;
+}

@@ -1,7 +1,7 @@
 /** v0.2 step 7b: Annotate tools and GA (door views, dimensions, label plates, bill of materials, rail fill). */
 import { describe, expect, test } from "bun:test";
 import { newProject } from "./model";
-import { addElement, addGaDim, addGaItem, addGaPage, deleteGaItems, setFlip, moveGaItems, rotateElements, setGaSettings, setPartPoints } from "./ops";
+import { addElement, addGaDim, addGaItem, addGaPage, deleteGaItems, layStrip, setFlip, moveGaItems, rotateElements, setGaSettings, setPartPoints } from "./ops";
 import {
   dimLayout,
   dimValue,
@@ -248,16 +248,15 @@ describe("Rail fill and the bill of materials", () => {
     const p = newProject("t");
     const pg = p.pages[0]!.id;
     const k1 = addElement(p, pg, "coil", [20, 20]);
-    addElement(p, pg, "terminal", [20, 40]);
-    addElement(p, pg, "terminal", [24, 40]);
+    const ts = [addElement(p, pg, "terminal", [20, 40]), addElement(p, pg, "terminal", [24, 40])];
     const lamp = addElement(p, pg, "lamp", [40, 20]);
     p.devices = [{ id: "dev_r", name: "Relay 2CO 24V DC", maker: "Maker", part: "R-2CO", kind: "relay", w: 16, h: 80, d: 70, serial: "" }];
     const bp = addGaPage(p, "", { scale: 10, enclosure: { w: 600, h: 800 }, view: "backplate" });
-    addGaItem(p, bp.id, { kind: "rail", x: 50, y: 100, w: 500, h: 35 });
+    const rail = addGaItem(p, bp.id, { kind: "rail", x: 50, y: 100, w: 500, h: 35 });
     k1.device = "dev_r";
     addGaItem(p, bp.id, { kind: "device", x: 60, y: 77.5, w: 16, h: 80, refs: [k1.id] });
-    const strip = gaCandidates(p, () => "").find((c) => c.refs.length === 2)!;
-    addGaItem(p, bp.id, { kind: "device", x: 200, y: 95, w: strip.w, h: strip.h, refs: strip.refs });
+    // The strip laid on its rail (v0.9 E397): its blocks by their setup.
+    layStrip(p, bp.id, rail.id, "X1", ts.map((t) => t.id), { at: 150 });
     const front = addGaPage(p, "", { scale: 10, enclosure: { w: 600, h: 800 }, view: "door-front" });
     addGaItem(p, front.id, { kind: "device", x: 60, y: 60, w: 30, h: 40, refs: [lamp.id] });
     addGaItem(p, front.id, { kind: "label", x: 100, y: 20, w: 80, h: 20, text: "CONTROL PANEL" });
@@ -265,7 +264,8 @@ describe("Rail fill and the bill of materials", () => {
     const row = (s: string) => bom.find((r) => r.item.includes(s));
     expect(row("Relay 2CO")).toMatchObject({ maker: "Maker", part: "R-2CO", quantity: 1, sheet: bp.title });
     expect(row("DIN rail")).toMatchObject({ quantity: 0.5, unit: "m" });
-    expect(row("Terminal (no device picked)")!.quantity).toBe(2);
+    expect(row("Terminal block, push-in, 2.5 mm², feed-through")!.quantity).toBe(2);
+    expect(row("End bracket, 8 mm")!.quantity).toBe(2);
     expect(row("Indicator lamp, white")!.quantity).toBe(1);
     expect(row("Label plate 80 × 20")!.tags).toBe("CONTROL PANEL");
   });

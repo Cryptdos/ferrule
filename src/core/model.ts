@@ -2,10 +2,10 @@
  * Project data model (DESIGN.md §4). Store the meaning, not the drawing:
  * graphics are rebuilt from this data by the symbol library.
  */
-import type { StripSetup } from "./strips";
 import type { PlateArrow, PlateColour, PlateSymbol } from "./plates";
 import type { Rotation, Vec } from "./geometry";
 import type { ProjectDevice } from "./devices";
+import type { TermFiguresOwn } from "./termrules";
 
 export const FORMAT = "ferrule";
 /**
@@ -144,8 +144,15 @@ export const FORMAT = "ferrule";
  *     (`layoutRules.secondLabel`, v0.9 E345).
  * 125: v0.9.x8 PR 5, a contactor's device's added contact block, its size proud and its part (`auxBlockD`,
  *     `auxBlockPart`, v0.9 E276); a generic part's *Louvre* shape (`shape`, v0.9 E358).
+ * 126: v0.9.x10 PR 1, terminal strips as data on their rails (v0.9 E397, E398): a rail's strips, each its blocks and
+ *     gaps in rail order, a block's levels, each level's function, connections and the numbers on them, its size,
+ *     connection, colour, cover, note and part number, and its strip's jumpers (`GaItem.strips`); each strip's settings
+ *     and default block (`strips`, `groupMarkers`, v0.9 E405); the terminal table's figures in the rules of thumb
+ *     (`layoutRules.terminals`, v0.9 E399). Gone: a strip as a layout item (`strip`, `seen`), terminal and strip-part
+ *     devices (`terminal`, `fuseTerminal`, `disconnectTerminal`, `earthTerminal`, `endClamp`, `markerCarrier`,
+ *     `endPlate`, `jumper`), the old strip set-up, Draft's jumpers (`jumpers`) and a template's.
  */
-export const FORMAT_VERSION = 125;
+export const FORMAT_VERSION = 126;
 
 export type ParamValue = string | number | boolean;
 
@@ -258,13 +265,121 @@ export interface Segment {
   numberWay?: "across" | "along";
 }
 
-/** A jumper (v0.9 E75): across neighbouring terminals of one strip at one potential. */
-export interface Jumper {
+/**
+ * What a terminal block's level is (v0.9 E397): a feed-through, a fused level, a disconnect or an earth, any level any
+ * function (turning v0.9 E103 round). Its terminal's *Function* in Draft says what the drawing means (V1); the level is
+ * what's built, and they can differ (Check says so, v0.9 E411).
+ */
+export type TermFn = "feed" | "fuse" | "disconnect" | "earth";
+/** A block's connection (v0.9 E397): push-in or screw. */
+export type TermConnection = "push" | "screw";
+/**
+ * A level's connection by its side (v0.9 E397, 17:08), field side first, as the *Terminals* window's columns name them:
+ * *Field 1*, *Field 2*, *Panel 1*, *Panel 2*.
+ */
+export type TermConn = "f1" | "f2" | "p1" | "p2";
+
+/** One level of a terminal block (v0.9 E397), upper first. */
+export interface TermLevel {
+  fn: TermFn;
+  /** Its connections (V30): 2 to start, *Field 1* and *Panel 1*; 3, two on `twoOn`'s side; 4, two each side. */
+  conns?: 3 | 4;
+  /** A 3-connection level's side with two (V30): unset, the field side. */
+  twoOn?: "panel";
+  /** The drawing's number on each connection (V32): its terminal, by element id. A connection with none is empty. */
+  on?: Partial<Record<TermConn, string>>;
+}
+
+/** A warning cover (v0.9 E408): a clip-on cover over a screw, a flash marker in the marker slot, or a cover across a group. */
+export type TermCover = "clip" | "marker" | "group";
+
+/**
+ * A terminal block on its rail (v0.9 E397): configured block by block in the *Terminals* window, driven by no device
+ * (09:57). Its size and connection are its strip's unless it says (■); its width and height come from the rules of
+ * thumb's terminal table (v0.9 E399).
+ */
+export interface TermBlock {
   id: string;
-  /** The terminals it goes across, by element id, in the strip's order: two or more. */
-  terminals: string[];
-  /** Its device, where one's picked (a *Jumper* device). */
-  device?: string;
+  kind: "block";
+  /** Its levels, upper first: one to three. */
+  levels: TermLevel[];
+  /** Its size, mm² (2.5 to 35, V22), where it isn't its strip's. */
+  size?: number;
+  /** Push-in or screw, where it isn't its strip's. */
+  connection?: TermConnection;
+  /** Its colour (C7), where it isn't beige, the standard: a colour code. Any other marks it *exotic*. */
+  colour?: string;
+  /** Its warning cover (v0.9 E408), the designer's. */
+  cover?: TermCover;
+  /** A note: a spare's, what it's provision for (C5). */
+  note?: string;
+  /** Its levels joined inside (V18), one potential across them, where its body has them. */
+  linked?: true;
+  /** The project's own part number (V19), beside its generic name. */
+  part?: string;
+}
+
+/** A gap in a strip (v0.9 E397), set by its length: each run either side gets its own end brackets (C3). */
+export interface TermGap {
+  id: string;
+  kind: "gap";
+  /** Its length along the rail, mm. */
+  len: number;
+}
+
+/** A piece of a strip as it's held: a block or a gap. Brackets, plates and partitions are put in by themselves (v0.9 E406). */
+export type TermPiece = TermBlock | TermGap;
+
+/**
+ * A jumper (v0.9 E398, E402): made in the *Terminals* window, across blocks of one strip on one level, in a channel.
+ * Nothing of it is drawn in Draft: the drawing says what exists (ruling 21).
+ */
+export interface StripJumper {
+  id: string;
+  /** Its first and last block, by id, in rail order: it bridges every block between, but those with its tooth out. */
+  from: string;
+  to: string;
+  /** The level it's on, 0 the upper. */
+  level: number;
+  /** Its channel where a side has two (v0.9 E402): unset, the first. */
+  channel?: 2;
+  /** On a switchable level (V13): before the fuse, after the knife, unless set to the other side. */
+  side?: "field" | "panel";
+  /** Blocks it passes with its tooth out (J6 struck: fine), by id. */
+  out?: string[];
+}
+
+/**
+ * A strip on its rail (v0.9 E397): its blocks and gaps in rail order, left to right (an upright rail's top first), from
+ * `at` along it, and its jumpers. A strip (X1) lies on its rail beside other parts and other strips, and can go on
+ * along another rail.
+ */
+export interface RailStrip {
+  /** Its name, as Draft's terminals have it (*X1*). */
+  strip: string;
+  /** Where its first piece starts, mm along its rail from the rail's start. */
+  at: number;
+  pieces: TermPiece[];
+  jumpers?: StripJumper[];
+}
+
+/**
+ * A strip's settings (v0.9 E405), by its name, held once: its connection, size and colour, its markers' side, whether
+ * its name shows on its end brackets as a group marker, and its default block. A block differs only by exception (■).
+ */
+export interface StripSettings {
+  /** Push-in to start (R9: a project's first strip asks). */
+  connection?: TermConnection;
+  /** Its size, mm²: 2.5 to start. */
+  size?: number;
+  /** Its colour (C7): beige to start. */
+  colour?: string;
+  /** Its markers' side (10:19): the field side to start. */
+  markers?: "panel";
+  /** Its name on its end brackets as a group marker, where it differs from the project's (`groupMarkers`). */
+  group?: boolean;
+  /** Its default block (17:26, the + menu's *D*): a plain feed-through in its connection and size, beige, to start. */
+  dflt?: Omit<TermBlock, "id" | "kind">;
 }
 
 export interface Conductor {
@@ -462,7 +577,7 @@ export interface GaItem {
   y: number;
   w: number;
   h: number;
-  /** Schematic elements this is (a device, or every terminal of a strip). */
+  /** Schematic elements this is: a device. */
   refs?: string[];
   /** A controller's module (a plant item's id) rather than a schematic element. */
   module?: string;
@@ -492,10 +607,8 @@ export interface GaItem {
    * tag, printed on it and on the bill of materials.
    */
   tag?: string;
-  /** A terminal strip: its name. The strip keeps up with the schematic (refs and length follow it). */
-  strip?: string;
-  /** A strip's terminals when its GA sheet was last open: Check reports a strip that has changed since. */
-  seen?: string[];
+  /** A rail's terminal strips (v0.9 E397): each strip's blocks and gaps in rail order, from where it starts along it. */
+  strips?: RailStrip[];
   /** A door device's cut-out, as written: "22.3" (a round hole, mm) or "92 x 92". Shown on the door back. */
   cutout?: string;
   /** A detail: its letter, unique across the project (A, B, C…). Its title is `text`. */
@@ -1400,9 +1513,8 @@ export interface Template {
   distributions?: Distribution[];
   /** The devices its parts and plant are (v0.5 A70), so it brings them with it. */
   devices?: ProjectDevice[];
-  /** Its wires' own sizes and cables, by a leg of each, and the jumpers across its terminals (v0.9 E230). */
+  /** Its wires' own sizes and cables, by a leg of each (v0.9 E230). */
   sizes?: Record<string, { size?: string; cable?: string }>;
-  jumpers?: Omit<Jumper, "id">[];
 }
 
 /**
@@ -1581,7 +1693,7 @@ export interface Project {
    * rail's spare length, % (20); and the build pack's rail and trunking fixings (v0.9 E10): their
    * inset from each end (20) and their most spacing (200). Unset, those figures.
    */
-  layoutRules?: { trunkingRoom?: number; spareRail?: number; /** *Mark-out spacing* (v0.9 E109), mm: marks nearer than this go on another pass. */ markSpacing?: number; /** *Door edge clearance* (v0.9 E96), mm (25): Check warns of anything nearer a door's edge. */ doorEdge?: number; /** *Door thickness* (v0.9 E127), mm (2): the door's sheet, in the 3D view. */ doorThickness?: number; /** With no device (v0.9 E206), mm: an end clamp's width, an end plate's, a marker carrier's. */ clampW?: number; plateW?: number; carrierW?: number; };
+  layoutRules?: { trunkingRoom?: number; spareRail?: number; /** *Mark-out spacing* (v0.9 E109), mm: marks nearer than this go on another pass. */ markSpacing?: number; /** *Door edge clearance* (v0.9 E96), mm (25): Check warns of anything nearer a door's edge. */ doorEdge?: number; /** *Door thickness* (v0.9 E127), mm (2): the door's sheet, in the 3D view. */ doorThickness?: number; /** The terminal table's figures (v0.9 E399), each typed over where it differs from Ferrule's. */ terminals?: TermFiguresOwn; };
   /**
    * The panel data and the build notes (v0.9 E14), held once for the panel and set in its Panel window: each row's tick
    * and value, rows of the drafter's own, and their order, as JSON (`panelDataOf`). A Panel data table on a sheet
@@ -1591,18 +1703,12 @@ export interface Project {
   buildNotes?: string;
   /** Devices from the device table this project uses (copies of library entries, or its own). */
   devices?: ProjectDevice[];
-  /**
-   * What sits round each terminal strip (v0.8 E316), by its name: end clamps, marker carriers, end plates, each a tick
-   * that starts off, with a device of its own. A terminal's device is on the terminal (`device`), where a strip had one.
-   */
-  strips?: Record<string, StripSetup>;
+  /** Each terminal strip's settings (v0.9 E405), by its name. Its blocks are on its rails (`GaItem.strips`). */
+  strips?: Record<string, StripSettings>;
+  /** Strips' names on their end brackets as group markers (v0.9 E405): the project's, a strip saying where it differs. */
+  groupMarkers?: true;
   /** The panel (v0.9 E85): its enclosure and its internal walls. Every project opened has one, and its surfaces with it. */
   panel?: PanelBox;
-  /**
-   * Jumpers (v0.9 E75): each across neighbouring terminals of one strip on one conductor, by their ids in the strip's
-   * order, with its device where one's picked. Held once, here, and edited from the schematic or the strip window.
-   */
-  jumpers?: Jumper[];
   /** Offer the shared device library in this project. Off: only the project's own devices. */
   useDeviceLibrary?: boolean;
   /** Rolling backups (v0.5 A12): a dated copy at most every so many minutes, while it changes, so many kept (none: no copies). */
