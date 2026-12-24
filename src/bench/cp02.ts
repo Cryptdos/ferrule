@@ -23,7 +23,8 @@
  * - The door with its lamps, selectors and legend plates, a detail of the
  *   plates at 1:5, and the backplate.
  */
-import { fillStripKinds, fillDevicesFromParts } from "./devicefill";
+import { fillDevicesFromParts } from "./devicefill";
+import { isStripCand, layStripAt, withStrips } from "./strips";
 import type { Avoid } from "libavoid-js";
 import { colourTheRest } from "./colours";
 import { setAddress, setNetworkSetting } from "../core/addresses";
@@ -69,6 +70,7 @@ import { arrangeAsNet, ensurePanel,
   wire,
   setWireKind,
   setManualRoute,
+  setStripSettings,
 } from "../core/ops";
 import { renumber } from "../core/renumber";
 import { routePage } from "../core/routing";
@@ -1126,8 +1128,6 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
         made.set(`${kind}:${name}`, id);
       }
       setDevices(p, [r.key], id);
-      // A strip's fused, disconnect and earth terminals a device of their own kind (v0.8 E316).
-      if (r.key.startsWith("strip:")) fillStripKinds(p, r.key.slice(6));
     }
   }
 
@@ -1198,8 +1198,9 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
     const all = gaCandidates(p, () => "").filter((c) => !c.door && c.part !== "handle");
     // The service socket is screwed to the plate under the rails (v0.9 E219).
     for (const c of all.filter((c) => c.refs?.[0] === sock.id)) addGaItem(p, back.id, { kind: "device", x: 700, y: 1240, w: c.w, h: c.h, refs: c.refs });
-    // Its room on the rail, as it was, is left spare.
-    const cands = all.map((c) => (c.refs?.[0] === sock.id ? { ...c, w: 45, refs: undefined } : c));
+    // Its room on the rail, as it was, is left spare. The strips (v0.9 E397) are laid on their rails as blocks, in the
+    // order they were listed, at their length as built.
+    const cands = withStrips(p, all).map((c) => (!isStripCand(c) && c.refs?.[0] === sock.id ? { ...c, w: 45, refs: undefined } : c));
     let r = 1;
     let x = 70;
     for (const c of cands) {
@@ -1208,7 +1209,12 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
         x = 70;
       }
       if (r >= railsY.length) break;
-      if (c.refs) addGaItem(p, back.id, { kind: "device", x, y: railsY[r]! - c.h / 2, w: c.w, h: c.h, refs: c.refs, ...(c.modules ? { module: c.modules[0]!.id } : {}) });
+      // Screw blocks, as its generic terminal devices had it at 0.9.132 (v0.9 E397: the strip's setting now).
+      if (isStripCand(c)) {
+        setStripSettings(p, c.strip, { connection: "screw" });
+        layStripAt(p, back.id, c.strip, x, railsY[r]!);
+      }
+      else if (c.refs) addGaItem(p, back.id, { kind: "device", x, y: railsY[r]! - c.h / 2, w: c.w, h: c.h, refs: c.refs, ...(c.modules ? { module: c.modules[0]!.id } : {}) });
       x += c.w + 6;
     }
   }

@@ -4,6 +4,7 @@ import { newProject } from "./model";
 import { addElement, connect } from "./ops";
 import { renumber } from "./renumber";
 import { gaCandidates, sizeKey } from "./ga";
+import { stripTerminals } from "./strips";
 import { netJoins } from "./conductors";
 import { getSymbol, isBar, localGeometry } from "./symbols";
 import { displayTag, elementTexts } from "./tags";
@@ -151,8 +152,9 @@ describe("terminal order on the GA (v0.3 §2, 28)", () => {
     pg2.boundaryY = 70;
     const d = addElement(p, pg2.id, "terminal", [10, 70]);
     renumber(p);
-    const strip = gaCandidates(p, (el) => el.tag).find((x) => x.refs.length > 1)!;
-    expect(strip.refs).toEqual([a.id, e.id, c.id, d.id]);
+    // A strip isn't a part to place since v0.9 E397: its terminals are laid on its rail in this order.
+    expect(gaCandidates(p, (el) => el.tag).some((x) => x.refs.length > 1)).toBe(false);
+    expect(stripTerminals(p, "X1").map((t) => t.id)).toEqual([a.id, e.id, c.id, d.id]);
     // The earth terminal keeps its hidden address for schedules and the GA.
     expect(e.tag).not.toBe("");
   });

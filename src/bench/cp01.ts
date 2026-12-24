@@ -18,7 +18,8 @@
  *   original's label sheet); sheet 5 the backplate. Sheet 21 is the network
  *   diagram (a spare sheet in the original).
  */
-import { fillStripKinds, fillDevicesFromParts } from "./devicefill";
+import { fillDevicesFromParts } from "./devicefill";
+import { layStripAt, withStrips } from "./strips";
 import type { Avoid } from "libavoid-js";
 import { colourTheRest } from "./colours";
 import { refreshConductors } from "../core/conductors";
@@ -59,6 +60,7 @@ import { arrangeAsNet, ensurePanel,
   updateRevision,
   wire,
   setWireKind,
+  setStripSettings,
 } from "../core/ops";
 import { deviceRows, newDeviceFor } from "../core/devicerows";
 import type { ProjectDevice } from "../core/devices";
@@ -1282,16 +1284,19 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
       at(c, x, railsY[r]!);
       x += c.w + 5;
     }
+    // The strips (v0.9 E397: laid on their rails as blocks), in the order they were listed, at their length as built.
     const top = r;
     r = 4;
     x = 65;
-    for (const c of cands.filter((c) => c.label.includes("terminals"))) {
+    for (const c of withStrips(p, [])) {
       if (x + c.w > 885) {
         r--;
         x = 65;
       }
       if (r <= top) break;
-      at(c, x, railsY[r]!);
+      // Screw blocks, as its generic terminal devices had it at 0.9.132 (v0.9 E397: the strip's setting now).
+      setStripSettings(p, c.strip, { connection: "screw" });
+      layStripAt(p, back.id, c.strip, x, railsY[r]!);
       x += c.w + 10;
     }
   }
@@ -1323,8 +1328,6 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
         made.set(`${kind}:${name}`, id);
       }
       setDevices(p, [r.key], id);
-      // A strip's fused, disconnect and earth terminals a device of their own kind (v0.8 E316).
-      if (r.key.startsWith("strip:")) fillStripKinds(p, r.key.slice(6));
     }
   }
 

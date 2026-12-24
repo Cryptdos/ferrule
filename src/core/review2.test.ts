@@ -267,7 +267,8 @@ describe("GA sheets", () => {
     expect(deviceSize(p, q)).toEqual({ w: 36, h: 90 });
     const ga = addGaPage(p, "", { scale: 5, enclosure: { w: 600, h: 800 }, view: "backplate" });
     let c = gaCandidates(p, (e) => e.symbol);
-    expect(c.find((x) => x.refs.length === 2)?.refs).toEqual([t1.id, t2.id]); // the strip, together
+    // A strip isn't a part to place since v0.9 E397: its blocks are laid on their rail, so neither terminal is offered.
+    expect(c.some((x) => x.refs.includes(t1.id) || x.refs.includes(t2.id))).toBe(false);
     expect(c.find((x) => x.door)).toBeTruthy(); // the lamp goes on the door
     addGaItem(p, ga.id, { kind: "rail", x: 50, y: 100, w: 500, h: 35 });
     expect(snapToRail(ga, { x: 60, y: 90, w: 16, h: 80 })).toBe(77.5);

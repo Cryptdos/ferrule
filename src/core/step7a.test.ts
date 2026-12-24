@@ -2,9 +2,10 @@
 import { describe, expect, test } from "bun:test";
 import { controlBusbars } from "./testing";
 import { newProject } from "./model";
-import { addElement, addGaItem, addGaPage, addPage, connect, setPageType } from "./ops";
+import { addElement, addGaItem, addGaPage, addPage, connect, layStrip, setPageType } from "./ops";
 import { compile, initialState, toggle } from "./sim";
-import { changedGaStrips, fitScale, gaCandidates, markGaSeen, scaleText, suitsKey, syncGaStrips } from "./ga";
+import { fitScale, gaCandidates, scaleText, suitsKey } from "./ga";
+import { levelNumbers, placedStrips, syncStripNumbers } from "./strips";
 import { parseProject } from "./validate";
 import { localGeometry } from "./symbols";
 
@@ -73,32 +74,27 @@ describe("GA sheets", () => {
     expect(page.elements.find((e) => e.id === "g_note")?.label).toBe("RAIL 35 MM");
   });
 
-  test("a placed strip grows with the schematic, and Check says so until the GA is opened (45)", () => {
+  test("a strip on its rail doesn't grow by itself with the schematic (v0.9 E397, R31: note 45 gone); it's never a part to place", () => {
     const p = newProject("t");
     const pg = p.pages[0]!.id;
     const t1 = addElement(p, pg, "terminal", [20, 30]);
     const t2 = addElement(p, pg, "terminal", [24, 30]);
     const ga = addGaPage(p, "", { scale: 10, enclosure: { w: 600, h: 800 }, view: "backplate" });
-    const cand = gaCandidates(p, () => "").find((c) => c.refs.includes(t1.id))!;
-    const it = addGaItem(p, ga.id, { kind: "device", x: 50, y: 50, w: cand.w, h: cand.h, refs: cand.refs });
-    expect(it.strip).toBe("X1");
-    const w0 = it.w;
+    expect(gaCandidates(p, () => "").some((c) => c.refs.includes(t1.id))).toBe(false);
+    const rail = addGaItem(p, ga.id, { kind: "rail", x: 50, y: 50, w: 300, h: 35 });
+    layStrip(p, ga.id, rail.id, "X1", [t1.id, t2.id]);
+    const blocks = () => placedStrips(p)[0]!.rs.pieces.filter((q) => q.kind === "block");
     addElement(p, pg, "terminal", [28, 30]);
-    expect(syncGaStrips(p)).toBe(true);
-    expect(it.refs!.length).toBe(3);
-    expect(it.w).toBeGreaterThan(w0);
-    expect(gaCandidates(p, () => "").some((c) => c.refs.includes(t2.id))).toBe(false);
-    expect(changedGaStrips(p).map((c) => c.added)).toEqual([1]);
-    markGaSeen(ga);
-    expect(changedGaStrips(p)).toEqual([]);
+    expect(syncStripNumbers(p)).toBe(false);
+    expect(blocks().map((b) => levelNumbers(b.levels[0]!))).toEqual([[t1.id], [t2.id]]);
   });
 
-  test("a device suits schematic parts: lamps, push buttons and terminal types apart", () => {
+  test("a device suits schematic parts: lamps and push buttons apart; a terminal none (v0.9 E397)", () => {
     const p = newProject("t");
     const pg = p.pages[0]!.id;
     expect(suitsKey(p, addElement(p, pg, "lamp", [10, 10]))).toBe("lamp");
     expect(suitsKey(p, addElement(p, pg, "pushbutton", [20, 10]))).toBe("pushbutton");
-    expect(suitsKey(p, addElement(p, pg, "terminal", [30, 10], { params: { function: "earth" } }))).toBe("earthTerminal");
+    expect(suitsKey(p, addElement(p, pg, "terminal", [30, 10], { params: { function: "earth" } }))).toBe("");
     expect(suitsKey(p, addElement(p, pg, "fuse", [40, 10]))).toBe("fuse");
   });
 });

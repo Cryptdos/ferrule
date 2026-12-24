@@ -6,8 +6,7 @@ import { buildKs01 } from "../bench/ks01";
 
 await AvoidLib.load();
 import { newProject } from "./model";
-import { addElement, addGaItem, addGaPage, addProjectDevice, setDevices } from "./ops";
-import { deviceSays } from "./devices";
+import { addElement, addGaItem, addGaPage, layStrip } from "./ops";
 import { billOfMaterials } from "./schedules";
 import { compile, initialState } from "./sim";
 import { deviceFigureLines, deviceOver, supplyLoads } from "./supplyload";
@@ -24,7 +23,7 @@ describe("E167: a fused terminal's rating", () => {
     expect(typedAmps("")).toBeUndefined();
     expect(typedAmps("fuse")).toBeUndefined();
   });
-  test("the Rating box: on a fused terminal only (the switched fuse folded in, v0.9 E78); greyed From its device where its strip's device says one", () => {
+  test("the Rating box: on a fused terminal only (the switched fuse folded in, v0.9 E78), typed, its own (v0.9 E397)", () => {
     const def = getSymbol("terminal")!.params.find((x) => x.key === "rating")!;
     const p = newProject("x");
     const pg = p.pages[0]!.id;
@@ -34,14 +33,9 @@ describe("E167: a fused terminal's rating", () => {
     const hide = def.hideOff as (el: typeof plain) => boolean;
     expect([hide(plain), hide(fused), hide(sw)]).toEqual([true, false, false]);
     expect(def.when!(fused, p)).toBe(true);
-    const d = addProjectDevice(p, { name: "Fuse terminal 4 A", maker: "", part: "", kind: "fuseTerminal", w: 8, h: 60, d: 40, ratedA: 4 });
-    setDevices(p, ["strip:X9"], d.id);
-    expect(def.when!(fused, p)).toBe(false);
-    expect(def.fixed).toBe("From its device");
-    // Its device says a rated current in Devices, as a fuse's does.
-    expect(deviceSays("fuseTerminal").rated).toBe(true);
-    // Printed with it: its device's, else typed.
-    expect(texts(p, fused).some((t) => /^4 A/.test(t))).toBe(true);
+    // A terminal takes no device since v0.9 E397, so nothing stands in for what's typed.
+    expect(def.fixed).toBeUndefined();
+    expect(texts(p, fused).some((t) => /A$/.test(t))).toBe(false);
     sw.params.rating = "2A";
     expect(texts(p, sw)).toContain("2A");
   });
@@ -70,7 +64,9 @@ describe("E167: a fused terminal's rating", () => {
     const t2 = addElement(p, pg, "terminal", [13, 10], { params: { function: "fuse", rating: "2A" } });
     const t3 = addElement(p, pg, "terminal", [16, 10], { params: { function: "fuse" } });
     const ga = addGaPage(p, "Backplate", { scale: 5, enclosure: { w: 600, h: 800 }, view: "backplate" });
-    addGaItem(p, ga.id, { kind: "device", x: 10, y: 10, w: 30, h: 60, refs: [t1.id, t2.id, t3.id] });
+    // Laid on a rail as blocks (v0.9 E397), a fused level each.
+    const rail = addGaItem(p, ga.id, { kind: "rail", x: 10, y: 30, w: 200, h: 35 });
+    layStrip(p, ga.id, rail.id, "X1", [t1.id, t2.id, t3.id]);
     const rows = billOfMaterials(p).filter((r) => /^Fuse /.test(r.item));
     expect(rows.map((r) => [r.item, r.quantity])).toEqual([
       ["Fuse (rating not set), for a fused terminal", 1],

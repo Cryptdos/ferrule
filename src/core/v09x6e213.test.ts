@@ -1,10 +1,10 @@
-/** v0.9 E213 and E214: what needs a device. An earth bar doesn't, nor a terminal strip: its terminals do. */
+/** v0.9 E213: what needs a device. An earth bar doesn't; a terminal strip is driven by no device since v0.9 E397 (E214 went with it). */
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { AvoidLib } from "libavoid-js";
 import { buildCp01 } from "../bench/cp01";
 import { checkProject } from "./checks";
-import { deviceRows, rowLeft, rowNeedsDevice, stripDevices } from "./devicerows";
+import { deviceRows, rowLeft, rowNeedsDevice } from "./devicerows";
 import { earthBarHoles } from "./ga";
 import { newProject, type GaItem, type Project } from "./model";
 import { addEarthBar, addElement, addProjectDevice, ensurePanel, removeProjectDevice, setDevices, updateGaItem, updateProjectDevice } from "./ops";
@@ -63,40 +63,16 @@ describe("v0.9 E213: an earth bar isn't asked for a device", () => {
   });
 });
 
-describe("v0.9 E214: a terminal strip isn't a thing that needs a device: its terminals do", () => {
-  /** X3: four terminals, two grey, one blue, one with none. */
-  const strip = () => {
+describe("v0.9 E397: a terminal strip is driven by no device (E214 turned round)", () => {
+  test("no row for it in Design's Devices, nothing for Check to say of its blocks' devices, and its page goes", () => {
     const p = newProject("t");
     const pg = p.pages[0]!.id;
-    const ts = [10, 14, 18, 22].map((x) => addElement(p, pg, "terminal", [x, 40], { params: { strip: "X3" } }));
-    const dev = (name: string) => addProjectDevice(p, { name, maker: "", part: "", kind: "terminal", w: 5, h: 45, d: 45 });
-    const [grey, blue] = [dev("Grey 2.5"), dev("Blue 2.5")];
-    ts[0]!.device = ts[1]!.device = grey.id;
-    ts[2]!.device = blue.id;
-    return { p, ts, grey, blue };
-  };
-  test("what its terminals are, the most first, and how many have none", () => {
-    const { p } = strip();
-    const s = stripDevices(p, "X3");
-    expect([s.devices.map((d) => `${d.n} × ${d.device.name}`), s.none, s.terminals]).toEqual([["2 × Grey 2.5", "1 × Blue 2.5"], 1, 4]);
-  });
-  test("it isn't one of the things with no device; its terminals with none are a line of information, by strip", () => {
-    const { p, ts, grey } = strip();
+    [10, 14, 18, 22].forEach((x) => addElement(p, pg, "terminal", [x, 40], { params: { strip: "X3" } }));
     expect(deviceRows(p).filter(rowNeedsDevice)).toEqual([]);
     expect(noDevice(p)).toEqual([]);
-    const said = () => checkProject(p).filter((f) => /^X3: /.test(f.message)).map((f) => [f.level, f.message, f.devices]);
-    expect(said()).toEqual([["info", "X3: 1 of 4 terminals has no device yet, so it's laid out and listed as a generic one", "strip:X3"]]);
-    ts[3]!.device = grey.id;
-    expect(said()).toEqual([]);
-  });
-  test("its page has no Device box: what its terminals are, and Terminals…", () => {
-    const page = read("web/components/PartPage.svelte");
-    expect(page).toContain("editor.openStrip(row.tag)");
-    expect(page).toContain("{#if strip}");
-    // A finished strip of more than one device isn't said to have none.
-    const { project: p } = buildCp01(AvoidLib.getInstance());
-    const x3 = stripDevices(p, "X3");
-    expect([x3.none, x3.devices.length > 1]).toEqual([0, true]);
     expect(checkProject(p).some((f) => /^X3: /.test(f.message))).toBe(false);
+    expect(read("web/components/PartPage.svelte")).not.toContain("openStrip");
+    const { project: cp } = buildCp01(AvoidLib.getInstance());
+    expect(deviceRows(cp).some((r) => r.key.startsWith("strip:"))).toBe(false);
   });
 });

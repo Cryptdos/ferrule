@@ -51,7 +51,8 @@ describe("E92: a part with a device is its device's size", () => {
     expect(g).toContain("{:else if devSize}");
     expect(g).toContain("value={devSize.d || \"\"}");
     expect(g).not.toContain("Sized by hand");
-    expect(src("Canvas.svelte")).toContain("|| partDeviceSize(editor.project, it) ||");
+    // The last of the things with no corner since a strip's item went (v0.9 E397).
+    expect(src("Canvas.svelte")).toContain("|| partDeviceSize(editor.project, it))) return null;");
   });
 });
 
@@ -87,8 +88,8 @@ describe("E93, E98: a door isolator's device has two sizes, and its handle's col
     expect(parseProjectDevices([{ id: "d", name: "I", kind: "isolator", w: 1, h: 1, d: 0, colour: "Rd" }])[0]!.colour).toBeUndefined();
     expect(parseProjectDevices([{ id: "d", name: "B", kind: "pushbutton", w: 1, h: 1, d: 0, colour: "Rd", handleW: 5 }])[0]).toMatchObject({ colour: "Rd" });
     const dp = src("DeviceProps.svelte");
-    // A lamp's, a push button's and an illuminated one's (v0.9 E156); a terminal's (v0.9 E273).
-    expect(dp.match(/>Colour\n/g)!.length).toBe(4);
+    // A lamp's, a push button's and an illuminated one's (v0.9 E156); a terminal's went with v0.9 E397.
+    expect(dp.match(/>Colour\n/g)!.length).toBe(3);
     expect(dp).toContain('<option value="">Red on yellow</option>');
   });
 });

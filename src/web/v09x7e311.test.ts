@@ -21,6 +21,7 @@ describe("E311: several of one kind, every setting they have, (mixed) where they
     const p = src("Props.svelte");
     expect(p).toContain("{#if sel.length > 1 && new Set(sel.map((e) => e.symbol)).size === 1}<SharedProps {editor} {sel} />{/if}");
     expect(p).not.toContain("Show the strip identifier beside them");
-    expect(p).toContain(">Add jumper</button");
+    // Its jumper went with v0.9 E398: a jumper is the strip's.
+    expect(p).not.toContain(">Add jumper</button");
   });
 });

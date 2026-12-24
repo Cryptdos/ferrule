@@ -42,8 +42,9 @@ describe("E265: Equipment, three columns", () => {
   test("rowTarget and rowPlaced on KS-01", () => {
     const { project } = buildKs01(null);
     const rows = deviceRows(project);
-    const strip = rows.find((r) => r.key.startsWith("strip:"))!;
-    expect(rowTarget(project, strip.key)).toBeTruthy();
+    // A strip has no row since v0.9 E397; a part's row goes to the part.
+    expect(rows.some((r) => r.key.startsWith("strip:"))).toBe(false);
+    expect(rowTarget(project, rows.find((r) => r.key.startsWith("el:"))!.key)).toBeTruthy();
     const ebar = rows.find((r) => r.key.startsWith("ebar:"))!;
     expect(rowPlaced(project, ebar.key)).toBe(true);
     expect(rows.some((r) => r.key.startsWith("el:") && rowPlaced(project, r.key))).toBe(true);

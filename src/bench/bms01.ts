@@ -25,6 +25,7 @@ import { refreshConductors } from "../core/conductors";
 import { addController, addModule, placeModulesOnGa } from "../core/controllers";
 import { addInterlock, addInterlockCondition, addSystem, allocate, setPlantDesign, updateInterlock } from "../core/design";
 import { ENCL, fitScale, gaCandidates } from "../core/ga";
+import { isStripCand, layStripAt, withStrips } from "./strips";
 import { type Distribution, type Element, type IoPoint, type Page, type PinRole, type ParamValue, type PlantItem, type PlantMark, type Project, newProject } from "../core/model";
 import { addNetwork, placeNetworkSheet, putOnNetwork } from "../core/network";
 import { arrangeAsNet, ensurePanel,
@@ -669,7 +670,8 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
     }
     const all = gaCandidates(p, () => "").filter((c) => !c.door && !c.modules);
     for (const c of all.filter((c) => c.refs?.[0] === sock.id)) addGaItem(p, back.id, { kind: "device", x: 525, y: rails[2]! - c.h / 2, w: c.w, h: c.h, refs: c.refs });
-    const cands = all.filter((c) => c.refs?.[0] !== sock.id);
+    // The strip (v0.9 E397) laid on its rail as blocks, in the order it was listed, at its length as built.
+    const cands = withStrips(p, all.filter((c) => c.refs?.[0] !== sock.id));
     let r = 0;
     let x = 65;
     for (const c of cands) {
@@ -678,7 +680,8 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
         x = 65;
       }
       if (r >= rails.length) break;
-      addGaItem(p, back.id, { kind: "device", x, y: rails[r]! - c.h / 2, w: c.w, h: c.h, refs: c.refs });
+      if (isStripCand(c)) layStripAt(p, back.id, c.strip, x, rails[r]!);
+      else addGaItem(p, back.id, { kind: "device", x, y: rails[r]! - c.h / 2, w: c.w, h: c.h, refs: c.refs });
       x += c.w + 5;
     }
     // The controller's modules on the last rail, in rail order.

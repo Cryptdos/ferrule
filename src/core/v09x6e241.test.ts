@@ -7,7 +7,7 @@ import { buildDb01 } from "../bench/db01";
 import { buildKs01 } from "../bench/ks01";
 import { buildPack, PACK_RAIL_COL, PACK_RAIL_MAX, railColumns, type PackPage, type PackRail } from "./buildpack";
 import { RAIL_PAGE, railDrawn } from "./packpages";
-import { itemStrip } from "./ga";
+import { placedStrips, stripItem } from "./strips";
 import type { Project } from "./model";
 import { textWidth } from "./textwidth";
 
@@ -42,7 +42,8 @@ describe("v0.9 E241: what goes on one rail is one step, on one page", () => {
       }
     }
     const cp = buildPack(all[2]![1]);
-    expect(cp.filter((q) => q.rail && q.title === "On rail 2").map((q) => q.rows.length)).toEqual([24]);
+    // 23 since v0.9 E397: its strips are longer as they're built (brackets, plates, the tolerance), so a part goes on.
+    expect(cp.filter((q) => q.rail && q.title === "On rail 2").map((q) => q.rows.length)).toEqual([23]);
     expect(cp.find((q) => q.title === "On rail 2")!.rows.map((r) => r.what)).toContain("Terminal strip X1: built up on the next page");
   });
   test("long names take more of a column, so fewer go on a page; nothing's cut short", () => {
@@ -60,7 +61,9 @@ describe("v0.9 E238: how far along", () => {
       let measured = 0;
       for (const q of rails(p)) {
         const page = p.pages.find((x) => x.gaItems?.some((it) => it.id === q.rail!.id))!;
-        const item = (id: string) => page.gaItems!.find((it) => it.id === id)!;
+        // A strip's place is its own on its rail (v0.9 E397), as an item stands for it.
+        const strips = placedStrips(p, page).map(stripItem);
+        const item = (id: string) => page.gaItems!.find((it) => it.id === id) ?? strips.find((it) => it.id === id)!;
         const r = item(q.rail!.id);
         const start = (it: { x: number; y: number }) => (q.rail!.up ? it.y : it.x);
         for (const [i, part] of q.rail!.parts.entries()) {
@@ -75,7 +78,7 @@ describe("v0.9 E238: how far along", () => {
           const part = q.rail!.parts[row.no - 1]!;
           expect(row.along).toBe(part.from === undefined ? "touching the last" : `${part.from} mm`);
           if (part.from !== undefined) measured++;
-          expect(!!part.strip).toBe(!!itemStrip(p, item(part.id)));
+          expect(!!part.strip).toBe(part.id.startsWith("strip:"));
         }
         // The first on every page has a figure.
         expect(q.rows[0]!.along).toMatch(/^\d+ mm$/);

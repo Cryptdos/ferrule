@@ -139,7 +139,7 @@ describe("CP-02 fixture", () => {
       // Its isolator's device gives no cut-out (v0.9 E6, CK-114): left as found, the user's call (plan §6).
       "Door: Q2-7's handle has no cut-out set: give its device a cut-out",
     ]);
-    const notes = [...new Set(found.filter((m) => m.level === "info").map((m) => m.message.replace(/(Sheet \d+|Backplate|Door)((,|:) rail \d+)?: /, "").replace(/^Output .*/, "Output … (spare)").replace(/\d+(\.\d+)? of 830 mm used \(\d+%\), \d+ devices?/, "rail fill")))];
+    const notes = [...new Set(found.filter((m) => m.level === "info").map((m) => m.message.replace(/(Sheet \d+|Backplate|Door)((,|:) rail \d+)?: /, "").replace(/^Output .*/, "Output … (spare)").replace(/\d+(\.\d+)? of 830 mm used \(\d+%\), (\d+ devices?( and \d+ strips?)?|\d+ strips?)/, "rail fill")))];
     expect(notes).toEqual([
       "73 items have a fixed tag or a locked number",
       // UL and UN were the local rails this said; they're the UPS's supply now, marked with their names (v0.8 E232).
@@ -153,9 +153,11 @@ describe("CP-02 fixture", () => {
       // The earth points the job needs, always said (v0.8 E230).
       "5 earth connections on the drawing; the layout's bars have 10 ways",
       "2 loads don't say what supply they take (a coil, lamp or plant supply in with no device, or a device that doesn't say): Check can't compare them with what feeds them",
+      // Each rail's fill, its strips named apart since v0.9 E397.
       "rail fill",
-      // A rail with less than 20% spare (v0.9 E9), a rule of thumb.
-      "19% spare, less than 20%",
+      // A rail with less than 20% spare (v0.9 E9), a rule of thumb: two now, the strips on their rails counted.
+      "18% spare, less than 20%",
+      "15% spare, less than 20%",
     ]);
   });
 
