@@ -29,6 +29,10 @@ import {
   type TermBlock,
   type TermLevel,
   type TermConnection,
+  type TermConn,
+  type TermCover,
+  type TermFn,
+  type TermPiece,
   type GenericShape,
   type Distribution,
   type Supply,
@@ -88,7 +92,7 @@ import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
 import { blockSetup, levelConns, placedStripOf, stripBlocks, stripNames, stripTerminals, syncStripNumbers, terminalFn } from "./strips";
 import { jumperProblem, jumperSide } from "./jumpers";
-import { TERM_FIGURES, type TermFiguresOwn } from "./termrules";
+import { TERM_FIGURES, grownLevels, impossible, type TermFiguresOwn } from "./termrules";
 import { clipOf, placeClip } from "./copy";
 import { frameSnapped, gaCandidates } from "./ga";
 import { DETAIL_ZOOMS, isAngle, TRUNKING_WIDTHS, duplicable, placeOnRail, railRow, railUnder, gaFrame, sheetToGa, allDetails, detailOf, detailSpace, doorCells, doorOwner, doorPanes, ENCL, paneName, paneRef, panelPlates, plateRect, wallName, gaSize, isWallView, freeHandlesOutOfLine, panelFront, panelWall, plateBehind, plateCell, plateNames, surfaceName, wallSize, fitScale, fitZoom, frameOf, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, isView, viewScales, GA_SCALES, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, fitEarthBar, doorDevicePart, handleSize, deviceById, syncButtonLamps, METER_FRONT, partDeviceSize, doorDeviceSize, withRailKit, DIN_RAIL_MM, onTrunking, gaItemName, wholeMm, isDoorView, isSideView, sideSize } from "./ga";
@@ -5444,6 +5448,106 @@ export function setStripSettings(project: Project, strip: string, patch: { [K in
     delete project.strips[strip];
     if (!Object.keys(project.strips).length) delete project.strips;
   }
+}
+
+/** A strip on a rail, by the rail and the strip's name; refused where it isn't there. */
+function stripOnRail(project: Project, pageId: string, railId: string, strip: string): RailStrip {
+  const rs = (railOf(project, pageId, railId).strips ?? []).find((s) => s.strip === strip);
+  if (!rs) throw new OpError(`No strip ${strip} on that rail`);
+  return rs;
+}
+
+/** A block as a pattern for another (v0.9 E400): its levels' functions and connections and its setup, no numbers, no note. */
+function blockPattern(b: Omit<TermBlock, "id" | "kind">): Omit<TermBlock, "id" | "kind"> {
+  // A block passed whole brings its id and kind: never the pattern's.
+  const { note: _note, id: _id, kind: _kind, ...rest } = b as Omit<TermBlock, "id" | "kind"> & Partial<Pick<TermBlock, "id" | "kind">>;
+  return { ...rest, levels: b.levels.map((l) => ({ fn: l.fn, ...(l.conns ? { conns: l.conns } : {}), ...(l.twoOn ? { twoOn: l.twoOn } : {}) })) };
+}
+
+/** A strip's default block (v0.9 E405, 17:26): its own, or a plain feed-through in its connection and size, beige. */
+function defaultBlock(project: Project, strip: string): Omit<TermBlock, "id" | "kind"> {
+  return blockPattern(project.strips?.[strip]?.dflt ?? { levels: [{ fn: "feed" }] });
+}
+
+/**
+ * A new row in a strip (v0.9 E400), after the piece `after` (null: at its head): a copy of the block above (↵), the
+ * strip's default (*D*) or a gap (*G*), 10 mm to start. A copy takes the block's levels and setup, never its numbers;
+ * with no block above, a copy is the strip's default. Returns what's made.
+ */
+export function addStripPiece(project: Project, pageId: string, railId: string, strip: string, what: "copy" | "default" | "gap", after: string | null, opts: { len?: number } = {}): TermPiece {
+  const rs = stripOnRail(project, pageId, railId, strip);
+  const i = after === null ? -1 : rs.pieces.findIndex((p) => p.id === after);
+  if (after !== null && i < 0) throw new OpError("That row isn't on the strip");
+  let made: TermPiece;
+  if (what === "gap") made = { id: newId("tg"), kind: "gap", len: Math.max(0, opts.len ?? 10) };
+  else {
+    const above = what === "copy" ? [...rs.pieces.slice(0, i + 1)].reverse().find((p): p is TermBlock => p.kind === "block") : undefined;
+    made = { id: newId("tb"), kind: "block", ...(above ? blockPattern(above) : defaultBlock(project, strip)) };
+    // A copy of an impossible block would be another (09:25).
+    const why = impossible(made);
+    if (why) throw new OpError(`No copy of that block: it's impossible (${why})`);
+  }
+  rs.pieces.splice(i + 1, 0, made);
+  return made;
+}
+
+/**
+ * Rows taken out (v0.9 E400, *Del*): blocks and gaps, by id. An empty block is the designer's (V8's offer struck): only
+ * what's picked goes. A jumper from or to a block taken out goes with it.
+ */
+export function removeStripPieces(project: Project, pageId: string, railId: string, strip: string, ids: string[]): void {
+  const rs = stripOnRail(project, pageId, railId, strip);
+  const gone = new Set(ids);
+  if (!rs.pieces.some((p) => gone.has(p.id))) throw new OpError("Pick a block or a gap to take out");
+  rs.pieces = rs.pieces.filter((p) => !gone.has(p.id));
+  if (rs.jumpers) {
+    rs.jumpers = rs.jumpers.filter((j) => !gone.has(j.from) && !gone.has(j.to)).map((j) => (j.out?.some((o) => gone.has(o)) ? { ...j, ...(j.out.filter((o) => !gone.has(o)).length ? { out: j.out.filter((o) => !gone.has(o)) } : { out: undefined }) } : j));
+    for (const j of rs.jumpers) if (!j.out) delete j.out;
+    if (!rs.jumpers.length) delete rs.jumpers;
+  }
+}
+
+/**
+ * Rows dragged into a new order (v0.9 E400): the pieces `ids`, in their order on the strip, put before the piece
+ * `before` (null: at its foot). A stacked block's levels are one piece and never come apart.
+ */
+export function moveStripPieces(project: Project, pageId: string, railId: string, strip: string, ids: string[], before: string | null): void {
+  const rs = stripOnRail(project, pageId, railId, strip);
+  const moving = new Set(ids);
+  const picked = rs.pieces.filter((p) => moving.has(p.id));
+  if (!picked.length) throw new OpError("Pick the rows to move");
+  if (before !== null && moving.has(before)) return;
+  const rest = rs.pieces.filter((p) => !moving.has(p.id));
+  const at = before === null ? rest.length : rest.findIndex((p) => p.id === before);
+  if (at < 0) throw new OpError("That row isn't on the strip");
+  rest.splice(at, 0, ...picked);
+  rs.pieces = rest;
+}
+
+/** A gap's length (v0.9 E400), mm, typed in its row or on its dimension on the rail. */
+export function setStripGap(project: Project, pageId: string, railId: string, strip: string, gapId: string, len: number): void {
+  const g = stripOnRail(project, pageId, railId, strip).pieces.find((p) => p.id === gapId);
+  if (!g || g.kind !== "gap") throw new OpError("Pick a gap");
+  if (!Number.isFinite(len) || len < 0) throw new OpError("A gap's length is a distance, mm");
+  g.len = Math.round(len * 10) / 10;
+}
+
+/**
+ * *Put in number order* (V15's tool, kept): the strip's blocks moved with their numbers into number order, empty ones
+ * after them as they were; its gaps stay where they are. One undo; nothing reports the order now (V32).
+ */
+export function stripInNumberOrder(project: Project, pageId: string, railId: string, strip: string): void {
+  const rs = stripOnRail(project, pageId, railId, strip);
+  const els = new Map(project.pages.flatMap((pg) => (pg.ga ? [] : pg.elements.map((e) => [e.id, e] as const))));
+  const key = (b: TermBlock) => {
+    const id = b.levels.flatMap((l) => ["f1", "f2", "p1", "p2"].map((c) => l.on?.[c as TermConn]).filter((x): x is string => !!x))[0];
+    const el = id ? els.get(id) : undefined;
+    return el ? displayTag(el, project) : "";
+  };
+  const bs = rs.pieces.filter((p): p is TermBlock => p.kind === "block");
+  const sorted = [...bs.filter((b) => key(b))].sort((a, b) => key(a).localeCompare(key(b), undefined, { numeric: true, sensitivity: "base" })).concat(bs.filter((b) => !key(b)));
+  let k = 0;
+  rs.pieces = rs.pieces.map((p) => (p.kind === "block" ? sorted[k++]! : p));
 }
 
 /** A block's setup, as the window shows it: its size, connection and colour (each its own or its strip's). */
