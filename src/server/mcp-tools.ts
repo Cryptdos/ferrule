@@ -4,7 +4,8 @@
  * named by sheet number; elements and wires by id (get_page lists them).
  */
 import { sheetCount } from "../core/panel";
-import { gaSize, syncDoorDevices, syncGaStrips } from "../core/ga";
+import { gaSize, syncDoorDevices } from "../core/ga";
+import { syncStripNumbers } from "../core/strips";
 import { deviceRows } from "../core/devicerows";
 import type { Avoid } from "libavoid-js";
 import { checkProject } from "../core/checks";
@@ -301,8 +302,8 @@ async function edit<T>(ctx: ToolContext, projectId: string, fn: (p: Project) => 
       if (before.get(pg.id) !== JSON.stringify([pg.elements, pg.segments])) routePage(avoid, pg);
     }
     refreshConductors(p);
-    // Placed terminal strips follow the schematic.
-    syncGaStrips(p);
+    // A strip's numbers follow the schematic (v0.9 E397): one gone comes off its connection.
+    syncStripNumbers(p);
     syncDoorDevices(p);
     return out;
   });

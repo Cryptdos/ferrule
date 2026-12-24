@@ -15,14 +15,13 @@ import { Nets, wiringOf } from "./wiring";
 import { termsText } from "./points";
 import { displayTag, elementTexts, partTag } from "./tags";
 import { address, printedTerminal } from "./xref";
-import { contactorBlock, bareTerminalSize, deviceById, earthBarSize, gaItemDevice, gaWords, partSays, stripPartPieces, plateTag } from "./ga";
-import { bomWhat, holdsTag, stripBom, stripNames, stripPieces } from "./strips";
+import { contactorBlock, deviceById, earthBarSize, gaItemDevice, gaWords, partSays, plateTag } from "./ga";
+import { levelNumbers, placedStrips, stripBom, stripNames, stripSettingsOf, stripTerminals } from "./strips";
 import { controllerName, controllerOfModule, controllersInOrder, moduleTypeName, pointLabel, viewsOf } from "./modules";
 import { formLabel, pointOfPin, printedPin } from "./points";
 import { terminalLabel } from "./terminals";
-import { isBar, isFusedTerminal, ratedByDevice, ratingDevice } from "./symbols";
-import { connectionText, deviceRatingText, notPicked } from "./devices";
-import { jumperName } from "./jumpers";
+import { isBar, ratedByDevice, ratingDevice } from "./symbols";
+import { deviceRatingText, notPicked, terminalColourName } from "./devices";
 import { blockWays, earthConductors, isEarthBar, isFieldWire, isOnEarth, routeOf } from "./wires";
 import { markingSupply, railFedTests, supplyOf, wireSize } from "./conductors";
 import { lockedBlank } from "./locks";
@@ -156,8 +155,7 @@ interface TerminalDoes {
 /**
  * What each terminal does, for the strip window (v0.9 E101), so it needn't be looked up on the drawing: the parts its
  * wires end at on its panel side and its field side, as the terminal schedule tells the two apart, tees and link ends
- * followed; a plant's terminal with the point it's on; its panel side's potential by name, where it's on a supply's
- * conductor; and, where no wire reaches its panel side, that its jumper does.
+ * followed; a plant's terminal with the point it's on; and its potential by name, where it's on a supply's conductor.
  */
 export function terminalsDo(project: Project): (id: string) => TerminalDoes {
   type At = { page: Page; seg: Segment; mine: TerminalRef; other: TerminalRef };
@@ -167,7 +165,6 @@ export function terminalsDo(project: Project): (id: string) => TerminalDoes {
     for (const seg of page.segments)
       for (const [mine, other] of [[seg.from, seg.to], [seg.to, seg.from]] as const) at.set(mine[0], [...(at.get(mine[0]) ?? []), { page, seg, mine, other }]);
   const condOf = new Map(project.conductors.map((c) => [c.id, c]));
-  const jumpered = new Set((project.jumpers ?? []).flatMap((j) => j.terminals));
   const named = (el: Element, term: string) => {
     const item = el.symbol === "plant-view" ? project.plant.find((p) => p.id === el.params.plant) : undefined;
     const point = item && pointOfPin(item).get(term);
@@ -207,10 +204,7 @@ export function terminalsDo(project: Project): (id: string) => TerminalDoes {
       (out ? field : panel).push(...endsOf(x, id));
       if (!out) cond ??= x.seg.conductor;
     }
-    if (jumpered.has(id)) {
-      cond ??= project.conductors.find((c) => c.terminals.some(([e]) => e === id))?.id;
-      if (!panel.length) panel.push("its jumper");
-    }
+    cond ??= project.conductors.find((c) => c.terminals.some(([e]) => e === id))?.id;
     const c = cond ? condOf.get(cond) : undefined;
     const name = isOnEarth(it.e) ? "Earth" : c ? supplyOf(project, c)?.name : undefined;
     const said = [...new Set(panel)];
@@ -468,32 +462,44 @@ export function wireMarkers(project: Project): MarkerRow[] {
   return rows;
 }
 
-/** A terminal strip's markers (v0.8 E317): its terminals' in the order they're fitted, and its own on its carriers. */
+/** A terminal strip's markers (v0.8 E317, v0.9 E397): its numbers in the order they're fitted, and its name on its brackets. */
 interface StripMarkers {
   strip: string;
-  /** Each terminal's, left to right; a block of levels upper then lower. */
+  /** Each number's, left to right along its rails, a block's levels upper first. */
   markers: { text: string; where: string }[];
-  /** The strip's own marker, its tag, on each marker carrier ticked (E316) and each end clamp that holds it (v0.9 E179). */
+  /** The strip's own name, a group marker on each end bracket where it shows it (v0.9 E405). */
   carriers: number;
-  /** What it's on, in words: *its marker carrier*, *its end clamps*. */
+  /** What it's on, in words: *its end brackets*. */
   on: string;
 }
 
 /**
- * The terminal markers schedule (v0.8 E317): a row a strip, its markers in the order they're fitted (as its window
- * lists it, E316), and how many of its own tag its carriers take. Without a carrier, just its terminals'.
+ * The terminal markers schedule (v0.8 E317): a row a strip, its markers in the order they're fitted, from its rails
+ * (v0.9 E397), then any of its numbers on no block yet, in Draft's order; and how many of its name its brackets take
+ * where it shows it as a group marker.
  */
 export function terminalMarkers(project: Project): StripMarkers[] {
-  const pageOf = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, pg] as const)));
+  const pageOf = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, { pg, e }] as const)));
+  const placed = placedStrips(project);
   return stripNames(project).map((strip) => {
-    const pieces = stripPieces(project, strip, (el) => bareTerminalSize(project, el));
-    const markers = pieces.flatMap((p) => p.terminals.map((e) => ({ text: displayTag(e, project), where: address(pageOf.get(e.id)!, e.pos) })));
-    const held = pieces.filter(holdsTag);
-    const says = (["carrier", "clamp"] as const).flatMap((k) => {
-      const n = held.filter((p) => p.kind === k).length;
-      return n ? [`its ${k === "carrier" ? "marker carrier" : "end clamp"}${n > 1 ? "s" : ""}`] : [];
-    });
-    return { strip, markers, carriers: held.length, on: says.join(" and ") };
+    const markers: StripMarkers["markers"] = [];
+    const laid = new Set<string>();
+    const mark = (id: string) => {
+      const at = pageOf.get(id);
+      if (!at || laid.has(id)) return;
+      laid.add(id);
+      markers.push({ text: displayTag(at.e, project), where: address(at.pg, at.e.pos) });
+    };
+    let brackets = 0;
+    for (const ps of placed.filter((q) => q.rs.strip === strip)) {
+      for (const p of ps.pieces) {
+        if (p.kind === "bracket") brackets++;
+        if (p.piece?.kind === "block") for (const l of p.piece.levels) for (const id of levelNumbers(l)) mark(id);
+      }
+    }
+    for (const e of stripTerminals(project, strip)) mark(e.id);
+    const group = stripSettingsOf(project, strip).group ? brackets : 0;
+    return { strip, markers, carriers: group, on: group ? `its end bracket${group > 1 ? "s" : ""}` : "" };
   });
 }
 
@@ -577,6 +583,23 @@ export function billOfMaterials(project: Project): BomRow[] {
       r.names.push(...names.filter((t) => t && !r.names.includes(t)));
       rows.set(key, r);
     };
+    // Each rail's terminal strips (v0.9 E397): blocks by setup and generic name (V19), brackets, plates and jumpers.
+    for (const ps of placedStrips(project, page)) {
+      const tag = [ps.rs.strip];
+      for (const l of stripBom(project, ps.rs, ps.pieces)) add(`strip:${l.what}:${l.part ?? ""}:${l.colour ?? ""}`, { item: l.what + (l.colour ? `, ${terminalColourName(l.colour).toLowerCase()}` : ""), maker: "", part: l.part ?? "", quantity: l.n, unit: "each" }, tag);
+      // Its fused levels (v0.8 E167): a fuse for each, by the rating its number's terminal says; with none, *not set*.
+      const fuses = new Map<string, string[]>();
+      for (const p of ps.pieces) {
+        if (p.piece?.kind !== "block") continue;
+        p.piece.levels.forEach((l) => {
+          if (l.fn !== "fuse") return;
+          const e = els.get(levelNumbers(l)[0] ?? "");
+          const r = !e ? "" : ratedByDevice(project, e) ? (deviceRatingText(ratingDevice(project, e)) ?? "") : String(e.params.rating ?? "").trim();
+          fuses.set(r, [...(fuses.get(r) ?? []), e ? displayTag(e, project) : ""]);
+        });
+      }
+      for (const [r, tags] of fuses) add(`fuse:${r}`, { item: `Fuse${r ? ` ${r}` : " (rating not set)"}, for a fused terminal`, maker: "", part: "", quantity: tags.length, unit: "each" }, tags);
+    }
     for (const it of page.gaItems ?? []) {
       if (it.kind === "rail") {
         add("rail", { item: "DIN rail 35 mm", maker: "", part: "", quantity: Math.max(it.w, it.h) / 1000, unit: "m", cut: true }, []);
@@ -601,40 +624,10 @@ export function billOfMaterials(project: Project): BomRow[] {
       } else if (it.kind === "device") {
         const refs = (it.refs ?? []).map((r) => els.get(r)).filter((e): e is Element => !!e);
         const first = refs[0];
-        const strip = first?.symbol === "terminal" && !it.part;
         const modTag = it.module ? (project.plant.find((x) => x.id === it.module)?.tag ?? "") : "";
-        const tags = it.module ? [modTag] : strip ? [`${it.strip ?? first.params.strip ?? "X1"}`] : refs.map((e) => displayTag(e, project) + (it.part === "handle" ? " handle" : ""));
-        const qty = strip ? refs.length : 1;
+        const tags = it.module ? [modTag] : refs.map((e) => displayTag(e, project) + (it.part === "handle" ? " handle" : ""));
+        const qty = 1;
         const dev = gaItemDevice(project, it);
-        // A strip's fused terminals (v0.8 E167): a line for each fuse rating, its terminals by tag. With none, *not set*.
-        if (strip) {
-          const fuses = new Map<string, string[]>();
-          for (const e of refs.filter(isFusedTerminal)) {
-            const r = ratedByDevice(project, e) ? (deviceRatingText(ratingDevice(project, e)) ?? "") : String(e.params.rating ?? "").trim();
-            fuses.set(r, [...(fuses.get(r) ?? []), displayTag(e, project)]);
-          }
-          for (const [r, tags] of fuses) add(`fuse:${r}`, { item: `Fuse${r ? ` ${r}` : " (rating not set)"}, for a fused terminal`, maker: "", part: "", quantity: tags.length, unit: "each" }, tags);
-        }
-        // A strip (v0.8 E316): each device it's built of, once a block, plate, clamp or carrier; a terminal with none by
-        // its kind, a terminal each; an end, a marker or a plate with none by what it is.
-        if (strip) {
-          for (const l of stripBom(stripPartPieces(project, it.refs ?? []))) {
-            // A terminal device's connection named with it (v0.9 E74): *Feed-through 2.5 mm², push-in*.
-            if (l.device) add(`dev:${l.device.id}`, { item: l.device.name + (connectionText(l.device) ? `, ${connectionText(l.device).toLowerCase()}` : ""), maker: l.device.maker, part: l.device.part, quantity: l.n, unit: "each" }, tags);
-            else if (l.terminals) {
-              add(`gen:${l.what}`, { item: notPicked(l.what), maker: "", part: "", quantity: l.n, unit: "each" }, tags);
-              // An end, a marker or a plate is what it is, with nothing after it (v0.9 E176): one's much the same as another.
-            } else add(`gen:${l.what}`, { item: bomWhat(l), maker: "", part: "", quantity: l.n, unit: "each" }, tags);
-          }
-          // Its jumpers (v0.9 E75): each its device, else by its ways (*Jumper, 3 way*), counted once, with the strip.
-          const inIt = new Set(it.refs ?? []);
-          for (const j of (project.jumpers ?? []).filter((x) => inIt.has(x.terminals[0]!))) {
-            const jd = j.device ? project.devices?.find((d) => d.id === j.device) : undefined;
-            if (jd) add(`dev:${jd.id}`, { item: jd.name, maker: jd.maker, part: jd.part, quantity: 1, unit: "each" }, tags);
-            else add(`gen:${jumperName(j)}`, { item: jumperName(j), maker: "", part: "", quantity: 1, unit: "each" }, tags);
-          }
-          continue;
-        }
         // A distribution block is a line of its own, saying the ways it needs (v0.5 A23).
         const block = first?.symbol === "busbar" ? waysNeeded(blockWays(project, first)) : "";
         if (dev) {

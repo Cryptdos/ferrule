@@ -8,11 +8,9 @@ import { sheetName } from "./panel";
 import { distributionChecks, supplyChecks, supplyJoins, switchedLineChecks, rcdChecks } from "./supplies";
 
 import { drivenText, earthBarDiffers, partDiffers } from "./drives";
-import { levelKinds, levelName, stripFindings, stripNames, stripPieces, terminalSuits } from "./strips";
-import { jumperFault, jumperMisfit, jumperName, jumperTags, terminalConductors } from "./jumpers";
 import { drawnLines, panById, panFeeders, panFeeding, panFitOf, panName, panOf, panSeats, panWayFit, panWays, pansOf, parsePanWay, wayName } from "./pan";
 import { framesTo, onFrame } from "./ga";
-import { gaWords, layoutRules, nearTrunking, inClearance, leverFouls, handleFouls, nearDoorEdge, onDoorFrame, DOOR_FRAME, depthClashes, wallCrossings, wallName, throughPage, placedAs, overRail, surfaceIn, SUITS, bareTerminalSize, deviceById, gaItemDevice, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, hasDoorHandle, paneName, panesUnder, isWallView, gaSize, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
+import { gaWords, layoutRules, nearTrunking, inClearance, leverFouls, handleFouls, nearDoorEdge, onDoorFrame, DOOR_FRAME, depthClashes, wallCrossings, wallName, throughPage, placedAs, overRail, surfaceIn, deviceById, gaItemDevice, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, detailOf, doorOwner, frameOf, gaCandidates, hasDoorHandle, paneName, panesUnder, isWallView, gaSize, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
 import { overCut } from "./plateshape";
 import { PLATE_HOLE_MM, fitPlateWords, plateFitNote, plateFixing, plateHoles, plateLineSizes, plateRoom, plateTextBox, symbolBox } from "./plates";
 import { textWidth } from "./textwidth";
@@ -22,17 +20,17 @@ import { contactShorts, shortSaid } from "./shorts";
 import { suppliedNodes } from "./feed";
 import { ampsText, highestPole, supplyLoads } from "./supplyload";
 import { screenCrossings } from "./schedules";
-import { MOUNTING_NAMES, TERMINAL_KINDS, ampsRating, noShaft } from "./devices";
+import { MOUNTING_NAMES, ampsRating, noShaft } from "./devices";
 import { controllerName, goneOn, modulesOf, moduleTypeName, outputLimit, runs, SECTION_NAMES, sectionLeft, slotAddress, viewsOf, wiresOnGone } from "./modules";
 import { isBlankKey, isGone, isWholeNumber, terminalLabel, terminalName, terminalsWithoutId } from "./terminals";
 import { contactPins, elementName, isAnalogueForm, isInputForm, missingRefs, describeExpectation, plantCommons, pointName, signalPins, things } from "./points";
 import type { Conductor, Element, GaItem, IoPoint, Page, PlantItem, PointForm, PortKind, Project, Segment } from "./model";
-import { EARTH_DIST, clone, portLabel, portsMate, plantLabel, supplyMark } from "./model";
+import { EARTH_DIST, portLabel, portsMate, plantLabel, supplyMark } from "./model";
 import { benchOf, codeRects, contactKind, contactOperator, contactPole, isolatorAux, getSymbol, isBar, labelBlockRect, localGeometry, mainPoles, ratingBlockRect, requireSymbol, terminalNames } from "./symbols";
-import { markingSupply, numberingTerminal, railFedTests, refreshConductors, withElementIndex } from "./conductors";
+import { markingSupply, numberingTerminal, railFedTests, withElementIndex } from "./conductors";
 import { wireTextHits } from "./wireroom";
 import { blockWays, earthConductors, isDataCable, isEarthBar, isFieldWire, isOnEarth, isScreenWire, routeOf } from "./wires";
-import { deviceRows, rowLeft, rowNeedsDevice, stripDevices } from "./devicerows";
+import { deviceRows, rowLeft, rowNeedsDevice } from "./devicerows";
 import { displayTag, elementTexts, tagPrefix } from "./tags";
 import { elementLocked, keepsTag, numberingLocked } from "./locks";
 import { columnOf } from "./geometry";
@@ -43,6 +41,7 @@ import { channelCaps, channelRefuses, channelTypes, drawnOn, fieldPlant, needsCh
 import { portName, wiredOn } from "./network";
 import { channelRefs } from "./otherwire";
 import { Nets, wiringOf } from "./wiring";
+import { placedStripOf } from "./strips";
 
 export interface Finding {
   level: "error" | "warning" | "info";
@@ -197,7 +196,7 @@ export const CHECK_GROUPS: [RegExp, CheckGroup][] = [
   // Devices before plant: *Design → Devices* and a device's ways or poles.
   [/no device yet|its device, |its device is (modular|a block)|uses \d+ poles|has \d+ wires and its device|doesn't say its connection/, "Devices"],
   // The panel.
-  [/the layout|layout sheet|on the panel|on the GA|\bGA\b|earth bar|earth connection|detail|frame shows|door|backplate|plate|legend|enclosure|rail \d+: |mm used|runs off the end of the rail|two devices overlap|on trunking|is off the|lies across|terminal strip .* has changed/, "Panel"],
+  [/the layout|layout sheet|on the panel|on the GA|\bGA\b|earth bar|earth connection|detail|frame shows|door|backplate|plate|legend|enclosure|rail \d+: |mm used|runs off the end of the rail|two devices overlap|on trunking|is off the|lies across/, "Panel"],
   // Supplies and loads.
   [/suppl|nothing supplies it|fed backwards|takes \d|takes .*; it's (fed|driven)|gives .*; its output|is joined to|is fed from .* returns to|on L\d|V and W|loads? .* say what|Mark with name|mark their wires|same tag|test feed|the feed .* has no rail|neutral|isn't wired to a supply|live conductor/, "Supplies and loads"],
   // Plant and controller.
@@ -443,9 +442,8 @@ function checkAll(project: Project): Finding[] {
 
   // A31: once the project has devices, what has none yet: what it takes and draws isn't known.
   if (project.devices?.length) {
-    // An earth bar (v0.8 E149) and a terminal take and draw nothing, so neither's a thing that needs one (v0.9 E213,
-    // E214: `rowNeedsDevice`, which Design's *No device* goes by too). A strip's end clamps, marker carriers and end
-    // plates aren't counted (v0.9 E176): they aren't really devices, and one's much the same as another.
+    // An earth bar (v0.8 E149) takes and draws nothing, so isn't a thing that needs one (v0.9 E213: `rowNeedsDevice`,
+    // which Design's *No device* goes by too). A terminal block isn't driven by a device at all (v0.9 E397).
     const every = deviceRows(project);
     const rows = every.filter(rowNeedsDevice);
     const none = rows.filter(rowLeft);
@@ -456,11 +454,6 @@ function checkAll(project: Project): Finding[] {
         ids: [],
         devices: none[0]!.key,
       });
-    // A strip's terminals with none, a line a strip (v0.9 E214): they're laid out and listed all the same.
-    for (const r of every.filter((x) => x.group === "strips")) {
-      const s = stripDevices(project, r.tag);
-      if (s.none) out.push({ level: "info", message: `${r.tag}: ${s.none} of ${s.terminals} terminal${s.terminals === 1 ? "" : "s"} ${s.none === 1 ? "has" : "have"} no device yet, so ${s.none === 1 ? "it's laid out and listed as a generic one" : "they're laid out and listed as generic ones"}`, ids: [], devices: r.key });
-    }
   }
   out.push(...polesChecks(project));
   out.push(...plateTagChecks(project));
@@ -474,8 +467,6 @@ function checkAll(project: Project): Finding[] {
   out.push(...doorFrameChecks(project));
   out.push(...offFrameChecks(project));
   out.push(...deviceDiffersChecks(project));
-  out.push(...stripChecks(project));
-  out.push(...jumperChecks(project));
 
   // With a GA drawn, say what isn't on it yet; and GA devices whose schematic part has gone.
   if (project.pages.some((p) => p.ga)) {
@@ -485,36 +476,39 @@ function checkAll(project: Project): Finding[] {
       const n = left.reduce((a, c) => a + (c.refs.length || c.modules?.length || 1), 0);
       out.push({ level: "info", message: `${n} schematic part${n === 1 ? " isn't" : "s aren't"} on the panel, so ${n === 1 ? "isn't" : "aren't"} on the bill of materials (Place parts… in Panel)`, ids: [] });
     }
-    // A placed strip whose terminals changed since its GA was last open (note 45).
-    for (const c of changedGaStrips(project)) {
-      const what = [c.added ? `${c.added} terminal${c.added === 1 ? "" : "s"} added` : "", c.removed ? `${c.removed} removed` : ""].filter(Boolean).join(", ");
-      out.push({ level: "info", message: `${sheetName(c.page)}: terminal strip ${c.it.strip} has changed (${what}); open the GA to check its length`, pageId: c.page.id, ids: [c.it.id] });
-    }
     // How full each DIN rail is (design-v0.2 §8), and devices that clash on it.
     const rules = layoutRules(project);
     for (const page of project.pages) {
       // Room from trunking to a rail's parts (v0.9 E9), and a device's clearances: rules of thumb, info lines only.
-      for (const t of page.ga && page.ga.view !== "detail" ? nearTrunking(page, rules.trunkingRoom, (it) => gaItemDevice(project, it)) : []) {
+      // A strip on a rail (v0.9 E397) is said by its name, and shown by its rail, as it isn't an item to pick.
+      const stripName = (it: GaItem) => placedStripOf(it)?.rs.strip;
+      const named = (it: GaItem) => (stripName(it) ? `strip ${stripName(it)}` : gaItemName(project, it) || "a device");
+      const shown = (it: GaItem) => placedStripOf(it)?.rail.id ?? it.id;
+      for (const t of page.ga && page.ga.view !== "detail" ? nearTrunking(page, rules.trunkingRoom, (it) => gaItemDevice(project, it), project) : []) {
         const n = railNumber(page, t.rail);
-        const names = t.parts.map((p) => `${gaItemName(project, p.it) || "a device"} (${p.gap} mm)`);
-        out.push({ level: "info", message: `${sheetName(page)}: rail ${n}: ${names.join(", ")} nearer than ${rules.trunkingRoom} mm to trunking`, pageId: page.id, ids: [t.run.id, ...t.parts.map((p) => p.it.id)] });
+        const names = t.parts.map((p) => `${stripName(p.it) ?? (gaItemName(project, p.it) || "a device")} (${p.gap} mm)`);
+        out.push({ level: "info", message: `${sheetName(page)}: rail ${n}: ${names.join(", ")} nearer than ${rules.trunkingRoom} mm to trunking`, pageId: page.id, ids: [...new Set([t.run.id, ...t.parts.map((p) => shown(p.it))])] });
       }
       for (const c of page.ga && page.ga.view !== "detail" ? inClearance(project, page) : []) {
-        const what = c.over.map((o) => (o.kind === "device" ? gaItemName(project, o) || "a device" : o.kind === "trunking" ? "trunking" : o.kind === "rail" ? "a rail" : "an earth bar"));
-        out.push({ level: "info", message: `${sheetName(page)}: ${gaItemName(project, c.it) || "a device"}'s ${c.mm} mm clear ${c.where} has ${[...new Set(what)].join(", ")} in it`, pageId: page.id, ids: [c.it.id, ...c.over.map((o) => o.id)] });
+        const what = c.over.map((o) => (o.kind === "device" ? named(o) : o.kind === "trunking" ? "trunking" : o.kind === "rail" ? "a rail" : "an earth bar"));
+        out.push({ level: "info", message: `${sheetName(page)}: ${gaItemName(project, c.it) || "a device"}'s ${c.mm} mm clear ${c.where} has ${[...new Set(what)].join(", ")} in it`, pageId: page.id, ids: [...new Set([c.it.id, ...c.over.map(shown)])] });
       }
-      for (const f of railFill(page)) {
+      for (const f of railFill(page, project)) {
         const n = railNumber(page, f.rail);
         const pc = f.length > 0 ? Math.round((f.used / f.length) * 100) : 0;
-        out.push({ level: "info", message: `${page.surface ? `${sheetName(page)}: rail ${n}` : `${sheetName(page)}, rail ${n}`}: ${f.used} of ${f.length} mm used (${pc}%), ${f.devices.length} device${f.devices.length === 1 ? "" : "s"}`, pageId: page.id, ids: [f.rail.id] });
+        // What's on it: its devices, and its strips where it has any (v0.9 E397).
+        const count = (k: number, one: string) => `${k} ${one}${k === 1 ? "" : "s"}`;
+        const on = [f.devices.length || !f.strips.length ? count(f.devices.length, "device") : "", f.strips.length ? count(f.strips.length, "strip") : ""].filter(Boolean).join(" and ");
+        out.push({ level: "info", message: `${page.surface ? `${sheetName(page)}: rail ${n}` : `${sheetName(page)}, rail ${n}`}: ${f.used} of ${f.length} mm used (${pc}%), ${on}`, pageId: page.id, ids: [f.rail.id] });
         // Spare rail (v0.9 E9): less than the panel's figure free, a rule of thumb.
         const spare = f.length > 0 ? 100 - (f.used / f.length) * 100 : 100;
-        if (f.devices.length && spare < rules.spareRail - 1e-9) out.push({ level: "info", message: `${page.surface ? `${sheetName(page)}: rail ${n}` : `${sheetName(page)}, rail ${n}`}: ${Math.round(spare)}% spare, less than ${rules.spareRail}%`, pageId: page.id, ids: [f.rail.id] });
+        if ((f.devices.length || f.strips.length) && spare < rules.spareRail - 1e-9) out.push({ level: "info", message: `${page.surface ? `${sheetName(page)}: rail ${n}` : `${sheetName(page)}, rail ${n}`}: ${Math.round(spare)}% spare, less than ${rules.spareRail}%`, pageId: page.id, ids: [f.rail.id] });
         for (const [a, b] of f.overlaps) {
-          out.push({ level: "warning", message: `${page.surface ? `${sheetName(page)}: rail ${n}` : `${sheetName(page)}, rail ${n}`}: two devices overlap`, pageId: page.id, ids: [a.id, b.id] });
+          const what = stripName(a) || stripName(b) ? `${named(a)} and ${named(b)} overlap` : "two devices overlap";
+          out.push({ level: "warning", message: `${page.surface ? `${sheetName(page)}: rail ${n}` : `${sheetName(page)}, rail ${n}`}: ${what}`, pageId: page.id, ids: [...new Set([shown(a), shown(b)])] });
         }
         for (const d of f.overhang) {
-          out.push({ level: "warning", message: `${page.surface ? `${sheetName(page)}: rail ${n}` : `${sheetName(page)}, rail ${n}`}: a device runs off the end of the rail`, pageId: page.id, ids: [d.id] });
+          out.push({ level: "warning", message: `${page.surface ? `${sheetName(page)}: rail ${n}` : `${sheetName(page)}, rail ${n}`}: ${stripName(d) ? `strip ${stripName(d)}` : "a device"} runs off the end of the rail`, pageId: page.id, ids: [shown(d)] });
         }
       }
       // A device or an earth bar on trunking (v0.8 E287, CK-89): nothing can be put there now, but a file can have one.
@@ -840,9 +834,7 @@ function contactShortChecks(project: Project, circuit: Circuit): Finding[] {
 }
 
 export function supplyJoinChecks(project: Project): Finding[] {
-  // One a jumper makes is said of the jumper (CK-120, v0.9 E152), not again here.
-  const byJumper = new Set([...jumperShorts(project).values()].flat());
-  return supplyJoins(project).filter((j) => !byJumper.has(j.message)).map((j) => {
+  return supplyJoins(project).map((j) => {
     // The wires that make the join: on two supplies' conductors at once, or a field link between them (v0.8 E73).
     const on = (s: Segment) => (j.wires ? j.wires.includes(s.id) : j.conductors.includes(s.conductor));
     const page = project.pages.find((pg) => !pg.ga && pg.segments.some(on));
@@ -1072,93 +1064,6 @@ function polesChecks(project: Project): Finding[] {
  * positions, changeover, a lamp's T, ways; and an earth bar's thread or ways against its device's. Once a setting;
  * nothing is redrawn (R31): *Take the device's* in Properties does it by hand.
  */
-/**
- * A terminal strip as built (v0.8 E316): a block of two or three levels with one left spare (CK-95), and a terminal
- * whose device doesn't suit what Draft says it is (CK-96), its kind changed since.
- */
-export function stripChecks(project: Project): Finding[] {
-  const out: Finding[] = [];
-  const pageOf = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, pg] as const)));
-  for (const name of stripNames(project)) {
-    const { spare, unsuited } = stripFindings(stripPieces(project, name, (el) => bareTerminalSize(project, el)));
-    for (const b of spare) {
-      const pg = pageOf.get(b.terminals[0]!.id);
-      const n = b.terminals.map((e) => displayTag(e, project)).join(" over ");
-      out.push({ level: "warning", message: `Strip ${name}: terminal${b.terminals.length === 1 ? "" : "s"} ${n} leave${b.terminals.length === 1 ? "s" : ""} ${b.spare === 1 ? "a level" : `${b.spare} levels`} spare on its device, ${b.device!.name} (${b.levels} levels): a terminal next to ${b.terminals.length === 1 ? "it" : "them"} with the same device fills it`, ...(pg ? { pageId: pg.id } : {}), ids: b.terminals.map((e) => e.id), devices: `strip:${name}` });
-    }
-    // A terminal device says how it clamps (v0.9 E74, CK-119): with none, the pick list and the bill can't name the part.
-    const pieces = stripPieces(project, name, (el) => bareTerminalSize(project, el));
-    const unsaid = new Map<string, Element[]>();
-    for (const p of pieces) if (p.kind === "block" && p.device && TERMINAL_KINDS.includes(p.device.kind ?? "") && !p.device.connection) unsaid.set(p.device.id, [...(unsaid.get(p.device.id) ?? []), ...p.terminals]);
-    for (const [id, els] of unsaid) {
-      const dev = deviceById(project, id)!;
-      const pg = pageOf.get(els[0]!.id);
-      out.push({ level: "warning", message: `Strip ${name}: its terminal device ${dev.name} doesn't say its connection (screw, spring clamp or push-in), so the pick list and the bill can't name the part: set it in Devices`, ...(pg ? { pageId: pg.id } : {}), ids: els.map((e) => e.id), devices: `strip:${name}` });
-    }
-    for (const e of unsuited) {
-      const pg = pageOf.get(e.id);
-      const dev = deviceById(project, e.device)!;
-      const kind = (k: string) => SUITS.find((x) => x.key === k)?.label.toLowerCase() ?? k;
-      // On a block of levels of different kinds (v0.9 E103), what its level is.
-      const block = pieces.find((p) => p.terminals.includes(e));
-      const n = block?.terminals.indexOf(e) ?? 0;
-      const is = dev.below && block ? `its ${levelName(block.levels, n).toLowerCase()} level, where it is, is a ${kind(levelKinds(dev)[n] ?? "")}` : `is a ${kind(dev.kind)}`;
-      out.push({ level: "warning", message: `Strip ${name}: terminal ${displayTag(e, project)} is a ${kind(terminalSuits(e))}, and ${dev.below ? `on its device, ${dev.name}, ${is}` : `its device, ${dev.name}, ${is}`}: give it one that suits it (Terminals…)`, ...(pg ? { pageId: pg.id } : {}), ids: [e.id], devices: `strip:${name}` });
-    }
-  }
-  return out;
-}
-
-/**
- * The jumpers that join one supply to another (v0.9 E152): what `supplyJoins` says with each that it doesn't say with
- * the jumper off. Worked out only where supplies are joined at all.
- */
-function jumperShorts(project: Project): Map<string, string[]> {
-  const out = new Map<string, string[]>();
-  if (!project.jumpers?.length) return out;
-  const joins = supplyJoins(project).filter((x) => (x.level ?? "error") === "error");
-  if (!joins.length) return out;
-  const cond = terminalConductors(project);
-  for (const j of project.jumpers) {
-    const on = new Set(j.terminals.flatMap((id) => [...(cond.get(id) ?? [])]));
-    const hit = joins.filter((x) => x.conductors.some((c) => on.has(c)));
-    if (!hit.length) continue;
-    const bare = clone(project);
-    bare.jumpers = bare.jumpers!.filter((x) => x.id !== j.id);
-    refreshConductors(bare);
-    const without = new Set(supplyJoins(bare).map((x) => x.message));
-    const made = hit.map((x) => x.message).filter((m) => !without.has(m));
-    if (made.length) out.set(j.id, made);
-  }
-  return out;
-}
-
-/**
- * A jumper that no longer fits the drawing (v0.9 E75, CK-120): a terminal it went over gone, its terminals no longer
- * neighbours on one strip, on blocks of different numbers of levels (v0.9 E175) or on different levels of them; or one
- * that joins two supplies (v0.9 E152: a short, said here and not again as a join of supplies). An error: it's built as
- * drawn. One across blocks of the same levels and different sizes is a warning.
- */
-export function jumperChecks(project: Project): Finding[] {
-  const out: Finding[] = [];
-  const pageOf = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, pg] as const)));
-  const byId = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
-  const shorts = jumperShorts(project);
-  for (const j of project.jumpers ?? []) {
-    const short = shorts.get(j.id);
-    const fault = jumperFault(project, j) ?? (short ? `it joins two supplies, a short: ${short.join("; ")}` : null);
-    const here = j.terminals.filter((id) => byId.has(id));
-    const who = `${jumperName(j)}${here.length ? ` (${jumperTags(project, here)})` : ""}`;
-    const pg = here.length ? pageOf.get(here[0]!) : undefined;
-    const at = { ...(pg ? { pageId: pg.id } : {}), ids: here };
-    if (fault) out.push({ level: "error", message: `${who}: ${fault.charAt(0).toLowerCase()}${fault.slice(1)}. Take it off, or put it right on the sheet`, ...at });
-    // The same levels, not the same size (v0.9 E175): a warning, as a jumper made for it may be had.
-    const misfit = fault ? null : jumperMisfit(project, j);
-    if (misfit) out.push({ level: "warning", message: `${who}: ${misfit}`, ...at });
-  }
-  return out;
-}
-
 function deviceDiffersChecks(project: Project): Finding[] {
   const out: Finding[] = [];
   // A plant whose terminals aren't its device's, by their numbers alone (v0.9 E232): said, not warned of, as it can be

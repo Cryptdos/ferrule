@@ -4,8 +4,8 @@
  * Nothing is stored and nothing is edited: it's read from the surfaces as they are.
  */
 import { socketBuilt, socketGangs } from "./sockets";
-import { camSize, contactorBlock, DOOR_FRAME, FRAME_FACE, frameLayout, onFrame, boxOf, buttonColourOf, depthOf, deviceById, doorCutout, doorDeviceLayout, doorDevicePart, doorLegendText, doorMapping, doorPanes, earthBarHoles, earthBarSize, gaItemDevice, gaItemName, handleAngles, handlePoints, isDoorMeter, isLitButton, isWallView, itemStrip, lampColourOf, layoutRules, legendLines, legendMm, legendPad, legendSizes, legendSymbolRoom, leverOf, panelPlates, passiveLeaves, RAIL_SLOT, railSlots, runsUp, stripPartPieces, panelWall, plateCell, plateOff, plateRect, plateUnder, selectorAngle, selectorAngles, selectorPlate, selectorWords, throughPage, throughPlate, wallBox, plateCutBand } from "./ga";
-import { formatTakes, terminalColour } from "./devices";
+import { camSize, contactorBlock, DOOR_FRAME, FRAME_FACE, frameLayout, onFrame, boxOf, buttonColourOf, depthOf, deviceById, doorCutout, doorDeviceLayout, doorDevicePart, doorLegendText, doorMapping, doorPanes, earthBarHoles, earthBarSize, gaItemDevice, gaItemName, handleAngles, handlePoints, isDoorMeter, isLitButton, isWallView, lampColourOf, layoutRules, legendLines, legendMm, legendPad, legendSizes, legendSymbolRoom, leverOf, panelPlates, passiveLeaves, RAIL_SLOT, railSlots, runsUp, panelWall, plateCell, plateOff, plateRect, plateUnder, selectorAngle, selectorAngles, selectorPlate, selectorWords, throughPage, throughPlate, wallBox, plateCutBand } from "./ga";
+import { formatTakes } from "./devices";
 import { resolveFields } from "./fields";
 import { lockKey, lockModel, lockSaid } from "./doorlock";
 import { GLAND_PLATE, bareCutout, canopyModel, glandPlates, glandScrews, glandSide, type GlandPlate } from "./forshow";
@@ -17,7 +17,8 @@ import { labelPlaces } from "./devicelabels";
 import { isGeneric } from "./stands";
 import { fitPlateWords, legendPlateBox, plateColours, plateLinesLayout, plateRoom, plateTextBox, symbolPaths } from "./plates";
 import { box as solid, round, text, type Solid } from "./solids";
-import { holdsTag, levelKinds, terminalSuits } from "./strips";
+import { jumperSpan, levelNumbers, placedNumbers, placedStripOf, placedStrips, stripItem, stripSettingsOf, type PlacedStrip } from "./strips";
+import { jumpersOn } from "./jumpers";
 import { connectorNames, contactKind, contactOperator, earthStrip, selectorPoles, selectorPositions, terminalNames } from "./symbols";
 import { displayTag } from "./tags";
 import { isPortKey, portKeys } from "./terminals";
@@ -222,7 +223,7 @@ const OWN: Record<string, Carries> = { psu: "psu", di: "di", do: "do", uio: "uio
 type Fitted = "pocket" | "sled" | "louvre" | "breaker" | "mccb" | "rcd" | "switch" | "rotary" | "blockSwitch" | "relay" | "timer" | "thermostat" | "contactor" | "fuse" | "strip" | "block" | "earthBlock" | "meter" | "socket" | "psu" | "ups" | "net" | "module" | "transformer" | "drive" | "battery" | "heater" | "fan" | "filter" | "light" | "doorSwitch";
 export function fittedKind(project: Project, page: Page, it: GaItem, els: ReadonlyMap<string, Element>): Fitted | null {
   if (it.kind !== "device" || it.part) return null;
-  if (itemStrip(project, it)) return "strip";
+  if (placedStripOf(it)) return "strip";
   // A generic part drawn as a drawing pocket or a UPS sled (v0.9 E285); a box where it has no shape.
   if (isGeneric(it) && it.shape) return it.shape;
   const dev = gaItemDevice(project, it);
@@ -277,6 +278,42 @@ function takesAcGivesDc(plant: PlantItem, dev: ReturnType<typeof gaItemDevice>):
 }
 
 /** The model of a part fitted inside (v0.9 E154), at its own size. */
+/**
+ * A strip's pieces for its model (v0.9 E397), from its rail, left to right: its end brackets (each with its name where
+ * it shows it as a group marker, v0.9 E405), its blocks (each level's function, number and the strip's place for its
+ * fuse's state), its end plates, and its gaps as room left. Its jumpers by level (v0.9 E375), from its own (E398).
+ */
+function stripBits(project: Project, ps: PlacedStrip): StripBit[] {
+  const nums = placedNumbers(ps);
+  const group = stripSettingsOf(project, ps.rs.strip).group;
+  const tall = Math.max(1, ...ps.pieces.map((p) => p.h));
+  const typeOf = (f: string): StripBit["type"] => (f === "fuse" || f === "disconnect" || f === "earth" ? f : "plain");
+  const tagOf = (id: string | undefined) => {
+    for (const pg of project.pages) {
+      const e = id ? pg.elements.find((x) => x.id === id) : undefined;
+      if (e) return displayTag(e, project);
+    }
+    return "";
+  };
+  return ps.pieces.map((p): StripBit => {
+    if (p.kind === "gap") return { kind: "gap", w: p.w, h: tall, levels: 1, type: "plain", says: "" };
+    if (p.kind === "bracket") return { kind: "clamp", w: p.w, h: tall * 0.9, levels: 1, type: "plain", says: group ? ps.rs.strip : "" };
+    if (p.kind === "plate") return { kind: "plate", w: p.w, h: p.h, levels: Math.max(1, Math.min(3, p.fns.length)), type: typeOf(p.fns[0] ?? "feed"), says: "" };
+    const b = p.piece!.kind === "block" ? p.piece! : undefined;
+    const levels = b?.levels ?? [];
+    const first = levelNumbers(levels[0] ?? {})[0];
+    const colour = TERMINAL_CSS[p.colour] ?? undefined;
+    const lv = levels.length > 1 ? levels.map((l) => { const id = levelNumbers(l)[0]; return { type: typeOf(l.fn), says: tagOf(id).replace(/^.*[:.]/, ""), ...(colour ? { colour } : {}), ...(id ? { n: nums.indexOf(id) + 1 } : {}) }; }) : undefined;
+    const jump = b
+      ? jumpersOn(ps.rs, b.id).map((j) => {
+          const span = jumperSpan(ps.rs, j).blocks;
+          return { level: j.level, first: span[0]?.id === b.id, last: span[span.length - 1]?.id === b.id };
+        })
+      : [];
+    return { kind: "block", w: p.w, h: p.h, levels: Math.max(1, Math.min(3, levels.length)), type: typeOf(levels[0]?.fn ?? "feed"), says: tagOf(first), ...(first ? { n: nums.indexOf(first) + 1 } : {}), ...(colour ? { colour } : {}), ...(lv ? { lv } : {}), ...(jump.length ? { jump } : {}) };
+  });
+}
+
 function fittedModel(project: Project, page: Page, it: GaItem, kind: Fitted, s: Size, els: ReadonlyMap<string, Element>, door: Toward): Solid[] {
   const dev = gaItemDevice(project, it);
   const el = it.refs?.length ? els.get(it.refs[0]!) : undefined;
@@ -336,33 +373,10 @@ function fittedModel(project: Project, page: Page, it: GaItem, kind: Fitted, s: 
     }
     case "fuse":
       return fuseModel(s, poles, amps, dev?.prints ?? "");
-    case "strip":
-      return stripModel(
-        s,
-        stripPartPieces(project, it.refs ?? []).map((p, _i, all) => {
-          const name = String(all.find((q) => q.terminals.length)?.terminals[0]!.params.strip ?? "X1");
-          const t = p.terminals[0];
-          const f = String(t?.params.function ?? "plain");
-          // Its colour from its device (v0.9 E273): beige to start, a fuse terminal black.
-          const colour = p.kind === "block" && t ? TERMINAL_CSS[terminalColour(p.device, terminalSuits(t))] : undefined;
-          // A block of levels: each level its own (v0.9 E361), a spare one by its device.
-          const typeOf = (k: string): StripBit["type"] => (k === "fuseTerminal" ? "fuse" : k === "disconnectTerminal" ? "disconnect" : k === "earthTerminal" ? "earth" : "plain");
-          const lv =
-            p.kind === "block" && p.levels > 1
-              ? Array.from({ length: Math.min(3, p.levels) }, (_, n) => {
-                  const e = p.terminals[n];
-                  const k = e ? terminalSuits(e) : p.device ? (levelKinds(p.device)[n] ?? "terminal") : "terminal";
-                  return { type: typeOf(k), says: e ? displayTag(e, project).replace(/^.*[:.]/, "") : "", colour: TERMINAL_CSS[terminalColour(p.device, k as Parameters<typeof terminalColour>[1])], ...(e ? { n: (it.refs ?? []).indexOf(e.id) + 1 } : {}) };
-                })
-              : undefined;
-          // Its jumpers (v0.9 E375), by level.
-          const jump = p.terminals.flatMap((e, level) => {
-            const j = (project.jumpers ?? []).find((x) => x.terminals.includes(e.id));
-            return j ? [{ level, first: j.terminals[0] === e.id, last: j.terminals[j.terminals.length - 1] === e.id }] : [];
-          });
-          return { ...(jump.length ? { jump } : {}), kind: p.kind, w: p.w, h: Math.min(p.h, s.h), levels: Math.max(1, Math.min(3, p.levels)), type: f === "fuse" || f === "disconnect" || f === "earth" ? f : "plain", says: t ? displayTag(t, project) : holdsTag(p) ? name : "", ...(t ? { n: (it.refs ?? []).indexOf(t.id) + 1 } : {}), ...(colour ? { colour } : {}), ...(lv ? { lv } : {}) };
-        }),
-      );
+    case "strip": {
+      const ps = placedStripOf(it);
+      return ps ? stripModel(s, stripBits(project, ps)) : [];
+    }
     case "block": {
       // Named on its front for what it carries, the earth's by its mark (v0.9 E272).
       const dist = el && typeof el.params.dist === "string" ? project.distributions.find((x) => x.id === el.params.dist) : undefined;
@@ -719,8 +733,14 @@ export function panel3d(project: Project, at?: Page): Panel3d | null {
     const r = plateRect(page.ga!, project.panel);
     return { page, x: c.x + r.x, y: c.y + r.y, w: r.w, h: r.h };
   });
+  /** A layout's items with its strips as parts on their rails (v0.9 E397), each named and with its numbers. */
+  const withStrips = (page: Page): GaItem[] => [...(page.gaItems ?? []), ...placedStrips(project, page).map(stripItem)];
+  const stripMore = (it: GaItem): Partial<Block3d> => {
+    const ps = placedStripOf(it);
+    return ps ? { name: `${ps.rs.strip}: Terminal strip`, els: placedNumbers(ps) } : {};
+  };
   for (const [i, pr] of plates.entries())
-    for (const it of pr.page.gaItems ?? []) {
+    for (const it of withStrips(pr.page)) {
       const kind = kindOf(it);
       if (!kind) continue;
       const c = bare(it);
@@ -728,11 +748,11 @@ export function panel3d(project: Project, at?: Page): Panel3d | null {
         opening(it, c, `plate:${i}`, (q, d) => ({ x: [pr.x + q.x, pr.x + q.x + q.w], y: [pr.y + q.y, pr.y + q.y + q.h], z: [off, off + d] }), ["x", "y"], [0, 0, 1], [0, 1, 0], SHEET, undefined);
         continue;
       }
-      fitted(pr.page, it, kind, (d) => ({ x: [pr.x + it.x, pr.x + it.x + it.w], y: [pr.y + it.y, pr.y + it.y + it.h], z: [off, Math.min(off + d, Math.max(D, off + 1))] }), [0, 0, 1], [0, 1, 0]);
+      fitted(pr.page, it, kind, (d) => ({ x: [pr.x + it.x, pr.x + it.x + it.w], y: [pr.y + it.y, pr.y + it.y + it.h], z: [off, Math.min(off + d, Math.max(D, off + 1))] }), [0, 0, 1], [0, 1, 0], stripMore(it));
     }
   for (const pr of plates) secondsOn(pr.page, (q, z0, z1) => ({ x: [pr.x + q.x, pr.x + q.x + q.w], y: [pr.y + q.y, pr.y + q.y + q.h], z: [off + z0, off + z1] }), [0, 0, 1], [0, 1, 0]);
   for (const side of project.pages.filter((p) => isWallView(p.ga?.view)))
-    for (const it of side.gaItems ?? []) {
+    for (const it of withStrips(side)) {
       const kind = kindOf(it);
       if (!kind) continue;
       const wall = panelWall(project, side.ga!.wall?.id);
@@ -741,7 +761,7 @@ export function panel3d(project: Project, at?: Page): Panel3d | null {
       if (!c) {
         // On a mounting frame (v0.9 E267): on the frame's face, 45 mm in from the side or down from the roof.
         const inset = onFrame(project, side, it) ? FRAME_FACE : 0;
-        fitted(side, it, kind, (k) => wallBox(whole, side, wall, it, k, inset), n, v);
+        fitted(side, it, kind, (k) => wallBox(whole, side, wall, it, k, inset), n, v, stripMore(it));
         continue;
       }
       // With nothing else said, a round hole through an outer side, the top or the bottom is a cable gland's, and one in an

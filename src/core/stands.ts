@@ -9,7 +9,7 @@
 import type { GaItem, Page } from "./model";
 
 /** Is a thing on a layout the generic part: a device on no schematic. */
-export const isGeneric = (it: Pick<GaItem, "kind" | "refs" | "module" | "part" | "strip">): boolean => it.kind === "device" && !it.refs?.length && !it.module && !it.part && !it.strip;
+export const isGeneric = (it: Pick<GaItem, "kind" | "refs" | "module" | "part">): boolean => it.kind === "device" && !it.refs?.length && !it.module && !it.part;
 
 /** The parts something can stand on, on a backplate: its generic parts, but one that stands on something itself. */
 export const standsFor = (page: Page, it?: GaItem): GaItem[] => (page.ga?.view === "backplate" ? (page.gaItems ?? []).filter((o) => isGeneric(o) && o.id !== it?.id && !o.stands) : []);
@@ -17,8 +17,8 @@ export const standsFor = (page: Page, it?: GaItem): GaItem[] => (page.ga?.view =
 export const standUnder = (page: Page, it: GaItem): GaItem | undefined => (it.stands ? (page.gaItems ?? []).find((o) => o.id === it.stands && isGeneric(o)) : undefined);
 /** What stands on a part, left to right. */
 export const standingOn = (page: Page, under: GaItem): GaItem[] => (page.gaItems ?? []).filter((it) => it.stands === under.id).sort((a, b) => a.x - b.x);
-/** Whether a part could be set to stand on one: not a handle, a terminal strip or a part something stands on already. */
-export const canStand = (page: Page, it: GaItem): boolean => it.kind === "device" && !it.part && !it.strip && !standingOn(page, it).length && standsFor(page, it).length > 0;
+/** Whether a part could be set to stand on one: not a handle or a part something stands on already. */
+export const canStand = (page: Page, it: GaItem): boolean => it.kind === "device" && !it.part && !standingOn(page, it).length && standsFor(page, it).length > 0;
 
 /** How far a part's foot is dragged from what it stands on, mm, before it's off it. */
 const OFF = 40;
