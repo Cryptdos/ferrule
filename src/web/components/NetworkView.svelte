@@ -19,6 +19,8 @@
   import { plantLabel } from "../../core/ops";
   import type { Editor } from "../editor.svelte";
   import Prims from "./Prims.svelte";
+  import NetworkGrid from "./NetworkGrid.svelte";
+  import { netCounts } from "../../core/netgrid";
   import Flyout from "./Flyout.svelte";
   import Steps, { type StepDef } from "./Steps.svelte";
   import { picked as stepPicked } from "../stepnext";
@@ -330,7 +332,73 @@
       /* kept for this session only */
     }
   }
+  /**
+   * *Diagram | Grid* in Network's head (v0.9 E420): the grid a view of its own, the whole width, kept on this machine;
+   * its search, its chips with counts (board 2: *From the drawing*, *Design only*, *Check*) and its groups folding.
+   */
+  const GRID = "ferrule.netView.grid";
+  let netGrid = $state(((): boolean => {
+    try {
+      return localStorage.getItem(GRID) === "1";
+    } catch {
+      return false;
+    }
+  })());
+  function setGrid(on: boolean) {
+    netGrid = on;
+    try {
+      localStorage.setItem(GRID, on ? "1" : "0");
+    } catch {
+      /* kept for this session only */
+    }
+  }
+  let gridQ = $state("");
+  let gridFilter: "" | "drawing" | "design" | "check" = $state("");
+  let gridFolded: string[] = $state([]);
+  const gridCounts = $derived(netGrid ? netCounts(editor.project) : { drawing: 0, design: 0, check: 0 });
+  const allFolded = $derived(nets.length > 0 && nets.every((n) => gridFolded.includes(n.id)));
+  /** *Duplicate ×n…* in its head (v0.9 E421), in place of the board's *Make a set…*: the picked devices, or the picked plant. */
+  function duplicateFromHead() {
+    const ids = editor.duplicateOf.length ? editor.duplicateOf : editor.designPick.plant;
+    if (!ids.length) return editor.flash("Pick a device's row first, then Duplicate ×n… (or Ctrl+D in the grid)");
+    editor.duplicateOf = ids;
+    editor.open.designDuplicate = true;
+  }
 </script>
+
+{#snippet viewSwitch()}
+  <!-- *Diagram | Grid* (v0.9 E420): two buttons as one, the one shown lit. -->
+  <span class="seg" role="group" aria-label="Networks as a diagram or a grid">
+    <button class:on={!netGrid} aria-pressed={!netGrid} onclick={() => setGrid(false)} title="Each network's page, its diagram and its devices">Diagram</button>
+    <button class:on={netGrid} aria-pressed={netGrid} onclick={() => setGrid(true)} title="Every network's devices as a grid, a row a device">Grid</button>
+  </span>
+{/snippet}
+
+{#if netGrid}
+<div class="nview wide">
+  <div class="panel list">
+    <div class="acts">{#if listActions}{@render listActions()}{/if}
+      <MenuButton
+        label="+ Equipment ▾"
+        title="Network equipment in the panel: pick its kind first"
+        items={EQUIPMENT_KINDS.map((k) => ({ key: k.value, label: k.label }))}
+        onpick={(k) => { let id = ""; editor.apply((p) => void (id = addEquipment(p, k as EquipmentKind).id)); if (id) ((equipPick = id), (setUp = true), setGrid(false)); }} />
+      <button onclick={duplicateFromHead} title="Copies of the picked devices, their tags and addresses counting on (Ctrl+D in the grid)">Duplicate ×n…</button>
+      <span class="grow"></span>
+      {@render viewSwitch()}
+      <button class="small" disabled={!nets.length} onclick={() => (gridFolded = allFolded ? [] : nets.map((n) => n.id))} title="Fold every network away, or open them all again">{allFolded ? "Expand all" : "Collapse all"}</button>
+    </div>
+    <div class="chiprow" role="group" aria-label="Show">
+      <input type="search" class="gfind" placeholder="Find a device or address…" bind:value={gridQ} aria-label="Find a device or address" />
+      <button class="lchip" class:on={gridFilter === ""} onclick={() => (gridFilter = "")}>All</button>
+      <button class="lchip" class:on={gridFilter === "drawing"} onclick={() => (gridFilter = "drawing")} title="On their network by the drawing's wiring">From the drawing {gridCounts.drawing}</button>
+      <button class="lchip" class:on={gridFilter === "design"} onclick={() => (gridFilter = "design")} title="On their network in Design only, not wired yet">Design only {gridCounts.design}</button>
+      <button class="lchip" class:on={gridFilter === "check"} onclick={() => (gridFilter = "check")} title="An address clashing or not right">Check {gridCounts.check}</button>
+    </div>
+    <NetworkGrid {editor} filter={gridFilter} q={gridQ} folded={(k) => gridFolded.includes(k)} onfold={(k) => (gridFolded = gridFolded.includes(k) ? gridFolded.filter((x) => x !== k) : [...gridFolded, k])} />
+  </div>
+</div>
+{:else}
 
 <div class="nview">
   <!-- Its list (v0.8 E348): its networks, then its network equipment (E324). -->
@@ -345,6 +413,8 @@
         title="Network equipment in the panel: pick its kind first"
         items={EQUIPMENT_KINDS.map((k) => ({ key: k.value, label: k.label }))}
         onpick={(k) => { let id = ""; editor.apply((p) => void (id = addEquipment(p, k as EquipmentKind).id)); if (id) ((equipPick = id), (setUp = true)); }} />
+      <span class="grow"></span>
+      {@render viewSwitch()}
     </div>
     <div class="scroll" class:compact use:listKeys={{ editor, name: "Networks" }} bind:this={scrollBox}>
       <!-- Its Check chip (v0.8 E348): only what Check flags. -->
@@ -686,6 +756,7 @@
     {/if}
   </div>
 </div>
+{/if}
 
 {#snippet eqBody(k: string)}
   {#if eqPick}
@@ -792,6 +863,38 @@
     border-color: var(--accent);
     background: var(--picked);
     color: var(--accent);
+  }
+  /* The grid (v0.9 E420): a view of its own, the whole width. */
+  .nview.wide {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nview.wide .panel.list {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .gfind {
+    flex: 1 1 200px;
+    min-width: 140px;
+  }
+  .seg {
+    display: inline-flex;
+  }
+  .seg button {
+    border-radius: 0;
+    padding: 2px 10px;
+  }
+  .seg button:first-child {
+    border-radius: 4px 0 0 4px;
+  }
+  .seg button:last-child {
+    border-radius: 0 4px 4px 0;
+    margin-left: -1px;
+  }
+  .seg button.on {
+    background: var(--fill);
+    border-color: var(--fill);
+    color: var(--on-fill);
   }
   .nview {
     display: grid;
