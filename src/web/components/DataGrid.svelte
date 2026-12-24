@@ -90,6 +90,7 @@
     count = "",
     aside,
     flash,
+    onpick,
   }: {
     groups: GGroup[];
     cols: GCol[];
@@ -115,6 +116,8 @@
     /** Beside it, its owner's fly-out. */
     aside?: Snippet;
     flash?: (said: string) => void;
+    /** What's picked, said whenever it changes (the Table's bulk changes act on its rows, v0.9 E425). */
+    onpick?: (pick: GPick) => void;
   } = $props();
 
   type Line = { kind: "head"; g: GGroup } | { kind: "row"; g: GGroup; r: GRow; i: number } | { kind: "empty"; g: GGroup; i: number };
@@ -180,6 +183,13 @@
     else anchor = null;
     at = { i: Math.max(0, Math.min(nav.length - 1, i)), c: Math.max(0, Math.min(cols.length - 1, c)) };
     void tick().then(() => box?.querySelector(".cell.at")?.scrollIntoView({ block: "nearest", inline: "nearest" }));
+  }
+  /** Every cell picked (the Table's *Pick all*, v0.9 E425), as Ctrl+A would in a spreadsheet. */
+  export function pickAll() {
+    if (!nav.length) return;
+    more = [];
+    anchor = { i: 0, c: 0 };
+    at = { i: nav.length - 1, c: cols.length - 1 };
   }
   function focusGrid() {
     void tick().then(() => box?.focus({ preventScroll: true }));
@@ -258,6 +268,11 @@
     const cs = cols.filter((_, k) => ranges.some((r) => k >= r.c0 && k <= r.c1)).map((c) => c.key);
     return { rows: rows.map((l) => ({ row: l.r, group: l.g })), cols: cs };
   }
+  $effect(() => {
+    void ranges;
+    void nav;
+    if (onpick) onpick(picked());
+  });
   const plainCopy = (p: GPick) => p.rows.map((x) => p.cols.map((c) => (x.row.cells[c]?.text ?? "").replace(/[\t\n]/g, " ")).join("\t")).join("\n");
   const active = () => !!box && !edit && box === document.activeElement;
   $effect(() => {
