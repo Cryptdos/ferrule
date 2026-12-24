@@ -498,11 +498,11 @@
   - **Ruled 13:25:** no bill tab in the window; the bill's one place is Schedules (P22). A read-only fold at the window's foot counts blocks by stack and size, brackets, plates, partitions, markers, jumpers by ways, fuse plugs and covers.
   - *To look at once built:* KS-01's rail 5, its fold against its blocks.
 
-- [ ] **E410. Panel draws a rail's strips and slides them.** *Feature (TS11). `GaLayer.svelte`, `GaProps.svelte`, `ops.ts` (the strip item and its parts go).* Drawn in `v2-panel.png` (its grid's look `property-grid.png`'s).
+- [x] **E410. Panel draws a rail's strips and slides them.** *Built: PR 578.* *Feature (TS11). `GaLayer.svelte`, `GaProps.svelte`, `ops.ts` (the strip item and its parts go).* Drawn in `v2-panel.png` (its grid's look `property-grid.png`'s).
   - **Ruled 10:11:** a rail's strips are drawn from E413's geometry and slid along it on the canvas, as in the window: one place, two views. A picked strip's Properties are the property grid (E404: the strip, its ends, on its rail), with *Terminals…*; *Terminals…* is on Panel's bar.
   - *To look at once built:* KS-01's backplate C2, a strip slid along rail 3 and the window following.
 
-- [ ] **E411. Draft, Design's Parts, Schedules and Check read the rail.** *Feature (TS12).*
+- [x] **E411. Draft, Design's Parts, Schedules and Check read the rail.** *Built: PR 578.* *Feature (TS12).*
   - **Ruled 13:27 to 17:28:**
     - **Draft:** a terminal's number, its strip and its *Function* (*Type* renamed, V1) stay Draft's; *Split strip after this terminal* goes; a terminal's Properties gets *Terminals…*; renumbering changes markers only. Nothing feeds back into Draft from the window: Draft is the data driver (13:32), and *Update Draft* goes;
     - **Design's Parts:** a strip's row says how many of its numbers are placed (*X1 · 15 of 17 placed, rail 5*), with *Terminals…*;
@@ -510,7 +510,7 @@
     - **Check, in its own window:** a number on a block of another function (V1, kept at 17:28: the panel would be built without the fuse the drawing shows), and a strip over another part or off its rail's end. Nothing on the arrangement (V32). *Show* goes into the window, or to the terminal in Draft.
   - *To look at once built:* KS-01: a fused number put on a feed-through, and Check's line; Schedules' *Terminals* and the bill.
 
-- [ ] **E412. Marker exports, two ways.** *Feature (V29). The* Markers *schedule (SC-2).*
+- [x] **E412. Marker exports, two ways.** *Built: PR 578.* *Feature (V29). The* Markers *schedule (SC-2).*
   - **Ruled 16:07 (ruling 28) and 16:59:**
     - *Export*, Ferrule's own tables, fast, in one download: `<ref> terminal markers.csv` (Strip, Run, Channel, Order, Text, Pitch mm, Kind), `<ref> wire markers.csv` (Wire, End, Text, Size mm²) and `<ref> marker counts.csv` (Kind, Pitch or size, Count);
     - *Export as…*, set up each time and not saved: the columns picked from what Ferrule knows and put in order, a header row or none, and comma, semicolon or tab;
@@ -527,7 +527,7 @@
     - **3D:** from the setup: levels stepped by count, clamps by connection, a fuse holder or a lever on its level, markers on the field side, 8 mm brackets carrying the group marker, plates and partitions, jumpers in their channels, covers, each strip where its rail has it.
   - *To look at once built:* KS-01's layouts, pack and 3D, each against the window.
 
-- [ ] **E426. The line feeding a rail-fed lamp test shows its flow.** *Fix. Simulate. `flow.ts` (`flowOnPage()`): a lamp's test terminal fed from a rail by name (v0.8 E142) has no wire drawn to the rail, so on the rail's sheet nothing drew current off the line, and its wire showed no flow.*
+- [x] **E426. The line feeding a rail-fed lamp test shows its flow.** *Built: PR 578.* *Fix. Simulate. `flow.ts` (`flowOnPage()`): a lamp's test terminal fed from a rail by name (v0.8 E142) has no wire drawn to the rail, so on the rail's sheet nothing drew current off the line, and its wire showed no flow.*
   - **Logged 24 Dec 2026, 14:38, and ruled 14:48 for this build's fifth PR:** KS-01's sheet 1 in Simulate, LAMP TEST (B1-43) held: no current flow shown on the LT line out of B1-43, though it lights P1-64 through its test terminal.
   - *To look at once built:* KS-01's sheet 1 in Simulate, LAMP TEST held, TESTED's test feed set *From a rail (LT)*: the line from B1-43 into LT, and along the rail, shows its current.
 
