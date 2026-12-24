@@ -685,6 +685,7 @@
                 >
                   <span class="ntag">{n.tag}</span>
                   {#if n.potential}<span class="chip" style:background={potColour(n.potential.colour)} style:color={inkOn(potColour(n.potential.colour))}>{n.potential.name}</span>{:else}<span></span>{/if}
+                  <span class="ndoes" title={n.doesAll ?? ""}>{n.does ?? ""}</span>
                   <span class="nat">{n.at ? n.at.said : "unplaced"}</span>
                 </div>
               {:else}
@@ -757,7 +758,7 @@
                             <span class="offers" role="listbox" aria-label="Numbers it takes">
                               <span class="oh">{r.potential ? `numbers at ${r.potential.name}, unplaced first` : "numbers that can go here, unplaced first"}</span>
                               {#each offers.slice(0, 8) as o, k (o.id)}
-                                <button type="button" role="option" aria-selected={k === editing.hi} class:hi={k === editing.hi} onmousedown={(e) => { e.preventDefault(); if (editing) { editing.text = o.tag; editing.hi = k; commitCell("stay"); } }}>{o.tag}{o.potential ? ` · ${o.potential.name}` : ""}{o.at ? ` · ${o.at.said}` : ""}</button>
+                                <button type="button" role="option" aria-selected={k === editing.hi} class:hi={k === editing.hi} title={o.doesAll ?? ""} onmousedown={(e) => { e.preventDefault(); if (editing) { editing.text = o.tag; editing.hi = k; commitCell("stay"); } }}>{o.tag}{o.does ? ` · ${o.does}` : ""}{!r.potential && o.potential ? ` · ${o.potential.name}` : ""}{o.at ? ` · ${o.at.said}` : ""}</button>
                               {:else}
                                 <span class="oh">none at its potential</span>
                               {/each}
@@ -1055,7 +1056,7 @@
   }
   .nrow {
     display: grid;
-    grid-template-columns: 52px auto 1fr;
+    grid-template-columns: 46px auto minmax(0, 1fr) auto;
     align-items: center;
     gap: 6px;
     min-height: 21px;
@@ -1076,6 +1077,13 @@
   .nat {
     justify-self: end;
     color: var(--text-2);
+    white-space: nowrap;
+  }
+  /* What a number does (v0.9 E101, kept by v2-loose-b3): its far ends, cut short, in full on hover. */
+  .ndoes {
+    overflow: hidden;
+    color: var(--text-2);
+    text-overflow: ellipsis;
     white-space: nowrap;
   }
   .nrow:not(.placed) .nat {

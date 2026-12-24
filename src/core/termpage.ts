@@ -16,7 +16,8 @@ import { CONN_LABELS, potentials } from "./termtable";
 import { displayTag } from "./tags";
 import { jumperLabel } from "./jumpers";
 import { wireSize } from "./conductors";
-import { OpError, setBlockLevel, setBlocks, setStripSettings } from "./ops";
+import { OpError, placeNumbers, setBlockLevel, setBlocks, setStripSettings, takeNumberOff } from "./ops";
+import { cellOffers, stripNumbers, type StripNumber } from "./termnums";
 
 const CONNECTION: GridOption[] = [
   { value: "push", label: "Push-in" },
@@ -91,6 +92,7 @@ export function blockRows(project: Project, ps: PlacedStrip, b: TermBlock, railN
   const size = b.size ?? st.size;
   const els = new Map(project.pages.flatMap((pg) => (pg.ga ? [] : pg.elements.map((e) => [e.id, e] as const))));
   const pot = potentials(project);
+  const nums = stripNumbers(project, ps.rs.strip);
   const wire = largestWire(project, b);
   const suggest = wire ? termSize(wire) : undefined;
   // What each choice would make (09:14, 09:25): an impossible block is greyed, the current one never.
@@ -163,14 +165,20 @@ export function blockRows(project: Project, ps: PlacedStrip, b: TermBlock, railN
       const id = l.on?.[c];
       const el = id ? els.get(id) : undefined;
       const p = pot(id);
+      // What a number does (v0.9 E101), as `property-grid.png` and `v2-loose-b3.png` show it: *1-53 · Door 0V Ring*.
+      const said = (x: Pick<StripNumber, "tag" | "does" | "potential">) => [x.tag, x.does ?? x.potential?.name].filter(Boolean).join(" · ");
+      const mine = id ? nums.find((x) => x.id === id) : undefined;
+      // Typed or picked here as in its cell (16:33): the numbers at its potential, unplaced first, and *free* to take it off.
+      const offers = cellOffers(project, ps.rs, { block: b.id, level: n, conn: c }).filter((x) => x.id !== id);
       rows.push({
         id: `L${n}.${c}`,
         category: cat,
         label: CONN_LABELS[c],
         value: id ?? "",
-        shown: el ? [...new Set([displayTag(el, project), p?.name].filter(Boolean))].join(" · ") : "free",
-        editor: { kind: "read" },
-        why: `The block's ${c.startsWith("f") ? "field" : "panel"} side, ${c.endsWith("1") ? "first" : "second"} connection: the number dropped on it, from the numbers list (v0.9 E401).`,
+        shown: el ? (mine ? said(mine) : [...new Set([displayTag(el, project), p?.name].filter(Boolean))].join(" · ")) : "free",
+        editor: { kind: "select", options: [{ value: "", label: "free" }, ...(id ? [{ value: id, label: mine ? said(mine) : el ? displayTag(el, project) : "?" }] : []), ...offers.map((x) => ({ value: x.id, label: `${said(x)}${x.at ? ` · ${x.at.said}` : ""}` }))] },
+        from: "here",
+        why: `The block's ${c.startsWith("f") ? "field" : "panel"} side, ${c.endsWith("1") ? "first" : "second"} connection: a number dropped on it from the numbers list, or picked here from those at its potential, unplaced first; *free* takes it off (v0.9 E401). Each says what it does: its far ends.`,
       });
     }
     rows.push({ id: `L${n}.jumpers`, category: cat, label: "Jumpers", value: "", shown: jumpersOn(project, ps, b, n), editor: { kind: "read" }, why: "Jumpers are made in the table: J on picked rows, each drawn as a lane beside them; a dot clicked takes its tooth out, an end dragged stretches it, Del takes it off (v0.9 E402)." });
@@ -269,6 +277,14 @@ export function stripDefault(project: Project, strip: string): NonNullable<Strip
 
 /** What a change to a block page's row does (v0.9 E404): on every block picked, one change, one undo (the caller's). */
 export function applyBlockRow(project: Project, pageId: string, railId: string, strip: string, ids: string[], row: string, value: string): void {
+  // A number placed on a connection, or taken off (v0.9 E401, 16:33): one block's, as its cell's.
+  const on = /^L(\d)\.(f1|f2|p1|p2)$/.exec(row);
+  if (on) {
+    if (ids.length !== 1) throw new OpError("Pick one block to place a number on it");
+    const at = { block: ids[0]!, level: Number(on[1]), conn: on[2] as TermConn };
+    if (!value) return takeNumberOff(project, pageId, railId, strip, at);
+    return void placeNumbers(project, pageId, railId, strip, at, [value]);
+  }
   const lv = /^L(\d)\.(fn|conns|twoOn)$/.exec(row);
   if (lv) {
     const n = Number(lv[1]);

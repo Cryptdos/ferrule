@@ -13,6 +13,7 @@ import { levelConns, levelName, levelPlace, levelsLowerFirst, numberSeats, strip
 import { blockName, stackOf, termSize } from "./termrules";
 import { displayTag } from "./tags";
 import { CONN_LABELS, potentials, type Potential } from "./termtable";
+import { terminalsDo } from "./schedules";
 
 const nat = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
 
@@ -37,6 +38,13 @@ export interface StripNumber {
   boundary: boolean;
   /** Where it's placed on this strip, or nothing: *unplaced*. */
   at?: NumberPlace;
+  /**
+   * What it does (v0.9 E101, kept by `v2-loose-b3.png`'s list, offers and page): its wires' ends on its field side, or
+   * on its panel side where it has none out to the field (*P41-9:C*, *U1:DI1 · Fault*).
+   */
+  does?: string;
+  /** Both its sides and where it's drawn, for hover (*panel: 24V · field: P41-9:C · drawn 41 · 9*). */
+  doesAll?: string;
 }
 
 /** A level's place on its block, as a number's seat names it: the block's number, and a stacked block's level (*8.1*). */
@@ -46,17 +54,24 @@ export const seatName = (no: number, levels: number, level: number, conn: TermCo
 export function stripNumbers(project: Project, strip: string): StripNumber[] {
   const pot = potentials(project);
   const seats = numberSeats(project);
+  const doing = terminalsDo(project);
   return stripTerminals(project, strip)
     .map((el) => {
       const s = seats.get(el.id);
       const here = s && s.rs.strip === strip;
       const p = pot(el.id);
+      const d = doing(el.id);
+      // Its potential's name alone says nothing its chip doesn't.
+      const does = [d.field || d.panel].find((x) => x && x !== p?.name);
+      const all = [d.panel ? `panel: ${d.panel}` : "", d.field ? `field: ${d.field}` : "", d.where ? `drawn ${d.where}` : ""].filter(Boolean).join(" · ");
       return {
         id: el.id,
         tag: displayTag(el, project),
         ...(p ? { potential: p } : {}),
         boundary: isBoundary(el),
         ...(here ? { at: { block: s.block.id, level: s.level, conn: s.conn, said: seatName(s.no, s.block.levels.length, s.level, s.conn) } } : {}),
+        ...(does ? { does } : {}),
+        ...(all ? { doesAll: all } : {}),
       };
     })
     .sort((a, b) => nat(a.tag, b.tag));
