@@ -293,6 +293,7 @@
           note: still ? { text: ` · ${still}`, title: "Not all on a sheet yet: To draw places it" } : undefined,
           what: p.description,
           whatTitle: p.description || "",
+          whatWorked: p.descByTag === "worked",
           mark: marks.get(p.id),
           picked: on,
           ticked: on,

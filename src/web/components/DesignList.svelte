@@ -9,6 +9,8 @@
     what: string;
     /** Its whole description on hover, where it's cut short (v0.9 E318). */
     whatTitle?: string;
+    /** Its words worked out and not yet kept (a description from its tag, v0.9 E296): grey italic. */
+    whatWorked?: boolean;
     mark?: Mark;
     /** Its page is open. */
     picked: boolean;
@@ -249,7 +251,7 @@
             <!-- Its tag on one line, its words under it, and its third cell (v0.8 E348); Check's mark at its right. -->
             <span class="tag">{r.tag}{#if r.note}<span class="off" title={r.note.title}>{r.note.text}</span>{/if}</span>
             {#if r.mark}<span class="dot {r.mark.level}" title={r.mark.said}>{r.mark.text}</span>{/if}
-            <span class="what" title={r.whatTitle ?? ""}>{r.what || "–"}</span>
+            <span class="what" class:worked={r.whatWorked} title={r.whatWorked ? `${r.whatTitle ?? ""}: worked out from its tag, not yet kept` : (r.whatTitle ?? "")}>{r.what || "–"}</span>
             <span class="third">{@render third(r)}</span>
           </div>
         {/each}
@@ -261,6 +263,11 @@
 </div>
 
 <style>
+  /* Worked out from its tag, not yet kept (v0.9 E296, 18:56). */
+  .what.worked {
+    font-style: italic;
+    color: var(--text-3);
+  }
   .grow {
     flex: 1;
   }

@@ -24,7 +24,8 @@ describe("E318: the bar's edge drags; Compact", () => {
     expect(list).toContain("{#each columns as c, i (i)}<span>{c}</span>{/each}");
     expect(list).toContain("@container (min-width: 560px)");
     expect(s).toContain('whatTitle: p.description || ""');
-    expect(list).toContain('<span class="what" title={r.whatTitle ?? ""}>');
+    // Grey italic where it's worked out from its tag and not yet kept (v0.9 E296).
+    expect(list).toContain('<span class="what" class:worked={r.whatWorked} title={r.whatWorked ?');
   });
   test("its badges in their IO type's colours", () => {
     const s = src("PlantList.svelte");

@@ -152,7 +152,8 @@ export const FORMAT = "ferrule";
  *     devices (`terminal`, `fuseTerminal`, `disconnectTerminal`, `earthTerminal`, `endClamp`, `markerCarrier`,
  *     `endPlate`, `jumper`), the old strip set-up, Draft's jumpers (`jumpers`) and a template's.
  * 127: v0.9.x11 PR 1, a value typed in the plant grid that isn't right, kept as typed on its point or plant (`typed`,
- *     v0.9 E419).
+ *     v0.9 E419); a description that follows its tag (`descByTag`) and each tag shape's pattern (`tagPatterns`, v0.9
+ *     E296).
  */
 export const FORMAT_VERSION = 127;
 
@@ -779,6 +780,11 @@ export interface PlantItem {
   points?: IoPoint[];
   /** A value of its own typed in the plant grid that isn't right (its device, network or system), kept as typed (v0.9 E419). */
   typed?: Record<string, string>;
+  /**
+   * Its description follows its tag (v0.9 E296): worked out by its tag shape's pattern, *worked* (shown grey until it's
+   * kept) or *kept*; either is worked out again when its tag or the pattern changes. None: typed, and left alone.
+   */
+  descByTag?: "worked" | "kept";
   /** More information shown under the box (model, rating, supply…). May have several lines. */
   info?: string;
   /**
@@ -1293,6 +1299,17 @@ export interface IoPoint {
   typed?: Record<string, string>;
 }
 
+/**
+ * A piece of a tag shape's description pattern (v0.9 E296): words, or a tag part by its place (`f0`, `f1`…, `unit`,
+ * `end`), linked by its value (its noughts dropped where `trim0`) or by its meaning (its words by its code, `words`).
+ */
+export type DescSeg = { t: string } | { place: string; by: "value" | "meaning"; trim0?: true };
+/** A tag shape's description pattern (v0.9 E296): its pieces, and each place's codes' words (`words[place][code]`). */
+export interface TagPattern {
+  segs: DescSeg[];
+  words: Record<string, Record<string, string>>;
+}
+
 /** A module's channel: the module (a plant item with `module` set) and the point that is the channel. */
 export interface ChannelRef {
   module: string;
@@ -1672,6 +1689,8 @@ export interface Project {
   controllers?: Controller[];
   /** Systems in Design (design-v0.4 §2): names, in order. Plant names one in `system`. */
   systems?: string[];
+  /** Each tag shape's description pattern (v0.9 E296), by its key (`FCU…TT`): learnt from the first description typed. */
+  tagPatterns?: Record<string, TagPattern>;
   /** Networks comms plant is on (design-v0.4 §7). */
   networks?: Network[];
   /** *Suggest*'s answers (v0.9 E298), kept from its last *Apply*: the next goes in the same order. */

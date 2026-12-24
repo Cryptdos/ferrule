@@ -16,8 +16,8 @@ describe("E306: one picker, Fields and Characters", () => {
     expect(src("GaProps.svelte")).toMatch(/<FieldInput \{editor\} multiline value=\{one\.text/);
     expect(src("Props.svelte").match(/<FieldInput/g)!.length).toBeGreaterThanOrEqual(2);
     expect(src("SheetProps.svelte")).toContain("<FieldInput");
-    // A plant's description is typed in its Set up (v0.8 E348).
-    expect(src("PlantSetUp.svelte")).toContain("<FieldInput {editor} fields={false} value={plant.description}");
+    // A plant's description is typed in its Set up (v0.8 E348), in its Description step after its tag (v0.9 E296).
+    expect(src("DescFromTag.svelte")).toContain("<FieldInput {editor} fields={false} value={plant.description}");
     expect(src("ProjectDialog.svelte")).toContain("fields={false}");
   });
 });

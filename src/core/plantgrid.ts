@@ -124,6 +124,8 @@ export function typeOf(p: PlantItem, q: IoPoint | undefined): string {
 export interface PCell {
   text: string;
   grey?: boolean;
+  /** A description worked out from its tag and not yet kept (v0.9 E296, 18:56): grey italic. */
+  worked?: boolean;
   wrong?: { says: string; meant?: string };
 }
 /** The text of a cell, as the project has it. */
@@ -166,7 +168,7 @@ export function cellOf(project: Project, r: PRow, c: PCol): PCell {
   const kept = (q && isPointCol(c) ? q.typed?.[c] : !isPointCol(c) ? p.typed?.[c] : undefined) ?? undefined;
   if (kept !== undefined) return { text: kept, wrong: why(project, p, q, c, kept) ?? { says: "kept as typed" } };
   const text = valueOf(project, p, q, c);
-  return { text, ...(!r.first && (c === "tag" || c === "description" || c === "system") ? { grey: true } : {}) };
+  return { text, ...(!r.first && (c === "tag" || c === "description" || c === "system") ? { grey: true } : {}), ...(c === "description" && p.descByTag === "worked" ? { worked: true } : {}) };
 }
 /** The point's own columns (a wrong one kept on the point); the rest are the plant's. */
 const isPointCol = (c: PCol) => c === "point" || c === "type" || c === "kind" || c === "signal" || c === "terminals" || c === "channel";

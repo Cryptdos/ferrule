@@ -1,11 +1,14 @@
 <script lang="ts">
   import { wiredOn } from "../../core/network";
   import SystemPick from "./SystemPick.svelte";
+  import DescFromTag from "./DescFromTag.svelte";
+  import { patternOf } from "../../core/descfromtag";
   import MarkTile from "./MarkTile.svelte";
   /**
    * A plant's set-up as steps (v0.8 E348, after E346's point), in its *Set up* fly-out and *New plant*'s: *Device*, *Tag*,
-   * *System*, *Connects by*, *Protocol* and *Network* (with comms), *Mark*, *Power*, *Information*; its description
-   * above them. One step open at a time; an answered one folded to its line with *Change*. Every field saves as it's
+   * *Description* (after its tag, v0.9 E296: worked out from it where its shape has a pattern), *System*, *Connects by*,
+   * *Protocol* and *Network* (with comms), *Mark*, *Power*, *Information*. One step open at a time; an answered one
+   * folded to its line with *Change*. Every field saves as it's
    * set (they're DE-12's, nothing new is held). On a new plant (`fresh`), a choice that has a default (*Hardwired*, *None*)
    * counts as answered only once it's picked; on a plant already set up, its defaults are answers.
    */
@@ -20,7 +23,6 @@
   import { familyBare, familyOf, freeTag, tagFamilies, tagTaken } from "../tagfamilies";
   import type { Editor } from "../editor.svelte";
   import { answerStep, clearPlantStep, plantTodo, type PlantStep } from "../../core/steps";
-  import FieldInput from "./FieldInput.svelte";
   import ProtocolSelect from "./ProtocolSelect.svelte";
   import Steps, { type StepDef } from "./Steps.svelte";
   import { picked } from "../stepnext";
@@ -130,6 +132,8 @@
       answer: plant.tag || plant.prefix || undefined,
       flag: flagFor(/\btag/i),
     },
+    // Its description after its tag (v0.9 E296, P20): worked out from it where its shape has a pattern.
+    { key: "desc", label: "Description", hint: patternOf(editor.project, plant.tag) ? "worked out from its tag; typed, it's yours" : "typed: the first teaches its tag's shape", answer: plant.description ? `${plant.description}${plant.descByTag === "worked" ? " (worked out)" : ""}` : undefined },
     { key: "system", label: "System", hint: "set by its tag's family where one matches", answer: plant.system || (has("system", false) ? "No system" : undefined), auto: autoSystem && !!plant.system },
     { key: "connects", label: "Connects by", hint: "Hardwired, Comms, or both", answer: has("connects", !!plant.connects) ? CONNECTS.find((c) => c.value === (plant.connects ?? "hardwired"))?.label : undefined },
     ...(comms
@@ -153,7 +157,6 @@
 </script>
 
 {#if lead}{@render lead()}{/if}
-<label class="desc">Description <FieldInput {editor} fields={false} value={plant.description} placeholder="What it is: Supply air fan, EC" onchange={(v) => editor.apply((p) => updatePlant(p, plant.id, { description: v }))} /></label>
 
 <Steps {steps} bind:open {body} />
 
@@ -198,6 +201,8 @@
     {#if editor.project.numberingLock && plant.tag && !plant.locked}
       <label class="tick" title="Kept on it until Lock numbering is turned off"><input type="checkbox" checked={plant.released === true} onchange={(e) => editor.apply((p) => updatePlant(p, plant.id, { released: e.currentTarget.checked }))} /> Released from Lock numbering</label>
     {/if}
+  {:else if k === "desc"}
+    <DescFromTag {editor} {plant} />
   {:else if k === "system"}
     <!-- Ending with *New system…* (v0.9 E302): made and the plant put in it, one undo, the set-up staying where it was. -->
     <SystemPick
@@ -267,14 +272,6 @@
 {/snippet}
 
 <style>
-  .desc {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    font-size: 12px;
-    color: var(--text-2);
-    margin-bottom: 8px;
-  }
   label {
     display: flex;
     flex-direction: column;

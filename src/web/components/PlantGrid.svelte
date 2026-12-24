@@ -14,6 +14,7 @@
   import { PANEL_GROUP, PLANT_COLS, addFromEmpty, cellOf, copyRows, meantWord, optionsOf, pasteRows, rowsOfPlant, setCell, termSets, type PCol, type PRow } from "../../core/plantgrid";
   import type { RawRow } from "../../core/review";
   import { plantLabel } from "../../core/model";
+  import { keepDescription } from "../../core/descfromtag";
   import { KEYS, held, ctrlHeld, type KeyRow } from "../keys";
   import type { Editor } from "../editor.svelte";
   import TypeBadge from "./TypeBadge.svelte";
@@ -142,7 +143,7 @@
       const r = { ...l.r };
       if (value !== was.text || was.wrong) {
         if (editor.apply((p) => setCell(p, r, c, value))) void repick(r.plant, c === "point" ? value.trim() || r.point : r.point, e.c);
-      }
+      } else if (c === "description" && was.worked) editor.apply((p) => keepDescription(p, r.plant));
     } else if (l.kind === "empty" && value.trim()) {
       let made: string | undefined;
       const g = { system: l.g.system, rows: l.g.plant.flatMap(rowsOfPlant) };
@@ -367,6 +368,7 @@
                   class:at={isAt}
                   class:inrange={inRange(l.i, ci)}
                   class:grey={cell.grey}
+                  class:worked={cell.worked}
                   class:first={l.r.first && (c === "tag" || c === "description")}
                   class:wrong={!!cell.wrong}
                   class:ro={!editable(l, c)}
@@ -512,6 +514,11 @@
   }
   td.cell.first {
     font-weight: 600;
+  }
+  /* Worked out from its tag, not yet kept (v0.9 E296): Enter on it keeps it. */
+  td.cell.worked {
+    font-style: italic;
+    color: var(--text-3);
   }
   td.cell.description.first {
     font-weight: 400;

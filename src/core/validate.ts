@@ -21,7 +21,7 @@ import { asStatus, type FinishingChecks, GENERIC_SHAPES, type GenericShape, NEW_
 import { allowedRotation, canFlip, defaultParams, getSymbol, viewSides } from "./symbols";
 import { gaToSheet } from "./ga";
 import { HEIGHT_KEYS, TERM_SIZES, type TermFiguresOwn } from "./termrules";
-import type { RailStrip, StripJumper, StripSettings, TermBlock, TermConn, TermConnection, TermCover, TermFn, TermLevel, TermPiece } from "./model";
+import type { DescSeg, TagPattern, RailStrip, StripJumper, StripSettings, TermBlock, TermConn, TermConnection, TermCover, TermFn, TermLevel, TermPiece } from "./model";
 import { MODULE_TYPES } from "./modules";
 import { colourCode, lampColour } from "./wirecolours";
 import { fieldEnd, wiresOffPart } from "./wires";
@@ -165,6 +165,8 @@ export function parseProject(input: unknown): Project {
   if (networks.length) project.networks = networks;
   const systems = arr(input.systems).filter((x): x is string => typeof x === "string").map((x) => x.trim()).filter(Boolean);
   if (systems.length) project.systems = [...new Set(systems)];
+  const patterns = tagPatternsOf(input.tagPatterns);
+  if (patterns) project.tagPatterns = patterns;
   const suggest = parseSuggest(input.suggest);
   if (suggest) project.suggest = suggest;
   // A plant's power ticks kept to its power points (v0.8 E112).
@@ -424,6 +426,7 @@ function parsePlant(v: unknown): Project["plant"] {
       ...(pl.power === "panel" && Array.isArray(pl.powerPoints) ? { powerPoints: [...new Set(pl.powerPoints.filter((x): x is string => typeof x === "string"))] } : {}),
       ...(pl.hideNumbers === true ? { hideNumbers: true } : {}),
       ...(typedOf(pl.typed) ? { typed: typedOf(pl.typed)! } : {}),
+      ...(pl.descByTag === "worked" || pl.descByTag === "kept" ? { descByTag: pl.descByTag } : {}),
       ...(pl.inPanel === true ? { inPanel: true } : {}),
       ...(isEquipmentKind(pl.equipment) ? { equipment: pl.equipment } : {}),
       ...(isEquipmentKind(pl.equipment) && Array.isArray(pl.ports) ? { ports: netPortsOf(pl.ports) } : {}),
@@ -605,6 +608,31 @@ function parseConditions(v: unknown, max = 2): Condition[] {
     .filter((c) => typeof c.ref === "string" && c.ref)
     .slice(0, max)
     .map((c) => ({ ref: c.ref as string, on: c.on !== false }));
+}
+
+/** Each tag shape's description pattern (v0.9 E296): its pieces (words, or a part linked by value or meaning) and words. */
+function tagPatternsOf(v: unknown): Record<string, TagPattern> | undefined {
+  if (!isObj(v)) return undefined;
+  const out: Record<string, TagPattern> = {};
+  for (const [key, p] of Object.entries(v)) {
+    if (!isObj(p) || !key.includes("…")) continue;
+    const segs: DescSeg[] = arr(p.segs).flatMap((s): DescSeg[] => {
+      if (!isObj(s)) return [];
+      if (typeof s.t === "string") return [{ t: s.t }];
+      if (typeof s.place === "string" && /^(f\d+|unit|end)$/.test(s.place) && (s.by === "value" || s.by === "meaning")) return [{ place: s.place, by: s.by, ...(s.trim0 === true ? { trim0: true as const } : {}) }];
+      return [];
+    });
+    if (!segs.some((s) => !("t" in s))) continue;
+    const words: Record<string, Record<string, string>> = {};
+    if (isObj(p.words))
+      for (const [place, codes] of Object.entries(p.words)) {
+        if (!isObj(codes)) continue;
+        const w = Object.fromEntries(Object.entries(codes).filter(([, x]) => typeof x === "string")) as Record<string, string>;
+        if (Object.keys(w).length) words[place] = w;
+      }
+    out[key] = { segs, words };
+  }
+  return Object.keys(out).length ? out : undefined;
 }
 
 /** Values kept as typed in the plant grid (v0.9 E419), by column: text only, none where there are none. */

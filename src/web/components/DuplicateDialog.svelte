@@ -362,7 +362,7 @@
           <div class="k">Put copies in</div>
           <SystemPick systems={[...systems, ...madeHere]} value={shownInto} onpick={(name) => (into = name)} onnew={(name) => ((newSystem = name), (into = name))} />
         {/if}
-        <p class="hint grow">Each copy's description starts empty, ready to type. A tag already in the project is marked and skipped.</p>
+        <p class="hint grow">Each copy's description is worked out from its tag where a pattern knows its shape, grey till it's kept; else it's the original's, as typed. A tag already in the project is marked and skipped.</p>
       </div>
       <div class="right">
         <div class="thead">Tag</div>
