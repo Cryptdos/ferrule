@@ -318,7 +318,7 @@
   - **Your 17:58:** by the same logic Equipment's head reads *New system*, *New plant*, *New device*. It makes a device from the picked plant as it's set up and gives it to it, or a plain one with none picked, as Parts' does (v0.9 E225). With several picked, decided in keeping and said in §6.
   - *To look at once built:* both heads; *New device* with a plant picked.
 
-- [ ] **E390. The pack names a rail as the layout does.** *Fix (F28). `buildpack.ts` (a fitting step's *On rail 13*: `pieces.get(r.id)`, from `cutPieces()`), `railNumber()` (`ga.ts`: a sheet's rails top to bottom).* *Found while capturing 0.9.128 for the terminals' review:* KS-01's X0 is on the rail the layout badges *3*, and its fitting step says *On rail 13*.
+- [x] **E390. The pack names a rail as the layout does.** *Built: PR 573.* *Fix (F28). `buildpack.ts` (a fitting step's *On rail 13*: `pieces.get(r.id)`, from `cutPieces()`), `railNumber()` (`ga.ts`: a sheet's rails top to bottom).* *Found while capturing 0.9.128 for the terminals' review:* KS-01's X0 is on the rail the layout badges *3*, and its fitting step says *On rail 13*.
   - **Ruled 23 Dec 2026, 17:58:** the pack names a rail as the layout does (*On rail 3*), with its cut piece beside it where it helps (*rail 3, cut piece 13*).
   - *To look at once built:* KS-01's pack, X0's fitting step, against its layout.
 
@@ -351,7 +351,7 @@
   - **Ruled 23 Dec 2026, 17:52:** the working-out moves into the foot, so a module's foot gets the same line, amber, opening and flag as a plant's: a module is a plant item, so the same tests apply.
   - *To look at once built:* a module whose terminals differ from its device's.
 
-- [ ] **E396. What each switch or breaker feeds, in Simulate.** *Feature (N16). `SimPanel.svelte` (*Pinned* and *Operate*: a thing's tag and name), `switchings()` (`supplies.ts`, v0.6 E49), `SuppliesDialog.svelte`.* *Your words (10:39):* put a note like Supplies' in Simulate (*switches CCT*), as we already detect which supply is switched by what; the same for 24 V; to see what does what at a glance and make testing across sheets easier. *And (11:06):* is there a way for a pan's rails to be somewhat transparent?
+- [x] **E396. What each switch or breaker feeds, in Simulate.** *Built: PR 573.* *Feature (N16). `SimPanel.svelte` (*Pinned* and *Operate*: a thing's tag and name), `switchings()` (`supplies.ts`, v0.6 E49), `SuppliesDialog.svelte`.* *Your words (10:39):* put a note like Supplies' in Simulate (*switches CCT*), as we already detect which supply is switched by what; the same for 24 V; to see what does what at a glance and make testing across sheets easier. *And (11:06):* is there a way for a pan's rails to be somewhat transparent?
   - **Ruled 23 Dec 2026, 18:19:**
     - one line under the name on each switch's, breaker's and isolator's row in *Pinned* and *Operate*: *Feeds 24V 3, 0V 4 · 29 wires*, or *Switches LT 11, from 24V*;
     - worked out as Simulate starts, from the drawing with everything in its starting position, so it doesn't change as things are operated;
