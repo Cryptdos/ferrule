@@ -1,0 +1,730 @@
+<script lang="ts" module>
+  /** A cell as a grid draws it (v0.9 E419's, the one grid: §2a). */
+  export interface GCell {
+    text: string;
+    /** Repeated from the row above's thing (a plant's tag on its later rows): grey. */
+    grey?: boolean;
+    /** Worked out and not yet kept (a description from its tag, v0.9 E296): grey italic. */
+    worked?: boolean;
+    /** Bold (a plant's tag on its first row). */
+    strong?: boolean;
+    /** A value kept as typed that isn't right, with what's meant (*Use it*). */
+    wrong?: { says: string; meant?: string; meantWord?: string };
+    /** An IO type's badge in its colour. */
+    badge?: string;
+    /** A chip: E420's *~ drawing* or *Design only* (dashed). */
+    chip?: { text: string; dashed?: boolean; title?: string };
+    title?: string;
+  }
+  /** A row: its cells by column, its number, Check's mark at its end; a set's row folds open (v0.9 E420). */
+  export interface GRow {
+    id: string;
+    n?: number;
+    cells: Record<string, GCell>;
+    mark?: { level: "error" | "warning"; n: number; title: string };
+    fold?: { open: boolean };
+    /** One of a set's rows, under its set's. */
+    indent?: boolean;
+  }
+  /** A group under its heading (or none, not grouped), and the empty row at its foot. */
+  export interface GGroup {
+    key: string;
+    head?: { label: string; sub: string };
+    folded?: boolean;
+    rows: GRow[];
+    /** The empty row at its foot (v0.9 E419): its words, and the columns it takes, each with what it's for. */
+    empty?: { hint: string; cols: Record<string, string> };
+  }
+  export interface GCol {
+    key: string;
+    label: string;
+    w: number;
+  }
+  export interface GChoices {
+    head?: string;
+    list: { text: string; says?: string }[];
+    /** An item at the drop-down's foot (*Set up its terminals…*). */
+    extra?: { text: string; says?: string; run: () => void };
+  }
+  /** What's picked, for a copy: its rows (never a heading or an empty row) and its columns. */
+  export interface GPick {
+    rows: { row: GRow; group: GGroup }[];
+    cols: string[];
+  }
+</script>
+
+<script lang="ts">
+  /**
+   * The grid (v0.9 E419, the plant's; taken up by the network's, E420, Schedules', E424, and the Table's, E425): cells in
+   * columns under named heads, grouped under headings that fold, with each group's empty row at its foot. A cell is
+   * picked with a click or the arrows; Shift with a click or the arrows, or a drag, picks a range, and Ctrl with a click
+   * another (as a spreadsheet's). *Enter* (a double click, or typing) edits a cell that takes it, its drop-down filtered
+   * by its row (its owner's choices); a wrong value is kept as typed and flagged, with what's meant to *Use*. Ctrl+C
+   * copies what's picked as a spreadsheet's lines (`copy`); Ctrl+V reads a spreadsheet's (`onpaste`); Ctrl+D hands the
+   * picked rows to `onduplicate`. Read only (`readonly`, E424), it picks and copies, and edits nothing. What each cell
+   * says, takes and does is its owner's: the plant grid's, the network's.
+   */
+  import { tick, type Snippet } from "svelte";
+  import { held, ctrlHeld, type KeyRow } from "../keys";
+  import TypeBadge from "./TypeBadge.svelte";
+
+  let {
+    groups,
+    cols,
+    readonly = false,
+    label = "The grid",
+    editable = () => false,
+    choices,
+    oncommit,
+    onempty,
+    onuse,
+    onfold,
+    onrowfold,
+    copy,
+    onpaste,
+    onduplicate,
+    footKeys = [],
+    count = "",
+    aside,
+    flash,
+  }: {
+    groups: GGroup[];
+    cols: GCol[];
+    readonly?: boolean;
+    label?: string;
+    editable?: (row: GRow, col: string) => boolean;
+    choices?: (row: GRow, col: string) => GChoices | undefined;
+    /** A cell committed: the id of the row to pick after (a rename moves it), or none. */
+    oncommit?: (row: GRow, col: string, value: string) => string | void;
+    /** The empty row typed in: the id of the row it made, to pick. */
+    onempty?: (group: GGroup, col: string, value: string) => string | void;
+    onuse?: (row: GRow, col: string, meant: string) => void;
+    onfold?: (key: string) => void;
+    onrowfold?: (row: GRow) => void;
+    /** A copy's text: the owner's; by default the cells' words, a line a row, a tab between. */
+    copy?: (pick: GPick) => string;
+    onpaste?: (text: string, at: { row?: GRow; group: GGroup; col: string }) => void;
+    onduplicate?: (rows: GRow[]) => void;
+    /** Its keys along its foot (R41: `keys.ts`'s rows). */
+    footKeys?: KeyRow[];
+    /** What it holds, at its foot's right. */
+    count?: string;
+    /** Beside it, its owner's fly-out. */
+    aside?: Snippet;
+    flash?: (said: string) => void;
+  } = $props();
+
+  type Line = { kind: "head"; g: GGroup } | { kind: "row"; g: GGroup; r: GRow; i: number } | { kind: "empty"; g: GGroup; i: number };
+  const lines = $derived.by(() => {
+    const out: Line[] = [];
+    let i = 0;
+    for (const g of groups) {
+      if (g.head) out.push({ kind: "head", g });
+      if (g.head && g.folded) continue;
+      for (const r of g.rows) out.push({ kind: "row", g, r, i: i++ });
+      if (g.empty && !readonly) out.push({ kind: "empty", g, i: i++ });
+    }
+    return out;
+  });
+  /** The lines a cell can be picked on: rows and the empty rows, top to bottom. */
+  const nav = $derived(lines.filter((l): l is Exclude<Line, { kind: "head" }> => l.kind !== "head"));
+  const total = $derived(cols.reduce((a, c) => a + c.w, 0));
+  /**
+   * Wider than its columns, the grid fills its box (ruled 24 Dec 2026, 21:39): its columns grow in proportion, the row
+   * number's and the mark's as they are. Narrower, it scrolls sideways at its columns' own widths.
+   */
+  let boxW = $state(0);
+  const scale = $derived(boxW > 0 && total > 0 ? Math.max(1, (boxW - 48 - 28) / total) : 1);
+  const widthOf = (c: GCol) => Math.floor(c.w * scale);
+  const shownTotal = $derived(cols.reduce((a, c) => a + widthOf(c), 0));
+
+  type Range = { i0: number; i1: number; c0: number; c1: number };
+  /** The cell picked, the other corner of its range (Shift, or a drag), and the ranges picked before it with Ctrl. */
+  let at = $state<{ i: number; c: number } | null>(null);
+  let anchor = $state<{ i: number; c: number } | null>(null);
+  let more = $state<Range[]>([]);
+  const range = $derived(at ? { i0: Math.min(at.i, (anchor ?? at).i), i1: Math.max(at.i, (anchor ?? at).i), c0: Math.min(at.c, (anchor ?? at).c), c1: Math.max(at.c, (anchor ?? at).c) } : null);
+  const ranges = $derived(range ? [...more, range] : more);
+  const inRange = (i: number, c: number) => ranges.some((r) => i >= r.i0 && i <= r.i1 && c >= r.c0 && c <= r.c1);
+  let box: HTMLDivElement | undefined = $state();
+  let dragging = false;
+
+  /** A cell being edited: what's typed, the drop-down's choice lit, and whether anything's been typed since it opened. */
+  let edit = $state<{ i: number; c: number; value: string; hi: number; typed: boolean } | null>(null);
+  let input: HTMLInputElement | undefined = $state();
+
+  function canEdit(l: Line | undefined, c: string | undefined): boolean {
+    if (readonly || !l || !c || l.kind === "head") return false;
+    if (l.kind === "empty") return c in (l.g.empty?.cols ?? {});
+    return editable(l.r, c);
+  }
+  /** The drop-down's choices for the cell being edited, filtered by what's typed. */
+  const drop = $derived.by((): GChoices | undefined => {
+    if (!edit || !choices) return undefined;
+    const l = nav[edit.i];
+    const c = cols[edit.c]?.key;
+    if (!l || l.kind !== "row" || !c) return undefined;
+    const got = choices(l.r, c);
+    if (!got) return undefined;
+    const t = edit.typed ? edit.value.trim().toLowerCase() : "";
+    return { ...got, list: t ? got.list.filter((o) => o.text.toLowerCase().includes(t)) : got.list };
+  });
+
+  function pick(i: number, c: number, extend = false, add = false) {
+    if (add && range) more = [...more, range];
+    else if (!add && !extend) more = [];
+    if (extend) anchor = anchor ?? at ?? { i, c };
+    else anchor = null;
+    at = { i: Math.max(0, Math.min(nav.length - 1, i)), c: Math.max(0, Math.min(cols.length - 1, c)) };
+    void tick().then(() => box?.querySelector(".cell.at")?.scrollIntoView({ block: "nearest", inline: "nearest" }));
+  }
+  function focusGrid() {
+    void tick().then(() => box?.focus({ preventScroll: true }));
+  }
+  async function startEdit(first?: string) {
+    if (!at) return;
+    const l = nav[at.i];
+    const c = cols[at.c]?.key;
+    if (!canEdit(l, c)) return;
+    const now = l && l.kind === "row" ? (l.r.cells[c!]?.text ?? "") : "";
+    anchor = null;
+    more = [];
+    edit = { i: at.i, c: at.c, value: first ?? now, hi: -1, typed: first !== undefined };
+    await tick();
+    input?.focus();
+    if (first === undefined) input?.select();
+  }
+  /** Pick a row again by its id after a change that may move it, in the same column. */
+  async function repick(id: string | void, c: number) {
+    if (!id) return;
+    await tick();
+    const i = nav.findIndex((l) => l.kind === "row" && l.r.id === id);
+    if (i >= 0) pick(i, c);
+  }
+  function commit(value: string, move: "down" | "right" | "left" | "" = "") {
+    if (!edit) return;
+    const e = edit;
+    edit = null;
+    const l = nav[e.i];
+    const c = cols[e.c]?.key;
+    if (!l || !c) return focusGrid();
+    if (l.kind === "row") void repick(oncommit?.(l.r, c, value), e.c);
+    else if (l.kind === "empty" && value.trim()) void repick(onempty?.(l.g, c, value), e.c);
+    if (move === "down") pick(e.i + 1, e.c);
+    else if (move === "right") pick(e.i, e.c + 1);
+    else if (move === "left") pick(e.i, e.c - 1);
+    focusGrid();
+  }
+  function cancel() {
+    edit = null;
+    focusGrid();
+  }
+  function onInputKey(e: KeyboardEvent) {
+    if (!edit) return;
+    const list = drop?.list ?? [];
+    const n = list.length + (drop?.extra ? 1 : 0);
+    if (e.key === "ArrowDown" && n) {
+      e.preventDefault();
+      edit = { ...edit, hi: (edit.hi + 1) % n };
+    } else if (e.key === "ArrowUp" && n) {
+      e.preventDefault();
+      edit = { ...edit, hi: edit.hi <= 0 ? n - 1 : edit.hi - 1 };
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (edit.hi >= 0 && edit.hi === list.length && drop?.extra) return runExtra();
+      commit(edit.hi >= 0 ? list[edit.hi]!.text : edit.value);
+    } else if (e.key === "Tab") {
+      e.preventDefault();
+      commit(edit.hi >= 0 && edit.hi < list.length ? list[edit.hi]!.text : edit.value, held(e, "grid-back") ? "left" : "right");
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      cancel();
+    }
+  }
+  function runExtra() {
+    const x = drop?.extra;
+    edit = null;
+    x?.run();
+  }
+
+  /** What's picked, for a copy: the rows in any range (never a heading or an empty row), the columns in any. */
+  function picked(): GPick {
+    if (!ranges.length) return { rows: [], cols: [] };
+    const rows = nav.filter((l, i): l is Extract<Line, { kind: "row" }> => l.kind === "row" && ranges.some((r) => i >= r.i0 && i <= r.i1));
+    const cs = cols.filter((_, k) => ranges.some((r) => k >= r.c0 && k <= r.c1)).map((c) => c.key);
+    return { rows: rows.map((l) => ({ row: l.r, group: l.g })), cols: cs };
+  }
+  const plainCopy = (p: GPick) => p.rows.map((x) => p.cols.map((c) => (x.row.cells[c]?.text ?? "").replace(/[\t\n]/g, " ")).join("\t")).join("\n");
+  const active = () => !!box && !edit && box === document.activeElement;
+  $effect(() => {
+    const onCopy = (e: ClipboardEvent) => {
+      if (!active()) return;
+      const p = picked();
+      if (!p.rows.length) return;
+      e.clipboardData?.setData("text/plain", (copy ?? plainCopy)(p));
+      e.preventDefault();
+      flash?.(`Copied ${p.rows.length} row${p.rows.length === 1 ? "" : "s"}: paste them in a spreadsheet${onpaste ? ", or back here through the review" : ""}`);
+    };
+    const onPaste = (e: ClipboardEvent) => {
+      if (!active() || !onpaste) return;
+      const text = e.clipboardData?.getData("text/plain") ?? "";
+      if (!text.trim()) return;
+      e.preventDefault();
+      const l = at ? nav[at.i] : undefined;
+      const g = l?.g ?? groups[groups.length - 1];
+      if (!g) return;
+      onpaste(text, { ...(l?.kind === "row" ? { row: l.r } : {}), group: g, col: at ? cols[at.c]!.key : cols[0]!.key });
+    };
+    const up = () => (dragging = false);
+    document.addEventListener("copy", onCopy);
+    document.addEventListener("paste", onPaste);
+    window.addEventListener("pointerup", up);
+    return () => {
+      document.removeEventListener("copy", onCopy);
+      document.removeEventListener("paste", onPaste);
+      window.removeEventListener("pointerup", up);
+    };
+  });
+
+  function onKey(e: KeyboardEvent) {
+    if (e.target !== box || edit) return;
+    const ctrl = ctrlHeld(e);
+    if (ctrl && e.key.toLowerCase() === "d" && onduplicate) {
+      // Duplicate ×n on the picked rows (v0.9 E419), as Ctrl+D copies in Panel.
+      e.preventDefault();
+      const rows = picked().rows.map((x) => x.row);
+      if (rows.length) onduplicate(rows);
+      return;
+    }
+    if (ctrl || held(e, "menu-alt")) return;
+    if (!nav.length) return;
+    const here = at ?? { i: 0, c: 0 };
+    const ext = held(e, "grid-range");
+    switch (e.key) {
+      case "ArrowDown":
+        e.preventDefault();
+        return pick(at ? here.i + 1 : 0, here.c, ext);
+      case "ArrowUp":
+        e.preventDefault();
+        return pick(here.i - 1, here.c, ext);
+      case "ArrowRight":
+        e.preventDefault();
+        return pick(here.i, at ? here.c + 1 : 0, ext);
+      case "ArrowLeft":
+        e.preventDefault();
+        return pick(here.i, here.c - 1, ext);
+      case "Tab":
+        e.preventDefault();
+        return pick(here.i, here.c + (held(e, "grid-back") ? -1 : 1));
+      case "Home":
+        e.preventDefault();
+        return pick(here.i, 0);
+      case "End":
+        e.preventDefault();
+        return pick(here.i, cols.length - 1);
+      case "Enter":
+      case "F2":
+        e.preventDefault();
+        if (!at) return pick(0, 0);
+        return void startEdit();
+      case "Escape":
+        if (anchor || more.length) {
+          e.preventDefault();
+          e.stopPropagation();
+          anchor = null;
+          more = [];
+        }
+        return;
+      default:
+        // Typing starts an edit, as in a spreadsheet.
+        if (at && !readonly && e.key.length === 1 && !e.repeat) {
+          e.preventDefault();
+          void startEdit(e.key);
+        }
+    }
+  }
+  function down(e: PointerEvent, i: number, c: number) {
+    if (e.button !== 0 || edit) return;
+    pick(i, c, held(e, "grid-range"), held(e, "grid-add"));
+    dragging = true;
+    box?.focus({ preventScroll: true });
+  }
+  function enter(i: number, c: number) {
+    if (!dragging || edit) return;
+    anchor = anchor ?? at;
+    at = { i, c };
+  }
+  const IO = new Set(["DI", "DO", "AI", "AO", "PWR", "COMMS", "UI", "UIO"]);
+</script>
+
+<!-- A row, its column first (the fly-out's page, as `Flyout` asks): the grid and its foot, then its owner's fly-out. -->
+<div class="dgrid">
+  <div class="gcol">
+    <div class="scroll" bind:this={box} bind:clientWidth={boxW} tabindex="0" role="grid" aria-label="{label}: arrows move{readonly ? ', Ctrl+C copies' : ', Enter edits'}" aria-readonly={readonly} aria-rowcount={nav.length} onkeydown={onKey}>
+      <table style:width="{48 + shownTotal + 28}px">
+        <colgroup>
+          <col style:width="48px" />
+          {#each cols as c (c.key)}<col style:width="{widthOf(c)}px" />{/each}
+          <col style:width="28px" />
+        </colgroup>
+        <thead>
+          <tr>
+            <th class="n"></th>
+            {#each cols as c (c.key)}<th>{c.label}</th>{/each}
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each lines as l (l.kind === "head" ? `h:${l.g.key}` : l.kind === "row" ? `r:${l.r.id}` : `e:${l.g.key}`)}
+            {#if l.kind === "head"}
+              <tr class="ghead" onclick={() => onfold?.(l.g.key)}>
+                <td colspan={cols.length + 2}>
+                  <span class="fold">{l.g.folded ? "▸" : "▾"}</span>
+                  <strong>{l.g.head!.label}</strong>
+                  {#if l.g.head!.sub}<span class="sub"> · {l.g.head!.sub}</span>{/if}
+                </td>
+              </tr>
+            {:else if l.kind === "row"}
+              <tr class="row" class:indent={l.r.indent}>
+                <td class="n">{l.r.n ?? ""}</td>
+                {#each cols as c, ci (c.key)}
+                  {@const cell = l.r.cells[c.key] ?? { text: "" }}
+                  {@const isAt = !!at && at.i === l.i && at.c === ci}
+                  <td
+                    class="cell {c.key}"
+                    class:at={isAt}
+                    class:inrange={inRange(l.i, ci)}
+                    class:grey={cell.grey}
+                    class:worked={cell.worked}
+                    class:strong={cell.strong}
+                    class:wrong={!!cell.wrong}
+                    class:ro={!canEdit(l, c.key)}
+                    title={cell.title ?? ""}
+                    onpointerdown={(e) => down(e, l.i, ci)}
+                    onpointerenter={() => enter(l.i, ci)}
+                    ondblclick={() => void startEdit()}
+                  >
+                    {#if edit && edit.i === l.i && edit.c === ci}
+                      <input
+                        class="ed"
+                        bind:this={input}
+                        value={edit.value}
+                        oninput={(e) => edit && (edit = { ...edit, value: e.currentTarget.value, typed: true, hi: -1 })}
+                        onkeydown={onInputKey}
+                        onblur={() => edit && edit.i === l.i && edit.c === ci && commit(edit.value)}
+                        aria-label={c.label}
+                      />
+                      {#if drop && (drop.list.length || drop.extra)}
+                        <div class="drop" role="listbox" tabindex="-1" data-keep-edit onmousedown={(e) => e.preventDefault()}>
+                          {#if drop.head}<div class="dhead">{drop.head}</div>{/if}
+                          {#each drop.list as o, k (o.text)}
+                            <button class="opt" class:hi={edit.hi === k} role="option" aria-selected={edit.hi === k} onclick={() => commit(o.text)}><span>{o.text || "—"}</span>{#if o.says}<span class="says">{o.says}</span>{/if}</button>
+                          {/each}
+                          {#if drop.extra}
+                            <button class="opt extra" class:hi={edit.hi === drop.list.length} role="option" aria-selected={edit.hi === drop.list.length} onclick={runExtra}><span>{drop.extra.text}</span>{#if drop.extra.says}<span class="says">{drop.extra.says}</span>{/if}</button>
+                          {/if}
+                        </div>
+                      {/if}
+                    {:else}
+                      {#if ci === 0 && l.r.fold}<button class="rfold" onclick={(e) => (e.stopPropagation(), onrowfold?.(l.r))} onpointerdown={(e) => e.stopPropagation()} aria-label={l.r.fold.open ? "Fold its rows away" : "Open it, a row each"} title={l.r.fold.open ? "Fold its rows away" : "Open it: a row each"}>{l.r.fold.open ? "▾" : "▸"}</button>{/if}
+                      {#if cell.chip}<span class="chip" class:dashed={cell.chip.dashed} title={cell.chip.title ?? ""}>{cell.chip.text}</span>
+                      {:else if cell.badge && IO.has(cell.badge) && !cell.wrong}<TypeBadge type={cell.badge as "DI"} />
+                      {:else}<span class="t">{cell.text}</span>{/if}
+                    {/if}
+                    {#if isAt && cell.wrong && !edit}
+                      <!-- A wrong value kept as typed (v0.9 E419): what's wrong, and what's meant to use. -->
+                      <div class="flag" role="alert" onpointerdown={(e) => e.stopPropagation()}>
+                        <strong>{cell.wrong.says}.</strong>
+                        {#if cell.wrong.meant}<span class="want"><span>You may want <strong>{cell.wrong.meantWord ?? cell.wrong.meant}</strong>:</span><button class="small" onclick={() => (onuse?.(l.r, c.key, cell.wrong!.meant!), focusGrid())}>Use it</button></span>{/if}
+                        <span class="kept">What you typed is kept until it's put right; Check counts it.</span>
+                      </div>
+                    {/if}
+                  </td>
+                {/each}
+                <td class="mark">{#if l.r.mark}<span class="pt-dot {l.r.mark.level}" title={l.r.mark.title}>{l.r.mark.n}</span>{/if}</td>
+              </tr>
+            {:else}
+              <!-- The empty row at a group's foot (v0.9 E419): what it takes, by column; never copied. -->
+              <tr class="empty">
+                <td class="n"></td>
+                {#each cols as c, ci (c.key)}
+                  {@const isAt = !!at && at.i === l.i && at.c === ci}
+                  <td class="cell {c.key}" class:at={isAt} class:first={ci === 0} class:ro={!canEdit(l, c.key)} onpointerdown={(e) => down(e, l.i, ci)} ondblclick={() => void startEdit()}>
+                    {#if edit && edit.i === l.i && edit.c === ci}
+                      <input class="ed" bind:this={input} value={edit.value} placeholder={l.g.empty?.cols[c.key] ?? ""} oninput={(e) => edit && (edit = { ...edit, value: e.currentTarget.value, typed: true })} onkeydown={onInputKey} onblur={() => edit && edit.i === l.i && edit.c === ci && commit(edit.value)} aria-label={l.g.empty?.cols[c.key] ?? c.label} />
+                    {:else if ci === 0}
+                      <span class="hint">{l.g.empty?.hint}</span>
+                    {/if}
+                  </td>
+                {/each}
+                <td></td>
+              </tr>
+            {/if}
+          {/each}
+        </tbody>
+      </table>
+      {#if !nav.length}<p class="none">Nothing shown.</p>{/if}
+    </div>
+    <!-- Its keys along its foot, brief; then what it holds. -->
+    <div class="foot">
+      {#each footKeys as k (k.id)}<span class="key"><strong>{k.key}</strong> {k.does}</span>{/each}
+      <span class="grow"></span>
+      <span class="count">{count}</span>
+    </div>
+  </div>
+  {#if aside}{@render aside()}{/if}
+</div>
+
+<style>
+  .dgrid {
+    position: relative;
+    display: flex;
+    flex: 1;
+    min-height: 0;
+  }
+  .gcol {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+  }
+  .scroll {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    outline: none;
+  }
+  .scroll:focus-visible {
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+  table {
+    table-layout: fixed;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--raised);
+    text-align: left;
+    font-weight: 500;
+    color: var(--text-2);
+    padding: 5px 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  td {
+    padding: 0 8px;
+    height: 26px;
+    border-bottom: 1px solid var(--line);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    position: relative;
+  }
+  td.n,
+  th.n {
+    text-align: right;
+    color: var(--text-3);
+    padding-right: 10px;
+  }
+  .row td.cell {
+    cursor: cell;
+    user-select: none;
+  }
+  td.cell.grey {
+    color: var(--text-3);
+  }
+  td.cell.strong {
+    font-weight: 600;
+  }
+  /* Worked out and not yet kept (v0.9 E296). */
+  td.cell.worked {
+    font-style: italic;
+    color: var(--text-3);
+  }
+  td.cell.inrange {
+    background: var(--picked);
+  }
+  td.cell.at {
+    box-shadow: inset 0 0 0 2px var(--accent);
+    overflow: visible;
+    z-index: 1;
+  }
+  td.cell.wrong {
+    box-shadow: inset 0 0 0 1px var(--error);
+    color: var(--error);
+  }
+  td.cell.wrong.at {
+    box-shadow: inset 0 0 0 2px var(--error);
+  }
+  .row.indent td.cell:first-of-type {
+    padding-left: 22px;
+  }
+  .ghead td {
+    background: var(--hover);
+    cursor: pointer;
+    font-size: 12px;
+    padding: 4px 8px;
+  }
+  .ghead .fold {
+    display: inline-block;
+    width: 14px;
+    color: var(--text-2);
+  }
+  .ghead .sub {
+    color: var(--text-3);
+  }
+  .empty td {
+    color: var(--text-3);
+    font-style: italic;
+  }
+  .empty td.cell.first {
+    overflow: visible;
+  }
+  .empty td.cell {
+    cursor: text;
+  }
+  .rfold {
+    border: none;
+    background: none;
+    padding: 0 4px 0 0;
+    color: var(--text-2);
+    cursor: pointer;
+  }
+  .chip {
+    display: inline-block;
+    border: 1px solid var(--line-strong);
+    border-radius: 9px;
+    padding: 0 7px;
+    line-height: 16px;
+    font-size: 11px;
+    color: var(--text-2);
+  }
+  .chip.dashed {
+    border-style: dashed;
+  }
+  .ed {
+    position: absolute;
+    inset: 1px;
+    width: calc(100% - 2px);
+    box-sizing: border-box;
+    font: inherit;
+    font-style: normal;
+    padding: 0 7px;
+    border: 2px solid var(--accent);
+    border-radius: 0;
+    background: var(--panel);
+    color: var(--text);
+  }
+  .drop,
+  .flag {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 6;
+    min-width: 100%;
+    background: var(--panel);
+    border: 1px solid var(--line-strong);
+    border-radius: 4px;
+    box-shadow: 0 4px 14px var(--shadow);
+    white-space: nowrap;
+    font-style: normal;
+  }
+  .drop {
+    display: flex;
+    flex-direction: column;
+    padding: 3px;
+    max-height: 260px;
+    overflow: auto;
+  }
+  .dhead {
+    padding: 3px 8px 5px;
+    color: var(--text-3);
+    font-size: 11px;
+  }
+  .opt {
+    display: flex;
+    gap: 18px;
+    justify-content: space-between;
+    border: none;
+    background: none;
+    text-align: left;
+    padding: 4px 8px;
+    color: var(--text);
+    font-size: 12px;
+  }
+  .opt:hover,
+  .opt.hi {
+    background: var(--picked);
+  }
+  .opt .says {
+    color: var(--text-3);
+  }
+  .opt.extra {
+    border-top: 1px solid var(--line);
+    color: var(--accent);
+  }
+  .flag {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 10px;
+    min-width: 320px;
+    color: var(--text);
+  }
+  .flag > strong {
+    color: var(--error);
+  }
+  .flag .want {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .flag .kept {
+    color: var(--text-3);
+    font-size: 11px;
+  }
+  td.mark {
+    text-align: center;
+    padding: 0;
+    overflow: visible;
+  }
+  /* Check's mark on its row (R36), the shared `pt-dot` (v0.9 E382): its size here. */
+  .mark .pt-dot {
+    display: inline-block;
+    min-width: 15px;
+    height: 15px;
+    border-radius: 8px;
+    padding: 0 4px;
+    box-sizing: border-box;
+    font-size: 10px;
+    line-height: 15px;
+    color: var(--on-fill);
+  }
+  .none {
+    padding: 8px 12px;
+    color: var(--text-3);
+  }
+  .foot {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 6px 12px;
+    border-top: 1px solid var(--line);
+    font-size: 12px;
+    color: var(--text-2);
+  }
+  .foot .key strong {
+    color: var(--text);
+    font-weight: 600;
+  }
+  .foot .count {
+    color: var(--text-3);
+  }
+  .grow {
+    flex: 1;
+  }
+</style>

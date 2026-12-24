@@ -59,8 +59,8 @@ export type KeyContext =
   | "strip-table"
   /** A strip on its rail on Panel (v0.9 E410). */
   | "layout-strip"
-  /** Equipment's plant as a grid holding the keyboard (v0.9 E419). */
-  | "plant-grid";
+  /** A grid holding the keyboard (v0.9 E419's, the plant's; the network's, E420; Schedules', E424; the Table's, E425). */
+  | "grid";
 
 type Mod = "shift" | "ctrl" | "alt";
 
@@ -171,13 +171,14 @@ export const KEYS = [
   { id: "strip-jumper-end", on: ["strip-table"], key: "Drag a lane's end", does: "stretch or shorten its jumper, as far as its blocks allow: where it stops, it says why" },
   { id: "strip-jumper-tooth", on: ["strip-table"], key: "Click a lane's dot", does: "take its tooth out, or put it back" },
   { id: "strip-jumper-off", on: ["strip-table"], key: "Del, a jumper picked", does: "take the jumper off" },
-  // Plant as a grid (v0.9 E419, 18:45): its keys along its foot, brief; then how a range of cells is picked.
-  { id: "grid-edit", on: ["plant-grid"], key: "Enter", does: "edits" },
-  { id: "grid-copy", on: ["plant-grid"], key: "Ctrl+C, Ctrl+V", does: "copy and paste" },
-  { id: "grid-duplicate", on: ["plant-grid"], key: "Ctrl+D", does: "Duplicate ×n" },
-  { id: "grid-undo", on: ["plant-grid"], key: "Ctrl+Z", does: "undo" },
-  { id: "grid-range", on: ["plant-grid"], key: "Shift+click · Shift+arrows · drag", does: "pick a range of cells", mods: ["shift"] },
-  { id: "grid-back", on: ["plant-grid"], key: "Shift+Tab", does: "the cell before", mods: ["shift"] },
+  // The grid (v0.9 E419, 18:45): its keys along its foot, brief; then how cells are picked, as a spreadsheet's (E424).
+  { id: "grid-edit", on: ["grid"], key: "Enter", does: "edits" },
+  { id: "grid-copy", on: ["grid"], key: "Ctrl+C, Ctrl+V", does: "copy and paste" },
+  { id: "grid-duplicate", on: ["grid"], key: "Ctrl+D", does: "Duplicate ×n" },
+  { id: "grid-undo", on: ["grid"], key: "Ctrl+Z", does: "undo" },
+  { id: "grid-range", on: ["grid"], key: "Shift+click · Shift+arrows · drag", does: "pick a range of cells", mods: ["shift"] },
+  { id: "grid-back", on: ["grid"], key: "Shift+Tab", does: "the cell before", mods: ["shift"] },
+  { id: "grid-add", on: ["grid"], key: "Ctrl+click", does: "pick another range as well", mods: ["ctrl"] },
 ] as const satisfies readonly KeyRow[];
 
 export type KeyId = (typeof KEYS)[number]["id"];
