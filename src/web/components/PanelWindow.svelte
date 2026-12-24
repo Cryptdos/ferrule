@@ -146,7 +146,7 @@
               {/each}
             </div>
           {/each}
-          <p class="hint">A block nobody makes is still allowed: it says <em>no common body: figures estimated</em>. It's <em>exotic</em> where a switch shares its body with another terminal, where no common body makes its stack (a two-level block of four connections isn't made; one of three is one range's), or in any colour but beige; <em>discouraged</em> where its size is smaller than its wire, where it's a screw block in a push-in strip or the reverse, or where it has three levels. Nothing is refused.</p>
+          <p class="hint">These stacks are the catalogue. A block that isn't one of them, in its connection and size, is <em>speculative</em>: its figures are estimated, and it may be in a catalogue we don't know (a two-level block of four connections is none of them). A catalogued block is <em>exotic</em> where a switch shares its body with another terminal, where it's one range's (a two-level block of three connections), or in any colour but beige: usually to order. It's <em>discouraged</em> where its size is smaller than its wire, where it's a screw block in a push-in strip or the reverse, or where it has three levels. Each is allowed and marked; only an <em>impossible</em> block is refused: three switchable levels, or a fuse on any level but the upper (a lower level's switch area is inset, too small for a fuse).</p>
         </div>
       {:else}
         {@const which = picked}

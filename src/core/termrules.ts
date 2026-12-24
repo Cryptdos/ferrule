@@ -120,7 +120,9 @@ const bodies = (c: TermConnection, sizes: number[], h: number, at: Record<string
 /**
  * The common stacks, from the sweep (§5.6), within scope (2.5 to 35 mm²; linked feed-through bodies out, ruling 20).
  * A neutral is a feed-through by its function (E397's four): its blue is its block's colour (C7), so the sweep's
- * neutral stacks are its feed-through ones.
+ * neutral stacks are its feed-through ones. Fused over fused and disconnect over fused are out (ruled 24 Dec 2026,
+ * 09:30 and 09:33: the sweep inferred them, a fuse plug in a disconnect over disconnect body's lower level, but that
+ * level's switch area is inset, so a fuse fits the upper level only): impossible, as `impossible` says.
  */
 export const TERM_STACKS: TermStack[] = [
   { levels: ["feed"], push: bodies("push", [2.5, 4, 6, 10, 16], 55), screw: bodies("screw", [2.5, 4, 6, 10, 16, 35], 60), plugs: { push: [plain(3)], screw: [plain(3)] } },
@@ -134,8 +136,6 @@ export const TERM_STACKS: TermStack[] = [
   { levels: ["fuse", "feed"], push: bodies("push", [2.5, 4], 115, { "4": [6.1, 126.5] }), screw: bodies("screw", [4], 95.5), plugs: { push: [{ before: 2, after: 1 }, plain(2)], screw: [{ before: 1 }, plain(1)] } },
   { levels: ["disconnect", "disconnect"], push: bodies("push", [2.5], 115), plugs: { push: [{ before: 2, after: 2 }, { before: 2, after: 2 }] } },
   { levels: ["fuse", "disconnect"], push: bodies("push", [2.5], 115), plugs: { push: [{ before: 2, after: 2 }, { before: 2, after: 2 }] } },
-  { levels: ["disconnect", "fuse"], push: bodies("push", [2.5], 115), plugs: { push: [{ before: 2, after: 2 }, { before: 2, after: 2 }] } },
-  { levels: ["fuse", "fuse"], push: bodies("push", [2.5], 115), plugs: { push: [{ before: 2, after: 2 }, { before: 2, after: 2 }] } },
   { levels: ["feed", "feed", "feed"], push: bodies("push", [2.5], 116), plugs: { push: [plain(2), plain(1), plain(1)] } },
   { levels: ["feed", "feed", "earth"], push: bodies("push", [2.5], 116), plugs: { push: [plain(2), plain(1), plain(1)] } },
   { levels: ["earth", "earth", "earth"], linked: true, push: bodies("push", [2.5], 116), plugs: { push: [plain(2), plain(1), plain(1)] } },
@@ -156,9 +156,14 @@ export function stackOf(levels: readonly TermFn[], connection: TermConnection, s
   return TERM_STACKS.find((s) => s.levels.length === levels.length && s.levels.every((f, i) => f === levels[i]) && !!s[connection]?.[sizeKey(termSize(size))]);
 }
 
-/** A block's marks (V26), in the order they're offered after the plain stacks: none, *exotic* or *discouraged*, with why. */
+/**
+ * A block's marks (V26), in the order they're offered after the plain stacks, with why: *speculative* (ruled 24 Dec
+ * 2026, 09:19 and 09:25: no catalogued body makes it, so its figures are estimated; it may be in a catalogue we don't
+ * know, so it's allowed, but it's unlikely), *exotic* (a catalogued block that's usually to order) and *discouraged*.
+ * None is a refusal: only an impossible block is refused (`impossible`).
+ */
 export interface TermMark {
-  mark: "exotic" | "discouraged";
+  mark: "speculative" | "exotic" | "discouraged";
   why: string;
 }
 
@@ -173,10 +178,11 @@ export function termMarks(b: { levels: readonly { fn: TermFn; conns?: 3 | 4 }[];
   const out: TermMark[] = [];
   const fns = b.levels.map((l) => l.fn);
   const multi = b.levels.length > 1;
-  if (multi && fns.some(switchable)) out.push({ mark: "exotic", why: "a switch shares its body with another terminal: usually to order" });
-  else if (multi && b.levels.some((l) => l.conns === 4)) out.push({ mark: "exotic", why: "no common body: a two-level block of four connections isn't made, so its figures are estimated" });
-  else if (!stackOf(fns, connection, size)) out.push({ mark: "exotic", why: "no common body: its figures are estimated" });
-  if (multi && b.levels.some((l) => l.conns === 3)) out.push({ mark: "exotic", why: "a two-level block of three connections is made in one range only" });
+  // Speculative and exotic are two things (09:19): no catalogued body, or a catalogued one that's to order.
+  const not = madeAs(b, connection, size);
+  if (not) out.push({ mark: "speculative", why: `${not}: its figures are estimated` });
+  else if (multi && fns.some(switchable)) out.push({ mark: "exotic", why: "a switch shares its body with another terminal: usually to order" });
+  if (!not && multi && b.levels.some((l) => l.conns === 3)) out.push({ mark: "exotic", why: "a two-level block of three connections is made in one range only" });
   if (b.colour && b.colour !== "Be") out.push({ mark: "exotic", why: "a colour other than beige is usually to order" });
   if (wire && termSize(size) < wire - 1e-6) out.push({ mark: "discouraged", why: `its ${sizeKey(termSize(size))} mm² takes less than its ${sizeKey(wire)} mm² wire` });
   if (connection !== stripConnection) out.push({ mark: "discouraged", why: connection === "screw" ? "a screw block in a push-in strip" : "a push-in block in a screw strip" });
@@ -204,4 +210,56 @@ export function blockName(b: { levels: readonly { fn: TermFn; conns?: 3 | 4 }[];
   if (short) return `${levels.map((l) => FN_WORDS[l.fn]).join(" / ")}${foot >= 0 ? " with PE foot" : ""}, ${sizeKey(size)} mm², ${conn}${conns ? `, ${conns.slice(0, -2)}` : ""}${linked}`;
   const deck = levels.length === 2 ? "double-level: " : levels.length === 3 ? "triple-level: " : "";
   return `Terminal block, ${conn}, ${sizeKey(size)} mm², ${conns}${deck}${levels.map((l) => FN_NAME[l.fn]).join(" / ")}${foot >= 0 ? ", with PE foot" : ""}${linked}`;
+}
+
+/** A level's function as a run of alike levels says it: *three fused levels*. */
+const FN_LEVELS: Record<TermFn, string> = { feed: "feed-through", fuse: "fused", disconnect: "disconnect", earth: "earth" };
+const COUNT = ["", "one", "two", "three"];
+const connWord = (c: TermConnection) => (c === "screw" ? "screw" : "push-in");
+
+/**
+ * Whether a block is in the catalogue: its levels' functions one of the stacks (`TERM_STACKS`), in its connection and
+ * its size, and its connections ones a body of its levels has (V30: a two-level block of four isn't made). One that
+ * isn't is *speculative* (ruled 24 Dec 2026, 09:19, 09:25): allowed and marked. Why not, in a few words; "" where it is.
+ */
+export function madeAs(b: { levels: readonly { fn: TermFn; conns?: 3 | 4 }[] }, connection: TermConnection, size: number): string {
+  const fns = b.levels.map((l) => l.fn);
+  const n = fns.length;
+  if (!n) return "a block has a level at least";
+  if (n === 2 && b.levels.some((l) => l.conns === 4)) return "a two-level block of four connections: none in the catalogue";
+  if (n === 3 && b.levels.some((l) => l.conns)) return "a three-level block of three or four connections: none in the catalogue";
+  const same = TERM_STACKS.filter((s) => s.levels.length === n && s.levels.every((f, i) => f === fns[i]));
+  const said = n > 1 && fns.every((f) => f === fns[0]) ? `${COUNT[n]} ${FN_LEVELS[fns[0]!]} levels` : fns.map((f) => FN_WORDS[f].toLowerCase()).join(" / ");
+  if (!same.length) return `${said}: no such block in the catalogue`;
+  const here = same.find((s) => s[connection]);
+  if (!here) return `${said}: catalogued ${connWord(connection === "push" ? "screw" : "push")} only`;
+  const sizes = stackSizes(here, connection);
+  if (!sizes.includes(termSize(size))) return `${said}, ${connWord(connection)}: catalogued in ${sizes.map(sizeKey).join(", ")} mm² only`;
+  return "";
+}
+
+/**
+ * Why a block can't physically exist (ruled 24 Dec 2026, 09:14, 09:25, 09:30 and 09:33: the editor's physics, as J1 to
+ * J5 are a jumper's): a three-level block whose levels are all switchable, fuses or disconnects, as no body has room for
+ * three switches; a fuse on any level but the upper, as a lower level's switch area is inset, too small for a fuse plug
+ * (so two fused levels are impossible too). Refused, and greyed where it's offered; "" for anything else, catalogued or
+ * speculative.
+ */
+export function impossible(b: { levels: readonly { fn: TermFn }[] }): string {
+  const fns = b.levels.map((l) => l.fn);
+  if (fns.length === 3 && fns.every(switchable)) return fns.every((f) => f === fns[0]) ? `three ${FN_LEVELS[fns[0]!]} levels: no body has room for three switches` : "three switchable levels: no body has room for three switches";
+  // A fuse on the upper level only (09:33): a lower level's switch area is inset, too small for a fuse plug.
+  if (fns.slice(1).includes("fuse")) return "a fused lower level: a fuse fits the upper level only, a lower level's switch area being inset";
+  return "";
+}
+
+/**
+ * A block's levels grown to `n` (ruled 24 Dec 2026, 09:14): the new levels' functions those of a common stack that
+ * begins with the block's, in its connection and size (fused / feed-through grows to fused / feed-through / earth, its
+ * PE foot); a plain feed-through where none does, a speculative block. Fewer levels drop the lowest.
+ */
+export function grownLevels(fns: readonly TermFn[], n: number, connection: TermConnection, size: number): TermFn[] {
+  if (n <= fns.length) return fns.slice(0, n);
+  const s = TERM_STACKS.find((x) => x.levels.length === n && fns.every((f, i) => x.levels[i] === f) && !!x[connection]?.[sizeKey(termSize(size))]);
+  return s ? [...s.levels] : [...fns, ...Array.from({ length: n - fns.length }, () => "feed" as const)];
 }
