@@ -1,6 +1,5 @@
 <script lang="ts">
   import { netOf, wiredOn } from "../../core/network";
-  import { jumperName, jumperOf, jumperProblem, jumperTags } from "../../core/jumpers";
   import { blockListing, findGroup, setBlockListing, setTags } from "../../core/runs";
   import { channelLabel, pointOnChannel } from "../../core/design";
   import { resolveFields } from "../../core/fields";
@@ -51,8 +50,6 @@
     hasWires,
     setContactMade,
     setSelectorPole,
-    addJumper,
-    removeJumper,
     splitProblem,
     takeGoneOff,
     deviceKeySuits,
@@ -982,14 +979,6 @@
       <div class="buttons">
         <button disabled={!!why} title={why ?? "The terminals after this one, in the strip's order, go to a new strip: you name it next"} onclick={() => (editor.splitting = { after: one.id })}>Split strip after this terminal</button>
       </div>
-      <!-- Its jumper (v0.9 E75): which, and taken off here. -->
-      {@const jmp = jumperOf(editor.project, one.id)}
-      {#if jmp}
-        <div class="row jumper">
-          <span>On a jumper: {jumperName(jmp)}: {jumperTags(editor.project, jmp.terminals)}</span>
-          <button onclick={() => editor.apply((p) => removeJumper(p, jmp.id))} title="Take the jumper off its terminals, on every sheet and the strip">Take off jumper</button>
-        </div>
-      {/if}
     {/if}
   {:else if secs.length === 1 && sel.length === 0 && segs.length === 0}
     {@const sec = secs[0]!}
@@ -1252,26 +1241,6 @@
     {/if}
     <!-- Several of one kind: every setting they have, as for one, (mixed) where they differ, one undo (v0.9 E311). -->
     {#if sel.length > 1 && new Set(sel.map((e) => e.symbol)).size === 1}<SharedProps {editor} {sel} />{/if}
-    {@const terms = sel.filter((e) => e.symbol === "terminal")}
-    {#if terms.length}
-      <!-- Their strip and its identifier are among what they have in common (v0.9 E311), above; a jumper across them is
-           an action, and stays here. -->
-      {#if terms.length > 1}
-        <!-- A jumper across them (v0.9 E75, E152): neighbours on one strip; it joins them, wired together or not. -->
-        {@const jr = jumperProblem(editor.project, terms.map((t) => t.id))}
-        <div class="buttons">
-          <button
-            disabled={"problem" in jr}
-            title={"problem" in jr ? jr.problem : `A jumper across these ${terms.length} terminals, joining them as a wire would: on the sheet, the strip, the bill of materials and the build pack`}
-            onclick={() => {
-              const ids = terms.map((t) => t.id);
-              editor.apply((p) => addJumper(p, ids));
-            }}>Add jumper</button
-          >
-        </div>
-        {#if "problem" in jr}<p class="hint">{jr.problem}</p>{/if}
-      {/if}
-    {/if}
     {#if segs.some((s) => s.route === "manual")}
       <div class="buttons">
         <!-- Red (v0.9 E304): it throws away routes drawn by hand. -->

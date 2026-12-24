@@ -7,7 +7,6 @@
   import { BLOCK_INSET, blockLabels, connectionDots, fanIn, fannedTextAt, isDataCable, isFieldWire, isScreenWire, routeOf } from "../../core/wires";
   import { resolveFields } from "../../core/fields";
   import { cloudsOn } from "../../core/ops";
-  import { jumperMarks } from "../../core/jumpers";
   import { sheetWireTexts } from "../../core/wireroom";
   import { withElementIndex } from "../../core/elementindex";
   import { elementTexts } from "../../core/tags";
@@ -277,17 +276,6 @@
       />
     </g>
   {/each}
-  {#if !page.ga && project.jumpers?.length}
-    <!-- Jumpers (v0.9 E75, E104): on their terminals' panel side, a dot where each one's wire meets its top edge and a
-         dashed line from one to the next, just above them, under the wires, stepping where they aren't at one height and
-         round any it doesn't join (E177). -->
-    <g class="jumpers" data-dxf="PARTS">
-      {#each jumperMarks(project, page) as m, i (i)}
-        {#each m.path.slice(1) as q, k (k)}<line x1={m.path[k]![0]} y1={m.path[k]![1]} x2={q[0]} y2={q[1]} />{/each}
-        {#each m.dots as d, k (k)}<circle cx={d[0]} cy={d[1]} r="0.22" />{/each}
-      {/each}
-    </g>
-  {/if}
   {#if colourCheck}
     <!-- Busbars in their colour: their own, else their distribution's. Drawn over the parts (v0.8 E133), so a rail is
          its colour, edged as a wire is, not black with a coloured border; its junction dots drawn again on top. -->
@@ -359,14 +347,6 @@
   /* Not pickable in this workbench: grey, about 55% black, still easy to read. */
   .dim {
     opacity: 0.55;
-  }
-  .jumpers line {
-    stroke: #000;
-    stroke-width: calc(var(--thin) * 0.8);
-    stroke-dasharray: 0.35 0.25;
-  }
-  .jumpers circle {
-    fill: #000;
   }
   .wires polyline {
     fill: none;

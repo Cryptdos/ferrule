@@ -84,21 +84,7 @@ export function flowOnPage(page: Page, c: Circuit, s: SimState): Map<string, 1 |
   // Each wire's node: its conductor, or its piece of it beside an openable terminal (v0.8 E80).
   const nodeOf = (x: (typeof page.segments)[number]) => root(c.wireNode?.get(x.id) ?? x.conductor);
   const byId = new Map(page.elements.map((e) => [e.id, e]));
-  // A jumper carries current along it as a wire does (v0.9 E152): between its neighbours drawn on this sheet it's a
-  // wire in all but the drawing; one going on to another sheet is as a link end there.
-  const laid: (typeof page.segments)[number][] = [];
-  const onward = new Map<string, string[]>();
-  for (const j of c.jumpers ?? []) {
-    const node = root(j.node);
-    j.ends.forEach((b, k) => {
-      const a = j.ends[k - 1];
-      if (!a) return;
-      const [ha, hb] = [byId.has(a[0]), byId.has(b[0])];
-      if (ha && hb) laid.push({ id: `${j.id}#${k}`, from: a, to: b, conductor: j.node, route: "auto", points: [] });
-      else if (ha || hb) onward.set(node, [...(onward.get(node) ?? []), (ha ? a : b)[0]]);
-    });
-  }
-  const segs = [...page.segments, ...laid].filter((x) => at.has(nodeOf(x)));
+  const segs = page.segments.filter((x) => at.has(nodeOf(x)));
   const byConductor = new Map<string, typeof segs>();
   for (const x of segs) {
     const list = byConductor.get(nodeOf(x));
@@ -189,13 +175,6 @@ export function flowOnPage(page: Page, c: Circuit, s: SimState): Map<string, 1 |
       if (r === "both" && bars.has(end[0])) return side;
       return r ?? (isEnd(end[0]) ? "both" : undefined);
     };
-    // Where a jumper goes on to another sheet, its terminal here passes current on only where this sheet has nowhere
-    // else for it to come in, or to go.
-    const onto = onward.get(cond);
-    if (onto) {
-      const said = new Set(list.flatMap((x) => [role(x.from), role(x.to)]));
-      if (!said.has("both") && !(said.has("in") && said.has("out"))) for (const id of onto) reach.add(id);
-    }
     // Prune the branches that go nowhere: an end on nothing that carries current, met by one wire only.
     const live = new Set(list.map((x) => x.id));
     for (let changed = true; changed; ) {
@@ -277,6 +256,5 @@ export function flowOnPage(page: Page, c: Circuit, s: SimState): Map<string, 1 |
       out.set(x.id, (back ? db <= da : db >= da) ? 1 : -1);
     }
   }
-  for (const x of laid) out.delete(x.id);
   return out;
 }

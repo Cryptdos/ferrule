@@ -141,8 +141,6 @@ export function networkChain(project: Project, net: Network): NetworkChain {
       for (const g of sym.bridged?.(el, project) ?? []) for (const n of g.slice(1)) join(termKey(el.id, g[0]!), termKey(el.id, n));
     }
   }
-  // A jumper joins its terminals as a wire would (v0.9 E152).
-  for (const j of project.jumpers ?? []) for (const id of j.terminals.slice(1)) join(termKey(j.terminals[0]!, "1"), termKey(id, "1"));
   if (!drawn) return none;
   for (const it of project.plant) {
     for (const t of it.terminals) {

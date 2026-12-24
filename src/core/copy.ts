@@ -2,7 +2,7 @@
  * The one way a drawing is copied (v0.9 E230): Ctrl+C and Ctrl+V, Ctrl+D, a sheet duplicated and a template all come
  * through here. A copy keeps what it is (its device, its strip, its supply, its settings) and never what it was joined
  * to outside the copy: a coil, a button or a link end's partner that wasn't copied with it goes; copied with it, it's
- * joined to the copy's. The wires and jumpers between what's copied come too.
+ * joined to the copy's. The wires between what's copied come too.
  */
 import { fitBlock, spreadBlock } from "./blocks";
 import { refreshConductors } from "./conductors";
@@ -10,18 +10,17 @@ import type { Vec } from "./geometry";
 import { AREA_UNITS } from "./geometry";
 import { syncButtonLamps } from "./ga";
 import { fillColours } from "./legcolours";
-import { clone, newId, plantLabel, type Element, type Jumper, type Page, type PlantItem, type Project, type Segment } from "./model";
+import { clone, newId, plantLabel, type Element, type Page, type PlantItem, type Project, type Segment } from "./model";
 import { freeSections, moduleRuns, nextRun, plantDrawnOnce, powerTerminals, runOf, sectionTerminals, type PlantSection } from "./modules";
 import { benchOf } from "./symbols";
 import { dropOrphanJunctions, fitToSheet, forgetShown, OpError, syncPlantViews, updateZones } from "./ops";
 
-/** Parts taken as they stand, with the wires and jumpers between them: what's copied, whatever becomes of it since. */
+/** Parts taken as they stand, with the wires between them: what's copied, whatever becomes of it since. */
 export interface Clip {
   elements: Element[];
   segments: Segment[];
   /** The size and the cable a wire has of its own, by a leg of it. */
   sizes?: Record<string, { size?: string; cable?: string }>;
-  jumpers?: Omit<Jumper, "id">[];
 }
 
 /** What's picked as a clip. A tee comes with the wires between what's picked; a wire to anything else is left out. */
@@ -46,19 +45,15 @@ export function clipOf(project: Project, page: Page, ids: Iterable<string>): Cli
   };
 }
 
-/** The sizes, cables and jumpers that go with wires and terminals copied. */
-export function wiringOf(project: Project, segments: readonly Segment[], has: ReadonlySet<string>): Pick<Clip, "sizes" | "jumpers"> {
+/** The sizes and cables that go with wires copied. */
+export function wiringOf(project: Project, segments: readonly Segment[], _has: ReadonlySet<string>): Pick<Clip, "sizes"> {
   const of = new Map(project.conductors.map((c) => [c.id, c]));
   const sizes: NonNullable<Clip["sizes"]> = {};
   for (const s of segments) {
     const c = of.get(s.conductor);
     if (c?.size || c?.cable) sizes[s.id] = { ...(c.size ? { size: c.size } : {}), ...(c.cable ? { cable: c.cable } : {}) };
   }
-  const jumpers = (project.jumpers ?? []).flatMap(({ id: _id, ...j }) => {
-    const terminals = j.terminals.filter((t) => has.has(t));
-    return terminals.length > 1 ? [{ ...j, terminals }] : [];
-  });
-  return { ...(Object.keys(sizes).length ? { sizes } : {}), ...(jumpers.length ? { jumpers } : {}) };
+  return Object.keys(sizes).length ? { sizes } : {};
 }
 
 interface PlaceOptions {
@@ -154,10 +149,6 @@ export function placeClip(project: Project, page: Page, clip: Clip, opts: PlaceO
     if (!leg.colourSet) delete leg.colour;
     legs.set(s.id, leg);
     page.segments.push(leg);
-  }
-  for (const j of clip.jumpers ?? []) {
-    const terminals = j.terminals.flatMap((t) => of.get(t) ?? []);
-    if (terminals.length > 1) (project.jumpers ??= []).push({ ...clone(j), id: newId("j"), terminals });
   }
   // A lamp without its button has none of the button's device.
   syncButtonLamps(project);
