@@ -38,14 +38,14 @@
   }
   import { checkBadge, countFindings } from "../checkcount";
   import Hotbar from "./Hotbar.svelte";
-  import SplitStripDialog from "./SplitStripDialog.svelte";
   import { partKeys, pickItem } from "../partkeys";
   import SheetProps from "./SheetProps.svelte";
   import DevicesWindow from "./DevicesWindow.svelte";
   import CharsWindow from "./CharsWindow.svelte";
   import GaProps from "./GaProps.svelte";
   import PlacePartsDialog from "./PlacePartsDialog.svelte";
-  import { addLayoutSheet, closeUpGap, deleteGaItems, duplicateGaItems, nudgeGaItems, moveGaItems, rotateGaItems } from "../../core/ops";
+  import { builtExtent, placedStrips } from "../../core/strips";
+  import { addLayoutSheet, closeUpGap, deleteGaItems, duplicateGaItems, nudgeGaItems, moveGaItems, rotateGaItems, slideStrip } from "../../core/ops";
   import { duplicable, rowGap } from "../../core/ga";
   import { newDevice as newDeviceOf, plainDevice } from "../newdevice";
   import { alignElements, alignGaItems, distributeElements, distributeGaItems, type AlignHow, type DistributeHow } from "../../core/align";
@@ -631,6 +631,21 @@
         editor.selection = [];
       } else if ((e.key === "r" || e.key === "R") && gaIds.length) {
         editor.apply((p) => rotateGaItems(p, gaPage.id, gaIds));
+      } else if (e.key.startsWith("Arrow") && !gaIds.length && editor.selection.length === 1 && editor.selection[0]!.startsWith("strip:")) {
+        // A strip picked (v0.9 E410): nudged along its rail, 1 mm, Shift 5 mm, kept on it; a run of presses is one undo.
+        e.preventDefault();
+        const id = editor.selection[0]!;
+        const ps = placedStrips(editor.project, gaPage).find((q) => `strip:${q.rail.id}:${q.rs.strip}` === id);
+        if (!ps) return;
+        const step = held(e, "nudge-big") ? 5 : 1;
+        const d = ps.upright ? (e.key === "ArrowUp" ? -step : e.key === "ArrowDown" ? step : 0) : e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0;
+        if (!d) return;
+        const from = ps.rs.at ?? 0;
+        const to = Math.round(Math.max(0, Math.min(Math.max(0, (ps.upright ? ps.rail.h : ps.rail.w) - builtExtent(ps.pieces).w), from + d)) * 10) / 10;
+        if (to === from) return editor.flash(d < 0 ? "It's at its rail's start" : "It's at its rail's end");
+        const rail = ps.rail.id;
+        const strip = ps.rs.strip;
+        editor.apply((p) => slideStrip(p, gaPage.id, rail, strip, to), { merge: `nudge:${nudgeRun}:${gaPage.id}:${id}` });
       } else if (e.key.startsWith("Arrow") && gaIds.length) {
         // Nudged 1 mm, Shift 5 mm (v0.8 E200); held, it repeats, and a run of presses is one undo. Stopped as a drag is:
         // at the sheet's area, a device on a rail along it only.
@@ -983,10 +998,6 @@
       <FloatBox title={editor.selection.length ? "Properties" : "Sheet"} store="props" onclose={closeProps}>
         {#if editor.selection.length}<Props {editor} {sim} />{:else}<SheetProps {editor} />{/if}
       </FloatBox>
-    {/if}
-    {#if editor.splitting}
-      <!-- A strip split into two strips (v0.9 E79), from Draft's Properties. -->
-      <SplitStripDialog {editor} after={editor.splitting.after} onclose={() => (editor.splitting = null)} />
     {/if}
     {#if bench === "design" && editor.open.designDuplicate}
       <DuplicateDialog {editor} onclose={() => ((editor.open.designDuplicate = false), (editor.duplicateOf = []))} />

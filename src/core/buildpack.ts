@@ -379,8 +379,10 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
     used++;
   }
   cuts.push(lines.length);
-  // The pick list: blocks by setup and generic name, brackets, plates, jumpers by ways; the markers, by number.
-  const pick: { n: number; what: string; colour?: string }[] = stripBom(project, ps.rs, pieces).map((l) => ({ n: l.n, what: `${l.what}${l.part ? ` (${l.part})` : ""}`, ...(l.colour ? { colour: terminalColourName(l.colour) } : {}) }));
+  // The pick list: blocks by setup and generic name, brackets, plates, jumpers by ways; the markers, by number. The
+  // bill's markers by pitch, group markers and fuse holders (v0.9 E411) aren't on it yet: the pack's pick list by setup
+  // is v0.9 E413's.
+  const pick: { n: number; what: string; colour?: string }[] = stripBom(project, ps.rs, pieces).filter((l) => !/^(Terminal marker|Group marker|Fuse holder),/.test(l.what)).map((l) => ({ n: l.n, what: `${l.what}${l.part ? ` (${l.part})` : ""}`, ...(l.colour ? { colour: terminalColourName(l.colour) } : {}) }));
   const tags = blocks.flatMap((b) => b.levels.flatMap((l) => levelNumbers(l)));
   if (tags.length) pick.push({ n: tags.length, what: `Number markers, ${tag(els.get(tags[0]!))} to ${tag(els.get(tags[tags.length - 1]!))}` });
   // Every block gets its markers (v0.9 E406, C3): a blank one for each level with no number.

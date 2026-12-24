@@ -57,8 +57,9 @@ describe("v0.8 E80: a fused or switched terminal can be opened in Simulate", () 
         expect(drawn(p, act)).toEqual(drawn(q, act));
       }
       // Its numbers do: a fused or switched terminal on a supply starts a new one (v0.8 E219), tested in v08x9step1a.
-      // Made plain, a terminal's fused or disconnect device no longer suits it (v0.8 E316, CK-96): that's the copy's.
-      const strip = (fs: ReturnType<typeof checkProject>) => fs.filter((f) => !/give it one that suits it/.test(f.message)).map((f) => `${f.level}: ${f.message}`);
+      // Made plain, a terminal's fused or disconnect device no longer suits it (v0.8 E316, CK-96), and its strip's block
+      // is still built fused or switched (v0.9 E411, CK-145): both the copy's.
+      const strip = (fs: ReturnType<typeof checkProject>) => fs.filter((f) => !/give it one that suits it|the panel would be built/.test(f.message)).map((f) => `${f.level}: ${f.message}`);
       expect(strip(checkProject(p))).toEqual(strip(checkProject(q)));
     }, CP02_TIMEOUT);
   }

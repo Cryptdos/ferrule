@@ -14,6 +14,7 @@
   import type { Editor } from "../editor.svelte";
   import DesignList, { type ListGroup, type ListRow } from "./DesignList.svelte";
   import { natural } from "../../core/plantsort";
+  import { stripPlacedSaid, stripsPlaced, type StripPlaced } from "../../core/termtable";
 
   let { editor, actions }: { editor: Editor; actions?: Snippet } = $props();
 
@@ -35,7 +36,26 @@
     const said = f ? editor.findings.filter((x) => x.level !== "info" && (x.ids ?? []).includes(id)).map((x) => x.message).join("\n") : "";
     return markOf(rowLeft(r) ? 1 : 0, rowLeft(r) ? ["No device yet: pick one on its page, or tick it and Set device"] : [], f ? { level: f, said } : undefined);
   }
-  const counts = $derived({ nodevice: every.filter(rowLeft).length, notplaced: every.filter((r) => !rowPlaced(editor.project, r.key)).length, check: every.filter((r) => flagOf(r)).length });
+  /**
+   * Its terminal strips (v0.9 E411, ruled 13:27): a row each, how many of its numbers are placed on its blocks and the
+   * rails it's on (*15 of 17 placed, rail 5*), with *Terminals…*; never ticked, as no device is picked for one.
+   */
+  const strips = $derived(stripsPlaced(editor.project));
+  const stripLeft = (s: StripPlaced) => s.numbers - s.placed;
+  const stripsShown = $derived(
+    strips.filter((s) => {
+      if (filter === "nodevice" || filter === "check") return false;
+      if (filter === "notplaced" && !stripLeft(s)) return false;
+      const t = q.trim().toLowerCase();
+      return !t || [s.strip, stripPlacedSaid(s)].join(" ").toLowerCase().includes(t);
+    }),
+  );
+  /** A strip's Terminals… (v0.9 E411): the window on its rail, else asking for one. */
+  function openStrip(s: StripPlaced) {
+    const r = s.rails[0];
+    editor.openStrips(r?.page.id ?? "", r?.rail.id ?? "", s.strip);
+  }
+  const counts = $derived({ nodevice: every.filter(rowLeft).length, notplaced: every.filter((r) => !rowPlaced(editor.project, r.key)).length + strips.filter(stripLeft).length, check: every.filter((r) => flagOf(r)).length });
   const rows = $derived(
     every.filter((r) => {
       if (filter === "nodevice" && !rowLeft(r)) return false;
@@ -83,14 +103,31 @@
   const groups = $derived(DEVICE_GROUPS.map((g) => ({ ...g, rows: rows.filter((r) => r.group === g.key).sort(order) })).filter((g) => g.rows.length));
 
   /** Its groups and rows for the parent list (v0.9 E383). */
-  const listGroups: ListGroup[] = $derived(
-    groups.map((g) => ({
+  const listGroups: ListGroup[] = $derived([
+    ...groups.map((g) => ({
       key: g.key,
       tickable: true,
       tickTitle: "Tick every line in the group",
       rows: g.rows.map((r) => ({ key: r.key, tag: r.tag, what: r.what, mark: markFor(r), picked: editor.designPick.row === r.key, ticked: ticked(r.key), tickable: true })),
     })),
-  );
+    ...(stripsShown.length
+      ? [
+          {
+            key: "strips",
+            tickable: false,
+            rows: stripsShown.map((s) => ({
+              key: `strip:${s.strip}`,
+              tag: s.strip,
+              what: stripPlacedSaid(s),
+              mark: markOf(stripLeft(s), stripLeft(s) ? [`${stripLeft(s)} of its numbers on no block yet: place them in Terminals`] : []),
+              picked: editor.designPick.row === `strip:${s.strip}`,
+              ticked: false,
+              tickable: false,
+            })),
+          },
+        ]
+      : []),
+  ]);
   /** Folded groups, by key. Not saved. */
   let folded: string[] = $state([]);
   const fold = (k: string) => (folded = folded.includes(k) ? folded.filter((x) => x !== k) : [...folded, k]);
@@ -133,6 +170,12 @@
   let anchor = "";
   const shownKeys = $derived(groups.filter((g) => !folded.includes(g.key)).flatMap((g) => g.rows.map((r) => r.key)));
   function pickRow(key: string, e?: MouseEvent) {
+    // A strip's row (v0.9 E411): its page, nothing ticked.
+    if (key.startsWith("strip:")) {
+      editor.deviceTicks = [];
+      editor.designPick = { plant: [], row: key };
+      return;
+    }
     const r = every.find((x) => x.key === key)!;
     if (e && held(e, "list-tick")) {
       tick(r.key, !ticked(r.key));
@@ -219,15 +262,28 @@
     {/if}
   {/snippet}
   {#snippet ghead(lg: ListGroup)}
+    {#if lg.key === "strips"}
+      <!-- Its terminal strips (v0.9 E411): what's left, the numbers on no block yet. -->
+      {@const sleft = stripsShown.reduce((a, s) => a + stripLeft(s), 0)}
+      <span class="gname">Terminal strips ({stripsShown.length})</span>
+      {#if sleft}<span class="left">{sleft} not placed</span>{/if}
+    {:else}
     {@const g = groups.find((x) => x.key === lg.key)!}
     {@const gleft = g.rows.filter(rowLeft).length}
     <!-- A group's count of what's left (v0.9 E326): amber, red only where one of them is an error. -->
     <span class="gname">{g.label} ({g.rows.length})</span>
     {#if gleft}<span class="left" class:error={g.rows.some((r) => flagOf(r) === "error")}>{gleft} left</span>{/if}
+    {/if}
   {/snippet}
   {#snippet third(lr: ListRow)}
-    {@const r = every.find((x) => x.key === lr.key)!}
-    {#if !r.device && !rowLeft(r)}
+    {@const s = lr.key.startsWith("strip:") ? strips.find((x) => `strip:${x.strip}` === lr.key) : undefined}
+    {@const r = every.find((x) => x.key === lr.key)}
+    {#if s}
+      <!-- A strip's (v0.9 E411): no device; its Terminals… in its place. -->
+      <button class="termb" title="This strip in the Terminals window, where its blocks are edited" onclick={(e) => { e.stopPropagation(); openStrip(s); }}>Terminals…</button>
+    {:else if !r}
+      <span></span>
+    {:else if !r.device && !rowLeft(r)}
       <!-- An earth bar needs none (v0.9 E213): its size is worked out. -->
       <span class="dev" title="Its size is worked out from its thread and its ways: a device is only for a bar of a size of its own">by its size</span>
     {:else}
@@ -256,6 +312,12 @@
   }
   .left.error {
     color: var(--error);
+  }
+  /* A strip's Terminals… (v0.9 E411), in its third cell, small. */
+  .termb {
+    padding: 0 6px;
+    font-size: 11px;
+    line-height: 18px;
   }
   /* Its third cell: its device as text, cut short in its column. */
   .dev {

@@ -241,11 +241,6 @@ export class Editor {
     this.terminalsAsk = id;
   }
   /**
-   * A strip being split (v0.9 E79): after which terminal. Its window is the editor's, not Properties', so it isn't held
-   * inside the floating box.
-   */
-  splitting: { after: string } | null = $state(null);
-  /**
    * The *Terminals* window's rail and strip (v0.9 E400): opened from Panel's *Terminals…* or a rail's in Properties, on
    * one of its strips (by name; "" for the first). Not saved.
    */

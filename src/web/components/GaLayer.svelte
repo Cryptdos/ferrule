@@ -75,6 +75,7 @@
   import { LAYOUT_COLOURS, inkFor } from "../../core/models3d";
   import { jumperSpan, placedStripOf, placedStrips, stripItem, stripSettingsOf, type PlacedStrip, PARTITION_PROUD } from "../../core/strips";
   import { jumpersOn } from "../../core/jumpers";
+  import { stripClear } from "../../core/termtable";
   import { blockLine, stripLine, lowerFirst } from "../../core/stripnums";
   import { barColour } from "../../core/wirecolours";
   import GaLayer from "./GaLayer.svelte";
@@ -160,10 +161,32 @@
       }
       return d;
     });
-    // Each rail's terminal strips (v0.9 E397), drawn with the parts, over their rails: from the rail, never picked here.
-    const strips = placedStrips(project, page).map((ps): DrawnGaItem => ({ it: stripItem(ps), own: false, back: false }));
+    // Each rail's terminal strips (v0.9 E397), drawn with the parts, over their rails: from the rail. One slid on the canvas
+    // (v0.9 E410) is drawn where it's going, its pieces with it.
+    const strips = placedStrips(project, page).map((ps): DrawnGaItem => {
+      const it = stripItem(ps);
+      const p = preview?.get(it.id);
+      if (!p) return { it, own: false, back: false };
+      const d = ps.upright ? p.y - ps.y : p.x - ps.x;
+      return { it: stripItem({ ...ps, x: p.x, y: p.y, pieces: ps.pieces.map((q) => ({ ...q, at: q.at + d })) }), own: false, back: false };
+    });
     const at = items.findIndex((d) => d.it.kind !== "label" && d.it.kind !== "trunking" && d.it.kind !== "rail" && d.it.kind !== "earthbar" && d.it.kind !== "assembly");
     return at < 0 ? [...items, ...strips] : [...items.slice(0, at), ...strips, ...items.slice(at)];
+  });
+  /**
+   * Where a strip is over another part or strip on its rail (v0.9 E410): hatched in red on the canvas, as Check says it
+   * (E411), where it's going while it's slid. Never on paper.
+   */
+  const stripsOver = $derived.by(() => {
+    if (!screen) return [];
+    const out: { x: number; y: number; w: number; h: number }[] = [];
+    for (const d of drawn) {
+      const ps = placedStripOf(d.it);
+      if (!ps) continue;
+      for (const o of stripClear(project, ps).over)
+        out.push(ps.upright ? { x: d.it.x, y: ps.rail.y + o.from, w: d.it.w, h: o.to - o.from } : { x: ps.rail.x + o.from, y: d.it.y, w: o.to - o.from, h: d.it.h });
+    }
+    return out;
   });
   const door = $derived(isDoorView(ga.view));
   /** A side (v0.9 E4), seen from outside: the panel's front at its left on the right side, at its right on the left. */
@@ -364,6 +387,12 @@
 </script>
 
 <defs>
+  <!-- A strip over a part (v0.9 E410): red stripes, on the canvas only. -->
+  {#if screen}
+    <pattern id="ga-over" width={screen * 8} height={screen * 8} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect class="overstripe" width={screen * 2.5} height={screen * 8} />
+    </pattern>
+  {/if}
   <!-- Green-yellow stripes, for earth terminals. -->
   <pattern id="ga-gnye" width="1.2" height="1.2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
     <rect width="1.2" height="1.2" fill="#f2d21b" />
@@ -1059,6 +1088,10 @@
       {/if}
     {/if}
   {/each}
+  {#each stripsOver as o, i (i)}
+    <!-- Over another part on its rail (v0.9 E410): hatched, outlined, over both, so it's seen whichever is on top. -->
+    <rect class="stripover" x={X(o.x)} y={Y(o.y)} width={u(o.w)} height={u(o.h)} stroke-width={(screen ?? 0) * 1.5} />
+  {/each}
   <!-- Each terminal strip's name (v0.9 E245), over the strips: on a small white plate with an outline at a tag's full size,
        on its first bracket where it shows its name there (v0.9 E405), else in its middle; up it on an upright rail. -->
   {#each drawn.filter((d) => d.it.kind === "device" && !d.back && placedStripOf(d.it)) as d (d.it.id + (d.own ? "" : "~") + "strip")}
@@ -1407,6 +1440,14 @@
     stroke-width: 0.18;
   }
   /* A strip's name plate (v0.9 E245). */
+  /* A strip over a part (v0.9 E410), on the canvas only: the error colour, hatched. */
+  .overstripe {
+    fill: var(--error);
+  }
+  .stripover {
+    fill: url(#ga-over);
+    stroke: var(--error);
+  }
   .stripplate {
     fill: var(--paper, #fff);
     stroke: #000;

@@ -3,7 +3,9 @@
 </script>
 
 <script lang="ts">
-  import { CABLE_COLS, NAMED_CABLE_COLS, POINTS_COLS, billOfMaterials, cutList, pieceNumbers, cableCsvRows, cableSchedule, namedCableCsvRows, namedCables, groupMarkers, ioSchedule, terminalMarkerRows, terminalMarkers, plantPointsSchedule, pointsSchedule, terminalSchedule, toCsv, wireMarkers } from "../../core/schedules";
+  import { CABLE_COLS, NAMED_CABLE_COLS, POINTS_COLS, billOfMaterials, cutList, pieceNumbers, cableCsvRows, cableSchedule, namedCableCsvRows, namedCables, groupMarkers, ioSchedule, terminalMarkerRows, terminalMarkers, plantPointsSchedule, pointsSchedule, terminalSchedule, TERMINAL_COLS, toCsv, wireMarkers, markerExportFiles } from "../../core/schedules";
+  import { zipFiles } from "../../core/zip";
+  import MarkerExportAs from "./MarkerExportAs.svelte";
   import type { Editor } from "../editor.svelte";
   import Modal from "./Modal.svelte";
   import Icon from "./Icon.svelte";
@@ -34,6 +36,21 @@
   const markers = $derived([...wires, ...terminalMarkerRows(stripMarks)]);
   /** Markers grouped into text and count, for ordering (v0.4.x M10); it opens grouped (v0.6 E33). */
   let grouped = $state(true);
+  /** *Export as…*'s panel (v0.9 E412), set up each time: closed, it's gone. */
+  let exportAs = $state(false);
+  /**
+   * *Export* (v0.9 E412, V29, 16:07): Ferrule's own three tables, terminal markers in fitted order, wire markers and the
+   * counts, in one download.
+   */
+  function exportMarkers() {
+    const enc = new TextEncoder();
+    const zip = zipFiles(markerExportFiles(editor.project, base).map((f) => ({ name: f.name, data: enc.encode(f.text) })));
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([zip as Uint8Array<ArrayBuffer>], { type: "application/zip" }));
+    a.download = `${base} markers.zip`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  }
   const groups = $derived(groupMarkers(markers));
   const io = $derived(ioSchedule(editor.project));
   const plantPts = $derived(plantPointsSchedule(editor.project));
@@ -69,7 +86,7 @@
     {
       group: "Wiring",
       rows: [
-        { key: "terminals", name: "Terminals", line: "every terminal, strip by strip", says: "Every terminal, strip by strip: its place, its wire, and what it joins inside and outside", count: terms.length },
+        { key: "terminals", name: "Terminals", line: "every terminal, strip by strip", says: "Every terminal, strip by strip: its block and connection, its place, its wire, and what it joins inside and outside", count: terms.length },
         { key: "cables", name: "Cables", line: "field cables, their cores under each", says: "Field cables, one row a cable with its cores under it, and the cables named on wires and screens", count: cables.length + named.length },
         { key: "markers", name: "Markers", line: "wire, core and strip markers, to print", says: "Wire and core markers, one per wire end, and terminal strips' markers, for a marker supplier", count: markers.length },
       ],
@@ -155,17 +172,14 @@
         onclick={() =>
           download(
             `${base} terminals.csv`,
-            toCsv(terms, [["strip", "Strip"], ["terminal", "Terminal"], ["where", "Sheet-col"], ["wire", "Wire"], ["internal", "Internal"], ["external", "External"]]),
+            toCsv(terms, TERMINAL_COLS),
           )}>Download CSV</button
       >
     {:else if tab === "markers"}
       <label class="check"><input type="checkbox" bind:checked={grouped} /> Group duplicates</label>
-      <button
-        onclick={() =>
-          grouped
-            ? download(`${base} markers grouped.csv`, toCsv(groups, [["text", "Marker"], ["count", "Count"], ["what", "Goes on"]]))
-            : download(`${base} markers.csv`, toCsv(markers, [["text", "Marker"], ["what", "What"], ["wire", "Wire"], ["colour", "Colour"], ["size", "Size (mm²)"], ["where", "Sheet-col"]]))}>Download CSV</button
-      >
+      <!-- Two ways out (v0.9 E412, V29): Ferrule's own three tables at once, or one set up each time. -->
+      <button title="Terminal markers in fitted order, wire markers and what to order: three CSV files in one download" onclick={exportMarkers}>Export</button>
+      <button class:active={exportAs} title="One table, its columns picked and put in order, a header row or none, comma, semicolon or tab: set up each time" onclick={() => (exportAs = !exportAs)}>Export as…</button>
     {:else if tab === "points"}
       <button onclick={() => download(`${base} points schedule.csv`, toCsv(points, POINTS_COLS))}>Download CSV</button>
     {:else if tab === "io"}
@@ -195,7 +209,7 @@
   <!-- More than its head's line says, where there's more to say (Points' is all in its head, v0.9 E332). -->
   {#if tab !== "points"}<p class="hint">
     {#if tab === "markers"}
-      Two markers on every wire, both sides of a terminal: a panel wire's say the terminal it lands on (or its own number), and a field core's both say the terminal it goes into at the panel. Then each terminal strip's markers, in the order they're fitted, and its own on its marker carriers; the export has them after the wires'. Grouped, each text is one line with its count. Press Renumber first.
+      Two markers on every wire, both sides of a terminal: a panel wire's say the terminal it lands on (or its own number), and a field core's both say the terminal it goes into at the panel. Then each terminal strip's markers, in the order they're fitted, and its own on its marker carriers. Grouped, each text is one line with its count. <em>Export</em> gives three plain tables, terminal markers in fitted order (each level's channel along each run, a strip's name on its brackets as its own kind), wire markers and what to order; <em>Export as…</em> one, set up each time. Press Renumber first.
     {:else if tab === "cables"}
       One cable for each band a field device's cores are in: low voltage and extra-low kept apart, earth with the low-voltage one. A core lands on the panel's terminal, followed through link ends. Press Renumber first.
     {:else if tab === "tests"}
@@ -212,14 +226,16 @@
   </p>{/if}
   {#if tab === "terminals"}
     <table>
-      <thead><tr><th>Strip</th><th>Terminal</th><th>Sheet-col</th><th>Wire</th><th>Internal</th><th>External</th></tr></thead>
+      <!-- Each number's block and connection (v0.9 E411), after its number: the columns its CSV has. -->
+      <thead><tr>{#each TERMINAL_COLS as [, h] (h)}<th>{h}</th>{/each}</tr></thead>
       <tbody>
         {#each terms as r, i (i)}
-          <tr><td>{r.strip}</td><td>{r.terminal}</td><td>{r.where}</td><td>{r.wire}</td><td>{r.internal}</td><td>{r.external}</td></tr>
+          <tr>{#each TERMINAL_COLS as [k] (k)}<td>{r[k]}</td>{/each}</tr>
         {/each}
       </tbody>
     </table>
   {:else if tab === "markers"}
+    {#if exportAs}<MarkerExportAs project={editor.project} {base} ondownload={download} onclose={() => (exportAs = false)} />{/if}
     <table>
       {#if grouped}
         <thead><tr><th>Marker</th><th>Count</th><th>Goes on</th></tr></thead>

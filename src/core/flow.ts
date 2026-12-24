@@ -148,6 +148,19 @@ export function flowOnPage(page: Page, c: Circuit, s: SimState): Map<string, 1 |
   }
   // Blocks and rails standing in for the supply: where its phase is, current comes in from them.
   const bars = new Set(page.elements.filter((e) => e.symbol === "busbar" || e.symbol === "rail").map((e) => e.id));
+  // A lamp's test terminal fed from a rail by name (v0.8 E142) takes its current off its line with no wire drawn to it
+  // (v0.9 E426): joined to the line's conductor by its lamp, not by a wire. The lamps drawing current that way, by the
+  // conductor they draw it from.
+  const testsOn = new Map<string, Set<string>>();
+  for (const l of c.loads) {
+    if (l.kind !== "lamp" || !l.test) continue;
+    const t = root(l.test);
+    if (!edges.some((e) => e.load && e.el === l.el && e.a === t)) continue;
+    for (const e of edges) if (!e.load && !e.virtual && e.el === l.el && (e.a === t || e.b === t)) {
+      const n = e.a === t ? e.b : e.a;
+      testsOn.set(n, (testsOn.get(n) ?? new Set()).add(l.el));
+    }
+  }
   for (const [cond, list] of byConductor) {
     const active = at.get(cond)!;
     // The parts on this wire that carry current: a wire's end on one of them is where current enters or leaves.
@@ -164,6 +177,13 @@ export function flowOnPage(page: Page, c: Circuit, s: SimState): Map<string, 1 |
     const side = (dist.get(cond) ?? 0) < RETURN_COUNT / 2 ? "in" : "out";
     const pass = passAt.get(cond);
     const reach = new Set<string>();
+    // Where a lamp draws current through its test terminal and has no wire on this conductor here, the conductor's
+    // rails here are where it goes on, by name, as a link end passes it on to another sheet (v0.9 E426).
+    const tests = testsOn.get(cond);
+    if (tests) {
+      const here = new Set(list.flatMap((x) => [x.from[0], x.to[0]]));
+      if ([...tests].some((el) => !here.has(el))) for (const id of here) if (bars.has(id)) reach.add(id);
+    }
     const isEnd = (id: string) => ends.has(id) || reach.has(id);
     const role = (end: [string, string]) => {
       const through = pass?.get(keyOf(end));

@@ -124,7 +124,7 @@
   {:else if e.kind === "collection"}
     <button type="button" class="coll" aria-expanded={!!open[r.id]} onfocus={() => (picked = r.id)} onclick={() => (open[r.id] = !open[r.id])}>{open[r.id] ? "▾" : "▸"} {r.shown ?? r.value}</button>
   {:else}
-    <span class="read" class:mixed={r.mixed}>{r.mixed ? "(mixed)" : (r.shown ?? r.value)}</span>
+    <span class="read" class:mixed={r.mixed} class:alert={r.alert}>{r.mixed ? "(mixed)" : (r.shown ?? r.value)}</span>
   {/if}
   {#if r.hint}<span class="hint" title={r.hint} aria-label={r.hint}>ⓘ</span>{/if}
   {#if r.suggested && !r.mixed && r.suggested.value !== r.value}
@@ -365,6 +365,9 @@
   .read.mixed {
     font-style: italic;
     color: var(--text-3);
+  }
+  .read.alert {
+    color: var(--error);
   }
   .link,
   .coll {

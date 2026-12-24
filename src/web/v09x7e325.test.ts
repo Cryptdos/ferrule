@@ -16,10 +16,11 @@ describe("E325: tick boxes, Ctrl and Shift as any Windows list", () => {
     expect(s.includes('held(e, "select-add")')).toBe(false);
     expect(s.includes("const span = shownIds.slice(Math.min(from, to), Math.max(from, to) + 1);")).toBe(true);
   });
-  test("Parts: its rows' Ctrl and Shift as the plant list's (a strip's row went with v0.9 E397)", () => {
+  test("Parts: its rows' Ctrl and Shift as the plant list's (a strip's row, back with v0.9 E411, is never ticked)", () => {
     const s = src("DevicesView.svelte");
     expect(s.includes('if (e && held(e, "list-tick"))')).toBe(true);
     expect(s.includes('if (e && held(e, "list-range"))')).toBe(true);
-    expect(s.includes('r.key.startsWith("strip:")')).toBe(false);
+    // A strip's row (gone with v0.9 E397, back with E411) opens its page, Ctrl and Shift or not: no device is picked for it.
+    expect(s.indexOf('if (key.startsWith("strip:")) {')).toBeLessThan(s.indexOf('if (e && held(e, "list-tick"))'));
   });
 });

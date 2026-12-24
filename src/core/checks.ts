@@ -41,7 +41,20 @@ import { channelCaps, channelRefuses, channelTypes, drawnOn, fieldPlant, needsCh
 import { portName, wiredOn } from "./network";
 import { channelRefs } from "./otherwire";
 import { Nets, wiringOf } from "./wiring";
-import { placedStripOf } from "./strips";
+import { levelNumbers, placedStripOf, terminalFn } from "./strips";
+import { locatedById } from "./elementindex";
+import type { TermFn } from "./model";
+
+/** A terminal's function as the drawing shows it, and a level's as its block has it (v0.9 E411, V1). */
+const FN_DRAWN: Record<TermFn, string> = { feed: "a plain terminal", fuse: "a fused terminal", disconnect: "a disconnect terminal", earth: "an earth terminal" };
+const FN_ON: Record<TermFn, string> = { feed: "a feed-through level", fuse: "a fused level", disconnect: "a disconnect level", earth: "an earth level" };
+/** How the panel would be built with a number on a block of another function (V1, kept at 17:28). */
+function builtAs(drawn: TermFn, on: TermFn): string {
+  if (drawn === "fuse") return "without the fuse the drawing shows";
+  if (drawn === "disconnect") return "without the knife the drawing shows";
+  if (drawn === "earth") return "without the earth the drawing shows";
+  return on === "fuse" ? "with a fuse the drawing doesn't show" : on === "disconnect" ? "with a knife the drawing doesn't show" : "earthed where the drawing doesn't show it";
+}
 
 export interface Finding {
   level: "error" | "warning" | "info";
@@ -65,6 +78,8 @@ export interface Finding {
   expectation?: string;
   /** Points with no channel yet, as one line (v0.9 E298): its *Suggest…* opens Suggest. */
   suggest?: true;
+  /** A strip on its rail it's about (v0.9 E411): *Show* opens it in the Terminals window. */
+  strip?: { page: string; rail: string; strip: string };
 }
 
 const NO_TERMINAL_CHECK = new Set(["busbar", "rail", "junction", "plant-view", "isolator", "transformer", "socket"]);
@@ -503,12 +518,35 @@ function checkAll(project: Project): Finding[] {
         // Spare rail (v0.9 E9): less than the panel's figure free, a rule of thumb.
         const spare = f.length > 0 ? 100 - (f.used / f.length) * 100 : 100;
         if ((f.devices.length || f.strips.length) && spare < rules.spareRail - 1e-9) out.push({ level: "info", message: `${page.surface ? `${sheetName(page)}: rail ${n}` : `${sheetName(page)}, rail ${n}`}: ${Math.round(spare)}% spare, less than ${rules.spareRail}%`, pageId: page.id, ids: [f.rail.id] });
+        // A strip's line shows it in the Terminals window (v0.9 E411), where its blocks are; a device's picks it.
+        const inWindow = (it: GaItem) => (stripName(it) ? { strip: { page: page.id, rail: f.rail.id, strip: stripName(it)! } } : {});
         for (const [a, b] of f.overlaps) {
           const what = stripName(a) || stripName(b) ? `${named(a)} and ${named(b)} overlap` : "two devices overlap";
-          out.push({ level: "warning", message: `${page.surface ? `${sheetName(page)}: rail ${n}` : `${sheetName(page)}, rail ${n}`}: ${what}`, pageId: page.id, ids: [...new Set([shown(a), shown(b)])] });
+          out.push({ level: "warning", message: `${page.surface ? `${sheetName(page)}: rail ${n}` : `${sheetName(page)}, rail ${n}`}: ${what}`, pageId: page.id, ids: [...new Set([shown(a), shown(b)])], ...inWindow(stripName(a) ? a : b) });
         }
         for (const d of f.overhang) {
-          out.push({ level: "warning", message: `${page.surface ? `${sheetName(page)}: rail ${n}` : `${sheetName(page)}, rail ${n}`}: ${stripName(d) ? `strip ${stripName(d)}` : "a device"} runs off the end of the rail`, pageId: page.id, ids: [shown(d)] });
+          out.push({ level: "warning", message: `${page.surface ? `${sheetName(page)}: rail ${n}` : `${sheetName(page)}, rail ${n}`}: ${stripName(d) ? `strip ${stripName(d)}` : "a device"} runs off the end of the rail`, pageId: page.id, ids: [shown(d)], ...inWindow(d) });
+        }
+        // A number on a block of another function (v0.9 E411, V1, kept at 17:28): the panel would be built as its block
+        // is, not as the drawing shows. Draft is the data driver (13:32): *Show* goes to the terminal there.
+        for (const ps of f.strips) {
+          let no = 0;
+          for (const b of ps.rs.pieces) {
+            if (b.kind !== "block") continue;
+            no++;
+            for (const l of b.levels)
+              for (const id of levelNumbers(l)) {
+                const at = locatedById(project, id);
+                if (!at || terminalFn(at.el) === l.fn) continue;
+                const drawn = terminalFn(at.el);
+                out.push({
+                  level: "warning",
+                  message: `${page.surface ? `${sheetName(page)}: rail ${n}` : `${sheetName(page)}, rail ${n}`}: ${ps.rs.strip}'s ${displayTag(at.el, project)} is ${FN_DRAWN[drawn]} on the drawing, on ${FN_ON[l.fn]} (block ${no}): the panel would be built ${builtAs(drawn, l.fn)}`,
+                  pageId: at.page.id,
+                  ids: [id],
+                });
+              }
+          }
         }
       }
       // A device or an earth bar on trunking (v0.8 E287, CK-89): nothing can be put there now, but a file can have one.

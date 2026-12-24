@@ -21,7 +21,8 @@ describe("v0.9 E403: the whole rail, to scale (16:48)", () => {
     expect(v.name).toBe(railTitle(ks, page, rail));
     expect(v.name).toMatch(/^Rail 9 · Backplate/);
     expect(v.length).toBe(rail.upright ? rail.h : rail.w);
-    expect(v.strips.map((s) => s.rs.strip)).toEqual(["X19", "X6", "X7", "X21"]);
+    // X23 after X21 since v0.9 E411, running off the rail's end.
+    expect(v.strips.map((s) => s.rs.strip)).toEqual(["X19", "X6", "X7", "X21", "X23"]);
   });
   test("the space left is the stretches nothing's on, each measured; used and free make the rail", () => {
     const { page, rail } = railOn(ks, 3);

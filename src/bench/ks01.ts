@@ -38,7 +38,7 @@ import { EARTH_DIST, type IoPoint, type Element, type GaItem, type Page, type Pa
 import { UNIT_MM, type Vec } from "../core/geometry";
 import { defaultPattern, type ModulePattern } from "../core/modules";
 import { panelPlates } from "../core/ga";
-import { cutFor, cutIntoWire, getPage } from "../core/ops";
+import { cutFor, cutIntoWire, getPage, setBlockLevel, slideStrip } from "../core/ops";
 import { setPanelSet, addWall, arrangeAsNet, ensurePanel, setPanelSize, splitPlate, syncPanel, addElement, addEarthBar, addGaDevice, addGaItem, addGaPage, addLayoutSheet, addAssembly, setGenericShape, setPanIncomer, setPanWay, placeView, addPage, addProjectDevice, setDevices, addStripJumper, setStripSettings, addPlant, addSection, addSupply, addSwitchedLine, setLampTestFeed, conductorsOf, updateDistribution, connect, linkContact, tieLamp, pairLinkEnds, splitSegment, setConductorNumber, placePlantView, setBoundary, setGroupSide, setPlantViewShows, updateElement, updateGaItem, updateProjectDevice, updateProjectInfo, setWireColour, setWireColourAt, setWireKind, setWireLabelAt, setExpectation, updatePoint, setContactMade, placeGaDevice, addRevision } from "../core/ops";
 import { pointRef } from "../core/points";
 import { renumber } from "../core/renumber";
@@ -2879,6 +2879,15 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       return fuse;
     });
     Object.assign(parts, { x22: x22[0]!, x22Fused: x22f[0]! });
+    // v0.9 E411: X23, a fused terminal and a plain one at 24 V, for Check: on the backplate its fused number is on a
+    // feed-through block, and the strip runs off rail 9's end.
+    const s24c = rail(V24!.id, 64, 64, 14);
+    const x23 = [68, 74].map((x, i) => {
+      const t = add("terminal", x, 72, { params: { strip: "X23", ...(i === 0 ? { function: "fuse", rating: "2A" } : {}) } });
+      w([s24c, String(x - 64)], [t, "1"]);
+      return t;
+    });
+    Object.assign(parts, { x23Fused: x23[0]! });
     note(80, 12, [
       "STACKED TERMINALS (v0.9 E361): on the backplate, X19, X6",
       "and X0 have every number on one line along the strip's",
@@ -2900,7 +2909,10 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       "X22 (v0.9 E402): jumpers made in Terminals, as lanes: J1",
       "across its two N blocks, its tooth out over the switched",
       "line between; J2 before its two fuses, J3 across their",
-      "0 V levels; none across its partition plate.",
+      "0 V levels; none across its partition plate. On Panel",
+      "(v0.9 E410) X22 slid along rail 10 as far as it goes.",
+      "X23 (v0.9 E411): its fused number on a feed-through",
+      "block, and the strip off rail 9's end: two Check lines.",
     ]);
     renumber(p);
     refreshConductors(p);
@@ -2939,6 +2951,11 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     });
     const r21 = s21.rail.strips!.find((x) => x.strip === "X21")!;
     r21.pieces = r21.pieces.filter((x) => x.kind !== "block" || x.id === s21.blocks[0]!.id);
+    // v0.9 E411: X23 after X21, 2 mm clear of it, running off rail 9's end; its fused number put on a feed-through block
+    // in Terminals. Check says both.
+    const r9 = layStripAt(p, doorPlate!.id, "X23", 214, 607.5);
+    const b23 = r9.strips!.find((x) => x.strip === "X23")!.pieces.filter((x) => x.kind === "block");
+    setBlockLevel(p, doorPlate!.id, r9.id, "X23", [b23[0]!.id], 0, { fn: "feed" });
     // v0.9 E402: X22 on a rail of its own under rail 9's right, clear of the parts round it, for jumpers made as lanes
     // in Terminals: J1 across its two N blocks, its tooth out over the switched line between; J2 before its two fuses
     // and J3 across their 0 V levels, the two fused blocks each carrying two.
@@ -2948,6 +2965,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     addStripJumper(p, doorPlate!.id, r22.id, "X22", [b22[0]!, b22[2]!], 0);
     addStripJumper(p, doorPlate!.id, r22.id, "X22", [b22[3]!, b22[4]!], 0);
     addStripJumper(p, doorPlate!.id, r22.id, "X22", [b22[3]!, b22[4]!], 1);
+    // v0.9 E410: slid along rail 10 on Panel, as far as it goes: kept on the rail, at its far end.
+    slideStrip(p, doorPlate!.id, r22.id, "X22", 70);
   }
 
   // v0.9 E358: a louvre on the right side, a generic part with no device: its louvred frame in 3D, its cut-out in the

@@ -90,7 +90,7 @@ import { turnLinkEnd } from "./routing";
 import { contactMade, isMaster, isSlave, isSwitch, lampIn, locate, masterOf } from "./xref";
 import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
-import { blockSetup, COVER_WORDS, coverOff, levelConns, levelsLowerFirst, placedStripOf, stripBlocks, stripNames, stripSettingsOf, stripTerminals, syncStripNumbers, terminalFn } from "./strips";
+import { blockSetup, builtExtent, COVER_WORDS, coverOff, levelConns, levelsLowerFirst, placedStripOf, stripBlocks, stripBuilt, stripNames, stripSettingsOf, stripTerminals, syncStripNumbers, terminalFn } from "./strips";
 import { jumperProblem, jumperSide } from "./jumpers";
 import { generatedBlocks, numberGoes, putOn, runPlaces, takeOff, type NumberTarget } from "./termnums";
 import { TERM_FIGURES, grownLevels, impossible, termSize, type TermFiguresOwn } from "./termrules";
@@ -4375,83 +4375,6 @@ function putGaItems(project: Project, pageId: string, items: readonly GaItem[], 
   return out;
 }
 
-/**
- * The names a strip split takes (v0.9 E79): `next` the one straight after in its run (X0 gives X1), and whether it's
- * taken; `family`, the strip's own name with the first free letter after it (X0A); `moves`, the strips moved up one
- * where `next` is taken and the run's renumbered (X1 becomes X2, X2 becomes X3: only as far as the run goes on).
- */
-export function stripSplitNames(project: Project, strip: string): { next: string; taken: boolean; family: string; moves: [string, string][] } {
-  const names = new Set(stripNames(project));
-  const m = /^(.*?)(\d+)$/.exec(strip);
-  const prefix = m ? m[1]! : strip;
-  const n = m ? Number(m[2]) : 0;
-  const width = m ? m[2]!.length : 0;
-  const name = (k: number) => `${prefix}${String(k).padStart(width, "0")}`;
-  const next = name(n + 1);
-  const moves: [string, string][] = [];
-  for (let k = n + 1; names.has(name(k)); k++) moves.push([name(k), name(k + 1)]);
-  let family = "";
-  for (const c of "ABCDEFGHJKLMNPQRSTUVWXYZ") if (!names.has(`${strip}${c}`)) {
-    family = `${strip}${c}`;
-    break;
-  }
-  return { next, taken: names.has(next), family, moves: moves.reverse() };
-}
-
-/** Rename a strip everywhere it's held (v0.9 E79): its terminals, its settings and its rails (v0.9 E397). */
-function renameStrip(project: Project, from: string, to: string): void {
-  for (const pg of project.pages) {
-    for (const e of pg.elements) if (e.symbol === "terminal" && String(e.params.strip ?? "X1") === from) e.params.strip = to;
-    for (const it of pg.gaItems ?? []) for (const rs of it.strips ?? []) if (rs.strip === from) rs.strip = to;
-  }
-  if (project.strips?.[from]) {
-    project.strips[to] = project.strips[from]!;
-    delete project.strips[from];
-  }
-}
-
-/** Why a strip can't be split after this terminal (v0.9 E79), or null: it's its last. */
-export function splitProblem(project: Project, afterId: string): string | null {
-  const el = project.pages.flatMap((pg) => (pg.ga ? [] : pg.elements)).find((e) => e.id === afterId);
-  if (!el || el.symbol !== "terminal" || el.zone === "external") return "Pick a terminal of the panel's";
-  const strip = String(el.params.strip ?? "X1");
-  const order = stripTerminals(project, strip);
-  const i = order.findIndex((e) => e.id === afterId);
-  if (i === order.length - 1) return `${displayTag(el, project)} is ${strip}'s last terminal: there's nothing after it to split off`;
-  return null;
-}
-
-/**
- * A strip split into two strips after one of its terminals (v0.9 E79): the terminals after it, in the strip's order,
- * take `name`, their numbers kept, with the old strip's settings copied (v0.9 E397). With `renumber`, `name` is the
- * next in the run and the strips from it on move up one first. Their numbers come off the old strip's blocks on its
- * rail, which stay where they are (v0.9 E397, E401). Returns the new strip's name.
- */
-export function splitStrip(project: Project, afterId: string, name: string, opts: { renumber?: boolean } = {}): string {
-  const problem = splitProblem(project, afterId);
-  if (problem) throw new OpError(problem);
-  const el = project.pages.flatMap((pg) => (pg.ga ? [] : pg.elements)).find((e) => e.id === afterId)!;
-  const strip = String(el.params.strip ?? "X1");
-  const order = stripTerminals(project, strip);
-  const i = order.findIndex((e) => e.id === afterId);
-  const target = name.trim();
-  if (!target) throw new OpError("Give the new strip a name");
-  if (opts.renumber) {
-    const names = stripSplitNames(project, strip);
-    if (target !== names.next) throw new OpError(`Renumbering makes the new strip ${names.next}`);
-    for (const [from, to] of names.moves) renameStrip(project, from, to);
-  } else if (target === strip || stripNames(project).includes(target)) throw new OpError(`There's a strip ${target} already: give it another name, or renumber`);
-  // The first is typed, so Renumber's follow-on (v0.5 A51) starts the new strip there; the rest follow it.
-  order.slice(i + 1).forEach((e, k) => {
-    e.params.strip = target;
-    if (k === 0) delete e.params.stripAuto;
-  });
-  if (project.strips?.[strip]) project.strips[target] = clone(project.strips[strip]!);
-  syncStripNumbers(project);
-  return target;
-}
-
-
 export function deleteGaItems(project: Project, pageId: string, ids: string[]): void {
   const page = gaPage(project, pageId);
   // What's on a pan is Draft's (v0.9 E277): it goes off by its Pan way or Pan incomer, or with its pan.
@@ -5522,6 +5445,20 @@ function stripOnRail(project: Project, pageId: string, railId: string, strip: st
   const rs = (railOf(project, pageId, railId).strips ?? []).find((s) => s.strip === strip);
   if (!rs) throw new OpError(`No strip ${strip} on that rail`);
   return rs;
+}
+
+/**
+ * A strip slid along its rail (v0.9 E410, ruled 10:11: blocks can be slid along it, as in the window): its start, mm
+ * from the rail's, kept on the rail; over another part it may go, which Check says (E411). Returns where it went.
+ */
+export function slideStrip(project: Project, pageId: string, railId: string, strip: string, at: number): number {
+  const rail = railOf(project, pageId, railId);
+  const rs = stripOnRail(project, pageId, railId, strip);
+  const length = rail.upright ? rail.h : rail.w;
+  const w = builtExtent(stripBuilt(project, rs)).w;
+  const to = Math.round(Math.max(0, Math.min(Math.max(0, length - w), at)) * 10) / 10;
+  rs.at = to;
+  return to;
 }
 
 /** A block as a pattern for another (v0.9 E400): its levels' functions and connections and its setup, no numbers, no note. */
