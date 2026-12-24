@@ -8,7 +8,9 @@
   import { addPanelDataRow, movePanelDataRow, panelSet, type PanelSet } from "../../core/annotations";
   import { LOCK_KEYS } from "../../core/doorlock";
   import { layoutRules } from "../../core/ga";
-  import { setLayoutRules, setPanelSet } from "../../core/ops";
+  import { setLayoutRules, setPanelSet, setTermFigure } from "../../core/ops";
+  import { FN_WORDS, HEIGHT_KEYS, TERM_FIGURES, TERM_SIZES, TERM_STACKS, stackSizes, termFigures, type PlugPoints, type TermStack } from "../../core/termrules";
+  import type { TermConnection } from "../../core/model";
   import type { Editor } from "../editor.svelte";
   import Modal from "./Modal.svelte";
   import PanelEnclosure from "./PanelEnclosure.svelte";
@@ -26,6 +28,19 @@
 
   const num = (v: string) => Number(v);
   const lr = $derived(layoutRules(editor.project));
+  const tf = $derived(termFigures(editor.project));
+  /** A figure of the terminal table typed over (v0.9 E399), or Ferrule's again where it's emptied. */
+  function setFigure(key: "width" | "fusedWidth" | "height" | "bracket" | "plate" | "partition" | "tolerance", v: string, at?: { connection: TermConnection; col: string }) {
+    editor.apply((p) => setTermFigure(p, key, v === "" ? null : num(v), at));
+  }
+  /** Where a jumper or a test plug can go on each level (V13), upper first: *3 in its middle*, *3 before · 1 after*. */
+  function plugText(st: TermStack, c: TermConnection): string {
+    const lv = st.plugs[c] ?? [];
+    const one = (p: PlugPoints) => (p.middle ? `${p.middle} in its middle` : [p.before ? `${p.before} before` : "", p.after ? `${p.after} after` : ""].filter(Boolean).join(" · ") || "none");
+    if (lv.length <= 1) return lv.length ? one(lv[0]!) : "none";
+    const names = st.levels.length === 2 ? ["upper", "lower"] : ["upper", "middle", "lower"];
+    return lv.map((p, i) => `${names[i]} ${one(p)}`).join(" · ");
+  }
 
   /** A row of the set picked changed, added, moved or deleted: one edit, every table showing it following. */
   function setRows(which: PanelSet, rows: ReturnType<typeof panelSet>, merge?: string) {
@@ -59,11 +74,79 @@
             <label title="A part on the door, or its plate, nearer a door's edge than this: a warning. 0, none">Door edge clearance (mm)<input type="number" min="0" step="5" value={lr.doorEdge} onchange={(e) => editor.apply((p) => setLayoutRules(p, { doorEdge: num(e.currentTarget.value) }))} /></label>
             <label title="The door's sheet, in the 3D view: what's on the door's front stands from its face">Door thickness (mm)<input type="number" min="0.5" step="0.5" value={lr.doorThickness} onchange={(e) => editor.apply((p) => setLayoutRules(p, { doorThickness: num(e.currentTarget.value) || null }))} /></label>
             <label title="Marks nearer than this to one another go on another pass of a mark-out or a drill step (v0.9 E109), so each figure is plainly its mark's">Mark-out spacing (mm)<input type="number" min="1" step="1" value={lr.markSpacing} onchange={(e) => editor.apply((p) => setLayoutRules(p, { markSpacing: e.currentTarget.value === "" ? null : num(e.currentTarget.value) }))} /></label>
-            <label title="How wide an end clamp is where a strip's has no device picked: what the strip is laid out to, and said on the bill and the pick list, so what's bought is what fits">End clamp (mm)<input type="number" min="0.5" step="0.5" value={lr.clampW} onchange={(e) => editor.apply((p) => setLayoutRules(p, { clampW: e.currentTarget.value === "" ? null : num(e.currentTarget.value) }))} /></label>
-            <label title="How wide an end plate is where a strip's has no device picked">End plate (mm)<input type="number" min="0.1" step="0.1" value={lr.plateW} onchange={(e) => editor.apply((p) => setLayoutRules(p, { plateW: e.currentTarget.value === "" ? null : num(e.currentTarget.value) }))} /></label>
-            <label title="How wide a marker carrier is where a strip's has no device picked">Marker carrier (mm)<input type="number" min="0.5" step="0.5" value={lr.carrierW} onchange={(e) => editor.apply((p) => setLayoutRules(p, { carrierW: e.currentTarget.value === "" ? null : num(e.currentTarget.value) }))} /></label>
           </div>
-          <p class="hint">A device's clearances above and below it are <em>Room from trunking</em> until its own are set on its device (<em>Clear above</em>, <em>below</em>). A strip's end clamps, end plates and marker carriers are these widths until a device is picked for them.</p>
+          <p class="hint">A device's clearances above and below it are <em>Room from trunking</em> until its own are set on its device (<em>Clear above</em>, <em>below</em>).</p>
+        </div>
+        <!-- The terminal table (v0.9 E399): the figures a strip's laid out to, typed over as the rules above are (V3), and
+             the common stacks each connection comes in, from the sweep, read only. Generic: no maker's name or code (R45). -->
+        <div class="card terms">
+          <div class="chead"><strong>Terminal blocks</strong><span class="q" title="The figures every strip is laid out to: a block's width by its size and connection, its height by its levels, the brackets, plates and partitions between. From a sweep of the common bodies, the middle of the trade's; type over any that your blocks differ from">?</span><span class="grow"></span><button class="link-btn" disabled={!editor.project.layoutRules?.terminals} onclick={() => editor.apply((p) => { const r = { ...p.layoutRules }; delete r.terminals; if (Object.keys(r).length) p.layoutRules = r; else delete p.layoutRules; })} title="Every figure here back to Ferrule's">Reset</button></div>
+          <table class="ttable">
+            <thead><tr><th>Width (mm)</th>{#each TERM_SIZES as z (z)}<th>{z} mm²</th>{/each}</tr></thead>
+            <tbody>
+              {#each [["width", "push", "Push-in"], ["width", "screw", "Screw"], ["fusedWidth", "push", "Fused, push-in"], ["fusedWidth", "screw", "Fused, screw"]] as const as [key, c, name] (key + c)}
+                <tr>
+                  <th title={key === "fusedWidth" ? "A block with a fused level, where its body is wider than a plain one's" : ""}>{name}</th>
+                  {#each TERM_SIZES as z (z)}
+                    {@const own = (editor.project.layoutRules?.terminals?.[key]?.[c] as Record<string, number> | undefined)?.[String(z)]}
+                    {@const start = (TERM_FIGURES[key][c] as Record<string, number>)[String(z)]}
+                    <td><input type="number" min="0.1" step="0.1" class:own={own !== undefined} value={own ?? start ?? ""} placeholder="–" aria-label="{name}, {z} mm², width" onchange={(e) => setFigure(key, e.currentTarget.value, { connection: c, col: String(z) })} /></td>
+                  {/each}
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+          <table class="ttable">
+            <thead><tr><th>Height (mm)</th><th>One level</th><th>Two</th><th>Three</th><th>One, a switch</th><th>Two, a switch</th></tr></thead>
+            <tbody>
+              {#each [["push", "Push-in"], ["screw", "Screw"]] as const as [c, name] (c)}
+                <tr>
+                  <th>{name}</th>
+                  {#each HEIGHT_KEYS as k (k)}
+                    {@const own = editor.project.layoutRules?.terminals?.height?.[c]?.[k]}
+                    <td><input type="number" min="1" step="0.5" class:own={own !== undefined} value={own ?? TERM_FIGURES.height[c][k]} aria-label="{name}, {k}, height" onchange={(e) => setFigure("height", e.currentTarget.value, { connection: c, col: k })} /></td>
+                  {/each}
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+          <div class="grid">
+            <label title="An end bracket at each end of each run">End bracket (mm)<input type="number" min="0.5" step="0.5" value={tf.bracket} onchange={(e) => setFigure("bracket", e.currentTarget.value)} /></label>
+            <label title="Where the profile changes and at each run's right end, in the profile and colour of the block to its left">End plate (mm)<input type="number" min="0.1" step="0.1" value={tf.plate} onchange={(e) => setFigure("plate", e.currentTarget.value)} /></label>
+            <label title="Between groups that must be kept apart">Partition (mm)<input type="number" min="0.1" step="0.1" value={tf.partition} onchange={(e) => setFigure("partition", e.currentTarget.value)} /></label>
+            <label title="Mounting tolerance a block: a run's length counts each block's width and this">Tolerance a block (mm)<input type="number" min="0" step="0.1" value={tf.tolerance} onchange={(e) => setFigure("tolerance", e.currentTarget.value)} /></label>
+            <label title="Which side a strip's number markers go to start; each strip can say otherwise">Markers
+              <select value={tf.markers} onchange={(e) => editor.apply((p) => setTermFigure(p, "markers", e.currentTarget.value as "field" | "panel"))}>
+                <option value="field">Field side</option>
+                <option value="panel">Panel side</option>
+              </select>
+            </label>
+          </div>
+          <p class="hint">Sizes are 2.5 to 35 mm²: a block takes its size ferruled, a bare wire usually a size up. Above 35 mm² the wire goes to its breaker. A figure you've typed is bold; empty, it's Ferrule's again.</p>
+          {#each ["push", "screw"] as const as c (c)}
+            {@const stacks = TERM_STACKS.filter((x) => x[c])}
+            <div class="stacks">
+              <div class="shead"><strong>{c === "push" ? "Push-in" : "Screw"}</strong> <span class="dim">the common stacks, {stacks.length}, upper level first</span></div>
+              {#each [1, 2, 3] as n (n)}
+                {@const these = stacks.filter((x) => x.levels.length === n)}
+                {#if these.length}
+                  <div class="sgroup">{n === 1 ? "One level" : n === 2 ? "Two levels" : "Three levels"} · {these.length}</div>
+                  <div class="stiles">
+                    {#each these as st (st.levels.join("/") + (st.foot ? "f" : ""))}
+                      {@const sizes = stackSizes(st, c)}
+                      {@const body = st[c]![String(sizes[0])]!}
+                      <div class="stile">
+                        <span class="sname">{st.levels.map((f) => FN_WORDS[f]).join(" / ")}{st.linked ? ", linked" : ""}{st.foot ? ", an earth foot" : ""}</span>
+                        <span class="dim">{sizes.join(", ")} mm² · {body[0]} × {body[1]} mm at {sizes[0]} mm²</span>
+                        <span class="plugs">{plugText(st, c)}</span>
+                      </div>
+                    {/each}
+                  </div>
+                {/if}
+              {/each}
+            </div>
+          {/each}
+          <p class="hint">A block nobody makes is still allowed: it says <em>no common body: figures estimated</em>. It's <em>exotic</em> where a switch shares its body with another terminal, where no common body makes its stack (a two-level block of four connections isn't made; one of three is one range's), or in any colour but beige; <em>discouraged</em> where its size is smaller than its wire, where it's a screw block in a push-in strip or the reverse, or where it has three levels. Nothing is refused.</p>
         </div>
       {:else}
         {@const which = picked}
@@ -167,6 +250,62 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px 14px;
     padding: 10px;
+  }
+  /* The terminal table (v0.9 E399): a figure a column, compact; one typed over is bold. */
+  .terms {
+    margin-top: 10px;
+  }
+  .ttable {
+    margin: 8px 10px 0;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  .ttable th {
+    font-weight: 500;
+    color: var(--text-2);
+    text-align: left;
+    padding: 2px 6px 2px 0;
+    white-space: nowrap;
+  }
+  .ttable td {
+    padding: 2px 4px 2px 0;
+  }
+  .ttable input {
+    width: 64px;
+  }
+  .ttable input.own {
+    font-weight: 700;
+  }
+  .stacks {
+    margin: 10px 10px 0;
+  }
+  .shead {
+    font-size: 13px;
+  }
+  .sgroup {
+    margin: 6px 0 4px;
+    font-size: 12px;
+    color: var(--text-2);
+  }
+  .stiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 6px;
+  }
+  .stile {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px 8px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    font-size: 12px;
+  }
+  .sname {
+    font-weight: 600;
+  }
+  .plugs {
+    color: var(--accent);
   }
   .grid label {
     display: flex;
