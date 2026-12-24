@@ -24,7 +24,7 @@
   *Marked 22 Dec 2026, 23:31, for the ninth build, as a fix: no ruling needed. If it can't be made to fail in Chrome, it's tried in the built app's web view, where you saw it, before it's parked again with what was tried.*
   - **Carried into the tenth build (23 Dec 2026):** parked again in the ninth (its plan's §6: the pick couldn't be made from a script, so the list was never opened, and the built app's web view can't be run in the build's session). *As drafted:* the list opened by setting the pick through the editor, not a pointer, then a click beside it, in Chrome. If it still can't be made to fail, it stays parked with what was tried, and the build's QA document asks you to try it in the built app.
 
-- [ ] **E296. A copy's description is worked out from its tag.** *Feature (X2), reversing v0.5 A74 (a copy's description left empty). The plant set-up (`PlantSetUp.svelte`: *Tag* before *Description*), `DuplicateDialog.svelte`, `importpoints.ts`, a pattern per tag shape and its words in the project (`model.ts`), `validate.ts`.* *Your note:* a copy's description wasn't copied. With 39 sensors that's 39 descriptions typed by hand, differing only by what's already in the tag.
+- [x] **E296. A copy's description is worked out from its tag.** *Built: PR 580.* *Feature (X2), reversing v0.5 A74 (a copy's description left empty). The plant set-up (`PlantSetUp.svelte`: *Tag* before *Description*), `DuplicateDialog.svelte`, `importpoints.ts`, a pattern per tag shape and its words in the project (`model.ts`), `validate.ts`.* *Your note:* a copy's description wasn't copied. With 39 sensors that's 39 descriptions typed by hand, differing only by what's already in the tag.
   - **Ruled 21 Dec 2026: a description follows its tag,** from a pattern Ferrule learns from the first description you type, with nothing to set up first.
     - **The tag comes first** in the set-up, then the description.
     - **The pattern is kept for each tag shape** (its family and its ending), so every *FCU-04-N-…-TT* shares one, and *EF-04-N-001* and *EF-04-N-001-TT* have one each.
@@ -558,7 +558,7 @@
   - **Ruled 18:05,** as Supplies has it: the list by plant, network and equipment (field plant, panel plant, modules, network runs, equipment), with what's left, ● left or ✓ drawn, and *Place* on each; the page, the picked plant's points: their IO badges in their colours, their channels and ways, what each needs placing and where it's been placed, with *Place* for what's left. Everything *To draw* does today is kept.
   - *To look at once built:* KS-01's *To draw*, a fan picked.
 
-- [ ] **E419. Plant as a grid.** *Feature (N1, board 1, redrawn as `n1-1b-plant-grid.png`). A new grid view beside `PlantList.svelte` (E318's compact list), `importpoints.ts`, the clipboard.*
+- [x] **E419. Plant as a grid.** *Built: PR 580.* *Feature (N1, board 1, redrawn as `n1-1b-plant-grid.png`). A new grid view beside `PlantList.svelte` (E318's compact list), `importpoints.ts`, the clipboard.*
   - **Ruled 22 Dec, 20:11: the grid is a view of its own,** led by the data, for configuration and setting up, with easy copy and paste, import and export; the list and its pages stay for everything else.
   - **Ruled 23 Dec, 18:38 to 18:45:**
     - *List | Grid* in Equipment's head;
@@ -588,7 +588,7 @@
   - Duplicate's own button makes them, one undo; it opens from Ctrl+D or *Duplicate ×n…* in the network's head. *Make a set…* goes. `n1-3-make-a-set.png` shows a window of its own: it's Duplicate's.
   - *To look at once built:* a room controller duplicated twelve times as a set, and as twelve.
 
-- [ ] **E422. The import's review.** *Feature (N1, board 4: `n1-4-import-review.png`). The Import window (E300), `StartFrom.svelte`, `importpoints.ts`.*
+- [x] **E422. The import's review.** *Built: PR 580.* *Feature (N1, board 4: `n1-4-import-review.png`). The Import window (E300), `StartFrom.svelte`, `importpoints.ts`.*
   - **Ruled 18:53, with your 18:26 and 18:51:**
     - chips with counts: *Add*, *Change*, *Rename*, *Same*, *Problem*, *Not in the file*, with *114 the same, not shown · Show them*;
     - *To start*: adds, changes and renames *Take*, problems *Skip*, not in the file *Keep*; and *For what's picked*: *Take*, *Keep*, *Skip*;
@@ -600,7 +600,7 @@
     - the same review for a paste (E419), and for a network sheet (E340's).
   - *To look at once built:* a points sheet imported into a copy of KS-01: a problem fixed in place, a row edited before it's taken.
 
-- [ ] **E423. The import's matching.** *Feature (N1, board 6: `n1-6-import-matching.png`). The Import window, `importpoints.ts`.*
+- [x] **E423. The import's matching.** *Built: PR 580.* *Feature (N1, board 6: `n1-6-import-matching.png`). The Import window, `importpoints.ts`.*
   - **Ruled 22 Dec 20:11, 20:21 and 20:57, and 23 Dec 18:57, as drawn:**
     - its columns to Ferrule's fields, suggested from their headings for you to check, each changeable, with its note (*not taken: one controller here*, *1/ dropped: module 1 is A16-7*);
     - its values to Ferrule's words, only those not Ferrule's already, an unclear one asked (*an NTC 10k is a curve: which?*);
