@@ -1,10 +1,11 @@
 /**
  * A terminal strip's numbers on one line (v0.9 E361, over v0.9 E103 and E117): every number along the strip's middle, a
- * block's levels together on it, upper first, with a line between; a level's fuse carrier or knife against its own number,
- * the upper level's just above the group and a lower level's just below; nothing at a block's ends, so an end only ever
- * means a side. Numbers too long to read across a block (sheet-and-column ones, *25-51*) turn to read along it, a block's
- * levels end to end, upper first nearest the field side, a short line between; if any of a strip's numbers has to turn,
- * they all do.
+ * block's levels together on it, the lower first (ruled 24 Dec 2026, 09:45: the lower level takes the lower number), with
+ * a line between; a level's fuse carrier or knife against its own number, the first's just above the group and the
+ * others' just below; nothing at a block's ends, so an end only ever means a side. Numbers too long to read across a block
+ * (sheet-and-column ones, *25-51*) turn to read along it, a block's levels end to end, the lower first nearest the field
+ * side, a short line between; if any of a strip's numbers has to turn, they all do. Callers give a block's levels in
+ * that order (`lowerFirst`).
  *
  * Laid out in whatever unit it's given (a layout's screen units, the pack's millimetres): `along` is a block's width along
  * its strip, `deep` its length across it, and every place is an offset across the strip from its middle line, negative
@@ -37,12 +38,15 @@ interface BlockLine {
   marks: LineMark[];
 }
 
-/** A block's numbers and its levels' kinds, upper first, and its width along the strip. */
+/** A block's levels in the line's order, the lower first, from a block's own order, upper first (09:45). */
+export const lowerFirst = <T>(levels: readonly T[]): T[] => [...levels].reverse();
+
+/** A block's numbers and its levels' kinds, the lower first (`lowerFirst`), and its width along the strip. */
 interface LineBlock {
   words: string[];
   kinds: string[];
   along: number;
-  /** Which of its levels a jumper joins (v0.9 E375), upper first. */
+  /** Which of its levels a jumper joins (v0.9 E375), in the same order. */
   jumped?: boolean[];
   /** Its length across the strip, where its marks must keep inside it: each one is held in from its ends. */
   deep?: number;
@@ -84,8 +88,8 @@ export function blockLine(b: LineBlock, size: number, turned: boolean, measure: 
       } else seps.push(at);
     }
   }
-  // A level's jumper against its number, as a fuse or knife is (v0.9 E375): the upper level's (a single terminal's) just
-  // above the group, a lower level's just below; a fuse or knife moves out past it.
+  // A level's jumper against its number, as a fuse or knife is (v0.9 E375): the first level's (a single terminal's) just
+  // above the group, the others' just below; a fuse or knife moves out past it.
   const clear = size * 0.5;
   const jh = size * 0.45;
   const jumps: BlockLine["jumps"] = [];
@@ -101,7 +105,7 @@ export function blockLine(b: LineBlock, size: number, turned: boolean, measure: 
       below += jh + clear * 0.6;
     }
   });
-  // A level's fuse or knife against its number: the upper level's just above the group, a lower level's just below.
+  // A level's fuse or knife against its number: the first level's just above the group, the others' just below.
   const marks: LineMark[] = [];
   above -= clear * 0.4;
   below += clear * 0.4;

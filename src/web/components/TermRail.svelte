@@ -12,10 +12,10 @@
    */
   import type { Project } from "../../core/model";
   import type { BuiltPiece } from "../../core/strips";
-  import { blockSetup, jumperSpan, levelNumbers, stripSettingsOf } from "../../core/strips";
+  import { blockSetup, jumperSpan, levelName, levelNumbers, levelsLowerFirst, stripSettingsOf } from "../../core/strips";
   import { FN_WORDS } from "../../core/termrules";
   import { potentials, type RailView } from "../../core/termtable";
-  import { blockShapes, bracketShapes, channelY, inkOn, plateShapes, TERM_INK, type TermShape } from "../../core/termdraw";
+  import { blockShapes, bracketShapes, channelY, inkOn, partitionShapes, plateShapes, TERM_INK, type TermShape } from "../../core/termdraw";
   import { displayTag } from "../../core/tags";
   import { CONDUCTOR_CSS } from "../../core/models3d";
 
@@ -73,7 +73,7 @@
       const h = Math.min(tall, (Math.max(...s.pieces.map((q) => q.h)) || 45) * 0.86);
       return bracketShapes(p.w, h, st.group ? s.rs.strip : "");
     }
-    if (p.kind === "plate") return plateShapes(p.w, p.h, Math.max(1, p.fns.length), p.colour);
+    if (p.kind === "plate") return p.partition ? partitionShapes(p.w, p.h) : plateShapes(p.w, p.h, Math.max(1, p.fns.length), p.colour);
     if (p.kind === "block" && p.piece?.kind === "block") {
       const b = p.piece;
       const setup = blockSetup(project, s.rs.strip, b);
@@ -84,8 +84,10 @@
     return [];
   }
   const what = (p: BuiltPiece) => {
-    if (p.kind !== "block" || p.piece?.kind !== "block") return p.kind === "gap" ? `Gap · ${p.w} mm` : p.kind === "plate" ? "End plate, by itself" : "End bracket, by itself";
-    const nums = p.piece.levels.map((l, k) => `Level ${k + 1}: ${levelNumbers(l).map(tagOf).filter(Boolean).join(", ") || "no number"}`);
+    if (p.kind !== "block" || p.piece?.kind !== "block") return p.kind === "gap" ? `Gap · ${p.w} mm` : p.kind === "plate" ? (p.partition ? `Partition plate, by itself: ${p.partition.left === "lv" ? "mains" : "extra-low voltage"} to ${p.partition.right === "lv" ? "mains" : "extra-low voltage"}` : "End plate, by itself") : "End bracket, by itself";
+    // Its levels the lower first (09:45), each by its place.
+    const lv = p.piece.levels;
+    const nums = levelsLowerFirst(lv.length).map((k) => `${lv.length > 1 ? levelName(lv.length, k) : "Level"}: ${levelNumbers(lv[k]!).map(tagOf).filter(Boolean).join(", ") || "no number"}`);
     return `Block ${p.no} · ${p.fns.map((f) => FN_WORDS[f]).join(" / ")}\n${nums.join("\n")}`;
   };
 </script>

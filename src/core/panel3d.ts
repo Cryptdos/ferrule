@@ -298,7 +298,7 @@ function stripBits(project: Project, ps: PlacedStrip): StripBit[] {
   return ps.pieces.map((p): StripBit => {
     if (p.kind === "gap") return { kind: "gap", w: p.w, h: tall, levels: 1, type: "plain", says: "" };
     if (p.kind === "bracket") return { kind: "clamp", w: p.w, h: tall * 0.9, levels: 1, type: "plain", says: group ? ps.rs.strip : "" };
-    if (p.kind === "plate") return { kind: "plate", w: p.w, h: p.h, levels: Math.max(1, Math.min(3, p.fns.length)), type: typeOf(p.fns[0] ?? "feed"), says: "" };
+    if (p.kind === "plate") return { kind: "plate", w: p.w, h: p.h, levels: Math.max(1, Math.min(3, p.fns.length)), type: typeOf(p.fns[0] ?? "feed"), says: "", ...(p.partition ? { partition: true as const } : {}) };
     const b = p.piece!.kind === "block" ? p.piece! : undefined;
     const levels = b?.levels ?? [];
     const first = levelNumbers(levels[0] ?? {})[0];
@@ -310,7 +310,7 @@ function stripBits(project: Project, ps: PlacedStrip): StripBit[] {
           return { level: j.level, first: span[0]?.id === b.id, last: span[span.length - 1]?.id === b.id };
         })
       : [];
-    return { kind: "block", w: p.w, h: p.h, levels: Math.max(1, Math.min(3, levels.length)), type: typeOf(levels[0]?.fn ?? "feed"), says: tagOf(first), ...(first ? { n: nums.indexOf(first) + 1 } : {}), ...(colour ? { colour } : {}), ...(lv ? { lv } : {}), ...(jump.length ? { jump } : {}) };
+    return { kind: "block", w: p.w, h: p.h, levels: Math.max(1, Math.min(3, levels.length)), type: typeOf(levels[0]?.fn ?? "feed"), says: tagOf(first), ...(first ? { n: nums.indexOf(first) + 1 } : {}), ...(colour ? { colour } : {}), ...(lv ? { lv } : {}), ...(b?.cover ? { cover: b.cover } : {}), ...(jump.length ? { jump } : {}) };
   });
 }
 

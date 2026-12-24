@@ -36,8 +36,8 @@ describe("v0.9 E9: three layout checks, each a figure to set", () => {
 
   test("spare rail: rails 2 and 3 with less than 20% free; the figure at 0, the lines gone", () => {
     const { project: p } = buildKs01(null);
-    // Rail 3 holds X0, longer since v0.9 E397, counted with its parts.
-    expect(lines(p, SPARE)).toEqual(["info: Backplate C2: rail 3: 5% spare, less than 20%", "info: Backplate C2: rail 2: 2% spare, less than 20%"]);
+    // Rail 3 holds X0, longer since v0.9 E397 and again since v0.9 E406's partition plates, counted with its parts.
+    expect(lines(p, SPARE)).toEqual(["info: Backplate C2: rail 3: 4% spare, less than 20%", "info: Backplate C2: rail 2: 2% spare, less than 20%"]);
     setLayoutRules(p, { spareRail: 0 });
     expect(lines(p, SPARE)).toEqual([]);
   });

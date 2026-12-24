@@ -4,12 +4,14 @@
  * edited (16:48); the rail only draws from it, and a click there picks the row. Nothing here checks the arrangement
  * (V32): the window has no validation and no Check (10:55).
  */
-import type { Conductor, Distribution, Element, GaItem, Page, Project, RailStrip, TermBlock, TermConn, TermLevel } from "./model";
-import { blockSetup, builtExtent, levelConns, placedStrips, stackWords, stripBuilt, stripSettingsOf, type BuiltPiece, type PlacedStrip } from "./strips";
+import type { Conductor, Distribution, Element, GaItem, Page, Project, RailStrip, TermBlock, TermConn, TermCover, TermLevel } from "./model";
+import { blockBand, blockSetup, builtExtent, levelConns, levelName, levelPlace, levelsLowerFirst, numberBand, placedStrips, stackWords, stripBom, stripBuilt, stripSettingsOf, type BuiltPiece, type PlacedStrip } from "./strips";
 import { FN_WORDS, impossible, madeAs } from "./termrules";
 import { displayTag } from "./tags";
 import { railNumber, surfaceName } from "./ga";
 import { conductorsOnWires } from "./supplies";
+import { terminalColourName } from "./devices";
+import { workedEnds } from "./termnums";
 
 /** A level's connections, in the table's order: a block's two sides, named by role (17:08). */
 export const CONNS: readonly TermConn[] = ["f1", "f2", "p1", "p2"];
@@ -28,6 +30,8 @@ export interface TableCell {
   has: boolean;
   id?: string;
   tag?: string;
+  /** A boundary terminal's panel end, worked out and shown dashed (v0.9 E401, 16:33, 17:08): it holds no number of its own. */
+  worked?: true;
 }
 
 /** A row of the table (16:33): a piece on the rail, or a stacked block's level under it (17:29). */
@@ -35,9 +39,9 @@ export interface TableRow {
   /** What a pick is keyed by: a block's or a gap's id, a level as `<block>.<n>`, a bracket or plate by its place. */
   key: string;
   kind: "bracket" | "plate" | "block" | "level" | "gap";
-  /** A block's number, 1 to n left to right; a level's *8.1*; none for brackets, plates and gaps (16:52). */
+  /** A block's number, 1 to n left to right; a level's *8.1*, the lower first (09:45); none for brackets, plates and gaps (16:52). */
   no?: string;
-  /** Its *Kind*: *Feed-through*, *Fused / Feed-through*, *Level 1 · Fused*, *End bracket*, *Gap*. */
+  /** Its *Kind*: *Feed-through*, *Fused / Feed-through*, *Lower · Feed-through*, *End bracket*, *Gap*. */
   what: string;
   /** Put in by a rule (v0.9 E406): it says *by itself*, and goes when what brought it goes. */
   byItself?: true;
@@ -56,6 +60,12 @@ export interface TableRow {
   notMade?: string;
   /** Why a block already there (an old file's) is impossible (09:14, 09:30, 09:33): its row says so. It's kept. */
   impossible?: string;
+  /** Mains (v0.9 E408, 16:04): a block's or a level's numbers reach a low-voltage supply, so a cover's the designer's to add. */
+  mains?: true;
+  /** Its warning cover (v0.9 E408), where it has one. */
+  cover?: TermCover;
+  /** A block's note (C5: what a spare is provision for). */
+  said?: string;
   /** Where it is along the rail and how long, mm, as the rail draws it. */
   at: number;
   w: number;
@@ -85,13 +95,18 @@ export function potentials(project: Project): (id: string | undefined) => Potent
   };
 }
 
+/** A level's numbers, by element id. */
+const levelNumbersOf = (l: Pick<TermLevel, "on">): string[] => CONNS.map((c) => l.on?.[c]).filter((x): x is string => !!x);
+
 /** A level's cells, field side first, by the connections it has. */
 function cellsOf(l: TermLevel, els: Map<string, Element>, project: Project): TableCell[] {
   const has = new Set(levelConns(l));
+  const worked = workedEnds(project, l, els);
   return CONNS.map((conn) => {
-    const id = l.on?.[conn];
+    const own = l.on?.[conn];
+    const id = own ?? worked[conn];
     const el = id ? els.get(id) : undefined;
-    return { conn, has: has.has(conn), ...(id ? { id, tag: el ? displayTag(el, project) : "?" } : {}) };
+    return { conn, has: has.has(conn), ...(id ? { id, tag: el ? displayTag(el, project) : "?" } : {}), ...(!own && id ? { worked: true as const } : {}) };
   });
 }
 
@@ -113,6 +128,12 @@ export function tableRows(project: Project, ps: Pick<PlacedStrip, "rs" | "pieces
       out.push({ key: `bracket:${i}`, kind: "bracket", what: "End bracket", byItself: true, note: group ? `${ps.rs.strip} on it as the group marker, the strip's setting` : "", ...base });
       return;
     }
+    if (p.kind === "plate" && p.partition) {
+      // A partition plate (v0.9 E406, V7): where the run changes between mains and extra-low voltage, by itself only.
+      const said = (b: "lv" | "elv") => (b === "lv" ? "mains" : "extra-low voltage");
+      out.push({ key: `plate:${i}`, kind: "plate", what: "Partition plate", byItself: true, note: `${said(p.partition.left)} to ${said(p.partition.right)}: put in by itself, in place of an end plate (V7)`, ...base });
+      return;
+    }
     if (p.kind === "plate") {
       const left = [...ps.pieces.slice(0, i)].reverse().find((q) => q.kind === "block");
       const next = ps.pieces[i + 1];
@@ -130,17 +151,24 @@ export function tableRows(project: Project, ps: Pick<PlacedStrip, "rs" | "pieces
     const not = madeAs(b, setup.connection, setup.size);
     const imp = impossible(b);
     const notMade = imp ? { impossible: imp } : not ? { notMade: not } : {};
+    // Mains by its numbers' supply (16:04), its cover and its note (E408).
+    const band = numberBand(project);
+    const lvOf = (l: TermLevel) => l.fn !== "earth" && levelNumbersOf(l).some((id) => band(id) === "lv");
+    const finish = { ...(blockBand(b, band) === "lv" ? { mains: true as const } : {}), ...(b.cover ? { cover: b.cover } : {}), ...(b.note ? { said: b.note } : {}) };
     if (b.levels.length === 1) {
       const l = b.levels[0]!;
       const potential = pot(levelFirst(l));
-      out.push({ key: b.id, kind: "block", no: String(p.no), what: FN_WORDS[l.fn], cells: cellsOf(l, els, project), ...(potential ? { potential } : {}), block: b.id, level: 0, ...notMade, ...base });
+      out.push({ key: b.id, kind: "block", no: String(p.no), what: FN_WORDS[l.fn], cells: cellsOf(l, els, project), ...(potential ? { potential } : {}), block: b.id, level: 0, ...notMade, ...finish, ...base });
       return;
     }
-    out.push({ key: b.id, kind: "block", no: String(p.no), what: stackWords(b.levels.map((l) => l.fn)), note: `${b.levels.length} levels`, block: b.id, ...notMade, ...base });
-    b.levels.forEach((l, n) => {
+    out.push({ key: b.id, kind: "block", no: String(p.no), what: stackWords(b.levels.map((l) => l.fn)), note: `${b.levels.length} levels`, block: b.id, ...notMade, ...finish, ...base });
+    // A sub-row a level, the lower first (ruled 24 Dec 2026, 09:45: the lower level takes the lower number), each named
+    // by its place, as the stack's name says them upper first.
+    for (const n of levelsLowerFirst(b.levels.length)) {
+      const l = b.levels[n]!;
       const potential = pot(levelFirst(l));
-      out.push({ key: `${b.id}.${n}`, kind: "level", no: `${p.no}.${n + 1}`, what: `Level ${n + 1} · ${FN_WORDS[l.fn]}`, cells: cellsOf(l, els, project), ...(potential ? { potential } : {}), block: b.id, level: n, ...base });
-    });
+      out.push({ key: `${b.id}.${n}`, kind: "level", no: `${p.no}.${levelPlace(b.levels.length, n)}`, what: `${levelName(b.levels.length, n)} · ${FN_WORDS[l.fn]}`, cells: cellsOf(l, els, project), ...(potential ? { potential } : {}), ...(lvOf(l) ? { mains: true as const } : {}), block: b.id, level: n, ...base });
+    }
   });
   return out;
 }
@@ -222,3 +250,38 @@ export function placedOn(project: Project, railId: string, strip: string): Place
 
 /** A strip's built pieces again, for one just changed. */
 export const builtOf = (project: Project, rs: RailStrip): BuiltPiece[] => stripBuilt(project, rs);
+
+/**
+ * *What this rail takes* (v0.9 E409, ruled 13:25, V16: no bill tab in the window, the bill's one place being Schedules):
+ * the whole rail's strips counted, read only: blocks by stack and size, brackets, plates, partition plates, markers
+ * (every level of every block, numbered or blank), jumpers by ways, fuse plugs (one a fused level) and warning covers.
+ */
+export function railTakes(project: Project, view: Pick<RailView, "strips">): { what: string; n: number }[] {
+  const m = new Map<string, { what: string; n: number }>();
+  const add = (what: string, n: number) => {
+    if (!n) return;
+    const l = m.get(what) ?? { what, n: 0 };
+    l.n += n;
+    m.set(what, l);
+  };
+  let numbered = 0;
+  let blank = 0;
+  let plugs = 0;
+  for (const ps of view.strips) {
+    for (const l of stripBom(project, ps.rs, ps.pieces)) add(l.what + (l.colour ? `, ${terminalColourName(l.colour).toLowerCase()}` : ""), l.n);
+    for (const b of ps.rs.pieces) {
+      if (b.kind !== "block") continue;
+      for (const l of b.levels) {
+        if (levelNumbersOf(l).length) numbered++;
+        else blank++;
+        if (l.fn === "fuse") plugs++;
+      }
+    }
+  }
+  add("Number markers", numbered);
+  add("Blank markers", blank);
+  add("Fuse plugs", plugs);
+  // In the entry's order: blocks, brackets, plates, partitions, markers, jumpers, fuse plugs, covers.
+  const rank = (w: string) => ["Terminal block", "End bracket", "End plate", "Partition plate", "Number markers", "Blank markers", "Jumper", "Fuse plugs", "Warning"].findIndex((k) => w.startsWith(k));
+  return [...m.values()].sort((a, b) => rank(a.what) - rank(b.what));
+}

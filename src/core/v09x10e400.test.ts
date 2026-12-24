@@ -22,8 +22,8 @@ describe("v0.9 E400: every piece on the rail is a row, in rail order (16:33)", (
       "4 Feed-through",
       "- End plate (by itself)",
       "5 Fused / Feed-through",
-      "5.1 Level 1 · Fused",
-      "5.2 Level 2 · Feed-through",
+      "5.1 Lower · Feed-through",
+      "5.2 Upper · Fused",
       "- End plate (by itself)",
       "- End bracket (by itself)",
     ]);
@@ -35,12 +35,13 @@ describe("v0.9 E400: every piece on the rail is a row, in rail order (16:33)", (
     expect(tableRows(ks, strip(ks, "X7"))[0]!.note).toBe("X7 on it as the group marker, the strip's setting");
     expect(rows[0]!.note).toBe("");
   });
-  test("a stacked block is one row, a sub-row a level, upper first, each with its own connections (17:29)", () => {
+  test("a stacked block is one row, a sub-row a level, the lower first (17:29, 09:45), each with its own connections", () => {
     const rows = tableRows(ks, strip(ks, "X19"));
     const b = rows.find((r) => r.no === "1")!;
     expect(b).toMatchObject({ kind: "block", what: "Feed-through / Disconnect / Feed-through", note: "3 levels" });
     expect(b.cells).toBeUndefined();
-    expect(rows.filter((r) => r.kind === "level").map((r) => r.no)).toEqual(["1.1", "1.2", "1.3"]);
+    expect(rows.filter((r) => r.kind === "level").map((r) => `${r.no} ${r.what}`)).toEqual(["1.1 Lower · Feed-through", "1.2 Middle · Disconnect", "1.3 Upper · Feed-through"]);
+    expect(rows.filter((r) => r.kind === "level").map((r) => r.level)).toEqual([2, 1, 0]);
     expect(rows.find((r) => r.no === "1.2")!.cells!.map((c) => c.has)).toEqual([true, false, true, false]);
   });
   test("a connection a block hasn't got is marked (🚫), one it has shows its number or nothing", () => {
@@ -68,7 +69,7 @@ describe("v0.9 E400: adding without going back to the top, taking out, dragging 
     expect(d.kind === "block" && d.levels).toEqual([{ fn: "feed" }]);
     const g = addStripPiece(p, w.page, w.rail, "X6", "gap", d.id);
     expect(g).toMatchObject({ kind: "gap", len: 10 });
-    expect(kinds(p, "X6").slice(6)).toEqual(["5 Fused / Feed-through", "5.1 Level 1 · Fused", "5.2 Level 2 · Feed-through", "6 Fused / Feed-through", "6.1 Level 1 · Fused", "6.2 Level 2 · Feed-through", "- End plate", "7 Feed-through", "- End plate", "- End bracket", "- Gap", ]);
+    expect(kinds(p, "X6").slice(6)).toEqual(["5 Fused / Feed-through", "5.1 Lower · Feed-through", "5.2 Upper · Fused", "6 Fused / Feed-through", "6.1 Lower · Feed-through", "6.2 Upper · Fused", "- End plate", "7 Feed-through", "- End plate", "- End bracket", "- Gap", ]);
   });
   test("a gap closes one run and starts the next, each with its brackets; its length is typed", () => {
     const p = clone(ks);

@@ -907,6 +907,10 @@ export interface StripBit {
   lv?: { type: StripBit["type"]; says: string; colour?: string; n?: number }[];
   /** Its levels a jumper joins (v0.9 E375): each its level and whether this is the jumper's first block and its last. */
   jump?: { level: number; first: boolean; last: boolean }[];
+  /** A partition plate (v0.9 E406): standing proud of the blocks, out from the plate as well as across it. */
+  partition?: true;
+  /** Its warning cover (v0.9 E408): a clip-on cover over its middle, a flash marker in its marker slot, or a group's. */
+  cover?: "clip" | "marker" | "group";
 }
 /**
  * A jumper's piece on a block (v0.9 E375): a plug-in bridge, red, in the terminals' centre channel on its level's step
@@ -928,7 +932,7 @@ export const levelStep = (i: number, n: number, d: number): { f0: number; f1: nu
 /**
  * A block of levels' own parts (v0.9 E361): each level's two screws on its own step, its field side's and its panel
  * side's; its colour on its step; its fuse (a carrier, its window red while it's blown) or its knife on its own step;
- * and every level's number on the marker in the middle, upper first.
+ * and every level's number on the marker in the middle, the lower first (ruled 24 Dec 2026, 09:45).
  */
 function levelsOnSteps(b: StripBit, x0: number, x1: number, at: (f: number) => number, d: number, r: number): Solid[] {
   const out: Solid[] = [];
@@ -948,8 +952,8 @@ function levelsOnSteps(b: StripBit, x0: number, x1: number, at: (f: number) => n
       out.push(box(cx - b.w * 0.18, at(g0 + (g1 - g0) * 0.3), z + d * 0.18, cx + b.w * 0.18, at(g0 + (g1 - g0) * 0.7), z + d * 0.18 + 0.2, "#22272b", { shows: `blown${l.n ?? ""}`, on: "#ff2d20" }));
     } else if (l.type === "disconnect") out.push(box(cx - b.w * 0.16, at(g0), z, cx + b.w * 0.16, at(g1), z + d * 0.1, TONE.orange));
   });
-  // The marker in the middle, its numbers upper first.
-  const says = b.lv!.slice(0, n).map((l) => l.says);
+  // The marker in the middle, its numbers the lower first (09:45: the lower level takes the lower number).
+  const says = b.lv!.slice(0, n).map((l) => l.says).reverse();
   const size = Math.min(2.2, (b.w * 1.45) / Math.max(1, ...says.map((t) => t.length)), (b.h * 0.32) / (says.length * 1.4));
   const span = says.length * size * 1.4;
   out.push(box(x0 + 0.1, at(0.5) - span / 2 - 0.6, d, x1 - 0.1, at(0.5) + span / 2 + 0.6, d + 0.3, TONE.white));
@@ -974,8 +978,8 @@ export function stripModel(s: Size, bits: readonly StripBit[]): Solid[] {
     const d = s.d;
     x += b.w;
     if (b.kind !== "block") {
-      const tall = b.kind === "plate" ? 0.98 : b.kind === "clamp" ? 0.8 : 1.02;
-      out.push(prism([[at(0.04), BACK], [at(0.04), d * 0.5], [at(0.3), d * tall], [at(0.7), d * tall], [at(0.96), d * 0.5], [at(0.96), BACK]], [x0, x1], b.kind === "plate" ? "#8f979d" : TONE.slate, { axis: "x" }));
+      const tall = b.partition ? 1.12 : b.kind === "plate" ? 0.98 : b.kind === "clamp" ? 0.8 : 1.02;
+      out.push(prism([[at(0.04), BACK], [at(0.04), d * 0.5], [at(0.3), d * tall], [at(0.7), d * tall], [at(0.96), d * 0.5], [at(0.96), BACK]], [x0, x1], b.partition ? "#5f666b" : b.kind === "plate" ? "#8f979d" : TONE.slate, { axis: "x" }));
       if (b.kind === "clamp") out.push(...screw((x0 + x1) / 2, at(b.says ? 0.62 : 0.5), d * tall, Math.min(2.4, b.w * 0.28)));
       // The strip's own marker, its tag on it: a carrier's, or a clamp's that holds it (v0.9 E179).
       if (b.kind === "carrier" || (b.kind === "clamp" && b.says)) {
@@ -998,6 +1002,10 @@ export function stripModel(s: Size, bits: readonly StripBit[]): Solid[] {
     const mirror = steps.slice(0, -1).filter((_, i) => i < steps.length - 2).reverse().map(([y, z]) => [2 * at(0.5) - y, z] as [number, number]);
     out.push(prism([...steps, ...mirror], [x0, x1], c, { axis: "x" }));
     if (earth) out.push(box(x0 - 0.02, at(0.3), BACK + 2, x0 + (x1 - x0) * 0.45, at(0.7), d + 0.1, TONE.yellow));
+    // Its warning cover (v0.9 E408): yellow, a flash symbol's ground; a clip-on or a group's over its middle, a flash
+    // marker a small one by its marker.
+    if (b.cover === "marker") out.push(box(x0 + 0.3, at(0.36), d + 0.3, x1 - 0.3, at(0.42), d + 0.8, TONE.yellow));
+    else if (b.cover) out.push(box(b.cover === "group" ? x0 - 0.12 : x0 + 0.2, at(0.27), d + 0.4, b.cover === "group" ? x1 + 0.12 : x1 - 0.2, at(0.73), d + 1.2, TONE.yellow));
     const r = Math.min(2.3, b.w * 0.3);
     out.push(...bridges(b, x - b.w, x, at, d));
     if (b.levels > 1 && b.lv?.length) {

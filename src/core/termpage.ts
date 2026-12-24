@@ -1,6 +1,7 @@
 /**
  * A block's page and a strip's, as the property grid's rows (v0.9 E404, E405, ruled 23 Dec 2026). A block's page goes
- * down its hierarchy (11:50), each category narrowing it: *1 · Family*, *2 · Size*, *3 · Levels*, *4 · Level n*,
+ * down its hierarchy (11:50), each category narrowing it: *1 · Family*, *2 · Size*, *3 · Levels*, *4 · Level* (a stacked
+ * block's *4 · Lower level* and the rest, the lower first: 09:45),
  * *5 · Finish*, *The block it comes to*, *Place*. What's its strip's is marked so (□); a block's own overrides ■.
  * Suggestions are never applied or checked (V3); marks are offered, never refusals (V24, V26). The grid itself knows
  * nothing of terminals (`grid.ts`): these are its rows, and `applyRow` is what a change to one does.
@@ -10,7 +11,7 @@ import type { Project, StripSettings, TermBlock, TermConn, TermConnection, TermC
 import { TERMINAL_COLOURS } from "./devices";
 import { TERMINAL_CSS } from "./models3d";
 import { FN_WORDS, TERM_SIZES, blockName, grownLevels, impossible, sizeKey, stackOf, termMarks, termSize } from "./termrules";
-import { levelConns, levelNumbers, stripBlocks, stripSettingsOf, terminalFn, type PlacedStrip } from "./strips";
+import { coverOff, levelConns, levelName, levelNumbers, levelsLowerFirst, stripBlocks, stripSettingsOf, terminalFn, type PlacedStrip } from "./strips";
 import { CONN_LABELS, potentials } from "./termtable";
 import { displayTag } from "./tags";
 import { wireSize } from "./conductors";
@@ -126,11 +127,12 @@ export function blockRows(project: Project, ps: PlacedStrip, b: TermBlock, railN
         options: ["1", "2", "3"].map((v) => asIs({ value: v, label: v }, String(b.levels.length), () => impossible({ levels: grownLevels(fns, Number(v), conn, size).map((fn) => ({ fn })) }))),
       },
       from: "here",
-      why: "One to three levels, upper first: each its own function and connections. A level added takes the function that makes a catalogued stack where one does.",
+      why: "One to three levels, each its own function and connections, listed the lower first: a block's lower level takes the lower number (ruled 24 Dec 2026). A level added takes the function that makes a catalogued stack where one does.",
     },
   ];
-  b.levels.forEach((l, n) => {
-    const cat = `4 · Level ${n + 1}`;
+  for (const n of levelsLowerFirst(b.levels.length)) {
+    const l = b.levels[n]!;
+    const cat = levelCategory(b.levels.length, n);
     const term = els.get(levelNumbers(l)[0] ?? "");
     const drawn = term && term.symbol === "terminal" ? terminalFn(term) : undefined;
     rows.push({
@@ -171,10 +173,10 @@ export function blockRows(project: Project, ps: PlacedStrip, b: TermBlock, railN
       });
     }
     rows.push({ id: `L${n}.jumpers`, category: cat, label: "Jumpers", value: "", shown: jumpersOn(ps, b, n), editor: { kind: "read" }, why: "Jumpers are made in the table: J on picked rows (v0.9 E402)." });
-  });
+  }
   rows.push(
     { id: "colour", category: "5 · Finish", label: "Colour", value: b.colour ?? st.colour, editor: { kind: "colour", options: COLOURS }, from: b.colour ? "here" : "the strip's", why: "Beige is the standard; any other is usually to order (C7). Green and yellow is an earth block's, by its function." },
-    { id: "cover", category: "5 · Finish", label: "Cover", value: b.cover ?? "", editor: { kind: "select", options: COVERS }, from: "here", why: "A warning cover, the designer's: a clip-on cover over a screw, a flash marker in the marker slot, or a cover across a group (v0.9 E408)." },
+    { id: "cover", category: "5 · Finish", label: "Cover", value: b.cover ?? "", editor: { kind: "select", options: COVERS.map((o) => (o.value && coverOff(o.value as TermCover, conn) && o.value !== b.cover ? { ...o, off: `Not on this block: ${coverOff(o.value as TermCover, conn)}` } : o)) }, from: "here", why: "A warning cover, the designer's: a clip-on cover over a screw, a flash marker in the marker slot, or a cover across a group (v0.9 E408)." },
     { id: "note", category: "5 · Finish", label: "Note", value: b.note ?? "", editor: { kind: "text", placeholder: "none" }, from: "here", why: "A note: what a spare is provision for (C5)." },
   );
   const stack = stackOf(b.levels.map((l) => l.fn), conn, size);
@@ -187,6 +189,9 @@ export function blockRows(project: Project, ps: PlacedStrip, b: TermBlock, railN
   );
   return rows;
 }
+
+/** A level's category on a block's page: *4 · Level*, or a stacked block's by its place (*4 · Lower level*). */
+export const levelCategory = (levels: number, n: number): string => (levels === 1 ? "4 · Level" : `4 · ${levelName(levels, n)} level`);
 
 /** The jumpers on a block's level, by name, as its row reads them. */
 function jumpersOn(ps: PlacedStrip, b: TermBlock, level: number): string {
@@ -207,7 +212,7 @@ export function blockNotes(project: Project, b: TermBlock): Record<string, strin
   const out: Record<string, string> = { "1 · Family": b.connection ? "" : "the strip's", "2 · Size": b.size ? "" : "the strip's", "The block it comes to": "read only" };
   b.levels.forEach((l, n) => {
     const p = pot(levelNumbers(l)[0]);
-    if (p) out[`4 · Level ${n + 1}`] = p.name;
+    if (p) out[levelCategory(b.levels.length, n)] = p.name;
   });
   return out;
 }

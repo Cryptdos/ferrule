@@ -17,6 +17,9 @@
     onchange,
     onstep,
     onlink,
+    droppable,
+    ondragrow,
+    ondroprow,
     label = "Properties",
   }: {
     rows: GridRow[];
@@ -29,6 +32,13 @@
     onchange: (id: string, value: string) => void;
     onstep?: (value: string) => void;
     onlink?: (to: string) => void;
+    /**
+     * A row something can be dropped on, while something's dragged (a number on a connection's row, v0.9 E401): lit, and
+     * its drag and drop said back. The grid doesn't know what's dragged.
+     */
+    droppable?: (r: GridRow) => boolean;
+    ondragrow?: (r: GridRow, e: DragEvent) => void;
+    ondroprow?: (r: GridRow, e: DragEvent) => void;
     /** What it's called to a screen reader. */
     label?: string;
   } = $props();
@@ -125,7 +135,19 @@
 
 {#snippet row(r: GridRow)}
   {@const mk = markOf(r)}
-  <div class="row" class:picked={picked === r.id} class:indent={r.indent} role="row" tabindex="-1" onclick={() => (picked = r.id)} onkeydown={(e) => e.key === "Enter" && (picked = r.id)}>
+  {@const drop = !!droppable?.(r)}
+  <div
+    class="row"
+    class:picked={picked === r.id}
+    class:indent={r.indent}
+    class:lit={drop}
+    role="row"
+    tabindex="-1"
+    onclick={() => (picked = r.id)}
+    onkeydown={(e) => e.key === "Enter" && (picked = r.id)}
+    ondragover={(e) => drop && ondragrow?.(r, e)}
+    ondrop={(e) => drop && ondroprow?.(r, e)}
+  >
     <span class="label" role="rowheader" title={r.label}>{r.label}</span>
     <span class="value" role="gridcell">{@render value(r)}</span>
     <span class="mark" title={mk?.title ?? ""}>{mk?.t ?? ""}</span>
@@ -374,6 +396,10 @@
     font-size: 11px;
     padding: 0 4px;
     white-space: nowrap;
+  }
+  .row.lit {
+    box-shadow: inset 0 0 0 1px var(--accent);
+    background: var(--picked);
   }
   .pill {
     border-radius: 9px;

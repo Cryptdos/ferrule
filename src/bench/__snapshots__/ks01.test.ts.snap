@@ -107,8 +107,8 @@ exports[`KS-01 sheet 6 and the whole project: Check its findings, as the benchma
   "info: Left side: rail 1: 70 of 200 mm used (35%), 1 device",
   "info: Backplate C1: rail 1: 0 of 300 mm used (0%), 0 devices",
   "info: Backplate C2: U#'s 100 mm clear below has trunking in it",
-  "info: Backplate C2: rail 3: 312.9 of 330 mm used (95%), 4 devices and 1 strip",
-  "info: Backplate C2: rail 3: 5% spare, less than 20%",
+  "info: Backplate C2: rail 3: 316.9 of 330 mm used (96%), 4 devices and 1 strip",
+  "info: Backplate C2: rail 3: 4% spare, less than 20%",
   "info: Backplate C2: rail 5: 0 of 28 mm used (0%), 0 devices",
   "info: Backplate C2: rail 6: 0 of 20 mm used (0%), 0 devices",
   "info: Backplate C2: rail 7: 0 of 15 mm used (0%), 0 devices",
@@ -117,7 +117,7 @@ exports[`KS-01 sheet 6 and the whole project: Check its findings, as the benchma
   "info: Backplate C2: rail 4: 68.2 of 100 mm used (68%), 1 strip",
   "info: Backplate C2: rail 2: 94 of 96 mm used (98%), 3 devices",
   "info: Backplate C2: rail 2: 2% spare, less than 20%",
-  "info: Backplate C2: rail 9: 108.1 of 150 mm used (72%), 3 strips",
+  "info: Backplate C2: rail 9: 151.9 of 200 mm used (76%), 4 strips",
   "info: Wall C1|C2: left face: rail 1: 0 of 200 mm used (0%), 0 devices",
 ]
 `;

@@ -155,6 +155,10 @@ export const KEYS = [
   { id: "strip-gap", on: ["strip-table"], key: "G", does: "a gap, under the picked row" },
   { id: "strip-delete", on: ["strip-table"], key: "Del", does: "take the picked rows out" },
   { id: "strip-move", on: ["strip-table"], key: "↑ ↓", does: "move the pick" },
+  // Its numbers list and cells (v0.9 E401, 16:20, 16:33): numbers dropped onto connections, or typed in a cell.
+  { id: "strip-num-run", on: ["strip-table"], key: "Shift+click", does: "pick a run of numbers in the list, from the last one picked", mods: ["shift"] },
+  { id: "strip-num-add", on: ["strip-table"], key: "Ctrl+click", does: "add a number to the run picked, or take it away", mods: ["ctrl"] },
+  { id: "strip-cell-type", on: ["strip-table"], key: "Click a connection", does: "type its number: ↵ places it, Tab the next connection, Esc leaves it" },
 ] as const satisfies readonly KeyRow[];
 
 export type KeyId = (typeof KEYS)[number]["id"];

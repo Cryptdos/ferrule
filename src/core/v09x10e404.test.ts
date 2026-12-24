@@ -62,7 +62,7 @@ describe("v0.9 E404: the grid knows nothing of what it's of (13:23)", () => {
 describe("v0.9 E404: a block's page, down its hierarchy (11:50)", () => {
   test("a plain block: Family, Size, Levels, its level, Finish, the block it comes to and Place, the strip's marked so", () => {
     const { rows } = rowsOf(ks, "X0", 6);
-    expect(gridCategories(rows)).toEqual(["1 · Family", "2 · Size", "3 · Levels", "4 · Level 1", "5 · Finish", "The block it comes to", "Place"]);
+    expect(gridCategories(rows)).toEqual(["1 · Family", "2 · Size", "3 · Levels", "4 · Level", "5 · Finish", "The block it comes to", "Place"]);
     expect(row(rows, "connection")).toMatchObject({ value: "push", from: "the strip's", hint: PUSH_HINT });
     expect(row(rows, "size")).toMatchObject({ value: "2.5", from: "the strip's" });
     expect(row(rows, "size").editor.kind).toBe("steps");
@@ -76,9 +76,9 @@ describe("v0.9 E404: a block's page, down its hierarchy (11:50)", () => {
     expect(rows.some((x) => x.id === "L0.f2")).toBe(false);
     expect(row(rows, "L0.p1").shown).toBe("free");
   });
-  test("a stacked block: a category a level, upper first, each with its function", () => {
+  test("a stacked block: a category a level, the lower first (09:45), each by its place, with its function", () => {
     const { rows } = rowsOf(ks, "X19", 1);
-    expect(gridCategories(rows).filter((c) => c.startsWith("4 ·"))).toEqual(["4 · Level 1", "4 · Level 2", "4 · Level 3"]);
+    expect(gridCategories(rows).filter((c) => c.startsWith("4 ·"))).toEqual(["4 · Lower level", "4 · Middle level", "4 · Upper level"]);
     expect(["L0.fn", "L1.fn", "L2.fn"].map((id) => row(rows, id).value)).toEqual(["feed", "disconnect", "feed"]);
   });
   test("a blue block is marked exotic; X19's middle-level knife is speculative (09:19), its grey exotic, its three levels discouraged", () => {
@@ -164,8 +164,9 @@ describe("v0.9 E404: what a change on the page does, on every block picked, one 
     const made = splitIntoCommon(p, w.page, w.rail, "X6", b.id);
     const bs = stripBlocks(strip(p, "X6").rs);
     expect(made.length).toBe(2);
-    expect(bs.slice(4).map((x) => x.levels.map((l) => l.fn))).toEqual([["fuse"], ["feed"]]);
-    expect(bs.slice(4).map((x) => x.levels[0]!.on)).toEqual(nums);
+    // The lower level's block first (09:45), so the numbers read on along the strip.
+    expect(bs.slice(4).map((x) => x.levels.map((l) => l.fn))).toEqual([["feed"], ["fuse"]]);
+    expect(bs.slice(4).map((x) => x.levels[0]!.on)).toEqual([...nums].reverse());
   });
   test("nothing is refused for a mark: a screw block in a push-in strip is set, and only marked", () => {
     const p = clone(ks);

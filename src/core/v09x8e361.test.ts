@@ -38,10 +38,10 @@ describe("v0.9 E361: a strip's numbers on one line, a block's levels stacked on 
     expect(b.words[0]!.at).toBeLessThan(b.words[1]!.at);
     expect(b.words[1]!.at - b.words[0]!.at).toBeGreaterThan(m("25-51", line.size));
   });
-  test("in 3D each level its own screws, colour and knife on its own step; every number on the middle marker, upper first", () => {
+  test("in 3D each level its own screws, colour and knife on its own step; every number on the middle marker, the lower first (09:45)", () => {
     const bit: StripBit = { kind: "block", w: 5.2, h: 80, levels: 3, type: "plain", says: "41-9", lv: [{ type: "plain", says: "41-9", colour: "#8c949a" }, { type: "disconnect", says: "41-14", colour: "#8c949a" }, { type: "plain", says: "41-19", colour: "#2b62b8" }] };
     const ss = flat(stripModel({ w: 5.2, h: 80, d: 60 }, [bit]));
-    expect(words(ss)).toEqual(["41-9", "41-14", "41-19"]);
+    expect(words(ss)).toEqual(["41-19", "41-14", "41-9"]);
     // Six screws' heads (steel rounds), two a level.
     expect(ss.filter((s) => s.t === "turned" && s.c === "#c9cdd1").length).toBe(6);
     // The knife on the middle level's step.

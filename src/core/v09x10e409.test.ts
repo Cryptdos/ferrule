@@ -1,0 +1,37 @@
+import { describe, expect, test } from "bun:test";
+import { buildKs01 } from "../bench/ks01";
+import { placedStrips } from "./strips";
+import { railTakes, railView } from "./termtable";
+
+/** v0.9 E409: What this rail takes (ruled 13:25, V16): a read-only fold at the Terminals window's foot. */
+const ks = buildKs01(null).project;
+const viewOf = (name: string) => {
+  const ps = placedStrips(ks).find((q) => q.rs.strip === name)!;
+  return railView(ks, ps.page, ps.rail);
+};
+
+describe("v0.9 E409: What this rail takes", () => {
+  test("every strip on the rail counted: blocks by stack and size, brackets, plates, markers, jumpers by ways, fuse plugs, covers, in that order", () => {
+    const t = railTakes(ks, viewOf("X6"));
+    const what = t.map((l) => l.what);
+    const at = (s: string) => what.findIndex((w) => w.startsWith(s));
+    expect(at("Terminal block")).toBe(0);
+    expect(at("End bracket")).toBeGreaterThan(what.filter((w) => w.startsWith("Terminal block")).length - 1);
+    expect(at("End plate")).toBeGreaterThan(at("End bracket"));
+    expect(at("Number markers")).toBeGreaterThan(at("End plate"));
+    expect(at("Jumper")).toBeGreaterThan(at("Number markers"));
+    expect(at("Fuse plugs")).toBeGreaterThan(at("Jumper"));
+    expect(at("Warning")).toBeGreaterThan(at("Fuse plugs"));
+    // Rail 9: X19, X6, X7 and X21, each run two brackets (X19's gap makes three runs of brackets with its two blocks).
+    expect(t.find((l) => l.what === "End bracket, 8 mm")!.n).toBe(10);
+    expect(t.find((l) => l.what === "Number markers")!.n).toBe(15);
+    expect(t.find((l) => l.what === "Fuse plugs")!.n).toBe(1);
+    expect(t.find((l) => l.what === "Terminal block, push-in, 2.5 mm², feed-through")!.n).toBe(4);
+  });
+  test("X0's rail: its partition plates and its covers, and a colour said by name", () => {
+    const t = railTakes(ks, viewOf("X0"));
+    expect(t.find((l) => l.what === "Partition plate, 2 mm")!.n).toBe(2);
+    expect(t.filter((l) => l.what.startsWith("Warning")).map((l) => l.n)).toEqual([1, 1]);
+    expect(railTakes(ks, viewOf("X19")).some((l) => l.what.endsWith(", grey"))).toBe(true);
+  });
+});

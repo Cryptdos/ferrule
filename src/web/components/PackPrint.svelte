@@ -7,7 +7,7 @@
    * arrow, the way up it's fitted (E378), is drawn here as on screen.
    */
   import { CAP_HEIGHT, textWidth } from "../../core/textwidth";
-  import { blockLine } from "../../core/stripnums";
+  import { blockLine, lowerFirst } from "../../core/stripnums";
   import { cornersIn, platePath } from "../../core/plateshape";
   import type { Project } from "../../core/model";
   import { buildPack, cellLines, dimLevels, ovalCentres, placeNumbers, PACK_NO_R, PACK_ROW, RAIL_LIST, railColumns, DIM_GAP, DIM_STEP, type PackDim, type PackItem, type PackMark, type PackPage, type PackRow, type PackRun, type StripStep } from "../../core/buildpack";
@@ -74,15 +74,20 @@
     const k = Math.min((STRIP_L.w - PACK_WHERE.w - 3) / area.w, h / area.h);
     return { x: STRIP_L.x, y: y0, k, top };
   }
-  /** A piece's line in the strip's picture (v0.9 E361), its jumpers beside its levels' numbers (v0.9 E375). */
+  /**
+   * A piece's line in the strip's picture (v0.9 E361), its jumpers beside its levels' numbers (v0.9 E375): its levels the
+   * lower first (09:45), so `lvl` gives a jumper's place in that order.
+   */
   function packLine(st: StripStep, i: number, w: number) {
     const q = st.pic[i]!;
-    const lvl = (j: { from: number; foot: number }) => Math.max(0, Math.round(j.foot * (st.pic[j.from]?.levels ?? 1)) - 1);
-    const words = q.kinds.map((_, n) => q.tags[n] ?? "");
+    const n0 = q.kinds.length;
+    const level = (j: { from: number; foot: number }) => Math.max(0, Math.round(j.foot * (st.pic[j.from]?.levels ?? 1)) - 1);
+    const lvl = (j: { from: number; foot: number }) => n0 - 1 - level(j);
+    const words = lowerFirst(q.kinds.map((_, n) => q.tags[n] ?? ""));
     const room = words.reduce((a, t) => a + textWidth(t, 1), 0) + 0.6 * Math.max(0, words.length - 1);
     const size = Math.min(T, w * 0.8, (STRIP_PIC.h * 0.5) / Math.max(0.1, room));
-    const jumped = q.kinds.map((_, n) => st.jumpers.some((j) => i >= j.from && i <= j.to && lvl(j) === n));
-    return { size, bl: blockLine({ words, kinds: q.kinds, along: Math.min(w, 4.5), jumped, deep: STRIP_PIC.h }, size, true, textWidth), lvl };
+    const jumped = lowerFirst(q.kinds.map((_, n) => st.jumpers.some((j) => i >= j.from && i <= j.to && level(j) === n)));
+    return { size, bl: blockLine({ words, kinds: lowerFirst(q.kinds), along: Math.min(w, 4.5), jumped, deep: STRIP_PIC.h }, size, true, textWidth), lvl };
   }
   function stripPic(st: StripStep): { xs: number[]; k: number; w: number } {
     const total = st.pic.reduce((a, q) => a + q.w, 0) || 1;
@@ -878,11 +883,12 @@
         {@const x = sp.xs[i]!}
         {@const w = q.w * sp.k}
         <g class="sp {q.at}">
-          <rect class="sp-body {q.kind}" {x} y={py} width={w} height={STRIP_PIC.h} />
+          <!-- A partition plate stands proud of the strip, top and foot (v0.9 E406). -->
+          <rect class="sp-body {q.kind}" class:partition={q.partition} {x} y={q.partition ? py - 1.6 : py} width={w} height={q.partition ? STRIP_PIC.h + 3.2 : STRIP_PIC.h} />
           {#if q.kinds.length}
-            <!-- Its numbers on one line along its middle (v0.9 E361), turned to read along it, its levels end to end, upper
-                 first nearest its top, a short line between; a level's fuse or knife against its own number, the upper's
-                 above and a lower's below, the knife a blade along the block. -->
+            <!-- Its numbers on one line along its middle (v0.9 E361), turned to read along it, its levels end to end, the
+                 lower first nearest its top (09:45), a short line between; a level's fuse or knife against its own number,
+                 the knife a blade along the block. -->
             {@const pl = packLine(st, i, w)}
             {@const size = pl.size}
             {@const bl = pl.bl}
@@ -1197,6 +1203,9 @@
   .now .sp-body.clamp,
   .now .sp-body.plate {
     fill: #5f6469;
+  }
+  .now .sp-body.partition {
+    fill: #3d4246;
   }
   .now .sp-body.carrier {
     fill: #fff;
