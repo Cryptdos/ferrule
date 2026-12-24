@@ -91,7 +91,8 @@ describe("E87: the 3D view keeps its camera when the layout changes", () => {
 describe("E129: the 3D view can be tiled", () => {
   test("it's one of the windows that go in a tile, and 3D… on Panel's bar opens and closes it", () => {
     const d = src("docking.svelte.ts");
-    expect(d).toContain('"view3d"] as const');
+    // One of the dockable windows (the Terminals window after it since v0.9 E400).
+    expect(d).toMatch(/DOCKABLE = \[[^\]]*"view3d"[^\]]*\] as const/);
     expect(d).toContain('view3d: "Panel in 3D",');
     const e = src("components/EditorView.svelte");
     expect(e).toContain('onclick={() => toggle("view3d")}');

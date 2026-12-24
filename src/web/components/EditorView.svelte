@@ -61,6 +61,7 @@
   import type { Asset } from "../../core/model";
   import type { Shot } from "../../core/shots";
   import Panel3dWindow, { VIEW3D_KEYS } from "./Panel3dWindow.svelte";
+  import TerminalsWindow from "./TerminalsWindow.svelte";
   import { packPictures } from "../scene3d";
   import SuppliesDialog from "./SuppliesDialog.svelte";
   import ExpectationsDialog from "./ExpectationsDialog.svelte";
@@ -147,7 +148,7 @@
   });
   /** Open windows: they don't block the drawing, and several can be open at once. */
   watchUpdates();
-  type DialogName = "panel" | "expectations" | "todraw" | "table" | "distribution" | "checks" | "schedules" | "templates" | "renumber" | "devices" | "settings" | "place" | "project" | "chars" | "view3d";
+  type DialogName = "panel" | "expectations" | "todraw" | "table" | "distribution" | "checks" | "schedules" | "templates" | "renumber" | "devices" | "settings" | "place" | "project" | "chars" | "view3d" | "strips";
   const open: Partial<Record<DialogName, boolean>> = editor.open;
   /** Windows in tiles (design-v0.3 §7), and where a dragged window would go. */
   const inTile = $derived(new Set(leaves(editor.tiles).flatMap((l) => (l.content.type === "window" ? [l.content.name] : []))));
@@ -489,6 +490,24 @@
     const tile = editor.windowTile(name);
     if (tile) editor.closeTile(tile);
     else open[name] = !open[name];
+  }
+
+  /**
+   * Panel's *Terminals…* (v0.9 E400): the Terminals window on the rail picked (or the rail of a strip picked), else the
+   * first rail with a strip on the surface in view, else its first rail. Open, it closes.
+   */
+  function openTerminals() {
+    if (open.strips) return toggle("strips");
+    const pg = editor.page;
+    const items = pg.gaItems ?? [];
+    const pickedRail = items.find((it) => it.kind === "rail" && editor.selection.includes(it.id));
+    const fromStrip = editor.selection.map((id) => /^strip:([^:]+):(.+)$/.exec(id)).find(Boolean);
+    const rail = pickedRail ?? (fromStrip ? items.find((it) => it.id === fromStrip[1]) : undefined) ?? items.find((it) => it.kind === "rail" && it.strips?.length) ?? items.find((it) => it.kind === "rail");
+    if (rail) editor.openStrips(pg.id, rail.id, fromStrip?.[2] ?? "");
+    else {
+      editor.stripsOn = null;
+      open.strips = true;
+    }
   }
 
   /** *Place on a sheet…* (v0.9 E159): to that Layout sheet, or a new one, in Annotate, with the picture held for its box. */
@@ -917,6 +936,8 @@
         <LabelButton icon="ga" label="Panel…" active={!!open.panel} onclick={() => toggle("panel")} title="The panel's settings in one place: its enclosure, its rules of thumb, its panel data and build notes" />
         <LabelButton icon="schedules" label="Schedules" active={!!open.schedules} onclick={toggleSchedules} title="Terminal and cable schedules, and the bill of materials" />
         <LabelButton icon="place" label="Place parts…" active={!!open.place} onclick={() => toggle("place")} title="Parts from the schematic not on the panel yet: pick one, then click where it goes" />
+        <!-- The Terminals window (v0.9 E400): the picked rail's strips, else the first rail with one, as a table. -->
+        <LabelButton icon="terminals" label="Terminals…" active={!!open.strips} onclick={openTerminals} title="A rail's terminal strips as a table, the one place they're edited, with the rail under it in 2D and 3D: the picked rail's, else the first with a strip" />
         {#if editor.page.surface}
           <!-- The surface's own (v0.9 E97): nothing opened them on the panel's canvas, where a surface has no row in Sheets. -->
           <LabelButton icon="gear" label="Properties" active={gaSelected || editor.sheetSettings} onclick={() => (gaSelected || editor.sheetSettings ? closeProps() : ((editor.sheetSettings = true), editor.propsAsk++))} title="What's picked, or with nothing picked the surface itself: its size, its scale on paper, whether it's locked in place" />
@@ -1075,6 +1096,8 @@
     <DevicesWindow {editor} onclose={() => toggle("devices")} />
   {:else if name === "chars"}
     <CharsWindow {editor} onclose={() => toggle("chars")} />
+  {:else if name === "strips"}
+    <TerminalsWindow {editor} onclose={() => toggle("strips")} />
   {/if}
 {/snippet}
 <!-- Each Design view's own buttons (v0.8 E348), drawn in its list's or its page's head. Templates and Import points are

@@ -177,6 +177,8 @@
         {#if fill.overlaps.length}{fill.overlaps.length} overlap{fill.overlaps.length === 1 ? "s" : ""}.{/if}
         {#if fill.overhang.length}{fill.overhang.length} run{fill.overhang.length === 1 ? "s" : ""} off the end.{/if}
       </p>
+      <!-- Its strips in the Terminals window (v0.9 E400), the one place they're edited. -->
+      <button onclick={() => editor.openStrips(ip.id, one.id)} title="This rail's terminal strips as a table, the rail under it in 2D and 3D">Terminals…</button>
     {/if}
     {#if one.kind === "dim" && one.dim}
       {@const dim = one.dim}

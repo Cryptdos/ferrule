@@ -30,7 +30,8 @@ export const docking = $state<{
 // *Characters and fields* (v0.8 E334) moves, minimises and tiles as the others do.
 // The panel in 3D (v0.9 E129) tiles beside the panel, and follows it as it's worked on.
 // The Panel window (v0.9 E14) moves and tiles as the Supplies window does.
-export const DOCKABLE = ["todraw", "templates", "schedules", "table", "distribution", "expectations", "checks", "place", "project", "settings", "devices", "chars", "panel", "view3d"] as const;
+// The Terminals window (v0.9 E400) moves and tiles too: a strip's table, worked beside the panel.
+export const DOCKABLE = ["todraw", "templates", "schedules", "table", "distribution", "expectations", "checks", "place", "project", "settings", "devices", "chars", "panel", "view3d", "strips"] as const;
 type DockableName = (typeof DOCKABLE)[number];
 export const isDockable = (name: string): name is DockableName => (DOCKABLE as readonly string[]).includes(name);
 
@@ -50,4 +51,5 @@ export const WINDOW_TITLES: Record<DockableName, string> = {
   chars: "Characters and fields",
   panel: "Panel",
   view3d: "Panel in 3D",
+  strips: "Terminals",
 };

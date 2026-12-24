@@ -246,6 +246,16 @@ export class Editor {
    */
   splitting: { after: string } | null = $state(null);
   /**
+   * The *Terminals* window's rail and strip (v0.9 E400): opened from Panel's *Terminals…* or a rail's in Properties, on
+   * one of its strips (by name; "" for the first). Not saved.
+   */
+  stripsOn: { page: string; rail: string; strip: string } | null = $state(null);
+  /** Open the Terminals window (v0.9 E400) on a rail, at one of its strips. */
+  openStrips(page: string, rail: string, strip = ""): void {
+    this.stripsOn = { page, rail, strip };
+    this.open.strips = true;
+  }
+  /**
    * A rail the 3D view is framed on (v0.9 E403: the Terminals window's *3D…*), the rest of the panel faint, and the
    * piece picked there. Null, the whole panel as it was. Not saved.
    */
