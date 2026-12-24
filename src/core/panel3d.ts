@@ -310,7 +310,7 @@ function stripBits(project: Project, ps: PlacedStrip): StripBit[] {
           return { level: j.level, first: span[0]?.id === b.id, last: span[span.length - 1]?.id === b.id };
         })
       : [];
-    return { kind: "block", w: p.w, h: p.h, levels: Math.max(1, Math.min(3, levels.length)), type: typeOf(levels[0]?.fn ?? "feed"), says: tagOf(first), ...(first ? { n: nums.indexOf(first) + 1 } : {}), ...(colour ? { colour } : {}), ...(lv ? { lv } : {}), ...(jump.length ? { jump } : {}) };
+    return { kind: "block", w: p.w, h: p.h, levels: Math.max(1, Math.min(3, levels.length)), type: typeOf(levels[0]?.fn ?? "feed"), says: tagOf(first), ...(first ? { n: nums.indexOf(first) + 1 } : {}), ...(colour ? { colour } : {}), ...(lv ? { lv } : {}), ...(b?.cover ? { cover: b.cover } : {}), ...(jump.length ? { jump } : {}) };
   });
 }
 

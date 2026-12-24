@@ -60,7 +60,9 @@ describe("v0.9 E24: a long strip carries on, on the next page, under its step's 
     expect(new Set(pages.map((p) => p.step)).size).toBe(1);
     const lines = pages.flatMap((p) => p.strip!.lines);
     expect(lines.map((l) => l.no)).toEqual(lines.map((_, i) => i + 1));
-    // A line a piece as it's built: its brackets and its plates, now one round each fused block, among them.
-    expect(lines).toHaveLength(placedStrips(project).find((ps) => ps.rs.strip === "X0")!.pieces.length);
+    // A line a piece as it's built: its brackets and its plates, now one round each fused block, among them; and a line
+    // of its own for a cover across a group, after its last block (v0.9 E408: X0's across L2 and L3).
+    expect(lines.filter((l) => !l.what.startsWith("Warning cover")).length).toBe(placedStrips(project).find((ps) => ps.rs.strip === "X0")!.pieces.length);
+    expect(lines.filter((l) => l.what.startsWith("Warning cover")).length).toBe(1);
   });
 });

@@ -19,10 +19,11 @@
   import { gridMerged } from "../../core/grid";
   import { CONN_LABELS, CONNS, railTitle, railView, tableRows, type TableRow } from "../../core/termtable";
   import { applyBlockRow, applyStripRow, blockMarks, blockNotes, blockRows, stripDefault, stripRows } from "../../core/termpage";
-  import { addStripPiece, generateFromNumbers, moveStripPieces, newStripOnRail, placeNumbers, removeStripPieces, setStripDefault, setStripGap, splitIntoCommon, stripInNumberOrder, takeNumberOff } from "../../core/ops";
+  import { addCovers, addStripPiece, generateFromNumbers, moveStripPieces, newStripOnRail, placeNumbers, removeStripPieces, setStripDefault, setStripGap, splitIntoCommon, stripInNumberOrder, takeNumberOff } from "../../core/ops";
   import { cellOffers, dropSaid, generatedBlocks, numberGoes, stripNumbers, type GeneratedBlock, type NumberTarget, type StripNumber } from "../../core/termnums";
   import type { GridRow } from "../../core/grid";
-  import type { TermConn } from "../../core/model";
+  import type { TermConn, TermCover } from "../../core/model";
+  import { COVER_WORDS } from "../../core/strips";
   import { placedNumbers, placedStrips, stripBlocks, stripNames, stripTerminals } from "../../core/strips";
   import { FN_WORDS, TERM_SIZES, sizeKey, stackOf } from "../../core/termrules";
   import { CONDUCTOR_CSS } from "../../core/models3d";
@@ -386,6 +387,15 @@
     gen = null;
   }
 
+  // --- *Add cover* on the blocks picked (E408, 16:04): the designer's, never offered or added by itself ---
+  let coverOpen = $state(false);
+  function cover(form: TermCover | null) {
+    coverOpen = false;
+    let r = { covered: 0, skipped: 0 };
+    if (apply((p) => (r = addCovers(p, at().page, at().rail, strip, pickedBlocks.map((b) => b.id), form))) && r.skipped)
+      numsNote = `${r.skipped} block${r.skipped === 1 ? "" : "s"} picked can't take a ${form ? COVER_WORDS[form].toLowerCase() : "cover"}: left as they were`;
+  }
+
   // --- Dropped on a connection's row in a block's page as well (16:20) ---
   const pageTarget = (r: GridRow): NumberTarget | null => {
     const m = /^L(\d)\.(f1|f2|p1|p2)$/.exec(r.id);
@@ -551,7 +561,7 @@
                 >
                   <span class="grip" aria-hidden="true">{pc && r.kind !== "level" ? "⋮⋮" : ""}</span>
                   <span class="no">{r.no ?? ""}</span>
-                  <span class="kind" class:lv={r.kind === "level"}>{r.what}{#if r.byItself}<span class="tag" title="Put in by a rule: it goes when what brought it goes">by itself</span>{/if}{#if r.notMade}<span class="spec" title="Speculative: {r.notMade}. Its figures are estimated; it may be in a catalogue we don't know">speculative</span>{/if}{#if r.impossible}<span class="spec imp" title="Impossible: {r.impossible}. Kept as it is; it can't be copied or made the default">impossible</span>{/if}</span>
+                  <span class="kind" class:lv={r.kind === "level"}>{r.what}{#if r.byItself}<span class="tag" title="Put in by a rule: it goes when what brought it goes">by itself</span>{/if}{#if r.notMade}<span class="spec" title="Speculative: {r.notMade}. Its figures are estimated; it may be in a catalogue we don't know">speculative</span>{/if}{#if r.impossible}<span class="spec imp" title="Impossible: {r.impossible}. Kept as it is; it can't be copied or made the default">impossible</span>{/if}{#if r.cover}<span class="tag cov" title="Its warning cover, the designer's (v0.9 E408)">{COVER_WORDS[r.cover].toLowerCase()}</span>{/if}{#if r.said}<span class="said" title="Its note">{r.said}</span>{/if}</span>
                   {#if r.kind === "gap"}
                     <span class="span">
                       <input type="number" min="0" step="0.5" value={r.len} aria-label="The gap's length" onchange={(e) => apply((p) => setStripGap(p, at().page, at().rail, strip, r.key, Number(e.currentTarget.value)))} /> mm
@@ -585,7 +595,7 @@
                           >{:else if c.tag}<span class="num" class:worked={c.worked} title={c.worked ? "Worked out: the boundary terminal's panel end" : ""}>{c.tag}</span>{:else}<span class="free">free</span>{/if}</span
                       >
                     {/each}
-                    <span class="pot">{#if r.potential}<span class="chip" style:background={potColour(r.potential.colour)} style:color={inkOn(potColour(r.potential.colour))}>{r.potential.name}</span>{/if}</span>
+                    <span class="pot">{#if r.potential}<span class="chip" style:background={potColour(r.potential.colour)} style:color={inkOn(potColour(r.potential.colour))}>{r.potential.name}</span>{/if}{#if r.mains}<span class="mains" title="Mains: its numbers reach a low-voltage supply. A warning cover is yours to add: Add cover">mains</span>{/if}</span>
                     <span class="jmp">{jumpersOf(r)}</span>
                   {:else}
                     <span class="span note">{r.note ?? ""}</span>
@@ -626,6 +636,19 @@
               />
             </div>
             <div class="acts">
+              {#if !showStrip && pickedBlocks.length}
+                <span class="more">
+                  <button aria-haspopup="menu" aria-expanded={coverOpen} onclick={() => (coverOpen = !coverOpen)} title="A warning cover on every block picked that takes it, in one go: yours to add, never added by itself">Add cover ▾</button>
+                  {#if coverOpen}
+                    <div class="menu" role="menu">
+                      {#each ["clip", "marker", "group"] as const as f (f)}
+                        <button role="menuitem" onclick={() => cover(f)} title={f === "clip" ? "Over a screw block's screw" : f === "marker" ? "A flash-symbol marker in a push-in block's marker slot" : "One cover across push-in blocks next to each other"}>{COVER_WORDS[f]}</button>
+                      {/each}
+                      <button role="menuitem" onclick={() => cover(null)}>No cover</button>
+                    </div>
+                  {/if}
+                </span>
+              {/if}
               {#if !showStrip && one}
                 <button onclick={() => apply((p) => setStripDefault(p, strip, one))} title="What + and D put in from now: this block's levels and setup, no numbers">Make it the strip's default</button>
                 {#if splittable}<button onclick={() => apply((p) => void splitIntoCommon(p, at().page, at().rail, strip, one.id))} title="A common block a level, side by side in its place, each level's numbers with it">Split into common blocks</button>{/if}
@@ -886,6 +909,23 @@
   }
   .offers button.hi {
     background: var(--picked);
+  }
+  .mains {
+    margin-left: 4px;
+    padding: 0 4px;
+    border-radius: 3px;
+    background: var(--warn-bg);
+    color: var(--warn);
+    font-size: 10px;
+  }
+  .tag.cov {
+    border-color: var(--warn);
+    color: var(--warn);
+  }
+  .said {
+    margin-left: 6px;
+    color: var(--text-3);
+    font-style: italic;
   }
   .genb .dim {
     color: var(--text-3);

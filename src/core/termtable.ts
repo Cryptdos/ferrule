@@ -4,8 +4,8 @@
  * edited (16:48); the rail only draws from it, and a click there picks the row. Nothing here checks the arrangement
  * (V32): the window has no validation and no Check (10:55).
  */
-import type { Conductor, Distribution, Element, GaItem, Page, Project, RailStrip, TermBlock, TermConn, TermLevel } from "./model";
-import { blockSetup, builtExtent, levelConns, levelName, levelPlace, levelsLowerFirst, placedStrips, stackWords, stripBuilt, stripSettingsOf, type BuiltPiece, type PlacedStrip } from "./strips";
+import type { Conductor, Distribution, Element, GaItem, Page, Project, RailStrip, TermBlock, TermConn, TermCover, TermLevel } from "./model";
+import { blockBand, blockSetup, builtExtent, levelConns, levelName, levelPlace, levelsLowerFirst, numberBand, placedStrips, stackWords, stripBuilt, stripSettingsOf, type BuiltPiece, type PlacedStrip } from "./strips";
 import { FN_WORDS, impossible, madeAs } from "./termrules";
 import { displayTag } from "./tags";
 import { railNumber, surfaceName } from "./ga";
@@ -59,6 +59,12 @@ export interface TableRow {
   notMade?: string;
   /** Why a block already there (an old file's) is impossible (09:14, 09:30, 09:33): its row says so. It's kept. */
   impossible?: string;
+  /** Mains (v0.9 E408, 16:04): a block's or a level's numbers reach a low-voltage supply, so a cover's the designer's to add. */
+  mains?: true;
+  /** Its warning cover (v0.9 E408), where it has one. */
+  cover?: TermCover;
+  /** A block's note (C5: what a spare is provision for). */
+  said?: string;
   /** Where it is along the rail and how long, mm, as the rail draws it. */
   at: number;
   w: number;
@@ -87,6 +93,9 @@ export function potentials(project: Project): (id: string | undefined) => Potent
     return no ? { name: no } : undefined;
   };
 }
+
+/** A level's numbers, by element id. */
+const levelNumbersOf = (l: Pick<TermLevel, "on">): string[] => CONNS.map((c) => l.on?.[c]).filter((x): x is string => !!x);
 
 /** A level's cells, field side first, by the connections it has. */
 function cellsOf(l: TermLevel, els: Map<string, Element>, project: Project): TableCell[] {
@@ -141,19 +150,23 @@ export function tableRows(project: Project, ps: Pick<PlacedStrip, "rs" | "pieces
     const not = madeAs(b, setup.connection, setup.size);
     const imp = impossible(b);
     const notMade = imp ? { impossible: imp } : not ? { notMade: not } : {};
+    // Mains by its numbers' supply (16:04), its cover and its note (E408).
+    const band = numberBand(project);
+    const lvOf = (l: TermLevel) => l.fn !== "earth" && levelNumbersOf(l).some((id) => band(id) === "lv");
+    const finish = { ...(blockBand(b, band) === "lv" ? { mains: true as const } : {}), ...(b.cover ? { cover: b.cover } : {}), ...(b.note ? { said: b.note } : {}) };
     if (b.levels.length === 1) {
       const l = b.levels[0]!;
       const potential = pot(levelFirst(l));
-      out.push({ key: b.id, kind: "block", no: String(p.no), what: FN_WORDS[l.fn], cells: cellsOf(l, els, project), ...(potential ? { potential } : {}), block: b.id, level: 0, ...notMade, ...base });
+      out.push({ key: b.id, kind: "block", no: String(p.no), what: FN_WORDS[l.fn], cells: cellsOf(l, els, project), ...(potential ? { potential } : {}), block: b.id, level: 0, ...notMade, ...finish, ...base });
       return;
     }
-    out.push({ key: b.id, kind: "block", no: String(p.no), what: stackWords(b.levels.map((l) => l.fn)), note: `${b.levels.length} levels`, block: b.id, ...notMade, ...base });
+    out.push({ key: b.id, kind: "block", no: String(p.no), what: stackWords(b.levels.map((l) => l.fn)), note: `${b.levels.length} levels`, block: b.id, ...notMade, ...finish, ...base });
     // A sub-row a level, the lower first (ruled 24 Dec 2026, 09:45: the lower level takes the lower number), each named
     // by its place, as the stack's name says them upper first.
     for (const n of levelsLowerFirst(b.levels.length)) {
       const l = b.levels[n]!;
       const potential = pot(levelFirst(l));
-      out.push({ key: `${b.id}.${n}`, kind: "level", no: `${p.no}.${levelPlace(b.levels.length, n)}`, what: `${levelName(b.levels.length, n)} · ${FN_WORDS[l.fn]}`, cells: cellsOf(l, els, project), ...(potential ? { potential } : {}), block: b.id, level: n, ...base });
+      out.push({ key: `${b.id}.${n}`, kind: "level", no: `${p.no}.${levelPlace(b.levels.length, n)}`, what: `${levelName(b.levels.length, n)} · ${FN_WORDS[l.fn]}`, cells: cellsOf(l, els, project), ...(potential ? { potential } : {}), ...(lvOf(l) ? { mains: true as const } : {}), block: b.id, level: n, ...base });
     }
   });
   return out;

@@ -909,6 +909,8 @@ export interface StripBit {
   jump?: { level: number; first: boolean; last: boolean }[];
   /** A partition plate (v0.9 E406): standing proud of the blocks, out from the plate as well as across it. */
   partition?: true;
+  /** Its warning cover (v0.9 E408): a clip-on cover over its middle, a flash marker in its marker slot, or a group's. */
+  cover?: "clip" | "marker" | "group";
 }
 /**
  * A jumper's piece on a block (v0.9 E375): a plug-in bridge, red, in the terminals' centre channel on its level's step
@@ -1000,6 +1002,10 @@ export function stripModel(s: Size, bits: readonly StripBit[]): Solid[] {
     const mirror = steps.slice(0, -1).filter((_, i) => i < steps.length - 2).reverse().map(([y, z]) => [2 * at(0.5) - y, z] as [number, number]);
     out.push(prism([...steps, ...mirror], [x0, x1], c, { axis: "x" }));
     if (earth) out.push(box(x0 - 0.02, at(0.3), BACK + 2, x0 + (x1 - x0) * 0.45, at(0.7), d + 0.1, TONE.yellow));
+    // Its warning cover (v0.9 E408): yellow, a flash symbol's ground; a clip-on or a group's over its middle, a flash
+    // marker a small one by its marker.
+    if (b.cover === "marker") out.push(box(x0 + 0.3, at(0.36), d + 0.3, x1 - 0.3, at(0.42), d + 0.8, TONE.yellow));
+    else if (b.cover) out.push(box(b.cover === "group" ? x0 - 0.12 : x0 + 0.2, at(0.27), d + 0.4, b.cover === "group" ? x1 + 0.12 : x1 - 0.2, at(0.73), d + 1.2, TONE.yellow));
     const r = Math.min(2.3, b.w * 0.3);
     out.push(...bridges(b, x - b.w, x, at, d));
     if (b.levels > 1 && b.lv?.length) {

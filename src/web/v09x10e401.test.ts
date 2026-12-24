@@ -46,3 +46,14 @@ describe("v0.9 E407: Generate from numbers… at the window's head", () => {
     expect(win).toContain("Take {gen.ticked.length}");
   });
 });
+
+describe("v0.9 E408: Add cover on the blocks picked; mains marked by supply", () => {
+  test("a menu of the three forms and No cover, in one go; mains, a cover and a note shown on a row", () => {
+    expect(win).toContain("Add cover ▾");
+    expect(win).toContain("addCovers(p, at().page, at().rail, strip, pickedBlocks.map((b) => b.id), form)");
+    expect(win).toContain('{#each ["clip", "marker", "group"] as const as f (f)}');
+    expect(win).toContain('<span class="mains"');
+    expect(win).toContain('<span class="tag cov"');
+    expect(win).toContain('<span class="said"');
+  });
+});
