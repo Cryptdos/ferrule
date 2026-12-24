@@ -546,15 +546,15 @@
   - **Ruled 18:05:** the list on E383's parent list, with *Compact* (P21) and its columns named (*Name*, *What it is*, *Used by*, Check); a device's page as rows for E404's grid, in its categories (*What it is*, *Electrical*, *Size and print*, *Terminals*, *Notes and pictures*, and the rest it has), everything it edits today kept.
   - *To look at once built:* the Devices window, *Compact* on and off; a relay's page.
 
-- [ ] **E416. Check: a search, and its kinds as chips with counts.** *Feature (N11). `ChecksDialog.svelte`, `CHECK_GROUP_NAMES` (`checks.ts`).* Drawn in `n11-check.png`, its left half.
+- [x] **E416. Check: a search, and its kinds as chips with counts.** *Built: PR 582.* *Feature (N11). `ChecksDialog.svelte`, `CHECK_GROUP_NAMES` (`checks.ts`).* Drawn in `n11-check.png`, its left half.
   - **Ruled 18:05:** a search at its head, by tag, text or sheet; its kinds (*Wiring*, *Numbering and tags*, *Supplies and loads*, *Devices*, *Plant and controller*, *Network*, *Panel*) as chips with counts that follow the search (P2), and as headings that fold, with their counts; its levels as now. *As found:* Check was looked at only as one of Design's windows in the Design review (E319); this is its search (*weren't we updating Check?*).
   - *To look at once built:* KS-01's Check, *R1-* searched.
 
-- [ ] **E417. Supplies: each row's lines under its name.** *Feature (N11). `SuppliesDialog.svelte`.* Drawn in `n11-check.png`, its right half, which shows only the change.
+- [x] **E417. Supplies: each row's lines under its name.** *Built: PR 582.* *Feature (N11). `SuppliesDialog.svelte`.* Drawn in `n11-check.png`, its right half, which shows only the change.
   - **Ruled 18:05:** each list row shows its lines' names and numbers under its name, each with its colour (*L 1 · N 2*, *24V 3 · 0V 4*), so a line is found from the list. Everything else in Supplies is kept as now (18:12): its page, its settings, its *Switched by* (and E396's *Through*).
   - *To look at once built:* KS-01's Supplies list.
 
-- [ ] **E418. *To draw*: a list and a page.** *Feature (N11). `ToDrawView.svelte` (one column of rows by plant, network and equipment).* Drawn in `n11-todraw.png`.
+- [x] **E418. *To draw*: a list and a page.** *Built: PR 582.* *Feature (N11). `ToDrawView.svelte` (one column of rows by plant, network and equipment).* Drawn in `n11-todraw.png`.
   - **Ruled 18:05,** as Supplies has it: the list by plant, network and equipment (field plant, panel plant, modules, network runs, equipment), with what's left, ● left or ✓ drawn, and *Place* on each; the page, the picked plant's points: their IO badges in their colours, their channels and ways, what each needs placing and where it's been placed, with *Place* for what's left. Everything *To draw* does today is kept.
   - *To look at once built:* KS-01's *To draw*, a fan picked.
 

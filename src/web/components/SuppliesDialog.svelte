@@ -53,6 +53,8 @@
   const sup = $derived(editor.project.supplies.find((s) => s.id === picked));
   let setUp = $state(false);
   let menu = $state(false);
+  /** A supply's lines for its list row (v0.9 E417): its own in its system's order, then those switched from them. */
+  const linesOf = (id: string) => [...conductorsOf(editor.project, id), ...editor.project.distributions.filter((d) => d.supply === id && d.from)];
   /** Its conductors' next free tags, as New supply says them. */
   const nextTags = $derived.by(() => {
     const used = new Set(editor.project.distributions.map((d) => d.tag));
@@ -189,7 +191,9 @@
       {#each editor.project.supplies as s (s.id)}
         <button class="pt-srow" class:picked={picked === s.id} onclick={() => (picked = s.id)}>
           <span class="sname"><strong>{s.name}</strong></span>
-          <span class="dots">{#each conductorsOf(editor.project, s.id) as d (d.id)}<Swatch code={d.colour} size={10} />{/each}</span>
+          <!-- Its lines under its name (v0.9 E417), each its name and number in its colour, so a line is found from the list:
+               its own, then those switched from them. -->
+          <span class="lines">{#each linesOf(s.id) as d, i (d.id)}{#if i}<span class="sep">·</span>{/if}<span class="line" title="{d.name}{d.tag !== undefined ? `, wire number ${d.tag}` : ''}{d.from ? ', switched' : ''}"><Swatch code={d.colour} size={9} />{d.name}{#if d.tag !== undefined}{" "}<span class="num">{d.tag}</span>{/if}</span>{/each}</span>
           <span class="pt-ssub">{s.voltage ? `${s.voltage} V` : "no voltage yet"} · {systemOf(s.system).label}</span>
         </button>
       {:else}
@@ -362,6 +366,28 @@
 </Modal>
 
 <style>
+  /* A supply's lines under its name (v0.9 E417): the row's width, wrapping where they're many. */
+  .lines {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 5px;
+    font-size: 12px;
+    color: var(--text-2);
+  }
+  .lines .line {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+  .lines .num {
+    color: var(--text);
+    font-weight: 600;
+  }
+  .lines .sep {
+    color: var(--text-3);
+  }
   .sview {
     display: grid;
     grid-template-columns: 280px minmax(0, 1fr);

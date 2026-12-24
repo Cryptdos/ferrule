@@ -841,6 +841,58 @@ export function otherSection(project: Project, el: Element): { other: PlantSecti
   return at ? { other, at } : { other };
 }
 
+/** A view's place as *To draw*'s page gives it (v0.9 E418): its sheet and its column. */
+export interface DrawnAt {
+  sheet: number;
+  column: number;
+}
+const placeOf = (v: ViewAt): DrawnAt => ({ sheet: v.page.number, column: columnOf(v.el.pos[0]) });
+
+/** A module's channels each with where a view of it draws that channel (v0.9 E418): none, not drawn yet. */
+export function channelsDrawn(project: Project, item: PlantItem): { channel: IoPoint; at?: DrawnAt }[] {
+  const runs = moduleRuns(project, item);
+  return (item.points ?? []).map((channel, i) => {
+    const r = runs.find((x) => x.run && i >= x.run.first && i < x.run.first + x.run.count);
+    return r ? { channel, at: placeOf(r.at) } : { channel };
+  });
+}
+
+/** Where a plant's point is drawn (v0.9 E418): the view of its section, and its channel on its module's view. */
+export interface PointDrawn {
+  point: IoPoint;
+  /** Its section where the plant has two (v0.8 E112): Power for a ticked supply point's, Controls for the rest. */
+  section?: PlantSection;
+  /** Where the view that draws it is; unset while it isn't, or while it has no terminals to draw. */
+  at?: DrawnAt;
+  /** Its channel where it's on one, and where its module's view draws that channel. */
+  channel?: { module: PlantItem; name: string; at?: DrawnAt };
+}
+
+/**
+ * Each of a plant's points with what draws it (v0.9 E418, *To draw*'s page): a point is drawn by the view of its
+ * section, or by the plant's one view where it has no Power section, and its wires land on its channel, drawn by its
+ * module's view. A point with no terminals is drawn by none.
+ */
+export function pointsDrawn(project: Project, item: PlantItem): PointDrawn[] {
+  const power = powerTerminals(item);
+  const drawn = sectionsDrawn(project, item);
+  return (item.points ?? []).map((point) => {
+    const section: PlantSection | undefined = power ? (point.pins.length && point.pins.every((t) => power.has(t)) ? "power" : "controls") : undefined;
+    const view = point.pins.length ? drawn.get(section ?? "controls") : undefined;
+    const out: PointDrawn = { point };
+    if (section) out.section = section;
+    if (view) out.at = placeOf(view);
+    const ref = point.channel;
+    const m = ref ? project.plant.find((x) => x.id === ref.module && x.module) : undefined;
+    if (ref && m) {
+      const i = (m.points ?? []).findIndex((c) => c.name === ref.point);
+      const at = i >= 0 ? channelsDrawn(project, m)[i]?.at : undefined;
+      out.channel = at ? { module: m, name: ref.point, at } : { module: m, name: ref.point };
+    }
+    return out;
+  });
+}
+
 /** Why another view of plant or a module isn't placed (v0.8 E88, E112, v0.9 E227): where it's drawn. */
 export function plantDrawnOnce(project: Project, item: PlantItem): string {
   if (item.module) return moduleDrawnWhere(project, item);

@@ -34,7 +34,28 @@
   $effect(() => {
     if (kind !== "all" && (counts[kind] === 0 || (kind === "info" && settings.hideInfo))) kind = "all";
   });
-  const findings = $derived(kind === "all" ? all : all.filter((f) => f.level === kind));
+  /**
+   * Its search (v0.9 E416, N11, ruled 23 Dec 2026 18:05): a tag, words or a sheet (*R1-*, *no device*, *sheet 4*); its
+   * kinds as chips with counts that follow it (P2), one picked or all; its levels as before.
+   */
+  let q = $state("");
+  let pickedKind = $state("");
+  const matches = (f: Finding) => {
+    const t = q.trim().toLowerCase();
+    if (!t) return true;
+    const sheet = /^(?:sheet\s*)?(\d+)$/.exec(t);
+    if (sheet && sheetOf(f) === Number(sheet[1])) return true;
+    return f.message.toLowerCase().includes(t);
+  };
+  const searched = $derived(all.filter(matches));
+  const leveled = $derived(kind === "all" ? searched : searched.filter((f) => f.level === kind));
+  /** Each kind's count, following the search and the level (P2). */
+  const kindCounts = $derived(Object.fromEntries(CHECK_GROUP_NAMES.map((n) => [n, leveled.filter((f) => (f.group ?? groupOf(f)) === n).length])) as Record<string, number>);
+  // A kind picked that empties goes back to all, as a level does.
+  $effect(() => {
+    if (pickedKind && !kindCounts[pickedKind]) pickedKind = "";
+  });
+  const findings = $derived(pickedKind ? leveled.filter((f) => (f.group ?? groupOf(f)) === pickedKind) : leveled);
   const KINDS = [
     ["all", "All"],
     ["error", "Errors"],
@@ -166,12 +187,23 @@
 <Modal title="Check" store="checks" width={960} {onclose}><div class="inline">{@render body()}</div></Modal>
 
 {#snippet body()}
+  <!-- Its search and its kinds as chips (v0.9 E416), over its levels. -->
+  <div class="find">
+    <input type="search" placeholder="Find a tag, words or a sheet…" bind:value={q} aria-label="Find a tag, words or a sheet" />
+    {#if q.trim()}<span class="showing">{searched.length} of {all.length} found</span>{/if}
+  </div>
+  <div class="kinds" role="group" aria-label="Its kinds">
+    <button class="kchip" class:on={!pickedKind} onclick={() => (pickedKind = "")}>All kinds</button>
+    {#each CHECK_GROUP_NAMES as n (n)}
+      <button class="kchip" class:on={pickedKind === n} disabled={!kindCounts[n]} onclick={() => (pickedKind = pickedKind === n ? "" : n)}>{n} <span class="kn">{kindCounts[n]}</span></button>
+    {/each}
+  </div>
   <div class="tabs counts" role="group" aria-label="Show">
     {#each KINDS as [k, name] (k)}
       {@const n = k === "all" ? all.length : counts[k]}
       <button class={k} class:active={kind === k} disabled={k !== "all" && (n === 0 || (k === "info" && settings.hideInfo))} title={k === "all" ? countFindings(all) : undefined} onclick={() => (kind = k)}>{name} <span class="n">{n}</span></button>
     {/each}
-    {#if kind !== "all"}<span class="showing">Showing {findings.length} of {all.length}</span>{/if}
+    {#if kind !== "all" || pickedKind || q.trim()}<span class="showing">Showing {findings.length} of {all.length}</span>{/if}
     <label class="hide"
       ><input
         type="checkbox"
@@ -183,7 +215,7 @@
       /> Hide info</label
     >
   </div>
-  {#if every.length === 0}<p class="summary">No problems found.</p>{:else if all.length === 0}<p class="summary">No errors or warnings.</p>{/if}
+  {#if every.length === 0}<p class="summary">No problems found.</p>{:else if all.length === 0}<p class="summary">No errors or warnings.</p>{:else if !findings.length}<p class="summary">Nothing found for “{q.trim()}”{pickedKind ? ` in ${pickedKind}` : ""}.</p>{/if}
   {#if fresh.length}
     <h4 class="group new">New <span class="gn">{countsText(fresh)}</span></h4>
     <ul>
@@ -205,6 +237,35 @@
 {/snippet}
 
 <style>
+  /* Its search and its kinds' chips (v0.9 E416). */
+  .find {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .find input {
+    flex: 1;
+  }
+  .kinds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: 6px;
+  }
+  .kchip {
+    border-radius: 12px;
+    padding: 1px 9px;
+    font-size: 12px;
+  }
+  .kchip.on {
+    border-color: var(--accent);
+    background: var(--picked);
+    color: var(--accent);
+  }
+  .kchip .kn {
+    color: var(--text-3);
+  }
   /* In the fly-out's place (v0.8 E348): the levels as chips, Errors tinted red and Warnings amber; each finding's level a pill. */
   .inline .counts {
     flex-wrap: wrap;
