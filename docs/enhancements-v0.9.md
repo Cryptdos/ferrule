@@ -427,7 +427,7 @@
     - **a terminal deleted in Draft** leaves its connection empty and the block where it is: nothing moves or closes up by itself (V8, R31).
   - *To look at once built:* KS-01: a boundary number dropped (its field and its dashed panel end), a ring's four numbers on one four-connection block, a run of numbers dropped.
 
-- [ ] **E402. Jumpers made in the window, as lanes.** *Feature (V32, V13). The table's* Jumpers *column, the rail, `strips.ts`.* Drawn in `v2-loose-b3.png` (your sketch of 17:13).
+- [x] **E402. Jumpers made in the window, as lanes.** *Built: PR 577.* *Feature (V32, V13). The table's* Jumpers *column, the rail, `strips.ts`.* Drawn in `v2-loose-b3.png` (your sketch of 17:13).
   - **Ruled 17:23,** with 12:54, 14:58 and 16:16:
     - **made in the window:** *J* on picked rows makes one where the blocks can take it. J1 to J5 are the editor's physics, held once; J2 is worded by what it's for (14:58): the blocks, and any between, of one form factor, so the channels line up. J6 is struck (12:54): a tooth out is fine;
     - **drawn as a lane** beside the rows it spans, as a branch graph is: a dot where it bridges, a ring where its tooth is out, a plain line past a row on another level. Every lane is the jumper's red, as the rail draws it; a lane is reused down the strip where spans don't meet; each jumper is named at its head (*J1 · ch 1*);
