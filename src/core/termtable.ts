@@ -1,0 +1,224 @@
+/**
+ * The *Terminals* window's table and rail as data (v0.9 E400, E403, ruled 23 Dec 2026): every piece of a strip on its
+ * rail a row, in rail order, and the whole rail to scale with what else is on it. The table is the one place a strip is
+ * edited (16:48); the rail only draws from it, and a click there picks the row. Nothing here checks the arrangement
+ * (V32): the window has no validation and no Check (10:55).
+ */
+import type { Conductor, Distribution, Element, GaItem, Page, Project, RailStrip, TermBlock, TermConn, TermLevel } from "./model";
+import { blockSetup, builtExtent, levelConns, placedStrips, stackWords, stripBuilt, stripSettingsOf, type BuiltPiece, type PlacedStrip } from "./strips";
+import { FN_WORDS, impossible, madeAs } from "./termrules";
+import { displayTag } from "./tags";
+import { railNumber, surfaceName } from "./ga";
+import { conductorsOnWires } from "./supplies";
+
+/** A level's connections, in the table's order: a block's two sides, named by role (17:08). */
+export const CONNS: readonly TermConn[] = ["f1", "f2", "p1", "p2"];
+export const CONN_LABELS: Record<TermConn, string> = { f1: "Field 1", f2: "Field 2", p1: "Panel 1", p2: "Panel 2" };
+
+/** A level's potential, as its first number's wire says it: its line and number (*0V 4*), else the wire's number. */
+export interface Potential {
+  name: string;
+  /** Its line's core colour code (*Bu*), where it's on a line that has one. */
+  colour?: string;
+}
+
+/** One connection's cell: whether the block has it (🚫 where it hasn't), and the number on it, by its terminal. */
+export interface TableCell {
+  conn: TermConn;
+  has: boolean;
+  id?: string;
+  tag?: string;
+}
+
+/** A row of the table (16:33): a piece on the rail, or a stacked block's level under it (17:29). */
+export interface TableRow {
+  /** What a pick is keyed by: a block's or a gap's id, a level as `<block>.<n>`, a bracket or plate by its place. */
+  key: string;
+  kind: "bracket" | "plate" | "block" | "level" | "gap";
+  /** A block's number, 1 to n left to right; a level's *8.1*; none for brackets, plates and gaps (16:52). */
+  no?: string;
+  /** Its *Kind*: *Feed-through*, *Fused / Feed-through*, *Level 1 · Fused*, *End bracket*, *Gap*. */
+  what: string;
+  /** Put in by a rule (v0.9 E406): it says *by itself*, and goes when what brought it goes. */
+  byItself?: true;
+  /** What a row put in by a rule is there for, said across its connections: *block 7 dictates it: the profile changes*. */
+  note?: string;
+  /** A one-level block's or a level's four connections. */
+  cells?: TableCell[];
+  potential?: Potential;
+  /** The block a row is, or is a level of. */
+  block?: string;
+  /** A level row's level, 0 the upper. */
+  level?: number;
+  /** A gap's length, mm. */
+  len?: number;
+  /** Why a block is speculative as it stands (ruled 24 Dec 2026, 09:19, 09:25): its row says so. It's allowed. */
+  notMade?: string;
+  /** Why a block already there (an old file's) is impossible (09:14, 09:30, 09:33): its row says so. It's kept. */
+  impossible?: string;
+  /** Where it is along the rail and how long, mm, as the rail draws it. */
+  at: number;
+  w: number;
+}
+
+/** Each terminal's wire, by the terminal's element id. */
+function wiresOf(project: Project): Map<string, Conductor> {
+  const out = new Map<string, Conductor>();
+  for (const c of project.conductors) for (const [e] of c.terminals) if (!out.has(e)) out.set(e, c);
+  return out;
+}
+
+/** A line as its wires are marked (as Simulate says it, v0.9 E396): its name and number, or its name alone where it marks them. */
+const lineSaid = (d: Distribution) => (d.markWithName || d.tag === undefined ? d.name : `${d.name} ${d.tag}`);
+
+/** Each terminal's potential, by its element id: what the table's *Potential* shows and the rail's bands colour. */
+export function potentials(project: Project): (id: string | undefined) => Potential | undefined {
+  const wires = wiresOf(project);
+  const lines = conductorsOnWires(project);
+  return (id) => {
+    const c = id ? wires.get(id) : undefined;
+    if (!c) return undefined;
+    const d = lines.get(c.id)?.[0]?.dist;
+    if (d) return { name: lineSaid(d), ...(d.colour ? { colour: d.colour } : {}) };
+    const no = c.number.trim();
+    return no ? { name: no } : undefined;
+  };
+}
+
+/** A level's cells, field side first, by the connections it has. */
+function cellsOf(l: TermLevel, els: Map<string, Element>, project: Project): TableCell[] {
+  const has = new Set(levelConns(l));
+  return CONNS.map((conn) => {
+    const id = l.on?.[conn];
+    const el = id ? els.get(id) : undefined;
+    return { conn, has: has.has(conn), ...(id ? { id, tag: el ? displayTag(el, project) : "?" } : {}) };
+  });
+}
+
+/** The first number on a level, by its terminal's element id. */
+export const levelFirst = (l: Pick<TermLevel, "on">): string | undefined => CONNS.map((c) => l.on?.[c]).find(Boolean);
+
+/**
+ * A strip's rows (v0.9 E400), in rail order: its end brackets and plates (*by itself*, with what brought each), its
+ * blocks numbered 1 to n, a stacked one with a row a level under it, and its gaps by their lengths.
+ */
+export function tableRows(project: Project, ps: Pick<PlacedStrip, "rs" | "pieces">): TableRow[] {
+  const els = new Map(project.pages.flatMap((pg) => (pg.ga ? [] : pg.elements.map((e) => [e.id, e] as const))));
+  const pot = potentials(project);
+  const group = stripSettingsOf(project, ps.rs.strip).group;
+  const out: TableRow[] = [];
+  ps.pieces.forEach((p, i) => {
+    const base = { at: p.at, w: p.w };
+    if (p.kind === "bracket") {
+      out.push({ key: `bracket:${i}`, kind: "bracket", what: "End bracket", byItself: true, note: group ? `${ps.rs.strip} on it as the group marker, the strip's setting` : "", ...base });
+      return;
+    }
+    if (p.kind === "plate") {
+      const left = [...ps.pieces.slice(0, i)].reverse().find((q) => q.kind === "block");
+      const next = ps.pieces[i + 1];
+      const why = next?.kind === "block" ? "the profile changes" : "it closes the run";
+      out.push({ key: `plate:${i}`, kind: "plate", what: "End plate", byItself: true, note: left?.no ? `block ${left.no} dictates it: ${why}` : why, ...base });
+      return;
+    }
+    if (p.kind === "gap" && p.piece?.kind === "gap") {
+      out.push({ key: p.piece.id, kind: "gap", what: "Gap", len: p.piece.len, ...base });
+      return;
+    }
+    const b = p.piece as TermBlock | undefined;
+    if (!b || b.kind !== "block") return;
+    const setup = blockSetup(project, ps.rs.strip, b);
+    const not = madeAs(b, setup.connection, setup.size);
+    const imp = impossible(b);
+    const notMade = imp ? { impossible: imp } : not ? { notMade: not } : {};
+    if (b.levels.length === 1) {
+      const l = b.levels[0]!;
+      const potential = pot(levelFirst(l));
+      out.push({ key: b.id, kind: "block", no: String(p.no), what: FN_WORDS[l.fn], cells: cellsOf(l, els, project), ...(potential ? { potential } : {}), block: b.id, level: 0, ...notMade, ...base });
+      return;
+    }
+    out.push({ key: b.id, kind: "block", no: String(p.no), what: stackWords(b.levels.map((l) => l.fn)), note: `${b.levels.length} levels`, block: b.id, ...notMade, ...base });
+    b.levels.forEach((l, n) => {
+      const potential = pot(levelFirst(l));
+      out.push({ key: `${b.id}.${n}`, kind: "level", no: `${p.no}.${n + 1}`, what: `Level ${n + 1} · ${FN_WORDS[l.fn]}`, cells: cellsOf(l, els, project), ...(potential ? { potential } : {}), block: b.id, level: n, ...base });
+    });
+  });
+  return out;
+}
+
+/** Something else on a rail (v0.9 E403): a part, or another strip, along it from the rail's start, mm. */
+export interface RailOther {
+  id: string;
+  label: string;
+  from: number;
+  to: number;
+  /** Another strip's name, where it's a strip. */
+  strip?: string;
+}
+
+/** The whole rail (v0.9 E403), to scale: its length, its strips, what else is on it, and the stretches left free. */
+export interface RailView {
+  rail: GaItem;
+  page: Page;
+  /** *Rail 5 · Backplate C2*. */
+  name: string;
+  length: number;
+  upright: boolean;
+  strips: PlacedStrip[];
+  others: RailOther[];
+  free: { from: number; to: number }[];
+  used: number;
+}
+
+/** A layout item's tag: its part's, its plant's, or none. */
+function itemTag(project: Project, it: GaItem): string {
+  const id = it.refs?.[0];
+  if (id)
+    for (const pg of project.pages) {
+      const el = pg.elements.find((e) => e.id === id);
+      if (el) return displayTag(el, project);
+    }
+  const plant = it.module ? project.plant.find((x) => x.id === it.module) : undefined;
+  return plant?.tag ?? "";
+}
+
+/** A rail's name as the layout and the pack say it (v0.9 E390): *Rail 5 · Backplate C2*. */
+export const railTitle = (project: Project, page: Page, rail: GaItem): string => [`Rail ${railNumber(page, rail)}`, page.ga ? surfaceName(project, page) : page.title].filter(Boolean).join(" · ");
+
+/** A rail as the window's lower pane draws it (v0.9 E403): drawn from the table and the layout, nothing edited on it. */
+export function railView(project: Project, page: Page, rail: GaItem): RailView {
+  const upright = rail.upright === true;
+  const length = upright ? rail.h : rail.w;
+  const strips = placedStrips(project, page).filter((q) => q.rail.id === rail.id);
+  const cx = rail.x + rail.w / 2;
+  const cy = rail.y + rail.h / 2;
+  const others: RailOther[] = [];
+  for (const it of page.gaItems ?? []) {
+    if (it.kind !== "device") continue;
+    const on = upright ? Math.abs(it.x + it.w / 2 - cx) < 1 && it.y + it.h > rail.y && it.y < rail.y + rail.h : Math.abs(it.y + it.h / 2 - cy) < 1 && it.x + it.w > rail.x && it.x < rail.x + rail.w;
+    if (!on) continue;
+    const from = upright ? it.y - rail.y : it.x - rail.x;
+    others.push({ id: it.id, label: itemTag(project, it), from, to: from + (upright ? it.h : it.w) });
+  }
+  const spans = [...others.map((o) => [o.from, o.to] as const), ...strips.map((q) => { const e = builtExtent(q.pieces); return [e.from, e.from + e.w] as const; })]
+    .map(([a, b]) => [Math.max(0, a), Math.min(length, b)] as const)
+    .filter(([a, b]) => b > a)
+    .sort((a, b) => a[0] - b[0]);
+  const free: { from: number; to: number }[] = [];
+  let x = 0;
+  let used = 0;
+  for (const [a, b] of spans) {
+    if (a > x + 0.05) free.push({ from: x, to: a });
+    used += Math.max(0, b - Math.max(a, x));
+    x = Math.max(x, b);
+  }
+  if (length > x + 0.05) free.push({ from: x, to: length });
+  return { rail, page, name: railTitle(project, page, rail), length, upright, strips, others, free, used: Math.round(used * 10) / 10 };
+}
+
+/** A strip on a rail, as placed, by the rail's id and the strip's name. */
+export function placedOn(project: Project, railId: string, strip: string): PlacedStrip | undefined {
+  return placedStrips(project).find((q) => q.rail.id === railId && q.rs.strip === strip);
+}
+
+/** A strip's built pieces again, for one just changed. */
+export const builtOf = (project: Project, rs: RailStrip): BuiltPiece[] => stripBuilt(project, rs);

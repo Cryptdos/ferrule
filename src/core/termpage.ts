@@ -1,0 +1,309 @@
+/**
+ * A block's page and a strip's, as the property grid's rows (v0.9 E404, E405, ruled 23 Dec 2026). A block's page goes
+ * down its hierarchy (11:50), each category narrowing it: *1 · Family*, *2 · Size*, *3 · Levels*, *4 · Level n*,
+ * *5 · Finish*, *The block it comes to*, *Place*. What's its strip's is marked so (□); a block's own overrides ■.
+ * Suggestions are never applied or checked (V3); marks are offered, never refusals (V24, V26). The grid itself knows
+ * nothing of terminals (`grid.ts`): these are its rows, and `applyRow` is what a change to one does.
+ */
+import type { GridMark, GridOption, GridRow } from "./grid";
+import type { Project, StripSettings, TermBlock, TermConn, TermConnection, TermCover, TermFn } from "./model";
+import { TERMINAL_COLOURS } from "./devices";
+import { TERMINAL_CSS } from "./models3d";
+import { FN_WORDS, TERM_SIZES, blockName, grownLevels, impossible, sizeKey, stackOf, termMarks, termSize } from "./termrules";
+import { levelConns, levelNumbers, stripBlocks, stripSettingsOf, terminalFn, type PlacedStrip } from "./strips";
+import { CONN_LABELS, potentials } from "./termtable";
+import { displayTag } from "./tags";
+import { wireSize } from "./conductors";
+import { OpError, setBlockLevel, setBlocks, setStripSettings } from "./ops";
+
+const CONNECTION: GridOption[] = [
+  { value: "push", label: "Push-in" },
+  { value: "screw", label: "Screw" },
+];
+const SIZES: GridOption[] = TERM_SIZES.map((s) => ({ value: sizeKey(s), label: `${sizeKey(s)} mm²` }));
+const FUNCTIONS: GridOption[] = (["feed", "fuse", "disconnect", "earth"] as TermFn[]).map((f) => ({ value: f, label: FN_WORDS[f] }));
+const COLOURS: GridOption[] = TERMINAL_COLOURS.map((c) => ({ value: c.code, label: c.label, swatch: TERMINAL_CSS[c.code] }));
+const COVERS: GridOption[] = [
+  { value: "", label: "None" },
+  { value: "clip", label: "Clip-on cover" },
+  { value: "marker", label: "Flash marker" },
+  { value: "group", label: "Cover across a group" },
+];
+const cap = (s: string) => (s ? s[0]!.toUpperCase() + s.slice(1) : s);
+/** An option greyed where taking it would make a block that can't exist (ruled 24 Dec 2026, 09:14, 09:25), with why. */
+const offWhere = (o: GridOption, why: string): GridOption => (why ? { ...o, off: `Impossible: ${why}` } : o);
+
+/** Push-in's hint (V25, 14:45): twin ferrules fit far smaller wires than the block's size. */
+export const PUSH_HINT = "Push-in: twin ferrules fit far smaller wires than the block's size; a 2.5 may take only 2 × 0.5 mm².";
+
+/** The largest wire landing on a block's numbers, mm², where any has a size (V23). */
+export function largestWire(project: Project, b: Pick<TermBlock, "levels">): number | undefined {
+  const ids = new Set(b.levels.flatMap((l) => levelNumbers(l)));
+  let most: number | undefined;
+  for (const c of project.conductors) {
+    if (!c.terminals.some(([e]) => ids.has(e))) continue;
+    const s = parseFloat(wireSize(project, c).size);
+    if (Number.isFinite(s) && s > 0) most = Math.max(most ?? 0, s);
+  }
+  return most;
+}
+
+/** A block's marks at its page's head (V26), in order: *exotic*, then *discouraged*, each with why. */
+export function blockMarks(project: Project, strip: string, b: TermBlock): GridMark[] {
+  const st = stripSettingsOf(project, strip);
+  const conn = b.connection ?? st.connection;
+  // A block impossible already, an old file's (09:14, 09:30, 09:33), is kept and said so, alone: what it would be in
+  // the catalogue doesn't arise.
+  const imp = impossible(b);
+  if (imp) return [{ mark: "impossible", why: `Impossible: ${imp}` }];
+  // A mark once, with every reason for it: *speculative* first (09:14, 09:19).
+  const out: GridMark[] = [];
+  for (const m of termMarks(b, conn, b.size ?? st.size, st.connection, largestWire(project, b))) {
+    const was = out.find((x) => x.mark === m.mark);
+    if (was) was.why = `${was.why}; ${m.why}`;
+    else out.push({ mark: m.mark, why: cap(m.why) });
+  }
+  return out;
+}
+
+/** Where a block sits (*block 6 of 10 · X1 on rail 5*). */
+function placeOf(ps: PlacedStrip, b: TermBlock, railNo: number): string {
+  const bs = stripBlocks(ps.rs);
+  return `block ${bs.indexOf(b) + 1} of ${bs.length} · ${ps.rs.strip} on rail ${railNo}`;
+}
+
+/** A level's connections, as the grid's choices: 2, 3 or 4 (V30). */
+const CONNS_CHOICES: GridOption[] = [
+  { value: "2", label: "2" },
+  { value: "3", label: "3" },
+  { value: "4", label: "4" },
+];
+
+/**
+ * A block's page (v0.9 E404): its rows, down its hierarchy. A level's connections show the numbers on them, each with
+ * what its terminal's wire is; they're placed by dropping numbers (v0.9 E401), so here they read.
+ */
+export function blockRows(project: Project, ps: PlacedStrip, b: TermBlock, railNo: number): GridRow[] {
+  const st = stripSettingsOf(project, ps.rs.strip);
+  const conn = b.connection ?? st.connection;
+  const size = b.size ?? st.size;
+  const els = new Map(project.pages.flatMap((pg) => (pg.ga ? [] : pg.elements.map((e) => [e.id, e] as const))));
+  const pot = potentials(project);
+  const wire = largestWire(project, b);
+  const suggest = wire ? termSize(wire) : undefined;
+  // What each choice would make (09:14, 09:25): an impossible block is greyed, the current one never.
+  const fns = b.levels.map((l) => l.fn);
+  const asIs = (o: GridOption, cur: string, why: () => string) => (o.value === cur ? o : offWhere(o, why()));
+  const levelsIf = (k: number, patch: Partial<TermBlock["levels"][number]>) => b.levels.map((l, i) => (i === k ? { ...l, ...patch } : l));
+  const rows: GridRow[] = [
+    {
+      id: "connection",
+      category: "1 · Family",
+      label: "Connection",
+      value: conn,
+      editor: { kind: "select", options: CONNECTION },
+      from: b.connection ? "here" : "the strip's",
+      why: "Push-in or screw: the strip's, set on the strip, or this block's alone.",
+      ...(conn === "push" ? { hint: PUSH_HINT } : {}),
+    },
+    {
+      id: "size",
+      category: "2 · Size",
+      label: "Size",
+      value: sizeKey(size),
+      editor: { kind: "steps", options: SIZES, unit: "mm²" },
+      from: b.size ? "here" : "the strip's",
+      why: "The largest wire the block takes, ferruled; bare, usually a size up. A bigger block always fits: set by the strip, changed here for this block alone.",
+      ...(suggest && suggest !== termSize(size) ? { suggested: { value: sizeKey(suggest), why: `the smallest block that takes its largest wire, ${sizeKey(wire!)} mm², ferruled` } } : {}),
+    },
+    {
+      id: "levels",
+      category: "3 · Levels",
+      label: "Levels",
+      value: String(b.levels.length),
+      editor: {
+        kind: "choices",
+        options: ["1", "2", "3"].map((v) => asIs({ value: v, label: v }, String(b.levels.length), () => impossible({ levels: grownLevels(fns, Number(v), conn, size).map((fn) => ({ fn })) }))),
+      },
+      from: "here",
+      why: "One to three levels, upper first: each its own function and connections. A level added takes the function that makes a catalogued stack where one does.",
+    },
+  ];
+  b.levels.forEach((l, n) => {
+    const cat = `4 · Level ${n + 1}`;
+    const term = els.get(levelNumbers(l)[0] ?? "");
+    const drawn = term && term.symbol === "terminal" ? terminalFn(term) : undefined;
+    rows.push({
+      id: `L${n}.fn`,
+      category: cat,
+      label: "Function",
+      value: l.fn,
+      editor: { kind: "select", options: FUNCTIONS.map((o) => asIs(o, l.fn, () => impossible({ levels: levelsIf(n, { fn: o.value as TermFn }) }))) },
+      from: "here",
+      why: "A level's function is its terminal's (V1): set on the terminal in Draft. Where the level as built differs, both are shown. A function that would make the block impossible isn't offered.",
+      ...(drawn && drawn !== l.fn ? { hint: `Drawn as ${FN_WORDS[drawn].toLowerCase()} in Draft` } : {}),
+    });
+    rows.push({
+      id: `L${n}.conns`,
+      category: cat,
+      label: "Connections",
+      value: String(l.conns ?? 2),
+      editor: { kind: "choices", options: CONNS_CHOICES },
+      from: "here",
+      why: "2, 3 or 4 connections (V30): 3 has two on one side, 4 two each side.",
+    });
+    if (l.conns === 3)
+      rows.push({ id: `L${n}.twoOn`, category: cat, label: "Two on", value: l.twoOn ?? "field", editor: { kind: "choices", options: [{ value: "field", label: "Field" }, { value: "panel", label: "Panel" }] }, from: "here", why: "The side with two connections, on a level of three." });
+    const has = new Set(levelConns(l));
+    for (const c of ["f1", "f2", "p1", "p2"] as TermConn[]) {
+      if (!has.has(c)) continue;
+      const id = l.on?.[c];
+      const el = id ? els.get(id) : undefined;
+      const p = pot(id);
+      rows.push({
+        id: `L${n}.${c}`,
+        category: cat,
+        label: CONN_LABELS[c],
+        value: id ?? "",
+        shown: el ? [...new Set([displayTag(el, project), p?.name].filter(Boolean))].join(" · ") : "free",
+        editor: { kind: "read" },
+        why: `The block's ${c.startsWith("f") ? "field" : "panel"} side, ${c.endsWith("1") ? "first" : "second"} connection: the number dropped on it, from the numbers list (v0.9 E401).`,
+      });
+    }
+    rows.push({ id: `L${n}.jumpers`, category: cat, label: "Jumpers", value: "", shown: jumpersOn(ps, b, n), editor: { kind: "read" }, why: "Jumpers are made in the table: J on picked rows (v0.9 E402)." });
+  });
+  rows.push(
+    { id: "colour", category: "5 · Finish", label: "Colour", value: b.colour ?? st.colour, editor: { kind: "colour", options: COLOURS }, from: b.colour ? "here" : "the strip's", why: "Beige is the standard; any other is usually to order (C7). Green and yellow is an earth block's, by its function." },
+    { id: "cover", category: "5 · Finish", label: "Cover", value: b.cover ?? "", editor: { kind: "select", options: COVERS }, from: "here", why: "A warning cover, the designer's: a clip-on cover over a screw, a flash marker in the marker slot, or a cover across a group (v0.9 E408)." },
+    { id: "note", category: "5 · Finish", label: "Note", value: b.note ?? "", editor: { kind: "text", placeholder: "none" }, from: "here", why: "A note: what a spare is provision for (C5)." },
+  );
+  const stack = stackOf(b.levels.map((l) => l.fn), conn, size);
+  if (b.levels.length > 1 && (stack?.linked || b.linked))
+    rows.push({ id: "linked", category: "5 · Finish", label: "Levels linked", value: b.linked ? "1" : "0", editor: { kind: "tick" }, from: "here", why: "Its levels joined inside (V18): one potential across them. Placed by the designer, never generated." });
+  rows.push(
+    { id: "name", category: "The block it comes to", label: "Name", value: blockName(b, conn, size), editor: { kind: "read" }, why: "Its generic name (V19): what it is, its connection, size and levels." },
+    { id: "part", category: "The block it comes to", label: "Part number", value: b.part ?? "", editor: { kind: "text", placeholder: "the project's own" }, from: "here", why: "The project's own part number, beside the generic name, typed once for all alike." },
+    { id: "place", category: "Place", label: "Place", value: placeOf(ps, b, railNo), editor: { kind: "read" }, why: "Where it is: its number along the strip, and the rail." },
+  );
+  return rows;
+}
+
+/** The jumpers on a block's level, by name, as its row reads them. */
+function jumpersOn(ps: PlacedStrip, b: TermBlock, level: number): string {
+  const bs = stripBlocks(ps.rs);
+  const i = bs.indexOf(b);
+  const on = (ps.rs.jumpers ?? []).filter((j, k) => {
+    if (j.level !== level) return false;
+    const a = bs.findIndex((x) => x.id === j.from);
+    const z = bs.findIndex((x) => x.id === j.to);
+    return i >= Math.min(a, z) && i <= Math.max(a, z) && !(j.out ?? []).includes(b.id) && k >= 0;
+  });
+  return on.length ? on.map((j) => `J${(ps.rs.jumpers ?? []).indexOf(j) + 1}`).join(", ") : "none";
+}
+
+/** A category's note at its right (*the strip's*, a level's potential). */
+export function blockNotes(project: Project, b: TermBlock): Record<string, string> {
+  const pot = potentials(project);
+  const out: Record<string, string> = { "1 · Family": b.connection ? "" : "the strip's", "2 · Size": b.size ? "" : "the strip's", "The block it comes to": "read only" };
+  b.levels.forEach((l, n) => {
+    const p = pot(levelNumbers(l)[0]);
+    if (p) out[`4 · Level ${n + 1}`] = p.name;
+  });
+  return out;
+}
+
+/**
+ * A strip's page (v0.9 E405): its connection, size and colour, its markers' side, whether its name shows on its end
+ * brackets as a group marker, and its default block. Each is changed on the strip, and on a block by exception (■).
+ */
+export function stripRows(project: Project, strip: string): GridRow[] {
+  const st = stripSettingsOf(project, strip);
+  const own = project.strips?.[strip] ?? {};
+  const projGroup = project.groupMarkers === true;
+  const dflt = stripDefault(project, strip);
+  return [
+    {
+      id: "s.connection",
+      category: "The strip",
+      label: "Connection",
+      value: st.connection,
+      editor: { kind: "select", options: CONNECTION },
+      from: own.connection ? "here" : "Ferrule's start",
+      why: "Every block's, but one set on its own.",
+      ...(st.connection === "push" ? { hint: PUSH_HINT } : {}),
+    },
+    {
+      id: "s.size",
+      category: "The strip",
+      label: "Size",
+      value: sizeKey(st.size),
+      editor: { kind: "steps", options: SIZES, unit: "mm²" },
+      from: own.size ? "here" : "Ferrule's start",
+      why: "Every block's size, but one set on its own.",
+    },
+    { id: "s.colour", category: "The strip", label: "Colour", value: st.colour, editor: { kind: "colour", options: COLOURS }, from: own.colour ? "here" : "Ferrule's start", why: "Beige is the standard; any other marks its blocks exotic (C7)." },
+    { id: "s.markers", category: "The strip", label: "Markers", value: own.markers === "panel" ? "panel" : "field", editor: { kind: "choices", options: [{ value: "field", label: "Field side" }, { value: "panel", label: "Panel side" }] }, from: own.markers ? "here" : "Ferrule's start", why: "Which side its number markers go (10:19): the field side to start." },
+    {
+      id: "s.group",
+      category: "The strip",
+      label: "Group marker",
+      value: own.group === undefined ? "project" : own.group ? "1" : "0",
+      editor: { kind: "select", options: [{ value: "project", label: `As the project (${projGroup ? "on" : "off"})` }, { value: "1", label: "On its end brackets" }, { value: "0", label: "None" }] },
+      from: own.group === undefined ? "the project's" : "here",
+      why: "Its name on its end brackets as a group marker: the project's setting, or this strip's where it differs.",
+    },
+    { id: "s.dflt", category: "Its default block", label: "Default block", value: "", shown: `${dflt.levels.map((l) => FN_WORDS[l.fn]).join(" / ")}${dflt.colour && dflt.colour !== "Be" ? `, ${TERMINAL_COLOURS.find((c) => c.code === dflt.colour)?.label ?? dflt.colour}` : ""}${dflt.size ? `, ${sizeKey(dflt.size)} mm²` : ""}${dflt.connection ? `, ${dflt.connection === "screw" ? "screw" : "push-in"}` : ""}`, editor: { kind: "read" }, from: own.dflt ? "here" : "Ferrule's start", why: "What the + menu's D puts in: a plain feed-through in its connection and size, beige, until it's changed (17:26)." },
+  ];
+}
+
+/** A strip's default block (17:26): its own, or a plain feed-through in its connection and size, beige. */
+export function stripDefault(project: Project, strip: string): NonNullable<StripSettings["dflt"]> {
+  return project.strips?.[strip]?.dflt ?? { levels: [{ fn: "feed" }] };
+}
+
+/** What a change to a block page's row does (v0.9 E404): on every block picked, one change, one undo (the caller's). */
+export function applyBlockRow(project: Project, pageId: string, railId: string, strip: string, ids: string[], row: string, value: string): void {
+  const lv = /^L(\d)\.(fn|conns|twoOn)$/.exec(row);
+  if (lv) {
+    const n = Number(lv[1]);
+    if (lv[2] === "fn") return setBlockLevel(project, pageId, railId, strip, ids, n, { fn: value as TermFn });
+    if (lv[2] === "conns") return setBlockLevel(project, pageId, railId, strip, ids, n, { conns: Number(value) as 2 | 3 | 4 });
+    return setBlockLevel(project, pageId, railId, strip, ids, n, { twoOn: value as "field" | "panel" });
+  }
+  switch (row) {
+    case "connection":
+      return setBlocks(project, pageId, railId, strip, ids, { connection: value as TermConnection });
+    case "size":
+      return setBlocks(project, pageId, railId, strip, ids, { size: Number(value) });
+    case "levels":
+      return setBlocks(project, pageId, railId, strip, ids, { levels: Number(value) });
+    case "colour":
+      return setBlocks(project, pageId, railId, strip, ids, { colour: value });
+    case "cover":
+      return setBlocks(project, pageId, railId, strip, ids, { cover: (value || null) as TermCover | null });
+    case "note":
+      return setBlocks(project, pageId, railId, strip, ids, { note: value.trim() || null });
+    case "linked":
+      return setBlocks(project, pageId, railId, strip, ids, { linked: value === "1" });
+    case "part":
+      return setBlocks(project, pageId, railId, strip, ids, { part: value.trim() || null });
+  }
+  throw new OpError("That can't be changed here");
+}
+
+/** What a change to a strip page's row does (v0.9 E405). */
+export function applyStripRow(project: Project, strip: string, row: string, value: string): void {
+  switch (row) {
+    case "s.connection":
+      return setStripSettings(project, strip, { connection: value as TermConnection });
+    case "s.size":
+      return setStripSettings(project, strip, { size: Number(value) });
+    case "s.colour":
+      return setStripSettings(project, strip, { colour: value === "Be" ? null : value });
+    case "s.markers":
+      return setStripSettings(project, strip, { markers: value === "panel" ? "panel" : null });
+    case "s.group":
+      return setStripSettings(project, strip, { group: value === "project" ? null : value === "1" });
+  }
+  throw new OpError("That can't be changed here");
+}

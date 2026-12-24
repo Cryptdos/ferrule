@@ -29,6 +29,10 @@ import {
   type TermBlock,
   type TermLevel,
   type TermConnection,
+  type TermConn,
+  type TermCover,
+  type TermFn,
+  type TermPiece,
   type GenericShape,
   type Distribution,
   type Supply,
@@ -88,7 +92,7 @@ import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
 import { blockSetup, levelConns, placedStripOf, stripBlocks, stripNames, stripTerminals, syncStripNumbers, terminalFn } from "./strips";
 import { jumperProblem, jumperSide } from "./jumpers";
-import { TERM_FIGURES, type TermFiguresOwn } from "./termrules";
+import { TERM_FIGURES, grownLevels, impossible, type TermFiguresOwn } from "./termrules";
 import { clipOf, placeClip } from "./copy";
 import { frameSnapped, gaCandidates } from "./ga";
 import { DETAIL_ZOOMS, isAngle, TRUNKING_WIDTHS, duplicable, placeOnRail, railRow, railUnder, gaFrame, sheetToGa, allDetails, detailOf, detailSpace, doorCells, doorOwner, doorPanes, ENCL, paneName, paneRef, panelPlates, plateRect, wallName, gaSize, isWallView, freeHandlesOutOfLine, panelFront, panelWall, plateBehind, plateCell, plateNames, surfaceName, wallSize, fitScale, fitZoom, frameOf, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, isView, viewScales, GA_SCALES, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, fitEarthBar, doorDevicePart, handleSize, deviceById, syncButtonLamps, METER_FRONT, partDeviceSize, doorDeviceSize, withRailKit, DIN_RAIL_MM, onTrunking, gaItemName, wholeMm, isDoorView, isSideView, sideSize } from "./ga";
@@ -5444,6 +5448,254 @@ export function setStripSettings(project: Project, strip: string, patch: { [K in
     delete project.strips[strip];
     if (!Object.keys(project.strips).length) delete project.strips;
   }
+}
+
+/** A strip on a rail, by the rail and the strip's name; refused where it isn't there. */
+function stripOnRail(project: Project, pageId: string, railId: string, strip: string): RailStrip {
+  const rs = (railOf(project, pageId, railId).strips ?? []).find((s) => s.strip === strip);
+  if (!rs) throw new OpError(`No strip ${strip} on that rail`);
+  return rs;
+}
+
+/** A block as a pattern for another (v0.9 E400): its levels' functions and connections and its setup, no numbers, no note. */
+function blockPattern(b: Omit<TermBlock, "id" | "kind">): Omit<TermBlock, "id" | "kind"> {
+  // A block passed whole brings its id and kind: never the pattern's.
+  const { note: _note, id: _id, kind: _kind, ...rest } = b as Omit<TermBlock, "id" | "kind"> & Partial<Pick<TermBlock, "id" | "kind">>;
+  return { ...rest, levels: b.levels.map((l) => ({ fn: l.fn, ...(l.conns ? { conns: l.conns } : {}), ...(l.twoOn ? { twoOn: l.twoOn } : {}) })) };
+}
+
+/** A strip's default block (v0.9 E405, 17:26): its own, or a plain feed-through in its connection and size, beige. */
+function defaultBlock(project: Project, strip: string): Omit<TermBlock, "id" | "kind"> {
+  return blockPattern(project.strips?.[strip]?.dflt ?? { levels: [{ fn: "feed" }] });
+}
+
+/**
+ * A new row in a strip (v0.9 E400), after the piece `after` (null: at its head): a copy of the block above (↵), the
+ * strip's default (*D*) or a gap (*G*), 10 mm to start. A copy takes the block's levels and setup, never its numbers;
+ * with no block above, a copy is the strip's default. Returns what's made.
+ */
+export function addStripPiece(project: Project, pageId: string, railId: string, strip: string, what: "copy" | "default" | "gap", after: string | null, opts: { len?: number } = {}): TermPiece {
+  const rs = stripOnRail(project, pageId, railId, strip);
+  const i = after === null ? -1 : rs.pieces.findIndex((p) => p.id === after);
+  if (after !== null && i < 0) throw new OpError("That row isn't on the strip");
+  let made: TermPiece;
+  if (what === "gap") made = { id: newId("tg"), kind: "gap", len: Math.max(0, opts.len ?? 10) };
+  else {
+    const above = what === "copy" ? [...rs.pieces.slice(0, i + 1)].reverse().find((p): p is TermBlock => p.kind === "block") : undefined;
+    made = { id: newId("tb"), kind: "block", ...(above ? blockPattern(above) : defaultBlock(project, strip)) };
+    // A copy of an impossible block would be another (09:25).
+    const why = impossible(made);
+    if (why) throw new OpError(`No copy of that block: it's impossible (${why})`);
+  }
+  rs.pieces.splice(i + 1, 0, made);
+  return made;
+}
+
+/**
+ * Rows taken out (v0.9 E400, *Del*): blocks and gaps, by id. An empty block is the designer's (V8's offer struck): only
+ * what's picked goes. A jumper from or to a block taken out goes with it.
+ */
+export function removeStripPieces(project: Project, pageId: string, railId: string, strip: string, ids: string[]): void {
+  const rs = stripOnRail(project, pageId, railId, strip);
+  const gone = new Set(ids);
+  if (!rs.pieces.some((p) => gone.has(p.id))) throw new OpError("Pick a block or a gap to take out");
+  rs.pieces = rs.pieces.filter((p) => !gone.has(p.id));
+  if (rs.jumpers) {
+    rs.jumpers = rs.jumpers.filter((j) => !gone.has(j.from) && !gone.has(j.to)).map((j) => (j.out?.some((o) => gone.has(o)) ? { ...j, ...(j.out.filter((o) => !gone.has(o)).length ? { out: j.out.filter((o) => !gone.has(o)) } : { out: undefined }) } : j));
+    for (const j of rs.jumpers) if (!j.out) delete j.out;
+    if (!rs.jumpers.length) delete rs.jumpers;
+  }
+}
+
+/**
+ * Rows dragged into a new order (v0.9 E400): the pieces `ids`, in their order on the strip, put before the piece
+ * `before` (null: at its foot). A stacked block's levels are one piece and never come apart.
+ */
+export function moveStripPieces(project: Project, pageId: string, railId: string, strip: string, ids: string[], before: string | null): void {
+  const rs = stripOnRail(project, pageId, railId, strip);
+  const moving = new Set(ids);
+  const picked = rs.pieces.filter((p) => moving.has(p.id));
+  if (!picked.length) throw new OpError("Pick the rows to move");
+  if (before !== null && moving.has(before)) return;
+  const rest = rs.pieces.filter((p) => !moving.has(p.id));
+  const at = before === null ? rest.length : rest.findIndex((p) => p.id === before);
+  if (at < 0) throw new OpError("That row isn't on the strip");
+  rest.splice(at, 0, ...picked);
+  rs.pieces = rest;
+}
+
+/** A gap's length (v0.9 E400), mm, typed in its row or on its dimension on the rail. */
+export function setStripGap(project: Project, pageId: string, railId: string, strip: string, gapId: string, len: number): void {
+  const g = stripOnRail(project, pageId, railId, strip).pieces.find((p) => p.id === gapId);
+  if (!g || g.kind !== "gap") throw new OpError("Pick a gap");
+  if (!Number.isFinite(len) || len < 0) throw new OpError("A gap's length is a distance, mm");
+  g.len = Math.round(len * 10) / 10;
+}
+
+/** The blocks of a strip by id, refused where none is. */
+function blocksOf(rs: RailStrip, ids: string[]): TermBlock[] {
+  const want = new Set(ids);
+  const bs = rs.pieces.filter((p): p is TermBlock => p.kind === "block" && want.has(p.id));
+  if (!bs.length) throw new OpError("Pick a block");
+  return bs;
+}
+
+/** Refused where a change leaves a block impossible (ruled 24 Dec 2026, 09:14, 09:25): its number on its strip and why. */
+function mustBePossible(rs: RailStrip, bs: TermBlock[], was: TermBlock[] = bs): void {
+  const blocks = rs.pieces.filter((p) => p.kind === "block");
+  bs.forEach((b, i) => {
+    const why = impossible(b);
+    if (why) throw new OpError(`Impossible: block ${blocks.indexOf(was[i] ?? b) + 1} would be ${why}`);
+  });
+}
+
+/**
+ * Blocks set up (v0.9 E404), one change on every block picked, one undo: each given, or back to its strip's (null).
+ * `levels` makes each block of that many levels, a new level a plain feed-through and a level taken off with its
+ * numbers and its jumpers. A colour that's the strip's is the strip's again.
+ */
+export function setBlocks(
+  project: Project,
+  pageId: string,
+  railId: string,
+  strip: string,
+  ids: string[],
+  patch: { size?: number | null; connection?: TermConnection | null; colour?: string | null; cover?: TermCover | null; note?: string | null; linked?: boolean | null; part?: string | null; levels?: number },
+): void {
+  const rs = stripOnRail(project, pageId, railId, strip);
+  const was = blocksOf(rs, ids);
+  // Changed on copies, checked, then put in: a refused change leaves every block as it was (09:14).
+  const bs: TermBlock[] = was.map((b) => JSON.parse(JSON.stringify(b)));
+  const st = project.strips?.[strip] ?? {};
+  const cut: { id: string; n: number }[] = [];
+  for (const b of bs) {
+    if (patch.size !== undefined) patch.size === null || patch.size === (st.size ?? 2.5) ? delete b.size : (b.size = patch.size);
+    if (patch.connection !== undefined) patch.connection === null || patch.connection === (st.connection ?? "push") ? delete b.connection : (b.connection = patch.connection);
+    if (patch.colour !== undefined) patch.colour === null || patch.colour === (st.colour ?? "Be") ? delete b.colour : (b.colour = patch.colour);
+    if (patch.cover !== undefined) patch.cover ? (b.cover = patch.cover) : delete b.cover;
+    if (patch.note !== undefined) patch.note ? (b.note = patch.note) : delete b.note;
+    if (patch.linked !== undefined) patch.linked ? (b.linked = true) : delete b.linked;
+    if (patch.part !== undefined) patch.part ? (b.part = patch.part) : delete b.part;
+    if (patch.levels !== undefined) {
+      const n = Math.min(3, Math.max(1, Math.round(patch.levels)));
+      // A level added takes the function that makes a real stack, where one does (09:14).
+      const fns = grownLevels(b.levels.map((l) => l.fn), n, b.connection ?? st.connection ?? "push", b.size ?? st.size ?? 2.5);
+      while (b.levels.length < n) b.levels.push({ fn: fns[b.levels.length] ?? "feed" });
+      if (b.levels.length > n) {
+        b.levels = b.levels.slice(0, n);
+        cut.push({ id: b.id, n });
+      }
+      if (n === 1) delete b.linked;
+    }
+  }
+  // Only what can exist (09:14, 09:25): a change that leaves a block impossible is refused, every block with it.
+  if (patch.levels !== undefined) mustBePossible(rs, bs, was);
+  putBack(rs, was, bs);
+  // A level taken off takes its jumpers.
+  if (rs.jumpers && cut.length) rs.jumpers = rs.jumpers.filter((j) => !cut.some((c) => (j.from === c.id || j.to === c.id) && j.level >= c.n));
+  if (rs.jumpers && !rs.jumpers.length) delete rs.jumpers;
+}
+
+/** Blocks changed on copies put back in their places on the strip. */
+function putBack(rs: RailStrip, was: TermBlock[], now: TermBlock[]): void {
+  was.forEach((b, i) => {
+    const k = rs.pieces.indexOf(b);
+    if (k >= 0) rs.pieces[k] = now[i]!;
+  });
+}
+
+/**
+ * A level set up (v0.9 E404) on every block picked: its function, its connections (2, 3 or 4, V30) and, for 3, which
+ * side has two. A connection it no longer has loses its number; the level keeps the rest.
+ */
+export function setBlockLevel(project: Project, pageId: string, railId: string, strip: string, ids: string[], level: number, patch: { fn?: TermFn; conns?: 2 | 3 | 4; twoOn?: "field" | "panel" }): void {
+  const rs = stripOnRail(project, pageId, railId, strip);
+  const was = blocksOf(rs, ids).filter((b) => level < b.levels.length);
+  if (!was.length) throw new OpError("None of those blocks has that level");
+  const bs: TermBlock[] = was.map((b) => JSON.parse(JSON.stringify(b)));
+  for (const b of bs) {
+    const l = b.levels[level]!;
+    if (patch.fn) l.fn = patch.fn;
+    if (patch.conns) {
+      if (patch.conns === 2) delete l.conns;
+      else l.conns = patch.conns;
+      if (patch.conns !== 3) delete l.twoOn;
+    }
+    if (patch.twoOn) patch.twoOn === "panel" && l.conns === 3 ? (l.twoOn = "panel") : delete l.twoOn;
+    const has = new Set(levelConns(l));
+    if (l.on) {
+      for (const c of Object.keys(l.on) as TermConn[]) if (!has.has(c)) delete l.on[c];
+      if (!Object.keys(l.on).length) delete l.on;
+    }
+  }
+  mustBePossible(rs, bs, was);
+  putBack(rs, was, bs);
+}
+
+/**
+ * *Put in number order* (V15's tool, kept): the strip's blocks moved with their numbers into number order, empty ones
+ * after them as they were; its gaps stay where they are. One undo; nothing reports the order now (V32).
+ */
+export function stripInNumberOrder(project: Project, pageId: string, railId: string, strip: string): void {
+  const rs = stripOnRail(project, pageId, railId, strip);
+  const els = new Map(project.pages.flatMap((pg) => (pg.ga ? [] : pg.elements.map((e) => [e.id, e] as const))));
+  const key = (b: TermBlock) => {
+    const id = b.levels.flatMap((l) => ["f1", "f2", "p1", "p2"].map((c) => l.on?.[c as TermConn]).filter((x): x is string => !!x))[0];
+    const el = id ? els.get(id) : undefined;
+    return el ? displayTag(el, project) : "";
+  };
+  const bs = rs.pieces.filter((p): p is TermBlock => p.kind === "block");
+  const sorted = [...bs.filter((b) => key(b))].sort((a, b) => key(a).localeCompare(key(b), undefined, { numeric: true, sensitivity: "base" })).concat(bs.filter((b) => !key(b)));
+  let k = 0;
+  rs.pieces = rs.pieces.map((p) => (p.kind === "block" ? sorted[k++]! : p));
+}
+
+/**
+ * *Split into common blocks* (as drafted, from V24): a block of levels made into one common block a level, side by side
+ * in its place, each level's numbers with it. Offered only where each of its levels is a common block on its own.
+ */
+export function splitIntoCommon(project: Project, pageId: string, railId: string, strip: string, id: string): string[] {
+  const rs = stripOnRail(project, pageId, railId, strip);
+  const i = rs.pieces.findIndex((p) => p.id === id);
+  const b = rs.pieces[i];
+  if (!b || b.kind !== "block" || b.levels.length < 2) throw new OpError("Pick a block of two or three levels");
+  const made: TermBlock[] = b.levels.map((l) => ({ ...blockPattern({ ...b, levels: [l] }), levels: [{ ...l }], id: newId("tb"), kind: "block" as const }));
+  for (const m of made) delete m.linked;
+  rs.pieces.splice(i, 1, ...made);
+  if (rs.jumpers) {
+    rs.jumpers = rs.jumpers.flatMap((j) => {
+      const fix = (x: string) => (x === b.id ? made[Math.min(j.level, made.length - 1)]!.id : x);
+      return [{ ...j, from: fix(j.from), to: fix(j.to), level: j.from === b.id || j.to === b.id ? 0 : j.level }];
+    });
+  }
+  return made.map((m) => m.id);
+}
+
+/** A strip's default block (v0.9 E405): the block given, as a pattern (no numbers, no note), or plain again (null). */
+export function setStripDefault(project: Project, strip: string, b: Omit<TermBlock, "id" | "kind"> | null): void {
+  const why = b ? impossible(b) : "";
+  if (why) throw new OpError(`Not a default: that block is impossible (${why})`);
+  setStripSettings(project, strip, { dflt: b ? blockPattern(b) : null });
+}
+
+/**
+ * A strip laid on a rail (v0.9 E405): one already somewhere keeps its settings; a new one copies the project's last
+ * strip's; the project's first takes what it was given (R9: it asks, as nothing's built in).
+ */
+export function newStripOnRail(project: Project, pageId: string, railId: string, strip: string, at: number, first?: Pick<StripSettings, "connection" | "size">): RailStrip {
+  const name = strip.trim();
+  if (!name) throw new OpError("Give the strip a name");
+  if ((railOf(project, pageId, railId).strips ?? []).some((s) => s.strip === name)) throw new OpError(`${name} is on that rail already`);
+  const known = new Set(Object.keys(project.strips ?? {}));
+  if (!known.has(name)) {
+    const last = Object.keys(project.strips ?? {}).at(-1);
+    const from = last ? project.strips![last]! : first;
+    if (from) {
+      const { dflt, ...rest } = from as StripSettings;
+      setStripSettings(project, name, { ...rest, ...(dflt ? { dflt: blockPattern(dflt) } : {}) });
+    }
+  }
+  return railStrip(project, pageId, railId, name, at);
 }
 
 /** A block's setup, as the window shows it: its size, connection and colour (each its own or its strip's). */

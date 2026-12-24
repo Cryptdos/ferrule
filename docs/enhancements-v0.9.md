@@ -397,7 +397,7 @@
   - Editable in *Rules of thumb*, as the other rules are (V3).
   - *To look at once built:* the terminal table in *Rules of thumb*; `v2-stacks.png`.
 
-- [ ] **E400. The *Terminals* window, the table first.** *Feature, replacing the strip window (v0.8 E316, v0.9 E74). A new window; its rail (E403) under its table.* Drawn in `v2-loose-b3.png`.
+- [x] **E400. The *Terminals* window, the table first.** *Built: PR 575.* *Feature, replacing the strip window (v0.8 E316, v0.9 E74). A new window; its rail (E403) under its table.* Drawn in `v2-loose-b3.png`.
   - **Ruled 16:33 (concept B) and 16:48: the table is the one place the strip is edited.** 2D and 3D only draw from it, and a click there picks its row. A strip can be 100+ terminals, so it's seconds a block, efficient and accessible.
   - **Every piece on the rail is a row, in rail order** (16:33). Blocks are numbered 1 to n, left to right; brackets, plates, partitions and gaps carry no number (16:52). A row put in by a rule (E406) says *by itself* and goes when what brought it goes.
   - **Its columns** (16:48, 17:08): *Block*, *Kind*, *Field 1*, *Field 2*, *Panel 1*, *Panel 2* (a block's two sides, named by role), *Potential*, *Jumpers* (E402's lanes). 🚫 marks a connection a block hasn't got. *Conn.* and *Note* aren't columns: they're properties.
@@ -439,7 +439,7 @@
     - on the bill by ways, each one's positions named (a tooth out, or a ready-made bridge); drawn on the rail, layouts and in 3D and the pack; v0.10's wire pack makes them.
   - *To look at once built:* KS-01: J1 across two N blocks with its tooth out over the switched line between them; two fused blocks each carrying two jumpers (J2 before their fuses, J3 across their 0 V levels).
 
-- [ ] **E403. The rail under the table, in 2D and 3D.** *Feature. The window's lower pane.* Drawn in `v2-loose-b3.png`, a block as `v2-anatomy.png`.
+- [x] **E403. The rail under the table, in 2D and 3D.** *Built: PR 575.* *Feature. The window's lower pane.* Drawn in `v2-loose-b3.png`, a block as `v2-anatomy.png`.
   - **Ruled 10:11, 11:32, and 16:48 to 17:08:**
     - **the whole rail, to scale** (16:48): its length, the other parts and strips on it, the space left dimensioned; drawn from the table only, nothing edited on it; a click picks the row;
     - **only what's physically there** (16:59): blocks, markers, jumpers, plates, brackets, partitions, covers; text only where it fits, never overlapping, the rest on hover;
@@ -449,7 +449,7 @@
     - **3D** (V10; 11:32, the editor stays 2D): the *3D* tab, and *3D…* in the head, frame the rail in the 3D view with the rest of the panel faint; a block picked in either is picked in both; the field side's arrow points the way it faces as mounted.
   - *To look at once built:* KS-01's rail 5: X1, X2, a part, the space left; each overlay; the 3D tab.
 
-- [ ] **E404. The property grid, one component, and a block's page.** *Feature (V12; TS7). A new general component.* Its look in `property-grid.png`, a block's page in `v2-loose-b3.png`.
+- [x] **E404. The property grid, one component, and a block's page.** *Built: PR 575.* *Feature (V12; TS7). A new general component.* Its look in `property-grid.png`, a block's page in `v2-loose-b3.png`.
   - **Ruled 13:23: built once, as a general component, here first.** It knows nothing of terminals: it takes rows (a category, a label, a value, an editor, a mark). Its whole editor set is built at once, from what Draft's *Properties* and *Devices* need, so N11 adds rows, not code.
   - **Ruled 18:17: its look, made more like WPF's:**
     - values only, each in its own editor: text; a drop-down; a number with its unit and ▲▼; a tick; a few choices as buttons (*Levels* 1 · 2 · 3); steps as a bar (*Size*, 2.5 to 35 mm²); a colour swatch; read only; a ↗ link; a collection opening in place, its rows indented;
@@ -467,7 +467,7 @@
   - **Linked levels,** a toggle where the body has them (V18, 15:47): its connections one potential across its levels; placed by the designer, never generated.
   - *To look at once built:* block 6's page; the editors each tried; three blocks picked, *(mixed)*; a fused level; a blue block marked exotic with its plates; push-in's ⓘ.
 
-- [ ] **E405. A strip's settings and its default block.** *Feature (V2; C3's setting; 17:26).*
+- [x] **E405. A strip's settings and its default block.** *Built: PR 575.* *Feature (V2; C3's setting; 17:26).*
   - **Ruled 13:28, 15:50 and 17:26:** a strip's connection, size and colour, its markers' side (field, configurable: 10:19), whether its name shows on its end brackets as a group marker (the project's, and a strip's where it differs), and **its default block**: a plain feed-through in its connection and size, beige, until it's changed (the **+** menu's *D*).
   - **A new strip copies the project's last strip's settings;** a project's first strip asks (R9).
   - Each is changed on the strip, and on a block by exception (■). The strip's page is the property grid (E404).

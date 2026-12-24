@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { newProject } from "./model";
 import { addElement, addGaItem, addGaPage, layStrip, setTermFigure } from "./ops";
 import { blockHeight, blockWidth, placedStrips } from "./strips";
-import { TERM_FIGURES, TERM_SIZES, TERM_STACKS, blockName, stackOf, stackSizes, termFigures, termMarks, termSize } from "./termrules";
+import { TERM_FIGURES, TERM_SIZES, TERM_STACKS, blockName, impossible, stackOf, stackSizes, termFigures, termMarks, termSize } from "./termrules";
 import { parseProject } from "./validate";
 
 const read = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
@@ -67,8 +67,10 @@ describe("v0.9 E399: editable in Rules of thumb (V3)", () => {
 });
 
 describe("v0.9 E399: the common stacks (V17), their plug-in points (V13) and marks (V26)", () => {
-  test("each connection's, the trade's, each with the sizes it comes in: push-in's 18, screw's 11 (a neutral is a feed-through)", () => {
-    expect(TERM_STACKS.filter((s) => s.push).length).toBe(18);
+  test("each connection's, the trade's, each with the sizes it comes in: push-in's 16, screw's 11 (a neutral is a feed-through)", () => {
+    // A fuse on a lower level is out (ruled 24 Dec 2026, 09:30, 09:33): fused over fused and disconnect over fused are impossible.
+    expect(TERM_STACKS.filter((s) => s.push).length).toBe(16);
+    expect(TERM_STACKS.some((s) => s.levels.slice(1).includes("fuse"))).toBe(false);
     expect(TERM_STACKS.filter((s) => s.screw).length).toBe(11);
     const fused = TERM_STACKS.find((s) => s.levels.join() === "fuse")!;
     expect([stackSizes(fused, "push"), fused.push!["4"], fused.screw!["4"]]).toEqual([[2.5, 4, 6], [6.1, 74], [8, 51]]);
@@ -81,19 +83,24 @@ describe("v0.9 E399: the common stacks (V17), their plug-in points (V13) and mar
     expect(one("disconnect").plugs.push).toEqual([{ before: 3, after: 1 }]);
     expect(one("earth").plugs.screw).toEqual([{}]);
   });
-  test("a block's stack is common, or it says so; exotic and discouraged by the rules, in their order, nothing refused", () => {
+  test("a block's stack is catalogued, or it's speculative (09:19); exotic and discouraged by the rules, in their order", () => {
     expect(stackOf(["fuse", "feed"], "push", 2.5)).toBeTruthy();
     expect(stackOf(["feed", "fuse"], "push", 2.5)).toBeUndefined();
     const marks = (levels: { fn: "feed" | "fuse" | "disconnect" | "earth"; conns?: 3 | 4 }[], c: "push" | "screw", strip: "push" | "screw", colour?: string) => termMarks({ levels, ...(colour ? { colour } : {}) }, c, 2.5, strip).map((m) => m.mark);
     expect(marks([{ fn: "feed" }], "push", "push")).toEqual([]);
     expect(marks([{ fn: "fuse" }, { fn: "feed" }], "push", "push")).toEqual(["exotic"]);
-    expect(marks([{ fn: "feed" }, { fn: "fuse" }], "push", "push")).toEqual(["exotic"]);
+    // Speculative and exotic are two things (ruled 24 Dec 2026, 09:19): no catalogued body, or one usually to order.
+    expect(marks([{ fn: "feed" }, { fn: "disconnect" }], "push", "push")).toEqual(["speculative"]);
+    // A fuse on a lower level is impossible (09:33), whatever its marks say.
+    expect(impossible({ levels: [{ fn: "feed" }, { fn: "fuse" }] })).toBe("a fused lower level: a fuse fits the upper level only, a lower level's switch area being inset");
+    expect(impossible({ levels: [{ fn: "fuse" }, { fn: "feed" }] })).toBe("");
+    expect(marks([{ fn: "feed" }, { fn: "feed" }, { fn: "disconnect" }], "push", "push")).toEqual(["speculative", "discouraged"]);
     expect(marks([{ fn: "feed" }], "push", "push", "Bu")).toEqual(["exotic"]);
     expect(marks([{ fn: "feed" }], "screw", "push")).toEqual(["discouraged"]);
     expect(marks([{ fn: "feed" }, { fn: "feed" }, { fn: "feed" }], "push", "push")).toEqual(["discouraged"]);
     // A two-level block of three connections is one range's; of four, nobody makes it (V30).
     expect(marks([{ fn: "feed", conns: 3 }, { fn: "feed" }], "push", "push")).toEqual(["exotic"]);
-    expect(termMarks({ levels: [{ fn: "feed", conns: 4 }, { fn: "feed" }] }, "push", 2.5, "push")[0]!.why).toMatch(/four connections isn't made/);
+    expect(termMarks({ levels: [{ fn: "feed", conns: 4 }, { fn: "feed" }] }, "push", 2.5, "push")[0]).toEqual({ mark: "speculative", why: "a two-level block of four connections: none in the catalogue: its figures are estimated" });
     expect(marks([{ fn: "feed", conns: 4 }], "push", "push")).toEqual([]);
     // Its ferruled range smaller than its wire is discouraged; the same size or bigger says nothing.
     expect(termMarks({ levels: [{ fn: "feed" }] }, "push", 2.5, "push", 4).map((m) => [m.mark, m.why])).toEqual([["discouraged", "its 2.5 mm² takes less than its 4 mm² wire"]]);

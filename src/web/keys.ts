@@ -54,7 +54,9 @@ export type KeyContext =
   /** A fly-out holding the keyboard (v0.9 E338). */
   | "fly-out"
   /** A Design list holding the keyboard (v0.9 E337): its rows, and its group headers. */
-  | "design-list";
+  | "design-list"
+  /** The *Terminals* window's table holding the keyboard (v0.9 E400). */
+  | "strip-table";
 
 type Mod = "shift" | "ctrl" | "alt";
 
@@ -146,6 +148,13 @@ export const KEYS = [
   { id: "list-move", on: ["design-list"], key: "↑ ↓ · Home · End", does: "move the pick, its page following" },
   { id: "list-open", on: ["design-list"], key: "Enter · Esc", does: "open its set-up, and close it again" },
   { id: "list-fold", on: ["design-list"], key: "← →", does: "fold and unfold a picked group" },
+  // The Terminals window's table (v0.9 E400, 10:28): keys alongside clicks, seconds a block, for strips of 100 and more.
+  { id: "strip-pick-add", on: ["strip-table"], key: "Shift+click · Ctrl+click", does: "add a row to the pick, or take it away", mods: ["shift", "ctrl"] },
+  { id: "strip-copy", on: ["strip-table"], key: "Enter", does: "a copy of the block above, under the picked row; on the last row, at the foot" },
+  { id: "strip-default", on: ["strip-table"], key: "D", does: "the strip's default block, under the picked row" },
+  { id: "strip-gap", on: ["strip-table"], key: "G", does: "a gap, under the picked row" },
+  { id: "strip-delete", on: ["strip-table"], key: "Del", does: "take the picked rows out" },
+  { id: "strip-move", on: ["strip-table"], key: "↑ ↓", does: "move the pick" },
 ] as const satisfies readonly KeyRow[];
 
 export type KeyId = (typeof KEYS)[number]["id"];
