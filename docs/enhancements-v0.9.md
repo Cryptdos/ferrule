@@ -527,6 +527,10 @@
     - **3D:** from the setup: levels stepped by count, clamps by connection, a fuse holder or a lever on its level, markers on the field side, 8 mm brackets carrying the group marker, plates and partitions, jumpers in their channels, covers, each strip where its rail has it.
   - *To look at once built:* KS-01's layouts, pack and 3D, each against the window.
 
+- [ ] **E426. The line feeding a rail-fed lamp test shows its flow.** *Fix. Simulate. `flow.ts` (`flowOnPage()`): a lamp's test terminal fed from a rail by name (v0.8 E142) has no wire drawn to the rail, so on the rail's sheet nothing drew current off the line, and its wire showed no flow.*
+  - **Logged 24 Dec 2026, 14:38, and ruled 14:48 for this build's fifth PR:** KS-01's sheet 1 in Simulate, LAMP TEST (B1-43) held: no current flow shown on the LT line out of B1-43, though it lights P1-64 through its test terminal.
+  - *To look at once built:* KS-01's sheet 1 in Simulate, LAMP TEST held, TESTED's test feed set *From a rail (LT)*: the line from B1-43 into LT, and along the rail, shows its current.
+
 ## N11 and N1: the rest of the app to the new standard, and Design's data
 
 *Logged 23 Dec 2026, on your word, from QA 0.9.128's **N11** (ruled 18:05 as drafted, without a review first, as the property grid is now designed in V2; its concepts ruled good at 18:12) and **N1**'s boards (held 22 Dec, ruled board by board 18:20 to 18:57), with **E296**'s look (board 5) and **E320**, closed by E419 to E423. Both are looked into in `qa-v0.9.128-findings.md`. **Ruled** is your word; **as drafted** is Claude's, to strike or change. Pointers are as read at 0.9.128. **For v0.9's twelfth build,** after V2's, which builds the property grid (E404). R54's pattern now reaches every window these take up.*
