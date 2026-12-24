@@ -19,7 +19,7 @@ import { bondPicture, finishPages, togetherList, togetherPages, type BondPicture
 import { tickWhenDone } from "./tickdone";
 import { PUSH_RIVET, plateHoles, takesRivet } from "./plates";
 import type { Element, GaItem, Page, Project } from "./model";
-import { blockSetup, jumperName, jumperSpan, levelName, levelNumbers, placedStrips, stackWords, stripBlocks, stripItem, stripBom, stripSettingsOf, type BuiltPiece, type PlacedStrip } from "./strips";
+import { levelsLowerFirst, blockSetup, jumperName, jumperSpan, levelName, levelNumbers, placedStrips, stackWords, stripBlocks, stripItem, stripBom, stripSettingsOf, type BuiltPiece, type PlacedStrip } from "./strips";
 import { blockName, sizeKey, termSize } from "./termrules";
 import { terminalColourName } from "./devices";
 import { displayTag } from "./tags";
@@ -335,8 +335,10 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
       const name = [stackWords(b.levels.map((l) => l.fn)), ...own].filter(Boolean).join(", ");
       const tags = numbersOn(p);
       const levels = b.levels.length;
-      const what = levels > 1 ? `${name}: markers ${tags.map((t, n) => `${t || "none"} (${levelName(levels, n).toLowerCase()})`).join(" and ")} in, click it on` : `${name}: ${tags[0] ? "marker in, " : ""}click it on`;
-      lines.push({ piece: i, marker: tags.filter(Boolean).join(" / "), what });
+      // Its markers the lower level's first (ruled 24 Dec 2026, 09:45: the lower level takes the lower number).
+      const order = levelsLowerFirst(levels);
+      const what = levels > 1 ? `${name}: markers ${order.map((n) => `${tags[n] || "none"} (${levelName(levels, n).toLowerCase()})`).join(" and ")} in, click it on` : `${name}: ${tags[0] ? "marker in, " : ""}click it on`;
+      lines.push({ piece: i, marker: order.map((n) => tags[n]).filter(Boolean).join(" / "), what });
     }
     // A jumper straight after the last block it joins.
     for (const j of jumpers.filter((x) => pieceOfBlock(jumperSpan(ps.rs, x).blocks.at(-1)?.id ?? "") === i)) {
@@ -434,7 +436,7 @@ export function stripBuildRows(project: Project, ps: PlacedStrip): PackRow[] {
     if (p.piece?.kind === "block") {
       const s = blockSetup(project, ps.rs.strip, p.piece);
       what = `${blockName(p.piece, s.connection, s.size, true)}${s.colour !== "Be" ? `, ${terminalColourName(s.colour).toLowerCase()}` : ""}`;
-      for (const l of p.piece.levels) tags.push(...levelNumbers(l).map(tag).filter(Boolean));
+      for (const n of levelsLowerFirst(p.piece.levels.length)) tags.push(...levelNumbers(p.piece.levels[n]!).map(tag).filter(Boolean));
     }
     const last = rows.at(-1);
     if (last && last.block && p.kind === "block" && p.fns.length === 1 && last.what === what && Math.abs(last.w - p.w) < 0.05) {

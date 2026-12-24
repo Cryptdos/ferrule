@@ -36,7 +36,8 @@ describe("v0.9 E73: a terminal strip built up piece by piece, numbered as it goe
     // Its size and connection are its strip's, so only what differs is said: the pick list names it in full.
     expect(l[1]).toEqual({ no: 2, marker: "25-37", what: "Feed-through, grey: marker in, click it on" });
     expect(l[4]).toEqual({ no: 5, marker: "", what: "Jumper, 3 way: into 25-37, 25-40, 25-42", jumper: true });
-    expect(l[8]!.what).toBe("Feed-through / Feed-through, blue: markers 25-51 (upper) and 25-53 (lower) in, click it on");
+    // The lower level's marker first (R56, ruled 24 Dec 2026, 09:45).
+    expect(l[8]).toMatchObject({ marker: "25-53 / 25-51", what: "Feed-through / Feed-through, blue: markers 25-53 (lower) and 25-51 (upper) in, click it on" });
     // A screw earth in a push-in strip says so.
     expect(l.find((x) => x.marker === "25-62")!.what).toBe("Earth, screw, green and yellow: marker in, click it on");
     expect(l.at(-1)!.what).toBe("End bracket: click it on, tight against the last piece");

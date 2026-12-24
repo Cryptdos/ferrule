@@ -2851,10 +2851,11 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     note(80, 12, [
       "STACKED TERMINALS (v0.9 E361): on the backplate, X19, X6",
       "and X0 have every number on one line along the strip's",
-      "middle: a block's levels together, upper first, a line",
-      "between, nothing at its ends. X19's middle level's knife",
-      "is a blade along the block, just below its numbers; X6's",
-      "fuse just above. X0's sheet-and-column numbers turn to",
+      "middle: a block's levels together, the lower first (it",
+      "takes the lower number), a line between, nothing at its",
+      "ends. X19's middle level's knife is a blade along the",
+      "block and X6's upper level's fuse a carrier, each just",
+      "below the numbers. X0's sheet-and-column numbers turn to",
       "read along their blocks, all of them. In 3D each level",
       "has its own screws, fuse or knife on its own step.",
     ]);

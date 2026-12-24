@@ -928,7 +928,7 @@ export const levelStep = (i: number, n: number, d: number): { f0: number; f1: nu
 /**
  * A block of levels' own parts (v0.9 E361): each level's two screws on its own step, its field side's and its panel
  * side's; its colour on its step; its fuse (a carrier, its window red while it's blown) or its knife on its own step;
- * and every level's number on the marker in the middle, upper first.
+ * and every level's number on the marker in the middle, the lower first (ruled 24 Dec 2026, 09:45).
  */
 function levelsOnSteps(b: StripBit, x0: number, x1: number, at: (f: number) => number, d: number, r: number): Solid[] {
   const out: Solid[] = [];
@@ -948,8 +948,8 @@ function levelsOnSteps(b: StripBit, x0: number, x1: number, at: (f: number) => n
       out.push(box(cx - b.w * 0.18, at(g0 + (g1 - g0) * 0.3), z + d * 0.18, cx + b.w * 0.18, at(g0 + (g1 - g0) * 0.7), z + d * 0.18 + 0.2, "#22272b", { shows: `blown${l.n ?? ""}`, on: "#ff2d20" }));
     } else if (l.type === "disconnect") out.push(box(cx - b.w * 0.16, at(g0), z, cx + b.w * 0.16, at(g1), z + d * 0.1, TONE.orange));
   });
-  // The marker in the middle, its numbers upper first.
-  const says = b.lv!.slice(0, n).map((l) => l.says);
+  // The marker in the middle, its numbers the lower first (09:45: the lower level takes the lower number).
+  const says = b.lv!.slice(0, n).map((l) => l.says).reverse();
   const size = Math.min(2.2, (b.w * 1.45) / Math.max(1, ...says.map((t) => t.length)), (b.h * 0.32) / (says.length * 1.4));
   const span = says.length * size * 1.4;
   out.push(box(x0 + 0.1, at(0.5) - span / 2 - 0.6, d, x1 - 0.1, at(0.5) + span / 2 + 0.6, d + 0.3, TONE.white));

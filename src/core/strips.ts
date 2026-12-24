@@ -26,6 +26,14 @@ export function terminalFn(el: Pick<Element, "params">): TermFn {
 export const levelName = (levels: number, n: number): string => (n === 0 ? "Upper" : n === levels - 1 ? "Lower" : "Middle");
 
 /**
+ * A block's levels in the order they're listed and numbered (ruled 24 Dec 2026, 09:45: a block's lower level takes the
+ * lower number, as a standard): the lower first, by their places in `levels` (which hold them upper first). A level's
+ * place in this order, from 1, is its sub-row's number (*8.1* the lower).
+ */
+export const levelsLowerFirst = (levels: number): number[] => Array.from({ length: levels }, (_, i) => levels - 1 - i);
+export const levelPlace = (levels: number, n: number): number => levels - n;
+
+/**
  * A strip's terminals as Draft has them: by sheet, then across the sheet, as they're drawn. Only the panel's (not field
  * terminals).
  */

@@ -12,7 +12,7 @@
    */
   import type { Project } from "../../core/model";
   import type { BuiltPiece } from "../../core/strips";
-  import { blockSetup, jumperSpan, levelNumbers, stripSettingsOf } from "../../core/strips";
+  import { blockSetup, jumperSpan, levelName, levelNumbers, levelsLowerFirst, stripSettingsOf } from "../../core/strips";
   import { FN_WORDS } from "../../core/termrules";
   import { potentials, type RailView } from "../../core/termtable";
   import { blockShapes, bracketShapes, channelY, inkOn, plateShapes, TERM_INK, type TermShape } from "../../core/termdraw";
@@ -85,7 +85,9 @@
   }
   const what = (p: BuiltPiece) => {
     if (p.kind !== "block" || p.piece?.kind !== "block") return p.kind === "gap" ? `Gap · ${p.w} mm` : p.kind === "plate" ? "End plate, by itself" : "End bracket, by itself";
-    const nums = p.piece.levels.map((l, k) => `Level ${k + 1}: ${levelNumbers(l).map(tagOf).filter(Boolean).join(", ") || "no number"}`);
+    // Its levels the lower first (09:45), each by its place.
+    const lv = p.piece.levels;
+    const nums = levelsLowerFirst(lv.length).map((k) => `${lv.length > 1 ? levelName(lv.length, k) : "Level"}: ${levelNumbers(lv[k]!).map(tagOf).filter(Boolean).join(", ") || "no number"}`);
     return `Block ${p.no} · ${p.fns.map((f) => FN_WORDS[f]).join(" / ")}\n${nums.join("\n")}`;
   };
 </script>

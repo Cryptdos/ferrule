@@ -90,7 +90,7 @@ import { turnLinkEnd } from "./routing";
 import { contactMade, isMaster, isSlave, isSwitch, lampIn, locate, masterOf } from "./xref";
 import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
-import { blockSetup, levelConns, placedStripOf, stripBlocks, stripNames, stripTerminals, syncStripNumbers, terminalFn } from "./strips";
+import { blockSetup, levelConns, levelsLowerFirst, placedStripOf, stripBlocks, stripNames, stripTerminals, syncStripNumbers, terminalFn } from "./strips";
 import { jumperProblem, jumperSide } from "./jumpers";
 import { TERM_FIGURES, grownLevels, impossible, type TermFiguresOwn } from "./termrules";
 import { clipOf, placeClip } from "./copy";
@@ -5640,7 +5640,8 @@ export function stripInNumberOrder(project: Project, pageId: string, railId: str
   const rs = stripOnRail(project, pageId, railId, strip);
   const els = new Map(project.pages.flatMap((pg) => (pg.ga ? [] : pg.elements.map((e) => [e.id, e] as const))));
   const key = (b: TermBlock) => {
-    const id = b.levels.flatMap((l) => ["f1", "f2", "p1", "p2"].map((c) => l.on?.[c as TermConn]).filter((x): x is string => !!x))[0];
+  // A block's first number, its lower level's first (09:45: the lower level takes the lower number).
+    const id = levelsLowerFirst(b.levels.length).flatMap((n) => ["f1", "f2", "p1", "p2"].map((c) => b.levels[n]!.on?.[c as TermConn]).filter((x): x is string => !!x))[0];
     const el = id ? els.get(id) : undefined;
     return el ? displayTag(el, project) : "";
   };
@@ -5659,12 +5660,15 @@ export function splitIntoCommon(project: Project, pageId: string, railId: string
   const i = rs.pieces.findIndex((p) => p.id === id);
   const b = rs.pieces[i];
   if (!b || b.kind !== "block" || b.levels.length < 2) throw new OpError("Pick a block of two or three levels");
-  const made: TermBlock[] = b.levels.map((l) => ({ ...blockPattern({ ...b, levels: [l] }), levels: [{ ...l }], id: newId("tb"), kind: "block" as const }));
+  // Side by side, the lower level's block first (09:45), so its numbers read on along the strip.
+  const order = levelsLowerFirst(b.levels.length);
+  const made: TermBlock[] = order.map((n) => ({ ...blockPattern({ ...b, levels: [b.levels[n]!] }), levels: [{ ...b.levels[n]! }], id: newId("tb"), kind: "block" as const }));
   for (const m of made) delete m.linked;
   rs.pieces.splice(i, 1, ...made);
+  const ofLevel = (lv: number) => made[order.indexOf(Math.min(lv, b.levels.length - 1))]!;
   if (rs.jumpers) {
     rs.jumpers = rs.jumpers.flatMap((j) => {
-      const fix = (x: string) => (x === b.id ? made[Math.min(j.level, made.length - 1)]!.id : x);
+      const fix = (x: string) => (x === b.id ? ofLevel(j.level).id : x);
       return [{ ...j, from: fix(j.from), to: fix(j.to), level: j.from === b.id || j.to === b.id ? 0 : j.level }];
     });
   }

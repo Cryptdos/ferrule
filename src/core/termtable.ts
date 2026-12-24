@@ -5,7 +5,7 @@
  * (V32): the window has no validation and no Check (10:55).
  */
 import type { Conductor, Distribution, Element, GaItem, Page, Project, RailStrip, TermBlock, TermConn, TermLevel } from "./model";
-import { blockSetup, builtExtent, levelConns, placedStrips, stackWords, stripBuilt, stripSettingsOf, type BuiltPiece, type PlacedStrip } from "./strips";
+import { blockSetup, builtExtent, levelConns, levelName, levelPlace, levelsLowerFirst, placedStrips, stackWords, stripBuilt, stripSettingsOf, type BuiltPiece, type PlacedStrip } from "./strips";
 import { FN_WORDS, impossible, madeAs } from "./termrules";
 import { displayTag } from "./tags";
 import { railNumber, surfaceName } from "./ga";
@@ -35,9 +35,9 @@ export interface TableRow {
   /** What a pick is keyed by: a block's or a gap's id, a level as `<block>.<n>`, a bracket or plate by its place. */
   key: string;
   kind: "bracket" | "plate" | "block" | "level" | "gap";
-  /** A block's number, 1 to n left to right; a level's *8.1*; none for brackets, plates and gaps (16:52). */
+  /** A block's number, 1 to n left to right; a level's *8.1*, the lower first (09:45); none for brackets, plates and gaps (16:52). */
   no?: string;
-  /** Its *Kind*: *Feed-through*, *Fused / Feed-through*, *Level 1 · Fused*, *End bracket*, *Gap*. */
+  /** Its *Kind*: *Feed-through*, *Fused / Feed-through*, *Lower · Feed-through*, *End bracket*, *Gap*. */
   what: string;
   /** Put in by a rule (v0.9 E406): it says *by itself*, and goes when what brought it goes. */
   byItself?: true;
@@ -137,10 +137,13 @@ export function tableRows(project: Project, ps: Pick<PlacedStrip, "rs" | "pieces
       return;
     }
     out.push({ key: b.id, kind: "block", no: String(p.no), what: stackWords(b.levels.map((l) => l.fn)), note: `${b.levels.length} levels`, block: b.id, ...notMade, ...base });
-    b.levels.forEach((l, n) => {
+    // A sub-row a level, the lower first (ruled 24 Dec 2026, 09:45: the lower level takes the lower number), each named
+    // by its place, as the stack's name says them upper first.
+    for (const n of levelsLowerFirst(b.levels.length)) {
+      const l = b.levels[n]!;
       const potential = pot(levelFirst(l));
-      out.push({ key: `${b.id}.${n}`, kind: "level", no: `${p.no}.${n + 1}`, what: `Level ${n + 1} · ${FN_WORDS[l.fn]}`, cells: cellsOf(l, els, project), ...(potential ? { potential } : {}), block: b.id, level: n, ...base });
-    });
+      out.push({ key: `${b.id}.${n}`, kind: "level", no: `${p.no}.${levelPlace(b.levels.length, n)}`, what: `${levelName(b.levels.length, n)} · ${FN_WORDS[l.fn]}`, cells: cellsOf(l, els, project), ...(potential ? { potential } : {}), block: b.id, level: n, ...base });
+    }
   });
   return out;
 }

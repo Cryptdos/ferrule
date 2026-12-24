@@ -75,7 +75,7 @@
   import { LAYOUT_COLOURS, inkFor } from "../../core/models3d";
   import { jumperSpan, placedStripOf, placedStrips, stripItem, stripSettingsOf, type PlacedStrip } from "../../core/strips";
   import { jumpersOn } from "../../core/jumpers";
-  import { blockLine, stripLine } from "../../core/stripnums";
+  import { blockLine, stripLine, lowerFirst } from "../../core/stripnums";
   import { barColour } from "../../core/wirecolours";
   import GaLayer from "./GaLayer.svelte";
 
@@ -977,18 +977,19 @@
               {#if across}<line class="slice" x1={x + a} y1={y} x2={x + a} y2={y + h} />{:else}<line class="slice" x1={x} y1={y + a} x2={x + w} y2={y + a} />{/if}
             {/if}
             {#if q.kind === "block"}
-              <!-- On one line along the strip's middle (v0.9 E361): a block's levels together, upper first, a line between;
-                   a level's fuse or knife against its own number, the upper's above and a lower's below; nothing at its
-                   ends. Turned with it on an upright rail. Each level in its own colour on its own step. -->
+              <!-- On one line along the strip's middle (v0.9 E361): a block's levels together, the lower first (09:45: the
+                   lower level takes the lower number), a line between; a level's fuse or knife against its own number;
+                   nothing at its ends. Turned with it on an upright rail. Each level in its own colour on its own step. -->
               {@const deep = across ? h : w}
               {@const cx = across ? x + a + len / 2 : x + w / 2}
               {@const cy = across ? y + h / 2 : y + a + len / 2}
-              {@const kinds = q.kinds}
-              {@const bl = blockLine({ words: q.terminals.map((t) => (t ? terminalWord(t) : "")), kinds, along: len, jumped: kinds.map((_, n) => q.jumps.some((j) => j.level === n)), deep }, line.size, line.turned, measureTag)}
+              {@const kinds = lowerFirst(q.kinds)}
+              {@const lv = (k: number) => q.kinds.length - 1 - k}
+              {@const bl = blockLine({ words: lowerFirst(q.terminals.map((t) => (t ? terminalWord(t) : ""))), kinds, along: len, jumped: kinds.map((_, k) => q.jumps.some((j) => j.level === lv(k))), deep }, line.size, line.turned, measureTag)}
               <g transform={across ? undefined : `rotate(-90 ${cx} ${cy})`}>
                 {#each bl.jumps as j (j.level)}
                   <!-- Its jumper (v0.9 E375, E398): a red bar across the blocks it joins on its level, inset at its ends. -->
-                  {@const e = q.jumps.find((x) => x.level === j.level)!}
+                  {@const e = q.jumps.find((x) => x.level === lv(j.level))!}
                   {@const x0 = cx - len / 2 + (e.first ? len * 0.15 : 0)}
                   {@const x1 = cx + len / 2 - (e.last ? len * 0.15 : 0)}
                   <rect class="lv-jumper" x={x0} y={cy + j.at - j.h / 2} width={Math.max(0, x1 - x0)} height={j.h} />

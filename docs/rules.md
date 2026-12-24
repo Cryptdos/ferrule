@@ -67,6 +67,7 @@ Settled, and not to creep back.
 - **R29. A door device isn't sized or turned by hand:** it's its device's size (E189).
 - **R30. Nothing is drawn under 1.8 mm.** Text sizes are set in millimetres.
 - **R31. Nothing moves by itself; it's offered** (ruled 8 Dec 2026, from E153, E155 and E195). Where something sits on something else, Check says so and what to drag (CK-11, CK-81, CK-85). Where a gap could be closed, *Close up* is offered, not done.
+- **R56. A terminal block's lower level takes the lower number** (ruled in chat on 24 Dec 2026, 09:45, during v0.9's eleventh build, built with v0.9 E401). The standard is followed wherever Ferrule places or lists numbers: a run of numbers dropped, *Generate from numbers…*, *Put in number order*, a block split into common blocks, and a block's levels listed the lower first (the table's sub-rows, a block's page, the numbers on a layout's line, in the pack and on the 3D marker). Which signal goes on which level stays the designer's, by the numbers drafted; nothing is renumbered by itself (R31), and nothing checks the arrangement (V32). A stack's name still reads as makers write it, upper first (*Fused / Feed-through*). (R55, a number order on a strip proposed in the terminals review, was withdrawn by V32, so its number isn't reused.)
 
 ## E. Simulate, loads and ratings
 
