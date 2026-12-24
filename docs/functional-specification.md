@@ -1131,7 +1131,7 @@ Design's findings appear only once a project uses Design.
 |---|---|---|
 | **CK-41** | info | *n* schematic parts aren't on the panel, so aren't on the bill of materials (*Place parts… in Panel*) |
 | **CK-42** | info | Each rail's fill: *n of m mm (x%), k devices*, a strip laid on it counted at its worked-out length and named apart (*312.9 of 330 mm used (95%), 4 devices and 1 strip*, v0.9 E397) |
-| **CK-43** | warning | Two devices overlap on a rail; a device runs off the end of a rail; a strip laid on it the same, by its name (*strip X0 and a device overlap*, *strip X5 runs off the end of the rail*, v0.9 E397), *Show* picking its rail |
+| **CK-43** | warning | Two devices overlap on a rail; a device runs off the end of a rail; a strip laid on it the same, by its name (*strip X0 and a device overlap*, *strip X5 runs off the end of the rail*, v0.9 E397). *Show* picks the devices; on a strip's line it opens the strip in the Terminals window (v0.9 E411), where its blocks are |
 | **CK-44** | warning | An item not wholly on its backplate or door, worded as the part (v0.8 E186): *Q3-12 is off the backplate*, with *Show*; across both leaves; or across two doors; or over a corner of its backplate that's cut off (v0.9 E260): *CL1 is over a corner of the backplate that's cut off*, **trunking excepted** (v0.9 E341). A detail's mark or a dimension outside the plate is no finding |
 | **CK-45** | | ~~A terminal strip has changed since its GA was last opened~~ *Withdrawn in v0.9 (E397: a strip isn't placed, so it can't be out of date; its blocks are its rail's)* |
 | **CK-46** | warning | A detail isn't shown on a layout sheet; a frame shows a deleted detail |
@@ -1147,6 +1147,7 @@ Design's findings appear only once a project uses Design.
 | **CK-142** | error | A pan's lines fed by two incomers (v0.9 E277): *Backplate C1: PAN1's lines are fed by 2 incomers, Q1 and Q2: one feeds them*. A strip's terminals marked together are one. |
 | **CK-143** | warning | A part through an internal wall (v0.9 E351, R39): its depth crosses the wall's sheet, which runs from the enclosure's back to its front: a part on the backplates, a side, the top or bottom, another internal wall or the door, never one on the wall's own faces: *Top: E39-53 crosses internal wall C1\|C2*. Only where the enclosure's depth and the part's are set. |
 | **CK-144** | warning | A revision's description cut short in the title block (v0.9 E377, SH-15): too long at 1.8 mm even squeezed by a fifth, among the latest five: *Revision C: its description is cut short in the title block (it shows in full in Project… and the revision list)*. |
+| **CK-145** | warning | **A number on a block of another function** (v0.9 E411, V1, kept at 17:28): a terminal drawn plain, fused, disconnect or earth whose number is on a level of another function, read from its strip's rails: *Backplate C2: rail 9: X23's 41-35 is a fused terminal on the drawing, on a feed-through level (block 1): the panel would be built without the fuse the drawing shows* (or *without the knife*, *without the earth*, *with a fuse the drawing doesn't show*, *with a knife the drawing doesn't show*, *earthed where the drawing doesn't show it*). Draft is the data driver (13:32): *Show* goes to the terminal in Draft, whose *Terminals…* opens its block. Nothing is said of a strip's arrangement (V32) |
 
 ---
 

@@ -113,6 +113,15 @@
           onclose();
         }}>Show</button
       >
+    {:else if f.strip}
+      <!-- A strip on its rail (v0.9 E411): Show opens it in the Terminals window, where its blocks are. -->
+      {@const s = f.strip}
+      <button
+        onclick={() => {
+          editor.openStrips(s.page, s.rail, s.strip);
+          onclose();
+        }}>Show</button
+      >
     {:else if f.design && (inDesign || !f.ids.length)}
       <!-- In Design (v0.8 E348), a finding about a plant or a point shows it there, whatever it picks on a sheet too. -->
       {@const d = f.design}
