@@ -400,11 +400,15 @@ export function jumperSpan(rs: Pick<RailStrip, "pieces">, j: Pick<StripJumper, "
   return { blocks, bridged: blocks.filter((x) => !out.has(x.id)) };
 }
 
-/** A jumper's name on the bill and in the pack (v0.9 E402): by its ways, and its teeth out. */
+/**
+ * A jumper's name on the bill and in the pack (v0.9 E402): by its ways, its positions named where a tooth's out (*Jumper,
+ * 4 way, tooth out at 2*), or by its ways alone, a ready-made bridge.
+ */
 export function jumperName(rs: Pick<RailStrip, "pieces">, j: Pick<StripJumper, "from" | "to" | "out">): string {
-  const { blocks, bridged } = jumperSpan(rs, j);
-  const out = blocks.length - bridged.length;
-  return `Jumper, ${blocks.length} way${out ? `, ${out} tooth${out === 1 ? "" : " teeth"} out` : ""}`;
+  const { blocks } = jumperSpan(rs, j);
+  const at = blocks.flatMap((b, i) => ((j.out ?? []).includes(b.id) ? [i + 1] : []));
+  const said = at.length > 1 ? `${at.slice(0, -1).join(", ")} and ${at.at(-1)}` : String(at[0] ?? "");
+  return `Jumper, ${blocks.length} way${at.length ? `, ${at.length === 1 ? "tooth" : "teeth"} out at ${said}` : ""}`;
 }
 
 /** A line of a strip's bill of materials (v0.9 E397, V19): a block by its setup and generic name, or a bracket, plate or jumper. */

@@ -12,7 +12,8 @@
    */
   import type { Project } from "../../core/model";
   import type { BuiltPiece } from "../../core/strips";
-  import { blockSetup, jumperSpan, levelName, levelNumbers, levelsLowerFirst, stripSettingsOf } from "../../core/strips";
+  import { jumperLabel } from "../../core/jumpers";
+  import { blockSetup, jumperName, jumperSpan, levelName, levelNumbers, levelsLowerFirst, stripSettingsOf } from "../../core/strips";
   import { FN_WORDS } from "../../core/termrules";
   import { potentials, type RailView } from "../../core/termtable";
   import { blockShapes, bracketShapes, channelY, inkOn, partitionShapes, plateShapes, TERM_INK, type TermShape } from "../../core/termdraw";
@@ -28,6 +29,7 @@
     zoom = 0,
     height = 200,
     onpick,
+    ongap,
   }: {
     project: Project;
     view: RailView;
@@ -41,6 +43,8 @@
     /** The pane's height, px. */
     height?: number;
     onpick: (key: string, strip: string) => void;
+    /** A gap's dimension clicked (v0.9 E400): its length typed there, as in its row; where on the screen. */
+    ongap?: (key: string, x: number, y: number) => void;
   } = $props();
 
   const LEFT = 26;
@@ -149,10 +153,15 @@
             <g class="pick" onclick={() => onpick(id, s.rs.strip)} role="button" tabindex="-1" onkeydown={() => {}}>
               <rect x={X(p.at)} y={cy - 22} width={Math.max(1, p.w)} height="44" fill={picked.has(id) && mine ? "rgba(43,123,255,0.12)" : "rgba(0,0,0,0)"} stroke={picked.has(id) && mine ? "#2b7bff" : "none"} stroke-width="0.5" />
               {#if mine && p.w >= 3}
-                <line x1={X(p.at) + 0.4} x2={X(p.at + p.w) - 0.4} y1={cy - 19} y2={cy - 19} stroke="#1f5fd0" stroke-width="0.3" marker-start="url(#dimarr)" marker-end="url(#dimarr)" />
-                {#if fitsAcross(p.w - 1, len, T * 0.85)}<text x={X(p.at + p.w / 2)} y={cy - 20.6} font-size={T * 0.85} fill="#1f5fd0" text-anchor="middle">{len}</text>{/if}
+                <!-- Its dimension, clicked: its length typed there, as in its row (v0.9 E400: the rail's one edit). -->
+                <g class="gapdim" role="button" tabindex="-1" onclick={(e) => { e.stopPropagation(); onpick(id, s.rs.strip); ongap?.(id, e.clientX, e.clientY); }} onkeydown={() => {}}>
+                  <rect x={X(p.at)} y={cy - 23.5} width={Math.max(1, p.w)} height="5.5" fill="rgba(0,0,0,0)" />
+                  <line x1={X(p.at) + 0.4} x2={X(p.at + p.w) - 0.4} y1={cy - 19} y2={cy - 19} stroke="#1f5fd0" stroke-width="0.3" marker-start="url(#dimarr)" marker-end="url(#dimarr)" />
+                  {#if fitsAcross(p.w - 1, len, T * 0.85)}<text x={X(p.at + p.w / 2)} y={cy - 20.6} font-size={T * 0.85} fill="#1f5fd0" text-anchor="middle">{len}</text>{/if}
+                  <title>Gap · {len}: click its dimension to type its length, or type it in its row</title>
+                </g>
               {/if}
-              <title>Gap · {len}: its length is typed in its row</title>
+              <title>Gap · {len}: its length typed in its row, or on its dimension</title>
             </g>
           {:else if p.kind !== "gap"}
             {@const blk = p.piece?.kind === "block" ? p.piece : null}
@@ -195,7 +204,7 @@
                   {@const out = (j.out ?? []).includes(q.piece?.id ?? "")}
                   <rect x={X(q.at + q.w * 0.38)} y={ly - 0.5} width={q.w * 0.24} height="1" fill={out ? "#fff" : "#7a1717"} stroke={out ? "#8e1d1d" : "none"} stroke-width="0.12" />
                 {/each}
-                <title>Jumper, level {j.level + 1}{j.channel === 2 ? ", channel 2" : ""}{(j.out ?? []).length ? `, ${(j.out ?? []).length} tooth out` : ""}</title>
+                <title>{jumperLabel(project, s.rs, j)}: {jumperName(s.rs, j)}</title>
               </g>
             {/if}
           {/each}
@@ -235,5 +244,8 @@
   .block,
   .pick {
     cursor: pointer;
+  }
+  .gapdim {
+    cursor: text;
   }
 </style>

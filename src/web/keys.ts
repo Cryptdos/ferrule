@@ -159,6 +159,11 @@ export const KEYS = [
   { id: "strip-num-run", on: ["strip-table"], key: "Shift+click", does: "pick a run of numbers in the list, from the last one picked", mods: ["shift"] },
   { id: "strip-num-add", on: ["strip-table"], key: "Ctrl+click", does: "add a number to the run picked, or take it away", mods: ["ctrl"] },
   { id: "strip-cell-type", on: ["strip-table"], key: "Click a connection", does: "type its number: ↵ places it, Tab the next connection, Esc leaves it" },
+  // Jumpers as lanes beside the rows (v0.9 E402, 17:23): made with J, edited on their lanes.
+  { id: "strip-jumper", on: ["strip-table"], key: "J", does: "a jumper across the picked rows, on their level, where the blocks can take it" },
+  { id: "strip-jumper-end", on: ["strip-table"], key: "Drag a lane's end", does: "stretch or shorten its jumper, as far as its blocks allow: where it stops, it says why" },
+  { id: "strip-jumper-tooth", on: ["strip-table"], key: "Click a lane's dot", does: "take its tooth out, or put it back" },
+  { id: "strip-jumper-off", on: ["strip-table"], key: "Del, a jumper picked", does: "take the jumper off" },
 ] as const satisfies readonly KeyRow[];
 
 export type KeyId = (typeof KEYS)[number]["id"];

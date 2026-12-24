@@ -47,7 +47,8 @@ describe("v0.9 E398: a jumper is the strip's, never the drawing's", () => {
   test("KS-01's links are drawn as wires (X6, X7); its jumpers are their strips' (X5, X6, X7), and Simulate lights X6's three lamps", () => {
     const { project: ks } = buildKs01(null);
     const js = placedStrips(ks).flatMap((q) => (q.rs.jumpers ?? []).map((j) => `${q.rs.strip}: ${jumperName(q.rs, j)}`));
-    expect(js).toEqual(["X5: Jumper, 3 way", "X6: Jumper, 4 way", "X7: Jumper, 2 way"]);
+    // X22's three since v0.9 E402: J1 with its tooth out over the switched line, J2 and J3 across the fused blocks.
+    expect(js).toEqual(["X5: Jumper, 3 way", "X6: Jumper, 4 way", "X7: Jumper, 2 way", "X22: Jumper, 3 way, tooth out at 2", "X22: Jumper, 2 way", "X22: Jumper, 2 way"]);
     const c = compile(ks);
     const s = settle(c, initialState(c));
     const lamps = ks.pages.flatMap((pg) => pg.elements).filter((e) => e.symbol === "lamp" && ["SECOND", "THIRD", "FOURTH"].includes(e.label ?? ""));
@@ -70,7 +71,8 @@ describe("v0.9 E398: a strip's jumper, J1 to J5", () => {
     expect(jumperSpan(rail.strips![0]!, j).blocks.map((b) => b.id)).toEqual(blocks.slice(0, 3).map((b) => b.id));
     expect(jumpersOn(rail.strips![0]!, blocks[1]!.id)).toEqual([j]);
     expect(jumpersOn(rail.strips![0]!, blocks[3]!.id)).toEqual([]);
-    expect(jumperName(rail.strips![0]!, j)).toBe("Jumper, 3 way, 1 tooth out");
+    // Its positions named since v0.9 E402: where its tooth is out.
+    expect(jumperName(rail.strips![0]!, j)).toBe("Jumper, 3 way, tooth out at 2");
   });
   test("J2: blocks of one form factor; J1: the level on every one; J4: no earth level; refused with why, nothing changed", () => {
     const mixed = rig(3, { levels: [1, 2] });

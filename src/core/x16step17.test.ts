@@ -31,10 +31,12 @@ describe("E383: a build pack", () => {
   test("the build inventory: the cut list with each piece's numbers, and the parts to fit, counted by device", () => {
     const inv = inventory(ks);
     const rail = inv.cut.find((x) => x.section === "DIN rail 35 mm")!;
-    // 19, 23 and 24 since v0.9 E361's rail for X19 on C2; 19 is 200 mm since v0.9 E401 and E406.
-    expect(rail.rows.find((r) => r.long === 150)).toEqual({ n: 2, long: 150, pieces: [23, 24] });
-    expect(rail.rows.find((r) => r.long === 200)).toEqual({ n: 3, long: 200, pieces: [19, 26, 28] });
-    expect(rail.foot).toBe("1.93 m in all"); // X19's 150 mm rail (v0.9 E361), 200 mm since v0.9 E401 and E406.
+    // 19, 23 and 24 since v0.9 E361's rail for X19 on C2; 19 is 200 mm since v0.9 E401 and E406; 20, X22's 70 mm rail,
+    // since v0.9 E402, the rest after it one on.
+    expect(rail.rows.find((r) => r.long === 150)).toEqual({ n: 2, long: 150, pieces: [24, 25] });
+    expect(rail.rows.find((r) => r.long === 200)).toEqual({ n: 3, long: 200, pieces: [19, 27, 29] });
+    expect(rail.rows.find((r) => r.long === 70)).toEqual({ n: 1, long: 70, pieces: [20] });
+    expect(rail.foot).toBe("2 m in all"); // X19's 150 mm rail (v0.9 E361), 200 mm since v0.9 E401 and E406; X22's 70 mm (E402).
     expect(inv.parts.length).toBeGreaterThan(5);
   });
 

@@ -92,7 +92,7 @@ import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
 import { blockSetup, COVER_WORDS, coverOff, levelConns, levelsLowerFirst, placedStripOf, stripBlocks, stripNames, stripSettingsOf, stripTerminals, syncStripNumbers, terminalFn } from "./strips";
 import { jumperProblem, jumperSide } from "./jumpers";
-import { generatedBlocks, putOn, runPlaces, takeOff, type NumberTarget } from "./termnums";
+import { generatedBlocks, numberGoes, putOn, runPlaces, takeOff, type NumberTarget } from "./termnums";
 import { TERM_FIGURES, grownLevels, impossible, termSize, type TermFiguresOwn } from "./termrules";
 import { clipOf, placeClip } from "./copy";
 import { frameSnapped, gaCandidates } from "./ga";
@@ -5424,7 +5424,10 @@ export function addStripJumper(project: Project, pageId: string, railId: string,
   const rail = railOf(project, pageId, railId);
   const rs = (rail.strips ?? []).find((s) => s.strip === strip);
   if (!rs) throw new OpError(`No strip ${strip} on that rail`);
-  const why = jumperProblem(project, rs, blocks, level);
+  // Its first channel, or its second where the first is taken there and the blocks have two (v0.9 E402, 16:48).
+  let channel: 1 | 2 = 1;
+  let why = jumperProblem(project, rs, blocks, level, { channel: 1 });
+  if (why && !jumperProblem(project, rs, blocks, level, { channel: 2 })) [channel, why] = [2, null];
   if (why) throw new OpError(why);
   const bs = stripBlocks(rs);
   const at = blocks.map((id) => bs.findIndex((b) => b.id === id)).sort((a, b) => a - b);
@@ -5432,9 +5435,72 @@ export function addStripJumper(project: Project, pageId: string, railId: string,
   const picked = new Set(blocks);
   const out = span.filter((b) => !picked.has(b.id)).map((b) => b.id);
   const side = jumperSide(span[0]!, level);
-  const j: StripJumper = { id: newId("tj"), from: span[0]!.id, to: span[span.length - 1]!.id, level, ...(side === "field" ? { side } : {}), ...(out.length ? { out } : {}) };
+  const j: StripJumper = { id: newId("tj"), from: span[0]!.id, to: span[span.length - 1]!.id, level, ...(channel === 2 ? { channel: 2 as const } : {}), ...(side === "field" ? { side } : {}), ...(out.length ? { out } : {}) };
   (rs.jumpers ??= []).push(j);
   return j;
+}
+
+/** A jumper on a strip on its rail, by id; refused where it isn't there. */
+function jumperOf(project: Project, pageId: string, railId: string, strip: string, id: string): { rs: RailStrip; j: StripJumper } {
+  const rs = (railOf(project, pageId, railId).strips ?? []).find((s) => s.strip === strip);
+  const j = rs?.jumpers?.find((x) => x.id === id);
+  if (!rs || !j) throw new OpError("No such jumper on that strip");
+  return { rs, j };
+}
+
+/** A jumper taken off (v0.9 E402: *Del* on its lane). */
+export function removeStripJumper(project: Project, pageId: string, railId: string, strip: string, id: string): void {
+  const { rs } = jumperOf(project, pageId, railId, strip, id);
+  rs.jumpers = (rs.jumpers ?? []).filter((x) => x.id !== id);
+  if (!rs.jumpers.length) delete rs.jumpers;
+}
+
+/**
+ * A jumper stretched or shortened (v0.9 E402: its end dragged on its lane), as far as J1 to J5 let it: refused, with why,
+ * where they don't. A tooth out on a block no longer under it goes; the blocks newly under it are bridged.
+ */
+export function setJumperSpan(project: Project, pageId: string, railId: string, strip: string, id: string, from: string, to: string): void {
+  const { rs, j } = jumperOf(project, pageId, railId, strip, id);
+  const bs = stripBlocks(rs);
+  const [a, z] = [bs.findIndex((b) => b.id === from), bs.findIndex((b) => b.id === to)].sort((x, y) => x - y);
+  if (a! < 0 || a === z) throw new OpError("A jumper joins two blocks or more");
+  const span = bs.slice(a, z! + 1).map((b) => b.id);
+  const why = jumperProblem(project, rs, [span[0]!, span[span.length - 1]!], j.level, { channel: j.channel ?? 1, ...(j.side ? { side: j.side } : {}), except: j.id });
+  if (why) throw new OpError(why);
+  j.from = span[0]!;
+  j.to = span[span.length - 1]!;
+  if (j.out) {
+    j.out = j.out.filter((o) => span.slice(1, -1).includes(o));
+    if (!j.out.length) delete j.out;
+  }
+}
+
+/** A tooth out on a block a jumper passes, or put back (v0.9 E402: a dot clicked on its lane); its ends keep theirs. */
+export function toggleJumperTooth(project: Project, pageId: string, railId: string, strip: string, id: string, block: string): void {
+  const { rs, j } = jumperOf(project, pageId, railId, strip, id);
+  const bs = stripBlocks(rs);
+  const [a, z] = [bs.findIndex((b) => b.id === j.from), bs.findIndex((b) => b.id === j.to)].sort((x, y) => x - y);
+  const i = bs.findIndex((b) => b.id === block);
+  if (i <= a! || i >= z!) throw new OpError("A jumper's ends keep their teeth: shorten it instead");
+  const out = new Set(j.out ?? []);
+  if (out.has(block)) out.delete(block);
+  else out.add(block);
+  if (out.size) j.out = bs.filter((b) => out.has(b.id)).map((b) => b.id);
+  else delete j.out;
+}
+
+/** A jumper's channel, where its side has two on every block (v0.9 E402), or its side on a switchable level (V13). */
+export function setJumperSlot(project: Project, pageId: string, railId: string, strip: string, id: string, slot: { channel?: 1 | 2; side?: "field" | "panel" }): void {
+  const { rs, j } = jumperOf(project, pageId, railId, strip, id);
+  const channel = slot.channel ?? j.channel ?? 1;
+  const side = slot.side ?? j.side;
+  const why = jumperProblem(project, rs, [j.from, j.to], j.level, { channel, ...(side ? { side } : {}), except: j.id });
+  if (why) throw new OpError(why);
+  if (channel === 2) j.channel = 2;
+  else delete j.channel;
+  const start = stripBlocks(rs).find((b) => b.id === j.from)!;
+  if (side && side !== jumperSide(start, j.level)) j.side = side;
+  else delete j.side;
 }
 
 /** A strip's settings changed (v0.9 E405): each given, or back to how it starts (null). */
@@ -5692,6 +5758,42 @@ export function placeNumbers(project: Project, pageId: string, railId: string, s
     putOn(rs, q.id, q.at);
   }
   return { placed: placed.length, left };
+}
+
+/**
+ * A run of numbers dropped on the table's foot row (v0.9 E400, 16:48): a block each at the strip's foot, a copy of the
+ * last (its levels and setup, never its numbers), the strip's default where it has none, each number on its copy's
+ * lower level (R56) where it goes (`numberGoes`: a boundary number on a field end); one undo. A number that goes on no
+ * copy is left, and said; none going, nothing changes.
+ */
+export function blocksForNumbers(project: Project, pageId: string, railId: string, strip: string, ids: string[]): { made: TermBlock[]; left: string[] } {
+  const rs = stripOnRail(project, pageId, railId, strip);
+  if (!ids.length) throw new OpError("No numbers to place");
+  const made: TermBlock[] = [];
+  const left: string[] = [];
+  const mine = new Set(stripTerminals(project, strip).map((e) => e.id));
+  for (const id of ids) {
+    // Only the strip's own numbers, as its list has them.
+    if (!mine.has(id)) {
+      left.push(id);
+      continue;
+    }
+    const last = stripBlocks(rs).at(-1);
+    const b = addStripPiece(project, pageId, railId, strip, last ? "copy" : "default", rs.pieces.at(-1)?.id ?? null) as TermBlock;
+    const lower = b.levels.length - 1;
+    const conn = levelConns(b.levels[lower]!)[0] ?? "f1";
+    const at = numberGoes(project, rs, { block: b.id, level: lower, conn }, id);
+    if (!at) {
+      rs.pieces = rs.pieces.filter((p) => p.id !== b.id);
+      left.push(id);
+      continue;
+    }
+    for (const pg of project.pages) for (const it of pg.gaItems ?? []) for (const other of it.strips ?? []) if (other.strip === strip && other !== rs) takeOff(other, id);
+    putOn(rs, id, at);
+    made.push(b);
+  }
+  if (!made.length) throw new OpError(ids.length > 1 ? "None of those numbers goes on a copy of the last block" : "That number doesn't go on a copy of the last block");
+  return { made, left };
 }
 
 /**

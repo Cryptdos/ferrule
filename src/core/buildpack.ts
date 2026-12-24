@@ -26,6 +26,7 @@ import { displayTag } from "./tags";
 import { plateCut, type Cut } from "./plateshape";
 import { buttsWords, type Run } from "./fitorder";
 import { footOf, listColumns, markLetter, pageKey, whereOf, frontEdge, wrapWords, PACK_LIST, type ListRow, type PackWhere } from "./packpages";
+import { jumperChannels, jumperSideOf, sideWords } from "./jumpers";
 
 /** A thing drawn on a fitting page: light where it's fitted already, heavy and numbered where it's fitted now. */
 export interface PackItem {
@@ -348,10 +349,14 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
       const group = groups.find((g) => g.blocks.at(-1)?.id === b.id);
       if (group) lines.push({ piece: i, marker: "", what: `${group.what}: clip it on across blocks ${blocks.indexOf(group.blocks[0]!) + 1} to ${blocks.indexOf(b) + 1}` });
     }
-    // A jumper straight after the last block it joins.
+    // A jumper straight after the last block it joins: its side on a switchable level, and its channel where the side
+    // has two (v0.9 E402, V13).
     for (const j of jumpers.filter((x) => pieceOfBlock(jumperSpan(ps.rs, x).blocks.at(-1)?.id ?? "") === i)) {
-      const on = jumperSpan(ps.rs, j).bridged.map((b) => numbersOn(pieces[pieceOfBlock(b.id)]!)[j.level] || "").filter(Boolean);
-      lines.push({ piece: i, marker: "", what: `${jumperName(ps.rs, j)}: into ${on.length ? on.join(", ") : "its blocks"}`, jumper: true });
+      const span = jumperSpan(ps.rs, j);
+      const on = span.bridged.map((b) => numbersOn(pieces[pieceOfBlock(b.id)]!)[j.level] || "").filter(Boolean);
+      const side = jumperSideOf(ps.rs, j);
+      const where = [side ? sideWords(span.blocks[0]?.levels[j.level]?.fn ?? "feed", side) : "", jumperChannels(project, ps.rs, j) > 1 ? `channel ${j.channel ?? 1}` : ""].filter(Boolean);
+      lines.push({ piece: i, marker: "", what: `${jumperName(ps.rs, j)}: into ${on.length ? on.join(", ") : "its blocks"}${where.map((w) => `, ${w}`).join("")}`, jumper: true });
     }
   });
   // Pages: STRIP_PACK_LINES each, broken early before a jumpered run that would cross a page and fits on one.

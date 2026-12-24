@@ -17,17 +17,19 @@
   import TermRail from "./TermRail.svelte";
   import TermRail3d from "./TermRail3d.svelte";
   import { gridMerged } from "../../core/grid";
-  import { CONN_LABELS, CONNS, railTakes, railTitle, railView, tableRows, type TableRow } from "../../core/termtable";
+  import { CONN_LABELS, CONNS, railTakes, railTitle, railView, tableLanes, tableRows, type LaneCell, type TableRow } from "../../core/termtable";
   import { applyBlockRow, applyStripRow, blockMarks, blockNotes, blockRows, stripDefault, stripRows } from "../../core/termpage";
-  import { addCovers, addStripPiece, generateFromNumbers, moveStripPieces, newStripOnRail, placeNumbers, removeStripPieces, setStripDefault, setStripGap, splitIntoCommon, stripInNumberOrder, takeNumberOff } from "../../core/ops";
+  import { addCovers, addStripJumper, addStripPiece, blocksForNumbers, generateFromNumbers, moveStripPieces, newStripOnRail, placeNumbers, removeStripJumper, removeStripPieces, setJumperSlot, setJumperSpan, setStripDefault, setStripGap, splitIntoCommon, stripInNumberOrder, takeNumberOff, toggleJumperTooth } from "../../core/ops";
+  import { jumperChannels, jumperProblem, jumperSide, jumperSideOf, sideWords } from "../../core/jumpers";
   import { cellOffers, dropSaid, generatedBlocks, numberGoes, stripNumbers, type GeneratedBlock, type NumberTarget, type StripNumber } from "../../core/termnums";
   import type { GridRow } from "../../core/grid";
   import type { TermConn, TermCover } from "../../core/model";
   import { COVER_WORDS } from "../../core/strips";
-  import { placedNumbers, placedStrips, stripBlocks, stripNames, stripTerminals } from "../../core/strips";
+  import { placedNumbers, placedStrips, stripBlocks, stripNames, stripSettingsOf, stripTerminals } from "../../core/strips";
+  import { terminalColourName } from "../../core/devices";
   import { FN_WORDS, TERM_SIZES, sizeKey, stackOf } from "../../core/termrules";
   import { CONDUCTOR_CSS } from "../../core/models3d";
-  import { inkOn } from "../../core/termdraw";
+  import { inkOn, TERM_INK } from "../../core/termdraw";
 
   let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
 
@@ -104,13 +106,20 @@
     const p = pieceOf(r);
     if (!p) return;
     pageOf = "block";
+    lanePick = null;
     if (e && held(e, "strip-pick-add")) picked = picked.includes(p) ? picked.filter((x) => x !== p) : [...picked, p];
     else picked = [p];
+    // The level a row is on, for J (v0.9 E402): a level's row, or a one-level block's; a stacked block's own row, none.
+    const levels = Object.fromEntries(Object.entries(pickedLevels).filter(([id]) => picked.includes(id) && id !== p));
+    if (r.level !== undefined && picked.includes(p)) levels[p] = r.level;
+    pickedLevels = levels;
     shareWith3d(p);
   }
   function pickKey(key: string, s: string) {
     if (s !== strip && on) editor.stripsOn = { ...on, strip: s };
     picked = [key];
+    pickedLevels = {};
+    lanePick = null;
     pageOf = "block";
     shareWith3d(key);
   }
@@ -146,6 +155,13 @@
     if (k === "Enter") insert("copy", cur ?? lastPiece);
     else if (k === "d" || k === "D") insert("default", cur ?? lastPiece);
     else if (k === "g" || k === "G") insert("gap", cur ?? lastPiece);
+    else if (k === "j" || k === "J") makeJumper();
+    else if ((k === "Delete" || k === "Backspace") && lanePick) takeOffJumper(lanePick);
+    else if (k === "Escape" && (lanePick || laneMenu)) {
+      // Esc unpicks the jumper, and the window stays open.
+      lanePick = laneMenu = null;
+      e.stopPropagation();
+    }
     else if (k === "Delete" || k === "Backspace") takeOut();
     else if (k === "ArrowDown" || k === "ArrowUp") {
       const keys = rows.map(pieceOf).filter((x, i, a): x is string => !!x && a.indexOf(x) === i);
@@ -223,21 +239,109 @@
     editor.view3dFocus = { page: page.id, rail: rail.id, strip, piece: picked[0] ?? "" };
     editor.open.view3d = true;
   }
-  /** The jumpers on a row's level, by name and channel: E402 draws them as lanes. */
-  function jumpersOf(r: TableRow): string {
-    if (!ps || !r.block || r.level === undefined || r.cells === undefined) return "";
-    const i = blocks.findIndex((b) => b.id === r.block);
-    return (ps.rs.jumpers ?? [])
-      .map((j, k) => ({ j, k }))
-      .filter(({ j }) => {
-        if (j.level !== r.level) return false;
-        const a = blocks.findIndex((b) => b.id === j.from);
-        const z = blocks.findIndex((b) => b.id === j.to);
-        return i >= Math.min(a, z) && i <= Math.max(a, z);
-      })
-      .map(({ j, k }) => `J${k + 1}${(j.out ?? []).includes(r.block!) ? " (tooth out)" : ""} · ch ${j.channel ?? 1}`)
-      .join(", ");
+  // --- Jumpers as lanes beside the rows (v0.9 E402, ruled 17:23): made with J, edited on their lanes ---
+  /** A lane's width, px: a lane a jumper, reused down the strip where spans don't meet. */
+  const LANE = 12;
+  /** The jumper picked on its lane: Del takes it off. */
+  let lanePick = $state<string | null>(null);
+  /** An end being dragged: the span it would have, and why it stops where it does. */
+  let laneDrag = $state<{ id: string; end: "first" | "last"; from: string; to: string; moved: boolean; why: string; x: number; y: number } | null>(null);
+  /** A gap's length typed on its dimension on the rail (v0.9 E400), as in its row. */
+  let gapEdit = $state<{ key: string; x: number; y: number; text: string } | null>(null);
+  /** The menu on a jumper's name: its channel and side, where it has a choice, and *Take it off*. */
+  let laneMenu = $state<{ id: string; x: number; y: number } | null>(null);
+  const lanes = $derived(ps ? tableLanes(project, ps, rows, laneDrag ? { [laneDrag.id]: { from: laneDrag.from, to: laneDrag.to } } : {}) : { lanes: 0, jumpers: [], rows: {} as Record<string, LaneCell[]> });
+  const jumperOf = (id: string) => (ps?.rs.jumpers ?? []).find((j) => j.id === id);
+  const headsAt = (i: number) => lanes.jumpers.filter((j) => j.first === i);
+  /** The level the picked rows are on, for J: a level's row says it; a one-level block's row is its level. */
+  let pickedLevels = $state<Record<string, number>>({});
+  function makeJumper() {
+    if (!ps || pickedBlocks.length < 2) return void editor.flash("Pick two or more blocks' rows on one level, then J");
+    const levels = [...new Set(pickedBlocks.map((b) => pickedLevels[b.id]).filter((n): n is number => n !== undefined))];
+    if (levels.length > 1) return void editor.flash("Pick one level: J makes one jumper, on one level");
+    const level = levels[0] ?? (pickedBlocks.every((b) => b.levels.length === 1) ? 0 : null);
+    if (level === null) return void editor.flash("Pick a level's row on each block: a stacked block's own row doesn't say which level");
+    let made = "";
+    if (apply((p) => (made = addStripJumper(p, at().page, at().rail, strip, pickedBlocks.map((b) => b.id), level).id))) lanePick = made;
   }
+  /** What a lane's mark says on hover. */
+  function markSays(c: LaneCell, r: TableRow): string {
+    const j = lanes.jumpers.find((x) => x.id === c.jumper);
+    const name = j?.label.split(" · ")[0] ?? "";
+    if (c.end) return `${j?.label ?? ""}: its ${c.end} end, at block ${r.no?.split(".")[0] ?? ""}. Drag it to stretch or shorten it; click to pick it (Del takes it off)`;
+    return c.mark === "ring" ? `${name}'s tooth is out at block ${r.no?.split(".")[0] ?? ""}: click to put it back` : `${name} bridges block ${r.no?.split(".")[0] ?? ""}: click to take its tooth out`;
+  }
+  function onMark(c: LaneCell, r: TableRow, e: MouseEvent) {
+    e.stopPropagation();
+    lanePick = c.jumper;
+    if (c.end || !r.block) return;
+    apply((p) => toggleJumperTooth(p, at().page, at().rail, strip, c.jumper, r.block!));
+  }
+  /** An end dragged (17:23): as far as J1 to J5 allow; where it stops, why, at the pointer. */
+  function startEnd(c: LaneCell, e: PointerEvent) {
+    const j = jumperOf(c.jumper);
+    if (!j || !c.end) return;
+    e.stopPropagation();
+    e.preventDefault();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    laneDrag = { id: j.id, end: c.end, from: j.from, to: j.to, moved: false, why: "", x: e.clientX, y: e.clientY };
+  }
+  function moveEnd(e: PointerEvent) {
+    const d = laneDrag;
+    const j = d ? jumperOf(d.id) : undefined;
+    if (!d || !j || !ps) return;
+    d.x = e.clientX;
+    d.y = e.clientY;
+    const key = (document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-row]") as HTMLElement | null)?.dataset.row;
+    const r = rows.find((x) => x.key === key);
+    if (!r?.block) return;
+    const fixed = d.end === "first" ? j.to : j.from;
+    const order = (id: string) => blocks.findIndex((b) => b.id === id);
+    const [from, to] = order(r.block) <= order(fixed) ? [r.block, fixed] : [fixed, r.block];
+    if (from === d.from && to === d.to) return void (d.why = "");
+    if (from === to) return void (d.why = "A jumper joins two blocks or more: take it off with Del");
+    if ((d.end === "first" && to !== fixed) || (d.end === "last" && from !== fixed)) return void (d.why = "Its other end stays where it is: drag that one too");
+    const why = jumperProblem(project, ps.rs, [from, to], j.level, { channel: j.channel ?? 1, ...(j.side ? { side: j.side } : {}), except: j.id });
+    if (why) return void (d.why = why);
+    Object.assign(d, { from, to, moved: true, why: "" });
+  }
+  function endEnd() {
+    const d = laneDrag;
+    laneDrag = null;
+    const j = d ? jumperOf(d.id) : undefined;
+    if (!d || !j) return;
+    lanePick = d.id;
+    if (d.moved && (d.from !== j.from || d.to !== j.to)) apply((p) => setJumperSpan(p, at().page, at().rail, strip, d.id, d.from, d.to));
+  }
+  /** A jumper's name clicked: its channel and side where it has a choice (V13: only sides with a slot), and *Take it off*. */
+  const menuOf = $derived.by(() => {
+    const j = laneMenu && ps ? jumperOf(laneMenu.id) : undefined;
+    if (!j || !ps) return null;
+    const start = blocks.find((b) => b.id === j.from);
+    const fn = start?.levels[j.level]?.fn ?? "feed";
+    const side = jumperSideOf(ps.rs, j);
+    const other: "field" | "panel" | null = side === "panel" ? "field" : side === "field" ? "panel" : null;
+    const otherWhy = other ? jumperProblem(project, ps.rs, [j.from, j.to], j.level, { channel: j.channel ?? 1, side: other, except: j.id }) : null;
+    return {
+      j,
+      label: lanes.jumpers.find((x) => x.id === j.id)?.label ?? "",
+      channels: jumperChannels(project, ps.rs, j),
+      side: side ? { now: sideWords(fn, side), other: other ? sideWords(fn, other) : "", to: other, why: otherWhy, own: start ? jumperSide(start, j.level) === side : true } : null,
+    };
+  });
+  function setSlot(slot: { channel?: 1 | 2; side?: "field" | "panel" }) {
+    const id = laneMenu?.id;
+    laneMenu = null;
+    if (id) apply((p) => setJumperSlot(p, at().page, at().rail, strip, id, slot));
+  }
+  function takeOffJumper(id: string | null) {
+    laneMenu = null;
+    if (id && apply((p) => removeStripJumper(p, at().page, at().rail, strip, id))) lanePick = null;
+  }
+  // A jumper gone, or another strip: nothing of it stays picked.
+  $effect(() => {
+    if (lanePick && !jumperOf(lanePick)) lanePick = null;
+  });
   const potColour = (c: string | undefined) => (c ? (CONDUCTOR_CSS[c] ?? "#6b7280") : "#6b7280");
 
   // --- The numbers list down the left, and numbers dropped onto connections (E401, 15:40, 16:20 to 17:08) ---
@@ -304,6 +408,34 @@
     if (apply((p) => (left = placeNumbers(p, at().page, at().rail, strip, t, ids).left))) {
       numsNote = left.length ? `${left.length} left unplaced: no connection after it took ${left.length === 1 ? "it" : "them"} (${left.map(tagOfNum).join(", ")})` : "";
       numsPicked = left;
+    }
+  }
+
+  /** The strip's default as the + menu names it (`v2-loose-b3.png`): its levels and setup, *feed-through, push-in 2.5, beige*. */
+  function defaultSaid(d: ReturnType<typeof stripDefault>): string {
+    const st = stripSettingsOf(project, strip);
+    const conn = d.connection ?? st.connection;
+    return [d.levels.map((l) => FN_WORDS[l.fn]).join(" / ").toLowerCase(), `${conn === "screw" ? "screw" : "push-in"} ${sizeKey(d.size ?? st.size)}`, terminalColourName(d.colour ?? st.colour).toLowerCase()].join(", ");
+  }
+
+  // --- A run of numbers dropped on the foot row (v0.9 E400, 16:48): a block each, copies of the last ---
+  function overFoot(e: DragEvent) {
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+    const n = numDrag.length;
+    dropTip = { text: `${n === 1 ? numDrag.map(tagOfNum)[0] : `${n} numbers`}: ${n === 1 ? "a block" : "a block each"} at the foot, ${lastBlock ? `${n === 1 ? "a copy" : "copies"} of block ${blocks.length}` : "the strip's default"}`, x: e.clientX, y: e.clientY };
+  }
+  function dropFoot(e: DragEvent) {
+    e.stopPropagation();
+    const ids = numDrag;
+    endNumDrag();
+    if (!ids.length) return;
+    let r: { made: { id: string }[]; left: string[] } = { made: [], left: [] };
+    if (apply((p) => (r = blocksForNumbers(p, at().page, at().rail, strip, ids)))) {
+      picked = r.made.map((b) => b.id);
+      pageOf = "block";
+      numsNote = r.left.length ? `${r.left.length} left unplaced: ${r.left.length === 1 ? "it goes" : "they go"} on no copy of the last block (${r.left.map(tagOfNum).join(", ")})` : "";
+      numsPicked = r.left;
     }
   }
 
@@ -405,6 +537,40 @@
     return m && one && !showStrip ? { block: one.id, level: Number(m[1]), conn: m[2] as TermConn } : null;
   };
 </script>
+
+{#snippet laneCell(r: TableRow, i: number)}
+  <!-- The Jumpers column (v0.9 E402): each jumper a lane, drawn a row at a time, so it scrolls and follows a dragged row. -->
+  {@const cells = lanes.rows[r.key] ?? []}
+  {@const heads = headsAt(i)}
+  <span class="lanes" role="gridcell" tabindex="-1" style:padding-left="{lanes.lanes * LANE + (lanes.lanes ? 4 : 0)}px">
+    {#each cells as c (c.jumper)}
+      <span class="ln" class:sel={lanePick === c.jumper} style:background={TERM_INK.jumper} style:left="{c.lane * LANE + LANE / 2 - 1}px" style:top={c.up ? "-1px" : "50%"} style:bottom={c.down ? "0" : "50%"}></span>
+      {#if c.mark}
+        <button
+          class="lmark {c.mark}"
+          class:end={!!c.end}
+          class:sel={lanePick === c.jumper}
+          style:border-color={TERM_INK.jumper}
+          style:background={c.mark === "ring" ? "var(--panel)" : TERM_INK.jumper}
+          style:left="{c.lane * LANE + LANE / 2 - 5}px"
+          title={markSays(c, r)}
+          aria-label={markSays(c, r)}
+          onpointerdown={(e) => startEnd(c, e)}
+          onpointermove={moveEnd}
+          onpointerup={endEnd}
+          onclick={(e) => onMark(c, r, e)}
+        ></button>
+      {/if}
+    {/each}
+    {#if heads.length}
+      <span class="lnames">
+        {#each heads as h (h.id)}<button class="lname" class:sel={lanePick === h.id} onclick={(e) => { e.stopPropagation(); lanePick = h.id; laneMenu = { id: h.id, x: e.clientX, y: e.clientY }; }} title="{h.label}: its channel and side, or take it off">{h.label}</button>{/each}
+      </span>
+    {:else if cells.some((c) => c.mark === "ring")}
+      <span class="lnames dim">tooth out</span>
+    {/if}
+  </span>
+{/snippet}
 
 <Modal title="Terminals" store="strips" width={1480} {onclose}>
   <div class="tw">
@@ -519,6 +685,7 @@
                 >
                   <span class="ntag">{n.tag}</span>
                   {#if n.potential}<span class="chip" style:background={potColour(n.potential.colour)} style:color={inkOn(potColour(n.potential.colour))}>{n.potential.name}</span>{:else}<span></span>{/if}
+                  <span class="ndoes" title={n.doesAll ?? ""}>{n.does ?? ""}</span>
                   <span class="nat">{n.at ? n.at.said : "unplaced"}</span>
                 </div>
               {:else}
@@ -532,7 +699,7 @@
         <section class="table">
           <div class="thead">
             <strong>{strip ? `${strip} · on rail ${railNo}` : "No strip on this rail yet"}</strong>
-            <span class="sub">the one place it's edited · drag rows to reorder · + between rows, or keys: ↵ a copy, D its default, G a gap, Del to take out</span>
+            <span class="sub">the one place it's edited · drag rows to reorder · + between rows, or keys: ↵ a copy, D its default, G a gap, Del to take out · <kbd>J</kbd> jumpers the picked rows</span>
             {#if strip}<button class="link" onclick={() => ((pageOf = "strip"), (picked = []))}>The strip's settings</button>{/if}
           </div>
           {#if !ps}
@@ -551,6 +718,7 @@
                   class="tr {r.kind}"
                   class:picked={isPicked}
                   class:over={over === r.key}
+                  data-row={r.key}
                   role="row"
                   tabindex="-1"
                   draggable={!!pc}
@@ -569,6 +737,7 @@
                     <span class="span">
                       <input type="number" min="0" step="0.5" value={r.len} aria-label="The gap's length" onchange={(e) => apply((p) => setStripGap(p, at().page, at().rail, strip, r.key, Number(e.currentTarget.value)))} /> mm
                     </span>
+                    {@render laneCell(r, i)}
                   {:else if r.cells}
                     {#each r.cells as c (c.conn)}
                       {@const t = targetOf(r, c.conn)}
@@ -589,7 +758,7 @@
                             <span class="offers" role="listbox" aria-label="Numbers it takes">
                               <span class="oh">{r.potential ? `numbers at ${r.potential.name}, unplaced first` : "numbers that can go here, unplaced first"}</span>
                               {#each offers.slice(0, 8) as o, k (o.id)}
-                                <button type="button" role="option" aria-selected={k === editing.hi} class:hi={k === editing.hi} onmousedown={(e) => { e.preventDefault(); if (editing) { editing.text = o.tag; editing.hi = k; commitCell("stay"); } }}>{o.tag}{o.potential ? ` · ${o.potential.name}` : ""}{o.at ? ` · ${o.at.said}` : ""}</button>
+                                <button type="button" role="option" aria-selected={k === editing.hi} class:hi={k === editing.hi} title={o.doesAll ?? ""} onmousedown={(e) => { e.preventDefault(); if (editing) { editing.text = o.tag; editing.hi = k; commitCell("stay"); } }}>{o.tag}{o.does ? ` · ${o.does}` : ""}{!r.potential && o.potential ? ` · ${o.potential.name}` : ""}{o.at ? ` · ${o.at.said}` : ""}</button>
                               {:else}
                                 <span class="oh">none at its potential</span>
                               {/each}
@@ -599,25 +768,62 @@
                       >
                     {/each}
                     <span class="pot">{#if r.potential}<span class="chip" style:background={potColour(r.potential.colour)} style:color={inkOn(potColour(r.potential.colour))}>{r.potential.name}</span>{/if}{#if r.mains}<span class="mains" title="Mains: its numbers reach a low-voltage supply. A warning cover is yours to add: Add cover">mains</span>{/if}</span>
-                    <span class="jmp">{jumpersOf(r)}</span>
+                    {@render laneCell(r, i)}
                   {:else}
                     <span class="span note">{r.note ?? ""}</span>
+                    {@render laneCell(r, i)}
                   {/if}
                   {#if pc && (r.kind === "gap" || (r.kind === "block" && r.cells) || (r.kind === "level" && rows[i + 1]?.block !== r.block))}
                     <button class="plus" title="Insert a row here" onclick={(e) => { e.stopPropagation(); menu = { after: pc, x: e.clientX, y: e.clientY }; }}>+</button>
                   {/if}
                 </div>
               {/each}
-              <div class="tr foot" role="row" tabindex="-1" ondragover={(e) => dragging.length && e.preventDefault()} ondrop={(e) => { e.preventDefault(); drop(null); }}>
+              <div class="tr foot" class:lit={!!numDrag.length} role="row" tabindex="-1" ondragover={(e) => { if (dragging.length) e.preventDefault(); else if (numDrag.length) overFoot(e); }} ondragleave={() => (dropTip = null)} ondrop={(e) => { e.preventDefault(); if (numDrag.length) dropFoot(e); else drop(null); }}>
                 <span></span>
                 <span class="add">
                   <button class="link" onclick={() => insert("copy", lastPiece)} title="A block like the last, at the foot (Enter on the last row does the same)">+ Add a block{lastBlock ? `: a copy of block ${blocks.length}` : ""}</button>
                   <button class="link" onclick={(e) => (menu = { after: lastPiece, x: e.clientX, y: e.clientY })} aria-label="The strip's default, or a gap">▾</button>
+                  <span class="fhint">↵ on the last row does the same · ▾ the default or a gap · drop a run of numbers here: a block each, copies of the last</span>
                 </span>
               </div>
             </div>
           {/if}
         </section>
+        <!-- The rail under the table and the numbers list; the page runs the full height beside them (ruled in chat
+             24 Dec 2026, 13:10 and 13:21, as v2-loose-b3 draws it), so a block's properties aren't cut short by the rail. -->
+        <div class="lower">
+          <section class="railpane">
+            <div class="split" role="separator" aria-orientation="horizontal" aria-label="Drag to make the rail's pane taller or shorter" title="Drag: the rail's pane taller or shorter" onpointerdown={startSplit}></div>
+            <div class="rh">
+              <strong>Rail {railNo}, the whole length</strong>
+              <span class="sub">what's on the rail, to scale, from the table · text only where it fits</span>
+              <span class="toggles">
+                <button class:on={overlays.markers} aria-pressed={overlays.markers} onclick={() => (overlays.markers = !overlays.markers)}>Markers</button>
+                <button class:on={overlays.jumpers} aria-pressed={overlays.jumpers} onclick={() => (overlays.jumpers = !overlays.jumpers)}>Jumpers</button>
+                <button class:on={overlays.potentials} aria-pressed={overlays.potentials} onclick={() => (overlays.potentials = !overlays.potentials)}>Potentials</button>
+              </span>
+              <span class="tabs" role="tablist">
+                <button role="tab" aria-selected={tab === "2d"} class:on={tab === "2d"} onclick={() => (tab = "2d")}>2D</button>
+                <button role="tab" aria-selected={tab === "3d"} class:on={tab === "3d"} onclick={() => (tab = "3d")}>3D</button>
+              </span>
+            </div>
+            <div class="rv" style:height="{railH}px">
+              {#if tab === "2d"}
+                <TermRail {project} {view} {strip} picked={new Set(picked)} {overlays} {zoom} height={railH} onpick={pickKey} ongap={(key, x, y) => { const g = ps?.rs.pieces.find((p) => p.id === key); gapEdit = { key, x, y, text: g?.kind === "gap" ? String(g.len) : "" }; }} />
+              {:else}
+                <TermRail3d {project} {view} {strip} picked={picked[0] ?? ""} onpick={pickKey} />
+              {/if}
+            </div>
+          </section>
+          {#if view.strips.length}
+            <details class="takes">
+              <summary><strong>What this rail takes</strong> <span class="sub">every strip on it, counted, read only: the bill is in Schedules</span></summary>
+              <div class="tl">
+                {#each railTakesN as l (l.what)}<span class="tn">{l.n} ×</span><span>{l.what}</span>{/each}
+              </div>
+            </details>
+          {/if}
+        </div>
         <aside class="page">
           {#if strip}
             <div class="ph">
@@ -662,37 +868,6 @@
           {/if}
         </aside>
       </div>
-      <section class="railpane">
-        <div class="split" role="separator" aria-orientation="horizontal" aria-label="Drag to make the rail's pane taller or shorter" title="Drag: the rail's pane taller or shorter" onpointerdown={startSplit}></div>
-        <div class="rh">
-          <strong>Rail {railNo}, the whole length</strong>
-          <span class="sub">what's on the rail, to scale, from the table · text only where it fits</span>
-          <span class="toggles">
-            <button class:on={overlays.markers} aria-pressed={overlays.markers} onclick={() => (overlays.markers = !overlays.markers)}>Markers</button>
-            <button class:on={overlays.jumpers} aria-pressed={overlays.jumpers} onclick={() => (overlays.jumpers = !overlays.jumpers)}>Jumpers</button>
-            <button class:on={overlays.potentials} aria-pressed={overlays.potentials} onclick={() => (overlays.potentials = !overlays.potentials)}>Potentials</button>
-          </span>
-          <span class="tabs" role="tablist">
-            <button role="tab" aria-selected={tab === "2d"} class:on={tab === "2d"} onclick={() => (tab = "2d")}>2D</button>
-            <button role="tab" aria-selected={tab === "3d"} class:on={tab === "3d"} onclick={() => (tab = "3d")}>3D</button>
-          </span>
-        </div>
-        <div class="rv" style:height="{railH}px">
-          {#if tab === "2d"}
-            <TermRail {project} {view} {strip} picked={new Set(picked)} {overlays} {zoom} height={railH} onpick={pickKey} />
-          {:else}
-            <TermRail3d {project} {view} {strip} picked={picked[0] ?? ""} onpick={pickKey} />
-          {/if}
-        </div>
-      </section>
-      {#if view.strips.length}
-        <details class="takes">
-          <summary><strong>What this rail takes</strong> <span class="sub">every strip on it, counted, read only: the bill is in Schedules</span></summary>
-          <div class="tl">
-            {#each railTakesN as l (l.what)}<span class="tn">{l.n} ×</span><span>{l.what}</span>{/each}
-          </div>
-        </details>
-      {/if}
       <footer class="status">
         <span>{view.name} · {view.used} mm used of {Math.round(view.length * 10) / 10} mm · {free} mm free</span>
         {#if ps}
@@ -711,6 +886,36 @@
 {#if dropTip}
   <div class="droptip" style:left="{dropTip.x + 14}px" style:top="{dropTip.y + 12}px" role="status">{dropTip.text}</div>
 {/if}
+{#if gapEdit}
+  {@const g = gapEdit}
+  <div class="backdrop" role="presentation" onclick={() => (gapEdit = null)}></div>
+  <form class="insert gapedit" style:left="{g.x}px" style:top="{g.y + 10}px" onsubmit={(e) => { e.preventDefault(); const len = Number(g.text); gapEdit = null; if (Number.isFinite(len)) apply((p) => setStripGap(p, at().page, at().rail, strip, g.key, len)); }}>
+    <label>The gap's length <input type="number" min="0" step="0.5" bind:value={g.text} use:focusIn onkeydown={(e) => { if (e.key === "Escape") { e.stopPropagation(); gapEdit = null; } }} /> mm</label>
+    <span class="ok">↵ sets it · Esc leaves it</span>
+  </form>
+{/if}
+{#if laneDrag?.why}
+  <div class="droptip stop" style:left="{laneDrag.x + 14}px" style:top="{laneDrag.y + 12}px" role="status"><strong>It stops here</strong><br />{laneDrag.why}</div>
+{/if}
+{#if laneMenu && menuOf}
+  {@const mo = menuOf}
+  <div class="backdrop" role="presentation" onclick={() => (laneMenu = null)}></div>
+  <div class="insert" role="menu" aria-label={mo.label} style:left="{laneMenu.x}px" style:top="{laneMenu.y}px">
+    <span class="mh">{mo.label}</span>
+    {#if mo.channels > 1}
+      {#each [1, 2] as const as ch (ch)}
+        <button role="menuitemradio" aria-checked={(mo.j.channel ?? 1) === ch} onclick={() => setSlot({ channel: ch })}>Channel {ch}{(mo.j.channel ?? 1) === ch ? " ✓" : ""}</button>
+      {/each}
+    {/if}
+    {#if mo.side}
+      <button role="menuitemradio" aria-checked="true" disabled>{mo.side.now[0]!.toUpperCase()}{mo.side.now.slice(1)} ✓{mo.side.own ? "" : " (moved)"}</button>
+      {#if mo.side.to}
+        <button role="menuitemradio" aria-checked="false" disabled={!!mo.side.why} title={mo.side.why ?? `On the other side, where every block it bridges has a slot (V13)`} onclick={() => mo.side?.to && setSlot({ side: mo.side.to })}>{mo.side.other[0]!.toUpperCase()}{mo.side.other.slice(1)}{mo.side.why ? ": no slot there" : ""}</button>
+      {/if}
+    {/if}
+    <button role="menuitem" onclick={() => takeOffJumper(mo.j.id)}>Take it off<kbd>Del</kbd></button>
+  </div>
+{/if}
 {#if menu}
   {@const m = menu}
   {@const above = (() => { const i = ps?.rs.pieces.findIndex((p) => p.id === m.after) ?? -1; return ps ? [...ps.rs.pieces.slice(0, i + 1)].reverse().find((p) => p.kind === "block") : undefined; })()}
@@ -718,7 +923,7 @@
   <div class="backdrop" role="presentation" onclick={() => (menu = null)}></div>
   <div class="insert" role="menu" style:left="{m.x}px" style:top="{m.y}px">
     <button role="menuitem" onclick={() => insert("copy", m.after)}>Insert a copy of {above ? `block ${noOf(above.id)}: the one above` : "the strip's default"}<kbd>↵</kbd></button>
-    <button role="menuitem" onclick={() => insert("default", m.after)}>Insert the strip's default · {d ? d.levels.map((l) => FN_WORDS[l.fn]).join(" / ").toLowerCase() : ""}<kbd>D</kbd></button>
+    <button role="menuitem" onclick={() => insert("default", m.after)}>Insert the strip's default · {d ? defaultSaid(d) : ""}<kbd>D</kbd></button>
     <button role="menuitem" onclick={() => insert("gap", m.after)}>Insert a gap<kbd>G</kbd></button>
   </div>
 {/if}
@@ -736,7 +941,19 @@
   }
   .tw > .body {
     flex: 1 1 0;
-    min-height: 160px;
+    min-height: 0;
+    grid-template-rows: minmax(110px, 1fr) auto;
+  }
+  /* The rail's pane and the fold under the numbers list and the table; the page runs the full height beside them. */
+  .lower {
+    grid-column: 1 / -2;
+    grid-row: 2;
+    min-width: 0;
+    border-right: 1px solid var(--line);
+  }
+  .body > .page {
+    grid-column: -2 / -1;
+    grid-row: 1 / span 2;
   }
   .empty {
     padding: 16px;
@@ -839,7 +1056,7 @@
   }
   .nrow {
     display: grid;
-    grid-template-columns: 52px auto 1fr;
+    grid-template-columns: 46px auto minmax(0, 1fr) auto;
     align-items: center;
     gap: 6px;
     min-height: 21px;
@@ -860,6 +1077,13 @@
   .nat {
     justify-self: end;
     color: var(--text-2);
+    white-space: nowrap;
+  }
+  /* What a number does (v0.9 E101, kept by v2-loose-b3): its far ends, cut short, in full on hover. */
+  .ndoes {
+    overflow: hidden;
+    color: var(--text-2);
+    text-overflow: ellipsis;
     white-space: nowrap;
   }
   .nrow:not(.placed) .nat {
@@ -1092,7 +1316,7 @@
     color: var(--error);
   }
   .span {
-    grid-column: 4 / span 6;
+    grid-column: 4 / span 5;
   }
   .note {
     color: var(--text-3);
@@ -1121,9 +1345,82 @@
     font-size: 11px;
     font-weight: 600;
   }
-  .jmp {
-    color: var(--error);
+  /* The Jumpers column's lanes (v0.9 E402): every lane the jumper's red, as the rail draws it. */
+  .lanes {
+    position: relative;
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    min-height: 22px;
+  }
+  .ln {
+    position: absolute;
+    width: 2px;
+    pointer-events: none;
+  }
+  .ln.sel {
+    width: 3px;
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+  .lmark {
+    position: absolute;
+    top: 50%;
+    width: 10px;
+    height: 10px;
+    margin-top: -5px;
+    padding: 0;
+    border-radius: 50%;
+    border: 2px solid;
+    cursor: pointer;
+  }
+  .lmark.end {
+    cursor: ns-resize;
+  }
+  .lmark.sel {
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+  .lnames {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 6px;
+    padding: 1px 0;
     font-size: 11px;
+    line-height: 1.25;
+  }
+  .lnames.dim {
+    color: var(--text-3);
+  }
+  .lname {
+    border: 0;
+    background: none;
+    padding: 0 2px;
+    text-align: left;
+    color: var(--error);
+    font-weight: 600;
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .lname.sel {
+    outline: 1px solid var(--accent);
+    border-radius: 3px;
+  }
+  .droptip.stop {
+    border-color: var(--warn);
+  }
+  .gapedit {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px 8px;
+  }
+  .gapedit input {
+    width: 6em;
+  }
+  .insert .mh {
+    padding: 3px 8px;
+    color: var(--text-2);
+    font-size: 11px;
+    font-weight: 600;
   }
   .plus {
     position: absolute;
@@ -1147,6 +1444,19 @@
   }
   .foot {
     border-top: 1px dashed var(--accent);
+  }
+  .foot.lit {
+    background: var(--picked);
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+  .add > .link {
+    white-space: nowrap;
+  }
+  .fhint {
+    align-self: center;
+    margin-left: 6px;
+    color: var(--text-3);
+    font-size: 11px;
   }
   .add {
     grid-column: 2 / -1;
@@ -1189,7 +1499,7 @@
   }
   .railpane {
     padding: 4px 4px 6px;
-    border-bottom: 1px solid var(--line);
+    border-top: 1px solid var(--line);
   }
   .rh {
     display: flex;
