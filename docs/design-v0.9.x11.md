@@ -108,6 +108,10 @@
 
 *(The builder's notes, an entry at a time.)*
 
+*PR 1 (0.9.139): plant as data.*
+
+- **Step 0.** `bun run bun:check`: *Fixed at Bun 1.5.0 (package.json's packageManager). That's the newest, out 18 Dec 2026.* §1's ten mock-ups are in `docs/mockups/` (`n11-props.png`, `n11-devices.png`, `n11-check.png`, `n11-todraw.png`, and from `n1-review\` `n1-1b-plant-grid.png`, `n1-2-network-grid.png`, `n1-3-make-a-set.png`, `n1-4-import-review.png`, `n1-5-description-from-tag.png`, `n1-6-import-matching.png`), each looked at for R45 first. All are generic: *AHU-01*, *FCU-02-E-…*, *Level 2 points.csv*, *Relay 2CO 24 V AC*; the protocols are named, but no maker or job. `n1-2-network-grid.png`'s empty row says *paste rows from Excel*; the interface says *a spreadsheet*, naming no program. `property-grid.png` has been in since the eleventh build. Not brought in: `n1-1-plant-grid.png`, `n1-7-matrix-sheet.png`. The rules were read against the entries: none turned round but §2's, and no rule is added; R54's line widens with E414.
+
 ## 7. What follows
 
 - The user's QA of 0.9.142, and of 0.9.132 and 0.9.138 if not yet done.
