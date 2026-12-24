@@ -38,7 +38,7 @@ import { EARTH_DIST, type IoPoint, type Element, type GaItem, type Page, type Pa
 import { UNIT_MM, type Vec } from "../core/geometry";
 import { defaultPattern, type ModulePattern } from "../core/modules";
 import { panelPlates } from "../core/ga";
-import { cutFor, cutIntoWire, getPage } from "../core/ops";
+import { cutFor, cutIntoWire, getPage, slideStrip } from "../core/ops";
 import { setPanelSet, addWall, arrangeAsNet, ensurePanel, setPanelSize, splitPlate, syncPanel, addElement, addEarthBar, addGaDevice, addGaItem, addGaPage, addLayoutSheet, addAssembly, setGenericShape, setPanIncomer, setPanWay, placeView, addPage, addProjectDevice, setDevices, addStripJumper, setStripSettings, addPlant, addSection, addSupply, addSwitchedLine, setLampTestFeed, conductorsOf, updateDistribution, connect, linkContact, tieLamp, pairLinkEnds, splitSegment, setConductorNumber, placePlantView, setBoundary, setGroupSide, setPlantViewShows, updateElement, updateGaItem, updateProjectDevice, updateProjectInfo, setWireColour, setWireColourAt, setWireKind, setWireLabelAt, setExpectation, updatePoint, setContactMade, placeGaDevice, addRevision } from "../core/ops";
 import { pointRef } from "../core/points";
 import { renumber } from "../core/renumber";
@@ -2900,7 +2900,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       "X22 (v0.9 E402): jumpers made in Terminals, as lanes: J1",
       "across its two N blocks, its tooth out over the switched",
       "line between; J2 before its two fuses, J3 across their",
-      "0 V levels; none across its partition plate.",
+      "0 V levels; none across its partition plate. On Panel",
+      "(v0.9 E410) X22 slid along rail 10 as far as it goes.",
     ]);
     renumber(p);
     refreshConductors(p);
@@ -2948,6 +2949,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     addStripJumper(p, doorPlate!.id, r22.id, "X22", [b22[0]!, b22[2]!], 0);
     addStripJumper(p, doorPlate!.id, r22.id, "X22", [b22[3]!, b22[4]!], 0);
     addStripJumper(p, doorPlate!.id, r22.id, "X22", [b22[3]!, b22[4]!], 1);
+    // v0.9 E410: slid along rail 10 on Panel, as far as it goes: kept on the rail, at its far end.
+    slideStrip(p, doorPlate!.id, r22.id, "X22", 70);
   }
 
   // v0.9 E358: a louvre on the right side, a generic part with no device: its louvred frame in 3D, its cut-out in the

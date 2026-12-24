@@ -56,7 +56,9 @@ export type KeyContext =
   /** A Design list holding the keyboard (v0.9 E337): its rows, and its group headers. */
   | "design-list"
   /** The *Terminals* window's table holding the keyboard (v0.9 E400). */
-  | "strip-table";
+  | "strip-table"
+  /** A strip on its rail on Panel (v0.9 E410). */
+  | "layout-strip";
 
 type Mod = "shift" | "ctrl" | "alt";
 
@@ -106,7 +108,7 @@ export const KEYS = [
   { id: "sim-push-in", bench: ["simulate"], on: ["sim-contactor"], key: "Alt+click", does: "leave it pushed in", mods: ["alt"] },
   { id: "sim-flag-now", bench: ["simulate"], on: ["sim-timer"], key: "Alt+click", does: "flag it over at once, its time skipped", mods: ["alt"] },
   // --- Shift, the bigger step -----------------------------------------------------------------------------------
-  { id: "nudge-big", on: ["part", "plant", "coil", "rail", "terminal", "layout-item"], key: "Shift+arrow", does: "a bigger nudge (2 units; 5 mm on a layout)", mods: ["shift"] },
+  { id: "nudge-big", on: ["part", "plant", "coil", "rail", "terminal", "layout-item", "layout-strip"], key: "Shift+arrow", does: "a bigger nudge (2 units; 5 mm on a layout)", mods: ["shift"] },
   { id: "number-big", on: ["number-box"], key: "Shift+wheel", does: "ten steps at a time", mods: ["shift"] },
   { id: "picture-stretch", bench: ["annotate"], on: ["dragging"], key: "Shift", does: "stretch a picture out of its shape", mods: ["shift"] },
   // --- Short keys, as they are ----------------------------------------------------------------------------------
@@ -114,7 +116,7 @@ export const KEYS = [
   { id: "copy-paste", bench: ["draft", "annotate", "layout"], on: ["part", "plant", "coil", "rail", "terminal", "text", "layout-item"], key: "Ctrl+C · Ctrl+V", does: "copy what's picked, its wires too, and paste it on the open sheet", mods: ["ctrl"] },
   { id: "shortcut", on: ["sheet"], key: "Ctrl+Z · Ctrl+Y · Ctrl+S", does: "undo, redo, save", mods: ["ctrl"] },
   { id: "redo", on: ["sheet"], key: "Ctrl+Shift+Z", does: "redo", mods: ["shift"] },
-  { id: "nudge", on: ["part", "plant", "coil", "rail", "terminal", "layout-item"], key: "Arrows", does: "nudge (1 unit; 1 mm on a layout)" },
+  { id: "nudge", on: ["part", "plant", "coil", "rail", "terminal", "layout-item", "layout-strip"], key: "Arrows", does: "nudge (1 unit; 1 mm on a layout; a strip along its rail)" },
   { id: "part-key", bench: ["draft", "annotate", "layout"], on: ["sheet"], key: "1 to 6", does: "pick a part from the workbench's list" },
   // Alt on its own stays on the sheet: Ferrule stops it reaching the browser's menu (E206, tried on Windows).
   { id: "menu-alt", on: ["sheet"], key: "Alt", does: "kept on the sheet, never the browser's menu", mods: ["alt"] },
@@ -137,6 +139,9 @@ export const KEYS = [
   { id: "dbl-break", bench: ["draft", "simulate"], on: ["break-words"], key: "Double-click", does: "go to the plant's other section" },
   { id: "dbl-polygon", bench: ["annotate"], on: ["drawing-polygon"], key: "Double-click", does: "close the polygon" },
   { id: "dbl-dimension", bench: ["layout"], on: ["layout-dimension"], key: "Double-click", does: "put the dimension's line here" },
+  // A strip on its rail (v0.9 E410): slid along it, and opened in the Terminals window, from Panel.
+  { id: "strip-slide", bench: ["layout"], on: ["layout-strip"], key: "Drag", does: "slide it along its rail" },
+  { id: "dbl-strip", bench: ["layout"], on: ["layout-strip"], key: "Double-click", does: "open it in the Terminals window" },
   { id: "dbl-sheet", on: ["sheet-list"], key: "Double-click a sheet's name", does: "open its settings" },
   { id: "dbl-window", on: ["window-title"], key: "Double-click the title bar", does: "fold the window to its title, or open it again" },
   // A fly-out (v0.9 E338): Tab goes through it, then on to the page; Shift+Tab back as anywhere.

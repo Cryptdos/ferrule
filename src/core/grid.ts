@@ -67,6 +67,8 @@ export interface GridRow {
   marks?: GridMark[];
   /** Indented under the row before (a collection's rows, a stacked level's). */
   indent?: boolean;
+  /** A value that's a fault (*over Q1-5 by 10.3 mm*, v0.9 E410): shown in the error colour. */
+  alert?: boolean;
 }
 
 /** A category's heading: its name, and a note at its right (*the strip's*, *0V 4*). */

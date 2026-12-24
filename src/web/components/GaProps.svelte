@@ -7,6 +7,9 @@
   import { canStand, isGeneric, standingOn, standsFor } from "../../core/stands";
   import { gaItemName } from "../../core/ga";
   import FieldInput from "./FieldInput.svelte";
+  import PropGrid from "./PropGrid.svelte";
+  import { placedStrips } from "../../core/strips";
+  import { applyPlacedStripRow, placedStripRows } from "../../core/termpage";
   import { moduleTypeName } from "../../core/modules";
   import { FIXING_NAMES, PLATE_COLOURS, PLATE_HOLE_MM, PLATE_SYMBOL_GROUPS, PLATE_SYMBOLS, plateColours, plateFixing, symbolPaths, type PlateArrow, type PlateColour } from "../../core/plates";
   import { lockSurface, setHandleFree, setTrunkingWidth, setTrunkingDepth, deleteGaItems, rotateGaItems, setDevices, setGaSettings, setGaSize, setGenericShape, setLayoutRules, setPocketPaper, updateGaItem, updateElementAnywhere, takeEarthBarDevice } from "../../core/ops";
@@ -72,6 +75,11 @@
   const ip = $derived(editor.gaSelectionPage);
   const items = $derived((ip.gaItems ?? []).filter((i) => editor.selection.includes(i.id)));
   const one = $derived(items.length === 1 ? items[0]! : null);
+  /** A strip picked on its rail (v0.9 E410): `strip:<rail>:<strip>`, never one of the sheet's items. */
+  const stripPicked = $derived.by(() => {
+    const m = editor.selection.length === 1 ? /^strip:([^:]+):(.+)$/.exec(editor.selection[0]!) : null;
+    return m ? (placedStrips(editor.project, ip).find((q) => q.rail.id === m[1] && q.rs.strip === m[2]) ?? null) : null;
+  });
   const byId = $derived(new Map(editor.project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, { e, pg }]))));
   const sizes = $derived(gaSizes(editor.project));
   let showSizes = $state(false);
@@ -126,6 +134,18 @@
 <div class="props">
   {#if !page.ga}
     <h3>Panel</h3>
+  {:else if stripPicked}
+    {@const ps = stripPicked}
+    <!-- A strip picked on its rail (v0.9 E410, ruled 10:11): the property grid, as the Terminals window's, with
+         Terminals… to open it there. -->
+    <h3>Strip {ps.rs.strip} on rail {railNumber(ip, ps.rail)}</h3>
+    <div class="stripgrid">
+      <PropGrid rows={placedStripRows(editor.project, ps)} label="The strip's properties" onchange={(id, v) => editor.apply((p) => applyPlacedStripRow(p, ip.id, ps.rail.id, ps.rs.strip, id, v))} />
+    </div>
+    <div class="buttons">
+      <button onclick={() => editor.openStrips(ip.id, ps.rail.id, ps.rs.strip)} title="This strip in the Terminals window, the one place its blocks are edited">Terminals…</button>
+    </div>
+    <p class="hint">Drag it along its rail, or double-click it for the Terminals window.</p>
   {:else if one}
     {#if ip.id !== page.id}<p class="hint">On {where(ip)}: changes are made there.</p>{/if}
     <h3>{one.kind === "rail" ? `DIN rail ${railNumber(ip, one)}` : one.kind === "trunking" ? "Trunking" : one.kind === "earthbar" ? "Earth bar" : one.kind === "assembly" ? "Pan assembly" : one.kind === "label" ? "Label plate" : one.kind === "dim" ? "Dimension" : one.kind === "detail" ? `Detail ${one.letter ?? ""}` : one.kind === "frame" ? (one.surface ? "View" : "Detail frame") : one.part === "handle" ? "Door handle" : isGeneric(one) ? "Generic part" : "Device"}</h3>
@@ -766,6 +786,13 @@
 </div>
 
 <style>
+  /* A picked strip's grid (v0.9 E410): as tall as its rows, its foot pane under them. */
+  .stripgrid {
+    height: 450px;
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    overflow: hidden;
+  }
   /* Shown, not typed (v0.8 E229): an earth bar's length, from its points. */
   input.fixed {
     background: transparent;

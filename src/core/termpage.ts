@@ -11,12 +11,13 @@ import type { Project, StripSettings, TermBlock, TermConn, TermConnection, TermC
 import { TERMINAL_COLOURS } from "./devices";
 import { TERMINAL_CSS } from "./models3d";
 import { FN_WORDS, TERM_SIZES, blockName, grownLevels, impossible, sizeKey, stackOf, termMarks, termSize } from "./termrules";
-import { coverOff, levelConns, levelName, levelNumbers, levelsLowerFirst, stripBlocks, stripSettingsOf, terminalFn, type PlacedStrip } from "./strips";
-import { CONN_LABELS, potentials } from "./termtable";
+import { builtExtent, coverOff, levelConns, levelName, levelNumbers, levelsLowerFirst, stripBlocks, stripSettingsOf, terminalFn, type PlacedStrip } from "./strips";
+import { CONN_LABELS, clearSaid, potentials, stripClear } from "./termtable";
+import { railFill, railNumber } from "./ga";
 import { displayTag } from "./tags";
 import { jumperLabel } from "./jumpers";
 import { wireSize } from "./conductors";
-import { OpError, placeNumbers, setBlockLevel, setBlocks, setStripSettings, takeNumberOff } from "./ops";
+import { OpError, placeNumbers, setBlockLevel, setBlocks, setStripSettings, slideStrip, takeNumberOff } from "./ops";
 import { cellOffers, stripNumbers, type StripNumber } from "./termnums";
 
 const CONNECTION: GridOption[] = [
@@ -268,6 +269,44 @@ export function stripRows(project: Project, strip: string): GridRow[] {
     },
     { id: "s.dflt", category: "Its default block", label: "Default block", value: "", shown: `${dflt.levels.map((l) => FN_WORDS[l.fn]).join(" / ")}${dflt.colour && dflt.colour !== "Be" ? `, ${TERMINAL_COLOURS.find((c) => c.code === dflt.colour)?.label ?? dflt.colour}` : ""}${dflt.size ? `, ${sizeKey(dflt.size)} mm²` : ""}${dflt.connection ? `, ${dflt.connection === "screw" ? "screw" : "push-in"}` : ""}`, editor: { kind: "read" }, from: own.dflt ? "here" : "Ferrule's start", why: "What the + menu's D puts in: a plain feed-through in its connection and size, beige, until it's changed (17:26)." },
   ];
+}
+
+/**
+ * A strip picked on Panel (v0.9 E410, ruled 10:11): the property grid, as the window's (E404), of the strip, its ends and
+ * it on its rail. Where it starts is set here or by sliding it; the rest is the window's, or read from the rail.
+ */
+export function placedStripRows(project: Project, ps: PlacedStrip): GridRow[] {
+  const st = stripSettingsOf(project, ps.rs.strip);
+  const ext = builtExtent(ps.pieces);
+  const blocks = ps.rs.pieces.filter((p) => p.kind === "block").length;
+  const length = ps.upright ? ps.rail.h : ps.rail.w;
+  const f = railFill(ps.page, project).find((x) => x.rail.id === ps.rail.id);
+  const clear = stripClear(project, ps);
+  const said = clearSaid(clear);
+  const mm = (x: number) => `${Math.round(x * 10) / 10} mm`;
+  const group = stripRows(project, ps.rs.strip).find((r) => r.id === "s.group")!;
+  return [
+    { id: "p.strip", category: "The strip", label: "Strip", value: ps.rs.strip, editor: { kind: "read" }, why: "Its name: Draft's, where its terminals are drawn." },
+    { id: "p.at", category: "The strip", label: "Starts at", value: String(Math.round((ps.rs.at ?? 0) * 10) / 10), editor: { kind: "number", unit: "mm", min: 0, step: 0.5 }, from: "here", why: "Where it starts along its rail, from the rail's start: typed here, or the strip dragged along its rail. It's kept on the rail." },
+    { id: "p.length", category: "The strip", label: "Length", value: mm(ext.w), editor: { kind: "read" }, why: "Its blocks, ends and plates as built, end to end." },
+    { id: "p.blocks", category: "The strip", label: "Blocks", value: `${blocks} · ${sizeKey(st.size)} mm² ${st.connection === "screw" ? "screw" : "push-in"}`, editor: { kind: "read" }, why: "How many blocks it has, in the strip's size and connection (a block set on its own may differ): the Terminals window's." },
+    { ...group, category: "Its ends" },
+    { id: "p.rail", category: "On its rail", label: "Rail", value: `Rail ${railNumber(ps.page, ps.rail)} · ${mm(length)}`, editor: { kind: "read" }, why: "The rail it's on, and the rail's length." },
+    ...(f ? [{ id: "p.used", category: "On its rail", label: "Used", value: `${mm(f.used)} · ${f.length > 0 ? Math.round((f.used / f.length) * 100) : 0} %`, editor: { kind: "read" as const }, why: "How much of the rail its parts and strips take, as Check counts it." }] : []),
+    { id: "p.clear", category: "On its rail", label: "Clear of others", value: said || "yes", editor: { kind: "read" }, ...(said ? { alert: true } : {}), why: "Whether it's clear of the parts and strips on its rail, and of the rail's ends. One over another is hatched on the layout and said by Check (v0.9 E411)." },
+  ];
+}
+
+/** What a change to a picked strip's row on Panel does (v0.9 E410): where it starts, or the strip's own setting. */
+export function applyPlacedStripRow(project: Project, pageId: string, railId: string, strip: string, row: string, value: string): void {
+  if (row === "p.at") {
+    const at = Number(value);
+    if (!value.trim() || !Number.isFinite(at)) throw new OpError("Where it starts is a number of millimetres along its rail");
+    slideStrip(project, pageId, railId, strip, at);
+    return;
+  }
+  if (row.startsWith("s.")) return applyStripRow(project, strip, row, value);
+  throw new OpError("That can't be changed here");
 }
 
 /** A strip's default block (17:26): its own, or a plain feed-through in its connection and size, beige. */

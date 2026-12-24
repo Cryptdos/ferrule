@@ -63,7 +63,9 @@
     cutFor,
     cutIntoWire,
     routeBetween,
+    slideStrip,
   } from "../../core/ops";
+  import { builtExtent, placedStrips, stripItem, type PlacedStrip } from "../../core/strips";
   import { paperColour, settings } from "../settings.svelte";
   import { goneOn, goneText } from "../../core/modules";
   import { isGone } from "../../core/terminals";
@@ -166,6 +168,8 @@
     | { kind: "gadrag"; ids: string[]; start: Vec; delta: Vec; pageId?: string; through?: FrameView; guides?: Guide[]; gaps?: boolean; drop?: string; mirror?: boolean }
     | { kind: "gasize"; id: string; start: Vec; size: Vec; delta: Vec; pageId?: string; through?: FrameView; fromStart?: boolean; at0?: Vec }
     | { kind: "ganew"; what: "rail" | "trunking" | "detail"; start: Vec; cur: Vec; through?: FrameView }
+    /** A strip slid along its rail (v0.9 E410): where it started and where it's going, mm from the rail's start, kept on it. */
+    | { kind: "stripslide"; id: string; rail: string; strip: string; start: Vec; at0: number; at: number; upright: boolean; max: number }
     | { kind: "cloudsize"; id: string; start: Vec; rect: Rect4; delta: Vec; edges: string }
     | { kind: "table"; coil: string; start: Vec; at: Vec; delta: Vec; row: number; movable: boolean; moved: boolean }
     | { kind: "labelblock"; id: string; start: Vec; from: Vec; delta: Vec }
@@ -772,6 +776,31 @@
     return null;
   }
 
+  /** What a strip is drawn over (v0.9 E397): picked under the parts drawn over it, over these. */
+  const UNDER_STRIPS = new Set(["label", "trunking", "rail", "earthbar", "assembly", "detail"]);
+  /**
+   * A strip on its rail at a point (v0.9 E410): picked where no part drawn over it is, so it's slid along its rail and
+   * opened in the Terminals window from here, as its rail is.
+   */
+  function hitStrip(pt: Vec, hit: GaItem | null = hitGa(pt)): PlacedStrip | null {
+    if (hit && !UNDER_STRIPS.has(hit.kind)) return null;
+    for (const ps of placedStrips(editor.project, page)) {
+      const r = gaRect(stripItem(ps));
+      if (r && pointInRect(pt, r, 0.3)) return ps;
+    }
+    return null;
+  }
+  /** The strips picked (v0.9 E410), by their ids, outlined as a picked part is: where a slide is taking them. */
+  const stripsPicked = $derived.by(() => {
+    if (!page.ga || !editor.selection.some((id) => id.startsWith("strip:"))) return [];
+    return placedStrips(editor.project, page).flatMap((ps) => {
+      const it = stripItem(ps);
+      if (!editor.selection.includes(it.id)) return [];
+      const r = gaRect(gaPreview?.get(it.id) ?? it);
+      return r ? [{ id: it.id, r }] : [];
+    });
+  });
+
   /**
    * The door's inside edited from either side (v0.9 E12): on it, the front's devices and label plates drawn there
    * (mirrored, as seen from behind) are picked too; one dragged moves on the front, its way across turned round.
@@ -1377,6 +1406,16 @@
       return;
     }
     const hit = hitGa(pt);
+    // A strip on its rail (v0.9 E410, ruled 10:11): picked, and slid along its rail as in the Terminals window.
+    const sp = !held(e, "layout-box") && !thru ? hitStrip(pt, hit) : null;
+    if (sp) {
+      const id = stripItem(sp).id;
+      editor.selection = [id];
+      const at = sp.rs.at ?? 0;
+      const length = sp.upright ? sp.rail.h : sp.rail.w;
+      gesture = { kind: "stripslide", id, rail: sp.rail.id, strip: sp.rs.strip, start: mm, at0: at, at, upright: sp.upright, max: Math.max(0, length - builtExtent(sp.pieces).w) };
+      return;
+    }
     // Shift and drag (v0.8 E182): a box from wherever it starts, over a part or not, moving nothing, adding what's
     // wholly inside it; Shift and click still adds or takes away the one part.
     if (held(e, "layout-box")) {
@@ -1435,6 +1474,13 @@
         return n;
       });
       return new Map(moved.map((i) => [i.id, i]));
+    }
+    if (g.kind === "stripslide" && g.at !== g.at0) {
+      // A strip slid (v0.9 E410): drawn where it's going, its pieces with it.
+      const ps = placedStrips(editor.project, page).find((q) => q.rail.id === g.rail && q.rs.strip === g.strip);
+      if (!ps) return null;
+      const d = g.at - g.at0;
+      return new Map([[g.id, { ...stripItem(ps), x: ps.x + (g.upright ? 0 : d), y: ps.y + (g.upright ? d : 0) }]]);
     }
     if (g.kind === "gasize") {
       const it = items.find((i) => i.id === g.id);
@@ -1845,10 +1891,12 @@
       return hit.symbol === "link" ? ["link"] : isSlave(hit) ? ["contact"] : [];
     }
     if (page.ga) {
-      if (g?.kind === "gadrag") return ["layout-dragging"];
+      if (g?.kind === "gadrag" || g?.kind === "stripslide") return ["layout-dragging"];
       if (editor.gaPlace) return ["layout-placing"];
       if (editor.tool === "ga-dim") return ["layout-dimension"];
       const it = at ? hitGa(at) : null;
+      // A strip on its rail (v0.9 E410): slid, nudged along it, or opened in the Terminals window.
+      if (at && hitStrip(at, it)) return ["layout-strip"];
       return it ? (it.kind === "rail" ? ["layout-item", "layout-rail"] : ["layout-item"]) : [];
     }
     // A Text dragged by itself moves freely, Ctrl in half units (v0.8 E357).
@@ -1905,9 +1953,12 @@
     const named = (el: Element) => [getSymbol(el.symbol)?.name ?? el.symbol, el.tag].filter(Boolean).join(" ");
     if (page.ga) {
       if (g?.kind === "gadrag") return "Moving";
+      if (g?.kind === "stripslide") return "Sliding it along its rail";
       if (editor.gaPlace) return "Placing";
       if (editor.tool === "ga-dim") return "A dimension";
       const it = pointer ? hitGa(pointer) : null;
+      const sp = pointer ? hitStrip(pointer, it) : null;
+      if (sp) return `Strip ${sp.rs.strip}`;
       return it ? (isGeneric(it) ? "A generic part" : ({ rail: "DIN rail", trunking: "Trunking", device: "A device", label: "A label plate", dim: "A dimension", detail: "A detail", frame: "A detail frame", earthbar: "An earth bar", assembly: "A pan assembly" } as const)[it.kind]) : "";
     }
     if (g?.kind === "drag") return "Moving";
@@ -2036,6 +2087,12 @@
           if (fx || fy) g.delta = [g.delta[0] + Math.round(fx * k * 2) / 2, g.delta[1] + Math.round(fy * k * 2) / 2];
         }
       }
+    } else if (g.kind === "stripslide") {
+      // Along its rail only (v0.9 E410), 5 mm steps, 1 mm with Ctrl, as a part's drag; kept on the rail.
+      if (!frame) return;
+      const mm = sheetToGa(frame, pointer);
+      const d = snapMm(g.upright ? mm[1] - g.start[1] : mm[0] - g.start[0], held(e, "layout-fine"));
+      g.at = Math.round(Math.max(0, Math.min(g.max, g.at0 + d)) * 10) / 10;
     } else if (g.kind === "ganew") {
       if (!frame) return;
       const mm = g.through ? toSourceMm(g.through, sheetToGa(frame, pointer)) : sheetToGa(frame, pointer);
@@ -2352,6 +2409,10 @@
     } else if ((g.kind === "secmove" || g.kind === "secsize") && (g.delta[0] || g.delta[1])) {
       const rect = sectionPreview(g);
       editor.apply((p) => updateSection(p, editor.pageId, g.id, { rect }));
+    } else if (g.kind === "stripslide" && g.at !== g.at0) {
+      // Slid along its rail (v0.9 E410): one edit, as typing *Starts at* is; the Terminals window follows.
+      const to = g.at;
+      editor.apply((p) => slideStrip(p, editor.pageId, g.rail, g.strip, to));
     } else if (g.kind === "gadrag" && (g.delta[0] || g.delta[1])) {
       const moved = gaPreview;
       const pid = g.pageId ?? editor.pageId;
@@ -2644,6 +2705,11 @@
       return;
     }
     if (editor.tool !== "select") return;
+    // A strip on its rail (v0.9 E410): opened in the Terminals window, on it.
+    if (editor.onLayout && page.ga) {
+      const sp = hitStrip(toUnits(e));
+      if (sp) return editor.openStrips(page.id, sp.rail.id, sp.rs.strip);
+    }
     // On the panel a double-click on a part opens its Properties (v0.9 E97), folded away or not.
     if (editor.onLayout && editor.selection.length) editor.propsAsk++;
     const pt = toUnits(e);
@@ -3390,6 +3456,10 @@
             {/if}
           {/if}
         {/if}
+      {/each}
+      {#each stripsPicked as s (s.id)}
+        <!-- A strip picked on its rail (v0.9 E410): outlined as a picked part is, over what's on it, where it's going. -->
+        <rect class="sel through" x={s.r.x - 0.3} y={s.r.y - 0.3} width={s.r.w + 0.6} height={s.r.h + 0.6} />
       {/each}
       {#each frameViews as v (v.frame.id)}
         <!-- What's picked through a frame (v0.8 E225): outlined over what the frame shows, so a plate doesn't hide its

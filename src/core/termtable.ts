@@ -8,7 +8,7 @@ import type { Conductor, Distribution, Element, GaItem, Page, Project, RailStrip
 import { blockBand, blockSetup, builtExtent, levelConns, levelName, levelPlace, levelsLowerFirst, numberBand, placedStrips, stackWords, stripBom, stripBuilt, stripSettingsOf, type BuiltPiece, type PlacedStrip } from "./strips";
 import { FN_WORDS, impossible, madeAs } from "./termrules";
 import { displayTag } from "./tags";
-import { railNumber, surfaceName } from "./ga";
+import { railNumber, runsUp, surfaceName } from "./ga";
 import { conductorsOnWires } from "./supplies";
 import { terminalColourName } from "./devices";
 import { workedEnds } from "./termnums";
@@ -327,6 +327,50 @@ export function railView(project: Project, page: Page, rail: GaItem): RailView {
   }
   if (length > x + 0.05) free.push({ from: x, to: length });
   return { rail, page, name: railTitle(project, page, rail), length, upright, strips, others, free, used: Math.round(used * 10) / 10 };
+}
+
+/**
+ * What a strip on its rail is over (v0.9 E410, E411): each part across its rail's line and each other strip on the rail
+ * it overlaps, where along the rail (mm from its start) and by how much; and how far it's off its rail's end (or start),
+ * 0 where it's on it. Read as Check reads a rail (`railFill`): more than half a millimetre is over, more than a hundredth
+ * off. A strip given moved (a slide on the canvas) is read where it's going.
+ */
+export function stripClear(project: Project, ps: Pick<PlacedStrip, "page" | "rail" | "rs" | "pieces">): { over: { label: string; from: number; to: number; by: number }[]; off: number } {
+  const rail = ps.rail;
+  const horiz = !runsUp(rail);
+  const line = horiz ? rail.y + rail.h / 2 : rail.x + rail.w / 2;
+  const r0 = horiz ? rail.x : rail.y;
+  const length = horiz ? rail.w : rail.h;
+  const ext = builtExtent(ps.pieces);
+  const [from, to] = [ext.from, ext.from + ext.w];
+  const r1 = (x: number) => Math.round(x * 10) / 10;
+  const others: { label: string; from: number; to: number }[] = [];
+  for (const d of ps.page.gaItems ?? []) {
+    if (d.kind !== "device") continue;
+    const [c0, c1] = horiz ? [d.y, d.y + d.h] : [d.x, d.x + d.w];
+    const [a0, a1] = horiz ? [d.x - r0, d.x + d.w - r0] : [d.y - r0, d.y + d.h - r0];
+    if (c0 < line && c1 > line && a1 > 0 && a0 < length) others.push({ label: itemTag(project, d) || "a part", from: a0, to: a1 });
+  }
+  for (const q of placedStrips(project, ps.page)) {
+    if (q.rail.id !== rail.id || q.rs.strip === ps.rs.strip) continue;
+    const e = builtExtent(q.pieces);
+    others.push({ label: q.rs.strip, from: e.from, to: e.from + e.w });
+  }
+  const over: { label: string; from: number; to: number; by: number }[] = [];
+  for (const o of others) {
+    const by = Math.min(to, o.to) - Math.max(from, o.from);
+    if (by > 0.5) over.push({ label: o.label, from: Math.max(from, o.from), to: Math.min(to, o.to), by: r1(by) });
+  }
+  over.sort((x, y) => x.from - y.from);
+  const off = Math.max(0, to - length, -from);
+  return { over, off: off > 0.01 ? r1(off) : 0 };
+}
+
+/** What a strip is over, in words (*over Q1-5 by 10.3 mm*), or nothing where it's clear. */
+export function clearSaid(c: ReturnType<typeof stripClear>): string {
+  const parts = c.over.map((o) => `over ${o.label} by ${o.by} mm`);
+  if (c.off) parts.push(`off its rail's end by ${c.off} mm`);
+  return parts.join("; ");
 }
 
 /** A strip on a rail, as placed, by the rail's id and the strip's name. */

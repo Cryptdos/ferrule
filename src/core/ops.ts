@@ -90,7 +90,7 @@ import { turnLinkEnd } from "./routing";
 import { contactMade, isMaster, isSlave, isSwitch, lampIn, locate, masterOf } from "./xref";
 import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
-import { blockSetup, COVER_WORDS, coverOff, levelConns, levelsLowerFirst, placedStripOf, stripBlocks, stripNames, stripSettingsOf, stripTerminals, syncStripNumbers, terminalFn } from "./strips";
+import { blockSetup, builtExtent, COVER_WORDS, coverOff, levelConns, levelsLowerFirst, placedStripOf, stripBlocks, stripBuilt, stripNames, stripSettingsOf, stripTerminals, syncStripNumbers, terminalFn } from "./strips";
 import { jumperProblem, jumperSide } from "./jumpers";
 import { generatedBlocks, numberGoes, putOn, runPlaces, takeOff, type NumberTarget } from "./termnums";
 import { TERM_FIGURES, grownLevels, impossible, termSize, type TermFiguresOwn } from "./termrules";
@@ -5522,6 +5522,20 @@ function stripOnRail(project: Project, pageId: string, railId: string, strip: st
   const rs = (railOf(project, pageId, railId).strips ?? []).find((s) => s.strip === strip);
   if (!rs) throw new OpError(`No strip ${strip} on that rail`);
   return rs;
+}
+
+/**
+ * A strip slid along its rail (v0.9 E410, ruled 10:11: blocks can be slid along it, as in the window): its start, mm
+ * from the rail's, kept on the rail; over another part it may go, which Check says (E411). Returns where it went.
+ */
+export function slideStrip(project: Project, pageId: string, railId: string, strip: string, at: number): number {
+  const rail = railOf(project, pageId, railId);
+  const rs = stripOnRail(project, pageId, railId, strip);
+  const length = rail.upright ? rail.h : rail.w;
+  const w = builtExtent(stripBuilt(project, rs)).w;
+  const to = Math.round(Math.max(0, Math.min(Math.max(0, length - w), at)) * 10) / 10;
+  rs.at = to;
+  return to;
 }
 
 /** A block as a pattern for another (v0.9 E400): its levels' functions and connections and its setup, no numbers, no note. */
