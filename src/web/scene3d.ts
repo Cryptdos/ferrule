@@ -72,6 +72,36 @@ export function fitLook(m: Pick<Panel3d, "w" | "h" | "d"> & Partial<Pick<Panel3d
 /** The view to start, and *Reset view*'s: a three-quarter of the whole panel. */
 export const startLook = (m: Pick<Panel3d, "w" | "h" | "d"> & Partial<Pick<Panel3d, "canopy">>, aspect = 1.5): Look => fitLook(m, WAYS.start, aspect);
 
+/** A box of the enclosure's mm (x across, y down, z out of its back), as the 3D model's blocks are placed. */
+export interface Box3mm {
+  x: [number, number];
+  y: [number, number];
+  z: [number, number];
+}
+
+/**
+ * A view of one box in the panel (v0.9 E403: a rail framed in the *Terminals* window), from a little to its right and
+ * above, as near as it fits a picture `aspect` wide to high.
+ */
+export function boxLook(m: Pick<Panel3d, "w" | "h" | "d">, b: Box3mm, aspect: number, way: readonly [number, number, number] = [0.2, 0.28, 1]): Look {
+  const pts: V[] = [];
+  for (const x of b.x) for (const y of b.y) for (const z of b.z) pts.push([x - m.w / 2, m.h / 2 - y, z - m.d / 2]);
+  const at = ([0, 1, 2] as const).map((i) => (Math.min(...pts.map((p) => p[i])) + Math.max(...pts.map((p) => p[i]))) / 2) as V;
+  const l = Math.hypot(...way);
+  const n = way.map((k) => k / l) as V;
+  const r0 = Math.hypot(n[0], n[2]) || 1;
+  const right: V = [n[2] / r0, 0, -n[0] / r0];
+  const up: V = [n[1] * right[2] - n[2] * right[1], n[2] * right[0] - n[0] * right[2], n[0] * right[1] - n[1] * right[0]];
+  const tv = Math.tan((ANGLE * Math.PI) / 360) * 0.85;
+  const th = tv * aspect;
+  let far = 60;
+  for (const p of pts) {
+    const dot = (k: readonly number[]) => k[0]! * (p[0] - at[0]) + k[1]! * (p[1] - at[1]) + k[2]! * (p[2] - at[2]);
+    far = Math.max(far, dot(n) + Math.abs(dot(right)) / th, dot(n) + Math.abs(dot(up)) / tv);
+  }
+  return { from: n.map((k, i) => k * far + at[i]!) as V, at };
+}
+
 /**
  * How a wall or the door is drawn at the slider's `v` (v0.9 E126): at full it's solid, and hides what's behind it, a
  * part drawn translucent with no depth set among them; under that it's seen through, and hides nothing.
@@ -276,6 +306,17 @@ export class PanelScene {
   private from: Look | null;
   /** The block under the pointer (v0.9 E372), by its id, and where the pointer is in the view; "" and null off every part. */
   onhover: (id: string, at: { x: number; y: number } | null) => void = () => {};
+  /**
+   * A click on a part (v0.9 E403), by its id, and where on it in the enclosure's mm (x across, y down, z out of its
+   * back); "" and null off every part. A drag that turns the view isn't a click.
+   */
+  onpick: (id: string, at: [number, number, number] | null) => void = () => {};
+  private downAt: { x: number; y: number } | null = null;
+  /** The parts kept as they are while it's focused (v0.9 E403), every other one faint; null, none faint. */
+  private keep: Set<string> | null = null;
+  /** The box round a piece picked (v0.9 E403), and the field side's arrow. */
+  private marker: T3.Object3D | null = null;
+  private arrow: T3.Object3D | null = null;
   /** Which set view it's in (v0.9 E155), until it's turned, moved or zoomed by hand. */
   private view: SetView | null = "three-quarter";
 
@@ -319,6 +360,8 @@ export class PanelScene {
     if (handed) this.view = handed.view;
     if (!aside) live.add(this);
     this.renderer.domElement.addEventListener("pointermove", this.move);
+    this.renderer.domElement.addEventListener("pointerdown", this.down);
+    this.renderer.domElement.addEventListener("pointerup", this.up);
     this.ro = new ResizeObserver(() => this.size());
     this.ro.observe(host);
     this.size();
@@ -821,6 +864,8 @@ export class PanelScene {
     if (first) this.lookFrom(this.from ?? startLook(m, this.camera.aspect));
     this.warm();
     this.show(this.states);
+    // Kept faint as it was, drawn again (v0.9 E403).
+    if (this.keep) this.faint();
     this.redraw();
   }
 
@@ -893,7 +938,8 @@ export class PanelScene {
   setWalls(v: number): void {
     this.walls = v;
     for (const m of this.wallMats) {
-      Object.assign(m, wallLook(v));
+      // Seen through while a rail's framed (v0.9 E403), whatever the slider says.
+      Object.assign(m, wallLook(this.keep ? Math.min(v, 0.06) : v));
       m.needsUpdate = true;
     }
     this.root?.traverse((o) => {
@@ -944,6 +990,104 @@ export class PanelScene {
     this.redraw();
   }
 
+  /**
+   * Framed on a box of the enclosure's mm (v0.9 E403), the parts not in `keep` (by their ids) drawn faint and the walls
+   * seen through; null, everything as it was, looking from where it is.
+   */
+  focus(box: Box3mm | null, keep: readonly string[] = []): void {
+    this.keep = box ? new Set(keep) : null;
+    this.faint();
+    this.setWalls(this.walls);
+    if (box && this.model) {
+      this.view = null;
+      this.lookFrom(boxLook(this.model, box, this.camera.aspect));
+    }
+    this.dirty = true;
+  }
+  /** Each part faint or as it was, by `keep`. */
+  private faint(): void {
+    for (const [id, p] of this.parts) {
+      const dim = !!this.keep && !this.keep.has(id) && !this.keep.has(id.split("#")[0]!);
+      p.on.traverse((o) => {
+        const x = o as T3.Mesh;
+        for (const m of Array.isArray(x.material) ? x.material : x.material ? [x.material] : []) {
+          const was = m.userData.was as { opacity: number; transparent: boolean; depthWrite: boolean } | undefined;
+          if (dim) {
+            if (!was) m.userData.was = { opacity: m.opacity, transparent: m.transparent, depthWrite: m.depthWrite };
+            m.opacity = Math.min((m.userData.was as { opacity: number }).opacity, 0.07);
+            m.transparent = true;
+            m.depthWrite = false;
+          } else if (was) {
+            Object.assign(m, was);
+            delete m.userData.was;
+          }
+          m.needsUpdate = true;
+        }
+      });
+    }
+    this.redraw();
+  }
+  /** A box drawn round a piece picked (v0.9 E403), in the enclosure's mm, seen through what's in front; null, none. */
+  mark(box: Box3mm | null): void {
+    const { THREE } = this;
+    if (this.marker) {
+      this.drop(this.marker);
+      this.marker.removeFromParent();
+      this.marker = null;
+    }
+    if (box && this.root) {
+      const [dx, dy, dz] = [box.x[1] - box.x[0], box.y[1] - box.y[0], box.z[1] - box.z[0]].map((v) => Math.max(0.5, v)) as V;
+      const g = new THREE.BoxGeometry(dx + 1, dy + 1, dz + 1);
+      const fill = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x2b7bff, transparent: true, opacity: 0.28, depthTest: false }));
+      const edge = new THREE.LineSegments(new THREE.EdgesGeometry(g), new THREE.LineBasicMaterial({ color: 0x1f5fd0, depthTest: false }));
+      fill.renderOrder = edge.renderOrder = 999;
+      const m = new THREE.Group();
+      m.add(fill, edge);
+      m.position.set((box.x[0] + box.x[1]) / 2, (box.y[0] + box.y[1]) / 2, (box.z[0] + box.z[1]) / 2);
+      this.root.add(m);
+      this.marker = m;
+    }
+    this.dirty = true;
+  }
+  /** An arrow from a point a way (v0.9 E403: a strip's field side as it's mounted), in the enclosure's mm; null, none. */
+  pointer(at: V | null, way: V = [0, -1, 0], len = 40): void {
+    const { THREE } = this;
+    if (this.arrow) {
+      this.drop(this.arrow);
+      this.arrow.removeFromParent();
+      this.arrow = null;
+    }
+    if (at && this.root) {
+      const a = new THREE.ArrowHelper(new THREE.Vector3(...way).normalize(), new THREE.Vector3(...at), len, 0x2b62b8, len * 0.32, len * 0.22);
+      a.renderOrder = 999;
+      a.traverse((o) => {
+        const m = (o as T3.Mesh).material as T3.Material | undefined;
+        if (m) m.depthTest = false;
+      });
+      this.root.add(a);
+      this.arrow = a;
+    }
+    this.dirty = true;
+  }
+
+  private hitAt(e: PointerEvent): T3.Intersection | undefined {
+    const { THREE } = this;
+    const r = this.renderer.domElement.getBoundingClientRect();
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), this.camera);
+    return ray.intersectObjects([...this.names.keys()], false).find((h) => h.object.visible);
+  }
+  private down = (e: PointerEvent): void => {
+    this.downAt = { x: e.clientX, y: e.clientY };
+  };
+  private up = (e: PointerEvent): void => {
+    const d = this.downAt;
+    this.downAt = null;
+    if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) return;
+    const hit = this.hitAt(e);
+    this.onpick(hit ? (this.names.get(hit.object) ?? "") : "", hit && this.root ? (this.root.worldToLocal(hit.point.clone()).toArray() as V) : null);
+  };
+
   private move = (e: PointerEvent): void => {
     const { THREE } = this;
     const r = this.renderer.domElement.getBoundingClientRect();
@@ -982,6 +1126,8 @@ export class PanelScene {
     cancelAnimationFrame(this.frame);
     this.ro.disconnect();
     this.renderer.domElement.removeEventListener("pointermove", this.move);
+    this.renderer.domElement.removeEventListener("pointerdown", this.down);
+    this.renderer.domElement.removeEventListener("pointerup", this.up);
     for (const p of this.parts.values()) this.drop(p.on);
     this.clear();
     this.env?.dispose();

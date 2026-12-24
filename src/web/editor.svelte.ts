@@ -245,6 +245,11 @@ export class Editor {
    * inside the floating box.
    */
   splitting: { after: string } | null = $state(null);
+  /**
+   * A rail the 3D view is framed on (v0.9 E403: the Terminals window's *3D…*), the rest of the panel faint, and the
+   * piece picked there. Null, the whole panel as it was. Not saved.
+   */
+  view3dFocus: { page: string; rail: string; strip: string; piece: string } | null = $state(null);
   placeSymbol: string | null = $state(null);
   /** A section template waiting to be stamped where you click. */
   stamp: { templateId: string; plant: import("../core/templates").PlantMapping; size: [number, number]; name: string } | null =

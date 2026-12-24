@@ -27,6 +27,8 @@
   import { PanelScene, sheetPicture } from "../scene3d";
   import type { Simulator } from "../sim.svelte";
   import Modal from "./Modal.svelte";
+  import { railView } from "../../core/termtable";
+  import { pieceAt, pieceBox3d, railFrame } from "../railframe";
 
   let { editor, sim = null, onplace, onclose }: { editor: Editor; sim?: Simulator | null; onplace: (sheet: string, held: { asset: Asset; shot: Shot }) => void; onclose: () => void } = $props();
 
@@ -68,6 +70,45 @@
   $effect(() => scene?.swing(view.open));
   $effect(() => {
     if (model) scene?.set(model);
+  });
+  /**
+   * Framed on a rail (v0.9 E403: the Terminals window's *3D…*): the rest of the panel faint, the field side's arrow at
+   * the rail's start, and the piece picked there marked; a click on a strip's block picks it there too. *Reset view*
+   * lets it go.
+   */
+  const focusOn = $derived.by(() => {
+    const f = editor.view3dFocus;
+    const pg = f ? editor.project.pages.find((p) => p.id === f.page) : undefined;
+    const rail = pg && f ? (pg.gaItems ?? []).find((it) => it.id === f.rail && it.kind === "rail") : undefined;
+    return pg && rail && f ? { f, view: railView(editor.project, pg, rail) } : null;
+  });
+  let framedOn = "";
+  $effect(() => {
+    const s = scene;
+    if (!s || !model) return;
+    const fo = focusOn;
+    const fr = fo ? railFrame(model, fo.view) : null;
+    if (!fo || !fr) {
+      if (framedOn) s.focus(null), s.pointer(null), s.mark(null);
+      framedOn = "";
+      return;
+    }
+    if (framedOn !== fo.f.rail) {
+      framedOn = fo.f.rail;
+      s.focus(fr.box, fr.keep);
+    }
+    s.pointer(fr.arrow.at, fr.arrow.way, 30);
+    const q = fo.view.strips.find((x) => x.rs.strip === fo.f.strip);
+    s.mark(q && fo.f.piece ? pieceBox3d(model, q, fo.f.piece) : null);
+  });
+  $effect(() => {
+    const s = scene;
+    if (!s) return;
+    s.onpick = (id, at) => {
+      const fo = focusOn;
+      const hit = fo && model ? pieceAt(model, fo.view.strips, id, at) : null;
+      if (fo && hit) editor.view3dFocus = { ...fo.f, strip: hit.strip, piece: hit.key };
+    };
   });
   /** What each part reads, worked out once a simulation; then its state, each time that changes. */
   const reader = $derived(sim && model ? stateReader(editor.project, sim.circuit, model.blocks) : null);
@@ -122,7 +163,7 @@
       {#if model}<span class="dim">{model.w} × {model.h} × {model.d} mm{model.depthSet ? "" : " (no depth set: drawn 250 mm deep, dashed)"}</span>{/if}
       <span class="grow"></span>
       {#if sim && model}<button class:active={roomLit} onclick={() => (roomLit = !roomLit)} title={roomLit ? "The room's light is on: turn it down, so what's lit on the panel can be seen" : "The room's light is down, so what's lit on the panel can be seen: turn it back on"}>Room light</button>{/if}
-      <button onclick={() => scene?.reset()} title="Look at the whole panel from where it opens">Reset view</button>
+      <button onclick={() => ((editor.view3dFocus = null), scene?.reset())} title="Look at the whole panel from where it opens">Reset view</button>
       {#if model?.door}
         <span class="seg">
           <button class:active={!view.open} onclick={() => (view.open = false)}>Door shut</button>
