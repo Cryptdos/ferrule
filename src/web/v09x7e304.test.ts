@@ -45,7 +45,6 @@ describe("E304: blue keeps your work, red loses something, plain changes nothing
       ["FileBrowser.svelte", "Save here"],
       ["Panel3dWindow.svelte", "Save PNG"],
       ["PlantPage.svelte", "Save"],
-      ["SplitStripDialog.svelte", "Split"],
       ["DeletedDialog.svelte", "Restore"],
       ["BackupsDialog.svelte", "Restore as a new project"],
       ["RuleBuilder.svelte", "Done"],

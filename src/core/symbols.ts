@@ -1498,9 +1498,10 @@ const SYMBOLS: SymbolDef[] = [
     palette: true,
     params: [
       { key: "strip", label: "Terminal strip", type: "text", default: "X1", placeholder: "e.g. X1" },
+      // Its function (v0.9 E411, V1: *Type* renamed), Draft's: the block it's placed on in Terminals should match it.
       {
         key: "function",
-        label: "Type",
+        label: "Function",
         type: "select",
         default: "plain",
         options: [

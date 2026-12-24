@@ -38,7 +38,6 @@
   }
   import { checkBadge, countFindings } from "../checkcount";
   import Hotbar from "./Hotbar.svelte";
-  import SplitStripDialog from "./SplitStripDialog.svelte";
   import { partKeys, pickItem } from "../partkeys";
   import SheetProps from "./SheetProps.svelte";
   import DevicesWindow from "./DevicesWindow.svelte";
@@ -999,10 +998,6 @@
       <FloatBox title={editor.selection.length ? "Properties" : "Sheet"} store="props" onclose={closeProps}>
         {#if editor.selection.length}<Props {editor} {sim} />{:else}<SheetProps {editor} />{/if}
       </FloatBox>
-    {/if}
-    {#if editor.splitting}
-      <!-- A strip split into two strips (v0.9 E79), from Draft's Properties. -->
-      <SplitStripDialog {editor} after={editor.splitting.after} onclose={() => (editor.splitting = null)} />
     {/if}
     {#if bench === "design" && editor.open.designDuplicate}
       <DuplicateDialog {editor} onclose={() => ((editor.open.designDuplicate = false), (editor.duplicateOf = []))} />

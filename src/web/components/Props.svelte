@@ -50,7 +50,6 @@
     hasWires,
     setContactMade,
     setSelectorPole,
-    splitProblem,
     takeGoneOff,
     deviceKeySuits,
   } from "../../core/ops";
@@ -80,6 +79,7 @@
   import { describeExpectation, formLabel, isInputForm, pointRef } from "../../core/points";
   import { terminalLabel } from "../../core/terminals";
   import type { Editor } from "../editor.svelte";
+  import { levelName, numberSeats, placedStrips } from "../../core/strips";
   import FieldInput from "./FieldInput.svelte";
   import SharedProps from "./SharedProps.svelte";
   import { drivenText, partDiffers, partDriven } from "../../core/drives";
@@ -974,11 +974,15 @@
       {#if page.boundaryY !== null}<span> · {one.zone === "external" ? "Field (below boundary)" : "In panel"}</span>{/if}
     </div>
     {#if one.symbol === "terminal" && one.zone !== "external"}
-      <!-- A strip split into two strips after it (v0.9 E79), named in the split's window. -->
-      {@const why = splitProblem(editor.project, one.id)}
+      <!-- Its strip in the Terminals window (v0.9 E411), on the block it's placed on, else on its strip's rail: its number,
+           strip and function are Draft's, its block the window's. *Split strip after this terminal* went with E411. -->
+      {@const seat = numberSeats(editor.project).get(one.id)}
+      {@const strip = String(one.params.strip ?? "X1")}
+      {@const laid = placedStrips(editor.project).find((q) => q.rs.strip === strip)}
       <div class="buttons">
-        <button disabled={!!why} title={why ?? "The terminals after this one, in the strip's order, go to a new strip: you name it next"} onclick={() => (editor.splitting = { after: one.id })}>Split strip after this terminal</button>
+        <button title="Its strip in the Terminals window, where its block is edited" onclick={() => (seat ? editor.openStrips(seat.page.id, seat.rail.id, seat.rs.strip) : laid ? editor.openStrips(laid.page.id, laid.rail.id, strip) : editor.openStrips("", "", strip))}>Terminals…</button>
       </div>
+      <p class="hint">{seat ? `On ${seat.rs.strip}, block ${seat.no}${seat.block.levels.length > 1 ? `, its ${levelName(seat.block.levels.length, seat.level).toLowerCase()} level` : ""}.` : laid ? `On no block of ${strip} yet: place it in Terminals.` : `${strip} isn't laid on a rail yet: Terminals… lays it.`}</p>
     {/if}
   {:else if secs.length === 1 && sel.length === 0 && segs.length === 0}
     {@const sec = secs[0]!}

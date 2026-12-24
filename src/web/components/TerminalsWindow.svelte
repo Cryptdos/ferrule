@@ -222,7 +222,8 @@
   let moreOpen = $state(false);
   function startLaying() {
     const known = stripNames(project).filter((n) => !view?.strips.some((s) => s.rs.strip === n));
-    laying = { name: known[0] ?? "X1", at: Math.round(view?.free[0]?.from ?? 0), connection: "push", size: 2.5 };
+    // The strip it was opened for, from a terminal's Terminals… in Draft (v0.9 E411), where it isn't on this rail.
+    laying = { name: (on?.strip && known.includes(on.strip) ? on.strip : known[0]) ?? "X1", at: Math.round(view?.free[0]?.from ?? 0), connection: "push", size: 2.5 };
   }
   function lay() {
     const l = laying;
@@ -576,10 +577,12 @@
   <div class="tw">
     {#if !view}
       <div class="empty">
-        <p>Pick a DIN rail on the panel, then <strong>Terminals…</strong>: its strips open here.</p>
+        <!-- Opened from a terminal in Draft (v0.9 E411) whose strip isn't on a rail yet: a rail picked here, it's laid there. -->
+        {#if on?.strip}<p>{on.strip} isn't laid on a rail yet: pick a rail, then <strong>Lay a strip here…</strong>.</p>
+        {:else}<p>Pick a DIN rail on the panel, then <strong>Terminals…</strong>: its strips open here.</p>{/if}
         {#if rails.length}
           <label
-            >Or a rail: <select value="" onchange={(e) => { const r = rails.find((x) => x.rail === e.currentTarget.value); if (r) editor.openStrips(r.page, r.rail); }}>
+            >Or a rail: <select value="" onchange={(e) => { const r = rails.find((x) => x.rail === e.currentTarget.value); if (r) editor.openStrips(r.page, r.rail, on?.strip ?? ""); }}>
               <option value="" disabled>Another rail…</option>
               {#each rails as r (r.rail)}<option value={r.rail}>{r.label}</option>{/each}
             </select></label
