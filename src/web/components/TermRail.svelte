@@ -12,7 +12,8 @@
    */
   import type { Project } from "../../core/model";
   import type { BuiltPiece } from "../../core/strips";
-  import { blockSetup, jumperSpan, levelName, levelNumbers, levelsLowerFirst, stripSettingsOf } from "../../core/strips";
+  import { jumperLabel } from "../../core/jumpers";
+  import { blockSetup, jumperName, jumperSpan, levelName, levelNumbers, levelsLowerFirst, stripSettingsOf } from "../../core/strips";
   import { FN_WORDS } from "../../core/termrules";
   import { potentials, type RailView } from "../../core/termtable";
   import { blockShapes, bracketShapes, channelY, inkOn, partitionShapes, plateShapes, TERM_INK, type TermShape } from "../../core/termdraw";
@@ -195,7 +196,7 @@
                   {@const out = (j.out ?? []).includes(q.piece?.id ?? "")}
                   <rect x={X(q.at + q.w * 0.38)} y={ly - 0.5} width={q.w * 0.24} height="1" fill={out ? "#fff" : "#7a1717"} stroke={out ? "#8e1d1d" : "none"} stroke-width="0.12" />
                 {/each}
-                <title>Jumper, level {j.level + 1}{j.channel === 2 ? ", channel 2" : ""}{(j.out ?? []).length ? `, ${(j.out ?? []).length} tooth out` : ""}</title>
+                <title>{jumperLabel(project, s.rs, j)}: {jumperName(s.rs, j)}</title>
               </g>
             {/if}
           {/each}
