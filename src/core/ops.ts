@@ -5671,6 +5671,33 @@ export function splitIntoCommon(project: Project, pageId: string, railId: string
   return made.map((m) => m.id);
 }
 
+/** A strip's default block (v0.9 E405): the block given, as a pattern (no numbers, no note), or plain again (null). */
+export function setStripDefault(project: Project, strip: string, b: Omit<TermBlock, "id" | "kind"> | null): void {
+  const why = b ? impossible(b) : "";
+  if (why) throw new OpError(`Not a default: that block is impossible (${why})`);
+  setStripSettings(project, strip, { dflt: b ? blockPattern(b) : null });
+}
+
+/**
+ * A strip laid on a rail (v0.9 E405): one already somewhere keeps its settings; a new one copies the project's last
+ * strip's; the project's first takes what it was given (R9: it asks, as nothing's built in).
+ */
+export function newStripOnRail(project: Project, pageId: string, railId: string, strip: string, at: number, first?: Pick<StripSettings, "connection" | "size">): RailStrip {
+  const name = strip.trim();
+  if (!name) throw new OpError("Give the strip a name");
+  if ((railOf(project, pageId, railId).strips ?? []).some((s) => s.strip === name)) throw new OpError(`${name} is on that rail already`);
+  const known = new Set(Object.keys(project.strips ?? {}));
+  if (!known.has(name)) {
+    const last = Object.keys(project.strips ?? {}).at(-1);
+    const from = last ? project.strips![last]! : first;
+    if (from) {
+      const { dflt, ...rest } = from as StripSettings;
+      setStripSettings(project, name, { ...rest, ...(dflt ? { dflt: blockPattern(dflt) } : {}) });
+    }
+  }
+  return railStrip(project, pageId, railId, name, at);
+}
+
 /** A block's setup, as the window shows it: its size, connection and colour (each its own or its strip's). */
 export const blockSetupOf = blockSetup;
 /** A level's connections, field side first. */
