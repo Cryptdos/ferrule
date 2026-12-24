@@ -2848,6 +2848,10 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       w([t, "2"], [l, "+V"]);
       w([l, "-V"], [s0, String(t.pos[0] - 10)]);
     });
+    // v0.9 E401: X21, a ring: four panel numbers at 24 V, each fed from the line, on one block of four connections.
+    const s24b = rail(V24!.id, 84, 66, 44);
+    const x21 = [0, 1, 2, 3].map((i) => add("terminal", 90 + 10 * i, 76, { params: { strip: "X21" } }));
+    x21.forEach((t) => w([s24b, String(t.pos[0] - 84)], [t, "1"]));
     note(80, 12, [
       "STACKED TERMINALS (v0.9 E361): on the backplate, X19, X6",
       "and X0 have every number on one line along the strip's",
@@ -2858,6 +2862,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       "below the numbers. X0's sheet-and-column numbers turn to",
       "read along their blocks, all of them. In 3D each level",
       "has its own screws, fuse or knife on its own step.",
+      "X21 (v0.9 E401): a ring, four panel numbers at 24 V on",
+      "one block of four connections, as dragged in Terminals;",
+      "there X0's boundary numbers show their panel ends dashed.",
     ]);
     renumber(p);
     refreshConductors(p);
@@ -2865,7 +2872,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     // v0.9 E397: X19, X6 and X7 laid on a rail of their own, each from Draft's numbers: X19 a block of three levels and
     // a disconnect alone, grey; X6 four feed-throughs and a block of two, its upper level fused; X7 two blocks of two.
     // v0.9 E398: X6's jumper across its four, X7's across its blocks' upper levels, each made on its strip.
-    addGaItem(p, doorPlate!.id, { kind: "rail", x: 20, y: 590, w: 150, h: 35 });
+    // 190 mm since v0.9 E401, for X21 after X7 (150 before).
+    addGaItem(p, doorPlate!.id, { kind: "rail", x: 20, y: 590, w: 190, h: 35 });
     let rx = 30;
     const laid = (strip: string, levels: number[], set: (blocks: TermBlock[]) => void) => {
       const rail = layStripAt(p, doorPlate!.id, strip, rx, 607.5, levels);
@@ -2882,6 +2890,13 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     const s7 = laid("X7", [2, 2], (bs) => bs.forEach((b) => (b.size = 4)));
     addStripJumper(p, doorPlate!.id, s7.rail.id, "X7", s7.blocks.map((b) => b.id), 0);
     setStripSettings(p, "X7", { group: true });
+    // v0.9 E401: X21's four numbers on one block of four connections, a ring (C1 to C4 as dragged), its other blocks gone.
+    const s21 = laid("X21", [1, 1, 1, 1], (bs) => {
+      const ids = bs.map((b) => b.levels[0]!.on!.f1!);
+      bs[0]!.levels[0] = { fn: "feed", conns: 4, on: { f1: ids[0]!, f2: ids[1]!, p1: ids[2]!, p2: ids[3]! } };
+    });
+    const r21 = s21.rail.strips!.find((x) => x.strip === "X21")!;
+    r21.pieces = r21.pieces.filter((x) => x.kind !== "block" || x.id === s21.blocks[0]!.id);
   }
 
   // v0.9 E358: a louvre on the right side, a generic part with no device: its louvred frame in 3D, its cut-out in the

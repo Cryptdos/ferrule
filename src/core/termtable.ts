@@ -10,6 +10,7 @@ import { FN_WORDS, impossible, madeAs } from "./termrules";
 import { displayTag } from "./tags";
 import { railNumber, surfaceName } from "./ga";
 import { conductorsOnWires } from "./supplies";
+import { workedEnds } from "./termnums";
 
 /** A level's connections, in the table's order: a block's two sides, named by role (17:08). */
 export const CONNS: readonly TermConn[] = ["f1", "f2", "p1", "p2"];
@@ -28,6 +29,8 @@ export interface TableCell {
   has: boolean;
   id?: string;
   tag?: string;
+  /** A boundary terminal's panel end, worked out and shown dashed (v0.9 E401, 16:33, 17:08): it holds no number of its own. */
+  worked?: true;
 }
 
 /** A row of the table (16:33): a piece on the rail, or a stacked block's level under it (17:29). */
@@ -88,10 +91,12 @@ export function potentials(project: Project): (id: string | undefined) => Potent
 /** A level's cells, field side first, by the connections it has. */
 function cellsOf(l: TermLevel, els: Map<string, Element>, project: Project): TableCell[] {
   const has = new Set(levelConns(l));
+  const worked = workedEnds(project, l, els);
   return CONNS.map((conn) => {
-    const id = l.on?.[conn];
+    const own = l.on?.[conn];
+    const id = own ?? worked[conn];
     const el = id ? els.get(id) : undefined;
-    return { conn, has: has.has(conn), ...(id ? { id, tag: el ? displayTag(el, project) : "?" } : {}) };
+    return { conn, has: has.has(conn), ...(id ? { id, tag: el ? displayTag(el, project) : "?" } : {}), ...(!own && id ? { worked: true as const } : {}) };
   });
 }
 

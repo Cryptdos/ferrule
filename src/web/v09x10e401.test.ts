@@ -1,0 +1,38 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+
+const src = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
+const win = src("./components/TerminalsWindow.svelte");
+const grid = src("./components/PropGrid.svelte");
+const keys = src("./keys.ts");
+
+describe("v0.9 E401: the numbers list down the Terminals window's left", () => {
+  test("the strip's numbers, Unplaced and All with their counts, a find, where each sits; picked as a run with Shift and Ctrl, by keys.ts's rows", () => {
+    expect(win).toContain('<aside class="nums"');
+    expect(win).toContain("Unplaced {unplacedN}");
+    expect(win).toContain("All {numbers.length}");
+    expect(win).toContain('placeholder="Find a number…"');
+    expect(win).toContain('{n.at ? n.at.said : "unplaced"}');
+    expect(win).toContain('held(e, "strip-num-run")');
+    expect(win).toContain('held(e, "strip-num-add")');
+    expect(keys).toContain('id: "strip-num-run"');
+    expect(keys).toContain('id: "strip-num-add"');
+  });
+  test("dragged onto a cell or a page's connection row: only the targets that take it lit, the cursor saying where it goes, a run placed in one go", () => {
+    expect(win).toContain("class:lit");
+    expect(win).toContain("dropSaid(ps.rs, numDrag.map(tagOfNum), at)");
+    expect(win).toContain("placeNumbers(p, at().page, at().rail, strip, t, ids)");
+    expect(win).toContain('class="droptip"');
+    expect(win).toContain("droppable={(r) => !!numDrag.length && !!takes(pageTarget(r))}");
+  });
+  test("a number typed in a cell: the numbers it takes, ↵ places, Tab goes on, empty takes it off; a worked-out end dashed", () => {
+    expect(win).toContain("cellOffers(project, ps.rs, editTarget)");
+    expect(win).toContain('if (e.key === "Tab") commitCell("next")');
+    expect(win).toContain("takeNumberOff(p, at().page, at().rail, strip, t)");
+    expect(win).toContain("class:worked={c.worked}");
+  });
+  test("the grid still knows nothing of what it's of: a drop is only a row and a callback", () => {
+    expect(grid).toContain("droppable?: (r: GridRow) => boolean;");
+    expect([...grid.matchAll(/^\s*import .* from "([^"]+)";$/gm)].map((m) => m[1])).toEqual(["../../core/grid"]);
+  });
+});

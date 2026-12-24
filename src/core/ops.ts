@@ -92,6 +92,7 @@ import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
 import { blockSetup, levelConns, levelsLowerFirst, placedStripOf, stripBlocks, stripNames, stripTerminals, syncStripNumbers, terminalFn } from "./strips";
 import { jumperProblem, jumperSide } from "./jumpers";
+import { putOn, runPlaces, takeOff, type NumberTarget } from "./termnums";
 import { TERM_FIGURES, grownLevels, impossible, type TermFiguresOwn } from "./termrules";
 import { clipOf, placeClip } from "./copy";
 import { frameSnapped, gaCandidates } from "./ga";
@@ -5639,8 +5640,8 @@ export function setBlockLevel(project: Project, pageId: string, railId: string, 
 export function stripInNumberOrder(project: Project, pageId: string, railId: string, strip: string): void {
   const rs = stripOnRail(project, pageId, railId, strip);
   const els = new Map(project.pages.flatMap((pg) => (pg.ga ? [] : pg.elements.map((e) => [e.id, e] as const))));
-  const key = (b: TermBlock) => {
   // A block's first number, its lower level's first (09:45: the lower level takes the lower number).
+  const key = (b: TermBlock) => {
     const id = levelsLowerFirst(b.levels.length).flatMap((n) => ["f1", "f2", "p1", "p2"].map((c) => b.levels[n]!.on?.[c as TermConn]).filter((x): x is string => !!x))[0];
     const el = id ? els.get(id) : undefined;
     return el ? displayTag(el, project) : "";
@@ -5664,8 +5665,8 @@ export function splitIntoCommon(project: Project, pageId: string, railId: string
   const order = levelsLowerFirst(b.levels.length);
   const made: TermBlock[] = order.map((n) => ({ ...blockPattern({ ...b, levels: [b.levels[n]!] }), levels: [{ ...b.levels[n]! }], id: newId("tb"), kind: "block" as const }));
   for (const m of made) delete m.linked;
-  rs.pieces.splice(i, 1, ...made);
   const ofLevel = (lv: number) => made[order.indexOf(Math.min(lv, b.levels.length - 1))]!;
+  rs.pieces.splice(i, 1, ...made);
   if (rs.jumpers) {
     rs.jumpers = rs.jumpers.flatMap((j) => {
       const fix = (x: string) => (x === b.id ? ofLevel(j.level).id : x);
@@ -5673,6 +5674,33 @@ export function splitIntoCommon(project: Project, pageId: string, railId: string
     });
   }
   return made.map((m) => m.id);
+}
+
+/**
+ * Numbers dropped onto connections (v0.9 E401, V32): put on from the connection given, a run filling on in the order
+ * picked (16:20), each on the first connection from there that takes it (`numberGoes`); a number placed already moves.
+ * Refused only where none of them can go; what's left unplaced is said. Nothing else moves (R31) and nothing checks the
+ * arrangement.
+ */
+export function placeNumbers(project: Project, pageId: string, railId: string, strip: string, at: NumberTarget, ids: string[]): { placed: number; left: string[] } {
+  const rs = stripOnRail(project, pageId, railId, strip);
+  if (!ids.length) throw new OpError("No numbers to place");
+  const { placed, left } = runPlaces(project, rs, at, ids);
+  if (!placed.length) throw new OpError(ids.length > 1 ? "None of those numbers can go there: a level takes numbers at its potential only" : "That number can't go there: a level takes numbers at its potential only");
+  for (const q of placed) {
+    for (const pg of project.pages) for (const it of pg.gaItems ?? []) for (const other of it.strips ?? []) if (other.strip === strip && other !== rs) takeOff(other, q.id);
+    putOn(rs, q.id, q.at);
+  }
+  return { placed: placed.length, left };
+}
+
+/** A number taken off a connection (v0.9 E401): the connection left empty, the block where it is (R31). */
+export function takeNumberOff(project: Project, pageId: string, railId: string, strip: string, at: NumberTarget): void {
+  const rs = stripOnRail(project, pageId, railId, strip);
+  const l = stripBlocks(rs).find((b) => b.id === at.block)?.levels[at.level];
+  if (!l?.on?.[at.conn]) return;
+  delete l.on[at.conn];
+  if (!Object.keys(l.on).length) delete l.on;
 }
 
 /** A strip's default block (v0.9 E405): the block given, as a pattern (no numbers, no note), or plain again (null). */
