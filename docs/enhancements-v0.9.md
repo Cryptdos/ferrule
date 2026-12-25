@@ -546,7 +546,7 @@
   - **Ruled 25 Dec 2026, 07:02:** a list under its row (ratings) takes too much room: **a combo is a drop-down**, typed, or picked from its list dropped over the rows.
   - *To look at once built:* each kind of part in KS-01, one picked and three.
 
-- [ ] **E415. Devices: *Compact*, and a device's page as the property grid.** *Feature (N11). `DevicesWindow.svelte`, `DeviceProps.svelte`.* Drawn in `n11-devices.png`.
+- [x] **E415. Devices: *Compact*, and a device's page as the property grid.** *Built: PR 584.* *Feature (N11). `DevicesWindow.svelte`, `DeviceProps.svelte`.* Drawn in `n11-devices.png`.
   - **Ruled 18:05:** the list on E383's parent list, with *Compact* (P21) and its columns named (*Name*, *What it is*, *Used by*, Check); a device's page as rows for E404's grid, in its categories (*What it is*, *Electrical*, *Size and print*, *Terminals*, *Notes and pictures*, and the rest it has), everything it edits today kept.
   - **Ruled 25 Dec 2026, 05:58:** in and built, with E414, its selectors as E414's line of 05:58 says.
   - **Ruled 25 Dec 2026, 06:26:** its settings as E414's line of 06:26 says: from a list made ready, or a combo, each list narrowed by what's set above it.
