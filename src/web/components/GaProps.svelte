@@ -170,9 +170,8 @@
       ...extra,
     });
 
-    // *Part*: where it's edited, and what it's of.
-    let c = "Part";
-    if (ip.id !== page.id) add({ id: "editedOn", category: c, label: "Edited on", value: where(ip), editor: { kind: "read" }, why: `It's on ${where(ip)}: changes are made there` });
+    // What it's of, under no heading (v0.9 E430): no *Part* group, as the head says what it is and where it's edited.
+    let c = "";
     if (it.kind === "device" && it.refs?.length) {
       // Its parts on the schematic, each a link to it (a coil's contacts are so, v0.9 E414).
       const refs = it.refs;
@@ -628,6 +627,16 @@
         return editor.apply((p) => rotateGaItems(p, pid, [it.id]));
     }
   }
+  /**
+   * What a placed item is, for its head (v0.9 E430): its kind, and with a part's or a generic part's name after it as a
+   * fly-out's is (*Device: R1-30*, P9).
+   */
+  function headOf(it: GaItem): string {
+    const kind = it.kind === "rail" ? `DIN rail ${railNumber(ip, it)}` : it.kind === "trunking" ? "Trunking" : it.kind === "earthbar" ? "Earth bar" : it.kind === "assembly" ? "Pan assembly" : it.kind === "label" ? "Label plate" : it.kind === "dim" ? "Dimension" : it.kind === "detail" ? `Detail ${it.letter ?? ""}` : it.kind === "frame" ? (it.surface ? "View" : "Detail frame") : it.part === "handle" ? "Door handle" : isGeneric(it) ? "Generic part" : "Device";
+    if (it.kind !== "device" || it.part === "handle") return kind;
+    const name = gaItemName(editor.project, it);
+    return name && name !== "A device" ? `${kind}: ${name}` : kind;
+  }
   function gaLinkMany(to: string) {
     const ids = items.map((i) => i.id);
     const pid = ip.id;
@@ -651,7 +660,10 @@
     </div>
     <p class="hint">Drag it along its rail, or double-click it for the Terminals window.</p>
   {:else if one}
-    <h3>{one.kind === "rail" ? `DIN rail ${railNumber(ip, one)}` : one.kind === "trunking" ? "Trunking" : one.kind === "earthbar" ? "Earth bar" : one.kind === "assembly" ? "Pan assembly" : one.kind === "label" ? "Label plate" : one.kind === "dim" ? "Dimension" : one.kind === "detail" ? `Detail ${one.letter ?? ""}` : one.kind === "frame" ? (one.surface ? "View" : "Detail frame") : one.part === "handle" ? "Door handle" : isGeneric(one) ? "Generic part" : "Device"}</h3>
+    <!-- The head says what it is, and under it where it is (v0.9 E430: once the *Part* group's *Edited on*). -->
+    {@const title = headOf(one)}
+    <div class="phead"><h3 title={title}>{title}</h3></div>
+    <p class="psub" title={ip.id !== page.id ? `It's on ${where(ip)}: changes are made there` : `On ${where(ip)}`}>On {where(ip)}{ip.id !== page.id ? " · edited there" : ""}</p>
     <!-- As the property grid's rows (v0.9 E414, N11), Draft's and Devices' way: values only, the why in its pane. -->
     <div class="gagrid"><PropGrid rows={gaRows} onchange={gaChange} onlink={gaLink} held={heldGa} label="Properties" /></div>
     <div class="buttons">
@@ -932,6 +944,28 @@
     flex-direction: column;
     gap: 8px;
     font-size: 13px;
+  }
+  /* The head (v0.9 E430): what it is, and under it where it is, each cut short with the whole on hover. */
+  .phead {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .phead h3 {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .psub {
+    margin: -6px 0 0;
+    font-size: 12px;
+    color: var(--text-3);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   h3 {
     margin: 0;

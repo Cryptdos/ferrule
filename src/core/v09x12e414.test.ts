@@ -104,7 +104,8 @@ describe("v0.9 E414: several picked, what they share, (mixed) where they differ 
 describe("v0.9 E414: Draft's Properties on the grid", () => {
   test("one part: its rows in the grid, its editors held where no simple one can be; several: what they share", () => {
     expect(props).toContain('<div class="pgrid"><PropGrid {rows} onchange={change} onlive={live} onlink={link} held={heldOne} label="Properties" /></div>');
-    expect(props).toContain("out.push(...paramRows(proj, el, c));");
+    // Its own settings under no heading since v0.9 E430, the one deciding its letters heading Tag and text.
+    expect(props).toContain("out.push(...own.filter((r) => !lk || paramKeyOf(r.id) !== lk));");
     expect(props).toContain("sharedRows(editor.project, sel)");
     expect(props).toContain('label="What they have in common"');
     expect(props).not.toContain("import SharedProps");
@@ -127,7 +128,8 @@ describe("v0.9 E414: Panel's Properties on the grid, each kind placed on a surfa
     expect((ga.match(/>Delete<\/button/g) ?? []).length).toBeGreaterThanOrEqual(2);
   });
   test("its categories by kind, named", () => {
-    for (const c of ['c = "Part";', 'c = "Detail";', 'c = it.surface ? "View" : "Detail frame";', 'c = "Rail";', 'c = "Dimension";', 'const c = "Label plate";', 'c = "Handle";', 'c = "Legend";', 'const c = "Legend plate";', 'c = "Device";', 'c = "Generic part";', 'c = "Pan assembly";', 'const c = "Earth bar";', 'c = "Place and size";', 'category: "Look"'])
+    // No *Part* group since v0.9 E430: what it's of comes under no heading.
+    for (const c of ['let c = "";', 'c = "Detail";', 'c = it.surface ? "View" : "Detail frame";', 'c = "Rail";', 'c = "Dimension";', 'const c = "Label plate";', 'c = "Handle";', 'c = "Legend";', 'const c = "Legend plate";', 'c = "Device";', 'c = "Generic part";', 'c = "Pan assembly";', 'const c = "Earth bar";', 'c = "Place and size";', 'category: "Look"'])
       expect(ga).toContain(c);
   });
   test("everything each section edited is kept: a row, an action in place, or a link", () => {

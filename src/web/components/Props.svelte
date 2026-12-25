@@ -86,7 +86,7 @@
   import PropGrid from "./PropGrid.svelte";
   import type { GridOption, GridRow } from "../../core/grid";
   import type { Element } from "../../core/model";
-  import { chooserFor, paramKeyOf, paramRows, paramValue, sharedRows } from "../../core/partpage";
+  import { chooserFor, letterKey, paramKeyOf, paramRows, paramValue, sharedRows } from "../../core/partpage";
   import MarkdownEditor from "./MarkdownEditor.svelte";
 
   /** `sim`, while Simulate runs: a picture of the 3D view's retaken with its parts as they are (v0.9 E275). */
@@ -169,6 +169,15 @@
     el.symbol !== "junction" && !["text", "revtable", "legend", "bomtable", "wiresizes", "image", "arrow", "highlight", "callout", "polygon"].includes(el.symbol) && !(el.symbol === "plant-view" && !el.label);
   /** The wire on a terminal, its number (v0.9 E414: a terminal's row says what's on it). */
   const wireOn = (el: Element, t: string) => editor.project.conductors.find((c) => c.terminals.some(([e, n]) => e === el.id && n === t));
+  /**
+   * Where a part is, for its head (v0.9 E430): its sheet and column, and on a sheet with a boundary its zone; its place
+   * in units too, on hover. Once the *Part* group's *Where* and *Zone*.
+   */
+  function whereOf(el: Element): { short: string; long: string } {
+    const zone = page.boundaryY !== null ? (el.zone === "external" ? "Field (below boundary)" : "In panel") : "";
+    const at = `Sheet ${page.number} · column ${columnOf(el.pos[0])}`;
+    return { short: [at, zone].filter(Boolean).join(" · "), long: [at, `(${el.pos[0]}, ${el.pos[1]}) units`, zone].filter(Boolean).join(" · ") };
+  }
   /** A side's name, as Terminals on and a group's say it. */
   const SIDE_NAMES: Record<ViewSide, string> = { top: "The top", bottom: "The bottom", left: "The left", right: "The right" };
 
@@ -179,12 +188,13 @@
     const proj = editor.project;
     const out: GridRow[] = [];
     const add = (r: GridRow) => out.push(r);
-    // Part: what it is, where it is, and its kind's settings.
-    let c = "Part";
-    add({ id: "kind", category: c, label: "Kind", value: d.name, editor: { kind: "read" }, why: "What kind of part it is, as the palette names it" });
-    add({ id: "where", category: c, label: "Where", value: `Sheet ${page.number} · column ${columnOf(el.pos[0])} · (${el.pos[0]}, ${el.pos[1]})`, editor: { kind: "read" }, why: "Its sheet, its column and its place on the sheet, in units" });
-    if (page.boundaryY !== null) add({ id: "zone", category: c, label: "Zone", value: el.zone === "external" ? "Field (below boundary)" : "In panel", editor: { kind: "read" }, why: "Above the panel boundary it's in the panel; below it, in the field" });
-    out.push(...paramRows(proj, el, c));
+    // Its own settings (v0.9 E430, ruled 25 Dec 2026, 16:49): no *Part* group, as the head says what it is, where it is
+    // and its zone. Its kind's settings come first, under no heading; the one that decides its letters heads *Tag and
+    // text*, as the tag follows it (a coil's *Type*, mock-up 01).
+    let c = "";
+    const lk = letterKey(el);
+    const own = paramRows(proj, el, c);
+    out.push(...own.filter((r) => !lk || paramKeyOf(r.id) !== lk));
     if (el.symbol === "isolator") {
       const fn = el.params.function;
       add({
@@ -201,8 +211,10 @@
               : "Worked by hand. For poles that a coil works, set the function to contactor main contacts.",
       });
     }
-    // Tag and text.
+    // Tag and text, headed by the setting that decides its letters (v0.9 E430).
     c = "Tag and text";
+    const lr = lk ? own.find((r) => paramKeyOf(r.id) === lk) : undefined;
+    if (lr) add({ ...lr, category: c });
     if (d.kind(el) && !master) {
       // Generated, never typed (v0.9 E288, R3, R53): the tag Renumber gives, its letters and its sheet-column.
       add({ id: "tag", category: c, label: "Tag", value: el.tag, shown: el.tag || (el.symbol === "terminal" ? "numbered by Renumber" : displayTag(el, proj)), editor: { kind: "read" }, from: "Renumber", why: "Given by Renumber: its letters and its sheet-column. Tag fixed keeps it as it is, through Renumber and a move" });
@@ -324,7 +336,7 @@
       if (shown !== "@logo") add({ id: "imageFile", category: c, label: "Picture", value: shown, editor: { kind: "held" }, why: "The picture it shows, chosen from a file" });
     }
     if (["arrow", "highlight", "callout", "polygon"].includes(el.symbol))
-      add({ id: "shapeHint", category: "Part", label: "To change it", value: el.symbol === "polygon" || el.symbol === "arrow" ? "drag a corner's square" : el.symbol === "highlight" ? "drag the corner square" : "numbered by itself", editor: { kind: "read" }, why: el.symbol === "polygon" || el.symbol === "arrow" ? "Drag a corner's square to move it." : el.symbol === "highlight" ? "Drag the corner square to size it." : "Call-outs number 1, 2, 3… on each sheet as they're placed." });
+      add({ id: "shapeHint", category: "", label: "To change it", value: el.symbol === "polygon" || el.symbol === "arrow" ? "drag a corner's square" : el.symbol === "highlight" ? "drag the corner square" : "numbered by itself", editor: { kind: "read" }, why: el.symbol === "polygon" || el.symbol === "arrow" ? "Drag a corner's square to move it." : el.symbol === "highlight" ? "Drag the corner square to size it." : "Call-outs number 1, 2, 3… on each sheet as they're placed." });
     // A Networked Devices block's own settings (v0.8 E337): a row a set on it, *List each* and its *Rows* (E345).
     if (el.symbol === "run" && findGroup(proj, String(el.params.run ?? ""))) add({ id: "runSets", category: "Its sets", label: "List each", value: "", editor: { kind: "held", wide: true }, why: "A row a device on the block, a box to tick by hand as each is wired. Not on the diagram. What each set is, its tags and addresses, is in Design's Network view" });
     // Its rows are the panel's (v0.9 E14), held once and set in the Panel window.
@@ -975,8 +987,11 @@
 
 <div class="props">
   {#if one && def}
-    <!-- Its Properties as the property grid (v0.9 E414, N11): its name over it, then its rows in their categories. -->
-    <h3>{partName(one)}</h3>
+    <!-- Its Properties as the property grid (v0.9 E414, N11): the head says what it is, then where it is and its zone
+         under it, each whole on hover (v0.9 E430); then its rows in their categories. -->
+    {@const at = whereOf(one)}
+    <div class="phead"><h3 title={partName(one)}>{partName(one)}</h3></div>
+    <p class="psub" title={at.long}>{at.short}</p>
     <div class="pgrid"><PropGrid {rows} onchange={change} onlive={live} onlink={link} held={heldOne} label="Properties" /></div>
   {:else if secs.length === 1 && sel.length === 0 && segs.length === 0}
     {@const sec = secs[0]!}
@@ -1332,6 +1347,28 @@
   h3 {
     margin: 0;
     font-size: 14px;
+  }
+  /* The head (v0.9 E430): what it is, and under it where it is and its zone, each cut short with the whole on hover. */
+  .phead {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .phead h3 {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .psub {
+    margin: -6px 0 0;
+    font-size: 12px;
+    color: var(--text-3);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .pos {
     font-size: 12px;

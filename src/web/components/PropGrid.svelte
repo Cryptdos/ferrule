@@ -338,10 +338,13 @@
       {#each ordered as r (r.id)}{@render row(r)}{/each}
     {:else}
       {#each cats as c (c)}
-        <button type="button" class="cat" aria-expanded={!folded[c]} onclick={() => (folded[c] = !folded[c])}>
-          <span class="tri">{folded[c] ? "▸" : "▾"}</span><span class="cname">{c}</span>{#if notes[c]}<span class="cnote">{notes[c]}</span>{/if}
-        </button>
-        {#if !folded[c]}
+        <!-- Rows of no category (a part's own settings, v0.9 E430) come under no heading, and don't fold. -->
+        {#if c}
+          <button type="button" class="cat" aria-expanded={!folded[c]} onclick={() => (folded[c] = !folded[c])}>
+            <span class="tri">{folded[c] ? "▸" : "▾"}</span><span class="cname">{c}</span>{#if notes[c]}<span class="cnote">{notes[c]}</span>{/if}
+          </button>
+        {/if}
+        {#if !c || !folded[c]}
           {#each ordered.filter((r) => r.category === c) as r (r.id)}{@render row(r)}{/each}
         {/if}
       {/each}
@@ -352,11 +355,11 @@
     {#if refused && pickedRow && refused.id === pickedRow.id}
       <strong>{pickedRow.label}</strong>
       <p class="refused">{refused.why}</p>
-      <p class="cat-of">Category: {pickedRow.category}</p>
+      {#if pickedRow.category}<p class="cat-of">Category: {pickedRow.category}</p>{/if}
     {:else if pickedRow}
       <strong>{pickedRow.label}</strong>
       {#if pickedRow.why}<p>{pickedRow.why}</p>{/if}
-      <p class="cat-of">Category: {pickedRow.category}</p>
+      {#if pickedRow.category}<p class="cat-of">Category: {pickedRow.category}</p>{/if}
     {:else}
       <p class="cat-of">Pick a row: what it's for shows here.</p>
     {/if}

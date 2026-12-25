@@ -28,6 +28,14 @@ export function chooserFor(options: GridOption[]): GridRow["editor"] {
   return fits ? { kind: "choices", options } : { kind: "select", options };
 }
 
+/**
+ * The setting that decides a part's letters (v0.9 E430, E288): a coil's *Type* (R, C, T), a push button's head (B, ES),
+ * an isolator's function (Q, F, C) and what works a contact (TS, PS…). In Properties it heads *Tag and text*, as the
+ * tag follows it (mock-up 01); undefined where nothing does.
+ */
+const LETTER_KEYS: Record<string, string> = { coil: "type", pushbutton: "head", isolator: "function", contact: "operatedBy" };
+export const letterKey = (el: Pick<Element, "symbol">): string | undefined => LETTER_KEYS[el.symbol];
+
 /** The settings shown for a part, as its Properties have always shown them: not hidden, and not where they say they aren't. */
 export function shownParams(el: Element, project: Project): ParamDef[] {
   const def = requireSymbol(el.symbol);
@@ -172,7 +180,7 @@ export function sharedParamDefs(project: Project, sel: Element[]): ParamDef[] {
  * differ (an empty box's placeholder, a drop-down's first line, a half-ticked box, a selection row with none picked), the
  * choices those valid for every one of them. A change sets it on them all, as one undo (the caller's).
  */
-export function sharedRows(project: Project, sel: Element[], category = "Part"): GridRow[] {
+export function sharedRows(project: Project, sel: Element[], category = ""): GridRow[] {
   if (!sel.length) return [];
   const first = sel[0]!;
   return sharedParamDefs(project, sel).map((p) => {
