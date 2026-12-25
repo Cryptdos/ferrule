@@ -173,7 +173,7 @@ Settled, and not to creep back.
   - **P18.** Several are picked the same way in every list, by tick boxes, Ctrl and a click ticking one, Shift and a click a range, and edited together: what they share, *(mixed)* where they differ, one undo (E325).
   - **P19.** What you need is made where you need it, without leaving what you're doing (E302).
   - **P20.** A thing's settings are a fly-out; a job across many things is a window (*Import*, *Duplicate*, *Suggest*, Check, Schedules, Devices). A fly-out, or the terminals' fold, closes by its ✕, Esc, or the button that opened it, never by a click elsewhere.
-  - **P21.** A long list has a *Compact* toggle (E318).
+  - **P21.** A long list is one line a row wherever it's wide enough, and wraps down to fit where it's narrow, with no toggle (E318; turned round by v0.9 E428, ruled 25 Dec 2026, 08:51: it was *a long list has a Compact toggle*).
   - **P22.** One place for one thing: a table, a setting or a button is in one place, not two.
   - **P23.** Adding one of several kinds is a menu button, *+ Kind ▾*.
 

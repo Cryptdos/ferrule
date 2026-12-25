@@ -172,12 +172,13 @@ describe("v0.9 E414, E415: the grid's new editors, for any grid to use after", (
   });
 });
 
-describe("v0.9 E415: Devices on the one parent list (E383), *Compact* (P21) and its columns named", () => {
-  test("DesignList, its columns Name, Description (ruled 07:21), Used by, Check; its order and Compact kept on this machine", () => {
+describe("v0.9 E415: Devices on the one parent list (E383), its columns named (its Compact went with v0.9 E428)", () => {
+  test("DesignList, its columns Name, Description (ruled 07:21), Used by, Check; its order kept on this machine, no Compact since v0.9 E428", () => {
     expect(win).toContain("<DesignList");
     expect(win).toContain('columns={["Name", "Description", "Used by", "Check"]}');
     expect(win).toContain('const PREFS = "ferrule.devicesList";');
-    expect(win).toContain('return { sort: SORTS.some((x) => x.key === v.sort) ? v.sort : "name", desc: v.desc === true, compact: v.compact !== false };');
+    expect(win).toContain('return { sort: SORTS.some((x) => x.key === v.sort) ? v.sort : "name", desc: v.desc === true };');
+    expect(win).not.toContain("oncompact");
     expect(win).not.toContain("<GroupedList");
   });
   test("its filters as chips with counts (P2), counted within the kind picked (06:26)", () => {

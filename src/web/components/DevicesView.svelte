@@ -68,8 +68,8 @@
   const devices = $derived([...(editor.project.devices ?? [])].sort((a, b) => a.name.localeCompare(b.name)));
   const left = $derived(every.filter(rowLeft).length);
   /**
-   * Parts as the plant list (v0.9 E367): *Sort by* its tag, what it is or its device, the same again reversing it, and
-   * *Compact*, on to start (E363); kept on this machine, never in the project. Its kinds are its headings.
+   * Parts as the plant list (v0.9 E367): *Sort by* its tag, what it is or its device, the same again reversing it; kept
+   * on this machine, never in the project. Its kinds are its headings. (*Compact*, E363's, went with v0.9 E428.)
    */
   const PREFS = "ferrule.partsList";
   const SORTS = [
@@ -77,13 +77,13 @@
     { key: "what", label: "What it is", hint: "By what it is, then its tag" },
     { key: "device", label: "Device", hint: "By its device, none first, then its tag" },
   ] as const;
-  type Prefs = { sort: string; desc: boolean; compact: boolean };
+  type Prefs = { sort: string; desc: boolean };
   function loadPrefs(): Prefs {
     try {
       const v = JSON.parse(localStorage.getItem(PREFS) ?? "{}");
-      return { sort: SORTS.some((x) => x.key === v.sort) ? v.sort : "tag", desc: v.desc === true, compact: v.compact !== false };
+      return { sort: SORTS.some((x) => x.key === v.sort) ? v.sort : "tag", desc: v.desc === true };
     } catch {
-      return { sort: "tag", desc: false, compact: true };
+      return { sort: "tag", desc: false };
     }
   }
   let prefs: Prefs = $state(loadPrefs());
@@ -153,7 +153,7 @@
   function tick(k: string, on: boolean) {
     editor.deviceTicks = on ? [...new Set([...editor.deviceTicks, k])] : editor.deviceTicks.filter((x) => x !== k);
   }
-  /** A group's box, or Compact's over every row shown (v0.9 E325): those rows ticked, or let go. */
+  /** A group's box, or the column head's over every row shown (v0.9 E325): those rows ticked, or let go. */
   function tickKeys(keys: string[], on: boolean) {
     editor.deviceTicks = on ? [...new Set([...editor.deviceTicks, ...keys])] : editor.deviceTicks.filter((x) => !keys.includes(x));
   }
@@ -205,7 +205,7 @@
   }
 </script>
 
-<!-- On the one parent list (v0.9 E383), as Equipment's is: its head, search, chips, rows and Compact are DesignList's;
+<!-- On the one parent list (v0.9 E383), as Equipment's is: its head, search, chips and rows are DesignList's;
      Parts' own are its kinds' headings with what's left, a part's device as its third cell, and its ticked rows' bar. -->
 <DesignList
   {editor}
@@ -224,7 +224,6 @@
   {prefs}
   sorts={SORTS}
   onsort={sortBy}
-  oncompact={(on) => ((prefs = { ...prefs, compact: on }), savePrefs())}
   folded={(k) => folded.includes(k)}
   onfold={fold}
   onfoldall={(ks, f) => (folded = f ? [...ks] : [])}

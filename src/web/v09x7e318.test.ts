@@ -13,13 +13,13 @@ describe("E318: the bar's edge drags; Compact", () => {
     expect(d).toContain('window.addEventListener("pointermove", move);');
     for (const f of ["DesignView.svelte", "ControllerView.svelte", "NetworkView.svelte"]) expect(src(f)).toContain("grid-template-columns: var(--design-list, 360px) minmax(0, 1fr);");
   });
-  test("Compact: a switch at the head, remembered; two lines narrow, one line in named columns wide", () => {
+  test("two lines narrow, one line in named columns wide; no switch since v0.9 E428 (it was Compact, at the head)", () => {
     const s = src("PlantList.svelte");
-    // On to start since v0.9 E363.
-    expect(s).toContain("compact: v.compact !== false");
-    // Laid out by the parent list since v0.9 E383, its columns named by the plant list.
+    expect(s).not.toContain("compact: v.compact");
+    // Laid out by the parent list since v0.9 E383, its columns named by the plant list; by its width alone since E428.
     const list = src("DesignList.svelte");
-    expect(list).toContain('<div class="plist" class:compact={prefs.compact}');
+    expect(list).toContain('<div class="plist compact" class:shrink3={thirdShrinks}');
+    expect(list).not.toContain("CompactSwitch");
     expect(s).toContain('columns={["Tag", "Description", "Points", ""]}');
     expect(list).toContain("{#each columns as c, i (i)}<span>{c}</span>{/each}");
     expect(list).toContain("@container (min-width: 560px)");
