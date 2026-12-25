@@ -544,6 +544,7 @@
   - **Ruled 25 Dec 2026, 06:26:** to streamline data entry and setting up, think through **which settings can come from a list made ready, or a combo of free text and a list** (typed, or picked from the list), and keep **the hierarchy trickling down**: what's set higher narrows what's offered under it (a part's kind its devices, a device's kind its ratings, its maker its part numbers, AC or DC its voltages), as the terminals' page narrows *Family*, *Size*, *Levels*.
   - **Ruled 25 Dec 2026, 06:46** (with a picture of WPF's grid): **remember WPF's: clean and simple**, no boxing round everything, a simple grid with one experience throughout, its columns one width. Keep each selector (*0 1 2 3* for poles is good), but toned down: **a box round only the option picked**, so it's less cluttered.
   - **Ruled 25 Dec 2026, 07:02:** a list under its row (ratings) takes too much room: **a combo is a drop-down**, typed, or picked from its list dropped over the rows.
+  - **Ruled 25 Dec 2026, 08:24:** ***Where*, *Fixing* and *Symbol* should all be drop-downs**: they don't work well as selections, too much space taken up.
   - *To look at once built:* each kind of part in KS-01, one picked and three.
 
 - [x] **E415. Devices: *Compact*, and a device's page as the property grid.** *Built: PR 584.* *Feature (N11). `DevicesWindow.svelte`, `DeviceProps.svelte`.* Drawn in `n11-devices.png`.
@@ -629,6 +630,14 @@
 - [x] **E425. Draft's *Table* as the grid.** *Built: PR 583.* *Feature (N11). `TableView.svelte` (every element a row, with filters and find and replace).*
   - **Ruled 18:05:** E419's grid, with a list down its side by kind or sheet; its filters and its find and replace kept.
   - *To look at once built:* KS-01's Table, by kind and by sheet.
+
+- [ ] **E427. Panel's exports in one *Export* menu.** *Tweak. Panel's bar (`EditorView.svelte`): *Export label plates…*, *Export layouts…* and *Export build pack…* are three buttons, wrapping the bar onto a second line.*
+  - **Ruled 25 Dec 2026, 08:45** (with a picture of Panel's bar): merge all Panel export buttons into one button, with a drop-down, *Export*.
+  - *To look at once built:* Panel's bar; *Export*'s three items, each exporting as its button did.
+
+- [ ] **E428. No *Compact* toggle: a list is one line where it's wide enough, and wraps where it isn't.** *Tweak, turning round P21 (R54). `DesignList.svelte` (Equipment, Parts, Devices), the Controller view's list, the Network view's list, `CompactSwitch.svelte`.*
+  - **Ruled 25 Dec 2026, 08:51** (with pictures of 0.9.128's Equipment, Parts and Controller lists): compact mode in Equipment is just better all round. We might not need the *Compact* toggle: copy the way Equipment works when its width gets small, and remove the toggle. Wide enough to fit its contents, compact; too skinny, it starts to expand down to fit them, as Equipment does now. The toggle on Controller is pointless: compact is the only good display there. Network follows the same as Equipment.
+  - *To look at once built:* Equipment, Parts, Devices, Controller and Network, each wide and narrow.
 
 ## Looked at and left as they are
 
