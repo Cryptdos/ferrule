@@ -1369,7 +1369,7 @@ const SYMBOLS: SymbolDef[] = [
         options: [
           { value: "relay", label: "Relay (R)" },
           { value: "contactor", label: "Contactor (C)" },
-          { value: "timer", label: "Timer (R)" },
+          { value: "timer", label: "Timer (T)" },
         ],
         default: "relay",
       },

@@ -25,9 +25,10 @@ function tagged(symbol: string, params: Record<string, string | number | boolean
 }
 
 describe("E288: one set of letters, Ferrule's", () => {
-  test("R a relay and a timer, C a contactor, its coil and its main contacts", () => {
+  test("R a relay, T a timer (v0.9 E442), C a contactor, its coil and its main contacts", () => {
     expect(tagged("coil")).toBe("R1-16");
-    expect(tagged("coil", { type: "timer" })).toBe("R1-16");
+    // A timer is T since v0.9 E442.
+    expect(tagged("coil", { type: "timer" })).toBe("T1-16");
     expect(tagged("coil", { type: "contactor" })).toBe("C1-16");
     expect(tagged("isolator", { function: "contactor" })).toBe("C1-16");
     expect(tagged("contact")).toBe("R1-16");
@@ -185,11 +186,11 @@ describe("E288: the Tag box is Renumber's", () => {
   test("KS-01 carries every letter of the set", () => {
     const { project: p } = buildKs01(null);
     const tags = new Set(p.pages.flatMap((pg) => pg.elements.map((e) => displayTag(e, p))).filter(Boolean));
-    for (const re of [/^R\d+-\d+$/, /^C\d+-\d+$/, /^TX-\d+-\d+$/, /^SKT-\d+-\d+$/, /^E\d+-\d+$/, /^B\d+-\d+$/, /^ES-\d+-\d+$/, /^S\d+-\d+$/, /^TS-\d+-\d+$/, /^PS-\d+-\d+$/, /^Q\d+-\d+$/, /^F\d+-\d+$/, /^P\d+-\d+$/])
+    for (const re of [/^R\d+-\d+$/, /^T\d+-\d+$/, /^C\d+-\d+$/, /^TX-\d+-\d+$/, /^SKT-\d+-\d+$/, /^E\d+-\d+$/, /^B\d+-\d+$/, /^ES-\d+-\d+$/, /^S\d+-\d+$/, /^TS-\d+-\d+$/, /^PS-\d+-\d+$/, /^Q\d+-\d+$/, /^F\d+-\d+$/, /^P\d+-\d+$/])
       expect([...tags].some((t) => re.test(t))).toBe(true);
-    // No relay is K any more, no contactor Q.
+    // No relay is K any more, no contactor Q; a timer is T since v0.9 E442.
     const kinds = p.pages.flatMap((pg) => pg.elements.filter((e) => e.symbol === "coil").map((e) => displayTag(e, p)));
-    expect(kinds.every((t) => /^(R|C)\d/.test(t))).toBe(true);
+    expect(kinds.every((t) => /^(R|T|C)\d/.test(t))).toBe(true);
   });
 });
 
@@ -197,9 +198,10 @@ describe("v0.9 E288's letters in the parts' choices (found building E311)", () =
   test("a coil's Type and an isolator's Function name the letters each now takes", async () => {
     const { requireSymbol } = await import("./symbols");
     const coil = requireSymbol("coil").params.find((p) => p.key === "type")!.options!.map((o) => o.label);
-    expect(coil).toEqual(["Relay (R)", "Contactor (C)", "Timer (R)"]);
+    expect(coil).toEqual(["Relay (R)", "Contactor (C)", "Timer (T)"]);
     const fn = requireSymbol("isolator").params.find((p) => p.key === "function")!.options!.map((o) => o.label);
     expect(fn).toContain("Contactor main contacts (C), coil operated");
-    for (const l of [...coil, ...fn]) expect(/\((K|T)\)/.test(l)).toBe(false);
+    // No K left; a timer's (T) is v0.9 E442's.
+    for (const l of [...coil, ...fn]) expect(/\(K\)/.test(l)).toBe(false);
   });
 });
