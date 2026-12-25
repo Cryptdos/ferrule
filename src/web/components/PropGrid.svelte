@@ -174,6 +174,8 @@
     swAnchor = from;
     swOpen = r.id;
   }
+  /** A bar's step while it's dragged (v0.9 E443): its value shown beside it as it goes, set when it's let go. */
+  let sliding = $state<{ id: string; at: number } | null>(null);
   /** The bar's step for a value, and back. */
   const stepOf = (r: GridRow & { editor: { kind: "steps" } }) => Math.max(0, r.editor.options.findIndex((o) => o.value === r.value));
 </script>
@@ -278,16 +280,18 @@
         step="1"
         value={stepOf(r as GridRow & { editor: { kind: "steps" } })}
         aria-label={r.label}
-        aria-valuetext={r.mixed ? "(mixed)" : optionLabel(r)}
+        aria-valuetext={sliding?.id === r.id ? (e.options[sliding.at]?.label ?? "") : r.mixed ? "(mixed)" : optionLabel(r)}
         onfocus={() => (picked = r.id)}
+        oninput={(ev) => (sliding = { id: r.id, at: Number(ev.currentTarget.value) })}
         onchange={(ev) => {
+          sliding = null;
           const o = e.options[Number(ev.currentTarget.value)];
           commit(r, o?.value ?? r.value);
           // A step that isn't offered goes back where it was.
           if (o?.off) ev.currentTarget.value = String(stepOf(r as GridRow & { editor: { kind: "steps" } }));
         }}
       />
-      <span class="stepv">{r.mixed ? "(mixed)" : optionLabel(r)}</span>
+      <span class="stepv">{sliding?.id === r.id ? (e.options[sliding.at]?.label ?? "") : r.mixed ? "(mixed)" : optionLabel(r)}</span>
     </span>
   {:else if e.kind === "link"}
     <button type="button" class="link" title={r.shown ?? r.value} onfocus={() => (picked = r.id)} onclick={() => ((picked = r.id), onlink?.(e.to))}>{r.shown ?? r.value}{e.act ? "" : " ↗"}</button>
