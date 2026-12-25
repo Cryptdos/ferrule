@@ -4,11 +4,9 @@ Read this first. **The standing rules are `docs/rules.md`** (R1 on): what Ferrul
 
 ## Where the work is
 
-**The plan being built is `docs/design-v0.9.x11.md`**, v0.9's twelfth build. It's the last of three builds in one kickoff (23 Dec 2026), built straight through by one model, with no stop between them:
+**The plan being built is `docs/design-v0.9.x12.md`**, v0.9's thirteenth build: **E414 and E415**, the property grid in Draft's and Panel's Properties and in Devices, in two PRs (0.9.143 and 0.9.144), to be published as v0.9.144. It's a build of its own, on the user's word (25 Dec 2026, 05:58), of the two entries the twelfth build parked; built straight through, then the report, and stop.
 
-1. **The tenth,** `docs/design-v0.9.x9.md`: the QA of 0.9.128, E380 to E396 with E35, in four PRs (0.9.129 to 0.9.132), published as v0.9.132.
-2. **The eleventh,** `docs/design-v0.9.x10.md`: V2, terminal strips, E397 to E413, in six PRs (0.9.133 to 0.9.138), published as v0.9.138.
-3. **The twelfth,** `docs/design-v0.9.x11.md`: N11 and N1, E414 to E425 with E296 and E320, in four PRs (0.9.139 to 0.9.142), published as v0.9.142.
+Before it, one kickoff (23 Dec 2026) built three, straight through: **the tenth,** `docs/design-v0.9.x9.md` (the QA of 0.9.128, E380 to E396 with E35, published as v0.9.132); **the eleventh,** `docs/design-v0.9.x10.md` (V2, terminal strips, E397 to E413, published as v0.9.138); **the twelfth,** `docs/design-v0.9.x11.md` (N11 and N1, E416 to E425 with E296 and E320, published as v0.9.142; E414 and E415 parked).
 
 Each build's step 0 names it here as the plan being built.
 
@@ -47,7 +45,7 @@ Each build's step 0 names it here as the plan being built.
 |---|---|
 | `enhancements.md` | `docs/enhancements-v0.9.md` (both ways) |
 | `enhancements-built.md` | `docs/enhancements-v0.9-built.md` (the archive; both ways) |
-| `design-v0.9.x9.md`, `design-v0.9.x10.md`, `design-v0.9.x11.md` | the same names in `docs/` (both ways) |
+| `design-v0.9.x9.md` to `design-v0.9.x12.md` | the same names in `docs/` (both ways) |
 | `design-review.md` | `docs/design-review-v0.9.md` |
 | `design-terminals-v2.md` | `docs/design-terminals-v2.md` (in since the eleventh build's step 0, its prices taken out; R45) |
 | the pictures each plan's §1 names, in `mockups\` and its folders | `docs/mockups/` (brought in at that build's step 0, each looked at for R45 first) |
@@ -72,11 +70,11 @@ Each build's step 0 names it here as the plan being built.
 - **A fix is made to fail first.** One that can't be is parked, with what was tried, and the user asked for the project.
 - **Print pictures** (ruled 5 and 7 Dec 2026). Before each PR, take print pictures of every sheet of CP-01, DB-01, CP-02, BMS-01 and KS-01, and pixel-diff them against the last set: the diff is cheap and catches what moves where it shouldn't. Look at the pictures of KS-01 only (it has a case for every entry), and at another example's sheet only where the diff shows it moved and the plan didn't say it would. Only what the plan's §3 table lists for a PR may move; where it says none, a moved pixel is a fault. If something else has moved, find out why before the PR.
 - **Interface screenshots** (ruled 7 Dec 2026): for each entry that changes the interface, dark and light, driven with puppeteer, looked at against what the entry's *To look at once built* lists and its mock-up as the plan's §1 reads it. **Once at the end of a build**, before publishing, one sweep of screenshots of every interface entry in it, looked through together.
-- **No stop inside a build, and none between this kickoff's three builds.** A build runs its PRs straight through with nothing waited on. After its last PR: the build (below), then push-notify the user with the release's link, and go straight on to the next. After the twelfth: the report, and stop. Nothing more is built without the user's word. v0.8 E234's timing test stays green to the end.
+- **No stop inside a build.** A build runs its PRs straight through with nothing waited on. After its last PR: the build (below), then push-notify the user with the release's link, then the report, and stop. Nothing more is built without the user's word. v0.8 E234's timing test stays green to the end.
 - **Where something would once have stopped the build** (something costly to reverse, an entry that can't be built as written, two entries contradicting each other in a way that changes what gets built, or CI failing in a way that can't be fixed on the same branch), the entry is left out of its PR instead, parked with the reason in §6 (a bullet starting `**Parked`), and the build carries on with what doesn't depend on it.
 - **v0.8's round two's stops, now v0.10's** (from v0.8 round one's plan, §7, kept so they aren't lost): v0.8 E19 (the wires as built) is built first, on its own, by Fable: whichever model is building stops before it, notifies the user and waits for the model to be switched; when E19 is merged it stops again, prints CP-02's wire check for the user to judge, and waits for the switch back. E19's chains start from its feed, built already with E34 in the third fix build. E21 follows E19, also by Fable. Round two's plan sets out the rest.
 - Small judgement calls: decide, and note them under §6 *Changed during build* in the plan, with the step and PR. A call becomes a rule only when the user raises it or confirms it in testing: then it's added to `docs/rules.md` with the next number. A build's step 0 reads the rules and names in its plan any it turns round.
-- **The report** at the end of the kickoff: each build's PRs, what in each §6 the user should read, the §5 points as built, and anything of its entries left unticked or parked and why.
+- **The report** at the end of a build: its PRs, what in its §6 the user should read, the §5 points as built, and anything of its entries left unticked or parked and why.
 - **Builds:** none inside a build's PRs. **Each build, when its last PR is merged:** rebuild the five fixtures; take one sweep of interface screenshots, dark and light; run the publish job; check that CP-01, DB-01, CP-02 and KS-01 each add and open in the built app, and that KS-01's sheets, network diagram, label plates, build pack and layouts each export as a PDF from it, the plates, pack and layouts also from a copy with no view placed; write `qa-v0.9.<n>.md` in the v0.9 folder for the user's run; push-notify the user with the release's link.
 - **Each release carries a change log** (ruled 12 Dec 2026): `scripts/changelog.ts` reads the list and its archive for the entries ticked *Built: PR n* in the PRs merged since the last release, and the publish job puts it under the release notes' first line: *Features*, *Tweaks*, *Fixes* (a line an entry: its number, title and PR), *Parked* (the plan's §6 bullets that start `**Parked`), and any rule an entry turns round. Titles only. Check that the log names all the entries built.
 - **The QA document at a build's end is short and from scratch** (ruled 9 and 11 Dec 2026): one line for each entry that adds or changes something to try, with what to see; plain fixes as single lines under *Fixed, to confirm*; what was parked and why; a *Calls for you* section (the plan's §5 and only the §6 calls the user must rule on); no *After the QA* section; nothing carried over from an earlier list; two pages at most.
