@@ -63,6 +63,8 @@ describe("v0.9 E40: a door handle's type is shown on the handle", () => {
   test("its Properties show its type and a lever's length from its device, with Devices →", () => {
     const s = web("GaProps.svelte");
     expect(s).toContain('hdev?.handle === "lever" ? `Lever, ${hdev.leverLength ?? "its own"} mm` : "Rotary"');
-    expect(s).toContain("editor.goToDevice(hdev.id)");
+    // Its row a link to its device (v0.9 E414: the grid's), Devices opened on it.
+    expect(s).toContain('editor: { kind: "link", to: hdev ? `device:${hdev.id}` : "devices" }');
+    expect(s).toContain('if (to.startsWith("device:")) return editor.goToDevice(to.slice(7));');
   });
 });

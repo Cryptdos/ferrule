@@ -99,6 +99,7 @@ describe("v0.9 E3: a device's mountings, ticked; a placed part takes one of them
     expect(src("core/devices.ts")).toContain('din: "DIN rail", backplate: "Backplate", door: "Door"');
     const gp = src("web/components/GaProps.svelte");
     expect(gp).toContain('.filter((m) => m === "din" || m === "backplate").length > 1');
-    expect(gp).toContain('<option value="">By where it\'s placed: ');
+    // A row's drop-down (v0.9 E414: the grid's), its first choice by where it's placed.
+    expect(gp).toContain('gopt("", `By where it\'s placed: ${as === "din" ? "DIN rail" : "Backplate"}`)');
   });
 });

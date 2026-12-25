@@ -106,6 +106,7 @@ describe("E267: the build pack and Check", () => {
 describe("E267: on screen", () => {
   test("its posts and rails drawn light on a side and the top; its Properties say which", () => {
     expect(web("GaLayer.svelte")).toContain('<rect class="framebar" x={X(m.x)} y={Y(m.y)} width={u(m.w)} height={u(m.h)} />');
-    expect(web("GaProps.svelte")).toContain("{fr ? `On the frame, ${frameSaid(fr)}` : `On ${surfaceIn(ip.ga?.view)}, not the frame`}");
+    // Its row, *Fixed to* (v0.9 E414: the grid's).
+    expect(web("GaProps.svelte")).toContain('add({ id: "fixedTo", category: c, label: "Fixed to", value: fr ? `the frame, ${frameSaid(fr)}` : `${surfaceIn(ip.ga?.view)}, not the frame`');
   });
 });

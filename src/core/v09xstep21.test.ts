@@ -40,8 +40,9 @@ describe("v0.9 E27: every legend plate has a label plate's features", () => {
 describe("v0.9 E28: a legend from its part's schematic label; a label isn't changed on the layout", () => {
   test("a door device's legend words follow its label until typed over, with Back to its label; no label typed on a layout", () => {
     const s = web("GaProps.svelte");
-    expect(s).toContain("Legend's words");
-    expect(s).toContain(">Back to its label</button>");
+    // Rows of the grid (v0.9 E414): *Legend*'s *Words*, held, and *Back to its label*, an action in place.
+    expect(s).toContain('add({ id: "legendWords", category: c, label: "Words", value: typed, editor: { kind: "held" }');
+    expect(s).toContain('value: "Back to its label", editor: { kind: "link", to: "legendBack", act: true }');
     expect(s).not.toContain("Label (instead of its tag)");
     expect(web("GaLayer.svelte")).toContain('if (it.text && !(it.kind === "device" && (it.refs?.length || it.module)))');
   });

@@ -27,7 +27,9 @@ describe("E301: as it's typed", () => {
     // One: the Prefix box went with v0.9 E355.
     expect((setUp.match(/oninput=\{asTag\}/g) ?? []).length).toBe(1);
     expect(setUp.includes("(letters = asTag(e))")).toBe(true);
-    expect((web("components/GaProps.svelte").match(/oninput=\{asTag\}/g) ?? []).length).toBe(2);
+    // A panel item's tags are rows of the grid (v0.9 E414), its text box taking a tag as every tag box does.
+    expect((web("components/GaProps.svelte").match(/kind: "text", placeholder: "e\.g\. (HMI1|PAN1)", tag: true/g) ?? []).length).toBe(2);
+    expect(web("components/PropGrid.svelte")).toContain("oninput={e.tag ? asTag : undefined}");
     expect((web("components/NetworkView.svelte").match(/oninput=\{asTag\}/g) ?? []).length).toBe(2);
     expect(web("tagbox.ts").includes("box.setSelectionRange(caret, caret)")).toBe(true);
   });

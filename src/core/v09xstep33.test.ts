@@ -78,6 +78,7 @@ describe("v0.9 E18: the panel in 3D, in blocks", () => {
     expect(src("web/scene3d.ts")).toContain('await import("three")');
     expect(w).toContain('type="range" min="0" max="1"');
     expect(w).toContain(">Door open</button>");
-    expect(src("web/components/GaProps.svelte")).toContain("setTrunkingDepth(p, ip.id, one.id");
+    // A trunking's *Depth* row (v0.9 E414: the grid's).
+    expect(src("web/components/GaProps.svelte")).toContain('return setTrunkingDepth(p, pid, it.id, value === "" ? null : n);');
   });
 });

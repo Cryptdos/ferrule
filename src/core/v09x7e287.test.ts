@@ -61,7 +61,8 @@ describe("v0.9 E287: a label plate's text split above and below its cut-out", ()
     const back = parseProject(JSON.parse(JSON.stringify(p)));
     expect(back.pages.find((x) => x.id === front.id)!.gaItems!.find((x) => x.id === pl.id)!.textAt).toBe("split");
     const g = readFileSync("src/web/components/GaProps.svelte", "utf8");
-    expect(g).toContain('editor.apply((p) => updateGaItem(p, ip.id, one.id, { textAt: "split" }))}>Split</button>');
+    // Beside the plate's nine places in its *Text position* row (v0.9 E414: held in the grid), its help the row's why.
+    expect(g).toContain('<button class="split" class:on={it.textAt === "split"} onclick={() => editor.apply((p) => updateGaItem(p, ip.id, it.id, { textAt: "split" }))}>Split</button>');
     expect(g).toContain("A blank line in its text marks where it's split");
   });
   test("KS-01: LP31, CAUTION at its top and TWO SUPPLIES at its foot, with no cut-out", () => {

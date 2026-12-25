@@ -65,6 +65,7 @@ describe("v0.9 E279: an oval cut-out, edged with a grommet strip", () => {
   test("drawn on a layout with its ends round; typed in the generic part's Cut-out", () => {
     const g = readFileSync("src/web/components/GaLayer.svelte", "utf8");
     expect(g.match(/const r = c\.oval \? Math\.min\(u\(c\.w\), u\(c\.h\)\) \/ 2 : 0/g)).toHaveLength(2);
-    expect(readFileSync("src/web/components/GaProps.svelte", "utf8")).toContain("Cut-out (mm: 22.3 round, 92 x 92, or 120 x 40 oval)");
+    // Its row, its why saying so (v0.9 E414: the grid's).
+    expect(readFileSync("src/web/components/GaProps.svelte", "utf8")).toContain('add({ id: "genCutout", category: c, label: "Cut-out", value: it.cutout ?? "", editor: { kind: "text", placeholder: "e.g. 186 x 138" }, ...here(it.cutout), why: "In mm: 22.3 round, 92 x 92, or 120 x 40 oval" });');
   });
 });

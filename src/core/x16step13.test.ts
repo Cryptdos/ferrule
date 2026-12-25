@@ -23,7 +23,8 @@ const ks = () => {
 describe("E372: a label plate's tag is given, not typed", () => {
   test("Properties shows it, with no box to type in", () => {
     const ga = src("components/GaProps.svelte");
-    expect(ga).toContain("Tag: <b>{plateTag(one)}</b> (given, never reused)");
+    // Read only, □ given when it's placed (v0.9 E414: the grid's), never a box.
+    expect(ga).toContain('add({ id: "plateTag", category: c, label: "Tag", value: plateTag(it), editor: { kind: "read" }, from: "when it\'s placed"');
     expect(ga).not.toContain("<input value={plateTag(one)} readonly />");
   });
   test("a plate deleted, the next made takes a new number; two with one tag are said", () => {
@@ -89,9 +90,11 @@ describe("E375: a part's legend can read differently from its label", () => {
   });
   test("Properties has *Legend* under *Label* for a lamp, a push button and a selector", () => {
     const props = src("components/Props.svelte");
-    // A lamp in a push button has none of its own (v0.9 E156).
-    expect(props).toContain('{#if (one.symbol === "lamp" && !master) || one.symbol === "pushbutton" || one.symbol === "selector"}');
-    expect(props).toMatch(/\n\s+Legend\n/);
+    // A lamp in a push button has none of its own (v0.9 E156). Its row under Label's (v0.9 E414: the grid's).
+    const at = (s: string) => props.indexOf(s);
+    expect(props).toContain('if ((el.symbol === "lamp" && !master) || el.symbol === "pushbutton" || el.symbol === "selector")');
+    expect(props).toContain('add({ id: "legend", category: c, label: "Legend",');
+    expect(at('add({ id: "label", category: c, label: "Label"')).toBeLessThan(at('add({ id: "legend", category: c, label: "Legend",'));
   });
 });
 

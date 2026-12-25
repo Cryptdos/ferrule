@@ -18,7 +18,10 @@ describe("v0.9 E400: the Terminals window, the table first", () => {
     expect(win).toContain('<Modal title="Terminals" store="strips"');
     expect(view).toContain('label="Terminals…"');
     expect(view).toContain("function openTerminals()");
-    expect(src("./components/GaProps.svelte")).toContain("editor.openStrips(ip.id, one.id)");
+    // A rail's Properties: its strips' row, a link (v0.9 E414: the property grid's).
+    const ga = src("./components/GaProps.svelte");
+    expect(ga).toContain('add({ id: "rterms", category: c, label: "Its terminal strips", value: "Terminals…", editor: { kind: "link", to: "rterms" }');
+    expect(ga).toContain("return editor.openStrips(pid, it.id);");
   });
   test("its columns, by role (17:08), and 🚫 where a block hasn't got a connection", () => {
     expect(win).toContain("<span>Block</span><span>Kind</span>");
