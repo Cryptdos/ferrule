@@ -4,7 +4,7 @@
  * short choices a selection row, a longer list a drop-down, on or off a tick, a free figure a number, words a text; a
  * value from a list grown from the project (a rating, a strip, a cable) a combo, typed or picked. What its device sets is
  * read only, □ from its device, and where it changes its terminals and the part's drawn otherwise, said in amber (R46,
- * R48); what doesn't apply as it's set is read only, as it reads then. Several picked: `gridMerged` over each one's rows,
+ * R48); what doesn't apply as it's set isn't shown, but warned where set before (v0.9 E441). Several picked: `gridMerged` over each one's rows,
  * *(mixed)* where they differ (P18). The grid knows nothing of parts: this is where a part's rows are made.
  */
 import { partDriven } from "./drives";
@@ -105,6 +105,12 @@ export function paramSwatch(el: Pick<Element, "symbol">, p: Pick<ParamDef, "key"
 /** A colour setting is the grid's colour editor (v0.9 E435): its list shows each choice's swatch, as a supply's does. */
 const colourEditor = (el: Pick<Element, "symbol">, p: ParamDef, options: GridOption[]): GridRow["editor"] => ({ kind: "colour", options: options.map((o) => ({ ...o, ...(paramSwatch(el, p, o.value) ? { swatch: paramSwatch(el, p, o.value) } : {}) })) });
 
+/**
+ * Whether a part's setting is set here (v0.9 E437, E441): held, and not its kind's default, as a part's settings start at
+ * their defaults (so one at its default isn't *set here*, and has nothing for *Reset* to put back).
+ */
+export const setHere = (el: Pick<Element, "params">, p: Pick<ParamDef, "key" | "default">): boolean => el.params[p.key] !== undefined && String(el.params[p.key]) !== String(p.default ?? "");
+
 /** A setting's value as the grid holds it: a tick's *1* or *0*, the rest as written. */
 const asGrid = (p: ParamDef, v: ParamValue) => (p.type === "bool" ? (v === true ? "1" : "0") : String(v ?? ""));
 
@@ -130,7 +136,10 @@ export function paramRows(project: Project, el: Element, category: string): Grid
     const base = { id: paramId(p.key), category, label, ...(p.help ? { why: p.help } : {}) };
     const optionLabel = (x: ParamValue) => p.options?.find((o) => o.value === String(x))?.label;
     if (!paramApplies(p, el, project)) {
-      out.push({ ...base, value: "", shown: optionLabel(p.fixed ?? "") ?? p.fixed ?? "–", editor: { kind: "read" }, why: `Doesn't apply to this ${def.name.toLowerCase()} as it's set` });
+      // What can't be set and tells nothing isn't shown (v0.9 E441, ruled 16:49 and 16:51). One that says where it comes from
+      // (*From its device*) still tells that; one set before that no longer applies stays, warned, as a device's does (E415).
+      if (p.fixed !== undefined && /^from /i.test(String(p.fixed))) out.push({ ...base, value: "", shown: String(p.fixed), editor: { kind: "read" }, why: `${p.fixed}, as it's set` });
+      else if (setHere(el, p) && String(el.params[p.key]) !== String(p.fixed ?? "")) out.push({ ...base, value: "", shown: optionLabel(p.fixed ?? "") ?? p.fixed ?? "–", editor: { kind: "read" }, warn: true, hint: `Set before, it doesn't apply to this ${def.name.toLowerCase()} as it's set now`, why: `Doesn't apply to this ${def.name.toLowerCase()} as it's set: kept from before` });
       continue;
     }
     if (el.symbol === "lamp" && p.key === "colour" && dev?.colour) {
@@ -153,7 +162,7 @@ export function paramRows(project: Project, el: Element, category: string): Grid
       });
       continue;
     }
-    const from = el.params[p.key] !== undefined ? { from: "here" } : {};
+    const from = setHere(el, p) ? { from: "here" } : {};
     if (p.type === "bool") {
       out.push({ ...base, value: asGrid(p, v), editor: { kind: "tick" }, ...from });
     } else if (p.type === "select") {
@@ -199,7 +208,7 @@ export function sharedRows(project: Project, sel: Element[], category = ""): Gri
   return sharedParamDefs(project, sel).map((p) => {
     const vs = sel.map((el) => el.params[p.key] ?? p.default);
     const alike = vs.every((v) => String(v) === String(vs[0]));
-    const base = { id: paramId(p.key), category, label: p.labelFor?.(first) ?? p.label, value: alike ? asGrid(p, vs[0]!) : "", ...(alike ? {} : { mixed: true }), ...(p.help ? { why: p.help } : {}), ...(sel.some((el) => el.params[p.key] !== undefined) ? { from: "here" } : {}) };
+    const base = { id: paramId(p.key), category, label: p.labelFor?.(first) ?? p.label, value: alike ? asGrid(p, vs[0]!) : "", ...(alike ? {} : { mixed: true }), ...(p.help ? { why: p.help } : {}), ...(sel.some((el) => setHere(el, p)) ? { from: "here" } : {}) };
     if (p.type === "bool") return { ...base, editor: { kind: "tick" as const } };
     if (p.type === "select") {
       const each = p.optionsFor ? sel.map((el) => new Set(p.optionsFor!(el).map((o) => o.value))) : [];

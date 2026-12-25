@@ -59,17 +59,19 @@ describe("v0.9 E414: a part's settings as rows, each its editor by 05:58's rule"
     expect(colour.shown).toContain("(its device's)");
     const own = paramRows(project, byTag("P1-23"), "Lamp").find((r) => r.id === paramId("colour"))!;
     expect(own.editor.kind).not.toBe("read");
-    expect(own.from).toBe("here");
+    // Set here only where it isn't its kind's default (v0.9 E437, E441).
+    expect(own.from).toBe(own.value !== "Wh" ? "here" : undefined);
   });
   test("one drawn otherwise than its device, where that changes its terminals, said in amber with what it's drawn with (R48)", () => {
     const warned = all.flatMap((e) => paramRows(project, e, "Part")).filter((r) => r.warn);
     expect(warned.length).toBeGreaterThan(0);
     expect(warned.every((r) => r.hint?.startsWith("Drawn with ") && r.from === "its device")).toBe(true);
   });
-  test("a setting that doesn't apply as it's set reads what it's fixed to, read only (DR-14)", () => {
-    const fixed = all.flatMap((e) => paramRows(project, e, "Part")).filter((r) => r.why?.startsWith("Doesn't apply to this "));
+  test("a setting that doesn't apply as it's set reads where it comes from, read only; else it isn't shown (DR-14, v0.9 E441)", () => {
+    const fixed = all.flatMap((e) => paramRows(project, e, "Part")).filter((r) => r.shown === "From its device");
     expect(fixed.length).toBeGreaterThan(0);
     expect(fixed.every((r) => r.editor.kind === "read")).toBe(true);
+    expect(all.flatMap((e) => paramRows(project, e, "Part")).some((r) => r.why?.startsWith("Doesn't apply to this ") && !r.warn)).toBe(false);
   });
   test("a part's figures change as they're typed (v0.9 E223): its number rows live", () => {
     const nums = all.flatMap((e) => paramRows(project, e, "Part")).filter((r) => r.editor.kind === "number");

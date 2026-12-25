@@ -439,8 +439,8 @@
     }
     // A chosen width (v0.4.x T2): its groups spread with equal gaps; it starts at its least (v0.6 E6).
     const least = viewLeastWidth(el);
-    add({ id: "viewWidth", category: c, label: "Width", value: String(viewWidth(el)), editor: { kind: "number", unit: "units", min: least, max: 150, step: 1 }, why: `The width drawn, edge to edge: its groups spread with equal gaps, so each drops straight to what it wires to. At least ${least}`, ...(typeof el.params.span === "number" ? { from: "here" } : {}) });
-    add({ id: "fitToSheet", category: c, label: "Width", value: "Fit to sheet", editor: { kind: "link", to: "fitToSheet", act: true }, why: "As wide as the usable sheet from where it stands" });
+    // One *Width* row, *Fit to sheet* beside it (v0.9 E441, ruled 16:51): a second row named *Width* said it twice.
+    add({ id: "viewWidth", category: c, label: "Width", value: String(viewWidth(el)), editor: { kind: "number", unit: "units", min: least, max: 150, step: 1 }, after: { label: "Fit to sheet", to: "fitToSheet", title: "As wide as the usable sheet from where it stands" }, why: `The width drawn, edge to edge: its groups spread with equal gaps, so each drops straight to what it wires to. At least ${least}. Fit to sheet: as wide as the usable sheet from where it stands`, ...(typeof el.params.span === "number" ? { from: "here" } : {}) });
     if (!item?.module) {
       add({ id: "textWidth", category: c, label: textDown(el) ? "Text width (down)" : "Text width", value: String(typeof el.params.labelWidth === "number" ? el.params.labelWidth : 0), editor: { kind: "number", unit: "units", min: 0, max: 150, step: 1 }, why: textDown(el) ? "How far its description and information run down before wrapping into another column beside it. 0: one line each" : "The width its tag, description and information wrap to. 0: the box's width and a little more" });
       // Which side its terminals are on (v0.4.x T15); a module's are on its bottom edge only (v0.8 E144). Four names don't fit
