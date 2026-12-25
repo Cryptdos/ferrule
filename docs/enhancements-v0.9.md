@@ -554,6 +554,7 @@
   - **Ruled 25 Dec 2026, 07:20:** *Takes* would read better as ***Voltage***, and *AC or DC* and the rest as ***Current flow***. ***Poles*** can be boxed options, as *AC · DC · Either* are.
   - **Ruled 25 Dec 2026, 07:21:** *What it is* may read better as ***Description***.
   - **Ruled 25 Dec 2026, 07:44:** a **transformer is AC only**. Have the logical checks for property settings been considered? It might need a logic sweep.
+  - **Ruled 25 Dec 2026, 08:00:** *BBMD* and the rest **are only presented as options once the required option is set**.
   - *To look at once built:* the Devices window, *Compact* on and off; a relay's page.
 
 - [x] **E416. Check: a search, and its kinds as chips with counts.** *Built: PR 582.* *Feature (N11). `ChecksDialog.svelte`, `CHECK_GROUP_NAMES` (`checks.ts`).* Drawn in `n11-check.png`, its left half.

@@ -104,6 +104,11 @@ describe("v0.9 E415: lists made ready, each narrowed by what's set above it (rul
     expect(dc).not.toContain(690);
     expect(figs(deviceList("gives", { ...one("module"), gives: { v: 24, ac: false } }, devs))).toContain(12);
   });
+  test("each network setting shown once what it needs is spoken (ruled 08:00), one set before kept in amber", () => {
+    expect(page).toContain("const speaksIp = (cm.ethernet ?? []).some((x) => /^bacnet\\s*\\/\\s*ip$/i.test(x.trim()));");
+    for (const w of ['if (speaksBus || set(cm.busMax)) add({ id: "comms.busMax"', 'if (speaksBacnet || set(cm.bacnetProfile)) add({ id: "comms.bacnetProfile"', 'if (speaksIp || cm.bbmd) add({ id: "comms.bbmd"', 'if (speaksBacnet || cm.router) add({ id: "comms.router"']) expect(page).toContain(w);
+    expect(page).toContain("const before = (needs: string) => ({ warn: true, hint: `Kept from before: it means something only once ${needs}` });");
+  });
   test("a transformer is AC only (ruled 07:44): its lists AC's whatever's picked, DC and Either greyed with why, AC suggested", () => {
     expect(AC_ONLY.transformer).toContain("AC only");
     const tr = one("transformer");

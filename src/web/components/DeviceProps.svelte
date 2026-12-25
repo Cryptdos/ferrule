@@ -535,10 +535,17 @@
       const cm = d.comms ?? {};
       add({ id: "comms.ethernet", category: c, label: "Ethernet speaks", value: (cm.ethernet ?? []).join(", "), editor: { kind: "combo", options: listOf("ethernet"), placeholder: "e.g. BACnet/IP, Modbus TCP" }, why: "The protocols its Ethernet port speaks, one or more, comma between: Check warns of a LAN on it with another", ...(cm.ethernet?.length ? { from: "here" } : {}) });
       add({ id: "comms.serial", category: c, label: "RS-485 speaks", value: (cm.serial ?? []).join(", "), editor: { kind: "combo", options: listOf("serial"), placeholder: "e.g. BACnet MS/TP, Modbus RTU" }, why: "The protocols its RS-485 port speaks: Check warns of a bus on it with another", ...(cm.serial?.length ? { from: "here" } : {}) });
-      add({ id: "comms.busMax", category: c, label: "Bus port takes", value: n(cm.busMax), editor: { kind: "combo", options: listOf("busMax"), placeholder: "–" }, why: "The most devices a bus port takes: Check warns of a bus with more", ...(set(cm.busMax) ? { from: "here" } : {}) });
-      add({ id: "comms.bacnetProfile", category: c, label: "BACnet profile", value: cm.bacnetProfile ?? "", editor: { kind: "combo", options: listOf("bacnetProfile"), placeholder: "e.g. B-BC" }, why: "Its BACnet device profile, typed or picked from BACnet's own", ...(set(cm.bacnetProfile) ? { from: "here" } : {}) });
-      add({ id: "comms.bbmd", category: c, label: "Can be a BBMD", value: cm.bbmd ? "1" : "0", editor: { kind: "tick" } });
-      add({ id: "comms.router", category: c, label: "Can route between networks", value: cm.router ? "1" : "0", editor: { kind: "tick" } });
+      // Each shown once what it needs is set (ruled 25 Dec 2026, 08:00: *only presented once the required option is set*), the
+      // hierarchy trickling down (06:26): a bus port's size once its RS-485 port speaks something; a BACnet profile and routing
+      // once a port speaks BACnet; a BBMD once its Ethernet port speaks BACnet/IP. One set before what it needs stays, in amber.
+      const speaksBus = !!cm.serial?.length;
+      const speaksIp = (cm.ethernet ?? []).some((x) => /^bacnet\s*\/\s*ip$/i.test(x.trim()));
+      const speaksBacnet = speaksIp || [...(cm.ethernet ?? []), ...(cm.serial ?? [])].some((x) => /bacnet/i.test(x));
+      const before = (needs: string) => ({ warn: true, hint: `Kept from before: it means something only once ${needs}` });
+      if (speaksBus || set(cm.busMax)) add({ id: "comms.busMax", category: c, label: "Bus port takes", value: n(cm.busMax), editor: { kind: "combo", options: listOf("busMax"), placeholder: "–" }, why: "The most devices a bus port takes: Check warns of a bus with more", ...(set(cm.busMax) ? { from: "here" } : {}), ...(speaksBus ? {} : before("its RS-485 port speaks a protocol")) });
+      if (speaksBacnet || set(cm.bacnetProfile)) add({ id: "comms.bacnetProfile", category: c, label: "BACnet profile", value: cm.bacnetProfile ?? "", editor: { kind: "combo", options: listOf("bacnetProfile"), placeholder: "e.g. B-BC" }, why: "Its BACnet device profile, typed or picked from BACnet's own", ...(set(cm.bacnetProfile) ? { from: "here" } : {}), ...(speaksBacnet ? {} : before("a port speaks BACnet")) });
+      if (speaksIp || cm.bbmd) add({ id: "comms.bbmd", category: c, label: "Can be a BBMD", value: cm.bbmd ? "1" : "0", editor: { kind: "tick" }, why: "It can be its BACnet/IP network's BBMD, handing broadcasts on between subnets", ...(speaksIp ? {} : before("its Ethernet port speaks BACnet/IP")) });
+      if (speaksBacnet || cm.router) add({ id: "comms.router", category: c, label: "Can route between networks", value: cm.router ? "1" : "0", editor: { kind: "tick" }, why: "It can route between the BACnet networks on its ports", ...(speaksBacnet ? {} : before("a port speaks BACnet")) });
     }
     if (d.kind === "module" || d.module) {
       // A controller module's outputs (v0.8 E338, E339): held here, they govern every module that's this device (R46).
