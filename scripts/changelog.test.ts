@@ -96,7 +96,7 @@ describe("v0.9 step 0: the list and plan CLAUDE.md names", () => {
     expect(listOf(claude)).toBe("docs/enhancements-v0.9.md");
     expect(existsSync(listOf(claude))).toBe(true);
     const plan = /The plan being built is `(docs\/design-[^`]+\.md)`/.exec(claude)?.[1];
-    expect(plan).toBe("docs/design-v0.9.x12.md");
+    expect(plan).toBe("docs/design-v0.9.x13.md");
     expect(existsSync(plan!)).toBe(true);
   });
   test("no list named is an error, not a silent empty log", () => {
