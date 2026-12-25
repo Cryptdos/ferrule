@@ -540,10 +540,21 @@
 - [ ] **E414. Draft's and Panel's Properties as the property grid.** *Feature (N11). `Props.svelte` (a stacked form of labelled boxes, a section for each kind of part), `GaProps.svelte`, `DeviceBox.svelte`.* Drawn in `n11-props.png`, its look `property-grid.png`'s.
   - **Ruled 18:05 and 18:17:** every kind of part's settings as rows for E404's grid, in categories (a coil: *Part*, *Tag and text*, *Device*, *Terminals*, *Contacts*, *Look*). Values only, the why in the pane (*R1-30*, not *R1-30 · given by Renumber*); ■ set here and □ from elsewhere (its symbol, its device, Renumber); several picked, *(mixed)*; terminals and contacts as collections opening in place, a contact's place a ↗ link to it.
   - Everything each section edits today is kept.
+  - **Ruled 25 Dec 2026, 05:58:** in and built, as a build of its own (the twelfth build parked it with E415). **Each property's selector follows the terminals' page** (E404): a selection row for a small fixed set of short choices (*Levels 1 · 2 · 3*); a steps bar for ordered values on a fixed, standard series (wire sizes); a drop-down for a longer list, or one that grows from the project, **and for a rating** (06:01: makers' ratings vary, *1, 3, 5, 6, 10 A*, so a rating is a figure typed or picked from a drop-down, never a bar); a tick for on or off; a number for a free figure; swatches for colours. The grid gains multi-line text and pictures (for a device's notes and pictures, E415), for any grid to use after.
+  - **Ruled 25 Dec 2026, 06:26:** to streamline data entry and setting up, think through **which settings can come from a list made ready, or a combo of free text and a list** (typed, or picked from the list), and keep **the hierarchy trickling down**: what's set higher narrows what's offered under it (a part's kind its devices, a device's kind its ratings, its maker its part numbers, AC or DC its voltages), as the terminals' page narrows *Family*, *Size*, *Levels*.
+  - **Ruled 25 Dec 2026, 06:46** (with a picture of WPF's grid): **remember WPF's: clean and simple**, no boxing round everything, a simple grid with one experience throughout, its columns one width. Keep each selector (*0 1 2 3* for poles is good), but toned down: **a box round only the option picked**, so it's less cluttered.
+  - **Ruled 25 Dec 2026, 07:02:** a list under its row (ratings) takes too much room: **a combo is a drop-down**, typed, or picked from its list dropped over the rows.
   - *To look at once built:* each kind of part in KS-01, one picked and three.
 
-- [ ] **E415. Devices: *Compact*, and a device's page as the property grid.** *Feature (N11). `DevicesWindow.svelte`, `DeviceProps.svelte`.* Drawn in `n11-devices.png`.
+- [x] **E415. Devices: *Compact*, and a device's page as the property grid.** *Built: PR 584.* *Feature (N11). `DevicesWindow.svelte`, `DeviceProps.svelte`.* Drawn in `n11-devices.png`.
   - **Ruled 18:05:** the list on E383's parent list, with *Compact* (P21) and its columns named (*Name*, *What it is*, *Used by*, Check); a device's page as rows for E404's grid, in its categories (*What it is*, *Electrical*, *Size and print*, *Terminals*, *Notes and pictures*, and the rest it has), everything it edits today kept.
+  - **Ruled 25 Dec 2026, 05:58:** in and built, with E414, its selectors as E414's line of 05:58 says.
+  - **Ruled 25 Dec 2026, 06:26:** its settings as E414's line of 06:26 says: from a list made ready, or a combo, each list narrowed by what's set above it.
+  - **Ruled 25 Dec 2026, 06:46:** its look as E414's line of 06:46 says: WPF's, clean, a box round only the option picked.
+  - **Ruled 25 Dec 2026, 07:20:** *Takes* would read better as ***Voltage***, and *AC or DC* and the rest as ***Current flow***. ***Poles*** can be boxed options, as *AC · DC · Either* are.
+  - **Ruled 25 Dec 2026, 07:21:** *What it is* may read better as ***Description***.
+  - **Ruled 25 Dec 2026, 07:44:** a **transformer is AC only**. Have the logical checks for property settings been considered? It might need a logic sweep.
+  - **Ruled 25 Dec 2026, 08:00:** *BBMD* and the rest **are only presented as options once the required option is set**.
   - *To look at once built:* the Devices window, *Compact* on and off; a relay's page.
 
 - [x] **E416. Check: a search, and its kinds as chips with counts.** *Built: PR 582.* *Feature (N11). `ChecksDialog.svelte`, `CHECK_GROUP_NAMES` (`checks.ts`).* Drawn in `n11-check.png`, its left half.

@@ -44,6 +44,7 @@ describe("E330: a module's commons", () => {
     expect(props).toContain(">Each its own</button>");
     expect(props).not.toContain("Commons linked inside");
     expect(src("ControllerView.svelte")).toContain('{#each viewsOf(editor.project, m.id) as v (v.el.id)}{" · "}<button class="link"');
-    expect(src("DeviceProps.svelte")).toContain("<h4>Commons <span");
+    // A category of its page's grid since v0.9 E415, with its note.
+    expect(src("DeviceProps.svelte")).toContain('add({ id: "commons", category: "Commons"');
   });
 });

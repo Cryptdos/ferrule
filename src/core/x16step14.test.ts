@@ -93,6 +93,6 @@ describe("E378: how a device is mounted", () => {
     const layer = src("components/GaLayer.svelte");
     expect(layer).toContain('<polygon class="uparrow"');
     expect(layer).toContain(":global(body.printing) .ga .uparrow");
-    expect(src("components/DeviceProps.svelte")).toContain("{#each MOUNTINGS as m (m)}");
+    expect(src("components/DeviceProps.svelte")).toContain("rows: MOUNTINGS.map((m) =>");
   });
 });

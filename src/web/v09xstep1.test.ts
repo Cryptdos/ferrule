@@ -10,7 +10,7 @@ describe("v0.9 E44: every device's page shows its kind's section", () => {
   test("the section isn't kept to the kinds that drive a field (it was, so an isolator's Handle never showed)", () => {
     // The section is shown by what it holds, not by a list of kinds.
     expect(props).not.toContain('{#if kindBlock.length || dev.kind === "lamp"');
-    expect(props).toContain("{#if kindSection(dev).length}");
+    expect(props).toContain("if (kindSection(d).length)");
   });
 
   test("KS-01's isolator: Handle, Mounting, Clear above and below; a lever its length", () => {

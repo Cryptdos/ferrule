@@ -874,7 +874,8 @@ const FIELD_LABEL: Record<string, string> = {
   w: "Width (mm)",
   h: "Height (mm)",
   d: "Depth (mm)",
-  takes: "Takes",
+  // *Voltage* (ruled 25 Dec 2026, 07:20: *Takes* reads better as *Voltage*), as the device's page names it.
+  takes: "Voltage",
   va: "Draw (VA)",
   gives: "Gives",
   ratingVa: "Rating (VA)",
@@ -977,7 +978,8 @@ export function nextName(name: string, names: string[]): string {
 export type DeviceCol = "takes" | "va" | "poles" | "ratedA" | "prints" | "gives" | "ratingVa" | "efficiency" | "ways" | "comms";
 /** Each column's heading. */
 export const DEVICE_COL_LABELS: Record<DeviceCol, string> = {
-  takes: "Takes",
+  // *Voltage* (ruled 25 Dec 2026, 07:20), as the device's page names it: *Voltage 24 V AC*.
+  takes: "Voltage",
   va: "Draw",
   poles: "Poles",
   ratedA: "Rated",

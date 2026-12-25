@@ -91,8 +91,9 @@ describe("v0.9 E134 to E136: the controller's cards", () => {
 
 test("v0.9 E137: Equipment's and Parts' lists fold every group and open them again", () => {
   // Equipment's and Parts' on their one parent list since v0.9 E383.
-  for (const f of ["DesignList.svelte", "DevicesWindow.svelte"]) expect(src(f)).toMatch(/\? "Expand all" : "Collapse all"/);
-  for (const f of ["PlantList.svelte", "DevicesView.svelte"]) expect(src(f)).toContain("<DesignList");
+  // The Devices window's too since v0.9 E415.
+  expect(src("DesignList.svelte")).toMatch(/\? "Expand all" : "Collapse all"/);
+  for (const f of ["PlantList.svelte", "DevicesView.svelte", "DevicesWindow.svelte"]) expect(src(f)).toContain("<DesignList");
 });
 
 describe("v0.9 E139: an expectation says what its point is, and goes to it on the schematic", () => {

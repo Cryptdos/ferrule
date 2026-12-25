@@ -131,6 +131,7 @@ describe("v0.9 E61: a point's choices narrow at each step", () => {
     // Asked only where its signal can be powered more than one way, since v0.9 E319 (set by itself before).
     expect(set).toContain("reading && point.signal && sensorKinds.length > 1");
     expect(web("ControllerProps.svelte")).toContain('{ key: "inputs", label: "Inputs"');
-    expect(web("DeviceProps.svelte")).toContain("<h4>Inputs <span");
+    // A category of its page's grid since v0.9 E415.
+    expect(web("DeviceProps.svelte")).toContain('add({ id: "inputs", category: "Inputs"');
   });
 });

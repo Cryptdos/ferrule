@@ -25,7 +25,7 @@ describe("v0.9 E187: a block switch disconnector, a third style", () => {
     expect([styleOf("isolator", "block"), styleOf("isolator", "modular"), styleOf("selector", "block"), styleOf("relay", "block")]).toEqual(["block", "modular", undefined, undefined]);
     const [d] = parseProjectDevices([{ id: "q", name: "Q", maker: "", part: "", kind: "isolator", w: 180, h: 170, d: 110, style: "block" }]);
     expect(d!.style).toBe("block");
-    expect(read("web/components/DeviceProps.svelte")).toContain('<option value="modular">Modular</option><option value="block">Block</option>');
+    expect(read("web/components/DeviceProps.svelte")).toContain('opt("modular", "Modular"), opt("block", "Block")');
   });
   test("no handle and nothing of one: what it had goes, and none can be given", () => {
     const p = newProject("t");

@@ -102,6 +102,7 @@
     compactSwitch = true,
     thirdShrinks = false,
     markWidth = 20,
+    thirdWidth = 128,
     showTitle = "Show its rows",
     tickAllTitle = "Tick every row shown",
     scrollBox = $bindable(),
@@ -152,6 +153,8 @@
     thirdShrinks?: boolean;
     /** The mark's column's width, wide, where its name needs more (Parts' *Check*). */
     markWidth?: number;
+    /** The third cell's column's width, wide: a device's name (Parts'), or less where it's a count (Devices', v0.9 E415). */
+    thirdWidth?: number;
     /** A folded heading's hover (*Show its plant*). */
     showTitle?: string;
     /** *Compact*'s box over the rows. */
@@ -166,7 +169,7 @@
   const allFolded = $derived(keys.length > 0 && keys.every(folded));
 </script>
 
-<div class="plist" class:compact={prefs.compact} class:shrink3={thirdShrinks} style:--mark-col="{markWidth}px">
+<div class="plist" class:compact={prefs.compact} class:shrink3={thirdShrinks} style:--mark-col="{markWidth}px" style:--third-col="{thirdWidth}px">
   <!-- Its head (v0.9 E297, as E318's sketch): its actions, then its order and *Collapse all* at the right. -->
   <div class="bar">
     {#if head}{@render head()}{/if}
@@ -441,7 +444,7 @@
       top: 0;
       z-index: 2;
       display: grid;
-      grid-template-columns: minmax(120px, 26%) minmax(0, 1fr) 128px var(--mark-col, 20px);
+      grid-template-columns: minmax(120px, 26%) minmax(0, 1fr) var(--third-col, 128px) var(--mark-col, 20px);
       gap: 0 8px;
       align-items: center;
       padding: 4px 10px 4px 26px;
@@ -457,7 +460,7 @@
       margin: 0;
     }
     .compact .row {
-      grid-template-columns: minmax(120px, 26%) minmax(0, 1fr) 128px var(--mark-col, 20px);
+      grid-template-columns: minmax(120px, 26%) minmax(0, 1fr) var(--third-col, 128px) var(--mark-col, 20px);
     }
     .compact .row .tag {
       grid-column: 1;

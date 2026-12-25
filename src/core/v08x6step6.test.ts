@@ -12,14 +12,14 @@ const heads = (k: string) => kindColumns(k, devs.filter((d) => d.kind === k)).ma
 
 describe("E125: each kind names its own columns", () => {
   test("as the entry lists them", () => {
-    expect(heads("relay")).toEqual(["Takes", "Draw", "Poles"]);
-    expect(heads("timer")).toEqual(["Takes", "Draw", "Poles"]);
-    expect(heads("contactor")).toEqual(["Takes", "Draw", "Poles", "Rated"]);
+    expect(heads("relay")).toEqual(["Voltage", "Draw", "Poles"]);
+    expect(heads("timer")).toEqual(["Voltage", "Draw", "Poles"]);
+    expect(heads("contactor")).toEqual(["Voltage", "Draw", "Poles", "Rated"]);
     for (const k of ["mcb", "isolator", "fuse"]) expect(heads(k)).toEqual(["Rated", "Prints"]);
-    expect(heads("transformer")).toEqual(["Takes", "Gives", "Rating", "Efficiency"]);
-    expect(heads("lamp")).toEqual(["Takes", "Draw"]);
+    expect(heads("transformer")).toEqual(["Voltage", "Gives", "Rating", "Efficiency"]);
+    expect(heads("lamp")).toEqual(["Voltage", "Draw"]);
     expect(heads("block")).toEqual(["Ways"]);
-    for (const k of ["module", "plant"]) expect(heads(k)).toEqual(["Takes", "Draw", "Gives", "Network"]);
+    for (const k of ["module", "plant"]) expect(heads(k)).toEqual(["Voltage", "Draw", "Gives", "Network"]);
   });
   test("anything else: every one its devices have set, at most four", () => {
     expect(kindColumns("", [{ va: 3, poles: 2 }, { takes: { v: 24, kind: "ac" } }])).toEqual(["takes", "va", "poles"]);

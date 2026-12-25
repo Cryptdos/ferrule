@@ -12,14 +12,14 @@ describe("E290: a row is a name and chips", () => {
   test("its kind's figures, amber where one Simulate reads isn't set", () => {
     const { project } = buildKs01(null);
     const dev = (part: string) => project.devices!.find((d) => d.part === part)!;
-    expect(deviceChips(dev("KM-24"), "contactor").map((c) => `${c.label} ${c.text}`)).toEqual(["Takes 24 V AC", "Draw 8 VA", "Poles 4", "Rated 9 A"]);
+    expect(deviceChips(dev("KM-24"), "contactor").map((c) => `${c.label} ${c.text}`)).toEqual(["Voltage 24 V AC", "Draw 8 VA", "Poles 4", "Rated 9 A"]);
     const relay = deviceChips(dev("TMR-OFF"), "timer");
     expect(relay.find((c) => c.key === "va")).toMatchObject({ text: "not set", unset: true });
   });
   test("each setting it gives its part that's set (E291), once", () => {
     const { project } = buildKs01(null);
     const timer = project.devices!.find((d) => d.part === "TMR-OFF")!;
-    expect(deviceChips(timer, "timer").filter((c) => !c.unset).map((c) => `${c.label} ${c.text}`)).toEqual(["Takes –", "Poles 1", "Timing TOF", "Code B"]);
+    expect(deviceChips(timer, "timer").filter((c) => !c.unset).map((c) => `${c.label} ${c.text}`)).toEqual(["Voltage –", "Poles 1", "Timing TOF", "Code B"]);
     const mcb = project.devices!.find((d) => d.part === "MCB-6B2")!;
     const keys = deviceChips(mcb, "mcb").map((c) => c.key);
     expect(keys.filter((k) => k === "poles").length).toBe(1);
@@ -30,9 +30,11 @@ describe("E290: a row is a name and chips", () => {
     const list = markup(require("node:fs").readFileSync(require("node:path").join(import.meta.dir, "../web/components/GroupedList.svelte"), "utf8"));
     expect(list).toContain('<span class="name">{r.title}</span> {#if r.sub}<span class="m">');
     expect(list).toContain('<span class="chip" class:unset={c.unset}>');
+    // The Devices window's on the parent list since v0.9 E415: its name the row's tag, its maker, part and chips its
+    // words, how many use it its third cell.
     const row = win.slice(win.indexOf("const listGroups"), win.indexOf("const kindsHere"));
-    expect(row).toContain("title: l.name");
-    expect(row).toContain("`${l.used} used`");
+    expect(row).toContain("tag: l.name");
+    expect(win).toContain("`${l.used} used`");
     expect(row).not.toContain("l.size");
     expect(row).toContain('(l.status === "same" || l.status === "differs")');
   });
@@ -44,21 +46,24 @@ describe("E290: a page is a heading and four blocks", () => {
     for (const s of ['<div class="dkind">', '<div class="dname">{dev.name}</div>', '<div class="quiet">', "serial {dev.serial}", '<span class="chip">Size <b>{dev.w} × {dev.h} × {dev.d} mm</b></span>', "{@render actions()}"]) expect(m).toContain(s);
   });
   test("Duplicate, To library… and Delete at the heading's right; New device by the tabs", () => {
-    const acts = win.slice(win.indexOf("{#snippet actions()}"), win.indexOf("{/snippet}"));
+    // The list's snippets come first since v0.9 E415: up to the one after it.
+    const acts = win.slice(win.indexOf("{#snippet actions()}"), win.indexOf("{/snippet}", win.indexOf("{#snippet actions()}")));
     for (const b of [">Duplicate{count(targets.length)}</button>", ">To library…{count(alone.length)}</button>", ">Delete{count(targets.length)}</button>"]) expect(acts).toContain(b);
-    expect(win.slice(win.indexOf('<div class="tabrow">'), win.indexOf('<div class="body">'))).toContain(">New device</button>");
+    expect(win.slice(win.indexOf('<div class="tabrow">'), win.indexOf('<div class="dlist">'))).toContain(">New device</button>");
   });
-  test("What it is, Electrical, Size and print, Used by; labels to the left of their boxes", () => {
-    const m = markup(page);
-    const order = ["<h4>What it is</h4>", "<h4>Electrical</h4>", "<h4>Size and print</h4>", "{@render usedBlock()}"].map((s) => m.indexOf(s));
+  test("Description (once What it is), Electrical, Size and print, Used by; labels to the left of their boxes", () => {
+    // The property grid's categories since v0.9 E415, each label at its value's left; Used by a category, its count its note.
+    const order = ['let c = "Description";', 'c = "Electrical";', 'c = "Size and print";', 'category: "Used by"'].map((s) => page.indexOf(s));
     expect(order.every((i) => i > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    expect(page).toContain("grid-template-columns: 96px minmax(0, 1fr);");
-    expect(win).toContain('<h4 class="uhead">Used by · {usedRows.length}</h4>');
+    expect(page).toContain("<PropGrid rows={gridRows}");
+    expect(page).toContain('if (usedCount !== undefined) out["Used by"] = String(usedCount);');
+    expect(win).toContain("usedCount={usedRows.length}");
   });
   test("E291's settings: electrical ones in Electrical, the rest in a block named for the kind", () => {
     expect(page).toContain('const ELECTRICAL = new Set(["aux", "auxNc", "testPin", "safety"]);');
-    expect(markup(page)).toContain("{#each electrical as d (d.field)}{@render drive(d)}{/each}");
-    expect(markup(page)).toContain("{#each kindBlock as d (d.field)}{@render drive(d)}{/each}");
+    // As the grid's rows since v0.9 E415.
+    expect(page).toContain("for (const x of electrical) add(driveRow(x, c));");
+    expect(page).toContain("for (const x of drives.filter((y) => !ELECTRICAL.has(y.field))) add(driveRow(x, c));");
   });
 });

@@ -43,7 +43,7 @@ describe("v0.9 E195: what a plant's device is drawn as, where nothing on the dra
     updateProjectDevice(p, d.id, { kind: "lamp" });
     expect(d.model3d).toBeUndefined();
     expect(kindSection(d)).not.toContain("3D model");
-    expect(read("web/components/DeviceProps.svelte")).toContain("{#each MODELS_3D as [k, name] (k)}");
+    expect(read("web/components/DeviceProps.svelte")).toContain("...MODELS_3D.map(([k, name]) => opt(k, name))");
     const q = panel();
     expect(put(q, panelPlates(q)[0]!, undefined, [70, 150, 60])().model).toBeUndefined();
   });

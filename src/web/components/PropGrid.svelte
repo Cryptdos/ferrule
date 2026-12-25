@@ -7,7 +7,10 @@
    * of named in a drop-down at its top, to step to another picked; ■ set here and □ from elsewhere, small and faint at
    * the right; several picked, *(mixed)* where they differ.
    */
+  import type { Snippet } from "svelte";
   import { gridCategories, gridSearch, gridSorted, optionLabel, type GridMark, type GridOption, type GridRow } from "../../core/grid";
+  import { popAt } from "../popat";
+  import { portal } from "../portal";
 
   let {
     rows,
@@ -20,6 +23,8 @@
     droppable,
     ondragrow,
     ondroprow,
+    onpicture,
+    held,
     label = "Properties",
   }: {
     rows: GridRow[];
@@ -39,6 +44,10 @@
     droppable?: (r: GridRow) => boolean;
     ondragrow?: (r: GridRow, e: DragEvent) => void;
     ondroprow?: (r: GridRow, e: DragEvent) => void;
+    /** A picture added from a file, or one taken off, on a pictures row (v0.9 E415). */
+    onpicture?: (id: string, act: { add: File[] } | { remove: string }) => void;
+    /** A held row's editor, the caller's (v0.9 E414, E415): drawn in its value's place, or across it where it's wide. */
+    held?: Snippet<[GridRow]>;
     /** What it's called to a screen reader. */
     label?: string;
   } = $props();
@@ -70,6 +79,65 @@
     refused = null;
     onchange(r.id, v);
   };
+  /**
+   * A combo's list (v0.9 E414, E415, ruled 06:26; a drop-down over the rows, 07:02): all of it from its ▾ or ↓, narrowed as
+   * it's typed, one item a line; ↑ ↓ move along it, Enter or a click picks, Esc closes it. Its input keeps the focus while
+   * an item's picked, so what's typed isn't kept first; what's typed and not picked is kept as typed.
+   */
+  let dropped = $state("");
+  let typed = $state<{ id: string; text: string } | null>(null);
+  let active = $state(-1);
+  let anchor = $state<HTMLElement | undefined>();
+  /** Kept by Enter: the change that follows it isn't kept again. */
+  let kept = "";
+  const uid = `g${Math.random().toString(36).slice(2, 8)}`;
+  const comboId = (r: GridRow) => `${uid}-${r.id}`;
+  function picksOf(r: GridRow): GridOption[] {
+    const all = optionsOf(r);
+    const t = typed?.id === r.id ? typed.text.trim().toLowerCase() : "";
+    if (!t || t === r.value.toLowerCase()) return all;
+    return all.filter((o) => o.label.toLowerCase().includes(t) || o.value.toLowerCase().includes(t));
+  }
+  function openList(r: GridRow, from: HTMLElement | null) {
+    anchor = (from?.closest(".box") as HTMLElement | null) ?? undefined;
+    dropped = r.id;
+    active = -1;
+  }
+  function pickOne(r: GridRow, o: GridOption) {
+    if (o.off) return;
+    const box = document.getElementById(comboId(r)) as HTMLInputElement | null;
+    if (box) box.value = o.value;
+    typed = null;
+    dropped = "";
+    commit(r, o.value);
+    box?.focus();
+  }
+  function comboKey(e: KeyboardEvent, r: GridRow) {
+    const box = e.currentTarget as HTMLInputElement;
+    const list = dropped === r.id ? picksOf(r) : [];
+    if (e.key === "Escape" && dropped === r.id) {
+      e.stopPropagation();
+      dropped = "";
+    } else if (e.key === "Enter") {
+      const o = active >= 0 ? list[active] : undefined;
+      kept = r.id;
+      if (o && !o.off) return void (e.preventDefault(), pickOne(r, o));
+      dropped = "";
+      typed = null;
+      commit(r, box.value.trim());
+    } else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      if (dropped !== r.id) return openList(r, box);
+      active = Math.min(list.length - 1, active + 1);
+    } else if (e.key === "ArrowUp" && dropped === r.id) {
+      e.preventDefault();
+      active = Math.max(-1, active - 1);
+    }
+  }
+  /** The list closes as the focus leaves its box. */
+  function leave(r: GridRow) {
+    if (dropped === r.id) dropped = "";
+  }
   /** The bar's step for a value, and back. */
   const stepOf = (r: GridRow & { editor: { kind: "steps" } }) => Math.max(0, r.editor.options.findIndex((o) => o.value === r.value));
 </script>
@@ -79,14 +147,49 @@
   {#if e.kind === "text"}
     <input class="ed" type="text" value={r.mixed ? "" : r.value} placeholder={r.mixed ? "(mixed)" : (e.placeholder ?? "")} aria-label={r.label} onfocus={() => (picked = r.id)} onchange={(ev) => commit(r, ev.currentTarget.value)} />
   {:else if e.kind === "number"}
-    <span class="num">
-      <input class="ed" type="number" value={r.mixed ? "" : r.value} placeholder={r.mixed ? "(mixed)" : ""} min={e.min} max={e.max} step={e.step ?? 1} aria-label={r.label} onfocus={() => (picked = r.id)} onchange={(ev) => commit(r, ev.currentTarget.value)} />
+    <!-- Its unit inside its box (06:46): every editor fills its column to the same edge. -->
+    <span class="box">
+      <input class="in" type="number" value={r.mixed ? "" : r.value} placeholder={r.mixed ? "(mixed)" : (e.placeholder ?? "")} min={e.min} max={e.max} step={e.step ?? 1} aria-label={r.label} onfocus={() => (picked = r.id)} onchange={(ev) => commit(r, ev.currentTarget.value)} />
       {#if e.unit}<span class="unit">{e.unit}</span>{/if}
     </span>
+  {:else if e.kind === "combo"}
+    <span class="box">
+      <input
+        class="in"
+        type="text"
+        id={comboId(r)}
+        value={r.mixed ? "" : r.value}
+        placeholder={r.mixed ? "(mixed)" : (e.placeholder ?? "")}
+        aria-label={r.label}
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={dropped === r.id}
+        aria-controls="{comboId(r)}-list"
+        aria-activedescendant={dropped === r.id && active >= 0 ? `${comboId(r)}-${active}` : undefined}
+        onfocus={() => (picked = r.id)}
+        oninput={(ev) => {
+          kept = "";
+          typed = { id: r.id, text: ev.currentTarget.value };
+          if (e.options.length && dropped !== r.id) openList(r, ev.currentTarget);
+          else active = -1;
+        }}
+        onkeydown={(ev) => comboKey(ev, r)}
+        onblur={() => leave(r)}
+        onchange={(ev) => {
+          typed = null;
+          if (kept === r.id) return void (kept = "");
+          commit(r, ev.currentTarget.value.trim());
+        }}
+      />
+      {#if e.unit}<span class="unit">{e.unit}</span>{/if}
+      {#if e.options.length}
+        <button type="button" class="drop" class:open={dropped === r.id} tabindex="-1" title="Pick from its list" aria-label="{r.label}: pick from its list" onmousedown={(ev) => ev.preventDefault()} onclick={(ev) => { picked = r.id; typed = null; if (dropped === r.id) dropped = ""; else openList(r, ev.currentTarget); document.getElementById(comboId(r))?.focus(); }}>▾</button>
+      {/if}
+    </span>
   {:else if e.kind === "select" || e.kind === "colour"}
-    <span class="sel">
+    <span class="box">
       {#if e.kind === "colour" && !r.mixed}{@const sw = e.options.find((o) => o.value === r.value)?.swatch}{#if sw}<span class="swatch" style:background={sw}></span>{/if}{/if}
-      <select class="ed" value={r.mixed ? "\u0000" : r.value} aria-label={r.label} onfocus={() => (picked = r.id)} onchange={(ev) => commit(r, ev.currentTarget.value)}>
+      <select class="in" value={r.mixed ? "\u0000" : r.value} aria-label={r.label} onfocus={() => (picked = r.id)} onchange={(ev) => commit(r, ev.currentTarget.value)}>
         {#if r.mixed}<option value={"\u0000"} disabled>(mixed)</option>{/if}
         {#each e.options as o (o.value)}<option value={o.value} disabled={!!o.off} title={o.off ?? ""}>{o.label}</option>{/each}
       </select>
@@ -120,7 +223,21 @@
       <span class="stepv">{r.mixed ? "(mixed)" : optionLabel(r)}</span>
     </span>
   {:else if e.kind === "link"}
-    <button type="button" class="link" onfocus={() => (picked = r.id)} onclick={() => onlink?.(e.to)}>{r.shown ?? r.value} ↗</button>
+    <button type="button" class="link" onfocus={() => (picked = r.id)} onclick={() => ((picked = r.id), onlink?.(e.to))}>{r.shown ?? r.value}{e.act ? "" : " ↗"}</button>
+  {:else if e.kind === "notes"}
+    <textarea class="ed notes" rows="3" value={r.mixed ? "" : r.value} placeholder={r.mixed ? "(mixed)" : (e.placeholder ?? "")} aria-label={r.label} onfocus={() => (picked = r.id)} onchange={(ev) => commit(r, ev.currentTarget.value)}></textarea>
+  {:else if e.kind === "pictures"}
+    <span class="pics">
+      {#each e.items as p (p.id)}
+        <span class="pic" title={p.name}><a href={p.src} target="_blank" rel="noreferrer" aria-label="Open {p.name}"><img src={p.src} alt={p.name} /></a><button type="button" class="off" title="Take {p.name} off" aria-label="Take {p.name} off" onfocus={() => (picked = r.id)} onclick={() => onpicture?.(r.id, { remove: p.id })}>×</button></span>
+      {/each}
+      <label class="add" title="Add pictures from files">
+        + Pictures…
+        <input type="file" accept="image/*" multiple onfocus={() => (picked = r.id)} onchange={(ev) => { const fs = [...(ev.currentTarget.files ?? [])]; ev.currentTarget.value = ""; if (fs.length) onpicture?.(r.id, { add: fs }); }} />
+      </label>
+    </span>
+  {:else if e.kind === "held"}
+    {#if !e.wide}<span class="held" role="presentation" onfocusin={() => (picked = r.id)}>{@render held?.(r)}</span>{/if}
   {:else if e.kind === "collection"}
     <button type="button" class="coll" aria-expanded={!!open[r.id]} onfocus={() => (picked = r.id)} onclick={() => (open[r.id] = !open[r.id])}>{open[r.id] ? "▾" : "▸"} {r.shown ?? r.value}</button>
   {:else}
@@ -140,6 +257,9 @@
     class="row"
     class:picked={picked === r.id}
     class:indent={r.indent}
+    class:tall={r.editor.kind === "notes" || r.editor.kind === "pictures"}
+    class:holds={r.editor.kind === "held" && !r.editor.wide}
+    class:warn={r.warn}
     class:lit={drop}
     role="row"
     tabindex="-1"
@@ -152,6 +272,20 @@
     <span class="value" role="gridcell">{@render value(r)}</span>
     <span class="mark" title={mk?.title ?? ""}>{mk?.t ?? ""}</span>
   </div>
+  {#if r.editor.kind === "combo" && dropped === r.id}
+    {@const list = picksOf(r)}
+    <!-- A drop-down over the rows (ruled 07:02: a list under the row took too much room), on the page's body, so the
+         grid's scroll never cuts it off. -->
+    <div class="combolist" id="{comboId(r)}-list" role="listbox" aria-label="{r.label}: its list" style={popAt(anchor, 260)} use:portal>
+      {#each list as o, i (o.value)}
+        <button type="button" role="option" id="{comboId(r)}-{i}" aria-selected={!r.mixed && o.value === r.value} class:on={!r.mixed && o.value === r.value} class:active={i === active} disabled={!!o.off} title={o.off ?? ""} tabindex="-1" onmousedown={(ev) => ev.preventDefault()} onclick={() => pickOne(r, o)}>{o.label}</button>
+      {/each}
+      {#if !list.length}<span class="nomatch">Nothing in its list matches: what's typed is kept.</span>{/if}
+    </div>
+  {/if}
+  {#if r.editor.kind === "held" && r.editor.wide}
+    <div class="wide" class:indent={r.indent} role="presentation" onfocusin={() => (picked = r.id)} onclick={() => (picked = r.id)}>{@render held?.(r)}</div>
+  {/if}
   {#if r.editor.kind === "collection" && open[r.id]}
     {#each r.editor.rows as c (c.id)}{@render row({ ...c, indent: true })}{/each}
   {/if}
@@ -290,8 +424,165 @@
   .row.indent {
     padding-left: 32px;
   }
+  /* Notes, pictures and a held editor take the height they need (v0.9 E414, E415), the label at their top. */
+  .row.tall {
+    height: auto;
+    min-height: 26px;
+    align-items: start;
+    padding-top: 3px;
+    padding-bottom: 3px;
+  }
+  .row.tall .label {
+    line-height: 20px;
+  }
+  /* A held editor in the value's place (v0.9 E415): a row high, or as high as it needs. */
+  .row.holds {
+    height: auto;
+    min-height: 26px;
+  }
+  .notes {
+    width: 100%;
+    min-height: 54px;
+    resize: vertical;
+    font: inherit;
+  }
+  .pics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+  .pic {
+    position: relative;
+    display: inline-flex;
+    width: 64px;
+    height: 48px;
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    background: var(--raised);
+    overflow: hidden;
+  }
+  .pic a {
+    display: flex;
+    width: 100%;
+    height: 100%;
+  }
+  .pic img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .pic .off {
+    position: absolute;
+    top: 1px;
+    right: 1px;
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    border: 0;
+    border-radius: 2px;
+    background: var(--panel);
+    color: var(--text-2);
+    font-size: 11px;
+    line-height: 16px;
+  }
+  .add {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    padding: 0 4px;
+    height: 22px;
+    color: var(--accent);
+    cursor: pointer;
+  }
+  .add input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .held {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    width: 100%;
+  }
+  /* A combo's ▾, and its list open under its row (v0.9 E414, E415): its items as small buttons under the value. */
+  .drop {
+    flex: none;
+    width: 16px;
+    height: 20px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text-3);
+    font-size: 10px;
+    line-height: 20px;
+  }
+  .row:hover .drop,
+  .drop.open {
+    color: var(--accent);
+  }
+  /* The combo's drop-down (07:02): one item a line, over the rows; a box round only the value it holds (06:46). */
+  .combolist {
+    z-index: var(--z-popup);
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+    padding: 3px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    box-shadow: 0 6px 16px var(--shadow);
+    font-size: 12px;
+  }
+  .combolist button {
+    flex: none;
+    height: 22px;
+    padding: 0 8px;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    background: none;
+    color: var(--text);
+    font-size: 12px;
+    text-align: left;
+    white-space: nowrap;
+  }
+  .combolist button:hover:not(:disabled),
+  .combolist button.active {
+    background: var(--hover);
+  }
+  .combolist button.on {
+    border-color: var(--accent);
+    font-weight: 600;
+  }
+  .combolist button:disabled {
+    color: var(--text-3);
+  }
+  .nomatch {
+    padding: 2px 8px;
+  }
+  .nomatch {
+    color: var(--text-3);
+    font-size: 11.5px;
+  }
+  /* A wide held editor: across the row, under its label. */
+  .wide {
+    padding: 4px 8px 6px 18px;
+    border-top: 0;
+  }
+  .wide.indent {
+    padding-left: 32px;
+  }
   .row.picked {
     background: var(--picked);
+  }
+  /* Still to set before it's checked (v0.9 E415): amber, as the page's notes were. */
+  .row.warn .label,
+  .row.warn .hint {
+    color: var(--warn);
   }
   .label {
     color: var(--text-2);
@@ -305,14 +596,63 @@
     gap: 4px;
     min-width: 0;
   }
-  .ed {
+  /* A value's editor (ruled 06:46, WPF's): plain text until it's hovered or edited, then its box; every one fills its
+     value's column to the same edge, its unit and a combo's ▾ inside it. */
+  .ed,
+  .box {
     height: 22px;
     min-width: 0;
     flex: 1;
     font-size: 12px;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    background: transparent;
+    color: var(--text);
+    padding: 0 4px;
   }
-  .num,
-  .sel,
+  .box {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0;
+  }
+  .box .in {
+    flex: 1;
+    min-width: 0;
+    height: 20px;
+    padding: 0 4px;
+    border: 0;
+    border-radius: 3px;
+    background: transparent;
+    color: var(--text);
+    font-size: 12px;
+    outline: none;
+  }
+  .row:hover .ed,
+  .row:hover .box {
+    border-color: var(--line-strong);
+  }
+  .ed:focus,
+  .box:focus-within {
+    border-color: var(--accent);
+    background: var(--field);
+    outline: none;
+  }
+  textarea.ed {
+    height: auto;
+    padding-top: 3px;
+    padding-bottom: 3px;
+  }
+  .unit {
+    flex: none;
+    padding-right: 4px;
+    color: var(--text-3);
+    white-space: nowrap;
+  }
+  .stepv {
+    color: var(--text-2);
+    white-space: nowrap;
+  }
   .steps {
     display: flex;
     align-items: center;
@@ -320,14 +660,12 @@
     flex: 1;
     min-width: 0;
   }
-  .unit,
-  .stepv {
-    color: var(--text-2);
-    white-space: nowrap;
-  }
   .steps input {
     flex: 1;
     min-width: 0;
+  }
+  .box .swatch {
+    margin-left: 4px;
   }
   .swatch {
     width: 12px;
@@ -336,25 +674,34 @@
     border-radius: 2px;
     flex: none;
   }
+  /* A selection row (ruled 06:46): its options plain, a box round only the one picked. */
   .choices {
     display: inline-flex;
+    flex-wrap: wrap;
+    gap: 2px;
   }
   .choices button {
-    min-width: 26px;
+    min-width: 22px;
     height: 22px;
     padding: 0 6px;
-    border: 1px solid var(--line-strong);
-    background: var(--button);
-    color: var(--text);
+    border: 1px solid transparent;
+    border-radius: 3px;
+    background: none;
+    color: var(--text-2);
     font-size: 12px;
   }
-  .choices button + button {
-    border-left: 0;
+  .choices button:hover:not(:disabled):not(.on) {
+    background: var(--hover);
+    color: var(--text);
   }
   .choices button.on {
-    background: var(--fill);
-    color: var(--on-fill);
-    border-color: var(--fill);
+    border-color: var(--accent);
+    background: var(--picked);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .choices button:disabled {
+    opacity: 0.45;
   }
   .read {
     color: var(--text-2);

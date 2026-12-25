@@ -80,7 +80,9 @@ describe("v0.9 E276: seven more models to the same standard", () => {
     ]);
     expect([c!.builtInAux, r!.builtInAux]).toEqual(["nonc", undefined]);
     const dp = readFileSync(new URL("../web/components/DeviceProps.svelte", import.meta.url), "utf8");
-    expect(dp).toContain('<option value="">None</option><option value="no">1 NO (13 14)</option><option value="nc">1 NC (21 22)</option><option value="nonc">1 NO + 1 NC</option>');
+    // A selection row of its page's grid since v0.9 E415, its terminals in its why.
+    expect(dp).toContain('[opt("", "None"), opt("no", "1 NO"), opt("nc", "1 NC"), opt("nonc", "1 NO + 1 NC")]');
+    expect(dp).toContain("(1 NO is 13 14, 1 NC 21 22)");
   });
   test("a modular switch: the MCB's body, one wide red handle in a dark window, its strip green while it's off and red while it's on", () => {
     const m = switchModel({ w: 72, h: 85, d: 70 }, 4, "63 A");

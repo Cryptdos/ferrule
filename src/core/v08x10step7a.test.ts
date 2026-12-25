@@ -64,7 +64,9 @@ describe("E260: one palette", () => {
       // The plant list's width, set where its bar is dragged (v0.9 E318).
       "--design-list",
       // A list's mark column, set where a list's mark needs more room (v0.9 E383: Parts' Check).
-      "--mark-col"]);
+      "--mark-col",
+      // A list's third column, set where a count needs less room than a device's name (v0.9 E415: Devices' Used by).
+      "--third-col"]);
     const unknown = new Set<string>();
     for (const f of components()) for (const s of styleOf(read(f))) for (const m of s.matchAll(/var\((--[a-z0-9-]+)/g)) if (!known.has(m[1]!)) unknown.add(`${f}: ${m[1]}`);
     expect([...unknown]).toEqual([]);

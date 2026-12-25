@@ -75,7 +75,8 @@ describe("v0.8 E114: devices kept apart, matched by serial and synced by hand", 
     const d = useLibraryDevice(q, entry());
     const lib = entry({ va: 3, part: "L-24B", takes: { v: 24, kind: "dc" }, notes: "kept in the library", files: [{ name: "x.png", bytes: 1 }] });
     const diff = deviceDiff(d, lib);
-    expect(diff.map((c) => `${c.label}: ${c.from} → ${c.to}`)).toEqual(["Part: L-24 → L-24B", "Takes: 24 V AC → 24 V DC", "Draw (VA): 1 → 3"]);
+    // *Voltage*, once *Takes* (v0.9 E415, ruled 25 Dec 2026, 07:20).
+    expect(diff.map((c) => `${c.label}: ${c.from} → ${c.to}`)).toEqual(["Part: L-24 → L-24B", "Voltage: 24 V AC → 24 V DC", "Draw (VA): 1 → 3"]);
     // Nothing the library alone keeps (notes, pictures) and nothing of a device's own (id, serial).
     expect(deviceDiff({ ...d, id: "other", serial: "ZZZZ2345" }, { ...d })).toEqual([]);
     expect(deviceDiff(d, { ...d, inrush: 5 } as object)[0]).toMatchObject({ field: "inrush", label: "inrush", from: "–", to: "5" });

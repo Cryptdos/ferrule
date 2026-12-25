@@ -103,9 +103,9 @@ describe("E303: a set's box moves only by its handle", () => {
 
 describe("E318: a group's heading sticks whole", () => {
   test("each group holds its heading and rows, so the next pushes it off", () => {
-    // In the list the Devices window shares with Place parts since E315.
+    // In Place parts' list; the Devices window's on the parent list since v0.9 E415.
     const v = src("components/GroupedList.svelte");
     expect(v).toMatch(/<section class="grp">\s*<div class="ghead">/);
-    expect(src("components/DevicesWindow.svelte")).toContain("<GroupedList ");
+    expect(src("components/PlacePartsDialog.svelte")).toContain("<GroupedList ");
   });
 });

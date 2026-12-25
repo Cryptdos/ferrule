@@ -89,8 +89,9 @@ describe("E93, E98: a door isolator's device has two sizes, and its handle's col
     expect(parseProjectDevices([{ id: "d", name: "B", kind: "pushbutton", w: 1, h: 1, d: 0, colour: "Rd", handleW: 5 }])[0]).toMatchObject({ colour: "Rd" });
     const dp = src("DeviceProps.svelte");
     // A lamp's, a push button's and an illuminated one's (v0.9 E156); a terminal's went with v0.9 E397.
-    expect(dp.match(/>Colour\n/g)!.length).toBe(3);
-    expect(dp).toContain('<option value="">Red on yellow</option>');
+    // Rows of its page's grid since v0.9 E415.
+    expect(dp.match(/label: "Colour"/g)!.length).toBe(3);
+    expect(dp).toContain('opt("", "Red on yellow")');
   });
 });
 
@@ -177,7 +178,7 @@ describe("E142: the panel's clearance is a device's until it has its own", () =>
   });
   test("SOURCE: shown as its own until set", () => {
     expect(src("DeviceProps.svelte")).toContain("const panelClear = $derived(layoutRules(editor.project).trunkingRoom);");
-    expect(src("DeviceProps.svelte").match(/placeholder=\{String\(panelClear\)\}/g)!.length).toBe(2);
+    expect(src("DeviceProps.svelte").match(/placeholder: String\(panelClear\)/g)!.length).toBe(2);
   });
 });
 

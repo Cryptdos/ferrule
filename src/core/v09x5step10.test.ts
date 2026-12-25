@@ -73,7 +73,7 @@ describe("v0.9 E189: a lever handle points away from its mark", () => {
     expect(words[1]!.at[1]).toBeCloseTo(cy, 6);
   });
   test("a lever's positions in Devices are its marks, and say so", () => {
-    expect(read("web/components/DeviceProps.svelte")).toContain('dev.kind === "isolator" ? usualHandleAngles(dev)');
+    expect(read("web/components/DeviceProps.svelte")).toContain('d.kind === "isolator" ? usualHandleAngles(d)');
     expect(read("web/components/GaProps.svelte")).toContain("; the lever points away from each");
   });
 });

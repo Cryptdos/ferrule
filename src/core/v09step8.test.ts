@@ -61,6 +61,7 @@ describe("v0.9 E9: three layout checks, each a figure to set", () => {
 
   test("the interface: the panel's figures in the Panel window (v0.9 E14; they were a surface's settings), Clear above and below on a device", () => {
     expect(src("web/components/PanelWindow.svelte")).toContain("Room from trunking (mm)");
-    expect(src("web/components/DeviceProps.svelte")).toContain("<span>Clear above, below</span>");
+    // Two rows of its page's grid since v0.9 E415.
+    for (const l of ['label: "Clear above"', 'label: "Clear below"']) expect(src("web/components/DeviceProps.svelte")).toContain(l);
   });
 });

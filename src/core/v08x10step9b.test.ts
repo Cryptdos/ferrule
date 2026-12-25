@@ -9,19 +9,21 @@ describe("E266: a list and a page", () => {
     expect(win).toContain('<div class="list">');
     expect(win).toContain('{ v: "unused", label: "Not used" }');
     expect(win.match(/\{ v: "unset", label: "Something not set" \}/g)?.length).toBe(2);
-    expect(win).toContain('<option value="used">Most used</option>');
-    expect(win).toContain('"Expand all" : "Collapse all"');
+    // *Sort by* and *Collapse all* are the parent list's since v0.9 E415.
+    expect(win).toContain('{ key: "used", label: "Most used"');
+    expect(win).toContain("onfoldall={(ks, f) => (folded = f ? [...ks] : [])}");
   });
   test("each line says what its kind says and how many use it", () => {
     // Its chips since v0.8 E290; through the list it shares with Place parts since E315.
-    expect(win).toContain("chips: deviceChips(l.dev, l.kind)");
+    // Its chips since v0.8 E290; its words on the parent list since v0.9 E415.
+    expect(win).toContain("...deviceChips(l.dev, l.kind).map((c) =>");
     expect(win).toContain("`${l.used} used`");
   });
   test("the page: New device, Duplicate, To library…, Delete; its fields; Used by, each a link", () => {
     expect(win).toContain('<div class="page">');
     for (const b of [">New device</button>", ">Duplicate{count(targets.length)}</button>", ">To library…{count(alone.length)}</button>", ">Delete{count(targets.length)}</button>"]) expect(win).toContain(b);
     // Its buttons in the page's heading since v0.8 E290.
-    expect(win).toContain("<DeviceProps {editor} rows={deviceRows(editor.project)} pick={editor.devicePick} where={whereText}>");
+    expect(win).toContain("<DeviceProps {editor} rows={deviceRows(editor.project)} pick={editor.devicePick} where={whereText} usedCount={usedRows.length}>");
     expect(win).toContain('onclick={() => at && editor.goTo(at)}');
   });
   test("delete is refused while it's used, naming what has it", () => {
