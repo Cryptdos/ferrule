@@ -123,6 +123,28 @@ export interface GridRow {
   alert?: boolean;
   /** A value still to set before it's checked (*AC, DC or Either*, v0.9 E415): its label and hint in amber. */
   warn?: boolean;
+  /**
+   * What Check says of it (v0.9 E468, ruled 16:56 and 16:59): a small dot by its name, amber for a warning, red for an
+   * error, its why in the pane when the row's picked.
+   */
+  check?: { level: "warning" | "error"; why: string };
+}
+
+/**
+ * Check's findings marked on the rows they're about (v0.9 E468): a finding on one of `ids` that names a setting (`field`)
+ * marks that row, an error over a warning; information marks nothing.
+ */
+export function withChecks(rows: GridRow[], findings: readonly { level: "error" | "warning" | "info"; message: string; ids: string[]; field?: string }[], ids: readonly string[]): GridRow[] {
+  const on = findings.filter((f) => f.field && f.level !== "info" && f.ids.some((i) => ids.includes(i)));
+  if (!on.length) return rows;
+  const mark = (r: GridRow): GridRow => {
+    const fs = on.filter((f) => f.field === r.id);
+    const rows2 = r.editor.kind === "collection" ? { editor: { kind: "collection" as const, rows: r.editor.rows.map(mark) } } : {};
+    if (!fs.length) return { ...r, ...rows2 };
+    const worst = fs.some((f) => f.level === "error") ? "error" : "warning";
+    return { ...r, ...rows2, check: { level: worst, why: fs.filter((f) => f.level === worst).map((f) => f.message).join(" · ") } };
+  };
+  return rows.map(mark);
 }
 
 /** A category's heading: its name, and a note at its right (*the strip's*, *0V 4*). */

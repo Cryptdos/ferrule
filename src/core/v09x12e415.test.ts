@@ -16,7 +16,8 @@ describe("v0.9 E415: a device's page as the property grid (N11, ruled 18:05)", (
     const order = ['let c = "Description";', 'c = "Electrical";', 'c = "Size and print";', 'category: "Used by"', 'c = "Pan assembly";', "c = kindName(d);", 'c = "Network";', 'c = "Outputs";', 'category: "Inputs"', 'category: "Commons"', 'c = "Universal channels";', 'category: "Terminals"', 'c = "Notes and pictures";'].map(at);
     expect(order.every((i) => i > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    expect(page).toContain('<PropGrid rows={gridRows} notes={catNotes} onchange={change} onlink={link} onpicture={picture} held={heldEditor} label="Device" />');
+    // The rows a device leaves unset marked, as Check's are (v0.9 E468).
+    expect(page).toContain('<PropGrid rows={unsetMarked} notes={catNotes} onchange={change} onlink={link} onpicture={picture} held={heldEditor} label="Device" />');
   });
   test("what it suits first, then its name, maker and part number: the hierarchy trickles down (06:26)", () => {
     const ids = ['add({ id: "kind"', 'add({ id: "name"', 'add({ id: "maker"', 'add({ id: "part"'].map((s) => page.indexOf(s));

@@ -344,7 +344,7 @@
     ondragover={(e) => drop && ondragrow?.(r, e)}
     ondrop={(e) => drop && ondroprow?.(r, e)}
   >
-    <span class="label" role="rowheader" title={r.label}>{r.label}</span>
+    <span class="label" role="rowheader" title={r.check ? `${r.label}: ${r.check.why}` : r.label}>{#if r.check}<span class="cdot" class:err={r.check.level === "error"} aria-label={r.check.level === "error" ? "Check finds an error" : "Check warns"}></span>{/if}{r.label}</span>
     <span class="value" role="gridcell">{@render value(r)}</span>
   </div>
   {#if r.editor.kind === "combo" && dropped === r.id}
@@ -420,6 +420,7 @@
     {:else if pickedRow}
       <strong>{pickedRow.label}</strong>
       {#if pickedRow.why}<p>{pickedRow.why}</p>{/if}
+      {#if pickedRow.check}<p class="cwhy" class:err={pickedRow.check.level === "error"}><span class="cdot" class:err={pickedRow.check.level === "error"}></span>{pickedRow.check.why}</p>{/if}
       <!-- Where it's set (v0.9 E437): from elsewhere, said; set here, said, with Reset where it can go back. -->
       {#if fromElsewhere(pickedRow)}<p class="from">From {pickedRow.from}</p>
       {:else if pickedRow.from === "here"}<p class="from">Set here{#if resettable(pickedRow)}<button type="button" class="reset" title="Put it back to what it would be if it weren't set here" onclick={() => onreset?.(pickedRow.id)}>Reset</button>{/if}</p>{/if}
@@ -937,6 +938,25 @@
   .link.after {
     flex: none;
     max-width: none;
+  }
+  /* What Check says of a row (v0.9 E468): a little dot by its name, amber, red for an error; its why in the pane. */
+  .cdot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: 5px;
+    border-radius: 50%;
+    background: var(--warn);
+    vertical-align: middle;
+  }
+  .cdot.err {
+    background: var(--error);
+  }
+  .why .cwhy {
+    color: var(--warn) !important;
+  }
+  .why .cwhy.err {
+    color: var(--error) !important;
   }
   /* A setting from elsewhere (its device, its strip) reads faint (v0.9 E437). */
   .row.faint .value {

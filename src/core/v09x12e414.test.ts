@@ -105,7 +105,8 @@ describe("v0.9 E414: several picked, what they share, (mixed) where they differ 
 
 describe("v0.9 E414: Draft's Properties on the grid", () => {
   test("one part: its rows in the grid, its editors held where no simple one can be; several: what they share", () => {
-    expect(props).toContain('<div class="pgrid"><PropGrid {rows} onchange={change} onlive={live} onlink={link} held={heldOne} actions={oneActions} onreset={reset}');
+    // The rows Check warns of marked since v0.9 E468.
+    expect(props).toContain('<div class="pgrid"><PropGrid rows={withChecks(rows, editor.findings, [one.id])} onchange={change} onlive={live} onlink={link} held={heldOne} actions={oneActions} onreset={reset}');
     // Its own settings under no heading since v0.9 E430, the one deciding its letters heading Tag and text.
     expect(props).toContain("out.push(...own.filter((r) => !lk || paramKeyOf(r.id) !== lk));");
     expect(props).toContain("const shared = sameKind ? sharedRows(proj, sel) : [];");
@@ -123,7 +124,7 @@ describe("v0.9 E414: Draft's Properties on the grid", () => {
 describe("v0.9 E414: Panel's Properties on the grid, each kind placed on a surface the same way", () => {
   test("one item: its rows by kind in the grid, Delete under it; several: their shared rows, (mixed), Rotate where all turn", () => {
     expect(ga).toContain("const gaRows = $derived(one ? gaRowsOf(one) : []);");
-    expect(ga).toContain('<div class="gagrid"><PropGrid rows={gaRows} onchange={gaChange} onlink={gaLink} held={heldGa} label="Properties" /></div>');
+    expect(ga).toContain('<div class="gagrid"><PropGrid rows={withChecks(gaRows, editor.findings, [one.id])} onchange={gaChange} onlink={gaLink} held={heldGa} label="Properties" /></div>');
     expect(ga).toContain("const shared = gridMerged(items.map(gaRowsOf))");
     // Rotation a drop-down of the turns they take since v0.9 E440.
     expect(ga).toContain("...(items.every(turns) ? [rotationRow(items)] : [])");

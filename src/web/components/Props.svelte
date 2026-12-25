@@ -88,7 +88,7 @@
   import { drivenText, partDiffers, partDriven } from "../../core/drives";
   import SheetProps from "./SheetProps.svelte";
   import PropGrid from "./PropGrid.svelte";
-  import type { GridOption, GridRow } from "../../core/grid";
+  import { withChecks, type GridOption, type GridRow } from "../../core/grid";
   import type { Element } from "../../core/model";
   import { chooserFor, letterKey, paramKeyOf, paramRows, paramValue, sharedRows } from "../../core/partpage";
   import MarkdownEditor from "./MarkdownEditor.svelte";
@@ -1120,7 +1120,7 @@
       <button type="button" class="icon-btn danger del" title="Delete {partName(one)}{segs.length ? ` and ${segs.length === 1 ? "the wire" : `the ${segs.length} wires`} picked with it` : ""} (Del)" aria-label="Delete" onclick={removePicked}><Icon name="trash" size={15} /></button>
     </div>
     <p class="psub" title={at.long}>{at.short}</p>
-    <div class="pgrid"><PropGrid {rows} onchange={change} onlive={live} onlink={link} held={heldOne} actions={oneActions} onreset={reset} canReset={(r) => RESETS.has(r.id) || !!paramKeyOf(r.id) || r.id.startsWith("group:")} label="Properties" /></div>
+    <div class="pgrid"><PropGrid rows={withChecks(rows, editor.findings, [one.id])} onchange={change} onlive={live} onlink={link} held={heldOne} actions={oneActions} onreset={reset} canReset={(r) => RESETS.has(r.id) || !!paramKeyOf(r.id) || r.id.startsWith("group:")} label="Properties" /></div>
   {:else if secs.length === 1 && sel.length === 0 && segs.length === 0}
     {@const sec = secs[0]!}
     <h3>Section box</h3>
@@ -1382,7 +1382,7 @@
     <!-- Several picked (v0.9 E311, E414, P18; E438): every setting they share, their device among them, as for one,
          (mixed) where they differ, one undo; their Look, whatever their kinds. -->
     {#if sel.length > 1}
-      <div class="pgrid"><PropGrid rows={manyRows} onchange={changeMany} onlink={link} held={heldMany} actions={manyActions} label="What they have in common" /></div>
+      <div class="pgrid"><PropGrid rows={withChecks(manyRows, editor.findings, sel.map((e) => e.id))} onchange={changeMany} onlink={link} held={heldMany} actions={manyActions} label="What they have in common" /></div>
     {/if}
     {#if segs.some((s) => s.route === "manual")}
       <div class="buttons">

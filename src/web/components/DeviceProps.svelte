@@ -289,6 +289,16 @@
     return out;
   });
 
+  /**
+   * What Simulate reads and isn't set, as its head's amber chip says (*Draw not set*), marked on its row too (v0.9 E468,
+   * ruled 16:56, on mock-up 08): a little warning dot by its name, its why in the pane, as Check warns of it.
+   */
+  const unsetMarked = $derived.by((): GridRow[] => {
+    const d = dev;
+    if (!d) return gridRows;
+    const unset = new Map(deviceChips(d, d.kind).filter((c) => c.unset).map((c) => [c.key, c.label]));
+    return gridRows.map((r) => (unset.has(r.id) ? { ...r, check: { level: "warning" as const, why: `${unset.get(r.id)} isn't set: Simulate reads it, and Check warns of a part with it unset` } } : r));
+  });
   const gridRows = $derived.by((): GridRow[] => {
     const d = dev;
     if (!d) return [];
@@ -788,7 +798,7 @@
   {#if error}<p class="error">{error}</p>{/if}
   {#key (lib ? "lib:" : "") + dev.id}
     <div class="devgrid" bind:this={page}>
-      <PropGrid rows={gridRows} notes={catNotes} onchange={change} onlink={link} onpicture={picture} held={heldEditor} label="Device" />
+      <PropGrid rows={unsetMarked} notes={catNotes} onchange={change} onlink={link} onpicture={picture} held={heldEditor} label="Device" />
     </div>
     {#if !lib && editor.project.useDeviceLibrary !== false}
       <p class="hint foot">Notes and pictures are kept with its library device: the Library tab.</p>

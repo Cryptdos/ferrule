@@ -8,7 +8,7 @@
   import FieldInput from "./FieldInput.svelte";
   import PropGrid from "./PropGrid.svelte";
   import Icon from "./Icon.svelte";
-  import { gridMerged, type GridOption, type GridRow } from "../../core/grid";
+  import { gridMerged, type GridOption, type GridRow, withChecks } from "../../core/grid";
   import { chooserFor } from "../../core/partpage";
   import { placedStrips } from "../../core/strips";
   import { applyPlacedStripRow, placedStripRows } from "../../core/termpage";
@@ -679,7 +679,7 @@
     </div>
     <p class="psub" title={ip.id !== page.id ? `It's on ${where(ip)}: changes are made there` : `On ${where(ip)}`}>On {where(ip)}{ip.id !== page.id ? " · edited there" : ""}</p>
     <!-- As the property grid's rows (v0.9 E414, N11), Draft's and Devices' way: values only, the why in its pane. -->
-    <div class="gagrid"><PropGrid rows={gaRows} onchange={gaChange} onlink={gaLink} held={heldGa} label="Properties" /></div>
+    <div class="gagrid"><PropGrid rows={withChecks(gaRows, editor.findings, [one.id])} onchange={gaChange} onlink={gaLink} held={heldGa} label="Properties" /></div>
   {:else if items.length > 1}
     <div class="phead">
       <h3>{items.length} items</h3>

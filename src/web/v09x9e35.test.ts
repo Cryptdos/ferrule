@@ -18,6 +18,6 @@ describe("v0.9 E35: the Mounting list closes on a click beside it", () => {
   test("laid out as the rows around it: its word in the label column, the list across the value column", () => {
     // A colour list (v0.9 E435) is Ferrule's own, its branch apart; a drop-down's the browser's, in the value's cell.
     expect(grid).toContain('{:else if e.kind === "select"}');
-    expect(ga).toContain('<div class="gagrid"><PropGrid rows={gaRows}');
+    expect(ga).toContain('<div class="gagrid"><PropGrid rows={withChecks(gaRows, editor.findings, [one.id])}');
   });
 });
