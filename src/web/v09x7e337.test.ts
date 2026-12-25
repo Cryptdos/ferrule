@@ -9,7 +9,7 @@ const src = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
 describe("E337: a list is one Tab stop, worked by its keys", () => {
   test("the four lists take the keys", () => {
     for (const [f, name] of [["ControllerView", "Modules"], ["NetworkView", "Networks"]])
-      expect(src(`./components/${f}.svelte`)).toMatch(new RegExp(`<div class="scroll"( class:compact)? use:listKeys=\\{\\{ editor, name: "${name}" \\}\\}`));
+      expect(src(`./components/${f}.svelte`)).toMatch(new RegExp(`<div class="scroll( compact)?" use:listKeys=\\{\\{ editor, name: "${name}" \\}\\}`));
     // Equipment's and Parts' through their one parent list (v0.9 E383), each naming itself.
     expect(src("./components/DesignList.svelte")).toContain('<div class="scroll" use:listKeys={{ editor, name }}');
     expect(src("./components/PlantList.svelte")).toContain('name="Plant"');

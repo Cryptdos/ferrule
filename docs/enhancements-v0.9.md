@@ -635,9 +635,12 @@
   - **Ruled 25 Dec 2026, 08:45** (with a picture of Panel's bar): merge all Panel export buttons into one button, with a drop-down, *Export*.
   - *To look at once built:* Panel's bar; *Export*'s three items, each exporting as its button did.
 
-- [ ] **E428. No *Compact* toggle: a list is one line where it's wide enough, and wraps where it isn't.** *Tweak, turning round P21 (R54). `DesignList.svelte` (Equipment, Parts, Devices), the Controller view's list, the Network view's list, `CompactSwitch.svelte`.*
+- [x] **E428. No *Compact* toggle: a list is one line where it's wide enough, and wraps where it isn't.** *Built: PR 586.* *Tweak, turning round P21 (R54). `DesignList.svelte` (Equipment, Parts, Devices), the Controller view's list, the Network view's list, `CompactSwitch.svelte`.*
   - **Ruled 25 Dec 2026, 08:51** (with pictures of 0.9.128's Equipment, Parts and Controller lists): compact mode in Equipment is just better all round. We might not need the *Compact* toggle: copy the way Equipment works when its width gets small, and remove the toggle. Wide enough to fit its contents, compact; too skinny, it starts to expand down to fit them, as Equipment does now. The toggle on Controller is pointless: compact is the only good display there. Network follows the same as Equipment.
   - *To look at once built:* Equipment, Parts, Devices, Controller and Network, each wide and narrow.
+- [x] **E429. Panel's views in one menu, *Arrange as net* under *Net*.** *Built: PR 586.* *Tweak. Panel's and Simulate's bar (`EditorView.svelte`): *Net*, *Door*, *Backplate* and *Field* are four buttons side by side, and *Arrange as net* a fifth on Net (LA-94, LA-83), wrapping the bar onto a second line. `MenuButton.svelte` (P23).*
+  - **Ruled 25 Dec 2026, 09:21** (with a picture of Panel's bar on Net, *Arrange as net* wrapped onto a line of its own): *Net*, *Door*, *Backplate* and *Field* arranged under one drop-down, with *Arrange as net* a subheading for the Net view. They take up a significant amount of space in the top bar for one essential setting.
+  - *To look at once built:* Panel's bar on each view, and Simulate's; the menu with *Arrange as net* under *Net*, on Net and on another view.
 
 ## Looked at and left as they are
 

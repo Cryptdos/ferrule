@@ -5,7 +5,7 @@
   import { exportDxf } from "../dxf";
   import { putBackRefused } from "../refused";
   import { untrack } from "svelte";
-  import { PANEL_VIEWS } from "../../core/panelview";
+  import { PANEL_VIEWS, type PanelView } from "../../core/panelview";
   import { arrangeAsNet,
     deleteClouds,
     deleteElements,
@@ -25,7 +25,7 @@
   import FloatBox from "./FloatBox.svelte";
   import Icon from "./Icon.svelte";
   import LabelButton from "./LabelButton.svelte";
-  import MenuButton from "./MenuButton.svelte";
+  import MenuButton, { type MenuItem } from "./MenuButton.svelte";
   import { saveSettings, settings } from "../settings.svelte";
   import { update, watchUpdates } from "../updates.svelte";
   /** *Names* on a layout (v0.8 E381), kept for the project on this computer: by its id in the address. */
@@ -460,6 +460,24 @@
   let pdfCommand = $state("");
   let pdfCopied = $state(false);
 
+  /**
+   * The panel's views in one menu (v0.9 E429): the four, the one showing ticked, and in Panel *Arrange as net* under *Net*,
+   * offered on Net alone as it was (LA-94), greyed with why on another view. It lays the surfaces out in one undo (v0.9 E12).
+   */
+  const ARRANGE_HINT = "Lay the surfaces out as the panel unfolds: the door's inside, the door, the left side, the backplate and the right side in a row, the top above and the bottom below. One locked in place stays, the rest laid round it";
+  const viewName = $derived(PANEL_VIEWS.find((v) => v.view === editor.panelView)?.name ?? "View");
+  const viewItems = $derived<MenuItem[]>(
+    PANEL_VIEWS.flatMap((v): MenuItem[] => [
+      { key: v.view, label: v.name, hint: v.title, checked: editor.panelView === v.view },
+      ...(v.view === "net" && bench === "ga"
+        ? [{ key: "arrange", label: "Arrange as net", hint: ARRANGE_HINT, indent: true, off: editor.panelView === "net" ? undefined : "On Net alone, where the surfaces are laid out: pick Net first" }]
+        : []),
+    ]),
+  );
+  function viewPick(key: string) {
+    if (key === "arrange") editor.apply((p) => arrangeAsNet(p));
+    else editor.showPanelView(key as PanelView);
+  }
   /** Panel's *Export* menu (v0.9 E427): each item exports as its own button did, its hint the button's. */
   const EXPORTS: { key: string; label: string; hint: string }[] = [
     { key: "plates", label: "Label plates…", hint: "Every plate in the project as one PDF for the engraver: the schedule, then each plate dimensioned" },
@@ -902,13 +920,10 @@
         <button class="icon" class:active={editor.gaNames} onclick={() => { editor.gaNames = !editor.gaNames; saveGaNames(editor); }} title="Names: each device by its name (its legend, or its label) in place of its tag, on screen. Print and PDF are with tags, always"><Icon name="names" /></button>
       {/if}
       {#if editor.page.surface && (bench === "ga" || bench === "live")}
-        <!-- The panel's views (v0.9 E116): the net, where it's laid out, and three presets of it, in Panel and in Simulate, which opens on the one showing. -->
+        <!-- The panel's views (v0.9 E116): the net, where it's laid out, and three presets of it, in Panel and in Simulate, which opens on the one showing.
+             One menu naming the view showing (v0.9 E429, ruled 25 Dec 2026, 09:21: once four buttons side by side), *Arrange as net* under *Net* in Panel. -->
         <span class="sep"></span>
-        <div class="seg" role="group" aria-label="View of the panel">
-          {#each PANEL_VIEWS as v (v.view)}
-            <button class:active={editor.panelView === v.view} onclick={() => editor.showPanelView(v.view)} title={v.title}>{v.name}</button>
-          {/each}
-        </div>
+        <MenuButton label="{viewName} ▾" title="The panel's view: the net, where its surfaces are laid out, or the door, the backplate or the field. Arrange as net is under Net" items={viewItems} onpick={viewPick} />
       {/if}
       {#if bench !== "live" && bench !== "design"}
         <!-- Align and distribute (design-v0.3 §5): always icons, the name on hover. -->
@@ -979,10 +994,9 @@
         <LabelButton icon="place" label="Place detail…" active={!!open.place} onclick={() => toggle("place")} title="Details of the panel not shown on a sheet yet: pick one, then click where it goes" />
       {/if}
       {#if bench === "ga" && editor.page.surface}
-        <!-- The panel's canvas (v0.9 E12): one action lays the surfaces out round each backplate; after it they move freely. -->
+        <!-- The panel's canvas (v0.9 E12): *Arrange as net* lays the surfaces out round each backplate, from the views' menu since v0.9 E429. -->
         <span class="sep"></span>
         {@render button3d()}
-        {#if editor.panelView === "net"}<button onclick={() => editor.apply((p) => arrangeAsNet(p))} title="Lay the surfaces out as the panel unfolds: the door's inside, the door, the left side, the backplate and the right side in a row, the top above and the bottom below. One locked in place stays, the rest laid round it">Arrange as net</button>{/if}
       {/if}
     </div>
   </header>
@@ -1389,21 +1403,6 @@
   .simnote {
     font-size: 12px;
     color: var(--warn);
-  }
-  /* The panel's views (v0.9 E116): one of four. */
-  .seg {
-    display: inline-flex;
-  }
-  .seg button {
-    border-radius: 0;
-    margin-left: -1px;
-  }
-  .seg button:first-child {
-    border-radius: 4px 0 0 4px;
-    margin-left: 0;
-  }
-  .seg button:last-child {
-    border-radius: 0 4px 4px 0;
   }
   .sep {
     width: 1px;

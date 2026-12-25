@@ -54,20 +54,21 @@
    */
   const PREFS = "ferrule.plantList";
   /**
-   * Its order (E297), and *Compact* (v0.9 E318): a row one line in columns where it's wide, two where it's narrow. As a
+   * Its order (E297); a row one line in columns where it's wide enough, two where it's narrow, with no toggle (v0.9 E428,
+   * once E318's *Compact*). As a
    * grid (v0.9 E419): *List | Grid*, *Group by: System* (on to start) and the columns *Columns ▾* shows (every one to
    * start).
    */
-  type Prefs = { sort: PlantSort; desc: boolean; compact: boolean; grid: boolean; group: boolean; cols: PCol[] };
+  type Prefs = { sort: PlantSort; desc: boolean; grid: boolean; group: boolean; cols: PCol[] };
   const ALL_COLS = PLANT_COLS.map((c) => c.key);
   function loadPrefs(): Prefs {
     try {
       const v = JSON.parse(localStorage.getItem(PREFS) ?? "{}");
       const cols = Array.isArray(v.cols) ? ALL_COLS.filter((c) => c === "tag" || v.cols.includes(c)) : ALL_COLS;
-      // *Compact* on to start (v0.9 E363), then as you leave it, kept on this machine.
-      return { sort: PLANT_SORTS.some((x) => x.key === v.sort) ? v.sort : "tag", desc: v.desc === true, compact: v.compact !== false, grid: v.grid === true, group: v.group !== false, cols };
+      // No *Compact* to keep since v0.9 E428: a row is one line where the list is wide enough, two where it's narrow.
+      return { sort: PLANT_SORTS.some((x) => x.key === v.sort) ? v.sort : "tag", desc: v.desc === true, grid: v.grid === true, group: v.group !== false, cols };
     } catch {
-      return { sort: "tag", desc: false, compact: true, grid: false, group: true, cols: ALL_COLS };
+      return { sort: "tag", desc: false, grid: false, group: true, cols: ALL_COLS };
     }
   }
   let prefs: Prefs = $state(loadPrefs());
@@ -327,7 +328,7 @@
   <PlantGrid {editor} groups={gridGroups} grouped={prefs.group} cols={gridCols} {folded} onfold={fold} />
 {/snippet}
 
-<!-- On the one parent list (v0.9 E383), as Parts' is: its head, search, chips, rows and Compact are DesignList's; the
+<!-- On the one parent list (v0.9 E383), as Parts' is: its head, search, chips and rows are DesignList's; the
      plant list's own are its systems' headings (a name to pick, rename and its menu), its points' badges, and dragging. -->
 <DesignList
   {editor}
@@ -347,8 +348,6 @@
   {prefs}
   sorts={PLANT_SORTS}
   onsort={(k) => sortBy(k as PlantSort)}
-  oncompact={(on) => ((prefs = { ...prefs, compact: on }), savePrefs())}
-  compactTitle="A row one line in columns where the list is wide, two where it's narrow"
   {folded}
   onfold={fold}
   onfoldall={(ks, f) => (editor.designFolded = f ? [...new Set([...editor.designFolded, ...ks])] : editor.designFolded.filter((k) => !ks.includes(k)))}
@@ -358,7 +357,6 @@
   {drag}
   showTitle="Show its plant"
   tickAllTitle="Tick every plant shown"
-  compactSwitch={!prefs.grid}
   body={prefs.grid ? gridBody : undefined}
   bind:scrollBox
 >

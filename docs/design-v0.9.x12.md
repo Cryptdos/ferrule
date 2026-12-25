@@ -1,4 +1,4 @@
-# v0.9's thirteenth build: the property grid in Properties and Devices (2 items, two PRs, one build)
+# v0.9's thirteenth build: the property grid in Properties and Devices, and three tweaks ruled while it ran (5 items, three PRs, one build)
 
 *Written 25 Dec 2026, on the user's word (05:58: in and built, as a build of its own), to build the two entries the twelfth build parked (`design-v0.9.x11.md` §6, published as v0.9.142): **E414** and **E415**, in the list's section* N11 and N1*, with the ruling of 25 Dec 05:58 logged under E414. It follows the twelfth build straight on; nothing else comes into it.*
 
@@ -19,8 +19,8 @@
 
 ### Rules
 
-- **The version** goes on from `0.9.142`: PR 1 is `0.9.143`, so the build is `v0.9.144`.
-- **No rule is added;** R54 stands as the twelfth build widened it.
+- **The version** goes on from `0.9.142`: PR 1 is `0.9.143`, so the build was to be `v0.9.144`; with a third PR for E428 and E429, ruled while it ran, it's `v0.9.145`.
+- **No rule is added.** R54 stands as the twelfth build widened it, but for **P21, turned round by E428** (ruled 25 Dec 2026, 08:51, in PR 3): a long list is one line a row wherever it's wide enough, wrapping where it's narrow, with no *Compact* toggle.
 - **Each property's selector** (ruled 25 Dec 2026, 05:58, *follow the terminals' page*): a **selection row** (E404's *choices*) for a small fixed set of short choices, about five at most (*Field · Panel*, *AC · DC · Either*, *Levels 1 · 2 · 3*); a **steps bar** (E404's *steps*) for ordered values on a fixed, standard series (wire sizes); a **drop-down** for a longer list, or one that grows from the project (systems, supplies, devices, coils), **and for a rating** (06:01: makers' ratings vary, *1, 3, 5, 6, 10 A*, so a rating is a number typed, or a drop-down where the app offers its own, never a bar); a **tick** for on or off; a **number** for a free figure, with its unit; **swatches** for colours.
 - **A list made ready, or a combo** (ruled 25 Dec 2026, 06:26: *streamline data entry and properties setup*): a setting whose values come from a list (a standard series: ratings, voltages, cut-outs, curves; or one that grows from the project and the library: makers, part numbers, protocols) is a **combo**, the grid's new editor: typed as any figure or words, or picked from its list, opened by its ▾ under the row, which typing narrows. **The hierarchy trickles down:** what's set higher narrows what's offered under it, as the terminals' page narrows *Family*, *Size*, *Levels* (E404): what a device suits, the rows it has and its ratings; its maker, its part numbers; AC or DC, its voltages; a part's kind, the devices it's offered.
 - **A combo is a drop-down** (ruled 25 Dec 2026, 07:02: a list under its row, a rating's, takes too much room): typed, or picked from its list dropped over the rows, one item a line.
@@ -43,9 +43,10 @@
 | PR | Version | Entries, in order | Moves on a print |
 |---|---|---|---|
 | 1. The grid's editors and Devices | 0.9.143 | Step 0, E415 | None |
-| 2. Draft's and Panel's Properties | 0.9.144 | E414 | None |
+| 2. Draft's and Panel's Properties | 0.9.144 | E414, E427 (ruled 08:45) | None |
+| 3. The lists and Panel's bar | 0.9.145 | E428 (ruled 08:51), E429 (ruled 09:21) | None |
 
-No sheet, pack page, plate or layout moves: both are windows. A moved pixel is a fault.
+No sheet, pack page, plate or layout moves: all are windows, lists and bars. A moved pixel is a fault.
 
 ## 4. Each PR
 
@@ -103,6 +104,20 @@ No sheet, pack page, plate or layout moves: both are windows. A moved pixel is a
 - **E428, logged; a third PR** (ruled 25 Dec 2026, 08:51, while the build ran: no *Compact* toggle, a list one line where it's wide enough and wrapping where it isn't; Controller compact only; Network as Equipment). It turns round P21 and reaches five lists, so it's a PR of its own after PR 2: version 0.9.145, the release v0.9.145.
 - **The grid in PR 2** (§2 grew it once, in PR 1; these the parts' rows needed): a number changed as it's typed (`live`); a tag's text box showing capitals and hyphens as it's typed (`tag`, v0.9 E301, as Panel's tag boxes did); a drop-down's options under headings (`group`); pictures added and taken off only where the caller takes them (a library device's, shown in Panel); and a link row on one line, cut short, the whole on hover (a pan's long device name ran onto the row under it). A held box shows its field and what its fields show one under the other, so neither squeezes the other.
 
+*E428 (PR 3).*
+
+- **The parent list** (`DesignList.svelte`, Equipment's, Parts' and Devices'): laid out as *Compact* laid it out, always. Two lines a row where the list is narrow, one line in named columns from 560 px. The switch, its `oncompact` and its place in each list's stored order went; a `compact` a machine still holds is passed over.
+- **The controller's list:** one line a row, always (*compact is the only good display here*).
+- **Network's list:** laid out by its width as Equipment's is. One line a row (name, what it is, count, mark) where the list is **320 px** and more, decided here as where that row still fits, with what it is cut short. Narrower, its name and count over what it is. Equipment's own columns need 560 px, as before.
+- **`CompactSwitch.svelte` went,** having no list left to sit in. **P21** is turned round in `rules.md`; DE-106, DE-145 and DE-153 say so. The README's Equipment, Controller and Devices pictures are retaken without the switch.
+
+*E429 (PR 3), ruled 25 Dec 2026, 09:21, built into PR 3 with E428 as the build's last.*
+
+- **The views' menu** (`EditorView.svelte`): one button naming the view showing (*Net ▾*). Its menu lists the four views, the one showing ticked, and in Panel *Arrange as net* indented under *Net*. Simulate's menu has the four alone, as its bar had.
+- **Decided here: *Arrange as net* stays listed on another view, greyed,** its hint saying it's on Net alone. The menu keeps one shape, and LA-94's *offered on Net alone* holds.
+- **A menu's items** (`MenuButton.svelte`, P23) can now be ticked, with a column for the tick wherever any item says. They can also sit indented under the one before, or be greyed with why, a click on one doing nothing.
+- **The bar** now fits one line on Net at 1389 px wide, where *Arrange as net* had wrapped onto a line of its own. LA-83 and LA-94 say so. The README's panel picture is retaken; PR 2's was retaken too, for E427's *Export ▾*.
+
 ## 7. What follows
 
 - **A wire's, a section's, a cloud's and the sheet's Properties as the grid** (E414 is a part's): an entry if wanted.
@@ -110,4 +125,4 @@ No sheet, pack page, plate or layout moves: both are windows. A moved pixel is a
 - ***Description* for Parts' *What it is*** (its column, its *Sort by*, its Picked page's column, *To draw*'s), as the Devices window's since 07:21: an entry if wanted.
 - **A count of poles beyond four** (a selector of several blocks, a six-pole isolator): the *Poles* row's boxes end at 4, with a count a device already holds boxed after them; a typed count at the row's end, if wanted, is an entry.
 
-The user's QA of v0.9.144; then v0.10 (Verify, v0.8's round two with E19 by Fable), on the user's word.
+The user's QA of v0.9.145; then v0.10 (Verify, v0.8's round two with E19 by Fable), on the user's word.

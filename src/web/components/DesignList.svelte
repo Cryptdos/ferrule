@@ -45,20 +45,20 @@
     dropOnRow: (e: DragEvent, row: ListRow, group: ListGroup) => void;
     dropOnHead: (e: DragEvent, group: ListGroup) => void;
   }
-  /** How a list is set on this machine (v0.9 E297, E318): its order, and *Compact*. */
+  /** How a list is set on this machine (v0.9 E297): its order. (*Compact*, E318's, went with v0.9 E428: no toggle.) */
   export interface ListPrefs {
     sort: string;
     desc: boolean;
-    compact: boolean;
   }
 </script>
 
 <script lang="ts">
   /**
    * A Design list (v0.9 E383: the one parent of Equipment's and Parts' lists, P1 to P3, P17, P18, P21): its head (its
-   * actions, then *Sort by*, *Compact* and *Collapse all*), the search and its chips with counts, then its rows grouped
-   * under headings that fold. A row is its tag, its words, a third cell of its own (a plant's points, a part's device)
-   * and Check's mark; *Compact* lays a row on one line in columns where the list is wide, under their names. A plain
+   * actions, then *Sort by* and *Collapse all*), the search and its chips with counts, then its rows grouped under
+   * headings that fold. A row is its tag, its words, a third cell of its own (a plant's points, a part's device) and
+   * Check's mark: one line in columns where the list is wide enough, under their names, and two where it's narrow, its
+   * words under the rest (v0.9 E428, ruled 25 Dec 2026, 08:51, turning round P21's *Compact* toggle: no toggle). A plain
    * click opens a row's page; Ctrl and a click, or its box, ticks it; Shift and a click ticks a range (v0.9 E325). A
    * row never selects its text on a click (F33). Each list keeps its own: what its rows are, its chips, a heading's
    * words, and (the plant list's) dragging.
@@ -66,7 +66,6 @@
   import type { Snippet } from "svelte";
   import { listKeys, onHead } from "../listkeys";
   import type { Editor } from "../editor.svelte";
-  import CompactSwitch from "./CompactSwitch.svelte";
   import SortMenu from "./SortMenu.svelte";
 
   let {
@@ -81,8 +80,6 @@
     prefs,
     sorts,
     onsort,
-    oncompact,
-    compactTitle,
     folded,
     onfold,
     onfoldall,
@@ -99,7 +96,6 @@
     empty,
     tools,
     body,
-    compactSwitch = true,
     thirdShrinks = false,
     markWidth = 20,
     thirdWidth = 128,
@@ -120,8 +116,6 @@
     prefs: ListPrefs;
     sorts: readonly { key: string; label: string; hint: string }[];
     onsort: (key: string) => void;
-    oncompact: (on: boolean) => void;
-    compactTitle?: string;
     folded: (key: string) => boolean;
     onfold: (key: string) => void;
     onfoldall: (keys: string[], fold: boolean) => void;
@@ -147,8 +141,6 @@
     tools?: Snippet;
     /** A view of its own in place of the rows (the plant grid, v0.9 E419): its head, search and chips stay. */
     body?: Snippet;
-    /** *Compact*, where its rows are a list. */
-    compactSwitch?: boolean;
     /** A third cell of words, cut short in its column. */
     thirdShrinks?: boolean;
     /** The mark's column's width, wide, where its name needs more (Parts' *Check*). */
@@ -157,26 +149,25 @@
     thirdWidth?: number;
     /** A folded heading's hover (*Show its plant*). */
     showTitle?: string;
-    /** *Compact*'s box over the rows. */
+    /** The column head's box over the rows, ticking every one shown. */
     tickAllTitle?: string;
     scrollBox?: HTMLElement;
   } = $props();
 
-  /** The rows as they're shown, folded groups' left out: *Compact*'s box ticks them. */
+  /** The rows as they're shown, folded groups' left out: the column head's box ticks them. */
   const shown = $derived(groups.filter((g) => g.tickable && !folded(g.key)).flatMap((g) => g.rows.filter((r) => r.tickable !== false).map((r) => r.key)));
   const ticked = (key: string) => groups.some((g) => g.rows.some((r) => r.key === key && r.ticked));
   const keys = $derived(groups.map((g) => g.key));
   const allFolded = $derived(keys.length > 0 && keys.every(folded));
 </script>
 
-<div class="plist" class:compact={prefs.compact} class:shrink3={thirdShrinks} style:--mark-col="{markWidth}px" style:--third-col="{thirdWidth}px">
+<div class="plist compact" class:shrink3={thirdShrinks} style:--mark-col="{markWidth}px" style:--third-col="{thirdWidth}px">
   <!-- Its head (v0.9 E297, as E318's sketch): its actions, then its order and *Collapse all* at the right. -->
   <div class="bar">
     {#if head}{@render head()}{/if}
     <span class="grow"></span>
     <SortMenu options={sorts} sort={prefs.sort} desc={prefs.desc} onpick={onsort} />
     {#if tools}{@render tools()}{/if}
-    {#if compactSwitch}<CompactSwitch checked={prefs.compact} onchange={oncompact} title={compactTitle} />{/if}
     <!-- As the Devices window's (v0.9 E137). -->
     <button class="small foldall" disabled={!groups.length} onclick={() => onfoldall(keys, !allFolded)} title="Fold every group away, or open them all again">{allFolded ? "Expand all" : "Collapse all"}</button>
   </div>
@@ -191,7 +182,7 @@
   </div>
   {#if body}{@render body()}{:else}
   <div class="scroll" use:listKeys={{ editor, name }} bind:this={scrollBox}>
-    {#if prefs.compact && shown.length}
+    {#if shown.length}
       <!-- Its columns named (v0.9 E318), where it's wide enough for a row to be one line; its box ticks every one shown. -->
       {@const allOn = shown.every(ticked)}
       <div class="colhead">
@@ -402,8 +393,8 @@
   .shrink3 .third {
     min-width: 0;
   }
-  /* Compact (v0.9 E318): narrow, two lines a row, its tag, third cell and mark, then its words; wide, one line in
-     columns, lined up row to row under their names. */
+  /* Always so since v0.9 E428 (once *Compact*, E318's): narrow, two lines a row, its tag, third cell and mark, then its
+     words; wide enough, one line in columns, lined up row to row under their names. */
   .plist {
     container-type: inline-size;
   }

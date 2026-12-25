@@ -3,8 +3,8 @@
   /**
    * *Devices…* (v0.8 E114, docs/design-device-management.md): one window, two tabs. *Project* lists the
    * project's devices, *Library* the shared library's, on the one parent list (v0.9 E415, E383): a row a device,
-   * grouped by what it suits, with a search, its filters as chips with counts, a kind drop-down, *Sort by* and
-   * *Compact* (P21), its columns named. Picking a row opens the device's page, as the property grid's rows, where
+   * grouped by what it suits, with a search, its filters as chips with counts, a kind drop-down and *Sort by*, a device
+   * a line under its columns' names where the list is wide enough (v0.9 E428: no *Compact* toggle). Picking a row opens the device's page, as the property grid's rows, where
    * it's edited in the place it lives. A device and its twin on the other side (the same serial) are brought
    * together only by hand: each sync shows its rundown first (`RundownDialog`).
    *
@@ -98,21 +98,21 @@
   type Col = "name" | "maker" | "size" | "used" | "status" | DeviceCol;
   const KIND_COLS = new Set<string>(Object.keys(DEVICE_COL_LABELS));
   /**
-   * Its order and *Compact* (v0.9 E415, P17, P21), kept on this machine, never in the project: by name, or the most
-   * used first, the same again reversing it; *Compact* on to start, as Parts' (v0.9 E363).
+   * Its order (v0.9 E415, P17), kept on this machine, never in the project: by name, or the most used first, the same
+   * again reversing it.
    */
   const PREFS = "ferrule.devicesList";
   const SORTS = [
     { key: "name", label: "Name", hint: "By its name, numbers as numbers" },
     { key: "used", label: "Most used", hint: "The most used first, then by name" },
   ] as const;
-  type Prefs = { sort: string; desc: boolean; compact: boolean };
+  type Prefs = { sort: string; desc: boolean };
   function loadPrefs(): Prefs {
     try {
       const v = JSON.parse(localStorage.getItem(PREFS) ?? "{}");
-      return { sort: SORTS.some((x) => x.key === v.sort) ? v.sort : "name", desc: v.desc === true, compact: v.compact !== false };
+      return { sort: SORTS.some((x) => x.key === v.sort) ? v.sort : "name", desc: v.desc === true };
     } catch {
-      return { sort: "name", desc: false, compact: true };
+      return { sort: "name", desc: false };
     }
   }
   let prefs: Prefs = $state(loadPrefs());
@@ -252,7 +252,7 @@
     editor.devicePick = tab === "project" ? { device: id } : { libDevice: id };
   }
   const tick = (id: string, on: boolean) => (ticks = on ? [...new Set([...ticks, id])] : ticks.filter((t) => t !== id));
-  /** A group's box, or Compact's over every row shown (v0.9 E325): those rows ticked, or let go. */
+  /** A group's box, or the column head's over every row shown (v0.9 E325): those rows ticked, or let go. */
   const tickKeys = (keys: string[], on: boolean) => (ticks = on ? [...new Set([...ticks, ...keys])] : ticks.filter((t) => !keys.includes(t)));
   /**
    * A row clicked (P18, v0.9 E415 on the parent list): its page opened; with Ctrl, ticked or unticked; with Shift, the
@@ -450,9 +450,10 @@
         <!-- Plain (v0.9 E331, P13): making one changes nothing yet, as New plant and + Network are plain. -->
         <button disabled={busy} onclick={addDevice} title={tab === "project" ? "A device made in this project, picked to edit here" : "A device made in the library, picked to edit here"}>New device</button>
       </div>
-      <!-- On the one parent list (v0.9 E415, E383), as Parts' is: its head (*Sort by*, the kind, *Compact* and *Collapse
-           all*), the search and its filters as chips with counts (P2), its rows under their kinds' headings (P3), on one
-           line in columns named Name, Description, Used by and Check where *Compact* is on (P21; *Description* ruled 07:21). -->
+      <!-- On the one parent list (v0.9 E415, E383), as Parts' is: its head (*Sort by*, the kind and *Collapse all*), the
+           search and its filters as chips with counts (P2), its rows under their kinds' headings (P3), on one line in
+           columns named Name, Description, Used by and Check where the list is wide enough (v0.9 E428, P21; *Description*
+           ruled 07:21). -->
       <div class="dlist">
         <DesignList
           {editor}
@@ -466,8 +467,6 @@
           {prefs}
           sorts={SORTS}
           onsort={sortBy}
-          oncompact={(on) => ((prefs = { ...prefs, compact: on }), savePrefs())}
-          compactTitle="One line a device, the columns named"
           folded={(k) => folded.includes(k)}
           onfold={(k) => (folded = folded.includes(k) ? folded.filter((x) => x !== k) : [...folded, k])}
           onfoldall={(ks, f) => (folded = f ? [...ks] : [])}
@@ -620,7 +619,7 @@
   /* A list and a page (v0.8 E266). */
   .split {
     display: grid;
-    /* The list wide enough for *Compact*'s columns (v0.9 E415), the page beside it. */
+    /* The list wide enough for its columns on one line (v0.9 E415, E428), the page beside it. */
     grid-template-columns: minmax(380px, 1fr) minmax(460px, 1.1fr);
     gap: 14px;
     height: min(76vh, 800px);

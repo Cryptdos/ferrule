@@ -1,5 +1,4 @@
 <script lang="ts">
-  import CompactSwitch from "./CompactSwitch.svelte";
   import { listKeys, onHead, foldOnClick, revealPicked } from "../listkeys";
   import { asTag } from "../tagbox";
   import { suitsKind } from "../../core/devices";
@@ -315,23 +314,6 @@
     if (!editor.networkRow) return;
     void settled().then(() => document.querySelector(".nview .addr tr.picked")?.scrollIntoView({ block: "nearest" }));
   });
-  /** *Compact* (v0.9 E367), on to start (E363), kept on this machine: a row on one line. */
-  const COMPACT = "ferrule.netList.compact";
-  let compact = $state(((): boolean => {
-    try {
-      return localStorage.getItem(COMPACT) !== "0";
-    } catch {
-      return true;
-    }
-  })());
-  function setCompact(on: boolean) {
-    compact = on;
-    try {
-      localStorage.setItem(COMPACT, on ? "1" : "0");
-    } catch {
-      /* kept for this session only */
-    }
-  }
   /**
    * *Diagram | Grid* in Network's head (v0.9 E420): the grid a view of its own, the whole width, kept on this machine;
    * its search, its chips with counts (board 2: *From the drawing*, *Design only*, *Check*) and its groups folding.
@@ -416,13 +398,13 @@
       <span class="grow"></span>
       {@render viewSwitch()}
     </div>
-    <div class="scroll" class:compact use:listKeys={{ editor, name: "Networks" }} bind:this={scrollBox}>
+    <!-- A row on one line where the list is wide enough, two where it's narrow, as Equipment's (v0.9 E428, ruled 25 Dec
+         2026, 08:51; once E367's *Compact*, a toggle). -->
+    <div class="scroll" use:listKeys={{ editor, name: "Networks" }} bind:this={scrollBox}>
       <!-- Its Check chip (v0.8 E348): only what Check flags. -->
       <div class="chiprow" role="group" aria-label="Show">
         <button class="lchip" class:on={!onlyCheck} onclick={() => (onlyCheck = false)}>All</button>
         <button class="lchip" class:on={onlyCheck} onclick={() => (onlyCheck = true)} title="The networks and equipment Check flags">Check {flaggedNets}</button>
-        <span class="grow"></span>
-        <CompactSwitch checked={compact} onchange={setCompact} />
       </div>
       <!-- Its headings fold as every list's (v0.9 E307, R54's P3 and P16): a click anywhere on one, lit on hover. -->
       <div class="ghead" role="button" tabindex="-1" aria-expanded={!listFolded.includes("nets")} title={listFolded.includes("nets") ? "Show them" : "Fold it away"} onclick={onHead(() => foldList("nets"))} onkeydown={() => {}}><span class="fold" aria-hidden="true">{listFolded.includes("nets") ? "▸" : "▾"}</span> Networks · {nets.length}</div>
@@ -946,32 +928,38 @@
     width: 12px;
   }
   /* A row (v0.8 E348): its name and count on top, what it is under; the picked one tinted, an accent edge. */
-  /* Compact (v0.9 E367): a row on one line: its name, what it is, its count, its mark. */
-  .compact .row {
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
-    padding-top: 3px;
-    padding-bottom: 3px;
+  /* Wide enough, a row on one line: its name, what it is, its count, its mark (v0.9 E428, as E367's *Compact* was);
+     narrower, its name and count on top, what it is under, as Equipment's rows go (v0.9 E318). */
+  .scroll {
+    container-type: inline-size;
   }
-  .compact .row > strong {
-    grid-column: 1;
-    grid-row: 1;
-    white-space: nowrap;
-  }
-  .compact .row > .dim:not(.n) {
-    grid-column: 2 !important;
-    grid-row: 1;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .compact .row > .dim.n {
-    grid-column: 3;
-    grid-row: 1;
-    white-space: nowrap;
-  }
-  .compact .row > .pt-dot {
-    grid-column: 4;
-    grid-row: 1;
+  @container (min-width: 320px) {
+    .scroll .row {
+      grid-template-columns: auto minmax(0, 1fr) auto auto;
+      padding-top: 3px;
+      padding-bottom: 3px;
+    }
+    .scroll .row > strong {
+      grid-column: 1;
+      grid-row: 1;
+      white-space: nowrap;
+    }
+    .scroll .row > .dim:not(.n) {
+      grid-column: 2 !important;
+      grid-row: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .scroll .row > .dim.n {
+      grid-column: 3;
+      grid-row: 1;
+      white-space: nowrap;
+    }
+    .scroll .row > .pt-dot {
+      grid-column: 4;
+      grid-row: 1;
+    }
   }
   .row {
     display: grid;
