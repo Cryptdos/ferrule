@@ -10,7 +10,8 @@
 import { partDriven } from "./drives";
 import type { GridOption, GridRow } from "./grid";
 import type { Element, ParamValue, Project } from "./model";
-import { isBar, paramApplies, requireSymbol, type ParamDef } from "./symbols";
+import { HIGHLIGHT_COLOURS, isBar, paramApplies, requireSymbol, type ParamDef } from "./symbols";
+import { swatchCss } from "./wirecolours";
 import { drivenText } from "./drives";
 
 /** A row's id for a setting of its kind's. */
@@ -92,6 +93,18 @@ export function smallRange(p: ParamDef, el: Element, held?: ParamValue): GridOpt
   return figs.sort((a, b) => a - b).map((n) => ({ value: String(n), label: String(n) }));
 }
 
+/**
+ * A colour setting's swatch (v0.9 E435): a lamp's or a rail's core colour as its code draws, a highlight's as it's
+ * drawn; undefined where a setting isn't a colour or the choice has none (*None*).
+ */
+export function paramSwatch(el: Pick<Element, "symbol">, p: Pick<ParamDef, "key">, value: string): string | undefined {
+  if (p.key !== "colour") return undefined;
+  if (el.symbol === "highlight") return HIGHLIGHT_COLOURS.find((c) => c.value === value)?.css;
+  return swatchCss(value);
+}
+/** A colour setting is the grid's colour editor (v0.9 E435): its list shows each choice's swatch, as a supply's does. */
+const colourEditor = (el: Pick<Element, "symbol">, p: ParamDef, options: GridOption[]): GridRow["editor"] => ({ kind: "colour", options: options.map((o) => ({ ...o, ...(paramSwatch(el, p, o.value) ? { swatch: paramSwatch(el, p, o.value) } : {}) })) });
+
 /** A setting's value as the grid holds it: a tick's *1* or *0*, the rest as written. */
 const asGrid = (p: ParamDef, v: ParamValue) => (p.type === "bool" ? (v === true ? "1" : "0") : String(v ?? ""));
 
@@ -122,7 +135,7 @@ export function paramRows(project: Project, el: Element, category: string): Grid
     }
     if (el.symbol === "lamp" && p.key === "colour" && dev?.colour) {
       // A lamp's device sets its colour (v0.8 E264, R46): its own is kept under it.
-      out.push({ ...base, value: dev.colour, shown: `${optionLabel(dev.colour) ?? dev.colour} (its device's)`, editor: { kind: "read" }, from: "its device", why: `Its device's colour, set in Devices; its own (${String(v)}) is kept, and back if the device's is cleared or the device changed` });
+      out.push({ ...base, value: dev.colour, shown: `${optionLabel(dev.colour) ?? dev.colour} (its device's)`, editor: { kind: "read" }, ...(paramSwatch(el, p, dev.colour) ? { swatch: paramSwatch(el, p, dev.colour) } : {}), from: "its device", why: `Its device's colour, set in Devices; its own (${String(v)}) is kept, and back if the device's is cleared or the device changed` });
       continue;
     }
     const dv = driven.get(p.key);
@@ -145,7 +158,7 @@ export function paramRows(project: Project, el: Element, category: string): Grid
       out.push({ ...base, value: asGrid(p, v), editor: { kind: "tick" }, ...from });
     } else if (p.type === "select") {
       const options = (p.optionsFor?.(el) ?? p.options ?? []).map((o) => ({ value: o.value, label: o.label }));
-      out.push({ ...base, value: String(v), editor: chooserFor(options), ...from });
+      out.push({ ...base, value: String(v), editor: p.key === "colour" ? colourEditor(el, p, options) : chooserFor(options), ...from });
     } else if (p.type === "number") {
       const figs = smallRange(p, el, v);
       out.push({ ...base, value: String(Number(v)), editor: figs ? { kind: "choices", options: figs } : { kind: "number", min: p.min, max: p.max, step: p.step?.(el) ?? 1, live: true }, ...from });
@@ -191,7 +204,7 @@ export function sharedRows(project: Project, sel: Element[], category = ""): Gri
     if (p.type === "select") {
       const each = p.optionsFor ? sel.map((el) => new Set(p.optionsFor!(el).map((o) => o.value))) : [];
       const options = (p.optionsFor?.(first) ?? p.options ?? []).filter((o) => each.every((x) => x.has(o.value))).map((o) => ({ value: o.value, label: o.label }));
-      return { ...base, editor: chooserFor(options) };
+      return { ...base, editor: p.key === "colour" ? colourEditor(first, p, options) : chooserFor(options) };
     }
     if (p.type === "number") {
       const figs = smallRange(p, first, vs.find((v) => !smallRange(p, first)?.some((o) => o.value === String(v))));

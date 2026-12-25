@@ -9,7 +9,8 @@ const grid = web("PropGrid.svelte");
 describe("v0.9 E431: a value cut short shows the whole of it on hover", () => {
   test("every editor of the grid carries its whole value as its hover: words, a number, a combo, a drop-down, a read value", () => {
     expect(grid).toContain('const whole = (r: GridRow) => (r.mixed ? "(mixed)" : optionLabel(r));');
-    expect(grid.match(/title=\{whole\(r\)\}/g)?.length).toBe(5);
+    // The colour list's box too, since v0.9 E435.
+    expect(grid.match(/title=\{whole\(r\)\}/g)?.length).toBe(6);
     expect(grid).toContain('<button type="button" class="coll" title={r.shown ?? r.value}');
   });
   test("a read row's whole is what it shows; a drop-down's its option's words; a number's with its unit", () => {

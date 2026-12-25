@@ -10,8 +10,9 @@
    */
   import type { Snippet } from "svelte";
   import { gridCategories, gridSearch, gridSorted, optionLabel, type GridMark, type GridOption, type GridRow, optionGroups } from "../../core/grid";
-  import { popAt } from "../popat";
+  import { keepIn, popAt } from "../popat";
   import { portal } from "../portal";
+  import { dismiss } from "../dismiss";
 
   let {
     rows,
@@ -150,6 +151,19 @@
   }
   /** A value in full, for its hover (v0.9 E431): every value the grid cuts short shows the whole of it there. */
   const whole = (r: GridRow) => (r.mixed ? "(mixed)" : optionLabel(r));
+  /**
+   * A colour's list (v0.9 E435, as a supply's): its swatch at rest and beside each in its list, which a browser's drop-down
+   * can't draw, under its headings; on the page's body and kept in the window (E436), closed by a pick, Esc or a click off it.
+   */
+  let swOpen = $state("");
+  let swAnchor = $state<HTMLElement | undefined>();
+  let swList = $state<HTMLElement | undefined>();
+  function openSw(r: GridRow, from: HTMLElement) {
+    picked = r.id;
+    if (swOpen === r.id) return void (swOpen = "");
+    swAnchor = from;
+    swOpen = r.id;
+  }
   /** The bar's step for a value, and back. */
   const stepOf = (r: GridRow & { editor: { kind: "steps" } }) => Math.max(0, r.editor.options.findIndex((o) => o.value === r.value));
 </script>
@@ -217,9 +231,17 @@
         <button type="button" class="drop" class:open={dropped === r.id} tabindex="-1" title="Pick from its list" aria-label="{r.label}: pick from its list" onmousedown={(ev) => ev.preventDefault()} onclick={(ev) => { picked = r.id; typed = null; if (dropped === r.id) dropped = ""; else openList(r, ev.currentTarget); document.getElementById(comboId(r))?.focus(); }}>▾</button>
       {/if}
     </span>
-  {:else if e.kind === "select" || e.kind === "colour"}
+  {:else if e.kind === "colour"}
+    {@const now = e.options.find((o) => o.value === r.value)}
     <span class="box">
-      {#if e.kind === "colour" && !r.mixed}{@const sw = e.options.find((o) => o.value === r.value)?.swatch}{#if sw}<span class="swatch" style:background={sw}></span>{/if}{/if}
+      <button type="button" class="swbtn" title={whole(r)} aria-label={r.label} aria-haspopup="listbox" aria-expanded={swOpen === r.id} onfocus={() => (picked = r.id)} onclick={(ev) => openSw(r, ev.currentTarget.parentElement ?? ev.currentTarget)}>
+        {#if !r.mixed}{#if now?.swatch}<span class="swatch" style:background={now.swatch}></span>{:else}<span class="swatch none"></span>{/if}{/if}
+        <span class="swtxt">{r.mixed ? "(mixed)" : (now?.label ?? r.value)}</span>
+        <span class="caret">▾</span>
+      </button>
+    </span>
+  {:else if e.kind === "select"}
+    <span class="box">
       <select class="in" value={r.mixed ? "\u0000" : r.value} title={whole(r)} aria-label={r.label} onfocus={() => (picked = r.id)} onchange={(ev) => commit(r, ev.currentTarget.value)}>
         {#if r.mixed}<option value={"\u0000"} disabled>(mixed)</option>{/if}
         <!-- Under their headings where they have them (a plate's symbols, v0.9 E414); bare where they don't. -->
@@ -279,6 +301,7 @@
   {:else if e.kind === "collection"}
     <button type="button" class="coll" title={r.shown ?? r.value} aria-expanded={!!open[r.id]} onfocus={() => (picked = r.id)} onclick={() => (open[r.id] = !open[r.id])}>{open[r.id] ? "▾" : "▸"} {r.shown ?? r.value}</button>
   {:else}
+    {#if r.swatch && !r.mixed}<span class="swatch" style:background={r.swatch}></span>{/if}
     <span class="read" class:mixed={r.mixed} class:alert={r.alert} title={whole(r)}>{r.mixed ? "(mixed)" : (r.shown ?? r.value)}</span>
   {/if}
   {#if r.hint}<span class="hint" title={r.hint} aria-label={r.hint}>ⓘ</span>{/if}
@@ -321,6 +344,18 @@
       {#if !list.length}<span class="nomatch">Nothing in its list matches: what's typed is kept.</span>{/if}
     </div>
   {/if}
+  {#if r.editor.kind === "colour" && swOpen === r.id}
+    <div class="swlist" role="listbox" aria-label="{r.label}: its list" style={popAt(swAnchor, 320)} use:portal use:keepIn bind:this={swList}>
+      {#each optionGroups(r.editor.options) as g, gi (gi)}
+        {#if g.name}<div class="swgroup">{g.name}</div>{/if}
+        {#each g.options as o (o.value)}
+          <button type="button" role="option" aria-selected={!r.mixed && o.value === r.value} class:on={!r.mixed && o.value === r.value} class:sub={!!g.name} disabled={!!o.off} title={o.off ?? o.label} onclick={() => ((swOpen = ""), commit(r, o.value))}>
+            {#if o.swatch}<span class="swatch" style:background={o.swatch}></span>{:else}<span class="swatch none"></span>{/if}<span>{o.label}</span>
+          </button>
+        {/each}
+      {/each}
+    </div>
+  {/if}
   {#if r.editor.kind === "held" && r.editor.wide}
     <div class="wide" class:indent={r.indent} role="presentation" onfocusin={() => (picked = r.id)} onclick={() => (picked = r.id)}>{@render held?.(r)}</div>
   {/if}
@@ -329,7 +364,7 @@
   {/if}
 {/snippet}
 
-<div class="grid" role="grid" aria-label={label}>
+<div class="grid" role="grid" aria-label={label} use:dismiss={{ isOpen: () => !!swOpen, close: () => (swOpen = ""), also: () => [swList] }}>
   {#if of}
     <select class="of" value={of.value} aria-label="What it's of" onchange={(e) => onstep?.(e.currentTarget.value)}>
       {#each of.options as o (o.value)}<option value={o.value}>{o.label}</option>{/each}
@@ -729,11 +764,93 @@
   .box .swatch {
     margin-left: 4px;
   }
+  /* A colour's box (v0.9 E435): plain until hovered, as every editor; its swatch, its words cut short, its ▾. */
+  .swbtn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1;
+    min-width: 0;
+    height: 20px;
+    padding: 0 4px 0 0;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font-size: 12px;
+    text-align: left;
+  }
+  .swtxt {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .caret {
+    flex: none;
+    font-size: 10px;
+    color: var(--text-3);
+  }
+  .swatch.none {
+    border-style: dashed;
+    background: transparent;
+  }
+  .value > .swatch {
+    margin-left: 4px;
+  }
+  /* A colour's list, its swatches beside each, under its headings (v0.9 E435). */
+  .swlist {
+    z-index: var(--z-popup);
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+    padding: 3px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    box-shadow: 0 6px 16px var(--shadow);
+    font-size: 12px;
+  }
+  .swlist button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+    height: 22px;
+    padding: 0 8px;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    background: none;
+    color: var(--text);
+    font-size: 12px;
+    text-align: left;
+    white-space: nowrap;
+  }
+  .swlist button.sub {
+    padding-left: 16px;
+  }
+  .swlist button:hover:not(:disabled) {
+    background: var(--hover);
+  }
+  .swlist button.on {
+    border-color: var(--accent);
+    font-weight: 600;
+  }
+  .swlist button:disabled {
+    color: var(--text-3);
+  }
+  .swgroup {
+    padding: 5px 8px 1px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-2);
+  }
+  /* Round, as a wire's and a supply's swatches are (v0.9 E435). */
   .swatch {
     width: 12px;
     height: 12px;
     border: 1px solid var(--line-strong);
-    border-radius: 2px;
+    border-radius: 50%;
     flex: none;
   }
   /* A selection row (ruled 06:46): its options plain, a box round only the one picked. */

@@ -10,7 +10,7 @@
 export interface GridOption {
   value: string;
   label: string;
-  /** A swatch's colour, for a colour editor (any CSS colour). */
+  /** A swatch's colour, for a colour editor (any CSS background: a colour, or green-yellow's two halves, v0.9 E435). */
   swatch?: string;
   /** Why it can't be picked, where it can't: shown greyed, with this on hover. */
   off?: string;
@@ -45,6 +45,7 @@ export type GridEditor =
   | { kind: "choices"; options: GridOption[] }
   /** Steps along a bar (*Size*, 2.5 to 35 mm²). */
   | { kind: "steps"; options: GridOption[]; unit?: string }
+  /** A colour picked from a list, its swatch at rest and beside each in its list (v0.9 E435, as a supply's), under headings. */
   | { kind: "colour"; options: GridOption[] }
   /**
    * A combo (v0.9 E414, E415, ruled 25 Dec 2026, 06:26): typed as any figure or words, or picked from its list, a list
@@ -111,6 +112,8 @@ export interface GridRow {
   marks?: GridMark[];
   /** Indented under the row before (a collection's rows, a stacked level's). */
   indent?: boolean;
+  /** A swatch before a read value (a lamp's colour its device sets, v0.9 E435): any CSS background. */
+  swatch?: string;
   /** A value that's a fault (*over Q1-5 by 10.3 mm*, v0.9 E410): shown in the error colour. */
   alert?: boolean;
   /** A value still to set before it's checked (*AC, DC or Either*, v0.9 E415): its label and hint in amber. */
