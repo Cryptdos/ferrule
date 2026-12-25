@@ -311,9 +311,10 @@ describe("E153: the interface", () => {
     expect(readFileSync("src/web/partkeys.ts", "utf8")).toContain('tool: "ga-pan"');
     // A category of its page's grid since v0.9 E415.
     expect(readFileSync("src/web/components/DeviceProps.svelte", "utf8")).toContain('c = "Pan assembly";');
-    expect(readFileSync("src/web/components/Props.svelte", "utf8")).toContain("{barSaid(panOf(editor.project, on.asm), on.hole)}");
+    // Its bar and hole said in its row's why, as the grid's (v0.9 E414).
+    expect(readFileSync("src/web/components/Props.svelte", "utf8")).toContain("why: `${barSaid(panOf(proj, on.asm), on.hole)}.`");
     // Its way, set there since v0.9 E277.
-    expect(readFileSync("src/web/components/Props.svelte", "utf8")).toContain("editor.apply((p) => setPanWay(p, one.id, v || null))");
+    expect(readFileSync("src/web/components/Props.svelte", "utf8")).toContain("return editor.apply((p) => setPanWay(p, eid, value || null));");
     expect(readFileSync("src/web/components/ProjectDialog.svelte", "utf8")).toContain("Show pan ways");
   });
 });

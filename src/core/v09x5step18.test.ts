@@ -84,7 +84,8 @@ describe("v0.9 E199 and E201", () => {
   test("a button whose device isn't Illuminated says so on its Device line, and is greyed in a lamp's list with the same words", () => {
     const b = read("web/components/Props.svelte");
     expect(b).toContain("{#if notLit(one)}");
-    expect(b).toContain("disabled={notLit(x.b) && x.b.id !== master?.el.id}");
+    // Its list a row's drop-down (v0.9 E414): one not illuminated greyed (an option off), with the same words.
+    expect(b).toContain('...(notLit(x.b) && x.b.id !== master?.el.id ? { off: "Its device isn\'t ticked Illuminated" } : {})');
     expect(b.match(/Not illuminated</g)!.length).toBe(1);
     expect(b).toContain('": Not illuminated"');
   });

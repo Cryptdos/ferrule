@@ -5,18 +5,17 @@ const src = (f: string) => readFileSync(new URL(`./components/${f}`, import.meta
 
 describe("v0.9 E35: the Mounting list closes on a click beside it", () => {
   const ga = src("GaProps.svelte");
-  test("its label is its word alone, tied to the list, so a click beside it in Properties doesn't reach the list", () => {
-    expect(ga).toContain('<div class="field">\n        <label for="{uid}-mount">Mounting</label>');
-    expect(ga).toContain('<select id="{uid}-mount" value={one.mount ?? ""}');
-    // No label holds it: a label round it sent a click beside the word, off the list, to the list, opening it again.
-    const labels = [...ga.matchAll(/<label\b[^>]*>([\s\S]*?)<\/label>/g)].map((m) => m[1]!);
-    expect(labels.some((b) => b.includes("one.mount ?? \"\""))).toBe(false);
-    expect(ga).toContain("const uid = $props.id();");
+  const grid = src("PropGrid.svelte");
+  // Since v0.9 E414 a row of the property grid: its word in the row's label cell, the list in its value's, apart.
+  test("its label is its word alone, apart from the list, so a click beside it in Properties doesn't reach the list", () => {
+    expect(ga).toContain('add({ id: "mount", category: c, label: "Mounting", value: it.mount ?? "", editor: { kind: "select"');
+    // No label holds a grid's list: a label round it sent a click beside the word, off the list, to the list, opening it again.
+    const labels = [...grid.matchAll(/<label\b[^>]*>([\s\S]*?)<\/label>/g)].map((m) => m[1]!);
+    expect(labels.some((b) => b.includes("<select"))).toBe(false);
+    expect(grid).toContain('<select class="in" value={r.mixed ? "\\u0000" : r.value} aria-label={r.label}');
   });
-  test("laid out as the labels around it: the word over the list, the list across", () => {
-    expect(ga).toMatch(/\.field \{\s*display: flex;\s*flex-direction: column;\s*gap: 2px;\s*font-size: 12px;\s*\}/);
-    expect(ga).toMatch(/\.field select \{\s*width: 100%;/);
-    // The word only as wide as it is: a label stretched across its box would take a click beside it.
-    expect(ga).toMatch(/\.field > label \{\s*align-self: flex-start;\s*\}/);
+  test("laid out as the rows around it: its word in the label column, the list across the value column", () => {
+    expect(grid).toContain('{:else if e.kind === "select" || e.kind === "colour"}');
+    expect(ga).toContain('<div class="gagrid"><PropGrid rows={gaRows}');
   });
 });

@@ -73,7 +73,8 @@ describe("v0.9 E1 (step 1c): the readers, the export and the examples", () => {
 
   test("SOURCE: Export layouts… on Layout's bar, asked its tick; the print page and the PDF route", () => {
     const view = src("components/EditorView.svelte");
-    expect(view).toContain('label="Export layouts…"');
+    // An item of Panel's *Export* menu since v0.9 E427.
+    expect(view).toContain('{ key: "layouts", label: "Layouts…", hint:');
     expect(view).toContain("With their dimensions and notes");
     expect(src("components/PrintView.svelte")).toContain("layoutsToExport(project, layouts === \"notes\"");
     const app = readFileSync(new URL("../server/app.ts", import.meta.url), "utf8");

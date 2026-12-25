@@ -7,7 +7,9 @@ const read = (f: string) => readFileSync(f, "utf8");
 describe("v0.9 E368", () => {
   test("from a plant's part in Draft and from its page in Equipment, to its row on its network", () => {
     const props = read("src/web/components/Props.svelte");
-    expect(props).toMatch(/\{#if onNet\}<button class="goto-plant"[^>]*onclick=\{\(\) => editor\.goToNetwork\(item\.id, onNet\)\}>Go to network<\/button>\{\/if\}/);
+    // Its row, a link (v0.9 E414: the property grid's), where it's on a network.
+    expect(props).toContain('if (item && onNet) add({ id: "gotoNetwork", category: c, label: "Its network", value: "Go to network", editor: { kind: "link", to: "gotoNetwork" }');
+    expect(props).toContain("if (item && onNet) editor.goToNetwork(item.id, onNet);");
     expect(read("src/web/components/PlantPage.svelte")).toContain("editor.goToNetwork(plant.id, onNet)");
     const ed = read("src/web/editor.svelte.ts");
     expect(ed).toMatch(/goToNetwork\(plantId: string, netId: string\): void \{\s*this\.mode = "design";\s*this\.designView = "network";\s*this\.networkPick = netId;\s*this\.networkRow = plantId;/);

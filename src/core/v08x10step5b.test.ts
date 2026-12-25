@@ -85,8 +85,12 @@ describe("E254: picked, the thread and the ways; nothing sized by hand", () => {
     expect("thick" in again).toBe(false);
   });
   test("Properties: Thread and Ways, no length, width or thickness box; no handle to drag", () => {
-    expect(props).toContain("<label>Thread");
-    expect(props).toContain("<label>Ways<input");
+    // Rows of the grid (v0.9 E414): its thread a selection row, its ways a number; its size read, from them.
+    expect(props).toContain('add({ id: "thread", category: c, label: "Thread", value: z.hole, editor: chooserFor(EARTH_BAR_THREADS.map((t) => gopt(t, t)))');
+    expect(props).toContain('add({ id: "points", category: c, label: "Ways", value: String(z.points), editor: { kind: "number", min: EARTH_BAR_WAYS[0], max: EARTH_BAR_WAYS[1], step: 1 }');
+    expect(props).toContain('add({ id: "barSize", category: c, label: "Size", value: `${z.length} × ${z.width} mm`, editor: { kind: "read" }');
+    // No width or height rows for it: its size is its thread's and its ways'.
+    expect(props).toContain('if (it.kind === "frame" || it.kind === "earthbar") {');
     expect(props).not.toMatch(/Thickness \(mm\)|sizeEarthBar|Length \(mm\), from its points/);
     // A strip's drag handle went with the strip item (v0.9 E397): its blocks are its rail's.
     expect(canvas).toContain('it.kind === "earthbar" || doorDevicePart(editor.project, it) || partDeviceSize(editor.project, it))) return null;');

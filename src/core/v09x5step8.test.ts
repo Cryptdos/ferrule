@@ -44,7 +44,8 @@ describe("v0.9 E185: a pan's ways are numbered odd on the left, even on the righ
     expect(barSaid(PAN_START, 30)).toBe("N and E: hole 30, past the end of its bars");
   });
   test("Properties says a breaker's bar and hole", () => {
-    expect(read("web/components/Props.svelte")).toContain("On {panName(on.asm)} at {on.name}. {barSaid(panOf(editor.project, on.asm), on.hole)}.");
+    // Its row, *On*, its bar and hole its why (v0.9 E414: the grid's).
+    expect(read("web/components/Props.svelte")).toContain('add({ id: "panOn", category: c, label: "On", value: `${panName(on.asm)} at ${on.name}`, editor: { kind: "read" }, why: `${barSaid(panOf(proj, on.asm), on.hole)}.` });');
   });
   test("KS-01's PAN1: 2TP on the right, 5TP on the left, third down", () => {
     const { project: p, ga } = buildKs01(null);

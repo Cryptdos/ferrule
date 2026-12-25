@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { asTag } from "../tagbox";
   /**
    * The property grid (v0.9 E404, ruled 23 Dec 2026: built once, as a general component). It knows nothing of what it's
    * of: it takes rows (`src/core/grid.ts`), each a category, a label, a value, an editor and a mark, and says what's
@@ -8,7 +9,7 @@
    * the right; several picked, *(mixed)* where they differ.
    */
   import type { Snippet } from "svelte";
-  import { gridCategories, gridSearch, gridSorted, optionLabel, type GridMark, type GridOption, type GridRow } from "../../core/grid";
+  import { gridCategories, gridSearch, gridSorted, optionLabel, type GridMark, type GridOption, type GridRow, optionGroups } from "../../core/grid";
   import { popAt } from "../popat";
   import { portal } from "../portal";
 
@@ -25,6 +26,7 @@
     ondroprow,
     onpicture,
     held,
+    onlive,
     label = "Properties",
   }: {
     rows: GridRow[];
@@ -48,6 +50,8 @@
     onpicture?: (id: string, act: { add: File[] } | { remove: string }) => void;
     /** A held row's editor, the caller's (v0.9 E414, E415): drawn in its value's place, or across it where it's wide. */
     held?: Snippet<[GridRow]>;
+    /** A live number's each step as it's typed or scrolled (v0.9 E223, E414); its change when it's left comes as any row's. */
+    onlive?: (id: string, value: string) => void;
     /** What it's called to a screen reader. */
     label?: string;
   } = $props();
@@ -145,11 +149,28 @@
 {#snippet value(r: GridRow)}
   {@const e = r.editor}
   {#if e.kind === "text"}
-    <input class="ed" type="text" value={r.mixed ? "" : r.value} placeholder={r.mixed ? "(mixed)" : (e.placeholder ?? "")} aria-label={r.label} onfocus={() => (picked = r.id)} onchange={(ev) => commit(r, ev.currentTarget.value)} />
+    <input class="ed" type="text" value={r.mixed ? "" : r.value} placeholder={r.mixed ? "(mixed)" : (e.placeholder ?? "")} aria-label={r.label} oninput={e.tag ? asTag : undefined} onfocus={() => (picked = r.id)} onchange={(ev) => commit(r, ev.currentTarget.value)} />
   {:else if e.kind === "number"}
     <!-- Its unit inside its box (06:46): every editor fills its column to the same edge. -->
     <span class="box">
-      <input class="in" type="number" value={r.mixed ? "" : r.value} placeholder={r.mixed ? "(mixed)" : (e.placeholder ?? "")} min={e.min} max={e.max} step={e.step ?? 1} aria-label={r.label} onfocus={() => (picked = r.id)} onchange={(ev) => commit(r, ev.currentTarget.value)} />
+      <input
+        class="in"
+        type="number"
+        value={r.mixed ? "" : r.value}
+        placeholder={r.mixed ? "(mixed)" : (e.placeholder ?? "")}
+        min={e.min}
+        max={e.max}
+        step={e.step ?? 1}
+        aria-label={r.label}
+        onfocus={() => (picked = r.id)}
+        oninput={(ev) => e.live && onlive?.(r.id, ev.currentTarget.value)}
+        onchange={(ev) => {
+          // Left, or on Enter: kept, and the box shows what's stored (a figure put to its least or its most, v0.9 E223).
+          const box = ev.currentTarget;
+          commit(r, box.value);
+          setTimeout(() => (box.value = r.mixed ? "" : r.value));
+        }}
+      />
       {#if e.unit}<span class="unit">{e.unit}</span>{/if}
     </span>
   {:else if e.kind === "combo"}
@@ -191,7 +212,11 @@
       {#if e.kind === "colour" && !r.mixed}{@const sw = e.options.find((o) => o.value === r.value)?.swatch}{#if sw}<span class="swatch" style:background={sw}></span>{/if}{/if}
       <select class="in" value={r.mixed ? "\u0000" : r.value} aria-label={r.label} onfocus={() => (picked = r.id)} onchange={(ev) => commit(r, ev.currentTarget.value)}>
         {#if r.mixed}<option value={"\u0000"} disabled>(mixed)</option>{/if}
-        {#each e.options as o (o.value)}<option value={o.value} disabled={!!o.off} title={o.off ?? ""}>{o.label}</option>{/each}
+        <!-- Under their headings where they have them (a plate's symbols, v0.9 E414); bare where they don't. -->
+        {#each optionGroups(e.options) as g, gi (gi)}
+          {#if g.name}<optgroup label={g.name}>{#each g.options as o (o.value)}<option value={o.value} disabled={!!o.off} title={o.off ?? ""}>{o.label}</option>{/each}</optgroup>
+          {:else}{#each g.options as o (o.value)}<option value={o.value} disabled={!!o.off} title={o.off ?? ""}>{o.label}</option>{/each}{/if}
+        {/each}
       </select>
     </span>
   {:else if e.kind === "tick"}
@@ -223,18 +248,21 @@
       <span class="stepv">{r.mixed ? "(mixed)" : optionLabel(r)}</span>
     </span>
   {:else if e.kind === "link"}
-    <button type="button" class="link" onfocus={() => (picked = r.id)} onclick={() => ((picked = r.id), onlink?.(e.to))}>{r.shown ?? r.value}{e.act ? "" : " ↗"}</button>
+    <button type="button" class="link" title={r.shown ?? r.value} onfocus={() => (picked = r.id)} onclick={() => ((picked = r.id), onlink?.(e.to))}>{r.shown ?? r.value}{e.act ? "" : " ↗"}</button>
   {:else if e.kind === "notes"}
     <textarea class="ed notes" rows="3" value={r.mixed ? "" : r.value} placeholder={r.mixed ? "(mixed)" : (e.placeholder ?? "")} aria-label={r.label} onfocus={() => (picked = r.id)} onchange={(ev) => commit(r, ev.currentTarget.value)}></textarea>
   {:else if e.kind === "pictures"}
     <span class="pics">
       {#each e.items as p (p.id)}
-        <span class="pic" title={p.name}><a href={p.src} target="_blank" rel="noreferrer" aria-label="Open {p.name}"><img src={p.src} alt={p.name} /></a><button type="button" class="off" title="Take {p.name} off" aria-label="Take {p.name} off" onfocus={() => (picked = r.id)} onclick={() => onpicture?.(r.id, { remove: p.id })}>×</button></span>
+        <!-- Added and taken off only where the caller takes them (onpicture): elsewhere shown, and opened full size (v0.9 E414). -->
+        <span class="pic" title={p.name}><a href={p.src} target="_blank" rel="noreferrer" aria-label="Open {p.name}"><img src={p.src} alt={p.name} /></a>{#if onpicture}<button type="button" class="off" title="Take {p.name} off" aria-label="Take {p.name} off" onfocus={() => (picked = r.id)} onclick={() => onpicture?.(r.id, { remove: p.id })}>×</button>{/if}</span>
       {/each}
-      <label class="add" title="Add pictures from files">
-        + Pictures…
-        <input type="file" accept="image/*" multiple onfocus={() => (picked = r.id)} onchange={(ev) => { const fs = [...(ev.currentTarget.files ?? [])]; ev.currentTarget.value = ""; if (fs.length) onpicture?.(r.id, { add: fs }); }} />
-      </label>
+      {#if onpicture}
+        <label class="add" title="Add pictures from files">
+          + Pictures…
+          <input type="file" accept="image/*" multiple onfocus={() => (picked = r.id)} onchange={(ev) => { const fs = [...(ev.currentTarget.files ?? [])]; ev.currentTarget.value = ""; if (fs.length) onpicture?.(r.id, { add: fs }); }} />
+        </label>
+      {/if}
     </span>
   {:else if e.kind === "held"}
     {#if !e.wide}<span class="held" role="presentation" onfocusin={() => (picked = r.id)}>{@render held?.(r)}</span>{/if}
@@ -258,7 +286,7 @@
     class:picked={picked === r.id}
     class:indent={r.indent}
     class:tall={r.editor.kind === "notes" || r.editor.kind === "pictures"}
-    class:holds={r.editor.kind === "held" && !r.editor.wide}
+    class:holds={(r.editor.kind === "held" && !r.editor.wide) || r.editor.kind === "choices"}
     class:warn={r.warn}
     class:lit={drop}
     role="row"
@@ -715,6 +743,14 @@
   }
   .read.alert {
     color: var(--error);
+  }
+  /* One line, cut short with the whole on hover, as a read value is (a device's long name, v0.9 E414). */
+  .link {
+    min-width: 0;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .link,
   .coll {

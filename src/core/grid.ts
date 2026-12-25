@@ -14,14 +14,32 @@ export interface GridOption {
   swatch?: string;
   /** Why it can't be picked, where it can't: shown greyed, with this on hover. */
   off?: string;
+  /** The heading it's listed under in a drop-down (a plate symbol's *Warning*, *Do this*…, v0.9 E414). */
+  group?: string;
+}
+
+/** A drop-down's options under their headings, in order: each run of one heading together; those with none, bare. */
+export function optionGroups(options: GridOption[]): { name: string; options: GridOption[] }[] {
+  const out: { name: string; options: GridOption[] }[] = [];
+  for (const o of options) {
+    const name = o.group ?? "";
+    const last = out[out.length - 1];
+    if (last && last.name === name) last.options.push(o);
+    else out.push({ name, options: [o] });
+  }
+  return out;
 }
 
 /** What edits a value (18:17's set, built at once so N11 adds rows, not code). */
 export type GridEditor =
-  | { kind: "text"; placeholder?: string }
+  /** Words; `tag`, a tag's box, its capitals and hyphens shown as it's typed (v0.9 E301), as every tag box does. */
+  | { kind: "text"; placeholder?: string; tag?: boolean }
   | { kind: "select"; options: GridOption[] }
-  /** A free figure; `placeholder`, what stands while it's empty (*the panel's 30*, v0.9 E415). */
-  | { kind: "number"; unit?: string; min?: number; max?: number; step?: number; placeholder?: string }
+  /**
+   * A free figure; `placeholder`, what stands while it's empty (*the panel's 30*, v0.9 E415); `live`, set as it's typed or
+   * scrolled as well as when it's left (a part's figures, v0.9 E223, E414), each step said by the grid's `onlive`.
+   */
+  | { kind: "number"; unit?: string; min?: number; max?: number; step?: number; placeholder?: string; live?: boolean }
   | { kind: "tick" }
   /** A few choices as buttons (*Levels* 1 · 2 · 3). */
   | { kind: "choices"; options: GridOption[] }

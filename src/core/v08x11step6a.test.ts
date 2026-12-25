@@ -154,9 +154,11 @@ describe("E291: the fixtures' devices say what their parts are drawn with", () =
 describe("E291: Properties", () => {
   const src = readFileSync(new URL("../web/components/Props.svelte", import.meta.url), "utf8");
   test("a driven setting is greyed at its device's value, a differing one said, and Take the device's offered", () => {
-    expect(src).toContain("partDriven(editor.project, one)");
-    expect(src).toContain("(its device's)");
+    // Its rows (v0.9 E414, partpage.ts): read only at its device's value, □ its device, a differing one in amber.
+    const page = readFileSync(new URL("./partpage.ts", import.meta.url), "utf8");
+    expect(page).toContain("const driven = new Map(partDriven(project, el).map((x) => [x.drive.param, x]));");
+    expect(page).toContain("shown: `${said(dv.value)} (its device's)`");
     expect(src).toContain("Take the device's");
-    expect(src).toContain("takeDevice(p, editor.pageId, id)");
+    expect(src).toContain("return editor.apply((p) => takeDevice(p, pageId, eid));");
   });
 });

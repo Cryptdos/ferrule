@@ -73,8 +73,10 @@ describe("E280: To draw folds away while you place", () => {
 describe("E279, in Layout", () => {
   test("a door device with no device: Devices → opens the Devices window; In Design → still goes where a device is given", () => {
     const ga = web("components/GaProps.svelte");
-    expect(ga).toContain("(dd ? editor.goToDevice(dd.id) : editor.openDevices([]))");
-    expect(ga).toContain("onclick={() => editor.showDevice(rowKey)}");
+    // Links in its rows (v0.9 E414: the grid's): its size's to its device, or the window; its device's to its row in Design.
+    expect(ga).toContain('editor: { kind: "link", to: dd ? `device:${dd.id}` : "devices" }');
+    expect(ga).toContain('if (to === "devices") return editor.openDevices([]);');
+    expect(ga).toContain("return editor.showDevice(x.rowKey);");
   });
 });
 

@@ -82,6 +82,8 @@ describe("v0.9 E221: a plant with one section drawn isn't drawn", () => {
   test("one reading for To draw, Design's list and the plant's page; Place… beside what isn't drawn", () => {
     for (const f of ["PlantList", "PlantPage", "PlantSetUp"]) expect(web(f)).toContain("notDrawn(editor.project, p");
     expect(web("ToDrawView")).toContain("lists.plant.filter((x) => x.left)");
-    expect(web("Props")).toMatch(/not drawn yet<\/span>[\s\S]{0,400}startPlacing\(editor, item\)}>Place…/);
+    // A row of the grid (v0.9 E414): its section *not drawn yet: Place…*, an action in place.
+    expect(web("Props")).toContain('value: "not drawn yet: Place…", editor: { kind: "link", to: "placeOther", act: true }');
+    expect(web("Props")).toContain("if (plantItem && !editor.simulating) startPlacing(editor, plantItem);");
   });
 });

@@ -48,8 +48,9 @@ describe("E92: a part with a device is its device's size", () => {
   });
   test("SOURCE: read only in Properties with its depth, and no corner to drag", () => {
     const g = src("GaProps.svelte");
-    expect(g).toContain("{:else if devSize}");
-    expect(g).toContain("value={devSize.d || \"\"}");
+    // Read rows, □ its device (v0.9 E414: the grid's), its depth among them.
+    expect(g).toContain("} else if (x.devSize) {");
+    expect(g).toContain('add({ id: "d", category: c, label: "Depth", value: String(x.devSize.d || ""), shown: x.devSize.d ? `${x.devSize.d} mm` : "not set", editor: { kind: "read" }, ...from });');
     expect(g).not.toContain("Sized by hand");
     // The last of the things with no corner since a strip's item went (v0.9 E397).
     expect(src("Canvas.svelte")).toContain("|| partDeviceSize(editor.project, it))) return null;");

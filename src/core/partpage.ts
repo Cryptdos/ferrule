@@ -1,0 +1,196 @@
+/**
+ * A part's settings as the property grid's rows (v0.9 E414, N11: ruled 23 Dec 2026, 18:05 and 18:17; 25 Dec, 05:58,
+ * 06:01, 06:26 and 06:46). Each of its kind's settings (its symbol's `params`) is a row, its editor by 05:58's rule: a few
+ * short choices a selection row, a longer list a drop-down, on or off a tick, a free figure a number, words a text; a
+ * value from a list grown from the project (a rating, a strip, a cable) a combo, typed or picked. What its device sets is
+ * read only, □ from its device, and where it changes its terminals and the part's drawn otherwise, said in amber (R46,
+ * R48); what doesn't apply as it's set is read only, as it reads then. Several picked: `gridMerged` over each one's rows,
+ * *(mixed)* where they differ (P18). The grid knows nothing of parts: this is where a part's rows are made.
+ */
+import { partDriven } from "./drives";
+import type { GridOption, GridRow } from "./grid";
+import type { Element, ParamValue, Project } from "./model";
+import { isBar, paramApplies, requireSymbol, type ParamDef } from "./symbols";
+import { drivenText } from "./drives";
+
+/** A row's id for a setting of its kind's. */
+export const paramId = (key: string) => `param:${key}`;
+/** A setting's key from its row's id, or undefined where it isn't one. */
+export const paramKeyOf = (id: string) => (id.startsWith("param:") ? id.slice(6) : undefined);
+
+/**
+ * A few short choices are a selection row (05:58: *Levels 1 · 2 · 3*) only where they fit one line of a narrow panel's
+ * value, about 125 px, each a box with its padding (ruled 25 Dec 2026, 08:24: selections that wrap take too much room, so
+ * they're drop-downs): five at most. More, or longer, a drop-down.
+ */
+export function chooserFor(options: GridOption[]): GridRow["editor"] {
+  const fits = options.length <= 5 && options.reduce((n, o) => n + o.label.length * 7 + 16, 0) <= 125;
+  return fits ? { kind: "choices", options } : { kind: "select", options };
+}
+
+/** The settings shown for a part, as its Properties have always shown them: not hidden, and not where they say they aren't. */
+export function shownParams(el: Element, project: Project): ParamDef[] {
+  const def = requireSymbol(el.symbol);
+  return def.params.filter((x) => !x.hidden && (typeof x.hideOff === "function" ? !x.hideOff(el) : !x.hideOff || paramApplies(x, el, project)));
+}
+
+/** The usual typed ratings a part of its kind takes (generic, R45), offered with those the project's parts have. */
+const RATINGS: Record<string, string[]> = {
+  fuse: ["1A", "2A", "4A", "6A", "10A", "16A"],
+  terminal: ["1A", "2A", "4A", "6A", "10A"],
+  breaker: ["B6A", "B10A", "B16A", "C6A", "C10A", "C16A", "C20A", "C32A"],
+};
+
+/**
+ * A list grown from the project for a setting typed as words (v0.9 E414, ruled 06:26): what the project's other parts of
+ * its kind hold for it (a rating, a strip, a cable), with the usual ones first for a rating; undefined where it has none.
+ */
+export function paramList(project: Project, el: Element, p: ParamDef): GridOption[] | undefined {
+  if (p.type !== "text") return undefined;
+  const fn = el.symbol === "isolator" ? String(el.params.function ?? "isolator") : "";
+  const like = (e: Element) => e.id !== el.id && e.symbol === el.symbol && (el.symbol !== "isolator" || String(e.params.function ?? "isolator") === fn);
+  const held = (key: string) => project.pages.flatMap((pg) => pg.elements.filter(like).map((e) => e.params[key])).filter((v): v is string => typeof v === "string" && !!v.trim());
+  const words = (first: string[], more: string[]) => {
+    const seen = new Set<string>();
+    const out: GridOption[] = [];
+    for (const w of [...first, ...[...more].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))]) {
+      const k = w.trim().toLowerCase();
+      if (!k || seen.has(k)) continue;
+      seen.add(k);
+      out.push({ value: w.trim(), label: w.trim() });
+    }
+    return out;
+  };
+  if (p.key === "rating") return words(RATINGS[el.symbol === "isolator" ? (fn === "breaker" || fn === "rcd" ? "breaker" : "") : el.symbol] ?? [], held("rating"));
+  if (p.key === "strip") {
+    // Every strip the drawing has, a terminal's whatever its kind.
+    const strips = project.pages.flatMap((pg) => pg.elements.filter((e) => e.symbol === "terminal" && e.id !== el.id).map((e) => String(e.params.strip ?? "X1")));
+    return words([], strips);
+  }
+  if (p.key === "cable") return words([], held("cable"));
+  return undefined;
+}
+
+/**
+ * A small range of whole numbers (poles 1 to 4, auxiliaries 0 to 3) is a selection row, as a device's poles are (ruled 25 Dec
+ * 2026, 07:20: *poles can be boxed options*; 05:58: a small fixed set a selection row): each figure in it, and one held
+ * outside it kept beside them. A wider range is a number.
+ */
+export function smallRange(p: ParamDef, el: Element, held?: ParamValue): GridOption[] | undefined {
+  if (p.type !== "number" || p.min === undefined || p.max === undefined || !Number.isInteger(p.min) || !Number.isInteger(p.max) || p.max - p.min > 4 || (p.step?.(el) ?? 1) !== 1) return undefined;
+  const figs = Array.from({ length: p.max - p.min + 1 }, (_, i) => p.min! + i);
+  const h = Number(held);
+  if (held !== undefined && Number.isInteger(h) && !figs.includes(h)) figs.push(h);
+  return figs.sort((a, b) => a - b).map((n) => ({ value: String(n), label: String(n) }));
+}
+
+/** A setting's value as the grid holds it: a tick's *1* or *0*, the rest as written. */
+const asGrid = (p: ParamDef, v: ParamValue) => (p.type === "bool" ? (v === true ? "1" : "0") : String(v ?? ""));
+
+/** A row's value back as the setting holds it. */
+export function paramValue(p: ParamDef, v: string): ParamValue {
+  if (p.type === "bool") return v === "1";
+  if (p.type === "number") return Number(v);
+  return v;
+}
+
+/**
+ * A part's settings as rows, in `category` (v0.9 E414): each as it reads now, its editor by 05:58's rule. What its device
+ * sets reads its device's (□ *its device*); one that changes its terminals and is drawn otherwise says so, amber.
+ */
+export function paramRows(project: Project, el: Element, category: string): GridRow[] {
+  const def = requireSymbol(el.symbol);
+  const driven = new Map(partDriven(project, el).map((x) => [x.drive.param, x]));
+  const dev = el.device ? project.devices?.find((d) => d.id === el.device) : undefined;
+  const out: GridRow[] = [];
+  for (const p of shownParams(el, project)) {
+    const label = p.labelFor?.(el) ?? p.label;
+    const v = el.params[p.key] ?? p.default;
+    const base = { id: paramId(p.key), category, label, ...(p.help ? { why: p.help } : {}) };
+    const optionLabel = (x: ParamValue) => p.options?.find((o) => o.value === String(x))?.label;
+    if (!paramApplies(p, el, project)) {
+      out.push({ ...base, value: "", shown: optionLabel(p.fixed ?? "") ?? p.fixed ?? "–", editor: { kind: "read" }, why: `Doesn't apply to this ${def.name.toLowerCase()} as it's set` });
+      continue;
+    }
+    if (el.symbol === "lamp" && p.key === "colour" && dev?.colour) {
+      // A lamp's device sets its colour (v0.8 E264, R46): its own is kept under it.
+      out.push({ ...base, value: dev.colour, shown: `${optionLabel(dev.colour) ?? dev.colour} (its device's)`, editor: { kind: "read" }, from: "its device", why: `Its device's colour, set in Devices; its own (${String(v)}) is kept, and back if the device's is cleared or the device changed` });
+      continue;
+    }
+    const dv = driven.get(p.key);
+    if (dv) {
+      const said = (x: ParamValue) => optionLabel(x) ?? drivenText(x);
+      const differs = dv.drive.terminals && String(dv.value) !== String(dv.own);
+      out.push({
+        ...base,
+        value: String(dv.value),
+        shown: `${said(dv.value)} (its device's)`,
+        editor: { kind: "read" },
+        from: "its device",
+        why: dv.drive.terminals ? "Its device's, set in Devices: Take the device's draws the part to it" : `Its device's, set in Devices; its own (${said(dv.own)}) is kept, and back if the device's is cleared or the device changed`,
+        ...(differs ? { hint: `Drawn with ${said(dv.own)}: not as its device has it.`, warn: true } : {}),
+      });
+      continue;
+    }
+    const from = el.params[p.key] !== undefined ? { from: "here" } : {};
+    if (p.type === "bool") {
+      out.push({ ...base, value: asGrid(p, v), editor: { kind: "tick" }, ...from });
+    } else if (p.type === "select") {
+      const options = (p.optionsFor?.(el) ?? p.options ?? []).map((o) => ({ value: o.value, label: o.label }));
+      out.push({ ...base, value: String(v), editor: chooserFor(options), ...from });
+    } else if (p.type === "number") {
+      const figs = smallRange(p, el, v);
+      out.push({ ...base, value: String(Number(v)), editor: figs ? { kind: "choices", options: figs } : { kind: "number", min: p.min, max: p.max, step: p.step?.(el) ?? 1, live: true }, ...from });
+    } else {
+      const list = paramList(project, el, p);
+      const placeholder = p.placeholderFor?.(el) ?? p.placeholder;
+      out.push({ ...base, value: String(v ?? ""), editor: list ? { kind: "combo", options: list, ...(placeholder ? { placeholder } : {}) } : { kind: "text", ...(placeholder ? { placeholder } : {}) }, ...from });
+    }
+  }
+  return out;
+}
+
+/**
+ * What several picked parts of one kind share (v0.9 E311, E414): every setting that applies to them all, none a device sets
+ * on any of them, and never a rail's or a block's supply or core colour (each asks whether its wires follow, a bar at a time).
+ */
+export function sharedParamDefs(project: Project, sel: Element[]): ParamDef[] {
+  const def = requireSymbol(sel[0]!.symbol);
+  // A lamp's colour its device sets (v0.8 E264, R46) is its device's, as a driven setting is.
+  const devColour = (el: Element) => el.symbol === "lamp" && !!(el.device && project.devices?.find((d) => d.id === el.device)?.colour);
+  return def.params.filter(
+    (p) =>
+      !p.hidden &&
+      !(isBar(sel[0]) && (p.key === "colour" || p.key === "dist")) &&
+      sel.every((el) => paramApplies(p, el, project) && (typeof p.hideOff !== "function" || !p.hideOff(el))) &&
+      !sel.some((el) => partDriven(project, el).some((d) => d.drive.param === p.key) || (p.key === "colour" && devColour(el))),
+  );
+}
+
+/**
+ * Several picked parts of one kind as one page (v0.9 E311, E414, P18): each setting they share a row, *(mixed)* where they
+ * differ (an empty box's placeholder, a drop-down's first line, a half-ticked box, a selection row with none picked), the
+ * choices those valid for every one of them. A change sets it on them all, as one undo (the caller's).
+ */
+export function sharedRows(project: Project, sel: Element[], category = "Part"): GridRow[] {
+  if (!sel.length) return [];
+  const first = sel[0]!;
+  return sharedParamDefs(project, sel).map((p) => {
+    const vs = sel.map((el) => el.params[p.key] ?? p.default);
+    const alike = vs.every((v) => String(v) === String(vs[0]));
+    const base = { id: paramId(p.key), category, label: p.labelFor?.(first) ?? p.label, value: alike ? asGrid(p, vs[0]!) : "", ...(alike ? {} : { mixed: true }), ...(p.help ? { why: p.help } : {}), ...(sel.some((el) => el.params[p.key] !== undefined) ? { from: "here" } : {}) };
+    if (p.type === "bool") return { ...base, editor: { kind: "tick" as const } };
+    if (p.type === "select") {
+      const each = p.optionsFor ? sel.map((el) => new Set(p.optionsFor!(el).map((o) => o.value))) : [];
+      const options = (p.optionsFor?.(first) ?? p.options ?? []).filter((o) => each.every((x) => x.has(o.value))).map((o) => ({ value: o.value, label: o.label }));
+      return { ...base, editor: chooserFor(options) };
+    }
+    if (p.type === "number") {
+      const figs = smallRange(p, first, vs.find((v) => !smallRange(p, first)?.some((o) => o.value === String(v))));
+      return { ...base, editor: figs ? { kind: "choices" as const, options: figs } : { kind: "number" as const, min: p.min, max: p.max, step: p.step?.(first) ?? 1 } };
+    }
+    const list = paramList(project, first, p);
+    const placeholder = p.placeholderFor?.(first) ?? p.placeholder;
+    return { ...base, editor: list ? { kind: "combo" as const, options: list, ...(placeholder ? { placeholder } : {}) } : { kind: "text" as const, ...(placeholder ? { placeholder } : {}) } };
+  });
+}

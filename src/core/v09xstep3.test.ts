@@ -17,7 +17,9 @@ describe("v0.9 E33: a door handle's Devices → goes to its isolator's device", 
     expect(partDevice(p, handle)?.kind).toBe("isolator");
   });
   test("the cut-out's link uses partDevice, not gaItemDevice (which did nothing for a handle)", () => {
-    expect(props).toContain("onclick={() => pdev && editor.goToDevice(pdev.id)}>Devices →</button>");
+    // Its row a link to its device (v0.9 E414: the grid's), found by partDevice.
+    expect(props).toContain("const pdev = partDevice(proj, it);");
+    expect(props).toContain('editor: { kind: "link", to: pdev ? `device:${pdev.id}` : "devices" }, from: "its device"');
     expect(props).not.toContain("const dd = gaItemDevice(editor.project, one); if (dd) editor.goToDevice(dd.id);");
   });
 });
@@ -48,6 +50,7 @@ describe("v0.9 E34: a door part with a device takes its cut-out from its device 
     expect(doorCutout(p, hmi)).toEqual({ w: 228, h: 158 });
   });
   test("Properties: read only with Not set and its link where the device has none", () => {
-    expect(props).toContain("Not set: set it in Devices →");
+    expect(props).toContain('hint: "Not set: set it in Devices"');
+    expect(props).toContain('editor: { kind: "link", to: `device:${pdev.id}` }, warn: true');
   });
 });

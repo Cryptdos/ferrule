@@ -147,7 +147,8 @@ describe("v0.9 E277: a breaker's way on a pan assembly, set in Draft", () => {
     // One module, its neutral through it: its line's poles.
     const rcbo = breaker([1, 3], "rcd");
     expect(offered(rcbo)[0]).toBe("1L2");
-    expect(readFileSync("src/web/components/Props.svelte", "utf8")).toContain("No way of {panName(fit.asm)} takes it: {fit.why}.");
+    // Said in amber on its *Pan way* row (v0.9 E414: the grid's), its ⓘ the why.
+    expect(readFileSync("src/web/components/Props.svelte", "utf8")).toContain("...(fit && \"why\" in fit && !mine ? { hint: `No way of ${panName(fit.asm)} takes it: ${fit.why}.`, warn: true }");
   });
   test("Panel only follows: on a pan, it's neither dragged off, nor deleted by itself, nor put down there by hand", () => {
     const { p, c1, sw, asm, breaker, give, itemOf } = board();

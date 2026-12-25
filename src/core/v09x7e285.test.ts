@@ -85,7 +85,9 @@ describe("v0.9 E285: shapes for the generic part", () => {
   });
   test("its Properties: Shape, and a pocket's paper", () => {
     const g = readFileSync("src/web/components/GaProps.svelte", "utf8");
-    expect(g).toContain("editor.apply((p) => setGenericShape(p, ip.id, one.id, (v || null) as GenericShape | null))");
-    expect(g).toContain('onclick={() => editor.apply((p) => setPocketPaper(p, ip.id, one.id, "landscape"))}>A4 landscape</button>');
+    // Rows of the grid (v0.9 E414): its shape, and a pocket's paper a drop-down (ruled 08:24).
+    expect(g).toContain("return setGenericShape(p, pid, it.id, (value || null) as GenericShape | null);");
+    expect(g).toContain('add({ id: "paper", category: c, label: "Its paper", value: it.h >= it.w ? "portrait" : "landscape", editor: dd([gopt("portrait", "A4 portrait"), gopt("landscape", "A4 landscape")])');
+    expect(g).toContain('return setPocketPaper(p, pid, it.id, value as "portrait" | "landscape");');
   });
 });

@@ -90,7 +90,8 @@ describe("E383: a build pack", () => {
   });
 
   test("Export build pack… on a layout's bar; its print page and PDF route", () => {
-    expect(src("web/components/EditorView.svelte")).toContain("Export build pack…");
+    // An item of Panel's *Export* menu since v0.9 E427.
+    expect(src("web/components/EditorView.svelte")).toContain('{ key: "pack", label: "Build pack…", hint:');
     const app = src("server/app.ts");
     expect(app).toContain("__FERRULE_PACK__");
     expect(app).toContain(" build pack");

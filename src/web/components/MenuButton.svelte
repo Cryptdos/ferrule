@@ -2,10 +2,13 @@
   /**
    * A menu button (P23; v0.9 E321, E324): a button that opens a list to pick one from, as `+ Network ▾` and
    * `+ Module ▾` do, in place of a list box that looks and acts differently. It closes as every menu Ferrule draws
-   * does (a click outside, Escape, a pick); one at the right of the window opens leftward, under its button.
+   * does (a click outside, Escape, a pick); one at the right of the window opens leftward, under its button. With an
+   * `icon`, on a bar (Panel's *Export*, v0.9 E427), it's drawn as the bar's other buttons are, as the Buttons setting says.
    */
   import { fixedAt } from "../fixedat";
   import { dismiss } from "../dismiss";
+  import type { IconName } from "../icons";
+  import LabelButton from "./LabelButton.svelte";
 
   export interface MenuItem {
     key: string;
@@ -21,11 +24,13 @@
     items,
     onpick,
     disabled = false,
-  }: { label: string; title?: string; items: MenuItem[]; onpick: (key: string) => void; disabled?: boolean } = $props();
+    icon,
+  }: { label: string; title?: string; items: MenuItem[]; onpick: (key: string) => void; disabled?: boolean; icon?: IconName } = $props();
 
   let open = $state(false);
   let at = $state({ x: 0, y: 0 });
-  let btn: HTMLButtonElement | undefined = $state();
+  /** What it opens under: its button, or the bar button's box. */
+  let btn: HTMLElement | undefined = $state();
   /** The widest a menu is drawn; one opened near the window's right edge is moved left to fit. */
   const WIDE = 280;
   function toggle() {
@@ -42,7 +47,11 @@
 </script>
 
 <div class="wrap" use:dismiss={{ isOpen: () => open, close: () => (open = false) }}>
-  <button bind:this={btn} class:active={open} {disabled} onclick={toggle} {title} aria-haspopup="menu" aria-expanded={open}>{label}</button>
+  {#if icon}
+    <span class="anchor" bind:this={btn}><LabelButton {icon} {label} {title} active={open} {disabled} onclick={toggle} /></span>
+  {:else}
+    <button bind:this={btn} class:active={open} {disabled} onclick={toggle} {title} aria-haspopup="menu" aria-expanded={open}>{label}</button>
+  {/if}
   {#if open}
     <div class="menu" role="menu" use:fixedAt={at} style:max-width="{WIDE}px">
       {#each items as it (it.key)}
@@ -56,6 +65,9 @@
   .wrap {
     position: relative;
     display: inline-block;
+  }
+  .anchor {
+    display: inline-flex;
   }
   .menu {
     position: fixed;

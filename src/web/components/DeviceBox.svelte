@@ -15,7 +15,8 @@
   import { portal } from "../portal";
   import type { Snippet } from "svelte";
 
-  let { editor, keys, devices, kind, after }: { editor: Editor; keys: string[]; /** Each one's device, by id. */ devices: (string | undefined)[]; kind: string; after?: Snippet } = $props();
+  /** `bare`: held in a row of the property grid (v0.9 E414), its label the row's, on one line, plain until hovered (06:46). */
+  let { editor, keys, devices, kind, after, bare = false }: { editor: Editor; keys: string[]; /** Each one's device, by id. */ devices: (string | undefined)[]; kind: string; after?: Snippet; bare?: boolean } = $props();
 
   const mixed = $derived(!devices.every((d) => d === devices[0]));
   const dev = $derived(mixed ? undefined : deviceById(editor.project, devices[0]));
@@ -45,17 +46,18 @@
   }
 </script>
 
-<div class="device" use:dismiss={{ isOpen: () => open, close: () => (open = false), also: () => [list] }}>
-  <span class="lab">Device</span>
+<div class="device" class:bare use:dismiss={{ isOpen: () => open, close: () => (open = false), also: () => [list] }}>
+  {#if !bare}<span class="lab">Device</span>{/if}
   <span class="line">
     <button type="button" class="box" class:unset={!dev && !mixed} bind:this={box} aria-haspopup="listbox" aria-expanded={open} onclick={show} title={keys.length > 1 ? "The real device they are: given to them all" : "The real device it is: its size, what it takes and draws, what it sets on the part"}>
       <span class="txt">{mixed ? "(mixed)" : (dev?.name ?? "none yet")}</span><span class="caret">▾</span>
     </button>
     <button type="button" onclick={() => newDevice(editor, keys)} title={dev ? "A new device, a copy of this one with the part's own terminals and settings over it, opened to be named" : "A device made from the part as it's drawn, and given to it: it opens in the Devices window, its name ready to type over"}>New…</button>
   </span>
-  {#if dev || after}
+  {#if (dev && !bare) || after}
     <span class="under">
-      {#if dev}<button class="link" onclick={() => editor.goToDevice(dev.id)} title="Devices… on the Project tab with this device picked, to edit it">Go to device</button>{/if}
+      <!-- In the grid, *Go to device* is a row of its own (v0.9 E414). -->
+      {#if dev && !bare}<button class="link" onclick={() => editor.goToDevice(dev.id)} title="Devices… on the Project tab with this device picked, to edit it">Go to device</button>{/if}
       {@render after?.()}
     </span>
   {/if}
@@ -87,6 +89,43 @@
     flex-direction: column;
     gap: 2px;
     font-size: 12px;
+  }
+  /* In a row of the property grid (v0.9 E414; WPF's, 06:46): one line, the box plain until hovered or opened. */
+  .device.bare {
+    flex: 1;
+    min-width: 0;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+  }
+  .bare .line {
+    flex: 1;
+    min-width: 0;
+    gap: 4px;
+  }
+  .bare .box {
+    min-width: 80px;
+    height: 22px;
+    padding: 0 4px;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    background: transparent;
+    font-size: 12px;
+  }
+  :global(.row:hover) .bare .box,
+  .bare .box[aria-expanded="true"] {
+    border-color: var(--line-strong);
+  }
+  .bare .line > button:not(.box) {
+    height: 22px;
+    padding: 0 6px;
+    border: 0;
+    background: none;
+    color: var(--accent);
+    font-size: 12px;
+  }
+  .bare .under {
+    white-space: nowrap;
   }
   .lab {
     color: var(--text-2);

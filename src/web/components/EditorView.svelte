@@ -25,6 +25,7 @@
   import FloatBox from "./FloatBox.svelte";
   import Icon from "./Icon.svelte";
   import LabelButton from "./LabelButton.svelte";
+  import MenuButton from "./MenuButton.svelte";
   import { saveSettings, settings } from "../settings.svelte";
   import { update, watchUpdates } from "../updates.svelte";
   /** *Names* on a layout (v0.8 E381), kept for the project on this computer: by its id in the address. */
@@ -459,6 +460,17 @@
   let pdfCommand = $state("");
   let pdfCopied = $state(false);
 
+  /** Panel's *Export* menu (v0.9 E427): each item exports as its own button did, its hint the button's. */
+  const EXPORTS: { key: string; label: string; hint: string }[] = [
+    { key: "plates", label: "Label plates…", hint: "Every plate in the project as one PDF for the engraver: the schedule, then each plate dimensioned" },
+    { key: "layouts", label: "Layouts…", hint: "The panel as an orthographic set apart from the drawing set, split across pages, each at a stated scale; then its panel data and build notes" },
+    { key: "pack", label: "Build pack…", hint: "One PDF that walks the builder through the panel, a stage a page: what's in the box, trunking, rails, what's screwed down, what clips to each rail, the door, the plates" },
+  ];
+  function exportPick(key: string) {
+    if (key === "plates") void exportPlates();
+    else if (key === "layouts") layoutsAsk = true;
+    else if (key === "pack") void exportPdf(false, false, true);
+  }
   /** *Export label plates…* (v0.8 E4): every plate for the engraver as one PDF; none, and it says so and makes nothing. */
   let noPlates = $state(false);
   function exportPlates() {
@@ -957,10 +969,9 @@
           <!-- The surface's own (v0.9 E97): nothing opened them on the panel's canvas, where a surface has no row in Sheets. -->
           <LabelButton icon="gear" label="Properties" active={gaSelected || editor.sheetSettings} onclick={() => (gaSelected || editor.sheetSettings ? closeProps() : ((editor.sheetSettings = true), editor.propsAsk++))} title="What's picked, or with nothing picked the surface itself: its size, its scale on paper, whether it's locked in place" />
         {/if}
-        <LabelButton icon="pdf" label="Export label plates…" active={false} onclick={exportPlates} title={exporting ? "Exporting…" : "Every plate in the project as one PDF for the engraver: the schedule, then each plate dimensioned"} />
-        <!-- The build pack (v0.8 E383): the panel a stage a page, for the builder. -->
-        <LabelButton icon="pdf" label="Export layouts…" active={false} onclick={() => (layoutsAsk = true)} title={exporting ? "Exporting…" : "The panel as an orthographic set apart from the drawing set, split across pages, each at a stated scale; then its panel data and build notes"} />
-        <LabelButton icon="pdf" label="Export build pack…" active={false} onclick={() => void exportPdf(false, false, true)} title={exporting ? "Exporting…" : "One PDF that walks the builder through the panel, a stage a page: what's in the box, trunking, rails, what's screwed down, what clips to each rail, the door, the plates"} />
+        <!-- The panel's PDFs in one menu (v0.9 E427, ruled 25 Dec 2026, 08:45: one button, a drop-down, *Export*): its label
+             plates (v0.8 E4), its layouts (v0.9 E1) and its build pack (v0.8 E383), each as its button did. -->
+        <MenuButton icon="pdf" label="Export ▾" title={exporting ? "Exporting…" : "The panel's PDFs: its label plates, its layouts or its build pack"} items={EXPORTS} onpick={exportPick} />
       {/if}
       {#if editor.onLayoutSheet}
         <!-- A Layout sheet (v0.9 E119): its details from here, its views from the browser's *Views*. -->
