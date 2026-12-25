@@ -27,7 +27,7 @@
     resetWireTexts,
     setFlip,
     setLampTestFeed,
-    rotateElements,
+    setRotation,
     setConductorNumber,
     setConductorCable,
     setConductorSize,
@@ -64,6 +64,8 @@
   import type { Simulator } from "../sim.svelte";
   import { address, contactMade, contactMarksIn, linkPlace, contactType, isMaster, isSlave, isTimed, lampIn, masterOf, partnerOf, printedTerminal, slavesOf } from "../../core/xref";
   import PositionsGrid from "./PositionsGrid.svelte";
+  import type { Rotation } from "../../core/geometry";
+  import { turnsOf } from "../../core/symbols";
   import { canFlip, canRotate, contactPole, isBar, positionCode, selectorNames, selectorPoles, selectorPositions, localGeometry, paramApplies, partName, parsePlantPins, requireSymbol, textDown, viewLayout, viewLeastWidth, viewSides, viewWidth, type ViewSide } from "../../core/symbols";
   import ColourSelect from "./ColourSelect.svelte";
   import WiresProps from "./WiresProps.svelte";
@@ -583,9 +585,14 @@
     const c = "Look";
     const first = list[0];
     if (!first) return out;
-    if (list.some((e) => canRotate(e)))
-      out.push({ id: "rotate", category: c, label: "Rotation", value: list.length === 1 ? `${first.rot}°` : "", shown: list.length === 1 ? `${first.rot}° · ${first.symbol === "text" ? (first.rot ? "Level (R)" : "Read up the page (R)") : "Rotate (R)"}` : "Rotate (R)", editor: { kind: "link", to: "rotate", act: true }, why: "Turn it a quarter, as R does" });
-    else if (list.length === 1) out.push({ id: "rotation", category: c, label: "Rotation", value: `${first.rot}°`, editor: { kind: "read" } });
+    // *Rotation* a drop-down of the turns it takes (v0.9 E440, ruled 16:49 and 16:51), (mixed) where several differ; R
+    // still turns it a quarter. No row where it doesn't turn (a plant view, a coil, a lamp).
+    const turns = list.map((e) => turnsOf(e.symbol)).reduce((a, b) => a.filter((t) => b.includes(t)));
+    if (list.every((e) => canRotate(e)) && turns.length > 1) {
+      const alike = list.every((e) => e.rot === first.rot);
+      const text = list.every((e) => requireSymbol(e.symbol).turnsText);
+      out.push({ id: "rotation", category: c, label: "Rotation", value: alike ? String(first.rot) : "", ...(alike ? {} : { mixed: true }), editor: { kind: "select", options: turns.map((t) => opt(String(t), text ? (t ? "270°: reads up the page" : "0°: level") : `${t}°`)) }, why: "The turn it takes, a quarter at a time: R turns it a quarter too" });
+    }
     if (list.every((e) => canFlip(e))) {
       const all = list.every((e) => !!e.flip);
       const any = list.some((e) => !!e.flip);
@@ -749,6 +756,7 @@
     const ids = list.map((x) => x.id);
     const pageId = editor.pageId;
     if (id === "flip") return editor.apply((p) => setFlip(p, pageId, ids, value === "1"));
+    if (id === "rotation") return editor.apply((p) => setRotation(p, pageId, ids, Number(value) as Rotation));
     if (id === "ptext") return editor.apply((p) => { for (const x of ids) updateElement(p, pageId, x, { params: { ptext: value === "down" ? "down" : "" } }); });
     if (id === "testFeed") return editor.apply((p) => setLampTestFeed(p, pageId, ids, value || null));
   }
@@ -757,10 +765,6 @@
     const el = one;
     if (to.startsWith("goto:")) return editor.goTo(to.slice(5));
     if (to.startsWith("device:")) return editor.goToDevice(to.slice(7));
-    if (to === "rotate") {
-      const ids = sel.map((e) => e.id);
-      return editor.apply((p) => rotateElements(p, editor.pageId, ids));
-    }
     if (!el) return;
     const pageId = editor.pageId;
     const eid = el.id;

@@ -123,7 +123,8 @@ describe("v0.9 E414: Panel's Properties on the grid, each kind placed on a surfa
     expect(ga).toContain("const gaRows = $derived(one ? gaRowsOf(one) : []);");
     expect(ga).toContain('<div class="gagrid"><PropGrid rows={gaRows} onchange={gaChange} onlink={gaLink} held={heldGa} label="Properties" /></div>');
     expect(ga).toContain("const shared = gridMerged(items.map(gaRowsOf))");
-    expect(ga).toContain("...(items.every(turns) ? [{ id: \"rotate\"");
+    // Rotation a drop-down of the turns they take since v0.9 E440.
+    expect(ga).toContain("...(items.every(turns) ? [rotationRow(items)] : [])");
     expect(ga).toContain("for (const it of its) gaChangeOn(p, it, id, value);");
     // Delete beside the head since v0.9 E432, for one and for several.
     expect((ga.match(/class="danger del"/g) ?? []).length).toBe(2);
@@ -134,7 +135,7 @@ describe("v0.9 E414: Panel's Properties on the grid, each kind placed on a surfa
       expect(ga).toContain(c);
   });
   test("everything each section edited is kept: a row, an action in place, or a link", () => {
-    for (const w of ["Free its handle", "Line up again", "Back to its label", "Take the device's", '"Terminals…"', "Fit, ", "Go to device", '"inDesign"', "Through its plate", "Engraved text height", "Second line", "Hole Ø", "Text position", "Stands on", "Mounting", "Fixed to", "Door cut-out", "Its paper", "Shape", "Its incomer", "The job needs", "Rotate (R)"])
+    for (const w of ["Free its handle", "Line up again", "Back to its label", "Take the device's", '"Terminals…"', "Fit, ", "Go to device", '"inDesign"', "Through its plate", "Engraved text height", "Second line", "Hole Ø", "Text position", "Stands on", "Mounting", "Fixed to", "Door cut-out", "Its paper", "Shape", "Its incomer", "The job needs", "rotationRow("])
       expect(ga).toContain(w);
     // A trunking's width on a bar, a standard series as a wire's size (05:58); a rail 35 mm.
     expect(ga).toContain('editor: { kind: "steps", unit: "mm", options: widths.map(');

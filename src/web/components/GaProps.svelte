@@ -4,7 +4,7 @@
   const where = (pg: { number: number; title: string; surface?: true }) => (pg.surface ? pg.title : sheetName(pg).toLowerCase());
   import { panOf, panSeats, seatOf } from "../../core/pan";
   import { canStand, isGeneric, standingOn, standsFor } from "../../core/stands";
-  import { gaItemName } from "../../core/ga";
+  import { gaItemName, gaTurn } from "../../core/ga";
   import FieldInput from "./FieldInput.svelte";
   import PropGrid from "./PropGrid.svelte";
   import Icon from "./Icon.svelte";
@@ -413,8 +413,9 @@
         add(mm("h", c, "Height", it.h, { why: dragWhy }));
       }
     }
-    // *Look*: its turn, as R does. No Rotate on a door device (v0.8 E189): its legend's side is its Legend.
-    if (turns(it)) add({ id: "rotate", category: "Look", label: "Rotation", value: "Rotate (R)", editor: { kind: "link", to: "rotate", act: true }, why: "Turn it a quarter, as R does" });
+    // *Look*: its turn, a drop-down of the turns it takes (v0.9 E440: 0° or 90°, as R turns it a quarter and back); none on
+    // a door device (v0.8 E189: its legend's side is its Legend), nor on what doesn't turn.
+    if (turns(it)) add(rotationRow([it]));
     return out;
   }
 
@@ -487,9 +488,15 @@
   const manyGaRows = $derived.by((): GridRow[] => {
     if (items.length < 2 || !page.ga) return [];
     const shared = gridMerged(items.map(gaRowsOf)).filter((r) => r.id !== "editedOn");
-    return [...shared, ...(items.every(turns) ? [{ id: "rotate", category: "Look", label: "Rotation", value: "Rotate (R)", editor: { kind: "link" as const, to: "rotate", act: true }, why: "Turn each a quarter, as R does" }] : [])];
+    return [...shared, ...(items.every(turns) ? [rotationRow(items)] : [])];
   });
 
+  /** Their *Rotation* (v0.9 E440): 0° or 90°, (mixed) where several differ. */
+  function rotationRow(its: GaItem[]): GridRow {
+    const at = its.map((it) => gaTurn(editor.project, it));
+    const alike = at.every((t) => t === at[0]);
+    return { id: "rotation", category: "Look", label: "Rotation", value: alike ? String(at[0]) : "", ...(alike ? {} : { mixed: true }), editor: { kind: "select", options: [gopt("0", "0°"), gopt("90", "90°")] }, why: "Its turn on the surface, a quarter at a time: R turns it a quarter and back too" };
+  }
   /** A row changed on one item: where it's kept, as each box of Panel's Properties did. Called inside `editor.apply`. */
   function gaChangeOn(p: Project, it: GaItem, id: string, value: string) {
     const pid = ip.id;
@@ -497,6 +504,8 @@
     const set = (patch: Parameters<typeof updateGaItem>[3]) => updateGaItem(p, pid, it.id, patch);
     // Its legend plate, from the project as it now is, so several picked each keep their own.
     const lp = (patch: NonNullable<GaItem["legendPlate"]>) => set({ legendPlate: { ...(p.pages.find((pg) => pg.id === pid)?.gaItems?.find((g) => g.id === it.id)?.legendPlate ?? {}), ...patch } });
+    // Its turn (v0.9 E440): a quarter, only where it isn't at the turn picked already.
+    if (id === "rotation") return void (Number(value) !== gaTurn(p, it) && rotateGaItems(p, pid, [it.id]));
     switch (id) {
       case "letter":
         return set({ letter: value });

@@ -1953,6 +1953,20 @@ export const isDoorMeter = (project: Project, page: Page, it: GaItem): boolean =
  * The size a placed part takes from its device (v0.9 E92), the way it's turned: null where it has none (its own size, as
  * typed), and for what's sized another way, a door device (`doorDeviceSize`) or a terminal strip (its blocks).
  */
+/**
+ * An item's turn on its surface (v0.9 E440: Panel's *Rotation*, 0° or 90°, as R turns it a quarter and back): a rail's or
+ * trunking's way, a frame's showing, a part's against its device's size; else upright (taller than it's wide) is 90°.
+ */
+export function gaTurn(project: Project, it: GaItem): 0 | 90 {
+  if (it.kind === "rail" || it.kind === "trunking") return it.upright ? 90 : 0;
+  if (it.kind === "frame") return it.turned ? 90 : 0;
+  if (it.kind === "device" && !it.part && !doorDevicePart(project, it)) {
+    const dev = gaItemDevice(project, it);
+    if (dev && dev.w !== dev.h) return it.w === dev.h && it.h === dev.w ? 90 : 0;
+  }
+  return it.h > it.w ? 90 : 0;
+}
+
 export function partDeviceSize(project: Project, it: GaItem): { w: number; h: number; d: number } | null {
   if (it.kind === "assembly") {
     const dev = gaItemDevice(project, it);

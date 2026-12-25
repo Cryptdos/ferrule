@@ -3345,6 +3345,16 @@ export function nextRotation(symbol: string, rot: Rotation): Rotation {
   return ((rot + 90) % 360) as Rotation;
 }
 
+/**
+ * The turns a part takes (v0.9 E440), for its *Rotation* drop-down: none for one that doesn't turn (no row), level or
+ * turned to read up the page for text, else all four quarter turns.
+ */
+export function turnsOf(symbol: string): Rotation[] {
+  const def = getSymbol(symbol);
+  if (!def || def.noRotate) return [];
+  return def.turnsText ? [0, 270] : [0, 90, 180, 270];
+}
+
 /** A turn a part can have: none for one that doesn't turn; level or turned (270) for text. */
 export function allowedRotation(symbol: string, rot: Rotation): Rotation {
   const def = getSymbol(symbol);

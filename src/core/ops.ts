@@ -263,6 +263,20 @@ export function rotateElements(project: Project, pageId: string, ids: string[]):
   updateZones(page);
 }
 
+/**
+ * Parts given a turn (v0.9 E440: *Rotation*, a drop-down of the turns a thing takes), each to the nearest it takes; a
+ * link end turned so stays as turned, as R does (v0.7 E3). What doesn't turn is left.
+ */
+export function setRotation(project: Project, pageId: string, ids: string[], rot: Rotation): void {
+  const page = getPage(project, pageId);
+  for (const el of ids.map((id) => getElement(page, id))) {
+    if (!canRotate(el) || el.rot === allowedRotation(el.symbol, rot)) continue;
+    el.rot = allowedRotation(el.symbol, rot);
+    if (el.symbol === "link") el.params.turned = true;
+  }
+  updateZones(page);
+}
+
 /** A link end turned by hand points along its wire again, and follows it from now on (v0.7 E3). */
 export function followWire(project: Project, pageId: string, id: string): void {
   const page = getPage(project, pageId);
