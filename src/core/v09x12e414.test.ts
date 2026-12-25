@@ -106,7 +106,7 @@ describe("v0.9 E414: Draft's Properties on the grid", () => {
     expect(props).toContain('<div class="pgrid"><PropGrid {rows} onchange={change} onlive={live} onlink={link} held={heldOne} actions={oneActions} onreset={reset}');
     // Its own settings under no heading since v0.9 E430, the one deciding its letters heading Tag and text.
     expect(props).toContain("out.push(...own.filter((r) => !lk || paramKeyOf(r.id) !== lk));");
-    expect(props).toContain("sharedRows(editor.project, sel)");
+    expect(props).toContain("const shared = sameKind ? sharedRows(proj, sel) : [];");
     expect(props).toContain('label="What they have in common"');
     expect(props).not.toContain("import SharedProps");
   });

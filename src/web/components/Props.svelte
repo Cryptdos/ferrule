@@ -840,18 +840,79 @@
 
   // Several picked (v0.9 E311, E414, P18): what they have in common, *(mixed)* where they differ, one undo; their Look.
   const sameKind = $derived(sel.length > 1 && new Set(sel.map((e) => e.symbol)).size === 1);
-  const manyRows = $derived.by((): GridRow[] => (sel.length > 1 ? [...(sameKind ? sharedRows(editor.project, sel) : []), ...lookRows(sel)] : []));
+  /** Each picked one's device key, and the kind of device they'd take, where they all take one (v0.9 E225, E438). */
+  const manyKeys = $derived(sel.length > 1 ? sel.map((e) => deviceKeyOf(editor.project, e)) : []);
+  const manyKind = $derived.by((): string => {
+    const kinds = new Set(manyKeys.map((k) => (k ? (deviceKeySuits(editor.project, k)?.[0] ?? "") : "")));
+    return kinds.size === 1 && !kinds.has("") ? [...kinds][0]! : "";
+  });
+  const manyDevices = $derived(sel.map((e) => (e.symbol === "plant-view" ? editor.project.plant.find((x) => x.id === e.params.plant)?.device : e.device)));
+  /** A tick shared by several: on where all are, *(mixed)* where some are, set here where any is. */
+  const tickMany = (id: string, category: string, label: string, on: boolean[], why: string): GridRow => ({ id, category, label, value: on.every(Boolean) ? "1" : "0", ...(on.some(Boolean) && !on.every(Boolean) ? { mixed: true } : {}), editor: { kind: "tick" }, why, ...(on.some(Boolean) ? { from: "here" } : {}) });
+  /** A figure shared by several: *(mixed)* where they differ. */
+  const numberMany = (id: string, category: string, label: string, vs: number[], ed: GridRow["editor"], why: string, set: boolean): GridRow => ({ id, category, label, value: vs.every((v) => v === vs[0]) ? String(vs[0]) : "", ...(vs.every((v) => v === vs[0]) ? {} : { mixed: true }), editor: ed, why, ...(set ? { from: "here" } : {}) });
+  /**
+   * Several picked (v0.9 E438, ruled 16:53, on mock-up 04): the device a row in the grid, *(mixed)* where they differ, *New…*
+   * in its heading (E432); every setting all of them have a row, *(mixed)* where they differ, set for them all at once:
+   * their kind's (the one deciding their letters heading *Tag and text*, E430), *Tag fixed*, *Released from Lock
+   * numbering*, *Label*, *Legend*, *Label width*, a plant view's *Text width* and *Terminals on*; then their *Look*.
+   */
+  const manyRows = $derived.by((): GridRow[] => {
+    if (sel.length < 2) return [];
+    const proj = editor.project;
+    const out: GridRow[] = [];
+    const shared = sameKind ? sharedRows(proj, sel) : [];
+    const lk = sameKind ? letterKey(sel[0]!) : undefined;
+    out.push(...shared.filter((r) => !lk || paramKeyOf(r.id) !== lk));
+    const c = "Tag and text";
+    const lr = lk ? shared.find((r) => paramKeyOf(r.id) === lk) : undefined;
+    if (lr) out.push({ ...lr, category: c });
+    const tagged = sel.every((el) => !!requireSymbol(el.symbol).kind(el) && !masterOf(proj, el) && !!el.tag);
+    if (tagged) out.push(tickMany("tagFixed", c, "Tag fixed", sel.map((el) => el.params.locked === true), "Renumber keeps them as they are"));
+    if (tagged && proj.numberingLock && sel.every((el) => el.params.locked !== true)) out.push(tickMany("released", c, "Released from Lock numbering", sel.map((el) => el.params.released === true), "Renumber can change them. Kept on them until Lock numbering is turned off"));
+    if (manyLabelled) out.push(labelMany);
+    if (sel.every((el) => (el.symbol === "lamp" && !masterOf(proj, el)) || el.symbol === "pushbutton" || el.symbol === "selector")) {
+      const legends = sel.map((el) => (typeof el.params.legend === "string" ? el.params.legend : ""));
+      out.push({ id: "legend", category: c, label: "Legend", value: legends.every((x) => x === legends[0]) ? legends[0]! : "", ...(legends.every((x) => x === legends[0]) ? {} : { mixed: true }), editor: { kind: "held" }, why: "What their legends on the door read. Empty: each one's label", ...(legends.some(Boolean) ? { from: "here" } : {}) });
+    }
+    const widths = sel.map((el) => (typeof el.params.labelWidth === "number" ? el.params.labelWidth : 0));
+    const anyWidth = sel.some((el) => typeof el.params.labelWidth === "number");
+    const width = { kind: "number" as const, unit: "units", min: 0, max: 150, step: 1 };
+    if (manyLabelled) out.push(numberMany("labelWidth", c, "Label width", widths, width, "Longer labels wrap onto more lines at this width. 0: one line", anyWidth));
+    if (manyKind) out.push({ id: "device", category: "Device", label: "Device", value: manyDevices.every((d) => d === manyDevices[0]) ? (manyDevices[0] ?? "") : "", ...(manyDevices.every((d) => d === manyDevices[0]) ? {} : { mixed: true }), editor: { kind: "held" }, why: "The real device they are: given to them all. New… makes one from the first as it's drawn" });
+    if (sel.every((el) => el.symbol === "plant-view" && !el.params.pmod)) {
+      const views = "Plant";
+      out.push(numberMany("textWidth", views, "Text width", widths, width, "The width their tag, description and information wrap to. 0: the box's width and a little more", anyWidth));
+      const sides = sel.map((el) => viewSides(el).view);
+      out.push({ id: "termsOn", category: views, label: "Terminals on", value: sides.every((x) => x === sides[0]) ? sides[0]! : "", ...(sides.every((x) => x === sides[0]) ? {} : { mixed: true }), editor: chooserFor((["top", "bottom", "left", "right"] as const).map((x) => opt(x, SIDE_NAMES[x].slice(4).replace(/^./, (m) => m.toUpperCase())))), why: "Which side of each box their terminals are on" });
+    }
+    out.push(...lookRows(sel));
+    return out;
+  });
+  /** *New…* in their *Device* heading (v0.9 E438, E432): one device made from the first as it's drawn, given to them all. */
+  const manyActions = $derived.by((): Record<string, CatAction> => {
+    const keys = manyKeys.filter((k): k is string => !!k);
+    return manyKind ? { Device: { label: "New…", title: "A device made from the first of them as it's drawn, and given to them all: it opens in the Devices window, its name ready to type over", run: () => void newDevice(editor, keys) } } : {};
+  });
   /** A change on them all, as one undo: an unwired isolator given a function takes its poles (v0.8 E369). */
   function changeMany(id: string, value: string) {
-    if (id === "label") return;
+    if (id === "label" || id === "legend" || id === "device") return;
+    const ids = sel.map((el) => el.id);
+    const pageId = editor.pageId;
+    // What they share beside their kind's settings (v0.9 E438), set on them all, one undo.
+    if (id === "tagFixed" || id === "released") return editor.apply((pr) => ids.forEach((x) => updateElement(pr, pageId, x, { params: { [id === "tagFixed" ? "locked" : "released"]: value === "1" } })));
+    if (id === "labelWidth" || id === "textWidth") {
+      if (value === "" || !Number.isFinite(Number(value))) return;
+      const w = Math.max(0, Math.min(150, Math.round(Number(value))));
+      return editor.apply((pr) => ids.forEach((x) => updateElement(pr, pageId, x, { params: { labelWidth: w } })));
+    }
+    if (id === "termsOn") return editor.apply((pr) => ids.forEach((x) => setViewSide(pr, pageId, x, value as ViewSide)));
     const key = paramKeyOf(id);
     if (!key) return lookChange(sel, id, value);
     const p = requireSymbol(sel[0]!.symbol).params.find((x) => x.key === key);
     if (!p) return;
     const v: ParamValue = p.type === "number" ? Math.max(p.min ?? -Infinity, Math.min(p.max ?? Infinity, Number(value))) : paramValue(p, value);
     if (p.type === "number" && (value === "" || !Number.isFinite(Number(value)))) return;
-    const ids = sel.map((el) => el.id);
-    const pageId = editor.pageId;
     editor.apply((pr) => {
       for (const x of ids) {
         const el = pr.pages.find((pg) => pg.id === pageId)?.elements.find((e) => e.id === x);
@@ -1034,6 +1095,12 @@
     {@const labels = sel.map((el) => el.label ?? "")}
     {@const alike = labels.every((x) => x === labels[0])}
     <span class="hed"><FieldInput {editor} value={alike ? labels[0]! : ""} placeholder={alike ? "" : "(mixed)"} onchange={(v) => setLabels(v)} /></span>
+  {:else if r.id === "legend"}
+    <!-- Their legends on the door, set on them all (v0.9 E438). -->
+    <span class="hed"><FieldInput {editor} value={r.mixed ? "" : r.value} placeholder={r.mixed ? "(mixed)" : "as each one's label"} onchange={(v) => { const ids = sel.map((el) => el.id); const pageId = editor.pageId; editor.apply((p) => ids.forEach((x) => updateElement(p, pageId, x, { params: { legend: v.trim() } }))); }} /></span>
+  {:else if r.id === "device" && manyKind}
+    <!-- Several alike given one device (v0.9 E225), its row in the grid (v0.9 E438), New… in its heading. -->
+    <DeviceBox {editor} bare noNew keys={manyKeys.filter((k): k is string => !!k)} devices={manyDevices} kind={manyKind} />
   {/if}
 {/snippet}
 
@@ -1308,16 +1375,10 @@
       <!-- Delete beside the head, as for one (v0.9 E432). Del still deletes. -->
       {#if sel.length}<button type="button" class="icon-btn danger del" title="Delete the {picked} (Del)" aria-label="Delete" onclick={removePicked}><Icon name="trash" size={15} /></button>{/if}
     </div>
-    <!-- Several alike given one device (v0.9 E225). -->
-    {@const devKeys = sel.map((e) => deviceKeyOf(editor.project, e))}
-    {@const devKinds = new Set(devKeys.map((k) => (k ? deviceKeySuits(editor.project, k)?.[0] : "")))}
-    {#if sel.length > 1 && devKinds.size === 1 && !devKinds.has("")}
-      <DeviceBox {editor} keys={devKeys.filter((k): k is string => !!k)} devices={sel.map((e) => (e.symbol === "plant-view" ? editor.project.plant.find((x) => x.id === e.params.plant)?.device : e.device))} kind={[...devKinds][0] ?? ""} />
-    {/if}
-    <!-- Several picked (v0.9 E311, E414, P18): every setting they share, as for one, (mixed) where they differ, one undo;
-         their Look, whatever their kinds. -->
+    <!-- Several picked (v0.9 E311, E414, P18; E438): every setting they share, their device among them, as for one,
+         (mixed) where they differ, one undo; their Look, whatever their kinds. -->
     {#if sel.length > 1}
-      <div class="pgrid"><PropGrid rows={[...(manyLabelled ? [labelMany] : []), ...manyRows]} onchange={changeMany} onlink={link} held={heldMany} label="What they have in common" /></div>
+      <div class="pgrid"><PropGrid rows={manyRows} onchange={changeMany} onlink={link} held={heldMany} actions={manyActions} label="What they have in common" /></div>
     {/if}
     {#if segs.some((s) => s.route === "manual")}
       <div class="buttons">
