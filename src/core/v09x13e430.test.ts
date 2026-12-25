@@ -16,7 +16,8 @@ const byTag = (t: string) => all.find((e) => displayTag(e, project) === t)!;
 
 describe("v0.9 E430: the head holds what it is; no Part group", () => {
   test("Draft's head: what it is, and under it where it is and its zone, each whole on hover", () => {
-    expect(props).toContain('<div class="phead"><h3 title={partName(one)}>{partName(one)}</h3>');
+    // Delete beside it since v0.9 E432.
+    expect(props).toContain('<div class="phead">\n      <h3 title={partName(one)}>{partName(one)}</h3>');
     expect(props).toContain('<p class="psub" title={at.long}>{at.short}</p>');
     expect(props).toContain('const zone = page.boundaryY !== null ? (el.zone === "external" ? "Field (below boundary)" : "In panel") : "";');
     // The rows that said it again are gone.
@@ -40,7 +41,7 @@ describe("v0.9 E430: the head holds what it is; no Part group", () => {
     expect(grid).toContain("{#if pickedRow.category}<p class=\"cat-of\">Category: {pickedRow.category}</p>{/if}");
   });
   test("Panel's head the same: what it is, a part's name after its kind, and where it's edited under it", () => {
-    expect(ga).toContain('<div class="phead"><h3 title={title}>{title}</h3></div>');
+    expect(ga).toContain('<div class="phead">\n      <h3 title={title}>{title}</h3>');
     expect(ga).toContain("return name && name !== \"A device\" ? `${kind}: ${name}` : kind;");
     expect(ga).not.toContain('id: "editedOn"');
     expect(ga).not.toContain('let c = "Part";');

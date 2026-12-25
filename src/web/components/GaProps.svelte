@@ -7,6 +7,7 @@
   import { gaItemName } from "../../core/ga";
   import FieldInput from "./FieldInput.svelte";
   import PropGrid from "./PropGrid.svelte";
+  import Icon from "./Icon.svelte";
   import { gridMerged, type GridOption, type GridRow } from "../../core/grid";
   import { chooserFor } from "../../core/partpage";
   import { placedStrips } from "../../core/strips";
@@ -662,33 +663,22 @@
   {:else if one}
     <!-- The head says what it is, and under it where it is (v0.9 E430: once the *Part* group's *Edited on*). -->
     {@const title = headOf(one)}
-    <div class="phead"><h3 title={title}>{title}</h3></div>
+    <div class="phead">
+      <h3 title={title}>{title}</h3>
+      <!-- Delete beside the head (v0.9 E432): it isn't a property. Del still deletes. -->
+      <button type="button" class="danger del" title="Delete {title} (Del)" aria-label="Delete" onclick={() => { editor.apply((p) => deleteGaItems(p, ip.id, [one.id])); editor.selection = []; }}><Icon name="trash" size={15} /></button>
+    </div>
     <p class="psub" title={ip.id !== page.id ? `It's on ${where(ip)}: changes are made there` : `On ${where(ip)}`}>On {where(ip)}{ip.id !== page.id ? " · edited there" : ""}</p>
     <!-- As the property grid's rows (v0.9 E414, N11), Draft's and Devices' way: values only, the why in its pane. -->
     <div class="gagrid"><PropGrid rows={gaRows} onchange={gaChange} onlink={gaLink} held={heldGa} label="Properties" /></div>
-    <div class="buttons">
-      <button
-        class="danger"
-        onclick={() => {
-          editor.apply((p) => deleteGaItems(p, ip.id, [one.id]));
-          editor.selection = [];
-        }}>Delete</button
-      >
-    </div>
   {:else if items.length > 1}
-    <h3>{items.length} items</h3>
+    <div class="phead">
+      <h3>{items.length} items</h3>
+      <!-- Delete beside the head, as for one (v0.9 E432). Del still deletes. -->
+      <button type="button" class="danger del" title="Delete the {items.length} items (Del)" aria-label="Delete" onclick={() => { const ids = items.map((i) => i.id); editor.apply((p) => deleteGaItems(p, ip.id, ids)); editor.selection = []; }}><Icon name="trash" size={15} /></button>
+    </div>
     <!-- What they have in common (v0.9 E414, 18:05), (mixed) where they differ, set on every one. -->
     {#if manyGaRows.length}<div class="gagrid"><PropGrid rows={manyGaRows} onchange={gaChangeMany} onlink={gaLinkMany} label="What they have in common" /></div>{/if}
-    <div class="buttons">
-      <button
-        class="danger"
-        onclick={() => {
-          const ids = items.map((i) => i.id);
-          editor.apply((p) => deleteGaItems(p, ip.id, ids));
-          editor.selection = [];
-        }}>Delete</button
-      >
-    </div>
   {:else}
     <h3>{page.surface ? page.title || VIEW_NAMES[page.ga.view] : VIEW_NAMES[page.ga.view]}</h3>
     <div class="grid">
@@ -958,6 +948,16 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  /* Delete, an icon beside the head (v0.9 E432). */
+  .del {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 26px;
+    padding: 0;
   }
   .psub {
     margin: -6px 0 0;

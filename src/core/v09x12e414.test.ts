@@ -103,7 +103,7 @@ describe("v0.9 E414: several picked, what they share, (mixed) where they differ 
 
 describe("v0.9 E414: Draft's Properties on the grid", () => {
   test("one part: its rows in the grid, its editors held where no simple one can be; several: what they share", () => {
-    expect(props).toContain('<div class="pgrid"><PropGrid {rows} onchange={change} onlive={live} onlink={link} held={heldOne} label="Properties" /></div>');
+    expect(props).toContain('<div class="pgrid"><PropGrid {rows} onchange={change} onlive={live} onlink={link} held={heldOne} actions={oneActions} label="Properties" /></div>');
     // Its own settings under no heading since v0.9 E430, the one deciding its letters heading Tag and text.
     expect(props).toContain("out.push(...own.filter((r) => !lk || paramKeyOf(r.id) !== lk));");
     expect(props).toContain("sharedRows(editor.project, sel)");
@@ -125,7 +125,8 @@ describe("v0.9 E414: Panel's Properties on the grid, each kind placed on a surfa
     expect(ga).toContain("const shared = gridMerged(items.map(gaRowsOf))");
     expect(ga).toContain("...(items.every(turns) ? [{ id: \"rotate\"");
     expect(ga).toContain("for (const it of its) gaChangeOn(p, it, id, value);");
-    expect((ga.match(/>Delete<\/button/g) ?? []).length).toBeGreaterThanOrEqual(2);
+    // Delete beside the head since v0.9 E432, for one and for several.
+    expect((ga.match(/class="danger del"/g) ?? []).length).toBe(2);
   });
   test("its categories by kind, named", () => {
     // No *Part* group since v0.9 E430: what it's of comes under no heading.

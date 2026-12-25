@@ -67,7 +67,8 @@
   import ColourSelect from "./ColourSelect.svelte";
   import WiresProps from "./WiresProps.svelte";
   import DeviceBox from "./DeviceBox.svelte";
-  import { deviceKeyOf } from "../newdevice";
+  import { deviceKeyOf, newDevice } from "../newdevice";
+  import Icon from "./Icon.svelte";
   import ConductorSelect from "./ConductorSelect.svelte";
   import { changeBar, changeWireColour, wireColourToAuto } from "../colourask";
   import { displayTag, mainContactsCoilLabel } from "../../core/tags";
@@ -178,6 +179,23 @@
     const at = `Sheet ${page.number} · column ${columnOf(el.pos[0])}`;
     return { short: [at, zone].filter(Boolean).join(" · "), long: [at, `(${el.pos[0]}, ${el.pos[1]}) units`, zone].filter(Boolean).join(" · ") };
   }
+  /** The parts picked, and the wires picked with them, deleted (v0.9 E432: from beside the head; Del does the same). */
+  function removePicked() {
+    const ids = sel.map((e) => e.id);
+    const segIds = segs.map((s) => s.id);
+    editor.apply((p) => {
+      deleteSegments(p, editor.pageId, segIds);
+      deleteElements(p, editor.pageId, ids);
+    });
+    editor.selection = [];
+  }
+  /** A category's own action (v0.9 E432): *New…* in the *Device* heading, a device made from the part as it's drawn. */
+  type CatAction = { label: string; title: string; run: () => void; off?: boolean };
+  const oneActions = $derived.by((): Record<string, CatAction> => {
+    const key = devKey;
+    if (!key) return {};
+    return { Device: { label: "New…", title: dev ? "A new device, a copy of this one with the part's own terminals and settings over it, opened to be named" : "A device made from the part as it's drawn, and given to it: it opens in the Devices window, its name ready to type over", run: () => void newDevice(editor, [key]) } };
+  });
   /** A side's name, as Terminals on and a group's say it. */
   const SIDE_NAMES: Record<ViewSide, string> = { top: "The top", bottom: "The bottom", left: "The left", right: "The right" };
 
@@ -810,7 +828,7 @@
       <span class="hed"><FieldInput {editor} value={typeof one.params.legend === "string" ? one.params.legend : ""} placeholder={one.label ? `as its label: ${one.label}` : "as its label"} onchange={(v) => setParam("legend", v.trim())} /></span>
     {:else if r.id === "device" && devKey}
       <!-- Picked, or made, as it's drawn (v0.9 E225), on what takes a device of its own. -->
-      <DeviceBox {editor} bare keys={[devKey]} devices={[devId]} kind={deviceKeySuits(editor.project, devKey)?.[0] ?? ""}>
+      <DeviceBox {editor} bare noNew keys={[devKey]} devices={[devId]} kind={deviceKeySuits(editor.project, devKey)?.[0] ?? ""}>
         {#snippet after()}{#if notLit(one)}<span class="quiet" title="Its device isn't ticked Illuminated, so it takes no lamp: tick it in Devices where it has one"> Not illuminated</span>{/if}{/snippet}
       </DeviceBox>
     {:else if r.id === "madeIn" && master}
@@ -990,9 +1008,13 @@
     <!-- Its Properties as the property grid (v0.9 E414, N11): the head says what it is, then where it is and its zone
          under it, each whole on hover (v0.9 E430); then its rows in their categories. -->
     {@const at = whereOf(one)}
-    <div class="phead"><h3 title={partName(one)}>{partName(one)}</h3></div>
+    <div class="phead">
+      <h3 title={partName(one)}>{partName(one)}</h3>
+      <!-- Delete beside the head (v0.9 E432, ruled 15:51): it isn't a property. Del still deletes. -->
+      <button type="button" class="icon-btn danger del" title="Delete {partName(one)}{segs.length ? ` and ${segs.length === 1 ? "the wire" : `the ${segs.length} wires`} picked with it` : ""} (Del)" aria-label="Delete" onclick={removePicked}><Icon name="trash" size={15} /></button>
+    </div>
     <p class="psub" title={at.long}>{at.short}</p>
-    <div class="pgrid"><PropGrid {rows} onchange={change} onlive={live} onlink={link} held={heldOne} label="Properties" /></div>
+    <div class="pgrid"><PropGrid {rows} onchange={change} onlive={live} onlink={link} held={heldOne} actions={oneActions} label="Properties" /></div>
   {:else if secs.length === 1 && sel.length === 0 && segs.length === 0}
     {@const sec = secs[0]!}
     <h3>Section box</h3>
@@ -1245,7 +1267,12 @@
       >
     </div>
   {:else if sel.length + segs.length > 1}
-    <h3>{[sel.length ? `${sel.length} part${sel.length === 1 ? "" : "s"}` : "", segs.length ? `${segs.length} wire${segs.length === 1 ? "" : "s"}` : ""].filter(Boolean).join(", ")} selected</h3>
+    {@const picked = [sel.length ? `${sel.length} part${sel.length === 1 ? "" : "s"}` : "", segs.length ? `${segs.length} wire${segs.length === 1 ? "" : "s"}` : ""].filter(Boolean).join(", ")}
+    <div class="phead">
+      <h3 title="{picked} selected">{picked} selected</h3>
+      <!-- Delete beside the head, as for one (v0.9 E432). Del still deletes. -->
+      {#if sel.length}<button type="button" class="icon-btn danger del" title="Delete the {picked} (Del)" aria-label="Delete" onclick={removePicked}><Icon name="trash" size={15} /></button>{/if}
+    </div>
     <!-- Several alike given one device (v0.9 E225). -->
     {@const devKeys = sel.map((e) => deviceKeyOf(editor.project, e))}
     {@const devKinds = new Set(devKeys.map((k) => (k ? deviceKeySuits(editor.project, k)?.[0] : "")))}
@@ -1274,23 +1301,8 @@
     <SheetProps {editor} />
   {/if}
   {#if sel.length > 0}
-    <!-- The wires picked with them (v0.9 E228), under the parts' own rows. -->
+    <!-- The wires picked with them (v0.9 E228), under the parts' own rows. Delete is beside the head (v0.9 E432). -->
     {#if segs.length > 1}<WiresProps {editor} {segs} heading />{/if}
-    <!-- Delete on a row of its own, as on every part (v0.8 E248). -->
-    <div class="buttons">
-      <button
-        class="danger"
-        onclick={() => {
-          const ids = sel.map((e) => e.id);
-          const segIds = segs.map((s) => s.id);
-          editor.apply((p) => {
-            deleteSegments(p, editor.pageId, segIds);
-            deleteElements(p, editor.pageId, ids);
-          });
-          editor.selection = [];
-        }}>Delete</button
-      >
-    </div>
   {/if}
 </div>
 
@@ -1361,6 +1373,16 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  /* Delete, an icon beside the head (v0.9 E432). */
+  .del {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 26px;
+    padding: 0;
   }
   .psub {
     margin: -6px 0 0;

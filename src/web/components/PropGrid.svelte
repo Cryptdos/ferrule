@@ -27,6 +27,7 @@
     onpicture,
     held,
     onlive,
+    actions = {},
     label = "Properties",
   }: {
     rows: GridRow[];
@@ -52,6 +53,11 @@
     held?: Snippet<[GridRow]>;
     /** A live number's each step as it's typed or scrolled (v0.9 E223, E414); its change when it's left comes as any row's. */
     onlive?: (id: string, value: string) => void;
+    /**
+     * A category's own action, a small button at its heading's right (*New…* in *Device*, v0.9 E432): it does only its
+     * own job, the heading still folding on a click anywhere else on it (P16).
+     */
+    actions?: Record<string, { label: string; title: string; run: () => void; off?: boolean }>;
     /** What it's called to a screen reader. */
     label?: string;
   } = $props();
@@ -344,9 +350,11 @@
       {#each cats as c (c)}
         <!-- Rows of no category (a part's own settings, v0.9 E430) come under no heading, and don't fold. -->
         {#if c}
-          <button type="button" class="cat" aria-expanded={!folded[c]} onclick={() => (folded[c] = !folded[c])}>
+          {@const act = actions[c]}
+          <div class="cat" role="button" tabindex="0" aria-expanded={!folded[c]} onclick={() => (folded[c] = !folded[c])} onkeydown={(e) => (e.key === "Enter" || e.key === " ") && e.target === e.currentTarget && (e.preventDefault(), (folded[c] = !folded[c]))}>
             <span class="tri">{folded[c] ? "▸" : "▾"}</span><span class="cname">{c}</span>{#if notes[c]}<span class="cnote">{notes[c]}</span>{/if}
-          </button>
+            {#if act}<button type="button" class="cact" title={act.title} disabled={act.off} onclick={(e) => (e.stopPropagation(), act.run())}>{act.label}</button>{/if}
+          </div>
         {/if}
         {#if !c || !folded[c]}
           {#each ordered.filter((r) => r.category === c) as r (r.id)}{@render row(r)}{/each}
@@ -434,6 +442,25 @@
     color: var(--text);
     font-weight: 700;
     text-align: left;
+  }
+  .cat {
+    cursor: pointer;
+    user-select: none;
+  }
+  /* A category's own action (v0.9 E432): small, at its heading's right. */
+  .cact {
+    height: 20px;
+    padding: 0 6px;
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+    background: var(--button);
+    color: var(--text);
+    font-size: 11.5px;
+    font-weight: 400;
+  }
+  .cact:hover:not(:disabled) {
+    border-color: var(--accent);
+    color: var(--accent);
   }
   .tri {
     width: 12px;
