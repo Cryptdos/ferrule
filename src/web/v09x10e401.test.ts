@@ -33,7 +33,8 @@ describe("v0.9 E401: the numbers list down the Terminals window's left", () => {
   });
   test("the grid still knows nothing of what it's of: a drop is only a row and a callback", () => {
     expect(grid).toContain("droppable?: (r: GridRow) => boolean;");
-    expect([...grid.matchAll(/^\s*import .* from "([^"]+)";$/gm)].map((m) => m[1])).toEqual(["../../core/grid"]);
+    // Svelte's type for a held editor, and where a combo's drop-down opens, apart (v0.9 E415).
+    expect([...grid.matchAll(/^\s*import .* from "([^"]+)";$/gm)].map((m) => m[1]).filter((f) => !["svelte", "../popat", "../portal"].includes(f!))).toEqual(["../../core/grid"]);
   });
 });
 

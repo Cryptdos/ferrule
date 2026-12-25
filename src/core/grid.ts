@@ -20,18 +20,44 @@ export interface GridOption {
 export type GridEditor =
   | { kind: "text"; placeholder?: string }
   | { kind: "select"; options: GridOption[] }
-  | { kind: "number"; unit?: string; min?: number; max?: number; step?: number }
+  /** A free figure; `placeholder`, what stands while it's empty (*the panel's 30*, v0.9 E415). */
+  | { kind: "number"; unit?: string; min?: number; max?: number; step?: number; placeholder?: string }
   | { kind: "tick" }
   /** A few choices as buttons (*Levels* 1 · 2 · 3). */
   | { kind: "choices"; options: GridOption[] }
   /** Steps along a bar (*Size*, 2.5 to 35 mm²). */
   | { kind: "steps"; options: GridOption[]; unit?: string }
   | { kind: "colour"; options: GridOption[] }
+  /**
+   * A combo (v0.9 E414, E415, ruled 25 Dec 2026, 06:26): typed as any figure or words, or picked from its list, a list
+   * made ready (a standard series: ratings, voltages, cut-outs) or one grown from the project (makers, part numbers),
+   * opened by its ▾ under the row; typing narrows it. `unit` after it, as a number's.
+   */
+  | { kind: "combo"; options: GridOption[]; unit?: string; placeholder?: string }
   | { kind: "read" }
-  /** A link that goes to something (↗): `to` is the caller's to act on. */
-  | { kind: "link"; to: string }
+  /**
+   * A link that goes to something (↗): `to` is the caller's to act on. `act`, something done here and not a place
+   * (*Back to the usual*, *Size from its parts*, v0.9 E415): drawn without ↗.
+   */
+  | { kind: "link"; to: string; act?: boolean }
   /** A collection, opening in place, its rows indented under it. */
-  | { kind: "collection"; rows: GridRow[] };
+  | { kind: "collection"; rows: GridRow[] }
+  /** Words over several lines (a device's notes, v0.9 E415, ruled 25 Dec 2026, 05:58): kept as typed when it's left. */
+  | { kind: "notes"; placeholder?: string }
+  /** Pictures, each shown small, added from a file and taken off (a device's pictures, v0.9 E415). */
+  | { kind: "pictures"; items: GridPicture[] }
+  /**
+   * A window's own editor, held in the row where no simple one can (a selector's positions table, a part's device
+   * picker, v0.9 E414, E415): the grid draws the caller's, in the value's place or, `wide`, across the row under its label.
+   */
+  | { kind: "held"; wide?: boolean };
+
+/** A picture in a pictures editor: what it's called, and what draws it. */
+export interface GridPicture {
+  id: string;
+  name: string;
+  src: string;
+}
 
 /** A mark beside a value or at a page's head: *suggested*, *exotic* (*usually to order*) or *discouraged*. */
 export interface GridMark {
@@ -69,6 +95,8 @@ export interface GridRow {
   indent?: boolean;
   /** A value that's a fault (*over Q1-5 by 10.3 mm*, v0.9 E410): shown in the error colour. */
   alert?: boolean;
+  /** A value still to set before it's checked (*AC, DC or Either*, v0.9 E415): its label and hint in amber. */
+  warn?: boolean;
 }
 
 /** A category's heading: its name, and a note at its right (*the strip's*, *0V 4*). */
@@ -89,6 +117,7 @@ export function optionLabel(r: GridRow): string {
   if (r.mixed) return "(mixed)";
   const e = r.editor;
   if (e.kind === "select" || e.kind === "choices" || e.kind === "steps" || e.kind === "colour") return e.options.find((o) => o.value === r.value)?.label ?? r.value;
+  if (e.kind === "combo") return r.value && e.unit ? `${r.value} ${e.unit}` : r.value;
   if (e.kind === "tick") return r.value === "1" ? "Yes" : "No";
   if (e.kind === "number" && r.value && e.unit) return `${r.value} ${e.unit}`;
   return r.shown ?? r.value;
@@ -116,8 +145,8 @@ export function gridMerged(pages: GridRow[][]): GridRow[] {
   for (const r of first!) {
     const others = byId.map((m) => m.get(r.id));
     if (others.some((o) => !o || o.editor.kind !== r.editor.kind || o.label !== r.label)) continue;
-    // A collection, a link and a read-only row are one thing's: not shared.
-    if (r.editor.kind === "collection" || r.editor.kind === "link") continue;
+    // A collection, a link, a held editor and pictures are one thing's: not shared.
+    if (r.editor.kind === "collection" || r.editor.kind === "link" || r.editor.kind === "held" || r.editor.kind === "pictures") continue;
     const differs = others.some((o) => o!.value !== r.value || (o!.shown ?? "") !== (r.shown ?? ""));
     const from = others.every((o) => o!.from === r.from) ? r.from : others.some((o) => o!.from === "here") || r.from === "here" ? "here" : r.from;
     out.push({ ...r, ...(differs ? { mixed: true, value: "", shown: "" } : {}), ...(from ? { from } : {}), suggested: undefined, marks: undefined });
