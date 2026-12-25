@@ -25,7 +25,8 @@
   {#if multiline}
     <textarea {value} {placeholder} rows="3" onchange={(e) => onchange(e.currentTarget.value)}></textarea>
   {:else}
-    <input {value} {placeholder} onchange={(e) => onchange(e.currentTarget.value)} />
+    <!-- Cut short, the whole on hover (v0.9 E431). -->
+    <input {value} {placeholder} title={value || placeholder} onchange={(e) => onchange(e.currentTarget.value)} />
   {/if}
   <button
     class="icon chars"

@@ -142,6 +142,8 @@
   function leave(r: GridRow) {
     if (dropped === r.id) dropped = "";
   }
+  /** A value in full, for its hover (v0.9 E431): every value the grid cuts short shows the whole of it there. */
+  const whole = (r: GridRow) => (r.mixed ? "(mixed)" : optionLabel(r));
   /** The bar's step for a value, and back. */
   const stepOf = (r: GridRow & { editor: { kind: "steps" } }) => Math.max(0, r.editor.options.findIndex((o) => o.value === r.value));
 </script>
@@ -149,7 +151,7 @@
 {#snippet value(r: GridRow)}
   {@const e = r.editor}
   {#if e.kind === "text"}
-    <input class="ed" type="text" value={r.mixed ? "" : r.value} placeholder={r.mixed ? "(mixed)" : (e.placeholder ?? "")} aria-label={r.label} oninput={e.tag ? asTag : undefined} onfocus={() => (picked = r.id)} onchange={(ev) => commit(r, ev.currentTarget.value)} />
+    <input class="ed" type="text" value={r.mixed ? "" : r.value} placeholder={r.mixed ? "(mixed)" : (e.placeholder ?? "")} title={whole(r)} aria-label={r.label} oninput={e.tag ? asTag : undefined} onfocus={() => (picked = r.id)} onchange={(ev) => commit(r, ev.currentTarget.value)} />
   {:else if e.kind === "number"}
     <!-- Its unit inside its box (06:46): every editor fills its column to the same edge. -->
     <span class="box">
@@ -158,6 +160,7 @@
         type="number"
         value={r.mixed ? "" : r.value}
         placeholder={r.mixed ? "(mixed)" : (e.placeholder ?? "")}
+        title={whole(r)}
         min={e.min}
         max={e.max}
         step={e.step ?? 1}
@@ -180,6 +183,7 @@
         type="text"
         id={comboId(r)}
         value={r.mixed ? "" : r.value}
+        title={whole(r)}
         placeholder={r.mixed ? "(mixed)" : (e.placeholder ?? "")}
         aria-label={r.label}
         role="combobox"
@@ -210,7 +214,7 @@
   {:else if e.kind === "select" || e.kind === "colour"}
     <span class="box">
       {#if e.kind === "colour" && !r.mixed}{@const sw = e.options.find((o) => o.value === r.value)?.swatch}{#if sw}<span class="swatch" style:background={sw}></span>{/if}{/if}
-      <select class="in" value={r.mixed ? "\u0000" : r.value} aria-label={r.label} onfocus={() => (picked = r.id)} onchange={(ev) => commit(r, ev.currentTarget.value)}>
+      <select class="in" value={r.mixed ? "\u0000" : r.value} title={whole(r)} aria-label={r.label} onfocus={() => (picked = r.id)} onchange={(ev) => commit(r, ev.currentTarget.value)}>
         {#if r.mixed}<option value={"\u0000"} disabled>(mixed)</option>{/if}
         <!-- Under their headings where they have them (a plate's symbols, v0.9 E414); bare where they don't. -->
         {#each optionGroups(e.options) as g, gi (gi)}
@@ -267,9 +271,9 @@
   {:else if e.kind === "held"}
     {#if !e.wide}<span class="held" role="presentation" onfocusin={() => (picked = r.id)}>{@render held?.(r)}</span>{/if}
   {:else if e.kind === "collection"}
-    <button type="button" class="coll" aria-expanded={!!open[r.id]} onfocus={() => (picked = r.id)} onclick={() => (open[r.id] = !open[r.id])}>{open[r.id] ? "▾" : "▸"} {r.shown ?? r.value}</button>
+    <button type="button" class="coll" title={r.shown ?? r.value} aria-expanded={!!open[r.id]} onfocus={() => (picked = r.id)} onclick={() => (open[r.id] = !open[r.id])}>{open[r.id] ? "▾" : "▸"} {r.shown ?? r.value}</button>
   {:else}
-    <span class="read" class:mixed={r.mixed} class:alert={r.alert}>{r.mixed ? "(mixed)" : (r.shown ?? r.value)}</span>
+    <span class="read" class:mixed={r.mixed} class:alert={r.alert} title={whole(r)}>{r.mixed ? "(mixed)" : (r.shown ?? r.value)}</span>
   {/if}
   {#if r.hint}<span class="hint" title={r.hint} aria-label={r.hint}>ⓘ</span>{/if}
   {#if r.suggested && !r.mixed && r.suggested.value !== r.value}

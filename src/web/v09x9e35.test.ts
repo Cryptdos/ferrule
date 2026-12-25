@@ -12,7 +12,8 @@ describe("v0.9 E35: the Mounting list closes on a click beside it", () => {
     // No label holds a grid's list: a label round it sent a click beside the word, off the list, to the list, opening it again.
     const labels = [...grid.matchAll(/<label\b[^>]*>([\s\S]*?)<\/label>/g)].map((m) => m[1]!);
     expect(labels.some((b) => b.includes("<select"))).toBe(false);
-    expect(grid).toContain('<select class="in" value={r.mixed ? "\\u0000" : r.value} aria-label={r.label}');
+    // Its whole value its hover (v0.9 E431).
+    expect(grid).toContain('<select class="in" value={r.mixed ? "\\u0000" : r.value} title={whole(r)} aria-label={r.label}');
   });
   test("laid out as the rows around it: its word in the label column, the list across the value column", () => {
     expect(grid).toContain('{:else if e.kind === "select" || e.kind === "colour"}');

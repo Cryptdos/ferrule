@@ -69,7 +69,7 @@
 
 <span class="pick" class:block use:dismiss={{ isOpen: () => open, close: () => (open = false), also: () => [list] }}>
   <button type="button" class="box" class:shrink bind:this={boxEl} {disabled} {title} aria-label={label} aria-haspopup="listbox" aria-expanded={open} onclick={() => (open = !open)}>
-    {#if shown.swatch && !shown.swatch.after}<Swatch code={shown.swatch.code} />{/if}<span class="txt">{shown.text}</span>{#if shown.swatch?.after}<Swatch code={shown.swatch.code} />{/if}
+    {#if shown.swatch && !shown.swatch.after}<Swatch code={shown.swatch.code} />{/if}<span class="txt" title={shown.text}>{shown.text}</span>{#if shown.swatch?.after}<Swatch code={shown.swatch.code} />{/if}
     <span class="caret">▾</span>
   </button>
   {#if open}
