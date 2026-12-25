@@ -611,11 +611,11 @@
     - the foot's count (*9 columns, 7 taken · 5 values matched, 1 to answer*) and *Review the 164 rows* (E422).
   - *To look at once built:* a points list laid out its own way, matched and reviewed.
 
-- [ ] **E424. Schedules as a read-only grid.** *Feature (N11). `SchedulesDialog.svelte` (eleven HTML tables, read only, copied out only as a CSV download).*
+- [x] **E424. Schedules as a read-only grid.** *Built: PR 583.* *Feature (N11). `SchedulesDialog.svelte` (eleven HTML tables, read only, copied out only as a CSV download).*
   - **Ruled 18:05:** E419's grid, read only: cells picked by click and drag, with Shift and Ctrl as a spreadsheet's; Ctrl+C copies them as rows and columns a spreadsheet pastes straight in, with the column heads; *Download CSV* stays. Everything Schedules shows today is kept.
   - *To look at once built:* a schedule's cells copied into a spreadsheet.
 
-- [ ] **E425. Draft's *Table* as the grid.** *Feature (N11). `TableView.svelte` (every element a row, with filters and find and replace).*
+- [x] **E425. Draft's *Table* as the grid.** *Built: PR 583.* *Feature (N11). `TableView.svelte` (every element a row, with filters and find and replace).*
   - **Ruled 18:05:** E419's grid, with a list down its side by kind or sheet; its filters and its find and replace kept.
   - *To look at once built:* KS-01's Table, by kind and by sheet.
 

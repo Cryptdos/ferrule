@@ -162,7 +162,7 @@
   }
   /** What it holds: every device on a network, a set's each counted. */
   const total = $derived({ nets: groups.length, devices: groups.reduce((a, g) => a + g.rows.filter((r) => r.kind === "member").length + (g.net.sets ?? []).reduce((b, s) => b + s.count, 0), 0) });
-  const footKeys = (KEYS as readonly KeyRow[]).filter((k) => k.on.includes("grid") && !["grid-range", "grid-add", "grid-back"].includes(k.id));
+  const footKeys = (KEYS as readonly KeyRow[]).filter((k) => k.on.includes("grid") && !["grid-range", "grid-add", "grid-back", "grid-copy-heads"].includes(k.id));
 </script>
 
 <DataGrid

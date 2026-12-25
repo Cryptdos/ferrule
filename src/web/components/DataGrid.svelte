@@ -14,6 +14,8 @@
     badge?: string;
     /** A chip: E420's *~ drawing* or *Design only* (dashed). */
     chip?: { text: string; dashed?: boolean; title?: string };
+    /** A wire colour's swatch before its words (an IEC code: a schedule's *Colour*, v0.9 E424). */
+    swatch?: string;
     title?: string;
   }
   /** A row: its cells by column, its number, Check's mark at its end; a set's row folds open (v0.9 E420). */
@@ -67,6 +69,7 @@
   import { tick, type Snippet } from "svelte";
   import { held, ctrlHeld, type KeyRow } from "../keys";
   import TypeBadge from "./TypeBadge.svelte";
+  import Swatch from "./Swatch.svelte";
 
   let {
     groups,
@@ -87,6 +90,7 @@
     count = "",
     aside,
     flash,
+    onpick,
   }: {
     groups: GGroup[];
     cols: GCol[];
@@ -112,6 +116,8 @@
     /** Beside it, its owner's fly-out. */
     aside?: Snippet;
     flash?: (said: string) => void;
+    /** What's picked, said whenever it changes (the Table's bulk changes act on its rows, v0.9 E425). */
+    onpick?: (pick: GPick) => void;
   } = $props();
 
   type Line = { kind: "head"; g: GGroup } | { kind: "row"; g: GGroup; r: GRow; i: number } | { kind: "empty"; g: GGroup; i: number };
@@ -177,6 +183,13 @@
     else anchor = null;
     at = { i: Math.max(0, Math.min(nav.length - 1, i)), c: Math.max(0, Math.min(cols.length - 1, c)) };
     void tick().then(() => box?.querySelector(".cell.at")?.scrollIntoView({ block: "nearest", inline: "nearest" }));
+  }
+  /** Every cell picked (the Table's *Pick all*, v0.9 E425), as Ctrl+A would in a spreadsheet. */
+  export function pickAll() {
+    if (!nav.length) return;
+    more = [];
+    anchor = { i: 0, c: 0 };
+    at = { i: nav.length - 1, c: cols.length - 1 };
   }
   function focusGrid() {
     void tick().then(() => box?.focus({ preventScroll: true }));
@@ -255,6 +268,11 @@
     const cs = cols.filter((_, k) => ranges.some((r) => k >= r.c0 && k <= r.c1)).map((c) => c.key);
     return { rows: rows.map((l) => ({ row: l.r, group: l.g })), cols: cs };
   }
+  $effect(() => {
+    void ranges;
+    void nav;
+    if (onpick) onpick(picked());
+  });
   const plainCopy = (p: GPick) => p.rows.map((x) => p.cols.map((c) => (x.row.cells[c]?.text ?? "").replace(/[\t\n]/g, " ")).join("\t")).join("\n");
   const active = () => !!box && !edit && box === document.activeElement;
   $effect(() => {
@@ -430,6 +448,7 @@
                       {#if ci === 0 && l.r.fold}<button class="rfold" onclick={(e) => (e.stopPropagation(), onrowfold?.(l.r))} onpointerdown={(e) => e.stopPropagation()} aria-label={l.r.fold.open ? "Fold its rows away" : "Open it, a row each"} title={l.r.fold.open ? "Fold its rows away" : "Open it: a row each"}>{l.r.fold.open ? "▾" : "▸"}</button>{/if}
                       {#if cell.chip}<span class="chip" class:dashed={cell.chip.dashed} title={cell.chip.title ?? ""}>{cell.chip.text}</span>
                       {:else if cell.badge && IO.has(cell.badge) && !cell.wrong}<TypeBadge type={cell.badge as "DI"} />
+                      {:else if cell.swatch}<span class="t sw"><Swatch code={cell.swatch} /> {cell.text}</span>
                       {:else}<span class="t">{cell.text}</span>{/if}
                     {/if}
                     {#if isAt && cell.wrong && !edit}
@@ -523,6 +542,11 @@
     overflow: hidden;
     text-overflow: ellipsis;
     position: relative;
+  }
+  .t.sw {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
   }
   td.n,
   th.n {
