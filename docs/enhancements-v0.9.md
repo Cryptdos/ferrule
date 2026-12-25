@@ -537,7 +537,7 @@
 
 *Their mock-ups: `n11-props.png`, `n11-devices.png`, `n11-check.png`, `n11-todraw.png` and `property-grid.png`; and N1's boards in `mockups\n1-review\`: `n1-1b-plant-grid.png` (board 1 as redrawn at 18:45, in place of `n1-1-plant-grid.png`), `n1-2-network-grid.png`, `n1-3-make-a-set.png`, `n1-4-import-review.png`, `n1-5-description-from-tag.png` and `n1-6-import-matching.png`; `n1-7-matrix-sheet.png` is struck. **They're rough concepts** (your 18:12 and 18:58): each shows its change, not its window as it is now, and some don't show the day's later rulings. The builder keeps each window's current UX and adds the change, and where a picture and an entry differ, the entry wins.*
 
-- [ ] **E414. Draft's and Panel's Properties as the property grid.** *Feature (N11). `Props.svelte` (a stacked form of labelled boxes, a section for each kind of part), `GaProps.svelte`, `DeviceBox.svelte`.* Drawn in `n11-props.png`, its look `property-grid.png`'s.
+- [x] **E414. Draft's and Panel's Properties as the property grid.** *Built: PR 585.* *Feature (N11). `Props.svelte` (a stacked form of labelled boxes, a section for each kind of part), `GaProps.svelte`, `DeviceBox.svelte`.* Drawn in `n11-props.png`, its look `property-grid.png`'s.
   - **Ruled 18:05 and 18:17:** every kind of part's settings as rows for E404's grid, in categories (a coil: *Part*, *Tag and text*, *Device*, *Terminals*, *Contacts*, *Look*). Values only, the why in the pane (*R1-30*, not *R1-30 · given by Renumber*); ■ set here and □ from elsewhere (its symbol, its device, Renumber); several picked, *(mixed)*; terminals and contacts as collections opening in place, a contact's place a ↗ link to it.
   - Everything each section edits today is kept.
   - **Ruled 25 Dec 2026, 05:58:** in and built, as a build of its own (the twelfth build parked it with E415). **Each property's selector follows the terminals' page** (E404): a selection row for a small fixed set of short choices (*Levels 1 · 2 · 3*); a steps bar for ordered values on a fixed, standard series (wire sizes); a drop-down for a longer list, or one that grows from the project, **and for a rating** (06:01: makers' ratings vary, *1, 3, 5, 6, 10 A*, so a rating is a figure typed or picked from a drop-down, never a bar); a tick for on or off; a number for a free figure; swatches for colours. The grid gains multi-line text and pictures (for a device's notes and pictures, E415), for any grid to use after.
@@ -631,7 +631,7 @@
   - **Ruled 18:05:** E419's grid, with a list down its side by kind or sheet; its filters and its find and replace kept.
   - *To look at once built:* KS-01's Table, by kind and by sheet.
 
-- [ ] **E427. Panel's exports in one *Export* menu.** *Tweak. Panel's bar (`EditorView.svelte`): *Export label plates…*, *Export layouts…* and *Export build pack…* are three buttons, wrapping the bar onto a second line.*
+- [x] **E427. Panel's exports in one *Export* menu.** *Built: PR 585.* *Tweak. Panel's bar (`EditorView.svelte`): *Export label plates…*, *Export layouts…* and *Export build pack…* are three buttons, wrapping the bar onto a second line.*
   - **Ruled 25 Dec 2026, 08:45** (with a picture of Panel's bar): merge all Panel export buttons into one button, with a drop-down, *Export*.
   - *To look at once built:* Panel's bar; *Export*'s three items, each exporting as its button did.
 
