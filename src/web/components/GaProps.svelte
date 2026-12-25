@@ -254,7 +254,7 @@
     if (it.kind === "dim" && it.dim) {
       c = "Dimension";
       const dim = it.dim;
-      add({ id: "dimStyle", category: c, label: "Style", value: dim.style, editor: { kind: "choices", options: [gopt("chain", "Chain"), gopt("baseline", "Baseline")] }, why: "Chain: the gaps along a run. Baseline: each distance from the first point" });
+      add({ id: "dimStyle", category: c, label: "Style", value: dim.style, editor: chooserFor([gopt("chain", "Chain"), gopt("baseline", "Baseline")]), why: "Chain: the gaps along a run. Baseline: each distance from the first point" });
       add({ id: "dimSays", category: c, label: "Measures", value: `${dim.axis === "h" ? "Horizontal" : "Vertical"}, ${dim.points.length} points, ${dim.points.filter((p) => p.item).length} on items`, editor: { kind: "read" }, why: "It follows the items it's on when they move. Drag it to move its line" });
     }
     if (it.kind === "label") labelPlateRows(it, add);

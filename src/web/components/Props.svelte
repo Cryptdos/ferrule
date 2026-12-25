@@ -350,7 +350,7 @@
         add({ id: "shot", category: c, label: "Taken of", value: `the panel in 3D: ${shotName(shot).toLowerCase()}`, editor: { kind: "read" }, why: "It doesn't follow the panel as that changes" });
         add({ id: "retake", category: c, label: "Take it again", value: retaking ? "Taking it…" : "Retake", editor: { kind: "link", to: "retake", act: true }, why: sim ? "Take it again from the same view and with its room light as it was, of the panel as it stands now and as Simulate has it. Where it is on the sheet stays" : "Take it again from the same view, of the panel as it stands now, at rest, with the room light on. Where it is on the sheet stays" });
       }
-      add({ id: "imageShows", category: c, label: "Shows", value: shown === "@logo" ? "logo" : "picture", editor: { kind: "choices", options: [opt("picture", "A picture"), opt("logo", "The project's logo")] }, why: "A picture, or the project's logo, set under Project…" });
+      add({ id: "imageShows", category: c, label: "Shows", value: shown === "@logo" ? "logo" : "picture", editor: chooserFor([opt("picture", "A picture"), opt("logo", "The project's logo")]), why: "A picture, or the project's logo, set under Project…" });
       if (shown !== "@logo") add({ id: "imageFile", category: c, label: "Picture", value: shown, editor: { kind: "held" }, why: "The picture it shows, chosen from a file" });
     }
     if (["arrow", "highlight", "callout", "polygon"].includes(el.symbol))
@@ -431,8 +431,9 @@
     add({ id: "fitToSheet", category: c, label: "Width", value: "Fit to sheet", editor: { kind: "link", to: "fitToSheet", act: true }, why: "As wide as the usable sheet from where it stands" });
     if (!item?.module) {
       add({ id: "textWidth", category: c, label: textDown(el) ? "Text width (down)" : "Text width", value: String(typeof el.params.labelWidth === "number" ? el.params.labelWidth : 0), editor: { kind: "number", unit: "units", min: 0, max: 150, step: 1 }, why: textDown(el) ? "How far its description and information run down before wrapping into another column beside it. 0: one line each" : "The width its tag, description and information wrap to. 0: the box's width and a little more" });
-      // Which side its terminals are on (v0.4.x T15); a module's are on its bottom edge only (v0.8 E144).
-      add({ id: "termsOn", category: c, label: "Terminals on", value: viewSides(el).view, editor: { kind: "choices", options: (["top", "bottom", "left", "right"] as const).map((x) => opt(x, SIDE_NAMES[x].slice(4).replace(/^./, (m) => m.toUpperCase()))) }, why: "Which side of the box its terminals are on" });
+      // Which side its terminals are on (v0.4.x T15); a module's are on its bottom edge only (v0.8 E144). Four names don't fit
+      // one line: a drop-down, by 08:24's rule (v0.9 E433).
+      add({ id: "termsOn", category: c, label: "Terminals on", value: viewSides(el).view, editor: chooserFor((["top", "bottom", "left", "right"] as const).map((x) => opt(x, SIDE_NAMES[x].slice(4).replace(/^./, (m) => m.toUpperCase())))), why: "Which side of the box its terminals are on" });
       const groupNames = [...new Set(parsePlantPins(String(el.params.ppins ?? "")).filter((x) => String(el.params.show ?? "").split(",").includes(x.pin) && x.label).map((x) => x.label))];
       // Each group of terminals on a side of its own (v0.4.x T15): one compact table, a row a group (v0.8 E59).
       if (groupNames.length > 1) add({ id: "groups", category: c, label: "Groups", value: String(groupNames.length), editor: { kind: "held", wide: true }, why: "Each group of terminals on a side of its own: power on top, control below. A group faces any side" });
@@ -578,7 +579,7 @@
       // A plant view's text (v0.8 E144): under the box, or each line up the page side by side below it; set on several at once.
       const downOk = list.every((e) => { const l = viewLayout(e); return l.view !== "bottom" && !l.terms.some((t) => t.side === "bottom"); });
       const down = list.every((e) => textDown(e));
-      out.push({ id: "ptext", category: c, label: "Text", value: down ? "down" : list.some((e) => textDown(e)) ? "" : "under", ...(list.some((e) => textDown(e)) && !down ? { mixed: true } : {}), editor: { kind: "choices", options: [opt("under", "Under"), { value: "down", label: "Down", ...(downOk ? {} : { off: "Not where a view has terminals on its bottom edge" }) }] }, why: "Under: tag, description and information under the box. Down: each up the page, side by side below it" });
+      out.push({ id: "ptext", category: c, label: "Text", value: down ? "down" : list.some((e) => textDown(e)) ? "" : "under", ...(list.some((e) => textDown(e)) && !down ? { mixed: true } : {}), editor: chooserFor([opt("under", "Under"), { value: "down", label: "Down", ...(downOk ? {} : { off: "Not where a view has terminals on its bottom edge" }) }]), why: "Under: tag, description and information under the box. Down: each up the page, side by side below it" });
     }
     if (list.every((e) => e.symbol === "lamp" && e.params.testPin === true)) out.push({ id: "testFeed", category: c, label: "Test feed", value: "", editor: { kind: "held" }, why: "Wired: a wire from its dot. From a rail: the rail's name over its stub, and no wire" });
     if (list.length === 1) {

@@ -19,6 +19,7 @@ import { jumperLabel } from "./jumpers";
 import { wireSize } from "./conductors";
 import { OpError, placeNumbers, setBlockLevel, setBlocks, setStripSettings, slideStrip, takeNumberOff } from "./ops";
 import { cellOffers, stripNumbers, type StripNumber } from "./termnums";
+import { chooserFor } from "./partpage";
 
 const CONNECTION: GridOption[] = [
   { value: "push", label: "Push-in" },
@@ -126,10 +127,7 @@ export function blockRows(project: Project, ps: PlacedStrip, b: TermBlock, railN
       category: "3 · Levels",
       label: "Levels",
       value: String(b.levels.length),
-      editor: {
-        kind: "choices",
-        options: ["1", "2", "3"].map((v) => asIs({ value: v, label: v }, String(b.levels.length), () => impossible({ levels: grownLevels(fns, Number(v), conn, size).map((fn) => ({ fn })) }))),
-      },
+      editor: chooserFor(["1", "2", "3"].map((v) => asIs({ value: v, label: v }, String(b.levels.length), () => impossible({ levels: grownLevels(fns, Number(v), conn, size).map((fn) => ({ fn })) })))),
       from: "here",
       why: "One to three levels, each its own function and connections, listed the lower first: a block's lower level takes the lower number (ruled 24 Dec 2026). A level added takes the function that makes a catalogued stack where one does.",
     },
@@ -154,12 +152,12 @@ export function blockRows(project: Project, ps: PlacedStrip, b: TermBlock, railN
       category: cat,
       label: "Connections",
       value: String(l.conns ?? 2),
-      editor: { kind: "choices", options: CONNS_CHOICES },
+      editor: chooserFor(CONNS_CHOICES),
       from: "here",
       why: "2, 3 or 4 connections (V30): 3 has two on one side, 4 two each side.",
     });
     if (l.conns === 3)
-      rows.push({ id: `L${n}.twoOn`, category: cat, label: "Two on", value: l.twoOn ?? "field", editor: { kind: "choices", options: [{ value: "field", label: "Field" }, { value: "panel", label: "Panel" }] }, from: "here", why: "The side with two connections, on a level of three." });
+      rows.push({ id: `L${n}.twoOn`, category: cat, label: "Two on", value: l.twoOn ?? "field", editor: chooserFor([{ value: "field", label: "Field" }, { value: "panel", label: "Panel" }]), from: "here", why: "The side with two connections, on a level of three." });
     const has = new Set(levelConns(l));
     for (const c of ["f1", "f2", "p1", "p2"] as TermConn[]) {
       if (!has.has(c)) continue;
@@ -257,7 +255,7 @@ export function stripRows(project: Project, strip: string): GridRow[] {
       why: "Every block's size, but one set on its own.",
     },
     { id: "s.colour", category: "The strip", label: "Colour", value: st.colour, editor: { kind: "colour", options: COLOURS }, from: own.colour ? "here" : "Ferrule's start", why: "Beige is the standard; any other marks its blocks exotic (C7)." },
-    { id: "s.markers", category: "The strip", label: "Markers", value: own.markers === "panel" ? "panel" : "field", editor: { kind: "choices", options: [{ value: "field", label: "Field side" }, { value: "panel", label: "Panel side" }] }, from: own.markers ? "here" : "Ferrule's start", why: "Which side its number markers go (10:19): the field side to start." },
+    { id: "s.markers", category: "The strip", label: "Markers", value: own.markers === "panel" ? "panel" : "field", editor: chooserFor([{ value: "field", label: "Field side" }, { value: "panel", label: "Panel side" }]), from: own.markers ? "here" : "Ferrule's start", why: "Which side its number markers go (10:19): the field side to start." },
     {
       id: "s.group",
       category: "The strip",
