@@ -435,8 +435,14 @@
       // one line: a drop-down, by 08:24's rule (v0.9 E433).
       add({ id: "termsOn", category: c, label: "Terminals on", value: viewSides(el).view, editor: chooserFor((["top", "bottom", "left", "right"] as const).map((x) => opt(x, SIDE_NAMES[x].slice(4).replace(/^./, (m) => m.toUpperCase())))), why: "Which side of the box its terminals are on" });
       const groupNames = [...new Set(parsePlantPins(String(el.params.ppins ?? "")).filter((x) => String(el.params.show ?? "").split(",").includes(x.pin) && x.label).map((x) => x.label))];
-      // Each group of terminals on a side of its own (v0.4.x T15): one compact table, a row a group (v0.8 E59).
-      if (groupNames.length > 1) add({ id: "groups", category: c, label: "Groups", value: String(groupNames.length), editor: { kind: "held", wide: true }, why: "Each group of terminals on a side of its own: power on top, control below. A group faces any side" });
+      // Each group of terminals on a side of its own (v0.4.x T15), a row a group (v0.8 E59), its *Side* the grid's own
+      // drop-down (v0.9 E434): the view's side first, as the table had it. A group faces any side (v0.8 E89).
+      if (groupNames.length > 1) {
+        const sd = viewSides(el);
+        add({ id: "groups", category: c, label: "Groups", value: String(groupNames.length), shown: `${groupNames.length}: each one's side`, editor: { kind: "read" }, why: "Each group of terminals on a side of its own: power on top, control below. A group faces any side" });
+        for (const g of groupNames)
+          add({ id: `group:${g}`, category: c, label: g, value: sd.groups[g] ?? sd.view, editor: { kind: "select", options: [sd.view, ...(["top", "right", "bottom", "left"] as const).filter((x) => x !== sd.view)].map((x) => opt(x, x[0]!.toUpperCase() + x.slice(1))) }, indent: true, why: `The side ${g} faces: any side, in any mix`, ...(sd.groups[g] ? { from: "here" } : {}) });
+      }
     }
     if (item?.module) {
       // A shared common a channel here relies on, drawn on another view, is named there with the channels (v0.8 E85).
@@ -617,6 +623,11 @@
         return;
       }
       return setParam(p.key, paramValue(p, value));
+    }
+    // A group's side (v0.9 E434), as the groups' table set it.
+    if (id.startsWith("group:")) {
+      const g = id.slice(6);
+      return editor.apply((p) => setGroupSide(p, editor.pageId, el.id, g, value as ViewSide));
     }
     if (id.startsWith("chan:") && plantItem) {
       const name = id.slice(5);
@@ -956,28 +967,6 @@
           }),
         ]}
       />
-    {:else if r.id === "groups"}
-      <!-- Each group of terminals on a side of its own (v0.4.x T15): one compact table, a row a group (v0.8 E59). -->
-      {@const groupNames = [...new Set(parsePlantPins(String(one.params.ppins ?? "")).filter((x) => String(one.params.show ?? "").split(",").includes(x.pin) && x.label).map((x) => x.label))]}
-      {@const sd = viewSides(one)}
-      <table class="groups">
-        <thead><tr><th>Group</th><th>Side</th></tr></thead>
-        <tbody>
-          {#each groupNames as gname (gname)}
-            <tr>
-              <td>{gname}</td>
-              <td>
-                <!-- A group faces any side (v0.8 E89, turning round E25). -->
-                <select aria-label="{gname}: side" value={sd.groups[gname] ?? sd.view} onchange={(e) => { const id = one.id; const v = e.currentTarget.value as ViewSide; editor.apply((p) => setGroupSide(p, editor.pageId, id, gname, v)); }}>
-                  {#each [sd.view, ...(["top", "right", "bottom", "left"] as const).filter((x) => x !== sd.view)] as side (side)}
-                    <option value={side}>{side[0]!.toUpperCase() + side.slice(1)}</option>
-                  {/each}
-                </select>
-              </td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
     {:else if r.id === "otherViews" && plantItem}
       {@const item = plantItem}
       {@render onOtherViews(elsewhereByView(editor.project, one, channelItems(item, one, (t) => terminalLabel(item, t))).lines)}
@@ -1477,28 +1466,6 @@
     color: var(--text-2);
     line-height: 1.5;
     margin: 0;
-  }
-  table.groups {
-    border-collapse: collapse;
-    font-size: 12px;
-    width: 100%;
-  }
-  table.groups th {
-    text-align: left;
-    font-weight: 600;
-    color: var(--text-2);
-    padding: 0 4px 2px 0;
-  }
-  table.groups td {
-    padding: 1px 4px 1px 0;
-    border-top: 1px solid var(--line);
-  }
-  table.groups td:last-child {
-    width: 1%;
-  }
-  table.groups select {
-    font-size: 12px;
-    padding: 1px 2px;
   }
   .setrow {
     display: flex;
