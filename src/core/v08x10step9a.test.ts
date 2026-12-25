@@ -36,7 +36,8 @@ describe("E267: a plant device has terminals, a row each", () => {
   });
   test("Properties: a table, a row a terminal, with New terminal", () => {
     const props = web("components/DeviceProps.svelte");
-    expect(props).toContain('{#if dev.kind === "plant"}');
+    // A row of its page's grid since v0.9 E415, held as its table.
+    expect(props).toContain('if (d.kind === "plant") add({ id: "terminals"');
     expect(props).toContain("<button onclick={newTerm}>New terminal</button>");
     expect(props).toContain("<th title=\"A whole number, the maker's reference\">Number</th>");
   });
@@ -120,7 +121,8 @@ describe("E264: a lamp's device can set its colour", () => {
   });
   test("Draft greys the lamp's own; Devices gives a lamp a Colour, empty to start", () => {
     expect(web("components/Props.svelte")).toContain('{:else if one.symbol === "lamp" && p.key === "colour" && dev?.colour}');
-    expect(web("components/DeviceProps.svelte")).toContain('<option value="">None: each lamp\'s own</option>');
+    // Swatches in its page's grid since v0.9 E415.
+    expect(web("components/DeviceProps.svelte")).toContain('swatched(lampColours, "None: each lamp\'s own")');
     expect(web("components/Canvas.svelte")).toContain("lampColour(lampColourOf(editor.project, el))");
   });
 });

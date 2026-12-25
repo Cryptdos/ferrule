@@ -69,7 +69,8 @@ describe("v0.9 E7: a door isolator's handle, rotary or lever", () => {
     // At its angles since v0.9 E26, away from its marks since E189: down at 0 and to the right at I unless its device sets them.
     expect(layer).toContain("{@const ax = dir(on ? p1 : p0)}");
     const dp = src("web/components/DeviceProps.svelte");
-    expect(dp).toContain('<option value="lever">Lever</option>');
-    expect(dp).toContain("Length (mm)");
+    // A selection row and a figure in its page's grid since v0.9 E415.
+    expect(dp).toContain('opt("lever", "Lever")');
+    expect(dp).toContain('label: "Length", value: n(d.leverLength), editor: { kind: "number", unit: "mm"');
   });
 });

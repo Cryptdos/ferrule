@@ -309,7 +309,8 @@ describe("E153: Check, the bill of materials, the pack and the 3D view", () => {
 describe("E153: the interface", () => {
   test("a tool of Panel's, its device's section, a breaker's way and the project's tick", () => {
     expect(readFileSync("src/web/partkeys.ts", "utf8")).toContain('tool: "ga-pan"');
-    expect(readFileSync("src/web/components/DeviceProps.svelte", "utf8")).toContain("<h4>Pan assembly</h4>");
+    // A category of its page's grid since v0.9 E415.
+    expect(readFileSync("src/web/components/DeviceProps.svelte", "utf8")).toContain('c = "Pan assembly";');
     expect(readFileSync("src/web/components/Props.svelte", "utf8")).toContain("{barSaid(panOf(editor.project, on.asm), on.hole)}");
     // Its way, set there since v0.9 E277.
     expect(readFileSync("src/web/components/Props.svelte", "utf8")).toContain("editor.apply((p) => setPanWay(p, one.id, v || null))");

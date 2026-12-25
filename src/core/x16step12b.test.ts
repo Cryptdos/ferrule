@@ -12,7 +12,9 @@ describe("E363 (12b): the positions table to set, in Properties and Devices", ()
   });
   test("the device's table, in Devices", () => {
     const dev = src("components/DeviceProps.svelte");
-    expect(dev).toContain('{:else if d.field === "made"}');
+    // Held in its row of the page's grid since v0.9 E415.
+    expect(dev).toContain('if (d.field === "made")');
+    expect(dev).toContain('{:else if r.id === "drive:made" && dev}');
     expect(dev).toContain("<PositionsGrid");
   });
   test("a contact apart from its selector has no NO / NC list: its positions say it", async () => {

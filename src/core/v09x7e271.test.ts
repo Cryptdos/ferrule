@@ -73,7 +73,7 @@ describe("v0.9 E271: the block switch disconnector drawn as a real one is", () =
     updateProjectDevice(p, d.id, { style: "modular" });
     expect(d.handleColours).toBeUndefined();
     const props = readFileSync("src/web/components/DeviceProps.svelte", "utf8");
-    expect(props).toContain('{#if dev.kind === "isolator" && dev.style === "block"}');
-    expect(props).toContain('<option value="">Red</option>');
+    expect(props).toContain('if (d.kind === "isolator" && d.style === "block")');
+    expect(props).toContain('opt("", "Red")');
   });
 });

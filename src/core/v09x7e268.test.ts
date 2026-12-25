@@ -80,6 +80,6 @@ describe("E268: its own model", () => {
     expect(readFileSync(new URL("./states3d.ts", import.meta.url), "utf8")).toContain('if (mccb) on.add("trip");');
   });
   test("Devices offers it on a breaker's device", () => {
-    expect(readFileSync(new URL("../web/components/DeviceProps.svelte", import.meta.url), "utf8")).toContain('{:else if dev.kind === "mcb"}<option value="mccb">Moulded case</option>');
+    expect(readFileSync(new URL("../web/components/DeviceProps.svelte", import.meta.url), "utf8")).toContain('d.kind === "mcb" ? [opt("", "Modular"), opt("mccb", "Moulded case")]');
   });
 });

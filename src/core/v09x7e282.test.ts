@@ -22,7 +22,7 @@ describe("v0.9 E282: network and bus converters", () => {
     ]);
     expect([c!.style, s!.style]).toEqual(["converter", undefined]);
     const dp = readFileSync(new URL("../web/components/DeviceProps.svelte", import.meta.url), "utf8");
-    expect(dp).toContain('<option value="">Switch</option><option value="converter">Converter</option>');
+    expect(dp).toContain('[opt("", "Switch"), opt("converter", "Converter")]');
   });
   test("a dark module its width: green terminals along its top, its name, what it speaks, PWR and RUN lit, a light a bus, its Ethernet port", () => {
     const m = converterModel({ w: 70, h: 90, d: 62 }, { speaks: "Ethernet  RS-485", buses: 2, eth: true, terminals: 6 });

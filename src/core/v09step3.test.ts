@@ -94,7 +94,8 @@ describe("v0.9 E3: a device's mountings, ticked; a placed part takes one of them
 
   test("the interface: three ticks on the device; Mounting on a part only where its device ticks both", () => {
     const dp = src("web/components/DeviceProps.svelte");
-    expect(dp).toContain("{#each MOUNTINGS as m (m)}");
+    // Ticks in a collection of its page's grid since v0.9 E415.
+    expect(dp).toContain("rows: MOUNTINGS.map((m) =>");
     expect(src("core/devices.ts")).toContain('din: "DIN rail", backplate: "Backplate", door: "Door"');
     const gp = src("web/components/GaProps.svelte");
     expect(gp).toContain('.filter((m) => m === "din" || m === "backplate").length > 1');
