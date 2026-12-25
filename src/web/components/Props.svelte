@@ -34,6 +34,7 @@
     setConductorReleased,
     updateElement,
     takeDevice,
+    clearParams,
     setViewSpan,
     setViewMarkAt,
     followWire,
@@ -695,6 +696,45 @@
     }
     return lookChange([el], id, value);
   }
+  /** What *Reset* puts back (v0.9 E437), beside its kind's settings and a group's side: each to what it would be unset. */
+  const RESETS = new Set(["tagFixed", "released", "label", "legend", "labelWidth", "textWidth", "viewWidth", "pole", "flip", "barSupply", "supply", "testFeed"]);
+  /** A setting set here put back (v0.9 E437): its kind's setting to its own default, the rest unset; one undo. */
+  function reset(id: string) {
+    const el = one;
+    if (!el) return;
+    const pageId = editor.pageId;
+    const eid = el.id;
+    const key = paramKeyOf(id);
+    // A rail's or block's colour asks whether its wires follow, as a change does (v0.6 E4).
+    if (key && isBar(el) && (key === "colour" || key === "dist")) return setParam(key, "");
+    if (key) return editor.apply((p) => clearParams(p, pageId, eid, [key]));
+    if (id.startsWith("group:")) return editor.apply((p) => setGroupSide(p, pageId, eid, id.slice(6), viewSides(el).view));
+    switch (id) {
+      case "tagFixed":
+        return setParam("locked", false);
+      case "released":
+        return setParam("released", false);
+      case "label":
+        return patch({ label: "" });
+      case "legend":
+        return editor.apply((p) => clearParams(p, pageId, eid, ["legend"]));
+      case "labelWidth":
+      case "textWidth":
+        return editor.apply((p) => clearParams(p, pageId, eid, ["labelWidth"]));
+      case "viewWidth":
+        return editor.apply((p) => setViewSpan(p, pageId, eid, null));
+      case "pole":
+        return editor.apply((p) => clearParams(p, pageId, eid, ["pole", "poleByHand"]));
+      case "flip":
+        return editor.apply((p) => setFlip(p, pageId, [eid], false));
+      case "barSupply":
+        return setParam("dist", "");
+      case "supply":
+        return setParam("supply", "");
+      case "testFeed":
+        return editor.apply((p) => setLampTestFeed(p, pageId, [eid], null));
+    }
+  }
   /** A number of its kind's set as it's typed or scrolled (v0.9 E223), where the setting can hold it; one undo for the lot. */
   function live(id: string, value: string) {
     const el = one;
@@ -1009,7 +1049,7 @@
       <button type="button" class="icon-btn danger del" title="Delete {partName(one)}{segs.length ? ` and ${segs.length === 1 ? "the wire" : `the ${segs.length} wires`} picked with it` : ""} (Del)" aria-label="Delete" onclick={removePicked}><Icon name="trash" size={15} /></button>
     </div>
     <p class="psub" title={at.long}>{at.short}</p>
-    <div class="pgrid"><PropGrid {rows} onchange={change} onlive={live} onlink={link} held={heldOne} actions={oneActions} label="Properties" /></div>
+    <div class="pgrid"><PropGrid {rows} onchange={change} onlive={live} onlink={link} held={heldOne} actions={oneActions} onreset={reset} canReset={(r) => RESETS.has(r.id) || !!paramKeyOf(r.id) || r.id.startsWith("group:")} label="Properties" /></div>
   {:else if secs.length === 1 && sel.length === 0 && segs.length === 0}
     {@const sec = secs[0]!}
     <h3>Section box</h3>

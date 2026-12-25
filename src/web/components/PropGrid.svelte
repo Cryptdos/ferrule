@@ -5,8 +5,9 @@
    * of: it takes rows (`src/core/grid.ts`), each a category, a label, a value, an editor and a mark, and says what's
    * changed. Its look is WPF's (18:17): values only, each in its own editor; the why in a pane at its foot with the
    * row's category; one row height and faint lines; bold categories that fold; *A↓* and a search at its head; what it's
-   * of named in a drop-down at its top, to step to another picked; ■ set here and □ from elsewhere, small and faint at
-   * the right; several picked, *(mixed)* where they differ.
+   * of named in a drop-down at its top, to step to another picked; a setting from elsewhere faint, where it's from said
+   * in the pane, with *Reset* where it's set here (v0.9 E437; ■ and □ at the right before it); several picked,
+   * *(mixed)* where they differ.
    */
   import type { Snippet } from "svelte";
   import { gridCategories, gridSearch, gridSorted, optionLabel, type GridMark, type GridOption, type GridRow, optionGroups } from "../../core/grid";
@@ -29,6 +30,8 @@
     held,
     onlive,
     actions = {},
+    onreset,
+    canReset,
     label = "Properties",
   }: {
     rows: GridRow[];
@@ -59,6 +62,12 @@
      * own job, the heading still folding on a click anywhere else on it (P16).
      */
     actions?: Record<string, { label: string; title: string; run: () => void; off?: boolean }>;
+    /**
+     * A setting set here put back to where it would come from (v0.9 E437): *Reset* in the pane under the grid with its row
+     * picked, where `onreset` is given and `canReset` doesn't refuse the row.
+     */
+    onreset?: (id: string) => void;
+    canReset?: (r: GridRow) => boolean;
     /** What it's called to a screen reader. */
     label?: string;
   } = $props();
@@ -74,11 +83,12 @@
   const cats = $derived(byName ? [] : gridCategories(ordered));
   const pickedRow = $derived(rows.find((r) => r.id === picked) ?? null);
 
-  /** A row's mark at its right: ■ its own, □ from elsewhere, said on hover. */
-  function markOf(r: GridRow): { t: string; title: string } | null {
-    if (!r.from) return null;
-    return r.from === "here" ? { t: "■", title: "Set here" } : { t: "□", title: `From ${r.from}` };
-  }
+  /**
+   * Where a row's setting is (v0.9 E437, ruled 15:37: the squares at a row's right went): from elsewhere (its device, its
+   * strip) it reads faint, and the pane says where it comes from; set here, the pane says so, with *Reset*.
+   */
+  const fromElsewhere = (r: GridRow) => !!r.from && r.from !== "here";
+  const resettable = (r: GridRow) => r.from === "here" && !!onreset && (canReset?.(r) ?? true);
   /** A choice refused, with why (an option greyed, tried by a bar's step that can't be greyed): shown in the foot. */
   let refused = $state<{ id: string; why: string } | null>(null);
   const optionsOf = (r: GridRow): GridOption[] => ("options" in r.editor ? r.editor.options : []);
@@ -312,7 +322,6 @@
 {/snippet}
 
 {#snippet row(r: GridRow)}
-  {@const mk = markOf(r)}
   {@const drop = !!droppable?.(r)}
   <div
     class="row"
@@ -321,6 +330,7 @@
     class:tall={r.editor.kind === "notes" || r.editor.kind === "pictures"}
     class:holds={(r.editor.kind === "held" && !r.editor.wide) || r.editor.kind === "choices"}
     class:warn={r.warn}
+    class:faint={fromElsewhere(r)}
     class:lit={drop}
     role="row"
     tabindex="-1"
@@ -331,7 +341,6 @@
   >
     <span class="label" role="rowheader" title={r.label}>{r.label}</span>
     <span class="value" role="gridcell">{@render value(r)}</span>
-    <span class="mark" title={mk?.title ?? ""}>{mk?.t ?? ""}</span>
   </div>
   {#if r.editor.kind === "combo" && dropped === r.id}
     {@const list = picksOf(r)}
@@ -406,6 +415,9 @@
     {:else if pickedRow}
       <strong>{pickedRow.label}</strong>
       {#if pickedRow.why}<p>{pickedRow.why}</p>{/if}
+      <!-- Where it's set (v0.9 E437): from elsewhere, said; set here, said, with Reset where it can go back. -->
+      {#if fromElsewhere(pickedRow)}<p class="from">From {pickedRow.from}</p>
+      {:else if pickedRow.from === "here"}<p class="from">Set here{#if resettable(pickedRow)}<button type="button" class="reset" title="Put it back to what it would be if it weren't set here" onclick={() => onreset?.(pickedRow.id)}>Reset</button>{/if}</p>{/if}
       {#if pickedRow.category}<p class="cat-of">Category: {pickedRow.category}</p>{/if}
     {:else}
       <p class="cat-of">Pick a row: what it's for shows here.</p>
@@ -511,7 +523,7 @@
   }
   .row {
     display: grid;
-    grid-template-columns: minmax(90px, 40%) 1fr 16px;
+    grid-template-columns: minmax(90px, 40%) 1fr;
     align-items: center;
     height: 26px;
     padding: 0 6px 0 18px;
@@ -916,10 +928,30 @@
   .coll {
     color: var(--text-2);
   }
-  .mark {
+  /* A setting from elsewhere (its device, its strip) reads faint (v0.9 E437). */
+  .row.faint .value {
+    opacity: 0.62;
+  }
+  .why .from {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-style: italic;
     color: var(--text-3);
-    font-size: 10px;
-    text-align: right;
+  }
+  .reset {
+    height: 20px;
+    padding: 0 8px;
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+    background: var(--button);
+    color: var(--text);
+    font-size: 11.5px;
+    font-style: normal;
+  }
+  .reset:hover {
+    border-color: var(--accent);
+    color: var(--accent);
   }
   .hint {
     color: var(--text-3);

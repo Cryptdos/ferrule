@@ -313,6 +313,13 @@ export function stripDefault(project: Project, strip: string): NonNullable<Strip
 }
 
 /** What a change to a block page's row does (v0.9 E404): on every block picked, one change, one undo (the caller's). */
+/** What *Reset* puts back on a block (v0.9 E437): its size, connection or colour, set here, back to its strip's. */
+export const BLOCK_RESETS = new Set(["size", "connection", "colour"]);
+export function resetBlockRow(project: Project, pageId: string, railId: string, strip: string, ids: string[], row: string): void {
+  if (!BLOCK_RESETS.has(row)) throw new OpError("That can't be put back here");
+  setBlocks(project, pageId, railId, strip, ids, { [row]: null });
+}
+
 export function applyBlockRow(project: Project, pageId: string, railId: string, strip: string, ids: string[], row: string, value: string): void {
   // A number placed on a connection, or taken off (v0.9 E401, 16:33): one block's, as its cell's.
   const on = /^L(\d)\.(f1|f2|p1|p2)$/.exec(row);

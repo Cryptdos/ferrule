@@ -97,8 +97,8 @@ export interface GridRow {
   shown?: string;
   editor: GridEditor;
   /**
-   * Where it's set: *here* (■, the thing's own), or where it comes from (□: *the strip's*, *a rule's*, *its device's*),
-   * said on hover. Unset: neither mark.
+   * Where it's set: *here* (the thing's own: the pane says so, with *Reset*), or where it comes from (*the strip's*, *a
+   * rule's*, *its device's*: it reads faint, and the pane says where from), v0.9 E437. Unset: neither.
    */
   from?: string;
   /** Several picked, and they differ on it. */
