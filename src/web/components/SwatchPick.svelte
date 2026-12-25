@@ -22,13 +22,13 @@
 <script lang="ts">
   /**
    * A drop-down that shows a colour where it's picked (v0.8 E348): Ferrule's own list, each option by its words with its
-   * swatch, in the box and in the list, which a browser's drop-down can't draw. The one parent of a core colour's and
-   * a stripe's (`ColourSelect.svelte`) and a supply's conductor's (`ConductorSelect.svelte`) (v0.9 E382); each keeps
-   * its own: a conductor's box fills its line (`block`) and its options sit in under their supply (`indent`); a
-   * colour's box shrinks in its column (`shrink`) and its list is drawn wider (`width`).
+   * swatch, in the box and in the list, which a browser's drop-down can't draw. The parent of a core colour's and a
+   * stripe's (`ColourSelect.svelte`); a supply's conductor's was one too (v0.9 E382) until it became the property
+   * grid's colour list (v0.9 E436). A box can fill its line (`block`) and its options sit in under their group
+   * (`indent`); a colour's box shrinks in its column (`shrink`) and its list is drawn wider (`width`).
    */
   import { dismiss } from "../dismiss";
-  import { popAt } from "../popat";
+  import { keepIn, popAt } from "../popat";
   import { portal } from "../portal";
   import Swatch from "./Swatch.svelte";
 
@@ -73,7 +73,7 @@
     <span class="caret">▾</span>
   </button>
   {#if open}
-    <ul class="list" class:indent role="listbox" aria-label={listLabel ?? label} style={popAt(boxEl, width)} use:portal bind:this={list}>
+    <ul class="list" class:indent role="listbox" aria-label={listLabel ?? label} style={popAt(boxEl, width)} use:portal use:keepIn bind:this={list}>
       {#each rows as r (r.key)}
         {#if "heading" in r}
           <li class="group">{r.heading}</li>

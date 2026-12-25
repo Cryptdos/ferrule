@@ -69,9 +69,9 @@
   import DeviceBox from "./DeviceBox.svelte";
   import { deviceKeyOf, newDevice } from "../newdevice";
   import Icon from "./Icon.svelte";
-  import ConductorSelect from "./ConductorSelect.svelte";
   import { changeBar, changeWireColour, wireColourToAuto } from "../colourask";
   import { displayTag, mainContactsCoilLabel } from "../../core/tags";
+  import { swatchCss } from "../../core/wirecolours";
   import { EARTH_DIST, WIRE_SIZES, voltageBand, type ParamValue } from "../../core/model";
   import { isLitButton } from "../../core/ga";
   import { barSaid, canFeedPan, panFeeders, panFeeding, panName, panOf, panWayChoices, panWayFit, panWays, pansOf, parsePanWay, straightTo } from "../../core/pan";
@@ -196,6 +196,14 @@
     if (!key) return {};
     return { Device: { label: "New…", title: dev ? "A new device, a copy of this one with the part's own terminals and settings over it, opened to be named" : "A device made from the part as it's drawn, and given to it: it opens in the Devices window, its name ready to type over", run: () => void newDevice(editor, [key]) } };
   });
+  /**
+   * A supply's conductors as the grid's colour list (v0.9 E436; ConductorSelect's, v0.8 E348): the choices before the
+   * supplies, then each supply's conductors under its name, each by its name with its colour's swatch.
+   */
+  function supplyChoices(top: GridOption[], prefix = ""): GridOption[] {
+    const proj = editor.project;
+    return [...top, ...proj.supplies.flatMap((s) => supplyTree(proj, s.id).map(({ d }) => ({ value: d.id, label: `${conductorLabel(proj, d)}${d.tag !== undefined ? ` ${d.tag}` : ""}`, group: `${prefix}${s.name}`, ...(swatchCss(d.colour) ? { swatch: swatchCss(d.colour) } : {}) })))];
+  }
   /** A side's name, as Terminals on and a group's say it. */
   const SIDE_NAMES: Record<ViewSide, string> = { top: "The top", bottom: "The bottom", left: "The left", right: "The right" };
 
@@ -375,7 +383,8 @@
         category: c,
         label: "Supply",
         value: String(el.params.dist ?? ""),
-        editor: { kind: "held" },
+        // The grid's own colour list (v0.9 E436): each conductor with its swatch, under its supply, kept in the window.
+        editor: { kind: "colour", options: supplyChoices([{ value: "", label: "None (local: joins nothing, gives no number)" }, { value: EARTH_DIST, label: "Earth (E)", swatch: swatchCss("GnYe") }]) },
         why: `${!proj.supplies.length && el.params.dist !== EARTH_DIST ? "The project's supplies are set up under Supplies in the top bar. " : ""}${el.symbol === "busbar" ? `${n} wire${n === 1 ? "" : "s"}: needs at least ${n} way${n === 1 ? "" : "s"}` : el.params.dist === EARTH_DIST ? "An earth rail: drawn thin and dash-dot, the earth sign by its name. Every earth symbol, earth terminal and earth block is on the Earth." : `${band}.`}`,
         ...(el.params.dist ? { from: "here" } : {}),
       });
@@ -587,7 +596,12 @@
       const down = list.every((e) => textDown(e));
       out.push({ id: "ptext", category: c, label: "Text", value: down ? "down" : list.some((e) => textDown(e)) ? "" : "under", ...(list.some((e) => textDown(e)) && !down ? { mixed: true } : {}), editor: chooserFor([opt("under", "Under"), { value: "down", label: "Down", ...(downOk ? {} : { off: "Not where a view has terminals on its bottom edge" }) }]), why: "Under: tag, description and information under the box. Down: each up the page, side by side below it" });
     }
-    if (list.every((e) => e.symbol === "lamp" && e.params.testPin === true)) out.push({ id: "testFeed", category: c, label: "Test feed", value: "", editor: { kind: "held" }, why: "Wired: a wire from its dot. From a rail: the rail's name over its stub, and no wire" });
+    if (list.every((e) => e.symbol === "lamp" && e.params.testPin === true)) {
+      // Wired, or from a rail by its conductor (v0.8 E142), as the grid's colour list (v0.9 E436); several set together.
+      const feeds = list.map((e) => String(e.params.testRail ?? ""));
+      const alike = feeds.every((f) => f === feeds[0]);
+      out.push({ id: "testFeed", category: c, label: "Test feed", value: alike ? feeds[0]! : "", ...(alike ? {} : { mixed: true }), editor: { kind: "colour", options: supplyChoices([{ value: "", label: "Wired" }], "From a rail: ") }, why: "Wired: a wire from its dot. From a rail: the rail's name over its stub, and no wire" });
+    }
     if (list.length === 1) {
       const el = first;
       const back = (id: string, label: string, value: string, why?: string) => out.push({ id, category: c, label, value, editor: { kind: "link", to: id, act: true }, ...(why ? { why } : {}) });
@@ -661,6 +675,8 @@
         return setParam("ctrl", value);
       case "supply":
         return setParam("supply", value);
+      case "barSupply":
+        return setParam("dist", value);
       case "viewWidth": {
         const v = Number(value);
         const least = viewLeastWidth(el);
@@ -694,6 +710,7 @@
     const pageId = editor.pageId;
     if (id === "flip") return editor.apply((p) => setFlip(p, pageId, ids, value === "1"));
     if (id === "ptext") return editor.apply((p) => { for (const x of ids) updateElement(p, pageId, x, { params: { ptext: value === "down" ? "down" : "" } }); });
+    if (id === "testFeed") return editor.apply((p) => setLampTestFeed(p, pageId, ids, value || null));
   }
   /** A link or an action in a row. */
   async function link(to: string) {
@@ -949,9 +966,6 @@
           </div>
         {/each}
       {/if}
-    {:else if r.id === "barSupply"}
-      <!-- Each conductor with its colour's swatch (v0.8 E348): Ferrule's own list. The panel's one Earth (v0.8 E149), built in. -->
-      <span class="hed"><ConductorSelect project={editor.project} value={String(one.params.dist ?? "")} onchange={(v) => setParam("dist", v)} top={[{ value: "", label: "None (local: joins nothing, gives no number)" }, { value: EARTH_DIST, label: "Earth (E)", colour: "GnYe" }]} /></span>
     {:else if r.id === "positions"}
       <!-- Its positions table (v0.8 E363): a row a pole, its own and those drawn apart, a click makes or breaks it. -->
       {@const sid = one.id}
@@ -970,8 +984,6 @@
     {:else if r.id === "otherViews" && plantItem}
       {@const item = plantItem}
       {@render onOtherViews(elsewhereByView(editor.project, one, channelItems(item, one, (t) => terminalLabel(item, t))).lines)}
-    {:else if r.id === "testFeed"}
-      {@render testFeed([one])}
     {/if}
   {/if}
 {/snippet}
@@ -982,16 +994,9 @@
     {@const labels = sel.map((el) => el.label ?? "")}
     {@const alike = labels.every((x) => x === labels[0])}
     <span class="hed"><FieldInput {editor} value={alike ? labels[0]! : ""} placeholder={alike ? "" : "(mixed)"} onchange={(v) => setLabels(v)} /></span>
-  {:else if r.id === "testFeed"}
-    {@render testFeed(sel)}
   {/if}
 {/snippet}
 
-<!-- A lamp's test feed (v0.8 E142): Wired, or From a rail by its conductor's name, no wire drawn; several set together. -->
-{#snippet testFeed(list: Element[])}
-  {@const feed = list.every((e) => e.params.testRail === list[0]!.params.testRail) ? String(list[0]!.params.testRail ?? "") : "~"}
-  <span class="hed"><ConductorSelect project={editor.project} value={feed} prefix="From a rail: " top={[{ value: "", label: "Wired" }]} onchange={(v) => { const ids = list.map((x) => x.id); if (v === "~") return; editor.apply((p) => setLampTestFeed(p, editor.pageId, ids, v || null)); }} /></span>
-{/snippet}
 
 <div class="props">
   {#if one && def}

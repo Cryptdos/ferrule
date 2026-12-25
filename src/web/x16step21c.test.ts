@@ -126,11 +126,10 @@ describe("E348: where the information is a colour, the colour is shown", () => {
     expect(cs).toContain("...WIRE_COLOURS.map((c) => ({ key: c.code, label: name(c), colour: c.code,");
     expect(cs).toContain("<SwatchPick box={mainBox} rows={mainRows}");
     expect(src("SwatchPick.svelte")).toContain("<Swatch code={r.colour} />{/if}<span>{r.label}</span>");
+    // A supply's conductors are the property grid's colour list since v0.9 E436, each with its colour's swatch.
     const props = src("Props.svelte");
-    expect(props.match(/<ConductorSelect /g)?.length).toBe(2);
-    const cond = src("ConductorSelect.svelte");
-    expect(cond).toContain("colour: x.colour");
-    expect(cond).toContain("<SwatchPick ");
+    expect(props).not.toContain("<ConductorSelect ");
+    expect(props).toContain("...(swatchCss(d.colour) ? { swatch: swatchCss(d.colour) } : {})");
   });
   test("a supply's conductor in Characters and fields carries its colour", () => {
     const g = fieldChoices(cp01).find((x) => x.group === "Supplies")!;
