@@ -6,8 +6,10 @@ const src = (f: string) => readFileSync(new URL(`../web/${f}`, import.meta.url),
 describe("E363 (12b): the positions table to set, in Properties and Devices", () => {
   test("Properties: the table to set, and a contact apart's own row", () => {
     const props = src("components/Props.svelte");
-    expect(props).toContain('<div class="sub">Positions table</div>');
-    expect(props).toContain('<div class="sub">Made in</div>');
+    // Held in rows of the grid since v0.9 E414: a selector's table, a category of its own; a contact apart's row.
+    expect(props).toContain('add({ id: "positions", category: "Positions table", label: "Its poles", value: "", editor: { kind: "held", wide: true }');
+    expect(props).toContain('add({ id: "madeIn", category: c, label: "Made in", value: "", editor: { kind: "held", wide: true }');
+    expect(props).toContain('{:else if r.id === "positions"}');
     expect(props).toContain("or place a Contact driven by its coil wherever it's wanted");
   });
   test("the device's table, in Devices", () => {

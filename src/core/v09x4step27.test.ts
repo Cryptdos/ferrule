@@ -82,7 +82,8 @@ describe("v0.9 E159: a picture of the 3D view placed on a Layout sheet", () => {
     expect(canvas).toContain('if (editor.tool === "shot" && !editor.onLayoutSheet)');
     expect(canvas).toContain('if (editor.tool === "shot" && !gesture)');
     expect(src("web/components/Panel3dWindow.svelte")).toContain('away={editor.tool === "shot"}');
-    expect(src("web/components/Props.svelte")).toContain("retakeShot(p, pg, id, asset)");
+    // *Retake*, an action in its row (v0.9 E414: the grid's).
+    expect(src("web/components/Props.svelte")).toContain("retakeShot(p, pageId, eid, asset)");
   });
   test("KS-01 holds none: what a browser draws in 3D isn't the same from one to the next", () => {
     expect(ks.pages.flatMap((p) => p.elements).filter((e) => e.params.shot)).toEqual([]);

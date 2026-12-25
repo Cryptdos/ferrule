@@ -33,7 +33,8 @@ describe("v0.9 E411: Draft's terminal", () => {
   test("Terminals… in its Properties: the window on its block, else its strip's rail, else asking for a rail", () => {
     const props = src("../web/components/Props.svelte");
     expect(props).toContain("seat ? editor.openStrips(seat.page.id, seat.rail.id, seat.rs.strip) : laid ? editor.openStrips(laid.page.id, laid.rail.id, strip) : editor.openStrips(\"\", \"\", strip)");
-    expect(props).toContain("On ${seat.rs.strip}, block ${seat.no}");
+    // Its row, *Its block* (v0.9 E414: the grid's).
+    expect(props).toContain('add({ id: "termBlock", category: "Strip", label: "Its block", value: seat ? `${seat.rs.strip}, block ${seat.no}');
     const win = src("../web/components/TerminalsWindow.svelte");
     expect(win).toContain("{on.strip} isn't laid on a rail yet: pick a rail, then <strong>Lay a strip here…</strong>.");
     expect(win).toContain("editor.openStrips(r.page, r.rail, on?.strip ?? \"\")");

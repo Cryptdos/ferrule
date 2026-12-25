@@ -120,7 +120,8 @@ describe("E264: a lamp's device can set its colour", () => {
     expect(lampColourOf(project, el)).toBe("Wh");
   });
   test("Draft greys the lamp's own; Devices gives a lamp a Colour, empty to start", () => {
-    expect(web("components/Props.svelte")).toContain('{:else if one.symbol === "lamp" && p.key === "colour" && dev?.colour}');
+    // Its row read only, its device's (v0.9 E414, partpage.ts).
+    expect(readFileSync(new URL("./partpage.ts", import.meta.url), "utf8")).toContain('if (el.symbol === "lamp" && p.key === "colour" && dev?.colour) {');
     // Swatches in its page's grid since v0.9 E415.
     expect(web("components/DeviceProps.svelte")).toContain('swatched(lampColours, "None: each lamp\'s own")');
     expect(web("components/Canvas.svelte")).toContain("lampColour(lampColourOf(editor.project, el))");

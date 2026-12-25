@@ -81,9 +81,12 @@
   import type { Editor } from "../editor.svelte";
   import { levelName, numberSeats, placedStrips } from "../../core/strips";
   import FieldInput from "./FieldInput.svelte";
-  import SharedProps from "./SharedProps.svelte";
   import { drivenText, partDiffers, partDriven } from "../../core/drives";
   import SheetProps from "./SheetProps.svelte";
+  import PropGrid from "./PropGrid.svelte";
+  import type { GridOption, GridRow } from "../../core/grid";
+  import type { Element } from "../../core/model";
+  import { chooserFor, paramKeyOf, paramRows, paramValue, sharedRows } from "../../core/partpage";
   import MarkdownEditor from "./MarkdownEditor.svelte";
 
   /** `sim`, while Simulate runs: a picture of the 3D view's retaken with its parts as they are (v0.9 E275). */
@@ -148,6 +151,629 @@
         .map((el) => ({ el, label: `${linkPlace(pg, el)}${el.label ? " " + resolveFields(el.label, editor.project) : ""}` })),
     ),
   );
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // A part's Properties as the property grid's rows (v0.9 E414, N11, ruled 23 Dec 18:05 and 18:17; 25 Dec 05:58, 06:01,
+  // 06:26 and 06:46): in categories, *Part* (what it is, where, its kind's settings), *Tag and text*, *Device*, *Terminals*,
+  // *Contacts* and the rest its kind has, and *Look*; values only, each in its own editor, the why in the grid's pane;
+  // ■ set here, □ from elsewhere (its symbol, its device, Renumber). What no simple editor can be is held in its row.
+
+  const opt = (value: string, label: string): GridOption => ({ value, label });
+  const devId = $derived(one ? (one.device ?? (one.symbol === "plant-view" ? editor.project.plant.find((x) => x.id === one.params.plant)?.device : undefined)) : undefined);
+  const dev = $derived(devId ? editor.project.devices?.find((d) => d.id === devId) : undefined);
+  const devKey = $derived(one ? deviceKeyOf(editor.project, one) : null);
+  const master = $derived(one ? masterOf(editor.project, one) : null);
+  const plantItem = $derived(one?.symbol === "plant-view" ? editor.project.plant.find((x) => x.id === one.params.plant) : undefined);
+  /** Where its label is shown: every part but a junction and those with words of their own. */
+  const labelled = (el: Element) =>
+    el.symbol !== "junction" && !["text", "revtable", "legend", "bomtable", "wiresizes", "image", "arrow", "highlight", "callout", "polygon"].includes(el.symbol) && !(el.symbol === "plant-view" && !el.label);
+  /** The wire on a terminal, its number (v0.9 E414: a terminal's row says what's on it). */
+  const wireOn = (el: Element, t: string) => editor.project.conductors.find((c) => c.terminals.some(([e, n]) => e === el.id && n === t));
+  /** A side's name, as Terminals on and a group's say it. */
+  const SIDE_NAMES: Record<ViewSide, string> = { top: "The top", bottom: "The bottom", left: "The left", right: "The right" };
+
+  const rows = $derived.by((): GridRow[] => {
+    const el = one;
+    const d = def;
+    if (!el || !d) return [];
+    const proj = editor.project;
+    const out: GridRow[] = [];
+    const add = (r: GridRow) => out.push(r);
+    // Part: what it is, where it is, and its kind's settings.
+    let c = "Part";
+    add({ id: "kind", category: c, label: "Kind", value: d.name, editor: { kind: "read" }, why: "What kind of part it is, as the palette names it" });
+    add({ id: "where", category: c, label: "Where", value: `Sheet ${page.number} · column ${columnOf(el.pos[0])} · (${el.pos[0]}, ${el.pos[1]})`, editor: { kind: "read" }, why: "Its sheet, its column and its place on the sheet, in units" });
+    if (page.boundaryY !== null) add({ id: "zone", category: c, label: "Zone", value: el.zone === "external" ? "Field (below boundary)" : "In panel", editor: { kind: "read" }, why: "Above the panel boundary it's in the panel; below it, in the field" });
+    out.push(...paramRows(proj, el, c));
+    if (el.symbol === "isolator") {
+      const fn = el.params.function;
+      add({
+        id: "workedBy",
+        category: c,
+        label: "Worked by",
+        value: fn === "contactor" ? "its coil" : fn === "breaker" || fn === "rcd" ? "its own toggle" : "hand",
+        editor: { kind: "read" },
+        why:
+          fn === "contactor"
+            ? "Worked by its coil: pick the coil under “Driven by coil”. The handle doesn't apply. Its auxiliaries can be on it, or place a Contact driven by its coil wherever it's wanted."
+            : fn === "breaker" || fn === "rcd"
+              ? "A breaker trips and resets by hand on its own toggle, so no operator is drawn."
+              : "Worked by hand. For poles that a coil works, set the function to contactor main contacts.",
+      });
+    }
+    // Tag and text.
+    c = "Tag and text";
+    if (d.kind(el) && !master) {
+      // Generated, never typed (v0.9 E288, R3, R53): the tag Renumber gives, its letters and its sheet-column.
+      add({ id: "tag", category: c, label: "Tag", value: el.tag, shown: el.tag || (el.symbol === "terminal" ? "numbered by Renumber" : displayTag(el, proj)), editor: { kind: "read" }, from: "Renumber", why: "Given by Renumber: its letters and its sheet-column. Tag fixed keeps it as it is, through Renumber and a move" });
+      // A tag is fixed only where there's one (v0.8 E354: Renumber numbers a part with none).
+      if (!el.tag && el.params.locked !== true) add({ id: "tagFixed", category: c, label: "Tag fixed", value: "", shown: "–", editor: { kind: "read" }, why: "Renumber gives it a tag first: a part with no tag is numbered by Renumber" });
+      else add({ id: "tagFixed", category: c, label: "Tag fixed", value: el.params.locked === true && !!el.tag ? "1" : "0", editor: { kind: "tick" }, why: "Renumber keeps it as it is", ...(el.params.locked === true ? { from: "here" } : {}) });
+      // Over the per-item lock (v0.7 E27): while the project's numbering is locked, a part can be let go.
+      if (proj.numberingLock && el.tag && el.params.locked !== true) add({ id: "released", category: c, label: "Released from Lock numbering", value: el.params.released === true ? "1" : "0", editor: { kind: "tick" }, why: "Renumber can change it. Kept on it until Lock numbering is turned off" });
+    }
+    if (el.symbol === "plant-view" && el.label) add({ id: "oldLabel", category: c, label: "Its own label", value: "", shown: "clear it to remove it", editor: { kind: "read" }, alert: true, why: "Plant views no longer have their own label: what it says belongs in the plant's information (Plant) or a Text annotation. Clear it to remove it." });
+    if (labelled(el)) {
+      // A contactor's main contacts: the empty box shows their coil's label, which they print (v0.8 E362). Held: it offers the fields.
+      add({ id: "label", category: c, label: "Label", value: el.label ?? "", editor: { kind: "held" }, why: "Its label: {fields} read as they print. A contactor's main contacts print their coil's where they have none", ...(el.label ? { from: "here" } : {}) });
+      // Its legend on the door (v0.8 E375): empty, it reads the label.
+      if ((el.symbol === "lamp" && !master) || el.symbol === "pushbutton" || el.symbol === "selector")
+        add({ id: "legend", category: c, label: "Legend", value: typeof el.params.legend === "string" ? el.params.legend : "", editor: { kind: "held" }, why: "What its legend on the door reads. Empty: its label. The door, a detail and the plates' export read this; the schematic, schedules and cross-references keep the label", ...(typeof el.params.legend === "string" && el.params.legend ? { from: "here" } : {}) });
+      // Longer labels wrap onto more lines at this width (28); shown before there's a label, so it's found.
+      add({ id: "labelWidth", category: c, label: "Label width", value: String(typeof el.params.labelWidth === "number" ? el.params.labelWidth : 0), editor: { kind: "number", unit: "units", min: 0, max: 150, step: 1 }, why: "Longer labels wrap onto more lines at this width. 0: one line", ...(typeof el.params.labelWidth === "number" ? { from: "here" } : {}) });
+    }
+    if (el.symbol === "text") add({ id: "text", category: "Text", label: "Its words", value: el.label ?? "", editor: { kind: "held", wide: true }, why: "Its words, as markdown: headings, lists, bold and italic" });
+    // Device: picked, or made, as it's drawn (v0.9 E225), on what takes a device of its own.
+    c = "Device";
+    if (devKey) {
+      add({ id: "device", category: c, label: "Device", value: devId ?? "", editor: { kind: "held" }, why: "The real device it is: its size, what it takes and draws, what it sets on the part. New… makes one from the part as it's drawn", ...(devId ? { from: "here" } : {}) });
+      // *Go to device* (v0.8 E134) a row of its own, beside it: the Devices window on it, to edit it.
+      if (dev) add({ id: "gotoDevice", category: c, label: "Edit it", value: "Go to device", editor: { kind: "link", to: `device:${dev.id}` }, why: "Devices… on the Project tab with this device picked, to edit it" });
+    }
+    else if (dev) add({ id: "device", category: c, label: "Device", value: dev.name, editor: { kind: "link", to: `device:${dev.id}` }, why: "Devices… on the Project tab with this device picked, to edit it" });
+    if (partDiffers(proj, el).length) add({ id: "takeDevice", category: c, label: "Drawn otherwise", value: "Take the device's", editor: { kind: "link", to: "takeDevice", act: true }, warn: true, why: "Redraw the part as its device has it: wires on terminals that stay keep their place; one on a terminal that goes is left loose" });
+    // Its terminals, not drawn on the part (v0.8 E151): what the wire list calls them, each with what's on it.
+    if (TERMS_NAMED.has(el.symbol)) {
+      const terms = localGeometry(el, "").terminals.map((t) => ({ t: t.name, name: printedTerminal(proj, el, t.name) ?? t.name }));
+      if (terms.length)
+        add({
+          id: "terminals",
+          category: "Terminals",
+          label: "Its terminals",
+          value: terms.map((x) => x.name).join(" · "),
+          editor: { kind: "collection", rows: terms.map((x) => ({ id: `term:${x.t}`, category: "Terminals", label: x.name, value: wireOn(el, x.t)?.number || (wireOn(el, x.t) ? "a wire, not numbered yet" : "–"), editor: { kind: "read" as const }, why: "The wire on it, by its number" })) },
+          why: "Its terminals, as the wire list names them: they aren't drawn on the sheet",
+        });
+    }
+    // Contacts: a coil's each a ↗ link to it (ruled 18:05); a contact's coil, or a selector or push button driving it (v0.8 E363).
+    if (isMaster(el)) {
+      const slaves = slavesOf(proj, el);
+      add({
+        id: "contacts",
+        category: "Contacts",
+        label: "Its contacts",
+        value: String(slaves.length),
+        shown: slaves.length ? `${slaves.length}` : "none yet",
+        editor: { kind: "collection", rows: slaves.map((sv) => ({ id: `contact:${sv.el.id}`, category: "Contacts", label: `${sv.el.symbol === "contact" ? `/${contactPole(sv.el, isTimed(proj, sv.el))} ` : ""}${contactType(sv.el)} ${contactMarksIn(proj, sv.el)}`, value: `at ${address(sv.page, sv.el.pos)}`, editor: { kind: "link" as const, to: `goto:${sv.el.id}` }, why: "Go to it on the drawing" })) },
+        why: slaves.length ? "Drag the contact table on the drawing to move it; click a row, or double-click a contact, to jump." : "None yet. Select a contact and pick this coil under “Driven by coil”.",
+      });
+    }
+    if (isSlave(el)) {
+      c = "Contacts";
+      const coilsOf = coils.filter((x) => el.symbol === "contact" || x.el.symbol === "coil");
+      add({ id: "drivenBy", category: c, label: el.symbol === "contact" ? "Driven by" : "Driven by coil", value: master?.el.id ?? "", editor: { kind: "select", options: [opt("", "Not linked"), ...coilsOf.map((x) => opt(x.el.id, x.label))] }, why: "The coil, or for a Contact the selector or push button, that works it", ...(master ? { from: "here" } : {}) });
+      if (master) {
+        add({ id: "gotoMaster", category: c, label: master.el.symbol === "coil" ? "Its coil" : "Its switch", value: displayTag(master.el, proj), editor: { kind: "link", to: `goto:${master.el.id}` }, why: "Go to it on the drawing" });
+        // Its own row of its switch's positions table (v0.8 E363): a click makes or breaks it there.
+        if (master.el.symbol === "selector" && el.symbol === "contact") add({ id: "madeIn", category: c, label: "Made in", value: "", editor: { kind: "held", wide: true }, why: "Its row of its switch's positions table: a click makes or breaks it in that position" });
+        // Its pole, as its tag says it (v0.8 E151): set by Renumber, or here by hand, and then kept.
+        if (el.symbol === "contact") add({ id: "pole", category: c, label: "Pole", value: String(contactPole(el, isTimed(proj, el))), editor: { kind: "number", min: 1, max: 9, step: 1 }, why: "The pole of its coil's device it's on: its tag says it after a slash, and its terminals are numbered from it", ...(el.params.poleByHand === true ? { from: "here" } : { from: "Renumber" }) });
+      }
+    }
+    // A lamp in a push button (v0.9 E156): one part with it, its tag and its device the button's.
+    if (el.symbol === "lamp") {
+      const lits = proj.pages.flatMap((pg) => pg.elements.filter((b) => b.symbol === "pushbutton" && (b.id === master?.el.id || !lampIn(proj, b))).map((b) => ({ b, pg })));
+      if (lits.length)
+        add({
+          id: "litButton",
+          category: "Lamp",
+          label: "Lit push button",
+          value: master?.el.id ?? "",
+          // One whose device isn't Illuminated is there, greyed, and says why (v0.9 E201).
+          editor: { kind: "select", options: [opt("", "A lamp of its own"), ...lits.map((x) => ({ value: x.b.id, label: `${displayTag(x.b, proj)}  (sheet ${x.pg.number}, col ${columnOf(x.b.pos[0])})${x.b.label ? ` ${resolveFields(x.b.label, proj)}` : ""}${notLit(x.b) ? ": Not illuminated" : ""}`, ...(notLit(x.b) && x.b.id !== master?.el.id ? { off: "Its device isn't ticked Illuminated" } : {}) }))] },
+          why: "It's the lamp in an illuminated push button: one part, with the button's tag and device, its terminals X1 and X2",
+        });
+      if (master) add({ id: "gotoButton", category: "Lamp", label: "Its push button", value: displayTag(master.el, proj), editor: { kind: "link", to: `goto:${master.el.id}` }, why: "Go to it on the drawing" });
+    }
+    if (el.symbol === "pushbutton" && isLitButton(proj, el)) {
+      // Its lamp, on a rung of its own (v0.9 E156).
+      const lamp = lampIn(proj, el);
+      if (lamp) add({ id: "gotoLamp", category: "Lamp", label: "Its lamp", value: `at ${address(lamp.page, lamp.el.pos)}`, editor: { kind: "link", to: `goto:${lamp.el.id}` }, why: "Go to it on the drawing" });
+      else add({ id: "noLamp", category: "Lamp", label: "Its lamp", value: "", shown: "not drawn yet", editor: { kind: "read" }, warn: true, why: "Illuminated, its lamp not drawn yet: place an Indicator lamp on the rung that lights it, and pick this button as its Lit push button." });
+    }
+    if (el.symbol === "link") {
+      c = "Link";
+      const partner = partnerOf(proj, el);
+      add({ id: "continuesAt", category: c, label: "Continues at", value: partner?.el.id ?? "", editor: { kind: "select", options: [opt("", "Not linked"), ...arrows.map((a) => opt(a.el.id, a.label))] }, why: "The link end it continues at, on any sheet", ...(partner ? { from: "here" } : {}) });
+      if (partner) add({ id: "gotoPartner", category: c, label: "Its other end", value: linkPlace(partner.page, partner.el), editor: { kind: "link", to: `goto:${partner.el.id}` }, why: "Go to it on the drawing" });
+      // Quicker linking (controller.md §5): click the partner on any sheet, or, from a source, bare paper to carry the wire on there (A27).
+      add({ id: "linkTo", category: c, label: "Link to another", value: "Link…", editor: { kind: "link", to: "linkTo", act: true }, why: "Click the link end to link to, on any sheet; or bare paper, to carry the wire on from there to a terminal" });
+      if (el.params.source === false && partner && el.params.sameLabel !== false && partner.el.label) add({ id: "sourceLabel", category: c, label: "Its label", value: "its source's", editor: { kind: "read" }, from: "its source", why: "Shows its source's label. Untick Same label as its source to give it its own." });
+    }
+    if (el.symbol === "revtable" || el.symbol === "legend" || el.symbol === "bomtable")
+      add({
+        id: "tableSays",
+        category: "Table",
+        label: "Lists",
+        value: el.symbol === "revtable" ? "the project's revisions" : el.symbol === "bomtable" ? "everything placed on the panel" : "one of each part drawn",
+        editor: { kind: "read" },
+        why: el.symbol === "revtable" ? "Lists the project's revisions: add and edit them under Project settings." : el.symbol === "bomtable" ? "Everything placed on the panel, as the bill of materials in Schedules lists it: each device by the device picked for it in Design, terminals, label plates, DIN rail and trunking. It keeps itself up to date." : "One of each part drawn in the project, by name. It keeps itself up to date.",
+      });
+    // The supplies' rows keep themselves up to date; under them, rows added here (v0.8 E38): printed text, read by nothing.
+    if (el.symbol === "wiresizes") add({ id: "sizeRows", category: "Wire sizes", label: "Rows of your own", value: String(el.sizeRows?.length ?? 0), editor: { kind: "held", wide: true }, why: "Each supply's conductor is listed, kept up to date. Under them, rows of your own: printed text, read by nothing" });
+    if (el.symbol === "image") {
+      const shown = String(el.params.asset ?? "");
+      const shot = shown === "@logo" ? null : parseShot(el.params.shot);
+      c = "Picture";
+      // Taken of the 3D view (v0.9 E159): kept as it was till it's taken again.
+      if (shot) {
+        add({ id: "shot", category: c, label: "Taken of", value: `the panel in 3D: ${shotName(shot).toLowerCase()}`, editor: { kind: "read" }, why: "It doesn't follow the panel as that changes" });
+        add({ id: "retake", category: c, label: "Take it again", value: retaking ? "Taking it…" : "Retake", editor: { kind: "link", to: "retake", act: true }, why: sim ? "Take it again from the same view and with its room light as it was, of the panel as it stands now and as Simulate has it. Where it is on the sheet stays" : "Take it again from the same view, of the panel as it stands now, at rest, with the room light on. Where it is on the sheet stays" });
+      }
+      add({ id: "imageShows", category: c, label: "Shows", value: shown === "@logo" ? "logo" : "picture", editor: { kind: "choices", options: [opt("picture", "A picture"), opt("logo", "The project's logo")] }, why: "A picture, or the project's logo, set under Project…" });
+      if (shown !== "@logo") add({ id: "imageFile", category: c, label: "Picture", value: shown, editor: { kind: "held" }, why: "The picture it shows, chosen from a file" });
+    }
+    if (["arrow", "highlight", "callout", "polygon"].includes(el.symbol))
+      add({ id: "shapeHint", category: "Part", label: "To change it", value: el.symbol === "polygon" || el.symbol === "arrow" ? "drag a corner's square" : el.symbol === "highlight" ? "drag the corner square" : "numbered by itself", editor: { kind: "read" }, why: el.symbol === "polygon" || el.symbol === "arrow" ? "Drag a corner's square to move it." : el.symbol === "highlight" ? "Drag the corner square to size it." : "Call-outs number 1, 2, 3… on each sheet as they're placed." });
+    // A Networked Devices block's own settings (v0.8 E337): a row a set on it, *List each* and its *Rows* (E345).
+    if (el.symbol === "run" && findGroup(proj, String(el.params.run ?? ""))) add({ id: "runSets", category: "Its sets", label: "List each", value: "", editor: { kind: "held", wide: true }, why: "A row a device on the block, a box to tick by hand as each is wired. Not on the diagram. What each set is, its tags and addresses, is in Design's Network view" });
+    // Its rows are the panel's (v0.9 E14), held once and set in the Panel window.
+    if (el.symbol === "paneldata") add({ id: "panelData", category: "Table", label: "Its rows", value: el.params.which === "build" ? "the panel's build notes" : "the panel's data", editor: { kind: "link", to: "panel" }, from: "the panel", why: "Its rows are the panel's, set once for the panel in the Panel window: every table showing them follows" });
+    if (el.symbol === "ctrlmap") add({ id: "ctrl", category: "Table", label: "Controller", value: String(el.params.ctrl ?? ""), editor: chooserFor([opt("", "The first one"), ...(proj.controllers ?? []).map((x) => opt(x.id, controllerName(proj, x)))]), why: "Its modules in rail order: tag, bus address, maker, model, type and where each is drawn; spare slots dashed. It keeps up by itself" });
+    if (isBar(el)) {
+      c = "Supply";
+      // Each conductor with its colour's swatch (v0.8 E348): Ferrule's own list. The panel's one Earth (v0.8 E149), built in.
+      const band = (() => {
+        const dd = proj.distributions.find((x) => x.id === el.params.dist);
+        const sup = dd ? proj.supplies.find((x) => x.id === dd.supply) : undefined;
+        const b = sup ? voltageBand(sup) : undefined;
+        return b === "lv" ? `Drawn heavier: ${sup?.name} is low voltage (${sup?.voltage} V)` : b === "elv" ? `Drawn lighter: ${sup?.name} is extra-low voltage (${sup?.voltage} V)` : sup ? `Drawn as extra-low voltage: ${sup.name}'s voltage isn't set` : "Drawn as extra-low voltage until it's on a supply";
+      })();
+      const n = el.symbol === "busbar" ? blockWays(proj, el) : 0;
+      add({
+        id: "barSupply",
+        category: c,
+        label: "Supply",
+        value: String(el.params.dist ?? ""),
+        editor: { kind: "held" },
+        why: `${!proj.supplies.length && el.params.dist !== EARTH_DIST ? "The project's supplies are set up under Supplies in the top bar. " : ""}${el.symbol === "busbar" ? `${n} wire${n === 1 ? "" : "s"}: needs at least ${n} way${n === 1 ? "" : "s"}` : el.params.dist === EARTH_DIST ? "An earth rail: drawn thin and dash-dot, the earth sign by its name. Every earth symbol, earth terminal and earth block is on the Earth." : `${band}.`}`,
+        ...(el.params.dist ? { from: "here" } : {}),
+      });
+      if (el.symbol === "busbar") add({ id: "barWays", category: c, label: "Wires on it", value: `${n}: needs at least ${n} way${n === 1 ? "" : "s"}`, editor: { kind: "read" } });
+    }
+    // An Incoming supply picks a supply, as a rail does (v0.6 E29): its arrows are its conductors.
+    if (el.symbol === "supply")
+      add({ id: "supply", category: "Supply", label: "Supply", value: String(el.params.supply ?? ""), editor: { kind: "select", options: [opt("", "None yet"), ...proj.supplies.map((x) => opt(x.id, `${x.name}${x.voltage ? ` (${x.voltage} V)` : ""}`))] }, why: "Pick its supply: its arrows are counted and named from the supply's conductors, and what Check and Simulate read as its voltage comes from it.", ...(el.params.supply ? { from: "here" } : { hint: "Pick its supply: until then its arrows aren't counted", warn: true }) });
+    // Its positions table (v0.8 E363): a row a pole, its own and those drawn apart, a click makes or breaks it.
+    if (el.symbol === "selector") add({ id: "positions", category: "Positions table", label: "Its poles", value: "", editor: { kind: "held", wide: true }, why: "A pole made in its rest position is drawn closed. For more, place a Contact and pick this switch under “Driven by”: it takes the next pole, wherever it's drawn." });
+    if (el.symbol === "plant-view") plantViewRows(el, add);
+    // A pan assembly's way, set here (v0.9 E277): offered only to what's wired straight to a pan's lines.
+    if ((el.symbol === "isolator" || el.symbol === "fuse" || el.symbol === "terminal") && pansOf(proj).length) panRows(el, add);
+    // Its strip in the Terminals window (v0.9 E411): its number, strip and function are Draft's, its block the window's.
+    if (el.symbol === "terminal" && el.zone !== "external") {
+      const seat = numberSeats(proj).get(el.id);
+      const strip = String(el.params.strip ?? "X1");
+      const laid = placedStrips(proj).find((q) => q.rs.strip === strip);
+      add({ id: "termBlock", category: "Strip", label: "Its block", value: seat ? `${seat.rs.strip}, block ${seat.no}${seat.block.levels.length > 1 ? `, ${levelName(seat.block.levels.length, seat.level).toLowerCase()} level` : ""}` : laid ? "on no block yet" : `${strip} on no rail yet`, editor: { kind: "link", to: "terminals" }, why: seat ? "Its strip in the Terminals window, where its block is edited" : laid ? `On no block of ${strip} yet: place it in Terminals.` : `${strip} isn't laid on a rail yet: Terminals… lays it.` });
+    }
+    out.push(...lookRows([el]));
+    return out;
+  });
+
+  /** A plant view's rows (v0.4.x T2, T15; v0.8 E50, E51, E88, E94, E112, E120; v0.9 E221, E232, E368). */
+  function plantViewRows(el: Element, add: (r: GridRow) => void) {
+    const proj = editor.project;
+    const item = plantItem;
+    const c = item?.module ? "Module" : "Plant";
+    const shown = new Set(String(el.params.show ?? "").split(",").filter(Boolean));
+    add({ id: "plantIs", category: c, label: item?.module ? "Module" : "Plant", value: item ? (item.module ? moduleTitle(proj, el) : `${plantLabel(item)} ${item.description}`) : "Plant item missing", editor: item ? { kind: "link", to: "gotoPlant" } : { kind: "read" }, why: item?.module ? "Open Design's Controller view with this module picked" : "Open Design's Equipment, its Plant list, with this plant picked", ...(item ? {} : { alert: true }) });
+    // Beside it, for a plant on a network (v0.9 E368): to its row on its network.
+    const onNet = item && !item.module ? netOf(item, wiredOn(proj)) : undefined;
+    if (item && onNet) add({ id: "gotoNetwork", category: c, label: "Its network", value: "Go to network", editor: { kind: "link", to: "gotoNetwork" }, why: "Open Design's Network view on its network, its row picked" });
+    // Terminals no longer on it (v0.9 E232), crossed out where they're drawn: put right here, or a wire at a time.
+    const gone = goneOn(el);
+    if (gone.length && item) {
+      const on = wiresOnGone(editor.page, el).length;
+      add({
+        id: "gone",
+        category: c,
+        label: "Not on it any more",
+        value: `Take ${gone.length === 1 ? "it" : "them"} off`,
+        editor: { kind: "link", to: "takeGoneOff", act: true },
+        warn: true,
+        hint: `${gone.length === 1 ? "1 terminal is" : `${gone.length} terminals are`} crossed out`,
+        why: `${gone.length === 1 ? "1 terminal is" : `${gone.length} terminals are`} crossed out: ${gone.length === 1 ? "it isn't" : "they aren't"} on ${plantLabel(item)} any more.${on ? ` ${on === 1 ? "1 wire is" : `${on} wires are`} still on ${gone.length === 1 ? "it" : "them"}: pick one and drag its end onto another terminal.` : ""} Take ${gone.length === 1 ? "it" : "them"} off takes the crossed terminals off this view${on ? `, and the ${on === 1 ? "wire" : `${on} wires`} on ${gone.length === 1 ? "it" : "them"}` : ""}.`,
+      });
+    }
+    // A chosen width (v0.4.x T2): its groups spread with equal gaps; it starts at its least (v0.6 E6).
+    const least = viewLeastWidth(el);
+    add({ id: "viewWidth", category: c, label: "Width", value: String(viewWidth(el)), editor: { kind: "number", unit: "units", min: least, max: 150, step: 1 }, why: `The width drawn, edge to edge: its groups spread with equal gaps, so each drops straight to what it wires to. At least ${least}`, ...(typeof el.params.span === "number" ? { from: "here" } : {}) });
+    add({ id: "fitToSheet", category: c, label: "Width", value: "Fit to sheet", editor: { kind: "link", to: "fitToSheet", act: true }, why: "As wide as the usable sheet from where it stands" });
+    if (!item?.module) {
+      add({ id: "textWidth", category: c, label: textDown(el) ? "Text width (down)" : "Text width", value: String(typeof el.params.labelWidth === "number" ? el.params.labelWidth : 0), editor: { kind: "number", unit: "units", min: 0, max: 150, step: 1 }, why: textDown(el) ? "How far its description and information run down before wrapping into another column beside it. 0: one line each" : "The width its tag, description and information wrap to. 0: the box's width and a little more" });
+      // Which side its terminals are on (v0.4.x T15); a module's are on its bottom edge only (v0.8 E144).
+      add({ id: "termsOn", category: c, label: "Terminals on", value: viewSides(el).view, editor: { kind: "choices", options: (["top", "bottom", "left", "right"] as const).map((x) => opt(x, SIDE_NAMES[x].slice(4).replace(/^./, (m) => m.toUpperCase()))) }, why: "Which side of the box its terminals are on" });
+      const groupNames = [...new Set(parsePlantPins(String(el.params.ppins ?? "")).filter((x) => String(el.params.show ?? "").split(",").includes(x.pin) && x.label).map((x) => x.label))];
+      // Each group of terminals on a side of its own (v0.4.x T15): one compact table, a row a group (v0.8 E59).
+      if (groupNames.length > 1) add({ id: "groups", category: c, label: "Groups", value: String(groupNames.length), editor: { kind: "held", wide: true }, why: "Each group of terminals on a side of its own: power on top, control below. A group faces any side" });
+    }
+    if (item?.module) {
+      // A shared common a channel here relies on, drawn on another view, is named there with the channels (v0.8 E85).
+      const other = elsewhereByView(proj, el, channelItems(item, el, (t) => terminalLabel(item, t)));
+      if (other.lines.length) add({ id: "otherViews", category: c, label: "On its other views", value: "", editor: { kind: "held", wide: true }, why: "What's shown on its other views, one line a view with Go to" });
+      if (item.points?.length) {
+        const free = channelsFree(proj, item, el);
+        const now = typeof el.params.count === "number" ? el.params.count : 0;
+        if (free.max || now)
+          add({
+            id: "channels",
+            category: c,
+            label: "Channels",
+            value: String(now),
+            editor: { kind: "select", options: Array.from({ length: Math.max(free.max, now) }, (_, i) => i + 1).map((n) => opt(String(n), `${n}: ${channelRuns(item, Array.from({ length: n }, (_, i) => free.first + i))}`)) },
+            why: `In sequence from ${item.points[free.first]?.name ?? "the first channel free"}; up to the next view's first channel or the module's end. What's left goes on another view, from To draw or Ctrl+D. The module keeps one tag, from its first view; points drawn on a later view are referred to with where they are, e.g. A3-23:DO5 (4-10).`,
+          });
+      }
+      const chans = (item.points ?? []).filter((q) => channelShown(item, q, shown));
+      if (chans.length)
+        add({
+          id: "chanLabels",
+          category: c,
+          label: "Labels",
+          value: String(chans.length),
+          editor: {
+            kind: "collection",
+            rows: chans.map((pt) =>
+              pointOnChannel(proj, { module: item.id, point: pt.name })
+                ? { id: `chan:${pt.name}`, category: c, label: pt.name, value: channelLabel(proj, item, pt), editor: { kind: "read" as const }, from: "the point on it", why: "It follows the point on this channel (Design → Controller)" }
+                : { id: `chan:${pt.name}`, category: c, label: pt.name, value: pt.label ?? "", editor: { kind: "text" as const, placeholder: "What it does on this job" }, why: "What it does on this job" },
+            ),
+          },
+          why: "Each channel's label on this job",
+        });
+    } else if (item) {
+      // Plant is drawn once (v0.8 E88), a section at a time (E112): a view shows both its sections, or one.
+      const hasPower = !!powerTerminals(item);
+      const elsewhere = sectionsDrawn(proj, item, el.id);
+      const cur = hasPower ? String(el.params.shows ?? "") || "both" : "both";
+      add({
+        id: "viewShows",
+        category: c,
+        label: "Shows",
+        value: cur,
+        editor: {
+          kind: "select",
+          options: [
+            { value: "both", label: "Power + controls", ...(hasPower && (elsewhere.has("power") || elsewhere.has("controls")) ? { off: "Each section is drawn once: one's on another view" } : {}) },
+            ...(hasPower
+              ? [
+                  { value: "power", label: `Power${elsewhere.has("power") ? `: on sheet ${elsewhere.get("power")!.page.number}` : ""}`, ...(elsewhere.has("power") ? { off: "Drawn on another view" } : {}) },
+                  { value: "controls", label: `Controls${elsewhere.has("controls") ? `: on sheet ${elsewhere.get("controls")!.page.number}` : ""}`, ...(elsewhere.has("controls") ? { off: "Drawn on another view" } : {}) },
+                ]
+              : []),
+          ],
+        },
+        why: `Which of its sections this view draws: each is drawn once, so one already on another view is greyed. ${hasPower ? "Plant is drawn once, a section at a time: its Power (the power points ticked in Design) and its Controls, together or on views of their own." : "Plant is drawn once, with all its terminals. In Design, Power: From the panel, with its power points ticked, makes its Power a section of its own."} Its terminals are under Terminals… in Design.`,
+      });
+      // The other section's view, one line with one Go to, as a module view's (v0.8 E120).
+      const away = otherSection(proj, el);
+      if (away) {
+        const name = away.other === "power" ? "Power" : "Controls";
+        if (away.at) add({ id: "otherSection", category: c, label: name, value: `on ${away.at.address}`, editor: { kind: "link", to: `goto:${away.at.el.id}` }, why: "Go to that view" });
+        // Placed from here as from To draw (v0.9 E221).
+        else add({ id: "otherSection", category: c, label: name, value: "not drawn yet: Place…", editor: { kind: "link", to: "placeOther", act: true }, why: `Place its ${SECTION_NAMES[away.other]}: click where on this sheet, or turn to another first` });
+      }
+      if (item.points?.length)
+        add({
+          id: "points",
+          category: c,
+          label: "Points",
+          value: String(item.points.length),
+          editor: {
+            kind: "collection",
+            rows: item.points.map((pt) => {
+              const mine = proj.expectations.filter((x) => x.point === pointRef(item.id, pt.name));
+              return { id: `point:${pt.name}`, category: c, label: pt.name, value: `${formLabel(pt.form)} · ${pt.pins.map((t) => terminalLabel(item, t)).join(" ")}`, editor: { kind: "read" as const }, why: mine.length ? mine.map((x) => describeExpectation(proj, x)).join("; ") : isInputForm(pt.form) ? "No expectation (Expectations…)" : "" };
+            }),
+          },
+          why: "Its points, each with its form and terminals; an input's expectation in its why",
+        });
+    }
+  }
+
+  /** What's a pan's way or its incomer (v0.9 E153, E185, E277). */
+  function panRows(el: Element, add: (r: GridRow) => void) {
+    const proj = editor.project;
+    const c = "Pan assembly";
+    const fed = panFeeding(proj, el);
+    const mine = parsePanWay(el.params.panWay);
+    if ((fed && !canFeedPan(proj, el)) || mine) {
+      const choices = panWayChoices(proj, el);
+      const fit = panWayFit(proj, el);
+      add({
+        id: "panWay",
+        category: c,
+        label: "Pan way",
+        value: String(el.params.panWay ?? ""),
+        editor: { kind: "select", options: [opt("", "Not set"), ...(mine && !choices.some((x) => x.key === el.params.panWay) ? [opt(String(el.params.panWay), `${panWays(proj).get(el.id)?.name ?? "its way"} (as it was)`)] : []), ...choices.map((x) => opt(x.key, x.name))] },
+        why: fed ? `Wired straight to ${panName(fed.asm)}'s lines: its free ways on the lines it's wired from. Panel puts it there, and it isn't dragged off` : "Not wired straight to a pan's lines any more: Check says so",
+        ...(fit && "why" in fit && !mine ? { hint: `No way of ${panName(fit.asm)} takes it: ${fit.why}.`, warn: true } : fit && !choices.length && !mine ? { hint: `Every way of ${panName(fit.asm)} on its lines is taken.`, warn: true } : {}),
+        ...(mine ? { from: "here" } : {}),
+      });
+    } else if (canFeedPan(proj, el) && (typeof el.params.panIncomer === "string" || straightTo(proj, el, "out").some(Boolean))) {
+      const into = typeof el.params.panIncomer === "string" ? el.params.panIncomer : "";
+      const strip = el.symbol === "terminal" ? String(el.params.strip ?? "X1") : null;
+      add({
+        id: "panIncomer",
+        category: c,
+        label: "Pan incomer",
+        value: into,
+        editor: { kind: "select", options: [opt("", "None"), ...pansOf(proj).map((q) => ({ value: q.it.id, label: panName(q.it), ...(q.it.id !== into && panFeeders(proj, q.it).some((g) => !g.some((e) => e.id === el.id || (strip !== null && e.symbol === "terminal" && String(e.params.strip ?? "X1") === strip))) ? { off: "Another feeds it" } : {}) }))] },
+        why: "The device that switches a supply onto a pan's lines: Panel puts it in the pan's incomer's place, and the place's style and size follow its device. A strip's terminals are marked together, each of them",
+        ...(into ? { from: "here" } : {}),
+      });
+    }
+    const on = panWays(proj).get(el.id);
+    if (on) add({ id: "panOn", category: c, label: "On", value: `${panName(on.asm)} at ${on.name}`, editor: { kind: "read" }, why: `${barSaid(panOf(proj, on.asm), on.hole)}.` });
+  }
+
+  /**
+   * *Look* (v0.9 E414, `n11-props.png`): turning, flipping, a plant view's text, a lamp's test feed, and what was dragged
+   * clear put back, for one or several picked: what they all have, *(mixed)* where they differ.
+   */
+  function lookRows(list: Element[]): GridRow[] {
+    const out: GridRow[] = [];
+    const c = "Look";
+    const first = list[0];
+    if (!first) return out;
+    if (list.some((e) => canRotate(e)))
+      out.push({ id: "rotate", category: c, label: "Rotation", value: list.length === 1 ? `${first.rot}°` : "", shown: list.length === 1 ? `${first.rot}° · ${first.symbol === "text" ? (first.rot ? "Level (R)" : "Read up the page (R)") : "Rotate (R)"}` : "Rotate (R)", editor: { kind: "link", to: "rotate", act: true }, why: "Turn it a quarter, as R does" });
+    else if (list.length === 1) out.push({ id: "rotation", category: c, label: "Rotation", value: `${first.rot}°`, editor: { kind: "read" } });
+    if (list.every((e) => canFlip(e))) {
+      const all = list.every((e) => !!e.flip);
+      const any = list.some((e) => !!e.flip);
+      out.push({ id: "flip", category: c, label: "Flip", value: all ? "1" : "0", ...(any && !all ? { mixed: true } : {}), editor: { kind: "tick" }, why: "Turn the symbol over: its tag, label and position names stay where they are", ...(any ? { from: "here" } : {}) });
+    }
+    if (list.every((e) => e.symbol === "plant-view" && !e.params.pmod)) {
+      // A plant view's text (v0.8 E144): under the box, or each line up the page side by side below it; set on several at once.
+      const downOk = list.every((e) => { const l = viewLayout(e); return l.view !== "bottom" && !l.terms.some((t) => t.side === "bottom"); });
+      const down = list.every((e) => textDown(e));
+      out.push({ id: "ptext", category: c, label: "Text", value: down ? "down" : list.some((e) => textDown(e)) ? "" : "under", ...(list.some((e) => textDown(e)) && !down ? { mixed: true } : {}), editor: { kind: "choices", options: [opt("under", "Under"), { value: "down", label: "Down", ...(downOk ? {} : { off: "Not where a view has terminals on its bottom edge" }) }] }, why: "Under: tag, description and information under the box. Down: each up the page, side by side below it" });
+    }
+    if (list.every((e) => e.symbol === "lamp" && e.params.testPin === true)) out.push({ id: "testFeed", category: c, label: "Test feed", value: "", editor: { kind: "held" }, why: "Wired: a wire from its dot. From a rail: the rail's name over its stub, and no wire" });
+    if (list.length === 1) {
+      const el = first;
+      const back = (id: string, label: string, value: string, why?: string) => out.push({ id, category: c, label, value, editor: { kind: "link", to: id, act: true }, ...(why ? { why } : {}) });
+      // Its label block or its rating was dragged clear (v0.4.x T14, v0.8 E40): both go back.
+      if (el.labelAt || el.ratingAt || el.tagAt) back("labelBack", "Its label", "Back to its place", "Its label block, its rating and its tag, dragged clear, go back");
+      // Turned by hand (v0.7 E3): it no longer follows its wire until this.
+      if (el.symbol === "link" && el.params.turned === true) back("followWire", "Turned by hand", "Follow the wire");
+      // Its mark slid round the outline by hand (v0.7 E6).
+      if (el.symbol === "plant-view" && typeof el.params.markAt === "number") back("markBack", "Its mark", "Back to its place");
+      // A rail's or block's names at its ends, each dragged by itself (v0.7 E13).
+      if (el.namesAt?.left) back("nameBackLeft", "Left name", "Back to its place");
+      if (el.namesAt?.right) back("nameBackRight", "Right name", "Back to its place");
+      // A rail's colour code at each end, slid along it by itself (v0.8 E155).
+      if (el.codesAt?.left !== undefined) back("codeBackLeft", "Left colour", "Back to its place");
+      if (el.codesAt?.right !== undefined) back("codeBackRight", "Right colour", "Back to its place");
+      if (isMaster(el) && (typeof el.params.xrefDx === "number" || typeof el.params.xrefDy === "number")) back("xrefBack", "Its contact table", "Back beside the coil", "Put the contact table back beside the coil");
+    }
+    return out;
+  }
+
+  /** A row changed: where it's kept, as each box of Properties' did. */
+  function change(id: string, value: string) {
+    const el = one;
+    if (!el || !def) return lookChange(sel, id, value);
+    const key = paramKeyOf(id);
+    if (key) {
+      const p = def.params.find((x) => x.key === key);
+      if (!p) return;
+      if (p.type === "number") {
+        // Left, or on Enter: put to its least or its most (v0.9 E223); the box shows what's stored.
+        const n = asLeft(value, p);
+        if (n !== null && n !== Number(el.params[p.key] ?? p.default)) setParam(p.key, n, `${el.id}:${p.key}`);
+        return;
+      }
+      return setParam(p.key, paramValue(p, value));
+    }
+    if (id.startsWith("chan:") && plantItem) {
+      const name = id.slice(5);
+      const pid = plantItem.id;
+      return editor.apply((p) => updatePoint(p, pid, name, { label: value }));
+    }
+    const pageId = editor.pageId;
+    const eid = el.id;
+    switch (id) {
+      case "tagFixed":
+        return setParam("locked", value === "1");
+      case "released":
+        return setParam("released", value === "1");
+      case "labelWidth":
+      case "textWidth":
+        return setParam("labelWidth", Math.max(0, Math.min(150, Number(value) || 0)));
+      case "drivenBy":
+        return editor.apply((p) => linkContact(p, eid, value || null));
+      case "pole": {
+        const n = Math.round(Number(value));
+        if (!(n >= 1 && n <= 9)) return;
+        return editor.apply((p) => updateElement(p, pageId, eid, { params: { pole: n, poleByHand: true } }));
+      }
+      case "litButton":
+        return editor.apply((p) => tieLamp(p, eid, value || null));
+      case "continuesAt":
+        return editor.apply((p) => pairLinkEnds(p, eid, value || null));
+      case "imageShows":
+        return setParam("asset", value === "logo" ? "@logo" : "");
+      case "ctrl":
+        return setParam("ctrl", value);
+      case "supply":
+        return setParam("supply", value);
+      case "viewWidth": {
+        const v = Number(value);
+        const least = viewLeastWidth(el);
+        return editor.apply((p) => setViewSpan(p, pageId, eid, v > least ? v : null));
+      }
+      case "termsOn":
+        return editor.apply((p) => setViewSide(p, pageId, eid, value as ViewSide));
+      case "channels":
+        return editor.apply((p) => setViewChannels(p, pageId, eid, Number(value)));
+      case "viewShows":
+        return editor.apply((p) => setPlantViewShows(p, pageId, eid, value as "both" | "power" | "controls"));
+      case "panWay":
+        return editor.apply((p) => setPanWay(p, eid, value || null));
+      case "panIncomer":
+        return editor.apply((p) => setPanIncomer(p, eid, value || null));
+    }
+    return lookChange([el], id, value);
+  }
+  /** A number of its kind's set as it's typed or scrolled (v0.9 E223), where the setting can hold it; one undo for the lot. */
+  function live(id: string, value: string) {
+    const el = one;
+    const key = paramKeyOf(id);
+    const p = key && def ? def.params.find((x) => x.key === key) : undefined;
+    if (!el || !p) return;
+    const n = asTyped(value, p);
+    if (n !== null) setParam(p.key, n, `${el.id}:${p.key}`);
+  }
+  /** *Look*'s rows changed, for one or several. */
+  function lookChange(list: Element[], id: string, value: string) {
+    const ids = list.map((x) => x.id);
+    const pageId = editor.pageId;
+    if (id === "flip") return editor.apply((p) => setFlip(p, pageId, ids, value === "1"));
+    if (id === "ptext") return editor.apply((p) => { for (const x of ids) updateElement(p, pageId, x, { params: { ptext: value === "down" ? "down" : "" } }); });
+  }
+  /** A link or an action in a row. */
+  async function link(to: string) {
+    const el = one;
+    if (to.startsWith("goto:")) return editor.goTo(to.slice(5));
+    if (to.startsWith("device:")) return editor.goToDevice(to.slice(7));
+    if (to === "rotate") {
+      const ids = sel.map((e) => e.id);
+      return editor.apply((p) => rotateElements(p, editor.pageId, ids));
+    }
+    if (!el) return;
+    const pageId = editor.pageId;
+    const eid = el.id;
+    switch (to) {
+      case "takeDevice":
+        return editor.apply((p) => takeDevice(p, pageId, eid));
+      case "linkTo":
+        editor.linking = { from: eid, address: linkPlace(editor.page, el) };
+        return;
+      case "panel":
+        editor.open.panel = true;
+        return;
+      case "gotoPlant": {
+        const item = plantItem;
+        if (!item) return;
+        editor.mode = "design";
+        editor.designView = item.module ? "controller" : "equipment";
+        if (!item.module) editor.equipList = "plant";
+        editor.designPick = { plant: [item.id] };
+        return;
+      }
+      case "gotoNetwork": {
+        const item = plantItem;
+        const onNet = item && !item.module ? netOf(item, wiredOn(editor.project)) : undefined;
+        if (item && onNet) editor.goToNetwork(item.id, onNet);
+        return;
+      }
+      case "takeGoneOff":
+        return editor.apply((p) => takeGoneOff(p, pageId, eid));
+      case "fitToSheet":
+        return editor.apply((p) => setViewSpan(p, pageId, eid, "fit"));
+      case "placeOther":
+        if (plantItem && !editor.simulating) startPlacing(editor, plantItem);
+        return;
+      case "terminals": {
+        const seat = numberSeats(editor.project).get(eid);
+        const strip = String(el.params.strip ?? "X1");
+        const laid = placedStrips(editor.project).find((q) => q.rs.strip === strip);
+        return seat ? editor.openStrips(seat.page.id, seat.rail.id, seat.rs.strip) : laid ? editor.openStrips(laid.page.id, laid.rail.id, strip) : editor.openStrips("", "", strip);
+      }
+      case "retake": {
+        const shot = parseShot(el.params.shot);
+        if (!shot || retaking) return;
+        retaking = true;
+        // While Simulate runs, its parts as they are now, and the room light the picture had (v0.9 E275).
+        const run = sim;
+        const asset = await retaken(editor.project, shot, run ? (blocks) => stateReader(editor.project, run.circuit, blocks)(run.state) : null);
+        retaking = false;
+        if (!asset) editor.flash("The picture couldn't be taken here: no panel, or no 3D");
+        else if (editor.apply((p) => retakeShot(p, pageId, eid, asset))) editor.flash("Taken again");
+        return;
+      }
+      case "labelBack":
+        return editor.apply((p) => updateElement(p, pageId, eid, { labelAt: null, ratingAt: null, tagAt: null }));
+      case "followWire":
+        return editor.apply((p) => followWire(p, pageId, eid));
+      case "markBack":
+        return editor.apply((p) => setViewMarkAt(p, pageId, eid, null));
+      case "nameBackLeft":
+        return editor.apply((p) => updateElement(p, pageId, eid, { nameAt: { end: "left", at: null } }));
+      case "nameBackRight":
+        return editor.apply((p) => updateElement(p, pageId, eid, { nameAt: { end: "right", at: null } }));
+      case "codeBackLeft":
+        return editor.apply((p) => updateElement(p, pageId, eid, { codeAt: { end: "left", at: null } }));
+      case "codeBackRight":
+        return editor.apply((p) => updateElement(p, pageId, eid, { codeAt: { end: "right", at: null } }));
+      case "xrefBack":
+        return editor.apply((p) => {
+          const x = p.pages.flatMap((pg) => pg.elements).find((e) => e.id === eid);
+          if (x) {
+            delete x.params.xrefDx;
+            delete x.params.xrefDy;
+          }
+        });
+    }
+  }
+
+  // Several picked (v0.9 E311, E414, P18): what they have in common, *(mixed)* where they differ, one undo; their Look.
+  const sameKind = $derived(sel.length > 1 && new Set(sel.map((e) => e.symbol)).size === 1);
+  const manyRows = $derived.by((): GridRow[] => (sel.length > 1 ? [...(sameKind ? sharedRows(editor.project, sel) : []), ...lookRows(sel)] : []));
+  /** A change on them all, as one undo: an unwired isolator given a function takes its poles (v0.8 E369). */
+  function changeMany(id: string, value: string) {
+    if (id === "label") return;
+    const key = paramKeyOf(id);
+    if (!key) return lookChange(sel, id, value);
+    const p = requireSymbol(sel[0]!.symbol).params.find((x) => x.key === key);
+    if (!p) return;
+    const v: ParamValue = p.type === "number" ? Math.max(p.min ?? -Infinity, Math.min(p.max ?? Infinity, Number(value))) : paramValue(p, value);
+    if (p.type === "number" && (value === "" || !Number.isFinite(Number(value)))) return;
+    const ids = sel.map((el) => el.id);
+    const pageId = editor.pageId;
+    editor.apply((pr) => {
+      for (const x of ids) {
+        const el = pr.pages.find((pg) => pg.id === pageId)?.elements.find((e) => e.id === x);
+        if (el?.symbol === "isolator" && key === "function" && !hasWires(pr, x)) updateElement(pr, pageId, x, { params: { function: v, poles: newPoles(pr, String(v), x) } });
+        else updateElement(pr, pageId, x, { params: { [key]: v } });
+      }
+    });
+  }
+  /** Their label, where each shows one as one does. */
+  const manyLabelled = $derived(sel.length > 1 && sel.every((el) => el.symbol !== "junction" && el.symbol !== "plant-view" && el.symbol !== "text"));
+  function setLabels(v: string) {
+    const ids = sel.map((el) => el.id);
+    const pageId = editor.pageId;
+    editor.apply((p) => ids.forEach((id) => updateElement(p, pageId, id, { label: v })));
+  }
+  /** Their label's row (several picked): held, its fields offered, *(mixed)* where they differ. */
+  const labelMany = $derived.by((): GridRow => {
+    const labels = sel.map((el) => el.label ?? "");
+    const alike = labels.every((x) => x === labels[0]);
+    return { id: "label", category: "Tag and text", label: "Label", value: alike ? (labels[0] ?? "") : "", ...(alike ? {} : { mixed: true }), editor: { kind: "held" }, why: "Their label: {fields} read as they print" };
+  });
 </script>
 
 <!-- What's shown on the plant's or module's other views, one line a view with one Go to (v0.8 E51). -->
@@ -160,174 +786,30 @@
   {/each}
 {/snippet}
 
-<div class="props">
-  {#if one && def}
-    <h3>{partName(one)}</h3>
-    <div class="pos">Sheet {page.number} · column {columnOf(one.pos[0])} · ({one.pos[0]}, {one.pos[1]})</div>
-    <!-- Its device, with *Go to device* (v0.8 E134): a part's own, or a plant view's plant's. None, no line. -->
-    {@const devId = one.device ?? (one.symbol === "plant-view" ? editor.project.plant.find((x) => x.id === one.params.plant)?.device : undefined)}
-    {@const dev = devId ? editor.project.devices?.find((d) => d.id === devId) : undefined}
-    {@const terms = TERMS_NAMED.has(one.symbol) ? localGeometry(one, "").terminals.map((t) => printedTerminal(editor.project, one, t.name) ?? t.name) : []}
-    {#if terms.length}
-      <!-- Not drawn on the part (v0.8 E151): what the wire list calls them. -->
-      <div class="devline" title="Its terminals, as the wire list names them: they aren't drawn on the sheet">Terminals: {terms.join(" · ")}</div>
-    {/if}
-    {@const devKey = deviceKeyOf(editor.project, one)}
-    {#if devKey}
+<!-- A part's editors no simple one can be (v0.9 E414), held in their rows: its label and legend with their fields, its
+     device, a positions table, its words, its own rows, its picture, its sets, a supply's conductor, its groups. -->
+{#snippet heldOne(r: GridRow)}
+  {#if one}
+    {#if r.id === "label"}
+      <!-- A contactor's main contacts: the empty box shows their coil's label, which they print (v0.8 E362). -->
+      <span class="hed"><FieldInput {editor} value={one.label} placeholder={mainContactsCoilLabel(editor.project, one) ? `from its coil: ${mainContactsCoilLabel(editor.project, one)}` : ""} onchange={(v) => patch({ label: v })} /></span>
+    {:else if r.id === "legend"}
+      <!-- Its legend on the door (v0.8 E375): empty, it reads the label. -->
+      <span class="hed"><FieldInput {editor} value={typeof one.params.legend === "string" ? one.params.legend : ""} placeholder={one.label ? `as its label: ${one.label}` : "as its label"} onchange={(v) => setParam("legend", v.trim())} /></span>
+    {:else if r.id === "device" && devKey}
       <!-- Picked, or made, as it's drawn (v0.9 E225), on what takes a device of its own. -->
-      <DeviceBox {editor} keys={[devKey]} devices={[devId]} kind={deviceKeySuits(editor.project, devKey)?.[0] ?? ""}>
+      <DeviceBox {editor} bare keys={[devKey]} devices={[devId]} kind={deviceKeySuits(editor.project, devKey)?.[0] ?? ""}>
         {#snippet after()}{#if notLit(one)}<span class="quiet" title="Its device isn't ticked Illuminated, so it takes no lamp: tick it in Devices where it has one"> Not illuminated</span>{/if}{/snippet}
       </DeviceBox>
-    {:else if dev}
-      <div class="devline">Device: {dev.name} <button class="link" onclick={() => editor.goToDevice(dev.id)} title="Devices… on the Project tab with this device picked, to edit it">Go to device</button></div>
-    {/if}
-    {@const master = masterOf(editor.project, one)}
-    {#if isSlave(one)}
-      <label>
-        <!-- A Contact can be driven by a selector or a push button as by a coil (v0.8 E363). -->
-        {one.symbol === "contact" ? "Driven by" : "Driven by coil"}
-        <select
-          value={master?.el.id ?? ""}
-          onchange={(e) => {
-            const v = e.currentTarget.value || null;
-            const id = one.id;
-            editor.apply((p) => linkContact(p, id, v));
-          }}
-        >
-          <option value="">Not linked</option>
-          {#each coils.filter((c) => one.symbol === "contact" || c.el.symbol === "coil") as c (c.el.id)}
-            <option value={c.el.id}>{c.label}</option>
-          {/each}
-        </select>
-      </label>
-      {#if master}
-        <button class="link-btn" onclick={() => editor.goTo(master.el.id)}>Go to {master.el.symbol === "coil" ? "coil" : "switch"} {displayTag(master.el, editor.project)} →</button>
-        {#if master.el.symbol === "selector" && one.symbol === "contact"}
-          <!-- Its own row of its switch's positions table (v0.8 E363): a click makes or breaks it there. -->
-          {@const made = contactMade(editor.project, one)}
-          {@const cid = one.id}
-          <div class="sub">Made in</div>
-          <PositionsGrid
-            heads={positionHeads(master.el)}
-            rows={[{ label: `/${contactPole(one, false)}`, made, toggle: (pos) => editor.apply((p) => setContactMade(p, cid, made.includes(pos) ? made.filter((x) => x !== pos) : [...made, pos])) }]}
-          />
-        {/if}
-        {#if one.symbol === "contact"}
-          <!-- Its pole, as its tag says it (v0.8 E151): set by Renumber, or here by hand, and then kept. -->
-          <label title="The pole of its coil's device it's on: its tag says it after a slash, and its terminals are numbered from it">
-            Pole
-            <input
-              type="number"
-              min="1"
-              max="9"
-              value={contactPole(one, isTimed(editor.project, one))}
-              onchange={(e) => {
-                const n = Math.round(Number(e.currentTarget.value));
-                if (!(n >= 1 && n <= 9)) return;
-                const id = one.id;
-                const pageId = editor.pageId;
-                editor.apply((p) => updateElement(p, pageId, id, { params: { pole: n, poleByHand: true } }));
-              }}
-            />
-          </label>
-        {/if}
-      {/if}
-    {/if}
-    {#if one.symbol === "lamp"}
-      <!-- A lamp in a push button (v0.9 E156): one part with it, its tag and its device the button's. -->
-      {@const lid = one.id}
-      {@const lits = editor.project.pages.flatMap((pg) => pg.elements.filter((b) => b.symbol === "pushbutton" && (b.id === master?.el.id || !lampIn(editor.project, b))).map((b) => ({ b, pg })))}
-      {#if lits.length}
-        <label title="It's the lamp in an illuminated push button: one part, with the button's tag and device, its terminals X1 and X2">
-          Lit push button
-          <select value={master?.el.id ?? ""} onchange={(e) => { const v = e.currentTarget.value || null; editor.apply((p) => tieLamp(p, lid, v)); }}>
-            <option value="">A lamp of its own</option>
-            <!-- One whose device isn't Illuminated is there, greyed, and says why (v0.9 E201). -->
-            {#each lits as x (x.b.id)}<option value={x.b.id} disabled={notLit(x.b) && x.b.id !== master?.el.id}>{displayTag(x.b, editor.project)}  (sheet {x.pg.number}, col {columnOf(x.b.pos[0])}){x.b.label ? ` ${resolveFields(x.b.label, editor.project)}` : ""}{notLit(x.b) ? ": Not illuminated" : ""}</option>{/each}
-          </select>
-        </label>
-      {/if}
-      {#if master}<button class="link-btn" onclick={() => editor.goTo(master.el.id)}>Go to its push button {displayTag(master.el, editor.project)} →</button>{/if}
-    {/if}
-    {#if one.symbol === "pushbutton" && isLitButton(editor.project, one)}
-      <!-- Its lamp, on a rung of its own (v0.9 E156). -->
-      {@const lamp = lampIn(editor.project, one)}
-      {#if lamp}<button class="link-btn" onclick={() => editor.goTo(lamp.el.id)}>Go to its lamp at {address(lamp.page, lamp.el.pos)} →</button>
-      {:else}<p class="hint">Illuminated, its lamp not drawn yet: place an Indicator lamp on the rung that lights it, and pick this button as its <em>Lit push button</em>.</p>{/if}
-    {/if}
-    {#if def.kind(one) && !master}
-      <label>
-        Tag
-        <!-- Generated, never typed (v0.9 E288, R3, R53): the tag Renumber gives, its letters and its sheet-column. -->
-        <input
-          value={one.tag}
-          disabled
-          title="Given by Renumber: its letters and its sheet-column. Tag fixed keeps it as it is, through Renumber and a move"
-          placeholder={one.symbol === "terminal" ? "numbered by Renumber" : `${displayTag(one, editor.project)} (numbered by Renumber)`}
-        />
-      </label>
-      <!-- A tag is fixed only where there's one (v0.8 E354: the box only ever shows what's held; Renumber numbers a part with none). -->
-      <label class="check" title={one.tag ? "" : "Renumber gives it a tag first: a part with no tag is numbered by Renumber"}>
-        <input type="checkbox" checked={one.params.locked === true && !!one.tag} disabled={!one.tag && one.params.locked !== true} onchange={(e) => setParam("locked", e.currentTarget.checked)} />
-        Tag fixed (Renumber keeps it as it is)
-      </label>
-      <!-- Over the per-item lock (v0.7 E27): while the project's numbering is locked, a part can be let go. -->
-      {#if editor.project.numberingLock && one.tag && one.params.locked !== true}
-        <label class="check" title="Kept on it until Lock numbering is turned off">
-          <input type="checkbox" checked={one.params.released === true} onchange={(e) => setParam("released", e.currentTarget.checked)} />
-          Released from Lock numbering (Renumber can change it)
-        </label>
-      {/if}
-    {/if}
-    {#if isMaster(one)}
-      {@const slaves = slavesOf(editor.project, one)}
-      <div class="sub">Contacts ({slaves.length})</div>
-      {#if slaves.length === 0}
-        <p class="hint">None yet. Select a contact and pick this coil under “Driven by coil”.</p>
-      {:else}
-        <p class="hint">Drag the contact table on the drawing to move it; click a row, or double-click a contact, to jump.</p>
-      {/if}
-      {#each slaves as s (s.el.id)}
-        <button class="link-btn" onclick={() => editor.goTo(s.el.id)}>
-          {s.el.symbol === "contact" ? `/${contactPole(s.el, isTimed(editor.project, s.el))} ` : ""}{contactType(s.el)} {contactMarksIn(editor.project, s.el)} at {address(s.page, s.el.pos)} →
-        </button>
-      {/each}
-    {/if}
-    {#if one.symbol === "link"}
-      {@const partner = partnerOf(editor.project, one)}
-      <label>
-        Continues at
-        <select
-          value={partner?.el.id ?? ""}
-          onchange={(e) => {
-            const v = e.currentTarget.value || null;
-            const id = one.id;
-            editor.apply((p) => pairLinkEnds(p, id, v));
-          }}
-        >
-          <option value="">Not linked</option>
-          {#each arrows as a (a.el.id)}
-            <option value={a.el.id}>{a.label}</option>
-          {/each}
-        </select>
-      </label>
-      {#if partner}
-        <button class="link-btn" onclick={() => editor.goTo(partner.el.id)}>Go to {linkPlace(partner.page, partner.el)} →</button>
-      {/if}
-      <!-- Quicker linking (controller.md §5): click the partner on any sheet, or, from a source,
-           bare paper to carry the wire on there (A27). -->
-      <div class="buttons">
-        <button
-          onclick={() => (editor.linking = { from: one.id, address: linkPlace(editor.page, one) })}
-          title="Click the link end to link to, on any sheet; or bare paper, to carry the wire on from there to a terminal">Link…</button
-        >
-      </div>
-      {#if one.params.source === false && partner && one.params.sameLabel !== false && partner.el.label}
-        <p class="hint">Shows its source's label. Untick <em>Same label as its source</em> to give it its own.</p>
-      {/if}
-    {/if}
-    {#if one.symbol === "text"}
-      <div class="sub">Text</div>
+    {:else if r.id === "madeIn" && master}
+      <!-- Its own row of its switch's positions table (v0.8 E363): a click makes or breaks it there. -->
+      {@const made = contactMade(editor.project, one)}
+      {@const cid = one.id}
+      <PositionsGrid
+        heads={positionHeads(master.el)}
+        rows={[{ label: `/${contactPole(one, false)}`, made, toggle: (pos) => editor.apply((p) => setContactMade(p, cid, made.includes(pos) ? made.filter((x) => x !== pos) : [...made, pos])) }]}
+      />
+    {:else if r.id === "text"}
       <MarkdownEditor
         value={one.label}
         oninput={(v) => {
@@ -335,17 +817,8 @@
           editor.apply((p) => updateElement(p, editor.pageId, id, { label: v }), { merge: `notes:${id}` });
         }}
       />
-    {:else if one.symbol === "revtable" || one.symbol === "legend" || one.symbol === "bomtable"}
-      <p class="hint">
-        {one.symbol === "revtable"
-          ? "Lists the project's revisions: add and edit them under Project settings."
-          : one.symbol === "bomtable"
-            ? "Everything placed on the panel, as the bill of materials in Schedules lists it: each device by the device picked for it in Design, terminals, label plates, DIN rail and trunking. It keeps itself up to date."
-            : "One of each part drawn in the project, by name. It keeps itself up to date."}
-      </p>
-    {:else if one.symbol === "wiresizes"}
+    {:else if r.id === "sizeRows"}
       <!-- The supplies' rows keep themselves up to date; under them, rows added here (v0.8 E38): printed text, read by nothing. -->
-      <p class="hint">Each supply's conductor is listed, kept up to date. Under them, rows of your own:</p>
       <div class="sizerows">
         {#each one.sizeRows ?? [] as row, i (i)}
           {@const id = one.id}
@@ -378,117 +851,40 @@
           </div>
         {/each}
         <datalist id="wire-sizes-rows">{#each WIRE_SIZES as sz (sz)}<option value={sz}></option>{/each}</datalist>
+        <div class="buttons">
+          <button onclick={() => { const id = one.id; editor.apply((p) => addWireSizeRow(p, editor.pageId, id)); }}>Add row</button>
+        </div>
       </div>
-      <div class="buttons">
-        <button onclick={() => { const id = one.id; editor.apply((p) => addWireSizeRow(p, editor.pageId, id)); }}>Add row</button>
-      </div>
-    {:else if one.symbol === "image"}
+    {:else if r.id === "imageFile"}
       <!-- A picture is placed like any part; its file is chosen here (T2). -->
       {@const shown = String(one.params.asset ?? "")}
-      {@const shot = shown === "@logo" ? null : parseShot(one.params.shot)}
-      {#if shot}
-        <!-- Taken of the 3D view (v0.9 E159): kept as it was till it's taken again. -->
-        <p class="hint">The panel in 3D: {shotName(shot).toLowerCase()}. It doesn't follow the panel as that changes.</p>
-        <div class="buttons"><button
-          disabled={retaking}
-          title={sim ? "Take it again from the same view and with its room light as it was, of the panel as it stands now and as Simulate has it. Where it is on the sheet stays" : "Take it again from the same view, of the panel as it stands now, at rest, with the room light on. Where it is on the sheet stays"}
-          onclick={async () => {
-            const [pg, id] = [editor.pageId, one.id];
-            retaking = true;
-            // While Simulate runs, its parts as they are now, and the room light the picture had (v0.9 E275).
-            const run = sim;
-            const asset = await retaken(editor.project, shot, run ? (blocks) => stateReader(editor.project, run.circuit, blocks)(run.state) : null);
-            retaking = false;
-            if (!asset) editor.flash("The picture couldn't be taken here: no panel, or no 3D");
-            else if (editor.apply((p) => retakeShot(p, pg, id, asset))) editor.flash("Taken again");
-          }}>{retaking ? "Taking it…" : "Retake"}</button
-        ></div>
-      {/if}
-      <label>
-        Shows
-        <select
-          value={shown === "@logo" ? "logo" : "picture"}
-          onchange={(e) => setParam("asset", e.currentTarget.value === "logo" ? "@logo" : "")}
-        >
-          <option value="picture">A picture</option>
-          <option value="logo">The project's logo (set under Project…)</option>
-        </select>
-      </label>
-      {#if shown !== "@logo"}
-        <label class="filepick">
-          {shown && editor.project.assets?.[shown] ? `Picture: ${editor.project.assets[shown]!.name ?? "chosen"}` : "No picture chosen yet"}
-          <span class="button">Choose a picture…</span>
-          <input
-            type="file"
-            accept="image/*"
-            hidden
-            onchange={async (e) => {
-              const f = e.currentTarget.files?.[0];
-              e.currentTarget.value = "";
-              if (!f) return;
-              try {
-                const img = await readImage(f);
-                const id = one.id;
-                editor.apply((p) => updateElement(p, editor.pageId, id, { params: { asset: addAsset(p, img), shot: "" } }));
-              } catch (err) {
-                editor.flash((err as Error).message);
-              }
-            }}
-          />
-        </label>
-      {/if}
-    {:else if ["arrow", "highlight", "callout", "polygon"].includes(one.symbol)}
-      <p class="hint">
-        {one.symbol === "polygon" || one.symbol === "arrow"
-          ? "Drag a corner's square to move it."
-          : one.symbol === "highlight"
-            ? "Drag the corner square to size it."
-            : "Call-outs number 1, 2, 3… on each sheet as they're placed."}
-      </p>
-    {:else if one.symbol === "plant-view" && !one.label}
-      <!-- No label of its own: the box shows the plant's tag, description and information, set in Plant. -->
-    {:else if one.symbol !== "junction"}
-      {#if one.symbol === "plant-view"}
-        <p class="hint">Plant views no longer have their own label: what it says belongs in the plant's information (Plant) or a Text annotation. Clear it to remove it.</p>
-      {/if}
-      <label>
-        Label
-        <!-- A contactor's main contacts: the empty box shows their coil's label, which they print (v0.8 E362). -->
-        <FieldInput
-          {editor}
-          value={one.label}
-          placeholder={mainContactsCoilLabel(editor.project, one) ? `from its coil: ${mainContactsCoilLabel(editor.project, one)}` : ""}
-          onchange={(v) => patch({ label: v })}
+      <label class="filepick">
+        <span class="quiet">{shown && editor.project.assets?.[shown] ? `Picture: ${editor.project.assets[shown]!.name ?? "chosen"}` : "No picture chosen yet"}</span>
+        <span class="button">Choose a picture…</span>
+        <input
+          type="file"
+          accept="image/*"
+          hidden
+          onchange={async (e) => {
+            const f = e.currentTarget.files?.[0];
+            e.currentTarget.value = "";
+            if (!f) return;
+            try {
+              const img = await readImage(f);
+              const id = one.id;
+              editor.apply((p) => updateElement(p, editor.pageId, id, { params: { asset: addAsset(p, img), shot: "" } }));
+            } catch (err) {
+              editor.flash((err as Error).message);
+            }
+          }}
         />
       </label>
-      {#if (one.symbol === "lamp" && !master) || one.symbol === "pushbutton" || one.symbol === "selector"}
-        <!-- Its legend on the door (v0.8 E375): empty, it reads the label; typed, the door, a detail and the plates' export
-             read this, and the schematic, schedules and cross-references keep the label. -->
-        <label title="What its legend on the door reads. Empty: its label">
-          Legend
-          <FieldInput {editor} value={typeof one.params.legend === "string" ? one.params.legend : ""} placeholder={one.label ? `as its label: ${one.label}` : "as its label"} onchange={(v) => setParam("legend", v.trim())} />
-        </label>
-      {/if}
-        <!-- Longer labels wrap onto more lines at this width (28); shown before there's a label, so it's found. -->
-        <label>
-          Label width (units, 0: one line)
-          <input
-            type="number"
-            min="0"
-            max="150"
-            step="1"
-            value={typeof one.params.labelWidth === "number" ? one.params.labelWidth : 0}
-            onchange={(e) => setParam("labelWidth", Math.max(0, Math.min(150, Number(e.currentTarget.value) || 0)))}
-          />
-        </label>
-    {/if}
-    {#if one.symbol === "run"}
+    {:else if r.id === "runSets"}
       <!-- A Networked Devices block's own settings (v0.8 E337): a row a set on it, *List each* and its *Rows* (E345). -->
       {@const found = findGroup(editor.project, String(one.params.run ?? ""))}
       {@const listing = blockListing(one)}
       {@const elId = one.id}
       {#if found}
-        <div class="sub">Its sets</div>
         {#each found.group.sets as set (set.id)}
           <div class="setrow">
             <label class="check" title="A row a device on the block, a box to tick by hand as each is wired. Not on the diagram">
@@ -510,160 +906,14 @@
             {/if}
           </div>
         {/each}
-        <p class="hint">What each set is, its tags and addresses, is in Design's Network view.</p>
       {/if}
-    {/if}
-    {#if one.symbol === "paneldata"}
-      <!-- Its rows are the panel's (v0.9 E14), held once and set in the Panel window: this table shows one of the two sets. -->
-      <p class="hint">Its rows are the panel's {one.params.which === "build" ? "build notes" : "data"}, set once for the panel: every table showing them follows.</p>
-      <div class="buttons"><button onclick={() => (editor.open.panel = true)}>Panel… →</button></div>
-    {/if}
-    {#if one.symbol === "ctrlmap"}
-      <label>
-        Controller
-        <select value={String(one.params.ctrl ?? "")} onchange={(e) => setParam("ctrl", e.currentTarget.value)}>
-          <option value="">The first one</option>
-          {#each editor.project.controllers ?? [] as c (c.id)}
-            <option value={c.id}>{controllerName(editor.project, c)}</option>
-          {/each}
-        </select>
-      </label>
-      <p class="hint">Its modules in rail order: tag, bus address, maker, model, type and where each is drawn; spare slots dashed. It keeps up by itself.</p>
-    {/if}
-    {#if isBar(one)}
-      <!-- Picks a supply's conductor, listed by supply (v0.6 E29): Controls: CCT. -->
-      <label>
-        Supply
-        <!-- Each conductor with its colour's swatch (v0.8 E348): Ferrule's own list. The panel's one Earth (v0.8 E149), built in. -->
-        <ConductorSelect project={editor.project} value={String(one.params.dist ?? "")} onchange={(v) => setParam("dist", v)} top={[{ value: "", label: "None (local: joins nothing, gives no number)" }, { value: EARTH_DIST, label: "Earth (E)", colour: "GnYe" }]} />
-      </label>
-      {#if !editor.project.supplies.length && one.params.dist !== EARTH_DIST}
-        <p class="hint">The project's supplies are set up under Supplies in the top bar.</p>
-      {/if}
-      {#if one.symbol === "busbar"}
-        {@const n = blockWays(editor.project, one)}
-        <p class="hint">{n} wire{n === 1 ? "" : "s"}: needs at least {n} way{n === 1 ? "" : "s"}</p>
-      {:else if one.params.dist === EARTH_DIST}
-        <p class="hint">An earth rail: drawn thin and dash-dot, the earth sign by its name. Every earth symbol, earth terminal and earth block is on the Earth.</p>
-      {:else}
-        {@const d = editor.project.distributions.find((x) => x.id === one.params.dist)}
-        {@const sup = d ? editor.project.supplies.find((x) => x.id === d.supply) : undefined}
-        {@const band = sup ? voltageBand(sup) : undefined}
-        <p class="hint">
-          {band === "lv"
-            ? `Drawn heavier: ${sup?.name} is low voltage (${sup?.voltage} V)`
-            : band === "elv"
-              ? `Drawn lighter: ${sup?.name} is extra-low voltage (${sup?.voltage} V)`
-              : sup
-                ? `Drawn as extra-low voltage: ${sup.name}'s voltage isn't set`
-                : "Drawn as extra-low voltage until it's on a supply"}.
-        </p>
-      {/if}
-    {/if}
-    {#if one.symbol === "supply"}
-      <!-- An Incoming supply picks a supply, as a rail does (v0.6 E29): its arrows are its conductors. -->
-      <label>
-        Supply
-        <select value={String(one.params.supply ?? "")} onchange={(e) => setParam("supply", e.currentTarget.value)}>
-          <option value="">None yet</option>
-          {#each editor.project.supplies as s (s.id)}
-            <option value={s.id}>{s.name}{s.voltage ? ` (${s.voltage} V)` : ""}</option>
-          {/each}
-        </select>
-      </label>
-      {#if !one.params.supply}
-        <p class="hint">Pick its supply: its arrows are counted and named from the supply's conductors, and what Check and Simulate read as its voltage comes from it.</p>
-      {/if}
-    {/if}
-    <!-- What its device sets (v0.8 E291, R46): greyed at the device's value; where it changes terminals and differs, said. -->
-    {@const driven = new Map(partDriven(editor.project, one).map((x) => [x.drive.param, x]))}
-    {@const differs = partDiffers(editor.project, one)}
-    {#each def.params.filter((x) => !x.hidden && (typeof x.hideOff === "function" ? !x.hideOff(one) : !x.hideOff || paramApplies(x, one, editor.project))) as p (p.key)}
-      {@const v = one.params[p.key] ?? p.default}
-      {@const dv = driven.get(p.key)}
-      {#if !paramApplies(p, one, editor.project)}
-        <label class="off" title="Doesn't apply to this {def.name.toLowerCase()} as it's set">
-          {p.labelFor?.(one) ?? p.label}
-          <select disabled>
-            <option>{p.options?.find((o) => o.value === p.fixed)?.label ?? p.fixed ?? "–"}</option>
-          </select>
-        </label>
-      {:else if one.symbol === "lamp" && p.key === "colour" && dev?.colour}
-        <!-- A lamp's device sets its colour (v0.8 E264, R46): its own is greyed, kept under it. -->
-        <label class="off" title="Its device's colour, set in Devices; its own ({v}) is kept, and back if the device's is cleared or the device changed">
-          {p.label}
-          <select disabled>
-            <option>{p.options?.find((o) => o.value === dev.colour)?.label ?? dev.colour} (its device's)</option>
-          </select>
-        </label>
-      {:else if dv}
-        {@const shown = (x: ParamValue) => p.options?.find((o) => o.value === String(x))?.label ?? drivenText(x)}
-        <label class="off" title={dv.drive.terminals ? "Its device's, set in Devices: Take the device's draws the part to it" : `Its device's, set in Devices; its own (${shown(dv.own)}) is kept, and back if the device's is cleared or the device changed`}>
-          {p.labelFor?.(one) ?? p.label}
-          <select disabled>
-            <option>{shown(dv.value)} (its device's)</option>
-          </select>
-        </label>
-        {#if dv.drive.terminals && String(dv.value) !== String(dv.own)}
-          <p class="hint differs">Drawn with {shown(dv.own)}: not as its device has it.</p>
-        {/if}
-      {:else if p.type === "bool"}
-        <label class="check">
-          <input type="checkbox" checked={v === true} onchange={(e) => setParam(p.key, e.currentTarget.checked)} />
-          {p.label}
-        </label>
-      {:else}
-        <label>
-          <span>
-            {p.labelFor?.(one) ?? p.label}
-            {#if p.help}<span class="help" title={p.help}>?</span>{/if}
-          </span>
-          {#if p.type === "select"}
-            <select value={String(v)} onchange={(e) => setParam(p.key, e.currentTarget.value)}>
-              {#each p.optionsFor?.(one) ?? p.options ?? [] as o (o.value)}
-                <option value={o.value}>{o.label}</option>
-              {/each}
-            </select>
-          {:else if p.type === "number"}
-            <input
-              type="number"
-              min={p.min}
-              max={p.max}
-              step={p.step?.(one) ?? 1}
-              value={Number(v)}
-              oninput={(e) => {
-                // Live while scrolling or typing, where the setting can hold it (v0.9 E223); one undo step for the lot.
-                const n = asTyped(e.currentTarget.value, p);
-                if (n !== null) setParam(p.key, n, `${one.id}:${p.key}`);
-              }}
-              onchange={(e) => {
-                // Left, or on Enter: put to its least or its most (v0.9 E223), and the field shows what's stored
-                // (v0.8 E56: 9 on a double strip is kept as 10).
-                const field = e.currentTarget;
-                const n = asLeft(field.value, p);
-                if (n !== null && n !== Number(one.params[p.key] ?? p.default)) setParam(p.key, n, `${one.id}:${p.key}`);
-                const id = one.id;
-                const el = editor.page.elements.find((x) => x.id === id) ?? one;
-                setTimeout(() => (field.value = String(el.params[p.key] ?? p.default)));
-              }}
-            />
-          {:else}
-            <input value={String(v)} placeholder={p.placeholderFor?.(one) ?? p.placeholder} onchange={(e) => setParam(p.key, e.currentTarget.value)} />
-          {/if}
-        </label>
-      {/if}
-    {/each}
-    {#if differs.length}
-      <!-- Drawn otherwise than its device for what changes its terminals (v0.8 E291, R48): taken by hand, one undo step. -->
-      <div class="buttons">
-        <button onclick={() => { const id = one.id; editor.apply((p) => takeDevice(p, editor.pageId, id)); }} title="Redraw the part as its device has it: wires on terminals that stay keep their place; one on a terminal that goes is left loose">Take the device's</button>
-      </div>
-    {/if}
-    {#if one.symbol === "selector"}
+    {:else if r.id === "barSupply"}
+      <!-- Each conductor with its colour's swatch (v0.8 E348): Ferrule's own list. The panel's one Earth (v0.8 E149), built in. -->
+      <span class="hed"><ConductorSelect project={editor.project} value={String(one.params.dist ?? "")} onchange={(v) => setParam("dist", v)} top={[{ value: "", label: "None (local: joins nothing, gives no number)" }, { value: EARTH_DIST, label: "Earth (E)", colour: "GnYe" }]} /></span>
+    {:else if r.id === "positions"}
       <!-- Its positions table (v0.8 E363): a row a pole, its own and those drawn apart, a click makes or breaks it. -->
       {@const sid = one.id}
       {@const own = selectorPoles(one)}
-      <div class="sub">Positions table</div>
       <PositionsGrid
         heads={positionHeads(one)}
         rows={[
@@ -675,315 +925,59 @@
           }),
         ]}
       />
-      <p class="hint">A pole made in its rest position is drawn closed. For more, place a Contact and pick this switch under “Driven by”: it takes the next pole, wherever it's drawn.</p>
-    {/if}
-    {#if one.symbol === "isolator"}
-      <p class="hint">
-        {#if one.params.function === "contactor"}
-          Worked by its coil: pick the coil under “Driven by coil”. The handle doesn't apply. Its auxiliaries can be on it, or place a Contact driven by its coil wherever it's wanted.
-        {:else if one.params.function === "breaker" || one.params.function === "rcd"}
-          A breaker trips and resets by hand on its own toggle, so no operator is drawn.
-        {:else}
-          Worked by hand. For poles that a coil works, set the function to contactor main contacts.
-        {/if}
-      </p>
-    {/if}
-    {#if one.labelAt || one.ratingAt || one.tagAt}
-      <!-- Its label block or its rating was dragged clear (v0.4.x T14, v0.8 E40): both go back. -->
-      <div class="buttons">
-        <button onclick={() => { const id = one.id; editor.apply((p) => updateElement(p, editor.pageId, id, { labelAt: null, ratingAt: null, tagAt: null })); }}>Label back to its place</button>
-      </div>
-    {/if}
-    {#if one.symbol === "link" && one.params.turned === true}
-      <!-- Turned by hand (v0.7 E3): it no longer follows its wire until this. -->
-      <div class="buttons">
-        <button onclick={() => { const id = one.id; editor.apply((p) => followWire(p, editor.pageId, id)); }}>Follow the wire</button>
-      </div>
-    {/if}
-    {#if one.symbol === "plant-view" && typeof one.params.markAt === "number"}
-      <!-- Its mark slid round the outline by hand (v0.7 E6). -->
-      <div class="buttons">
-        <button onclick={() => { const id = one.id; editor.apply((p) => setViewMarkAt(p, editor.pageId, id, null)); }}>Mark back to its place</button>
-      </div>
-    {/if}
-    {#if one.namesAt}
-      <!-- A rail's or block's names at its ends, each dragged by itself (v0.7 E13). -->
-      <div class="buttons">
-        {#if one.namesAt.left}
-          <button onclick={() => { const id = one.id; editor.apply((p) => updateElement(p, editor.pageId, id, { nameAt: { end: "left", at: null } })); }}>Left name back to its place</button>
-        {/if}
-        {#if one.namesAt.right}
-          <button onclick={() => { const id = one.id; editor.apply((p) => updateElement(p, editor.pageId, id, { nameAt: { end: "right", at: null } })); }}>Right name back to its place</button>
-        {/if}
-      </div>
-    {/if}
-    {#if one.codesAt}
-      <!-- A rail's colour code at each end, slid along it by itself (v0.8 E155). -->
-      <div class="buttons">
-        {#if one.codesAt.left !== undefined}
-          <button onclick={() => { const id = one.id; editor.apply((p) => updateElement(p, editor.pageId, id, { codeAt: { end: "left", at: null } })); }}>Left colour back to its place</button>
-        {/if}
-        {#if one.codesAt.right !== undefined}
-          <button onclick={() => { const id = one.id; editor.apply((p) => updateElement(p, editor.pageId, id, { codeAt: { end: "right", at: null } })); }}>Right colour back to its place</button>
-        {/if}
-      </div>
-    {/if}
-    {#if isMaster(one) && (typeof one.params.xrefDx === "number" || typeof one.params.xrefDy === "number")}
-      <div class="buttons">
-        <button
-          onclick={() => {
-            const id = one.id;
-            editor.apply((p) => {
-              const el = p.pages.flatMap((pg) => pg.elements).find((e) => e.id === id);
-              if (el) {
-                delete el.params.xrefDx;
-                delete el.params.xrefDy;
-              }
-            });
-          }}>Put the contact table back beside the coil</button
-        >
-      </div>
-    {/if}
-    {#if one.symbol === "plant-view"}
-      {@const item = editor.project.plant.find((x) => x.id === one.params.plant)}
-      {@const shown = new Set(String(one.params.show ?? "").split(",").filter(Boolean))}
-      <div class="sub">{item ? (item.module ? moduleTitle(editor.project, one) : `${plantLabel(item)} ${item.description}`) : "Plant item missing"}</div>
-      {#if item}
-        <!-- Straight to its row in Design (v0.8 E50): plant on the Plant view, a module on the Controller view. -->
-        <button
-          class="goto-plant"
-          title={item.module ? "Open Design's Controller view with this module picked" : "Open Design's Equipment, its Plant list, with this plant picked"}
-          onclick={() => {
-            editor.mode = "design";
-            editor.designView = item.module ? "controller" : "equipment";
-            if (!item.module) editor.equipList = "plant";
-            editor.designPick = { plant: [item.id] };
-          }}>{item.module ? "Go to module" : "Go to plant"}</button
-        >
-        <!-- Beside it, for a plant on a network (v0.9 E368): to its row on its network. -->
-        {@const onNet = item.module ? undefined : netOf(item, wiredOn(editor.project))}
-        {#if onNet}<button class="goto-plant" title="Open Design's Network view on its network, its row picked" onclick={() => editor.goToNetwork(item.id, onNet)}>Go to network</button>{/if}
-      {/if}
-      {@const gone = goneOn(one)}
-      {#if gone.length && item}
-        <!-- Terminals no longer on it (v0.9 E232), crossed out where they're drawn: put right here, or a wire at a time. -->
-        {@const on = wiresOnGone(editor.page, one).length}
-        <div class="sub">Not on it any more</div>
-        <p class="hint">{gone.length === 1 ? "1 terminal is" : `${gone.length} terminals are`} crossed out: {gone.length === 1 ? "it isn't" : "they aren't"} on {plantLabel(item)} any more.{on ? ` ${on === 1 ? "1 wire is" : `${on} wires are`} still on ${gone.length === 1 ? "it" : "them"}: pick one and drag its end onto another terminal.` : ""}</p>
-        <button
-          title={`Take the crossed terminals off this view${on ? `, and the ${on === 1 ? "wire" : `${on} wires`} on ${gone.length === 1 ? "it" : "them"}` : ""}`}
-          onclick={() => { const id = one.id; editor.apply((p) => takeGoneOff(p, editor.pageId, id)); }}>Take {gone.length === 1 ? "it" : "them"} off</button>
-      {/if}
-      {@const least = viewLeastWidth(one)}
-      <!-- A chosen width (v0.4.x T2): its groups spread with equal gaps, so each drops straight to what it wires to.
-           The box holds the width drawn, edge to edge, and starts at its least (v0.6 E6). -->
-      <div class="grid">
-        <label>Width (units)
-          <input type="number" min={least} max="150" step="1" value={viewWidth(one)}
-            onchange={(e) => { const id = one.id; const v = Number(e.currentTarget.value); editor.apply((p) => setViewSpan(p, editor.pageId, id, v > least ? v : null)); }} />
-        </label>
-        <button title="As wide as the usable sheet from where it stands" onclick={() => { const id = one.id; editor.apply((p) => setViewSpan(p, editor.pageId, id, "fit")); }}>Fit to sheet</button>
-      </div>
-      {#if !item?.module}
-        <!-- The tag, description and information under the box wrap to this, as a coil's label does: wider than the box where there's room. -->
-        <label title={textDown(one) ? "How far its description and information run down before wrapping into another column beside it. 0: one line each" : "The width its tag, description and information wrap to. 0: the box's width and a little more"}>
-          {textDown(one) ? "Text width (units down, 0: one line each)" : "Text width (units, 0: as the box)"}
-          <input
-            type="number"
-            min="0"
-            max="150"
-            step="1"
-            value={typeof one.params.labelWidth === "number" ? one.params.labelWidth : 0}
-            onchange={(e) => setParam("labelWidth", Math.max(0, Math.min(150, Number(e.currentTarget.value) || 0)))}
-          />
-        </label>
-      {/if}
-      <!-- Which side its terminals are on (v0.4.x T15); a module's are on its bottom edge only (v0.8 E144). -->
-      {#if !item?.module}
-      <label>Terminals on
-        <select value={viewSides(one).view} onchange={(e) => { const id = one.id; const v = e.currentTarget.value as ViewSide; editor.apply((p) => setViewSide(p, editor.pageId, id, v)); }}>
-          <option value="top">The top</option>
-          <option value="bottom">The bottom</option>
-          <option value="left">The left</option>
-          <option value="right">The right</option>
-        </select>
-      </label>
+    {:else if r.id === "groups"}
+      <!-- Each group of terminals on a side of its own (v0.4.x T15): one compact table, a row a group (v0.8 E59). -->
       {@const groupNames = [...new Set(parsePlantPins(String(one.params.ppins ?? "")).filter((x) => String(one.params.show ?? "").split(",").includes(x.pin) && x.label).map((x) => x.label))]}
-      {#if groupNames.length > 1}
-        <!-- Each group of terminals on a side of its own (v0.4.x T15): power on top, control below. -->
-        <div class="sub">Groups</div>
-        <!-- One compact table, a row a group, plant and module views alike (v0.8 E59). -->
-        {@const sd = viewSides(one)}
-        <table class="groups">
-          <thead><tr><th>Group</th><th>Side</th></tr></thead>
-          <tbody>
-            {#each groupNames as gname (gname)}
-              <tr>
-                <td>{gname}</td>
-                <td>
-                  <!-- A group faces any side (v0.8 E89, turning round E25). -->
-                  <select aria-label="{gname}: side" value={sd.groups[gname] ?? sd.view} onchange={(e) => { const id = one.id; const v = e.currentTarget.value as ViewSide; editor.apply((p) => setGroupSide(p, editor.pageId, id, gname, v)); }}>
-                    {#each [sd.view, ...(["top", "right", "bottom", "left"] as const).filter((x) => x !== sd.view)] as side (side)}
-                      <option value={side}>{side[0]!.toUpperCase() + side.slice(1)}</option>
-                    {/each}
-                  </select>
-                </td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      {/if}
-      {/if}
-      {#if item?.module}
-        <!-- A module view shows a run of channels (v0.8 E94): how many, in sequence from its first; nothing to tick. -->
-        <!-- A shared common a channel here relies on, drawn on another view, is named there with the channels (v0.8 E85). -->
-        {@const other = elsewhereByView(editor.project, one, channelItems(item, one, (t) => terminalLabel(item, t)))}
-        {@render onOtherViews(other.lines)}
-        {#if item.points?.length}
-          {@const free = channelsFree(editor.project, item, one)}
-          {@const now = typeof one.params.count === "number" ? one.params.count : 0}
-          {#if free.max || now}
-          <label>
-            Channels
-            <select
-              value={now}
-              onchange={(e) => {
-                const n = Number(e.currentTarget.value);
-                const id = one.id;
-                editor.apply((p) => setViewChannels(p, editor.pageId, id, n));
-              }}
-            >
-              {#each Array.from({ length: Math.max(free.max, now) }, (_, i) => i + 1) as n (n)}
-                <option value={n}>{n}: {channelRuns(item, Array.from({ length: n }, (_, i) => free.first + i))}</option>
-              {/each}
-            </select>
-          </label>
-          <p class="hint">In sequence from {item.points[free.first]?.name ?? "the first channel free"}; up to the next view's first channel or the module's end. What's left goes on another view, from To draw or Ctrl+D. The module keeps one tag, from its first view; points drawn on a later view are referred to with where they are, e.g. <code>A3-23:DO5 (4-10)</code>.</p>
-          {/if}
-        {/if}
-        {@const labelled = (item.points ?? []).filter((q) => channelShown(item, q, shown))}
-        {#if labelled.length}<div class="sub">Labels</div>{/if}
-        {#each labelled as pt (pt.name)}
-          {#if pointOnChannel(editor.project, { module: item.id, point: pt.name })}
-          <label class="joblabel">
-            {pt.name}
-            <input value={channelLabel(editor.project, item, pt)} disabled title="It follows the point on this channel (Design → Controller)" />
-          </label>
-          {:else}
-          <label class="joblabel">
-            {pt.name}
-            <input
-              value={pt.label ?? ""}
-              placeholder="What it does on this job"
-              onchange={(e) => {
-                const v = e.currentTarget.value;
-                const name = pt.name;
-                const pid = item.id;
-                editor.apply((p) => updatePoint(p, pid, name, { label: v }));
-              }}
-            />
-          </label>
-          {/if}
-        {/each}
-      {:else if item}
-        <!-- Plant is drawn once (v0.8 E88), a section at a time (E112): a view shows both its sections, or one. -->
-        {@const hasPower = !!powerTerminals(item)}
-        {@const elsewhere = sectionsDrawn(editor.project, item, one.id)}
-        {@const cur = hasPower ? String(one.params.shows ?? "") || "both" : "both"}
-        <label title="Which of its sections this view draws: each is drawn once, so one already on another view is greyed">
-          Shows
-          <select
-            value={cur}
-            onchange={(e) => {
-              const v = e.currentTarget.value as "both" | "power" | "controls";
-              const id = one.id;
-              const pg = editor.pageId;
-              editor.apply((p) => setPlantViewShows(p, pg, id, v));
-            }}
-          >
-            <option value="both" disabled={hasPower && (elsewhere.has("power") || elsewhere.has("controls"))}>Power + controls</option>
-            {#if hasPower}
-              <option value="power" disabled={elsewhere.has("power")}>Power{elsewhere.has("power") ? `: on sheet ${elsewhere.get("power")!.page.number}` : ""}</option>
-              <option value="controls" disabled={elsewhere.has("controls")}>Controls{elsewhere.has("controls") ? `: on sheet ${elsewhere.get("controls")!.page.number}` : ""}</option>
-            {/if}
-          </select>
-        </label>
-        <!-- The other section's view, one line with one Go to, as a module view's (v0.8 E120). -->
-        {@const away = otherSection(editor.project, one)}
-        {#if away}
-          <div class="elsewhere">
-            {#if away.at}
-              <span>{away.other === "power" ? "Power" : "Controls"}: on {away.at.address}</span>
-              <button class="link-btn" title="Go to that view" onclick={() => editor.goTo(away.at!.el.id)}>Go to</button>
-            {:else}
-              <span>{away.other === "power" ? "Power" : "Controls"}: not drawn yet</span>
-              <!-- Placed from here as from To draw (v0.9 E221). -->
-              <button class="link-btn" disabled={editor.simulating} title="Place its {SECTION_NAMES[away.other]}: click where on this sheet, or turn to another first" onclick={() => startPlacing(editor, item)}>Place…</button>
-            {/if}
-          </div>
-        {/if}
-        <p class="hint">{hasPower ? "Plant is drawn once, a section at a time: its Power (the power points ticked in Design) and its Controls, together or on views of their own." : "Plant is drawn once, with all its terminals. In Design, Power: From the panel, with its power points ticked, makes its Power a section of its own."} Its terminals are under Terminals… in Design.</p>
-        {#if item.points?.length}
-          <div class="sub">Points</div>
-          {#each item.points as pt (pt.name)}
-            {@const mine = editor.project.expectations.filter((x) => x.point === pointRef(item.id, pt.name))}
-            <div class="point">
-              <strong>{pt.name}</strong> · {formLabel(pt.form)} · {pt.pins.map((t) => terminalLabel(item, t)).join(" ")}
-              {#each mine as x (x.id)}<div class="hint">{describeExpectation(editor.project, x)}</div>{/each}
-              {#if isInputForm(pt.form) && !mine.length}<div class="hint">No expectation (Expectations…)</div>{/if}
-            </div>
+      {@const sd = viewSides(one)}
+      <table class="groups">
+        <thead><tr><th>Group</th><th>Side</th></tr></thead>
+        <tbody>
+          {#each groupNames as gname (gname)}
+            <tr>
+              <td>{gname}</td>
+              <td>
+                <!-- A group faces any side (v0.8 E89, turning round E25). -->
+                <select aria-label="{gname}: side" value={sd.groups[gname] ?? sd.view} onchange={(e) => { const id = one.id; const v = e.currentTarget.value as ViewSide; editor.apply((p) => setGroupSide(p, editor.pageId, id, gname, v)); }}>
+                  {#each [sd.view, ...(["top", "right", "bottom", "left"] as const).filter((x) => x !== sd.view)] as side (side)}
+                    <option value={side}>{side[0]!.toUpperCase() + side.slice(1)}</option>
+                  {/each}
+                </select>
+              </td>
+            </tr>
           {/each}
-        {/if}
-      {/if}
+        </tbody>
+      </table>
+    {:else if r.id === "otherViews" && plantItem}
+      {@const item = plantItem}
+      {@render onOtherViews(elsewhereByView(editor.project, one, channelItems(item, one, (t) => terminalLabel(item, t))).lines)}
+    {:else if r.id === "testFeed"}
+      {@render testFeed([one])}
     {/if}
-    {#if (one.symbol === "isolator" || one.symbol === "fuse" || one.symbol === "terminal") && pansOf(editor.project).length}
-      <!-- A pan assembly's way, set here (v0.9 E277, in place of where it stands in Panel, E153): offered only to what's
-           wired straight to a pan's lines, its free ways on those lines; Panel follows. The bar and the hole its neutral and
-           earth go in (E185). What switches a supply onto a pan's lines is marked its incomer, here too. -->
-      {@const fed = panFeeding(editor.project, one)}
-      {@const mine = parsePanWay(one.params.panWay)}
-      {#if (fed && !canFeedPan(editor.project, one)) || mine}
-        {@const choices = panWayChoices(editor.project, one)}
-        {@const fit = panWayFit(editor.project, one)}
-        <label title={fed ? `Wired straight to ${panName(fed.asm)}'s lines: its free ways on the lines it's wired from. Panel puts it there, and it isn't dragged off` : "Not wired straight to a pan's lines any more: Check says so"}>
-          Pan way
-          <select value={one.params.panWay ?? ""} onchange={(e) => { const v = e.currentTarget.value; editor.apply((p) => setPanWay(p, one.id, v || null)); }}>
-            <option value="">Not set</option>
-            {#if mine && !choices.some((c) => c.key === one.params.panWay)}<option value={one.params.panWay}>{panWays(editor.project).get(one.id)?.name ?? "its way"} (as it was)</option>{/if}
-            {#each choices as c (c.key)}<option value={c.key}>{c.name}</option>{/each}
-          </select>
-        </label>
-        {#if fit && "why" in fit && !mine}<p class="hint warn">No way of {panName(fit.asm)} takes it: {fit.why}.</p>
-        {:else if fit && !choices.length && !mine}<p class="hint warn">Every way of {panName(fit.asm)} on its lines is taken.</p>{/if}
-      {:else if canFeedPan(editor.project, one) && (typeof one.params.panIncomer === "string" || straightTo(editor.project, one, "out").some(Boolean))}
-        {@const into = typeof one.params.panIncomer === "string" ? one.params.panIncomer : ""}
-        {@const strip = one.symbol === "terminal" ? String(one.params.strip ?? "X1") : null}
-        <label title="The device that switches a supply onto a pan's lines: Panel puts it in the pan's incomer's place, and the place's style and size follow its device. A strip's terminals are marked together, each of them">
-          Pan incomer
-          <select value={into} onchange={(e) => { const v = e.currentTarget.value; editor.apply((p) => setPanIncomer(p, one.id, v || null)); }}>
-            <option value="">None</option>
-            {#each pansOf(editor.project) as q (q.it.id)}<option value={q.it.id} disabled={q.it.id !== into && panFeeders(editor.project, q.it).some((g) => !g.some((e) => e.id === one.id || (strip !== null && e.symbol === "terminal" && String(e.params.strip ?? "X1") === strip)))}>{panName(q.it)}</option>{/each}
-          </select>
-        </label>
-      {/if}
-      {@const on = panWays(editor.project).get(one.id)}
-      {#if on}<p class="hint">On {panName(on.asm)} at {on.name}. {barSaid(panOf(editor.project, on.asm), on.hole)}.</p>{/if}
-    {/if}
-    <div class="row">
-      <span>Rotation {one.rot}°</span>
-      {#if page.boundaryY !== null}<span> · {one.zone === "external" ? "Field (below boundary)" : "In panel"}</span>{/if}
-    </div>
-    {#if one.symbol === "terminal" && one.zone !== "external"}
-      <!-- Its strip in the Terminals window (v0.9 E411), on the block it's placed on, else on its strip's rail: its number,
-           strip and function are Draft's, its block the window's. *Split strip after this terminal* went with E411. -->
-      {@const seat = numberSeats(editor.project).get(one.id)}
-      {@const strip = String(one.params.strip ?? "X1")}
-      {@const laid = placedStrips(editor.project).find((q) => q.rs.strip === strip)}
-      <div class="buttons">
-        <button title="Its strip in the Terminals window, where its block is edited" onclick={() => (seat ? editor.openStrips(seat.page.id, seat.rail.id, seat.rs.strip) : laid ? editor.openStrips(laid.page.id, laid.rail.id, strip) : editor.openStrips("", "", strip))}>Terminals…</button>
-      </div>
-      <p class="hint">{seat ? `On ${seat.rs.strip}, block ${seat.no}${seat.block.levels.length > 1 ? `, its ${levelName(seat.block.levels.length, seat.level).toLowerCase()} level` : ""}.` : laid ? `On no block of ${strip} yet: place it in Terminals.` : `${strip} isn't laid on a rail yet: Terminals… lays it.`}</p>
-    {/if}
+  {/if}
+{/snippet}
+
+<!-- Several picked (v0.9 E414): their label and a lamp's test feed, held as for one. -->
+{#snippet heldMany(r: GridRow)}
+  {#if r.id === "label"}
+    {@const labels = sel.map((el) => el.label ?? "")}
+    {@const alike = labels.every((x) => x === labels[0])}
+    <span class="hed"><FieldInput {editor} value={alike ? labels[0]! : ""} placeholder={alike ? "" : "(mixed)"} onchange={(v) => setLabels(v)} /></span>
+  {:else if r.id === "testFeed"}
+    {@render testFeed(sel)}
+  {/if}
+{/snippet}
+
+<!-- A lamp's test feed (v0.8 E142): Wired, or From a rail by its conductor's name, no wire drawn; several set together. -->
+{#snippet testFeed(list: Element[])}
+  {@const feed = list.every((e) => e.params.testRail === list[0]!.params.testRail) ? String(list[0]!.params.testRail ?? "") : "~"}
+  <span class="hed"><ConductorSelect project={editor.project} value={feed} prefix="From a rail: " top={[{ value: "", label: "Wired" }]} onchange={(v) => { const ids = list.map((x) => x.id); if (v === "~") return; editor.apply((p) => setLampTestFeed(p, editor.pageId, ids, v || null)); }} /></span>
+{/snippet}
+
+<div class="props">
+  {#if one && def}
+    <!-- Its Properties as the property grid (v0.9 E414, N11): its name over it, then its rows in their categories. -->
+    <h3>{partName(one)}</h3>
+    <div class="pgrid"><PropGrid {rows} onchange={change} onlive={live} onlink={link} held={heldOne} label="Properties" /></div>
   {:else if secs.length === 1 && sel.length === 0 && segs.length === 0}
     {@const sec = secs[0]!}
     <h3>Section box</h3>
@@ -1243,8 +1237,11 @@
     {#if sel.length > 1 && devKinds.size === 1 && !devKinds.has("")}
       <DeviceBox {editor} keys={devKeys.filter((k): k is string => !!k)} devices={sel.map((e) => (e.symbol === "plant-view" ? editor.project.plant.find((x) => x.id === e.params.plant)?.device : e.device))} kind={[...devKinds][0] ?? ""} />
     {/if}
-    <!-- Several of one kind: every setting they have, as for one, (mixed) where they differ, one undo (v0.9 E311). -->
-    {#if sel.length > 1 && new Set(sel.map((e) => e.symbol)).size === 1}<SharedProps {editor} {sel} />{/if}
+    <!-- Several picked (v0.9 E311, E414, P18): every setting they share, as for one, (mixed) where they differ, one undo;
+         their Look, whatever their kinds. -->
+    {#if sel.length > 1}
+      <div class="pgrid"><PropGrid rows={[...(manyLabelled ? [labelMany] : []), ...manyRows]} onchange={changeMany} onlink={link} held={heldMany} label="What they have in common" /></div>
+    {/if}
     {#if segs.some((s) => s.route === "manual")}
       <div class="buttons">
         <!-- Red (v0.9 E304): it throws away routes drawn by hand. -->
@@ -1262,43 +1259,9 @@
     <SheetProps {editor} />
   {/if}
   {#if sel.length > 0}
-    <div class="buttons">
-      {#if sel.some((e) => canRotate(e))}
-        <button
-          onclick={() => {
-            const ids = sel.map((e) => e.id);
-            editor.apply((p) => rotateElements(p, editor.pageId, ids));
-          }}>{sel.length === 1 && sel[0]!.symbol === "text" ? (sel[0]!.rot ? "Level (R)" : "Read up the page (R)") : "Rotate (R)"}</button
-        >
-      {/if}
-      {#if sel.every((e) => e.symbol === "plant-view" && !e.params.pmod)}
-        <!-- A plant view's text (v0.8 E144): under the box, or each line up the page side by side below it; set on several
-             at once. *Down* isn't offered where a view has terminals on its bottom edge. -->
-        {@const downOk = sel.every((e) => { const l = viewLayout(e); return l.view !== "bottom" && !l.terms.some((t) => t.side === "bottom"); })}
-        <label title="Under: tag, description and information under the box. Down: each up the page, side by side below it">Text
-          <select value={sel.every((e) => textDown(e)) ? "down" : "under"} onchange={(e) => { const ids = sel.map((x) => x.id); const v = e.currentTarget.value; editor.apply((p) => { for (const id of ids) updateElement(p, editor.pageId, id, { params: { ptext: v === "down" ? "down" : "" } }); }); }}>
-            <option value="under">Under</option>
-            <option value="down" disabled={!downOk}>Down</option>
-          </select>
-        </label>
-      {/if}
-      {#if sel.every((e) => e.symbol === "lamp" && e.params.testPin === true)}
-        <!-- A lamp's test feed (v0.8 E142): Wired, or From a rail by its conductor's name, no wire drawn; several set together. -->
-        {@const feed = sel.every((e) => e.params.testRail === sel[0]!.params.testRail) ? String(sel[0]!.params.testRail ?? "") : "~"}
-        <label title="Wired: a wire from its dot. From a rail: the rail's name over its stub, and no wire">Test feed
-          <ConductorSelect project={editor.project} value={feed} prefix="From a rail: " top={[{ value: "", label: "Wired" }]} onchange={(v) => { const ids = sel.map((x) => x.id); if (v === "~") return; editor.apply((p) => setLampTestFeed(p, editor.pageId, ids, v || null)); }} />
-        </label>
-      {/if}
-      {#if sel.every((e) => canFlip(e))}
-        <!-- Flip: only on the parts that flip (v0.6 E5), and only the symbol turns over. -->
-        <label class="check" title="Turn the symbol over: its tag, label and position names stay where they are">
-          <input type="checkbox" checked={sel.every((e) => !!e.flip)} onchange={(e) => { const ids = sel.map((x) => x.id); const on = e.currentTarget.checked; editor.apply((p) => setFlip(p, editor.pageId, ids, on)); }} /> Flip
-        </label>
-      {/if}
-    </div>
-    <!-- The wires picked with them (v0.9 E228), under the parts' own boxes. -->
+    <!-- The wires picked with them (v0.9 E228), under the parts' own rows. -->
     {#if segs.length > 1}<WiresProps {editor} {segs} heading />{/if}
-    <!-- Delete on a row of its own, as on every part (v0.8 E248): not beside a plant view's *Text*. -->
+    <!-- Delete on a row of its own, as on every part (v0.8 E248). -->
     <div class="buttons">
       <button
         class="danger"
@@ -1317,22 +1280,48 @@
 </div>
 
 <style>
+  /* The property grid (v0.9 E414): as tall as its rows up to most of the window, its why pane in sight at its foot. */
+  .pgrid {
+    display: flex;
+    flex-direction: column;
+    max-height: min(72vh, 720px);
+    min-height: 0;
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  /* A held editor as the grid's own (ruled 06:46, WPF's): plain until hovered or edited. */
+  /* The box, and under it what its fields show (FieldInput's *Shows:*), so neither squeezes the other. */
+  .hed {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+  }
+  .hed :global(.field) {
+    min-width: 0;
+  }
+  .hed :global(.field input) {
+    height: 22px;
+    padding: 0 4px;
+    font-size: 12px;
+    border-color: transparent;
+    background: transparent;
+  }
+  :global(.row:hover) .hed :global(.field input) {
+    border-color: var(--line-strong);
+  }
+  .hed :global(.field input:focus) {
+    border-color: var(--accent);
+    background: var(--field);
+  }
+  .hed :global(.chars) {
+    padding: 2px;
+  }
   /* Said quietly on a line of its own words (v0.9 E201). */
   .quiet {
     color: var(--text-3);
     font-size: 12px;
-  }
-  .joblabel {
-    display: grid;
-    grid-template-columns: 44px 1fr;
-    gap: 4px;
-    align-items: center;
-    font-size: 12px;
-    margin: 2px 0;
-  }
-  .point {
-    font-size: 12px;
-    margin-bottom: 3px;
   }
   .props {
     padding: 10px 12px;
@@ -1354,13 +1343,6 @@
     gap: 2px;
     font-size: 12px;
     color: var(--text-2);
-  }
-  label.off {
-    color: var(--text-3);
-  }
-  /* A part drawn otherwise than its device (v0.8 E291): a warning, amber. */
-  .hint.differs {
-    color: var(--warn);
   }
   /* Nothing in the panel may be wider than the panel. */
   .props :global(label > input:not([type="checkbox"])),
@@ -1405,18 +1387,9 @@
     color: var(--text-3);
     margin: 2px 0;
   }
-  .goto-plant {
-    margin: 2px 0 6px;
-  }
   .row {
     font-size: 12px;
     color: var(--text-2);
-  }
-  .sub {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--text);
-    margin-top: 4px;
   }
   .link-btn {
     text-align: left;
@@ -1444,19 +1417,6 @@
     color: var(--text-2);
     line-height: 1.5;
     margin: 0;
-  }
-  .help {
-    display: inline-block;
-    width: 14px;
-    height: 14px;
-    margin-left: 4px;
-    border-radius: 50%;
-    background: var(--picked);
-    color: var(--text);
-    font-size: 10px;
-    line-height: 14px;
-    text-align: center;
-    cursor: help;
   }
   table.groups {
     border-collapse: collapse;

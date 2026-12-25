@@ -152,10 +152,12 @@ describe("E288: plant's letters are typed", () => {
 describe("E288: the Tag box is Renumber's", () => {
   test("it can't be typed in; Tag fixed stays", () => {
     const props = src("../web/components/Props.svelte");
-    const box = props.slice(props.indexOf("Generated, never typed (v0.9 E288"), props.indexOf("Tag fixed (Renumber keeps it as it is)"));
-    // Greyed, as a box that follows something else is (a channel's label, in Properties).
-    expect(box).toMatch(/\n\s+disabled\n/);
-    expect(box).not.toContain("patch({ tag:");
+    // Read only, □ from Renumber, as the property grid shows a value from elsewhere (v0.9 E414).
+    expect(props).toContain('add({ id: "tag", category: c, label: "Tag", value: el.tag,');
+    expect(props).toMatch(/add\(\{ id: "tag", category: c, label: "Tag"[^\n]*editor: \{ kind: "read" \}, from: "Renumber"/);
+    expect(props).not.toContain("patch({ tag:");
+    // Tag fixed stays, a tick, greyed with no tag.
+    expect(props).toContain('label: "Tag fixed", value: el.params.locked === true && !!el.tag ? "1" : "0", editor: { kind: "tick" }');
   });
 
   test("the Table shows a tag and never types one; its replace is in labels alone", () => {
