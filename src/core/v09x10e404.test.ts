@@ -54,8 +54,8 @@ describe("v0.9 E404: the grid knows nothing of what it's of (13:23)", () => {
     expect(src).toContain("A↓");
     expect(src).toContain('class="why"');
     expect(src).toContain("Category: {pickedRow.category}");
-    // It reads nothing but its rows (and Svelte's type for a held editor, and where a combo's drop-down opens, v0.9 E415).
-    expect([...src.matchAll(/from "([^"]+)"/g)].map((m) => m[1]).filter((f) => !["svelte", "../popat", "../portal"].includes(f!))).toEqual(["../../core/grid"]);
+    // It reads nothing but its rows (and Svelte's type for a held editor, where a combo's drop-down opens, v0.9 E415, and the tag box's capitals, v0.9 E414).
+    expect([...src.matchAll(/from "([^"]+)"/g)].map((m) => m[1]).filter((f) => !["svelte", "../popat", "../portal", "../tagbox"].includes(f!))).toEqual(["../../core/grid"]);
   });
 });
 
