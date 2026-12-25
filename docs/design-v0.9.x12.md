@@ -20,7 +20,7 @@
 ### Rules
 
 - **The version** goes on from `0.9.142`: PR 1 is `0.9.143`, so the build is `v0.9.144`.
-- **No rule is added;** R54 stands as the twelfth build widened it.
+- **No rule is added.** R54 stands as the twelfth build widened it, but for **P21, turned round by E428** (ruled 25 Dec 2026, 08:51, in PR 3): a long list is one line a row wherever it's wide enough, wrapping where it's narrow, with no *Compact* toggle.
 - **Each property's selector** (ruled 25 Dec 2026, 05:58, *follow the terminals' page*): a **selection row** (E404's *choices*) for a small fixed set of short choices, about five at most (*Field · Panel*, *AC · DC · Either*, *Levels 1 · 2 · 3*); a **steps bar** (E404's *steps*) for ordered values on a fixed, standard series (wire sizes); a **drop-down** for a longer list, or one that grows from the project (systems, supplies, devices, coils), **and for a rating** (06:01: makers' ratings vary, *1, 3, 5, 6, 10 A*, so a rating is a number typed, or a drop-down where the app offers its own, never a bar); a **tick** for on or off; a **number** for a free figure, with its unit; **swatches** for colours.
 - **A list made ready, or a combo** (ruled 25 Dec 2026, 06:26: *streamline data entry and properties setup*): a setting whose values come from a list (a standard series: ratings, voltages, cut-outs, curves; or one that grows from the project and the library: makers, part numbers, protocols) is a **combo**, the grid's new editor: typed as any figure or words, or picked from its list, opened by its ▾ under the row, which typing narrows. **The hierarchy trickles down:** what's set higher narrows what's offered under it, as the terminals' page narrows *Family*, *Size*, *Levels* (E404): what a device suits, the rows it has and its ratings; its maker, its part numbers; AC or DC, its voltages; a part's kind, the devices it's offered.
 - **A combo is a drop-down** (ruled 25 Dec 2026, 07:02: a list under its row, a rating's, takes too much room): typed, or picked from its list dropped over the rows, one item a line.
@@ -102,6 +102,20 @@ No sheet, pack page, plate or layout moves: both are windows. A moved pixel is a
 - **E427, logged and built in PR 2** (ruled 25 Dec 2026, 08:45, while the build ran: *merge all Panel export buttons into one button, with a drop-down, Export*). *Export ▾* on Panel's bar opens *Label plates…*, *Layouts…* and *Build pack…*, each doing what its button did, its hint the button's. `MenuButton` (P23) gains `icon`: on a bar it's drawn as the bar's buttons are, by the Buttons setting. LA-72, LA-75 and LA-77 say where each is now, and LA-143 is the menu.
 - **E428, logged; a third PR** (ruled 25 Dec 2026, 08:51, while the build ran: no *Compact* toggle, a list one line where it's wide enough and wrapping where it isn't; Controller compact only; Network as Equipment). It turns round P21 and reaches five lists, so it's a PR of its own after PR 2: version 0.9.145, the release v0.9.145.
 - **The grid in PR 2** (§2 grew it once, in PR 1; these the parts' rows needed): a number changed as it's typed (`live`); a tag's text box showing capitals and hyphens as it's typed (`tag`, v0.9 E301, as Panel's tag boxes did); a drop-down's options under headings (`group`); pictures added and taken off only where the caller takes them (a library device's, shown in Panel); and a link row on one line, cut short, the whole on hover (a pan's long device name ran onto the row under it). A held box shows its field and what its fields show one under the other, so neither squeezes the other.
+
+*E428 (PR 3).*
+
+- **The parent list** (`DesignList.svelte`, Equipment's, Parts' and Devices'): laid out as *Compact* laid it out, always. Two lines a row where the list is narrow, one line in named columns from 560 px. The switch, its `oncompact` and its place in each list's stored order went; a `compact` a machine still holds is passed over.
+- **The controller's list:** one line a row, always (*compact is the only good display here*).
+- **Network's list:** laid out by its width as Equipment's is. One line a row (name, what it is, count, mark) where the list is **320 px** and more, decided here as where that row still fits, with what it is cut short. Narrower, its name and count over what it is. Equipment's own columns need 560 px, as before.
+- **`CompactSwitch.svelte` went,** having no list left to sit in. **P21** is turned round in `rules.md`; DE-106, DE-145 and DE-153 say so. The README's Equipment, Controller and Devices pictures are retaken without the switch.
+
+*E429 (PR 3), ruled 25 Dec 2026, 09:21, built into PR 3 with E428 as the build's last.*
+
+- **The views' menu** (`EditorView.svelte`): one button naming the view showing (*Net ▾*). Its menu lists the four views, the one showing ticked, and in Panel *Arrange as net* indented under *Net*. Simulate's menu has the four alone, as its bar had.
+- **Decided here: *Arrange as net* stays listed on another view, greyed,** its hint saying it's on Net alone. The menu keeps one shape, and LA-94's *offered on Net alone* holds.
+- **A menu's items** (`MenuButton.svelte`, P23) can now be ticked, with a column for the tick wherever any item says. They can also sit indented under the one before, or be greyed with why, a click on one doing nothing.
+- **The bar** now fits one line on Net at 1389 px wide, where *Arrange as net* had wrapped onto a line of its own. LA-83 and LA-94 say so. The README's panel picture is retaken; PR 2's was retaken too, for E427's *Export ▾*.
 
 ## 7. What follows
 
