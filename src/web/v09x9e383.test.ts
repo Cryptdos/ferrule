@@ -16,7 +16,8 @@ describe("v0.9 E383: Parts on Equipment's list and Picked page", () => {
     expect(src("DevicesView.svelte")).toContain('columns={["Tag", "What it is", "Device", "Check"]}');
     expect(src("PlantList.svelte")).toContain('columns={["Tag", "Description", "Points", ""]}');
     const parent = src("DesignList.svelte");
-    expect(parent).toContain("grid-template-columns: minmax(120px, 26%) minmax(0, 1fr) 128px var(--mark-col, 20px);");
+    // Its third column's width a list's own since v0.9 E415 (Devices' a count's), 128 px to start.
+    expect(parent).toContain("grid-template-columns: minmax(120px, 26%) minmax(0, 1fr) var(--third-col, 128px) var(--mark-col, 20px);");
     // Parts names its mark's column *Check*, so it's drawn wide enough to read.
     expect(src("DevicesView.svelte")).toContain("markWidth={40}");
     // A device's name cut short in its column, not run past it.

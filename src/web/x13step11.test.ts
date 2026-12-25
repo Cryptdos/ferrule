@@ -11,7 +11,8 @@ describe("E315: one list for Place parts and the Devices window", () => {
   const list = src("components/GroupedList.svelte");
   test("both draw their rows through GroupedList", () => {
     expect(place).toContain("<GroupedList groups={listGroups}");
-    expect(devices).toContain("<GroupedList groups={listGroups}");
+    // The Devices window's on the parent list since v0.9 E415.
+    expect(devices).toContain("<DesignList");
     // The table and the kind chips are gone from Place parts.
     expect(place).not.toContain('<table class="parts">');
     expect(place).not.toContain('class="chip" class:on');

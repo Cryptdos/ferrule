@@ -32,8 +32,7 @@ export const RATING_VA: Record<string, number[]> = {
   plant: [30, 60, 90, 120, 240, 480, 960],
 };
 
-/** Poles: a small fixed set for a breaker, an isolator and a fuse (a selection row); offered to the rest, as a combo. */
-export const POLE_KINDS_FIXED = new Set(["mcb", "isolator", "fuse"]);
+/** Poles: a small fixed set, a selection row for every kind (ruled 07:20: boxed, as AC, DC or Either), its own beside them. */
 export const POLES = [1, 2, 3, 4];
 
 /** What prints with a rated current: a breaker's curve (and an RCBO's trip current), a fuse's class. */
@@ -90,6 +89,11 @@ function words(standard: string[], held: (string | undefined)[]): GridOption[] {
   return [...standard, ...more].map((w) => ({ value: w, label: w }));
 }
 /** The voltages a supply of its kind takes (or gives): AC's, DC's or both. */
+/**
+ * A kind that works on AC alone, its why (ruled 25 Dec 2026, 07:44: *a transformer is AC only*): its *Current flow* offers
+ * AC alone, DC and *Either* greyed with this, and its lists are AC's, whatever's picked.
+ */
+export const AC_ONLY: Record<string, string> = { transformer: "A transformer works on AC only: a power supply gives DC" };
 export function voltsFor(kind: Takes["kind"] | "ac" | "dc" | undefined): number[] {
   if (kind === "ac") return VOLTS_AC;
   if (kind === "dc") return VOLTS_DC;
@@ -124,13 +128,13 @@ export function deviceList(field: ListField, d: Dev, all: Dev[]): GridOption[] {
       return out;
     }
     case "takes": {
-      const k = d.takes?.kind;
+      const k = AC_ONLY[kind] ? "ac" : d.takes?.kind;
       return figures(voltsFor(k), others.filter((o) => !k || !o.takes?.kind || o.takes.kind === k || o.takes.kind === "both").flatMap((o) => [o.takes?.v, o.takes?.to]));
     }
     case "takesDc":
       return figures(VOLTS_DC, others.flatMap((o) => [o.takes?.dc?.v, o.takes?.dc?.to, o.takes?.kind === "dc" ? o.takes.v : undefined]));
     case "gives": {
-      const ac = d.gives?.ac;
+      const ac = AC_ONLY[kind] ? true : d.gives?.ac;
       return figures(voltsFor(ac === undefined ? undefined : ac ? "ac" : "dc"), others.filter((o) => ac === undefined || o.gives?.ac === undefined || o.gives.ac === ac).map((o) => o.gives?.v));
     }
     case "ratedA":
@@ -138,7 +142,7 @@ export function deviceList(field: ListField, d: Dev, all: Dev[]): GridOption[] {
     case "ratingVa":
       return figures(RATING_VA[kind] ?? [], like.map((o) => o.ratingVa));
     case "poles":
-      return figures(POLES, like.map((o) => o.poles));
+      return figures(POLES, like.map((o) => o.poles), [d.poles]);
     case "prints":
       return words(PRINTS_SERIES[kind] ?? [], like.map((o) => o.prints));
     case "cutout":

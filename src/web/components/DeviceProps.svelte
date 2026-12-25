@@ -30,7 +30,7 @@
   import PropGrid from "./PropGrid.svelte";
   import type { GridOption, GridRow } from "../../core/grid";
   import { coreCss } from "../../core/wirecolours";
-  import { POLE_KINDS_FIXED, deviceList, figureTyped, type ListField } from "../../core/devicelists";
+  import { AC_ONLY, deviceList, figureTyped, type ListField } from "../../core/devicelists";
 
   /** `pick`: the Devices window's own pick (v0.8 E246: it never moves Design's); else Design's picked row or device. */
   /**
@@ -294,8 +294,8 @@
     if (!d) return [];
     const out: GridRow[] = [];
     const add = (r: GridRow) => out.push(r);
-    // What it is.
-    let c = "What it is";
+    // Its description (ruled 07:21: *What it is* reads better as *Description*): what it suits, name, maker, part number.
+    let c = "Description";
     // What it suits first (the hierarchy trickling down, ruled 06:26): it says which rows the page has and what each
     // offers. Plant first, after Anything (v0.9 E303); the rest under their headings, alphabetical (v0.9 E45): held, with its headings.
     add({ id: "kind", category: c, label: "Suits", value: d.kind ?? "", shown: SUITS.find((k) => k.key === d.kind)?.label ?? "Anything", editor: { kind: "held" }, from: "here", why: "What it suits: a part, plant or panel device of this kind is offered it. It says which settings it has, and what each offers" });
@@ -306,27 +306,33 @@
     const electrical = drives.filter((x) => ELECTRICAL.has(x.field));
     if (says.takes || says.gives || says.poles || says.rated || says.ways || electrical.length) {
       c = "Electrical";
+      // A kind that works on AC alone (ruled 07:44): its why, or nothing.
+      const acOnly = AC_ONLY[d.kind ?? ""] ?? "";
       if (says.takes) {
         const tk = d.takes;
         const kind = tk?.kind ?? takesKindFirst;
         const range = !!tk?.to || !!tk?.dc?.to || rangeFirst;
         const tWhy = "What supply it takes. Check warns when it's fed from a supply that gives something else";
         const volts = listOf("takes");
-        add({ id: "takes.v", category: c, label: tk?.dc ? (range ? "Takes AC, from" : "Takes AC") : range ? "Takes, from" : "Takes", value: n(tk?.v), editor: { kind: "combo", unit: "V", options: volts, placeholder: range ? "from" : "–" }, why: `${tWhy}. Typed, or picked from the usual voltages${kind === "ac" ? " AC" : kind === "dc" ? " DC" : ""}`, ...(tk ? { from: "here" } : {}) });
-        if (range) add({ id: "takes.to", category: c, label: tk?.dc ? "Takes AC, to" : "Takes, to", value: n(tk?.to), editor: { kind: "combo", unit: "V", options: volts, placeholder: "to" }, why: tWhy });
+        add({ id: "takes.v", category: c, label: tk?.dc ? (range ? "Voltage AC, from" : "Voltage AC") : range ? "Voltage, from" : "Voltage", value: n(tk?.v), editor: { kind: "combo", unit: "V", options: volts, placeholder: range ? "from" : "–" }, why: `${tWhy}. Typed, or picked from the usual voltages${kind === "ac" ? " AC" : kind === "dc" ? " DC" : ""}`, ...(tk ? { from: "here" } : {}) });
+        if (range) add({ id: "takes.to", category: c, label: tk?.dc ? "Voltage AC, to" : "Voltage, to", value: n(tk?.to), editor: { kind: "combo", unit: "V", options: volts, placeholder: "to" }, why: tWhy });
         add({
           id: "takes.kind",
           category: c,
-          label: "AC, DC or Either",
+          // *Current flow* (ruled 07:20, for *AC, DC or Either*): what its voltage is.
+          label: "Current flow",
           value: kind ?? "",
-          editor: { kind: "choices", options: [opt("", "–"), opt("ac", "AC"), opt("dc", "DC"), opt("both", "Either")] },
-          why: tWhy,
-          ...(tk && !tk.kind ? { hint: "Pick AC, DC or Either: until then it isn't checked.", warn: true } : {}),
+          // AC alone for a kind that works on nothing else (ruled 07:44: a transformer), DC and Either greyed with why;
+          // AC suggested while none is picked, never set for it (V3), and one picked otherwise before said in amber.
+          editor: { kind: "choices", options: [opt("", "–"), opt("ac", "AC"), { ...opt("dc", "DC"), ...(acOnly ? { off: acOnly } : {}) }, { ...opt("both", "Either"), ...(acOnly ? { off: acOnly } : {}) }] },
+          why: acOnly ? `${tWhy}. ${acOnly}` : tWhy,
+          ...(acOnly && !kind ? { suggested: { value: "ac", why: acOnly } } : {}),
+          ...(acOnly && (kind === "dc" || kind === "both") ? { hint: `${acOnly}: pick AC.`, warn: true } : tk && !tk.kind ? { hint: acOnly ? "Pick AC: until then it isn't checked." : "Pick AC, DC or Either: until then it isn't checked.", warn: true } : {}),
         });
         if (tk?.dc) {
           const dc = tk.dc;
-          add({ id: "takes.dcv", category: c, label: range ? "Takes DC, from" : "Takes DC", value: n(dc.v), editor: { kind: "combo", unit: "V DC", options: listOf("takesDc") }, why: tWhy, from: "here" });
-          if (range) add({ id: "takes.dcto", category: c, label: "Takes DC, to", value: n(dc.to), editor: { kind: "combo", unit: "V DC", options: listOf("takesDc"), placeholder: "to" }, why: tWhy });
+          add({ id: "takes.dcv", category: c, label: range ? "Voltage DC, from" : "Voltage DC", value: n(dc.v), editor: { kind: "combo", unit: "V DC", options: listOf("takesDc") }, why: tWhy, from: "here" });
+          if (range) add({ id: "takes.dcto", category: c, label: "Voltage DC, to", value: n(dc.to), editor: { kind: "combo", unit: "V DC", options: listOf("takesDc"), placeholder: "to" }, why: tWhy });
         }
         // Quiet until wanted (v0.8 E370): most devices take one voltage.
         add({ id: "takes.range", category: c, label: "Range", value: range ? "1" : "0", editor: { kind: "tick" }, why: "It takes a range of voltages, from one to another: Check passes it on any supply within it" });
@@ -340,11 +346,12 @@
         add({
           id: "gives.ac",
           category: c,
-          label: "AC or DC",
+          label: "Current flow",
           value: gac === undefined ? "" : gac ? "ac" : "dc",
-          editor: { kind: "choices", options: [opt("", "–"), opt("ac", "AC"), opt("dc", "DC")] },
-          why: gWhy,
-          ...(d.gives && d.gives.ac === undefined ? { hint: "Pick AC or DC: until then it isn't checked.", warn: true } : {}),
+          editor: { kind: "choices", options: [opt("", "–"), opt("ac", "AC"), { ...opt("dc", "DC"), ...(acOnly ? { off: acOnly } : {}) }] },
+          why: acOnly ? `${gWhy}. ${acOnly}` : gWhy,
+          ...(acOnly && gac === undefined ? { suggested: { value: "ac", why: acOnly } } : {}),
+          ...(acOnly && gac === false ? { hint: `${acOnly}: pick AC.`, warn: true } : d.gives && d.gives.ac === undefined ? { hint: acOnly ? "Pick AC: until then it isn't checked." : "Pick AC or DC: until then it isn't checked.", warn: true } : {}),
         });
         if (d.gives) {
           add({ id: "ratingVa", category: c, label: "Rating", value: n(d.ratingVa), editor: { kind: "combo", unit: "VA", options: listOf("ratingVa"), placeholder: "–" }, why: "What it can supply; its load in Simulate turns red over this. Typed, or picked from its kind's usual ratings", ...(set(d.ratingVa) ? { from: "here" } : {}) });
@@ -353,14 +360,13 @@
       }
       if (says.poles) {
         const drawn = ["mcb", "isolator", "fuse", "pushbutton", "selector"].includes(d.kind);
-        // A breaker's, an isolator's or a fuse's are a small fixed set, a selection row (05:58); the rest typed or picked.
-        const fixed = POLE_KINDS_FIXED.has(d.kind);
+        // A selection row, as AC, DC or Either is (ruled 07:20: poles boxed), 1 to 4, and its own where it has more.
         add({
           id: "poles",
           category: c,
           label: "Poles",
           value: n(d.poles),
-          editor: fixed ? { kind: "choices", options: [opt("", "–"), ...listOf("poles")] } : { kind: "combo", options: listOf("poles"), placeholder: "–" },
+          editor: { kind: "choices", options: [opt("", "–"), ...listOf("poles")] },
           why: drawn ? "How many poles it has: its part is greyed at this, and Check says where it's drawn with another (Take the device's, in its Properties)" : "How many poles (changeover contacts) it has. Draft numbers a relay's terminals; only Check reads this, warning when its contacts use more",
           ...(set(d.poles) ? { from: "here" } : {}),
         });

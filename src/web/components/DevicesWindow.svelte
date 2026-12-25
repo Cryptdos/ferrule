@@ -2,10 +2,11 @@
   import { tick as settle, untrack } from "svelte";
   /**
    * *Devices…* (v0.8 E114, docs/design-device-management.md): one window, two tabs. *Project* lists the
-   * project's devices, *Library* the shared library's, in the same table: a row a device, grouped by what it
-   * suits, with a search, a kind drop-down, a filter, and any column to sort by. Picking a row opens the device
-   * in Properties, where it's edited in the place it lives. A device and its twin on the other side (the same
-   * serial) are brought together only by hand: each sync shows its rundown first (`RundownDialog`).
+   * project's devices, *Library* the shared library's, on the one parent list (v0.9 E415, E383): a row a device,
+   * grouped by what it suits, with a search, its filters as chips with counts, a kind drop-down, *Sort by* and
+   * *Compact* (P21), its columns named. Picking a row opens the device's page, as the property grid's rows, where
+   * it's edited in the place it lives. A device and its twin on the other side (the same serial) are brought
+   * together only by hand: each sync shows its rundown first (`RundownDialog`).
    *
    * The library is read when this window opens, never before: a project opens with its own devices.
    */
@@ -15,6 +16,9 @@
   import { viewsOf } from "../../core/modules";
   import { DEVICE_COL_LABELS, KIND_COL_MAX, deviceCell, deviceDiff, deviceFields, kindColumns, nextName, sizeText, type DeviceCol, type DeviceEntry, type ProjectDevice } from "../../core/devices";
   import { deviceChips } from "../../core/drives";
+  import { markOf } from "../checkdots";
+  import { held } from "../keys";
+  import { revealPicked } from "../listkeys";
   import { duplicateProjectDevice, removeProjectDevice, useLibraryDevice } from "../../core/ops";
   import { api } from "../api";
   import { deviceLibrary } from "../devices.svelte";
@@ -22,7 +26,7 @@
   import Modal from "./Modal.svelte";
   import RundownDialog, { type SyncStep } from "./RundownDialog.svelte";
   import DeviceProps from "./DeviceProps.svelte";
-  import GroupedList, { type ListGroup } from "./GroupedList.svelte";
+  import DesignList, { type ListGroup, type ListRow } from "./DesignList.svelte";
 
   let { editor, onclose, inline = false }: { editor: Editor; onclose: () => void; inline?: boolean } = $props();
 
@@ -93,10 +97,34 @@
   /** Name, maker, size, used, library; or a kind's column, which sorts within each group (v0.8 E125). */
   type Col = "name" | "maker" | "size" | "used" | "status" | DeviceCol;
   const KIND_COLS = new Set<string>(Object.keys(DEVICE_COL_LABELS));
-  let sort: { col: Col; dir: 1 | -1 } = $state({ col: "name", dir: 1 });
-  function sortBy(col: Col) {
-    sort = sort.col === col ? { col, dir: sort.dir === 1 ? -1 : 1 } : { col, dir: 1 };
+  /**
+   * Its order and *Compact* (v0.9 E415, P17, P21), kept on this machine, never in the project: by name, or the most
+   * used first, the same again reversing it; *Compact* on to start, as Parts' (v0.9 E363).
+   */
+  const PREFS = "ferrule.devicesList";
+  const SORTS = [
+    { key: "name", label: "Name", hint: "By its name, numbers as numbers" },
+    { key: "used", label: "Most used", hint: "The most used first, then by name" },
+  ] as const;
+  type Prefs = { sort: string; desc: boolean; compact: boolean };
+  function loadPrefs(): Prefs {
+    try {
+      const v = JSON.parse(localStorage.getItem(PREFS) ?? "{}");
+      return { sort: SORTS.some((x) => x.key === v.sort) ? v.sort : "name", desc: v.desc === true, compact: v.compact !== false };
+    } catch {
+      return { sort: "name", desc: false, compact: true };
+    }
   }
+  let prefs: Prefs = $state(loadPrefs());
+  function savePrefs() {
+    try {
+      localStorage.setItem(PREFS, JSON.stringify(prefs));
+    } catch {
+      /* kept for this session only */
+    }
+  }
+  const sortBy = (k: string) => ((prefs = { ...prefs, desc: prefs.sort === k ? !prefs.desc : false, sort: k }), savePrefs());
+  const sort = $derived<{ col: Col; dir: 1 | -1 }>(prefs.sort === "used" ? { col: "used", dir: prefs.desc ? 1 : -1 } : { col: "name", dir: prefs.desc ? -1 : 1 });
   $effect(() => {
     void tab;
     filter = "";
@@ -117,15 +145,16 @@
           { v: "differs", label: "Differs" },
         ],
   );
-  const passes = (l: Line) =>
-    !filter ||
-    (filter === "used" && !!l.used) ||
-    (filter === "unused" && !l.used) ||
-    (filter === "differs" && l.status === "differs") ||
-    (filter === "in" && (l.status === "same" || l.status === "differs")) ||
-    (filter === "out" && l.status === "missing") ||
+  const passesWith = (l: Line, f: string) =>
+    !f ||
+    (f === "used" && !!l.used) ||
+    (f === "unused" && !l.used) ||
+    (f === "differs" && l.status === "differs") ||
+    (f === "in" && (l.status === "same" || l.status === "differs")) ||
+    (f === "out" && l.status === "missing") ||
     // Something its kind says left unset (v0.8 E266): a draw, a rating, AC or DC.
-    (filter === "unset" && kindColumns(l.kind, [l.dev]).some((c) => deviceCell(l.dev, c, l.kind).unset));
+    (f === "unset" && kindColumns(l.kind, [l.dev]).some((c) => deviceCell(l.dev, c, l.kind).unset));
+  const passes = (l: Line) => passesWith(l, filter);
   const shown = $derived.by(() => {
     const t = q.trim().toLowerCase();
     const cmp = (a: Line, b: Line) => {
@@ -155,23 +184,42 @@
       return { key: k, label: categoryLabel(k), lines: ls, cols: kindColumns(k, ls.map((l) => l.dev)) };
     });
   });
-  /** The groups as the shared list shows them (v0.8 E315). */
+  /**
+   * The groups as the parent list shows them (v0.9 E415, E383): a row's name bold; what it is under it, its maker and part
+   * then its kind's figures (once chips, v0.8 E290); how many use it; and Check's mark, a count of the figures its kind
+   * reads that aren't set, amber, as its chips were. Same or Differs, beside its name.
+   */
+  const unsetOf = (l: Line) => deviceChips(l.dev, l.kind).filter((c) => c.unset);
   const listGroups = $derived<ListGroup[]>(
     groups.map((g) => ({
       key: g.key,
-      label: g.label,
-      rows: g.lines.map((l) => ({
-        id: l.id,
-        title: l.name,
+      tickable: true,
+      tickTitle: "Tick every device in the group",
+      rows: g.lines.map((l) => {
         // Under *Terminals*, which terminal it is comes first (v0.9 E141).
-        sub: [g.key === "terminal" ? (l.kind === "terminal" ? "Feed-through" : l.kindLabel) : "", l.maker, l.part].filter(Boolean).join(" · "),
-        chips: deviceChips(l.dev, l.kind).map((c) => ({ key: c.key, label: c.label, text: c.text, unset: c.unset })),
-        side: l.used === null ? "–" : `${l.used} used`,
-        sideTitle: l.tags.length ? `Used by ${l.tags.join(", ")}` : "Not used",
-        ...(useLib && (l.status === "same" || l.status === "differs") ? { status: { text: statusText(l.status), tone: l.status } } : {}),
-      })),
+        const sub = [g.key === "terminal" ? (l.kind === "terminal" ? "Feed-through" : l.kindLabel) : "", l.maker, l.part].filter(Boolean);
+        const what = [...sub, ...deviceChips(l.dev, l.kind).map((c) => (c.text ? `${c.label} ${c.text}` : c.label))].join(" · ");
+        const unset = unsetOf(l);
+        return {
+          key: l.id,
+          tag: l.name,
+          ...(useLib && (l.status === "same" || l.status === "differs") ? { note: { text: ` · ${statusText(l.status).toLowerCase()}`, title: l.status === "same" ? (tab === "project" ? "The same as the library's" : "The same as this project's") : tab === "project" ? "Differs from the library's: Sync to the library… shows each field" : "Differs from this project's: Sync to this project… shows each field" } } : {}),
+          what,
+          whatTitle: what,
+          mark: markOf(unset.length, unset.length ? [`Not set: ${unset.map((c) => c.label).join(", ")}`] : []),
+          picked: picked === l.id,
+          ticked: ticks.includes(l.id),
+          tickable: true,
+        };
+      }),
     })),
   );
+  /**
+   * Its filters as chips, each with how many it shows (v0.9 E415, P2): of the tab's devices of the kind picked, so the
+   * kind narrows what's under it (the hierarchy trickling down, ruled 06:26).
+   */
+  const ofKind = $derived(lines.filter((l) => kindPick === "*" || deviceCategory(l.kind) === kindPick));
+  const chips = $derived([{ key: "", label: `All ${ofKind.length}` }, ...FILTERS.map((f) => ({ key: f.v, label: `${f.label} ${ofKind.filter((l) => passesWith(l, f.v)).length}` }))]);
   const kindsHere = $derived([...new Set(lines.map((l) => deviceCategory(l.kind)))].sort((a, b) => categoryLabel(a).localeCompare(categoryLabel(b))));
   let folded: string[] = $state([]);
 
@@ -197,12 +245,36 @@
     if (!id) return;
     const g = untrack(() => groups.find((x) => x.lines.some((l) => l.id === id)));
     if (g && untrack(() => folded.includes(g.key))) folded = untrack(() => folded.filter((k) => k !== g.key));
-    void settle().then(() => document.querySelector(`[data-list-row="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest" }));
+    void settle().then(() => revealPicked(scrollBox));
   });
+  let scrollBox: HTMLElement | undefined = $state();
   function pick(id: string) {
     editor.devicePick = tab === "project" ? { device: id } : { libDevice: id };
   }
   const tick = (id: string, on: boolean) => (ticks = on ? [...new Set([...ticks, id])] : ticks.filter((t) => t !== id));
+  /** A group's box, or Compact's over every row shown (v0.9 E325): those rows ticked, or let go. */
+  const tickKeys = (keys: string[], on: boolean) => (ticks = on ? [...new Set([...ticks, ...keys])] : ticks.filter((t) => !keys.includes(t)));
+  /**
+   * A row clicked (P18, v0.9 E415 on the parent list): its page opened; with Ctrl, ticked or unticked; with Shift, the
+   * range from the last one ticked, along the rows as they're shown. A plain click leaves the ticks, as the list did.
+   */
+  let anchor = "";
+  const shownIds = $derived(groups.filter((g) => !folded.includes(g.key)).flatMap((g) => g.lines.map((l) => l.id)));
+  function rowClicked(e: MouseEvent, r: ListRow) {
+    if (held(e, "list-tick")) {
+      tick(r.key, !ticks.includes(r.key));
+      anchor = r.key;
+      return;
+    }
+    if (held(e, "list-range")) {
+      const from = shownIds.indexOf(anchor || picked || r.key);
+      const to = shownIds.indexOf(r.key);
+      if (from >= 0 && to >= 0) ticks = [...new Set([...ticks, ...shownIds.slice(Math.min(from, to), Math.max(from, to) + 1)])];
+      return;
+    }
+    pick(r.key);
+    anchor = r.key;
+  }
   /** What a button acts on: the ticked rows, or the picked one. */
   const targets = $derived(ticks.length ? lines.filter((l) => ticks.includes(l.id)) : lines.filter((l) => l.id === picked));
   const withTwin = $derived(targets.filter((l) => l.status === "same" || l.status === "differs"));
@@ -378,40 +450,68 @@
         <!-- Plain (v0.9 E331, P13): making one changes nothing yet, as New plant and + Network are plain. -->
         <button disabled={busy} onclick={addDevice} title={tab === "project" ? "A device made in this project, picked to edit here" : "A device made in the library, picked to edit here"}>New device</button>
       </div>
-      <div class="bar">
-        <input type="search" placeholder="Find a device…" bind:value={q} aria-label="Find a device" />
-      </div>
-      <div class="bar">
-        <select bind:value={kindPick} aria-label="Kind">
-          <option value="*">Every kind</option>
-          <!-- In the order and under the headings of a device's Suits (v0.9 E45), Plant first (v0.9 E303). -->
-          {#each suitsFirst(kindsHere.filter((k) => k), categoryLabel) as k (k.key)}<option value={k.key}>{k.label}</option>{/each}
-          {#each suitsGrouped(kindsHere.filter((k) => k), categoryLabel) as g (g.group)}<optgroup label={g.group}>{#each g.kinds as k (k.key)}<option value={k.key}>{k.label}</option>{/each}</optgroup>{/each}
-          {#if kindsHere.includes("")}<option value="">{kindLabel("")}</option>{/if}
-        </select>
-        <select bind:value={filter} aria-label="Show">
-          <option value="">All</option>
-          {#each FILTERS as f (f.v)}<option value={f.v}>{f.label}</option>{/each}
-        </select>
-        <select value={sort.col === "used" ? "used" : "name"} aria-label="Sort" onchange={(e) => (sort = e.currentTarget.value === "used" ? { col: "used", dir: -1 } : { col: "name", dir: 1 })}>
-          <option value="name">By name</option>
-          <option value="used">Most used</option>
-        </select>
-        <button class="small" onclick={() => (folded = folded.length >= groups.length ? [] : groups.map((g) => g.key))} title="Fold every group away, or open them all again">{folded.length >= groups.length && groups.length ? "Expand all" : "Collapse all"}</button>
-      </div>
-      {#if ticks.length}<div class="bar"><span class="hint">{ticks.length} ticked</span><button class="small" onclick={() => (ticks = [])}>Untick all</button></div>{/if}
-      <div class="body">
-        {#if tab === "library" && !deviceLibrary.loaded}
-          <p class="hint pad">Opening the library…</p>
-        {:else if !lines.length}
-          <p class="hint pad">{tab === "project" ? "No devices yet: make one with New device, or bring one in from the Library tab." : "The library is empty: make a device here with New device, or send one with To library."}</p>
-        {:else if !shown.length}
-          <p class="hint pad">Nothing matches.</p>
-        {/if}
-        <!-- The list (v0.8 E290, E315): one component with Place parts. A row: its name, maker and part quiet beside it,
-             how many use it at the right; under it, what matters for its kind as small labelled chips, amber where one
-             isn't set. Size and where it's kept are on its page. -->
-        <GroupedList groups={listGroups} picked={picked ?? null} onpick={pick} bind:ticks bind:folded noun="devices" />
+      <!-- On the one parent list (v0.9 E415, E383), as Parts' is: its head (*Sort by*, the kind, *Compact* and *Collapse
+           all*), the search and its filters as chips with counts (P2), its rows under their kinds' headings (P3), on one
+           line in columns named Name, Description, Used by and Check where *Compact* is on (P21; *Description* ruled 07:21). -->
+      <div class="dlist">
+        <DesignList
+          {editor}
+          name="Devices"
+          groups={listGroups}
+          columns={["Name", "Description", "Used by", "Check"]}
+          {chips}
+          bind:filter
+          bind:q
+          placeholder="Find a device…"
+          {prefs}
+          sorts={SORTS}
+          onsort={sortBy}
+          oncompact={(on) => ((prefs = { ...prefs, compact: on }), savePrefs())}
+          compactTitle="One line a device, the columns named"
+          folded={(k) => folded.includes(k)}
+          onfold={(k) => (folded = folded.includes(k) ? folded.filter((x) => x !== k) : [...folded, k])}
+          onfoldall={(ks, f) => (folded = f ? [...ks] : [])}
+          onrow={rowClicked}
+          ontick={(r) => tick(r.key, !ticks.includes(r.key))}
+          ontickall={tickKeys}
+          thirdShrinks
+          markWidth={40}
+          thirdWidth={64}
+          showTitle="Show its devices"
+          tickAllTitle="Tick every device shown"
+          bind:scrollBox
+        >
+          {#snippet find()}
+            <select class="kind" bind:value={kindPick} aria-label="Kind">
+              <option value="*">Every kind</option>
+              <!-- In the order and under the headings of a device's Suits (v0.9 E45), Plant first (v0.9 E303). -->
+              {#each suitsFirst(kindsHere.filter((k) => k), categoryLabel) as k (k.key)}<option value={k.key}>{k.label}</option>{/each}
+              {#each suitsGrouped(kindsHere.filter((k) => k), categoryLabel) as g (g.group)}<optgroup label={g.group}>{#each g.kinds as k (k.key)}<option value={k.key}>{k.label}</option>{/each}</optgroup>{/each}
+              {#if kindsHere.includes("")}<option value="">{kindLabel("")}</option>{/if}
+            </select>
+          {/snippet}
+          {#snippet bars()}
+            {#if ticks.length}<div class="bar ticked"><span class="hint">{ticks.length} ticked</span><button class="small" onclick={() => (ticks = [])}>Untick all</button></div>{/if}
+          {/snippet}
+          {#snippet empty()}
+            {#if tab === "library" && !deviceLibrary.loaded}
+              <p class="hint pad">Opening the library…</p>
+            {:else if !lines.length}
+              <p class="hint pad">{tab === "project" ? "No devices yet: make one with New device, or bring one in from the Library tab." : "The library is empty: make a device here with New device, or send one with To library."}</p>
+            {:else if !shown.length}
+              <p class="hint pad">Nothing matches.</p>
+            {/if}
+          {/snippet}
+          {#snippet ghead(lg: ListGroup)}
+            {@const g = groups.find((x) => x.key === lg.key)}
+            <span class="gname">{g?.label ?? ""} <span class="gn">{lg.rows.length}</span></span>
+          {/snippet}
+          {#snippet third(lr: ListRow)}
+            {@const l = lines.find((x) => x.id === lr.key)}
+            <!-- How many use it (v0.8 E266), its tags on hover; a library device this project hasn't, –. -->
+            <span class="used" title={l?.tags.length ? `Used by ${l.tags.join(", ")}` : "Not used"}>{!l || l.used === null ? "–" : `${l.used} used`}</span>
+          {/snippet}
+        </DesignList>
       </div>
     </div>
     <div class="page">
@@ -419,7 +519,7 @@
       {#if picked}
         <!-- The picked device's page (v0.8 E266, E290): its heading with what's done to it, then its blocks, edited where
              it lives, *Used by* among them. Over Simulate, a figure changed here moves its figures at once (E158). -->
-        <DeviceProps {editor} rows={deviceRows(editor.project)} pick={editor.devicePick} where={whereText}>
+        <DeviceProps {editor} rows={deviceRows(editor.project)} pick={editor.devicePick} where={whereText} usedCount={usedRows.length}>
           {#snippet actions()}
             <button disabled={busy || !targets.length} onclick={duplicate} title="A new device like the picked one (or each ticked one), with a serial of its own">Duplicate{count(targets.length)}</button>
             {#if tab === "project"}
@@ -434,7 +534,7 @@
             <button class="danger" disabled={busy || !targets.length} onclick={remove} title={tab === "project" ? "Take it out of this project: refused while anything has it, naming what" : "Take it out of the library, with its pictures: projects keep their own"}>Delete{count(targets.length)}</button>
           {/snippet}
           {#snippet usedBlock()}
-            <h4 class="uhead">Used by · {usedRows.length}</h4>
+            <!-- Its own row of the page's grid (v0.9 E415), how many in its category's note. -->
             <div class="usedby">
               {#each usedRows as r (r.key)}
                 {@const at = targetOf(r.key)}
@@ -499,9 +599,6 @@
     margin-bottom: 6px;
     flex-wrap: wrap;
   }
-  .bar input[type="search"] {
-    flex: 0 1 220px;
-  }
   .grow {
     flex: 1;
   }
@@ -523,32 +620,53 @@
   /* A list and a page (v0.8 E266). */
   .split {
     display: grid;
-    grid-template-columns: minmax(340px, 420px) 1fr;
+    /* The list wide enough for *Compact*'s columns (v0.9 E415), the page beside it. */
+    grid-template-columns: minmax(380px, 1fr) minmax(460px, 1.1fr);
     gap: 14px;
+    height: min(76vh, 800px);
     min-height: 420px;
   }
   .list {
     display: flex;
     flex-direction: column;
     min-width: 0;
-    border-right: 1px solid var(--line);
-    padding-right: 12px;
-  }
-  .list .bar select {
-    flex: 1;
-    min-width: 0;
-  }
-  .list .bar input[type="search"] {
-    flex: 1;
+    min-height: 0;
   }
   .small {
     font-size: 12px;
     padding: 3px 8px;
   }
-  .body {
-    background: color-mix(in srgb, var(--raised) 60%, var(--panel)); /* reads as one scroll area (v0.9 E46): a tint off its panel */
-    overflow: auto;
-    max-height: 62vh;
+  /* The parent list (v0.9 E415): its own head, search, chips and rows, filling the list's column. */
+  .dlist {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .kind {
+    max-width: 150px;
+    font-size: 12px;
+  }
+  .gname {
+    font-weight: 600;
+  }
+  .gn {
+    font-weight: 400;
+    color: var(--text-3);
+    font-size: 12px;
+  }
+  .used {
+    font-size: 12px;
+    color: var(--text-2);
+    white-space: nowrap;
+  }
+  .bar.ticked {
+    padding: 4px 10px;
+    margin: 0;
+    border-bottom: 1px solid var(--line);
   }
   .tabrow {
     display: flex;
@@ -565,10 +683,13 @@
   .tabrow > button {
     margin-bottom: 4px;
   }
+  /* The page (v0.9 E415): its heading, then its grid filling what's left of the column. */
   .page {
+    display: flex;
+    flex-direction: column;
     min-width: 0;
+    min-height: 0;
     overflow: auto;
-    max-height: 72vh;
   }
   .usedby {
     display: flex;
@@ -580,31 +701,15 @@
   @container (max-width: 820px) {
     .split {
       grid-template-columns: minmax(0, 1fr);
+      height: auto;
       min-height: 0;
     }
     .list {
-      border-right: none;
-      border-bottom: 1px solid var(--line);
-      padding: 0 0 12px;
-    }
-    .body {
-      max-height: 34vh;
+      height: 40vh;
     }
     .page {
-      max-height: none;
       overflow: visible;
     }
-  }
-  /* *Used by* as the page's other blocks are headed (v0.8 E290). */
-  .uhead {
-    margin: 0 0 2px;
-    padding-bottom: 4px;
-    border-bottom: 1px solid var(--line);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--text-2);
   }
   .usedby .link {
     padding: 0;
