@@ -1,4 +1,4 @@
-# v0.9's thirteenth build: the property grid in Properties and Devices (2 items, two PRs, one build)
+# v0.9's thirteenth build: the property grid in Properties and Devices, and three tweaks ruled while it ran (5 items, three PRs, one build)
 
 *Written 25 Dec 2026, on the user's word (05:58: in and built, as a build of its own), to build the two entries the twelfth build parked (`design-v0.9.x11.md` §6, published as v0.9.142): **E414** and **E415**, in the list's section* N11 and N1*, with the ruling of 25 Dec 05:58 logged under E414. It follows the twelfth build straight on; nothing else comes into it.*
 
@@ -19,7 +19,7 @@
 
 ### Rules
 
-- **The version** goes on from `0.9.142`: PR 1 is `0.9.143`, so the build is `v0.9.144`.
+- **The version** goes on from `0.9.142`: PR 1 is `0.9.143`, so the build was to be `v0.9.144`; with a third PR for E428 and E429, ruled while it ran, it's `v0.9.145`.
 - **No rule is added.** R54 stands as the twelfth build widened it, but for **P21, turned round by E428** (ruled 25 Dec 2026, 08:51, in PR 3): a long list is one line a row wherever it's wide enough, wrapping where it's narrow, with no *Compact* toggle.
 - **Each property's selector** (ruled 25 Dec 2026, 05:58, *follow the terminals' page*): a **selection row** (E404's *choices*) for a small fixed set of short choices, about five at most (*Field · Panel*, *AC · DC · Either*, *Levels 1 · 2 · 3*); a **steps bar** (E404's *steps*) for ordered values on a fixed, standard series (wire sizes); a **drop-down** for a longer list, or one that grows from the project (systems, supplies, devices, coils), **and for a rating** (06:01: makers' ratings vary, *1, 3, 5, 6, 10 A*, so a rating is a number typed, or a drop-down where the app offers its own, never a bar); a **tick** for on or off; a **number** for a free figure, with its unit; **swatches** for colours.
 - **A list made ready, or a combo** (ruled 25 Dec 2026, 06:26: *streamline data entry and properties setup*): a setting whose values come from a list (a standard series: ratings, voltages, cut-outs, curves; or one that grows from the project and the library: makers, part numbers, protocols) is a **combo**, the grid's new editor: typed as any figure or words, or picked from its list, opened by its ▾ under the row, which typing narrows. **The hierarchy trickles down:** what's set higher narrows what's offered under it, as the terminals' page narrows *Family*, *Size*, *Levels* (E404): what a device suits, the rows it has and its ratings; its maker, its part numbers; AC or DC, its voltages; a part's kind, the devices it's offered.
@@ -43,9 +43,10 @@
 | PR | Version | Entries, in order | Moves on a print |
 |---|---|---|---|
 | 1. The grid's editors and Devices | 0.9.143 | Step 0, E415 | None |
-| 2. Draft's and Panel's Properties | 0.9.144 | E414 | None |
+| 2. Draft's and Panel's Properties | 0.9.144 | E414, E427 (ruled 08:45) | None |
+| 3. The lists and Panel's bar | 0.9.145 | E428 (ruled 08:51), E429 (ruled 09:21) | None |
 
-No sheet, pack page, plate or layout moves: both are windows. A moved pixel is a fault.
+No sheet, pack page, plate or layout moves: all are windows, lists and bars. A moved pixel is a fault.
 
 ## 4. Each PR
 
@@ -124,4 +125,4 @@ No sheet, pack page, plate or layout moves: both are windows. A moved pixel is a
 - ***Description* for Parts' *What it is*** (its column, its *Sort by*, its Picked page's column, *To draw*'s), as the Devices window's since 07:21: an entry if wanted.
 - **A count of poles beyond four** (a selector of several blocks, a six-pole isolator): the *Poles* row's boxes end at 4, with a count a device already holds boxed after them; a typed count at the row's end, if wanted, is an entry.
 
-The user's QA of v0.9.144; then v0.10 (Verify, v0.8's round two with E19 by Fable), on the user's word.
+The user's QA of v0.9.145; then v0.10 (Verify, v0.8's round two with E19 by Fable), on the user's word.

@@ -4,7 +4,7 @@ Read this first. **The standing rules are `docs/rules.md`** (R1 on): what Ferrul
 
 ## Where the work is
 
-**The plan being built is `docs/design-v0.9.x12.md`**, v0.9's thirteenth build: **E414 and E415**, the property grid in Draft's and Panel's Properties and in Devices, in two PRs (0.9.143 and 0.9.144), to be published as v0.9.144. It's a build of its own, on the user's word (25 Dec 2026, 05:58), of the two entries the twelfth build parked; built straight through, then the report, and stop.
+**The plan being built is `docs/design-v0.9.x12.md`**, v0.9's thirteenth build: **E414 and E415**, the property grid in Draft's and Panel's Properties and in Devices, with **E427 to E429**, ruled while it ran (Panel's *Export* menu, no *Compact* toggle, the panel's views in one menu), in three PRs (0.9.143 to 0.9.145), to be published as v0.9.145. It's a build of its own, on the user's word (25 Dec 2026, 05:58), of the two entries the twelfth build parked; built straight through, then the report, and stop.
 
 Before it, one kickoff (23 Dec 2026) built three, straight through: **the tenth,** `docs/design-v0.9.x9.md` (the QA of 0.9.128, E380 to E396 with E35, published as v0.9.132); **the eleventh,** `docs/design-v0.9.x10.md` (V2, terminal strips, E397 to E413, published as v0.9.138); **the twelfth,** `docs/design-v0.9.x11.md` (N11 and N1, E416 to E425 with E296 and E320, published as v0.9.142; E414 and E415 parked).
 
