@@ -4,6 +4,7 @@
    * `+ Module ▾` do, in place of a list box that looks and acts differently. It closes as every menu Ferrule draws
    * does (a click outside, Escape, a pick); one at the right of the window opens leftward, under its button. With an
    * `icon`, on a bar (Panel's *Export*, v0.9 E427), it's drawn as the bar's other buttons are, as the Buttons setting says.
+   * Its items can say which is in use, sit under the one before, or be greyed with why (Panel's views, v0.9 E429).
    */
   import { fixedAt } from "../fixedat";
   import { dismiss } from "../dismiss";
@@ -17,6 +18,12 @@
     hint?: string;
     /** A second, dimmer word after it (a tag after a description). */
     sub?: string;
+    /** Ticked where it's the one in use (the panel's view, v0.9 E429); a menu where any item says gets a column for the tick. */
+    checked?: boolean;
+    /** Indented under the one before it, as something of its (*Arrange as net* under *Net*, v0.9 E429). */
+    indent?: boolean;
+    /** Why it can't be picked now: greyed, the why its hint, a click doing nothing (v0.9 E429). */
+    off?: string;
   }
   let {
     label,
@@ -31,6 +38,8 @@
   let at = $state({ x: 0, y: 0 });
   /** What it opens under: its button, or the bar button's box. */
   let btn: HTMLElement | undefined = $state();
+  /** A column for the tick where any item says whether it's the one in use (v0.9 E429). */
+  const ticks = $derived(items.some((it) => it.checked !== undefined));
   /** The widest a menu is drawn; one opened near the window's right edge is moved left to fit. */
   const WIDE = 280;
   function toggle() {
@@ -55,7 +64,7 @@
   {#if open}
     <div class="menu" role="menu" use:fixedAt={at} style:max-width="{WIDE}px">
       {#each items as it (it.key)}
-        <button class="item" role="menuitem" title={it.hint ?? ""} onclick={() => pick(it.key)}>{it.label}{#if it.sub}<span class="sub">{it.sub}</span>{/if}</button>
+        <button class="item" class:indent={it.indent} class:off={!!it.off} role={it.checked !== undefined ? "menuitemradio" : "menuitem"} aria-checked={it.checked !== undefined ? it.checked : undefined} aria-disabled={it.off ? "true" : undefined} title={it.off ?? it.hint ?? ""} onclick={() => !it.off && pick(it.key)}>{#if ticks}<span class="tick">{it.checked ? "✓" : ""}</span>{/if}{it.label}{#if it.sub}<span class="sub">{it.sub}</span>{/if}</button>
       {/each}
     </div>
   {/if}
@@ -96,6 +105,21 @@
   }
   .item:hover {
     background: var(--picked);
+  }
+  .item.indent {
+    padding-left: 22px;
+  }
+  .item.off {
+    color: var(--text-3);
+    cursor: default;
+  }
+  .item.off:hover {
+    background: none;
+  }
+  .tick {
+    display: inline-block;
+    width: 16px;
+    color: var(--accent);
   }
   .sub {
     color: var(--text-3);

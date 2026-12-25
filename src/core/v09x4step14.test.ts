@@ -45,7 +45,8 @@ describe("E116: four views of the panel", () => {
   test("SOURCE: on the bar in Panel and in Simulate, which keeps the one showing; going to a surface it doesn't show goes to the net", () => {
     const ev = src("components/EditorView.svelte");
     expect(ev).toContain('{#if editor.page.surface && (bench === "ga" || bench === "live")}');
-    expect(ev).toContain("onclick={() => editor.showPanelView(v.view)}");
+    // One menu since v0.9 E429, the view showing ticked; picking one shows it.
+    expect(ev).toContain("else editor.showPanelView(key as PanelView);");
     expect(src("editor.svelte.ts")).toContain('if (to?.surface && !inView(this.panelView, to)) this.panelView = "net";');
     expect(src("components/Canvas.svelte")).toContain("panelPicture(editor.project, page, editor.panelView)");
   });
