@@ -18,7 +18,7 @@ import { inventory, inventoryPages, type InvLine } from "./inventory";
 import { bondPicture, finishPages, togetherList, togetherPages, type BondPicture, type FinishLine, type TogetherLine } from "./packend";
 import { tickWhenDone } from "./tickdone";
 import { PUSH_RIVET, plateHoles, takesRivet } from "./plates";
-import type { Element, GaItem, Page, Project, TermBlock } from "./model";
+import type { Element, GaItem, Page, Project, TermBlock, TermConn } from "./model";
 import { blockBuilderNotes, levelsLowerFirst, stripCovers, blockSetup, blockWidth, jumperName, jumperSpan, levelLead, levelName, levelNumbers, placedStrips, stackWords, stripBlocks, stripHasField, stripItem, stripBom, stripSettingsOf, placedStripOf, blockMarked, type BuiltPiece, type PlacedStrip } from "./strips";
 import { stripPieceShapes, stripUp, type TermShape } from "./termdraw";
 import { blockName, sizeKey, termSize } from "./termrules";
@@ -304,6 +304,13 @@ export interface StripPic {
    * first (*11-01 / 11-02*); an end bracket's the strip's name. None on a plate or a gap, or on a block with no number.
    */
   callout?: string;
+  /**
+   * A block of three or four connections' numbers at its ends (v0.9 E492, ruled 26 Dec 2026, 12:07: "field one, field
+   * two, panel one, panel two ... the two field ones above the terminal strip, and the two panel ones below"), each
+   * connection's, the lower level's first, in place of its one callout: *3*, *3* and *3*, *3* for X21's ring. Empty where
+   * a connection has no number.
+   */
+  ends?: { field: string[]; panel: string[] };
 }
 export interface StripStep {
   name: string;
@@ -481,7 +488,13 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
     const tags = numbersOn(p);
     // Its callout (v0.9 E486): each level's marker, the lower first (R56), as its marker says them.
     const call = levelsLowerFirst(tags.length).map((n) => tags[n] ?? "").filter(Boolean).join(" / ");
-    return { kind: PIC_KIND[p.fns[0] ?? "feed"], w: p.w, levels: p.fns.length, kinds: p.fns.map((f) => PIC_KIND[f]), tags, ...(p.colour !== "Be" ? { colour: p.colour } : {}), at, h: p.h, shapes: shapes[i]!, ...(call ? { callout: call } : {}) };
+    // A block of three or four connections: each connection's number at its end instead (v0.9 E492), its field side's
+    // and its panel side's, the lower level's first.
+    const b = p.piece?.kind === "block" ? p.piece : undefined;
+    const say = (id: string | undefined) => (id ? tag(els.get(id)) : "");
+    const side = (conns: readonly TermConn[]) => (b ? levelsLowerFirst(b.levels.length).flatMap((n) => conns.map((c) => say(b.levels[n]!.on?.[c]))).filter(Boolean) : []);
+    const ends = b && b.levels.some((l) => (l.conns ?? 2) > 2) ? { field: side(["f1", "f2"]), panel: side(["p1", "p2"]) } : undefined;
+    return { kind: PIC_KIND[p.fns[0] ?? "feed"], w: p.w, levels: p.fns.length, kinds: p.fns.map((f) => PIC_KIND[f]), tags, ...(p.colour !== "Be" ? { colour: p.colour } : {}), at, h: p.h, shapes: shapes[i]!, ...(ends ? { ends } : call ? { callout: call } : {}) };
   };
   const field = stripHasField(project, strip);
   const out: StripStep[] = [];

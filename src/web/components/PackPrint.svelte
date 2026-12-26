@@ -118,18 +118,28 @@
   /**
    * Its callouts over the strip (v0.9 E486): each block's number, and a bracket's the strip's name, written up a dashed
    * leader from its top; staggered onto the next row up where its neighbour's would touch. `xs` and `k` are the
-   * picture's; each row's offset is from the strip's top, and `h` the room they take above it.
+   * picture's; each row's offset is from the strip's top, and `h` the room they take above it. **Under it** (v0.9 E492):
+   * a block of three or four connections has each connection's number at its own end, its field side's above and its
+   * panel side's below (a strip turned on its rail the other way about, v0.9 E479): their leaders from across the block,
+   * fanned out so their words stand side by side (`from` where a leader leaves the block, `x` where its words are).
    */
-  function callouts(st: StripStep, xs: number[], k: number) {
-    const items: { i: number; x: number; row: number; text: string; len: number }[] = [];
+  function callouts(st: StripStep, xs: number[], k: number, under = false) {
+    const items: { i: number; x: number; from: number; row: number; text: string; len: number }[] = [];
     const last: number[] = [];
+    const pitch = CALL.t + CALL.gap;
     st.pic.forEach((q, i) => {
-      if (!q.callout || xs[i] === undefined) return;
-      const x = xs[i]! + (q.w * k) / 2;
-      let row = 0;
-      while (last[row] !== undefined && x - last[row]! < CALL.t + CALL.gap) row++;
-      last[row] = x;
-      items.push({ i, x, row, text: q.callout, len: textWidth(q.callout, CALL.t) });
+      if (xs[i] === undefined) return;
+      const ends = q.ends ? ((st.turned ? !under : under) ? q.ends.panel : q.ends.field) : [];
+      const texts = q.ends ? ends : !under && q.callout ? [q.callout] : [];
+      const mid = xs[i]! + (q.w * k) / 2;
+      texts.forEach((text, n) => {
+        const from = xs[i]! + (q.w * k * (n + 1)) / (texts.length + 1);
+        const x = mid + (n - (texts.length - 1) / 2) * pitch;
+        let row = 0;
+        while (last[row] !== undefined && x - last[row]! < pitch - 1e-6) row++;
+        last[row] = x;
+        items.push({ i, x, from, row, text, len: textWidth(text, CALL.t) });
+      });
     });
     const rows = items.length ? Math.max(...items.map((c) => c.row)) + 1 : 0;
     const rowAt: number[] = [];
@@ -140,10 +150,10 @@
     }
     return { items, rowAt, h: rows ? at : 0 };
   }
-  /** Room the callouts take over a strip drawn in a band `h` tall (v0.9 E486), worked out from where they'd fall. */
-  const calloutRoom = (st: StripStep, h: number) => {
+  /** Room the callouts take over a strip drawn in a band `h` tall (v0.9 E486), worked out from where they'd fall; under it (v0.9 E492). */
+  const calloutRoom = (st: StripStep, h: number, under = false) => {
     const sp = stripPic(st, h);
-    return Math.min(h * 0.6, callouts(st, sp.xs, sp.k).h);
+    return Math.min(h * (under ? 0.3 : 0.6), callouts(st, sp.xs, sp.k, under).h);
   };
   function stripPic(st: StripStep, bandH: number): { xs: number[]; k: number; w: number } {
     const total = st.pic.reduce((a, q) => a + q.w, 0) || 1;
@@ -956,12 +966,15 @@
       {/each}
       <!-- The strip across the foot: fitted on earlier pages grey, this page's solid, still to come outlined. -->
       {@const whole = stripBand(pg)}
-      <!-- Its callouts take the band's top (v0.9 E486); the strip's drawn in the rest, its rail where it was. -->
+      <!-- Its callouts take the band's top (v0.9 E486), and its foot, under its rail, where a block of three or four
+           connections has its panel side's numbers (v0.9 E492); the strip's drawn in the rest. -->
       {@const room = calloutRoom(st, whole.h)}
-      {@const band = { y: whole.y + room, h: whole.h - room }}
+      {@const under = calloutRoom(st, whole.h, true)}
+      {@const band = { y: whole.y + room, h: whole.h - room - (under ? under + 3 : 0) }}
       {@const sp = stripPic(st, band.h)}
       {@const py = band.y}
       {@const co = callouts(st, sp.xs, sp.k)}
+      {@const cu = callouts(st, sp.xs, sp.k, true)}
       {@const tallest = Math.max(1, ...st.pic.filter((q) => !q.partition).map((q) => q.h))}
       {@const stripTop = py + band.h / 2 - (tallest * sp.k) / 2}
       <defs>
@@ -1021,12 +1034,22 @@
       <rect class="sp-rail" x={sp.xs[0]! - 1} y={py + band.h + 1} width={sp.w + 2} height="2" />
       <!-- Each block's callout over the strip (v0.9 E486), a bracket's the strip's name: up a dashed leader from its top,
            written along it, staggered where neighbours' would touch; faint as its piece is where it's fitted earlier. -->
-      {#each co.items as c (c.i)}
+      {#each co.items as c, n (n)}
         {@const q = st.pic[c.i]!}
         {@const ty = stripTop - co.rowAt[c.row]!}
         <g class="sp-call {q.at}">
-          <line class="sp-leader" x1={c.x} y1={py + band.h / 2 - (q.h * sp.k) / 2} x2={c.x} y2={ty + 0.3} />
+          <line class="sp-leader" x1={c.from} y1={py + band.h / 2 - (q.h * sp.k) / 2} x2={c.x} y2={ty + 0.3} />
           <text class="sp-callout" x={c.x} y={ty} transform="rotate(-90 {c.x} {ty})" font-size={CALL.t} text-anchor="start" dominant-baseline="central">{c.text}</text>
+        </g>
+      {/each}
+      <!-- A block of three or four connections' panel side's numbers under the strip and its rail (v0.9 E492), each down a
+           dashed leader from its block's foot, written along it, staggered as those over it are. -->
+      {#each cu.items as c, n (n)}
+        {@const q = st.pic[c.i]!}
+        {@const ty = py + band.h + 3 + cu.rowAt[c.row]!}
+        <g class="sp-call {q.at}">
+          <line class="sp-leader" x1={c.from} y1={py + band.h / 2 + (q.h * sp.k) / 2} x2={c.x} y2={ty - 0.3} />
+          <text class="sp-callout" x={c.x} y={ty} transform="rotate(-90 {c.x} {ty})" font-size={CALL.t} text-anchor="end" dominant-baseline="central">{c.text}</text>
         </g>
       {/each}
       <!-- Its tag at the band's left (v0.9 E413, B): its name and *field* over it, pointing up to its field side, as
