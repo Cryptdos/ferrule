@@ -17,7 +17,7 @@ import { railFill, railNumber } from "./ga";
 import { displayTag } from "./tags";
 import { jumperLabel } from "./jumpers";
 import { wireSize } from "./conductors";
-import { OpError, placeNumbers, setBlockLevel, setBlocks, setStripSettings, setStripTurned, slideStrip, takeNumberOff } from "./ops";
+import { OpError, placeNumbers, setBlockLevel, setBlocks, setStripConnection, setStripSettings, setStripTurned, slideStrip, takeNumberOff } from "./ops";
 import { cellOffers, stripNumbers, type StripNumber } from "./termnums";
 import { chooserFor } from "./partpage";
 
@@ -242,7 +242,7 @@ export function stripRows(project: Project, strip: string): GridRow[] {
       value: st.connection,
       editor: { kind: "select", options: CONNECTION },
       from: own.connection ? "here" : "Ferrule's start",
-      why: "Every block's, but one set on its own.",
+      why: "Every block's: changed here, it changes every block's, one set on its own too (v0.9 E446), as its size does.",
       ...(st.connection === "push" ? { hint: PUSH_HINT } : {}),
     },
     {
@@ -378,7 +378,8 @@ export function applyBlockRow(project: Project, pageId: string, railId: string, 
 export function applyStripRow(project: Project, strip: string, row: string, value: string): void {
   switch (row) {
     case "s.connection":
-      return setStripSettings(project, strip, { connection: value as TermConnection });
+      // Reaching its blocks, as its size does (v0.9 E446).
+      return setStripConnection(project, strip, value as TermConnection);
     case "s.size":
       return setStripSettings(project, strip, { size: Number(value) });
     case "s.colour":

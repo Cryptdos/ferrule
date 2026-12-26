@@ -5504,6 +5504,24 @@ export function setStripSettings(project: Project, strip: string, patch: { [K in
   }
 }
 
+/**
+ * A strip's connection (v0.9 E446): reaching its blocks as its size does, so each block wherever the strip is (and those
+ * it keeps off a rail, and its default) takes the strip's, any of its own let go; a standard block is then not marked.
+ */
+export function setStripConnection(project: Project, strip: string, connection: TermConnection): void {
+  setStripSettings(project, strip, { connection });
+  const blocks = [
+    ...project.pages.flatMap((pg) => (pg.gaItems ?? []).flatMap((it) => (it.strips ?? []).filter((s) => s.strip === strip).flatMap((s) => s.pieces))),
+    ...(project.strips?.[strip]?.off?.pieces ?? []),
+  ];
+  for (const b of blocks) if (b.kind === "block") delete b.connection;
+  const dflt = project.strips?.[strip]?.dflt;
+  if (dflt?.connection) {
+    const { connection: _c, ...rest } = dflt;
+    setStripSettings(project, strip, { dflt: rest });
+  }
+}
+
 /** A strip on a rail, by the rail and the strip's name; refused where it isn't there. */
 function stripOnRail(project: Project, pageId: string, railId: string, strip: string): RailStrip {
   const rs = (railOf(project, pageId, railId).strips ?? []).find((s) => s.strip === strip);
