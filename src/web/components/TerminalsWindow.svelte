@@ -10,22 +10,22 @@
    */
   import type { Project } from "../../core/model";
   import type { Editor } from "../editor.svelte";
-  import { held } from "../keys";
+  import { ctrlHeld, held } from "../keys";
   import Icon from "./Icon.svelte";
   import Modal from "./Modal.svelte";
   import PropGrid from "./PropGrid.svelte";
   import TermRail from "./TermRail.svelte";
   import TermRail3d from "./TermRail3d.svelte";
   import { gridMerged } from "../../core/grid";
-  import { CONN_LABELS, CONNS, railTakes, railTitle, railView, tableLanes, tableRows, type LaneCell, type TableRow } from "../../core/termtable";
+  import { CONN_LABELS, CONNS, railTakes, railView, tableLanes, tableRows, type LaneCell, type TableRow } from "../../core/termtable";
+  import { railNumber, surfaceName } from "../../core/ga";
   import { applyBlockRow, applyStripRow, blockMarks, blockNotes, blockRows, stripDefault, stripRows, BLOCK_RESETS, resetBlockRow } from "../../core/termpage";
-  import { addCovers, addStripJumper, addStripPiece, blocksForNumbers, generateFromNumbers, moveStripPieces, newStripOnRail, placeNumbers, removeStripJumper, removeStripPieces, setJumperSlot, setJumperSpan, setStripDefault, setStripGap, splitIntoCommon, stripInNumberOrder, takeNumberOff, toggleJumperTooth } from "../../core/ops";
+  import { addStripJumper, addStripPiece, blocksForNumbers, generateFromNumbers, moveStripPieces, newStripOnRail, placeNumbers, removeStripJumper, removeStripPieces, setJumperSlot, setJumperSpan, setStripDefault, setStripGap, splitIntoCommon, stripInNumberOrder, takeNumberOff, toggleJumperTooth } from "../../core/ops";
   import { jumperChannels, jumperProblem, jumperSide, jumperSideOf, sideWords } from "../../core/jumpers";
   import { cellOffers, dropSaid, generatedBlocks, numberGoes, stripNumbers, type GeneratedBlock, type NumberTarget, type StripNumber } from "../../core/termnums";
   import type { GridRow } from "../../core/grid";
-  import type { TermConn, TermCover } from "../../core/model";
-  import { COVER_WORDS } from "../../core/strips";
-  import { placedNumbers, placedStrips, stripBlocks, stripNames, stripSettingsOf, stripTerminals } from "../../core/strips";
+  import type { TermConn } from "../../core/model";
+  import { blockMarked, blockSetup, placedNumbers, placedStrips, stripBlocks, stripNames, stripSettingsOf, stripTerminals } from "../../core/strips";
   import { terminalColourName } from "../../core/devices";
   import { FN_WORDS, TERM_SIZES, sizeKey, stackOf } from "../../core/termrules";
   import { CONDUCTOR_CSS } from "../../core/models3d";
@@ -102,11 +102,26 @@
     }
     return null;
   }
+  /** The row last clicked, where a Shift-click's run starts (v0.9 E450). */
+  let pickAnchor: string | null = null;
   function pick(r: TableRow, e?: MouseEvent) {
     const p = pieceOf(r);
     if (!p) return;
     pageOf = "block";
     lanePick = null;
+    // Shift-click (v0.9 E450, ruled 16:54): every row from the last picked to this one, as the app's other lists pick;
+    // on a level's row, that level on each block of the run that has it, for J.
+    const keys = rows.map((x) => x.key);
+    const [a, z] = [pickAnchor ? keys.indexOf(pickAnchor) : -1, keys.indexOf(r.key)];
+    if (e && held(e, "strip-pick-run") && a >= 0 && z >= 0) {
+      const run = [...new Set(rows.slice(Math.min(a, z), Math.max(a, z) + 1).map(pieceOf).filter((x): x is string => !!x))];
+      picked = run;
+      const lv = r.level;
+      pickedLevels = lv === undefined ? {} : Object.fromEntries(run.filter((id) => (blocks.find((b) => b.id === id)?.levels.length ?? 0) > lv).map((id) => [id, lv]));
+      shareWith3d(p);
+      return;
+    }
+    pickAnchor = r.key;
     if (e && held(e, "strip-pick-add")) picked = picked.includes(p) ? picked.filter((x) => x !== p) : [...picked, p];
     else picked = [p];
     // The level a row is on, for J (v0.9 E402): a level's row, or a one-level block's; a stacked block's own row, none.
@@ -146,6 +161,23 @@
     if (apply((p) => removeStripPieces(p, at().page, at().rail, strip, ids))) {
       const next = rows.slice(i + 1).map(pieceOf).find((x) => x && !ids.includes(x)) ?? rows.slice(0, i).map(pieceOf).filter(Boolean).at(-1);
       picked = next ? [next] : [];
+    }
+  }
+  /**
+   * Ctrl+Z undoes and Ctrl+Y (or Ctrl+Shift+Z) redoes in the window (v0.9 E451): the editor's keys stop at a window, so
+   * what the window's keys did (D, Enter, G, J, Del…) wasn't undone from it. Not in a box being typed in: its own undo.
+   */
+  let twEl = $state<HTMLElement | null>(null);
+  function undoKeys(e: KeyboardEvent) {
+    if (!twEl?.contains(e.target as Node) || (e.target as HTMLElement).closest("input, select, textarea") || !ctrlHeld(e)) return;
+    const k = e.key.toLowerCase();
+    if (k === "z") {
+      e.preventDefault();
+      if (held(e, "redo")) editor.redo();
+      else editor.undo();
+    } else if (k === "y") {
+      e.preventDefault();
+      editor.redo();
     }
   }
   function onkey(e: KeyboardEvent) {
@@ -201,24 +233,32 @@
   }
 
   // --- The head and foot ---
-  const rails = $derived(
-    project.pages.flatMap((pg) =>
-      pg.ga && pg.surface
-        ? (pg.gaItems ?? [])
-            .filter((it) => it.kind === "rail")
-            .map((r) => {
-              const v = railView(project, pg, r);
-              return { page: pg.id, rail: r.id, label: `${railTitle(project, pg, r)} · ${Math.round(v.free.reduce((a, f) => a + f.to - f.from, 0))} mm free` };
-            })
-        : [],
-    ),
+  /**
+   * The panel's rails grouped by where they are (v0.9 E462, ruled 16:54, on mock-up 05): under each surface's name, each
+   * rail by its number and the room left on it, in the sheet's order; no blank line among them.
+   */
+  const railGroups = $derived(
+    project.pages
+      .filter((pg) => pg.ga && pg.surface && (pg.gaItems ?? []).some((it) => it.kind === "rail"))
+      .map((pg) => ({
+        name: surfaceName(project, pg) || pg.title,
+        rails: (pg.gaItems ?? [])
+          .filter((it) => it.kind === "rail")
+          .map((r) => {
+            const v = railView(project, pg, r);
+            return { page: pg.id, rail: r.id, n: railNumber(pg, r), label: `Rail ${railNumber(pg, r)} · ${Math.round(v.free.reduce((a, f) => a + f.to - f.from, 0))} mm free` };
+          })
+          .sort((a, b) => a.n - b.n),
+      })),
   );
+  const rails = $derived(railGroups.flatMap((g) => g.rails));
   const firstStrip = $derived(!placedStrips(project).length && !Object.keys(project.strips ?? {}).length);
   const free = $derived(view ? Math.round(view.free.reduce((a, f) => a + f.to - f.from, 0) * 10) / 10 : 0);
   const allNumbers = $derived(strip ? stripTerminals(project, strip).length : 0);
   const placedHere = $derived(strip ? new Set(placedStrips(project).filter((q) => q.rs.strip === strip).flatMap(placedNumbers)).size : 0);
   // Every block gets its markers (v0.9 E406, C3): one a level, blank where it has no number.
-  const markers = $derived(blocks.reduce((a, b) => a + b.levels.length, 0));
+  // None for a block with its markers off, an earth's to start (v0.9 E449).
+  const markers = $derived(blocks.reduce((a, b) => a + (blockMarked(b) ? b.levels.length : 0), 0));
   let moreOpen = $state(false);
   function startLaying() {
     const known = stripNames(project).filter((n) => !view?.strips.some((s) => s.rs.strip === n));
@@ -416,7 +456,8 @@
   function defaultSaid(d: ReturnType<typeof stripDefault>): string {
     const st = stripSettingsOf(project, strip);
     const conn = d.connection ?? st.connection;
-    return [d.levels.map((l) => FN_WORDS[l.fn]).join(" / ").toLowerCase(), `${conn === "screw" ? "screw" : "push-in"} ${sizeKey(d.size ?? st.size)}`, terminalColourName(d.colour ?? st.colour).toLowerCase()].join(", ");
+    // Its colour as it's made: an earth's green and yellow, a fused block's black (v0.9 E481), else its own or the strip's.
+    return [d.levels.map((l) => FN_WORDS[l.fn]).join(" / ").toLowerCase(), `${conn === "screw" ? "screw" : "push-in"} ${sizeKey(d.size ?? st.size)}`, terminalColourName(blockSetup(project, strip, d).colour).toLowerCase()].join(", ");
   }
 
   // --- A run of numbers dropped on the foot row (v0.9 E400, 16:48): a block each, copies of the last ---
@@ -523,15 +564,6 @@
   // --- *What this rail takes* (E409, 13:25): a read-only fold at the foot; the bill's one place is Schedules ---
   const railTakesN = $derived(view ? railTakes(project, view) : []);
 
-  // --- *Add cover* on the blocks picked (E408, 16:04): the designer's, never offered or added by itself ---
-  let coverOpen = $state(false);
-  function cover(form: TermCover | null) {
-    coverOpen = false;
-    let r = { covered: 0, skipped: 0 };
-    if (apply((p) => (r = addCovers(p, at().page, at().rail, strip, pickedBlocks.map((b) => b.id), form))) && r.skipped)
-      numsNote = `${r.skipped} block${r.skipped === 1 ? "" : "s"} picked can't take a ${form ? COVER_WORDS[form].toLowerCase() : "cover"}: left as they were`;
-  }
-
   // --- Dropped on a connection's row in a block's page as well (16:20) ---
   const pageTarget = (r: GridRow): NumberTarget | null => {
     const m = /^L(\d)\.(f1|f2|p1|p2)$/.exec(r.id);
@@ -573,8 +605,9 @@
   </span>
 {/snippet}
 
+<svelte:window onkeydown={undoKeys} />
 <Modal title="Terminals" store="strips" width={1480} {onclose}>
-  <div class="tw">
+  <div class="tw" bind:this={twEl}>
     {#if !view}
       <div class="empty">
         <!-- Opened from a terminal in Draft (v0.9 E411) whose strip isn't on a rail yet: a rail picked here, it's laid there. -->
@@ -584,7 +617,7 @@
           <label
             >Or a rail: <select value="" onchange={(e) => { const r = rails.find((x) => x.rail === e.currentTarget.value); if (r) editor.openStrips(r.page, r.rail, on?.strip ?? ""); }}>
               <option value="" disabled>Another rail…</option>
-              {#each rails as r (r.rail)}<option value={r.rail}>{r.label}</option>{/each}
+              {#each railGroups as g (g.name)}<optgroup label={g.name}>{#each g.rails as r (r.rail)}<option value={r.rail}>{r.label}</option>{/each}</optgroup>{/each}
             </select></label
           >
         {/if}
@@ -601,11 +634,15 @@
             {#each view.strips as s (s.rs.strip)}<option value={s.rs.strip}>{s.rs.strip}</option>{/each}
           </select>
         {/if}
+        {#if ps}
+          <!-- *Jumper* on the window's bar (v0.9 E447, ruled 16:54): lit when two or more blocks' rows are picked; J the same. -->
+          <button class="genb jumpb" disabled={pickedBlocks.length < 2} onclick={makeJumper} title={pickedBlocks.length < 2 ? "A jumper across the rows picked: pick two or more blocks' rows on one level, then this, or J" : `A jumper across the ${pickedBlocks.length} rows picked, on their level: J does the same`}>Jumper <span class="dim">J{pickedBlocks.length >= 2 ? ` · ${pickedBlocks.length} rows` : ""}</span></button>
+        {/if}
         {#if ps}<button class="genb" onclick={startGenerate} title="A common block for each number picked in the list, or each unplaced one, at the strip's foot in number order: previewed and ticked first, one undo">Generate from numbers… <span class="dim">common blocks only</span></button>{/if}
         <button onclick={startLaying} title="A strip laid on this rail: a new one takes the project's last strip's settings">Lay a strip here…</button>
         <select class="rails" value="" aria-label="Another rail" onchange={(e) => { const r = rails.find((x) => x.rail === e.currentTarget.value); if (r) editor.openStrips(r.page, r.rail); }}>
           <option value="" disabled>Another rail ▾</option>
-          {#each rails as r (r.rail)}<option value={r.rail} disabled={r.rail === rail?.id}>{r.label}</option>{/each}
+          {#each railGroups as g (g.name)}<optgroup label={g.name}>{#each g.rails as r (r.rail)}<option value={r.rail} disabled={r.rail === rail?.id}>{r.label}</option>{/each}</optgroup>{/each}
         </select>
         <button onclick={open3d} title="The 3D view, framed on this rail, the rest of the panel faint">3D…</button>
         <span class="more">
@@ -735,7 +772,7 @@
                 >
                   <span class="grip" aria-hidden="true">{pc && r.kind !== "level" ? "⋮⋮" : ""}</span>
                   <span class="no">{r.no ?? ""}</span>
-                  <span class="kind" class:lv={r.kind === "level"}>{r.what}{#if r.byItself}<span class="tag" title="Put in by a rule: it goes when what brought it goes">by itself</span>{/if}{#if r.notMade}<span class="spec" title="Speculative: {r.notMade}. Its figures are estimated; it may be in a catalogue we don't know">speculative</span>{/if}{#if r.impossible}<span class="spec imp" title="Impossible: {r.impossible}. Kept as it is; it can't be copied or made the default">impossible</span>{/if}{#if r.cover}<span class="tag cov" title="Its warning cover, the designer's (v0.9 E408)">{COVER_WORDS[r.cover].toLowerCase()}</span>{/if}{#if r.said}<span class="said" title="Its note">{r.said}</span>{/if}</span>
+                  <span class="kind" class:lv={r.kind === "level"}>{r.what}{#if r.byItself}<span class="tag" title="Put in by a rule: it goes when what brought it goes">by itself</span>{/if}{#if r.notMade}<span class="spec" title="Speculative: {r.notMade}. Its figures are estimated; it may be in a catalogue we don't know">speculative</span>{/if}{#if r.impossible}<span class="spec imp" title="Impossible: {r.impossible}. Kept as it is; it can't be copied or made the default">impossible</span>{/if}{#if r.flash}<span class="tag cov" title="Its flash cover, the designer's (v0.9 E476)">flash cover</span>{/if}{#if r.noMarker}<span class="tag" title="No number markers on it: an earth block has none to start; its page's Marker turns them on (v0.9 E449)">no marker</span>{/if}{#if r.said}<span class="said" title="Its note">{r.said}</span>{/if}</span>
                   {#if r.kind === "gap"}
                     <span class="span">
                       <input type="number" min="0" step="0.5" value={r.len} aria-label="The gap's length" onchange={(e) => apply((p) => setStripGap(p, at().page, at().rail, strip, r.key, Number(e.currentTarget.value)))} /> mm
@@ -767,10 +804,10 @@
                               {/each}
                               <span class="ok">↵ places it · Tab to the next connection · empty takes it off</span>
                             </span></span
-                          >{:else if c.tag}<span class="num" class:worked={c.worked} title={c.worked ? "Worked out: the boundary terminal's panel end" : ""}>{c.tag}</span>{:else}<span class="free">free</span>{/if}</span
+                          >{:else if c.tag}<span class="num" class:worked={c.worked} title={c.worked ? "Worked out: the boundary or earth terminal's panel end, the same number. Type over it to put a number of your own here; empty it and this comes back" : ""}>{c.tag}</span>{:else}<span class="free">free</span>{/if}</span
                       >
                     {/each}
-                    <span class="pot">{#if r.potential}<span class="chip" style:background={potColour(r.potential.colour)} style:color={inkOn(potColour(r.potential.colour))}>{r.potential.name}</span>{/if}{#if r.mains}<span class="mains" title="Mains: its numbers reach a low-voltage supply. A warning cover is yours to add: Add cover">mains</span>{/if}</span>
+                    <span class="pot">{#if r.potential}<span class="chip" style:background={potColour(r.potential.colour)} style:color={inkOn(potColour(r.potential.colour))}>{r.potential.name}</span>{/if}{#if r.mains}<span class="mains" title="Mains: its numbers reach a low-voltage supply. A flash cover is yours to fit, in its block's page: Flash cover">mains</span>{/if}</span>
                     {@render laneCell(r, i)}
                   {:else}
                     <span class="span note">{r.note ?? ""}</span>
@@ -850,19 +887,7 @@
               />
             </div>
             <div class="acts">
-              {#if !showStrip && pickedBlocks.length}
-                <span class="more">
-                  <button aria-haspopup="menu" aria-expanded={coverOpen} onclick={() => (coverOpen = !coverOpen)} title="A warning cover on every block picked that takes it, in one go: yours to add, never added by itself">Add cover ▾</button>
-                  {#if coverOpen}
-                    <div class="menu" role="menu">
-                      {#each ["clip", "marker", "group"] as const as f (f)}
-                        <button role="menuitem" onclick={() => cover(f)} title={f === "clip" ? "Over a screw block's screw" : f === "marker" ? "A flash-symbol marker in a push-in block's marker slot" : "One cover across push-in blocks next to each other"}>{COVER_WORDS[f]}</button>
-                      {/each}
-                      <button role="menuitem" onclick={() => cover(null)}>No cover</button>
-                    </div>
-                  {/if}
-                </span>
-              {/if}
+              <!-- No *Add cover* (v0.9 E444, ruled 16:54): a cover is set in the block's page, on every block picked. -->
               {#if !showStrip && one}
                 <button onclick={() => apply((p) => setStripDefault(p, strip, one))} title="What + and D put in from now: this block's levels and setup, no numbers">Make it the strip's default</button>
                 {#if splittable}<button onclick={() => apply((p) => void splitIntoCommon(p, at().page, at().rail, strip, one.id))} title="A common block a level, side by side in its place, each level's numbers with it">Split into common blocks</button>{/if}
@@ -940,6 +965,15 @@
     height: min(80vh, 880px);
     min-height: 420px;
     font-size: 12px;
+  }
+  /* Sized by its edges, or in a tile (v0.9 E445): its sections take the height it's given, the table and the page with
+     it, where they stayed as they opened and left the rest blank. */
+  :global(.window.sized) > :global(.body) > .tw {
+    height: auto;
+    flex: 1 1 0;
+  }
+  :global(.docked) > .tw {
+    height: 100%;
   }
   .tw > * {
     flex: none;
@@ -1190,6 +1224,10 @@
   .genb .dim {
     color: var(--text-3);
     font-size: 11px;
+  }
+  .jumpb:not(:disabled) {
+    border-color: var(--accent);
+    color: var(--accent);
   }
   .gen {
     display: flex;

@@ -13,14 +13,18 @@ describe("v0.9 E413: the build pack", () => {
     const st = stripSteps(ks, strip(ks, "X22"))[0]!;
     expect(st.pick!.map((r) => `${r.n} × ${r.what}`)).toEqual([
       "3 × Feed-through, 2.5 mm², push-in, beige",
-      "2 × Fused / Feed-through, 2.5 mm², push-in, beige",
+      // Its first black by its function, its second set to beige (v0.9 E481).
+      "1 × Fused / Feed-through, 2.5 mm², push-in, black",
+      "1 × Fused / Feed-through, 2.5 mm², push-in, beige",
       "2 × Fuse holder",
       "2 × End bracket, 8 mm",
       "1 × Partition plate, 2 mm",
       "1 × End plate, 1.5 mm",
       "1 × Jumper, 3 way, tooth out at 2",
       "2 × Jumper, 2 way",
-      "7 × Marker, 5.1 mm, 41-10 to 41-28A",
+      // Its fused blocks' markers at their 6.1 mm since v0.9 E485.
+      "3 × Marker, 5.1 mm, 41-10 to 41-16",
+      "4 × Marker, 6.1 mm, 41-25 to 41-28A",
     ]);
     const x0 = stripSteps(ks, strip(ks, "X0"))[0]!;
     expect(x0.pick!.find((r) => r.what.startsWith("Earth,"))!.what).toBe("Earth, 2.5 mm², push-in, green and yellow");

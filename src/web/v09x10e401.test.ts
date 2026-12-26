@@ -49,11 +49,10 @@ describe("v0.9 E407: Generate from numbers… at the window's head", () => {
   });
 });
 
-describe("v0.9 E408: Add cover on the blocks picked; mains marked by supply", () => {
-  test("a menu of the three forms and No cover, in one go; mains, a cover and a note shown on a row", () => {
-    expect(win).toContain("Add cover ▾");
-    expect(win).toContain("addCovers(p, at().page, at().rail, strip, pickedBlocks.map((b) => b.id), form)");
-    expect(win).toContain('{#each ["clip", "marker", "group"] as const as f (f)}');
+describe("v0.9 E408: mains marked by supply; v0.9 E444: no Add cover", () => {
+  test("no Add cover button (a cover is set in the block's page); mains, a cover and a note shown on a row", () => {
+    expect(win).not.toContain("Add cover ▾");
+    expect(win).not.toContain("addCovers(");
     expect(win).toContain('<span class="mains"');
     expect(win).toContain('<span class="tag cov"');
     expect(win).toContain('<span class="said"');

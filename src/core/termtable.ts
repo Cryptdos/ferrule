@@ -4,8 +4,8 @@
  * edited (16:48); the rail only draws from it, and a click there picks the row. Nothing here checks the arrangement
  * (V32): the window has no validation and no Check (10:55).
  */
-import type { Conductor, Distribution, Element, GaItem, Page, Project, RailStrip, TermBlock, TermConn, TermCover, TermLevel } from "./model";
-import { blockBand, blockSetup, builtExtent, levelConns, levelName, levelPlace, levelsLowerFirst, numberBand, placedNumbers, placedStrips, stackWords, stripBom, stripBuilt, stripNames, stripSettingsOf, stripTerminals, type BuiltPiece, type PlacedStrip } from "./strips";
+import type { Conductor, Distribution, Element, GaItem, Page, Project, RailStrip, StripJumper, TermBlock, TermConn, TermLevel } from "./model";
+import { blockBand, blockMarked, blockSetup, builtExtent, levelConns, levelName, levelPlace, levelsLowerFirst, numberBand, placedNumbers, placedStrips, stackWords, stripBlocks, stripBom, stripBuilt, stripNames, stripSettingsOf, stripTerminals, type BuiltPiece, type PlacedStrip } from "./strips";
 import { FN_WORDS, impossible, madeAs } from "./termrules";
 import { displayTag } from "./tags";
 import { railNumber, runsUp, surfaceName } from "./ga";
@@ -64,8 +64,10 @@ export interface TableRow {
   impossible?: string;
   /** Mains (v0.9 E408, 16:04): a block's or a level's numbers reach a low-voltage supply, so a cover's the designer's to add. */
   mains?: true;
-  /** Its warning cover (v0.9 E408), where it has one. */
-  cover?: TermCover;
+  /** Its flash cover fitted (v0.9 E476). */
+  flash?: true;
+  /** Its markers off (v0.9 E449): an earth block's to start. */
+  noMarker?: true;
   /** A block's note (C5: what a spare is provision for). */
   said?: string;
   /** Where it is along the rail and how long, mm, as the rail draws it. */
@@ -123,6 +125,27 @@ function cellsOf(l: TermLevel, els: Map<string, Element>, project: Project): Tab
 export const levelFirst = (l: Pick<TermLevel, "on">): string | undefined => CONNS.map((c) => l.on?.[c]).find(Boolean);
 
 /**
+ * The blocks a jumper bridges at another potential than its first block's (v0.9 E448, ruled 15:38), by each level's first
+ * number's wire as the table's *Potential* says it; a block with no number on the level says none, and isn't one. `ends`
+ * counts its two ends too (they keep their teeth: Check says them), else only the blocks between.
+ */
+export function otherPotentials(project: Project, rs: Pick<RailStrip, "pieces">, j: Pick<StripJumper, "from" | "to" | "level">, ends = false, pot = potentials(project)): string[] {
+  const bs = stripBlocks(rs);
+  const [a, z] = [bs.findIndex((b) => b.id === j.from), bs.findIndex((b) => b.id === j.to)].sort((x, y) => x - y);
+  if (a! < 0) return [];
+  const at = (b: TermBlock) => pot(levelFirst(b.levels[j.level] ?? {}))?.name;
+  const first = at(bs[a!]!);
+  if (!first) return [];
+  return bs
+    .slice(ends ? a! : a! + 1, ends ? z! + 1 : z!)
+    .filter((b) => {
+      const p = at(b);
+      return !!p && p !== first;
+    })
+    .map((b) => b.id);
+}
+
+/**
  * A strip's rows (v0.9 E400), in rail order: its end brackets and plates (*by itself*, with what brought each), its
  * blocks numbered 1 to n, a stacked one with a row a level under it, and its gaps by their lengths.
  */
@@ -163,7 +186,7 @@ export function tableRows(project: Project, ps: Pick<PlacedStrip, "rs" | "pieces
     // Mains by its numbers' supply (16:04), its cover and its note (E408).
     const band = numberBand(project);
     const lvOf = (l: TermLevel) => l.fn !== "earth" && levelNumbersOf(l).some((id) => band(id) === "lv");
-    const finish = { ...(blockBand(b, band) === "lv" ? { mains: true as const } : {}), ...(b.cover ? { cover: b.cover } : {}), ...(b.note ? { said: b.note } : {}) };
+    const finish = { ...(blockBand(b, band) === "lv" ? { mains: true as const } : {}), ...(b.flash ? { flash: true as const } : {}), ...(blockMarked(b) ? {} : { noMarker: true as const }), ...(b.note ? { said: b.note } : {}) };
     if (b.levels.length === 1) {
       const l = b.levels[0]!;
       const potential = pot(levelFirst(l));
@@ -411,7 +434,8 @@ export const builtOf = (project: Project, rs: RailStrip): BuiltPiece[] => stripB
 /**
  * *What this rail takes* (v0.9 E409, ruled 13:25, V16: no bill tab in the window, the bill's one place being Schedules):
  * the whole rail's strips counted, read only: blocks by stack and size, brackets, plates, partition plates, markers
- * (every level of every block, numbered or blank), jumpers by ways, fuse plugs (one a fused level) and warning covers.
+ * (every level of every block, numbered or blank), jumpers by ways, fuse plugs (one a fused level) and flash covers
+ * (v0.9 E476: by connection and size).
  */
 export function railTakes(project: Project, view: Pick<RailView, "strips">): { what: string; n: number }[] {
   const m = new Map<string, { what: string; n: number }>();
@@ -430,9 +454,11 @@ export function railTakes(project: Project, view: Pick<RailView, "strips">): { w
     for (const l of stripBom(project, ps.rs, ps.pieces)) if (!/^(Terminal marker|Fuse holder),/.test(l.what)) add(l.what + (l.colour ? `, ${terminalColourName(l.colour).toLowerCase()}` : ""), l.n);
     for (const b of ps.rs.pieces) {
       if (b.kind !== "block") continue;
+      // A block with its markers off has none to count, an earth's to start (v0.9 E449), as the bill has it.
+      const marked = blockMarked(b);
       for (const l of b.levels) {
-        if (levelNumbersOf(l).length) numbered++;
-        else blank++;
+        if (marked && levelNumbersOf(l).length) numbered++;
+        else if (marked) blank++;
         if (l.fn === "fuse") plugs++;
       }
     }
@@ -441,6 +467,6 @@ export function railTakes(project: Project, view: Pick<RailView, "strips">): { w
   add("Blank markers", blank);
   add("Fuse plugs", plugs);
   // In the entry's order: blocks, brackets, plates, partitions, markers, jumpers, fuse plugs, covers.
-  const rank = (w: string) => ["Terminal block", "End bracket", "End plate", "Partition plate", "Number markers", "Blank markers", "Group marker", "Jumper", "Fuse plugs", "Warning"].findIndex((k) => w.startsWith(k));
+  const rank = (w: string) => ["Terminal block", "End bracket", "End plate", "Partition plate", "Number markers", "Blank markers", "Group marker", "Jumper", "Fuse plugs", "Flash cover"].findIndex((k) => w.startsWith(k));
   return [...m.values()].sort((a, b) => rank(a.what) - rank(b.what));
 }

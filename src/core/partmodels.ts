@@ -909,8 +909,8 @@ export interface StripBit {
   jump?: { level: number; first: boolean; last: boolean }[];
   /** A partition plate (v0.9 E406): standing proud of the blocks, out from the plate as well as across it. */
   partition?: true;
-  /** Its warning cover (v0.9 E408): a clip-on cover over its middle, a flash marker in its marker slot, or a group's. */
-  cover?: "clip" | "marker" | "group";
+  /** Its flash cover (v0.9 E476): over a screw block's two screws, or in its own place on a push-in block, its marker kept. */
+  flash?: true;
   /**
    * From its setup (v0.9 E413): a block's connection, its clamps a screw's heads or a push-in's wire entries with their
    * releases, and a bracket's, screwed down or clipped on (ruled 11:27); which end its markers go, the field side's to
@@ -918,6 +918,8 @@ export interface StripBit {
    */
   conn?: "push" | "screw";
   markers?: "field" | "panel";
+  /** Its markers off (v0.9 E449): an earth block's to start; its carriers' places kept, empty. */
+  unmarked?: true;
 }
 /**
  * A connection's clamp on its deck (v0.9 E413, from its setup): a screw's head, or a push-in's wire entry, toward the
@@ -988,7 +990,7 @@ function levelsOnSteps(b: StripBit, x0: number, x1: number, at: (f: number) => n
       const inward = top ? 1 : -1;
       const cf = mk ? ends + inward * deck * 0.7 : (a0 + a1) / 2;
       out.push(...clamp3d(b.conn, cx, at(cf), z + 0.02, rr, b.w, top ? -1 : 1));
-      if (mk) {
+      if (mk && !b.unmarked) {
         const [m0, m1] = [ends + inward * deck * 0.06, ends + inward * deck * 0.42].sort((p, q) => p - q) as [number, number];
         out.push(...marker3d(x0, x1, at(m0), at(m1), z + 0.02, l.says, b.w));
       }
@@ -1045,10 +1047,10 @@ export function stripModel(s: Size, bits: readonly StripBit[]): Solid[] {
     // Each level a step down and out from the one over it.
     out.push(prism(stepProfile(b.levels, at, d), [x0, x1], c, { axis: "x" }));
     if (earth) out.push(box(x0 - 0.02, at(0.3), BACK + 2, x0 + (x1 - x0) * 0.45, at(0.7), d + 0.1, TONE.yellow));
-    // Its warning cover (v0.9 E408): yellow, a flash symbol's ground; a clip-on or a group's over its middle, a flash
-    // marker a small one by its marker.
-    if (b.cover === "marker") out.push(box(x0 + 0.3, at(0.36), d + 0.3, x1 - 0.3, at(0.42), d + 0.8, TONE.yellow));
-    else if (b.cover) out.push(box(b.cover === "group" ? x0 - 0.12 : x0 + 0.2, at(0.27), d + 0.4, b.cover === "group" ? x1 + 0.12 : x1 - 0.2, at(0.73), d + 1.2, TONE.yellow));
+    // Its flash cover (v0.9 E476, ruled 18:41): yellow, a flash symbol's ground; on a screw block over its two screws,
+    // clipped into them; on a push-in block in its own place, apart from its marker, which it keeps.
+    if (b.flash && b.conn === "screw") out.push(box(x0 + 0.2, at(0.1), d + 0.4, x1 - 0.2, at(0.9), d + 1.2, TONE.yellow));
+    else if (b.flash) out.push(box(x0 + 0.3, at(0.44), d + 0.3, x1 - 0.3, at(0.56), d + 0.8, TONE.yellow));
     const r = Math.min(2.3, b.w * 0.3);
     out.push(...bridges(b, x - b.w, x, at, d));
     if (b.levels > 1 && b.lv?.length) {
@@ -1062,7 +1064,7 @@ export function stripModel(s: Size, bits: readonly StripBit[]): Solid[] {
     for (const top of [true, false]) {
       const mk = top === fieldMk;
       out.push(...clamp3d(b.conn, (x0 + x1) / 2, at(top ? (mk ? 0.165 : 0.12) : mk ? 0.835 : 0.88), zd, r, b.w, top ? -1 : 1));
-      if (mk) out.push(...marker3d(x0, x1, at(top ? 0.02 : 0.9), at(top ? 0.1 : 0.98), zd, b.says, b.w));
+      if (mk && !b.unmarked) out.push(...marker3d(x0, x1, at(top ? 0.02 : 0.9), at(top ? 0.1 : 0.98), zd, b.says, b.w));
     }
     if (b.type === "fuse") {
       // Its fuse in a carrier on its front that hinges out from its foot (v0.9 E283): a lever, a slot at its top to pull

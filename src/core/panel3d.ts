@@ -17,7 +17,7 @@ import { labelPlaces } from "./devicelabels";
 import { isGeneric } from "./stands";
 import { fitPlateWords, legendPlateBox, plateColours, plateLinesLayout, plateRoom, plateTextBox, symbolPaths } from "./plates";
 import { box as solid, round, text, type Solid } from "./solids";
-import { blockSetup, jumperSpan, levelNumbers, placedNumbers, placedStripOf, placedStrips, stripItem, stripSettingsOf, type PlacedStrip } from "./strips";
+import { blockMarked, blockSetup, jumperSpan, levelNumbers, placedNumbers, placedStripOf, placedStrips, stripItem, stripSettingsOf, type PlacedStrip } from "./strips";
 import { jumpersOn } from "./jumpers";
 import { connectorNames, contactKind, contactOperator, earthStrip, selectorPoles, selectorPositions, terminalNames } from "./symbols";
 import { displayTag } from "./tags";
@@ -314,7 +314,7 @@ function stripBits(project: Project, ps: PlacedStrip): StripBit[] {
         })
       : [];
     const conn = b ? blockSetup(project, ps.rs.strip, b).connection : st.connection;
-    return { kind: "block", w: p.w, h: p.h, levels: Math.max(1, Math.min(3, levels.length)), type: typeOf(levels[0]?.fn ?? "feed"), says: tagOf(first), ...(first ? { n: nums.indexOf(first) + 1 } : {}), ...(colour ? { colour } : {}), ...(lv ? { lv } : {}), ...(b?.cover ? { cover: b.cover } : {}), ...(jump.length ? { jump } : {}), conn, markers };
+    return { kind: "block", w: p.w, h: p.h, levels: Math.max(1, Math.min(3, levels.length)), type: typeOf(levels[0]?.fn ?? "feed"), says: tagOf(first), ...(first ? { n: nums.indexOf(first) + 1 } : {}), ...(colour ? { colour } : {}), ...(lv ? { lv } : {}), ...(b?.flash ? { flash: true as const } : {}), ...(jump.length ? { jump } : {}), conn, markers, ...(b && !blockMarked(b) ? { unmarked: true as const } : {}) };
   });
 }
 

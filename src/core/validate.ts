@@ -21,7 +21,7 @@ import { asStatus, type FinishingChecks, GENERIC_SHAPES, type GenericShape, NEW_
 import { allowedRotation, canFlip, defaultParams, getSymbol, viewSides } from "./symbols";
 import { gaToSheet } from "./ga";
 import { HEIGHT_KEYS, TERM_SIZES, type TermFiguresOwn } from "./termrules";
-import type { DescSeg, TagPattern, RailStrip, StripJumper, StripSettings, TermBlock, TermConn, TermConnection, TermCover, TermFn, TermLevel, TermPiece } from "./model";
+import type { DescSeg, TagPattern, RailStrip, StripJumper, StripSettings, TermBlock, TermConn, TermConnection, TermFn, TermLevel, TermPiece } from "./model";
 import { MODULE_TYPES } from "./modules";
 import { colourCode, lampColour } from "./wirecolours";
 import { fieldEnd, wiresOffPart } from "./wires";
@@ -1008,7 +1008,6 @@ function legendPlateOf(v: unknown): { legendPlate?: GaItem["legendPlate"] } {
 
 const TERM_FNS: readonly TermFn[] = ["feed", "fuse", "disconnect", "earth"];
 const TERM_CONNS: readonly TermConn[] = ["f1", "f2", "p1", "p2"];
-const COVERS: readonly TermCover[] = ["clip", "marker", "group"];
 const posNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v > 0;
 
 /** A block's own setup, as a block or a strip's default block holds it: each where it's given and sensible. */
@@ -1032,7 +1031,8 @@ function blockSetupFrom(o: Record<string, unknown>): Omit<TermBlock, "id" | "kin
     ...(posNum(o.size) ? { size: o.size } : {}),
     ...(o.connection === "push" || o.connection === "screw" ? { connection: o.connection } : {}),
     ...(typeof o.colour === "string" && o.colour ? { colour: o.colour } : {}),
-    ...(COVERS.includes(o.cover as TermCover) ? { cover: o.cover as TermCover } : {}),
+    ...(o.flash === true ? { flash: true as const } : {}),
+    ...(typeof o.marker === "boolean" ? { marker: o.marker } : {}),
     ...(typeof o.note === "string" && o.note.trim() ? { note: o.note } : {}),
     ...(o.linked === true ? { linked: true as const } : {}),
     ...(typeof o.part === "string" && o.part.trim() ? { part: o.part.trim() } : {}),

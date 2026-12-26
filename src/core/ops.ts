@@ -30,7 +30,6 @@ import {
   type TermLevel,
   type TermConnection,
   type TermConn,
-  type TermCover,
   type TermFn,
   type TermPiece,
   type GenericShape,
@@ -90,7 +89,8 @@ import { turnLinkEnd } from "./routing";
 import { contactMade, isMaster, isSlave, isSwitch, lampIn, locate, masterOf } from "./xref";
 import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
-import { blockSetup, builtExtent, COVER_WORDS, coverOff, levelConns, levelsLowerFirst, placedStripOf, stripBlocks, stripBuilt, stripNames, stripSettingsOf, stripTerminals, syncStripNumbers, terminalFn } from "./strips";
+import { otherPotentials } from "./termtable";
+import { blockColourStart, blockMarked, blockSetup, builtExtent, levelConns, levelsLowerFirst, placedStripOf, stripBlocks, stripBuilt, stripNames, stripSettingsOf, stripTerminals, syncStripNumbers, terminalFn } from "./strips";
 import { jumperProblem, jumperSide } from "./jumpers";
 import { generatedBlocks, numberGoes, putOn, runPlaces, takeOff, type NumberTarget } from "./termnums";
 import { TERM_FIGURES, grownLevels, impossible, termSize, type TermFiguresOwn } from "./termrules";
@@ -5420,7 +5420,10 @@ export function addStripJumper(project: Project, pageId: string, railId: string,
   const at = blocks.map((id) => bs.findIndex((b) => b.id === id)).sort((a, b) => a - b);
   const span = bs.slice(at[0]!, at[at.length - 1]! + 1);
   const picked = new Set(blocks);
-  const out = span.filter((b) => !picked.has(b.id)).map((b) => b.id);
+  // A tooth out where a block between wasn't picked, and (v0.9 E448, ruled 15:38) where one's at another potential than
+  // its first block's, following what the drawing says.
+  const across = new Set(otherPotentials(project, rs, { from: span[0]!.id, to: span[span.length - 1]!.id, level }));
+  const out = span.filter((b) => !picked.has(b.id) || across.has(b.id)).map((b) => b.id);
   const side = jumperSide(span[0]!, level);
   const j: StripJumper = { id: newId("tj"), from: span[0]!.id, to: span[span.length - 1]!.id, level, ...(channel === 2 ? { channel: 2 as const } : {}), ...(side === "field" ? { side } : {}), ...(out.length ? { out } : {}) };
   (rs.jumpers ??= []).push(j);
@@ -5456,10 +5459,10 @@ export function setJumperSpan(project: Project, pageId: string, railId: string, 
   if (why) throw new OpError(why);
   j.from = span[0]!;
   j.to = span[span.length - 1]!;
-  if (j.out) {
-    j.out = j.out.filter((o) => span.slice(1, -1).includes(o));
-    if (!j.out.length) delete j.out;
-  }
+  // Stretched over a block at another potential than its first's, its tooth comes out (v0.9 E448).
+  const out = new Set([...(j.out ?? []), ...otherPotentials(project, rs, j)].filter((o) => span.slice(1, -1).includes(o)));
+  if (out.size) j.out = span.filter((o) => out.has(o));
+  else delete j.out;
 }
 
 /** A tooth out on a block a jumper passes, or put back (v0.9 E402: a dot clicked on its lane); its ends keep theirs. */
@@ -5501,6 +5504,24 @@ export function setStripSettings(project: Project, strip: string, patch: { [K in
   else if (project.strips) {
     delete project.strips[strip];
     if (!Object.keys(project.strips).length) delete project.strips;
+  }
+}
+
+/**
+ * A strip's connection (v0.9 E446): reaching its blocks as its size does, so each block wherever the strip is (and those
+ * it keeps off a rail, and its default) takes the strip's, any of its own let go; a standard block is then not marked.
+ */
+export function setStripConnection(project: Project, strip: string, connection: TermConnection): void {
+  setStripSettings(project, strip, { connection });
+  const blocks = [
+    ...project.pages.flatMap((pg) => (pg.gaItems ?? []).flatMap((it) => (it.strips ?? []).filter((s) => s.strip === strip).flatMap((s) => s.pieces))),
+    ...(project.strips?.[strip]?.off?.pieces ?? []),
+  ];
+  for (const b of blocks) if (b.kind === "block") delete b.connection;
+  const dflt = project.strips?.[strip]?.dflt;
+  if (dflt?.connection) {
+    const { connection: _c, ...rest } = dflt;
+    setStripSettings(project, strip, { dflt: rest });
   }
 }
 
@@ -5676,7 +5697,7 @@ export function setBlocks(
   railId: string,
   strip: string,
   ids: string[],
-  patch: { size?: number | null; connection?: TermConnection | null; colour?: string | null; cover?: TermCover | null; note?: string | null; linked?: boolean | null; part?: string | null; levels?: number },
+  patch: { size?: number | null; connection?: TermConnection | null; colour?: string | null; flash?: boolean | null; marker?: boolean | null; note?: string | null; linked?: boolean | null; part?: string | null; levels?: number },
 ): void {
   const rs = stripOnRail(project, pageId, railId, strip);
   const was = blocksOf(rs, ids);
@@ -5687,8 +5708,15 @@ export function setBlocks(
   for (const b of bs) {
     if (patch.size !== undefined) patch.size === null || patch.size === (st.size ?? 2.5) ? delete b.size : (b.size = patch.size);
     if (patch.connection !== undefined) patch.connection === null || patch.connection === (st.connection ?? "push") ? delete b.connection : (b.connection = patch.connection);
-    if (patch.colour !== undefined) patch.colour === null || patch.colour === (st.colour ?? "Be") ? delete b.colour : (b.colour = patch.colour);
-    if (patch.cover !== undefined) patch.cover ? (b.cover = patch.cover) : delete b.cover;
+    // A value that's the block's start goes back to it: its strip's, or black on a fused block (v0.9 E481).
+    if (patch.colour !== undefined) patch.colour === null || patch.colour === blockColourStart(project, strip, b) ? delete b.colour : (b.colour = patch.colour);
+    // Its flash cover, fitted or not (v0.9 E476).
+    if (patch.flash !== undefined) patch.flash ? (b.flash = true) : delete b.flash;
+    // Its markers on or off (v0.9 E449): kept only where it isn't as the block starts (none on an earth, else one a level).
+    if (patch.marker !== undefined) {
+      delete b.marker;
+      if (patch.marker !== null && patch.marker !== blockMarked(b)) b.marker = patch.marker;
+    }
     if (patch.note !== undefined) patch.note ? (b.note = patch.note) : delete b.note;
     if (patch.linked !== undefined) patch.linked ? (b.linked = true) : delete b.linked;
     if (patch.part !== undefined) patch.part ? (b.part = patch.part) : delete b.part;
@@ -5859,8 +5887,9 @@ export function generateFromNumbers(project: Project, pageId: string, railId: st
       id: newId("tb"),
       kind: "block",
       levels: [{ fn: g.fn, on: { f1: g.id } }],
-      // Standard beige, whatever the strip's colour; a fused one at 4 mm² where the strip's another size (V22).
-      ...(st.colour !== "Be" ? { colour: "Be" } : {}),
+      // Standard beige, whatever the strip's colour, a fused one black by its function (v0.9 E481); a fused one at 4 mm²
+      // where the strip's another size (V22).
+      ...(g.fn !== "fuse" && st.colour !== "Be" ? { colour: "Be" } : {}),
       ...(g.size !== termSize(st.size) ? { size: g.size } : {}),
     };
     rs.pieces.push(b);
@@ -5868,28 +5897,6 @@ export function generateFromNumbers(project: Project, pageId: string, railId: st
   }
   if (!made.length) throw new OpError("Nothing to generate: no number picked, or none left unplaced, that a common block takes");
   return made;
-}
-
-/**
- * *Add cover* (v0.9 E408, ruled 16:04: warning covers are the designer's): the form picked on every picked block it goes
- * on (a clip-on cover a screw block's; a flash marker or a cover across a group a push-in block's), one undo; the rest
- * are left as they were and counted. Nothing is offered or added by itself.
- */
-export function addCovers(project: Project, pageId: string, railId: string, strip: string, ids: string[], form: TermCover | null): { covered: number; skipped: number } {
-  const rs = stripOnRail(project, pageId, railId, strip);
-  let covered = 0;
-  let skipped = 0;
-  for (const b of blocksOf(rs, ids)) {
-    if (form && coverOff(form, blockSetup(project, strip, b).connection)) {
-      skipped++;
-      continue;
-    }
-    if (form) b.cover = form;
-    else delete b.cover;
-    covered++;
-  }
-  if (!covered) throw new OpError(form ? `None of those blocks takes a ${COVER_WORDS[form].toLowerCase()}: ${coverOff(form, form === "clip" ? "push" : "screw")}` : "Pick the blocks to take their covers off");
-  return { covered, skipped };
 }
 
 /** A number taken off a connection (v0.9 E401): the connection left empty, the block where it is (R31). */

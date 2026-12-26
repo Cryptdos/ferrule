@@ -16,7 +16,7 @@ import { termsText } from "./points";
 import { displayTag, elementTexts, partTag } from "./tags";
 import { address, printedTerminal } from "./xref";
 import { contactorBlock, deviceById, earthBarSize, gaItemDevice, gaWords, partSays, plateTag, railNumber, surfaceName } from "./ga";
-import { CONN_LABELS, blockWidth, levelName, levelNumbers, numberSeats, placedStrips, stripBom, stripNames, stripSettingsOf, stripTerminals } from "./strips";
+import { CONN_LABELS, blockMarked, blockWidth, levelName, levelNumbers, numberSeats, placedStrips, stripBom, stripNames, stripSettingsOf, stripTerminals } from "./strips";
 import { termFigures } from "./termrules";
 import { elementById } from "./elementindex";
 import { controllerName, controllerOfModule, controllersInOrder, moduleTypeName, pointLabel, viewsOf } from "./modules";
@@ -624,7 +624,8 @@ export function terminalMarkerExport(project: Project): TerminalMarkerRow[] {
           let order = 0;
           for (const { b, no } of blocks)
             b.levels.forEach((l, n) => {
-              if (levelName(b.levels.length, n) !== channel) return;
+              // None for a block with its markers off, an earth's to start (v0.9 E449).
+              if (levelName(b.levels.length, n) !== channel || !blockMarked(b)) return;
               const text = levelNumbers(l).map((id) => { const e = elementById(project, id); return e ? displayTag(e, project) : ""; }).filter(Boolean).join("/");
               out.push({ strip, run, channel, order: ++order, text, pitch: blockWidth(project, strip, b), kind: "Terminal", block: String(no), rail });
             });

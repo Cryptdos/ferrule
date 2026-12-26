@@ -45,7 +45,8 @@ export const TERM_FIGURES: TermFigures = {
     push: { "2.5": 5.1, "4": 6.1, "6": 8.1, "10": 10, "16": 12, "35": 16 },
     screw: { "2.5": 5.1, "4": 6.1, "6": 7.9, "10": 9.9, "16": 12, "35": 16 },
   },
-  fusedWidth: { push: { "2.5": 5.1, "4": 6.1, "6": 8 }, screw: { "2.5": 5.1, "4": 8, "6": 8 } },
+  // A fused block's width at 2.5 mm², 6.1 push-in and 8 screw, from the models (v0.9 E485).
+  fusedWidth: { push: { "2.5": 6.1, "4": 6.1, "6": 8 }, screw: { "2.5": 8, "4": 8, "6": 8 } },
   height: {
     push: { "1": 55, "2": 90, "3": 116, "1s": 77.5, "2s": 115 },
     screw: { "1": 60, "2": 69.5, "3": 116, "1s": 60, "2s": 72.5 },
@@ -125,11 +126,13 @@ const bodies = (c: TermConnection, sizes: number[], h: number, at: Record<string
  * level's switch area is inset, so a fuse fits the upper level only): impossible, as `impossible` says.
  */
 export const TERM_STACKS: TermStack[] = [
-  { levels: ["feed"], push: bodies("push", [2.5, 4, 6, 10, 16], 55), screw: bodies("screw", [2.5, 4, 6, 10, 16, 35], 60), plugs: { push: [plain(3)], screw: [plain(3)] } },
+  // A push-in feed-through at 4 and 6 mm² longer, from the models (v0.9 E485).
+  { levels: ["feed"], push: bodies("push", [2.5, 4, 6, 10, 16], 55, { "4": [6.1, 59.5], "6": [8.1, 66.5] }), screw: bodies("screw", [2.5, 4, 6, 10, 16, 35], 60), plugs: { push: [plain(3)], screw: [plain(3)] } },
   { levels: ["disconnect"], push: bodies("push", [2.5, 4], 77.5), screw: bodies("screw", [2.5, 4], 60), plugs: { push: [{ before: 3, after: 1 }], screw: [{ after: 1 }] } },
   { levels: ["fuse"], push: bodies("push", [2.5, 4, 6], 77.5, { "4": [6.1, 74], "6": [8, 83] }), screw: bodies("screw", [2.5, 4, 6], 60, { "4": [8, 51], "6": [8, 51] }), plugs: { push: [{ before: 3, after: 1 }], screw: [{}] } },
   { levels: ["earth"], push: bodies("push", [2.5, 4, 6, 10, 16], 55), screw: bodies("screw", [2.5, 4, 6, 10, 16, 35], 60), plugs: { push: [plain(3)], screw: [{}] } },
-  { levels: ["feed", "feed"], push: bodies("push", [2.5, 4], 90), screw: bodies("screw", [2.5, 4, 10], 69.5, { "4": [6.1, 95.5], "10": [9.9, 85] }), plugs: { push: [plain(3), plain(2)], screw: [plain(1), plain(1)] } },
+  // A push-in two-level block at 4 mm² 100 long, from the models (v0.9 E485).
+  { levels: ["feed", "feed"], push: bodies("push", [2.5, 4], 90, { "4": [6.1, 100] }), screw: bodies("screw", [2.5, 4, 10], 69.5, { "4": [6.1, 95.5], "10": [9.9, 85] }), plugs: { push: [plain(3), plain(2)], screw: [plain(1), plain(1)] } },
   { levels: ["feed", "earth"], push: bodies("push", [2.5, 4], 90), screw: bodies("screw", [2.5, 10], 69.5), plugs: { push: [plain(3), plain(2)], screw: [plain(1), plain(1)] } },
   { levels: ["earth", "earth"], linked: true, push: bodies("push", [2.5, 4], 90), screw: bodies("screw", [2.5, 10], 69.5), plugs: { push: [plain(3), plain(1)], screw: [{}, plain(1)] } },
   { levels: ["disconnect", "feed"], push: bodies("push", [2.5, 4], 115, { "4": [6.1, 126.5] }), screw: bodies("screw", [2.5, 4], 72.5, { "4": [6.1, 95.5] }), plugs: { push: [{ before: 2, after: 2 }, plain(2)], screw: [{}, plain(1)] } },
@@ -142,6 +145,17 @@ export const TERM_STACKS: TermStack[] = [
   { levels: ["disconnect", "feed", "earth"], foot: true, push: bodies("push", [4], 126.5), screw: bodies("screw", [2.5, 4], 80.5, { "4": [6.1, 106.5] }), plugs: { push: [{ before: 2, after: 1 }, plain(2), {}], screw: [{}, plain(1), {}] } },
   { levels: ["fuse", "feed", "earth"], foot: true, push: bodies("push", [4], 126.5), screw: bodies("screw", [4], 106.5), plugs: { push: [{ before: 2, after: 1 }, plain(2), {}], screw: [{ before: 1 }, plain(1), {}] } },
 ];
+
+/**
+ * A fused block's own body across its rail, mm, from the models (v0.9 E485): one level, screw or push-in, and two levels
+ * push-in, whatever its size. Generic (R45).
+ */
+export const FUSED_BODY: Record<TermConnection, Partial<Record<1 | 2, number>>> = { push: { 1: 73.5, 2: 127.5 }, screw: { 1: 50.5 } };
+/**
+ * What a level of three or four wires adds to its block's length, its extra clamps' ends, mm (v0.9 E485): with a switch
+ * in the block, less, as its switch area has room for them.
+ */
+export const EXTRA_CLAMPS: Record<3 | 4, { plain: number; switched: number }> = { 3: { plain: 11.4, switched: 7.3 }, 4: { plain: 22.8, switched: 18.7 } };
 
 /** The sizes a stack comes in for a connection, mm². */
 export const stackSizes = (s: TermStack, c: TermConnection): number[] => Object.keys(s[c] ?? {}).map(Number).sort((a, b) => a - b);
@@ -168,9 +182,19 @@ export interface TermMark {
 }
 
 /**
+ * A block's colour by its function, where it has one (v0.9 E481, ruled 19:02, turning round part of C7): an earth
+ * block's green and yellow, whatever it's given; a block with a fused level black, unless its own colour is set, its
+ * strip's not reaching it. Neither is the designer's choice, so neither is *exotic*.
+ */
+export function fnColour(levels: readonly { fn: TermFn }[]): "GnYe" | "Bk" | undefined {
+  if (levels.length && levels.every((l) => l.fn === "earth")) return "GnYe";
+  return levels.some((l) => l.fn === "fuse") ? "Bk" : undefined;
+}
+
+/**
  * Why a block is *exotic* or *discouraged* (V24, V26, C7), or nothing: exotic where a switch shares its body with
  * another terminal, where no common body makes its stack (a two-level block of four connections isn't made, V30), or
- * in any colour but beige; discouraged where its ferruled range is smaller than its wire (`wire`, mm², the largest on
+ * in any colour but beige and its colour by its function (a fused block's black, v0.9 E481); discouraged where its ferruled range is smaller than its wire (`wire`, mm², the largest on
  * its numbers, where it's known), where it's a screw block in a push-in strip or the reverse, or where it has three
  * levels. Nothing is refused.
  */
@@ -183,7 +207,9 @@ export function termMarks(b: { levels: readonly { fn: TermFn; conns?: 3 | 4 }[];
   if (not) out.push({ mark: "speculative", why: `${not}: its figures are estimated` });
   else if (multi && fns.some(switchable)) out.push({ mark: "exotic", why: "a switch shares its body with another terminal: usually to order" });
   if (!not && multi && b.levels.some((l) => l.conns === 3)) out.push({ mark: "exotic", why: "a two-level block of three connections is made in one range only" });
-  if (b.colour && b.colour !== "Be") out.push({ mark: "exotic", why: "a colour other than beige is usually to order" });
+  // A fused block's black and an earth's green and yellow are theirs by their function (v0.9 E481): not to order.
+  const byFn = fnColour(b.levels);
+  if (b.colour && b.colour !== "Be" && byFn !== "GnYe" && b.colour !== byFn) out.push({ mark: "exotic", why: "a colour other than beige is usually to order" });
   if (wire && termSize(size) < wire - 1e-6) out.push({ mark: "discouraged", why: `its ${sizeKey(termSize(size))} mm² takes less than its ${sizeKey(wire)} mm² wire` });
   if (connection !== stripConnection) out.push({ mark: "discouraged", why: connection === "screw" ? "a screw block in a push-in strip" : "a push-in block in a screw strip" });
   if (b.levels.length === 3) out.push({ mark: "discouraged", why: "three levels" });

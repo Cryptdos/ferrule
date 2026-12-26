@@ -38,8 +38,10 @@ describe("v0.9 E400: the Terminals window, the table first", () => {
   });
   test("keys alongside clicks, read through the one table of keys (R41)", () => {
     const ids = keysFor("layout", ["strip-table"]).map((r) => r.id);
-    expect(ids).toEqual(["strip-pick-add", "strip-copy", "strip-default", "strip-gap", "strip-delete", "strip-move", "strip-num-run", "strip-num-add", "strip-cell-type", "strip-jumper", "strip-jumper-end", "strip-jumper-tooth", "strip-jumper-off"]);
-    expect(KEYS.find((r) => r.id === "strip-pick-add")!.mods).toEqual(["shift", "ctrl"]);
+    // Shift-click picks a run since v0.9 E450; Ctrl-click adds or takes away a row.
+    expect(ids).toEqual(["strip-pick-add", "strip-pick-run", "strip-copy", "strip-default", "strip-gap", "strip-delete", "strip-move", "strip-num-run", "strip-num-add", "strip-cell-type", "strip-jumper", "strip-jumper-end", "strip-jumper-tooth", "strip-jumper-off"]);
+    expect(KEYS.find((r) => r.id === "strip-pick-add")!.mods).toEqual(["ctrl"]);
+    expect(KEYS.find((r) => r.id === "strip-pick-run")!.mods).toEqual(["shift"]);
     expect(win).toContain('held(e, "strip-pick-add")');
     for (const k of ['k === "Enter"', 'k === "d" || k === "D"', 'k === "g" || k === "G"', 'k === "Delete"']) expect(win).toContain(k);
   });

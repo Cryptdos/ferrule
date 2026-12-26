@@ -42,7 +42,9 @@ import { channelCaps, channelRefuses, channelTypes, drawnOn, fieldPlant, needsCh
 import { portName, wiredOn } from "./network";
 import { channelRefs } from "./otherwire";
 import { Nets, wiringOf } from "./wiring";
-import { levelNumbers, placedStripOf, terminalFn } from "./strips";
+import { levelNumbers, placedStripOf, stripBlocks, terminalFn } from "./strips";
+import { levelFirst, otherPotentials, potentials } from "./termtable";
+import { jumperLabel } from "./jumpers";
 import { locatedById } from "./elementindex";
 import type { TermFn } from "./model";
 
@@ -501,6 +503,9 @@ function checkAll(project: Project): Finding[] {
     }
     // How full each DIN rail is (design-v0.2 §8), and devices that clash on it.
     const rules = layoutRules(project);
+    // Each terminal's potential, read once and only where a strip has a jumper, for its teeth (v0.9 E448).
+    let potOnce: ReturnType<typeof potentials> | null = null;
+    const pot = (id: string | undefined) => (potOnce ??= potentials(project))(id);
     for (const page of project.pages) {
       // Room from trunking to a rail's parts (v0.9 E9), and a device's clearances: rules of thumb, info lines only.
       // A strip on a rail (v0.9 E397) is said by its name, and shown by its rail, as it isn't an item to pick.
@@ -554,6 +559,23 @@ function checkAll(project: Project): Finding[] {
                   ids: [id],
                 });
               }
+          }
+          // A jumper bridging a block at another potential than its first block's, its tooth in (v0.9 E448, ruled
+          // 15:38): its tooth came out as it was made or stretched; one put back joins what the drawing keeps apart.
+          const bs = stripBlocks(ps.rs);
+          for (const j of ps.rs.jumpers ?? []) {
+            const out1 = new Set(j.out ?? []);
+            const said = (id: string) => pot(levelFirst(bs.find((b) => b.id === id)?.levels[j.level] ?? {}))?.name ?? "";
+            for (const id of otherPotentials(project, ps.rs, j, true, pot)) {
+              if (out1.has(id)) continue;
+              out.push({
+                level: "warning",
+                message: `${page.surface ? `${sheetName(page)}: rail ${n}` : `${sheetName(page)}, rail ${n}`}: ${ps.rs.strip}'s ${jumperLabel(project, ps.rs, j).split(" · ")[0]} bridges block ${bs.findIndex((b) => b.id === id) + 1} (${said(id)}), at another potential than its first block's (${said(j.from)}): its tooth is in`,
+                pageId: page.id,
+                ids: [ps.rail.id],
+                strip: { page: page.id, rail: f.rail.id, strip: ps.rs.strip },
+              });
+            }
           }
         }
       }

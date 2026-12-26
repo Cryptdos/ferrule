@@ -87,12 +87,14 @@ export function levelPotential(project: Project, l: Pick<TermLevel, "on">, pot =
 }
 
 /**
- * A level's panel ends worked out (16:33, 17:08): where its first field number is a boundary terminal, each other end
- * with no number of its own shows that number, dashed. By connection.
+ * A level's panel ends worked out (16:33, 17:08): where its first field number is a boundary terminal, or an earth
+ * terminal (v0.9 E452, ruled 15:39: an earth's reads as a potential's does), each other end with no number of its own
+ * shows that number, dashed, one that can be typed over. By connection.
  */
 export function workedEnds(project: Project, l: Pick<TermLevel, "on" | "conns" | "twoOn">, els: Map<string, Element>): Partial<Record<TermConn, string>> {
   const field = (["f1", "f2"] as TermConn[]).map((c) => l.on?.[c]).find(Boolean);
-  if (!field || !isBoundary(els.get(field))) return {};
+  const el = field ? els.get(field) : undefined;
+  if (!field || !(isBoundary(el) || (el?.symbol === "terminal" && terminalFn(el) === "earth"))) return {};
   const out: Partial<Record<TermConn, string>> = {};
   for (const c of levelConns(l)) if (!l.on?.[c] && c !== "f1") out[c] = field;
   // Its own field end is the first field connection that holds it; the other field connection, if any, is panel.

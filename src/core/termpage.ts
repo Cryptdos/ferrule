@@ -7,17 +7,17 @@
  * nothing of terminals (`grid.ts`): these are its rows, and `applyRow` is what a change to one does.
  */
 import type { GridMark, GridOption, GridRow } from "./grid";
-import type { Project, StripSettings, TermBlock, TermConn, TermConnection, TermCover, TermFn } from "./model";
+import type { Project, StripSettings, TermBlock, TermConn, TermConnection, TermFn } from "./model";
 import { TERMINAL_COLOURS } from "./devices";
 import { TERMINAL_CSS } from "./models3d";
-import { FN_WORDS, TERM_SIZES, blockName, grownLevels, impossible, sizeKey, stackOf, termMarks, termSize } from "./termrules";
-import { builtExtent, coverOff, levelConns, levelName, levelNumbers, levelsLowerFirst, stripBlocks, stripSettingsOf, terminalFn, type PlacedStrip } from "./strips";
+import { FN_WORDS, TERM_SIZES, blockName, fnColour, grownLevels, impossible, sizeKey, stackOf, termMarks, termSize } from "./termrules";
+import { blockMarked, builtExtent, levelConns, levelName, levelNumbers, levelsLowerFirst, stripBlocks, stripSettingsOf, terminalFn, type PlacedStrip } from "./strips";
 import { CONN_LABELS, clearSaid, potentials, stripClear } from "./termtable";
 import { railFill, railNumber } from "./ga";
 import { displayTag } from "./tags";
 import { jumperLabel } from "./jumpers";
 import { wireSize } from "./conductors";
-import { OpError, placeNumbers, setBlockLevel, setBlocks, setStripSettings, setStripTurned, slideStrip, takeNumberOff } from "./ops";
+import { OpError, placeNumbers, setBlockLevel, setBlocks, setStripConnection, setStripSettings, setStripTurned, slideStrip, takeNumberOff } from "./ops";
 import { cellOffers, stripNumbers, type StripNumber } from "./termnums";
 import { chooserFor } from "./partpage";
 
@@ -28,12 +28,6 @@ const CONNECTION: GridOption[] = [
 const SIZES: GridOption[] = TERM_SIZES.map((s) => ({ value: sizeKey(s), label: `${sizeKey(s)} mm²` }));
 const FUNCTIONS: GridOption[] = (["feed", "fuse", "disconnect", "earth"] as TermFn[]).map((f) => ({ value: f, label: FN_WORDS[f] }));
 const COLOURS: GridOption[] = TERMINAL_COLOURS.map((c) => ({ value: c.code, label: c.label, swatch: TERMINAL_CSS[c.code] }));
-const COVERS: GridOption[] = [
-  { value: "", label: "None" },
-  { value: "clip", label: "Clip-on cover" },
-  { value: "marker", label: "Flash marker" },
-  { value: "group", label: "Cover across a group" },
-];
 const cap = (s: string) => (s ? s[0]!.toUpperCase() + s.slice(1) : s);
 /** An option greyed where taking it would make a block that can't exist (ruled 24 Dec 2026, 09:14, 09:25), with why. */
 const offWhere = (o: GridOption, why: string): GridOption => (why ? { ...o, off: `Impossible: ${why}` } : o);
@@ -183,8 +177,17 @@ export function blockRows(project: Project, ps: PlacedStrip, b: TermBlock, railN
     rows.push({ id: `L${n}.jumpers`, category: cat, label: "Jumpers", value: "", shown: jumpersOn(project, ps, b, n), editor: { kind: "read" }, why: "Jumpers are made in the table: J on picked rows, each drawn as a lane beside them; a dot clicked takes its tooth out, an end dragged stretches it, Del takes it off (v0.9 E402)." });
   }
   rows.push(
-    { id: "colour", category: "5 · Finish", label: "Colour", value: b.colour ?? st.colour, editor: { kind: "colour", options: COLOURS }, from: b.colour ? "here" : "the strip's", why: "Beige is the standard; any other is usually to order (C7). Green and yellow is an earth block's, by its function." },
-    { id: "cover", category: "5 · Finish", label: "Cover", value: b.cover ?? "", editor: { kind: "select", options: COVERS.map((o) => (o.value && coverOff(o.value as TermCover, conn) && o.value !== b.cover ? { ...o, off: `Not on this block: ${coverOff(o.value as TermCover, conn)}` } : o)) }, from: "here", why: "A warning cover, the designer's: a clip-on cover over a screw, a flash marker in the marker slot, or a cover across a group (v0.9 E408)." },
+    { id: "colour", category: "5 · Finish", label: "Colour", value: b.colour ?? (fnColour(b.levels) === "Bk" ? "Bk" : st.colour), editor: { kind: "colour", options: COLOURS }, from: b.colour ? "here" : fnColour(b.levels) === "Bk" ? "its function" : "the strip's", why: "Beige is the standard; any other is usually to order (C7). Green and yellow is an earth block's and black a fused block's, by their function (v0.9 E481): neither is to order. A fused block's own colour, set here, is kept; its strip's doesn't reach it." },
+    { id: "flash", category: "5 · Finish", label: "Flash cover", value: b.flash ? "1" : "0", editor: { kind: "tick" }, from: "here", why: conn === "screw" ? "A flash cover, the designer's (v0.9 E476): one cover, fitted or not, over a screw block's two screws, clipped into them; its marker kept. On the bill by its connection and size." : "A flash cover, the designer's (v0.9 E476): one cover, fitted or not, in its own place on a push-in block, apart from its marker, which it keeps. On the bill by its connection and size." },
+    {
+      id: "marker",
+      category: "5 · Finish",
+      label: "Marker",
+      value: blockMarked(b) ? "on" : "off",
+      editor: chooserFor([{ value: "on", label: "On" }, { value: "off", label: "Off" }]),
+      from: b.marker !== undefined ? "here" : "as it starts",
+      why: "Its number markers, one a level (C3): an earth block has none to start, its green and yellow saying what it is; any other has them. Off, it's counted on no bill or pick list and the pack fits it with none (v0.9 E449).",
+    },
     { id: "note", category: "5 · Finish", label: "Note", value: b.note ?? "", editor: { kind: "text", placeholder: "none" }, from: "here", why: "A note: what a spare is provision for (C5)." },
   );
   const stack = stackOf(b.levels.map((l) => l.fn), conn, size);
@@ -242,7 +245,7 @@ export function stripRows(project: Project, strip: string): GridRow[] {
       value: st.connection,
       editor: { kind: "select", options: CONNECTION },
       from: own.connection ? "here" : "Ferrule's start",
-      why: "Every block's, but one set on its own.",
+      why: "Every block's: changed here, it changes every block's, one set on its own too (v0.9 E446), as its size does.",
       ...(st.connection === "push" ? { hint: PUSH_HINT } : {}),
     },
     {
@@ -362,8 +365,12 @@ export function applyBlockRow(project: Project, pageId: string, railId: string, 
       return setBlocks(project, pageId, railId, strip, ids, { levels: Number(value) });
     case "colour":
       return setBlocks(project, pageId, railId, strip, ids, { colour: value });
-    case "cover":
-      return setBlocks(project, pageId, railId, strip, ids, { cover: (value || null) as TermCover | null });
+    case "flash":
+      // Its flash cover, fitted or not (v0.9 E476).
+      return setBlocks(project, pageId, railId, strip, ids, { flash: value === "1" });
+    case "marker":
+      // Its markers on or off (v0.9 E449).
+      return setBlocks(project, pageId, railId, strip, ids, { marker: value === "on" });
     case "note":
       return setBlocks(project, pageId, railId, strip, ids, { note: value.trim() || null });
     case "linked":
@@ -378,7 +385,8 @@ export function applyBlockRow(project: Project, pageId: string, railId: string, 
 export function applyStripRow(project: Project, strip: string, row: string, value: string): void {
   switch (row) {
     case "s.connection":
-      return setStripSettings(project, strip, { connection: value as TermConnection });
+      // Reaching its blocks, as its size does (v0.9 E446).
+      return setStripConnection(project, strip, value as TermConnection);
     case "s.size":
       return setStripSettings(project, strip, { size: Number(value) });
     case "s.colour":

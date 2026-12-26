@@ -21,7 +21,7 @@ describe("v0.9 E409: What this rail takes", () => {
     expect(at("Number markers")).toBeGreaterThan(at("End plate"));
     expect(at("Jumper")).toBeGreaterThan(at("Number markers"));
     expect(at("Fuse plugs")).toBeGreaterThan(at("Jumper"));
-    expect(at("Warning")).toBeGreaterThan(at("Fuse plugs"));
+    expect(at("Flash cover")).toBeGreaterThan(at("Fuse plugs"));
     // Rail 9: X19, X6, X7, X21 and (v0.9 E411) X23, each run two brackets (X19's gap makes three runs of brackets with
     // its two blocks); X23's two numbers on feed-through blocks, its fused one among them, so no fuse plug for it.
     expect(t.find((l) => l.what === "End bracket, 8 mm")!.n).toBe(12);
@@ -32,7 +32,8 @@ describe("v0.9 E409: What this rail takes", () => {
   test("X0's rail: its partition plates and its covers, and a colour said by name", () => {
     const t = railTakes(ks, viewOf("X0"));
     expect(t.find((l) => l.what === "Partition plate, 2 mm")!.n).toBe(2);
-    expect(t.filter((l) => l.what.startsWith("Warning")).map((l) => l.n)).toEqual([1, 1]);
+    // One flash cover, on L1 (v0.9 E476: the group cover across L2 and L3 went with its form).
+    expect(t.filter((l) => l.what.startsWith("Flash cover")).map((l) => [l.what, l.n])).toEqual([["Flash cover, for 2.5 mm² push-in terminal blocks", 1]]);
     expect(railTakes(ks, viewOf("X19")).some((l) => l.what.endsWith(", grey"))).toBe(true);
   });
 });

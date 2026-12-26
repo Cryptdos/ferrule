@@ -2,9 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { buildKs01 } from "../bench/ks01";
 import { buildPack } from "./buildpack";
 import { clone, type Project } from "./model";
-import { addCovers, setBlocks } from "./ops";
-import { COVER_FORMS, coverOff, placedStrips, stripBlocks, stripBom, stripCovers, type PlacedStrip } from "./strips";
-import { blockRows } from "./termpage";
+import { setBlocks } from "./ops";
+import { placedStrips, stripBlocks, stripBom, stripCovers, type PlacedStrip } from "./strips";
+import { applyBlockRow, blockRows } from "./termpage";
 import { tableRows } from "./termtable";
 
 /** v0.9 E408: spares, covers and notes (ruled 15:52, ruling 24; 16:04, ruling 27). */
@@ -12,57 +12,42 @@ const ks = buildKs01(null).project;
 const strip = (p: Project, name: string): PlacedStrip => placedStrips(p).find((q) => q.rs.strip === name)!;
 const where = (p: Project, name: string) => ({ page: strip(p, name).page.id, rail: strip(p, name).rail.id });
 
-describe("v0.9 E408: warning covers are the designer's, each form by its block's connection", () => {
-  test("a clip-on cover over a screw block's screw; on push-in, a flash marker or a cover across a group", () => {
-    expect(COVER_FORMS).toEqual({ screw: ["clip"], push: ["marker", "group"] });
-    expect(coverOff("clip", "push")).toBe("a clip-on cover goes over a screw block's screw");
-    expect(coverOff("group", "screw")).toBe("a flash marker or a cover across a group is a push-in block's");
-    expect(coverOff("marker", "push")).toBe("");
-  });
-  test("Add cover puts the form on every picked block that takes it, in one go; the rest are counted and left", () => {
+describe("v0.9 E408: warning covers are the designer's; v0.9 E476: one, the flash cover", () => {
+  test("a flash cover is set in the block's page, ticked or not, on every block picked in one go (no Add cover since v0.9 E444)", () => {
     const p = clone(ks);
     const w = where(p, "X6");
     const bs = stripBlocks(strip(p, "X6").rs);
-    expect(addCovers(p, w.page, w.rail, "X6", bs.map((b) => b.id), "marker")).toEqual({ covered: 4, skipped: 1 });
-    expect(stripBlocks(strip(p, "X6").rs).map((b) => b.cover)).toEqual(["marker", "marker", "marker", "marker", "clip"]);
-    expect(() => addCovers(p, w.page, w.rail, "X6", [bs[0]!.id], "clip")).toThrow("None of those blocks takes a clip-on cover");
-    addCovers(p, w.page, w.rail, "X6", [bs[0]!.id], null);
-    expect(stripBlocks(strip(p, "X6").rs)[0]!.cover).toBeUndefined();
+    applyBlockRow(p, w.page, w.rail, "X6", bs.slice(0, 4).map((b) => b.id), "flash", "1");
+    expect(stripBlocks(strip(p, "X6").rs).map((b) => b.flash)).toEqual([true, true, true, true, true]);
+    applyBlockRow(p, w.page, w.rail, "X6", [bs[0]!.id], "flash", "0");
+    expect(stripBlocks(strip(p, "X6").rs)[0]!.flash).toBeUndefined();
   });
-  test("a block's page greys the forms its connection can't take", () => {
+  test("a block's page has it as a tick, whatever the block's connection", () => {
     const ps = strip(ks, "X0");
-    const rows = blockRows(ks, ps, stripBlocks(ps.rs)[4]!, 3);
-    const c = rows.find((r) => r.id === "cover")!.editor;
-    expect(c.kind === "select" && c.options.map((o) => [o.value, !!o.off])).toEqual([["", false], ["clip", true], ["marker", false], ["group", false]]);
+    const row = blockRows(ks, ps, stripBlocks(ps.rs)[4]!, 3).find((r) => r.id === "flash")!;
+    expect(row).toMatchObject({ category: "5 · Finish", label: "Flash cover", value: "0", editor: { kind: "tick" } });
   });
   test("nothing's offered or added by itself: only the grid's mains mark says where a cover might go", () => {
     const rows = tableRows(ks, strip(ks, "X0"));
     expect(rows.filter((r) => r.mains).map((r) => r.no)).toEqual(["1", "2", "3", "28"]);
-    expect(rows.filter((r) => r.cover).map((r) => [r.no, r.cover])).toEqual([["1", "marker"], ["2", "group"], ["3", "group"]]);
+    expect(rows.filter((r) => r.flash).map((r) => r.no)).toEqual(["1"]);
   });
 });
 
-describe("v0.9 E408: named generically, counted, fitted", () => {
-  test("KS-01: a flash marker on X0's L1, one cover across L2 and L3, a clip-on cover on X6's screw block", () => {
-    expect(stripCovers(ks, strip(ks, "X0").rs).map((c) => [c.what, c.blocks.length])).toEqual([
-      ["Warning marker, flash symbol", 1],
-      ["Warning cover, flash symbol, across 2 terminal blocks", 2],
-    ]);
-    expect(stripCovers(ks, strip(ks, "X6").rs).map((c) => c.what)).toEqual(["Warning cover, flash symbol, for 4 mm² terminal blocks"]);
+describe("v0.9 E408, E476: named generically, counted, fitted", () => {
+  test("KS-01: X0's L1, push-in, and X6's screw block each with a flash cover, by connection and size", () => {
+    expect(stripCovers(ks, strip(ks, "X0").rs).map((c) => [c.what, c.blocks.length])).toEqual([["Flash cover, for 2.5 mm² push-in terminal blocks", 1]]);
+    expect(stripCovers(ks, strip(ks, "X6").rs).map((c) => c.what)).toEqual(["Flash cover, for 4 mm² screw terminal blocks"]);
   });
-  test("on the bill and the pick list, by name; in the pack's steps with their blocks, a group's after its last", () => {
+  test("on the bill and the pick list, a line a connection and size; in the pack's steps on their blocks' lines", () => {
     const bom = stripBom(ks, strip(ks, "X0").rs, strip(ks, "X0").pieces);
-    expect(bom.filter((l) => l.what.startsWith("Warning"))).toEqual([
-      { what: "Warning marker, flash symbol", n: 1 },
-      { what: "Warning cover, flash symbol, across 2 terminal blocks", n: 1 },
-    ]);
+    expect(bom.filter((l) => l.what.startsWith("Flash"))).toEqual([{ what: "Flash cover, for 2.5 mm² push-in terminal blocks", n: 1 }]);
     const x0 = buildPack(ks).filter((pg) => pg.strip?.name === "X0");
     const lines = x0.flatMap((pg) => pg.strip!.lines);
-    expect(lines.find((l) => l.marker === "1-8")!.what).toBe("Feed-through: marker in, click it on, a flash marker in by its marker");
-    const i = lines.findIndex((l) => l.marker === "1-11");
-    expect(lines[i + 1]!.what).toBe("Warning cover, flash symbol, across 2 terminal blocks: clip it on across blocks 2 to 3");
+    expect(lines.find((l) => l.marker === "1-8")!.what).toBe("Feed-through: marker in, click it on, its flash cover on");
+    expect(lines.some((l) => /across blocks|Warning cover/.test(l.what))).toBe(false);
     const x6 = buildPack(ks).filter((pg) => pg.strip?.name === "X6").flatMap((pg) => pg.strip!.lines);
-    expect(x6.find((l) => l.what.includes("warning cover on"))!.what).toMatch(/^Fused \/ Feed-through.*, its warning cover on$/);
+    expect(x6.find((l) => l.what.includes("flash cover on"))!.what).toMatch(/^Fused \/ Feed-through.*, its flash cover on$/);
   });
   test("a spare is the designer's, placed like any block, its note saying what it's provision for (C5)", () => {
     const p = clone(ks);

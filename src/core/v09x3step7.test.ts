@@ -26,7 +26,8 @@ describe("v0.9 E73: a terminal strip built up piece by piece, numbered as it goe
       { n: 2, what: "End plate, 1.5 mm, blue" },
       { n: 1, what: "End plate, 1.5 mm, green and yellow" },
       { n: 1, what: "Jumper, 3 way" },
-      { n: 11, what: "Marker, 5.1 mm, 25-37 to 25-64" },
+      // Its first earth has none since v0.9 E449; its last is given one.
+      { n: 10, what: "Marker, 5.1 mm, 25-37 to 25-64" },
     ]);
   });
   test("a line a piece, left to right: the marker (its number, no strip name) in before it's clicked on; a jumper straight after its last block", () => {
@@ -39,8 +40,9 @@ describe("v0.9 E73: a terminal strip built up piece by piece, numbered as it goe
     expect(l[4]).toEqual({ no: 5, marker: "", what: "Jumper, 3 way: into 25-37, 25-40, 25-42, channel 1", jumper: true });
     // The lower level's marker first (R56, ruled 24 Dec 2026, 09:45).
     expect(l[8]).toMatchObject({ marker: "25-53 / 25-51", what: "Feed-through / Feed-through, blue: markers 25-53 (lower) and 25-51 (upper) in, click it on" });
-    // A screw earth in a push-in strip says so.
-    expect(l.find((x) => x.marker === "25-62")!.what).toBe("Earth, screw, green and yellow: marker in, click it on");
+    // A screw earth in a push-in strip says so; its first has no marker since v0.9 E449, its last is given one.
+    expect(l.find((x) => x.marker === "25-62")!.what).toBe("Earth, screw, green and yellow: no marker, click it on");
+    expect(l.find((x) => x.marker === "25-64")!.what).toBe("Earth, screw, green and yellow: marker in, click it on");
     expect(l.at(-1)!.what).toBe("End bracket: click it on, tight against the last piece");
   });
   test("a strip that shows its name on its brackets (v0.9 E405): its marker in each, before it's clicked on", () => {
