@@ -182,11 +182,12 @@
   </div>
   {#if body}{@render body()}{:else}
   <div class="scroll" use:listKeys={{ editor, name }} bind:this={scrollBox}>
-    {#if shown.length}
-      <!-- Its columns named (v0.9 E318), where it's wide enough for a row to be one line; its box ticks every one shown. -->
-      {@const allOn = shown.every(ticked)}
+    {#if groups.length}
+      <!-- Its columns named (v0.9 E318), where it's wide enough for a row to be one line; its box ticks every one shown.
+           They stay while its groups are folded (v0.9 E475, ruled 16:56): the list doesn't jump as one opens. -->
+      {@const allOn = shown.length > 0 && shown.every(ticked)}
       <div class="colhead">
-        <input type="checkbox" class="tk" checked={allOn} indeterminate={!allOn && shown.some(ticked)} onchange={(e) => ontickall(shown, e.currentTarget.checked)} aria-label={tickAllTitle} title={tickAllTitle} />
+        <input type="checkbox" class="tk" checked={allOn} indeterminate={!allOn && shown.some(ticked)} disabled={!shown.length} onchange={(e) => ontickall(shown, e.currentTarget.checked)} aria-label={tickAllTitle} title={shown.length ? tickAllTitle : "Open a group to tick its rows"} />
         {#each columns as c, i (i)}<span>{c}</span>{/each}
       </div>
     {/if}
