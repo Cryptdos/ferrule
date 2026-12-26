@@ -90,7 +90,7 @@ import { turnLinkEnd } from "./routing";
 import { contactMade, isMaster, isSlave, isSwitch, lampIn, locate, masterOf } from "./xref";
 import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
-import { blockSetup, builtExtent, COVER_WORDS, coverOff, levelConns, levelsLowerFirst, placedStripOf, stripBlocks, stripBuilt, stripNames, stripSettingsOf, stripTerminals, syncStripNumbers, terminalFn } from "./strips";
+import { blockSetup, builtExtent, levelConns, levelsLowerFirst, placedStripOf, stripBlocks, stripBuilt, stripNames, stripSettingsOf, stripTerminals, syncStripNumbers, terminalFn } from "./strips";
 import { jumperProblem, jumperSide } from "./jumpers";
 import { generatedBlocks, numberGoes, putOn, runPlaces, takeOff, type NumberTarget } from "./termnums";
 import { TERM_FIGURES, grownLevels, impossible, termSize, type TermFiguresOwn } from "./termrules";
@@ -5868,28 +5868,6 @@ export function generateFromNumbers(project: Project, pageId: string, railId: st
   }
   if (!made.length) throw new OpError("Nothing to generate: no number picked, or none left unplaced, that a common block takes");
   return made;
-}
-
-/**
- * *Add cover* (v0.9 E408, ruled 16:04: warning covers are the designer's): the form picked on every picked block it goes
- * on (a clip-on cover a screw block's; a flash marker or a cover across a group a push-in block's), one undo; the rest
- * are left as they were and counted. Nothing is offered or added by itself.
- */
-export function addCovers(project: Project, pageId: string, railId: string, strip: string, ids: string[], form: TermCover | null): { covered: number; skipped: number } {
-  const rs = stripOnRail(project, pageId, railId, strip);
-  let covered = 0;
-  let skipped = 0;
-  for (const b of blocksOf(rs, ids)) {
-    if (form && coverOff(form, blockSetup(project, strip, b).connection)) {
-      skipped++;
-      continue;
-    }
-    if (form) b.cover = form;
-    else delete b.cover;
-    covered++;
-  }
-  if (!covered) throw new OpError(form ? `None of those blocks takes a ${COVER_WORDS[form].toLowerCase()}: ${coverOff(form, form === "clip" ? "push" : "screw")}` : "Pick the blocks to take their covers off");
-  return { covered, skipped };
 }
 
 /** A number taken off a connection (v0.9 E401): the connection left empty, the block where it is (R31). */

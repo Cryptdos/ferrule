@@ -2,9 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { buildKs01 } from "../bench/ks01";
 import { buildPack } from "./buildpack";
 import { clone, type Project } from "./model";
-import { addCovers, setBlocks } from "./ops";
+import { setBlocks } from "./ops";
 import { COVER_FORMS, coverOff, placedStrips, stripBlocks, stripBom, stripCovers, type PlacedStrip } from "./strips";
-import { blockRows } from "./termpage";
+import { applyBlockRow, blockRows } from "./termpage";
 import { tableRows } from "./termtable";
 
 /** v0.9 E408: spares, covers and notes (ruled 15:52, ruling 24; 16:04, ruling 27). */
@@ -19,14 +19,13 @@ describe("v0.9 E408: warning covers are the designer's, each form by its block's
     expect(coverOff("group", "screw")).toBe("a flash marker or a cover across a group is a push-in block's");
     expect(coverOff("marker", "push")).toBe("");
   });
-  test("Add cover puts the form on every picked block that takes it, in one go; the rest are counted and left", () => {
+  test("a cover is set in the block's page, on every block picked in one go (no Add cover since v0.9 E444)", () => {
     const p = clone(ks);
     const w = where(p, "X6");
     const bs = stripBlocks(strip(p, "X6").rs);
-    expect(addCovers(p, w.page, w.rail, "X6", bs.map((b) => b.id), "marker")).toEqual({ covered: 4, skipped: 1 });
+    applyBlockRow(p, w.page, w.rail, "X6", bs.slice(0, 4).map((b) => b.id), "cover", "marker");
     expect(stripBlocks(strip(p, "X6").rs).map((b) => b.cover)).toEqual(["marker", "marker", "marker", "marker", "clip"]);
-    expect(() => addCovers(p, w.page, w.rail, "X6", [bs[0]!.id], "clip")).toThrow("None of those blocks takes a clip-on cover");
-    addCovers(p, w.page, w.rail, "X6", [bs[0]!.id], null);
+    applyBlockRow(p, w.page, w.rail, "X6", [bs[0]!.id], "cover", "");
     expect(stripBlocks(strip(p, "X6").rs)[0]!.cover).toBeUndefined();
   });
   test("a block's page greys the forms its connection can't take", () => {

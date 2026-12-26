@@ -19,11 +19,11 @@
   import { gridMerged } from "../../core/grid";
   import { CONN_LABELS, CONNS, railTakes, railTitle, railView, tableLanes, tableRows, type LaneCell, type TableRow } from "../../core/termtable";
   import { applyBlockRow, applyStripRow, blockMarks, blockNotes, blockRows, stripDefault, stripRows, BLOCK_RESETS, resetBlockRow } from "../../core/termpage";
-  import { addCovers, addStripJumper, addStripPiece, blocksForNumbers, generateFromNumbers, moveStripPieces, newStripOnRail, placeNumbers, removeStripJumper, removeStripPieces, setJumperSlot, setJumperSpan, setStripDefault, setStripGap, splitIntoCommon, stripInNumberOrder, takeNumberOff, toggleJumperTooth } from "../../core/ops";
+  import { addStripJumper, addStripPiece, blocksForNumbers, generateFromNumbers, moveStripPieces, newStripOnRail, placeNumbers, removeStripJumper, removeStripPieces, setJumperSlot, setJumperSpan, setStripDefault, setStripGap, splitIntoCommon, stripInNumberOrder, takeNumberOff, toggleJumperTooth } from "../../core/ops";
   import { jumperChannels, jumperProblem, jumperSide, jumperSideOf, sideWords } from "../../core/jumpers";
   import { cellOffers, dropSaid, generatedBlocks, numberGoes, stripNumbers, type GeneratedBlock, type NumberTarget, type StripNumber } from "../../core/termnums";
   import type { GridRow } from "../../core/grid";
-  import type { TermConn, TermCover } from "../../core/model";
+  import type { TermConn } from "../../core/model";
   import { COVER_WORDS } from "../../core/strips";
   import { placedNumbers, placedStrips, stripBlocks, stripNames, stripSettingsOf, stripTerminals } from "../../core/strips";
   import { terminalColourName } from "../../core/devices";
@@ -523,15 +523,6 @@
   // --- *What this rail takes* (E409, 13:25): a read-only fold at the foot; the bill's one place is Schedules ---
   const railTakesN = $derived(view ? railTakes(project, view) : []);
 
-  // --- *Add cover* on the blocks picked (E408, 16:04): the designer's, never offered or added by itself ---
-  let coverOpen = $state(false);
-  function cover(form: TermCover | null) {
-    coverOpen = false;
-    let r = { covered: 0, skipped: 0 };
-    if (apply((p) => (r = addCovers(p, at().page, at().rail, strip, pickedBlocks.map((b) => b.id), form))) && r.skipped)
-      numsNote = `${r.skipped} block${r.skipped === 1 ? "" : "s"} picked can't take a ${form ? COVER_WORDS[form].toLowerCase() : "cover"}: left as they were`;
-  }
-
   // --- Dropped on a connection's row in a block's page as well (16:20) ---
   const pageTarget = (r: GridRow): NumberTarget | null => {
     const m = /^L(\d)\.(f1|f2|p1|p2)$/.exec(r.id);
@@ -770,7 +761,7 @@
                           >{:else if c.tag}<span class="num" class:worked={c.worked} title={c.worked ? "Worked out: the boundary terminal's panel end" : ""}>{c.tag}</span>{:else}<span class="free">free</span>{/if}</span
                       >
                     {/each}
-                    <span class="pot">{#if r.potential}<span class="chip" style:background={potColour(r.potential.colour)} style:color={inkOn(potColour(r.potential.colour))}>{r.potential.name}</span>{/if}{#if r.mains}<span class="mains" title="Mains: its numbers reach a low-voltage supply. A warning cover is yours to add: Add cover">mains</span>{/if}</span>
+                    <span class="pot">{#if r.potential}<span class="chip" style:background={potColour(r.potential.colour)} style:color={inkOn(potColour(r.potential.colour))}>{r.potential.name}</span>{/if}{#if r.mains}<span class="mains" title="Mains: its numbers reach a low-voltage supply. A warning cover is yours to set, in its block's page: Cover">mains</span>{/if}</span>
                     {@render laneCell(r, i)}
                   {:else}
                     <span class="span note">{r.note ?? ""}</span>
@@ -850,19 +841,7 @@
               />
             </div>
             <div class="acts">
-              {#if !showStrip && pickedBlocks.length}
-                <span class="more">
-                  <button aria-haspopup="menu" aria-expanded={coverOpen} onclick={() => (coverOpen = !coverOpen)} title="A warning cover on every block picked that takes it, in one go: yours to add, never added by itself">Add cover ▾</button>
-                  {#if coverOpen}
-                    <div class="menu" role="menu">
-                      {#each ["clip", "marker", "group"] as const as f (f)}
-                        <button role="menuitem" onclick={() => cover(f)} title={f === "clip" ? "Over a screw block's screw" : f === "marker" ? "A flash-symbol marker in a push-in block's marker slot" : "One cover across push-in blocks next to each other"}>{COVER_WORDS[f]}</button>
-                      {/each}
-                      <button role="menuitem" onclick={() => cover(null)}>No cover</button>
-                    </div>
-                  {/if}
-                </span>
-              {/if}
+              <!-- No *Add cover* (v0.9 E444, ruled 16:54): a cover is set in the block's page, on every block picked. -->
               {#if !showStrip && one}
                 <button onclick={() => apply((p) => setStripDefault(p, strip, one))} title="What + and D put in from now: this block's levels and setup, no numbers">Make it the strip's default</button>
                 {#if splittable}<button onclick={() => apply((p) => void splitIntoCommon(p, at().page, at().rail, strip, one.id))} title="A common block a level, side by side in its place, each level's numbers with it">Split into common blocks</button>{/if}
