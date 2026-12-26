@@ -169,6 +169,9 @@
       const it = stripItem(ps);
       const p = preview?.get(it.id);
       if (!p) return { it, own: false, back: false };
+      // Onto another rail, or off its own (v0.9 E461): the strip as it would be there.
+      const moved = placedStripOf(p);
+      if (moved) return { it: stripItem(moved), own: false, back: false };
       const d = ps.upright ? p.y - ps.y : p.x - ps.x;
       return { it: stripItem({ ...ps, x: p.x, y: p.y, pieces: ps.pieces.map((q) => ({ ...q, at: q.at + d })) }), own: false, back: false };
     });

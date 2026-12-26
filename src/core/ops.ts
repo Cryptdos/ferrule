@@ -5367,7 +5367,10 @@ export function railStrip(project: Project, pageId: string, railId: string, stri
   const rail = railOf(project, pageId, railId);
   const found = (rail.strips ?? []).find((s) => s.strip === name);
   if (found) return found;
-  const rs: RailStrip = { strip: name, at: Math.max(0, at), pieces: [] };
+  // One taken off a rail (v0.9 E461) takes back the blocks and jumpers it kept.
+  const off = project.strips?.[name]?.off;
+  const rs: RailStrip = { strip: name, at: Math.max(0, at), pieces: off?.pieces ?? [], ...(off?.jumpers?.length ? { jumpers: off.jumpers } : {}) };
+  if (off) setStripSettings(project, name, { off: null });
   (rail.strips ??= []).push(rs);
   return rs;
 }
@@ -5520,6 +5523,43 @@ export function slideStrip(project: Project, pageId: string, railId: string, str
   const to = Math.round(Math.max(0, Math.min(Math.max(0, length - w), at)) * 10) / 10;
   rs.at = to;
   return to;
+}
+
+/** A strip lifted off its rail, its blocks and jumpers with it. */
+function liftStrip(project: Project, pageId: string, railId: string, strip: string): RailStrip {
+  const rail = railOf(project, pageId, railId);
+  const i = (rail.strips ?? []).findIndex((s) => s.strip === strip);
+  if (i < 0) throw new OpError(`No strip ${strip} on that rail`);
+  const [rs] = rail.strips!.splice(i, 1);
+  if (!rail.strips!.length) delete rail.strips;
+  return rs!;
+}
+
+/**
+ * A strip dragged to another rail on its surface (v0.9 E461): moved there with its blocks and jumpers, from `at` along
+ * it, kept on it as a slide is. Refused where that rail has a strip of its name already. Returns where it went.
+ */
+export function moveStripToRail(project: Project, pageId: string, railId: string, strip: string, toRailId: string, at: number): number {
+  if (toRailId === railId) return slideStrip(project, pageId, railId, strip, at);
+  const to = railOf(project, pageId, toRailId);
+  if ((to.strips ?? []).some((s) => s.strip === strip)) throw new OpError(`${strip} is on that rail already`);
+  stripOnRail(project, pageId, railId, strip);
+  const rs = liftStrip(project, pageId, railId, strip);
+  (to.strips ??= []).push(rs);
+  return slideStrip(project, pageId, toRailId, strip, at);
+}
+
+/**
+ * A strip dragged off any rail (v0.9 E461): it comes off, unplaced, its blocks and jumpers kept with its settings, so
+ * laying it on a rail again (in the Terminals window) gives them back. Its numbers are Draft's, and nothing of them
+ * changes; one already kept off a rail takes these after its own.
+ */
+export function takeStripOff(project: Project, pageId: string, railId: string, strip: string): void {
+  const rs = liftStrip(project, pageId, railId, strip);
+  const kept = project.strips?.[strip]?.off;
+  const pieces = [...(kept?.pieces ?? []), ...rs.pieces];
+  const jumpers = [...(kept?.jumpers ?? []), ...(rs.jumpers ?? [])];
+  setStripSettings(project, strip, { off: { pieces, ...(jumpers.length ? { jumpers } : {}) } });
 }
 
 /** A block as a pattern for another (v0.9 E400): its levels' functions and connections and its setup, no numbers, no note. */
@@ -5870,7 +5910,8 @@ export function newStripOnRail(project: Project, pageId: string, railId: string,
     const last = Object.keys(project.strips ?? {}).at(-1);
     const from = last ? project.strips![last]! : first;
     if (from) {
-      const { dflt, ...rest } = from as StripSettings;
+      // Its settings, never another strip's blocks kept off its rail (v0.9 E461).
+      const { dflt, off: _off, ...rest } = from as StripSettings;
       setStripSettings(project, name, { ...rest, ...(dflt ? { dflt: blockPattern(dflt) } : {}) });
     }
   }

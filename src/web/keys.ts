@@ -142,7 +142,7 @@ export const KEYS = [
   { id: "dbl-polygon", bench: ["annotate"], on: ["drawing-polygon"], key: "Double-click", does: "close the polygon" },
   { id: "dbl-dimension", bench: ["layout"], on: ["layout-dimension"], key: "Double-click", does: "put the dimension's line here" },
   // A strip on its rail (v0.9 E410): slid along it, and opened in the Terminals window, from Panel.
-  { id: "strip-slide", bench: ["layout"], on: ["layout-strip"], key: "Drag", does: "slide it along its rail" },
+  { id: "strip-slide", bench: ["layout"], on: ["layout-strip"], key: "Drag", does: "slide it along its rail, or onto another, or off" },
   { id: "dbl-strip", bench: ["layout"], on: ["layout-strip"], key: "Double-click", does: "open it in the Terminals window" },
   { id: "dbl-sheet", on: ["sheet-list"], key: "Double-click a sheet's name", does: "open its settings" },
   { id: "dbl-window", on: ["window-title"], key: "Double-click the title bar", does: "fold the window to its title, or open it again" },

@@ -1079,7 +1079,15 @@ function stripSettingsFrom(o: Record<string, unknown>): StripSettings {
     ...(o.markers === "panel" ? { markers: "panel" as const } : {}),
     ...(typeof o.group === "boolean" ? { group: o.group } : {}),
     ...(isObj(o.dflt) ? { dflt: blockSetupFrom(o.dflt) } : {}),
+    ...offStripOf(o.off),
   };
+}
+
+/** A strip's blocks and jumpers kept while it's on no rail (v0.9 E461), read as a rail's strip's are. */
+function offStripOf(v: unknown): Pick<StripSettings, "off"> {
+  if (!isObj(v)) return {};
+  const rs = railStripsOf([{ strip: "off", at: 0, pieces: v.pieces, jumpers: v.jumpers }]).strips?.[0];
+  return rs?.pieces.length ? { off: { pieces: rs.pieces, ...(rs.jumpers?.length ? { jumpers: rs.jumpers } : {}) } } : {};
 }
 
 /** The terminal table's figures typed over in the rules of thumb (v0.9 E399): each a positive number where given. */

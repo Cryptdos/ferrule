@@ -665,7 +665,7 @@
     <div class="stripgrid">
       <PropGrid rows={placedStripRows(editor.project, ps)} label="The strip's properties" onchange={(id, v) => editor.apply((p) => applyPlacedStripRow(p, ip.id, ps.rail.id, ps.rs.strip, id, v))} />
     </div>
-    <p class="hint"><button class="link" onclick={() => editor.openStrips(ip.id, ps.rail.id, ps.rs.strip)} title="This strip in the Terminals window, the one place its blocks are edited">Open in Terminals →</button> Drag it along its rail, or double-click it for the Terminals window.</p>
+    <p class="hint"><button class="link" onclick={() => editor.openStrips(ip.id, ps.rail.id, ps.rs.strip)} title="This strip in the Terminals window, the one place its blocks are edited">Open in Terminals →</button> Drag it along its rail, onto another or off it, or double-click it for the Terminals window.</p>
   {:else if one}
     <!-- The head says what it is, and under it where it is (v0.9 E430: once the *Part* group's *Edited on*). -->
     {@const title = headOf(one)}

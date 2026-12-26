@@ -59,6 +59,8 @@ export function stripNames(project: Project): string[] {
   const s = new Set<string>();
   for (const pg of project.pages) for (const el of pg.ga ? [] : pg.elements) if (el.symbol === "terminal" && el.zone !== "external") s.add(String(el.params.strip ?? "X1"));
   for (const pg of project.pages) for (const it of pg.gaItems ?? []) for (const rs of it.strips ?? []) s.add(rs.strip);
+  // One taken off its rail (v0.9 E461), its blocks kept: offered to lay again, Draft's terminals or none.
+  for (const [n, st] of Object.entries(project.strips ?? {})) if (st.off) s.add(n);
   return [...s].sort(nat);
 }
 
@@ -332,13 +334,27 @@ export function placedStrips(project: Project, page?: Page): PlacedStrip[] {
       const upright = rail.upright === true;
       for (const rs of rail.strips) {
         const pieces = stripBuilt(project, rs, els);
-        const ext = builtExtent(pieces);
-        const h = ext.h || 45;
-        const box = upright ? { x: rail.x + rail.w / 2 - h / 2, y: rail.y + ext.from, w: h, h: ext.w } : { x: rail.x + ext.from, y: rail.y + rail.h / 2 - h / 2, w: ext.w, h };
-        out.push({ page: pg, rail, rs, pieces, ...box, upright });
+        out.push({ page: pg, rail, rs, pieces, ...stripBox(rail, pieces), upright });
       }
     }
   return out;
+}
+
+/** A strip's box on its page from its rail and its pieces: along the rail from where it starts, centred across it. */
+function stripBox(rail: GaItem, pieces: BuiltPiece[]): Pick<PlacedStrip, "x" | "y" | "w" | "h"> {
+  const ext = builtExtent(pieces);
+  const h = ext.h || 45;
+  return rail.upright === true ? { x: rail.x + rail.w / 2 - h / 2, y: rail.y + ext.from, w: h, h: ext.w } : { x: rail.x + ext.from, y: rail.y + rail.h / 2 - h / 2, w: ext.w, h };
+}
+
+/**
+ * A placed strip as it would be on `rail` from `at` along it (v0.9 E461): drawn where it's going while it's dragged to
+ * another rail, or off its own (a rail moved with the pointer, standing for none).
+ */
+export function stripOnto(ps: PlacedStrip, rail: GaItem, at: number): PlacedStrip {
+  const d = at - (ps.rs.at ?? 0);
+  const pieces = ps.pieces.map((q) => ({ ...q, at: q.at + d }));
+  return { ...ps, rail, rs: { ...ps.rs, at }, pieces, ...stripBox(rail, pieces), upright: rail.upright === true };
 }
 
 const ITEM_STRIP = new WeakMap<GaItem, PlacedStrip>();

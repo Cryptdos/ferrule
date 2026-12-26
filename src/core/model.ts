@@ -156,7 +156,8 @@ export const FORMAT = "ferrule";
  *     E296).
  * 128: v0.9.x13 PR 4, Panel data drives the panel (v0.9 E457): its *Enclosure* row keeps only what follows the panel's
  *     size, and *Gland plate* and *Weather protection* keep nothing of their own, the panel's settings printed in their
- *     place; a *Mounting frame* row (`frame`).
+ *     place; a *Mounting frame* row (`frame`). A strip taken off its rail keeps its blocks and jumpers with its
+ *     settings (`strips[name].off`, v0.9 E461).
  */
 export const FORMAT_VERSION = 128;
 
@@ -386,6 +387,11 @@ export interface StripSettings {
   group?: boolean;
   /** Its default block (17:26, the + menu's *D*): a plain feed-through in its connection and size, beige, to start. */
   dflt?: Omit<TermBlock, "id" | "kind">;
+  /**
+   * Its blocks and jumpers while it's on no rail (v0.9 E461): a strip dragged off its rail keeps them here, and laid on a
+   * rail again it takes them back.
+   */
+  off?: { pieces: TermPiece[]; jumpers?: StripJumper[] };
 }
 
 export interface Conductor {
