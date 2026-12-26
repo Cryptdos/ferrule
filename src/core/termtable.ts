@@ -4,8 +4,8 @@
  * edited (16:48); the rail only draws from it, and a click there picks the row. Nothing here checks the arrangement
  * (V32): the window has no validation and no Check (10:55).
  */
-import type { Conductor, Distribution, Element, GaItem, Page, Project, RailStrip, TermBlock, TermConn, TermCover, TermLevel } from "./model";
-import { blockBand, blockSetup, builtExtent, levelConns, levelName, levelPlace, levelsLowerFirst, numberBand, placedNumbers, placedStrips, stackWords, stripBom, stripBuilt, stripNames, stripSettingsOf, stripTerminals, type BuiltPiece, type PlacedStrip } from "./strips";
+import type { Conductor, Distribution, Element, GaItem, Page, Project, RailStrip, StripJumper, TermBlock, TermConn, TermCover, TermLevel } from "./model";
+import { blockBand, blockSetup, builtExtent, levelConns, levelName, levelPlace, levelsLowerFirst, numberBand, placedNumbers, placedStrips, stackWords, stripBlocks, stripBom, stripBuilt, stripNames, stripSettingsOf, stripTerminals, type BuiltPiece, type PlacedStrip } from "./strips";
 import { FN_WORDS, impossible, madeAs } from "./termrules";
 import { displayTag } from "./tags";
 import { railNumber, runsUp, surfaceName } from "./ga";
@@ -121,6 +121,27 @@ function cellsOf(l: TermLevel, els: Map<string, Element>, project: Project): Tab
 
 /** The first number on a level, by its terminal's element id. */
 export const levelFirst = (l: Pick<TermLevel, "on">): string | undefined => CONNS.map((c) => l.on?.[c]).find(Boolean);
+
+/**
+ * The blocks a jumper bridges at another potential than its first block's (v0.9 E448, ruled 15:38), by each level's first
+ * number's wire as the table's *Potential* says it; a block with no number on the level says none, and isn't one. `ends`
+ * counts its two ends too (they keep their teeth: Check says them), else only the blocks between.
+ */
+export function otherPotentials(project: Project, rs: Pick<RailStrip, "pieces">, j: Pick<StripJumper, "from" | "to" | "level">, ends = false, pot = potentials(project)): string[] {
+  const bs = stripBlocks(rs);
+  const [a, z] = [bs.findIndex((b) => b.id === j.from), bs.findIndex((b) => b.id === j.to)].sort((x, y) => x - y);
+  if (a! < 0) return [];
+  const at = (b: TermBlock) => pot(levelFirst(b.levels[j.level] ?? {}))?.name;
+  const first = at(bs[a!]!);
+  if (!first) return [];
+  return bs
+    .slice(ends ? a! : a! + 1, ends ? z! + 1 : z!)
+    .filter((b) => {
+      const p = at(b);
+      return !!p && p !== first;
+    })
+    .map((b) => b.id);
+}
 
 /**
  * A strip's rows (v0.9 E400), in rail order: its end brackets and plates (*by itself*, with what brought each), its

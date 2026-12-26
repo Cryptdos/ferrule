@@ -90,6 +90,7 @@ import { turnLinkEnd } from "./routing";
 import { contactMade, isMaster, isSlave, isSwitch, lampIn, locate, masterOf } from "./xref";
 import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
+import { otherPotentials } from "./termtable";
 import { blockSetup, builtExtent, levelConns, levelsLowerFirst, placedStripOf, stripBlocks, stripBuilt, stripNames, stripSettingsOf, stripTerminals, syncStripNumbers, terminalFn } from "./strips";
 import { jumperProblem, jumperSide } from "./jumpers";
 import { generatedBlocks, numberGoes, putOn, runPlaces, takeOff, type NumberTarget } from "./termnums";
@@ -5420,7 +5421,10 @@ export function addStripJumper(project: Project, pageId: string, railId: string,
   const at = blocks.map((id) => bs.findIndex((b) => b.id === id)).sort((a, b) => a - b);
   const span = bs.slice(at[0]!, at[at.length - 1]! + 1);
   const picked = new Set(blocks);
-  const out = span.filter((b) => !picked.has(b.id)).map((b) => b.id);
+  // A tooth out where a block between wasn't picked, and (v0.9 E448, ruled 15:38) where one's at another potential than
+  // its first block's, following what the drawing says.
+  const across = new Set(otherPotentials(project, rs, { from: span[0]!.id, to: span[span.length - 1]!.id, level }));
+  const out = span.filter((b) => !picked.has(b.id) || across.has(b.id)).map((b) => b.id);
   const side = jumperSide(span[0]!, level);
   const j: StripJumper = { id: newId("tj"), from: span[0]!.id, to: span[span.length - 1]!.id, level, ...(channel === 2 ? { channel: 2 as const } : {}), ...(side === "field" ? { side } : {}), ...(out.length ? { out } : {}) };
   (rs.jumpers ??= []).push(j);
@@ -5456,10 +5460,10 @@ export function setJumperSpan(project: Project, pageId: string, railId: string, 
   if (why) throw new OpError(why);
   j.from = span[0]!;
   j.to = span[span.length - 1]!;
-  if (j.out) {
-    j.out = j.out.filter((o) => span.slice(1, -1).includes(o));
-    if (!j.out.length) delete j.out;
-  }
+  // Stretched over a block at another potential than its first's, its tooth comes out (v0.9 E448).
+  const out = new Set([...(j.out ?? []), ...otherPotentials(project, rs, j)].filter((o) => span.slice(1, -1).includes(o)));
+  if (out.size) j.out = span.filter((o) => out.has(o));
+  else delete j.out;
 }
 
 /** A tooth out on a block a jumper passes, or put back (v0.9 E402: a dot clicked on its lane); its ends keep theirs. */
