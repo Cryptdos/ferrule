@@ -64,6 +64,11 @@ export interface Finding {
   group?: CheckGroup;
   /** Page the finding is on, when it's about one place. */
   pageId?: string;
+  /**
+   * The setting it's about, by its row's id in Properties (v0.9 E468: a small dot by that row's name, its why in the pane):
+   * a part's *Pan way*, its *Device*, an item's cut-out.
+   */
+  field?: string;
   ids: string[];
   /** Show steps through `ids` one at a time, the window staying open (v0.7 E27). */
   step?: boolean;
@@ -296,7 +301,7 @@ function checkAll(project: Project): Finding[] {
       // An isolator worked through the door needs a shaft (v0.9 E188): a modular one and a block are worked by themselves, inside the panel.
       if (hasDoorHandle(el)) {
         const dev = deviceById(project, el.device);
-        if (noShaft(dev)) out.push({ level: "warning", message: `${sheetName(page)}: ${tag} is worked through the door, and its device is ${dev!.style === "block" ? "a block" : "modular"}: it has no shaft`, pageId: page.id, ids: [el.id] });
+        if (noShaft(dev)) out.push({ level: "warning", field: "device", message: `${sheetName(page)}: ${tag} is worked through the door, and its device is ${dev!.style === "block" ? "a block" : "modular"}: it has no shaft`, pageId: page.id, ids: [el.id] });
       }
       // A switch with no contacts apart is just drawn whole (v0.8 E363): only a coil needs some.
       if (el.symbol === "coil" && slavesOf(project, el).length === 0) {
@@ -937,7 +942,7 @@ export function cutoutChecks(project: Project): Finding[] {
     if (!throughPage(project, page)) continue;
     for (const it of page.gaItems ?? [])
       if (it.kind === "device" && throughPage(project, page, it) && !doorCutout(project, it))
-        out.push({ level: "warning", message: `${sheetName(page)}: ${gaItemName(project, it) || "a device"}${it.part === "handle" ? "'s handle" : ""} has no cut-out set: ${isGeneric(it) ? "set its cut-out" : "give its device a cut-out"}`, pageId: page.id, ids: [it.id] });
+        out.push({ level: "warning", field: isGeneric(it) ? "genCutout" : it.refs?.length || it.module ? "cutout" : "doorCutout", message: `${sheetName(page)}: ${gaItemName(project, it) || "a device"}${it.part === "handle" ? "'s handle" : ""} has no cut-out set: ${isGeneric(it) ? "set its cut-out" : "give its device a cut-out"}`, pageId: page.id, ids: [it.id] });
   }
   return out;
 }
@@ -1069,7 +1074,7 @@ function polesChecks(project: Project): Finding[] {
         if (dev?.poles) {
           for (const s of apart) {
             const pole = contactPole(s.el, false);
-            if (pole > dev.poles) out.push({ level: "warning", message: `${sheetName(s.page)}: ${elementName(project, s.el)}: ${tag}'s device, ${dev.name}, has no pole ${pole}`, pageId: s.page.id, ids: [s.el.id] });
+            if (pole > dev.poles) out.push({ level: "warning", field: "pole", message: `${sheetName(s.page)}: ${elementName(project, s.el)}: ${tag}'s device, ${dev.name}, has no pole ${pole}`, pageId: s.page.id, ids: [s.el.id] });
           }
           if (own + apart.length > dev.poles) out.push({ level: "warning", message: `${sheetName(page)}: ${tag} has ${own + apart.length} contacts and its device, ${dev.name}, has ${dev.poles}`, pageId: page.id, ids: [el.id] });
         }
@@ -1229,14 +1234,14 @@ function panChecks(project: Project): Finding[] {
       if (w) {
         const asm = panById(project, w.asm);
         const said = panWays(project).get(e.id)?.name;
-        if (!asm) out.push({ level: "warning", message: `${sheetName(pg)}: ${tag}'s Pan way is on a pan assembly that's gone: set it again, or Not set`, pageId: pg.id, ids: [e.id] });
-        else if (f?.asm.id !== asm.id) out.push({ level: "warning", message: `${sheetName(pg)}: ${tag} is given ${panName(asm)} ${said ?? "a way"}, and isn't wired straight to its lines: set its Pan way again, or Not set`, pageId: pg.id, ids: [e.id] });
+        if (!asm) out.push({ level: "warning", field: "panWay", message: `${sheetName(pg)}: ${tag}'s Pan way is on a pan assembly that's gone: set it again, or Not set`, pageId: pg.id, ids: [e.id] });
+        else if (f?.asm.id !== asm.id) out.push({ level: "warning", field: "panWay", message: `${sheetName(pg)}: ${tag} is given ${panName(asm)} ${said ?? "a way"}, and isn't wired straight to its lines: set its Pan way again, or Not set`, pageId: pg.id, ids: [e.id] });
         continue;
       }
       const fit = f?.lines.length ? panWayFit(project, e) : null;
       if (!fit) continue;
       if ("why" in fit) out.push({ level: "warning", message: `${sheetName(pg)}: ${tag} is wired straight to ${panName(fit.asm)}'s lines, and no way takes it: ${fit.why}`, pageId: pg.id, ids: [e.id] });
-      else out.push({ level: "warning", message: `${sheetName(pg)}: ${tag} is wired straight to ${panName(fit.asm)}'s lines and has no Pan way: set it in its Properties, in Draft`, pageId: pg.id, ids: [e.id] });
+      else out.push({ level: "warning", field: "panWay", message: `${sheetName(pg)}: ${tag} is wired straight to ${panName(fit.asm)}'s lines and has no Pan way: set it in its Properties, in Draft`, pageId: pg.id, ids: [e.id] });
     }
   return out;
 }

@@ -27,13 +27,14 @@
     resetWireTexts,
     setFlip,
     setLampTestFeed,
-    rotateElements,
+    setRotation,
     setConductorNumber,
     setConductorCable,
     setConductorSize,
     setConductorReleased,
     updateElement,
     takeDevice,
+    clearParams,
     setViewSpan,
     setViewMarkAt,
     followWire,
@@ -63,14 +64,17 @@
   import type { Simulator } from "../sim.svelte";
   import { address, contactMade, contactMarksIn, linkPlace, contactType, isMaster, isSlave, isTimed, lampIn, masterOf, partnerOf, printedTerminal, slavesOf } from "../../core/xref";
   import PositionsGrid from "./PositionsGrid.svelte";
+  import type { Rotation } from "../../core/geometry";
+  import { turnsOf } from "../../core/symbols";
   import { canFlip, canRotate, contactPole, isBar, positionCode, selectorNames, selectorPoles, selectorPositions, localGeometry, paramApplies, partName, parsePlantPins, requireSymbol, textDown, viewLayout, viewLeastWidth, viewSides, viewWidth, type ViewSide } from "../../core/symbols";
   import ColourSelect from "./ColourSelect.svelte";
   import WiresProps from "./WiresProps.svelte";
   import DeviceBox from "./DeviceBox.svelte";
-  import { deviceKeyOf } from "../newdevice";
-  import ConductorSelect from "./ConductorSelect.svelte";
+  import { deviceKeyOf, newDevice } from "../newdevice";
+  import Icon from "./Icon.svelte";
   import { changeBar, changeWireColour, wireColourToAuto } from "../colourask";
   import { displayTag, mainContactsCoilLabel } from "../../core/tags";
+  import { swatchCss } from "../../core/wirecolours";
   import { EARTH_DIST, WIRE_SIZES, voltageBand, type ParamValue } from "../../core/model";
   import { isLitButton } from "../../core/ga";
   import { barSaid, canFeedPan, panFeeders, panFeeding, panName, panOf, panWayChoices, panWayFit, panWays, pansOf, parsePanWay, straightTo } from "../../core/pan";
@@ -84,9 +88,9 @@
   import { drivenText, partDiffers, partDriven } from "../../core/drives";
   import SheetProps from "./SheetProps.svelte";
   import PropGrid from "./PropGrid.svelte";
-  import type { GridOption, GridRow } from "../../core/grid";
+  import { withChecks, type GridOption, type GridRow } from "../../core/grid";
   import type { Element } from "../../core/model";
-  import { chooserFor, paramKeyOf, paramRows, paramValue, sharedRows } from "../../core/partpage";
+  import { chooserFor, letterKey, paramKeyOf, paramRows, paramValue, sharedRows } from "../../core/partpage";
   import MarkdownEditor from "./MarkdownEditor.svelte";
 
   /** `sim`, while Simulate runs: a picture of the 3D view's retaken with its parts as they are (v0.9 E275). */
@@ -169,6 +173,40 @@
     el.symbol !== "junction" && !["text", "revtable", "legend", "bomtable", "wiresizes", "image", "arrow", "highlight", "callout", "polygon"].includes(el.symbol) && !(el.symbol === "plant-view" && !el.label);
   /** The wire on a terminal, its number (v0.9 E414: a terminal's row says what's on it). */
   const wireOn = (el: Element, t: string) => editor.project.conductors.find((c) => c.terminals.some(([e, n]) => e === el.id && n === t));
+  /**
+   * Where a part is, for its head (v0.9 E430): its sheet and column, and on a sheet with a boundary its zone; its place
+   * in units too, on hover. Once the *Part* group's *Where* and *Zone*.
+   */
+  function whereOf(el: Element): { short: string; long: string } {
+    const zone = page.boundaryY !== null ? (el.zone === "external" ? "Field (below boundary)" : "In panel") : "";
+    const at = `Sheet ${page.number} · column ${columnOf(el.pos[0])}`;
+    return { short: [at, zone].filter(Boolean).join(" · "), long: [at, `(${el.pos[0]}, ${el.pos[1]}) units`, zone].filter(Boolean).join(" · ") };
+  }
+  /** The parts picked, and the wires picked with them, deleted (v0.9 E432: from beside the head; Del does the same). */
+  function removePicked() {
+    const ids = sel.map((e) => e.id);
+    const segIds = segs.map((s) => s.id);
+    editor.apply((p) => {
+      deleteSegments(p, editor.pageId, segIds);
+      deleteElements(p, editor.pageId, ids);
+    });
+    editor.selection = [];
+  }
+  /** A category's own action (v0.9 E432): *New…* in the *Device* heading, a device made from the part as it's drawn. */
+  type CatAction = { label: string; title: string; run: () => void; off?: boolean };
+  const oneActions = $derived.by((): Record<string, CatAction> => {
+    const key = devKey;
+    if (!key) return {};
+    return { Device: { label: "New…", title: dev ? "A new device, a copy of this one with the part's own terminals and settings over it, opened to be named" : "A device made from the part as it's drawn, and given to it: it opens in the Devices window, its name ready to type over", run: () => void newDevice(editor, [key]) } };
+  });
+  /**
+   * A supply's conductors as the grid's colour list (v0.9 E436; ConductorSelect's, v0.8 E348): the choices before the
+   * supplies, then each supply's conductors under its name, each by its name with its colour's swatch.
+   */
+  function supplyChoices(top: GridOption[], prefix = ""): GridOption[] {
+    const proj = editor.project;
+    return [...top, ...proj.supplies.flatMap((s) => supplyTree(proj, s.id).map(({ d }) => ({ value: d.id, label: `${conductorLabel(proj, d)}${d.tag !== undefined ? ` ${d.tag}` : ""}`, group: `${prefix}${s.name}`, ...(swatchCss(d.colour) ? { swatch: swatchCss(d.colour) } : {}) })))];
+  }
   /** A side's name, as Terminals on and a group's say it. */
   const SIDE_NAMES: Record<ViewSide, string> = { top: "The top", bottom: "The bottom", left: "The left", right: "The right" };
 
@@ -179,12 +217,13 @@
     const proj = editor.project;
     const out: GridRow[] = [];
     const add = (r: GridRow) => out.push(r);
-    // Part: what it is, where it is, and its kind's settings.
-    let c = "Part";
-    add({ id: "kind", category: c, label: "Kind", value: d.name, editor: { kind: "read" }, why: "What kind of part it is, as the palette names it" });
-    add({ id: "where", category: c, label: "Where", value: `Sheet ${page.number} · column ${columnOf(el.pos[0])} · (${el.pos[0]}, ${el.pos[1]})`, editor: { kind: "read" }, why: "Its sheet, its column and its place on the sheet, in units" });
-    if (page.boundaryY !== null) add({ id: "zone", category: c, label: "Zone", value: el.zone === "external" ? "Field (below boundary)" : "In panel", editor: { kind: "read" }, why: "Above the panel boundary it's in the panel; below it, in the field" });
-    out.push(...paramRows(proj, el, c));
+    // Its own settings (v0.9 E430, ruled 25 Dec 2026, 16:49): no *Part* group, as the head says what it is, where it is
+    // and its zone. Its kind's settings come first, under no heading; the one that decides its letters heads *Tag and
+    // text*, as the tag follows it (a coil's *Type*, mock-up 01).
+    let c = "";
+    const lk = letterKey(el);
+    const own = paramRows(proj, el, c);
+    out.push(...own.filter((r) => !lk || paramKeyOf(r.id) !== lk));
     if (el.symbol === "isolator") {
       const fn = el.params.function;
       add({
@@ -201,8 +240,10 @@
               : "Worked by hand. For poles that a coil works, set the function to contactor main contacts.",
       });
     }
-    // Tag and text.
+    // Tag and text, headed by the setting that decides its letters (v0.9 E430).
     c = "Tag and text";
+    const lr = lk ? own.find((r) => paramKeyOf(r.id) === lk) : undefined;
+    if (lr) add({ ...lr, category: c });
     if (d.kind(el) && !master) {
       // Generated, never typed (v0.9 E288, R3, R53): the tag Renumber gives, its letters and its sheet-column.
       add({ id: "tag", category: c, label: "Tag", value: el.tag, shown: el.tag || (el.symbol === "terminal" ? "numbered by Renumber" : displayTag(el, proj)), editor: { kind: "read" }, from: "Renumber", why: "Given by Renumber: its letters and its sheet-column. Tag fixed keeps it as it is, through Renumber and a move" });
@@ -320,11 +361,11 @@
         add({ id: "shot", category: c, label: "Taken of", value: `the panel in 3D: ${shotName(shot).toLowerCase()}`, editor: { kind: "read" }, why: "It doesn't follow the panel as that changes" });
         add({ id: "retake", category: c, label: "Take it again", value: retaking ? "Taking it…" : "Retake", editor: { kind: "link", to: "retake", act: true }, why: sim ? "Take it again from the same view and with its room light as it was, of the panel as it stands now and as Simulate has it. Where it is on the sheet stays" : "Take it again from the same view, of the panel as it stands now, at rest, with the room light on. Where it is on the sheet stays" });
       }
-      add({ id: "imageShows", category: c, label: "Shows", value: shown === "@logo" ? "logo" : "picture", editor: { kind: "choices", options: [opt("picture", "A picture"), opt("logo", "The project's logo")] }, why: "A picture, or the project's logo, set under Project…" });
+      add({ id: "imageShows", category: c, label: "Shows", value: shown === "@logo" ? "logo" : "picture", editor: chooserFor([opt("picture", "A picture"), opt("logo", "The project's logo")]), why: "A picture, or the project's logo, set under Project…" });
       if (shown !== "@logo") add({ id: "imageFile", category: c, label: "Picture", value: shown, editor: { kind: "held" }, why: "The picture it shows, chosen from a file" });
     }
     if (["arrow", "highlight", "callout", "polygon"].includes(el.symbol))
-      add({ id: "shapeHint", category: "Part", label: "To change it", value: el.symbol === "polygon" || el.symbol === "arrow" ? "drag a corner's square" : el.symbol === "highlight" ? "drag the corner square" : "numbered by itself", editor: { kind: "read" }, why: el.symbol === "polygon" || el.symbol === "arrow" ? "Drag a corner's square to move it." : el.symbol === "highlight" ? "Drag the corner square to size it." : "Call-outs number 1, 2, 3… on each sheet as they're placed." });
+      add({ id: "shapeHint", category: "", label: "To change it", value: el.symbol === "polygon" || el.symbol === "arrow" ? "drag a corner's square" : el.symbol === "highlight" ? "drag the corner square" : "numbered by itself", editor: { kind: "read" }, why: el.symbol === "polygon" || el.symbol === "arrow" ? "Drag a corner's square to move it." : el.symbol === "highlight" ? "Drag the corner square to size it." : "Call-outs number 1, 2, 3… on each sheet as they're placed." });
     // A Networked Devices block's own settings (v0.8 E337): a row a set on it, *List each* and its *Rows* (E345).
     if (el.symbol === "run" && findGroup(proj, String(el.params.run ?? ""))) add({ id: "runSets", category: "Its sets", label: "List each", value: "", editor: { kind: "held", wide: true }, why: "A row a device on the block, a box to tick by hand as each is wired. Not on the diagram. What each set is, its tags and addresses, is in Design's Network view" });
     // Its rows are the panel's (v0.9 E14), held once and set in the Panel window.
@@ -345,7 +386,8 @@
         category: c,
         label: "Supply",
         value: String(el.params.dist ?? ""),
-        editor: { kind: "held" },
+        // The grid's own colour list (v0.9 E436): each conductor with its swatch, under its supply, kept in the window.
+        editor: { kind: "colour", options: supplyChoices([{ value: "", label: "None (local: joins nothing, gives no number)" }, { value: EARTH_DIST, label: "Earth (E)", swatch: swatchCss("GnYe") }]) },
         why: `${!proj.supplies.length && el.params.dist !== EARTH_DIST ? "The project's supplies are set up under Supplies in the top bar. " : ""}${el.symbol === "busbar" ? `${n} wire${n === 1 ? "" : "s"}: needs at least ${n} way${n === 1 ? "" : "s"}` : el.params.dist === EARTH_DIST ? "An earth rail: drawn thin and dash-dot, the earth sign by its name. Every earth symbol, earth terminal and earth block is on the Earth." : `${band}.`}`,
         ...(el.params.dist ? { from: "here" } : {}),
       });
@@ -397,15 +439,22 @@
     }
     // A chosen width (v0.4.x T2): its groups spread with equal gaps; it starts at its least (v0.6 E6).
     const least = viewLeastWidth(el);
-    add({ id: "viewWidth", category: c, label: "Width", value: String(viewWidth(el)), editor: { kind: "number", unit: "units", min: least, max: 150, step: 1 }, why: `The width drawn, edge to edge: its groups spread with equal gaps, so each drops straight to what it wires to. At least ${least}`, ...(typeof el.params.span === "number" ? { from: "here" } : {}) });
-    add({ id: "fitToSheet", category: c, label: "Width", value: "Fit to sheet", editor: { kind: "link", to: "fitToSheet", act: true }, why: "As wide as the usable sheet from where it stands" });
+    // One *Width* row, *Fit to sheet* beside it (v0.9 E441, ruled 16:51): a second row named *Width* said it twice.
+    add({ id: "viewWidth", category: c, label: "Width", value: String(viewWidth(el)), editor: { kind: "number", unit: "units", min: least, max: 150, step: 1 }, after: { label: "Fit to sheet", to: "fitToSheet", title: "As wide as the usable sheet from where it stands" }, why: `The width drawn, edge to edge: its groups spread with equal gaps, so each drops straight to what it wires to. At least ${least}. Fit to sheet: as wide as the usable sheet from where it stands`, ...(typeof el.params.span === "number" ? { from: "here" } : {}) });
     if (!item?.module) {
       add({ id: "textWidth", category: c, label: textDown(el) ? "Text width (down)" : "Text width", value: String(typeof el.params.labelWidth === "number" ? el.params.labelWidth : 0), editor: { kind: "number", unit: "units", min: 0, max: 150, step: 1 }, why: textDown(el) ? "How far its description and information run down before wrapping into another column beside it. 0: one line each" : "The width its tag, description and information wrap to. 0: the box's width and a little more" });
-      // Which side its terminals are on (v0.4.x T15); a module's are on its bottom edge only (v0.8 E144).
-      add({ id: "termsOn", category: c, label: "Terminals on", value: viewSides(el).view, editor: { kind: "choices", options: (["top", "bottom", "left", "right"] as const).map((x) => opt(x, SIDE_NAMES[x].slice(4).replace(/^./, (m) => m.toUpperCase()))) }, why: "Which side of the box its terminals are on" });
+      // Which side its terminals are on (v0.4.x T15); a module's are on its bottom edge only (v0.8 E144). Four names don't fit
+      // one line: a drop-down, by 08:24's rule (v0.9 E433).
+      add({ id: "termsOn", category: c, label: "Terminals on", value: viewSides(el).view, editor: chooserFor((["top", "bottom", "left", "right"] as const).map((x) => opt(x, SIDE_NAMES[x].slice(4).replace(/^./, (m) => m.toUpperCase())))), why: "Which side of the box its terminals are on" });
       const groupNames = [...new Set(parsePlantPins(String(el.params.ppins ?? "")).filter((x) => String(el.params.show ?? "").split(",").includes(x.pin) && x.label).map((x) => x.label))];
-      // Each group of terminals on a side of its own (v0.4.x T15): one compact table, a row a group (v0.8 E59).
-      if (groupNames.length > 1) add({ id: "groups", category: c, label: "Groups", value: String(groupNames.length), editor: { kind: "held", wide: true }, why: "Each group of terminals on a side of its own: power on top, control below. A group faces any side" });
+      // Each group of terminals on a side of its own (v0.4.x T15), a row a group (v0.8 E59), its *Side* the grid's own
+      // drop-down (v0.9 E434): the view's side first, as the table had it. A group faces any side (v0.8 E89).
+      if (groupNames.length > 1) {
+        const sd = viewSides(el);
+        add({ id: "groups", category: c, label: "Groups", value: String(groupNames.length), shown: `${groupNames.length}: each one's side`, editor: { kind: "read" }, why: "Each group of terminals on a side of its own: power on top, control below. A group faces any side" });
+        for (const g of groupNames)
+          add({ id: `group:${g}`, category: c, label: g, value: sd.groups[g] ?? sd.view, editor: { kind: "select", options: [sd.view, ...(["top", "right", "bottom", "left"] as const).filter((x) => x !== sd.view)].map((x) => opt(x, x[0]!.toUpperCase() + x.slice(1))) }, indent: true, why: `The side ${g} faces: any side, in any mix`, ...(sd.groups[g] ? { from: "here" } : {}) });
+      }
     }
     if (item?.module) {
       // A shared common a channel here relies on, drawn on another view, is named there with the channels (v0.8 E85).
@@ -536,9 +585,14 @@
     const c = "Look";
     const first = list[0];
     if (!first) return out;
-    if (list.some((e) => canRotate(e)))
-      out.push({ id: "rotate", category: c, label: "Rotation", value: list.length === 1 ? `${first.rot}°` : "", shown: list.length === 1 ? `${first.rot}° · ${first.symbol === "text" ? (first.rot ? "Level (R)" : "Read up the page (R)") : "Rotate (R)"}` : "Rotate (R)", editor: { kind: "link", to: "rotate", act: true }, why: "Turn it a quarter, as R does" });
-    else if (list.length === 1) out.push({ id: "rotation", category: c, label: "Rotation", value: `${first.rot}°`, editor: { kind: "read" } });
+    // *Rotation* a drop-down of the turns it takes (v0.9 E440, ruled 16:49 and 16:51), (mixed) where several differ; R
+    // still turns it a quarter. No row where it doesn't turn (a plant view, a coil, a lamp).
+    const turns = list.map((e) => turnsOf(e.symbol)).reduce((a, b) => a.filter((t) => b.includes(t)));
+    if (list.every((e) => canRotate(e)) && turns.length > 1) {
+      const alike = list.every((e) => e.rot === first.rot);
+      const text = list.every((e) => requireSymbol(e.symbol).turnsText);
+      out.push({ id: "rotation", category: c, label: "Rotation", value: alike ? String(first.rot) : "", ...(alike ? {} : { mixed: true }), editor: { kind: "select", options: turns.map((t) => opt(String(t), text ? (t ? "270°: reads up the page" : "0°: level") : `${t}°`)) }, why: "The turn it takes, a quarter at a time: R turns it a quarter too" });
+    }
     if (list.every((e) => canFlip(e))) {
       const all = list.every((e) => !!e.flip);
       const any = list.some((e) => !!e.flip);
@@ -548,9 +602,14 @@
       // A plant view's text (v0.8 E144): under the box, or each line up the page side by side below it; set on several at once.
       const downOk = list.every((e) => { const l = viewLayout(e); return l.view !== "bottom" && !l.terms.some((t) => t.side === "bottom"); });
       const down = list.every((e) => textDown(e));
-      out.push({ id: "ptext", category: c, label: "Text", value: down ? "down" : list.some((e) => textDown(e)) ? "" : "under", ...(list.some((e) => textDown(e)) && !down ? { mixed: true } : {}), editor: { kind: "choices", options: [opt("under", "Under"), { value: "down", label: "Down", ...(downOk ? {} : { off: "Not where a view has terminals on its bottom edge" }) }] }, why: "Under: tag, description and information under the box. Down: each up the page, side by side below it" });
+      out.push({ id: "ptext", category: c, label: "Text", value: down ? "down" : list.some((e) => textDown(e)) ? "" : "under", ...(list.some((e) => textDown(e)) && !down ? { mixed: true } : {}), editor: chooserFor([opt("under", "Under"), { value: "down", label: "Down", ...(downOk ? {} : { off: "Not where a view has terminals on its bottom edge" }) }]), why: "Under: tag, description and information under the box. Down: each up the page, side by side below it" });
     }
-    if (list.every((e) => e.symbol === "lamp" && e.params.testPin === true)) out.push({ id: "testFeed", category: c, label: "Test feed", value: "", editor: { kind: "held" }, why: "Wired: a wire from its dot. From a rail: the rail's name over its stub, and no wire" });
+    if (list.every((e) => e.symbol === "lamp" && e.params.testPin === true)) {
+      // Wired, or from a rail by its conductor (v0.8 E142), as the grid's colour list (v0.9 E436); several set together.
+      const feeds = list.map((e) => String(e.params.testRail ?? ""));
+      const alike = feeds.every((f) => f === feeds[0]);
+      out.push({ id: "testFeed", category: c, label: "Test feed", value: alike ? feeds[0]! : "", ...(alike ? {} : { mixed: true }), editor: { kind: "colour", options: supplyChoices([{ value: "", label: "Wired" }], "From a rail: ") }, why: "Wired: a wire from its dot. From a rail: the rail's name over its stub, and no wire" });
+    }
     if (list.length === 1) {
       const el = first;
       const back = (id: string, label: string, value: string, why?: string) => out.push({ id, category: c, label, value, editor: { kind: "link", to: id, act: true }, ...(why ? { why } : {}) });
@@ -587,6 +646,11 @@
       }
       return setParam(p.key, paramValue(p, value));
     }
+    // A group's side (v0.9 E434), as the groups' table set it.
+    if (id.startsWith("group:")) {
+      const g = id.slice(6);
+      return editor.apply((p) => setGroupSide(p, editor.pageId, el.id, g, value as ViewSide));
+    }
     if (id.startsWith("chan:") && plantItem) {
       const name = id.slice(5);
       const pid = plantItem.id;
@@ -619,6 +683,8 @@
         return setParam("ctrl", value);
       case "supply":
         return setParam("supply", value);
+      case "barSupply":
+        return setParam("dist", value);
       case "viewWidth": {
         const v = Number(value);
         const least = viewLeastWidth(el);
@@ -637,6 +703,45 @@
     }
     return lookChange([el], id, value);
   }
+  /** What *Reset* puts back (v0.9 E437), beside its kind's settings and a group's side: each to what it would be unset. */
+  const RESETS = new Set(["tagFixed", "released", "label", "legend", "labelWidth", "textWidth", "viewWidth", "pole", "flip", "barSupply", "supply", "testFeed"]);
+  /** A setting set here put back (v0.9 E437): its kind's setting to its own default, the rest unset; one undo. */
+  function reset(id: string) {
+    const el = one;
+    if (!el) return;
+    const pageId = editor.pageId;
+    const eid = el.id;
+    const key = paramKeyOf(id);
+    // A rail's or block's colour asks whether its wires follow, as a change does (v0.6 E4).
+    if (key && isBar(el) && (key === "colour" || key === "dist")) return setParam(key, "");
+    if (key) return editor.apply((p) => clearParams(p, pageId, eid, [key]));
+    if (id.startsWith("group:")) return editor.apply((p) => setGroupSide(p, pageId, eid, id.slice(6), viewSides(el).view));
+    switch (id) {
+      case "tagFixed":
+        return setParam("locked", false);
+      case "released":
+        return setParam("released", false);
+      case "label":
+        return patch({ label: "" });
+      case "legend":
+        return editor.apply((p) => clearParams(p, pageId, eid, ["legend"]));
+      case "labelWidth":
+      case "textWidth":
+        return editor.apply((p) => clearParams(p, pageId, eid, ["labelWidth"]));
+      case "viewWidth":
+        return editor.apply((p) => setViewSpan(p, pageId, eid, null));
+      case "pole":
+        return editor.apply((p) => clearParams(p, pageId, eid, ["pole", "poleByHand"]));
+      case "flip":
+        return editor.apply((p) => setFlip(p, pageId, [eid], false));
+      case "barSupply":
+        return setParam("dist", "");
+      case "supply":
+        return setParam("supply", "");
+      case "testFeed":
+        return editor.apply((p) => setLampTestFeed(p, pageId, [eid], null));
+    }
+  }
   /** A number of its kind's set as it's typed or scrolled (v0.9 E223), where the setting can hold it; one undo for the lot. */
   function live(id: string, value: string) {
     const el = one;
@@ -651,17 +756,15 @@
     const ids = list.map((x) => x.id);
     const pageId = editor.pageId;
     if (id === "flip") return editor.apply((p) => setFlip(p, pageId, ids, value === "1"));
+    if (id === "rotation") return editor.apply((p) => setRotation(p, pageId, ids, Number(value) as Rotation));
     if (id === "ptext") return editor.apply((p) => { for (const x of ids) updateElement(p, pageId, x, { params: { ptext: value === "down" ? "down" : "" } }); });
+    if (id === "testFeed") return editor.apply((p) => setLampTestFeed(p, pageId, ids, value || null));
   }
   /** A link or an action in a row. */
   async function link(to: string) {
     const el = one;
     if (to.startsWith("goto:")) return editor.goTo(to.slice(5));
     if (to.startsWith("device:")) return editor.goToDevice(to.slice(7));
-    if (to === "rotate") {
-      const ids = sel.map((e) => e.id);
-      return editor.apply((p) => rotateElements(p, editor.pageId, ids));
-    }
     if (!el) return;
     const pageId = editor.pageId;
     const eid = el.id;
@@ -741,18 +844,79 @@
 
   // Several picked (v0.9 E311, E414, P18): what they have in common, *(mixed)* where they differ, one undo; their Look.
   const sameKind = $derived(sel.length > 1 && new Set(sel.map((e) => e.symbol)).size === 1);
-  const manyRows = $derived.by((): GridRow[] => (sel.length > 1 ? [...(sameKind ? sharedRows(editor.project, sel) : []), ...lookRows(sel)] : []));
+  /** Each picked one's device key, and the kind of device they'd take, where they all take one (v0.9 E225, E438). */
+  const manyKeys = $derived(sel.length > 1 ? sel.map((e) => deviceKeyOf(editor.project, e)) : []);
+  const manyKind = $derived.by((): string => {
+    const kinds = new Set(manyKeys.map((k) => (k ? (deviceKeySuits(editor.project, k)?.[0] ?? "") : "")));
+    return kinds.size === 1 && !kinds.has("") ? [...kinds][0]! : "";
+  });
+  const manyDevices = $derived(sel.map((e) => (e.symbol === "plant-view" ? editor.project.plant.find((x) => x.id === e.params.plant)?.device : e.device)));
+  /** A tick shared by several: on where all are, *(mixed)* where some are, set here where any is. */
+  const tickMany = (id: string, category: string, label: string, on: boolean[], why: string): GridRow => ({ id, category, label, value: on.every(Boolean) ? "1" : "0", ...(on.some(Boolean) && !on.every(Boolean) ? { mixed: true } : {}), editor: { kind: "tick" }, why, ...(on.some(Boolean) ? { from: "here" } : {}) });
+  /** A figure shared by several: *(mixed)* where they differ. */
+  const numberMany = (id: string, category: string, label: string, vs: number[], ed: GridRow["editor"], why: string, set: boolean): GridRow => ({ id, category, label, value: vs.every((v) => v === vs[0]) ? String(vs[0]) : "", ...(vs.every((v) => v === vs[0]) ? {} : { mixed: true }), editor: ed, why, ...(set ? { from: "here" } : {}) });
+  /**
+   * Several picked (v0.9 E438, ruled 16:53, on mock-up 04): the device a row in the grid, *(mixed)* where they differ, *New…*
+   * in its heading (E432); every setting all of them have a row, *(mixed)* where they differ, set for them all at once:
+   * their kind's (the one deciding their letters heading *Tag and text*, E430), *Tag fixed*, *Released from Lock
+   * numbering*, *Label*, *Legend*, *Label width*, a plant view's *Text width* and *Terminals on*; then their *Look*.
+   */
+  const manyRows = $derived.by((): GridRow[] => {
+    if (sel.length < 2) return [];
+    const proj = editor.project;
+    const out: GridRow[] = [];
+    const shared = sameKind ? sharedRows(proj, sel) : [];
+    const lk = sameKind ? letterKey(sel[0]!) : undefined;
+    out.push(...shared.filter((r) => !lk || paramKeyOf(r.id) !== lk));
+    const c = "Tag and text";
+    const lr = lk ? shared.find((r) => paramKeyOf(r.id) === lk) : undefined;
+    if (lr) out.push({ ...lr, category: c });
+    const tagged = sel.every((el) => !!requireSymbol(el.symbol).kind(el) && !masterOf(proj, el) && !!el.tag);
+    if (tagged) out.push(tickMany("tagFixed", c, "Tag fixed", sel.map((el) => el.params.locked === true), "Renumber keeps them as they are"));
+    if (tagged && proj.numberingLock && sel.every((el) => el.params.locked !== true)) out.push(tickMany("released", c, "Released from Lock numbering", sel.map((el) => el.params.released === true), "Renumber can change them. Kept on them until Lock numbering is turned off"));
+    if (manyLabelled) out.push(labelMany);
+    if (sel.every((el) => (el.symbol === "lamp" && !masterOf(proj, el)) || el.symbol === "pushbutton" || el.symbol === "selector")) {
+      const legends = sel.map((el) => (typeof el.params.legend === "string" ? el.params.legend : ""));
+      out.push({ id: "legend", category: c, label: "Legend", value: legends.every((x) => x === legends[0]) ? legends[0]! : "", ...(legends.every((x) => x === legends[0]) ? {} : { mixed: true }), editor: { kind: "held" }, why: "What their legends on the door read. Empty: each one's label", ...(legends.some(Boolean) ? { from: "here" } : {}) });
+    }
+    const widths = sel.map((el) => (typeof el.params.labelWidth === "number" ? el.params.labelWidth : 0));
+    const anyWidth = sel.some((el) => typeof el.params.labelWidth === "number");
+    const width = { kind: "number" as const, unit: "units", min: 0, max: 150, step: 1 };
+    if (manyLabelled) out.push(numberMany("labelWidth", c, "Label width", widths, width, "Longer labels wrap onto more lines at this width. 0: one line", anyWidth));
+    if (manyKind) out.push({ id: "device", category: "Device", label: "Device", value: manyDevices.every((d) => d === manyDevices[0]) ? (manyDevices[0] ?? "") : "", ...(manyDevices.every((d) => d === manyDevices[0]) ? {} : { mixed: true }), editor: { kind: "held" }, why: "The real device they are: given to them all. New… makes one from the first as it's drawn" });
+    if (sel.every((el) => el.symbol === "plant-view" && !el.params.pmod)) {
+      const views = "Plant";
+      out.push(numberMany("textWidth", views, "Text width", widths, width, "The width their tag, description and information wrap to. 0: the box's width and a little more", anyWidth));
+      const sides = sel.map((el) => viewSides(el).view);
+      out.push({ id: "termsOn", category: views, label: "Terminals on", value: sides.every((x) => x === sides[0]) ? sides[0]! : "", ...(sides.every((x) => x === sides[0]) ? {} : { mixed: true }), editor: chooserFor((["top", "bottom", "left", "right"] as const).map((x) => opt(x, SIDE_NAMES[x].slice(4).replace(/^./, (m) => m.toUpperCase())))), why: "Which side of each box their terminals are on" });
+    }
+    out.push(...lookRows(sel));
+    return out;
+  });
+  /** *New…* in their *Device* heading (v0.9 E438, E432): one device made from the first as it's drawn, given to them all. */
+  const manyActions = $derived.by((): Record<string, CatAction> => {
+    const keys = manyKeys.filter((k): k is string => !!k);
+    return manyKind ? { Device: { label: "New…", title: "A device made from the first of them as it's drawn, and given to them all: it opens in the Devices window, its name ready to type over", run: () => void newDevice(editor, keys) } } : {};
+  });
   /** A change on them all, as one undo: an unwired isolator given a function takes its poles (v0.8 E369). */
   function changeMany(id: string, value: string) {
-    if (id === "label") return;
+    if (id === "label" || id === "legend" || id === "device") return;
+    const ids = sel.map((el) => el.id);
+    const pageId = editor.pageId;
+    // What they share beside their kind's settings (v0.9 E438), set on them all, one undo.
+    if (id === "tagFixed" || id === "released") return editor.apply((pr) => ids.forEach((x) => updateElement(pr, pageId, x, { params: { [id === "tagFixed" ? "locked" : "released"]: value === "1" } })));
+    if (id === "labelWidth" || id === "textWidth") {
+      if (value === "" || !Number.isFinite(Number(value))) return;
+      const w = Math.max(0, Math.min(150, Math.round(Number(value))));
+      return editor.apply((pr) => ids.forEach((x) => updateElement(pr, pageId, x, { params: { labelWidth: w } })));
+    }
+    if (id === "termsOn") return editor.apply((pr) => ids.forEach((x) => setViewSide(pr, pageId, x, value as ViewSide)));
     const key = paramKeyOf(id);
     if (!key) return lookChange(sel, id, value);
     const p = requireSymbol(sel[0]!.symbol).params.find((x) => x.key === key);
     if (!p) return;
     const v: ParamValue = p.type === "number" ? Math.max(p.min ?? -Infinity, Math.min(p.max ?? Infinity, Number(value))) : paramValue(p, value);
     if (p.type === "number" && (value === "" || !Number.isFinite(Number(value)))) return;
-    const ids = sel.map((el) => el.id);
-    const pageId = editor.pageId;
     editor.apply((pr) => {
       for (const x of ids) {
         const el = pr.pages.find((pg) => pg.id === pageId)?.elements.find((e) => e.id === x);
@@ -798,7 +962,7 @@
       <span class="hed"><FieldInput {editor} value={typeof one.params.legend === "string" ? one.params.legend : ""} placeholder={one.label ? `as its label: ${one.label}` : "as its label"} onchange={(v) => setParam("legend", v.trim())} /></span>
     {:else if r.id === "device" && devKey}
       <!-- Picked, or made, as it's drawn (v0.9 E225), on what takes a device of its own. -->
-      <DeviceBox {editor} bare keys={[devKey]} devices={[devId]} kind={deviceKeySuits(editor.project, devKey)?.[0] ?? ""}>
+      <DeviceBox {editor} bare noNew keys={[devKey]} devices={[devId]} kind={deviceKeySuits(editor.project, devKey)?.[0] ?? ""}>
         {#snippet after()}{#if notLit(one)}<span class="quiet" title="Its device isn't ticked Illuminated, so it takes no lamp: tick it in Devices where it has one"> Not illuminated</span>{/if}{/snippet}
       </DeviceBox>
     {:else if r.id === "madeIn" && master}
@@ -907,9 +1071,6 @@
           </div>
         {/each}
       {/if}
-    {:else if r.id === "barSupply"}
-      <!-- Each conductor with its colour's swatch (v0.8 E348): Ferrule's own list. The panel's one Earth (v0.8 E149), built in. -->
-      <span class="hed"><ConductorSelect project={editor.project} value={String(one.params.dist ?? "")} onchange={(v) => setParam("dist", v)} top={[{ value: "", label: "None (local: joins nothing, gives no number)" }, { value: EARTH_DIST, label: "Earth (E)", colour: "GnYe" }]} /></span>
     {:else if r.id === "positions"}
       <!-- Its positions table (v0.8 E363): a row a pole, its own and those drawn apart, a click makes or breaks it. -->
       {@const sid = one.id}
@@ -925,33 +1086,9 @@
           }),
         ]}
       />
-    {:else if r.id === "groups"}
-      <!-- Each group of terminals on a side of its own (v0.4.x T15): one compact table, a row a group (v0.8 E59). -->
-      {@const groupNames = [...new Set(parsePlantPins(String(one.params.ppins ?? "")).filter((x) => String(one.params.show ?? "").split(",").includes(x.pin) && x.label).map((x) => x.label))]}
-      {@const sd = viewSides(one)}
-      <table class="groups">
-        <thead><tr><th>Group</th><th>Side</th></tr></thead>
-        <tbody>
-          {#each groupNames as gname (gname)}
-            <tr>
-              <td>{gname}</td>
-              <td>
-                <!-- A group faces any side (v0.8 E89, turning round E25). -->
-                <select aria-label="{gname}: side" value={sd.groups[gname] ?? sd.view} onchange={(e) => { const id = one.id; const v = e.currentTarget.value as ViewSide; editor.apply((p) => setGroupSide(p, editor.pageId, id, gname, v)); }}>
-                  {#each [sd.view, ...(["top", "right", "bottom", "left"] as const).filter((x) => x !== sd.view)] as side (side)}
-                    <option value={side}>{side[0]!.toUpperCase() + side.slice(1)}</option>
-                  {/each}
-                </select>
-              </td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
     {:else if r.id === "otherViews" && plantItem}
       {@const item = plantItem}
       {@render onOtherViews(elsewhereByView(editor.project, one, channelItems(item, one, (t) => terminalLabel(item, t))).lines)}
-    {:else if r.id === "testFeed"}
-      {@render testFeed([one])}
     {/if}
   {/if}
 {/snippet}
@@ -962,22 +1099,28 @@
     {@const labels = sel.map((el) => el.label ?? "")}
     {@const alike = labels.every((x) => x === labels[0])}
     <span class="hed"><FieldInput {editor} value={alike ? labels[0]! : ""} placeholder={alike ? "" : "(mixed)"} onchange={(v) => setLabels(v)} /></span>
-  {:else if r.id === "testFeed"}
-    {@render testFeed(sel)}
+  {:else if r.id === "legend"}
+    <!-- Their legends on the door, set on them all (v0.9 E438). -->
+    <span class="hed"><FieldInput {editor} value={r.mixed ? "" : r.value} placeholder={r.mixed ? "(mixed)" : "as each one's label"} onchange={(v) => { const ids = sel.map((el) => el.id); const pageId = editor.pageId; editor.apply((p) => ids.forEach((x) => updateElement(p, pageId, x, { params: { legend: v.trim() } }))); }} /></span>
+  {:else if r.id === "device" && manyKind}
+    <!-- Several alike given one device (v0.9 E225), its row in the grid (v0.9 E438), New… in its heading. -->
+    <DeviceBox {editor} bare noNew keys={manyKeys.filter((k): k is string => !!k)} devices={manyDevices} kind={manyKind} />
   {/if}
 {/snippet}
 
-<!-- A lamp's test feed (v0.8 E142): Wired, or From a rail by its conductor's name, no wire drawn; several set together. -->
-{#snippet testFeed(list: Element[])}
-  {@const feed = list.every((e) => e.params.testRail === list[0]!.params.testRail) ? String(list[0]!.params.testRail ?? "") : "~"}
-  <span class="hed"><ConductorSelect project={editor.project} value={feed} prefix="From a rail: " top={[{ value: "", label: "Wired" }]} onchange={(v) => { const ids = list.map((x) => x.id); if (v === "~") return; editor.apply((p) => setLampTestFeed(p, editor.pageId, ids, v || null)); }} /></span>
-{/snippet}
 
 <div class="props">
   {#if one && def}
-    <!-- Its Properties as the property grid (v0.9 E414, N11): its name over it, then its rows in their categories. -->
-    <h3>{partName(one)}</h3>
-    <div class="pgrid"><PropGrid {rows} onchange={change} onlive={live} onlink={link} held={heldOne} label="Properties" /></div>
+    <!-- Its Properties as the property grid (v0.9 E414, N11): the head says what it is, then where it is and its zone
+         under it, each whole on hover (v0.9 E430); then its rows in their categories. -->
+    {@const at = whereOf(one)}
+    <div class="phead">
+      <h3 title={partName(one)}>{partName(one)}</h3>
+      <!-- Delete beside the head (v0.9 E432, ruled 15:51): it isn't a property. Del still deletes. -->
+      <button type="button" class="icon-btn danger del" title="Delete {partName(one)}{segs.length ? ` and ${segs.length === 1 ? "the wire" : `the ${segs.length} wires`} picked with it` : ""} (Del)" aria-label="Delete" onclick={removePicked}><Icon name="trash" size={15} /></button>
+    </div>
+    <p class="psub" title={at.long}>{at.short}</p>
+    <div class="pgrid"><PropGrid rows={withChecks(rows, editor.findings, [one.id])} onchange={change} onlive={live} onlink={link} held={heldOne} actions={oneActions} onreset={reset} canReset={(r) => RESETS.has(r.id) || !!paramKeyOf(r.id) || r.id.startsWith("group:")} label="Properties" /></div>
   {:else if secs.length === 1 && sel.length === 0 && segs.length === 0}
     {@const sec = secs[0]!}
     <h3>Section box</h3>
@@ -1230,17 +1373,16 @@
       >
     </div>
   {:else if sel.length + segs.length > 1}
-    <h3>{[sel.length ? `${sel.length} part${sel.length === 1 ? "" : "s"}` : "", segs.length ? `${segs.length} wire${segs.length === 1 ? "" : "s"}` : ""].filter(Boolean).join(", ")} selected</h3>
-    <!-- Several alike given one device (v0.9 E225). -->
-    {@const devKeys = sel.map((e) => deviceKeyOf(editor.project, e))}
-    {@const devKinds = new Set(devKeys.map((k) => (k ? deviceKeySuits(editor.project, k)?.[0] : "")))}
-    {#if sel.length > 1 && devKinds.size === 1 && !devKinds.has("")}
-      <DeviceBox {editor} keys={devKeys.filter((k): k is string => !!k)} devices={sel.map((e) => (e.symbol === "plant-view" ? editor.project.plant.find((x) => x.id === e.params.plant)?.device : e.device))} kind={[...devKinds][0] ?? ""} />
-    {/if}
-    <!-- Several picked (v0.9 E311, E414, P18): every setting they share, as for one, (mixed) where they differ, one undo;
-         their Look, whatever their kinds. -->
+    {@const picked = [sel.length ? `${sel.length} part${sel.length === 1 ? "" : "s"}` : "", segs.length ? `${segs.length} wire${segs.length === 1 ? "" : "s"}` : ""].filter(Boolean).join(", ")}
+    <div class="phead">
+      <h3 title="{picked} selected">{picked} selected</h3>
+      <!-- Delete beside the head, as for one (v0.9 E432). Del still deletes. -->
+      {#if sel.length}<button type="button" class="icon-btn danger del" title="Delete the {picked} (Del)" aria-label="Delete" onclick={removePicked}><Icon name="trash" size={15} /></button>{/if}
+    </div>
+    <!-- Several picked (v0.9 E311, E414, P18; E438): every setting they share, their device among them, as for one,
+         (mixed) where they differ, one undo; their Look, whatever their kinds. -->
     {#if sel.length > 1}
-      <div class="pgrid"><PropGrid rows={[...(manyLabelled ? [labelMany] : []), ...manyRows]} onchange={changeMany} onlink={link} held={heldMany} label="What they have in common" /></div>
+      <div class="pgrid"><PropGrid rows={withChecks(manyRows, editor.findings, sel.map((e) => e.id))} onchange={changeMany} onlink={link} held={heldMany} actions={manyActions} label="What they have in common" /></div>
     {/if}
     {#if segs.some((s) => s.route === "manual")}
       <div class="buttons">
@@ -1259,23 +1401,8 @@
     <SheetProps {editor} />
   {/if}
   {#if sel.length > 0}
-    <!-- The wires picked with them (v0.9 E228), under the parts' own rows. -->
+    <!-- The wires picked with them (v0.9 E228), under the parts' own rows. Delete is beside the head (v0.9 E432). -->
     {#if segs.length > 1}<WiresProps {editor} {segs} heading />{/if}
-    <!-- Delete on a row of its own, as on every part (v0.8 E248). -->
-    <div class="buttons">
-      <button
-        class="danger"
-        onclick={() => {
-          const ids = sel.map((e) => e.id);
-          const segIds = segs.map((s) => s.id);
-          editor.apply((p) => {
-            deleteSegments(p, editor.pageId, segIds);
-            deleteElements(p, editor.pageId, ids);
-          });
-          editor.selection = [];
-        }}>Delete</button
-      >
-    </div>
   {/if}
 </div>
 
@@ -1332,6 +1459,38 @@
   h3 {
     margin: 0;
     font-size: 14px;
+  }
+  /* The head (v0.9 E430): what it is, and under it where it is and its zone, each cut short with the whole on hover. */
+  .phead {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .phead h3 {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* Delete, an icon beside the head (v0.9 E432). */
+  .del {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 26px;
+    padding: 0;
+  }
+  .psub {
+    margin: -6px 0 0;
+    font-size: 12px;
+    color: var(--text-3);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .pos {
     font-size: 12px;
@@ -1417,28 +1576,6 @@
     color: var(--text-2);
     line-height: 1.5;
     margin: 0;
-  }
-  table.groups {
-    border-collapse: collapse;
-    font-size: 12px;
-    width: 100%;
-  }
-  table.groups th {
-    text-align: left;
-    font-weight: 600;
-    color: var(--text-2);
-    padding: 0 4px 2px 0;
-  }
-  table.groups td {
-    padding: 1px 4px 1px 0;
-    border-top: 1px solid var(--line);
-  }
-  table.groups td:last-child {
-    width: 1%;
-  }
-  table.groups select {
-    font-size: 12px;
-    padding: 1px 2px;
   }
   .setrow {
     display: flex;

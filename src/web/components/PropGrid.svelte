@@ -5,13 +5,15 @@
    * of: it takes rows (`src/core/grid.ts`), each a category, a label, a value, an editor and a mark, and says what's
    * changed. Its look is WPF's (18:17): values only, each in its own editor; the why in a pane at its foot with the
    * row's category; one row height and faint lines; bold categories that fold; *A↓* and a search at its head; what it's
-   * of named in a drop-down at its top, to step to another picked; ■ set here and □ from elsewhere, small and faint at
-   * the right; several picked, *(mixed)* where they differ.
+   * of named in a drop-down at its top, to step to another picked; a setting from elsewhere faint, where it's from said
+   * in the pane, with *Reset* where it's set here (v0.9 E437; ■ and □ at the right before it); several picked,
+   * *(mixed)* where they differ.
    */
   import type { Snippet } from "svelte";
   import { gridCategories, gridSearch, gridSorted, optionLabel, type GridMark, type GridOption, type GridRow, optionGroups } from "../../core/grid";
-  import { popAt } from "../popat";
+  import { keepIn, popAt } from "../popat";
   import { portal } from "../portal";
+  import { dismiss } from "../dismiss";
 
   let {
     rows,
@@ -27,6 +29,9 @@
     onpicture,
     held,
     onlive,
+    actions = {},
+    onreset,
+    canReset,
     label = "Properties",
   }: {
     rows: GridRow[];
@@ -52,6 +57,17 @@
     held?: Snippet<[GridRow]>;
     /** A live number's each step as it's typed or scrolled (v0.9 E223, E414); its change when it's left comes as any row's. */
     onlive?: (id: string, value: string) => void;
+    /**
+     * A category's own action, a small button at its heading's right (*New…* in *Device*, v0.9 E432): it does only its
+     * own job, the heading still folding on a click anywhere else on it (P16).
+     */
+    actions?: Record<string, { label: string; title: string; run: () => void; off?: boolean }>;
+    /**
+     * A setting set here put back to where it would come from (v0.9 E437): *Reset* in the pane under the grid with its row
+     * picked, where `onreset` is given and `canReset` doesn't refuse the row.
+     */
+    onreset?: (id: string) => void;
+    canReset?: (r: GridRow) => boolean;
     /** What it's called to a screen reader. */
     label?: string;
   } = $props();
@@ -67,11 +83,12 @@
   const cats = $derived(byName ? [] : gridCategories(ordered));
   const pickedRow = $derived(rows.find((r) => r.id === picked) ?? null);
 
-  /** A row's mark at its right: ■ its own, □ from elsewhere, said on hover. */
-  function markOf(r: GridRow): { t: string; title: string } | null {
-    if (!r.from) return null;
-    return r.from === "here" ? { t: "■", title: "Set here" } : { t: "□", title: `From ${r.from}` };
-  }
+  /**
+   * Where a row's setting is (v0.9 E437, ruled 15:37: the squares at a row's right went): from elsewhere (its device, its
+   * strip) it reads faint, and the pane says where it comes from; set here, the pane says so, with *Reset*.
+   */
+  const fromElsewhere = (r: GridRow) => !!r.from && r.from !== "here";
+  const resettable = (r: GridRow) => r.from === "here" && !!onreset && (canReset?.(r) ?? true);
   /** A choice refused, with why (an option greyed, tried by a bar's step that can't be greyed): shown in the foot. */
   let refused = $state<{ id: string; why: string } | null>(null);
   const optionsOf = (r: GridRow): GridOption[] => ("options" in r.editor ? r.editor.options : []);
@@ -142,6 +159,23 @@
   function leave(r: GridRow) {
     if (dropped === r.id) dropped = "";
   }
+  /** A value in full, for its hover (v0.9 E431): every value the grid cuts short shows the whole of it there. */
+  const whole = (r: GridRow) => (r.mixed ? "(mixed)" : optionLabel(r));
+  /**
+   * A colour's list (v0.9 E435, as a supply's): its swatch at rest and beside each in its list, which a browser's drop-down
+   * can't draw, under its headings; on the page's body and kept in the window (E436), closed by a pick, Esc or a click off it.
+   */
+  let swOpen = $state("");
+  let swAnchor = $state<HTMLElement | undefined>();
+  let swList = $state<HTMLElement | undefined>();
+  function openSw(r: GridRow, from: HTMLElement) {
+    picked = r.id;
+    if (swOpen === r.id) return void (swOpen = "");
+    swAnchor = from;
+    swOpen = r.id;
+  }
+  /** A bar's step while it's dragged (v0.9 E443): its value shown beside it as it goes, set when it's let go. */
+  let sliding = $state<{ id: string; at: number } | null>(null);
   /** The bar's step for a value, and back. */
   const stepOf = (r: GridRow & { editor: { kind: "steps" } }) => Math.max(0, r.editor.options.findIndex((o) => o.value === r.value));
 </script>
@@ -149,7 +183,7 @@
 {#snippet value(r: GridRow)}
   {@const e = r.editor}
   {#if e.kind === "text"}
-    <input class="ed" type="text" value={r.mixed ? "" : r.value} placeholder={r.mixed ? "(mixed)" : (e.placeholder ?? "")} aria-label={r.label} oninput={e.tag ? asTag : undefined} onfocus={() => (picked = r.id)} onchange={(ev) => commit(r, ev.currentTarget.value)} />
+    <input class="ed" type="text" value={r.mixed ? "" : r.value} placeholder={r.mixed ? "(mixed)" : (e.placeholder ?? "")} title={whole(r)} aria-label={r.label} oninput={e.tag ? asTag : undefined} onfocus={() => (picked = r.id)} onchange={(ev) => commit(r, ev.currentTarget.value)} />
   {:else if e.kind === "number"}
     <!-- Its unit inside its box (06:46): every editor fills its column to the same edge. -->
     <span class="box">
@@ -158,6 +192,7 @@
         type="number"
         value={r.mixed ? "" : r.value}
         placeholder={r.mixed ? "(mixed)" : (e.placeholder ?? "")}
+        title={whole(r)}
         min={e.min}
         max={e.max}
         step={e.step ?? 1}
@@ -180,6 +215,7 @@
         type="text"
         id={comboId(r)}
         value={r.mixed ? "" : r.value}
+        title={whole(r)}
         placeholder={r.mixed ? "(mixed)" : (e.placeholder ?? "")}
         aria-label={r.label}
         role="combobox"
@@ -207,10 +243,18 @@
         <button type="button" class="drop" class:open={dropped === r.id} tabindex="-1" title="Pick from its list" aria-label="{r.label}: pick from its list" onmousedown={(ev) => ev.preventDefault()} onclick={(ev) => { picked = r.id; typed = null; if (dropped === r.id) dropped = ""; else openList(r, ev.currentTarget); document.getElementById(comboId(r))?.focus(); }}>▾</button>
       {/if}
     </span>
-  {:else if e.kind === "select" || e.kind === "colour"}
+  {:else if e.kind === "colour"}
+    {@const now = e.options.find((o) => o.value === r.value)}
     <span class="box">
-      {#if e.kind === "colour" && !r.mixed}{@const sw = e.options.find((o) => o.value === r.value)?.swatch}{#if sw}<span class="swatch" style:background={sw}></span>{/if}{/if}
-      <select class="in" value={r.mixed ? "\u0000" : r.value} aria-label={r.label} onfocus={() => (picked = r.id)} onchange={(ev) => commit(r, ev.currentTarget.value)}>
+      <button type="button" class="swbtn" title={whole(r)} aria-label={r.label} aria-haspopup="listbox" aria-expanded={swOpen === r.id} onfocus={() => (picked = r.id)} onclick={(ev) => openSw(r, ev.currentTarget.parentElement ?? ev.currentTarget)}>
+        {#if !r.mixed}{#if now?.swatch}<span class="swatch" style:background={now.swatch}></span>{:else}<span class="swatch none"></span>{/if}{/if}
+        <span class="swtxt">{r.mixed ? "(mixed)" : (now?.label ?? r.value)}</span>
+        <span class="caret">▾</span>
+      </button>
+    </span>
+  {:else if e.kind === "select"}
+    <span class="box">
+      <select class="in" value={r.mixed ? "\u0000" : r.value} title={whole(r)} aria-label={r.label} onfocus={() => (picked = r.id)} onchange={(ev) => commit(r, ev.currentTarget.value)}>
         {#if r.mixed}<option value={"\u0000"} disabled>(mixed)</option>{/if}
         <!-- Under their headings where they have them (a plate's symbols, v0.9 E414); bare where they don't. -->
         {#each optionGroups(e.options) as g, gi (gi)}
@@ -236,16 +280,18 @@
         step="1"
         value={stepOf(r as GridRow & { editor: { kind: "steps" } })}
         aria-label={r.label}
-        aria-valuetext={r.mixed ? "(mixed)" : optionLabel(r)}
+        aria-valuetext={sliding?.id === r.id ? (e.options[sliding.at]?.label ?? "") : r.mixed ? "(mixed)" : optionLabel(r)}
         onfocus={() => (picked = r.id)}
+        oninput={(ev) => (sliding = { id: r.id, at: Number(ev.currentTarget.value) })}
         onchange={(ev) => {
+          sliding = null;
           const o = e.options[Number(ev.currentTarget.value)];
           commit(r, o?.value ?? r.value);
           // A step that isn't offered goes back where it was.
           if (o?.off) ev.currentTarget.value = String(stepOf(r as GridRow & { editor: { kind: "steps" } }));
         }}
       />
-      <span class="stepv">{r.mixed ? "(mixed)" : optionLabel(r)}</span>
+      <span class="stepv">{sliding?.id === r.id ? (e.options[sliding.at]?.label ?? "") : r.mixed ? "(mixed)" : optionLabel(r)}</span>
     </span>
   {:else if e.kind === "link"}
     <button type="button" class="link" title={r.shown ?? r.value} onfocus={() => (picked = r.id)} onclick={() => ((picked = r.id), onlink?.(e.to))}>{r.shown ?? r.value}{e.act ? "" : " ↗"}</button>
@@ -267,10 +313,12 @@
   {:else if e.kind === "held"}
     {#if !e.wide}<span class="held" role="presentation" onfocusin={() => (picked = r.id)}>{@render held?.(r)}</span>{/if}
   {:else if e.kind === "collection"}
-    <button type="button" class="coll" aria-expanded={!!open[r.id]} onfocus={() => (picked = r.id)} onclick={() => (open[r.id] = !open[r.id])}>{open[r.id] ? "▾" : "▸"} {r.shown ?? r.value}</button>
+    <button type="button" class="coll" title={r.shown ?? r.value} aria-expanded={!!open[r.id]} onfocus={() => (picked = r.id)} onclick={() => (open[r.id] = !open[r.id])}>{open[r.id] ? "▾" : "▸"} {r.shown ?? r.value}</button>
   {:else}
-    <span class="read" class:mixed={r.mixed} class:alert={r.alert}>{r.mixed ? "(mixed)" : (r.shown ?? r.value)}</span>
+    {#if r.swatch && !r.mixed}<span class="swatch" style:background={r.swatch}></span>{/if}
+    <span class="read" class:mixed={r.mixed} class:alert={r.alert} title={whole(r)}>{r.mixed ? "(mixed)" : (r.shown ?? r.value)}</span>
   {/if}
+  {#if r.after}<button type="button" class="link after" title={r.after.title ?? r.after.label} onfocus={() => (picked = r.id)} onclick={() => ((picked = r.id), onlink?.(r.after!.to))}>{r.after.label}</button>{/if}
   {#if r.hint}<span class="hint" title={r.hint} aria-label={r.hint}>ⓘ</span>{/if}
   {#if r.suggested && !r.mixed && r.suggested.value !== r.value}
     <button type="button" class="sugg" title={r.suggested.why} onclick={() => commit(r, r.suggested!.value)}>suggested {optionLabel({ ...r, value: r.suggested.value })}</button>
@@ -279,7 +327,6 @@
 {/snippet}
 
 {#snippet row(r: GridRow)}
-  {@const mk = markOf(r)}
   {@const drop = !!droppable?.(r)}
   <div
     class="row"
@@ -288,6 +335,7 @@
     class:tall={r.editor.kind === "notes" || r.editor.kind === "pictures"}
     class:holds={(r.editor.kind === "held" && !r.editor.wide) || r.editor.kind === "choices"}
     class:warn={r.warn}
+    class:faint={fromElsewhere(r)}
     class:lit={drop}
     role="row"
     tabindex="-1"
@@ -296,19 +344,30 @@
     ondragover={(e) => drop && ondragrow?.(r, e)}
     ondrop={(e) => drop && ondroprow?.(r, e)}
   >
-    <span class="label" role="rowheader" title={r.label}>{r.label}</span>
+    <span class="label" role="rowheader" title={r.check ? `${r.label}: ${r.check.why}` : r.label}>{#if r.check}<span class="cdot" class:err={r.check.level === "error"} aria-label={r.check.level === "error" ? "Check finds an error" : "Check warns"}></span>{/if}{r.label}</span>
     <span class="value" role="gridcell">{@render value(r)}</span>
-    <span class="mark" title={mk?.title ?? ""}>{mk?.t ?? ""}</span>
   </div>
   {#if r.editor.kind === "combo" && dropped === r.id}
     {@const list = picksOf(r)}
     <!-- A drop-down over the rows (ruled 07:02: a list under the row took too much room), on the page's body, so the
          grid's scroll never cuts it off. -->
-    <div class="combolist" id="{comboId(r)}-list" role="listbox" aria-label="{r.label}: its list" style={popAt(anchor, 260)} use:portal>
+    <div class="combolist" id="{comboId(r)}-list" role="listbox" aria-label="{r.label}: its list" style={popAt(anchor, 260)} use:portal use:keepIn>
       {#each list as o, i (o.value)}
         <button type="button" role="option" id="{comboId(r)}-{i}" aria-selected={!r.mixed && o.value === r.value} class:on={!r.mixed && o.value === r.value} class:active={i === active} disabled={!!o.off} title={o.off ?? ""} tabindex="-1" onmousedown={(ev) => ev.preventDefault()} onclick={() => pickOne(r, o)}>{o.label}</button>
       {/each}
       {#if !list.length}<span class="nomatch">Nothing in its list matches: what's typed is kept.</span>{/if}
+    </div>
+  {/if}
+  {#if r.editor.kind === "colour" && swOpen === r.id}
+    <div class="swlist" role="listbox" aria-label="{r.label}: its list" style={popAt(swAnchor, 320)} use:portal use:keepIn bind:this={swList}>
+      {#each optionGroups(r.editor.options) as g, gi (gi)}
+        {#if g.name}<div class="swgroup">{g.name}</div>{/if}
+        {#each g.options as o (o.value)}
+          <button type="button" role="option" aria-selected={!r.mixed && o.value === r.value} class:on={!r.mixed && o.value === r.value} class:sub={!!g.name} disabled={!!o.off} title={o.off ?? o.label} onclick={() => ((swOpen = ""), commit(r, o.value))}>
+            {#if o.swatch}<span class="swatch" style:background={o.swatch}></span>{:else}<span class="swatch none"></span>{/if}<span>{o.label}</span>
+          </button>
+        {/each}
+      {/each}
     </div>
   {/if}
   {#if r.editor.kind === "held" && r.editor.wide}
@@ -319,7 +378,7 @@
   {/if}
 {/snippet}
 
-<div class="grid" role="grid" aria-label={label}>
+<div class="grid" role="grid" aria-label={label} use:dismiss={{ isOpen: () => !!swOpen, close: () => (swOpen = ""), also: () => [swList] }}>
   {#if of}
     <select class="of" value={of.value} aria-label="What it's of" onchange={(e) => onstep?.(e.currentTarget.value)}>
       {#each of.options as o (o.value)}<option value={o.value}>{o.label}</option>{/each}
@@ -338,10 +397,15 @@
       {#each ordered as r (r.id)}{@render row(r)}{/each}
     {:else}
       {#each cats as c (c)}
-        <button type="button" class="cat" aria-expanded={!folded[c]} onclick={() => (folded[c] = !folded[c])}>
-          <span class="tri">{folded[c] ? "▸" : "▾"}</span><span class="cname">{c}</span>{#if notes[c]}<span class="cnote">{notes[c]}</span>{/if}
-        </button>
-        {#if !folded[c]}
+        <!-- Rows of no category (a part's own settings, v0.9 E430) come under no heading, and don't fold. -->
+        {#if c}
+          {@const act = actions[c]}
+          <div class="cat" role="button" tabindex="0" aria-expanded={!folded[c]} onclick={() => (folded[c] = !folded[c])} onkeydown={(e) => (e.key === "Enter" || e.key === " ") && e.target === e.currentTarget && (e.preventDefault(), (folded[c] = !folded[c]))}>
+            <span class="tri">{folded[c] ? "▸" : "▾"}</span><span class="cname">{c}</span>{#if notes[c]}<span class="cnote">{notes[c]}</span>{/if}
+            {#if act}<button type="button" class="cact" title={act.title} disabled={act.off} onclick={(e) => (e.stopPropagation(), act.run())}>{act.label}</button>{/if}
+          </div>
+        {/if}
+        {#if !c || !folded[c]}
           {#each ordered.filter((r) => r.category === c) as r (r.id)}{@render row(r)}{/each}
         {/if}
       {/each}
@@ -352,11 +416,15 @@
     {#if refused && pickedRow && refused.id === pickedRow.id}
       <strong>{pickedRow.label}</strong>
       <p class="refused">{refused.why}</p>
-      <p class="cat-of">Category: {pickedRow.category}</p>
+      {#if pickedRow.category}<p class="cat-of">Category: {pickedRow.category}</p>{/if}
     {:else if pickedRow}
       <strong>{pickedRow.label}</strong>
       {#if pickedRow.why}<p>{pickedRow.why}</p>{/if}
-      <p class="cat-of">Category: {pickedRow.category}</p>
+      {#if pickedRow.check}<p class="cwhy" class:err={pickedRow.check.level === "error"}><span class="cdot" class:err={pickedRow.check.level === "error"}></span>{pickedRow.check.why}</p>{/if}
+      <!-- Where it's set (v0.9 E437): from elsewhere, said; set here, said, with Reset where it can go back. -->
+      {#if fromElsewhere(pickedRow)}<p class="from">From {pickedRow.from}</p>
+      {:else if pickedRow.from === "here"}<p class="from">Set here{#if resettable(pickedRow)}<button type="button" class="reset" title="Put it back to what it would be if it weren't set here" onclick={() => onreset?.(pickedRow.id)}>Reset</button>{/if}</p>{/if}
+      {#if pickedRow.category}<p class="cat-of">Category: {pickedRow.category}</p>{/if}
     {:else}
       <p class="cat-of">Pick a row: what it's for shows here.</p>
     {/if}
@@ -428,6 +496,25 @@
     font-weight: 700;
     text-align: left;
   }
+  .cat {
+    cursor: pointer;
+    user-select: none;
+  }
+  /* A category's own action (v0.9 E432): small, at its heading's right. */
+  .cact {
+    height: 20px;
+    padding: 0 6px;
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+    background: var(--button);
+    color: var(--text);
+    font-size: 11.5px;
+    font-weight: 400;
+  }
+  .cact:hover:not(:disabled) {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
   .tri {
     width: 12px;
     color: var(--text-3);
@@ -442,7 +529,7 @@
   }
   .row {
     display: grid;
-    grid-template-columns: minmax(90px, 40%) 1fr 16px;
+    grid-template-columns: minmax(90px, 40%) 1fr;
     align-items: center;
     height: 26px;
     padding: 0 6px 0 18px;
@@ -695,11 +782,93 @@
   .box .swatch {
     margin-left: 4px;
   }
+  /* A colour's box (v0.9 E435): plain until hovered, as every editor; its swatch, its words cut short, its ▾. */
+  .swbtn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1;
+    min-width: 0;
+    height: 20px;
+    padding: 0 4px 0 0;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font-size: 12px;
+    text-align: left;
+  }
+  .swtxt {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .caret {
+    flex: none;
+    font-size: 10px;
+    color: var(--text-3);
+  }
+  .swatch.none {
+    border-style: dashed;
+    background: transparent;
+  }
+  .value > .swatch {
+    margin-left: 4px;
+  }
+  /* A colour's list, its swatches beside each, under its headings (v0.9 E435). */
+  .swlist {
+    z-index: var(--z-popup);
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+    padding: 3px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    box-shadow: 0 6px 16px var(--shadow);
+    font-size: 12px;
+  }
+  .swlist button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+    height: 22px;
+    padding: 0 8px;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    background: none;
+    color: var(--text);
+    font-size: 12px;
+    text-align: left;
+    white-space: nowrap;
+  }
+  .swlist button.sub {
+    padding-left: 16px;
+  }
+  .swlist button:hover:not(:disabled) {
+    background: var(--hover);
+  }
+  .swlist button.on {
+    border-color: var(--accent);
+    font-weight: 600;
+  }
+  .swlist button:disabled {
+    color: var(--text-3);
+  }
+  .swgroup {
+    padding: 5px 8px 1px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-2);
+  }
+  /* Round, as a wire's and a supply's swatches are (v0.9 E435). */
   .swatch {
     width: 12px;
     height: 12px;
     border: 1px solid var(--line-strong);
-    border-radius: 2px;
+    border-radius: 50%;
     flex: none;
   }
   /* A selection row (ruled 06:46): its options plain, a box round only the one picked. */
@@ -765,10 +934,54 @@
   .coll {
     color: var(--text-2);
   }
-  .mark {
+  /* An action beside its value (v0.9 E441): after the editor, kept whole. */
+  .link.after {
+    flex: none;
+    max-width: none;
+  }
+  /* What Check says of a row (v0.9 E468): a little dot by its name, amber, red for an error; its why in the pane. */
+  .cdot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: 5px;
+    border-radius: 50%;
+    background: var(--warn);
+    vertical-align: middle;
+  }
+  .cdot.err {
+    background: var(--error);
+  }
+  .why .cwhy {
+    color: var(--warn) !important;
+  }
+  .why .cwhy.err {
+    color: var(--error) !important;
+  }
+  /* A setting from elsewhere (its device, its strip) reads faint (v0.9 E437). */
+  .row.faint .value {
+    opacity: 0.62;
+  }
+  .why .from {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-style: italic;
     color: var(--text-3);
-    font-size: 10px;
-    text-align: right;
+  }
+  .reset {
+    height: 20px;
+    padding: 0 8px;
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+    background: var(--button);
+    color: var(--text);
+    font-size: 11.5px;
+    font-style: normal;
+  }
+  .reset:hover {
+    border-color: var(--accent);
+    color: var(--accent);
   }
   .hint {
     color: var(--text-3);

@@ -10,7 +10,7 @@
 export interface GridOption {
   value: string;
   label: string;
-  /** A swatch's colour, for a colour editor (any CSS colour). */
+  /** A swatch's colour, for a colour editor (any CSS background: a colour, or green-yellow's two halves, v0.9 E435). */
   swatch?: string;
   /** Why it can't be picked, where it can't: shown greyed, with this on hover. */
   off?: string;
@@ -45,6 +45,7 @@ export type GridEditor =
   | { kind: "choices"; options: GridOption[] }
   /** Steps along a bar (*Size*, 2.5 to 35 mm²). */
   | { kind: "steps"; options: GridOption[]; unit?: string }
+  /** A colour picked from a list, its swatch at rest and beside each in its list (v0.9 E435, as a supply's), under headings. */
   | { kind: "colour"; options: GridOption[] }
   /**
    * A combo (v0.9 E414, E415, ruled 25 Dec 2026, 06:26): typed as any figure or words, or picked from its list, a list
@@ -96,8 +97,8 @@ export interface GridRow {
   shown?: string;
   editor: GridEditor;
   /**
-   * Where it's set: *here* (■, the thing's own), or where it comes from (□: *the strip's*, *a rule's*, *its device's*),
-   * said on hover. Unset: neither mark.
+   * Where it's set: *here* (the thing's own: the pane says so, with *Reset*), or where it comes from (*the strip's*, *a
+   * rule's*, *its device's*: it reads faint, and the pane says where from), v0.9 E437. Unset: neither.
    */
   from?: string;
   /** Several picked, and they differ on it. */
@@ -111,10 +112,39 @@ export interface GridRow {
   marks?: GridMark[];
   /** Indented under the row before (a collection's rows, a stacked level's). */
   indent?: boolean;
+  /**
+   * An action done in place beside its value (v0.9 E441: *Fit to sheet* beside a plant view's *Width*, one row not two):
+   * its `to` said back as a link's is.
+   */
+  after?: { label: string; to: string; title?: string };
+  /** A swatch before a read value (a lamp's colour its device sets, v0.9 E435): any CSS background. */
+  swatch?: string;
   /** A value that's a fault (*over Q1-5 by 10.3 mm*, v0.9 E410): shown in the error colour. */
   alert?: boolean;
   /** A value still to set before it's checked (*AC, DC or Either*, v0.9 E415): its label and hint in amber. */
   warn?: boolean;
+  /**
+   * What Check says of it (v0.9 E468, ruled 16:56 and 16:59): a small dot by its name, amber for a warning, red for an
+   * error, its why in the pane when the row's picked.
+   */
+  check?: { level: "warning" | "error"; why: string };
+}
+
+/**
+ * Check's findings marked on the rows they're about (v0.9 E468): a finding on one of `ids` that names a setting (`field`)
+ * marks that row, an error over a warning; information marks nothing.
+ */
+export function withChecks(rows: GridRow[], findings: readonly { level: "error" | "warning" | "info"; message: string; ids: string[]; field?: string }[], ids: readonly string[]): GridRow[] {
+  const on = findings.filter((f) => f.field && f.level !== "info" && f.ids.some((i) => ids.includes(i)));
+  if (!on.length) return rows;
+  const mark = (r: GridRow): GridRow => {
+    const fs = on.filter((f) => f.field === r.id);
+    const rows2 = r.editor.kind === "collection" ? { editor: { kind: "collection" as const, rows: r.editor.rows.map(mark) } } : {};
+    if (!fs.length) return { ...r, ...rows2 };
+    const worst = fs.some((f) => f.level === "error") ? "error" : "warning";
+    return { ...r, ...rows2, check: { level: worst, why: fs.filter((f) => f.level === worst).map((f) => f.message).join(" · ") } };
+  };
+  return rows.map(mark);
 }
 
 /** A category's heading: its name, and a note at its right (*the strip's*, *0V 4*). */

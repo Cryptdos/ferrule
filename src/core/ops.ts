@@ -263,6 +263,20 @@ export function rotateElements(project: Project, pageId: string, ids: string[]):
   updateZones(page);
 }
 
+/**
+ * Parts given a turn (v0.9 E440: *Rotation*, a drop-down of the turns a thing takes), each to the nearest it takes; a
+ * link end turned so stays as turned, as R does (v0.7 E3). What doesn't turn is left.
+ */
+export function setRotation(project: Project, pageId: string, ids: string[], rot: Rotation): void {
+  const page = getPage(project, pageId);
+  for (const el of ids.map((id) => getElement(page, id))) {
+    if (!canRotate(el) || el.rot === allowedRotation(el.symbol, rot)) continue;
+    el.rot = allowedRotation(el.symbol, rot);
+    if (el.symbol === "link") el.params.turned = true;
+  }
+  updateZones(page);
+}
+
 /** A link end turned by hand points along its wire again, and follows it from now on (v0.7 E3). */
 export function followWire(project: Project, pageId: string, id: string): void {
   const page = getPage(project, pageId);
@@ -405,6 +419,24 @@ export function labelWidthFor(label: string, project?: Pick<Project, "plant" | "
   const lines = (project ? resolveFields(label, project as Project) : label).split("\n");
   // Measured at 2.5 mm, as it was before tags went to 2.3 (v0.8 E153): a label's wrap doesn't change with the tags.
   return Math.ceil(Math.max(...lines.map((l) => textWidth(l.trim(), textUnits("note")))) + 0.5);
+}
+
+/**
+ * A part's settings set here taken off (v0.9 E437, *Reset*): each back to its kind's default or what it follows, as if
+ * never set; anything that hangs on a setting (a rail's wires' colour, a terminal's block) follows as a change would.
+ */
+export function clearParams(project: Project, pageId: string, id: string, keys: string[]): void {
+  const el = getPage(project, pageId).elements.find((e) => e.id === id);
+  if (!el) throw new OpError("Not found");
+  // Set to its default first, so what follows a change (a terminal taken off with its wires, a block refitted) follows.
+  const def = getSymbol(el.symbol);
+  const dflt: Record<string, ParamValue> = {};
+  for (const k of keys) {
+    const p = def?.params.find((x) => x.key === k);
+    if (p && p.default !== undefined && el.params[k] !== undefined) dflt[k] = p.default;
+  }
+  if (Object.keys(dflt).length) updateElement(project, pageId, id, { params: dflt });
+  for (const k of keys) delete el.params[k];
 }
 
 export function updateElement(project: Project, pageId: string, id: string, patch: ElementPatch): void {

@@ -56,7 +56,8 @@ describe("E290: a page is a heading and four blocks", () => {
     const order = ['let c = "Description";', 'c = "Electrical";', 'c = "Size and print";', 'category: "Used by"'].map((s) => page.indexOf(s));
     expect(order.every((i) => i > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    expect(page).toContain("<PropGrid rows={gridRows}");
+    // The rows a device leaves unset marked since v0.9 E468.
+    expect(page).toContain("<PropGrid rows={unsetMarked}");
     expect(page).toContain('if (usedCount !== undefined) out["Used by"] = String(usedCount);');
     expect(win).toContain("usedCount={usedRows.length}");
   });

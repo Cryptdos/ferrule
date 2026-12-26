@@ -18,7 +18,7 @@
   import TermRail3d from "./TermRail3d.svelte";
   import { gridMerged } from "../../core/grid";
   import { CONN_LABELS, CONNS, railTakes, railTitle, railView, tableLanes, tableRows, type LaneCell, type TableRow } from "../../core/termtable";
-  import { applyBlockRow, applyStripRow, blockMarks, blockNotes, blockRows, stripDefault, stripRows } from "../../core/termpage";
+  import { applyBlockRow, applyStripRow, blockMarks, blockNotes, blockRows, stripDefault, stripRows, BLOCK_RESETS, resetBlockRow } from "../../core/termpage";
   import { addCovers, addStripJumper, addStripPiece, blocksForNumbers, generateFromNumbers, moveStripPieces, newStripOnRail, placeNumbers, removeStripJumper, removeStripPieces, setJumperSlot, setJumperSpan, setStripDefault, setStripGap, splitIntoCommon, stripInNumberOrder, takeNumberOff, toggleJumperTooth } from "../../core/ops";
   import { jumperChannels, jumperProblem, jumperSide, jumperSideOf, sideWords } from "../../core/jumpers";
   import { cellOffers, dropSaid, generatedBlocks, numberGoes, stripNumbers, type GeneratedBlock, type NumberTarget, type StripNumber } from "../../core/termnums";
@@ -844,6 +844,8 @@
                 of={!showStrip && pickedBlocks.length > 1 ? { value: pickedBlocks[0]!.id, options: pickedBlocks.map((b) => ({ value: b.id, label: blockLabel(b.id) })) } : null}
                 onstep={(id) => (picked = [id])}
                 onchange={onGrid}
+                onreset={showStrip ? undefined : (id) => apply((p) => resetBlockRow(p, at().page, at().rail, strip, pickedBlocks.map((b) => b.id), id))}
+                canReset={(r) => BLOCK_RESETS.has(r.id)}
                 label={showStrip ? `Strip ${strip}'s settings` : "The block's page"}
               />
             </div>

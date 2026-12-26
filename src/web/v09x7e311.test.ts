@@ -21,11 +21,13 @@ describe("E311: several of one kind, every setting they have, (mixed) where they
     expect(s).toContain("...(alike ? {} : { mixed: true })");
     const p = src("Props.svelte");
     const many = p.slice(p.indexOf("function changeMany("), p.indexOf("/** Their label, where each shows one as one does. */"));
-    expect(many.match(/editor\.apply\(/g)?.length).toBe(1);
+    // One apply a change, over them all: each branch returns its one (v0.9 E438 adds a branch for each kind of row).
+    expect(many.match(/editor\.apply\(/g)?.length).toBe(many.match(/return editor\.apply\(/g)!.length + 1);
+    expect(many).toContain("ids.forEach(");
   });
   test("Properties shows it for several of one kind; a terminal's strip is no one-off now", () => {
     const p = src("Props.svelte");
-    expect(p).toContain("sameKind ? sharedRows(editor.project, sel) : []");
+    expect(p).toContain("const shared = sameKind ? sharedRows(proj, sel) : [];");
     expect(p).toContain('label="What they have in common"');
     expect(p).not.toContain("Show the strip identifier beside them");
     // Its jumper went with v0.9 E398: a jumper is the strip's.

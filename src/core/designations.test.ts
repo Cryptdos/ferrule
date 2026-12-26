@@ -2,8 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { FERRULE_LETTERS, OPERATOR_LETTERS, isLetteredTag, lettered, partLetters } from "./designations";
 
 describe("v0.9 E288: Ferrule's own letters, one set", () => {
-  test("R a relay and a timer, C a contactor, TX a transformer, SKT a socket, E anything earth, B a button", () => {
-    expect(FERRULE_LETTERS).toMatchObject({ relay: "R", timer: "R", contactor: "C", transformer: "TX", socket: "SKT", earth: "E", pushButton: "B" });
+  test("R a relay, T a timer (v0.9 E442), C a contactor, TX a transformer, SKT a socket, E anything earth, B a button", () => {
+    expect(FERRULE_LETTERS).toMatchObject({ relay: "R", timer: "T", contactor: "C", transformer: "TX", socket: "SKT", earth: "E", pushButton: "B" });
   });
   test("IEC's kept where it reads well: Q an isolator, F every protective device, P a lamp, X a terminal, W a busbar, S a selector", () => {
     expect(FERRULE_LETTERS).toMatchObject({ isolator: "Q", fuse: "F", breaker: "F", lamp: "P", terminal: "X", busbar: "W", cable: "W", selector: "S" });

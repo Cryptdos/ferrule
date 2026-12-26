@@ -27,11 +27,12 @@ export type SymbolKind =
 
 /**
  * Each kind's letters (v0.9 E288). R and C are Ferrule's, not IEC's (which has R for restricting and C for storing):
- * a resistor or battery symbol, if ever added, takes another. A controller and its modules are A (R16), set apart.
+ * a resistor or battery symbol, if ever added, takes another. A controller and its modules are A (R16), set apart. A
+ * timer is T (v0.9 E442, ruled 25 Dec 2026, 15:37, turning round E288's R): read at a glance, R1-12 a relay, T1-12 a timer.
  */
 export const FERRULE_LETTERS: Record<SymbolKind, string> = {
   relay: "R",
-  timer: "R",
+  timer: "T",
   contactor: "C",
   isolator: "Q",
   fuse: "F",

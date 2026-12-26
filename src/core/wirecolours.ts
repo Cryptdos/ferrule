@@ -42,6 +42,15 @@ export function coreCss(code: string | undefined): string[] {
 }
 
 /**
+ * A core colour as a swatch's CSS background (v0.9 E435): its colour, or its two halves side by side (green-yellow);
+ * undefined where it has none.
+ */
+export function swatchCss(code: string | undefined): string | undefined {
+  const css = coreCss(code);
+  return css.length === 2 ? `linear-gradient(90deg, ${css[0]} 50%, ${css[1]} 50%)` : css[0];
+}
+
+/**
  * A colour code as we write it: each two-letter colour with a capital
  * first letter ("BU" → "Bu", "gnye" → "GnYe"). Anything that isn't made of
  * two-letter colour codes is kept as typed.

@@ -289,6 +289,16 @@
     return out;
   });
 
+  /**
+   * What Simulate reads and isn't set, as its head's amber chip says (*Draw not set*), marked on its row too (v0.9 E468,
+   * ruled 16:56, on mock-up 08): a little warning dot by its name, its why in the pane, as Check warns of it.
+   */
+  const unsetMarked = $derived.by((): GridRow[] => {
+    const d = dev;
+    if (!d) return gridRows;
+    const unset = new Map(deviceChips(d, d.kind).filter((c) => c.unset).map((c) => [c.key, c.label]));
+    return gridRows.map((r) => (unset.has(r.id) ? { ...r, check: { level: "warning" as const, why: `${unset.get(r.id)} isn't set: Simulate reads it, and Check warns of a part with it unset` } } : r));
+  });
   const gridRows = $derived.by((): GridRow[] => {
     const d = dev;
     if (!d) return [];
@@ -447,8 +457,11 @@
         add({ id: "ownPlate", category: c, label: "Has its own legend plate", value: d.ownPlate ? "1" : "0", editor: { kind: "tick" }, why: "Ticked: it comes with its own legend plate, its width and height its face. Its words are drawn on its face, nothing is added round it, and no plate is made for it in the export", ...(d.ownPlate ? { from: "here" } : {}) });
         add({ id: "mountingDoor", category: c, label: "Mounting", value: "Door", editor: { kind: "read" }, why: "A lamp, push button or selector is a door device by its part" });
       } else {
-        // Its cut-out (v0.9 E5, E6): any part of it through a door or a side takes it; empty, none is set.
-        add({ id: "cutout", category: c, label: "Cut-out", value: d.cutout ?? "", editor: { kind: "combo", options: listOf("cutout"), placeholder: "22.5, or 92 x 92" }, why: "Set, a part of it through a door or a side has this cut-out, drawn inside its face and read by the label plates, the pack and Check; for an isolator, its door handle's. Empty, none: Check says so where it's through a door or a side", ...(set(d.cutout) ? { from: "here" } : {}) });
+        // Its cut-out (v0.9 E5, E6): any part of it through a door or a side takes it; empty, none is set. Only on what can go
+        // through (v0.9 E441: not a relay's): plant, an isolator, a socket, a panel switch, any kind, or one offered for a door;
+        // one set before on anything else stays, warned.
+        const through = !d.kind || ["plant", "isolator", "plugSocket", "panelSwitch"].includes(d.kind) || (d.mounting ?? []).includes("door");
+        if (through || set(d.cutout)) add({ id: "cutout", category: c, label: "Cut-out", ...(through ? {} : { warn: true, hint: `A ${kindName(d).toLowerCase()} doesn't go through a door or a side: kept from before` }), value: d.cutout ?? "", editor: { kind: "combo", options: listOf("cutout"), placeholder: "22.5, or 92 x 92" }, why: "Set, a part of it through a door or a side has this cut-out, drawn inside its face and read by the label plates, the pack and Check; for an isolator, its door handle's. Empty, none: Check says so where it's through a door or a side", ...(set(d.cutout) ? { from: "here" } : {}) });
         // How it can be mounted (v0.9 E3, ticks): placed one of the ways ticked; with more than one, where it's put.
         const mWhy = "DIN rail: placed on a rail, turned on an upright one. Backplate: screwed down where it's put, clear of rails. Door: offered for a door. None ticked: placed as before";
         add({
@@ -785,7 +798,7 @@
   {#if error}<p class="error">{error}</p>{/if}
   {#key (lib ? "lib:" : "") + dev.id}
     <div class="devgrid" bind:this={page}>
-      <PropGrid rows={gridRows} notes={catNotes} onchange={change} onlink={link} onpicture={picture} held={heldEditor} label="Device" />
+      <PropGrid rows={unsetMarked} notes={catNotes} onchange={change} onlink={link} onpicture={picture} held={heldEditor} label="Device" />
     </div>
     {#if !lib && editor.project.useDeviceLibrary !== false}
       <p class="hint foot">Notes and pictures are kept with its library device: the Library tab.</p>

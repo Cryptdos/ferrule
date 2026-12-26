@@ -16,7 +16,8 @@
   import type { Snippet } from "svelte";
 
   /** `bare`: held in a row of the property grid (v0.9 E414), its label the row's, on one line, plain until hovered (06:46). */
-  let { editor, keys, devices, kind, after, bare = false }: { editor: Editor; keys: string[]; /** Each one's device, by id. */ devices: (string | undefined)[]; kind: string; after?: Snippet; bare?: boolean } = $props();
+  /** `noNew`: its *New…* is in its category's heading (v0.9 E432), not beside it. */
+  let { editor, keys, devices, kind, after, bare = false, noNew = false }: { editor: Editor; keys: string[]; /** Each one's device, by id. */ devices: (string | undefined)[]; kind: string; after?: Snippet; bare?: boolean; noNew?: boolean } = $props();
 
   const mixed = $derived(!devices.every((d) => d === devices[0]));
   const dev = $derived(mixed ? undefined : deviceById(editor.project, devices[0]));
@@ -50,9 +51,9 @@
   {#if !bare}<span class="lab">Device</span>{/if}
   <span class="line">
     <button type="button" class="box" class:unset={!dev && !mixed} bind:this={box} aria-haspopup="listbox" aria-expanded={open} onclick={show} title={keys.length > 1 ? "The real device they are: given to them all" : "The real device it is: its size, what it takes and draws, what it sets on the part"}>
-      <span class="txt">{mixed ? "(mixed)" : (dev?.name ?? "none yet")}</span><span class="caret">▾</span>
+      <span class="txt" title={mixed ? "(mixed)" : (dev?.name ?? "none yet")}>{mixed ? "(mixed)" : (dev?.name ?? "none yet")}</span><span class="caret">▾</span>
     </button>
-    <button type="button" onclick={() => newDevice(editor, keys)} title={dev ? "A new device, a copy of this one with the part's own terminals and settings over it, opened to be named" : "A device made from the part as it's drawn, and given to it: it opens in the Devices window, its name ready to type over"}>New…</button>
+    {#if !noNew}<button type="button" onclick={() => newDevice(editor, keys)} title={dev ? "A new device, a copy of this one with the part's own terminals and settings over it, opened to be named" : "A device made from the part as it's drawn, and given to it: it opens in the Devices window, its name ready to type over"}>New…</button>{/if}
   </span>
   {#if (dev && !bare) || after}
     <span class="under">

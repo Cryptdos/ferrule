@@ -4,13 +4,14 @@
  * short choices a selection row, a longer list a drop-down, on or off a tick, a free figure a number, words a text; a
  * value from a list grown from the project (a rating, a strip, a cable) a combo, typed or picked. What its device sets is
  * read only, □ from its device, and where it changes its terminals and the part's drawn otherwise, said in amber (R46,
- * R48); what doesn't apply as it's set is read only, as it reads then. Several picked: `gridMerged` over each one's rows,
+ * R48); what doesn't apply as it's set isn't shown, but warned where set before (v0.9 E441). Several picked: `gridMerged` over each one's rows,
  * *(mixed)* where they differ (P18). The grid knows nothing of parts: this is where a part's rows are made.
  */
 import { partDriven } from "./drives";
 import type { GridOption, GridRow } from "./grid";
 import type { Element, ParamValue, Project } from "./model";
-import { isBar, paramApplies, requireSymbol, type ParamDef } from "./symbols";
+import { HIGHLIGHT_COLOURS, isBar, paramApplies, requireSymbol, type ParamDef } from "./symbols";
+import { swatchCss } from "./wirecolours";
 import { drivenText } from "./drives";
 
 /** A row's id for a setting of its kind's. */
@@ -27,6 +28,14 @@ export function chooserFor(options: GridOption[]): GridRow["editor"] {
   const fits = options.length <= 5 && options.reduce((n, o) => n + o.label.length * 7 + 16, 0) <= 125;
   return fits ? { kind: "choices", options } : { kind: "select", options };
 }
+
+/**
+ * The setting that decides a part's letters (v0.9 E430, E288): a coil's *Type* (R, C, T), a push button's head (B, ES),
+ * an isolator's function (Q, F, C) and what works a contact (TS, PS…). In Properties it heads *Tag and text*, as the
+ * tag follows it (mock-up 01); undefined where nothing does.
+ */
+const LETTER_KEYS: Record<string, string> = { coil: "type", pushbutton: "head", isolator: "function", contact: "operatedBy" };
+export const letterKey = (el: Pick<Element, "symbol">): string | undefined => LETTER_KEYS[el.symbol];
 
 /** The settings shown for a part, as its Properties have always shown them: not hidden, and not where they say they aren't. */
 export function shownParams(el: Element, project: Project): ParamDef[] {
@@ -84,6 +93,24 @@ export function smallRange(p: ParamDef, el: Element, held?: ParamValue): GridOpt
   return figs.sort((a, b) => a - b).map((n) => ({ value: String(n), label: String(n) }));
 }
 
+/**
+ * A colour setting's swatch (v0.9 E435): a lamp's or a rail's core colour as its code draws, a highlight's as it's
+ * drawn; undefined where a setting isn't a colour or the choice has none (*None*).
+ */
+export function paramSwatch(el: Pick<Element, "symbol">, p: Pick<ParamDef, "key">, value: string): string | undefined {
+  if (p.key !== "colour") return undefined;
+  if (el.symbol === "highlight") return HIGHLIGHT_COLOURS.find((c) => c.value === value)?.css;
+  return swatchCss(value);
+}
+/** A colour setting is the grid's colour editor (v0.9 E435): its list shows each choice's swatch, as a supply's does. */
+const colourEditor = (el: Pick<Element, "symbol">, p: ParamDef, options: GridOption[]): GridRow["editor"] => ({ kind: "colour", options: options.map((o) => ({ ...o, ...(paramSwatch(el, p, o.value) ? { swatch: paramSwatch(el, p, o.value) } : {}) })) });
+
+/**
+ * Whether a part's setting is set here (v0.9 E437, E441): held, and not its kind's default, as a part's settings start at
+ * their defaults (so one at its default isn't *set here*, and has nothing for *Reset* to put back).
+ */
+export const setHere = (el: Pick<Element, "params">, p: Pick<ParamDef, "key" | "default">): boolean => el.params[p.key] !== undefined && String(el.params[p.key]) !== String(p.default ?? "");
+
 /** A setting's value as the grid holds it: a tick's *1* or *0*, the rest as written. */
 const asGrid = (p: ParamDef, v: ParamValue) => (p.type === "bool" ? (v === true ? "1" : "0") : String(v ?? ""));
 
@@ -109,12 +136,15 @@ export function paramRows(project: Project, el: Element, category: string): Grid
     const base = { id: paramId(p.key), category, label, ...(p.help ? { why: p.help } : {}) };
     const optionLabel = (x: ParamValue) => p.options?.find((o) => o.value === String(x))?.label;
     if (!paramApplies(p, el, project)) {
-      out.push({ ...base, value: "", shown: optionLabel(p.fixed ?? "") ?? p.fixed ?? "–", editor: { kind: "read" }, why: `Doesn't apply to this ${def.name.toLowerCase()} as it's set` });
+      // What can't be set and tells nothing isn't shown (v0.9 E441, ruled 16:49 and 16:51). One that says where it comes from
+      // (*From its device*) still tells that; one set before that no longer applies stays, warned, as a device's does (E415).
+      if (p.fixed !== undefined && /^from /i.test(String(p.fixed))) out.push({ ...base, value: "", shown: String(p.fixed), editor: { kind: "read" }, why: `${p.fixed}, as it's set` });
+      else if (setHere(el, p) && String(el.params[p.key]) !== String(p.fixed ?? "")) out.push({ ...base, value: "", shown: optionLabel(p.fixed ?? "") ?? p.fixed ?? "–", editor: { kind: "read" }, warn: true, hint: `Set before, it doesn't apply to this ${def.name.toLowerCase()} as it's set now`, why: `Doesn't apply to this ${def.name.toLowerCase()} as it's set: kept from before` });
       continue;
     }
     if (el.symbol === "lamp" && p.key === "colour" && dev?.colour) {
       // A lamp's device sets its colour (v0.8 E264, R46): its own is kept under it.
-      out.push({ ...base, value: dev.colour, shown: `${optionLabel(dev.colour) ?? dev.colour} (its device's)`, editor: { kind: "read" }, from: "its device", why: `Its device's colour, set in Devices; its own (${String(v)}) is kept, and back if the device's is cleared or the device changed` });
+      out.push({ ...base, value: dev.colour, shown: `${optionLabel(dev.colour) ?? dev.colour} (its device's)`, editor: { kind: "read" }, ...(paramSwatch(el, p, dev.colour) ? { swatch: paramSwatch(el, p, dev.colour) } : {}), from: "its device", why: `Its device's colour, set in Devices; its own (${String(v)}) is kept, and back if the device's is cleared or the device changed` });
       continue;
     }
     const dv = driven.get(p.key);
@@ -132,12 +162,12 @@ export function paramRows(project: Project, el: Element, category: string): Grid
       });
       continue;
     }
-    const from = el.params[p.key] !== undefined ? { from: "here" } : {};
+    const from = setHere(el, p) ? { from: "here" } : {};
     if (p.type === "bool") {
       out.push({ ...base, value: asGrid(p, v), editor: { kind: "tick" }, ...from });
     } else if (p.type === "select") {
       const options = (p.optionsFor?.(el) ?? p.options ?? []).map((o) => ({ value: o.value, label: o.label }));
-      out.push({ ...base, value: String(v), editor: chooserFor(options), ...from });
+      out.push({ ...base, value: String(v), editor: p.key === "colour" ? colourEditor(el, p, options) : chooserFor(options), ...from });
     } else if (p.type === "number") {
       const figs = smallRange(p, el, v);
       out.push({ ...base, value: String(Number(v)), editor: figs ? { kind: "choices", options: figs } : { kind: "number", min: p.min, max: p.max, step: p.step?.(el) ?? 1, live: true }, ...from });
@@ -172,18 +202,18 @@ export function sharedParamDefs(project: Project, sel: Element[]): ParamDef[] {
  * differ (an empty box's placeholder, a drop-down's first line, a half-ticked box, a selection row with none picked), the
  * choices those valid for every one of them. A change sets it on them all, as one undo (the caller's).
  */
-export function sharedRows(project: Project, sel: Element[], category = "Part"): GridRow[] {
+export function sharedRows(project: Project, sel: Element[], category = ""): GridRow[] {
   if (!sel.length) return [];
   const first = sel[0]!;
   return sharedParamDefs(project, sel).map((p) => {
     const vs = sel.map((el) => el.params[p.key] ?? p.default);
     const alike = vs.every((v) => String(v) === String(vs[0]));
-    const base = { id: paramId(p.key), category, label: p.labelFor?.(first) ?? p.label, value: alike ? asGrid(p, vs[0]!) : "", ...(alike ? {} : { mixed: true }), ...(p.help ? { why: p.help } : {}), ...(sel.some((el) => el.params[p.key] !== undefined) ? { from: "here" } : {}) };
+    const base = { id: paramId(p.key), category, label: p.labelFor?.(first) ?? p.label, value: alike ? asGrid(p, vs[0]!) : "", ...(alike ? {} : { mixed: true }), ...(p.help ? { why: p.help } : {}), ...(sel.some((el) => setHere(el, p)) ? { from: "here" } : {}) };
     if (p.type === "bool") return { ...base, editor: { kind: "tick" as const } };
     if (p.type === "select") {
       const each = p.optionsFor ? sel.map((el) => new Set(p.optionsFor!(el).map((o) => o.value))) : [];
       const options = (p.optionsFor?.(first) ?? p.options ?? []).filter((o) => each.every((x) => x.has(o.value))).map((o) => ({ value: o.value, label: o.label }));
-      return { ...base, editor: chooserFor(options) };
+      return { ...base, editor: p.key === "colour" ? colourEditor(first, p, options) : chooserFor(options) };
     }
     if (p.type === "number") {
       const figs = smallRange(p, first, vs.find((v) => !smallRange(p, first)?.some((o) => o.value === String(v))));

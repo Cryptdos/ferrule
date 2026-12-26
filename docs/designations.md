@@ -15,7 +15,8 @@ Ferrule tags every part with its letters followed by where it's drawn, its sheet
 
 | Part | Letters | Why |
 |---|---|---|
-| Relay, and a timer relay (a coil and its contacts) | **R** | *Parts from IEC* (K). R reads as a relay straight away, as it does on the drawings Ferrule's readers see. A timer relay is a relay, as IEC's K had both |
+| Relay (a coil and its contacts) | **R** | *Parts from IEC* (K). R reads as a relay straight away, as it does on the drawings Ferrule's readers see |
+| Timer relay (a coil and its contacts) | **T** | *Parts from IEC* (K, a relay's). T reads as a timer at a glance (v0.9 E442, ruled 25 Dec 2026, turning round E288's R): T alone wasn't taken, TX being a transformer and TS a temperature switch |
 | Contactor (its coil, its main contacts and its auxiliaries) | **C** | *Parts from IEC* (Q). C reads as a contactor |
 | Isolator / switch-disconnector | **Q** | IEC's, kept: it reads well enough. I is barred (it reads as a 1) and S is for switches worked by hand |
 | Fuse | **F** | IEC's: protecting |

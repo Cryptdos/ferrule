@@ -4,10 +4,11 @@
   const where = (pg: { number: number; title: string; surface?: true }) => (pg.surface ? pg.title : sheetName(pg).toLowerCase());
   import { panOf, panSeats, seatOf } from "../../core/pan";
   import { canStand, isGeneric, standingOn, standsFor } from "../../core/stands";
-  import { gaItemName } from "../../core/ga";
+  import { gaItemName, gaTurn } from "../../core/ga";
   import FieldInput from "./FieldInput.svelte";
   import PropGrid from "./PropGrid.svelte";
-  import { gridMerged, type GridOption, type GridRow } from "../../core/grid";
+  import Icon from "./Icon.svelte";
+  import { gridMerged, type GridOption, type GridRow, withChecks } from "../../core/grid";
   import { chooserFor } from "../../core/partpage";
   import { placedStrips } from "../../core/strips";
   import { applyPlacedStripRow, placedStripRows } from "../../core/termpage";
@@ -170,9 +171,8 @@
       ...extra,
     });
 
-    // *Part*: where it's edited, and what it's of.
-    let c = "Part";
-    if (ip.id !== page.id) add({ id: "editedOn", category: c, label: "Edited on", value: where(ip), editor: { kind: "read" }, why: `It's on ${where(ip)}: changes are made there` });
+    // What it's of, under no heading (v0.9 E430): no *Part* group, as the head says what it is and where it's edited.
+    let c = "";
     if (it.kind === "device" && it.refs?.length) {
       // Its parts on the schematic, each a link to it (a coil's contacts are so, v0.9 E414).
       const refs = it.refs;
@@ -254,7 +254,7 @@
     if (it.kind === "dim" && it.dim) {
       c = "Dimension";
       const dim = it.dim;
-      add({ id: "dimStyle", category: c, label: "Style", value: dim.style, editor: { kind: "choices", options: [gopt("chain", "Chain"), gopt("baseline", "Baseline")] }, why: "Chain: the gaps along a run. Baseline: each distance from the first point" });
+      add({ id: "dimStyle", category: c, label: "Style", value: dim.style, editor: chooserFor([gopt("chain", "Chain"), gopt("baseline", "Baseline")]), why: "Chain: the gaps along a run. Baseline: each distance from the first point" });
       add({ id: "dimSays", category: c, label: "Measures", value: `${dim.axis === "h" ? "Horizontal" : "Vertical"}, ${dim.points.length} points, ${dim.points.filter((p) => p.item).length} on items`, editor: { kind: "read" }, why: "It follows the items it's on when they move. Drag it to move its line" });
     }
     if (it.kind === "label") labelPlateRows(it, add);
@@ -413,8 +413,9 @@
         add(mm("h", c, "Height", it.h, { why: dragWhy }));
       }
     }
-    // *Look*: its turn, as R does. No Rotate on a door device (v0.8 E189): its legend's side is its Legend.
-    if (turns(it)) add({ id: "rotate", category: "Look", label: "Rotation", value: "Rotate (R)", editor: { kind: "link", to: "rotate", act: true }, why: "Turn it a quarter, as R does" });
+    // *Look*: its turn, a drop-down of the turns it takes (v0.9 E440: 0° or 90°, as R turns it a quarter and back); none on
+    // a door device (v0.8 E189: its legend's side is its Legend), nor on what doesn't turn.
+    if (turns(it)) add(rotationRow([it]));
     return out;
   }
 
@@ -487,9 +488,15 @@
   const manyGaRows = $derived.by((): GridRow[] => {
     if (items.length < 2 || !page.ga) return [];
     const shared = gridMerged(items.map(gaRowsOf)).filter((r) => r.id !== "editedOn");
-    return [...shared, ...(items.every(turns) ? [{ id: "rotate", category: "Look", label: "Rotation", value: "Rotate (R)", editor: { kind: "link" as const, to: "rotate", act: true }, why: "Turn each a quarter, as R does" }] : [])];
+    return [...shared, ...(items.every(turns) ? [rotationRow(items)] : [])];
   });
 
+  /** Their *Rotation* (v0.9 E440): 0° or 90°, (mixed) where several differ. */
+  function rotationRow(its: GaItem[]): GridRow {
+    const at = its.map((it) => gaTurn(editor.project, it));
+    const alike = at.every((t) => t === at[0]);
+    return { id: "rotation", category: "Look", label: "Rotation", value: alike ? String(at[0]) : "", ...(alike ? {} : { mixed: true }), editor: { kind: "select", options: [gopt("0", "0°"), gopt("90", "90°")] }, why: "Its turn on the surface, a quarter at a time: R turns it a quarter and back too" };
+  }
   /** A row changed on one item: where it's kept, as each box of Panel's Properties did. Called inside `editor.apply`. */
   function gaChangeOn(p: Project, it: GaItem, id: string, value: string) {
     const pid = ip.id;
@@ -497,6 +504,8 @@
     const set = (patch: Parameters<typeof updateGaItem>[3]) => updateGaItem(p, pid, it.id, patch);
     // Its legend plate, from the project as it now is, so several picked each keep their own.
     const lp = (patch: NonNullable<GaItem["legendPlate"]>) => set({ legendPlate: { ...(p.pages.find((pg) => pg.id === pid)?.gaItems?.find((g) => g.id === it.id)?.legendPlate ?? {}), ...patch } });
+    // Its turn (v0.9 E440): a quarter, only where it isn't at the turn picked already.
+    if (id === "rotation") return void (Number(value) !== gaTurn(p, it) && rotateGaItems(p, pid, [it.id]));
     switch (id) {
       case "letter":
         return set({ letter: value });
@@ -628,6 +637,16 @@
         return editor.apply((p) => rotateGaItems(p, pid, [it.id]));
     }
   }
+  /**
+   * What a placed item is, for its head (v0.9 E430): its kind, and with a part's or a generic part's name after it as a
+   * fly-out's is (*Device: R1-30*, P9).
+   */
+  function headOf(it: GaItem): string {
+    const kind = it.kind === "rail" ? `DIN rail ${railNumber(ip, it)}` : it.kind === "trunking" ? "Trunking" : it.kind === "earthbar" ? "Earth bar" : it.kind === "assembly" ? "Pan assembly" : it.kind === "label" ? "Label plate" : it.kind === "dim" ? "Dimension" : it.kind === "detail" ? `Detail ${it.letter ?? ""}` : it.kind === "frame" ? (it.surface ? "View" : "Detail frame") : it.part === "handle" ? "Door handle" : isGeneric(it) ? "Generic part" : "Device";
+    if (it.kind !== "device" || it.part === "handle") return kind;
+    const name = gaItemName(editor.project, it);
+    return name && name !== "A device" ? `${kind}: ${name}` : kind;
+  }
   function gaLinkMany(to: string) {
     const ids = items.map((i) => i.id);
     const pid = ip.id;
@@ -651,32 +670,24 @@
     </div>
     <p class="hint">Drag it along its rail, or double-click it for the Terminals window.</p>
   {:else if one}
-    <h3>{one.kind === "rail" ? `DIN rail ${railNumber(ip, one)}` : one.kind === "trunking" ? "Trunking" : one.kind === "earthbar" ? "Earth bar" : one.kind === "assembly" ? "Pan assembly" : one.kind === "label" ? "Label plate" : one.kind === "dim" ? "Dimension" : one.kind === "detail" ? `Detail ${one.letter ?? ""}` : one.kind === "frame" ? (one.surface ? "View" : "Detail frame") : one.part === "handle" ? "Door handle" : isGeneric(one) ? "Generic part" : "Device"}</h3>
-    <!-- As the property grid's rows (v0.9 E414, N11), Draft's and Devices' way: values only, the why in its pane. -->
-    <div class="gagrid"><PropGrid rows={gaRows} onchange={gaChange} onlink={gaLink} held={heldGa} label="Properties" /></div>
-    <div class="buttons">
-      <button
-        class="danger"
-        onclick={() => {
-          editor.apply((p) => deleteGaItems(p, ip.id, [one.id]));
-          editor.selection = [];
-        }}>Delete</button
-      >
+    <!-- The head says what it is, and under it where it is (v0.9 E430: once the *Part* group's *Edited on*). -->
+    {@const title = headOf(one)}
+    <div class="phead">
+      <h3 title={title}>{title}</h3>
+      <!-- Delete beside the head (v0.9 E432): it isn't a property. Del still deletes. -->
+      <button type="button" class="danger del" title="Delete {title} (Del)" aria-label="Delete" onclick={() => { editor.apply((p) => deleteGaItems(p, ip.id, [one.id])); editor.selection = []; }}><Icon name="trash" size={15} /></button>
     </div>
+    <p class="psub" title={ip.id !== page.id ? `It's on ${where(ip)}: changes are made there` : `On ${where(ip)}`}>On {where(ip)}{ip.id !== page.id ? " · edited there" : ""}</p>
+    <!-- As the property grid's rows (v0.9 E414, N11), Draft's and Devices' way: values only, the why in its pane. -->
+    <div class="gagrid"><PropGrid rows={withChecks(gaRows, editor.findings, [one.id])} onchange={gaChange} onlink={gaLink} held={heldGa} label="Properties" /></div>
   {:else if items.length > 1}
-    <h3>{items.length} items</h3>
+    <div class="phead">
+      <h3>{items.length} items</h3>
+      <!-- Delete beside the head, as for one (v0.9 E432). Del still deletes. -->
+      <button type="button" class="danger del" title="Delete the {items.length} items (Del)" aria-label="Delete" onclick={() => { const ids = items.map((i) => i.id); editor.apply((p) => deleteGaItems(p, ip.id, ids)); editor.selection = []; }}><Icon name="trash" size={15} /></button>
+    </div>
     <!-- What they have in common (v0.9 E414, 18:05), (mixed) where they differ, set on every one. -->
     {#if manyGaRows.length}<div class="gagrid"><PropGrid rows={manyGaRows} onchange={gaChangeMany} onlink={gaLinkMany} label="What they have in common" /></div>{/if}
-    <div class="buttons">
-      <button
-        class="danger"
-        onclick={() => {
-          const ids = items.map((i) => i.id);
-          editor.apply((p) => deleteGaItems(p, ip.id, ids));
-          editor.selection = [];
-        }}>Delete</button
-      >
-    </div>
   {:else}
     <h3>{page.surface ? page.title || VIEW_NAMES[page.ga.view] : VIEW_NAMES[page.ga.view]}</h3>
     <div class="grid">
@@ -932,6 +943,38 @@
     flex-direction: column;
     gap: 8px;
     font-size: 13px;
+  }
+  /* The head (v0.9 E430): what it is, and under it where it is, each cut short with the whole on hover. */
+  .phead {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .phead h3 {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* Delete, an icon beside the head (v0.9 E432). */
+  .del {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 26px;
+    padding: 0;
+  }
+  .psub {
+    margin: -6px 0 0;
+    font-size: 12px;
+    color: var(--text-3);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   h3 {
     margin: 0;

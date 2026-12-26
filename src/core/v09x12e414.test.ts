@@ -59,17 +59,19 @@ describe("v0.9 E414: a part's settings as rows, each its editor by 05:58's rule"
     expect(colour.shown).toContain("(its device's)");
     const own = paramRows(project, byTag("P1-23"), "Lamp").find((r) => r.id === paramId("colour"))!;
     expect(own.editor.kind).not.toBe("read");
-    expect(own.from).toBe("here");
+    // Set here only where it isn't its kind's default (v0.9 E437, E441).
+    expect(own.from).toBe(own.value !== "Wh" ? "here" : undefined);
   });
   test("one drawn otherwise than its device, where that changes its terminals, said in amber with what it's drawn with (R48)", () => {
     const warned = all.flatMap((e) => paramRows(project, e, "Part")).filter((r) => r.warn);
     expect(warned.length).toBeGreaterThan(0);
     expect(warned.every((r) => r.hint?.startsWith("Drawn with ") && r.from === "its device")).toBe(true);
   });
-  test("a setting that doesn't apply as it's set reads what it's fixed to, read only (DR-14)", () => {
-    const fixed = all.flatMap((e) => paramRows(project, e, "Part")).filter((r) => r.why?.startsWith("Doesn't apply to this "));
+  test("a setting that doesn't apply as it's set reads where it comes from, read only; else it isn't shown (DR-14, v0.9 E441)", () => {
+    const fixed = all.flatMap((e) => paramRows(project, e, "Part")).filter((r) => r.shown === "From its device");
     expect(fixed.length).toBeGreaterThan(0);
     expect(fixed.every((r) => r.editor.kind === "read")).toBe(true);
+    expect(all.flatMap((e) => paramRows(project, e, "Part")).some((r) => r.why?.startsWith("Doesn't apply to this ") && !r.warn)).toBe(false);
   });
   test("a part's figures change as they're typed (v0.9 E223): its number rows live", () => {
     const nums = all.flatMap((e) => paramRows(project, e, "Part")).filter((r) => r.editor.kind === "number");
@@ -103,9 +105,11 @@ describe("v0.9 E414: several picked, what they share, (mixed) where they differ 
 
 describe("v0.9 E414: Draft's Properties on the grid", () => {
   test("one part: its rows in the grid, its editors held where no simple one can be; several: what they share", () => {
-    expect(props).toContain('<div class="pgrid"><PropGrid {rows} onchange={change} onlive={live} onlink={link} held={heldOne} label="Properties" /></div>');
-    expect(props).toContain("out.push(...paramRows(proj, el, c));");
-    expect(props).toContain("sharedRows(editor.project, sel)");
+    // The rows Check warns of marked since v0.9 E468.
+    expect(props).toContain('<div class="pgrid"><PropGrid rows={withChecks(rows, editor.findings, [one.id])} onchange={change} onlive={live} onlink={link} held={heldOne} actions={oneActions} onreset={reset}');
+    // Its own settings under no heading since v0.9 E430, the one deciding its letters heading Tag and text.
+    expect(props).toContain("out.push(...own.filter((r) => !lk || paramKeyOf(r.id) !== lk));");
+    expect(props).toContain("const shared = sameKind ? sharedRows(proj, sel) : [];");
     expect(props).toContain('label="What they have in common"');
     expect(props).not.toContain("import SharedProps");
   });
@@ -120,18 +124,21 @@ describe("v0.9 E414: Draft's Properties on the grid", () => {
 describe("v0.9 E414: Panel's Properties on the grid, each kind placed on a surface the same way", () => {
   test("one item: its rows by kind in the grid, Delete under it; several: their shared rows, (mixed), Rotate where all turn", () => {
     expect(ga).toContain("const gaRows = $derived(one ? gaRowsOf(one) : []);");
-    expect(ga).toContain('<div class="gagrid"><PropGrid rows={gaRows} onchange={gaChange} onlink={gaLink} held={heldGa} label="Properties" /></div>');
+    expect(ga).toContain('<div class="gagrid"><PropGrid rows={withChecks(gaRows, editor.findings, [one.id])} onchange={gaChange} onlink={gaLink} held={heldGa} label="Properties" /></div>');
     expect(ga).toContain("const shared = gridMerged(items.map(gaRowsOf))");
-    expect(ga).toContain("...(items.every(turns) ? [{ id: \"rotate\"");
+    // Rotation a drop-down of the turns they take since v0.9 E440.
+    expect(ga).toContain("...(items.every(turns) ? [rotationRow(items)] : [])");
     expect(ga).toContain("for (const it of its) gaChangeOn(p, it, id, value);");
-    expect((ga.match(/>Delete<\/button/g) ?? []).length).toBeGreaterThanOrEqual(2);
+    // Delete beside the head since v0.9 E432, for one and for several.
+    expect((ga.match(/class="danger del"/g) ?? []).length).toBe(2);
   });
   test("its categories by kind, named", () => {
-    for (const c of ['c = "Part";', 'c = "Detail";', 'c = it.surface ? "View" : "Detail frame";', 'c = "Rail";', 'c = "Dimension";', 'const c = "Label plate";', 'c = "Handle";', 'c = "Legend";', 'const c = "Legend plate";', 'c = "Device";', 'c = "Generic part";', 'c = "Pan assembly";', 'const c = "Earth bar";', 'c = "Place and size";', 'category: "Look"'])
+    // No *Part* group since v0.9 E430: what it's of comes under no heading.
+    for (const c of ['let c = "";', 'c = "Detail";', 'c = it.surface ? "View" : "Detail frame";', 'c = "Rail";', 'c = "Dimension";', 'const c = "Label plate";', 'c = "Handle";', 'c = "Legend";', 'const c = "Legend plate";', 'c = "Device";', 'c = "Generic part";', 'c = "Pan assembly";', 'const c = "Earth bar";', 'c = "Place and size";', 'category: "Look"'])
       expect(ga).toContain(c);
   });
   test("everything each section edited is kept: a row, an action in place, or a link", () => {
-    for (const w of ["Free its handle", "Line up again", "Back to its label", "Take the device's", '"Terminals…"', "Fit, ", "Go to device", '"inDesign"', "Through its plate", "Engraved text height", "Second line", "Hole Ø", "Text position", "Stands on", "Mounting", "Fixed to", "Door cut-out", "Its paper", "Shape", "Its incomer", "The job needs", "Rotate (R)"])
+    for (const w of ["Free its handle", "Line up again", "Back to its label", "Take the device's", '"Terminals…"', "Fit, ", "Go to device", '"inDesign"', "Through its plate", "Engraved text height", "Second line", "Hole Ø", "Text position", "Stands on", "Mounting", "Fixed to", "Door cut-out", "Its paper", "Shape", "Its incomer", "The job needs", "rotationRow("])
       expect(ga).toContain(w);
     // A trunking's width on a bar, a standard series as a wire's size (05:58); a rail 35 mm.
     expect(ga).toContain('editor: { kind: "steps", unit: "mm", options: widths.map(');
