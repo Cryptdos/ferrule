@@ -16,7 +16,7 @@ import { panFreePoles, panOf, panParts, panSeats } from "./pan";
 import { labelPlaces } from "./devicelabels";
 import { isGeneric } from "./stands";
 import { fitPlateWords, legendPlateBox, plateColours, plateLinesLayout, plateRoom, plateTextBox, symbolPaths } from "./plates";
-import { box as solid, round, text, type Solid } from "./solids";
+import { bounds, box as solid, round, text, type Solid } from "./solids";
 import { blockMarked, blockSetup, jumperSpan, levelNumbers, placedNumbers, placedStripOf, placedStrips, stripItem, stripSettingsOf, type PlacedStrip } from "./strips";
 import { jumpersOn } from "./jumpers";
 import { connectorNames, contactKind, contactOperator, earthStrip, selectorPoles, selectorPositions, terminalNames } from "./symbols";
@@ -299,8 +299,10 @@ function stripBits(project: Project, ps: PlacedStrip): StripBit[] {
   };
   return ps.pieces.map((p): StripBit => {
     if (p.kind === "gap") return { kind: "gap", w: p.w, h: tall, levels: 1, type: "plain", says: "" };
-    // A bracket as the one geometry draws it (v0.9 E413): its height the window's, by its strip's connection.
-    if (p.kind === "bracket") return { kind: "clamp", w: p.w, h: tall * 0.86, levels: 1, type: "plain", says: group ? ps.rs.strip : "", conn: st.connection };
+    // A bracket as the one geometry draws it (v0.9 E413): by its strip's connection, from its own anatomy since v0.9
+    // E453 (a screw strip's on its blocks' profile with one screw to the rail, a push-in strip's flat-topped), its marker
+    // along its whole top at its markers' side.
+    if (p.kind === "bracket") return { kind: "clamp", w: p.w, h: tall * 0.86, levels: 1, type: "plain", says: group ? ps.rs.strip : "", conn: st.connection, markers };
     if (p.kind === "plate") return { kind: "plate", w: p.w, h: p.h, levels: Math.max(1, Math.min(3, p.fns.length)), type: typeOf(p.fns[0] ?? "feed"), says: "", ...(p.partition ? { partition: true as const } : {}) };
     const b = p.piece!.kind === "block" ? p.piece! : undefined;
     const levels = b?.levels ?? [];
@@ -314,7 +316,10 @@ function stripBits(project: Project, ps: PlacedStrip): StripBit[] {
         })
       : [];
     const conn = b ? blockSetup(project, ps.rs.strip, b).connection : st.connection;
-    return { kind: "block", w: p.w, h: p.h, levels: Math.max(1, Math.min(3, levels.length)), type: typeOf(levels[0]?.fn ?? "feed"), says: tagOf(first), ...(first ? { n: nums.indexOf(first) + 1 } : {}), ...(colour ? { colour } : {}), ...(lv ? { lv } : {}), ...(b?.flash ? { flash: true as const } : {}), ...(jump.length ? { jump } : {}), conn, markers, ...(b && !blockMarked(b) ? { unmarked: true as const } : {}) };
+    // A single level of three or four wires (V30): its extra clamps' ends (v0.9 E453).
+    const c0 = levels.length === 1 ? levels[0]!.conns : undefined;
+    const cc = c0 === 3 || c0 === 4 ? { n: c0, ...(levels[0]!.twoOn ? { twoOn: levels[0]!.twoOn } : {}) } : undefined;
+    return { ...(cc ? { cc } : {}), kind: "block", w: p.w, h: p.h, levels: Math.max(1, Math.min(3, levels.length)), type: typeOf(levels[0]?.fn ?? "feed"), says: tagOf(first), ...(first ? { n: nums.indexOf(first) + 1 } : {}), ...(colour ? { colour } : {}), ...(lv ? { lv } : {}), ...(b?.flash ? { flash: true as const } : {}), ...(jump.length ? { jump } : {}), conn, markers, ...(b && !blockMarked(b) ? { unmarked: true as const } : {}) };
   });
 }
 
@@ -460,6 +465,10 @@ function depthFor(project: Project, it: GaItem, as?: Fitted | null): { d: number
   if (it.kind === "assembly") return { d: PAN_PLATE, guessed: false };
   const own = depthOf(project, it);
   if (own) return { d: own, guessed: false };
+  // A terminal strip's (v0.9 E453): its blocks' at their true proportions, the tallest's top, known from their anatomy.
+  const ps = as === "strip" ? placedStripOf(it) : undefined;
+  const top = ps ? bounds(stripModel({ w: 0, h: 0, d: 0 }, stripBits(project, ps))).z[1] : 0;
+  if (top > 0 && Number.isFinite(top)) return { d: top, guessed: false };
   if (it.kind === "rail") return { d: RAIL_DEPTH, guessed: false };
   if (it.kind === "earthbar") return { d: EARTHBAR_DEPTH, guessed: false };
   if (it.kind === "label") return { d: LABEL_DEPTH, guessed: false };

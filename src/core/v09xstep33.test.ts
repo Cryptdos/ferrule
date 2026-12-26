@@ -28,9 +28,13 @@ describe("v0.9 E18: the panel in 3D, in blocks", () => {
     const known = m.blocks.find((b) => !b.door && b.kind === "device" && !b.guessed)!;
     expect([m.off, known.z[0]]).toEqual([51, 51]);
     // One with a model stands at its kind's usual depth (v0.9 E154); a box at the one stand-in.
-    // A strip, by its name: its blocks are its rail's since v0.9 E397, put in after the plate's parts.
-    const guessed = m.blocks.find((b) => !b.door && b.kind === "device" && b.guessed && b.name.endsWith(": Terminal strip"))!;
-    expect(guessed.z).toEqual([m.off, m.off + USUAL_DEPTH.strip!]);
+    // A strip, by its name: its blocks are its rail's since v0.9 E397, put in after the plate's parts; known since v0.9
+    // E453, its tallest block's top from their anatomy, where it stood at its kind's usual depth, guessed.
+    const strip = m.blocks.find((b) => !b.door && b.kind === "device" && b.name.endsWith(": Terminal strip"))!;
+    expect(strip.guessed).toBeUndefined();
+    expect(strip.z[0]).toBe(m.off);
+    expect(strip.z[1] - strip.z[0]).not.toBe(USUAL_DEPTH.strip!);
+    expect(strip.z[1] - strip.z[0]).toBeGreaterThan(30);
     expect(GUESS_DEPTH.device).toBe(40);
     expect(m.blocks.filter((b) => b.kind === "trunking" && b.z[0] === m.off).every((b) => b.guessed && b.z[1] === m.off + GUESS_DEPTH.trunking)).toBe(true);
   });
