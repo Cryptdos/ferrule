@@ -5,7 +5,7 @@
   import { requireSymbol } from "../../core/symbols";
   import { displayTag } from "../../core/tags";
   import { masterOf } from "../../core/xref";
-  import { plantLabel, replaceInElements, setTagLocks, updateElementAnywhere } from "../../core/ops";
+  import { replaceInElements, setTagLocks, updateElementAnywhere } from "../../core/ops";
   import { KEYS, type KeyRow } from "../keys";
   import type { Editor } from "../editor.svelte";
   import type { Element, Page } from "../../core/model";
@@ -14,12 +14,11 @@
   /**
    * Every element in the project as a row (DESIGN.md §11), as E419's grid (v0.9 E425, N11), with a list down its side by
    * kind or by sheet: picking one there shows its rows alone; *All* shows them all, under a heading each. A label is
-   * edited in its cell, a tag fixed or not in its; its filters (a plant, and a search) and its find and replace are
-   * kept, acting on the rows picked in the grid, as its ticks did.
+   * edited in its cell, a tag fixed or not in its; its search (which finds a plant by its tag: no plant drop-down since
+   * v0.9 E465) and its find and replace are kept, acting on the rows picked in the grid, as its ticks did.
    */
   let { editor }: { editor: Editor } = $props();
 
-  let plant = $state("");
   let text = $state("");
   let find = $state("");
   let replace = $state("");
@@ -36,7 +35,6 @@
     label: string;
     shown: string;
     linked: boolean;
-    plantId: string;
   }
   const rows = $derived.by(() => {
     const out: Line[] = [];
@@ -52,21 +50,19 @@
           label: el.label,
           shown: resolveFields(el.label, editor.project),
           linked: !!linked,
-          plantId: el.symbol === "plant-view" ? String(el.params.plant) : (el.label.match(/\{plant:([^.}]+)\./)?.[1] ?? ""),
         });
       }
     }
     return out;
   });
 
-  /** Its filters, as they were: a plant, and a search of the tag, type and label. */
+  /**
+   * Its search of the tag, type and label (v0.9 E465, ruled 17:00, on mock-up 12): a plant is found by its tag, its views
+   * by theirs and what names it in a label by its fields as they read; the drop-down of every plant by its tag went.
+   */
   const filtered = $derived.by(() => {
     const t = text.trim().toLowerCase();
-    return rows.filter(
-      (r) =>
-        (!plant || r.plantId === plant || r.shown.includes(editor.project.plant.find((p) => p.id === plant)?.tag ?? "\u0000")) &&
-        (!t || `${r.tag} ${r.type} ${r.shown}`.toLowerCase().includes(t)),
-    );
+    return rows.filter((r) => !t || `${r.tag} ${r.type} ${r.shown}`.toLowerCase().includes(t));
   });
   /** A row's place in the side list: its kind, or its sheet. */
   const keyOf = (r: Line) => (by === "kind" ? r.el.symbol : r.page.id);
@@ -163,12 +159,6 @@
 <div class="table-view">
   <div class="bar">
     <strong>All elements</strong>
-    {#if editor.project.plant.length}
-      <select bind:value={plant} aria-label="Plant">
-        <option value="">All plant</option>
-        {#each editor.project.plant as p (p.id)}<option value={p.id}>{plantLabel(p)}</option>{/each}
-      </select>
-    {/if}
     <input bind:value={text} placeholder="Search tag, type or label" aria-label="Search tag, type or label" />
     <span class="count">{shown.length} rows</span>
   </div>

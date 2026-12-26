@@ -23,7 +23,8 @@ describe("v0.9 E425: Draft's Table as the grid", () => {
     expect(tv).toContain('head: { label: by === "kind" ? s.name : `Sheet ${s.name}`');
   });
   test("its filters, and its find and replace, kept: acting on the rows picked in the grid, as its ticks did", () => {
-    expect(tv).toContain('<option value="">All plant</option>');
+    // Its plant drop-down went with v0.9 E465: the search finds a plant by its tag.
+    expect(tv).not.toContain('aria-label="Plant"');
     expect(tv).toContain('placeholder="Search tag, type or label"');
     expect(tv).toContain("const onpick = (p: GPick) => (pickedIds = [...new Set(p.rows.map((x) => x.row.id))]);");
     expect(tv).toContain("replaceInElements(p, list, find, replace, { label: true })");
