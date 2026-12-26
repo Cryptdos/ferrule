@@ -360,7 +360,12 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
   type L = Omit<StripLine, "no" | "rows"> & { piece: number };
   const lines: L[] = [];
   pieces.forEach((p, i) => {
-    if (p.kind === "bracket") lines.push({ piece: i, marker: named(i) ? strip : "", what: `End bracket: ${named(i) ? `its ${strip} marker in, ` : ""}click it on, tight against the ${i === 0 ? "first piece" : "last piece"}` });
+    // A screw strip's bracket is screwed down (v0.9 E413, ruled 24 Dec 2026), so its line says so (v0.9 E487); a
+    // push-in strip's clicks on.
+    if (p.kind === "bracket") {
+      const against = `tight against the ${i === 0 ? "first piece" : "last piece"}`;
+      lines.push({ piece: i, marker: named(i) ? strip : "", what: `End bracket: ${named(i) ? `its ${strip} marker in, ` : ""}${st.connection === "screw" ? `clip it on ${against}, tighten its screw` : `click it on, ${against}`}` });
+    }
     else if (p.kind === "plate") lines.push({ piece: i, marker: "", what: p.partition ? "Partition plate: click it on, between mains and extra-low voltage" : "End plate: click it on" });
     else if (p.kind === "gap") lines.push({ piece: i, marker: "", what: `Leave ${r1(p.w)} mm` });
     else if (p.piece?.kind === "block") {
