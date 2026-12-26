@@ -156,7 +156,8 @@ export const KEYS = [
   { id: "list-open", on: ["design-list"], key: "Enter · Esc", does: "open its set-up, and close it again" },
   { id: "list-fold", on: ["design-list"], key: "← →", does: "fold and unfold a picked group" },
   // The Terminals window's table (v0.9 E400, 10:28): keys alongside clicks, seconds a block, for strips of 100 and more.
-  { id: "strip-pick-add", on: ["strip-table"], key: "Shift+click · Ctrl+click", does: "add a row to the pick, or take it away", mods: ["shift", "ctrl"] },
+  { id: "strip-pick-add", on: ["strip-table"], key: "Ctrl+click", does: "add a row to the pick, or take it away", mods: ["ctrl"] },
+  { id: "strip-pick-run", on: ["strip-table"], key: "Shift+click", does: "pick every row from the last picked to this one", mods: ["shift"] },
   { id: "strip-copy", on: ["strip-table"], key: "Enter", does: "a copy of the block above, under the picked row; on the last row, at the foot" },
   { id: "strip-default", on: ["strip-table"], key: "D", does: "the strip's default block, under the picked row" },
   { id: "strip-gap", on: ["strip-table"], key: "G", does: "a gap, under the picked row" },

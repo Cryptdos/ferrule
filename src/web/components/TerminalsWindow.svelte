@@ -102,11 +102,26 @@
     }
     return null;
   }
+  /** The row last clicked, where a Shift-click's run starts (v0.9 E450). */
+  let pickAnchor: string | null = null;
   function pick(r: TableRow, e?: MouseEvent) {
     const p = pieceOf(r);
     if (!p) return;
     pageOf = "block";
     lanePick = null;
+    // Shift-click (v0.9 E450, ruled 16:54): every row from the last picked to this one, as the app's other lists pick;
+    // on a level's row, that level on each block of the run that has it, for J.
+    const keys = rows.map((x) => x.key);
+    const [a, z] = [pickAnchor ? keys.indexOf(pickAnchor) : -1, keys.indexOf(r.key)];
+    if (e && held(e, "strip-pick-run") && a >= 0 && z >= 0) {
+      const run = [...new Set(rows.slice(Math.min(a, z), Math.max(a, z) + 1).map(pieceOf).filter((x): x is string => !!x))];
+      picked = run;
+      const lv = r.level;
+      pickedLevels = lv === undefined ? {} : Object.fromEntries(run.filter((id) => (blocks.find((b) => b.id === id)?.levels.length ?? 0) > lv).map((id) => [id, lv]));
+      shareWith3d(p);
+      return;
+    }
+    pickAnchor = r.key;
     if (e && held(e, "strip-pick-add")) picked = picked.includes(p) ? picked.filter((x) => x !== p) : [...picked, p];
     else picked = [p];
     // The level a row is on, for J (v0.9 E402): a level's row, or a one-level block's; a stacked block's own row, none.
