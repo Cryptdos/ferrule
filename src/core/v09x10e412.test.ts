@@ -25,23 +25,26 @@ describe("v0.9 E412: the terminal markers, in fitted order", () => {
   test("KS-01's X7, a run of two-level blocks: its group markers apart, each level's channel along the run", () => {
     const p = ks();
     const rows = terminalMarkerExport(p).filter((r) => r.strip === "X7");
+    // X7's four on the 24 V supply, each numbered 3 by it since v0.9 E483.
     expect(toCsv(rows, TERMINAL_MARKER_COLS)).toBe(
-      ["Strip,Run,Channel,Order,Text,Pitch mm,Kind", "X7,1,Bracket,1,X7,8,Group", "X7,1,Upper,1,28-8,6.1,Terminal", "X7,1,Upper,2,28-18,6.1,Terminal", "X7,1,Lower,1,28-13,6.1,Terminal", "X7,1,Lower,2,28-23,6.1,Terminal", "X7,1,Bracket,2,X7,8,Group", ""].join("\n"),
+      ["Strip,Run,Channel,Order,Text,Pitch mm,Kind", "X7,1,Bracket,1,X7,8,Group", "X7,1,Upper,1,3,6.1,Terminal", "X7,1,Upper,2,3,6.1,Terminal", "X7,1,Lower,1,3,6.1,Terminal", "X7,1,Lower,2,3,6.1,Terminal", "X7,1,Bracket,2,X7,8,Group", ""].join("\n"),
     );
   }, 120000);
 
-  test("a block of three levels: upper, middle, lower; a gap starts the next run; a ring says its numbers", () => {
+  test("a block of three levels: upper, middle, lower; a gap starts the next run; a ring one marker (v0.9 E483)", () => {
     const p = ks();
     const x19 = terminalMarkerExport(p).filter((r) => r.strip === "X19");
+    // Its feed-through levels on 24 V numbered 3 by it, its disconnects their own (v0.9 E483).
     expect(x19.map((r) => [r.run, r.channel, r.order, r.text])).toEqual([
-      [1, "Upper", 1, "41-9"],
+      [1, "Upper", 1, "3"],
       [1, "Middle", 1, "41-14"],
-      [1, "Lower", 1, "41-19"],
+      [1, "Lower", 1, "3"],
       [2, "Upper", 1, "41-24"],
     ]);
     // No group markers where the strip doesn't show its name.
     expect(x19.some((r) => r.kind === "Group")).toBe(false);
-    expect(terminalMarkerExport(p).find((r) => r.strip === "X21")!.text).toBe("41-46/41-51/41-56/41-61");
+    // A ring one marker since v0.9 E483: X21's four at 24 V all read 3.
+    expect(terminalMarkerExport(p).find((r) => r.strip === "X21")!.text).toBe("3");
   }, 120000);
 
   test("every level has its marker, blank where it has no number (C3), in its place along its channel", () => {
@@ -52,7 +55,7 @@ describe("v0.9 E412: the terminal markers, in fitted order", () => {
     const lower = terminalMarkerExport(p).filter((r) => r.strip === "X7" && r.channel === "Lower");
     expect(lower.map((r) => [r.order, r.text])).toEqual([
       [1, ""],
-      [2, "28-23"],
+      [2, "3"],
     ]);
   }, 120000);
 });

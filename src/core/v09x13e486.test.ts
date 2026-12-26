@@ -24,14 +24,20 @@ describe("v0.9 E486: a callout over each block in a strip's picture", () => {
     expect(x30.filter((q) => q.kinds.length).every((q) => q.callout === undefined)).toBe(true);
     expect(x30.filter((q) => q.kind === "clamp").map((q) => q.callout)).toEqual(["X30", "X30"]);
   });
-  test("a ring's block: its level's first number", () => {
-    expect(pic("X21").find((q) => q.kinds.length)!.callout).toBe("41-46");
+  // A ring's block, of four connections, has each connection's number at its end since v0.9 E492 (v09x13e492.test.ts),
+  // its one callout gone; X21's all read 3 since v0.9 E483.
+  test("a ring's block: its connections' numbers at its ends, in place of its one callout (v0.9 E492)", () => {
+    const b = pic("X21").find((q) => q.kinds.length)!;
+    expect(b.callout).toBeUndefined();
+    expect(b.ends).toEqual({ field: ["3", "3"], panel: ["3", "3"] });
   });
   test("drawn up a thin dashed leader from the block's top, written along it, staggered onto the next row where neighbours' would touch", () => {
     const src = readFileSync(new URL("../web/components/PackPrint.svelte", import.meta.url), "utf8");
-    expect(src).toContain(`<line class="sp-leader" x1={c.x}`);
+    // From across the block since v0.9 E492, where a block's connections each have one.
+    expect(src).toContain(`<line class="sp-leader" x1={c.from}`);
     expect(src).toContain(`transform="rotate(-90 {c.x} {ty})"`);
-    expect(src).toContain("while (last[row] !== undefined && x - last[row]! < CALL.t + CALL.gap) row++;");
+    expect(src).toContain("const pitch = CALL.t + CALL.gap;");
+    expect(src).toContain("while (last[row] !== undefined && x - last[row]! < pitch - 1e-6) row++;");
     expect(src).toContain("stroke-dasharray: 0.8 0.6;");
   });
 });

@@ -1339,7 +1339,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // the build rows ticked and one row of its own.
   parts.panelData = addElement(p, plateSheet.id, "paneldata", [76, 6]);
   const build = PANEL_DATA_ROWS.findIndex((r) => r.key === "encMaterial");
-  const rows = panelSet(p, "build").map((r, i) => ({ ...r, on: i >= build, value: i >= build ? r.example || "Yes" : "" }));
+  // The backplate's stand-off left unticked (v0.9 E488): its row is set, from the panel, and isn't printed (v0.9 E489).
+  const rows = panelSet(p, "build").map((r, i) => ({ ...r, on: i >= build && r.key !== "standoff", value: i >= build ? r.example || "Yes" : "" }));
   setPanelSet(p, "build", [...addPanelDataRow(rows, "Cable glands")].map((r) => (r.own ? { ...r, value: "Nylon, IP68" } : r)));
   parts.buildNotes = addElement(p, plateSheet.id, "paneldata", [76, 39], { params: { which: "build" } });
   // ---------------------------------------------------------------- 15. Details (E185, E187, E193)
@@ -2904,8 +2905,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       "below the numbers. X0's sheet-and-column numbers turn to",
       "read along their blocks, all of them. In 3D each level",
       "has its own screws, fuse or knife on its own step.",
-      "X21 (v0.9 E401): a ring, four panel numbers at 24 V on",
-      "one block of four connections, as dragged in Terminals;",
+      "X21 (v0.9 E401, E483): a ring at 24 V on one block of four",
+      "connections, each numbered 3 by its supply, one marker 3;",
       "each with a note for the builder (E484), said once on",
       "its block's line in the pack and its row in Terminals;",
       "there X0's boundary numbers show their panel ends dashed.",

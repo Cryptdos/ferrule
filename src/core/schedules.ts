@@ -16,7 +16,7 @@ import { termsText } from "./points";
 import { displayTag, elementTexts, partTag } from "./tags";
 import { address, printedTerminal } from "./xref";
 import { contactorBlock, deviceById, earthBarSize, gaItemDevice, gaWords, partSays, plateTag, railNumber, surfaceName } from "./ga";
-import { CONN_LABELS, blockMarked, blockWidth, levelName, levelNumbers, numberSeats, placedStrips, stripBom, stripNames, stripSettingsOf, stripTerminals } from "./strips";
+import { CONN_LABELS, blockMarked, blockWidth, levelLead, levelName, levelNumbers, numberSeats, placedStrips, stripBom, stripNames, stripSettingsOf, stripTerminals } from "./strips";
 import { termFigures } from "./termrules";
 import { elementById } from "./elementindex";
 import { controllerName, controllerOfModule, controllersInOrder, moduleTypeName, pointLabel, viewsOf } from "./modules";
@@ -520,7 +520,13 @@ export function terminalMarkers(project: Project): StripMarkers[] {
     for (const ps of placed.filter((q) => q.rs.strip === strip)) {
       for (const p of ps.pieces) {
         if (p.kind === "bracket") brackets++;
-        if (p.piece?.kind === "block") for (const l of p.piece.levels) for (const id of levelNumbers(l)) mark(id);
+        // One marker a level (v0.9 E483): a ring's first number along the strip, its others laid with it, unmarked.
+        if (p.piece?.kind === "block")
+          for (const l of p.piece.levels) {
+            const lead = levelLead(project, l);
+            if (lead) mark(lead);
+            for (const id of levelNumbers(l)) laid.add(id);
+          }
       }
     }
     for (const e of stripTerminals(project, strip)) mark(e.id);
@@ -619,7 +625,10 @@ export function terminalMarkerExport(project: Project): TerminalMarkerRow[] {
             b.levels.forEach((l, n) => {
               // None for a block with its markers off, an earth's to start (v0.9 E449).
               if (levelName(b.levels.length, n) !== channel || !blockMarked(b)) return;
-              const text = levelNumbers(l).map((id) => { const e = elementById(project, id); return e ? displayTag(e, project) : ""; }).filter(Boolean).join("/");
+              // One marker a level (v0.9 E483): a ring's first number along the strip, never its numbers joined.
+              const lead = levelLead(project, l);
+              const e = lead ? elementById(project, lead) : undefined;
+              const text = e ? displayTag(e, project) : "";
               out.push({ strip, run, channel, order: ++order, text, pitch: blockWidth(project, strip, b), kind: "Terminal", block: String(no), rail });
             });
         }

@@ -10,9 +10,11 @@ import { getSymbol } from "./symbols";
 import { numberSeats, placedStrips } from "./strips";
 import { renumber } from "./renumber";
 import { displayTag } from "./tags";
+import { ownNumbers } from "./ownnumbers.testkit";
 
 const src = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
-const ks = () => (buildKs01(null) as { project: Project }).project;
+// Every supply ticked Number by terminal (v0.9 E483's opt-out): the terminals keep the sheet-columns these tests read.
+const ks = () => ownNumbers((buildKs01(null) as { project: Project }).project);
 
 describe("v0.9 E411: Draft's terminal", () => {
   test("its Function, as Type was: Terminal, Fused, Disconnect, Earth", () => {

@@ -17,13 +17,14 @@
  * design, and where it falls short it's fixed.
  *
  * A wire on a supply (a block or rail assigned one with a tag) carries the
- * supply's number, ahead of every other rule (v0.5 A23). Contacts
+ * supply's number, ahead of every other rule (v0.5 A23), and so does a
+ * plain terminal it passes through (v0.9 E483). Contacts
  * linked to a coil take its tag and get pole numbers 1, 2, 3… (13/14,
  * 21/22, 33/34…).
  */
 import { fitBlock } from "./blocks";
 import { feeds } from "./feed";
-import { refreshConductors, markingSupply, numberingTerminal } from "./conductors";
+import { refreshConductors, markingSupply, numberingTerminal, supplyTerminals } from "./conductors";
 import { keepsNumber, keepsPlantTag, keepsTag, numberingLocked } from "./locks";
 import { columnOf, type Vec } from "./geometry";
 import { supplyMark, type Element, type Page, type Project } from "./model";
@@ -112,6 +113,11 @@ export function renumber(project: Project): RenumberResult {
   stripsFollowOn(project);
 
   // --- Component tags and terminals --------------------------------------
+  // A plain terminal a supply passes through is numbered by it (v0.9 E483, ruled 25 Dec 2026, 20:22, turning round NU-5's
+  // "the terminal keeps its own number either way"): `3`, or its conductor's name where it's ticked *Mark with name*, as
+  // its wires are. It takes no sheet-column, so none of its neighbours' is lettered round it; a locked one keeps its own.
+  refreshConductors(project);
+  const bySupply = supplyTerminals(project);
   const tagItems: Item[] = [];
   const termItems: Item[] = [];
   const takenTags = new Set<string>();
@@ -132,8 +138,12 @@ export function renumber(project: Project): RenumberResult {
       };
       if (el.symbol === "terminal") {
         it.group = String(el.params.strip ?? "X1");
+        const d = bySupply.get(el.id);
         if (keepsTag(project, el)) takenTerms.add(`${it.group}:${el.tag}`);
-        else termItems.push(it);
+        else if (d) {
+          el.tag = supplyMark(d);
+          result.terminals++;
+        } else termItems.push(it);
       } else {
         it.group = tagPrefix(el, project);
         if (keepsTag(project, el)) takenTags.add(el.tag);

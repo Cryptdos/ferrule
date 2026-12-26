@@ -13,10 +13,10 @@ describe("v0.9 E413: the build pack", () => {
     const st = stripSteps(ks, strip(ks, "X22"))[0]!;
     expect(st.pick!.map((r) => `${r.n} × ${r.what}`)).toEqual([
       // Named in full as its lines name them (v0.9 E478): levels, connection, size, colour; its short code first (v0.9 E490).
-      "3 × P-1L-2C-2.5-FT-BE · Feed-through, push-in, 2.5 mm², beige",
+      "3 × Push-in feed-through, 2.5 mm², beige",
       // Its first black by its function, its second set to beige (v0.9 E481).
-      "1 × P-2L-2C-2.5-FU/FT-BK · Fused / Feed-through, push-in, 2.5 mm², black",
-      "1 × P-2L-2C-2.5-FU/FT-BE · Fused / Feed-through, push-in, 2.5 mm², beige",
+      "1 × Push-in fused / feed-through, 2.5 mm², black",
+      "1 × Push-in fused / feed-through, 2.5 mm², beige",
       "2 × Fuse holder",
       // Its fuses by their rating in Draft (v0.9 E480).
       "2 × Fuse, 5×20 mm, 2 A",
@@ -26,11 +26,12 @@ describe("v0.9 E413: the build pack", () => {
       "1 × Jumper, 3 way, tooth out at 2",
       "2 × Jumper, 2 way",
       // Its fused blocks' markers at their 6.1 mm since v0.9 E485.
-      "3 × Marker, 5.1 mm, 41-10 to 41-16",
-      "4 × Marker, 6.1 mm, 41-25 to 41-28A",
+      // Its N and switched line numbered by their supplies since v0.9 E483, its fused blocks' 0 V levels 4.
+      "3 × Marker, 5.1 mm, 10",
+      "4 × Marker, 6.1 mm, 41-25 to 4",
     ]);
     const x0 = stripSteps(ks, strip(ks, "X0"))[0]!;
-    expect(x0.pick!.find((r) => r.what.includes(" · Earth,"))!.what).toBe("P-1L-2C-2.5-PE-GNYE · Earth, push-in, 2.5 mm², green and yellow");
+    expect(x0.pick!.find((r) => r.what.includes(" earth,"))!.what).toBe("Push-in earth, 2.5 mm², green and yellow");
     expect(x0.pick!.find((r) => r.what === "Fuse holder")!.n).toBe(1);
   });
   test("its picture from the one geometry: each piece its height and shapes; a strip says whether it has a field side, for its tag", () => {

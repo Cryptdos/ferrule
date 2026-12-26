@@ -13,7 +13,7 @@
   import type { Project } from "../../core/model";
   import type { BuiltPiece } from "../../core/strips";
   import { jumperLabel } from "../../core/jumpers";
-  import { blockSetup, jumperName, jumperSpan, levelName, levelNumbers, levelsLowerFirst } from "../../core/strips";
+  import { blockSetup, jumperName, jumperSpan, levelLead, levelName, levelNumbers, levelsLowerFirst } from "../../core/strips";
   import { FN_WORDS } from "../../core/termrules";
   import { potentials, type RailView } from "../../core/termtable";
   import { channelY, inkOn, stripPieceShapes, TERM_INK, type TermShape } from "../../core/termdraw";
@@ -72,7 +72,8 @@
 
   /** A piece's shapes, in its own place: the one geometry (v0.9 E413), as the layouts and the pack draw it. */
   function shapesOf(s: RailView["strips"][number], p: BuiltPiece): TermShape[] {
-    const nums = p.piece?.kind === "block" ? p.piece.levels.map((l) => [...new Set(levelNumbers(l).map(tagOf).filter(Boolean))].join("/")) : [];
+    // A level's one marker (v0.9 E483): a ring's first number along the strip, never its numbers joined.
+    const nums = p.piece?.kind === "block" ? p.piece.levels.map((l) => tagOf(levelLead(project, l))) : [];
     const all = stripPieceShapes(project, s, p, { numbers: nums, tall });
     return overlays.markers ? all : all.filter((x) => !(x.t === "text" && x.role === "number"));
   }

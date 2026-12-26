@@ -8,10 +8,10 @@
   import { addPanelDataRow, movePanelDataRow, type PanelDataRow, type PanelSet } from "../../core/annotations";
   import { LOCK_KEYS } from "../../core/doorlock";
   import { layoutRules } from "../../core/ga";
-  import { setCanopy, setGlandPlates, setLayoutRules, setPanelFrame, setPanelSet, setPanelSize, setTermFigure } from "../../core/ops";
+  import { setCanopy, setGlandPlates, setLayoutRules, setPanelFrame, setPanelSet, setPanelSize, setStandoff, setTermFigure } from "../../core/ops";
   import { panelRows } from "../../core/panelrows";
   import { glandSide } from "../../core/forshow";
-  import type { GlandSide } from "../../core/model";
+  import { BACKPLATE_OFF, type GlandSide } from "../../core/model";
   import { FN_WORDS, HEIGHT_KEYS, TERM_FIGURES, TERM_SIZES, TERM_STACKS, stackSizes, termFigures, type PlugPoints, type TermStack } from "../../core/termrules";
   import type { TermConnection } from "../../core/model";
   import type { Editor } from "../editor.svelte";
@@ -157,12 +157,13 @@
       {:else}
         {@const which = picked}
         {@const rows = panelRows(editor.project, which)}
+        {@const shownTitle = `Ticked, a ${which === "build" ? "Build notes" : "Panel data"} table on a sheet shows it; unticked, it keeps what it's set to and isn't printed`}
         {@const setRow = (key: string, patch: { on?: boolean; value?: string; name?: string; rest?: string }) =>
           setRows(which, rows.map((r) => (r.key === key ? { ...r, ...patch } : r)), patch.value !== undefined || patch.name !== undefined || patch.rest !== undefined ? `pd:${which}:${key}` : undefined)}
         <div class="card">
           <div class="chead">
             <strong>{which === "build" ? "Build notes" : "Panel data"}</strong><span class="dim">{rows.filter((r) => r.on).length} shown</span>
-            <span class="q" title="Every value is typed by you, but the panel's own (v0.9 E457): its enclosure's size, its mounting frame, its gland plate and its weather protection are set in their rows here, in either set, and shape the panel. Ferrule fills none of the rest in and checks none. A Panel data table on a sheet shows these, headed {which === 'build' ? 'BUILD NOTES' : 'PANEL DATA'}">?</span>
+            <span class="q" title="Every value is typed by you, but the panel's own (v0.9 E457): its enclosure's size, its mounting frame, its gland plate and its weather protection are set in their rows here, in either set, and shape the panel. Ferrule fills none of the rest in and checks none. A row is set whether it's ticked or not: a Panel data table on a sheet shows the ticked ones, headed {which === 'build' ? 'BUILD NOTES' : 'PANEL DATA'}">?</span>
             <span class="grow"></span>
             <button onclick={() => setRows(which, addPanelDataRow(rows))}>+ Row</button>
           </div>
@@ -171,12 +172,12 @@
             {#each rows as r, i (r.key)}
               {#if r.own}
                 <label class="pdrow" title="A row of your own">
-                  <input type="checkbox" checked={r.on} onchange={(e) => setRow(r.key, { on: e.currentTarget.checked })} />
+                  <input type="checkbox" checked={r.on} title={shownTitle} onchange={(e) => setRow(r.key, { on: e.currentTarget.checked })} />
                   <input class="pdownname" value={r.name} placeholder="Its name" onchange={(e) => setRow(r.key, { name: e.currentTarget.value })} />
                 </label>
               {:else}
                 <label class="pdrow" title={r.name}>
-                  <input type="checkbox" checked={r.on} onchange={(e) => setRow(r.key, { on: e.currentTarget.checked })} />
+                  <input type="checkbox" checked={r.on} title={shownTitle} onchange={(e) => setRow(r.key, { on: e.currentTarget.checked })} />
                   <span class="pdname">{r.name}</span>
                 </label>
               {/if}
@@ -194,6 +195,10 @@
                     <input class="rest" value={r.rest ?? ""} placeholder="steel" aria-label="What else the row says" title="What else the row says after its size: its material, its colour" onchange={(e) => setRow(r.key, { rest: e.currentTarget.value })} />
                   {:else if r.setting === "frame"}
                     <select value={box.frame ? "on" : ""} aria-label="Mounting frame" title="A frame of posts and cross members inside it and inside its doors, as a floor-standing one often has. The backplate starts 100 mm narrower and 112 mm shorter than the enclosure, to go inside it (50 mm each way without); Check warns of a part on a door's frame; the 3D view shows it" onchange={(e) => editor.apply((p) => setPanelFrame(p, e.currentTarget.value === "on"))}><option value="">None</option><option value="on">Fitted</option></select>
+                  {:else if r.setting === "standoff"}
+                    <!-- Its backplates' stand-off (v0.9 E488, ruled 26 Dec 2026, 07:20): once on Enclosure's page. -->
+                    <input class="mm" type="number" min="0" step="1" value={box.standoff ?? BACKPLATE_OFF} aria-label="Backplate stands off (mm)" title="How far each backplate's face is from the enclosure's back: Check reads the depths of what's on it, and the 3D view shows it, from there. 51 mm to start; less where your enclosure's sheet says so" onchange={(e) => editor.apply((p) => setStandoff(p, e.currentTarget.value === "" ? undefined : Number(e.currentTarget.value)))} />
+                    <span class="x">mm</span>
                   {:else if r.setting === "glandPlate"}
                     <select value={box.glandPlates ?? ""} aria-label="Gland plate" title="Which side its gland plates are on, in the 3D view and in the build pack's picture of what bonds to what: the top, as most are, unless its glands are laid out on the bottom and not the top, or it has a rain canopy" onchange={(e) => editor.apply((p) => setGlandPlates(p, (e.currentTarget.value || undefined) as GlandSide | undefined))}><option value="">Auto ({autoGland === "top" ? "Top" : "Bottom"})</option><option value="top">Top</option><option value="bottom">Bottom</option></select>
                   {:else}
@@ -202,7 +207,8 @@
                 </span>
               {:else}
               <!-- The key its locks take (v0.9 E191): picked from the list, or typed. -->
-              <input class="pdvalue" value={r.value} placeholder={r.example} disabled={!r.on} list={r.key === "lock" ? "ferrule-lock-keys" : undefined} title={r.key === "lock" ? "The key its locks take: pick one, or type your own. One from the list is on the lock in the 3D view; anything else is a plain round lock" : undefined} onchange={(e) => setRow(r.key, { value: e.currentTarget.value })} />
+              <!-- Set whether it's ticked or not (v0.9 E489, ruled 26 Dec 2026, 07:36): its tick says only whether it's printed. -->
+              <input class="pdvalue" value={r.value} placeholder={r.example} list={r.key === "lock" ? "ferrule-lock-keys" : undefined} title={r.key === "lock" ? "The key its locks take: pick one, or type your own. One from the list is on the lock in the 3D view; anything else is a plain round lock" : undefined} onchange={(e) => setRow(r.key, { value: e.currentTarget.value })} />
               {/if}
               <span class="pdmove">
                 <button title="Move it up" disabled={i === 0} onclick={() => setRows(which, movePanelDataRow(rows, r.key, -1))}>↑</button>

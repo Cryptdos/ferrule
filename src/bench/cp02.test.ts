@@ -125,7 +125,8 @@ describe("CP-02 fixture", () => {
     // Every analogue signal out to the field through X3 and X6 with no cable screen (E342: right by the rule; plan §6).
     const bare = all.filter((m) => / with no screen$/.test(m));
     expect(bare).toHaveLength(25);
-    expect(bare.every((m) => /'s signal leaves the panel on X[36]:\d+-\d+, X[36]:\d+-\d+ with no screen$/.test(m))).toBe(true);
+    // A terminal on a supply by its supply's number since v0.9 E483 (*X3:4*, the 0 V's).
+    expect(bare.every((m) => /'s signal leaves the panel on X[36]:(\d+-\d+|\d+), X[36]:(\d+-\d+|\d+) with no screen$/.test(m))).toBe(true);
     const warnings = all.filter((m) => !bare.includes(m));
     // The universal modules' commons are on the 24 V DC 0 V rail; the toilet fan's speed returns to the controls' 0 V,
     // and the 24 V AC pressure transmitters' signals to G0: nothing joins those to the DC 0 V on the drawing (E341,

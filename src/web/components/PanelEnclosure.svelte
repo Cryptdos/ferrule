@@ -1,12 +1,12 @@
 <script lang="ts">
   /**
    * The Panel window's first page (v0.9 E90): its front drawn, its doors or its backplates, each picked (Shift for
-   * several) and split, merged, matched, taken out, with internal walls between backplates (v0.9 E150), and how far its
-   * backplates stand off. Its size, its mounting frame, its gland plates and its rain canopy are set in Panel data's rows
-   * since v0.9 E457 (Panel data drives the panel's configuration), as `ondata` opens it.
+   * several) and split, merged, matched, taken out, with internal walls between backplates (v0.9 E150). Its size, its
+   * mounting frame, its gland plates and its rain canopy are set in Panel data's rows since v0.9 E457 (Panel data drives
+   * the panel's configuration), as `ondata` opens it, and how far its backplates stand off since v0.9 E488.
    */
   import { doorPanes, leafPairs, paneName, panelFront, panelPlates, plateCell, plateNames, wallName } from "../../core/ga";
-  import { addPlate, addWall, barePlaces, matchDoors, mergeDoors, mergePlates, removeDoor, removePlate, removeWall, resizePlate, setLockLeaf, setStandoff, splitDoor, splitPlate, updateDoor } from "../../core/ops";
+  import { addPlate, addWall, barePlaces, matchDoors, mergeDoors, mergePlates, removeDoor, removePlate, removeWall, resizePlate, setLockLeaf, splitDoor, splitPlate, updateDoor } from "../../core/ops";
   import { SURFACE_TITLES } from "../../core/panel";
   import { type Cell, lineBetween, unionOf } from "../../core/tiling";
   import { BACKPLATE_OFF, type Project } from "../../core/model";
@@ -101,9 +101,9 @@
 
 {#if box}
   <div class="sizes">
-    <label title="How far each backplate's face is from the enclosure's back: Check reads the depths of what's on it, and the 3D view shows it, from there. 51 mm to start; less where your enclosure's sheet says so">Backplate stands off (mm)<input type="number" min="0" step="1" value={box.standoff ?? BACKPLATE_OFF} onchange={(e) => editor.apply((p) => setStandoff(p, e.currentTarget.value === "" ? undefined : num(e.currentTarget.value)))} /></label>
-    <!-- Set in Panel data's rows since v0.9 E457 (ruled 15:19: Panel data drives the panel's configuration). -->
-    <p class="fromdata" title={box.frame ? OVERALL : "Its sizes are inside"}>{box.w} × {box.h} × {box.d} mm{box.frame ? ", a mounting frame" : ""}{box.canopy ? ", a rain canopy" : ""}: its size, mounting frame, gland plate and weather protection are set in Panel data. {#if ondata}<button class="link" onclick={ondata} title="Panel data, where the panel's size and its enclosure's extras are set">Panel data →</button>{/if}</p>
+    <!-- Set in Panel data's rows since v0.9 E457 (ruled 15:19: Panel data drives the panel's configuration), the backplates'
+         stand-off with them since v0.9 E488 (ruled 26 Dec 2026, 07:20). -->
+    <p class="fromdata" title={box.frame ? OVERALL : "Its sizes are inside"}>{box.w} × {box.h} × {box.d} mm{box.frame ? ", a mounting frame" : ""}{box.canopy ? ", a rain canopy" : ""}, its backplates {box.standoff ?? BACKPLATE_OFF} mm off its back: its size, mounting frame, gland plate, weather protection and backplate stand-off are set in Panel data. {#if ondata}<button class="link" onclick={ondata} title="Panel data, where the panel's size and its enclosure's extras are set">Panel data →</button>{/if}</p>
   </div>
   <div class="views">
     <button class:active={view === "door"} onclick={() => show("door")} title="The panel's doors, from the front, each with its swing">Door</button>
@@ -207,7 +207,7 @@
 
 <style>
   .fromdata {
-    grid-column: span 2;
+    grid-column: 1 / -1;
     margin: 0;
     font-size: 12px;
     color: var(--text-2);
@@ -218,13 +218,6 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 14px;
     padding: 10px;
-  }
-  .sizes label {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    font-size: 12px;
-    color: var(--text-2);
   }
   .views,
   .acts,

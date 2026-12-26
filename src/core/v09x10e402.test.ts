@@ -155,7 +155,8 @@ describe("v0.9 E402: on the bill by ways, each one's positions named; its channe
   });
   test("the pack says its side and its channel where its side has two (V13)", () => {
     const lines = stripSteps(ks, x22).flatMap((s) => s.lines).filter((l) => l.jumper).map((l) => l.what);
-    expect(lines).toEqual(["Jumper, 3 way, tooth out at 2: into 41-10, 41-16, channel 1", "Jumper, 2 way: into 41-25, 41-28, before the fuse, channel 1", "Jumper, 2 way: into 41-25A, 41-28A, channel 1"]);
+    // Its N blocks numbered 10 by their supply, its fused blocks' 0 V levels 4, since v0.9 E483.
+    expect(lines).toEqual(["Jumper, 3 way, tooth out at 2: into 10, 10, channel 1", "Jumper, 2 way: into 41-25, 41-28, before the fuse, channel 1", "Jumper, 2 way: into 4, 4, channel 1"]);
   });
   test("a block's page names its level's jumpers as their lanes do, or says how one's made", () => {
     const row = (b: TermBlock, n: number) => blockRows(ks, x22, b, 10).find((r) => r.id === `L${n}.jumpers`)!.shown;

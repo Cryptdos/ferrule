@@ -446,6 +446,8 @@ export const PANEL_DATA_ROWS: { key: string; name: string; example: string; on: 
   { key: "mountPlate", name: "Mounting plate", example: "Galvanised steel", on: false },
   // The panel's own (v0.9 E457, ruled 25 Dec 2026, 16:56, on mock-up 07): a row of its own in place of Enclosure's tick.
   { key: "frame", name: "Mounting frame", example: "", on: false },
+  // The panel's own too (v0.9 E488, ruled 26 Dec 2026, 07:20): its backplates' stand-off, unticked to start in both sets.
+  { key: "standoff", name: "Backplate stands off", example: "", on: false },
   { key: "glandPlate", name: "Gland plate", example: "Top, aluminium", on: false },
   { key: "mainsEntry", name: "Mains cable entry", example: "Top", on: false },
   { key: "controlsEntry", name: "Controls cable entry", example: "Top", on: false },
@@ -475,7 +477,7 @@ export interface PanelDataRow {
    * A row that's one of the panel's own settings (v0.9 E457: `panelrows.ts`): `value` is what it prints, read from the
    * panel; `rest`, what's kept in the row itself (what the Enclosure row says after its size), is what's written back.
    */
-  setting?: "enclosure" | "frame" | "glandPlate" | "weather";
+  setting?: "enclosure" | "frame" | "glandPlate" | "weather" | "standoff";
   rest?: string;
 }
 
@@ -530,7 +532,7 @@ const BUILD_FROM = PANEL_DATA_ROWS.findIndex((r) => r.key === "encMaterial");
  * data with its usual rows ticked; the build notes with the build rows, from the enclosure's material on).
  */
 export function panelSet(project: Pick<Project, "panelData" | "buildNotes">, which: PanelSet): PanelDataRow[] {
-  return which === "build" ? panelDataOf(project.buildNotes ?? "", (_r, i) => i >= BUILD_FROM) : panelDataOf(project.panelData ?? "");
+  return which === "build" ? panelDataOf(project.buildNotes ?? "", (r, i) => i >= BUILD_FROM && r.key !== "standoff") : panelDataOf(project.panelData ?? "");
 }
 
 /** A row of the drafter's own added to a table's rows, at the end, ticked (v0.8 E150). */

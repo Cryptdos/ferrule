@@ -15,13 +15,15 @@ const table = () => {
 const texts = (p: ReturnType<typeof newProject>, el: ReturnType<typeof addElement>) => localGeometry(el, elementTexts(el, p)).prims.flatMap((x) => (x.t === "text" ? [x.text] : []));
 
 describe("E150: build rows", () => {
-  test("sixteen more, none ticked to start, after the ratings (seventeen with v0.9 E457's Mounting frame)", () => {
+  test("sixteen more, none ticked to start, after the ratings (seventeen with v0.9 E457's Mounting frame, eighteen with v0.9 E488's stand-off)", () => {
     const build = PANEL_DATA_ROWS.slice(24);
     expect(build.map((r) => r.name)).toEqual([
       "Enclosure material",
       "Enclosure finish",
       "Mounting plate",
       "Mounting frame",
+      // The backplate's stand-off, the panel's own too (v0.9 E488).
+      "Backplate stands off",
       "Gland plate",
       "Mains cable entry",
       "Controls cable entry",
@@ -39,8 +41,8 @@ describe("E150: build rows", () => {
     expect(build.some((r) => r.on)).toBe(false);
     const { p } = table();
     expect(panelSet(p, "panel").filter((r) => r.on)).toHaveLength(11);
-    // The build notes (v0.9 E14) start with the build rows ticked.
-    expect(panelSet(p, "build").filter((r) => r.on).map((r) => r.name)).toEqual(build.map((r) => r.name));
+    // The build notes (v0.9 E14) start with the build rows ticked, but the stand-off's (v0.9 E488: unticked to start).
+    expect(panelSet(p, "build").filter((r) => r.on).map((r) => r.name)).toEqual(build.filter((r) => r.key !== "standoff").map((r) => r.name));
   });
 });
 
@@ -58,7 +60,7 @@ describe("E150: rows of your own, moved, and a heading (v0.9 E14: the panel's tw
   test("any row moves up or down among the rest, and the table prints in that order", () => {
     const { p, el } = table();
     let rows = addPanelDataRow(panelSet(p, "panel"), "First");
-    for (let i = 0; i < 41; i++) rows = movePanelDataRow(rows, rows.at(-1)!.own ? rows.at(-1)!.key : rows.find((r) => r.own)!.key, -1);
+    for (let i = 0; i < PANEL_DATA_ROWS.length; i++) rows = movePanelDataRow(rows, rows.at(-1)!.own ? rows.at(-1)!.key : rows.find((r) => r.own)!.key, -1);
     expect(rows[0]!.name).toBe("First");
     rows = movePanelDataRow(rows, "maker", -1);
     expect(rows.slice(0, 2).map((r) => r.key)).toEqual(["maker", rows[1]!.key]);
@@ -82,7 +84,7 @@ describe("E150: rows of your own, moved, and a heading (v0.9 E14: the panel's tw
     const { project: ks, parts } = buildKs01(null);
     expect(panelSet(ks, "panel").filter((r) => r.on).map((r) => r.key)).toEqual(PANEL_DATA_ROWS.filter((r) => r.on).map((r) => r.key));
     const notes = panelSet(ks, "build").filter((r) => r.on);
-    expect(notes.map((r) => r.name)).toEqual([...PANEL_DATA_ROWS.slice(24).map((r) => r.name), "Cable glands"]);
+    expect(notes.map((r) => r.name)).toEqual([...PANEL_DATA_ROWS.slice(24).filter((r) => r.key !== "standoff").map((r) => r.name), "Cable glands"]);
     expect(texts(ks, parts.buildNotes!)[0]).toBe("BUILD NOTES");
   });
 });

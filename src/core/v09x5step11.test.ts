@@ -153,6 +153,8 @@ describe("v0.9 E190: an enclosure with a frame has a smaller backplate", () => {
     expect(data).toContain('<select value={box.frame ? "on" : ""} aria-label="Mounting frame"');
     expect(page).toContain("The overall size, from its sheet");
     expect(data.match(/title=\{box\.frame \? "Its overall/g)!.length).toBe(2);
-    expect(page).toContain("Backplate stands off (mm)");
+    // The stand-off a row of Panel data since v0.9 E488.
+    expect(page).not.toContain("Backplate stands off (mm)");
+    expect(data).toContain('aria-label="Backplate stands off (mm)"');
   });
 });

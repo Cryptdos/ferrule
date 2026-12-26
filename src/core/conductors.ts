@@ -252,6 +252,26 @@ export function numberingTerminal(project: Project, c: Conductor): { el: Element
 }
 
 /**
+ * The plain terminals a supply passes through, each with its supply (v0.9 E483, ruled 25 Dec 2026, 20:22: "the terminal
+ * acts as a pass through for 3 potential"): those on a wire on a supply, which aren't fused, a disconnect or an earth, the
+ * supply not ticked *Number by terminal* (v0.9 E162: its terminals keep their own, its wires taking them). Renumber
+ * numbers each by its supply, as its wires are. Read from the wiring alone.
+ */
+export function supplyTerminals(project: Project): Map<string, Distribution> {
+  const out = new Map<string, Distribution>();
+  const terms = new Map<string, Element>();
+  for (const page of project.pages) for (const el of page.elements) if (el.symbol === "terminal" && String(el.params.function ?? "plain") === "plain") terms.set(el.id, el);
+  if (!terms.size) return out;
+  for (const c of project.conductors) {
+    if (!c.terminals.some(([id]) => terms.has(id))) continue;
+    const d = supplyOf(project, c);
+    if (!d || d.numberByTerminal) continue;
+    for (const [id] of c.terminals) if (terms.has(id)) out.set(id, d);
+  }
+  return out;
+}
+
+/**
  * The supply a wire carries the mark of (v0.5 A23): the one it's on, unless that's *Number by terminal* (v0.9 E162) and
  * the wire reaches a terminal, whose number it takes.
  */

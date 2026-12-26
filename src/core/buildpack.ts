@@ -18,12 +18,12 @@ import { inventory, inventoryPages, type InvLine } from "./inventory";
 import { bondPicture, finishPages, togetherList, togetherPages, type BondPicture, type FinishLine, type TogetherLine } from "./packend";
 import { tickWhenDone } from "./tickdone";
 import { PUSH_RIVET, plateHoles, takesRivet } from "./plates";
-import type { Element, GaItem, Page, Project, TermBlock } from "./model";
-import { blockBuilderNotes, levelsLowerFirst, stripCovers, blockSetup, blockWidth, jumperName, jumperSpan, levelName, levelNumbers, placedStrips, stackWords, stripBlocks, stripHasField, stripItem, stripBom, stripSettingsOf, placedStripOf, blockMarked, type BuiltPiece, type PlacedStrip } from "./strips";
+import type { Element, GaItem, Page, Project, TermBlock, TermConn } from "./model";
+import { blockBuilderNotes, levelsLowerFirst, stripCovers, blockSetup, blockWidth, jumperName, jumperSpan, levelLead, levelName, levelNumbers, placedStrips, stackWords, stripBlocks, stripHasField, stripItem, stripBom, stripSettingsOf, placedStripOf, blockMarked, type BuiltPiece, type PlacedStrip } from "./strips";
 import { stripPieceShapes, stripUp, type TermShape } from "./termdraw";
 import { blockName, sizeKey, termSize } from "./termrules";
 import { terminalColourName } from "./devices";
-import { blockTitle } from "./termnames";
+import { blockWords } from "./termnames";
 import { PLATES_PAGE } from "./platesheet";
 import { displayTag } from "./tags";
 import { plateCut, type Cut } from "./plateshape";
@@ -304,6 +304,13 @@ export interface StripPic {
    * first (*11-01 / 11-02*); an end bracket's the strip's name. None on a plate or a gap, or on a block with no number.
    */
   callout?: string;
+  /**
+   * A block of three or four connections' numbers at its ends (v0.9 E492, ruled 26 Dec 2026, 12:07: "field one, field
+   * two, panel one, panel two ... the two field ones above the terminal strip, and the two panel ones below"), each
+   * connection's, the lower level's first, in place of its one callout: *3*, *3* and *3*, *3* for X21's ring. Empty where
+   * a connection has no number.
+   */
+  ends?: { field: string[]; panel: string[] };
 }
 export interface StripStep {
   name: string;
@@ -355,8 +362,8 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
   /** A block's fuses' ratings (v0.9 E480), a fused level each, by its number's terminal as Draft says it: *2 A*, or
    *  empty where none's set. */
   const fusesOf = (b: TermBlock): string[] => b.levels.flatMap((l) => (l.fn === "fuse" ? [ratingWords(fusedRating(project, els.get(levelNumbers(l)[0] ?? "")))] : []));
-  /** Each level's numbers, upper first: *1-23*, or *1-40, 1-42* where several share it. */
-  const numbersOn = (p: BuiltPiece) => (p.piece?.kind === "block" ? p.piece.levels.map((l) => levelNumbers(l).map((id) => tag(els.get(id))).filter(Boolean).join(", ")) : []);
+  /** Each level's marker, upper first: its number, a ring's first along the strip (v0.9 E483: one marker, never its numbers joined). */
+  const numbersOn = (p: BuiltPiece) => (p.piece?.kind === "block" ? p.piece.levels.map((l) => tag(els.get(levelLead(project, l) ?? ""))) : []);
   type L = Omit<StripLine, "no" | "rows"> & { piece: number };
   const lines: L[] = [];
   pieces.forEach((p, i) => {
@@ -371,10 +378,10 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
     else if (p.piece?.kind === "block") {
       const b = p.piece;
       const s = blockSetup(project, strip, b);
-      // Named in full, as a builder picks it (v0.9 E478, ruled 17:52): its levels, connection, size, connections where a
-      // level takes three or four, and colour, whatever its strip's are; its short code first (v0.9 E490). A line too long
-      // for its column wraps.
-      const name = blockTitle(b, s);
+      // Named in full, as a builder picks it (v0.9 E478, ruled 17:52): its family, its levels' functions, connections where
+      // a level takes three or four, size and colour, whatever its strip's are, in its words alone (v0.9 E491, ruled 26 Dec
+      // 2026, 12:07: no code; E490 put it first). A line too long for its column wraps.
+      const name = blockWords(b, s);
       const tags = numbersOn(p);
       const levels = b.levels.length;
       // Its markers the lower level's first (ruled 24 Dec 2026, 09:45: the lower level takes the lower number).
@@ -435,9 +442,9 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
   const markers = new Map<number, { n: number; first: string; last: string; blank: number }>();
   for (const b of blocks) {
     const s = blockSetup(project, strip, b);
-    // In full, as its line names it, its code first (v0.9 E478, E490): a block of three or four connections isn't counted
-    // with two-wire ones.
-    const what = blockTitle(b, s);
+    // In full, as its line names it (v0.9 E478, E491): a block of three or four connections isn't counted with two-wire
+    // ones.
+    const what = blockWords(b, s);
     const key = `${what}:${b.part ?? ""}`;
     const line = setups.get(key) ?? { n: 0, what, ...(b.part ? { part: b.part } : {}) };
     line.n++;
@@ -448,12 +455,13 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
     if (!blockMarked(b)) continue;
     const mk = markers.get(pitch) ?? { n: 0, first: "", last: "", blank: 0 };
     for (const l of b.levels) {
-      const t = levelNumbers(l).map((id) => tag(els.get(id))).filter(Boolean);
-      if (!t.length) mk.blank++;
+      // A level's one marker (v0.9 E483): a ring's first number along the strip.
+      const t = tag(els.get(levelLead(project, l) ?? ""));
+      if (!t) mk.blank++;
       else {
         mk.n++;
-        mk.first ||= t[0]!;
-        mk.last = t[t.length - 1]!;
+        mk.first ||= t;
+        mk.last = t;
       }
     }
     markers.set(pitch, mk);
@@ -478,9 +486,15 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
   const pic = (p: BuiltPiece, i: number, at: StripPic["at"]): StripPic => {
     if (p.kind !== "block") return { kind: p.kind === "bracket" ? "clamp" : p.kind === "plate" ? "plate" : "gap", w: p.w, levels: 1, kinds: [], tags: [], ...(p.kind === "bracket" && named(i) ? { named: true as const } : {}), ...(p.partition ? { partition: true as const } : {}), at, h: p.kind === "bracket" ? bracketH : p.h, shapes: shapes[i]!, ...(p.kind === "bracket" ? { callout: strip } : {}) };
     const tags = numbersOn(p);
-    // Its callout (v0.9 E486): each level's first number, the lower first (R56), as its marker says them.
-    const call = levelsLowerFirst(tags.length).map((n) => tags[n]?.split(", ")[0] ?? "").filter(Boolean).join(" / ");
-    return { kind: PIC_KIND[p.fns[0] ?? "feed"], w: p.w, levels: p.fns.length, kinds: p.fns.map((f) => PIC_KIND[f]), tags, ...(p.colour !== "Be" ? { colour: p.colour } : {}), at, h: p.h, shapes: shapes[i]!, ...(call ? { callout: call } : {}) };
+    // Its callout (v0.9 E486): each level's marker, the lower first (R56), as its marker says them.
+    const call = levelsLowerFirst(tags.length).map((n) => tags[n] ?? "").filter(Boolean).join(" / ");
+    // A block of three or four connections: each connection's number at its end instead (v0.9 E492), its field side's
+    // and its panel side's, the lower level's first.
+    const b = p.piece?.kind === "block" ? p.piece : undefined;
+    const say = (id: string | undefined) => (id ? tag(els.get(id)) : "");
+    const side = (conns: readonly TermConn[]) => (b ? levelsLowerFirst(b.levels.length).flatMap((n) => conns.map((c) => say(b.levels[n]!.on?.[c]))).filter(Boolean) : []);
+    const ends = b && b.levels.some((l) => (l.conns ?? 2) > 2) ? { field: side(["f1", "f2"]), panel: side(["p1", "p2"]) } : undefined;
+    return { kind: PIC_KIND[p.fns[0] ?? "feed"], w: p.w, levels: p.fns.length, kinds: p.fns.map((f) => PIC_KIND[f]), tags, ...(p.colour !== "Be" ? { colour: p.colour } : {}), at, h: p.h, shapes: shapes[i]!, ...(ends ? { ends } : call ? { callout: call } : {}) };
   };
   const field = stripHasField(project, strip);
   const out: StripStep[] = [];
@@ -549,7 +563,8 @@ export function stripBuildRows(project: Project, ps: PlacedStrip): PackRow[] {
     if (p.piece?.kind === "block") {
       const s = blockSetup(project, ps.rs.strip, p.piece);
       what = `${blockName(p.piece, s.connection, s.size, true)}${s.colour !== "Be" ? `, ${terminalColourName(s.colour).toLowerCase()}` : ""}`;
-      for (const n of levelsLowerFirst(p.piece.levels.length)) tags.push(...levelNumbers(p.piece.levels[n]!).map(tag).filter(Boolean));
+      // Each level's marker (v0.9 E483): a ring's first number along the strip.
+      for (const n of levelsLowerFirst(p.piece.levels.length)) tags.push(...[tag(levelLead(project, p.piece.levels[n]!) ?? "")].filter(Boolean));
     }
     const last = rows.at(-1);
     if (last && last.block && p.kind === "block" && p.fns.length === 1 && last.what === what && Math.abs(last.w - p.w) < 0.05) {
