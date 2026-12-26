@@ -124,6 +124,15 @@
   const lineOf = (id: string) => rows.find((r) => r.el.id === id);
   const editable = (row: GRow, col: string) => col === "label" || (col === "fixed" && !!lineOf(row.id) && fixable(lineOf(row.id)!));
   const choices = (row: GRow, col: string) => (col === "fixed" ? { list: [{ text: "Fixed", says: "Renumber keeps its tag as it is" }, { text: "Not fixed", says: "Renumber gives it its tag" }] } : undefined);
+  /** A value set in one of several picked cells goes to all of them (v0.9 E467, ruled 17:00, on mock-up 12): one undo. */
+  function commitMany(rows: GRow[], col: string, value: string) {
+    const ids = rows.map((r) => r.id);
+    if (col === "label") editor.apply((p) => ids.forEach((id) => updateElementAnywhere(p, id, { label: value })));
+    else if (col === "fixed") {
+      const on = /^fixed$/i.test(value.trim());
+      editor.apply((p) => setTagLocks(p, ids, on));
+    }
+  }
   function commit(row: GRow, col: string, value: string) {
     if (col === "label") editor.apply((p) => updateElementAnywhere(p, row.id, { label: value }));
     else if (col === "fixed") {
@@ -192,7 +201,7 @@
     </div>
     <div class="gbox">
       {#if shown.length}
-        <DataGrid bind:this={grid} {groups} cols={COLS} label="All elements" {editable} {choices} oncommit={commit} onfold={fold} {onpick} copy={withHeads} {footKeys} count="{shown.length} row{shown.length === 1 ? '' : 's'}" flash={editor.flash} />
+        <DataGrid bind:this={grid} {groups} cols={COLS} label="All elements" {editable} {choices} oncommit={commit} oncommitmany={commitMany} onfold={fold} {onpick} copy={withHeads} {footKeys} count="{shown.length} row{shown.length === 1 ? '' : 's'}" flash={editor.flash} />
       {:else}
         <p class="hint pad">Nothing matches.</p>
       {/if}
