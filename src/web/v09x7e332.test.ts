@@ -10,7 +10,8 @@ describe("E332: a list and a page, as the Supplies window", () => {
     const groups = [...s.matchAll(/group: "([A-Za-z]+)"/g)].map((m) => m[1]);
     expect(groups).toEqual(["Wiring", "Points", "Panel", "Testing"]);
     const rows = [...s.matchAll(/\{ key: "([a-z]+)", name: "([^"]+)", line: "/g)].map((m) => m[2]);
-    expect(rows).toEqual(["Terminals", "Cables", "Markers", "Points", "IO points", "Plant points", "Network", "Bill of materials", "Cut list", "Device labels", "Test sheets"]);
+    // Markers two schedules since v0.9 E482: Wire markers where it was, Terminal markers after Device labels.
+    expect(rows).toEqual(["Terminals", "Cables", "Wire markers", "Points", "IO points", "Plant points", "Network", "Bill of materials", "Cut list", "Device labels", "Terminal markers", "Test sheets"]);
     expect(s).toContain('<span class="pt-ssub">{r.line}</span>');
   });
   test("the picked one is the page: a tile, its name and count, what it is, its download at the head's right", () => {

@@ -420,8 +420,8 @@ interface MarkerRow {
   text: string;
   /** Where its end lands, named as the Terminals schedule names it (*X1:11-3*, *R1-21:14*; v0.9 E412). */
   end: string;
-  /** A terminal's marker and a strip's own (v0.8 E317) are in the same export, after the wires'. */
-  what: "wire" | "core, panel end" | "core, field end" | "terminal" | "strip";
+  /** A wire's or a core's end (a terminal's and a strip's own, v0.8 E317, a schedule of their own since v0.9 E482). */
+  what: "wire" | "core, panel end" | "core, field end";
   /** The wire's number on the drawing, and where its end is. */
   wire: string;
   where: string;
@@ -529,14 +529,9 @@ export function terminalMarkers(project: Project): StripMarkers[] {
   });
 }
 
-/** The terminal markers as rows of the markers export (v0.8 E317), in the same form, after the wires'. */
-export function terminalMarkerRows(strips: StripMarkers[]): MarkerRow[] {
-  const out: MarkerRow[] = [];
-  for (const s of strips) {
-    for (let i = 0; i < s.carriers; i++) out.push({ text: s.strip, end: "", what: "strip", wire: "", where: "", colour: "", size: "" });
-    for (const m of s.markers) out.push({ text: m.text, end: "", what: "terminal", wire: "", where: m.where, colour: "", size: "" });
-  }
-  return out;
+/** How many markers the *Terminal markers* schedule lists (v0.9 E482): each strip's own on its brackets and its numbers'. */
+export function terminalMarkerCount(strips: StripMarkers[]): number {
+  return strips.reduce((a, s) => a + s.carriers + s.markers.length, 0);
 }
 
 /**
@@ -544,19 +539,17 @@ export function terminalMarkerRows(strips: StripMarkers[]): MarkerRow[] {
  * marker supplier (v0.4.x M10). Wires and cores with the same text are one
  * line (after v0.6): a wire through a boundary terminal to the field is four
  * of its terminal's number. *Goes on* says which they are (v0.8 E169): *Panel wire*, *Field core*, or both,
- * *Panel wire, field core*.
+ * *Panel wire, field core*. Wire markers only since v0.9 E482: a terminal's are a schedule of their own.
  */
 export function groupMarkers(rows: MarkerRow[]): { text: string; what: string; count: number }[] {
   const out = new Map<string, { text: string; kinds: Set<string>; count: number }>();
   for (const r of rows) {
     const g = out.get(r.text) ?? { text: r.text, kinds: new Set<string>(), count: 0 };
     g.count++;
-    g.kinds.add(r.what === "wire" ? "wire" : r.what === "terminal" || r.what === "strip" ? r.what : "core");
+    g.kinds.add(r.what === "wire" ? "wire" : "core");
     out.set(r.text, g);
   }
-  // A terminal's and a strip's (v0.8 E317) say so beside the wires' and cores'.
-  const goesOn = (k: Set<string>) =>
-    [k.has("wire") && k.has("core") ? "Panel wire, field core" : k.has("wire") ? "Panel wire" : k.has("core") ? "Field core" : "", k.has("terminal") ? "Terminal" : "", k.has("strip") ? "Strip" : ""].filter(Boolean).join(", ");
+  const goesOn = (k: Set<string>) => (k.has("wire") && k.has("core") ? "Panel wire, field core" : k.has("wire") ? "Panel wire" : "Field core");
   return [...out.values()].map((g) => ({ text: g.text, what: goesOn(g.kinds), count: g.count })).sort((a, b) => natural(a.text, b.text));
 }
 
@@ -661,39 +654,59 @@ export interface MarkerCountRow {
   count: number;
 }
 
-/** The marker counts (V29): terminal markers by pitch, group markers apart, wire markers by their wire's size. */
-export function markerCounts(terminals: TerminalMarkerRow[], wires: WireMarkerRow[]): MarkerCountRow[] {
+/** Markers counted by kind and by pitch or size, in that order (V29). */
+function countMarkers(each: { kind: string; pitch: string }[], kinds: string[]): MarkerCountRow[] {
   const m = new Map<string, MarkerCountRow>();
-  const add = (kind: string, pitch: string) => {
+  for (const { kind, pitch } of each) {
     const r = m.get(`${kind}|${pitch}`) ?? { kind, pitch, count: 0 };
     r.count++;
     m.set(`${kind}|${pitch}`, r);
-  };
-  for (const t of terminals) add(t.kind, String(t.pitch));
-  for (const w of wires) add("Wire", w.size);
-  const rank = (k: string) => ["Terminal", "Group", "Wire"].indexOf(k);
-  return [...m.values()].sort((a, b) => rank(a.kind) - rank(b.kind) || (Number(a.pitch) || 0) - (Number(b.pitch) || 0) || natural(a.pitch, b.pitch));
+  }
+  return [...m.values()].sort((a, b) => kinds.indexOf(a.kind) - kinds.indexOf(b.kind) || (Number(a.pitch) || 0) - (Number(b.pitch) || 0) || natural(a.pitch, b.pitch));
 }
 
-/** *Export*'s three tables (V29, 16:07): their files' columns, fixed. */
+/** The terminal markers' counts (V29; their own since v0.9 E482, for ordering): by pitch, group markers apart. */
+export function terminalMarkerCounts(terminals: TerminalMarkerRow[]): MarkerCountRow[] {
+  return countMarkers(terminals.map((t) => ({ kind: t.kind, pitch: String(t.pitch) })), ["Terminal", "Group"]);
+}
+
+/** The wire markers' counts (V29; their own since v0.9 E482, for ordering): by their wire's size. */
+export function wireMarkerCounts(wires: WireMarkerRow[]): MarkerCountRow[] {
+  return countMarkers(wires.map((w) => ({ kind: "Wire", pitch: w.size })), ["Wire"]);
+}
+
+/** *Export*'s tables (V29, 16:07), each schedule's two since v0.9 E482: their files' columns, fixed. */
 export const TERMINAL_MARKER_COLS: [keyof TerminalMarkerRow, string][] = [["strip", "Strip"], ["run", "Run"], ["channel", "Channel"], ["order", "Order"], ["text", "Text"], ["pitch", "Pitch mm"], ["kind", "Kind"]];
 export const WIRE_MARKER_COLS: [keyof WireMarkerRow, string][] = [["wire", "Wire"], ["end", "End"], ["text", "Text"], ["size", "Size mm²"]];
-export const MARKER_COUNT_COLS: [keyof MarkerCountRow, string][] = [["kind", "Kind"], ["pitch", "Pitch or size"], ["count", "Count"]];
+/** Each count's figure headed for what it is (v0.9 E482: *Pitch or size* while one file held both). */
+export const TERMINAL_MARKER_COUNT_COLS: [keyof MarkerCountRow, string][] = [["kind", "Kind"], ["pitch", "Pitch mm"], ["count", "Count"]];
+export const WIRE_MARKER_COUNT_COLS: [keyof MarkerCountRow, string][] = [["kind", "Kind"], ["pitch", "Size mm²"], ["count", "Count"]];
 /** What Ferrule knows of each, for *Export as…*'s columns (V29: picked and put in order each time, not saved). */
 export const TERMINAL_MARKER_KNOWN: [keyof TerminalMarkerRow, string][] = [...TERMINAL_MARKER_COLS, ["block", "Block"], ["rail", "Rail"]];
 export const WIRE_MARKER_KNOWN: [keyof WireMarkerRow, string][] = [...WIRE_MARKER_COLS, ["what", "What"], ["where", "Sheet-col"], ["colour", "Colour"]];
 
 /**
- * *Export* (V29, 16:07): Ferrule's own three tables in one download, `<ref> markers.zip`: `<ref> terminal markers.csv`,
- * `<ref> wire markers.csv` and `<ref> marker counts.csv`.
+ * *Terminal markers*' *Export* (V29, 16:07; its own since v0.9 E482, ruled 19:54): its table in fitted order and its
+ * counts by pitch, in one download, `<ref> terminal markers.zip`: `<ref> terminal markers.csv` and
+ * `<ref> terminal marker counts.csv`.
  */
-export function markerExportFiles(project: Project, ref: string): { name: string; text: string }[] {
+export function terminalMarkerExportFiles(project: Project, ref: string): { name: string; text: string }[] {
   const t = terminalMarkerExport(project);
-  const w = wireMarkerExport(project);
   return [
     { name: `${ref} terminal markers.csv`, text: toCsv(t, TERMINAL_MARKER_COLS) },
+    { name: `${ref} terminal marker counts.csv`, text: toCsv(terminalMarkerCounts(t), TERMINAL_MARKER_COUNT_COLS) },
+  ];
+}
+
+/**
+ * *Wire markers*' *Export* (V29, 16:07; its own since v0.9 E482): its table and its counts by wire size, in one download,
+ * `<ref> wire markers.zip`: `<ref> wire markers.csv` and `<ref> wire marker counts.csv`.
+ */
+export function wireMarkerExportFiles(project: Project, ref: string): { name: string; text: string }[] {
+  const w = wireMarkerExport(project);
+  return [
     { name: `${ref} wire markers.csv`, text: toCsv(w, WIRE_MARKER_COLS) },
-    { name: `${ref} marker counts.csv`, text: toCsv(markerCounts(t, w), MARKER_COUNT_COLS) },
+    { name: `${ref} wire marker counts.csv`, text: toCsv(wireMarkerCounts(w), WIRE_MARKER_COUNT_COLS) },
   ];
 }
 
