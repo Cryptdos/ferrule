@@ -892,6 +892,17 @@
   - *As drafted:* a screw strip's bracket line reads *End bracket: its X2 marker in, clip it on tight against the first piece, tighten its screw*; a push-in strip's as now.
   - *To look at once built:* KS-01's pack, a screw strip's and a push-in strip's bracket lines.
 
+### Panel data, during the build (26 Dec 2026, from 07:20)
+
+- [ ] **E488. The backplate's stand-off set in Panel data.** *Tweak; widens E457. `PanelEnclosure.svelte` (the Enclosure page's *Backplate stands off (mm)*, l.104), `panelrows.ts` (`PANEL_SETTING_ROWS`, the panel's own settings as Panel data's rows), `ga.ts` `plateOff`.* *Your words (07:20, during the fourteenth build, on E457 as built):* Backplate stands off (mm) -- move into panel data with the rest.
+  - **Ruled 07:20.**
+  - *As drafted:* *Backplate stands off* is a row of Panel data with the panel's other settings (E457): its figure typed in its row, mm, the panel's own (`panel.standoff`), read by Check and the 3D as now. Unticked to start, so a table on a sheet shows it only where it's ticked (E489). The Enclosure page no longer sets it, and says where it's set, with a link, as it does for the rest. Built in the build's last PR, PR 4 having merged.
+  - *To look at once built:* KS-01's Panel data, the stand-off typed in its row, ticked or not, and the 3D's backplate moving with it; the Enclosure page's note.
+- [ ] **E489. A Panel data row set apart from its tick to show it.** *Tweak. `PanelWindow.svelte` l.205 (a typed row's value greyed and not editable while its row is unticked), `annotations.ts` `PanelDataRow.on`.* *Your words (07:36, on E488):* This means on panel data - we need to decouple the difference between a data point being configured, having data set - and the data point being ticked to be displayed in the table data annotate tool.
+  - **Ruled 07:36.**
+  - *As drafted:* every row of Panel data and of Build notes can be set whether it's ticked or not, as the panel's own settings already are (E457); its tick says only whether a table on a sheet (Annotate's *Panel data* or *Build notes*) shows it, its title saying so, and *n shown* counts the ticked. A row that's set but unticked keeps its value and isn't printed.
+  - *To look at once built:* KS-01's Panel data, a typed row unticked and edited, then ticked: its value in sheet 13's table; the stand-off row (E488) set and left unticked.
+
 ## Looked at and left as they are
 
 - **How numbers are written** (25 Dec 2026, 18:10 to 18:37, on 0.9.145): written without the hyphen (`1075`, `R112`), a project setting for the form, and numbering in sequence were looked at. The sheet-column form stays as it is for parts, terminals and wires. *Your words (18:37):* our system is robust, and our idea is to support the most robust and trouble-free system; there's no need for alternatives.

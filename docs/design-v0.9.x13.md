@@ -53,7 +53,7 @@
 | 5. The Terminals window and a block's setup | 0.9.150 | E444, E445, E446, E447, E448, E449, E450, E451, E452, E462, E476, E481, E485 | Strips' layouts and the pack's strip steps where a cover, a fused block, an earth's marker or a block's length changes |
 | 6. The terminals' models and faces | 0.9.151 | E453, E454, E455 | Every strip in every layout and pack step; the 3D; KS-01's new sheet of every block family, added at its end (*added at step 0*) |
 | 7. The pack and the marker schedules | 0.9.152 | E478, E480, E484, E486, E487, E482 | The pack's strip steps (lines, pick lists, callouts); KS-01's sensor row, a sheet added at its end (E478; *corrected at step 0: "no sheet" before*), its layout and pack step; no other sheet |
-| 8. A supply's terminals | 0.9.153 | E483 | Sheets, layouts and pack steps where a plain terminal is on a supply (KS-01's X21 and X0 among them) |
+| 8. A supply's terminals | 0.9.153 | E483, E488, E489 | Sheets, layouts and pack steps where a plain terminal is on a supply (KS-01's X21 and X0 among them); *added during the build:* none for E488 and E489 (the stand-off row starts unticked, and a row's tick prints as it does) |
 
 Only what a PR's line lists may move; anything else moved is a fault, found before the PR goes up.
 
@@ -100,6 +100,8 @@ Only what a PR's line lists may move; anything else moved is a fault, found befo
 
 - **E483** a plain terminal passing a supply's potential through is numbered by the supply (*3*), on the drawing, in Terminals, on its marker, in the schedules and on the field cores into it; a fused or disconnect terminal keeps its own; *Number by terminal* the opt-out; a ring not on a supply one marker, its first number. NU-3, NU-5, NU-7 and SC-19 rewritten. KS-01's X21 is the case.
 - *To look at once built:* KS-01's X21 reading *3* on its four connections, its marker *3*; X0's mains terminals; a conductor ticked *Number by terminal*.
+- **E488 and E489** (logged during the build, the user's word at 07:20 and 07:36 on 26 Dec 2026): the backplate's stand-off a row of Panel data with the panel's other settings (E457), unticked to start, the Enclosure page saying where it's set; and every Panel data and Build notes row set whether it's ticked or not, its tick saying only whether a table on a sheet shows it. Here because PR 4, where E457 was built, had merged.
+- *To look at once built:* KS-01's Panel data, the stand-off typed in its row and the 3D's backplate moving with it, a typed row unticked and edited then ticked; the Enclosure page's note.
 
 ## 4a. What was checked before the build
 
