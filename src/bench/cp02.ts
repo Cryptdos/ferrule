@@ -1200,7 +1200,10 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
     // The service socket is screwed to the plate under the rails (v0.9 E219).
     for (const c of all.filter((c) => c.refs?.[0] === sock.id)) addGaItem(p, back.id, { kind: "device", x: 700, y: 1240, w: c.w, h: c.h, refs: c.refs });
     // Its room on the rail, as it was, is left spare. The strips (v0.9 E397) are laid on their rails as blocks, in the
-    // order they were listed, at their length as built.
+    // order they were listed, at their length as built: screw blocks, as its generic terminal devices had it at 0.9.132
+    // (v0.9 E397: the strip's setting now), set before they're measured, as a fused screw block is wider than a
+    // push-in one since v0.9 E485.
+    for (const c of withStrips(p, all)) if (isStripCand(c)) setStripSettings(p, c.strip, { connection: "screw" });
     const cands = withStrips(p, all).map((c) => (!isStripCand(c) && c.refs?.[0] === sock.id ? { ...c, w: 45, refs: undefined } : c));
     let r = 1;
     let x = 70;
@@ -1210,11 +1213,7 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
         x = 70;
       }
       if (r >= railsY.length) break;
-      // Screw blocks, as its generic terminal devices had it at 0.9.132 (v0.9 E397: the strip's setting now).
-      if (isStripCand(c)) {
-        setStripSettings(p, c.strip, { connection: "screw" });
-        layStripAt(p, back.id, c.strip, x, railsY[r]!);
-      }
+      if (isStripCand(c)) layStripAt(p, back.id, c.strip, x, railsY[r]!);
       else if (c.refs) addGaItem(p, back.id, { kind: "device", x, y: railsY[r]! - c.h / 2, w: c.w, h: c.h, refs: c.refs, ...(c.modules ? { module: c.modules[0]!.id } : {}) });
       x += c.w + 6;
     }

@@ -157,7 +157,8 @@ describe("CP-02 fixture", () => {
       "rail fill",
       // A rail with less than 20% spare (v0.9 E9), a rule of thumb: two now, the strips on their rails counted.
       "18% spare, less than 20%",
-      "15% spare, less than 20%",
+      // 12% since v0.9 E485, its strips' fused screw blocks 8 mm wide (15% before).
+      "12% spare, less than 20%",
     ]);
   });
 

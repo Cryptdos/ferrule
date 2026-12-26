@@ -12,7 +12,7 @@
  * plate to its right, a block's open side being its right).
  */
 import type { Element, GaItem, Page, Project, RailStrip, StripJumper, StripSettings, TermBlock, TermConn, TermConnection, TermFn, TermLevel, TermPiece } from "./model";
-import { FN_WORDS, fnColour, switchable, termFigures, termSize, sizeKey, blockName, type HeightKey } from "./termrules";
+import { EXTRA_CLAMPS, FN_WORDS, FUSED_BODY, fnColour, stackOf, switchable, termFigures, termSize, sizeKey, blockName, type HeightKey, type TermFiguresOwn } from "./termrules";
 import { conductorBand } from "./supplies";
 
 const nat = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
@@ -129,13 +129,24 @@ export function blockWidth(project: Pick<Project, "strips" | "groupMarkers" | "l
   return Math.max(w, fused);
 }
 
-/** A block's height across its rail, mm (v0.9 E399): by its connection and levels, taller with a switchable level. */
+/**
+ * A block's height across its rail, mm (v0.9 E399): by its connection and levels, taller with a switchable level. Since
+ * v0.9 E485 its catalogued body's for its levels, connection and size where the catalogue holds one, a fused block's its
+ * own (`FUSED_BODY`), a project's typed figure winning, else the strip's figures; a level of three or four wires adds
+ * its extra clamps' ends.
+ */
 export function blockHeight(project: Pick<Project, "strips" | "groupMarkers" | "layoutRules">, strip: string, b: Pick<TermBlock, "size" | "connection" | "colour" | "levels">): number {
   const f = termFigures(project);
-  const { connection } = blockSetup(project, strip, b);
+  const { connection, size } = blockSetup(project, strip, b);
   const n = Math.min(3, Math.max(1, b.levels.length));
   const sw = n < 3 && b.levels.some((l) => switchable(l.fn));
-  return f.height[connection][`${n}${sw ? "s" : ""}` as HeightKey];
+  const key = `${n}${sw ? "s" : ""}` as HeightKey;
+  const typed = (project.layoutRules as { terminals?: TermFiguresOwn } | undefined)?.terminals?.height?.[connection]?.[key];
+  const fused = b.levels.some((l) => l.fn === "fuse") ? FUSED_BODY[connection][n as 1 | 2] : undefined;
+  const cat = stackOf(b.levels.map((l) => l.fn), connection, size)?.[connection]?.[sizeKey(size)]?.[1];
+  const conns = Math.max(2, ...b.levels.map((l) => l.conns ?? 2));
+  const extra = conns === 3 || conns === 4 ? EXTRA_CLAMPS[conns][sw ? "switched" : "plain"] : 0;
+  return (typed ?? fused ?? cat ?? f.height[connection][key]) + extra;
 }
 
 /** A level's connections, in the window's column order (V30): two (one each side), three (two on one side) or four. */

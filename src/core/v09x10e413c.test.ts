@@ -22,7 +22,9 @@ describe("v0.9 E413: the build pack", () => {
       "1 × End plate, 1.5 mm",
       "1 × Jumper, 3 way, tooth out at 2",
       "2 × Jumper, 2 way",
-      "7 × Marker, 5.1 mm, 41-10 to 41-28A",
+      // Its fused blocks' markers at their 6.1 mm since v0.9 E485.
+      "3 × Marker, 5.1 mm, 41-10 to 41-16",
+      "4 × Marker, 6.1 mm, 41-25 to 41-28A",
     ]);
     const x0 = stripSteps(ks, strip(ks, "X0"))[0]!;
     expect(x0.pick!.find((r) => r.what.startsWith("Earth,"))!.what).toBe("Earth, 2.5 mm², push-in, green and yellow");

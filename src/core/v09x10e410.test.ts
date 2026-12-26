@@ -79,7 +79,8 @@ describe("v0.9 E410: a picked strip's Properties", () => {
     expect(by["p.strip"]!.value).toBe("X0");
     expect(by["p.at"]!.value).toBe("10");
     expect(by["p.at"]!.editor).toMatchObject({ kind: "number", unit: "mm" });
-    expect(by["p.length"]!.value).toBe("172.9 mm");
+    // 173.9 since v0.9 E485: its fused block 6.1 wide.
+    expect(by["p.length"]!.value).toBe("173.9 mm");
     expect(by["p.blocks"]!.value).toMatch(/^\d+ · 2\.5 mm² push-in$/);
     expect(by["p.rail"]!.value).toBe("Rail 3 · 330 mm");
     expect(by["p.used"]!.value).toMatch(/^[\d.]+ mm · \d+ %$/);

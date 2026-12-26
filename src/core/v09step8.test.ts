@@ -24,12 +24,13 @@ describe("v0.9 E9: three layout checks, each a figure to set", () => {
     expect(() => setLayoutRules(p, { spareRail: 120 })).toThrow(/0 to 100/);
   });
 
-  test("room from trunking: on KS-01's rail 3, nothing nearer than 25 mm; the figure at 30, X0 and the row under the run; at 20, gone", () => {
+  test("room from trunking: on KS-01's rail 3, nothing nearer than 25 mm; the figure at 31, X0 and the row under the run; at 20, gone", () => {
     const { project: p } = buildKs01(null);
     // X0 is longer since v0.9 E397, so the row after it moved along, Q14-6 out from under the run (it was 22.5 mm).
     expect(lines(p, ROOM)).toEqual([]);
-    setLayoutRules(p, { trunkingRoom: 30 });
-    expect(lines(p, ROOM)).toEqual(["info: Backplate C2: rail 3: X0 (28.8 mm), Q1-5 (25 mm), F1-16 (25 mm), F9-61 (25 mm) nearer than 30 mm to trunking"]);
+    // X0 30.8 mm off since v0.9 E485, its fused block at its own 73.5 (it was 28.8 mm at 77.5): the figure at 31.
+    setLayoutRules(p, { trunkingRoom: 31 });
+    expect(lines(p, ROOM)).toEqual(["info: Backplate C2: rail 3: X0 (30.8 mm), Q1-5 (25 mm), F1-16 (25 mm), F9-61 (25 mm) nearer than 31 mm to trunking"]);
     setLayoutRules(p, { trunkingRoom: 20 });
     expect(lines(p, ROOM)).toEqual([]);
   });

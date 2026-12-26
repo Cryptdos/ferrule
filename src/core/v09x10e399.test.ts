@@ -24,7 +24,9 @@ describe("v0.9 E399: the figures", () => {
     expect([TERM_FIGURES.bracket, TERM_FIGURES.plate, TERM_FIGURES.partition, TERM_FIGURES.tolerance, TERM_FIGURES.markers]).toEqual([8, 1.5, 2, 0.2, "field"]);
     const p = newProject("t");
     expect(blockHeight(p, "X1", { levels: [{ fn: "feed" }] })).toBe(55);
-    expect(blockHeight(p, "X1", { levels: [{ fn: "fuse" }, { fn: "feed" }] })).toBe(115);
+    // A fused block at its own body's since v0.9 E485 (two levels push-in 127.5); a disconnect's at the figures'.
+    expect(blockHeight(p, "X1", { levels: [{ fn: "fuse" }, { fn: "feed" }] })).toBe(127.5);
+    expect(blockHeight(p, "X1", { levels: [{ fn: "disconnect" }, { fn: "feed" }] })).toBe(115);
     expect(blockHeight(p, "X1", { connection: "screw", levels: [{ fn: "feed" }, { fn: "feed" }] })).toBe(69.5);
     expect(blockWidth(p, "X1", { size: 6, connection: "screw", levels: [{ fn: "fuse" }] })).toBe(8);
   });
