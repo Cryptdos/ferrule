@@ -86,6 +86,8 @@ export const ICONS = {
   // Names (v0.9 E16): a tag with words on it.
   names: '<path d="M3 6h11l6 6-6 6H3z"/><path d="M6 10h7M6 14h5"/>',
   guides: '<rect x="3" y="9" width="7" height="10"/><rect x="14" y="9" width="7" height="7"/><path d="M2 9h20" stroke-dasharray="2 1.5"/>',
+  // The panel's views (v0.9 E456): a box unfolded flat, as its net is.
+  views: '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/><path d="M9 9h6v6H9z"/>',
   place: '<rect x="4" y="12" width="16" height="8" rx="1"/><path d="M12 3v8M8.5 7.5L12 11l3.5-3.5"/>',
   devices: '<path d="M5 4h11a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z"/><path d="M5 18a2 2 0 0 1 2-2h11"/><path d="M9 8h5"/>',
   project: '<path d="M4 4h16v16H4z"/><path d="M4 15h16M11 15v5M15 15v5"/>',

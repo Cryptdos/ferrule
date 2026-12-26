@@ -24,10 +24,11 @@ describe("v0.9 E15: the browser: Sheets and Parts", () => {
 
 describe("v0.9 E16: Names and Guides as buttons on the top bar", () => {
   const ev = src("components/EditorView.svelte");
-  test("Names an icon by Symbols; Guides an icon by Select; their labelled buttons gone", () => {
+  test("Names an icon by Symbols; Guides an icon by Names in Panel (v0.9 E456), by Select in Annotate; their labelled buttons gone", () => {
     expect(ev.indexOf('title="Names: ')).toBeGreaterThan(ev.indexOf("{@render charsButton()}"));
     expect(ev).toContain('<Icon name="names" />');
-    expect(ev.indexOf('title="Guides: ')).toBeGreaterThan(ev.indexOf('title="Select (S)"'));
+    expect(ev.indexOf('title="Guides: ')).toBeGreaterThan(ev.indexOf('title="Names: '));
+    expect(ev.lastIndexOf('title="Guides: ')).toBeGreaterThan(ev.indexOf('title="Select (S)"'));
     expect(ev).not.toContain('label="Names"');
     expect(ev).not.toContain('label="Guides"');
     expect(src("icons.ts")).toContain("names: '");

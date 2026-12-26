@@ -5,11 +5,14 @@
    * does (a click outside, Escape, a pick); one at the right of the window opens leftward, under its button. With an
    * `icon`, on a bar (Panel's *Export*, v0.9 E427), it's drawn as the bar's other buttons are, as the Buttons setting says.
    * Its items can say which is in use, sit under the one before, or be greyed with why (Panel's views, v0.9 E429).
+   * `bare`, with an `icon`: an icon and its ▾ alone, as the bar's icon buttons are (Panel's views, v0.9 E456), its
+   * label its name to a screen reader.
    */
   import { fixedAt } from "../fixedat";
   import { dismiss } from "../dismiss";
   import type { IconName } from "../icons";
   import LabelButton from "./LabelButton.svelte";
+  import Icon from "./Icon.svelte";
 
   export interface MenuItem {
     key: string;
@@ -32,7 +35,8 @@
     onpick,
     disabled = false,
     icon,
-  }: { label: string; title?: string; items: MenuItem[]; onpick: (key: string) => void; disabled?: boolean; icon?: IconName } = $props();
+    bare = false,
+  }: { label: string; title?: string; items: MenuItem[]; onpick: (key: string) => void; disabled?: boolean; icon?: IconName; bare?: boolean } = $props();
 
   let open = $state(false);
   let at = $state({ x: 0, y: 0 });
@@ -56,7 +60,9 @@
 </script>
 
 <div class="wrap" use:dismiss={{ isOpen: () => open, close: () => (open = false) }}>
-  {#if icon}
+  {#if icon && bare}
+    <button bind:this={btn} class="bare" class:active={open} {disabled} onclick={toggle} title={title || label} aria-label={label} aria-haspopup="menu" aria-expanded={open}><Icon name={icon} size={18} /><span class="caret" aria-hidden="true">▾</span></button>
+  {:else if icon}
     <span class="anchor" bind:this={btn}><LabelButton {icon} {label} {title} active={open} {disabled} onclick={toggle} /></span>
   {:else}
     <button bind:this={btn} class:active={open} {disabled} onclick={toggle} {title} aria-haspopup="menu" aria-expanded={open}>{label}</button>
@@ -77,6 +83,29 @@
   }
   .anchor {
     display: inline-flex;
+  }
+  /* An icon and its ▾ (v0.9 E456), as the bar's icon buttons are drawn. */
+  .bare {
+    display: flex;
+    align-items: center;
+    gap: 1px;
+    padding: 4px 3px 4px 4px;
+    border: 1px solid transparent;
+    background: none;
+    border-radius: 4px;
+    color: var(--text);
+  }
+  .bare:hover:not(:disabled) {
+    background: var(--hover);
+  }
+  .bare.active {
+    background: var(--picked);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .bare .caret {
+    font-size: 10px;
+    line-height: 1;
   }
   .menu {
     position: fixed;
