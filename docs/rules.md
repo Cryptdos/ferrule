@@ -169,7 +169,7 @@ Settled, and not to creep back.
   - **P14.** A step is answered by a pick made by hand, which folds it and opens the next; *Nothing to add* always ends one (E289).
   - **P15.** A set-up ends with *Done*, blue, at its foot, *Delete*, red, at the foot's other end; ✕ keeps your work too; the button that opened it closes it (E305, E335).
   - **P16.** A header folds on a click anywhere on it; a button inside it does only its own job (E307).
-  - **P17.** A list sorts by a *Sort by* choice, numbers as numbers, remembered on your machine (E297).
+  - **P17.** A list sorts by a *Sort by* choice, numbers as numbers, remembered on your machine (E297). Devices has no *Sort by*: its kinds in alphabetical order, each kind's devices by name (narrowed by v0.9 E470, ruled 25 Dec 2026, 15:43: it sorted within each folded kind alone).
   - **P18.** Several are picked the same way in every list, by tick boxes, Ctrl and a click ticking one, Shift and a click a range, and edited together: what they share, *(mixed)* where they differ, one undo (E325).
   - **P19.** What you need is made where you need it, without leaving what you're doing (E302).
   - **P20.** A thing's settings are a fly-out; a job across many things is a window (*Import*, *Duplicate*, *Suggest*, Check, Schedules, Devices). A fly-out, or the terminals' fold, closes by its ✕, Esc, or the button that opened it, never by a click elsewhere.

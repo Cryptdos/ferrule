@@ -109,13 +109,15 @@
     groups: ListGroup[];
     /** Its columns' names, wide and compact: a row's tag, words, third cell and mark. */
     columns: [string, string, string, string];
-    chips: { key: string; label: string; title?: string }[];
+    /** Its chips; `br`, one that starts a row of its own (Devices' *Something not set*, v0.9 E470). */
+    chips: { key: string; label: string; title?: string; br?: boolean }[];
     filter?: string;
     q?: string;
     placeholder: string;
-    prefs: ListPrefs;
-    sorts: readonly { key: string; label: string; hint: string }[];
-    onsort: (key: string) => void;
+    /** Its order, where it has a *Sort by* (P17); Devices has none (v0.9 E470). */
+    prefs?: ListPrefs;
+    sorts?: readonly { key: string; label: string; hint: string }[];
+    onsort?: (key: string) => void;
     folded: (key: string) => boolean;
     onfold: (key: string) => void;
     onfoldall: (keys: string[], fold: boolean) => void;
@@ -166,7 +168,7 @@
   <div class="bar">
     {#if head}{@render head()}{/if}
     <span class="grow"></span>
-    <SortMenu options={sorts} sort={prefs.sort} desc={prefs.desc} onpick={onsort} />
+    {#if sorts?.length && prefs && onsort}<SortMenu options={sorts} sort={prefs.sort} desc={prefs.desc} onpick={onsort} />{/if}
     {#if tools}{@render tools()}{/if}
     <!-- As the Devices window's (v0.9 E137). -->
     <button class="small foldall" disabled={!groups.length} onclick={() => onfoldall(keys, !allFolded)} title="Fold every group away, or open them all again">{allFolded ? "Expand all" : "Collapse all"}</button>
@@ -177,6 +179,7 @@
     <input type="search" {placeholder} bind:value={q} aria-label={placeholder.replace(/…$/, "")} />
     {#if find}{@render find()}{/if}
     {#each chips as c (c.key)}
+      {#if c.br}<span class="brk" aria-hidden="true"></span>{/if}
       <button class="chip" class:on={filter === c.key} onclick={() => (filter = c.key)} title={c.title}>{c.label}</button>
     {/each}
   </div>
@@ -492,6 +495,11 @@
   .chips {
     flex-wrap: wrap;
     gap: 4px;
+  }
+  /* A chip that starts a row of its own (v0.9 E470). */
+  .brk {
+    flex-basis: 100%;
+    height: 0;
   }
   .chip {
     border-radius: 12px;
