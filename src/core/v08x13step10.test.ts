@@ -1,9 +1,9 @@
-/** v0.8.x13 step 10: a marker schedule for terminal strips (E317), from the rail since v0.9 E397. */
+/** v0.8.x13 step 10: a marker schedule for terminal strips (E317), from the rail since v0.9 E397, its own since v0.9 E482. */
 import { describe, expect, test } from "bun:test";
 import { buildKs01 } from "../bench/ks01";
 import { newProject } from "./model";
 import { addElement, addGaItem, addGaPage, layStrip, setStripSettings } from "./ops";
-import { groupMarkers, terminalMarkerRows, terminalMarkers, wireMarkers } from "./schedules";
+import { terminalMarkerCount, terminalMarkers } from "./schedules";
 import { displayTag } from "./tags";
 
 /** A backplate with a rail, for strips laid on it. */
@@ -26,10 +26,8 @@ describe("E317: terminal markers", () => {
     expect(terminalMarkers(p)[0]!.markers.map((m) => m.text)).toEqual(["3", "2", "1"]);
     setStripSettings(p, "X1", { group: true });
     expect(terminalMarkers(p)[0]).toMatchObject({ carriers: 2, on: "its end brackets" });
-    // In the export after the wires', in the same form: the strip's own first, then its terminals'.
-    const rows = terminalMarkerRows(terminalMarkers(p));
-    expect(rows.map((r) => `${r.what}:${r.text}`)).toEqual(["strip:X1", "strip:X1", "terminal:3", "terminal:2", "terminal:1"]);
-    expect(groupMarkers(rows).find((g) => g.text === "X1")).toEqual({ text: "X1", what: "Strip", count: 2 });
+    // Counted together, the strip's own and its terminals' (v0.9 E482, a schedule of their own: no longer in the wires').
+    expect(terminalMarkerCount(terminalMarkers(p))).toBe(5);
   });
 
   test("a two-level block's markers are both listed, upper then lower", () => {
@@ -50,8 +48,5 @@ describe("E317: terminal markers", () => {
     const els = p.pages.flatMap((pg) => pg.elements).filter((e) => e.symbol === "terminal" && e.params.strip === "X5");
     expect(x5.markers.map((m) => m.text)).toEqual(els.sort((a, b) => a.pos[0] - b.pos[0]).map((e) => displayTag(e, p)));
     expect(terminalMarkers(p).find((s) => s.strip === "X7")!.carriers).toBe(2);
-    // The wires' come first in the export.
-    const all = [...wireMarkers(p), ...terminalMarkerRows(terminalMarkers(p))];
-    expect(all.findIndex((r) => r.what === "terminal")).toBeGreaterThan(all.map((r) => r.what).lastIndexOf("wire"));
   });
 });

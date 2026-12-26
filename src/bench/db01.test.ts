@@ -152,8 +152,9 @@ describe("DB-01 fixture", () => {
 
   test("the bill of materials has every part in the board", () => {
     const items = billOfMaterials(p).map((r) => r.item);
-    // Its strip by what's laid on its rail (v0.9 E397): screw blocks, as its generic devices had them.
-    expect(items).toEqual(expect.arrayContaining(["Energy meter, three phase, 100 A direct, Modbus RTU", "Enclosure heater 30 W, 230 V", "Terminal block, screw, 2.5 mm², feed-through", "Terminal block, screw, 2.5 mm², earth (PE), green and yellow", "End bracket, 8 mm"]));
+    // Its strip by what's laid on its rail (v0.9 E397): screw blocks, as its generic devices had them, each its short
+    // code first (v0.9 E490).
+    expect(items).toEqual(expect.arrayContaining(["Energy meter, three phase, 100 A direct, Modbus RTU", "Enclosure heater 30 W, 230 V", "S-1L-2C-2.5-FT-BE · Terminal block, screw, 2.5 mm², feed-through", "S-1L-2C-2.5-PE-GNYE · Terminal block, screw, 2.5 mm², earth (PE), green and yellow", "End bracket, 8 mm"]));
   });
 
   test("it saves and opens again unchanged", () => {

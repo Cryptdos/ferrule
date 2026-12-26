@@ -49,7 +49,7 @@ import { confirmWiring } from "../core/wiring";
 export interface Ks01 {
   project: Project;
   /** Sheets by theme. */
-  sheets: Record<"family" | "stacked" | "title" | "current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram" | "run" | "plates" | "insideDoor" | "filters" | "plateDetails" | "legends" | "netEquipment" | "fields" | "fields2" | "blank" | "below" | "rightSide" | "pan" | "board" | "sockets", Page>;
+  sheets: Record<"sensors" | "family" | "stacked" | "title" | "current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram" | "run" | "plates" | "insideDoor" | "filters" | "plateDetails" | "legends" | "netEquipment" | "fields" | "fields2" | "blank" | "below" | "rightSide" | "pan" | "board" | "sockets", Page>;
   /** GA items by a short name (v0.8 E115). */
   ga: Record<string, GaItem>;
   /** Parts by a short name, for tests. */
@@ -2861,7 +2861,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     });
     // v0.9 E401: X21, a ring: four panel numbers at 24 V, each fed from the line, on one block of four connections.
     const s24b = rail(V24!.id, 84, 66, 44);
-    const x21 = [0, 1, 2, 3].map((i) => add("terminal", 90 + 10 * i, 76, { params: { strip: "X21" } }));
+    // v0.9 E484: each with the same note for the builder, said once on its block's line in the pack.
+    const x21 = [0, 1, 2, 3].map((i) => add("terminal", 90 + 10 * i, 76, { params: { strip: "X21", builderNote: "Door and panel 24 V rings: run them from these four" } }));
     x21.forEach((t) => w([s24b, String(t.pos[0] - 84)], [t, "1"]));
     // v0.9 E402: X22, for jumpers made as lanes: an N block either side of the board's switched L1, and two fused blocks,
     // each its fuse at 24 V over a 0 V level; on its rail a partition plate between the two kinds.
@@ -2892,8 +2893,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       return t;
     });
     Object.assign(parts, { x23Fused: x23[0]! });
-    // Two lines up since v0.9 E481's two more, so its foot stays clear of the rail under it.
-    note(80, 8, [
+    // Two lines up since v0.9 E481's two more, and two more since v0.9 E484's, so its foot stays clear of the rail under it.
+    note(80, 4, [
       "STACKED TERMINALS (v0.9 E361): on the backplate, X19, X6",
       "and X0 have every number on one line along the strip's",
       "middle: a block's levels together, the lower first (it",
@@ -2905,6 +2906,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       "has its own screws, fuse or knife on its own step.",
       "X21 (v0.9 E401): a ring, four panel numbers at 24 V on",
       "one block of four connections, as dragged in Terminals;",
+      "each with a note for the builder (E484), said once on",
+      "its block's line in the pack and its row in Terminals;",
       "there X0's boundary numbers show their panel ends dashed.",
       "X19's blocks have a 5 mm gap, a bracket each side; X0 a",
       "partition plate after its earth and before 10-11, where",
@@ -3096,10 +3099,61 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       ].join("\n"),
     });
   }
+  // ---------------------------------------------------------------- The sensor row (v0.9 E478)
+  // The last sheet, so no other sheet's number moves: three sensors, each 24 V out through a fused terminal, 0 V and its
+  // signal back through a disconnect, all on X24, laid on the internal wall's left face's rail. Its 24 V and 0 V
+  // conductors loop in and out of each terminal, so it takes no jumper. Its pack step names every block as a builder
+  // picks it (v0.9 E478, ruled 25 Dec 2026, 17:52).
+  const sensorSheet = sheet("Sensor row");
+  page = sensorSheet;
+  {
+    // 0 V under the lamps, so each lamp's -V drops straight onto it and its signal climbs over into its +V: no wire
+    // runs along a rail.
+    const s24 = rail(V24!.id, 10, 22, 120);
+    const s0 = rail(V0!.id, 10, 50, 120);
+    for (const [i, x] of [20, 56, 92].entries()) {
+      // Its pins alone: no point, as its signal goes to a link, not a channel here.
+      const sensor = addPlant(p, "", `Proximity sensor ${i + 1}`, ["+", "0V", "Sig"], { prefix: "B" });
+      const v = placePlantView(p, page.id, sensor.id, [x - 3, 72]);
+      // Its third fuse with no rating set (v0.9 E480): the pack says NO RATING, for the builder to ask.
+      const fused = add("terminal", x, BOUNDARY, { params: { strip: "X24", function: "fuse", ...(i < 2 ? { rating: "1A" } : {}) } });
+      const zero = add("terminal", x + 4, BOUNDARY, { params: { strip: "X24" } });
+      const sig = add("terminal", x + 8, BOUNDARY, { params: { strip: "X24", function: "disconnect" } });
+      w([s24, String(x - 10)], [fused, "1"]);
+      w([fused, "2"], [v, "+"]);
+      w([s0, String(x + 4 - 10)], [zero, "1"]);
+      w([zero, "2"], [v, "0V"]);
+      // Its signal back to a lamp across 0 V, white: a whole circuit, nothing left open.
+      const lamp = add("lamp", x + 16, 40, { label: `SENSED ${i + 1}` });
+      const back = [w([v, "Sig"], [sig, "2"]), w([sig, "1"], [lamp, "+V"])];
+      w([lamp, "-V"], [s0, String(x + 16 - 10)]);
+      setWireColour(p, page.id, back.map((q) => q.id), "Wh");
+    }
+    note(114, 54, [
+      "THE SENSOR ROW (v0.9 E478): three",
+      "sensors, each 24 V through a fused",
+      "terminal, 0 V, and its signal back",
+      "through a disconnect, on X24 on the",
+      "internal wall's left face, its",
+      "conductors looping in and out: no",
+      "jumper. In the build pack, X24's step",
+      "names every block as it's picked:",
+      "its levels, connection, size and",
+      "colour, in fitting order, its markers",
+      "in; its picture the same blocks as",
+      "the 3D. Its fuses named on their lines",
+      "and counted in its pick list by rating",
+      "(E480): 1 A, and the third NO RATING.",
+    ]);
+    renumber(p);
+    refreshConductors(p);
+    routePage(avoid, sensorSheet);
+    layStripAt(p, wallFace.id, "X24", 35, 137.5);
+  }
   arrangeAsNet(p);
   return {
     project: p,
-    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet, plates: doorFront, insideDoor, filters: filterSheet, plateDetails, legends: legendSheet, netEquipment: eqSheet, fields: fieldsSheet, fields2: fieldsSheet2, blank, below, rightSide, pan: panSheet, board: boardSheet, sockets: socketSheet, title: titleSheet, stacked: stackSheet, family: familySheet },
+    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet, plates: doorFront, insideDoor, filters: filterSheet, plateDetails, legends: legendSheet, netEquipment: eqSheet, fields: fieldsSheet, fields2: fieldsSheet2, blank, below, rightSide, pan: panSheet, board: boardSheet, sockets: socketSheet, title: titleSheet, stacked: stackSheet, family: familySheet, sensors: sensorSheet },
     ga,
     parts,
     wires,

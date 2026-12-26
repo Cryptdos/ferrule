@@ -12,7 +12,7 @@
  * plate to its right, a block's open side being its right).
  */
 import type { Element, GaItem, Page, Project, RailStrip, StripJumper, StripSettings, TermBlock, TermConn, TermConnection, TermFn, TermLevel, TermPiece } from "./model";
-import { EXTRA_CLAMPS, FN_WORDS, FUSED_BODY, fnColour, stackOf, switchable, termFigures, termSize, sizeKey, blockName, type HeightKey, type TermFiguresOwn } from "./termrules";
+import { EXTRA_CLAMPS, FN_WORDS, FUSED_BODY, blockCode, fnColour, stackOf, switchable, termFigures, termSize, sizeKey, blockName, type HeightKey, type TermFiguresOwn } from "./termrules";
 import { conductorBand } from "./supplies";
 
 const nat = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
@@ -158,6 +158,22 @@ export function levelConns(l: Pick<TermLevel, "conns" | "twoOn">): TermConn[] {
 
 /** The terminals on a level, by element id, field side first: each number once. */
 export const levelNumbers = (l: Pick<TermLevel, "on">): string[] => [...new Set((["f1", "f2", "p1", "p2"] as TermConn[]).map((c) => l.on?.[c]).filter((x): x is string => !!x))];
+
+/**
+ * A block's notes for the builder (v0.9 E484): those its numbers' terminals carry in Draft, each said once however many
+ * of its terminals carry it, in the order the drawing holds them.
+ */
+export function blockBuilderNotes(project: Pick<Project, "pages">, b: Pick<TermBlock, "levels">): string[] {
+  const ids = new Set(b.levels.flatMap((l) => levelNumbers(l)));
+  const out: string[] = [];
+  for (const pg of project.pages)
+    for (const e of pg.elements) {
+      if (!ids.has(e.id)) continue;
+      const t = String(e.params.builderNote ?? "").trim();
+      if (t && !out.includes(t)) out.push(t);
+    }
+  return out;
+}
 
 /** How far a partition plate stands proud of the blocks either side, each end, mm (v0.9 E406). */
 export const PARTITION_PROUD = 6;
@@ -451,6 +467,8 @@ export interface StripBomLine {
   part?: string;
   /** A block's colour code, where it isn't beige. */
   colour?: string;
+  /** A block's short code (v0.9 E490), which the bill says first. */
+  code?: string;
 }
 
 /**
@@ -475,7 +493,8 @@ export function stripBom(project: Project, rs: RailStrip, pieces: BuiltPiece[]):
       const b = p.piece;
       const s = blockSetup(project, rs.strip, b);
       const name = blockName(b, s.connection, s.size);
-      add(`block:${name}:${b.part ?? ""}:${s.colour}`, { what: name, ...(b.part ? { part: b.part } : {}), ...(s.colour !== "Be" ? { colour: s.colour } : {}) });
+      // Its short code with it (v0.9 E490), for the bill to say first.
+      add(`block:${name}:${b.part ?? ""}:${s.colour}`, { what: name, code: blockCode(b, s), ...(b.part ? { part: b.part } : {}), ...(s.colour !== "Be" ? { colour: s.colour } : {}) });
       // Its markers, one a level, blank where it has no number (C3), by the block's width: the marker's pitch (v0.9 E411);
       // none on a block whose markers are off, an earth's to start (v0.9 E449).
       const pitch = blockWidth(project, rs.strip, b);

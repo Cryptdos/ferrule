@@ -12,7 +12,7 @@ describe("v0.9 E424: Schedules as a read-only grid", () => {
   test("every schedule but the test sheets' list is E419's grid, read only, its columns as its table had them", () => {
     expect(sg).toContain("<DataGrid readonly {groups} cols={gcols}");
     for (const cols of ["TERMINAL_COLS", "POINTS_COLS", "IO_COLS", "PLANT_COLS", "NET_COLS", "LABEL_COLS"]) expect(dlg).toContain(`<SchedGrid cols={${cols}}`);
-    for (const label of ['label="Markers, grouped"', 'label="Wire markers"', 'label="Terminal markers"', 'label="Cut list"', 'label="Bill of materials"', 'label="Cables"', 'label="Patch leads and bus cables"']) expect(dlg).toContain(label);
+    for (const label of ['label="Wire markers, grouped"', 'label="Wire markers"', 'label="Terminal markers"', 'label="Cut list"', 'label="Bill of materials"', 'label="Cables"', 'label="Patch leads and bus cables"']) expect(dlg).toContain(label);
     // The test sheets stay a list, each with its own download.
     expect(dlg.match(/<table>/g)?.length).toBe(1);
     expect(dlg).toContain("testSheetCsv(editor.project, s)");

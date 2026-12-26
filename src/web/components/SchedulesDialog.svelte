@@ -1,9 +1,10 @@
 <script lang="ts" module>
-  export type SchedulesTab = "terminals" | "cables" | "markers" | "points" | "io" | "plant" | "bom" | "cut" | "labels" | "network" | "tests";
+  /** *markers* is *Wire markers*; *termmarkers* *Terminal markers*, a schedule of its own since v0.9 E482. */
+  export type SchedulesTab = "terminals" | "cables" | "markers" | "points" | "io" | "plant" | "bom" | "cut" | "labels" | "termmarkers" | "network" | "tests";
 </script>
 
 <script lang="ts">
-  import { CABLE_COLS, NAMED_CABLE_COLS, POINTS_COLS, billOfMaterials, cutList, pieceNumbers, cableCsvRows, cableSchedule, namedCableCsvRows, namedCables, groupMarkers, ioSchedule, terminalMarkerRows, terminalMarkers, plantPointsSchedule, pointsSchedule, terminalSchedule, TERMINAL_COLS, toCsv, wireMarkers, markerExportFiles } from "../../core/schedules";
+  import { CABLE_COLS, NAMED_CABLE_COLS, POINTS_COLS, billOfMaterials, cutList, pieceNumbers, cableCsvRows, cableSchedule, namedCableCsvRows, namedCables, groupMarkers, ioSchedule, terminalMarkerCount, terminalMarkers, plantPointsSchedule, pointsSchedule, terminalSchedule, TERMINAL_COLS, toCsv, wireMarkers, terminalMarkerExportFiles, wireMarkerExportFiles } from "../../core/schedules";
   import { zipFiles } from "../../core/zip";
   import MarkerExportAs from "./MarkerExportAs.svelte";
   import type { Editor } from "../editor.svelte";
@@ -30,28 +31,30 @@
   const named = $derived(namedCables(editor.project));
   /** Design's points, by system (v0.6 E45): what *Export points schedule* downloaded straight away. */
   const points = $derived(pointsSchedule(editor.project));
+  /** Wire and core markers (v0.4.x M10), *Wire markers* since v0.9 E482: theirs alone. */
   const wires = $derived(wireMarkers(editor.project));
-  /** Terminal strips' markers (v0.8 E317): beside the wires', and in the same export after them. */
+  /** Terminal strips' markers (v0.8 E317), *Terminal markers* since v0.9 E482 (ruled 19:54): a schedule of their own. */
   const stripMarks = $derived(terminalMarkers(editor.project));
-  const markers = $derived([...wires, ...terminalMarkerRows(stripMarks)]);
   /** Markers grouped into text and count, for ordering (v0.4.x M10); it opens grouped (v0.6 E33). */
   let grouped = $state(true);
-  /** *Export as…*'s panel (v0.9 E412), set up each time: closed, it's gone. */
+  /** *Export as…*'s panel (v0.9 E412), set up each time: closed, it's gone, and shut on another schedule. */
   let exportAs = $state(false);
+  const pickTab = (k: SchedulesTab) => ((tab = k), (exportAs = false));
   /**
-   * *Export* (v0.9 E412, V29, 16:07): Ferrule's own three tables, terminal markers in fitted order, wire markers and the
-   * counts, in one download.
+   * *Export* (v0.9 E412, V29, 16:07), each marker schedule's own since v0.9 E482: its table and its counts, for ordering,
+   * in one download, `<ref> wire markers.zip` or `<ref> terminal markers.zip`.
    */
-  function exportMarkers() {
+  function exportMarkers(which: "wire" | "terminal") {
     const enc = new TextEncoder();
-    const zip = zipFiles(markerExportFiles(editor.project, base).map((f) => ({ name: f.name, data: enc.encode(f.text) })));
+    const files = which === "wire" ? wireMarkerExportFiles(editor.project, base) : terminalMarkerExportFiles(editor.project, base);
+    const zip = zipFiles(files.map((f) => ({ name: f.name, data: enc.encode(f.text) })));
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([zip as Uint8Array<ArrayBuffer>], { type: "application/zip" }));
-    a.download = `${base} markers.zip`;
+    a.download = `${base} ${which} markers.zip`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
   }
-  const groups = $derived(groupMarkers(markers));
+  const groups = $derived(groupMarkers(wires));
   const io = $derived(ioSchedule(editor.project));
   const plantPts = $derived(plantPointsSchedule(editor.project));
   /** Every device on each network with its address (v0.7 E22). */
@@ -88,7 +91,7 @@
       rows: [
         { key: "terminals", name: "Terminals", line: "every terminal, strip by strip", says: "Every terminal, strip by strip: its block and connection, its place, its wire, and what it joins inside and outside", count: terms.length },
         { key: "cables", name: "Cables", line: "field cables, their cores under each", says: "Field cables, one row a cable with its cores under it, and the cables named on wires and screens", count: cables.length + named.length },
-        { key: "markers", name: "Markers", line: "wire, core and strip markers, to print", says: "Wire and core markers, one per wire end, and terminal strips' markers, for a marker supplier", count: markers.length },
+        { key: "markers", name: "Wire markers", line: "a marker each end of each wire and core", says: "Wire and core markers, one at each end of each panel wire and field core, for a marker supplier", count: wires.length },
       ],
     },
     {
@@ -106,6 +109,8 @@
         { key: "bom", name: "Bill of materials", line: "from the panel and the device table", says: "From the panel and the device table", count: bom.length },
         { key: "cut", name: "Cut list", line: "rail, trunking and earth bars to length", says: "DIN rail, trunking and earth bars cut to length, by section and length, each piece numbered as the layouts show it", count: cut.rows.reduce((a, r) => a + r.count, 0) },
         { key: "labels", name: "Device labels", line: "a label for each device, and one beside it", says: "A label for each device in the panel and one beside it, for a label printer", count: labels.length },
+        // Printed for parts in the order they're fitted, as device labels are (v0.9 E482, ruled 19:54).
+        { key: "termmarkers", name: "Terminal markers", line: "each strip's markers, as they're fitted", says: "Each terminal strip's markers in the order they're fitted, and its name on its end brackets, for a marker supplier", count: terminalMarkerCount(stripMarks) },
       ],
     },
     { group: "Testing", rows: [{ key: "tests", name: "Test sheets", line: "the built panel's tests, to print and fill in", says: "The inspection and test of the built panel: sheets to print and fill in by hand" }] },
@@ -149,7 +154,7 @@
       {#each SCHEDULES as g (g.group)}
         <div class="ghead">{g.group}</div>
         {#each g.rows as r (r.key)}
-          <button class="pt-srow" class:picked={now.key === r.key} onclick={() => (tab = r.key)} title={r.says}>
+          <button class="pt-srow" class:picked={now.key === r.key} onclick={() => pickTab(r.key)} title={r.says}>
             <span class="sname">{r.name}</span>
             <span class="n">{r.count ?? ""}</span>
             <span class="pt-ssub">{r.line}</span>
@@ -177,9 +182,12 @@
       >
     {:else if tab === "markers"}
       <label class="check"><input type="checkbox" bind:checked={grouped} /> Group duplicates</label>
-      <!-- Two ways out (v0.9 E412, V29): Ferrule's own three tables at once, or one set up each time. -->
-      <button title="Terminal markers in fitted order, wire markers and what to order: three CSV files in one download" onclick={exportMarkers}>Export</button>
-      <button class:active={exportAs} title="One table, its columns picked and put in order, a header row or none, comma, semicolon or tab: set up each time" onclick={() => (exportAs = !exportAs)}>Export as…</button>
+      <!-- Two ways out (v0.9 E412, V29), its own since v0.9 E482: its two tables at once, or its table set up each time. -->
+      <button title="The wire markers and their counts by wire size, for ordering: two CSV files in one download" onclick={() => exportMarkers("wire")}>Export</button>
+      <button class:active={exportAs} title="The wire markers, their columns picked and put in order, a header row or none, comma, semicolon or tab: set up each time" onclick={() => (exportAs = !exportAs)}>Export as…</button>
+    {:else if tab === "termmarkers"}
+      <button title="The terminal markers in fitted order and their counts by pitch, for ordering: two CSV files in one download" onclick={() => exportMarkers("terminal")}>Export</button>
+      <button class:active={exportAs} title="The terminal markers, their columns picked and put in order, a header row or none, comma, semicolon or tab: set up each time" onclick={() => (exportAs = !exportAs)}>Export as…</button>
     {:else if tab === "points"}
       <button onclick={() => download(`${base} points schedule.csv`, toCsv(points, POINTS_COLS))}>Download CSV</button>
     {:else if tab === "io"}
@@ -209,7 +217,9 @@
   <!-- More than its head's line says, where there's more to say (Points' is all in its head, v0.9 E332). -->
   {#if tab !== "points"}<p class="hint">
     {#if tab === "markers"}
-      Two markers on every wire, both sides of a terminal: a panel wire's say the terminal it lands on (or its own number), and a field core's both say the terminal it goes into at the panel. Then each terminal strip's markers, in the order they're fitted, and its own on its marker carriers. Grouped, each text is one line with its count. <em>Export</em> gives three plain tables, terminal markers in fitted order (each level's channel along each run, a strip's name on its brackets as its own kind), wire markers and what to order; <em>Export as…</em> one, set up each time. Press Renumber first.
+      Two markers on every wire, both sides of a terminal: a panel wire's say the terminal it lands on (or its own number), and a field core's both say the terminal it goes into at the panel. Grouped, each text is one line with its count. <em>Export</em> gives two plain tables, the wire markers and their counts by wire size, for ordering; <em>Export as…</em> the wire markers, set up each time. A terminal strip's markers are <em>Terminal markers</em>, under Panel. Press Renumber first.
+    {:else if tab === "termmarkers"}
+      Each terminal strip's markers, in the order they're fitted, and the strip's name on its end brackets where it shows it. <em>Export</em> gives two plain tables, the terminal markers in fitted order (each level's channel along each run, a strip's name on its brackets as its own kind) and their counts by pitch, for ordering; <em>Export as…</em> the terminal markers, set up each time. Press Renumber first.
     {:else if tab === "cables"}
       One cable for each band a field device's cores are in: low voltage and extra-low kept apart, earth with the low-voltage one. A core lands on the panel's terminal, followed through link ends. Press Renumber first.
     {:else if tab === "tests"}
@@ -230,22 +240,21 @@
     <!-- Each number's block and connection (v0.9 E411), after its number: the columns its CSV has. -->
     <SchedGrid cols={TERMINAL_COLS} parts={[{ key: "t", rows: terms }]} label="Terminals" empty="No terminals yet." flash={editor.flash} />
   {:else if tab === "markers"}
-    {#if exportAs}<MarkerExportAs project={editor.project} {base} ondownload={download} onclose={() => (exportAs = false)} />{/if}
+    {#if exportAs}<MarkerExportAs project={editor.project} table="wire" {base} ondownload={download} onclose={() => (exportAs = false)} />{/if}
     {#if grouped}
-      <SchedGrid cols={[["text", "Marker"], ["count", "Count"], ["what", "Goes on"]]} parts={[{ key: "g", rows: groups }]} label="Markers, grouped" empty="No markers yet." flash={editor.flash} />
+      <SchedGrid cols={[["text", "Marker"], ["count", "Count"], ["what", "Goes on"]]} parts={[{ key: "g", rows: groups }]} label="Wire markers, grouped" empty="No wire markers yet." flash={editor.flash} />
     {:else}
       <SchedGrid cols={[["text", "Marker"], ["what", "What"], ["wire", "Wire"], ["colour", "Colour"], ["size", "Size (mm²)"], ["where", "Sheet-col"]]} parts={[{ key: "w", rows: wires }]} label="Wire markers" empty="No wire markers yet." flash={editor.flash} swatch={{ col: "colour", code: colourCode }} />
     {/if}
-    {#if !grouped && stripMarks.length}
-      <!-- Terminal markers (v0.8 E317): a row a strip, its markers in the order they're fitted. -->
-      <h4 class="sub">Terminal markers</h4>
-      <SchedGrid
-        cols={[["strip", "Strip"], ["markers", "Markers, as fitted"], ["count", "Count"]]}
-        parts={[{ key: "s", rows: stripMarks.flatMap((s) => [...(s.carriers ? [{ strip: s.strip, markers: `${s.strip}, its own, on ${s.on}`, count: s.carriers }] : []), { strip: s.strip, markers: s.markers.map((m) => m.text).join(", "), count: s.markers.length }]) }]}
-        label="Terminal markers"
-        empty="No terminal markers yet."
-        flash={editor.flash} />
-    {/if}
+  {:else if tab === "termmarkers"}
+    {#if exportAs}<MarkerExportAs project={editor.project} table="terminal" {base} ondownload={download} onclose={() => (exportAs = false)} />{/if}
+    <!-- Terminal markers (v0.8 E317), a schedule of their own (v0.9 E482): a row a strip, its markers in the order they're fitted. -->
+    <SchedGrid
+      cols={[["strip", "Strip"], ["markers", "Markers, as fitted"], ["count", "Count"]]}
+      parts={[{ key: "s", rows: stripMarks.flatMap((s) => [...(s.carriers ? [{ strip: s.strip, markers: `${s.strip}, its own, on ${s.on}`, count: s.carriers }] : []), { strip: s.strip, markers: s.markers.map((m) => m.text).join(", "), count: s.markers.length }]) }]}
+      label="Terminal markers"
+      empty="No terminal markers yet."
+      flash={editor.flash} />
   {:else if tab === "points"}
     <SchedGrid cols={POINTS_COLS} parts={[{ key: "p", rows: points }]} label="Points" empty="No points in Design yet." flash={editor.flash} />
   {:else if tab === "io"}
@@ -397,10 +406,6 @@
   .phead .sub {
     font-size: 12px;
     color: var(--text-2);
-  }
-  h4.sub {
-    margin: 14px 0 6px;
-    font-size: 12px;
   }
   .tabs {
     display: flex;

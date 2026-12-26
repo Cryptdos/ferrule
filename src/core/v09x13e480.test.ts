@@ -1,0 +1,31 @@
+/** v0.9.x13 PR 7: a fused block's fuse named in the pack (v0.9 E480). */
+import { describe, expect, test } from "bun:test";
+import { buildCp01 } from "../bench/cp01";
+import { buildKs01 } from "../bench/ks01";
+import { ratingWords, stripSteps } from "./buildpack";
+import type { Project } from "./model";
+import { billOfMaterials } from "./schedules";
+import { placedStrips, type PlacedStrip } from "./strips";
+
+const ks = buildKs01(null).project;
+const cp01 = buildCp01(null).project;
+const strip = (p: Project, n: string): PlacedStrip => placedStrips(p).find((q) => q.rs.strip === n)!;
+
+describe("v0.9 E480: a fused block's fuse named in the pack", () => {
+  test("its line names its fuse by its terminal's rating in Draft; with none set, NO RATING, for the builder to ask", () => {
+    const lines = stripSteps(ks, strip(ks, "X24"))[0]!.lines.filter((l) => l.what.includes(" · Fused"));
+    expect(lines.map((l) => l.what.split("click it on, ")[1])).toEqual(["a 5×20 mm 1 A fuse in", "a 5×20 mm 1 A fuse in", "a 5×20 mm fuse in, NO RATING"]);
+    // A rating from the terminal's device where its device rates it, as the bill reads it: CP-01's 500 mA.
+    expect(stripSteps(cp01, strip(cp01, "X1"))[0]!.lines.find((l) => l.marker === "10-6")!.what.endsWith("a 5×20 mm 500 mA fuse in")).toBe(true);
+  });
+  test("its pick list counts the fuses by rating, after their holders", () => {
+    const pick = stripSteps(ks, strip(ks, "X24"))[0]!.pick!.map((r) => `${r.n} × ${r.what}`);
+    const at = pick.indexOf("3 × Fuse holder");
+    expect(pick.slice(at, at + 3)).toEqual(["3 × Fuse holder", "2 × Fuse, 5×20 mm, 1 A", "1 × Fuse, 5×20 mm, NO RATING"]);
+    // The bill counts them by the same ratings (v0.8 E167).
+    expect(billOfMaterials(ks).filter((r) => /^Fuse (1A|\(rating not set\)), for a fused terminal$/.test(r.item) && r.sheet === "Wall C1|C2: left face").map((r) => `${r.quantity} × ${r.item}`).sort()).toEqual(["1 × Fuse (rating not set), for a fused terminal", "2 × Fuse 1A, for a fused terminal"]);
+  });
+  test("a rating said with its unit spaced: 2A as 2 A, 500mA as 500 mA, anything else as typed", () => {
+    expect([ratingWords("2A"), ratingWords("500mA"), ratingWords("1.6 A"), ratingWords("T2A")]).toEqual(["2 A", "500 mA", "1.6 A", "T2A"]);
+  });
+});

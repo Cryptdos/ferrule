@@ -1,0 +1,37 @@
+/** v0.9.x13 PR 7: the pack's strip picture says each block's number (v0.9 E486). */
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { buildKs01 } from "../bench/ks01";
+import { stripSteps } from "./buildpack";
+import type { Project } from "./model";
+import { placedStrips, type PlacedStrip } from "./strips";
+
+const ks = buildKs01(null).project;
+const strip = (p: Project, n: string): PlacedStrip => placedStrips(p).find((q) => q.rs.strip === n)!;
+const pic = (n: string) => stripSteps(ks, strip(ks, n))[0]!.pic;
+
+describe("v0.9 E486: a callout over each block in a strip's picture", () => {
+  test("a block's number, a level's first, the lower first; a bracket's the strip's name; none on a plate or a numberless block", () => {
+    const x5 = pic("X5");
+    expect(x5.filter((q) => q.kind === "clamp").map((q) => q.callout)).toEqual(["X5", "X5"]);
+    expect(x5.filter((q) => q.kind === "plate").every((q) => q.callout === undefined)).toBe(true);
+    const calls = x5.filter((q) => q.kinds.length).map((q) => q.callout);
+    expect(calls[0]).toBe("25-37");
+    // A block of two levels: the lower level's first (R56), as its marker says them.
+    expect(calls).toContain("25-53 / 25-51");
+    // KS-01's every-family strips have no numbers: their blocks have no callout, their brackets the strip's name.
+    const x30 = pic("X30");
+    expect(x30.filter((q) => q.kinds.length).every((q) => q.callout === undefined)).toBe(true);
+    expect(x30.filter((q) => q.kind === "clamp").map((q) => q.callout)).toEqual(["X30", "X30"]);
+  });
+  test("a ring's block: its level's first number", () => {
+    expect(pic("X21").find((q) => q.kinds.length)!.callout).toBe("41-46");
+  });
+  test("drawn up a thin dashed leader from the block's top, written along it, staggered onto the next row where neighbours' would touch", () => {
+    const src = readFileSync(new URL("../web/components/PackPrint.svelte", import.meta.url), "utf8");
+    expect(src).toContain(`<line class="sp-leader" x1={c.x}`);
+    expect(src).toContain(`transform="rotate(-90 {c.x} {ty})"`);
+    expect(src).toContain("while (last[row] !== undefined && x - last[row]! < CALL.t + CALL.gap) row++;");
+    expect(src).toContain("stroke-dasharray: 0.8 0.6;");
+  });
+});

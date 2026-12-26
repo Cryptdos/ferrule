@@ -162,8 +162,9 @@ export const FORMAT = "ferrule";
  * 129: v0.9.x13 PR 5, a block's number markers on or off (`marker`, v0.9 E449); a block's one cover, its flash cover,
  *     ticked or not (`flash`, v0.9 E476), where it had three forms (`cover`: a clip-on cover, a flash marker, a cover
  *     across a group).
+ * 130: v0.9.x13 PR 7, a terminal's note for the builder (`params.builderNote`, v0.9 E484).
  */
-export const FORMAT_VERSION = 129;
+export const FORMAT_VERSION = 130;
 
 export type ParamValue = string | number | boolean;
 

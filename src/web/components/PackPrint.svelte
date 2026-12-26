@@ -11,7 +11,7 @@
   import type { TermShape } from "../../core/termdraw";
   import { cornersIn, platePath } from "../../core/plateshape";
   import type { Project } from "../../core/model";
-  import { buildPack, cellLines, dimLevels, ovalCentres, placeNumbers, PACK_NO_R, PACK_ROW, RAIL_LIST, railColumns, DIM_GAP, DIM_STEP, type PackDim, type PackItem, type PackMark, type PackPage, type PackRow, type PackRun, type StripStep } from "../../core/buildpack";
+  import { buildPack, cellLines, dimLevels, ovalCentres, placeNumbers, PACK_NO_R, PACK_ROW, RAIL_LIST, railColumns, DIM_GAP, DIM_STEP, type PackDim, type PackItem, type PackMark, type PackPage, type PackRow, type PackRun, type StripStep, STRIP_PAGE } from "../../core/buildpack";
   import { INV } from "../../core/inventory";
   import { FINISH, thisPack, TOGETHER, type BondPicture } from "../../core/packend";
   import { exportDetails } from "../../core/titleblock";
@@ -60,11 +60,21 @@
   const DIM_T = 2;
   /** A strip's page (v0.9 E73): its left column (the pick list, where it goes), its right (the fitting list), the
    *  strip's picture across the foot, from 162 mm to the content's foot. */
-  const STRIP_L = { x: 10, w: 104 };
-  const STRIP_R = { x: 122, w: PLATES_PAGE.w - 10 - 122 };
-  /** Its box (v0.9 E236), number, marker and what to do; a line's pitch. */
-  const STRIP_COLS = [0, 9, 18, 42, STRIP_R.w];
-  const STRIP_ROW = 4.2;
+  const STRIP_L = STRIP_PAGE.left;
+  const STRIP_R = STRIP_PAGE.right;
+  /** Its box (v0.9 E236), number, marker and what to do; a row's pitch. Held in the core, which wraps by them (v0.9 E478). */
+  const STRIP_COLS = [...STRIP_PAGE.cols, STRIP_R.w];
+  const STRIP_ROW = STRIP_PAGE.row;
+  /** A page's fitting lines, each with the row it starts on: a line that wraps takes a row for each (v0.9 E478). */
+  const rowsOf = (st: StripStep) => {
+    let at = 0;
+    return st.lines.map((l) => {
+      const r = { l, at };
+      at += Math.max(1, l.rows.length);
+      return r;
+    });
+  };
+  const rowCount = (st: StripStep | undefined) => (st ? st.lines.reduce((a, l) => a + Math.max(1, l.rows.length), 0) : 0);
   const STRIP_PIC = { x: 10, w: PLATES_PAGE.w - 20, h: 26, foot: 34 };
   /** Room at the band's left for the strip's tag (v0.9 E413, B): its name and *field*, pointing to its field side. */
   const STRIP_TAG = 20;
@@ -76,7 +86,7 @@
    */
   function stripBand(pg: PackPage): { y: number; h: number } {
     const foot = footOf(pg) - STRIP_PIC.foot + STRIP_PIC.h;
-    const lines = pg.strip?.lines.length ?? 0;
+    const lines = rowCount(pg.strip);
     const listEnd = PLATES_TOP + 5 + Math.max(0, lines - 1) * STRIP_ROW + 2;
     const h = Math.min(44, Math.max(STRIP_PIC.h, foot - listEnd - 10));
     return { y: foot - h, h };
@@ -103,6 +113,38 @@
     const jumped = lowerFirst(q.kinds.map((_, n) => st.jumpers.some((j) => i >= j.from && i <= j.to && level(j) === n)));
     return { size, bl: blockLine({ words, kinds: lowerFirst(q.kinds), along: Math.min(w, 4.5), jumped, deep: bandH }, size, true, textWidth), lvl };
   }
+  /** A strip picture's callouts (v0.9 E486, ruled 23:02): their text's size, the room either side, a leader's least. */
+  const CALL = { t: 2, gap: 0.8, lead: 2.5, row: 1.5 };
+  /**
+   * Its callouts over the strip (v0.9 E486): each block's number, and a bracket's the strip's name, written up a dashed
+   * leader from its top; staggered onto the next row up where its neighbour's would touch. `xs` and `k` are the
+   * picture's; each row's offset is from the strip's top, and `h` the room they take above it.
+   */
+  function callouts(st: StripStep, xs: number[], k: number) {
+    const items: { i: number; x: number; row: number; text: string; len: number }[] = [];
+    const last: number[] = [];
+    st.pic.forEach((q, i) => {
+      if (!q.callout || xs[i] === undefined) return;
+      const x = xs[i]! + (q.w * k) / 2;
+      let row = 0;
+      while (last[row] !== undefined && x - last[row]! < CALL.t + CALL.gap) row++;
+      last[row] = x;
+      items.push({ i, x, row, text: q.callout, len: textWidth(q.callout, CALL.t) });
+    });
+    const rows = items.length ? Math.max(...items.map((c) => c.row)) + 1 : 0;
+    const rowAt: number[] = [];
+    let at = CALL.lead;
+    for (let r = 0; r < rows; r++) {
+      rowAt.push(at);
+      at += Math.max(0, ...items.filter((c) => c.row === r).map((c) => c.len)) + CALL.row;
+    }
+    return { items, rowAt, h: rows ? at : 0 };
+  }
+  /** Room the callouts take over a strip drawn in a band `h` tall (v0.9 E486), worked out from where they'd fall. */
+  const calloutRoom = (st: StripStep, h: number) => {
+    const sp = stripPic(st, h);
+    return Math.min(h * 0.6, callouts(st, sp.xs, sp.k).h);
+  };
   function stripPic(st: StripStep, bandH: number): { xs: number[]; k: number; w: number } {
     const total = st.pic.reduce((a, q) => a + q.w, 0) || 1;
     // To scale both ways (v0.9 E413): its pieces as the window draws them, as large as the band takes; a partition
@@ -878,13 +920,15 @@
            whole backplate small under it in the left column, the fitting list at the right (a marker before each
            terminal's clicked on, a jumper straight after the last terminal it joins), the strip across the foot. -->
       {@const st = pg.strip}
-      {@const pickH = st.pick ? (st.pick.length + 2.4) * LINE : 0}
+      {@const pickRows = st.pick ? st.pick.reduce((a, r) => a + Math.max(1, r.rows.length), 0) : 0}
+      {@const pickH = st.pick ? (pickRows + 2.4) * LINE : 0}
       {#if st.pick}
-        <!-- By setup (v0.9 E413), a block's colour in its words, as an end plate's (a column of its own before, v0.9 E273). -->
+        <!-- By setup (v0.9 E413), a block's colour in its words, as an end plate's (a column of its own before, v0.9 E273);
+             each line wrapped onto as many rows as it takes (v0.9 E478). -->
         <text class="b cell" x={STRIP_L.x} y={PLATES_TOP}>Pick list</text>
-        {#each st.pick as r, i (i)}
-          <text class="cell b" x={STRIP_L.x} y={PLATES_TOP + (i + 1.4) * LINE}>{r.n} ×</text>
-          <text class="cell" x={STRIP_L.x + 10} y={PLATES_TOP + (i + 1.4) * LINE}>{clip(r.what, STRIP_L.w - 10)}</text>
+        {#each st.pick.map((r, i) => ({ r, at: st.pick!.slice(0, i).reduce((a, q) => a + Math.max(1, q.rows.length), 0) })) as q, i (i)}
+          <text class="cell b" x={STRIP_L.x} y={PLATES_TOP + (q.at + 1.4) * LINE}>{q.r.n} ×</text>
+          {#each q.r.rows as row, k (k)}<text class="cell" x={STRIP_L.x + STRIP_PAGE.pickAt} y={PLATES_TOP + (q.at + k + 1.4) * LINE}>{row}</text>{/each}
         {/each}
       {/if}
       <!-- Where it goes: the whole backplate, the strip heavy, what's fitted already light. -->
@@ -902,17 +946,24 @@
       <!-- The fitting list: its box, #, marker, do. -->
       {#each ["Done", "#", "Marker", "Do"] as c, j (j)}<text class="cell b" x={STRIP_R.x + STRIP_COLS[j]!} y={PLATES_TOP}>{c}</text>{/each}
       <line class="rule" x1={STRIP_R.x} y1={PLATES_TOP + LINE * 0.45} x2={STRIP_R.x + STRIP_R.w} y2={PLATES_TOP + LINE * 0.45} />
-      {#each st.lines as l, i (i)}
-        {@const y = PLATES_TOP + 5 + i * STRIP_ROW}
+      {#each rowsOf(st) as { l, at }, i (i)}
+        {@const y = PLATES_TOP + 5 + at * STRIP_ROW}
         <rect class="tick" x={STRIP_R.x + 1} y={y - 2.4} width="3" height="3" />
         <text class="cell b" x={STRIP_R.x + STRIP_COLS[1]!} {y}>{l.no}</text>
         <text class="cell b" x={STRIP_R.x + STRIP_COLS[2]!} {y}>{clip(l.marker, STRIP_COLS[3]! - STRIP_COLS[2]! - 1)}</text>
-        <text class="cell" class:jump={l.jumper} x={STRIP_R.x + STRIP_COLS[3]!} {y}>{clip(l.what, STRIP_COLS[4]! - STRIP_COLS[3]! - 1)}</text>
+        <!-- What to do, wrapped by the core to its column (v0.9 E478), so nothing's cut short. -->
+        {#each l.rows as row, k (k)}<text class="cell" class:jump={l.jumper} x={STRIP_R.x + STRIP_COLS[3]!} y={y + k * STRIP_ROW}>{row}</text>{/each}
       {/each}
       <!-- The strip across the foot: fitted on earlier pages grey, this page's solid, still to come outlined. -->
-      {@const band = stripBand(pg)}
+      {@const whole = stripBand(pg)}
+      <!-- Its callouts take the band's top (v0.9 E486); the strip's drawn in the rest, its rail where it was. -->
+      {@const room = calloutRoom(st, whole.h)}
+      {@const band = { y: whole.y + room, h: whole.h - room }}
       {@const sp = stripPic(st, band.h)}
       {@const py = band.y}
+      {@const co = callouts(st, sp.xs, sp.k)}
+      {@const tallest = Math.max(1, ...st.pic.filter((q) => !q.partition).map((q) => q.h))}
+      {@const stripTop = py + band.h / 2 - (tallest * sp.k) / 2}
       <defs>
         <!-- Green-yellow stripes for an earth block, in its own mm (v0.9 E413), as the window draws them. -->
         <pattern id="sp-gnye" width="2.4" height="2.4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -968,6 +1019,16 @@
         <rect class="sp-jumper {j.at}" x={sp.xs[j.from]! + (st.pic[j.from]!.w * sp.k) / 2 - 0.6} y={jy - 0.8} width={sp.xs[j.to]! - sp.xs[j.from]! + ((st.pic[j.to]!.w - st.pic[j.from]!.w) * sp.k) / 2 + 1.2} height="1.6" />
       {/each}
       <rect class="sp-rail" x={sp.xs[0]! - 1} y={py + band.h + 1} width={sp.w + 2} height="2" />
+      <!-- Each block's callout over the strip (v0.9 E486), a bracket's the strip's name: up a dashed leader from its top,
+           written along it, staggered where neighbours' would touch; faint as its piece is where it's fitted earlier. -->
+      {#each co.items as c (c.i)}
+        {@const q = st.pic[c.i]!}
+        {@const ty = stripTop - co.rowAt[c.row]!}
+        <g class="sp-call {q.at}">
+          <line class="sp-leader" x1={c.x} y1={py + band.h / 2 - (q.h * sp.k) / 2} x2={c.x} y2={ty + 0.3} />
+          <text class="sp-callout" x={c.x} y={ty} transform="rotate(-90 {c.x} {ty})" font-size={CALL.t} text-anchor="start" dominant-baseline="central">{c.text}</text>
+        </g>
+      {/each}
       <!-- Its tag at the band's left (v0.9 E413, B): its name and *field* over it, pointing up to its field side, as
            on the layouts; with no field side its name alone, and the plain up arrow any part has. -->
       {@const small = Math.max(1.8, T * 0.78)}
@@ -1322,6 +1383,24 @@
   }
   .done .sp-tag,
   .later .sp-tag {
+    fill: #8a8f94;
+  }
+  /* A block's callout over the strip (v0.9 E486): a thin dashed leader, its number along it. */
+  .sp-leader {
+    stroke: #000;
+    stroke-width: 0.15;
+    stroke-dasharray: 0.8 0.6;
+  }
+  .sp-callout {
+    font-family: inherit;
+    fill: #000;
+  }
+  .sp-call.done .sp-leader,
+  .sp-call.later .sp-leader {
+    stroke: #8a8f94;
+  }
+  .sp-call.done .sp-callout,
+  .sp-call.later .sp-callout {
     fill: #8a8f94;
   }
   .sp-jumper {

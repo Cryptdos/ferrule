@@ -97,7 +97,8 @@ describe("v0.9 E397: a rail holds its strips' pieces in rail order", () => {
     expect(pack.strip!.lines).toHaveLength(ps.pieces.length);
     const m = panel3d(p)!;
     expect(m.blocks.some((b) => b.id === stripItem(ps).id)).toBe(true);
-    expect(billOfMaterials(p).find((r) => r.item === "Terminal block, push-in, 2.5 mm², feed-through")).toMatchObject({ quantity: 3 });
+    // Its short code first since v0.9 E490.
+    expect(billOfMaterials(p).find((r) => r.item === "P-1L-2C-2.5-FT-BE · Terminal block, push-in, 2.5 mm², feed-through")).toMatchObject({ quantity: 3 });
     expect(billOfMaterials(p).find((r) => r.item === "End bracket, 8 mm")).toMatchObject({ quantity: 2 });
     expect(builtExtent(stripBuilt(p, ps.rs)).w).toBeCloseTo(ps.w, 6);
   });

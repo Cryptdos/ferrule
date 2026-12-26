@@ -1,12 +1,13 @@
-// v0.9 E412: marker exports, two ways (V29, ruled 16:07, ruling 28, and 16:59). Export: Ferrule's own three tables in one
+// v0.9 E412: marker exports, two ways (V29, ruled 16:07, ruling 28, and 16:59). Export: Ferrule's own tables in one
 // download; Export as…: one, its columns picked and put in order, a header row or none, comma, semicolon or tab, set up
 // each time and not saved. Rows in fitted order, level by level along each run; a marker's text the number alone; the
-// strip's name on a bracket only where the strip shows it, as its own Kind (Group), counted apart.
+// strip's name on a bracket only where the strip shows it, as its own Kind (Group), counted apart. Since v0.9 E482 each
+// marker schedule has its own two (v09x13e482.test.ts).
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { buildKs01 } from "../bench/ks01";
 import type { Project } from "./model";
-import { MARKER_COUNT_COLS, TERMINAL_MARKER_COLS, TERMINAL_MARKER_KNOWN, WIRE_MARKER_COLS, billOfMaterials, markerCounts, markerExportFiles, terminalMarkerExport, toCsv, wireMarkerExport } from "./schedules";
+import { TERMINAL_MARKER_COLS, TERMINAL_MARKER_COUNT_COLS, TERMINAL_MARKER_KNOWN, WIRE_MARKER_COLS, WIRE_MARKER_COUNT_COLS, billOfMaterials, terminalMarkerCounts, terminalMarkerExport, toCsv, wireMarkerExport } from "./schedules";
 import { placedStrips } from "./strips";
 
 const ks = () => (buildKs01(null) as { project: Project }).project;
@@ -16,7 +17,9 @@ describe("v0.9 E412: the terminal markers, in fitted order", () => {
   test("Export's columns, as 16:07 has them", () => {
     expect(TERMINAL_MARKER_COLS.map(([, h]) => h)).toEqual(["Strip", "Run", "Channel", "Order", "Text", "Pitch mm", "Kind"]);
     expect(WIRE_MARKER_COLS.map(([, h]) => h)).toEqual(["Wire", "End", "Text", "Size mm²"]);
-    expect(MARKER_COUNT_COLS.map(([, h]) => h)).toEqual(["Kind", "Pitch or size", "Count"]);
+    // Each count headed for what it is since v0.9 E482 (*Pitch or size* while one file held both).
+    expect(TERMINAL_MARKER_COUNT_COLS.map(([, h]) => h)).toEqual(["Kind", "Pitch mm", "Count"]);
+    expect(WIRE_MARKER_COUNT_COLS.map(([, h]) => h)).toEqual(["Kind", "Size mm²", "Count"]);
   });
 
   test("KS-01's X7, a run of two-level blocks: its group markers apart, each level's channel along the run", () => {
@@ -66,21 +69,14 @@ describe("v0.9 E412: wire markers and what to order", () => {
   test("the counts: terminal markers by pitch, group markers apart, as the bill counts them", () => {
     const p = ks();
     const t = terminalMarkerExport(p);
-    const c = markerCounts(t, wireMarkerExport(p));
+    const c = terminalMarkerCounts(t);
     const bom = billOfMaterials(p);
     // The bill's a line a surface (since v0.9 E479 KS-01 has strips on the wall's right face too): summed.
     const billed = (item: string) => bom.filter((b) => b.item === item).reduce((a, b) => a + b.quantity, 0);
     for (const r of c.filter((x) => x.kind === "Terminal")) expect(billed(`Terminal marker, ${r.pitch} mm`)).toBe(r.count);
     // X7's two, and since v0.9 E453 X30 to X33's eight (their names along their brackets).
     expect(c.find((r) => r.kind === "Group")).toEqual({ kind: "Group", pitch: "8", count: 10 });
-    expect(c.map((r) => r.kind)).toEqual([...c.filter((r) => r.kind === "Terminal"), ...c.filter((r) => r.kind === "Group"), ...c.filter((r) => r.kind === "Wire")].map((r) => r.kind));
-  }, 120000);
-
-  test("Export: three files, named for the drawing", () => {
-    const p = ks();
-    const files = markerExportFiles(p, "KS01-E");
-    expect(files.map((f) => f.name)).toEqual(["KS01-E terminal markers.csv", "KS01-E wire markers.csv", "KS01-E marker counts.csv"]);
-    expect(files[0]!.text.split("\n")[0]).toBe("Strip,Run,Channel,Order,Text,Pitch mm,Kind");
+    expect(c.map((r) => r.kind)).toEqual([...c.filter((r) => r.kind === "Terminal"), ...c.filter((r) => r.kind === "Group")].map((r) => r.kind));
   }, 120000);
 });
 
@@ -92,9 +88,9 @@ describe("v0.9 E412: Export as…", () => {
     expect(toCsv([{ a: "x,y" }], [["a", "A"]])).toBe('A\n"x,y"\n');
     expect(TERMINAL_MARKER_KNOWN.map(([, h]) => h)).toEqual(["Strip", "Run", "Channel", "Order", "Text", "Pitch mm", "Kind", "Block", "Rail"]);
   });
-  test("the Markers tab: Export and Export as…; set up each time, not saved", () => {
+  test("the marker schedules: Export and Export as…; set up each time, not saved", () => {
     const dlg = src("../web/components/SchedulesDialog.svelte");
-    expect(dlg).toContain('a.download = `${base} markers.zip`;');
+    expect(dlg).toContain('a.download = `${base} ${which} markers.zip`;');
     expect(dlg).toContain("onclick={() => (exportAs = !exportAs)}>Export as…</button>");
     const as = src("../web/components/MarkerExportAs.svelte");
     expect(as).not.toMatch(/localStorage|settings\./);
