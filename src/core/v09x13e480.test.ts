@@ -13,7 +13,7 @@ const strip = (p: Project, n: string): PlacedStrip => placedStrips(p).find((q) =
 
 describe("v0.9 E480: a fused block's fuse named in the pack", () => {
   test("its line names its fuse by its terminal's rating in Draft; with none set, NO RATING, for the builder to ask", () => {
-    const lines = stripSteps(ks, strip(ks, "X24"))[0]!.lines.filter((l) => l.what.includes(" · Fused"));
+    const lines = stripSteps(ks, strip(ks, "X24"))[0]!.lines.filter((l) => l.what.startsWith("Push-in fused"));
     expect(lines.map((l) => l.what.split("click it on, ")[1])).toEqual(["a 5×20 mm 1 A fuse in", "a 5×20 mm 1 A fuse in", "a 5×20 mm fuse in, NO RATING"]);
     // A rating from the terminal's device where its device rates it, as the bill reads it: CP-01's 500 mA.
     expect(stripSteps(cp01, strip(cp01, "X1"))[0]!.lines.find((l) => l.marker === "10-6")!.what.endsWith("a 5×20 mm 500 mA fuse in")).toBe(true);
