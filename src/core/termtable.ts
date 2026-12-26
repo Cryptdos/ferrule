@@ -5,7 +5,7 @@
  * (V32): the window has no validation and no Check (10:55).
  */
 import type { Conductor, Distribution, Element, GaItem, Page, Project, RailStrip, StripJumper, TermBlock, TermConn, TermLevel } from "./model";
-import { blockBand, blockMarked, blockSetup, builtExtent, levelConns, levelName, levelPlace, levelsLowerFirst, numberBand, placedNumbers, placedStrips, stackWords, stripBlocks, stripBom, stripBuilt, stripNames, stripSettingsOf, stripTerminals, type BuiltPiece, type PlacedStrip } from "./strips";
+import { blockBand, blockBuilderNotes, blockMarked, blockSetup, builtExtent, levelConns, levelName, levelPlace, levelsLowerFirst, numberBand, placedNumbers, placedStrips, stackWords, stripBlocks, stripBom, stripBuilt, stripNames, stripSettingsOf, stripTerminals, type BuiltPiece, type PlacedStrip } from "./strips";
 import { FN_WORDS, impossible, madeAs } from "./termrules";
 import { displayTag } from "./tags";
 import { railNumber, runsUp, surfaceName } from "./ga";
@@ -74,6 +74,8 @@ export interface TableRow {
   /** A block's short code and its words (v0.9 E490): the code beside its kind, the words in its hover. */
   code?: string;
   words?: string;
+  /** Its terminals' notes for the builder, from Draft (v0.9 E484), each once. */
+  forBuilder?: string;
   /** Where it is along the rail and how long, mm, as the rail draws it. */
   at: number;
   w: number;
@@ -190,7 +192,7 @@ export function tableRows(project: Project, ps: Pick<PlacedStrip, "rs" | "pieces
     // Mains by its numbers' supply (16:04), its cover and its note (E408).
     const band = numberBand(project);
     const lvOf = (l: TermLevel) => l.fn !== "earth" && levelNumbersOf(l).some((id) => band(id) === "lv");
-    const finish = { ...(blockBand(b, band) === "lv" ? { mains: true as const } : {}), ...(b.flash ? { flash: true as const } : {}), ...(blockMarked(b) ? {} : { noMarker: true as const }), ...(b.note ? { said: b.note } : {}), code: blockCode(b, setup), words: blockWords(b, setup) };
+    const finish = { ...(blockBand(b, band) === "lv" ? { mains: true as const } : {}), ...(b.flash ? { flash: true as const } : {}), ...(blockMarked(b) ? {} : { noMarker: true as const }), ...(b.note ? { said: b.note } : {}), code: blockCode(b, setup), words: blockWords(b, setup), ...(blockBuilderNotes(project, b).length ? { forBuilder: blockBuilderNotes(project, b).join("; ") } : {}) };
     if (b.levels.length === 1) {
       const l = b.levels[0]!;
       const potential = pot(levelFirst(l));

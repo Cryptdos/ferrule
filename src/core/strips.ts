@@ -159,6 +159,22 @@ export function levelConns(l: Pick<TermLevel, "conns" | "twoOn">): TermConn[] {
 /** The terminals on a level, by element id, field side first: each number once. */
 export const levelNumbers = (l: Pick<TermLevel, "on">): string[] => [...new Set((["f1", "f2", "p1", "p2"] as TermConn[]).map((c) => l.on?.[c]).filter((x): x is string => !!x))];
 
+/**
+ * A block's notes for the builder (v0.9 E484): those its numbers' terminals carry in Draft, each said once however many
+ * of its terminals carry it, in the order the drawing holds them.
+ */
+export function blockBuilderNotes(project: Pick<Project, "pages">, b: Pick<TermBlock, "levels">): string[] {
+  const ids = new Set(b.levels.flatMap((l) => levelNumbers(l)));
+  const out: string[] = [];
+  for (const pg of project.pages)
+    for (const e of pg.elements) {
+      if (!ids.has(e.id)) continue;
+      const t = String(e.params.builderNote ?? "").trim();
+      if (t && !out.includes(t)) out.push(t);
+    }
+  return out;
+}
+
 /** How far a partition plate stands proud of the blocks either side, each end, mm (v0.9 E406). */
 export const PARTITION_PROUD = 6;
 

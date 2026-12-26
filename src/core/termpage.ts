@@ -11,7 +11,7 @@ import type { Project, StripSettings, TermBlock, TermConn, TermConnection, TermF
 import { TERMINAL_COLOURS } from "./devices";
 import { TERMINAL_CSS } from "./models3d";
 import { FN_WORDS, TERM_SIZES, blockName, fnColour, grownLevels, impossible, sizeKey, stackOf, termMarks, termSize } from "./termrules";
-import { blockMarked, blockSetup, builtExtent, levelConns, levelName, levelNumbers, levelsLowerFirst, stripBlocks, stripSettingsOf, terminalFn, type PlacedStrip } from "./strips";
+import { blockBuilderNotes, blockMarked, blockSetup, builtExtent, levelConns, levelName, levelNumbers, levelsLowerFirst, stripBlocks, stripSettingsOf, terminalFn, type PlacedStrip } from "./strips";
 import { CONN_LABELS, clearSaid, potentials, stripClear } from "./termtable";
 import { railFill, railNumber } from "./ga";
 import { displayTag } from "./tags";
@@ -192,6 +192,7 @@ export function blockRows(project: Project, ps: PlacedStrip, b: TermBlock, railN
       why: "Its number markers, one a level (C3): an earth block has none to start, its green and yellow saying what it is; any other has them. Off, it's counted on no bill or pick list and the pack fits it with none (v0.9 E449).",
     },
     { id: "note", category: "5 · Finish", label: "Note", value: b.note ?? "", editor: { kind: "text", placeholder: "none" }, from: "here", why: "A note: what a spare is provision for (C5)." },
+    { id: "builderNote", category: "5 · Finish", label: "Note for the builder", value: blockBuilderNotes(project, b).join("; "), shown: blockBuilderNotes(project, b).join("; ") || "none", editor: { kind: "read" }, from: "Draft", why: "What its terminals' Note for the builder says, each once (v0.9 E484): set on a terminal in Draft, shown on this block's line in the build pack, after what to do." },
   );
   const stack = stackOf(b.levels.map((l) => l.fn), conn, size);
   if (b.levels.length > 1 && (stack?.linked || b.linked))

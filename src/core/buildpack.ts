@@ -19,7 +19,7 @@ import { bondPicture, finishPages, togetherList, togetherPages, type BondPicture
 import { tickWhenDone } from "./tickdone";
 import { PUSH_RIVET, plateHoles, takesRivet } from "./plates";
 import type { Element, GaItem, Page, Project, TermBlock } from "./model";
-import { levelsLowerFirst, stripCovers, blockSetup, blockWidth, jumperName, jumperSpan, levelName, levelNumbers, placedStrips, stackWords, stripBlocks, stripHasField, stripItem, stripBom, stripSettingsOf, placedStripOf, blockMarked, type BuiltPiece, type PlacedStrip } from "./strips";
+import { blockBuilderNotes, levelsLowerFirst, stripCovers, blockSetup, blockWidth, jumperName, jumperSpan, levelName, levelNumbers, placedStrips, stackWords, stripBlocks, stripHasField, stripItem, stripBom, stripSettingsOf, placedStripOf, blockMarked, type BuiltPiece, type PlacedStrip } from "./strips";
 import { stripPieceShapes, stripUp, type TermShape } from "./termdraw";
 import { blockName, sizeKey, termSize } from "./termrules";
 import { terminalColourName } from "./devices";
@@ -375,8 +375,11 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
       // Its fuses, each by its terminal's rating in Draft (v0.9 E480, ruled 18:47): *NO RATING* where none's set, for
       // the builder to ask.
       const what = [marked, ...fusesOf(b).map((r) => (r ? `a 5×20 mm ${r} fuse in` : "a 5×20 mm fuse in, NO RATING"))].join(", ");
-      // Its flash cover with the block (v0.9 E476: the one cover; no cover across a group).
-      lines.push({ piece: i, marker: order.map((n) => tags[n]).filter(Boolean).join(" / "), what: b.flash ? `${what}, its flash cover on` : what });
+      // Its flash cover with the block (v0.9 E476: the one cover; no cover across a group); then its terminals' notes for
+      // the builder, each once (v0.9 E484).
+      const done = b.flash ? `${what}, its flash cover on` : what;
+      const notes = blockBuilderNotes(project, b);
+      lines.push({ piece: i, marker: order.map((n) => tags[n]).filter(Boolean).join(" / "), what: notes.length ? `${done}. Note: ${notes.join("; ")}` : done });
     }
     // A jumper straight after the last block it joins: its side on a switchable level, and its channel where the side
     // has two (v0.9 E402, V13).

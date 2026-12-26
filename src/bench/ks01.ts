@@ -2861,7 +2861,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     });
     // v0.9 E401: X21, a ring: four panel numbers at 24 V, each fed from the line, on one block of four connections.
     const s24b = rail(V24!.id, 84, 66, 44);
-    const x21 = [0, 1, 2, 3].map((i) => add("terminal", 90 + 10 * i, 76, { params: { strip: "X21" } }));
+    // v0.9 E484: each with the same note for the builder, said once on its block's line in the pack.
+    const x21 = [0, 1, 2, 3].map((i) => add("terminal", 90 + 10 * i, 76, { params: { strip: "X21", builderNote: "Door and panel 24 V rings: run them from these four" } }));
     x21.forEach((t) => w([s24b, String(t.pos[0] - 84)], [t, "1"]));
     // v0.9 E402: X22, for jumpers made as lanes: an N block either side of the board's switched L1, and two fused blocks,
     // each its fuse at 24 V over a 0 V level; on its rail a partition plate between the two kinds.
@@ -2892,8 +2893,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       return t;
     });
     Object.assign(parts, { x23Fused: x23[0]! });
-    // Two lines up since v0.9 E481's two more, so its foot stays clear of the rail under it.
-    note(80, 8, [
+    // Two lines up since v0.9 E481's two more, and two more since v0.9 E484's, so its foot stays clear of the rail under it.
+    note(80, 4, [
       "STACKED TERMINALS (v0.9 E361): on the backplate, X19, X6",
       "and X0 have every number on one line along the strip's",
       "middle: a block's levels together, the lower first (it",
@@ -2905,6 +2906,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       "has its own screws, fuse or knife on its own step.",
       "X21 (v0.9 E401): a ring, four panel numbers at 24 V on",
       "one block of four connections, as dragged in Terminals;",
+      "each with a note for the builder (E484), said once on",
+      "its block's line in the pack and its row in Terminals;",
       "there X0's boundary numbers show their panel ends dashed.",
       "X19's blocks have a 5 mm gap, a bracket each side; X0 a",
       "partition plate after its earth and before 10-11, where",

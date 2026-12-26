@@ -1530,6 +1530,10 @@ const SYMBOLS: SymbolDef[] = [
         when: (el) => isFusedTerminal(el),
         hideOff: (el) => !isFusedTerminal(el),
       },
+      // A note for the builder (v0.9 E484, ruled 25 Dec 2026, 20:52): a line of text, empty to start, that the build pack
+      // shows on the fitting line of the block it's on, after what to do, and the Terminals window on its block's row and
+      // page. Not drawn; kept through Renumber and moves. The wire pack infers nothing from it.
+      { key: "builderNote", label: "Note for the builder", type: "text", default: "", placeholder: "Door and panel 24 V rings: run them from these four" },
       // Set by the sheet: the terminal sits in the panel boundary's terminal block.
       { key: "onBlock", label: "In the terminal block", type: "bool", default: false, hidden: true },
     ],
