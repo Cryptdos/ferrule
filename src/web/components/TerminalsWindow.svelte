@@ -920,6 +920,15 @@
     min-height: 420px;
     font-size: 12px;
   }
+  /* Sized by its edges, or in a tile (v0.9 E445): its sections take the height it's given, the table and the page with
+     it, where they stayed as they opened and left the rest blank. */
+  :global(.window.sized) > :global(.body) > .tw {
+    height: auto;
+    flex: 1 1 0;
+  }
+  :global(.docked) > .tw {
+    height: 100%;
+  }
   .tw > * {
     flex: none;
   }
