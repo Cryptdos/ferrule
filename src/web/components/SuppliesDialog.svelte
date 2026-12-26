@@ -192,8 +192,9 @@
         <button class="pt-srow" class:picked={picked === s.id} onclick={() => (picked = s.id)}>
           <span class="sname"><strong>{s.name}</strong></span>
           <!-- Its lines under its name (v0.9 E417), each its name and number in its colour, so a line is found from the list:
-               its own, then those switched from them. -->
-          <span class="lines">{#each linesOf(s.id) as d, i (d.id)}{#if i}<span class="sep">·</span>{/if}<span class="line" title="{d.name}{d.tag !== undefined ? `, wire number ${d.tag}` : ''}{d.from ? ', switched' : ''}"><Swatch code={d.colour} size={9} />{d.name}{#if d.tag !== undefined}{" "}<span class="num">{d.tag}</span>{/if}</span>{/each}</span>
+               its own, then those switched from them; in a grid (v0.9 E464, ruled 16:59, on mock-up 11): each line's
+               colour, name and number in columns that line up from row to row, wrapping a whole line at a time. -->
+          <span class="lines">{#each linesOf(s.id) as d (d.id)}<span class="line" title="{d.name}{d.tag !== undefined ? `, wire number ${d.tag}` : ''}{d.from ? ', switched' : ''}"><Swatch code={d.colour} size={9} /><span class="lname">{d.name}</span>{#if d.tag !== undefined}<span class="num">{d.tag}</span>{/if}</span>{/each}</span>
           <span class="pt-ssub">{s.voltage ? `${s.voltage} V` : "no voltage yet"} · {systemOf(s.system).label}</span>
         </button>
       {:else}
@@ -366,13 +367,14 @@
 </Modal>
 
 <style>
-  /* A supply's lines under its name (v0.9 E417): the row's width, wrapping where they're many. */
+  /* A supply's lines under its name (v0.9 E417), in a grid (v0.9 E464): columns of one width, so a line's colour, name and
+     number sit under the row above's, as many to a row as fit, a whole line wrapping at a time. */
   .lines {
     grid-column: 1 / -1;
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
     align-items: center;
-    gap: 2px 5px;
+    gap: 2px 8px;
     font-size: 12px;
     color: var(--text-2);
   }
@@ -380,13 +382,18 @@
     display: inline-flex;
     align-items: center;
     gap: 3px;
+    min-width: 0;
+    white-space: nowrap;
+  }
+  .lines .lname {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .lines .num {
+    flex: none;
+    margin-left: 3px;
     color: var(--text);
     font-weight: 600;
-  }
-  .lines .sep {
-    color: var(--text-3);
   }
   .sview {
     display: grid;
