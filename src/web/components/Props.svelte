@@ -4,7 +4,7 @@
   import { channelLabel, pointOnChannel } from "../../core/design";
   import { resolveFields } from "../../core/fields";
   import { columnOf } from "../../core/geometry";
-  import { blockWays, earthConductors, fromIncomer, isFieldWire, routeOf, showsColourByDefault, showsNumberByDefault } from "../../core/wires";
+  import { blockWays, fromIncomer, showsColourByDefault, showsNumberByDefault } from "../../core/wires";
   import {
     deleteElements,
     deleteSegments,
@@ -18,7 +18,7 @@
     updateCloud,
     resetRoute,
     setWireKind,
-    autoColourOf,
+    setWires,
     setViewChannels,
     addWireSizeRow,
     deleteWireSizeRow,
@@ -68,18 +68,17 @@
   import { turnsOf } from "../../core/symbols";
   import { canFlip, canRotate, contactPole, isBar, positionCode, selectorNames, selectorPoles, selectorPositions, localGeometry, paramApplies, partName, parsePlantPins, requireSymbol, textDown, viewLayout, viewLeastWidth, viewSides, viewWidth, type ViewSide } from "../../core/symbols";
   import ColourSelect from "./ColourSelect.svelte";
-  import WiresProps from "./WiresProps.svelte";
   import DeviceBox from "./DeviceBox.svelte";
   import { deviceKeyOf, newDevice } from "../newdevice";
   import Icon from "./Icon.svelte";
   import { changeBar, changeWireColour, wireColourToAuto } from "../colourask";
   import { displayTag, mainContactsCoilLabel } from "../../core/tags";
-  import { swatchCss } from "../../core/wirecolours";
+  import { coreCode, coreParts, swatchCss } from "../../core/wirecolours";
+  import { AUTO, wireRows, wiresRows } from "../../core/wirepage";
   import { EARTH_DIST, WIRE_SIZES, voltageBand, type ParamValue } from "../../core/model";
   import { isLitButton } from "../../core/ga";
   import { barSaid, canFeedPan, panFeeders, panFeeding, panName, panOf, panWayChoices, panWayFit, panWays, pansOf, parsePanWay, straightTo } from "../../core/pan";
   import { setPanIncomer, setPanWay } from "../../core/ops";
-  import { supplyOf, wireSize } from "../../core/conductors";
   import { describeExpectation, formLabel, isInputForm, pointRef } from "../../core/points";
   import { terminalLabel } from "../../core/terminals";
   import type { Editor } from "../editor.svelte";
@@ -191,6 +190,75 @@
       deleteElements(p, editor.pageId, ids);
     });
     editor.selection = [];
+  }
+  /**
+   * A wire's row changed (v0.9 E439): kept where each box of its old form kept it. Its number typed is locked; its colour
+   * picked by hand, or given back to *Auto*, asks whether those connected follow (v0.6 E4), as before.
+   */
+  function wireChange(id: string, value: string) {
+    const seg = segs[0];
+    if (!seg) return;
+    const cond = editor.project.conductors.find((c) => c.id === seg.conductor);
+    const pageId = editor.pageId;
+    const sid = seg.id;
+    const parts = coreParts(seg.colour);
+    switch (id) {
+      case "number":
+        return cond && editor.apply((p) => setConductorNumber(p, cond.id, value, true));
+      case "locked":
+        return cond && editor.apply((p) => setConductorNumber(p, cond.id, cond.number, value === "1"));
+      case "released":
+        return cond && editor.apply((p) => setConductorReleased(p, cond.id, value === "1"));
+      case "cable":
+        return cond && editor.apply((p) => setConductorCable(p, cond.id, value));
+      case "size":
+        return cond && editor.apply((p) => setConductorSize(p, cond.id, value));
+      case "core":
+        if (value === AUTO) return wireColourToAuto(editor, pageId, [sid]);
+        return changeWireColour(editor, pageId, [sid], coreCode(value, seg.colourSet ? parts.stripe : ""));
+      case "stripe":
+        return changeWireColour(editor, pageId, [sid], coreCode(parts.main, value));
+      case "kind":
+        return editor.apply((p) => setWireKind(p, pageId, [sid], { field: value === "auto" ? null : value === "field" }));
+      case "showNumber": {
+        // Back to the usual rule when it matches it.
+        const usual = showsNumberByDefault(editor.project, page, sid);
+        const v = value === "1";
+        return editor.apply((p) => setWireKind(p, pageId, [sid], { showNumber: v === usual ? null : v }));
+      }
+      case "numberWay":
+        return editor.apply((p) => setWireKind(p, pageId, [sid], { numberWay: value === "auto" ? null : (value as "across" | "along") }));
+      case "showColour": {
+        const usual = showsColourByDefault(editor.project, page, seg);
+        const v = value === "1";
+        return editor.apply((p) => setWireKind(p, pageId, [sid], { showColour: v === usual ? null : v }));
+      }
+    }
+  }
+  /** Several wires' row changed (v0.9 E439, as E228's boxes did): set on them all, one undo. */
+  function wiresChange(id: string, value: string) {
+    const ids = segs.map((x) => x.id);
+    const pageId = editor.pageId;
+    switch (id) {
+      case "core":
+        return value === AUTO ? wireColourToAuto(editor, pageId, ids) : changeWireColour(editor, pageId, ids, value);
+      case "size":
+        return editor.apply((p) => setWires(p, pageId, ids, { size: value }));
+      case "cable":
+        return editor.apply((p) => setWires(p, pageId, ids, { cable: value }));
+      case "kind": {
+        // An incoming supply's field core keeps its kind (v0.8 E261).
+        const free = segs.filter((x) => !fromIncomer(page, x)).map((x) => x.id);
+        return editor.apply((p) => setWireKind(p, pageId, free, { field: value === "auto" ? null : value === "field" }));
+      }
+    }
+  }
+  /** A wire's action in its row (v0.9 E439): its number and colour back to their place; its route, or theirs, reset. */
+  function wireLink(to: string) {
+    const ids = segs.map((x) => x.id);
+    const pageId = editor.pageId;
+    if (to === "textsBack" && ids.length === 1) return editor.apply((p) => resetWireTexts(p, pageId, ids[0]!));
+    if (to === "resetRoute") return editor.apply((p) => resetRoute(p, pageId, segs.filter((x) => x.route === "manual").map((x) => x.id)));
   }
   /** A category's own action (v0.9 E432): *New…* in the *Device* heading, a device made from the part as it's drawn. */
   type CatAction = { label: string; title: string; run: () => void; off?: boolean };
@@ -1150,197 +1218,15 @@
     </div>
   {:else if segs.length === 1 && sel.length === 0}
     {@const seg = segs[0]!}
-    {@const cond = editor.project.conductors.find((c) => c.id === seg.conductor)}
-    <h3>Wire</h3>
-    <div class="pos">{describe(seg.from)} → {describe(seg.to)}</div>
-    {#if cond}
-      <label>
-        Wire number
-        <input
-          value={cond.number}
-          placeholder={cond.locked ? "no number (locked)" : "set by Renumber"}
-          onchange={(e) => {
-            const v = e.currentTarget.value;
-            const id = cond.id;
-            editor.apply((p) => setConductorNumber(p, id, v, true));
-          }}
-        />
-      </label>
-      <label class="check">
-        <input
-          type="checkbox"
-          checked={cond.locked === true}
-          onchange={(e) => {
-            const locked = e.currentTarget.checked;
-            const id = cond.id;
-            const n = cond.number;
-            editor.apply((p) => setConductorNumber(p, id, n, locked));
-          }}
-        />
-        Lock number (Renumber keeps it)
-      </label>
-      {#if editor.project.numberingLock && cond.number && !cond.locked}
-        <label class="check" title="Kept on it until Lock numbering is turned off">
-          <input
-            type="checkbox"
-            checked={cond.released === true}
-            onchange={(e) => {
-              const v = e.currentTarget.checked;
-              const id = cond.id;
-              editor.apply((p) => setConductorReleased(p, id, v));
-            }}
-          />
-          Released from Lock numbering (Renumber can change it)
-        </label>
-      {/if}
-      <!-- The whole wire's (v0.6 E48): printed beside its label, and listed in Schedules as a cable. -->
-      <label>
-        Cable
-        <input
-          value={cond.cable ?? ""}
-          placeholder="e.g. Cat6, USB"
-          onchange={(e) => {
-            const v = e.currentTarget.value;
-            const id = cond.id;
-            editor.apply((p) => setConductorCable(p, id, v));
-          }}
-        />
-      </label>
-      <!-- The whole wire's (v0.7 E33): its supply's unless given its own, which prints at the end of its label. -->
-      {@const sz = wireSize(editor.project, cond)}
-      {@const fromSupply = supplyOf(editor.project, cond)?.size ?? ""}
-      <label title="Set only where it differs from its supply's: it then prints at the end of its label">
-        Size (mm²)
-        <input
-          list="wire-sizes-props"
-          value={cond.size ?? ""}
-          placeholder={fromSupply ? `${fromSupply}, its supply's` : "None: on no supply"}
-          onchange={(e) => {
-            const v = e.currentTarget.value;
-            const id = cond.id;
-            editor.apply((p) => setConductorSize(p, id, v));
-          }}
-        />
-        <datalist id="wire-sizes-props">{#each WIRE_SIZES as s (s)}<option value={s}></option>{/each}</datalist>
-      </label>
-      {#if sz.printed}<p class="hint">Its own size: printed after its colour.</p>{/if}
-      {@const isField = isFieldWire(page, seg)}
-      <!-- Held by this leg (v0.6 E4): *Auto*, what it's connected to gives, or set by hand (v0.8 E92). A field wire's *Auto* is none; one set by hand prints (v0.8 E90). -->
-      <label>
-        Core colour
-        <ColourSelect
-          value={isField && !seg.colourSet ? undefined : seg.colour}
-          auto={autoColourOf(editor.project, editor.pageId, seg.id)}
-          isAuto={!seg.colourSet}
-          onauto={() => wireColourToAuto(editor, editor.pageId, [seg.id])}
-          onchange={(v) => changeWireColour(editor, editor.pageId, [seg.id], v)}
-        />
-      </label>
-      {#if isField}<p class="hint">A field wire takes no colour by itself; one set here by hand prints on its label. The panel's colour is carried through it.</p>{/if}
-      <!-- Off an incoming supply it's the incoming cable, a field core with no choice (v0.8 E261). -->
-      {@const incomer = fromIncomer(page, seg)}
-      <label title={incomer ? "Off an incoming supply: the incoming cable, a field core. It goes into an isolator, whose outgoing wires carry the supply's number" : undefined}>
-        Kind
-        <select
-          disabled={incomer}
-          value={incomer ? "field" : seg.field === undefined ? "auto" : seg.field ? "field" : "panel"}
-          onchange={(e) => {
-            const v = e.currentTarget.value;
-            const id = seg.id;
-            editor.apply((p) => setWireKind(p, editor.pageId, [id], { field: v === "auto" ? null : v === "field" }));
-          }}
-        >
-          <option value="auto">Automatic: {isField && seg.field === undefined ? "field" : "panel"} (by the panel boundary)</option>
-          <option value="panel">Panel wiring</option>
-          <option value="field">Field wire (dashed, out to plant)</option>
-        </select>
-      </label>
-      {#if incomer}<p class="hint">Off an incoming supply: a field core, always.</p>{/if}
-      <!-- Shown by the usual rules; the drafter can hide either to cut clutter. -->
-      {@const earth = earthConductors(editor.project)}
-      <!-- What prints with Show number left to the rules (DR-25): the tick says what's on the sheet. -->
-      {@const usual = showsNumberByDefault(editor.project, page, seg.id)}
-      <label class="check">
-        <input
-          type="checkbox"
-          checked={seg.showNumber ?? usual}
-          onchange={(e) => {
-            const v = e.currentTarget.checked;
-            const id = seg.id;
-            // Back to the usual rule when it matches it.
-            editor.apply((p) => setWireKind(p, editor.pageId, [id], { showNumber: v === usual ? null : v }));
-          }}
-        />
-        Show number{isField
-          ? " (field wires don't, usually)"
-          : earth.has(seg.conductor)
-            ? " (earth wires don't, usually)"
-            : !usual && seg.showNumber === undefined
-              ? " (printed once per sheet, on its longest run)"
-              : ""}
-      </label>
-      <!-- How its number and colour read beside an upright run (v0.8 E238, E239): one setting for both. -->
-      <label>
-        Number
-        <select
-          value={seg.numberWay ?? "auto"}
-          title="Beside an upright run: Auto is on its left where there's room, else along the wire; Across and Along stay as set. The colour always reads across, on the right"
-          onchange={(e) => {
-            const v = e.currentTarget.value;
-            const id = seg.id;
-            editor.apply((p) => setWireKind(p, editor.pageId, [id], { numberWay: v === "auto" ? null : (v as "across" | "along") }));
-          }}
-        >
-          <option value="auto">Auto</option>
-          <option value="across">Across</option>
-          <option value="along">Along</option>
-        </select>
-      </label>
-      {#if seg.colour && (!isField || seg.colourSet)}
-        <!-- A field wire prints a colour set by hand (v0.8 E90), as a panel wire prints its own. -->
-        {@const usualColour = showsColourByDefault(editor.project, page, seg)}
-        <label class="check">
-          <input
-            type="checkbox"
-            checked={seg.showColour ?? usualColour}
-            onchange={(e) => {
-              const v = e.currentTarget.checked;
-              const id = seg.id;
-              editor.apply((p) => setWireKind(p, editor.pageId, [id], { showColour: v === usualColour ? null : v }));
-            }}
-          />
-          Show colour
-        </label>
-      {/if}
-      <p class="hint">
-        The number prints on one side of the wire and the colour on the other: over and under a level run; left and right of an
-        upright one, the number along the wire where its left has no room. The colour is this leg's, between its two ends; the
-        number is the whole wire's. Conductor joins {cond.terminals.length} terminals.
-      </p>
-    {/if}
-    <div class="row">Route: {seg.route === "manual" ? "adjusted by hand" : "automatic"}</div>
-    <p class="hint">Drag a leg of the wire to move it. The ends stay on their terminals. Drag its number or its colour to slide that one along the wire.</p>
-    {#if seg.labelAt !== undefined || seg.colourAt !== undefined}
-      <!-- Reset puts both back (v0.8 E276): the number where it's placed, the colour beside it. -->
-      <div class="buttons">
-        <button onclick={() => { const id = seg.id; editor.apply((p) => resetWireTexts(p, editor.pageId, id)); }}>Number and colour back to their place</button>
-      </div>
-    {/if}
-    <div class="buttons">
-      <!-- Red (v0.9 E304, ruled 22 Dec 2026): it throws away a route drawn by hand. -->
-      <button
-        class="danger"
-        disabled={seg.route !== "manual"}
-        onclick={() => editor.apply((p) => resetRoute(p, editor.pageId, [seg.id]))}>Reset route</button
-      >
-      <button
-        class="danger"
-        onclick={() => {
-          editor.apply((p) => deleteSegments(p, editor.pageId, [seg.id]));
-          editor.selection = [];
-        }}>Delete</button
-      >
+    <!-- A wire's Properties as the property grid (v0.9 E439, ruled 16:53, on mock-up 04): its rows in their groups, its
+         notes in the pane under them; Delete beside the head and Reset route beside its route, as E432 places them. -->
+    {@const ends = `${describe(seg.from)} → ${describe(seg.to)} · sheet ${page.number}`}
+    <div class="phead">
+      <h3 title="Wire">Wire</h3>
+      <button type="button" class="icon-btn danger del" title="Delete the wire (Del)" aria-label="Delete" onclick={removePicked}><Icon name="trash" size={15} /></button>
     </div>
+    <p class="psub" title={ends}>{ends}</p>
+    <div class="pgrid"><PropGrid rows={withChecks(wireRows(editor.project, page, seg), editor.findings, [seg.id])} onchange={wireChange} onlink={wireLink} label="Wire" /></div>
   {:else if editor.selectedClouds.length === 1 && sel.length === 0}
     {@const cloud = editor.selectedClouds[0]!}
     {@const owner = editor.project.revisions.find((r) => r.clouds.some((c) => c.id === cloud.id))}
@@ -1384,25 +1270,17 @@
     {#if sel.length > 1}
       <div class="pgrid"><PropGrid rows={withChecks(manyRows, editor.findings, sel.map((e) => e.id))} onchange={changeMany} onlink={link} held={heldMany} actions={manyActions} label="What they have in common" /></div>
     {/if}
-    {#if segs.some((s) => s.route === "manual")}
-      <div class="buttons">
-        <!-- Red (v0.9 E304): it throws away routes drawn by hand. -->
-        <button
-          class="danger"
-          onclick={() => {
-            const ids = segs.map((s) => s.id);
-            editor.apply((p) => resetRoute(p, editor.pageId, ids));
-          }}>Reset wire routes</button
-        >
-      </div>
-    {/if}
-    {#if !sel.length}<WiresProps {editor} {segs} />{/if}
+    <!-- Several wires as several parts (v0.9 E439, E438): what they share, (mixed) where they differ, one undo; Reset
+         routes beside their route where any was drawn by hand. -->
+    {#if !sel.length}<div class="pgrid"><PropGrid rows={withChecks(wiresRows(editor.project, page, segs), editor.findings, segs.map((x) => x.id))} onchange={wiresChange} onlink={wireLink} label="What they have in common" /></div>{/if}
   {:else}
     <SheetProps {editor} />
   {/if}
-  {#if sel.length > 0}
-    <!-- The wires picked with them (v0.9 E228), under the parts' own rows. Delete is beside the head (v0.9 E432). -->
-    {#if segs.length > 1}<WiresProps {editor} {segs} heading />{/if}
+  {#if sel.length > 0 && segs.length > 1}
+    <!-- The wires picked with them (v0.9 E228), under the parts' own rows, as their grid (v0.9 E439). Delete is beside the
+         head (v0.9 E432). -->
+    <p class="psub wsub">{segs.length} wires together</p>
+    <div class="pgrid"><PropGrid rows={withChecks(wiresRows(editor.project, page, segs), editor.findings, segs.map((x) => x.id))} onchange={wiresChange} onlink={wireLink} label="The wires picked" /></div>
   {/if}
 </div>
 
@@ -1545,10 +1423,6 @@
     font-size: 12px;
     color: var(--text-3);
     margin: 2px 0;
-  }
-  .row {
-    font-size: 12px;
-    color: var(--text-2);
   }
   .link-btn {
     text-align: left;

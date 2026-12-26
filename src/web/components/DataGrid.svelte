@@ -8,6 +8,8 @@
     worked?: boolean;
     /** Bold (a plant's tag on its first row). */
     strong?: boolean;
+    /** What stands in for a value it hasn't got, faint: where a thing with no tag is (the Table's *Tag*, v0.9 E466). */
+    faint?: boolean;
     /** A value kept as typed that isn't right, with what's meant (*Use it*). */
     wrong?: { says: string; meant?: string; meantWord?: string };
     /** An IO type's badge in its colour. */
@@ -17,6 +19,10 @@
     /** A wire colour's swatch before its words (an IEC code: a schedule's *Colour*, v0.9 E424). */
     swatch?: string;
     title?: string;
+    /** What its editor starts with where its words aren't its value (*none yet*, *as its label*: empty, v0.9 E477). */
+    editValue?: string;
+    /** A ↗ after its words that goes to its row's thing (the Table's, v0.9 E477), with this on hover; `ongo` goes. */
+    go?: string;
   }
   /** A row: its cells by column, its number, Check's mark at its end; a set's row folds open (v0.9 E420). */
   export interface GRow {
@@ -60,8 +66,10 @@
    * The grid (v0.9 E419, the plant's; taken up by the network's, E420, Schedules', E424, and the Table's, E425): cells in
    * columns under named heads, grouped under headings that fold, with each group's empty row at its foot. A cell is
    * picked with a click or the arrows; Shift with a click or the arrows, or a drag, picks a range, and Ctrl with a click
-   * another (as a spreadsheet's). *Enter* (a double click, or typing) edits a cell that takes it, its drop-down filtered
-   * by its row (its owner's choices); a wrong value is kept as typed and flagged, with what's meant to *Use*. Ctrl+C
+   * another (as a spreadsheet's). A drag picks every cell it passes over, from a cell being edited too, and never drags
+   * its words (v0.9 E467). *Enter* (a double click, or typing) edits a cell that takes it, its drop-down filtered by its
+   * row (its owner's choices); with several of its column picked, what's set goes to them all (`oncommitmany`, v0.9
+   * E467). A wrong value is kept as typed and flagged, with what's meant to *Use*. Ctrl+C
    * copies what's picked as a spreadsheet's lines (`copy`); Ctrl+V reads a spreadsheet's (`onpaste`); Ctrl+D hands the
    * picked rows to `onduplicate`. Read only (`readonly`, E424), it picks and copies, and edits nothing. What each cell
    * says, takes and does is its owner's: the plant grid's, the network's.
@@ -79,6 +87,7 @@
     editable = () => false,
     choices,
     oncommit,
+    oncommitmany,
     onempty,
     onuse,
     onfold,
@@ -91,6 +100,8 @@
     aside,
     flash,
     onpick,
+    ongo,
+    copied,
   }: {
     groups: GGroup[];
     cols: GCol[];
@@ -100,6 +111,11 @@
     choices?: (row: GRow, col: string) => GChoices | undefined;
     /** A cell committed: the id of the row to pick after (a rename moves it), or none. */
     oncommit?: (row: GRow, col: string, value: string) => string | void;
+    /**
+     * A value set in one of several picked cells of a column, for every picked row that column takes it in (v0.9 E467,
+     * ruled 17:00, on mock-up 12): one change, one undo. Without it a value goes to its own cell alone.
+     */
+    oncommitmany?: (rows: GRow[], col: string, value: string) => void;
     /** The empty row typed in: the id of the row it made, to pick. */
     onempty?: (group: GGroup, col: string, value: string) => string | void;
     onuse?: (row: GRow, col: string, meant: string) => void;
@@ -118,6 +134,10 @@
     flash?: (said: string) => void;
     /** What's picked, said whenever it changes (the Table's bulk changes act on its rows, v0.9 E425). */
     onpick?: (pick: GPick) => void;
+    /** A cell's ↗ pressed (v0.9 E477): its row's thing gone to. Picking a row goes nowhere. */
+    ongo?: (row: GRow) => void;
+    /** What a copy says it copied, where the owner says it (the Table's, v0.9 E477); else a spreadsheet's lines. */
+    copied?: (rows: number, cells: number) => string;
   } = $props();
 
   type Line = { kind: "head"; g: GGroup } | { kind: "row"; g: GGroup; r: GRow; i: number } | { kind: "empty"; g: GGroup; i: number };
@@ -155,8 +175,11 @@
   let box: HTMLDivElement | undefined = $state();
   let dragging = false;
 
-  /** A cell being edited: what's typed, the drop-down's choice lit, and whether anything's been typed since it opened. */
-  let edit = $state<{ i: number; c: number; value: string; hi: number; typed: boolean } | null>(null);
+  /**
+   * A cell being edited: what's typed, the drop-down's choice lit, whether anything's been typed since it opened, and the
+   * rows of its column picked with it that take what's set (v0.9 E467), where there are others.
+   */
+  let edit = $state<{ i: number; c: number; value: string; hi: number; typed: boolean; many?: GRow[] } | null>(null);
   let input: HTMLInputElement | undefined = $state();
 
   function canEdit(l: Line | undefined, c: string | undefined): boolean {
@@ -173,7 +196,9 @@
     const got = choices(l.r, c);
     if (!got) return undefined;
     const t = edit.typed ? edit.value.trim().toLowerCase() : "";
-    return { ...got, list: t ? got.list.filter((o) => o.text.toLowerCase().includes(t)) : got.list };
+    // Set for several picked: its head says so (mock-up 12's *Device, for the 4 cells picked*).
+    const head = edit.many ? `${cols[edit.c]!.label}, for the ${edit.many.length} cells picked` : got.head;
+    return { ...got, ...(head ? { head } : {}), list: t ? got.list.filter((o) => o.text.toLowerCase().includes(t)) : got.list };
   });
 
   function pick(i: number, c: number, extend = false, add = false) {
@@ -182,7 +207,22 @@
     if (extend) anchor = anchor ?? at ?? { i, c };
     else anchor = null;
     at = { i: Math.max(0, Math.min(nav.length - 1, i)), c: Math.max(0, Math.min(cols.length - 1, c)) };
-    void tick().then(() => box?.querySelector(".cell.at")?.scrollIntoView({ block: "nearest", inline: "nearest" }));
+    void tick().then(inView);
+  }
+  /**
+   * The cell picked brought into view by scrolling the grid alone (v0.9 E477: a wide kind's columns scroll sideways), clear
+   * of its heads and its row number; `scrollIntoView` scrolled the window round it too.
+   */
+  function inView() {
+    const cell = box?.querySelector(".cell.at") as HTMLElement | null;
+    if (!box || !cell) return;
+    const b = box.getBoundingClientRect();
+    const c = cell.getBoundingClientRect();
+    const head = box.querySelector("thead")?.getBoundingClientRect().height ?? 0;
+    if (c.top < b.top + head) box.scrollTop -= b.top + head - c.top;
+    else if (c.bottom > b.bottom) box.scrollTop += c.bottom - b.bottom;
+    if (c.left < b.left + 48) box.scrollLeft -= b.left + 48 - c.left;
+    else if (c.right > b.right) box.scrollLeft += c.right - b.right;
   }
   /** Every cell picked (the Table's *Pick all*, v0.9 E425), as Ctrl+A would in a spreadsheet. */
   export function pickAll() {
@@ -199,12 +239,17 @@
     const l = nav[at.i];
     const c = cols[at.c]?.key;
     if (!canEdit(l, c)) return;
-    const now = l && l.kind === "row" ? (l.r.cells[c!]?.text ?? "") : "";
-    anchor = null;
-    more = [];
-    edit = { i: at.i, c: at.c, value: first ?? now, hi: -1, typed: first !== undefined };
+    const now = l && l.kind === "row" ? (l.r.cells[c!]?.editValue ?? l.r.cells[c!]?.text ?? "") : "";
+    // Several of its column picked (v0.9 E467): they stay picked, and take what's set; else the edit is its cell's alone.
+    const col = at.c;
+    const many = oncommitmany && l?.kind === "row" ? nav.filter((x, i): x is Extract<Line, { kind: "row" }> => x.kind === "row" && ranges.some((r) => i >= r.i0 && i <= r.i1 && col >= r.c0 && col <= r.c1) && editable(x.r, c!)).map((x) => x.r) : [];
+    if (many.length < 2) {
+      anchor = null;
+      more = [];
+    }
+    edit = { i: at.i, c: at.c, value: first ?? now, hi: -1, typed: first !== undefined, ...(many.length > 1 ? { many } : {}) };
     await tick();
-    input?.focus();
+    input?.focus({ preventScroll: true });
     if (first === undefined) input?.select();
   }
   /** Pick a row again by its id after a change that may move it, in the same column. */
@@ -221,6 +266,11 @@
     const l = nav[e.i];
     const c = cols[e.c]?.key;
     if (!l || !c) return focusGrid();
+    // A value set for several picked goes to them all, and they stay picked (v0.9 E467).
+    if (e.many && l.kind === "row") {
+      oncommitmany?.(e.many, c, value);
+      return focusGrid();
+    }
     if (l.kind === "row") void repick(oncommit?.(l.r, c, value), e.c);
     else if (l.kind === "empty" && value.trim()) void repick(onempty?.(l.g, c, value), e.c);
     if (move === "down") pick(e.i + 1, e.c);
@@ -282,7 +332,7 @@
       if (!p.rows.length) return;
       e.clipboardData?.setData("text/plain", (copy ?? plainCopy)(p));
       e.preventDefault();
-      flash?.(`Copied ${p.rows.length} row${p.rows.length === 1 ? "" : "s"}: paste them in a spreadsheet${onpaste ? ", or back here through the review" : ""}`);
+      flash?.(copied ? copied(p.rows.length, p.rows.length * p.cols.length) : `Copied ${p.rows.length} row${p.rows.length === 1 ? "" : "s"}: paste them in a spreadsheet${onpaste ? ", or back here through the review" : ""}`);
     };
     const onPaste = (e: ClipboardEvent) => {
       if (!active() || !onpaste) return;
@@ -362,14 +412,35 @@
         }
     }
   }
+  /**
+   * A press on a cell picks it, and a drag from it picks every cell it passes over (v0.9 E467, ruled 17:00, on mock-up
+   * 12). In the cell being edited a press is its words' (a caret, a selection), and a drag out of it leaves the edit,
+   * kept, and picks from there; on another cell the edit is kept and that cell picked.
+   */
   function down(e: PointerEvent, i: number, c: number) {
-    if (e.button !== 0 || edit) return;
+    if (e.button !== 0) return;
+    if (edit) {
+      if (edit.i === i && edit.c === c) {
+        dragging = true;
+        return;
+      }
+      commit(edit.value);
+    }
     pick(i, c, held(e, "grid-range"), held(e, "grid-add"));
     dragging = true;
     box?.focus({ preventScroll: true });
   }
   function enter(i: number, c: number) {
-    if (!dragging || edit) return;
+    if (!dragging) return;
+    if (edit) {
+      if (edit.i === i && edit.c === c) return;
+      const from = { i: edit.i, c: edit.c };
+      commit(edit.value);
+      more = [];
+      anchor = from;
+      at = { i, c };
+      return;
+    }
     anchor = anchor ?? at;
     at = { i, c };
   }
@@ -379,7 +450,8 @@
 <!-- A row, its column first (the fly-out's page, as `Flyout` asks): the grid and its foot, then its owner's fly-out. -->
 <div class="dgrid">
   <div class="gcol">
-    <div class="scroll" bind:this={box} bind:clientWidth={boxW} tabindex="0" role="grid" aria-label="{label}: arrows move{readonly ? ', Ctrl+C copies' : ', Enter edits'}" aria-readonly={readonly} aria-rowcount={nav.length} onkeydown={onKey}>
+    <!-- Nothing in it is dragged as words (v0.9 E467): a drag picks cells. -->
+    <div class="scroll" bind:this={box} bind:clientWidth={boxW} tabindex="0" role="grid" aria-label="{label}: arrows move{readonly ? ', Ctrl+C copies' : ', Enter edits'}" aria-readonly={readonly} aria-rowcount={nav.length} onkeydown={onKey} ondragstart={(e) => e.preventDefault()}>
       <table style:width="{48 + shownTotal + 28}px">
         <colgroup>
           <col style:width="48px" />
@@ -416,6 +488,7 @@
                     class:grey={cell.grey}
                     class:worked={cell.worked}
                     class:strong={cell.strong}
+                    class:faint={cell.faint}
                     class:wrong={!!cell.wrong}
                     class:ro={!canEdit(l, c.key)}
                     title={cell.title ?? ""}
@@ -450,6 +523,7 @@
                       {:else if cell.badge && IO.has(cell.badge) && !cell.wrong}<TypeBadge type={cell.badge as "DI"} />
                       {:else if cell.swatch}<span class="t sw"><Swatch code={cell.swatch} /> {cell.text}</span>
                       {:else}<span class="t">{cell.text}</span>{/if}
+                      {#if cell.go}<button type="button" class="go" title={cell.go} aria-label={cell.go} onpointerdown={(e) => e.stopPropagation()} onclick={(e) => (e.stopPropagation(), ongo?.(l.r))}>↗</button>{/if}
                     {/if}
                     {#if isAt && cell.wrong && !edit}
                       <!-- A wrong value kept as typed (v0.9 E419): what's wrong, and what's meant to use. -->
@@ -501,6 +575,8 @@
     display: flex;
     flex: 1;
     min-height: 0;
+    /* Its box's width, never its table's (v0.9 E477): a kind's columns wider than the window scroll in the grid alone. */
+    min-width: 0;
   }
   .gcol {
     display: flex;
@@ -522,6 +598,8 @@
     table-layout: fixed;
     border-collapse: collapse;
     font-size: 12px;
+    /* A drag picks cells (v0.9 E467): no words are selected on the way, a heading's or a hint's. */
+    user-select: none;
   }
   thead th {
     position: sticky;
@@ -563,6 +641,12 @@
   }
   td.cell.strong {
     font-weight: 600;
+  }
+  /* What stands in for a value it hasn't got (v0.9 E466): where a thing with no tag is. */
+  td.cell.faint {
+    color: var(--text-3);
+    font-style: italic;
+    opacity: 0.8;
   }
   /* Worked out and not yet kept (v0.9 E296). */
   td.cell.worked {
@@ -610,6 +694,18 @@
   }
   .empty td.cell {
     cursor: text;
+  }
+  /* A row's ↗ (v0.9 E477): goes to its thing; picking the row goes nowhere. */
+  .go {
+    border: none;
+    background: none;
+    padding: 0 0 0 6px;
+    color: var(--accent);
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .go:hover {
+    color: var(--text);
   }
   .rfold {
     border: none;
