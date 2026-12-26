@@ -37,10 +37,9 @@
   });
   /**
    * Its search (v0.9 E416, N11, ruled 23 Dec 2026 18:05): a tag, words or a sheet (*R1-*, *no device*, *sheet 4*); its
-   * kinds as chips with counts that follow it (P2), one picked or all; its levels as before.
+   * levels as before. Its kinds, once chips (E416), are a list at its left (v0.9 E463), by kind or by sheet.
    */
   let q = $state("");
-  let pickedKind = $state("");
   const matches = (f: Finding) => {
     const t = q.trim().toLowerCase();
     if (!t) return true;
@@ -50,13 +49,30 @@
   };
   const searched = $derived(all.filter(matches));
   const leveled = $derived(kind === "all" ? searched : searched.filter((f) => f.level === kind));
-  /** Each kind's count, following the search and the level (P2). */
-  const kindCounts = $derived(Object.fromEntries(CHECK_GROUP_NAMES.map((n) => [n, leveled.filter((f) => (f.group ?? groupOf(f)) === n).length])) as Record<string, number>);
-  // A kind picked that empties goes back to all, as a level does.
-  $effect(() => {
-    if (pickedKind && !kindCounts[pickedKind]) pickedKind = "";
+  /**
+   * The list at its left (v0.9 E463, ruled 16:59, on mock-up 10: *by sheet, good idea*), as the Table's: *By kind* or *By
+   * sheet*, each with its count, following the search and the level (P2); a pick there shows its findings alone, *All*
+   * every kind or sheet under its heading.
+   */
+  let by: "kind" | "sheet" = $state("kind");
+  let only = $state("");
+  const kindOf = (f: Finding) => f.group ?? groupOf(f);
+  const sheetKey = (f: Finding) => `sheet:${sheetOf(f)}`;
+  const keyOf = (f: Finding) => (by === "kind" ? kindOf(f) : sheetKey(f));
+  const side = $derived.by((): { key: string; name: string; n: number }[] => {
+    if (by === "kind") return CHECK_GROUP_NAMES.map((n) => ({ key: n, name: n, n: leveled.filter((f) => kindOf(f) === n).length }));
+    // Each sheet with something found on it, in sheet order; what's about no one sheet last.
+    const nums = [...new Set(leveled.map(sheetOf))].sort((a, b) => (a || Infinity) - (b || Infinity));
+    return nums.map((n) => {
+      const pg = editor.project.pages.find((p) => p.number === n);
+      return { key: `sheet:${n}`, name: n ? `${n}${pg?.title ? ` ${pg.title}` : ""}` : "No one sheet", n: leveled.filter((f) => sheetOf(f) === n).length };
+    });
   });
-  const findings = $derived(pickedKind ? leveled.filter((f) => (f.group ?? groupOf(f)) === pickedKind) : leveled);
+  // A pick that empties, or isn't in the list any more, goes back to All, as a level does.
+  $effect(() => {
+    if (only && !side.some((x) => x.key === only && x.n > 0)) only = "";
+  });
+  const findings = $derived(only ? leveled.filter((f) => keyOf(f) === only) : leveled);
   const KINDS = [
     ["all", "All"],
     ["error", "Errors"],
@@ -75,16 +91,20 @@
     return n ?? Number(/^Sheet (\d+)/.exec(f.message)?.[1] ?? 0);
   };
   const fresh = $derived(findings.filter((f) => editor.newFindings.has(findingKey(f))));
+  /** In sheet order, as they're found. */
+  const inOrder = (list: Finding[]) => list.map((f, i) => ({ f, i })).sort((a, b) => sheetOf(a.f) - sheetOf(b.f) || a.i - b.i).map(({ f }) => f);
+  /** *All*: each kind's, or each sheet's, under its heading; one picked: its findings alone, under none. */
   const groups = $derived(
-    CHECK_GROUP_NAMES.map((name) => {
-      const every = findings
-        .map((f, i) => ({ f, i }))
-        .filter(({ f }) => (f.group ?? groupOf(f)) === name)
-        .sort((a, b) => sheetOf(a.f) - sheetOf(b.f) || a.i - b.i)
-        .map(({ f }) => f);
-      return { name, every, list: every.filter((f) => !editor.newFindings.has(findingKey(f))) };
-    }).filter((g) => g.every.length),
+    only
+      ? []
+      : side
+          .map((x) => {
+            const every = inOrder(findings.filter((f) => keyOf(f) === x.key));
+            return { key: x.key, name: by === "kind" ? x.name : x.name === "No one sheet" ? x.name : `Sheet ${x.name}`, every, list: every.filter((f) => !editor.newFindings.has(findingKey(f))) };
+          })
+          .filter((g) => g.every.length),
   );
+  const alone = $derived(only ? inOrder(findings).filter((f) => !editor.newFindings.has(findingKey(f))) : []);
   // Closing the window is the acknowledgement (v0.8 E242): what was under *New* goes to its groups.
   onDestroy(() => editor.checksClosed());
   const countsText = (list: Finding[]) => {
@@ -189,55 +209,74 @@
 <Modal title="Check" store="checks" width={960} {onclose}><div class="inline">{@render body()}</div></Modal>
 
 {#snippet body()}
-  <!-- Its search and its kinds as chips (v0.9 E416), over its levels. -->
-  <div class="find">
-    <input type="search" placeholder="Find a tag, words or a sheet…" bind:value={q} aria-label="Find a tag, words or a sheet" />
-    {#if q.trim()}<span class="showing">{searched.length} of {all.length} found</span>{/if}
+  <div class="ck">
+    <!-- The list at its left (v0.9 E463), as the Table's: by kind or by sheet, each with its count; All shows them all. -->
+    <div class="side">
+      <div class="pt-chips by" role="radiogroup" aria-label="List by">
+        <button class="pt-chip" class:on={by === "kind"} role="radio" aria-checked={by === "kind"} onclick={() => ((by = "kind"), (only = ""))}>By kind</button>
+        <button class="pt-chip" class:on={by === "sheet"} role="radio" aria-checked={by === "sheet"} onclick={() => ((by = "sheet"), (only = ""))}>By sheet</button>
+      </div>
+      <div class="slist">
+        <button class="srow" class:picked={!only} onclick={() => (only = "")}><span class="name">All</span><span class="n">{leveled.length}</span></button>
+        {#each side as x (x.key)}
+          <button class="srow" class:picked={only === x.key} class:none={!x.n} disabled={!x.n} onclick={() => (only = x.key)} title={x.name}><span class="name">{x.name}</span><span class="n">{x.n}</span></button>
+        {/each}
+      </div>
+    </div>
+    <div class="main">
+      <!-- Its search, over its levels (v0.9 E416). -->
+      <div class="find">
+        <input type="search" placeholder="Find a tag, words or a sheet…" bind:value={q} aria-label="Find a tag, words or a sheet" />
+        {#if q.trim()}<span class="showing">{searched.length} of {all.length} found</span>{/if}
+      </div>
+      <div class="tabs counts" role="group" aria-label="Show">
+        {#each KINDS as [k, name] (k)}
+          {@const n = k === "all" ? all.length : counts[k]}
+          <button class={k} class:active={kind === k} disabled={k !== "all" && (n === 0 || (k === "info" && settings.hideInfo))} title={k === "all" ? countFindings(all) : undefined} onclick={() => (kind = k)}>{name} <span class="n">{n}</span></button>
+        {/each}
+        {#if kind !== "all" || only || q.trim()}<span class="showing">Showing {findings.length} of {all.length}</span>{/if}
+        <!-- *Expand all* at its head (v0.9 E469, P24). -->
+        {#if groups.length}{@const ks = groups.map((g) => g.key)}<button class="small foldall" onclick={() => open.all(ks, !open.allFolded(ks))} title="Open every heading, or fold them all away">{open.allFolded(ks) ? "Expand all" : "Collapse all"}</button>{/if}
+        <label class="hide"
+          ><input
+            type="checkbox"
+            checked={settings.hideInfo}
+            onchange={(e) => {
+              settings.hideInfo = e.currentTarget.checked;
+              saveSettings();
+            }}
+          /> Hide info</label
+        >
+      </div>
+      {#if every.length === 0}<p class="summary">No problems found.</p>{:else if all.length === 0}<p class="summary">No errors or warnings.</p>{:else if !findings.length}<p class="summary">Nothing found for “{q.trim()}”{only ? ` in ${side.find((x) => x.key === only)?.name ?? ""}` : ""}.</p>{/if}
+      {#if fresh.length}
+        <h4 class="group new">New <span class="gn">{countsText(fresh)}</span></h4>
+        <ul>
+          {#each fresh as f, i (i)}{@render row(f)}{/each}
+        </ul>
+      {/if}
+      {#if only}
+        {#if alone.length}
+          <ul>
+            {#each alone as f, i (i)}{@render row(f)}{/each}
+          </ul>
+        {/if}
+      {:else}
+        {#each groups as g (g.key)}
+          <h4 class="group">
+            <button class="fold" aria-expanded={!open.folded(g.key)} onclick={() => open.toggle(g.key)}>{open.folded(g.key) ? "▸" : "▾"} {g.name} <span class="gn">· {countsText(g.every)}</span></button>
+          </h4>
+          {#if !open.folded(g.key) && g.list.length}
+            <ul>
+              {#each g.list as f, i (i)}{@render row(f)}{/each}
+            </ul>
+          {/if}
+        {/each}
+      {/if}
+      <!-- Always there, so Check isn't taken for a design verification (v0.7 E32). -->
+      <p class="limits">Check compares the drawing with itself and the devices picked. It doesn't verify the design, or the panel as built.</p>
+    </div>
   </div>
-  <div class="kinds" role="group" aria-label="Its kinds">
-    <button class="kchip" class:on={!pickedKind} onclick={() => (pickedKind = "")}>All kinds</button>
-    {#each CHECK_GROUP_NAMES as n (n)}
-      <button class="kchip" class:on={pickedKind === n} disabled={!kindCounts[n]} onclick={() => (pickedKind = pickedKind === n ? "" : n)}>{n} <span class="kn">{kindCounts[n]}</span></button>
-    {/each}
-  </div>
-  <div class="tabs counts" role="group" aria-label="Show">
-    {#each KINDS as [k, name] (k)}
-      {@const n = k === "all" ? all.length : counts[k]}
-      <button class={k} class:active={kind === k} disabled={k !== "all" && (n === 0 || (k === "info" && settings.hideInfo))} title={k === "all" ? countFindings(all) : undefined} onclick={() => (kind = k)}>{name} <span class="n">{n}</span></button>
-    {/each}
-    {#if kind !== "all" || pickedKind || q.trim()}<span class="showing">Showing {findings.length} of {all.length}</span>{/if}
-    <!-- *Expand all* at its head (v0.9 E469, P24). -->
-    {#if groups.length}{@const ks = groups.map((g) => g.name)}<button class="small foldall" onclick={() => open.all(ks, !open.allFolded(ks))} title="Open every kind, or fold them all away">{open.allFolded(ks) ? "Expand all" : "Collapse all"}</button>{/if}
-    <label class="hide"
-      ><input
-        type="checkbox"
-        checked={settings.hideInfo}
-        onchange={(e) => {
-          settings.hideInfo = e.currentTarget.checked;
-          saveSettings();
-        }}
-      /> Hide info</label
-    >
-  </div>
-  {#if every.length === 0}<p class="summary">No problems found.</p>{:else if all.length === 0}<p class="summary">No errors or warnings.</p>{:else if !findings.length}<p class="summary">Nothing found for “{q.trim()}”{pickedKind ? ` in ${pickedKind}` : ""}.</p>{/if}
-  {#if fresh.length}
-    <h4 class="group new">New <span class="gn">{countsText(fresh)}</span></h4>
-    <ul>
-      {#each fresh as f, i (i)}{@render row(f)}{/each}
-    </ul>
-  {/if}
-  {#each groups as g (g.name)}
-    <h4 class="group">
-      <button class="fold" aria-expanded={!open.folded(g.name)} onclick={() => open.toggle(g.name)}>{open.folded(g.name) ? "▸" : "▾"} {g.name} <span class="gn">· {countsText(g.every)}</span></button>
-    </h4>
-    {#if !open.folded(g.name) && g.list.length}
-      <ul>
-        {#each g.list as f, i (i)}{@render row(f)}{/each}
-      </ul>
-    {/if}
-  {/each}
-  <!-- Always there, so Check isn't taken for a design verification (v0.7 E32). -->
-  <p class="limits">Check compares the drawing with itself and the devices picked. It doesn't verify the design, or the panel as built.</p>
 {/snippet}
 
 <style>
@@ -251,24 +290,66 @@
   .find input {
     flex: 1;
   }
-  .kinds {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    margin-bottom: 6px;
+  /* The list at its left and the findings beside it (v0.9 E463), as the Table's side list. */
+  .ck {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 0 14px;
+    min-height: 0;
   }
-  .kchip {
-    border-radius: 12px;
-    padding: 1px 9px;
+  .side {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    border-right: 1px solid var(--line);
+    padding-right: 10px;
+  }
+  .by {
+    padding: 0 0 8px;
+  }
+  .by .pt-chip {
+    padding: 1px 10px;
     font-size: 12px;
   }
-  .kchip.on {
-    border-color: var(--accent);
-    background: var(--picked);
-    color: var(--accent);
+  .slist {
+    overflow: auto;
+    min-height: 0;
   }
-  .kchip .kn {
+  .srow {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    width: 100%;
+    padding: 5px 8px;
+    border: none;
+    border-radius: 0;
+    background: none;
+    text-align: left;
+    font-size: 13px;
+  }
+  .srow:hover:not(:disabled) {
+    background: var(--hover);
+  }
+  .srow.picked {
+    background: var(--picked);
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+  .srow.none {
     color: var(--text-3);
+  }
+  .srow .name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .srow .n {
+    color: var(--text-3);
+    font-size: 12px;
+  }
+  .main {
+    min-width: 0;
   }
   /* In the fly-out's place (v0.8 E348): the levels as chips, Errors tinted red and Warnings amber; each finding's level a pill. */
   .inline .counts {
