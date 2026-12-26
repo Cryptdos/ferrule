@@ -772,7 +772,7 @@
                 >
                   <span class="grip" aria-hidden="true">{pc && r.kind !== "level" ? "⋮⋮" : ""}</span>
                   <span class="no">{r.no ?? ""}</span>
-                  <span class="kind" class:lv={r.kind === "level"}>{r.what}{#if r.byItself}<span class="tag" title="Put in by a rule: it goes when what brought it goes">by itself</span>{/if}{#if r.notMade}<span class="spec" title="Speculative: {r.notMade}. Its figures are estimated; it may be in a catalogue we don't know">speculative</span>{/if}{#if r.impossible}<span class="spec imp" title="Impossible: {r.impossible}. Kept as it is; it can't be copied or made the default">impossible</span>{/if}{#if r.flash}<span class="tag cov" title="Its flash cover, the designer's (v0.9 E476)">flash cover</span>{/if}{#if r.noMarker}<span class="tag" title="No number markers on it: an earth block has none to start; its page's Marker turns them on (v0.9 E449)">no marker</span>{/if}{#if r.said}<span class="said" title="Its note">{r.said}</span>{/if}</span>
+                  <span class="kind" class:lv={r.kind === "level"}>{r.what}{#if r.byItself}<span class="tag" title="Put in by a rule: it goes when what brought it goes">by itself</span>{/if}{#if r.notMade}<span class="spec" title="Speculative: {r.notMade}. Its figures are estimated; it may be in a catalogue we don't know">speculative</span>{/if}{#if r.impossible}<span class="spec imp" title="Impossible: {r.impossible}. Kept as it is; it can't be copied or made the default">impossible</span>{/if}{#if r.flash}<span class="tag cov" title="Its flash cover, the designer's (v0.9 E476)">flash cover</span>{/if}{#if r.noMarker}<span class="tag" title="No number markers on it: an earth block has none to start; its page's Marker turns them on (v0.9 E449)">no marker</span>{/if}{#if r.said}<span class="said" title="Its note">{r.said}</span>{/if}{#if r.code}<wbr /><span class="code" title="{r.words} (v0.9 E490: its short code, worked out from its setup)">{r.code}</span>{/if}</span>
                   {#if r.kind === "gap"}
                     <span class="span">
                       <input type="number" min="0" step="0.5" value={r.len} aria-label="The gap's length" onchange={(e) => apply((p) => setStripGap(p, at().page, at().rail, strip, r.key, Number(e.currentTarget.value)))} /> mm
@@ -1200,6 +1200,19 @@
     margin-left: 6px;
     color: var(--text-3);
     font-style: italic;
+  }
+  /* A block's short code (v0.9 E490), beside its kind, onto the next line whole where it doesn't fit: its words in its
+     hover. */
+  .code {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 0 4px;
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    color: var(--text-2);
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 10px;
+    white-space: nowrap;
   }
   .takes {
     border-top: 1px solid var(--line);

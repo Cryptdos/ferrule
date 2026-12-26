@@ -5,7 +5,7 @@
  */
 import type { TermConnection, TermFn } from "./model";
 import { terminalColourName } from "./devices";
-import { FN_WORDS, sizeKey, stackOf, termSize } from "./termrules";
+import { FN_WORDS, blockCode, sizeKey, stackOf, termSize } from "./termrules";
 
 /** What a block's words are read from: its levels, upper first, and whether its levels are linked. */
 export interface NamedBlock {
@@ -44,3 +44,8 @@ export function blockWords(b: NamedBlock, s: NamedSetup): string {
     .filter(Boolean)
     .join(", ");
 }
+
+export { blockCode };
+
+/** A block as it's named wherever it's listed (v0.9 E490): its code, then its words. */
+export const blockTitle = (b: NamedBlock, s: NamedSetup): string => `${blockCode(b, s)} · ${blockWords(b, s)}`;

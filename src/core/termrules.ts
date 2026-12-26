@@ -238,6 +238,30 @@ export function blockName(b: { levels: readonly { fn: TermFn; conns?: 3 | 4 }[];
   return `Terminal block, ${conn}, ${sizeKey(size)} mm², ${conns}${deck}${levels.map((l) => FN_NAME[l.fn]).join(" / ")}${foot >= 0 ? ", with PE foot" : ""}${linked}`;
 }
 
+/** A level's function in a block's code (v0.9 E490). */
+const FN_CODE: Record<TermFn, string> = { feed: "FT", fuse: "FU", disconnect: "DI", earth: "PE" };
+
+/**
+ * A block's short code (v0.9 E490, ruled 26 Dec 2026, 09:11 and 09:15: "a recognisable short code setup for each one,
+ * P-1L-2C-2.5 kind of idea"), worked out from its setup and never typed: its connection (*P* push-in, *S* screw), its
+ * levels (*1L* to *3L*, an earth foot not counted), its connections a level (*2C*, *3C* or *4C*, the most on one), its
+ * size in mm², its levels' functions upper first as its words have them (*FT*, *FU*, *DI*, *PE*, joined by a slash, an
+ * earth foot after them as *+PE*) and its colour's code: *P-1L-2C-2.5-FT-BE*, *S-2L-2C-4-DI/FT-BE*, *P-1L-2C-2.5-FU-BK*.
+ */
+export function blockCode(b: { levels: readonly { fn: TermFn; conns?: 3 | 4 }[] }, s: { connection: TermConnection; size: number; colour: string }): string {
+  const foot = stackOf(b.levels.map((l) => l.fn), s.connection, s.size)?.foot ? b.levels.length - 1 : -1;
+  const levels = b.levels.filter((_, i) => i !== foot);
+  const conns = Math.max(2, ...b.levels.map((l) => l.conns ?? 2));
+  return [
+    s.connection === "screw" ? "S" : "P",
+    `${levels.length}L`,
+    `${conns}C`,
+    sizeKey(termSize(s.size)),
+    `${levels.map((l) => FN_CODE[l.fn]).join("/")}${foot >= 0 ? "+PE" : ""}`,
+    s.colour.toUpperCase(),
+  ].join("-");
+}
+
 /** A level's function as a run of alike levels says it: *three fused levels*. */
 const FN_LEVELS: Record<TermFn, string> = { feed: "feed-through", fuse: "fused", disconnect: "disconnect", earth: "earth" };
 const COUNT = ["", "one", "two", "three"];

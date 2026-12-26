@@ -23,7 +23,7 @@ import { levelsLowerFirst, stripCovers, blockSetup, blockWidth, jumperName, jump
 import { stripPieceShapes, stripUp, type TermShape } from "./termdraw";
 import { blockName, sizeKey, termSize } from "./termrules";
 import { terminalColourName } from "./devices";
-import { blockWords } from "./termnames";
+import { blockTitle } from "./termnames";
 import { PLATES_PAGE } from "./platesheet";
 import { displayTag } from "./tags";
 import { plateCut, type Cut } from "./plateshape";
@@ -359,8 +359,9 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
       const b = p.piece;
       const s = blockSetup(project, strip, b);
       // Named in full, as a builder picks it (v0.9 E478, ruled 17:52): its levels, connection, size, connections where a
-      // level takes three or four, and colour, whatever its strip's are; a line too long for its column wraps.
-      const name = blockWords(b, s);
+      // level takes three or four, and colour, whatever its strip's are; its short code first (v0.9 E490). A line too long
+      // for its column wraps.
+      const name = blockTitle(b, s);
       const tags = numbersOn(p);
       const levels = b.levels.length;
       // Its markers the lower level's first (ruled 24 Dec 2026, 09:45: the lower level takes the lower number).
@@ -415,8 +416,9 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
   const markers = new Map<number, { n: number; first: string; last: string; blank: number }>();
   for (const b of blocks) {
     const s = blockSetup(project, strip, b);
-    // In full, as its line names it (v0.9 E478): a block of three or four connections isn't counted with two-wire ones.
-    const what = blockWords(b, s);
+    // In full, as its line names it, its code first (v0.9 E478, E490): a block of three or four connections isn't counted
+    // with two-wire ones.
+    const what = blockTitle(b, s);
     const key = `${what}:${b.part ?? ""}`;
     const line = setups.get(key) ?? { n: 0, what, ...(b.part ? { part: b.part } : {}) };
     line.n++;

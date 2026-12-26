@@ -13,6 +13,7 @@ import { conductorsOnWires } from "./supplies";
 import { terminalColourName } from "./devices";
 import { workedEnds } from "./termnums";
 import { jumperLabel } from "./jumpers";
+import { blockCode, blockWords } from "./termnames";
 
 /** A level's connections, in the table's order: a block's two sides, named by role (17:08). */
 export const CONNS: readonly TermConn[] = ["f1", "f2", "p1", "p2"];
@@ -70,6 +71,9 @@ export interface TableRow {
   noMarker?: true;
   /** A block's note (C5: what a spare is provision for). */
   said?: string;
+  /** A block's short code and its words (v0.9 E490): the code beside its kind, the words in its hover. */
+  code?: string;
+  words?: string;
   /** Where it is along the rail and how long, mm, as the rail draws it. */
   at: number;
   w: number;
@@ -186,7 +190,7 @@ export function tableRows(project: Project, ps: Pick<PlacedStrip, "rs" | "pieces
     // Mains by its numbers' supply (16:04), its cover and its note (E408).
     const band = numberBand(project);
     const lvOf = (l: TermLevel) => l.fn !== "earth" && levelNumbersOf(l).some((id) => band(id) === "lv");
-    const finish = { ...(blockBand(b, band) === "lv" ? { mains: true as const } : {}), ...(b.flash ? { flash: true as const } : {}), ...(blockMarked(b) ? {} : { noMarker: true as const }), ...(b.note ? { said: b.note } : {}) };
+    const finish = { ...(blockBand(b, band) === "lv" ? { mains: true as const } : {}), ...(b.flash ? { flash: true as const } : {}), ...(blockMarked(b) ? {} : { noMarker: true as const }), ...(b.note ? { said: b.note } : {}), code: blockCode(b, setup), words: blockWords(b, setup) };
     if (b.levels.length === 1) {
       const l = b.levels[0]!;
       const potential = pot(levelFirst(l));

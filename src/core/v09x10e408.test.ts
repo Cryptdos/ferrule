@@ -44,10 +44,10 @@ describe("v0.9 E408, E476: named generically, counted, fitted", () => {
     expect(bom.filter((l) => l.what.startsWith("Flash"))).toEqual([{ what: "Flash cover, for 2.5 mm² push-in terminal blocks", n: 1 }]);
     const x0 = buildPack(ks).filter((pg) => pg.strip?.name === "X0");
     const lines = x0.flatMap((pg) => pg.strip!.lines);
-    expect(lines.find((l) => l.marker === "1-8")!.what).toBe("Feed-through, push-in, 2.5 mm², beige: marker in, click it on, its flash cover on");
+    expect(lines.find((l) => l.marker === "1-8")!.what).toBe("P-1L-2C-2.5-FT-BE · Feed-through, push-in, 2.5 mm², beige: marker in, click it on, its flash cover on");
     expect(lines.some((l) => /across blocks|Warning cover/.test(l.what))).toBe(false);
     const x6 = buildPack(ks).filter((pg) => pg.strip?.name === "X6").flatMap((pg) => pg.strip!.lines);
-    expect(x6.find((l) => l.what.includes("flash cover on"))!.what).toMatch(/^Fused \/ Feed-through.*, its flash cover on$/);
+    expect(x6.find((l) => l.what.includes("flash cover on"))!.what).toMatch(/^S-2L-2C-4-FU\/FT-BK · Fused \/ Feed-through.*, its flash cover on$/);
   });
   test("a spare is the designer's, placed like any block, its note saying what it's provision for (C5)", () => {
     const p = clone(ks);

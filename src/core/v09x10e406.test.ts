@@ -70,8 +70,8 @@ describe("v0.9 E406: every block gets its markers (C3)", () => {
     addStripPiece(p, w.page, w.rail, "X5", "default", last);
     const x5 = buildPack(p).filter((pg) => pg.strip?.name === "X5");
     const lines = x5.flatMap((pg) => pg.strip!.lines);
-    // Named in full since v0.9 E478.
-    expect(lines.some((l) => l.what === "Feed-through, push-in, 2.5 mm², beige: blank marker in, click it on")).toBe(true);
+    // Named in full since v0.9 E478, its short code first since v0.9 E490.
+    expect(lines.some((l) => l.what === "P-1L-2C-2.5-FT-BE · Feed-through, push-in, 2.5 mm², beige: blank marker in, click it on")).toBe(true);
     // By its width since v0.9 E413's pick list by setup.
     expect(x5[0]!.strip!.pick!.find((l) => l.what.startsWith("Blank marker"))).toMatchObject({ n: 1, what: "Blank marker, 5.1 mm" });
   });

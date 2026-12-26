@@ -27,19 +27,20 @@ describe("v0.9 E478: a block in words, everything that sets it apart", () => {
 describe("v0.9 E478: every block's line names it in full, whatever its strip's setup", () => {
   test("CP-01's X1: its fused blocks and its feed-throughs each by levels, connection, size and colour", () => {
     const lines = stripSteps(cp01, strip(cp01, "X1")).flatMap((s) => s.lines);
-    expect(lines.find((l) => l.marker === "10-6")!.what).toBe("Fused, screw, 2.5 mm², black: marker in, click it on");
-    expect(lines.find((l) => l.marker === "10-7")!.what).toBe("Feed-through, screw, 2.5 mm², beige: marker in, click it on");
+    // Its short code first since v0.9 E490.
+    expect(lines.find((l) => l.marker === "10-6")!.what).toBe("S-1L-2C-2.5-FU-BK · Fused, screw, 2.5 mm², black: marker in, click it on");
+    expect(lines.find((l) => l.marker === "10-7")!.what).toBe("S-1L-2C-2.5-FT-BE · Feed-through, screw, 2.5 mm², beige: marker in, click it on");
   });
   test("the pick list counts by the same words: a block of three or four connections isn't counted with two-wire ones", () => {
     const pick = stripSteps(ks.project, strip(ks.project, "X31"))[0]!.pick!.map((r) => `${r.n} × ${r.what}`);
     expect(pick).toEqual(
       expect.arrayContaining([
-        "1 × Feed-through, push-in, 2.5 mm², 3 connections, two on the field side, beige",
-        "1 × Feed-through, push-in, 2.5 mm², 4 connections, beige",
-        "1 × Disconnect, push-in, 2.5 mm², 3 connections, two on the panel side, beige",
+        "1 × P-1L-3C-2.5-FT-BE · Feed-through, push-in, 2.5 mm², 3 connections, two on the field side, beige",
+        "1 × P-1L-4C-2.5-FT-BE · Feed-through, push-in, 2.5 mm², 4 connections, beige",
+        "1 × P-1L-3C-2.5-DI-BE · Disconnect, push-in, 2.5 mm², 3 connections, two on the panel side, beige",
       ]),
     );
-    expect(pick.some((r) => /^\d+ × Feed-through, push-in, 2\.5 mm², beige$/.test(r))).toBe(false);
+    expect(pick.some((r) => /^\d+ × P-1L-2C-2\.5-FT-BE · Feed-through, push-in, 2\.5 mm², beige$/.test(r))).toBe(false);
   });
   test("a line too long for its column wraps onto the next rows, nothing cut; a page holds its rows, not its lines", () => {
     const steps = stripSteps(ks.project, strip(ks.project, "X6"));
@@ -66,10 +67,10 @@ describe("v0.9 E478: KS-01's sensor row", () => {
   test("its step names every block as it's picked, in fitting order, its markers in", () => {
     const st = buildPack(ks.project).find((pg) => pg.strip?.name === "X24")!.strip!;
     const blocks = st.lines.filter((l) => l.marker);
-    const sensor = ["Fused, push-in, 2.5 mm², black", "Feed-through, push-in, 2.5 mm², beige", "Disconnect, push-in, 2.5 mm², beige"];
+    const sensor = ["P-1L-2C-2.5-FU-BK · Fused, push-in, 2.5 mm², black", "P-1L-2C-2.5-FT-BE · Feed-through, push-in, 2.5 mm², beige", "P-1L-2C-2.5-DI-BE · Disconnect, push-in, 2.5 mm², beige"];
     expect(blocks.map((l) => l.what.split(":")[0])).toEqual([...sensor, ...sensor, ...sensor]);
     expect(blocks.every((l) => l.what.endsWith("marker in, click it on"))).toBe(true);
     expect(st.lines.some((l) => l.jumper)).toBe(false);
-    expect(st.pick!.map((r) => `${r.n} × ${r.what}`).slice(0, 3)).toEqual(["3 × Fused, push-in, 2.5 mm², black", "3 × Feed-through, push-in, 2.5 mm², beige", "3 × Disconnect, push-in, 2.5 mm², beige"]);
+    expect(st.pick!.map((r) => `${r.n} × ${r.what}`).slice(0, 3)).toEqual(sensor.map((x) => `3 × ${x}`));
   });
 });

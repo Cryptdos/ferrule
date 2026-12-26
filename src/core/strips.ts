@@ -12,7 +12,7 @@
  * plate to its right, a block's open side being its right).
  */
 import type { Element, GaItem, Page, Project, RailStrip, StripJumper, StripSettings, TermBlock, TermConn, TermConnection, TermFn, TermLevel, TermPiece } from "./model";
-import { EXTRA_CLAMPS, FN_WORDS, FUSED_BODY, fnColour, stackOf, switchable, termFigures, termSize, sizeKey, blockName, type HeightKey, type TermFiguresOwn } from "./termrules";
+import { EXTRA_CLAMPS, FN_WORDS, FUSED_BODY, blockCode, fnColour, stackOf, switchable, termFigures, termSize, sizeKey, blockName, type HeightKey, type TermFiguresOwn } from "./termrules";
 import { conductorBand } from "./supplies";
 
 const nat = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
@@ -451,6 +451,8 @@ export interface StripBomLine {
   part?: string;
   /** A block's colour code, where it isn't beige. */
   colour?: string;
+  /** A block's short code (v0.9 E490), which the bill says first. */
+  code?: string;
 }
 
 /**
@@ -475,7 +477,8 @@ export function stripBom(project: Project, rs: RailStrip, pieces: BuiltPiece[]):
       const b = p.piece;
       const s = blockSetup(project, rs.strip, b);
       const name = blockName(b, s.connection, s.size);
-      add(`block:${name}:${b.part ?? ""}:${s.colour}`, { what: name, ...(b.part ? { part: b.part } : {}), ...(s.colour !== "Be" ? { colour: s.colour } : {}) });
+      // Its short code with it (v0.9 E490), for the bill to say first.
+      add(`block:${name}:${b.part ?? ""}:${s.colour}`, { what: name, code: blockCode(b, s), ...(b.part ? { part: b.part } : {}), ...(s.colour !== "Be" ? { colour: s.colour } : {}) });
       // Its markers, one a level, blank where it has no number (C3), by the block's width: the marker's pitch (v0.9 E411);
       // none on a block whose markers are off, an earth's to start (v0.9 E449).
       const pitch = blockWidth(project, rs.strip, b);
