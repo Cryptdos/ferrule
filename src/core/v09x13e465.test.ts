@@ -15,6 +15,6 @@ describe("v0.9 E465: the Table's head, no plant drop-down", () => {
   test("the search kept: a plant found by its tag, its views by theirs, a label by its fields as they read", () => {
     expect(tv).toContain('<input bind:value={text} placeholder="Search tag, type or label" aria-label="Search tag, type or label" />');
     expect(tv).toContain("return rows.filter((r) => !t || `${r.tag} ${r.type} ${r.shown}`.toLowerCase().includes(t));");
-    expect(tv).toContain("shown: resolveFields(el.label, editor.project),");
+    expect(tv).toContain('shown: t.kind === "el" ? resolveFields(t.el.label, editor.project) : ""');
   });
 });

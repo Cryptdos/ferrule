@@ -19,6 +19,10 @@
     /** A wire colour's swatch before its words (an IEC code: a schedule's *Colour*, v0.9 E424). */
     swatch?: string;
     title?: string;
+    /** What its editor starts with where its words aren't its value (*none yet*, *as its label*: empty, v0.9 E477). */
+    editValue?: string;
+    /** A ↗ after its words that goes to its row's thing (the Table's, v0.9 E477), with this on hover; `ongo` goes. */
+    go?: string;
   }
   /** A row: its cells by column, its number, Check's mark at its end; a set's row folds open (v0.9 E420). */
   export interface GRow {
@@ -96,6 +100,8 @@
     aside,
     flash,
     onpick,
+    ongo,
+    copied,
   }: {
     groups: GGroup[];
     cols: GCol[];
@@ -128,6 +134,10 @@
     flash?: (said: string) => void;
     /** What's picked, said whenever it changes (the Table's bulk changes act on its rows, v0.9 E425). */
     onpick?: (pick: GPick) => void;
+    /** A cell's ↗ pressed (v0.9 E477): its row's thing gone to. Picking a row goes nowhere. */
+    ongo?: (row: GRow) => void;
+    /** What a copy says it copied, where the owner says it (the Table's, v0.9 E477); else a spreadsheet's lines. */
+    copied?: (rows: number, cells: number) => string;
   } = $props();
 
   type Line = { kind: "head"; g: GGroup } | { kind: "row"; g: GGroup; r: GRow; i: number } | { kind: "empty"; g: GGroup; i: number };
@@ -197,7 +207,22 @@
     if (extend) anchor = anchor ?? at ?? { i, c };
     else anchor = null;
     at = { i: Math.max(0, Math.min(nav.length - 1, i)), c: Math.max(0, Math.min(cols.length - 1, c)) };
-    void tick().then(() => box?.querySelector(".cell.at")?.scrollIntoView({ block: "nearest", inline: "nearest" }));
+    void tick().then(inView);
+  }
+  /**
+   * The cell picked brought into view by scrolling the grid alone (v0.9 E477: a wide kind's columns scroll sideways), clear
+   * of its heads and its row number; `scrollIntoView` scrolled the window round it too.
+   */
+  function inView() {
+    const cell = box?.querySelector(".cell.at") as HTMLElement | null;
+    if (!box || !cell) return;
+    const b = box.getBoundingClientRect();
+    const c = cell.getBoundingClientRect();
+    const head = box.querySelector("thead")?.getBoundingClientRect().height ?? 0;
+    if (c.top < b.top + head) box.scrollTop -= b.top + head - c.top;
+    else if (c.bottom > b.bottom) box.scrollTop += c.bottom - b.bottom;
+    if (c.left < b.left + 48) box.scrollLeft -= b.left + 48 - c.left;
+    else if (c.right > b.right) box.scrollLeft += c.right - b.right;
   }
   /** Every cell picked (the Table's *Pick all*, v0.9 E425), as Ctrl+A would in a spreadsheet. */
   export function pickAll() {
@@ -214,7 +239,7 @@
     const l = nav[at.i];
     const c = cols[at.c]?.key;
     if (!canEdit(l, c)) return;
-    const now = l && l.kind === "row" ? (l.r.cells[c!]?.text ?? "") : "";
+    const now = l && l.kind === "row" ? (l.r.cells[c!]?.editValue ?? l.r.cells[c!]?.text ?? "") : "";
     // Several of its column picked (v0.9 E467): they stay picked, and take what's set; else the edit is its cell's alone.
     const col = at.c;
     const many = oncommitmany && l?.kind === "row" ? nav.filter((x, i): x is Extract<Line, { kind: "row" }> => x.kind === "row" && ranges.some((r) => i >= r.i0 && i <= r.i1 && col >= r.c0 && col <= r.c1) && editable(x.r, c!)).map((x) => x.r) : [];
@@ -224,7 +249,7 @@
     }
     edit = { i: at.i, c: at.c, value: first ?? now, hi: -1, typed: first !== undefined, ...(many.length > 1 ? { many } : {}) };
     await tick();
-    input?.focus();
+    input?.focus({ preventScroll: true });
     if (first === undefined) input?.select();
   }
   /** Pick a row again by its id after a change that may move it, in the same column. */
@@ -307,7 +332,7 @@
       if (!p.rows.length) return;
       e.clipboardData?.setData("text/plain", (copy ?? plainCopy)(p));
       e.preventDefault();
-      flash?.(`Copied ${p.rows.length} row${p.rows.length === 1 ? "" : "s"}: paste them in a spreadsheet${onpaste ? ", or back here through the review" : ""}`);
+      flash?.(copied ? copied(p.rows.length, p.rows.length * p.cols.length) : `Copied ${p.rows.length} row${p.rows.length === 1 ? "" : "s"}: paste them in a spreadsheet${onpaste ? ", or back here through the review" : ""}`);
     };
     const onPaste = (e: ClipboardEvent) => {
       if (!active() || !onpaste) return;
@@ -498,6 +523,7 @@
                       {:else if cell.badge && IO.has(cell.badge) && !cell.wrong}<TypeBadge type={cell.badge as "DI"} />
                       {:else if cell.swatch}<span class="t sw"><Swatch code={cell.swatch} /> {cell.text}</span>
                       {:else}<span class="t">{cell.text}</span>{/if}
+                      {#if cell.go}<button type="button" class="go" title={cell.go} aria-label={cell.go} onpointerdown={(e) => e.stopPropagation()} onclick={(e) => (e.stopPropagation(), ongo?.(l.r))}>↗</button>{/if}
                     {/if}
                     {#if isAt && cell.wrong && !edit}
                       <!-- A wrong value kept as typed (v0.9 E419): what's wrong, and what's meant to use. -->
@@ -549,6 +575,8 @@
     display: flex;
     flex: 1;
     min-height: 0;
+    /* Its box's width, never its table's (v0.9 E477): a kind's columns wider than the window scroll in the grid alone. */
+    min-width: 0;
   }
   .gcol {
     display: flex;
@@ -666,6 +694,18 @@
   }
   .empty td.cell {
     cursor: text;
+  }
+  /* A row's ↗ (v0.9 E477): goes to its thing; picking the row goes nowhere. */
+  .go {
+    border: none;
+    background: none;
+    padding: 0 0 0 6px;
+    color: var(--accent);
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .go:hover {
+    color: var(--text);
   }
   .rfold {
     border: none;

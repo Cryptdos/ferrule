@@ -25,9 +25,10 @@ describe("v0.9 E467: dragging from a cell picks cells", () => {
     // Only the rows that take it, in its column.
     expect(grid).toContain("col >= r.c0 && col <= r.c1) && editable(x.r, c!)).map((x) => x.r)");
   });
-  test("the Table sets a label, or Tag fixed, on every row picked at once, one undo", () => {
+  test("the Table sets a value on every row picked at once, one undo", () => {
     expect(tv).toContain("oncommit={commit} oncommitmany={commitMany}");
-    expect(tv).toContain('if (col === "label") editor.apply((p) => ids.forEach((id) => updateElementAnywhere(p, id, { label: value })));');
-    expect(tv).toContain("editor.apply((p) => setTagLocks(p, ids, on));");
+    // Every column the Table has, since v0.9 E477, one undo.
+    expect(tv).toContain("const commitMany = (rs: GRow[], col: string, value: string) => setOn(rs.map((r) => r.id), col, value);");
+    expect(tv).toContain("editor.apply((p) => setColumn(p, thingsIn(p, ids), col, v));");
   });
 });
