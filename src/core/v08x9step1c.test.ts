@@ -27,12 +27,17 @@ describe("E232: Mark with name", () => {
     expect(ul.markWithName).toBeUndefined();
     expect(supplyMark(ul)).toBe(String(ul.tag));
   });
-  test("KS-01 sheet 10: the wire past the plain terminal reads UL on the sheet, in the markers; unticked, its number", () => {
+  test("KS-01 sheet 10: the wire past the plain terminal reads UL, its terminal too, in the markers; unticked, its number", () => {
     const { project: p, wires } = buildKs01(null);
     const page = p.pages.find((pg) => pg.number === 10)!;
     const on = p.conductors.find((c) => c.id === wires.upsOn!.conductor)!;
     expect(on.number).toBe("UL");
-    expect(legLabels(p, page).get(wires.upsOn!.id)?.number).toBe("UL");
+    // The plain terminal it passes through reads UL since v0.9 E483, so the wire on it prints none (v0.8 E270: its
+    // terminal says it).
+    const seg = page.segments.find((s) => s.id === wires.upsOn!.id)!;
+    const term = page.elements.find((e) => e.symbol === "terminal" && (e.id === seg.from[0] || e.id === seg.to[0]))!;
+    expect(elementTexts(term, p).tag ?? term.tag).toBe("UL");
+    expect(legLabels(p, page).get(wires.upsOn!.id)?.number).toBeUndefined();
     // The drop onto the rail prints nothing (E152); the rail reads UL.
     expect(legLabels(p, page).get(wires.upsDrop!.id)?.number).toBeUndefined();
     const markers = wireMarkers(p).filter((m) => m.wire === "UL");

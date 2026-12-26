@@ -24,8 +24,8 @@ describe("v0.9 E486: a callout over each block in a strip's picture", () => {
     expect(x30.filter((q) => q.kinds.length).every((q) => q.callout === undefined)).toBe(true);
     expect(x30.filter((q) => q.kind === "clamp").map((q) => q.callout)).toEqual(["X30", "X30"]);
   });
-  test("a ring's block: its level's first number", () => {
-    expect(pic("X21").find((q) => q.kinds.length)!.callout).toBe("41-46");
+  test("a ring's block: its one marker (v0.9 E483: X21's ring at 24 V reads 3)", () => {
+    expect(pic("X21").find((q) => q.kinds.length)!.callout).toBe("3");
   });
   test("drawn up a thin dashed leader from the block's top, written along it, staggered onto the next row where neighbours' would touch", () => {
     const src = readFileSync(new URL("../web/components/PackPrint.svelte", import.meta.url), "utf8");

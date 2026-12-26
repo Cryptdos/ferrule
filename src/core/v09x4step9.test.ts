@@ -10,9 +10,11 @@ import { newProject } from "./model";
 import { terminalsDo } from "./schedules";
 import { levelName, stripTerminals } from "./strips";
 import { displayTag } from "./tags";
+import { ownNumbers } from "./ownnumbers.testkit";
 
 const read = (f: string) => readFileSync(new URL(`../web/components/${f}`, import.meta.url), "utf8");
-const ks = buildKs01(null).project;
+// Every supply ticked Number by terminal (v0.9 E483's opt-out): the terminals keep the sheet-columns these tests read.
+const ks = ownNumbers(buildKs01(null).project);
 
 describe("E101: what each terminal does", () => {
   test("its wires' ends each side, a plant's with its point, its potential, its sheet and column", () => {

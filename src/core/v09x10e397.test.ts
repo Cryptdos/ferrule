@@ -14,6 +14,7 @@ import { billOfMaterials } from "./schedules";
 import { blockWidth, builtExtent, levelConns, levelNumbers, placedStrips, stripBuilt, stripItem, syncStripNumbers } from "./strips";
 import { displayTag } from "./tags";
 import { parseProject } from "./validate";
+import { ownNumbers } from "./ownnumbers.testkit";
 
 const read = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 
@@ -165,7 +166,8 @@ describe("v0.9 E397: a strip on its rail is counted as what's on it", () => {
 describe("v0.9 E397: the examples rebuilt, each strip as it stood at 0.9.128", () => {
   const tags = (p: Project, strip: string) => blocksOf(p, strip).map((b) => b.levels.map((l) => levelNumbers(l).map((id) => displayTag(p.pages.flatMap((x) => x.elements).find((e) => e.id === id)!, p)).join("+")).join(" / "));
   test("KS-01: X5, X19, X6 and X7 laid, their blocks and numbers as they were, their jumpers the strips'", () => {
-    const { project: ks } = buildKs01(null);
+    // Every supply ticked Number by terminal (v0.9 E483's opt-out): the terminals keep the sheet-columns read here.
+    const ks = ownNumbers(buildKs01(null).project);
     expect(tags(ks, "X5")).toEqual(["25-37", "25-40", "25-42", "25-45", "25-48", "25-51 / 25-53", "25-56 / 25-59", "25-62", "25-64"]);
     expect(tags(ks, "X19")).toEqual(["41-9 / 41-14 / 41-19", "41-24"]);
     expect(tags(ks, "X6")).toEqual(["28-31", "28-40", "28-49", "28-58", "28-66 / 28-66A"]);

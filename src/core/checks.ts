@@ -28,7 +28,7 @@ import { contactPins, elementName, isAnalogueForm, isInputForm, missingRefs, des
 import type { Conductor, Element, GaItem, IoPoint, Page, PlantItem, PointForm, PortKind, Project, Segment } from "./model";
 import { EARTH_DIST, portLabel, portsMate, plantLabel, supplyMark } from "./model";
 import { benchOf, codeRects, contactKind, contactOperator, contactPole, isolatorAux, getSymbol, isBar, labelBlockRect, localGeometry, mainPoles, ratingBlockRect, requireSymbol, terminalNames } from "./symbols";
-import { markingSupply, numberingTerminal, railFedTests, withElementIndex } from "./conductors";
+import { markingSupply, numberingTerminal, railFedTests, supplyTerminals, withElementIndex } from "./conductors";
 import { wireTextHits } from "./wireroom";
 import { blockWays, earthConductors, isDataCable, isEarthBar, isFieldWire, isOnEarth, isScreenWire, routeOf } from "./wires";
 import { deviceRows, rowLeft, rowNeedsDevice } from "./devicerows";
@@ -247,6 +247,8 @@ export function checkUnindexed(project: Project): Finding[] {
 function checkAll(project: Project): Finding[] {
   const out: Finding[] = [];
   const tagOwners = new Map<string, { el: Element; page: Page }[]>();
+  // A plain terminal a supply passes through has its supply's number (v0.9 E483), as many on a strip as pass it on.
+  const bySupply = supplyTerminals(project);
   let unnumbered = 0;
   const shownOn = new Map<string, Map<string, string[]>>(); // plant id → terminal → page ids
 
@@ -277,7 +279,8 @@ function checkAll(project: Project): Finding[] {
       if (tag.endsWith("?")) unnumbered++;
       else if (tag && !masterOf(project, el) && el.symbol !== "plant-view") {
         const key = el.symbol === "terminal" ? `${el.params.strip ?? "X1"}:${tag}` : tag;
-        tagOwners.set(key, [...(tagOwners.get(key) ?? []), { el, page }]);
+        const supply = bySupply.get(el.id);
+        if (!(supply && supplyMark(supply) === tag)) tagOwners.set(key, [...(tagOwners.get(key) ?? []), { el, page }]);
         // A tag identifies; it never describes (R53, v0.9 E288): one held fixed that isn't its letters and a sheet-column
         // (a purpose typed into it, FSR1) is kept, as fixed, and said.
         const letters = el.symbol === "terminal" ? "" : tagPrefix(el);

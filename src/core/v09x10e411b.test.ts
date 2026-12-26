@@ -8,9 +8,11 @@ import type { Project } from "./model";
 import { stripPlacedSaid, stripsPlaced } from "./termtable";
 import { TERMINAL_COLS, billOfMaterials, terminalSchedule } from "./schedules";
 import { placedStrips, stripBom } from "./strips";
+import { ownNumbers } from "./ownnumbers.testkit";
 
 const src = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
-const ks = () => (buildKs01(null) as { project: Project }).project;
+// Every supply ticked Number by terminal (v0.9 E483's opt-out): the terminals keep the sheet-columns these tests read.
+const ks = () => ownNumbers((buildKs01(null) as { project: Project }).project);
 
 describe("v0.9 E411: Design's Parts, a row a strip", () => {
   test("how many of its numbers are placed, and the rail it's on", () => {

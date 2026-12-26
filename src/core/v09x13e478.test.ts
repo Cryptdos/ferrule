@@ -45,7 +45,8 @@ describe("v0.9 E478: every block's line names it in full, whatever its strip's s
   });
   test("a line too long for its column wraps onto the next rows, nothing cut; a page holds its rows, not its lines", () => {
     const steps = stripSteps(ks.project, strip(ks.project, "X6"));
-    const fused = steps.flatMap((s) => s.lines).find((l) => l.marker === "28-66A / 28-66")!;
+    // Its lower level on 0 V numbered 4 by it since v0.9 E483.
+    const fused = steps.flatMap((s) => s.lines).find((l) => l.marker === "4 / 28-66")!;
     expect(fused.rows.length).toBe(2);
     expect(fused.rows.join(" ")).toBe(fused.what);
     expect(fused.what.endsWith("its flash cover on")).toBe(true);

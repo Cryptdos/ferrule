@@ -17,7 +17,7 @@ import { labelPlaces } from "./devicelabels";
 import { isGeneric } from "./stands";
 import { fitPlateWords, legendPlateBox, plateColours, plateLinesLayout, plateRoom, plateTextBox, symbolPaths } from "./plates";
 import { bounds, box as solid, round, text, type Solid } from "./solids";
-import { blockMarked, blockSetup, jumperSpan, levelNumbers, placedNumbers, placedStripOf, placedStrips, stripItem, stripSettingsOf, type PlacedStrip } from "./strips";
+import { blockMarked, blockSetup, jumperSpan, levelLead, placedNumbers, placedStripOf, placedStrips, stripItem, stripSettingsOf, type PlacedStrip } from "./strips";
 import { jumpersOn } from "./jumpers";
 import { connectorNames, contactKind, contactOperator, earthStrip, selectorPoles, selectorPositions, terminalNames } from "./symbols";
 import { displayTag } from "./tags";
@@ -306,9 +306,10 @@ function stripBits(project: Project, ps: PlacedStrip): StripBit[] {
     if (p.kind === "plate") return { kind: "plate", w: p.w, h: p.h, levels: Math.max(1, Math.min(3, p.fns.length)), type: typeOf(p.fns[0] ?? "feed"), says: "", ...(p.partition ? { partition: true as const } : {}) };
     const b = p.piece!.kind === "block" ? p.piece! : undefined;
     const levels = b?.levels ?? [];
-    const first = levelNumbers(levels[0] ?? {})[0];
+    // Each level's marker its one number (v0.9 E483): a ring's first along the strip.
+    const first = levelLead(project, levels[0] ?? {});
     const colour = TERMINAL_CSS[p.colour] ?? undefined;
-    const lv = levels.length > 1 ? levels.map((l) => { const id = levelNumbers(l)[0]; return { type: typeOf(l.fn), says: tagOf(id).replace(/^.*[:.]/, ""), ...(colour ? { colour } : {}), ...(id ? { n: nums.indexOf(id) + 1 } : {}) }; }) : undefined;
+    const lv = levels.length > 1 ? levels.map((l) => { const id = levelLead(project, l); return { type: typeOf(l.fn), says: tagOf(id).replace(/^.*[:.]/, ""), ...(colour ? { colour } : {}), ...(id ? { n: nums.indexOf(id) + 1 } : {}) }; }) : undefined;
     const jump = b
       ? jumpersOn(ps.rs, b.id).map((j) => {
           const span = jumperSpan(ps.rs, j).blocks;

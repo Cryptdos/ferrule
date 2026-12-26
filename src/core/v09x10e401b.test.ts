@@ -7,8 +7,10 @@ import { buildKs01 } from "../bench/ks01";
 import { applyBlockRow, blockRows } from "./termpage";
 import { stripNumbers } from "./termnums";
 import { placedStrips, stripBlocks } from "./strips";
+import { ownNumbers } from "./ownnumbers.testkit";
 
-const fresh = () => buildKs01(null).project;
+// Every supply ticked Number by terminal (v0.9 E483's opt-out): the terminals keep the sheet-columns these tests read.
+const fresh = () => ownNumbers(buildKs01(null).project);
 const strip = (p: ReturnType<typeof fresh>, name: string) => placedStrips(p).find((q) => q.rs.strip === name)!;
 
 describe("E401: each number says what it does (v0.9 E101, as v2-loose-b3.png lists it)", () => {

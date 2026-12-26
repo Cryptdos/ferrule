@@ -4,9 +4,11 @@ import { clone, type Project } from "./model";
 import { placedStrips, stripBlocks, type PlacedStrip } from "./strips";
 import { tableRows } from "./termtable";
 import { addStripPiece, addStripJumper, moveStripPieces, removeStripPieces, setStripGap, stripInNumberOrder } from "./ops";
+import { ownNumbers } from "./ownnumbers.testkit";
 
 /** v0.9 E400: the Terminals window, the table first. */
-const ks = buildKs01(null).project;
+// Every supply ticked Number by terminal (v0.9 E483's opt-out): the terminals keep the sheet-columns these tests read.
+const ks = ownNumbers(buildKs01(null).project);
 const strip = (p: Project, name: string): PlacedStrip => placedStrips(p).find((q) => q.rs.strip === name)!;
 const where = (p: Project, name: string) => ({ page: strip(p, name).page.id, rail: strip(p, name).rail.id });
 const kinds = (p: Project, name: string) => tableRows(p, strip(p, name)).map((r) => `${r.no ?? "-"} ${r.what}`);

@@ -5,9 +5,11 @@ import { addStripPiece, placeNumbers, setBlockLevel, splitIntoCommon, stripInNum
 import { levelPlace, levelsLowerFirst, placedStrips, stripBlocks, type PlacedStrip } from "./strips";
 import { cellOffers, dropSaid, numberGoes, runPlaces, stripNumbers, targetsFrom } from "./termnums";
 import { tableRows } from "./termtable";
+import { ownNumbers } from "./ownnumbers.testkit";
 
 /** v0.9 E401: numbers dropped onto connections; with R56 (ruled 24 Dec 2026, 09:45): the lower level, the lower number. */
-const ks = buildKs01(null).project;
+// Every supply ticked Number by terminal (v0.9 E483's opt-out): the terminals keep the sheet-columns these tests read.
+const ks = ownNumbers(buildKs01(null).project);
 const strip = (p: Project, name: string): PlacedStrip => placedStrips(p).find((q) => q.rs.strip === name)!;
 const where = (p: Project, name: string) => ({ page: strip(p, name).page.id, rail: strip(p, name).rail.id });
 const idOf = (p: Project, s: string, tag: string) => stripNumbers(p, s).find((n) => n.tag === tag)!.id;

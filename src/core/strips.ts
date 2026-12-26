@@ -14,6 +14,7 @@
 import type { Element, GaItem, Page, Project, RailStrip, StripJumper, StripSettings, TermBlock, TermConn, TermConnection, TermFn, TermLevel, TermPiece } from "./model";
 import { EXTRA_CLAMPS, FN_WORDS, FUSED_BODY, blockCode, fnColour, stackOf, switchable, termFigures, termSize, sizeKey, blockName, type HeightKey, type TermFiguresOwn } from "./termrules";
 import { conductorBand } from "./supplies";
+import { locatedById } from "./elementindex";
 
 const nat = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
 
@@ -160,6 +161,24 @@ export function levelConns(l: Pick<TermLevel, "conns" | "twoOn">): TermConn[] {
 export const levelNumbers = (l: Pick<TermLevel, "on">): string[] => [...new Set((["f1", "f2", "p1", "p2"] as TermConn[]).map((c) => l.on?.[c]).filter((x): x is string => !!x))];
 
 /**
+ * The number a level's one marker says (v0.9 E483, ruled 25 Dec 2026, 20:22): of a ring of numbers on it (v0.9 E401),
+ * the first along the strip, by sheet then left to right, the one its wires take (NU-5), never the numbers joined; its
+ * only one otherwise. A ring on a supply is its supply's number on every connection, so its marker is that.
+ */
+export function levelLead(project: Project, l: Pick<TermLevel, "on">): string | undefined {
+  const ids = levelNumbers(l);
+  if (ids.length < 2) return ids[0];
+  let best: { id: string; page: number; x: number; y: number } | undefined;
+  for (const id of ids) {
+    const at = locatedById(project, id);
+    if (!at) continue;
+    const it = { id, page: at.page.number, x: at.el.pos[0], y: at.el.pos[1] };
+    if (!best || it.page < best.page || (it.page === best.page && (it.x < best.x || (it.x === best.x && it.y < best.y)))) best = it;
+  }
+  return best?.id ?? ids[0];
+}
+
+/**
  * A block's notes for the builder (v0.9 E484): those its numbers' terminals carry in Draft, each said once however many
  * of its terminals carry it, in the order the drawing holds them.
  */
@@ -287,7 +306,8 @@ export function stripBuilt(project: Project, rs: RailStrip, els?: Map<string, El
     const w = blockWidth(project, rs.strip, p) + f.tolerance;
     const h = blockHeight(project, rs.strip, p);
     const fns = p.levels.map((l) => l.fn);
-    push({ kind: "block", w, h, piece: p, no: ++no, fns, terminals: p.levels.map((l) => byId.get(levelNumbers(l)[0] ?? "")), colour: setup.colour });
+    // Each level's terminal its one marker's (v0.9 E483): a ring's first along the strip.
+    push({ kind: "block", w, h, piece: p, no: ++no, fns, terminals: p.levels.map((l) => byId.get(levelLead(project, l) ?? "")), colour: setup.colour });
     const next = blocks[i + 1];
     const nextBlock = next?.kind === "block" ? next : undefined;
     // The block to the left dictates the plate to its right (C3): wherever the profile (its width or height) changes, and

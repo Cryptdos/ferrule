@@ -9,9 +9,11 @@ import { applyBlockRow, blockMarks, blockNotes, blockRows, largestWire, PUSH_HIN
 import { tableRows } from "./termtable";
 import { addStripPiece, setBlocks, splitIntoCommon } from "./ops";
 import { applyStripRow, stripRows } from "./termpage";
+import { ownNumbers } from "./ownnumbers.testkit";
 
 /** v0.9 E404: the property grid, one component, and a block's page. */
-const ks = buildKs01(null).project;
+// Every supply ticked Number by terminal (v0.9 E483's opt-out): the terminals keep the sheet-columns these tests read.
+const ks = ownNumbers(buildKs01(null).project);
 const strip = (p: Project, name: string): PlacedStrip => placedStrips(p).find((q) => q.rs.strip === name)!;
 const rowsOf = (p: Project, name: string, n: number) => {
   const ps = strip(p, name);

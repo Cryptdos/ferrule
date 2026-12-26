@@ -156,7 +156,8 @@ describe("R45: nothing on a model is anyone's", () => {
     // Since v0.9 E276 a contactor's, a modular switch's, a timer's and a thermostat's: its terminals, its lights and scales;
     // since v0.9 E283 a fuse terminal's LINE and LOAD.
     const generic = /^(A[12]|[24] CO|DC OK|BAT FAIL|BAT DISCH\.|BAT|DC|DC UPS|DC power supply|V ADJ|Output .*|[+\-| ]+|L +N +PE|Control transformer|Primary|Secondary|N|L|RCBO 30 mA|\d+ ?V|\d+ VA +50\/60 Hz|Industrial switch|Managed switch|P1 +0V +0V +P2 +RELAY|Power|Status|USB|IP|Isolator|Contactor|\d\/[LT]\d|\d+(NO|NC)|\d NO( +\d NC)?|\d NC|S|s|m|h|d|U|R|°C|Heating \(NC\)|Cooling \(NO\)|LINE|LOAD)$/;
-    const ok = /^(\d+(\.\d+)? ?(A|V|V DC|V AC|Hz)?|T|kWh|m³|X\d+|L[123]|PSU|CPU|ADAP|0 OFF|I ON|O|OFF|I|ON|\d+P|DI|DO|UIO|AI|AO|X?\d*[A-Z]?\d+-\d+.*|\d+)$/;
+    // A terminal's marker its supply's name where its supply marks with its name (v0.9 E483: KS-01's UL), the designer's.
+    const ok = /^(\d+(\.\d+)? ?(A|V|V DC|V AC|Hz)?|T|kWh|m³|X\d+|L[123]|PSU|CPU|ADAP|0 OFF|I ON|O|OFF|I|ON|\d+P|DI|DO|UIO|AI|AO|X?\d*[A-Z]?\d+-\d+.*|\d+|UL)$/;
     const said = v.blocks.filter((b) => !b.door && b.kind !== "label").flatMap((b) => texts(b.model ?? []));
     expect(said.filter((s) => s && !ok.test(s) && !generic.test(s))).toEqual([]);
   });

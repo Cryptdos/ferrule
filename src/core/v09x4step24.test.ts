@@ -108,11 +108,15 @@ describe("E162: Number by terminal", () => {
     const feed = pg.segments.find((s) => s.from[1] === "8")!;
     const tag = String(pan[3]!.tag);
     expect([numberOf(p, drop), numberOf(p, feed)]).toEqual([tag, tag]);
+    // Its plain terminal numbered by its supply too, off (v0.9 E483).
+    expect(n.tag).toBe(tag);
     updateDistribution(p, pan[3]!.id, { numberByTerminal: true });
-    // Nothing renumbers by itself: Check says it's to do, and Renumber does it.
+    // Nothing renumbers by itself: the terminal and its wire keep the supply's number till Renumber gives the terminal
+    // its own and the wire takes it (the terminal still saying the supply's, Check has nothing to say: v0.9 E483 ruled
+    // no Check for it).
     expect(numberOf(p, drop)).toBe(tag);
-    expect(says(p).some((m) => m.includes(`wire ${tag} lands on terminal X1:${n.tag}`))).toBe(true);
     renumber(p);
+    expect(n.tag).not.toBe(tag);
     expect([numberOf(p, drop), numberOf(p, feed)]).toEqual([n.tag, tag]);
     expect(says(p).some((m) => m.includes("Renumber to match"))).toBe(false);
     // Its markers agree, both ends, and its colour and size are still the supply's.
