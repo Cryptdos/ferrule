@@ -444,6 +444,8 @@ export const PANEL_DATA_ROWS: { key: string; name: string; example: string; on: 
   { key: "encMaterial", name: "Enclosure material", example: "Mild steel", on: false },
   { key: "encFinish", name: "Enclosure finish", example: "RAL 7035", on: false },
   { key: "mountPlate", name: "Mounting plate", example: "Galvanised steel", on: false },
+  // The panel's own (v0.9 E457, ruled 25 Dec 2026, 16:56, on mock-up 07): a row of its own in place of Enclosure's tick.
+  { key: "frame", name: "Mounting frame", example: "", on: false },
   { key: "glandPlate", name: "Gland plate", example: "Top, aluminium", on: false },
   { key: "mainsEntry", name: "Mains cable entry", example: "Top", on: false },
   { key: "controlsEntry", name: "Controls cable entry", example: "Top", on: false },
@@ -469,6 +471,12 @@ export interface PanelDataRow {
   value: string;
   /** A row of the drafter's own: its name typed, and deleted as it was added. */
   own?: true;
+  /**
+   * A row that's one of the panel's own settings (v0.9 E457: `panelrows.ts`): `value` is what it prints, read from the
+   * panel; `rest`, what's kept in the row itself (what the Enclosure row says after its size), is what's written back.
+   */
+  setting?: "enclosure" | "frame" | "glandPlate" | "weather";
+  rest?: string;
 }
 
 /** The panel data's or the build notes' rows (v0.9 E14), from their JSON (as `panelDataJson` writes it). */
@@ -503,7 +511,8 @@ function panelDataOf(json: string, starts?: (r: (typeof PANEL_DATA_ROWS)[number]
 /** A Panel data table's rows written back (v0.8 E150): each built-in row's tick and value, its own rows, the order. */
 export function panelDataJson(rows: PanelDataRow[]): string {
   const out: Record<string, unknown> = {};
-  for (const r of rows) if (!r.own) out[r.key] = { on: r.on, value: r.value };
+  // A row that's a panel setting keeps only what's its own (v0.9 E457): its tick, and what follows the Enclosure's size.
+  for (const r of rows) if (!r.own) out[r.key] = { on: r.on, value: r.setting ? (r.rest ?? "") : r.value };
   const own = rows.filter((r) => r.own).map((r) => ({ id: r.key.slice(4), name: r.name, value: r.value, ...(r.on ? {} : { on: false }) }));
   if (own.length) out._own = own;
   out._order = rows.map((r) => r.key);

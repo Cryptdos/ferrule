@@ -154,8 +154,11 @@ export const FORMAT = "ferrule";
  * 127: v0.9.x11 PR 1, a value typed in the plant grid that isn't right, kept as typed on its point or plant (`typed`,
  *     v0.9 E419); a description that follows its tag (`descByTag`) and each tag shape's pattern (`tagPatterns`, v0.9
  *     E296).
+ * 128: v0.9.x13 PR 4, Panel data drives the panel (v0.9 E457): its *Enclosure* row keeps only what follows the panel's
+ *     size, and *Gland plate* and *Weather protection* keep nothing of their own, the panel's settings printed in their
+ *     place; a *Mounting frame* row (`frame`).
  */
-export const FORMAT_VERSION = 127;
+export const FORMAT_VERSION = 128;
 
 export type ParamValue = string | number | boolean;
 

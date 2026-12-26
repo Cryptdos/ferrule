@@ -14,7 +14,8 @@ import { numberUp, ratingAside } from "./crowding";
 import { contactMade, isSwitch, isTimed, linkPlace, locate, masterOf, xrefText } from "./xref";
 import { resolveFields } from "./fields";
 import { billOfMaterials, cutList, pieceNumbers } from "./schedules";
-import { panelSet, PANEL_SET_HEADINGS, type PanelSet, cutTableRows } from "./annotations";
+import { PANEL_SET_HEADINGS, type PanelSet, cutTableRows } from "./annotations";
+import { panelRows } from "./panelrows";
 import { labelOnLinkEnd, routeOf, wireLabelOf } from "./wires";
 import { controllerMapEntries, makerModel, moduleTitle, otherSection, otherViewPlaces } from "./modules";
 import { legendEntries, revisionRows, wireSizeRows } from "./annotations";
@@ -149,10 +150,11 @@ function elementTextsOf(el: Element, project: Project): GeometryText {
     const parts = blockParts(project, String(el.params.run ?? ""), blockListing(el));
     if (parts.some((x) => "rows" in x)) t.runParts = parts;
   }
-  // The panel's data or build notes (v0.9 E14), held once on the project: the rows ticked, and its heading.
+  // The panel's data or build notes (v0.9 E14), held once on the project: the rows ticked, and its heading; a row that's
+  // one of the panel's settings prints the panel's (v0.9 E457).
   if (el.symbol === "paneldata") {
     const which: PanelSet = el.params.which === "build" ? "build" : "panel";
-    t.rows = panelSet(project, which)
+    t.rows = panelRows(project, which)
       .filter((r) => r.on)
       .map((r) => [r.name, r.value]);
     t.name = PANEL_SET_HEADINGS[which];

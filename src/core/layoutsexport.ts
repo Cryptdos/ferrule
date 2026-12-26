@@ -108,7 +108,8 @@ export function layoutsToExport(project: Project, withNotes: boolean, room: { w:
     row.push(g);
   }
   flush();
-  // The panel data and build notes (v0.9 E14), on a page of their own.
+  // The panel data and build notes (v0.9 E14), on a page of their own, where something's typed in them: a row that's one
+  // of the panel's settings (v0.9 E457) always has the panel's to print, so it doesn't bring the page by itself.
   const shown = (["panel", "build"] as const).filter((w) => panelSet(project, w).some((r) => r.on && r.value.trim()));
   if (shown.length) {
     const table = (which: "panel" | "build", x: number): Element => ({ id: `layouts#${which}`, symbol: "paneldata", tag: "", label: "", pos: [x, 4], rot: 0, zone: "internal", params: { which }, links: [] });

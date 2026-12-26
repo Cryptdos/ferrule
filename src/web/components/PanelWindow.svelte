@@ -5,10 +5,13 @@
    * panel's size (v0.9 E85) and its doors and backplates, drawn and set out by picking (v0.9 E90); *Rules of thumb*, Check's info lines and the pack's marking out (its fixings' figures gone, v0.9 E342); *Panel data* and *Build notes*, held once
    * for the panel, every Panel data table showing them following.
    */
-  import { addPanelDataRow, movePanelDataRow, panelSet, type PanelSet } from "../../core/annotations";
+  import { addPanelDataRow, movePanelDataRow, type PanelDataRow, type PanelSet } from "../../core/annotations";
   import { LOCK_KEYS } from "../../core/doorlock";
   import { layoutRules } from "../../core/ga";
-  import { setLayoutRules, setPanelSet, setTermFigure } from "../../core/ops";
+  import { setCanopy, setGlandPlates, setLayoutRules, setPanelFrame, setPanelSet, setPanelSize, setTermFigure } from "../../core/ops";
+  import { panelRows } from "../../core/panelrows";
+  import { glandSide } from "../../core/forshow";
+  import type { GlandSide } from "../../core/model";
   import { FN_WORDS, HEIGHT_KEYS, TERM_FIGURES, TERM_SIZES, TERM_STACKS, stackSizes, termFigures, type PlugPoints, type TermStack } from "../../core/termrules";
   import type { TermConnection } from "../../core/model";
   import type { Editor } from "../editor.svelte";
@@ -19,9 +22,9 @@
 
   type Pick = "enclosure" | "rules" | PanelSet;
   const ROWS: { v: Pick; name: string; sub: string }[] = [
-    { v: "enclosure", name: "Enclosure", sub: "Its size, its doors and its backplates" },
+    { v: "enclosure", name: "Enclosure", sub: "Its doors and its backplates" },
     { v: "rules", name: "Rules of thumb", sub: "Check's info lines, the pack's marking out" },
-    { v: "panel", name: "Panel data", sub: "The assembly's ratings, for a Panel data table" },
+    { v: "panel", name: "Panel data", sub: "The assembly's ratings and its enclosure, for a Panel data table" },
     { v: "build", name: "Build notes", sub: "What the builder works to" },
   ];
   let picked: Pick = $state("enclosure");
@@ -43,9 +46,12 @@
   }
 
   /** A row of the set picked changed, added, moved or deleted: one edit, every table showing it following. */
-  function setRows(which: PanelSet, rows: ReturnType<typeof panelSet>, merge?: string) {
+  function setRows(which: PanelSet, rows: PanelDataRow[], merge?: string) {
     editor.apply((p) => setPanelSet(p, which, rows), merge ? { merge } : undefined);
   }
+  /** The panel's box: the Enclosure row's size, and where its gland plates go by themselves (v0.9 E457). */
+  const box = $derived(editor.project.panel);
+  const autoGland = $derived(box ? glandSide({ ...editor.project, panel: { ...box, glandPlates: undefined } }) : "top");
 </script>
 
 <Modal title="Panel" {onclose} width={980}>
@@ -63,7 +69,7 @@
       {#if picked === "enclosure"}
         <div class="card">
           <div class="chead"><strong>Enclosure</strong><span class="q" title="The panel is one box: its door, the door's inside, its left and right sides, its backplate, its top and its bottom are always there, each worked out from this">?</span></div>
-          <PanelEnclosure {editor} />
+          <PanelEnclosure {editor} ondata={() => (picked = "panel")} />
         </div>
       {:else if picked === "rules"}
         <div class="card">
@@ -150,13 +156,13 @@
         </div>
       {:else}
         {@const which = picked}
-        {@const rows = panelSet(editor.project, which)}
-        {@const setRow = (key: string, patch: { on?: boolean; value?: string; name?: string }) =>
-          setRows(which, rows.map((r) => (r.key === key ? { ...r, ...patch } : r)), patch.value !== undefined || patch.name !== undefined ? `pd:${which}:${key}` : undefined)}
+        {@const rows = panelRows(editor.project, which)}
+        {@const setRow = (key: string, patch: { on?: boolean; value?: string; name?: string; rest?: string }) =>
+          setRows(which, rows.map((r) => (r.key === key ? { ...r, ...patch } : r)), patch.value !== undefined || patch.name !== undefined || patch.rest !== undefined ? `pd:${which}:${key}` : undefined)}
         <div class="card">
           <div class="chead">
             <strong>{which === "build" ? "Build notes" : "Panel data"}</strong><span class="dim">{rows.filter((r) => r.on).length} shown</span>
-            <span class="q" title="Every value is typed by you: Ferrule fills none in and checks none. A Panel data table on a sheet shows these, headed {which === 'build' ? 'BUILD NOTES' : 'PANEL DATA'}">?</span>
+            <span class="q" title="Every value is typed by you, but the panel's own (v0.9 E457): its enclosure's size, its mounting frame, its gland plate and its weather protection are set in their rows here, in either set, and shape the panel. Ferrule fills none of the rest in and checks none. A Panel data table on a sheet shows these, headed {which === 'build' ? 'BUILD NOTES' : 'PANEL DATA'}">?</span>
             <span class="grow"></span>
             <button onclick={() => setRows(which, addPanelDataRow(rows))}>+ Row</button>
           </div>
@@ -174,8 +180,30 @@
                   <span class="pdname">{r.name}</span>
                 </label>
               {/if}
+              {#if r.setting && box}
+                <!-- One of the panel's own settings (v0.9 E457, ruled 15:19 and 16:56, on mock-up 07): set here, as Enclosure's
+                     controls were, ticked or not; a table on a sheet prints the panel's. -->
+                <span class="pdset">
+                  {#if r.setting === "enclosure"}
+                    <input class="mm" type="number" min="50" step="10" value={box.w} aria-label="Width (mm)" title={box.frame ? "Its overall width, from its sheet: the figures for the frame are taken off it" : "Its width, inside"} onchange={(e) => editor.apply((p) => setPanelSize(p, { w: Number(e.currentTarget.value) }))} />
+                    <span class="x">×</span>
+                    <input class="mm" type="number" min="50" step="10" value={box.h} aria-label="Height (mm)" title={box.frame ? "Its overall height, from its sheet" : "Its height, inside"} onchange={(e) => editor.apply((p) => setPanelSize(p, { h: Number(e.currentTarget.value) }))} />
+                    <span class="x">×</span>
+                    <input class="mm" type="number" min="20" step="10" value={box.d} aria-label="Depth (mm)" title="Its depth, front to back, inside: its sides, its top and its bottom are worked out from it, and Check reads parts' depths against it" onchange={(e) => editor.apply((p) => setPanelSize(p, { d: Number(e.currentTarget.value) }))} />
+                    <span class="x">mm</span>
+                    <input class="rest" value={r.rest ?? ""} placeholder="steel" aria-label="What else the row says" title="What else the row says after its size: its material, its colour" onchange={(e) => setRow(r.key, { rest: e.currentTarget.value })} />
+                  {:else if r.setting === "frame"}
+                    <select value={box.frame ? "on" : ""} aria-label="Mounting frame" title="A frame of posts and cross members inside it and inside its doors, as a floor-standing one often has. The backplate starts 100 mm narrower and 112 mm shorter than the enclosure, to go inside it (50 mm each way without); Check warns of a part on a door's frame; the 3D view shows it" onchange={(e) => editor.apply((p) => setPanelFrame(p, e.currentTarget.value === "on"))}><option value="">None</option><option value="on">Fitted</option></select>
+                  {:else if r.setting === "glandPlate"}
+                    <select value={box.glandPlates ?? ""} aria-label="Gland plate" title="Which side its gland plates are on, in the 3D view and in the build pack's picture of what bonds to what: the top, as most are, unless its glands are laid out on the bottom and not the top, or it has a rain canopy" onchange={(e) => editor.apply((p) => setGlandPlates(p, (e.currentTarget.value || undefined) as GlandSide | undefined))}><option value="">Auto ({autoGland === "top" ? "Top" : "Bottom"})</option><option value="top">Top</option><option value="bottom">Bottom</option></select>
+                  {:else}
+                    <select value={box.canopy ? "canopy" : ""} aria-label="Weather protection" title="A sloped hood over its top, out past its front and both sides, as one that stands outside has: its gland plates are then on the bottom, unless set. For show, in the 3D view and the pictures taken from it; the panel's own sizes don't change" onchange={(e) => editor.apply((p) => setCanopy(p, e.currentTarget.value === "canopy"))}><option value="">None</option><option value="canopy">Rain canopy</option></select>
+                  {/if}
+                </span>
+              {:else}
               <!-- The key its locks take (v0.9 E191): picked from the list, or typed. -->
               <input class="pdvalue" value={r.value} placeholder={r.example} disabled={!r.on} list={r.key === "lock" ? "ferrule-lock-keys" : undefined} title={r.key === "lock" ? "The key its locks take: pick one, or type your own. One from the list is on the lock in the 3D view; anything else is a plain round lock" : undefined} onchange={(e) => setRow(r.key, { value: e.currentTarget.value })} />
+              {/if}
               <span class="pdmove">
                 <button title="Move it up" disabled={i === 0} onclick={() => setRows(which, movePanelDataRow(rows, r.key, -1))}>↑</button>
                 <button title="Move it down" disabled={i === rows.length - 1} onclick={() => setRows(which, movePanelDataRow(rows, r.key, 1))}>↓</button>
@@ -335,6 +363,31 @@
   }
   .pdvalue,
   .pdownname {
+    min-width: 0;
+  }
+  /* A setting's controls in the value's place (v0.9 E457): the Enclosure's three sizes, its words under them, or a
+     drop-down. */
+  .pdset {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+  }
+  .pdset .mm {
+    width: 64px;
+  }
+  .pdset .x {
+    color: var(--text-3);
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .pdset .rest {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .pdset select {
+    flex: 1;
     min-width: 0;
   }
   .pdownname {
