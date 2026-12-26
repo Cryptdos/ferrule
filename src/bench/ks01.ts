@@ -38,7 +38,7 @@ import { EARTH_DIST, type IoPoint, type Element, type GaItem, type Page, type Pa
 import { UNIT_MM, type Vec } from "../core/geometry";
 import { defaultPattern, type ModulePattern } from "../core/modules";
 import { panelPlates, stripRuns } from "../core/ga";
-import { addGaDim, cutFor, cutIntoWire, getPage, setBlockLevel, setStripTurned, slideStrip } from "../core/ops";
+import { addGaDim, cutFor, cutIntoWire, getPage, setBlockLevel, setBlocks, setStripTurned, slideStrip } from "../core/ops";
 import { setPanelSet, addWall, arrangeAsNet, ensurePanel, setPanelSize, splitPlate, syncPanel, addElement, addEarthBar, addGaDevice, addGaItem, addGaPage, addLayoutSheet, addAssembly, setGenericShape, setPanIncomer, setPanWay, placeView, addPage, addProjectDevice, setDevices, addStripJumper, setStripSettings, addPlant, addSection, addSupply, addSwitchedLine, setLampTestFeed, conductorsOf, updateDistribution, connect, linkContact, tieLamp, pairLinkEnds, splitSegment, setConductorNumber, placePlantView, setBoundary, setGroupSide, setPlantViewShows, updateElement, updateGaItem, updateProjectDevice, updateProjectInfo, setWireColour, setWireColourAt, setWireKind, setWireLabelAt, setExpectation, updatePoint, setContactMade, placeGaDevice, addRevision } from "../core/ops";
 import { pointRef } from "../core/points";
 import { renumber } from "../core/renumber";
@@ -2892,7 +2892,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       return t;
     });
     Object.assign(parts, { x23Fused: x23[0]! });
-    note(80, 12, [
+    // Two lines up since v0.9 E481's two more, so its foot stays clear of the rail under it.
+    note(80, 8, [
       "STACKED TERMINALS (v0.9 E361): on the backplate, X19, X6",
       "and X0 have every number on one line along the strip's",
       "middle: a block's levels together, the lower first (it",
@@ -2913,8 +2914,10 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       "X22 (v0.9 E402): jumpers made in Terminals, as lanes: J1",
       "across its two N blocks, its tooth out over the switched",
       "line between; J2 before its two fuses, J3 across their",
-      "0 V levels; none across its partition plate. On Panel",
-      "(v0.9 E410) X22 slid along rail 10 as far as it goes.",
+      "0 V levels; none across its partition plate. Its fused",
+      "blocks (v0.9 E481): the first black, as one starts, the",
+      "second set to beige, which it keeps. On Panel (v0.9",
+      "E410) X22 slid along rail 10 as far as it goes.",
       "X23 (v0.9 E411): its fused number on a feed-through",
       "block, and the strip off rail 9's end: two Check lines.",
     ]);
@@ -2969,6 +2972,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     addStripJumper(p, doorPlate!.id, r22.id, "X22", [b22[0]!, b22[2]!], 0);
     addStripJumper(p, doorPlate!.id, r22.id, "X22", [b22[3]!, b22[4]!], 0);
     addStripJumper(p, doorPlate!.id, r22.id, "X22", [b22[3]!, b22[4]!], 1);
+    // v0.9 E481: its first fused block black, as a fused block starts; its second set to beige, the strip's colour, which
+    // doesn't reach a fused block unless it's set: kept as its own.
+    setBlocks(p, doorPlate!.id, r22.id, "X22", [b22[4]!], { colour: "Be" });
     // v0.9 E410: slid along rail 10 on Panel, as far as it goes: kept on the rail, at its far end.
     slideStrip(p, doorPlate!.id, r22.id, "X22", 70);
     // v0.9 E413: X19's 5 mm gap dimensioned where it's placed, a chain from its first run's end to its second's start.

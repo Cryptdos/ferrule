@@ -25,7 +25,7 @@
   import { cellOffers, dropSaid, generatedBlocks, numberGoes, stripNumbers, type GeneratedBlock, type NumberTarget, type StripNumber } from "../../core/termnums";
   import type { GridRow } from "../../core/grid";
   import type { TermConn } from "../../core/model";
-  import { blockMarked, placedNumbers, placedStrips, stripBlocks, stripNames, stripSettingsOf, stripTerminals } from "../../core/strips";
+  import { blockMarked, blockSetup, placedNumbers, placedStrips, stripBlocks, stripNames, stripSettingsOf, stripTerminals } from "../../core/strips";
   import { terminalColourName } from "../../core/devices";
   import { FN_WORDS, TERM_SIZES, sizeKey, stackOf } from "../../core/termrules";
   import { CONDUCTOR_CSS } from "../../core/models3d";
@@ -456,7 +456,8 @@
   function defaultSaid(d: ReturnType<typeof stripDefault>): string {
     const st = stripSettingsOf(project, strip);
     const conn = d.connection ?? st.connection;
-    return [d.levels.map((l) => FN_WORDS[l.fn]).join(" / ").toLowerCase(), `${conn === "screw" ? "screw" : "push-in"} ${sizeKey(d.size ?? st.size)}`, terminalColourName(d.colour ?? st.colour).toLowerCase()].join(", ");
+    // Its colour as it's made: an earth's green and yellow, a fused block's black (v0.9 E481), else its own or the strip's.
+    return [d.levels.map((l) => FN_WORDS[l.fn]).join(" / ").toLowerCase(), `${conn === "screw" ? "screw" : "push-in"} ${sizeKey(d.size ?? st.size)}`, terminalColourName(blockSetup(project, strip, d).colour).toLowerCase()].join(", ");
   }
 
   // --- A run of numbers dropped on the foot row (v0.9 E400, 16:48): a block each, copies of the last ---

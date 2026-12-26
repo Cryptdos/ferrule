@@ -10,7 +10,7 @@ import type { GridMark, GridOption, GridRow } from "./grid";
 import type { Project, StripSettings, TermBlock, TermConn, TermConnection, TermFn } from "./model";
 import { TERMINAL_COLOURS } from "./devices";
 import { TERMINAL_CSS } from "./models3d";
-import { FN_WORDS, TERM_SIZES, blockName, grownLevels, impossible, sizeKey, stackOf, termMarks, termSize } from "./termrules";
+import { FN_WORDS, TERM_SIZES, blockName, fnColour, grownLevels, impossible, sizeKey, stackOf, termMarks, termSize } from "./termrules";
 import { blockMarked, builtExtent, levelConns, levelName, levelNumbers, levelsLowerFirst, stripBlocks, stripSettingsOf, terminalFn, type PlacedStrip } from "./strips";
 import { CONN_LABELS, clearSaid, potentials, stripClear } from "./termtable";
 import { railFill, railNumber } from "./ga";
@@ -177,7 +177,7 @@ export function blockRows(project: Project, ps: PlacedStrip, b: TermBlock, railN
     rows.push({ id: `L${n}.jumpers`, category: cat, label: "Jumpers", value: "", shown: jumpersOn(project, ps, b, n), editor: { kind: "read" }, why: "Jumpers are made in the table: J on picked rows, each drawn as a lane beside them; a dot clicked takes its tooth out, an end dragged stretches it, Del takes it off (v0.9 E402)." });
   }
   rows.push(
-    { id: "colour", category: "5 · Finish", label: "Colour", value: b.colour ?? st.colour, editor: { kind: "colour", options: COLOURS }, from: b.colour ? "here" : "the strip's", why: "Beige is the standard; any other is usually to order (C7). Green and yellow is an earth block's, by its function." },
+    { id: "colour", category: "5 · Finish", label: "Colour", value: b.colour ?? (fnColour(b.levels) === "Bk" ? "Bk" : st.colour), editor: { kind: "colour", options: COLOURS }, from: b.colour ? "here" : fnColour(b.levels) === "Bk" ? "its function" : "the strip's", why: "Beige is the standard; any other is usually to order (C7). Green and yellow is an earth block's and black a fused block's, by their function (v0.9 E481): neither is to order. A fused block's own colour, set here, is kept; its strip's doesn't reach it." },
     { id: "flash", category: "5 · Finish", label: "Flash cover", value: b.flash ? "1" : "0", editor: { kind: "tick" }, from: "here", why: conn === "screw" ? "A flash cover, the designer's (v0.9 E476): one cover, fitted or not, over a screw block's two screws, clipped into them; its marker kept. On the bill by its connection and size." : "A flash cover, the designer's (v0.9 E476): one cover, fitted or not, in its own place on a push-in block, apart from its marker, which it keeps. On the bill by its connection and size." },
     {
       id: "marker",

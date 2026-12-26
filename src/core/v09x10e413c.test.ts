@@ -13,7 +13,9 @@ describe("v0.9 E413: the build pack", () => {
     const st = stripSteps(ks, strip(ks, "X22"))[0]!;
     expect(st.pick!.map((r) => `${r.n} × ${r.what}`)).toEqual([
       "3 × Feed-through, 2.5 mm², push-in, beige",
-      "2 × Fused / Feed-through, 2.5 mm², push-in, beige",
+      // Its first black by its function, its second set to beige (v0.9 E481).
+      "1 × Fused / Feed-through, 2.5 mm², push-in, black",
+      "1 × Fused / Feed-through, 2.5 mm², push-in, beige",
       "2 × Fuse holder",
       "2 × End bracket, 8 mm",
       "1 × Partition plate, 2 mm",

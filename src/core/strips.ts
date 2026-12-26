@@ -12,7 +12,7 @@
  * plate to its right, a block's open side being its right).
  */
 import type { Element, GaItem, Page, Project, RailStrip, StripJumper, StripSettings, TermBlock, TermConn, TermConnection, TermFn, TermLevel, TermPiece } from "./model";
-import { FN_WORDS, switchable, termFigures, termSize, sizeKey, blockName, type HeightKey } from "./termrules";
+import { FN_WORDS, fnColour, switchable, termFigures, termSize, sizeKey, blockName, type HeightKey } from "./termrules";
 import { conductorBand } from "./supplies";
 
 const nat = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
@@ -97,12 +97,21 @@ export function stripSettingsOf(project: Pick<Project, "strips" | "groupMarkers"
   return { ...s, connection: s.connection ?? "push", size: s.size ?? 2.5, colour: s.colour ?? "Be", group: s.group ?? project.groupMarkers === true };
 }
 
-/** A block's size, connection and colour: its own, else its strip's (■ set on the block, □ its strip's). */
+/**
+ * A block's size, connection and colour: its own, else its strip's (■ set on the block, □ its strip's); a fused block's
+ * colour its own, else black (v0.9 E481).
+ */
 export function blockSetup(project: Pick<Project, "strips" | "groupMarkers">, strip: string, b: Pick<TermBlock, "size" | "connection" | "colour"> & { levels?: TermBlock["levels"] }): { size: number; connection: TermConnection; colour: string } {
   const s = stripSettingsOf(project, strip);
   // An earth block is green and yellow by its function, whatever colour it's given (C7): its colour isn't the designer's.
-  const earth = !!b.levels?.length && b.levels.every((l) => l.fn === "earth");
-  return { size: termSize(b.size ?? s.size), connection: b.connection ?? s.connection, colour: earth ? "GnYe" : (b.colour ?? s.colour) };
+  // A fused block is black by its function unless its own colour is set (v0.9 E481): its strip's colour doesn't reach it.
+  const byFn = fnColour(b.levels ?? []);
+  return { size: termSize(b.size ?? s.size), connection: b.connection ?? s.connection, colour: byFn === "GnYe" ? byFn : (b.colour ?? byFn ?? s.colour) };
+}
+
+/** The colour a block takes where its own isn't set (v0.9 E481): black for a fused block, else its strip's. */
+export function blockColourStart(project: Pick<Project, "strips" | "groupMarkers">, strip: string, b: Pick<TermBlock, "levels">): string {
+  return fnColour(b.levels) ?? stripSettingsOf(project, strip).colour;
 }
 
 /**

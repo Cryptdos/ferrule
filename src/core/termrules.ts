@@ -168,9 +168,19 @@ export interface TermMark {
 }
 
 /**
+ * A block's colour by its function, where it has one (v0.9 E481, ruled 19:02, turning round part of C7): an earth
+ * block's green and yellow, whatever it's given; a block with a fused level black, unless its own colour is set, its
+ * strip's not reaching it. Neither is the designer's choice, so neither is *exotic*.
+ */
+export function fnColour(levels: readonly { fn: TermFn }[]): "GnYe" | "Bk" | undefined {
+  if (levels.length && levels.every((l) => l.fn === "earth")) return "GnYe";
+  return levels.some((l) => l.fn === "fuse") ? "Bk" : undefined;
+}
+
+/**
  * Why a block is *exotic* or *discouraged* (V24, V26, C7), or nothing: exotic where a switch shares its body with
  * another terminal, where no common body makes its stack (a two-level block of four connections isn't made, V30), or
- * in any colour but beige; discouraged where its ferruled range is smaller than its wire (`wire`, mm², the largest on
+ * in any colour but beige and its colour by its function (a fused block's black, v0.9 E481); discouraged where its ferruled range is smaller than its wire (`wire`, mm², the largest on
  * its numbers, where it's known), where it's a screw block in a push-in strip or the reverse, or where it has three
  * levels. Nothing is refused.
  */
@@ -183,7 +193,9 @@ export function termMarks(b: { levels: readonly { fn: TermFn; conns?: 3 | 4 }[];
   if (not) out.push({ mark: "speculative", why: `${not}: its figures are estimated` });
   else if (multi && fns.some(switchable)) out.push({ mark: "exotic", why: "a switch shares its body with another terminal: usually to order" });
   if (!not && multi && b.levels.some((l) => l.conns === 3)) out.push({ mark: "exotic", why: "a two-level block of three connections is made in one range only" });
-  if (b.colour && b.colour !== "Be") out.push({ mark: "exotic", why: "a colour other than beige is usually to order" });
+  // A fused block's black and an earth's green and yellow are theirs by their function (v0.9 E481): not to order.
+  const byFn = fnColour(b.levels);
+  if (b.colour && b.colour !== "Be" && byFn !== "GnYe" && b.colour !== byFn) out.push({ mark: "exotic", why: "a colour other than beige is usually to order" });
   if (wire && termSize(size) < wire - 1e-6) out.push({ mark: "discouraged", why: `its ${sizeKey(termSize(size))} mm² takes less than its ${sizeKey(wire)} mm² wire` });
   if (connection !== stripConnection) out.push({ mark: "discouraged", why: connection === "screw" ? "a screw block in a push-in strip" : "a push-in block in a screw strip" });
   if (b.levels.length === 3) out.push({ mark: "discouraged", why: "three levels" });

@@ -90,7 +90,7 @@ import { contactMade, isMaster, isSlave, isSwitch, lampIn, locate, masterOf } fr
 import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
 import { otherPotentials } from "./termtable";
-import { blockMarked, blockSetup, builtExtent, levelConns, levelsLowerFirst, placedStripOf, stripBlocks, stripBuilt, stripNames, stripSettingsOf, stripTerminals, syncStripNumbers, terminalFn } from "./strips";
+import { blockColourStart, blockMarked, blockSetup, builtExtent, levelConns, levelsLowerFirst, placedStripOf, stripBlocks, stripBuilt, stripNames, stripSettingsOf, stripTerminals, syncStripNumbers, terminalFn } from "./strips";
 import { jumperProblem, jumperSide } from "./jumpers";
 import { generatedBlocks, numberGoes, putOn, runPlaces, takeOff, type NumberTarget } from "./termnums";
 import { TERM_FIGURES, grownLevels, impossible, termSize, type TermFiguresOwn } from "./termrules";
@@ -5708,7 +5708,8 @@ export function setBlocks(
   for (const b of bs) {
     if (patch.size !== undefined) patch.size === null || patch.size === (st.size ?? 2.5) ? delete b.size : (b.size = patch.size);
     if (patch.connection !== undefined) patch.connection === null || patch.connection === (st.connection ?? "push") ? delete b.connection : (b.connection = patch.connection);
-    if (patch.colour !== undefined) patch.colour === null || patch.colour === (st.colour ?? "Be") ? delete b.colour : (b.colour = patch.colour);
+    // A value that's the block's start goes back to it: its strip's, or black on a fused block (v0.9 E481).
+    if (patch.colour !== undefined) patch.colour === null || patch.colour === blockColourStart(project, strip, b) ? delete b.colour : (b.colour = patch.colour);
     // Its flash cover, fitted or not (v0.9 E476).
     if (patch.flash !== undefined) patch.flash ? (b.flash = true) : delete b.flash;
     // Its markers on or off (v0.9 E449): kept only where it isn't as the block starts (none on an earth, else one a level).
@@ -5886,8 +5887,9 @@ export function generateFromNumbers(project: Project, pageId: string, railId: st
       id: newId("tb"),
       kind: "block",
       levels: [{ fn: g.fn, on: { f1: g.id } }],
-      // Standard beige, whatever the strip's colour; a fused one at 4 mm² where the strip's another size (V22).
-      ...(st.colour !== "Be" ? { colour: "Be" } : {}),
+      // Standard beige, whatever the strip's colour, a fused one black by its function (v0.9 E481); a fused one at 4 mm²
+      // where the strip's another size (V22).
+      ...(g.fn !== "fuse" && st.colour !== "Be" ? { colour: "Be" } : {}),
       ...(g.size !== termSize(st.size) ? { size: g.size } : {}),
     };
     rs.pieces.push(b);

@@ -20,7 +20,7 @@ describe("v0.9 E273: a terminal's colour, its block's since v0.9 E397", () => {
     // Beige as its mock-up has it, more a mocha than a grey.
     expect(TERMINAL_CSS.Be).toBe("#d3c7ad");
   });
-  test("in 3D: KS-01's X5 grey and blue by its blocks, its earths green; X0's beige, its fused block beige too", () => {
+  test("in 3D: KS-01's X5 grey and blue by its blocks, its earths green; X0's beige, its fused block black (v0.9 E481)", () => {
     const m = panel3d(ks)!;
     const colours = (strip: string) => {
       const id = stripItem(placedStrips(ks).find((q) => q.rs.strip === strip)!).id;
@@ -30,8 +30,8 @@ describe("v0.9 E273: a terminal's colour, its block's since v0.9 E397", () => {
     expect([TERMINAL_CSS.Gy, TERMINAL_CSS.Bu, "#4f9a3c"].every((c) => x5.has(c!))).toBe(true);
     expect(x5.has(TERMINAL_CSS.Be!)).toBe(false);
     const x0 = colours("X0");
-    expect([TERMINAL_CSS.Be, "#4f9a3c"].every((c) => x0.has(c!))).toBe(true);
-    expect(x0.has(TERMINAL_CSS.Bk!)).toBe(false);
+    // Its fused block black by its function since v0.9 E481, where it took the strip's beige.
+    expect([TERMINAL_CSS.Be, TERMINAL_CSS.Bk, "#4f9a3c"].every((c) => x0.has(c!))).toBe(true);
   });
   test("on a layout: each block filled in its colour, its numbers inked to read on it; a distribution block in what it carries", () => {
     const ga = src("../web/components/GaLayer.svelte");
