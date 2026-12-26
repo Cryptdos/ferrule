@@ -9,7 +9,6 @@
   import type { Editor } from "../editor.svelte";
   import PartDevice from "./PartDevice.svelte";
   import Icon from "./Icon.svelte";
-  import { dismiss } from "../dismiss";
   import { railTitle, stripPlacedSaid, stripsPlaced } from "../../core/termtable";
   import { stripTerminals, numberSeats } from "../../core/strips";
   import { displayTag } from "../../core/tags";
@@ -30,7 +29,6 @@
   }
   /** An earth bar (v0.9 E213): its size is worked out, and a device is only for one of a size of its own. */
   const bySize = $derived(!!row && !rowNeedsDevice(row));
-  let menu = $state(false);
   /** A terminal strip's row (v0.9 E411): its numbers placed, where it's laid, and Terminals…. */
   const stripRow = $derived(editor.designPick.row?.startsWith("strip:") ? stripsPlaced(editor.project).find((s) => `strip:${s.strip}` === editor.designPick.row) : undefined);
   const unplaced = $derived.by(() => {
@@ -83,15 +81,8 @@
         <span class="pt-sub">{[row.what || row.type, dev ? dev.name : bySize ? "by its size" : "no device yet"].join(" · ")}</span>
       </div>
       <span class="grow"></span>
-      <!-- Its *···* (v0.9 E57, P4, P5): what's needed now and then, not a text button among the icons. -->
-      <span class="menu" use:dismiss={{ isOpen: () => menu, close: () => (menu = false) }}>
-        <button class="icon" class:active={menu} aria-label="More" title="Go to it on the drawing" aria-haspopup="menu" onclick={() => (menu = !menu)}><Icon name="more" /></button>
-        {#if menu}
-          <span class="pt-items" role="menu">
-            <button role="menuitem" disabled={!at} title={at ? "" : "Not drawn"} onclick={() => { menu = false; if (at) editor.goTo(at); }}>Go to it on the drawing</button>
-          </span>
-        {/if}
-      </span>
+      <!-- ↗ straight to it on its sheet (v0.9 E474, ruled 16:58, on mock-up 09): a *···* held it alone before (E57). -->
+      <button class="icon" aria-label="Go to it on the drawing" title={at ? "Go to it on the drawing" : "Not drawn"} disabled={!at} onclick={() => at && editor.goTo(at)}><Icon name="goTo" /></button>
     </div>
     {#key row.key}<PartDevice {editor} keys={[row.key]} />{/key}
   {:else}
@@ -116,26 +107,6 @@
     gap: 10px;
     padding: 10px 12px;
     overflow: auto;
-  }
-  .menu {
-    position: relative;
-  }
-  .pt-items {
-    position: absolute;
-    right: 0;
-    top: 100%;
-    z-index: 6;
-    display: flex;
-    flex-direction: column;
-    min-width: 190px;
-    padding: 4px;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    box-shadow: 0 6px 16px var(--shadow);
-  }
-  .pt-items button:hover:not(:disabled) {
-    background: var(--hover);
   }
   .cbody {
     display: flex;
