@@ -38,7 +38,7 @@ import { EARTH_DIST, type IoPoint, type Element, type GaItem, type Page, type Pa
 import { UNIT_MM, type Vec } from "../core/geometry";
 import { defaultPattern, type ModulePattern } from "../core/modules";
 import { panelPlates, stripRuns } from "../core/ga";
-import { addGaDim, cutFor, cutIntoWire, getPage, setBlockLevel, slideStrip } from "../core/ops";
+import { addGaDim, cutFor, cutIntoWire, getPage, setBlockLevel, setStripTurned, slideStrip } from "../core/ops";
 import { setPanelSet, addWall, arrangeAsNet, ensurePanel, setPanelSize, splitPlate, syncPanel, addElement, addEarthBar, addGaDevice, addGaItem, addGaPage, addLayoutSheet, addAssembly, setGenericShape, setPanIncomer, setPanWay, placeView, addPage, addProjectDevice, setDevices, addStripJumper, setStripSettings, addPlant, addSection, addSupply, addSwitchedLine, setLampTestFeed, conductorsOf, updateDistribution, connect, linkContact, tieLamp, pairLinkEnds, splitSegment, setConductorNumber, placePlantView, setBoundary, setGroupSide, setPlantViewShows, updateElement, updateGaItem, updateProjectDevice, updateProjectInfo, setWireColour, setWireColourAt, setWireKind, setWireLabelAt, setExpectation, updatePoint, setContactMade, placeGaDevice, addRevision } from "../core/ops";
 import { pointRef } from "../core/points";
 import { renumber } from "../core/renumber";
@@ -2979,6 +2979,38 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // pack, one line on the inventory and the bill by its size. Under the fan, its cut-out the fan's size and in line with
   // it, so the side is marked out in one pass.
   addGaItem(p, rightSide.id, { kind: "device", x: 45, y: 760, w: 150, h: 150, text: "Louvre", shape: "louvre", depth: 20, cutout: "112 x 112" });
+
+  // ---------------------------------------------------------------- A strip's field side either way (v0.9 E479)
+  // Ruled 18:30: two upright strips back to back on the internal wall's right face, F P | P F: X14 (sheet 39's sockets)
+  // with its field side turned to its left, X20 (sheet 20's networked devices) at its right, as every strip's starts. A
+  // detail of the two on sheet 15, under A and D; the face's view on sheet 22.
+  {
+    const face = p.pages.find((x) => x.ga?.wall?.face === "right")!;
+    const left = addGaItem(p, face.id, { kind: "rail", x: 60, y: 300, w: 35, h: 100, upright: true });
+    addGaItem(p, face.id, { kind: "rail", x: 150, y: 300, w: 35, h: 100, upright: true });
+    layStripAt(p, face.id, "X14", 77.5, 325);
+    layStripAt(p, face.id, "X20", 167.5, 325);
+    setStripTurned(p, face.id, left.id, "X14", true);
+    // The face's view, now it has something on it (v0.9 E85: on a sheet once), on sheet 22 beside the left side's.
+    updateGaItem(p, insideSheet.id, placeView(p, insideSheet.id, face.id, [193, 82]).id, { zoom: 1 / 20 });
+    const detJ = detail(face, { x: 38, y: 320, w: 164, h: 58 }, "F P | P F");
+    const row3 = ga.frameA!.y + ga.frameA!.h + CAPTION_MM + 5;
+    const frameJ = addGaItem(p, details.id, { kind: "frame", detail: detJ.id, x: sp.x + 5, y: row3, w: 1, h: 1, zoom: 0.5 });
+    addElement(p, details.id, "text", [Math.ceil((frameJ.x + frameJ.w - sp.x) / UNIT_MM) + 3, Math.round((row3 - sp.y) / UNIT_MM)], {
+      params: { width: 48 },
+      label: [
+        "WHAT TO CHECK",
+        "J (v0.9 E479): on the internal wall's right face, X14",
+        "and X20 upright, back to back, F P | P F. X14's Field",
+        "side is Left in its Properties on Panel: its tag points",
+        "left and each block is turned end for end where it is,",
+        "its first still at the rail's top. X20's is Right, as",
+        "every strip's starts. In 3D the same; in the build",
+        "pack X14's picture is turned, its tag pointing down.",
+      ].join("\n"),
+    });
+    Object.assign(ga, { detJ, frameJ });
+  }
 
   // ---------------------------------------------------------------- Title block (v0.9 E377)
   // Revisions at each status but As fitted, one coming back to Issued for construction after As built, and the

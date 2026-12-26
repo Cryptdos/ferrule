@@ -1065,7 +1065,7 @@ function railStripsOf(v: unknown): Pick<GaItem, "strips"> {
         ...(j.side === "field" || j.side === "panel" ? { side: j.side } : {}),
         ...(Array.isArray(j.out) && j.out.some((x) => blocks.has(x as string)) ? { out: [...new Set(j.out.filter((x): x is string => typeof x === "string" && blocks.has(x)))] } : {}),
       }));
-    out.push({ strip: s.strip, at: typeof s.at === "number" && Number.isFinite(s.at) && s.at >= 0 ? s.at : 0, pieces, ...(jumpers.length ? { jumpers } : {}) });
+    out.push({ strip: s.strip, at: typeof s.at === "number" && Number.isFinite(s.at) && s.at >= 0 ? s.at : 0, pieces, ...(jumpers.length ? { jumpers } : {}), ...(s.turned === true ? { turned: true as const } : {}) });
   }
   return out.length ? { strips: out } : {};
 }

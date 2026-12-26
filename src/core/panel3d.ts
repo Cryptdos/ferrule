@@ -318,6 +318,17 @@ function stripBits(project: Project, ps: PlacedStrip): StripBit[] {
   });
 }
 
+/**
+ * A strip turned (v0.9 E479), its pieces for its model the other way along, a jumper's first block its last: its model
+ * turned round on its rail then puts its first block back at the rail's start, each piece end for end where it is.
+ */
+export function turnedBits(bits: StripBit[]): StripBit[] {
+  return bits
+    .slice()
+    .reverse()
+    .map((b) => (b.jump ? { ...b, jump: b.jump.map((j) => ({ ...j, first: j.last, last: j.first })) } : b));
+}
+
 function fittedModel(project: Project, page: Page, it: GaItem, kind: Fitted, s: Size, els: ReadonlyMap<string, Element>, door: Toward): Solid[] {
   const dev = gaItemDevice(project, it);
   const el = it.refs?.length ? els.get(it.refs[0]!) : undefined;
@@ -379,7 +390,7 @@ function fittedModel(project: Project, page: Page, it: GaItem, kind: Fitted, s: 
       return fuseModel(s, poles, amps, dev?.prints ?? "");
     case "strip": {
       const ps = placedStripOf(it);
-      return ps ? stripModel(s, stripBits(project, ps)) : [];
+      return ps ? stripModel(s, ps.rs.turned ? turnedBits(stripBits(project, ps)) : stripBits(project, ps)) : [];
     }
     case "block": {
       // Named on its front for what it carries, the earth's by its mark (v0.9 E272).
@@ -684,9 +695,14 @@ export function panel3d(project: Project, at?: Page): Panel3d | null {
     const turned = it.kind === "rail" || it.kind === "trunking" ? runsUp(it) : !!it.upright || (!!dev && it.kind === "device" && dev.w !== dev.h && it.w === dev.h && it.h === dev.w);
     const u: Vec3 = [v[1] * n[2] - v[2] * n[1], v[2] * n[0] - v[0] * n[2], v[0] * n[1] - v[1] * n[0]];
     // Turned, its top is at its left; on the left of a pan assembly's busbar, at its right (v0.9 E153); a terminal
-    // strip's top, its field side, at its right, its start at the rail's top (v0.9 E413, B; the rail's arrow, E403).
-    const right = seats.get(it.id)?.pole?.side === "left" || (turned && !!placedStripOf(it));
-    const down: Vec3 = !turned ? v : right ? (u.map((k) => -k + 0) as Vec3) : u;
+    // strip's top, its field side, at its right, its start at the rail's top (v0.9 E413, B; the rail's arrow, E403). A
+    // strip with its field side turned (v0.9 E479) the other way: at its left, or at its foot on a level rail; its model
+    // is built the other way along (`turnedBits`), so its first block stays at the rail's start.
+    const strip = placedStripOf(it);
+    const flip = !!strip?.rs.turned;
+    const right = seats.get(it.id)?.pole?.side === "left" || (turned && !!strip && !flip);
+    const neg = (w: Vec3) => w.map((k) => -k + 0) as Vec3;
+    const down: Vec3 = !turned ? (flip ? neg(v) : v) : right ? neg(u) : u;
     const frame = frameOn(at, n, down);
     const s: Size = turned ? { w: it.h, h: it.w, d } : { w: it.w, h: it.h, d };
     let model: Solid[] | undefined;

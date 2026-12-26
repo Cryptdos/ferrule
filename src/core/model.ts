@@ -157,7 +157,8 @@ export const FORMAT = "ferrule";
  * 128: v0.9.x13 PR 4, Panel data drives the panel (v0.9 E457): its *Enclosure* row keeps only what follows the panel's
  *     size, and *Gland plate* and *Weather protection* keep nothing of their own, the panel's settings printed in their
  *     place; a *Mounting frame* row (`frame`). A strip taken off its rail keeps its blocks and jumpers with its
- *     settings (`strips[name].off`, v0.9 E461).
+ *     settings (`strips[name].off`, v0.9 E461). A strip's field side either way round on its rail (`turned`, v0.9
+ *     E479).
  */
 export const FORMAT_VERSION = 128;
 
@@ -368,6 +369,12 @@ export interface RailStrip {
   at: number;
   pieces: TermPiece[];
   jumpers?: StripJumper[];
+  /**
+   * Its field side the other way round (v0.9 E479, ruled 18:30, turning round E413's B): at its bottom on a level rail,
+   * at its left on an upright one. Its blocks are turned end for end where they are, their markers with them, its first
+   * block still at the rail's start (an upright rail's top).
+   */
+  turned?: true;
 }
 
 /**

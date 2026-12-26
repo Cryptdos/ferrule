@@ -75,7 +75,7 @@ describe("v0.9 E112: more done in one step", () => {
     const fitted = plates.flatMap((x) => x.items.filter((i) => i.heavy).map((i) => i.id));
     expect(new Set(fitted).size).toBe(fitted.length);
     // PAN1's own pages (v0.9 E153) aside, and the cutting out and the plates inside the door (v0.9 E163, E164).
-    expect(pack.filter((x) => !x.of.startsWith("Backplate C1") && x.title !== "Cut out" && x.title !== "Inside the door: label plates" && x.title !== "Mark out" && !x.title.startsWith("Drill")).length).toBeLessThan(56); // X7's page since v0.9 E397 (laid on its rail); X19's pages since v0.9 E361; the top's two since v0.9 E222, a door switch and a light on the left side since v0.9 E209, a shelf since E196; X21's since v0.9 E401; X22's and its rail's since v0.9 E402; X23's since v0.9 E411
+    expect(pack.filter((x) => !x.of.startsWith("Backplate C1") && x.title !== "Cut out" && x.title !== "Inside the door: label plates" && x.title !== "Mark out" && !x.title.startsWith("Drill")).length).toBeLessThan(61); // the wall's right face's rail and trunking, its two rails and X14's and X20's pages since v0.9 E479; X7's page since v0.9 E397 (laid on its rail); X19's pages since v0.9 E361; the top's two since v0.9 E222, a door switch and a light on the left side since v0.9 E209, a shelf since E196; X21's since v0.9 E401; X22's and its rail's since v0.9 E402; X23's since v0.9 E411
   });
 });
 

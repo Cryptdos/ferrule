@@ -917,6 +917,8 @@
           <rect width="2.4" height="2.4" fill="#4f9a3c" /><rect width="1.2" height="2.4" fill="#e2c21e" />
         </pattern>
       </defs>
+      <!-- Turned on its rail (v0.9 E479): each piece end for end where it is, what's across it the other side of its middle. -->
+      {@const s1 = st.turned ? -1 : 1}
       {#each st.pic as q, i (i)}
         {@const x = sp.xs[i]!}
         {@const w = q.w * sp.k}
@@ -924,7 +926,7 @@
           <!-- Each piece from the one geometry (v0.9 E413), as the window and the layouts draw it: fitted on an earlier
                page faint, on this one whole, still to come its outline. -->
           {#if q.kind !== "gap"}
-            <g class="sp-shapes" transform="translate({x} {py + band.h / 2}) scale({sp.k})">
+            <g class="sp-shapes" transform="translate({x} {py + band.h / 2}) scale({sp.k}){st.turned ? ` rotate(180 ${q.w / 2} 0)` : ''}">
               {#each q.shapes as s, n (n)}{@render pshape(s, sp.k, q.at)}{/each}
             </g>
           {/if}
@@ -943,24 +945,24 @@
             {@const cy = py + band.h / 2}
             {#each bl.marks as m (m.level)}
               {#if m.kind === "fuseTerminal"}
-                <rect class="sp-carrier" x={cx - Math.min(w * 0.8, m.w) / 2} y={cy + m.at - m.len / 2} width={Math.min(w * 0.8, m.w)} height={m.len} />
-                <rect class="sp-fuse" x={cx - Math.min(w * 0.8, m.w) * 0.3} y={cy + m.at - m.len * 0.32} width={Math.min(w * 0.8, m.w) * 0.6} height={m.len * 0.64} />
+                <rect class="sp-carrier" x={cx - Math.min(w * 0.8, m.w) / 2} y={cy + s1 * m.at - m.len / 2} width={Math.min(w * 0.8, m.w)} height={m.len} />
+                <rect class="sp-fuse" x={cx - Math.min(w * 0.8, m.w) * 0.3} y={cy + s1 * m.at - m.len * 0.32} width={Math.min(w * 0.8, m.w) * 0.6} height={m.len * 0.64} />
               {:else}
-                <rect class="sp-knife" x={cx - Math.min(w * 0.8, m.w) / 2} y={cy + m.at - m.len / 2} width={Math.min(w * 0.8, m.w)} height={m.len} />
+                <rect class="sp-knife" x={cx - Math.min(w * 0.8, m.w) / 2} y={cy + s1 * m.at - m.len / 2} width={Math.min(w * 0.8, m.w)} height={m.len} />
               {/if}
             {/each}
             {#if w > size * 0.9}
               {#each bl.words as t, n (n)}
-                <text class="sp-tag" x={cx} y={cy + t.at} transform="rotate(-90 {cx} {cy + t.at})" font-size={size} text-anchor="middle" dominant-baseline="central">{t.text}</text>
+                <text class="sp-tag" x={cx} y={cy + s1 * t.at} transform="rotate(-90 {cx} {cy + s1 * t.at})" font-size={size} text-anchor="middle" dominant-baseline="central">{t.text}</text>
               {/each}
-              {#each bl.seps as sy, n (n)}<line class="sp-level" x1={cx - bl.sepHalf} y1={cy + sy} x2={cx + bl.sepHalf} y2={cy + sy} />{/each}
+              {#each bl.seps as sy, n (n)}<line class="sp-level" x1={cx - bl.sepHalf} y1={cy + s1 * sy} x2={cx + bl.sepHalf} y2={cy + s1 * sy} />{/each}
             {/if}
           {/if}
         </g>
       {/each}
       {#each st.jumpers as j, i (i)}
         {@const pl = packLine(st, j.from, st.pic[j.from]!.w * sp.k, band.h)}
-        {@const jy = py + band.h / 2 + (pl.bl.jumps.find((x) => x.level === pl.lvl(j))?.at ?? 0)}
+        {@const jy = py + band.h / 2 + (st.turned ? -1 : 1) * (pl.bl.jumps.find((x) => x.level === pl.lvl(j))?.at ?? 0)}
         <rect class="sp-jumper {j.at}" x={sp.xs[j.from]! + (st.pic[j.from]!.w * sp.k) / 2 - 0.6} y={jy - 0.8} width={sp.xs[j.to]! - sp.xs[j.from]! + ((st.pic[j.to]!.w - st.pic[j.from]!.w) * sp.k) / 2 + 1.2} height="1.6" />
       {/each}
       <rect class="sp-rail" x={sp.xs[0]! - 1} y={py + band.h + 1} width={sp.w + 2} height="2" />
@@ -971,16 +973,25 @@
       {@const th = T * (CAP_HEIGHT + 0.5) + (st.field ? small * (CAP_HEIGHT + 0.4) : 0)}
       {@const pt = st.field ? Math.min(th, tw) * 0.34 : 0}
       {@const tx = STRIP_PIC.x + STRIP_TAG / 2}
-      {@const ty = py + band.h / 2 + pt / 2}
+      {@const ty = py + band.h / 2 + (st.turned ? -pt / 2 : pt / 2)}
       <g class="sp-label">
-        {#if st.field}
+        {#if st.field && st.turned}
+          <!-- Turned (v0.9 E479): pointing down to its field side, *field* under its name, next to it. -->
+          <polygon class="sp-plate" points="{tx - tw / 2},{ty - th / 2} {tx - tw / 2},{ty + th / 2} {tx},{ty + th / 2 + pt} {tx + tw / 2},{ty + th / 2} {tx + tw / 2},{ty - th / 2}" />
+          <text class="sp-name" x={tx} y={ty - th / 2 + (T * (CAP_HEIGHT + 0.5)) / 2 + (T * CAP_HEIGHT) / 2} font-size={T} text-anchor="middle">{st.name}</text>
+          <text class="sp-field" x={tx} y={ty + th / 2 - (small * (CAP_HEIGHT + 0.4)) / 2 - T * 0.12 + (small * CAP_HEIGHT) / 2} font-size={small} text-anchor="middle">field</text>
+        {:else if st.field}
           <polygon class="sp-plate" points="{tx - tw / 2},{ty + th / 2} {tx - tw / 2},{ty - th / 2} {tx},{ty - th / 2 - pt} {tx + tw / 2},{ty - th / 2} {tx + tw / 2},{ty + th / 2}" />
           <text class="sp-field" x={tx} y={ty - th / 2 + (small * (CAP_HEIGHT + 0.4)) / 2 + T * 0.12 + (small * CAP_HEIGHT) / 2} font-size={small} text-anchor="middle">field</text>
           <text class="sp-name" x={tx} y={ty + th / 2 - (T * (CAP_HEIGHT + 0.5)) / 2 + (T * CAP_HEIGHT) / 2} font-size={T} text-anchor="middle">{st.name}</text>
         {:else}
           <rect class="sp-plate" x={tx - tw / 2} y={ty - th / 2} width={tw} height={th} />
           <text class="sp-name" x={tx} y={ty + (T * CAP_HEIGHT) / 2} font-size={T} text-anchor="middle">{st.name}</text>
-          <polygon class="sp-up" points="{tx},{ty - th / 2 - 3.2} {tx - 1.2},{ty - th / 2 - 1.2} {tx + 1.2},{ty - th / 2 - 1.2}" />
+          {#if st.turned}
+            <polygon class="sp-up" points="{tx},{ty + th / 2 + 3.2} {tx - 1.2},{ty + th / 2 + 1.2} {tx + 1.2},{ty + th / 2 + 1.2}" />
+          {:else}
+            <polygon class="sp-up" points="{tx},{ty - th / 2 - 3.2} {tx - 1.2},{ty - th / 2 - 1.2} {tx + 1.2},{ty - th / 2 - 1.2}" />
+          {/if}
         {/if}
       </g>
     {:else if f && pg.area}
@@ -1029,7 +1040,10 @@
           {#if (it.kind === "device" || it.kind === "assembly") && it.heavy}
             <!-- The way up it's fitted (E378). -->
             {@const ah = Math.min(it.w, it.h) * 0.25}
-            {#if it.top}
+            {#if it.top === "down"}
+              <!-- A strip turned on a level rail (v0.9 E479): its field side, its up, at its foot. -->
+              <polygon class="up" points="{it.x + it.w / 2},{it.y + it.h - ah * 0.2} {it.x + it.w / 2 - ah * 0.5},{it.y + it.h - ah} {it.x + it.w / 2 + ah * 0.5},{it.y + it.h - ah}" />
+            {:else if it.top}
               {@const [ex, s] = it.top === "left" ? [it.x, 1] : [it.x + it.w, -1]}
               <polygon class="up" points="{ex + s * ah * 0.2},{it.y + it.h / 2} {ex + s * ah},{it.y + it.h / 2 - ah * 0.5} {ex + s * ah},{it.y + it.h / 2 + ah * 0.5}" />
             {:else}

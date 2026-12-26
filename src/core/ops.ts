@@ -5525,6 +5525,17 @@ export function slideStrip(project: Project, pageId: string, railId: string, str
   return to;
 }
 
+/**
+ * A strip's field side set on it (v0.9 E479, ruled 18:30): `turned`, the other way round from its up (its bottom on a
+ * level rail, its left on an upright one); its blocks turn end for end where they are, its first staying at the rail's
+ * start, so nothing along the rail moves.
+ */
+export function setStripTurned(project: Project, pageId: string, railId: string, strip: string, turned: boolean): void {
+  const rs = stripOnRail(project, pageId, railId, strip);
+  if (turned) rs.turned = true;
+  else delete rs.turned;
+}
+
 /** A strip lifted off its rail, its blocks and jumpers with it. */
 function liftStrip(project: Project, pageId: string, railId: string, strip: string): RailStrip {
   const rail = railOf(project, pageId, railId);

@@ -17,7 +17,7 @@ import { railFill, railNumber } from "./ga";
 import { displayTag } from "./tags";
 import { jumperLabel } from "./jumpers";
 import { wireSize } from "./conductors";
-import { OpError, placeNumbers, setBlockLevel, setBlocks, setStripSettings, slideStrip, takeNumberOff } from "./ops";
+import { OpError, placeNumbers, setBlockLevel, setBlocks, setStripSettings, setStripTurned, slideStrip, takeNumberOff } from "./ops";
 import { cellOffers, stripNumbers, type StripNumber } from "./termnums";
 import { chooserFor } from "./partpage";
 
@@ -286,6 +286,17 @@ export function placedStripRows(project: Project, ps: PlacedStrip): GridRow[] {
   return [
     { id: "p.strip", category: "The strip", label: "Strip", value: ps.rs.strip, editor: { kind: "read" }, why: "Its name: Draft's, where its terminals are drawn." },
     { id: "p.at", category: "The strip", label: "Starts at", value: String(Math.round((ps.rs.at ?? 0) * 10) / 10), editor: { kind: "number", unit: "mm", min: 0, step: 0.5 }, from: "here", why: "Where it starts along its rail, from the rail's start: typed here, or the strip dragged along its rail. It's kept on the rail." },
+    {
+      id: "p.field",
+      category: "The strip",
+      label: "Field side",
+      value: ps.upright ? (ps.rs.turned ? "Left" : "Right") : ps.rs.turned ? "Bottom" : "Top",
+      editor: { kind: "select", options: (ps.upright ? ["Right", "Left"] : ["Top", "Bottom"]).map((v) => ({ value: v, label: v })) },
+      from: "here",
+      why: ps.upright
+        ? "Which side of the rail its field wiring comes in on: its blocks turn end for end with it, their markers too, and its tag points to it; its first block stays at the rail's top. Two upright strips back to back read F P | P F."
+        : "Which side of the rail its field wiring comes in on: its blocks turn end for end with it, their markers too, and its tag points to it; its first block stays at the rail's start.",
+    },
     { id: "p.length", category: "The strip", label: "Length", value: mm(ext.w), editor: { kind: "read" }, why: "Its blocks, ends and plates as built, end to end." },
     { id: "p.blocks", category: "The strip", label: "Blocks", value: `${blocks} · ${sizeKey(st.size)} mm² ${st.connection === "screw" ? "screw" : "push-in"}`, editor: { kind: "read" }, why: "How many blocks it has, in the strip's size and connection (a block set on its own may differ): the Terminals window's." },
     { ...group, category: "Its ends" },
@@ -301,6 +312,12 @@ export function applyPlacedStripRow(project: Project, pageId: string, railId: st
     const at = Number(value);
     if (!value.trim() || !Number.isFinite(at)) throw new OpError("Where it starts is a number of millimetres along its rail");
     slideStrip(project, pageId, railId, strip, at);
+    return;
+  }
+  if (row === "p.field") {
+    // Its field side (v0.9 E479): the other way round from its up (Bottom on a level rail, Left on an upright one).
+    if (!["Top", "Bottom", "Left", "Right"].includes(value)) throw new OpError("Its field side is Top or Bottom on a level rail, Left or Right on an upright one");
+    setStripTurned(project, pageId, railId, strip, value === "Bottom" || value === "Left");
     return;
   }
   if (row.startsWith("s.")) return applyStripRow(project, strip, row, value);

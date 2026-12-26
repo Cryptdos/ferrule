@@ -49,7 +49,7 @@
     const s = scene;
     if (!s || !model) return;
     s.set(model);
-    const f = railFrame(model, view);
+    const f = railFrame(model, view, strip);
     if (!f) return;
     if (framed !== view.rail.id) {
       framed = view.rail.id;

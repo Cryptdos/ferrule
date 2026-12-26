@@ -19,8 +19,8 @@ import { bondPicture, finishPages, togetherList, togetherPages, type BondPicture
 import { tickWhenDone } from "./tickdone";
 import { PUSH_RIVET, plateHoles, takesRivet } from "./plates";
 import type { Element, GaItem, Page, Project } from "./model";
-import { levelsLowerFirst, stripCovers, blockSetup, blockWidth, jumperName, jumperSpan, levelName, levelNumbers, placedStrips, stackWords, stripBlocks, stripHasField, stripItem, stripBom, stripSettingsOf, type BuiltPiece, type PlacedStrip } from "./strips";
-import { stripPieceShapes, type TermShape } from "./termdraw";
+import { levelsLowerFirst, stripCovers, blockSetup, blockWidth, jumperName, jumperSpan, levelName, levelNumbers, placedStrips, stackWords, stripBlocks, stripHasField, stripItem, stripBom, stripSettingsOf, placedStripOf, type BuiltPiece, type PlacedStrip } from "./strips";
+import { stripPieceShapes, stripUp, type TermShape } from "./termdraw";
 import { blockName, sizeKey, termSize } from "./termrules";
 import { terminalColourName } from "./devices";
 import { displayTag } from "./tags";
@@ -43,8 +43,12 @@ export interface PackItem {
   d?: number;
   /** A cut-out not set (v0.9 E6): marked at its centre (`x`, `y`) in place of a hole. */
   unset?: true;
-  /** Which edge its top is at, where it isn't the upper one (v0.9 E153): the left on an upright rail, the busbar's side on a pan assembly's way. */
-  top?: "left" | "right";
+  /**
+   * Which edge its top is at, where it isn't the upper one (v0.9 E153): the left on an upright rail, the busbar's side on
+   * a pan assembly's way; a terminal strip's its field side (v0.9 E413, B), the right on an upright rail, and turned (v0.9
+   * E479) the left, or the foot on a level one.
+   */
+  top?: "left" | "right" | "down";
   /** A pan assembly's fixings (v0.9 E153), drawn to show it's screwed down: they're not measured, as its own holes are (v0.9 E242). */
   fixings?: [number, number][];
   /** Fitted in a step still to come (v0.9 E242, E251): dashed, with its name, so its room is seen to be left. */
@@ -296,6 +300,8 @@ export interface StripStep {
   name: string;
   /** Whether it has a field side (v0.9 E413's tag, B): its picture's tag points to it, up; with none its name alone. */
   field: boolean;
+  /** Its field side turned on its rail (v0.9 E479): its picture's pieces end for end where they are, its tag pointing down. */
+  turned?: true;
   /** What to pick up for it, on its first page only: how many of each, by setup (v0.9 E413), a colour in its words. */
   pick?: { n: number; what: string }[];
   lines: StripLine[];
@@ -444,6 +450,7 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
     out.push({
       name: strip,
       field,
+      ...(ps.rs.turned ? { turned: true as const } : {}),
       ...(c === 0 ? { pick } : {}),
       lines: page.map((l, k) => ({ no: from + k + 1, marker: l.marker, what: l.what, ...(l.jumper ? { jumper: true as const } : {}) })),
       pic: pieces.map((p, i) => pic(p, i, at(i))),
@@ -1300,7 +1307,16 @@ function pagesOf(project: Project): PackPage[] {
     const alone = (it: GaItem) => !!opts.built?.(it) || !!opts.alone?.(it);
     // Its top's edge, as the layout's arrow has it (v0.9 E153).
     const sides = new Map(panSeats(project).map((s) => [s.it.id, s.seat.pole?.side] as const));
-    const topOf = (it: GaItem): Pick<PackItem, "top"> => (it.kind !== "device" ? {} : sides.get(it.id) === "left" ? { top: "right" } : it.upright ? { top: "left" } : {});
+    const topOf = (it: GaItem): Pick<PackItem, "top"> => {
+      if (it.kind !== "device") return {};
+      // A strip's up is its field side (v0.9 E413, B), either way round on its rail (v0.9 E479).
+      const ps = placedStripOf(it);
+      if (ps) {
+        const up = stripUp(ps.upright, !!ps.rs.turned);
+        return up === "up" ? {} : { top: up };
+      }
+      return sides.get(it.id) === "left" ? { top: "right" } : it.upright ? { top: "left" } : {};
+    };
     // Along a rail (`inOrder`) each is clipped on beside the last, whatever its size (v0.9 E112).
     for (const s of stepsOf(things, key, opts.inOrder ? () => true : aligned, { ...opts, alone, near })) {
       const built = s.length === 1 ? opts.built?.(s[0]!) : undefined;

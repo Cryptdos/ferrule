@@ -87,7 +87,7 @@
     const s = scene;
     if (!s || !model) return;
     const fo = focusOn;
-    const fr = fo ? railFrame(model, fo.view) : null;
+    const fr = fo ? railFrame(model, fo.view, fo.f.strip) : null;
     if (!fo || !fr) {
       if (framedOn) s.focus(null), s.pointer(null), s.mark(null);
       framedOn = "";
