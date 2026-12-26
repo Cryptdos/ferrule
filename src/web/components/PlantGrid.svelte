@@ -13,6 +13,7 @@
   import { plantLabel } from "../../core/model";
   import { PANEL_GROUP, PLANT_COLS, addFromEmpty, cellOf, copyRows, meantWord, optionsOf, pasteRows, rowsOfPlant, setCell, termSets, type PCol, type PRow } from "../../core/plantgrid";
   import { keepDescription } from "../../core/descfromtag";
+  import { aType } from "../../core/points";
   import type { RawRow } from "../../core/review";
   import { KEYS, type KeyRow } from "../keys";
   import type { Editor } from "../editor.svelte";
@@ -101,7 +102,8 @@
       const type = row.cells.type?.text;
       const kind = row.cells.kind?.text;
       return {
-        head: `Terminals · the sets for ${type ? `an ${type}` : "it"}${kind ? `, ${kind.toLowerCase()}` : ""}`,
+        // Its article by its type (v0.9 E471): *a PWR*, *an AI* (it read *an PWR*).
+        head: `Terminals · the sets for ${type ? aType(type) : "it"}${kind ? `, ${kind.toLowerCase()}` : ""}`,
         list: termSets(q.form),
         // *Set up its terminals…* at its foot (18:38), opening the point's fly-out over the grid.
         extra: { text: "Set up its terminals…", says: "its fly-out", run: () => r.point && ((editor.pointTab = "setup"), (fly = { plant: r.plant, point: r.point })) },

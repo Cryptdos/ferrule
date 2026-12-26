@@ -618,6 +618,16 @@ export function goneText(project: Project, el: Element, key: string): string {
   return `${terminalNumber(key) || row?.[2] || "This"} isn't on ${item ? plantLabel(item) : "it"} any more`;
 }
 
+/**
+ * Where a plant's terminal is wired on a sheet (v0.9 E471): the first of its plant's views that draws it with a wire on
+ * it. Every terminal of a drawn plant is on one of its views from the moment it's added, so a wire is what holds it.
+ */
+export function pinWiredAt(project: Project, plantId: string, key: string): ViewAt | undefined {
+  return viewsOf(project, plantId).find((v) => shownPins(v.el).includes(key) && v.page.segments.some((s) => [s.from, s.to].some(([id, t]) => id === v.el.id && t === key)));
+}
+/** What a wired terminal's greyed × says (ruled 17:02, on mock-up 14: where it's drawn). */
+export const pinWiredText = (at: ViewAt) => `Drawn on sheet ${at.page.number}, wired: take its wires off the sheet first`;
+
 /** Where a point is drawn: the first view that shows its first pin (else any of its pins). */
 export function pointView(project: Project, item: PlantItem, point: IoPoint, views = viewsOf(project, item.id)): ViewAt | undefined {
   const first = point.pins[0];

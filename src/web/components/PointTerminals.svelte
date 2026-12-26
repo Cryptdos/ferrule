@@ -7,8 +7,8 @@
    * (Design) and a module's (Controller), so a point is set up one way.
    */
   import { POINT_ROLES, ROLE_NOTES, type IoPoint, type PinRole, type PlantItem, type PointForm } from "../../core/model";
-  import { addPointPin, tickPointPin, updatePoint } from "../../core/ops";
-  import { rolesFor } from "../../core/modules";
+  import { addPointPin, takeOffPin, tickPointPin, updatePoint } from "../../core/ops";
+  import { pinWiredAt, pinWiredText, rolesFor } from "../../core/modules";
   import { formLabel, plantCommons, roleProblems, signalPins } from "../../core/points";
   import { terminalLabel } from "../../core/terminals";
   import type { Editor } from "../editor.svelte";
@@ -38,6 +38,19 @@
     }
   }
   const newTerminal = () => editor.apply((p) => void addPointPin(p, item.id, point.name));
+  /**
+   * Its × (v0.9 E471, ruled 25 Dec 2026, 17:02, on mock-up 14): taken off the plant, as *+ New terminal* adds one; one
+   * wired on a sheet greyed, its hover saying where it's drawn, and pressed it says so again rather than acting.
+   */
+  const wiredAt = (t: string) => pinWiredAt(editor.project, item.id, t);
+  function takeOff(t: string) {
+    const at = wiredAt(t);
+    if (at) return editor.flash(`${terminalName(t, point.name)}: ${pinWiredText(at)}`);
+    if (editor.apply((p) => takeOffPin(p, item.id, t))) {
+      const { [t]: _gone, ...rest } = moved;
+      moved = rest;
+    }
+  }
 
   /** The quick reference on terminals' roles (v0.6 E27): the form picked, or every form. */
   let roleRef: "" | "form" | "all" = $state("");
@@ -94,6 +107,7 @@
     {#each item.terminals as t (t)}
       {@const mine = point.pins.includes(t)}
       {@const other = onOther(t)}
+      {@const at = wiredAt(t)}
       <div class="trow" class:mine>
         <label class="tick"><input type="checkbox" checked={mine} onchange={(e) => tickPin(t, e.currentTarget.checked)} /> <span class="pin">{terminalName(t, point.name)}</span></label>
         {#if mine && moved[t]}<span class="was">moved from {moved[t]}</span>{:else if !mine && other}<span class="was" title="Ticking it here moves it from {other}">{other}</span>{/if}
@@ -103,6 +117,7 @@
             {#each offered as r (r.role)}<button type="button" class="chip" class:on={point.roles?.[t] === r.role} title={r.does} onclick={() => setRole(t, point.roles?.[t] === r.role ? "" : r.role)}>{r.label}</button>{/each}
           </span>
         {/if}
+        <button type="button" class="x off-plant" class:held={!!at} aria-disabled={at ? "true" : undefined} aria-label="Take {terminalName(t, point.name)} off the plant" title={at ? pinWiredText(at) : "Take it off the plant: the others keep their numbers"} onclick={() => takeOff(t)}>×</button>
       </div>
     {:else}
       <p class="hint">The plant has no terminals yet.</p>
@@ -151,7 +166,7 @@
   }
   .trow {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     gap: 4px 8px;
     min-height: 24px;
@@ -160,17 +175,41 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    min-width: 5.5em;
+    /* Narrower with the × at the row's end (v0.9 E471), so a power point's five roles keep to one line. */
+    min-width: 3.5em;
     font-size: 12px;
   }
   .trow .was {
     font-size: 12px;
     color: var(--text-3);
   }
+  /* Its × at the row's right (v0.9 E471); greyed where it's wired on a sheet, its hover saying where. */
+  .trow .off-plant {
+    flex: none;
+    margin-left: auto;
+    border: none;
+    background: none;
+    padding: 0 4px;
+    font-size: 14px;
+    line-height: 1;
+    color: var(--text-2);
+    cursor: pointer;
+  }
+  .trow .off-plant:hover:not(.held) {
+    color: var(--error);
+  }
+  .trow .off-plant.held {
+    color: var(--text-3);
+    opacity: 0.5;
+    cursor: default;
+  }
   .trow .chips {
     display: inline-flex;
     flex-wrap: wrap;
     gap: 4px;
+    /* Its chips wrap among themselves, so the × keeps to the row's right (v0.9 E471). */
+    flex: 1 1 0;
+    min-width: 0;
   }
   .newterm {
     align-self: flex-start;
