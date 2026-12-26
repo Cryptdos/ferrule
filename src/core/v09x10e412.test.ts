@@ -71,7 +71,8 @@ describe("v0.9 E412: wire markers and what to order", () => {
     // The bill's a line a surface (since v0.9 E479 KS-01 has strips on the wall's right face too): summed.
     const billed = (item: string) => bom.filter((b) => b.item === item).reduce((a, b) => a + b.quantity, 0);
     for (const r of c.filter((x) => x.kind === "Terminal")) expect(billed(`Terminal marker, ${r.pitch} mm`)).toBe(r.count);
-    expect(c.find((r) => r.kind === "Group")).toEqual({ kind: "Group", pitch: "8", count: 2 });
+    // X7's two, and since v0.9 E453 X30 to X33's eight (their names along their brackets).
+    expect(c.find((r) => r.kind === "Group")).toEqual({ kind: "Group", pitch: "8", count: 10 });
     expect(c.map((r) => r.kind)).toEqual([...c.filter((r) => r.kind === "Terminal"), ...c.filter((r) => r.kind === "Group"), ...c.filter((r) => r.kind === "Wire")].map((r) => r.kind));
   }, 120000);
 

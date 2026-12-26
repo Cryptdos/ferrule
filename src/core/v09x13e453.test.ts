@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
+import { buildKs01 } from "../bench/ks01";
+import { buildPack } from "./buildpack";
+import { frameCaption } from "./ga";
+import type { Project } from "./model";
+import { panel3d } from "./panel3d";
 import { stripModel, type StripBit } from "./partmodels";
 import type { Solid } from "./solids";
+import { placedStrips, stripBlocks, stripItem, type PlacedStrip } from "./strips";
 import { anatomy, bodyOf, bracketAnatomy, plateProfile, profileOf, PUSH_BRACKET_L, SCREW_BRACKET_L, type Feat } from "./termmodels3d";
 
 // v0.9 E453: the terminals' 3D models brought up to date, from one anatomy the 2D draws too (v0.9 E455): each kind at
@@ -10,6 +16,8 @@ const none: { level: number; kind: "fuse" | "disconnect" }[] = [];
 const said = () => "";
 const of = (feats: Feat[], k: Feat["k"], side?: Feat["side"]) => feats.filter((f) => f.k === k && (!side || f.side === side));
 const top = (prof: [number, number][]) => Math.max(...prof.map(([, z]) => z));
+const ks = buildKs01(null).project;
+const strip = (p: Project, n: string): PlacedStrip => placedStrips(p).find((q) => q.rs.strip === n)!;
 
 describe("v0.9 E453: a single-level screw block, as its side view has it", () => {
   const a = anatomy("screw", 1, 60, 5.1, none, "field", false, said);
@@ -151,5 +159,36 @@ describe("v0.9 E453: end brackets and end plates (21:13 to 22:27)", () => {
     };
     // The valley's middle is filled level with its towers.
     expect(zAt(plate, 30)).toBeGreaterThan(bd.mid + 3);
+  });
+});
+
+describe("v0.9 E453: KS-01's every block family on strips", () => {
+  test("X30 to X33 on backplate C1's rail under PAN1: push-in and screw, one, two and three levels, three and four wires", () => {
+    const names = placedStrips(ks).filter((q) => q.page.title === "Backplate C1").map((q) => q.rs.strip);
+    expect(names).toEqual(["X30", "X31", "X32", "X33"]);
+    const levels = (n: string) => stripBlocks(strip(ks, n).rs).map((b) => b.levels.map((l) => l.fn).join("/"));
+    expect(levels("X31")).toContain("disconnect/feed/earth");
+    expect(stripBlocks(strip(ks, "X31").rs).filter((b) => b.levels[0]!.conns).map((b) => b.levels[0]!.conns)).toEqual([3, 4, 3]);
+    expect(levels("X33")).toEqual(["feed/feed", "disconnect/feed", "feed/feed", "fuse/feed", "disconnect/feed/earth", "feed"]);
+    // Its last a screw block of four wires: a two-wire screw block's shape at its own length (the plan's §6).
+    expect(stripBlocks(strip(ks, "X33").rs).at(-1)!.levels[0]!.conns).toBe(4);
+    for (const n of ["X30", "X31", "X32", "X33"]) {
+      const ps = strip(ks, n);
+      expect(stripItem(ps).x + stripItem(ps).w).toBeLessThanOrEqual(ps.rail.x + ps.rail.w);
+    }
+  });
+  test("drawn at 1:2 on a sheet of its own, the last, so no other sheet's number moves", () => {
+    const built = buildKs01(null);
+    const sheet = built.sheets.family;
+    expect(sheet.number).toBe(43);
+    const frame = (sheet.gaItems ?? []).find((x) => x.kind === "frame")!;
+    expect(frame.zoom).toBe(0.5);
+    expect(frameCaption(built.project, frame)).toBe("DETAIL K: EVERY BLOCK FAMILY, 1:2 (BACKPLATE C1)");
+  });
+  test("each in 3D and in the pack, a step a strip", () => {
+    const pack = buildPack(ks);
+    for (const n of ["X30", "X31", "X32", "X33"]) expect(pack.some((pg) => pg.strip?.name === n)).toBe(true);
+    const m = panel3d(ks)!;
+    for (const n of ["X30", "X31", "X32", "X33"]) expect(m.blocks.find((b) => b.id === stripItem(strip(ks, n)).id)).toBeTruthy();
   });
 });

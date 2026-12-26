@@ -26,7 +26,7 @@ import { addEquipment, addEquipmentPorts, setEquipmentPorts, updateEquipmentPort
 import { setAddress, setNetworkAddressing, setNetworkSetting } from "../core/addresses";
 import { fillDevicesFromParts } from "./devicefill";
 import { layStripAt } from "./strips";
-import { placedStrips } from "../core/strips";
+import { placedStrips, stripItem } from "../core/strips";
 import type { Avoid } from "libavoid-js";
 import { addController, addModule, generateModule } from "../core/controllers";
 import { allocate, setPlantDesign, updateChannel, updateDesignPoint } from "../core/design";
@@ -38,7 +38,7 @@ import { EARTH_DIST, type IoPoint, type Element, type GaItem, type Page, type Pa
 import { UNIT_MM, type Vec } from "../core/geometry";
 import { defaultPattern, type ModulePattern } from "../core/modules";
 import { panelPlates, stripRuns } from "../core/ga";
-import { addGaDim, cutFor, cutIntoWire, getPage, setBlockLevel, setBlocks, setStripTurned, slideStrip } from "../core/ops";
+import { addGaDim, addStripPiece, cutFor, cutIntoWire, getPage, newStripOnRail, setBlockLevel, setBlocks, setStripTurned, slideStrip } from "../core/ops";
 import { setPanelSet, addWall, arrangeAsNet, ensurePanel, setPanelSize, splitPlate, syncPanel, addElement, addEarthBar, addGaDevice, addGaItem, addGaPage, addLayoutSheet, addAssembly, setGenericShape, setPanIncomer, setPanWay, placeView, addPage, addProjectDevice, setDevices, addStripJumper, setStripSettings, addPlant, addSection, addSupply, addSwitchedLine, setLampTestFeed, conductorsOf, updateDistribution, connect, linkContact, tieLamp, pairLinkEnds, splitSegment, setConductorNumber, placePlantView, setBoundary, setGroupSide, setPlantViewShows, updateElement, updateGaItem, updateProjectDevice, updateProjectInfo, setWireColour, setWireColourAt, setWireKind, setWireLabelAt, setExpectation, updatePoint, setContactMade, placeGaDevice, addRevision } from "../core/ops";
 import { pointRef } from "../core/points";
 import { renumber } from "../core/renumber";
@@ -49,7 +49,7 @@ import { confirmWiring } from "../core/wiring";
 export interface Ks01 {
   project: Project;
   /** Sheets by theme. */
-  sheets: Record<"stacked" | "title" | "current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram" | "run" | "plates" | "insideDoor" | "filters" | "plateDetails" | "legends" | "netEquipment" | "fields" | "fields2" | "blank" | "below" | "rightSide" | "pan" | "board" | "sockets", Page>;
+  sheets: Record<"family" | "stacked" | "title" | "current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram" | "run" | "plates" | "insideDoor" | "filters" | "plateDetails" | "legends" | "netEquipment" | "fields" | "fields2" | "blank" | "below" | "rightSide" | "pan" | "board" | "sockets", Page>;
   /** GA items by a short name (v0.8 E115). */
   ga: Record<string, GaItem>;
   /** Parts by a short name, for tests. */
@@ -3019,6 +3019,46 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     Object.assign(ga, { detJ, frameJ });
   }
 
+  // ---------------------------------------------------------------- Every block family on strips (v0.9 E453 to E455)
+  // As the mock-ups' scratch strips, so each family can be seen in Terminals, on the layout, in 3D and in the pack: on
+  // backplate C1's spare rail under PAN1, four strips made as the designer makes them (laid, blocks added and set up in
+  // their pages), their blocks with no numbers, each strip's name on its brackets. X30: push-in, one level (2.5, 4 and
+  // 6 mm² feed-throughs, the first two jumpered, an earth, a disconnect, a fused block, a flash cover); X31: push-in, three
+  // and four wires, two and three levels; X32: screw, one level, as X30; X33: screw, two and three levels (the compact
+  // 2.5 mm² blocks and the long 4 mm² ones), and one level of four wires. Drawn at 1:2 on a sheet of their own, the last
+  // (below), so no other sheet's number moves.
+  {
+    const c1 = p.pages.find((x) => x.title === "Backplate C1")!;
+    const rail = (c1.gaItems ?? []).find((it) => it.kind === "rail")!;
+    type Fam = { fns: ("feed" | "fuse" | "disconnect" | "earth")[]; size?: number; conns?: 3 | 4; twoOn?: "field" | "panel"; flash?: true };
+    let at = 2;
+    const lay = (strip: string, connection: "push" | "screw", blocks: Fam[]): string[] => {
+      newStripOnRail(p, c1.id, rail.id, strip, at);
+      setStripSettings(p, strip, { connection, size: 2.5, group: true });
+      const ids: string[] = [];
+      for (const f of blocks) {
+        const b = addStripPiece(p, c1.id, rail.id, strip, "default", ids.at(-1) ?? null);
+        ids.push(b.id);
+        if (f.fns.length > 1) setBlocks(p, c1.id, rail.id, strip, [b.id], { levels: f.fns.length });
+        f.fns.forEach((fn, i) => fn !== "feed" && setBlockLevel(p, c1.id, rail.id, strip, [b.id], i, { fn }));
+        if (f.size) setBlocks(p, c1.id, rail.id, strip, [b.id], { size: f.size });
+        if (f.conns) setBlockLevel(p, c1.id, rail.id, strip, [b.id], 0, { conns: f.conns, ...(f.twoOn ? { twoOn: f.twoOn } : {}) });
+        if (f.flash) setBlocks(p, c1.id, rail.id, strip, [b.id], { flash: true });
+      }
+      const ps = placedStrips(p, c1).find((q) => q.rail.id === rail.id && q.rs.strip === strip)!;
+      const item = stripItem(ps);
+      at = Math.ceil(item.x + item.w - rail.x) + 3;
+      return ids;
+    };
+    const single: Fam[] = [{ fns: ["feed"] }, { fns: ["feed"] }, { fns: ["feed"], size: 4 }, { fns: ["earth"] }, { fns: ["disconnect"] }, { fns: ["fuse"] }, { fns: ["feed"], flash: true }];
+    const x30 = lay("X30", "push", [...single.slice(0, 3), { fns: ["feed"], size: 6 }, ...single.slice(3)]);
+    addStripJumper(p, c1.id, rail.id, "X30", [x30[0]!, x30[1]!], 0);
+    lay("X31", "push", [{ fns: ["feed"], conns: 3, twoOn: "field" }, { fns: ["feed"], conns: 4 }, { fns: ["disconnect"], conns: 3, twoOn: "panel" }, { fns: ["feed", "feed"] }, { fns: ["feed", "feed"], size: 4 }, { fns: ["disconnect", "feed"] }, { fns: ["fuse", "feed"] }, { fns: ["feed", "feed", "feed"] }, { fns: ["disconnect", "feed", "earth"], size: 4 }]);
+    const x32 = lay("X32", "screw", single);
+    addStripJumper(p, c1.id, rail.id, "X32", [x32[0]!, x32[1]!], 0);
+    lay("X33", "screw", [{ fns: ["feed", "feed"] }, { fns: ["disconnect", "feed"] }, { fns: ["feed", "feed"], size: 4 }, { fns: ["fuse", "feed"], size: 4, flash: true }, { fns: ["disconnect", "feed", "earth"], size: 4 }, { fns: ["feed"], conns: 4 }]);
+  }
+
   // ---------------------------------------------------------------- Title block (v0.9 E377)
   // Revisions at each status but As fitted, one coming back to Issued for construction after As built, and the
   // latest's description too long for its column: every sheet's title block shows the dots and runs.
@@ -3037,10 +3077,29 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "word with an ellipsis, and Check warns. Every sheet's title block",
     "has it.",
   ]);
+
+  // ---------------------------------------------------------------- Every block family (v0.9 E453 to E455)
+  // The last sheet, so no other sheet's number moves: backplate C1's rail with X30 to X33 on it (above) in a detail at
+  // 1:2, where each block's face can be read, and what to check.
+  const familySheet = addLayoutSheet(p, "Every block family");
+  {
+    const c1 = p.pages.find((x) => x.title === "Backplate C1")!;
+    const rail = (c1.gaItems ?? []).find((it) => it.kind === "rail")!;
+    const det = addGaItem(p, c1.id, { kind: "detail", x: rail.x - 5, y: rail.y - 52, w: rail.w + 10, h: rail.h + 105, text: "EVERY BLOCK FAMILY" });
+    addGaItem(p, familySheet.id, { kind: "frame", detail: det.id, x: 20, y: 8, w: 1, h: 1, zoom: 1 / 2 });
+    addElement(p, familySheet.id, "text", [12, 58], {
+      params: { width: 120 },
+      label: [
+        "WHAT TO CHECK",
+        "EVERY BLOCK FAMILY (v0.9 E453 to E455), on backplate C1's rail under PAN1, its blocks with no numbers: X30 push-in, one level (2.5, 4 and 6 mm² feed-throughs, the first two jumpered, an earth, a disconnect, a fused block, a flash cover); X31 push-in, three and four wires, two and three levels; X32 screw, one level, as X30; X33 screw, two and three levels, the compact 2.5 mm² blocks and the long 4 mm² ones, then one level of four wires.",
+        "In 3D, each block at its true proportions, its brackets with its name along their top; on sheet 38's view of C1 and in the pack's steps, the same blocks.",
+      ].join("\n"),
+    });
+  }
   arrangeAsNet(p);
   return {
     project: p,
-    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet, plates: doorFront, insideDoor, filters: filterSheet, plateDetails, legends: legendSheet, netEquipment: eqSheet, fields: fieldsSheet, fields2: fieldsSheet2, blank, below, rightSide, pan: panSheet, board: boardSheet, sockets: socketSheet, title: titleSheet, stacked: stackSheet },
+    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet, plates: doorFront, insideDoor, filters: filterSheet, plateDetails, legends: legendSheet, netEquipment: eqSheet, fields: fieldsSheet, fields2: fieldsSheet2, blank, below, rightSide, pan: panSheet, board: boardSheet, sockets: socketSheet, title: titleSheet, stacked: stackSheet, family: familySheet },
     ga,
     parts,
     wires,

@@ -64,8 +64,10 @@ describe("v0.9 E411: the bill, by setup and generic name (V19)", () => {
   test("on Schedules' bill, each counted with its strips in Tags; exotic isn't marked (V24)", () => {
     const p = ks();
     const rows = billOfMaterials(p);
-    const row = (item: string) => rows.find((r) => r.item === item);
+    // Backplate C2's lines: a line a surface, and C1 has v0.9 E453's case on it, its own lines (below).
+    const row = (item: string, sheet = "Backplate C2") => rows.find((r) => r.item === item && r.sheet === sheet);
     expect(row("Fuse holder, for a fused terminal")).toMatchObject({ quantity: 4, tags: "X0 X6 X22" });
+    expect(row("Fuse holder, for a fused terminal", "Backplate C1")).toMatchObject({ quantity: 4, tags: "X30 X31 X32 X33" });
     expect(row("Group marker, 8 mm")).toMatchObject({ quantity: 2, tags: "X7" });
     // Three earth blocks on backplate C2 have none to start since v0.9 E449: X0's two and X5's first.
     // And since v0.9 E485 X0's and X22's fused blocks' five markers at 6.1 mm.
