@@ -796,7 +796,7 @@
                               {/each}
                               <span class="ok">↵ places it · Tab to the next connection · empty takes it off</span>
                             </span></span
-                          >{:else if c.tag}<span class="num" class:worked={c.worked} title={c.worked ? "Worked out: the boundary terminal's panel end" : ""}>{c.tag}</span>{:else}<span class="free">free</span>{/if}</span
+                          >{:else if c.tag}<span class="num" class:worked={c.worked} title={c.worked ? "Worked out: the boundary or earth terminal's panel end, the same number. Type over it to put a number of your own here; empty it and this comes back" : ""}>{c.tag}</span>{:else}<span class="free">free</span>{/if}</span
                       >
                     {/each}
                     <span class="pot">{#if r.potential}<span class="chip" style:background={potColour(r.potential.colour)} style:color={inkOn(potColour(r.potential.colour))}>{r.potential.name}</span>{/if}{#if r.mains}<span class="mains" title="Mains: its numbers reach a low-voltage supply. A warning cover is yours to set, in its block's page: Cover">mains</span>{/if}</span>
