@@ -8,7 +8,8 @@ describe("E318: the bar's edge drags; Compact", () => {
   test("the lists' edge drags, one width for every view, kept on this machine", () => {
     const d = src("DesignView.svelte");
     expect(d).toContain('const LIST_KEY = "ferrule.designList";');
-    expect(d).toContain('<div class="design" style:--design-list="{listW}px">');
+    // Parts' grid a width of its own since v0.9 E473, dragged by the same edge.
+    expect(d).toContain('<div class="design" style:--design-list="{listW}px" style:--parts-grid="{gridW}px">');
     expect(d).toContain('role="separator" aria-orientation="vertical"');
     expect(d).toContain('window.addEventListener("pointermove", move);');
     for (const f of ["DesignView.svelte", "ControllerView.svelte", "NetworkView.svelte"]) expect(src(f)).toContain("grid-template-columns: var(--design-list, 360px) minmax(0, 1fr);");

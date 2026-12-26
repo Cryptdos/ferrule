@@ -12,7 +12,8 @@ describe("v0.9 E367", () => {
     // Its Sort by the parent list's since v0.9 E383; its rows laid out by the list's width since v0.9 E428.
     expect(s).toContain("sorts={SORTS}");
     expect(s).toContain("onsort={sortBy}");
-    expect(read("DesignList.svelte")).toContain("<SortMenu options={sorts} sort={prefs.sort} desc={prefs.desc} onpick={onsort} />");
+    // A list with a Sort by keeps it; Devices has none since v0.9 E470.
+    expect(read("DesignList.svelte")).toContain("{#if sorts?.length && prefs && onsort}<SortMenu options={sorts} sort={prefs.sort} desc={prefs.desc} onpick={onsort} />{/if}");
     expect(read("DesignList.svelte")).toContain('<div class="plist compact" class:shrink3={thirdShrinks}');
     expect(s).toMatch(/rows: rows\.filter\(\(r\) => r\.group === g\.key\)\.sort\(order\)/);
   });

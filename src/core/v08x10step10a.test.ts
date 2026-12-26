@@ -37,7 +37,8 @@ describe("E265: Equipment, three columns", () => {
     const parts = web("components/DevicesView.svelte");
     expect(parts).toContain('deviceRows(editor.project).filter((r) => r.group !== "plant")');
     expect(parts).toContain("`Not placed ${counts.notplaced}`");
-    expect(web("components/PartPage.svelte")).toContain("kindColumns(dev.kind, [dev])");
+    // At Parts' right since v0.9 E473.
+    expect(web("components/PartDevice.svelte")).toContain("kindColumns(current.kind, [current])");
   });
   test("rowTarget and rowPlaced on KS-01", () => {
     const { project } = buildKs01(null);

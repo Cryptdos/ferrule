@@ -20,11 +20,11 @@ function sensor() {
 }
 
 describe("E319: R54, Design's pattern", () => {
-  test("in rules.md under G, P1 to P23, P9 titled by kind and name", () => {
-    const at = rules.indexOf("**R54. Design follows its pattern, P1 to P23**");
+  test("in rules.md under G, P1 to P24 (P24 since v0.9 E469), P9 titled by kind and name", () => {
+    const at = rules.indexOf("**R54. Design follows its pattern, P1 to P24**");
     expect(at).toBeGreaterThan(rules.indexOf("## G. The interface"));
     expect(at).toBeLessThan(rules.indexOf("## H. Files"));
-    for (let i = 1; i <= 23; i++) expect(rules.includes(`  - **P${i}.**`)).toBe(true);
+    for (let i = 1; i <= 24; i++) expect(rules.includes(`  - **P${i}.**`)).toBe(true);
     expect(rules).toContain("titled with its kind and its name, *Plant: U1-8*, *Point: Run*");
   });
 });
@@ -108,10 +108,10 @@ describe("E319: IO type, then What kind; the form worked out", () => {
 describe("E319's sweep: R54's P14, a pick made by hand moves a step on, in every set-up drawn as steps", () => {
   const src = (f: string) => readFileSync(new URL(`./components/${f}`, import.meta.url), "utf8");
   test("a device's, a module's, a channel's, a network's and a rule's picks send themselves up to their step", () => {
-    const dev = src("DeviceSetUp.svelte");
-    expect(dev).toContain("onclick={(e) => ((kindPick = kd), picked(e))}");
-    expect(dev).toContain("onclick={(e) => ((saidAny = true), picked(e))}>Any will do</button>");
-    expect(dev).toContain("onclick={(e) => (give(c), picked(e))}");
+    // A part's device's steps went with v0.9 E473 (laid flat at Parts' right, a pick there giving it at once).
+    const dev = src("PartDevice.svelte");
+    expect(dev).toContain("onclick={() => (kindPick = kd)}");
+    expect(dev).toContain("onclick={() => give(c)}");
     const mod = src("ControllerProps.svelte");
     // Two more with a module's Commons step (v0.9 E330).
     expect(mod.match(/picked\(e\)/g)?.length).toBe(8);
@@ -124,8 +124,8 @@ describe("E319's sweep: R54's P14, a pick made by hand moves a step on, in every
     expect(rule.match(/picked\(e\)/g)?.length).toBe(7);
     expect(src("ThingChips.svelte")).toContain("onclick={(e) => onpick(t.ref, e)}");
   });
-  test("a device's column chips only narrow: its step stays open for more", () => {
-    const dev = src("DeviceSetUp.svelte");
+  test("a device's column chips only narrow (at Parts' right since v0.9 E473)", () => {
+    const dev = src("PartDevice.svelte");
     expect(dev).toContain('onclick={() => (filters = { ...filters, [c]: v })}');
   });
 });

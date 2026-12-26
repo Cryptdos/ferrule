@@ -81,7 +81,7 @@ import {
   REVISION_STATUSES,
 } from "./model";
 import { canFlip, linkEndTurn, partName, viewLayout, viewLeastWidth, viewTerminalKey, allowedRotation, benchOf, canRotate, nextRotation, tidySelector, parseMade, selectorPoles, selectorPositions, defaultParams, isBar, formatPoints, getSymbol, partPoints, requireSymbol, terminalPoint, terminalNames, viewSides, type ViewSide } from "./symbols";
-import { channelShown, controllerOfModule, moduleTitle, channelRuns, channelsFree, freeSections, goneOn, goneText, moduleDrawn, moduleRuns, moduleType, moduleTypeName, nextRun, otherSection, plantDrawnOnce, powerTerminals, runFromTerminals, runOf, undrawnChannels, runTerminals, sectionTerminals, sectionsDrawn, sharedPins, syncModuleCommons, tidyPower, tidyRuns, viewSections, viewsOf, wiresOnGone, type PlantSection, rolesFor, tidyOutputRoles } from "./modules";
+import { channelShown, controllerOfModule, moduleTitle, channelRuns, channelsFree, freeSections, goneOn, goneText, moduleDrawn, moduleRuns, moduleType, moduleTypeName, nextRun, otherSection, pinWiredAt, pinWiredText, plantDrawnOnce, powerTerminals, runFromTerminals, runOf, undrawnChannels, runTerminals, sectionTerminals, sectionsDrawn, sharedPins, syncModuleCommons, tidyPower, tidyRuns, viewSections, viewsOf, wiresOnGone, type PlantSection, rolesFor, tidyOutputRoles } from "./modules";
 import { channelLabel, renamePointDesign, tidyDesign } from "./design";
 import { cleanPoints, droppedByLine, formLabel, formatQuickEntry, mergePoints, isInputForm, missingRefs, parseQuickEntry, pointOfPin, QuickEntryError, quickEntrySettings, tidyRoles } from "./points";
 import { goneWas, isBlankKey, isGone, isWholeNumber, numberTerminals, numbersHidden, terminalById, terminalName, terminalNumber, terminalsWithoutId } from "./terminals";
@@ -2085,6 +2085,25 @@ export function deletePin(project: Project, plantId: string, pin: string): void 
   pin = keyOfTerminal(item, pin);
   // The others keep their numbers (A67): nothing renumbers by itself.
   updatePlant(project, plantId, { terminals: item.terminals.filter((t) => t !== pin) });
+}
+
+/**
+ * A terminal taken off its plant from a point's *Terminals* (v0.9 E471, ruled 25 Dec 2026, 17:02, on mock-up 14), as
+ * *+ New terminal* adds one there: freed from every point and deleted, the others keeping their numbers, and gone from
+ * the views that draw it, with nothing wired to it to cross out (v0.9 E232 crosses out one taken off in the Terminals
+ * window, its wires kept). One wired on a sheet isn't taken off: it says where.
+ */
+export function takeOffPin(project: Project, plantId: string, pin: string): void {
+  const item = getPlant(project, plantId);
+  const key = keyOfTerminal(item, pin);
+  if (!item.terminals.includes(key)) throw new OpError(`No terminal ${pin}`);
+  if (item.module) throw new OpError("A module's terminals are its Terminals window's");
+  const at = pinWiredAt(project, item.id, key);
+  if (at) throw new OpError(`${terminalName(item, key) || key}: ${pinWiredText(at)}`);
+  for (const v of viewsOf(project, item.id)) for (const k of ["show", "terms"] as const) v.el.params[k] = keysIn(v.el, k).filter((t) => t !== key).join(",");
+  item.points = (item.points ?? []).map((q) => (q.pins.includes(key) ? { ...q, pins: q.pins.filter((t) => t !== key) } : q));
+  deletePin(project, plantId, key);
+  syncPlantViews(project);
 }
 
 /** A key with no number: a port's, its name after a `~` (v0.6 E48), or a terminal's with none yet, `~#1` (v0.8 E31). */

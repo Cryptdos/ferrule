@@ -25,10 +25,11 @@
   const onlyUnnamed = $derived(!!only || (groups.length === 1 && !groups[0]!.name));
   const formLabel = (f: string) => POINT_FORMS.find((x) => x.value === f)?.label.toLowerCase() ?? f;
   const by = (p: PlantItem) => (p.connects === "comms" ? "comms" : p.connects === "both" ? "both" : "wired");
-  const folded = (name: string) => editor.designFolded.includes(name);
+  // Folded to start (v0.9 E469, P24): the systems opened are kept.
+  const folded = (name: string) => !editor.designOpened.includes(name);
 
   function fold(name: string) {
-    editor.designFolded = folded(name) ? editor.designFolded.filter((n) => n !== name) : [...editor.designFolded, name];
+    editor.designOpened = folded(name) ? [...editor.designOpened, name] : editor.designOpened.filter((n) => n !== name);
   }
 
   /**

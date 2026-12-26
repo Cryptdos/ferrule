@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Opened } from "../opened.svelte";
   import { tick as settle, untrack } from "svelte";
   /**
    * *Devices…* (v0.8 E114, docs/design-device-management.md): one window, two tabs. *Project* lists the
@@ -14,7 +15,7 @@
   import { deviceRows, rowDevices, rowsUsing } from "../../core/devicerows";
   import { deviceKeyOf, newDevice as newDeviceOf, plainDevice } from "../newdevice";
   import { viewsOf } from "../../core/modules";
-  import { DEVICE_COL_LABELS, KIND_COL_MAX, deviceCell, deviceDiff, deviceFields, kindColumns, nextName, sizeText, type DeviceCol, type DeviceEntry, type ProjectDevice } from "../../core/devices";
+  import { KIND_COL_MAX, deviceCell, deviceDiff, deviceFields, kindColumns, nextName, sizeText, type DeviceEntry, type ProjectDevice } from "../../core/devices";
   import { deviceChips } from "../../core/drives";
   import { markOf } from "../checkdots";
   import { held } from "../keys";
@@ -94,37 +95,8 @@
   let q = $state("");
   let kindPick = $state("*");
   let filter = $state("");
-  /** Name, maker, size, used, library; or a kind's column, which sorts within each group (v0.8 E125). */
-  type Col = "name" | "maker" | "size" | "used" | "status" | DeviceCol;
-  const KIND_COLS = new Set<string>(Object.keys(DEVICE_COL_LABELS));
-  /**
-   * Its order (v0.9 E415, P17), kept on this machine, never in the project: by name, or the most used first, the same
-   * again reversing it.
-   */
-  const PREFS = "ferrule.devicesList";
-  const SORTS = [
-    { key: "name", label: "Name", hint: "By its name, numbers as numbers" },
-    { key: "used", label: "Most used", hint: "The most used first, then by name" },
-  ] as const;
-  type Prefs = { sort: string; desc: boolean };
-  function loadPrefs(): Prefs {
-    try {
-      const v = JSON.parse(localStorage.getItem(PREFS) ?? "{}");
-      return { sort: SORTS.some((x) => x.key === v.sort) ? v.sort : "name", desc: v.desc === true };
-    } catch {
-      return { sort: "name", desc: false };
-    }
-  }
-  let prefs: Prefs = $state(loadPrefs());
-  function savePrefs() {
-    try {
-      localStorage.setItem(PREFS, JSON.stringify(prefs));
-    } catch {
-      /* kept for this session only */
-    }
-  }
-  const sortBy = (k: string) => ((prefs = { ...prefs, desc: prefs.sort === k ? !prefs.desc : false, sort: k }), savePrefs());
-  const sort = $derived<{ col: Col; dir: 1 | -1 }>(prefs.sort === "used" ? { col: "used", dir: prefs.desc ? 1 : -1 } : { col: "name", dir: prefs.desc ? -1 : 1 });
+  // No *Sort by* (v0.9 E470, ruled 15:43, narrowing P17): it sorted within each folded kind alone. Its kinds are in
+  // alphabetical order, each kind's devices by name.
   $effect(() => {
     void tab;
     filter = "";
@@ -135,13 +107,15 @@
       ? [
           { v: "used", label: "Used" },
           { v: "unused", label: "Not used" },
-          { v: "unset", label: "Something not set" },
+          // *With a warning* in one row with them (v0.9 E470, ruled 15:43 and 16:58); the two after it stay for now, to assess.
+          { v: "warn", label: "With a warning" },
+          { v: "unset", label: "Something not set", br: true },
           ...(libReady ? [{ v: "differs", label: "Differs from the library" }] : []),
         ]
       : [
           { v: "in", label: "In this project" },
           { v: "out", label: "Not in this project" },
-          { v: "unset", label: "Something not set" },
+          { v: "unset", label: "Something not set", br: true },
           { v: "differs", label: "Differs" },
         ],
   );
@@ -152,18 +126,15 @@
     (f === "differs" && l.status === "differs") ||
     (f === "in" && (l.status === "same" || l.status === "differs")) ||
     (f === "out" && l.status === "missing") ||
+    // A device whose row has Check's mark (v0.9 E470): what its kind reads left unset.
+    (f === "warn" && unsetOf(l).length > 0) ||
     // Something its kind says left unset (v0.8 E266): a draw, a rating, AC or DC.
     (f === "unset" && kindColumns(l.kind, [l.dev]).some((c) => deviceCell(l.dev, c, l.kind).unset));
   const passes = (l: Line) => passesWith(l, filter);
   const shown = $derived.by(() => {
     const t = q.trim().toLowerCase();
-    const cmp = (a: Line, b: Line) => {
-      const val = (l: Line) => (KIND_COLS.has(sort.col) ? deviceCell(l.dev, sort.col as DeviceCol, l.kind).sort : sort.col === "maker" ? `${l.maker} ${l.part}` : (l[sort.col as "name" | "size" | "used" | "status"] ?? ""));
-      const x = val(a);
-      const y = val(b);
-      const c = typeof x === "number" && typeof y === "number" ? x - y : String(sort.col === "status" ? statusText(a.status) : x).localeCompare(String(sort.col === "status" ? statusText(b.status) : y), undefined, { numeric: true });
-      return c * sort.dir || a.name.localeCompare(b.name, undefined, { numeric: true });
-    };
+    // Each kind's devices by name, numbers as numbers (v0.9 E470).
+    const cmp = (a: Line, b: Line) => a.name.localeCompare(b.name, undefined, { numeric: true });
     // A jumper is found by *bridge* and *link* too (v0.9 E75), as others call it.
     const says = (l: Line) => kindColumns(l.kind, [l.dev]).map((c) => deviceCell(l.dev, c, l.kind).text);
     // Opened on some devices (v0.8 E164, the draws not set): those first, on the Project tab.
@@ -171,13 +142,12 @@
     const firstCmp = (a: Line, b: Line) => Number(first.includes(b.id)) - Number(first.includes(a.id)) || cmp(a, b);
     return lines.filter((l) => (kindPick === "*" || deviceCategory(l.kind) === kindPick) && passes(l) && (!t || [l.name, l.maker, l.part, l.kindLabel, l.kind === "jumper" ? "bridge link" : "", ...says(l), l.size, statusText(l.status), l.serial].join(" ").toLowerCase().includes(t))).sort(firstCmp);
   });
-  /** Grouped by what they suit, in the order Suits lists them, *Anything* last. */
+  /** Grouped by what they suit, the kinds in alphabetical order (v0.9 E469, ruled 16:56; E470), *Anything* last. */
   const groups = $derived.by(() => {
-    const order = [...SUITS.map((s) => s.key), ""];
     const of = (l: Line) => deviceCategory(l.kind);
     // A group with a device listed first (v0.8 E164) comes first.
     const lead = (k: string) => Number(shown.some((l) => of(l) === k && tab === "project" && editor.devicesFirst.includes(l.id)));
-    const keys = [...new Set(shown.map(of))].sort((a, b) => lead(b) - lead(a) || order.indexOf(a) - order.indexOf(b));
+    const keys = [...new Set(shown.map(of))].sort((a, b) => lead(b) - lead(a) || Number(a === "") - Number(b === "") || categoryLabel(a).localeCompare(categoryLabel(b)));
     return keys.map((k) => {
       const ls = shown.filter((l) => of(l) === k);
       // Its kind's columns (v0.8 E125), named in its heading; any other kind, every one its devices have set.
@@ -219,9 +189,11 @@
    * kind narrows what's under it (the hierarchy trickling down, ruled 06:26).
    */
   const ofKind = $derived(lines.filter((l) => kindPick === "*" || deviceCategory(l.kind) === kindPick));
-  const chips = $derived([{ key: "", label: `All ${ofKind.length}` }, ...FILTERS.map((f) => ({ key: f.v, label: `${f.label} ${ofKind.filter((l) => passesWith(l, f.v)).length}` }))]);
+  // Its chips a row of their own under the search and its kind (mock-up 08), so *With a warning* is in one row with *All*.
+  const chips = $derived([{ key: "", label: `All ${ofKind.length}`, br: true }, ...FILTERS.map((f) => ({ key: f.v, label: `${f.label} ${ofKind.filter((l) => passesWith(l, f.v)).length}`, ...("br" in f && f.br ? { br: true } : {}) }))]);
   const kindsHere = $derived([...new Set(lines.map((l) => deviceCategory(l.kind)))].sort((a, b) => categoryLabel(a).localeCompare(categoryLabel(b))));
-  let folded: string[] = $state([]);
+  /** Its kinds opened (v0.9 E469, P24): every kind folded when the window opens, as it was asked to stay. */
+  const open = new Opened();
 
   // --- Picking and ticking ----------------------------------------------------------------------------
   let ticks: string[] = $state([]);
@@ -244,7 +216,7 @@
     const id = picked;
     if (!id) return;
     const g = untrack(() => groups.find((x) => x.lines.some((l) => l.id === id)));
-    if (g && untrack(() => folded.includes(g.key))) folded = untrack(() => folded.filter((k) => k !== g.key));
+    if (g && untrack(() => open.folded(g.key))) untrack(() => open.open(g.key));
     void settle().then(() => revealPicked(scrollBox));
   });
   let scrollBox: HTMLElement | undefined = $state();
@@ -259,7 +231,7 @@
    * range from the last one ticked, along the rows as they're shown. A plain click leaves the ticks, as the list did.
    */
   let anchor = "";
-  const shownIds = $derived(groups.filter((g) => !folded.includes(g.key)).flatMap((g) => g.lines.map((l) => l.id)));
+  const shownIds = $derived(groups.filter((g) => !open.folded(g.key)).flatMap((g) => g.lines.map((l) => l.id)));
   function rowClicked(e: MouseEvent, r: ListRow) {
     if (held(e, "list-tick")) {
       tick(r.key, !ticks.includes(r.key));
@@ -450,7 +422,7 @@
         <!-- Plain (v0.9 E331, P13): making one changes nothing yet, as New plant and + Network are plain. -->
         <button disabled={busy} onclick={addDevice} title={tab === "project" ? "A device made in this project, picked to edit here" : "A device made in the library, picked to edit here"}>New device</button>
       </div>
-      <!-- On the one parent list (v0.9 E415, E383), as Parts' is: its head (*Sort by*, the kind and *Collapse all*), the
+      <!-- On the one parent list (v0.9 E415, E383), as Parts' is: its head (the kind and *Expand all*; no *Sort by*, E470), the
            search and its filters as chips with counts (P2), its rows under their kinds' headings (P3), on one line in
            columns named Name, Description, Used by and Check where the list is wide enough (v0.9 E428, P21; *Description*
            ruled 07:21). -->
@@ -464,12 +436,9 @@
           bind:filter
           bind:q
           placeholder="Find a device…"
-          {prefs}
-          sorts={SORTS}
-          onsort={sortBy}
-          folded={(k) => folded.includes(k)}
-          onfold={(k) => (folded = folded.includes(k) ? folded.filter((x) => x !== k) : [...folded, k])}
-          onfoldall={(ks, f) => (folded = f ? [...ks] : [])}
+          folded={open.folded}
+          onfold={open.toggle}
+          onfoldall={open.all}
           onrow={rowClicked}
           ontick={(r) => tick(r.key, !ticks.includes(r.key))}
           ontickall={tickKeys}

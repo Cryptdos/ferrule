@@ -44,6 +44,8 @@ export const isOutputForm = (f: PointForm) => OUTPUT_FORMS.includes(f);
 export const isPowerForm = (f: PointForm) => f === "supply-in" || f === "supply-out" || f === "supply-io";
 export const isAnalogueForm = (f: PointForm) => ANALOGUE_FORMS.includes(f);
 export const formLabel = (f: PointForm) => POINT_FORMS.find((x) => x.value === f)?.label ?? f;
+/** A point's type with its article (v0.9 E471): *a DI*, *a DO*, *a UIO*, *a PWR*, *a COMMS*, but *an AI* and *an AO*, as said. */
+export const aType = (type: string) => `${/^[AEIO]/.test(type) ? "an" : "a"} ${type}`;
 
 /** *a* or *an* before a word (v0.9 E340: *an analogue output*, not *a analogue*). */
 export const aOrAn = (word: string): string => `${/^[aeiou]/i.test(word) ? "an" : "a"} ${word}`;

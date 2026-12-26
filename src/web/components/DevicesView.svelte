@@ -1,18 +1,22 @@
 <script lang="ts">
-  import { held } from "../keys";
-  import { revealPicked } from "../listkeys";
+  import { Opened } from "../opened.svelte";
   import { tick as settled, untrack, type Snippet } from "svelte";
   /**
-   * Equipment's *Parts* list (v0.8 E265, once Design's Devices view, v0.5 A70): everything drawn that needs a device,
-   * grouped by kind (plant has its own list, *Plant*). A device is picked in a line's drop-down, or for the ticked lines
-   * at once with *Set picked to…*; a line picked shows its page. Parts are made and deleted in Draft only. The devices
-   * themselves are in the Devices window (v0.8 E266).
+   * Design's *Parts* (v0.8 E265, once Design's Devices view, v0.5 A70): everything drawn that needs a device, grouped by
+   * kind (plant has its own list, *Plant*), as a data grid alone since v0.9 E473 (a list and a fly-out before). A device
+   * is picked in a row's drop-down cell, for the rows picked with it too, or at the view's right; the part picked shows
+   * its device there. Parts are made and deleted in Draft only; the devices themselves are in the Devices window (E266).
    */
-  import { DEVICE_GROUPS, deviceRows, rowLeft, rowPlaced, type DeviceRow } from "../../core/devicerows";
+  import { DEVICE_GROUPS, deviceRows, rowLeft, rowNeedsDevice, rowPlaced, whyNot, type DeviceRow } from "../../core/devicerows";
+  import type { ProjectDevice } from "../../core/devices";
+  import { deviceLibrary } from "../devices.svelte";
+  import { giveOffer, offersOf, type Offer } from "../newdevice";
+  import { KEYS, type KeyRow } from "../keys";
+  import DataGrid, { type GChoices, type GCol, type GGroup, type GPick, type GRow } from "./DataGrid.svelte";
   import { markOf, type Mark } from "../checkdots";
   import { elementFlags } from "../checkdots";
   import type { Editor } from "../editor.svelte";
-  import DesignList, { type ListGroup, type ListRow } from "./DesignList.svelte";
+  import DesignList, { type ListGroup } from "./DesignList.svelte";
   import { natural } from "../../core/plantsort";
   import { stripPlacedSaid, stripsPlaced, type StripPlaced } from "../../core/termtable";
 
@@ -34,11 +38,11 @@
     const f = flagOf(r);
     const id = r.key.startsWith("el:") ? r.key.slice(3) : "";
     const said = f ? editor.findings.filter((x) => x.level !== "info" && (x.ids ?? []).includes(id)).map((x) => x.message).join("\n") : "";
-    return markOf(rowLeft(r) ? 1 : 0, rowLeft(r) ? ["No device yet: pick one on its page, or tick it and Set device"] : [], f ? { level: f, said } : undefined);
+    return markOf(rowLeft(r) ? 1 : 0, rowLeft(r) ? ["No device yet: pick one in its Device cell, or at the right"] : [], f ? { level: f, said } : undefined);
   }
   /**
    * Its terminal strips (v0.9 E411, ruled 13:27): a row each, how many of its numbers are placed on its blocks and the
-   * rails it's on (*15 of 17 placed, rail 5*), with *Terminals…*; never ticked, as no device is picked for one.
+   * rails it's on (*15 of 17 placed, rail 5*), with *Terminals…* when it's picked; no device is picked for one.
    */
   const strips = $derived(stripsPlaced(editor.project));
   const stripLeft = (s: StripPlaced) => s.numbers - s.placed;
@@ -50,11 +54,6 @@
       return !t || [s.strip, stripPlacedSaid(s)].join(" ").toLowerCase().includes(t);
     }),
   );
-  /** A strip's Terminals… (v0.9 E411): the window on its rail, else asking for one. */
-  function openStrip(s: StripPlaced) {
-    const r = s.rails[0];
-    editor.openStrips(r?.page.id ?? "", r?.rail.id ?? "", s.strip);
-  }
   const counts = $derived({ nodevice: every.filter(rowLeft).length, notplaced: every.filter((r) => !rowPlaced(editor.project, r.key)).length + strips.filter(stripLeft).length, check: every.filter((r) => flagOf(r)).length });
   const rows = $derived(
     every.filter((r) => {
@@ -65,7 +64,6 @@
       return !t || [r.tag, r.what, r.type, r.device?.name ?? ""].join(" ").toLowerCase().includes(t);
     }),
   );
-  const devices = $derived([...(editor.project.devices ?? [])].sort((a, b) => a.name.localeCompare(b.name)));
   const left = $derived(every.filter(rowLeft).length);
   /**
    * Parts as the plant list (v0.9 E367): *Sort by* its tag, what it is or its device, the same again reversing it; kept
@@ -100,118 +98,150 @@
     const n = by || natural(a.tag, b.tag);
     return prefs.desc ? -n : n;
   }
-  const groups = $derived(DEVICE_GROUPS.map((g) => ({ ...g, rows: rows.filter((r) => r.group === g.key).sort(order) })).filter((g) => g.rows.length));
+  // Its kinds in alphabetical order (v0.9 E469, ruled 16:56).
+  const groups = $derived([...DEVICE_GROUPS].sort((a, b) => a.label.localeCompare(b.label)).map((g) => ({ ...g, rows: rows.filter((r) => r.group === g.key).sort(order) })).filter((g) => g.rows.length));
 
-  /** Its groups and rows for the parent list (v0.9 E383). */
-  const listGroups: ListGroup[] = $derived([
-    ...groups.map((g) => ({
-      key: g.key,
-      tickable: true,
-      tickTitle: "Tick every line in the group",
-      rows: g.rows.map((r) => ({ key: r.key, tag: r.tag, what: r.what, mark: markFor(r), picked: editor.designPick.row === r.key, ticked: ticked(r.key), tickable: true })),
-    })),
+  /** Its groups for the parent list's head (v0.9 E383): *Expand all* reads their keys. Its rows are the grid's (v0.9 E473). */
+  const listGroups: ListGroup[] = $derived([...groups.map((g) => ({ key: g.key, tickable: false, rows: [] })), ...(stripsShown.length ? [{ key: "strips", tickable: false, rows: [] }] : [])]);
+  /** Its groups opened (v0.9 E469, P24): every kind folded when it opens. Not saved. */
+  const open = new Opened();
+
+  /**
+   * Parts as a data grid alone (v0.9 E473, ruled 25 Dec 2026, 16:58 and 16:59, on mock-up 09): a part a row, its tag,
+   * kind, label and device, and Check's mark, grouped by kind, folded to start (E469); no list and no fly-out, its rows
+   * picked as the Table's and Equipment's grids pick, with no tick boxes. Its device is a drop-down cell, set as any cell
+   * is (several picked take it at once, E467); the part picked shows its device at the view's right (`PartPage`).
+   */
+  const COLS: GCol[] = [
+    { key: "tag", label: "Tag", w: 90 },
+    { key: "kind", label: "Kind", w: 130 },
+    { key: "label", label: "Label", w: 140 },
+    { key: "device", label: "Device", w: 170, drop: true },
+  ];
+  /** Its label, as it reads: what its row says after its kind. */
+  const labelOf = (r: DeviceRow) => (r.what.startsWith(`${r.type} · `) ? r.what.slice(r.type.length + 3) : "");
+  /** Its mark the little dot (ruled 16:59: a row with an outstanding warning, E468's dot), its why on hover. */
+  const gmark = (m: Mark | undefined) => (m ? { mark: { level: m.level === "error" ? ("error" as const) : ("warning" as const), n: Number(m.text) || 1, title: m.said, dot: true } } : {});
+  const partRow = (r: DeviceRow): GRow => ({
+    id: r.key,
+    cells: {
+      tag: { text: r.tag || "–", strong: true },
+      kind: { text: r.type },
+      label: { text: labelOf(r) || "–", ...(labelOf(r) ? {} : { faint: true }) },
+      // An earth bar needs none (v0.9 E213): its size is worked out.
+      device: r.device ? { text: r.device.name } : rowLeft(r) ? { text: "none yet", faint: true } : { text: "by its size", grey: true, title: "Its size is worked out from its thread and its ways: a device is only for a bar of a size of its own" },
+    },
+    ...gmark(markFor(r)),
+  });
+  const stripRow = (st: StripPlaced): GRow => ({
+    id: `strip:${st.strip}`,
+    cells: { tag: { text: st.strip, strong: true }, kind: { text: "Terminal strip" }, label: { text: stripPlacedSaid(st) }, device: { text: "–", faint: true, title: "No device: its blocks are set up in the Terminals window" } },
+    ...gmark(markOf(stripLeft(st), stripLeft(st) ? [`${stripLeft(st)} of its numbers on no block yet: place them in Terminals`] : [])),
+  });
+  const gridGroups = $derived<GGroup[]>([
+    ...groups.map((g) => {
+      // Its heading as the list's was (v0.9 E383): its kind and count, what's left at its right, red only for an error.
+      const gleft = g.rows.filter(rowLeft).length;
+      const right = gleft ? { right: { text: `${gleft} left`, level: g.rows.some((r) => flagOf(r) === "error") ? ("error" as const) : ("warning" as const) } } : {};
+      return { key: g.key, head: { label: `${g.label} (${g.rows.length})`, sub: "", ...right }, folded: open.folded(g.key), rows: g.rows.map(partRow) };
+    }),
     ...(stripsShown.length
-      ? [
-          {
-            key: "strips",
-            tickable: false,
-            rows: stripsShown.map((s) => ({
-              key: `strip:${s.strip}`,
-              tag: s.strip,
-              what: stripPlacedSaid(s),
-              mark: markOf(stripLeft(s), stripLeft(s) ? [`${stripLeft(s)} of its numbers on no block yet: place them in Terminals`] : []),
-              picked: editor.designPick.row === `strip:${s.strip}`,
-              ticked: false,
-              tickable: false,
-            })),
-          },
-        ]
+      ? [{ key: "strips", head: { label: `Terminal strips (${stripsShown.length})`, sub: "", ...(stripsShown.some(stripLeft) ? { right: { text: `${stripsShown.reduce((a, x) => a + stripLeft(x), 0)} not placed`, level: "warning" as const } } : {}) }, folded: open.folded("strips"), rows: stripsShown.map(stripRow) }]
       : []),
   ]);
-  /** Folded groups, by key. Not saved. */
-  let folded: string[] = $state([]);
-  const fold = (k: string) => (folded = folded.includes(k) ? folded.filter((x) => x !== k) : [...folded, k]);
-  /** The pick in sight (v0.9 E336): a part picked from outside the list unfolds its group and is scrolled to. */
-  let scrollBox: HTMLElement | undefined = $state();
+  const rowOf = (id: string) => every.find((r) => r.key === id);
+  const editable = (row: GRow, col: string) => col === "device" && !!rowOf(row.id) && rowNeedsDevice(rowOf(row.id)!);
+  /** A device cell's list (v0.9 E225's offer): the project's and the library's that suit it, *none yet* first. */
+  const useLib = $derived(editor.project.useDeviceLibrary !== false);
+  $effect(() => {
+    if (useLib) void deviceLibrary.load();
+  });
+  function offers(id: string): Offer[] {
+    const r = rowOf(id);
+    const k = r?.suits.filter(Boolean)[0] ?? "";
+    if (!r || !k) return [];
+    return offersOf(editor.project, useLib && deviceLibrary.loaded ? deviceLibrary.list : [], k).filter((o) => !whyNot(editor.project, [r], o.d as ProjectDevice));
+  }
+  const choices = (row: GRow, col: string): GChoices | undefined => (col === "device" ? { list: [{ text: "none yet" }, ...offers(row.id).map((o) => ({ text: o.d.name, ...(o.lib ? { says: "library" } : {}) }))] } : undefined);
+  /** A device given in its cell, to the rows picked with it too (E467): the project's or the library's, one undo. */
+  function giveTo(ids: string[], name: string) {
+    const keys = ids.filter((id) => !!rowOf(id) && rowNeedsDevice(rowOf(id)!));
+    if (!keys.length) return;
+    const none = !name.trim() || /^none( yet)?$/i.test(name.trim());
+    const o = none ? null : offers(keys[0]!).find((x) => x.d.name.toLowerCase() === name.trim().toLowerCase());
+    if (!none && !o) return editor.flash(`No device that suits it is called “${name.trim()}”`);
+    giveOffer(editor, keys, o ?? null, (id) => deviceLibrary.get(id));
+  }
+  const commit = (row: GRow, col: string, value: string) => (col === "device" ? giveTo([row.id], value) : undefined);
+  const commitMany = (rs: GRow[], col: string, value: string) => (col === "device" ? giveTo(rs.map((r) => r.id), value) : undefined);
+
+  /**
+   * What's picked in the grid is what the view's right shows (v0.9 E473): one part, its device; several, one device for
+   * them all; a strip, its page. Picked as a spreadsheet picks; nothing here ticks.
+   */
+  let grid: { pickRow: (id: string) => void; pickRows: (ids: string[]) => void } | undefined = $state();
+  let gridKey = "";
+  /** The parts the grid last said were picked: several picked from outside it (*Like these*) are picked in it too. */
+  let gridTicks: string[] = [];
+  const same = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+  function onpick(p: GPick) {
+    const keys = [...new Set(p.rows.map((x) => x.row.id))];
+    if (!keys.length) return;
+    gridKey = keys[0]!;
+    const parts = keys.filter((k) => !k.startsWith("strip:"));
+    if (parts.length > 1) {
+      gridTicks = parts;
+      if (!same(editor.deviceTicks, parts)) editor.deviceTicks = parts;
+      return;
+    }
+    const k = keys[0]!;
+    if (editor.designPick.row !== k || editor.designPick.plant.length) editor.designPick = { plant: [], row: k };
+    const t = k.startsWith("strip:") ? [] : [k];
+    gridTicks = t;
+    if (!same(editor.deviceTicks, t)) editor.deviceTicks = t;
+  }
+  /** Several picked from outside the grid (*Like these*, at its right): their kinds opened, their rows picked in it. */
+  $effect(() => {
+    const t = editor.deviceTicks;
+    untrack(() => {
+      if (t.length < 2 || same(t, gridTicks)) return;
+      gridTicks = t;
+      for (const g of new Set(t.map((k) => every.find((r) => r.key === k)?.group))) if (g) open.open(g);
+      void settled().then(() => grid?.pickRows(t));
+    });
+  });
+  /** The pick in sight (v0.9 E336): a part picked from outside the grid opens its kind and is picked there. */
   $effect(() => {
     const key = editor.designPick.row;
     untrack(() => {
-      const g = key ? every.find((r) => r.key === key)?.group : undefined;
+      if (!key || key === gridKey) return;
+      const row = every.find((r) => r.key === key);
       // A filter hiding its row is cleared, saying so (v0.9 E336, ruled 22 Dec 2026).
-      const row = key ? every.find((r) => r.key === key) : undefined;
       if (row && !rows.includes(row) && (filter || q.trim())) {
         filter = "";
         q = "";
         editor.flash(`Filter cleared to show ${row.tag || row.what}`);
       }
-      if (g && folded.includes(g)) fold(g);
-      void settled().then(() => revealPicked(scrollBox));
+      const g = key.startsWith("strip:") ? "strips" : row?.group;
+      if (g) open.open(g);
+      void settled().then(() => grid?.pickRow(key));
     });
   });
-
-  const ticked = (k: string) => editor.deviceTicks.includes(k);
-  function tick(k: string, on: boolean) {
-    editor.deviceTicks = on ? [...new Set([...editor.deviceTicks, k])] : editor.deviceTicks.filter((x) => x !== k);
-  }
-  /** A group's box, or the column head's over every row shown (v0.9 E325): those rows ticked, or let go. */
-  function tickKeys(keys: string[], on: boolean) {
-    editor.deviceTicks = on ? [...new Set([...editor.deviceTicks, ...keys])] : editor.deviceTicks.filter((x) => !keys.includes(x));
-  }
-  // Ticks for rows that have gone (a part deleted) drop off.
+  // Picks for rows that have gone (a part deleted) drop off.
   $effect(() => {
     const keys = new Set(every.map((r) => r.key));
     if (editor.deviceTicks.some((k) => !keys.has(k))) editor.deviceTicks = editor.deviceTicks.filter((k) => keys.has(k));
   });
-
-  /**
-   * A row clicked (v0.9 E325, P18): picked and its page opened; with Ctrl, ticked or unticked; with Shift, the range from
-   * the last one ticked ticked, along the rows as they're shown.
-   */
-  let anchor = "";
-  const shownKeys = $derived(groups.filter((g) => !folded.includes(g.key)).flatMap((g) => g.rows.map((r) => r.key)));
-  function pickRow(key: string, e?: MouseEvent) {
-    // A strip's row (v0.9 E411): its page, nothing ticked.
-    if (key.startsWith("strip:")) {
-      editor.deviceTicks = [];
-      editor.designPick = { plant: [], row: key };
-      return;
-    }
-    const r = every.find((x) => x.key === key)!;
-    if (e && held(e, "list-tick")) {
-      tick(r.key, !ticked(r.key));
-      anchor = r.key;
-      return;
-    }
-    if (e && held(e, "list-range")) {
-      const from = shownKeys.indexOf(anchor || editor.designPick.row || r.key);
-      const to = shownKeys.indexOf(r.key);
-      if (from >= 0 && to >= 0) editor.deviceTicks = [...new Set([...editor.deviceTicks, ...shownKeys.slice(Math.min(from, to), Math.max(from, to) + 1)])];
-      return;
-    }
-    // A plain click (v0.9 E386): the ticks let go, that one ticked and its page open, as the plant list's (E325). It
-    // left the ticks, so the Picked page stayed.
-    editor.deviceTicks = [r.key];
-    editor.designPick = { plant: [], row: r.key };
-    anchor = r.key;
-  }
-  /**
-   * The ticked rows (v0.8 E348): *n picked · Set device · Like these · Clear* in the list's head. *Set device* gives them
-   * all one device (those that suit every ticked row); *Like these* ticks every row of a type ticked; *Clear* lets go.
-   */
-  const tickedRows = $derived(every.filter((r) => ticked(r.key)));
-  function likeThese() {
-    const types = new Set(tickedRows.map((r) => r.type));
-    editor.deviceTicks = [...new Set([...editor.deviceTicks, ...every.filter((r) => types.has(r.type)).map((r) => r.key)])];
-  }
+  const footKeys = (KEYS as readonly KeyRow[]).filter((k) => ["grid-edit", "grid-range", "grid-add"].includes(k.id));
 </script>
 
-<!-- On the one parent list (v0.9 E383), as Equipment's is: its head, search, chips and rows are DesignList's;
-     Parts' own are its kinds' headings with what's left, a part's device as its third cell, and its ticked rows' bar. -->
+<!-- On the one parent list (v0.9 E383), as Equipment's is: its head, search and chips are DesignList's; its rows are a
+     data grid alone (v0.9 E473), as Equipment's *Grid* is, in the list's place. -->
 <DesignList
   {editor}
   name="Parts"
   groups={listGroups}
-  columns={["Tag", "What it is", "Device", "Check"]}
+  columns={["Tag", "Kind", "Device", "Check"]}
   chips={[
     { key: "", label: "All" },
     { key: "nodevice", label: `No device ${counts.nodevice}` },
@@ -224,70 +254,26 @@
   {prefs}
   sorts={SORTS}
   onsort={sortBy}
-  folded={(k) => folded.includes(k)}
-  onfold={fold}
-  onfoldall={(ks, f) => (folded = f ? [...ks] : [])}
-  onrow={(e, r) => pickRow(r.key, e)}
-  ontick={(r) => tick(r.key, !ticked(r.key))}
-  ontickall={tickKeys}
-  thirdShrinks
-  markWidth={40}
-  tickAllTitle="Tick every part shown"
-  bind:scrollBox
+  folded={open.folded}
+  onfold={open.toggle}
+  onfoldall={open.all}
 >
   {#snippet head()}
     <!-- Parts' own, from the bar (v0.8 E348): with the list they act on. -->
     {#if actions}{@render actions()}{/if}
   {/snippet}
-  {#snippet bars()}
-    {#if tickedRows.length}
-      <!-- The ticked rows (v0.8 E348): more like them ticked, or let go. Their device is set in what they share, on the
-           Picked page (v0.9 E383, F24). -->
-      <div class="bar picked">
-        <strong>{tickedRows.length} picked</strong>
-        <button onclick={likeThese} title="Tick every row of the kinds ticked">Like these</button>
-        <button onclick={() => (editor.deviceTicks = [])} title="Let go of every ticked row">Clear</button>
-      </div>
-    {/if}
-  {/snippet}
   {#snippet find()}
     <span class="hint">{left} left of {every.length}</span>
   {/snippet}
-  {#snippet empty()}
-    {#if !every.length}
+  {#snippet body()}
+    {#if !every.length && !strips.length}
       <p class="hint pad">Nothing yet. Parts show here once they're drawn in Draft, modules once they're made.</p>
-    {:else if !rows.length}
+    {:else if !rows.length && !stripsShown.length}
       <p class="hint pad">Nothing matches.</p>
-    {/if}
-  {/snippet}
-  {#snippet ghead(lg: ListGroup)}
-    {#if lg.key === "strips"}
-      <!-- Its terminal strips (v0.9 E411): what's left, the numbers on no block yet. -->
-      {@const sleft = stripsShown.reduce((a, s) => a + stripLeft(s), 0)}
-      <span class="gname">Terminal strips ({stripsShown.length})</span>
-      {#if sleft}<span class="left">{sleft} not placed</span>{/if}
     {:else}
-    {@const g = groups.find((x) => x.key === lg.key)!}
-    {@const gleft = g.rows.filter(rowLeft).length}
-    <!-- A group's count of what's left (v0.9 E326): amber, red only where one of them is an error. -->
-    <span class="gname">{g.label} ({g.rows.length})</span>
-    {#if gleft}<span class="left" class:error={g.rows.some((r) => flagOf(r) === "error")}>{gleft} left</span>{/if}
-    {/if}
-  {/snippet}
-  {#snippet third(lr: ListRow)}
-    {@const s = lr.key.startsWith("strip:") ? strips.find((x) => `strip:${x.strip}` === lr.key) : undefined}
-    {@const r = every.find((x) => x.key === lr.key)}
-    {#if s}
-      <!-- A strip's (v0.9 E411): no device; its Terminals… in its place. -->
-      <button class="termb" title="This strip in the Terminals window, where its blocks are edited" onclick={(e) => { e.stopPropagation(); openStrip(s); }}>Terminals…</button>
-    {:else if !r}
-      <span></span>
-    {:else if !r.device && !rowLeft(r)}
-      <!-- An earth bar needs none (v0.9 E213): its size is worked out. -->
-      <span class="dev" title="Its size is worked out from its thread and its ways: a device is only for a bar of a size of its own">by its size</span>
-    {:else}
-      <!-- Its device as text (v0.8 E348): picked on its page. -->
-      <span class="dev" class:none={!r.device} title={r.device ? r.device.name : "No device yet: pick one on its page, or tick it and set it in what they share"}>{r.device ? r.device.name : "none yet"}</span>
+      <div class="pgrid">
+        <DataGrid bind:this={grid} groups={gridGroups} cols={COLS} label="Parts" {editable} {choices} oncommit={commit} oncommitmany={commitMany} onfold={open.toggle} {onpick} markHead="Check" {footKeys} count="{every.length} part{every.length === 1 ? '' : 's'}" flash={editor.flash} />
+      </div>
     {/if}
   {/snippet}
 </DesignList>
@@ -301,45 +287,11 @@
     padding: 10px 12px;
     margin: 0;
   }
-  .gname {
-    font-weight: 600;
-  }
-  .left {
-    margin-left: auto;
-    color: var(--warn);
-    font-size: 12px;
-  }
-  .left.error {
-    color: var(--error);
-  }
-  /* A strip's Terminals… (v0.9 E411), in its third cell, small. */
-  .termb {
-    padding: 0 6px;
-    font-size: 11px;
-    line-height: 18px;
-  }
-  /* Its third cell: its device as text, cut short in its column. */
-  .dev {
-    min-width: 0;
-    font-size: 12px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .dev {
-    color: var(--text);
-  }
-  .dev.none {
-    color: var(--text-3);
-  }
-  /* The ticked rows' bar (v0.8 E348), under the list's head. */
-  .bar.picked {
+  /* The grid in the list's place (v0.9 E473): its height the list's, scrolling in itself. */
+  .pgrid {
     display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    align-items: center;
-    padding: 8px 10px;
-    border-bottom: 1px solid var(--line);
-    background: var(--picked);
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
   }
 </style>

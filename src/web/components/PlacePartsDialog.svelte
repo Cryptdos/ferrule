@@ -26,13 +26,14 @@
   const fits = (c: GaCandidate) => !!view && candidateFits(c, view) && !(view === "door-front" && page.ga?.of);
   const key = (c: Pick<GaCandidate, "refs" | "part" | "modules">) => (c.modules ? c.modules.map((m) => m.id).join(",") : c.refs.join(",")) + (c.part ? `#${c.part}` : "");
   const picked = $derived(editor.gaPlace ? key(editor.gaPlace) : "");
-  // Place parts (v0.8 E315): the Devices window's list. A search, then three drop-downs (a kind, *Left to place* or
-  // *All*, the order); a folding group a kind with its count; a row of tag and label over chips. Placed parts stay
-  // listed under *All*, ticked.
-  let only = $state("*");
-  let showAll: "left" | "all" = $state("left");
+  // Place parts to N1's standard (v0.9 E458, ruled 25 Dec 2026, 17:01, on mock-up 13; the Devices window's list before,
+  // v0.8 E315): a search, then its filters as chips with counts, *All*, *Left to place*, *Placed* and *No device*, and
+  // its order; its kinds headings with counts that fold; a part a line in columns. Placed parts stay listed under *All*
+  // and *Placed*, quieter, *placed ✓*.
+  let filter: "" | "left" | "placed" | "nodevice" = $state("left");
   let order: "tag" | "label" | "sheet" | "size" = $state("tag");
-  let folded: string[] = $state([]);
+  /** Its kinds opened (v0.9 E469, P24): every one folded as it opens. */
+  let opened: string[] = $state([]);
   const here = $derived(all.filter(fits));
   const natural = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
   /** Everything this sheet takes, placed or not: the project with nothing on a layout. */
@@ -44,15 +45,17 @@
   const total = $derived(every.length);
   const leftKeys = $derived(new Set(here.map(key)));
   /** Each kind this sheet takes, and how many. */
-  const kinds = $derived([...new Set(every.map((c) => c.kind))].sort(natural));
-  $effect(() => {
-    // A kind with nothing listed goes back to every kind.
-    if (only !== "*" && !kinds.includes(only)) only = "*";
-  });
-  /** The rows as listed: searched, by kind, left or all, in order. */
+  // Its kinds in alphabetical order, as they're named (v0.9 E469, ruled 16:56).
+  const kinds = $derived([...new Set(every.map((c) => c.kind))].sort((a, b) => kindPlural(a).localeCompare(kindPlural(b))));
+  /** A part that takes a device and has none (*No device*, amber in its row): a controller's modules and a handle take none here. */
+  const noDevice = (c: GaCandidate) => !c.modules && c.part !== "handle" && !gaItemDevice(editor.project, asItem(c));
+  /** Its chips' counts (v0.9 E458), over everything this sheet takes. */
+  const counts = $derived({ all: every.length, left: every.filter((c) => leftKeys.has(key(c))).length, placed: every.filter((c) => !leftKeys.has(key(c))).length, nodevice: every.filter(noDevice).length });
+  const passes = (c: GaCandidate) => (filter === "left" ? leftKeys.has(key(c)) : filter === "placed" ? !leftKeys.has(key(c)) : filter === "nodevice" ? noDevice(c) : true);
+  /** The rows as listed: searched, by its chip, in order. */
   const shown = $derived.by(() => {
     const s = q.trim().toLowerCase();
-    const list = every.filter((c) => (only === "*" || c.kind === only) && (showAll === "all" || leftKeys.has(key(c))) && (!s || `${c.label} ${c.kind} ${c.text ?? ""} ${c.code ?? ""} ${c.w}×${c.h} ${c.sheet}`.toLowerCase().includes(s)));
+    const list = every.filter((c) => passes(c) && (!s || `${c.label} ${c.kind} ${c.text ?? ""} ${c.code ?? ""} ${c.w}×${c.h} ${c.sheet}`.toLowerCase().includes(s)));
     const v = (c: GaCandidate): string => (order === "label" ? (c.text ?? "") : c.label);
     return [...list].sort((a, b) => (order === "size" ? b.w * b.h - a.w * a.h : order === "sheet" ? a.sheet - b.sheet : natural(v(a), v(b))) || natural(a.label, b.label));
   });
@@ -78,32 +81,35 @@
     const k = picked;
     if (!k || !listEl) return;
     const g = untrack(() => grouped.find((x) => x.rows.some((c) => key(c) === k)));
-    if (g && untrack(() => folded.includes(g.k))) folded = untrack(() => folded.filter((x) => x !== g.k));
+    if (g && untrack(() => !opened.includes(g.k))) opened = untrack(() => [...opened, g.k]);
     void tick().then(() => listEl?.querySelector(`[data-list-row="${CSS.escape(k)}"]`)?.scrollIntoView({ block: "nearest" }));
   });
   /** Parts that go on the other kind of sheet: counted, not listed. */
   const elsewhere = $derived(all.filter((c) => !fits(c)));
   const doorElsewhere = $derived(elsewhere.filter((c) => c.door).length);
   /** What its device is, as its row says it (v0.8 E315). Strips aren't placed here: they're laid on their rails (v0.9 E397). */
-  const asItem = (c: GaCandidate): GaItem => ({ id: "", kind: "device", x: 0, y: 0, w: c.w, h: c.h, refs: c.refs, ...(c.part ? { part: c.part } : {}) });
+  function asItem(c: GaCandidate): GaItem {
+    return { id: "", kind: "device", x: 0, y: 0, w: c.w, h: c.h, refs: c.refs, ...(c.part ? { part: c.part } : {}) };
+  }
+  /** A part a line (v0.9 E458), its cells in the columns: its colour, its cut-out or size, its device. */
   function rowOf(c: GaCandidate): ListRow {
     const k = key(c);
     const placed = !leftKeys.has(k);
     const it = asItem(c);
     const dev = c.modules ? undefined : gaItemDevice(editor.project, it);
-    const chips: ListRow["chips"] = [];
-    if (c.code) chips.push({ key: "code", text: c.code });
     const hole = (c.door || c.side) && c.part !== "handle" ? doorCutout(editor.project, it) : null;
     const mm = (n: number) => String(Math.round(n * 10) / 10);
     const cut = hole ? ("d" in hole ? `Ø${mm(hole.d)}` : `${mm(hole.w)} × ${mm(hole.h)}`) : "";
-    chips.push({ key: "size", text: cut ? `${cut} cut-out` : `${c.w} × ${c.h}` });
-    if (c.modules) chips.push({ key: "mods", text: `${c.modules.length} module${c.modules.length === 1 ? "" : "s"}` });
-    else if (c.part !== "handle") chips.push(dev ? { key: "dev", text: dev.name } : { key: "dev", text: "no device", unset: true });
+    const cells: ListRow["cells"] = [
+      { key: "code", text: c.code ?? "–" },
+      { key: "size", text: cut ? `${cut} cut-out` : `${c.w} × ${c.h}` },
+      c.modules ? { key: "dev", text: `${c.modules.length} module${c.modules.length === 1 ? "" : "s"}` } : c.part === "handle" ? { key: "dev", text: "–" } : dev ? { key: "dev", text: dev.name } : { key: "dev", text: "no device", unset: true },
+    ];
     return {
       id: k,
       title: c.label,
       ...(c.text ? { sub: c.text } : {}),
-      chips,
+      cells,
       ...(placed ? { side: "placed ✓", done: true } : {}),
       ...(k === picked ? { status: { text: "picked up", tone: "picked" } } : nextRow && key(nextRow) === k ? { status: { text: "next with Alt", tone: "next" } } : {}),
     };
@@ -188,7 +194,7 @@
   }
 </script>
 
-<Modal title={view === "detail" ? "Place detail" : "Place parts"} store="place-parts" width={view === "detail" ? 740 : 480} away={!!editor.gaPlace} {onclose}>
+<Modal title={view === "detail" ? "Place detail" : "Place parts"} store="place-parts" width={view === "detail" ? 740 : 600} away={!!editor.gaPlace} {onclose}>
   <!-- Tiled, it stays off a layout (v0.8 E380): greyed, and back to life on the layout's tile. -->
   {#if !page.ga}<p class="off">Pick a layout to place on</p>{/if}
   <div class="parts" class:greyed={!page.ga} inert={!page.ga}>
@@ -237,25 +243,25 @@
   {#if view !== "detail" && page.ga && !(view === "door-front" && page.ga.of)}
     <p class="count"><b>{KIND_NAME[view ?? "backplate"]}</b> {here.length} left of {total} <span class="other">{otherLeft}</span></p>
     <div class="bar">
-      <select bind:value={only} aria-label="Kind">
-        <option value="*">Every kind</option>
-        {#each kinds as k (k)}<option value={k}>{kindPlural(k)}</option>{/each}
-      </select>
-      <select bind:value={showAll} aria-label="Show">
-        <option value="left">Left to place</option>
-        <option value="all">All</option>
-      </select>
+      <!-- Its filters as chips with counts (v0.9 E458, as N1's windows' head: P2), in place of its drop-downs. -->
+      <span class="chips" role="group" aria-label="Show">
+        {#each [["", `All ${counts.all}`], ["left", `Left to place ${counts.left}`], ["placed", `Placed ${counts.placed}`], ["nodevice", `No device ${counts.nodevice}`]] as [k, label] (k)}
+          <button class="chip" class:on={filter === k} aria-pressed={filter === k} onclick={() => (filter = k as typeof filter)}>{label}</button>
+        {/each}
+      </span>
       <select bind:value={order} aria-label="Order">
         <option value="tag">By tag</option>
         <option value="label">By label</option>
         <option value="sheet">By sheet</option>
         <option value="size">Largest first</option>
       </select>
+      <!-- *Expand all* at its head (v0.9 E469, P24). -->
+      {#if listGroups.length}{@const ks = listGroups.map((g) => g.key)}{@const allF = ks.every((k) => !opened.includes(k))}<button class="small foldall" onclick={() => (opened = allF ? [...new Set([...opened, ...ks])] : opened.filter((k) => !ks.includes(k)))} title="Open every kind, or fold them all away">{allF ? "Expand all" : "Collapse all"}</button>{/if}
     </div>
     <div class="list" bind:this={listEl}>
-      <GroupedList groups={listGroups} picked={picked || null} onpick={onRow} bind:folded noun="parts" />
+      <GroupedList groups={listGroups} picked={picked || null} onpick={onRow} bind:opened noun="parts" columns={["Tag · label", "Colour", view === "door-front" || view?.startsWith("side") ? "Cut-out" : "Size", "Device"]} widths={["40px", "96px", "minmax(0, 120px)"]} />
       {#if !listGroups.length}
-        <p class="hint pad">{q ? `Nothing to place here matches “${q}”.` : showAll === "left" ? "Nothing more from the schematic goes on this sheet." : "Nothing from the schematic goes on this sheet."}</p>
+        <p class="hint pad">{q ? `Nothing to place here matches “${q}”.` : filter === "left" ? "Nothing more from the schematic goes on this sheet." : filter === "placed" ? "Nothing placed on this sheet yet." : filter === "nodevice" ? "Every part here has a device." : "Nothing from the schematic goes on this sheet."}</p>
       {/if}
     </div>
     <p class="foot">
@@ -311,12 +317,37 @@
   }
   .bar {
     display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     gap: 6px;
     margin-bottom: 6px;
   }
+  .foldall {
+    flex: none;
+    font-size: 12px;
+    padding: 2px 8px;
+  }
   .bar select {
-    flex: 1;
+    flex: none;
+    margin-left: auto;
+  }
+  /* Its chips (v0.9 E458), as the parent list's (P2): rounded, the one picked lit. */
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: center;
     min-width: 0;
+  }
+  .chip {
+    border-radius: 12px;
+    padding: 1px 9px;
+    font-size: 12px;
+  }
+  .chip.on {
+    border-color: var(--accent);
+    background: var(--picked);
+    color: var(--accent);
   }
   .list {
     max-height: 58vh;

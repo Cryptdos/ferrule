@@ -29,7 +29,8 @@
     }
     editor.newPlant = null;
     editor.designPick = { plant: ids };
-    editor.designFolded = editor.designFolded.filter((n) => n !== now.system);
+    // Its system opened, so it's seen (v0.9 E469: systems start folded).
+    if (!editor.designOpened.includes(now.system)) editor.designOpened = [...editor.designOpened, now.system];
     if (ids.length > 1) editor.flash(`${ids.length} plant added from ${from === "import" ? "the file" : "the template"}, picked`);
   }
   function done() {
@@ -38,7 +39,7 @@
     editor.newPlant = null;
     if (id) {
       editor.designPick = { plant: [id] };
-      editor.designFolded = editor.designFolded.filter((n) => n !== sys);
+      if (!editor.designOpened.includes(sys)) editor.designOpened = [...editor.designOpened, sys];
     }
   }
   function throwAway() {

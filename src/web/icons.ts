@@ -51,6 +51,8 @@ export const ICONS = {
   // A module moved along its rail (v0.9 E323): one place left, or right.
   left: '<path d="M14 6l-6 6 6 6"/>',
   right: '<path d="M10 6l6 6-6 6"/>',
+  // ↗, going straight to a thing where it's drawn (v0.9 E474).
+  goTo: '<path d="M7 17L17 7M9 7h8v8"/>',
   section: '<rect x="4" y="5" width="16" height="14" stroke-dasharray="3 2"/>',
   cloud:
     '<path d="M7 18a3 3 0 0 1-.5-6 4 4 0 0 1 7.7-2A3.5 3.5 0 0 1 18 13.5a2.5 2.5 0 0 1-.5 4.5z"/>',

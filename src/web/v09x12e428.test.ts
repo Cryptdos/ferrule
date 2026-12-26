@@ -16,7 +16,8 @@ describe("v0.9 E428: a list is one line where it's wide enough, wrapping where i
     const list = src("DesignList.svelte");
     expect(list).toContain('<div class="plist compact" class:shrink3={thirdShrinks}');
     expect(list).toContain("@container (min-width: 560px)");
-    expect(list).toContain("{#if shown.length}");
+    // Its headings stay while its groups are folded since v0.9 E475.
+    expect(list).toContain("{#if groups.length}");
     expect(list).not.toContain("prefs.compact");
   });
   test("the controller's list compact always: compact is the only good display there", () => {

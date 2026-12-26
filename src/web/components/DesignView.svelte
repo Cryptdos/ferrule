@@ -41,18 +41,36 @@
     }
   }
   let listW = $state(loadW());
+  /**
+   * Parts' grid's width (v0.9 E473): a width of its own, as its columns don't fit a list's, 760 px to start (mock-up 09),
+   * dragged by the same edge and kept on this machine apart from the lists'.
+   */
+  const GRID_KEY = "ferrule.partsGrid";
+  const GRID_LEAST = 480;
+  function loadGridW(): number {
+    try {
+      const v = Number(JSON.parse(localStorage.getItem(GRID_KEY) ?? "{}").w);
+      return Number.isFinite(v) && v >= GRID_LEAST ? v : 760;
+    } catch {
+      return 760;
+    }
+  }
+  let gridW = $state(loadGridW());
+  const parts = $derived(editor.designView === "parts");
   let row: HTMLDivElement | undefined = $state();
   function dragEdge(e: PointerEvent) {
     e.preventDefault();
     const left = row?.getBoundingClientRect().left ?? 0;
-    const most = () => Math.max(LIST_LEAST, (row?.clientWidth ?? 1200) - 420);
-    const move = (m: PointerEvent) => (listW = Math.round(Math.min(most(), Math.max(LIST_LEAST, m.clientX - left - 15))));
+    const least = parts ? GRID_LEAST : LIST_LEAST;
+    const most = () => Math.max(least, (row?.clientWidth ?? 1200) - 420);
+    const to = (m: PointerEvent) => Math.round(Math.min(most(), Math.max(least, m.clientX - left - 15)));
+    const move = (m: PointerEvent) => (parts ? (gridW = to(m)) : (listW = to(m)));
     // On the window while it's dragged, so the edge never loses the pointer as it moves under it.
     const up = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
       try {
-        localStorage.setItem(LIST_KEY, JSON.stringify({ w: listW }));
+        localStorage.setItem(parts ? GRID_KEY : LIST_KEY, JSON.stringify({ w: parts ? gridW : listW }));
       } catch {
         /* storage may be unavailable */
       }
@@ -62,7 +80,7 @@
   }
 </script>
 
-<div class="design" style:--design-list="{listW}px">
+<div class="design" style:--design-list="{listW}px" style:--parts-grid="{gridW}px">
   {#if editor.checkBack && !editor.open.checks}
     <!-- The finding Check's Show came from (v0.8 E348), beside the thing it picked, with Back. -->
     <div class="back {editor.checkBack.level}">
@@ -74,13 +92,13 @@
   {/if}
   <div class="vrow" bind:this={row}>
   <!-- The lists' bar's edge (v0.9 E318): dragged wider, its width kept on this machine. -->
-  {#if !(editor.designView === "equipment" && editor.plantGrid)}<div class="edge" role="separator" aria-orientation="vertical" aria-label="The list's width" title="Drag: the list wider or narrower" style:left="calc({listW}px + 12px)" onpointerdown={dragEdge}></div>{/if}
+  {#if !(editor.designView === "equipment" && editor.plantGrid)}<div class="edge" role="separator" aria-orientation="vertical" aria-label="The list's width" title="Drag: the list wider or narrower" style:left="calc({parts ? gridW : listW}px + 12px)" onpointerdown={dragEdge}></div>{/if}
   {#if editor.designView === "controller"}
     <div class="views one"><ControllerView {editor} actions={controllerActions} /></div>
   {:else if editor.designView === "network"}
     <div class="views one"><NetworkView {editor} listActions={networkActions} /></div>
   {:else if editor.designView === "parts"}
-    <div class="views equip">
+    <div class="views equip parts">
       <div class="panel list"><DevicesView {editor} actions={partsActions} /></div>
       <div class="panel page"><PartPage {editor} /></div>
     </div>
@@ -163,6 +181,10 @@
   /* Two columns (v0.8 E265, E292): the list and the page. */
   .views.equip {
     grid-template-columns: var(--design-list, 360px) minmax(0, 1fr);
+  }
+  /* Parts' grid (v0.9 E473): a width of its own, the picked part's device at its right. */
+  .views.equip.parts {
+    grid-template-columns: var(--parts-grid, 760px) minmax(0, 1fr);
   }
   /* The plant as a grid (v0.9 E419): the whole width. */
   .views.equip.wide {

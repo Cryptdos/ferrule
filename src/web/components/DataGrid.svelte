@@ -29,7 +29,8 @@
     id: string;
     n?: number;
     cells: Record<string, GCell>;
-    mark?: { level: "error" | "warning"; n: number; title: string };
+    /** `dot`: the little dot E468 puts by a setting Check warns of, in place of a count (Parts' grid, v0.9 E473). */
+    mark?: { level: "error" | "warning"; n: number; title: string; dot?: boolean };
     fold?: { open: boolean };
     /** One of a set's rows, under its set's. */
     indent?: boolean;
@@ -37,7 +38,7 @@
   /** A group under its heading (or none, not grouped), and the empty row at its foot. */
   export interface GGroup {
     key: string;
-    head?: { label: string; sub: string };
+    head?: { label: string; sub: string; right?: { text: string; level: "warning" | "error" } };
     folded?: boolean;
     rows: GRow[];
     /** The empty row at its foot (v0.9 E419): its words, and the columns it takes, each with what it's for. */
@@ -47,6 +48,8 @@
     key: string;
     label: string;
     w: number;
+    /** A drop-down column (Parts' *Device*, v0.9 E473, mock-up 09): each cell it can be set in shows its ▾. */
+    drop?: boolean;
   }
   export interface GChoices {
     head?: string;
@@ -74,7 +77,7 @@
    * picked rows to `onduplicate`. Read only (`readonly`, E424), it picks and copies, and edits nothing. What each cell
    * says, takes and does is its owner's: the plant grid's, the network's.
    */
-  import { tick, type Snippet } from "svelte";
+  import { tick, untrack, type Snippet } from "svelte";
   import { held, ctrlHeld, type KeyRow } from "../keys";
   import TypeBadge from "./TypeBadge.svelte";
   import Swatch from "./Swatch.svelte";
@@ -102,6 +105,7 @@
     onpick,
     ongo,
     copied,
+    markHead = "",
   }: {
     groups: GGroup[];
     cols: GCol[];
@@ -138,6 +142,8 @@
     ongo?: (row: GRow) => void;
     /** What a copy says it copied, where the owner says it (the Table's, v0.9 E477); else a spreadsheet's lines. */
     copied?: (rows: number, cells: number) => string;
+    /** Its mark's column named (Parts' *Check*, v0.9 E473); else unnamed. */
+    markHead?: string;
   } = $props();
 
   type Line = { kind: "head"; g: GGroup } | { kind: "row"; g: GGroup; r: GRow; i: number } | { kind: "empty"; g: GGroup; i: number };
@@ -160,7 +166,9 @@
    * number's and the mark's as they are. Narrower, it scrolls sideways at its columns' own widths.
    */
   let boxW = $state(0);
-  const scale = $derived(boxW > 0 && total > 0 ? Math.max(1, (boxW - 48 - 28) / total) : 1);
+  /** The mark's column: wider where it's named (v0.9 E473). */
+  const markW = $derived(markHead ? 44 : 28);
+  const scale = $derived(boxW > 0 && total > 0 ? Math.max(1, (boxW - 48 - markW) / total) : 1);
   const widthOf = (c: GCol) => Math.floor(c.w * scale);
   const shownTotal = $derived(cols.reduce((a, c) => a + widthOf(c), 0));
 
@@ -224,6 +232,69 @@
     if (c.left < b.left + 48) box.scrollLeft -= b.left + 48 - c.left;
     else if (c.right > b.right) box.scrollLeft += c.right - b.right;
   }
+  /** A row picked by its id from outside the grid (a part picked by Check's *Show*, v0.9 E473): its first cell, in view. */
+  export function pickRow(id: string) {
+    const i = nav.findIndex((l) => l.kind === "row" && l.r.id === id);
+    if (i >= 0) pick(i, 0);
+  }
+  /**
+   * Rows picked by their ids from outside the grid (Parts' *Like these*, v0.9 E473): each row whole, rows next to each
+   * other one range, as a drag down them would, the rest as Ctrl and a drag adds them.
+   */
+  export function pickRows(ids: string[]) {
+    const want = new Set(ids);
+    const rs: Range[] = [];
+    nav.forEach((l, i) => {
+      if (l.kind !== "row" || !want.has(l.r.id)) return;
+      const last = rs[rs.length - 1];
+      if (last && last.i1 === i - 1) last.i1 = i;
+      else rs.push({ i0: i, i1: i, c0: 0, c1: cols.length - 1 });
+    });
+    const end = rs.pop();
+    if (!end) return;
+    more = rs;
+    anchor = { i: end.i0, c: 0 };
+    at = { i: end.i1, c: cols.length - 1 };
+    void tick().then(inView);
+  }
+  /**
+   * The pick stays on its rows as the lines change (v0.9 E473: Parts' right section is the row picked): a group folded or
+   * opened above it, a sort, a row given a device that moves it. Its rows are found again by their ids; one gone (folded
+   * away, deleted) lets the pick go, rather than landing on whatever row has its place now.
+   */
+  const lineId = (l: Line) => (l.kind === "row" ? `r:${l.r.id}` : l.kind === "empty" ? `e:${l.g.key}` : "");
+  let lastIds: string[] = [];
+  $effect.pre(() => {
+    const ids = nav.map(lineId);
+    untrack(() => {
+      const was = lastIds;
+      lastIds = ids;
+      if (!was.length || (was.length === ids.length && was.every((x, k) => x === ids[k]))) return;
+      const to = (i: number) => ids.indexOf(was[i] ?? "\u0000");
+      if (edit) {
+        const i = to(edit.i);
+        edit = i < 0 ? null : { ...edit, i };
+      }
+      if (!at) return;
+      const i = to(at.i);
+      if (i < 0) {
+        at = null;
+        anchor = null;
+        more = [];
+        return;
+      }
+      at = { ...at, i };
+      if (anchor) {
+        const a = to(anchor.i);
+        anchor = a < 0 ? null : { ...anchor, i: a };
+      }
+      more = more.flatMap((r) => {
+        const i0 = to(r.i0);
+        const i1 = to(r.i1);
+        return i0 < 0 || i1 < 0 ? [] : [{ ...r, i0: Math.min(i0, i1), i1: Math.max(i0, i1) }];
+      });
+    });
+  });
   /** Every cell picked (the Table's *Pick all*, v0.9 E425), as Ctrl+A would in a spreadsheet. */
   export function pickAll() {
     if (!nav.length) return;
@@ -318,10 +389,13 @@
     const cs = cols.filter((_, k) => ranges.some((r) => k >= r.c0 && k <= r.c1)).map((c) => c.key);
     return { rows: rows.map((l) => ({ row: l.r, group: l.g })), cols: cs };
   }
+  // Said only when what's picked changes (v0.9 E473): what its owner reads as it's told isn't followed too, or a change
+  // the owner makes (Parts' *Like these*) would say the old pick again and undo itself.
   $effect(() => {
     void ranges;
     void nav;
-    if (onpick) onpick(picked());
+    const p = picked();
+    untrack(() => onpick?.(p));
   });
   const plainCopy = (p: GPick) => p.rows.map((x) => p.cols.map((c) => (x.row.cells[c]?.text ?? "").replace(/[\t\n]/g, " ")).join("\t")).join("\n");
   const active = () => !!box && !edit && box === document.activeElement;
@@ -452,17 +526,17 @@
   <div class="gcol">
     <!-- Nothing in it is dragged as words (v0.9 E467): a drag picks cells. -->
     <div class="scroll" bind:this={box} bind:clientWidth={boxW} tabindex="0" role="grid" aria-label="{label}: arrows move{readonly ? ', Ctrl+C copies' : ', Enter edits'}" aria-readonly={readonly} aria-rowcount={nav.length} onkeydown={onKey} ondragstart={(e) => e.preventDefault()}>
-      <table style:width="{48 + shownTotal + 28}px">
+      <table style:width="{48 + shownTotal + markW}px">
         <colgroup>
           <col style:width="48px" />
           {#each cols as c (c.key)}<col style:width="{widthOf(c)}px" />{/each}
-          <col style:width="28px" />
+          <col style:width="{markW}px" />
         </colgroup>
         <thead>
           <tr>
             <th class="n"></th>
             {#each cols as c (c.key)}<th>{c.label}</th>{/each}
-            <th></th>
+            <th class="mh">{markHead}</th>
           </tr>
         </thead>
         <tbody>
@@ -473,6 +547,8 @@
                   <span class="fold">{l.g.folded ? "▸" : "▾"}</span>
                   <strong>{l.g.head!.label}</strong>
                   {#if l.g.head!.sub}<span class="sub"> · {l.g.head!.sub}</span>{/if}
+                  <!-- What's left in it, at the heading's right (Parts', v0.9 E473, as its list's heading had it). -->
+                  {#if l.g.head!.right}<span class="gright" class:error={l.g.head!.right.level === "error"}>{l.g.head!.right.text}</span>{/if}
                 </td>
               </tr>
             {:else if l.kind === "row"}
@@ -524,6 +600,8 @@
                       {:else if cell.swatch}<span class="t sw"><Swatch code={cell.swatch} /> {cell.text}</span>
                       {:else}<span class="t">{cell.text}</span>{/if}
                       {#if cell.go}<button type="button" class="go" title={cell.go} aria-label={cell.go} onpointerdown={(e) => e.stopPropagation()} onclick={(e) => (e.stopPropagation(), ongo?.(l.r))}>↗</button>{/if}
+                      <!-- A drop-down cell's ▾ (v0.9 E473): pressed, its list opens, as a double-click or Enter does. -->
+                      {#if c.drop && canEdit(l, c.key)}<button type="button" class="dd" tabindex="-1" aria-label="{c.label}: its list" title="Its list" onclick={(e) => (e.stopPropagation(), void startEdit())}>▾</button>{/if}
                     {/if}
                     {#if isAt && cell.wrong && !edit}
                       <!-- A wrong value kept as typed (v0.9 E419): what's wrong, and what's meant to use. -->
@@ -535,7 +613,7 @@
                     {/if}
                   </td>
                 {/each}
-                <td class="mark">{#if l.r.mark}<span class="pt-dot {l.r.mark.level}" title={l.r.mark.title}>{l.r.mark.n}</span>{/if}</td>
+                <td class="mark">{#if l.r.mark?.dot}<span class="cdot" class:err={l.r.mark.level === "error"} title={l.r.mark.title} aria-label={l.r.mark.level === "error" ? "Check finds an error" : "Something to do"}></span>{:else if l.r.mark}<span class="pt-dot {l.r.mark.level}" title={l.r.mark.title}>{l.r.mark.n}</span>{/if}</td>
               </tr>
             {:else}
               <!-- The empty row at a group's foot (v0.9 E419): what it takes, by column; never copied. -->
@@ -626,6 +704,12 @@
     align-items: center;
     gap: 4px;
   }
+  /* Its mark's column's name, where it has one (v0.9 E473): over the marks, small. */
+  th.mh {
+    padding: 5px 0;
+    text-align: center;
+    font-size: 11px;
+  }
   td.n,
   th.n {
     text-align: right;
@@ -684,6 +768,13 @@
   }
   .ghead .sub {
     color: var(--text-3);
+  }
+  .ghead .gright {
+    float: right;
+    color: var(--warn);
+  }
+  .ghead .gright.error {
+    color: var(--error);
   }
   .empty td {
     color: var(--text-3);
@@ -811,6 +902,34 @@
     text-align: center;
     padding: 0;
     overflow: visible;
+  }
+  /* The little dot (v0.9 E468's, on Parts' rows since E473): a warning amber, an error red. */
+  .mark .cdot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--warn);
+    vertical-align: middle;
+  }
+  .mark .cdot.err {
+    background: var(--error);
+  }
+  /* A drop-down cell's ▾ (v0.9 E473): at its right, faint till its row's hovered. */
+  td.cell .dd {
+    float: right;
+    border: 0;
+    background: none;
+    padding: 0 2px;
+    margin: 0;
+    font-size: 10px;
+    line-height: inherit;
+    color: var(--text-3);
+    cursor: pointer;
+  }
+  tr.row:hover td.cell .dd,
+  td.cell.at .dd {
+    color: var(--text-2);
   }
   /* Check's mark on its row (R36), the shared `pt-dot` (v0.9 E382): its size here. */
   .mark .pt-dot {

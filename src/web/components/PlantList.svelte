@@ -76,6 +76,11 @@
   $effect(() => {
     editor.plantGrid = prefs.grid;
   });
+  /** From the grid to a plant's page (v0.9 E472): *List*, as its button would, then the plant picked, as *Show* picks. */
+  function openPage(id: string) {
+    setPrefs({ grid: false });
+    editor.designPick = { plant: [id] };
+  }
   function setPrefs(p: Partial<Prefs>) {
     prefs = { ...prefs, ...p };
     savePrefs();
@@ -104,8 +109,9 @@
   /** The grid's columns shown: *Tag* always; *System* only where it isn't grouped by, as its value heads each group. */
   const gridCols = $derived(prefs.cols.filter((c) => !(c === "system" && prefs.group)));
   const systems = $derived(editor.project.systems ?? []);
-  const folded = (k: string) => editor.designFolded.includes(k);
-  const fold = (k: string) => (editor.designFolded = folded(k) ? editor.designFolded.filter((n) => n !== k) : [...editor.designFolded, k]);
+  // Every system folded when Design opens (v0.9 E469, P24), each opened by hand staying so: the opened ones are kept.
+  const folded = (k: string) => !editor.designOpened.includes(k);
+  const fold = (k: string) => (editor.designOpened = folded(k) ? [...editor.designOpened, k] : editor.designOpened.filter((n) => n !== k));
 
   function pick(e: MouseEvent, id: string) {
     // A new plant being set up (v0.8 E348): another picked ends it, one made kept in the list, none made nothing.
@@ -325,7 +331,8 @@
 </script>
 
 {#snippet gridBody()}
-  <PlantGrid {editor} groups={gridGroups} grouped={prefs.group} cols={gridCols} {folded} onfold={fold} />
+  <!-- A plant's tag's ↗ (v0.9 E472): the list, that plant picked and its page open, its group unfolded by the pick. -->
+  <PlantGrid {editor} groups={gridGroups} grouped={prefs.group} cols={gridCols} {folded} onfold={fold} onopen={openPage} />
 {/snippet}
 
 <!-- On the one parent list (v0.9 E383), as Parts' is: its head, search, chips and rows are DesignList's; the
@@ -350,7 +357,7 @@
   onsort={(k) => sortBy(k as PlantSort)}
   {folded}
   onfold={fold}
-  onfoldall={(ks, f) => (editor.designFolded = f ? [...new Set([...editor.designFolded, ...ks])] : editor.designFolded.filter((k) => !ks.includes(k)))}
+  onfoldall={(ks, f) => (editor.designOpened = f ? editor.designOpened.filter((k) => !ks.includes(k)) : [...new Set([...editor.designOpened, ...ks])])}
   onrow={(e, r) => pick(e, r.key)}
   ontick={(r) => tick(r.key)}
   ontickall={tickGroup}

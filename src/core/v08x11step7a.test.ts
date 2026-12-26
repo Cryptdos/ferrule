@@ -86,7 +86,7 @@ describe("E279: with no device, the Devices window; no *Set on its device*", () 
     // Its space kept (v0.9 E58): Svelte dropped the one first inside {#if}.
     expect(markup(web("components/PointSetUp.svelte"))).toContain('{#if pdev}{" "}Set on its device.');
   });
-  test("a part's page with no device", () => {
-    expect(web("components/PartPage.svelte")).toContain("onclick={() => editor.openDevices([])}");
+  test("a part's page with no device (its device's card at Parts' right since v0.9 E473)", () => {
+    expect(web("components/PartDevice.svelte")).toContain("onclick={() => editor.openDevices([])}");
   });
 });

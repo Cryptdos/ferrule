@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Opened } from "../opened.svelte";
   import { listKeys, revealPicked, onHead } from "../listkeys";
   import { tick as settled, untrack, type Snippet } from "svelte";
   /**
@@ -140,9 +141,9 @@
    * *Controller: set-up and channels*, and shown too with nothing picked (E67's overview, which it now is).
    */
   const ctrlPage = $derived(!editor.designPick.plant.length && editor.designPick.slot === undefined);
-  /** Its folded controllers (v0.9 E312): the header folds its rows away. */
-  let ctrlFolded: string[] = $state([]);
-  const foldCtrl = (id: string) => (ctrlFolded = ctrlFolded.includes(id) ? ctrlFolded.filter((x) => x !== id) : [...ctrlFolded, id]);
+  /** Its controllers opened (v0.9 E312, E469: the header folds its rows away; every one folded as it opens, P24). */
+  const ctrlOpen = new Opened();
+  const foldCtrl = ctrlOpen.toggle;
   /** The module the page shows (v0.8 E348): the one picked, or the one whose channel is. */
   const shown = $derived.by(() => {
     const id = editor.designPick.plant[0];
@@ -206,7 +207,7 @@
       // Its controller unfolded first, if it's folded (E312).
       const m = pick.plant.length === 1 ? editor.project.plant.find((p) => p.id === pick.plant[0] && !!p.module) : undefined;
       const c = m ? controllers.find((x) => x.slots.some((s) => s.module === m.id)) : pick.controller ? controllers.find((x) => x.id === pick.controller) : undefined;
-      if (c && ctrlFolded.includes(c.id)) foldCtrl(c.id);
+      if (c) ctrlOpen.open(c.id);
       // *Check* hiding its row is cleared, saying so (v0.9 E336, ruled 22 Dec 2026).
       if (m && onlyCheck && !flags.has(m.id)) {
         onlyCheck = false;
@@ -237,6 +238,8 @@
       <div class="chiprow" role="group" aria-label="Show">
         <button class="chip" class:on={!onlyCheck} onclick={() => (onlyCheck = false)}>All</button>
         <button class="chip" class:on={onlyCheck} onclick={() => (onlyCheck = true)} title="The modules Check flags">Check {flaggedMods}</button>
+        <!-- *Expand all* at its head (v0.9 E469, P24), as every grouped list has. -->
+        {#if controllers.length}{@const ids = controllers.map((c) => c.id)}<span class="grow"></span><button class="small foldall" onclick={() => ctrlOpen.all(ids, !ctrlOpen.allFolded(ids))} title="Open every controller, or fold them all away">{ctrlOpen.allFolded(ids) ? "Expand all" : "Collapse all"}</button>{/if}
       </div>
       <div class="urow" class:some={left.length > 0} title="Drag a point here to take it off its channel">
         <span><strong>Unallocated</strong><span class="dim">&nbsp;· drag here to take off</span></span>
@@ -269,10 +272,10 @@
       {#each controllers as c (c.id)}
         {@const mods = modulesOf(editor.project, c)}
         <!-- Its header folds and unfolds it (v0.9 E312, as a system's, E307), no longer a hidden button to its page. -->
-        <div class="crow ghead" role="button" tabindex="-1" aria-expanded={!ctrlFolded.includes(c.id)} title={ctrlFolded.includes(c.id) ? "Show its modules" : "Fold it away"} onclick={onHead(() => foldCtrl(c.id))} onkeydown={() => {}}>
-          <span class="fold" aria-hidden="true">{ctrlFolded.includes(c.id) ? "▸" : "▾"}</span> {controllerTag(editor.project, c)} {c.description || "Controller"} · {c.slots.length} module{c.slots.length === 1 ? "" : "s"}
+        <div class="crow ghead" role="button" tabindex="-1" aria-expanded={!ctrlOpen.folded(c.id)} title={ctrlOpen.folded(c.id) ? "Show its modules" : "Fold it away"} onclick={onHead(() => foldCtrl(c.id))} onkeydown={() => {}}>
+          <span class="fold" aria-hidden="true">{ctrlOpen.folded(c.id) ? "▸" : "▾"}</span> {controllerTag(editor.project, c)} {c.description || "Controller"} · {c.slots.length} module{c.slots.length === 1 ? "" : "s"}
         </div>
-        {#if !ctrlFolded.includes(c.id)}
+        {#if !ctrlOpen.folded(c.id)}
         <!-- The one way to its page (v0.9 E312; *Overview* before): its set-up, in place, and every module's channels. -->
         <div class="mrow ov" role="button" tabindex="-1" class:picked={ctrlPage} onclick={() => (editor.designPick = { plant: [], controller: c.id })} onkeydown={() => {}} title="Its description and module views, and every module's channels side by side">
           <strong>Controller: set-up and channels</strong>
@@ -620,6 +623,11 @@
     gap: 4px;
     padding: 6px 12px;
     border-bottom: 1px solid var(--line);
+  }
+  .foldall {
+    flex: none;
+    font-size: 12px;
+    padding: 2px 8px;
   }
   .chip {
     border: 1px solid var(--line);

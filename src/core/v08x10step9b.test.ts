@@ -5,13 +5,16 @@ import { readFileSync } from "node:fs";
 const win = readFileSync(new URL("../web/components/DevicesWindow.svelte", import.meta.url), "utf8");
 
 describe("E266: a list and a page", () => {
-  test("the list: tabs, find, kind, filters Not used and Something not set, sort by name or most used, Collapse all", () => {
+  test("the list: tabs, find, kind, filters Not used, With a warning and Something not set, no Sort by (v0.9 E470), Expand all", () => {
     expect(win).toContain('<div class="list">');
     expect(win).toContain('{ v: "unused", label: "Not used" }');
-    expect(win.match(/\{ v: "unset", label: "Something not set" \}/g)?.length).toBe(2);
-    // *Sort by* and *Collapse all* are the parent list's since v0.9 E415.
-    expect(win).toContain('{ key: "used", label: "Most used"');
-    expect(win).toContain("onfoldall={(ks, f) => (folded = f ? [...ks] : [])}");
+    // Starting a row of its own since v0.9 E470, *With a warning* in one row with All, Used and Not used.
+    expect(win.match(/\{ v: "unset", label: "Something not set", br: true \}/g)?.length).toBe(2);
+    expect(win).toContain('{ v: "warn", label: "With a warning" }');
+    // *Collapse all* is the parent list's since v0.9 E415; its *Sort by* went with v0.9 E470.
+    expect(win).not.toContain('label: "Most used"');
+    // Every kind folded as it opens since v0.9 E469 (P24).
+    expect(win).toContain("onfoldall={open.all}");
   });
   test("each line says what its kind says and how many use it", () => {
     // Its chips since v0.8 E290; through the list it shares with Place parts since E315.

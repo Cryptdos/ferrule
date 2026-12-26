@@ -13,6 +13,7 @@
   import { plantLabel } from "../../core/model";
   import { PANEL_GROUP, PLANT_COLS, addFromEmpty, cellOf, copyRows, meantWord, optionsOf, pasteRows, rowsOfPlant, setCell, termSets, type PCol, type PRow } from "../../core/plantgrid";
   import { keepDescription } from "../../core/descfromtag";
+  import { aType } from "../../core/points";
   import type { RawRow } from "../../core/review";
   import { KEYS, type KeyRow } from "../keys";
   import type { Editor } from "../editor.svelte";
@@ -28,6 +29,7 @@
     cols,
     folded,
     onfold,
+    onopen,
   }: {
     editor: Editor;
     /** The plant shown, filtered and sorted: a group a system, or one group of them all where it isn't grouped. */
@@ -37,6 +39,8 @@
     cols: PCol[];
     folded: (key: string) => boolean;
     onfold: (key: string) => void;
+    /** A plant's page opened from its tag's ↗ (v0.9 E472): Equipment's *List*, that plant picked. */
+    onopen?: (plantId: string) => void;
   } = $props();
 
   const plantOf = (id: string) => editor.project.plant.find((p) => p.id === id);
@@ -53,7 +57,8 @@
         text: x.text,
         ...(x.grey ? { grey: true } : {}),
         ...(x.worked ? { worked: true } : {}),
-        ...(r.first && c.key === "tag" ? { strong: true } : {}),
+        // Its tag a link to its page (v0.9 E472, ruled 17:02, on mock-up 14): on its first row, as its tag's bold there.
+        ...(r.first && c.key === "tag" ? { strong: true, ...(onopen ? { go: "Open its page" } : {}) } : {}),
         ...(x.wrong ? { wrong: { ...x.wrong, ...(x.wrong.meant ? { meantWord: meantWord(x.text, x.wrong.meant) } : {}) } } : {}),
         ...(c.key === "type" ? { badge: x.text } : {}),
       };
@@ -101,7 +106,8 @@
       const type = row.cells.type?.text;
       const kind = row.cells.kind?.text;
       return {
-        head: `Terminals · the sets for ${type ? `an ${type}` : "it"}${kind ? `, ${kind.toLowerCase()}` : ""}`,
+        // Its article by its type (v0.9 E471): *a PWR*, *an AI* (it read *an PWR*).
+        head: `Terminals · the sets for ${type ? aType(type) : "it"}${kind ? `, ${kind.toLowerCase()}` : ""}`,
         list: termSets(q.form),
         // *Set up its terminals…* at its foot (18:38), opening the point's fly-out over the grid.
         extra: { text: "Set up its terminals…", says: "its fly-out", run: () => r.point && ((editor.pointTab = "setup"), (fly = { plant: r.plant, point: r.point })) },
@@ -174,6 +180,7 @@
   {copy}
   {onpaste}
   {onduplicate}
+  ongo={(row) => onopen?.(prow(row).plant)}
   {footKeys}
   count="{total.plant} plant · {total.points} point{total.points === 1 ? '' : 's'} · {total.systems} system{total.systems === 1 ? '' : 's'}"
   flash={(s) => editor.flash(s)}

@@ -28,14 +28,17 @@ describe("E336: the pick brought into sight", () => {
   test("every Design list: the pick, not the folds, sets it off; its group unfolded first", () => {
     // Equipment's and Parts' scroll box is their parent list's since v0.9 E383, bound through it.
     expect(src("DesignList.svelte").includes("bind:this={scrollBox}")).toBe(true);
-    for (const f of ["PlantList.svelte", "DevicesView.svelte", "ControllerView.svelte", "NetworkView.svelte"]) {
+    // Parts is a grid since v0.9 E473: its row picked there, the grid bringing it into view.
+    expect(src("DevicesView.svelte").includes("void settled().then(() => grid?.pickRow(key));")).toBe(true);
+    for (const f of ["PlantList.svelte", "ControllerView.svelte", "NetworkView.svelte"]) {
       const s = src(f);
       expect(s.includes("bind:this={scrollBox}") || s.includes("bind:scrollBox")).toBe(true);
       expect(s.includes("void settled().then(() => revealPicked(scrollBox))")).toBe(true);
       expect(s.includes("untrack(")).toBe(true);
     }
     expect(src("PlantList.svelte").includes("if (g && one && folded(gk)) fold(gk);")).toBe(true);
-    expect(src("DevicesView.svelte").includes("if (g && folded.includes(g)) fold(g);")).toBe(true);
-    expect(src("NetworkView.svelte").includes("if (k && listFolded.includes(k)) foldList(k);")).toBe(true);
+    // Every group folded to start since v0.9 E469 (P24): the pick opens its group.
+    expect(src("DevicesView.svelte").includes("if (g) open.open(g);")).toBe(true);
+    expect(src("NetworkView.svelte").includes("if (k) listOpen.open(k);")).toBe(true);
   });
 });

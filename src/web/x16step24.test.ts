@@ -12,7 +12,7 @@ describe("v0.8 E350: the Supplies window as a list and a page", () => {
     expect(src).toContain('title="Built in: nothing to set up"');
     expect(src).toContain("Supplies · {editor.project.supplies.length}");
     // Its lines under its name since v0.9 E417, each its swatch, its name and its number, where they were dots.
-    expect(src).toMatch(/linesOf\(s\.id\) as d, i \(d\.id\)}.*<Swatch code=\{d\.colour\}/);
+    expect(src).toMatch(/linesOf\(s\.id\) as d \(d\.id\)}.*<Swatch code=\{d\.colour\}/);
     expect(src).toContain(">+ New supply</button>");
   });
   test("a page: its head line, Set up inline, ··· Delete supply, Conductors as a card with its ?", () => {

@@ -13,20 +13,20 @@ describe("v0.9 E416: Check's search and its kinds", () => {
     expect(dlg).toContain("if (sheet && sheetOf(f) === Number(sheet[1])) return true;");
     expect(dlg).toContain("return f.message.toLowerCase().includes(t);");
   });
-  test("its seven kinds as chips, their counts following the search and the level (P2)", () => {
+  test("its seven kinds, their counts following the search and the level (P2): a list at its left since v0.9 E463", () => {
     expect(CHECK_GROUP_NAMES).toEqual(["Wiring", "Numbering and tags", "Supplies and loads", "Devices", "Plant and controller", "Network", "Panel"]);
     expect(dlg).toContain("const leveled = $derived(kind === \"all\" ? searched : searched.filter((f) => f.level === kind));");
-    expect(dlg).toContain("leveled.filter((f) => (f.group ?? groupOf(f)) === n).length");
-    expect(dlg).toContain('{#each CHECK_GROUP_NAMES as n (n)}');
-    expect(dlg).toContain(">All kinds</button>");
+    expect(dlg).toContain("return CHECK_GROUP_NAMES.map((n) => ({ key: n, name: n, n: leveled.filter((f) => kindOf(f) === n).length }));");
+    expect(dlg).toContain('<span class="name">All</span>');
     // One picked at a time; one that's emptied goes back to all, as a level does.
-    expect(dlg).toContain("if (pickedKind && !kindCounts[pickedKind]) pickedKind = \"\";");
+    expect(dlg).toContain("if (only && !side.some((x) => x.key === only && x.n > 0)) only = \"\";");
   });
   test("its levels as before, and what's left said", () => {
     for (const k of ['["error", "Errors"]', '["warning", "Warnings"]', '["info", "Info"]']) expect(dlg).toContain(k);
-    expect(dlg).toContain("{#if kind !== \"all\" || pickedKind || q.trim()}<span class=\"showing\">Showing {findings.length} of {all.length}</span>{/if}");
+    expect(dlg).toContain("{#if kind !== \"all\" || only || q.trim()}<span class=\"showing\">Showing {findings.length} of {all.length}</span>{/if}");
     expect(dlg).toContain("Nothing found for “{q.trim()}”");
     // The headings by kind still fold, with their counts.
-    expect(dlg).toContain('<button class="fold" aria-expanded={!folded[g.name]}');
+    // Folded as the window opens since v0.9 E469 (P24).
+    expect(dlg).toContain('<button class="fold" aria-expanded={!open.folded(g.key)} onclick={() => open.toggle(g.key)}>');
   });
 });

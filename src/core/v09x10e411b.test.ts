@@ -22,12 +22,10 @@ describe("v0.9 E411: Design's Parts, a row a strip", () => {
   test("on two rails, both said", () => {
     expect(stripPlacedSaid({ strip: "X1", numbers: 17, placed: 15, rails: [3, 5].map((no) => ({ no }) as never) })).toBe("15 of 17 placed, rails 3 and 5");
   });
-  test("the list: a Terminal strips group, never ticked, Terminals… in its device's place; its page", () => {
+  test("the grid (v0.9 E473): a Terminal strips group, no device in its device's place; its page with Terminals…", () => {
     const list = src("../web/components/DevicesView.svelte");
-    expect(list).toContain('key: "strips",');
-    expect(list).toContain("tickable: false,");
-    expect(list).toContain("<span class=\"gname\">Terminal strips ({stripsShown.length})</span>");
-    expect(list).toContain("onclick={(e) => { e.stopPropagation(); openStrip(s); }}>Terminals…</button>");
+    expect(list).toContain('key: "strips", head: { label: `Terminal strips (${stripsShown.length})`');
+    expect(list).toContain('device: { text: "–", faint: true, title: "No device: its blocks are set up in the Terminals window" }');
     const page = src("../web/components/PartPage.svelte");
     expect(page).toContain('<span class="pt-sub">Terminal strip · {stripPlacedSaid(s)}</span>');
     expect(page).toContain("editor.openStrips(s.rails[0]?.page.id ?? \"\", s.rails[0]?.rail.id ?? \"\", s.strip)");
