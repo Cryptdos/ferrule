@@ -157,12 +157,13 @@
       {:else}
         {@const which = picked}
         {@const rows = panelRows(editor.project, which)}
+        {@const shownTitle = `Ticked, a ${which === "build" ? "Build notes" : "Panel data"} table on a sheet shows it; unticked, it keeps what it's set to and isn't printed`}
         {@const setRow = (key: string, patch: { on?: boolean; value?: string; name?: string; rest?: string }) =>
           setRows(which, rows.map((r) => (r.key === key ? { ...r, ...patch } : r)), patch.value !== undefined || patch.name !== undefined || patch.rest !== undefined ? `pd:${which}:${key}` : undefined)}
         <div class="card">
           <div class="chead">
             <strong>{which === "build" ? "Build notes" : "Panel data"}</strong><span class="dim">{rows.filter((r) => r.on).length} shown</span>
-            <span class="q" title="Every value is typed by you, but the panel's own (v0.9 E457): its enclosure's size, its mounting frame, its gland plate and its weather protection are set in their rows here, in either set, and shape the panel. Ferrule fills none of the rest in and checks none. A Panel data table on a sheet shows these, headed {which === 'build' ? 'BUILD NOTES' : 'PANEL DATA'}">?</span>
+            <span class="q" title="Every value is typed by you, but the panel's own (v0.9 E457): its enclosure's size, its mounting frame, its gland plate and its weather protection are set in their rows here, in either set, and shape the panel. Ferrule fills none of the rest in and checks none. A row is set whether it's ticked or not: a Panel data table on a sheet shows the ticked ones, headed {which === 'build' ? 'BUILD NOTES' : 'PANEL DATA'}">?</span>
             <span class="grow"></span>
             <button onclick={() => setRows(which, addPanelDataRow(rows))}>+ Row</button>
           </div>
@@ -171,12 +172,12 @@
             {#each rows as r, i (r.key)}
               {#if r.own}
                 <label class="pdrow" title="A row of your own">
-                  <input type="checkbox" checked={r.on} onchange={(e) => setRow(r.key, { on: e.currentTarget.checked })} />
+                  <input type="checkbox" checked={r.on} title={shownTitle} onchange={(e) => setRow(r.key, { on: e.currentTarget.checked })} />
                   <input class="pdownname" value={r.name} placeholder="Its name" onchange={(e) => setRow(r.key, { name: e.currentTarget.value })} />
                 </label>
               {:else}
                 <label class="pdrow" title={r.name}>
-                  <input type="checkbox" checked={r.on} onchange={(e) => setRow(r.key, { on: e.currentTarget.checked })} />
+                  <input type="checkbox" checked={r.on} title={shownTitle} onchange={(e) => setRow(r.key, { on: e.currentTarget.checked })} />
                   <span class="pdname">{r.name}</span>
                 </label>
               {/if}
@@ -202,7 +203,8 @@
                 </span>
               {:else}
               <!-- The key its locks take (v0.9 E191): picked from the list, or typed. -->
-              <input class="pdvalue" value={r.value} placeholder={r.example} disabled={!r.on} list={r.key === "lock" ? "ferrule-lock-keys" : undefined} title={r.key === "lock" ? "The key its locks take: pick one, or type your own. One from the list is on the lock in the 3D view; anything else is a plain round lock" : undefined} onchange={(e) => setRow(r.key, { value: e.currentTarget.value })} />
+              <!-- Set whether it's ticked or not (v0.9 E489, ruled 26 Dec 2026, 07:36): its tick says only whether it's printed. -->
+              <input class="pdvalue" value={r.value} placeholder={r.example} list={r.key === "lock" ? "ferrule-lock-keys" : undefined} title={r.key === "lock" ? "The key its locks take: pick one, or type your own. One from the list is on the lock in the 3D view; anything else is a plain round lock" : undefined} onchange={(e) => setRow(r.key, { value: e.currentTarget.value })} />
               {/if}
               <span class="pdmove">
                 <button title="Move it up" disabled={i === 0} onclick={() => setRows(which, movePanelDataRow(rows, r.key, -1))}>↑</button>
