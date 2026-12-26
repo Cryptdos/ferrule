@@ -10,7 +10,7 @@
    */
   import type { Project } from "../../core/model";
   import type { Editor } from "../editor.svelte";
-  import { held } from "../keys";
+  import { ctrlHeld, held } from "../keys";
   import Icon from "./Icon.svelte";
   import Modal from "./Modal.svelte";
   import PropGrid from "./PropGrid.svelte";
@@ -161,6 +161,23 @@
     if (apply((p) => removeStripPieces(p, at().page, at().rail, strip, ids))) {
       const next = rows.slice(i + 1).map(pieceOf).find((x) => x && !ids.includes(x)) ?? rows.slice(0, i).map(pieceOf).filter(Boolean).at(-1);
       picked = next ? [next] : [];
+    }
+  }
+  /**
+   * Ctrl+Z undoes and Ctrl+Y (or Ctrl+Shift+Z) redoes in the window (v0.9 E451): the editor's keys stop at a window, so
+   * what the window's keys did (D, Enter, G, J, Del…) wasn't undone from it. Not in a box being typed in: its own undo.
+   */
+  let twEl = $state<HTMLElement | null>(null);
+  function undoKeys(e: KeyboardEvent) {
+    if (!twEl?.contains(e.target as Node) || (e.target as HTMLElement).closest("input, select, textarea") || !ctrlHeld(e)) return;
+    const k = e.key.toLowerCase();
+    if (k === "z") {
+      e.preventDefault();
+      if (held(e, "redo")) editor.redo();
+      else editor.undo();
+    } else if (k === "y") {
+      e.preventDefault();
+      editor.redo();
     }
   }
   function onkey(e: KeyboardEvent) {
@@ -580,8 +597,9 @@
   </span>
 {/snippet}
 
+<svelte:window onkeydown={undoKeys} />
 <Modal title="Terminals" store="strips" width={1480} {onclose}>
-  <div class="tw">
+  <div class="tw" bind:this={twEl}>
     {#if !view}
       <div class="empty">
         <!-- Opened from a terminal in Draft (v0.9 E411) whose strip isn't on a rail yet: a rail picked here, it's laid there. -->
