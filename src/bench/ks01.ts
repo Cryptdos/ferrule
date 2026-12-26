@@ -3092,7 +3092,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       label: [
         "WHAT TO CHECK",
         "EVERY BLOCK FAMILY (v0.9 E453 to E455), on backplate C1's rail under PAN1, its blocks with no numbers: X30 push-in, one level (2.5, 4 and 6 mm² feed-throughs, the first two jumpered, an earth, a disconnect, a fused block, a flash cover); X31 push-in, three and four wires, two and three levels; X32 screw, one level, as X30; X33 screw, two and three levels, the compact 2.5 mm² blocks and the long 4 mm² ones, then one level of four wires.",
-        "Open each in Terminals: its faces drawn as its 3D is built, its screws down their wells, its jumper slots recessed, its jumpers down in them; its brackets with its name along their top. Here, on sheet 38's view of C1, in 3D and in the pack's steps, the same blocks.",
+        "Open each in Terminals: its faces drawn as its 3D is built, its screws down their wells, its jumper slots recessed, its jumpers down in them, the flash at its own shape (E454); its brackets with its name along their top. Here, on sheet 38's view of C1, in 3D and in the pack's steps, the same blocks.",
       ].join("\n"),
     });
   }

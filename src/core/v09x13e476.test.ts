@@ -40,8 +40,8 @@ describe("v0.9 E476: one cover, the flash cover", () => {
     const span = (q: (typeof screw)[number]) => (q.t === "box" ? q.y[1] - q.y[0] : 0);
     // The screw block's spans its two screws, near its ends; the push-in block's is a small one in its own place.
     expect(span(screw[0]!)).toBeGreaterThan(span(push[0]!) * 3);
-    // Its marker is kept: the same number of the block's own solids but the cover.
-    expect(stripModel(size, [bit("push", true)]).length - stripModel(size, [bit("push", false)]).length).toBe(1);
+    // Its marker is kept: the same number of the block's own solids but the cover and, since v0.9 E454, its flash.
+    expect(stripModel(size, [bit("push", true)]).length - stripModel(size, [bit("push", false)]).length).toBe(2);
     expect(panel3d(ks)).toBeTruthy();
   });
   test("the window says flash cover on its row; the mains hint says where it's fitted", () => {

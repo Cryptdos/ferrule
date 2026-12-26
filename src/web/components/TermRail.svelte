@@ -92,6 +92,8 @@
     <circle cx={s.cx} cy={s.cy} r={s.r} fill={s.fill} stroke={s.stroke ?? "none"} stroke-width={s.sw ?? 0} />
   {:else if s.t === "line"}
     <line x1={s.x1} y1={s.y1} x2={s.x2} y2={s.y2} stroke={s.stroke} stroke-width={s.sw} />
+  {:else if s.t === "poly"}
+    <polygon points={s.pts.map(([x, y]) => `${x},${y}`).join(" ")} fill={s.fill} stroke={s.stroke ?? "none"} stroke-width={s.sw ?? 0} />
   {:else}
     <text x={s.x} y={s.y} font-size={s.size} fill={s.fill} text-anchor="middle" dominant-baseline="central" transform={s.turn ? `rotate(-90 ${s.x} ${s.y})` : undefined}>{s.text}</text>
   {/if}

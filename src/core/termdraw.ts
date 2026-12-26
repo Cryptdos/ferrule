@@ -9,7 +9,7 @@
  * terrace, the upper level's innermost. **Since v0.9 E455 each face is drawn from the one anatomy its 3D model is built
  * from** (`termmodels3d.ts`, v0.9 E453): a push-in level's round wire entry, then its release, then its marker on its
  * markers' side; a screw block's towers, its screws down their wells and its valley; a knife's handle or a fuse
- * carrier; a jumper slot recessed; a flash cover, each flat shaded by how high it stands.
+ * carrier; a jumper slot recessed; a flash cover with its symbol (v0.9 E454), each flat shaded by how high it stands.
  */
 import type { Project, TermFn, TermLevel } from "./model";
 import type { BuiltPiece, PlacedStrip } from "./strips";
@@ -23,6 +23,7 @@ export type TermShape =
   | { t: "circle"; cx: number; cy: number; r: number; fill: string; stroke?: string; sw?: number; role?: string }
   | { t: "line"; x1: number; y1: number; x2: number; y2: number; stroke: string; sw: number }
   | { t: "text"; x: number; y: number; text: string; size: number; fill: string; turn?: boolean; role?: string }
+  | { t: "poly"; pts: [number, number][]; fill: string; stroke?: string; sw?: number; role?: string };
 
 /** The colours the anatomy is drawn in: plain, the trade's, nobody's own (R45). */
 /** Black or white, whichever reads better on a colour (a potential's, a core's): the drawing's, not the theme's (R47). */
@@ -86,7 +87,7 @@ export function blockBands(h: number, levels: number): BlockBands {
  * or a knife marked beside its own number), `opts.text` false the markers' words (too small at a layout's scale). Since
  * v0.9 E455 its face is drawn from the one anatomy its 3D model is built from (`termmodels3d.ts`): each flat shaded by
  * how high it stands, each slope dark, a lit lip where the height steps; `opts.marked` false leaves its markers out
- * (v0.9 E449), `opts.cover` draws its flash cover (v0.9 E476), `opts.bracket` an end bracket.
+ * (v0.9 E449), `opts.cover` draws its flash cover with its symbol (v0.9 E454, E476), `opts.bracket` an end bracket.
  */
 export function blockShapes(p: Pick<BuiltPiece, "w" | "h" | "colour">, levels: readonly TermLevel[], connection: "push" | "screw", size: number, numbers: readonly string[], markers: "field" | "panel" = "field", opts: { middle?: boolean; text?: boolean; marked?: boolean; cover?: boolean; bracket?: true } = {}): TermShape[] {
   // Its face drawn from the one anatomy the 3D builds from (v0.9 E455).
@@ -267,9 +268,14 @@ export function blockShapes(p: Pick<BuiltPiece, "w" | "h" | "colour">, levels: r
         out.push({ t: "circle", cx: w / 2, cy: y1 - Math.min(7.75, h * 0.3), r: Math.min(0.55, w * 0.12), fill: "#5a2a26" });
         if (!small) for (let i = 0; i < 3; i++) out.push({ t: "line", x1: w * 0.18, y1: y1 - 1 - i * 1.1, x2: w * 0.82, y2: y1 - 1 - i * 1.1, stroke: "#3b4046", sw: 0.2 });
         break;
-      case "cover":
+      case "cover": {
         out.push({ t: "rect", x: w * 0.03, y: y0, w: w * 0.94, h, fill: "#f1c018", stroke: "#a3800f", sw: 0.12, rx: 0.5, role: "cover" });
+        // Its flash at its own shape, twice as tall as it's wide at most, in the cover's middle (22:10).
+        const bw = w * 0.68, bh = Math.min(h - 1.2, bw * 2), bx = (w - bw) / 2, by = y0 + (h - bh) / 2;
+        const P = (u: number, v: number): [number, number] => [bx + u * bw, by + v * bh];
+        out.push({ t: "poly", pts: [P(0.62, 0), P(0.18, 0.56), P(0.46, 0.56), P(0.3, 1), P(0.84, 0.4), P(0.55, 0.4), P(0.74, 0)], fill: "#111214", role: "flash" });
         break;
+      }
     }
   }
   // A screw earth block's screw to the rail stands in its valley's middle (its anatomy's); a push-in one shows the sign.

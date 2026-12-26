@@ -2,7 +2,7 @@
  * A terminal strip's blocks at true proportions (v0.9 E453), from one anatomy that the 3D and the 2D both draw (v0.9
  * E455): what a block physically has, its stepped body on its foot, a push-in's round wire entry and its release, a
  * screw's tower and its head down its well, a level's test socket and jumper slot, its marker, a knife, a fuse carrier,
- * and a flash cover. Generic throughout (R45): from references the user keeps in his folder,
+ * and a flash cover with its symbol (v0.9 E454). Generic throughout (R45): from references the user keeps in his folder,
  * read and never brought in; no maker's name, code, mark or distinctive look.
  *
  * A block's side profile is built from its connection and levels: push-in decks step up toward its middle, the lower
@@ -28,6 +28,7 @@ const LOWER = "#f2c431";
 const BRIDGE = "#d22a1f";
 export const EARTH_GREEN = "#3f8f3a";
 const PLATE = "#8f979d";
+const FLASH = "#111214";
 
 /** A block's body by its connection and levels (heights off the rail's face): decks outer (the lowest level) first. */
 interface Body {
@@ -254,6 +255,13 @@ export function profileOf(bd: Body): Pt[] {
   const panel = bd.fuse ? ([[L - 3.7, decks[0]!], [L - 1.3, decks[0]! - 2], [L - 1.3, 1.5]] as Pt[]) : field.map(([y, z]) => [L - y, z] as Pt).reverse();
   const foot: Pt[] = [[L - 1.5, 0], [L / 2 + 18.5, 0], [L / 2 + 18.5, 2.5], [L / 2 - 18.5, 2.5], [L / 2 - 18.5, 0], [1.5, 0]];
   return [...field, ...panel, ...foot];
+}
+
+/** A lightning flash on a cover's face (v0.9 E454), black, as wide as `w` and as long as `l` from `(x, y)`. */
+function flash(x0: number, x1: number, y0: number, y1: number, z: number): Solid {
+  const W = x1 - x0, H = y1 - y0;
+  const P = (u: number, v: number): Pt => [x0 + u * W, y0 + v * H];
+  return prism([P(0.62, 0), P(0.18, 0.56), P(0.46, 0.56), P(0.3, 1), P(0.84, 0.4), P(0.55, 0.4), P(0.74, 0)], [z, z + 0.12], FLASH, { axis: "z" });
 }
 
 /** A screw's head in its recess, slotted. */
@@ -828,6 +836,9 @@ function blockParts(b: Bit3, x0: number, x1: number, y0: number): Solid[] {
       case "cover": {
         const tall = conn === "screw" ? (n === 1 ? 1.8 : 6.5) : 1.6;
         out.push(box(x0 + (conn === "screw" ? 0.2 : 0.08), ya, Z(f.z), x1 - (conn === "screw" ? 0.2 : 0.08), yb, Z(f.z + tall), TONE.yellow));
+        // Its flash at its own shape, twice as tall as it's wide at most, in the cover's middle (22:10).
+        const fh = Math.min(yb - ya - 1.4, w * 0.76 * 2);
+        out.push(flash(x0 + w * 0.12, x1 - w * 0.12, (ya + yb) / 2 - fh / 2, (ya + yb) / 2 + fh / 2, Z(f.z + tall)));
         break;
       }
     }
