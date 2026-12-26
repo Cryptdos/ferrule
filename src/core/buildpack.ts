@@ -10,7 +10,7 @@ import { panName, panOf, panParts, panSeats, wayName } from "./pan";
 import { standingOn } from "./stands";
 import { bareCutout } from "./forshow";
 import { resolveFields } from "./fields";
-import { cutPieces } from "./schedules";
+import { cutPieces, fusedRating } from "./schedules";
 import { doorCutout, doorDevicePart, railNumber, doorHoleCentre, doorOwner, doorPanes, frameMembers, frameSaid, onFrame, gaItemName, gaSize, handleTie, isSideView, isWallView, layoutRules, LAYOUT_RULES, overRail, paneName, screwedHere, plateRect, plateTag, railUnder, runsUp, throughPage, uprightRailUnder, gaWords, ovalEnds } from "./ga";
 import { SURFACE_TITLES } from "./panel";
 import { legendPlateOf } from "./platemake";
@@ -18,7 +18,7 @@ import { inventory, inventoryPages, type InvLine } from "./inventory";
 import { bondPicture, finishPages, togetherList, togetherPages, type BondPicture, type FinishLine, type TogetherLine } from "./packend";
 import { tickWhenDone } from "./tickdone";
 import { PUSH_RIVET, plateHoles, takesRivet } from "./plates";
-import type { Element, GaItem, Page, Project } from "./model";
+import type { Element, GaItem, Page, Project, TermBlock } from "./model";
 import { levelsLowerFirst, stripCovers, blockSetup, blockWidth, jumperName, jumperSpan, levelName, levelNumbers, placedStrips, stackWords, stripBlocks, stripHasField, stripItem, stripBom, stripSettingsOf, placedStripOf, blockMarked, type BuiltPiece, type PlacedStrip } from "./strips";
 import { stripPieceShapes, stripUp, type TermShape } from "./termdraw";
 import { blockName, sizeKey, termSize } from "./termrules";
@@ -347,6 +347,9 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
   const jumpers = ps.rs.jumpers ?? [];
   const named = (i: number) => st.group && (i === 0 || i === pieces.length - 1);
   const els = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
+  /** A block's fuses' ratings (v0.9 E480), a fused level each, by its number's terminal as Draft says it: *2 A*, or
+   *  empty where none's set. */
+  const fusesOf = (b: TermBlock): string[] => b.levels.flatMap((l) => (l.fn === "fuse" ? [ratingWords(fusedRating(project, els.get(levelNumbers(l)[0] ?? "")))] : []));
   /** Each level's numbers, upper first: *1-23*, or *1-40, 1-42* where several share it. */
   const numbersOn = (p: BuiltPiece) => (p.piece?.kind === "block" ? p.piece.levels.map((l) => levelNumbers(l).map((id) => tag(els.get(id))).filter(Boolean).join(", ")) : []);
   type L = Omit<StripLine, "no" | "rows"> & { piece: number };
@@ -368,7 +371,10 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
       const order = levelsLowerFirst(levels);
       // Every block gets its markers (v0.9 E406, C3): a blank one where a level has no number; one with its markers off,
       // an earth's to start, none (v0.9 E449).
-      const what = !blockMarked(b) ? `${name}: no marker, click it on` : levels > 1 ? `${name}: markers ${order.map((n) => `${tags[n] || "blank"} (${levelName(levels, n).toLowerCase()})`).join(" and ")} in, click it on` : `${name}: ${tags[0] ? "marker" : "blank marker"} in, click it on`;
+      const marked = !blockMarked(b) ? `${name}: no marker, click it on` : levels > 1 ? `${name}: markers ${order.map((n) => `${tags[n] || "blank"} (${levelName(levels, n).toLowerCase()})`).join(" and ")} in, click it on` : `${name}: ${tags[0] ? "marker" : "blank marker"} in, click it on`;
+      // Its fuses, each by its terminal's rating in Draft (v0.9 E480, ruled 18:47): *NO RATING* where none's set, for
+      // the builder to ask.
+      const what = [marked, ...fusesOf(b).map((r) => (r ? `a 5×20 mm ${r} fuse in` : "a 5×20 mm fuse in, NO RATING"))].join(", ");
       // Its flash cover with the block (v0.9 E476: the one cover; no cover across a group).
       lines.push({ piece: i, marker: order.map((n) => tags[n]).filter(Boolean).join(" / "), what: b.flash ? `${what}, its flash cover on` : what });
     }
@@ -441,6 +447,10 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
   }
   for (const l of setups.values()) pick.push({ n: l.n, what: `${l.what}${l.part ? ` (${l.part})` : ""}` });
   if (holders) pick.push({ n: holders, what: "Fuse holder" });
+  // Its fuses by their ratings (v0.9 E480), in the order the strip first takes each; none set, *NO RATING*.
+  const fuses = new Map<string, number>();
+  for (const b of blocks) for (const r of fusesOf(b)) fuses.set(r, (fuses.get(r) ?? 0) + 1);
+  for (const [r, n] of fuses) pick.push({ n, what: `Fuse, 5×20 mm, ${r || "NO RATING"}` });
   // An end plate's colour in its words, as a block's is (a column of its own before, v0.9 E273).
   for (const l of stripBom(project, ps.rs, pieces).filter((x) => !/^(Terminal block|Terminal marker|Fuse holder),/.test(x.what))) pick.push({ n: l.n, what: `${l.what}${l.colour ? `, ${terminalColourName(l.colour).toLowerCase()}` : ""}${l.part ? ` (${l.part})` : ""}` });
   for (const [pitch, m] of markers) {
@@ -488,6 +498,8 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
 }
 
 const r1 = (v: number) => String(Math.round(v * 10) / 10);
+/** A fuse's rating as the pack says it (v0.9 E480): *2A* as *2 A*, *500mA* as *500 mA*; anything else as it's typed. */
+export const ratingWords = (r: string): string => r.replace(/^(\d+(?:[.,]\d+)?)\s*(m?A)$/i, (_, n: string, u: string) => `${n} ${u.toLowerCase() === "ma" ? "mA" : "A"}`);
 const whole = (v: number) => Math.round(v);
 const sizeOf = (it: GaItem) => `${r1(it.w)} × ${r1(it.h)}`;
 const holeText = (d: number) => `Ø${r1(d)}`;

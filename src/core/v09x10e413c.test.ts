@@ -18,6 +18,8 @@ describe("v0.9 E413: the build pack", () => {
       "1 × P-2L-2C-2.5-FU/FT-BK · Fused / Feed-through, push-in, 2.5 mm², black",
       "1 × P-2L-2C-2.5-FU/FT-BE · Fused / Feed-through, push-in, 2.5 mm², beige",
       "2 × Fuse holder",
+      // Its fuses by their rating in Draft (v0.9 E480).
+      "2 × Fuse, 5×20 mm, 2 A",
       "2 × End bracket, 8 mm",
       "1 × Partition plate, 2 mm",
       "1 × End plate, 1.5 mm",

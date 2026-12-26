@@ -3112,7 +3112,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       // Its pins alone: no point, as its signal goes to a link, not a channel here.
       const sensor = addPlant(p, "", `Proximity sensor ${i + 1}`, ["+", "0V", "Sig"], { prefix: "B" });
       const v = placePlantView(p, page.id, sensor.id, [x - 3, 72]);
-      const fused = add("terminal", x, BOUNDARY, { params: { strip: "X24", function: "fuse", rating: "1A" } });
+      // Its third fuse with no rating set (v0.9 E480): the pack says NO RATING, for the builder to ask.
+      const fused = add("terminal", x, BOUNDARY, { params: { strip: "X24", function: "fuse", ...(i < 2 ? { rating: "1A" } : {}) } });
       const zero = add("terminal", x + 4, BOUNDARY, { params: { strip: "X24" } });
       const sig = add("terminal", x + 8, BOUNDARY, { params: { strip: "X24", function: "disconnect" } });
       w([s24, String(x - 10)], [fused, "1"]);
@@ -3137,7 +3138,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       "its levels, connection, size and",
       "colour, in fitting order, its markers",
       "in; its picture the same blocks as",
-      "the 3D.",
+      "the 3D. Its fuses named on their lines",
+      "and counted in its pick list by rating",
+      "(E480): 1 A, and the third NO RATING.",
     ]);
     renumber(p);
     refreshConductors(p);

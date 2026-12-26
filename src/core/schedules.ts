@@ -719,6 +719,15 @@ interface BomRow {
 }
 
 /**
+ * A fused terminal's fuse rating, as Draft says it (v0.8 E167): its device's where its device rates it, else its typed
+ * *Rating*; empty where none's set. The bill counts fuses by it and the pack names each block's (v0.9 E480).
+ */
+export function fusedRating(project: Project, e: Element | undefined): string {
+  if (!e) return "";
+  return ratedByDevice(project, e) ? (deviceRatingText(ratingDevice(project, e)) ?? "") : String(e.params.rating ?? "").trim();
+}
+
+/**
  * What's laid out on each GA sheet, counted: devices by the device picked
  * from the table (or by their generic size where none is), terminals each,
  * label plates, and DIN rail and trunking by length.
@@ -749,7 +758,7 @@ export function billOfMaterials(project: Project): BomRow[] {
         p.piece.levels.forEach((l) => {
           if (l.fn !== "fuse") return;
           const e = els.get(levelNumbers(l)[0] ?? "");
-          const r = !e ? "" : ratedByDevice(project, e) ? (deviceRatingText(ratingDevice(project, e)) ?? "") : String(e.params.rating ?? "").trim();
+          const r = fusedRating(project, e);
           fuses.set(r, [...(fuses.get(r) ?? []), e ? displayTag(e, project) : ""]);
         });
       }

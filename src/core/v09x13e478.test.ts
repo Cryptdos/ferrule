@@ -28,7 +28,8 @@ describe("v0.9 E478: every block's line names it in full, whatever its strip's s
   test("CP-01's X1: its fused blocks and its feed-throughs each by levels, connection, size and colour", () => {
     const lines = stripSteps(cp01, strip(cp01, "X1")).flatMap((s) => s.lines);
     // Its short code first since v0.9 E490.
-    expect(lines.find((l) => l.marker === "10-6")!.what).toBe("S-1L-2C-2.5-FU-BK · Fused, screw, 2.5 mm², black: marker in, click it on");
+    // Its fuse named since v0.9 E480.
+    expect(lines.find((l) => l.marker === "10-6")!.what).toBe("S-1L-2C-2.5-FU-BK · Fused, screw, 2.5 mm², black: marker in, click it on, a 5×20 mm 500 mA fuse in");
     expect(lines.find((l) => l.marker === "10-7")!.what).toBe("S-1L-2C-2.5-FT-BE · Feed-through, screw, 2.5 mm², beige: marker in, click it on");
   });
   test("the pick list counts by the same words: a block of three or four connections isn't counted with two-wire ones", () => {
@@ -69,7 +70,8 @@ describe("v0.9 E478: KS-01's sensor row", () => {
     const blocks = st.lines.filter((l) => l.marker);
     const sensor = ["P-1L-2C-2.5-FU-BK · Fused, push-in, 2.5 mm², black", "P-1L-2C-2.5-FT-BE · Feed-through, push-in, 2.5 mm², beige", "P-1L-2C-2.5-DI-BE · Disconnect, push-in, 2.5 mm², beige"];
     expect(blocks.map((l) => l.what.split(":")[0])).toEqual([...sensor, ...sensor, ...sensor]);
-    expect(blocks.every((l) => l.what.endsWith("marker in, click it on"))).toBe(true);
+    // Its fuses named since v0.9 E480, the third with none set.
+    expect(blocks.every((l) => /marker in, click it on(, a 5×20 mm (1 A )?fuse in(, NO RATING)?)?$/.test(l.what))).toBe(true);
     expect(st.lines.some((l) => l.jumper)).toBe(false);
     expect(st.pick!.map((r) => `${r.n} × ${r.what}`).slice(0, 3)).toEqual(sensor.map((x) => `3 × ${x}`));
   });

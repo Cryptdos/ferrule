@@ -45,7 +45,7 @@ describe("v0.9 E490: shown wherever a block is named", () => {
   });
   test("the pack: every block's line and pick list line its code first, then its words", () => {
     const st = stripSteps(cp01, strip(cp01, "X1"))[0]!;
-    expect(st.lines.find((l) => l.marker === "10-6")!.what).toBe("S-1L-2C-2.5-FU-BK · Fused, screw, 2.5 mm², black: marker in, click it on");
+    expect(st.lines.find((l) => l.marker === "10-6")!.what).toBe("S-1L-2C-2.5-FU-BK · Fused, screw, 2.5 mm², black: marker in, click it on, a 5×20 mm 500 mA fuse in");
     expect(st.pick!.slice(0, 2).map((r) => `${r.n} × ${r.what}`)).toEqual(["3 × S-1L-2C-2.5-FU-BK · Fused, screw, 2.5 mm², black", "6 × S-1L-2C-2.5-FT-BE · Feed-through, screw, 2.5 mm², beige"]);
     for (const l of st.lines.filter((x) => x.marker)) expect(l.what).toMatch(/^[PS]-\dL-\dC-[\d.]+-[A-Z/+]+-[A-Z]+ · /);
   });
