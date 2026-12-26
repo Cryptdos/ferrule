@@ -113,6 +113,38 @@
     const jumped = lowerFirst(q.kinds.map((_, n) => st.jumpers.some((j) => i >= j.from && i <= j.to && level(j) === n)));
     return { size, bl: blockLine({ words, kinds: lowerFirst(q.kinds), along: Math.min(w, 4.5), jumped, deep: bandH }, size, true, textWidth), lvl };
   }
+  /** A strip picture's callouts (v0.9 E486, ruled 23:02): their text's size, the room either side, a leader's least. */
+  const CALL = { t: 2, gap: 0.8, lead: 2.5, row: 1.5 };
+  /**
+   * Its callouts over the strip (v0.9 E486): each block's number, and a bracket's the strip's name, written up a dashed
+   * leader from its top; staggered onto the next row up where its neighbour's would touch. `xs` and `k` are the
+   * picture's; each row's offset is from the strip's top, and `h` the room they take above it.
+   */
+  function callouts(st: StripStep, xs: number[], k: number) {
+    const items: { i: number; x: number; row: number; text: string; len: number }[] = [];
+    const last: number[] = [];
+    st.pic.forEach((q, i) => {
+      if (!q.callout || xs[i] === undefined) return;
+      const x = xs[i]! + (q.w * k) / 2;
+      let row = 0;
+      while (last[row] !== undefined && x - last[row]! < CALL.t + CALL.gap) row++;
+      last[row] = x;
+      items.push({ i, x, row, text: q.callout, len: textWidth(q.callout, CALL.t) });
+    });
+    const rows = items.length ? Math.max(...items.map((c) => c.row)) + 1 : 0;
+    const rowAt: number[] = [];
+    let at = CALL.lead;
+    for (let r = 0; r < rows; r++) {
+      rowAt.push(at);
+      at += Math.max(0, ...items.filter((c) => c.row === r).map((c) => c.len)) + CALL.row;
+    }
+    return { items, rowAt, h: rows ? at : 0 };
+  }
+  /** Room the callouts take over a strip drawn in a band `h` tall (v0.9 E486), worked out from where they'd fall. */
+  const calloutRoom = (st: StripStep, h: number) => {
+    const sp = stripPic(st, h);
+    return Math.min(h * 0.6, callouts(st, sp.xs, sp.k).h);
+  };
   function stripPic(st: StripStep, bandH: number): { xs: number[]; k: number; w: number } {
     const total = st.pic.reduce((a, q) => a + q.w, 0) || 1;
     // To scale both ways (v0.9 E413): its pieces as the window draws them, as large as the band takes; a partition
@@ -923,9 +955,15 @@
         {#each l.rows as row, k (k)}<text class="cell" class:jump={l.jumper} x={STRIP_R.x + STRIP_COLS[3]!} y={y + k * STRIP_ROW}>{row}</text>{/each}
       {/each}
       <!-- The strip across the foot: fitted on earlier pages grey, this page's solid, still to come outlined. -->
-      {@const band = stripBand(pg)}
+      {@const whole = stripBand(pg)}
+      <!-- Its callouts take the band's top (v0.9 E486); the strip's drawn in the rest, its rail where it was. -->
+      {@const room = calloutRoom(st, whole.h)}
+      {@const band = { y: whole.y + room, h: whole.h - room }}
       {@const sp = stripPic(st, band.h)}
       {@const py = band.y}
+      {@const co = callouts(st, sp.xs, sp.k)}
+      {@const tallest = Math.max(1, ...st.pic.filter((q) => !q.partition).map((q) => q.h))}
+      {@const stripTop = py + band.h / 2 - (tallest * sp.k) / 2}
       <defs>
         <!-- Green-yellow stripes for an earth block, in its own mm (v0.9 E413), as the window draws them. -->
         <pattern id="sp-gnye" width="2.4" height="2.4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -981,6 +1019,16 @@
         <rect class="sp-jumper {j.at}" x={sp.xs[j.from]! + (st.pic[j.from]!.w * sp.k) / 2 - 0.6} y={jy - 0.8} width={sp.xs[j.to]! - sp.xs[j.from]! + ((st.pic[j.to]!.w - st.pic[j.from]!.w) * sp.k) / 2 + 1.2} height="1.6" />
       {/each}
       <rect class="sp-rail" x={sp.xs[0]! - 1} y={py + band.h + 1} width={sp.w + 2} height="2" />
+      <!-- Each block's callout over the strip (v0.9 E486), a bracket's the strip's name: up a dashed leader from its top,
+           written along it, staggered where neighbours' would touch; faint as its piece is where it's fitted earlier. -->
+      {#each co.items as c (c.i)}
+        {@const q = st.pic[c.i]!}
+        {@const ty = stripTop - co.rowAt[c.row]!}
+        <g class="sp-call {q.at}">
+          <line class="sp-leader" x1={c.x} y1={py + band.h / 2 - (q.h * sp.k) / 2} x2={c.x} y2={ty + 0.3} />
+          <text class="sp-callout" x={c.x} y={ty} transform="rotate(-90 {c.x} {ty})" font-size={CALL.t} text-anchor="start" dominant-baseline="central">{c.text}</text>
+        </g>
+      {/each}
       <!-- Its tag at the band's left (v0.9 E413, B): its name and *field* over it, pointing up to its field side, as
            on the layouts; with no field side its name alone, and the plain up arrow any part has. -->
       {@const small = Math.max(1.8, T * 0.78)}
@@ -1335,6 +1383,24 @@
   }
   .done .sp-tag,
   .later .sp-tag {
+    fill: #8a8f94;
+  }
+  /* A block's callout over the strip (v0.9 E486): a thin dashed leader, its number along it. */
+  .sp-leader {
+    stroke: #000;
+    stroke-width: 0.15;
+    stroke-dasharray: 0.8 0.6;
+  }
+  .sp-callout {
+    font-family: inherit;
+    fill: #000;
+  }
+  .sp-call.done .sp-leader,
+  .sp-call.later .sp-leader {
+    stroke: #8a8f94;
+  }
+  .sp-call.done .sp-callout,
+  .sp-call.later .sp-callout {
     fill: #8a8f94;
   }
   .sp-jumper {

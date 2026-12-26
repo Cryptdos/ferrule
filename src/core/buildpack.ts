@@ -299,6 +299,11 @@ export interface StripPic {
   /** Its height across the rail, mm, and its shapes from the one geometry (v0.9 E413), drawn as the window draws it. */
   h: number;
   shapes: TermShape[];
+  /**
+   * Its callout above the strip (v0.9 E486, ruled 23:02): a block's number on a dashed leader, a level's first, the lower
+   * first (*11-01 / 11-02*); an end bracket's the strip's name. None on a plate or a gap, or on a block with no number.
+   */
+  callout?: string;
 }
 export interface StripStep {
   name: string;
@@ -466,8 +471,11 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
   // A bracket's height as the geometry draws it: its strip's tallest block's, short of its ends.
   const bracketH = (Math.max(0, ...pieces.map((q) => q.h)) || 45) * 0.86;
   const pic = (p: BuiltPiece, i: number, at: StripPic["at"]): StripPic => {
-    if (p.kind !== "block") return { kind: p.kind === "bracket" ? "clamp" : p.kind === "plate" ? "plate" : "gap", w: p.w, levels: 1, kinds: [], tags: [], ...(p.kind === "bracket" && named(i) ? { named: true as const } : {}), ...(p.partition ? { partition: true as const } : {}), at, h: p.kind === "bracket" ? bracketH : p.h, shapes: shapes[i]! };
-    return { kind: PIC_KIND[p.fns[0] ?? "feed"], w: p.w, levels: p.fns.length, kinds: p.fns.map((f) => PIC_KIND[f]), tags: numbersOn(p), ...(p.colour !== "Be" ? { colour: p.colour } : {}), at, h: p.h, shapes: shapes[i]! };
+    if (p.kind !== "block") return { kind: p.kind === "bracket" ? "clamp" : p.kind === "plate" ? "plate" : "gap", w: p.w, levels: 1, kinds: [], tags: [], ...(p.kind === "bracket" && named(i) ? { named: true as const } : {}), ...(p.partition ? { partition: true as const } : {}), at, h: p.kind === "bracket" ? bracketH : p.h, shapes: shapes[i]!, ...(p.kind === "bracket" ? { callout: strip } : {}) };
+    const tags = numbersOn(p);
+    // Its callout (v0.9 E486): each level's first number, the lower first (R56), as its marker says them.
+    const call = levelsLowerFirst(tags.length).map((n) => tags[n]?.split(", ")[0] ?? "").filter(Boolean).join(" / ");
+    return { kind: PIC_KIND[p.fns[0] ?? "feed"], w: p.w, levels: p.fns.length, kinds: p.fns.map((f) => PIC_KIND[f]), tags, ...(p.colour !== "Be" ? { colour: p.colour } : {}), at, h: p.h, shapes: shapes[i]!, ...(call ? { callout: call } : {}) };
   };
   const field = stripHasField(project, strip);
   const out: StripStep[] = [];
