@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Opened } from "../opened.svelte";
   import { listKeys, onHead, foldOnClick, revealPicked } from "../listkeys";
   import { asTag } from "../tagbox";
   import { suitsKind } from "../../core/devices";
@@ -241,15 +242,15 @@
   /** Its fly-out (v0.8 E348): open by *Set up* on the page's head; a network's is its *Set up* only (v0.9 E321). */
   let setUp = $state(false);
   let onlyCheck = $state(false);
-  /** Its list's folded headings (v0.9 E307): *nets*, *equipment*. */
-  let listFolded: string[] = $state([]);
-  const foldList = (k: string) => (listFolded = listFolded.includes(k) ? listFolded.filter((x) => x !== k) : [...listFolded, k]);
+  /** Its list's headings opened (v0.9 E307, E469): *nets*, *equipment*, both folded as it opens (P24). */
+  const listOpen = new Opened();
+  const foldList = listOpen.toggle;
   /** The pick in sight (v0.9 E336): a network or equipment picked from outside the list unfolds its heading and is scrolled to. */
   let scrollBox: HTMLElement | undefined = $state();
   $effect(() => {
     const k = equipPick ? "equipment" : editor.networkPick ? "nets" : "";
     untrack(() => {
-      if (k && listFolded.includes(k)) foldList(k);
+      if (k) listOpen.open(k);
       // *Check* hiding its row is cleared, saying so (v0.9 E336, ruled 22 Dec 2026).
       const hidden = equipPick ? !flags.has(equipPick) : editor.networkPick ? !netFlag(editor.networkPick) : false;
       if (k && onlyCheck && hidden) {
@@ -336,9 +337,10 @@
   }
   let gridQ = $state("");
   let gridFilter: "" | "drawing" | "design" | "check" = $state("");
-  let gridFolded: string[] = $state([]);
+  /** Its grid's networks opened (v0.9 E469, P24): each folded as the grid opens. */
+  const gridOpen = new Opened();
   const gridCounts = $derived(netGrid ? netCounts(editor.project) : { drawing: 0, design: 0, check: 0 });
-  const allFolded = $derived(nets.length > 0 && nets.every((n) => gridFolded.includes(n.id)));
+  const allFolded = $derived(gridOpen.allFolded(nets.map((n) => n.id)));
   /** *Duplicate ×n…* in its head (v0.9 E421), in place of the board's *Make a set…*: the picked devices, or the picked plant. */
   function duplicateFromHead() {
     const ids = editor.duplicateOf.length ? editor.duplicateOf : editor.designPick.plant;
@@ -368,7 +370,7 @@
       <button onclick={duplicateFromHead} title="Copies of the picked devices, their tags and addresses counting on (Ctrl+D in the grid)">Duplicate ×n…</button>
       <span class="grow"></span>
       {@render viewSwitch()}
-      <button class="small" disabled={!nets.length} onclick={() => (gridFolded = allFolded ? [] : nets.map((n) => n.id))} title="Fold every network away, or open them all again">{allFolded ? "Expand all" : "Collapse all"}</button>
+      <button class="small" disabled={!nets.length} onclick={() => gridOpen.all(nets.map((n) => n.id), !allFolded)} title="Fold every network away, or open them all again">{allFolded ? "Expand all" : "Collapse all"}</button>
     </div>
     <div class="chiprow" role="group" aria-label="Show">
       <input type="search" class="gfind" placeholder="Find a device or address…" bind:value={gridQ} aria-label="Find a device or address" />
@@ -377,7 +379,7 @@
       <button class="lchip" class:on={gridFilter === "design"} onclick={() => (gridFilter = "design")} title="On their network in Design only, not wired yet">Design only {gridCounts.design}</button>
       <button class="lchip" class:on={gridFilter === "check"} onclick={() => (gridFilter = "check")} title="An address clashing or not right">Check {gridCounts.check}</button>
     </div>
-    <NetworkGrid {editor} filter={gridFilter} q={gridQ} folded={(k) => gridFolded.includes(k)} onfold={(k) => (gridFolded = gridFolded.includes(k) ? gridFolded.filter((x) => x !== k) : [...gridFolded, k])} />
+    <NetworkGrid {editor} filter={gridFilter} q={gridQ} folded={gridOpen.folded} onfold={gridOpen.toggle} />
   </div>
 </div>
 {:else}
@@ -405,10 +407,12 @@
       <div class="chiprow" role="group" aria-label="Show">
         <button class="lchip" class:on={!onlyCheck} onclick={() => (onlyCheck = false)}>All</button>
         <button class="lchip" class:on={onlyCheck} onclick={() => (onlyCheck = true)} title="The networks and equipment Check flags">Check {flaggedNets}</button>
+        <!-- *Expand all* at its head (v0.9 E469, P24): both headings fold away as it opens. -->
+        <span class="grow"></span><button class="small" onclick={() => listOpen.all(["nets", "equipment"], !listOpen.allFolded(["nets", "equipment"]))} title="Open both headings, or fold them away">{listOpen.allFolded(["nets", "equipment"]) ? "Expand all" : "Collapse all"}</button>
       </div>
       <!-- Its headings fold as every list's (v0.9 E307, R54's P3 and P16): a click anywhere on one, lit on hover. -->
-      <div class="ghead" role="button" tabindex="-1" aria-expanded={!listFolded.includes("nets")} title={listFolded.includes("nets") ? "Show them" : "Fold it away"} onclick={onHead(() => foldList("nets"))} onkeydown={() => {}}><span class="fold" aria-hidden="true">{listFolded.includes("nets") ? "▸" : "▾"}</span> Networks · {nets.length}</div>
-      {#each listFolded.includes("nets") ? [] : nets.filter((x) => !onlyCheck || netFlag(x.id)) as n (n.id)}
+      <div class="ghead" role="button" tabindex="-1" aria-expanded={!listOpen.folded("nets")} title={listOpen.folded("nets") ? "Show them" : "Fold it away"} onclick={onHead(() => foldList("nets"))} onkeydown={() => {}}><span class="fold" aria-hidden="true">{listOpen.folded("nets") ? "▸" : "▾"}</span> Networks · {nets.length}</div>
+      {#each listOpen.folded("nets") ? [] : nets.filter((x) => !onlyCheck || netFlag(x.id)) as n (n.id)}
         {@const nf = netMark(n)}
         <div class="row" class:picked={!eqPick && n.id === net?.id} role="button" tabindex="-1" onclick={() => ((editor.networkPick = n.id), (equipPick = null))} onkeydown={() => {}}>
           <strong>{n.name}</strong>
@@ -417,10 +421,10 @@
           {#if nf}<span class="pt-dot {nf.level}" title={nf.said}>{nf.text}</span>{/if}
         </div>
       {:else}
-        {#if !listFolded.includes("nets")}<p class="hint pad">No networks yet. <strong>+ Network</strong> adds one; then put comms plant on it, here or in the plant's Set up.</p>{/if}
+        {#if !listOpen.folded("nets")}<p class="hint pad">No networks yet. <strong>+ Network</strong> adds one; then put comms plant on it, here or in the plant's Set up.</p>{/if}
       {/each}
-      <div class="ghead" role="button" tabindex="-1" aria-expanded={!listFolded.includes("equipment")} title={listFolded.includes("equipment") ? "Show them" : "Fold it away"} onclick={onHead(() => foldList("equipment"))} onkeydown={() => {}}><span class="fold" aria-hidden="true">{listFolded.includes("equipment") ? "▸" : "▾"}</span> Network equipment · {equipment.length}</div>
-      {#each listFolded.includes("equipment") ? [] : equipment.filter((x) => !onlyCheck || flags.has(x.id)) as q (q.id)}
+      <div class="ghead" role="button" tabindex="-1" aria-expanded={!listOpen.folded("equipment")} title={listOpen.folded("equipment") ? "Show them" : "Fold it away"} onclick={onHead(() => foldList("equipment"))} onkeydown={() => {}}><span class="fold" aria-hidden="true">{listOpen.folded("equipment") ? "▸" : "▾"}</span> Network equipment · {equipment.length}</div>
+      {#each listOpen.folded("equipment") ? [] : equipment.filter((x) => !onlyCheck || flags.has(x.id)) as q (q.id)}
         {@const qf = equipMark(q)}
         <div class="row" class:picked={q.id === eqPick?.id} role="button" tabindex="-1" onclick={() => (equipPick = q.id)} onkeydown={() => {}}>
           <strong>{q.description || plantLabel(q)}</strong>
@@ -429,7 +433,7 @@
           {#if qf}<span class="pt-dot {qf.level}" title={qf.said}>{qf.text}</span>{/if}
         </div>
       {:else}
-        {#if !listFolded.includes("equipment")}<p class="hint pad">None yet: a switch, a gateway, a converter or a patch point in the panel, with its ports.</p>{/if}
+        {#if !listOpen.folded("equipment")}<p class="hint pad">None yet: a switch, a gateway, a converter or a patch point in the panel, with its ports.</p>{/if}
       {/each}
     </div>
   </div>

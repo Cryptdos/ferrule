@@ -32,7 +32,8 @@
   let only = $state("*");
   let showAll: "left" | "all" = $state("left");
   let order: "tag" | "label" | "sheet" | "size" = $state("tag");
-  let folded: string[] = $state([]);
+  /** Its kinds opened (v0.9 E469, P24): every one folded as it opens. */
+  let opened: string[] = $state([]);
   const here = $derived(all.filter(fits));
   const natural = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
   /** Everything this sheet takes, placed or not: the project with nothing on a layout. */
@@ -44,7 +45,8 @@
   const total = $derived(every.length);
   const leftKeys = $derived(new Set(here.map(key)));
   /** Each kind this sheet takes, and how many. */
-  const kinds = $derived([...new Set(every.map((c) => c.kind))].sort(natural));
+  // Its kinds in alphabetical order, as they're named (v0.9 E469, ruled 16:56).
+  const kinds = $derived([...new Set(every.map((c) => c.kind))].sort((a, b) => kindPlural(a).localeCompare(kindPlural(b))));
   $effect(() => {
     // A kind with nothing listed goes back to every kind.
     if (only !== "*" && !kinds.includes(only)) only = "*";
@@ -78,7 +80,7 @@
     const k = picked;
     if (!k || !listEl) return;
     const g = untrack(() => grouped.find((x) => x.rows.some((c) => key(c) === k)));
-    if (g && untrack(() => folded.includes(g.k))) folded = untrack(() => folded.filter((x) => x !== g.k));
+    if (g && untrack(() => !opened.includes(g.k))) opened = untrack(() => [...opened, g.k]);
     void tick().then(() => listEl?.querySelector(`[data-list-row="${CSS.escape(k)}"]`)?.scrollIntoView({ block: "nearest" }));
   });
   /** Parts that go on the other kind of sheet: counted, not listed. */
@@ -251,9 +253,11 @@
         <option value="sheet">By sheet</option>
         <option value="size">Largest first</option>
       </select>
+      <!-- *Expand all* at its head (v0.9 E469, P24). -->
+      {#if listGroups.length}{@const ks = listGroups.map((g) => g.key)}{@const allF = ks.every((k) => !opened.includes(k))}<button class="small foldall" onclick={() => (opened = allF ? [...new Set([...opened, ...ks])] : opened.filter((k) => !ks.includes(k)))} title="Open every kind, or fold them all away">{allF ? "Expand all" : "Collapse all"}</button>{/if}
     </div>
     <div class="list" bind:this={listEl}>
-      <GroupedList groups={listGroups} picked={picked || null} onpick={onRow} bind:folded noun="parts" />
+      <GroupedList groups={listGroups} picked={picked || null} onpick={onRow} bind:opened noun="parts" />
       {#if !listGroups.length}
         <p class="hint pad">{q ? `Nothing to place here matches “${q}”.` : showAll === "left" ? "Nothing more from the schematic goes on this sheet." : "Nothing from the schematic goes on this sheet."}</p>
       {/if}
@@ -313,6 +317,11 @@
     display: flex;
     gap: 6px;
     margin-bottom: 6px;
+  }
+  .foldall {
+    flex: none;
+    font-size: 12px;
+    padding: 2px 8px;
   }
   .bar select {
     flex: 1;

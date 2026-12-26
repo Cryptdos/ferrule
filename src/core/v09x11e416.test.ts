@@ -27,6 +27,7 @@ describe("v0.9 E416: Check's search and its kinds", () => {
     expect(dlg).toContain("{#if kind !== \"all\" || pickedKind || q.trim()}<span class=\"showing\">Showing {findings.length} of {all.length}</span>{/if}");
     expect(dlg).toContain("Nothing found for “{q.trim()}”");
     // The headings by kind still fold, with their counts.
-    expect(dlg).toContain('<button class="fold" aria-expanded={!folded[g.name]}');
+    // Folded as the window opens since v0.9 E469 (P24).
+    expect(dlg).toContain('<button class="fold" aria-expanded={!open.folded(g.name)} onclick={() => open.toggle(g.name)}>');
   });
 });

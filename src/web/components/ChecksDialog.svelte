@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Opened } from "../opened.svelte";
   import { confirmWiring } from "../../core/wiring";
   import { CHECK_GROUP_NAMES, findingKey, groupOf, type Finding } from "../../core/checks";
   import { countFindings, findingCounts } from "../checkcount";
@@ -91,7 +92,8 @@
     const say = (k: number, one: string, many: string) => (k ? `${k} ${k === 1 ? one : many}` : "");
     return [say(n("error"), "error", "errors"), say(n("warning"), "warning", "warnings"), say(n("info"), "info", "info")].filter(Boolean).join(", ");
   };
-  let folded: Record<string, boolean> = $state({});
+  /** Its kinds opened (v0.9 E469, P24): every one folded as the window opens, its counts showing. */
+  const open = new Opened();
 </script>
 
 {#snippet row(f: Finding)}
@@ -204,6 +206,8 @@
       <button class={k} class:active={kind === k} disabled={k !== "all" && (n === 0 || (k === "info" && settings.hideInfo))} title={k === "all" ? countFindings(all) : undefined} onclick={() => (kind = k)}>{name} <span class="n">{n}</span></button>
     {/each}
     {#if kind !== "all" || pickedKind || q.trim()}<span class="showing">Showing {findings.length} of {all.length}</span>{/if}
+    <!-- *Expand all* at its head (v0.9 E469, P24). -->
+    {#if groups.length}{@const ks = groups.map((g) => g.name)}<button class="small foldall" onclick={() => open.all(ks, !open.allFolded(ks))} title="Open every kind, or fold them all away">{open.allFolded(ks) ? "Expand all" : "Collapse all"}</button>{/if}
     <label class="hide"
       ><input
         type="checkbox"
@@ -224,9 +228,9 @@
   {/if}
   {#each groups as g (g.name)}
     <h4 class="group">
-      <button class="fold" aria-expanded={!folded[g.name]} onclick={() => (folded[g.name] = !folded[g.name])}>{folded[g.name] ? "▸" : "▾"} {g.name} <span class="gn">· {countsText(g.every)}</span></button>
+      <button class="fold" aria-expanded={!open.folded(g.name)} onclick={() => open.toggle(g.name)}>{open.folded(g.name) ? "▸" : "▾"} {g.name} <span class="gn">· {countsText(g.every)}</span></button>
     </h4>
-    {#if !folded[g.name] && g.list.length}
+    {#if !open.folded(g.name) && g.list.length}
       <ul>
         {#each g.list as f, i (i)}{@render row(f)}{/each}
       </ul>
@@ -378,6 +382,14 @@
   }
   .counts button:disabled .n {
     color: inherit;
+  }
+  .foldall {
+    margin-left: auto;
+    font-size: 12px;
+    padding: 2px 8px;
+  }
+  .foldall + .hide {
+    margin-left: 8px;
   }
   .hide {
     margin-left: auto;

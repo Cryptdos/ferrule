@@ -38,6 +38,7 @@ describe("E307: the whole header folds; what's in it does its own job", () => {
     const s = src("NetworkView.svelte");
     expect(s.includes('onclick={onHead(() => foldList("nets"))}')).toBe(true);
     expect(s.includes('onclick={onHead(() => foldList("equipment"))}')).toBe(true);
-    expect(s.includes('{#each listFolded.includes("nets") ? [] :')).toBe(true);
+    // Folded as it opens since v0.9 E469 (P24): the headings opened are kept.
+    expect(s.includes('{#each listOpen.folded("nets") ? [] :')).toBe(true);
   });
 });

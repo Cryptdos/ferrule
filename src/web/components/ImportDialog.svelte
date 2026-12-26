@@ -120,7 +120,7 @@
     if (ids.length) {
       editor.designPick = { plant: ids };
       const systems = new Set(editor.project.plant.filter((p) => ids.includes(p.id)).map((p) => p.system ?? ""));
-      editor.designFolded = editor.designFolded.filter((n) => !systems.has(n));
+      editor.designOpened = [...new Set([...editor.designOpened, ...systems])];
     }
     editor.flash(`Imported: ${summary.said.replace(/ · one undo$/, "")}. Undo puts it all back.`);
     onclose();

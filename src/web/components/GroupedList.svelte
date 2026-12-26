@@ -33,11 +33,13 @@
     picked,
     onpick,
     ticks = $bindable(),
-    folded = $bindable([]),
+    opened = $bindable([]),
     noun = "rows",
-  }: { groups: ListGroup[]; picked: string | null; onpick: (id: string) => void; ticks?: string[]; folded?: string[]; noun?: string } = $props();
+  }: { groups: ListGroup[]; picked: string | null; onpick: (id: string) => void; ticks?: string[]; opened?: string[]; noun?: string } = $props();
 
-  const fold = (k: string) => (folded = folded.includes(k) ? folded.filter((x) => x !== k) : [...folded, k]);
+  // Every group folded as it opens (v0.9 E469, P24): the groups opened are kept.
+  const isFolded = (k: string) => !opened.includes(k);
+  const fold = (k: string) => (opened = opened.includes(k) ? opened.filter((x) => x !== k) : [...opened, k]);
   const tick = (id: string, on: boolean) => (ticks = on ? [...new Set([...(ticks ?? []), id])] : (ticks ?? []).filter((t) => t !== id));
 </script>
 
@@ -46,13 +48,13 @@
   {@const some = !!ticks && g.rows.some((r) => ticks!.includes(r.id))}
   <section class="grp">
     <div class="ghead">
-      <button class="fold" onclick={() => fold(g.key)} title={folded.includes(g.key) ? `Show its ${noun}` : "Fold it away"}>{folded.includes(g.key) ? "▸" : "▾"}</button>
+      <button class="fold" onclick={() => fold(g.key)} title={isFolded(g.key) ? `Show its ${noun}` : "Fold it away"}>{isFolded(g.key) ? "▸" : "▾"}</button>
       {#if ticks}
         <input type="checkbox" checked={all} indeterminate={some && !all} onchange={(e) => (ticks = e.currentTarget.checked ? [...new Set([...ticks!, ...g.rows.map((r) => r.id)])] : ticks!.filter((t) => !g.rows.some((r) => r.id === t)))} title={`Tick every one in the group`} />
       {/if}
       <button class="gname" onclick={() => fold(g.key)}>{g.label} <span class="gn">{g.rows.length}</span></button>
     </div>
-    {#if !folded.includes(g.key)}
+    {#if !isFolded(g.key)}
       {#each g.rows as r (r.id)}
         <div class="item" class:picked={picked === r.id} class:done={r.done} class:ticks={!!ticks} data-list-row={r.id} role="button" tabindex="-1" onclick={() => onpick(r.id)} onkeydown={() => {}}>
           {#if ticks}<input type="checkbox" checked={ticks.includes(r.id)} onclick={(e) => e.stopPropagation()} onchange={(e) => tick(r.id, e.currentTarget.checked)} />{/if}

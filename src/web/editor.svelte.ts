@@ -222,8 +222,11 @@ export class Editor {
   checkBack: { message: string; level: string } | null = $state(null);
   /** Devices the Devices window lists first (v0.8 E164), until it's closed. */
   devicesFirst: string[] = $state([]);
-  /** Systems folded in Design's table (by name; "" is the unnamed group). Not saved. */
-  designFolded: string[] = $state([]);
+  /**
+   * Systems opened in Equipment's list and grid (by name; "" is the unnamed group, "\u0000panel" the panel's). Every one
+   * folded as the project opens (v0.9 E469, P24: it was the folded ones kept), each opened staying so. Not saved.
+   */
+  designOpened: string[] = $state([]);
   /** A system with plant in it being deleted (v0.9 E310): its window asks what becomes of its plant. */
   systemToDelete: string = $state("");
   /** A system's *Delete* (v0.9 E310): an empty one just goes; one with plant asks first, in its window. */

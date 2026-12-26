@@ -11,7 +11,8 @@ describe("E266: a list and a page", () => {
     expect(win.match(/\{ v: "unset", label: "Something not set" \}/g)?.length).toBe(2);
     // *Sort by* and *Collapse all* are the parent list's since v0.9 E415.
     expect(win).toContain('{ key: "used", label: "Most used"');
-    expect(win).toContain("onfoldall={(ks, f) => (folded = f ? [...ks] : [])}");
+    // Every kind folded as it opens since v0.9 E469 (P24).
+    expect(win).toContain("onfoldall={open.all}");
   });
   test("each line says what its kind says and how many use it", () => {
     // Its chips since v0.8 E290; through the list it shares with Place parts since E315.

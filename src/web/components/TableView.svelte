@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Opened } from "../opened.svelte";
   import { resolveFields } from "../../core/fields";
   import { replaceInElements, setConductorNumber, setTagLocks, setDevices, useLibraryDevice } from "../../core/ops";
   import { SHARED_COLS, WIRES, cellValue, deviceKey, fillDown, kindCols, kindName, setColumn, tableCell, tableThings, thingId, thingKind, type TCell, type TThing } from "../../core/tablegrid";
@@ -28,7 +29,8 @@
   /** The side list: by kind or by sheet, and the one picked ("" for all). */
   let by: "kind" | "sheet" = $state("kind");
   let only = $state("");
-  let folded = $state(new Set<string>());
+  /** Its headings opened (v0.9 E469, P24): every kind or sheet folded as it opens, its count showing. */
+  const open = new Opened();
 
   interface Line {
     t: TThing;
@@ -134,16 +136,12 @@
     return side.map((s) => ({
       key: s.key,
       head: { label: by === "kind" ? s.name : `Sheet ${s.name}`, sub: `${by === "sheet" && s.sub ? `${s.sub} · ` : ""}${s.n} row${s.n === 1 ? "" : "s"}` },
-      folded: folded.has(s.key),
+      folded: open.folded(s.key),
       rows: filtered.filter((r) => keyOf(r) === s.key).map(gridRow),
     }));
   });
-  function fold(key: string) {
-    const next = new Set(folded);
-    if (next.has(key)) next.delete(key);
-    else next.add(key);
-    folded = next;
-  }
+  const fold = open.toggle;
+  const keysShown = $derived(only ? [] : side.map((s) => s.key));
   const lineOf = (id: string) => rows.find((r) => r.id === id);
   const cellAt = (id: string, col: string) => cellsOf.get(id)?.[col];
   /** Whether a cell takes a value: generated ones never do (R53). */
@@ -304,6 +302,8 @@
     <strong>All elements</strong>
     <input bind:value={text} placeholder="Search tag, type or label" aria-label="Search tag, type or label" />
     <span class="count">{shown.length} rows</span>
+    <!-- *Expand all* at its head (v0.9 E469, P24), where All shows its headings. -->
+    {#if keysShown.length}<span class="grow"></span><button class="small" onclick={() => open.all(keysShown, !open.allFolded(keysShown))} title="Open every heading, or fold them all away">{open.allFolded(keysShown) ? "Expand all" : "Collapse all"}</button>{/if}
   </div>
   <div class="bulk">
     <span>{cellCount} cell{cellCount === 1 ? "" : "s"} picked:</span>
@@ -385,6 +385,9 @@
   }
   .count {
     color: var(--text-3);
+  }
+  .grow {
+    flex: 1;
   }
   /* The side list and the grid (v0.9 E425): the grid scrolls inside its own height, its heads kept. */
   .split {

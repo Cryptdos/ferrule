@@ -152,7 +152,7 @@ Settled, and not to creep back.
 
 - **R49. Design is edited in place and has no Properties column** (E292, ruled 10 Dec 2026; reworded by E320 and E321, 11 Dec 2026, by E348, 12 Dec 2026, and in part by v0.9 E54, 15 Dec 2026). Every Design view is a list, a page and its fly-out. A picked thing's settings are its page and its fly-out, on every view: the fly-out stands beside the page where there's room and lies over it where there isn't, and Esc or ✕ closes it. A plant's terminals stay a line at its page's foot that folds open. A piece of network equipment's ports are a card on its page, under the diagram, edited where they are, not in its fly-out. A module's and a channel's settings are set as a point's are, in the fly-out, not in a strip under the rail. Draft and Panel keep Properties.
 
-- **R54. Design follows its pattern, P1 to P23** (v0.9 E319, ruled 21 Dec 2026; P1 to P10 from the Design review of 15 Dec 2026, `design-review-v0.9.md` §1; P11 to P23 from the UX review of 21 Dec 2026). Every view, window, fly-out and step in Design, and, as v0.9's N11 ruled (23 Dec 2026, 18:05: *its rules are R54's*), Draft's and Panel's Properties, Devices, Check, Supplies, *To draw*, Schedules and Table:
+- **R54. Design follows its pattern, P1 to P24** (v0.9 E319, ruled 21 Dec 2026; P1 to P10 from the Design review of 15 Dec 2026, `design-review-v0.9.md` §1; P11 to P23 from the UX review of 21 Dec 2026; P24 from the QA of 0.9.145, v0.9 E469). Every view, window, fly-out and step in Design, and, as v0.9's N11 ruled (23 Dec 2026, 18:05: *its rules are R54's*), Draft's and Panel's Properties, Devices, Check, Supplies, *To draw*, Schedules and Table:
   - **P1.** List, page, fly-out.
   - **P2.** The list's head holds the list's actions, then the search, then filter chips with counts.
   - **P3.** A list's rows: grouped under folding headings with counts; the tag bold, its description under it, its kinds as badges, Check's mark at the right where it has something to say.
@@ -176,6 +176,7 @@ Settled, and not to creep back.
   - **P21.** A long list is one line a row wherever it's wide enough, and wraps down to fit where it's narrow, with no toggle (E318; turned round by v0.9 E428, ruled 25 Dec 2026, 08:51: it was *a long list has a Compact toggle*).
   - **P22.** One place for one thing: a table, a setting or a button is in one place, not two.
   - **P23.** Adding one of several kinds is a menu button, *+ Kind ▾*.
+  - **P24.** Every list grouped under headings opens with its groups folded, their counts showing, *Expand all* at its head; what's unfolded stays so while it's open; kinds in alphabetical order (v0.9 E469, ruled 25 Dec 2026, 15:27 and 16:56: *you opt in to seeing a group of information at a time*). Properties' groups aren't a list and stay open.
 
 ## H. Files
 

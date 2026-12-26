@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Opened } from "../opened.svelte";
   import { tick as settle, untrack } from "svelte";
   /**
    * *Devices…* (v0.8 E114, docs/design-device-management.md): one window, two tabs. *Project* lists the
@@ -171,13 +172,12 @@
     const firstCmp = (a: Line, b: Line) => Number(first.includes(b.id)) - Number(first.includes(a.id)) || cmp(a, b);
     return lines.filter((l) => (kindPick === "*" || deviceCategory(l.kind) === kindPick) && passes(l) && (!t || [l.name, l.maker, l.part, l.kindLabel, l.kind === "jumper" ? "bridge link" : "", ...says(l), l.size, statusText(l.status), l.serial].join(" ").toLowerCase().includes(t))).sort(firstCmp);
   });
-  /** Grouped by what they suit, in the order Suits lists them, *Anything* last. */
+  /** Grouped by what they suit, the kinds in alphabetical order (v0.9 E469, ruled 16:56; E470), *Anything* last. */
   const groups = $derived.by(() => {
-    const order = [...SUITS.map((s) => s.key), ""];
     const of = (l: Line) => deviceCategory(l.kind);
     // A group with a device listed first (v0.8 E164) comes first.
     const lead = (k: string) => Number(shown.some((l) => of(l) === k && tab === "project" && editor.devicesFirst.includes(l.id)));
-    const keys = [...new Set(shown.map(of))].sort((a, b) => lead(b) - lead(a) || order.indexOf(a) - order.indexOf(b));
+    const keys = [...new Set(shown.map(of))].sort((a, b) => lead(b) - lead(a) || Number(a === "") - Number(b === "") || categoryLabel(a).localeCompare(categoryLabel(b)));
     return keys.map((k) => {
       const ls = shown.filter((l) => of(l) === k);
       // Its kind's columns (v0.8 E125), named in its heading; any other kind, every one its devices have set.
@@ -221,7 +221,8 @@
   const ofKind = $derived(lines.filter((l) => kindPick === "*" || deviceCategory(l.kind) === kindPick));
   const chips = $derived([{ key: "", label: `All ${ofKind.length}` }, ...FILTERS.map((f) => ({ key: f.v, label: `${f.label} ${ofKind.filter((l) => passesWith(l, f.v)).length}` }))]);
   const kindsHere = $derived([...new Set(lines.map((l) => deviceCategory(l.kind)))].sort((a, b) => categoryLabel(a).localeCompare(categoryLabel(b))));
-  let folded: string[] = $state([]);
+  /** Its kinds opened (v0.9 E469, P24): every kind folded when the window opens, as it was asked to stay. */
+  const open = new Opened();
 
   // --- Picking and ticking ----------------------------------------------------------------------------
   let ticks: string[] = $state([]);
@@ -244,7 +245,7 @@
     const id = picked;
     if (!id) return;
     const g = untrack(() => groups.find((x) => x.lines.some((l) => l.id === id)));
-    if (g && untrack(() => folded.includes(g.key))) folded = untrack(() => folded.filter((k) => k !== g.key));
+    if (g && untrack(() => open.folded(g.key))) untrack(() => open.open(g.key));
     void settle().then(() => revealPicked(scrollBox));
   });
   let scrollBox: HTMLElement | undefined = $state();
@@ -259,7 +260,7 @@
    * range from the last one ticked, along the rows as they're shown. A plain click leaves the ticks, as the list did.
    */
   let anchor = "";
-  const shownIds = $derived(groups.filter((g) => !folded.includes(g.key)).flatMap((g) => g.lines.map((l) => l.id)));
+  const shownIds = $derived(groups.filter((g) => !open.folded(g.key)).flatMap((g) => g.lines.map((l) => l.id)));
   function rowClicked(e: MouseEvent, r: ListRow) {
     if (held(e, "list-tick")) {
       tick(r.key, !ticks.includes(r.key));
@@ -467,9 +468,9 @@
           {prefs}
           sorts={SORTS}
           onsort={sortBy}
-          folded={(k) => folded.includes(k)}
-          onfold={(k) => (folded = folded.includes(k) ? folded.filter((x) => x !== k) : [...folded, k])}
-          onfoldall={(ks, f) => (folded = f ? [...ks] : [])}
+          folded={open.folded}
+          onfold={open.toggle}
+          onfoldall={open.all}
           onrow={rowClicked}
           ontick={(r) => tick(r.key, !ticks.includes(r.key))}
           ontickall={tickKeys}

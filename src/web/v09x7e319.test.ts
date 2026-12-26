@@ -20,11 +20,11 @@ function sensor() {
 }
 
 describe("E319: R54, Design's pattern", () => {
-  test("in rules.md under G, P1 to P23, P9 titled by kind and name", () => {
-    const at = rules.indexOf("**R54. Design follows its pattern, P1 to P23**");
+  test("in rules.md under G, P1 to P24 (P24 since v0.9 E469), P9 titled by kind and name", () => {
+    const at = rules.indexOf("**R54. Design follows its pattern, P1 to P24**");
     expect(at).toBeGreaterThan(rules.indexOf("## G. The interface"));
     expect(at).toBeLessThan(rules.indexOf("## H. Files"));
-    for (let i = 1; i <= 23; i++) expect(rules.includes(`  - **P${i}.**`)).toBe(true);
+    for (let i = 1; i <= 24; i++) expect(rules.includes(`  - **P${i}.**`)).toBe(true);
     expect(rules).toContain("titled with its kind and its name, *Plant: U1-8*, *Point: Run*");
   });
 });

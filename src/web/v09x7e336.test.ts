@@ -35,7 +35,8 @@ describe("E336: the pick brought into sight", () => {
       expect(s.includes("untrack(")).toBe(true);
     }
     expect(src("PlantList.svelte").includes("if (g && one && folded(gk)) fold(gk);")).toBe(true);
-    expect(src("DevicesView.svelte").includes("if (g && folded.includes(g)) fold(g);")).toBe(true);
-    expect(src("NetworkView.svelte").includes("if (k && listFolded.includes(k)) foldList(k);")).toBe(true);
+    // Every group folded to start since v0.9 E469 (P24): the pick opens its group.
+    expect(src("DevicesView.svelte").includes("if (g) open.open(g);")).toBe(true);
+    expect(src("NetworkView.svelte").includes("if (k) listOpen.open(k);")).toBe(true);
   });
 });

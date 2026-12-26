@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Opened } from "../opened.svelte";
   import { held } from "../keys";
   import { revealPicked } from "../listkeys";
   import { tick as settled, untrack, type Snippet } from "svelte";
@@ -100,7 +101,8 @@
     const n = by || natural(a.tag, b.tag);
     return prefs.desc ? -n : n;
   }
-  const groups = $derived(DEVICE_GROUPS.map((g) => ({ ...g, rows: rows.filter((r) => r.group === g.key).sort(order) })).filter((g) => g.rows.length));
+  // Its kinds in alphabetical order (v0.9 E469, ruled 16:56).
+  const groups = $derived([...DEVICE_GROUPS].sort((a, b) => a.label.localeCompare(b.label)).map((g) => ({ ...g, rows: rows.filter((r) => r.group === g.key).sort(order) })).filter((g) => g.rows.length));
 
   /** Its groups and rows for the parent list (v0.9 E383). */
   const listGroups: ListGroup[] = $derived([
@@ -128,9 +130,8 @@
         ]
       : []),
   ]);
-  /** Folded groups, by key. Not saved. */
-  let folded: string[] = $state([]);
-  const fold = (k: string) => (folded = folded.includes(k) ? folded.filter((x) => x !== k) : [...folded, k]);
+  /** Its groups opened (v0.9 E469, P24): every kind folded when it opens. Not saved. */
+  const open = new Opened();
   /** The pick in sight (v0.9 E336): a part picked from outside the list unfolds its group and is scrolled to. */
   let scrollBox: HTMLElement | undefined = $state();
   $effect(() => {
@@ -144,7 +145,7 @@
         q = "";
         editor.flash(`Filter cleared to show ${row.tag || row.what}`);
       }
-      if (g && folded.includes(g)) fold(g);
+      if (g) open.open(g);
       void settled().then(() => revealPicked(scrollBox));
     });
   });
@@ -168,7 +169,7 @@
    * the last one ticked ticked, along the rows as they're shown.
    */
   let anchor = "";
-  const shownKeys = $derived(groups.filter((g) => !folded.includes(g.key)).flatMap((g) => g.rows.map((r) => r.key)));
+  const shownKeys = $derived(groups.filter((g) => !open.folded(g.key)).flatMap((g) => g.rows.map((r) => r.key)));
   function pickRow(key: string, e?: MouseEvent) {
     // A strip's row (v0.9 E411): its page, nothing ticked.
     if (key.startsWith("strip:")) {
@@ -224,9 +225,9 @@
   {prefs}
   sorts={SORTS}
   onsort={sortBy}
-  folded={(k) => folded.includes(k)}
-  onfold={fold}
-  onfoldall={(ks, f) => (folded = f ? [...ks] : [])}
+  folded={open.folded}
+  onfold={open.toggle}
+  onfoldall={open.all}
   onrow={(e, r) => pickRow(r.key, e)}
   ontick={(r) => tick(r.key, !ticked(r.key))}
   ontickall={tickKeys}

@@ -15,6 +15,7 @@
    * columns a spreadsheet pastes straight in, with their column heads. Nothing in it is edited: a schedule is read from
    * the drawing and Design.
    */
+  import { Opened } from "../opened.svelte";
   import DataGrid, { type GCol, type GGroup, type GPick, type GRow } from "./DataGrid.svelte";
   import { KEYS, type KeyRow } from "../keys";
 
@@ -54,7 +55,7 @@
     parts.map((p) => ({
       key: p.key,
       ...(p.head ? { head: p.head } : {}),
-      folded: folded.has(p.key),
+      folded: open.folded(p.key),
       rows: p.rows.map(
         (r, i): GRow => ({
           id: `${p.key}:${i}`,
@@ -68,13 +69,10 @@
       ),
     })),
   );
-  let folded = $state(new Set<string>());
-  function fold(key: string) {
-    const next = new Set(folded);
-    if (next.has(key)) next.delete(key);
-    else next.add(key);
-    folded = next;
-  }
+  /** Its headings opened (v0.9 E469, P24): each folded as the schedule opens, its count showing. */
+  const open = new Opened();
+  const fold = open.toggle;
+  const headed = $derived(parts.filter((p) => !!p.head).map((p) => p.key));
   /** A copy: the picked columns' heads, then the picked cells, a tab between, a line a row (what a spreadsheet pastes). */
   const withHeads = (p: GPick) => {
     const heads = p.cols.map((c) => gcols.find((g) => g.key === c)?.label ?? c);
@@ -87,6 +85,8 @@
 
 {#if rowCount}
   <div class="sgrid">
+    <!-- *Expand all* at its head (v0.9 E469, P24), where it has headings. -->
+    {#if headed.length}<div class="sbar"><button class="small" onclick={() => open.all(headed, !open.allFolded(headed))} title="Open every heading, or fold them all away">{open.allFolded(headed) ? "Expand all" : "Collapse all"}</button></div>{/if}
     <DataGrid readonly {groups} cols={gcols} {label} copy={withHeads} onfold={fold} {footKeys} count="{rowCount} row{rowCount === 1 ? '' : 's'}" {flash} />
   </div>
 {:else}
@@ -97,11 +97,20 @@
   /* Its own height, the page's head and words above it in sight: the grid scrolls inside it, its heads kept. */
   .sgrid {
     display: flex;
+    flex-direction: column;
     height: min(640px, calc(100vh - 330px));
     min-height: 240px;
     border: 1px solid var(--line);
     border-radius: 6px;
     overflow: hidden;
+  }
+  /* Its head (v0.9 E469): *Expand all* at its right. */
+  .sbar {
+    display: flex;
+    justify-content: flex-end;
+    padding: 4px 8px;
+    border-bottom: 1px solid var(--line);
+    background: var(--raised);
   }
   .empty {
     padding: 10px 2px;
