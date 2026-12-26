@@ -395,7 +395,8 @@ export function buildDb01(avoid: Avoid | null): Db01 {
     earthing: { on: true, value: "TN-S" },
     ip: { value: "IP66" },
     location: { on: true, value: "Outdoor, under a rain hood" },
-    enclosure: { value: "1200 × 800 × 400, steel, grey" },
+    // Its size is the panel's since v0.9 E457, printed from it (800 × 1200 × 400 mm): the row keeps what follows it.
+    enclosure: { value: "steel, grey" },
   });
   addElement(p, doorSheet.id, "paneldata", [84, 6]);
   addElement(p, door.id, "text", [84, 52], { params: { width: 50 }, label: ["POWER SECTION", "BOTTOM ENTRY"].join("\n") });

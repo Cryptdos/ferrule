@@ -14,7 +14,9 @@ describe("v0.9 E413: the pack draws the one geometry", () => {
   });
   test("its tag at its picture's left, pointing up, as on the layouts; its pick list's colours in its words", () => {
     const pp = web("PackPrint.svelte");
-    expect(pp).toContain("{#if st.field}");
+    // Pointing down where the strip's turned on its rail since v0.9 E479.
+    expect(pp).toContain("{#if st.field && st.turned}");
+    expect(pp).toContain("{:else if st.field}");
     expect(pp).toContain('<text class="sp-field"');
     expect(pp).toContain('<polygon class="sp-up"');
     expect(pp).not.toContain(">Colour</text>");

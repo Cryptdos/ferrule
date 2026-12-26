@@ -162,7 +162,11 @@
   /** Export PDF failed: what went wrong, with the Print way round it. */
   let pdfError = $state("");
   let browserWidth = $state(0);
-  const gaSelected = $derived((editor.gaSelectionPage.gaItems ?? []).some((i) => editor.selection.includes(i.id)));
+  /**
+   * Something of the panel's picked, so its Properties open: one of the sheet's items, or a strip on its rail (v0.9 E459:
+   * a strip is no item of the sheet's, `strip:<rail>:<strip>`, so a click on one opened nothing).
+   */
+  const gaSelected = $derived((editor.gaSelectionPage.gaItems ?? []).some((i) => editor.selection.includes(i.id)) || (!!editor.gaSelectionPage.ga && editor.selection.some((id) => id.startsWith("strip:"))));
 
   function closeProps() {
     editor.selection = [];
@@ -913,6 +917,8 @@
       {#if bench === "ga"}
         <!-- *Names* (v0.8 E381), a view option (v0.9 E16): an icon by Symbols, the screen's as colour check is; print and PDF are with tags, always. -->
         <button class="icon" class:active={editor.gaNames} onclick={() => { editor.gaNames = !editor.gaNames; saveGaNames(editor); }} title="Names: each device by its name (its legend, or its label) in place of its tag, on screen. Print and PDF are with tags, always"><Icon name="names" /></button>
+        <!-- Snap guides (v0.8 E178), a modifier (v0.9 E16): beside *Names* in Panel (v0.9 E456, ruled 16:55: both are how the panel shows, not tools), on to start with, kept for you and not in the file. -->
+        <button class="icon" class:active={settings.guides !== false} onclick={() => { settings.guides = settings.guides === false; saveSettings(); }} title="Guides: edges and middles snap to what's near while dragging, a line drawn to it. Hold Alt for one drag without"><Icon name="guides" /></button>
       {/if}
       {/if}
       {#if bench === "live" && editor.page.surface}
@@ -921,9 +927,9 @@
       {/if}
       {#if editor.page.surface && (bench === "ga" || bench === "live")}
         <!-- The panel's views (v0.9 E116): the net, where it's laid out, and three presets of it, in Panel and in Simulate, which opens on the one showing.
-             One menu naming the view showing (v0.9 E429, ruled 25 Dec 2026, 09:21: once four buttons side by side), *Arrange as net* under *Net* in Panel. -->
-        <span class="sep"></span>
-        <MenuButton label="{viewName} ▾" title="The panel's view: the net, where its surfaces are laid out, or the door, the backplate or the field. Arrange as net is under Net" items={viewItems} onpick={viewPick} />
+             One menu (v0.9 E429, ruled 25 Dec 2026, 09:21: once four buttons side by side), *Arrange as net* under *Net* in Panel; an icon with its ▾
+             by *Names* (v0.9 E456, ruled 16:55, on mock-up 06), its hover naming the view showing, in Simulate on a surface too. -->
+        <MenuButton icon="views" bare label="The panel's view: {viewName}" title="{viewName}: the panel's view showing. The net, where its surfaces are laid out, or the door, the backplate or the field; Arrange as net is under Net" items={viewItems} onpick={viewPick} />
       {/if}
       {#if bench !== "live" && bench !== "design"}
         <!-- Align and distribute (design-v0.3 §5): always icons, the name on hover. -->
@@ -934,13 +940,14 @@
         <button class="icon" disabled={alignable.length < 3} onclick={() => distribute("across")} title="Distribute across: equal gaps between them, the outer two staying put (three or more)"><Icon name="distributeAcross" /></button>
         <button class="icon" disabled={alignable.length < 3} onclick={() => distribute("down")} title="Distribute down: equal gaps between them, the outer two staying put (three or more)"><Icon name="distributeDown" /></button>
       {/if}
-      {#if bench !== "live" && bench !== "design"}
+      {#if bench !== "live" && bench !== "design" && bench !== "ga"}
         <span class="sep"></span>
+        <!-- *Select* in Draft and Annotate; none in Panel (v0.9 E456, ruled 16:55: there's nothing else to pick with), where S still works. -->
         <button class="icon" class:active={editor.tool === "select"} onclick={() => ((editor.tool = "select"), (editor.placeSymbol = null), (editor.gaPlace = null))} title="Select (S)">
           <Icon name="select" />
         </button>
-        {#if bench === "ga" || bench === "annotate"}
-          <!-- Snap guides (v0.8 E178), a modifier (v0.9 E16): an icon by Select, Annotate's and Layout's alone, on to start with, kept for you and not in the file. -->
+        {#if bench === "annotate"}
+          <!-- Snap guides (v0.8 E178), a modifier (v0.9 E16): an icon by Select in Annotate, by *Names* in Panel (v0.9 E456), on to start with, kept for you and not in the file. -->
           <button class="icon" class:active={settings.guides !== false} onclick={() => { settings.guides = settings.guides === false; saveSettings(); }} title="Guides: edges and middles snap to what's near while dragging, a line drawn to it. Hold Alt for one drag without"><Icon name="guides" /></button>
         {/if}
         {#if bench === "draft"}

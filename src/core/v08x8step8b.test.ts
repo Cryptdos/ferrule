@@ -15,12 +15,13 @@ const table = () => {
 const texts = (p: ReturnType<typeof newProject>, el: ReturnType<typeof addElement>) => localGeometry(el, elementTexts(el, p)).prims.flatMap((x) => (x.t === "text" ? [x.text] : []));
 
 describe("E150: build rows", () => {
-  test("sixteen more, none ticked to start, after the ratings", () => {
+  test("sixteen more, none ticked to start, after the ratings (seventeen with v0.9 E457's Mounting frame)", () => {
     const build = PANEL_DATA_ROWS.slice(24);
     expect(build.map((r) => r.name)).toEqual([
       "Enclosure material",
       "Enclosure finish",
       "Mounting plate",
+      "Mounting frame",
       "Gland plate",
       "Mains cable entry",
       "Controls cable entry",
@@ -57,7 +58,7 @@ describe("E150: rows of your own, moved, and a heading (v0.9 E14: the panel's tw
   test("any row moves up or down among the rest, and the table prints in that order", () => {
     const { p, el } = table();
     let rows = addPanelDataRow(panelSet(p, "panel"), "First");
-    for (let i = 0; i < 40; i++) rows = movePanelDataRow(rows, rows.at(-1)!.own ? rows.at(-1)!.key : rows.find((r) => r.own)!.key, -1);
+    for (let i = 0; i < 41; i++) rows = movePanelDataRow(rows, rows.at(-1)!.own ? rows.at(-1)!.key : rows.find((r) => r.own)!.key, -1);
     expect(rows[0]!.name).toBe("First");
     rows = movePanelDataRow(rows, "maker", -1);
     expect(rows.slice(0, 2).map((r) => r.key)).toEqual(["maker", rows[1]!.key]);

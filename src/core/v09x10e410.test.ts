@@ -66,6 +66,8 @@ describe("v0.9 E410: a picked strip's Properties", () => {
     expect(rows.map((r) => [r.category, r.label])).toEqual([
       ["The strip", "Strip"],
       ["The strip", "Starts at"],
+      // Its field side set on it since v0.9 E479.
+      ["The strip", "Field side"],
       ["The strip", "Length"],
       ["The strip", "Blocks"],
       ["Its ends", "Group marker"],
@@ -83,8 +85,8 @@ describe("v0.9 E410: a picked strip's Properties", () => {
     expect(by["p.used"]!.value).toMatch(/^[\d.]+ mm · \d+ %$/);
     expect(by["p.clear"]!.value).toBe("yes");
     expect(by["p.clear"]!.alert).toBeUndefined();
-    // Only where it starts, and the strip's group marker, are set here: the rest is read.
-    expect(rows.filter((r) => r.editor.kind !== "read").map((r) => r.id)).toEqual(["p.at", "s.group"]);
+    // Only where it starts, its field side (v0.9 E479) and the strip's group marker are set here: the rest is read.
+    expect(rows.filter((r) => r.editor.kind !== "read").map((r) => r.id)).toEqual(["p.at", "p.field", "s.group"]);
   }, 120000);
 
   test("over a part, Clear of others says so, in the error colour", () => {

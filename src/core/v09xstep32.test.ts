@@ -15,7 +15,8 @@ describe("v0.9 E13: layouts exported as generated views", () => {
   const { project: ks } = buildKs01(null);
   test("an orthographic set: the front elevation (door between its sides), the backplate, the door's inside; then the top (v0.9 E222) and the bottom (v0.9 E150), what's empty left out (v0.9 E85)", () => {
     const g = layoutGroups(ks).map((x) => x.map((p) => p.title));
-    expect(g).toEqual([["Left side", "Door", "Right side"], ["Backplate C1"], ["Backplate C2"], ["Door: inside"], ["Top", "Bottom"], ["Wall C1|C2: left face"]]);
+    // The wall's right face since v0.9 E479 (X14 and X20 on it), with its left face.
+    expect(g).toEqual([["Left side", "Door", "Right side"], ["Backplate C1"], ["Backplate C2"], ["Door: inside"], ["Top", "Bottom"], ["Wall C1|C2: left face", "Wall C1|C2: right face"]]);
   });
   test("every surface with something on it in it once; a group's views on one page at one layout scale, in a row, tops level", () => {
     const pages = layoutsToExport(ks, true, room).filter((p) => p.gaItems!.length);
@@ -30,7 +31,8 @@ describe("v0.9 E13: layouts exported as generated views", () => {
       });
     }
     // KS-01 at 1:10 (its panel is 900 × 1040 since v0.9 E85).
-    expect(pages.map((p) => p.title)).toEqual(["Left side · Door · Right side", "Backplate C1 · Backplate C2 · Door: inside", "Top · Bottom · Wall C1|C2: left face"]);
+    // The wall's two faces a page of their own since v0.9 E479, as the top and the bottom and the two together don't fit one.
+    expect(pages.map((p) => p.title)).toEqual(["Left side · Door · Right side", "Backplate C1 · Backplate C2 · Door: inside", "Top · Bottom", "Wall C1|C2: left face · Wall C1|C2: right face"]);
     expect(pages.every((p) => p.gaItems![0]!.zoom === 1 / 10)).toBe(true);
   });
   test("split where sharing a page would cost a scale: no page smaller than its groups alone", { timeout: 60000 }, () => {

@@ -212,13 +212,15 @@ export function bracketShapes(w: number, h: number, name: string, connection: "p
  * Where a strip's up is, as mounted (v0.9 E413's tag, B, ruled 07:29 to 07:38): its field side (22 Dec), toward the
  * rail's top on a level rail; on an upright one to its right, as the 22 Dec board draws it (*field to the right*) and the
  * rail's 3D arrow points (v0.9 E403): the strip as the Terminals window draws it, turned a quarter clockwise, its start
- * at the rail's top.
+ * at the rail's top. **Turned** (v0.9 E479, ruled 18:30, turning round B's *always*), the other way: its bottom on a
+ * level rail, its left on an upright one, so two upright strips back to back read F P | P F.
  */
-export const stripUp = (upright: boolean): "up" | "right" => (upright ? "right" : "up");
+export type StripSide = "up" | "right" | "down" | "left";
+export const stripUp = (upright: boolean, turned = false): StripSide => (upright ? (turned ? "left" : "right") : turned ? "down" : "up");
 
 /** Where a strip's field side is (v0.9 E413): its up where a terminal of it is at the boundary; one with none (both sides panel wiring) has none. */
-export function stripFieldSide(upright: boolean, hasField: boolean): "up" | "right" | null {
-  return hasField ? stripUp(upright) : null;
+export function stripFieldSide(upright: boolean, hasField: boolean, turned = false): StripSide | null {
+  return hasField ? stripUp(upright, turned) : null;
 }
 
 /**

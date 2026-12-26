@@ -36,7 +36,7 @@ describe("E383: a build pack", () => {
     expect(rail.rows.find((r) => r.long === 150)).toEqual({ n: 2, long: 150, pieces: [24, 25] });
     expect(rail.rows.find((r) => r.long === 200)).toEqual({ n: 3, long: 200, pieces: [19, 27, 29] });
     expect(rail.rows.find((r) => r.long === 70)).toEqual({ n: 1, long: 70, pieces: [20] });
-    expect(rail.foot).toBe("2 m in all"); // X19's 150 mm rail (v0.9 E361), 200 mm since v0.9 E401 and E406; X22's 70 mm (E402).
+    expect(rail.foot).toBe("2.2 m in all"); // X19's 150 mm rail (v0.9 E361), 200 mm since v0.9 E401 and E406; X22's 70 mm (E402); X14's and X20's 100 mm on the wall (v0.9 E479).
     expect(inv.parts.length).toBeGreaterThan(5);
   });
 

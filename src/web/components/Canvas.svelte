@@ -64,8 +64,10 @@
     cutIntoWire,
     routeBetween,
     slideStrip,
+    moveStripToRail,
+    takeStripOff,
   } from "../../core/ops";
-  import { builtExtent, placedStrips, stripItem, type PlacedStrip } from "../../core/strips";
+  import { builtExtent, placedStrips, stripItem, stripOnto, type PlacedStrip } from "../../core/strips";
   import { paperColour, settings } from "../settings.svelte";
   import { goneOn, goneText } from "../../core/modules";
   import { isGone } from "../../core/terminals";
@@ -110,7 +112,7 @@
   import { routePage } from "../../core/routing";
   import { stampTemplate } from "../../core/templates";
   import { leftOutText } from "../../core/copy";
-  import { doorOwner, detailAround, lampColourOf, withRailKit, doorDevicePart, handleTie, dragGaps, gapMove, nextAtPitch, nextOnRail, placedParts, railMidway, rowGap, trunkingRun, onTrunking, plateTag } from "../../core/ga";
+  import { doorOwner, detailAround, railNumber, lampColourOf, withRailKit, doorDevicePart, handleTie, dragGaps, gapMove, nextAtPitch, nextOnRail, placedParts, railMidway, rowGap, trunkingRun, onTrunking, plateTag } from "../../core/ga";
   import { deviceFigureLines, deviceOver, loadFigureLines, overRating, placeFigures, supplyFigureLines } from "../../core/supplyload";
   import { placeShot } from "../../core/shots";
   import { distanceToRoute, dragLeg, fanIn, fractionAlong, nearestPointOnRoute, routeOf, simpleRoute, simplifyRoute } from "../../core/wires";
@@ -170,7 +172,24 @@
     | { kind: "gasize"; id: string; start: Vec; size: Vec; delta: Vec; pageId?: string; through?: FrameView; fromStart?: boolean; at0?: Vec }
     | { kind: "ganew"; what: "rail" | "trunking" | "detail"; start: Vec; cur: Vec; through?: FrameView }
     /** A strip slid along its rail (v0.9 E410): where it started and where it's going, mm from the rail's start, kept on it. */
-    | { kind: "stripslide"; id: string; rail: string; strip: string; start: Vec; at0: number; at: number; upright: boolean; max: number }
+    | {
+        kind: "stripslide";
+        id: string;
+        rail: string;
+        strip: string;
+        start: Vec;
+        at0: number;
+        at: number;
+        upright: boolean;
+        max: number;
+        /** Where it was taken along it, from its start, and its length (v0.9 E461): kept as it goes onto another rail. */
+        grab: number;
+        w: number;
+        /** Over another rail on its surface (v0.9 E461): onto it, from `at` along it. */
+        to?: { rail: string; at: number; name: string } | null;
+        /** Well clear of any rail (v0.9 E461): off, moved by this much while it's dragged. */
+        off?: Vec | null;
+      }
     | { kind: "cloudsize"; id: string; start: Vec; rect: Rect4; delta: Vec; edges: string }
     | { kind: "table"; coil: string; start: Vec; at: Vec; delta: Vec; row: number; movable: boolean; moved: boolean }
     | { kind: "labelblock"; id: string; start: Vec; from: Vec; delta: Vec }
@@ -791,6 +810,17 @@
     }
     return null;
   }
+  /** Another rail on the surface under a point (v0.9 E461): over it, or beside it by as much as a strip stands off it. */
+  function railUnder(mm: Vec, not: string): GaItem | null {
+    for (const r of (page.gaItems ?? []).filter((i) => i.kind === "rail" && i.id !== not)) {
+      const pad = 15;
+      const [x0, x1, y0, y1] = r.upright ? [r.x - pad, r.x + r.w + pad, r.y, r.y + r.h] : [r.x, r.x + r.w, r.y - pad, r.y + r.h + pad];
+      if (mm[0] >= x0 && mm[0] <= x1 && mm[1] >= y0 && mm[1] <= y1) return r;
+    }
+    return null;
+  }
+  /** Well clear of a strip's own rail (v0.9 E461): further across it than a strip stands off it, and some. */
+  const clearOf = (rail: GaItem, mm: Vec) => (rail.upright ? Math.abs(mm[0] - (rail.x + rail.w / 2)) > rail.w / 2 + 30 : Math.abs(mm[1] - (rail.y + rail.h / 2)) > rail.h / 2 + 30);
   /** The strips picked (v0.9 E410), by their ids, outlined as a picked part is: where a slide is taking them. */
   const stripsPicked = $derived.by(() => {
     if (!page.ga || !editor.selection.some((id) => id.startsWith("strip:"))) return [];
@@ -1415,7 +1445,9 @@
       editor.selection = [id];
       const at = sp.rs.at ?? 0;
       const length = sp.upright ? sp.rail.h : sp.rail.w;
-      gesture = { kind: "stripslide", id, rail: sp.rail.id, strip: sp.rs.strip, start: mm, at0: at, at, upright: sp.upright, max: Math.max(0, length - builtExtent(sp.pieces).w) };
+      const w = builtExtent(sp.pieces).w;
+      const grab = sp.upright ? mm[1] - (sp.rail.y + at) : mm[0] - (sp.rail.x + at);
+      gesture = { kind: "stripslide", id, rail: sp.rail.id, strip: sp.rs.strip, start: mm, at0: at, at, upright: sp.upright, max: Math.max(0, length - w), grab, w };
       return;
     }
     // Shift and drag (v0.8 E182): a box from wherever it starts, over a part or not, moving nothing, adding what's
@@ -1477,10 +1509,14 @@
       });
       return new Map(moved.map((i) => [i.id, i]));
     }
-    if (g.kind === "stripslide" && g.at !== g.at0) {
-      // A strip slid (v0.9 E410): drawn where it's going, its pieces with it.
+    if (g.kind === "stripslide" && (g.at !== g.at0 || g.to || g.off)) {
+      // A strip slid (v0.9 E410): drawn where it's going, its pieces with it; onto another rail, or off its own as the
+      // pointer goes (v0.9 E461), drawn there as it would be.
       const ps = placedStrips(editor.project, page).find((q) => q.rail.id === g.rail && q.rs.strip === g.strip);
       if (!ps) return null;
+      const target = g.to ? (page.gaItems ?? []).find((i) => i.id === g.to!.rail) : undefined;
+      if (target && g.to) return new Map([[g.id, stripItem(stripOnto(ps, target, g.to.at))]]);
+      if (g.off) return new Map([[g.id, stripItem(stripOnto(ps, { ...ps.rail, x: ps.rail.x + g.off[0], y: ps.rail.y + g.off[1] }, ps.rs.at ?? 0))]]);
       const d = g.at - g.at0;
       return new Map([[g.id, { ...stripItem(ps), x: ps.x + (g.upright ? 0 : d), y: ps.y + (g.upright ? d : 0) }]]);
     }
@@ -1955,7 +1991,7 @@
     const named = (el: Element) => [getSymbol(el.symbol)?.name ?? el.symbol, el.tag].filter(Boolean).join(" ");
     if (page.ga) {
       if (g?.kind === "gadrag") return "Moving";
-      if (g?.kind === "stripslide") return "Sliding it along its rail";
+      if (g?.kind === "stripslide") return g.to ? `Onto ${g.to.name}` : g.off ? "Off its rail: let go to take it off" : "Sliding it along its rail";
       if (editor.gaPlace) return "Placing";
       if (editor.tool === "ga-dim") return "A dimension";
       const it = pointer ? hitGa(pointer) : null;
@@ -2090,11 +2126,27 @@
         }
       }
     } else if (g.kind === "stripslide") {
-      // Along its rail only (v0.9 E410), 5 mm steps, 1 mm with Ctrl, as a part's drag; kept on the rail.
+      // Along its rail (v0.9 E410), 5 mm steps, 1 mm with Ctrl, as a part's drag; kept on the rail. Over another rail on
+      // its surface it goes onto that one, well clear of any rail it comes off (v0.9 E461).
       if (!frame) return;
       const mm = sheetToGa(frame, pointer);
-      const d = snapMm(g.upright ? mm[1] - g.start[1] : mm[0] - g.start[0], held(e, "layout-fine"));
-      g.at = Math.round(Math.max(0, Math.min(g.max, g.at0 + d)) * 10) / 10;
+      const fine = held(e, "layout-fine");
+      const own = (page.gaItems ?? []).find((i) => i.id === g.rail);
+      const other = railUnder(mm, g.rail);
+      if (other) {
+        const len = other.upright ? other.h : other.w;
+        const along = snapMm((other.upright ? mm[1] - other.y : mm[0] - other.x) - g.grab, fine);
+        g.to = { rail: other.id, at: Math.round(Math.max(0, Math.min(Math.max(0, len - g.w), along)) * 10) / 10, name: `rail ${railNumber(page, other)}` };
+        g.off = null;
+      } else if (own && clearOf(own, mm)) {
+        g.to = null;
+        g.off = [snapMm(mm[0] - g.start[0], fine), snapMm(mm[1] - g.start[1], fine)];
+      } else {
+        g.to = null;
+        g.off = null;
+        const d = snapMm(g.upright ? mm[1] - g.start[1] : mm[0] - g.start[0], fine);
+        g.at = Math.round(Math.max(0, Math.min(g.max, g.at0 + d)) * 10) / 10;
+      }
     } else if (g.kind === "ganew") {
       if (!frame) return;
       const mm = g.through ? toSourceMm(g.through, sheetToGa(frame, pointer)) : sheetToGa(frame, pointer);
@@ -2411,6 +2463,17 @@
     } else if ((g.kind === "secmove" || g.kind === "secsize") && (g.delta[0] || g.delta[1])) {
       const rect = sectionPreview(g);
       editor.apply((p) => updateSection(p, editor.pageId, g.id, { rect }));
+    } else if (g.kind === "stripslide" && g.to) {
+      // Dropped on another rail (v0.9 E461): moved there with its blocks, one edit, picked there.
+      const to = g.to;
+      if (editor.apply((p) => void moveStripToRail(p, editor.pageId, g.rail, g.strip, to.rail, to.at))) editor.selection = [`strip:${to.rail}:${g.strip}`];
+    } else if (g.kind === "stripslide" && g.off) {
+      // Dropped clear of any rail (v0.9 E461): off, unplaced, its blocks kept till it's laid again, one edit.
+      const strip = g.strip;
+      if (editor.apply((p) => takeStripOff(p, editor.pageId, g.rail, strip))) {
+        editor.selection = [];
+        editor.flash(`${strip} is off its rail, its blocks kept: lay it on a rail again from Terminals…`);
+      }
     } else if (g.kind === "stripslide" && g.at !== g.at0) {
       // Slid along its rail (v0.9 E410): one edit, as typing *Starts at* is; the Terminals window follows.
       const to = g.at;

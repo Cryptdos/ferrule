@@ -75,7 +75,7 @@
   import { LAYOUT_COLOURS, inkFor } from "../../core/models3d";
   import { jumperSpan, placedStripOf, placedStrips, stripItem, stripSettingsOf, type PlacedStrip, PARTITION_PROUD } from "../../core/strips";
   import { jumpersOn } from "../../core/jumpers";
-  import { stripFieldSide, stripPieceShapes, type TermShape } from "../../core/termdraw";
+  import { stripFieldSide, stripPieceShapes, type StripSide, type TermShape } from "../../core/termdraw";
   import { stripHasField } from "../../core/strips";
   import { stripClear } from "../../core/termtable";
   import { blockLine, stripLine, lowerFirst } from "../../core/stripnums";
@@ -169,6 +169,9 @@
       const it = stripItem(ps);
       const p = preview?.get(it.id);
       if (!p) return { it, own: false, back: false };
+      // Onto another rail, or off its own (v0.9 E461): the strip as it would be there.
+      const moved = placedStripOf(p);
+      if (moved) return { it: stripItem(moved), own: false, back: false };
       const d = ps.upright ? p.y - ps.y : p.x - ps.x;
       return { it: stripItem({ ...ps, x: p.x, y: p.y, pieces: ps.pieces.map((q) => ({ ...q, at: q.at + d })) }), own: false, back: false };
     });
@@ -344,15 +347,17 @@
    * it); *field* next to the side it names, on top when it points up, under the name when it points right. With no field
    * side, its name alone on a plate, level. In its middle, or on its first bracket where it shows its name there (v0.9
    * E405), kept on the strip, by its field side (its up) clear of the numbers' line (E361); on paper at a tag's full size,
-   * on the canvas no deeper than the strip leaves.
+   * on the canvas no deeper than the strip leaves. A strip turned (v0.9 E479) has it by its bottom, or its left on an
+   * upright rail, pointing there.
    */
-  function stripTag(it: GaItem): { text: string; field: "up" | "right" | null; cx: number; cy: number; w: number; h: number; pt: number; size: number; small: number; points: string } | null {
+  function stripTag(it: GaItem): { text: string; field: StripSide | null; cx: number; cy: number; w: number; h: number; pt: number; size: number; small: number; points: string } | null {
     const ps = placedStripOf(it);
     const pieces = ps ? stripPieces(ps) : [];
     const text = label(it);
     if (!ps || !pieces.length || !text) return null;
     const up = !!it.upright;
-    const field = stripFieldSide(up, stripHasField(project, ps.rs.strip));
+    const turned = !!ps.rs.turned;
+    const field = stripFieldSide(up, stripHasField(project, ps.rs.strip), turned);
     const [len, deep] = up ? [u(it.h), u(it.w)] : [u(it.w), u(it.h)];
     // Its parts at a size of 1: the name's line, *field*'s, the point.
     const box = (size: number, small: number) => {
@@ -371,18 +376,31 @@
     const mid = at < 0 ? len / 2 : (len * (pieces.slice(0, at).reduce((a, q) => a + q.w, 0) + pieces[at]!.w / 2)) / total;
     const ext = up ? b.h : b.w;
     const along = ext >= len ? len / 2 : Math.max(ext / 2, Math.min(len - ext / 2, mid));
-    // From its up edge: its top on a level rail, its right on an upright one.
+    // From its up edge: its top on a level rail, its right on an upright one; turned (v0.9 E479), its bottom or its left.
     const reach = (up ? b.w / 2 : b.h / 2) + b.pt;
     const fromUp = Math.min(deep / 2, reach + deep * 0.06);
-    const cx = X(it.x) + (up ? u(it.w) - fromUp + b.pt / 2 : along);
-    const cy = Y(it.y) + (up ? along : fromUp + b.pt / 2);
-    const [x0, x1, y0, y1] = field === "right" ? [cx - b.w / 2 - b.pt / 2, cx + b.w / 2 - b.pt / 2, cy - b.h / 2, cy + b.h / 2] : field === "up" ? [cx - b.w / 2, cx + b.w / 2, cy - b.h / 2 + b.pt / 2, cy + b.h / 2 + b.pt / 2] : [cx - b.w / 2, cx + b.w / 2, cy - b.h / 2, cy + b.h / 2];
+    const cx = X(it.x) + (up ? (turned ? fromUp - b.pt / 2 : u(it.w) - fromUp + b.pt / 2) : along);
+    const cy = Y(it.y) + (up ? along : turned ? u(it.h) - fromUp - b.pt / 2 : fromUp + b.pt / 2);
+    const [x0, x1, y0, y1] =
+      field === "right"
+        ? [cx - b.w / 2 - b.pt / 2, cx + b.w / 2 - b.pt / 2, cy - b.h / 2, cy + b.h / 2]
+        : field === "left"
+          ? [cx - b.w / 2 + b.pt / 2, cx + b.w / 2 + b.pt / 2, cy - b.h / 2, cy + b.h / 2]
+          : field === "up"
+            ? [cx - b.w / 2, cx + b.w / 2, cy - b.h / 2 + b.pt / 2, cy + b.h / 2 + b.pt / 2]
+            : field === "down"
+              ? [cx - b.w / 2, cx + b.w / 2, cy - b.h / 2 - b.pt / 2, cy + b.h / 2 - b.pt / 2]
+              : [cx - b.w / 2, cx + b.w / 2, cy - b.h / 2, cy + b.h / 2];
     const points =
       field === "right"
         ? `${x0},${y0} ${x1},${y0} ${x1 + b.pt},${(y0 + y1) / 2} ${x1},${y1} ${x0},${y1}`
-        : field === "up"
-          ? `${x0},${y1} ${x0},${y0} ${(x0 + x1) / 2},${y0 - b.pt} ${x1},${y0} ${x1},${y1}`
-          : `${x0},${y0} ${x1},${y0} ${x1},${y1} ${x0},${y1}`;
+        : field === "left"
+          ? `${x1},${y0} ${x0},${y0} ${x0 - b.pt},${(y0 + y1) / 2} ${x0},${y1} ${x1},${y1}`
+          : field === "up"
+            ? `${x0},${y1} ${x0},${y0} ${(x0 + x1) / 2},${y0 - b.pt} ${x1},${y0} ${x1},${y1}`
+            : field === "down"
+              ? `${x0},${y0} ${x0},${y1} ${(x0 + x1) / 2},${y1 + b.pt} ${x1},${y1} ${x1},${y0}`
+              : `${x0},${y0} ${x1},${y0} ${x1},${y1} ${x0},${y1}`;
     return { text, field, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, w: b.w, h: b.h, pt: b.pt, size, small, points };
   }
   const LENS: Record<string, string> = { Rd: "#e03131", Ye: "#fcc419", Gn: "#2f9e44", Bu: "#1c7ed6", Wh: "#ffffff", Cl: "#f1f3f5" };
@@ -1014,9 +1032,15 @@
         {@const ah = Math.min(SMALLEST * 0.9, w * 0.3, h * 0.3)}
         {#if ps && stripHasField(project, ps.rs.strip)}
           <!-- A strip with a field side says it on its tag (v0.9 E413): no arrow. -->
+        {:else if ps && it.upright && ps.rs.turned}
+          <!-- Turned (v0.9 E479), its up is to its left. -->
+          <polygon class="uparrow" points="{x + ah * 0.2},{y + h / 2} {x + ah},{y + h / 2 - ah * 0.5} {x + ah},{y + h / 2 + ah * 0.5}" />
         {:else if ps && it.upright}
           <!-- A strip's up on an upright rail is to its right (v0.9 E413, B). -->
           <polygon class="uparrow" points="{x + w - ah * 0.2},{y + h / 2} {x + w - ah},{y + h / 2 - ah * 0.5} {x + w - ah},{y + h / 2 + ah * 0.5}" />
+        {:else if ps?.rs.turned}
+          <!-- Turned on a level rail (v0.9 E479), its up is down. -->
+          <polygon class="uparrow" points="{x + w / 2},{y + h - ah * 0.2} {x + w / 2 - ah * 0.5},{y + h - ah} {x + w / 2 + ah * 0.5},{y + h - ah}" />
         {:else if seat?.pole?.side === "left"}
           <!-- Left of the busbar, its top is towards it: at its right. -->
           <polygon class="uparrow" points="{x + w - ah * 0.2},{y + h / 2} {x + w - ah},{y + h / 2 - ah * 0.5} {x + w - ah},{y + h / 2 + ah * 0.5}" />
@@ -1040,13 +1064,18 @@
                line (E361), and a marker's words are too small to print: both left out here. On an upright rail turned
                a quarter clockwise, its start at the rail's top and its up (its field side) to its right (B). -->
           {@const k = along / total}
+          <!-- Turned (v0.9 E479), each piece end for end where it is, its first still at the rail's start: what's across
+               it (its fuse, its knife, its jumpers, its numbers) the other side of the strip's middle, its words still
+               reading as they did. -->
+          {@const turn = !!ps?.rs.turned}
+          {@const s1 = turn ? -1 : 1}
           {#each sp as q, i (i)}
             {@const a = (along * sp.slice(0, i).reduce((acc, r) => acc + r.w, 0)) / total}
             {@const len = (along * q.w) / total}
             {@const tc = q.kind === "block" ? LAYOUT_COLOURS.terminal(q.colour) : undefined}
             {@const p = ps?.pieces[i]}
             {#if p && p.kind !== "gap"}
-              <g transform={across ? `translate(${x + a} ${y + h / 2}) scale(${k})` : `translate(${x + w / 2} ${y + a}) scale(${k}) rotate(90)`}>
+              <g transform={`${across ? `translate(${x + a} ${y + h / 2}) scale(${k})` : `translate(${x + w / 2} ${y + a}) scale(${k}) rotate(90)`}${turn ? ` rotate(180 ${p.w / 2} 0)` : ""}`}>
                 {#each stripPieceShapes(project, ps!, p, { middle: false, text: false }) as s, n (n)}{@render tshape(s, k)}{/each}
               </g>
             {/if}
@@ -1067,22 +1096,22 @@
                   {@const e = q.jumps.find((x) => x.level === lv(j.level))!}
                   {@const x0 = cx - len / 2 + (e.first ? len * 0.15 : 0)}
                   {@const x1 = cx + len / 2 - (e.last ? len * 0.15 : 0)}
-                  <rect class="lv-jumper" x={x0} y={cy + j.at - j.h / 2} width={Math.max(0, x1 - x0)} height={j.h} />
+                  <rect class="lv-jumper" x={x0} y={cy + s1 * j.at - j.h / 2} width={Math.max(0, x1 - x0)} height={j.h} />
                 {/each}
                 {#each bl.marks as m (m.level)}
                   {#if m.kind === "fuseTerminal"}
-                    <rect class="lv-carrier" x={cx - m.w / 2} y={cy + m.at - m.len / 2} width={m.w} height={m.len} rx={m.w * 0.12} />
-                    <rect class="lv-fuse" x={cx - m.w * 0.3} y={cy + m.at - m.len * 0.32} width={m.w * 0.6} height={m.len * 0.64} />
+                    <rect class="lv-carrier" x={cx - m.w / 2} y={cy + s1 * m.at - m.len / 2} width={m.w} height={m.len} rx={m.w * 0.12} />
+                    <rect class="lv-fuse" x={cx - m.w * 0.3} y={cy + s1 * m.at - m.len * 0.32} width={m.w * 0.6} height={m.len * 0.64} />
                   {:else}
-                    <rect class="lv-knife" x={cx - m.w / 2} y={cy + m.at - m.len / 2} width={m.w} height={m.len} />
+                    <rect class="lv-knife" x={cx - m.w / 2} y={cy + s1 * m.at - m.len / 2} width={m.w} height={m.len} />
                   {/if}
                 {/each}
                 {#if screen && line.size > 4 * screen}
                   {#each bl.words as t, n (n)}
-                    <text class="tag" x={cx} y={onCaps(cy + t.at, line.size)} font-size={line.size} text-anchor="middle" transform={line.turned ? `rotate(-90 ${cx} ${cy + t.at})` : across ? undefined : `rotate(180 ${cx} ${cy + t.at})`} style:fill={tc ? inkFor(tc) : undefined} style:stroke={tc}>{t.text}</text>
+                    <text class="tag" x={cx} y={onCaps(cy + s1 * t.at, line.size)} font-size={line.size} text-anchor="middle" transform={line.turned ? `rotate(-90 ${cx} ${cy + s1 * t.at})` : across ? undefined : `rotate(180 ${cx} ${cy + s1 * t.at})`} style:fill={tc ? inkFor(tc) : undefined} style:stroke={tc}>{t.text}</text>
                   {/each}
                   {#each bl.seps as sy, n (n)}
-                    <line class="lv-sep" x1={cx - bl.sepHalf} y1={cy + sy} x2={cx + bl.sepHalf} y2={cy + sy} style:stroke={tc ? inkFor(tc) : undefined} />
+                    <line class="lv-sep" x1={cx - bl.sepHalf} y1={cy + s1 * sy} x2={cx + bl.sepHalf} y2={cy + s1 * sy} style:stroke={tc ? inkFor(tc) : undefined} />
                   {/each}
                 {/if}
               </g>
@@ -1135,7 +1164,7 @@
   {#each drawn.filter((d) => d.it.kind === "device" && !d.back && placedStripOf(d.it)) as d (d.it.id + (d.own ? "" : "~") + "strip")}
     {@const q = stripTag(d.it)}
     {#if q}
-      {@const nameY = q.field === "up" ? q.cy + q.h / 2 - (q.size * (CAP_HEIGHT + 0.5)) / 2 : q.field === "right" ? q.cy - q.h / 2 + (q.size * (CAP_HEIGHT + 0.5)) / 2 : q.cy}
+      {@const nameY = q.field === "up" ? q.cy + q.h / 2 - (q.size * (CAP_HEIGHT + 0.5)) / 2 : q.field ? q.cy - q.h / 2 + (q.size * (CAP_HEIGHT + 0.5)) / 2 : q.cy}
       {@const fieldY = q.field === "up" ? q.cy - q.h / 2 + (q.small * (CAP_HEIGHT + 0.4)) / 2 + q.size * 0.12 : q.cy + q.h / 2 - (q.small * (CAP_HEIGHT + 0.4)) / 2 - q.size * 0.12}
       <g class="striptag">
         <polygon class="stripplate" points={q.points} />

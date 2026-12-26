@@ -9,7 +9,8 @@ describe("v0.9 E429: Net, Door, Backplate and Field under one drop-down, Arrange
   const ev = src("EditorView.svelte");
   test("one menu button naming the view showing, in place of four buttons side by side", () => {
     expect(ev).not.toContain('aria-label="View of the panel"');
-    expect(ev).toContain('<MenuButton label="{viewName} ▾" title="The panel\'s view:');
+    // An icon with its ▾ since v0.9 E456, its hover naming the view showing.
+    expect(ev).toContain('<MenuButton icon="views" bare label="The panel\'s view: {viewName}" title="{viewName}: the panel\'s view showing.');
     expect(ev).toContain('const viewName = $derived(PANEL_VIEWS.find((v) => v.view === editor.panelView)?.name ?? "View");');
     // In Panel and in Simulate, as the four were.
     expect(ev).toContain('{#if editor.page.surface && (bench === "ga" || bench === "live")}');

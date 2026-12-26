@@ -118,7 +118,7 @@ describe("v0.9 E419: a wrong value kept as typed and flagged", () => {
     expect(cellOf(p, r, "signal")).toEqual({ text: s });
   });
   test("the format moves on: 127; a file of 126 is refused, naming the Ferrule it needs", () => {
-    expect(FORMAT_VERSION).toBe(127);
+    expect(FORMAT_VERSION).toBeGreaterThanOrEqual(127);
     const old = JSON.parse(JSON.stringify(newProject("t")));
     old.version = 126;
     expect(() => parseProject(old)).toThrow(/Ferrule/);

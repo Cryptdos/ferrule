@@ -15,7 +15,8 @@ describe("v0.9 E410: a strip picked on its rail", () => {
     expect(canvas).toContain('kind: "stripslide"');
     expect(canvas).toContain("editor.apply((p) => slideStrip(p, editor.pageId, g.rail, g.strip, to));");
     // Along its rail only, 5 mm steps (1 mm with Ctrl), kept on the rail.
-    expect(canvas).toContain('const d = snapMm(g.upright ? mm[1] - g.start[1] : mm[0] - g.start[0], held(e, "layout-fine"));');
+    // Its step read once since v0.9 E461, as the drag can go onto another rail or off.
+    expect(canvas).toContain("const d = snapMm(g.upright ? mm[1] - g.start[1] : mm[0] - g.start[0], fine);");
     expect(canvas).toContain("g.at = Math.round(Math.max(0, Math.min(g.max, g.at0 + d)) * 10) / 10;");
   });
   test("a double-click opens it in the Terminals window, on it; it's outlined when picked", () => {

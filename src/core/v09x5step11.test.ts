@@ -147,10 +147,12 @@ describe("v0.9 E190: an enclosure with a frame has a smaller backplate", () => {
     expect(doorFrameModel(120, 1200, 2, DOOR_FRAME)).toEqual([]);
   });
   test("on the Enclosure page, and its sizes say whose they are on hover", () => {
+    // Panel data's rows since v0.9 E457: the frame a row of its own, the sizes the Enclosure row's, saying whose on hover.
     const page = read("web/components/PanelEnclosure.svelte");
-    expect(page).toContain("Mounting frame</label>");
+    const data = read("web/components/PanelWindow.svelte");
+    expect(data).toContain('<select value={box.frame ? "on" : ""} aria-label="Mounting frame"');
     expect(page).toContain("The overall size, from its sheet");
-    expect(page.match(/title=\{box\.frame \? OVERALL/g)!.length).toBe(3);
+    expect(data.match(/title=\{box\.frame \? "Its overall/g)!.length).toBe(2);
     expect(page).toContain("Backplate stands off (mm)");
   });
 });

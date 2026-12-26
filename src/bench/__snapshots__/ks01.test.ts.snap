@@ -122,5 +122,7 @@ exports[`KS-01 sheet 6 and the whole project: Check its findings, as the benchma
   "info: Backplate C2: rail 9: 157.9 of 200 mm used (79%), 5 strips",
   "info: Backplate C2: rail 10: 46 of 70 mm used (66%), 1 strip",
   "info: Wall C1|C2: left face: rail 1: 0 of 200 mm used (0%), 0 devices",
+  "info: Wall C1|C2: right face: rail 1: 46 of 100 mm used (46%), 1 strip",
+  "info: Wall C1|C2: right face: rail 2: 49.3 of 100 mm used (49%), 1 strip",
 ]
 `;

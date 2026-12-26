@@ -1172,7 +1172,8 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
     scpd: { value: "By others, upstream" },
     ip: { value: "IP54" },
     form: { on: true, value: "Form 1" },
-    enclosure: { value: "1800 × 1000 × 400, steel, RAL 7035" },
+    // Its size is the panel's since v0.9 E457, printed from it (1000 × 1800 × 400 mm): the row keeps what follows it.
+    enclosure: { value: "steel, RAL 7035" },
   });
   addElement(p, doorSheet.id, "paneldata", [84, 6]);
   addElement(p, door.id, "text", [84, 56], { params: { width: 56 }, label: ["MOUNTING PLATE GALVANISED STEEL. 100 mm PLINTH.", "MAINS IN AND CABLES OUT AT THE TOP."].join("\n") });
