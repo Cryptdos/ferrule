@@ -19,7 +19,7 @@ import { bondPicture, finishPages, togetherList, togetherPages, type BondPicture
 import { tickWhenDone } from "./tickdone";
 import { PUSH_RIVET, plateHoles, takesRivet } from "./plates";
 import type { Element, GaItem, Page, Project } from "./model";
-import { levelsLowerFirst, stripCovers, blockSetup, blockWidth, jumperName, jumperSpan, levelName, levelNumbers, placedStrips, stackWords, stripBlocks, stripHasField, stripItem, stripBom, stripSettingsOf, placedStripOf, type BuiltPiece, type PlacedStrip } from "./strips";
+import { levelsLowerFirst, stripCovers, blockSetup, blockWidth, jumperName, jumperSpan, levelName, levelNumbers, placedStrips, stackWords, stripBlocks, stripHasField, stripItem, stripBom, stripSettingsOf, placedStripOf, blockMarked, type BuiltPiece, type PlacedStrip } from "./strips";
 import { stripPieceShapes, stripUp, type TermShape } from "./termdraw";
 import { blockName, sizeKey, termSize } from "./termrules";
 import { terminalColourName } from "./devices";
@@ -353,8 +353,9 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
       const levels = b.levels.length;
       // Its markers the lower level's first (ruled 24 Dec 2026, 09:45: the lower level takes the lower number).
       const order = levelsLowerFirst(levels);
-      // Every block gets its markers (v0.9 E406, C3): a blank one where a level has no number.
-      const what = levels > 1 ? `${name}: markers ${order.map((n) => `${tags[n] || "blank"} (${levelName(levels, n).toLowerCase()})`).join(" and ")} in, click it on` : `${name}: ${tags[0] ? "marker" : "blank marker"} in, click it on`;
+      // Every block gets its markers (v0.9 E406, C3): a blank one where a level has no number; one with its markers off,
+      // an earth's to start, none (v0.9 E449).
+      const what = !blockMarked(b) ? `${name}: no marker, click it on` : levels > 1 ? `${name}: markers ${order.map((n) => `${tags[n] || "blank"} (${levelName(levels, n).toLowerCase()})`).join(" and ")} in, click it on` : `${name}: ${tags[0] ? "marker" : "blank marker"} in, click it on`;
       // Its warning cover (v0.9 E408): a clip-on cover or a flash marker with the block; a group's after its last block.
       const covered = b.cover === "clip" ? `${what}, its warning cover on` : b.cover === "marker" ? `${what}, a flash marker in by its marker` : what;
       lines.push({ piece: i, marker: order.map((n) => tags[n]).filter(Boolean).join(" / "), what: covered });
@@ -408,6 +409,8 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
     setups.set(key, line);
     holders += b.levels.filter((l) => l.fn === "fuse").length;
     const pitch = blockWidth(project, strip, b);
+    // None for a block with its markers off (v0.9 E449).
+    if (!blockMarked(b)) continue;
     const mk = markers.get(pitch) ?? { n: 0, first: "", last: "", blank: 0 };
     for (const l of b.levels) {
       const t = levelNumbers(l).map((id) => tag(els.get(id))).filter(Boolean);

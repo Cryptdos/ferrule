@@ -105,6 +105,12 @@ export function blockSetup(project: Pick<Project, "strips" | "groupMarkers">, st
   return { size: termSize(b.size ?? s.size), connection: b.connection ?? s.connection, colour: earth ? "GnYe" : (b.colour ?? s.colour) };
 }
 
+/**
+ * Whether a block carries its number markers (v0.9 E449, ruled 16:54): as its *Marker* is set, else none on an earth
+ * block (an earth's isn't usually marked, its green and yellow saying what it is), one a level on any other (C3).
+ */
+export const blockMarked = (b: Pick<TermBlock, "levels" | "marker">): boolean => b.marker ?? !(b.levels.length > 0 && b.levels.every((l) => l.fn === "earth"));
+
 /** A block's width along its rail, mm (v0.9 E399): its connection's and size's, a fused level's body where that's wider. */
 export function blockWidth(project: Pick<Project, "strips" | "groupMarkers" | "layoutRules">, strip: string, b: Pick<TermBlock, "size" | "connection" | "colour" | "levels">): number {
   const f = termFigures(project);
@@ -465,9 +471,10 @@ export function stripBom(project: Project, rs: RailStrip, pieces: BuiltPiece[]):
       const s = blockSetup(project, rs.strip, b);
       const name = blockName(b, s.connection, s.size);
       add(`block:${name}:${b.part ?? ""}:${s.colour}`, { what: name, ...(b.part ? { part: b.part } : {}), ...(s.colour !== "Be" ? { colour: s.colour } : {}) });
-      // Its markers, one a level, blank where it has no number (C3), by the block's width: the marker's pitch (v0.9 E411).
+      // Its markers, one a level, blank where it has no number (C3), by the block's width: the marker's pitch (v0.9 E411);
+      // none on a block whose markers are off, an earth's to start (v0.9 E449).
       const pitch = blockWidth(project, rs.strip, b);
-      add(`marker:${pitch}`, { what: `Terminal marker, ${pitch} mm` }, b.levels.length);
+      if (blockMarked(b)) add(`marker:${pitch}`, { what: `Terminal marker, ${pitch} mm` }, b.levels.length);
       const fused = b.levels.filter((l) => l.fn === "fuse").length;
       if (fused) add("fuseholder", { what: "Fuse holder, for a fused terminal" }, fused);
     } else if (p.kind === "bracket") {

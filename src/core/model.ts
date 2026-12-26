@@ -159,8 +159,9 @@ export const FORMAT = "ferrule";
  *     place; a *Mounting frame* row (`frame`). A strip taken off its rail keeps its blocks and jumpers with its
  *     settings (`strips[name].off`, v0.9 E461). A strip's field side either way round on its rail (`turned`, v0.9
  *     E479).
+ * 129: v0.9.x13 PR 5, a block's number markers on or off (`marker`, v0.9 E449).
  */
-export const FORMAT_VERSION = 128;
+export const FORMAT_VERSION = 129;
 
 export type ParamValue = string | number | boolean;
 
@@ -319,6 +320,11 @@ export interface TermBlock {
   colour?: string;
   /** Its warning cover (v0.9 E408), the designer's. */
   cover?: TermCover;
+  /**
+   * Its number markers on or off, where it isn't as it starts (v0.9 E449, ruled 16:54): an earth block has none to start,
+   * any other block one a level (C3).
+   */
+  marker?: boolean;
   /** A note: a spare's, what it's provision for (C5). */
   note?: string;
   /** Its levels joined inside (V18), one potential across them, where its body has them. */

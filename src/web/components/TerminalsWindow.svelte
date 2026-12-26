@@ -25,7 +25,7 @@
   import type { GridRow } from "../../core/grid";
   import type { TermConn } from "../../core/model";
   import { COVER_WORDS } from "../../core/strips";
-  import { placedNumbers, placedStrips, stripBlocks, stripNames, stripSettingsOf, stripTerminals } from "../../core/strips";
+  import { blockMarked, placedNumbers, placedStrips, stripBlocks, stripNames, stripSettingsOf, stripTerminals } from "../../core/strips";
   import { terminalColourName } from "../../core/devices";
   import { FN_WORDS, TERM_SIZES, sizeKey, stackOf } from "../../core/termrules";
   import { CONDUCTOR_CSS } from "../../core/models3d";
@@ -218,7 +218,8 @@
   const allNumbers = $derived(strip ? stripTerminals(project, strip).length : 0);
   const placedHere = $derived(strip ? new Set(placedStrips(project).filter((q) => q.rs.strip === strip).flatMap(placedNumbers)).size : 0);
   // Every block gets its markers (v0.9 E406, C3): one a level, blank where it has no number.
-  const markers = $derived(blocks.reduce((a, b) => a + b.levels.length, 0));
+  // None for a block with its markers off, an earth's to start (v0.9 E449).
+  const markers = $derived(blocks.reduce((a, b) => a + (blockMarked(b) ? b.levels.length : 0), 0));
   let moreOpen = $state(false);
   function startLaying() {
     const known = stripNames(project).filter((n) => !view?.strips.some((s) => s.rs.strip === n));
@@ -730,7 +731,7 @@
                 >
                   <span class="grip" aria-hidden="true">{pc && r.kind !== "level" ? "⋮⋮" : ""}</span>
                   <span class="no">{r.no ?? ""}</span>
-                  <span class="kind" class:lv={r.kind === "level"}>{r.what}{#if r.byItself}<span class="tag" title="Put in by a rule: it goes when what brought it goes">by itself</span>{/if}{#if r.notMade}<span class="spec" title="Speculative: {r.notMade}. Its figures are estimated; it may be in a catalogue we don't know">speculative</span>{/if}{#if r.impossible}<span class="spec imp" title="Impossible: {r.impossible}. Kept as it is; it can't be copied or made the default">impossible</span>{/if}{#if r.cover}<span class="tag cov" title="Its warning cover, the designer's (v0.9 E408)">{COVER_WORDS[r.cover].toLowerCase()}</span>{/if}{#if r.said}<span class="said" title="Its note">{r.said}</span>{/if}</span>
+                  <span class="kind" class:lv={r.kind === "level"}>{r.what}{#if r.byItself}<span class="tag" title="Put in by a rule: it goes when what brought it goes">by itself</span>{/if}{#if r.notMade}<span class="spec" title="Speculative: {r.notMade}. Its figures are estimated; it may be in a catalogue we don't know">speculative</span>{/if}{#if r.impossible}<span class="spec imp" title="Impossible: {r.impossible}. Kept as it is; it can't be copied or made the default">impossible</span>{/if}{#if r.cover}<span class="tag cov" title="Its warning cover, the designer's (v0.9 E408)">{COVER_WORDS[r.cover].toLowerCase()}</span>{/if}{#if r.noMarker}<span class="tag" title="No number markers on it: an earth block has none to start; its page's Marker turns them on (v0.9 E449)">no marker</span>{/if}{#if r.said}<span class="said" title="Its note">{r.said}</span>{/if}</span>
                   {#if r.kind === "gap"}
                     <span class="span">
                       <input type="number" min="0" step="0.5" value={r.len} aria-label="The gap's length" onchange={(e) => apply((p) => setStripGap(p, at().page, at().rail, strip, r.key, Number(e.currentTarget.value)))} /> mm

@@ -918,6 +918,8 @@ export interface StripBit {
    */
   conn?: "push" | "screw";
   markers?: "field" | "panel";
+  /** Its markers off (v0.9 E449): an earth block's to start; its carriers' places kept, empty. */
+  unmarked?: true;
 }
 /**
  * A connection's clamp on its deck (v0.9 E413, from its setup): a screw's head, or a push-in's wire entry, toward the
@@ -988,7 +990,7 @@ function levelsOnSteps(b: StripBit, x0: number, x1: number, at: (f: number) => n
       const inward = top ? 1 : -1;
       const cf = mk ? ends + inward * deck * 0.7 : (a0 + a1) / 2;
       out.push(...clamp3d(b.conn, cx, at(cf), z + 0.02, rr, b.w, top ? -1 : 1));
-      if (mk) {
+      if (mk && !b.unmarked) {
         const [m0, m1] = [ends + inward * deck * 0.06, ends + inward * deck * 0.42].sort((p, q) => p - q) as [number, number];
         out.push(...marker3d(x0, x1, at(m0), at(m1), z + 0.02, l.says, b.w));
       }
@@ -1062,7 +1064,7 @@ export function stripModel(s: Size, bits: readonly StripBit[]): Solid[] {
     for (const top of [true, false]) {
       const mk = top === fieldMk;
       out.push(...clamp3d(b.conn, (x0 + x1) / 2, at(top ? (mk ? 0.165 : 0.12) : mk ? 0.835 : 0.88), zd, r, b.w, top ? -1 : 1));
-      if (mk) out.push(...marker3d(x0, x1, at(top ? 0.02 : 0.9), at(top ? 0.1 : 0.98), zd, b.says, b.w));
+      if (mk && !b.unmarked) out.push(...marker3d(x0, x1, at(top ? 0.02 : 0.9), at(top ? 0.1 : 0.98), zd, b.says, b.w));
     }
     if (b.type === "fuse") {
       // Its fuse in a carrier on its front that hinges out from its foot (v0.9 E283): a lever, a slot at its top to pull

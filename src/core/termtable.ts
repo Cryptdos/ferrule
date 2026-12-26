@@ -5,7 +5,7 @@
  * (V32): the window has no validation and no Check (10:55).
  */
 import type { Conductor, Distribution, Element, GaItem, Page, Project, RailStrip, StripJumper, TermBlock, TermConn, TermCover, TermLevel } from "./model";
-import { blockBand, blockSetup, builtExtent, levelConns, levelName, levelPlace, levelsLowerFirst, numberBand, placedNumbers, placedStrips, stackWords, stripBlocks, stripBom, stripBuilt, stripNames, stripSettingsOf, stripTerminals, type BuiltPiece, type PlacedStrip } from "./strips";
+import { blockBand, blockMarked, blockSetup, builtExtent, levelConns, levelName, levelPlace, levelsLowerFirst, numberBand, placedNumbers, placedStrips, stackWords, stripBlocks, stripBom, stripBuilt, stripNames, stripSettingsOf, stripTerminals, type BuiltPiece, type PlacedStrip } from "./strips";
 import { FN_WORDS, impossible, madeAs } from "./termrules";
 import { displayTag } from "./tags";
 import { railNumber, runsUp, surfaceName } from "./ga";
@@ -66,6 +66,8 @@ export interface TableRow {
   mains?: true;
   /** Its warning cover (v0.9 E408), where it has one. */
   cover?: TermCover;
+  /** Its markers off (v0.9 E449): an earth block's to start. */
+  noMarker?: true;
   /** A block's note (C5: what a spare is provision for). */
   said?: string;
   /** Where it is along the rail and how long, mm, as the rail draws it. */
@@ -184,7 +186,7 @@ export function tableRows(project: Project, ps: Pick<PlacedStrip, "rs" | "pieces
     // Mains by its numbers' supply (16:04), its cover and its note (E408).
     const band = numberBand(project);
     const lvOf = (l: TermLevel) => l.fn !== "earth" && levelNumbersOf(l).some((id) => band(id) === "lv");
-    const finish = { ...(blockBand(b, band) === "lv" ? { mains: true as const } : {}), ...(b.cover ? { cover: b.cover } : {}), ...(b.note ? { said: b.note } : {}) };
+    const finish = { ...(blockBand(b, band) === "lv" ? { mains: true as const } : {}), ...(b.cover ? { cover: b.cover } : {}), ...(blockMarked(b) ? {} : { noMarker: true as const }), ...(b.note ? { said: b.note } : {}) };
     if (b.levels.length === 1) {
       const l = b.levels[0]!;
       const potential = pot(levelFirst(l));
@@ -451,9 +453,11 @@ export function railTakes(project: Project, view: Pick<RailView, "strips">): { w
     for (const l of stripBom(project, ps.rs, ps.pieces)) if (!/^(Terminal marker|Fuse holder),/.test(l.what)) add(l.what + (l.colour ? `, ${terminalColourName(l.colour).toLowerCase()}` : ""), l.n);
     for (const b of ps.rs.pieces) {
       if (b.kind !== "block") continue;
+      // A block with its markers off has none to count, an earth's to start (v0.9 E449), as the bill has it.
+      const marked = blockMarked(b);
       for (const l of b.levels) {
-        if (levelNumbersOf(l).length) numbered++;
-        else blank++;
+        if (marked && levelNumbersOf(l).length) numbered++;
+        else if (marked) blank++;
         if (l.fn === "fuse") plugs++;
       }
     }

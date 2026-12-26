@@ -11,7 +11,7 @@ import type { Project, StripSettings, TermBlock, TermConn, TermConnection, TermC
 import { TERMINAL_COLOURS } from "./devices";
 import { TERMINAL_CSS } from "./models3d";
 import { FN_WORDS, TERM_SIZES, blockName, grownLevels, impossible, sizeKey, stackOf, termMarks, termSize } from "./termrules";
-import { builtExtent, coverOff, levelConns, levelName, levelNumbers, levelsLowerFirst, stripBlocks, stripSettingsOf, terminalFn, type PlacedStrip } from "./strips";
+import { blockMarked, builtExtent, coverOff, levelConns, levelName, levelNumbers, levelsLowerFirst, stripBlocks, stripSettingsOf, terminalFn, type PlacedStrip } from "./strips";
 import { CONN_LABELS, clearSaid, potentials, stripClear } from "./termtable";
 import { railFill, railNumber } from "./ga";
 import { displayTag } from "./tags";
@@ -185,6 +185,15 @@ export function blockRows(project: Project, ps: PlacedStrip, b: TermBlock, railN
   rows.push(
     { id: "colour", category: "5 · Finish", label: "Colour", value: b.colour ?? st.colour, editor: { kind: "colour", options: COLOURS }, from: b.colour ? "here" : "the strip's", why: "Beige is the standard; any other is usually to order (C7). Green and yellow is an earth block's, by its function." },
     { id: "cover", category: "5 · Finish", label: "Cover", value: b.cover ?? "", editor: { kind: "select", options: COVERS.map((o) => (o.value && coverOff(o.value as TermCover, conn) && o.value !== b.cover ? { ...o, off: `Not on this block: ${coverOff(o.value as TermCover, conn)}` } : o)) }, from: "here", why: "A warning cover, the designer's: a clip-on cover over a screw, a flash marker in the marker slot, or a cover across a group (v0.9 E408)." },
+    {
+      id: "marker",
+      category: "5 · Finish",
+      label: "Marker",
+      value: blockMarked(b) ? "on" : "off",
+      editor: chooserFor([{ value: "on", label: "On" }, { value: "off", label: "Off" }]),
+      from: b.marker !== undefined ? "here" : "as it starts",
+      why: "Its number markers, one a level (C3): an earth block has none to start, its green and yellow saying what it is; any other has them. Off, it's counted on no bill or pick list and the pack fits it with none (v0.9 E449).",
+    },
     { id: "note", category: "5 · Finish", label: "Note", value: b.note ?? "", editor: { kind: "text", placeholder: "none" }, from: "here", why: "A note: what a spare is provision for (C5)." },
   );
   const stack = stackOf(b.levels.map((l) => l.fn), conn, size);
@@ -364,6 +373,9 @@ export function applyBlockRow(project: Project, pageId: string, railId: string, 
       return setBlocks(project, pageId, railId, strip, ids, { colour: value });
     case "cover":
       return setBlocks(project, pageId, railId, strip, ids, { cover: (value || null) as TermCover | null });
+    case "marker":
+      // Its markers on or off (v0.9 E449).
+      return setBlocks(project, pageId, railId, strip, ids, { marker: value === "on" });
     case "note":
       return setBlocks(project, pageId, railId, strip, ids, { note: value.trim() || null });
     case "linked":

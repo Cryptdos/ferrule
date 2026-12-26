@@ -2506,6 +2506,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       // Its earths screw blocks in a push-in strip, as their device had them at 0.9.128 (v0.9 E74's case).
       else b.connection = "screw";
     });
+    // v0.9 E449: an earth block has no marker unless given one: X5's last earth given one, its first left without.
+    blocks.at(-1)!.marker = true;
     addStripJumper(p, doorPlate!.id, rail.id, "X5", blocks.slice(0, 3).map((b) => b.id), 0);
   }
   // Network equipment (v0.8 E324) on the backplate, by its devices, on a rail of its own at the top left, beside the

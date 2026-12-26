@@ -1033,6 +1033,7 @@ function blockSetupFrom(o: Record<string, unknown>): Omit<TermBlock, "id" | "kin
     ...(o.connection === "push" || o.connection === "screw" ? { connection: o.connection } : {}),
     ...(typeof o.colour === "string" && o.colour ? { colour: o.colour } : {}),
     ...(COVERS.includes(o.cover as TermCover) ? { cover: o.cover as TermCover } : {}),
+    ...(typeof o.marker === "boolean" ? { marker: o.marker } : {}),
     ...(typeof o.note === "string" && o.note.trim() ? { note: o.note } : {}),
     ...(o.linked === true ? { linked: true as const } : {}),
     ...(typeof o.part === "string" && o.part.trim() ? { part: o.part.trim() } : {}),

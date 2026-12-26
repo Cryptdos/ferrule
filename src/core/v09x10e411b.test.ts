@@ -66,7 +66,8 @@ describe("v0.9 E411: the bill, by setup and generic name (V19)", () => {
     const row = (item: string) => rows.find((r) => r.item === item);
     expect(row("Fuse holder, for a fused terminal")).toMatchObject({ quantity: 4, tags: "X0 X6 X22" });
     expect(row("Group marker, 8 mm")).toMatchObject({ quantity: 2, tags: "X7" });
-    expect(row("Terminal marker, 5.1 mm")?.quantity).toBe(57);
+    // Three earth blocks on backplate C2 have none to start since v0.9 E449: X0's two and X5's first.
+    expect(row("Terminal marker, 5.1 mm")?.quantity).toBe(54);
     expect(rows.some((r) => /exotic|usually to order/i.test(r.item))).toBe(false);
   }, 120000);
 });

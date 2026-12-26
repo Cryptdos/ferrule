@@ -91,7 +91,7 @@ import { contactMade, isMaster, isSlave, isSwitch, lampIn, locate, masterOf } fr
 import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
 import { otherPotentials } from "./termtable";
-import { blockSetup, builtExtent, levelConns, levelsLowerFirst, placedStripOf, stripBlocks, stripBuilt, stripNames, stripSettingsOf, stripTerminals, syncStripNumbers, terminalFn } from "./strips";
+import { blockMarked, blockSetup, builtExtent, levelConns, levelsLowerFirst, placedStripOf, stripBlocks, stripBuilt, stripNames, stripSettingsOf, stripTerminals, syncStripNumbers, terminalFn } from "./strips";
 import { jumperProblem, jumperSide } from "./jumpers";
 import { generatedBlocks, numberGoes, putOn, runPlaces, takeOff, type NumberTarget } from "./termnums";
 import { TERM_FIGURES, grownLevels, impossible, termSize, type TermFiguresOwn } from "./termrules";
@@ -5698,7 +5698,7 @@ export function setBlocks(
   railId: string,
   strip: string,
   ids: string[],
-  patch: { size?: number | null; connection?: TermConnection | null; colour?: string | null; cover?: TermCover | null; note?: string | null; linked?: boolean | null; part?: string | null; levels?: number },
+  patch: { size?: number | null; connection?: TermConnection | null; colour?: string | null; cover?: TermCover | null; marker?: boolean | null; note?: string | null; linked?: boolean | null; part?: string | null; levels?: number },
 ): void {
   const rs = stripOnRail(project, pageId, railId, strip);
   const was = blocksOf(rs, ids);
@@ -5711,6 +5711,11 @@ export function setBlocks(
     if (patch.connection !== undefined) patch.connection === null || patch.connection === (st.connection ?? "push") ? delete b.connection : (b.connection = patch.connection);
     if (patch.colour !== undefined) patch.colour === null || patch.colour === (st.colour ?? "Be") ? delete b.colour : (b.colour = patch.colour);
     if (patch.cover !== undefined) patch.cover ? (b.cover = patch.cover) : delete b.cover;
+    // Its markers on or off (v0.9 E449): kept only where it isn't as the block starts (none on an earth, else one a level).
+    if (patch.marker !== undefined) {
+      delete b.marker;
+      if (patch.marker !== null && patch.marker !== blockMarked(b)) b.marker = patch.marker;
+    }
     if (patch.note !== undefined) patch.note ? (b.note = patch.note) : delete b.note;
     if (patch.linked !== undefined) patch.linked ? (b.linked = true) : delete b.linked;
     if (patch.part !== undefined) patch.part ? (b.part = patch.part) : delete b.part;

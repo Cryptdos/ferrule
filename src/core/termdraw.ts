@@ -14,7 +14,7 @@
  */
 import type { Project, TermConn, TermFn, TermLevel } from "./model";
 import type { BuiltPiece, PlacedStrip } from "./strips";
-import { blockSetup, levelConns, stripSettingsOf } from "./strips";
+import { blockMarked, blockSetup, levelConns, stripSettingsOf } from "./strips";
 import { stackOf, switchable, type TermStack } from "./termrules";
 import { TERMINAL_CSS } from "./models3d";
 
@@ -92,7 +92,7 @@ function sideConns(l: TermLevel): { field: TermConn[]; panel: TermConn[] } {
  * what a print can't read: `opts.middle` false leaves out the middle's rows (the numbers' line, E361, is there, a fuse
  * or a knife marked beside its own number), `opts.text` false the markers' words (too small at a layout's scale).
  */
-export function blockShapes(p: Pick<BuiltPiece, "w" | "h" | "colour">, levels: readonly TermLevel[], connection: "push" | "screw", size: number, numbers: readonly string[], markers: "field" | "panel" = "field", opts: { middle?: boolean; text?: boolean } = {}): TermShape[] {
+export function blockShapes(p: Pick<BuiltPiece, "w" | "h" | "colour">, levels: readonly TermLevel[], connection: "push" | "screw", size: number, numbers: readonly string[], markers: "field" | "panel" = "field", opts: { middle?: boolean; text?: boolean; marked?: boolean } = {}): TermShape[] {
   const out: TermShape[] = [];
   const w = p.w;
   const n = Math.max(1, levels.length);
@@ -124,10 +124,13 @@ export function blockShapes(p: Pick<BuiltPiece, "w" | "h" | "colour">, levels: r
       // What's left a connection: its entry and its release or screw head.
       const per = conns.length ? (room - markerH - (marker ? 0.5 : 0)) / conns.length : 0;
       if (marker) {
+        // Its carrier's place kept, its marker left out where the block's markers are off (v0.9 E449, an earth's to start).
         const my = side === "field" ? y : y - markerH;
-        out.push({ t: "rect", x: mx, y: my, w: mw, h: markerH, fill: ink.marker, stroke: ink.edge, sw: 0.12, rx: 0.3, role: "marker" });
-        const text = opts.text === false ? "" : (numbers[k] ?? "");
-        if (text) out.push({ t: "text", x: w / 2, y: my + markerH / 2, text, size: Math.min(markerH * 0.62, mw * 0.8, 2.6), fill: ink.markerText, turn: markerH > mw, role: "number" });
+        if (opts.marked !== false) {
+          out.push({ t: "rect", x: mx, y: my, w: mw, h: markerH, fill: ink.marker, stroke: ink.edge, sw: 0.12, rx: 0.3, role: "marker" });
+          const text = opts.text === false ? "" : (numbers[k] ?? "");
+          if (text) out.push({ t: "text", x: w / 2, y: my + markerH / 2, text, size: Math.min(markerH * 0.62, mw * 0.8, 2.6), fill: ink.markerText, turn: markerH > mw, role: "number" });
+        }
         y += dir * (markerH + 0.5);
       }
       for (const _c of conns) {
@@ -236,7 +239,7 @@ export function stripPieceShapes(project: Project, ps: Pick<PlacedStrip, "rs" | 
   if (p.kind !== "block" || p.piece?.kind !== "block") return [];
   const b = p.piece;
   const setup = blockSetup(project, ps.rs.strip, b);
-  return blockShapes(p, b.levels, setup.connection, setup.size, opts.numbers ?? [], st.markers === "panel" ? "panel" : "field", { ...(opts.middle === false ? { middle: false } : {}), ...(opts.text === false ? { text: false } : {}) });
+  return blockShapes(p, b.levels, setup.connection, setup.size, opts.numbers ?? [], st.markers === "panel" ? "panel" : "field", { ...(opts.middle === false ? { middle: false } : {}), ...(opts.text === false ? { text: false } : {}), ...(blockMarked(b) ? {} : { marked: false }) });
 }
 
 /** An end plate's shapes: a thin plate in the block's profile and colour, its steps marked as the block's. */
