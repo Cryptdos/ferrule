@@ -116,7 +116,7 @@ export interface GridRow {
    * An action done in place beside its value (v0.9 E441: *Fit to sheet* beside a plant view's *Width*, one row not two):
    * its `to` said back as a link's is.
    */
-  after?: { label: string; to: string; title?: string };
+  after?: { label: string; to: string; title?: string; /** Red, as an action that throws work away is (v0.9 E304; *Reset route*, v0.9 E439). */ danger?: boolean };
   /** A swatch before a read value (a lamp's colour its device sets, v0.9 E435): any CSS background. */
   swatch?: string;
   /** A value that's a fault (*over Q1-5 by 10.3 mm*, v0.9 E410): shown in the error colour. */

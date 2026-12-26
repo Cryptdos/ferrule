@@ -1,0 +1,116 @@
+/**
+ * A wire's Properties as the property grid's rows (v0.9 E439, ruled 25 Dec 2026, 16:53, on mock-up 04): its number, its
+ * cable and size, its colour, its kind, what it shows and its route, each a row in its group, its notes in the pane under
+ * the grid; several wires as several parts are (E438), what they share a row, *(mixed)* where they differ. Once a stacked
+ * form of its own (`Props.svelte`'s wire branch) and, for several, `WiresProps.svelte`'s boxes.
+ */
+import { supplyOf, wireSize } from "./conductors";
+import type { GridOption, GridRow } from "./grid";
+import { WIRE_SIZES, type Conductor, type Page, type Project, type Segment } from "./model";
+import { autoColourOf } from "./ops";
+import { WIRE_COLOURS, colourName, coreParts, swatchCss } from "./wirecolours";
+import { earthConductors, fromIncomer, isFieldWire, showsColourByDefault, showsNumberByDefault } from "./wires";
+
+/** *Auto*'s value in a wire's colour list: the colour what it's connected to gives (v0.8 E92). */
+export const AUTO = "~auto";
+const opt = (value: string, label: string): GridOption => ({ value, label });
+const name = (c: { code: string; name: string }) => c.name.charAt(0).toUpperCase() + c.name.slice(1).replace(" (earth)", "");
+
+/**
+ * A wire's core colour's list: *Auto* with what it gives (a panel wire), *None*, then every colour with its swatch. `null`:
+ * several, *Auto* giving each its own, said *Auto* alone (as ColourSelect said it, v0.9 E228).
+ */
+export function coreChoices(auto: string | null | undefined): GridOption[] {
+  return [
+    ...(auto === null ? [{ value: AUTO, label: "Auto" }] : auto !== undefined ? [{ value: AUTO, label: `Auto · ${auto ? colourName(auto) : "none"}`, ...(swatchCss(auto) ? { swatch: swatchCss(auto) } : {}) }] : []),
+    opt("", "None"),
+    ...WIRE_COLOURS.map((c) => ({ value: c.code, label: name(c), ...(swatchCss(c.code) ? { swatch: swatchCss(c.code) } : {}) })),
+  ];
+}
+/** A stripe's list: none, or any colour but green-yellow (v0.6 E47). */
+export const stripeChoices = (): GridOption[] => [opt("", "No stripe"), ...WIRE_COLOURS.filter((c) => c.code !== "GnYe").map((c) => ({ value: c.code, label: `${name(c)} stripe`, ...(swatchCss(c.code) ? { swatch: swatchCss(c.code) } : {}) }))];
+/** A wire's kind: by the panel boundary, or set (v0.8 E92). */
+const KINDS = (auto: string): GridOption[] => [opt("auto", `Automatic: ${auto} (by the panel boundary)`), opt("panel", "Panel wiring"), opt("field", "Field wire (dashed, out to plant)")];
+/** The cables the project's wires are given, for a combo (v0.6 E48). */
+export const cableChoices = (project: Project): GridOption[] => [...new Set(project.conductors.map((c) => c.cable?.trim() ?? "").filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map((c) => opt(c, c));
+const sizeChoices = (): GridOption[] => WIRE_SIZES.map((s) => opt(s, s));
+
+/**
+ * One wire's rows (a leg picked, and its whole wire's number, cable and size), grouped as mock-up 04 has them: *Number*
+ * (*Wire number*, *Lock number*, *Show number*, how its *Number* reads), *Cable* (*Cable*, *Size*, *Core colour*, *Stripe*,
+ * *Show colour*), *Kind* and *Route* (*Reset route* beside it, where it's been adjusted by hand).
+ */
+export function wireRows(project: Project, page: Page, seg: Segment): GridRow[] {
+  const cond = project.conductors.find((c) => c.id === seg.conductor);
+  const out: GridRow[] = [];
+  const add = (r: GridRow) => out.push(r);
+  const field = isFieldWire(page, seg);
+  let c = "Number";
+  if (cond) {
+    add({ id: "number", category: c, label: "Wire number", value: cond.number, editor: { kind: "text", placeholder: cond.locked ? "no number (locked)" : "set by Renumber" }, why: "The whole wire's number. Typed here, it's locked: Renumber keeps it", ...(cond.locked ? { from: "here" } : { from: "Renumber" }) });
+    add({ id: "locked", category: c, label: "Lock number", value: cond.locked ? "1" : "0", editor: { kind: "tick" }, why: "Renumber keeps its number as it is", ...(cond.locked ? { from: "here" } : {}) });
+    if (project.numberingLock && cond.number && !cond.locked) add({ id: "released", category: c, label: "Released from Lock numbering", value: cond.released ? "1" : "0", editor: { kind: "tick" }, why: "Renumber can change it. Kept on it until Lock numbering is turned off" });
+  }
+  const usual = showsNumberByDefault(project, page, seg.id);
+  const earth = earthConductors(project).has(seg.conductor);
+  add({ id: "showNumber", category: c, label: "Show number", value: (seg.showNumber ?? usual) ? "1" : "0", editor: { kind: "tick" }, why: `${field ? "Field wires don't, usually. " : earth ? "Earth wires don't, usually. " : !usual && seg.showNumber === undefined ? "Printed once per sheet, on its longest run. " : ""}The number prints on one side of the wire and the colour on the other: over and under a level run; left and right of an upright one`, ...(seg.showNumber !== undefined ? { from: "here" } : {}) });
+  add({ id: "numberWay", category: c, label: "Number", value: seg.numberWay ?? "auto", editor: { kind: "select", options: [opt("auto", "Auto"), opt("across", "Across"), opt("along", "Along")] }, why: "How its number and colour read beside an upright run: Auto is on its left where there's room, else along the wire; Across and Along stay as set. The colour always reads across, on the right", ...(seg.numberWay ? { from: "here" } : {}) });
+  c = "Cable";
+  if (cond) {
+    add({ id: "cable", category: c, label: "Cable", value: cond.cable ?? "", editor: { kind: "combo", options: cableChoices(project), placeholder: "e.g. Cat6, USB" }, why: "The whole wire's: printed beside its label, and listed in Schedules as a cable", ...(cond.cable ? { from: "here" } : {}) });
+    const sz = wireSize(project, cond);
+    const fromSupply = supplyOf(project, cond)?.size ?? "";
+    add({ id: "size", category: c, label: "Size", value: cond.size ?? "", editor: { kind: "combo", unit: "mm²", options: sizeChoices(), placeholder: fromSupply ? `${fromSupply}, its supply's` : "None: on no supply" }, why: `The whole wire's, set only where it differs from its supply's: it then prints at the end of its label${sz.printed ? ". Its own size: printed after its colour" : ""}`, ...(cond.size ? { from: "here" } : fromSupply ? { from: "its supply" } : {}) });
+  }
+  // Held by this leg (v0.6 E4): *Auto*, what it's connected to gives, or set by hand (v0.8 E92). A field wire's *Auto* is
+  // none; one set by hand prints (v0.8 E90).
+  const parts = coreParts(field && !seg.colourSet ? undefined : seg.colour);
+  const auto = autoColourOf(project, page.id, seg.id);
+  add({ id: "core", category: c, label: "Core colour", value: !seg.colourSet ? AUTO : parts.main, editor: { kind: "colour", options: coreChoices(auto) }, why: field ? "A field wire takes no colour by itself; one set here by hand prints on its label. The panel's colour is carried through it" : "This leg's, between its two ends. Auto: what it's connected to gives (its supply's)", ...(seg.colourSet ? { from: "here" } : {}) });
+  // A stripe over a colour set by hand (v0.6 E47); shown as none where there's no colour to stripe (mock-up 04).
+  const noStripe = !seg.colourSet ? "Auto takes no stripe: pick a core colour by hand first" : !parts.main ? "No core colour to stripe: pick one first" : parts.main === "GnYe" ? "Green-yellow is one pick, and takes no stripe" : "";
+  if (noStripe) add({ id: "stripe", category: c, label: "Stripe", value: "", shown: "No stripe", editor: { kind: "read" }, why: noStripe });
+  else add({ id: "stripe", category: c, label: "Stripe", value: parts.stripe, editor: { kind: "colour", options: stripeChoices() }, why: "Blue with a white stripe is Bu and Wh, printed Bu/Wh", ...(parts.stripe ? { from: "here" } : {}) });
+  if (seg.colour && (!field || seg.colourSet)) {
+    const usualColour = showsColourByDefault(project, page, seg);
+    add({ id: "showColour", category: c, label: "Show colour", value: (seg.showColour ?? usualColour) ? "1" : "0", editor: { kind: "tick" }, why: "This leg's colour, printed on the other side of the wire from its number", ...(seg.showColour !== undefined ? { from: "here" } : {}) });
+  }
+  if (seg.labelAt !== undefined || seg.colourAt !== undefined) add({ id: "textsBack", category: c, label: "Number and colour", value: "Back to their place", editor: { kind: "link", to: "textsBack", act: true }, why: "The number where it's placed, the colour beside it (v0.8 E276)" });
+  c = "Kind";
+  const incomer = fromIncomer(page, seg);
+  if (incomer) add({ id: "kind", category: c, label: "Kind", value: "field", shown: "Field core: off an incoming supply", editor: { kind: "read" }, why: "Off an incoming supply: the incoming cable, a field core, always. It goes into an isolator, whose outgoing wires carry the supply's number" });
+  else add({ id: "kind", category: c, label: "Kind", value: seg.field === undefined ? "auto" : seg.field ? "field" : "panel", editor: { kind: "select", options: KINDS(field && seg.field === undefined ? "field" : "panel") }, why: "Automatic: by the panel boundary. Panel wiring, or a field wire drawn dashed out to plant", ...(seg.field !== undefined ? { from: "here" } : {}) });
+  c = "Route";
+  // *Reset route* beside it (mock-up 04), where it's been adjusted by hand: it throws that route away (v0.9 E304).
+  add({ id: "route", category: c, label: "Route", value: seg.route === "manual" ? "adjusted by hand" : "automatic", editor: { kind: "read" }, ...(seg.route === "manual" ? { after: { label: "Reset route", to: "resetRoute", title: "Throw away the route drawn by hand: it's routed again by itself", danger: true } } : {}), why: `Drag a leg of the wire to move it: the ends stay on their terminals. Drag its number or its colour to slide that one along the wire.${cond ? ` The wire joins ${cond.terminals.length} terminals.` : ""}` });
+  return out;
+}
+
+/** What several wires (legs) share (v0.9 E439, as several parts, E438): their core colour, size, cable and kind. */
+export function wiresRows(project: Project, page: Page, segs: Segment[]): GridRow[] {
+  const wires = [...new Set(segs.map((s) => s.conductor))].flatMap((id) => project.conductors.find((c) => c.id === id) ?? []);
+  const same = <T>(vs: T[]): { alike: boolean; v: T | undefined } => ({ alike: vs.every((v) => v === vs[0]), v: vs[0] });
+  const out: GridRow[] = [];
+  const mixed = (alike: boolean) => (alike ? {} : { mixed: true as const });
+  const auto = same(segs.map((s) => !s.colourSet));
+  const colour = same(segs.map((s) => (isFieldWire(page, s) && !s.colourSet ? "" : coreParts(s.colour).main)));
+  const autos = same(segs.map((s) => autoColourOf(project, page.id, s.id)));
+  const allAuto = auto.alike && auto.v === true;
+  // In one wire's groups and order (mock-up 04): *Cable*, *Size* and *Core colour* under *Cable*, then *Kind*.
+  const cable = same(wires.map((c: Conductor) => c.cable ?? ""));
+  out.push({ id: "cable", category: "Cable", label: "Cable", value: cable.v ?? "", ...mixed(cable.alike), editor: { kind: "combo", options: cableChoices(project), placeholder: "e.g. Cat6, USB" }, why: "Each one's whole wire: printed beside its label, and listed in Schedules as a cable" });
+  const size = same(wires.map((c) => c.size ?? ""));
+  const fromSupply = same(wires.map((c) => supplyOf(project, c)?.size ?? ""));
+  out.push({ id: "size", category: "Cable", label: "Size", value: size.v ?? "", ...mixed(size.alike), editor: { kind: "combo", unit: "mm²", options: sizeChoices(), placeholder: fromSupply.alike ? (fromSupply.v ? `${fromSupply.v}, their supply's` : "None: on no supply") : "Each its supply's" }, why: "Each one's whole wire: set only where it differs from its supply's, it then prints at the end of its label" });
+  out.push({ id: "core", category: "Cable", label: "Core colour", value: allAuto ? AUTO : colour.v ?? "", ...mixed(auto.alike && (allAuto || colour.alike)), editor: { kind: "colour", options: coreChoices(autos.alike ? autos.v : null) }, why: "Each leg's, between its two ends: set on them all, asked once where others follow" });
+  // An incoming supply's field core keeps its kind (v0.8 E261).
+  const free = segs.filter((s) => !fromIncomer(page, s));
+  if (free.length) {
+    const kind = same(free.map((s) => (s.field === undefined ? "auto" : s.field ? "field" : "panel")));
+    out.push({ id: "kind", category: "Kind", label: "Kind", value: kind.v ?? "auto", ...mixed(kind.alike), editor: { kind: "select", options: KINDS("by each one's place") }, why: free.length < segs.length ? "A wire off an incoming supply is a field core, always: it's left as it is" : "Automatic: by the panel boundary. Panel wiring, or a field wire drawn dashed out to plant" });
+  }
+  // *Reset routes* beside their route, as one wire's is (mock-up 04), where any was adjusted by hand (v0.9 E304).
+  const manual = segs.filter((s) => s.route === "manual").length;
+  if (manual) out.push({ id: "route", category: "Route", label: "Route", value: `${manual} of ${segs.length} adjusted by hand`, editor: { kind: "read" }, after: { label: "Reset routes", to: "resetRoute", title: "Throw away the routes drawn by hand: they're routed again by themselves", danger: true }, why: "Drag a leg of a wire to move it: the ends stay on their terminals" });
+  return out;
+}

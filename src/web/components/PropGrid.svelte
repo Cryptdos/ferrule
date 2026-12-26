@@ -318,7 +318,7 @@
     {#if r.swatch && !r.mixed}<span class="swatch" style:background={r.swatch}></span>{/if}
     <span class="read" class:mixed={r.mixed} class:alert={r.alert} title={whole(r)}>{r.mixed ? "(mixed)" : (r.shown ?? r.value)}</span>
   {/if}
-  {#if r.after}<button type="button" class="link after" title={r.after.title ?? r.after.label} onfocus={() => (picked = r.id)} onclick={() => ((picked = r.id), onlink?.(r.after!.to))}>{r.after.label}</button>{/if}
+  {#if r.after}<button type="button" class="link after" class:danger={!!r.after.danger} title={r.after.title ?? r.after.label} onfocus={() => (picked = r.id)} onclick={() => ((picked = r.id), onlink?.(r.after!.to))}>{r.after.label}</button>{/if}
   {#if r.hint}<span class="hint" title={r.hint} aria-label={r.hint}>ⓘ</span>{/if}
   {#if r.suggested && !r.mixed && r.suggested.value !== r.value}
     <button type="button" class="sugg" title={r.suggested.why} onclick={() => commit(r, r.suggested!.value)}>suggested {optionLabel({ ...r, value: r.suggested.value })}</button>
@@ -938,6 +938,10 @@
   .link.after {
     flex: none;
     max-width: none;
+  }
+  /* Red where it throws work away (v0.9 E304): a wire's *Reset route* (v0.9 E439). */
+  .link.after.danger {
+    color: var(--error);
   }
   /* What Check says of a row (v0.9 E468): a little dot by its name, amber, red for an error; its why in the pane. */
   .cdot {

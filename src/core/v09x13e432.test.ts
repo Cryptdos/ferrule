@@ -21,7 +21,8 @@ describe("v0.9 E432: New… in the Device heading; Delete beside the head", () =
     expect(web("DeviceBox.svelte")).toContain("{#if !noNew}<button type=\"button\" onclick={() => newDevice(editor, keys)}");
   });
   test("Delete an icon beside the head, one picked or several, in Draft and Panel; none at the foot", () => {
-    expect(props.match(/class="icon-btn danger del"/g)?.length).toBe(2);
+    // A part's or several's, and a wire's beside its head since v0.9 E439.
+    expect(props.match(/class="icon-btn danger del"/g)?.length).toBe(3);
     expect(props).toContain('<Icon name="trash" size={15} />');
     expect(props).not.toContain("<!-- Delete on a row of its own, as on every part (v0.8 E248). -->");
     expect(ga.match(/class="danger del"/g)?.length).toBe(2);
