@@ -30,7 +30,6 @@ import {
   type TermLevel,
   type TermConnection,
   type TermConn,
-  type TermCover,
   type TermFn,
   type TermPiece,
   type GenericShape,
@@ -5698,7 +5697,7 @@ export function setBlocks(
   railId: string,
   strip: string,
   ids: string[],
-  patch: { size?: number | null; connection?: TermConnection | null; colour?: string | null; cover?: TermCover | null; marker?: boolean | null; note?: string | null; linked?: boolean | null; part?: string | null; levels?: number },
+  patch: { size?: number | null; connection?: TermConnection | null; colour?: string | null; flash?: boolean | null; marker?: boolean | null; note?: string | null; linked?: boolean | null; part?: string | null; levels?: number },
 ): void {
   const rs = stripOnRail(project, pageId, railId, strip);
   const was = blocksOf(rs, ids);
@@ -5710,7 +5709,8 @@ export function setBlocks(
     if (patch.size !== undefined) patch.size === null || patch.size === (st.size ?? 2.5) ? delete b.size : (b.size = patch.size);
     if (patch.connection !== undefined) patch.connection === null || patch.connection === (st.connection ?? "push") ? delete b.connection : (b.connection = patch.connection);
     if (patch.colour !== undefined) patch.colour === null || patch.colour === (st.colour ?? "Be") ? delete b.colour : (b.colour = patch.colour);
-    if (patch.cover !== undefined) patch.cover ? (b.cover = patch.cover) : delete b.cover;
+    // Its flash cover, fitted or not (v0.9 E476).
+    if (patch.flash !== undefined) patch.flash ? (b.flash = true) : delete b.flash;
     // Its markers on or off (v0.9 E449): kept only where it isn't as the block starts (none on an earth, else one a level).
     if (patch.marker !== undefined) {
       delete b.marker;

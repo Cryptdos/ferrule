@@ -25,7 +25,6 @@
   import { cellOffers, dropSaid, generatedBlocks, numberGoes, stripNumbers, type GeneratedBlock, type NumberTarget, type StripNumber } from "../../core/termnums";
   import type { GridRow } from "../../core/grid";
   import type { TermConn } from "../../core/model";
-  import { COVER_WORDS } from "../../core/strips";
   import { blockMarked, placedNumbers, placedStrips, stripBlocks, stripNames, stripSettingsOf, stripTerminals } from "../../core/strips";
   import { terminalColourName } from "../../core/devices";
   import { FN_WORDS, TERM_SIZES, sizeKey, stackOf } from "../../core/termrules";
@@ -772,7 +771,7 @@
                 >
                   <span class="grip" aria-hidden="true">{pc && r.kind !== "level" ? "⋮⋮" : ""}</span>
                   <span class="no">{r.no ?? ""}</span>
-                  <span class="kind" class:lv={r.kind === "level"}>{r.what}{#if r.byItself}<span class="tag" title="Put in by a rule: it goes when what brought it goes">by itself</span>{/if}{#if r.notMade}<span class="spec" title="Speculative: {r.notMade}. Its figures are estimated; it may be in a catalogue we don't know">speculative</span>{/if}{#if r.impossible}<span class="spec imp" title="Impossible: {r.impossible}. Kept as it is; it can't be copied or made the default">impossible</span>{/if}{#if r.cover}<span class="tag cov" title="Its warning cover, the designer's (v0.9 E408)">{COVER_WORDS[r.cover].toLowerCase()}</span>{/if}{#if r.noMarker}<span class="tag" title="No number markers on it: an earth block has none to start; its page's Marker turns them on (v0.9 E449)">no marker</span>{/if}{#if r.said}<span class="said" title="Its note">{r.said}</span>{/if}</span>
+                  <span class="kind" class:lv={r.kind === "level"}>{r.what}{#if r.byItself}<span class="tag" title="Put in by a rule: it goes when what brought it goes">by itself</span>{/if}{#if r.notMade}<span class="spec" title="Speculative: {r.notMade}. Its figures are estimated; it may be in a catalogue we don't know">speculative</span>{/if}{#if r.impossible}<span class="spec imp" title="Impossible: {r.impossible}. Kept as it is; it can't be copied or made the default">impossible</span>{/if}{#if r.flash}<span class="tag cov" title="Its flash cover, the designer's (v0.9 E476)">flash cover</span>{/if}{#if r.noMarker}<span class="tag" title="No number markers on it: an earth block has none to start; its page's Marker turns them on (v0.9 E449)">no marker</span>{/if}{#if r.said}<span class="said" title="Its note">{r.said}</span>{/if}</span>
                   {#if r.kind === "gap"}
                     <span class="span">
                       <input type="number" min="0" step="0.5" value={r.len} aria-label="The gap's length" onchange={(e) => apply((p) => setStripGap(p, at().page, at().rail, strip, r.key, Number(e.currentTarget.value)))} /> mm
@@ -807,7 +806,7 @@
                           >{:else if c.tag}<span class="num" class:worked={c.worked} title={c.worked ? "Worked out: the boundary or earth terminal's panel end, the same number. Type over it to put a number of your own here; empty it and this comes back" : ""}>{c.tag}</span>{:else}<span class="free">free</span>{/if}</span
                       >
                     {/each}
-                    <span class="pot">{#if r.potential}<span class="chip" style:background={potColour(r.potential.colour)} style:color={inkOn(potColour(r.potential.colour))}>{r.potential.name}</span>{/if}{#if r.mains}<span class="mains" title="Mains: its numbers reach a low-voltage supply. A warning cover is yours to set, in its block's page: Cover">mains</span>{/if}</span>
+                    <span class="pot">{#if r.potential}<span class="chip" style:background={potColour(r.potential.colour)} style:color={inkOn(potColour(r.potential.colour))}>{r.potential.name}</span>{/if}{#if r.mains}<span class="mains" title="Mains: its numbers reach a low-voltage supply. A flash cover is yours to fit, in its block's page: Flash cover">mains</span>{/if}</span>
                     {@render laneCell(r, i)}
                   {:else}
                     <span class="span note">{r.note ?? ""}</span>

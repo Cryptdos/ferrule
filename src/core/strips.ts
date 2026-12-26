@@ -11,7 +11,7 @@
  * changes and at its right end, in the profile and colour of the block to its left (the block to the left dictates the
  * plate to its right, a block's open side being its right).
  */
-import type { Element, GaItem, Page, Project, RailStrip, StripJumper, StripSettings, TermBlock, TermConn, TermConnection, TermCover, TermFn, TermLevel, TermPiece } from "./model";
+import type { Element, GaItem, Page, Project, RailStrip, StripJumper, StripSettings, TermBlock, TermConn, TermConnection, TermFn, TermLevel, TermPiece } from "./model";
 import { FN_WORDS, switchable, termFigures, termSize, sizeKey, blockName, type HeightKey } from "./termrules";
 import { conductorBand } from "./supplies";
 
@@ -267,37 +267,21 @@ export function stripBuilt(project: Project, rs: RailStrip, els?: Map<string, El
 }
 
 /**
- * A warning cover's forms by a block's connection (v0.9 E408, ruled 16:04): a clip-on cover over a screw block's screw;
- * on push-in, a flash-symbol marker in its marker slot, or a cover across a group.
- */
-export const COVER_FORMS: Record<TermConnection, TermCover[]> = { screw: ["clip"], push: ["marker", "group"] };
-export const COVER_WORDS: Record<TermCover, string> = { clip: "Clip-on cover", marker: "Flash marker", group: "Cover across a group" };
-
-/** Why a cover's form doesn't go on a block, or "" where it does. */
-export const coverOff = (form: TermCover, connection: TermConnection): string =>
-  COVER_FORMS[connection].includes(form) ? "" : form === "clip" ? "a clip-on cover goes over a screw block's screw" : "a flash marker or a cover across a group is a push-in block's";
-
-/**
- * A strip's warning covers, as they're fitted (v0.9 E408): a clip-on cover or a flash marker a block, a cover across a
- * group one for each run of blocks next to each other that it covers; each by its generic name (nothing printed on it).
+ * A strip's flash covers, as they're fitted (v0.9 E476, ruled 16:36 and 16:37: the one cover, ticked or not; no cover
+ * across a group), a block each, each by its connection and size (procurement decides what fits: push-in covers differ by
+ * size), by its generic name (nothing printed on it): *Flash cover, for 2.5 mm² push-in terminal blocks*.
  */
 export function stripCovers(project: Project, rs: Pick<RailStrip, "pieces" | "strip">): { what: string; blocks: TermBlock[] }[] {
-  const out: { what: string; blocks: TermBlock[] }[] = [];
-  let run: TermBlock[] = [];
-  const close = () => {
-    if (run.length) out.push({ what: `Warning cover, flash symbol, across ${run.length} terminal block${run.length === 1 ? "" : "s"}`, blocks: run });
-    run = [];
-  };
+  const out = new Map<string, { what: string; blocks: TermBlock[] }>();
   for (const p of rs.pieces) {
-    if (p.kind !== "block" || p.cover !== "group") close();
-    if (p.kind !== "block" || !p.cover) continue;
+    if (p.kind !== "block" || !p.flash) continue;
     const s = blockSetup(project, rs.strip, p);
-    if (p.cover === "group") run.push(p);
-    else if (p.cover === "clip") out.push({ what: `Warning cover, flash symbol, for ${sizeKey(termSize(s.size))} mm² terminal blocks`, blocks: [p] });
-    else out.push({ what: "Warning marker, flash symbol", blocks: [p] });
+    const what = `Flash cover, for ${sizeKey(termSize(s.size))} mm² ${s.connection === "screw" ? "screw" : "push-in"} terminal blocks`;
+    const c = out.get(what) ?? { what, blocks: [] };
+    c.blocks.push(p);
+    out.set(what, c);
   }
-  close();
-  return out;
+  return [...out.values()];
 }
 
 /** A strip's length on its rail and its tallest piece, mm. */
@@ -451,7 +435,8 @@ export interface StripBomLine {
 
 /**
  * What a strip on a rail is made of, counted (v0.9 E397): blocks by setup (their generic name, part number and colour),
- * brackets, plates by colour, partition plates (v0.9 E406), jumpers by ways, and warning covers (v0.9 E408); since v0.9
+ * brackets, plates by colour, partition plates (v0.9 E406), jumpers by ways, and flash covers (v0.9 E408, E476: one a
+ * block that has one, a line a connection and size); since v0.9
  * E411 its markers too, one a level of every block (C3) by its block's width, its name on each end bracket where it
  * shows it as a group marker (v0.9 E405), and a fuse holder for each fused level (a disconnect level with a fuse holder
  * in it, the review's §5.6). Exotic isn't marked (V24): the bill doesn't present what can't be guaranteed.
@@ -486,8 +471,8 @@ export function stripBom(project: Project, rs: RailStrip, pieces: BuiltPiece[]):
     else if (p.kind === "plate") add(`plate:${p.colour}`, { what: `End plate, ${f.plate} mm`, ...(p.colour !== "Be" ? { colour: p.colour } : {}) });
   }
   for (const j of rs.jumpers ?? []) add(`jumper:${jumperName(rs, j)}`, { what: jumperName(rs, j) });
-  // Its warning covers by their generic names (v0.9 E408).
-  for (const c of stripCovers(project, rs)) add(`cover:${c.what}`, { what: c.what });
+  // Its flash covers by their generic names, a line a connection and size (v0.9 E476).
+  for (const c of stripCovers(project, rs)) add(`cover:${c.what}`, { what: c.what }, c.blocks.length);
   return [...m.values()];
 }
 

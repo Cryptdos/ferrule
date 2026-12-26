@@ -120,11 +120,12 @@ describe("v0.9 E404: what a change on the page does, on every block picked, one 
     const two = ids(p, "X0", [2, 3]);
     applyBlockRow(p, w.page, w.rail, "X0", two, "size", "4");
     applyBlockRow(p, w.page, w.rail, "X0", two, "colour", "Bu");
-    applyBlockRow(p, w.page, w.rail, "X0", two, "cover", "clip");
+    // Its flash cover, ticked (v0.9 E476: the one cover).
+    applyBlockRow(p, w.page, w.rail, "X0", two, "flash", "1");
     applyBlockRow(p, w.page, w.rail, "X0", two, "note", " spare for EF-02 ");
     applyBlockRow(p, w.page, w.rail, "X0", two, "part", "TB-25");
     const bs = stripBlocks(strip(p, "X0").rs);
-    for (const b of [bs[1]!, bs[2]!]) expect(b).toMatchObject({ size: 4, colour: "Bu", cover: "clip", note: "spare for EF-02", part: "TB-25" });
+    for (const b of [bs[1]!, bs[2]!]) expect(b).toMatchObject({ size: 4, colour: "Bu", flash: true, note: "spare for EF-02", part: "TB-25" });
     expect(bs[3]!.size).toBeUndefined();
     applyBlockRow(p, w.page, w.rail, "X0", two, "size", "2.5");
     expect(stripBlocks(strip(p, "X0").rs)[1]!.size).toBeUndefined();

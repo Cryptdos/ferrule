@@ -332,7 +332,6 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
   const pieceOfBlock = (id: string) => pieces.findIndex((p) => p.piece?.id === id);
   const jumpers = ps.rs.jumpers ?? [];
   const named = (i: number) => st.group && (i === 0 || i === pieces.length - 1);
-  const groups = stripCovers(project, ps.rs).filter((c) => c.blocks[0]?.cover === "group");
   const els = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
   /** Each level's numbers, upper first: *1-23*, or *1-40, 1-42* where several share it. */
   const numbersOn = (p: BuiltPiece) => (p.piece?.kind === "block" ? p.piece.levels.map((l) => levelNumbers(l).map((id) => tag(els.get(id))).filter(Boolean).join(", ")) : []);
@@ -356,11 +355,8 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
       // Every block gets its markers (v0.9 E406, C3): a blank one where a level has no number; one with its markers off,
       // an earth's to start, none (v0.9 E449).
       const what = !blockMarked(b) ? `${name}: no marker, click it on` : levels > 1 ? `${name}: markers ${order.map((n) => `${tags[n] || "blank"} (${levelName(levels, n).toLowerCase()})`).join(" and ")} in, click it on` : `${name}: ${tags[0] ? "marker" : "blank marker"} in, click it on`;
-      // Its warning cover (v0.9 E408): a clip-on cover or a flash marker with the block; a group's after its last block.
-      const covered = b.cover === "clip" ? `${what}, its warning cover on` : b.cover === "marker" ? `${what}, a flash marker in by its marker` : what;
-      lines.push({ piece: i, marker: order.map((n) => tags[n]).filter(Boolean).join(" / "), what: covered });
-      const group = groups.find((g) => g.blocks.at(-1)?.id === b.id);
-      if (group) lines.push({ piece: i, marker: "", what: `${group.what}: clip it on across blocks ${blocks.indexOf(group.blocks[0]!) + 1} to ${blocks.indexOf(b) + 1}` });
+      // Its flash cover with the block (v0.9 E476: the one cover; no cover across a group).
+      lines.push({ piece: i, marker: order.map((n) => tags[n]).filter(Boolean).join(" / "), what: b.flash ? `${what}, its flash cover on` : what });
     }
     // A jumper straight after the last block it joins: its side on a switchable level, and its channel where the side
     // has two (v0.9 E402, V13).

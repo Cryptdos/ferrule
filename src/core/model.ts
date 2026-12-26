@@ -159,7 +159,9 @@ export const FORMAT = "ferrule";
  *     place; a *Mounting frame* row (`frame`). A strip taken off its rail keeps its blocks and jumpers with its
  *     settings (`strips[name].off`, v0.9 E461). A strip's field side either way round on its rail (`turned`, v0.9
  *     E479).
- * 129: v0.9.x13 PR 5, a block's number markers on or off (`marker`, v0.9 E449).
+ * 129: v0.9.x13 PR 5, a block's number markers on or off (`marker`, v0.9 E449); a block's one cover, its flash cover,
+ *     ticked or not (`flash`, v0.9 E476), where it had three forms (`cover`: a clip-on cover, a flash marker, a cover
+ *     across a group).
  */
 export const FORMAT_VERSION = 129;
 
@@ -299,9 +301,6 @@ export interface TermLevel {
   on?: Partial<Record<TermConn, string>>;
 }
 
-/** A warning cover (v0.9 E408): a clip-on cover over a screw, a flash marker in the marker slot, or a cover across a group. */
-export type TermCover = "clip" | "marker" | "group";
-
 /**
  * A terminal block on its rail (v0.9 E397): configured block by block in the *Terminals* window, driven by no device
  * (09:57). Its size and connection are its strip's unless it says (■); its width and height come from the rules of
@@ -318,8 +317,12 @@ export interface TermBlock {
   connection?: TermConnection;
   /** Its colour (C7), where it isn't beige, the standard: a colour code. Any other marks it *exotic*. */
   colour?: string;
-  /** Its warning cover (v0.9 E408), the designer's. */
-  cover?: TermCover;
+  /**
+   * Its flash cover fitted (v0.9 E476, ruled 16:36 to 18:41, turning round part of E408's ruling 27: one cover, ticked or
+   * not, the designer's): its shape follows its connection, over a screw block's two screws or in its own place on a
+   * push-in block, its marker kept. No cover across a group.
+   */
+  flash?: true;
   /**
    * Its number markers on or off, where it isn't as it starts (v0.9 E449, ruled 16:54): an earth block has none to start,
    * any other block one a level (C3).

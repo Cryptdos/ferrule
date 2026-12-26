@@ -909,8 +909,8 @@ export interface StripBit {
   jump?: { level: number; first: boolean; last: boolean }[];
   /** A partition plate (v0.9 E406): standing proud of the blocks, out from the plate as well as across it. */
   partition?: true;
-  /** Its warning cover (v0.9 E408): a clip-on cover over its middle, a flash marker in its marker slot, or a group's. */
-  cover?: "clip" | "marker" | "group";
+  /** Its flash cover (v0.9 E476): over a screw block's two screws, or in its own place on a push-in block, its marker kept. */
+  flash?: true;
   /**
    * From its setup (v0.9 E413): a block's connection, its clamps a screw's heads or a push-in's wire entries with their
    * releases, and a bracket's, screwed down or clipped on (ruled 11:27); which end its markers go, the field side's to
@@ -1047,10 +1047,10 @@ export function stripModel(s: Size, bits: readonly StripBit[]): Solid[] {
     // Each level a step down and out from the one over it.
     out.push(prism(stepProfile(b.levels, at, d), [x0, x1], c, { axis: "x" }));
     if (earth) out.push(box(x0 - 0.02, at(0.3), BACK + 2, x0 + (x1 - x0) * 0.45, at(0.7), d + 0.1, TONE.yellow));
-    // Its warning cover (v0.9 E408): yellow, a flash symbol's ground; a clip-on or a group's over its middle, a flash
-    // marker a small one by its marker.
-    if (b.cover === "marker") out.push(box(x0 + 0.3, at(0.36), d + 0.3, x1 - 0.3, at(0.42), d + 0.8, TONE.yellow));
-    else if (b.cover) out.push(box(b.cover === "group" ? x0 - 0.12 : x0 + 0.2, at(0.27), d + 0.4, b.cover === "group" ? x1 + 0.12 : x1 - 0.2, at(0.73), d + 1.2, TONE.yellow));
+    // Its flash cover (v0.9 E476, ruled 18:41): yellow, a flash symbol's ground; on a screw block over its two screws,
+    // clipped into them; on a push-in block in its own place, apart from its marker, which it keeps.
+    if (b.flash && b.conn === "screw") out.push(box(x0 + 0.2, at(0.1), d + 0.4, x1 - 0.2, at(0.9), d + 1.2, TONE.yellow));
+    else if (b.flash) out.push(box(x0 + 0.3, at(0.44), d + 0.3, x1 - 0.3, at(0.56), d + 0.8, TONE.yellow));
     const r = Math.min(2.3, b.w * 0.3);
     out.push(...bridges(b, x - b.w, x, at, d));
     if (b.levels > 1 && b.lv?.length) {

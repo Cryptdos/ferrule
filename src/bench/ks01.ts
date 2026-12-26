@@ -1292,12 +1292,11 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // v0.9 E397: X0's blocks laid on the rail from 20 mm, a terminal a block in Draft's order, its brackets and plates put
   // in by themselves.
   const x0Rail = layStripAt(p, doorPlate!.id, "X0", 20, 267.5);
-  // v0.9 E408: warning covers on X0's mains blocks, the designer's: a flash marker on L1's, one cover across L2's and L3's.
+  // v0.9 E408: a warning cover on X0's mains blocks, the designer's: since v0.9 E476 the one cover, a flash cover, on
+  // L1's, push-in, in its own place; L2's and L3's group cover gone with the form.
   {
     const bs = x0Rail.strips!.find((x) => x.strip === "X0")!.pieces.filter((x): x is TermBlock => x.kind === "block");
-    bs[0]!.cover = "marker";
-    bs[1]!.cover = "group";
-    bs[2]!.cover = "group";
+    bs[0]!.flash = true;
   }
   // A row of four breakers and isolators on the same rail, touching, from the first whole millimetre past X0 with 2 mm
   // clear (E195; from 170 mm before v0.9 E397, X0 being longer as it's now built; 5 mm clear to a 5 mm mark before v0.9
@@ -2908,9 +2907,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       "there X0's boundary numbers show their panel ends dashed.",
       "X19's blocks have a 5 mm gap, a bracket each side; X0 a",
       "partition plate after its earth and before 10-11, where",
-      "mains and extra-low voltage meet (v0.9 E406). Warning",
-      "covers (v0.9 E408): a flash marker on X0's L1, one cover",
-      "across its L2 and L3, a clip-on cover on X6's screw block.",
+      "mains and extra-low voltage meet (v0.9 E406). Flash",
+      "covers (v0.9 E476): the one cover, on X0's L1 in its own",
+      "place, and over X6's screw block's two screws.",
       "X22 (v0.9 E402): jumpers made in Terminals, as lanes: J1",
       "across its two N blocks, its tooth out over the switched",
       "line between; J2 before its two fuses, J3 across their",
@@ -2943,8 +2942,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       rs.pieces.splice(1, 0, { id: newId("tg"), kind: "gap", len: 5 });
     });
     // X6's fused block and X7's two at 4 mm², as their devices were before v0.9 E397, X6's a screw block.
-    // v0.9 E408: a clip-on cover over X6's screw block, to show the form (a cover's the designer's, mains or not).
-    const s6 = laid("X6", [1, 1, 1, 1, 2], (bs) => Object.assign(bs[4]!, { size: 4, connection: "screw", cover: "clip" }));
+    // v0.9 E408: a cover over X6's screw block, the designer's, mains or not: since v0.9 E476 its flash cover, over its two screws.
+    const s6 = laid("X6", [1, 1, 1, 1, 2], (bs) => Object.assign(bs[4]!, { size: 4, connection: "screw", flash: true }));
     addStripJumper(p, doorPlate!.id, s6.rail.id, "X6", s6.blocks.slice(0, 4).map((b) => b.id), 0);
     const s7 = laid("X7", [2, 2], (bs) => bs.forEach((b) => (b.size = 4)));
     addStripJumper(p, doorPlate!.id, s7.rail.id, "X7", s7.blocks.map((b) => b.id), 0);
