@@ -25,9 +25,7 @@ describe("v0.9 E364", () => {
     expect(c).toContain("onclick={() => onsetup(id)}");
     expect(c).toContain("onclick={() => fold(id)}");
   });
-  test("Parts the same with several ticked", () => {
-    // Its Set up opens its fly-out over the Picked page since v0.9 E384.
-    expect(read("PartPage.svelte")).toMatch(/\{#if editor\.deviceTicks\.length > 1\}[\s\S]*?<PartsPicked \{editor\} onsetup=\{\(k\) => \(setUpFor = k\)\} \/>/);
-    expect(read("PartsPicked.svelte")).toContain("setDevices(p, [r.key], e.currentTarget.value || null)");
+  test("Parts with several picked: one device given to them all at its right (v0.9 E473; a row each before)", () => {
+    expect(read("PartPage.svelte")).toMatch(/\{#if several\.length > 1\}[\s\S]*?<PartDevice \{editor\} keys=\{several\.map\(\(r\) => r\.key\)\} \/>/);
   });
 });

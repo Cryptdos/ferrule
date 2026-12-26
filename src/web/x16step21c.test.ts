@@ -74,7 +74,8 @@ describe("E348: set-ups as steps", () => {
   test("a plant's, a part's device's, a module's, a channel's and a network's", () => {
     for (const k of ['label: "Device"', 'label: "Tag"', 'label: "System"', 'label: "Connects by"', 'label: "Protocol"', 'label: "Network"', 'label: "Mark"', 'label: "Power"', 'label: "Information"', 'label: "Start from"'])
       expect(src("PlantSetUp.svelte")).toContain(k);
-    for (const k of ['label: "Kind"', 'label: "What it says"', 'label: "Device"']) expect(src("DeviceSetUp.svelte")).toContain(k);
+    // A part's device as steps went with v0.9 E473: laid flat at Parts' right, its kind, what it says and its device.
+    for (const k of ['<span class="k">Kind</span>', "What its drawing says narrows the list:", "<strong>Device</strong>"]) expect(src("PartDevice.svelte")).toContain(k);
     for (const k of ['label: "Type"', 'label: "Channels"', 'label: "Address"', 'label: "Outputs"', 'label: "Point"', 'label: "Signal"', 'label: "Output"', 'label: "Max current"', 'label: "Terminals"'])
       expect(src("ControllerProps.svelte")).toContain(k);
     for (const k of ['label: "Protocol"', 'label: "Kind"', 'label: "Port"', 'label: "Addresses"', 'label: "Return leg"']) expect(src("NetworkView.svelte")).toContain(k);

@@ -27,7 +27,9 @@ describe("E348: the fly-out", () => {
     expect(fly).toContain("e.stopImmediatePropagation();");
   });
   test("every view opens its settings in it, and PointPanel has gone", () => {
-    for (const f of ["PlantPage.svelte", "PartPage.svelte", "ControllerView.svelte", "NetworkView.svelte"]) expect(markup(src(f))).toContain("<Flyout");
+    // Parts has none since v0.9 E473: a part's device is set at its right.
+    for (const f of ["PlantPage.svelte", "ControllerView.svelte", "NetworkView.svelte"]) expect(markup(src(f))).toContain("<Flyout");
+    expect(markup(src("PartPage.svelte"))).not.toContain("<Flyout");
     expect(() => src("PointPanel.svelte")).toThrow();
   });
 });

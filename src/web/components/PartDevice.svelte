@@ -1,0 +1,272 @@
+<script lang="ts">
+  /**
+   * Parts' right section (v0.9 E473, ruled 25 Dec 2026, 16:58, on mock-up 09): the device of the part picked in its grid,
+   * or of the several picked, given to them all at once. Its drop-down; what its drawing says narrowing the devices
+   * offered, a column's value at a time (as the fly-out's *What it says* did, E348); the devices that fit, best first,
+   * those that don't greyed with why; then its device's data, read only, and *Edit in Devices*. What's offered is what
+   * Draft's *Device* box offers (v0.9 E225): the project's and the library's of its kind. A device is edited in the
+   * Devices window alone (R12, R48).
+   */
+  import { deviceRows, rowNeedsDevice, rowsNeed, whyNot } from "../../core/devicerows";
+  import { deviceCell, kindColumns, sizeText, DEVICE_COL_LABELS, type DeviceCol, type ProjectDevice } from "../../core/devices";
+  import { SUITS } from "../../core/ga";
+  import { setDevices } from "../../core/ops";
+  import { giveOffer, newDevice, offersOf, type Offer } from "../newdevice";
+  import { deviceLibrary } from "../devices.svelte";
+  import type { Editor } from "../editor.svelte";
+  import Icon from "./Icon.svelte";
+
+  let { editor, keys }: { editor: Editor; keys: string[] } = $props();
+
+  const every = $derived(deviceRows(editor.project));
+  const rows = $derived(every.filter((r) => keys.includes(r.key)));
+  const useLib = $derived(editor.project.useDeviceLibrary !== false);
+  $effect(() => {
+    // Read when it's offered (R12), never as a project opens.
+    if (useLib) void deviceLibrary.load();
+  });
+  /** An earth bar's size is worked out (v0.9 E213): a device only for one of a size of its own. */
+  const bySize = $derived(rows.length > 0 && rows.every((r) => !rowNeedsDevice(r)));
+  /** The kinds a device for every one of them can be; one picked where they could be more than one. */
+  const kinds = $derived(rows.length ? rows.map((r) => r.suits.filter(Boolean)).reduce((a, b) => a.filter((k) => b.includes(k))) : []);
+  let kindPick = $state("");
+  const kind = $derived(kinds.includes(kindPick) ? kindPick : kinds.length === 1 ? kinds[0]! : "");
+  const kindLabel = (k: string) => SUITS.find((s) => s.key === k)?.label ?? k;
+  const need = $derived(rowsNeed(editor.project, rows));
+  const all = $derived<Offer[]>(offersOf(editor.project, useLib && deviceLibrary.loaded ? deviceLibrary.list : [], kind));
+  const cellText = (d: Partial<ProjectDevice>, c: DeviceCol) => {
+    const t = deviceCell(d, c, kind);
+    return t.unset ? "" : t.text;
+  };
+  /** What narrows the list: each column whose devices say more than one thing. */
+  const cols = $derived(kind ? kindColumns(kind, all.map((c) => c.d)).filter((c) => new Set(all.map((x) => cellText(x.d, c)).filter(Boolean)).size > 1) : []);
+  let filters: Partial<Record<DeviceCol, string>> = $state({});
+  // A new pick starts the list afresh.
+  $effect(() => {
+    void keys.join(",");
+    filters = {};
+    kindPick = "";
+  });
+  const reason = (c: Offer): string | undefined => {
+    const w = whyNot(editor.project, rows, c.d as ProjectDevice);
+    if (w) return w;
+    const off = Object.entries(filters).find(([col, v]) => v && cellText(c.d, col as DeviceCol) !== v);
+    return off ? `${DEVICE_COL_LABELS[off[0] as DeviceCol]} ${cellText(c.d, off[0] as DeviceCol) || "not set"}` : undefined;
+  };
+  /** How many parts use it: the best first are those most used, the project's before the library's. */
+  const used = (c: Offer) => (c.lib ? -1 : every.filter((r) => r.device?.id === c.id).length);
+  const offered = $derived(all.filter((c) => !reason(c)).sort((a, b) => used(b) - used(a) || a.d.name.localeCompare(b.d.name, undefined, { numeric: true })));
+  const notOffered = $derived(all.filter((c) => !!reason(c)));
+  /** Their device, where they share one. */
+  const current = $derived(rows.length && rows.every((r) => r.device?.id === rows[0]!.device?.id) ? rows[0]!.device : undefined);
+  const mixed = $derived(rows.length > 1 && !rows.every((r) => r.device?.id === rows[0]!.device?.id));
+  const give = (c: Offer | null) => giveOffer(editor, rows.map((r) => r.key), c, (id) => deviceLibrary.get(id));
+  /** *New…* (v0.9 E225): made from the first of them as it's drawn, given to them all, and open to be named. */
+  const newOne = () => void newDevice(editor, rows.map((r) => r.key));
+  const says = (d: Partial<ProjectDevice>) => (kind ? kindColumns(kind, [d]).map((c) => `${DEVICE_COL_LABELS[c]} ${cellText(d, c) || "not set"}`).join(" · ") : "");
+  /** Its device's data, read only (mock-up 09): what its kind says, then its size, maker and part. */
+  const data = $derived(current ? kindColumns(current.kind, [current]).map((c) => ({ label: DEVICE_COL_LABELS[c], cell: deviceCell(current, c, current.kind) })) : []);
+  function picked(v: string) {
+    if (!v) return editor.apply((p) => void setDevices(p, rows.map((r) => r.key), null));
+    const c = offered.find((x) => x.id === v && !x.lib) ?? all.find((x) => x.id === v);
+    if (c) give(c);
+  }
+</script>
+
+<div class="pt-card">
+  <div class="pt-chead">
+    <span class="pt-tile sm"><Icon name="devices" size={14} /></span>
+    <strong>Device</strong>
+    <span class="pt-q" title="The real device it is: its size on the layout, what it takes and draws in Simulate, what it sets on the part">?</span>
+    <span class="grow"></span>
+    {#if !bySize && rows.length}<button class="small" onclick={newOne} title={rows.length > 1 ? "A device made from the first of them as it's drawn, and given to them all, opened to be named" : "A device made from the part as it's drawn, and given to it, opened to be named"}>New…</button>{/if}
+  </div>
+  <div class="cbody">
+    {#if bySize}
+      <p class="hint">Its size is worked out from its thread and its ways, and it's on the bill by it. Pick a device only for a bar of a size of its own, which it then takes.</p>
+    {:else}
+      {#if kinds.length > 1}
+        <!-- Parts that can take more than one kind of device: the kind picked first, as the fly-out's first step was. -->
+        <div class="nrow"><span class="k">Kind</span><span class="pt-chips">{#each kinds as kd (kd)}<button class="pt-chip" class:on={kind === kd} onclick={() => (kindPick = kd)}>{kindLabel(kd)}</button>{/each}</span></div>
+      {:else if !kinds.length}
+        <p class="hint">These parts take no one kind of device: pick parts of one kind.</p>
+      {/if}
+      <select aria-label="Device" value={mixed ? "\u0000" : (current?.id ?? "")} onchange={(e) => picked(e.currentTarget.value)}>
+        {#if mixed}<option value={"\u0000"} disabled>(mixed)</option>{/if}
+        <option value="">none yet</option>
+        {#each offered.filter((c) => !c.lib) as c (c.id)}<option value={c.id}>{c.d.name}</option>{/each}
+        {#if current && !offered.some((c) => c.id === current.id)}<option value={current.id}>{current.name}</option>{/if}
+      </select>
+      {#if kind}
+      {#if need.poles}<p class="note">At least {need.poles} pole{need.poles === 1 ? "" : "s"}: {need.by} uses {need.poles}.</p>{/if}
+      {#if cols.length}
+        <p class="lead">What its drawing says narrows the list:</p>
+        {#each cols as c (c)}
+          {@const vals = [...new Set(all.map((x) => cellText(x.d, c)).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))}
+          <div class="nrow">
+            <span class="k">{DEVICE_COL_LABELS[c]}</span>
+            <span class="pt-chips">
+              <button class="pt-chip" class:on={!filters[c]} onclick={() => (filters = { ...filters, [c]: "" })}>Any</button>
+              {#each vals as v (v)}<button class="pt-chip" class:on={filters[c] === v} onclick={() => (filters = { ...filters, [c]: v })}>{v}</button>{/each}
+            </span>
+          </div>
+        {/each}
+      {/if}
+      {#if useLib && !deviceLibrary.loaded}<p class="hint">Reading the library…</p>{/if}
+      <div class="fits" role="listbox" aria-label="The devices that fit">
+        <div class="fhead">{offered.length} that fit{offered.length > 1 ? ", best first" : ""}</div>
+        {#each offered as c (c.id + (c.lib ? "L" : ""))}
+          <button class="fit" role="option" aria-selected={!c.lib && current?.id === c.id} class:on={!c.lib && current?.id === c.id} onclick={() => give(c)}>
+            <span class="name">{c.d.name}{#if c.lib}<span class="pill">library</span>{/if}</span>
+            <span class="says">{[says(c.d), c.lib ? "" : `${used(c)} used`].filter(Boolean).join(" · ")}</span>
+          </button>
+        {:else}
+          <p class="hint pad">None fits: New… makes one from the part as it's drawn.</p>
+        {/each}
+        {#if notOffered.length}
+          <div class="fhead off">Don't fit</div>
+          {#each notOffered as c (c.id + (c.lib ? "L" : ""))}<div class="fit off"><span class="name">{c.d.name}{#if c.lib}<span class="pill">library</span>{/if}</span><span class="says">{reason(c)}</span></div>{/each}
+        {/if}
+      </div>
+      {/if}
+      {#if current}
+        <!-- Its data, read only (mock-up 09), edited in the Devices window alone (R48). -->
+        <div class="data">
+          {#each data as s (s.label)}<div class="kv"><span class="k">{s.label}</span><span class:unset={s.cell.unset}>{s.cell.text || "–"}</span></div>{/each}
+          <div class="kv"><span class="k">Size mm</span><span>{sizeText(current)}</span></div>
+          {#if current.maker || current.part}<div class="kv"><span class="k">Maker · Part</span><span>{[current.maker, current.part].filter(Boolean).join(" · ")}</span></div>{/if}
+        </div>
+        <p class="hint">Its data is its device's, read only here. <button class="link" onclick={() => editor.goToDevice(current.id)} title="The Devices window with this device picked, to edit it">Edit in Devices →</button></p>
+      {:else}
+        <p class="hint">Its data, read only once a device is picked: what it takes and draws, its poles and rating, its size, maker and part. A device is made with <em>New…</em>, or in the Devices window: <!-- With no device, the Devices window itself (v0.8 E279). --><button class="link" onclick={() => editor.openDevices([])} title="The Devices window: make a device there, then pick it here">Devices →</button></p>
+      {/if}
+    {/if}
+  </div>
+</div>
+{#if rows.length > 1}<p class="hint under">Several picked in the grid: one device given to them all here.</p>{/if}
+
+<style>
+  .cbody {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px 10px;
+  }
+  .grow {
+    flex: 1;
+  }
+  select {
+    align-self: flex-start;
+    min-width: 260px;
+  }
+  .lead {
+    margin: 2px 0 0;
+    font-size: 12px;
+    color: var(--text-2);
+  }
+  .nrow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .k {
+    width: 90px;
+    flex: none;
+    color: var(--text-2);
+    font-size: 12px;
+  }
+  .fits {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .fhead {
+    padding: 5px 10px;
+    font-size: 12px;
+    color: var(--text-2);
+    background: var(--raised);
+    border-bottom: 1px solid var(--line);
+  }
+  .fhead.off {
+    border-top: 1px solid var(--line);
+  }
+  .fit {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    padding: 6px 10px;
+    border: none;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    background: none;
+    text-align: left;
+    font-size: 13px;
+  }
+  button.fit:hover {
+    background: var(--hover);
+  }
+  .fit.on {
+    background: var(--picked);
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+  .fit.off {
+    color: var(--text-3);
+  }
+  .fit .says {
+    font-size: 12px;
+    color: var(--text-2);
+    text-align: right;
+  }
+  .fit.off .says {
+    color: var(--text-3);
+  }
+  .pill {
+    margin-left: 6px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 0 6px;
+    font-size: 11px;
+    color: var(--text-2);
+  }
+  .data {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .kv {
+    display: flex;
+    gap: 8px;
+    font-size: 13px;
+  }
+  .unset {
+    color: var(--warn);
+  }
+  /* What its drawing asks of its device (*At least 4 poles*), said as a line, as the step said it. */
+  .note {
+    margin: 0;
+    color: var(--text-2);
+    font-size: 12px;
+  }
+  .hint {
+    font-size: 12px;
+    color: var(--text-3);
+    margin: 0;
+  }
+  .hint.pad {
+    padding: 6px 10px;
+  }
+  .hint.under {
+    margin: 8px 2px 0;
+  }
+  .link {
+    border: none;
+    background: none;
+    padding: 0;
+    color: var(--accent);
+    cursor: pointer;
+    font-size: 12px;
+  }
+</style>

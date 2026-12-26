@@ -121,9 +121,10 @@
     folded: (key: string) => boolean;
     onfold: (key: string) => void;
     onfoldall: (keys: string[], fold: boolean) => void;
-    onrow: (e: MouseEvent, row: ListRow) => void;
-    ontick: (row: ListRow) => void;
-    ontickall: (keys: string[], on: boolean) => void;
+    /** Its rows' clicks and ticks: needed only where it has rows (Parts has a grid in their place, v0.9 E473). */
+    onrow?: (e: MouseEvent, row: ListRow) => void;
+    ontick?: (row: ListRow) => void;
+    ontickall?: (keys: string[], on: boolean) => void;
     drag?: ListDrag;
     /** Its actions, at the head's left. */
     head?: Snippet;
@@ -132,9 +133,9 @@
     /** Words after the search (Parts' *n left of N*). */
     find?: Snippet;
     /** A heading's words, after its fold and its box. */
-    ghead: Snippet<[ListGroup]>;
+    ghead?: Snippet<[ListGroup]>;
     /** A row's third cell. */
-    third: Snippet<[ListRow]>;
+    third?: Snippet<[ListRow]>;
     /** Under a group's rows (the plant list's *Empty*). */
     gfoot?: Snippet<[ListGroup]>;
     /** What the list says with nothing in it. */
@@ -190,7 +191,7 @@
            They stay while its groups are folded (v0.9 E475, ruled 16:56): the list doesn't jump as one opens. -->
       {@const allOn = shown.length > 0 && shown.every(ticked)}
       <div class="colhead">
-        <input type="checkbox" class="tk" checked={allOn} indeterminate={!allOn && shown.some(ticked)} disabled={!shown.length} onchange={(e) => ontickall(shown, e.currentTarget.checked)} aria-label={tickAllTitle} title={shown.length ? tickAllTitle : "Open a group to tick its rows"} />
+        <input type="checkbox" class="tk" checked={allOn} indeterminate={!allOn && shown.some(ticked)} disabled={!shown.length} onchange={(e) => ontickall?.(shown, e.currentTarget.checked)} aria-label={tickAllTitle} title={shown.length ? tickAllTitle : "Open a group to tick its rows"} />
         {#each columns as c, i (i)}<span>{c}</span>{/each}
       </div>
     {/if}
@@ -219,11 +220,11 @@
         <span class="fold" aria-hidden="true">{folded(g.key) ? "▸" : "▾"}</span>
         <!-- Its box ticks every row shown in it (v0.9 E325). -->
         {#if g.tickable}
-          <input type="checkbox" class="gtk" checked={gall} indeterminate={!gall && gkeys.some(ticked)} disabled={!gkeys.length} onclick={(e) => e.stopPropagation()} onchange={(e) => ontickall(gkeys, e.currentTarget.checked)} title={g.tickTitle ?? "Tick every row in the group"} aria-label={g.tickLabel ?? g.tickTitle ?? "Tick every row in the group"} />
+          <input type="checkbox" class="gtk" checked={gall} indeterminate={!gall && gkeys.some(ticked)} disabled={!gkeys.length} onclick={(e) => e.stopPropagation()} onchange={(e) => ontickall?.(gkeys, e.currentTarget.checked)} title={g.tickTitle ?? "Tick every row in the group"} aria-label={g.tickLabel ?? g.tickTitle ?? "Tick every row in the group"} />
         {:else}
           <span class="notick"></span>
         {/if}
-        {@render ghead(g)}
+        {@render ghead?.(g)}
       </div>
       {#if !folded(g.key)}
         {#each g.rows as r (r.key)}
@@ -235,7 +236,7 @@
             data-plant={r.plant}
             role="button"
             tabindex="-1"
-            onclick={(e) => onrow(e, r)}
+            onclick={(e) => onrow?.(e, r)}
             onkeydown={() => {}}
             draggable={!!drag}
             ondragstart={(e) => drag?.startRow(e, r)}
@@ -245,12 +246,12 @@
             ondrop={(e) => drag?.dropOnRow(e, r, g)}
           >
             <!-- Its tick box (v0.9 E325): as Ctrl and a click, it ticks or unticks it. -->
-            {#if r.tickable !== false}<input type="checkbox" class="tk" tabindex="-1" checked={r.ticked} onclick={(e) => (e.stopPropagation(), ontick(r))} aria-label="Tick {r.tag}" />{/if}
+            {#if r.tickable !== false}<input type="checkbox" class="tk" tabindex="-1" checked={r.ticked} onclick={(e) => (e.stopPropagation(), ontick?.(r))} aria-label="Tick {r.tag}" />{/if}
             <!-- Its tag on one line, its words under it, and its third cell (v0.8 E348); Check's mark at its right. -->
             <span class="tag">{r.tag}{#if r.note}<span class="off" title={r.note.title}>{r.note.text}</span>{/if}</span>
             {#if r.mark}<span class="dot {r.mark.level}" title={r.mark.said}>{r.mark.text}</span>{/if}
             <span class="what" class:worked={r.whatWorked} title={r.whatWorked ? `${r.whatTitle ?? ""}: worked out from its tag, not yet kept` : (r.whatTitle ?? "")}>{r.what || "–"}</span>
-            <span class="third">{@render third(r)}</span>
+            <span class="third">{@render third?.(r)}</span>
           </div>
         {/each}
         {#if gfoot}{@render gfoot(g)}{/if}

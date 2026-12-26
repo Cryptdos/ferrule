@@ -12,16 +12,14 @@ describe("v0.9 E383: Parts on Equipment's list and Picked page", () => {
     expect(src("DevicesView.svelte")).not.toContain("{drag}");
     expect(parent).toContain("draggable={!!drag}");
   });
-  test("F25: Parts' compact rows laid out as the plant list's, under a head naming its columns", () => {
-    expect(src("DevicesView.svelte")).toContain('columns={["Tag", "What it is", "Device", "Check"]}');
+  test("F25: the plant list's compact rows under a head naming its columns (Parts a grid since v0.9 E473)", () => {
+    expect(src("DevicesView.svelte")).toContain('columns={["Tag", "Kind", "Device", "Check"]}');
     expect(src("PlantList.svelte")).toContain('columns={["Tag", "Description", "Points", ""]}');
     const parent = src("DesignList.svelte");
     // Its third column's width a list's own since v0.9 E415 (Devices' a count's), 128 px to start.
     expect(parent).toContain("grid-template-columns: minmax(120px, 26%) minmax(0, 1fr) var(--third-col, 128px) var(--mark-col, 20px);");
-    // Parts names its mark's column *Check*, so it's drawn wide enough to read.
-    expect(src("DevicesView.svelte")).toContain("markWidth={40}");
-    // A device's name cut short in its column, not run past it.
-    expect(src("DevicesView.svelte")).toContain("thirdShrinks");
+    // Parts names its mark's column *Check*, in its grid since v0.9 E473; a third cell cut short in its column, not run past it.
+    expect(src("DevicesView.svelte")).toContain('markHead="Check"');
     expect(parent).toContain(".shrink3 .third {\n    min-width: 0;");
   });
   test("F33: a row never selects its text on a click or a Shift and a click", () => {
@@ -30,19 +28,18 @@ describe("v0.9 E383: Parts on Equipment's list and Picked page", () => {
     // Its own rows (v0.9 E385: not a fold under one, whose table's text can be picked).
     expect(src("PickedTable.svelte")).toMatch(/table\.picked tbody tr\.row \{\s*user-select: none;/);
   });
-  test("F24: what they share on Parts' Picked page, their Device, only what suits them all; Set device gone from the list's head", () => {
-    const parts = src("PartsPicked.svelte");
-    expect(parts).toContain("<SharedCard count={rows.length} {fields} />");
-    expect(parts).toContain("rows.every((r) => deviceSuits(d, r))");
-    expect(parts).toContain("setDevices(p, rows.map((r) => r.key), v || null)");
+  test("F24: several parts given one device, only what suits them all (at Parts' right since v0.9 E473); Set device gone from the list's head", () => {
+    const dev = src("PartDevice.svelte");
+    expect(dev).toContain("const w = whyNot(editor.project, rows, c.d as ProjectDevice);");
+    expect(dev).toContain("editor.apply((p) => void setDevices(p, rows.map((r) => r.key), null))");
     expect(src("DevicesView.svelte")).not.toContain(">Set device</button>");
     expect(src("PartPage.svelte")).not.toContain("ticksSetUp");
     expect(readFileSync(new URL("./editor.svelte.ts", import.meta.url), "utf8")).not.toContain("ticksSetUp");
   });
-  test("one Picked page: its head, what they share and Picked, for plant and parts", () => {
+  test("one Picked page: its head, what they share and Picked, for plant (Parts' several at its right since v0.9 E473)", () => {
     expect(src("PlantPage.svelte")).toContain('<PickedHead count={many.length} noun="plant"');
-    expect(src("PartsPicked.svelte")).toContain('<PickedHead count={rows.length} noun="parts"');
+    expect(src("PartPage.svelte")).toContain("<strong class=\"pt-tag\">{several.length} parts picked</strong>");
     expect(src("ManyPlantProps.svelte")).toContain("<SharedCard count={many.length} {fields} />");
-    for (const f of ["PickedCard.svelte", "PartsPicked.svelte"]) expect(src(f)).toContain("<PickedTable ");
+    expect(src("PickedCard.svelte")).toContain("<PickedTable ");
   });
 });

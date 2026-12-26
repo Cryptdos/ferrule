@@ -28,7 +28,9 @@ describe("E336: the pick brought into sight", () => {
   test("every Design list: the pick, not the folds, sets it off; its group unfolded first", () => {
     // Equipment's and Parts' scroll box is their parent list's since v0.9 E383, bound through it.
     expect(src("DesignList.svelte").includes("bind:this={scrollBox}")).toBe(true);
-    for (const f of ["PlantList.svelte", "DevicesView.svelte", "ControllerView.svelte", "NetworkView.svelte"]) {
+    // Parts is a grid since v0.9 E473: its row picked there, the grid bringing it into view.
+    expect(src("DevicesView.svelte").includes("void settled().then(() => grid?.pickRow(key));")).toBe(true);
+    for (const f of ["PlantList.svelte", "ControllerView.svelte", "NetworkView.svelte"]) {
       const s = src(f);
       expect(s.includes("bind:this={scrollBox}") || s.includes("bind:scrollBox")).toBe(true);
       expect(s.includes("void settled().then(() => revealPicked(scrollBox))")).toBe(true);

@@ -24,6 +24,7 @@ describe("E335: one foot, Delete left and Done right", () => {
     expect(n.includes(">Delete network</button>")).toBe(false);
   });
   test("every set-up fly-out has Done", () => {
-    for (const f of ["PlantPage.svelte", "ControllerView.svelte", "PartPage.svelte"]) expect(src(f)).toMatch(/Esc closes it" icon="(setup|devices)" onclose=\{\(\) => \([^)]*\)\} done>/);
+    // Parts has no fly-out since v0.9 E473.
+    for (const f of ["PlantPage.svelte", "ControllerView.svelte"]) expect(src(f)).toMatch(/Esc closes it" icon="(setup|devices)" onclose=\{\(\) => \([^)]*\)\} done>/);
   });
 });
