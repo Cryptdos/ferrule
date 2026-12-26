@@ -9,7 +9,9 @@ const grid = web("DataGrid");
 describe("v0.9 E425: Draft's Table as the grid", () => {
   test("E419's grid, every element a row, its columns as its table's", () => {
     expect(tv).toContain("<DataGrid bind:this={grid} {groups} cols={COLS}");
-    for (const c of ['label: "Sheet"', 'label: "Col"', 'label: "Tag"', 'label: "Type"', 'label: "Label"', 'label: "Tag fixed"']) expect(tv).toContain(c);
+    // No Sheet and Col since v0.9 E466: a part's tag holds them.
+    for (const c of ['label: "Tag"', 'label: "Type"', 'label: "Label"', 'label: "Tag fixed"']) expect(tv).toContain(c);
+    for (const c of ['label: "Sheet"', 'label: "Col"']) expect(tv).not.toContain(c);
     // A tag is Renumber's, never typed (v0.9 E288): grey, and not editable; a label and Tag fixed are.
     expect(tv).toContain('const editable = (row: GRow, col: string) => col === "label" || (col === "fixed"');
     expect(tv).toContain("editor.apply((p) => updateElementAnywhere(p, row.id, { label: value }))");

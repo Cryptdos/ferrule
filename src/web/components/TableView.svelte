@@ -84,23 +84,22 @@
   });
   const shown = $derived(only ? filtered.filter((r) => keyOf(r) === only) : filtered);
 
+  // No *Sheet* and *Col* (v0.9 E466, ruled 17:00, on mock-up 12): a part's tag holds them; *By sheet* still sorts by sheet.
   const COLS: GCol[] = [
-    { key: "sheet", label: "Sheet", w: 64 },
-    { key: "col", label: "Col", w: 52 },
-    { key: "tag", label: "Tag", w: 110 },
+    { key: "tag", label: "Tag", w: 130 },
     { key: "type", label: "Type", w: 150 },
     { key: "label", label: "Label", w: 300 },
     { key: "fixed", label: "Tag fixed", w: 90 },
   ];
   const fixable = (r: Line) => benchOf(r.el) === "draft";
   const tagTitle = (r: Line) => (r.linked ? "Takes its coil's tag" : r.el.symbol === "plant-view" || !requireSymbol(r.el.symbol).kind(r.el) ? "" : "Given by Renumber; Tag fixed keeps it as it is");
+  /** Where a thing with no tag is (v0.9 E466): *sheet 3 · column 47*, or a surface by its name. */
+  const placeOf = (r: Line) => (r.page.surface ? r.page.title : `sheet ${r.page.number} · column ${columnOf(r.el.pos[0])}`);
   const gridRow = (r: Line): GRow => ({
     id: r.el.id,
     cells: {
-      sheet: { text: String(r.page.number) },
-      col: { text: String(columnOf(r.el.pos[0])) },
-      // Renumber's, never typed (v0.9 E288, R3, R53): Tag fixed keeps it.
-      tag: { text: r.tag, grey: true, title: tagTitle(r) },
+      // Renumber's, never typed (v0.9 E288, R3, R53): Tag fixed keeps it. One with none says where it is, faint (v0.9 E466).
+      tag: r.tag ? { text: r.tag, grey: true, title: tagTitle(r) } : { text: placeOf(r), faint: true, title: "It has no tag: where it is" },
       type: { text: r.type },
       label: { text: r.label, ...(r.shown !== r.label ? { title: r.shown } : {}) },
       fixed: { text: fixable(r) ? (r.el.params.locked === true ? "Fixed" : "") : "", title: fixable(r) ? "Renumber keeps a fixed tag as it is" : "" },

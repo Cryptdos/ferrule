@@ -8,6 +8,8 @@
     worked?: boolean;
     /** Bold (a plant's tag on its first row). */
     strong?: boolean;
+    /** What stands in for a value it hasn't got, faint: where a thing with no tag is (the Table's *Tag*, v0.9 E466). */
+    faint?: boolean;
     /** A value kept as typed that isn't right, with what's meant (*Use it*). */
     wrong?: { says: string; meant?: string; meantWord?: string };
     /** An IO type's badge in its colour. */
@@ -416,6 +418,7 @@
                     class:grey={cell.grey}
                     class:worked={cell.worked}
                     class:strong={cell.strong}
+                    class:faint={cell.faint}
                     class:wrong={!!cell.wrong}
                     class:ro={!canEdit(l, c.key)}
                     title={cell.title ?? ""}
@@ -563,6 +566,12 @@
   }
   td.cell.strong {
     font-weight: 600;
+  }
+  /* What stands in for a value it hasn't got (v0.9 E466): where a thing with no tag is. */
+  td.cell.faint {
+    color: var(--text-3);
+    font-style: italic;
+    opacity: 0.8;
   }
   /* Worked out and not yet kept (v0.9 E296). */
   td.cell.worked {
