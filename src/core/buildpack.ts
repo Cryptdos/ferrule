@@ -23,6 +23,8 @@ import { levelsLowerFirst, stripCovers, blockSetup, blockWidth, jumperName, jump
 import { stripPieceShapes, stripUp, type TermShape } from "./termdraw";
 import { blockName, sizeKey, termSize } from "./termrules";
 import { terminalColourName } from "./devices";
+import { blockWords } from "./termnames";
+import { PLATES_PAGE } from "./platesheet";
 import { displayTag } from "./tags";
 import { plateCut, type Cut } from "./plateshape";
 import { buttsWords, type Run } from "./fitorder";
@@ -274,6 +276,8 @@ export interface StripLine {
   no: number;
   marker: string;
   what: string;
+  /** What to do as it's printed (v0.9 E478): wrapped onto as many rows of the list as it takes, so none is cut short. */
+  rows: string[];
   jumper?: true;
 }
 /** A piece of the strip's picture across the page's foot (v0.9 E73, E397): a bracket, a plate, a gap or a block. */
@@ -302,17 +306,27 @@ export interface StripStep {
   field: boolean;
   /** Its field side turned on its rail (v0.9 E479): its picture's pieces end for end where they are, its tag pointing down. */
   turned?: true;
-  /** What to pick up for it, on its first page only: how many of each, by setup (v0.9 E413), a colour in its words. */
-  pick?: { n: number; what: string }[];
+  /** What to pick up for it, on its first page only: how many of each, by setup (v0.9 E413), a colour in its words; each
+   *  wrapped onto as many rows as it takes (v0.9 E478). */
+  pick?: { n: number; what: string; rows: string[] }[];
   lines: StripLine[];
   pic: StripPic[];
   /** Jumpers by the pictured pieces they go from and to, and how far down them the level they're on ends (1 the foot). */
   jumpers: { from: number; to: number; foot: number; at: "done" | "now" | "later" }[];
 }
 
-/** A strip's fitting lines on a page (v0.9 E73), from the real page: A4 across, content 30 to 200 mm, the strip's
- *  picture at its foot, at 2.4 mm text on 3.24 mm lines. */
+/** A strip's fitting rows on a page (v0.9 E73), from the real page: A4 across, content 30 to 200 mm, the strip's
+ *  picture at its foot, at 2.4 mm text on 3.24 mm lines; a line that wraps takes a row for each (v0.9 E478). */
 export const STRIP_PACK_LINES = 26;
+/**
+ * A strip page's two columns (v0.9 E73), mm: at its left the pick list and where it goes; at its right the fitting list,
+ * its columns (its box, #, marker, what to do) from its left edge; a row's pitch. The page draws by these and the lines
+ * wrap by them (v0.9 E478), so they're held here once.
+ */
+export const STRIP_PAGE = { left: { x: 10, w: 104 }, right: { x: 122, w: PLATES_PAGE.w - 10 - 122 }, cols: [0, 9, 18, 42], row: 4.2, pickAt: 10 } as const;
+/** How wide what to do may run before it wraps (v0.9 E478), mm; and a pick list line, after its count. */
+const DO_W = STRIP_PAGE.right.w - STRIP_PAGE.cols[3] - 1;
+const PICK_W = STRIP_PAGE.left.w - STRIP_PAGE.pickAt - 1;
 
 /** A level's function as the strip's picture names its kind (v0.9 E397). */
 const PIC_KIND = { feed: "terminal", fuse: "fuseTerminal", disconnect: "disconnectTerminal", earth: "earthTerminal" } as const;
@@ -335,7 +349,7 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
   const els = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
   /** Each level's numbers, upper first: *1-23*, or *1-40, 1-42* where several share it. */
   const numbersOn = (p: BuiltPiece) => (p.piece?.kind === "block" ? p.piece.levels.map((l) => levelNumbers(l).map((id) => tag(els.get(id))).filter(Boolean).join(", ")) : []);
-  type L = Omit<StripLine, "no"> & { piece: number };
+  type L = Omit<StripLine, "no" | "rows"> & { piece: number };
   const lines: L[] = [];
   pieces.forEach((p, i) => {
     if (p.kind === "bracket") lines.push({ piece: i, marker: named(i) ? strip : "", what: `End bracket: ${named(i) ? `its ${strip} marker in, ` : ""}click it on, tight against the ${i === 0 ? "first piece" : "last piece"}` });
@@ -344,10 +358,9 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
     else if (p.piece?.kind === "block") {
       const b = p.piece;
       const s = blockSetup(project, strip, b);
-      // Its levels, and its size and connection only where they aren't its strip's (the pick list names them in full),
-      // its colour where it isn't beige: the line stays in its column.
-      const own = [s.size !== termSize(st.size) ? `${sizeKey(s.size)} mm²` : "", s.connection !== st.connection ? (s.connection === "screw" ? "screw" : "push-in") : "", s.colour !== "Be" ? terminalColourName(s.colour).toLowerCase() : ""];
-      const name = [stackWords(b.levels.map((l) => l.fn)), ...own].filter(Boolean).join(", ");
+      // Named in full, as a builder picks it (v0.9 E478, ruled 17:52): its levels, connection, size, connections where a
+      // level takes three or four, and colour, whatever its strip's are; a line too long for its column wraps.
+      const name = blockWords(b, s);
       const tags = numbersOn(p);
       const levels = b.levels.length;
       // Its markers the lower level's first (ruled 24 Dec 2026, 09:45: the lower level takes the lower number).
@@ -368,24 +381,28 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
       lines.push({ piece: i, marker: "", what: `${jumperName(ps.rs, j)}: into ${on.length ? on.join(", ") : "its blocks"}${where.map((w) => `, ${w}`).join("")}`, jumper: true });
     }
   });
-  // Pages: STRIP_PACK_LINES each, broken early before a jumpered run that would cross a page and fits on one.
+  // Each line's rows, wrapped to its column (v0.9 E478).
+  const rows = lines.map((l) => wrapWords(l.what, DO_W));
+  const rowsIn = (a: number, b: number) => rows.slice(a, b).reduce((t, r) => t + r.length, 0);
+  // Pages: STRIP_PACK_LINES rows each, broken early before a jumpered run that would cross a page and fits on one.
   const runOf = (n: number) => {
     const l = lines[n]!;
     const j = jumpers.find((x) => pieceOfBlock(jumperSpan(ps.rs, x).blocks[0]?.id ?? "") === l.piece && !l.jumper);
     if (!j) return 0;
     const lastPiece = pieceOfBlock(jumperSpan(ps.rs, j).blocks.at(-1)?.id ?? "");
     const last = lines.findIndex((q, k) => k >= n && q.jumper && q.piece === lastPiece);
-    return last < 0 ? 0 : last - n + 1;
+    return last < 0 ? 0 : rowsIn(n, last + 1);
   };
   const cuts: number[] = [0];
   let used = 0;
   for (let n = 0; n < lines.length; n++) {
     const run = runOf(n);
-    if (used > 0 && (used >= STRIP_PACK_LINES || (run > 0 && run <= STRIP_PACK_LINES && used + run > STRIP_PACK_LINES))) {
+    const here = rows[n]!.length;
+    if (used > 0 && (used + here > STRIP_PACK_LINES || (run > 0 && run <= STRIP_PACK_LINES && used + run > STRIP_PACK_LINES))) {
       cuts.push(n);
       used = 0;
     }
-    used++;
+    used += here;
   }
   cuts.push(lines.length);
   // The pick list by setup (v0.9 E413): its blocks as a fitter picks them, each setup a line in rail order (*12 ×
@@ -398,7 +415,8 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
   const markers = new Map<number, { n: number; first: string; last: string; blank: number }>();
   for (const b of blocks) {
     const s = blockSetup(project, strip, b);
-    const what = `${stackWords(b.levels.map((l) => l.fn))}, ${sizeKey(s.size)} mm², ${s.connection === "screw" ? "screw" : "push-in"}, ${terminalColourName(s.colour).toLowerCase()}`;
+    // In full, as its line names it (v0.9 E478): a block of three or four connections isn't counted with two-wire ones.
+    const what = blockWords(b, s);
     const key = `${what}:${b.part ?? ""}`;
     const line = setups.get(key) ?? { n: 0, what, ...(b.part ? { part: b.part } : {}) };
     line.n++;
@@ -450,8 +468,8 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
       name: strip,
       field,
       ...(ps.rs.turned ? { turned: true as const } : {}),
-      ...(c === 0 ? { pick } : {}),
-      lines: page.map((l, k) => ({ no: from + k + 1, marker: l.marker, what: l.what, ...(l.jumper ? { jumper: true as const } : {}) })),
+      ...(c === 0 ? { pick: pick.map((q) => ({ ...q, rows: wrapWords(q.what, PICK_W) })) } : {}),
+      lines: page.map((l, k) => ({ no: from + k + 1, marker: l.marker, what: l.what, rows: rows[from + k]!, ...(l.jumper ? { jumper: true as const } : {}) })),
       pic: pieces.map((p, i) => pic(p, i, at(i))),
       jumpers: jumpers.map((j) => {
         const span = jumperSpan(ps.rs, j).blocks;

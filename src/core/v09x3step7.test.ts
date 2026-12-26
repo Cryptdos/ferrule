@@ -14,14 +14,15 @@ const cp02 = () => {
 describe("v0.9 E73: a terminal strip built up piece by piece, numbered as it goes", () => {
   const { project: ks } = buildKs01(null);
   const x5 = buildPack(ks).find((pg) => pg.strip?.name === "X5")!;
+  // Its blocks named in full, as their lines name them, since v0.9 E478: levels, connection, size, colour.
   test("its pick list by setup (v0.9 E413, over E397's by generic name): its blocks, then the bill's brackets, plates and jumpers, then its markers by width", () => {
-    expect(x5.strip!.pick).toEqual([
-      { n: 3, what: "Feed-through, 2.5 mm², push-in, grey" },
+    expect(x5.strip!.pick!.map(({ n, what }) => ({ n, what }))).toEqual([
+      { n: 3, what: "Feed-through, push-in, 2.5 mm², grey" },
       // Its blue ones, the grey's body: no plate between (a colour alone isn't a profile).
-      { n: 2, what: "Feed-through, 2.5 mm², push-in, blue" },
-      { n: 2, what: "Feed-through / Feed-through, 2.5 mm², push-in, blue" },
+      { n: 2, what: "Feed-through, push-in, 2.5 mm², blue" },
+      { n: 2, what: "Feed-through / Feed-through, push-in, 2.5 mm², blue" },
       // Its earths screw blocks, as their device had them; green and yellow by their function, their plate as they are.
-      { n: 2, what: "Earth, 2.5 mm², screw, green and yellow" },
+      { n: 2, what: "Earth, screw, 2.5 mm², green and yellow" },
       { n: 2, what: "End bracket, 8 mm" },
       { n: 2, what: "End plate, 1.5 mm, blue" },
       { n: 1, what: "End plate, 1.5 mm, green and yellow" },
@@ -34,15 +35,15 @@ describe("v0.9 E73: a terminal strip built up piece by piece, numbered as it goe
     const l = x5.strip!.lines;
     expect(l.map((x) => x.no)).toEqual(l.map((_, i) => i + 1));
     expect(l[0]!.what).toBe("End bracket: click it on, tight against the first piece");
-    // Its size and connection are its strip's, so only what differs is said: the pick list names it in full.
-    expect(l[1]).toEqual({ no: 2, marker: "25-37", what: "Feed-through, grey: marker in, click it on" });
+    // Named in full whatever its strip's setup since v0.9 E478 (its size and connection were left out where its strip's).
+    expect(l[1]).toEqual({ no: 2, marker: "25-37", what: "Feed-through, push-in, 2.5 mm², grey: marker in, click it on", rows: ["Feed-through, push-in, 2.5 mm², grey: marker in, click it on"] });
     // Its channel too, where its side has two (v0.9 E402): a feed-through's has.
-    expect(l[4]).toEqual({ no: 5, marker: "", what: "Jumper, 3 way: into 25-37, 25-40, 25-42, channel 1", jumper: true });
+    expect(l[4]).toMatchObject({ no: 5, marker: "", what: "Jumper, 3 way: into 25-37, 25-40, 25-42, channel 1", jumper: true });
     // The lower level's marker first (R56, ruled 24 Dec 2026, 09:45).
-    expect(l[8]).toMatchObject({ marker: "25-53 / 25-51", what: "Feed-through / Feed-through, blue: markers 25-53 (lower) and 25-51 (upper) in, click it on" });
+    expect(l[8]).toMatchObject({ marker: "25-53 / 25-51", what: "Feed-through / Feed-through, push-in, 2.5 mm², blue: markers 25-53 (lower) and 25-51 (upper) in, click it on" });
     // A screw earth in a push-in strip says so; its first has no marker since v0.9 E449, its last is given one.
-    expect(l.find((x) => x.marker === "25-62")!.what).toBe("Earth, screw, green and yellow: no marker, click it on");
-    expect(l.find((x) => x.marker === "25-64")!.what).toBe("Earth, screw, green and yellow: marker in, click it on");
+    expect(l.find((x) => x.marker === "25-62")!.what).toBe("Earth, screw, 2.5 mm², green and yellow: no marker, click it on");
+    expect(l.find((x) => x.marker === "25-64")!.what).toBe("Earth, screw, 2.5 mm², green and yellow: marker in, click it on");
     expect(l.at(-1)!.what).toBe("End bracket: click it on, tight against the last piece");
   });
   test("a strip that shows its name on its brackets (v0.9 E405): its marker in each, before it's clicked on", () => {

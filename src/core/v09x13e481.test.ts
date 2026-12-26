@@ -81,7 +81,8 @@ describe("v0.9 E481: a fused block black to start", () => {
     expect(stripBom(ks, ps.rs, ps.pieces).filter((l) => /^Terminal block.*fuse/.test(l.what)).map((l) => l.colour ?? "")).toEqual(["Bk", ""]);
     const step = stripSteps(ks, ps)[0]!;
     expect(step.pick!.some((l) => /^Fused \/ Feed-through.*, black$/.test(l.what))).toBe(true);
-    expect(step.lines.filter((l) => /^Fused/.test(l.what)).map((l) => l.what.split(":")[0])).toEqual(["Fused / Feed-through, black", "Fused / Feed-through"]);
+    // In full since v0.9 E478: the second's colour its own, beige.
+    expect(step.lines.filter((l) => /^Fused/.test(l.what)).map((l) => l.what.split(":")[0])).toEqual(["Fused / Feed-through, push-in, 2.5 mm², black", "Fused / Feed-through, push-in, 2.5 mm², beige"]);
   });
   test("generated: a fused block black by its function, the rest standard beige whatever the strip's colour", () => {
     const p = clone(ks);

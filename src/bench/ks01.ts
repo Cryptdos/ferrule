@@ -49,7 +49,7 @@ import { confirmWiring } from "../core/wiring";
 export interface Ks01 {
   project: Project;
   /** Sheets by theme. */
-  sheets: Record<"family" | "stacked" | "title" | "current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram" | "run" | "plates" | "insideDoor" | "filters" | "plateDetails" | "legends" | "netEquipment" | "fields" | "fields2" | "blank" | "below" | "rightSide" | "pan" | "board" | "sockets", Page>;
+  sheets: Record<"sensors" | "family" | "stacked" | "title" | "current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram" | "run" | "plates" | "insideDoor" | "filters" | "plateDetails" | "legends" | "netEquipment" | "fields" | "fields2" | "blank" | "below" | "rightSide" | "pan" | "board" | "sockets", Page>;
   /** GA items by a short name (v0.8 E115). */
   ga: Record<string, GaItem>;
   /** Parts by a short name, for tests. */
@@ -3096,10 +3096,58 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       ].join("\n"),
     });
   }
+  // ---------------------------------------------------------------- The sensor row (v0.9 E478)
+  // The last sheet, so no other sheet's number moves: three sensors, each 24 V out through a fused terminal, 0 V and its
+  // signal back through a disconnect, all on X24, laid on the internal wall's left face's rail. Its 24 V and 0 V
+  // conductors loop in and out of each terminal, so it takes no jumper. Its pack step names every block as a builder
+  // picks it (v0.9 E478, ruled 25 Dec 2026, 17:52).
+  const sensorSheet = sheet("Sensor row");
+  page = sensorSheet;
+  {
+    // 0 V under the lamps, so each lamp's -V drops straight onto it and its signal climbs over into its +V: no wire
+    // runs along a rail.
+    const s24 = rail(V24!.id, 10, 22, 120);
+    const s0 = rail(V0!.id, 10, 50, 120);
+    for (const [i, x] of [20, 56, 92].entries()) {
+      // Its pins alone: no point, as its signal goes to a link, not a channel here.
+      const sensor = addPlant(p, "", `Proximity sensor ${i + 1}`, ["+", "0V", "Sig"], { prefix: "B" });
+      const v = placePlantView(p, page.id, sensor.id, [x - 3, 72]);
+      const fused = add("terminal", x, BOUNDARY, { params: { strip: "X24", function: "fuse", rating: "1A" } });
+      const zero = add("terminal", x + 4, BOUNDARY, { params: { strip: "X24" } });
+      const sig = add("terminal", x + 8, BOUNDARY, { params: { strip: "X24", function: "disconnect" } });
+      w([s24, String(x - 10)], [fused, "1"]);
+      w([fused, "2"], [v, "+"]);
+      w([s0, String(x + 4 - 10)], [zero, "1"]);
+      w([zero, "2"], [v, "0V"]);
+      // Its signal back to a lamp across 0 V, white: a whole circuit, nothing left open.
+      const lamp = add("lamp", x + 16, 40, { label: `SENSED ${i + 1}` });
+      const back = [w([v, "Sig"], [sig, "2"]), w([sig, "1"], [lamp, "+V"])];
+      w([lamp, "-V"], [s0, String(x + 16 - 10)]);
+      setWireColour(p, page.id, back.map((q) => q.id), "Wh");
+    }
+    note(114, 54, [
+      "THE SENSOR ROW (v0.9 E478): three",
+      "sensors, each 24 V through a fused",
+      "terminal, 0 V, and its signal back",
+      "through a disconnect, on X24 on the",
+      "internal wall's left face, its",
+      "conductors looping in and out: no",
+      "jumper. In the build pack, X24's step",
+      "names every block as it's picked:",
+      "its levels, connection, size and",
+      "colour, in fitting order, its markers",
+      "in; its picture the same blocks as",
+      "the 3D.",
+    ]);
+    renumber(p);
+    refreshConductors(p);
+    routePage(avoid, sensorSheet);
+    layStripAt(p, wallFace.id, "X24", 35, 137.5);
+  }
   arrangeAsNet(p);
   return {
     project: p,
-    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet, plates: doorFront, insideDoor, filters: filterSheet, plateDetails, legends: legendSheet, netEquipment: eqSheet, fields: fieldsSheet, fields2: fieldsSheet2, blank, below, rightSide, pan: panSheet, board: boardSheet, sockets: socketSheet, title: titleSheet, stacked: stackSheet, family: familySheet },
+    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet, plates: doorFront, insideDoor, filters: filterSheet, plateDetails, legends: legendSheet, netEquipment: eqSheet, fields: fieldsSheet, fields2: fieldsSheet2, blank, below, rightSide, pan: panSheet, board: boardSheet, sockets: socketSheet, title: titleSheet, stacked: stackSheet, family: familySheet, sensors: sensorSheet },
     ga,
     parts,
     wires,
