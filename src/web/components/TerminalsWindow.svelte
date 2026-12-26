@@ -17,7 +17,8 @@
   import TermRail from "./TermRail.svelte";
   import TermRail3d from "./TermRail3d.svelte";
   import { gridMerged } from "../../core/grid";
-  import { CONN_LABELS, CONNS, railTakes, railTitle, railView, tableLanes, tableRows, type LaneCell, type TableRow } from "../../core/termtable";
+  import { CONN_LABELS, CONNS, railTakes, railView, tableLanes, tableRows, type LaneCell, type TableRow } from "../../core/termtable";
+  import { railNumber, surfaceName } from "../../core/ga";
   import { applyBlockRow, applyStripRow, blockMarks, blockNotes, blockRows, stripDefault, stripRows, BLOCK_RESETS, resetBlockRow } from "../../core/termpage";
   import { addStripJumper, addStripPiece, blocksForNumbers, generateFromNumbers, moveStripPieces, newStripOnRail, placeNumbers, removeStripJumper, removeStripPieces, setJumperSlot, setJumperSpan, setStripDefault, setStripGap, splitIntoCommon, stripInNumberOrder, takeNumberOff, toggleJumperTooth } from "../../core/ops";
   import { jumperChannels, jumperProblem, jumperSide, jumperSideOf, sideWords } from "../../core/jumpers";
@@ -233,18 +234,25 @@
   }
 
   // --- The head and foot ---
-  const rails = $derived(
-    project.pages.flatMap((pg) =>
-      pg.ga && pg.surface
-        ? (pg.gaItems ?? [])
-            .filter((it) => it.kind === "rail")
-            .map((r) => {
-              const v = railView(project, pg, r);
-              return { page: pg.id, rail: r.id, label: `${railTitle(project, pg, r)} · ${Math.round(v.free.reduce((a, f) => a + f.to - f.from, 0))} mm free` };
-            })
-        : [],
-    ),
+  /**
+   * The panel's rails grouped by where they are (v0.9 E462, ruled 16:54, on mock-up 05): under each surface's name, each
+   * rail by its number and the room left on it, in the sheet's order; no blank line among them.
+   */
+  const railGroups = $derived(
+    project.pages
+      .filter((pg) => pg.ga && pg.surface && (pg.gaItems ?? []).some((it) => it.kind === "rail"))
+      .map((pg) => ({
+        name: surfaceName(project, pg) || pg.title,
+        rails: (pg.gaItems ?? [])
+          .filter((it) => it.kind === "rail")
+          .map((r) => {
+            const v = railView(project, pg, r);
+            return { page: pg.id, rail: r.id, n: railNumber(pg, r), label: `Rail ${railNumber(pg, r)} · ${Math.round(v.free.reduce((a, f) => a + f.to - f.from, 0))} mm free` };
+          })
+          .sort((a, b) => a.n - b.n),
+      })),
   );
+  const rails = $derived(railGroups.flatMap((g) => g.rails));
   const firstStrip = $derived(!placedStrips(project).length && !Object.keys(project.strips ?? {}).length);
   const free = $derived(view ? Math.round(view.free.reduce((a, f) => a + f.to - f.from, 0) * 10) / 10 : 0);
   const allNumbers = $derived(strip ? stripTerminals(project, strip).length : 0);
@@ -609,7 +617,7 @@
           <label
             >Or a rail: <select value="" onchange={(e) => { const r = rails.find((x) => x.rail === e.currentTarget.value); if (r) editor.openStrips(r.page, r.rail, on?.strip ?? ""); }}>
               <option value="" disabled>Another rail…</option>
-              {#each rails as r (r.rail)}<option value={r.rail}>{r.label}</option>{/each}
+              {#each railGroups as g (g.name)}<optgroup label={g.name}>{#each g.rails as r (r.rail)}<option value={r.rail}>{r.label}</option>{/each}</optgroup>{/each}
             </select></label
           >
         {/if}
@@ -634,7 +642,7 @@
         <button onclick={startLaying} title="A strip laid on this rail: a new one takes the project's last strip's settings">Lay a strip here…</button>
         <select class="rails" value="" aria-label="Another rail" onchange={(e) => { const r = rails.find((x) => x.rail === e.currentTarget.value); if (r) editor.openStrips(r.page, r.rail); }}>
           <option value="" disabled>Another rail ▾</option>
-          {#each rails as r (r.rail)}<option value={r.rail} disabled={r.rail === rail?.id}>{r.label}</option>{/each}
+          {#each railGroups as g (g.name)}<optgroup label={g.name}>{#each g.rails as r (r.rail)}<option value={r.rail} disabled={r.rail === rail?.id}>{r.label}</option>{/each}</optgroup>{/each}
         </select>
         <button onclick={open3d} title="The 3D view, framed on this rail, the rest of the panel faint">3D…</button>
         <span class="more">
