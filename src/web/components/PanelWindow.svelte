@@ -8,10 +8,10 @@
   import { addPanelDataRow, movePanelDataRow, type PanelDataRow, type PanelSet } from "../../core/annotations";
   import { LOCK_KEYS } from "../../core/doorlock";
   import { layoutRules } from "../../core/ga";
-  import { setCanopy, setGlandPlates, setLayoutRules, setPanelFrame, setPanelSet, setPanelSize, setTermFigure } from "../../core/ops";
+  import { setCanopy, setGlandPlates, setLayoutRules, setPanelFrame, setPanelSet, setPanelSize, setStandoff, setTermFigure } from "../../core/ops";
   import { panelRows } from "../../core/panelrows";
   import { glandSide } from "../../core/forshow";
-  import type { GlandSide } from "../../core/model";
+  import { BACKPLATE_OFF, type GlandSide } from "../../core/model";
   import { FN_WORDS, HEIGHT_KEYS, TERM_FIGURES, TERM_SIZES, TERM_STACKS, stackSizes, termFigures, type PlugPoints, type TermStack } from "../../core/termrules";
   import type { TermConnection } from "../../core/model";
   import type { Editor } from "../editor.svelte";
@@ -195,6 +195,10 @@
                     <input class="rest" value={r.rest ?? ""} placeholder="steel" aria-label="What else the row says" title="What else the row says after its size: its material, its colour" onchange={(e) => setRow(r.key, { rest: e.currentTarget.value })} />
                   {:else if r.setting === "frame"}
                     <select value={box.frame ? "on" : ""} aria-label="Mounting frame" title="A frame of posts and cross members inside it and inside its doors, as a floor-standing one often has. The backplate starts 100 mm narrower and 112 mm shorter than the enclosure, to go inside it (50 mm each way without); Check warns of a part on a door's frame; the 3D view shows it" onchange={(e) => editor.apply((p) => setPanelFrame(p, e.currentTarget.value === "on"))}><option value="">None</option><option value="on">Fitted</option></select>
+                  {:else if r.setting === "standoff"}
+                    <!-- Its backplates' stand-off (v0.9 E488, ruled 26 Dec 2026, 07:20): once on Enclosure's page. -->
+                    <input class="mm" type="number" min="0" step="1" value={box.standoff ?? BACKPLATE_OFF} aria-label="Backplate stands off (mm)" title="How far each backplate's face is from the enclosure's back: Check reads the depths of what's on it, and the 3D view shows it, from there. 51 mm to start; less where your enclosure's sheet says so" onchange={(e) => editor.apply((p) => setStandoff(p, e.currentTarget.value === "" ? undefined : Number(e.currentTarget.value)))} />
+                    <span class="x">mm</span>
                   {:else if r.setting === "glandPlate"}
                     <select value={box.glandPlates ?? ""} aria-label="Gland plate" title="Which side its gland plates are on, in the 3D view and in the build pack's picture of what bonds to what: the top, as most are, unless its glands are laid out on the bottom and not the top, or it has a rain canopy" onchange={(e) => editor.apply((p) => setGlandPlates(p, (e.currentTarget.value || undefined) as GlandSide | undefined))}><option value="">Auto ({autoGland === "top" ? "Top" : "Bottom"})</option><option value="top">Top</option><option value="bottom">Bottom</option></select>
                   {:else}

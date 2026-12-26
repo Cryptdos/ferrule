@@ -17,7 +17,8 @@ const row = (rows: ReturnType<typeof panelRows>, key: string) => rows.find((r) =
 
 describe("v0.9 E457: the enclosure set from Panel data", () => {
   test("the four rows are the panel's: its size and what follows it, its frame, its gland plate's side, a canopy or none", () => {
-    expect([...PANEL_SETTING_ROWS]).toEqual(["enclosure", "frame", "glandPlate", "weather"]);
+    // The backplate's stand-off with them since v0.9 E488.
+    expect([...PANEL_SETTING_ROWS]).toEqual(["enclosure", "frame", "glandPlate", "weather", "standoff"]);
     expect(PANEL_DATA_ROWS.findIndex((r) => r.key === "frame")).toBe(PANEL_DATA_ROWS.findIndex((r) => r.key === "mountPlate") + 1);
     const { project } = buildKs01(null);
     const rows = panelRows(project, "panel");
@@ -69,10 +70,10 @@ describe("v0.9 E457: the enclosure set from Panel data", () => {
     expect(w).toContain('<option value="">Auto ({autoGland === "top" ? "Top" : "Bottom"})</option><option value="top">Top</option><option value="bottom">Bottom</option>');
     expect(w).toContain('<option value="">None</option><option value="canopy">Rain canopy</option>');
   });
-  test("Enclosure keeps its doors, backplates and stand-off; what moved goes from it, with a way to Panel data", () => {
+  test("Enclosure keeps its doors and backplates; what moved goes from it, with a way to Panel data", () => {
     const e = web("PanelEnclosure.svelte");
-    for (const gone of ["setPanelSize(", "setPanelFrame(", "setCanopy(", "setGlandPlates(", "> Rain canopy</label>", "> Mounting frame</label>"]) expect(e).not.toContain(gone);
-    expect(e).toContain("Backplate stands off (mm)");
+    // The stand-off too since v0.9 E488: a row of Panel data.
+    for (const gone of ["setPanelSize(", "setPanelFrame(", "setCanopy(", "setGlandPlates(", "> Rain canopy</label>", "> Mounting frame</label>", "setStandoff("]) expect(e).not.toContain(gone);
     expect(e).toContain('<button class="link" onclick={ondata} title="Panel data, where the panel\'s size and its enclosure\'s extras are set">Panel data →</button>');
     expect(web("PanelWindow.svelte")).toContain('<PanelEnclosure {editor} ondata={() => (picked = "panel")} />');
   });
