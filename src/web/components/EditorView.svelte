@@ -162,7 +162,11 @@
   /** Export PDF failed: what went wrong, with the Print way round it. */
   let pdfError = $state("");
   let browserWidth = $state(0);
-  const gaSelected = $derived((editor.gaSelectionPage.gaItems ?? []).some((i) => editor.selection.includes(i.id)));
+  /**
+   * Something of the panel's picked, so its Properties open: one of the sheet's items, or a strip on its rail (v0.9 E459:
+   * a strip is no item of the sheet's, `strip:<rail>:<strip>`, so a click on one opened nothing).
+   */
+  const gaSelected = $derived((editor.gaSelectionPage.gaItems ?? []).some((i) => editor.selection.includes(i.id)) || (!!editor.gaSelectionPage.ga && editor.selection.some((id) => id.startsWith("strip:"))));
 
   function closeProps() {
     editor.selection = [];

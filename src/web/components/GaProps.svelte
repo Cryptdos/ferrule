@@ -659,16 +659,13 @@
     <h3>Panel</h3>
   {:else if stripPicked}
     {@const ps = stripPicked}
-    <!-- A strip picked on its rail (v0.9 E410, ruled 10:11): the property grid, as the Terminals window's, with
-         Terminals… to open it there. -->
+    <!-- A strip picked on its rail (v0.9 E410, ruled 10:11; shown at a click since v0.9 E459): the property grid, as the
+         Terminals window's, with *Open in Terminals* a link. -->
     <h3>Strip {ps.rs.strip} on rail {railNumber(ip, ps.rail)}</h3>
     <div class="stripgrid">
       <PropGrid rows={placedStripRows(editor.project, ps)} label="The strip's properties" onchange={(id, v) => editor.apply((p) => applyPlacedStripRow(p, ip.id, ps.rail.id, ps.rs.strip, id, v))} />
     </div>
-    <div class="buttons">
-      <button onclick={() => editor.openStrips(ip.id, ps.rail.id, ps.rs.strip)} title="This strip in the Terminals window, the one place its blocks are edited">Terminals…</button>
-    </div>
-    <p class="hint">Drag it along its rail, or double-click it for the Terminals window.</p>
+    <p class="hint"><button class="link" onclick={() => editor.openStrips(ip.id, ps.rail.id, ps.rs.strip)} title="This strip in the Terminals window, the one place its blocks are edited">Open in Terminals →</button> Drag it along its rail, or double-click it for the Terminals window.</p>
   {:else if one}
     <!-- The head says what it is, and under it where it is (v0.9 E430: once the *Part* group's *Edited on*). -->
     {@const title = headOf(one)}
