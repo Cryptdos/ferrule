@@ -10,6 +10,7 @@ import { setPlantDesign } from "./design";
 import { TONE } from "./models3d";
 import { panel3d, type Block3d } from "./panel3d";
 import { bounds, statesOf, type Solid } from "./solids";
+import { EARTH_GREEN } from "./termmodels3d";
 
 const ks = buildKs01(null);
 const v = panel3d(ks.project)!;
@@ -103,7 +104,8 @@ describe("E154: a model by what a part is", () => {
   }, 30_000);
   test("a terminal strip is its blocks as they're built: their markers, its earths green and yellow, its ends", () => {
     const b = v.blocks.find((x) => x.model && x.els && x.els.length > 5 && texts(x.model).length > 5)!;
-    expect(colours(b.model!)).toEqual(expect.arrayContaining(["#4f9a3c", TONE.yellow]));
+    // Its earths' green is the anatomy's (v0.9 E453), a yellow stripe down one side.
+    expect(colours(b.model!)).toEqual(expect.arrayContaining([EARTH_GREEN, TONE.yellow]));
     expect(texts(b.model!).length).toBeGreaterThan(5);
   });
   test("E153: a pan assembly has its busbar, its rails and its bars, a screw a hole; its breakers stand on it, their tops to the busbar", () => {

@@ -61,13 +61,16 @@ describe("v0.9 E403: a block drawn as its anatomy (v2-anatomy.png, to the fideli
     expect(count(s, (x) => x.t === "circle" && x.fill === TERM_INK.entry)).toBe(2);
     expect(count(s, (x) => x.t === "rect" && x.fill === TERM_INK.release)).toBe(2);
   });
-  test("markers on the panel side where the strip says; screw heads for a screw block; four connections, four entries", () => {
-    const s = blockShapes(p, [{ fn: "feed", conns: 4 }], "screw", 2.5, ["1-23"], "panel");
+  test("markers on the panel side where the strip says; screw heads for a screw block; a push-in block of four connections, four entries", () => {
+    const s = blockShapes(p, [{ fn: "feed" }], "screw", 2.5, ["1-23"], "panel");
     const marker = s.find((x) => x.t === "rect" && x.role === "marker") as Extract<TermShape, { t: "rect" }>;
     expect(marker.y).toBeGreaterThan(0);
-    expect(count(s, (x) => x.t === "circle" && x.fill === TERM_INK.entry)).toBe(4);
-    expect(count(s, (x) => x.t === "circle" && x.fill === TERM_INK.screw)).toBe(4);
+    expect(count(s, (x) => x.t === "circle" && x.fill === TERM_INK.screw)).toBe(2);
     expect(count(s, (x) => x.t === "rect" && x.fill === TERM_INK.release)).toBe(0);
+    // Each extra wire a clamp's end of its own, its entry, release and socket, since v0.9 E453 (a push-in block's).
+    const q = blockShapes(p, [{ fn: "feed", conns: 4 }], "push", 2.5, ["1-23"], "panel");
+    expect(count(q, (x) => x.t === "circle" && x.fill === TERM_INK.entry)).toBe(4);
+    expect(count(q, (x) => x.t === "rect" && x.fill === TERM_INK.release)).toBe(4);
   });
   test("levels stepped, the lower outermost: a marker a level, the lower level's furthest out; a fuse and a knife each on its own row", () => {
     const s = blockShapes({ w: 5.3, h: 116, colour: "Be" }, [{ fn: "disconnect" }, { fn: "feed" }, { fn: "earth" }], "push", 4, ["41-9", "41-14", "41-19"]);
@@ -80,10 +83,13 @@ describe("v0.9 E403: a block drawn as its anatomy (v2-anatomy.png, to the fideli
     expect(count(f, (x) => x.t === "rect" && x.role === "fuse")).toBe(1);
   });
   test("a jumper sits in its level's channel; brackets carry the strip's name where it shows it; a plate keeps its block's steps", () => {
+    // From the one anatomy since v0.9 E455: a level's at its deck's inner end, the upper's innermost; a single level's in
+    // its middle, by its side (a push-in's 7.5 mm from it on a 55 mm block, a screw's square slot 3 mm).
     const y0 = channelY(90, [{ fn: "feed" }, { fn: "feed" }], 0);
     const y1 = channelY(90, [{ fn: "feed" }, { fn: "feed" }], 1);
-    expect(y0).toBeLessThan(y1);
-    expect(Math.abs(channelY(55, [{ fn: "feed" }], 0))).toBeLessThan(1);
+    expect(Math.abs(y0)).toBeLessThan(Math.abs(y1));
+    expect(Math.abs(channelY(55, [{ fn: "feed" }], 0))).toBeLessThan(55 * 0.15);
+    expect(Math.abs(channelY(55, [{ fn: "feed" }], 0, "screw"))).toBeLessThan(4);
     expect(bracketShapes(8, 50, "X1").some((x) => x.t === "text" && x.text === "X1")).toBe(true);
     expect(bracketShapes(8, 50, "").some((x) => x.t === "text")).toBe(false);
     expect(plateShapes(1.5, 90, 2, "Be").filter((x) => x.t === "line").length).toBe(4);

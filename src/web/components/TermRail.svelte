@@ -13,7 +13,7 @@
   import type { Project } from "../../core/model";
   import type { BuiltPiece } from "../../core/strips";
   import { jumperLabel } from "../../core/jumpers";
-  import { jumperName, jumperSpan, levelName, levelNumbers, levelsLowerFirst } from "../../core/strips";
+  import { blockSetup, jumperName, jumperSpan, levelName, levelNumbers, levelsLowerFirst } from "../../core/strips";
   import { FN_WORDS } from "../../core/termrules";
   import { potentials, type RailView } from "../../core/termtable";
   import { channelY, inkOn, stripPieceShapes, TERM_INK, type TermShape } from "../../core/termdraw";
@@ -92,6 +92,8 @@
     <circle cx={s.cx} cy={s.cy} r={s.r} fill={s.fill} stroke={s.stroke ?? "none"} stroke-width={s.sw ?? 0} />
   {:else if s.t === "line"}
     <line x1={s.x1} y1={s.y1} x2={s.x2} y2={s.y2} stroke={s.stroke} stroke-width={s.sw} />
+  {:else if s.t === "poly"}
+    <polygon points={s.pts.map(([x, y]) => `${x},${y}`).join(" ")} fill={s.fill} stroke={s.stroke ?? "none"} stroke-width={s.sw ?? 0} />
   {:else}
     <text x={s.x} y={s.y} font-size={s.size} fill={s.fill} text-anchor="middle" dominant-baseline="central" transform={s.turn ? `rotate(-90 ${s.x} ${s.y})` : undefined}>{s.text}</text>
   {/if}
@@ -186,12 +188,15 @@
             {#if xs.length > 1}
               {@const first = xs[0]!}
               {@const lv = first.piece?.kind === "block" ? first.piece.levels : [{ fn: "feed" as const }]}
-              {@const ly = cy + channelY(first.h, lv, j.level) + (j.channel === 2 ? 1.6 : 0)}
+              {@const ly = cy + channelY(first.h, lv, j.level, first.piece?.kind === "block" ? blockSetup(project, s.rs.strip, first.piece).connection : "push", j.channel === 2 ? 2 : undefined)}
+              <!-- Down in its slot (v0.9 E455: every jumper slot is a recess, ruled 20:10), the slot's width, across each
+                   block it bridges end to end; a tooth taken out shows as a gap where it is. -->
               <g class="jumper">
-                <rect x={X(first.at + first.w * 0.2)} y={ly - 0.9} width={X(xs.at(-1)!.at + xs.at(-1)!.w * 0.8) - X(first.at + first.w * 0.2)} height="1.8" rx="0.5" fill={TERM_INK.jumper} stroke="#8e1d1d" stroke-width="0.15" />
+                <rect x={X(first.at + 0.15)} y={ly - 0.7} width={X(xs.at(-1)!.at + xs.at(-1)!.w - 0.15) - X(first.at + 0.15)} height="1.4" fill={TERM_INK.jumper} stroke="#8e1d1d" stroke-width="0.12" />
                 {#each xs as q (q.at)}
-                  {@const out = (j.out ?? []).includes(q.piece?.id ?? "")}
-                  <rect x={X(q.at + q.w * 0.38)} y={ly - 0.5} width={q.w * 0.24} height="1" fill={out ? "#fff" : "#7a1717"} stroke={out ? "#8e1d1d" : "none"} stroke-width="0.12" />
+                  {#if (j.out ?? []).includes(q.piece?.id ?? "")}
+                    <rect x={X(q.at + q.w * 0.3)} y={ly - 0.7} width={q.w * 0.4} height="1.4" fill="#fff" stroke="#8e1d1d" stroke-width="0.12" />
+                  {/if}
                 {/each}
                 <title>{jumperLabel(project, s.rs, j)}: {jumperName(s.rs, j)}</title>
               </g>

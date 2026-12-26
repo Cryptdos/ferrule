@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { blockLine, stripLine } from "./stripnums";
-import { stripModel, levelStep, type StripBit } from "./partmodels";
+import { TERMINAL_CSS, TONE } from "./models3d";
+import { stripModel, type StripBit } from "./partmodels";
+import { bodyOf } from "./termmodels3d";
 import type { Solid } from "./solids";
 
 const m = (t: string, size: number) => t.length * 0.62 * size;
@@ -38,23 +40,24 @@ describe("v0.9 E361: a strip's numbers on one line, a block's levels stacked on 
     expect(b.words[0]!.at).toBeLessThan(b.words[1]!.at);
     expect(b.words[1]!.at - b.words[0]!.at).toBeGreaterThan(m("25-51", line.size));
   });
-  test("in 3D each level its own screws, colour and knife on its own step; each level's number on its own marker at its field deck's end (v0.9 E413: on one in the middle before)", () => {
-    const bit: StripBit = { kind: "block", w: 5.2, h: 80, levels: 3, type: "plain", says: "41-9", lv: [{ type: "plain", says: "41-9", colour: "#8c949a" }, { type: "disconnect", says: "41-14", colour: "#8c949a" }, { type: "plain", says: "41-19", colour: "#2b62b8" }] };
+  // From the one anatomy since v0.9 E453: a block one colour, its own (C7), each level on its own deck, the upper innermost.
+  test("in 3D each level its own screws and marker on its own deck, its number on it on its markers' side; its knife in its middle (v0.9 E413, E453)", () => {
+    const bit: StripBit = { kind: "block", w: 5.2, h: 80, levels: 3, type: "plain", says: "41-9", conn: "screw", colour: "#8c949a", lv: [{ type: "plain", says: "41-9" }, { type: "disconnect", says: "41-14" }, { type: "plain", says: "41-19" }] };
     const ss = flat(stripModel({ w: 5.2, h: 80, d: 60 }, [bit]));
     expect(words(ss)).toEqual(["41-9", "41-14", "41-19"]);
+    const bd = bodyOf("screw", 3, 80, true);
     bit.lv!.forEach((l, i) => {
       const t = ss.find((s) => s.t === "text" && s.s === l.says)!;
-      const { f0, f1 } = levelStep(i, 3, 60);
-      expect(t.t === "text" && t.at[1]).toBeGreaterThan(80 * f0);
-      expect(t.t === "text" && t.at[1]).toBeLessThan(80 * f1);
+      const [a, b] = bd.deck(2 - i);
+      expect(t.t === "text" && t.at[1]).toBeGreaterThan(a);
+      expect(t.t === "text" && t.at[1]).toBeLessThan(b);
     });
     // Six screws' heads (steel rounds), two a level.
-    expect(ss.filter((s) => s.t === "turned" && s.c === "#c9cdd1").length).toBe(6);
-    // The knife on the middle level's step.
-    const z1 = levelStep(1, 3, 60).z;
-    expect(ss.some((s) => s.t === "box" && s.c === "#e0792a" && Math.abs(s.z[0] - z1) < 0.01)).toBe(true);
-    // The lower level's colour on its step.
-    expect(ss.some((s) => s.t === "box" && s.c === "#2b62b8")).toBe(true);
+    expect(ss.filter((s) => s.t === "turned" && s.c === TONE.steel).length).toBe(6);
+    // The knife in its middle, orange; the block one colour, its own.
+    expect(ss.some((s) => s.t === "prism" && s.c === TONE.orange)).toBe(true);
+    expect(ss.some((s) => s.t === "prism" && s.c === "#8c949a")).toBe(true);
+    expect(ss.some((s) => s.t === "prism" && s.c === TERMINAL_CSS.Be)).toBe(false);
   });
   test("drawn: the layout and the pack read the one line; the knife a blade (the strip window went with v0.9 E397)", () => {
     expect(web("GaLayer.svelte")).toContain("stripLine(");

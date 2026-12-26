@@ -4,7 +4,7 @@ import { describe, expect, test } from "bun:test";
 import { buildKs01 } from "../bench/ks01";
 import type { Project } from "./model";
 import { blockSetup, placedStrips, stripSettingsOf, type PlacedStrip } from "./strips";
-import { blockShapes, bracketShapes, stripPieceShapes } from "./termdraw";
+import { blockShapes, bracketShapes, stripPieceShapes, type TermShape } from "./termdraw";
 
 const ks = buildKs01(null).project as Project;
 const strip = (p: Project, name: string): PlacedStrip => placedStrips(p).find((q) => q.rs.strip === name)!;
@@ -27,19 +27,26 @@ describe("v0.9 E413: the one geometry", () => {
     expect(drawn.filter((x) => x.t === "rect" && x.role === "marker").length).toBe(2);
   });
 
-  test("a bracket by its strip's connection (11:27): a screw strip's screwed down, a push-in one's clipped on; its name a group marker, its words left out on paper", () => {
+  // From its own anatomy since v0.9 E453 (ruled 25 Dec 2026, 21:13 and 21:16, turning round E413's screw at each end and
+  // release slot at each end): a screw strip's with one screw to the rail in its middle, down in its well; a push-in
+  // strip's clipped on, flat-topped, its openings along its top.
+  test("a bracket by its strip's connection (11:27): a screw strip's screwed down in its middle, a push-in one's clipped on, its openings along its top; its name a group marker, its words left out on paper", () => {
     const screwed = bracketShapes(8, 40, "X7", "screw");
     const clipped = bracketShapes(8, 40, "X7", "push");
-    expect(screwed.filter((x) => x.t === "circle" && x.role === "screw").length).toBe(2);
-    expect(clipped.some((x) => x.t === "circle")).toBe(false);
-    expect(clipped.filter((x) => x.t === "rect" && x.role === "clip").length).toBe(2);
+    const openings = (ss: TermShape[]) => ss.filter((x) => (x.t === "circle" || x.t === "rect") && x.stroke === "#6b7075");
+    expect(screwed.filter((x) => x.t === "circle" && x.role === "screw").length).toBe(1);
+    expect(openings(screwed).length).toBe(0);
+    expect(clipped.some((x) => x.t === "circle" && x.role === "screw")).toBe(false);
+    // A small square, a slot, a round hole in its middle, a slot, a small round hole (21:16).
+    expect(openings(clipped).map((x) => x.t)).toEqual(["rect", "rect", "circle", "rect", "circle"]);
     expect(clipped.some((x) => x.t === "text" && x.role === "group")).toBe(true);
     expect(bracketShapes(8, 40, "X7", "push", false).some((x) => x.t === "text")).toBe(false);
     expect(bracketShapes(8, 40, "X7", "push", false).some((x) => x.t === "rect" && x.role === "group")).toBe(true);
     const x7 = strip(ks, "X7");
     expect(stripSettingsOf(ks, "X7").connection).toBe("push");
     const br = stripPieceShapes(ks, x7, x7.pieces[0]!);
-    expect(br.some((x) => x.t === "rect" && x.role === "clip")).toBe(true);
+    expect(br.some((x) => x.t === "circle" && x.stroke === "#6b7075")).toBe(true);
+    expect(br.some((x) => x.t === "circle" && x.role === "screw")).toBe(false);
   });
 
   test("a partition stands proud by its own height, not twice", () => {

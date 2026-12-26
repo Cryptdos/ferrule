@@ -172,7 +172,8 @@ describe("v0.9 E397: the examples rebuilt, each strip as it stood at 0.9.128", (
     expect(blocksOf(ks, "X0").length).toBe(28);
     // v0.9 E402: X22, laid on a rail of its own, its three jumpers made on it.
     expect(tags(ks, "X22")).toEqual(["41-10", "41-13", "41-16", "41-25 / 41-25A", "41-28 / 41-28A"]);
-    expect(placedStrips(ks).flatMap((q) => (q.rs.jumpers ?? []).map((j) => `${q.rs.strip}:${j.level}`))).toEqual(["X5:0", "X6:0", "X7:0", "X22:0", "X22:0", "X22:1"]);
+    // X30's and X32's since v0.9 E453 (every block family on strips, on backplate C1, laid first).
+    expect(placedStrips(ks).flatMap((q) => (q.rs.jumpers ?? []).map((j) => `${q.rs.strip}:${j.level}`))).toEqual(["X30:0", "X32:0", "X5:0", "X6:0", "X7:0", "X22:0", "X22:0", "X22:1"]);
   });
   test("CP-02: every strip on its rail, a block a number, in Draft's order", () => {
     const { project: cp } = buildCp02(null);

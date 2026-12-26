@@ -440,6 +440,8 @@
     <circle cx={s.cx} cy={s.cy} r={s.r} fill={s.fill} stroke={s.stroke ?? "none"} stroke-width={s.stroke ? Math.max(s.sw ?? 0, thin) : 0} />
   {:else if s.t === "line"}
     <line x1={s.x1} y1={s.y1} x2={s.x2} y2={s.y2} stroke={s.stroke} stroke-width={Math.max(s.sw, thin)} />
+  {:else if s.t === "poly"}
+    <polygon points={s.pts.map(([x, y]) => `${x},${y}`).join(" ")} fill={s.fill} stroke={s.stroke ?? "none"} stroke-width={s.stroke ? Math.max(s.sw ?? 0, thin) : 0} />
   {/if}
 {/snippet}
 

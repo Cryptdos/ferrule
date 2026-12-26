@@ -48,7 +48,8 @@ describe("v0.9 E398: a jumper is the strip's, never the drawing's", () => {
     const { project: ks } = buildKs01(null);
     const js = placedStrips(ks).flatMap((q) => (q.rs.jumpers ?? []).map((j) => `${q.rs.strip}: ${jumperName(q.rs, j)}`));
     // X22's three since v0.9 E402: J1 with its tooth out over the switched line, J2 and J3 across the fused blocks.
-    expect(js).toEqual(["X5: Jumper, 3 way", "X6: Jumper, 4 way", "X7: Jumper, 2 way", "X22: Jumper, 3 way, tooth out at 2", "X22: Jumper, 2 way", "X22: Jumper, 2 way"]);
+    // X30's and X32's since v0.9 E453, on backplate C1.
+    expect(js).toEqual(["X30: Jumper, 2 way", "X32: Jumper, 2 way", "X5: Jumper, 3 way", "X6: Jumper, 4 way", "X7: Jumper, 2 way", "X22: Jumper, 3 way, tooth out at 2", "X22: Jumper, 2 way", "X22: Jumper, 2 way"]);
     const c = compile(ks);
     const s = settle(c, initialState(c));
     const lamps = ks.pages.flatMap((pg) => pg.elements).filter((e) => e.symbol === "lamp" && ["SECOND", "THIRD", "FOURTH"].includes(e.label ?? ""));

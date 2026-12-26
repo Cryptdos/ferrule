@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { blockLine } from "./stripnums";
 import { stripModel, type StripBit } from "./partmodels";
-import type { Solid } from "./solids";
+import { TERMINAL_CSS } from "./models3d";
+import { bounds, type Solid } from "./solids";
 
 const m = (t: string, size: number) => t.length * 0.62 * size;
 const web = (f: string) => readFileSync(new URL(`../web/components/${f}`, import.meta.url), "utf8");
@@ -22,14 +23,19 @@ describe("v0.9 E375: jumpers drawn on layouts and in 3D", () => {
     const f = b.marks[0]!;
     expect(f.at + f.len / 2).toBeLessThan(j.at - j.h / 2);
   });
-  test("in 3D a plug-in bridge, red, on its level's step, short of the first's and the last's edges", () => {
+  // Down in its slot since v0.9 E453 (ruled 25 Dec 2026, 20:10: every jumper slot a recess, the jumper sitting down in it).
+  test("in 3D a plug-in bridge, red, down in its level's slot, end to end across each block it bridges, short of the first's and the last's edges", () => {
     const bit = (first: boolean, last: boolean): StripBit => ({ kind: "block", w: 5, h: 60, levels: 1, type: "plain", says: "1", jump: [{ level: 0, first, last }] });
     const ss = flat(stripModel({ w: 15, h: 60, d: 45 }, [bit(true, false), bit(false, false), bit(false, true)]));
     const red = ss.filter((s) => s.t === "box" && s.c === "#d22a1f") as Extract<Solid, { t: "box" }>[];
     expect(red.length).toBe(3);
     expect(red[0]!.x[0]).toBeGreaterThan(0.5);
-    expect(red[1]!.x).toEqual([5, 10]);
+    // The middle's across it end to end, meeting its neighbours' (a hair over, so it reads as one).
+    expect(red[1]!.x[0]).toBeLessThanOrEqual(5);
+    expect(red[1]!.x[1]).toBeGreaterThanOrEqual(10);
     expect(red[2]!.x[1]).toBeLessThan(14.5);
+    const top = bounds(ss.filter((s) => s.t === "prism" && s.c === TERMINAL_CSS.Be)).z[1];
+    expect(red.every((r) => r.z[1] < top)).toBe(true);
   });
   test("drawn on the layout and in the pack beside their level's numbers, read from the rail (the strip window went with v0.9 E397)", () => {
     expect(web("GaLayer.svelte")).toContain('class="lv-jumper"');
