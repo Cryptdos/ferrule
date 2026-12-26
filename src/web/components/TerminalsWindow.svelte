@@ -592,6 +592,10 @@
             {#each view.strips as s (s.rs.strip)}<option value={s.rs.strip}>{s.rs.strip}</option>{/each}
           </select>
         {/if}
+        {#if ps}
+          <!-- *Jumper* on the window's bar (v0.9 E447, ruled 16:54): lit when two or more blocks' rows are picked; J the same. -->
+          <button class="genb jumpb" disabled={pickedBlocks.length < 2} onclick={makeJumper} title={pickedBlocks.length < 2 ? "A jumper across the rows picked: pick two or more blocks' rows on one level, then this, or J" : `A jumper across the ${pickedBlocks.length} rows picked, on their level: J does the same`}>Jumper <span class="dim">J{pickedBlocks.length >= 2 ? ` · ${pickedBlocks.length} rows` : ""}</span></button>
+        {/if}
         {#if ps}<button class="genb" onclick={startGenerate} title="A common block for each number picked in the list, or each unplaced one, at the strip's foot in number order: previewed and ticked first, one undo">Generate from numbers… <span class="dim">common blocks only</span></button>{/if}
         <button onclick={startLaying} title="A strip laid on this rail: a new one takes the project's last strip's settings">Lay a strip here…</button>
         <select class="rails" value="" aria-label="Another rail" onchange={(e) => { const r = rails.find((x) => x.rail === e.currentTarget.value); if (r) editor.openStrips(r.page, r.rail); }}>
@@ -1178,6 +1182,10 @@
   .genb .dim {
     color: var(--text-3);
     font-size: 11px;
+  }
+  .jumpb:not(:disabled) {
+    border-color: var(--accent);
+    color: var(--accent);
   }
   .gen {
     display: flex;
