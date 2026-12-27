@@ -159,14 +159,16 @@
     redo?: () => void;
   } = $props();
 
-  type Line = { kind: "head"; g: GGroup } | { kind: "row"; g: GGroup; r: GRow; i: number } | { kind: "empty"; g: GGroup; i: number };
+  /** A row line's `num` is its row number as it's shown (v0.9 E505), counted down the grid. */
+  type Line = { kind: "head"; g: GGroup } | { kind: "row"; g: GGroup; r: GRow; i: number; num: number } | { kind: "empty"; g: GGroup; i: number };
   const lines = $derived.by(() => {
     const out: Line[] = [];
     let i = 0;
+    let num = 1;
     for (const g of groups) {
       if (g.head) out.push({ kind: "head", g });
       if (g.head && g.folded) continue;
-      for (const r of g.rows) out.push({ kind: "row", g, r, i: i++ });
+      for (const r of g.rows) out.push({ kind: "row", g, r, i: i++, num: num++ });
       if (g.empty && !readonly) out.push({ kind: "empty", g, i: i++ });
     }
     return out;
@@ -244,6 +246,35 @@
     else if (c.bottom > b.bottom) box.scrollTop += c.bottom - b.bottom;
     if (c.left < b.left + 48) box.scrollLeft -= b.left + 48 - c.left;
     else if (c.right > b.right) box.scrollLeft += c.right - b.right;
+  }
+  /** A row's number and a column's head lit where what's picked is in them (v0.9 E505), as a spreadsheet's are. */
+  const rowLit = (i: number) => ranges.some((r) => i >= r.i0 && i <= r.i1);
+  const colLit = (c: number) => ranges.some((r) => c >= r.c0 && c <= r.c1);
+  /**
+   * A row's number clicked picks the row, and a column's head the column (v0.9 E505): Shift and a click stretches to it,
+   * Ctrl and a click adds it, as a cell's do.
+   */
+  function pickLine(i: number, e: MouseEvent) {
+    if (!nav.length || !cols.length) return;
+    const ext = held(e, "grid-range");
+    const add = held(e, "grid-add");
+    if (add && range) more = [...more, range];
+    else if (!add && !ext) more = [];
+    const from = ext && anchor ? anchor.i : ext && at ? at.i : i;
+    anchor = { i: from, c: 0 };
+    at = { i, c: cols.length - 1 };
+    box?.focus({ preventScroll: true });
+  }
+  function pickColumn(c: number, e: MouseEvent) {
+    if (!nav.length || !cols.length) return;
+    const ext = held(e, "grid-range");
+    const add = held(e, "grid-add");
+    if (add && range) more = [...more, range];
+    else if (!add && !ext) more = [];
+    const from = ext && anchor ? anchor.c : ext && at ? at.c : c;
+    anchor = { i: 0, c: from };
+    at = { i: nav.length - 1, c };
+    box?.focus({ preventScroll: true });
   }
   /** A row picked by its id from outside the grid (a part picked by Check's *Show*, v0.9 E473): its first cell, in view. */
   export function pickRow(id: string) {
@@ -603,7 +634,7 @@
         <thead>
           <tr>
             <th class="n"></th>
-            {#each cols as c (c.key)}<th>{c.label}</th>{/each}
+            {#each cols as c, ci (c.key)}<th class:lit={colLit(ci)} onclick={(e) => pickColumn(ci, e)} title="Pick the column">{c.label}</th>{/each}
             <th class="mh">{markHead}</th>
           </tr>
         </thead>
@@ -621,7 +652,7 @@
               </tr>
             {:else if l.kind === "row"}
               <tr class="row" class:indent={l.r.indent}>
-                <td class="n">{l.r.n ?? ""}</td>
+                <td class="n" class:lit={rowLit(l.i)} onpointerdown={(e) => e.button === 0 && (e.preventDefault(), pickLine(l.i, e))} title="Pick the row">{l.num}</td>
                 {#each cols as c, ci (c.key)}
                   {@const cell = l.r.cells[c.key] ?? { text: "" }}
                   {@const isAt = !!at && at.i === l.i && at.c === ci}
@@ -784,6 +815,22 @@
     text-align: right;
     color: var(--text-3);
     padding-right: 10px;
+  }
+  /* Row numbers and column heads (v0.9 E505): a click picks the row or the column; lit for what's picked. */
+  .row td.n {
+    cursor: e-resize;
+  }
+  thead th:not(.n):not(.mh) {
+    cursor: s-resize;
+  }
+  td.n.lit {
+    background: var(--picked);
+    color: var(--text);
+  }
+  /* Over its own fill, as it's kept over the rows it scrolls past. */
+  thead th.lit {
+    background: linear-gradient(var(--picked), var(--picked)) var(--raised);
+    color: var(--text);
   }
   .row td.cell {
     cursor: cell;
