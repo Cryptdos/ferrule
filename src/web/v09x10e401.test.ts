@@ -34,8 +34,9 @@ describe("v0.9 E401: the numbers list down the Terminals window's left", () => {
   test("the grid still knows nothing of what it's of: a drop is only a row and a callback", () => {
     expect(grid).toContain("droppable?: (r: GridRow) => boolean;");
     // Svelte's type for a held editor, and where a combo's drop-down opens, apart (v0.9 E415); a tag's box typed as every
-    // tag box is (v0.9 E301, E414), apart; a colour list closes on a click beside it as every list does (v0.9 E435).
-    expect([...grid.matchAll(/^\s*import .* from "([^"]+)";$/gm)].map((m) => m[1]).filter((f) => !["svelte", "../popat", "../portal", "../tagbox", "../dismiss"].includes(f!))).toEqual(["../../core/grid"]);
+    // tag box is (v0.9 E301, E414), apart; a colour list closes on a click beside it as every list does (v0.9 E435); its
+    // right-click menu and the copy it holds, every grid's alike (v0.9 E557), apart.
+    expect([...grid.matchAll(/^\s*import .* from "([^"]+)";$/gm)].map((m) => m[1]).filter((f) => !["svelte", "../popat", "../portal", "../tagbox", "../dismiss", "./ContextMenu.svelte", "../heldcopy"].includes(f!))).toEqual(["../../core/grid"]);
   });
 });
 
