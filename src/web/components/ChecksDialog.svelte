@@ -228,8 +228,9 @@
 
 <!-- A window in every workbench (v0.9 E41, turning v0.8 E348's side bar in Design round), with the side bar's look:
      its levels as coloured chips with counts, Hide info. It opens where it was last, 960 px wide so a finding
-     reads on a line or two (v0.9 E66), and is sized by its edges (E71). -->
-<Modal bind:this={win} title="Check" store="checks" width={960} {onclose}><div class="inline">{@render body()}</div></Modal>
+     reads on a line or two (v0.9 E66), 85% of the screen tall, its findings scrolling inside it (v0.9 E517: it was as
+     tall as its findings), and is sized by its edges (E71), then as dragged. -->
+<Modal bind:this={win} title="Check" store="checks" width={960} vh={85} {onclose}><div class="inline">{@render body()}</div></Modal>
 
 {#snippet body()}
   <div class="ck">
@@ -373,6 +374,21 @@
   }
   .main {
     min-width: 0;
+  }
+  /* Opened tall (v0.9 E517): the window's height its own, the findings scrolling inside it, its side list too. */
+  .inline {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .inline .ck {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .inline .main {
+    overflow: auto;
+    min-height: 0;
   }
   /* In the fly-out's place (v0.8 E348): the levels as chips, Errors tinted red and Warnings amber; each finding's level a pill. */
   .inline .counts {

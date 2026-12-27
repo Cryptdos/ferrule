@@ -64,8 +64,9 @@
     vw,
     store,
     away = false,
+    vh,
     children,
-  }: { title: string; onclose: () => void; wide?: boolean; width?: number; vw?: number; store?: string; away?: boolean; children: Snippet } = $props();
+  }: { title: string; onclose: () => void; wide?: boolean; width?: number; vw?: number; vh?: number; store?: string; away?: boolean; children: Snippet } = $props();
 
   /** Which window this is, and the tile it's in when it's docked (design-v0.3 §7). */
   const ctx = getContext<{ name: string; tile?: string } | undefined>("ferrule.window");
@@ -278,9 +279,9 @@
   tabindex="-1"
   style:z-index={z}
   style:width={size ? `min(${size.w}px, 100vw)` : cssW}
-  style:height={size && !min ? `min(${size.h}px, 100vh)` : undefined}
-  style:max-height={size && !min ? "none" : undefined}
-  class:sized={!!size && !min}
+  style:height={size && !min ? `min(${size.h}px, 100vh)` : vh && !min ? `${vh}vh` : undefined}
+  style:max-height={(size || vh) && !min ? "none" : undefined}
+  class:sized={(!!size || !!vh) && !min}
   style:left={pos ? `${pos.x}px` : `calc(50% - ${cssW} / 2 + ${cascade}px)`}
   style:top={pos ? `${pos.y}px` : `${90 + cascade}px`}
   onpointerdowncapture={raise}
