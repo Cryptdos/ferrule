@@ -8,7 +8,7 @@
  * *(mixed)* where they differ (P18). The grid knows nothing of parts: this is where a part's rows are made.
  */
 import { partDriven } from "./drives";
-import type { GridOption, GridRow } from "./grid";
+import { keptByDevices, type GridOption, type GridRow } from "./grid";
 import type { Element, ParamValue, Project } from "./model";
 import { HIGHLIGHT_COLOURS, isBar, paramApplies, requireSymbol, type ParamDef } from "./symbols";
 import { swatchCss } from "./wirecolours";
@@ -181,19 +181,29 @@ export function paramRows(project: Project, el: Element, category: string): Grid
 }
 
 /**
- * What several picked parts of one kind share (v0.9 E311, E414): every setting that applies to them all, none a device sets
- * on any of them, and never a rail's or a block's supply or core colour (each asks whether its wires follow, a bar at a time).
+ * What a part's device sets a setting to (R46): a drive's value (v0.8 E291) or a lamp's colour (v0.8 E264), as the part
+ * takes it; undefined where the setting is the part's own.
+ */
+export function deviceSets(project: Project, el: Element, key: string): ParamValue | undefined {
+  if (key === "colour" && el.symbol === "lamp") {
+    const c = el.device ? project.devices?.find((d) => d.id === el.device)?.colour : undefined;
+    if (c) return c;
+  }
+  return partDriven(project, el).find((d) => d.drive.param === key)?.value;
+}
+
+/**
+ * What several picked parts of one kind share (v0.9 E311, E414): every setting that applies to them all, whatever sets
+ * it (v0.9 E493: one a device sets on any of them was dropped for them all), but never a rail's or a block's supply or
+ * core colour (each asks whether its wires follow, a bar at a time).
  */
 export function sharedParamDefs(project: Project, sel: Element[]): ParamDef[] {
   const def = requireSymbol(sel[0]!.symbol);
-  // A lamp's colour its device sets (v0.8 E264, R46) is its device's, as a driven setting is.
-  const devColour = (el: Element) => el.symbol === "lamp" && !!(el.device && project.devices?.find((d) => d.id === el.device)?.colour);
   return def.params.filter(
     (p) =>
       !p.hidden &&
       !(isBar(sel[0]) && (p.key === "colour" || p.key === "dist")) &&
-      sel.every((el) => paramApplies(p, el, project) && (typeof p.hideOff !== "function" || !p.hideOff(el))) &&
-      !sel.some((el) => partDriven(project, el).some((d) => d.drive.param === p.key) || (p.key === "colour" && devColour(el))),
+      sel.every((el) => paramApplies(p, el, project) && (typeof p.hideOff !== "function" || !p.hideOff(el))),
   );
 }
 
@@ -206,9 +216,20 @@ export function sharedRows(project: Project, sel: Element[], category = ""): Gri
   if (!sel.length) return [];
   const first = sel[0]!;
   return sharedParamDefs(project, sel).map((p) => {
-    const vs = sel.map((el) => el.params[p.key] ?? p.default);
+    // A setting one of them takes from its device counts as its device's value (v0.9 E493, R46): *(mixed)* where theirs
+    // differ; a change sets it on each whose own it is, the rest keeping their device's, and the pane says how many.
+    const devs = sel.map((el) => deviceSets(project, el, p.key));
+    const vs = sel.map((el, i) => devs[i] ?? el.params[p.key] ?? p.default);
     const alike = vs.every((v) => String(v) === String(vs[0]));
-    const base = { id: paramId(p.key), category, label: p.labelFor?.(first) ?? p.label, value: alike ? asGrid(p, vs[0]!) : "", ...(alike ? {} : { mixed: true }), ...(p.help ? { why: p.help } : {}), ...(sel.some((el) => setHere(el, p)) ? { from: "here" } : {}) };
+    const own = devs.filter((d) => d === undefined).length;
+    const said = keptByDevices(own, sel.length);
+    const why = [p.help, said].filter(Boolean).join(" ");
+    const base = { id: paramId(p.key), category, label: p.labelFor?.(first) ?? p.label, value: alike ? asGrid(p, vs[0]!) : "", ...(alike ? {} : { mixed: true }), ...(why ? { why } : {}), ...(sel.some((el) => setHere(el, p)) ? { from: "here" } : !own ? { from: "its device" } : {}) };
+    if (!own) {
+      // Every one of them takes it from its device: read here, as one part's is.
+      const label = alike ? (p.options?.find((o) => o.value === String(vs[0]))?.label ?? drivenText(vs[0]!)) : "";
+      return { ...base, from: "its device", shown: alike ? `${label} (their devices')` : "", editor: { kind: "read" as const }, why: [p.help, "Their devices', set in Devices"].filter(Boolean).join(" ") };
+    }
     if (p.type === "bool") return { ...base, editor: { kind: "tick" as const } };
     if (p.type === "select") {
       const each = p.optionsFor ? sel.map((el) => new Set(p.optionsFor!(el).map((o) => o.value))) : [];

@@ -33,16 +33,16 @@
   const page = $derived(editor.project.pages.find((p) => p.id === editor.pageId));
   const groups = $derived(
     fieldChoices(editor.project, page ? { page } : undefined)
-      .map((g) => ({ ...g, fields: g.fields.filter((f) => hit(f.name, f.now, f.field, f.of ?? "")) }))
+      .map((g) => ({ ...g, fields: g.fields.filter((f) => hit(f.name, f.now, f.field, f.of ?? "", f.ofSays ?? "")) }))
       .filter((g) => g.fields.length),
   );
   /** A group's fields folded by the item they're of (each plant's), else one run. */
   const folds = (fields: FieldChoice[]) => {
-    const out: { of: string; fields: FieldChoice[] }[] = [];
+    const out: { of: string; says: string; fields: FieldChoice[] }[] = [];
     for (const f of fields) {
       const last = out[out.length - 1];
       if (last && last.of === (f.of ?? "")) last.fields.push(f);
-      else out.push({ of: f.of ?? "", fields: [f] });
+      else out.push({ of: f.of ?? "", says: f.ofSays ?? "", fields: [f] });
     }
     return out;
   };
@@ -88,7 +88,8 @@
           {#each folds(g.fields) as f (f.of + f.fields[0]!.field)}
             {#if f.of}
               <details open={!!q}>
-                <summary>{f.of}</summary>
+                <!-- Its tag, a dot and its description (v0.9 E498), the description faint and whole on hover. -->
+                <summary title={f.says ? `${f.of} • ${f.says}` : f.of}>{f.of}{#if f.says}<span class="dot">{" • "}</span><span class="says">{f.says}</span>{/if}</summary>
                 {#each f.fields as x (x.field)}{@render row(x)}{/each}
               </details>
             {:else}
@@ -191,6 +192,15 @@
     padding: 3px 4px;
     font-weight: 600;
     font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* A plant's description after its tag (v0.9 E498), faint. */
+  summary .dot,
+  summary .says {
+    font-weight: 400;
+    color: var(--text-3);
   }
   details .field {
     padding-left: 18px;

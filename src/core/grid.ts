@@ -147,6 +147,21 @@ export function withChecks(rows: GridRow[], findings: readonly { level: "error" 
   return rows.map(mark);
 }
 
+/**
+ * What Check has about what's picked (v0.9 E495): each error and warning on one of `ids`, the errors first; information
+ * isn't counted, as E468's marks don't count it. Properties' head shows it as a dot with how many.
+ */
+export function findingsAbout<F extends { level: "error" | "warning" | "info"; ids: string[] }>(findings: readonly F[], ids: readonly string[]): F[] {
+  const on = findings.filter((f) => f.level !== "info" && f.ids.some((i) => ids.includes(i)));
+  return [...on.filter((f) => f.level === "error"), ...on.filter((f) => f.level !== "error")];
+}
+
+/**
+ * The most the help under a grid takes, px (v0.9 E496): a third of the grid's height, its words scrolling inside it, never
+ * under 48 px; 110 px, as before, until the grid's height is known.
+ */
+export const helpMost = (gridH: number): number => (gridH > 0 ? Math.max(48, Math.floor(gridH / 3)) : 110);
+
 /** A category's heading: its name, and a note at its right (*the strip's*, *0V 4*). */
 export interface GridCategory {
   name: string;
@@ -190,14 +205,31 @@ export function gridMerged(pages: GridRow[][]): GridRow[] {
   const [first, ...rest] = pages;
   const byId = rest.map((pg) => new Map(pg.map((r) => [r.id, r])));
   const out: GridRow[] = [];
+  // A row one of them takes from its device, read there (v0.9 E493).
+  const byDevice = (o: GridRow) => o.editor.kind === "read" && o.from === "its device";
   for (const r of first!) {
     const others = byId.map((m) => m.get(r.id));
-    if (others.some((o) => !o || o.editor.kind !== r.editor.kind || o.label !== r.label)) continue;
+    if (others.some((o) => !o || o.label !== r.label)) continue;
+    const all = [r, ...(others as GridRow[])];
+    // Kept where one of them takes it from its device and the rest have it as their own (v0.9 E493: it was dropped for
+    // them all): *(mixed)* where their values differ, the editor theirs, and the pane says how many a change reaches.
+    const own = all.filter((o) => !byDevice(o));
+    const lead = own[0] ?? r;
+    if (own.some((o) => o.editor.kind !== lead.editor.kind)) continue;
     // A collection, a link, a held editor and pictures are one thing's: not shared.
-    if (r.editor.kind === "collection" || r.editor.kind === "link" || r.editor.kind === "held" || r.editor.kind === "pictures") continue;
-    const differs = others.some((o) => o!.value !== r.value || (o!.shown ?? "") !== (r.shown ?? ""));
-    const from = others.every((o) => o!.from === r.from) ? r.from : others.some((o) => o!.from === "here") || r.from === "here" ? "here" : r.from;
-    out.push({ ...r, ...(differs ? { mixed: true, value: "", shown: "" } : {}), ...(from ? { from } : {}), suggested: undefined, marks: undefined });
+    if (lead.editor.kind === "collection" || lead.editor.kind === "link" || lead.editor.kind === "held" || lead.editor.kind === "pictures") continue;
+    const split = own.length > 0 && own.length < all.length;
+    const differs = split ? all.some((o) => o.value !== lead.value) : others.some((o) => o!.value !== r.value || (o!.shown ?? "") !== (r.shown ?? ""));
+    const from = all.every((o) => o.from === lead.from) ? lead.from : all.some((o) => o.from === "here") ? "here" : lead.from;
+    const why = split ? [lead.why, keptByDevices(own.length, all.length)].filter(Boolean).join(" ") : lead.why;
+    out.push({ ...lead, ...(differs ? { mixed: true, value: "", shown: "" } : {}), ...(from ? { from } : {}), ...(why ? { why } : {}), suggested: undefined, marks: undefined });
   }
   return out;
+}
+
+/** How a change on several reaches them (v0.9 E493): *Set on 2 of 3: 1 keeps its device's*; nothing where all take it. */
+export function keptByDevices(set: number, of: number): string {
+  const kept = of - set;
+  if (!kept || !set) return "";
+  return `Set on ${set} of ${of}: ${kept} ${kept === 1 ? "keeps its device's" : "keep their devices'"}.`;
 }

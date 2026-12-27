@@ -129,6 +129,8 @@ export interface FieldChoice {
   now: string;
   /** The item it's of, where its group folds by item (a plant's fields, v0.8 E334): its tag. */
   of?: string;
+  /** What that item is, after its tag on its fold (a plant's description, v0.9 E498: *U1-21 • Supply fan*). */
+  ofSays?: string;
   /** A conductor's colour code (v0.8 E348): its line shows the colour as a swatch beside its name. */
   colour?: string;
 }
@@ -160,7 +162,7 @@ export function fieldChoices(project: FieldProject & Pick<Project, "project">, a
     ["network", "network and address"],
   ];
   const plant: FieldChoice[] = project.plant.flatMap((p) =>
-    PLANT.map(([k, name]) => ({ field: `{plant:${p.id}.${k}}`, name: `${plantLabel(p)} ${name}`, now: now(`{plant:${p.id}.${k}}`), of: plantLabel(p) })),
+    PLANT.map(([k, name]) => ({ field: `{plant:${p.id}.${k}}`, name: `${plantLabel(p)} ${name}`, now: now(`{plant:${p.id}.${k}}`), of: plantLabel(p), ...(p.description?.trim() ? { ofSays: p.description.trim() } : {}) })),
   );
   const nets: FieldChoice[] = (project.networks ?? []).map((n) => ({ field: `{network:${n.id}}`, name: n.name, now: networkLine(n) }));
   const sups: FieldChoice[] = (project.distributions ?? []).map((d) => ({
@@ -209,6 +211,8 @@ export const DRAFTING_CHARACTERS: { char: string; name: string }[] = [
   { char: "⏾", name: "Sleep" },
   { char: "¬", name: "Not" },
   { char: "Ø", name: "Diameter" },
+  // v0.9 E499: the diameter sign beside Ø, which stays.
+  { char: "⌀", name: "Diameter sign" },
   { char: "±", name: "Plus or minus" },
   { char: "²", name: "Squared" },
   { char: "³", name: "Cubed" },
@@ -220,4 +224,13 @@ export const DRAFTING_CHARACTERS: { char: string; name: string }[] = [
   { char: "→", name: "Arrow" },
   { char: "×", name: "Times" },
   { char: "½", name: "Half" },
+  // v0.9 E499 (as drafted). osifont has № • ⌀; the rest print in the system's symbol font, as ⏚, ∿ and → do.
+  { char: "℃", name: "Degree Celsius" },
+  { char: "№", name: "Numero" },
+  { char: "•", name: "Bullet" },
+  { char: "✓", name: "Tick" },
+  { char: "✕", name: "Cross" },
+  { char: "↯", name: "Electric shock" },
+  { char: "⊛", name: "Circled asterisk" },
+  ...["①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨"].map((char, i) => ({ char, name: `Circled ${i + 1}` })),
 ];

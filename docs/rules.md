@@ -60,6 +60,7 @@ Settled, and not to creep back.
 - **R25. No chain stubs on a module view** (E144).
 - **R26. A panel switch stays a contact** with *Operated by*, not a part of its own (E3, looked at and left).
 - **R27. A motor's phase rotation isn't checked** (E124). A reversing starter swaps two phases on purpose, and which way a motor turns is found at commissioning. A line missing, or two terminals on one line, is checked.
+- **R57. A part's setup isn't held to what one maker makes** (v0.9 E562, ruled 26 Dec 2026, 23:18). A finish, a cover or a colour one maker's range lacks stays offered, so the bill can be right for another's, as procurement may buy another make; it's drawn as set, odd though it may look. Nothing refuses a setting on that ground: an earth block keeps its *Colour* and *Flash cover*, a fused block its flash cover.
 
 ## D. Drawing
 
@@ -102,7 +103,7 @@ Settled, and not to creep back.
   - *Waiting* (E203)
   - *Schedules*, Design's, in place of *Points schedule* (E282)
   - *Add terminal* (E277)
-  - *Take the device's* for a part (E291), and the settings a device gives its part: *Timing*, *Maker's function code*, *Auxiliary poles NO* and *NC*, *Positions*, ~~*Changeover*~~ (struck by E363: *Positions table* in its place), *Lamp test terminal (T)*, *Safety isolating*, *Rating*, *Thread* (E291)
+  - *Take the device's* for a part (E291), and the settings a device gives its part: *Timing*, *Maker's function code*, *Auxiliary poles NO* and *NC*, *Positions*, ~~*Changeover*~~ (struck by E363: *Positions table* in its place), ~~*Lamp test terminal (T)*~~ (*Test terminal (T)* in its place, its device's chip *Test terminal*, v0.9 E494), *Safety isolating*, *Rating*, *Thread* (E291)
   - *Set in the field (multifunction)*, a timer device's empty *Timing* (E319); *Door cut-out* on a door device's device, and *From its device* (E297); a door device's *Legend plate* block (E307); *Fields* and *Characters*, the picker's two parts (E306); ~~*Levels*, *Conductor size*, *End plate*, *End clamp* and *Marker carrier*; *Terminals…*, *Terminal strip X1*, *Change device to…*, *Ends and markers*, *Terminal devices* and *On the bill of materials* in a strip's window; *Built of* in Layout (E316)~~ (struck by v0.9 E397: terminal devices and the strip window went; *End plate* stays, as a strip's piece worked out, and *End bracket* is in *End clamp*'s place); *Terminal markers* (E317); *Every kind*, *Left to place*, *All*, *By tag*, *By label*, *By sheet*, *Largest first*, *placed ✓*, *picked up* and *next with Alt* in Place parts (E315)
   - *SPARE* (E144, E154)
   - *Auto*, *Across*, *Along*, a wire's *Number* (E238)
@@ -140,7 +141,8 @@ Settled, and not to creep back.
   - **Alt, the alternative:** placing in Draft, Alt and a click places and keeps placing; placing on a layout, Alt and a click places and picks up the next; Alt and a drag pulls a coil's tag out of its box; in Simulate, Alt and a click latches a push button, leaves a contactor in and flags a timer at once; dragging on a layout, Alt turns the helpers off (no guides or distances, no butting on a rail, no snap midway). Alt on its own stays on the sheet.
   - **Shift, the bigger step:** the arrow keys (Draft 2 units, a layout 5 mm) and scrolling in a number box (ten steps).
   - **Ctrl and Alt together** where both apply: a layout drag in 1 mm steps with the helpers off.
-  - **Right-click:** Panel's align and distribute menu, the only right-click menu.
+  - ~~**Right-click:** Panel's align and distribute menu, the only right-click menu.~~ *Reworded by v0.9 E497, 27 Dec 2026 (v0.9.x14): Draft and Annotate have a menu for what's under the pointer.*
+  - **Right-click:** in Draft and Annotate, a menu for what's under the pointer (a part, a wire, several picked, the sheet), each item with its key, read from this table, so the menu teaches them (v0.9 E497); in Panel, its align and distribute menu.
   - **Esc:** cancel, then close the top window, then clear the selection.
 - **R47. The interface's colours come from one palette; a component's style writes none in place. The sheet isn't themed** (E260, 10 Dec 2026). The palette (`src/web/palette.css`) names about thirty colours (29 with E288's filled button and its text), and each theme is one set of values for those names, Dark's read from Dark+ (E288); a test fails where a component's style writes a colour of its own. Paper, ink, Colour check's and Simulate's colours are the drawing's, not the theme's (R22), and print and PDF are white paper and black ink whatever the theme.
 

@@ -66,12 +66,17 @@
     slideStrip,
     moveStripToRail,
     takeStripOff,
+    rotateElements,
+    setFlip,
+    deleteElements,
+    deleteSegments,
+    setConductorNumber,
   } from "../../core/ops";
   import { builtExtent, placedStrips, stripItem, stripOnto, type PlacedStrip } from "../../core/strips";
   import { paperColour, settings } from "../settings.svelte";
   import { goneOn, goneText } from "../../core/modules";
   import { isGone } from "../../core/terminals";
-  import { benchOf, canRotate, codeRects, endNameRects, getSymbol, isBar, isTimerCoil, labelBlockRect, ratingBlockRect, tagBlockRect, localGeometry, defaultParams, formatPoints, nearestOnOutline, outlinePoint, partPoints, terminalBox, viewLayout, terminalPoint, textBounds, PLANT, type Geometry } from "../../core/symbols";
+  import { benchOf, canFlip, canRotate, turnsOf, codeRects, endNameRects, getSymbol, isBar, isTimerCoil, labelBlockRect, ratingBlockRect, tagBlockRect, localGeometry, defaultParams, formatPoints, nearestOnOutline, outlinePoint, partPoints, terminalBox, viewLayout, terminalPoint, textBounds, PLANT, type Geometry } from "../../core/symbols";
   import { otherSection } from "../../core/modules";
   import { carryingPins, deadPins, isInputForm, parsePointRef, pointRef } from "../../core/points";
   import { flowOnPage } from "../../core/flow";
@@ -107,7 +112,9 @@
   import { elementTexts } from "../../core/tags";
   import { snapGuides, type Guide } from "../../core/snapguides";
   import { levelAcross, panelPicture, type PlacedSurface } from "../../core/panelview";
-  import { alignGaItems, distributeGaItems, type AlignHow } from "../../core/align";
+  import { alignElements, alignGaItems, distributeGaItems, type AlignHow } from "../../core/align";
+  import { sheetMenu, type MenuFacts, type SheetMenuItem } from "../sheetmenu";
+  import { pasteHeld } from "../copying";
   import { withElementIndex } from "../../core/elementindex";
   import { routePage } from "../../core/routing";
   import { stampTemplate } from "../../core/templates";
@@ -122,9 +129,10 @@
   import { getAvoid } from "../avoid";
   import { isTyping } from "../typing";
   import type { Simulator } from "../sim.svelte";
-  import { contactRows, contactTableAt, contactTableRect, contactTableRowAt, contactTableW, isMaster, isSlave, linkedTarget } from "../../core/xref";
+  import { contactRows, contactTableAt, contactTableRect, contactTableRowAt, contactTableW, isMaster, isSlave, linkedTarget, partnerOf } from "../../core/xref";
   import Sheet from "./Sheet.svelte";
   import ElementView from "./ElementView.svelte";
+  import { dismiss } from "../dismiss";
   import { lampGlow } from "../lamps";
   import { liveColours } from "../livecolours";
 
@@ -1114,6 +1122,98 @@
       held = run(p);
     });
     if (held) editor.flash(`${held === 1 ? "A device on a rail" : `${held} devices on rails`} moved along ${held === 1 ? "its rail" : "their rails"} only`);
+  }
+
+  /**
+   * The sheet's right-click menu (v0.9 E497, ruled 21:40), in Draft and Annotate: a short menu for what was under the
+   * pointer, each item with its key. What it's about is picked as it opens, as a click would pick it.
+   */
+  let sheetMenuAt: { x: number; y: number; items: SheetMenuItem[]; el?: string; seg?: string } | null = $state(null);
+  /** A wire's link end on another sheet: the partner of a link end at either of its ends. */
+  function wireOtherEnd(seg: Segment): string | undefined {
+    for (const ref of [seg.from, seg.to]) {
+      const el = page.elements.find((x) => x.id === ref[0]);
+      const partner = el && el.symbol === "link" ? partnerOf(editor.project, el) : null;
+      if (partner) return partner.el.id;
+    }
+    return undefined;
+  }
+  /** A part's device, as Properties' *Go to device* has it: its own, or its plant's for a plant or module view. */
+  const deviceOf = (el: Element): string | undefined => (el.symbol === "plant-view" ? editor.project.plant.find((x) => x.id === el.params.plant)?.device : el.device);
+  function openSheetMenu(e: MouseEvent, pt: Vec) {
+    const el = hitBody(pt) ?? hitElement(pt);
+    const w = el ? null : hitWire(pt);
+    const sel = editor.selection;
+    let f: MenuFacts;
+    if ((el && sel.includes(el.id) && sel.length > 1) || (w && sel.includes(w.seg.id) && sel.length > 1)) f = { on: "several" };
+    else if (el) {
+      editor.selection = [el.id];
+      f = { on: "part", hasDevice: !!deviceOf(el), turns: canRotate(el) && turnsOf(el.symbol).length > 1, flips: canFlip(el), inTable: true, otherEnd: el.symbol === "link" && !!partnerOf(editor.project, el) };
+    } else if (w) {
+      editor.selection = [w.seg.id];
+      const cond = editor.project.conductors.find((c) => c.id === w.seg.conductor);
+      f = { on: "wire", numberFixed: !!cond?.locked, otherEnd: !!wireOtherEnd(w.seg) };
+    } else f = { on: "sheet" };
+    sheetMenuAt = { x: e.clientX, y: e.clientY, items: sheetMenu(f), ...(el ? { el: el.id } : {}), ...(w ? { seg: w.seg.id } : {}) };
+  }
+  /** A menu item picked: done as its key or its button does it, one undo. */
+  function sheetMenuDo(id: SheetMenuItem["id"]) {
+    const m = sheetMenuAt;
+    sheetMenuAt = null;
+    if (!m) return;
+    const pageId = editor.pageId;
+    const el = m.el ? page.elements.find((x) => x.id === m.el) : undefined;
+    const seg = m.seg ? page.segments.find((x) => x.id === m.seg) : undefined;
+    const ids = editor.selection.filter((x) => page.elements.some((e) => e.id === x));
+    const segIds = editor.selection.filter((x) => page.segments.some((g) => g.id === x));
+    if (id.startsWith("align:")) return void editor.apply((p) => alignElements(p, pageId, ids, id.slice(6) as AlignHow, editor.pickedByBox));
+    switch (id) {
+      case "props":
+        if (el) editor.selection = [el.id];
+        editor.propsAsk++;
+        return;
+      case "device": {
+        const d = el && deviceOf(el);
+        if (d) editor.goToDevice(d);
+        return;
+      }
+      case "otherEnd": {
+        const to = el && el.symbol === "link" ? partnerOf(editor.project, el)?.el.id : seg ? wireOtherEnd(seg) : undefined;
+        if (to) editor.goTo(to);
+        return;
+      }
+      case "rotate":
+        return void (ids.length && editor.apply((p) => rotateElements(p, pageId, ids)));
+      case "flip":
+        return void (el && editor.apply((p) => setFlip(p, pageId, [el.id], !el.flip)));
+      case "copy":
+        // As Ctrl+C does it: the page's own copy, so whichever was copied last is what's pasted (v0.9 E230).
+        document.execCommand("copy");
+        return;
+      case "delete":
+        editor.apply((p) => {
+          deleteSegments(p, pageId, segIds);
+          deleteElements(p, pageId, ids);
+        });
+        editor.selection = [];
+        return;
+      case "table":
+        if (el) editor.showInTable(el.id);
+        return;
+      case "fixNumber":
+      case "unfixNumber": {
+        const cond = seg && editor.project.conductors.find((c) => c.id === seg.conductor);
+        if (cond) editor.apply((p) => setConductorNumber(p, cond.id, cond.number, id === "fixNumber"));
+        return;
+      }
+      case "paste":
+        return pasteHeld(editor);
+      case "all":
+        return editor.selectAll();
+      case "chars":
+        editor.open.chars = true;
+        return;
+    }
   }
 
   /** Trunking's first click (v0.8 E194): where the run starts; the next click ends it. */
@@ -3370,9 +3470,12 @@
   onpointerleave={() => (pointer = null)}
   oncontextmenu={(e) => {
     e.preventDefault();
+    sheetMenuAt = null;
     // Layout's right-click menu (v0.8 E199): align and distribute what's selected.
     const own = (page.gaItems ?? []).filter((i) => editor.selection.includes(i.id) && !i.dim);
     ctxMenu = editor.onLayout && own.length >= 2 ? { x: e.clientX, y: e.clientY, n: own.length } : null;
+    // Draft's and Annotate's (v0.9 E497): a menu for what's under the pointer. Not while Simulate runs, nor in Panel.
+    if (!editor.onLayout && !page.ga && !sim && !live && (bench === "draft" || bench === "annotate")) openSheetMenu(e, toUnits(e));
   }}
   role="application"
   aria-label="Drawing canvas"
@@ -3890,6 +3993,18 @@
   </div>
   <div class="ctx-veil" role="presentation" onpointerdown={() => (ctxMenu = null)} oncontextmenu={(e) => { e.preventDefault(); ctxMenu = null; }}></div>
 {/if}
+{#if sheetMenuAt}
+  <!-- The sheet's right-click menu (v0.9 E497): what was under the pointer, each item with its key; a click anywhere else
+       or Esc closes it, Esc taken by the menu alone, so what's picked stays picked. -->
+  <div class="ctx-menu sheet-menu" style:left="{Math.max(4, Math.min(sheetMenuAt.x, window.innerWidth - 260))}px" style:top="{Math.max(4, Math.min(sheetMenuAt.y, window.innerHeight - 16 - sheetMenuAt.items.length * 27))}px" role="menu" use:dismiss={{ isOpen: () => !!sheetMenuAt, close: () => (sheetMenuAt = null) }}>
+    {#each sheetMenuAt.items as it (it.id)}
+      {#if it.sep && it !== sheetMenuAt.items[0]}<hr />{/if}
+      {#if it.head}<span class="ctx-head">{it.head}</span>{/if}
+      <button role="menuitem" class:sub={it.id.startsWith("align:")} onclick={() => sheetMenuDo(it.id)}><span>{it.label}</span>{#if it.key}<kbd>{it.key}</kbd>{/if}</button>
+    {/each}
+  </div>
+  <div class="ctx-veil" role="presentation" onpointerdown={() => (sheetMenuAt = null)} oncontextmenu={(e) => { e.preventDefault(); sheetMenuAt = null; }}></div>
+{/if}
   {#if gapEdit}
     <!-- A distance typed (v0.8 E216): Enter moves the item so the gap is this, Esc leaves it. -->
     <!-- svelte-ignore a11y_autofocus -->
@@ -3932,6 +4047,25 @@
   }
   .ctx-menu button:hover {
     background: var(--picked);
+  }
+  /* The sheet's menu (v0.9 E497): each item's key at its right, as a key; Align's six under its heading. */
+  .sheet-menu button {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    justify-content: space-between;
+  }
+  .sheet-menu button.sub {
+    padding-left: 22px;
+  }
+  .sheet-menu kbd {
+    font-size: 11px;
+    color: var(--text-3);
+  }
+  .ctx-head {
+    padding: 2px 12px;
+    font-size: 11px;
+    color: var(--text-3);
   }
   .ctx-menu hr {
     border: none;

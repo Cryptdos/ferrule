@@ -895,7 +895,7 @@ const FIELD_LABEL: Record<string, string> = {
   mainNc: "Normally closed main poles",
   positions: "Positions",
   made: "Positions table",
-  testPin: "Lamp test terminal (T)",
+  testPin: "Test terminal (T)",
   safety: "Safety isolating",
   thread: "Thread",
   comms: "Network",

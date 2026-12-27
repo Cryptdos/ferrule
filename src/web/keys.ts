@@ -60,7 +60,9 @@ export type KeyContext =
   /** A strip on its rail on Panel (v0.9 E410). */
   | "layout-strip"
   /** A grid holding the keyboard (v0.9 E419's, the plant's; the network's, E420; Schedules', E424; the Table's, E425). */
-  | "grid";
+  | "grid"
+  /** The sheet's right-click menu (v0.9 E497): its items' keys, shown on the menu, never in the hint box. */
+  | "menu";
 
 type Mod = "shift" | "ctrl" | "alt";
 
@@ -182,6 +184,13 @@ export const KEYS = [
   { id: "grid-add", on: ["grid"], key: "Ctrl+click", does: "pick another range as well", mods: ["ctrl"] },
   // A schedule, read only (v0.9 E424): what's picked copied for a spreadsheet, its column heads first.
   { id: "grid-copy-heads", on: ["grid"], key: "Ctrl+C", does: "copy, with the column heads" },
+  // The sheet's right-click menu (v0.9 E497): what's under the pointer, each item with its key, so the menu teaches them.
+  { id: "menu-open", bench: ["draft", "annotate"], on: ["sheet"], key: "Right-click", does: "a menu for what's under the pointer, each item with its key" },
+  { id: "menu-rotate", bench: ["draft", "annotate"], on: ["menu"], key: "R", does: "turn it" },
+  { id: "menu-copy", bench: ["draft", "annotate"], on: ["menu"], key: "Ctrl+C", does: "copy what's picked" },
+  { id: "menu-paste", bench: ["draft", "annotate"], on: ["menu"], key: "Ctrl+V", does: "paste what was copied" },
+  { id: "menu-delete", bench: ["draft", "annotate"], on: ["menu"], key: "Del", does: "delete what's picked" },
+  { id: "menu-all", bench: ["draft", "annotate"], on: ["menu"], key: "Ctrl+A", does: "pick everything the workbench edits" },
 ] as const satisfies readonly KeyRow[];
 
 export type KeyId = (typeof KEYS)[number]["id"];

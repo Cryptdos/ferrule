@@ -728,12 +728,8 @@
       void editor.saveNow();
     } else if (ctrl && e.key.toLowerCase() === "a") {
       e.preventDefault();
-      // Everything this workbench edits.
-      const bench = editor.mode === "annotate" ? "annotate" : "draft";
-      editor.selection = [
-        ...editor.page.elements.filter((el) => el.symbol !== "junction" && benchOf(el) === bench).map((el) => el.id),
-        ...(bench === "draft" ? editor.page.segments.map((s) => s.id) : editor.page.sections.map((s) => s.id)),
-      ];
+      // Everything this workbench edits (the sheet menu's *Select all* the same, v0.9 E497).
+      editor.selectAll();
     } else if (ctrl && e.key.toLowerCase() === "d") {
       e.preventDefault();
       if (!ids.length) return;
@@ -1027,7 +1023,7 @@
         </FloatBox>
       {/if}
     {:else if editor.selection.length || editor.sheetSettings}
-      <FloatBox title={editor.selection.length ? "Properties" : "Sheet"} store="props" onclose={closeProps}>
+      <FloatBox title={editor.selection.length ? "Properties" : "Sheet"} store="props" ask={editor.propsAsk} onclose={closeProps}>
         {#if editor.selection.length}<Props {editor} {sim} />{:else}<SheetProps {editor} />{/if}
       </FloatBox>
     {/if}

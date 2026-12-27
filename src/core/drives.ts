@@ -48,7 +48,7 @@ export const DRIVES: Drive[] = [
   { field: "positions", param: "positions", label: "Positions", kinds: ["selector"], symbols: ["selector"], terminals: true, type: "select", options: [{ value: "2", label: "2" }, { value: "3", label: "3" }, { value: "4", label: "4" }] },
   // Its positions table (v0.8 E363), a pole each: in place of *Changeover*.
   { field: "made", param: "made", label: "Positions table", kinds: ["selector"], symbols: ["selector"], terminals: true, type: "text" },
-  { field: "testPin", param: "testPin", label: "Lamp test terminal (T)", kinds: ["lamp"], symbols: ["lamp"], terminals: true, type: "bool" },
+  { field: "testPin", param: "testPin", label: "Test terminal (T)", kinds: ["lamp"], symbols: ["lamp"], terminals: true, type: "bool" },
   { field: "ways", param: "terminals", label: "Terminals", kinds: ["connBlock"], symbols: ["connector-block"], terminals: true, type: "number", min: 2, max: 24 },
   { field: "ways", param: "ways", label: "Ways", kinds: ["plugSocket"], symbols: ["plug-socket"], terminals: true, type: "number", min: 1, max: 12 },
   { field: "safety", param: "safety", label: "Safety isolating", kinds: ["transformer"], symbols: ["transformer"], terminals: false, type: "bool" },
@@ -164,7 +164,7 @@ interface DeviceChip {
   unset: boolean;
 }
 
-const CHIP_LABEL: Partial<Record<Drive["field"], string>> = { aux: "Aux NO", auxNc: "Aux NC", testPin: "Lamp test", safety: "Safety isolating", code: "Code" };
+const CHIP_LABEL: Partial<Record<Drive["field"], string>> = { aux: "Aux NO", auxNc: "Aux NC", testPin: "Test terminal", safety: "Safety isolating", code: "Code" };
 
 /**
  * What a device's row and page heading show (v0.8 E290): its kind's figures (E125), amber where one Simulate reads

@@ -426,6 +426,26 @@ export class Editor {
       { tone: "error", heading: fresh.length === 1 ? "New error" : `${fresh.length} new errors`, ...(sheet ? { sheet: `Sheet ${sheet}` } : {}), timed: true },
     );
   }
+  /** A part to show in the Table as it opens (v0.9 E497's *Show in Table*): its id, taken as the Table shows it. */
+  tableFocus: string | null = $state(null);
+  /** *Show in Table* (v0.9 E497): the Table opened on a part, its kind listed and its row picked. */
+  showInTable(id: string): void {
+    this.tableFocus = id;
+    this.open.table = true;
+  }
+  /** Everything this workbench edits on the open sheet picked (Ctrl+A; the sheet menu's *Select all*, v0.9 E497). */
+  selectAll(): void {
+    const bench = this.mode === "annotate" ? "annotate" : "draft";
+    const page = this.page;
+    this.selection = [...page.elements.filter((el) => el.symbol !== "junction" && benchOf(el) === bench).map((el) => el.id), ...(bench === "draft" ? page.segments.map((s) => s.id) : page.sections.map((s) => s.id))];
+  }
+  /** A finding to show when the Check window opens (v0.9 E495): its key, taken as the window shows it. */
+  checkFocus: string | null = $state(null);
+  /** A finding's ↗ in Properties (v0.9 E495): the Check window opened on it, its heading open and it lit. */
+  showInCheck(f: Finding): void {
+    this.checkFocus = findingKey(f);
+    this.open.checks = true;
+  }
   /** The Check window closed (v0.8 E242): what it showed under *New* goes to its groups. */
   checksClosed(): void {
     this.seenFindings = new Set(this.findings.map(findingKey));

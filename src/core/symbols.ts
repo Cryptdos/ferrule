@@ -1453,7 +1453,7 @@ const SYMBOLS: SymbolDef[] = [
         options: LAMP_COLOURS.map((c) => ({ value: c.code, label: `${c.code} ${c.name}` })),
         default: "Wh",
       },
-      { key: "testPin", label: "Lamp test terminal (T)", type: "bool", default: false },
+      { key: "testPin", label: "Test terminal (T)", type: "bool", default: false },
       // Its test feed (v0.8 E142), Wired or From a rail: set in Properties (a rail's conductor picked from a list).
       { key: "testRail", label: "Test feed", type: "text", default: "", hidden: true },
     ],

@@ -9,8 +9,8 @@
    * in the pane, with *Reset* where it's set here (v0.9 E437; ■ and □ at the right before it); several picked,
    * *(mixed)* where they differ.
    */
-  import type { Snippet } from "svelte";
-  import { gridCategories, gridSearch, gridSorted, optionLabel, type GridMark, type GridOption, type GridRow, optionGroups } from "../../core/grid";
+  import { tick, type Snippet } from "svelte";
+  import { gridCategories, gridSearch, gridSorted, helpMost, optionLabel, type GridMark, type GridOption, type GridRow, optionGroups } from "../../core/grid";
   import { keepIn, popAt } from "../popat";
   import { portal } from "../portal";
   import { dismiss } from "../dismiss";
@@ -82,6 +82,31 @@
   const ordered = $derived(byName ? gridSorted(shown) : shown);
   const cats = $derived(byName ? [] : gridCategories(ordered));
   const pickedRow = $derived(rows.find((r) => r.id === picked) ?? null);
+  /**
+   * The picked row kept in view as the help under the grid grows to its words (v0.9 E496: a long help, an MCB's *Style*,
+   * grew up over the rows and covered the row being set): after the pane changes, the body scrolls the row back into view.
+   */
+  let bodyEl: HTMLDivElement | undefined = $state();
+  /** The grid's height, for its help's most: a third of it (v0.9 E496). */
+  let gridEl: HTMLDivElement | undefined = $state();
+  let gridH = $state(0);
+  $effect(() => {
+    if (!gridEl || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => (gridH = gridEl?.clientHeight ?? 0));
+    ro.observe(gridEl);
+    return () => ro.disconnect();
+  });
+  const whyMost = $derived(helpMost(gridH));
+  $effect(() => {
+    void pickedRow?.why;
+    void pickedRow?.value;
+    if (!picked || !bodyEl) return;
+    const id = picked;
+    void tick().then(() => {
+      const el = bodyEl?.querySelector<HTMLElement>(`.row.picked`);
+      if (el && id === picked) el.scrollIntoView({ block: "nearest" });
+    });
+  });
 
   /**
    * Where a row's setting is (v0.9 E437, ruled 15:37: the squares at a row's right went): from elsewhere (its device, its
@@ -378,7 +403,7 @@
   {/if}
 {/snippet}
 
-<div class="grid" role="grid" aria-label={label} use:dismiss={{ isOpen: () => !!swOpen, close: () => (swOpen = ""), also: () => [swList] }}>
+<div class="grid" bind:this={gridEl} role="grid" aria-label={label} use:dismiss={{ isOpen: () => !!swOpen, close: () => (swOpen = ""), also: () => [swList] }}>
   {#if of}
     <select class="of" value={of.value} aria-label="What it's of" onchange={(e) => onstep?.(e.currentTarget.value)}>
       {#each of.options as o (o.value)}<option value={o.value}>{o.label}</option>{/each}
@@ -392,7 +417,7 @@
   {#if marks.length}
     <div class="marks">{#each marks as m (m.mark + m.why)}<span class="pill {m.mark}" title={m.why}>{m.mark}{m.mark === "exotic" ? " · usually to order" : ""}</span>{/each}</div>
   {/if}
-  <div class="body">
+  <div class="body" bind:this={bodyEl}>
     {#if byName}
       {#each ordered as r (r.id)}{@render row(r)}{/each}
     {:else}
@@ -412,7 +437,7 @@
     {/if}
     {#if !ordered.length}<p class="none">Nothing matches.</p>{/if}
   </div>
-  <div class="why" aria-live="polite">
+  <div class="why" aria-live="polite" style:max-height="{whyMost}px" style:min-height="{Math.min(64, whyMost)}px">
     {#if refused && pickedRow && refused.id === pickedRow.id}
       <strong>{pickedRow.label}</strong>
       <p class="refused">{refused.why}</p>
@@ -1038,11 +1063,11 @@
     padding: 8px;
     color: var(--text-3);
   }
+  /* A third of the grid's height at most, its words scrolling inside it (v0.9 E496): it grew to its words, up over the rows. */
   .why {
+    flex: none;
     border-top: 1px solid var(--line);
     padding: 6px 8px;
-    min-height: 64px;
-    max-height: 110px;
     overflow: auto;
   }
   .why p {
