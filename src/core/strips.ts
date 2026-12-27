@@ -101,18 +101,18 @@ export function stripSettingsOf(project: Pick<Project, "strips" | "groupMarkers"
 }
 
 /**
- * A block's size, connection and colour: its own, else its strip's (■ set on the block, □ its strip's); a fused block's
- * colour its own, else black (v0.9 E481).
+ * A block's size, connection and colour: its own, else its strip's (■ set on the block, □ its strip's); a single-level
+ * fused block's colour its own, else black (v0.9 E481, E561).
  */
 export function blockSetup(project: Pick<Project, "strips" | "groupMarkers">, strip: string, b: Pick<TermBlock, "size" | "connection" | "colour"> & { levels?: TermBlock["levels"] }): { size: number; connection: TermConnection; colour: string } {
   const s = stripSettingsOf(project, strip);
   // An earth block is green and yellow by its function, whatever colour it's given (C7): its colour isn't the designer's.
-  // A fused block is black by its function unless its own colour is set (v0.9 E481): its strip's colour doesn't reach it.
+  // A single-level fused block is black by its function unless its own colour is set (v0.9 E481, E561): its strip's colour doesn't reach it.
   const byFn = fnColour(b.levels ?? []);
   return { size: termSize(b.size ?? s.size), connection: b.connection ?? s.connection, colour: byFn === "GnYe" ? byFn : (b.colour ?? byFn ?? s.colour) };
 }
 
-/** The colour a block takes where its own isn't set (v0.9 E481): black for a fused block, else its strip's. */
+/** The colour a block takes where its own isn't set (v0.9 E481, E561): black for a single-level fused block, else its strip's. */
 export function blockColourStart(project: Pick<Project, "strips" | "groupMarkers">, strip: string, b: Pick<TermBlock, "levels">): string {
   return fnColour(b.levels) ?? stripSettingsOf(project, strip).colour;
 }
@@ -123,12 +123,16 @@ export function blockColourStart(project: Pick<Project, "strips" | "groupMarkers
  */
 export const blockMarked = (b: Pick<TermBlock, "levels" | "marker">): boolean => b.marker ?? !(b.levels.length > 0 && b.levels.every((l) => l.fn === "earth"));
 
-/** A block's width along its rail, mm (v0.9 E399): its connection's and size's, a fused level's body where that's wider. */
+/**
+ * A block's width along its rail, mm (v0.9 E399): its connection's and size's, a single-level fused block's body where
+ * that's wider. A block of levels with a fused level is its body's width, its fuse an add-on on its top (v0.9 E561: the
+ * fused row's 8 mm was taken for it, a 4 mm² screw one being 6.1).
+ */
 export function blockWidth(project: Pick<Project, "strips" | "groupMarkers" | "layoutRules">, strip: string, b: Pick<TermBlock, "size" | "connection" | "colour" | "levels">): number {
   const f = termFigures(project);
   const { size, connection } = blockSetup(project, strip, b);
   const w = f.width[connection][sizeKey(size)] ?? 5.1;
-  const fused = b.levels.some((l) => l.fn === "fuse") ? (f.fusedWidth[connection][sizeKey(size)] ?? w) : w;
+  const fused = b.levels.length === 1 && b.levels[0]!.fn === "fuse" ? (f.fusedWidth[connection][sizeKey(size)] ?? w) : w;
   return Math.max(w, fused);
 }
 
@@ -164,7 +168,7 @@ export function blockProfile(project: Pick<Project, "strips" | "groupMarkers" | 
   const sw = b.levels.some((l) => switchable(l.fn));
   const fuse = n === 1 && b.levels[0]?.fn === "fuse";
   const conns = b.levels.map((l) => (l.conns === 3 ? `3${l.twoOn ?? "field"}` : String(l.conns ?? 2))).join(",");
-  const outline = profileOf(bodyOf(connection, n, blockHeight(project, strip, b), sw, fuse)).map(([y, z]) => `${y.toFixed(1)},${z.toFixed(1)}`).join(" ");
+  const outline = profileOf(bodyOf(connection, n, blockHeight(project, strip, b), sw, fuse, n > 1 && b.levels.some((l) => l.fn === "fuse"))).map(([y, z]) => `${y.toFixed(1)},${z.toFixed(1)}`).join(" ");
   return `${outline}|${conns}`;
 }
 

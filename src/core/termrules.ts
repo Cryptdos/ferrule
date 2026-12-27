@@ -209,12 +209,14 @@ export interface TermMark {
 
 /**
  * A block's colour by its function, where it has one (v0.9 E481, ruled 19:02, turning round part of C7): an earth
- * block's green and yellow, whatever it's given; a block with a fused level black, unless its own colour is set, its
- * strip's not reaching it. Neither is the designer's choice, so neither is *exotic*.
+ * block's green and yellow, whatever it's given; a single-level fused block black, its fuse in its body, unless its own
+ * colour is set, its strip's not reaching it. Neither is the designer's choice, so neither is *exotic*. A block of two
+ * or three levels with a fused level is its strip's colour, its fuse a black add-on on its top (v0.9 E561, turning round
+ * part of E481: any block with a fused level was black all over).
  */
 export function fnColour(levels: readonly { fn: TermFn }[]): "GnYe" | "Bk" | undefined {
   if (levels.length && levels.every((l) => l.fn === "earth")) return "GnYe";
-  return levels.some((l) => l.fn === "fuse") ? "Bk" : undefined;
+  return levels.length === 1 && levels[0]!.fn === "fuse" ? "Bk" : undefined;
 }
 
 /**

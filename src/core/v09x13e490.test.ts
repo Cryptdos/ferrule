@@ -32,11 +32,12 @@ describe("v0.9 E490: shown wherever a block is named", () => {
   test("the Terminals window: each block's row has its code, and its words for the hover; its page says both, read only", () => {
     const x31 = strip(ks, "X31");
     const rows = tableRows(ks, x31).filter((r) => r.kind === "block");
-    expect(rows.map((r) => r.code)).toEqual(["P-1L-3C-2.5-FT-BE", "P-1L-4C-2.5-FT-BE", "P-1L-3C-2.5-DI-BE", "P-2L-2C-2.5-FT/FT-BE", "P-2L-2C-4-FT/FT-BE", "P-2L-2C-2.5-DI/FT-BE", "P-2L-2C-2.5-FU/FT-BK", "P-3L-2C-2.5-FT/FT/FT-BE", "P-2L-2C-4-DI/FT+PE-BE"]);
+    expect(rows.map((r) => r.code)).toEqual(["P-1L-3C-2.5-FT-BE", "P-1L-4C-2.5-FT-BE", "P-1L-3C-2.5-DI-BE", "P-2L-2C-2.5-FT/FT-BE", "P-2L-2C-4-FT/FT-BE", "P-2L-2C-2.5-DI/FT-BE", "P-2L-2C-2.5-FU/FT-BE", "P-3L-2C-2.5-FT/FT/FT-BE", "P-2L-2C-4-DI/FT+PE-BE"]);
     expect(rows[0]!.words).toBe("Push-in feed-through, 3 connections, two on the field side, 2.5 mm², beige");
     const page = blockRows(ks, x31, stripBlocks(x31.rs)[6]!, 1);
-    expect(page.find((r) => r.id === "code")).toMatchObject({ value: "P-2L-2C-2.5-FU/FT-BK", editor: { kind: "read" }, category: "The block it comes to" });
-    expect(page.find((r) => r.id === "words")).toMatchObject({ value: "Push-in fused / feed-through, 2.5 mm², black", editor: { kind: "read" } });
+    expect(page.find((r) => r.id === "code")).toMatchObject({ value: "P-2L-2C-2.5-FU/FT-BE", editor: { kind: "read" }, category: "The block it comes to" });
+    // Beige since v0.9 E561: a fused block of levels is its strip's colour, its fuse an add-on on its top.
+    expect(page.find((r) => r.id === "words")).toMatchObject({ value: "Push-in fused / feed-through, 2.5 mm², beige", editor: { kind: "read" } });
     const win = readFileSync(new URL("../web/components/TerminalsWindow.svelte", import.meta.url), "utf8");
     // Onto the next line whole where the column's narrow: a break before it, the chip itself unbroken.
     expect(win).toContain(`{#if r.code}<wbr /><span class="code" title="{r.words} (v0.9 E490: its short code, worked out from its setup)">{r.code}</span>{/if}`);
