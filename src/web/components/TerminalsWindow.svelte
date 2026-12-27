@@ -13,6 +13,7 @@
   import { ctrlHeld, held } from "../keys";
   import Icon from "./Icon.svelte";
   import Modal from "./Modal.svelte";
+  import { dismiss } from "../dismiss";
   import PropGrid from "./PropGrid.svelte";
   import TermRail from "./TermRail.svelte";
   import TermRail3d from "./TermRail3d.svelte";
@@ -246,7 +247,9 @@
           .filter((it) => it.kind === "rail")
           .map((r) => {
             const v = railView(project, pg, r);
-            return { page: pg.id, rail: r.id, n: railNumber(pg, r), label: `Rail ${railNumber(pg, r)} · ${Math.round(v.free.reduce((a, f) => a + f.to - f.from, 0))} mm free` };
+            const room = Math.round(v.free.reduce((a, f) => a + f.to - f.from, 0));
+            // Its surface's name with it in the bar's select (v0.9 E544, E550): *Backplate C1, Rail 1 • 20 mm free*.
+            return { page: pg.id, rail: r.id, n: railNumber(pg, r), label: `Rail ${railNumber(pg, r)} · ${room} mm free`, long: `${surfaceName(project, pg) || pg.title}, Rail ${railNumber(pg, r)} • ${room} mm free` };
           })
           .sort((a, b) => a.n - b.n),
       })),
@@ -260,6 +263,8 @@
   // None for a block with its markers off, an earth's to start (v0.9 E449).
   const markers = $derived(blocks.reduce((a, b) => a + (blockMarked(b) ? b.levels.length : 0), 0));
   let moreOpen = $state(false);
+  /** The picture's 3D tab's ▾ open (v0.9 E544). */
+  let menu3d = $state(false);
   function startLaying() {
     const known = stripNames(project).filter((n) => !view?.strips.some((s) => s.rs.strip === n));
     // The strip it was opened for, from a terminal's Terminals… in Draft (v0.9 E411), where it isn't on this rail.
@@ -629,8 +634,13 @@
           <strong>{view.name}{strip ? ` · ${strip}` : ""}</strong>
           <span class="sub">The table is where the strip is edited; the rail and 3D draw from it.</span>
         </div>
-        {#if view.strips.length > 1}
-          <select class="strips" value={strip} aria-label="The strip edited" onchange={(e) => on && (editor.stripsOn = { ...on, strip: e.currentTarget.value })}>
+        <!-- The rail first, then the strip on it (v0.9 E544, as drafted: they're picked in that order); the rail's select says
+             where it is and the room left on it (ruled with v0.9 E550, 23:33: *Backplate C1, Rail 1 • 20 mm free*). -->
+        <select class="rails" value={rail?.id ?? ""} aria-label="The rail" title="The rail the window's on: its surface, its number and the room left on it. Another picked, the window goes to it" onchange={(e) => { const r = rails.find((x) => x.rail === e.currentTarget.value); if (r && r.rail !== rail?.id) editor.openStrips(r.page, r.rail); }}>
+          {#each railGroups as g (g.name)}<optgroup label={g.name}>{#each g.rails as r (r.rail)}<option value={r.rail}>{r.long}</option>{/each}</optgroup>{/each}
+        </select>
+        {#if view.strips.length}
+          <select class="strips" value={strip} aria-label="The strip edited" title="The strip edited: the strips on this rail" onchange={(e) => on && (editor.stripsOn = { ...on, strip: e.currentTarget.value })}>
             {#each view.strips as s (s.rs.strip)}<option value={s.rs.strip}>{s.rs.strip}</option>{/each}
           </select>
         {/if}
@@ -640,11 +650,7 @@
         {/if}
         {#if ps}<button class="genb" onclick={startGenerate} title="A common block for each number picked in the list, or each unplaced one, at the strip's foot in number order: previewed and ticked first, one undo">Generate from numbers… <span class="dim">common blocks only</span></button>{/if}
         <button onclick={startLaying} title="A strip laid on this rail: a new one takes the project's last strip's settings">Lay a strip here…</button>
-        <select class="rails" value="" aria-label="Another rail" onchange={(e) => { const r = rails.find((x) => x.rail === e.currentTarget.value); if (r) editor.openStrips(r.page, r.rail); }}>
-          <option value="" disabled>Another rail ▾</option>
-          {#each railGroups as g (g.name)}<optgroup label={g.name}>{#each g.rails as r (r.rail)}<option value={r.rail} disabled={r.rail === rail?.id}>{r.label}</option>{/each}</optgroup>{/each}
-        </select>
-        <button onclick={open3d} title="The 3D view, framed on this rail, the rest of the panel faint">3D…</button>
+        <!-- *3D…* left the bar (v0.9 E544): it's the picture's 3D tab's ▾, *Open the panel in 3D*. -->
         <span class="more">
           <button aria-haspopup="menu" aria-expanded={moreOpen} title="More" onclick={() => (moreOpen = !moreOpen)}>···</button>
           {#if moreOpen}
@@ -845,6 +851,15 @@
               <span class="tabs" role="tablist">
                 <button role="tab" aria-selected={tab === "2d"} class:on={tab === "2d"} onclick={() => (tab = "2d")}>2D</button>
                 <button role="tab" aria-selected={tab === "3d"} class:on={tab === "3d"} onclick={() => (tab = "3d")}>3D</button>
+              </span>
+              <!-- The 3D tab's ▾ (v0.9 E544, as drafted): the panel's 3D view framed on this rail, as the bar's *3D…* opened it. -->
+              <span class="more" use:dismiss={{ isOpen: () => menu3d, close: () => (menu3d = false) }}>
+                <button class="dd3d" aria-haspopup="menu" aria-expanded={menu3d} aria-label="3D: more" title="More for 3D" onclick={() => (menu3d = !menu3d)}>▾</button>
+                {#if menu3d}
+                  <div class="menu" role="menu">
+                    <button role="menuitem" onclick={() => ((menu3d = false), open3d())} title="The panel's 3D view, framed on this rail, the rest of the panel faint">Open the panel in 3D</button>
+                  </div>
+                {/if}
               </span>
             </div>
             <div class="rv" style:height="{railH}px">
@@ -1588,6 +1603,15 @@
     border-color: var(--accent);
     color: var(--accent);
     background: var(--picked);
+  }
+  /* The 3D tab's ▾ (v0.9 E544), small beside it as the tabs are. */
+  .dd3d {
+    padding: 1px 5px;
+    border-radius: 10px;
+    border: 1px solid var(--line-strong);
+    background: var(--button);
+    color: var(--text-2);
+    font-size: 11px;
   }
   .split {
     height: 6px;

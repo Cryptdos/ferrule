@@ -49,8 +49,9 @@ describe("v0.9 E400: the Terminals window, the table first", () => {
     expect(win).toContain("moveStripPieces(p, at().page, at().rail, strip, ids, before)");
     expect(win).not.toMatch(/checkProject|checks"/);
   });
-  test("its head and foot: Another rail, Put in number order under ···, the status bar's counts", () => {
-    expect(win).toContain("Another rail ▾");
+  // The rail's select first since v0.9 E544, saying where it is and the room on it (*Another rail ▾* before).
+  test("its head and foot: the rail's select, Put in number order under ···, the status bar's counts", () => {
+    expect(win).toContain('<select class="rails" value={rail?.id ?? ""} aria-label="The rail"');
     expect(win).toContain("Put in number order");
     expect(win).toContain("numbers placed");
     expect(win).toContain("mm used of");
