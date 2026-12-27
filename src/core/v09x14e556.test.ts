@@ -108,7 +108,8 @@ describe("v0.9 E556: markers on both sides", () => {
     const ps = placedStrips(p)[0]!;
     expect(railTakes(p, railView(p, ps.page, ps.rail)).find((l) => l.what === "Number markers")!.n).toBe(6);
     const step = stripSteps(p, placedStrips(p)[0]!)[0]!;
-    expect(step.pick!.find((l) => /^Marker,/.test(l.what))).toMatchObject({ n: 6, what: "Marker, 5.1 mm, 1 to 3" });
+    // A sub-item of its blocks since v0.9 E579, two of each said (*Marker, 5.1 mm, 1 to 3* by its width before).
+    expect(step.pick!.find((l) => /^Marker,/.test(l.what))).toMatchObject({ n: 6, what: "Marker, for it: 1 to 3, two of each", sub: true });
     expect(step.lines.filter((l) => /marker in at each end, click it on/.test(l.rows.join(" ")))).toHaveLength(3);
   });
 

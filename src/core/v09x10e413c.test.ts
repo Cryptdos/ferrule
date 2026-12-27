@@ -14,8 +14,13 @@ describe("v0.9 E413: the build pack", () => {
     expect(st.pick!.map((r) => `${r.n} × ${r.what}`)).toEqual([
       // Named in full as its lines name them (v0.9 E478): levels, connection, size, colour; its short code first (v0.9 E490).
       "3 × Push-in, feed-through, 2.5 mm², beige",
+      // Each block kind's markers a sub-item of it since v0.9 E579, their numbers said (*7 × Marker, 5.1 mm, 10 to 4*
+      // by their width last before); its N and switched line numbered by their supplies since v0.9 E483.
+      "3 × Marker, for it: 10, 16, 10",
       // Both beige since v0.9 E561: a fused block of levels is its strip's colour, its fuse an add-on on its top.
       "2 × Push-in, fused / feed-through, 2.5 mm², beige",
+      // Its 0 V levels 4, the lower level's first (R56).
+      "4 × Marker, for it: 4, 41-25, 4, 41-28",
       // Its end plate a sub-item of the block it closes since v0.9 E575 (*1 × End plate, 1.5 mm* after the partition before).
       "1 × End plate, for it",
       // No fuse holder since v0.9 E574: a fused block's holder is part of it.
@@ -25,9 +30,6 @@ describe("v0.9 E413: the build pack", () => {
       "1 × Partition plate, 2 mm",
       "1 × Jumper, 3 way, tooth out at 2",
       "2 × Jumper, 2 way",
-      // Its fused blocks at their body's 5.1 mm since v0.9 E561 (6.1 mm from v0.9 E485), so its markers one width.
-      // Its N and switched line numbered by their supplies since v0.9 E483, its fused blocks' 0 V levels 4.
-      "7 × Marker, 5.1 mm, 10 to 4",
     ]);
     const x0 = stripSteps(ks, strip(ks, "X0"))[0]!;
     expect(x0.pick!.find((r) => r.what.includes(" earth,"))!.what).toBe("Push-in, earth, 2.5 mm², green and yellow");
