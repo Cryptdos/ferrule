@@ -182,7 +182,7 @@ export const KEYS = [
   { id: "grid-find", on: ["grid"], key: "Ctrl+F", does: "find and replace" },
   { id: "grid-find-only", on: ["grid"], key: "Ctrl+F", does: "find" },
   // A right-click on a cell (v0.9 E528): a menu for what's picked, each item with its key.
-  { id: "grid-menu", on: ["grid"], key: "Right-click", does: "a menu for the cells picked: copy, paste, clear, sort, filter, find" },
+  { id: "grid-menu", on: ["grid"], key: "Right-click", does: "more" },
   // Every cell shown, as its corner picks them (v0.9 E508).
   { id: "grid-all", on: ["grid"], key: "Ctrl+A", does: "pick every row and column shown" },
   { id: "grid-undo", on: ["grid"], key: "Ctrl+Z", does: "undo" },
@@ -210,8 +210,8 @@ export type KeyId = (typeof KEYS)[number]["id"];
  * the column heads.
  */
 export function gridFootKeys(o: { readonly?: boolean; duplicate?: boolean } = {}): KeyRow[] {
-  // Find (and replace where it edits) on Ctrl+F, in every grid (v0.9 E510).
-  const ids: string[] = o.readonly ? ["grid-copy-heads", "grid-find-only"] : ["grid-edit", "grid-copy", "grid-undo", "grid-find", ...(o.duplicate ? ["grid-duplicate"] : [])];
+  // Find (and replace where it edits) on Ctrl+F, in every grid (v0.9 E510); its right-click menu last (v0.9 E528, E512).
+  const ids: string[] = o.readonly ? ["grid-copy-heads", "grid-find-only", "grid-menu"] : ["grid-edit", "grid-copy", "grid-undo", "grid-find", ...(o.duplicate ? ["grid-duplicate"] : []), "grid-menu"];
   return ids.map((id) => (KEYS as readonly KeyRow[]).find((k) => k.id === id)).filter((k): k is KeyRow => !!k);
 }
 
