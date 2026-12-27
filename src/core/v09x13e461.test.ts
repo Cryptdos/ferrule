@@ -10,13 +10,15 @@ import { parseProject } from "./validate";
 // rail, it comes off, unplaced, its blocks kept. One undo. Found on 0.9.145: a strip slid along its rail only.
 const web = (f: string) => readFileSync(new URL(`../web/components/${f}`, import.meta.url), "utf8");
 
-/** A surface with a strip on one rail and another rail with none of its name. */
+/** A surface with a strip on one rail and another rail with none of its name, long enough for it (v0.9 E546). */
 function twoRails(project: Project): { page: Page; from: GaItem; to: GaItem; strip: string } {
   for (const page of project.pages) {
     const rails = (page.gaItems ?? []).filter((i) => i.kind === "rail");
     const from = rails.find((r) => r.strips?.length);
     const strip = from?.strips?.[0]?.strip;
-    const to = rails.find((r) => r !== from && !(r.strips ?? []).some((s) => s.strip === strip));
+    const ps = strip ? placedStrips(project, page).find((q) => q.rail === from && q.rs.strip === strip) : undefined;
+    const fits = (r: GaItem) => !!ps && (r.upright ? r.h : r.w) >= ps.w;
+    const to = rails.find((r) => r !== from && fits(r) && !(r.strips ?? []).some((s) => s.strip === strip));
     if (from && to && strip) return { page, from, to, strip };
   }
   throw new Error("KS-01 has no surface with two rails");
@@ -89,13 +91,13 @@ describe("v0.9 E461: a strip dragged off its rail", () => {
     expect(there.upright).toBe(to.upright === true);
     expect(there.pieces[0]!.at - ps.pieces[0]!.at).toBeCloseTo(10 - (ps.rs.at ?? 0), 5);
   });
+  // Moved on by v0.9 E546: the strip's own line read (`stripDrop`), the other surfaces' rails offered, and only where it fits.
   test("on the canvas: over another rail it goes onto it, well clear of any it comes off; one edit each", () => {
     const c = web("Canvas.svelte");
-    expect(c).toContain("const other = railUnder(mm, g.rail);");
-    expect(c).toContain("} else if (own && clearOf(own, mm)) {");
-    expect(c).toContain("editor.apply((p) => void moveStripToRail(p, editor.pageId, g.rail, g.strip, to.rail, to.at))");
+    expect(c).toContain("const d = own ? stripDrop(g.rails, own, { along: g.grab, across: g.across }, g.w, mm, (v) => snapMm(v, fine)) : null;");
+    expect(c).toContain("editor.apply((p) => void moveStripToRail(p, editor.pageId, g.rail, g.strip, to.rail, to.at, to.page))");
     expect(c).toContain("editor.apply((p) => takeStripOff(p, editor.pageId, g.rail, strip))");
-    expect(c).toContain('return g.to ? `Onto ${g.to.name}` : g.off ? "Off its rail: let go to take it off" : "Sliding it along its rail";');
+    expect(c).toContain('if (g?.kind === "stripslide") return g.to ? (g.to.fits ? `Onto ${g.to.name}` : `${g.strip} doesn\'t fit on ${g.to.name}: let go and it stays`) : g.off ? "Off its rail: let go to take it off" : "Sliding it along its rail";');
     expect(web("GaLayer.svelte")).toContain("const moved = placedStripOf(p);\n      if (moved) return { it: stripItem(moved), own: false, back: false };");
     // Its hints say so: the key's and its Properties'.
     expect(readFileSync(new URL("../web/keys.ts", import.meta.url), "utf8")).toContain('key: "Drag", does: "slide it along its rail, or onto another, or off" }');

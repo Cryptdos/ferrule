@@ -5575,17 +5575,21 @@ function liftStrip(project: Project, pageId: string, railId: string, strip: stri
 }
 
 /**
- * A strip dragged to another rail on its surface (v0.9 E461): moved there with its blocks and jumpers, from `at` along
- * it, kept on it as a slide is. Refused where that rail has a strip of its name already. Returns where it went.
+ * A strip dragged to another rail (v0.9 E461): moved there with its blocks and jumpers, from `at` along it, kept on it as
+ * a slide is; on its surface, or another surface's on Panel's canvas (`toPageId`, v0.9 E546). Refused where that rail
+ * has a strip of its name already, or is shorter than the strip (v0.9 E546: it hung off it). Returns where it went.
  */
-export function moveStripToRail(project: Project, pageId: string, railId: string, strip: string, toRailId: string, at: number): number {
-  if (toRailId === railId) return slideStrip(project, pageId, railId, strip, at);
-  const to = railOf(project, pageId, toRailId);
+export function moveStripToRail(project: Project, pageId: string, railId: string, strip: string, toRailId: string, at: number, toPageId = pageId): number {
+  if (toRailId === railId && toPageId === pageId) return slideStrip(project, pageId, railId, strip, at);
+  const to = railOf(project, toPageId, toRailId);
   if ((to.strips ?? []).some((s) => s.strip === strip)) throw new OpError(`${strip} is on that rail already`);
-  stripOnRail(project, pageId, railId, strip);
+  // Only where it fits (v0.9 E546): no longer than the rail it goes onto, else it stays where it was.
+  const w = builtExtent(stripBuilt(project, stripOnRail(project, pageId, railId, strip))).w;
+  const length = to.upright ? to.h : to.w;
+  if (w > length + 0.05) throw new OpError(`${strip} doesn't fit on that rail: it's ${Math.round(w)} mm long, the rail ${Math.round(length)} mm`);
   const rs = liftStrip(project, pageId, railId, strip);
   (to.strips ??= []).push(rs);
-  return slideStrip(project, pageId, toRailId, strip, at);
+  return slideStrip(project, toPageId, toRailId, strip, at);
 }
 
 /**

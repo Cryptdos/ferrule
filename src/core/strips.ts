@@ -403,6 +403,45 @@ export function stripOnto(ps: PlacedStrip, rail: GaItem, at: number): PlacedStri
   return { ...ps, rail, rs: { ...ps.rs, at }, pieces, ...stripBox(rail, pieces), upright: rail.upright === true };
 }
 
+/**
+ * A rail a dragged strip may go onto (v0.9 E461): on its own surface or, since v0.9 E546, another on Panel's canvas,
+ * `off` taking the dragged strip's surface's mm to the rail's surface's.
+ */
+export interface DropRail {
+  page: string;
+  rail: GaItem;
+  off: [number, number];
+  name: string;
+}
+/** Where a strip dragged on Panel's canvas goes: onto another rail at `at` (`fits`, as long as the rail at most), off any rail, or (null) along its own. */
+export type StripDrop = { onto: DropRail; at: number; fits: boolean } | { off: true } | null;
+/** Over a rail, or beside it by as much as a strip stands off it, counts as on it (v0.9 E461), mm. */
+const ON_RAIL = 15;
+/** Further across its own rail than a strip stands off it, and some, is off it (v0.9 E461), mm. */
+const OFF_RAIL = 30;
+
+/**
+ * Where a strip being dragged on Panel's canvas goes (v0.9 E461; v0.9 E546). Its own line is read, the pointer less
+ * where it was grabbed across its rail (`grab.across`), as its body is drawn: over another rail, or beside it by as much
+ * as a strip stands off it, onto that rail, its start there as dropped (the pointer less `grab.along`), kept on it, and
+ * `fits` where it's no longer than the rail; well clear of its own rail, off; else (null) along its own. The pointer
+ * alone was read (v0.9 E461), so a strip grabbed off its middle, its body over another rail, came off.
+ */
+export function stripDrop(rails: readonly DropRail[], own: GaItem, grab: { along: number; across: number }, length: number, mm: readonly [number, number], snap: (v: number) => number = (v) => v): StripDrop {
+  const line: [number, number] = own.upright ? [mm[0] - grab.across, mm[1]] : [mm[0], mm[1] - grab.across];
+  for (const d of rails) {
+    const r = d.rail;
+    const [x, y] = [line[0] + d.off[0], line[1] + d.off[1]];
+    const over = r.upright ? x >= r.x - ON_RAIL && x <= r.x + r.w + ON_RAIL && y >= r.y && y <= r.y + r.h : x >= r.x && x <= r.x + r.w && y >= r.y - ON_RAIL && y <= r.y + r.h + ON_RAIL;
+    if (!over) continue;
+    const len = r.upright ? r.h : r.w;
+    const along = snap((r.upright ? y - r.y : x - r.x) - grab.along);
+    return { onto: d, at: Math.round(Math.max(0, Math.min(Math.max(0, len - length), along)) * 10) / 10, fits: length <= len + 0.05 };
+  }
+  const away = own.upright ? Math.abs(line[0] - (own.x + own.w / 2)) > own.w / 2 + OFF_RAIL : Math.abs(line[1] - (own.y + own.h / 2)) > own.h / 2 + OFF_RAIL;
+  return away ? { off: true } : null;
+}
+
 const ITEM_STRIP = new WeakMap<GaItem, PlacedStrip>();
 
 /**
