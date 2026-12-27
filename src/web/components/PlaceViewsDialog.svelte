@@ -15,6 +15,7 @@
   import type { Editor, GaPlace } from "../editor.svelte";
   import Modal from "./Modal.svelte";
   import Sheet from "./Sheet.svelte";
+  import FoldAllButton from "./FoldAllButton.svelte";
 
   let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
   /** Its window, folded to its bar when it goes to what's on the drawing (v0.9 E527). */
@@ -153,7 +154,7 @@
     <div class="pt-slist list">
       <div class="pt-lhead">
         <input class="find" type="search" placeholder="Find a view or a detail…" bind:value={q} aria-label="Find a view or a detail" />
-        <button class="small" onclick={() => (opened = allFolded ? ["views", "details"] : [])} title="Open both groups, or fold them away">{allFolded ? "Expand all" : "Collapse all"}</button>
+        <FoldAllButton expands={allFolded} onclick={() => (opened = allFolded ? ["views", "details"] : [])} />
       </div>
       {#each groups as g (g.key)}
         {@const left = g.all.filter((r) => !r.shown).length}

@@ -9,6 +9,7 @@
 </script>
 
 <script lang="ts">
+  import FoldAllButton from "./FoldAllButton.svelte";
   /**
    * A schedule as the grid, read only (v0.9 E424, N11): E419's grid with its rows and columns as the table had them,
    * cells picked by a click and a drag, with Shift and Ctrl as a spreadsheet's, and Ctrl+C copying them as rows and
@@ -87,7 +88,7 @@
 {#if rowCount}
   <div class="sgrid">
     <!-- *Expand all* at its head (v0.9 E469, P24), where it has headings. -->
-    {#if headed.length}<div class="sbar"><button class="small" onclick={() => open.all(headed, !open.allFolded(headed))} title="Open every heading, or fold them all away">{open.allFolded(headed) ? "Expand all" : "Collapse all"}</button></div>{/if}
+    {#if headed.length}<div class="sbar"><FoldAllButton expands={open.allFolded(headed)} onclick={() => open.all(headed, !open.allFolded(headed))} /></div>{/if}
     <DataGrid readonly {groups} cols={gcols} {label} copy={withHeads} onfold={fold} {footKeys} count="{rowCount} row{rowCount === 1 ? '' : 's'}" {flash} />
   </div>
 {:else}

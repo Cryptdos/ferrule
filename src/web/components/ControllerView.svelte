@@ -29,6 +29,7 @@
   import type { Editor } from "../editor.svelte";
   import TermFoot from "./TermFoot.svelte";
   import TypeBadge from "./TypeBadge.svelte";
+  import FoldAllButton from "./FoldAllButton.svelte";
 
   let { editor, actions }: { editor: Editor; actions?: Snippet } = $props();
 
@@ -239,7 +240,7 @@
         <button class="chip" class:on={!onlyCheck} onclick={() => (onlyCheck = false)}>All</button>
         <button class="chip" class:on={onlyCheck} onclick={() => (onlyCheck = true)} title="The modules Check flags">Check {flaggedMods}</button>
         <!-- *Expand all* at its head (v0.9 E469, P24), as every grouped list has. -->
-        {#if controllers.length}{@const ids = controllers.map((c) => c.id)}<span class="grow"></span><button class="small foldall" onclick={() => ctrlOpen.all(ids, !ctrlOpen.allFolded(ids))} title="Open every controller, or fold them all away">{ctrlOpen.allFolded(ids) ? "Expand all" : "Collapse all"}</button>{/if}
+        {#if controllers.length}{@const ids = controllers.map((c) => c.id)}<span class="grow"></span><FoldAllButton expands={ctrlOpen.allFolded(ids)} onclick={() => ctrlOpen.all(ids, !ctrlOpen.allFolded(ids))} />{/if}
       </div>
       <div class="urow" class:some={left.length > 0} title="Drag a point here to take it off its channel">
         <span><strong>Unallocated</strong><span class="dim">&nbsp;· drag here to take off</span></span>
@@ -623,11 +624,6 @@
     gap: 4px;
     padding: 6px 12px;
     border-bottom: 1px solid var(--line);
-  }
-  .foldall {
-    flex: none;
-    font-size: 12px;
-    padding: 2px 8px;
   }
   .chip {
     border: 1px solid var(--line);

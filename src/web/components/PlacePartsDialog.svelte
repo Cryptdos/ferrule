@@ -6,6 +6,7 @@
   import GroupedList, { type ListGroup, type ListRow } from "./GroupedList.svelte";
   import type { GaItem } from "../../core/model";
   import Modal from "./Modal.svelte";
+  import FoldAllButton from "./FoldAllButton.svelte";
 
   /**
    * Place parts… (design-v0.2 §8): every panel part from the schematic not
@@ -163,7 +164,7 @@
         <option value="size">Largest first</option>
       </select>
       <!-- *Expand all* at its head (v0.9 E469, P24). -->
-      {#if listGroups.length}{@const ks = listGroups.map((g) => g.key)}{@const allF = ks.every((k) => !opened.includes(k))}<button class="small foldall" onclick={() => (opened = allF ? [...new Set([...opened, ...ks])] : opened.filter((k) => !ks.includes(k)))} title="Open every kind, or fold them all away">{allF ? "Expand all" : "Collapse all"}</button>{/if}
+      {#if listGroups.length}{@const ks = listGroups.map((g) => g.key)}{@const allF = ks.every((k) => !opened.includes(k))}<FoldAllButton expands={allF} onclick={() => (opened = allF ? [...new Set([...opened, ...ks])] : opened.filter((k) => !ks.includes(k)))} />{/if}
     </div>
     <div class="list" bind:this={listEl}>
       <GroupedList groups={listGroups} picked={picked || null} onpick={onRow} bind:opened noun="parts" columns={["Tag · label", "Colour", view === "door-front" || view?.startsWith("side") ? "Cut-out" : "Size", "Device"]} widths={["40px", "96px", "minmax(0, 120px)"]} />
@@ -224,11 +225,6 @@
     align-items: center;
     gap: 6px;
     margin-bottom: 6px;
-  }
-  .foldall {
-    flex: none;
-    font-size: 12px;
-    padding: 2px 8px;
   }
   .bar select {
     flex: none;
