@@ -42,7 +42,14 @@
   };
   /** What narrows the list: each setting whose devices say more than one thing (`narrow.ts`). */
   const narrows = $derived(kind ? narrowings(kind, all.map((c) => c.d)) : []);
+  /**
+   * Every setting its kind's devices have that tells them apart (v0.9 E526, as drafted: the list's columns alone): the
+   * columns first, the rest (its current flow, what its kind sets on its part, its maker, its mounting) under *More*,
+   * folded; a row only where the devices offered differ in it.
+   */
   const shownNarrows = $derived(narrows.filter((n) => !n.more));
+  const moreNarrows = $derived(narrows.filter((n) => n.more));
+  let showMore = $state(false);
   /**
    * Each part's narrowing (v0.9 E524, as drafted: a new pick cleared the chips, so R1-57's was lost as R3-27 was picked
    * with it), kept by its key while Parts is open; it narrows the list and sets nothing on a part. Several picked show
@@ -157,9 +164,13 @@
       </select>
       {#if kind}
       {#if need.poles}<p class="note">At least {need.poles} pole{need.poles === 1 ? "" : "s"}: {need.by} uses {need.poles}.</p>{/if}
-      {#if shownNarrows.length}
+      {#if shownNarrows.length || moreNarrows.length}
         <p class="lead">Narrow the list:</p>
         {#each shownNarrows as n (n.key)}{@render narrowRow(n)}{/each}
+        {#if moreNarrows.length}
+          <button class="more" aria-expanded={showMore} onclick={() => (showMore = !showMore)} title="Its other settings that tell its devices apart">{showMore ? "▾" : "▸"} More <span class="mn">{moreNarrows.length}</span></button>
+          {#if showMore}{#each moreNarrows as n (n.key)}{@render narrowRow(n)}{/each}{/if}
+        {/if}
       {/if}
       {#if useLib && !deviceLibrary.loaded}<p class="hint">Reading the library…</p>{/if}
       <div class="fits" role="listbox" aria-label="The devices that fit">
@@ -287,6 +298,21 @@
     text-align: right;
   }
   .fit.off .says {
+    color: var(--text-3);
+  }
+  /* The rest of what narrows the list, folded (v0.9 E526). */
+  .more {
+    align-self: flex-start;
+    border: none;
+    background: none;
+    padding: 0;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-2);
+    cursor: pointer;
+  }
+  .more .mn {
+    font-weight: 400;
     color: var(--text-3);
   }
   /* A device offered and its ↗ (v0.9 E525), side by side on one row. */
