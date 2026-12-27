@@ -25,8 +25,10 @@
   const onlyUnnamed = $derived(!!only || (groups.length === 1 && !groups[0]!.name));
   const formLabel = (f: string) => POINT_FORMS.find((x) => x.value === f)?.label.toLowerCase() ?? f;
   const by = (p: PlantItem) => (p.connects === "comms" ? "comms" : p.connects === "both" ? "both" : "wired");
-  // Folded to start (v0.9 E469, P24): the systems opened are kept.
-  const folded = (name: string) => !editor.designOpened.includes(name);
+  // Folded to start (v0.9 E469, P24): the systems opened are kept. A plant's own points (`only`: its page, several picked,
+  // a system's) never fold (v0.9 E585): they're one group with no heading, keyed as the list's *No system* is, so they
+  // were folded with it.
+  const folded = (name: string) => !only && !editor.designOpened.includes(name);
 
   function fold(name: string) {
     editor.designOpened = folded(name) ? [...editor.designOpened, name] : editor.designOpened.filter((n) => n !== name);

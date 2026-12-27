@@ -1310,6 +1310,8 @@
 
 - [ ] **E585. A plant's page shows no points unless the list's *No system* is open.** *Fix. `DesignTable.svelte` l.28 to 29 (`folded`: a group shows its rows only where `designOpened` has its key, v0.9 E469); its rows of one plant's page, several picked or a system's (`only`, `PlantPage.svelte` l.164, 194, 216) are one group keyed `""` with no heading to open it, the key the list's *No system* has (`PlantList.svelte` l.106).* *Found (27 Dec 2026, 11:20, on 0.9.160, retaking the README's picture of Design):* CP-01's AHU-01-DMP-01 page says *3 points* in its head and its *Points* card is empty, as is every plant's page whose plant has a system, until *No system* is opened in the list, where the project has one; KS-01's are mostly without a system, which may be why it went unseen. Since v0.9 E469 (0.9.149).
   - *Drafted:* a plant's own points, one plant's, several picked or a system's, are never folded: only the list's groups fold.
+  - **Ruled 11:20, built in this build's last PR** (*Yeah this fix can go in. Good spot*), as drafted above.
+  - *To look at once built:* CP-01's AHU-01-DMP-01 page, its points listed with every group in the list folded.
 
 ## Looked at and left as they are
 
