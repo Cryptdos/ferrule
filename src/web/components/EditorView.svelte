@@ -45,6 +45,7 @@
   import CharsWindow from "./CharsWindow.svelte";
   import GaProps from "./GaProps.svelte";
   import PlacePartsDialog from "./PlacePartsDialog.svelte";
+  import PlaceViewsDialog from "./PlaceViewsDialog.svelte";
   import { builtExtent, placedStrips } from "../../core/strips";
   import { addLayoutSheet, closeUpGap, deleteGaItems, duplicateGaItems, nudgeGaItems, moveGaItems, rotateGaItems, slideStrip } from "../../core/ops";
   import { duplicable, rowGap } from "../../core/ga";
@@ -991,9 +992,10 @@
         <MenuButton icon="pdf" label="Export ▾" title={exporting ? "Exporting…" : "The panel's PDFs: its label plates, its layouts or its build pack"} items={EXPORTS} onpick={exportPick} />
       {/if}
       {#if editor.onLayoutSheet}
-        <!-- A Layout sheet (v0.9 E119): its details from here, its views from the browser's *Views*. -->
+        <!-- A Layout sheet (v0.9 E119): its views and its details from one window (v0.9 E535: *Place detail…* and the
+             browser's *Views* before). -->
         <span class="sep"></span>
-        <LabelButton icon="place" label="Place detail…" active={!!open.place} onclick={() => toggle("place")} title="Details of the panel not shown on a sheet yet: pick one, then click where it goes" />
+        <LabelButton icon="place" label="Place views and details…" active={!!open.place} onclick={() => toggle("place")} title="Views of the panel's surfaces and details of its parts: pick one to see it and its scale, then place it on this sheet" />
       {/if}
       {#if bench === "ga" && editor.page.surface}
         <!-- The panel's canvas (v0.9 E12): *Arrange as net* lays the surfaces out round each backplate, from the views' menu since v0.9 E429. -->
@@ -1125,6 +1127,9 @@
     <TemplatesDialog {editor} onclose={() => toggle("templates")} />
   {:else if name === "schedules"}
     <SchedulesDialog {editor} bind:tab={schedulesTab} onclose={() => toggle("schedules")} />
+  {:else if name === "place" && editor.page.ga?.view === "detail" && !editor.page.surface}
+    <!-- On a layout sheet, its views and details (v0.9 E535); on the panel, Place parts. -->
+    <PlaceViewsDialog {editor} onclose={() => (toggle("place"), (editor.gaPlace = null))} />
   {:else if name === "place"}
     <PlacePartsDialog {editor} onclose={() => (toggle("place"), (editor.gaPlace = null))} />
   {:else if name === "project"}

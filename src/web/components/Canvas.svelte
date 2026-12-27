@@ -125,7 +125,7 @@
   import { distanceToRoute, dragLeg, fanIn, fractionAlong, nearestPointOnRoute, routeOf, simpleRoute, simplifyRoute } from "../../core/wires";
   import type { Element, Page, PlantItem, Segment } from "../../core/model";
   import { EARTH_DIST } from "../../core/model";
-  import type { Editor } from "../editor.svelte";
+  import type { Editor, GaPlace } from "../editor.svelte";
   import { getAvoid } from "../avoid";
   import { isTyping } from "../typing";
   import type { Simulator } from "../sim.svelte";
@@ -1313,6 +1313,22 @@
   /** Whether the pointer is on the offered place: within its size again round it. */
   const onOffered = (mm: Vec) => !!offered && Math.abs(mm[0] - (offered.x + offered.w / 2)) <= offered.w && Math.abs(mm[1] - (offered.y + offered.h / 2)) <= offered.h;
 
+  /**
+   * A detail's frame, or a view of a whole surface (v0.9 E535), centred at `mm` on a layout sheet, kept on it with room
+   * under it for its caption where it fits; picked once it's there.
+   */
+  function placeFrameAt(pl: GaPlace, mm: Vec): void {
+    let id = "";
+    const sp = detailSpace();
+    const fx = Math.min(Math.max(mm[0] - pl.w / 2, sp.x + 5), sp.x + sp.w - 5 - pl.w);
+    const fy = Math.min(Math.max(mm[1] - pl.h / 2, sp.y + 5), sp.y + sp.h - 5 - CAPTION_MM - pl.h);
+    const at = { x: snapMm(Math.max(sp.x + 5, fx), true), y: snapMm(Math.max(sp.y + 5, fy), true) };
+    const ok = editor.apply((p) => {
+      id = addGaItem(p, editor.pageId, { kind: "frame", ...(pl.surface ? { surface: pl.surface } : { detail: pl.detail }), ...at, w: pl.w, h: pl.h, ...(pl.zoom ? { zoom: pl.zoom } : {}), ...(pl.turned ? { turned: true as const } : {}) }).id;
+    });
+    if (ok) editor.selection = [id];
+  }
+
   function gaPointerDown(pt: Vec, e: PointerEvent): void {
     if (!frame) return;
     const mm = sheetToGa(frame, pt);
@@ -1339,19 +1355,10 @@
             : "Placed. That was the last in the list: nothing more picked up",
         );
       };
-      // A detail's frame, centred where you click (design-v0.3 §6).
-      if (pl.detail) {
-        let id = "";
-        const det = pl.detail;
-        // Kept on the sheet, with room under it for its caption, where it fits.
-        const sp = detailSpace();
-        const fx = Math.min(Math.max(mm[0] - pl.w / 2, sp.x + 5), sp.x + sp.w - 5 - pl.w);
-        const fy = Math.min(Math.max(mm[1] - pl.h / 2, sp.y + 5), sp.y + sp.h - 5 - CAPTION_MM - pl.h);
-        const ok = editor.apply((p) => {
-          id = addGaItem(p, editor.pageId, { kind: "frame", detail: det, x: snapMm(Math.max(sp.x + 5, fx), true), y: snapMm(Math.max(sp.y + 5, fy), true), w: pl.w, h: pl.h, ...(pl.zoom ? { zoom: pl.zoom } : {}), ...(pl.turned ? { turned: true as const } : {}) }).id;
-        });
+      // A detail's frame, or a view of a whole surface (v0.9 E535), centred where you click (design-v0.3 §6).
+      if (pl.detail || pl.surface) {
+        placeFrameAt(pl, mm);
         editor.gaPlace = null;
-        if (ok) editor.selection = [id];
         return;
       }
       // A controller: its modules side by side, in rail order.
@@ -2824,9 +2831,19 @@
   }
 
   /** Pictures dropped on the sheet go where they're dropped (Annotate workbench). */
+  /** A view or a detail dragged from *Place views and details* (v0.9 E535), over a layout sheet. */
+  const takesFrame = () => (editor.placeDrag && page.ga?.view === "detail" && !page.surface ? editor.placeDrag : null);
   async function onDrop(e: DragEvent) {
     if (live) return;
     if (!isActive) editor.activateTile(tile);
+    // A row of *Place views and details* let go on a layout sheet (v0.9 E535): its frame there, as a click puts it.
+    const fr = takesFrame();
+    if (fr && frame) {
+      e.preventDefault();
+      editor.placeDrag = null;
+      placeFrameAt(fr, sheetToGa(frame, toUnits(e)));
+      return;
+    }
     // A part dragged from Draft's or Annotate's list is placed where it's let go (v0.9 E76).
     const d = takesPart();
     if (d) {
@@ -3468,7 +3485,7 @@
   ondblclick={onDblClick}
   ondragover={(e) => {
     if (!live && e.dataTransfer?.types.includes("Files")) e.preventDefault();
-    else if (!live && takesPart()) {
+    else if (!live && (takesPart() || takesFrame())) {
       e.preventDefault();
       if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
     }

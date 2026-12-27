@@ -1,8 +1,5 @@
 <script lang="ts">
-  import { allDetails, frameOf, gaCandidates, sheetTakes } from "../../core/ga";
-  import { surfacesOf } from "../../core/panel";
-  import { placeView } from "../../core/ops";
-  import type { GaItem } from "../../core/model";
+  import { gaCandidates, sheetTakes } from "../../core/ga";
   import { displayTag } from "../../core/tags";
   import type { Editor } from "../editor.svelte";
   import Icon from "./Icon.svelte";
@@ -13,27 +10,17 @@
   /**
    * The browser's lower section in the Panel workbench (v0.9 E119; Layout before): the panel's tools (DIN rail,
    * trunking, dimension, label plate), the schematic's parts placed from *Place parts…*. In Annotate on a Layout sheet,
-   * the panel's views and details, and a dimension in one.
+   * a dimension in one: its views and details are *Place views and details…*' (v0.9 E535).
    */
   let { editor, onplace }: { editor: Editor; onplace?: () => void } = $props();
 
   const page = $derived(editor.page);
   const left = $derived(gaCandidates(editor.project, (el) => displayTag(el, editor.project)).length);
-  const unshown = $derived(allDetails(editor.project).filter((d) => !frameOf(editor.project, d.it.id)).length);
 
   const TOOLS = $derived(GA_TOOLS.filter((t) => page.surface || sheetTakes(editor.project, page, t.kind)));
   /** The number key that picks each tool (v0.6 E20), shown beside it. */
   const keys = $derived(partKeys("layout", settings.bar));
   const active = $derived(TOOLS.find((t) => t.tool === editor.tool));
-  /** The panel's surfaces, each with the layout sheets its views are on (v0.9 E1). */
-  const surfaces = $derived(
-    surfacesOf(editor.project).map((s) => ({ s, on: editor.project.pages.filter((pg) => pg.gaItems?.some((it) => it.surface === s.id)).map((pg) => pg.number) })),
-  );
-  /** A view of a whole surface on this layout sheet (v0.9 E1): where an old layout sheet drew its layout, then picked. */
-  function view(id: string) {
-    let made = "";
-    if (editor.apply((p) => (made = placeView(p, editor.pageId, id).id))) editor.selection = [made];
-  }
 
 </script>
 
@@ -62,20 +49,9 @@
       {/if}
     {/each}
     {#if active}<p class="hint">{active.how} Esc stops.</p>{/if}
-    {#if page.ga.view === "detail"}
-      <div class="title">Views</div>
-      {#each surfaces as v (v.s.id)}
-        <p class="hint">
-          {v.s.title}{#if v.on.length}&nbsp;· on sheet {v.on.join(", ")}{/if}
-          <button class="link-btn" title="A view of the whole of it, at its own scale, on this sheet: drag it where it goes" onclick={() => view(v.s.id)}>Place view</button>
-        </p>
-      {/each}
-      <div class="title">Details</div>
-      <p class="hint">
-        {#if unshown}{unshown} detail{unshown === 1 ? "" : "s"} not shown yet.{:else}Every detail is shown.{/if}
-        <button class="link-btn" onclick={() => onplace?.()}>Place detail…</button>
-      </p>
-    {:else}
+    <!-- A layout sheet's views and details are placed from *Place views and details…* on Annotate's bar (v0.9 E535): its
+         *Views* and *Details* went from here. -->
+    {#if page.ga.view !== "detail"}
     <div class="title">From the schematic</div>
     <p class="hint">
       {#if left}{left} part{left === 1 ? "" : "s"} not on the panel yet.{:else}Everything from the schematic is on the panel.{/if}

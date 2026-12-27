@@ -68,6 +68,7 @@ describe("v0.9 E1 (step 1b): a view of a whole surface on a layout sheet", () =>
     expect(layer).toContain('whole={{ plain: !!it.plain }}');
     expect(layer).toContain("{#each fv.page.elements as el (el.id)}<ElementView {el} {project} />{/each}");
     expect(src("components/GaProps.svelte")).toContain("Show dimensions and notes");
-    expect(src("components/GaPanel.svelte")).toContain(">Place view</button>");
+    // Placed from *Place views and details…* since v0.9 E535 (the browser's *Place view* before).
+    expect(src("components/PlaceViewsDialog.svelte")).toContain(">{held ? \"Picked up: click on the sheet\" : \"Place on this sheet\"}</button>");
   });
 });
