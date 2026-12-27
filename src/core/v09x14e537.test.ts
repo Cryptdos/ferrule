@@ -10,7 +10,7 @@ import { lockSaid } from "./doorlock";
 import { layoutsToExport } from "./layoutsexport";
 import { FORMAT_VERSION, newProject, type Project } from "./model";
 import { addElement, ensurePanel, setPanelData } from "./ops";
-import { PANEL_COLS, panelValueChoices, panelValueText, setPanelCell, tickOf } from "./panelgrid";
+import { PANEL_COLS, panelValueChoices, panelValueText, setEnclosureSize, setPanelCell, tickOf } from "./panelgrid";
 import { panelRows } from "./panelrows";
 import { elementTexts } from "./tags";
 import { parseProject } from "./validate";
@@ -87,16 +87,14 @@ describe("v0.9 E537: Panel data and Build notes, one set of rows", () => {
 });
 
 describe("v0.9 E537: the panel's own settings, set in their value", () => {
-  test("the Enclosure's size typed, and what follows it kept in the row; words alone keep the size", () => {
+  // Set in its Values window since v0.9 E568, never typed as words; its size alone, what followed it gone.
+  test("the Enclosure's size set in its Values window, never typed; printed as its size alone", () => {
     const p = fresh();
-    set(p, "enclosure", "value", "1000 × 1200 × 300 mm, steel");
-    expect([p.panel!.w, p.panel!.h, p.panel!.d]).toEqual([1000, 1200, 300]);
-    expect(panelRows(p).find((r) => r.key === "enclosure")!.value).toBe("1000 × 1200 × 300 mm, steel");
-    set(p, "enclosure", "value", "800x1000x250");
+    expect(() => set(p, "enclosure", "value", "1000 × 1200 × 300 mm")).toThrow(/Values window/);
+    setEnclosureSize(p, { w: "800", h: "1000", d: "250" });
     expect([p.panel!.w, p.panel!.h, p.panel!.d]).toEqual([800, 1000, 250]);
-    set(p, "enclosure", "value", "stainless, brushed");
-    expect([p.panel!.w, p.panel!.h, p.panel!.d]).toEqual([800, 1000, 250]);
-    expect(printed(p, "panel").find((r) => r[0] === "Enclosure")![1]).toBe("800 × 1000 × 250 mm, stainless, brushed");
+    expect(panelRows(p).find((r) => r.key === "enclosure")!.value).toBe("800 × 1000 × 250 mm");
+    expect(printed(p, "panel").find((r) => r[0] === "Enclosure")![1]).toBe("800 × 1000 × 250 mm");
   });
   test("the frame, the gland plate and the weather protection picked from their lists; anything else refused", () => {
     const p = fresh();

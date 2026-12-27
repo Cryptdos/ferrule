@@ -2,7 +2,7 @@
  * Panel data drives the panel (v0.9 E457, ruled 25 Dec 2026, 15:19 and 16:56, on mock-up 07): the rows that describe
  * one of the panel's own settings are where it's set, as Enclosure's controls were, and read back from the panel
  * wherever the row is shown, in the Panel window's grid or a Panel data or Build notes table on a sheet. The rest stay
- * typed, as they were. *Enclosure*: its width, height and depth, then whatever else the row says (*steel*); *Mounting
+ * typed, as they were. *Enclosure*: its width, height and depth alone (v0.9 E568: what else the row said went); *Mounting
  * frame*; *Gland plate*, its side alone (16:56: no material); *Weather protection*, none or a rain canopy; *Backplate
  * stands off*, its figure in mm (v0.9 E488, ruled 26 Dec 2026, 07:20: once on Enclosure's page).
  */
@@ -16,11 +16,11 @@ export const isPanelSetting = (key: string): key is PanelSettingRow => (PANEL_SE
 
 /** A side's word, as a row prints it. */
 const SIDE = { top: "Top", bottom: "Bottom" } as const;
-/** What a setting's row prints: the panel's, then (the Enclosure's) what else the row says. */
+/** What a setting's row prints: the panel's; the Enclosure's its size alone (v0.9 E568), what followed it no more. */
 export function settingText(project: Pick<Project, "panel" | "pages">, key: PanelSettingRow, rest = ""): string {
   const box = project.panel;
-  if (!box) return rest;
-  if (key === "enclosure") return `${box.w} × ${box.h} × ${box.d} mm${rest.trim() ? `, ${rest.trim()}` : ""}`;
+  if (!box) return key === "enclosure" ? "" : rest;
+  if (key === "enclosure") return `${box.w} × ${box.h} × ${box.d} mm`;
   if (key === "frame") return box.frame ? "Fitted" : "None";
   if (key === "glandPlate") return SIDE[glandSide(project as Project)];
   if (key === "standoff") return `${box.standoff ?? BACKPLATE_OFF} mm`;
@@ -29,8 +29,8 @@ export function settingText(project: Pick<Project, "panel" | "pages">, key: Pane
 
 /**
  * The rows as they're shown and printed (v0.9 E537: one set, each row ticked for the tables that show it): the settings'
- * read from the panel, what's kept in each row as `rest`.
+ * read from the panel. Nothing's kept in a setting's row since v0.9 E568, the Enclosure's words after its size gone.
  */
 export function panelRows(project: Pick<Project, "panelData" | "panel" | "pages">): PanelDataRow[] {
-  return panelData(project).map((r) => (isPanelSetting(r.key) && !r.own ? { ...r, setting: r.key, rest: r.key === "enclosure" ? r.value : "", value: settingText(project, r.key, r.key === "enclosure" ? r.value : "") } : r));
+  return panelData(project).map((r) => (isPanelSetting(r.key) && !r.own ? { ...r, setting: r.key, rest: "", value: settingText(project, r.key) } : r));
 }

@@ -8,6 +8,7 @@ import { glandSide } from "./forshow";
 import { BACKPLATE_OFF, type GlandSide, type Project } from "./model";
 import { OpError, setCanopy, setGlandPlates, setPanelFrame, setPanelSize, setStandoff } from "./ops";
 import type { PanelDataRow } from "./annotations";
+import { mmFigure, type FieldValues, type ValueFields } from "./valuefields";
 
 /** The grid's columns: its name, its value, then the two tables that may show it. */
 export type PanelCol = "name" | "value" | "build" | "panel";
@@ -49,30 +50,59 @@ export function panelValueTitle(project: Pick<Project, "panel">, r: PanelDataRow
   const box = project.panel;
   if (r.key === "lock") return "The key its locks take: pick one, or type your own. One from the list is on the lock in the 3D view; anything else is a plain round lock";
   if (!r.setting || !box) return undefined;
+  // Its size alone since v0.9 E568, set in its Values window.
   if (r.setting === "enclosure")
     return box.frame
-      ? "Its overall width, height and depth, from its sheet, in mm: the figures for the frame are taken off them. Then what else the row says: its material, its colour"
-      : "Its width, height and depth, inside, in mm: its sides, its top and its bottom are worked out from them, and Check reads parts' depths against its depth. Then what else the row says: its material, its colour";
+      ? "Its overall width, height and depth, from its sheet, in mm: the figures for the frame are taken off them. Set in its Values window: double-click it"
+      : "Its width, height and depth, inside, in mm: its sides, its top and its bottom are worked out from them, and Check reads parts' depths against its depth. Set in its Values window: double-click it";
   if (r.setting === "frame") return "A frame of posts and cross members inside it and inside its doors, as a floor-standing one often has. The backplate starts 100 mm narrower and 112 mm shorter than the enclosure, to go inside it (50 mm each way without); Check warns of a part on a door's frame; the 3D view shows it";
   if (r.setting === "standoff") return "How far each backplate's face is from the enclosure's back, in mm: Check reads the depths of what's on it, and the 3D view shows it, from there. 51 mm to start, and again where it's emptied; less where your enclosure's sheet says so";
   if (r.setting === "glandPlate") return "Which side its gland plates are on, in the 3D view and in the build pack's picture of what bonds to what: the top, as most are, unless its glands are laid out on the bottom and not the top, or it has a rain canopy";
   return "A sloped hood over its top, out past its front and both sides, as one that stands outside has: its gland plates are then on the bottom, unless set. For show, in the 3D view and the pictures taken from it; the panel's own sizes don't change";
 }
 
-/** What its editor starts with: the Enclosure's size and the rest as one line; the stand-off's figure alone. */
+/** What its editor starts with: the stand-off's figure alone; the rest as they read (the Enclosure's is set in its Values window, v0.9 E568). */
 export function panelEditValue(project: Pick<Project, "panel">, r: PanelDataRow): string {
   if (r.setting === "standoff" && project.panel) return String(project.panel.standoff ?? BACKPLATE_OFF);
   return r.value;
 }
 
-/** An Enclosure row's words read: its width, height and depth (*800 × 1000 × 300*, *mm* or not), and what follows. */
-const SIZE = /^\s*(\d+(?:\.\d+)?)\s*[x×*]\s*(\d+(?:\.\d+)?)\s*[x×*]\s*(\d+(?:\.\d+)?)\s*(?:mm)?\s*,?\s*(.*)$/i;
+/** The Enclosure row's name in the grid (v0.9 E568): what its value is made of; a sheet's table prints *Enclosure*. */
+export const ENCLOSURE_ROW = "Enclosure (W × H × D)";
+
+/**
+ * The Enclosure's size as a value of three (v0.9 E568, ruled 27 Dec 2026, 07:22): *Width*, *Height* and *Depth*, each in
+ * mm and checked as it's typed, set in its Values window and shown joined, *900 × 1040 × 250 mm*; three cells pasted
+ * into it fill them in order. Its size alone: what followed it in the row went (07:04). None with no panel yet.
+ */
+export function enclosureFields(project: Pick<Project, "panel">): ValueFields | undefined {
+  const box = project.panel;
+  if (!box) return undefined;
+  const side = box.frame ? "overall, from its sheet" : "inside";
+  return {
+    title: ENCLOSURE_ROW,
+    from: `Panel data and build notes · its size ${side}`,
+    fields: [
+      { id: "w", label: "Width", kind: "number", unit: "mm", check: mmFigure, why: `Its width ${side}, across its front, in mm` },
+      { id: "h", label: "Height", kind: "number", unit: "mm", check: mmFigure, why: `Its height ${side}, top to bottom, in mm` },
+      { id: "d", label: "Depth", kind: "number", unit: "mm", check: mmFigure, why: `Its depth ${side}, front to back, in mm: Check reads parts' depths against it` },
+    ],
+    values: { w: String(box.w), h: String(box.h), d: String(box.d) },
+    join: (v: FieldValues) => `${v.w} × ${v.h} × ${v.d} mm`,
+  };
+}
+
+/** The Enclosure's size set from its Values window (v0.9 E568): its width, height and depth, as one change. */
+export function setEnclosureSize(project: Project, v: FieldValues): void {
+  const mm = (s: string | undefined) => Number(String(s ?? "").replace(",", "."));
+  setPanelSize(project, { w: mm(v.w), h: mm(v.h), d: mm(v.d) });
+}
 
 /**
  * One cell set (v0.9 E537): a row of your own's name; a value, a setting's on the panel as its control set it (the
- * Enclosure's size from what's typed and what follows it kept in the row; the frame, the gland plate and the weather
- * protection from their lists; the stand-off's figure, emptied back to its 51 mm); a tick, as `tickOf` reads it. The
- * rows as they now are, to write back with `setPanelData`. A setting typed wrong is refused, saying what it takes.
+ * frame, the gland plate and the weather protection from their lists; the stand-off's figure, emptied back to its 51
+ * mm); a tick, as `tickOf` reads it. The rows as they now are, to write back with `setPanelData`. A setting typed wrong
+ * is refused, saying what it takes; the Enclosure's size isn't typed at all, but set in its Values window (v0.9 E568).
  */
 export function setPanelCell(project: Project, rows: PanelDataRow[], key: string, col: PanelCol, value: string): PanelDataRow[] {
   const r = rows.find((x) => x.key === key);
@@ -82,12 +112,7 @@ export function setPanelCell(project: Project, rows: PanelDataRow[], key: string
   if (col === "name") return r.own ? put({ name: value.trim() }) : rows;
   const v = value.trim();
   if (!r.setting || !project.panel) return put({ value: v });
-  if (r.setting === "enclosure") {
-    const m = SIZE.exec(v);
-    if (!m) return put({ rest: v });
-    setPanelSize(project, { w: Number(m[1]), h: Number(m[2]), d: Number(m[3]) });
-    return put({ rest: m[4]!.trim() });
-  }
+  if (r.setting === "enclosure") throw new OpError(`${ENCLOSURE_ROW} is set in its Values window: double-click it, or paste its three values`);
   if (r.setting === "standoff") {
     const mm = v === "" ? undefined : Number(v.replace(/\s*mm$/i, ""));
     setStandoff(project, mm);
