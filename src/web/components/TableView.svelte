@@ -117,6 +117,7 @@
     ...(c.faint ? { faint: true } : {}),
     ...(c.title ? { title: c.title } : {}),
     ...(c.swatch ? { swatch: c.swatch } : {}),
+    ...(c.dead ? { dead: true } : {}),
     // What its editor starts with: its value, where its words aren't (*none yet*, *as its label*).
     ...(c.edit && c.value !== undefined && c.edit.kind !== "pick" && c.value !== c.text ? { editValue: c.value } : {}),
     // A ↗ on each row goes to it (16:47); picking one goes nowhere.

@@ -67,6 +67,11 @@ export interface TCell {
   title?: string;
   /** A wire colour's code, drawn as its swatch before its words. */
   swatch?: string;
+  /**
+   * It doesn't apply to its row (v0.9 E503: a relay's *Function*, *Time* and code): hatched, never picked by a click or a
+   * drag across it, and skipped by a paste; its hover says so.
+   */
+  dead?: boolean;
 }
 
 const opt = (value: string, label: string): GridOption => ({ value, label });
@@ -96,7 +101,7 @@ const isView = (el: Element) => el.symbol === "plant-view" && !el.params.pmod;
 
 /** A cell from a part's Properties' row: its words, and its editor as a cell's. */
 function rowCell(row: GridRow | undefined): TCell {
-  if (!row) return { text: "", faint: true, title: "Doesn't apply to it" };
+  if (!row) return { text: "", faint: true, dead: true, title: "Doesn't apply to it" };
   const e = row.editor;
   const label = (opts: GridOption[]) => opts.find((o) => o.value === row.value)?.label ?? row.value;
   const looks = { ...(row.from && row.from !== "here" ? { grey: true, title: `From ${row.from}` } : {}) };
@@ -187,7 +192,7 @@ function wireCell(project: Project, t: Extract<TThing, { kind: "wire" }>, key: s
     case "type":
       return { text: "Wire" };
     case "label":
-      return { text: "", faint: true, title: "A wire has no label: its number is its tag" };
+      return { text: "", faint: true, dead: true, title: "Doesn't apply to it: a wire has no label, its number is its tag" };
     case "fixed":
     case "locked":
       return { text: cond.locked ? (key === "fixed" ? "Fixed" : "Locked") : "", value: cond.locked ? "1" : "0", edit: { kind: "pick", options: key === "fixed" ? [opt("1", "Fixed"), opt("0", "Not fixed")] : [opt("1", "Locked"), opt("0", "Not locked")] }, title: "Renumber keeps its number as it is" };
@@ -241,41 +246,41 @@ export function tableCell(project: Project, t: TThing, key: string): TCell {
     case "label":
       return { text: el.label, value: el.label, edit: { kind: "text" } };
     case "legend": {
-      if (!takesLegend(project, el)) return { text: "", faint: true, title: "Doesn't apply to it" };
+      if (!takesLegend(project, el)) return { text: "", faint: true, dead: true, title: "Doesn't apply to it" };
       const own = typeof el.params.legend === "string" ? el.params.legend : "";
       return own ? { text: own, value: own, edit: { kind: "text" } } : { text: el.label ? "as its label" : "", value: "", faint: true, edit: { kind: "text" }, title: "Empty: its label" };
     }
     case "labelWidth":
     case "textWidth":
-      if (key === "labelWidth" ? !takesLabel(el) : !isView(el)) return { text: "", faint: true, title: "Doesn't apply to it" };
+      if (key === "labelWidth" ? !takesLabel(el) : !isView(el)) return { text: "", faint: true, dead: true, title: "Doesn't apply to it" };
       return { text: String(typeof el.params.labelWidth === "number" ? el.params.labelWidth : 0), value: String(typeof el.params.labelWidth === "number" ? el.params.labelWidth : 0), edit: { kind: "number", min: 0, max: 150 } };
     case "fixed":
       if (!fixable(project, el)) return { text: masterOf(project, el) ? "its coil's" : "", faint: true, title: masterOf(project, el) ? "Takes its coil's tag" : "Has no tag" };
       if (!el.tag && el.params.locked !== true) return { text: "–", faint: true, title: "Renumber gives it a tag first" };
       return { text: el.params.locked === true ? "Fixed" : "", value: el.params.locked === true ? "1" : "0", edit: { kind: "pick", options: [opt("1", "Fixed"), opt("0", "Not fixed")] }, title: "Renumber keeps a fixed tag as it is" };
     case "device": {
-      if (!deviceKey(project, el)) return { text: "", faint: true, title: "Takes no device of its own" };
+      if (!deviceKey(project, el)) return { text: "", faint: true, dead: true, title: "Doesn't apply to it: it takes no device of its own" };
       const d = deviceById(project, deviceOf(project, el));
       return d ? { text: d.name, value: d.id, edit: { kind: "pick", options: [] } } : { text: "none yet", value: "", faint: true, edit: { kind: "pick", options: [] } };
     }
     case "termsOn":
-      if (!isView(el)) return { text: "", faint: true };
+      if (!isView(el)) return { text: "", faint: true, dead: true, title: "Doesn't apply to it" };
       return { text: SIDES.find((s) => s.value === viewSides(el).view)!.label, value: viewSides(el).view, edit: { kind: "pick", options: SIDES } };
     case "ptext": {
-      if (!isView(el)) return { text: "", faint: true };
+      if (!isView(el)) return { text: "", faint: true, dead: true, title: "Doesn't apply to it" };
       const l = viewLayout(el);
       const downOk = l.view !== "bottom" && !l.terms.some((x) => x.side === "bottom");
       return { text: textDown(el) ? "Down" : "Under", value: textDown(el) ? "down" : "under", edit: { kind: "pick", options: [opt("under", "Under"), ...(downOk ? [opt("down", "Down")] : [])] } };
     }
     case "testFeed": {
-      if (!(el.symbol === "lamp" && el.params.testPin === true)) return { text: "", faint: true };
+      if (!(el.symbol === "lamp" && el.params.testPin === true)) return { text: "", faint: true, dead: true, title: "Doesn't apply to it" };
       const options = feedChoices(project);
       const rail = String(el.params.testRail ?? "");
       return { text: options.find((o) => o.value === rail)?.label ?? (rail === EARTH_DIST ? "Earth" : "Wired"), value: rail, edit: { kind: "pick", options } };
     }
     case "rotation": {
       const turns = turnsOf(el.symbol);
-      if (!canRotate(el) || turns.length < 2) return { text: "", faint: true };
+      if (!canRotate(el) || turns.length < 2) return { text: "", faint: true, dead: true, title: "Doesn't apply to it" };
       const text = requireSymbol(el.symbol).turnsText;
       const options = turns.map((x) => opt(String(x), text ? (x ? "270°: reads up the page" : "0°: level") : `${x}°`));
       return { text: options.find((o) => o.value === String(el.rot))?.label ?? `${el.rot}°`, value: String(el.rot), edit: { kind: "pick", options } };

@@ -23,6 +23,11 @@
     editValue?: string;
     /** A ↗ after its words that goes to its row's thing (the Table's, v0.9 E477), with this on hover; `ongo` goes. */
     go?: string;
+    /**
+     * It doesn't apply to its row (v0.9 E503): hatched, never picked by a click or a drag across it, skipped by a paste
+     * and a fill; its hover says so.
+     */
+    dead?: boolean;
   }
   /** A row: its cells by column, its number, Check's mark at its end; a set's row folds open (v0.9 E420). */
   export interface GRow {
@@ -546,8 +551,16 @@
    * 12). In the cell being edited a press is its words' (a caret, a selection), and a drag out of it leaves the edit,
    * kept, and picks from there; on another cell the edit is kept and that cell picked.
    */
+  /** A cell that doesn't apply to its row (v0.9 E503). */
+  function deadAt(i: number, c: number): boolean {
+    const l = nav[i];
+    const k = cols[c]?.key;
+    return !!l && l.kind === "row" && !!k && !!l.r.cells[k]?.dead;
+  }
   function down(e: PointerEvent, i: number, c: number) {
     if (e.button !== 0) return;
+    // A cell that doesn't apply isn't picked by a click (v0.9 E503).
+    if (deadAt(i, c)) return;
     if (edit) {
       if (edit.i === i && edit.c === c) {
         dragging = true;
@@ -615,7 +628,8 @@
                   <td
                     class="cell {c.key} {copiedEdges(l.i, ci)}"
                     class:at={isAt}
-                    class:inrange={inRange(l.i, ci)}
+                    class:inrange={inRange(l.i, ci) && !cell.dead}
+                    class:dead={!!cell.dead}
                     class:grey={cell.grey}
                     class:worked={cell.worked}
                     class:strong={cell.strong}
@@ -794,6 +808,11 @@
   }
   td.cell.inrange {
     background: var(--picked);
+  }
+  /* A cell that doesn't apply to its row (v0.9 E503): fine diagonal lines in the grid's faint line colour. */
+  td.cell.dead {
+    cursor: not-allowed;
+    background: repeating-linear-gradient(135deg, transparent 0 5px, var(--line) 5px 6px);
   }
   td.cell.at {
     box-shadow: inset 0 0 0 2px var(--accent);
