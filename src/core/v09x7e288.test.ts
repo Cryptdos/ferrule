@@ -164,7 +164,8 @@ describe("E288: the Tag box is Renumber's", () => {
   test("the Table shows a tag and never types one; its replace is in labels alone", () => {
     const table = src("../web/components/TableView.svelte");
     expect(table.includes("updateElementAnywhere(p, r.el.id, { tag:")).toBe(false);
-    expect(table.includes("{ label: true }")).toBe(true);
+    // Its replace is the grid's find bar since v0.9 E509, E510: labels alone, a find elsewhere lit faint.
+    expect(table.includes('const replaceable = (row: GRow, col: string) => col === "label" && !!cellAt(row.id, col)?.edit;')).toBe(true);
     expect(table.includes("bind:checked={inTags}")).toBe(false);
   });
 
