@@ -253,13 +253,16 @@
   /** A group's box, or the column head's over every row shown (v0.9 E325): those rows ticked, or let go. */
   const tickKeys = (keys: string[], on: boolean) => (ticks = on ? [...new Set([...ticks, ...keys])] : ticks.filter((t) => !keys.includes(t)));
   /**
-   * A row clicked (P18, v0.9 E415 on the parent list): its page opened; with Ctrl, ticked or unticked; with Shift, the
-   * range from the last one ticked, along the rows as they're shown. A plain click leaves the ticks, as the list did.
+   * A row clicked (P18, v0.9 E415 on the parent list): **a plain click picks it alone and lets the ticks go** (v0.9 E515:
+   * it left them, so several stayed ticked and the shared page stayed up); with Ctrl, ticked or unticked, the picked one
+   * ticked with it where nothing was yet, as a grid's rows take a Ctrl+click; with Shift, the range from the last one
+   * ticked, along the rows as they're shown. A row's own box ticks it and lets nothing go.
    */
   let anchor = "";
   const shownIds = $derived(groups.filter((g) => !open.folded(g.key)).flatMap((g) => g.lines.map((l) => l.id)));
   function rowClicked(e: MouseEvent, r: ListRow) {
     if (held(e, "list-tick")) {
+      if (!ticks.length && picked && picked !== r.key && lines.some((l) => l.id === picked)) ticks = [picked];
       tick(r.key, !ticks.includes(r.key));
       anchor = r.key;
       return;
@@ -270,6 +273,7 @@
       if (from >= 0 && to >= 0) ticks = [...new Set([...ticks, ...shownIds.slice(Math.min(from, to), Math.max(from, to) + 1)])];
       return;
     }
+    ticks = [];
     pick(r.key);
     anchor = r.key;
   }
