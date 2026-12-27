@@ -2929,8 +2929,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       "across its two N blocks, its tooth out over the switched",
       "line between; J2 before its two fuses, J3 across their",
       "0 V levels; none across its partition plate. Its fused",
-      "blocks (v0.9 E481): the first black, as one starts, the",
-      "second set to beige, which it keeps. On Panel (v0.9",
+      "blocks beige, their strip's (v0.9 E561): of levels, each",
+      "one's fuse an add-on on its top. On Panel (v0.9",
       "E410) X22 slid along rail 10 as far as it goes.",
       "X23 (v0.9 E411): its fused number on a feed-through",
       "block, and the strip off rail 9's end: two Check lines.",
@@ -2986,8 +2986,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     addStripJumper(p, doorPlate!.id, r22.id, "X22", [b22[0]!, b22[2]!], 0);
     addStripJumper(p, doorPlate!.id, r22.id, "X22", [b22[3]!, b22[4]!], 0);
     addStripJumper(p, doorPlate!.id, r22.id, "X22", [b22[3]!, b22[4]!], 1);
-    // v0.9 E481: its first fused block black, as a fused block starts; its second set to beige, the strip's colour, which
-    // doesn't reach a fused block unless it's set: kept as its own.
+    // v0.9 E481: its second fused block set to beige, the strip's colour. Both beige since v0.9 E561 (a block of levels with
+    // a fuse is its strip's colour, its fuse an add-on on its top), so the setting's the strip's again.
     setBlocks(p, doorPlate!.id, r22.id, "X22", [b22[4]!], { colour: "Be" });
     // v0.9 E410: slid along rail 10 on Panel, as far as it goes: kept on the rail, at its far end.
     slideStrip(p, doorPlate!.id, r22.id, "X22", 70);
