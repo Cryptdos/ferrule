@@ -7,7 +7,7 @@
    * (Design) and a module's (Controller), so a point is set up one way.
    */
   import { POINT_ROLES, ROLE_NOTES, type IoPoint, type PinRole, type PlantItem, type PointForm } from "../../core/model";
-  import { addPointPin, movePin, takeOffPin, tickPointPin, updatePoint } from "../../core/ops";
+  import { addPointPin, movePin, takeOffPin, tickPointPin, updatePin, updatePoint } from "../../core/ops";
   import { pinWiredAt, pinWiredText, rolesFor } from "../../core/modules";
   import { formLabel, plantCommons, roleProblems, signalPins } from "../../core/points";
   import { terminalLabel } from "../../core/terminals";
@@ -37,7 +37,36 @@
       moved = rest;
     }
   }
-  const newTerminal = () => editor.apply((p) => void addPointPin(p, item.id, point.name));
+  /** *+ New terminal*: added, ticked, and its name box open (v0.9 E530). */
+  function newTerminal() {
+    let n = "";
+    if (editor.apply((p) => void (n = addPointPin(p, item.id, point.name))) && n) naming = n;
+  }
+  /**
+   * Named in place (v0.9 E530, as drafted): a click on its name types over it; Enter or a click away keeps it, Esc leaves
+   * it. The same value as its Id box in the terminals table (`updatePin`'s id), so the two agree.
+   */
+  let naming: string | null = $state(null);
+  function keepName(t: string, v: string) {
+    if (naming !== t) return;
+    naming = null;
+    if (v.trim() !== (item.pins?.[t]?.id ?? "")) editor.apply((p) => updatePin(p, item.id, t, { id: v }));
+  }
+  function nameKey(e: KeyboardEvent & { currentTarget: HTMLInputElement }, t: string) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      keepName(t, e.currentTarget.value);
+    } else if (e.key === "Escape") {
+      // Left as it was; the fly-out stays open (it closes on an Esc nothing else took).
+      e.preventDefault();
+      naming = null;
+    }
+  }
+  /** Its box takes the keyboard as it opens, its name picked to type over. */
+  const grab = (el: HTMLInputElement) => {
+    el.focus();
+    el.select();
+  };
   /**
    * Its × (v0.9 E471, ruled 25 Dec 2026, 17:02, on mock-up 14): taken off the plant, as *+ New terminal* adds one; one
    * wired on a sheet greyed, its hover saying where it's drawn, and pressed it says so again rather than acting.
@@ -133,7 +162,13 @@
       <div class="trow" class:mine class:over={overAt === i} class:lifted={dragging === t} ondragover={(e) => overIt(e, i)} ondrop={(e) => (e.preventDefault(), drop(i))}>
         <!-- Its grip (v0.9 E529): dragged, the terminal moves in its plant's list, as the terminals table's does. -->
         <span class="grip" draggable="true" role="presentation" ondragstart={(e) => ((dragging = t), e.dataTransfer?.setData("text/plain", t))} ondragend={() => ((dragging = null), (overAt = null))} title="Drag to put it in order: the order the plant's view draws its terminals in, as its terminals table has them">⠿</span>
-        <label class="tick"><input type="checkbox" checked={mine} onchange={(e) => tickPin(t, e.currentTarget.checked)} /> <span class="pin">{terminalName(t, point.name)}</span></label>
+        <input type="checkbox" checked={mine} onchange={(e) => tickPin(t, e.currentTarget.checked)} aria-label="{terminalName(t, point.name)} on {point.name}" />
+        <!-- Its name, typed over in place (v0.9 E530): its Id, as the terminals table's box sets it. -->
+        {#if naming === t}
+          <input class="tname" value={item.pins?.[t]?.id ?? ""} placeholder={t} aria-label="{terminalName(t, point.name)}'s name" use:grab onkeydown={(e) => nameKey(e, t)} onblur={(e) => keepName(t, e.currentTarget.value)} />
+        {:else}
+          <button type="button" class="pin tick" title="Its name: click to type over it (its Id in the terminals table)" onclick={() => (naming = t)}>{terminalName(t, point.name)}</button>
+        {/if}
         {#if mine && moved[t]}<span class="was">moved from {moved[t]}</span>{:else if !mine && other}<span class="was" title="Ticking it here moves it from {other}">{other}</span>{/if}
         {#if mine && offered.length}
           <!-- Its role as chips (v0.8 E346), from its form's roles; picked again, it's let go. -->
@@ -223,6 +258,24 @@
     /* Narrower with the × at the row's end (v0.9 E471), so a power point's five roles keep to one line. */
     min-width: 3.5em;
     font-size: 12px;
+  }
+  /* Its name, a click typing over it (v0.9 E530): plain text till hovered. */
+  .trow button.tick {
+    border: 1px solid transparent;
+    border-radius: 3px;
+    background: none;
+    padding: 0 3px;
+    color: var(--text);
+    cursor: text;
+    text-align: left;
+  }
+  .trow button.tick:hover {
+    border-color: var(--line-strong);
+  }
+  .trow .tname {
+    width: 6em;
+    font-size: 12px;
+    padding: 0 3px;
   }
   .trow .was {
     font-size: 12px;
