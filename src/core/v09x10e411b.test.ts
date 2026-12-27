@@ -77,8 +77,8 @@ describe("v0.9 E411: the bill, by setup and generic name (V19)", () => {
     expect(row("Group marker, 8 mm")).toMatchObject({ quantity: 2, tags: "X7" });
     // Three earth blocks on backplate C2 have none to start since v0.9 E449: X0's two and X5's first.
     // And since v0.9 E485 X0's fused block's markers at 6.1 mm; X22's four back at 5.1 mm since v0.9 E561, its fused
-    // blocks of two levels at their body's width.
-    expect(row("Terminal marker, 5.1 mm")?.quantity).toBe(53);
+    // blocks of two levels at their body's width. X21 on two blocks since v0.9 E577 (one of four connections before), a marker each.
+    expect(row("Terminal marker, 5.1 mm")?.quantity).toBe(54);
     expect(rows.some((r) => /exotic|usually to order/i.test(r.item))).toBe(false);
   }, 120000);
 });
