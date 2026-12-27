@@ -274,6 +274,8 @@ export function stripRows(project: Project, strip: string): GridRow[] {
       from: own.group === undefined ? "the project's" : "here",
       why: "Its name on its end brackets as a group marker: the project's setting, or this strip's where it differs.",
     },
+    // An action of the strip's (v0.9 E547, as drafted: under ··· on the window's bar before), its blocks into number order.
+    { id: "s.order", category: "The strip", label: "Number order", value: "Put in number order", editor: { kind: "link", to: "numberOrder", act: true }, why: "Its blocks moved with their numbers into number order, each by its lower level's first number (R56): empty ones after them, gaps where they are. One undo." },
     { id: "s.dflt", category: "Its default block", label: "Default block", value: "", shown: `${dflt.levels.map((l) => FN_WORDS[l.fn]).join(" / ")}${dflt.colour && dflt.colour !== "Be" ? `, ${TERMINAL_COLOURS.find((c) => c.code === dflt.colour)?.label ?? dflt.colour}` : ""}${dflt.size ? `, ${sizeKey(dflt.size)} mm²` : ""}${dflt.connection ? `, ${dflt.connection === "screw" ? "screw" : "push-in"}` : ""}`, editor: { kind: "read" }, from: own.dflt ? "here" : "Ferrule's start", why: "What the + menu's D puts in: a plain feed-through in its connection and size, beige, until it's changed (17:26)." },
   ];
 }

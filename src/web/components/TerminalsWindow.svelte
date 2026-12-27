@@ -262,7 +262,6 @@
   // Every block gets its markers (v0.9 E406, C3): one a level, blank where it has no number.
   // None for a block with its markers off, an earth's to start (v0.9 E449).
   const markers = $derived(blocks.reduce((a, b) => a + (blockMarked(b) ? b.levels.length : 0), 0));
-  let moreOpen = $state(false);
   /** The picture's 3D tab's ▾ open (v0.9 E544). */
   let menu3d = $state(false);
   /**
@@ -665,15 +664,8 @@
         {/if}
         {#if ps}<button class="genb" onclick={startGenerate} title="A common block for each number picked in the list, or each unplaced one, at the strip's foot in number order: previewed and ticked first, one undo">Generate from numbers… <span class="dim">common blocks only</span></button>{/if}
         <button onclick={startLaying} title="One of the project's strips laid on this rail: one on another rail moves here with its blocks, one not laid yet begins here (a new one takes the project's last strip's settings). A strip is named by its terminals in Draft">Lay a strip here…</button>
-        <!-- *3D…* left the bar (v0.9 E544): it's the picture's 3D tab's ▾, *Open the panel in 3D*. -->
-        <span class="more">
-          <button aria-haspopup="menu" aria-expanded={moreOpen} title="More" onclick={() => (moreOpen = !moreOpen)}>···</button>
-          {#if moreOpen}
-            <div class="menu" role="menu">
-              <button role="menuitem" disabled={!ps} onclick={() => ((moreOpen = false), apply((p) => stripInNumberOrder(p, at().page, at().rail, strip)))} title="Blocks moved with their numbers into number order, one undo">Put in number order</button>
-            </div>
-          {/if}
-        </span>
+        <!-- *3D…* left the bar (v0.9 E544): it's the picture's 3D tab's ▾, *Open the panel in 3D*. The ··· went with its one item,
+             *Put in number order*, now an action of the strip's settings (v0.9 E547). -->
       </header>
       {#if gen}
         <div class="gen" role="dialog" aria-label="Generate from numbers">
@@ -915,6 +907,7 @@
                 of={!showStrip && pickedBlocks.length > 1 ? { value: pickedBlocks[0]!.id, options: pickedBlocks.map((b) => ({ value: b.id, label: blockLabel(b.id) })) } : null}
                 onstep={(id) => (picked = [id])}
                 onchange={onGrid}
+                onlink={(to) => to === "numberOrder" && apply((p) => stripInNumberOrder(p, at().page, at().rail, strip))}
                 onreset={showStrip ? undefined : (id) => apply((p) => resetBlockRow(p, at().page, at().rail, strip, pickedBlocks.map((b) => b.id), id))}
                 canReset={(r) => BLOCK_RESETS.has(r.id)}
                 label={showStrip ? `Strip ${strip}'s settings` : "The block's page"}

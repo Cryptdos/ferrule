@@ -7,7 +7,8 @@ const head = win.slice(win.indexOf('<header class="head">'), win.indexOf("</head
 
 describe("v0.9 E544: the rail first, then its strip", () => {
   test("the bar reads the rail's select, the strip's select, Jumper, Generate from numbers…, Lay a strip here… and ···", () => {
-    const order = ['aria-label="The rail"', 'aria-label="The strip edited"', "Jumper <span", "Generate from numbers…", "Lay a strip here…", ">···</button>"].map((t) => head.indexOf(t));
+    // The ··· went with E547 (its one item an action of the strip's settings).
+    const order = ['aria-label="The rail"', 'aria-label="The strip edited"', "Jumper <span", "Generate from numbers…", "Lay a strip here…"].map((t) => head.indexOf(t));
     expect(order.every((i) => i > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(head).not.toContain("Another rail");
