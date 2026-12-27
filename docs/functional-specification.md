@@ -750,7 +750,7 @@ The panel's surfaces, laid out at true size apart from the sheets (v0.9 E1) in t
 - **LA-4** A **door back** is drawn from its door front: seen from inside, mirrored, with the front's devices dashed with their cut-outs.
 - **LA-5** A panel's front has **one door**, **two leaves** or **as many doors as it needs**, filling it edge to edge, each its own piece of steel with its width, height, hinge side and, where it's given one, name; set out in the Panel window (LA-93; v0.9 E90, in place of columns of doors typed in the door's settings). One door is split, merged or resized by itself: a door can go across others below it. Two doors the full height are a door's two leaves.
 - **LA-6** A device belongs to the door its centre is on and is dimensioned from that door's edges.
-- **LA-7** *Shows*: the whole door, both leaves, either leaf, or any one door, on a sheet of its own.
+- **LA-7** *Shows*: the whole door, both leaves, either leaf, or any one door, on a sheet of its own. **Set nowhere since v0.9 E534** (it was on the surface's own page, Panel's *Properties* with nothing picked, which went): each door is a surface of its own (LA-5, LA-93), and what a surface's file says it shows is kept and drawn as it says (R42).
 - **LA-8** A panel set out in compartments has a backplate in each (v0.9 E85, in place of *Add a backplate for each door*, *Behind* and *Size from its door*): its compartment's width and height are its enclosure (split, merged, matched to the doors and resized in the Panel window, LA-93), at its place in the panel, and the plate is 25 mm in all round. A part on the door is in front of the backplate whose compartment it's over.
 
 ### Tools and items
