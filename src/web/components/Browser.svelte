@@ -103,9 +103,9 @@
         <button class="sec" onclick={() => ((st.parts = !st.parts), save())}>{st.parts ? "▾" : "▸"} {partsTitle}</button>
         {#if st.parts}
           <div class="scroll">
-            <!-- On a Layout sheet, a dimension in one over the annotations (v0.9 E119); its views and details are placed from
-                 *Place views and details…* (v0.9 E535). -->
-            {#if editor.mode === "ga" || editor.onLayoutSheet}<GaPanel {editor} {onplace} />{/if}
+            <!-- Panel's tools on the panel; in Annotate the palette alone, *Dimension* one of its Drawing tools (v0.9 E536), a
+                 layout sheet's views and details placed from *Place views and details…* (v0.9 E535). -->
+            {#if editor.mode === "ga"}<GaPanel {editor} {onplace} />{/if}
             {#if editor.mode !== "ga"}<Palette {editor} {onbench} />{/if}
           </div>
         {/if}

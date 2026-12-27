@@ -57,7 +57,8 @@
       <button
         class="sym"
         class:active={isActive(f)}
-        title={s.tool ? `Draw: ${s.name}. Drag it onto the hotbar to give it a key` : f.use ? `Place: ${s.name}, as ${f.use}. Or drag it onto the sheet` : `Place: ${s.name}. Or drag it onto the sheet, or onto the hotbar to give it a key`}
+        disabled={s.tool === "ga-dim" && !editor.onLayoutSheet}
+        title={s.tool === "ga-dim" ? (editor.onLayoutSheet ? "Draw: Dimension, of a view or a detail: click each point (it snaps to edges and middles), then double-click where the line goes. Drag it onto the hotbar to give it a key" : "Dimension goes on a layout sheet: drag it onto the hotbar to give it a key") : s.tool ? `Draw: ${s.name}. Drag it onto the hotbar to give it a key` : f.use ? `Place: ${s.name}, as ${f.use}. Or drag it onto the sheet` : `Place: ${s.name}. Or drag it onto the sheet, or onto the hotbar to give it a key`}
         draggable="true"
         ondragstart={(e) => startDrag(e, { bench, key: s.key, from: "list", ...(f.params ? { params: f.params } : {}) })}
         ondragend={() => (hot.drag = null)}
@@ -66,6 +67,13 @@
         <span class="name" class:used={!!f.use} title={f.use ? `${s.name}: ${f.use}` : undefined}>{s.name}{#if f.use}: <b>{f.use}</b>{/if}</span>
         {#if !f.use && keys.includes(s.key)}<span class="key" title="Press {keys.indexOf(s.key) + 1} to pick it">{keys.indexOf(s.key) + 1}</span>{/if}
       </button>
+      {#if s.tool === "ga-dim" && editor.tool === "ga-dim"}
+        <!-- Its style (v0.9 E536, as Panel's Dimension has it): the gaps along a run, or each distance from the first. -->
+        <div class="styles" role="group" aria-label="Dimension style">
+          <button class:active={editor.gaDimStyle === "chain"} onclick={() => (editor.gaDimStyle = "chain")} title="The gaps along a run">Chain</button>
+          <button class:active={editor.gaDimStyle === "baseline"} onclick={() => (editor.gaDimStyle = "baseline")} title="Each distance from the first point, stacked">Baseline</button>
+        </div>
+      {/if}
     {/each}
   {/each}
   {#if found.where}
@@ -109,6 +117,23 @@
     border-radius: 3px;
     cursor: pointer;
     text-align: left;
+  }
+  .sym:disabled {
+    opacity: 0.45;
+  }
+  /* Dimension's style under it (v0.9 E536), as Panel's list has it. */
+  .styles {
+    display: flex;
+    gap: 4px;
+    margin: 0 0 2px 24px;
+  }
+  .styles button {
+    font-size: 11px;
+    padding: 1px 6px;
+  }
+  .styles button.active {
+    border-color: var(--accent);
+    background: var(--picked);
   }
   .sym:hover {
     background: var(--panel);

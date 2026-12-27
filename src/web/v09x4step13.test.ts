@@ -69,7 +69,9 @@ describe("E119: one place for each activity", () => {
   });
   test("SOURCE: in Annotate on a Layout sheet, a view or a detail is placed, picked under any annotation, moved and deleted as before", () => {
     const b = src("./components/Browser.svelte");
-    expect(b).toContain('{#if editor.mode === "ga" || editor.onLayoutSheet}<GaPanel {editor} {onplace} />{/if}');
+    // Panel's tools on the panel alone since v0.9 E536: on a layout sheet, Dimension is one of Annotate's Drawing tools,
+    // its views and details from *Place views and details…* (v0.9 E535).
+    expect(b).toContain('{#if editor.mode === "ga"}<GaPanel {editor} {onplace} />{/if}');
     const c = src("./components/Canvas.svelte");
     expect(c).toContain("if (!hit && !wireHit && (hitThrough(pt) || hitGa(pt))) {");
     expect(c).toContain('(editor.onLayoutSheet && (editor.tool === "ga-dim" || editor.gaPlace))');
