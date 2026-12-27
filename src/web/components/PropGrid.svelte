@@ -16,6 +16,7 @@
   import { keepIn, popAt } from "../popat";
   import { portal } from "../portal";
   import { dismiss } from "../dismiss";
+  import { ctrlHeld } from "../keys";
   import { readCells, splitCells, type HeldFields, type ValueFields } from "../../core/valuefields";
 
   let {
@@ -126,11 +127,11 @@
   let valuesAt: { fields: HeldFields; start?: string; id: string } | null = $state(null);
   const valuesWindow = () => import("./ValuesWindow.svelte");
   /** Its value saved: by its own `save`, else its words joined as the row's change, as any row's. */
-  const held = (r: GridRow, f: ValueFields & { save?: HeldFields["save"] }): HeldFields => ({ ...f, save: f.save ?? ((v) => onchange(r.id, f.join(v))) });
+  const savedBy = (r: GridRow, f: ValueFields & { save?: HeldFields["save"] }): HeldFields => ({ ...f, save: f.save ?? ((v) => onchange(r.id, f.join(v))) });
   function openValues(r: GridRow, f: ValueFields & { save?: HeldFields["save"] }, start?: string) {
     picked = r.id;
     refused = null;
-    valuesAt = { fields: held(r, f), id: r.id, ...(start !== undefined ? { start } : {}) };
+    valuesAt = { fields: savedBy(r, f), id: r.id, ...(start !== undefined ? { start } : {}) };
   }
   /** Cells pasted on a value of several (v0.9 E570): its fields filled in order, saved as one change; else why not, in the pane. */
   function pasteFields(r: GridRow, f: ValueFields & { save?: HeldFields["save"] }, text: string) {
@@ -138,7 +139,7 @@
     const got = readCells(f, splitCells(text));
     if (typeof got === "string") return void (refused = { id: r.id, why: got });
     refused = null;
-    held(r, f).save(got);
+    savedBy(r, f).save(got);
   }
   const optionsOf = (r: GridRow): GridOption[] => ("options" in r.editor ? r.editor.options : []);
   /**
@@ -387,7 +388,7 @@
       onclick={() => openValues(r, e.fields)}
       onkeydown={(ev) => {
         if (ev.key === "F2") return void (ev.preventDefault(), openValues(r, e.fields));
-        if (ev.key.length === 1 && ev.key !== " " && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+        if (ev.key.length === 1 && ev.key !== " " && !ctrlHeld(ev)) {
           ev.preventDefault();
           openValues(r, e.fields, ev.key);
         }
