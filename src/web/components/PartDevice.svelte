@@ -10,6 +10,7 @@
   import { deviceRows, rowNeedsDevice, rowsNeed, whyNot } from "../../core/devicerows";
   import { deviceCell, kindColumns, sizeText, DEVICE_COL_LABELS, type DeviceCol, type ProjectDevice } from "../../core/devices";
   import { drivenBy, drivenText } from "../../core/drives";
+  import { narrowings, sharedNarrowing, type Narrowing } from "../../core/narrow";
   import { SUITS } from "../../core/ga";
   import { setDevices } from "../../core/ops";
   import { giveOffer, newDevice, offersOf, type Offer } from "../newdevice";
@@ -39,20 +40,36 @@
     const t = deviceCell(d, c, kind);
     return t.unset ? "" : t.text;
   };
-  /** What narrows the list: each column whose devices say more than one thing. */
-  const cols = $derived(kind ? kindColumns(kind, all.map((c) => c.d)).filter((c) => new Set(all.map((x) => cellText(x.d, c)).filter(Boolean)).size > 1) : []);
-  let filters: Partial<Record<DeviceCol, string>> = $state({});
-  // A new pick starts the list afresh.
+  /** What narrows the list: each setting whose devices say more than one thing (`narrow.ts`). */
+  const narrows = $derived(kind ? narrowings(kind, all.map((c) => c.d)) : []);
+  const shownNarrows = $derived(narrows.filter((n) => !n.more));
+  /**
+   * Each part's narrowing (v0.9 E524, as drafted: a new pick cleared the chips, so R1-57's was lost as R3-27 was picked
+   * with it), kept by its key while Parts is open; it narrows the list and sets nothing on a part. Several picked show
+   * a row as they share it, the value they agree on lit, none lit and *(mixed)* where they don't; a chip clicked narrows
+   * for them all; one picked again shows its own.
+   */
+  let narrowBy: Record<string, Record<string, string>> = $state({});
+  const eachNarrow = $derived(rows.map((r) => narrowBy[r.key] ?? {}));
+  const shared = (key: string) => sharedNarrowing(eachNarrow, key);
+  function narrowTo(key: string, value: string) {
+    const next = { ...narrowBy };
+    for (const r of rows) next[r.key] = { ...(next[r.key] ?? {}), [key]: value };
+    narrowBy = next;
+  }
+  // A new pick starts its kind afresh; its narrowing is its own.
   $effect(() => {
     void keys.join(",");
-    filters = {};
     kindPick = "";
   });
   const reason = (c: Offer): string | undefined => {
     const w = whyNot(editor.project, rows, c.d as ProjectDevice);
     if (w) return w;
-    const off = Object.entries(filters).find(([col, v]) => v && cellText(c.d, col as DeviceCol) !== v);
-    return off ? `${DEVICE_COL_LABELS[off[0] as DeviceCol]} ${cellText(c.d, off[0] as DeviceCol) || "not set"}` : undefined;
+    const off = narrows.find((n) => {
+      const sh = shared(n.key);
+      return !sh.mixed && !!sh.value && n.of(c.d) !== sh.value;
+    });
+    return off ? `${off.label} ${off.of(c.d) || "not set"}` : undefined;
   };
   /** How many parts use it: the best first are those most used, the project's before the library's. */
   const used = (c: Offer) => (c.lib ? -1 : every.filter((r) => r.device?.id === c.id).length);
@@ -94,6 +111,20 @@
   }
 </script>
 
+<!-- A row of chips narrowing the list (v0.9 E524, E526): Any, then each value; several that differ read (mixed). -->
+{#snippet narrowRow(n: Narrowing)}
+  {@const sh = shared(n.key)}
+  {@const vals = [...new Set(all.map((x) => n.of(x.d)).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))}
+  <div class="nrow">
+    <span class="k">{n.label}</span>
+    <span class="pt-chips">
+      <button class="pt-chip" class:on={!sh.mixed && !sh.value} onclick={() => narrowTo(n.key, "")}>Any</button>
+      {#each vals as v (v)}<button class="pt-chip" class:on={!sh.mixed && sh.value === v} onclick={() => narrowTo(n.key, v)}>{v}</button>{/each}
+      {#if sh.mixed}<span class="mixed">(mixed)</span>{/if}
+    </span>
+  </div>
+{/snippet}
+
 <div class="pt-card">
   <div class="pt-chead">
     <span class="pt-tile sm"><Icon name="devices" size={14} /></span>
@@ -121,18 +152,9 @@
       </select>
       {#if kind}
       {#if need.poles}<p class="note">At least {need.poles} pole{need.poles === 1 ? "" : "s"}: {need.by} uses {need.poles}.</p>{/if}
-      {#if cols.length}
-        <p class="lead">What its drawing says narrows the list:</p>
-        {#each cols as c (c)}
-          {@const vals = [...new Set(all.map((x) => cellText(x.d, c)).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))}
-          <div class="nrow">
-            <span class="k">{DEVICE_COL_LABELS[c]}</span>
-            <span class="pt-chips">
-              <button class="pt-chip" class:on={!filters[c]} onclick={() => (filters = { ...filters, [c]: "" })}>Any</button>
-              {#each vals as v (v)}<button class="pt-chip" class:on={filters[c] === v} onclick={() => (filters = { ...filters, [c]: v })}>{v}</button>{/each}
-            </span>
-          </div>
-        {/each}
+      {#if shownNarrows.length}
+        <p class="lead">Narrow the list:</p>
+        {#each shownNarrows as n (n.key)}{@render narrowRow(n)}{/each}
       {/if}
       {#if useLib && !deviceLibrary.loaded}<p class="hint">Reading the library…</p>{/if}
       <div class="fits" role="listbox" aria-label="The devices that fit">
@@ -255,6 +277,12 @@
   }
   .fit.off .says {
     color: var(--text-3);
+  }
+  /* Several picked that differ on a row of chips (v0.9 E524). */
+  .mixed {
+    font-size: 12px;
+    color: var(--text-3);
+    align-self: center;
   }
   /* Giving one that doesn't fit (v0.9 E523): what doesn't match and what changes, under its row, with Give it. */
   .ask {

@@ -52,7 +52,8 @@ describe("v0.9 E473: Parts as a data grid, its picked part's device at its right
   });
   test("at its right: the drop-down, what its drawing says narrowing the list, the devices that fit best first, its data read only", () => {
     expect(card).toContain('<select aria-label="Device"');
-    expect(card).toContain('<p class="lead">What its drawing says narrows the list:</p>');
+    // *Narrow the list:* since v0.9 E524.
+    expect(card).toContain('<p class="lead">Narrow the list:</p>');
     expect(card).toContain('{offered.length} that fit{offered.length > 1 ? ", best first" : ""}');
     expect(card).toContain("const offered = $derived(all.filter((c) => !reason(c)).sort((a, b) => used(b) - used(a)");
     expect(card).toContain('<div class="fhead off">Don\'t fit</div>');
