@@ -36,8 +36,9 @@ describe("v0.9 E401: the numbers list down the Terminals window's left", () => {
     // Svelte's type for a held editor, and where a combo's drop-down opens, apart (v0.9 E415); a tag's box typed as every
     // tag box is (v0.9 E301, E414), apart; a colour list closes on a click beside it as every list does (v0.9 E435); its
     // right-click menu and the copy it holds, every grid's alike (v0.9 E557), apart; a value of several's Values window
-    // reads its fields, as data, and a key typed on it through keys.ts (v0.9 E570, E207).
-    expect([...grid.matchAll(/^\s*import .* from "([^"]+)";$/gm)].map((m) => m[1]).filter((f) => !["svelte", "../popat", "../portal", "../tagbox", "../dismiss", "./ContextMenu.svelte", "../heldcopy", "../keys", "../../core/valuefields"].includes(f!))).toEqual(["../../core/grid"]);
+    // reads its fields, as data, and a key typed on it through keys.ts (v0.9 E570, E207); its head's fold button is every
+    // list's (v0.9 E583), knowing nothing but whether it opens or folds.
+    expect([...grid.matchAll(/^\s*import .* from "([^"]+)";$/gm)].map((m) => m[1]).filter((f) => !["svelte", "../popat", "../portal", "../tagbox", "../dismiss", "./ContextMenu.svelte", "../heldcopy", "../keys", "../../core/valuefields", "./FoldAllButton.svelte"].includes(f!))).toEqual(["../../core/grid"]);
   });
 });
 
