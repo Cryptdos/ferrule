@@ -39,6 +39,11 @@ describe("v0.9 E497: the sheet's right-click menu", () => {
     expect(canvas).toContain("ctxMenu = editor.onLayout && own.length >= 2 ? { x: e.clientX, y: e.clientY, n: own.length } : null;");
     expect(canvas).toContain("{#if it.key}<kbd>{it.key}</kbd>{/if}");
   });
+  test("Esc or a click anywhere else closes it, Esc taken by the menu alone, so what's picked stays picked (2 of 2)", () => {
+    // Found driving it: Esc went past it to the editor, which let the selection go and left the menu open.
+    expect(canvas).toContain('role="menu" use:dismiss={{ isOpen: () => !!sheetMenuAt, close: () => (sheetMenuAt = null) }}>');
+    expect(canvas).toContain("Math.min(sheetMenuAt.x, window.innerWidth - 260)");
+  });
   test("R41's right-click line reworded", () => {
     const rules = readFileSync(new URL("../../docs/rules.md", import.meta.url), "utf8");
     expect(rules).toContain("~~**Right-click:** Panel's align and distribute menu, the only right-click menu.~~ *Reworded by v0.9 E497");

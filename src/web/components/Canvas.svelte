@@ -132,6 +132,7 @@
   import { contactRows, contactTableAt, contactTableRect, contactTableRowAt, contactTableW, isMaster, isSlave, linkedTarget, partnerOf } from "../../core/xref";
   import Sheet from "./Sheet.svelte";
   import ElementView from "./ElementView.svelte";
+  import { dismiss } from "../dismiss";
   import { lampGlow } from "../lamps";
   import { liveColours } from "../livecolours";
 
@@ -3993,8 +3994,9 @@
   <div class="ctx-veil" role="presentation" onpointerdown={() => (ctxMenu = null)} oncontextmenu={(e) => { e.preventDefault(); ctxMenu = null; }}></div>
 {/if}
 {#if sheetMenuAt}
-  <!-- The sheet's right-click menu (v0.9 E497): what was under the pointer, each item with its key; a click elsewhere closes it. -->
-  <div class="ctx-menu sheet-menu" style:left="{sheetMenuAt.x}px" style:top="{sheetMenuAt.y}px" role="menu">
+  <!-- The sheet's right-click menu (v0.9 E497): what was under the pointer, each item with its key; a click anywhere else
+       or Esc closes it, Esc taken by the menu alone, so what's picked stays picked. -->
+  <div class="ctx-menu sheet-menu" style:left="{Math.max(4, Math.min(sheetMenuAt.x, window.innerWidth - 260))}px" style:top="{Math.max(4, Math.min(sheetMenuAt.y, window.innerHeight - 16 - sheetMenuAt.items.length * 27))}px" role="menu" use:dismiss={{ isOpen: () => !!sheetMenuAt, close: () => (sheetMenuAt = null) }}>
     {#each sheetMenuAt.items as it (it.id)}
       {#if it.sep && it !== sheetMenuAt.items[0]}<hr />{/if}
       {#if it.head}<span class="ctx-head">{it.head}</span>{/if}
