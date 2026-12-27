@@ -757,7 +757,7 @@
           <div class="thead">
             <strong>{strip ? `${strip} · on rail ${railNo}` : "No strip on this rail yet"}</strong>
             <span class="sub">the one place it's edited · drag rows to reorder · + between rows, or keys: ↵ a copy, D its default, G a gap, Del to take out · <kbd>J</kbd> jumpers the picked rows</span>
-            {#if strip}<button class="link" onclick={() => ((pageOf = "strip"), (picked = []))}>The strip's settings</button>{/if}
+            {#if strip}<button class="link" onclick={() => ((pageOf = "strip"), (picked = []))}>Strip Settings</button>{/if}
           </div>
           {#if !ps}
             <p class="hint">Lay a strip on this rail to start: <button onclick={startLaying}>Lay a strip here…</button></p>
@@ -910,7 +910,7 @@
                 onlink={(to) => to === "numberOrder" && apply((p) => stripInNumberOrder(p, at().page, at().rail, strip))}
                 onreset={showStrip ? undefined : (id) => apply((p) => resetBlockRow(p, at().page, at().rail, strip, pickedBlocks.map((b) => b.id), id))}
                 canReset={(r) => BLOCK_RESETS.has(r.id)}
-                label={showStrip ? `Strip ${strip}'s settings` : "The block's page"}
+                label={showStrip ? `Strip Settings, ${strip}` : "The block's page"}
               />
             </div>
             <div class="acts">

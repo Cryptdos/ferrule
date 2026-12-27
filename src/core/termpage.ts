@@ -235,8 +235,9 @@ export function blockNotes(project: Project, b: TermBlock): Record<string, strin
 }
 
 /**
- * A strip's page (v0.9 E405): its connection, size and colour, its markers' side, whether its name shows on its end
- * brackets as a group marker, and its default block. Each is changed on the strip, and on a block by exception (■).
+ * A strip's page (v0.9 E405), *Strip Settings* (v0.9 E548: *The strip* before): its connection, size and colour, its
+ * markers' side, whether its name shows on its end brackets as a group marker, *Put in number order* (v0.9 E547), and
+ * its default block. Each is changed on the strip, and on a block by exception (■).
  */
 export function stripRows(project: Project, strip: string): GridRow[] {
   const st = stripSettingsOf(project, strip);
@@ -246,7 +247,7 @@ export function stripRows(project: Project, strip: string): GridRow[] {
   return [
     {
       id: "s.connection",
-      category: "The strip",
+      category: "Strip Settings",
       label: "Connection",
       value: st.connection,
       editor: { kind: "select", options: CONNECTION },
@@ -256,18 +257,18 @@ export function stripRows(project: Project, strip: string): GridRow[] {
     },
     {
       id: "s.size",
-      category: "The strip",
+      category: "Strip Settings",
       label: "Size",
       value: sizeKey(st.size),
       editor: { kind: "steps", options: SIZES, unit: "mm²" },
       from: own.size ? "here" : "Ferrule's start",
       why: "Every block's size, but one set on its own.",
     },
-    { id: "s.colour", category: "The strip", label: "Colour", value: st.colour, editor: { kind: "colour", options: COLOURS }, from: own.colour ? "here" : "Ferrule's start", why: "Beige is the standard; any other marks its blocks exotic (C7)." },
-    { id: "s.markers", category: "The strip", label: "Markers", value: own.markers === "panel" ? "panel" : "field", editor: chooserFor([{ value: "field", label: "Field side" }, { value: "panel", label: "Panel side" }]), from: own.markers ? "here" : "Ferrule's start", why: "Which side its number markers go (10:19): the field side to start." },
+    { id: "s.colour", category: "Strip Settings", label: "Colour", value: st.colour, editor: { kind: "colour", options: COLOURS }, from: own.colour ? "here" : "Ferrule's start", why: "Beige is the standard; any other marks its blocks exotic (C7)." },
+    { id: "s.markers", category: "Strip Settings", label: "Markers", value: own.markers === "panel" ? "panel" : "field", editor: chooserFor([{ value: "field", label: "Field side" }, { value: "panel", label: "Panel side" }]), from: own.markers ? "here" : "Ferrule's start", why: "Which side its number markers go (10:19): the field side to start." },
     {
       id: "s.group",
-      category: "The strip",
+      category: "Strip Settings",
       label: "Group marker",
       value: own.group === undefined ? "project" : own.group ? "1" : "0",
       editor: { kind: "select", options: [{ value: "project", label: `As the project (${projGroup ? "on" : "off"})` }, { value: "1", label: "On its end brackets" }, { value: "0", label: "None" }] },
@@ -275,7 +276,7 @@ export function stripRows(project: Project, strip: string): GridRow[] {
       why: "Its name on its end brackets as a group marker: the project's setting, or this strip's where it differs.",
     },
     // An action of the strip's (v0.9 E547, as drafted: under ··· on the window's bar before), its blocks into number order.
-    { id: "s.order", category: "The strip", label: "Number order", value: "Put in number order", editor: { kind: "link", to: "numberOrder", act: true }, why: "Its blocks moved with their numbers into number order, each by its lower level's first number (R56): empty ones after them, gaps where they are. One undo." },
+    { id: "s.order", category: "Strip Settings", label: "Number order", value: "Put in number order", editor: { kind: "link", to: "numberOrder", act: true }, why: "Its blocks moved with their numbers into number order, each by its lower level's first number (R56): empty ones after them, gaps where they are. One undo." },
     { id: "s.dflt", category: "Its default block", label: "Default block", value: "", shown: `${dflt.levels.map((l) => FN_WORDS[l.fn]).join(" / ")}${dflt.colour && dflt.colour !== "Be" ? `, ${TERMINAL_COLOURS.find((c) => c.code === dflt.colour)?.label ?? dflt.colour}` : ""}${dflt.size ? `, ${sizeKey(dflt.size)} mm²` : ""}${dflt.connection ? `, ${dflt.connection === "screw" ? "screw" : "push-in"}` : ""}`, editor: { kind: "read" }, from: own.dflt ? "here" : "Ferrule's start", why: "What the + menu's D puts in: a plain feed-through in its connection and size, beige, until it's changed (17:26)." },
   ];
 }

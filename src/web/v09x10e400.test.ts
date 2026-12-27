@@ -90,7 +90,8 @@ describe("v0.9 E404, E405: the page at its right is the property grid", () => {
     expect(win).toContain("<PropGrid");
     expect(win).toContain("gridMerged(pickedBlocks.map((b) => blockRows(project, ps, b, railNo)))");
     expect(win).toContain("stripRows(project, strip)");
-    expect(win).toContain("The strip's settings");
+    // Named *Strip Settings* since v0.9 E548.
+    expect(win).toContain(">Strip Settings</button>");
   });
   test("Make it the strip's default; Split into common blocks only where it's offered", () => {
     expect(win).toContain("Make it the strip's default");
