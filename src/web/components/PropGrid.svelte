@@ -60,7 +60,7 @@
     /** A live number's each step as it's typed or scrolled (v0.9 E223, E414); its change when it's left comes as any row's. */
     onlive?: (id: string, value: string) => void;
     /**
-     * A category's own action, a small button at its heading's right (*New…* in *Device*, v0.9 E432): it does only its
+     * A category's own action at its heading's right, drawn as a link (v0.9 E569; *New from part…* in *Device*, v0.9 E432): it does only its
      * own job, the heading still folding on a click anywhere else on it (P16).
      */
     actions?: Record<string, { label: string; title: string; run: () => void; off?: boolean }>;
@@ -563,20 +563,23 @@
     cursor: pointer;
     user-select: none;
   }
-  /* A category's own action (v0.9 E432): small, at its heading's right. */
+  /* A category's own action (v0.9 E432), at its heading's right: drawn as the grid's links are, no box (v0.9 E569). */
   .cact {
     height: 20px;
-    padding: 0 6px;
-    border: 1px solid var(--line-strong);
-    border-radius: 3px;
-    background: var(--button);
-    color: var(--text);
-    font-size: 11.5px;
+    padding: 0 2px;
+    border: 0;
+    background: none;
+    color: var(--accent);
+    font-size: 12px;
     font-weight: 400;
+    cursor: pointer;
   }
   .cact:hover:not(:disabled) {
-    border-color: var(--accent);
-    color: var(--accent);
+    text-decoration: underline;
+  }
+  .cact:disabled {
+    color: var(--text-3);
+    cursor: default;
   }
   .tri {
     width: 12px;
