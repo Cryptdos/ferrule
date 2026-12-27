@@ -11,7 +11,8 @@ describe("v0.9 E413: the pack draws the one geometry", () => {
     // Under the fitting list's two columns since v0.9 E578; at a third of full size, its band as tall as it takes, laid
     // out in the core, since v0.9 E571 (as large as its band took, before, taller where the list left room).
     const core = readFileSync(new URL("../core/strippic.ts", import.meta.url), "utf8");
-    expect(core).toContain("const n = PIC_SCALES.find((s) => total / s <= room) ?? PIC_SCALES.at(-1)!;");
+    // The rail's broken-off ends in its room since v0.9 E572.
+    expect(core).toContain("const n = PIC_SCALES.find((s) => total / s + left + right <= room) ?? PIC_SCALES.at(-1)!;");
     expect(pp).toContain("{@const lay = picLayout(st, STRIP_PAGE.pic)}");
     expect(pp).toContain("return { y: STRIP_PAGE.pic.foot - h, h };");
     expect(pp).toContain('{#if at === "later"}');
