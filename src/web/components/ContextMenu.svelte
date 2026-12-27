@@ -14,6 +14,7 @@
 
 <script lang="ts">
   import { portal } from "../portal";
+  import { dismiss } from "../dismiss";
 
   /**
    * A right-click menu (v0.9 E528's, the grids'; E557's, the property grids'): short, each item with its key, on the page's
@@ -26,8 +27,9 @@
   }
 </script>
 
-<svelte:window onkeydown={(e) => e.key === "Escape" && (e.stopPropagation(), onclose())} />
-<div class="cmenu" use:portal style:left="{Math.max(4, Math.min(at.x, window.innerWidth - 250))}px" style:top="{Math.max(4, Math.min(at.y, window.innerHeight - 16 - items.length * 27))}px" role="menu">
+<!-- Esc and a press off it closed by `dismiss`, as every menu of Ferrule's own: Esc taken by the menu alone, so the grid's
+     copied cells and what's picked stay as they were. -->
+<div class="cmenu" use:dismiss={{ isOpen: () => true, close: onclose }} use:portal style:left="{Math.max(4, Math.min(at.x, window.innerWidth - 250))}px" style:top="{Math.max(4, Math.min(at.y, window.innerHeight - 16 - items.length * 27))}px" role="menu">
   {#each items as m, k (k)}
     {#if m.sep && k}<hr />{/if}
     <button type="button" role="menuitem" disabled={m.off} title={m.title ?? ""} onclick={() => run(m)}><span>{m.label}</span>{#if m.key}<kbd>{m.key}</kbd>{/if}</button>

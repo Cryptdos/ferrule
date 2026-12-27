@@ -33,6 +33,11 @@ describe("v0.9 E528: the grid's right-click menu", () => {
     }
     expect(KEYS.some((k) => k.id === "grid-menu")).toBe(true);
   });
+  test("Esc closes the menu alone, as every menu of Ferrule's own (2 of 2)", () => {
+    // Found driving the sheet's menu (E497): a listener on the window let Esc reach what was under it first.
+    expect(src("ContextMenu.svelte")).toContain('<div class="cmenu" use:dismiss={{ isOpen: () => true, close: onclose }} use:portal');
+    expect(src("ContextMenu.svelte")).not.toContain("svelte:window");
+  });
   test("Paste reads the clipboard where it may, else what a grid copied here last", () => {
     expect(g).toContain("const text = await clipboardText();");
   });
