@@ -1115,7 +1115,8 @@
   {:else if name === "expectations"}
     <ExpectationsDialog {editor} onclose={() => toggle("expectations")} />
   {:else if name === "table"}
-    <Modal title="Table" store="table" wide onclose={() => toggle("table")}>
+    <!-- Opened wider where the screen has room (v0.9 E500): 90% of its width, never under 1100 px; once dragged, as dragged (E71). -->
+    <Modal title="Table" store="table" vw={90} width={1100} onclose={() => toggle("table")}>
       {#if bench === "draft"}<TableView {editor} />{:else}<p class="hint">The table is for Draft.</p>{/if}
     </Modal>
   {:else if name === "checks"}

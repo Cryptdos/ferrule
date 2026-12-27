@@ -98,8 +98,12 @@
   let win: HTMLDivElement | undefined = $state();
   let drag: { cx: number; cy: number; x: number; y: number; cancel?: () => void } | null = null;
   const w = $derived(width ?? (wide ? 1100 : 720));
-  /** As wide as asked, in pixels or a share of the screen (`vw`, after v0.6), never wider than the screen or narrower than 380 px. */
-  const cssW = $derived(vw ? `min(max(${vw}vw, 380px), 96vw)` : `min(${w}px, 96vw)`);
+  /**
+   * As wide as asked, in pixels or a share of the screen (`vw`, after v0.6), never wider than the screen or narrower than
+   * 380 px; a share with a width too, never narrower than that width (the Table's, v0.9 E500: 90% of the screen, never
+   * under 1100 px).
+   */
+  const cssW = $derived(vw ? `min(max(${vw}vw, ${width ?? 380}px), 96vw)` : `min(${w}px, 96vw)`);
 
   function save() {
     keepPlace(KEY, { ...(pos ?? {}), min, ...(size ?? {}) });
