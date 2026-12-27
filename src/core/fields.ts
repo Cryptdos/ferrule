@@ -129,6 +129,8 @@ export interface FieldChoice {
   now: string;
   /** The item it's of, where its group folds by item (a plant's fields, v0.8 E334): its tag. */
   of?: string;
+  /** What that item is, after its tag on its fold (a plant's description, v0.9 E498: *U1-21 • Supply fan*). */
+  ofSays?: string;
   /** A conductor's colour code (v0.8 E348): its line shows the colour as a swatch beside its name. */
   colour?: string;
 }
@@ -160,7 +162,7 @@ export function fieldChoices(project: FieldProject & Pick<Project, "project">, a
     ["network", "network and address"],
   ];
   const plant: FieldChoice[] = project.plant.flatMap((p) =>
-    PLANT.map(([k, name]) => ({ field: `{plant:${p.id}.${k}}`, name: `${plantLabel(p)} ${name}`, now: now(`{plant:${p.id}.${k}}`), of: plantLabel(p) })),
+    PLANT.map(([k, name]) => ({ field: `{plant:${p.id}.${k}}`, name: `${plantLabel(p)} ${name}`, now: now(`{plant:${p.id}.${k}}`), of: plantLabel(p), ...(p.description?.trim() ? { ofSays: p.description.trim() } : {}) })),
   );
   const nets: FieldChoice[] = (project.networks ?? []).map((n) => ({ field: `{network:${n.id}}`, name: n.name, now: networkLine(n) }));
   const sups: FieldChoice[] = (project.distributions ?? []).map((d) => ({
