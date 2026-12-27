@@ -400,8 +400,8 @@
   .bulk > * {
     white-space: nowrap;
   }
-  .bar input,
-  .bulk input {
+  /* The bar's search (its find and replace boxes went to the grid's find bar, v0.9 E510). */
+  .bar input {
     min-width: 0;
     flex: 1 1 8em;
     max-width: 16em;
