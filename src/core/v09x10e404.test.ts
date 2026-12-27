@@ -60,7 +60,8 @@ describe("v0.9 E404: the grid knows nothing of what it's of (13:23)", () => {
     // A colour's own list closes as a drop-down does (v0.9 E435), by `dismiss`; its right-click menu and the copy it holds,
     // every grid's alike (v0.9 E557).
     // A value of several's Values window (v0.9 E570) reads its fields, as data, and a key typed on it through keys.ts (E207).
-    expect([...src.matchAll(/from "([^"]+)"/g)].map((m) => m[1]).filter((f) => !["svelte", "../popat", "../portal", "../tagbox", "../dismiss", "./ContextMenu.svelte", "../heldcopy", "../keys", "../../core/valuefields"].includes(f!))).toEqual(["../../core/grid"]);
+    // Its head's fold button is every list's (v0.9 E583), knowing nothing but whether it opens or folds.
+    expect([...src.matchAll(/from "([^"]+)"/g)].map((m) => m[1]).filter((f) => !["svelte", "../popat", "../portal", "../tagbox", "../dismiss", "./ContextMenu.svelte", "../heldcopy", "../keys", "../../core/valuefields", "./FoldAllButton.svelte"].includes(f!))).toEqual(["../../core/grid"]);
   });
 });
 
