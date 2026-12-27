@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { buildPack, STRIP_PACK_LINES } from "./buildpack";
+import { buildPack, STRIP_BAND, stripColRows } from "./buildpack";
 import { buildKs01 } from "../bench/ks01";
 import { buildCp02 } from "../bench/cp02";
 
@@ -70,37 +70,54 @@ describe("v0.9 E73: a terminal strip built up piece by piece, numbered as it goe
     expect(x5.area).toBeTruthy();
     expect(x5.items.some((it) => it.heavy)).toBe(true);
   });
+  // Two columns a page since v0.9 E578, each as many rows as the room over the picture takes, a step kept whole in one
+  // (26 lines a page before).
   test("over a page: the pick list on the first only, lines numbered on, earlier pages' pieces done, titled continued", () => {
     const { project: cp } = cp02();
     const pages = buildPack(cp).filter((pg) => pg.strip?.name === "X1");
     expect(pages.length).toBe(2);
-    expect(pages[0]!.strip!.lines).toHaveLength(STRIP_PACK_LINES);
+    const first = pages[0]!.strip!.lines;
+    expect(first.some((l) => l.col === 1)).toBe(true);
+    const rows = stripColRows(STRIP_BAND);
+    for (const l of first) expect(l.at + l.rows.length).toBeLessThanOrEqual(rows);
     expect(pages[1]!.strip!.pick).toBeUndefined();
     expect(pages[1]!.title).toMatch(/\(continued\)$/);
-    expect(pages[1]!.strip!.lines[0]!.no).toBe(STRIP_PACK_LINES + 1);
+    expect(pages[1]!.strip!.lines[0]!.no).toBe(first.length + 1);
+    expect(pages[1]!.strip!.lines[0]).toMatchObject({ col: 0, at: 0 });
     expect(pages[1]!.strip!.pic.some((q) => q.at === "done")).toBe(true);
     expect(pages[0]!.strip!.pic.some((q) => q.at === "later")).toBe(true);
   }, 60000);
-  test("the break rule on a strip of 40: a jumper over blocks 25 to 28 starts the second page; one longer than a page breaks as any other", async () => {
+  // Two columns a page since v0.9 E578, each line two rows (its part, then what to do, v0.9 E576): a column holds the
+  // bracket and 14 blocks, so a run over blocks 27 to 30 would cross the page (25 and 28 before, at 26 lines a page).
+  test("the break rule on a strip of 40: a jumper over blocks 27 to 30 starts the second page; one longer than a page breaks as any other", async () => {
     const { newProject } = await import("./model");
     const { addElement, addGaItem, addGaPage, addStripJumper, layStrip } = await import("./ops");
     const { placedStrips } = await import("./strips");
     const { stripSteps } = await import("./buildpack");
-    const p = newProject("x");
-    const pg = p.pages[0]!.id;
-    const t = Array.from({ length: 40 }, (_, i) => addElement(p, pg, "terminal", [4 + 3 * (i % 40), 40], { params: { strip: "X9" } }));
-    const plate = addGaPage(p, "Backplate", { view: "backplate", scale: 5, enclosure: { w: 600, h: 800 } }).id;
-    const rail = addGaItem(p, plate, { kind: "rail", x: 50, y: 100, w: 500, h: 35 });
-    const blocks = layStrip(p, plate, rail.id, "X9", t.map((e) => e.id), { at: 0 });
-    // Lines: its bracket, then a block each; blocks 25 to 28 are lines 26 to 29, their jumper line 30.
-    addStripJumper(p, plate, rail.id, "X9", blocks.slice(24, 28).map((b) => b.id), 0);
-    const steps = stripSteps(p, placedStrips(p).find((q) => q.rs.strip === "X9")!);
+    const make = (from: number, to: number) => {
+      const p = newProject("x");
+      const pg = p.pages[0]!.id;
+      const t = Array.from({ length: 40 }, (_, i) => addElement(p, pg, "terminal", [4 + 3 * (i % 40), 40], { params: { strip: "X9" } }));
+      const plate = addGaPage(p, "Backplate", { view: "backplate", scale: 5, enclosure: { w: 600, h: 800 } }).id;
+      const rail = addGaItem(p, plate, { kind: "rail", x: 50, y: 100, w: 500, h: 35 });
+      const blocks = layStrip(p, plate, rail.id, "X9", t.map((e) => e.id), { at: 0 });
+      addStripJumper(p, plate, rail.id, "X9", blocks.slice(from, to).map((b) => b.id), 0);
+      return stripSteps(p, placedStrips(p).find((q) => q.rs.strip === "X9")!);
+    };
+    expect(stripColRows(STRIP_BAND)).toBe(30);
+    // Lines: its bracket, then a block each; blocks 27 to 30 are lines 28 to 31, their jumper line 32.
+    const steps = make(26, 30);
     expect(steps).toHaveLength(2);
-    expect(steps[0]!.lines).toHaveLength(25);
+    expect(steps[0]!.lines).toHaveLength(27);
+    expect(steps[0]!.lines.at(-1)).toMatchObject({ col: 1 });
     expect(steps[1]!.lines.slice(0, 5).map((l) => l.jumper ?? false)).toEqual([false, false, false, false, true]);
+    // Over 35 blocks it's longer than a page: the page fills as any other, both its columns.
+    const long = make(0, 35);
+    expect(long[0]!.lines).toHaveLength(30);
   });
-  test("drawn: pick list and where it goes at the left, the fitting list at the right, the strip across the foot", () => {
+  // Its fitting list in two columns, the strip under them along the foot, since v0.9 E578.
+  test("drawn: pick list and where it goes at the left, the fitting list in two columns at the right, the strip under them", () => {
     const pp = readFileSync(new URL("../web/components/PackPrint.svelte", import.meta.url), "utf8");
-    for (const t of ["Pick list", "Where it goes", '["Done", "#", "Marker", "Do"]', "stripPic(st, band.h)"]) expect(pp).toContain(t);
+    for (const t of ["Pick list", "Where it goes", '[["Done", STRIP_C.box - 1], ["#", STRIP_C.no], ["Marker", STRIP_C.marker], ["Do", STRIP_C.text]]', "stripPic(st, band.h)", "{@const x0 = STRIP_PAGE.cols[l.col]!}"]) expect(pp).toContain(t);
   });
 });

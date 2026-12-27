@@ -11,13 +11,13 @@
   import type { TermShape } from "../../core/termdraw";
   import { cornersIn, platePath } from "../../core/plateshape";
   import type { Project } from "../../core/model";
-  import { buildPack, cellLines, dimLevels, ovalCentres, placeNumbers, PACK_NO_R, PACK_ROW, RAIL_LIST, railColumns, DIM_GAP, DIM_STEP, type PackDim, type PackItem, type PackMark, type PackPage, type PackRow, type PackRun, type StripStep, STRIP_PAGE, PICK_SUB, DO_IN } from "../../core/buildpack";
+  import { buildPack, cellLines, dimLevels, ovalCentres, placeNumbers, PACK_NO_R, PACK_ROW, RAIL_LIST, railColumns, DIM_GAP, DIM_STEP, type PackDim, type PackItem, type PackMark, type PackPage, type PackRow, type PackRun, type StripStep, STRIP_PAGE, STRIP_BAND, PICK_SUB, DO_IN } from "../../core/buildpack";
   import { INV } from "../../core/inventory";
   import { FINISH, thisPack, TOGETHER, type BondPicture } from "../../core/packend";
   import { exportDetails } from "../../core/titleblock";
   import ExportHead from "./ExportHead.svelte";
   import { PLATES_BOTTOM, PLATES_PAGE, PLATES_TOP } from "../../core/platesheet";
-  import { DONE, INITIALS, doneRows, footOf, listColumns, listRoom, listTall, LIST_ROW, wherePlace, WHERE_CUT, WHERE_IN, markFrame, packLegend, pageKey, placeLetters, runNumbers, wideFrame, wrapWords, railDrawn, RAIL_PAGE, EDGE_STEP, EDGE_T, LETTER_T, PACK_LIST, PACK_MARKS, PACK_WHERE, RUN_NO_R, WIDE, type ListRow, type MarkFrame, type PackGlyph, type PackWhere, type ShortForm } from "../../core/packpages";
+  import { footOf, listColumns, listRoom, listTall, LIST_ROW, wherePlace, WHERE_CUT, WHERE_IN, markFrame, packLegend, pageKey, placeLetters, runNumbers, wideFrame, wrapWords, railDrawn, RAIL_PAGE, EDGE_STEP, EDGE_T, LETTER_T, PACK_LIST, PACK_MARKS, PACK_WHERE, RUN_NO_R, WIDE, type ListRow, type MarkFrame, type PackGlyph, type PackWhere, type ShortForm } from "../../core/packpages";
 
   /** `shots`: the finished panel, its door shut and open (v0.9 E160); none, and there's no front page. */
   let { project, shots = [] }: { project: Project; shots?: string[] } = $props();
@@ -58,38 +58,25 @@
    *  for dimensions that run out past the plate's edges. */
   const ROOM = { x: BOX.x + BOX.w + 4, r: PLATES_PAGE.w - 10, margin: 12 };
   const DIM_T = 2;
-  /** A strip's page (v0.9 E73): its left column (the pick list, where it goes), its right (the fitting list), the
-   *  strip's picture across the foot, from 162 mm to the content's foot. */
+  /** A strip's page (v0.9 E73, E578): its left column (the pick list, where it goes, where you are), the fitting list in
+   *  two columns at its right, the strip's picture under them along the foot. Held in the core, which wraps and pages by
+   *  them (v0.9 E478). */
   const STRIP_L = STRIP_PAGE.left;
-  const STRIP_R = STRIP_PAGE.right;
-  /** Its box (v0.9 E236), number, marker and what to do; a row's pitch. Held in the core, which wraps by them (v0.9 E478). */
-  const STRIP_COLS = [...STRIP_PAGE.cols, STRIP_R.w];
+  /** A fitting list column's box, number, marker (its pill) and what to do, from its left edge; a row's pitch. */
+  const STRIP_C = STRIP_PAGE.col;
   const STRIP_ROW = STRIP_PAGE.row;
-  /** A page's fitting lines, each with the row it starts on: a line that wraps takes a row for each (v0.9 E478). */
-  const rowsOf = (st: StripStep) => {
-    let at = 0;
-    return st.lines.map((l) => {
-      const r = { l, at };
-      at += Math.max(1, l.rows.length);
-      return r;
-    });
-  };
-  const rowCount = (st: StripStep | undefined) => (st ? st.lines.reduce((a, l) => a + Math.max(1, l.rows.length), 0) : 0);
-  const STRIP_PIC = { x: 10, w: PLATES_PAGE.w - 20, h: 26, foot: 34 };
-  /** Room at the band's left for the strip's tag (v0.9 E413, B): its name and *field*, pointing to its field side. */
+  /** A marker's words in its pill (v0.9 E578). */
+  const MARK_T = 2.2;
+  /** The picture's band (v0.9 E578): under the two columns, from their left edge to the page's right margin. */
+  const STRIP_PIC = { x: STRIP_PAGE.pic.x, w: STRIP_PAGE.pic.w };
+  /** Room at the band's left for the strip's tag (v0.9 E413, B), in line with the columns' start: its name and *field*, pointing to its field side. */
   const STRIP_TAG = 20;
-  /** Where its picture starts: over what's ticked at its foot (v0.9 E252). */
-  const stripY = (pg: PackPage) => stripBand(pg).y;
   /**
-   * A strip page's band for its picture (v0.9 E413): its foot where it's always been, 26 mm tall, and taller, to 44 mm,
-   * where the fitting list leaves room above it: drawn to scale both ways, a short strip's the larger for it.
+   * A strip page's band for its picture (v0.9 E413, E578): along the page's foot, under the fitting list's two columns,
+   * as tall as the core's paging left it (`STRIP_BAND`), drawn to scale both ways, a short strip's the larger for it.
    */
-  function stripBand(pg: PackPage): { y: number; h: number } {
-    const foot = footOf(pg) - STRIP_PIC.foot + STRIP_PIC.h;
-    const lines = rowCount(pg.strip);
-    const listEnd = PLATES_TOP + 5 + Math.max(0, lines - 1) * STRIP_ROW + 2;
-    const h = Math.min(44, Math.max(STRIP_PIC.h, foot - listEnd - 10));
-    return { y: foot - h, h };
+  function stripBand(_pg: PackPage): { y: number; h: number } {
+    return { y: STRIP_PAGE.pic.foot - STRIP_BAND, h: STRIP_BAND };
   }
   function overFrame(area: { w: number; h: number }, top: number, foot: number): { x: number; y: number; k: number; top: number } {
     const y0 = top + LINE * 1.2;
@@ -546,20 +533,8 @@
   <svg class="sheet" xmlns="http://www.w3.org/2000/svg" width="{PLATES_PAGE.w}mm" height="{PLATES_PAGE.h}mm" viewBox="0 0 {PLATES_PAGE.w} {PLATES_PAGE.h}">
     <rect class="border" x="5" y="5" width={PLATES_PAGE.w - 10} height={PLATES_PAGE.h - 10} />
     <!-- The head (v0.8 E385): the step and its stage, the build pack and where it is, the set's details at the right. -->
-    <ExportHead {project} title={pg.step ? `Step ${pg.step} · ${headOf(pg)}` : headOf(pg)} sub="Build pack{pg.of ? ` · ${pg.of}` : ''} · page {n + 1 + front} of {pages.length + front}" width={PLATES_PAGE.w} />
-    {#if pg.done}
-      <!-- *Tick when done* (v0.9 E252): what this step needs before the next one starts. -->
-      {@const y = footOf(pg)}
-      <line class="rule light" x1={DONE.x} y1={y + 3} x2={DONE.x + DONE.w} y2={y + 3} />
-      <text class="cell b" x={DONE.x} y={y + 7.2}>Tick when done</text>
-      {#each doneRows(pg.done) as l (l.text)}
-        <rect class="tick" x={DONE.x + l.x} y={y + DONE.head + l.row * DONE.row} width="3" height="3" />
-        <text class="cell" x={DONE.x + l.x + DONE.box} y={y + DONE.head + l.row * DONE.row + 2.4}>{l.text}</text>
-      {/each}
-      <!-- *Initials* (v0.9 E346): one box a step, at the right of its list; no date. -->
-      <text class="cell b" x={DONE.x + DONE.w - INITIALS.w} y={y + 7.2}>Initials</text>
-      <rect class="tick" x={DONE.x + DONE.w - INITIALS.w} y={y + DONE.head - 1.6} width={INITIALS.w} height={INITIALS.h} />
-    {/if}
+    <!-- *Initial when done* in its top right corner on every page a builder works through (v0.9 E578). -->
+    <ExportHead {project} title={pg.step ? `Step ${pg.step} · ${headOf(pg)}` : headOf(pg)} sub="Build pack{pg.of ? ` · ${pg.of}` : ''} · page {n + 1 + front} of {pages.length + front}" width={PLATES_PAGE.w} initial={!!pg.step || !!pg.inventory} />
 
     {#if pg.inventory}
       <!-- *Build inventory* (v0.9 E235): how many first, and a box to tick: a piece by its number as it's cut, a fixing or a
@@ -949,14 +924,15 @@
              each line wrapped onto as many rows as it takes (v0.9 E478). -->
         <text class="b cell" x={STRIP_L.x} y={PLATES_TOP}>Pick list</text>
         {#each st.pick.map((r, i) => ({ r, at: st.pick!.slice(0, i).reduce((a, q) => a + Math.max(1, q.rows.length), 0) })) as q, i (i)}
-          <!-- A sub-item set in under its block (v0.9 E575: its end plates). -->
+          <!-- A sub-item set in under its block (v0.9 E575, E579: its markers and end plates). -->
           {@const sx = q.r.sub ? PICK_SUB : 0}
           <text class="cell b" x={STRIP_L.x + sx} y={PLATES_TOP + (q.at + 1.4) * LINE}>{q.r.n} ×</text>
           {#each q.r.rows as row, k (k)}<text class="cell" x={STRIP_L.x + sx + STRIP_PAGE.pickAt} y={PLATES_TOP + (q.at + k + 1.4) * LINE}>{row}</text>{/each}
         {/each}
       {/if}
-      <!-- Where it goes: the whole backplate, the strip heavy, what's fitted already light. -->
-      {@const ov = overFrame(pg.area, PLATES_TOP + pickH - LINE * 0.4, stripY(pg))}
+      <!-- Where it goes, down to the page's foot, as large as its room takes (v0.9 E578): the whole backplate, the strip
+           heavy, what's fitted already light; where you are beside it. -->
+      {@const ov = overFrame(pg.area, PLATES_TOP + pickH - LINE * 0.4, footOf(pg))}
       <text class="b cell" x={STRIP_L.x} y={ov.top}>Where it goes</text>
       <g transform="translate({ov.x} {ov.y}) scale({ov.k})">
         <path class="area" d={platePath(0, 0, pg.area.w, pg.area.h, pg.area.cut)} style:stroke-width={0.3 / ov.k} />
@@ -967,17 +943,27 @@
         {/each}
       </g>
       {#if pg.where}{@render whereBox(pg.where, STRIP_L.x + STRIP_L.w - PACK_WHERE.w, ov.top)}{/if}
-      <!-- The fitting list: its box, #, marker, do. -->
-      {#each ["Done", "#", "Marker", "Do"] as c, j (j)}<text class="cell b" x={STRIP_R.x + STRIP_COLS[j]!} y={PLATES_TOP}>{c}</text>{/each}
-      <line class="rule" x1={STRIP_R.x} y1={PLATES_TOP + LINE * 0.45} x2={STRIP_R.x + STRIP_R.w} y2={PLATES_TOP + LINE * 0.45} />
-      {#each rowsOf(st) as { l, at }, i (i)}
-        {@const y = PLATES_TOP + 5 + at * STRIP_ROW}
-        <rect class="tick" x={STRIP_R.x + 1} y={y - 2.4} width="3" height="3" />
-        <text class="cell b" x={STRIP_R.x + STRIP_COLS[1]!} {y}>{l.no}</text>
-        <text class="cell b" x={STRIP_R.x + STRIP_COLS[2]!} {y}>{clip(l.marker, STRIP_COLS[3]! - STRIP_COLS[2]! - 1)}</text>
+      <!-- The fitting list in two columns (v0.9 E578), each its box, #, marker and what to do; a step kept whole in a
+           column, the column ended short where it won't fit at its foot. -->
+      {#each [0, 1].filter((c) => c === 0 || st.lines.some((l) => l.col === 1)) as c (c)}
+        {@const x0 = STRIP_PAGE.cols[c]!}
+        {#each [["Done", STRIP_C.box - 1], ["#", STRIP_C.no], ["Marker", STRIP_C.marker], ["Do", STRIP_C.text]] as [w, dx] (w)}<text class="cell b" x={x0 + Number(dx)} y={PLATES_TOP + STRIP_PAGE.head}>{w}</text>{/each}
+        <line class="rule" x1={x0} y1={PLATES_TOP + STRIP_PAGE.head + 1.3} x2={x0 + STRIP_C.w} y2={PLATES_TOP + STRIP_PAGE.head + 1.3} />
+      {/each}
+      {#each st.lines as l, i (i)}
+        {@const x0 = STRIP_PAGE.cols[l.col]!}
+        {@const y = PLATES_TOP + STRIP_PAGE.first + l.at * STRIP_ROW}
+        <rect class="tick" x={x0 + STRIP_C.box} y={y - 2.6} width="3" height="3" />
+        <text class="cell b" x={x0 + STRIP_C.no} {y}>{l.no}</text>
+        {#if l.marker}
+          <!-- Its marker in a pill, a dashed outline round it (v0.9 E578): a marker to pick up. -->
+          {@const mw = Math.min(STRIP_C.markerW, textWidth(l.marker, MARK_T) + 2)}
+          <rect class="pill" x={x0 + STRIP_C.marker - 0.6} y={y - 2.55} width={mw} height="3.4" rx="1.7" ry="1.7" />
+          <text class="mark" x={x0 + STRIP_C.marker + 0.4} {y} font-size={MARK_T} style:font-size="{MARK_T}px">{clip(l.marker, STRIP_C.markerW - 1, MARK_T)}</text>
+        {/if}
         <!-- Its part in bold black, then what to do with it set in under it, in blue (v0.9 E576), a jumper's red; wrapped by
              the core to its column (v0.9 E478), so nothing's cut short. -->
-        {#each l.rows as row, k (k)}<text class="cell" class:b={k < l.partRows} class:todo={k >= l.partRows && !l.jumper} class:jump={l.jumper} x={STRIP_R.x + STRIP_COLS[3]! + (k < l.partRows ? 0 : DO_IN)} y={y + k * STRIP_ROW}>{row}</text>{/each}
+        {#each l.rows as row, k (k)}<text class="cell" class:b={k < l.partRows} class:todo={k >= l.partRows && !l.jumper} class:jump={l.jumper} x={x0 + STRIP_C.text + (k < l.partRows ? 0 : DO_IN)} y={y + k * STRIP_ROW}>{row}</text>{/each}
       {/each}
       <!-- The strip across the foot: fitted on earlier pages grey, this page's solid, still to come outlined. -->
       {@const whole = stripBand(pg)}
@@ -1373,6 +1359,16 @@
   /* What to do with a part, under it (v0.9 E576): blue, set apart from its part's bold black. */
   .cell.todo {
     fill: #1f5fa8;
+  }
+  /* A marker to pick up (v0.9 E578): its words in a pill, a dashed outline round them. */
+  .pill {
+    fill: none;
+    stroke: #000;
+    stroke-width: 0.2;
+    stroke-dasharray: 0.8 0.5;
+  }
+  .mark {
+    font-weight: bold;
   }
   /* A strip's pieces from the one geometry (v0.9 E413): fitted on an earlier page faint, still to come outlined. */
   .done .sp-shapes {

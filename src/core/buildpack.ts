@@ -16,7 +16,6 @@ import { SURFACE_TITLES } from "./panel";
 import { legendPlateOf } from "./platemake";
 import { inventory, inventoryPages, type InvLine } from "./inventory";
 import { bondPicture, finishPages, togetherList, togetherPages, type BondPicture, type FinishLine, type TogetherLine } from "./packend";
-import { tickWhenDone } from "./tickdone";
 import { PUSH_RIVET, plateHoles, takesRivet } from "./plates";
 import type { Element, GaItem, Page, Project, TermBlock, TermConn } from "./model";
 import { blockBuilderNotes, levelsLowerFirst, stripCovers, blockSetup, blockWidth, jumperName, jumperSpan, levelLead, levelName, levelNumbers, placedStrips, stackWords, stripBlocks, stripItem, endPlateWords, stripBom, stripSettingsOf, placedStripOf, blockMarked, type BuiltPiece, type PlacedStrip } from "./strips";
@@ -24,7 +23,7 @@ import { stripPieceShapes, stripUp, type TermShape } from "./termdraw";
 import { blockName, markerEnds, sizeKey, termFigures, termSize } from "./termrules";
 import { terminalColourName } from "./devices";
 import { blockWords } from "./termnames";
-import { PLATES_PAGE } from "./platesheet";
+import { PLATES_BOTTOM, PLATES_PAGE, PLATES_TOP } from "./platesheet";
 import { displayTag } from "./tags";
 import { plateCut, type Cut } from "./plateshape";
 import { buttsWords, type Run } from "./fitorder";
@@ -258,8 +257,6 @@ export interface PackPage {
   together?: { lines: TogetherLine[]; picture?: BondPicture };
   /** *Finish and sign off* (v0.9 E256), the last page: the project's finishing checks, to verify. Not a step. */
   finish?: FinishLine[];
-  /** *Tick when done* (v0.9 E252), at the foot of a step's last page. */
-  done?: string[];
   /** The marks listed beside the piece (v0.9 E171): each by its letter, across, down and what it's for. */
   list?: ListRow[];
   /** Where on the panel the page is (v0.9 E172), and which edge of a side, the top, the bottom or a wall is at its front. */
@@ -285,6 +282,9 @@ export interface StripLine {
   rows: string[];
   /** How many of `rows` are the part's; the rest are what to do. */
   partRows: number;
+  /** Which of the page's two columns it's in, and the row it starts on there (v0.9 E578): a step kept whole in one. */
+  col: 0 | 1;
+  at: number;
   jumper?: true;
 }
 /** A piece of the strip's picture across the page's foot (v0.9 E73, E397): a bracket, a plate, a gap or a block. */
@@ -338,17 +338,30 @@ export interface StripStep {
   jumpers: { from: number; to: number; foot: number; at: "done" | "now" | "later" }[];
 }
 
-/** A strip's fitting rows on a page (v0.9 E73), from the real page: A4 across, content 30 to 200 mm, the strip's
- *  picture at its foot, at 2.4 mm text on 3.24 mm lines; a line that wraps takes a row for each (v0.9 E478). */
-export const STRIP_PACK_LINES = 26;
 /**
- * A strip page's two columns (v0.9 E73), mm: at its left the pick list and where it goes; at its right the fitting list,
- * its columns (its box, #, marker, what to do) from its left edge; a row's pitch. The page draws by these and the lines
- * wrap by them (v0.9 E478), so they're held here once.
+ * A strip page (v0.9 E578, ruled 27 Dec 2026, 08:43), mm: at its left the pick list, then where it goes and where you
+ * are, down to the page's foot; at its right **the fitting list in two columns**, each its box, number, marker (in a
+ * pill) and its part with what to do under it, from the column's left edge (`col`); a row's pitch; the strip's picture
+ * under the two columns, along the page's foot (`pic`). The page draws by these and the lines wrap and page by them
+ * (v0.9 E478), so they're held here once. (One fitting list of 26 rows at the right before, the picture across the
+ * whole foot under it.)
  */
-export const STRIP_PAGE = { left: { x: 10, w: 104 }, right: { x: 122, w: PLATES_PAGE.w - 10 - 122 }, cols: [0, 9, 18, 42], row: 4.2, pickAt: 10 } as const;
+export const STRIP_PAGE = {
+  left: { x: 10, w: 76 },
+  cols: [90, 190],
+  col: { w: 97, box: 1, no: 6, marker: 11, markerW: 18, text: 31 },
+  head: 3.2,
+  first: 9,
+  row: 3.9,
+  pickAt: 10,
+  pic: { x: 90, w: 197, foot: PLATES_BOTTOM },
+} as const;
+/** The picture's band under the fitting list, mm: how tall it stands over the page's foot. */
+export const STRIP_BAND = 44;
+/** How many rows a column of the fitting list holds, over a picture `band` mm tall (v0.9 E578). */
+export const stripColRows = (band: number): number => Math.max(4, Math.floor((STRIP_PAGE.pic.foot - band - 3 - (PLATES_TOP + STRIP_PAGE.first)) / STRIP_PAGE.row) + 1);
 /** How wide what to do may run before it wraps (v0.9 E478), mm; and a pick list line, after its count. */
-const DO_W = STRIP_PAGE.right.w - STRIP_PAGE.cols[3] - 1;
+const DO_W = STRIP_PAGE.col.w - STRIP_PAGE.col.text - 1;
 /** A line's part, in bold (v0.9 E576): wrapped a little shorter, bold running wider than the font's measure. */
 const PART_W = DO_W / 1.08;
 /** How far what to do is set in under its part (v0.9 E576), mm. */
@@ -406,7 +419,7 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
   const fusesOf = (b: TermBlock): string[] => b.levels.flatMap((l) => (l.fn === "fuse" ? [ratingWords(fusedRating(project, els.get(levelNumbers(l)[0] ?? "")))] : []));
   /** Each level's marker, upper first: its number, a ring's first along the strip (v0.9 E483: one marker, never its numbers joined). */
   const numbersOn = (p: BuiltPiece) => (p.piece?.kind === "block" ? p.piece.levels.map((l) => tag(els.get(levelLead(project, l) ?? ""))) : []);
-  type L = Omit<StripLine, "no" | "rows" | "partRows" | "what"> & { piece: number };
+  type L = Omit<StripLine, "no" | "rows" | "partRows" | "what" | "col" | "at"> & { piece: number };
   const lines: L[] = [];
   // The block an end plate closes, the one before it (v0.9 E575).
   let closes: { b: TermBlock; s: ReturnType<typeof blockSetup> } | undefined;
@@ -451,7 +464,8 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
       const notes = blockBuilderNotes(project, b);
       lines.push({
         piece: i,
-        marker: order.map((n) => tags[n]).filter(Boolean).join(" / "),
+        // A marker to pick up, in its pill (v0.9 E578): none for a block with its markers off, its *No marker* said.
+        marker: blockMarked(b) ? order.map((n) => tags[n]).filter(Boolean).join(" / ") : "",
         part: name,
         do: [
           ...(where ? [where] : []),
@@ -476,7 +490,10 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
   const partRows = lines.map((l) => wrapWords(l.part, PART_W));
   const rows = lines.map((l, n) => [...partRows[n]!, ...l.do.flatMap((d) => wrapWords(d, DO_W - DO_IN))]);
   const rowsIn = (a: number, b: number) => rows.slice(a, b).reduce((t, r) => t + r.length, 0);
-  // Pages: STRIP_PACK_LINES rows each, broken early before a jumpered run that would cross a page and fits on one.
+  // Pages (v0.9 E578): two columns of rows each, as many as the room over the picture takes; a step kept whole in one
+  // column, the column ended short where it won't fit at its foot (ruled 08:25); a page broken early before a jumpered
+  // run that would cross it and fits on one.
+  const colRows = stripColRows(STRIP_BAND);
   const runOf = (n: number) => {
     const l = lines[n]!;
     const j = jumpers.find((x) => pieceOfBlock(jumperSpan(ps.rs, x).blocks[0]?.id ?? "") === l.piece && !l.jumper);
@@ -486,14 +503,27 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
     return last < 0 ? 0 : rowsIn(n, last + 1);
   };
   const cuts: number[] = [0];
+  const place: { col: 0 | 1; at: number }[] = [];
+  let col: 0 | 1 = 0;
   let used = 0;
+  const newPage = (n: number) => {
+    cuts.push(n);
+    col = 0;
+    used = 0;
+  };
   for (let n = 0; n < lines.length; n++) {
     const run = runOf(n);
     const here = rows[n]!.length;
-    if (used > 0 && (used + here > STRIP_PACK_LINES || (run > 0 && run <= STRIP_PACK_LINES && used + run > STRIP_PACK_LINES))) {
-      cuts.push(n);
-      used = 0;
+    // What's left of the page, its first column's foot and the whole of its second where it's on the first.
+    const left = colRows - used + (col === 0 ? colRows : 0);
+    if ((used > 0 || col > 0) && run > 0 && run <= 2 * colRows && run > left) newPage(n);
+    else if (used > 0 && used + here > colRows) {
+      if (col === 0) {
+        col = 1;
+        used = 0;
+      } else newPage(n);
     }
+    place.push({ col, at: used });
     used += here;
   }
   cuts.push(lines.length);
@@ -589,7 +619,7 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
       name: strip,
       ...(ps.rs.turned ? { turned: true as const } : {}),
       ...(c === 0 ? { pick: pick.map((q) => ({ ...q, rows: wrapWords(q.what, q.sub ? PICK_W - PICK_SUB : PICK_W) })) } : {}),
-      lines: page.map((l, k) => ({ no: from + k + 1, marker: l.marker, part: l.part, do: l.do, what: `${l.part}${l.do.length ? `: ${l.do.join("; ")}` : ""}`, rows: rows[from + k]!, partRows: partRows[from + k]!.length, ...(l.jumper ? { jumper: true as const } : {}) })),
+      lines: page.map((l, k) => ({ no: from + k + 1, marker: l.marker, part: l.part, do: l.do, what: `${l.part}${l.do.length ? `: ${l.do.join("; ")}` : ""}`, rows: rows[from + k]!, partRows: partRows[from + k]!.length, ...place[from + k]!, ...(l.jumper ? { jumper: true as const } : {}) })),
       pic: pieces.map((p, i) => pic(p, i, at(i))),
       jumpers: jumpers.map((j) => {
         const span = jumperSpan(ps.rs, j).blocks;
@@ -1187,7 +1217,10 @@ const areaOf = (page: Page, w: number, h: number): NonNullable<PackPage["area"]>
 export function buildPack(project: Project): PackPage[] {
   const out: PackPage[] = [];
   let step = 0;
-  for (const pg of tickWhenDone(project, pagesOf(project))) {
+  // No *Tick when done* at a step's foot since v0.9 E578 (ruled 27 Dec 2026, 08:43): each page initialled in its head
+  // when all its steps are done as stated, the foot given to the page; the finishing checks are signed off on the last
+  // page (v0.9 E256).
+  for (const pg of pagesOf(project)) {
     if (pg.legend || pg.inventory || pg.finish) {
       out.push(pg);
       continue;
@@ -1261,7 +1294,7 @@ function pagesOf(project: Project): PackPage[] {
     const level = pc.kind === "door" ? steel.filter((o) => o !== pc && o.page === pc.page).map((o) => ({ name: o.name.slice(o.name.lastIndexOf(": ") + 2), ys: rowsOf(marks.get(o)!) })) : [];
     const wins = splitOf(pc);
     // Room for what's ticked at its foot (v0.9 E252), where it drills or cuts.
-    const foot = title === "Mark out" ? undefined : footOf({ done: project.finishingChecks.drilling });
+    const foot = title === "Mark out" ? undefined : footOf({});
     const parts = wins.map((win) => {
       const inWin = (x: number, y: number) => x >= win.x - 0.5 && x <= win.x + win.w + 0.5 && y >= win.y - 0.5 && y <= win.y + win.h + 0.5;
       const holds = (m: PackMark) => (m.kind === "oval" ? ovalCentres(m).some(([x, y]) => inWin(x, y)) : inWin(m.x, m.y) || (m.kind === "rect" && inWin(m.x + m.w!, m.y + m.h!)));
