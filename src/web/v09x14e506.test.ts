@@ -29,4 +29,9 @@ describe("v0.9 E506: sort and filter from a column's head", () => {
     const rules = readFileSync(new URL("../../docs/rules.md", import.meta.url), "utf8");
     expect(rules).toContain("*Reworded by v0.9 E506, 27 Dec 2026 (v0.9.x14): the column heads sort every grid, Devices' list among them.*");
   });
+  test("its buttons shown on its head hovered or where in use, so a narrow column keeps its name (2 of 2)", () => {
+    // Found in the interface sweep: Schedules' narrow heads read *St…*, *Ter…* with ▲▼ ▾ beside each.
+    const grid = readFileSync(new URL("./components/DataGrid.svelte", import.meta.url), "utf8");
+    expect(grid).toMatch(/\.hb \{\s+display: none;\s+\}\s+th:hover \.hb,\s+th:focus-within \.hb,\s+\.hb\.on \{\s+display: inline-block;/);
+  });
 });

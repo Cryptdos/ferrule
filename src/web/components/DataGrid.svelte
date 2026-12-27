@@ -1522,6 +1522,15 @@
   .hb.on {
     color: var(--accent);
   }
+  /* Shown on its head hovered, or where it's in use (v0.9 E506, 2 of 2): a narrow column (Schedules') keeps its name. */
+  .hb {
+    display: none;
+  }
+  th:hover .hb,
+  th:focus-within .hb,
+  .hb.on {
+    display: inline-block;
+  }
   thead th.filtered {
     box-shadow: inset 0 -2px 0 var(--accent);
   }
