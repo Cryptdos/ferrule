@@ -15,7 +15,7 @@ describe("v0.9 E528: the grid's right-click menu", () => {
   });
   test("Copy, Paste, Clear, Sort A to Z and Z to A, Filter to this value, Find…, Go to it ↗, each with its key", () => {
     for (const w of ['label: "Copy", key: "Ctrl+C"', 'label: "Paste", key: "Ctrl+V"', 'label: "Clear"', "label: `Sort A to Z by ${c.label}`", "label: `Sort Z to A by ${c.label}`", "label: `Filter to “${v || \"(blank)\"}”`", 'label: "Find…", key: "Ctrl+F"', 'label: "Go to it ↗"']) expect(menu).toContain(w);
-    expect(g).toContain("{#if m.key}<kbd>{m.key}</kbd>{/if}");
+    expect(src("ContextMenu.svelte")).toContain("{#if m.key}<kbd>{m.key}</kbd>{/if}");
   });
   test("a read-only grid offers Copy, Sort and Filter; nothing that edits", () => {
     expect(menu).toContain("if (!readonly && onpaste) out.push");
@@ -34,6 +34,6 @@ describe("v0.9 E528: the grid's right-click menu", () => {
     expect(KEYS.some((k) => k.id === "grid-menu")).toBe(true);
   });
   test("Paste reads the clipboard where it may, else what a grid copied here last", () => {
-    expect(g).toContain("if (!text.trim()) text = lastCopied;");
+    expect(g).toContain("const text = await clipboardText();");
   });
 });

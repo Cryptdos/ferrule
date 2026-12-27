@@ -258,3 +258,53 @@ export function fillDown(first: string, n: number, series: boolean): string[] {
   const start = Number(digits);
   return Array.from({ length: n }, (_, i) => `${head}${String(start + i).padStart(digits!.length, "0")}`);
 }
+
+/** What a property's *Copy* copies (v0.9 E557): its value in full, as read; nothing where several differ or it's empty. */
+export function copiedValue(r: GridRow): string {
+  if (r.mixed) return "";
+  return optionLabel(r);
+}
+
+/**
+ * What a property takes from a *Paste* (v0.9 E557): words where it's typed (the first cell of what's pasted, a note's whole
+ * text), a figure where it's a figure (its unit, where it's pasted with it, taken off), a choice where the words are one
+ * of its choices, *Yes* or *No* for a tick; `null` where it takes nothing pasted, or the words don't fit (with why).
+ */
+export function pastedValue(r: GridRow, text: string): { value: string } | { why: string } | null {
+  const e = r.editor;
+  const whole = text.replace(/\r/g, "").replace(/\n+$/, "");
+  const first = (whole.split("\n")[0] ?? "").split("\t")[0]!.trim();
+  const unitOff = (t: string, unit?: string) => (unit && t.toLowerCase().endsWith(` ${unit.toLowerCase()}`) ? t.slice(0, -unit.length - 1).trim() : t);
+  switch (e.kind) {
+    case "text":
+      return { value: first };
+    case "notes":
+      return { value: whole };
+    case "combo":
+      return { value: unitOff(first, e.unit) };
+    case "number": {
+      const t = unitOff(first, e.unit);
+      const n = Number(t);
+      if (!t || !Number.isFinite(n)) return { why: `“${first}” isn't a figure` };
+      if ((e.min !== undefined && n < e.min) || (e.max !== undefined && n > e.max)) return { why: `${t} is out of its range (${e.min ?? "…"} to ${e.max ?? "…"})` };
+      return { value: t };
+    }
+    case "select":
+    case "choices":
+    case "steps":
+    case "colour": {
+      const w = first.toLowerCase();
+      const o = e.options.find((x) => x.label.toLowerCase() === w) ?? e.options.find((x) => x.value.toLowerCase() === w);
+      if (!o) return { why: `“${first}” isn't one of its choices` };
+      return o.off ? { why: o.off } : { value: o.value };
+    }
+    case "tick": {
+      const w = first.toLowerCase();
+      if (["yes", "1", "true", "ticked", "on"].includes(w)) return { value: "1" };
+      if (["no", "0", "false", "unticked", "off"].includes(w)) return { value: "0" };
+      return { why: `“${first}” isn't Yes or No` };
+    }
+    default:
+      return null;
+  }
+}

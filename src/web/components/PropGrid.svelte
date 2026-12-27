@@ -10,7 +10,9 @@
    * *(mixed)* where they differ.
    */
   import { tick, type Snippet } from "svelte";
-  import { gridCategories, gridSearch, gridSorted, helpMost, optionLabel, type GridMark, type GridOption, type GridRow, optionGroups } from "../../core/grid";
+  import { copiedValue, gridCategories, gridSearch, gridSorted, helpMost, optionLabel, pastedValue, type GridMark, type GridOption, type GridRow, optionGroups } from "../../core/grid";
+  import ContextMenu, { type MenuItem } from "./ContextMenu.svelte";
+  import { clipboardText, copyText } from "../heldcopy";
   import { keepIn, popAt } from "../popat";
   import { portal } from "../portal";
   import { dismiss } from "../dismiss";
@@ -117,6 +119,35 @@
   /** A choice refused, with why (an option greyed, tried by a bar's step that can't be greyed): shown in the foot. */
   let refused = $state<{ id: string; why: string } | null>(null);
   const optionsOf = (r: GridRow): GridOption[] => ("options" in r.editor ? r.editor.options : []);
+  /**
+   * A right-click on a property (v0.9 E557): E528's menu cut to what a property takes, the same in every property grid:
+   * *Copy* (its value in full, as read), *Paste* (where it can be set: words typed, a figure, one of its choices by its
+   * words) and *Reset* (where it's set here and can go back). What doesn't fit is said in the foot, as a refused choice is.
+   */
+  let menuAt = $state<{ x: number; y: number; r: GridRow } | null>(null);
+  function onRowMenu(e: MouseEvent, r: GridRow) {
+    // Words picked in a box being typed in keep the box's own menu, for a part of them.
+    const t = e.target as HTMLElement;
+    if ((t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement) && document.activeElement === t && t.selectionStart !== t.selectionEnd) return;
+    e.preventDefault();
+    picked = r.id;
+    menuAt = { x: e.clientX, y: e.clientY, r };
+  }
+  const menuItems = $derived.by((): MenuItem[] => {
+    if (!menuAt) return [];
+    const r = menuAt.r;
+    const text = copiedValue(r);
+    const out: MenuItem[] = [{ label: "Copy", run: () => void copyText(text), off: !text, title: text ? `Copy “${text}”` : r.mixed ? "They differ: pick one to copy its value" : "Nothing to copy" }];
+    if (pastedValue(r, "") !== null) out.push({ label: "Paste", run: () => void pasteInto(r), title: "Put what's copied in it, where it fits" });
+    if (resettable(r)) out.push({ label: "Reset", run: () => onreset?.(r.id), title: "Put it back to what it would be if it weren't set here", sep: true });
+    return out;
+  });
+  async function pasteInto(r: GridRow) {
+    const got = pastedValue(r, await clipboardText());
+    if (!got) return;
+    if ("why" in got) return void ((picked = r.id), (refused = { id: r.id, why: got.why }));
+    commit(r, got.value);
+  }
   const commit = (r: GridRow, v: string) => {
     if (!r.mixed && v === r.value) return;
     const off = optionsOf(r).find((o) => o.value === v)?.off;
@@ -366,6 +397,7 @@
     tabindex="-1"
     onclick={() => (picked = r.id)}
     onkeydown={(e) => e.key === "Enter" && (picked = r.id)}
+    oncontextmenu={(e) => onRowMenu(e, r)}
     ondragover={(e) => drop && ondragrow?.(r, e)}
     ondrop={(e) => drop && ondroprow?.(r, e)}
   >
@@ -455,6 +487,10 @@
     {/if}
   </div>
 </div>
+{#if menuAt && menuItems.length}
+  <!-- A property's right-click menu (v0.9 E557): Copy, Paste where it can be set, Reset where it can go back. -->
+  <ContextMenu at={menuAt} items={menuItems} onclose={() => (menuAt = null)} />
+{/if}
 
 <style>
   .grid {

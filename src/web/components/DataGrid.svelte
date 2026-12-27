@@ -1,6 +1,4 @@
 <script lang="ts" module>
-  /** What a grid copied last on this page (v0.9 E528): its menu's *Paste* where the clipboard can't be read. */
-  let lastCopied = "";
   /** A cell as a grid draws it (v0.9 E419's, the one grid: §2a). */
   export interface GCell {
     text: string;
@@ -94,6 +92,8 @@
   import { fillDown, findsIn, replacedIn } from "../../core/grid";
   import { portal } from "../portal";
   import Swatch from "./Swatch.svelte";
+  import ContextMenu, { type MenuItem } from "./ContextMenu.svelte";
+  import { clipboardText, holdCopy } from "../heldcopy";
 
   let {
     groups,
@@ -636,8 +636,9 @@
       if (!active()) return;
       const p = picked();
       if (!p.rows.length) return;
-      lastCopied = (copy ?? plainCopy)(p);
-      e.clipboardData?.setData("text/plain", lastCopied);
+      const text = (copy ?? plainCopy)(p);
+      holdCopy(text);
+      e.clipboardData?.setData("text/plain", text);
       e.preventDefault();
       markCopied(p);
       flash?.(copied ? copied(p.rows.length, p.rows.length * p.cols.length) : `Copied ${p.rows.length} row${p.rows.length === 1 ? "" : "s"}: paste them in a spreadsheet${onpaste ? ", or back here through the review" : ""}`);
@@ -711,7 +712,6 @@
       return p.rows.slice(1).flatMap((x, k) => (editable(x.row, col) && !x.row.cells[col]?.dead ? [{ row: x.row, col, value: vals[k + 1]! }] : []));
     });
   }
-  type MenuItem = { label: string; key?: string; run: () => void; off?: boolean; sep?: boolean; title?: string };
   const menuList = $derived.by((): MenuItem[] => {
     if (!menuAt) return [];
     const l = nav[menuAt.i];
@@ -746,21 +746,11 @@
     box?.focus({ preventScroll: true });
     document.execCommand("copy");
   }
-  /** Its menu's *Paste*: the clipboard where the page may read it, else what a grid copied here last. */
+  /** Its menu's *Paste*: the clipboard where the page may read it, else what was copied here last (`heldcopy.ts`). */
   async function menuPaste() {
-    let text = "";
-    try {
-      text = window.isSecureContext && navigator.clipboard?.readText ? await navigator.clipboard.readText() : "";
-    } catch {
-      text = "";
-    }
-    if (!text.trim()) text = lastCopied;
+    const text = await clipboardText();
     if (!text.trim()) return flash?.("Nothing copied here yet: Ctrl+C copies the cells picked");
     pasteText(text);
-  }
-  function runMenu(m: MenuItem) {
-    menuAt = null;
-    if (!m.off) m.run();
   }
 
   function onKey(e: KeyboardEvent) {
@@ -1068,13 +1058,7 @@
     {/if}
     {#if menuAt && menuList.length}
       <!-- Its right-click menu (v0.9 E528): each item with its key; a click elsewhere closes it. -->
-      <div class="gmenu" use:portal style:left="{Math.min(menuAt.x, window.innerWidth - 240)}px" style:top="{Math.min(menuAt.y, window.innerHeight - 30 - menuList.length * 26)}px" role="menu">
-        {#each menuList as m, k (k)}
-          {#if m.sep && k}<hr />{/if}
-          <button role="menuitem" disabled={m.off} title={m.title ?? ""} onclick={() => runMenu(m)}><span>{m.label}</span>{#if m.key}<kbd>{m.key}</kbd>{/if}</button>
-        {/each}
-      </div>
-      <div class="fveil" use:portal role="presentation" onpointerdown={() => (menuAt = null)} oncontextmenu={(e) => (e.preventDefault(), (menuAt = null))}></div>
+      <ContextMenu at={menuAt} items={menuList} onclose={() => (menuAt = null)} />
     {/if}
   </div>
   {#if aside}{@render aside()}{/if}
@@ -1579,42 +1563,6 @@
     position: fixed;
     inset: 0;
     z-index: var(--z-popup);
-  }
-  /* Its right-click menu (v0.9 E528), as the sheet's. */
-  .gmenu {
-    position: fixed;
-    z-index: calc(var(--z-popup) + 1);
-    display: flex;
-    flex-direction: column;
-    min-width: 200px;
-    padding: 4px 0;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: 4px;
-    box-shadow: 0 4px 14px var(--shadow);
-  }
-  .gmenu button {
-    display: flex;
-    justify-content: space-between;
-    gap: 18px;
-    border: none;
-    background: none;
-    border-radius: 0;
-    text-align: left;
-    padding: 4px 12px;
-    font-size: 13px;
-  }
-  .gmenu button:hover:not(:disabled) {
-    background: var(--picked);
-  }
-  .gmenu kbd {
-    font-size: 11px;
-    color: var(--text-3);
-  }
-  .gmenu hr {
-    border: none;
-    border-top: 1px solid var(--line);
-    margin: 3px 0;
   }
   .grow {
     flex: 1;
