@@ -1173,9 +1173,10 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
     ip: { value: "IP54" },
     form: { panel: true, value: "Form 1" },
     // Its size is the panel's since v0.9 E457, printed from it (1000 × 1800 × 400 mm), alone since v0.9 E568: what followed
-    // it in the row, its material and colour, in their own rows.
-    encMaterial: { value: "Steel" },
-    encFinish: { value: "RAL 7035" },
+    // it in the row, its material and colour, in their own rows, ticked for the Panel data table where they were printed
+    // and not for Build notes, which it has none of.
+    encMaterial: { panel: true, build: false, value: "Steel" },
+    encFinish: { panel: true, build: false, value: "RAL 7035" },
   });
   addElement(p, doorSheet.id, "paneldata", [84, 6]);
   addElement(p, door.id, "text", [84, 56], { params: { width: 56 }, label: ["MOUNTING PLATE GALVANISED STEEL. 100 mm PLINTH.", "MAINS IN AND CABLES OUT AT THE TOP."].join("\n") });
