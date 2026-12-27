@@ -21,7 +21,7 @@
   import { CONN_LABELS, CONNS, railTakes, railView, tableLanes, tableRows, type LaneCell, type TableRow } from "../../core/termtable";
   import { railNumber, surfaceName } from "../../core/ga";
   import { applyBlockRow, applyStripRow, blockMarks, blockNotes, blockRows, stripDefault, stripRows, BLOCK_RESETS, resetBlockRow } from "../../core/termpage";
-  import { addStripJumper, addStripPiece, blocksForNumbers, generateFromNumbers, moveStripPieces, newStripOnRail, placeNumbers, removeStripJumper, removeStripPieces, setJumperSlot, setJumperSpan, setStripDefault, setStripGap, splitIntoCommon, stripInNumberOrder, takeNumberOff, toggleJumperTooth } from "../../core/ops";
+  import { addStripJumper, addStripPiece, blocksForNumbers, generateFromNumbers, layStripHere, moveStripPieces, placeNumbers, removeStripJumper, removeStripPieces, setJumperSlot, setJumperSpan, setStripDefault, setStripGap, splitIntoCommon, stripInNumberOrder, takeNumberOff, toggleJumperTooth } from "../../core/ops";
   import { jumperChannels, jumperProblem, jumperSide, jumperSideOf, sideWords } from "../../core/jumpers";
   import { cellOffers, dropSaid, generatedBlocks, numberGoes, stripNumbers, type GeneratedBlock, type NumberTarget, type StripNumber } from "../../core/termnums";
   import type { GridRow } from "../../core/grid";
@@ -265,15 +265,30 @@
   let moreOpen = $state(false);
   /** The picture's 3D tab's ▾ open (v0.9 E544). */
   let menu3d = $state(false);
+  /**
+   * The strips *Lay a strip here…* offers (v0.9 E545, ruled 23:19): every strip the project has but this rail's, each
+   * saying what laying it does: one on another rail moves here, one kept off its rail is laid with its blocks, one not
+   * laid yet begins here. No new name: a strip is named by its terminals in Draft.
+   */
+  const toLay = $derived.by(() => {
+    const laid = placedStrips(project);
+    return stripNames(project)
+      .filter((n) => !view?.strips.some((s) => s.rs.strip === n))
+      .map((name) => {
+        const there = laid.find((ps) => ps.rs.strip === name);
+        const says = there ? `on ${surfaceName(project, there.page) || there.page.title}, Rail ${railNumber(there.page, there.rail)}: moves here` : project.strips?.[name]?.off ? "off its rail: laid here with its blocks" : "not laid yet: begins here";
+        return { name, says, moves: !!there };
+      });
+  });
   function startLaying() {
-    const known = stripNames(project).filter((n) => !view?.strips.some((s) => s.rs.strip === n));
+    const known = toLay.map((t) => t.name);
     // The strip it was opened for, from a terminal's Terminals… in Draft (v0.9 E411), where it isn't on this rail.
-    laying = { name: (on?.strip && known.includes(on.strip) ? on.strip : known[0]) ?? "X1", at: Math.round(view?.free[0]?.from ?? 0), connection: "push", size: 2.5 };
+    laying = { name: (on?.strip && known.includes(on.strip) ? on.strip : known[0]) ?? "", at: Math.round(view?.free[0]?.from ?? 0), connection: "push", size: 2.5 };
   }
   function lay() {
     const l = laying;
     if (!l) return;
-    if (apply((p) => void newStripOnRail(p, at().page, at().rail, l.name, l.at, firstStrip ? { connection: l.connection, size: l.size } : undefined))) {
+    if (apply((p) => void layStripHere(p, at().page, at().rail, l.name, l.at, firstStrip ? { connection: l.connection, size: l.size } : undefined))) {
       editor.stripsOn = { page: at().page, rail: at().rail, strip: l.name.trim() };
       laying = null;
       picked = [];
@@ -649,7 +664,7 @@
           <button class="genb jumpb" disabled={pickedBlocks.length < 2} onclick={makeJumper} title={pickedBlocks.length < 2 ? "A jumper across the rows picked: pick two or more blocks' rows on one level, then this, or J" : `A jumper across the ${pickedBlocks.length} rows picked, on their level: J does the same`}>Jumper <span class="dim">J{pickedBlocks.length >= 2 ? ` · ${pickedBlocks.length} rows` : ""}</span></button>
         {/if}
         {#if ps}<button class="genb" onclick={startGenerate} title="A common block for each number picked in the list, or each unplaced one, at the strip's foot in number order: previewed and ticked first, one undo">Generate from numbers… <span class="dim">common blocks only</span></button>{/if}
-        <button onclick={startLaying} title="A strip laid on this rail: a new one takes the project's last strip's settings">Lay a strip here…</button>
+        <button onclick={startLaying} title="One of the project's strips laid on this rail: one on another rail moves here with its blocks, one not laid yet begins here (a new one takes the project's last strip's settings). A strip is named by its terminals in Draft">Lay a strip here…</button>
         <!-- *3D…* left the bar (v0.9 E544): it's the picture's 3D tab's ▾, *Open the panel in 3D*. -->
         <span class="more">
           <button aria-haspopup="menu" aria-expanded={moreOpen} title="More" onclick={() => (moreOpen = !moreOpen)}>···</button>
@@ -689,15 +704,19 @@
       {/if}
       {#if laying}
         <form class="lay" onsubmit={(e) => (e.preventDefault(), lay())}>
-          <label>Strip <input list="strip-names" bind:value={laying.name} size="6" /></label>
-          <datalist id="strip-names">{#each stripNames(project) as n (n)}<option value={n}></option>{/each}</datalist>
-          <label>from <input type="number" min="0" step="0.5" bind:value={laying.at} style="width:5em" /> mm along the rail</label>
-          {#if firstStrip}
+          {#if toLay.length}
+            <!-- Only a strip that exists (v0.9 E545): each saying whether it moves here or begins here. -->
+            <label>Strip <select bind:value={laying.name} aria-label="The strip to lay here">{#each toLay as t (t.name)}<option value={t.name}>{t.name} · {t.says}</option>{/each}</select></label>
+            <label>from <input type="number" min="0" step="0.5" bind:value={laying.at} style="width:5em" /> mm along the rail</label>
+          {:else}
+            <span class="dim">{stripNames(project).length ? "Every strip the project has is on this rail" : "No strip to lay: a strip is named by its terminals in Draft (each terminal's Strip)"}</span>
+          {/if}
+          {#if firstStrip && toLay.length}
             <!-- The project's first strip asks (R9: nothing's built in); the next take the last one's settings. -->
             <label>Connection <select bind:value={laying.connection}><option value="push">Push-in</option><option value="screw">Screw</option></select></label>
             <label>Size <select bind:value={laying.size}>{#each TERM_SIZES as s (s)}<option value={s}>{sizeKey(s)} mm²</option>{/each}</select></label>
           {/if}
-          <button type="submit" class="primary">Lay it</button>
+          <button type="submit" class="primary" disabled={!toLay.length}>{toLay.find((t) => t.name === laying?.name)?.moves ? "Move it here" : "Lay it"}</button>
           <button type="button" onclick={() => (laying = null)}>Cancel</button>
         </form>
       {/if}

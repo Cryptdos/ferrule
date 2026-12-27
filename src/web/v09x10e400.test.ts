@@ -96,8 +96,9 @@ describe("v0.9 E404, E405: the page at its right is the property grid", () => {
     expect(win).toContain("Make it the strip's default");
     expect(win).toContain("{#if splittable}");
   });
+  // Through `layStripHere` since v0.9 E545, which moves one laid elsewhere or begins one not laid yet.
   test("a project's first strip asks its connection and size (R9)", () => {
-    expect(win).toContain("{#if firstStrip}");
-    expect(win).toContain("newStripOnRail(p, at().page, at().rail, l.name, l.at, firstStrip ? { connection: l.connection, size: l.size } : undefined)");
+    expect(win).toContain("{#if firstStrip && toLay.length}");
+    expect(win).toContain("layStripHere(p, at().page, at().rail, l.name, l.at, firstStrip ? { connection: l.connection, size: l.size } : undefined)");
   });
 });

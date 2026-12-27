@@ -90,7 +90,7 @@ import { contactMade, isMaster, isSlave, isSwitch, lampIn, locate, masterOf } fr
 import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
 import { otherPotentials } from "./termtable";
-import { blockColourStart, blockMarked, blockSetup, builtExtent, levelConns, levelsLowerFirst, placedStripOf, stripBlocks, stripBuilt, stripNames, stripSettingsOf, stripTerminals, syncStripNumbers, terminalFn } from "./strips";
+import { blockColourStart, blockMarked, blockSetup, builtExtent, levelConns, levelsLowerFirst, placedStripOf, placedStrips, stripBlocks, stripBuilt, stripNames, stripSettingsOf, stripTerminals, syncStripNumbers, terminalFn } from "./strips";
 import { jumperProblem, jumperSide } from "./jumpers";
 import { generatedBlocks, numberGoes, putOn, runPlaces, takeOff, type NumberTarget } from "./termnums";
 import { TERM_FIGURES, grownLevels, impossible, termSize, type TermFiguresOwn } from "./termrules";
@@ -5945,6 +5945,20 @@ export function newStripOnRail(project: Project, pageId: string, railId: string,
     }
   }
   return railStrip(project, pageId, railId, name, at);
+}
+
+/**
+ * *Lay a strip here…* (v0.9 E545, ruled 26 Dec 2026, 23:19: only a strip that exists, no new names): one laid on another
+ * rail moves here with its blocks and jumpers, as one dragged there does (`moveStripToRail`, kept on the rail, refused
+ * where it's longer than the rail); one not laid yet begins here (`newStripOnRail`), one kept off its rail with its
+ * blocks back. A name the project hasn't is refused: a strip is named by its terminals in Draft. Returns where it went.
+ */
+export function layStripHere(project: Project, pageId: string, railId: string, strip: string, at: number, first?: Pick<StripSettings, "connection" | "size">): number {
+  const name = strip.trim();
+  if (!stripNames(project).includes(name)) throw new OpError(`There's no strip ${name || "of that name"}: a strip is named by its terminals in Draft`);
+  const there = placedStrips(project).find((ps) => ps.rs.strip === name && ps.rail.id !== railId);
+  if (there) return moveStripToRail(project, there.page.id, there.rail.id, name, railId, at, pageId);
+  return newStripOnRail(project, pageId, railId, name, at, first).at ?? at;
 }
 
 /** A block's setup, as the window shows it: its size, connection and colour (each its own or its strip's). */
