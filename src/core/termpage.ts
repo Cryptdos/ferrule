@@ -1,8 +1,8 @@
 /**
  * A block's page and a strip's, as the property grid's rows (v0.9 E404, E405, ruled 23 Dec 2026). A block's page goes
- * down its hierarchy (11:50), each category narrowing it: *1 · Family*, *2 · Size*, *3 · Levels*, *4 · Level* (a stacked
- * block's *4 · Lower level* and the rest, the lower first: 09:45),
- * *5 · Finish*, *The block it comes to*, *Place*. What's its strip's is marked so (□); a block's own overrides ■.
+ * down its hierarchy (11:50), each category narrowing it: *Family*, *Size*, *Levels*, *Level* (a stacked block's
+ * *Lower level* and the rest, the lower first: 09:45), *Finish*, *The block it comes to*, *Place*, unnumbered since v0.9
+ * E555 (*1 · Family* to *5 · Finish* before). What's its strip's is marked so (□); a block's own overrides ■.
  * Suggestions are never applied or checked (V3); marks are offered, never refusals (V24, V26). The grid itself knows
  * nothing of terminals (`grid.ts`): these are its rows, and `applyRow` is what a change to one does.
  */
@@ -101,7 +101,7 @@ export function blockRows(project: Project, ps: PlacedStrip, b: TermBlock, railN
   const rows: GridRow[] = [
     {
       id: "connection",
-      category: "1 · Family",
+      category: "Family",
       label: "Connection",
       value: conn,
       editor: { kind: "select", options: CONNECTION },
@@ -111,7 +111,7 @@ export function blockRows(project: Project, ps: PlacedStrip, b: TermBlock, railN
     },
     {
       id: "size",
-      category: "2 · Size",
+      category: "Size",
       label: "Size",
       value: sizeKey(size),
       editor: { kind: "steps", options: SIZES, unit: "mm²" },
@@ -121,7 +121,7 @@ export function blockRows(project: Project, ps: PlacedStrip, b: TermBlock, railN
     },
     {
       id: "levels",
-      category: "3 · Levels",
+      category: "Levels",
       label: "Levels",
       value: String(b.levels.length),
       editor: chooserFor(["1", "2", "3"].map((v) => asIs({ value: v, label: v }, String(b.levels.length), () => impossible({ levels: grownLevels(fns, Number(v), conn, size).map((fn) => ({ fn })) })))),
@@ -180,11 +180,11 @@ export function blockRows(project: Project, ps: PlacedStrip, b: TermBlock, railN
     rows.push({ id: `L${n}.jumpers`, category: cat, label: "Jumpers", value: "", shown: jumpersOn(project, ps, b, n), editor: { kind: "read" }, why: "Jumpers are made in the table: J on picked rows, each drawn as a lane beside them; a dot clicked takes its tooth out, an end dragged stretches it, Del takes it off (v0.9 E402)." });
   }
   rows.push(
-    { id: "colour", category: "5 · Finish", label: "Colour", value: b.colour ?? (fnColour(b.levels) === "Bk" ? "Bk" : st.colour), editor: { kind: "colour", options: COLOURS }, from: b.colour ? "here" : fnColour(b.levels) === "Bk" ? "its function" : "the strip's", why: "Beige is the standard; any other is usually to order (C7). Green and yellow is an earth block's and black a fused block's, by their function (v0.9 E481): neither is to order. A fused block's own colour, set here, is kept; its strip's doesn't reach it." },
-    { id: "flash", category: "5 · Finish", label: "Flash cover", value: b.flash ? "1" : "0", editor: { kind: "tick" }, from: "here", why: conn === "screw" ? "A flash cover, the designer's (v0.9 E476): one cover, fitted or not, over a screw block's two screws, clipped into them; its marker kept. On the bill by its connection and size." : "A flash cover, the designer's (v0.9 E476): one cover, fitted or not, in its own place on a push-in block, apart from its marker, which it keeps. On the bill by its connection and size." },
+    { id: "colour", category: "Finish", label: "Colour", value: b.colour ?? (fnColour(b.levels) === "Bk" ? "Bk" : st.colour), editor: { kind: "colour", options: COLOURS }, from: b.colour ? "here" : fnColour(b.levels) === "Bk" ? "its function" : "the strip's", why: "Beige is the standard; any other is usually to order (C7). Green and yellow is an earth block's and black a fused block's, by their function (v0.9 E481): neither is to order. A fused block's own colour, set here, is kept; its strip's doesn't reach it." },
+    { id: "flash", category: "Finish", label: "Flash cover", value: b.flash ? "1" : "0", editor: { kind: "tick" }, from: "here", why: conn === "screw" ? "A flash cover, the designer's (v0.9 E476): one cover, fitted or not, over a screw block's two screws, clipped into them; its marker kept. On the bill by its connection and size." : "A flash cover, the designer's (v0.9 E476): one cover, fitted or not, in its own place on a push-in block, apart from its marker, which it keeps. On the bill by its connection and size." },
     {
       id: "marker",
-      category: "5 · Finish",
+      category: "Finish",
       label: "Marker",
       value: blockMarked(b) ? "on" : "off",
       editor: chooserFor([{ value: "on", label: "On" }, { value: "off", label: "Off" }]),
@@ -194,7 +194,7 @@ export function blockRows(project: Project, ps: PlacedStrip, b: TermBlock, railN
     // Typed here (v0.9 E553, as drafted: read only, from Draft, before; and a *Note* of its own, printed nowhere, went).
     {
       id: "builderNote",
-      category: "5 · Finish",
+      category: "Finish",
       label: "Note for the builder",
       value: blockBuilderNotes(project, b).join("; "),
       editor: { kind: "text", placeholder: "none" },
@@ -206,7 +206,7 @@ export function blockRows(project: Project, ps: PlacedStrip, b: TermBlock, railN
   );
   const stack = stackOf(b.levels.map((l) => l.fn), conn, size);
   if (b.levels.length > 1 && (stack?.linked || b.linked))
-    rows.push({ id: "linked", category: "5 · Finish", label: "Levels linked", value: b.linked ? "1" : "0", editor: { kind: "tick" }, from: "here", why: "Its levels joined inside (V18): one potential across them. Placed by the designer, never generated." });
+    rows.push({ id: "linked", category: "Finish", label: "Levels linked", value: b.linked ? "1" : "0", editor: { kind: "tick" }, from: "here", why: "Its levels joined inside (V18): one potential across them. Placed by the designer, never generated." });
   rows.push(
     { id: "code", category: "The block it comes to", label: "Code", value: blockCode(b, setup), editor: { kind: "read" }, why: "Its short code (v0.9 E490), worked out from its setup: connection (P push-in, S screw), levels, connections a level, size, its levels' functions upper first (FT feed-through, FU fused, DI disconnect, PE earth) and colour. The pack, the bill and the table name it by it." },
     { id: "words", category: "The block it comes to", label: "In full", value: blockWords(b, setup), editor: { kind: "read" }, why: "Everything that sets it apart, as the build pack names it for the builder to pick (v0.9 E478)." },
@@ -217,8 +217,11 @@ export function blockRows(project: Project, ps: PlacedStrip, b: TermBlock, railN
   return rows;
 }
 
-/** A level's category on a block's page: *4 · Level*, or a stacked block's by its place (*4 · Lower level*). */
-export const levelCategory = (levels: number, n: number): string => (levels === 1 ? "4 · Level" : `4 · ${levelName(levels, n)} level`);
+/**
+ * A level's category on a block's page: *Level*, or a stacked block's by its place (*Lower level*); unnumbered since v0.9
+ * E555, as drafted (*4 · Level*, its page's categories numbered 1 to 5, before).
+ */
+export const levelCategory = (levels: number, n: number): string => (levels === 1 ? "Level" : `${levelName(levels, n)} level`);
 
 /** The jumpers on a block's level, as its lanes name them (*J1 · ch 1*), a tooth out said; *none · J on picked rows*. */
 function jumpersOn(project: Project, ps: PlacedStrip, b: TermBlock, level: number): string {
@@ -236,7 +239,7 @@ function jumpersOn(project: Project, ps: PlacedStrip, b: TermBlock, level: numbe
 /** A category's note at its right (*the strip's*, a level's potential). */
 export function blockNotes(project: Project, b: TermBlock): Record<string, string> {
   const pot = potentials(project);
-  const out: Record<string, string> = { "1 · Family": b.connection ? "" : "the strip's", "2 · Size": b.size ? "" : "the strip's", "The block it comes to": "read only" };
+  const out: Record<string, string> = { "Family": b.connection ? "" : "the strip's", "Size": b.size ? "" : "the strip's", "The block it comes to": "read only" };
   b.levels.forEach((l, n) => {
     const p = pot(levelNumbers(l)[0]);
     if (p) out[levelCategory(b.levels.length, n)] = p.name;

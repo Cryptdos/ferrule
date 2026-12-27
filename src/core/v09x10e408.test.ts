@@ -25,7 +25,7 @@ describe("v0.9 E408: warning covers are the designer's; v0.9 E476: one, the flas
   test("a block's page has it as a tick, whatever the block's connection", () => {
     const ps = strip(ks, "X0");
     const row = blockRows(ks, ps, stripBlocks(ps.rs)[4]!, 3).find((r) => r.id === "flash")!;
-    expect(row).toMatchObject({ category: "5 · Finish", label: "Flash cover", value: "0", editor: { kind: "tick" } });
+    expect(row).toMatchObject({ category: "Finish", label: "Flash cover", value: "0", editor: { kind: "tick" } });
   });
   test("nothing's offered or added by itself: only the grid's mains mark says where a cover might go", () => {
     const rows = tableRows(ks, strip(ks, "X0"));

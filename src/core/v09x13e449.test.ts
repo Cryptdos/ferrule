@@ -37,7 +37,7 @@ describe("v0.9 E449: an earth block has no marker unless given one", () => {
     // KS-01: X5's last earth given one, its first left without.
     expect([first.marker, last.marker]).toEqual([undefined, true]);
     const row = blockRows(p, ps, first, 8).find((r) => r.id === "marker")!;
-    expect(row).toMatchObject({ category: "5 · Finish", label: "Marker", value: "off", from: "as it starts" });
+    expect(row).toMatchObject({ category: "Finish", label: "Marker", value: "off", from: "as it starts" });
     applyBlockRow(p, ps.page.id, ps.rail.id, "X5", [first.id], "marker", "on");
     expect(x5(p).at(-2)!.marker).toBe(true);
     applyBlockRow(p, ps.page.id, ps.rail.id, "X5", [first.id], "marker", "off");

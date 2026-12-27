@@ -66,7 +66,8 @@ describe("v0.9 E404: the grid knows nothing of what it's of (13:23)", () => {
 describe("v0.9 E404: a block's page, down its hierarchy (11:50)", () => {
   test("a plain block: Family, Size, Levels, its level, Finish, the block it comes to and Place, the strip's marked so", () => {
     const { rows } = rowsOf(ks, "X0", 6);
-    expect(gridCategories(rows)).toEqual(["1 · Family", "2 · Size", "3 · Levels", "4 · Level", "5 · Finish", "The block it comes to", "Place"]);
+    // Unnumbered since v0.9 E555.
+    expect(gridCategories(rows)).toEqual(["Family", "Size", "Levels", "Level", "Finish", "The block it comes to", "Place"]);
     expect(row(rows, "connection")).toMatchObject({ value: "push", from: "the strip's", hint: PUSH_HINT });
     expect(row(rows, "size")).toMatchObject({ value: "2.5", from: "the strip's" });
     expect(row(rows, "size").editor.kind).toBe("steps");
@@ -82,7 +83,7 @@ describe("v0.9 E404: a block's page, down its hierarchy (11:50)", () => {
   });
   test("a stacked block: a category a level, the lower first (09:45), each by its place, with its function", () => {
     const { rows } = rowsOf(ks, "X19", 1);
-    expect(gridCategories(rows).filter((c) => c.startsWith("4 ·"))).toEqual(["4 · Lower level", "4 · Middle level", "4 · Upper level"]);
+    expect(gridCategories(rows).filter((c) => / level$/.test(c))).toEqual(["Lower level", "Middle level", "Upper level"]);
     expect(["L0.fn", "L1.fn", "L2.fn"].map((id) => row(rows, id).value)).toEqual(["feed", "disconnect", "feed"]);
   });
   test("a blue block is marked exotic; X19's middle-level knife is speculative (09:19), its grey exotic, its three levels discouraged", () => {
@@ -109,7 +110,7 @@ describe("v0.9 E404: a block's page, down its hierarchy (11:50)", () => {
   test("its levels' potentials head their categories; the family and size say they're the strip's", () => {
     const { b } = rowsOf(ks, "X0", 6);
     const notes = blockNotes(ks, b);
-    expect(notes["1 · Family"]).toBe("the strip's");
+    expect(notes["Family"]).toBe("the strip's");
     expect(notes["The block it comes to"]).toBe("read only");
   });
 });
