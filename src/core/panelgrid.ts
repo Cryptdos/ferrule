@@ -12,10 +12,11 @@ import type { PanelDataRow } from "./annotations";
 /** The grid's columns: its name, its value, then the two tables that may show it. */
 export type PanelCol = "name" | "value" | "build" | "panel";
 export const PANEL_COLS: { key: PanelCol; label: string; w: number }[] = [
-  { key: "name", label: "Row", w: 250 },
-  { key: "value", label: "Value", w: 270 },
-  { key: "build", label: "Build notes", w: 92 },
-  { key: "panel", label: "Panel data", w: 92 },
+  // Each column in the window's page at its width as it opens, the two ticks' in view (v0.9 E537).
+  { key: "name", label: "Row", w: 230 },
+  { key: "value", label: "Value", w: 236 },
+  { key: "build", label: "Build notes", w: 88 },
+  { key: "panel", label: "Panel data", w: 84 },
 ];
 
 const SIDE = { top: "Top", bottom: "Bottom" } as const;
