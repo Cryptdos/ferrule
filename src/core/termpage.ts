@@ -10,7 +10,7 @@ import type { GridMark, GridOption, GridRow } from "./grid";
 import type { Project, StripSettings, TermBlock, TermConn, TermConnection, TermFn } from "./model";
 import { TERMINAL_COLOURS } from "./devices";
 import { TERMINAL_CSS } from "./models3d";
-import { FN_WORDS, TERM_SIZES, blockName, fnColour, grownLevels, impossible, sizeKey, stackOf, termMarks, termSize } from "./termrules";
+import { FN_WORDS, TERM_SIZES, blockName, fnColour, grownLevels, impossible, sizeKey, stackOf, termFigures, termMarks, termSize } from "./termrules";
 import { blockBuilderNotes, blockMarked, blockSetup, blockTerminals, builtExtent, levelConns, levelName, levelNumbers, levelsLowerFirst, stripBlocks, stripSettingsOf, terminalFn, type PlacedStrip } from "./strips";
 import { CONN_LABELS, clearSaid, potentials, stripClear } from "./termtable";
 import { railFill, railNumber } from "./ga";
@@ -278,7 +278,8 @@ export function stripRows(project: Project, strip: string): GridRow[] {
       why: "Every block's size, but one set on its own.",
     },
     { id: "s.colour", category: "Strip Settings", label: "Colour", value: st.colour, editor: { kind: "colour", options: COLOURS }, from: own.colour ? "here" : "Ferrule's start", why: "Beige is the standard; any other marks its blocks exotic (C7)." },
-    { id: "s.markers", category: "Strip Settings", label: "Markers", value: own.markers === "panel" ? "panel" : "field", editor: chooserFor([{ value: "field", label: "Field side" }, { value: "panel", label: "Panel side" }]), from: own.markers ? "here" : "Ferrule's start", why: "Which side its number markers go (10:19): the field side to start." },
+    // *Both sides* (v0.9 E556, as drafted): each level marked at both its ends, drawn, modelled and counted so.
+    { id: "s.markers", category: "Strip Settings", label: "Markers", value: st.markers, editor: chooserFor([{ value: "field", label: "Field side" }, { value: "panel", label: "Panel side" }, { value: "both", label: "Both sides" }]), from: own.markers ? "here" : project.layoutRules?.terminals?.markers ? "the project's" : "Ferrule's start", why: "Which side its number markers go (10:19), or both, each level marked at both its ends (v0.9 E556), counted twice on the bill and the marker schedules: the project's, Terminal blocks' Markers, to start." },
     {
       id: "s.group",
       category: "Strip Settings",
@@ -414,7 +415,8 @@ export function applyStripRow(project: Project, strip: string, row: string, valu
     case "s.colour":
       return setStripSettings(project, strip, { colour: value === "Be" ? null : value });
     case "s.markers":
-      return setStripSettings(project, strip, { markers: value === "panel" ? "panel" : null });
+      // Its own where it differs from the project's (v0.9 E556), else the project's again.
+      return setStripSettings(project, strip, { markers: (value === "panel" || value === "both" || value === "field") && value !== termFigures(project).markers ? value : null });
     case "s.group":
       return setStripSettings(project, strip, { group: value === "project" ? null : value === "1" });
   }

@@ -287,7 +287,8 @@ function stripBits(project: Project, ps: PlacedStrip): StripBit[] {
   const nums = placedNumbers(ps);
   const st = stripSettingsOf(project, ps.rs.strip);
   const group = st.group;
-  const markers = st.markers === "panel" ? ("panel" as const) : ("field" as const);
+  // Its markers' side, or both (v0.9 E556).
+  const markers = st.markers;
   const tall = Math.max(1, ...ps.pieces.map((p) => p.h));
   const typeOf = (f: string): StripBit["type"] => (f === "fuse" || f === "disconnect" || f === "earth" ? f : "plain");
   const tagOf = (id: string | undefined) => {

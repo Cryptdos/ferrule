@@ -31,9 +31,14 @@ export interface TermFigures {
   partition: number;
   /** Mounting tolerance a block (C4): a run's length counts each block's width and this. */
   tolerance: number;
-  /** Which side a strip's markers go to start (10:19). */
-  markers: "field" | "panel";
+  /** Which side a strip's markers go to start (10:19), or both (v0.9 E556: each level marked at both its ends). */
+  markers: MarkerSide;
 }
+
+/** Where a strip's number markers go (10:19): its field side, its panel side, or both, each level marked at each end (v0.9 E556). */
+export type MarkerSide = "field" | "panel" | "both";
+/** How many markers a level takes by its strip's side (v0.9 E556): two where they're on both sides. */
+export const markerEnds = (side: MarkerSide): 1 | 2 => (side === "both" ? 2 : 1);
 
 /**
  * The figures as Ferrule starts them, from the sweep's (the review's §5.6): its widths by size, and its heights by

@@ -7,7 +7,7 @@
    */
   import { gaSizes, layoutRules } from "../../core/ga";
   import { setGaSize, setLayoutRules, setTermFigure } from "../../core/ops";
-  import { FN_WORDS, HEIGHT_KEYS, TERM_FIGURES, TERM_SIZES, TERM_STACKS, fnColour, plugWords, stackSizes, termFigures, type TermStack } from "../../core/termrules";
+  import { FN_WORDS, HEIGHT_KEYS, TERM_FIGURES, TERM_SIZES, TERM_STACKS, fnColour, plugWords, stackSizes, termFigures, type MarkerSide, type TermStack } from "../../core/termrules";
   import { blockShapes } from "../../core/termdraw";
   import type { TermConnection } from "../../core/model";
   import type { Editor } from "../editor.svelte";
@@ -143,10 +143,11 @@
             <label title="Where the profile changes and at each run's right end, in the profile and colour of the block to its left">End plate (mm)<input type="number" min="0.1" step="0.1" value={tf.plate} onchange={(e) => setFigure("plate", e.currentTarget.value)} /></label>
             <label title="Between groups that must be kept apart">Partition (mm)<input type="number" min="0.1" step="0.1" value={tf.partition} onchange={(e) => setFigure("partition", e.currentTarget.value)} /></label>
             <label title="Mounting tolerance a block: a run's length counts each block's width and this">Tolerance a block (mm)<input type="number" min="0" step="0.1" value={tf.tolerance} onchange={(e) => setFigure("tolerance", e.currentTarget.value)} /></label>
-            <label title="Which side a strip's number markers go to start; each strip can say otherwise">Markers
-              <select value={tf.markers} onchange={(e) => editor.apply((p) => setTermFigure(p, "markers", e.currentTarget.value as "field" | "panel"))}>
+            <label title="Which side a strip's number markers go to start, or both sides: each level marked at both its ends; each strip can say otherwise">Markers
+              <select value={tf.markers} onchange={(e) => editor.apply((p) => setTermFigure(p, "markers", e.currentTarget.value as MarkerSide))}>
                 <option value="field">Field side</option>
                 <option value="panel">Panel side</option>
+                <option value="both">Both sides</option>
               </select>
             </label>
           </div>

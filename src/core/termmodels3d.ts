@@ -11,6 +11,7 @@
  * the block from its field end.
  */
 import { TERMINAL_CSS, TONE } from "./models3d";
+import type { MarkerSide } from "./termrules";
 import type { StripBit } from "./partmodels";
 import { box, prism, ring, round, text, type Solid } from "./solids";
 
@@ -93,7 +94,7 @@ function screwTwoBody(L: number, sw: boolean): Body {
 }
 
 /** A two-level screw block's parts, where its makers' models put them; levels upper first (0 upper, 1 lower). */
-function screwTwoFeats(bd: Body, w: number, sw: { level: number; kind: "fuse" | "disconnect" }[], markers: "field" | "panel", cover: boolean, says: (l: number) => string): Feat[] {
+function screwTwoFeats(bd: Body, w: number, sw: { level: number; kind: "fuse" | "disconnect" }[], markers: MarkerSide, cover: boolean, says: (l: number) => string): Feat[] {
   const t = TWO[bd.two!];
   const s = bd.L / t.L0;
   const r = Math.min(1.6, w * 0.31);
@@ -111,8 +112,9 @@ function screwTwoFeats(bd: Body, w: number, sw: { level: number; kind: "fuse" | 
     at("entry", 1, "panel", L0 - 1.2, L0 - 0.2, 22, { z0: 15 });
     head(1, "field", 10.7, 29.6);
     head(1, "panel", 58.3, 29.5);
-    if (markers === "field") at("marker", 1, "field", 2.0, 7.6, 28.6, { says: says(1) });
-    else at("marker", 1, "panel", L0 - 7.6, L0 - 2.0, 28.6, { says: says(1) });
+    // At both ends where its strip's markers are on both sides (v0.9 E556).
+    if (markers !== "panel") at("marker", 1, "field", 2.0, 7.6, 28.6, { says: says(1) });
+    if (markers !== "field") at("marker", 1, "panel", L0 - 7.6, L0 - 2.0, 28.6, { says: says(1) });
     at("channel", 1, "field", 49.6, 50.7, 26.6, { sq: true, rim: 30.4 });
     at("channel", 1, "panel", 49.6, 50.7, 26.6, { sq: true, rim: 30.4 });
     // Its upper level, the head: a wire into each of its faces, its screws either side of its crown, its marker on the
@@ -121,8 +123,8 @@ function screwTwoFeats(bd: Body, w: number, sw: { level: number; kind: "fuse" | 
     at("entry", 0, "panel", 49.0, 49.8, 46, { z0: 38 });
     head(0, "field", 24.7, 53.4);
     head(0, "panel", 40.0, 53.4);
-    if (markers === "field") at("marker", 0, "field", 15.0, 20.8, 51.8, { says: says(0) });
-    else at("marker", 0, "panel", 43.6, 49.0, 51.8, { says: says(0) });
+    if (markers !== "panel") at("marker", 0, "field", 15.0, 20.8, 51.8, { says: says(0) });
+    if (markers !== "field") at("marker", 0, "panel", 43.6, 49.0, 51.8, { says: says(0) });
     // Its upper level's one jumper slot, recessed in its crown between its screws (the user's picture, 20:06): a jumper
     // sits down in it, as a single-level block's sits in its valley.
     at("channel", 0, "field", 28.8, 30.7, 51.0, { sq: true, rim: 55.4 });
@@ -142,10 +144,12 @@ function screwTwoFeats(bd: Body, w: number, sw: { level: number; kind: "fuse" | 
     head(0, "panel", 40.7, 59);
     // Its markers past its screws, toward its ends (the user's picture, 20:15): the upper level's on its head's lip, the
     // lower level's at its tower's end, at the markers' side.
-    if (markers === "field") {
+    // At both ends where its strip's markers are on both sides (v0.9 E556).
+    if (markers !== "panel") {
       at("marker", 0, "field", 13.6, 18.6, 55.0, { says: says(0) });
       at("marker", 1, "field", 1.2, 5.8, 32.6, { says: says(1) });
-    } else {
+    }
+    if (markers !== "field") {
       at("marker", 0, "panel", 44.7, 49.7, 55.0, { says: says(0) });
       at("marker", 1, "panel", L0 - 5.8, L0 - 1.2, 32.6, { says: says(1) });
     }
@@ -170,10 +174,11 @@ function screwTwoFeats(bd: Body, w: number, sw: { level: number; kind: "fuse" | 
     at("channel", 1, near, 7.2, 8.4, 36.2, { sq: true, rim: 39.2 });
     at("channel", 1, far, 13.4, 14.6, 36.2, { sq: true, rim: 39.2 });
     // Its markers past its screws, toward its ends (20:15), at the markers' side.
-    if (markers === far) {
+    if (markers === far || markers === "both") {
       at("marker", 0, far, 78.9, 83.1, 57.1, { says: says(0) });
       at("marker", 1, far, 90.9, 94.9, 34.5, { says: says(1) });
-    } else {
+    }
+    if (markers === near || markers === "both") {
       at("marker", 0, near, 23.8, 27.9, 57.0, { says: says(0) });
       at("marker", 1, near, 2.2, 6.2, 34.5, { says: says(1) });
     }
@@ -319,7 +324,7 @@ export interface Feat {
  * end, its jumper shaft; a screw's wire entry in its end, its marker, its jumper shaft and its head on its tower. Its
  * middle carries, a row a switching level, its knife or fuse carrier, and a flash cover where it has one.
  */
-export function anatomy(conn: "push" | "screw", n: number, L: number, w: number, sw: { level: number; kind: "fuse" | "disconnect" }[], markers: "field" | "panel", cover: boolean, says: (l: number) => string, earth = false, cc?: { n: 3 | 4; twoOn?: "field" | "panel" }): { bd: Body; feats: Feat[] } {
+export function anatomy(conn: "push" | "screw", n: number, L: number, w: number, sw: { level: number; kind: "fuse" | "disconnect" }[], markers: MarkerSide, cover: boolean, says: (l: number) => string, earth = false, cc?: { n: 3 | 4; twoOn?: "field" | "panel" }): { bd: Body; feats: Feat[] } {
   // a push-in single level with three or four wires (V30), from its makers' models (19:19): a 2C block with
   // one more clamp's end on its side with two (both ends with four), each end as long as a clamp's.
   if (cc && conn === "push" && n === 1 && !(sw.length && sw[0]!.kind === "fuse")) {
@@ -413,7 +418,9 @@ export const PUSH_BRACKET_L = 58;
  * 29.4 mm off the rail, a groove across each end under it, five openings along its top (a small square, a slot, a round
  * hole in its middle, a slot, a small round hole), the name on its top between the first two. Generic (R45).
  */
-export function bracketAnatomy(conn: "push" | "screw", L: number, w: number, markers: "field" | "panel", says: string): { bd: Body; feats: Feat[] } {
+export function bracketAnatomy(conn: "push" | "screw", L: number, w: number, side: MarkerSide, says: string): { bd: Body; feats: Feat[] } {
+  // A bracket's one group marker (v0.9 E405): at its strip's markers' side, the field side where they're on both (v0.9 E556).
+  const markers = side === "both" ? "field" : side;
   if (conn === "screw") {
     const a = anatomyOf("screw", 1, L, w, [], markers, false, () => says, true);
     const feats = a.feats.filter((f) => (f.k === "head" && f.side === "mid") || f.k === "recess");
@@ -530,7 +537,7 @@ function cutSlot(prof: Pt[], y0: number, y1: number, depth: number): { prof: Pt[
   return { prof: [...prof.slice(0, a), ...before, [y0, za], [y0, zb], [y1, zb], [y1, zb0], ...after, ...prof.slice(k)], zb, rim };
 }
 
-function anatomyOf(conn: "push" | "screw", n: number, L: number, w: number, sw: { level: number; kind: "fuse" | "disconnect" }[], markers: "field" | "panel", cover: boolean, says: (l: number) => string, earth = false): { bd: Body; feats: Feat[] } {
+function anatomyOf(conn: "push" | "screw", n: number, L: number, w: number, sw: { level: number; kind: "fuse" | "disconnect" }[], markers: MarkerSide, cover: boolean, says: (l: number) => string, earth = false): { bd: Body; feats: Feat[] } {
   const fuse = n === 1 && sw.length === 1 && sw[0]!.kind === "fuse";
   const bd = bodyOf(conn, n, L, sw.length > 0, fuse);
   const feats: Feat[] = [];
@@ -541,7 +548,8 @@ function anatomyOf(conn: "push" | "screw", n: number, L: number, w: number, sw: 
     const D = bd.decks[k]!;
     const [a, bb] = bd.deck(k);
     for (const side of ["field", "panel"] as const) {
-      const mk = side === markers;
+      // Marked at this end where its strip's markers are on this side, or on both (v0.9 E556).
+      const mk = markers === "both" || side === markers;
       if (conn === "push") {
         if (k === 0) add({ k: "entry", level: l, side, y0: 1.0, y1: bd.e - 1.0, z0: bd.endH + 2.6, z: D - 2.2 }, side);
         else add({ k: "entry", level: l, side, y0: a - 0.8, y1: a - 0.1, z0: bd.decks[k - 1]! + 1.2, z: D - 1.4 }, side);
@@ -655,7 +663,23 @@ function anatomyOf(conn: "push" | "screw", n: number, L: number, w: number, sw: 
     // of the screw cage flash cover is that it goes over the screw holes"); a single level's spans its towers.
     if (conn === "screw" && n === 1) feats.push({ k: "cover", level: 0, side: "mid", y0: L / 2 - 12.55 - 2.7, y1: L / 2 + 12.55 + 2.7, z: bd.decks[0]! });
     else if (conn === "screw") feats.push({ k: "cover", level: 0, side: "mid", y0: bd.ym + 0.9, y1: L - bd.ym - 0.9, z: bd.mid });
-    else {
+    else if (markers === "both") {
+      // Marked at both its ends (v0.9 E556), it has no side without markers: its cap on its crown instead, in the longest
+      // stretch clear of what's there (its shafts, a knife, a fuse carrier, a test socket), 7 mm at most and 3 at least;
+      // a fused block's carrier fills its crown, so it has none drawn there.
+      const lo = bd.ym + 0.3, hi = L - bd.ym - 0.3;
+      const taken = feats.filter((f) => f.y1 > lo && f.y0 < hi && (f.side === "mid" || f.k === "channel")).map((f) => [f.y0 - 0.5, f.y1 + 0.5] as const).sort((p, q) => p[0] - q[0]);
+      let best: [number, number] = [0, 0], from = lo;
+      for (const [t0, t1] of [...taken, [hi, hi] as const]) {
+        if (t0 - from > best[1] - best[0]) best = [from, t0];
+        from = Math.max(from, t1);
+      }
+      const len = Math.min(7, best[1] - best[0] - 1);
+      if (len >= 3) {
+        const c = (best[0] + best[1]) / 2;
+        feats.push({ k: "cover", level: 0, side: "mid", y0: c - len / 2, y1: c + len / 2, z: bd.mid });
+      }
+    } else {
       // A push-in's cap on the upper level's deck on the side without markers, inward of its release and socket.
       const side = markers === "field" ? "panel" : "field";
       const [a, bb] = bd.deck(n - 1);
@@ -687,7 +711,7 @@ function blockParts(b: Bit3, x0: number, x1: number, y0: number): Solid[] {
   const earth = b.type === "earth" && !b.lv?.some((l) => l.type !== "earth");
   // an end bracket from its own anatomy (21:13, 21:16), as a block's is.
   const clamp = b.kind === "clamp";
-  const { bd, feats } = clamp ? bracketAnatomy(conn, b.h, w, b.markers === "panel" ? "panel" : "field", b.says) : anatomy(conn, n, b.h, w, sws, b.markers === "panel" ? "panel" : "field", !!b.flash, says, earth, b.cc);
+  const { bd, feats } = clamp ? bracketAnatomy(conn, b.h, w, b.markers ?? "field", b.says) : anatomy(conn, n, b.h, w, sws, b.markers ?? "field", !!b.flash, says, earth, b.cc);
   // Its colour from its setup (a fused block black to start, v0.9 E481), beige where it has none.
   const body = clamp ? TONE.slate : earth ? EARTH_GREEN : (b.colour ?? TERMINAL_CSS.Be!);
   // a push-in block of two levels with a disconnect: its lower level's parts yellow (20:12).

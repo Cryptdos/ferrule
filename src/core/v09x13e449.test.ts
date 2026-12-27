@@ -85,6 +85,7 @@ describe("v0.9 E449: an earth block has no marker unless given one", () => {
     expect(rows.filter((r) => r.noMarker).map((r) => r.no)).toEqual(["8"]);
     const win = readFileSync(new URL("../web/components/TerminalsWindow.svelte", import.meta.url), "utf8");
     expect(win).toContain('{#if r.noMarker}<span class="tag" title="No number markers on it');
-    expect(win).toContain("const markers = $derived(blocks.reduce((a, b) => a + (blockMarked(b) ? b.levels.length : 0), 0));");
+    // Twice where the strip's markers are on both sides since v0.9 E556.
+    expect(win).toContain("const markers = $derived(blocks.reduce((a, b) => a + (blockMarked(b) ? b.levels.length : 0), 0) * markerEnds(stripSettingsOf(editor.project, strip).markers));");
   });
 });

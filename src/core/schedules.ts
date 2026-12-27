@@ -17,7 +17,7 @@ import { displayTag, elementTexts, partTag } from "./tags";
 import { address, printedTerminal } from "./xref";
 import { contactorBlock, deviceById, earthBarSize, gaItemDevice, gaWords, partSays, plateTag, railNumber, surfaceName } from "./ga";
 import { CONN_LABELS, blockMarked, blockWidth, levelLead, levelName, levelNumbers, numberSeats, placedStrips, stripBom, stripNames, stripSettingsOf, stripTerminals } from "./strips";
-import { termFigures } from "./termrules";
+import { markerEnds, termFigures } from "./termrules";
 import { elementById } from "./elementindex";
 import { controllerName, controllerOfModule, controllersInOrder, moduleTypeName, pointLabel, viewsOf } from "./modules";
 import { formLabel, pointOfPin, printedPin } from "./points";
@@ -497,6 +497,8 @@ interface StripMarkers {
   carriers: number;
   /** What it's on, in words: *its end brackets*. */
   on: string;
+  /** 2 where its markers are on both sides (v0.9 E556): each level marked at both its ends, so each number twice. */
+  ends: 1 | 2;
 }
 
 /**
@@ -530,14 +532,24 @@ export function terminalMarkers(project: Project): StripMarkers[] {
       }
     }
     for (const e of stripTerminals(project, strip)) mark(e.id);
-    const group = stripSettingsOf(project, strip).group ? brackets : 0;
-    return { strip, markers, carriers: group, on: group ? `its end bracket${group > 1 ? "s" : ""}` : "" };
+    const st = stripSettingsOf(project, strip);
+    const group = st.group ? brackets : 0;
+    return { strip, markers, carriers: group, on: group ? `its end bracket${group > 1 ? "s" : ""}` : "", ends: markerEnds(st.markers) };
   });
 }
 
-/** How many markers the *Terminal markers* schedule lists (v0.9 E482): each strip's own on its brackets and its numbers'. */
+/**
+ * How many markers the *Terminal markers* schedule lists (v0.9 E482): each strip's own on its brackets and its numbers',
+ * twice where its markers are on both sides (v0.9 E556).
+ */
 export function terminalMarkerCount(strips: StripMarkers[]): number {
-  return strips.reduce((a, s) => a + s.carriers + s.markers.length, 0);
+  return strips.reduce((a, s) => a + s.carriers + s.markers.length * s.ends, 0);
+}
+
+/** A strip's row of the *Terminal markers* schedule (v0.8 E317): its numbers as fitted, *each at both ends* where it's marked both sides (v0.9 E556). */
+export function stripMarkerRow(s: StripMarkers): { strip: string; markers: string; count: number } {
+  const said = s.markers.map((m) => m.text).join(", ");
+  return { strip: s.strip, markers: s.ends === 2 && said ? `${said}, each at both ends` : said, count: s.markers.length * s.ends };
 }
 
 /**
@@ -579,7 +591,8 @@ export interface TerminalMarkerRow {
   strip: string;
   /** Its run on its strip, 1 on, along its rails. */
   run: number;
-  channel: "Upper" | "Middle" | "Lower" | "Bracket";
+  /** Its level's channel; on a strip marked both sides (v0.9 E556), with the side it's on: *Upper, field side*. */
+  channel: "Upper" | "Middle" | "Lower" | "Bracket" | `${"Upper" | "Middle" | "Lower"}, ${"field" | "panel"} side`;
   /** Its place along its channel of its run, 1 on; a run's two brackets 1 and 2. */
   order: number;
   /** The number alone (16:59), blank on a level with none (C3); the strip's name on a bracket. */
@@ -603,7 +616,10 @@ export function terminalMarkerExport(project: Project): TerminalMarkerRow[] {
   const f = termFigures(project);
   const placed = placedStrips(project);
   for (const strip of stripNames(project)) {
-    const group = stripSettingsOf(project, strip).group;
+    const st = stripSettingsOf(project, strip);
+    const group = st.group;
+    // Each channel's markers at each side it's marked on (v0.9 E556): both, the field side's first.
+    const sides: ("field" | "panel" | "")[] = st.markers === "both" ? ["field", "panel"] : [""];
     let run = 0;
     for (const ps of placed.filter((q) => q.rs.strip === strip)) {
       // Its rail named as the layout names it (`railTitle`'s words, read here so Schedules needn't load the table).
@@ -619,19 +635,21 @@ export function terminalMarkerExport(project: Project): TerminalMarkerRow[] {
         run++;
         const bracket = (order: number) => out.push({ strip, run, channel: "Bracket", order, text: strip, pitch: f.bracket, kind: "Group", block: "", rail });
         if (group) bracket(1);
-        for (const channel of ["Upper", "Middle", "Lower"] as const) {
-          let order = 0;
-          for (const { b, no } of blocks)
-            b.levels.forEach((l, n) => {
-              // None for a block with its markers off, an earth's to start (v0.9 E449).
-              if (levelName(b.levels.length, n) !== channel || !blockMarked(b)) return;
-              // One marker a level (v0.9 E483): a ring's first number along the strip, never its numbers joined.
-              const lead = levelLead(project, l);
-              const e = lead ? elementById(project, lead) : undefined;
-              const text = e ? displayTag(e, project) : "";
-              out.push({ strip, run, channel, order: ++order, text, pitch: blockWidth(project, strip, b), kind: "Terminal", block: String(no), rail });
-            });
-        }
+        for (const level of ["Upper", "Middle", "Lower"] as const)
+          for (const side of sides) {
+            const channel: TerminalMarkerRow["channel"] = side ? `${level}, ${side} side` : level;
+            let order = 0;
+            for (const { b, no } of blocks)
+              b.levels.forEach((l, n) => {
+                // None for a block with its markers off, an earth's to start (v0.9 E449).
+                if (levelName(b.levels.length, n) !== level || !blockMarked(b)) return;
+                // One marker a level (v0.9 E483): a ring's first number along the strip, never its numbers joined.
+                const lead = levelLead(project, l);
+                const e = lead ? elementById(project, lead) : undefined;
+                const text = e ? displayTag(e, project) : "";
+                out.push({ strip, run, channel, order: ++order, text, pitch: blockWidth(project, strip, b), kind: "Terminal", block: String(no), rail });
+              });
+          }
         if (group) bracket(2);
       }
     }

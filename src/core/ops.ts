@@ -4503,7 +4503,7 @@ export function setLayoutRules(project: Project, patch: { trunkingRoom?: number 
  * height, by connection, or one of its own (a bracket, a plate, a partition, the tolerance, the markers' side); `null`
  * sets it back to Ferrule's. One that's Ferrule's own isn't kept.
  */
-export function setTermFigure(project: Project, key: "width" | "fusedWidth" | "height" | "bracket" | "plate" | "partition" | "tolerance" | "markers", v: number | "field" | "panel" | null, at?: { connection: TermConnection; col: string }): void {
+export function setTermFigure(project: Project, key: "width" | "fusedWidth" | "height" | "bracket" | "plate" | "partition" | "tolerance" | "markers", v: number | "field" | "panel" | "both" | null, at?: { connection: TermConnection; col: string }): void {
   const rules = { ...(project.layoutRules ?? {}) };
   const t: TermFiguresOwn = JSON.parse(JSON.stringify(rules.terminals ?? {}));
   if (key === "width" || key === "fusedWidth" || key === "height") {
@@ -4520,8 +4520,8 @@ export function setTermFigure(project: Project, key: "width" | "fusedWidth" | "h
     else delete t[key];
   } else if (key === "markers") {
     if (v === null || v === TERM_FIGURES.markers) delete t.markers;
-    else if (v === "field" || v === "panel") t.markers = v;
-    else throw new OpError("The markers go to the field side or the panel side");
+    else if (v === "field" || v === "panel" || v === "both") t.markers = v;
+    else throw new OpError("The markers go to the field side, the panel side or both");
   } else {
     if (v !== null && !(typeof v === "number" && (key === "tolerance" ? v >= 0 : v > 0))) throw new OpError(key === "tolerance" ? "The tolerance is in mm, 0 or more" : "That figure is in mm, more than 0");
     if (v === null || v === TERM_FIGURES[key]) delete t[key];

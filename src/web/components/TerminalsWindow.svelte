@@ -28,7 +28,7 @@
   import type { TermConn } from "../../core/model";
   import { blockMarked, blockSetup, placedNumbers, placedStrips, stripBlocks, stripNames, stripSettingsOf, stripTerminals } from "../../core/strips";
   import { terminalColourName } from "../../core/devices";
-  import { FN_WORDS, TERM_SIZES, sizeKey, stackOf } from "../../core/termrules";
+  import { FN_WORDS, TERM_SIZES, markerEnds, sizeKey, stackOf } from "../../core/termrules";
   import { CONDUCTOR_CSS } from "../../core/models3d";
   import { inkOn, TERM_INK } from "../../core/termdraw";
 
@@ -260,7 +260,8 @@
   const placedHere = $derived(strip ? new Set(placedStrips(project).filter((q) => q.rs.strip === strip).flatMap(placedNumbers)).size : 0);
   // Every block gets its markers (v0.9 E406, C3): one a level, blank where it has no number.
   // None for a block with its markers off, an earth's to start (v0.9 E449).
-  const markers = $derived(blocks.reduce((a, b) => a + (blockMarked(b) ? b.levels.length : 0), 0));
+  // Two a level where the strip's markers are on both sides (v0.9 E556).
+  const markers = $derived(blocks.reduce((a, b) => a + (blockMarked(b) ? b.levels.length : 0), 0) * markerEnds(stripSettingsOf(editor.project, strip).markers));
   /** The picture's 3D tab's ▾ open (v0.9 E544). */
   let menu3d = $state(false);
   /**
