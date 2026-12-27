@@ -1019,6 +1019,23 @@ export function kindColumns(kind: string, devices: readonly Partial<ProjectDevic
   return COL_ORDER.filter(set).slice(0, KIND_COL_MAX);
 }
 
+/** What a power supply gives out of what it takes in, unless its device says (v0.8 E100). */
+export const DEFAULT_EFFICIENCY = 0.85;
+/**
+ * A device that gives power (v0.9 E516, ruled 26 Dec 2026, 21:34, on mock-up 03): one whose *Gives* is set, a transformer,
+ * a power supply, a UPS or a controller's power supply module. It draws what it gives ÷ its efficiency, worked out, so it
+ * has no draw of its own to type: its own losses are in its efficiency (85% giving 10 VA draws 11.8 VA).
+ */
+export const givesPower = (d: { gives?: unknown } | undefined): boolean => !!d?.gives;
+/** The efficiency a giving device's draw is worked out at (v0.9 E516): its own, else 85%; a transformer's 100% (v0.8 E100). */
+export function givingEfficiency(d: { efficiency?: number }, kind: string): number {
+  const e = d.efficiency;
+  if (typeof e === "number" && e > 0 && e <= 1) return e;
+  return kind === "transformer" ? 1 : DEFAULT_EFFICIENCY;
+}
+/** How a giving device's draw reads where its figure would be typed (v0.9 E516): *what it gives ÷ 85%*. */
+export const givingDraw = (d: { efficiency?: number }, kind: string): string => `what it gives ÷ ${Math.round(givingEfficiency(d, kind) * 100)}%`;
+
 /** What Simulate reads, by kind (v0.8 E125): unset, it reads *Not set* in amber. A load's draw, a supply's rating, a rated current. */
 function simulateReads(kind: string, col: DeviceCol): boolean {
   if (col === "va") return ["relay", "timer", "contactor", "lamp", "module", "plant"].includes(kind);
@@ -1033,6 +1050,8 @@ function simulateReads(kind: string, col: DeviceCol): boolean {
  * (*Not set*, amber; a transformer's efficiency *Not set (100%)*), and what it sorts by.
  */
 export function deviceCell(d: Partial<ProjectDevice>, col: DeviceCol, kind: string): { text: string; unset: boolean; sort: number | string } {
+  // A device that gives draws what it gives ÷ its efficiency, worked out (v0.9 E516): nothing typed, never unset.
+  if (col === "va" && givesPower(d)) return { text: givingDraw(d, kind), unset: false, sort: -1 };
   const v = (d as Record<string, unknown>)[col];
   if (v === undefined || v === null || v === "") {
     if (simulateReads(kind, col)) return { text: col === "efficiency" ? "Not set (100%)" : "Not set", unset: true, sort: -1 };

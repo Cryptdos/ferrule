@@ -27,6 +27,7 @@ describe("v0.9 E416: Check's search and its kinds", () => {
     expect(dlg).toContain("Nothing found for “{q.trim()}”");
     // The headings by kind still fold, with their counts.
     // Folded as the window opens since v0.9 E469 (P24).
-    expect(dlg).toContain('<button class="fold" aria-expanded={!open.folded(g.key)} onclick={() => open.toggle(g.key)}>');
+    // Severity first since v0.9 E518: the levels' headings fold.
+    expect(dlg).toContain('<button class="fold" aria-expanded={!open.folded(l.key)} onclick={() => open.toggle(l.key)}>');
   });
 });

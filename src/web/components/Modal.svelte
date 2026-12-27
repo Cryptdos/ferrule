@@ -43,6 +43,7 @@
   import Icon from "./Icon.svelte";
   import { docking, isDockable } from "../docking.svelte";
   import { targetAt } from "../tiles";
+  import { FOLD } from "../windowfold";
   import { keepPlace, placeOf } from "../places";
   import { EDGES, type Edge, sizedBy } from "../sizing";
 
@@ -63,8 +64,9 @@
     vw,
     store,
     away = false,
+    vh,
     children,
-  }: { title: string; onclose: () => void; wide?: boolean; width?: number; vw?: number; store?: string; away?: boolean; children: Snippet } = $props();
+  }: { title: string; onclose: () => void; wide?: boolean; width?: number; vw?: number; vh?: number; store?: string; away?: boolean; children: Snippet } = $props();
 
   /** Which window this is, and the tile it's in when it's docked (design-v0.3 §7). */
   const ctx = getContext<{ name: string; tile?: string } | undefined>("ferrule.window");
@@ -72,6 +74,8 @@
   const dockName = ctx && isDockable(ctx.name) ? ctx.name : null;
   // Windows opened from inside this one (a prompt, say) float, and aren't this window.
   setContext("ferrule.window", undefined);
+  // What's drawn in it folds it to its bar when it goes to a part on the drawing (v0.9 E527, `windowfold.ts`).
+  setContext(FOLD, () => fold());
 
   const KEY = `win.${store ?? title}`;
   const placed = !docked && nextAt ? nextAt : null;
@@ -108,12 +112,28 @@
   function save() {
     keepPlace(KEY, { ...(pos ?? {}), min, ...(size ?? {}) });
   }
-  /** Folded to its bar (v0.9 E180), so what it's just gone to is seen on the sheet behind it; in a tile it covers nothing. */
+  /**
+   * Folded to its bar (v0.9 E180), so what it's just gone to is seen on the sheet behind it, ringed: every window that goes
+   * to a part on the drawing calls it (v0.9 E527); a click on its bar opens it again as it was. In a tile it covers nothing,
+   * so it stays as it is.
+   */
   export function fold(): void {
     if (docked || min) return;
     min = true;
     save();
   }
+  /**
+   * The keyboard taken into the window (v0.9 E513): one opened by a button elsewhere (*Go to device ↗*) leaves that button
+   * nothing, so `Esc` then `Enter` can't press it again and open the window it's just closed. Not where something in it
+   * has the keyboard already (a device's name, ready to type over).
+   */
+  export function focusIt(): void {
+    if (win && !docked && !win.contains(document.activeElement)) win.focus({ preventScroll: true });
+  }
+  /** A press on a folded window's bar: let go where it was pressed, it opens again (v0.9 E527); dragged, it only moves. */
+  let foldedPress: { x: number; y: number } | null = null;
+  /** When a click last opened it, so the second press of a double-click doesn't fold it again. */
+  let openedAt = 0;
   let sizing: { edge: Edge; cx: number; cy: number; x: number; y: number; w: number; h: number } | null = null;
   /** A press on an edge or a corner (v0.9 E71): the window follows the pointer on that side, within the screen. */
   function sizeDown(e: PointerEvent, edge: Edge) {
@@ -161,11 +181,12 @@
     const now = performance.now();
     const twice = now - lastDown.t < 450 && Math.abs(e.clientX - lastDown.x) < 6 && Math.abs(e.clientY - lastDown.y) < 6;
     lastDown = twice ? { t: 0, x: 0, y: 0 } : { t: now, x: e.clientX, y: e.clientY };
-    // A double-click on the bar folds the window away, and brings it back.
+    // A double-click on the bar folds the window away, and brings it back (one that its first click opened stays open).
     if (twice) {
-      toggleMin();
+      if (now - openedAt > 450) toggleMin();
       return;
     }
+    foldedPress = min ? { x: e.clientX, y: e.clientY } : null;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     startDrag({ cx: e.clientX, cy: e.clientY, x: win.offsetLeft, y: win.offsetTop });
   }
@@ -224,10 +245,18 @@
       docking.hint = tileEl && rect && zone ? { tile: tileEl.dataset.tile!, zone, rect } : null;
     }
   }
-  function up() {
+  function up(e?: PointerEvent) {
     if (!drag) return;
     const hint = docking.hint;
     endDrag();
+    const p = foldedPress;
+    foldedPress = null;
+    if (p && e && min && Math.abs(e.clientX - p.x) < 4 && Math.abs(e.clientY - p.y) < 4) {
+      min = false;
+      openedAt = performance.now();
+      save();
+      return;
+    }
     save();
     if (hint && dockName && docking.allowed) docking.dock?.(dockName, hint.tile, hint.zone);
   }
@@ -250,9 +279,9 @@
   tabindex="-1"
   style:z-index={z}
   style:width={size ? `min(${size.w}px, 100vw)` : cssW}
-  style:height={size && !min ? `min(${size.h}px, 100vh)` : undefined}
-  style:max-height={size && !min ? "none" : undefined}
-  class:sized={!!size && !min}
+  style:height={size && !min ? `min(${size.h}px, 100vh)` : vh && !min ? `${vh}vh` : undefined}
+  style:max-height={(size || vh) && !min ? "none" : undefined}
+  class:sized={(!!size || !!vh) && !min}
   style:left={pos ? `${pos.x}px` : `calc(50% - ${cssW} / 2 + ${cascade}px)`}
   style:top={pos ? `${pos.y}px` : `${90 + cascade}px`}
   onpointerdowncapture={raise}
@@ -268,7 +297,7 @@
     role="toolbar"
     tabindex="-1"
     aria-label={title}
-    title={dockName && docking.allowed ? "Drag by here; drop it on a dock guide in a tile to put it there" : undefined}
+    title={min ? "Click to open it again; drag to move it" : dockName && docking.allowed ? "Drag by here; drop it on a dock guide in a tile to put it there" : undefined}
     onpointerdown={down}
   >
     <span class="title">{title}</span>

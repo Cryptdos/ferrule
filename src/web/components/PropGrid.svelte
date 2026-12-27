@@ -326,6 +326,8 @@
       {#each e.options as o (o.value)}
         <button type="button" role="radio" aria-checked={!r.mixed && o.value === r.value} class:on={!r.mixed && o.value === r.value} disabled={!!o.off} title={o.off ?? ""} onfocus={() => (picked = r.id)} onclick={() => commit(r, o.value)}>{o.label}</button>
       {/each}
+      <!-- Several that differ say so after their choices, as a bar's steps do (v0.9 E514's shared page). -->
+      {#if r.mixed}<span class="stepv">(mixed)</span>{/if}
     </span>
   {:else if e.kind === "steps"}
     <span class="steps">

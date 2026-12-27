@@ -27,7 +27,8 @@ describe("v0.9 E71: every window sized by dragging its edges", () => {
     expect(placeOf("win.test-e71")).toEqual({ x: 10, y: 20, min: false, w: 640, h: 300 });
   });
   test("once sized its body fills it and scrolls; folded away it's its bar alone", () => {
-    expect(m).toContain("style:height={size && !min ? `min(${size.h}px, 100vh)` : undefined}");
+    // Or a share of the screen's height to open at, where a window asks for one (v0.9 E517: Check's 85%).
+    expect(m).toContain("style:height={size && !min ? `min(${size.h}px, 100vh)` : vh && !min ? `${vh}vh` : undefined}");
     expect(m).toMatch(/\.window\.sized \.body \{\s+flex: 1 1 auto;/);
   });
   test("the 3D view grows with its window", () => {
@@ -37,7 +38,8 @@ describe("v0.9 E71: every window sized by dragging its edges", () => {
 
 describe("v0.9 E66: Check's window wide enough to read", () => {
   test("Check opens at 960 px, as the Expectations window does", () => {
-    expect(read("components/ChecksDialog.svelte")).toContain('<Modal title="Check" store="checks" width={960} {onclose}>');
+    // Its window held, to fold it when a finding's ↗ goes to the drawing, since v0.9 E527.
+    expect(read("components/ChecksDialog.svelte")).toContain('<Modal bind:this={win} title="Check" store="checks" width={960} vh={85} {onclose}>');
     expect(read("components/ExpectationsDialog.svelte")).toContain("width={960}");
   });
 });

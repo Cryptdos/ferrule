@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from "svelte";
   import { Opened } from "../opened.svelte";
+  import { foldsItsWindow } from "../windowfold";
   import { resolveFields } from "../../core/fields";
   import { setConductorNumber, setTagLocks, setDevices, useLibraryDevice } from "../../core/ops";
   import { SHARED_COLS, WIRES, cellValue, deviceKey, kindCols, kindName, setColumn, tableCell, tableThings, thingId, thingKind, type TCell, type TThing } from "../../core/tablegrid";
@@ -316,12 +317,14 @@
     });
     editor.flash(`Pasted into ${n} cell${n === 1 ? "" : "s"}${why ? `; ${why}` : ""}`);
   }
-  /** A row's ↗ (ruled 16:47): it on its sheet; a wire, its legs there. */
+  /** A row's ↗ (ruled 16:47): it on its sheet; a wire, its legs there; the window folded to its bar (v0.9 E527). */
+  const foldWindow = foldsItsWindow();
   function go(row: GRow) {
     const r = lineOf(row.id);
     if (!r) return;
     if (r.t.kind === "wire") editor.goToAll(r.t.legs.map((s) => s.id));
     else editor.goTo(r.t.el.id);
+    foldWindow();
   }
   // Its keys along its foot: it edits, copies and pastes between its own cells, and undoes; nothing in or out (16:44).
   // Its keys along its foot, as every grid's (v0.9 E512, R41: `keys.ts`'s rows).
@@ -397,8 +400,8 @@
   .bulk > * {
     white-space: nowrap;
   }
-  .bar input,
-  .bulk input {
+  /* The bar's search (its find and replace boxes went to the grid's find bar, v0.9 E510). */
+  .bar input {
     min-width: 0;
     flex: 1 1 8em;
     max-width: 16em;

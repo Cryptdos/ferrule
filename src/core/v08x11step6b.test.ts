@@ -47,7 +47,8 @@ describe("E290: a page is a heading and four blocks", () => {
   });
   test("Duplicate, To library… and Delete at the heading's right; New device by the tabs", () => {
     // The list's snippets come first since v0.9 E415: up to the one after it.
-    const acts = win.slice(win.indexOf("{#snippet actions()}"), win.indexOf("{/snippet}", win.indexOf("{#snippet actions()}")));
+    // One snippet since v0.9 E514, the picked device's page's and several ticked's.
+    const acts = win.slice(win.indexOf("{#snippet pageActions()}"), win.indexOf("{/snippet}", win.indexOf("{#snippet pageActions()}")));
     for (const b of [">Duplicate{count(targets.length)}</button>", ">To library…{count(alone.length)}</button>", ">Delete{count(targets.length)}</button>"]) expect(acts).toContain(b);
     expect(win.slice(win.indexOf('<div class="tabrow">'), win.indexOf('<div class="dlist">'))).toContain(">New device</button>");
   });

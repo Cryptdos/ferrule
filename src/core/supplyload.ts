@@ -22,7 +22,7 @@ import { socketVa } from "./sockets";
 import type { Element, IoPoint, OutputType, PlantItem, Project } from "./model";
 import { outputLimit } from "./modules";
 import { toNeutral } from "./model";
-import { ampsRating, type Gives } from "./devices";
+import { DEFAULT_EFFICIENCY, ampsRating, givesPower, givingEfficiency, type Gives } from "./devices";
 import { type Circuit, type SimState } from "./sim";
 import { elementGives, plantGives } from "./supplies";
 import { supplyOf } from "./conductors";
@@ -30,7 +30,8 @@ import { ratingDevice, typedAmps } from "./symbols";
 import { UnionFind } from "./unionfind";
 
 /** A power supply's efficiency when none is set. */
-export const DEFAULT_EFFICIENCY = 0.85;
+// What a power supply gives out of what it takes in, unless its device says: `devices.ts`'s, with a giving device's draw (v0.9 E516).
+export { DEFAULT_EFFICIENCY } from "./devices";
 
 /**
  * The load through a protective or switching device (v0.8 E107): live and max, as a supply's, and each
@@ -125,16 +126,21 @@ const POINT = /^plant:([^:]+):(.+)$/;
 
 const deviceOf = (project: Project, id: string | undefined) => (id ? project.devices?.find((d) => d.id === id) : undefined);
 
-/** A part's draw: its device's. */
+/**
+ * A part's draw: its device's. A device that gives power (a transformer's) has none of its own (v0.9 E516): what it gives
+ * passes to what feeds it ÷ its efficiency, and that's its draw.
+ */
 function elementVa(project: Project, el: Element): number | undefined {
   // A socket outlet's is what it allows for, on the part (v0.9 E219).
   if (el.symbol === "socket") return socketVa(el);
-  return positive(deviceOf(project, el.device)?.va);
+  const d = deviceOf(project, el.device);
+  return givesPower(d) ? undefined : positive(d?.va);
 }
 
-/** A plant item's or module's draw: its device's. */
+/** A plant item's or module's draw: its device's; none of its own where its device gives power (v0.9 E516: a PSU, a UPS). */
 function plantVa(project: Project, m: PlantItem): number | undefined {
-  return positive(deviceOf(project, m.device)?.va);
+  const d = deviceOf(project, m.device);
+  return givesPower(d) ? undefined : positive(d?.va);
 }
 
 /**
@@ -156,13 +162,17 @@ export function supplyLoads(project: Project, c: Circuit, state?: SimState): { s
     if (el) return elementVa(project, el);
     const p = pointOf(loadId);
     if (!p) return undefined;
-    // A controller's power supply module carries the whole controller's draw, its own with it.
+    // A controller's power supply module carries the whole controller's draw. One whose device gives power (v0.9 E516)
+    // gives what its modules draw, ÷ its efficiency (85% unless set), with no draw of its own; one that doesn't, as before,
+    // its modules' draws, its own among them.
     if (p.item.module) {
       if (p.pt.form !== "supply-in") return undefined;
       const ctrl = (project.controllers ?? []).find((x) => x.slots.some((s) => s.module === p.item.id));
       const mods = ctrl ? project.plant.filter((x) => x.module && ctrl.slots.some((s) => s.module === x.id)) : [p.item];
       const sum = mods.reduce((a, m) => a + (plantVa(project, m) ?? 0), 0);
-      return sum || undefined;
+      const psu = deviceOf(project, p.item.device);
+      const passed = givesPower(psu) ? sum / givingEfficiency(psu!, psu!.kind ?? "") : sum;
+      return passed || undefined;
     }
     // A plant item draws through its first supply in or powered in: with its power from the panel (v0.8 E112),
     // its first ticked Power input, so its load counts through its Power section.

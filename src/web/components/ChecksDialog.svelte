@@ -9,6 +9,8 @@
   import { onDestroy, tick } from "svelte";
 
   let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
+  /** Its window, folded to its bar when a finding's ↗ goes to it on the drawing (v0.9 E527). */
+  let win: { fold: () => void } | undefined = $state();
   /** In Design (v0.9 E41: a window there as everywhere), a finding about a plant or a point shows it in Design's view. */
   const inDesign = $derived(editor.mode === "design");
   /**
@@ -59,13 +61,14 @@
   const kindOf = (f: Finding) => f.group ?? groupOf(f);
   const sheetKey = (f: Finding) => `sheet:${sheetOf(f)}`;
   const keyOf = (f: Finding) => (by === "kind" ? kindOf(f) : sheetKey(f));
-  const side = $derived.by((): { key: string; name: string; n: number }[] => {
+  const side = $derived.by((): { key: string; name: string; n: number; num?: number; title?: string }[] => {
     if (by === "kind") return CHECK_GROUP_NAMES.map((n) => ({ key: n, name: n, n: leveled.filter((f) => kindOf(f) === n).length }));
-    // Each sheet with something found on it, in sheet order; what's about no one sheet last.
+    // Each sheet with something found on it, in sheet order; what's about no one sheet last. Its number and its name
+    // apart (v0.9 E520), as the sheets' list has them.
     const nums = [...new Set(leveled.map(sheetOf))].sort((a, b) => (a || Infinity) - (b || Infinity));
     return nums.map((n) => {
       const pg = editor.project.pages.find((p) => p.number === n);
-      return { key: `sheet:${n}`, name: n ? `${n}${pg?.title ? ` ${pg.title}` : ""}` : "No one sheet", n: leveled.filter((f) => sheetOf(f) === n).length };
+      return { key: `sheet:${n}`, name: n ? `${n}${pg?.title ? ` ${pg.title}` : ""}` : "No one sheet", n: leveled.filter((f) => sheetOf(f) === n).length, ...(n ? { num: n, title: pg?.title ?? "" } : {}) };
     });
   });
   // A pick that empties, or isn't in the list any more, goes back to All, as a level does.
@@ -93,18 +96,26 @@
   const fresh = $derived(findings.filter((f) => editor.newFindings.has(findingKey(f))));
   /** In sheet order, as they're found. */
   const inOrder = (list: Finding[]) => list.map((f, i) => ({ f, i })).sort((a, b) => sheetOf(a.f) - sheetOf(b.f) || a.i - b.i).map(({ f }) => f);
-  /** *All*: each kind's, or each sheet's, under its heading; one picked: its findings alone, under none. */
-  const groups = $derived(
-    only
-      ? []
-      : side
-          .map((x) => {
-            const every = inOrder(findings.filter((f) => keyOf(f) === x.key));
-            return { key: x.key, name: by === "kind" ? x.name : x.name === "No one sheet" ? x.name : `Sheet ${x.name}`, every, list: every.filter((f) => !editor.newFindings.has(findingKey(f))) };
-          })
-          .filter((g) => g.every.length),
+  /**
+   * Severity first (v0.9 E518, as drafted: they were by kind or by sheet): under *New*, the headings *Errors*, *Warnings*
+   * and *Info*, each folding with its count; under each, by kind or by sheet as the left list says, each named, each in
+   * sheet order. One picked in the left list: its findings alone under their levels, with no names under them.
+   */
+  const LEVELS = [
+    ["error", "Errors"],
+    ["warning", "Warnings"],
+    ["info", "Info"],
+  ] as const;
+  const levels = $derived(
+    LEVELS.map(([level, name]) => {
+      const every = inOrder(findings.filter((f) => f.level === level));
+      const listed = every.filter((f) => !editor.newFindings.has(findingKey(f)));
+      const subs = only
+        ? [{ key: "", name: "", list: listed }]
+        : side.map((x) => ({ key: x.key, name: by === "kind" ? x.name : x.name === "No one sheet" ? x.name : `Sheet ${x.name}`, list: listed.filter((f) => keyOf(f) === x.key) })).filter((x) => x.list.length);
+      return { key: `level:${level}`, level, name, every, subs };
+    }).filter((l) => l.every.length),
   );
-  const alone = $derived(only ? inOrder(findings).filter((f) => !editor.newFindings.has(findingKey(f))) : []);
   // Closing the window is the acknowledgement (v0.8 E242): what was under *New* goes to its groups.
   onDestroy(() => editor.checksClosed());
   const countsText = (list: Finding[]) => {
@@ -129,12 +140,13 @@
     kind = "all";
     only = "";
     if (f.level === "info" && settings.hideInfo) return;
-    open.open(keyOf(f));
+    open.open(`level:${f.level}`);
     focus = k;
     void tick().then(() => document.querySelector(".ck li.focus")?.scrollIntoView({ block: "center" }));
   });
 </script>
 
+<!-- Each finding's *Show* is the grid's ↗ (v0.9 E519, as drafted: a button with its word), its hover *Show it*. -->
 {#snippet row(f: Finding)}
       <li class={f.level} class:focus={focus === findingKey(f)}>
     <span class="lvl">{f.level}</span>
@@ -162,32 +174,44 @@
     {#if f.expectation}
       <!-- An expectation it's about (v0.6 E19): Show opens the Expectations window. -->
       <button
+        class="go"
+        title="Show it"
+        aria-label="Show it"
         onclick={() => {
           editor.open.expectations = true;
           onclose();
-        }}>Show</button
+        }}>↗</button
       >
     {:else if f.devices}
       {@const key = f.devices}
       <button
+        class="go"
+        title="Show it"
+        aria-label="Show it"
         onclick={() => {
           editor.showDevice(key);
           onclose();
-        }}>Show</button
+        }}>↗</button
       >
     {:else if f.strip}
       <!-- A strip on its rail (v0.9 E411): Show opens it in the Terminals window, where its blocks are. -->
       {@const s = f.strip}
       <button
+        class="go"
+        title="Show it"
+        aria-label="Show it"
         onclick={() => {
           editor.openStrips(s.page, s.rail, s.strip);
           onclose();
-        }}>Show</button
+        }}>↗</button
       >
     {:else if f.design && (inDesign || !f.ids.length)}
       <!-- In Design (v0.8 E348), a finding about a plant or a point shows it there, whatever it picks on a sheet too. -->
       {@const d = f.design}
       <button
+        class="go"
+        title="Show it"
+        aria-label="Show it"
         onclick={() => {
           if (inDesign) return showInDesign(f, d.plant, d.point);
           editor.mode = "design";
@@ -199,24 +223,32 @@
           }
           editor.designPick = { plant: [d.plant], ...(d.point ? { point: d.point } : {}) };
           onclose();
-        }}>Show</button
+        }}>↗</button
       >
     {:else if f.ids.length && f.step}
-      <!-- Steps through what it's about, one at a time, the window staying open (v0.7 E27). -->
+      <!-- Steps through what it's about, one at a time (v0.7 E27), *1 of 3* beside its ↗ (v0.9 E519). -->
       {@const at = (steps[f.message] ?? -1) + 1}
       <button
+        class="go"
+        title="Show it: {(at % f.ids.length) + 1} of {f.ids.length}"
+        aria-label="Show it: {(at % f.ids.length) + 1} of {f.ids.length}"
         onclick={() => {
           const i = at % f.ids.length;
           steps[f.message] = i;
           editor.goToAll([f.ids[i]!]);
-        }}>{at === 0 ? "Show" : `Next (${(at % f.ids.length) + 1} of ${f.ids.length})`}</button
-      >
+          win?.fold();
+        }}>↗</button
+      ><span class="of">{(at % f.ids.length) + 1} of {f.ids.length}</span>
     {:else if f.ids.length}
       <button
+        class="go"
+        title="Show it"
+        aria-label="Show it"
         onclick={() => {
           editor.goToAll(f.ids);
-          onclose();
-        }}>Show</button
+          // Folded to its bar, not closed, so what it's gone to is seen and the list comes back as it was (v0.9 E527).
+          win?.fold();
+        }}>↗</button
       >
     {/if}
   </li>
@@ -224,8 +256,9 @@
 
 <!-- A window in every workbench (v0.9 E41, turning v0.8 E348's side bar in Design round), with the side bar's look:
      its levels as coloured chips with counts, Hide info. It opens where it was last, 960 px wide so a finding
-     reads on a line or two (v0.9 E66), and is sized by its edges (E71). -->
-<Modal title="Check" store="checks" width={960} {onclose}><div class="inline">{@render body()}</div></Modal>
+     reads on a line or two (v0.9 E66), 85% of the screen tall, its findings scrolling inside it (v0.9 E517: it was as
+     tall as its findings), and is sized by its edges (E71), then as dragged. -->
+<Modal bind:this={win} title="Check" store="checks" width={960} vh={85} {onclose}><div class="inline">{@render body()}</div></Modal>
 
 {#snippet body()}
   <div class="ck">
@@ -238,7 +271,8 @@
       <div class="slist">
         <button class="srow" class:picked={!only} onclick={() => (only = "")}><span class="name">All</span><span class="n">{leveled.length}</span></button>
         {#each side as x (x.key)}
-          <button class="srow" class:picked={only === x.key} class:none={!x.n} disabled={!x.n} onclick={() => (only = x.key)} title={x.name}><span class="name">{x.name}</span><span class="n">{x.n}</span></button>
+          <!-- A sheet's number faint and fixed width, its name after it (v0.9 E520: *4 Numbers* read as one). -->
+          <button class="srow" class:picked={only === x.key} class:none={!x.n} disabled={!x.n} onclick={() => (only = x.key)} title={x.name}>{#if by === "sheet"}<span class="snum">{x.num ?? ""}</span>{/if}<span class="name">{x.num ? x.title : x.name}</span><span class="n">{x.n}</span></button>
         {/each}
       </div>
     </div>
@@ -255,7 +289,7 @@
         {/each}
         {#if kind !== "all" || only || q.trim()}<span class="showing">Showing {findings.length} of {all.length}</span>{/if}
         <!-- *Expand all* at its head (v0.9 E469, P24). -->
-        {#if groups.length}{@const ks = groups.map((g) => g.key)}<button class="small foldall" onclick={() => open.all(ks, !open.allFolded(ks))} title="Open every heading, or fold them all away">{open.allFolded(ks) ? "Expand all" : "Collapse all"}</button>{/if}
+        {#if levels.length}{@const ks = levels.map((g) => g.key)}<button class="small foldall" onclick={() => open.all(ks, !open.allFolded(ks))} title="Open every heading, or fold them all away">{open.allFolded(ks) ? "Expand all" : "Collapse all"}</button>{/if}
         <label class="hide"
           ><input
             type="checkbox"
@@ -274,24 +308,20 @@
           {#each fresh as f, i (i)}{@render row(f)}{/each}
         </ul>
       {/if}
-      {#if only}
-        {#if alone.length}
-          <ul>
-            {#each alone as f, i (i)}{@render row(f)}{/each}
-          </ul>
-        {/if}
-      {:else}
-        {#each groups as g (g.key)}
-          <h4 class="group">
-            <button class="fold" aria-expanded={!open.folded(g.key)} onclick={() => open.toggle(g.key)}>{open.folded(g.key) ? "▸" : "▾"} {g.name} <span class="gn">· {countsText(g.every)}</span></button>
-          </h4>
-          {#if !open.folded(g.key) && g.list.length}
+      <!-- Severity first (v0.9 E518): Errors, Warnings and Info, each by kind or by sheet within it. -->
+      {#each levels as l (l.key)}
+        <h4 class="group {l.level}">
+          <button class="fold" aria-expanded={!open.folded(l.key)} onclick={() => open.toggle(l.key)}>{open.folded(l.key) ? "▸" : "▾"} {l.name} <span class="gn">· {l.every.length}</span></button>
+        </h4>
+        {#if !open.folded(l.key)}
+          {#each l.subs as sub (sub.key)}
+            {#if sub.name}<h5 class="sub">{sub.name} <span class="gn">{sub.list.length}</span></h5>{/if}
             <ul>
-              {#each g.list as f, i (i)}{@render row(f)}{/each}
+              {#each sub.list as f, i (i)}{@render row(f)}{/each}
             </ul>
-          {/if}
-        {/each}
-      {/if}
+          {/each}
+        {/if}
+      {/each}
       <!-- Always there, so Check isn't taken for a design verification (v0.7 E32). -->
       <p class="limits">Check compares the drawing with itself and the devices picked. It doesn't verify the design, or the panel as built.</p>
     </div>
@@ -356,6 +386,13 @@
   .srow.none {
     color: var(--text-3);
   }
+  .srow .snum {
+    flex: none;
+    min-width: 1.5em;
+    text-align: right;
+    color: var(--text-3);
+    font-variant-numeric: tabular-nums;
+  }
   .srow .name {
     flex: 1;
     min-width: 0;
@@ -369,6 +406,21 @@
   }
   .main {
     min-width: 0;
+  }
+  /* Opened tall (v0.9 E517): the window's height its own, the findings scrolling inside it, its side list too. */
+  .inline {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .inline .ck {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .inline .main {
+    overflow: auto;
+    min-height: 0;
   }
   /* In the fly-out's place (v0.8 E348): the levels as chips, Errors tinted red and Warnings amber; each finding's level a pill. */
   .inline .counts {
@@ -419,6 +471,23 @@
   .msg {
     flex: 1;
   }
+  /* Its ↗ (v0.9 E519), as the grid's rows have it: the accent's arrow, no box; *1 of 3* beside one that steps. */
+  li .go {
+    border: none;
+    background: none;
+    padding: 0 6px;
+    color: var(--accent);
+    font-size: 14px;
+    cursor: pointer;
+  }
+  li .go:hover {
+    color: var(--text);
+  }
+  .of {
+    font-size: 11px;
+    color: var(--text-3);
+    white-space: nowrap;
+  }
   /* The finding asked for from Properties' ↗ (v0.9 E495), lit. */
   li.focus {
     background: var(--picked);
@@ -447,6 +516,19 @@
   }
   .group.new {
     color: var(--accent);
+  }
+  /* A level's heading in its colour (v0.9 E518), as its chip is; under it each kind or sheet named, quieter. */
+  .group.error .fold {
+    color: var(--error);
+  }
+  .group.warning .fold {
+    color: var(--warn);
+  }
+  .sub {
+    margin: 6px 0 2px 14px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-2);
   }
   .fold {
     border: none;

@@ -47,7 +47,8 @@ describe("E242: New is since the Check window was last open; each finding listed
     expect(checks).toContain("onDestroy(() => editor.checksClosed());");
   });
   test("a finding under New isn't listed again in its group; its group's count still counts it", () => {
-    expect(checks).toContain("list: every.filter((f) => !editor.newFindings.has(findingKey(f)))");
-    expect(checks).toContain("countsText(g.every)");
+    // Under its level since v0.9 E518, its level's count counting it.
+    expect(checks).toContain("const listed = every.filter((f) => !editor.newFindings.has(findingKey(f)));");
+    expect(checks).toContain("{l.name} <span class=\"gn\">· {l.every.length}</span>");
   });
 });

@@ -35,8 +35,9 @@ describe("E174: KS-01 sheet 14, a UPS across its bus", () => {
     expect(on.lamps[parts.backedLamp!.id]).toBe(true);
     expect(on.energised[bus]).toBe(true);
     expect(on.energised[`${bus}:backup`]).toBe(false);
-    // The lamp's 6 VA and the UPS's own 4 VA.
-    expect(fig(on, ref(plant.psu!, "Out")).liveVa).toBeCloseTo(10, 6);
+    // The lamp's 6 VA: the UPS's own 4 VA isn't read since v0.9 E516, a device that gives power drawing what it gives
+    // ÷ its efficiency, its losses in that (ruled 26 Dec 21:34: a draw of its own on top counted them twice).
+    expect(fig(on, ref(plant.psu!, "Out")).liveVa).toBeCloseTo(6, 6);
     expect(fig(on, ref(plant.battery1!, "Out")).liveVa).toBe(0);
     expect(on.short).toBe(false);
   });
@@ -65,7 +66,8 @@ describe("E174: KS-01 sheet 14, a UPS across its bus", () => {
   });
   test("its max: the bus on the power supply; on the UPS, everything on its wires; on each battery, that through it", () => {
     const s = fig(on, ref(plant.psu!, "Out"));
-    expect(s.worstVa).toBeCloseTo(10, 6);
+    // The lamp's 6 VA, the UPS's own draw left out (v0.9 E516).
+    expect(s.worstVa).toBeCloseTo(6, 6);
     expect(fig(on, bus).worstVa).toBeCloseTo(6, 6);
     expect(fig(on, ref(plant.battery1!, "Out")).worstVa).toBeCloseTo(6 / 0.9, 6);
     expect(fig(on, ref(plant.battery2!, "Out")).worstVa).toBeCloseTo(6 / 0.9, 6);

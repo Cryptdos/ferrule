@@ -203,8 +203,10 @@ describe("KS-01 sheet 1: loads with devices (E100, E101, E103, E106, E111)", () 
     // Lit at rest: lamps 1 to 3, ON 1, ON 2 and FUSED; RUN on.
     expect(t.liveVa).toBeCloseTo(38, 6);
     expect(supplyFigureLines(t, "A")).toEqual(["1.58 A · max 2.01 A of 4.17 A"]);
-    // And sheet 14's power supply (E174): the lamp's 6 VA and the UPS's 4 VA at 90%; and sheet 34's two 690 W heaters.
-    expect(by(parts.inc!).worstVa).toBeCloseTo(48.2 + 230 + 10 / 0.9 + 1380, 6);
+    // And sheet 14's power supply (E174): the lamp's 6 VA at 90%, the UPS on it adding no draw of its own (v0.9 E516: a
+    // device that gives power draws what it gives ÷ its efficiency, and it gives nothing here; its 4 VA was added before);
+    // and sheet 34's two 690 W heaters.
+    expect(by(parts.inc!).worstVa).toBeCloseTo(48.2 + 230 + 6 / 0.9 + 1380, 6);
   });
 });
 
@@ -220,8 +222,9 @@ describe("KS-01: the load at each protective or switching device (E107)", () => 
     expect(elementTexts(parts.secondary!, p).rating).toBe("1.5 A type C");
   });
   test("the incomer carries the transformer, the service socket and sheet 14's power supply; the fused terminal's load is read against its 2 A (E167, turning round E107)", () => {
-    // Its max with sheet 34's two heaters (v0.8 E338), 6 A.
-    expect(deviceFigureLines(by(parts.incomer!), "A")[0]).toBe("1.21 A · max 7.26 A of 20 A");
+    // Its max with sheet 34's two heaters (v0.8 E338), 6 A; the UPS on sheet 14's power supply adding no draw of its own
+    // since v0.9 E516 (it read 1.21 A · max 7.26 A).
+    expect(deviceFigureLines(by(parts.incomer!), "A")[0]).toBe("1.19 A · max 7.24 A of 20 A");
     const xf = by(parts.fusedTerminal!);
     expect(xf.fusedTerminal).toBe(true);
     expect(xf.ratedA).toBe(2);

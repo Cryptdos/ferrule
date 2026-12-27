@@ -27,9 +27,18 @@
   import Modal from "./Modal.svelte";
   import RundownDialog, { type SyncStep } from "./RundownDialog.svelte";
   import DeviceProps from "./DeviceProps.svelte";
+  import DevicesMany from "./DevicesMany.svelte";
   import DesignList, { type ListGroup, type ListRow } from "./DesignList.svelte";
 
   let { editor, onclose, inline = false }: { editor: Editor; onclose: () => void; inline?: boolean } = $props();
+  /** Its window, folded to its bar when what uses a device is gone to on the drawing (v0.9 E527). */
+  let win: { fold: () => void; focusIt: () => void } | undefined = $state();
+  // Opened, it takes the keyboard from the button that asked (v0.9 E513: Properties' *Go to device ↗* kept it, so Esc
+  // closed the window and Enter pressed the button again, opening it on the device still picked).
+  $effect(() => {
+    if (!inline && win) void settle().then(() => win?.focusIt());
+  });
+  const goTo = (id: string) => (editor.goTo(id), win?.fold());
 
   const useLib = $derived(editor.project.useDeviceLibrary !== false);
   let tab: "project" | "library" = $state("project");
@@ -244,13 +253,16 @@
   /** A group's box, or the column head's over every row shown (v0.9 E325): those rows ticked, or let go. */
   const tickKeys = (keys: string[], on: boolean) => (ticks = on ? [...new Set([...ticks, ...keys])] : ticks.filter((t) => !keys.includes(t)));
   /**
-   * A row clicked (P18, v0.9 E415 on the parent list): its page opened; with Ctrl, ticked or unticked; with Shift, the
-   * range from the last one ticked, along the rows as they're shown. A plain click leaves the ticks, as the list did.
+   * A row clicked (P18, v0.9 E415 on the parent list): **a plain click picks it alone and lets the ticks go** (v0.9 E515:
+   * it left them, so several stayed ticked and the shared page stayed up); with Ctrl, ticked or unticked, the picked one
+   * ticked with it where nothing was yet, as a grid's rows take a Ctrl+click; with Shift, the range from the last one
+   * ticked, along the rows as they're shown. A row's own box ticks it and lets nothing go.
    */
   let anchor = "";
   const shownIds = $derived(groups.filter((g) => !open.folded(g.key)).flatMap((g) => g.lines.map((l) => l.id)));
   function rowClicked(e: MouseEvent, r: ListRow) {
     if (held(e, "list-tick")) {
+      if (!ticks.length && picked && picked !== r.key && lines.some((l) => l.id === picked)) ticks = [picked];
       tick(r.key, !ticks.includes(r.key));
       anchor = r.key;
       return;
@@ -261,9 +273,19 @@
       if (from >= 0 && to >= 0) ticks = [...new Set([...ticks, ...shownIds.slice(Math.min(from, to), Math.max(from, to) + 1)])];
       return;
     }
+    ticks = [];
     pick(r.key);
     anchor = r.key;
   }
+  /**
+   * Several ticked (v0.9 E514): their shared page in place of one device's, in the list's order as it's shown, each with
+   * its kind; and what uses each in this project (a library device's, its twin's).
+   */
+  const ticked = $derived(ticks.length > 1 ? [...shownIds, ...lines.map((l) => l.id).filter((id) => !shownIds.includes(id))].filter((id) => ticks.includes(id)).flatMap((id) => { const l = lines.find((x) => x.id === id); return l ? [{ id, name: l.name, kind: l.kind ?? "" }] : []; }) : []);
+  const usersOf = (id: string) => {
+    const pid = tab === "project" ? id : twinInProject(libDevice(id) ?? ({} as DeviceEntry))?.id;
+    return pid ? rowsUsing(deviceRows(editor.project), pid) : [];
+  };
   /** What a button acts on: the ticked rows, or the picked one. */
   const targets = $derived(ticks.length ? lines.filter((l) => ticks.includes(l.id)) : lines.filter((l) => l.id === picked));
   const withTwin = $derived(targets.filter((l) => l.status === "same" || l.status === "differs"));
@@ -418,8 +440,23 @@
 {#if inline}
   <div class="inline">{@render content()}</div>
 {:else}
-  <Modal title="Devices" store="devices" width={1240} onclose={() => ((editor.devicesFirst = []), onclose())}>{@render content()}</Modal>
+  <Modal bind:this={win} title="Devices" store="devices" width={1240} onclose={() => ((editor.devicesFirst = []), onclose())}>{@render content()}</Modal>
 {/if}
+
+<!-- What a device page's buttons do (the picked one's, or the ticked ones': `targets`), on one page or several's (v0.9 E514). -->
+{#snippet pageActions()}
+  <button disabled={busy || !targets.length} onclick={duplicate} title="A new device like the picked one (or each ticked one), with a serial of its own">Duplicate{count(targets.length)}</button>
+  {#if tab === "project"}
+    {#if useLib}
+      <button disabled={busy || !alone.length} onclick={toLibrary} title="Put it in the library, with its serial: the library hasn't it">To library…{count(alone.length)}</button>
+      {#if differing.length}<button disabled={busy} onclick={syncToLibrary} title="The library's device with its serial takes this one's changes: each field shown first, to untick any to leave">Sync to the library…{count(differing.length)}</button>{/if}
+    {/if}
+  {:else}
+    <button disabled={busy || !(alone.length || differing.length)} onclick={useHere} title="Bring it into this project, with its serial. One the project has already is never overwritten: its rundown is shown, or bring it in as new">Use in this project{count(alone.length + differing.length)}</button>
+    {#if differing.length}<button disabled={busy} onclick={syncToProject} title="This project's device with its serial takes the library's changes: each field shown first, to untick any to leave">Sync to this project…{count(differing.length)}</button>{/if}
+  {/if}
+  <button class="danger" disabled={busy || !targets.length} onclick={remove} title={tab === "project" ? "Take it out of this project: refused while anything has it, naming what" : "Take it out of the library, with its pictures: projects keep their own"}>Delete{count(targets.length)}</button>
+{/snippet}
 
 {#snippet content()}
   <!-- A list and a page (v0.8 E266): the list on the left, the picked device's page on the right, where it's made,
@@ -503,29 +540,20 @@
     </div>
     <div class="page">
       {#if error || (tab === "library" && deviceLibrary.error)}<p class="error">{error || deviceLibrary.error}</p>{/if}
-      {#if picked}
+      {#if ticked.length > 1}
+        <!-- Several ticked (v0.9 E514): their shared page, each ticked device a chip, and what uses each. -->
+        <DevicesMany {editor} rows={deviceRows(editor.project)} {ticked} {tab} actions={pageActions} users={usersOf} untick={(id) => tick(id, false)} {goTo} {targetOf} />
+      {:else if picked}
         <!-- The picked device's page (v0.8 E266, E290): its heading with what's done to it, then its blocks, edited where
              it lives, *Used by* among them. Over Simulate, a figure changed here moves its figures at once (E158). -->
-        <DeviceProps {editor} rows={deviceRows(editor.project)} pick={editor.devicePick} where={whereText} usedCount={usedRows.length}>
-          {#snippet actions()}
-            <button disabled={busy || !targets.length} onclick={duplicate} title="A new device like the picked one (or each ticked one), with a serial of its own">Duplicate{count(targets.length)}</button>
-            {#if tab === "project"}
-              {#if useLib}
-                <button disabled={busy || !alone.length} onclick={toLibrary} title="Put it in the library, with its serial: the library hasn't it">To library…{count(alone.length)}</button>
-                {#if differing.length}<button disabled={busy} onclick={syncToLibrary} title="The library's device with its serial takes this one's changes: each field shown first, to untick any to leave">Sync to the library…{count(differing.length)}</button>{/if}
-              {/if}
-            {:else}
-              <button disabled={busy || !(alone.length || differing.length)} onclick={useHere} title="Bring it into this project, with its serial. One the project has already is never overwritten: its rundown is shown, or bring it in as new">Use in this project{count(alone.length + differing.length)}</button>
-              {#if differing.length}<button disabled={busy} onclick={syncToProject} title="This project's device with its serial takes the library's changes: each field shown first, to untick any to leave">Sync to this project…{count(differing.length)}</button>{/if}
-            {/if}
-            <button class="danger" disabled={busy || !targets.length} onclick={remove} title={tab === "project" ? "Take it out of this project: refused while anything has it, naming what" : "Take it out of the library, with its pictures: projects keep their own"}>Delete{count(targets.length)}</button>
-          {/snippet}
+        <DeviceProps {editor} rows={deviceRows(editor.project)} pick={editor.devicePick} where={whereText} usedCount={usedRows.length} actions={pageActions}>
+
           {#snippet usedBlock()}
             <!-- Its own row of the page's grid (v0.9 E415), how many in its category's note. -->
             <div class="usedby">
               {#each usedRows as r (r.key)}
                 {@const at = targetOf(r.key)}
-                <button class="link" disabled={!at} onclick={() => at && editor.goTo(at)} title={at ? "Go to it on the drawing" : "Not drawn yet"}>{r.tag || r.what}</button>
+                <button class="link" disabled={!at} onclick={() => at && goTo(at)} title={at ? "Go to it on the drawing" : "Not drawn yet"}>{r.tag || r.what}</button>
               {/each}
               {#if !usedRows.length}<span class="hint">{tab === "project" ? "Nothing yet." : "Nothing in this project."}</span>{/if}
             </div>

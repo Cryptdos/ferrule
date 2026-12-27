@@ -26,8 +26,11 @@ describe("E266: a list and a page", () => {
     expect(win).toContain('<div class="page">');
     for (const b of [">New device</button>", ">Duplicate{count(targets.length)}</button>", ">To library…{count(alone.length)}</button>", ">Delete{count(targets.length)}</button>"]) expect(win).toContain(b);
     // Its buttons in the page's heading since v0.8 E290.
-    expect(win).toContain("<DeviceProps {editor} rows={deviceRows(editor.project)} pick={editor.devicePick} where={whereText} usedCount={usedRows.length}>");
-    expect(win).toContain('onclick={() => at && editor.goTo(at)}');
+    // Its buttons one snippet since v0.9 E514, the picked device's page's and several's.
+    expect(win).toContain("<DeviceProps {editor} rows={deviceRows(editor.project)} pick={editor.devicePick} where={whereText} usedCount={usedRows.length} actions={pageActions}>");
+    // Its window folded as it goes there since v0.9 E527.
+    expect(win).toContain('onclick={() => at && goTo(at)}');
+    expect(win).toContain("const goTo = (id: string) => (editor.goTo(id), win?.fold());");
   });
   test("delete is refused while it's used, naming what has it", () => {
     const rm = win.slice(win.indexOf("  function remove()"), win.indexOf("  /**\n   * *Used by*"));
