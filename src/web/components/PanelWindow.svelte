@@ -140,7 +140,8 @@
               </select>
             </label>
           </div>
-          <p class="hint">Sizes are 2.5 to 35 mm²: a block takes its size ferruled, a bare wire usually a size up. Above 35 mm² the wire goes to its breaker. A figure you've typed is bold; empty, it's Ferrule's again.</p>
+          <!-- Without its sentence on what's above 35 mm² (v0.9 E541, as drafted). -->
+          <p class="hint">Sizes are 2.5 to 35 mm²: a block takes its size ferruled, a bare wire usually a size up. A figure you've typed is bold; empty, it's Ferrule's again.</p>
           {#each ["push", "screw"] as const as c (c)}
             {@const stacks = TERM_STACKS.filter((x) => x[c])}
             <div class="stacks">
