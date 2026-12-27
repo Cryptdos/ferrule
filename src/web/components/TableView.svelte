@@ -276,18 +276,27 @@
   }
   /**
    * A paste between its own cells (as read of 16:44: copy and paste stay, no import or export): one value into every cell
-   * picked, or a block from the cell picked, down and across; what a cell can't take is left. One undo.
+   * picked, or a block from the cell picked, down and across; what a cell can't take is left. One undo. Every drop-down
+   * cell takes a pasted choice by its words, **a device's name in a *Device* cell among them** (v0.9 E511: the column was
+   * skipped): it gives that device where it fits the part, as its drop-down would offer it; the toast says how many
+   * weren't taken and why.
    */
   function paste(clip: string, at: { row?: GRow; col: string }) {
     const lines = clip.replace(/\r/g, "").replace(/\n$/, "").split("\n").map((l) => l.split("\t"));
     const sets: { id: string; col: string; v: string }[] = [];
+    const devs: { id: string; name: string }[] = [];
+    let refused = 0;
+    const take = (id: string, col: string, word: string) => {
+      const cell = cellAt(id, col);
+      if (!cell?.edit) return;
+      if (col === "device") return void devs.push({ id, name: word.trim() });
+      const v = cellValue(cell, word);
+      if (v === null) refused++;
+      else sets.push({ id, col, v });
+    };
     const order = shown.map((r) => r.id);
     if (lines.length === 1 && lines[0]!.length === 1) {
-      for (const c of settable) for (const id of ids) {
-        const cell = cellAt(id, c.key);
-        const v = cell ? cellValue(cell, lines[0]![0]!) : null;
-        if (v !== null && c.key !== "device") sets.push({ id, col: c.key, v });
-      }
+      for (const c of settable) for (const id of ids) take(id, c.key, lines[0]![0]!);
     } else if (at.row) {
       const r0 = order.indexOf(at.row.id);
       const c0 = cols.findIndex((c) => c.key === at.col);
@@ -295,17 +304,39 @@
         line.forEach((word, j) => {
           const id = order[r0 + i];
           const col = cols[c0 + j]?.key;
-          const cell = id && col ? cellAt(id, col) : undefined;
-          const v = cell ? cellValue(cell, word) : null;
-          if (id && col && v !== null && col !== "device") sets.push({ id, col, v });
+          if (id && col) take(id, col, word);
         }),
       );
     }
-    if (!sets.length) return editor.flash("Nothing pasted: no cell picked takes it");
+    // A device by its name, where it suits the part (its drop-down's list); *none yet* takes it off.
+    const gives: { ids: string[]; o: Offer | null }[] = [];
+    const notFit: string[] = [];
+    for (const d of devs) {
+      const none = !d.name || /^none( yet)?$/i.test(d.name);
+      const o = none ? null : offers(d.id).find((x) => x.d.name.toLowerCase() === d.name.toLowerCase());
+      if (!none && !o) {
+        notFit.push(d.name);
+        continue;
+      }
+      const g = gives.find((x) => (x.o?.id ?? "") === (o?.id ?? ""));
+      if (g) g.ids.push(d.id);
+      else gives.push({ ids: [d.id], o: o ?? null });
+    }
+    const n = sets.length + gives.reduce((a, g) => a + g.ids.length, 0);
+    const why = [notFit.length ? `${notFit.length} not taken: no device called “${notFit[0]}”${notFit.length > 1 && new Set(notFit).size > 1 ? " or the others" : ""} suits ${notFit.length === 1 ? "it" : "them"}` : "", refused ? `${refused} not taken: not one of ${refused === 1 ? "its" : "their"} choices` : ""].filter(Boolean).join("; ");
+    if (!n) return editor.flash(why ? `Nothing pasted: ${why}` : "Nothing pasted: no cell picked takes it");
     editor.apply((p) => {
       for (const s of sets) setColumn(p, thingsIn(p, [s.id]), s.col, s.v);
+      for (const g of gives) {
+        const keys = g.ids.flatMap((id) => {
+          const r = lineOf(id);
+          return r && r.t.kind === "el" ? (deviceKey(p, r.t.el) ?? []) : [];
+        });
+        const id = g.o && (g.o.lib ? useLibraryDevice(p, deviceLibrary.get(g.o.id)!).id : g.o.id);
+        setDevices(p, keys, id ?? null);
+      }
     });
-    editor.flash(`Pasted into ${sets.length} cell${sets.length === 1 ? "" : "s"}`);
+    editor.flash(`Pasted into ${n} cell${n === 1 ? "" : "s"}${why ? `; ${why}` : ""}`);
   }
   /** A row's ↗ (ruled 16:47): it on its sheet; a wire, its legs there. */
   function go(row: GRow) {

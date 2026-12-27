@@ -175,6 +175,37 @@
     if (!none && !o) return editor.flash(`No device that suits it is called “${name.trim()}”`);
     giveOffer(editor, keys, o ?? null, (id) => deviceLibrary.get(id));
   }
+  /**
+   * A device's name pasted into its *Device* cells (v0.9 E511, as the Table's): one name into every part picked, or a
+   * column of names down from the cell pasted at; each given where it fits the part, as its drop-down offers it, the toast
+   * saying how many weren't taken and why.
+   */
+  let pickedKeys: string[] = [];
+  function onpaste(text: string, at: { row?: GRow; col: string }) {
+    if (at.col !== "device") return editor.flash("Nothing pasted: only a part's Device is set here");
+    const names = text.replace(/\r/g, "").replace(/\n$/, "").split("\n").map((l) => (l.split("\t")[0] ?? "").trim());
+    const order = gridGroups.flatMap((g) => (g.folded ? [] : g.rows.map((r) => r.id)));
+    const targets: { id: string; name: string }[] =
+      names.length === 1 ? pickedKeys.map((id) => ({ id, name: names[0]! })) : at.row ? names.map((name, i) => ({ id: order[order.indexOf(at.row!.id) + i] ?? "", name })).filter((t) => t.id) : [];
+    const gives = new Map<string, { o: Offer | null; ids: string[] }>();
+    let notFit = 0;
+    for (const t of targets) {
+      const r = rowOf(t.id);
+      if (!r || !rowNeedsDevice(r)) continue;
+      const none = !t.name || /^none( yet)?$/i.test(t.name);
+      const o = none ? null : (offers(t.id).find((x) => x.d.name.toLowerCase() === t.name.toLowerCase()) ?? undefined);
+      if (o === undefined) {
+        notFit++;
+        continue;
+      }
+      const k = o?.id ?? "";
+      gives.set(k, { o, ids: [...(gives.get(k)?.ids ?? []), t.id] });
+    }
+    for (const g of gives.values()) giveOffer(editor, g.ids, g.o, (id) => deviceLibrary.get(id));
+    const n = [...gives.values()].reduce((a, g) => a + g.ids.length, 0);
+    const why = notFit ? `${notFit} not taken: no device by that name suits ${notFit === 1 ? "it" : "them"}` : "";
+    editor.flash(n ? `Pasted into ${n} cell${n === 1 ? "" : "s"}${why ? `; ${why}` : ""}` : `Nothing pasted${why ? `: ${why}` : ": no part picked takes it"}`);
+  }
   const commit = (row: GRow, col: string, value: string) => (col === "device" ? giveTo([row.id], value) : undefined);
   const commitMany = (rs: GRow[], col: string, value: string) => (col === "device" ? giveTo(rs.map((r) => r.id), value) : undefined);
 
@@ -189,6 +220,7 @@
   const same = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
   function onpick(p: GPick) {
     const keys = [...new Set(p.rows.map((x) => x.row.id))];
+    pickedKeys = keys.filter((k) => !k.startsWith("strip:"));
     if (!keys.length) return;
     gridKey = keys[0]!;
     const parts = keys.filter((k) => !k.startsWith("strip:"));
@@ -276,7 +308,7 @@
       <p class="hint pad">Nothing matches.</p>
     {:else}
       <div class="pgrid">
-        <DataGrid bind:this={grid} groups={gridGroups} cols={COLS} label="Parts" {editable} {choices} oncommit={commit} oncommitmany={commitMany} onfold={open.toggle} {onpick} markHead="Check" {footKeys} count="{every.length} part{every.length === 1 ? '' : 's'}" undo={() => editor.undo()} redo={() => editor.redo()} flash={editor.flash} />
+        <DataGrid bind:this={grid} groups={gridGroups} cols={COLS} label="Parts" {editable} {choices} oncommit={commit} oncommitmany={commitMany} onfold={open.toggle} {onpick} markHead="Check" {footKeys} count="{every.length} part{every.length === 1 ? '' : 's'}" {onpaste} undo={() => editor.undo()} redo={() => editor.redo()} flash={editor.flash} />
       </div>
     {/if}
   {/snippet}
