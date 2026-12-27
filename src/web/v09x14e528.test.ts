@@ -18,7 +18,8 @@ describe("v0.9 E528: the grid's right-click menu", () => {
     expect(src("ContextMenu.svelte")).toContain("{#if m.key}<kbd>{m.key}</kbd>{/if}");
   });
   test("a read-only grid offers Copy, Sort and Filter; nothing that edits", () => {
-    expect(menu).toContain("if (!readonly && onpaste) out.push");
+    // A value of several pastes into its own fields since v0.9 E568, whatever the grid's paste.
+    expect(menu).toContain("if (!readonly && (onpaste || r.cells[c.key]?.fields)) out.push");
     expect(menu).toContain("if (!readonly && onsetmany) {");
     expect(menu).toContain('if (!readonly) out.push({ label: "Find…"');
   });
