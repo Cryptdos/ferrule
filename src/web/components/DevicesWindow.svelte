@@ -30,6 +30,9 @@
   import DesignList, { type ListGroup, type ListRow } from "./DesignList.svelte";
 
   let { editor, onclose, inline = false }: { editor: Editor; onclose: () => void; inline?: boolean } = $props();
+  /** Its window, folded to its bar when what uses a device is gone to on the drawing (v0.9 E527). */
+  let win: { fold: () => void } | undefined = $state();
+  const goTo = (id: string) => (editor.goTo(id), win?.fold());
 
   const useLib = $derived(editor.project.useDeviceLibrary !== false);
   let tab: "project" | "library" = $state("project");
@@ -418,7 +421,7 @@
 {#if inline}
   <div class="inline">{@render content()}</div>
 {:else}
-  <Modal title="Devices" store="devices" width={1240} onclose={() => ((editor.devicesFirst = []), onclose())}>{@render content()}</Modal>
+  <Modal bind:this={win} title="Devices" store="devices" width={1240} onclose={() => ((editor.devicesFirst = []), onclose())}>{@render content()}</Modal>
 {/if}
 
 {#snippet content()}
@@ -525,7 +528,7 @@
             <div class="usedby">
               {#each usedRows as r (r.key)}
                 {@const at = targetOf(r.key)}
-                <button class="link" disabled={!at} onclick={() => at && editor.goTo(at)} title={at ? "Go to it on the drawing" : "Not drawn yet"}>{r.tag || r.what}</button>
+                <button class="link" disabled={!at} onclick={() => at && goTo(at)} title={at ? "Go to it on the drawing" : "Not drawn yet"}>{r.tag || r.what}</button>
               {/each}
               {#if !usedRows.length}<span class="hint">{tab === "project" ? "Nothing yet." : "Nothing in this project."}</span>{/if}
             </div>

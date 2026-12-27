@@ -16,6 +16,8 @@
    * it's set, its point's or channel's fly-out on *Expectations*), and *+ Should be … when …* and *+ Never …* the page's.
    */
   let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
+  /** Its window, folded to its bar when it goes to a part on the drawing (v0.9 E527). */
+  let win: { fold: () => void } | undefined = $state();
 
   const list = $derived(things(editor.project));
   const inputs = $derived(list.filter((t) => t.form && isInputForm(t.form)));
@@ -90,7 +92,7 @@
   </button>
 {/snippet}
 
-<Modal title="Expectations" store="expectations" width={960} {onclose}>
+<Modal bind:this={win} title="Expectations" store="expectations" width={960} {onclose}>
   <div class="eview">
     <div class="elist">
       <button class="erow" class:picked={pick === ""} onclick={() => (pick = "")}>
@@ -132,7 +134,7 @@
             <span class="grow"></span>
             {#if s}
               {@const at = drawnAt(s)}
-              <button class="icon" disabled={!at} title={at ? `Go to it on the schematic, ${at.address}` : "Not drawn yet"} aria-label="Go to it on the schematic" onclick={() => at && editor.goTo(at.el.id)}><Icon name="draft" size={14} /></button>
+              <button class="icon" disabled={!at} title={at ? `Go to it on the schematic, ${at.address}` : "Not drawn yet"} aria-label="Go to it on the schematic" onclick={() => at && (editor.goTo(at.el.id), win?.fold())}><Icon name="draft" size={14} /></button>
             {/if}
             {#if s}<button class="icon" title={s.item.module ? "Go to its channel in Controller, on Expectations" : "Go to its point in Equipment, on Expectations"} aria-label="Go to where it's set" onclick={() => goTo(e)}><Icon name={s.item.module ? "channel" : "points"} size={14} /></button>{/if}
           </div>

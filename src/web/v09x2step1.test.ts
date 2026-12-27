@@ -37,7 +37,8 @@ describe("v0.9 E71: every window sized by dragging its edges", () => {
 
 describe("v0.9 E66: Check's window wide enough to read", () => {
   test("Check opens at 960 px, as the Expectations window does", () => {
-    expect(read("components/ChecksDialog.svelte")).toContain('<Modal title="Check" store="checks" width={960} {onclose}>');
+    // Its window held, to fold it when a finding's ↗ goes to the drawing, since v0.9 E527.
+    expect(read("components/ChecksDialog.svelte")).toContain('<Modal bind:this={win} title="Check" store="checks" width={960} {onclose}>');
     expect(read("components/ExpectationsDialog.svelte")).toContain("width={960}");
   });
 });

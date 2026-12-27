@@ -9,6 +9,8 @@
   import { onDestroy, tick } from "svelte";
 
   let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
+  /** Its window, folded to its bar when a finding's ↗ goes to it on the drawing (v0.9 E527). */
+  let win: { fold: () => void } | undefined = $state();
   /** In Design (v0.9 E41: a window there as everywhere), a finding about a plant or a point shows it in Design's view. */
   const inDesign = $derived(editor.mode === "design");
   /**
@@ -209,13 +211,15 @@
           const i = at % f.ids.length;
           steps[f.message] = i;
           editor.goToAll([f.ids[i]!]);
+          win?.fold();
         }}>{at === 0 ? "Show" : `Next (${(at % f.ids.length) + 1} of ${f.ids.length})`}</button
       >
     {:else if f.ids.length}
       <button
         onclick={() => {
           editor.goToAll(f.ids);
-          onclose();
+          // Folded to its bar, not closed, so what it's gone to is seen and the list comes back as it was (v0.9 E527).
+          win?.fold();
         }}>Show</button
       >
     {/if}
@@ -225,7 +229,7 @@
 <!-- A window in every workbench (v0.9 E41, turning v0.8 E348's side bar in Design round), with the side bar's look:
      its levels as coloured chips with counts, Hide info. It opens where it was last, 960 px wide so a finding
      reads on a line or two (v0.9 E66), and is sized by its edges (E71). -->
-<Modal title="Check" store="checks" width={960} {onclose}><div class="inline">{@render body()}</div></Modal>
+<Modal bind:this={win} title="Check" store="checks" width={960} {onclose}><div class="inline">{@render body()}</div></Modal>
 
 {#snippet body()}
   <div class="ck">

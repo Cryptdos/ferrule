@@ -16,6 +16,8 @@
    * once it's placed, unless Alt has picked up the next (v0.9 E125).
    */
   let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
+  /** Its window, folded to its bar when it goes to a part on the drawing (v0.9 E527). */
+  let win: { fold: () => void } | undefined = $state();
 
   let q = $state("");
   const page = $derived(editor.page);
@@ -194,7 +196,7 @@
   }
 </script>
 
-<Modal title={view === "detail" ? "Place detail" : "Place parts"} store="place-parts" width={view === "detail" ? 740 : 600} away={!!editor.gaPlace} {onclose}>
+<Modal bind:this={win} title={view === "detail" ? "Place detail" : "Place parts"} store="place-parts" width={view === "detail" ? 740 : 600} away={!!editor.gaPlace} {onclose}>
   <!-- Tiled, it stays off a layout (v0.8 E380): greyed, and back to life on the layout's tile. -->
   {#if !page.ga}<p class="off">Pick a layout to place on</p>{/if}
   <div class="parts" class:greyed={!page.ga} inert={!page.ga}>
@@ -225,7 +227,7 @@
               <td><button class="small" class:on={r.turned} onclick={() => turn(r)} title="A quarter turn: its detail drawn on its side, its caption upright">{r.turned ? "Turned" : "Rotate"}</button></td>
               <td class="acts">
                 {#if !r.fr}<button class="small" onclick={() => place(r)}>Place</button>{/if}
-                <button class="small" onclick={() => editor.goTo(r.fr ? r.fr.it.id : r.d.it.id)}>Show</button>
+                <button class="small" onclick={() => (editor.goTo(r.fr ? r.fr.it.id : r.d.it.id), win?.fold())}>Show</button>
               </td>
             </tr>
             {#if !r.fits}<tr class="note"><td></td><td colspan="7">Too big for a layout sheet at {zoomText(r.zoom)}: pick a smaller scale, or turn it.</td></tr>{/if}
