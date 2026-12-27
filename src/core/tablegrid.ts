@@ -410,11 +410,4 @@ export function setColumn(project: Project, things: TThing[], key: string, value
   }
 }
 
-/** *Fill down* (v0.9 E477, ruled 17:00): the first value down the rest, or, where it ends in a figure, a series (*FAN 1* to *FAN 12*). */
-export function fillDown(first: string, n: number, series: boolean): string[] {
-  const m = series ? /^(.*?)(\d+)$/.exec(first) : null;
-  if (!m) return Array.from({ length: n }, () => first);
-  const [, head, digits] = m;
-  const start = Number(digits);
-  return Array.from({ length: n }, (_, i) => `${head}${String(start + i).padStart(digits!.length, "0")}`);
-}
+export { fillDown } from "./grid";

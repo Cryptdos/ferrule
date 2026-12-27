@@ -100,9 +100,9 @@ describe("v0.9 E477: Fill down, and a series where a value ends in a figure (17:
     expect(fillDown("RUN", 3, true)).toEqual(["RUN", "RUN", "RUN"]);
     expect(fillDown("12", 3, false)).toEqual(["12", "12", "12"]);
   });
-  test("the bar's Fill down acts on the picked columns' first value; a series only for words", () => {
-    expect(tv).toContain('onclick={fillAll} title="The first picked row\'s value down the rest picked; a series where it ends in a figure (FAN 1, FAN 2…)">Fill down</button>');
-    expect(tv).toContain('const vals = fillDown(first.value, list.length, first.edit.kind === "text");');
+  test("the bar's Fill down went (v0.9 E504): its series is the grid's Fill series", () => {
+    expect(tv).not.toContain(">Fill down</button>");
+    expect(tv).not.toContain("function fillAll(");
   });
 });
 

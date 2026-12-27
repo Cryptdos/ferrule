@@ -246,3 +246,15 @@ export function keptByDevices(set: number, of: number): string {
   if (!kept || !set) return "";
   return `Set on ${set} of ${of}: ${kept} ${kept === 1 ? "keeps its device's" : "keep their devices'"}.`;
 }
+
+/**
+ * The first value down the rest, or, where it ends in a figure, a series (*FAN 1* to *FAN 12*, *FAN 09* to *FAN 10* its
+ * width kept): v0.9 E477's *Fill down*, now the grid's *Fill series* on its right-click menu (v0.9 E504, ruled 21:55).
+ */
+export function fillDown(first: string, n: number, series: boolean): string[] {
+  const m = series ? /^(.*?)(\d+)$/.exec(first) : null;
+  if (!m) return Array.from({ length: n }, () => first);
+  const [, head, digits] = m;
+  const start = Number(digits);
+  return Array.from({ length: n }, (_, i) => `${head}${String(start + i).padStart(digits!.length, "0")}`);
+}

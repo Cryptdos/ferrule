@@ -91,7 +91,7 @@
   import TypeBadge from "./TypeBadge.svelte";
   import Icon from "./Icon.svelte";
   import { natural } from "../../core/plantsort";
-  import { findsIn, replacedIn } from "../../core/grid";
+  import { fillDown, findsIn, replacedIn } from "../../core/grid";
   import { portal } from "../portal";
   import Swatch from "./Swatch.svelte";
 
@@ -696,16 +696,19 @@
     const p = picked();
     return p.rows.flatMap((x) => p.cols.map((col) => ({ row: x.row, col })));
   };
-  /** *Fill series* (v0.9 E504): each picked column's first cell, ending in a figure, counted on down the rest picked. */
+  /**
+   * *Fill series* (v0.9 E504, ruled 21:55): in each picked column whose first picked cell is typed in and ends in a figure,
+   * that figure counted on down the rest picked (`fillDown`, the one series rule); a drop-down's cells are left.
+   */
   function seriesSets() {
     const p = picked();
     if (p.rows.length < 2) return [];
     return p.cols.flatMap((col) => {
       const first = p.rows[0]!.row;
-      const m = /^(.*?)(\d+)$/.exec(cellText(first, col));
-      if (!m || !editable(first, col)) return [];
-      const [, head, digits] = m;
-      return p.rows.slice(1).flatMap((x, k) => (editable(x.row, col) && !x.row.cells[col]?.dead ? [{ row: x.row, col, value: `${head}${String(Number(digits) + k + 1).padStart(digits!.length, "0")}` }] : []));
+      const text = cellText(first, col);
+      if (!/\d$/.test(text) || !editable(first, col) || first.cells[col]?.dead || choices?.(first, col)?.list) return [];
+      const vals = fillDown(text, p.rows.length, true);
+      return p.rows.slice(1).flatMap((x, k) => (editable(x.row, col) && !x.row.cells[col]?.dead ? [{ row: x.row, col, value: vals[k + 1]! }] : []));
     });
   }
   type MenuItem = { label: string; key?: string; run: () => void; off?: boolean; sep?: boolean; title?: string };

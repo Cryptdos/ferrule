@@ -3,7 +3,7 @@
   import { Opened } from "../opened.svelte";
   import { resolveFields } from "../../core/fields";
   import { setConductorNumber, setTagLocks, setDevices, useLibraryDevice } from "../../core/ops";
-  import { SHARED_COLS, WIRES, cellValue, deviceKey, fillDown, kindCols, kindName, setColumn, tableCell, tableThings, thingId, thingKind, type TCell, type TThing } from "../../core/tablegrid";
+  import { SHARED_COLS, WIRES, cellValue, deviceKey, kindCols, kindName, setColumn, tableCell, tableThings, thingId, thingKind, type TCell, type TThing } from "../../core/tablegrid";
   import { deviceRows, whyNot } from "../../core/devicerows";
   import { deviceKeySuits } from "../../core/ops";
   import type { ProjectDevice } from "../../core/devices";
@@ -18,9 +18,9 @@
    * The project's data grid (v0.9 E477, ruled 25 Dec 2026, 16:43 to 17:00, on mock-up 12): every thing in the project a
    * row, wires among them (16:45), with a list down its side by kind or by sheet (v0.9 E425). A kind picked there shows its
    * rows alone, with that kind's columns: every setting Properties gives several of it (`tablegrid.ts`), each cell the same
-   * editor with the same list. Several picked rows take a value at once (E467); *Fill down* copies the first down, or makes
-   * a series where it ends in a figure. What's generated (a tag, a wire number) is shown, never typed (R53). A row's ↗ goes
-   * to it; picking one goes nowhere (16:47). No import or export (16:44): copy and paste are between its own cells.
+   * editor with the same list. Several picked rows take a value at once (E467); one cell copied and pasted over several
+   * fills them, and *Fill series* on the grid's right-click menu counts on a figure (v0.9 E504: *Fill down* went). What's
+   * generated (a tag, a wire number) is shown, never typed (R53). A row's ↗ goes to it; picking one goes nowhere (16:47). No import or export (16:44): copy and paste are between its own cells.
    */
   let { editor }: { editor: Editor } = $props();
 
@@ -204,7 +204,7 @@
   /** A value set in one of several picked cells goes to all of them (v0.9 E467, ruled 17:00, on mock-up 12): one undo. */
   const commitMany = (rs: GRow[], col: string, value: string) => setOn(rs.map((r) => r.id), col, value);
 
-  /** What's picked in the grid: its rows (what find and replace, *Fix tags* and *Fill down* act on) and its columns. */
+  /** What's picked in the grid: its rows (what find and replace and *Fix tags* act on) and its columns. */
   let pick: GPick = $state({ rows: [], cols: [] });
   const onpick = (p: GPick) => (pick = p);
   let grid: { pickAll: () => void; pickRow: (id: string) => void; openFind: () => void } | undefined = $state();
@@ -250,32 +250,6 @@
   }
   /** Its right-click menu's own items (v0.9 E528): *Fix tag* and *Unfix* for the rows picked, as the bar's buttons. */
   const menuItems = (p: GPick) => (p.rows.length ? [{ label: "Fix tag", run: () => lockAll(true), title: "Renumber leaves the tags picked as they are" }, { label: "Unfix", run: () => lockAll(false), title: "Renumber can number them again" }] : []);
-  /** The picked columns a fill or a paste can set, in their order. */
-  const settable = $derived(cols.filter((c) => pick.cols.includes(c.key) && ids.some((id) => !!cellAt(id, c.key)?.edit)));
-  /**
-   * *Fill down* (v0.9 E477, ruled 17:00): in each picked column, the first picked row's value down the rest picked; where
-   * it's words ending in a figure, a series (*FAN 1* down to *FAN 12*). One undo.
-   */
-  function fillAll() {
-    const list = shown.filter((r) => ids.includes(r.id)).map((r) => r.id);
-    if (list.length < 2) return;
-    const sets: { id: string; col: string; v: string }[] = [];
-    for (const c of settable) {
-      const first = cellAt(list[0]!, c.key);
-      if (!first?.edit || first.value === undefined) continue;
-      const vals = fillDown(first.value, list.length, first.edit.kind === "text");
-      list.slice(1).forEach((id, i) => {
-        if (cellAt(id, c.key)?.edit) sets.push({ id, col: c.key, v: vals[i + 1]! });
-      });
-    }
-    if (!sets.length) return editor.flash("Nothing to fill: pick a cell with a value, and the cells under it");
-    const devs = sets.filter((s) => s.col === "device");
-    editor.apply((p) => {
-      for (const s of sets) if (s.col !== "device") setColumn(p, thingsIn(p, [s.id]), s.col, s.v);
-      if (devs.length) setDevices(p, devs.flatMap((s) => { const r = lineOf(s.id); return r && r.t.kind === "el" ? (deviceKey(p, r.t.el) ?? []) : []; }), devs[0]!.v || null);
-    });
-    editor.flash(`Filled ${sets.length} cell${sets.length === 1 ? "" : "s"}`);
-  }
   /**
    * A paste between its own cells (as read of 16:44: copy and paste stay, no import or export): one value into every cell
    * picked, or a block from the cell picked, down and across; what a cell can't take is left. One undo. Every drop-down
@@ -362,13 +336,12 @@
   </div>
   <div class="bulk">
     <span>{cellCount} cell{cellCount === 1 ? "" : "s"} picked:</span>
-    <button disabled={ids.length < 2 || !settable.length} onclick={fillAll} title="The first picked row's value down the rest picked; a series where it ends in a figure (FAN 1, FAN 2…)">Fill down</button>
+    <!-- Fill down went (v0.9 E504): a paste fills, and Fill series is on the grid's right-click menu. -->
+    <button disabled={!ids.length} onclick={() => lockAll(true)}>Fix tags</button>
+    <button disabled={!ids.length} onclick={() => lockAll(false)}>Unfix</button>
     <span class="sep"></span>
     <!-- Find and replace on Ctrl+F (v0.9 E510): its boxes went from the bar to the grid's own find bar. -->
     <button onclick={() => grid?.openFind()} title="Find and replace over the whole grid: labels are changed, a find elsewhere lit faint (Ctrl+F)">Find… <kbd>Ctrl+F</kbd></button>
-    <span class="sep"></span>
-    <button disabled={!ids.length} onclick={() => lockAll(true)}>Fix tags</button>
-    <button disabled={!ids.length} onclick={() => lockAll(false)}>Unfix</button>
   </div>
   <div class="split">
     <!-- The list down its side (v0.9 E425): by kind or by sheet, each with its rows' count; All shows them all. -->
