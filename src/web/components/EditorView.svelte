@@ -526,6 +526,14 @@
     if (tile) editor.closeTile(tile);
     else open[name] = !open[name];
   }
+  /**
+   * Panel's and Simulate's *3D…* (v0.9 E539): it opens on the whole panel, a rail framed from the Terminals window (its
+   * *3D…*, v0.9 E403) let go first, as *Reset view* lets it go; open, it closes as before.
+   */
+  function toggle3d() {
+    if (!open.view3d && !editor.windowTile("view3d")) editor.view3dFocus = null;
+    toggle("view3d");
+  }
 
   /**
    * Panel's *Terminals…* (v0.9 E400): the Terminals window on the rail picked (or the rail of a strip picked), else the
@@ -1099,7 +1107,7 @@
 {/if}
 <!-- *3D…* (v0.9 E18, E129): on the panel's canvas, and in Simulate. -->
 {#snippet button3d()}
-  <button class:active={!!open.view3d} onclick={() => toggle("view3d")} title="The panel in 3D, to look at: the walls see-through by a slider, the door shut or open. It follows the panel as you work, floating or in a tile beside it. Nothing is edited there">3D…</button>
+  <button class:active={!!open.view3d} onclick={toggle3d} title="The panel in 3D, to look at: the walls see-through by a slider, the door shut or open. It follows the panel as you work, floating or in a tile beside it. Nothing is edited there">3D…</button>
 {/snippet}
 
 {#snippet windowBody(name: string)}

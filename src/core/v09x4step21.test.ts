@@ -95,7 +95,9 @@ describe("E129: the 3D view can be tiled", () => {
     expect(d).toMatch(/DOCKABLE = \[[^\]]*"view3d"[^\]]*\] as const/);
     expect(d).toContain('view3d: "Panel in 3D",');
     const e = src("components/EditorView.svelte");
-    expect(e).toContain('onclick={() => toggle("view3d")}');
+    // Through `toggle3d` since v0.9 E539, which lets a rail's framing go before it opens.
+    expect(e).toContain("onclick={toggle3d}");
+    expect(e).toContain('toggle("view3d");');
     expect(e).toContain('{:else if name === "view3d"}');
   });
 });
