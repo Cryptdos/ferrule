@@ -9,6 +9,7 @@
    */
   import { deviceRows, rowNeedsDevice, rowsNeed, whyNot } from "../../core/devicerows";
   import { deviceCell, kindColumns, sizeText, DEVICE_COL_LABELS, type DeviceCol, type ProjectDevice } from "../../core/devices";
+  import { drivenBy, drivenText } from "../../core/drives";
   import { SUITS } from "../../core/ga";
   import { setDevices } from "../../core/ops";
   import { giveOffer, newDevice, offersOf, type Offer } from "../newdevice";
@@ -66,6 +67,26 @@
   const says = (d: Partial<ProjectDevice>) => (kind ? kindColumns(kind, [d]).map((c) => `${DEVICE_COL_LABELS[c]} ${cellText(d, c) || "not set"}`).join(" · ") : "");
   /** Its device's data, read only (mock-up 09): what its kind says, then its size, maker and part. */
   const data = $derived(current ? kindColumns(current.kind, [current]).map((c) => ({ label: DEVICE_COL_LABELS[c], cell: deviceCell(current, c, current.kind) })) : []);
+  /**
+   * A device that doesn't fit, given after a warning (v0.9 E523, as drafted: its row couldn't be clicked): what doesn't
+   * match, and what giving it changes, a setting it sets on its part taking the device's at once, one that changes
+   * terminals kept as drawn till *Take the device's*, Check warning; *Give it* or *Cancel*, in place under its row.
+   */
+  let asking = $state("");
+  const offerKey = (c: Offer) => c.id + (c.lib ? "L" : "");
+  const elOf = (key: string) => (key.startsWith("el:") ? editor.project.pages.flatMap((pg) => pg.elements).find((e) => e.id === key.slice(3)) : undefined);
+  function changesIf(c: Offer): string[] {
+    const out = new Set<string>();
+    for (const r of rows) {
+      const el = elOf(r.key);
+      if (!el) continue;
+      for (const x of drivenBy(c.d as ProjectDevice, el)) {
+        if (String(x.value) === String(x.own)) continue;
+        out.add(x.drive.terminals ? `${x.drive.label}: ${drivenText(x.own)} drawn, the device's ${drivenText(x.value)}, kept as drawn till Take the device's, Check warning` : `its ${x.drive.label.toLowerCase()} takes the device's ${drivenText(x.value)}`);
+      }
+    }
+    return [...out];
+  }
   function picked(v: string) {
     if (!v) return editor.apply((p) => void setDevices(p, rows.map((r) => r.key), null));
     const c = offered.find((x) => x.id === v && !x.lib) ?? all.find((x) => x.id === v);
@@ -126,7 +147,18 @@
         {/each}
         {#if notOffered.length}
           <div class="fhead off">Don't fit</div>
-          {#each notOffered as c (c.id + (c.lib ? "L" : ""))}<div class="fit off"><span class="name">{c.d.name}{#if c.lib}<span class="pill">library</span>{/if}</span><span class="says">{reason(c)}</span></div>{/each}
+          {#each notOffered as c (offerKey(c))}
+            <!-- A row that doesn't fit given after a warning (v0.9 E523): what doesn't match, what changes, then Give it. -->
+            <button class="fit off" aria-expanded={asking === offerKey(c)} onclick={() => (asking = asking === offerKey(c) ? "" : offerKey(c))} title="Give it anyway: it says first what doesn't match"><span class="name">{c.d.name}{#if c.lib}<span class="pill">library</span>{/if}</span><span class="says">{reason(c)}</span></button>
+            {#if asking === offerKey(c)}
+              {@const ch = changesIf(c)}
+              <div class="ask" role="alertdialog" aria-label="Give {c.d.name} though it doesn't fit">
+                <p><strong>{c.d.name}</strong> doesn't fit: {reason(c)}.</p>
+                <p>{ch.length ? `Given anyway, ${ch.join("; ")}.` : "Given anyway, nothing on its drawing changes."} What can't follow the device (its supply's voltage) is left as it is, and Check warns where they differ.</p>
+                <div class="abtn"><button class="small" onclick={() => ((asking = ""), give(c))}>Give it</button><button class="small" onclick={() => (asking = "")}>Cancel</button></div>
+              </div>
+            {/if}
+          {/each}
         {/if}
       </div>
       {/if}
@@ -223,6 +255,22 @@
   }
   .fit.off .says {
     color: var(--text-3);
+  }
+  /* Giving one that doesn't fit (v0.9 E523): what doesn't match and what changes, under its row, with Give it. */
+  .ask {
+    margin: 0 10px 6px;
+    padding: 6px 10px;
+    border: 1px solid var(--warn);
+    border-radius: 4px;
+    background: var(--warn-bg);
+    font-size: 12px;
+  }
+  .ask p {
+    margin: 0 0 4px;
+  }
+  .abtn {
+    display: flex;
+    gap: 6px;
   }
   .pill {
     margin-left: 6px;
