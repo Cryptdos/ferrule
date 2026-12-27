@@ -159,6 +159,11 @@
 
   let svg: SVGSVGElement | undefined = $state();
   let box = $state({ w: 1200, h: 800 });
+  /**
+   * Its size known, its first measure in (v0.9 E521): a go-to asked as it mounts (Parts' ↗ from Design) waits for it, as
+   * it was worked out on the guessed size and then lost to the first measure's fit.
+   */
+  let sized = $state(false);
 
   // View box in sheet millimetres.
   let view = $state({ x: -5, y: -5, w: SHEET_MM.w + 10 });
@@ -322,6 +327,7 @@
       const whole = !first && wholeShown(was);
       box = now;
       if (first) {
+        sized = true;
         if (!restoreView()) fit();
       } else if (now.w < 1 || now.h < 1 || was.w < 1 || was.h < 1 || (now.w === was.w && now.h === was.h)) return;
       else if (whole) fit();
@@ -2921,9 +2927,10 @@
   $effect(() => {
     void editor.focusRequest;
     void page.id;
+    const ready = sized;
     untrack(() => {
       const id = editor.highlight;
-      if (!id || !svg || !isActive) return;
+      if (!ready || !id || !svg || !isActive) return;
       if (framePicked()) return;
       const at = focusPoint(id);
       if (!at) return;
