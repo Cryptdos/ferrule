@@ -178,6 +178,8 @@ export const KEYS = [
   { id: "grid-edit", on: ["grid"], key: "Enter", does: "edits" },
   { id: "grid-copy", on: ["grid"], key: "Ctrl+C, Ctrl+V", does: "copy and paste" },
   { id: "grid-duplicate", on: ["grid"], key: "Ctrl+D", does: "Duplicate ×n" },
+  // Every cell shown, as its corner picks them (v0.9 E508).
+  { id: "grid-all", on: ["grid"], key: "Ctrl+A", does: "pick every row and column shown" },
   { id: "grid-undo", on: ["grid"], key: "Ctrl+Z", does: "undo" },
   // Redo in the grid as everywhere (v0.9 E501): Ctrl+Y, or Ctrl+Shift+Z.
   { id: "grid-redo", on: ["grid"], key: "Ctrl+Y · Ctrl+Shift+Z", does: "redo", mods: ["shift"] },

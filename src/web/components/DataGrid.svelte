@@ -402,7 +402,7 @@
       });
     });
   });
-  /** Every cell picked (the Table's *Pick all*, v0.9 E425), as Ctrl+A would in a spreadsheet. */
+  /** Every cell picked, as Ctrl+A would in a spreadsheet: its corner, and Ctrl+A in it (v0.9 E508; the Table's *Pick all* before, E425). */
   export function pickAll() {
     if (!nav.length) return;
     more = [];
@@ -579,6 +579,12 @@
       redo();
       return;
     }
+    // Every row and column shown (v0.9 E508), as its corner picks them.
+    if (ctrl && e.key.toLowerCase() === "a") {
+      e.preventDefault();
+      pickAll();
+      return;
+    }
     if (ctrl && e.key.toLowerCase() === "d" && onduplicate) {
       // Duplicate ×n on the picked rows (v0.9 E419), as Ctrl+D copies in Panel.
       e.preventDefault();
@@ -696,7 +702,8 @@
         </colgroup>
         <thead>
           <tr>
-            <th class="n"></th>
+            <!-- Its corner picks every row and column shown (v0.9 E508), as Ctrl+A does, as a spreadsheet's corner. -->
+            <th class="n corner" onclick={() => (pickAll(), box?.focus({ preventScroll: true }))} title="Pick everything shown (Ctrl+A)" aria-label="Pick everything shown"></th>
             {#each cols as c, ci (c.key)}
               {@const sorted = sortCol?.key === c.key ? sortCol.dir : 0}
               <th class:lit={colLit(ci)} class:filtered={!!filters[c.key]} onclick={(e) => pickColumn(ci, e)} title="Pick the column">
@@ -917,6 +924,14 @@
   }
   thead th:not(.n):not(.mh) {
     cursor: s-resize;
+  }
+  /* Its corner (v0.9 E508): a click picks everything shown; a small triangle, as a spreadsheet's. */
+  th.corner {
+    cursor: pointer;
+    background: linear-gradient(135deg, transparent 0 calc(100% - 9px), var(--line-strong) calc(100% - 9px)) var(--raised);
+  }
+  th.corner:hover {
+    background: linear-gradient(135deg, transparent 0 calc(100% - 9px), var(--accent) calc(100% - 9px)) var(--raised);
   }
   td.n.lit {
     background: var(--picked);

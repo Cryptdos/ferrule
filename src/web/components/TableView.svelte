@@ -326,7 +326,6 @@
   </div>
   <div class="bulk">
     <span>{cellCount} cell{cellCount === 1 ? "" : "s"} picked:</span>
-    <button disabled={!shown.length} onclick={() => grid?.pickAll()} title="Pick every row shown, to change them together">Pick all</button>
     <button disabled={ids.length < 2 || !settable.length} onclick={fillAll} title="The first picked row's value down the rest picked; a series where it ends in a figure (FAN 1, FAN 2…)">Fill down</button>
     <span class="sep"></span>
     <input bind:value={find} placeholder="Find in labels" aria-label="Find in labels" />
