@@ -342,6 +342,8 @@
     if (!edit) return;
     const e = edit;
     edit = null;
+    // An edit lets the copied cells' ring go (v0.9 E502).
+    clearCopied();
     const l = nav[e.i];
     const c = cols[e.c]?.key;
     if (!l || !c) return focusGrid();
@@ -406,6 +408,31 @@
     untrack(() => onpick?.(p));
   });
   const plainCopy = (p: GPick) => p.rows.map((x) => p.cols.map((c) => (x.row.cells[c]?.text ?? "").replace(/[\t\n]/g, " ")).join("\t")).join("\n");
+  /**
+   * What's copied, marked in the grid till it's pasted (v0.9 E502, as drafted): ringed with a moving dashed line in the
+   * grid's accent till Esc, an edit or the next copy; a paste leaves it, so it can be pasted again. Held by row and column,
+   * so it follows its cells as the rows are sorted or filtered.
+   */
+  let copiedCells: Set<string> = $state(new Set());
+  const cellKey = (row: string, col: string) => `${row}\u0000${col}`;
+  function markCopied(p: GPick) {
+    copiedCells = new Set(p.rows.flatMap((x) => p.cols.map((c) => cellKey(x.row.id, c))));
+  }
+  const clearCopied = () => {
+    if (copiedCells.size) copiedCells = new Set();
+  };
+  /** A copied cell's edges on the ring: where its neighbour isn't copied. */
+  function copiedEdges(i: number, ci: number): string {
+    const l = nav[i];
+    const c = cols[ci];
+    if (!l || l.kind !== "row" || !c || !copiedCells.has(cellKey(l.r.id, c.key))) return "";
+    const has = (j: number, cj: number) => {
+      const x = nav[j];
+      const y = cols[cj];
+      return !!x && x.kind === "row" && !!y && copiedCells.has(cellKey(x.r.id, y.key));
+    };
+    return ["copied", has(i - 1, ci) ? "" : "ct", has(i + 1, ci) ? "" : "cb", has(i, ci - 1) ? "" : "cl", has(i, ci + 1) ? "" : "cr"].filter(Boolean).join(" ");
+  }
   const active = () => !!box && !edit && box === document.activeElement;
   $effect(() => {
     const onCopy = (e: ClipboardEvent) => {
@@ -414,6 +441,7 @@
       if (!p.rows.length) return;
       e.clipboardData?.setData("text/plain", (copy ?? plainCopy)(p));
       e.preventDefault();
+      markCopied(p);
       flash?.(copied ? copied(p.rows.length, p.rows.length * p.cols.length) : `Copied ${p.rows.length} row${p.rows.length === 1 ? "" : "s"}: paste them in a spreadsheet${onpaste ? ", or back here through the review" : ""}`);
     };
     const onPaste = (e: ClipboardEvent) => {
@@ -491,6 +519,13 @@
         if (!at) return pick(0, 0);
         return void startEdit();
       case "Escape":
+        // Esc lets the copied cells' ring go first (v0.9 E502), then a range.
+        if (copiedCells.size) {
+          e.preventDefault();
+          e.stopPropagation();
+          clearCopied();
+          return;
+        }
         if (anchor || more.length) {
           e.preventDefault();
           e.stopPropagation();
@@ -578,7 +613,7 @@
                   {@const cell = l.r.cells[c.key] ?? { text: "" }}
                   {@const isAt = !!at && at.i === l.i && at.c === ci}
                   <td
-                    class="cell {c.key}"
+                    class="cell {c.key} {copiedEdges(l.i, ci)}"
                     class:at={isAt}
                     class:inrange={inRange(l.i, ci)}
                     class:grey={cell.grey}
@@ -764,6 +799,39 @@
     box-shadow: inset 0 0 0 2px var(--accent);
     overflow: visible;
     z-index: 1;
+  }
+  /* What's copied (v0.9 E502): a moving dashed ring in the accent round the cells, till Esc, an edit or the next copy. */
+  td.cell.copied::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    --t: 0px;
+    --b: 0px;
+    --l: 0px;
+    --r: 0px;
+    background-image: linear-gradient(90deg, var(--accent) 50%, transparent 0), linear-gradient(90deg, var(--accent) 50%, transparent 0), linear-gradient(0deg, var(--accent) 50%, transparent 0), linear-gradient(0deg, var(--accent) 50%, transparent 0);
+    background-repeat: repeat-x, repeat-x, repeat-y, repeat-y;
+    background-size: 8px var(--t), 8px var(--b), var(--l) 8px, var(--r) 8px;
+    background-position: 0 0, 0 100%, 0 0, 100% 0;
+    animation: ants 0.6s linear infinite;
+  }
+  td.cell.copied.ct::after {
+    --t: 2px;
+  }
+  td.cell.copied.cb::after {
+    --b: 2px;
+  }
+  td.cell.copied.cl::after {
+    --l: 2px;
+  }
+  td.cell.copied.cr::after {
+    --r: 2px;
+  }
+  @keyframes ants {
+    to {
+      background-position: 8px 0, -8px 100%, 0 -8px, 100% 8px;
+    }
   }
   td.cell.wrong {
     box-shadow: inset 0 0 0 1px var(--error);
