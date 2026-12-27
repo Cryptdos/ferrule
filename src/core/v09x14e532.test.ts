@@ -22,16 +22,16 @@ function block(kind: "lan" | "bus") {
 }
 
 describe("v0.9 E532: the network block's Ethernet port drawn as a port", () => {
-  test("on a LAN: the socket at its out, its latch's step at the top, as a plant's port is drawn; ETH beside it", () => {
+  test("on a LAN: the socket at its out, its latch's step at the top, as a plant's port is drawn; ETH under it (v0.9 E566)", () => {
     const g = block("lan");
     const out = g.terminals.find((t) => t.name === "OE")!;
     expect(out.at).toEqual([2, 0]);
     const socket = portPrims("ethernet", out.at, "up");
     for (const q of socket) expect(g.prims.some((x) => x.t === q.t && same(x, q))).toBe(true);
     const eth = g.prims.find((q) => q.t === "text" && q.text === "ETH") as Text;
-    expect(eth.anchor).toBe("start");
-    // Beside the socket (its outline 0.8 either side of the out), not over it.
-    expect(eth.at[0]).toBeGreaterThan(out.at[0] + 0.8);
+    // Under the socket, centred on it, since v0.9 E566 (beside it before).
+    expect(eth.anchor).toBe("middle");
+    expect(eth.at[0]).toBe(out.at[0]);
   });
   test("on a bus: its cores' terminals and labels as they were, no port drawn", () => {
     const g = block("bus");

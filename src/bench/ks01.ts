@@ -1676,7 +1676,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "view: the meter, then two sets, VAV-S-001 to -006 at unit",
     "10 on, then -007 to -010; no plant, nothing on the bill.",
     "LAN with a set: twelve from 10.10.5.250 on /22 (E300);",
-    "its block, above: OUT an Ethernet port, ETH beside (E532).",
+    "its block, above: OUT a port, ETH and OUT under it (E566).",
     "LAN straight: addresses by others, said (E305).",
   ]);
   // E300 (v0.8.x13): a LAN with a set of twelve room controllers from 10.10.5.250 on 10.10.4.0/22: they carry into
@@ -1685,7 +1685,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   lanSet.name = "LAN with a set";
   setNetworkSetting(p, lanSet.id, "subnet", "10.10.4.0/22");
   addNetSet(p, lanSet.id, { device: "Room controller", count: 12, tagFrom: "RC-001", firstAddress: "10.10.5.250" });
-  // v0.9 E532: its block below the boundary at the sheet's left, its OUT drawn as an Ethernet port, ETH beside it.
+  // v0.9 E532: its block below the boundary at the sheet's left, its OUT drawn as an Ethernet port; ETH under it, centred,
+  // and OUT under ETH, the block taller for them (v0.9 E566).
   parts.lanBlock = placeSetBlock(p, runSheet.id, setGroups(p, lanSet)[0]!.id, [8, 56]);
   setNetworkAddressing(p, lanB.id, { byOthers: true });
   // E323 (v0.8.x13): the site LAN the controller sits on, by others, drawn above it on the diagram with what's beyond it.

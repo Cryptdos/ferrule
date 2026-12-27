@@ -198,6 +198,10 @@ export const RUN_CORES = [
   { key: "-", label: "−" },
   { key: "G", label: "GND" },
 ];
+/** How far an Ethernet socket drawn into an edge reaches in from it (`portPrims`, its outline 0.3 to 1.9 in). */
+const PORT_FOOT = 1.9;
+/** How much lower a LAN's block has its OUT and lines (v0.9 E566): ETH under its socket, as far below its foot as a label is below the block's top. */
+const LAN_DROP = PORT_FOOT;
 /** A *Networked Devices* block (v0.8 E295, E301): its lines from `t.run`, OUT terminals on its left and RETURN, where its return leg ends in the panel, on its right. */
 function drawRun(el: Element, t?: GeometryText): { prims: Prim[]; terminals: TerminalDef[]; body: Rect } {
   const lan = bool(el, "lan", false);
@@ -225,10 +229,13 @@ function drawRun(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Ter
   );
   // Never narrower than a block with no set listed.
   const BW = Math.max(40, listedW);
-  let H = 5 + 2.2 * lines.length;
+  // On a LAN, ETH under its socket and OUT under ETH (v0.9 E566, ruled 27 Dec 2026, 06:45): the block taller by what they
+  // take, its lines that much lower.
+  const drop = lan ? LAN_DROP : 0;
+  let H = 5 + 2.2 * lines.length + drop;
   const body: Prim[] = [];
   if (parts) {
-    let y = 6;
+    let y = 6 + drop;
     const last = parts.length - 1;
     parts.forEach((p, i) => {
       if ("rows" in p) {
@@ -260,8 +267,9 @@ function drawRun(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Ter
     const x = 2 + STEP * i;
     terminals.push({ name: `O${c.key}`, at: [x, 0], dir: "up" });
     // On a LAN its out is drawn as an Ethernet port (v0.9 E532, as drafted), where a bus's cores have their terminals: the
-    // socket a plant's port is drawn as (v0.8 E146), its latch's step at the top, ETH beside it.
-    if (lan) prims.push(...portPrims("ethernet", [x, 0], "up"), { ...(text(x + 1.3, 1.6, c.label, DETAIL, "start", "note") as Extract<Prim, { t: "text" }>), block: false });
+    // socket a plant's port is drawn as (v0.8 E146), its latch's step at the top; ETH under it, centred on it (v0.9 E566;
+    // beside it before), clear of its foot as a label is of the block's top.
+    if (lan) prims.push(...portPrims("ethernet", [x, 0], "up"), label(x, PORT_FOOT + 1.6, c.label));
     else prims.push(label(x, 1.6, c.label));
     if (ret) {
       const xr = BW - 2 - STEP * (outs.length - 1 - i);
@@ -269,12 +277,13 @@ function drawRun(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Ter
       prims.push(label(xr, 1.6, c.label));
     }
   });
-  prims.push(label(2 + (STEP * (outs.length - 1)) / 2, 3.4, "OUT"));
+  // OUT under its labels, centred under them: under ETH on a LAN (v0.9 E566).
+  prims.push(label(2 + (STEP * (outs.length - 1)) / 2, 3.4 + drop, "OUT"));
   if (ret) prims.push(label(BW - 2 - (STEP * (outs.length - 1)) / 2, 3.4, "RETURN"));
   // A line a set, then the network's name and protocol, in bold (v0.8 E301); a listed set's rows (v0.8 E329).
   const last = lines.length - 1;
   if (parts) prims.push(...body);
-  else lines.forEach((l, i) => prims.push({ ...(text(BW / 2, 6 + 2.2 * i, l, i === last ? TAG : DETAIL, "middle", i === last ? "tag" : "note") as Extract<Prim, { t: "text" }>), block: false, bold: i === last }));
+  else lines.forEach((l, i) => prims.push({ ...(text(BW / 2, 6 + drop + 2.2 * i, l, i === last ? TAG : DETAIL, "middle", i === last ? "tag" : "note") as Extract<Prim, { t: "text" }>), block: false, bold: i === last }));
   return { prims, terminals, body: { x: 0, y: 0, w: BW, h: H } };
 }
 
