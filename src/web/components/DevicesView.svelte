@@ -273,7 +273,7 @@
       <p class="hint pad">Nothing matches.</p>
     {:else}
       <div class="pgrid">
-        <DataGrid bind:this={grid} groups={gridGroups} cols={COLS} label="Parts" {editable} {choices} oncommit={commit} oncommitmany={commitMany} onfold={open.toggle} {onpick} markHead="Check" {footKeys} count="{every.length} part{every.length === 1 ? '' : 's'}" flash={editor.flash} />
+        <DataGrid bind:this={grid} groups={gridGroups} cols={COLS} label="Parts" {editable} {choices} oncommit={commit} oncommitmany={commitMany} onfold={open.toggle} {onpick} markHead="Check" {footKeys} count="{every.length} part{every.length === 1 ? '' : 's'}" undo={() => editor.undo()} redo={() => editor.redo()} flash={editor.flash} />
       </div>
     {/if}
   {/snippet}

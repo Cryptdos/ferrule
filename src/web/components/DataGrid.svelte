@@ -106,6 +106,8 @@
     ongo,
     copied,
     markHead = "",
+    undo,
+    redo,
   }: {
     groups: GGroup[];
     cols: GCol[];
@@ -144,6 +146,12 @@
     copied?: (rows: number, cells: number) => string;
     /** Its mark's column named (Parts' *Check*, v0.9 E473); else unnamed. */
     markHead?: string;
+    /**
+     * Ctrl+Z and Ctrl+Y (or Ctrl+Shift+Z) in the grid (v0.9 E501): what was last done, undone or redone, made once here as
+     * the Terminals window's keys are (E451); the editor's keys stop at a window. A box being typed in keeps its own.
+     */
+    undo?: () => void;
+    redo?: () => void;
   } = $props();
 
   type Line = { kind: "head"; g: GGroup } | { kind: "row"; g: GGroup; r: GRow; i: number } | { kind: "empty"; g: GGroup; i: number };
@@ -432,6 +440,18 @@
   function onKey(e: KeyboardEvent) {
     if (e.target !== box || edit) return;
     const ctrl = ctrlHeld(e);
+    // Undo and redo from the grid (v0.9 E501): a key in a window never reaches the editor.
+    if (ctrl && e.key.toLowerCase() === "z" && undo) {
+      e.preventDefault();
+      if (held(e, "grid-redo") && redo) redo();
+      else undo();
+      return;
+    }
+    if (ctrl && e.key.toLowerCase() === "y" && redo) {
+      e.preventDefault();
+      redo();
+      return;
+    }
     if (ctrl && e.key.toLowerCase() === "d" && onduplicate) {
       // Duplicate ×n on the picked rows (v0.9 E419), as Ctrl+D copies in Panel.
       e.preventDefault();

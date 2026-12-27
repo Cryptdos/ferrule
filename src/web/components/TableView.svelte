@@ -354,7 +354,7 @@
       {#if shown.length}
         <!-- Another kind or sheet picked starts the grid afresh: nothing picked in columns that aren't its. -->
         {#key `${by}:${only}`}
-        <DataGrid bind:this={grid} {groups} {cols} label="All elements" {editable} {choices} oncommit={commit} oncommitmany={commitMany} onfold={fold} {onpick} onpaste={paste} ongo={go} copied={(n, c) => `Copied ${c} cell${c === 1 ? "" : "s"} from ${n} row${n === 1 ? "" : "s"}: Ctrl+V pastes them into the cells picked`} {footKeys} count="{shown.length} row{shown.length === 1 ? '' : 's'}" flash={editor.flash} />
+        <DataGrid bind:this={grid} {groups} {cols} label="All elements" {editable} {choices} oncommit={commit} oncommitmany={commitMany} onfold={fold} {onpick} onpaste={paste} ongo={go} copied={(n, c) => `Copied ${c} cell${c === 1 ? "" : "s"} from ${n} row${n === 1 ? "" : "s"}: Ctrl+V pastes them into the cells picked`} {footKeys} count="{shown.length} row{shown.length === 1 ? '' : 's'}" undo={() => editor.undo()} redo={() => editor.redo()} flash={editor.flash} />
         {/key}
       {:else}
         <p class="hint pad">Nothing matches.</p>

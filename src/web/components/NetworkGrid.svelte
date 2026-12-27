@@ -182,6 +182,8 @@
   {footKeys}
   count="{total.devices} device{total.devices === 1 ? '' : 's'} on {total.nets} network{total.nets === 1 ? '' : 's'}"
   flash={(s) => editor.flash(s)}
+  undo={() => editor.undo()}
+  redo={() => editor.redo()}
 />
 {#if paste}
   <NetPasteReview {editor} read={paste.read} where={paste.where} onclose={() => (paste = null)} />

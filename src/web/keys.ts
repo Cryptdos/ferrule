@@ -179,6 +179,8 @@ export const KEYS = [
   { id: "grid-copy", on: ["grid"], key: "Ctrl+C, Ctrl+V", does: "copy and paste" },
   { id: "grid-duplicate", on: ["grid"], key: "Ctrl+D", does: "Duplicate ×n" },
   { id: "grid-undo", on: ["grid"], key: "Ctrl+Z", does: "undo" },
+  // Redo in the grid as everywhere (v0.9 E501): Ctrl+Y, or Ctrl+Shift+Z.
+  { id: "grid-redo", on: ["grid"], key: "Ctrl+Y · Ctrl+Shift+Z", does: "redo", mods: ["shift"] },
   { id: "grid-range", on: ["grid"], key: "Shift+click · Shift+arrows · drag", does: "pick a range of cells", mods: ["shift"] },
   { id: "grid-back", on: ["grid"], key: "Shift+Tab", does: "the cell before", mods: ["shift"] },
   { id: "grid-add", on: ["grid"], key: "Ctrl+click", does: "pick another range as well", mods: ["ctrl"] },

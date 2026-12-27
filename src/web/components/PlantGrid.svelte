@@ -185,6 +185,8 @@
   {footKeys}
   count="{total.plant} plant · {total.points} point{total.points === 1 ? '' : 's'} · {total.systems} system{total.systems === 1 ? '' : 's'}"
   flash={(s) => editor.flash(s)}
+  undo={() => editor.undo()}
+  redo={() => editor.redo()}
 >
   {#snippet aside()}
     {#if fly && flyPlant && flyPoint}
