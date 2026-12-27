@@ -77,6 +77,16 @@ export const notCopied = (left: readonly GaItem[]): string =>
 /** Is what's on the clipboard something copied from a drawing here? */
 export const hasParts = (data: ClipData): boolean => !!data.getData(CLIP_TYPE);
 
+/**
+ * The sheet menu's *Paste* (v0.9 E497): what was copied on a drawing here last, as Ctrl+V pastes it; a menu can't read the
+ * clipboard, so it's the copy held here, nothing from outside the page.
+ */
+export function pasteHeld(editor: CopyEditor): void {
+  if (!held || held.project !== editor.project.id) return editor.flash("Nothing's been copied here yet: pick something and copy it (Ctrl+C)");
+  const key = held.key;
+  pasteParts(editor, { setData: () => {}, getData: (t) => (t === CLIP_TYPE ? key : "") });
+}
+
 /** Ctrl+V of it: on the open sheet, where it stood; beside what's there already, a step on. What can't be pasted says why. */
 export function pasteParts(editor: CopyEditor, data: ClipData): void {
   const key = data.getData(CLIP_TYPE);

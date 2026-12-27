@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import { Opened } from "../opened.svelte";
   import { resolveFields } from "../../core/fields";
   import { replaceInElements, setConductorNumber, setTagLocks, setDevices, useLibraryDevice } from "../../core/ops";
@@ -206,7 +207,22 @@
   /** What's picked in the grid: its rows (what find and replace, *Fix tags* and *Fill down* act on) and its columns. */
   let pick: GPick = $state({ rows: [], cols: [] });
   const onpick = (p: GPick) => (pick = p);
-  let grid: { pickAll: () => void } | undefined = $state();
+  let grid: { pickAll: () => void; pickRow: (id: string) => void } | undefined = $state();
+  /**
+   * *Show in Table* from the sheet's menu (v0.9 E497): the part's kind listed alone, its row picked and in view; taken
+   * once, so the Table then works as ever.
+   */
+  $effect(() => {
+    const id = editor.tableFocus;
+    if (!id || !grid) return;
+    editor.tableFocus = null;
+    const r = rows.find((x) => x.id === id);
+    if (!r) return;
+    text = "";
+    by = "kind";
+    only = r.kind;
+    void tick().then(() => grid?.pickRow(id));
+  });
   const ids = $derived([...new Set(pick.rows.map((x) => x.row.id))].filter((id) => shown.some((r) => r.id === id)));
   const cellCount = $derived(ids.length * pick.cols.length);
 

@@ -141,7 +141,8 @@ Settled, and not to creep back.
   - **Alt, the alternative:** placing in Draft, Alt and a click places and keeps placing; placing on a layout, Alt and a click places and picks up the next; Alt and a drag pulls a coil's tag out of its box; in Simulate, Alt and a click latches a push button, leaves a contactor in and flags a timer at once; dragging on a layout, Alt turns the helpers off (no guides or distances, no butting on a rail, no snap midway). Alt on its own stays on the sheet.
   - **Shift, the bigger step:** the arrow keys (Draft 2 units, a layout 5 mm) and scrolling in a number box (ten steps).
   - **Ctrl and Alt together** where both apply: a layout drag in 1 mm steps with the helpers off.
-  - **Right-click:** Panel's align and distribute menu, the only right-click menu.
+  - ~~**Right-click:** Panel's align and distribute menu, the only right-click menu.~~ *Reworded by v0.9 E497, 27 Dec 2026 (v0.9.x14): Draft and Annotate have a menu for what's under the pointer.*
+  - **Right-click:** in Draft and Annotate, a menu for what's under the pointer (a part, a wire, several picked, the sheet), each item with its key, read from this table, so the menu teaches them (v0.9 E497); in Panel, its align and distribute menu.
   - **Esc:** cancel, then close the top window, then clear the selection.
 - **R47. The interface's colours come from one palette; a component's style writes none in place. The sheet isn't themed** (E260, 10 Dec 2026). The palette (`src/web/palette.css`) names about thirty colours (29 with E288's filled button and its text), and each theme is one set of values for those names, Dark's read from Dark+ (E288); a test fails where a component's style writes a colour of its own. Paper, ink, Colour check's and Simulate's colours are the drawing's, not the theme's (R22), and print and PDF are white paper and black ink whatever the theme.
 
