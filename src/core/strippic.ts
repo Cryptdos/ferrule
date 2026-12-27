@@ -21,6 +21,32 @@ export const PIC_NOTE = { t: 2, row: 2.9, lead: 0.9 } as const;
  * strip before what's under it; the scale's words in its bottom right corner (v0.9 E571) and their row.
  */
 export const PIC_BAND = { tag: 20, pad: 1.5, under: 3, scale: 2.2, scaleRow: 3.6 } as const;
+/**
+ * The rail behind the strip (v0.9 E572, ruled 27 Dec 2026, 08:43): 35 mm across, to the picture's scale; a short stretch
+ * of it past the strip's right end; at its left a stretch long enough for where the strip starts to be written over it
+ * (`t` its words' size, `row` their pitch), broken off where the rest of the rail isn't drawn, an arrow from the break to
+ * the strip's first piece. mm.
+ */
+export const PIC_RAIL = { across: 35, right: 8, least: 12, t: 2.4, row: 3, gap: 1 } as const;
+
+/**
+ * A strip's place on its rail (v0.9 E572), mm along it from its start (its left end, or its top where it's upright):
+ * where its picture starts (`start`, its first piece's place), where its first piece that isn't a gap is (`from`, what
+ * the builder measures to), and the rail's length.
+ */
+export interface StripRail {
+  start: number;
+  from: number;
+  len: number;
+  upright: boolean;
+}
+
+/** Where the strip starts on its rail, as its picture says it (v0.9 E572): *227 mm from* / *the rail's left end*. */
+export function railWords(rail: { from: number; upright: boolean }): string[] {
+  const end = rail.upright ? "the rail's top" : "the rail's left end";
+  const mm = Math.round(rail.from * 10) / 10;
+  return mm > 0 ? [`${mm} mm from`, end] : ["At", end];
+}
 
 /** Callouts over a strip (`under` false) or under it, staggered onto rows (v0.9 E486, E492). */
 export interface PicCalls {
@@ -84,6 +110,12 @@ export interface PicLayout {
   over: number;
   under: number;
   h: number;
+  /**
+   * The rail behind it (v0.9 E572), where it has one: from `x0` to `x1` along the band; broken off at its left where it
+   * goes on past what's drawn (`breakLeft`), and at its right (`breakRight`); where the strip starts written over its left
+   * stretch (`words`, its last line nearest the rail), and the arrow from the break to the strip's first piece (`to`).
+   */
+  rail?: { x0: number; x1: number; breakLeft: boolean; breakRight: boolean; words: string[]; to: number; across: number };
 }
 
 /**
@@ -91,13 +123,17 @@ export interface PicLayout {
  * band's width past its tag, the strip centred in the room; its band as tall as its callouts over it, its blocks, its
  * numbers and notes under it and the scale's row take.
  */
-export function picLayout(st: { pic: readonly StripPic[]; turned?: boolean }, band: { x: number; w: number }): PicLayout {
+export function picLayout(st: { pic: readonly StripPic[]; turned?: boolean; rail?: StripRail }, band: { x: number; w: number }): PicLayout {
   const total = st.pic.reduce((a, q) => a + q.w, 0) || 1;
   const room = band.w - PIC_BAND.tag;
-  const n = PIC_SCALES.find((s) => total / s <= room) ?? PIC_SCALES.at(-1)!;
+  // The rail's stretches either side (v0.9 E572): its left one long enough for where the strip starts to be written.
+  const words = st.rail ? railWords(st.rail) : [];
+  const left = st.rail ? Math.max(PIC_RAIL.least, Math.max(...words.map((t) => textWidth(t, PIC_RAIL.t))) + 2 * PIC_RAIL.gap + 2) : 0;
+  const right = st.rail ? PIC_RAIL.right : 0;
+  const n = PIC_SCALES.find((s) => total / s + left + right <= room) ?? PIC_SCALES.at(-1)!;
   const k = 1 / n;
   const w = total * k;
-  let x = band.x + PIC_BAND.tag + (room - w) / 2;
+  let x = band.x + PIC_BAND.tag + (room - w - left - right) / 2 + left;
   const xs = st.pic.map((q) => {
     const at = x;
     x += q.w * k;
@@ -110,7 +146,22 @@ export function picLayout(st: { pic: readonly StripPic[]; turned?: boolean }, ba
   const nu = { ...laid, h: laid.rows ? PIC_NOTE.lead + laid.rows * PIC_NOTE.row : 0 };
   // A partition stands proud of the blocks either side: its overhang is in the room over and under the strip.
   const proud = Math.max(0, ...st.pic.filter((q) => q.partition).map((q) => q.h - tall)) * k * 0.5;
-  const over = PIC_BAND.pad + Math.max(co.h, proud);
+  // Where the strip starts, written over the rail's left stretch, may stand above a short strip's top.
+  const across = PIC_RAIL.across * k;
+  const written = st.rail ? Math.max(0, across / 2 + PIC_RAIL.gap + words.length * PIC_RAIL.row - (tall * k) / 2) : 0;
+  const over = PIC_BAND.pad + Math.max(co.h, proud, written);
   const under = Math.max(proud, cu.h || nu.h ? PIC_BAND.under + cu.h + nu.h : 0) + PIC_BAND.scaleRow;
-  return { n, k, xs, w, tall, co, cu, nu, over, under, h: over + tall * k + under };
+  const first = st.pic.findIndex((q) => q.kind !== "gap");
+  const rail = st.rail
+    ? {
+        x0: xs[0]! - left,
+        x1: xs[0]! + w + right,
+        breakLeft: st.rail.start > 0.05,
+        breakRight: st.rail.start + total < st.rail.len - 0.05,
+        words,
+        to: xs[Math.max(0, first)]!,
+        across,
+      }
+    : undefined;
+  return { n, k, xs, w, tall, co, cu, nu, over, under, h: over + tall * k + under, ...(rail ? { rail } : {}) };
 }

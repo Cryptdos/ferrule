@@ -12,7 +12,7 @@
   import { cornersIn, platePath } from "../../core/plateshape";
   import type { Project } from "../../core/model";
   import { buildPack, cellLines, dimLevels, ovalCentres, placeNumbers, PACK_NO_R, PACK_ROW, RAIL_LIST, railColumns, DIM_GAP, DIM_STEP, type PackDim, type PackItem, type PackMark, type PackPage, type PackRow, type PackRun, type StripStep, STRIP_PAGE, PICK_SUB, DO_IN } from "../../core/buildpack";
-  import { PIC_BAND, PIC_CALL, PIC_NOTE, picLayout } from "../../core/strippic";
+  import { PIC_BAND, PIC_CALL, PIC_NOTE, PIC_RAIL, picLayout } from "../../core/strippic";
   import { INV } from "../../core/inventory";
   import { FINISH, thisPack, TOGETHER, type BondPicture } from "../../core/packend";
   import { exportDetails } from "../../core/titleblock";
@@ -101,6 +101,12 @@
     const size = Math.min(T, w * 0.8, (bandH * 0.5) / Math.max(0.1, room));
     const jumped = lowerFirst(q.kinds.map((_, n) => st.jumpers.some((j) => i >= j.from && i <= j.to && level(j) === n)));
     return { size, bl: blockLine({ words, kinds: lowerFirst(q.kinds), along: Math.min(w, 4.5), jumped, deep: bandH }, size, true, textWidth), lvl };
+  }
+  /** The rail's body behind a strip (v0.9 E572), its broken ends following their zigzag, so its fill stops where it does. */
+  function railBody(r: { x0: number; x1: number; breakLeft: boolean; breakRight: boolean }, top: number, mid: number, foot: number): string {
+    const right = r.breakRight ? `L ${r.x1} ${top} L ${r.x1 + 1} ${mid - 1.6} L ${r.x1 - 1} ${mid + 1.6} L ${r.x1} ${foot}` : `L ${r.x1} ${top} L ${r.x1} ${foot}`;
+    const left = r.breakLeft ? `L ${r.x0} ${foot} L ${r.x0 - 1} ${mid + 1.6} L ${r.x0 + 1} ${mid - 1.6} Z` : `L ${r.x0} ${foot} Z`;
+    return `M ${r.x0} ${top} ${right} ${left}`;
   }
   /** A strip picture's callouts (v0.9 E486; 3 mm since v0.9 E571) and its notes for the builder (v0.9 E554): the core's, which lays them out. */
   const CALL = PIC_CALL;
@@ -919,6 +925,32 @@
           <rect width="2.4" height="2.4" fill="#4f9a3c" /><rect width="1.2" height="2.4" fill="#e2c21e" />
         </pattern>
       </defs>
+      {#if lay.rail}
+        <!-- The rail behind the strip (v0.9 E572, ruled 08:43; a grey bar under it before), to the picture's scale and
+             outlined, so it reads in black and white: a short stretch past the strip's right end, and at its left a
+             stretch broken off where the rest of the rail isn't drawn, an arrow from the break to the strip's first piece
+             and where that is written over it, not to scale. Square at an end the strip reaches. -->
+        {@const r = lay.rail}
+        {@const mid = py + band.h / 2}
+        {@const top = mid - r.across / 2}
+        {@const foot = mid + r.across / 2}
+        {@const zig = (x: number) => `${x},${top - 1.2} ${x + 1},${mid - 1.6} ${x - 1},${mid + 1.6} ${x},${foot + 1.2}`}
+        <path class="sp-railbody" d={railBody(r, top, mid, foot)} />
+        <line class="sp-raillip" x1={r.x0} y1={top + 5 * sp.k} x2={r.x1} y2={top + 5 * sp.k} />
+        <line class="sp-raillip" x1={r.x0} y1={foot - 5 * sp.k} x2={r.x1} y2={foot - 5 * sp.k} />
+        <line class="sp-railedge" x1={r.x0} y1={top} x2={r.x1} y2={top} />
+        <line class="sp-railedge" x1={r.x0} y1={foot} x2={r.x1} y2={foot} />
+        {#if r.breakLeft}<polyline class="sp-railbreak" points={zig(r.x0)} />{:else}<line class="sp-railedge" x1={r.x0} y1={top} x2={r.x0} y2={foot} />{/if}
+        {#if r.breakRight}<polyline class="sp-railbreak" points={zig(r.x1)} />{:else}<line class="sp-railedge" x1={r.x1} y1={top} x2={r.x1} y2={foot} />{/if}
+        {#each r.words as t, n (n)}
+          <text class="sp-railsays" x={r.x0 + PIC_RAIL.gap + 1} y={top - PIC_RAIL.gap - (r.words.length - 1 - n) * PIC_RAIL.row} font-size={PIC_RAIL.t} style:font-size="{PIC_RAIL.t}px">{t}</text>
+        {/each}
+        {#if r.breakLeft}
+          {@const ay = foot + 1.6}
+          <line class="sp-railarrow" x1={r.x0 + 1} y1={ay} x2={r.to - 0.3} y2={ay} />
+          <polygon class="sp-railhead" points="{r.to},{ay} {r.to - 1.4},{ay - 0.7} {r.to - 1.4},{ay + 0.7}" />
+        {/if}
+      {/if}
       <!-- Turned on its rail (v0.9 E479): each piece end for end where it is, what's across it the other side of its middle. -->
       {@const s1 = st.turned ? -1 : 1}
       {#each st.pic as q, i (i)}
@@ -944,7 +976,6 @@
         {@const jy = py + band.h / 2 + (st.turned ? -1 : 1) * (pl.bl.jumps.find((x) => x.level === pl.lvl(j))?.at ?? 0)}
         <rect class="sp-jumper {j.at}" x={sp.xs[j.from]! + (st.pic[j.from]!.w * sp.k) / 2 - 0.6} y={jy - 0.8} width={sp.xs[j.to]! - sp.xs[j.from]! + ((st.pic[j.to]!.w - st.pic[j.from]!.w) * sp.k) / 2 + 1.2} height="1.6" />
       {/each}
-      <rect class="sp-rail" x={sp.xs[0]! - 1} y={py + band.h + 1} width={sp.w + 2} height="2" />
       <!-- Each block's callout over the strip (v0.9 E486), a bracket's the strip's name: up a dashed leader from its top,
            written along it, staggered where neighbours' would touch; faint as its piece is where it's fitted earlier. -->
       {#each co.items as c, n (n)}
@@ -1370,8 +1401,28 @@
   .sp-jumper.done {
     fill: #dba39c;
   }
-  .sp-rail {
-    fill: #a9adb1;
+  /* The rail behind the strip (v0.9 E572): light, outlined, so it reads in black and white; its lips thin. */
+  .sp-railbody {
+    fill: #f2f2f2;
+    stroke: none;
+  }
+  .sp-railedge,
+  .sp-railbreak {
+    fill: none;
+    stroke: #000;
+    stroke-width: 0.25;
+  }
+  .sp-raillip {
+    stroke: #777;
+    stroke-width: 0.15;
+  }
+  .sp-railarrow {
+    stroke: #1f5fa8;
+    stroke-width: 0.25;
+  }
+  .sp-railhead,
+  .sp-railsays {
+    fill: #1f5fa8;
   }
   .item {
     fill: none;

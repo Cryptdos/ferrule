@@ -24,7 +24,7 @@ describe("v0.9 E571: a strip's picture at a size that reads, as X30's does", () 
     const long = { pic: [...x0.pic, ...x0.pic, ...x0.pic, ...x0.pic] };
     const total = long.pic.reduce((a, q) => a + q.w, 0);
     const l = picLayout(long, STRIP_PAGE.pic);
-    expect(l.n).toBe(PIC_SCALES.find((n) => total / n <= STRIP_PAGE.pic.w - PIC_BAND.tag));
+    expect(l.n).toBe(PIC_SCALES.find((n) => total / n <= STRIP_PAGE.pic.w - PIC_BAND.tag)!);
     expect(l.n).toBeGreaterThan(3);
     expect(l.w).toBeLessThanOrEqual(STRIP_PAGE.pic.w - PIC_BAND.tag);
   });

@@ -22,7 +22,7 @@ import { blockBuilderNotes, levelsLowerFirst, stripCovers, blockSetup, blockWidt
 import { stripPieceShapes, stripUp, type TermShape } from "./termdraw";
 import { blockName, markerEnds, sizeKey, termFigures, termSize } from "./termrules";
 import { terminalColourName } from "./devices";
-import { picLayout } from "./strippic";
+import { picLayout, type StripRail } from "./strippic";
 import { blockWords } from "./termnames";
 import { PLATES_BOTTOM, PLATES_PAGE, PLATES_TOP } from "./platesheet";
 import { displayTag } from "./tags";
@@ -332,6 +332,8 @@ export interface StripStep {
   turned?: true;
   /** Its picture's band, mm (v0.9 E571): as tall as its callouts, its blocks and what's under them take at its scale. */
   band: number;
+  /** Its place on its rail (v0.9 E572): the rail's drawn behind it, where it starts said over its left stretch. */
+  rail: StripRail;
   /** What to pick up for it, on its first page only: how many of each, by setup (v0.9 E413), a colour in its words; each
    *  wrapped onto as many rows as it takes (v0.9 E478). */
   pick?: { n: number; what: string; rows: string[]; sub?: true }[];
@@ -574,7 +576,13 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
   // column, the column ended short where it won't fit at its foot (ruled 08:25); a page broken early before a jumpered
   // run that would cross it and fits on one.
   // Its picture laid out once (v0.9 E571): its band as tall as it takes, the columns over it as deep as that leaves.
-  const lay = picLayout({ pic: pieces.map((p, i) => pic(p, i, "now")), turned: !!ps.rs.turned }, STRIP_PAGE.pic);
+  const railOf: StripRail = {
+    start: pieces[0]?.at ?? ps.rs.at,
+    from: pieces.find((p) => p.kind !== "gap")?.at ?? ps.rs.at,
+    len: ps.upright ? ps.rail.h : ps.rail.w,
+    upright: ps.upright,
+  };
+  const lay = picLayout({ pic: pieces.map((p, i) => pic(p, i, "now")), turned: !!ps.rs.turned, rail: railOf }, STRIP_PAGE.pic);
   const colRows = stripColRows(lay.h);
   const runOf = (n: number) => {
     const l = lines[n]!;
@@ -622,6 +630,7 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
       name: strip,
       ...(ps.rs.turned ? { turned: true as const } : {}),
       band: lay.h,
+      rail: railOf,
       ...(c === 0 ? { pick: pick.map((q) => ({ ...q, rows: wrapWords(q.what, q.sub ? PICK_W - PICK_SUB : PICK_W) })) } : {}),
       lines: page.map((l, k) => ({ no: from + k + 1, marker: l.marker, part: l.part, do: l.do, what: `${l.part}${l.do.length ? `: ${l.do.join("; ")}` : ""}`, rows: rows[from + k]!, partRows: partRows[from + k]!.length, ...place[from + k]!, ...(l.jumper ? { jumper: true as const } : {}) })),
       pic: pieces.map((p, i) => pic(p, i, at(i))),
