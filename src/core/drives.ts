@@ -98,8 +98,15 @@ function drivesOf(dev: ProjectDevice | undefined, el: Pick<Element, "symbol">): 
  * device leaves empty isn't here; what Draft set stands for it. A terminal's device is its strip's, which sets none.
  */
 export function partDriven(project: Project, el: Element): DrivenParam[] {
+  return drivenBy(elementDevice(project, el), el);
+}
+
+/**
+ * What a device would set on a part (v0.9 E523: a device that doesn't fit, given after a warning, says what changes):
+ * each property with the device's value and the part's own, as `partDriven` has its own device's.
+ */
+export function drivenBy(dev: ProjectDevice | undefined, el: Element): DrivenParam[] {
   if (el.symbol === "terminal") return [];
-  const dev = elementDevice(project, el);
   const out: DrivenParam[] = [];
   for (const d of drivesOf(dev, el)) {
     const value = asParam(d, (dev as unknown as Record<string, unknown>)[d.field]);

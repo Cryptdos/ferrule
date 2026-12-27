@@ -44,8 +44,10 @@ describe("E306: terminals ticked on a point", () => {
   });
   test("the step lists every terminal, a tick each; another point's in grey; New terminal at its foot", () => {
     const s = readFileSync(new URL("../web/components/PointTerminals.svelte", import.meta.url), "utf8");
-    expect(s).toContain("{#each item.terminals as t (t)}");
-    expect(s).toContain('<input type="checkbox" checked={mine} onchange={(e) => tickPin(t, e.currentTarget.checked)} />');
+    // Its index for a row's place to drop on since v0.9 E529.
+    expect(s).toContain("{#each item.terminals as t, i (t)}");
+    // Its name beside it, typed over in place, since v0.9 E530: the tick named for screen readers.
+    expect(s).toContain('<input type="checkbox" checked={mine} onchange={(e) => tickPin(t, e.currentTarget.checked)} aria-label="{terminalName(t, point.name)} on {point.name}" />');
     expect(s).toContain('<span class="was">moved from {moved[t]}</span>');
     expect(s).toContain(">+ New terminal</button>");
   });

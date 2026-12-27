@@ -1,6 +1,7 @@
 <script lang="ts">
   import { netOf, wiredOn } from "../../core/network";
   import ManyPlantProps from "./ManyPlantProps.svelte";
+  import PartDevice from "./PartDevice.svelte";
   import PickedCard from "./PickedCard.svelte";
   import PickedHead from "./PickedHead.svelte";
   import SystemPick from "./SystemPick.svelte";
@@ -111,7 +112,11 @@
     editor.mode = "draft";
     editor.open.todraw = true;
   }
-  const said = $derived(plant ? [plant.description, plant.system, `${plant.points?.length ?? 0} point${plant.points?.length === 1 ? "" : "s"}`].filter(Boolean).join(" · ") : "");
+  /** The line under its tag (v0.8 E348; its device named, v0.9 E531). */
+  const devName = $derived(plant?.device ? editor.project.devices?.find((d) => d.id === plant.device)?.name : undefined);
+  const said = $derived(plant ? [plant.description, devName ?? "no device yet", plant.system, `${plant.points?.length ?? 0} point${plant.points?.length === 1 ? "" : "s"}`].filter(Boolean).join(" · ") : "");
+  /** A plant that uses its device, clicked on the card (v0.9 E531): picked, its page shown. */
+  const pickPlant = (key: string) => (editor.designPick = { plant: [key.replace(/^plant:/, "")] });
   /** A system's page's ··· (v0.9 E327). */
   let sysMenu = $state(false);
   /** The network it's on (v0.9 E368, E376): *Go to network* on its head. */
@@ -130,7 +135,7 @@
           <span class="pt-sub">{said}{#if plant && left} · <span class="nd">{left}</span> <button class="link" onclick={placeIt} title="Draft's To draw, to place its view on a sheet">Place it in Draft →</button>{/if}{#if onNet} · <button class="link" onclick={() => editor.goToNetwork(plant.id, onNet)} title="Design's Network view on its network, its row picked">Go to network →</button>{/if}</span>
         </div>
         <span class="grow"></span>
-        <button class="icon" class:active={setUp} onclick={() => ((setUpFor = setUp ? "" : plant.id), point && (editor.designPick = { plant: [plant.id] }))} title="Set up: its description, device, tag, system and the rest"><Icon name="setup" /></button>
+        <button class="icon" class:active={setUp} onclick={() => ((setUpFor = setUp ? "" : plant.id), point && (editor.designPick = { plant: [plant.id] }))} title="Set up: its tag, description, system and the rest (its device is the Device card's)"><Icon name="setup" /></button>
         <button class="icon" class:active={termsOpen} onclick={() => foot?.toggle()} title="Terminals: open its table at the page's foot"><Icon name="terminals" /></button>
         <span class="menu" use:dismiss={{ isOpen: () => menu, close: () => (menu = false) }}>
           <button class="icon" aria-label="More" title="Duplicate, save as a template, delete" onclick={() => (menu = !menu)}><Icon name="more" /></button>
@@ -144,6 +149,9 @@
           {/if}
         </span>
       </div>
+      <!-- Its device (v0.9 E531, ruled 23:43, on mock-up 04): Parts' Device card, the one place a plant's device is set,
+           folded once it has one. -->
+      {#key plant.id}<PartDevice {editor} keys={[`plant:${plant.id}`]} onuser={pickPlant} />{/key}
       <!-- Its points (v0.8 E348): a card, its own table not saying the plant's tag again. -->
       <div class="card points">
         <div class="pt-chead">
@@ -170,7 +178,9 @@
         <span class="k">Move to</span>
         <SystemPick {systems} value={theirs} onpick={(name) => moveTo(name)} onnew={(name) => moveTo(name, true)} />
       </div>
-      <!-- What they share (v0.9 E316): one device, one network, their other settings, set on them all at once. -->
+      <!-- Their device (v0.9 E531): the same card, one device given to them all, folded where they share one, (mixed) and
+           open where they differ; then what else they share (v0.9 E316): one network, their other settings. -->
+      {#key many.map((p) => p.id).join(",")}<PartDevice {editor} keys={many.map((p) => `plant:${p.id}`)} onuser={pickPlant} />{/key}
       <ManyPlantProps {editor} {many} />
       <!-- Each picked one a row (v0.9 E364), under What they share; its buttons work here (v0.9 E385). -->
       <PickedCard

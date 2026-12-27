@@ -237,6 +237,8 @@
   // A project device picked from outside opens the Project tab on it.
   $effect(() => {
     if (editor.devicePick.device && untrack(() => tab) === "library") tab = "project";
+    // A library device asked for from outside (v0.9 E525: Parts' ↗) opens the Library tab on it.
+    if (editor.devicePick.libDevice && untrack(() => tab) === "project") tab = "library";
   });
   $effect(() => {
     const id = picked;

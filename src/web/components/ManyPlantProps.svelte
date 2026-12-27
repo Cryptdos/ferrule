@@ -1,13 +1,12 @@
 <script lang="ts">
   /**
-   * What several picked plant share, edited together (v0.9 E316, E311's rule in Design's lists): *Device*, offering only
-   * devices that suit them all; *Put on network*, a LAN or a bus for all of them at once; and the other settings they
-   * share, *Connects by*, *Mark* and *Power*. Where theirs differ it says *(mixed)* and nothing is lit. One change sets
+   * What several picked plant share, edited together (v0.9 E316, E311's rule in Design's lists): *Put on network*, a LAN
+   * or a bus for all of them at once; and the other settings they share, *Connects by*, *Mark* and *Power*. Their device
+   * is the Device card's, above it (v0.9 E531: its row here went). Where theirs differ it says *(mixed)* and nothing is lit. One change sets
    * them all, as one undo. What's one plant's alone (its tag, its points) isn't here.
    */
   import { CONNECTS, PLANT_MARKS, type PlantItem, type PlantMark } from "../../core/model";
-  import { setDevices, tookTerminalsText, updatePlant, type TookTerminals } from "../../core/ops";
-  import { deviceRows, deviceSuits } from "../../core/devicerows";
+  import { updatePlant } from "../../core/ops";
   import { setPlantDesign } from "../../core/design";
   import { putOnNetwork } from "../../core/network";
   import type { Editor } from "../editor.svelte";
@@ -19,16 +18,6 @@
   /** One value where they all have it, else MIXED. */
   const shared = <T,>(f: (p: PlantItem) => T): T | typeof MIXED => (many.every((p) => f(p) === f(many[0]!)) ? f(many[0]!) : MIXED);
 
-  const rows = $derived(deviceRows(editor.project).filter((r) => ids.some((id) => r.key === `plant:${id}`)));
-  /** Only the devices that suit every one of them. */
-  const offered = $derived([...(editor.project.devices ?? [])].filter((d) => rows.length === many.length && rows.every((r) => deviceSuits(d, r))).sort((a, b) => a.name.localeCompare(b.name)));
-  const device = $derived(shared((p) => p.device ?? ""));
-  function giveDevice(id: string) {
-    let took: TookTerminals[] = [];
-    editor.apply((p) => (took = setDevices(p, ids.map((x) => `plant:${x}`), id || null)));
-    if (took.length) editor.flash(took.map(tookTerminalsText).join("; "));
-  }
-
   const nets = $derived(editor.project.networks ?? []);
   const network = $derived(shared((p) => p.network ?? ""));
   const connects = $derived(shared((p) => p.connects ?? "hardwired"));
@@ -39,7 +28,6 @@
   }
   const one = (v: string) => (v === MIXED ? { value: "", mixed: true } : { value: v, mixed: false });
   const fields: SharedField[] = $derived([
-    { key: "device", label: "Device", kind: "select", ...one(device), options: [{ value: "", label: "None yet" }, ...offered.map((d) => ({ value: d.id, label: d.name }))], onpick: giveDevice, title: "Only the devices that suit them all", note: offered.length ? undefined : "no device suits them all" },
     {
       key: "network",
       label: "Put on network",

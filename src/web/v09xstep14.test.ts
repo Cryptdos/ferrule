@@ -9,10 +9,10 @@ const tile = readFileSync(join(import.meta.dir, "components/MarkTile.svelte"), "
 
 describe("v0.9 E50: a plant's device list sorted, with a search", () => {
   test("sorted by name; a search over name, maker and part number, its own device always in it", () => {
-    expect(setup).toContain(".sort((a, b) => a.name.localeCompare(b.name))");
-    expect(setup).toContain('placeholder="Find a device…" bind:value={devFind}');
-    expect(setup).toContain("offered.filter((d) => d.id === dev?.id || [d.name, d.maker, d.part]");
-    expect(setup).toContain("{#each found as d (d.id)}<option");
+    // Its device on its page's Device card since v0.9 E531 (Parts' own: the devices that fit, best first, narrowed by
+    // chips), the step and its search gone.
+    expect(setup).not.toContain("devFind");
+    expect(readFileSync(join(import.meta.dir, "components/PlantPage.svelte"), "utf8")).toContain("<PartDevice {editor} keys={[`plant:${plant.id}`]} onuser={pickPlant} />");
   });
 });
 

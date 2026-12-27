@@ -126,6 +126,8 @@ describe("E319's sweep: R54's P14, a pick made by hand moves a step on, in every
   });
   test("a device's column chips only narrow (at Parts' right since v0.9 E473)", () => {
     const dev = src("PartDevice.svelte");
-    expect(dev).toContain('onclick={() => (filters = { ...filters, [c]: v })}');
+    // Each part's narrowing kept by its key since v0.9 E524, every setting a row since v0.9 E526: a chip still only narrows.
+    expect(dev).toContain("onclick={() => narrowTo(n.key, v)}>{v}</button>");
+    expect(dev).toContain("narrowBy = next;");
   });
 });

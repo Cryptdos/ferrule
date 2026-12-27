@@ -39,7 +39,8 @@ describe("E320: a plant's terminals fold away at the foot of its page", () => {
   });
   test("the settings as steps since v0.8 E348 (E320's one row of boxes before); Power's points only with Power from the panel", () => {
     const setup = src("PlantSetUp.svelte");
-    for (const l of ['label: "Device"', 'label: "Tag"', 'label: "System"', 'label: "Connects by"', 'label: "Mark"', 'label: "Power"', 'label: "Information"']) expect(setup).toContain(l);
+    // Its device on its page's Device card since v0.9 E531.
+    for (const l of ['label: "Tag"', 'label: "System"', 'label: "Connects by"', 'label: "Mark"', 'label: "Power"', 'label: "Information"']) expect(setup).toContain(l);
     expect(setup.indexOf('{:else if k === "power"}')).toBeLessThan(setup.indexOf('{#if plant.power === "panel"}'));
   });
 });

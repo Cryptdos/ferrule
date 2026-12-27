@@ -35,7 +35,8 @@ describe("v0.9 E289: the set-ups send their picks to their step", () => {
     expect(holds(steps, "open = afterPick(steps, key, answered)")).toBe("open = afterPick(steps, key, answered)");
   });
   test("a plant's choices are picks: device, a tag used, system, connects by, protocol, network, mark, power", () => {
-    for (const k of ["giveDevice(e.currentTarget.value), picked(e)", "giveTag(proposed), picked(e)", 'saw("system"), picked(e)', 'saw("connects"), picked(e)', 'saw("network"), picked(e)'])
+    // A plant's device on its page's card since v0.9 E531, not a step.
+    for (const k of ["giveTag(proposed), picked(e)", 'saw("system"), picked(e)', 'saw("connects"), picked(e)', 'saw("network"), picked(e)'])
       expect(holds(plant, k)).toBe(k);
     expect(holds(plant, 'onclick={(e) => (set({ mark: m.value }), saw("mark"), m.value !== "other" && picked(e))}')).toBe('onclick={(e) => (set({ mark: m.value }), saw("mark"), m.value !== "other" && picked(e))}');
   });

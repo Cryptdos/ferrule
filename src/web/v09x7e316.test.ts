@@ -10,10 +10,12 @@ const src = (f: string) => readFileSync(new URL(`./components/${f}`, import.meta
 describe("E316: what several picked share, set on them all", () => {
   test("their page shows it: Device (only what suits them all), Put on network, Connects by, Mark, Power; (mixed) where they differ", () => {
     const s = src("ManyPlantProps.svelte");
-    expect(s).toContain("rows.every((r) => deviceSuits(d, r))");
     expect(s).toContain("editor.apply((p) => putOnNetwork(p, ids, v))");
-    // Drawn by the one card of what several share since v0.9 E383, its fields named here.
-    for (const k of ["Device", "Put on network", "Connects by", "Mark", "Power"]) expect(s).toContain(`label: "${k}"`);
+    // Drawn by the one card of what several share since v0.9 E383, its fields named here; their device the Device card's
+    // since v0.9 E531, one device given to them all.
+    for (const k of ["Put on network", "Connects by", "Mark", "Power"]) expect(s).toContain(`label: "${k}"`);
+    expect(s).not.toContain('label: "Device"');
+    expect(src("PlantPage.svelte")).toContain("<PartDevice {editor} keys={many.map((p) => `plant:${p.id}`)} onuser={pickPlant} />");
     expect(src("SharedCard.svelte")).toContain('<span class="k">{f.label}</span>');
     expect(src("SharedCard.svelte")).toContain("(mixed)</option>");
     expect(src("PlantPage.svelte")).toContain("<ManyPlantProps {editor} {many} />");

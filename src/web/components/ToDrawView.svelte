@@ -9,13 +9,15 @@
    * ✓ drawn with what's left and its *Place*; the page, the picked row's points, channels or sets, with where each is
    * drawn and *Place* for what's left.
    */
-  import { channelText, channelTypes, goesTo, needsPins, pointOnChannel, pointType, suggestPins, toDraw, type ToDraw } from "../../core/design";
+  import { channelText, goesTo, needsPins, pointOnChannel, pointType, suggestPins, toDraw, type ToDraw } from "../../core/design";
   import { channelsDrawn, makerModel, moduleOnRail, moduleTypeName, pointsDrawn, SECTION_NAMES, sectionLeft, type DrawnAt } from "../../core/modules";
   import { plantLabel, setQuickEntry } from "../../core/ops";
   import { isPowerForm } from "../../core/points";
   import { startPlacing, startPlacingSets } from "../placing";
   import { allGroups, blockSheets, setTags, setsCount } from "../../core/runs";
   import { portsText } from "../../core/equipment";
+  import { channelBadge, DRAWS_WITH, drawsWith, IO_BADGES, ioTypesOf, POWER_FIRST, powerFirstKey, type DrawsWith, type IoBadge } from "../../core/todraworder";
+  import SortMenu from "./SortMenu.svelte";
   import type { Editor } from "../editor.svelte";
   import type { IoPoint, PlantItem } from "../../core/model";
   import Icon from "./Icon.svelte";
@@ -98,6 +100,12 @@
     t?: ToDraw;
     run?: RunRow;
     net?: { item: PlantItem; net?: string };
+    /** What a plant has (v0.9 E533): supply points only, IO points only, or both. */
+    has?: DrawsWith;
+    /** The IO types a plant's points have, or a module's channels give (v0.9 E533). */
+    io: IoBadge[];
+    /** Its group by *Power first* (v0.9 E533); runs, network and equipment keep their own. */
+    pf?: string;
   }
   const GROUPS: { key: GroupKey; name: string; hint?: string; empty?: string }[] = [
     { key: "field", name: "Field plant", empty: "No field plant in Design yet." },
@@ -136,6 +144,9 @@
     count: plantCount(t),
     title: half(t) || (t.left ? "Not drawn yet" : `Drawn on ${sheets(t.sheets)}`),
     t,
+    has: drawsWith(t.item),
+    io: ioTypesOf(t.item),
+    pf: powerFirstKey(t.item, group === "panel" ? "panel" : "field"),
   });
   const rows = $derived<Row[]>([
     ...lists.plant.map(plantRow("field")),
@@ -149,6 +160,8 @@
       count: chanCount(t),
       title: t.left ? (t.sheets.length ? `On ${sheets(t.sheets)}; ${t.left}` : "Not drawn yet") : `Drawn on ${sheets(t.sheets)}`,
       t,
+      io: ioTypesOf(t.item),
+      pf: "pf-controller",
     })),
     ...runs.map((r) => ({
       key: r.group.id,
@@ -159,6 +172,7 @@
       count: r.sheets.length ? sheets(r.sheets) : "not drawn",
       title: r.sheets.length ? `Drawn on ${sheets(r.sheets)}` : "Not drawn yet",
       run: r,
+      io: [],
     })),
     ...lists.network.map((n) => ({
       key: n.item.id,
@@ -169,6 +183,7 @@
       count: n.net ?? "not on a network",
       title: n.net ? `On ${n.net}` : "Not on a network",
       net: n,
+      io: [],
     })),
     ...lists.equipment.map((t) => ({
       key: t.item.id,
@@ -179,21 +194,44 @@
       count: t.sheets.length ? sheets(t.sheets) : "not drawn",
       title: t.sheets.length ? `Drawn on ${sheets(t.sheets)}` : "Not drawn yet",
       t,
+      io: [],
     })),
   ]);
 
   let q = $state("");
   let chip: "all" | "left" | "drawn" = $state("all");
-  let folded = $state(new Set<GroupKey>());
+  /**
+   * Sorted and filtered for laying out a schematic (v0.9 E533, as drafted; not a rule): what a plant has and an IO type,
+   * a chip each, picked to narrow the list and picked again to let go, one of each row at a time; and *Sort by*.
+   */
+  let has: DrawsWith | "" = $state("");
+  let io: IoBadge | "" = $state("");
+  let sort: "listed" | "power" = $state("listed");
+  const SORTS = [
+    { key: "listed", label: "As listed", hint: "Field plant, panel plant, modules, network runs, on the network, equipment" },
+    { key: "power", label: "Power first", hint: "Power, power and controls, controls, the controller, then plant by IO type: as a panel's schematics are commonly laid out" },
+  ] as const;
+  let folded = $state(new Set<string>());
   let picked: string | null = $state(null);
   const found = $derived.by(() => {
     const k = q.trim().toLowerCase();
     return k ? rows.filter((r) => `${r.tag} ${r.what}`.toLowerCase().includes(k)) : rows;
   });
-  const shown = $derived(found.filter((r) => chip === "all" || (chip === "left") === r.left));
+  const shown = $derived(found.filter((r) => (chip === "all" || (chip === "left") === r.left) && (!has || r.has === has) && (!io || r.io.includes(io))));
+  /** The list's groups (v0.9 E533): as listed, or by *Power first*, runs, network and equipment after as they are. */
+  const groups = $derived.by((): { key: string; name: string; hint?: string; empty?: string; all: Row[] }[] => {
+    if (sort === "listed") return GROUPS.map((g) => ({ ...g, all: rows.filter((r) => r.group === g.key) }));
+    return [...POWER_FIRST.map((g) => ({ ...g, all: rows.filter((r) => r.pf === g.key) })), ...GROUPS.filter((g) => !powerFirstTakes(g.key)).map((g) => ({ ...g, empty: undefined, all: rows.filter((r) => r.group === g.key) }))];
+  });
+  /** A group Power first takes its rows from (v0.9 E533): plant and modules. */
+  function powerFirstTakes(g: GroupKey): boolean {
+    return g === "field" || g === "panel" || g === "modules";
+  }
+  /** The rows in sight in the list's order. */
+  const inOrder = $derived(groups.flatMap((g) => shown.filter((r) => g.all.includes(r))));
   /** The picked row: the one clicked, else the first left in sight, else the first. */
-  const page = $derived(rows.find((r) => r.key === picked) ?? shown.find((r) => r.left) ?? shown[0] ?? null);
-  function fold(g: GroupKey) {
+  const page = $derived(rows.find((r) => r.key === picked) ?? inOrder.find((r) => r.left) ?? inOrder[0] ?? null);
+  function fold(g: string) {
     const next = new Set(folded);
     if (next.has(g)) next.delete(g);
     else next.add(g);
@@ -227,10 +265,7 @@
   /** A point's badge from the controller's side, as the plant list's (v0.8 E348): the channel's type, PWR or COMMS. */
   const badgeOf = (p: IoPoint) => pointType(p.form) ?? (isPowerForm(p.form) ? "PWR" : p.form === "comms" ? "COMMS" : undefined);
   /** A channel's badge: its type, or UI or UIO where it takes more than one (v0.9 E198). */
-  const chanBadge = (m: PlantItem, c: IoPoint) => {
-    const ts = channelTypes(m, c);
-    return ts.length === 1 ? ts[0] : ts.length === 2 ? "UI" : ts.length > 2 ? "UIO" : undefined;
-  };
+  const chanBadge = channelBadge;
   /** Its terminals as the one-line entry writes them (v0.7 E4): its id, else its number. */
   const pinText = (item: PlantItem, t: string) => (t.startsWith("~") && !t.startsWith("~#") ? t : item.pins?.[t]?.id?.trim() || t);
   const ways = (item: PlantItem, p: IoPoint) => (p.pins.length ? `${p.pins.length} · ${p.pins.map((t) => pinText(item, t)).join(", ")}` : "");
@@ -251,12 +286,26 @@
           <button class="pt-chip" class:on={chip === "left"} onclick={() => (chip = "left")}>Left {found.filter((r) => r.left).length}</button>
           <button class="pt-chip" class:on={chip === "drawn"} onclick={() => (chip = "drawn")}>Drawn {found.filter((r) => !r.left).length}</button>
         </div>
+        <!-- What a plant has, and the IO types, each a chip (v0.9 E533): picked, it narrows the list; again, it lets go. -->
+        <div class="pt-chips by" role="group" aria-label="What it has">
+          {#each DRAWS_WITH as d (d.value)}
+            {@const n = found.filter((r) => r.has === d.value).length}
+            <button class="pt-chip" class:on={has === d.value} disabled={!n && has !== d.value} title={d.hint} onclick={() => (has = has === d.value ? "" : d.value)}>{d.label} {n}</button>
+          {/each}
+        </div>
+        <div class="pt-chips by" role="group" aria-label="IO types">
+          {#each IO_BADGES as t (t)}
+            {@const n = found.filter((r) => r.io.includes(t)).length}
+            <button class="pt-chip io {t.toLowerCase()}" class:on={io === t} disabled={!n && io !== t} title={t === "UI" || t === "UIO" ? `Modules giving ${t} channels` : `Plant with a ${t} point, modules giving ${t} channels`} onclick={() => (io = io === t ? "" : t)}>{t} {n}</button>
+          {/each}
+        </div>
+        <div class="sortline"><SortMenu options={SORTS} {sort} desc={false} reverses={false} onpick={(k) => (sort = k as typeof sort)} /></div>
       </div>
-      {#each GROUPS as g (g.key)}
-        {@const all = rows.filter((r) => r.group === g.key)}
-        {@const mine = shown.filter((r) => r.group === g.key)}
+      {#each groups as g (g.key)}
+        {@const all = g.all}
+        {@const mine = shown.filter((r) => all.includes(r))}
         <!-- A group shows while it has a row in sight; Field plant and Modules say they're empty, unfiltered. -->
-        {#if mine.length || (!q.trim() && chip === "all" && (all.length || g.empty))}
+        {#if mine.length || (!q.trim() && chip === "all" && !has && !io && (all.length || g.empty))}
           <button class="ghead" onclick={() => fold(g.key)} aria-expanded={!folded.has(g.key)} title={g.hint ?? ""}>
             <span class="caret">{folded.has(g.key) ? "▸" : "▾"}</span>
             <strong>{g.name}</strong>
@@ -431,6 +480,60 @@
 </div>
 
 <style>
+  /* What it has and its IO types (v0.9 E533): two more rows of chips under All, Left and Drawn, a little apart. */
+  .pt-chips.by {
+    margin-top: 6px;
+  }
+  .pt-chip:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  /* The IO types' chips each in its IO colour, as their badges are (TypeBadge). */
+  .pt-chip.io.di {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+  .pt-chip.io.do {
+    color: var(--warn);
+    border-color: var(--warn);
+  }
+  .pt-chip.io.ai {
+    color: var(--good);
+    border-color: var(--good);
+  }
+  .pt-chip.io.ao {
+    color: var(--violet);
+    border-color: var(--violet);
+  }
+  .pt-chip.io.ui,
+  .pt-chip.io.uio {
+    color: var(--cyan);
+    border-color: var(--cyan);
+  }
+  .pt-chip.io.di.on {
+    background: var(--picked);
+  }
+  .pt-chip.io.do.on {
+    background: var(--warn-bg);
+  }
+  .pt-chip.io.ai.on {
+    background: var(--good-bg);
+  }
+  .pt-chip.io.ao.on {
+    background: var(--violet-bg);
+  }
+  .pt-chip.io.ui.on,
+  .pt-chip.io.uio.on {
+    background: var(--cyan-bg);
+  }
+  .pt-chip.io.on {
+    font-weight: 600;
+  }
+  .sortline {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 6px;
+  }
   .todraw {
     display: flex;
     flex-direction: column;

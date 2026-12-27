@@ -191,6 +191,11 @@ export class Editor {
     this.devicePick = { device: id };
     this.open.devices = true;
   }
+  /** The Devices window on a library device, its Library tab (v0.9 E525: Parts' ↗ on a library device offered). */
+  goToLibraryDevice(id: string): void {
+    this.devicePick = { libDevice: id };
+    this.open.devices = true;
+  }
   /** A device just made (v0.9 E225), whose name is to be typed over: taken by its page as it opens. Not saved. */
   deviceToName: string = $state("");
   /** Open the Devices window on a device just made, its name ready to type over (v0.9 E225). */

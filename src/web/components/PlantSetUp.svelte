@@ -12,10 +12,9 @@
    * set (they're DE-12's, nothing new is held). On a new plant (`fresh`), a choice that has a default (*Hardwired*, *None*)
    * counts as answered only once it's picked; on a plant already set up, its defaults are answers.
    */
-  import { notDrawn, setPlantDesign, type PlantDesign, addSystem } from "../../core/design";
+  import { setPlantDesign, type PlantDesign, addSystem } from "../../core/design";
   import { CONNECTS, MARK_LETTERS, PLANT_MARKS, type PlantItem } from "../../core/model";
-  import { plantDiffersFromDevice, plantLabel, setDevices, takeDeviceTerminals, tookTerminalsText, updatePlant, type TookTerminals } from "../../core/ops";
-  import { deviceRows, deviceSuits } from "../../core/devicerows";
+  import { plantLabel, updatePlant } from "../../core/ops";
   import { powerPointsOf } from "../../core/modules";
   import { formLabel } from "../../core/points";
   import { terminalLabel } from "../../core/terminals";
@@ -52,13 +51,6 @@
   const nets = $derived(editor.project.networks ?? []);
   /** The network its wiring puts it on (v0.9 E376): Design follows Draft, so it's on it there by itself. */
   const wiredNet = $derived(wiredOn(editor.project).get(plant.id));
-  const dev = $derived(plant.device ? editor.project.devices?.find((d) => d.id === plant.device) : undefined);
-  const row = $derived(deviceRows(editor.project).find((r) => r.key === `plant:${plant.id}`));
-  const offered = $derived(row ? [...(editor.project.devices ?? [])].filter((d) => deviceSuits(d, row) || d.id === dev?.id).sort((a, b) => a.name.localeCompare(b.name)) : []);
-  /** The Device step's search (v0.9 E50): its name, maker or part number, as typed; its own device always listed. */
-  let devFind = $state("");
-  const found = $derived(devFind.trim() ? offered.filter((d) => d.id === dev?.id || [d.name, d.maker, d.part].join(" ").toLowerCase().includes(devFind.trim().toLowerCase())) : offered);
-  const drawn = $derived(editor.project.pages.filter((pg) => pg.elements.some((e) => e.symbol === "plant-view" && e.params.plant === plant.id)).map((pg) => pg.number));
   const families = $derived(tagFamilies(editor.project, plant.id));
   /**
    * How its tag is given (v0.8 E348): a family's next free, or typed. *By Renumber* is gone for plant (v0.9 E355,
@@ -83,12 +75,6 @@
   const proposed = $derived(tagWay === "family" && family && (tagForm(letters) || familyBare(editor.project, family, plant.id)) ? freeTag(editor.project, family, tagForm(letters), plant.id) : "");
 
   const set = (patch: PlantDesign) => editor.apply((p) => setPlantDesign(p, plant.id, patch));
-  function giveDevice(id: string) {
-    let took: TookTerminals[] = [];
-    editor.apply((p) => (took = setDevices(p, [`plant:${plant.id}`], id || null)));
-    if (took.length) editor.flash(took.map(tookTerminalsText).join("; "));
-    saw("device");
-  }
   /** A tag given: the system its family names is set by itself, where it has none (v0.8 E348: *set by the prefix*). */
   function giveTag(tag: string) {
     editor.apply((p) => updatePlant(p, plant.id, { tag }));
@@ -123,7 +109,7 @@
 
   const drawnSteps: StepDef[] = $derived([
     ...(start ? [{ key: "start", label: "Start from", hint: "Blank, a template, import points or a copy", answer: start.answer }] : []),
-    { key: "device", label: "Device", hint: "the real device it is: its terminals come with it", answer: dev?.name, flag: flagFor(/device/i) },
+    // Its device is set on its page's Device card (v0.9 E531, ruled 23:43): one place, so the step went.
     {
       key: "tag",
       label: "Tag",
@@ -163,26 +149,6 @@
 {#snippet body(k: string)}
   {#if k === "start" && start}
     {@render start.body()}
-  {:else if k === "device"}
-    <!-- Sorted by name, with a search at its top (v0.9 E50): it can get long. Its own device stays in it. -->
-    {#if offered.length > 1}<input type="search" class="devfind" placeholder="Find a device…" bind:value={devFind} aria-label="Find a device" />{/if}
-    <select value={dev?.id ?? ""} class:unset={!dev} onchange={(e) => (giveDevice(e.currentTarget.value), picked(e))} title="The real device it is: given one with terminals, it takes them in order (E267)">
-      <option value="">None yet</option>
-      {#each found as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
-    </select>
-    {#if devFind && found.length <= (dev ? 1 : 0)}<p class="hint">No device suiting a plant matches “{devFind}”.</p>{/if}
-    <p class="quiet">
-      {#if dev}{[dev.maker, dev.part].filter(Boolean).join(" · ") || dev.name} ·{/if}
-      {drawn.length ? `drawn on sheet ${drawn.join(", ")}${notDrawn(editor.project, plant) ? `, its ${notDrawn(editor.project, plant)}` : ""}` : "not drawn yet"} ·
-      {#if dev}<button class="link" onclick={() => editor.goToDevice(dev.id)}>Go to device</button>{:else}<button class="link" onclick={() => editor.openDevices([])} title="Parts' devices: make one there, then pick it here">Devices →</button>{/if}
-    </p>
-    {#if !offered.length}<p class="hint">None of the project's devices suit a plant yet: make one in Parts' devices.</p>{/if}
-    {#if dev && plantDiffersFromDevice(plant, dev)}
-      <p class="quiet differs">Its terminals differ from its device's. <button class="link" onclick={() => {
-        let took: TookTerminals | undefined;
-        if (editor.apply((p) => (took = takeDeviceTerminals(p, plant.id))) && took) editor.flash(tookTerminalsText(took));
-      }}>Take the device's</button></p>
-    {/if}
   {:else if k === "tag"}
     <div class="pt-chips">
       {#each families as f (f)}<button class="pt-chip" class:on={tagWay === "family" && family === f} onclick={() => ((tagWay = "family"), (family = f))}>{f}</button>{/each}
@@ -297,12 +263,8 @@
   label.row input {
     flex: 1;
   }
-  select,
   textarea {
     width: 100%;
-  }
-  select.unset {
-    color: var(--text-3);
   }
   .pt-pill {
     display: inline-block;
@@ -315,9 +277,6 @@
     font-size: 12px;
     color: var(--text-2);
     margin: 6px 0 0;
-  }
-  .quiet.differs {
-    color: var(--warn);
   }
   .hint {
     font-size: 12px;
@@ -333,11 +292,6 @@
     padding: 0;
     color: var(--accent);
     cursor: pointer;
-  }
-  /* The Device step's search (v0.9 E50). */
-  .devfind {
-    width: 100%;
-    margin-bottom: 6px;
   }
   /* The Mark step's tiles (v0.9 E56): a grid, each its mark and its name. */
   .marks {

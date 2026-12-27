@@ -79,9 +79,11 @@ describe("E277: a plant's terminals on its page, under its points", () => {
 
 describe("E279: with no device, the Devices window; no *Set on its device*", () => {
   test("the block's quiet line and a supply point's note", () => {
-    const m = markup(setup);
-    expect(m).toContain('{#if dev}<button class="link" onclick={() => editor.goToDevice(dev.id)}>Go to device</button>{:else}<button class="link" onclick={() => editor.openDevices([])}');
-    expect(m).not.toContain("editor.showDevice(");
+    // A plant's device on its page's Device card since v0.9 E531: with none, its Devices →; with one, Edit in Devices →.
+    const card = web("components/PartDevice.svelte");
+    expect(card).toContain('onclick={() => editor.openDevices([])} title="The Devices window: make a device there, then pick it here">Devices →</button>');
+    expect(card).toContain('onclick={() => editor.goToDevice(current.id)} title="The Devices window with this device picked, to edit it">Edit in Devices →</button>');
+    expect(markup(setup)).not.toContain("editor.showDevice(");
     // A supply point's note, in its set-up since v0.8 E346.
     // Its space kept (v0.9 E58): Svelte dropped the one first inside {#if}.
     expect(markup(web("components/PointSetUp.svelte"))).toContain('{#if pdev}{" "}Set on its device.');
