@@ -85,6 +85,8 @@
   import { tick, untrack, type Snippet } from "svelte";
   import { held, ctrlHeld, type KeyRow } from "../keys";
   import TypeBadge from "./TypeBadge.svelte";
+  import { natural } from "../../core/plantsort";
+  import { portal } from "../portal";
   import Swatch from "./Swatch.svelte";
 
   let {
@@ -159,13 +161,71 @@
     redo?: () => void;
   } = $props();
 
+  /**
+   * Sort and filter from a column's head (v0.9 E506, ruled 21:36: both, in every grid): a head's ▲▼ sorts its column up,
+   * then down, then back to the grid's own order; its ▾ filters it to the values ticked, as a spreadsheet's filter. Grouped
+   * grids keep their groups, sorted and filtered within them; a set's rows (`indent`) stay with the row over them. Kept
+   * while the grid is open, never in the project.
+   */
+  let sortCol: { key: string; dir: 1 | -1 } | null = $state(null);
+  let filters: Record<string, string[]> = $state({});
+  const cellText = (r: GRow, k: string) => r.cells[k]?.text ?? "";
+  const passes = (r: GRow) => Object.entries(filters).every(([k, allowed]) => allowed.includes(cellText(r, k)));
+  function shaped(rows: GRow[]): GRow[] {
+    const units: GRow[][] = [];
+    for (const r of rows) {
+      if (r.indent && units.length) units[units.length - 1]!.push(r);
+      else units.push([r]);
+    }
+    let us = Object.keys(filters).length ? units.filter((u) => u.some(passes)) : units;
+    if (sortCol) {
+      const { key, dir } = sortCol;
+      us = [...us].sort((a, b) => dir * natural(cellText(a[0]!, key), cellText(b[0]!, key)));
+    }
+    return us.flat();
+  }
+  const filtering = $derived(Object.keys(filters).length > 0);
+  const view = $derived(sortCol || filtering ? groups.map((g) => ({ ...g, rows: shaped(g.rows) })) : groups);
+  const rowsAll = $derived(groups.reduce((n, g) => n + g.rows.length, 0));
+  const rowsShown = $derived(view.reduce((n, g) => n + g.rows.length, 0));
+  /** A head's ▲▼: up, down, then its own order. */
+  function cycleSort(key: string) {
+    sortCol = sortCol?.key !== key ? { key, dir: 1 } : sortCol.dir === 1 ? { key, dir: -1 } : null;
+  }
+  /** Sorted one way by a column (its menu's *Sort A to Z*, *Z to A*, v0.9 E528). */
+  export function sortBy(key: string, dir: 1 | -1) {
+    sortCol = { key, dir };
+  }
+  /** A column's values, each once, as its filter lists them: every row's, whatever's filtered. */
+  const valuesOf = (key: string) => [...new Set(groups.flatMap((g) => g.rows.map((r) => cellText(r, key))))].sort(natural);
+  /** A column filtered to these values; all of them, or none given, lets it go. */
+  export function filterTo(key: string, allowed: string[] | null) {
+    const next = { ...filters };
+    if (!allowed || allowed.length >= valuesOf(key).length) delete next[key];
+    else next[key] = allowed;
+    filters = next;
+  }
+  /** Its ▾'s list open, under its head. */
+  let filterAt: { key: string; x: number; y: number } | null = $state(null);
+  let filterQ = $state("");
+  function openFilter(key: string, e: MouseEvent) {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    filterQ = "";
+    filterAt = filterAt?.key === key ? null : { key, x: Math.max(4, Math.min(r.right - 220, window.innerWidth - 228)), y: r.bottom + 2 };
+  }
+  const isOn = (key: string, v: string) => !filters[key] || filters[key]!.includes(v);
+  function toggleValue(key: string, v: string) {
+    const now = filters[key] ?? valuesOf(key);
+    filterTo(key, now.includes(v) ? now.filter((x) => x !== v) : [...now, v]);
+  }
+
   /** A row line's `num` is its row number as it's shown (v0.9 E505), counted down the grid. */
   type Line = { kind: "head"; g: GGroup } | { kind: "row"; g: GGroup; r: GRow; i: number; num: number } | { kind: "empty"; g: GGroup; i: number };
   const lines = $derived.by(() => {
     const out: Line[] = [];
     let i = 0;
     let num = 1;
-    for (const g of groups) {
+    for (const g of view) {
       if (g.head) out.push({ kind: "head", g });
       if (g.head && g.folded) continue;
       for (const r of g.rows) out.push({ kind: "row", g, r, i: i++, num: num++ });
@@ -634,7 +694,17 @@
         <thead>
           <tr>
             <th class="n"></th>
-            {#each cols as c, ci (c.key)}<th class:lit={colLit(ci)} onclick={(e) => pickColumn(ci, e)} title="Pick the column">{c.label}</th>{/each}
+            {#each cols as c, ci (c.key)}
+              {@const sorted = sortCol?.key === c.key ? sortCol.dir : 0}
+              <th class:lit={colLit(ci)} class:filtered={!!filters[c.key]} onclick={(e) => pickColumn(ci, e)} title="Pick the column">
+                <div class="th">
+                  <span class="hl">{c.label}</span>
+                  <!-- Sort and filter from its head (v0.9 E506): ▲▼ up, down, then its own order; ▾ its values ticked. -->
+                  <button type="button" class="hb srt" class:on={!!sorted} title={sorted === 1 ? "Sorted A to Z: again, Z to A" : sorted === -1 ? "Sorted Z to A: again, its own order" : "Sort A to Z"} aria-label="Sort by {c.label}" onclick={(e) => (e.stopPropagation(), cycleSort(c.key))}>{sorted === 1 ? "▲" : sorted === -1 ? "▼" : "▲▼"}</button>
+                  <button type="button" class="hb flt" class:on={!!filters[c.key]} title={filters[c.key] ? `Filtered to ${filters[c.key]!.length} of its values` : "Filter it"} aria-label="Filter {c.label}" onclick={(e) => (e.stopPropagation(), openFilter(c.key, e))}>▾</button>
+                </div>
+              </th>
+            {/each}
             <th class="mh">{markHead}</th>
           </tr>
         </thead>
@@ -737,12 +807,27 @@
       </table>
       {#if !nav.length}<p class="none">Nothing shown.</p>{/if}
     </div>
-    <!-- Its keys along its foot, brief; then what it holds. -->
+    <!-- Its keys along its foot, brief; then what it holds, *n of m rows* while it's filtered (v0.9 E506). -->
     <div class="foot">
       {#each footKeys as k (k.id)}<span class="key"><strong>{k.key}</strong> {k.does}</span>{/each}
       <span class="grow"></span>
+      {#if filtering}<span class="count filt">{rowsShown} of {rowsAll} rows <button type="button" class="small" onclick={() => (filters = {})} title="Show every row again">Clear filters</button></span>{/if}
       <span class="count">{count}</span>
     </div>
+    {#if filterAt}
+      {@const k = filterAt.key}
+      {@const vals = valuesOf(k).filter((v) => !filterQ.trim() || v.toLowerCase().includes(filterQ.trim().toLowerCase()))}
+      <!-- A column's filter (v0.9 E506): its values with ticks and a search, as a spreadsheet's. -->
+      <div class="fpop" use:portal style:left="{filterAt.x}px" style:top="{filterAt.y}px" role="dialog" aria-label="Filter {cols.find((c) => c.key === k)?.label ?? ''}">
+        <input type="search" placeholder="Search its values" bind:value={filterQ} aria-label="Search its values" />
+        <label class="fv all"><input type="checkbox" checked={!filters[k]} onchange={(e) => filterTo(k, e.currentTarget.checked ? null : [])} /> Every value</label>
+        <div class="fvals">
+          {#each vals as v (v)}<label class="fv"><input type="checkbox" checked={isOn(k, v)} onchange={() => toggleValue(k, v)} /> {v || "(blank)"}</label>{/each}
+        </div>
+        <div class="fbtns"><button type="button" class="small" onclick={() => filterTo(k, null)}>Clear</button><button type="button" class="small" onclick={() => (filterAt = null)}>Done</button></div>
+      </div>
+      <div class="fveil" use:portal role="presentation" onpointerdown={() => (filterAt = null)}></div>
+    {/if}
   </div>
   {#if aside}{@render aside()}{/if}
 </div>
@@ -1116,6 +1201,79 @@
   }
   .foot .count {
     color: var(--text-3);
+  }
+  .foot .filt {
+    color: var(--accent);
+  }
+  /* A head's label, its sort and its filter (v0.9 E506). */
+  .th {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+  }
+  .th .hl {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .hb {
+    flex: none;
+    border: none;
+    background: none;
+    padding: 0 2px;
+    font-size: 9px;
+    line-height: 14px;
+    color: var(--text-3);
+    cursor: pointer;
+  }
+  .hb:hover,
+  .hb.on {
+    color: var(--accent);
+  }
+  thead th.filtered {
+    box-shadow: inset 0 -2px 0 var(--accent);
+  }
+  .fpop {
+    position: fixed;
+    z-index: calc(var(--z-popup) + 1);
+    width: 220px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px;
+    background: var(--panel);
+    border: 1px solid var(--line-strong);
+    border-radius: 4px;
+    box-shadow: 0 4px 14px var(--shadow);
+    font-size: 12px;
+  }
+  .fvals {
+    max-height: 220px;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+  }
+  .fv {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 2px;
+    white-space: nowrap;
+  }
+  .fv.all {
+    border-bottom: 1px solid var(--line);
+  }
+  .fbtns {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  .fveil {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-popup);
   }
   .grow {
     flex: 1;
