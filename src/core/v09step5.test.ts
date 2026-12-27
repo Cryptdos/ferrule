@@ -95,7 +95,9 @@ describe("v0.9 E5: anything through a door or a side, its face and its cut-out f
     expect(layer).toContain("{#if goesThrough(it) && !d.back}");
     expect(src("web/components/GaProps.svelte")).toContain("No cut-out set: give its device one");
     expect(src("web/components/PackPrint.svelte")).toContain(">cut-out not set</text>");
-    // Any device's page has *Cut-out*, a meter's or an isolator's as a lamp's has *Door cut-out*.
-    expect(src("web/components/DeviceProps.svelte")).toContain('placeholder: "22.5, or 92 x 92"');
+    // Any device's page has *Cut-out*, a meter's or an isolator's as a lamp's has *Door cut-out*, set in its Values
+    // window since v0.9 E570.
+    expect(src("web/components/DeviceProps.svelte")).toContain('label: "Cut-out",');
+    expect(src("web/components/DeviceProps.svelte")).toContain('editor: { kind: "fields", fields: oc, placeholder: "Not set" }');
   });
 });
