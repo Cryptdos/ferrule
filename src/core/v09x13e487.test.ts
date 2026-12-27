@@ -12,13 +12,15 @@ const strip = (p: Project, n: string): PlacedStrip => placedStrips(p).find((q) =
 const brackets = (p: Project, n: string) => stripSteps(p, strip(p, n)).flatMap((s) => s.lines).filter((l) => l.what.startsWith("End bracket"));
 
 describe("v0.9 E487: a screw strip's bracket is screwed down, and its line says so", () => {
-  test("a screw strip's: clip it on tight against its piece, tighten its screw; its marker in first where it shows its name", () => {
+  // Its part, then what to do under it, since v0.9 E576: no *tight against* or *click it on*, where it's clipped on said
+  // only for the strip's first piece (from the rail's end, v0.9 E572).
+  test("a screw strip's: tighten its screw; its marker in first where it shows its name", () => {
     expect(stripSettingsOf(ks, "X32").connection).toBe("screw");
-    expect(brackets(ks, "X32").map((l) => l.what)).toEqual(["End bracket: its X32 marker in, clip it on tight against the first piece, tighten its screw", "End bracket: its X32 marker in, clip it on tight against the last piece, tighten its screw"]);
+    expect(brackets(ks, "X32").map((l) => l.do)).toEqual([["X32 marker in", "Clip it on 162 mm from the rail's left end", "Tighten its screw"], ["X32 marker in", "Tighten its screw"]]);
     expect(stripSettingsOf(cp01, "X1").connection).toBe("screw");
-    expect(brackets(cp01, "X1").map((l) => l.what)).toEqual(["End bracket: clip it on tight against the first piece, tighten its screw", "End bracket: clip it on tight against the last piece, tighten its screw"]);
+    expect(brackets(cp01, "X1").map((l) => l.do)).toEqual([["Clip it on 10 mm from the rail's left end", "Tighten its screw"], ["Tighten its screw"]]);
   });
-  test("a push-in strip's as before: click it on", () => {
-    expect(brackets(ks, "X30").map((l) => l.what)).toEqual(["End bracket: its X30 marker in, click it on, tight against the first piece", "End bracket: its X30 marker in, click it on, tight against the last piece"]);
+  test("a push-in strip's: nothing to screw", () => {
+    expect(brackets(ks, "X30").map((l) => l.do)).toEqual([["X30 marker in", "Clip it on 2 mm from the rail's left end"], ["X30 marker in"]]);
   });
 });

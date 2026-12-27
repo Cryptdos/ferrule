@@ -93,10 +93,12 @@ describe("v0.9 E481: a fused block black to start", () => {
     expect(stripBom(ks, ps.rs, ps.pieces).filter((l) => /^Terminal block.*fuse/.test(l.what)).map((l) => l.colour ?? "")).toEqual(["Bk"]);
     const step = stripSteps(ks, ps)[0]!;
     expect(step.pick!.some((l) => /^Push-in, fused, 2\.5 mm², black$/.test(l.what))).toBe(true);
-    expect(step.lines.filter((l) => / fused/.test(l.what)).map((l) => l.what.split(":")[0])).toEqual(["Push-in, fused, 2.5 mm², black"]);
+    // Its end plate named by it since v0.9 E575, so its blocks found by their part (v0.9 E576), on whichever page.
+    const all = (p: PlacedStrip) => ({ lines: stripSteps(ks, p).flatMap((s) => s.lines) });
+    expect(all(ps).lines.filter((l) => /^Push-in, fused/.test(l.part)).map((l) => l.part)).toEqual(["Push-in, fused, 2.5 mm², black"]);
     // X22's two, of two levels, beige since v0.9 E561, as the second was set.
-    const x22 = stripSteps(ks, strip(ks, "X22"))[0]!;
-    expect(x22.lines.filter((l) => / fused/.test(l.what)).map((l) => l.what.split(":")[0])).toEqual(["Push-in, fused / feed-through, 2.5 mm², beige", "Push-in, fused / feed-through, 2.5 mm², beige"]);
+    const x22 = all(strip(ks, "X22"));
+    expect(x22.lines.filter((l) => /^Push-in, fused/.test(l.part)).map((l) => l.part)).toEqual(["Push-in, fused / feed-through, 2.5 mm², beige", "Push-in, fused / feed-through, 2.5 mm², beige"]);
   });
   test("generated: a fused block black by its function, the rest standard beige whatever the strip's colour", () => {
     const p = clone(ks);

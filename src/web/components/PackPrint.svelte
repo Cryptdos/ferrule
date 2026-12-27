@@ -11,7 +11,7 @@
   import type { TermShape } from "../../core/termdraw";
   import { cornersIn, platePath } from "../../core/plateshape";
   import type { Project } from "../../core/model";
-  import { buildPack, cellLines, dimLevels, ovalCentres, placeNumbers, PACK_NO_R, PACK_ROW, RAIL_LIST, railColumns, DIM_GAP, DIM_STEP, type PackDim, type PackItem, type PackMark, type PackPage, type PackRow, type PackRun, type StripStep, STRIP_PAGE, PICK_SUB } from "../../core/buildpack";
+  import { buildPack, cellLines, dimLevels, ovalCentres, placeNumbers, PACK_NO_R, PACK_ROW, RAIL_LIST, railColumns, DIM_GAP, DIM_STEP, type PackDim, type PackItem, type PackMark, type PackPage, type PackRow, type PackRun, type StripStep, STRIP_PAGE, PICK_SUB, DO_IN } from "../../core/buildpack";
   import { INV } from "../../core/inventory";
   import { FINISH, thisPack, TOGETHER, type BondPicture } from "../../core/packend";
   import { exportDetails } from "../../core/titleblock";
@@ -975,8 +975,9 @@
         <rect class="tick" x={STRIP_R.x + 1} y={y - 2.4} width="3" height="3" />
         <text class="cell b" x={STRIP_R.x + STRIP_COLS[1]!} {y}>{l.no}</text>
         <text class="cell b" x={STRIP_R.x + STRIP_COLS[2]!} {y}>{clip(l.marker, STRIP_COLS[3]! - STRIP_COLS[2]! - 1)}</text>
-        <!-- What to do, wrapped by the core to its column (v0.9 E478), so nothing's cut short. -->
-        {#each l.rows as row, k (k)}<text class="cell" class:jump={l.jumper} x={STRIP_R.x + STRIP_COLS[3]!} y={y + k * STRIP_ROW}>{row}</text>{/each}
+        <!-- Its part in bold black, then what to do with it set in under it, in blue (v0.9 E576), a jumper's red; wrapped by
+             the core to its column (v0.9 E478), so nothing's cut short. -->
+        {#each l.rows as row, k (k)}<text class="cell" class:b={k < l.partRows} class:todo={k >= l.partRows && !l.jumper} class:jump={l.jumper} x={STRIP_R.x + STRIP_COLS[3]! + (k < l.partRows ? 0 : DO_IN)} y={y + k * STRIP_ROW}>{row}</text>{/each}
       {/each}
       <!-- The strip across the foot: fitted on earlier pages grey, this page's solid, still to come outlined. -->
       {@const whole = stripBand(pg)}
@@ -1368,6 +1369,10 @@
   }
   .cell.jump {
     fill: #8a2a20;
+  }
+  /* What to do with a part, under it (v0.9 E576): blue, set apart from its part's bold black. */
+  .cell.todo {
+    fill: #1f5fa8;
   }
   /* A strip's pieces from the one geometry (v0.9 E413): fitted on an earlier page faint, still to come outlined. */
   .done .sp-shapes {

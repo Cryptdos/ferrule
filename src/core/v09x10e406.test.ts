@@ -57,7 +57,8 @@ describe("v0.9 E406: a partition plate where a run changes between mains and ext
     expect(bom.find((l) => l.what.startsWith("Partition"))).toEqual({ what: "Partition plate, 2 mm", n: 2 });
     const x0 = buildPack(ks).filter((pg) => pg.strip?.name === "X0");
     const lines = x0.flatMap((pg) => pg.strip!.lines);
-    expect(lines.filter((l) => l.what.startsWith("Partition plate")).map((l) => l.what)).toEqual(["Partition plate: click it on, between mains and extra-low voltage", "Partition plate: click it on, between mains and extra-low voltage"]);
+    // Its part, then what to do under it, since v0.9 E576.
+    expect(lines.filter((l) => l.part.startsWith("Partition plate")).map((l) => l.what)).toEqual(["Partition plate, 2 mm: Between mains and extra-low voltage", "Partition plate, 2 mm: Between mains and extra-low voltage"]);
     expect(x0[0]!.strip!.pic.filter((q) => q.partition).length).toBe(2);
   });
 });
@@ -71,7 +72,7 @@ describe("v0.9 E406: every block gets its markers (C3)", () => {
     const x5 = buildPack(p).filter((pg) => pg.strip?.name === "X5");
     const lines = x5.flatMap((pg) => pg.strip!.lines);
     // Named in full since v0.9 E478, its short code first since v0.9 E490.
-    expect(lines.some((l) => l.what === "Push-in, feed-through, 2.5 mm², beige: blank marker in, click it on")).toBe(true);
+    expect(lines.some((l) => l.what === "Push-in, feed-through, 2.5 mm², beige: Blank marker in on the field side")).toBe(true);
     // By its width since v0.9 E413's pick list by setup; a sub-item of its block since v0.9 E579, its width not said.
     expect(x5[0]!.strip!.pick!.find((l) => l.what.endsWith(": blank"))).toMatchObject({ n: 1, what: "Marker, for it: blank", sub: true });
   });

@@ -21,7 +21,7 @@ import { PUSH_RIVET, plateHoles, takesRivet } from "./plates";
 import type { Element, GaItem, Page, Project, TermBlock, TermConn } from "./model";
 import { blockBuilderNotes, levelsLowerFirst, stripCovers, blockSetup, blockWidth, jumperName, jumperSpan, levelLead, levelName, levelNumbers, placedStrips, stackWords, stripBlocks, stripItem, endPlateWords, stripBom, stripSettingsOf, placedStripOf, blockMarked, type BuiltPiece, type PlacedStrip } from "./strips";
 import { stripPieceShapes, stripUp, type TermShape } from "./termdraw";
-import { blockName, markerEnds, sizeKey, termSize } from "./termrules";
+import { blockName, markerEnds, sizeKey, termFigures, termSize } from "./termrules";
 import { terminalColourName } from "./devices";
 import { blockWords } from "./termnames";
 import { PLATES_PAGE } from "./platesheet";
@@ -275,9 +275,16 @@ export interface PackPage {
 export interface StripLine {
   no: number;
   marker: string;
+  /** What to get (v0.9 E576, ruled 27 Dec 2026, 08:43): the part, in bold black. */
+  part: string;
+  /** What to do with it, a line each, under it in blue (v0.9 E576; a jumper's in red): no *click it on*. */
+  do: string[];
+  /** The part and what to do in one, *part: do; do*, as the line read before v0.9 E576. */
   what: string;
-  /** What to do as it's printed (v0.9 E478): wrapped onto as many rows of the list as it takes, so none is cut short. */
+  /** As it's printed (v0.9 E478): the part's rows, then each line of what to do, wrapped to the column, none cut short. */
   rows: string[];
+  /** How many of `rows` are the part's; the rest are what to do. */
+  partRows: number;
   jumper?: true;
 }
 /** A piece of the strip's picture across the page's foot (v0.9 E73, E397): a bracket, a plate, a gap or a block. */
@@ -342,6 +349,10 @@ export const STRIP_PACK_LINES = 26;
 export const STRIP_PAGE = { left: { x: 10, w: 104 }, right: { x: 122, w: PLATES_PAGE.w - 10 - 122 }, cols: [0, 9, 18, 42], row: 4.2, pickAt: 10 } as const;
 /** How wide what to do may run before it wraps (v0.9 E478), mm; and a pick list line, after its count. */
 const DO_W = STRIP_PAGE.right.w - STRIP_PAGE.cols[3] - 1;
+/** A line's part, in bold (v0.9 E576): wrapped a little shorter, bold running wider than the font's measure. */
+const PART_W = DO_W / 1.08;
+/** How far what to do is set in under its part (v0.9 E576), mm. */
+export const DO_IN = 2;
 const PICK_W = STRIP_PAGE.left.w - STRIP_PAGE.pickAt - 1;
 /** How far a pick list's sub-item (v0.9 E575: a block's end plates under it) is set in, mm. */
 export const PICK_SUB = 7;
@@ -395,57 +406,75 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
   const fusesOf = (b: TermBlock): string[] => b.levels.flatMap((l) => (l.fn === "fuse" ? [ratingWords(fusedRating(project, els.get(levelNumbers(l)[0] ?? "")))] : []));
   /** Each level's marker, upper first: its number, a ring's first along the strip (v0.9 E483: one marker, never its numbers joined). */
   const numbersOn = (p: BuiltPiece) => (p.piece?.kind === "block" ? p.piece.levels.map((l) => tag(els.get(levelLead(project, l) ?? ""))) : []);
-  type L = Omit<StripLine, "no" | "rows"> & { piece: number };
+  type L = Omit<StripLine, "no" | "rows" | "partRows" | "what"> & { piece: number };
   const lines: L[] = [];
   // The block an end plate closes, the one before it (v0.9 E575).
   let closes: { b: TermBlock; s: ReturnType<typeof blockSetup> } | undefined;
+  // Where its markers go, said on each block's line (v0.9 E576, ruled 27 Dec 2026, 08:43): *on the field side*.
+  const side = st.markers === "both" ? "on both sides" : st.markers === "panel" ? "on the panel side" : "on the field side";
+  const f = termFigures(project);
+  const rail = ps.upright ? "the rail's top" : "the rail's left end";
+  // Each piece's line: its part, then what to do with it (v0.9 E576). No *click it on*: it's plain it goes on the rail.
+  // Where it's clipped on is said only where it matters: the strip's first piece, from the rail's end (v0.9 E572), and
+  // the first after a gap, from the piece before the gap.
+  let gapAfter: { mm: number; line: number } | undefined;
+  let placed = false;
   pieces.forEach((p, i) => {
     if (p.piece?.kind === "block") closes = { b: p.piece, s: blockSetup(project, strip, p.piece) };
-    // A screw strip's bracket is screwed down (v0.9 E413, ruled 24 Dec 2026), so its line says so (v0.9 E487); a
-    // push-in strip's clicks on.
-    if (p.kind === "bracket") {
-      const against = `tight against the ${i === 0 ? "first piece" : "last piece"}`;
-      lines.push({ piece: i, marker: named(i) ? strip : "", what: `End bracket: ${named(i) ? `its ${strip} marker in, ` : ""}${st.connection === "screw" ? `clip it on ${against}, tighten its screw` : `click it on, ${against}`}` });
+    // A gap is said by the piece after it (v0.9 E576): its own line, *Leave 20 mm*, went.
+    if (p.kind === "gap") {
+      gapAfter = { mm: p.w, line: lines.length };
+      return;
     }
-    else if (p.kind === "plate") lines.push({ piece: i, marker: "", what: p.partition ? "Partition plate: click it on, between mains and extra-low voltage" : `${endPlateWords(closes)}: click it on` });
-    else if (p.kind === "gap") lines.push({ piece: i, marker: "", what: `Leave ${r1(p.w)} mm` });
+    const where = !placed ? `Clip it on ${r1(p.at) ? `${r1(p.at)} mm from ${rail}` : `at ${rail}`}` : gapAfter ? `Clip it on ${r1(gapAfter.mm)} mm after #${gapAfter.line}` : "";
+    placed = true;
+    gapAfter = undefined;
+    // A screw strip's bracket is screwed down (v0.9 E413, ruled 24 Dec 2026), so its line says so (v0.9 E487).
+    if (p.kind === "bracket") lines.push({ piece: i, marker: named(i) ? strip : "", part: `End bracket, ${f.bracket} mm`, do: [...(named(i) ? [`${strip} marker in`] : []), ...(where ? [where] : []), ...(st.connection === "screw" ? ["Tighten its screw"] : [])] });
+    else if (p.kind === "plate") lines.push({ piece: i, marker: "", part: p.partition ? `Partition plate, ${f.partition} mm` : endPlateWords(closes), do: [...(where ? [where] : []), ...(p.partition ? ["Between mains and extra-low voltage"] : [])] });
     else if (p.piece?.kind === "block") {
       const b = p.piece;
       const s = blockSetup(project, strip, b);
       // Named in full, as a builder picks it (v0.9 E478, ruled 17:52): its family, its levels' functions, connections where
       // a level takes three or four, size and colour, whatever its strip's are, in its words alone (v0.9 E491, ruled 26 Dec
-      // 2026, 12:07: no code; E490 put it first). A line too long for its column wraps.
+      // 2026, 12:07: no code; E490 put it first).
       const name = blockWords(b, s);
       const tags = numbersOn(p);
       const levels = b.levels.length;
-      // Its markers the lower level's first (ruled 24 Dec 2026, 09:45: the lower level takes the lower number).
+      // Its markers the lower level's first (ruled 24 Dec 2026, 09:45: the lower level takes the lower number), the side
+      // said (v0.9 E576): every block gets its markers (v0.9 E406, C3), a blank one where a level has no number; one with
+      // its markers off, an earth's to start, none (v0.9 E449).
       const order = levelsLowerFirst(levels);
-      // Every block gets its markers (v0.9 E406, C3): a blank one where a level has no number; one with its markers off,
-      // an earth's to start, none (v0.9 E449).
-      // At each end where its strip's markers are on both sides (v0.9 E556).
-      const ends = st.markers === "both" ? " at each end" : "";
-      const marked = !blockMarked(b) ? `${name}: no marker, click it on` : levels > 1 ? `${name}: markers ${order.map((n) => `${tags[n] || "blank"} (${levelName(levels, n).toLowerCase()})`).join(" and ")} in${ends}, click it on` : `${name}: ${tags[0] ? "marker" : "blank marker"} in${ends}, click it on`;
-      // Its fuses, each by its terminal's rating in Draft (v0.9 E480, ruled 18:47): *NO RATING* where none's set, for
-      // the builder to ask.
-      const what = [marked, ...fusesOf(b).map((r) => (r ? `a 5×20 mm ${r} fuse in` : "a 5×20 mm fuse in, NO RATING"))].join(", ");
-      // Its flash cover with the block (v0.9 E476: the one cover; no cover across a group); then its terminals' notes for
-      // the builder, each once (v0.9 E484).
-      const done = b.flash ? `${what}, its flash cover on` : what;
+      const marks = !blockMarked(b) ? "No marker" : levels > 1 ? `Markers in ${side}: ${order.map((n, k) => `${tags[n] || "blank"} on the ${levelName(levels, n).toLowerCase()}${k === 0 ? " level" : ""}`).join(", ")}` : tags[0] ? `Marker in ${side}: ${tags[0]}` : `Blank marker in ${side}`;
+      // Its fuses, each by its terminal's rating in Draft (v0.9 E480, ruled 18:47): *NO RATING* where none's set, for the
+      // builder to ask; its flash cover with it (v0.9 E476); then its terminals' notes for the builder, each once (v0.9 E484).
       const notes = blockBuilderNotes(project, b);
-      lines.push({ piece: i, marker: order.map((n) => tags[n]).filter(Boolean).join(" / "), what: notes.length ? `${done}. Note: ${notes.join("; ")}` : done });
+      lines.push({
+        piece: i,
+        marker: order.map((n) => tags[n]).filter(Boolean).join(" / "),
+        part: name,
+        do: [
+          ...(where ? [where] : []),
+          marks,
+          ...fusesOf(b).map((r) => (r ? `A 5×20 mm ${r} fuse in` : "A 5×20 mm fuse in, NO RATING")),
+          ...(b.flash ? ["Its flash cover on"] : []),
+          ...(notes.length ? [`Note: ${notes.join("; ")}`] : []),
+        ],
+      });
     }
     // A jumper straight after the last block it joins: its side on a switchable level, and its channel where the side
     // has two (v0.9 E402, V13).
     for (const j of jumpers.filter((x) => pieceOfBlock(jumperSpan(ps.rs, x).blocks.at(-1)?.id ?? "") === i)) {
       const span = jumperSpan(ps.rs, j);
       const on = span.bridged.map((b) => numbersOn(pieces[pieceOfBlock(b.id)]!)[j.level] || "").filter(Boolean);
-      const side = jumperSideOf(ps.rs, j);
-      const where = [side ? sideWords(span.blocks[0]?.levels[j.level]?.fn ?? "feed", side) : "", jumperChannels(project, ps.rs, j) > 1 ? `channel ${j.channel ?? 1}` : ""].filter(Boolean);
-      lines.push({ piece: i, marker: "", what: `${jumperName(ps.rs, j)}: into ${on.length ? on.join(", ") : "its blocks"}${where.map((w) => `, ${w}`).join("")}`, jumper: true });
+      const jside = jumperSideOf(ps.rs, j);
+      const into = [jside ? sideWords(span.blocks[0]?.levels[j.level]?.fn ?? "feed", jside) : "", jumperChannels(project, ps.rs, j) > 1 ? `channel ${j.channel ?? 1}` : ""].filter(Boolean);
+      lines.push({ piece: i, marker: "", part: jumperName(ps.rs, j), do: [`Into ${on.length ? on.join(", ") : "its blocks"}${into.map((w) => `, ${w}`).join("")}`], jumper: true });
     }
   });
-  // Each line's rows, wrapped to its column (v0.9 E478).
-  const rows = lines.map((l) => wrapWords(l.what, DO_W));
+  // Each line's rows, wrapped to its column (v0.9 E478): its part's, in bold, wider for it, then what to do's, set in.
+  const partRows = lines.map((l) => wrapWords(l.part, PART_W));
+  const rows = lines.map((l, n) => [...partRows[n]!, ...l.do.flatMap((d) => wrapWords(d, DO_W - DO_IN))]);
   const rowsIn = (a: number, b: number) => rows.slice(a, b).reduce((t, r) => t + r.length, 0);
   // Pages: STRIP_PACK_LINES rows each, broken early before a jumpered run that would cross a page and fits on one.
   const runOf = (n: number) => {
@@ -560,7 +589,7 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
       name: strip,
       ...(ps.rs.turned ? { turned: true as const } : {}),
       ...(c === 0 ? { pick: pick.map((q) => ({ ...q, rows: wrapWords(q.what, q.sub ? PICK_W - PICK_SUB : PICK_W) })) } : {}),
-      lines: page.map((l, k) => ({ no: from + k + 1, marker: l.marker, what: l.what, rows: rows[from + k]!, ...(l.jumper ? { jumper: true as const } : {}) })),
+      lines: page.map((l, k) => ({ no: from + k + 1, marker: l.marker, part: l.part, do: l.do, what: `${l.part}${l.do.length ? `: ${l.do.join("; ")}` : ""}`, rows: rows[from + k]!, partRows: partRows[from + k]!.length, ...(l.jumper ? { jumper: true as const } : {}) })),
       pic: pieces.map((p, i) => pic(p, i, at(i))),
       jumpers: jumpers.map((j) => {
         const span = jumperSpan(ps.rs, j).blocks;

@@ -29,8 +29,9 @@ describe("v0.9 E478: every block's line names it in full, whatever its strip's s
     const lines = stripSteps(cp01, strip(cp01, "X1")).flatMap((s) => s.lines);
     // Its short code first since v0.9 E490.
     // Its fuse named since v0.9 E480.
-    expect(lines.find((l) => l.marker === "10-6")!.what).toBe("Screw, fused, 2.5 mm², black: marker in, click it on, a 5×20 mm 500 mA fuse in");
-    expect(lines.find((l) => l.marker === "10-7")!.what).toBe("Screw, feed-through, 2.5 mm², beige: marker in, click it on");
+    // Its part, then what to do under it, since v0.9 E576.
+    expect(lines.find((l) => l.marker === "10-6")).toMatchObject({ part: "Screw, fused, 2.5 mm², black", do: ["Marker in on the field side: 10-6", "A 5×20 mm 500 mA fuse in"] });
+    expect(lines.find((l) => l.marker === "10-7")).toMatchObject({ part: "Screw, feed-through, 2.5 mm², beige", do: ["Marker in on the field side: 10-7"] });
   });
   test("the pick list counts by the same words: a block of three or four connections isn't counted with two-wire ones", () => {
     const pick = stripSteps(ks.project, strip(ks.project, "X31"))[0]!.pick!.map((r) => `${r.n} × ${r.what}`);
@@ -47,12 +48,13 @@ describe("v0.9 E478: every block's line names it in full, whatever its strip's s
     const steps = stripSteps(ks.project, strip(ks.project, "X6"));
     // Its lower level on 0 V numbered 4 by it since v0.9 E483.
     const fused = steps.flatMap((s) => s.lines).find((l) => l.marker === "4 / 28-66")!;
-    expect(fused.rows.length).toBe(2);
-    expect(fused.rows.join(" ")).toBe(fused.what);
-    expect(fused.what.endsWith("its flash cover on")).toBe(true);
+    // Its part's rows, then what to do's, since v0.9 E576.
+    expect(fused.rows.slice(0, fused.partRows).join(" ")).toBe(fused.part);
+    expect(fused.rows.slice(fused.partRows).join(" ")).toBe(fused.do.join(" "));
+    expect(fused.do.at(-1)).toBe("Its flash cover on");
     for (const st of stripSteps(ks.project, strip(ks.project, "X0"))) {
       expect(st.lines.reduce((a, l) => a + l.rows.length, 0)).toBeLessThanOrEqual(STRIP_PACK_LINES);
-      for (const l of st.lines) expect(l.rows).toEqual(wrapWords(l.what, 165 - 42 - 1));
+      for (const l of st.lines) expect(l.rows.join(" ")).toBe([l.part, ...l.do].join(" "));
     }
     for (const r of steps[0]!.pick!) expect(r.rows.join(" ")).toBe(r.what);
   });
@@ -67,13 +69,15 @@ describe("v0.9 E478: KS-01's sensor row", () => {
     expect(x24.rs.jumpers ?? []).toEqual([]);
   });
   test("its step names every block as it's picked, in fitting order, its markers in", () => {
-    const st = buildPack(ks.project).find((pg) => pg.strip?.name === "X24")!.strip!;
-    const blocks = st.lines.filter((l) => l.marker);
+    const pages = buildPack(ks.project).filter((pg) => pg.strip?.name === "X24");
+    const st = pages[0]!.strip!;
+    const blocks = pages.flatMap((pg) => pg.strip!.lines).filter((l) => l.marker);
     const sensor = ["Push-in, fused, 2.5 mm², black", "Push-in, feed-through, 2.5 mm², beige", "Push-in, disconnect, 2.5 mm², beige"];
-    expect(blocks.map((l) => l.what.split(":")[0])).toEqual([...sensor, ...sensor, ...sensor]);
-    // Its fuses named since v0.9 E480, the third with none set.
-    expect(blocks.every((l) => /marker in, click it on(, a 5×20 mm (1 A )?fuse in(, NO RATING)?)?$/.test(l.what))).toBe(true);
+    expect(blocks.map((l) => l.part)).toEqual([...sensor, ...sensor, ...sensor]);
+    // Its fuses named since v0.9 E480, the third with none set; what to do under its part since v0.9 E576.
+    expect(blocks.every((l) => /^Marker in on the field side: \S+$/.test(l.do[0]!) && l.do.slice(1).every((d) => /^A 5×20 mm (1 A )?fuse in(, NO RATING)?$/.test(d)))).toBe(true);
     expect(st.lines.some((l) => l.jumper)).toBe(false);
-    expect(st.pick!.map((r) => `${r.n} × ${r.what}`).slice(0, 3)).toEqual(sensor.map((x) => `3 × ${x}`));
+    // Its blocks' lines, their markers and end plates under them since v0.9 E579 and E575.
+    expect(st.pick!.filter((r) => !r.sub).map((r) => `${r.n} × ${r.what}`).slice(0, 3)).toEqual(sensor.map((x) => `3 × ${x}`));
   });
 });

@@ -43,23 +43,25 @@ describe("v0.9 E73: a terminal strip built up piece by piece, numbered as it goe
   test("a line a piece, left to right: the marker (its number, no strip name) in before it's clicked on; a jumper straight after its last block", () => {
     const l = x5.strip!.lines;
     expect(l.map((x) => x.no)).toEqual(l.map((_, i) => i + 1));
-    expect(l[0]!.what).toBe("End bracket: click it on, tight against the first piece");
+    // Its part, then what to do under it, since v0.9 E576: no *click it on*; where it's clipped on said for its first
+    // piece only, from the rail's end (v0.9 E572); its markers' side said.
+    expect(l[0]).toMatchObject({ part: "End bracket, 8 mm", do: ["Clip it on 10 mm from the rail's left end"] });
     // Named in full whatever its strip's setup since v0.9 E478 (its size and connection were left out where its strip's).
-    expect(l[1]).toMatchObject({ no: 2, marker: "25-37", what: "Push-in, feed-through, 2.5 mm², grey: marker in, click it on" });
-    expect(l[1]!.rows.join(" ")).toBe(l[1]!.what);
+    expect(l[1]).toMatchObject({ no: 2, marker: "25-37", part: "Push-in, feed-through, 2.5 mm², grey", do: ["Marker in on the field side: 25-37"] });
+    expect(l[1]!.rows.join(" ")).toBe(`${l[1]!.part} ${l[1]!.do.join(" ")}`);
     // Its channel too, where its side has two (v0.9 E402): a feed-through's has.
-    expect(l[4]).toMatchObject({ no: 5, marker: "", what: "Jumper, 3 way: into 25-37, 25-40, 25-42, channel 1", jumper: true });
+    expect(l[4]).toMatchObject({ no: 5, marker: "", part: "Jumper, 3 way", do: ["Into 25-37, 25-40, 25-42, channel 1"], jumper: true });
     // The lower level's marker first (R56, ruled 24 Dec 2026, 09:45).
-    expect(l[8]).toMatchObject({ marker: "25-53 / 25-51", what: "Push-in, feed-through / feed-through, 2.5 mm², blue: markers 25-53 (lower) and 25-51 (upper) in, click it on" });
+    expect(l[8]).toMatchObject({ marker: "25-53 / 25-51", part: "Push-in, feed-through / feed-through, 2.5 mm², blue", do: ["Markers in on the field side: 25-53 on the lower level, 25-51 on the upper"] });
     // A screw earth in a push-in strip says so; its first has no marker since v0.9 E449, its last is given one.
-    expect(l.find((x) => x.marker === "25-62")!.what).toBe("Screw, earth, 2.5 mm², green and yellow: no marker, click it on");
-    expect(l.find((x) => x.marker === "25-64")!.what).toBe("Screw, earth, 2.5 mm², green and yellow: marker in, click it on");
-    expect(l.at(-1)!.what).toBe("End bracket: click it on, tight against the last piece");
+    expect(l.find((x) => x.part.startsWith("Screw, earth") && x.do[0] === "No marker")).toBeTruthy();
+    expect(l.find((x) => x.marker === "25-64")!.do).toEqual(["Marker in on the field side: 25-64"]);
+    expect(l.at(-1)).toMatchObject({ part: "End bracket, 8 mm", do: [] });
   });
   test("a strip that shows its name on its brackets (v0.9 E405): its marker in each, before it's clicked on", () => {
     const x7 = buildPack(ks).find((pg) => pg.strip?.name === "X7")!.strip!;
     expect([x7.lines[0]!.marker, x7.lines.at(-1)!.marker]).toEqual(["X7", "X7"]);
-    expect(x7.lines[0]!.what).toBe("End bracket: its X7 marker in, click it on, tight against the first piece");
+    expect(x7.lines[0]!.do).toEqual(["X7 marker in", "Clip it on 127.1 mm from the rail's left end"]);
     expect(x7.pic.filter((q) => q.named).length).toBe(2);
   });
   test("the strip's picture: every piece, this page's now; its jumper; where it goes, the whole backplate", () => {

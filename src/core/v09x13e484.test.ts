@@ -27,7 +27,8 @@ describe("v0.9 E484: a note for the builder on a terminal", () => {
     const ids = stripBlocks(x21.rs)[0]!.levels.flatMap((l) => Object.values(l.on ?? {}));
     expect(ks.pages.flatMap((pg) => pg.elements).filter((e) => ids.includes(e.id) && e.params.builderNote === NOTE)).toHaveLength(4);
     const line = stripSteps(ks, x21)[0]!.lines.find((l) => l.marker)!;
-    expect(line.what.endsWith(`click it on. Note: ${NOTE}`)).toBe(true);
+    // The last line under its part since v0.9 E576.
+    expect(line.do.at(-1)).toBe(`Note: ${NOTE}`);
     expect(line.what.split(NOTE).length - 1).toBe(1);
   });
   // Typed in the block's page too since v0.9 E553, one value with Draft's (read only before).
