@@ -96,6 +96,27 @@ export interface PlugPoints {
   after?: number;
 }
 
+/** A level's jumper and test plug slots in words (v0.9 E543): *2*, *2 before its switch, 1 after*, *none*. */
+export function plugLevelWords(p: PlugPoints | undefined): string {
+  if (p?.middle) return String(p.middle);
+  if (p?.before && p.after) return `${p.before} before its switch, ${p.after} after`;
+  if (p?.before) return `${p.before} before its switch`;
+  if (p?.after) return `${p.after} after its switch`;
+  return "none";
+}
+
+/**
+ * Where a jumper or a test plug can go on each level, said plainly (v0.9 E543, as drafted: *upper 2 before · 1 after ·
+ * middle 2 in its middle · lower none* left it to be guessed): one level's on one line, *Jumper and test plug slots: 3*;
+ * several, under *Jumper and test plug slots*, a level a line, upper first: *Upper: 2 before its switch, 1 after*.
+ */
+export function plugWords(levels: readonly (PlugPoints | undefined)[]): { head: string; lines: string[] } {
+  const HEAD = "Jumper and test plug slots";
+  if (levels.length <= 1) return { head: `${HEAD}: ${plugLevelWords(levels[0])}`, lines: [] };
+  const names = levels.length === 2 ? ["Upper", "Lower"] : ["Upper", "Middle", "Lower"];
+  return { head: HEAD, lines: levels.map((p, i) => `${names[i] ?? `Level ${i + 1}`}: ${plugLevelWords(p)}`) };
+}
+
 /**
  * A common stack (V17): its levels upper first, the sizes it comes in for each connection, mm², with its body (width ×
  * height, mm) at each where the sweep gives one, and each level's plug-in points. *Common* is the trade's, not one

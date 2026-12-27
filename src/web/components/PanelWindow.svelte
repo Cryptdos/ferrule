@@ -7,7 +7,7 @@
    */
   import { gaSizes, layoutRules } from "../../core/ga";
   import { setGaSize, setLayoutRules, setTermFigure } from "../../core/ops";
-  import { FN_WORDS, HEIGHT_KEYS, TERM_FIGURES, TERM_SIZES, TERM_STACKS, fnColour, stackSizes, termFigures, type PlugPoints, type TermStack } from "../../core/termrules";
+  import { FN_WORDS, HEIGHT_KEYS, TERM_FIGURES, TERM_SIZES, TERM_STACKS, fnColour, plugWords, stackSizes, termFigures, type TermStack } from "../../core/termrules";
   import { blockShapes } from "../../core/termdraw";
   import type { TermConnection } from "../../core/model";
   import type { Editor } from "../editor.svelte";
@@ -53,15 +53,8 @@
     const levels = st.levels.map((fn) => ({ fn }));
     return blockShapes({ w, h, colour: fnColour(levels) ?? "Be" }, levels, c, size, [], "field", { text: false });
   }
-  /** Where a jumper or a test plug can go on each level (V13), upper first: *3 in its middle*, *3 before · 1 after*. */
-  function plugText(st: TermStack, c: TermConnection): string {
-    const lv = st.plugs[c] ?? [];
-    const one = (p: PlugPoints) => (p.middle ? `${p.middle} in its middle` : [p.before ? `${p.before} before` : "", p.after ? `${p.after} after` : ""].filter(Boolean).join(" · ") || "none");
-    if (lv.length <= 1) return lv.length ? one(lv[0]!) : "none";
-    const names = st.levels.length === 2 ? ["upper", "lower"] : ["upper", "middle", "lower"];
-    return lv.map((p, i) => `${names[i]} ${one(p)}`).join(" · ");
-  }
-
+  /** Where a jumper or a test plug can go on each level (V13), said plainly (v0.9 E543: `plugWords`), upper first. */
+  const plugsOf = (st: TermStack, c: TermConnection) => plugWords(st.plugs[c] ?? []);
 </script>
 
 <Modal title="Panel" {onclose} width={980}>
@@ -178,12 +171,15 @@
                           {@const sizes = stackSizes(st, c)}
                           {@const body = st[c]![String(sizes[0])]!}
                           {@const name = `${st.levels.map((f) => FN_WORDS[f]).join(" / ")}${st.linked ? ", linked" : ""}${st.foot ? ", an earth foot" : ""}`}
+                          {@const plugs = plugsOf(st, c)}
                           <div class="stile">
                             <TermFace shapes={stackFace(st, c)} w={body[0]} h={body[1]} label="{name}, its face at {sizes[0]} mm²" />
                             <div class="stext">
                               <span class="sname">{name}</span>
                               <span class="dim">{sizes.join(", ")} mm² · {body[0]} × {body[1]} mm at {sizes[0]} mm²</span>
-                              <span class="plugs">{plugText(st, c)}</span>
+                              <!-- Said plainly (v0.9 E543): one level's on one line; several, a level a line under the head. -->
+                              <span class="plugs">{plugs.head}</span>
+                              {#each plugs.lines as line (line)}<span class="plugs lv">{line}</span>{/each}
                             </div>
                           </div>
                         {/each}
@@ -352,6 +348,9 @@
   }
   .plugs {
     color: var(--accent);
+  }
+  .plugs.lv {
+    padding-left: 8px;
   }
   .grid label {
     display: flex;
