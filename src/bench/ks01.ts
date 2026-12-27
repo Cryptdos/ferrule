@@ -3071,9 +3071,11 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     const x32 = lay("X32", "screw", single);
     addStripJumper(p, c1.id, rail.id, "X32", [x32[0]!, x32[1]!], 0);
     lay("X33", "screw", [{ fns: ["feed", "feed"] }, { fns: ["disconnect", "feed"] }, { fns: ["feed", "feed"], size: 4 }, { fns: ["fuse", "feed"], size: 4, flash: true }, { fns: ["disconnect", "feed", "earth"], size: 4 }, { fns: ["feed"], conns: 4 }]);
-    // X30 marked on both sides (v0.9 E556): each level's marker at both its ends, its flash cover on its crown. Set
-    // last, as a new strip takes the settings of the one before it.
+    // X30 marked on both sides (v0.9 E556): each level's marker at both its ends, its flash cover on its crown; X31 on
+    // the panel side (v0.9 E559): its brackets' group markers in their middle, as a field side strip's are. Set last, as a
+    // new strip takes the settings of the one before it.
     setStripSettings(p, "X30", { markers: "both" });
+    setStripSettings(p, "X31", { markers: "panel" });
   }
 
   // ---------------------------------------------------------------- Title block (v0.9 E377)
@@ -3110,7 +3112,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
         "WHAT TO CHECK",
         "EVERY BLOCK FAMILY (v0.9 E453 to E455), on backplate C1's rail under PAN1, its blocks with no numbers: X30 push-in, one level (2.5, 4 and 6 mm² feed-throughs, the first two jumpered, an earth, a disconnect, a fused block, a flash cover); X31 push-in, three and four wires, two and three levels; X32 screw, one level, as X30's blocks; X33 screw, two and three levels, the compact 2.5 mm² blocks and the long 4 mm² ones, then one level of four wires.",
         "Open each in Terminals: its faces drawn as its 3D is built, its screws down their wells, its jumper slots recessed, its jumpers down in them, the flash at its own shape (E454); its brackets with its name along their top. Here, on sheet 38's view of C1, in 3D and in the pack's steps, the same blocks, each knife and fuse where its face has it, none on a screw (E558).",
-        "X30 MARKED ON BOTH SIDES (v0.9 E556): each level's marker at both its ends, here, in Terminals, in 3D and in the pack (each block's step says at each end), its flash cover on its crown; the bill and the Terminal markers export count each twice.",
+        "X30 MARKED ON BOTH SIDES (v0.9 E556): each level's marker at both its ends, here, in Terminals, in 3D and in the pack (each block's step says at each end), its flash cover on its crown; the bill and the Terminal markers export count each twice. X31 MARKED ON THE PANEL SIDE (v0.9 E559): its brackets' group markers in their middle, as every push-in strip's are.",
       ].join("\n"),
     });
   }

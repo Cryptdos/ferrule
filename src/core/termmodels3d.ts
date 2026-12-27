@@ -442,11 +442,10 @@ export function bracketAnatomy(conn: "push" | "screw", L: number, w: number, sid
     return { k: "hole", level: 0, side: "mid", y0: a, y1: b, z: T, xs: [xs[0] * s, xs[1] * s], ...(rd ? { rd: true as const } : {}) };
   };
   const feats: Feat[] = [hole(4.17, 6.28, [2.95, 5.05]), hole(20.0, 25.0, [2.3, 5.75]), hole(26.0, 32.0, [1.0, 7.0], true), hole(33.0, 38.0, [2.3, 5.75]), hole(49.23, 53.17, [2.03, 5.97], true)];
-  // Its marker along its top, from its markers' end to its small round hole (22:10, and the user's picture of one).
-  if (says !== "") {
-    const [a, b] = at(2.6, 48.6);
-    feats.push({ k: "marker", level: 0, side: markers, y0: a, y1: b, z: T, says, span: true });
-  }
+  // Its marker along its top, in its middle whichever side its strip's markers are (v0.9 E559, as a screw strip's is):
+  // it ran from its markers' end to its small round hole (22:10), so it moved with the side; now as long as the
+  // middle's openings take, short of the round hole at its far end and as far from its middle the other way.
+  if (says !== "") feats.push({ k: "marker", level: 0, side: markers, y0: L / 2 - 20 * k, y1: L / 2 + 20 * k, z: T, says, span: true });
   return { bd, feats };
 }
 

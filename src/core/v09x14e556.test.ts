@@ -139,6 +139,7 @@ describe("v0.9 E556: markers on both sides", () => {
   test("KS-01's case: X30 marked on both sides", () => {
     const { project } = buildKs01(null);
     expect(stripSettingsOf(project, "X30").markers).toBe("both");
-    expect(stripSettingsOf(project, "X31").markers).toBe("field");
+    // The strips laid after it keep their own (X31 on the panel side since v0.9 E559's case).
+    expect(stripSettingsOf(project, "X32").markers).toBe("field");
   });
 });
