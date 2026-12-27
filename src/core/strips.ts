@@ -562,7 +562,7 @@ export interface StripBomLine {
   code?: string;
   /**
    * A block's full name (v0.9 E565, as drafted), as its *In full* and the pack say it (`blockWords`, v0.9 E478, E491): its
-   * family, what it is, its size and its colour, beige too: *Push-in feed-through, 4 mm², beige*. The bill names a block
+   * family, what it is, its size and its colour, beige too: *Push-in, feed-through, 4 mm², beige*. The bill names a block
    * by it.
    */
   words?: string;

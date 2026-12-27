@@ -45,10 +45,10 @@ describe("v0.9 E408, E476: named generically, counted, fitted", () => {
     const x0 = buildPack(ks).filter((pg) => pg.strip?.name === "X0");
     const lines = x0.flatMap((pg) => pg.strip!.lines);
     // X0's first, on L1, numbered 7 by it since v0.9 E483.
-    expect(lines.find((l) => l.marker === "7")!.what).toBe("Push-in feed-through, 2.5 mm², beige: marker in, click it on, its flash cover on");
+    expect(lines.find((l) => l.marker === "7")!.what).toBe("Push-in, feed-through, 2.5 mm², beige: marker in, click it on, its flash cover on");
     expect(lines.some((l) => /across blocks|Warning cover/.test(l.what))).toBe(false);
     const x6 = buildPack(ks).filter((pg) => pg.strip?.name === "X6").flatMap((pg) => pg.strip!.lines);
-    expect(x6.find((l) => l.what.includes("flash cover on"))!.what).toMatch(/^Screw fused \/ feed-through.*, its flash cover on$/);
+    expect(x6.find((l) => l.what.includes("flash cover on"))!.what).toMatch(/^Screw, fused \/ feed-through.*, its flash cover on$/);
   });
   // Its note for the builder since v0.9 E553 (its *Note*, printed nowhere, gone): a spare has no terminal in Draft.
   test("a spare is the designer's, placed like any block, its note for the builder saying what it's provision for (C5)", () => {

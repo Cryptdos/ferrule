@@ -100,7 +100,7 @@ describe("v0.9 E397: a rail holds its strips' pieces in rail order", () => {
     const m = panel3d(p)!;
     expect(m.blocks.some((b) => b.id === stripItem(ps).id)).toBe(true);
     // Its full name, its colour said, since v0.9 E565 (its short code first from v0.9 E490).
-    expect(billOfMaterials(p).find((r) => r.item === "Push-in feed-through, 2.5 mm², beige")).toMatchObject({ quantity: 3 });
+    expect(billOfMaterials(p).find((r) => r.item === "Push-in, feed-through, 2.5 mm², beige")).toMatchObject({ quantity: 3 });
     expect(billOfMaterials(p).find((r) => r.item === "End bracket, 8 mm")).toMatchObject({ quantity: 2 });
     expect(builtExtent(stripBuilt(p, ps.rs)).w).toBeCloseTo(ps.w, 6);
   });

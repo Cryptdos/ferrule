@@ -22,7 +22,7 @@ describe("v0.9 E564: a schedule of terminal blocks of its own, for procurement",
     const firstOther = rows.findIndex((r) => !r.code);
     expect(rows.slice(firstOther).every((r) => !r.code)).toBe(true);
     for (const r of blocks) expect(r.code).toMatch(/^[PS]-\dL-\dC-[\d.]+-[A-Z/+]+-[A-Z]+$/);
-    expect(blocks).toEqual(expect.arrayContaining([expect.objectContaining({ code: "P-1L-2C-2.5-FT-BE", words: "Push-in feed-through, 2.5 mm², beige" }), expect.objectContaining({ code: "S-2L-2C-4-FU/FT-BE", words: "Screw fused / feed-through, 4 mm², beige" })]));
+    expect(blocks).toEqual(expect.arrayContaining([expect.objectContaining({ code: "P-1L-2C-2.5-FT-BE", words: "Push-in, feed-through, 2.5 mm², beige" }), expect.objectContaining({ code: "S-2L-2C-4-FU/FT-BE", words: "Screw, fused / feed-through, 4 mm², beige" })]));
     const codes = blocks.map((r) => r.code);
     expect(codes).toEqual([...codes].sort((a, b) => a.localeCompare(b, "en", { numeric: true })));
     // One line a kind.
@@ -56,7 +56,7 @@ describe("v0.9 E564: a schedule of terminal blocks of its own, for procurement",
   });
 
   test("the bill keeps its lines (E565)", () => {
-    expect(billOfMaterials(ks).some((r) => r.item === "Push-in feed-through, 2.5 mm², beige")).toBe(true);
+    expect(billOfMaterials(ks).some((r) => r.item === "Push-in, feed-through, 2.5 mm², beige")).toBe(true);
   });
 
   test("Schedules: Terminal blocks beside Terminal markers, its grid and its own Export", () => {
