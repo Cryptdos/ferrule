@@ -57,10 +57,12 @@ describe("v0.9 E411: the bill, by setup and generic name (V19)", () => {
   test("a strip's markers by pitch, its group markers apart, and a fuse holder a fused level", () => {
     const p = ks();
     const bom = (s: string) => Object.fromEntries(placedStrips(p).filter((q) => q.rs.strip === s).flatMap((q) => stripBom(p, q.rs, q.pieces).map((l) => [l.what, l.n])));
-    expect(bom("X6")).toMatchObject({ "Terminal marker, 5.1 mm": 4, "Terminal marker, 8 mm": 2, "Fuse holder, for a fused terminal": 1 });
+    // X6's screw fused block of two levels at its body's 6.1 mm since v0.9 E561 (the fused row's 8 mm before), its markers too.
+    expect(bom("X6")).toMatchObject({ "Terminal marker, 5.1 mm": 4, "Terminal marker, 6.1 mm": 2, "Fuse holder, for a fused terminal": 1 });
     expect(bom("X7")).toMatchObject({ "Group marker, 8 mm": 2, "Terminal marker, 6.1 mm": 4 });
-    // Its fused blocks' markers at their 6.1 mm since v0.9 E485.
-    expect(bom("X22")).toMatchObject({ "Terminal marker, 5.1 mm": 3, "Terminal marker, 6.1 mm": 4, "Fuse holder, for a fused terminal": 2 });
+    // Its fused blocks of two levels at their body's 5.1 mm since v0.9 E561 (6.1 mm from v0.9 E485), its markers too.
+    expect(bom("X22")).toMatchObject({ "Terminal marker, 5.1 mm": 7, "Fuse holder, for a fused terminal": 2 });
+    expect(bom("X22")["Terminal marker, 6.1 mm"]).toBeUndefined();
     expect(bom("X0")["Group marker, 8 mm"]).toBeUndefined();
   }, 120000);
   test("on Schedules' bill, each counted with its strips in Tags; exotic isn't marked (V24)", () => {
@@ -72,8 +74,9 @@ describe("v0.9 E411: the bill, by setup and generic name (V19)", () => {
     expect(row("Fuse holder, for a fused terminal", "Backplate C1")).toMatchObject({ quantity: 4, tags: "X30 X31 X32 X33" });
     expect(row("Group marker, 8 mm")).toMatchObject({ quantity: 2, tags: "X7" });
     // Three earth blocks on backplate C2 have none to start since v0.9 E449: X0's two and X5's first.
-    // And since v0.9 E485 X0's and X22's fused blocks' five markers at 6.1 mm.
-    expect(row("Terminal marker, 5.1 mm")?.quantity).toBe(49);
+    // And since v0.9 E485 X0's fused block's markers at 6.1 mm; X22's four back at 5.1 mm since v0.9 E561, its fused
+    // blocks of two levels at their body's width.
+    expect(row("Terminal marker, 5.1 mm")?.quantity).toBe(53);
     expect(rows.some((r) => /exotic|usually to order/i.test(r.item))).toBe(false);
   }, 120000);
 });
