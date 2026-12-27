@@ -71,7 +71,7 @@
     onclose();
   }
   function onkey(e: KeyboardEvent) {
-    if (e.key !== "Enter" || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key !== "Enter") return;
     e.preventDefault();
     // What's in the box is set first, as leaving it sets it, then saved.
     (e.target as HTMLElement | null)?.blur?.();
