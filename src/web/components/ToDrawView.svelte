@@ -16,7 +16,7 @@
   import { startPlacing, startPlacingSets } from "../placing";
   import { allGroups, blockSheets, setTags, setsCount } from "../../core/runs";
   import { portsText } from "../../core/equipment";
-  import { channelBadge, DRAWS_WITH, drawsWith, IO_BADGES, ioTypesOf, POWER_FIRST, powerFirstKey, type DrawsWith, type IoBadge } from "../../core/todraworder";
+  import { channelBadge, DRAWS_WITH, drawsWith, GROUPINGS, IO_BADGES, ioTypesOf, plantGroups, POWER_FIRST, powerFirstKey, type DrawGrouping, type DrawsWith, type IoBadge } from "../../core/todraworder";
   import SortMenu from "./SortMenu.svelte";
   import type { Editor } from "../editor.svelte";
   import type { IoPoint, PlantItem } from "../../core/model";
@@ -201,16 +201,13 @@
   let q = $state("");
   let chip: "all" | "left" | "drawn" = $state("all");
   /**
-   * Sorted and filtered for laying out a schematic (v0.9 E533, as drafted; not a rule): what a plant has and an IO type,
-   * a chip each, picked to narrow the list and picked again to let go, one of each row at a time; and *Sort by*.
+   * Filtered for laying out a schematic (v0.9 E533, as drafted; not a rule): what a plant has and an IO type, a chip each,
+   * picked to narrow the list and picked again to let go, one of each row at a time; and grouped by *Group by* (v0.9
+   * E567, ruled 06:50, in place of E533's *Sort by*): *Type*, *System*, *Prefix*, *Device*, *IO type* or *Power first*.
    */
   let has: DrawsWith | "" = $state("");
   let io: IoBadge | "" = $state("");
-  let sort: "listed" | "power" = $state("listed");
-  const SORTS = [
-    { key: "listed", label: "As listed", hint: "Field plant, panel plant, modules, network runs, on the network, equipment" },
-    { key: "power", label: "Power first", hint: "Power, power and controls, controls, the controller, then plant by IO type: as a panel's schematics are commonly laid out" },
-  ] as const;
+  let grouping: DrawGrouping = $state("type");
   let folded = $state(new Set<string>());
   let picked: string | null = $state(null);
   const found = $derived.by(() => {
@@ -218,11 +215,30 @@
     return k ? rows.filter((r) => `${r.tag} ${r.what}`.toLowerCase().includes(k)) : rows;
   });
   const shown = $derived(found.filter((r) => (chip === "all" || (chip === "left") === r.left) && (!has || r.has === has) && (!io || r.io.includes(io))));
-  /** The list's groups (v0.9 E533): as listed, or by *Power first*, runs, network and equipment after as they are. */
+  /**
+   * The list's groups by its grouping: *Type*, as listed (v0.9 E533's *As listed*); *Power first*, runs, network and
+   * equipment after as they are (v0.9 E533); *System*, *Prefix*, *Device* or *IO type*, the plant grouped by it and the
+   * modules, runs, network and equipment after as *Type* has them (v0.9 E567).
+   */
   const groups = $derived.by((): { key: string; name: string; hint?: string; empty?: string; all: Row[] }[] => {
-    if (sort === "listed") return GROUPS.map((g) => ({ ...g, all: rows.filter((r) => r.group === g.key) }));
-    return [...POWER_FIRST.map((g) => ({ ...g, all: rows.filter((r) => r.pf === g.key) })), ...GROUPS.filter((g) => !powerFirstTakes(g.key)).map((g) => ({ ...g, empty: undefined, all: rows.filter((r) => r.group === g.key) }))];
+    if (grouping === "type") return GROUPS.map((g) => ({ ...g, all: rows.filter((r) => r.group === g.key) }));
+    if (grouping === "power") return [...POWER_FIRST.map((g) => ({ ...g, all: rows.filter((r) => r.pf === g.key) })), ...GROUPS.filter((g) => !powerFirstTakes(g.key)).map((g) => ({ ...g, empty: undefined, all: rows.filter((r) => r.group === g.key) }))];
+    const plant = rows.filter((r) => r.group === "field" || r.group === "panel");
+    const by = plantGroups(editor.project, grouping, plant.map((r) => r.t!.item));
+    return [...by.groups.map((g) => ({ ...g, all: plant.filter((r) => by.keyOf(r.t!.item) === g.key) })), ...GROUPS.filter((g) => g.key !== "field" && g.key !== "panel").map((g) => ({ ...g, empty: undefined, all: rows.filter((r) => r.group === g.key) }))];
   });
+  /** Whether a group shows: while it has a row in sight; Field plant and Modules say they're empty, unfiltered. */
+  const showsGroup = (g: (typeof groups)[number]) => shown.some((r) => g.all.includes(r)) || (!q.trim() && chip === "all" && !has && !io && (g.all.length > 0 || !!g.empty));
+  /**
+   * *Expand all* at the list's head, *Collapse all* once every group in sight is open (v0.9 E567): the groups shown, each
+   * folded or opened at once, as each folds by its head.
+   */
+  const visibleGroups = $derived(groups.filter(showsGroup));
+  const allOpen = $derived(visibleGroups.length > 0 && visibleGroups.every((g) => !folded.has(g.key)));
+  function foldAll() {
+    const keys = visibleGroups.map((g) => g.key);
+    folded = allOpen ? new Set([...folded, ...keys]) : new Set([...folded].filter((k) => !keys.includes(k)));
+  }
   /** A group Power first takes its rows from (v0.9 E533): plant and modules. */
   function powerFirstTakes(g: GroupKey): boolean {
     return g === "field" || g === "panel" || g === "modules";
@@ -299,13 +315,17 @@
             <button class="pt-chip io {t.toLowerCase()}" class:on={io === t} disabled={!n && io !== t} title={t === "UI" || t === "UIO" ? `Modules giving ${t} channels` : `Plant with a ${t} point, modules giving ${t} channels`} onclick={() => (io = io === t ? "" : t)}>{t} {n}</button>
           {/each}
         </div>
-        <div class="sortline"><SortMenu options={SORTS} {sort} desc={false} reverses={false} onpick={(k) => (sort = k as typeof sort)} /></div>
+        <!-- Expand all, or Collapse all once every group's open, and Group by (v0.9 E567). -->
+        <div class="sortline">
+          <button class="link all" disabled={!visibleGroups.length} title={allOpen ? "Fold every group in the list" : "Open every group in the list"} onclick={foldAll}>{allOpen ? "Collapse all" : "Expand all"}</button>
+          <SortMenu word="Group by" tip="How the list is grouped" options={GROUPINGS} sort={grouping} desc={false} reverses={false} onpick={(k) => (grouping = k as DrawGrouping)} />
+        </div>
       </div>
       {#each groups as g (g.key)}
         {@const all = g.all}
         {@const mine = shown.filter((r) => all.includes(r))}
         <!-- A group shows while it has a row in sight; Field plant and Modules say they're empty, unfiltered. -->
-        {#if mine.length || (!q.trim() && chip === "all" && !has && !io && (all.length || g.empty))}
+        {#if showsGroup(g)}
           <button class="ghead" onclick={() => fold(g.key)} aria-expanded={!folded.has(g.key)} title={g.hint ?? ""}>
             <span class="caret">{folded.has(g.key) ? "▸" : "▾"}</span>
             <strong>{g.name}</strong>
@@ -531,8 +551,14 @@
   }
   .sortline {
     display: flex;
-    justify-content: flex-end;
+    justify-content: space-between;
+    align-items: center;
     margin-top: 6px;
+  }
+  /* Expand all / Collapse all (v0.9 E567): a link at the list's head, the grouping at its right. */
+  .sortline .all {
+    padding: 2px 0;
+    font-size: 12px;
   }
   .todraw {
     display: flex;
