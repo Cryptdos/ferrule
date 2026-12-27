@@ -2,7 +2,7 @@
   /**
    * The Panel window (v0.9 E14), from Layout's bar: one place for the panel's settings, built to the Supplies window's
    * model, a list at the left and the picked one's page beside it. *Enclosure*, the
-   * panel's size (v0.9 E85) and its doors and backplates, drawn and set out by picking (v0.9 E90); *Rules of thumb*, Check's info lines and the pack's marking out (its fixings' figures gone, v0.9 E342); *Panel data and build notes*, held once
+   * panel's size (v0.9 E85) and its doors and backplates, drawn and set out by picking (v0.9 E90); *Rules of thumb*, Check's info lines and the pack's marking out (its fixings' figures gone, v0.9 E342); *Terminal blocks*, the figures strips are laid out to and the common stacks (v0.9 E399; a page of its own, v0.9 E540); *Panel data and build notes*, held once
    * for the panel, one grid (v0.9 E537; two pages before, v0.9 E14), every Panel data and Build notes table following.
    */
   import { gaSizes, layoutRules } from "../../core/ga";
@@ -16,10 +16,12 @@
 
   let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
 
-  type Pick = "enclosure" | "rules" | "data";
+  type Pick = "enclosure" | "rules" | "terms" | "data";
   const ROWS: { v: Pick; name: string; sub: string }[] = [
     { v: "enclosure", name: "Enclosure", sub: "Its doors and its backplates" },
     { v: "rules", name: "Rules of thumb", sub: "Check's info lines, the pack's marking out" },
+    // A page of its own (v0.9 E540): a card on Rules of thumb's page before.
+    { v: "terms", name: "Terminal blocks", sub: "The figures strips are laid out to, and the common stacks" },
     // One page, one grid (v0.9 E537): *Panel data* and *Build notes* were a page each.
     { v: "data", name: "Panel data and build notes", sub: "The assembly's ratings, its enclosure and what the builder works to, a tick for each table" },
   ];
@@ -91,8 +93,10 @@
           </table>
           <p class="hint">For this project, for parts with no device picked: parts already placed keep their size.</p>
         </div>
-        <!-- The terminal table (v0.9 E399): the figures a strip's laid out to, typed over as the rules above are (V3), and
-             the common stacks each connection comes in, from the sweep, read only. Generic: no maker's name or code (R45). -->
+      {:else if picked === "terms"}
+        <!-- The terminal table (v0.9 E399): the figures a strip's laid out to, typed over as the rules of thumb are (V3), and
+             the common stacks each connection comes in, from the sweep, read only. Generic: no maker's name or code (R45).
+             A page of its own (v0.9 E540, as drafted): a card on Rules of thumb's page before. -->
         <div class="card terms">
           <div class="chead"><strong>Terminal blocks</strong><span class="q" title="The figures every strip is laid out to: a block's width by its size and connection, its height by its levels, the brackets, plates and partitions between. From a sweep of the common bodies, the middle of the trade's; type over any that your blocks differ from">?</span><span class="grow"></span><button class="link-btn" disabled={!editor.project.layoutRules?.terminals} onclick={() => editor.apply((p) => { const r = { ...p.layoutRules }; delete r.terminals; if (Object.keys(r).length) p.layoutRules = r; else delete p.layoutRules; })} title="Every figure here back to Ferrule's">Reset</button></div>
           <table class="ttable">
@@ -238,8 +242,8 @@
     gap: 8px 14px;
     padding: 10px;
   }
-  /* The terminal table (v0.9 E399): a figure a column, compact; one typed over is bold. Generic sizes (v0.9 E534) the same. */
-  .terms,
+  /* The terminal table (v0.9 E399): a figure a column, compact; one typed over is bold. Generic sizes (v0.9 E534) under the
+     rules of thumb; the terminal blocks a page of their own (v0.9 E540). */
   .gsizes {
     margin-top: 10px;
   }
