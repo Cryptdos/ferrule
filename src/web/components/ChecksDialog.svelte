@@ -61,13 +61,14 @@
   const kindOf = (f: Finding) => f.group ?? groupOf(f);
   const sheetKey = (f: Finding) => `sheet:${sheetOf(f)}`;
   const keyOf = (f: Finding) => (by === "kind" ? kindOf(f) : sheetKey(f));
-  const side = $derived.by((): { key: string; name: string; n: number }[] => {
+  const side = $derived.by((): { key: string; name: string; n: number; num?: number; title?: string }[] => {
     if (by === "kind") return CHECK_GROUP_NAMES.map((n) => ({ key: n, name: n, n: leveled.filter((f) => kindOf(f) === n).length }));
-    // Each sheet with something found on it, in sheet order; what's about no one sheet last.
+    // Each sheet with something found on it, in sheet order; what's about no one sheet last. Its number and its name
+    // apart (v0.9 E520), as the sheets' list has them.
     const nums = [...new Set(leveled.map(sheetOf))].sort((a, b) => (a || Infinity) - (b || Infinity));
     return nums.map((n) => {
       const pg = editor.project.pages.find((p) => p.number === n);
-      return { key: `sheet:${n}`, name: n ? `${n}${pg?.title ? ` ${pg.title}` : ""}` : "No one sheet", n: leveled.filter((f) => sheetOf(f) === n).length };
+      return { key: `sheet:${n}`, name: n ? `${n}${pg?.title ? ` ${pg.title}` : ""}` : "No one sheet", n: leveled.filter((f) => sheetOf(f) === n).length, ...(n ? { num: n, title: pg?.title ?? "" } : {}) };
     });
   });
   // A pick that empties, or isn't in the list any more, goes back to All, as a level does.
@@ -270,7 +271,8 @@
       <div class="slist">
         <button class="srow" class:picked={!only} onclick={() => (only = "")}><span class="name">All</span><span class="n">{leveled.length}</span></button>
         {#each side as x (x.key)}
-          <button class="srow" class:picked={only === x.key} class:none={!x.n} disabled={!x.n} onclick={() => (only = x.key)} title={x.name}><span class="name">{x.name}</span><span class="n">{x.n}</span></button>
+          <!-- A sheet's number faint and fixed width, its name after it (v0.9 E520: *4 Numbers* read as one). -->
+          <button class="srow" class:picked={only === x.key} class:none={!x.n} disabled={!x.n} onclick={() => (only = x.key)} title={x.name}>{#if by === "sheet"}<span class="snum">{x.num ?? ""}</span>{/if}<span class="name">{x.num ? x.title : x.name}</span><span class="n">{x.n}</span></button>
         {/each}
       </div>
     </div>
@@ -383,6 +385,13 @@
   }
   .srow.none {
     color: var(--text-3);
+  }
+  .srow .snum {
+    flex: none;
+    min-width: 1.5em;
+    text-align: right;
+    color: var(--text-3);
+    font-variant-numeric: tabular-nums;
   }
   .srow .name {
     flex: 1;
