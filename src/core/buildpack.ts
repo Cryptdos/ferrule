@@ -22,6 +22,7 @@ import { blockBuilderNotes, levelsLowerFirst, stripCovers, blockSetup, blockWidt
 import { stripPieceShapes, stripUp, type TermShape } from "./termdraw";
 import { blockName, markerEnds, sizeKey, termFigures, termSize } from "./termrules";
 import { terminalColourName } from "./devices";
+import { picLayout } from "./strippic";
 import { blockWords } from "./termnames";
 import { PLATES_BOTTOM, PLATES_PAGE, PLATES_TOP } from "./platesheet";
 import { displayTag } from "./tags";
@@ -329,6 +330,8 @@ export interface StripStep {
   name: string;
   /** Its field side turned on its rail (v0.9 E479): its picture's pieces end for end where they are, its tag pointing down. */
   turned?: true;
+  /** Its picture's band, mm (v0.9 E571): as tall as its callouts, its blocks and what's under them take at its scale. */
+  band: number;
   /** What to pick up for it, on its first page only: how many of each, by setup (v0.9 E413), a colour in its words; each
    *  wrapped onto as many rows as it takes (v0.9 E478). */
   pick?: { n: number; what: string; rows: string[]; sub?: true }[];
@@ -356,8 +359,6 @@ export const STRIP_PAGE = {
   pickAt: 10,
   pic: { x: 90, w: 197, foot: PLATES_BOTTOM },
 } as const;
-/** The picture's band under the fitting list, mm: how tall it stands over the page's foot. */
-export const STRIP_BAND = 44;
 /** How many rows a column of the fitting list holds, over a picture `band` mm tall (v0.9 E578). */
 export const stripColRows = (band: number): number => Math.max(4, Math.floor((STRIP_PAGE.pic.foot - band - 3 - (PLATES_TOP + STRIP_PAGE.first)) / STRIP_PAGE.row) + 1);
 /** How wide what to do may run before it wraps (v0.9 E478), mm; and a pick list line, after its count. */
@@ -490,43 +491,6 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
   const partRows = lines.map((l) => wrapWords(l.part, PART_W));
   const rows = lines.map((l, n) => [...partRows[n]!, ...l.do.flatMap((d) => wrapWords(d, DO_W - DO_IN))]);
   const rowsIn = (a: number, b: number) => rows.slice(a, b).reduce((t, r) => t + r.length, 0);
-  // Pages (v0.9 E578): two columns of rows each, as many as the room over the picture takes; a step kept whole in one
-  // column, the column ended short where it won't fit at its foot (ruled 08:25); a page broken early before a jumpered
-  // run that would cross it and fits on one.
-  const colRows = stripColRows(STRIP_BAND);
-  const runOf = (n: number) => {
-    const l = lines[n]!;
-    const j = jumpers.find((x) => pieceOfBlock(jumperSpan(ps.rs, x).blocks[0]?.id ?? "") === l.piece && !l.jumper);
-    if (!j) return 0;
-    const lastPiece = pieceOfBlock(jumperSpan(ps.rs, j).blocks.at(-1)?.id ?? "");
-    const last = lines.findIndex((q, k) => k >= n && q.jumper && q.piece === lastPiece);
-    return last < 0 ? 0 : rowsIn(n, last + 1);
-  };
-  const cuts: number[] = [0];
-  const place: { col: 0 | 1; at: number }[] = [];
-  let col: 0 | 1 = 0;
-  let used = 0;
-  const newPage = (n: number) => {
-    cuts.push(n);
-    col = 0;
-    used = 0;
-  };
-  for (let n = 0; n < lines.length; n++) {
-    const run = runOf(n);
-    const here = rows[n]!.length;
-    // What's left of the page, its first column's foot and the whole of its second where it's on the first.
-    const left = colRows - used + (col === 0 ? colRows : 0);
-    if ((used > 0 || col > 0) && run > 0 && run <= 2 * colRows && run > left) newPage(n);
-    else if (used > 0 && used + here > colRows) {
-      if (col === 0) {
-        col = 1;
-        used = 0;
-      } else newPage(n);
-    }
-    place.push({ col, at: used });
-    used += here;
-  }
-  cuts.push(lines.length);
   // The pick list by setup (v0.9 E413): its blocks as a fitter picks them, each setup a line in rail order (*12 ×
   // Fused / Feed-through, 2.5 mm², push-in, beige*), each with its markers and its end plates under it (v0.9 E579,
   // E575); then their fuses (no fuse holder since v0.9 E574: a block's holder is part of it); its brackets, their group
@@ -606,6 +570,45 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
     const note = b ? blockBuilderNotes(project, b).join("; ") : "";
     return { kind: PIC_KIND[p.fns[0] ?? "feed"], w: p.w, levels: p.fns.length, kinds: p.fns.map((f) => PIC_KIND[f]), tags, ...(p.colour !== "Be" ? { colour: p.colour } : {}), at, h: p.h, shapes: shapes[i]!, ...(ends ? { ends } : call ? { callout: call } : {}), ...(note ? { note } : {}) };
   };
+  // Pages (v0.9 E578): two columns of rows each, as many as the room over the picture takes; a step kept whole in one
+  // column, the column ended short where it won't fit at its foot (ruled 08:25); a page broken early before a jumpered
+  // run that would cross it and fits on one.
+  // Its picture laid out once (v0.9 E571): its band as tall as it takes, the columns over it as deep as that leaves.
+  const lay = picLayout({ pic: pieces.map((p, i) => pic(p, i, "now")), turned: !!ps.rs.turned }, STRIP_PAGE.pic);
+  const colRows = stripColRows(lay.h);
+  const runOf = (n: number) => {
+    const l = lines[n]!;
+    const j = jumpers.find((x) => pieceOfBlock(jumperSpan(ps.rs, x).blocks[0]?.id ?? "") === l.piece && !l.jumper);
+    if (!j) return 0;
+    const lastPiece = pieceOfBlock(jumperSpan(ps.rs, j).blocks.at(-1)?.id ?? "");
+    const last = lines.findIndex((q, k) => k >= n && q.jumper && q.piece === lastPiece);
+    return last < 0 ? 0 : rowsIn(n, last + 1);
+  };
+  const cuts: number[] = [0];
+  const place: { col: 0 | 1; at: number }[] = [];
+  let col: 0 | 1 = 0;
+  let used = 0;
+  const newPage = (n: number) => {
+    cuts.push(n);
+    col = 0;
+    used = 0;
+  };
+  for (let n = 0; n < lines.length; n++) {
+    const run = runOf(n);
+    const here = rows[n]!.length;
+    // What's left of the page, its first column's foot and the whole of its second where it's on the first.
+    const left = colRows - used + (col === 0 ? colRows : 0);
+    if ((used > 0 || col > 0) && run > 0 && run <= 2 * colRows && run > left) newPage(n);
+    else if (used > 0 && used + here > colRows) {
+      if (col === 0) {
+        col = 1;
+        used = 0;
+      } else newPage(n);
+    }
+    place.push({ col, at: used });
+    used += here;
+  }
+  cuts.push(lines.length);
   const out: StripStep[] = [];
   for (let c = 0; c + 1 < cuts.length; c++) {
     const from = cuts[c]!;
@@ -618,6 +621,7 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
     out.push({
       name: strip,
       ...(ps.rs.turned ? { turned: true as const } : {}),
+      band: lay.h,
       ...(c === 0 ? { pick: pick.map((q) => ({ ...q, rows: wrapWords(q.what, q.sub ? PICK_W - PICK_SUB : PICK_W) })) } : {}),
       lines: page.map((l, k) => ({ no: from + k + 1, marker: l.marker, part: l.part, do: l.do, what: `${l.part}${l.do.length ? `: ${l.do.join("; ")}` : ""}`, rows: rows[from + k]!, partRows: partRows[from + k]!.length, ...place[from + k]!, ...(l.jumper ? { jumper: true as const } : {}) })),
       pic: pieces.map((p, i) => pic(p, i, at(i))),

@@ -7,11 +7,12 @@
    * arrow, the way up it's fitted (E378), is drawn here as on screen.
    */
   import { CAP_HEIGHT, textWidth } from "../../core/textwidth";
-  import { blockLine, lowerFirst, noteCallouts } from "../../core/stripnums";
+  import { blockLine, lowerFirst } from "../../core/stripnums";
   import type { TermShape } from "../../core/termdraw";
   import { cornersIn, platePath } from "../../core/plateshape";
   import type { Project } from "../../core/model";
-  import { buildPack, cellLines, dimLevels, ovalCentres, placeNumbers, PACK_NO_R, PACK_ROW, RAIL_LIST, railColumns, DIM_GAP, DIM_STEP, type PackDim, type PackItem, type PackMark, type PackPage, type PackRow, type PackRun, type StripStep, STRIP_PAGE, STRIP_BAND, PICK_SUB, DO_IN } from "../../core/buildpack";
+  import { buildPack, cellLines, dimLevels, ovalCentres, placeNumbers, PACK_NO_R, PACK_ROW, RAIL_LIST, railColumns, DIM_GAP, DIM_STEP, type PackDim, type PackItem, type PackMark, type PackPage, type PackRow, type PackRun, type StripStep, STRIP_PAGE, PICK_SUB, DO_IN } from "../../core/buildpack";
+  import { PIC_BAND, PIC_CALL, PIC_NOTE, picLayout } from "../../core/strippic";
   import { INV } from "../../core/inventory";
   import { FINISH, thisPack, TOGETHER, type BondPicture } from "../../core/packend";
   import { exportDetails } from "../../core/titleblock";
@@ -70,13 +71,14 @@
   /** The picture's band (v0.9 E578): under the two columns, from their left edge to the page's right margin. */
   const STRIP_PIC = { x: STRIP_PAGE.pic.x, w: STRIP_PAGE.pic.w };
   /** Room at the band's left for the strip's tag (v0.9 E413, B), in line with the columns' start: its name and *field*, pointing to its field side. */
-  const STRIP_TAG = 20;
+  const STRIP_TAG = PIC_BAND.tag;
   /**
    * A strip page's band for its picture (v0.9 E413, E578): along the page's foot, under the fitting list's two columns,
-   * as tall as the core's paging left it (`STRIP_BAND`), drawn to scale both ways, a short strip's the larger for it.
+   * as tall as its picture takes at its scale (v0.9 E571), the columns over it as deep as that leaves.
    */
-  function stripBand(_pg: PackPage): { y: number; h: number } {
-    return { y: STRIP_PAGE.pic.foot - STRIP_BAND, h: STRIP_BAND };
+  function stripBand(pg: PackPage): { y: number; h: number } {
+    const h = pg.strip?.band ?? 0;
+    return { y: STRIP_PAGE.pic.foot - h, h };
   }
   function overFrame(area: { w: number; h: number }, top: number, foot: number): { x: number; y: number; k: number; top: number } {
     const y0 = top + LINE * 1.2;
@@ -100,75 +102,9 @@
     const jumped = lowerFirst(q.kinds.map((_, n) => st.jumpers.some((j) => i >= j.from && i <= j.to && level(j) === n)));
     return { size, bl: blockLine({ words, kinds: lowerFirst(q.kinds), along: Math.min(w, 4.5), jumped, deep: bandH }, size, true, textWidth), lvl };
   }
-  /** A strip picture's callouts (v0.9 E486, ruled 23:02): their text's size, the room either side, a leader's least. */
-  const CALL = { t: 2, gap: 0.8, lead: 2.5, row: 1.5 };
-  /**
-   * Its callouts over the strip (v0.9 E486): each block's number, and a bracket's the strip's name, written up a dashed
-   * leader from its top; staggered onto the next row up where its neighbour's would touch. `xs` and `k` are the
-   * picture's; each row's offset is from the strip's top, and `h` the room they take above it. **Under it** (v0.9 E492):
-   * a block of three or four connections has each connection's number at its own end, its field side's above and its
-   * panel side's below (a strip turned on its rail the other way about, v0.9 E479): their leaders from across the block,
-   * fanned out so their words stand side by side (`from` where a leader leaves the block, `x` where its words are).
-   */
-  function callouts(st: StripStep, xs: number[], k: number, under = false) {
-    const items: { i: number; x: number; from: number; row: number; text: string; len: number }[] = [];
-    const last: number[] = [];
-    const pitch = CALL.t + CALL.gap;
-    st.pic.forEach((q, i) => {
-      if (xs[i] === undefined) return;
-      const ends = q.ends ? ((st.turned ? !under : under) ? q.ends.panel : q.ends.field) : [];
-      const texts = q.ends ? ends : !under && q.callout ? [q.callout] : [];
-      const mid = xs[i]! + (q.w * k) / 2;
-      texts.forEach((text, n) => {
-        const from = xs[i]! + (q.w * k * (n + 1)) / (texts.length + 1);
-        const x = mid + (n - (texts.length - 1) / 2) * pitch;
-        let row = 0;
-        while (last[row] !== undefined && x - last[row]! < pitch - 1e-6) row++;
-        last[row] = x;
-        items.push({ i, x, from, row, text, len: textWidth(text, CALL.t) });
-      });
-    });
-    const rows = items.length ? Math.max(...items.map((c) => c.row)) + 1 : 0;
-    const rowAt: number[] = [];
-    let at = CALL.lead;
-    for (let r = 0; r < rows; r++) {
-      rowAt.push(at);
-      at += Math.max(0, ...items.filter((c) => c.row === r).map((c) => c.len)) + CALL.row;
-    }
-    return { items, rowAt, h: rows ? at : 0 };
-  }
-  /**
-   * The notes for the builder under the strip (v0.9 E554, as drafted): under its numbers there (v0.9 E492), each out
-   * from the foot of a dashed leader from its block, in blue; neighbours with the same note share it. `NOTE.t` is their
-   * words' size and `NOTE.row` a row's pitch, mm.
-   */
-  const NOTE = { t: 2, row: 2.9, lead: 0.9 };
-  function notesUnder(st: StripStep, xs: number[], k: number, cu: ReturnType<typeof callouts>) {
-    const laid = noteCallouts(st.pic, xs, k, { left: STRIP_PIC.x + STRIP_TAG, right: STRIP_PIC.x + STRIP_PIC.w }, NOTE.t, textWidth, (i) => cu.items.filter((c) => c.i === i).map((c) => c.x));
-    return { ...laid, h: laid.rows ? NOTE.lead + laid.rows * NOTE.row : 0 };
-  }
-  /** Room the callouts take over a strip drawn in a band `h` tall (v0.9 E486), worked out from where they'd fall; under it (v0.9 E492), its notes for the builder too (v0.9 E554). */
-  const calloutRoom = (st: StripStep, h: number, under = false) => {
-    const sp = stripPic(st, h);
-    const co = callouts(st, sp.xs, sp.k, under);
-    const notes = under ? notesUnder(st, sp.xs, sp.k, co).h : 0;
-    return Math.min(h * (under ? (notes ? 0.45 : 0.3) : 0.6), co.h + notes);
-  };
-  function stripPic(st: StripStep, bandH: number): { xs: number[]; k: number; w: number } {
-    const total = st.pic.reduce((a, q) => a + q.w, 0) || 1;
-    // To scale both ways (v0.9 E413): its pieces as the window draws them, as large as the band takes; a partition
-    // stands proud of it.
-    const tall = Math.max(1, ...st.pic.filter((q) => !q.partition).map((q) => q.h));
-    const k = Math.min(4, (STRIP_PIC.w - STRIP_TAG) / total, bandH / tall);
-    const w = total * k;
-    let x = STRIP_PIC.x + STRIP_TAG + (STRIP_PIC.w - STRIP_TAG - w) / 2;
-    const xs = st.pic.map((q) => {
-      const at = x;
-      x += q.w * k;
-      return at;
-    });
-    return { xs, k, w };
-  }
+  /** A strip picture's callouts (v0.9 E486; 3 mm since v0.9 E571) and its notes for the builder (v0.9 E554): the core's, which lays them out. */
+  const CALL = PIC_CALL;
+  const NOTE = PIC_NOTE;
 
   /** The drawing's place and scale, and each dimension's level. */
   function frame(pg: PackPage): { x: number; y: number; k: number; levels: number[] } | null {
@@ -965,19 +901,18 @@
              the core to its column (v0.9 E478), so nothing's cut short. -->
         {#each l.rows as row, k (k)}<text class="cell" class:b={k < l.partRows} class:todo={k >= l.partRows && !l.jumper} class:jump={l.jumper} x={x0 + STRIP_C.text + (k < l.partRows ? 0 : DO_IN)} y={y + k * STRIP_ROW}>{row}</text>{/each}
       {/each}
-      <!-- The strip across the foot: fitted on earlier pages grey, this page's solid, still to come outlined. -->
+      <!-- The strip along the foot, under the two columns: fitted on earlier pages grey, this page's solid, still to come
+           outlined. Laid out by the core (v0.9 E571): a third of full size, the next scale down only where it won't fit
+           the band's width; its callouts over it (v0.9 E486), its panel side's numbers and its notes under it (v0.9 E492,
+           E554), its band as tall as they take. -->
+      {@const lay = picLayout(st, STRIP_PAGE.pic)}
       {@const whole = stripBand(pg)}
-      <!-- Its callouts take the band's top (v0.9 E486), and its foot, under its rail, where a block of three or four
-           connections has its panel side's numbers (v0.9 E492); the strip's drawn in the rest. -->
-      {@const room = calloutRoom(st, whole.h)}
-      {@const under = calloutRoom(st, whole.h, true)}
-      {@const band = { y: whole.y + room, h: whole.h - room - (under ? under + 3 : 0) }}
-      {@const sp = stripPic(st, band.h)}
+      {@const sp = { xs: lay.xs, k: lay.k, w: lay.w }}
+      {@const band = { y: whole.y + lay.over, h: lay.tall * lay.k }}
       {@const py = band.y}
-      {@const co = callouts(st, sp.xs, sp.k)}
-      {@const cu = callouts(st, sp.xs, sp.k, true)}
-      {@const tallest = Math.max(1, ...st.pic.filter((q) => !q.partition).map((q) => q.h))}
-      {@const stripTop = py + band.h / 2 - (tallest * sp.k) / 2}
+      {@const co = lay.co}
+      {@const cu = lay.cu}
+      {@const stripTop = py}
       <defs>
         <!-- Green-yellow stripes for an earth block, in its own mm (v0.9 E413), as the window draws them. -->
         <pattern id="sp-gnye" width="2.4" height="2.4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -1001,23 +936,7 @@
             <!-- Its name on its end bracket's group marker (v0.9 E405), turned to read up it. -->
             <text class="sp-tag" x={x + w / 2} y={py + band.h / 2} transform="rotate(-90 {x + w / 2} {py + band.h / 2})" font-size={Math.min(T, w * 0.7)} text-anchor="middle" dominant-baseline="central">{st.name}</text>
           {/if}
-          {#if q.kinds.length}
-            <!-- Its numbers on one line along its middle (v0.9 E361), turned to read along it, its levels end to end, the
-                 lower first nearest its top (09:45), a short line between; a level's fuse or knife against its own number,
-                 the knife a blade along the block. -->
-            {@const pl = packLine(st, i, w, band.h)}
-            {@const size = pl.size}
-            {@const bl = pl.bl}
-            {@const cx = x + w / 2}
-            {@const cy = py + band.h / 2}
-            <!-- A level's fuse or knife is its face's, drawn under the line where it is (v0.9 E558). -->
-            {#if w > size * 0.9}
-              {#each bl.words as t, n (n)}
-                <text class="sp-tag" x={cx} y={cy + s1 * t.at} transform="rotate(-90 {cx} {cy + s1 * t.at})" font-size={size} text-anchor="middle" dominant-baseline="central">{t.text}</text>
-              {/each}
-              {#each bl.seps as sy, n (n)}<line class="sp-level" x1={cx - bl.sepHalf} y1={cy + s1 * sy} x2={cx + bl.sepHalf} y2={cy + s1 * sy} />{/each}
-            {/if}
-          {/if}
+          <!-- No numbers on its blocks' faces since v0.9 E571: too small to read at its scale; its callouts say them. -->
         </g>
       {/each}
       {#each st.jumpers as j, i (i)}
@@ -1049,7 +968,7 @@
       <!-- A block's note for the builder under all that (v0.9 E554), in blue: out from the foot of a dashed leader from
            its block, neighbours with the same note joined by a line to share it; faint as its piece is where it's fitted
            on another page. -->
-      {@const nu = notesUnder(st, sp.xs, sp.k, cu)}
+      {@const nu = lay.nu}
       {#each nu.items as c, n (n)}
         {@const at = st.pic.slice(c.first, c.last + 1).some((q) => q.at === "now") ? "now" : st.pic[c.first]!.at}
         {@const ny = py + band.h + 3 + cu.h + NOTE.lead + c.row * NOTE.row + NOTE.t / 2}
@@ -1062,6 +981,8 @@
           <text class="sp-nwords" x={c.anchor === "start" ? c.x + 0.4 : c.x - 0.4} y={ny} font-size={NOTE.t} text-anchor={c.anchor} dominant-baseline="central">{c.text}</text>
         </g>
       {/each}
+      <!-- Its scale as a scale is said (v0.9 E571, ruled 08:43), small in the picture's bottom right corner. -->
+      <text class="sp-scale" x={STRIP_PAGE.pic.x + STRIP_PAGE.pic.w} y={STRIP_PAGE.pic.foot - 1} text-anchor="end" font-size={PIC_BAND.scale} style:font-size="{PIC_BAND.scale}px">Scale 1:{lay.n}</text>
       <!-- Its tag at the band's left (v0.9 E413, B): its name and *field* over it, pointing up to its field side, as
            on the layouts. Every strip's since v0.9 E581, one with no field terminal too (its name alone before, and
            the plain up arrow any part has). -->
@@ -1361,6 +1282,9 @@
     fill: #1f5fa8;
   }
   /* A marker to pick up (v0.9 E578): its words in a pill, a dashed outline round them. */
+  .sp-scale {
+    fill: #333;
+  }
   .pill {
     fill: none;
     stroke: #000;

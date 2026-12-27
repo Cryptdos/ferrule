@@ -81,7 +81,8 @@ describe("v0.9 E554: the builder's note in the pack under its block", () => {
 
   test("the pack draws them under its numbers, in blue, out from dashed leaders", () => {
     const pack = readFileSync(new URL("../web/components/PackPrint.svelte", import.meta.url), "utf8");
-    expect(pack).toContain("{@const nu = notesUnder(st, sp.xs, sp.k, cu)}");
+    // Laid out in the core with the rest of its picture since v0.9 E571.
+    expect(pack).toContain("{@const nu = lay.nu}");
     expect(pack).toContain('<g class="sp-note {at}">');
     expect(pack).toMatch(/\.sp-nwords \{\s*font-family: inherit;\s*fill: #1f5fa8;/);
     expect(pack).toMatch(/\.sp-nleader \{\s*stroke: #1f5fa8;[^}]*stroke-dasharray/);

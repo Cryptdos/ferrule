@@ -35,11 +35,13 @@ describe("v0.9 E486: a callout over each block in a strip's picture", () => {
   });
   test("drawn up a thin dashed leader from the block's top, written along it, staggered onto the next row where neighbours' would touch", () => {
     const src = readFileSync(new URL("../web/components/PackPrint.svelte", import.meta.url), "utf8");
+    // Laid out in the core since v0.9 E571, which pages the list over the picture's band.
+    const core = readFileSync(new URL("./strippic.ts", import.meta.url), "utf8");
     // From across the block since v0.9 E492, where a block's connections each have one.
     expect(src).toContain(`<line class="sp-leader" x1={c.from}`);
     expect(src).toContain(`transform="rotate(-90 {c.x} {ty})"`);
-    expect(src).toContain("const pitch = CALL.t + CALL.gap;");
-    expect(src).toContain("while (last[row] !== undefined && x - last[row]! < pitch - 1e-6) row++;");
+    expect(core).toContain("const pitch = PIC_CALL.t + PIC_CALL.gap;");
+    expect(core).toContain("while (last[row] !== undefined && x - last[row]! < pitch - 1e-6) row++;");
     expect(src).toContain("stroke-dasharray: 0.8 0.6;");
   });
 });

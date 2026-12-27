@@ -33,9 +33,12 @@ describe("v0.9 E492: a block of three or four connections, each connection's num
   });
   test("drawn: the panel side's under the strip and its rail, down a dashed leader from the block's foot; fanned out from across it", () => {
     const src = readFileSync(new URL("../web/components/PackPrint.svelte", import.meta.url), "utf8");
-    expect(src).toContain("const ends = q.ends ? ((st.turned ? !under : under) ? q.ends.panel : q.ends.field) : [];");
-    expect(src).toContain("{@const cu = callouts(st, sp.xs, sp.k, true)}");
+    // Laid out in the core since v0.9 E571, which pages the list over the picture's band.
+    const core = readFileSync(new URL("./strippic.ts", import.meta.url), "utf8");
+    expect(core).toContain("const ends = q.ends ? ((turned ? !under : under) ? q.ends.panel : q.ends.field) : [];");
+    expect(core).toContain("const cu = picCallouts(st.pic, !!st.turned, xs, k, true);");
+    expect(src).toContain("{@const cu = lay.cu}");
     expect(src).toContain(`<line class="sp-leader" x1={c.from} y1={py + band.h / 2 + (q.h * sp.k) / 2} x2={c.x} y2={ty - 0.3} />`);
-    expect(src).toContain("const x = mid + (n - (texts.length - 1) / 2) * pitch;");
+    expect(core).toContain("const x = mid + (n - (texts.length - 1) / 2) * pitch;");
   });
 });

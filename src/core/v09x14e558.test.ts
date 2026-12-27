@@ -33,10 +33,10 @@ describe("v0.9 E558: a level's knife and fuse drawn as its face has them, on a l
     for (const h of heads(s)) expect(h.cy + h.r <= knife.y || h.cy - h.r >= knife.y + knife.h).toBe(true);
   });
   test("E361's marks go from Panel's canvas, the layouts and the pack: the line keeps its words, its lines and its jumpers", () => {
-    for (const f of ["GaLayer.svelte", "PackPrint.svelte"]) {
-      expect(web(f)).not.toContain("bl.marks");
-      expect(web(f)).toContain("bl.words");
-    }
+    for (const f of ["GaLayer.svelte", "PackPrint.svelte"]) expect(web(f)).not.toContain("bl.marks");
+    // The layouts keep the line's words; the pack's picture has none on its faces since v0.9 E571, its jumpers by it still.
+    expect(web("GaLayer.svelte")).toContain("bl.words");
+    expect(web("PackPrint.svelte")).toContain("pl.bl.jumps");
     expect(web("GaLayer.svelte")).not.toContain('class="lv-knife"');
     expect(web("PackPrint.svelte")).not.toContain('class="sp-knife"');
   });

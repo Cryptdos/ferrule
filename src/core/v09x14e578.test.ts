@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { buildKs01 } from "../bench/ks01";
-import { buildPack, STRIP_BAND, STRIP_PAGE, stripColRows, stripSteps } from "./buildpack";
+import { buildPack, STRIP_PAGE, stripColRows, stripSteps } from "./buildpack";
 import type { Project } from "./model";
 import { footOf } from "./packpages";
 import { placedStrips } from "./strips";
@@ -24,12 +24,13 @@ describe("v0.9 E578: a strip page, its fitting list in two columns over its pict
     expect(new Set(x30[0]!.strip!.lines.map((l) => l.col))).toEqual(new Set([0, 1]));
     const x0 = pages("X0").map((pg) => pg.strip!);
     const rows = x0.flatMap((s) => s.lines).reduce((a, l) => a + l.rows.length, 0);
-    expect(x0.length).toBe(Math.ceil(rows / (2 * stripColRows(STRIP_BAND))));
+    expect(x0.length).toBe(Math.ceil(rows / (2 * stripColRows(x0[0]!.band))));
   });
   test("a step kept whole in a column: where it won't fit at a column's foot, the column ends short and it starts the next", () => {
-    const n = stripColRows(STRIP_BAND);
     for (const ps of placedStrips(ks))
       for (const st of stripSteps(ks, ps)) {
+        // As deep as its picture's band leaves (v0.9 E571).
+        const n = stripColRows(st.band);
         let last: { col: number; end: number } = { col: 0, end: 0 };
         for (const l of st.lines) {
           expect(l.at + l.rows.length).toBeLessThanOrEqual(n);

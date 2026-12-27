@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { buildCp02 } from "../bench/cp02";
 import { buildKs01 } from "../bench/ks01";
-import { buildPack, STRIP_BAND, STRIP_PAGE, stripColRows } from "./buildpack";
+import { buildPack, STRIP_PAGE, stripColRows } from "./buildpack";
 import { footOf, listColumns, listRoom, listTall, LIST_HEAD, LIST_ROW, PACK_LINE, pageKey } from "./packpages";
 
 /** v0.9 E236: a box to tick by everything the pack says to do, 3 mm, starting its row. */
@@ -60,6 +60,6 @@ describe("v0.9 E236: a box starts every row of every step", () => {
   // the right, each on a 4.2 mm row, before).
   test("a strip's fitting list in two columns, each as many rows as its room takes, each on a 3.9 mm row", () => {
     expect(STRIP_PAGE.row).toBe(3.9);
-    for (const pack of Object.values(packs)) for (const pg of pack) for (const l of pg.strip?.lines ?? []) expect(l.at + l.rows.length).toBeLessThanOrEqual(stripColRows(STRIP_BAND));
+    for (const pack of Object.values(packs)) for (const pg of pack) for (const l of pg.strip?.lines ?? []) expect(l.at + l.rows.length).toBeLessThanOrEqual(stripColRows(pg.strip!.band));
   });
 });
