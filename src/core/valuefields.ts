@@ -42,6 +42,11 @@ export interface ValueFields {
   read?: (cells: readonly string[]) => Record<string, string> | string;
 }
 
+/** A row's value of several as a grid holds it (v0.9 E568): what it's made of, and how it's saved back, as one change. */
+export interface HeldFields extends ValueFields {
+  save: (values: FieldValues) => void;
+}
+
 /** Its fields shown with these values. */
 export const shownFields = (vf: Pick<ValueFields, "fields">, values: FieldValues): ValueField[] => vf.fields.filter((f) => !f.shows || f.shows(values));
 

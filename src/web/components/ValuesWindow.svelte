@@ -1,9 +1,5 @@
 <script lang="ts" module>
-  import type { FieldValues, ValueFields } from "../../core/valuefields";
-  /** A row's value of several held by its cell (v0.9 E568): what it's made of, and how it's saved back, as one change. */
-  export interface HeldFields extends ValueFields {
-    save: (values: FieldValues) => void;
-  }
+  export type { HeldFields } from "../../core/valuefields";
 </script>
 
 <script lang="ts">
@@ -18,7 +14,7 @@
    * typed into the cell where one opened it.
    */
   import type { GridRow } from "../../core/grid";
-  import { fieldFaults, firstFault, shownFields } from "../../core/valuefields";
+  import { fieldFaults, firstFault, shownFields, type HeldFields } from "../../core/valuefields";
   import Icon from "./Icon.svelte";
   import Modal from "./Modal.svelte";
   import PropGrid from "./PropGrid.svelte";

@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import type { HeldFields } from "./ValuesWindow.svelte";
+  import type { HeldFields } from "../../core/valuefields";
   /** A cell as a grid draws it (v0.9 E419's, the one grid: §2a). */
   export interface GCell {
     text: string;

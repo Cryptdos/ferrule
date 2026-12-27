@@ -6,6 +6,8 @@
  * and □ from elsewhere, small and faint at the right; several picked, *(mixed)* where they differ.
  */
 
+import type { HeldFields, ValueFields } from "./valuefields";
+
 /** One choice of a drop-down, a few buttons, a bar's steps or a swatch list. */
 export interface GridOption {
   value: string;
@@ -69,7 +71,14 @@ export type GridEditor =
    * A window's own editor, held in the row where no simple one can (a selector's positions table, a part's device
    * picker, v0.9 E414, E415): the grid draws the caller's, in the value's place or, `wide`, across the row under its label.
    */
-  | { kind: "held"; wide?: boolean };
+  | { kind: "held"; wide?: boolean }
+  /**
+   * A value made of several (v0.9 E568, E570): its words shown, set in the grid's *Values* window, opened by a click,
+   * Enter or a key typed (that key in its first box); cells pasted on it fill its fields in order. Saved by its own
+   * `save` where it has one, else as its words joined, the row's change as any row's (so several picked take it). A
+   * device's cut-out.
+   */
+  | { kind: "fields"; fields: ValueFields & { save?: HeldFields["save"] }; placeholder?: string };
 
 /** A picture in a pictures editor: what it's called, and what draws it. */
 export interface GridPicture {

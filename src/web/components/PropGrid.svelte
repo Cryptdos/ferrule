@@ -16,6 +16,7 @@
   import { keepIn, popAt } from "../popat";
   import { portal } from "../portal";
   import { dismiss } from "../dismiss";
+  import { readCells, splitCells, type HeldFields, type ValueFields } from "../../core/valuefields";
 
   let {
     rows,
@@ -118,6 +119,27 @@
   const resettable = (r: GridRow) => r.from === "here" && !!onreset && (canReset?.(r) ?? true);
   /** A choice refused, with why (an option greyed, tried by a bar's step that can't be greyed): shown in the foot. */
   let refused = $state<{ id: string; why: string } | null>(null);
+  /**
+   * A value of several open in its Values window (v0.9 E568, E570), the one the grid shares with the table's, and a key
+   * typed on its row that opened it. The window's loaded when it's first wanted (it draws a property grid itself).
+   */
+  let valuesAt: { fields: HeldFields; start?: string; id: string } | null = $state(null);
+  const valuesWindow = () => import("./ValuesWindow.svelte");
+  /** Its value saved: by its own `save`, else its words joined as the row's change, as any row's. */
+  const held = (r: GridRow, f: ValueFields & { save?: HeldFields["save"] }): HeldFields => ({ ...f, save: f.save ?? ((v) => onchange(r.id, f.join(v))) });
+  function openValues(r: GridRow, f: ValueFields & { save?: HeldFields["save"] }, start?: string) {
+    picked = r.id;
+    refused = null;
+    valuesAt = { fields: held(r, f), id: r.id, ...(start !== undefined ? { start } : {}) };
+  }
+  /** Cells pasted on a value of several (v0.9 E570): its fields filled in order, saved as one change; else why not, in the pane. */
+  function pasteFields(r: GridRow, f: ValueFields & { save?: HeldFields["save"] }, text: string) {
+    picked = r.id;
+    const got = readCells(f, splitCells(text));
+    if (typeof got === "string") return void (refused = { id: r.id, why: got });
+    refused = null;
+    held(r, f).save(got);
+  }
   const optionsOf = (r: GridRow): GridOption[] => ("options" in r.editor ? r.editor.options : []);
   /**
    * A right-click on a property (v0.9 E557): E528's menu cut to what a property takes, the same in every property grid:
@@ -351,6 +373,30 @@
       />
       <span class="stepv">{sliding?.id === r.id ? (e.options[sliding.at]?.label ?? "") : r.mixed ? "(mixed)" : optionLabel(r)}</span>
     </span>
+  {:else if e.kind === "fields"}
+    <!-- A value of several (v0.9 E568, E570): its words, set in its Values window, opened by a click, Enter or F2, or a key
+         typed, that key in its first box; cells pasted on it fill its fields in order. Never typed in as words. -->
+    <button
+      type="button"
+      class="fieldsbtn"
+      class:none={!r.value}
+      title={r.value ? `${r.value}: set in its Values window` : "Set in its Values window"}
+      aria-label={r.label}
+      aria-haspopup="dialog"
+      onfocus={() => (picked = r.id)}
+      onclick={() => openValues(r, e.fields)}
+      onkeydown={(ev) => {
+        if (ev.key === "F2") return void (ev.preventDefault(), openValues(r, e.fields));
+        if (ev.key.length === 1 && ev.key !== " " && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+          ev.preventDefault();
+          openValues(r, e.fields, ev.key);
+        }
+      }}
+      onpaste={(ev) => {
+        ev.preventDefault();
+        pasteFields(r, e.fields, ev.clipboardData?.getData("text/plain") ?? "");
+      }}><span class="fv">{r.shown ?? (r.value || e.placeholder || "")}</span><span class="fdots" aria-hidden="true">…</span></button
+    >
   {:else if e.kind === "link"}
     <button type="button" class="link" title={r.shown ?? r.value} onfocus={() => (picked = r.id)} onclick={() => ((picked = r.id), onlink?.(e.to))}>{r.shown ?? r.value}{e.act ? "" : " ↗"}</button>
   {:else if e.kind === "notes"}
@@ -489,6 +535,11 @@
     {/if}
   </div>
 </div>
+{#if valuesAt}
+  {#await valuesWindow() then m}
+    <m.default fields={valuesAt.fields} start={valuesAt.start} onclose={() => (valuesAt = null)} />
+  {/await}
+{/if}
 {#if menuAt && menuItems.length}
   <!-- A property's right-click menu (v0.9 E557): Copy, Paste where it can be set, Reset where it can go back. -->
   <ContextMenu at={menuAt} items={menuItems} onclose={() => (menuAt = null)} />
@@ -562,6 +613,40 @@
   .cat {
     cursor: pointer;
     user-select: none;
+  }
+  /* A value of several (v0.9 E568, E570): its words in a box as a combo's, a … at its right for its Values window. */
+  .fieldsbtn {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    height: 22px;
+    padding: 0 6px;
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+    background: var(--field);
+    color: var(--text);
+    font-size: 12px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .fieldsbtn.none .fv {
+    color: var(--text-3);
+  }
+  .fieldsbtn .fv {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .fieldsbtn .fdots {
+    flex: none;
+    color: var(--text-3);
+  }
+  .fieldsbtn:hover,
+  .fieldsbtn:focus-visible {
+    border-color: var(--accent);
   }
   /* A category's own action (v0.9 E432), at its heading's right: drawn as the grid's links are, no box (v0.9 E569). */
   .cact {

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { MODELS_3D, MOUNTINGS, MOUNTING_NAMES, hasFront, noShaft } from "../../core/devices";
+  import { MODELS_3D, MOUNTINGS, MOUNTING_NAMES, cutoutFields, hasFront, noShaft } from "../../core/devices";
   import type { Snippet } from "svelte";
   import { deviceChips, goesThrough, kindDrives, kindSection, type Drive } from "../../core/drives";
   import { positionCode } from "../../core/symbols";
@@ -475,7 +475,9 @@
       const door = d.kind === "lamp" || d.kind === "pushbutton" || d.kind === "selector";
       if (door) {
         // Its door cut-out (v0.8 E297): set, every door device given it takes it; empty, each one's own or 22.3 round.
-        add({ id: "cutout", category: c, label: "Door cut-out", value: d.cutout ?? "", editor: { kind: "combo", options: listOf("cutout"), placeholder: "22.3, or 92 x 92" }, why: "Set, every door device given this device has this cut-out on the door, in details, the label plates export and Check, read only in Panel. Empty, each one's own stands (22.3 round to start)", ...(set(d.cutout) ? { from: "here" } : {}) });
+        // Set in its Values window since v0.9 E570: Shape, then Diameter, or Width and Height, shown joined as it's kept.
+        const dc = cutoutFields(d.cutout, true);
+        add({ id: "cutout", category: c, label: "Door cut-out", value: dc.join(dc.values), editor: { kind: "fields", fields: dc, placeholder: "Not set: each one's own" }, why: "Set, every door device given this device has this cut-out on the door, in details, the label plates export and Check, read only in Panel. Empty, each one's own stands (22.3 round to start)", ...(set(d.cutout) ? { from: "here" } : {}) });
         // Its own legend plate (v0.8 E377): its face its width and height; its words on its face, and no plate made for it.
         add({ id: "ownPlate", category: c, label: "Has its own legend plate", value: d.ownPlate ? "1" : "0", editor: { kind: "tick" }, why: "Ticked: it comes with its own legend plate, its width and height its face. Its words are drawn on its face, nothing is added round it, and no plate is made for it in the export", ...(d.ownPlate ? { from: "here" } : {}) });
         add({ id: "mountingDoor", category: c, label: "Mounting", value: "Door", editor: { kind: "read" }, why: "A lamp, push button or selector is a door device by its part" });
@@ -484,7 +486,9 @@
         // through (v0.9 E441: not a relay's): plant, an isolator, a socket, a panel switch, any kind, or one offered for a door;
         // one set before on anything else stays, warned.
         const through = !d.kind || ["plant", "isolator", "plugSocket", "panelSwitch"].includes(d.kind) || (d.mounting ?? []).includes("door");
-        if (through || set(d.cutout)) add({ id: "cutout", category: c, label: "Cut-out", ...(through ? {} : { warn: true, hint: `A ${kindName(d).toLowerCase()} doesn't go through a door or a side: kept from before` }), value: d.cutout ?? "", editor: { kind: "combo", options: listOf("cutout"), placeholder: "22.5, or 92 x 92" }, why: "Set, a part of it through a door or a side has this cut-out, drawn inside its face and read by the label plates, the pack and Check; for an isolator, its door handle's. Empty, none: Check says so where it's through a door or a side", ...(set(d.cutout) ? { from: "here" } : {}) });
+        // Set in its Values window since v0.9 E570, as a door device's is.
+        const oc = cutoutFields(d.cutout, false);
+        if (through || set(d.cutout)) add({ id: "cutout", category: c, label: "Cut-out", ...(through ? {} : { warn: true, hint: `A ${kindName(d).toLowerCase()} doesn't go through a door or a side: kept from before` }), value: oc.join(oc.values), editor: { kind: "fields", fields: oc, placeholder: "Not set" }, why: "Set, a part of it through a door or a side has this cut-out, drawn inside its face and read by the label plates, the pack and Check; for an isolator, its door handle's. Empty, none: Check says so where it's through a door or a side", ...(set(d.cutout) ? { from: "here" } : {}) });
         // How it can be mounted (v0.9 E3, ticks): placed one of the ways ticked; with more than one, where it's put.
         const mWhy = "DIN rail: placed on a rail, turned on an upright one. Backplate: screwed down where it's put, clear of rails. Door: offered for a door. None ticked: placed as before";
         add({
