@@ -87,6 +87,7 @@
   import { drivenText, partDiffers, partDriven } from "../../core/drives";
   import SheetProps from "./SheetProps.svelte";
   import PropGrid from "./PropGrid.svelte";
+  import CheckDot from "./CheckDot.svelte";
   import { withChecks, type GridOption, type GridRow } from "../../core/grid";
   import type { Element } from "../../core/model";
   import { chooserFor, deviceSets, letterKey, paramKeyOf, paramRows, paramValue, sharedRows } from "../../core/partpage";
@@ -1186,6 +1187,8 @@
     {@const at = whereOf(one)}
     <div class="phead">
       <h3 title={partName(one)}>{partName(one)}</h3>
+      <!-- What Check has about it (v0.9 E495): E468's dot with how many; clicked, its findings, each ↗ to it in Check. -->
+      <CheckDot {editor} ids={[one.id]} />
       <!-- Delete beside the head (v0.9 E432, ruled 15:51): it isn't a property. Del still deletes. -->
       <button type="button" class="icon-btn danger del" title="Delete {partName(one)}{segs.length ? ` and ${segs.length === 1 ? "the wire" : `the ${segs.length} wires`} picked with it` : ""} (Del)" aria-label="Delete" onclick={removePicked}><Icon name="trash" size={15} /></button>
     </div>
@@ -1264,6 +1267,7 @@
     {@const picked = [sel.length ? `${sel.length} part${sel.length === 1 ? "" : "s"}` : "", segs.length ? `${segs.length} wire${segs.length === 1 ? "" : "s"}` : ""].filter(Boolean).join(", ")}
     <div class="phead">
       <h3 title="{picked} selected">{picked} selected</h3>
+      <CheckDot {editor} ids={[...sel.map((e) => e.id), ...segs.map((x) => x.id)]} />
       <!-- Delete beside the head, as for one (v0.9 E432). Del still deletes. -->
       {#if sel.length}<button type="button" class="icon-btn danger del" title="Delete the {picked} (Del)" aria-label="Delete" onclick={removePicked}><Icon name="trash" size={15} /></button>{/if}
     </div>

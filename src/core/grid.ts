@@ -147,6 +147,15 @@ export function withChecks(rows: GridRow[], findings: readonly { level: "error" 
   return rows.map(mark);
 }
 
+/**
+ * What Check has about what's picked (v0.9 E495): each error and warning on one of `ids`, the errors first; information
+ * isn't counted, as E468's marks don't count it. Properties' head shows it as a dot with how many.
+ */
+export function findingsAbout<F extends { level: "error" | "warning" | "info"; ids: string[] }>(findings: readonly F[], ids: readonly string[]): F[] {
+  const on = findings.filter((f) => f.level !== "info" && f.ids.some((i) => ids.includes(i)));
+  return [...on.filter((f) => f.level === "error"), ...on.filter((f) => f.level !== "error")];
+}
+
 /** A category's heading: its name, and a note at its right (*the strip's*, *0V 4*). */
 export interface GridCategory {
   name: string;

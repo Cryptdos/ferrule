@@ -6,7 +6,7 @@
   import type { Editor } from "../editor.svelte";
   import { saveSettings, settings } from "../settings.svelte";
   import Modal from "./Modal.svelte";
-  import { onDestroy } from "svelte";
+  import { onDestroy, tick } from "svelte";
 
   let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
   /** In Design (v0.9 E41: a window there as everywhere), a finding about a plant or a point shows it in Design's view. */
@@ -114,10 +114,29 @@
   };
   /** Its kinds opened (v0.9 E469, P24): every one folded as the window opens, its counts showing. */
   const open = new Opened();
+  /**
+   * A finding asked for from Properties' ↗ (v0.9 E495): everything shown, its heading opened, it lit and scrolled to;
+   * taken once, so the window then works as ever.
+   */
+  let focus = $state("");
+  $effect(() => {
+    const k = editor.checkFocus;
+    if (!k) return;
+    const f = every.find((x) => findingKey(x) === k);
+    editor.checkFocus = null;
+    if (!f) return;
+    q = "";
+    kind = "all";
+    only = "";
+    if (f.level === "info" && settings.hideInfo) return;
+    open.open(keyOf(f));
+    focus = k;
+    void tick().then(() => document.querySelector(".ck li.focus")?.scrollIntoView({ block: "center" }));
+  });
 </script>
 
 {#snippet row(f: Finding)}
-      <li class={f.level}>
+      <li class={f.level} class:focus={focus === findingKey(f)}>
     <span class="lvl">{f.level}</span>
     <span class="msg">{f.message}</span>
     {#if f.confirm}
@@ -399,6 +418,11 @@
   }
   .msg {
     flex: 1;
+  }
+  /* The finding asked for from Properties' ↗ (v0.9 E495), lit. */
+  li.focus {
+    background: var(--picked);
+    outline: 1px solid var(--accent);
   }
   .lvl {
     font-size: 11px;

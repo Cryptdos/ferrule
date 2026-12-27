@@ -426,6 +426,13 @@ export class Editor {
       { tone: "error", heading: fresh.length === 1 ? "New error" : `${fresh.length} new errors`, ...(sheet ? { sheet: `Sheet ${sheet}` } : {}), timed: true },
     );
   }
+  /** A finding to show when the Check window opens (v0.9 E495): its key, taken as the window shows it. */
+  checkFocus: string | null = $state(null);
+  /** A finding's ↗ in Properties (v0.9 E495): the Check window opened on it, its heading open and it lit. */
+  showInCheck(f: Finding): void {
+    this.checkFocus = findingKey(f);
+    this.open.checks = true;
+  }
   /** The Check window closed (v0.8 E242): what it showed under *New* goes to its groups. */
   checksClosed(): void {
     this.seenFindings = new Set(this.findings.map(findingKey));

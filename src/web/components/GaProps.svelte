@@ -7,6 +7,7 @@
   import { gaItemName, gaTurn } from "../../core/ga";
   import FieldInput from "./FieldInput.svelte";
   import PropGrid from "./PropGrid.svelte";
+  import CheckDot from "./CheckDot.svelte";
   import Icon from "./Icon.svelte";
   import { gridMerged, type GridOption, type GridRow, withChecks } from "../../core/grid";
   import { chooserFor } from "../../core/partpage";
@@ -675,6 +676,8 @@
     {@const title = headOf(one)}
     <div class="phead">
       <h3 title={title}>{title}</h3>
+      <!-- What Check has about it (v0.9 E495), as in Draft's Properties. -->
+      <CheckDot {editor} ids={[one.id]} />
       <!-- Delete beside the head (v0.9 E432): it isn't a property. Del still deletes. -->
       <button type="button" class="danger del" title="Delete {title} (Del)" aria-label="Delete" onclick={() => { editor.apply((p) => deleteGaItems(p, ip.id, [one.id])); editor.selection = []; }}><Icon name="trash" size={15} /></button>
     </div>
@@ -684,6 +687,7 @@
   {:else if items.length > 1}
     <div class="phead">
       <h3>{items.length} items</h3>
+      <CheckDot {editor} ids={items.map((i) => i.id)} />
       <!-- Delete beside the head, as for one (v0.9 E432). Del still deletes. -->
       <button type="button" class="danger del" title="Delete the {items.length} items (Del)" aria-label="Delete" onclick={() => { const ids = items.map((i) => i.id); editor.apply((p) => deleteGaItems(p, ip.id, ids)); editor.selection = []; }}><Icon name="trash" size={15} /></button>
     </div>
