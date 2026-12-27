@@ -1814,7 +1814,45 @@ export function syncDetailFrames(project: Project): boolean {
       changed = true;
     }
   }
+  // Views are frames too: each surface's labels follow its first view's scale (v0.9 E534).
+  if (syncSurfaceScales(project)) changed = true;
   return changed;
+}
+
+/**
+ * A surface's own labels sized for its first view's scale (v0.9 E534, as drafted, turning round v0.9 E12's *a surface's
+ * scale is its notes' and the views' of it*, set by hand as *Scale on paper*): its scale is the scale of the first view
+ * of it on a layout sheet, in sheet order and on a sheet in its items' order; with none, it keeps the one it has (the
+ * largest that fits, worked out again as its size changes, v0.9 E231). A view keeps its own scale, chosen as it's
+ * placed. Returns whether anything changed.
+ */
+export function syncSurfaceScales(project: Project): boolean {
+  const first = new Map<string, number>();
+  for (const pg of project.pages) {
+    if (!pg.ga || pg.surface) continue;
+    for (const it of pg.gaItems ?? []) if (isView(it) && it.zoom && it.zoom > 0 && !first.has(it.surface!)) first.set(it.surface!, Math.round((1 / it.zoom) * 1e6) / 1e6);
+  }
+  let changed = false;
+  for (const s of project.pages) {
+    const n = s.surface && s.ga ? first.get(s.id) : undefined;
+    if (n === undefined || Math.abs(s.ga!.scale - n) < 1e-9) continue;
+    s.ga!.scale = n;
+    changed = true;
+  }
+  return changed;
+}
+
+/**
+ * The largest scale a view of a surface fits a layout sheet at (v0.9 E534: a view's scale is chosen as it's placed, the
+ * largest that fits to start, as a detail's is, LA-47): from the layout scales and its own, its caption under it, 5 mm
+ * clear round it; the smallest where none fits. `turned`, its size a quarter turn round.
+ */
+export function fitViewScale(project: Project, surface: Page, turned = false): number {
+  const r = viewRect(project, surface);
+  const [w, h] = turned ? [r.h, r.w] : [r.w, r.h];
+  const s = detailSpace();
+  const scales = viewScales(surface);
+  return scales.find((n) => w / n <= s.w - 10 && h / n + CAPTION_MM <= s.h - 10) ?? scales[scales.length - 1]!;
 }
 
 /**

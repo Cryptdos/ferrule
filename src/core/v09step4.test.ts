@@ -163,8 +163,8 @@ describe("v0.9 E4: a panel's sides, and its depth", () => {
     // In Panel data's Enclosure row since v0.9 E457.
     const pw = src("web/components/PanelWindow.svelte");
     expect(pw).toContain("setPanelSize(p, { d: Number(e.currentTarget.value) })");
-    const gp = src("web/components/GaProps.svelte");
-    expect(gp).toContain("Seen from outside, the front of the panel is at its");
+    // How a side is seen is on its drawing; its settings, which said it too, went with Panel's *Properties* (v0.9 E534).
+    expect(src("web/components/GaProps.svelte")).not.toContain("Seen from outside, the front of the panel is at its");
     expect(src("web/components/GaLayer.svelte")).toContain("RIGHT SIDE, FROM OUTSIDE");
     expect(src("core/panel.ts")).toContain('"side-left": "Left side", "side-right": "Right side"');
   });

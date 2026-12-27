@@ -7,8 +7,8 @@
    */
   import { addPanelDataRow, movePanelDataRow, type PanelDataRow, type PanelSet } from "../../core/annotations";
   import { LOCK_KEYS } from "../../core/doorlock";
-  import { layoutRules } from "../../core/ga";
-  import { setCanopy, setGlandPlates, setLayoutRules, setPanelFrame, setPanelSet, setPanelSize, setStandoff, setTermFigure } from "../../core/ops";
+  import { gaSizes, layoutRules } from "../../core/ga";
+  import { setCanopy, setGaSize, setGlandPlates, setLayoutRules, setPanelFrame, setPanelSet, setPanelSize, setStandoff, setTermFigure } from "../../core/ops";
   import { panelRows } from "../../core/panelrows";
   import { glandSide } from "../../core/forshow";
   import { BACKPLATE_OFF, type GlandSide } from "../../core/model";
@@ -31,6 +31,8 @@
 
   const num = (v: string) => Number(v);
   const lr = $derived(layoutRules(editor.project));
+  /** The size each kind of part is drawn at with no device (v0.9 E534: from a surface's Properties, gone with Panel's button). */
+  const sizes = $derived(gaSizes(editor.project));
   const tf = $derived(termFigures(editor.project));
   /** A figure of the terminal table typed over (v0.9 E399), or Ferrule's again where it's emptied. */
   function setFigure(key: "width" | "fusedWidth" | "height" | "bracket" | "plate" | "partition" | "tolerance", v: string, at?: { connection: TermConnection; col: string }) {
@@ -82,6 +84,23 @@
             <label title="Marks nearer than this to one another go on another pass of a mark-out or a drill step (v0.9 E109), so each figure is plainly its mark's">Mark-out spacing (mm)<input type="number" min="1" step="1" value={lr.markSpacing} onchange={(e) => editor.apply((p) => setLayoutRules(p, { markSpacing: e.currentTarget.value === "" ? null : num(e.currentTarget.value) }))} /></label>
           </div>
           <p class="hint">A device's clearances above and below it are <em>Room from trunking</em> until its own are set on its device (<em>Clear above</em>, <em>below</em>).</p>
+        </div>
+        <!-- Generic sizes (v0.9 E534, ruled 23:33 on mock-up 05): under the rules, where a surface's Properties had them. -->
+        <div class="card gsizes">
+          <div class="chead"><strong>Generic sizes</strong><span class="q" title="The size each kind of part is drawn at on the panel while it has no device: a device's own size takes over once one's picked">?</span></div>
+          <table class="ttable">
+            <thead><tr><th>Part</th><th>W (mm)</th><th>H (mm)</th></tr></thead>
+            <tbody>
+              {#each Object.entries(sizes) as [k, v] (k)}
+                <tr>
+                  <th title={k}>{v.label}</th>
+                  <td><input type="number" step="0.5" value={v.w} aria-label="{v.label}, width" onchange={(e) => editor.apply((p) => setGaSize(p, k, { w: num(e.currentTarget.value) }))} /></td>
+                  <td><input type="number" step="0.5" value={v.h} aria-label="{v.label}, height" onchange={(e) => editor.apply((p) => setGaSize(p, k, { h: num(e.currentTarget.value) }))} /></td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+          <p class="hint">For this project, for parts with no device picked: parts already placed keep their size.</p>
         </div>
         <!-- The terminal table (v0.9 E399): the figures a strip's laid out to, typed over as the rules above are (V3), and
              the common stacks each connection comes in, from the sweep, read only. Generic: no maker's name or code (R45). -->
@@ -285,8 +304,9 @@
     gap: 8px 14px;
     padding: 10px;
   }
-  /* The terminal table (v0.9 E399): a figure a column, compact; one typed over is bold. */
-  .terms {
+  /* The terminal table (v0.9 E399): a figure a column, compact; one typed over is bold. Generic sizes (v0.9 E534) the same. */
+  .terms,
+  .gsizes {
     margin-top: 10px;
   }
   .ttable {

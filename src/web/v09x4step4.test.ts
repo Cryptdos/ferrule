@@ -26,7 +26,8 @@ describe("v0.9 E100: Annotate picked on a panel surface goes to a sheet", () => 
 
 test("v0.9 E97: the surface's properties have a button on the bar, and a double-click on a part opens its own, folded away or not", () => {
   const ev = read("components/EditorView.svelte");
-  expect(ev).toContain('label="Properties" active={gaSelected || editor.sheetSettings}');
+  // The button went with v0.9 E534: picking a part opens its Properties, a surface's own settings are the Panel window's.
+  expect(ev).not.toContain('label="Properties" active={gaSelected || editor.sheetSettings}');
   expect(ev).toContain("ask={editor.propsAsk}");
   expect(read("components/Canvas.svelte")).toContain('if (editor.onLayout && editor.selection.length) editor.propsAsk++;');
   expect(read("components/FloatBox.svelte")).toContain("if (ask) min = false;");

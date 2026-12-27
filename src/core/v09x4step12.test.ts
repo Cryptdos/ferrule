@@ -280,7 +280,8 @@ describe("E90: the Panel window's first page", () => {
   });
   test("the door's settings point to it; no columns typed there", () => {
     const g = src("GaProps.svelte");
-    expect(g).toContain("split, merged and hinged in the Panel window");
+    // The surface's settings went with Panel's *Properties* (v0.9 E534): what's left says where they're set.
+    expect(g).toContain("its size, its doors and its plate are set in the Panel window");
     expect(g).not.toContain("Columns of doors…");
   });
 });

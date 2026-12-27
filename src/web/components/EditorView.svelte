@@ -983,10 +983,9 @@
         <LabelButton icon="place" label="Place parts…" active={!!open.place} onclick={() => toggle("place")} title="Parts from the schematic not on the panel yet: pick one, then click where it goes" />
         <!-- The Terminals window (v0.9 E400): the picked rail's strips, else the first rail with one, as a table. -->
         <LabelButton icon="terminals" label="Terminals…" active={!!open.strips} onclick={openTerminals} title="A rail's terminal strips as a table, the one place they're edited, with the rail under it in 2D and 3D: the picked rail's, else the first with a strip" />
-        {#if editor.page.surface}
-          <!-- The surface's own (v0.9 E97): nothing opened them on the panel's canvas, where a surface has no row in Sheets. -->
-          <LabelButton icon="gear" label="Properties" active={gaSelected || editor.sheetSettings} onclick={() => (gaSelected || editor.sheetSettings ? closeProps() : ((editor.sheetSettings = true), editor.propsAsk++))} title="What's picked, or with nothing picked the surface itself: its size, its scale on paper, whether it's locked in place" />
-        {/if}
+        <!-- No *Properties* here (v0.9 E534, turning round v0.9 E97): picking a part, a rail or a strip opens its own; a
+             surface's size, doors and plate are the Panel window's, its generic sizes its Rules of thumb', a view's scale
+             chosen as it's placed, and its lock the padlock by its name. -->
         <!-- The panel's PDFs in one menu (v0.9 E427, ruled 25 Dec 2026, 08:45: one button, a drop-down, *Export*): its label
              plates (v0.8 E4), its layouts (v0.9 E1) and its build pack (v0.8 E383), each as its button did. -->
         <MenuButton icon="pdf" label="Export ▾" title={exporting ? "Exporting…" : "The panel's PDFs: its label plates, its layouts or its build pack"} items={EXPORTS} onpick={exportPick} />

@@ -2536,7 +2536,13 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   for (const it of platesSheet.gaItems!) it.y += 500;
   doorFront.gaItems!.push(...platesSheet.gaItems!);
   p.pages = p.pages.filter((x) => x !== platesSheet);
-  for (const s of p.pages) if (s.surface && s.ga!.view !== "bottom" && s.ga!.view !== "top") s.ga!.scale = 7.5;
+  // Its surfaces at 1:7.5 but the top and the bottom, each view of one that was at its scale going with it: a surface's
+  // labels follow its first view's scale (v0.9 E534), so its views say what it's drawn at.
+  for (const s of p.pages) {
+    if (!s.surface || s.ga!.view === "bottom" || s.ga!.view === "top") continue;
+    for (const v of p.pages.flatMap((x) => x.gaItems ?? [])) if (v.surface === s.id && v.zoom && Math.abs(v.zoom - 1 / s.ga!.scale) < 1e-9) v.zoom = 1 / 7.5;
+    s.ga!.scale = 7.5;
+  }
   const platesDetail = addGaItem(p, doorFront.id, { kind: "detail", x: 5, y: 505, w: 890, h: 530, text: "LABEL PLATES" });
   addGaItem(p, platesLayout.id, { kind: "frame", detail: platesDetail.id, x: 0, y: 0, w: 1, h: 1, zoom: 0.2 });
   // v0.9 E150: the bottom, a gland plate: three glands through it, each a device with a cut-out, and a supply standing on

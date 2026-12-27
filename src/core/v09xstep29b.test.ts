@@ -56,7 +56,8 @@ describe("v0.9 E12: Arrange as net, a surface locked in place, the door edited f
   test("the bar's Arrange as net, Locked in place in a surface's settings, its name says it's locked", () => {
     // Under *Net* in the views' menu since v0.9 E429, offered on Net alone.
     expect(src("web/components/EditorView.svelte")).toContain('{ key: "arrange", label: "Arrange as net", hint: ARRANGE_HINT, indent: true, off: editor.panelView === "net" ? undefined :');
-    expect(src("web/components/GaProps.svelte")).toContain("Locked in place</label>");
+    // The padlock alone since v0.9 E534: the surface's settings, and their tick, went with Panel's *Properties*.
+    expect(src("web/components/GaProps.svelte")).not.toContain("Locked in place</label>");
     // A padlock by its name since v0.9 E82.
     expect(src("web/components/Canvas.svelte")).toContain('class="padlock"');
   });
