@@ -35,11 +35,11 @@ describe("v0.9 E564: a schedule of terminal blocks of its own, for procurement",
   });
 
   test("the strips' other parts as the bill counts them, in the drafted order", () => {
-    const order = [/^End bracket,/, /^End plate,/, /^Partition plate,/, /^Group marker,/, /^Jumper,/, /cover/i, /^Terminal marker,/];
+    const order = [/^End bracket,/, /^End plate\b/, /^Partition plate,/, /^Group marker,/, /^Jumper,/, /cover/i, /^Terminal marker,/];
     const ranks = others.map((r) => order.findIndex((re) => re.test(r.words)));
     expect(ranks.every((x) => x >= 0)).toBe(true);
     expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
-    for (const re of [/^End bracket,/, /^End plate,/, /^Partition plate,/, /^Group marker,/, /^Jumper,/, /^Terminal marker,/]) expect(others.some((r) => re.test(r.words))).toBe(true);
+    for (const re of [/^End bracket,/, /^End plate\b/, /^Partition plate,/, /^Group marker,/, /^Jumper,/, /^Terminal marker,/]) expect(others.some((r) => re.test(r.words))).toBe(true);
     // No fuse holder since v0.9 E574.
     expect(others.some((r) => /Fuse holder/.test(r.words))).toBe(false);
     // Each as many as the bill has, across its surfaces.

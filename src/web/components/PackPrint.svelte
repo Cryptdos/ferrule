@@ -11,7 +11,7 @@
   import type { TermShape } from "../../core/termdraw";
   import { cornersIn, platePath } from "../../core/plateshape";
   import type { Project } from "../../core/model";
-  import { buildPack, cellLines, dimLevels, ovalCentres, placeNumbers, PACK_NO_R, PACK_ROW, RAIL_LIST, railColumns, DIM_GAP, DIM_STEP, type PackDim, type PackItem, type PackMark, type PackPage, type PackRow, type PackRun, type StripStep, STRIP_PAGE } from "../../core/buildpack";
+  import { buildPack, cellLines, dimLevels, ovalCentres, placeNumbers, PACK_NO_R, PACK_ROW, RAIL_LIST, railColumns, DIM_GAP, DIM_STEP, type PackDim, type PackItem, type PackMark, type PackPage, type PackRow, type PackRun, type StripStep, STRIP_PAGE, PICK_SUB } from "../../core/buildpack";
   import { INV } from "../../core/inventory";
   import { FINISH, thisPack, TOGETHER, type BondPicture } from "../../core/packend";
   import { exportDetails } from "../../core/titleblock";
@@ -949,8 +949,10 @@
              each line wrapped onto as many rows as it takes (v0.9 E478). -->
         <text class="b cell" x={STRIP_L.x} y={PLATES_TOP}>Pick list</text>
         {#each st.pick.map((r, i) => ({ r, at: st.pick!.slice(0, i).reduce((a, q) => a + Math.max(1, q.rows.length), 0) })) as q, i (i)}
-          <text class="cell b" x={STRIP_L.x} y={PLATES_TOP + (q.at + 1.4) * LINE}>{q.r.n} ×</text>
-          {#each q.r.rows as row, k (k)}<text class="cell" x={STRIP_L.x + STRIP_PAGE.pickAt} y={PLATES_TOP + (q.at + k + 1.4) * LINE}>{row}</text>{/each}
+          <!-- A sub-item set in under its block (v0.9 E575: its end plates). -->
+          {@const sx = q.r.sub ? PICK_SUB : 0}
+          <text class="cell b" x={STRIP_L.x + sx} y={PLATES_TOP + (q.at + 1.4) * LINE}>{q.r.n} ×</text>
+          {#each q.r.rows as row, k (k)}<text class="cell" x={STRIP_L.x + sx + STRIP_PAGE.pickAt} y={PLATES_TOP + (q.at + k + 1.4) * LINE}>{row}</text>{/each}
         {/each}
       {/if}
       <!-- Where it goes: the whole backplate, the strip heavy, what's fitted already light. -->

@@ -585,10 +585,13 @@ export function stripBom(project: Project, rs: RailStrip, pieces: BuiltPiece[]):
     l.n += n;
     m.set(key, l);
   };
+  // The block an end plate closes: the one before it (C3: the block to the left dictates the plate to its right).
+  let closes: { b: TermBlock; s: ReturnType<typeof blockSetup> } | undefined;
   for (const p of pieces) {
     if (p.kind === "block" && p.piece?.kind === "block") {
       const b = p.piece;
       const s = blockSetup(project, rs.strip, b);
+      closes = { b, s };
       const name = blockName(b, s.connection, s.size);
       // Its short code (v0.9 E490), for the terminal blocks schedule (v0.9 E564), and its full name for the bill (v0.9 E565).
       add(`block:${name}:${b.part ?? ""}:${s.colour}`, { what: name, code: blockCode(b, s), words: blockWords(b, s), ...(b.part ? { part: b.part } : {}), ...(s.colour !== "Be" ? { colour: s.colour } : {}) });
@@ -604,12 +607,27 @@ export function stripBom(project: Project, rs: RailStrip, pieces: BuiltPiece[]):
       if (group) add("group", { what: `Group marker, ${f.bracket} mm` });
     }
     else if (p.kind === "plate" && p.partition) add("partition", { what: `Partition plate, ${f.partition} mm` });
-    else if (p.kind === "plate") add(`plate:${p.colour}`, { what: `End plate, ${f.plate} mm`, ...(p.colour !== "Be" ? { colour: p.colour } : {}) });
+    // Named by the block it closes, in its words, colour and all (v0.9 E575, ruled 27 Dec 2026, 08:43): its width said
+    // nothing of which plate to get (*End plate, 1.5 mm*, by its colour, before).
+    else if (p.kind === "plate") {
+      const what = endPlateWords(closes);
+      add(`plate:${what}`, { what, words: what });
+    }
   }
   for (const j of rs.jumpers ?? []) add(`jumper:${jumperName(rs, j)}`, { what: jumperName(rs, j) });
   // Its flash covers by their generic names, a line a connection and size (v0.9 E476).
   for (const c of stripCovers(project, rs)) add(`cover:${c.what}`, { what: c.what }, c.blocks.length);
   return [...m.values()];
+}
+
+/**
+ * An end plate's words (v0.9 E575): for the block it closes, the one before it, in that block's words (*End plate for
+ * push-in, feed-through, 2.5 mm², beige*), so it's picked up with what it's for.
+ */
+export function endPlateWords(closes: { b: TermBlock; s: Pick<ReturnType<typeof blockSetup>, "connection" | "size" | "colour"> } | undefined): string {
+  if (!closes) return "End plate";
+  const w = blockWords(closes.b, closes.s);
+  return `End plate for ${w.charAt(0).toLowerCase()}${w.slice(1)}`;
 }
 
 /** A block's stack in plain words, upper first: *Fused / Feed-through*. */

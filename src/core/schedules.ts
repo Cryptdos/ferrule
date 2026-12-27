@@ -779,7 +779,7 @@ export interface TermBlockRow {
 }
 
 /** The strips' other parts in the schedule's order (v0.9 E564, as drafted), each by the words the bill counts it by. */
-const STRIP_PARTS: RegExp[] = [/^End bracket,/, /^End plate,/, /^Partition plate,/, /^Group marker,/, /^Jumper,/, /cover/i, /^Terminal marker,/];
+const STRIP_PARTS: RegExp[] = [/^End bracket,/, /^End plate\b/, /^Partition plate,/, /^Group marker,/, /^Jumper,/, /cover/i, /^Terminal marker,/];
 
 /**
  * The *Terminal blocks* schedule (v0.9 E564, as drafted, for procurement): a line for each kind of block on the whole

@@ -19,7 +19,7 @@ import { bondPicture, finishPages, togetherList, togetherPages, type BondPicture
 import { tickWhenDone } from "./tickdone";
 import { PUSH_RIVET, plateHoles, takesRivet } from "./plates";
 import type { Element, GaItem, Page, Project, TermBlock, TermConn } from "./model";
-import { blockBuilderNotes, levelsLowerFirst, stripCovers, blockSetup, blockWidth, jumperName, jumperSpan, levelLead, levelName, levelNumbers, placedStrips, stackWords, stripBlocks, stripItem, stripBom, stripSettingsOf, placedStripOf, blockMarked, type BuiltPiece, type PlacedStrip } from "./strips";
+import { blockBuilderNotes, levelsLowerFirst, stripCovers, blockSetup, blockWidth, jumperName, jumperSpan, levelLead, levelName, levelNumbers, placedStrips, stackWords, stripBlocks, stripItem, endPlateWords, stripBom, stripSettingsOf, placedStripOf, blockMarked, type BuiltPiece, type PlacedStrip } from "./strips";
 import { stripPieceShapes, stripUp, type TermShape } from "./termdraw";
 import { blockName, markerEnds, sizeKey, termSize } from "./termrules";
 import { terminalColourName } from "./devices";
@@ -324,7 +324,7 @@ export interface StripStep {
   turned?: true;
   /** What to pick up for it, on its first page only: how many of each, by setup (v0.9 E413), a colour in its words; each
    *  wrapped onto as many rows as it takes (v0.9 E478). */
-  pick?: { n: number; what: string; rows: string[] }[];
+  pick?: { n: number; what: string; rows: string[]; sub?: true }[];
   lines: StripLine[];
   pic: StripPic[];
   /** Jumpers by the pictured pieces they go from and to, and how far down them the level they're on ends (1 the foot). */
@@ -343,6 +343,8 @@ export const STRIP_PAGE = { left: { x: 10, w: 104 }, right: { x: 122, w: PLATES_
 /** How wide what to do may run before it wraps (v0.9 E478), mm; and a pick list line, after its count. */
 const DO_W = STRIP_PAGE.right.w - STRIP_PAGE.cols[3] - 1;
 const PICK_W = STRIP_PAGE.left.w - STRIP_PAGE.pickAt - 1;
+/** How far a pick list's sub-item (v0.9 E575: a block's end plates under it) is set in, mm. */
+export const PICK_SUB = 7;
 
 /** A level's function as the strip's picture names its kind (v0.9 E397). */
 const PIC_KIND = { feed: "terminal", fuse: "fuseTerminal", disconnect: "disconnectTerminal", earth: "earthTerminal" } as const;
@@ -370,14 +372,17 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
   const numbersOn = (p: BuiltPiece) => (p.piece?.kind === "block" ? p.piece.levels.map((l) => tag(els.get(levelLead(project, l) ?? ""))) : []);
   type L = Omit<StripLine, "no" | "rows"> & { piece: number };
   const lines: L[] = [];
+  // The block an end plate closes, the one before it (v0.9 E575).
+  let closes: { b: TermBlock; s: ReturnType<typeof blockSetup> } | undefined;
   pieces.forEach((p, i) => {
+    if (p.piece?.kind === "block") closes = { b: p.piece, s: blockSetup(project, strip, p.piece) };
     // A screw strip's bracket is screwed down (v0.9 E413, ruled 24 Dec 2026), so its line says so (v0.9 E487); a
     // push-in strip's clicks on.
     if (p.kind === "bracket") {
       const against = `tight against the ${i === 0 ? "first piece" : "last piece"}`;
       lines.push({ piece: i, marker: named(i) ? strip : "", what: `End bracket: ${named(i) ? `its ${strip} marker in, ` : ""}${st.connection === "screw" ? `clip it on ${against}, tighten its screw` : `click it on, ${against}`}` });
     }
-    else if (p.kind === "plate") lines.push({ piece: i, marker: "", what: p.partition ? "Partition plate: click it on, between mains and extra-low voltage" : "End plate: click it on" });
+    else if (p.kind === "plate") lines.push({ piece: i, marker: "", what: p.partition ? "Partition plate: click it on, between mains and extra-low voltage" : `${endPlateWords(closes)}: click it on` });
     else if (p.kind === "gap") lines.push({ piece: i, marker: "", what: `Leave ${r1(p.w)} mm` });
     else if (p.piece?.kind === "block") {
       const b = p.piece;
@@ -443,8 +448,8 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
   // is part of it); its brackets, group markers, plates,
   // jumpers and covers as the bill has them; and its markers by width (the bill's pitch, v0.9 E411), a marker a level:
   // those with a number, from the first to the last, and the blank ones (v0.9 E406, C3).
-  const pick: { n: number; what: string }[] = [];
-  const setups = new Map<string, { n: number; what: string; part?: string }>();
+  const pick: { n: number; what: string; sub?: true }[] = [];
+  const setups = new Map<string, { n: number; what: string; part?: string; plates: number }>();
   const markers = new Map<number, { n: number; first: string; last: string; blank: number }>();
   for (const b of blocks) {
     const s = blockSetup(project, strip, b);
@@ -452,7 +457,7 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
     // ones.
     const what = blockWords(b, s);
     const key = `${what}:${b.part ?? ""}`;
-    const line = setups.get(key) ?? { n: 0, what, ...(b.part ? { part: b.part } : {}) };
+    const line = setups.get(key) ?? { n: 0, what, ...(b.part ? { part: b.part } : {}), plates: 0 };
     line.n++;
     setups.set(key, line);
     const pitch = blockWidth(project, strip, b);
@@ -473,13 +478,25 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
     }
     markers.set(pitch, mk);
   }
-  for (const l of setups.values()) pick.push({ n: l.n, what: `${l.what}${l.part ? ` (${l.part})` : ""}` });
+  // Each end plate a sub-item of the block it closes (v0.9 E575, ruled 27 Dec 2026, 08:43): picked up with what it's
+  // for, *1 × End plate, for it*; a line of its own by its width before.
+  pieces.forEach((p, i) => {
+    if (p.kind !== "plate" || p.partition) return;
+    const b = [...pieces.slice(0, i)].reverse().find((q) => q.piece?.kind === "block")?.piece;
+    if (b?.kind !== "block") return;
+    const line = setups.get(`${blockWords(b, blockSetup(project, strip, b))}:${b.part ?? ""}`);
+    if (line) line.plates++;
+  });
+  for (const l of setups.values()) {
+    pick.push({ n: l.n, what: `${l.what}${l.part ? ` (${l.part})` : ""}` });
+    if (l.plates) pick.push({ n: l.plates, what: "End plate, for it", sub: true });
+  }
   // Its fuses by their ratings (v0.9 E480), in the order the strip first takes each; none set, *NO RATING*.
   const fuses = new Map<string, number>();
   for (const b of blocks) for (const r of fusesOf(b)) fuses.set(r, (fuses.get(r) ?? 0) + 1);
   for (const [r, n] of fuses) pick.push({ n, what: `Fuse, 5×20 mm, ${r || "NO RATING"}` });
   // An end plate's colour in its words, as a block's is (a column of its own before, v0.9 E273).
-  for (const l of stripBom(project, ps.rs, pieces).filter((x) => !/^(Terminal block|Terminal marker),/.test(x.what))) pick.push({ n: l.n, what: `${l.what}${l.colour ? `, ${terminalColourName(l.colour).toLowerCase()}` : ""}${l.part ? ` (${l.part})` : ""}` });
+  for (const l of stripBom(project, ps.rs, pieces).filter((x) => !/^(Terminal block,|Terminal marker,|End plate\b)/.test(x.what))) pick.push({ n: l.n, what: `${l.what}${l.colour ? `, ${terminalColourName(l.colour).toLowerCase()}` : ""}${l.part ? ` (${l.part})` : ""}` });
   for (const [pitch, m] of markers) {
     if (m.n) pick.push({ n: m.n, what: `Marker, ${pitch} mm, ${m.first === m.last ? m.first : `${m.first} to ${m.last}`}` });
     if (m.blank) pick.push({ n: m.blank, what: `Blank marker, ${pitch} mm` });
@@ -518,7 +535,7 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
     out.push({
       name: strip,
       ...(ps.rs.turned ? { turned: true as const } : {}),
-      ...(c === 0 ? { pick: pick.map((q) => ({ ...q, rows: wrapWords(q.what, PICK_W) })) } : {}),
+      ...(c === 0 ? { pick: pick.map((q) => ({ ...q, rows: wrapWords(q.what, q.sub ? PICK_W - PICK_SUB : PICK_W) })) } : {}),
       lines: page.map((l, k) => ({ no: from + k + 1, marker: l.marker, what: l.what, rows: rows[from + k]!, ...(l.jumper ? { jumper: true as const } : {}) })),
       pic: pieces.map((p, i) => pic(p, i, at(i))),
       jumpers: jumpers.map((j) => {

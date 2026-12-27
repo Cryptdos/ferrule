@@ -16,12 +16,13 @@ describe("v0.9 E413: the build pack", () => {
       "3 × Push-in, feed-through, 2.5 mm², beige",
       // Both beige since v0.9 E561: a fused block of levels is its strip's colour, its fuse an add-on on its top.
       "2 × Push-in, fused / feed-through, 2.5 mm², beige",
+      // Its end plate a sub-item of the block it closes since v0.9 E575 (*1 × End plate, 1.5 mm* after the partition before).
+      "1 × End plate, for it",
       // No fuse holder since v0.9 E574: a fused block's holder is part of it.
       // Its fuses by their rating in Draft (v0.9 E480).
       "2 × Fuse, 5×20 mm, 2 A",
       "2 × End bracket, 8 mm",
       "1 × Partition plate, 2 mm",
-      "1 × End plate, 1.5 mm",
       "1 × Jumper, 3 way, tooth out at 2",
       "2 × Jumper, 2 way",
       // Its fused blocks at their body's 5.1 mm since v0.9 E561 (6.1 mm from v0.9 E485), so its markers one width.

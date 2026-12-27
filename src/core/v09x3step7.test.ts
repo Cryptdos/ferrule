@@ -16,17 +16,19 @@ describe("v0.9 E73: a terminal strip built up piece by piece, numbered as it goe
   const x5 = buildPack(ks).find((pg) => pg.strip?.name === "X5")!;
   // Its blocks named in full, as their lines name them, since v0.9 E478: levels, connection, size, colour.
   test("its pick list by setup (v0.9 E413, over E397's by generic name): its blocks, then the bill's brackets, plates and jumpers, then its markers by width", () => {
-    expect(x5.strip!.pick!.map(({ n, what }) => ({ n, what }))).toEqual([
+    expect(x5.strip!.pick!.map(({ n, what, sub }) => ({ n, what, ...(sub ? { sub } : {}) }))).toEqual([
       // Each its short code first since v0.9 E490.
       { n: 3, what: "Push-in, feed-through, 2.5 mm², grey" },
-      // Its blue ones, the grey's body: no plate between (a colour alone isn't a profile).
+      // Its blue ones, the grey's body: no plate between (a colour alone isn't a profile). Each end plate a sub-item of
+      // the block it closes since v0.9 E575 (a line by its width and colour before: *End plate, 1.5 mm, blue*).
       { n: 2, what: "Push-in, feed-through, 2.5 mm², blue" },
+      { n: 1, what: "End plate, for it", sub: true },
       { n: 2, what: "Push-in, feed-through / feed-through, 2.5 mm², blue" },
+      { n: 1, what: "End plate, for it", sub: true },
       // Its earths screw blocks, as their device had them; green and yellow by their function, their plate as they are.
       { n: 2, what: "Screw, earth, 2.5 mm², green and yellow" },
+      { n: 1, what: "End plate, for it", sub: true },
       { n: 2, what: "End bracket, 8 mm" },
-      { n: 2, what: "End plate, 1.5 mm, blue" },
-      { n: 1, what: "End plate, 1.5 mm, green and yellow" },
       { n: 1, what: "Jumper, 3 way" },
       // Its first earth has none since v0.9 E449; its last is given one.
       { n: 10, what: "Marker, 5.1 mm, 25-37 to 25-64" },
