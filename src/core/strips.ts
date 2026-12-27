@@ -14,6 +14,7 @@
 import type { Element, GaItem, Page, Project, RailStrip, StripJumper, StripSettings, TermBlock, TermConn, TermConnection, TermFn, TermLevel, TermPiece } from "./model";
 import { EXTRA_CLAMPS, FN_WORDS, FUSED_BODY, blockCode, fnColour, markerEnds, stackOf, switchable, termFigures, termSize, sizeKey, blockName, type HeightKey, type TermFiguresOwn } from "./termrules";
 import { conductorBand } from "./supplies";
+import { bodyOf, profileOf } from "./termmodels3d";
 import { locatedById } from "./elementindex";
 
 const nat = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
@@ -151,6 +152,22 @@ export function blockHeight(project: Pick<Project, "strips" | "groupMarkers" | "
   return (typed ?? fused ?? cat ?? f.height[connection][key]) + extra;
 }
 
+/**
+ * A block's side profile (v0.9 E560): its body's outline across the rail, as its face and its 3D are built (`bodyOf`,
+ * `profileOf`, `termmodels3d.ts`), from its connection, its levels, a switching or fused body and its length; and a 3C or
+ * 4C level's clamps. Its width isn't its profile, nor its colour, nor what stands on its top (a screw disconnect's
+ * handle): blocks whose outlines match take no plate between.
+ */
+export function blockProfile(project: Pick<Project, "strips" | "groupMarkers" | "layoutRules">, strip: string, b: Pick<TermBlock, "size" | "connection" | "colour" | "levels">): string {
+  const { connection } = blockSetup(project, strip, b);
+  const n = Math.min(3, Math.max(1, b.levels.length));
+  const sw = b.levels.some((l) => switchable(l.fn));
+  const fuse = n === 1 && b.levels[0]?.fn === "fuse";
+  const conns = b.levels.map((l) => (l.conns === 3 ? `3${l.twoOn ?? "field"}` : String(l.conns ?? 2))).join(",");
+  const outline = profileOf(bodyOf(connection, n, blockHeight(project, strip, b), sw, fuse)).map(([y, z]) => `${y.toFixed(1)},${z.toFixed(1)}`).join(" ");
+  return `${outline}|${conns}`;
+}
+
 /** A level's connections, in the window's column order (V30): two (one each side), three (two on one side) or four. */
 export function levelConns(l: Pick<TermLevel, "conns" | "twoOn">): TermConn[] {
   if (l.conns === 4) return ["f1", "f2", "p1", "p2"];
@@ -269,7 +286,8 @@ export function blockBand(b: Pick<TermBlock, "levels">, band: (id: string) => Ba
 
 /**
  * A strip as built on its rail (v0.9 E397, E406): from `at`, an end bracket, then its blocks, an end plate wherever the
- * profile changes (its width or height) and at the right end of each run, an end bracket; a gap closes one run and
+ * side profile changes (`blockProfile`: its length or how tall it stands, v0.9 E560; its width alone before) and at the
+ * right end of each run, an end bracket; a gap closes one run and
  * starts the next. A run's length counts each block's width and the mounting tolerance (C4). **A partition plate**
  * goes wherever a run changes between mains and extra-low voltage (16:01), before the first block of the new band (a
  * block with no number, or an earth, between them changes nothing), in place of the end plate there: put in by itself
@@ -317,9 +335,11 @@ export function stripBuilt(project: Project, rs: RailStrip, els?: Map<string, El
     push({ kind: "block", w, h, piece: p, no: ++no, fns, terminals: p.levels.map((l) => byId.get(levelLead(project, l) ?? "")), colour: setup.colour });
     const next = blocks[i + 1];
     const nextBlock = next?.kind === "block" ? next : undefined;
-    // The block to the left dictates the plate to its right (C3): wherever the profile (its width or height) changes, and
-    // at a run's end. A colour alone isn't a profile: the next block's body closes it.
-    const changes = !nextBlock || Math.abs(blockWidth(project, rs.strip, nextBlock) - (w - f.tolerance)) > 0.05 || Math.abs(blockHeight(project, rs.strip, nextBlock) - h) > 0.05;
+    // The block to the left dictates the plate to its right (C3): wherever the side profile changes (v0.9 E560, as ruled
+    // 25 Dec 2026, 18:38: one wherever the next block's profile differs, erring on caution), and at a run's end. Neither
+    // its width alone (a 2.5 mm² block beside a 4 mm² one of the same body) nor its colour is its profile: the next
+    // block's body closes it.
+    const changes = !nextBlock || blockProfile(project, rs.strip, nextBlock) !== blockProfile(project, rs.strip, p);
     const part = partitionAfter.get(i);
     // A partition stands proud of the blocks either side: as tall as the taller and a margin.
     if (part) push({ kind: "plate", w: f.partition, h: Math.max(h, nextBlock ? blockHeight(project, rs.strip, nextBlock) : 0) + 2 * PARTITION_PROUD, fns, terminals: [], colour: "", byItself: true, partition: part });
