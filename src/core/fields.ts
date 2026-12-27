@@ -211,6 +211,8 @@ export const DRAFTING_CHARACTERS: { char: string; name: string }[] = [
   { char: "⏾", name: "Sleep" },
   { char: "¬", name: "Not" },
   { char: "Ø", name: "Diameter" },
+  // v0.9 E499: the diameter sign beside Ø, which stays.
+  { char: "⌀", name: "Diameter sign" },
   { char: "±", name: "Plus or minus" },
   { char: "²", name: "Squared" },
   { char: "³", name: "Cubed" },
@@ -222,4 +224,13 @@ export const DRAFTING_CHARACTERS: { char: string; name: string }[] = [
   { char: "→", name: "Arrow" },
   { char: "×", name: "Times" },
   { char: "½", name: "Half" },
+  // v0.9 E499 (as drafted). osifont has № • ⌀; the rest print in the system's symbol font, as ⏚, ∿ and → do.
+  { char: "℃", name: "Degree Celsius" },
+  { char: "№", name: "Numero" },
+  { char: "•", name: "Bullet" },
+  { char: "✓", name: "Tick" },
+  { char: "✕", name: "Cross" },
+  { char: "↯", name: "Electric shock" },
+  { char: "⊛", name: "Circled asterisk" },
+  ...["①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨"].map((char, i) => ({ char, name: `Circled ${i + 1}` })),
 ];
