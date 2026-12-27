@@ -918,7 +918,8 @@ export interface StripBit {
    * start (its top as mounted) or the panel side's.
    */
   conn?: "push" | "screw";
-  markers?: "field" | "panel";
+  /** Its strip's markers' side, or both (v0.9 E556). */
+  markers?: "field" | "panel" | "both";
   /** Its markers off (v0.9 E449): an earth block's to start; its carriers' places kept, empty. */
   unmarked?: true;
   /** A single level of three or four wires (V30, v0.9 E453): its extra clamp's end on one side, or one each side. */

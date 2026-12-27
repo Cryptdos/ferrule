@@ -12,7 +12,8 @@ const strip = (p: Project, name: string): PlacedStrip => placedStrips(p).find((q
 describe("v0.9 E405: a strip's page is the property grid (13:28, 15:50, 17:26)", () => {
   test("its connection, size, colour, markers' side, group marker and default block, each saying where it's from", () => {
     const rows = stripRows(ks, "X7");
-    expect(rows.map((r) => r.label)).toEqual(["Connection", "Size", "Colour", "Markers", "Group marker", "Default block"]);
+    // With its *Number order* action since v0.9 E547 (under ··· on the window's bar before).
+    expect(rows.map((r) => r.label)).toEqual(["Connection", "Size", "Colour", "Markers", "Group marker", "Number order", "Default block"]);
     expect(rows.find((r) => r.id === "s.group")).toMatchObject({ value: "1", from: "here" });
     expect(rows.find((r) => r.id === "s.markers")).toMatchObject({ value: "field", from: "Ferrule's start" });
     expect(rows.find((r) => r.id === "s.dflt")!.shown).toBe("Feed-through");

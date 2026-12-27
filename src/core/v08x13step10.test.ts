@@ -19,7 +19,7 @@ describe("E317: terminal markers", () => {
     const pg = p.pages[0]!.id;
     const ts = [0, 1, 2].map((i) => addElement(p, pg, "terminal", [20 + 4 * i, 60], { params: { strip: "X1" } }));
     ts.forEach((t, i) => (t.tag = String(i + 1)));
-    expect(terminalMarkers(p)).toEqual([{ strip: "X1", markers: ["1", "2", "3"].map((text) => ({ text, where: expect.any(String) })), carriers: 0, on: "" }]);
+    expect(terminalMarkers(p)).toEqual([{ strip: "X1", markers: ["1", "2", "3"].map((text) => ({ text, where: expect.any(String) })), carriers: 0, on: "", ends: 1 }]);
     // Laid on its rail the other way round: the order they're fitted.
     const { plate, rail } = withRail(p);
     layStrip(p, plate, rail, "X1", [...ts].reverse().map((t) => t.id));

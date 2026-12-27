@@ -4,7 +4,7 @@ import { buildKs01 } from "../bench/ks01";
 import { gridCategories, gridMerged, gridSearch, gridSorted, optionLabel, type GridRow } from "./grid";
 import { clone, type Page, type Project, type TermBlock } from "./model";
 import { railNumber } from "./ga";
-import { placedStrips, stripBlocks, type PlacedStrip } from "./strips";
+import { blockBuilderNotes, placedStrips, stripBlocks, type PlacedStrip } from "./strips";
 import { applyBlockRow, blockMarks, blockNotes, blockRows, largestWire, PUSH_HINT } from "./termpage";
 import { tableRows } from "./termtable";
 import { addStripPiece, setBlocks, splitIntoCommon } from "./ops";
@@ -66,7 +66,8 @@ describe("v0.9 E404: the grid knows nothing of what it's of (13:23)", () => {
 describe("v0.9 E404: a block's page, down its hierarchy (11:50)", () => {
   test("a plain block: Family, Size, Levels, its level, Finish, the block it comes to and Place, the strip's marked so", () => {
     const { rows } = rowsOf(ks, "X0", 6);
-    expect(gridCategories(rows)).toEqual(["1 · Family", "2 · Size", "3 · Levels", "4 · Level", "5 · Finish", "The block it comes to", "Place"]);
+    // Unnumbered since v0.9 E555.
+    expect(gridCategories(rows)).toEqual(["Family", "Size", "Levels", "Level", "Finish", "The block it comes to", "Place"]);
     expect(row(rows, "connection")).toMatchObject({ value: "push", from: "the strip's", hint: PUSH_HINT });
     expect(row(rows, "size")).toMatchObject({ value: "2.5", from: "the strip's" });
     expect(row(rows, "size").editor.kind).toBe("steps");
@@ -82,7 +83,7 @@ describe("v0.9 E404: a block's page, down its hierarchy (11:50)", () => {
   });
   test("a stacked block: a category a level, the lower first (09:45), each by its place, with its function", () => {
     const { rows } = rowsOf(ks, "X19", 1);
-    expect(gridCategories(rows).filter((c) => c.startsWith("4 ·"))).toEqual(["4 · Lower level", "4 · Middle level", "4 · Upper level"]);
+    expect(gridCategories(rows).filter((c) => / level$/.test(c))).toEqual(["Lower level", "Middle level", "Upper level"]);
     expect(["L0.fn", "L1.fn", "L2.fn"].map((id) => row(rows, id).value)).toEqual(["feed", "disconnect", "feed"]);
   });
   test("a blue block is marked exotic; X19's middle-level knife is speculative (09:19), its grey exotic, its three levels discouraged", () => {
@@ -109,7 +110,7 @@ describe("v0.9 E404: a block's page, down its hierarchy (11:50)", () => {
   test("its levels' potentials head their categories; the family and size say they're the strip's", () => {
     const { b } = rowsOf(ks, "X0", 6);
     const notes = blockNotes(ks, b);
-    expect(notes["1 · Family"]).toBe("the strip's");
+    expect(notes["Family"]).toBe("the strip's");
     expect(notes["The block it comes to"]).toBe("read only");
   });
 });
@@ -117,7 +118,8 @@ describe("v0.9 E404: a block's page, down its hierarchy (11:50)", () => {
 describe("v0.9 E404: what a change on the page does, on every block picked, one undo", () => {
   const ids = (p: Project, name: string, ns: number[]) => ns.map((n) => stripBlocks(strip(p, name).rs)[n - 1]!.id);
   const at = (p: Project, name: string) => ({ page: strip(p, name).page.id, rail: strip(p, name).rail.id });
-  test("size, colour, cover, note and part set on the blocks picked; a value that's the strip's goes back to it", () => {
+  // The note for the builder since v0.9 E553 (a block's *Note* gone): X0's blocks carry Draft's terminals, so it's theirs.
+  test("size, colour, cover, note for the builder and part set on the blocks picked; a value that's the strip's goes back to it", () => {
     const p = clone(ks);
     const w = at(p, "X0");
     const two = ids(p, "X0", [2, 3]);
@@ -125,10 +127,13 @@ describe("v0.9 E404: what a change on the page does, on every block picked, one 
     applyBlockRow(p, w.page, w.rail, "X0", two, "colour", "Bu");
     // Its flash cover, ticked (v0.9 E476: the one cover).
     applyBlockRow(p, w.page, w.rail, "X0", two, "flash", "1");
-    applyBlockRow(p, w.page, w.rail, "X0", two, "note", " spare for EF-02 ");
+    applyBlockRow(p, w.page, w.rail, "X0", two, "builderNote", " spare for EF-02 ");
     applyBlockRow(p, w.page, w.rail, "X0", two, "part", "TB-25");
     const bs = stripBlocks(strip(p, "X0").rs);
-    for (const b of [bs[1]!, bs[2]!]) expect(b).toMatchObject({ size: 4, colour: "Bu", flash: true, note: "spare for EF-02", part: "TB-25" });
+    for (const b of [bs[1]!, bs[2]!]) {
+      expect(b).toMatchObject({ size: 4, colour: "Bu", flash: true, part: "TB-25" });
+      expect(blockBuilderNotes(p, b)).toEqual(["spare for EF-02"]);
+    }
     expect(bs[3]!.size).toBeUndefined();
     applyBlockRow(p, w.page, w.rail, "X0", two, "size", "2.5");
     expect(stripBlocks(strip(p, "X0").rs)[1]!.size).toBeUndefined();

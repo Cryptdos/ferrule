@@ -12,7 +12,7 @@
  * plate to its right, a block's open side being its right).
  */
 import type { Element, GaItem, Page, Project, RailStrip, StripJumper, StripSettings, TermBlock, TermConn, TermConnection, TermFn, TermLevel, TermPiece } from "./model";
-import { EXTRA_CLAMPS, FN_WORDS, FUSED_BODY, blockCode, fnColour, stackOf, switchable, termFigures, termSize, sizeKey, blockName, type HeightKey, type TermFiguresOwn } from "./termrules";
+import { EXTRA_CLAMPS, FN_WORDS, FUSED_BODY, blockCode, fnColour, markerEnds, stackOf, switchable, termFigures, termSize, sizeKey, blockName, type HeightKey, type TermFiguresOwn } from "./termrules";
 import { conductorBand } from "./supplies";
 import { locatedById } from "./elementindex";
 
@@ -93,9 +93,10 @@ export function syncStripNumbers(project: Project): boolean {
 }
 
 /** A strip's settings, each as it starts where the strip doesn't say (v0.9 E405): push-in, 2.5 mm², beige, markers field side. */
-export function stripSettingsOf(project: Pick<Project, "strips" | "groupMarkers">, strip: string): Required<Pick<StripSettings, "connection" | "size" | "colour">> & StripSettings & { group: boolean } {
+export function stripSettingsOf(project: Pick<Project, "strips" | "groupMarkers"> & { layoutRules?: Project["layoutRules"] }, strip: string): Required<Pick<StripSettings, "connection" | "size" | "colour" | "markers">> & StripSettings & { group: boolean } {
   const s = project.strips?.[strip] ?? {};
-  return { ...s, connection: s.connection ?? "push", size: s.size ?? 2.5, colour: s.colour ?? "Be", group: s.group ?? project.groupMarkers === true };
+  // Its markers' side its own, else the project's (v0.9 E556: the project's start, *Terminal blocks*' *Markers*, wasn't read).
+  return { ...s, connection: s.connection ?? "push", size: s.size ?? 2.5, colour: s.colour ?? "Be", markers: s.markers ?? termFigures(project).markers, group: s.group ?? project.groupMarkers === true };
 }
 
 /**
@@ -178,19 +179,25 @@ export function levelLead(project: Project, l: Pick<TermLevel, "on">): string | 
   return best?.id ?? ids[0];
 }
 
+/** A block's terminals in Draft (v0.9 E553): those its numbers are, in the order the drawing holds them. */
+export function blockTerminals(project: Pick<Project, "pages">, b: Pick<TermBlock, "levels">): Element[] {
+  const ids = new Set(b.levels.flatMap((l) => levelNumbers(l)));
+  return project.pages.flatMap((pg) => pg.elements.filter((e) => ids.has(e.id)));
+}
+
 /**
  * A block's notes for the builder (v0.9 E484): those its numbers' terminals carry in Draft, each said once however many
- * of its terminals carry it, in the order the drawing holds them.
+ * of its terminals carry it, in the order the drawing holds them; a block with no terminal of Draft's, its own (v0.9
+ * E553: a spare's, what it's provision for, C5).
  */
-export function blockBuilderNotes(project: Pick<Project, "pages">, b: Pick<TermBlock, "levels">): string[] {
-  const ids = new Set(b.levels.flatMap((l) => levelNumbers(l)));
+export function blockBuilderNotes(project: Pick<Project, "pages">, b: Pick<TermBlock, "levels" | "builderNote">): string[] {
+  const els = blockTerminals(project, b);
+  if (!els.length) return b.builderNote?.trim() ? [b.builderNote.trim()] : [];
   const out: string[] = [];
-  for (const pg of project.pages)
-    for (const e of pg.elements) {
-      if (!ids.has(e.id)) continue;
-      const t = String(e.params.builderNote ?? "").trim();
-      if (t && !out.includes(t)) out.push(t);
-    }
+  for (const e of els) {
+    const t = String(e.params.builderNote ?? "").trim();
+    if (t && !out.includes(t)) out.push(t);
+  }
   return out;
 }
 
@@ -557,7 +564,8 @@ export function stripBom(project: Project, rs: RailStrip, pieces: BuiltPiece[]):
       // Its markers, one a level, blank where it has no number (C3), by the block's width: the marker's pitch (v0.9 E411);
       // none on a block whose markers are off, an earth's to start (v0.9 E449).
       const pitch = blockWidth(project, rs.strip, b);
-      if (blockMarked(b)) add(`marker:${pitch}`, { what: `Terminal marker, ${pitch} mm` }, b.levels.length);
+      // Two a level where its strip's markers are on both sides (v0.9 E556): one at each end.
+      if (blockMarked(b)) add(`marker:${pitch}`, { what: `Terminal marker, ${pitch} mm` }, b.levels.length * markerEnds(stripSettingsOf(project, rs.strip).markers));
       const fused = b.levels.filter((l) => l.fn === "fuse").length;
       if (fused) add("fuseholder", { what: "Fuse holder, for a fused terminal" }, fused);
     } else if (p.kind === "bracket") {

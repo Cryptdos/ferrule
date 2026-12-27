@@ -21,7 +21,7 @@ import { PUSH_RIVET, plateHoles, takesRivet } from "./plates";
 import type { Element, GaItem, Page, Project, TermBlock, TermConn } from "./model";
 import { blockBuilderNotes, levelsLowerFirst, stripCovers, blockSetup, blockWidth, jumperName, jumperSpan, levelLead, levelName, levelNumbers, placedStrips, stackWords, stripBlocks, stripHasField, stripItem, stripBom, stripSettingsOf, placedStripOf, blockMarked, type BuiltPiece, type PlacedStrip } from "./strips";
 import { stripPieceShapes, stripUp, type TermShape } from "./termdraw";
-import { blockName, sizeKey, termSize } from "./termrules";
+import { blockName, markerEnds, sizeKey, termSize } from "./termrules";
 import { terminalColourName } from "./devices";
 import { blockWords } from "./termnames";
 import { PLATES_PAGE } from "./platesheet";
@@ -388,7 +388,9 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
       const order = levelsLowerFirst(levels);
       // Every block gets its markers (v0.9 E406, C3): a blank one where a level has no number; one with its markers off,
       // an earth's to start, none (v0.9 E449).
-      const marked = !blockMarked(b) ? `${name}: no marker, click it on` : levels > 1 ? `${name}: markers ${order.map((n) => `${tags[n] || "blank"} (${levelName(levels, n).toLowerCase()})`).join(" and ")} in, click it on` : `${name}: ${tags[0] ? "marker" : "blank marker"} in, click it on`;
+      // At each end where its strip's markers are on both sides (v0.9 E556).
+      const ends = st.markers === "both" ? " at each end" : "";
+      const marked = !blockMarked(b) ? `${name}: no marker, click it on` : levels > 1 ? `${name}: markers ${order.map((n) => `${tags[n] || "blank"} (${levelName(levels, n).toLowerCase()})`).join(" and ")} in${ends}, click it on` : `${name}: ${tags[0] ? "marker" : "blank marker"} in${ends}, click it on`;
       // Its fuses, each by its terminal's rating in Draft (v0.9 E480, ruled 18:47): *NO RATING* where none's set, for
       // the builder to ask.
       const what = [marked, ...fusesOf(b).map((r) => (r ? `a 5×20 mm ${r} fuse in` : "a 5×20 mm fuse in, NO RATING"))].join(", ");
@@ -454,12 +456,14 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
     // None for a block with its markers off (v0.9 E449).
     if (!blockMarked(b)) continue;
     const mk = markers.get(pitch) ?? { n: 0, first: "", last: "", blank: 0 };
+    // Two a level where its strip's markers are on both sides (v0.9 E556).
+    const ends = markerEnds(stripSettingsOf(project, strip).markers);
     for (const l of b.levels) {
       // A level's one marker (v0.9 E483): a ring's first number along the strip.
       const t = tag(els.get(levelLead(project, l) ?? ""));
-      if (!t) mk.blank++;
+      if (!t) mk.blank += ends;
       else {
-        mk.n++;
+        mk.n += ends;
         mk.first ||= t;
         mk.last = t;
       }

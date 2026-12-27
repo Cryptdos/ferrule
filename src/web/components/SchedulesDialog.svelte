@@ -4,7 +4,7 @@
 </script>
 
 <script lang="ts">
-  import { CABLE_COLS, NAMED_CABLE_COLS, POINTS_COLS, billOfMaterials, cutList, pieceNumbers, cableCsvRows, cableSchedule, namedCableCsvRows, namedCables, groupMarkers, ioSchedule, terminalMarkerCount, terminalMarkers, plantPointsSchedule, pointsSchedule, terminalSchedule, TERMINAL_COLS, toCsv, wireMarkers, terminalMarkerExportFiles, wireMarkerExportFiles } from "../../core/schedules";
+  import { CABLE_COLS, NAMED_CABLE_COLS, POINTS_COLS, billOfMaterials, cutList, pieceNumbers, cableCsvRows, cableSchedule, namedCableCsvRows, namedCables, groupMarkers, ioSchedule, terminalMarkerCount, terminalMarkers, stripMarkerRow, plantPointsSchedule, pointsSchedule, terminalSchedule, TERMINAL_COLS, toCsv, wireMarkers, terminalMarkerExportFiles, wireMarkerExportFiles } from "../../core/schedules";
   import { zipFiles } from "../../core/zip";
   import MarkerExportAs from "./MarkerExportAs.svelte";
   import type { Editor } from "../editor.svelte";
@@ -251,7 +251,7 @@
     <!-- Terminal markers (v0.8 E317), a schedule of their own (v0.9 E482): a row a strip, its markers in the order they're fitted. -->
     <SchedGrid
       cols={[["strip", "Strip"], ["markers", "Markers, as fitted"], ["count", "Count"]]}
-      parts={[{ key: "s", rows: stripMarks.flatMap((s) => [...(s.carriers ? [{ strip: s.strip, markers: `${s.strip}, its own, on ${s.on}`, count: s.carriers }] : []), { strip: s.strip, markers: s.markers.map((m) => m.text).join(", "), count: s.markers.length }]) }]}
+      parts={[{ key: "s", rows: stripMarks.flatMap((s) => [...(s.carriers ? [{ strip: s.strip, markers: `${s.strip}, its own, on ${s.on}`, count: s.carriers }] : []), stripMarkerRow(s)]) }]}
       label="Terminal markers"
       empty="No terminal markers yet."
       flash={editor.flash} />

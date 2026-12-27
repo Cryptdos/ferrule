@@ -1032,7 +1032,8 @@ function blockSetupFrom(o: Record<string, unknown>): Omit<TermBlock, "id" | "kin
     ...(typeof o.colour === "string" && o.colour ? { colour: o.colour } : {}),
     ...(o.flash === true ? { flash: true as const } : {}),
     ...(typeof o.marker === "boolean" ? { marker: o.marker } : {}),
-    ...(typeof o.note === "string" && o.note.trim() ? { note: o.note } : {}),
+    // A spare's note for the builder (v0.9 E553; a block's *Note*, `note`, gone).
+    ...(typeof o.builderNote === "string" && o.builderNote.trim() ? { builderNote: o.builderNote.trim() } : {}),
     ...(o.linked === true ? { linked: true as const } : {}),
     ...(typeof o.part === "string" && o.part.trim() ? { part: o.part.trim() } : {}),
   };
@@ -1075,7 +1076,7 @@ function stripSettingsFrom(o: Record<string, unknown>): StripSettings {
     ...(o.connection === "push" || o.connection === "screw" ? { connection: o.connection } : {}),
     ...(posNum(o.size) ? { size: o.size } : {}),
     ...(typeof o.colour === "string" && o.colour ? { colour: o.colour } : {}),
-    ...(o.markers === "panel" ? { markers: "panel" as const } : {}),
+    ...(o.markers === "panel" || o.markers === "both" || o.markers === "field" ? { markers: o.markers } : {}),
     ...(typeof o.group === "boolean" ? { group: o.group } : {}),
     ...(isObj(o.dflt) ? { dflt: blockSetupFrom(o.dflt) } : {}),
     ...offStripOf(o.off),
@@ -1111,6 +1112,6 @@ function termFiguresOf(r: Record<string, unknown>): { terminals?: TermFiguresOwn
   if (h) t.height = h as TermFiguresOwn["height"];
   for (const k of ["bracket", "plate", "partition"] as const) if (posNum(r[k])) t[k] = r[k] as number;
   if (typeof r.tolerance === "number" && Number.isFinite(r.tolerance) && r.tolerance >= 0) t.tolerance = r.tolerance;
-  if (r.markers === "panel" || r.markers === "field") t.markers = r.markers;
+  if (r.markers === "panel" || r.markers === "field" || r.markers === "both") t.markers = r.markers;
   return Object.keys(t).length ? { terminals: t } : {};
 }

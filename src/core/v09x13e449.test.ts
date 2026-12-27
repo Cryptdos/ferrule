@@ -37,7 +37,7 @@ describe("v0.9 E449: an earth block has no marker unless given one", () => {
     // KS-01: X5's last earth given one, its first left without.
     expect([first.marker, last.marker]).toEqual([undefined, true]);
     const row = blockRows(p, ps, first, 8).find((r) => r.id === "marker")!;
-    expect(row).toMatchObject({ category: "5 · Finish", label: "Marker", value: "off", from: "as it starts" });
+    expect(row).toMatchObject({ category: "Finish", label: "Marker", value: "off", from: "as it starts" });
     applyBlockRow(p, ps.page.id, ps.rail.id, "X5", [first.id], "marker", "on");
     expect(x5(p).at(-2)!.marker).toBe(true);
     applyBlockRow(p, ps.page.id, ps.rail.id, "X5", [first.id], "marker", "off");
@@ -85,6 +85,7 @@ describe("v0.9 E449: an earth block has no marker unless given one", () => {
     expect(rows.filter((r) => r.noMarker).map((r) => r.no)).toEqual(["8"]);
     const win = readFileSync(new URL("../web/components/TerminalsWindow.svelte", import.meta.url), "utf8");
     expect(win).toContain('{#if r.noMarker}<span class="tag" title="No number markers on it');
-    expect(win).toContain("const markers = $derived(blocks.reduce((a, b) => a + (blockMarked(b) ? b.levels.length : 0), 0));");
+    // Twice where the strip's markers are on both sides since v0.9 E556.
+    expect(win).toContain("const markers = $derived(blocks.reduce((a, b) => a + (blockMarked(b) ? b.levels.length : 0), 0) * markerEnds(stripSettingsOf(editor.project, strip).markers));");
   });
 });

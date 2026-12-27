@@ -49,11 +49,13 @@ describe("v0.9 E400: the Terminals window, the table first", () => {
     expect(win).toContain("moveStripPieces(p, at().page, at().rail, strip, ids, before)");
     expect(win).not.toMatch(/checkProject|checks"/);
   });
-  test("its head and foot: Another rail, Put in number order under ···, the status bar's counts", () => {
-    expect(win).toContain("Another rail ▾");
+  // The rail's select first since v0.9 E544, saying where it is and the room on it (*Another rail ▾* before).
+  test("its head and foot: the rail's select, Put in number order under ···, the status bar's counts", () => {
+    expect(win).toContain('<select class="rails" value={rail?.id ?? ""} aria-label="The rail"');
     expect(win).toContain("Put in number order");
     expect(win).toContain("numbers placed");
-    expect(win).toContain("mm used of");
+    // The rail's tally in its select since v0.9 E550 (ruled 23:33), out of the foot.
+    expect(win).not.toContain("mm used of");
   });
 });
 
@@ -89,14 +91,16 @@ describe("v0.9 E404, E405: the page at its right is the property grid", () => {
     expect(win).toContain("<PropGrid");
     expect(win).toContain("gridMerged(pickedBlocks.map((b) => blockRows(project, ps, b, railNo)))");
     expect(win).toContain("stripRows(project, strip)");
-    expect(win).toContain("The strip's settings");
+    // Named *Strip Settings* since v0.9 E548.
+    expect(win).toContain(">Strip Settings</button>");
   });
   test("Make it the strip's default; Split into common blocks only where it's offered", () => {
     expect(win).toContain("Make it the strip's default");
     expect(win).toContain("{#if splittable}");
   });
+  // Through `layStripHere` since v0.9 E545, which moves one laid elsewhere or begins one not laid yet.
   test("a project's first strip asks its connection and size (R9)", () => {
-    expect(win).toContain("{#if firstStrip}");
-    expect(win).toContain("newStripOnRail(p, at().page, at().rail, l.name, l.at, firstStrip ? { connection: l.connection, size: l.size } : undefined)");
+    expect(win).toContain("{#if firstStrip && toLay.length}");
+    expect(win).toContain("layStripHere(p, at().page, at().rail, l.name, l.at, firstStrip ? { connection: l.connection, size: l.size } : undefined)");
   });
 });

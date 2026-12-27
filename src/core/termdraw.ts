@@ -14,6 +14,7 @@
 import type { Project, TermFn, TermLevel } from "./model";
 import type { BuiltPiece, PlacedStrip } from "./strips";
 import { blockMarked, blockSetup, stripSettingsOf } from "./strips";
+import type { MarkerSide } from "./termrules";
 import { TERMINAL_CSS } from "./models3d";
 import { anatomy, bracketAnatomy, PUSH_BRACKET_L, SCREW_BRACKET_L } from "./termmodels3d";
 
@@ -89,7 +90,7 @@ export function blockBands(h: number, levels: number): BlockBands {
  * how high it stands, each slope dark, a lit lip where the height steps; `opts.marked` false leaves its markers out
  * (v0.9 E449), `opts.cover` draws its flash cover with its symbol (v0.9 E454, E476), `opts.bracket` an end bracket.
  */
-export function blockShapes(p: Pick<BuiltPiece, "w" | "h" | "colour">, levels: readonly TermLevel[], connection: "push" | "screw", size: number, numbers: readonly string[], markers: "field" | "panel" = "field", opts: { middle?: boolean; text?: boolean; marked?: boolean; cover?: boolean; bracket?: true } = {}): TermShape[] {
+export function blockShapes(p: Pick<BuiltPiece, "w" | "h" | "colour">, levels: readonly TermLevel[], connection: "push" | "screw", size: number, numbers: readonly string[], markers: MarkerSide = "field", opts: { middle?: boolean; text?: boolean; marked?: boolean; cover?: boolean; bracket?: true } = {}): TermShape[] {
   // Its face drawn from the one anatomy the 3D builds from (v0.9 E455).
   void size;
   const out: TermShape[] = [];
@@ -316,7 +317,7 @@ export function channelY(h: number, levels: readonly { fn: TermFn }[], level: nu
  * single-level screw block's profile and one screw to the rail in its middle, down in its well (21:13); a push-in
  * strip's a flat top with its openings along it (21:16). Generic shapes (R45).
  */
-export function bracketShapes(w: number, hIn: number, name: string, connection: "push" | "screw" = "screw", text = true, markers: "field" | "panel" = "field"): TermShape[] {
+export function bracketShapes(w: number, hIn: number, name: string, connection: "push" | "screw" = "screw", text = true, markers: MarkerSide = "field"): TermShape[] {
   // Drawn from the bracket's own anatomy, as its blocks are (v0.9 E453, 21:13: a screw strip's has a single-level screw
   // block's profile and one screw in its middle, down in its well; 21:16: a push-in strip's as its makers' model has it).
   const L = Math.min(hIn, connection === "push" ? PUSH_BRACKET_L : SCREW_BRACKET_L);
@@ -352,7 +353,7 @@ export function stripPieceShapes(project: Project, ps: Pick<PlacedStrip, "rs" | 
   if (p.kind !== "block" || p.piece?.kind !== "block") return [];
   const b = p.piece;
   const setup = blockSetup(project, ps.rs.strip, b);
-  return blockShapes(p, b.levels, setup.connection, setup.size, opts.numbers ?? [], st.markers === "panel" ? "panel" : "field", { ...(opts.middle === false ? { middle: false } : {}), ...(opts.text === false ? { text: false } : {}), ...(blockMarked(b) ? {} : { marked: false }), ...(b.flash ? { cover: true } : {}) });
+  return blockShapes(p, b.levels, setup.connection, setup.size, opts.numbers ?? [], st.markers, { ...(opts.middle === false ? { middle: false } : {}), ...(opts.text === false ? { text: false } : {}), ...(blockMarked(b) ? {} : { marked: false }), ...(b.flash ? { cover: true } : {}) });
 }
 
 /** An end plate's shapes: a thin plate in the block's profile and colour, its steps marked as the block's. */

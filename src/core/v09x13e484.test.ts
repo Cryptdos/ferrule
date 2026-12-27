@@ -30,10 +30,11 @@ describe("v0.9 E484: a note for the builder on a terminal", () => {
     expect(line.what.endsWith(`click it on. Note: ${NOTE}`)).toBe(true);
     expect(line.what.split(NOTE).length - 1).toBe(1);
   });
-  test("the Terminals window says it on its block's row and on its page, read only, from Draft", () => {
+  // Typed in the block's page too since v0.9 E553, one value with Draft's (read only before).
+  test("the Terminals window says it on its block's row and on its page, from Draft", () => {
     const x21 = strip(ks, "X21");
     expect(tableRows(ks, x21).find((r) => r.kind === "block")!.forBuilder).toBe(NOTE);
-    expect(blockRows(ks, x21, stripBlocks(x21.rs)[0]!, 9).find((r) => r.id === "builderNote")).toMatchObject({ value: NOTE, editor: { kind: "read" }, from: "Draft" });
+    expect(blockRows(ks, x21, stripBlocks(x21.rs)[0]!, 9).find((r) => r.id === "builderNote")).toMatchObject({ value: NOTE, editor: { kind: "text" }, from: "its terminals in Draft" });
     const win = readFileSync(new URL("../web/components/TerminalsWindow.svelte", import.meta.url), "utf8");
     expect(win).toContain(`for the builder: {r.forBuilder}`);
   });

@@ -1,8 +1,8 @@
 /**
  * A block's page and a strip's, as the property grid's rows (v0.9 E404, E405, ruled 23 Dec 2026). A block's page goes
- * down its hierarchy (11:50), each category narrowing it: *1 · Family*, *2 · Size*, *3 · Levels*, *4 · Level* (a stacked
- * block's *4 · Lower level* and the rest, the lower first: 09:45),
- * *5 · Finish*, *The block it comes to*, *Place*. What's its strip's is marked so (□); a block's own overrides ■.
+ * down its hierarchy (11:50), each category narrowing it: *Family*, *Size*, *Levels*, *Level* (a stacked block's
+ * *Lower level* and the rest, the lower first: 09:45), *Finish*, *The block it comes to*, *Place*, unnumbered since v0.9
+ * E555 (*1 · Family* to *5 · Finish* before). What's its strip's is marked so (□); a block's own overrides ■.
  * Suggestions are never applied or checked (V3); marks are offered, never refusals (V24, V26). The grid itself knows
  * nothing of terminals (`grid.ts`): these are its rows, and `applyRow` is what a change to one does.
  */
@@ -10,15 +10,15 @@ import type { GridMark, GridOption, GridRow } from "./grid";
 import type { Project, StripSettings, TermBlock, TermConn, TermConnection, TermFn } from "./model";
 import { TERMINAL_COLOURS } from "./devices";
 import { TERMINAL_CSS } from "./models3d";
-import { FN_WORDS, TERM_SIZES, blockName, fnColour, grownLevels, impossible, sizeKey, stackOf, termMarks, termSize } from "./termrules";
-import { blockBuilderNotes, blockMarked, blockSetup, builtExtent, levelConns, levelName, levelNumbers, levelsLowerFirst, stripBlocks, stripSettingsOf, terminalFn, type PlacedStrip } from "./strips";
+import { FN_WORDS, TERM_SIZES, blockName, fnColour, grownLevels, impossible, sizeKey, stackOf, termFigures, termMarks, termSize } from "./termrules";
+import { blockBuilderNotes, blockMarked, blockSetup, blockTerminals, builtExtent, levelConns, levelName, levelNumbers, levelsLowerFirst, stripBlocks, stripSettingsOf, terminalFn, type PlacedStrip } from "./strips";
 import { CONN_LABELS, clearSaid, potentials, stripClear } from "./termtable";
 import { railFill, railNumber } from "./ga";
 import { displayTag } from "./tags";
 import { jumperLabel } from "./jumpers";
 import { blockCode, blockWords } from "./termnames";
 import { wireSize } from "./conductors";
-import { OpError, placeNumbers, setBlockLevel, setBlocks, setStripConnection, setStripSettings, setStripTurned, slideStrip, takeNumberOff } from "./ops";
+import { OpError, placeNumbers, setBlockBuilderNote, setBlockLevel, setBlocks, setStripConnection, setStripSettings, setStripTurned, slideStrip, takeNumberOff } from "./ops";
 import { cellOffers, stripNumbers, type StripNumber } from "./termnums";
 import { chooserFor } from "./partpage";
 
@@ -101,7 +101,7 @@ export function blockRows(project: Project, ps: PlacedStrip, b: TermBlock, railN
   const rows: GridRow[] = [
     {
       id: "connection",
-      category: "1 · Family",
+      category: "Family",
       label: "Connection",
       value: conn,
       editor: { kind: "select", options: CONNECTION },
@@ -111,7 +111,7 @@ export function blockRows(project: Project, ps: PlacedStrip, b: TermBlock, railN
     },
     {
       id: "size",
-      category: "2 · Size",
+      category: "Size",
       label: "Size",
       value: sizeKey(size),
       editor: { kind: "steps", options: SIZES, unit: "mm²" },
@@ -121,7 +121,7 @@ export function blockRows(project: Project, ps: PlacedStrip, b: TermBlock, railN
     },
     {
       id: "levels",
-      category: "3 · Levels",
+      category: "Levels",
       label: "Levels",
       value: String(b.levels.length),
       editor: chooserFor(["1", "2", "3"].map((v) => asIs({ value: v, label: v }, String(b.levels.length), () => impossible({ levels: grownLevels(fns, Number(v), conn, size).map((fn) => ({ fn })) })))),
@@ -180,23 +180,33 @@ export function blockRows(project: Project, ps: PlacedStrip, b: TermBlock, railN
     rows.push({ id: `L${n}.jumpers`, category: cat, label: "Jumpers", value: "", shown: jumpersOn(project, ps, b, n), editor: { kind: "read" }, why: "Jumpers are made in the table: J on picked rows, each drawn as a lane beside them; a dot clicked takes its tooth out, an end dragged stretches it, Del takes it off (v0.9 E402)." });
   }
   rows.push(
-    { id: "colour", category: "5 · Finish", label: "Colour", value: b.colour ?? (fnColour(b.levels) === "Bk" ? "Bk" : st.colour), editor: { kind: "colour", options: COLOURS }, from: b.colour ? "here" : fnColour(b.levels) === "Bk" ? "its function" : "the strip's", why: "Beige is the standard; any other is usually to order (C7). Green and yellow is an earth block's and black a fused block's, by their function (v0.9 E481): neither is to order. A fused block's own colour, set here, is kept; its strip's doesn't reach it." },
-    { id: "flash", category: "5 · Finish", label: "Flash cover", value: b.flash ? "1" : "0", editor: { kind: "tick" }, from: "here", why: conn === "screw" ? "A flash cover, the designer's (v0.9 E476): one cover, fitted or not, over a screw block's two screws, clipped into them; its marker kept. On the bill by its connection and size." : "A flash cover, the designer's (v0.9 E476): one cover, fitted or not, in its own place on a push-in block, apart from its marker, which it keeps. On the bill by its connection and size." },
+    { id: "colour", category: "Finish", label: "Colour", value: b.colour ?? (fnColour(b.levels) === "Bk" ? "Bk" : st.colour), editor: { kind: "colour", options: COLOURS }, from: b.colour ? "here" : fnColour(b.levels) === "Bk" ? "its function" : "the strip's", why: "Beige is the standard; any other is usually to order (C7). Green and yellow is an earth block's and black a fused block's, by their function (v0.9 E481): neither is to order. A fused block's own colour, set here, is kept; its strip's doesn't reach it." },
+    { id: "flash", category: "Finish", label: "Flash cover", value: b.flash ? "1" : "0", editor: { kind: "tick" }, from: "here", why: conn === "screw" ? "A flash cover, the designer's (v0.9 E476): one cover, fitted or not, over a screw block's two screws, clipped into them; its marker kept. On the bill by its connection and size." : "A flash cover, the designer's (v0.9 E476): one cover, fitted or not, in its own place on a push-in block, apart from its marker, which it keeps. On the bill by its connection and size." },
     {
       id: "marker",
-      category: "5 · Finish",
+      category: "Finish",
       label: "Marker",
       value: blockMarked(b) ? "on" : "off",
       editor: chooserFor([{ value: "on", label: "On" }, { value: "off", label: "Off" }]),
       from: b.marker !== undefined ? "here" : "as it starts",
       why: "Its number markers, one a level (C3): an earth block has none to start, its green and yellow saying what it is; any other has them. Off, it's counted on no bill or pick list and the pack fits it with none (v0.9 E449).",
     },
-    { id: "note", category: "5 · Finish", label: "Note", value: b.note ?? "", editor: { kind: "text", placeholder: "none" }, from: "here", why: "A note: what a spare is provision for (C5)." },
-    { id: "builderNote", category: "5 · Finish", label: "Note for the builder", value: blockBuilderNotes(project, b).join("; "), shown: blockBuilderNotes(project, b).join("; ") || "none", editor: { kind: "read" }, from: "Draft", why: "What its terminals' Note for the builder says, each once (v0.9 E484): set on a terminal in Draft, shown on this block's line in the build pack, after what to do." },
+    // Typed here (v0.9 E553, as drafted: read only, from Draft, before; and a *Note* of its own, printed nowhere, went).
+    {
+      id: "builderNote",
+      category: "Finish",
+      label: "Note for the builder",
+      value: blockBuilderNotes(project, b).join("; "),
+      editor: { kind: "text", placeholder: "none" },
+      from: blockTerminals(project, b).length ? "its terminals in Draft" : "here",
+      why: blockTerminals(project, b).length
+        ? "What its terminals' Note for the builder says (v0.9 E484): typed here, it's on each of its terminals in Draft, one value shown and edited in both. On this block's line in the build pack, after what to do."
+        : "This block has no terminal in Draft (a spare): its note is its own, saying what it's provision for (C5). On its line in the build pack, after what to do.",
+    },
   );
   const stack = stackOf(b.levels.map((l) => l.fn), conn, size);
   if (b.levels.length > 1 && (stack?.linked || b.linked))
-    rows.push({ id: "linked", category: "5 · Finish", label: "Levels linked", value: b.linked ? "1" : "0", editor: { kind: "tick" }, from: "here", why: "Its levels joined inside (V18): one potential across them. Placed by the designer, never generated." });
+    rows.push({ id: "linked", category: "Finish", label: "Levels linked", value: b.linked ? "1" : "0", editor: { kind: "tick" }, from: "here", why: "Its levels joined inside (V18): one potential across them. Placed by the designer, never generated." });
   rows.push(
     { id: "code", category: "The block it comes to", label: "Code", value: blockCode(b, setup), editor: { kind: "read" }, why: "Its short code (v0.9 E490), worked out from its setup: connection (P push-in, S screw), levels, connections a level, size, its levels' functions upper first (FT feed-through, FU fused, DI disconnect, PE earth) and colour. The pack, the bill and the table name it by it." },
     { id: "words", category: "The block it comes to", label: "In full", value: blockWords(b, setup), editor: { kind: "read" }, why: "Everything that sets it apart, as the build pack names it for the builder to pick (v0.9 E478)." },
@@ -207,8 +217,11 @@ export function blockRows(project: Project, ps: PlacedStrip, b: TermBlock, railN
   return rows;
 }
 
-/** A level's category on a block's page: *4 · Level*, or a stacked block's by its place (*4 · Lower level*). */
-export const levelCategory = (levels: number, n: number): string => (levels === 1 ? "4 · Level" : `4 · ${levelName(levels, n)} level`);
+/**
+ * A level's category on a block's page: *Level*, or a stacked block's by its place (*Lower level*); unnumbered since v0.9
+ * E555, as drafted (*4 · Level*, its page's categories numbered 1 to 5, before).
+ */
+export const levelCategory = (levels: number, n: number): string => (levels === 1 ? "Level" : `${levelName(levels, n)} level`);
 
 /** The jumpers on a block's level, as its lanes name them (*J1 · ch 1*), a tooth out said; *none · J on picked rows*. */
 function jumpersOn(project: Project, ps: PlacedStrip, b: TermBlock, level: number): string {
@@ -226,7 +239,7 @@ function jumpersOn(project: Project, ps: PlacedStrip, b: TermBlock, level: numbe
 /** A category's note at its right (*the strip's*, a level's potential). */
 export function blockNotes(project: Project, b: TermBlock): Record<string, string> {
   const pot = potentials(project);
-  const out: Record<string, string> = { "1 · Family": b.connection ? "" : "the strip's", "2 · Size": b.size ? "" : "the strip's", "The block it comes to": "read only" };
+  const out: Record<string, string> = { "Family": b.connection ? "" : "the strip's", "Size": b.size ? "" : "the strip's", "The block it comes to": "read only" };
   b.levels.forEach((l, n) => {
     const p = pot(levelNumbers(l)[0]);
     if (p) out[levelCategory(b.levels.length, n)] = p.name;
@@ -235,8 +248,9 @@ export function blockNotes(project: Project, b: TermBlock): Record<string, strin
 }
 
 /**
- * A strip's page (v0.9 E405): its connection, size and colour, its markers' side, whether its name shows on its end
- * brackets as a group marker, and its default block. Each is changed on the strip, and on a block by exception (■).
+ * A strip's page (v0.9 E405), *Strip Settings* (v0.9 E548: *The strip* before): its connection, size and colour, its
+ * markers' side, whether its name shows on its end brackets as a group marker, *Put in number order* (v0.9 E547), and
+ * its default block. Each is changed on the strip, and on a block by exception (■).
  */
 export function stripRows(project: Project, strip: string): GridRow[] {
   const st = stripSettingsOf(project, strip);
@@ -246,7 +260,7 @@ export function stripRows(project: Project, strip: string): GridRow[] {
   return [
     {
       id: "s.connection",
-      category: "The strip",
+      category: "Strip Settings",
       label: "Connection",
       value: st.connection,
       editor: { kind: "select", options: CONNECTION },
@@ -256,24 +270,27 @@ export function stripRows(project: Project, strip: string): GridRow[] {
     },
     {
       id: "s.size",
-      category: "The strip",
+      category: "Strip Settings",
       label: "Size",
       value: sizeKey(st.size),
       editor: { kind: "steps", options: SIZES, unit: "mm²" },
       from: own.size ? "here" : "Ferrule's start",
       why: "Every block's size, but one set on its own.",
     },
-    { id: "s.colour", category: "The strip", label: "Colour", value: st.colour, editor: { kind: "colour", options: COLOURS }, from: own.colour ? "here" : "Ferrule's start", why: "Beige is the standard; any other marks its blocks exotic (C7)." },
-    { id: "s.markers", category: "The strip", label: "Markers", value: own.markers === "panel" ? "panel" : "field", editor: chooserFor([{ value: "field", label: "Field side" }, { value: "panel", label: "Panel side" }]), from: own.markers ? "here" : "Ferrule's start", why: "Which side its number markers go (10:19): the field side to start." },
+    { id: "s.colour", category: "Strip Settings", label: "Colour", value: st.colour, editor: { kind: "colour", options: COLOURS }, from: own.colour ? "here" : "Ferrule's start", why: "Beige is the standard; any other marks its blocks exotic (C7)." },
+    // *Both sides* (v0.9 E556, as drafted): each level marked at both its ends, drawn, modelled and counted so.
+    { id: "s.markers", category: "Strip Settings", label: "Markers", value: st.markers, editor: chooserFor([{ value: "field", label: "Field side" }, { value: "panel", label: "Panel side" }, { value: "both", label: "Both sides" }]), from: own.markers ? "here" : project.layoutRules?.terminals?.markers ? "the project's" : "Ferrule's start", why: "Which side its number markers go (10:19), or both, each level marked at both its ends (v0.9 E556), counted twice on the bill and the marker schedules: the project's, Terminal blocks' Markers, to start." },
     {
       id: "s.group",
-      category: "The strip",
+      category: "Strip Settings",
       label: "Group marker",
       value: own.group === undefined ? "project" : own.group ? "1" : "0",
       editor: { kind: "select", options: [{ value: "project", label: `As the project (${projGroup ? "on" : "off"})` }, { value: "1", label: "On its end brackets" }, { value: "0", label: "None" }] },
       from: own.group === undefined ? "the project's" : "here",
       why: "Its name on its end brackets as a group marker: the project's setting, or this strip's where it differs.",
     },
+    // An action of the strip's (v0.9 E547, as drafted: under ··· on the window's bar before), its blocks into number order.
+    { id: "s.order", category: "Strip Settings", label: "Number order", value: "Put in number order", editor: { kind: "link", to: "numberOrder", act: true }, why: "Its blocks moved with their numbers into number order, each by its lower level's first number (R56): empty ones after them, gaps where they are. One undo." },
     { id: "s.dflt", category: "Its default block", label: "Default block", value: "", shown: `${dflt.levels.map((l) => FN_WORDS[l.fn]).join(" / ")}${dflt.colour && dflt.colour !== "Be" ? `, ${TERMINAL_COLOURS.find((c) => c.code === dflt.colour)?.label ?? dflt.colour}` : ""}${dflt.size ? `, ${sizeKey(dflt.size)} mm²` : ""}${dflt.connection ? `, ${dflt.connection === "screw" ? "screw" : "push-in"}` : ""}`, editor: { kind: "read" }, from: own.dflt ? "here" : "Ferrule's start", why: "What the + menu's D puts in: a plain feed-through in its connection and size, beige, until it's changed (17:26)." },
   ];
 }
@@ -377,8 +394,8 @@ export function applyBlockRow(project: Project, pageId: string, railId: string, 
     case "marker":
       // Its markers on or off (v0.9 E449).
       return setBlocks(project, pageId, railId, strip, ids, { marker: value === "on" });
-    case "note":
-      return setBlocks(project, pageId, railId, strip, ids, { note: value.trim() || null });
+    case "builderNote":
+      return setBlockBuilderNote(project, pageId, railId, strip, ids, value);
     case "linked":
       return setBlocks(project, pageId, railId, strip, ids, { linked: value === "1" });
     case "part":
@@ -398,7 +415,8 @@ export function applyStripRow(project: Project, strip: string, row: string, valu
     case "s.colour":
       return setStripSettings(project, strip, { colour: value === "Be" ? null : value });
     case "s.markers":
-      return setStripSettings(project, strip, { markers: value === "panel" ? "panel" : null });
+      // Its own where it differs from the project's (v0.9 E556), else the project's again.
+      return setStripSettings(project, strip, { markers: (value === "panel" || value === "both" || value === "field") && value !== termFigures(project).markers ? value : null });
     case "s.group":
       return setStripSettings(project, strip, { group: value === "project" ? null : value === "1" });
   }

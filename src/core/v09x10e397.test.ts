@@ -69,7 +69,8 @@ describe("v0.9 E397: a rail holds its strips' pieces in rail order", () => {
     layStrip(p, plate, rail.id, "X1", ts.map((t) => t.id), { levels: [3] });
     const b = rail.strips![0]!.pieces[0] as TermBlock;
     // Its one cover, a flash cover, since v0.9 E476.
-    Object.assign(b, { size: 4, connection: "screw", colour: "Gy", flash: true, note: "Spare", linked: true, part: "TB-4" } satisfies Partial<TermBlock>);
+    // Its note a spare's note for the builder since v0.9 E553 (its *Note* gone).
+    Object.assign(b, { size: 4, connection: "screw", colour: "Gy", flash: true, builderNote: "Spare", linked: true, part: "TB-4" } satisfies Partial<TermBlock>);
     b.levels[0] = { fn: "disconnect", conns: 3, twoOn: "panel", on: { f1: ts[0]!.id, p2: ts[0]!.id } };
     b.levels[2]!.fn = "earth";
     expect(levelConns(b.levels[0]!)).toEqual(["f1", "p1", "p2"]);
@@ -175,8 +176,9 @@ describe("v0.9 E397: the examples rebuilt, each strip as it stood at 0.9.128", (
     expect(blocksOf(ks, "X0").length).toBe(28);
     // v0.9 E402: X22, laid on a rail of its own, its three jumpers made on it.
     expect(tags(ks, "X22")).toEqual(["41-10", "41-13", "41-16", "41-25 / 41-25A", "41-28 / 41-28A"]);
-    // X30's and X32's since v0.9 E453 (every block family on strips, on backplate C1, laid first).
-    expect(placedStrips(ks).flatMap((q) => (q.rs.jumpers ?? []).map((j) => `${q.rs.strip}:${j.level}`))).toEqual(["X30:0", "X32:0", "X5:0", "X6:0", "X7:0", "X22:0", "X22:0", "X22:1"]);
+    // X30's and X32's since v0.9 E453 (every block family on strips, on backplate C1, laid first); X34's since v0.9 E552
+    // (over an earth between, on the wall's rail).
+    expect(placedStrips(ks).flatMap((q) => (q.rs.jumpers ?? []).map((j) => `${q.rs.strip}:${j.level}`))).toEqual(["X30:0", "X32:0", "X5:0", "X6:0", "X7:0", "X22:0", "X22:0", "X22:1", "X34:0"]);
   });
   test("CP-02: every strip on its rail, a block a number, in Draft's order", () => {
     const { project: cp } = buildCp02(null);

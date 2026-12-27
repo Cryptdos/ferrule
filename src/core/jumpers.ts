@@ -10,7 +10,8 @@
  * - **J2** its blocks, and any between, of one form factor, so the channels line up: the same number of levels;
  * - **J3** one body, size and connection along it, with no end plate between (nor a partition plate in place of one,
  *   v0.9 E406: mains and extra-low voltage aren't jumpered): a jumper fits one profile at one pitch;
- * - **J4** no earth level: the rail joins earths;
+ * - **J4** no earth level picked: the rail joins earths (v0.9 E552: an earth between the blocks picked takes a tooth
+ *   out, as any block between does; one picked, at an end or among them, is refused, and its tooth never goes back);
  * - **J5** on a switchable level, its side: before a fuse, on the hinge (panel) side; after a disconnect's knife (V13);
  *   the other side only where every block has a slot there (E399's plug points).
  *
@@ -40,8 +41,10 @@ export function jumperProblem(project: Project, rs: RailStrip, ids: string[], le
   if (span.some((b) => b.levels.length !== levels)) return "Its blocks, and any between, must have the same number of levels, so the channels line up";
   // J1: the level is on every one.
   if (level < 0 || level >= levels) return "Its blocks haven't that level";
-  // J4: no earth level.
-  if (span.some((b) => b.levels[level]!.fn === "earth")) return "No jumper on an earth level: the rail joins earths";
+  // J4: no earth level picked (v0.9 E552: the span's were read, the earth between among them, though a block between
+  // takes a tooth out where it isn't picked).
+  const picked = new Set(ids);
+  if (span.some((b) => picked.has(b.id) && b.levels[level]!.fn === "earth")) return "No jumper on an earth level: the rail joins earths";
   // J3: one body, size and connection, no end plate between.
   const setup = (b: TermBlock) => blockSetup(project, rs.strip, b);
   const s0 = setup(span[0]!);

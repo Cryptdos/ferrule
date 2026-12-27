@@ -31,9 +31,14 @@ export interface TermFigures {
   partition: number;
   /** Mounting tolerance a block (C4): a run's length counts each block's width and this. */
   tolerance: number;
-  /** Which side a strip's markers go to start (10:19). */
-  markers: "field" | "panel";
+  /** Which side a strip's markers go to start (10:19), or both (v0.9 E556: each level marked at both its ends). */
+  markers: MarkerSide;
 }
+
+/** Where a strip's number markers go (10:19): its field side, its panel side, or both, each level marked at each end (v0.9 E556). */
+export type MarkerSide = "field" | "panel" | "both";
+/** How many markers a level takes by its strip's side (v0.9 E556): two where they're on both sides. */
+export const markerEnds = (side: MarkerSide): 1 | 2 => (side === "both" ? 2 : 1);
 
 /**
  * The figures as Ferrule starts them, from the sweep's (the review's §5.6): its widths by size, and its heights by
@@ -94,6 +99,27 @@ export interface PlugPoints {
   /** A switchable level's, before its switch (the supply side, a fuse's hinge) and after it. */
   before?: number;
   after?: number;
+}
+
+/** A level's jumper and test plug slots in words (v0.9 E543): *2*, *2 before its switch, 1 after*, *none*. */
+export function plugLevelWords(p: PlugPoints | undefined): string {
+  if (p?.middle) return String(p.middle);
+  if (p?.before && p.after) return `${p.before} before its switch, ${p.after} after`;
+  if (p?.before) return `${p.before} before its switch`;
+  if (p?.after) return `${p.after} after its switch`;
+  return "none";
+}
+
+/**
+ * Where a jumper or a test plug can go on each level, said plainly (v0.9 E543, as drafted: *upper 2 before · 1 after ·
+ * middle 2 in its middle · lower none* left it to be guessed): one level's on one line, *Jumper and test plug slots: 3*;
+ * several, under *Jumper and test plug slots*, a level a line, upper first: *Upper: 2 before its switch, 1 after*.
+ */
+export function plugWords(levels: readonly (PlugPoints | undefined)[]): { head: string; lines: string[] } {
+  const HEAD = "Jumper and test plug slots";
+  if (levels.length <= 1) return { head: `${HEAD}: ${plugLevelWords(levels[0])}`, lines: [] };
+  const names = levels.length === 2 ? ["Upper", "Lower"] : ["Upper", "Middle", "Lower"];
+  return { head: HEAD, lines: levels.map((p, i) => `${names[i] ?? `Level ${i + 1}`}: ${plugLevelWords(p)}`) };
 }
 
 /**

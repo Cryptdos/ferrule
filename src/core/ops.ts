@@ -90,7 +90,7 @@ import { contactMade, isMaster, isSlave, isSwitch, lampIn, locate, masterOf } fr
 import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
 import { otherPotentials } from "./termtable";
-import { blockColourStart, blockMarked, blockSetup, builtExtent, levelConns, levelsLowerFirst, placedStripOf, stripBlocks, stripBuilt, stripNames, stripSettingsOf, stripTerminals, syncStripNumbers, terminalFn } from "./strips";
+import { blockColourStart, blockMarked, blockSetup, blockTerminals, builtExtent, levelConns, levelsLowerFirst, placedStripOf, placedStrips, stripBlocks, stripBuilt, stripNames, stripSettingsOf, stripTerminals, syncStripNumbers, terminalFn } from "./strips";
 import { jumperProblem, jumperSide } from "./jumpers";
 import { generatedBlocks, numberGoes, putOn, runPlaces, takeOff, type NumberTarget } from "./termnums";
 import { TERM_FIGURES, grownLevels, impossible, termSize, type TermFiguresOwn } from "./termrules";
@@ -4503,7 +4503,7 @@ export function setLayoutRules(project: Project, patch: { trunkingRoom?: number 
  * height, by connection, or one of its own (a bracket, a plate, a partition, the tolerance, the markers' side); `null`
  * sets it back to Ferrule's. One that's Ferrule's own isn't kept.
  */
-export function setTermFigure(project: Project, key: "width" | "fusedWidth" | "height" | "bracket" | "plate" | "partition" | "tolerance" | "markers", v: number | "field" | "panel" | null, at?: { connection: TermConnection; col: string }): void {
+export function setTermFigure(project: Project, key: "width" | "fusedWidth" | "height" | "bracket" | "plate" | "partition" | "tolerance" | "markers", v: number | "field" | "panel" | "both" | null, at?: { connection: TermConnection; col: string }): void {
   const rules = { ...(project.layoutRules ?? {}) };
   const t: TermFiguresOwn = JSON.parse(JSON.stringify(rules.terminals ?? {}));
   if (key === "width" || key === "fusedWidth" || key === "height") {
@@ -4520,8 +4520,8 @@ export function setTermFigure(project: Project, key: "width" | "fusedWidth" | "h
     else delete t[key];
   } else if (key === "markers") {
     if (v === null || v === TERM_FIGURES.markers) delete t.markers;
-    else if (v === "field" || v === "panel") t.markers = v;
-    else throw new OpError("The markers go to the field side or the panel side");
+    else if (v === "field" || v === "panel" || v === "both") t.markers = v;
+    else throw new OpError("The markers go to the field side, the panel side or both");
   } else {
     if (v !== null && !(typeof v === "number" && (key === "tolerance" ? v >= 0 : v > 0))) throw new OpError(key === "tolerance" ? "The tolerance is in mm, 0 or more" : "That figure is in mm, more than 0");
     if (v === null || v === TERM_FIGURES[key]) delete t[key];
@@ -5466,8 +5466,10 @@ export function setJumperSpan(project: Project, pageId: string, railId: string, 
   if (why) throw new OpError(why);
   j.from = span[0]!;
   j.to = span[span.length - 1]!;
-  // Stretched over a block at another potential than its first's, its tooth comes out (v0.9 E448).
-  const out = new Set([...(j.out ?? []), ...otherPotentials(project, rs, j)].filter((o) => span.slice(1, -1).includes(o)));
+  // Stretched over a block at another potential than its first's, its tooth comes out (v0.9 E448); over an earth, too
+  // (v0.9 E552: J4, the rail joins earths).
+  const earths = bs.filter((b) => span.includes(b.id) && b.levels[j.level]?.fn === "earth").map((b) => b.id);
+  const out = new Set([...(j.out ?? []), ...otherPotentials(project, rs, j), ...earths].filter((o) => span.slice(1, -1).includes(o)));
   if (out.size) j.out = span.filter((o) => out.has(o));
   else delete j.out;
 }
@@ -5480,6 +5482,8 @@ export function toggleJumperTooth(project: Project, pageId: string, railId: stri
   const i = bs.findIndex((b) => b.id === block);
   if (i <= a! || i >= z!) throw new OpError("A jumper's ends keep their teeth: shorten it instead");
   const out = new Set(j.out ?? []);
+  // An earth between keeps its tooth out (v0.9 E552, J4).
+  if (out.has(block) && bs[i]!.levels[j.level]?.fn === "earth") throw new OpError("An earth level takes no tooth: the rail joins earths");
   if (out.has(block)) out.delete(block);
   else out.add(block);
   if (out.size) j.out = bs.filter((b) => out.has(b.id)).map((b) => b.id);
@@ -5608,7 +5612,7 @@ export function takeStripOff(project: Project, pageId: string, railId: string, s
 /** A block as a pattern for another (v0.9 E400): its levels' functions and connections and its setup, no numbers, no note. */
 function blockPattern(b: Omit<TermBlock, "id" | "kind">): Omit<TermBlock, "id" | "kind"> {
   // A block passed whole brings its id and kind: never the pattern's.
-  const { note: _note, id: _id, kind: _kind, ...rest } = b as Omit<TermBlock, "id" | "kind"> & Partial<Pick<TermBlock, "id" | "kind">>;
+  const { builderNote: _note, id: _id, kind: _kind, ...rest } = b as Omit<TermBlock, "id" | "kind"> & Partial<Pick<TermBlock, "id" | "kind">>;
   return { ...rest, levels: b.levels.map((l) => ({ fn: l.fn, ...(l.conns ? { conns: l.conns } : {}), ...(l.twoOn ? { twoOn: l.twoOn } : {}) })) };
 }
 
@@ -5698,6 +5702,29 @@ function mustBePossible(rs: RailStrip, bs: TermBlock[], was: TermBlock[] = bs): 
 }
 
 /**
+ * A block's note for the builder typed in the Terminals window (v0.9 E553, as drafted): one value with Draft's, on every
+ * terminal of the block's in Draft (`params.builderNote`, v0.9 E484), so it's shown and edited in both; a block with no
+ * terminal of Draft's (a spare, C5) keeps it on itself, where its provision is said. Emptied, it's gone from each.
+ */
+export function setBlockBuilderNote(project: Project, pageId: string, railId: string, strip: string, ids: string[], text: string): void {
+  const rs = stripOnRail(project, pageId, railId, strip);
+  const t = text.trim();
+  for (const b of blocksOf(rs, ids)) {
+    const els = blockTerminals(project, b);
+    if (!els.length) {
+      if (t) b.builderNote = t;
+      else delete b.builderNote;
+      continue;
+    }
+    delete b.builderNote;
+    for (const e of els) {
+      if (t) e.params.builderNote = t;
+      else delete e.params.builderNote;
+    }
+  }
+}
+
+/**
  * Blocks set up (v0.9 E404), one change on every block picked, one undo: each given, or back to its strip's (null).
  * `levels` makes each block of that many levels, a new level a plain feed-through and a level taken off with its
  * numbers and its jumpers. A colour that's the strip's is the strip's again.
@@ -5708,7 +5735,7 @@ export function setBlocks(
   railId: string,
   strip: string,
   ids: string[],
-  patch: { size?: number | null; connection?: TermConnection | null; colour?: string | null; flash?: boolean | null; marker?: boolean | null; note?: string | null; linked?: boolean | null; part?: string | null; levels?: number },
+  patch: { size?: number | null; connection?: TermConnection | null; colour?: string | null; flash?: boolean | null; marker?: boolean | null; linked?: boolean | null; part?: string | null; levels?: number },
 ): void {
   const rs = stripOnRail(project, pageId, railId, strip);
   const was = blocksOf(rs, ids);
@@ -5728,7 +5755,6 @@ export function setBlocks(
       delete b.marker;
       if (patch.marker !== null && patch.marker !== blockMarked(b)) b.marker = patch.marker;
     }
-    if (patch.note !== undefined) patch.note ? (b.note = patch.note) : delete b.note;
     if (patch.linked !== undefined) patch.linked ? (b.linked = true) : delete b.linked;
     if (patch.part !== undefined) patch.part ? (b.part = patch.part) : delete b.part;
     if (patch.levels !== undefined) {
@@ -5945,6 +5971,20 @@ export function newStripOnRail(project: Project, pageId: string, railId: string,
     }
   }
   return railStrip(project, pageId, railId, name, at);
+}
+
+/**
+ * *Lay a strip here…* (v0.9 E545, ruled 26 Dec 2026, 23:19: only a strip that exists, no new names): one laid on another
+ * rail moves here with its blocks and jumpers, as one dragged there does (`moveStripToRail`, kept on the rail, refused
+ * where it's longer than the rail); one not laid yet begins here (`newStripOnRail`), one kept off its rail with its
+ * blocks back. A name the project hasn't is refused: a strip is named by its terminals in Draft. Returns where it went.
+ */
+export function layStripHere(project: Project, pageId: string, railId: string, strip: string, at: number, first?: Pick<StripSettings, "connection" | "size">): number {
+  const name = strip.trim();
+  if (!stripNames(project).includes(name)) throw new OpError(`There's no strip ${name || "of that name"}: a strip is named by its terminals in Draft`);
+  const there = placedStrips(project).find((ps) => ps.rs.strip === name && ps.rail.id !== railId);
+  if (there) return moveStripToRail(project, there.page.id, there.rail.id, name, railId, at, pageId);
+  return newStripOnRail(project, pageId, railId, name, at, first).at ?? at;
 }
 
 /** A block's setup, as the window shows it: its size, connection and colour (each its own or its strip's). */

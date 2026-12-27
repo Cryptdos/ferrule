@@ -3071,6 +3071,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     const x32 = lay("X32", "screw", single);
     addStripJumper(p, c1.id, rail.id, "X32", [x32[0]!, x32[1]!], 0);
     lay("X33", "screw", [{ fns: ["feed", "feed"] }, { fns: ["disconnect", "feed"] }, { fns: ["feed", "feed"], size: 4 }, { fns: ["fuse", "feed"], size: 4, flash: true }, { fns: ["disconnect", "feed", "earth"], size: 4 }, { fns: ["feed"], conns: 4 }]);
+    // X30 marked on both sides (v0.9 E556): each level's marker at both its ends, its flash cover on its crown. Set
+    // last, as a new strip takes the settings of the one before it.
+    setStripSettings(p, "X30", { markers: "both" });
   }
 
   // ---------------------------------------------------------------- Title block (v0.9 E377)
@@ -3105,8 +3108,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       params: { width: 120 },
       label: [
         "WHAT TO CHECK",
-        "EVERY BLOCK FAMILY (v0.9 E453 to E455), on backplate C1's rail under PAN1, its blocks with no numbers: X30 push-in, one level (2.5, 4 and 6 mm² feed-throughs, the first two jumpered, an earth, a disconnect, a fused block, a flash cover); X31 push-in, three and four wires, two and three levels; X32 screw, one level, as X30; X33 screw, two and three levels, the compact 2.5 mm² blocks and the long 4 mm² ones, then one level of four wires.",
+        "EVERY BLOCK FAMILY (v0.9 E453 to E455), on backplate C1's rail under PAN1, its blocks with no numbers: X30 push-in, one level (2.5, 4 and 6 mm² feed-throughs, the first two jumpered, an earth, a disconnect, a fused block, a flash cover); X31 push-in, three and four wires, two and three levels; X32 screw, one level, as X30's blocks; X33 screw, two and three levels, the compact 2.5 mm² blocks and the long 4 mm² ones, then one level of four wires.",
         "Open each in Terminals: its faces drawn as its 3D is built, its screws down their wells, its jumper slots recessed, its jumpers down in them, the flash at its own shape (E454); its brackets with its name along their top. Here, on sheet 38's view of C1, in 3D and in the pack's steps, the same blocks.",
+        "X30 MARKED ON BOTH SIDES (v0.9 E556): each level's marker at both its ends, here, in Terminals, in 3D and in the pack (each block's step says at each end), its flash cover on its crown; the bill and the Terminal markers export count each twice.",
       ].join("\n"),
     });
   }
@@ -3160,6 +3164,25 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     refreshConductors(p);
     routePage(avoid, sensorSheet);
     layStripAt(p, wallFace.id, "X24", 35, 137.5);
+    // v0.9 E552: after X24 on the wall's rail, X34, two push-in feed-throughs with an earth between, its blocks with no
+    // numbers, jumpered across the two: the earth's tooth out, as any block between takes one; the earth picked is refused.
+    {
+      const r = (wallFace.gaItems ?? []).find((it) => it.kind === "rail")!;
+      newStripOnRail(p, wallFace.id, r.id, "X34", 100);
+      setStripSettings(p, "X34", { connection: "push", size: 2.5 });
+      const ids: string[] = [];
+      for (let i = 0; i < 3; i++) ids.push(addStripPiece(p, wallFace.id, r.id, "X34", "default", ids.at(-1) ?? null).id);
+      setBlockLevel(p, wallFace.id, r.id, "X34", [ids[1]!], 0, { fn: "earth" });
+      addStripJumper(p, wallFace.id, r.id, "X34", [ids[0]!, ids[2]!], 0);
+    }
+    note(114, 4, [
+      "A JUMPER OVER AN EARTH (v0.9 E552): X34,",
+      "after X24 on the wall's rail, two",
+      "feed-throughs and an earth between,",
+      "jumpered across the two: the earth's",
+      "tooth out. Pick the earth too and J",
+      "says no: the rail joins earths.",
+    ]);
   }
   arrangeAsNet(p);
   return {

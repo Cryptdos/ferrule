@@ -165,8 +165,10 @@ export const FORMAT = "ferrule";
  * 130: v0.9.x13 PR 7, a terminal's note for the builder (`params.builderNote`, v0.9 E484).
  * 131: v0.9.x14 PR 5, the panel data and build notes as one set of rows (`panelData`, v0.9 E537): one value a row, its two
  *     ticks (`panel`, `build`), and no `buildNotes`; a surface's scale its first view's on a sheet (v0.9 E534).
+ * 132: v0.9.x14 PR 6, a block's *Note* gone (`note`) and a spare's note for the builder on it (`builderNote`, v0.9 E553);
+ *     a strip's markers on both sides, or the field side said apart from the project's (`markers`, v0.9 E556).
  */
-export const FORMAT_VERSION = 131;
+export const FORMAT_VERSION = 132;
 
 export type ParamValue = string | number | boolean;
 
@@ -331,8 +333,12 @@ export interface TermBlock {
    * any other block one a level (C3).
    */
   marker?: boolean;
-  /** A note: a spare's, what it's provision for (C5). */
-  note?: string;
+  /**
+   * Its note for the builder where it has no terminal of Draft's (v0.9 E553): a spare's, saying what it's provision for
+   * (C5). A block with Draft's terminals says theirs (`params.builderNote`, v0.9 E484), edited here or in Draft as one
+   * value. Its *Note*, printed nowhere, went (`note`).
+   */
+  builderNote?: string;
   /** Its levels joined inside (V18), one potential across them, where its body has them. */
   linked?: true;
   /** The project's own part number (V19), beside its generic name. */
@@ -400,8 +406,11 @@ export interface StripSettings {
   size?: number;
   /** Its colour (C7): beige to start. */
   colour?: string;
-  /** Its markers' side (10:19): the field side to start. */
-  markers?: "panel";
+  /**
+   * Its markers' side (10:19): the field side, the panel side, or both (v0.9 E556); where it doesn't say, the project's
+   * (*Terminal blocks*' *Markers*), the field side to start.
+   */
+  markers?: "field" | "panel" | "both";
   /** Its name on its end brackets as a group marker, where it differs from the project's (`groupMarkers`). */
   group?: boolean;
   /** Its default block (17:26, the + menu's *D*): a plain feed-through in its connection and size, beige, to start. */

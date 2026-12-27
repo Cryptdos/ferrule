@@ -67,7 +67,9 @@ describe("v0.9 E461: a strip dragged off its rail", () => {
     to.strips!.find((s) => s.strip === "X97")!.pieces.push({ id: "tg-e461", kind: "gap", len: 10 });
     takeStripOff(project, page.id, to.id, "X97");
     expect(stripNames(project)).toContain("X97");
-    expect(web("TerminalsWindow.svelte")).toContain("const known = stripNames(project).filter((n) => !view?.strips.some((s) => s.rs.strip === n));");
+    // Offered with what laying it does since v0.9 E545 (`toLay`): one kept off its rail is laid with its blocks.
+    expect(web("TerminalsWindow.svelte")).toContain(".filter((n) => !view?.strips.some((s) => s.rs.strip === n))");
+    expect(web("TerminalsWindow.svelte")).toContain('project.strips?.[name]?.off ? "off its rail: laid here with its blocks"');
     newStripOnRail(project, page.id, from.id, "X97", 0);
     expect(from.strips!.find((s) => s.strip === "X97")!.pieces.map((p) => p.id)).toEqual(["tg-e461"]);
   });
