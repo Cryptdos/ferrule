@@ -89,7 +89,7 @@
   import PropGrid from "./PropGrid.svelte";
   import { withChecks, type GridOption, type GridRow } from "../../core/grid";
   import type { Element } from "../../core/model";
-  import { chooserFor, letterKey, paramKeyOf, paramRows, paramValue, sharedRows } from "../../core/partpage";
+  import { chooserFor, deviceSets, letterKey, paramKeyOf, paramRows, paramValue, sharedRows } from "../../core/partpage";
   import MarkdownEditor from "./MarkdownEditor.svelte";
 
   /** `sim`, while Simulate runs: a picture of the 3D view's retaken with its parts as they are (v0.9 E275). */
@@ -988,6 +988,8 @@
     editor.apply((pr) => {
       for (const x of ids) {
         const el = pr.pages.find((pg) => pg.id === pageId)?.elements.find((e) => e.id === x);
+        // One whose device sets it keeps its device's (v0.9 E493, R46): the change is made on each whose own it is.
+        if (el && deviceSets(pr, el, key) !== undefined) continue;
         if (el?.symbol === "isolator" && key === "function" && !hasWires(pr, x)) updateElement(pr, pageId, x, { params: { function: v, poles: newPoles(pr, String(v), x) } });
         else updateElement(pr, pageId, x, { params: { [key]: v } });
       }

@@ -596,7 +596,11 @@
     editor.apply((p) => gaChangeOn(p, it, id, value));
   }
   function gaChangeMany(id: string, value: string) {
-    const its = items;
+    // One whose device sets the row keeps its device's (v0.9 E493, R46): the change goes to each whose own it is.
+    const its = items.filter((it) => {
+      const own = gaRowsOf(it).find((r) => r.id === id);
+      return !(own?.editor.kind === "read" && own.from === "its device");
+    });
     if (id === "tWidth") editor.trunkingWidth = Number(value);
     editor.apply((p) => {
       for (const it of its) gaChangeOn(p, it, id, value);

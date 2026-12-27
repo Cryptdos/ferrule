@@ -8,9 +8,11 @@ const core = (f: string) => readFileSync(new URL(`../core/${f}`, import.meta.url
 describe("E311: several of one kind, every setting they have, (mixed) where they differ", () => {
   // Its own window went with v0.9 E414: the settings they share are rows (partpage.ts), drawn by the grid.
   const s = core("partpage.ts");
-  test("their kind's settings that apply to them all, none their devices set, no rail's supply or colour", () => {
+  test("their kind's settings that apply to them all, whatever sets them (v0.9 E493), no rail's supply or colour", () => {
     expect(s).toContain("sel.every((el) => paramApplies(p, el, project)");
-    expect(s).toContain('!sel.some((el) => partDriven(project, el).some((d) => d.drive.param === p.key) || (p.key === "colour" && devColour(el)))');
+    // Since v0.9 E493 one a device sets is shown, its device's value counted: it was dropped for them all.
+    expect(s).not.toContain("devColour(el)");
+    expect(s).toContain("const devs = sel.map((el) => deviceSets(project, el, p.key));");
     expect(s).toContain('!(isBar(sel[0]) && (p.key === "colour" || p.key === "dist"))');
   });
   test("(mixed) or a half-ticked box where they differ; a change on them all, as one undo", () => {

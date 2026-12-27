@@ -91,9 +91,9 @@ describe("v0.9 E414: several picked, what they share, (mixed) where they differ 
     expect(mixed.value).toBe("");
     if (c) expect(sharedRows(project, [a, c]).find((r) => r.id === paramId("colour"))!.mixed).toBeUndefined();
   });
-  test("none a device sets on any of them", () => {
+  test("one a device sets on any of them is shown, its device's value counted (v0.9 E493: it was dropped)", () => {
     const lit = byTag("P1-28");
-    expect(sharedRows(project, [lit, lamps[0]!]).some((r) => r.id === paramId("colour"))).toBe(false);
+    expect(sharedRows(project, [lit, lamps[0]!]).some((r) => r.id === paramId("colour"))).toBe(true);
   });
   test("the grid's (mixed): a box's placeholder, a drop-down's first line, a half-ticked box, read text", () => {
     expect(grid).toContain('placeholder={r.mixed ? "(mixed)" : (e.placeholder ?? "")}');
