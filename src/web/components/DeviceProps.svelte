@@ -16,7 +16,7 @@
    */
   import { ANGLE_STEP, SELECTOR_ANGLES, SUITS, clockText, gaSizes, layoutRules, suitsFirst, suitsGrouped, usualHandleAngles } from "../../core/ga";
   import { rowsUsing, type DeviceRow } from "../../core/devicerows";
-  import { BUTTON_COLOURS, deviceSays, editGives, editTakes, everyCap, type ChannelCaps, type ChannelCapsSet, type DeviceEntry, type DeviceTerminal, type ProjectDevice, type Takes } from "../../core/devices";
+  import { BUTTON_COLOURS, deviceSays, editGives, editTakes, everyCap, givesPower, givingDraw, givingEfficiency, type ChannelCaps, type ChannelCapsSet, type DeviceEntry, type DeviceTerminal, type ProjectDevice, type Takes } from "../../core/devices";
   import { usualProud } from "../../core/panel3d";
   import { PAN_HOLES, PAN_START, PAN_WAYS, panRailLength, panSize, panSlot, parsePan, type PanSpec } from "../../core/pan";
   import { LAMP_COLOURS } from "../../core/symbols";
@@ -366,7 +366,11 @@
         // Quiet until wanted (v0.8 E370): most devices take one voltage.
         add({ id: "takes.range", category: c, label: "Range", value: range ? "1" : "0", editor: { kind: "tick" }, why: "It takes a range of voltages, from one to another: Check passes it on any supply within it" });
         if (kind === "both" && tk) add({ id: "takes.sep", category: c, label: "Separate AC and DC", value: tk.dc ? "1" : "0", editor: { kind: "tick" }, why: "It takes one voltage or range on AC and another on DC" });
-        add({ id: "va", category: c, label: "Draw", value: n(d.va), editor: { kind: "number", unit: "VA", min: 0, step: 0.1, placeholder: "–" }, why: "Its expected draw from its data sheet, which Simulate adds up on the supply that feeds it", ...(set(d.va) ? { from: "here" } : {}) });
+        // A device that gives power has no Draw box (v0.9 E516, ruled 21:34, on mock-up 03): it draws what it gives ÷ its
+        // efficiency, worked out; its own losses are its efficiency, so a draw on top would count them twice.
+        if (givesPower(d))
+          add({ id: "va", category: c, label: "Draw", value: "", shown: `Worked out: ${givingDraw(d, d.kind ?? "")}`, editor: { kind: "read" }, why: `A device that gives power draws what it gives, divided by its efficiency (${Math.round(givingEfficiency(d, d.kind ?? "") * 100)}%: 85% unless set, a transformer's 100%): it passes its loads on to its supply, so in Simulate 10 VA given at 85% draws 11.8 VA. A controller's power supply module gives what its modules draw. There's nothing to type: its Rating is what it can give, and Simulate warns past it` });
+        else add({ id: "va", category: c, label: "Draw", value: n(d.va), editor: { kind: "number", unit: "VA", min: 0, step: 0.1, placeholder: "–" }, why: "Its expected draw from its data sheet, which Simulate adds up on the supply that feeds it", ...(set(d.va) ? { from: "here" } : {}) });
       }
       if (says.gives) {
         const gac = d.gives ? d.gives.ac : givesAcFirst;
@@ -384,7 +388,7 @@
         });
         if (d.gives) {
           add({ id: "ratingVa", category: c, label: "Rating", value: n(d.ratingVa), editor: { kind: "combo", unit: "VA", options: listOf("ratingVa"), placeholder: "–" }, why: "What it can supply; its load in Simulate turns red over this. Typed, or picked from its kind's usual ratings", ...(set(d.ratingVa) ? { from: "here" } : {}) });
-          add({ id: "efficiency", category: c, label: "Efficiency", value: d.efficiency ? String(Math.round(d.efficiency * 100)) : "", editor: { kind: "number", unit: "%", min: 1, max: 100, placeholder: "85" }, why: "What it gives out of what it takes in: its load passes up to what feeds it divided by this", ...(set(d.efficiency) ? { from: "here" } : {}) });
+          add({ id: "efficiency", category: c, label: "Efficiency", value: d.efficiency ? String(Math.round(d.efficiency * 100)) : "", editor: { kind: "number", unit: "%", min: 1, max: 100, placeholder: String(Math.round(givingEfficiency({}, d.kind ?? "") * 100)) }, why: "What it gives out of what it takes in: its load passes up to what feeds it divided by this", ...(set(d.efficiency) ? { from: "here" } : {}) });
         }
       }
       if (says.poles) {
