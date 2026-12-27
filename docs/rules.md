@@ -103,7 +103,7 @@ Settled, and not to creep back.
   - *Waiting* (E203)
   - *Schedules*, Design's, in place of *Points schedule* (E282)
   - *Add terminal* (E277)
-  - *Take the device's* for a part (E291), and the settings a device gives its part: *Timing*, *Maker's function code*, *Auxiliary poles NO* and *NC*, *Positions*, ~~*Changeover*~~ (struck by E363: *Positions table* in its place), *Lamp test terminal (T)*, *Safety isolating*, *Rating*, *Thread* (E291)
+  - *Take the device's* for a part (E291), and the settings a device gives its part: *Timing*, *Maker's function code*, *Auxiliary poles NO* and *NC*, *Positions*, ~~*Changeover*~~ (struck by E363: *Positions table* in its place), ~~*Lamp test terminal (T)*~~ (*Test terminal (T)* in its place, its device's chip *Test terminal*, v0.9 E494), *Safety isolating*, *Rating*, *Thread* (E291)
   - *Set in the field (multifunction)*, a timer device's empty *Timing* (E319); *Door cut-out* on a door device's device, and *From its device* (E297); a door device's *Legend plate* block (E307); *Fields* and *Characters*, the picker's two parts (E306); ~~*Levels*, *Conductor size*, *End plate*, *End clamp* and *Marker carrier*; *Terminals…*, *Terminal strip X1*, *Change device to…*, *Ends and markers*, *Terminal devices* and *On the bill of materials* in a strip's window; *Built of* in Layout (E316)~~ (struck by v0.9 E397: terminal devices and the strip window went; *End plate* stays, as a strip's piece worked out, and *End bracket* is in *End clamp*'s place); *Terminal markers* (E317); *Every kind*, *Left to place*, *All*, *By tag*, *By label*, *By sheet*, *Largest first*, *placed ✓*, *picked up* and *next with Alt* in Place parts (E315)
   - *SPARE* (E144, E154)
   - *Auto*, *Across*, *Along*, a wire's *Number* (E238)
