@@ -145,6 +145,7 @@
   });
 </script>
 
+<!-- Each finding's *Show* is the grid's ↗ (v0.9 E519, as drafted: a button with its word), its hover *Show it*. -->
 {#snippet row(f: Finding)}
       <li class={f.level} class:focus={focus === findingKey(f)}>
     <span class="lvl">{f.level}</span>
@@ -172,32 +173,44 @@
     {#if f.expectation}
       <!-- An expectation it's about (v0.6 E19): Show opens the Expectations window. -->
       <button
+        class="go"
+        title="Show it"
+        aria-label="Show it"
         onclick={() => {
           editor.open.expectations = true;
           onclose();
-        }}>Show</button
+        }}>↗</button
       >
     {:else if f.devices}
       {@const key = f.devices}
       <button
+        class="go"
+        title="Show it"
+        aria-label="Show it"
         onclick={() => {
           editor.showDevice(key);
           onclose();
-        }}>Show</button
+        }}>↗</button
       >
     {:else if f.strip}
       <!-- A strip on its rail (v0.9 E411): Show opens it in the Terminals window, where its blocks are. -->
       {@const s = f.strip}
       <button
+        class="go"
+        title="Show it"
+        aria-label="Show it"
         onclick={() => {
           editor.openStrips(s.page, s.rail, s.strip);
           onclose();
-        }}>Show</button
+        }}>↗</button
       >
     {:else if f.design && (inDesign || !f.ids.length)}
       <!-- In Design (v0.8 E348), a finding about a plant or a point shows it there, whatever it picks on a sheet too. -->
       {@const d = f.design}
       <button
+        class="go"
+        title="Show it"
+        aria-label="Show it"
         onclick={() => {
           if (inDesign) return showInDesign(f, d.plant, d.point);
           editor.mode = "design";
@@ -209,26 +222,32 @@
           }
           editor.designPick = { plant: [d.plant], ...(d.point ? { point: d.point } : {}) };
           onclose();
-        }}>Show</button
+        }}>↗</button
       >
     {:else if f.ids.length && f.step}
-      <!-- Steps through what it's about, one at a time, the window staying open (v0.7 E27). -->
+      <!-- Steps through what it's about, one at a time (v0.7 E27), *1 of 3* beside its ↗ (v0.9 E519). -->
       {@const at = (steps[f.message] ?? -1) + 1}
       <button
+        class="go"
+        title="Show it: {(at % f.ids.length) + 1} of {f.ids.length}"
+        aria-label="Show it: {(at % f.ids.length) + 1} of {f.ids.length}"
         onclick={() => {
           const i = at % f.ids.length;
           steps[f.message] = i;
           editor.goToAll([f.ids[i]!]);
           win?.fold();
-        }}>{at === 0 ? "Show" : `Next (${(at % f.ids.length) + 1} of ${f.ids.length})`}</button
-      >
+        }}>↗</button
+      ><span class="of">{(at % f.ids.length) + 1} of {f.ids.length}</span>
     {:else if f.ids.length}
       <button
+        class="go"
+        title="Show it"
+        aria-label="Show it"
         onclick={() => {
           editor.goToAll(f.ids);
           // Folded to its bar, not closed, so what it's gone to is seen and the list comes back as it was (v0.9 E527).
           win?.fold();
-        }}>Show</button
+        }}>↗</button
       >
     {/if}
   </li>
@@ -442,6 +461,23 @@
   }
   .msg {
     flex: 1;
+  }
+  /* Its ↗ (v0.9 E519), as the grid's rows have it: the accent's arrow, no box; *1 of 3* beside one that steps. */
+  li .go {
+    border: none;
+    background: none;
+    padding: 0 6px;
+    color: var(--accent);
+    font-size: 14px;
+    cursor: pointer;
+  }
+  li .go:hover {
+    color: var(--text);
+  }
+  .of {
+    font-size: 11px;
+    color: var(--text-3);
+    white-space: nowrap;
   }
   /* The finding asked for from Properties' ↗ (v0.9 E495), lit. */
   li.focus {
