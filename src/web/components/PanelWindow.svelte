@@ -7,12 +7,14 @@
    */
   import { gaSizes, layoutRules } from "../../core/ga";
   import { setGaSize, setLayoutRules, setTermFigure } from "../../core/ops";
-  import { FN_WORDS, HEIGHT_KEYS, TERM_FIGURES, TERM_SIZES, TERM_STACKS, stackSizes, termFigures, type PlugPoints, type TermStack } from "../../core/termrules";
+  import { FN_WORDS, HEIGHT_KEYS, TERM_FIGURES, TERM_SIZES, TERM_STACKS, fnColour, stackSizes, termFigures, type PlugPoints, type TermStack } from "../../core/termrules";
+  import { blockShapes } from "../../core/termdraw";
   import type { TermConnection } from "../../core/model";
   import type { Editor } from "../editor.svelte";
   import Modal from "./Modal.svelte";
   import PanelEnclosure from "./PanelEnclosure.svelte";
   import PanelDataGrid from "./PanelDataGrid.svelte";
+  import TermFace from "./TermFace.svelte";
 
   let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
 
@@ -35,6 +37,21 @@
   /** A figure of the terminal table typed over (v0.9 E399), or Ferrule's again where it's emptied. */
   function setFigure(key: "width" | "fusedWidth" | "height" | "bracket" | "plate" | "partition" | "tolerance", v: string, at?: { connection: TermConnection; col: string }) {
     editor.apply((p) => setTermFigure(p, key, v === "" ? null : num(v), at));
+  }
+  /** The common stacks' heads open (v0.9 E542): a connection's, `push`, and its levels', `push:2`; all folded to start. */
+  let openStacks = $state(new Set<string>());
+  function flipStacks(key: string) {
+    const s = new Set(openStacks);
+    if (s.has(key)) s.delete(key);
+    else s.add(key);
+    openStacks = s;
+  }
+  /** A stack's face (v0.9 E542): from the one geometry, at its smallest size, in its colour by its function, upright, no words. */
+  function stackFace(st: TermStack, c: TermConnection) {
+    const size = stackSizes(st, c)[0]!;
+    const [w, h] = st[c]![String(size)]!;
+    const levels = st.levels.map((fn) => ({ fn }));
+    return blockShapes({ w, h, colour: fnColour(levels) ?? "Be" }, levels, c, size, [], "field", { text: false });
   }
   /** Where a jumper or a test plug can go on each level (V13), upper first: *3 in its middle*, *3 before · 1 after*. */
   function plugText(st: TermStack, c: TermConnection): string {
@@ -142,27 +159,39 @@
           </div>
           <!-- Without its sentence on what's above 35 mm² (v0.9 E541, as drafted). -->
           <p class="hint">Sizes are 2.5 to 35 mm²: a block takes its size ferruled, a bare wire usually a size up. A figure you've typed is bold; empty, it's Ferrule's again.</p>
+          <!-- The common stacks in groups that fold (v0.9 E542, as drafted): each connection, and each count of levels in it,
+               a head that folds, folded to start, its count beside it; each stack's tile with its face at its left. -->
           {#each ["push", "screw"] as const as c (c)}
             {@const stacks = TERM_STACKS.filter((x) => x[c])}
+            {@const shut = !openStacks.has(c)}
             <div class="stacks">
-              <div class="shead"><strong>{c === "push" ? "Push-in" : "Screw"}</strong> <span class="dim">the common stacks, {stacks.length}, upper level first</span></div>
-              {#each [1, 2, 3] as n (n)}
-                {@const these = stacks.filter((x) => x.levels.length === n)}
-                {#if these.length}
-                  <div class="sgroup">{n === 1 ? "One level" : n === 2 ? "Two levels" : "Three levels"} · {these.length}</div>
-                  <div class="stiles">
-                    {#each these as st (st.levels.join("/") + (st.foot ? "f" : ""))}
-                      {@const sizes = stackSizes(st, c)}
-                      {@const body = st[c]![String(sizes[0])]!}
-                      <div class="stile">
-                        <span class="sname">{st.levels.map((f) => FN_WORDS[f]).join(" / ")}{st.linked ? ", linked" : ""}{st.foot ? ", an earth foot" : ""}</span>
-                        <span class="dim">{sizes.join(", ")} mm² · {body[0]} × {body[1]} mm at {sizes[0]} mm²</span>
-                        <span class="plugs">{plugText(st, c)}</span>
+              <button class="shead fold" aria-expanded={!shut} onclick={() => flipStacks(c)} title={shut ? "Open it" : "Fold it away"}><span class="caret">{shut ? "▸" : "▾"}</span><strong>{c === "push" ? "Push-in" : "Screw"}</strong> <span class="dim">the common stacks, {stacks.length}, upper level first</span></button>
+              {#if !shut}
+                {#each [1, 2, 3] as n (n)}
+                  {@const these = stacks.filter((x) => x.levels.length === n)}
+                  {@const key = `${c}:${n}`}
+                  {#if these.length}
+                    <button class="sgroup fold" aria-expanded={openStacks.has(key)} onclick={() => flipStacks(key)} title={openStacks.has(key) ? "Fold it away" : "Open it"}><span class="caret">{openStacks.has(key) ? "▾" : "▸"}</span>{n === 1 ? "One level" : n === 2 ? "Two levels" : "Three levels"} · {these.length}</button>
+                    {#if openStacks.has(key)}
+                      <div class="stiles">
+                        {#each these as st (st.levels.join("/") + (st.foot ? "f" : ""))}
+                          {@const sizes = stackSizes(st, c)}
+                          {@const body = st[c]![String(sizes[0])]!}
+                          {@const name = `${st.levels.map((f) => FN_WORDS[f]).join(" / ")}${st.linked ? ", linked" : ""}${st.foot ? ", an earth foot" : ""}`}
+                          <div class="stile">
+                            <TermFace shapes={stackFace(st, c)} w={body[0]} h={body[1]} label="{name}, its face at {sizes[0]} mm²" />
+                            <div class="stext">
+                              <span class="sname">{name}</span>
+                              <span class="dim">{sizes.join(", ")} mm² · {body[0]} × {body[1]} mm at {sizes[0]} mm²</span>
+                              <span class="plugs">{plugText(st, c)}</span>
+                            </div>
+                          </div>
+                        {/each}
                       </div>
-                    {/each}
-                  </div>
-                {/if}
-              {/each}
+                    {/if}
+                  {/if}
+                {/each}
+              {/if}
             </div>
           {/each}
           <p class="hint">These stacks are the catalogue. A block that isn't one of them, in its connection and size, is <em>speculative</em>: its figures are estimated, and it may be in a catalogue we don't know (a two-level block of four connections is none of them). A catalogued block is <em>exotic</em> where a switch shares its body with another terminal, where it's one range's (a two-level block of three connections), or in any colour but beige: usually to order. It's <em>discouraged</em> where its size is smaller than its wire, where it's a screw block in a push-in strip or the reverse, or where it has three levels. Each is allowed and marked; only an <em>impossible</em> block is refused: three switchable levels, or a fuse on any level but the upper (a lower level's switch area is inset, too small for a fuse).</p>
@@ -276,23 +305,47 @@
     font-size: 13px;
   }
   .sgroup {
-    margin: 6px 0 4px;
+    margin: 6px 0 4px 14px;
     font-size: 12px;
     color: var(--text-2);
   }
+  /* A head that folds (v0.9 E542): its caret before it, the whole line its button. */
+  .fold {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+    padding: 2px 0;
+    border: none;
+    background: none;
+    text-align: left;
+    cursor: pointer;
+  }
+  .caret {
+    width: 10px;
+    color: var(--text-3);
+  }
   .stiles {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
     gap: 6px;
+    margin-left: 14px;
   }
+  /* A stack's tile: its face at its left (v0.9 E542), its words beside it. */
   .stile {
     display: flex;
-    flex-direction: column;
-    gap: 2px;
+    align-items: flex-start;
+    gap: 8px;
     padding: 6px 8px;
     border: 1px solid var(--line);
     border-radius: 6px;
     font-size: 12px;
+  }
+  .stext {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
   }
   .sname {
     font-weight: 600;
