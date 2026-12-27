@@ -256,7 +256,6 @@
   );
   const rails = $derived(railGroups.flatMap((g) => g.rails));
   const firstStrip = $derived(!placedStrips(project).length && !Object.keys(project.strips ?? {}).length);
-  const free = $derived(view ? Math.round(view.free.reduce((a, f) => a + f.to - f.from, 0) * 10) / 10 : 0);
   const allNumbers = $derived(strip ? stripTerminals(project, strip).length : 0);
   const placedHere = $derived(strip ? new Set(placedStrips(project).filter((q) => q.rs.strip === strip).flatMap(placedNumbers)).size : 0);
   // Every block gets its markers (v0.9 E406, C3): one a level, blank where it has no number.
@@ -930,12 +929,11 @@
         </aside>
       </div>
       <footer class="status">
-        <span>{view.name} · {view.used} mm used of {Math.round(view.length * 10) / 10} mm · {free} mm free</span>
+        <!-- What it counts said (v0.9 E550, ruled 26 Dec 2026, 23:33): the rail's tally is the rail's select's (E544); the
+             strip's here, in one line, its numbers Draft's, or none from Draft where Draft has none for it. -->
         {#if ps}
-          <span>{blocks.length} block{blocks.length === 1 ? "" : "s"} · {strip}</span>
-          <span>{placedHere} of {allNumbers} numbers placed</span>
-          <span>{(ps.rs.jumpers ?? []).length} jumper{(ps.rs.jumpers ?? []).length === 1 ? "" : "s"}</span>
-          <span>{markers} marker{markers === 1 ? "" : "s"}</span>
+          {@const jumpers = (ps.rs.jumpers ?? []).length}
+          <span>{strip}: {blocks.length} block{blocks.length === 1 ? "" : "s"}, {jumpers} jumper{jumpers === 1 ? "" : "s"}, {markers} marker{markers === 1 ? "" : "s"}, {allNumbers ? `${placedHere} of Draft's numbers placed` : "none from Draft"}</span>
         {/if}
       </footer>
     {/if}

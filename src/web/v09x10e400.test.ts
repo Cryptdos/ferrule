@@ -54,7 +54,8 @@ describe("v0.9 E400: the Terminals window, the table first", () => {
     expect(win).toContain('<select class="rails" value={rail?.id ?? ""} aria-label="The rail"');
     expect(win).toContain("Put in number order");
     expect(win).toContain("numbers placed");
-    expect(win).toContain("mm used of");
+    // The rail's tally in its select since v0.9 E550 (ruled 23:33), out of the foot.
+    expect(win).not.toContain("mm used of");
   });
 });
 
