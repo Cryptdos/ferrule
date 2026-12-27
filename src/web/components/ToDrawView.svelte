@@ -295,7 +295,7 @@
 <div class="todraw">
   <div class="head"><span class="title">To draw</span><span class="hint">{left} left of {total} · ● left · ✓ drawn</span></div>
   <!-- Its head in two lines (v0.9 E582, ruled 27 Dec 2026, 08:34: five down the list before), across the window over
-       the list and the plant: the search, *Group by* and the ⇕ of *Expand all*, *Collapse all* once every group's open
+       the list and the plant: the search, *Group by* and the fold button of *Expand all*, *Collapse all* once every group's open
        (v0.9 E567, E583); under it every chip on one line, set apart by a thin line, wrapping onto the next only where
        the window's too narrow (tiled skinny). -->
   <div class="pt-lhead find">
@@ -551,7 +551,7 @@
   .pt-chip.io.on {
     font-weight: 600;
   }
-  /* Its head's first line (v0.9 E582): the search, then Group by and the ⇕ of Expand all at its right. */
+  /* Its head's first line (v0.9 E582): the search, then Group by and the fold button of Expand all at its right. */
   .findline {
     display: flex;
     align-items: center;

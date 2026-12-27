@@ -41,7 +41,7 @@ describe("v0.9 E469: every grouped list opens folded (P24)", () => {
     expect(comp("NewPlant.svelte")).toContain("if (!editor.designOpened.includes(now.system)) editor.designOpened = [...editor.designOpened, now.system];");
     expect(comp("ImportDialog.svelte")).toContain("editor.designOpened = [...new Set([...editor.designOpened, ...systems])];");
   });
-  // The ⇕ since v0.9 E583, its name on hover: *Expand all* while they're folded, *Collapse all* once one's open.
+  // The fold button since v0.9 E583, its name on hover: *Expand all* while they're folded, *Collapse all* once one's open.
   test("Expand all at each one's head, Collapse all once one's open", () => {
     expect(comp("DesignList.svelte")).toContain("<FoldAllButton expands={allFolded}");
     for (const f of ["ControllerView.svelte", "ChecksDialog.svelte", "TableView.svelte", "SchedGrid.svelte", "NetworkView.svelte"]) expect(comp(f)).toMatch(/<FoldAllButton expands=\{[^}]*allFolded/);

@@ -84,7 +84,7 @@ describe("v0.9 E567: To draw's Group by", () => {
     expect(view).toContain('<SortMenu word="Group by" tip="How the list is grouped" options={GROUPINGS} sort={grouping}');
     expect(view).toContain('const by = plantGroups(editor.project, grouping, plant.map((r) => r.t!.item));');
     expect(view).toContain('...GROUPS.filter((g) => g.key !== "field" && g.key !== "panel").map(');
-    // The ⇕ since v0.9 E582 and E583, its name on hover: *Collapse all* once every group's open.
+    // The fold button since v0.9 E582 and E583, its name on hover: *Collapse all* once every group's open.
     expect(view).toContain("<FoldAllButton expands={!allOpen} disabled={!visibleGroups.length} onclick={foldAll} />");
     expect(view).toContain("const allOpen = $derived(visibleGroups.length > 0 && visibleGroups.every((g) => !folded.has(g.key)));");
     // The filters: All, Left and Drawn, and E533's chips, unchanged.

@@ -92,7 +92,7 @@ describe("v0.9 E134 to E136: the controller's cards", () => {
 test("v0.9 E137: Equipment's and Parts' lists fold every group and open them again", () => {
   // Equipment's and Parts' on their one parent list since v0.9 E383.
   // The Devices window's too since v0.9 E415.
-  // The ⇕ since v0.9 E583.
+  // The fold button since v0.9 E583.
   expect(src("DesignList.svelte")).toContain("<FoldAllButton expands={allFolded}");
   for (const f of ["PlantList.svelte", "DevicesView.svelte", "DevicesWindow.svelte"]) expect(src(f)).toContain("<DesignList");
 });

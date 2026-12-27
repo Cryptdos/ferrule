@@ -25,7 +25,7 @@ describe("v0.9 E535: Annotate's views and details placed from one window", () =>
     expect(win).toContain('{ key: "views" as const, name: "Views", sub: "each surface whole"');
     expect(win).toContain('{ key: "details" as const, name: "Details", sub: "a part drawn bigger"');
     expect(win).toContain('let opened: ("views" | "details")[] = $state([]);');
-    // The ⇕ since v0.9 E583.
+    // The fold button since v0.9 E583.
     expect(win).toContain("<FoldAllButton expands={allFolded}");
     // One not shown yet in amber.
     expect(win).toContain('<span class="pt-ssub" class:amber={!r.shown}>');

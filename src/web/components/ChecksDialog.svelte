@@ -571,7 +571,7 @@
   .counts button:disabled .n {
     color: inherit;
   }
-  /* The ⇕ of Expand all at the head's right (v0.9 E583), *Hide info* after it. */
+  /* The fold button of Expand all at the head's right (v0.9 E583), *Hide info* after it. */
   .counts :global(.foldall) {
     margin-left: auto;
   }
