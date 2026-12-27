@@ -192,7 +192,7 @@ export interface SymbolDef {
 // ---------------------------------------------------------------------------
 // Drawing helpers
 
-/** A run's block's cores (v0.8 E295): RS-485's, on a bus; on a LAN, one Ethernet port and no return. */
+/** A run's block's cores (v0.8 E295): RS-485's, on a bus; on a LAN, one Ethernet port (drawn as one, v0.9 E532) and no return. */
 export const RUN_CORES = [
   { key: "+", label: "+" },
   { key: "-", label: "−" },
@@ -259,7 +259,10 @@ function drawRun(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Ter
   outs.forEach((c, i) => {
     const x = 2 + STEP * i;
     terminals.push({ name: `O${c.key}`, at: [x, 0], dir: "up" });
-    prims.push(label(x, 1.6, c.label));
+    // On a LAN its out is drawn as an Ethernet port (v0.9 E532, as drafted), where a bus's cores have their terminals: the
+    // socket a plant's port is drawn as (v0.8 E146), its latch's step at the top, ETH beside it.
+    if (lan) prims.push(...portPrims("ethernet", [x, 0], "up"), { ...(text(x + 1.3, 1.6, c.label, DETAIL, "start", "note") as Extract<Prim, { t: "text" }>), block: false });
+    else prims.push(label(x, 1.6, c.label));
     if (ret) {
       const xr = BW - 2 - STEP * (outs.length - 1 - i);
       terminals.push({ name: `R${c.key}`, at: [xr, 0], dir: "up" });
