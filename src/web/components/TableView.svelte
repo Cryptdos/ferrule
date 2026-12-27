@@ -248,6 +248,8 @@
       for (const t of ts) if (t.kind === "wire") setConductorNumber(p, t.cond.id, t.cond.number, on);
     });
   }
+  /** The picked columns a paste of one value can set, in their order. */
+  const settable = $derived(cols.filter((c) => pick.cols.includes(c.key) && ids.some((id) => !!cellAt(id, c.key)?.edit)));
   /** Its right-click menu's own items (v0.9 E528): *Fix tag* and *Unfix* for the rows picked, as the bar's buttons. */
   const menuItems = (p: GPick) => (p.rows.length ? [{ label: "Fix tag", run: () => lockAll(true), title: "Renumber leaves the tags picked as they are" }, { label: "Unfix", run: () => lockAll(false), title: "Renumber can number them again" }] : []);
   /**

@@ -18,6 +18,9 @@ describe("v0.9 E511: a device's name pasted into a Device cell", () => {
     expect(paste).toContain("setDevices(p, keys, id ?? null);");
     // What doesn't fit is left, the toast saying how many and why.
     expect(paste).toContain("not taken: no device called");
+    // One value into every cell picked: the picked columns it can set (found by the typecheck: E504 had taken them away).
+    expect(paste).toContain("for (const c of settable) for (const id of ids) take(id, c.key, lines[0]![0]!);");
+    expect(tv).toContain("const settable = $derived(cols.filter((c) => pick.cols.includes(c.key) && ids.some((id) => !!cellAt(id, c.key)?.edit)));");
   });
   test("every drop-down cell takes a pasted choice by its words", () => {
     const coil = tableThings(ks).find((t) => t.kind === "el" && t.el.symbol === "coil")!;
@@ -29,6 +32,6 @@ describe("v0.9 E511: a device's name pasted into a Device cell", () => {
   test("Parts takes a pasted device in its Device cells the same way", () => {
     const parts = src("DevicesView.svelte");
     expect(parts).toContain("function onpaste(text: string, at: { row?: GRow; col: string }) {");
-    expect(parts).toContain("{onpaste} undo={() => editor.undo()}");
+    expect(parts).toMatch(/<DataGrid bind:this=\{grid\}[^\n]*\{onpaste\}/);
   });
 });
