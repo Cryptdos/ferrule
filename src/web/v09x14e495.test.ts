@@ -36,7 +36,8 @@ describe("v0.9 E495: a part's Check findings in its Properties", () => {
     expect(ed).toContain("this.checkFocus = findingKey(f);");
     const ck = src("ChecksDialog.svelte");
     expect(ck).toContain("class:focus={focus === findingKey(f)}");
-    expect(ck).toContain("open.open(keyOf(f));");
+    // Its level's heading opened since v0.9 E518 (severity first).
+    expect(ck).toContain("open.open(`level:${f.level}`);");
   });
   test("its list kept in the window, on the page's body, a click off it or Esc closing it (2 of 2)", () => {
     // Found driving it: drawn in Properties, the panel cut its words off at the left.

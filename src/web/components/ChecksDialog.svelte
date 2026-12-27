@@ -95,18 +95,26 @@
   const fresh = $derived(findings.filter((f) => editor.newFindings.has(findingKey(f))));
   /** In sheet order, as they're found. */
   const inOrder = (list: Finding[]) => list.map((f, i) => ({ f, i })).sort((a, b) => sheetOf(a.f) - sheetOf(b.f) || a.i - b.i).map(({ f }) => f);
-  /** *All*: each kind's, or each sheet's, under its heading; one picked: its findings alone, under none. */
-  const groups = $derived(
-    only
-      ? []
-      : side
-          .map((x) => {
-            const every = inOrder(findings.filter((f) => keyOf(f) === x.key));
-            return { key: x.key, name: by === "kind" ? x.name : x.name === "No one sheet" ? x.name : `Sheet ${x.name}`, every, list: every.filter((f) => !editor.newFindings.has(findingKey(f))) };
-          })
-          .filter((g) => g.every.length),
+  /**
+   * Severity first (v0.9 E518, as drafted: they were by kind or by sheet): under *New*, the headings *Errors*, *Warnings*
+   * and *Info*, each folding with its count; under each, by kind or by sheet as the left list says, each named, each in
+   * sheet order. One picked in the left list: its findings alone under their levels, with no names under them.
+   */
+  const LEVELS = [
+    ["error", "Errors"],
+    ["warning", "Warnings"],
+    ["info", "Info"],
+  ] as const;
+  const levels = $derived(
+    LEVELS.map(([level, name]) => {
+      const every = inOrder(findings.filter((f) => f.level === level));
+      const listed = every.filter((f) => !editor.newFindings.has(findingKey(f)));
+      const subs = only
+        ? [{ key: "", name: "", list: listed }]
+        : side.map((x) => ({ key: x.key, name: by === "kind" ? x.name : x.name === "No one sheet" ? x.name : `Sheet ${x.name}`, list: listed.filter((f) => keyOf(f) === x.key) })).filter((x) => x.list.length);
+      return { key: `level:${level}`, level, name, every, subs };
+    }).filter((l) => l.every.length),
   );
-  const alone = $derived(only ? inOrder(findings).filter((f) => !editor.newFindings.has(findingKey(f))) : []);
   // Closing the window is the acknowledgement (v0.8 E242): what was under *New* goes to its groups.
   onDestroy(() => editor.checksClosed());
   const countsText = (list: Finding[]) => {
@@ -131,7 +139,7 @@
     kind = "all";
     only = "";
     if (f.level === "info" && settings.hideInfo) return;
-    open.open(keyOf(f));
+    open.open(`level:${f.level}`);
     focus = k;
     void tick().then(() => document.querySelector(".ck li.focus")?.scrollIntoView({ block: "center" }));
   });
@@ -260,7 +268,7 @@
         {/each}
         {#if kind !== "all" || only || q.trim()}<span class="showing">Showing {findings.length} of {all.length}</span>{/if}
         <!-- *Expand all* at its head (v0.9 E469, P24). -->
-        {#if groups.length}{@const ks = groups.map((g) => g.key)}<button class="small foldall" onclick={() => open.all(ks, !open.allFolded(ks))} title="Open every heading, or fold them all away">{open.allFolded(ks) ? "Expand all" : "Collapse all"}</button>{/if}
+        {#if levels.length}{@const ks = levels.map((g) => g.key)}<button class="small foldall" onclick={() => open.all(ks, !open.allFolded(ks))} title="Open every heading, or fold them all away">{open.allFolded(ks) ? "Expand all" : "Collapse all"}</button>{/if}
         <label class="hide"
           ><input
             type="checkbox"
@@ -279,24 +287,20 @@
           {#each fresh as f, i (i)}{@render row(f)}{/each}
         </ul>
       {/if}
-      {#if only}
-        {#if alone.length}
-          <ul>
-            {#each alone as f, i (i)}{@render row(f)}{/each}
-          </ul>
-        {/if}
-      {:else}
-        {#each groups as g (g.key)}
-          <h4 class="group">
-            <button class="fold" aria-expanded={!open.folded(g.key)} onclick={() => open.toggle(g.key)}>{open.folded(g.key) ? "▸" : "▾"} {g.name} <span class="gn">· {countsText(g.every)}</span></button>
-          </h4>
-          {#if !open.folded(g.key) && g.list.length}
+      <!-- Severity first (v0.9 E518): Errors, Warnings and Info, each by kind or by sheet within it. -->
+      {#each levels as l (l.key)}
+        <h4 class="group {l.level}">
+          <button class="fold" aria-expanded={!open.folded(l.key)} onclick={() => open.toggle(l.key)}>{open.folded(l.key) ? "▸" : "▾"} {l.name} <span class="gn">· {l.every.length}</span></button>
+        </h4>
+        {#if !open.folded(l.key)}
+          {#each l.subs as sub (sub.key)}
+            {#if sub.name}<h5 class="sub">{sub.name} <span class="gn">{sub.list.length}</span></h5>{/if}
             <ul>
-              {#each g.list as f, i (i)}{@render row(f)}{/each}
+              {#each sub.list as f, i (i)}{@render row(f)}{/each}
             </ul>
-          {/if}
-        {/each}
-      {/if}
+          {/each}
+        {/if}
+      {/each}
       <!-- Always there, so Check isn't taken for a design verification (v0.7 E32). -->
       <p class="limits">Check compares the drawing with itself and the devices picked. It doesn't verify the design, or the panel as built.</p>
     </div>
@@ -467,6 +471,19 @@
   }
   .group.new {
     color: var(--accent);
+  }
+  /* A level's heading in its colour (v0.9 E518), as its chip is; under it each kind or sheet named, quieter. */
+  .group.error .fold {
+    color: var(--error);
+  }
+  .group.warning .fold {
+    color: var(--warn);
+  }
+  .sub {
+    margin: 6px 0 2px 14px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-2);
   }
   .fold {
     border: none;

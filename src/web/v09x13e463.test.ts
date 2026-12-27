@@ -18,8 +18,9 @@ describe("v0.9 E463: Check with the left list the Table has", () => {
   });
   test("a pick there shows its findings alone; All, every kind or sheet under its heading, folded as it opens", () => {
     expect(dlg).toContain("const findings = $derived(only ? leveled.filter((f) => keyOf(f) === only) : leveled);");
-    expect(dlg).toContain("    only\n      ? []\n      : side");
-    expect(dlg).toContain("{#each alone as f, i (i)}{@render row(f)}{/each}");
+    // Under their levels since v0.9 E518: one picked, its findings alone, no names under the levels; All, each named.
+    expect(dlg).toContain('const subs = only\n        ? [{ key: "", name: "", list: listed }]\n        : side.map(');
+    expect(dlg).toContain("{#each sub.list as f, i (i)}{@render row(f)}{/each}");
     expect(dlg).not.toContain("kchip");
     expect(dlg).not.toContain("pickedKind");
   });
