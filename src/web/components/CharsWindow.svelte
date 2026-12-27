@@ -89,7 +89,7 @@
             {#if f.of}
               <details open={!!q}>
                 <!-- Its tag, a dot and its description (v0.9 E498), the description faint and whole on hover. -->
-                <summary title={f.says ? `${f.of} • ${f.says}` : f.of}>{f.of}{#if f.says}<span class="dot"> • </span><span class="says">{f.says}</span>{/if}</summary>
+                <summary title={f.says ? `${f.of} • ${f.says}` : f.of}>{f.of}{#if f.says}<span class="dot">{" • "}</span><span class="says">{f.says}</span>{/if}</summary>
                 {#each f.fields as x (x.field)}{@render row(x)}{/each}
               </details>
             {:else}
