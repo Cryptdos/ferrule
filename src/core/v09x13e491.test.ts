@@ -43,9 +43,10 @@ describe("v0.9 E491: the pack names a block by its words alone", () => {
     const x31 = stripSteps(ks, strip(ks, "X31")).flatMap((s) => s.lines).map((l) => l.what.split(":")[0]!).filter((w) => w.startsWith("Push-in"));
     expect(x31).toContain("Push-in feed-through, 3 connections, two on the field side, 2.5 mm², beige");
   });
-  test("the code stays in the Terminals window, beside the same words, and on the bill", () => {
+  test("the code stays in the Terminals window, beside the same words; the bill says the words alone (v0.9 E565)", () => {
     const rows = tableRows(ks, strip(ks, "X21")).filter((r) => r.code);
     expect(rows[0]).toMatchObject({ code: "P-1L-4C-2.5-FT-BE", words: "Push-in feed-through, 4 connections, 2.5 mm², beige" });
-    expect(billOfMaterials(cp01).some((r) => /^S-1L-2C-2\.5-FU-BK · Terminal block, /.test(r.item))).toBe(true);
+    expect(billOfMaterials(cp01).some((r) => r.item === "Screw fused, 2.5 mm², black")).toBe(true);
+    expect(billOfMaterials(cp01).some((r) => /S-1L-2C-2\.5-FU-BK/.test(r.item))).toBe(false);
   });
 });

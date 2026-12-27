@@ -789,8 +789,10 @@ export function billOfMaterials(project: Project): BomRow[] {
     // Each rail's terminal strips (v0.9 E397): blocks by setup and generic name (V19), brackets, plates and jumpers.
     for (const ps of placedStrips(project, page)) {
       const tag = [ps.rs.strip];
-      // A block's line its short code first (v0.9 E490), as the pack and the Terminals window name it.
-      for (const l of stripBom(project, ps.rs, ps.pieces)) add(`strip:${l.what}:${l.part ?? ""}:${l.colour ?? ""}`, { item: `${l.code ? `${l.code} · ` : ""}${l.what}${l.colour ? `, ${terminalColourName(l.colour).toLowerCase()}` : ""}`, maker: "", part: l.part ?? "", quantity: l.n, unit: "each" }, tag);
+      // A block by its full name (v0.9 E565, as drafted: *Push-in feed-through, 4 mm², beige*), its colour said, beige too,
+      // with no *Terminal block* words and no code: its code is the terminal blocks schedule's (v0.9 E564; v0.9 E490's
+      // code first went).
+      for (const l of stripBom(project, ps.rs, ps.pieces)) add(`strip:${l.what}:${l.part ?? ""}:${l.colour ?? ""}`, { item: l.words ?? `${l.what}${l.colour ? `, ${terminalColourName(l.colour).toLowerCase()}` : ""}`, maker: "", part: l.part ?? "", quantity: l.n, unit: "each" }, tag);
       // Its fused levels (v0.8 E167): a fuse for each, by the rating its number's terminal says; with none, *not set*.
       const fuses = new Map<string, string[]>();
       for (const p of ps.pieces) {

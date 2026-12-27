@@ -15,6 +15,7 @@ import type { Element, GaItem, Page, Project, RailStrip, StripJumper, StripSetti
 import { EXTRA_CLAMPS, FN_WORDS, FUSED_BODY, blockCode, fnColour, markerEnds, stackOf, switchable, termFigures, termSize, sizeKey, blockName, type HeightKey, type TermFiguresOwn } from "./termrules";
 import { conductorBand } from "./supplies";
 import { bodyOf, profileOf } from "./termmodels3d";
+import { blockWords } from "./termnames";
 import { locatedById } from "./elementindex";
 
 const nat = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
@@ -557,8 +558,14 @@ export interface StripBomLine {
   part?: string;
   /** A block's colour code, where it isn't beige. */
   colour?: string;
-  /** A block's short code (v0.9 E490), which the bill says first. */
+  /** A block's short code (v0.9 E490): the terminal blocks schedule's (v0.9 E564), the bill's no more (v0.9 E565). */
   code?: string;
+  /**
+   * A block's full name (v0.9 E565, as drafted), as its *In full* and the pack say it (`blockWords`, v0.9 E478, E491): its
+   * family, what it is, its size and its colour, beige too: *Push-in feed-through, 4 mm², beige*. The bill names a block
+   * by it.
+   */
+  words?: string;
 }
 
 /**
@@ -583,8 +590,8 @@ export function stripBom(project: Project, rs: RailStrip, pieces: BuiltPiece[]):
       const b = p.piece;
       const s = blockSetup(project, rs.strip, b);
       const name = blockName(b, s.connection, s.size);
-      // Its short code with it (v0.9 E490), for the bill to say first.
-      add(`block:${name}:${b.part ?? ""}:${s.colour}`, { what: name, code: blockCode(b, s), ...(b.part ? { part: b.part } : {}), ...(s.colour !== "Be" ? { colour: s.colour } : {}) });
+      // Its short code (v0.9 E490), for the terminal blocks schedule (v0.9 E564), and its full name for the bill (v0.9 E565).
+      add(`block:${name}:${b.part ?? ""}:${s.colour}`, { what: name, code: blockCode(b, s), words: blockWords(b, s), ...(b.part ? { part: b.part } : {}), ...(s.colour !== "Be" ? { colour: s.colour } : {}) });
       // Its markers, one a level, blank where it has no number (C3), by the block's width: the marker's pitch (v0.9 E411);
       // none on a block whose markers are off, an earth's to start (v0.9 E449).
       const pitch = blockWidth(project, rs.strip, b);

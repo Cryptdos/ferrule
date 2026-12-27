@@ -50,12 +50,10 @@ describe("v0.9 E490: shown wherever a block is named", () => {
     expect(st.pick!.slice(0, 2).map((r) => `${r.n} × ${r.what}`)).toEqual(["3 × Screw fused, 2.5 mm², black", "6 × Screw feed-through, 2.5 mm², beige"]);
     for (const l of st.lines.filter((x) => x.marker)) expect(l.what).not.toMatch(/[PS]-\dL-\dC-/);
   });
-  test("the bill: each block's line its code first, then its generic name", () => {
-    const blocks = billOfMaterials(cp01).filter((r) => r.item.includes("Terminal block"));
-    expect(blocks.map((r) => r.item)).toEqual(
-      expect.arrayContaining(["S-1L-2C-2.5-FT-BE · Terminal block, screw, 2.5 mm², feed-through", "S-1L-2C-2.5-FU-BK · Terminal block, screw, 2.5 mm², fuse, black", "S-1L-2C-2.5-PE-GNYE · Terminal block, screw, 2.5 mm², earth (PE), green and yellow"]),
-    );
-    for (const r of blocks) expect(r.item).toMatch(/^[PS]-\dL-\dC-[\d.]+-[A-Z/+]+-[A-Z]+ · Terminal block, /);
+  test("the bill: each block's line its full name, its code no more (v0.9 E565; the terminal blocks schedule's, v0.9 E564)", () => {
+    const blocks = billOfMaterials(cp01).filter((r) => /^(Screw|Push-in) /.test(r.item));
+    expect(blocks.map((r) => r.item)).toEqual(expect.arrayContaining(["Screw feed-through, 2.5 mm², beige", "Screw fused, 2.5 mm², black", "Screw earth, 2.5 mm², green and yellow"]));
+    for (const r of billOfMaterials(cp01)) expect(r.item).not.toMatch(/[PS]-\dL-\dC-|Terminal block/);
     // Its words agree with its code: the same setup.
     const b = stripBlocks(strip(cp01, "X1").rs)[0]!;
     expect(blockWords(b, { connection: "screw", size: 2.5, colour: "Bk" })).toBe("Screw fused, 2.5 mm², black");
