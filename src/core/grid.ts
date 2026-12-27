@@ -156,6 +156,12 @@ export function findingsAbout<F extends { level: "error" | "warning" | "info"; i
   return [...on.filter((f) => f.level === "error"), ...on.filter((f) => f.level !== "error")];
 }
 
+/**
+ * The most the help under a grid takes, px (v0.9 E496): a third of the grid's height, its words scrolling inside it, never
+ * under 48 px; 110 px, as before, until the grid's height is known.
+ */
+export const helpMost = (gridH: number): number => (gridH > 0 ? Math.max(48, Math.floor(gridH / 3)) : 110);
+
 /** A category's heading: its name, and a note at its right (*the strip's*, *0V 4*). */
 export interface GridCategory {
   name: string;
