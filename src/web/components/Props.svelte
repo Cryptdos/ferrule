@@ -261,12 +261,15 @@
     if (to === "textsBack" && ids.length === 1) return editor.apply((p) => resetWireTexts(p, pageId, ids[0]!));
     if (to === "resetRoute") return editor.apply((p) => resetRoute(p, pageId, segs.filter((x) => x.route === "manual").map((x) => x.id)));
   }
-  /** A category's own action (v0.9 E432): *New…* in the *Device* heading, a device made from the part as it's drawn. */
+  /**
+   * A category's own action (v0.9 E432): *New from part…* in the *Device* heading, a device made from the part as it's
+   * drawn (v0.9 E522: *New…* didn't say where it came from).
+   */
   type CatAction = { label: string; title: string; run: () => void; off?: boolean };
   const oneActions = $derived.by((): Record<string, CatAction> => {
     const key = devKey;
     if (!key) return {};
-    return { Device: { label: "New…", title: dev ? "A new device, a copy of this one with the part's own terminals and settings over it, opened to be named" : "A device made from the part as it's drawn, and given to it: it opens in the Devices window, its name ready to type over", run: () => void newDevice(editor, [key]) } };
+    return { Device: { label: "New from part…", title: "A device made from this part as it's drawn, given to it, open to be named", run: () => void newDevice(editor, [key]) } };
   });
   /**
    * A supply's conductors as the grid's colour list (v0.9 E436; ConductorSelect's, v0.8 E348): the choices before the
@@ -952,7 +955,7 @@
     const anyWidth = sel.some((el) => typeof el.params.labelWidth === "number");
     const width = { kind: "number" as const, unit: "units", min: 0, max: 150, step: 1 };
     if (manyLabelled) out.push(numberMany("labelWidth", c, "Label width", widths, width, "Longer labels wrap onto more lines at this width. 0: one line", anyWidth));
-    if (manyKind) out.push({ id: "device", category: "Device", label: "Device", value: manyDevices.every((d) => d === manyDevices[0]) ? (manyDevices[0] ?? "") : "", ...(manyDevices.every((d) => d === manyDevices[0]) ? {} : { mixed: true }), editor: { kind: "held" }, why: "The real device they are: given to them all. New… makes one from the first as it's drawn" });
+    if (manyKind) out.push({ id: "device", category: "Device", label: "Device", value: manyDevices.every((d) => d === manyDevices[0]) ? (manyDevices[0] ?? "") : "", ...(manyDevices.every((d) => d === manyDevices[0]) ? {} : { mixed: true }), editor: { kind: "held" }, why: "The real device they are: given to them all. A device is made from one part at a time, with New from part…" });
     if (sel.every((el) => el.symbol === "plant-view" && !el.params.pmod)) {
       const views = "Plant";
       out.push(numberMany("textWidth", views, "Text width", widths, width, "The width their tag, description and information wrap to. 0: the box's width and a little more", anyWidth));
@@ -961,11 +964,6 @@
     }
     out.push(...lookRows(sel));
     return out;
-  });
-  /** *New…* in their *Device* heading (v0.9 E438, E432): one device made from the first as it's drawn, given to them all. */
-  const manyActions = $derived.by((): Record<string, CatAction> => {
-    const keys = manyKeys.filter((k): k is string => !!k);
-    return manyKind ? { Device: { label: "New…", title: "A device made from the first of them as it's drawn, and given to them all: it opens in the Devices window, its name ready to type over", run: () => void newDevice(editor, keys) } } : {};
   });
   /** A change on them all, as one undo: an unwired isolator given a function takes its poles (v0.8 E369). */
   function changeMany(id: string, value: string) {
@@ -1274,7 +1272,7 @@
     <!-- Several picked (v0.9 E311, E414, P18; E438): every setting they share, their device among them, as for one,
          (mixed) where they differ, one undo; their Look, whatever their kinds. -->
     {#if sel.length > 1}
-      <div class="pgrid"><PropGrid rows={withChecks(manyRows, editor.findings, sel.map((e) => e.id))} onchange={changeMany} onlink={link} held={heldMany} actions={manyActions} label="What they have in common" /></div>
+      <div class="pgrid"><PropGrid rows={withChecks(manyRows, editor.findings, sel.map((e) => e.id))} onchange={changeMany} onlink={link} held={heldMany} label="What they have in common" /></div>
     {/if}
     <!-- Several wires as several parts (v0.9 E439, E438): what they share, (mixed) where they differ, one undo; Reset
          routes beside their route where any was drawn by hand. -->

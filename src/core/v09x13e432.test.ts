@@ -15,7 +15,8 @@ describe("v0.9 E432: New… in the Device heading; Delete beside the head", () =
     expect(grid).toContain('onclick={(e) => (e.stopPropagation(), act.run())}>{act.label}</button>');
   });
   test("Draft's one part: New… in its Device heading, its device box without one of its own", () => {
-    expect(props).toContain('return { Device: { label: "New…",');
+    // *New from part…* since v0.9 E522.
+    expect(props).toContain('return { Device: { label: "New from part…",');
     expect(props).toContain("run: () => void newDevice(editor, [key])");
     expect(props).toContain("<DeviceBox {editor} bare noNew keys={[devKey]}");
     expect(web("DeviceBox.svelte")).toContain("{#if !noNew}<button type=\"button\" onclick={() => newDevice(editor, keys)}");

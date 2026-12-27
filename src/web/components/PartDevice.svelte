@@ -61,7 +61,7 @@
   const current = $derived(rows.length && rows.every((r) => r.device?.id === rows[0]!.device?.id) ? rows[0]!.device : undefined);
   const mixed = $derived(rows.length > 1 && !rows.every((r) => r.device?.id === rows[0]!.device?.id));
   const give = (c: Offer | null) => giveOffer(editor, rows.map((r) => r.key), c, (id) => deviceLibrary.get(id));
-  /** *New…* (v0.9 E225): made from the first of them as it's drawn, given to them all, and open to be named. */
+  /** *New from part…* (v0.9 E225, E522): made from the part as it's drawn, given to it, and open to be named. */
   const newOne = () => void newDevice(editor, rows.map((r) => r.key));
   const says = (d: Partial<ProjectDevice>) => (kind ? kindColumns(kind, [d]).map((c) => `${DEVICE_COL_LABELS[c]} ${cellText(d, c) || "not set"}`).join(" · ") : "");
   /** Its device's data, read only (mock-up 09): what its kind says, then its size, maker and part. */
@@ -79,7 +79,8 @@
     <strong>Device</strong>
     <span class="pt-q" title="The real device it is: its size on the layout, what it takes and draws in Simulate, what it sets on the part">?</span>
     <span class="grow"></span>
-    {#if !bySize && rows.length}<button class="small" onclick={newOne} title={rows.length > 1 ? "A device made from the first of them as it's drawn, and given to them all, opened to be named" : "A device made from the part as it's drawn, and given to it, opened to be named"}>New…</button>{/if}
+    <!-- *New from part…* (v0.9 E522): said where it comes from; one part picked alone, as made from several it broke down. -->
+    {#if !bySize && rows.length === 1}<button class="small" onclick={newOne} title="A device made from this part as it's drawn, given to it, open to be named">New from part…</button>{/if}
   </div>
   <div class="cbody">
     {#if bySize}
@@ -121,7 +122,7 @@
             <span class="says">{[says(c.d), c.lib ? "" : `${used(c)} used`].filter(Boolean).join(" · ")}</span>
           </button>
         {:else}
-          <p class="hint pad">None fits: New… makes one from the part as it's drawn.</p>
+          <p class="hint pad">None fits: New from part… makes one from the part as it's drawn.</p>
         {/each}
         {#if notOffered.length}
           <div class="fhead off">Don't fit</div>
@@ -138,7 +139,7 @@
         </div>
         <p class="hint">Its data is its device's, read only here. <button class="link" onclick={() => editor.goToDevice(current.id)} title="The Devices window with this device picked, to edit it">Edit in Devices →</button></p>
       {:else}
-        <p class="hint">Its data, read only once a device is picked: what it takes and draws, its poles and rating, its size, maker and part. A device is made with <em>New…</em>, or in the Devices window: <!-- With no device, the Devices window itself (v0.8 E279). --><button class="link" onclick={() => editor.openDevices([])} title="The Devices window: make a device there, then pick it here">Devices →</button></p>
+        <p class="hint">Its data, read only once a device is picked: what it takes and draws, its poles and rating, its size, maker and part. A device is made with <em>New from part…</em>, or in the Devices window: <!-- With no device, the Devices window itself (v0.8 E279). --><button class="link" onclick={() => editor.openDevices([])} title="The Devices window: make a device there, then pick it here">Devices →</button></p>
       {/if}
     {/if}
   </div>
