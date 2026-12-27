@@ -553,6 +553,8 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 8px;
+    width: 100%;
     margin-top: 6px;
   }
   /* Expand all / Collapse all (v0.9 E567): a link at the list's head, the grouping at its right. */
