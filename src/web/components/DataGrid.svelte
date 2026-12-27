@@ -28,6 +28,8 @@
      * and a fill; its hover says so.
      */
     dead?: boolean;
+    /** A fixed tag or wire number (v0.9 E507): a small flag before its words, drawn as the app's marks are. */
+    fixed?: boolean;
   }
   /** A row: its cells by column, its number, Check's mark at its end; a set's row folds open (v0.9 E420). */
   export interface GRow {
@@ -85,6 +87,7 @@
   import { tick, untrack, type Snippet } from "svelte";
   import { held, ctrlHeld, type KeyRow } from "../keys";
   import TypeBadge from "./TypeBadge.svelte";
+  import Icon from "./Icon.svelte";
   import { natural } from "../../core/plantsort";
   import { portal } from "../portal";
   import Swatch from "./Swatch.svelte";
@@ -768,7 +771,7 @@
                       {#if cell.chip}<span class="chip" class:dashed={cell.chip.dashed} title={cell.chip.title ?? ""}>{cell.chip.text}</span>
                       {:else if cell.badge && IO.has(cell.badge) && !cell.wrong}<TypeBadge type={cell.badge as "DI"} />
                       {:else if cell.swatch}<span class="t sw"><Swatch code={cell.swatch} /> {cell.text}</span>
-                      {:else}<span class="t">{cell.text}</span>{/if}
+                      {:else}{#if cell.fixed}<span class="fixflag" title="Fixed: Renumber leaves it" aria-label="Fixed"><Icon name="flag" size={11} /></span>{/if}<span class="t">{cell.text}</span>{/if}
                       {#if cell.go}<button type="button" class="go" title={cell.go} aria-label={cell.go} onpointerdown={(e) => e.stopPropagation()} onclick={(e) => (e.stopPropagation(), ongo?.(l.r))}>↗</button>{/if}
                       <!-- A drop-down cell's ▾ (v0.9 E473): pressed, its list opens, as a double-click or Enter does. -->
                       {#if c.drop && canEdit(l, c.key)}<button type="button" class="dd" tabindex="-1" aria-label="{c.label}: its list" title="Its list" onclick={(e) => (e.stopPropagation(), void startEdit())}>▾</button>{/if}
@@ -883,6 +886,13 @@
     overflow: hidden;
     text-overflow: ellipsis;
     position: relative;
+  }
+  /* A fixed tag's flag (v0.9 E507), before its words. */
+  .fixflag {
+    display: inline-block;
+    vertical-align: -1px;
+    margin-right: 3px;
+    color: var(--accent);
   }
   .t.sw {
     display: inline-flex;

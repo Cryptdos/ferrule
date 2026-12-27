@@ -118,6 +118,8 @@
     { key: "label", label: "Label", w: 140 },
     { key: "device", label: "Device", w: 170, drop: true },
   ];
+  /** The parts whose tags are fixed (v0.9 E507), by their row's key. */
+  const fixedTags = $derived(new Set(editor.project.pages.flatMap((pg) => pg.elements.filter((e) => e.params.locked === true).map((e) => `el:${e.id}`))));
   /** Its label, as it reads: what its row says after its kind. */
   const labelOf = (r: DeviceRow) => (r.what.startsWith(`${r.type} · `) ? r.what.slice(r.type.length + 3) : "");
   /** Its mark the little dot (ruled 16:59: a row with an outstanding warning, E468's dot), its why on hover. */
@@ -125,7 +127,8 @@
   const partRow = (r: DeviceRow): GRow => ({
     id: r.key,
     cells: {
-      tag: { text: r.tag || "–", strong: true },
+      // A fixed tag's flag before it (v0.9 E507), as the Table's.
+      tag: { text: r.tag || "–", strong: true, ...(fixedTags.has(r.key) ? { fixed: true } : {}) },
       kind: { text: r.type },
       label: { text: labelOf(r) || "–", ...(labelOf(r) ? {} : { faint: true }) },
       // An earth bar needs none (v0.9 E213): its size is worked out.

@@ -72,6 +72,8 @@ export interface TCell {
    * drag across it, and skipped by a paste; its hover says so.
    */
   dead?: boolean;
+  /** A fixed tag or wire number (v0.9 E507): a small flag before it in its *Tag* cell, in place of a *Tag fixed* column. */
+  fixed?: boolean;
 }
 
 const opt = (value: string, label: string): GridOption => ({ value, label });
@@ -139,7 +141,6 @@ const PART_COLS: { key: string; label: string; w: number; has: (p: Project, el: 
   { key: "label", label: "Label", w: 200, has: (_, el) => takesLabel(el) },
   { key: "legend", label: "Legend", w: 150, has: takesLegend },
   { key: "labelWidth", label: "Label width", w: 90, has: (_, el) => takesLabel(el) },
-  { key: "fixed", label: "Tag fixed", w: 90, has: fixable },
   { key: "cores", label: "Cores", w: 160, has: (_, el) => el.symbol === "screen" },
   { key: "textWidth", label: "Text width", w: 90, has: (_, el) => isView(el) },
   { key: "termsOn", label: "Terminals on", w: 110, has: (_, el) => isView(el) },
@@ -161,7 +162,6 @@ const WIRE_COLS: TCol[] = [
 export const SHARED_COLS: TCol[] = [
   { key: "type", label: "Type", w: 150 },
   { key: "label", label: "Label", w: 300 },
-  { key: "fixed", label: "Tag fixed", w: 90 },
 ];
 
 /** The columns of a kind picked in the list (v0.9 E477, ruled 16:43): its parts' settings, any of them has, laid sideways. */
@@ -176,9 +176,10 @@ export function kindCols(project: Project, kind: string, things: TThing[]): TCol
 
 /** A row's first cell: its tag, Renumber's (R53); a wire's number; one with none says where it is, faint (v0.9 E466). */
 export function tagCell(project: Project, t: TThing): TCell {
-  if (t.kind === "wire") return t.cond.number ? { text: t.cond.number, grey: true, title: "Given by Renumber; Lock number keeps it" } : { text: "not numbered yet", faint: true, title: "Renumber numbers it" };
+  // A fixed one (v0.9 E507): a flag before it, its hover saying so, in place of the *Tag fixed* column.
+  if (t.kind === "wire") return t.cond.number ? { text: t.cond.number, grey: true, ...(t.cond.locked ? { fixed: true, title: "Fixed: Renumber leaves it" } : { title: "Given by Renumber; Fix tags keeps it" }) } : { text: "not numbered yet", faint: true, title: "Renumber numbers it" };
   const tag = displayTag(t.el, project);
-  if (tag) return { text: tag, grey: true, title: masterOf(project, t.el) ? "Takes its coil's tag" : "Given by Renumber; Tag fixed keeps it as it is" };
+  if (tag) return { text: tag, grey: true, ...(masterOf(project, t.el) ? { title: "Takes its coil's tag" } : t.el.params.locked === true ? { fixed: true, title: "Fixed: Renumber leaves it" } : { title: "Given by Renumber; Fix tags keeps it as it is" }) };
   return { text: t.page.surface ? t.page.title : `sheet ${t.page.number} · column ${columnOf(t.el.pos[0])}`, faint: true, title: "It has no tag: where it is" };
 }
 

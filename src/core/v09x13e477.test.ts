@@ -19,13 +19,15 @@ describe("v0.9 E477: the Table's columns by kind (16:43)", () => {
     const p = fresh();
     const ks = keys(p, "coil");
     expect(ks[0]).toBe("p:type");
-    const at = ["p:type", "device", "label", "labelWidth", "fixed"].map((k) => ks.indexOf(k));
+    // No Tag fixed column since v0.9 E507: a fixed tag is a flag on its Tag cell.
+    const at = ["p:type", "device", "label", "labelWidth"].map((k) => ks.indexOf(k));
+    expect(ks).not.toContain("fixed");
     expect(at.every((i) => i >= 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
     expect(kindCols(p, "coil", ofKind(p, "coil")).find((c) => c.key === "p:type")!.label).toBe("Type");
   });
-  test("All and By sheet keep what every kind shares: its type, its label and Tag fixed", () => {
-    expect(SHARED_COLS.map((c) => c.label)).toEqual(["Type", "Label", "Tag fixed"]);
+  test("All and By sheet keep what every kind shares: its type and its label (Tag fixed a flag since v0.9 E507)", () => {
+    expect(SHARED_COLS.map((c) => c.label)).toEqual(["Type", "Label"]);
   });
   test("never a rail's supply or core colour (v0.9 E311): each asks whether its wires follow, a rail at a time", () => {
     const p = fresh();

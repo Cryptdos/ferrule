@@ -12,7 +12,9 @@ describe("v0.9 E425: Draft's Table as the grid", () => {
     // since v0.9 E466.
     expect(tv).toContain("<DataGrid bind:this={grid} {groups} {cols}");
     const tg = readFileSync(new URL("./tablegrid.ts", import.meta.url), "utf8");
-    for (const c of ['label: "Type"', 'label: "Label"', 'label: "Tag fixed"']) expect(tg).toContain(c);
+    for (const c of ['label: "Type"', 'label: "Label"']) expect(tg).toContain(c);
+    // Tag fixed a flag on the tag since v0.9 E507, not a column.
+    expect(tg).not.toContain('label: "Tag fixed"');
     expect(tv).toContain('label: kind === WIRES ? "Wire number" : "Tag"');
     for (const c of ['label: "Sheet"', 'label: "Col"']) expect(tv + tg).not.toContain(c);
     // A tag is Renumber's, never typed (v0.9 E288): a cell is set only where the core gives it an editor, a tag never.
