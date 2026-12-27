@@ -7,7 +7,7 @@
    * arrow, the way up it's fitted (E378), is drawn here as on screen.
    */
   import { CAP_HEIGHT, textWidth } from "../../core/textwidth";
-  import { blockLine, lowerFirst } from "../../core/stripnums";
+  import { blockLine, lowerFirst, noteCallouts } from "../../core/stripnums";
   import type { TermShape } from "../../core/termdraw";
   import { cornersIn, platePath } from "../../core/plateshape";
   import type { Project } from "../../core/model";
@@ -150,10 +150,22 @@
     }
     return { items, rowAt, h: rows ? at : 0 };
   }
-  /** Room the callouts take over a strip drawn in a band `h` tall (v0.9 E486), worked out from where they'd fall; under it (v0.9 E492). */
+  /**
+   * The notes for the builder under the strip (v0.9 E554, as drafted): under its numbers there (v0.9 E492), each out
+   * from the foot of a dashed leader from its block, in blue; neighbours with the same note share it. `NOTE.t` is their
+   * words' size and `NOTE.row` a row's pitch, mm.
+   */
+  const NOTE = { t: 2, row: 2.9, lead: 0.9 };
+  function notesUnder(st: StripStep, xs: number[], k: number, cu: ReturnType<typeof callouts>) {
+    const laid = noteCallouts(st.pic, xs, k, { left: STRIP_PIC.x + STRIP_TAG, right: STRIP_PIC.x + STRIP_PIC.w }, NOTE.t, textWidth, (i) => cu.items.filter((c) => c.i === i).map((c) => c.x));
+    return { ...laid, h: laid.rows ? NOTE.lead + laid.rows * NOTE.row : 0 };
+  }
+  /** Room the callouts take over a strip drawn in a band `h` tall (v0.9 E486), worked out from where they'd fall; under it (v0.9 E492), its notes for the builder too (v0.9 E554). */
   const calloutRoom = (st: StripStep, h: number, under = false) => {
     const sp = stripPic(st, h);
-    return Math.min(h * (under ? 0.3 : 0.6), callouts(st, sp.xs, sp.k, under).h);
+    const co = callouts(st, sp.xs, sp.k, under);
+    const notes = under ? notesUnder(st, sp.xs, sp.k, co).h : 0;
+    return Math.min(h * (under ? (notes ? 0.45 : 0.3) : 0.6), co.h + notes);
   };
   function stripPic(st: StripStep, bandH: number): { xs: number[]; k: number; w: number } {
     const total = st.pic.reduce((a, q) => a + q.w, 0) || 1;
@@ -1045,6 +1057,22 @@
           <text class="sp-callout" x={c.x} y={ty} transform="rotate(-90 {c.x} {ty})" font-size={CALL.t} text-anchor="end" dominant-baseline="central">{c.text}</text>
         </g>
       {/each}
+      <!-- A block's note for the builder under all that (v0.9 E554), in blue: out from the foot of a dashed leader from
+           its block, neighbours with the same note joined by a line to share it; faint as its piece is where it's fitted
+           on another page. -->
+      {@const nu = notesUnder(st, sp.xs, sp.k, cu)}
+      {#each nu.items as c, n (n)}
+        {@const at = st.pic.slice(c.first, c.last + 1).some((q) => q.at === "now") ? "now" : st.pic[c.first]!.at}
+        {@const ny = py + band.h + 3 + cu.h + NOTE.lead + c.row * NOTE.row + NOTE.t / 2}
+        <g class="sp-note {at}">
+          {#each c.from as fx, m (m)}
+            {@const q = st.pic[c.first + m]!}
+            <line class="sp-nleader" x1={fx} y1={py + band.h / 2 + (q.h * sp.k) / 2} x2={fx} y2={ny} />
+          {/each}
+          <line class="sp-nleader" x1={c.anchor === "start" ? Math.min(...c.from) : c.x} y1={ny} x2={c.anchor === "start" ? c.x : Math.max(...c.from)} y2={ny} />
+          <text class="sp-nwords" x={c.anchor === "start" ? c.x + 0.4 : c.x - 0.4} y={ny} font-size={NOTE.t} text-anchor={c.anchor} dominant-baseline="central">{c.text}</text>
+        </g>
+      {/each}
       <!-- Its tag at the band's left (v0.9 E413, B): its name and *field* over it, pointing up to its field side, as
            on the layouts; with no field side its name alone, and the plain up arrow any part has. -->
       {@const small = Math.max(1.8, T * 0.78)}
@@ -1399,6 +1427,24 @@
   .sp-call.done .sp-callout,
   .sp-call.later .sp-callout {
     fill: #8a8f94;
+  }
+  /* A block's note for the builder under the strip (v0.9 E554): blue, as the jumpers are red, its leader dashed. */
+  .sp-nleader {
+    stroke: #1f5fa8;
+    stroke-width: 0.15;
+    stroke-dasharray: 0.8 0.6;
+  }
+  .sp-nwords {
+    font-family: inherit;
+    fill: #1f5fa8;
+  }
+  .sp-note.done .sp-nleader,
+  .sp-note.later .sp-nleader {
+    stroke: #9db8dc;
+  }
+  .sp-note.done .sp-nwords,
+  .sp-note.later .sp-nwords {
+    fill: #9db8dc;
   }
   .sp-jumper {
     fill: #b03a2e;

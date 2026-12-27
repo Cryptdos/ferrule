@@ -311,6 +311,12 @@ export interface StripPic {
    * a connection has no number.
    */
   ends?: { field: string[]; panel: string[] };
+  /**
+   * Its note for the builder (v0.9 E554, as drafted): under the strip, on a leader from the block, in blue, as the callouts
+   * under it are drawn (v0.9 E492); its terminals' notes in Draft, or a spare's own (v0.9 E553), each once, joined by
+   * *;*. The step's list says them as before (v0.9 E484).
+   */
+  note?: string;
 }
 export interface StripStep {
   name: string;
@@ -498,7 +504,9 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
     const say = (id: string | undefined) => (id ? tag(els.get(id)) : "");
     const side = (conns: readonly TermConn[]) => (b ? levelsLowerFirst(b.levels.length).flatMap((n) => conns.map((c) => say(b.levels[n]!.on?.[c]))).filter(Boolean) : []);
     const ends = b && b.levels.some((l) => (l.conns ?? 2) > 2) ? { field: side(["f1", "f2"]), panel: side(["p1", "p2"]) } : undefined;
-    return { kind: PIC_KIND[p.fns[0] ?? "feed"], w: p.w, levels: p.fns.length, kinds: p.fns.map((f) => PIC_KIND[f]), tags, ...(p.colour !== "Be" ? { colour: p.colour } : {}), at, h: p.h, shapes: shapes[i]!, ...(ends ? { ends } : call ? { callout: call } : {}) };
+    // Its note for the builder under the strip (v0.9 E554).
+    const note = b ? blockBuilderNotes(project, b).join("; ") : "";
+    return { kind: PIC_KIND[p.fns[0] ?? "feed"], w: p.w, levels: p.fns.length, kinds: p.fns.map((f) => PIC_KIND[f]), tags, ...(p.colour !== "Be" ? { colour: p.colour } : {}), at, h: p.h, shapes: shapes[i]!, ...(ends ? { ends } : call ? { callout: call } : {}), ...(note ? { note } : {}) };
   };
   const field = stripHasField(project, strip);
   const out: StripStep[] = [];
