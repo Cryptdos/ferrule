@@ -3160,6 +3160,25 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     refreshConductors(p);
     routePage(avoid, sensorSheet);
     layStripAt(p, wallFace.id, "X24", 35, 137.5);
+    // v0.9 E552: after X24 on the wall's rail, X34, two push-in feed-throughs with an earth between, its blocks with no
+    // numbers, jumpered across the two: the earth's tooth out, as any block between takes one; the earth picked is refused.
+    {
+      const r = (wallFace.gaItems ?? []).find((it) => it.kind === "rail")!;
+      newStripOnRail(p, wallFace.id, r.id, "X34", 100);
+      setStripSettings(p, "X34", { connection: "push", size: 2.5 });
+      const ids: string[] = [];
+      for (let i = 0; i < 3; i++) ids.push(addStripPiece(p, wallFace.id, r.id, "X34", "default", ids.at(-1) ?? null).id);
+      setBlockLevel(p, wallFace.id, r.id, "X34", [ids[1]!], 0, { fn: "earth" });
+      addStripJumper(p, wallFace.id, r.id, "X34", [ids[0]!, ids[2]!], 0);
+    }
+    note(114, 4, [
+      "A JUMPER OVER AN EARTH (v0.9 E552): X34,",
+      "after X24 on the wall's rail, two",
+      "feed-throughs and an earth between,",
+      "jumpered across the two: the earth's",
+      "tooth out. Pick the earth too and J",
+      "says no: the rail joins earths.",
+    ]);
   }
   arrangeAsNet(p);
   return {

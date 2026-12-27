@@ -5466,8 +5466,10 @@ export function setJumperSpan(project: Project, pageId: string, railId: string, 
   if (why) throw new OpError(why);
   j.from = span[0]!;
   j.to = span[span.length - 1]!;
-  // Stretched over a block at another potential than its first's, its tooth comes out (v0.9 E448).
-  const out = new Set([...(j.out ?? []), ...otherPotentials(project, rs, j)].filter((o) => span.slice(1, -1).includes(o)));
+  // Stretched over a block at another potential than its first's, its tooth comes out (v0.9 E448); over an earth, too
+  // (v0.9 E552: J4, the rail joins earths).
+  const earths = bs.filter((b) => span.includes(b.id) && b.levels[j.level]?.fn === "earth").map((b) => b.id);
+  const out = new Set([...(j.out ?? []), ...otherPotentials(project, rs, j), ...earths].filter((o) => span.slice(1, -1).includes(o)));
   if (out.size) j.out = span.filter((o) => out.has(o));
   else delete j.out;
 }
@@ -5480,6 +5482,8 @@ export function toggleJumperTooth(project: Project, pageId: string, railId: stri
   const i = bs.findIndex((b) => b.id === block);
   if (i <= a! || i >= z!) throw new OpError("A jumper's ends keep their teeth: shorten it instead");
   const out = new Set(j.out ?? []);
+  // An earth between keeps its tooth out (v0.9 E552, J4).
+  if (out.has(block) && bs[i]!.levels[j.level]?.fn === "earth") throw new OpError("An earth level takes no tooth: the rail joins earths");
   if (out.has(block)) out.delete(block);
   else out.add(block);
   if (out.size) j.out = bs.filter((b) => out.has(b.id)).map((b) => b.id);
