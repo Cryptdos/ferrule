@@ -1032,7 +1032,8 @@ function blockSetupFrom(o: Record<string, unknown>): Omit<TermBlock, "id" | "kin
     ...(typeof o.colour === "string" && o.colour ? { colour: o.colour } : {}),
     ...(o.flash === true ? { flash: true as const } : {}),
     ...(typeof o.marker === "boolean" ? { marker: o.marker } : {}),
-    ...(typeof o.note === "string" && o.note.trim() ? { note: o.note } : {}),
+    // A spare's note for the builder (v0.9 E553; a block's *Note*, `note`, gone).
+    ...(typeof o.builderNote === "string" && o.builderNote.trim() ? { builderNote: o.builderNote.trim() } : {}),
     ...(o.linked === true ? { linked: true as const } : {}),
     ...(typeof o.part === "string" && o.part.trim() ? { part: o.part.trim() } : {}),
   };

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { buildKs01 } from "../bench/ks01";
 import { buildPack } from "./buildpack";
 import { clone, type Project } from "./model";
-import { setBlocks } from "./ops";
+import { setBlockBuilderNote, setBlocks } from "./ops";
 import { placedStrips, stripBlocks, stripBom, stripCovers, type PlacedStrip } from "./strips";
 import { applyBlockRow, blockRows } from "./termpage";
 import { tableRows } from "./termtable";
@@ -50,11 +50,12 @@ describe("v0.9 E408, E476: named generically, counted, fitted", () => {
     const x6 = buildPack(ks).filter((pg) => pg.strip?.name === "X6").flatMap((pg) => pg.strip!.lines);
     expect(x6.find((l) => l.what.includes("flash cover on"))!.what).toMatch(/^Screw fused \/ feed-through.*, its flash cover on$/);
   });
-  test("a spare is the designer's, placed like any block, its note saying what it's provision for (C5)", () => {
+  // Its note for the builder since v0.9 E553 (its *Note*, printed nowhere, gone): a spare has no terminal in Draft.
+  test("a spare is the designer's, placed like any block, its note for the builder saying what it's provision for (C5)", () => {
     const p = clone(ks);
-    const w = where(p, "X5");
-    const b = stripBlocks(strip(p, "X5").rs)[0]!;
-    setBlocks(p, w.page, w.rail, "X5", [b.id], { note: "spare: a second sensor" });
-    expect(tableRows(p, strip(p, "X5")).find((r) => r.no === "1")!.said).toBe("spare: a second sensor");
+    const w = where(p, "X30");
+    const b = stripBlocks(strip(p, "X30").rs)[0]!;
+    setBlockBuilderNote(p, w.page, w.rail, "X30", [b.id], "spare: a second sensor");
+    expect(tableRows(p, strip(p, "X30")).find((r) => r.no === "1")!.forBuilder).toBe("spare: a second sensor");
   });
 });

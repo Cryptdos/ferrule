@@ -69,7 +69,8 @@ describe("v0.9 E397: a rail holds its strips' pieces in rail order", () => {
     layStrip(p, plate, rail.id, "X1", ts.map((t) => t.id), { levels: [3] });
     const b = rail.strips![0]!.pieces[0] as TermBlock;
     // Its one cover, a flash cover, since v0.9 E476.
-    Object.assign(b, { size: 4, connection: "screw", colour: "Gy", flash: true, note: "Spare", linked: true, part: "TB-4" } satisfies Partial<TermBlock>);
+    // Its note a spare's note for the builder since v0.9 E553 (its *Note* gone).
+    Object.assign(b, { size: 4, connection: "screw", colour: "Gy", flash: true, builderNote: "Spare", linked: true, part: "TB-4" } satisfies Partial<TermBlock>);
     b.levels[0] = { fn: "disconnect", conns: 3, twoOn: "panel", on: { f1: ts[0]!.id, p2: ts[0]!.id } };
     b.levels[2]!.fn = "earth";
     expect(levelConns(b.levels[0]!)).toEqual(["f1", "p1", "p2"]);

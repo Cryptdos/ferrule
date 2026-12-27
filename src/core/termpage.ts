@@ -11,14 +11,14 @@ import type { Project, StripSettings, TermBlock, TermConn, TermConnection, TermF
 import { TERMINAL_COLOURS } from "./devices";
 import { TERMINAL_CSS } from "./models3d";
 import { FN_WORDS, TERM_SIZES, blockName, fnColour, grownLevels, impossible, sizeKey, stackOf, termMarks, termSize } from "./termrules";
-import { blockBuilderNotes, blockMarked, blockSetup, builtExtent, levelConns, levelName, levelNumbers, levelsLowerFirst, stripBlocks, stripSettingsOf, terminalFn, type PlacedStrip } from "./strips";
+import { blockBuilderNotes, blockMarked, blockSetup, blockTerminals, builtExtent, levelConns, levelName, levelNumbers, levelsLowerFirst, stripBlocks, stripSettingsOf, terminalFn, type PlacedStrip } from "./strips";
 import { CONN_LABELS, clearSaid, potentials, stripClear } from "./termtable";
 import { railFill, railNumber } from "./ga";
 import { displayTag } from "./tags";
 import { jumperLabel } from "./jumpers";
 import { blockCode, blockWords } from "./termnames";
 import { wireSize } from "./conductors";
-import { OpError, placeNumbers, setBlockLevel, setBlocks, setStripConnection, setStripSettings, setStripTurned, slideStrip, takeNumberOff } from "./ops";
+import { OpError, placeNumbers, setBlockBuilderNote, setBlockLevel, setBlocks, setStripConnection, setStripSettings, setStripTurned, slideStrip, takeNumberOff } from "./ops";
 import { cellOffers, stripNumbers, type StripNumber } from "./termnums";
 import { chooserFor } from "./partpage";
 
@@ -191,8 +191,18 @@ export function blockRows(project: Project, ps: PlacedStrip, b: TermBlock, railN
       from: b.marker !== undefined ? "here" : "as it starts",
       why: "Its number markers, one a level (C3): an earth block has none to start, its green and yellow saying what it is; any other has them. Off, it's counted on no bill or pick list and the pack fits it with none (v0.9 E449).",
     },
-    { id: "note", category: "5 · Finish", label: "Note", value: b.note ?? "", editor: { kind: "text", placeholder: "none" }, from: "here", why: "A note: what a spare is provision for (C5)." },
-    { id: "builderNote", category: "5 · Finish", label: "Note for the builder", value: blockBuilderNotes(project, b).join("; "), shown: blockBuilderNotes(project, b).join("; ") || "none", editor: { kind: "read" }, from: "Draft", why: "What its terminals' Note for the builder says, each once (v0.9 E484): set on a terminal in Draft, shown on this block's line in the build pack, after what to do." },
+    // Typed here (v0.9 E553, as drafted: read only, from Draft, before; and a *Note* of its own, printed nowhere, went).
+    {
+      id: "builderNote",
+      category: "5 · Finish",
+      label: "Note for the builder",
+      value: blockBuilderNotes(project, b).join("; "),
+      editor: { kind: "text", placeholder: "none" },
+      from: blockTerminals(project, b).length ? "its terminals in Draft" : "here",
+      why: blockTerminals(project, b).length
+        ? "What its terminals' Note for the builder says (v0.9 E484): typed here, it's on each of its terminals in Draft, one value shown and edited in both. On this block's line in the build pack, after what to do."
+        : "This block has no terminal in Draft (a spare): its note is its own, saying what it's provision for (C5). On its line in the build pack, after what to do.",
+    },
   );
   const stack = stackOf(b.levels.map((l) => l.fn), conn, size);
   if (b.levels.length > 1 && (stack?.linked || b.linked))
@@ -380,8 +390,8 @@ export function applyBlockRow(project: Project, pageId: string, railId: string, 
     case "marker":
       // Its markers on or off (v0.9 E449).
       return setBlocks(project, pageId, railId, strip, ids, { marker: value === "on" });
-    case "note":
-      return setBlocks(project, pageId, railId, strip, ids, { note: value.trim() || null });
+    case "builderNote":
+      return setBlockBuilderNote(project, pageId, railId, strip, ids, value);
     case "linked":
       return setBlocks(project, pageId, railId, strip, ids, { linked: value === "1" });
     case "part":

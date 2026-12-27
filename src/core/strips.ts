@@ -178,19 +178,25 @@ export function levelLead(project: Project, l: Pick<TermLevel, "on">): string | 
   return best?.id ?? ids[0];
 }
 
+/** A block's terminals in Draft (v0.9 E553): those its numbers are, in the order the drawing holds them. */
+export function blockTerminals(project: Pick<Project, "pages">, b: Pick<TermBlock, "levels">): Element[] {
+  const ids = new Set(b.levels.flatMap((l) => levelNumbers(l)));
+  return project.pages.flatMap((pg) => pg.elements.filter((e) => ids.has(e.id)));
+}
+
 /**
  * A block's notes for the builder (v0.9 E484): those its numbers' terminals carry in Draft, each said once however many
- * of its terminals carry it, in the order the drawing holds them.
+ * of its terminals carry it, in the order the drawing holds them; a block with no terminal of Draft's, its own (v0.9
+ * E553: a spare's, what it's provision for, C5).
  */
-export function blockBuilderNotes(project: Pick<Project, "pages">, b: Pick<TermBlock, "levels">): string[] {
-  const ids = new Set(b.levels.flatMap((l) => levelNumbers(l)));
+export function blockBuilderNotes(project: Pick<Project, "pages">, b: Pick<TermBlock, "levels" | "builderNote">): string[] {
+  const els = blockTerminals(project, b);
+  if (!els.length) return b.builderNote?.trim() ? [b.builderNote.trim()] : [];
   const out: string[] = [];
-  for (const pg of project.pages)
-    for (const e of pg.elements) {
-      if (!ids.has(e.id)) continue;
-      const t = String(e.params.builderNote ?? "").trim();
-      if (t && !out.includes(t)) out.push(t);
-    }
+  for (const e of els) {
+    const t = String(e.params.builderNote ?? "").trim();
+    if (t && !out.includes(t)) out.push(t);
+  }
   return out;
 }
 

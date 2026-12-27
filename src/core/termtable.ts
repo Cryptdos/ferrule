@@ -69,12 +69,10 @@ export interface TableRow {
   flash?: true;
   /** Its markers off (v0.9 E449): an earth block's to start. */
   noMarker?: true;
-  /** A block's note (C5: what a spare is provision for). */
-  said?: string;
   /** A block's short code and its words (v0.9 E490): the code beside its kind, the words in its hover. */
   code?: string;
   words?: string;
-  /** Its terminals' notes for the builder, from Draft (v0.9 E484), each once. */
+  /** Its notes for the builder (v0.9 E484): its terminals' in Draft, each once, or a spare's own (v0.9 E553). */
   forBuilder?: string;
   /** Where it is along the rail and how long, mm, as the rail draws it. */
   at: number;
@@ -192,7 +190,7 @@ export function tableRows(project: Project, ps: Pick<PlacedStrip, "rs" | "pieces
     // Mains by its numbers' supply (16:04), its cover and its note (E408).
     const band = numberBand(project);
     const lvOf = (l: TermLevel) => l.fn !== "earth" && levelNumbersOf(l).some((id) => band(id) === "lv");
-    const finish = { ...(blockBand(b, band) === "lv" ? { mains: true as const } : {}), ...(b.flash ? { flash: true as const } : {}), ...(blockMarked(b) ? {} : { noMarker: true as const }), ...(b.note ? { said: b.note } : {}), code: blockCode(b, setup), words: blockWords(b, setup), ...(blockBuilderNotes(project, b).length ? { forBuilder: blockBuilderNotes(project, b).join("; ") } : {}) };
+    const finish = { ...(blockBand(b, band) === "lv" ? { mains: true as const } : {}), ...(b.flash ? { flash: true as const } : {}), ...(blockMarked(b) ? {} : { noMarker: true as const }), code: blockCode(b, setup), words: blockWords(b, setup), ...(blockBuilderNotes(project, b).length ? { forBuilder: blockBuilderNotes(project, b).join("; ") } : {}) };
     if (b.levels.length === 1) {
       const l = b.levels[0]!;
       const potential = pot(levelFirst(l));

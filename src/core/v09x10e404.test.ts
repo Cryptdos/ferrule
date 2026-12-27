@@ -4,7 +4,7 @@ import { buildKs01 } from "../bench/ks01";
 import { gridCategories, gridMerged, gridSearch, gridSorted, optionLabel, type GridRow } from "./grid";
 import { clone, type Page, type Project, type TermBlock } from "./model";
 import { railNumber } from "./ga";
-import { placedStrips, stripBlocks, type PlacedStrip } from "./strips";
+import { blockBuilderNotes, placedStrips, stripBlocks, type PlacedStrip } from "./strips";
 import { applyBlockRow, blockMarks, blockNotes, blockRows, largestWire, PUSH_HINT } from "./termpage";
 import { tableRows } from "./termtable";
 import { addStripPiece, setBlocks, splitIntoCommon } from "./ops";
@@ -117,7 +117,8 @@ describe("v0.9 E404: a block's page, down its hierarchy (11:50)", () => {
 describe("v0.9 E404: what a change on the page does, on every block picked, one undo", () => {
   const ids = (p: Project, name: string, ns: number[]) => ns.map((n) => stripBlocks(strip(p, name).rs)[n - 1]!.id);
   const at = (p: Project, name: string) => ({ page: strip(p, name).page.id, rail: strip(p, name).rail.id });
-  test("size, colour, cover, note and part set on the blocks picked; a value that's the strip's goes back to it", () => {
+  // The note for the builder since v0.9 E553 (a block's *Note* gone): X0's blocks carry Draft's terminals, so it's theirs.
+  test("size, colour, cover, note for the builder and part set on the blocks picked; a value that's the strip's goes back to it", () => {
     const p = clone(ks);
     const w = at(p, "X0");
     const two = ids(p, "X0", [2, 3]);
@@ -125,10 +126,13 @@ describe("v0.9 E404: what a change on the page does, on every block picked, one 
     applyBlockRow(p, w.page, w.rail, "X0", two, "colour", "Bu");
     // Its flash cover, ticked (v0.9 E476: the one cover).
     applyBlockRow(p, w.page, w.rail, "X0", two, "flash", "1");
-    applyBlockRow(p, w.page, w.rail, "X0", two, "note", " spare for EF-02 ");
+    applyBlockRow(p, w.page, w.rail, "X0", two, "builderNote", " spare for EF-02 ");
     applyBlockRow(p, w.page, w.rail, "X0", two, "part", "TB-25");
     const bs = stripBlocks(strip(p, "X0").rs);
-    for (const b of [bs[1]!, bs[2]!]) expect(b).toMatchObject({ size: 4, colour: "Bu", flash: true, note: "spare for EF-02", part: "TB-25" });
+    for (const b of [bs[1]!, bs[2]!]) {
+      expect(b).toMatchObject({ size: 4, colour: "Bu", flash: true, part: "TB-25" });
+      expect(blockBuilderNotes(p, b)).toEqual(["spare for EF-02"]);
+    }
     expect(bs[3]!.size).toBeUndefined();
     applyBlockRow(p, w.page, w.rail, "X0", two, "size", "2.5");
     expect(stripBlocks(strip(p, "X0").rs)[1]!.size).toBeUndefined();

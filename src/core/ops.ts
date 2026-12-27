@@ -90,7 +90,7 @@ import { contactMade, isMaster, isSlave, isSwitch, lampIn, locate, masterOf } fr
 import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
 import { otherPotentials } from "./termtable";
-import { blockColourStart, blockMarked, blockSetup, builtExtent, levelConns, levelsLowerFirst, placedStripOf, placedStrips, stripBlocks, stripBuilt, stripNames, stripSettingsOf, stripTerminals, syncStripNumbers, terminalFn } from "./strips";
+import { blockColourStart, blockMarked, blockSetup, blockTerminals, builtExtent, levelConns, levelsLowerFirst, placedStripOf, placedStrips, stripBlocks, stripBuilt, stripNames, stripSettingsOf, stripTerminals, syncStripNumbers, terminalFn } from "./strips";
 import { jumperProblem, jumperSide } from "./jumpers";
 import { generatedBlocks, numberGoes, putOn, runPlaces, takeOff, type NumberTarget } from "./termnums";
 import { TERM_FIGURES, grownLevels, impossible, termSize, type TermFiguresOwn } from "./termrules";
@@ -5612,7 +5612,7 @@ export function takeStripOff(project: Project, pageId: string, railId: string, s
 /** A block as a pattern for another (v0.9 E400): its levels' functions and connections and its setup, no numbers, no note. */
 function blockPattern(b: Omit<TermBlock, "id" | "kind">): Omit<TermBlock, "id" | "kind"> {
   // A block passed whole brings its id and kind: never the pattern's.
-  const { note: _note, id: _id, kind: _kind, ...rest } = b as Omit<TermBlock, "id" | "kind"> & Partial<Pick<TermBlock, "id" | "kind">>;
+  const { builderNote: _note, id: _id, kind: _kind, ...rest } = b as Omit<TermBlock, "id" | "kind"> & Partial<Pick<TermBlock, "id" | "kind">>;
   return { ...rest, levels: b.levels.map((l) => ({ fn: l.fn, ...(l.conns ? { conns: l.conns } : {}), ...(l.twoOn ? { twoOn: l.twoOn } : {}) })) };
 }
 
@@ -5702,6 +5702,29 @@ function mustBePossible(rs: RailStrip, bs: TermBlock[], was: TermBlock[] = bs): 
 }
 
 /**
+ * A block's note for the builder typed in the Terminals window (v0.9 E553, as drafted): one value with Draft's, on every
+ * terminal of the block's in Draft (`params.builderNote`, v0.9 E484), so it's shown and edited in both; a block with no
+ * terminal of Draft's (a spare, C5) keeps it on itself, where its provision is said. Emptied, it's gone from each.
+ */
+export function setBlockBuilderNote(project: Project, pageId: string, railId: string, strip: string, ids: string[], text: string): void {
+  const rs = stripOnRail(project, pageId, railId, strip);
+  const t = text.trim();
+  for (const b of blocksOf(rs, ids)) {
+    const els = blockTerminals(project, b);
+    if (!els.length) {
+      if (t) b.builderNote = t;
+      else delete b.builderNote;
+      continue;
+    }
+    delete b.builderNote;
+    for (const e of els) {
+      if (t) e.params.builderNote = t;
+      else delete e.params.builderNote;
+    }
+  }
+}
+
+/**
  * Blocks set up (v0.9 E404), one change on every block picked, one undo: each given, or back to its strip's (null).
  * `levels` makes each block of that many levels, a new level a plain feed-through and a level taken off with its
  * numbers and its jumpers. A colour that's the strip's is the strip's again.
@@ -5712,7 +5735,7 @@ export function setBlocks(
   railId: string,
   strip: string,
   ids: string[],
-  patch: { size?: number | null; connection?: TermConnection | null; colour?: string | null; flash?: boolean | null; marker?: boolean | null; note?: string | null; linked?: boolean | null; part?: string | null; levels?: number },
+  patch: { size?: number | null; connection?: TermConnection | null; colour?: string | null; flash?: boolean | null; marker?: boolean | null; linked?: boolean | null; part?: string | null; levels?: number },
 ): void {
   const rs = stripOnRail(project, pageId, railId, strip);
   const was = blocksOf(rs, ids);
@@ -5732,7 +5755,6 @@ export function setBlocks(
       delete b.marker;
       if (patch.marker !== null && patch.marker !== blockMarked(b)) b.marker = patch.marker;
     }
-    if (patch.note !== undefined) patch.note ? (b.note = patch.note) : delete b.note;
     if (patch.linked !== undefined) patch.linked ? (b.linked = true) : delete b.linked;
     if (patch.part !== undefined) patch.part ? (b.part = patch.part) : delete b.part;
     if (patch.levels !== undefined) {
