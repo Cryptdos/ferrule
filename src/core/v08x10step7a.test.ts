@@ -70,7 +70,12 @@ describe("E260: one palette", () => {
       // Parts' grid's width, set where its edge is dragged (v0.9 E473).
       "--parts-grid",
       // Place parts' columns, set from its widths (v0.9 E458).
-      "--cols"]);
+      "--cols",
+      // The copied cells' ring, each side's dashes on a cell at that edge of what's copied (v0.9 E502).
+      "--ant-t",
+      "--ant-b",
+      "--ant-l",
+      "--ant-r"]);
     const unknown = new Set<string>();
     for (const f of components()) for (const s of styleOf(read(f))) for (const m of s.matchAll(/var\((--[a-z0-9-]+)/g)) if (!known.has(m[1]!)) unknown.add(`${f}: ${m[1]}`);
     expect([...unknown]).toEqual([]);

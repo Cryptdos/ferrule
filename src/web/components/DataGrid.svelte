@@ -1240,33 +1240,34 @@
     overflow: visible;
     z-index: 1;
   }
-  /* What's copied (v0.9 E502): a moving dashed ring in the accent round the cells, till Esc, an edit or the next copy. */
+  /* What's copied (v0.9 E502): a moving dashed ring in the accent round the cells, till Esc, an edit or the next copy;
+     `--ant-*`, how thick its dashes are on each side, a cell on that edge of what's copied. */
   td.cell.copied::after {
     content: "";
     position: absolute;
     inset: 0;
     pointer-events: none;
-    --t: 0px;
-    --b: 0px;
-    --l: 0px;
-    --r: 0px;
+    --ant-t: 0px;
+    --ant-b: 0px;
+    --ant-l: 0px;
+    --ant-r: 0px;
     background-image: linear-gradient(90deg, var(--accent) 50%, transparent 0), linear-gradient(90deg, var(--accent) 50%, transparent 0), linear-gradient(0deg, var(--accent) 50%, transparent 0), linear-gradient(0deg, var(--accent) 50%, transparent 0);
     background-repeat: repeat-x, repeat-x, repeat-y, repeat-y;
-    background-size: 8px var(--t), 8px var(--b), var(--l) 8px, var(--r) 8px;
+    background-size: 8px var(--ant-t), 8px var(--ant-b), var(--ant-l) 8px, var(--ant-r) 8px;
     background-position: 0 0, 0 100%, 0 0, 100% 0;
     animation: ants 0.6s linear infinite;
   }
   td.cell.copied.ct::after {
-    --t: 2px;
+    --ant-t: 2px;
   }
   td.cell.copied.cb::after {
-    --b: 2px;
+    --ant-b: 2px;
   }
   td.cell.copied.cl::after {
-    --l: 2px;
+    --ant-l: 2px;
   }
   td.cell.copied.cr::after {
-    --r: 2px;
+    --ant-r: 2px;
   }
   @keyframes ants {
     to {
