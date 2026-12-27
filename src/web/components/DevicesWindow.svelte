@@ -27,6 +27,7 @@
   import Modal from "./Modal.svelte";
   import RundownDialog, { type SyncStep } from "./RundownDialog.svelte";
   import DeviceProps from "./DeviceProps.svelte";
+  import DevicesMany from "./DevicesMany.svelte";
   import DesignList, { type ListGroup, type ListRow } from "./DesignList.svelte";
 
   let { editor, onclose, inline = false }: { editor: Editor; onclose: () => void; inline?: boolean } = $props();
@@ -272,6 +273,15 @@
     pick(r.key);
     anchor = r.key;
   }
+  /**
+   * Several ticked (v0.9 E514): their shared page in place of one device's, in the list's order as it's shown, each with
+   * its kind; and what uses each in this project (a library device's, its twin's).
+   */
+  const ticked = $derived(ticks.length > 1 ? [...shownIds, ...lines.map((l) => l.id).filter((id) => !shownIds.includes(id))].filter((id) => ticks.includes(id)).flatMap((id) => { const l = lines.find((x) => x.id === id); return l ? [{ id, name: l.name, kind: l.kind ?? "" }] : []; }) : []);
+  const usersOf = (id: string) => {
+    const pid = tab === "project" ? id : twinInProject(libDevice(id) ?? ({} as DeviceEntry))?.id;
+    return pid ? rowsUsing(deviceRows(editor.project), pid) : [];
+  };
   /** What a button acts on: the ticked rows, or the picked one. */
   const targets = $derived(ticks.length ? lines.filter((l) => ticks.includes(l.id)) : lines.filter((l) => l.id === picked));
   const withTwin = $derived(targets.filter((l) => l.status === "same" || l.status === "differs"));
@@ -429,6 +439,21 @@
   <Modal bind:this={win} title="Devices" store="devices" width={1240} onclose={() => ((editor.devicesFirst = []), onclose())}>{@render content()}</Modal>
 {/if}
 
+<!-- What a device page's buttons do (the picked one's, or the ticked ones': `targets`), on one page or several's (v0.9 E514). -->
+{#snippet pageActions()}
+  <button disabled={busy || !targets.length} onclick={duplicate} title="A new device like the picked one (or each ticked one), with a serial of its own">Duplicate{count(targets.length)}</button>
+  {#if tab === "project"}
+    {#if useLib}
+      <button disabled={busy || !alone.length} onclick={toLibrary} title="Put it in the library, with its serial: the library hasn't it">To library…{count(alone.length)}</button>
+      {#if differing.length}<button disabled={busy} onclick={syncToLibrary} title="The library's device with its serial takes this one's changes: each field shown first, to untick any to leave">Sync to the library…{count(differing.length)}</button>{/if}
+    {/if}
+  {:else}
+    <button disabled={busy || !(alone.length || differing.length)} onclick={useHere} title="Bring it into this project, with its serial. One the project has already is never overwritten: its rundown is shown, or bring it in as new">Use in this project{count(alone.length + differing.length)}</button>
+    {#if differing.length}<button disabled={busy} onclick={syncToProject} title="This project's device with its serial takes the library's changes: each field shown first, to untick any to leave">Sync to this project…{count(differing.length)}</button>{/if}
+  {/if}
+  <button class="danger" disabled={busy || !targets.length} onclick={remove} title={tab === "project" ? "Take it out of this project: refused while anything has it, naming what" : "Take it out of the library, with its pictures: projects keep their own"}>Delete{count(targets.length)}</button>
+{/snippet}
+
 {#snippet content()}
   <!-- A list and a page (v0.8 E266): the list on the left, the picked device's page on the right, where it's made,
        copied, sent to the library, synced and deleted. -->
@@ -511,23 +536,14 @@
     </div>
     <div class="page">
       {#if error || (tab === "library" && deviceLibrary.error)}<p class="error">{error || deviceLibrary.error}</p>{/if}
-      {#if picked}
+      {#if ticked.length > 1}
+        <!-- Several ticked (v0.9 E514): their shared page, each ticked device a chip, and what uses each. -->
+        <DevicesMany {editor} rows={deviceRows(editor.project)} {ticked} {tab} actions={pageActions} users={usersOf} untick={(id) => tick(id, false)} {goTo} {targetOf} />
+      {:else if picked}
         <!-- The picked device's page (v0.8 E266, E290): its heading with what's done to it, then its blocks, edited where
              it lives, *Used by* among them. Over Simulate, a figure changed here moves its figures at once (E158). -->
-        <DeviceProps {editor} rows={deviceRows(editor.project)} pick={editor.devicePick} where={whereText} usedCount={usedRows.length}>
-          {#snippet actions()}
-            <button disabled={busy || !targets.length} onclick={duplicate} title="A new device like the picked one (or each ticked one), with a serial of its own">Duplicate{count(targets.length)}</button>
-            {#if tab === "project"}
-              {#if useLib}
-                <button disabled={busy || !alone.length} onclick={toLibrary} title="Put it in the library, with its serial: the library hasn't it">To library…{count(alone.length)}</button>
-                {#if differing.length}<button disabled={busy} onclick={syncToLibrary} title="The library's device with its serial takes this one's changes: each field shown first, to untick any to leave">Sync to the library…{count(differing.length)}</button>{/if}
-              {/if}
-            {:else}
-              <button disabled={busy || !(alone.length || differing.length)} onclick={useHere} title="Bring it into this project, with its serial. One the project has already is never overwritten: its rundown is shown, or bring it in as new">Use in this project{count(alone.length + differing.length)}</button>
-              {#if differing.length}<button disabled={busy} onclick={syncToProject} title="This project's device with its serial takes the library's changes: each field shown first, to untick any to leave">Sync to this project…{count(differing.length)}</button>{/if}
-            {/if}
-            <button class="danger" disabled={busy || !targets.length} onclick={remove} title={tab === "project" ? "Take it out of this project: refused while anything has it, naming what" : "Take it out of the library, with its pictures: projects keep their own"}>Delete{count(targets.length)}</button>
-          {/snippet}
+        <DeviceProps {editor} rows={deviceRows(editor.project)} pick={editor.devicePick} where={whereText} usedCount={usedRows.length} actions={pageActions}>
+
           {#snippet usedBlock()}
             <!-- Its own row of the page's grid (v0.9 E415), how many in its category's note. -->
             <div class="usedby">

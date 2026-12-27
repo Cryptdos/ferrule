@@ -37,7 +37,26 @@
    * `where`: where it's kept, as its page's quiet line says it (v0.8 E290); `actions`: the page's buttons, at the
    * heading's right; `usedBlock`: its *Used by* block. The Devices window gives all three.
    */
-  let { editor, rows, pick, where, actions, usedBlock, usedCount }: { editor: Editor; rows: DeviceRow[]; pick?: { device?: string; libDevice?: string }; where?: string; actions?: Snippet; usedBlock?: Snippet; usedCount?: number } = $props();
+  /**
+   * `headless`: none of it drawn, its rows and its changes lent to the Devices window's shared page for several ticked
+   * (v0.9 E514: `rowsNow`, `changeIt`), one instance a device, so each keeps its own rules for what a row sets.
+   */
+  let { editor, rows, pick, where, actions, usedBlock, usedCount, headless = false }: { editor: Editor; rows: DeviceRow[]; pick?: { device?: string; libDevice?: string }; where?: string; actions?: Snippet; usedBlock?: Snippet; usedCount?: number; headless?: boolean } = $props();
+  /** Its rows as its page has them (v0.9 E514): for the shared page of several ticked. */
+  export function rowsNow(): GridRow[] {
+    return unsetMarked;
+  }
+  /** One undo for a change made on several (v0.9 E514): the key their project changes merge under, while one's made. */
+  let mergeKey = "";
+  /** A row changed on the shared page of several ticked (v0.9 E514), as on its own page; `merge` makes them one undo. */
+  export function changeIt(id: string, value: string, merge = ""): void {
+    mergeKey = merge;
+    try {
+      change(id, value);
+    } finally {
+      mergeKey = "";
+    }
+  }
 
   /** One just made (v0.9 E225): its name picked in the grid, ready to type over. */
   let page = $state<HTMLElement | null>(null);
@@ -122,7 +141,7 @@
     const d = own;
     if (!d) return;
     const { notes: _notes, ...rest } = patch;
-    editor.apply((p) => updateProjectDevice(p, d.id, rest as Partial<ProjectDevice>));
+    editor.apply((p) => updateProjectDevice(p, d.id, rest as Partial<ProjectDevice>), mergeKey ? { merge: mergeKey } : {});
   }
   /**
    * A plant device's terminals (v0.8 E267): a row a terminal, as a plant's Terminals window has, never one typed box.
@@ -767,7 +786,9 @@
   }
 </script>
 
-{#if !row && !dev}
+{#if headless}
+  <!-- Lent to the shared page of several ticked (v0.9 E514): nothing of it drawn. -->
+{:else if !row && !dev}
   <p class="hint">Pick a row to see its device here. Tick rows, or a whole group, to give them one with <strong>Set picked to…</strong>. Every device, the project's and the library's, is listed in <strong>Devices…</strong>.</p>
 {:else if row && !dev}
   <div class="who">
