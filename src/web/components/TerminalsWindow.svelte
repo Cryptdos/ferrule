@@ -872,6 +872,10 @@
                   </div>
                 {/if}
               </span>
+              <!-- The picture's scales at the end of its row of view buttons (v0.9 E549, as drafted: at the window's foot before). -->
+              <span class="zoom" role="group" aria-label="The rail's scale">
+                {#each [[2, "2:1"], [4, "4:1"], [0, "Fit"]] as [z, l] (l)}<button class:on={zoom === z} onclick={() => (zoom = z as number)}>{l}</button>{/each}
+              </span>
             </div>
             <div class="rv" style:height="{railH}px">
               {#if tab === "2d"}
@@ -933,9 +937,6 @@
           <span>{(ps.rs.jumpers ?? []).length} jumper{(ps.rs.jumpers ?? []).length === 1 ? "" : "s"}</span>
           <span>{markers} marker{markers === 1 ? "" : "s"}</span>
         {/if}
-        <span class="zoom" role="group" aria-label="The rail's scale">
-          {#each [[2, "2:1"], [4, "4:1"], [0, "fit"]] as [z, l] (l)}<button class:on={zoom === z} onclick={() => (zoom = z as number)}>{l}</button>{/each}
-        </span>
       </footer>
     {/if}
   </div>
@@ -1641,8 +1642,9 @@
     padding: 5px 6px;
     color: var(--text-2);
   }
-  .status .zoom {
-    margin-left: auto;
+  /* A gap before the picture's scales (v0.9 E549): after its view buttons. */
+  .rh .zoom {
+    margin-left: 10px;
   }
   .backdrop {
     position: fixed;
