@@ -23,15 +23,10 @@ describe("v0.9 E361: a strip's numbers on one line, a block's levels stacked on 
     // The whole group near the middle: within a fifth of the block's length either way.
     for (const w of b.words) expect(Math.abs(w.at)).toBeLessThan(80 / 5);
   });
-  test("a level's fuse or knife against its own number: the upper's above the group, a lower's below", () => {
+  // A level's fuse or knife was marked against its own number here; since v0.9 E558 the block's face draws it where it is.
+  test("a level's fuse or knife isn't the line's: the line holds the words, the lines between and the jumpers (v0.9 E558)", () => {
     const b = blockLine({ words: ["8", "9"], kinds: ["fuseTerminal", "terminal"], along: 6 }, 2, false, m);
-    expect(b.marks).toEqual([expect.objectContaining({ level: 0, kind: "fuseTerminal" })]);
-    expect(b.marks[0]!.at + b.marks[0]!.len / 2).toBeLessThan(b.words[0]!.at);
-    const c = blockLine({ words: ["41-9", "41-14", "41-19"], kinds: ["terminal", "disconnectTerminal", "terminal"], along: 5.2 }, 2, true, m);
-    expect(c.marks[0]!.level).toBe(1);
-    expect(c.marks[0]!.at - c.marks[0]!.len / 2).toBeGreaterThan(c.words[2]!.at);
-    // A knife a blade along the block: longer than it's wide.
-    expect(c.marks[0]!.len).toBeGreaterThan(c.marks[0]!.w * 3);
+    expect(Object.keys(b).sort()).toEqual(["jumps", "sepHalf", "seps", "words"]);
   });
   test("sheet-and-column numbers turn, and if one does they all do; turned, a block's levels end to end, upper first", () => {
     const line = stripLine([{ words: ["25-51", "25-53"], kinds: [], along: 5.2 }, { words: ["1"], kinds: [], along: 5.2 }], 80, m, 3);

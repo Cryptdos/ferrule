@@ -84,8 +84,10 @@ export function blockBands(h: number, levels: number): BlockBands {
 /**
  * A block's shapes (v0.9 E403): `numbers` gives each level's marker text, upper first; `markers` the side they go;
  * `connection` the block's own or its strip's. Drawn on a layout and in the pack (v0.9 E413) as in the window, but for
- * what a print can't read: `opts.middle` false leaves out the middle's rows (the numbers' line, E361, is there, a fuse
- * or a knife marked beside its own number), `opts.text` false the markers' words (too small at a layout's scale). Since
+ * what a print can't read: `opts.middle` false leaves out the middle's jumper slots and the finest lines (the numbers'
+ * line, E361, is there, its jumpers' bars), but never a level's knife or fuse, drawn as the window draws them (v0.9
+ * E558: E361's marks beside the numbers stood for them, and landed on screws); `opts.text` false the markers' words
+ * (too small at a layout's scale). Since
  * v0.9 E455 its face is drawn from the one anatomy its 3D model is built from (`termmodels3d.ts`): each flat shaded by
  * how high it stands, each slope dark, a lit lip where the height steps; `opts.marked` false leaves its markers out
  * (v0.9 E449), `opts.cover` draws its flash cover with its symbol (v0.9 E454, E476), `opts.bracket` an end bracket.
@@ -234,8 +236,7 @@ export function blockShapes(p: Pick<BuiltPiece, "w" | "h" | "colour">, levels: r
         break;
       }
       case "knife":
-        // A layout's and the pack's own mark stands for it there (E361): none here.
-        if (small) break;
+        // Drawn on a layout and in the pack as in the window (v0.9 E558), where E361's mark beside its number stood for it.
         if ((f.slide || f.stand) && connection === "screw") {
           // A screw block's disconnect handle from above: narrow, longer than it's wide, a groove across its grip.
           out.push({ t: "rect", x: w * 0.31, y: y0, w: w * 0.38, h, fill: ink.knife, stroke: "#9a5414", sw: 0.1, rx: 0.3, role: "knife" });
@@ -254,7 +255,7 @@ export function blockShapes(p: Pick<BuiltPiece, "w" | "h" | "colour">, levels: r
         for (const d of [1.4, 2.4]) out.push({ t: "line", x1: w * 0.32, y1: f.grip === "a" ? y0 + d : y1 - d, x2: w * 0.68, y2: f.grip === "a" ? y0 + d : y1 - d, stroke: "#9a5414", sw: 0.16 });
         break;
       case "carrier":
-        if (small) break;
+        // Drawn on a layout and in the pack as in the window (v0.9 E558), where E361's mark beside its number stood for it.
         if (f.lever) {
           // A screw fuse block's window on its fuse, its blown lamp, and its lever at its field end.
           out.push({ t: "rect", x: w * 0.22, y: y0, w: w * 0.56, h, fill: ink.window, stroke: ink.edge, sw: 0.1, rx: 0.3, role: "fuse" });

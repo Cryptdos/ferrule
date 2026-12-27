@@ -1,8 +1,8 @@
 /**
  * A terminal strip's numbers on one line (v0.9 E361, over v0.9 E103 and E117): every number along the strip's middle, a
  * block's levels together on it, the lower first (ruled 24 Dec 2026, 09:45: the lower level takes the lower number), with
- * a line between; a level's fuse carrier or knife against its own number, the first's just above the group and the
- * others' just below; nothing at a block's ends, so an end only ever means a side. Numbers too long to read across a block
+ * a line between, a level's jumper against its own number; nothing at a block's ends, so an end only ever means a side.
+ * A level's fuse or knife isn't the line's since v0.9 E558: the block's face draws it where it is. Numbers too long to read across a block
  * (sheet-and-column ones, *25-51*) turn to read along it, a block's levels end to end, the lower first nearest the field
  * side, a short line between; if any of a strip's numbers has to turn, they all do. Callers give a block's levels in
  * that order (`lowerFirst`).
@@ -12,21 +12,10 @@
  * towards the field side (up on a level rail).
  */
 
-/** What a level is, as it shows on the line: its fuse or its knife (the rest plain). */
-type LevelMarkKind = "fuseTerminal" | "disconnectTerminal";
-
 interface LineWord {
   text: string;
   /** Its middle, across the strip from the line's middle. */
   at: number;
-}
-interface LineMark {
-  level: number;
-  kind: LevelMarkKind;
-  /** Its middle, across the strip from the line's middle, and its length that way; its width along the strip. */
-  at: number;
-  len: number;
-  w: number;
 }
 interface BlockLine {
   words: LineWord[];
@@ -35,7 +24,6 @@ interface BlockLine {
   /** The lines between levels: their place across the strip, and half their length along it (a turned block's) or across it. */
   seps: number[];
   sepHalf: number;
-  marks: LineMark[];
 }
 
 /** A block's levels in the line's order, the lower first, from a block's own order, upper first (09:45). */
@@ -67,7 +55,7 @@ export function stripLine(blocks: readonly LineBlock[], deep: number, measure: (
   return { size: Math.min(cap, turned ? along : across), turned };
 }
 
-/** One block's place on the line: its words, the lines between them, and its levels' fuses and knives. */
+/** One block's place on the line: its words, the lines between them, and its levels' jumpers. */
 export function blockLine(b: LineBlock, size: number, turned: boolean, measure: (s: string, size: number) => number): BlockLine {
   const n = b.words.length;
   const gap = size * 0.6;
@@ -88,8 +76,8 @@ export function blockLine(b: LineBlock, size: number, turned: boolean, measure: 
       } else seps.push(at);
     }
   }
-  // A level's jumper against its number, as a fuse or knife is (v0.9 E375): the first level's (a single terminal's) just
-  // above the group, the others' just below; a fuse or knife moves out past it.
+  // A level's jumper against its number (v0.9 E375): the first level's (a single terminal's) just above the group, the
+  // others' just below.
   const clear = size * 0.5;
   const jh = size * 0.45;
   const jumps: BlockLine["jumps"] = [];
@@ -105,27 +93,10 @@ export function blockLine(b: LineBlock, size: number, turned: boolean, measure: 
       below += jh + clear * 0.6;
     }
   });
-  // A level's fuse or knife against its number: the first level's just above the group, the others' just below.
-  const marks: LineMark[] = [];
-  above -= clear * 0.4;
-  below += clear * 0.4;
-  for (let k = 0; k < b.kinds.length; k++) {
-    const kind = b.kinds[k];
-    if (kind !== "fuseTerminal" && kind !== "disconnectTerminal") continue;
-    // A fuse's carrier a little longer than the block is wide; a knife a blade along the block (as its picture).
-    const len = kind === "fuseTerminal" ? b.along * 1.25 : b.along * 1.5;
-    const w = kind === "fuseTerminal" ? b.along * 0.75 : b.along * 0.36;
-    if (k === 0) marks.push({ level: k, kind, at: above - len / 2, len, w });
-    else {
-      marks.push({ level: k, kind, at: below + len / 2, len, w });
-      below += len + clear;
-    }
-  }
   // Kept inside the block, where it's said how long it is.
   if (b.deep) {
     const room = (len: number) => Math.max(0, b.deep! / 2 - len / 2 - b.along * 0.1);
-    for (const m of marks) m.at = Math.max(-room(m.len), Math.min(room(m.len), m.at));
     for (const j of jumps) j.at = Math.max(-room(j.h), Math.min(room(j.h), j.at));
   }
-  return { words, jumps, seps, sepHalf: turned ? b.along * 0.3 : b.along * 0.35, marks };
+  return { words, jumps, seps, sepHalf: turned ? b.along * 0.3 : b.along * 0.35 };
 }

@@ -1009,14 +1009,7 @@
             {@const bl = pl.bl}
             {@const cx = x + w / 2}
             {@const cy = py + band.h / 2}
-            {#each bl.marks as m (m.level)}
-              {#if m.kind === "fuseTerminal"}
-                <rect class="sp-carrier" x={cx - Math.min(w * 0.8, m.w) / 2} y={cy + s1 * m.at - m.len / 2} width={Math.min(w * 0.8, m.w)} height={m.len} />
-                <rect class="sp-fuse" x={cx - Math.min(w * 0.8, m.w) * 0.3} y={cy + s1 * m.at - m.len * 0.32} width={Math.min(w * 0.8, m.w) * 0.6} height={m.len * 0.64} />
-              {:else}
-                <rect class="sp-knife" x={cx - Math.min(w * 0.8, m.w) / 2} y={cy + s1 * m.at - m.len / 2} width={Math.min(w * 0.8, m.w)} height={m.len} />
-              {/if}
-            {/each}
+            <!-- A level's fuse or knife is its face's, drawn under the line where it is (v0.9 E558). -->
             {#if w > size * 0.9}
               {#each bl.words as t, n (n)}
                 <text class="sp-tag" x={cx} y={cy + s1 * t.at} transform="rotate(-90 {cx} {cy + s1 * t.at})" font-size={size} text-anchor="middle" dominant-baseline="central">{t.text}</text>
@@ -1376,25 +1369,6 @@
   }
   .sp-up {
     fill: #000;
-  }
-  .sp-carrier,
-  .sp-fuse {
-    fill: #fff;
-    stroke: #000;
-    stroke-width: 0.2;
-  }
-  .done .sp-carrier,
-  .later .sp-carrier,
-  .done .sp-fuse,
-  .later .sp-fuse {
-    stroke: #9a9ea3;
-  }
-  .sp-knife {
-    fill: #e8892b;
-  }
-  .done .sp-knife,
-  .later .sp-knife {
-    fill: #f0c89d;
   }
   .sp-level {
     stroke: #000;

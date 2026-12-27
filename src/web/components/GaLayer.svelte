@@ -1083,8 +1083,9 @@
             {/if}
             {#if q.kind === "block"}
               <!-- On one line along the strip's middle (v0.9 E361): a block's levels together, the lower first (09:45: the
-                   lower level takes the lower number), a line between; a level's fuse or knife against its own number;
-                   nothing at its ends. Turned with it on an upright rail. Each level in its own colour on its own step. -->
+                   lower level takes the lower number), a line between; nothing at its ends. A level's fuse or knife is its
+                   face's, drawn above where it is (v0.9 E558: its mark here landed on a screw). Turned with it on an
+                   upright rail. Each level in its own colour on its own step. -->
               {@const deep = across ? h : w}
               {@const cx = across ? x + a + len / 2 : x + w / 2}
               {@const cy = across ? y + h / 2 : y + a + len / 2}
@@ -1099,14 +1100,6 @@
                   {@const x0 = cx - len / 2 + (e.first ? len * 0.15 : 0)}
                   {@const x1 = cx + len / 2 - (e.last ? len * 0.15 : 0)}
                   <rect class="lv-jumper" x={x0} y={cy + s1 * j.at - j.h / 2} width={Math.max(0, x1 - x0)} height={j.h} />
-                {/each}
-                {#each bl.marks as m (m.level)}
-                  {#if m.kind === "fuseTerminal"}
-                    <rect class="lv-carrier" x={cx - m.w / 2} y={cy + s1 * m.at - m.len / 2} width={m.w} height={m.len} rx={m.w * 0.12} />
-                    <rect class="lv-fuse" x={cx - m.w * 0.3} y={cy + s1 * m.at - m.len * 0.32} width={m.w * 0.6} height={m.len * 0.64} />
-                  {:else}
-                    <rect class="lv-knife" x={cx - m.w / 2} y={cy + s1 * m.at - m.len / 2} width={m.w} height={m.len} />
-                  {/if}
                 {/each}
                 {#if screen && line.size > 4 * screen}
                   {#each bl.words as t, n (n)}
@@ -1539,21 +1532,6 @@
   }
   .tcol {
     stroke: none;
-  }
-  /* A level's fuse carrier, its fuse, and a disconnect's knife, a blade along the block (v0.9 E361). */
-  .lv-carrier {
-    fill: #26292d;
-    stroke: #5b6168;
-    stroke-width: 0.06;
-  }
-  .lv-fuse {
-    fill: #f4f4f2;
-    stroke: none;
-  }
-  .lv-knife {
-    fill: #ef7d1d;
-    stroke: #9a4a0c;
-    stroke-width: 0.06;
   }
   .lv-jumper {
     fill: #d22a1f;
