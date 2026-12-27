@@ -36,11 +36,13 @@ describe("v0.9 E491: the pack names a block by its words alone", () => {
   });
   test("KS-01's X21, X24 and X31: each block's line its words, then what to do", () => {
     const x21 = stripSteps(ks, strip(ks, "X21"))[0]!;
-    expect(x21.lines.find((l) => l.what.startsWith("Push-in"))!.what).toMatch(/^Push-in, feed-through, 4 connections, 2\.5 mm², beige: marker in, click it on\. Note: /);
+    // Its part, then what to do under it, since v0.9 E576.
+    expect(x21.lines.find((l) => l.part.startsWith("Push-in"))!.what).toMatch(/^Push-in, feed-through, 4 connections, 2\.5 mm², beige: Marker in on the field side: 3; Note: /);
     expect(x21.pick!.map((r) => `${r.n} × ${r.what}`)[0]).toBe("1 × Push-in, feed-through, 4 connections, 2.5 mm², beige");
     const x24 = stripSteps(ks, strip(ks, "X24"))[0]!;
-    expect(x24.pick!.slice(0, 3).map((r) => r.what)).toEqual(["Push-in, fused, 2.5 mm², black", "Push-in, feed-through, 2.5 mm², beige", "Push-in, disconnect, 2.5 mm², beige"]);
-    const x31 = stripSteps(ks, strip(ks, "X31")).flatMap((s) => s.lines).map((l) => l.what.split(":")[0]!).filter((w) => w.startsWith("Push-in"));
+    // Its blocks' lines, their markers and end plates under them since v0.9 E579 and E575.
+    expect(x24.pick!.filter((r) => !r.sub).slice(0, 3).map((r) => r.what)).toEqual(["Push-in, fused, 2.5 mm², black", "Push-in, feed-through, 2.5 mm², beige", "Push-in, disconnect, 2.5 mm², beige"]);
+    const x31 = stripSteps(ks, strip(ks, "X31")).flatMap((s) => s.lines).map((l) => l.part).filter((w) => w.startsWith("Push-in"));
     expect(x31).toContain("Push-in, feed-through, 3 connections, two on the field side, 2.5 mm², beige");
   });
   test("the code stays in the Terminals window, beside the same words; the bill says the words alone (v0.9 E565)", () => {
