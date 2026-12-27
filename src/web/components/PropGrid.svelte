@@ -501,7 +501,7 @@
     <button type="button" class="icon" class:on={!byName} title="By category" aria-pressed={!byName} onclick={() => (byName = false)}>☰</button>
     <button type="button" class="icon" class:on={byName} title="By name, A to Z" aria-pressed={byName} onclick={() => (byName = true)}>A↓</button>
     <!-- The ⇕ every list has (v0.9 E583, ruled 27 Dec 2026, 08:43): every category opened, or folded away; none by name. -->
-    <FoldAllButton expands={catsFolded} disabled={byName || !headed.length} onclick={() => foldCats(!catsFolded)} />
+    <FoldAllButton expands={catsFolded} disabled={byName || !headed.length} onclick={() => foldCats(!catsFolded)} compact />
     <input class="find" type="search" placeholder="Search properties…" aria-label="Search properties" bind:value={words} />
   </div>
   {#if marks.length}

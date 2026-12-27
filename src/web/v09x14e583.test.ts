@@ -26,11 +26,15 @@ describe("v0.9 E583: Expand all and Collapse all an icon, everywhere, the proper
     const head = g.slice(g.indexOf('<div class="head">'), g.indexOf("</div>", g.indexOf('<div class="head">')));
     expect(head.indexOf(">A↓</button>")).toBeLessThan(head.indexOf("<FoldAllButton "));
     expect(head.indexOf("<FoldAllButton ")).toBeLessThan(head.indexOf('<input class="find"'));
-    expect(head).toContain("<FoldAllButton expands={catsFolded} disabled={byName || !headed.length} onclick={() => foldCats(!catsFolded)} />");
+    expect(head).toContain("<FoldAllButton expands={catsFolded} disabled={byName || !headed.length} onclick={() => foldCats(!catsFolded)} compact />");
     expect(g).toContain("const catsFolded = $derived(headed.length > 0 && headed.every((c) => folded[c]));");
   });
-  test("the one icon, ⇕, drawn as the app's icons are", () => {
+  // Its drawing says which it'll do (10:26, on To draw's head: *What does it look like when it indicates collapse?*):
+  // two chevrons pointing apart to expand, together to collapse.
+  test("its drawing says which: chevrons apart to expand, together to collapse, drawn as the app's icons are", () => {
     const icons = readFileSync(new URL("./icons.ts", import.meta.url), "utf8");
-    expect(icons).toContain(`foldAll: '<path d="M12 4v16"/><path d="M8 8l4-4 4 4"/><path d="M8 16l4 4 4-4"/>',`);
+    expect(icons).toContain(`foldAll: '<path d="M7 9.5l5-5 5 5"/><path d="M7 14.5l5 5 5-5"/>',`);
+    expect(icons).toContain(`foldIn: '<path d="M7 4.5l5 5 5-5"/><path d="M7 19.5l5-5 5 5"/>',`);
+    expect(comp("FoldAllButton.svelte")).toContain('<Icon name={expands ? "foldAll" : "foldIn"} size={16} />');
   });
 });
