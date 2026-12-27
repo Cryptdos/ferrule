@@ -121,6 +121,14 @@
     min = true;
     save();
   }
+  /**
+   * The keyboard taken into the window (v0.9 E513): one opened by a button elsewhere (*Go to device ↗*) leaves that button
+   * nothing, so `Esc` then `Enter` can't press it again and open the window it's just closed. Not where something in it
+   * has the keyboard already (a device's name, ready to type over).
+   */
+  export function focusIt(): void {
+    if (win && !docked && !win.contains(document.activeElement)) win.focus({ preventScroll: true });
+  }
   /** A press on a folded window's bar: let go where it was pressed, it opens again (v0.9 E527); dragged, it only moves. */
   let foldedPress: { x: number; y: number } | null = null;
   /** When a click last opened it, so the second press of a double-click doesn't fold it again. */

@@ -31,7 +31,12 @@
 
   let { editor, onclose, inline = false }: { editor: Editor; onclose: () => void; inline?: boolean } = $props();
   /** Its window, folded to its bar when what uses a device is gone to on the drawing (v0.9 E527). */
-  let win: { fold: () => void } | undefined = $state();
+  let win: { fold: () => void; focusIt: () => void } | undefined = $state();
+  // Opened, it takes the keyboard from the button that asked (v0.9 E513: Properties' *Go to device ↗* kept it, so Esc
+  // closed the window and Enter pressed the button again, opening it on the device still picked).
+  $effect(() => {
+    if (!inline && win) void settle().then(() => win?.focusIt());
+  });
   const goTo = (id: string) => (editor.goTo(id), win?.fold());
 
   const useLib = $derived(editor.project.useDeviceLibrary !== false);
