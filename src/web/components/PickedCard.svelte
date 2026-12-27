@@ -93,7 +93,7 @@
     <td><span class="badges">{#each kinds(p) as k (k)}<TypeBadge type={k} />{/each}</span></td>
   {/snippet}
   {#snippet acts(id: string)}
-    <button class="icon" title="Set up: its description, device, tag, system and the rest, over this page" onclick={() => onsetup(id)}><Icon name="setup" /></button>
+    <button class="icon" title="Set up: its tag, description, system and the rest, over this page" onclick={() => onsetup(id)}><Icon name="setup" /></button>
     <button class="icon" class:active={folds.includes(id)} title={folds.includes(id) ? "Fold its terminals away" : "Terminals: its table, open under its row"} aria-expanded={folds.includes(id)} onclick={() => fold(id)}><Icon name="terminals" /></button>
     <span class="menu" use:dismiss={{ isOpen: () => menuFor === id, close: () => (menuFor = "") }}>
       <button class="icon" class:active={menuFor === id} aria-label="More" title="Duplicate, save as a template, delete: this one" aria-haspopup="menu" aria-expanded={menuFor === id} onclick={(e) => more(e, id)}><Icon name="more" /></button>
