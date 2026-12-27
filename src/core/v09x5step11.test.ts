@@ -10,6 +10,8 @@ import { BACKPLATE_OFF, newProject, type Project } from "./model";
 import { doorFrameModel, frameModel } from "./models3d";
 import { ensurePanel, setPanelFrame, setPanelSize, setStandoff, setGaSettings, splitPlate } from "./ops";
 import { panel3d } from "./panel3d";
+import { panelValueChoices, panelValueTitle } from "./panelgrid";
+import { panelRows } from "./panelrows";
 import { bounds } from "./solids";
 import { parseProject } from "./validate";
 
@@ -147,14 +149,19 @@ describe("v0.9 E190: an enclosure with a frame has a smaller backplate", () => {
     expect(doorFrameModel(120, 1200, 2, DOOR_FRAME)).toEqual([]);
   });
   test("on the Enclosure page, and its sizes say whose they are on hover", () => {
-    // Panel data's rows since v0.9 E457: the frame a row of its own, the sizes the Enclosure row's, saying whose on hover.
+    // Panel data's rows since v0.9 E457: the frame a row of its own, the sizes the Enclosure row's, saying whose on hover;
+    // in the one grid since v0.9 E537, each value's hover its control's.
     const page = read("web/components/PanelEnclosure.svelte");
-    const data = read("web/components/PanelWindow.svelte");
-    expect(data).toContain('<select value={box.frame ? "on" : ""} aria-label="Mounting frame"');
+    const p = newProject("t");
+    ensurePanel(p);
+    const row = (key: string) => panelRows(p).find((r) => r.key === key)!;
+    expect(panelValueChoices(p, row("frame"))).toEqual(["None", "Fitted"]);
     expect(page).toContain("The overall size, from its sheet");
-    expect(data.match(/title=\{box\.frame \? "Its overall/g)!.length).toBe(2);
+    expect(panelValueTitle(p, row("enclosure"))).toStartWith("Its width, height and depth, inside");
+    setPanelFrame(p, true);
+    expect(panelValueTitle(p, row("enclosure"))).toStartWith("Its overall width, height and depth, from its sheet");
     // The stand-off a row of Panel data since v0.9 E488.
     expect(page).not.toContain("Backplate stands off (mm)");
-    expect(data).toContain('aria-label="Backplate stands off (mm)"');
+    expect(panelValueTitle(p, row("standoff"))).toStartWith("How far each backplate's face is from the enclosure's back");
   });
 });

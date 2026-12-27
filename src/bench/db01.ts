@@ -380,8 +380,8 @@ export function buildDb01(avoid: Avoid | null): Db01 {
   addGaItem(p, door.id, { kind: "label", x: 250, y: 200, w: 300, h: 90, text: "DANGER 400 VOLTS\nISOLATE BEFORE OPENING\nDB-01", textMm: 3 });
   const handle = gaCandidates(p, (el) => el.tag).find((c) => c.part === "handle");
   if (handle) addGaItem(p, door.id, { kind: "device", x: 400 - handle.w / 2, y: 820, w: handle.w, h: handle.h, refs: handle.refs, part: "handle" });
-  // The panel data, held once on the project (v0.9 E14), shown by a Panel data table on the door's layout sheet where
-  // the surface had it beside the door.
+  // The panel data, held once on the project (v0.9 E14; one value a row and its two ticks, v0.9 E537), shown by a Panel
+  // data table on the door's layout sheet where the surface had it beside the door.
   p.panelData = JSON.stringify({
     maker: { value: "Example Panels Ltd" },
     type: { value: "DB-01" },
@@ -392,9 +392,9 @@ export function buildDb01(avoid: Avoid | null): Db01 {
     ina: { value: "250 A" },
     icw: { value: "10 kA 1 s" },
     scpd: { value: "By others, upstream" },
-    earthing: { on: true, value: "TN-S" },
+    earthing: { panel: true, value: "TN-S" },
     ip: { value: "IP66" },
-    location: { on: true, value: "Outdoor, under a rain hood" },
+    location: { panel: true, value: "Outdoor, under a rain hood" },
     // Its size is the panel's since v0.9 E457, printed from it (800 × 1200 × 400 mm): the row keeps what follows it.
     enclosure: { value: "steel, grey" },
   });

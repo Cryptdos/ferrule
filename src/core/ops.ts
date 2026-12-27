@@ -97,7 +97,7 @@ import { TERM_FIGURES, grownLevels, impossible, termSize, type TermFiguresOwn } 
 import { clipOf, placeClip } from "./copy";
 import { frameSnapped, gaCandidates } from "./ga";
 import { DETAIL_ZOOMS, isAngle, TRUNKING_WIDTHS, duplicable, placeOnRail, railRow, railUnder, gaFrame, sheetToGa, allDetails, detailOf, detailSpace, doorCells, doorOwner, doorPanes, ENCL, paneName, paneRef, panelPlates, plateRect, wallName, gaSize, isWallView, freeHandlesOutOfLine, panelFront, panelWall, plateBehind, plateCell, plateNames, surfaceName, wallSize, fitScale, fitZoom, frameOf, nextDetailLetter, sheetTakes, syncDetailFrames, syncSurfaceScales, fitViewScale, viewTakes, isView, viewScales, GA_SCALES, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, fitEarthBar, doorDevicePart, handleSize, deviceById, syncButtonLamps, METER_FRONT, partDeviceSize, doorDeviceSize, withRailKit, DIN_RAIL_MM, onTrunking, gaItemName, wholeMm, isDoorView, isSideView, sideSize } from "./ga";
-import { panelDataJson, type PanelSet, type PanelDataRow } from "./annotations";
+import { panelDataJson, type PanelDataRow } from "./annotations";
 import { netPlaces } from "./panelview";
 import { descriptionTyped, followTag } from "./descfromtag";
 export { earthBarSize } from "./ga";
@@ -4475,13 +4475,11 @@ function detachDims(project: Project, gone: Set<string>): void {
 }
 
 /**
- * The panel's data or build notes set (v0.9 E14), in its Panel window: their rows, ticks, values and order, held once
- * on the project; every Panel data table showing them follows.
+ * The panel's data and build notes set (v0.9 E14; v0.9 E537, one grid), in its Panel window: their rows, each one value
+ * and its two ticks, and their order, held once on the project; every Panel data and Build notes table follows.
  */
-export function setPanelSet(project: Project, which: PanelSet, rows: PanelDataRow[]): void {
-  const json = panelDataJson(rows);
-  if (which === "build") project.buildNotes = json;
-  else project.panelData = json;
+export function setPanelData(project: Project, rows: PanelDataRow[]): void {
+  project.panelData = panelDataJson(rows);
 }
 
 /** Change a generic GA size for this project (null: back to the generic one). */

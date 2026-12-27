@@ -1,13 +1,13 @@
 /** v0.9.x5 step 12: the doors' locks (E191, and by its height since E262, and the key it takes). */
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { panelSet, type PanelSet } from "./annotations";
+import { panelData, type PanelSet } from "./annotations";
 import { LOCK_KEYS, lockKey, lockModel, lockSaid } from "./doorlock";
 import { DOOR_FRAME, panelFront } from "./ga";
 import { newProject, type Project } from "./model";
 import { doorFrameModel, doorFurniture, locksAt } from "./models3d";
 import { buildKs01 } from "../bench/ks01";
-import { ensurePanel, setPanelSet, setPanelSize, splitDoor } from "./ops";
+import { ensurePanel, setPanelData, setPanelSize, splitDoor } from "./ops";
 import { panel3d } from "./panel3d";
 import { billOfMaterials } from "./schedules";
 import { bounds, type Solid } from "./solids";
@@ -17,7 +17,8 @@ const rods = (s: readonly Solid[]) => s.flatMap((x) => (x.t === "turned" && x.ax
 const guides = (s: readonly Solid[]) => s.flatMap((x) => (x.t === "box" && x.x[1] - x.x[0] === 18 && x.y[1] - x.y[0] === 14 ? [x] : []));
 const latch = (s: readonly Solid[]) => s.flatMap((x) => (x.t === "box" && x.x[1] - x.x[0] === 30 ? [x] : []));
 const door = (w: number, h: number, hinge: "left" | "right" = "left") => doorFurniture({ w, h, t: 2, hinge }, true);
-const say = (p: Project, value: string, set: PanelSet = "panel") => setPanelSet(p, set, panelSet(p, set).map((r) => (r.key === "lock" ? { ...r, on: true, value } : r)));
+// The *Lock* row's one value (v0.9 E537), ticked for the table named.
+const say = (p: Project, value: string, set: PanelSet = "panel") => setPanelData(p, panelData(p).map((r) => (r.key === "lock" ? { ...r, [set]: true, value } : r)));
 
 describe("v0.9 E191, E262: a door's locks go by its height", () => {
   const cases = (f: (w: number, h: number, hinge: "left" | "right") => void) => {
@@ -83,7 +84,8 @@ describe("v0.9 E191: the key a lock takes", () => {
     // All on the lock's own face.
     for (const k of LOCK_KEYS) expect(bounds(lockModel(50, 50, k.shape))).toMatchObject({ x: [36, 64], y: [36, 64] });
   });
-  test("picked in Panel data's *Lock* row, or Build notes' where Panel data says nothing; typed off the list or none, a plain round lock", () => {
+  // Moved on by v0.9 E537: one *Lock* row, its one value whichever table shows it.
+  test("picked in the *Lock* row, ticked for either table or neither; typed off the list or none, a plain round lock", () => {
     const p = newProject("t");
     ensurePanel(p);
     const on = () => panel3d(p)!.leaves[0]!.furniture;
@@ -101,9 +103,15 @@ describe("v0.9 E191: the key a lock takes", () => {
     say(p, "Key type, padlockable");
     expect(JSON.stringify(on())).toContain(JSON.stringify(lockModel(panel3d(p)!.leaves[0]!.w - 28, locksAt(panel3d(p)!.leaves[0]!.h)[0]!, undefined)).slice(1, -1));
   });
+  // In the grid since v0.9 E537: its value's drop-down the list, what's typed kept.
   test("its box offers the list and takes what's typed", () => {
-    const w = read("web/components/PanelWindow.svelte");
-    expect(w).toContain('<datalist id="ferrule-lock-keys">{#each LOCK_KEYS as k (k.name)}<option value={k.name}></option>{/each}</datalist>');
-    expect(w).toContain('list={r.key === "lock" ? "ferrule-lock-keys" : undefined}');
+    const w = read("web/components/PanelDataGrid.svelte");
+    expect(w).toContain('if (r.key === "lock") return { head: "The keys on the list, or type your own", list: LOCK_KEYS.map((k) => ({ text: k.name })) };');
+    const p = newProject("t");
+    ensurePanel(p);
+    say(p, "Own key 9");
+    expect(lockSaid(p)).toBe("Own key 9");
+    setPanelData(p, panelData(p).map((r) => (r.key === "lock" ? { ...r, panel: false } : r)));
+    expect(lockSaid(p)).toBe("Own key 9");
   });
 });

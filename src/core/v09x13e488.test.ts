@@ -2,9 +2,10 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { buildKs01 } from "../bench/ks01";
-import { PANEL_DATA_ROWS, panelSet } from "./annotations";
+import { PANEL_DATA_ROWS, panelData } from "./annotations";
 import { plateOff } from "./ga";
-import { setPanelSet, setStandoff } from "./ops";
+import { setPanelData, setStandoff } from "./ops";
+import { setPanelCell } from "./panelgrid";
 import { PANEL_SETTING_ROWS, panelRows } from "./panelrows";
 import { elementTexts } from "./tags";
 
@@ -18,25 +19,30 @@ describe("v0.9 E488: Backplate stands off, a row of Panel data with the panel's 
     expect(PANEL_DATA_ROWS[i]).toMatchObject({ name: "Backplate stands off", on: false });
     expect(PANEL_DATA_ROWS[i - 1]!.key).toBe("frame");
     const { project } = buildKs01(null);
-    for (const which of ["panel", "build"] as const) expect(row(panelRows(project, which), "standoff")).toMatchObject({ on: false, setting: "standoff", value: "51 mm" });
+    // One row since v0.9 E537, a tick for each table.
+    expect(row(panelRows(project), "standoff")).toMatchObject({ panel: false, build: false, setting: "standoff", value: "51 mm" });
     // The build notes start with the build rows ticked, as before: the frame's is, the stand-off's isn't.
-    expect(panelSet(project, "build").find((r) => r.key === "frame")!.on).toBe(true);
+    expect(panelData(project).find((r) => r.key === "frame")!.build).toBe(true);
   });
   test("set in its row, it's the panel's: the 3D and Check read it as before; written back, the row keeps nothing of its own", () => {
     const { project } = buildKs01(null);
     setStandoff(project, 30);
     expect(plateOff(project)).toBe(30);
-    expect(row(panelRows(project, "panel"), "standoff").value).toBe("30 mm");
-    setPanelSet(project, "panel", panelRows(project, "panel").map((r) => (r.key === "standoff" ? { ...r, on: true } : r)));
-    expect(JSON.parse(project.panelData!).standoff).toEqual({ on: true, value: "" });
+    expect(row(panelRows(project), "standoff").value).toBe("30 mm");
+    setPanelData(project, panelRows(project).map((r) => (r.key === "standoff" ? { ...r, panel: true } : r)));
+    expect(JSON.parse(project.panelData!).standoff).toEqual({ panel: true, build: false, value: "" });
     // Ticked, a table on a sheet prints it (v0.9 E489: ticked only says it's printed).
     const el = project.pages.flatMap((p) => p.elements).find((e) => e.symbol === "paneldata" && (e.params.shows ?? "panel") === "panel")!;
     expect((elementTexts(el, project) as { rows?: string[][] }).rows!.find((r) => r[0] === "Backplate stands off")).toEqual(["Backplate stands off", "30 mm"]);
   });
+  // Moved on by v0.9 E537: its figure typed in the grid's value, emptied back to 51 mm.
   test("the Panel window sets it in its row; the Enclosure page no longer does, and says where it's set", () => {
-    const w = web("PanelWindow.svelte");
-    expect(w).toContain('{:else if r.setting === "standoff"}');
-    expect(w).toContain("onchange={(e) => editor.apply((p) => setStandoff(p, e.currentTarget.value === \"\" ? undefined : Number(e.currentTarget.value)))}");
+    const { project } = buildKs01(null);
+    setPanelCell(project, panelRows(project), "standoff", "value", "40 mm");
+    expect(plateOff(project)).toBe(40);
+    setPanelCell(project, panelRows(project), "standoff", "value", "");
+    expect(plateOff(project)).toBe(51);
+    expect(() => setPanelCell(project, panelRows(project), "standoff", "value", "far")).toThrow("How far a backplate stands off is in mm");
     const e = web("PanelEnclosure.svelte");
     expect(e).not.toContain("Backplate stands off (mm)");
     expect(e).not.toContain("setStandoff(");

@@ -150,12 +150,12 @@ function elementTextsOf(el: Element, project: Project): GeometryText {
     const parts = blockParts(project, String(el.params.run ?? ""), blockListing(el));
     if (parts.some((x) => "rows" in x)) t.runParts = parts;
   }
-  // The panel's data or build notes (v0.9 E14), held once on the project: the rows ticked, and its heading; a row that's
-  // one of the panel's settings prints the panel's (v0.9 E457).
+  // The panel's data or build notes (v0.9 E14), held once on the project: the rows ticked for this table (v0.9 E537: one
+  // value a row, two ticks), and its heading; a row that's one of the panel's settings prints the panel's (v0.9 E457).
   if (el.symbol === "paneldata") {
     const which: PanelSet = el.params.which === "build" ? "build" : "panel";
-    t.rows = panelRows(project, which)
-      .filter((r) => r.on)
+    t.rows = panelRows(project)
+      .filter((r) => r[which])
       .map((r) => [r.name, r.value]);
     t.name = PANEL_SET_HEADINGS[which];
   }

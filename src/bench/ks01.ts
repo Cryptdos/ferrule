@@ -33,13 +33,13 @@ import { allocate, setPlantDesign, updateChannel, updateDesignPoint } from "../c
 import { PAN_START, panSize } from "../core/pan";
 import { CAPTION_MM, detailAround, detailSpace, deviceSize, gaCandidates, plateTag } from "../core/ga";
 import { refreshConductors } from "../core/conductors";
-import { PANEL_DATA_ROWS, addPanelDataRow, panelSet } from "../core/annotations";
+import { PANEL_DATA_ROWS, addPanelDataRow, panelData } from "../core/annotations";
 import { EARTH_DIST, type IoPoint, type Element, type GaItem, type Page, type ParamValue, type PlantItem, type Project, type RailStrip, type Segment, type TermBlock, newId, newProject } from "../core/model";
 import { UNIT_MM, type Vec } from "../core/geometry";
 import { defaultPattern, type ModulePattern } from "../core/modules";
 import { panelPlates, stripRuns } from "../core/ga";
 import { addGaDim, addStripPiece, cutFor, cutIntoWire, getPage, newStripOnRail, setBlockLevel, setBlocks, setStripTurned, slideStrip } from "../core/ops";
-import { setPanelSet, addWall, arrangeAsNet, ensurePanel, setPanelSize, splitPlate, syncPanel, addElement, addEarthBar, addGaDevice, addGaItem, addGaPage, addLayoutSheet, addAssembly, setGenericShape, setPanIncomer, setPanWay, placeView, addPage, addProjectDevice, setDevices, addStripJumper, setStripSettings, addPlant, addSection, addSupply, addSwitchedLine, setLampTestFeed, conductorsOf, updateDistribution, connect, linkContact, tieLamp, pairLinkEnds, splitSegment, setConductorNumber, placePlantView, setBoundary, setGroupSide, setPlantViewShows, updateElement, updateGaItem, updateProjectDevice, updateProjectInfo, setWireColour, setWireColourAt, setWireKind, setWireLabelAt, setExpectation, updatePoint, setContactMade, placeGaDevice, addRevision } from "../core/ops";
+import { setPanelData, addWall, arrangeAsNet, ensurePanel, setPanelSize, splitPlate, syncPanel, addElement, addEarthBar, addGaDevice, addGaItem, addGaPage, addLayoutSheet, addAssembly, setGenericShape, setPanIncomer, setPanWay, placeView, addPage, addProjectDevice, setDevices, addStripJumper, setStripSettings, addPlant, addSection, addSupply, addSwitchedLine, setLampTestFeed, conductorsOf, updateDistribution, connect, linkContact, tieLamp, pairLinkEnds, splitSegment, setConductorNumber, placePlantView, setBoundary, setGroupSide, setPlantViewShows, updateElement, updateGaItem, updateProjectDevice, updateProjectInfo, setWireColour, setWireColourAt, setWireKind, setWireLabelAt, setExpectation, updatePoint, setContactMade, placeGaDevice, addRevision } from "../core/ops";
 import { pointRef } from "../core/points";
 import { renumber } from "../core/renumber";
 import { routePage } from "../core/routing";
@@ -1335,13 +1335,14 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   }
   const ga: Record<string, GaItem> = { trunk1, trunk2, doorIsolatorBody: qBody, earthBar1: bar1, earthBar2: bar2, earthBar3: bar3, running: ga1, lamp1: ga2, lamp2: ga3, lampTest: ga4, estop: ga5, mode: ga6, inhibit: ga7, phasePlate, phase1: phaseGa[0]!, phase2: phaseGa[1]!, phase3: phaseGa[2]! };
   // Beside the plate's view on its layout sheet (E150; v0.9 E14: held once on the project, in the Panel window, and no
-  // longer on the surface): a Panel data table showing the panel data as it starts, and one showing the build notes,
-  // the build rows ticked and one row of its own.
+  // longer on the surface): a Panel data table showing the rows ticked for it as they start, and one showing the build
+  // notes, the build rows ticked for it as they start, and one row of its own, ticked for the build notes alone (v0.9
+  // E537: one value a row, two ticks, set in one grid).
   parts.panelData = addElement(p, plateSheet.id, "paneldata", [76, 6]);
   const build = PANEL_DATA_ROWS.findIndex((r) => r.key === "encMaterial");
   // The backplate's stand-off left unticked (v0.9 E488): its row is set, from the panel, and isn't printed (v0.9 E489).
-  const rows = panelSet(p, "build").map((r, i) => ({ ...r, on: i >= build && r.key !== "standoff", value: i >= build ? r.example || "Yes" : "" }));
-  setPanelSet(p, "build", [...addPanelDataRow(rows, "Cable glands")].map((r) => (r.own ? { ...r, value: "Nylon, IP68" } : r)));
+  const rows = panelData(p).map((r, i) => (i >= build ? { ...r, value: r.example || "Yes" } : r));
+  setPanelData(p, addPanelDataRow(rows, "Cable glands").map((r) => (r.own ? { ...r, value: "Nylon, IP68", panel: false } : r)));
   parts.buildNotes = addElement(p, plateSheet.id, "paneldata", [76, 39], { params: { which: "build" } });
   // ---------------------------------------------------------------- 15. Details (E185, E187, E193)
   // On the door: A, made as the Detail tool's click on the PHASES plate makes it (E185), round the plate and its lamps;
