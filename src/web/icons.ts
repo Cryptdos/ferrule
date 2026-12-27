@@ -51,6 +51,8 @@ export const ICONS = {
   // A module moved along its rail (v0.9 E323): one place left, or right.
   left: '<path d="M14 6l-6 6 6 6"/>',
   right: '<path d="M10 6l6 6-6 6"/>',
+  // ⇕, *Expand all* and *Collapse all* (v0.9 E583): one small button, the same in every list, grid and the property grid.
+  foldAll: '<path d="M12 4v16"/><path d="M8 8l4-4 4 4"/><path d="M8 16l4 4 4-4"/>',
   // ↗, going straight to a thing where it's drawn (v0.9 E474).
   goTo: '<path d="M7 17L17 7M9 7h8v8"/>',
   // A fixed tag's flag before it in a grid (v0.9 E507): drawn, not an emoji, so it reads the same on every PC.

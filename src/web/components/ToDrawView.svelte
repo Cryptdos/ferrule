@@ -18,6 +18,7 @@
   import { portsText } from "../../core/equipment";
   import { channelBadge, DRAWS_WITH, drawsWith, GROUPINGS, IO_BADGES, ioTypesOf, plantGroups, POWER_FIRST, powerFirstKey, type DrawGrouping, type DrawsWith, type IoBadge } from "../../core/todraworder";
   import SortMenu from "./SortMenu.svelte";
+  import FoldAllButton from "./FoldAllButton.svelte";
   import type { Editor } from "../editor.svelte";
   import type { IoPoint, PlantItem } from "../../core/model";
   import Icon from "./Icon.svelte";
@@ -293,34 +294,39 @@
 
 <div class="todraw">
   <div class="head"><span class="title">To draw</span><span class="hint">{left} left of {total} · ● left · ✓ drawn</span></div>
+  <!-- Its head in two lines (v0.9 E582, ruled 27 Dec 2026, 08:34: five down the list before), across the window over
+       the list and the plant: the search, *Group by* and the ⇕ of *Expand all*, *Collapse all* once every group's open
+       (v0.9 E567, E583); under it every chip on one line, set apart by a thin line, wrapping onto the next only where
+       the window's too narrow (tiled skinny). -->
+  <div class="pt-lhead find">
+    <div class="findline">
+      <input type="search" bind:value={q} placeholder="Find plant, a network or equipment…" aria-label="Find" />
+      <SortMenu word="Group by" tip="How the list is grouped" options={GROUPINGS} sort={grouping} desc={false} reverses={false} onpick={(k) => (grouping = k as DrawGrouping)} />
+      <FoldAllButton expands={!allOpen} disabled={!visibleGroups.length} onclick={foldAll} />
+    </div>
+    <div class="pt-chips chipline">
+      <button class="pt-chip" class:on={chip === "all"} onclick={() => (chip = "all")}>All {found.length}</button>
+      <button class="pt-chip" class:on={chip === "left"} onclick={() => (chip = "left")}>Left {found.filter((r) => r.left).length}</button>
+      <button class="pt-chip" class:on={chip === "drawn"} onclick={() => (chip = "drawn")}>Drawn {found.filter((r) => !r.left).length}</button>
+      <!-- What a plant has, and the IO types, each a chip (v0.9 E533): picked, it narrows the list; again, it lets go. -->
+      <span class="chipsep" aria-hidden="true"></span>
+      <span class="chipset" role="group" aria-label="What it has">
+        {#each DRAWS_WITH as d (d.value)}
+          {@const n = found.filter((r) => r.has === d.value).length}
+          <button class="pt-chip" class:on={has === d.value} disabled={!n && has !== d.value} title={d.hint} onclick={() => (has = has === d.value ? "" : d.value)}>{d.label} {n}</button>
+        {/each}
+      </span>
+      <span class="chipsep" aria-hidden="true"></span>
+      <span class="chipset" role="group" aria-label="IO types">
+        {#each IO_BADGES as t (t)}
+          {@const n = found.filter((r) => r.io.includes(t)).length}
+          <button class="pt-chip io {t.toLowerCase()}" class:on={io === t} disabled={!n && io !== t} title={t === "UI" || t === "UIO" ? `Modules giving ${t} channels` : `Plant with a ${t} point, modules giving ${t} channels`} onclick={() => (io = io === t ? "" : t)}>{t} {n}</button>
+        {/each}
+      </span>
+    </div>
+  </div>
   <div class="split">
     <div class="pt-slist list">
-      <div class="pt-lhead find">
-        <input type="search" bind:value={q} placeholder="Find plant, a network or equipment…" aria-label="Find" />
-        <div class="pt-chips">
-          <button class="pt-chip" class:on={chip === "all"} onclick={() => (chip = "all")}>All {found.length}</button>
-          <button class="pt-chip" class:on={chip === "left"} onclick={() => (chip = "left")}>Left {found.filter((r) => r.left).length}</button>
-          <button class="pt-chip" class:on={chip === "drawn"} onclick={() => (chip = "drawn")}>Drawn {found.filter((r) => !r.left).length}</button>
-        </div>
-        <!-- What a plant has, and the IO types, each a chip (v0.9 E533): picked, it narrows the list; again, it lets go. -->
-        <div class="pt-chips by" role="group" aria-label="What it has">
-          {#each DRAWS_WITH as d (d.value)}
-            {@const n = found.filter((r) => r.has === d.value).length}
-            <button class="pt-chip" class:on={has === d.value} disabled={!n && has !== d.value} title={d.hint} onclick={() => (has = has === d.value ? "" : d.value)}>{d.label} {n}</button>
-          {/each}
-        </div>
-        <div class="pt-chips by" role="group" aria-label="IO types">
-          {#each IO_BADGES as t (t)}
-            {@const n = found.filter((r) => r.io.includes(t)).length}
-            <button class="pt-chip io {t.toLowerCase()}" class:on={io === t} disabled={!n && io !== t} title={t === "UI" || t === "UIO" ? `Modules giving ${t} channels` : `Plant with a ${t} point, modules giving ${t} channels`} onclick={() => (io = io === t ? "" : t)}>{t} {n}</button>
-          {/each}
-        </div>
-        <!-- Expand all, or Collapse all once every group's open, and Group by (v0.9 E567). -->
-        <div class="sortline">
-          <button class="link all" disabled={!visibleGroups.length} title={allOpen ? "Fold every group in the list" : "Open every group in the list"} onclick={foldAll}>{allOpen ? "Collapse all" : "Expand all"}</button>
-          <SortMenu word="Group by" tip="How the list is grouped" options={GROUPINGS} sort={grouping} desc={false} reverses={false} onpick={(k) => (grouping = k as DrawGrouping)} />
-        </div>
-      </div>
       {#each groups as g (g.key)}
         {@const all = g.all}
         {@const mine = shown.filter((r) => all.includes(r))}
@@ -500,10 +506,6 @@
 </div>
 
 <style>
-  /* What it has and its IO types (v0.9 E533): two more rows of chips under All, Left and Drawn, a little apart. */
-  .pt-chips.by {
-    margin-top: 6px;
-  }
   .pt-chip:disabled {
     opacity: 0.45;
     cursor: default;
@@ -549,18 +551,35 @@
   .pt-chip.io.on {
     font-weight: 600;
   }
-  .sortline {
+  /* Its head's first line (v0.9 E582): the search, then Group by and the ⇕ of Expand all at its right. */
+  .findline {
     display: flex;
-    justify-content: space-between;
     align-items: center;
     gap: 8px;
     width: 100%;
-    margin-top: 6px;
   }
-  /* Expand all / Collapse all (v0.9 E567): a link at the list's head, the grouping at its right. */
-  .sortline .all {
-    padding: 2px 0;
-    font-size: 12px;
+  .findline input {
+    min-width: 0;
+  }
+  /* Group by stays one piece however narrow the window. */
+  .findline > :global(.sortby) {
+    flex: none;
+    white-space: nowrap;
+  }
+  /* Every chip on one line (v0.9 E582), each set apart by a thin line, wrapping only where the list is too narrow. */
+  .chipline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .chipset {
+    display: contents;
+  }
+  .chipsep {
+    align-self: stretch;
+    width: 1px;
+    margin: 2px 3px;
+    background: var(--line);
   }
   .todraw {
     display: flex;
@@ -603,13 +622,17 @@
   .list {
     min-height: 0;
   }
+  /* Across the window over both panes (v0.9 E582): the search as wide as the list under it, its controls beside it. */
   .find {
     flex-direction: column;
     align-items: stretch;
     gap: 6px;
+    margin: 0 10px;
+    padding: 8px 0;
   }
-  .find input {
-    width: 100%;
+  .find .findline input {
+    flex: 0 1 340px;
+    width: auto;
   }
   .find .pt-chip {
     padding: 1px 10px;
