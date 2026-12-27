@@ -53,6 +53,8 @@ export const ICONS = {
   right: '<path d="M10 6l6 6-6 6"/>',
   // ↗, going straight to a thing where it's drawn (v0.9 E474).
   goTo: '<path d="M7 17L17 7M9 7h8v8"/>',
+  // A fixed tag's flag before it in a grid (v0.9 E507): drawn, not an emoji, so it reads the same on every PC.
+  flag: '<path d="M6 21V4"/><path d="M6 4h11l-2.5 4 2.5 4H6"/>',
   section: '<rect x="4" y="5" width="16" height="14" stroke-dasharray="3 2"/>',
   cloud:
     '<path d="M7 18a3 3 0 0 1-.5-6 4 4 0 0 1 7.7-2A3.5 3.5 0 0 1 18 13.5a2.5 2.5 0 0 1-.5 4.5z"/>',

@@ -162,6 +162,19 @@ export function findingsAbout<F extends { level: "error" | "warning" | "info"; i
  */
 export const helpMost = (gridH: number): number => (gridH > 0 ? Math.max(48, Math.floor(gridH / 3)) : 110);
 
+/** Whether a cell's words hold what's being found (v0.9 E509): any case unless *Match case*. */
+export function findsIn(text: string, find: string, matchCase = false): boolean {
+  if (!find) return false;
+  return matchCase ? text.includes(find) : text.toLowerCase().includes(find.toLowerCase());
+}
+/** A cell's words with every find replaced (v0.9 E509): any case unless *Match case*, the rest of its words as they are. */
+export function replacedIn(text: string, find: string, replace: string, matchCase = false): string {
+  if (!find) return text;
+  if (matchCase) return text.split(find).join(replace);
+  const re = new RegExp(find.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+  return text.replace(re, () => replace);
+}
+
 /** A category's heading: its name, and a note at its right (*the strip's*, *0V 4*). */
 export interface GridCategory {
   name: string;
@@ -232,4 +245,66 @@ export function keptByDevices(set: number, of: number): string {
   const kept = of - set;
   if (!kept || !set) return "";
   return `Set on ${set} of ${of}: ${kept} ${kept === 1 ? "keeps its device's" : "keep their devices'"}.`;
+}
+
+/**
+ * The first value down the rest, or, where it ends in a figure, a series (*FAN 1* to *FAN 12*, *FAN 09* to *FAN 10* its
+ * width kept): v0.9 E477's *Fill down*, now the grid's *Fill series* on its right-click menu (v0.9 E504, ruled 21:55).
+ */
+export function fillDown(first: string, n: number, series: boolean): string[] {
+  const m = series ? /^(.*?)(\d+)$/.exec(first) : null;
+  if (!m) return Array.from({ length: n }, () => first);
+  const [, head, digits] = m;
+  const start = Number(digits);
+  return Array.from({ length: n }, (_, i) => `${head}${String(start + i).padStart(digits!.length, "0")}`);
+}
+
+/** What a property's *Copy* copies (v0.9 E557): its value in full, as read; nothing where several differ or it's empty. */
+export function copiedValue(r: GridRow): string {
+  if (r.mixed) return "";
+  return optionLabel(r);
+}
+
+/**
+ * What a property takes from a *Paste* (v0.9 E557): words where it's typed (the first cell of what's pasted, a note's whole
+ * text), a figure where it's a figure (its unit, where it's pasted with it, taken off), a choice where the words are one
+ * of its choices, *Yes* or *No* for a tick; `null` where it takes nothing pasted, or the words don't fit (with why).
+ */
+export function pastedValue(r: GridRow, text: string): { value: string } | { why: string } | null {
+  const e = r.editor;
+  const whole = text.replace(/\r/g, "").replace(/\n+$/, "");
+  const first = (whole.split("\n")[0] ?? "").split("\t")[0]!.trim();
+  const unitOff = (t: string, unit?: string) => (unit && t.toLowerCase().endsWith(` ${unit.toLowerCase()}`) ? t.slice(0, -unit.length - 1).trim() : t);
+  switch (e.kind) {
+    case "text":
+      return { value: first };
+    case "notes":
+      return { value: whole };
+    case "combo":
+      return { value: unitOff(first, e.unit) };
+    case "number": {
+      const t = unitOff(first, e.unit);
+      const n = Number(t);
+      if (!t || !Number.isFinite(n)) return { why: `“${first}” isn't a figure` };
+      if ((e.min !== undefined && n < e.min) || (e.max !== undefined && n > e.max)) return { why: `${t} is out of its range (${e.min ?? "…"} to ${e.max ?? "…"})` };
+      return { value: t };
+    }
+    case "select":
+    case "choices":
+    case "steps":
+    case "colour": {
+      const w = first.toLowerCase();
+      const o = e.options.find((x) => x.label.toLowerCase() === w) ?? e.options.find((x) => x.value.toLowerCase() === w);
+      if (!o) return { why: `“${first}” isn't one of its choices` };
+      return o.off ? { why: o.off } : { value: o.value };
+    }
+    case "tick": {
+      const w = first.toLowerCase();
+      if (["yes", "1", "true", "ticked", "on"].includes(w)) return { value: "1" };
+      if (["no", "0", "false", "unticked", "off"].includes(w)) return { value: "0" };
+      return { why: `“${first}” isn't Yes or No` };
+    }
+    default:
+      return null;
+  }
 }

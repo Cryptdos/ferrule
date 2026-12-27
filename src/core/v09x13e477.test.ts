@@ -19,13 +19,15 @@ describe("v0.9 E477: the Table's columns by kind (16:43)", () => {
     const p = fresh();
     const ks = keys(p, "coil");
     expect(ks[0]).toBe("p:type");
-    const at = ["p:type", "device", "label", "labelWidth", "fixed"].map((k) => ks.indexOf(k));
+    // No Tag fixed column since v0.9 E507: a fixed tag is a flag on its Tag cell.
+    const at = ["p:type", "device", "label", "labelWidth"].map((k) => ks.indexOf(k));
+    expect(ks).not.toContain("fixed");
     expect(at.every((i) => i >= 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
     expect(kindCols(p, "coil", ofKind(p, "coil")).find((c) => c.key === "p:type")!.label).toBe("Type");
   });
-  test("All and By sheet keep what every kind shares: its type, its label and Tag fixed", () => {
-    expect(SHARED_COLS.map((c) => c.label)).toEqual(["Type", "Label", "Tag fixed"]);
+  test("All and By sheet keep what every kind shares: its type and its label (Tag fixed a flag since v0.9 E507)", () => {
+    expect(SHARED_COLS.map((c) => c.label)).toEqual(["Type", "Label"]);
   });
   test("never a rail's supply or core colour (v0.9 E311): each asks whether its wires follow, a rail at a time", () => {
     const p = fresh();
@@ -46,7 +48,8 @@ describe("v0.9 E477: wires and cables kinds in it (16:45)", () => {
     const p = fresh();
     const wires = ofKind(p, WIRES);
     expect(wires.length).toBe(p.conductors.filter((c) => p.pages.some((pg) => !pg.ga && pg.segments.some((s) => s.conductor === c.id))).length);
-    expect(kindCols(p, WIRES, wires).map((c) => c.label)).toEqual(["Lock number", "Size", "Core colour", "Stripe", "Cable", "Kind"]);
+    // A wire's number locked is flagged on its tag since v0.9 E507, its Lock number column gone.
+    expect(kindCols(p, WIRES, wires).map((c) => c.label)).toEqual(["Size", "Core colour", "Stripe", "Cable", "Kind"]);
     const w = wires.find((t) => t.kind === "wire" && !!t.cond.number)!;
     expect(tableCell(p, w, "tag").text).toBe((w as Extract<TThing, { kind: "wire" }>).cond.number);
   });
@@ -98,9 +101,9 @@ describe("v0.9 E477: Fill down, and a series where a value ends in a figure (17:
     expect(fillDown("RUN", 3, true)).toEqual(["RUN", "RUN", "RUN"]);
     expect(fillDown("12", 3, false)).toEqual(["12", "12", "12"]);
   });
-  test("the bar's Fill down acts on the picked columns' first value; a series only for words", () => {
-    expect(tv).toContain('onclick={fillAll} title="The first picked row\'s value down the rest picked; a series where it ends in a figure (FAN 1, FAN 2…)">Fill down</button>');
-    expect(tv).toContain('const vals = fillDown(first.value, list.length, first.edit.kind === "text");');
+  test("the bar's Fill down went (v0.9 E504): its series is the grid's Fill series", () => {
+    expect(tv).not.toContain(">Fill down</button>");
+    expect(tv).not.toContain("function fillAll(");
   });
 });
 
@@ -115,7 +118,8 @@ describe("v0.9 E477: a ↗ on each row, no Show, no import or export (16:44, 16:
   test("its foot's copy with the column heads went; copy and paste are between its own cells", () => {
     expect(tv).not.toContain("withHeads");
     expect(tv).not.toContain("grid-copy-heads");
-    expect(tv).toContain('["grid-edit", "grid-copy", "grid-undo"]');
+    // Its foot's keys every editable grid's since v0.9 E512: Enter, copy and paste, undo.
+    expect(tv).toContain("const footKeys = gridFootKeys();");
     expect(tv).toContain("onpaste={paste}");
     expect(tv).not.toMatch(/csv|Export|Import/);
   });

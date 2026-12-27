@@ -102,6 +102,8 @@
     showTitle = "Show its rows",
     tickAllTitle = "Tick every row shown",
     scrollBox = $bindable(),
+    headSort = null,
+    onheadsort,
   }: {
     editor: Editor;
     /** Its name for the keys (`listKeys`). */
@@ -116,6 +118,12 @@
     placeholder: string;
     /** Its order, where it has a *Sort by* (P17); Devices has none (v0.9 E470). */
     prefs?: ListPrefs;
+    /**
+     * Its columns' heads sort it (v0.9 E506, turning round E470's *Devices has no Sort by*, P17): a head clicked sorts its
+     * column up, then down, then its own order, within its groups; where it's given.
+     */
+    headSort?: { col: number; dir: 1 | -1 } | null;
+    onheadsort?: (col: number) => void;
     sorts?: readonly { key: string; label: string; hint: string }[];
     onsort?: (key: string) => void;
     folded: (key: string) => boolean;
@@ -192,7 +200,14 @@
       {@const allOn = shown.length > 0 && shown.every(ticked)}
       <div class="colhead">
         <input type="checkbox" class="tk" checked={allOn} indeterminate={!allOn && shown.some(ticked)} disabled={!shown.length} onchange={(e) => ontickall?.(shown, e.currentTarget.checked)} aria-label={tickAllTitle} title={shown.length ? tickAllTitle : "Open a group to tick its rows"} />
-        {#each columns as c, i (i)}<span>{c}</span>{/each}
+        {#if onheadsort}
+          {#each columns as c, i (i)}
+            {@const d = headSort?.col === i ? headSort.dir : 0}
+            <button type="button" class="hsort" class:on={!!d} title={d === 1 ? `Sorted by ${c}, A to Z: again, Z to A` : d === -1 ? `Sorted by ${c}, Z to A: again, its own order` : `Sort by ${c}`} onclick={() => onheadsort(i)}>{c}<span class="hs">{d === 1 ? "▲" : d === -1 ? "▼" : "▲▼"}</span></button>
+          {/each}
+        {:else}
+          {#each columns as c, i (i)}<span>{c}</span>{/each}
+        {/if}
       </div>
     {/if}
     {#if empty}{@render empty()}{/if}
@@ -448,6 +463,28 @@
       color: var(--text-2);
       background: var(--panel);
       border-bottom: 1px solid var(--line);
+    }
+    /* A head that sorts (v0.9 E506): its name and its ▲▼, plain till it's the one sorted by. */
+    .compact .colhead .hsort {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 0;
+      border: none;
+      background: none;
+      font: inherit;
+      color: inherit;
+      text-align: left;
+      cursor: pointer;
+      min-width: 0;
+    }
+    .compact .colhead .hsort .hs {
+      font-size: 9px;
+      color: var(--text-3);
+    }
+    .compact .colhead .hsort.on .hs,
+    .compact .colhead .hsort:hover .hs {
+      color: var(--accent);
     }
     .compact .colhead .tk {
       position: absolute;

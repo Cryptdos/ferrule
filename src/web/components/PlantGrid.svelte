@@ -15,7 +15,7 @@
   import { keepDescription } from "../../core/descfromtag";
   import { aType } from "../../core/points";
   import type { RawRow } from "../../core/review";
-  import { KEYS, type KeyRow } from "../keys";
+  import { gridFootKeys } from "../keys";
   import type { Editor } from "../editor.svelte";
   import DataGrid, { type GCell, type GChoices, type GGroup, type GPick, type GRow } from "./DataGrid.svelte";
   import PointFly from "./PointFly.svelte";
@@ -124,6 +124,12 @@
       if (editor.apply((p) => setCell(p, r, col, value))) return `${r.plant}:${col === "point" ? value.trim() || (r.point ?? "") : (r.point ?? "")}`;
     } else if (col === "description" && was.worked) editor.apply((p) => keepDescription(p, r.plant));
   }
+  /** Several cells set at once, each its own value (a replace, a fill, a clear: v0.9 E509, E504, E528): one undo. */
+  function onsetmany(sets: { row: GRow; col: string; value: string }[]) {
+    editor.apply((p) => {
+      for (const x of sets) setCell(p, prow(x.row), x.col as PCol, x.value);
+    });
+  }
   function onempty(gg: GGroup, c: string, value: string): string | void {
     const g = groups.find((x) => x.key === gg.key);
     if (!g) return;
@@ -164,7 +170,8 @@
 
   const total = $derived({ plant: groups.reduce((a, g) => a + g.plant.length, 0), points: groups.reduce((a, g) => a + g.plant.reduce((b, p) => b + (p.points?.length ?? 0), 0), 0), systems: (editor.project.systems ?? []).length });
   /** Its keys along its foot (18:45), brief: `keys.ts`'s rows (R41). */
-  const footKeys = (KEYS as readonly KeyRow[]).filter((k) => k.on.includes("grid") && !["grid-range", "grid-add", "grid-back", "grid-copy-heads"].includes(k.id));
+  // Its keys along its foot, as every grid's (v0.9 E512, R41: `keys.ts`'s rows).
+  const footKeys = gridFootKeys({ duplicate: true });
 </script>
 
 <DataGrid
@@ -184,6 +191,9 @@
   {footKeys}
   count="{total.plant} plant · {total.points} point{total.points === 1 ? '' : 's'} · {total.systems} system{total.systems === 1 ? '' : 's'}"
   flash={(s) => editor.flash(s)}
+  undo={() => editor.undo()}
+  redo={() => editor.redo()}
+  {onsetmany}
 >
   {#snippet aside()}
     {#if fly && flyPlant && flyPoint}

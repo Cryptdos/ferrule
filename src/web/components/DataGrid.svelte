@@ -23,6 +23,13 @@
     editValue?: string;
     /** A ↗ after its words that goes to its row's thing (the Table's, v0.9 E477), with this on hover; `ongo` goes. */
     go?: string;
+    /**
+     * It doesn't apply to its row (v0.9 E503): hatched, never picked by a click or a drag across it, skipped by a paste
+     * and a fill; its hover says so.
+     */
+    dead?: boolean;
+    /** A fixed tag or wire number (v0.9 E507): a small flag before its words, drawn as the app's marks are. */
+    fixed?: boolean;
   }
   /** A row: its cells by column, its number, Check's mark at its end; a set's row folds open (v0.9 E420). */
   export interface GRow {
@@ -80,7 +87,13 @@
   import { tick, untrack, type Snippet } from "svelte";
   import { held, ctrlHeld, type KeyRow } from "../keys";
   import TypeBadge from "./TypeBadge.svelte";
+  import Icon from "./Icon.svelte";
+  import { natural } from "../../core/plantsort";
+  import { fillDown, findsIn, replacedIn } from "../../core/grid";
+  import { portal } from "../portal";
   import Swatch from "./Swatch.svelte";
+  import ContextMenu, { type MenuItem } from "./ContextMenu.svelte";
+  import { clipboardText, holdCopy } from "../heldcopy";
 
   let {
     groups,
@@ -106,6 +119,11 @@
     ongo,
     copied,
     markHead = "",
+    undo,
+    redo,
+    onsetmany,
+    replaceable,
+    menuItems,
   }: {
     groups: GGroup[];
     cols: GCol[];
@@ -144,16 +162,174 @@
     copied?: (rows: number, cells: number) => string;
     /** Its mark's column named (Parts' *Check*, v0.9 E473); else unnamed. */
     markHead?: string;
+    /**
+     * Ctrl+Z and Ctrl+Y (or Ctrl+Shift+Z) in the grid (v0.9 E501): what was last done, undone or redone, made once here as
+     * the Terminals window's keys are (E451); the editor's keys stop at a window. A box being typed in keeps its own.
+     */
+    undo?: () => void;
+    redo?: () => void;
+    /**
+     * Several cells set at once, each its own value, as one undo (v0.9 E509's *Replace all*; E504's *Fill series*; E528's
+     * *Clear*): without it, a grid finds and doesn't replace.
+     */
+    onsetmany?: (sets: { row: GRow; col: string; value: string }[]) => void;
+    /**
+     * Which cells a replace changes (v0.9 E509): the Table's labels alone (a tag is Renumber's, R53); else a cell typed in
+     * that has no drop-down. A find in another cell is lit faint, found but not changed.
+     */
+    replaceable?: (row: GRow, col: string) => boolean;
+    /** Its owner's items on its right-click menu (v0.9 E528: the Table's and Parts' *Fix tag* and *Unfix*), for what's picked. */
+    menuItems?: (pick: GPick) => { label: string; run: () => void; title?: string }[];
   } = $props();
 
-  type Line = { kind: "head"; g: GGroup } | { kind: "row"; g: GGroup; r: GRow; i: number } | { kind: "empty"; g: GGroup; i: number };
+  /**
+   * Sort and filter from a column's head (v0.9 E506, ruled 21:36: both, in every grid): a head's ▲▼ sorts its column up,
+   * then down, then back to the grid's own order; its ▾ filters it to the values ticked, as a spreadsheet's filter. Grouped
+   * grids keep their groups, sorted and filtered within them; a set's rows (`indent`) stay with the row over them. Kept
+   * while the grid is open, never in the project.
+   */
+  let sortCol: { key: string; dir: 1 | -1 } | null = $state(null);
+  let filters: Record<string, string[]> = $state({});
+  const cellText = (r: GRow, k: string) => r.cells[k]?.text ?? "";
+  const passes = (r: GRow) => Object.entries(filters).every(([k, allowed]) => allowed.includes(cellText(r, k)));
+  function shaped(rows: GRow[]): GRow[] {
+    const units: GRow[][] = [];
+    for (const r of rows) {
+      if (r.indent && units.length) units[units.length - 1]!.push(r);
+      else units.push([r]);
+    }
+    let us = Object.keys(filters).length ? units.filter((u) => u.some(passes)) : units;
+    if (sortCol) {
+      const { key, dir } = sortCol;
+      us = [...us].sort((a, b) => dir * natural(cellText(a[0]!, key), cellText(b[0]!, key)));
+    }
+    return us.flat();
+  }
+  const filtering = $derived(Object.keys(filters).length > 0);
+  const view = $derived(sortCol || filtering ? groups.map((g) => ({ ...g, rows: shaped(g.rows) })) : groups);
+  const rowsAll = $derived(groups.reduce((n, g) => n + g.rows.length, 0));
+  const rowsShown = $derived(view.reduce((n, g) => n + g.rows.length, 0));
+  /** A head's ▲▼: up, down, then its own order. */
+  function cycleSort(key: string) {
+    sortCol = sortCol?.key !== key ? { key, dir: 1 } : sortCol.dir === 1 ? { key, dir: -1 } : null;
+  }
+  /** Sorted one way by a column (its menu's *Sort A to Z*, *Z to A*, v0.9 E528). */
+  export function sortBy(key: string, dir: 1 | -1) {
+    sortCol = { key, dir };
+  }
+  /** A column's values, each once, as its filter lists them: every row's, whatever's filtered. */
+  const valuesOf = (key: string) => [...new Set(groups.flatMap((g) => g.rows.map((r) => cellText(r, key))))].sort(natural);
+  /** A column filtered to these values; all of them, or none given, lets it go. */
+  export function filterTo(key: string, allowed: string[] | null) {
+    const next = { ...filters };
+    if (!allowed || allowed.length >= valuesOf(key).length) delete next[key];
+    else next[key] = allowed;
+    filters = next;
+  }
+  /** Its ▾'s list open, under its head. */
+  let filterAt: { key: string; x: number; y: number } | null = $state(null);
+  let filterQ = $state("");
+  function openFilter(key: string, e: MouseEvent) {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    filterQ = "";
+    filterAt = filterAt?.key === key ? null : { key, x: Math.max(4, Math.min(r.right - 220, window.innerWidth - 228)), y: r.bottom + 2 };
+  }
+  const isOn = (key: string, v: string) => !filters[key] || filters[key]!.includes(v);
+  function toggleValue(key: string, v: string) {
+    const now = filters[key] ?? valuesOf(key);
+    filterTo(key, now.includes(v) ? now.filter((x) => x !== v) : [...now, v]);
+  }
+
+  /**
+   * Find and replace over the whole grid (v0.9 E509, E510, as drafted): Ctrl+F opens a small bar over its top right, as a
+   * spreadsheet's: *Find*, *Replace with*, *Only the rows picked* (unticked, every row shown), *Match case*, *Find next*
+   * (Enter), *Replace*, *Replace all*; Esc closes it. What's typed in *Find* is lit in every cell it's in as it's typed,
+   * *n found* beside it; a cell a replace can't change is lit faint, found but not changed. A replace is one undo.
+   */
+  let finding = $state(false);
+  let findQ = $state("");
+  let replQ = $state("");
+  let onlyPicked = $state(false);
+  let matchCase = $state(false);
+  let findBox: HTMLInputElement | undefined = $state();
+  const canReplace = (r: GRow, k: string) => (replaceable ? replaceable(r, k) : editable(r, k) && !choices?.(r, k));
+  /** Every cell found, in the order they're shown. */
+  const found = $derived.by(() => {
+    if (!finding || !findQ) return [] as { i: number; c: number }[];
+    const out: { i: number; c: number }[] = [];
+    nav.forEach((l, i) => {
+      if (l.kind !== "row") return;
+      cols.forEach((c, ci) => findsIn(cellText(l.r, c.key), findQ, matchCase) && out.push({ i, c: ci }));
+    });
+    return out;
+  });
+  const foundSet = $derived(new Set(found.map((f) => `${f.i}:${f.c}`)));
+  /** Opened from a key or an owner's *Find…* button, its box ready to type in. */
+  export function openFind() {
+    finding = true;
+    void tick().then(() => (findBox?.focus(), findBox?.select()));
+  }
+  function closeFind() {
+    finding = false;
+    focusGrid();
+  }
+  /** The next find after the cell picked, picked and brought into view. */
+  function findNext() {
+    if (!found.length) return;
+    const now = at ? at.i * 10000 + at.c : -1;
+    const next = found.find((f) => f.i * 10000 + f.c > now) ?? found[0]!;
+    pick(next.i, next.c);
+  }
+  /** The rows a replace reaches: every row shown, or the rows picked alone. */
+  function replaceRows(): GRow[] {
+    const shown = nav.filter((l): l is Extract<Line, { kind: "row" }> => l.kind === "row").map((l) => l.r);
+    if (!onlyPicked) return shown;
+    const ids = new Set(picked().rows.map((x) => x.row.id));
+    return shown.filter((r) => ids.has(r.id));
+  }
+  function replaceSets(rows: GRow[]) {
+    return rows.flatMap((r) => cols.filter((c) => canReplace(r, c.key) && findsIn(cellText(r, c.key), findQ, matchCase)).map((c) => ({ row: r, col: c.key, value: replacedIn(cellText(r, c.key), findQ, replQ, matchCase) })));
+  }
+  /** *Replace*: the find picked, where it can be changed; then the next. */
+  function replaceOne() {
+    const l = at ? nav[at.i] : undefined;
+    const c = at ? cols[at.c] : undefined;
+    if (!onsetmany || !l || l.kind !== "row" || !c || !foundSet.has(`${at!.i}:${at!.c}`)) return findNext();
+    if (!canReplace(l.r, c.key)) return flash?.(`${c.label} isn't changed by a replace: it's found, not changed`);
+    clearCopied();
+    onsetmany([{ row: l.r, col: c.key, value: replacedIn(cellText(l.r, c.key), findQ, replQ, matchCase) }]);
+    void tick().then(findNext);
+  }
+  /** *Replace all*: over every row shown, or the picked rows alone; one undo, the toast saying how many. */
+  function replaceAll() {
+    if (!onsetmany || !findQ) return;
+    const sets = replaceSets(replaceRows());
+    if (!sets.length) return flash?.(found.length ? "Found, but nothing a replace changes" : "Nothing found");
+    clearCopied();
+    onsetmany(sets);
+    flash?.(`Replaced in ${sets.length} cell${sets.length === 1 ? "" : "s"}`);
+  }
+  function onFindKey(e: KeyboardEvent) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      findNext();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      closeFind();
+    }
+  }
+
+  /** A row line's `num` is its row number as it's shown (v0.9 E505), counted down the grid. */
+  type Line = { kind: "head"; g: GGroup } | { kind: "row"; g: GGroup; r: GRow; i: number; num: number } | { kind: "empty"; g: GGroup; i: number };
   const lines = $derived.by(() => {
     const out: Line[] = [];
     let i = 0;
-    for (const g of groups) {
+    let num = 1;
+    for (const g of view) {
       if (g.head) out.push({ kind: "head", g });
       if (g.head && g.folded) continue;
-      for (const r of g.rows) out.push({ kind: "row", g, r, i: i++ });
+      for (const r of g.rows) out.push({ kind: "row", g, r, i: i++, num: num++ });
       if (g.empty && !readonly) out.push({ kind: "empty", g, i: i++ });
     }
     return out;
@@ -232,6 +408,35 @@
     if (c.left < b.left + 48) box.scrollLeft -= b.left + 48 - c.left;
     else if (c.right > b.right) box.scrollLeft += c.right - b.right;
   }
+  /** A row's number and a column's head lit where what's picked is in them (v0.9 E505), as a spreadsheet's are. */
+  const rowLit = (i: number) => ranges.some((r) => i >= r.i0 && i <= r.i1);
+  const colLit = (c: number) => ranges.some((r) => c >= r.c0 && c <= r.c1);
+  /**
+   * A row's number clicked picks the row, and a column's head the column (v0.9 E505): Shift and a click stretches to it,
+   * Ctrl and a click adds it, as a cell's do.
+   */
+  function pickLine(i: number, e: MouseEvent) {
+    if (!nav.length || !cols.length) return;
+    const ext = held(e, "grid-range");
+    const add = held(e, "grid-add");
+    if (add && range) more = [...more, range];
+    else if (!add && !ext) more = [];
+    const from = ext && anchor ? anchor.i : ext && at ? at.i : i;
+    anchor = { i: from, c: 0 };
+    at = { i, c: cols.length - 1 };
+    box?.focus({ preventScroll: true });
+  }
+  function pickColumn(c: number, e: MouseEvent) {
+    if (!nav.length || !cols.length) return;
+    const ext = held(e, "grid-range");
+    const add = held(e, "grid-add");
+    if (add && range) more = [...more, range];
+    else if (!add && !ext) more = [];
+    const from = ext && anchor ? anchor.c : ext && at ? at.c : c;
+    anchor = { i: 0, c: from };
+    at = { i: nav.length - 1, c };
+    box?.focus({ preventScroll: true });
+  }
   /** A row picked by its id from outside the grid (a part picked by Check's *Show*, v0.9 E473): its first cell, in view. */
   export function pickRow(id: string) {
     const i = nav.findIndex((l) => l.kind === "row" && l.r.id === id);
@@ -295,7 +500,7 @@
       });
     });
   });
-  /** Every cell picked (the Table's *Pick all*, v0.9 E425), as Ctrl+A would in a spreadsheet. */
+  /** Every cell picked, as Ctrl+A would in a spreadsheet: its corner, and Ctrl+A in it (v0.9 E508; the Table's *Pick all* before, E425). */
   export function pickAll() {
     if (!nav.length) return;
     more = [];
@@ -334,6 +539,8 @@
     if (!edit) return;
     const e = edit;
     edit = null;
+    // An edit lets the copied cells' ring go (v0.9 E502).
+    clearCopied();
     const l = nav[e.i];
     const c = cols[e.c]?.key;
     if (!l || !c) return focusGrid();
@@ -398,14 +605,42 @@
     untrack(() => onpick?.(p));
   });
   const plainCopy = (p: GPick) => p.rows.map((x) => p.cols.map((c) => (x.row.cells[c]?.text ?? "").replace(/[\t\n]/g, " ")).join("\t")).join("\n");
+  /**
+   * What's copied, marked in the grid till it's pasted (v0.9 E502, as drafted): ringed with a moving dashed line in the
+   * grid's accent till Esc, an edit or the next copy; a paste leaves it, so it can be pasted again. Held by row and column,
+   * so it follows its cells as the rows are sorted or filtered.
+   */
+  let copiedCells: Set<string> = $state(new Set());
+  const cellKey = (row: string, col: string) => `${row}\u0000${col}`;
+  function markCopied(p: GPick) {
+    copiedCells = new Set(p.rows.flatMap((x) => p.cols.map((c) => cellKey(x.row.id, c))));
+  }
+  const clearCopied = () => {
+    if (copiedCells.size) copiedCells = new Set();
+  };
+  /** A copied cell's edges on the ring: where its neighbour isn't copied. */
+  function copiedEdges(i: number, ci: number): string {
+    const l = nav[i];
+    const c = cols[ci];
+    if (!l || l.kind !== "row" || !c || !copiedCells.has(cellKey(l.r.id, c.key))) return "";
+    const has = (j: number, cj: number) => {
+      const x = nav[j];
+      const y = cols[cj];
+      return !!x && x.kind === "row" && !!y && copiedCells.has(cellKey(x.r.id, y.key));
+    };
+    return ["copied", has(i - 1, ci) ? "" : "ct", has(i + 1, ci) ? "" : "cb", has(i, ci - 1) ? "" : "cl", has(i, ci + 1) ? "" : "cr"].filter(Boolean).join(" ");
+  }
   const active = () => !!box && !edit && box === document.activeElement;
   $effect(() => {
     const onCopy = (e: ClipboardEvent) => {
       if (!active()) return;
       const p = picked();
       if (!p.rows.length) return;
-      e.clipboardData?.setData("text/plain", (copy ?? plainCopy)(p));
+      const text = (copy ?? plainCopy)(p);
+      holdCopy(text);
+      e.clipboardData?.setData("text/plain", text);
       e.preventDefault();
+      markCopied(p);
       flash?.(copied ? copied(p.rows.length, p.rows.length * p.cols.length) : `Copied ${p.rows.length} row${p.rows.length === 1 ? "" : "s"}: paste them in a spreadsheet${onpaste ? ", or back here through the review" : ""}`);
     };
     const onPaste = (e: ClipboardEvent) => {
@@ -413,10 +648,7 @@
       const text = e.clipboardData?.getData("text/plain") ?? "";
       if (!text.trim()) return;
       e.preventDefault();
-      const l = at ? nav[at.i] : undefined;
-      const g = l?.g ?? groups[groups.length - 1];
-      if (!g) return;
-      onpaste(text, { ...(l?.kind === "row" ? { row: l.r } : {}), group: g, col: at ? cols[at.c]!.key : cols[0]!.key });
+      pasteText(text);
     };
     const up = () => (dragging = false);
     document.addEventListener("copy", onCopy);
@@ -429,9 +661,125 @@
     };
   });
 
+  /** Text pasted at the cell picked, as Ctrl+V pastes it: its owner's. */
+  function pasteText(text: string) {
+    if (!onpaste) return;
+    const l = at ? nav[at.i] : undefined;
+    const g = l?.g ?? groups[groups.length - 1];
+    if (!g) return;
+    onpaste(text, { ...(l?.kind === "row" ? { row: l.r } : {}), group: g, col: at ? cols[at.c]!.key : cols[0]!.key });
+  }
+
+  /**
+   * A right-click menu in the grid (v0.9 E528, ruled 21:45), each item with its key: *Copy*, *Paste*, *Clear* (where it
+   * can be cleared), *Sort A to Z* and *Z to A* by this column, *Filter to this value*, *Find…*, *Go to it ↗* (where its row
+   * goes to a part), and its owner's (the Table's and Parts' *Fix tag* and *Unfix*); *Fill series* where several cells are
+   * picked under a first one ending in a figure (v0.9 E504). A read-only grid's: *Copy*, *Sort* and *Filter*. A cell not
+   * picked is picked by the right-click first, as a spreadsheet's.
+   */
+  let menuAt: { x: number; y: number; i: number; c: number } | null = $state(null);
+  function onMenu(e: MouseEvent, i: number, c: number) {
+    e.preventDefault();
+    if (edit) commit(edit.value);
+    if (!inRange(i, c) && !deadAt(i, c)) pick(i, c);
+    menuAt = { x: e.clientX, y: e.clientY, i, c };
+    box?.focus({ preventScroll: true });
+  }
+  /** A cell that can be cleared: one typed in, or a drop-down with an empty or *none* choice. */
+  function clearTo(r: GRow, k: string): string | null {
+    if (readonly || !editable(r, k) || r.cells[k]?.dead) return null;
+    const list = choices?.(r, k)?.list;
+    if (!list) return "";
+    const none = list.find((o) => o.text === "" || /^none/i.test(o.text));
+    return none ? none.text : null;
+  }
+  const cellsPicked = () => {
+    const p = picked();
+    return p.rows.flatMap((x) => p.cols.map((col) => ({ row: x.row, col })));
+  };
+  /**
+   * *Fill series* (v0.9 E504, ruled 21:55): in each picked column whose first picked cell is typed in and ends in a figure,
+   * that figure counted on down the rest picked (`fillDown`, the one series rule); a drop-down's cells are left.
+   */
+  function seriesSets() {
+    const p = picked();
+    if (p.rows.length < 2) return [];
+    return p.cols.flatMap((col) => {
+      const first = p.rows[0]!.row;
+      const text = cellText(first, col);
+      if (!/\d$/.test(text) || !editable(first, col) || first.cells[col]?.dead || choices?.(first, col)?.list) return [];
+      const vals = fillDown(text, p.rows.length, true);
+      return p.rows.slice(1).flatMap((x, k) => (editable(x.row, col) && !x.row.cells[col]?.dead ? [{ row: x.row, col, value: vals[k + 1]! }] : []));
+    });
+  }
+  const menuList = $derived.by((): MenuItem[] => {
+    if (!menuAt) return [];
+    const l = nav[menuAt.i];
+    const c = cols[menuAt.c];
+    if (!l || l.kind !== "row" || !c) return [];
+    const r = l.r;
+    const v = cellText(r, c.key);
+    const out: MenuItem[] = [
+      { label: "Copy", key: "Ctrl+C", run: menuCopy },
+    ];
+    if (!readonly && onpaste) out.push({ label: "Paste", key: "Ctrl+V", run: () => void menuPaste() });
+    if (!readonly && onsetmany) {
+      const clears = cellsPicked().flatMap((x) => {
+        const to = clearTo(x.row, x.col);
+        return to === null ? [] : [{ ...x, value: to }];
+      });
+      out.push({ label: "Clear", run: () => (clearCopied(), onsetmany(clears)), off: !clears.length, title: clears.length ? "Empty the cells picked that can be emptied" : "Nothing picked can be emptied" });
+      const series = seriesSets();
+      if (series.length) out.push({ label: "Fill series", run: () => (clearCopied(), onsetmany(series), flash?.(`Filled ${series.length} cell${series.length === 1 ? "" : "s"}`)), title: "The first picked cell's figure counted on down the rest picked (FAN 1, FAN 2…): one undo" });
+    }
+    out.push({ label: `Sort A to Z by ${c.label}`, run: () => sortBy(c.key, 1), sep: true });
+    out.push({ label: `Sort Z to A by ${c.label}`, run: () => sortBy(c.key, -1) });
+    out.push({ label: `Filter to “${v || "(blank)"}”`, run: () => filterTo(c.key, [v]) });
+    if (!readonly) out.push({ label: "Find…", key: "Ctrl+F", run: openFind, sep: true });
+    if (!readonly && ongo && Object.values(r.cells).some((x) => x.go)) out.push({ label: "Go to it ↗", run: () => ongo(r), title: Object.values(r.cells).find((x) => x.go)?.go });
+    const extra = readonly ? [] : (menuItems?.(picked()) ?? []);
+    extra.forEach((x, k) => out.push({ ...x, ...(k === 0 ? { sep: true } : {}) }));
+    return out;
+  });
+  /** Its menu's *Copy*: as Ctrl+C copies (the page's own copy, the grid holding the keyboard). */
+  function menuCopy() {
+    box?.focus({ preventScroll: true });
+    document.execCommand("copy");
+  }
+  /** Its menu's *Paste*: the clipboard where the page may read it, else what was copied here last (`heldcopy.ts`). */
+  async function menuPaste() {
+    const text = await clipboardText();
+    if (!text.trim()) return flash?.("Nothing copied here yet: Ctrl+C copies the cells picked");
+    pasteText(text);
+  }
+
   function onKey(e: KeyboardEvent) {
     if (e.target !== box || edit) return;
     const ctrl = ctrlHeld(e);
+    // Undo and redo from the grid (v0.9 E501): a key in a window never reaches the editor.
+    if (ctrl && e.key.toLowerCase() === "z" && undo) {
+      e.preventDefault();
+      if (held(e, "grid-redo") && redo) redo();
+      else undo();
+      return;
+    }
+    if (ctrl && e.key.toLowerCase() === "y" && redo) {
+      e.preventDefault();
+      redo();
+      return;
+    }
+    // Find and replace (v0.9 E510): its bar over the grid's top right.
+    if (ctrl && e.key.toLowerCase() === "f") {
+      e.preventDefault();
+      openFind();
+      return;
+    }
+    // Every row and column shown (v0.9 E508), as its corner picks them.
+    if (ctrl && e.key.toLowerCase() === "a") {
+      e.preventDefault();
+      pickAll();
+      return;
+    }
     if (ctrl && e.key.toLowerCase() === "d" && onduplicate) {
       // Duplicate ×n on the picked rows (v0.9 E419), as Ctrl+D copies in Panel.
       e.preventDefault();
@@ -471,6 +819,13 @@
         if (!at) return pick(0, 0);
         return void startEdit();
       case "Escape":
+        // Esc lets the copied cells' ring go first (v0.9 E502), then a range.
+        if (copiedCells.size) {
+          e.preventDefault();
+          e.stopPropagation();
+          clearCopied();
+          return;
+        }
         if (anchor || more.length) {
           e.preventDefault();
           e.stopPropagation();
@@ -491,8 +846,16 @@
    * 12). In the cell being edited a press is its words' (a caret, a selection), and a drag out of it leaves the edit,
    * kept, and picks from there; on another cell the edit is kept and that cell picked.
    */
+  /** A cell that doesn't apply to its row (v0.9 E503). */
+  function deadAt(i: number, c: number): boolean {
+    const l = nav[i];
+    const k = cols[c]?.key;
+    return !!l && l.kind === "row" && !!k && !!l.r.cells[k]?.dead;
+  }
   function down(e: PointerEvent, i: number, c: number) {
     if (e.button !== 0) return;
+    // A cell that doesn't apply isn't picked by a click (v0.9 E503).
+    if (deadAt(i, c)) return;
     if (edit) {
       if (edit.i === i && edit.c === c) {
         dragging = true;
@@ -524,6 +887,26 @@
 <!-- A row, its column first (the fly-out's page, as `Flyout` asks): the grid and its foot, then its owner's fly-out. -->
 <div class="dgrid">
   <div class="gcol">
+    {#if finding}
+      <!-- Find and replace (v0.9 E509, E510): over the grid's top right, as a spreadsheet's; Esc closes it. -->
+      <div class="findbar" role="search" aria-label="Find and replace">
+        <input bind:this={findBox} type="search" placeholder="Find" bind:value={findQ} onkeydown={onFindKey} aria-label="Find" />
+        <span class="nfound">{findQ ? `${found.length} found` : ""}</span>
+        {#if onsetmany && !readonly}<input type="text" placeholder="Replace with" bind:value={replQ} onkeydown={onFindKey} aria-label="Replace with" />{/if}
+        <div class="frow">
+          {#if onsetmany && !readonly}<label title="Replace in the rows picked alone; unticked, every row shown"><input type="checkbox" bind:checked={onlyPicked} /> Only the rows picked</label>{/if}
+          <label><input type="checkbox" bind:checked={matchCase} /> Match case</label>
+        </div>
+        <div class="frow btns">
+          <button type="button" class="small" disabled={!found.length} onclick={findNext} title="The next cell it's in (Enter)">Find next</button>
+          {#if onsetmany && !readonly}
+            <button type="button" class="small" disabled={!found.length} onclick={replaceOne} title="Replace it in the cell picked, then find the next">Replace</button>
+            <button type="button" class="small" disabled={!found.length} onclick={replaceAll} title={onlyPicked ? "Replace it in every cell of the rows picked: one undo" : "Replace it in every row shown: one undo"}>Replace all</button>
+          {/if}
+          <button type="button" class="small close" onclick={closeFind} title="Close (Esc)" aria-label="Close">✕</button>
+        </div>
+      </div>
+    {/if}
     <!-- Nothing in it is dragged as words (v0.9 E467): a drag picks cells. -->
     <div class="scroll" bind:this={box} bind:clientWidth={boxW} tabindex="0" role="grid" aria-label="{label}: arrows move{readonly ? ', Ctrl+C copies' : ', Enter edits'}" aria-readonly={readonly} aria-rowcount={nav.length} onkeydown={onKey} ondragstart={(e) => e.preventDefault()}>
       <table style:width="{48 + shownTotal + markW}px">
@@ -534,8 +917,19 @@
         </colgroup>
         <thead>
           <tr>
-            <th class="n"></th>
-            {#each cols as c (c.key)}<th>{c.label}</th>{/each}
+            <!-- Its corner picks every row and column shown (v0.9 E508), as Ctrl+A does, as a spreadsheet's corner. -->
+            <th class="n corner" onclick={() => (pickAll(), box?.focus({ preventScroll: true }))} title="Pick everything shown (Ctrl+A)" aria-label="Pick everything shown"></th>
+            {#each cols as c, ci (c.key)}
+              {@const sorted = sortCol?.key === c.key ? sortCol.dir : 0}
+              <th class:lit={colLit(ci)} class:filtered={!!filters[c.key]} onclick={(e) => pickColumn(ci, e)} title="Pick the column">
+                <div class="th">
+                  <span class="hl">{c.label}</span>
+                  <!-- Sort and filter from its head (v0.9 E506): ▲▼ up, down, then its own order; ▾ its values ticked. -->
+                  <button type="button" class="hb srt" class:on={!!sorted} title={sorted === 1 ? "Sorted A to Z: again, Z to A" : sorted === -1 ? "Sorted Z to A: again, its own order" : "Sort A to Z"} aria-label="Sort by {c.label}" onclick={(e) => (e.stopPropagation(), cycleSort(c.key))}>{sorted === 1 ? "▲" : sorted === -1 ? "▼" : "▲▼"}</button>
+                  <button type="button" class="hb flt" class:on={!!filters[c.key]} title={filters[c.key] ? `Filtered to ${filters[c.key]!.length} of its values` : "Filter it"} aria-label="Filter {c.label}" onclick={(e) => (e.stopPropagation(), openFilter(c.key, e))}>▾</button>
+                </div>
+              </th>
+            {/each}
             <th class="mh">{markHead}</th>
           </tr>
         </thead>
@@ -553,14 +947,17 @@
               </tr>
             {:else if l.kind === "row"}
               <tr class="row" class:indent={l.r.indent}>
-                <td class="n">{l.r.n ?? ""}</td>
+                <td class="n" class:lit={rowLit(l.i)} onpointerdown={(e) => e.button === 0 && (e.preventDefault(), pickLine(l.i, e))} title="Pick the row">{l.num}</td>
                 {#each cols as c, ci (c.key)}
                   {@const cell = l.r.cells[c.key] ?? { text: "" }}
                   {@const isAt = !!at && at.i === l.i && at.c === ci}
                   <td
-                    class="cell {c.key}"
+                    class="cell {c.key} {copiedEdges(l.i, ci)}"
                     class:at={isAt}
-                    class:inrange={inRange(l.i, ci)}
+                    class:inrange={inRange(l.i, ci) && !cell.dead}
+                    class:dead={!!cell.dead}
+                    class:found={foundSet.has(`${l.i}:${ci}`) && canReplace(l.r, c.key)}
+                    class:foundfaint={foundSet.has(`${l.i}:${ci}`) && !canReplace(l.r, c.key)}
                     class:grey={cell.grey}
                     class:worked={cell.worked}
                     class:strong={cell.strong}
@@ -571,6 +968,7 @@
                     onpointerdown={(e) => down(e, l.i, ci)}
                     onpointerenter={() => enter(l.i, ci)}
                     ondblclick={() => void startEdit()}
+                    oncontextmenu={(e) => onMenu(e, l.i, ci)}
                   >
                     {#if edit && edit.i === l.i && edit.c === ci}
                       <input
@@ -598,7 +996,7 @@
                       {#if cell.chip}<span class="chip" class:dashed={cell.chip.dashed} title={cell.chip.title ?? ""}>{cell.chip.text}</span>
                       {:else if cell.badge && IO.has(cell.badge) && !cell.wrong}<TypeBadge type={cell.badge as "DI"} />
                       {:else if cell.swatch}<span class="t sw"><Swatch code={cell.swatch} /> {cell.text}</span>
-                      {:else}<span class="t">{cell.text}</span>{/if}
+                      {:else}{#if cell.fixed}<span class="fixflag" title="Fixed: Renumber leaves it" aria-label="Fixed"><Icon name="flag" size={11} /></span>{/if}<span class="t">{cell.text}</span>{/if}
                       {#if cell.go}<button type="button" class="go" title={cell.go} aria-label={cell.go} onpointerdown={(e) => e.stopPropagation()} onclick={(e) => (e.stopPropagation(), ongo?.(l.r))}>↗</button>{/if}
                       <!-- A drop-down cell's ▾ (v0.9 E473): pressed, its list opens, as a double-click or Enter does. -->
                       {#if c.drop && canEdit(l, c.key)}<button type="button" class="dd" tabindex="-1" aria-label="{c.label}: its list" title="Its list" onclick={(e) => (e.stopPropagation(), void startEdit())}>▾</button>{/if}
@@ -637,12 +1035,31 @@
       </table>
       {#if !nav.length}<p class="none">Nothing shown.</p>{/if}
     </div>
-    <!-- Its keys along its foot, brief; then what it holds. -->
+    <!-- Its keys along its foot, brief; then what it holds, *n of m rows* while it's filtered (v0.9 E506). -->
     <div class="foot">
       {#each footKeys as k (k.id)}<span class="key"><strong>{k.key}</strong> {k.does}</span>{/each}
       <span class="grow"></span>
+      {#if filtering}<span class="count filt">{rowsShown} of {rowsAll} rows <button type="button" class="small" onclick={() => (filters = {})} title="Show every row again">Clear filters</button></span>{/if}
       <span class="count">{count}</span>
     </div>
+    {#if filterAt}
+      {@const k = filterAt.key}
+      {@const vals = valuesOf(k).filter((v) => !filterQ.trim() || v.toLowerCase().includes(filterQ.trim().toLowerCase()))}
+      <!-- A column's filter (v0.9 E506): its values with ticks and a search, as a spreadsheet's. -->
+      <div class="fpop" use:portal style:left="{filterAt.x}px" style:top="{filterAt.y}px" role="dialog" aria-label="Filter {cols.find((c) => c.key === k)?.label ?? ''}">
+        <input type="search" placeholder="Search its values" bind:value={filterQ} aria-label="Search its values" />
+        <label class="fv all"><input type="checkbox" checked={!filters[k]} onchange={(e) => filterTo(k, e.currentTarget.checked ? null : [])} /> Every value</label>
+        <div class="fvals">
+          {#each vals as v (v)}<label class="fv"><input type="checkbox" checked={isOn(k, v)} onchange={() => toggleValue(k, v)} /> {v || "(blank)"}</label>{/each}
+        </div>
+        <div class="fbtns"><button type="button" class="small" onclick={() => filterTo(k, null)}>Clear</button><button type="button" class="small" onclick={() => (filterAt = null)}>Done</button></div>
+      </div>
+      <div class="fveil" use:portal role="presentation" onpointerdown={() => (filterAt = null)}></div>
+    {/if}
+    {#if menuAt && menuList.length}
+      <!-- Its right-click menu (v0.9 E528): each item with its key; a click elsewhere closes it. -->
+      <ContextMenu at={menuAt} items={menuList} onclose={() => (menuAt = null)} />
+    {/if}
   </div>
   {#if aside}{@render aside()}{/if}
 </div>
@@ -657,11 +1074,53 @@
     min-width: 0;
   }
   .gcol {
+    position: relative;
     display: flex;
     flex-direction: column;
     flex: 1;
     min-width: 0;
     min-height: 0;
+  }
+  /* Find and replace (v0.9 E510): a small bar over the grid's top right. */
+  .findbar {
+    position: absolute;
+    top: 30px;
+    right: 14px;
+    z-index: 8;
+    width: 300px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 8px;
+    background: var(--panel);
+    border: 1px solid var(--line-strong);
+    border-radius: 4px;
+    box-shadow: 0 4px 14px var(--shadow);
+    font-size: 12px;
+  }
+  .findbar .nfound {
+    color: var(--text-3);
+    min-height: 14px;
+  }
+  .findbar .frow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .findbar .frow.btns {
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  .findbar .close {
+    margin-left: auto;
+  }
+  /* What's found (v0.9 E509), lit as it's typed; found where a replace can't change it, faint. */
+  td.cell.found {
+    background: var(--warn-bg);
+  }
+  td.cell.foundfaint {
+    background: linear-gradient(var(--warn-bg), var(--warn-bg));
+    opacity: 0.75;
   }
   .scroll {
     flex: 1;
@@ -699,6 +1158,13 @@
     text-overflow: ellipsis;
     position: relative;
   }
+  /* A fixed tag's flag (v0.9 E507), before its words. */
+  .fixflag {
+    display: inline-block;
+    vertical-align: -1px;
+    margin-right: 3px;
+    color: var(--accent);
+  }
   .t.sw {
     display: inline-flex;
     align-items: center;
@@ -715,6 +1181,30 @@
     text-align: right;
     color: var(--text-3);
     padding-right: 10px;
+  }
+  /* Row numbers and column heads (v0.9 E505): a click picks the row or the column; lit for what's picked. */
+  .row td.n {
+    cursor: e-resize;
+  }
+  thead th:not(.n):not(.mh) {
+    cursor: s-resize;
+  }
+  /* Its corner (v0.9 E508): a click picks everything shown; a small triangle, as a spreadsheet's. */
+  th.corner {
+    cursor: pointer;
+    background: linear-gradient(135deg, transparent 0 calc(100% - 9px), var(--line-strong) calc(100% - 9px)) var(--raised);
+  }
+  th.corner:hover {
+    background: linear-gradient(135deg, transparent 0 calc(100% - 9px), var(--accent) calc(100% - 9px)) var(--raised);
+  }
+  td.n.lit {
+    background: var(--picked);
+    color: var(--text);
+  }
+  /* Over its own fill, as it's kept over the rows it scrolls past. */
+  thead th.lit {
+    background: linear-gradient(var(--picked), var(--picked)) var(--raised);
+    color: var(--text);
   }
   .row td.cell {
     cursor: cell;
@@ -740,10 +1230,49 @@
   td.cell.inrange {
     background: var(--picked);
   }
+  /* A cell that doesn't apply to its row (v0.9 E503): fine diagonal lines in the grid's faint line colour. */
+  td.cell.dead {
+    cursor: not-allowed;
+    background: repeating-linear-gradient(135deg, transparent 0 5px, var(--line) 5px 6px);
+  }
   td.cell.at {
     box-shadow: inset 0 0 0 2px var(--accent);
     overflow: visible;
     z-index: 1;
+  }
+  /* What's copied (v0.9 E502): a moving dashed ring in the accent round the cells, till Esc, an edit or the next copy;
+     `--ant-*`, how thick its dashes are on each side, a cell on that edge of what's copied. */
+  td.cell.copied::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    --ant-t: 0px;
+    --ant-b: 0px;
+    --ant-l: 0px;
+    --ant-r: 0px;
+    background-image: linear-gradient(90deg, var(--accent) 50%, transparent 0), linear-gradient(90deg, var(--accent) 50%, transparent 0), linear-gradient(0deg, var(--accent) 50%, transparent 0), linear-gradient(0deg, var(--accent) 50%, transparent 0);
+    background-repeat: repeat-x, repeat-x, repeat-y, repeat-y;
+    background-size: 8px var(--ant-t), 8px var(--ant-b), var(--ant-l) 8px, var(--ant-r) 8px;
+    background-position: 0 0, 0 100%, 0 0, 100% 0;
+    animation: ants 0.6s linear infinite;
+  }
+  td.cell.copied.ct::after {
+    --ant-t: 2px;
+  }
+  td.cell.copied.cb::after {
+    --ant-b: 2px;
+  }
+  td.cell.copied.cl::after {
+    --ant-l: 2px;
+  }
+  td.cell.copied.cr::after {
+    --ant-r: 2px;
+  }
+  @keyframes ants {
+    to {
+      background-position: 8px 0, -8px 100%, 0 -8px, 100% 8px;
+    }
   }
   td.cell.wrong {
     box-shadow: inset 0 0 0 1px var(--error);
@@ -962,6 +1491,88 @@
   }
   .foot .count {
     color: var(--text-3);
+  }
+  .foot .filt {
+    color: var(--accent);
+  }
+  /* A head's label, its sort and its filter (v0.9 E506). */
+  .th {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+  }
+  .th .hl {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .hb {
+    flex: none;
+    border: none;
+    background: none;
+    padding: 0 2px;
+    font-size: 9px;
+    line-height: 14px;
+    color: var(--text-3);
+    cursor: pointer;
+  }
+  .hb:hover,
+  .hb.on {
+    color: var(--accent);
+  }
+  /* Shown on its head hovered, or where it's in use (v0.9 E506, 2 of 2): a narrow column (Schedules') keeps its name. */
+  .hb {
+    display: none;
+  }
+  th:hover .hb,
+  th:focus-within .hb,
+  .hb.on {
+    display: inline-block;
+  }
+  thead th.filtered {
+    box-shadow: inset 0 -2px 0 var(--accent);
+  }
+  .fpop {
+    position: fixed;
+    z-index: calc(var(--z-popup) + 1);
+    width: 220px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px;
+    background: var(--panel);
+    border: 1px solid var(--line-strong);
+    border-radius: 4px;
+    box-shadow: 0 4px 14px var(--shadow);
+    font-size: 12px;
+  }
+  .fvals {
+    max-height: 220px;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+  }
+  .fv {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 2px;
+    white-space: nowrap;
+  }
+  .fv.all {
+    border-bottom: 1px solid var(--line);
+  }
+  .fbtns {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  .fveil {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-popup);
   }
   .grow {
     flex: 1;

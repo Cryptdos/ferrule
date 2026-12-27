@@ -17,7 +17,7 @@
    */
   import { Opened } from "../opened.svelte";
   import DataGrid, { type GCol, type GGroup, type GPick, type GRow } from "./DataGrid.svelte";
-  import { KEYS, type KeyRow } from "../keys";
+  import { gridFootKeys } from "../keys";
 
   let {
     cols,
@@ -79,7 +79,8 @@
     const clean = (t: string) => t.replace(/[\t\n]/g, " ");
     return [heads.map(clean).join("\t"), ...p.rows.map((x) => p.cols.map((c) => clean(x.row.cells[c]?.text ?? "")).join("\t"))].join("\n");
   };
-  const footKeys = (KEYS as readonly KeyRow[]).filter((k) => ["grid-range", "grid-add", "grid-copy-heads"].includes(k.id));
+  // Its keys along its foot, as every grid's (v0.9 E512, R41: `keys.ts`'s rows).
+  const footKeys = gridFootKeys({ readonly: true });
   const rowCount = $derived(parts.reduce((a, p) => a + p.rows.length, 0));
 </script>
 

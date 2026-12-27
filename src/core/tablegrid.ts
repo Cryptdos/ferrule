@@ -67,6 +67,13 @@ export interface TCell {
   title?: string;
   /** A wire colour's code, drawn as its swatch before its words. */
   swatch?: string;
+  /**
+   * It doesn't apply to its row (v0.9 E503: a relay's *Function*, *Time* and code): hatched, never picked by a click or a
+   * drag across it, and skipped by a paste; its hover says so.
+   */
+  dead?: boolean;
+  /** A fixed tag or wire number (v0.9 E507): a small flag before it in its *Tag* cell, in place of a *Tag fixed* column. */
+  fixed?: boolean;
 }
 
 const opt = (value: string, label: string): GridOption => ({ value, label });
@@ -96,7 +103,7 @@ const isView = (el: Element) => el.symbol === "plant-view" && !el.params.pmod;
 
 /** A cell from a part's Properties' row: its words, and its editor as a cell's. */
 function rowCell(row: GridRow | undefined): TCell {
-  if (!row) return { text: "", faint: true, title: "Doesn't apply to it" };
+  if (!row) return { text: "", faint: true, dead: true, title: "Doesn't apply to it" };
   const e = row.editor;
   const label = (opts: GridOption[]) => opts.find((o) => o.value === row.value)?.label ?? row.value;
   const looks = { ...(row.from && row.from !== "here" ? { grey: true, title: `From ${row.from}` } : {}) };
@@ -134,7 +141,6 @@ const PART_COLS: { key: string; label: string; w: number; has: (p: Project, el: 
   { key: "label", label: "Label", w: 200, has: (_, el) => takesLabel(el) },
   { key: "legend", label: "Legend", w: 150, has: takesLegend },
   { key: "labelWidth", label: "Label width", w: 90, has: (_, el) => takesLabel(el) },
-  { key: "fixed", label: "Tag fixed", w: 90, has: fixable },
   { key: "cores", label: "Cores", w: 160, has: (_, el) => el.symbol === "screen" },
   { key: "textWidth", label: "Text width", w: 90, has: (_, el) => isView(el) },
   { key: "termsOn", label: "Terminals on", w: 110, has: (_, el) => isView(el) },
@@ -143,9 +149,11 @@ const PART_COLS: { key: string; label: string; w: number; has: (p: Project, el: 
   { key: "rotation", label: "Rotation", w: 90, has: (_, el) => canRotate(el) && turnsOf(el.symbol).length > 1 },
   { key: "flip", label: "Flip", w: 70, has: (_, el) => canFlip(el) },
 ];
-/** A wire's columns (ruled 16:45): its number is its tag, then what its Properties sets. */
+/**
+ * A wire's columns (ruled 16:45): its number is its tag, then what its Properties sets. A number locked is flagged on its
+ * tag, as a fixed tag is, set by *Fix tags* and *Unfix* (v0.9 E507: its *Lock number* column went with *Tag fixed*).
+ */
 const WIRE_COLS: TCol[] = [
-  { key: "locked", label: "Lock number", w: 100 },
   { key: "size", label: "Size", w: 90 },
   { key: "colour", label: "Core colour", w: 130 },
   { key: "stripe", label: "Stripe", w: 110 },
@@ -156,7 +164,6 @@ const WIRE_COLS: TCol[] = [
 export const SHARED_COLS: TCol[] = [
   { key: "type", label: "Type", w: 150 },
   { key: "label", label: "Label", w: 300 },
-  { key: "fixed", label: "Tag fixed", w: 90 },
 ];
 
 /** The columns of a kind picked in the list (v0.9 E477, ruled 16:43): its parts' settings, any of them has, laid sideways. */
@@ -171,9 +178,10 @@ export function kindCols(project: Project, kind: string, things: TThing[]): TCol
 
 /** A row's first cell: its tag, Renumber's (R53); a wire's number; one with none says where it is, faint (v0.9 E466). */
 export function tagCell(project: Project, t: TThing): TCell {
-  if (t.kind === "wire") return t.cond.number ? { text: t.cond.number, grey: true, title: "Given by Renumber; Lock number keeps it" } : { text: "not numbered yet", faint: true, title: "Renumber numbers it" };
+  // A fixed one (v0.9 E507): a flag before it, its hover saying so, in place of the *Tag fixed* column.
+  if (t.kind === "wire") return t.cond.number ? { text: t.cond.number, grey: true, ...(t.cond.locked ? { fixed: true, title: "Fixed: Renumber leaves it" } : { title: "Given by Renumber; Fix tags keeps it" }) } : { text: "not numbered yet", faint: true, title: "Renumber numbers it" };
   const tag = displayTag(t.el, project);
-  if (tag) return { text: tag, grey: true, title: masterOf(project, t.el) ? "Takes its coil's tag" : "Given by Renumber; Tag fixed keeps it as it is" };
+  if (tag) return { text: tag, grey: true, ...(masterOf(project, t.el) ? { title: "Takes its coil's tag" } : t.el.params.locked === true ? { fixed: true, title: "Fixed: Renumber leaves it" } : { title: "Given by Renumber; Fix tags keeps it as it is" }) };
   return { text: t.page.surface ? t.page.title : `sheet ${t.page.number} · column ${columnOf(t.el.pos[0])}`, faint: true, title: "It has no tag: where it is" };
 }
 
@@ -187,10 +195,7 @@ function wireCell(project: Project, t: Extract<TThing, { kind: "wire" }>, key: s
     case "type":
       return { text: "Wire" };
     case "label":
-      return { text: "", faint: true, title: "A wire has no label: its number is its tag" };
-    case "fixed":
-    case "locked":
-      return { text: cond.locked ? (key === "fixed" ? "Fixed" : "Locked") : "", value: cond.locked ? "1" : "0", edit: { kind: "pick", options: key === "fixed" ? [opt("1", "Fixed"), opt("0", "Not fixed")] : [opt("1", "Locked"), opt("0", "Not locked")] }, title: "Renumber keeps its number as it is" };
+      return { text: "", faint: true, dead: true, title: "Doesn't apply to it: a wire has no label, its number is its tag" };
     case "size": {
       const own = cond.size ?? "";
       const sup = supplyOf(project, cond)?.size ?? "";
@@ -241,41 +246,41 @@ export function tableCell(project: Project, t: TThing, key: string): TCell {
     case "label":
       return { text: el.label, value: el.label, edit: { kind: "text" } };
     case "legend": {
-      if (!takesLegend(project, el)) return { text: "", faint: true, title: "Doesn't apply to it" };
+      if (!takesLegend(project, el)) return { text: "", faint: true, dead: true, title: "Doesn't apply to it" };
       const own = typeof el.params.legend === "string" ? el.params.legend : "";
       return own ? { text: own, value: own, edit: { kind: "text" } } : { text: el.label ? "as its label" : "", value: "", faint: true, edit: { kind: "text" }, title: "Empty: its label" };
     }
     case "labelWidth":
     case "textWidth":
-      if (key === "labelWidth" ? !takesLabel(el) : !isView(el)) return { text: "", faint: true, title: "Doesn't apply to it" };
+      if (key === "labelWidth" ? !takesLabel(el) : !isView(el)) return { text: "", faint: true, dead: true, title: "Doesn't apply to it" };
       return { text: String(typeof el.params.labelWidth === "number" ? el.params.labelWidth : 0), value: String(typeof el.params.labelWidth === "number" ? el.params.labelWidth : 0), edit: { kind: "number", min: 0, max: 150 } };
     case "fixed":
       if (!fixable(project, el)) return { text: masterOf(project, el) ? "its coil's" : "", faint: true, title: masterOf(project, el) ? "Takes its coil's tag" : "Has no tag" };
       if (!el.tag && el.params.locked !== true) return { text: "–", faint: true, title: "Renumber gives it a tag first" };
       return { text: el.params.locked === true ? "Fixed" : "", value: el.params.locked === true ? "1" : "0", edit: { kind: "pick", options: [opt("1", "Fixed"), opt("0", "Not fixed")] }, title: "Renumber keeps a fixed tag as it is" };
     case "device": {
-      if (!deviceKey(project, el)) return { text: "", faint: true, title: "Takes no device of its own" };
+      if (!deviceKey(project, el)) return { text: "", faint: true, dead: true, title: "Doesn't apply to it: it takes no device of its own" };
       const d = deviceById(project, deviceOf(project, el));
       return d ? { text: d.name, value: d.id, edit: { kind: "pick", options: [] } } : { text: "none yet", value: "", faint: true, edit: { kind: "pick", options: [] } };
     }
     case "termsOn":
-      if (!isView(el)) return { text: "", faint: true };
+      if (!isView(el)) return { text: "", faint: true, dead: true, title: "Doesn't apply to it" };
       return { text: SIDES.find((s) => s.value === viewSides(el).view)!.label, value: viewSides(el).view, edit: { kind: "pick", options: SIDES } };
     case "ptext": {
-      if (!isView(el)) return { text: "", faint: true };
+      if (!isView(el)) return { text: "", faint: true, dead: true, title: "Doesn't apply to it" };
       const l = viewLayout(el);
       const downOk = l.view !== "bottom" && !l.terms.some((x) => x.side === "bottom");
       return { text: textDown(el) ? "Down" : "Under", value: textDown(el) ? "down" : "under", edit: { kind: "pick", options: [opt("under", "Under"), ...(downOk ? [opt("down", "Down")] : [])] } };
     }
     case "testFeed": {
-      if (!(el.symbol === "lamp" && el.params.testPin === true)) return { text: "", faint: true };
+      if (!(el.symbol === "lamp" && el.params.testPin === true)) return { text: "", faint: true, dead: true, title: "Doesn't apply to it" };
       const options = feedChoices(project);
       const rail = String(el.params.testRail ?? "");
       return { text: options.find((o) => o.value === rail)?.label ?? (rail === EARTH_DIST ? "Earth" : "Wired"), value: rail, edit: { kind: "pick", options } };
     }
     case "rotation": {
       const turns = turnsOf(el.symbol);
-      if (!canRotate(el) || turns.length < 2) return { text: "", faint: true };
+      if (!canRotate(el) || turns.length < 2) return { text: "", faint: true, dead: true, title: "Doesn't apply to it" };
       const text = requireSymbol(el.symbol).turnsText;
       const options = turns.map((x) => opt(String(x), text ? (x ? "270°: reads up the page" : "0°: level") : `${x}°`));
       return { text: options.find((o) => o.value === String(el.rot))?.label ?? `${el.rot}°`, value: String(el.rot), edit: { kind: "pick", options } };
@@ -373,9 +378,6 @@ export function setColumn(project: Project, things: TThing[], key: string, value
     case "flip":
       for (const [pg, ids] of bySheet(els.filter((t) => canFlip(t.el)))) setFlip(project, pg, ids, value === "1");
       break;
-    case "locked":
-      for (const w of wires) setConductorNumber(project, w.cond.id, w.cond.number, value === "1");
-      break;
     case "size":
       for (const w of wires) setConductorSize(project, w.cond.id, value);
       break;
@@ -404,11 +406,4 @@ export function setColumn(project: Project, things: TThing[], key: string, value
   }
 }
 
-/** *Fill down* (v0.9 E477, ruled 17:00): the first value down the rest, or, where it ends in a figure, a series (*FAN 1* to *FAN 12*). */
-export function fillDown(first: string, n: number, series: boolean): string[] {
-  const m = series ? /^(.*?)(\d+)$/.exec(first) : null;
-  if (!m) return Array.from({ length: n }, () => first);
-  const [, head, digits] = m;
-  const start = Number(digits);
-  return Array.from({ length: n }, (_, i) => `${head}${String(start + i).padStart(digits!.length, "0")}`);
-}
+export { fillDown } from "./grid";

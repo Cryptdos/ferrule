@@ -2,14 +2,14 @@
   import { tick } from "svelte";
   import { Opened } from "../opened.svelte";
   import { resolveFields } from "../../core/fields";
-  import { replaceInElements, setConductorNumber, setTagLocks, setDevices, useLibraryDevice } from "../../core/ops";
-  import { SHARED_COLS, WIRES, cellValue, deviceKey, fillDown, kindCols, kindName, setColumn, tableCell, tableThings, thingId, thingKind, type TCell, type TThing } from "../../core/tablegrid";
+  import { setConductorNumber, setTagLocks, setDevices, useLibraryDevice } from "../../core/ops";
+  import { SHARED_COLS, WIRES, cellValue, deviceKey, kindCols, kindName, setColumn, tableCell, tableThings, thingId, thingKind, type TCell, type TThing } from "../../core/tablegrid";
   import { deviceRows, whyNot } from "../../core/devicerows";
   import { deviceKeySuits } from "../../core/ops";
   import type { ProjectDevice } from "../../core/devices";
   import { deviceLibrary } from "../devices.svelte";
   import { offersOf, type Offer } from "../newdevice";
-  import { KEYS, type KeyRow } from "../keys";
+  import { gridFootKeys } from "../keys";
   import type { Editor } from "../editor.svelte";
   import type { Page } from "../../core/model";
   import DataGrid, { type GCell, type GChoices, type GCol, type GGroup, type GPick, type GRow } from "./DataGrid.svelte";
@@ -18,15 +18,13 @@
    * The project's data grid (v0.9 E477, ruled 25 Dec 2026, 16:43 to 17:00, on mock-up 12): every thing in the project a
    * row, wires among them (16:45), with a list down its side by kind or by sheet (v0.9 E425). A kind picked there shows its
    * rows alone, with that kind's columns: every setting Properties gives several of it (`tablegrid.ts`), each cell the same
-   * editor with the same list. Several picked rows take a value at once (E467); *Fill down* copies the first down, or makes
-   * a series where it ends in a figure. What's generated (a tag, a wire number) is shown, never typed (R53). A row's ↗ goes
-   * to it; picking one goes nowhere (16:47). No import or export (16:44): copy and paste are between its own cells.
+   * editor with the same list. Several picked rows take a value at once (E467); one cell copied and pasted over several
+   * fills them, and *Fill series* on the grid's right-click menu counts on a figure (v0.9 E504: *Fill down* went). What's
+   * generated (a tag, a wire number) is shown, never typed (R53). A row's ↗ goes to it; picking one goes nowhere (16:47). No import or export (16:44): copy and paste are between its own cells.
    */
   let { editor }: { editor: Editor } = $props();
 
   let text = $state("");
-  let find = $state("");
-  let replace = $state("");
   /** The side list: by kind or by sheet, and the one picked ("" for all). */
   let by: "kind" | "sheet" = $state("kind");
   let only = $state("");
@@ -117,6 +115,8 @@
     ...(c.faint ? { faint: true } : {}),
     ...(c.title ? { title: c.title } : {}),
     ...(c.swatch ? { swatch: c.swatch } : {}),
+    ...(c.dead ? { dead: true } : {}),
+    ...(c.fixed ? { fixed: true } : {}),
     // What its editor starts with: its value, where its words aren't (*none yet*, *as its label*).
     ...(c.edit && c.value !== undefined && c.edit.kind !== "pick" && c.value !== c.text ? { editValue: c.value } : {}),
     // A ↗ on each row goes to it (16:47); picking one goes nowhere.
@@ -204,10 +204,10 @@
   /** A value set in one of several picked cells goes to all of them (v0.9 E467, ruled 17:00, on mock-up 12): one undo. */
   const commitMany = (rs: GRow[], col: string, value: string) => setOn(rs.map((r) => r.id), col, value);
 
-  /** What's picked in the grid: its rows (what find and replace, *Fix tags* and *Fill down* act on) and its columns. */
+  /** What's picked in the grid: its rows (what find and replace and *Fix tags* act on) and its columns. */
   let pick: GPick = $state({ rows: [], cols: [] });
   const onpick = (p: GPick) => (pick = p);
-  let grid: { pickAll: () => void; pickRow: (id: string) => void } | undefined = $state();
+  let grid: { pickAll: () => void; pickRow: (id: string) => void; openFind: () => void } | undefined = $state();
   /**
    * *Show in Table* from the sheet's menu (v0.9 E497): the part's kind listed alone, its row picked and in view; taken
    * once, so the Table then works as ever.
@@ -226,13 +226,18 @@
   const ids = $derived([...new Set(pick.rows.map((x) => x.row.id))].filter((id) => shown.some((r) => r.id === id)));
   const cellCount = $derived(ids.length * pick.cols.length);
 
-  function doReplace() {
-    let n = 0;
-    const list = ids.filter((id) => lineOf(id)?.t.kind === "el");
-    // In labels only (v0.9 E288): a tag is Renumber's, never typed (R3, R53).
-    if (editor.apply((p) => (n = replaceInElements(p, list, find, replace, { label: true })))) {
-      editor.flash(`Changed ${n} of ${list.length}`);
-    }
+  /**
+   * Find and replace is the grid's (v0.9 E509, E510: Ctrl+F, over the whole grid, its finds lit as it's typed): it changes
+   * labels alone, as before (v0.9 E288: a tag is Renumber's, R3, R53), a find in another column lit faint; one undo.
+   */
+  const replaceable = (row: GRow, col: string) => col === "label" && !!cellAt(row.id, col)?.edit;
+  /** Several cells set at once, each its own value (a replace, a fill, a clear): one undo. */
+  function setMany(sets: { row: GRow; col: string; value: string }[]) {
+    const devs = sets.filter((x) => x.col === "device");
+    editor.apply((p) => {
+      for (const x of sets) if (x.col !== "device") setColumn(p, thingsIn(p, [x.row.id]), x.col, x.value);
+    });
+    for (const name of [...new Set(devs.map((x) => x.value))]) giveDevice(devs.filter((x) => x.value === name).map((x) => x.row.id), name);
   }
   /** *Fix tags* or *Unfix* on the rows picked: a part's tag, a wire's number. */
   function lockAll(on: boolean) {
@@ -243,46 +248,33 @@
       for (const t of ts) if (t.kind === "wire") setConductorNumber(p, t.cond.id, t.cond.number, on);
     });
   }
-  /** The picked columns a fill or a paste can set, in their order. */
+  /** The picked columns a paste of one value can set, in their order. */
   const settable = $derived(cols.filter((c) => pick.cols.includes(c.key) && ids.some((id) => !!cellAt(id, c.key)?.edit)));
-  /**
-   * *Fill down* (v0.9 E477, ruled 17:00): in each picked column, the first picked row's value down the rest picked; where
-   * it's words ending in a figure, a series (*FAN 1* down to *FAN 12*). One undo.
-   */
-  function fillAll() {
-    const list = shown.filter((r) => ids.includes(r.id)).map((r) => r.id);
-    if (list.length < 2) return;
-    const sets: { id: string; col: string; v: string }[] = [];
-    for (const c of settable) {
-      const first = cellAt(list[0]!, c.key);
-      if (!first?.edit || first.value === undefined) continue;
-      const vals = fillDown(first.value, list.length, first.edit.kind === "text");
-      list.slice(1).forEach((id, i) => {
-        if (cellAt(id, c.key)?.edit) sets.push({ id, col: c.key, v: vals[i + 1]! });
-      });
-    }
-    if (!sets.length) return editor.flash("Nothing to fill: pick a cell with a value, and the cells under it");
-    const devs = sets.filter((s) => s.col === "device");
-    editor.apply((p) => {
-      for (const s of sets) if (s.col !== "device") setColumn(p, thingsIn(p, [s.id]), s.col, s.v);
-      if (devs.length) setDevices(p, devs.flatMap((s) => { const r = lineOf(s.id); return r && r.t.kind === "el" ? (deviceKey(p, r.t.el) ?? []) : []; }), devs[0]!.v || null);
-    });
-    editor.flash(`Filled ${sets.length} cell${sets.length === 1 ? "" : "s"}`);
-  }
+  /** Its right-click menu's own items (v0.9 E528): *Fix tag* and *Unfix* for the rows picked, as the bar's buttons. */
+  const menuItems = (p: GPick) => (p.rows.length ? [{ label: "Fix tag", run: () => lockAll(true), title: "Renumber leaves the tags picked as they are" }, { label: "Unfix", run: () => lockAll(false), title: "Renumber can number them again" }] : []);
   /**
    * A paste between its own cells (as read of 16:44: copy and paste stay, no import or export): one value into every cell
-   * picked, or a block from the cell picked, down and across; what a cell can't take is left. One undo.
+   * picked, or a block from the cell picked, down and across; what a cell can't take is left. One undo. Every drop-down
+   * cell takes a pasted choice by its words, **a device's name in a *Device* cell among them** (v0.9 E511: the column was
+   * skipped): it gives that device where it fits the part, as its drop-down would offer it; the toast says how many
+   * weren't taken and why.
    */
   function paste(clip: string, at: { row?: GRow; col: string }) {
     const lines = clip.replace(/\r/g, "").replace(/\n$/, "").split("\n").map((l) => l.split("\t"));
     const sets: { id: string; col: string; v: string }[] = [];
+    const devs: { id: string; name: string }[] = [];
+    let refused = 0;
+    const take = (id: string, col: string, word: string) => {
+      const cell = cellAt(id, col);
+      if (!cell?.edit) return;
+      if (col === "device") return void devs.push({ id, name: word.trim() });
+      const v = cellValue(cell, word);
+      if (v === null) refused++;
+      else sets.push({ id, col, v });
+    };
     const order = shown.map((r) => r.id);
     if (lines.length === 1 && lines[0]!.length === 1) {
-      for (const c of settable) for (const id of ids) {
-        const cell = cellAt(id, c.key);
-        const v = cell ? cellValue(cell, lines[0]![0]!) : null;
-        if (v !== null && c.key !== "device") sets.push({ id, col: c.key, v });
-      }
+      for (const c of settable) for (const id of ids) take(id, c.key, lines[0]![0]!);
     } else if (at.row) {
       const r0 = order.indexOf(at.row.id);
       const c0 = cols.findIndex((c) => c.key === at.col);
@@ -290,17 +282,39 @@
         line.forEach((word, j) => {
           const id = order[r0 + i];
           const col = cols[c0 + j]?.key;
-          const cell = id && col ? cellAt(id, col) : undefined;
-          const v = cell ? cellValue(cell, word) : null;
-          if (id && col && v !== null && col !== "device") sets.push({ id, col, v });
+          if (id && col) take(id, col, word);
         }),
       );
     }
-    if (!sets.length) return editor.flash("Nothing pasted: no cell picked takes it");
+    // A device by its name, where it suits the part (its drop-down's list); *none yet* takes it off.
+    const gives: { ids: string[]; o: Offer | null }[] = [];
+    const notFit: string[] = [];
+    for (const d of devs) {
+      const none = !d.name || /^none( yet)?$/i.test(d.name);
+      const o = none ? null : offers(d.id).find((x) => x.d.name.toLowerCase() === d.name.toLowerCase());
+      if (!none && !o) {
+        notFit.push(d.name);
+        continue;
+      }
+      const g = gives.find((x) => (x.o?.id ?? "") === (o?.id ?? ""));
+      if (g) g.ids.push(d.id);
+      else gives.push({ ids: [d.id], o: o ?? null });
+    }
+    const n = sets.length + gives.reduce((a, g) => a + g.ids.length, 0);
+    const why = [notFit.length ? `${notFit.length} not taken: no device called “${notFit[0]}”${notFit.length > 1 && new Set(notFit).size > 1 ? " or the others" : ""} suits ${notFit.length === 1 ? "it" : "them"}` : "", refused ? `${refused} not taken: not one of ${refused === 1 ? "its" : "their"} choices` : ""].filter(Boolean).join("; ");
+    if (!n) return editor.flash(why ? `Nothing pasted: ${why}` : "Nothing pasted: no cell picked takes it");
     editor.apply((p) => {
       for (const s of sets) setColumn(p, thingsIn(p, [s.id]), s.col, s.v);
+      for (const g of gives) {
+        const keys = g.ids.flatMap((id) => {
+          const r = lineOf(id);
+          return r && r.t.kind === "el" ? (deviceKey(p, r.t.el) ?? []) : [];
+        });
+        const id = g.o && (g.o.lib ? useLibraryDevice(p, deviceLibrary.get(g.o.id)!).id : g.o.id);
+        setDevices(p, keys, id ?? null);
+      }
     });
-    editor.flash(`Pasted into ${sets.length} cell${sets.length === 1 ? "" : "s"}`);
+    editor.flash(`Pasted into ${n} cell${n === 1 ? "" : "s"}${why ? `; ${why}` : ""}`);
   }
   /** A row's ↗ (ruled 16:47): it on its sheet; a wire, its legs there. */
   function go(row: GRow) {
@@ -310,7 +324,8 @@
     else editor.goTo(r.t.el.id);
   }
   // Its keys along its foot: it edits, copies and pastes between its own cells, and undoes; nothing in or out (16:44).
-  const footKeys = (KEYS as readonly KeyRow[]).filter((k) => ["grid-edit", "grid-copy", "grid-undo"].includes(k.id));
+  // Its keys along its foot, as every grid's (v0.9 E512, R41: `keys.ts`'s rows).
+  const footKeys = gridFootKeys();
 </script>
 
 <div class="table-view">
@@ -323,15 +338,12 @@
   </div>
   <div class="bulk">
     <span>{cellCount} cell{cellCount === 1 ? "" : "s"} picked:</span>
-    <button disabled={!shown.length} onclick={() => grid?.pickAll()} title="Pick every row shown, to change them together">Pick all</button>
-    <button disabled={ids.length < 2 || !settable.length} onclick={fillAll} title="The first picked row's value down the rest picked; a series where it ends in a figure (FAN 1, FAN 2…)">Fill down</button>
-    <span class="sep"></span>
-    <input bind:value={find} placeholder="Find in labels" aria-label="Find in labels" />
-    <input bind:value={replace} placeholder="Replace with" aria-label="Replace with" />
-    <button disabled={!ids.length || !find} onclick={doReplace}>Replace</button>
-    <span class="sep"></span>
+    <!-- Fill down went (v0.9 E504): a paste fills, and Fill series is on the grid's right-click menu. -->
     <button disabled={!ids.length} onclick={() => lockAll(true)}>Fix tags</button>
     <button disabled={!ids.length} onclick={() => lockAll(false)}>Unfix</button>
+    <span class="sep"></span>
+    <!-- Find and replace on Ctrl+F (v0.9 E510): its boxes went from the bar to the grid's own find bar. -->
+    <button onclick={() => grid?.openFind()} title="Find and replace over the whole grid: labels are changed, a find elsewhere lit faint (Ctrl+F)">Find… <kbd>Ctrl+F</kbd></button>
   </div>
   <div class="split">
     <!-- The list down its side (v0.9 E425): by kind or by sheet, each with its rows' count; All shows them all. -->
@@ -353,7 +365,7 @@
       {#if shown.length}
         <!-- Another kind or sheet picked starts the grid afresh: nothing picked in columns that aren't its. -->
         {#key `${by}:${only}`}
-        <DataGrid bind:this={grid} {groups} {cols} label="All elements" {editable} {choices} oncommit={commit} oncommitmany={commitMany} onfold={fold} {onpick} onpaste={paste} ongo={go} copied={(n, c) => `Copied ${c} cell${c === 1 ? "" : "s"} from ${n} row${n === 1 ? "" : "s"}: Ctrl+V pastes them into the cells picked`} {footKeys} count="{shown.length} row{shown.length === 1 ? '' : 's'}" flash={editor.flash} />
+        <DataGrid bind:this={grid} {groups} {cols} label="All elements" {editable} {choices} oncommit={commit} oncommitmany={commitMany} onfold={fold} {onpick} onpaste={paste} ongo={go} copied={(n, c) => `Copied ${c} cell${c === 1 ? "" : "s"} from ${n} row${n === 1 ? "" : "s"}: Ctrl+V pastes them into the cells picked`} {footKeys} count="{shown.length} row{shown.length === 1 ? '' : 's'}" {replaceable} onsetmany={setMany} {menuItems} undo={() => editor.undo()} redo={() => editor.redo()} flash={editor.flash} />
         {/key}
       {:else}
         <p class="hint pad">Nothing matches.</p>

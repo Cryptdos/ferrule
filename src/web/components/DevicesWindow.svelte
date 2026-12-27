@@ -142,6 +142,23 @@
     const firstCmp = (a: Line, b: Line) => Number(first.includes(b.id)) - Number(first.includes(a.id)) || cmp(a, b);
     return lines.filter((l) => (kindPick === "*" || deviceCategory(l.kind) === kindPick) && passes(l) && (!t || [l.name, l.maker, l.part, l.kindLabel, l.kind === "jumper" ? "bridge link" : "", ...says(l), l.size, statusText(l.status), l.serial].join(" ").toLowerCase().includes(t))).sort(firstCmp);
   });
+  /**
+   * Its heads sort it (v0.9 E506, turning round E470's *no Sort by*, P17): *Name*, *Description*, *Used by* or *Check*, up,
+   * then down, then by name again, within each kind; the kinds stay in alphabetical order.
+   */
+  let headSort: { col: number; dir: 1 | -1 } | null = $state(null);
+  const cycleHead = (col: number) => (headSort = headSort?.col !== col ? { col, dir: 1 } : headSort.dir === 1 ? { col, dir: -1 } : null);
+  function byHead(ls: Line[]): Line[] {
+    const h = headSort;
+    if (!h) return ls;
+    const key = (l: Line): string | number => (h.col === 0 ? l.name : h.col === 1 ? [l.maker, l.part].filter(Boolean).join(" ") : h.col === 2 ? (l.used ?? -1) : unsetOf(l).length);
+    return [...ls].sort((a, b) => {
+      const x = key(a);
+      const y = key(b);
+      const n = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true });
+      return h.dir * n || a.name.localeCompare(b.name, undefined, { numeric: true });
+    });
+  }
   /** Grouped by what they suit, the kinds in alphabetical order (v0.9 E469, ruled 16:56; E470), *Anything* last. */
   const groups = $derived.by(() => {
     const of = (l: Line) => deviceCategory(l.kind);
@@ -149,7 +166,7 @@
     const lead = (k: string) => Number(shown.some((l) => of(l) === k && tab === "project" && editor.devicesFirst.includes(l.id)));
     const keys = [...new Set(shown.map(of))].sort((a, b) => lead(b) - lead(a) || Number(a === "") - Number(b === "") || categoryLabel(a).localeCompare(categoryLabel(b)));
     return keys.map((k) => {
-      const ls = shown.filter((l) => of(l) === k);
+      const ls = byHead(shown.filter((l) => of(l) === k));
       // Its kind's columns (v0.8 E125), named in its heading; any other kind, every one its devices have set.
       return { key: k, label: categoryLabel(k), lines: ls, cols: kindColumns(k, ls.map((l) => l.dev)) };
     });
@@ -432,6 +449,8 @@
           name="Devices"
           groups={listGroups}
           columns={["Name", "Description", "Used by", "Check"]}
+          {headSort}
+          onheadsort={cycleHead}
           {chips}
           bind:filter
           bind:q

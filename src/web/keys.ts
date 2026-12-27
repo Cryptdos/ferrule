@@ -178,7 +178,16 @@ export const KEYS = [
   { id: "grid-edit", on: ["grid"], key: "Enter", does: "edits" },
   { id: "grid-copy", on: ["grid"], key: "Ctrl+C, Ctrl+V", does: "copy and paste" },
   { id: "grid-duplicate", on: ["grid"], key: "Ctrl+D", does: "Duplicate ×n" },
+  // Find and replace over the whole grid (v0.9 E510): its bar over the grid's top right; in a read-only grid, find.
+  { id: "grid-find", on: ["grid"], key: "Ctrl+F", does: "find and replace" },
+  { id: "grid-find-only", on: ["grid"], key: "Ctrl+F", does: "find" },
+  // A right-click on a cell (v0.9 E528): a menu for what's picked, each item with its key.
+  { id: "grid-menu", on: ["grid"], key: "Right-click", does: "more" },
+  // Every cell shown, as its corner picks them (v0.9 E508).
+  { id: "grid-all", on: ["grid"], key: "Ctrl+A", does: "pick every row and column shown" },
   { id: "grid-undo", on: ["grid"], key: "Ctrl+Z", does: "undo" },
+  // Redo in the grid as everywhere (v0.9 E501): Ctrl+Y, or Ctrl+Shift+Z.
+  { id: "grid-redo", on: ["grid"], key: "Ctrl+Y · Ctrl+Shift+Z", does: "redo", mods: ["shift"] },
   { id: "grid-range", on: ["grid"], key: "Shift+click · Shift+arrows · drag", does: "pick a range of cells", mods: ["shift"] },
   { id: "grid-back", on: ["grid"], key: "Shift+Tab", does: "the cell before", mods: ["shift"] },
   { id: "grid-add", on: ["grid"], key: "Ctrl+click", does: "pick another range as well", mods: ["ctrl"] },
@@ -194,6 +203,17 @@ export const KEYS = [
 ] as const satisfies readonly KeyRow[];
 
 export type KeyId = (typeof KEYS)[number]["id"];
+
+/**
+ * The keys along every grid's foot (v0.9 E512: every grid to one standard, as the Table's): brief, from this table. An
+ * editable grid's: Enter edits, copy and paste, undo, and Duplicate ×n where it duplicates; a read-only one's: copy with
+ * the column heads.
+ */
+export function gridFootKeys(o: { readonly?: boolean; duplicate?: boolean } = {}): KeyRow[] {
+  // Find (and replace where it edits) on Ctrl+F, in every grid (v0.9 E510); its right-click menu last (v0.9 E528, E512).
+  const ids: string[] = o.readonly ? ["grid-copy-heads", "grid-find-only", "grid-menu"] : ["grid-edit", "grid-copy", "grid-undo", "grid-find", ...(o.duplicate ? ["grid-duplicate"] : []), "grid-menu"];
+  return ids.map((id) => (KEYS as readonly KeyRow[]).find((k) => k.id === id)).filter((k): k is KeyRow => !!k);
+}
 
 /** What a pointer or key event carries of the modifiers. */
 export interface Mods {

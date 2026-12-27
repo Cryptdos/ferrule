@@ -11,7 +11,8 @@
   import type { ProjectDevice } from "../../core/devices";
   import { deviceLibrary } from "../devices.svelte";
   import { giveOffer, offersOf, type Offer } from "../newdevice";
-  import { KEYS, type KeyRow } from "../keys";
+  import { setTagLocks } from "../../core/ops";
+  import { gridFootKeys } from "../keys";
   import DataGrid, { type GChoices, type GCol, type GGroup, type GPick, type GRow } from "./DataGrid.svelte";
   import { markOf, type Mark } from "../checkdots";
   import { elementFlags } from "../checkdots";
@@ -118,6 +119,8 @@
     { key: "label", label: "Label", w: 140 },
     { key: "device", label: "Device", w: 170, drop: true },
   ];
+  /** The parts whose tags are fixed (v0.9 E507), by their row's key. */
+  const fixedTags = $derived(new Set(editor.project.pages.flatMap((pg) => pg.elements.filter((e) => e.params.locked === true).map((e) => `el:${e.id}`))));
   /** Its label, as it reads: what its row says after its kind. */
   const labelOf = (r: DeviceRow) => (r.what.startsWith(`${r.type} · `) ? r.what.slice(r.type.length + 3) : "");
   /** Its mark the little dot (ruled 16:59: a row with an outstanding warning, E468's dot), its why on hover. */
@@ -125,7 +128,8 @@
   const partRow = (r: DeviceRow): GRow => ({
     id: r.key,
     cells: {
-      tag: { text: r.tag || "–", strong: true },
+      // A fixed tag's flag before it (v0.9 E507), as the Table's.
+      tag: { text: r.tag || "–", strong: true, ...(fixedTags.has(r.key) ? { fixed: true } : {}) },
       kind: { text: r.type },
       label: { text: labelOf(r) || "–", ...(labelOf(r) ? {} : { faint: true }) },
       // An earth bar needs none (v0.9 E213): its size is worked out.
@@ -172,6 +176,47 @@
     if (!none && !o) return editor.flash(`No device that suits it is called “${name.trim()}”`);
     giveOffer(editor, keys, o ?? null, (id) => deviceLibrary.get(id));
   }
+  /**
+   * A device's name pasted into its *Device* cells (v0.9 E511, as the Table's): one name into every part picked, or a
+   * column of names down from the cell pasted at; each given where it fits the part, as its drop-down offers it, the toast
+   * saying how many weren't taken and why.
+   */
+  let pickedKeys: string[] = [];
+  function onpaste(text: string, at: { row?: GRow; col: string }) {
+    if (at.col !== "device") return editor.flash("Nothing pasted: only a part's Device is set here");
+    const names = text.replace(/\r/g, "").replace(/\n$/, "").split("\n").map((l) => (l.split("\t")[0] ?? "").trim());
+    const order = gridGroups.flatMap((g) => (g.folded ? [] : g.rows.map((r) => r.id)));
+    const targets: { id: string; name: string }[] =
+      names.length === 1 ? pickedKeys.map((id) => ({ id, name: names[0]! })) : at.row ? names.map((name, i) => ({ id: order[order.indexOf(at.row!.id) + i] ?? "", name })).filter((t) => t.id) : [];
+    const gives = new Map<string, { o: Offer | null; ids: string[] }>();
+    let notFit = 0;
+    for (const t of targets) {
+      const r = rowOf(t.id);
+      if (!r || !rowNeedsDevice(r)) continue;
+      const none = !t.name || /^none( yet)?$/i.test(t.name);
+      const o = none ? null : (offers(t.id).find((x) => x.d.name.toLowerCase() === t.name.toLowerCase()) ?? undefined);
+      if (o === undefined) {
+        notFit++;
+        continue;
+      }
+      const k = o?.id ?? "";
+      gives.set(k, { o, ids: [...(gives.get(k)?.ids ?? []), t.id] });
+    }
+    for (const g of gives.values()) giveOffer(editor, g.ids, g.o, (id) => deviceLibrary.get(id));
+    const n = [...gives.values()].reduce((a, g) => a + g.ids.length, 0);
+    const why = notFit ? `${notFit} not taken: no device by that name suits ${notFit === 1 ? "it" : "them"}` : "";
+    editor.flash(n ? `Pasted into ${n} cell${n === 1 ? "" : "s"}${why ? `; ${why}` : ""}` : `Nothing pasted${why ? `: ${why}` : ": no part picked takes it"}`);
+  }
+  /** Several Device cells set at once (v0.9 E528's *Clear*): each device given to its rows. */
+  function onsetmany(sets: { row: GRow; col: string; value: string }[]) {
+    const devs = sets.filter((x) => x.col === "device");
+    for (const v of [...new Set(devs.map((x) => x.value))]) giveTo(devs.filter((x) => x.value === v).map((x) => x.row.id), v);
+  }
+  /** Its right-click menu's own items (v0.9 E528, as the Table's): *Fix tag* and *Unfix* for the parts picked. */
+  const menuItems = (p: GPick) => {
+    const ids = [...new Set(p.rows.map((x) => x.row.id))].filter((k) => k.startsWith("el:")).map((k) => k.slice(3));
+    return ids.length ? [{ label: "Fix tag", run: () => editor.apply((pr) => setTagLocks(pr, ids, true)), title: "Renumber leaves the tags picked as they are" }, { label: "Unfix", run: () => editor.apply((pr) => setTagLocks(pr, ids, false)), title: "Renumber can number them again" }] : [];
+  };
   const commit = (row: GRow, col: string, value: string) => (col === "device" ? giveTo([row.id], value) : undefined);
   const commitMany = (rs: GRow[], col: string, value: string) => (col === "device" ? giveTo(rs.map((r) => r.id), value) : undefined);
 
@@ -186,6 +231,7 @@
   const same = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
   function onpick(p: GPick) {
     const keys = [...new Set(p.rows.map((x) => x.row.id))];
+    pickedKeys = keys.filter((k) => !k.startsWith("strip:"));
     if (!keys.length) return;
     gridKey = keys[0]!;
     const parts = keys.filter((k) => !k.startsWith("strip:"));
@@ -232,7 +278,8 @@
     const keys = new Set(every.map((r) => r.key));
     if (editor.deviceTicks.some((k) => !keys.has(k))) editor.deviceTicks = editor.deviceTicks.filter((k) => keys.has(k));
   });
-  const footKeys = (KEYS as readonly KeyRow[]).filter((k) => ["grid-edit", "grid-range", "grid-add"].includes(k.id));
+  // Its keys along its foot, as every grid's (v0.9 E512, R41: `keys.ts`'s rows).
+  const footKeys = gridFootKeys();
 </script>
 
 <!-- On the one parent list (v0.9 E383), as Equipment's is: its head, search and chips are DesignList's; its rows are a
@@ -272,7 +319,7 @@
       <p class="hint pad">Nothing matches.</p>
     {:else}
       <div class="pgrid">
-        <DataGrid bind:this={grid} groups={gridGroups} cols={COLS} label="Parts" {editable} {choices} oncommit={commit} oncommitmany={commitMany} onfold={open.toggle} {onpick} markHead="Check" {footKeys} count="{every.length} part{every.length === 1 ? '' : 's'}" flash={editor.flash} />
+        <DataGrid bind:this={grid} groups={gridGroups} cols={COLS} label="Parts" {editable} {choices} oncommit={commit} oncommitmany={commitMany} onfold={open.toggle} {onpick} markHead="Check" {footKeys} count="{every.length} part{every.length === 1 ? '' : 's'}" {onpaste} {menuItems} {onsetmany} undo={() => editor.undo()} redo={() => editor.redo()} flash={editor.flash} />
       </div>
     {/if}
   {/snippet}
