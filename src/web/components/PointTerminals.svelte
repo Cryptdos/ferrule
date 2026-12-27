@@ -7,7 +7,7 @@
    * (Design) and a module's (Controller), so a point is set up one way.
    */
   import { POINT_ROLES, ROLE_NOTES, type IoPoint, type PinRole, type PlantItem, type PointForm } from "../../core/model";
-  import { addPointPin, takeOffPin, tickPointPin, updatePoint } from "../../core/ops";
+  import { addPointPin, movePin, takeOffPin, tickPointPin, updatePoint } from "../../core/ops";
   import { pinWiredAt, pinWiredText, rolesFor } from "../../core/modules";
   import { formLabel, plantCommons, roleProblems, signalPins } from "../../core/points";
   import { terminalLabel } from "../../core/terminals";
@@ -51,6 +51,27 @@
       moved = rest;
     }
   }
+
+  /**
+   * Put in order in the card (v0.9 E529, as drafted): a row's grip dragged moves the terminal in its plant's list, as the
+   * terminals table at the page's foot does (the order its view draws them in and they're listed in), the rest closing up.
+   */
+  let dragging: string | null = $state(null);
+  let overAt: number | null = $state(null);
+  function drop(at: number) {
+    const t = dragging;
+    dragging = null;
+    overAt = null;
+    if (!t) return;
+    const from = item.terminals.indexOf(t);
+    if (from < 0 || at === from || at === from + 1) return;
+    editor.apply((p) => movePin(p, item.id, t, at > from ? at - 1 : at));
+  }
+  const overIt = (e: DragEvent, i: number) => {
+    if (!dragging) return;
+    e.preventDefault();
+    overAt = i;
+  };
 
   /** The quick reference on terminals' roles (v0.6 E27): the form picked, or every form. */
   let roleRef: "" | "form" | "all" = $state("");
@@ -104,11 +125,14 @@
 {/if}
 {#if !item.module}
   <div class="ticks" role="group" aria-label="{point.name}'s terminals">
-    {#each item.terminals as t (t)}
+    {#each item.terminals as t, i (t)}
       {@const mine = point.pins.includes(t)}
       {@const other = onOther(t)}
       {@const at = wiredAt(t)}
-      <div class="trow" class:mine>
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div class="trow" class:mine class:over={overAt === i} class:lifted={dragging === t} ondragover={(e) => overIt(e, i)} ondrop={(e) => (e.preventDefault(), drop(i))}>
+        <!-- Its grip (v0.9 E529): dragged, the terminal moves in its plant's list, as the terminals table's does. -->
+        <span class="grip" draggable="true" role="presentation" ondragstart={(e) => ((dragging = t), e.dataTransfer?.setData("text/plain", t))} ondragend={() => ((dragging = null), (overAt = null))} title="Drag to put it in order: the order the plant's view draws its terminals in, as its terminals table has them">⠿</span>
         <label class="tick"><input type="checkbox" checked={mine} onchange={(e) => tickPin(t, e.currentTarget.checked)} /> <span class="pin">{terminalName(t, point.name)}</span></label>
         {#if mine && moved[t]}<span class="was">moved from {moved[t]}</span>{:else if !mine && other}<span class="was" title="Ticking it here moves it from {other}">{other}</span>{/if}
         {#if mine && offered.length}
@@ -122,6 +146,8 @@
     {:else}
       <p class="hint">The plant has no terminals yet.</p>
     {/each}
+    <!-- Below the last row, where a terminal is dropped to go last (v0.9 E529). -->
+    {#if item.terminals.length}<!-- svelte-ignore a11y_no_static_element_interactions --><div class="tend" class:over={overAt === item.terminals.length} ondragover={(e) => overIt(e, item.terminals.length)} ondrop={(e) => (e.preventDefault(), drop(item.terminals.length))}></div>{/if}
     <button class="small newterm" onclick={newTerminal} title="A terminal added to the plant, its next number, ticked for this point">+ New terminal</button>
   </div>
   {@const sp = signalPins(point)}
@@ -170,6 +196,25 @@
     align-items: center;
     gap: 4px 8px;
     min-height: 24px;
+  }
+  /* Its grip (v0.9 E529), as the terminals table's; where a dragged terminal lands, a line above the row. */
+  .trow .grip {
+    flex: none;
+    cursor: grab;
+    color: var(--text-3);
+    user-select: none;
+    font-size: 12px;
+    line-height: 1;
+  }
+  .trow.lifted {
+    opacity: 0.5;
+  }
+  .trow.over,
+  .tend.over {
+    box-shadow: inset 0 2px 0 var(--accent);
+  }
+  .tend {
+    height: 6px;
   }
   .trow .tick {
     display: inline-flex;
