@@ -56,7 +56,9 @@ describe("v0.9 E408: mains marked by supply; v0.9 E444: no Add cover", () => {
     expect(win).not.toContain("addCovers(");
     expect(win).toContain('<span class="mains"');
     expect(win).toContain('<span class="tag cov"');
-    expect(win).toContain('<span class="said"');
+    // Its note for the builder since v0.9 E553: a block's Note went, the one note typed in its page.
+    expect(win).toContain('<span class="said builder"');
+    expect(win).not.toContain("{#if r.said}");
   });
 });
 
