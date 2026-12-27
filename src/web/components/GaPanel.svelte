@@ -48,7 +48,7 @@
         </div>
       {/if}
     {/each}
-    {#if active}<p class="hint">{active.how} Esc stops.</p>{/if}
+    {#if active}<p class="hint">{active.how} <kbd>Esc</kbd> stops.</p>{/if}
     <!-- A layout sheet's views and details are placed from *Place views and details…* on Annotate's bar (v0.9 E535): its
          *Views* and *Details* went from here. -->
     {#if page.ga.view !== "detail"}

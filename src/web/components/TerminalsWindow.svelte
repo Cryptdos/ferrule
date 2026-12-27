@@ -756,7 +756,7 @@
         <section class="table">
           <div class="thead">
             <strong>{strip ? `${strip} · on rail ${railNo}` : "No strip on this rail yet"}</strong>
-            <span class="sub">the one place it's edited · drag rows to reorder · + between rows, or keys: ↵ a copy, D its default, G a gap, Del to take out · <kbd>J</kbd> jumpers the picked rows</span>
+            <span class="sub">the one place it's edited · drag rows to reorder · + between rows, or keys: <kbd>↵</kbd> a copy, <kbd>D</kbd> its default, <kbd>G</kbd> a gap, <kbd>Del</kbd> to take out · <kbd>J</kbd> jumpers the picked rows</span>
             {#if strip}<button class="link" onclick={() => ((pageOf = "strip"), (picked = []))}>Strip Settings</button>{/if}
           </div>
           {#if !ps}
@@ -819,7 +819,7 @@
                               {:else}
                                 <span class="oh">none at its potential</span>
                               {/each}
-                              <span class="ok">↵ places it · Tab to the next connection · empty takes it off</span>
+                              <span class="ok"><kbd>↵</kbd> places it · <kbd>Tab</kbd> to the next connection · empty takes it off</span>
                             </span></span
                           >{:else if c.tag}<span class="num" class:worked={c.worked} title={c.worked ? "Worked out: the boundary or earth terminal's panel end, the same number. Type over it to put a number of your own here; empty it and this comes back" : ""}>{c.tag}</span>{:else}<span class="free">free</span>{/if}</span
                       >
@@ -840,7 +840,7 @@
                 <span class="add">
                   <button class="link" onclick={() => insert("copy", lastPiece)} title="A block like the last, at the foot (Enter on the last row does the same)">+ Add a block{lastBlock ? `: a copy of block ${blocks.length}` : ""}</button>
                   <button class="link" onclick={(e) => (menu = { after: lastPiece, x: e.clientX, y: e.clientY })} aria-label="The strip's default, or a gap">▾</button>
-                  <span class="fhint">↵ on the last row does the same · ▾ the default or a gap · drop a run of numbers here: a block each, copies of the last</span>
+                  <span class="fhint"><kbd>↵</kbd> on the last row does the same · ▾ the default or a gap · drop a run of numbers here: a block each, copies of the last</span>
                 </span>
               </div>
             </div>
@@ -948,7 +948,7 @@
   <div class="backdrop" role="presentation" onclick={() => (gapEdit = null)}></div>
   <form class="insert gapedit" style:left="{g.x}px" style:top="{g.y + 10}px" onsubmit={(e) => { e.preventDefault(); const len = Number(g.text); gapEdit = null; if (Number.isFinite(len)) apply((p) => setStripGap(p, at().page, at().rail, strip, g.key, len)); }}>
     <label>The gap's length <input type="number" min="0" step="0.5" bind:value={g.text} use:focusIn onkeydown={(e) => { if (e.key === "Escape") { e.stopPropagation(); gapEdit = null; } }} /> mm</label>
-    <span class="ok">↵ sets it · Esc leaves it</span>
+    <span class="ok"><kbd>↵</kbd> sets it · <kbd>Esc</kbd> leaves it</span>
   </form>
 {/if}
 {#if laneDrag?.why}

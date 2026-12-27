@@ -66,9 +66,9 @@
     </div>
     <input class="search" type="search" placeholder="Search" bind:value={search} aria-label="Search characters and fields" />
     {#if canCopy}
-      <p class="how">Click one to copy it, then paste it with Ctrl+V into any box that takes it.</p>
+      <p class="how">Click one to copy it, then paste it with <kbd>Ctrl+V</kbd> into any box that takes it.</p>
     {:else}
-      <p class="how warn">This browser won't let the page copy for you here (Ferrule opened from another PC). Click a box to select it, then Ctrl+C.</p>
+      <p class="how warn">This browser won't let the page copy for you here (Ferrule opened from another PC). Click a box to select it, then <kbd>Ctrl+C</kbd>.</p>
     {/if}
     <div class="body">
       {#if tab === "chars"}

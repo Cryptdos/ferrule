@@ -97,7 +97,7 @@
       {#if logo}
         <img src={logo.data} alt="Logo" />
       {:else}
-        <span class="hint">No logo. Choose one, drop one here, or paste one (Ctrl+V) while this is open.</span>
+        <span class="hint">No logo. Choose one, drop one here, or paste one (<kbd>Ctrl+V</kbd>) while this is open.</span>
       {/if}
       <div class="logo-buttons">
         <label class="button">
