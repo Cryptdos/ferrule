@@ -159,7 +159,8 @@ describe("v0.9 E479: a strip's field side either way", () => {
     const g = web("components/GaLayer.svelte");
     expect(g).toContain("{@const turn = !!ps?.rs.turned}");
     expect(g).toContain('${turn ? ` rotate(180 ${p.w / 2} 0)` : ""}');
-    expect(g).toContain("y={cy + s1 * m.at - m.len / 2}");
+    // A level's fuse or knife is its face's since v0.9 E558, turned with it: the line's marks (`m.at`) went.
+    expect(g).not.toContain("y={cy + s1 * m.at - m.len / 2}");
     expect(g).toContain("const field = stripFieldSide(up, stripHasField(project, ps.rs.strip), turned);");
     expect(g).toContain('field === "left"');
     expect(g).toContain('field === "down"');
