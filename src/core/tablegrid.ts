@@ -149,9 +149,11 @@ const PART_COLS: { key: string; label: string; w: number; has: (p: Project, el: 
   { key: "rotation", label: "Rotation", w: 90, has: (_, el) => canRotate(el) && turnsOf(el.symbol).length > 1 },
   { key: "flip", label: "Flip", w: 70, has: (_, el) => canFlip(el) },
 ];
-/** A wire's columns (ruled 16:45): its number is its tag, then what its Properties sets. */
+/**
+ * A wire's columns (ruled 16:45): its number is its tag, then what its Properties sets. A number locked is flagged on its
+ * tag, as a fixed tag is, set by *Fix tags* and *Unfix* (v0.9 E507: its *Lock number* column went with *Tag fixed*).
+ */
 const WIRE_COLS: TCol[] = [
-  { key: "locked", label: "Lock number", w: 100 },
   { key: "size", label: "Size", w: 90 },
   { key: "colour", label: "Core colour", w: 130 },
   { key: "stripe", label: "Stripe", w: 110 },
@@ -194,9 +196,6 @@ function wireCell(project: Project, t: Extract<TThing, { kind: "wire" }>, key: s
       return { text: "Wire" };
     case "label":
       return { text: "", faint: true, dead: true, title: "Doesn't apply to it: a wire has no label, its number is its tag" };
-    case "fixed":
-    case "locked":
-      return { text: cond.locked ? (key === "fixed" ? "Fixed" : "Locked") : "", value: cond.locked ? "1" : "0", edit: { kind: "pick", options: key === "fixed" ? [opt("1", "Fixed"), opt("0", "Not fixed")] : [opt("1", "Locked"), opt("0", "Not locked")] }, title: "Renumber keeps its number as it is" };
     case "size": {
       const own = cond.size ?? "";
       const sup = supplyOf(project, cond)?.size ?? "";
@@ -378,9 +377,6 @@ export function setColumn(project: Project, things: TThing[], key: string, value
       break;
     case "flip":
       for (const [pg, ids] of bySheet(els.filter((t) => canFlip(t.el)))) setFlip(project, pg, ids, value === "1");
-      break;
-    case "locked":
-      for (const w of wires) setConductorNumber(project, w.cond.id, w.cond.number, value === "1");
       break;
     case "size":
       for (const w of wires) setConductorSize(project, w.cond.id, value);

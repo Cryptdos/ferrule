@@ -48,7 +48,8 @@ describe("v0.9 E477: wires and cables kinds in it (16:45)", () => {
     const p = fresh();
     const wires = ofKind(p, WIRES);
     expect(wires.length).toBe(p.conductors.filter((c) => p.pages.some((pg) => !pg.ga && pg.segments.some((s) => s.conductor === c.id))).length);
-    expect(kindCols(p, WIRES, wires).map((c) => c.label)).toEqual(["Lock number", "Size", "Core colour", "Stripe", "Cable", "Kind"]);
+    // A wire's number locked is flagged on its tag since v0.9 E507, its Lock number column gone.
+    expect(kindCols(p, WIRES, wires).map((c) => c.label)).toEqual(["Size", "Core colour", "Stripe", "Cable", "Kind"]);
     const w = wires.find((t) => t.kind === "wire" && !!t.cond.number)!;
     expect(tableCell(p, w, "tag").text).toBe((w as Extract<TThing, { kind: "wire" }>).cond.number);
   });

@@ -26,6 +26,10 @@ describe("v0.9 E507: a fixed tag's flag on its Tag cell", () => {
     const again = tableThings(p).find((t) => t.kind === "el" && coil.kind === "el" && t.el.id === coil.el.id)!;
     expect(tagCell(p, again)).toMatchObject({ fixed: true, title: "Fixed: Renumber leaves it" });
   });
+  test("a wire's Lock number column went with it: its locked number is flagged on its tag (2 of 2)", () => {
+    const wires = tableThings(ks).filter((t) => t.kind === "wire");
+    expect(kindCols(ks, "~wire", wires).map((c) => c.label)).not.toContain("Lock number");
+  });
   test("a fixed wire number has it too", () => {
     const p = clone(ks);
     const w = tableThings(p).find((t) => t.kind === "wire" && !!t.cond.number)!;
