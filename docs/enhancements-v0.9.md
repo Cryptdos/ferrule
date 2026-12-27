@@ -1313,6 +1313,22 @@
   - **Ruled 11:20, built in this build's last PR** (*Yeah this fix can go in. Good spot*), as drafted above.
   - *To look at once built:* CP-01's AHU-01-DMP-01 page, its points listed with every group in the list folded.
 
+## To rule on
+
+*Logged 27 Dec 2026, 11:26, on your word in chat. Each entry here waits for your ruling, one at a time, and is in no build until it's ruled and a plan names it: the fifteenth build (`design-v0.9.x14.md`) doesn't take it.*
+
+*E586 was logged here as E571 (11:26): E571 to E585 had been logged in this build's list from 07:55 and weren't yet synced to this folder, so it takes the next free number (11:50).*
+
+- [ ] **E586. Wire numbers from a source with no rail or block: an incoming supply, or plant that gives power.** *Feature, to rule on. Carried from v0.8 E359 (benched 13 Dec 2026, the day it was raised), its options worked in `..\v0.8.0 Notes\numbering-workshop.md`. Pointers as read at 0.8.212, to check against the build it's planned on: `renumber.ts` (step 1: a supply's tag only from a rail or a block, carried through plain terminals; `supplyOf`), `wires.ts` (`fromIncomer`), `legcolours.ts`, the point forms *Power output* and *Power in/out*, `SuppliesDialog.svelte`; v0.5 A23, v0.8 E261, E354.* *Your words (27 Dec 2026, 11:26):* add the wire numbering from supply to the list, to look at with the things to rule on. *When raised (13 Dec 2026, on your changeover board):* I don't want to be placing supply blocks on wires to inherit their tags. Power in from a plant is a supply, and power in/out as well, since it can feed the bus; I'd like it GL, GN, to show it's its own potential on the wiring in the panel.
+  - **As it is:** a wire takes a supply's tag only where a rail or a block is on it. An Incoming supply's arrow and a plant's *Power output* or *Power in/out* give none, so their runs to the bus take position numbers (`1-6`, `1-30`). On the changeover board you typed L, N, EL, EN, GL and GN by hand and locked them (v0.8 E354), which still works.
+  - **What pulls against it** (the workshop's §3): a supply ends at the first part, so the number past a fuse always leads back to it; an inverter's grid port feeds the bus and takes from it, so a *fed from* number is wrong half the time; these runs are single wires, which is what a position number is for; a few numbers typed on one board is little, on every board it isn't.
+  - **The options** (the workshop's §4, on one chain: source, isolator, fuse, switching device): **A,** a source names its own tail up to the first part, colour saying the source beyond it (Supplies can give it colours of its own); **B,** as A, carried through an isolator, a fuse still ending it; **C,** carried through isolators and fuses (out once fuses go in: the fuse is no longer found by its number); **D,** the source's name and a step (`EL`, `EL.1`, `EL.2`), a third kind of number; **E,** by hand, as today.
+  - *Claude's lean in the workshop, not ruled:* A, with B the one real choice: whether an isolator makes a new potential.
+  - **To rule, one at a time:** past an isolator, the same number or a new one (A or B)? Past a fuse, always a new one, as ruled? A *Power in/out* port a source, named as one (GL, GN)? The bus keeping one name (L, N) whichever source feeds it? Colour enough to say the source past the first part, or the number too (D)? Numbers typed and locked by hand kept, whatever's ruled?
+  - **Why before v0.10's plan:** the wiring pack shows every terminal that takes a number at once, potentials first, for the builder to chain (22 Dec 2026). As ruled, a supply's tag ends at the first part, so a number never spans a part that opens, and the pack can lean on that. B and C would put one number on both sides of an isolator (C a fuse too), inviting a chain straight past it. So this is best ruled, or struck, before the pack is planned. Struck, it goes to *Looked at and left as they are*, numbers typed and locked by hand where wanted.
+  - *The file:* A, B and D give a point a supply, which moves the format.
+  - *To look at once built:* KS-01, *Feeds*: an Incoming supply and a plant's *Power output*, each through an isolator and a fuse to a rail on another supply; their numbers and colours run by run; Check with two sources joined.
+
 ## Looked at and left as they are
 
 - **An earth block's *Colour* and *Flash cover*** (26 Dec 2026, 22:54, on 0.9.153): both stay offered, free for the bill (E562, ruled 23:18). *Your words (22:54):* for an earth block, colour is still selectable? / Flash cover on an earth block?
