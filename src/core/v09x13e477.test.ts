@@ -115,7 +115,8 @@ describe("v0.9 E477: a ↗ on each row, no Show, no import or export (16:44, 16:
   test("its foot's copy with the column heads went; copy and paste are between its own cells", () => {
     expect(tv).not.toContain("withHeads");
     expect(tv).not.toContain("grid-copy-heads");
-    expect(tv).toContain('["grid-edit", "grid-copy", "grid-undo"]');
+    // Its foot's keys every editable grid's since v0.9 E512: Enter, copy and paste, undo.
+    expect(tv).toContain("const footKeys = gridFootKeys();");
     expect(tv).toContain("onpaste={paste}");
     expect(tv).not.toMatch(/csv|Export|Import/);
   });

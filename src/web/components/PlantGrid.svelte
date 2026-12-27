@@ -15,7 +15,7 @@
   import { keepDescription } from "../../core/descfromtag";
   import { aType } from "../../core/points";
   import type { RawRow } from "../../core/review";
-  import { KEYS, type KeyRow } from "../keys";
+  import { gridFootKeys } from "../keys";
   import type { Editor } from "../editor.svelte";
   import DataGrid, { type GCell, type GChoices, type GGroup, type GPick, type GRow } from "./DataGrid.svelte";
   import PointFly from "./PointFly.svelte";
@@ -164,7 +164,8 @@
 
   const total = $derived({ plant: groups.reduce((a, g) => a + g.plant.length, 0), points: groups.reduce((a, g) => a + g.plant.reduce((b, p) => b + (p.points?.length ?? 0), 0), 0), systems: (editor.project.systems ?? []).length });
   /** Its keys along its foot (18:45), brief: `keys.ts`'s rows (R41). */
-  const footKeys = (KEYS as readonly KeyRow[]).filter((k) => k.on.includes("grid") && !["grid-range", "grid-add", "grid-back", "grid-copy-heads"].includes(k.id));
+  // Its keys along its foot, as every grid's (v0.9 E512, R41: `keys.ts`'s rows).
+  const footKeys = gridFootKeys({ duplicate: true });
 </script>
 
 <DataGrid

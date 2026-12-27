@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { KEYS } from "../web/keys";
+import { gridFootKeys, KEYS } from "../web/keys";
 
 /** v0.9 E424: Schedules as a read-only grid. */
 const web = (n: string) => readFileSync(new URL(`../web/components/${n}.svelte`, import.meta.url), "utf8");
@@ -30,8 +30,11 @@ describe("v0.9 E424: Schedules as a read-only grid", () => {
     expect(sg).toContain('return [heads.map(clean).join("\\t"), ...p.rows.map((x) => p.cols.map((c) => clean(x.row.cells[c]?.text ?? "")).join("\\t"))].join("\\n");');
     const row = KEYS.find((k) => k.id === "grid-copy-heads")!;
     expect([row.key, row.does]).toEqual(["Ctrl+C", "copy, with the column heads"]);
-    expect(sg).toContain('["grid-range", "grid-add", "grid-copy-heads"].includes(k.id)');
-    // Never on the grids that edit: theirs is Ctrl+C and Ctrl+V.
-    for (const g of ["PlantGrid", "NetworkGrid"]) expect(web(g)).toContain('"grid-copy-heads"].includes(k.id)');
+    // Since v0.9 E512 every grid's foot is `gridFootKeys`: a read-only one's copies with the heads, never the grids that
+    // edit, whose is Ctrl+C and Ctrl+V.
+    expect(sg).toContain("const footKeys = gridFootKeys({ readonly: true });");
+    for (const g of ["PlantGrid", "NetworkGrid"]) expect(web(g)).toContain("const footKeys = gridFootKeys({ duplicate: true });");
+    expect(gridFootKeys({ readonly: true }).map((k) => k.id)).toEqual(["grid-copy-heads"]);
+    expect(gridFootKeys().map((k) => k.id)).not.toContain("grid-copy-heads");
   });
 });

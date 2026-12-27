@@ -9,7 +9,7 @@
   import type { ProjectDevice } from "../../core/devices";
   import { deviceLibrary } from "../devices.svelte";
   import { offersOf, type Offer } from "../newdevice";
-  import { KEYS, type KeyRow } from "../keys";
+  import { gridFootKeys } from "../keys";
   import type { Editor } from "../editor.svelte";
   import type { Page } from "../../core/model";
   import DataGrid, { type GCell, type GChoices, type GCol, type GGroup, type GPick, type GRow } from "./DataGrid.svelte";
@@ -310,7 +310,8 @@
     else editor.goTo(r.t.el.id);
   }
   // Its keys along its foot: it edits, copies and pastes between its own cells, and undoes; nothing in or out (16:44).
-  const footKeys = (KEYS as readonly KeyRow[]).filter((k) => ["grid-edit", "grid-copy", "grid-undo"].includes(k.id));
+  // Its keys along its foot, as every grid's (v0.9 E512, R41: `keys.ts`'s rows).
+  const footKeys = gridFootKeys();
 </script>
 
 <div class="table-view">

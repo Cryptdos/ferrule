@@ -11,7 +11,7 @@
   import type { ProjectDevice } from "../../core/devices";
   import { deviceLibrary } from "../devices.svelte";
   import { giveOffer, offersOf, type Offer } from "../newdevice";
-  import { KEYS, type KeyRow } from "../keys";
+  import { gridFootKeys } from "../keys";
   import DataGrid, { type GChoices, type GCol, type GGroup, type GPick, type GRow } from "./DataGrid.svelte";
   import { markOf, type Mark } from "../checkdots";
   import { elementFlags } from "../checkdots";
@@ -232,7 +232,8 @@
     const keys = new Set(every.map((r) => r.key));
     if (editor.deviceTicks.some((k) => !keys.has(k))) editor.deviceTicks = editor.deviceTicks.filter((k) => keys.has(k));
   });
-  const footKeys = (KEYS as readonly KeyRow[]).filter((k) => ["grid-edit", "grid-range", "grid-add"].includes(k.id));
+  // Its keys along its foot, as every grid's (v0.9 E512, R41: `keys.ts`'s rows).
+  const footKeys = gridFootKeys();
 </script>
 
 <!-- On the one parent list (v0.9 E383), as Equipment's is: its head, search and chips are DesignList's; its rows are a

@@ -195,6 +195,16 @@ export const KEYS = [
 
 export type KeyId = (typeof KEYS)[number]["id"];
 
+/**
+ * The keys along every grid's foot (v0.9 E512: every grid to one standard, as the Table's): brief, from this table. An
+ * editable grid's: Enter edits, copy and paste, undo, and Duplicate ×n where it duplicates; a read-only one's: copy with
+ * the column heads.
+ */
+export function gridFootKeys(o: { readonly?: boolean; duplicate?: boolean } = {}): KeyRow[] {
+  const ids: string[] = o.readonly ? ["grid-copy-heads"] : ["grid-edit", "grid-copy", "grid-undo", ...(o.duplicate ? ["grid-duplicate"] : [])];
+  return ids.map((id) => (KEYS as readonly KeyRow[]).find((k) => k.id === id)).filter((k): k is KeyRow => !!k);
+}
+
 /** What a pointer or key event carries of the modifiers. */
 export interface Mods {
   shiftKey: boolean;

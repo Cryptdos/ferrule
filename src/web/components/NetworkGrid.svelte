@@ -15,7 +15,7 @@
   import { fieldOf } from "../../core/netgrid";
   import { protocolFields } from "../../core/addresses";
   import { readNetworkFile } from "../../core/importnetworks";
-  import { KEYS, type KeyRow } from "../keys";
+  import { gridFootKeys } from "../keys";
   import type { Editor } from "../editor.svelte";
   import DataGrid, { type GCell, type GChoices, type GGroup, type GRow } from "./DataGrid.svelte";
   import NetPasteReview from "./NetPasteReview.svelte";
@@ -162,7 +162,8 @@
   }
   /** What it holds: every device on a network, a set's each counted. */
   const total = $derived({ nets: groups.length, devices: groups.reduce((a, g) => a + g.rows.filter((r) => r.kind === "member").length + (g.net.sets ?? []).reduce((b, s) => b + s.count, 0), 0) });
-  const footKeys = (KEYS as readonly KeyRow[]).filter((k) => k.on.includes("grid") && !["grid-range", "grid-add", "grid-back", "grid-copy-heads"].includes(k.id));
+  // Its keys along its foot, as every grid's (v0.9 E512, R41: `keys.ts`'s rows).
+  const footKeys = gridFootKeys({ duplicate: true });
 </script>
 
 <DataGrid
