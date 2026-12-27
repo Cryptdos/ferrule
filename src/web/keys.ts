@@ -178,6 +178,9 @@ export const KEYS = [
   { id: "grid-edit", on: ["grid"], key: "Enter", does: "edits" },
   { id: "grid-copy", on: ["grid"], key: "Ctrl+C, Ctrl+V", does: "copy and paste" },
   { id: "grid-duplicate", on: ["grid"], key: "Ctrl+D", does: "Duplicate ×n" },
+  // Find and replace over the whole grid (v0.9 E510): its bar over the grid's top right; in a read-only grid, find.
+  { id: "grid-find", on: ["grid"], key: "Ctrl+F", does: "find and replace" },
+  { id: "grid-find-only", on: ["grid"], key: "Ctrl+F", does: "find" },
   // Every cell shown, as its corner picks them (v0.9 E508).
   { id: "grid-all", on: ["grid"], key: "Ctrl+A", does: "pick every row and column shown" },
   { id: "grid-undo", on: ["grid"], key: "Ctrl+Z", does: "undo" },
@@ -205,7 +208,8 @@ export type KeyId = (typeof KEYS)[number]["id"];
  * the column heads.
  */
 export function gridFootKeys(o: { readonly?: boolean; duplicate?: boolean } = {}): KeyRow[] {
-  const ids: string[] = o.readonly ? ["grid-copy-heads"] : ["grid-edit", "grid-copy", "grid-undo", ...(o.duplicate ? ["grid-duplicate"] : [])];
+  // Find (and replace where it edits) on Ctrl+F, in every grid (v0.9 E510).
+  const ids: string[] = o.readonly ? ["grid-copy-heads", "grid-find-only"] : ["grid-edit", "grid-copy", "grid-undo", "grid-find", ...(o.duplicate ? ["grid-duplicate"] : [])];
   return ids.map((id) => (KEYS as readonly KeyRow[]).find((k) => k.id === id)).filter((k): k is KeyRow => !!k);
 }
 

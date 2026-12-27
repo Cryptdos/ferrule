@@ -2,7 +2,7 @@
   import { tick } from "svelte";
   import { Opened } from "../opened.svelte";
   import { resolveFields } from "../../core/fields";
-  import { replaceInElements, setConductorNumber, setTagLocks, setDevices, useLibraryDevice } from "../../core/ops";
+  import { setConductorNumber, setTagLocks, setDevices, useLibraryDevice } from "../../core/ops";
   import { SHARED_COLS, WIRES, cellValue, deviceKey, fillDown, kindCols, kindName, setColumn, tableCell, tableThings, thingId, thingKind, type TCell, type TThing } from "../../core/tablegrid";
   import { deviceRows, whyNot } from "../../core/devicerows";
   import { deviceKeySuits } from "../../core/ops";
@@ -25,8 +25,6 @@
   let { editor }: { editor: Editor } = $props();
 
   let text = $state("");
-  let find = $state("");
-  let replace = $state("");
   /** The side list: by kind or by sheet, and the one picked ("" for all). */
   let by: "kind" | "sheet" = $state("kind");
   let only = $state("");
@@ -209,7 +207,7 @@
   /** What's picked in the grid: its rows (what find and replace, *Fix tags* and *Fill down* act on) and its columns. */
   let pick: GPick = $state({ rows: [], cols: [] });
   const onpick = (p: GPick) => (pick = p);
-  let grid: { pickAll: () => void; pickRow: (id: string) => void } | undefined = $state();
+  let grid: { pickAll: () => void; pickRow: (id: string) => void; openFind: () => void } | undefined = $state();
   /**
    * *Show in Table* from the sheet's menu (v0.9 E497): the part's kind listed alone, its row picked and in view; taken
    * once, so the Table then works as ever.
@@ -228,13 +226,18 @@
   const ids = $derived([...new Set(pick.rows.map((x) => x.row.id))].filter((id) => shown.some((r) => r.id === id)));
   const cellCount = $derived(ids.length * pick.cols.length);
 
-  function doReplace() {
-    let n = 0;
-    const list = ids.filter((id) => lineOf(id)?.t.kind === "el");
-    // In labels only (v0.9 E288): a tag is Renumber's, never typed (R3, R53).
-    if (editor.apply((p) => (n = replaceInElements(p, list, find, replace, { label: true })))) {
-      editor.flash(`Changed ${n} of ${list.length}`);
-    }
+  /**
+   * Find and replace is the grid's (v0.9 E509, E510: Ctrl+F, over the whole grid, its finds lit as it's typed): it changes
+   * labels alone, as before (v0.9 E288: a tag is Renumber's, R3, R53), a find in another column lit faint; one undo.
+   */
+  const replaceable = (row: GRow, col: string) => col === "label" && !!cellAt(row.id, col)?.edit;
+  /** Several cells set at once, each its own value (a replace, a fill, a clear): one undo. */
+  function setMany(sets: { row: GRow; col: string; value: string }[]) {
+    const devs = sets.filter((x) => x.col === "device");
+    editor.apply((p) => {
+      for (const x of sets) if (x.col !== "device") setColumn(p, thingsIn(p, [x.row.id]), x.col, x.value);
+    });
+    for (const name of [...new Set(devs.map((x) => x.value))]) giveDevice(devs.filter((x) => x.value === name).map((x) => x.row.id), name);
   }
   /** *Fix tags* or *Unfix* on the rows picked: a part's tag, a wire's number. */
   function lockAll(on: boolean) {
@@ -328,9 +331,8 @@
     <span>{cellCount} cell{cellCount === 1 ? "" : "s"} picked:</span>
     <button disabled={ids.length < 2 || !settable.length} onclick={fillAll} title="The first picked row's value down the rest picked; a series where it ends in a figure (FAN 1, FAN 2…)">Fill down</button>
     <span class="sep"></span>
-    <input bind:value={find} placeholder="Find in labels" aria-label="Find in labels" />
-    <input bind:value={replace} placeholder="Replace with" aria-label="Replace with" />
-    <button disabled={!ids.length || !find} onclick={doReplace}>Replace</button>
+    <!-- Find and replace on Ctrl+F (v0.9 E510): its boxes went from the bar to the grid's own find bar. -->
+    <button onclick={() => grid?.openFind()} title="Find and replace over the whole grid: labels are changed, a find elsewhere lit faint (Ctrl+F)">Find… <kbd>Ctrl+F</kbd></button>
     <span class="sep"></span>
     <button disabled={!ids.length} onclick={() => lockAll(true)}>Fix tags</button>
     <button disabled={!ids.length} onclick={() => lockAll(false)}>Unfix</button>
@@ -355,7 +357,7 @@
       {#if shown.length}
         <!-- Another kind or sheet picked starts the grid afresh: nothing picked in columns that aren't its. -->
         {#key `${by}:${only}`}
-        <DataGrid bind:this={grid} {groups} {cols} label="All elements" {editable} {choices} oncommit={commit} oncommitmany={commitMany} onfold={fold} {onpick} onpaste={paste} ongo={go} copied={(n, c) => `Copied ${c} cell${c === 1 ? "" : "s"} from ${n} row${n === 1 ? "" : "s"}: Ctrl+V pastes them into the cells picked`} {footKeys} count="{shown.length} row{shown.length === 1 ? '' : 's'}" undo={() => editor.undo()} redo={() => editor.redo()} flash={editor.flash} />
+        <DataGrid bind:this={grid} {groups} {cols} label="All elements" {editable} {choices} oncommit={commit} oncommitmany={commitMany} onfold={fold} {onpick} onpaste={paste} ongo={go} copied={(n, c) => `Copied ${c} cell${c === 1 ? "" : "s"} from ${n} row${n === 1 ? "" : "s"}: Ctrl+V pastes them into the cells picked`} {footKeys} count="{shown.length} row{shown.length === 1 ? '' : 's'}" {replaceable} onsetmany={setMany} undo={() => editor.undo()} redo={() => editor.redo()} flash={editor.flash} />
         {/key}
       {:else}
         <p class="hint pad">Nothing matches.</p>

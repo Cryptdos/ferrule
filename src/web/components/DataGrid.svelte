@@ -89,6 +89,7 @@
   import TypeBadge from "./TypeBadge.svelte";
   import Icon from "./Icon.svelte";
   import { natural } from "../../core/plantsort";
+  import { findsIn, replacedIn } from "../../core/grid";
   import { portal } from "../portal";
   import Swatch from "./Swatch.svelte";
 
@@ -118,6 +119,8 @@
     markHead = "",
     undo,
     redo,
+    onsetmany,
+    replaceable,
   }: {
     groups: GGroup[];
     cols: GCol[];
@@ -162,6 +165,16 @@
      */
     undo?: () => void;
     redo?: () => void;
+    /**
+     * Several cells set at once, each its own value, as one undo (v0.9 E509's *Replace all*; E504's *Fill series*; E528's
+     * *Clear*): without it, a grid finds and doesn't replace.
+     */
+    onsetmany?: (sets: { row: GRow; col: string; value: string }[]) => void;
+    /**
+     * Which cells a replace changes (v0.9 E509): the Table's labels alone (a tag is Renumber's, R53); else a cell typed in
+     * that has no drop-down. A find in another cell is lit faint, found but not changed.
+     */
+    replaceable?: (row: GRow, col: string) => boolean;
   } = $props();
 
   /**
@@ -220,6 +233,86 @@
   function toggleValue(key: string, v: string) {
     const now = filters[key] ?? valuesOf(key);
     filterTo(key, now.includes(v) ? now.filter((x) => x !== v) : [...now, v]);
+  }
+
+  /**
+   * Find and replace over the whole grid (v0.9 E509, E510, as drafted): Ctrl+F opens a small bar over its top right, as a
+   * spreadsheet's: *Find*, *Replace with*, *Only the rows picked* (unticked, every row shown), *Match case*, *Find next*
+   * (Enter), *Replace*, *Replace all*; Esc closes it. What's typed in *Find* is lit in every cell it's in as it's typed,
+   * *n found* beside it; a cell a replace can't change is lit faint, found but not changed. A replace is one undo.
+   */
+  let finding = $state(false);
+  let findQ = $state("");
+  let replQ = $state("");
+  let onlyPicked = $state(false);
+  let matchCase = $state(false);
+  let findBox: HTMLInputElement | undefined = $state();
+  const canReplace = (r: GRow, k: string) => (replaceable ? replaceable(r, k) : editable(r, k) && !choices?.(r, k));
+  /** Every cell found, in the order they're shown. */
+  const found = $derived.by(() => {
+    if (!finding || !findQ) return [] as { i: number; c: number }[];
+    const out: { i: number; c: number }[] = [];
+    nav.forEach((l, i) => {
+      if (l.kind !== "row") return;
+      cols.forEach((c, ci) => findsIn(cellText(l.r, c.key), findQ, matchCase) && out.push({ i, c: ci }));
+    });
+    return out;
+  });
+  const foundSet = $derived(new Set(found.map((f) => `${f.i}:${f.c}`)));
+  /** Opened from a key or an owner's *Find…* button, its box ready to type in. */
+  export function openFind() {
+    finding = true;
+    void tick().then(() => (findBox?.focus(), findBox?.select()));
+  }
+  function closeFind() {
+    finding = false;
+    focusGrid();
+  }
+  /** The next find after the cell picked, picked and brought into view. */
+  function findNext() {
+    if (!found.length) return;
+    const now = at ? at.i * 10000 + at.c : -1;
+    const next = found.find((f) => f.i * 10000 + f.c > now) ?? found[0]!;
+    pick(next.i, next.c);
+  }
+  /** The rows a replace reaches: every row shown, or the rows picked alone. */
+  function replaceRows(): GRow[] {
+    const shown = nav.filter((l): l is Extract<Line, { kind: "row" }> => l.kind === "row").map((l) => l.r);
+    if (!onlyPicked) return shown;
+    const ids = new Set(picked().rows.map((x) => x.row.id));
+    return shown.filter((r) => ids.has(r.id));
+  }
+  function replaceSets(rows: GRow[]) {
+    return rows.flatMap((r) => cols.filter((c) => canReplace(r, c.key) && findsIn(cellText(r, c.key), findQ, matchCase)).map((c) => ({ row: r, col: c.key, value: replacedIn(cellText(r, c.key), findQ, replQ, matchCase) })));
+  }
+  /** *Replace*: the find picked, where it can be changed; then the next. */
+  function replaceOne() {
+    const l = at ? nav[at.i] : undefined;
+    const c = at ? cols[at.c] : undefined;
+    if (!onsetmany || !l || l.kind !== "row" || !c || !foundSet.has(`${at!.i}:${at!.c}`)) return findNext();
+    if (!canReplace(l.r, c.key)) return flash?.(`${c.label} isn't changed by a replace: it's found, not changed`);
+    clearCopied();
+    onsetmany([{ row: l.r, col: c.key, value: replacedIn(cellText(l.r, c.key), findQ, replQ, matchCase) }]);
+    void tick().then(findNext);
+  }
+  /** *Replace all*: over every row shown, or the picked rows alone; one undo, the toast saying how many. */
+  function replaceAll() {
+    if (!onsetmany || !findQ) return;
+    const sets = replaceSets(replaceRows());
+    if (!sets.length) return flash?.(found.length ? "Found, but nothing a replace changes" : "Nothing found");
+    clearCopied();
+    onsetmany(sets);
+    flash?.(`Replaced in ${sets.length} cell${sets.length === 1 ? "" : "s"}`);
+  }
+  function onFindKey(e: KeyboardEvent) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      findNext();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      closeFind();
+    }
   }
 
   /** A row line's `num` is its row number as it's shown (v0.9 E505), counted down the grid. */
@@ -579,6 +672,12 @@
       redo();
       return;
     }
+    // Find and replace (v0.9 E510): its bar over the grid's top right.
+    if (ctrl && e.key.toLowerCase() === "f") {
+      e.preventDefault();
+      openFind();
+      return;
+    }
     // Every row and column shown (v0.9 E508), as its corner picks them.
     if (ctrl && e.key.toLowerCase() === "a") {
       e.preventDefault();
@@ -692,6 +791,26 @@
 <!-- A row, its column first (the fly-out's page, as `Flyout` asks): the grid and its foot, then its owner's fly-out. -->
 <div class="dgrid">
   <div class="gcol">
+    {#if finding}
+      <!-- Find and replace (v0.9 E509, E510): over the grid's top right, as a spreadsheet's; Esc closes it. -->
+      <div class="findbar" role="search" aria-label="Find and replace">
+        <input bind:this={findBox} type="search" placeholder="Find" bind:value={findQ} onkeydown={onFindKey} aria-label="Find" />
+        <span class="nfound">{findQ ? `${found.length} found` : ""}</span>
+        {#if onsetmany && !readonly}<input type="text" placeholder="Replace with" bind:value={replQ} onkeydown={onFindKey} aria-label="Replace with" />{/if}
+        <div class="frow">
+          {#if onsetmany && !readonly}<label title="Replace in the rows picked alone; unticked, every row shown"><input type="checkbox" bind:checked={onlyPicked} /> Only the rows picked</label>{/if}
+          <label><input type="checkbox" bind:checked={matchCase} /> Match case</label>
+        </div>
+        <div class="frow btns">
+          <button type="button" class="small" disabled={!found.length} onclick={findNext} title="The next cell it's in (Enter)">Find next</button>
+          {#if onsetmany && !readonly}
+            <button type="button" class="small" disabled={!found.length} onclick={replaceOne} title="Replace it in the cell picked, then find the next">Replace</button>
+            <button type="button" class="small" disabled={!found.length} onclick={replaceAll} title={onlyPicked ? "Replace it in every cell of the rows picked: one undo" : "Replace it in every row shown: one undo"}>Replace all</button>
+          {/if}
+          <button type="button" class="small close" onclick={closeFind} title="Close (Esc)" aria-label="Close">✕</button>
+        </div>
+      </div>
+    {/if}
     <!-- Nothing in it is dragged as words (v0.9 E467): a drag picks cells. -->
     <div class="scroll" bind:this={box} bind:clientWidth={boxW} tabindex="0" role="grid" aria-label="{label}: arrows move{readonly ? ', Ctrl+C copies' : ', Enter edits'}" aria-readonly={readonly} aria-rowcount={nav.length} onkeydown={onKey} ondragstart={(e) => e.preventDefault()}>
       <table style:width="{48 + shownTotal + markW}px">
@@ -741,6 +860,8 @@
                     class:at={isAt}
                     class:inrange={inRange(l.i, ci) && !cell.dead}
                     class:dead={!!cell.dead}
+                    class:found={foundSet.has(`${l.i}:${ci}`) && canReplace(l.r, c.key)}
+                    class:foundfaint={foundSet.has(`${l.i}:${ci}`) && !canReplace(l.r, c.key)}
                     class:grey={cell.grey}
                     class:worked={cell.worked}
                     class:strong={cell.strong}
@@ -852,11 +973,53 @@
     min-width: 0;
   }
   .gcol {
+    position: relative;
     display: flex;
     flex-direction: column;
     flex: 1;
     min-width: 0;
     min-height: 0;
+  }
+  /* Find and replace (v0.9 E510): a small bar over the grid's top right. */
+  .findbar {
+    position: absolute;
+    top: 30px;
+    right: 14px;
+    z-index: 8;
+    width: 300px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 8px;
+    background: var(--panel);
+    border: 1px solid var(--line-strong);
+    border-radius: 4px;
+    box-shadow: 0 4px 14px var(--shadow);
+    font-size: 12px;
+  }
+  .findbar .nfound {
+    color: var(--text-3);
+    min-height: 14px;
+  }
+  .findbar .frow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .findbar .frow.btns {
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  .findbar .close {
+    margin-left: auto;
+  }
+  /* What's found (v0.9 E509), lit as it's typed; found where a replace can't change it, faint. */
+  td.cell.found {
+    background: var(--warn-bg);
+  }
+  td.cell.foundfaint {
+    background: linear-gradient(var(--warn-bg), var(--warn-bg));
+    opacity: 0.75;
   }
   .scroll {
     flex: 1;

@@ -162,6 +162,19 @@ export function findingsAbout<F extends { level: "error" | "warning" | "info"; i
  */
 export const helpMost = (gridH: number): number => (gridH > 0 ? Math.max(48, Math.floor(gridH / 3)) : 110);
 
+/** Whether a cell's words hold what's being found (v0.9 E509): any case unless *Match case*. */
+export function findsIn(text: string, find: string, matchCase = false): boolean {
+  if (!find) return false;
+  return matchCase ? text.includes(find) : text.toLowerCase().includes(find.toLowerCase());
+}
+/** A cell's words with every find replaced (v0.9 E509): any case unless *Match case*, the rest of its words as they are. */
+export function replacedIn(text: string, find: string, replace: string, matchCase = false): string {
+  if (!find) return text;
+  if (matchCase) return text.split(find).join(replace);
+  const re = new RegExp(find.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+  return text.replace(re, () => replace);
+}
+
 /** A category's heading: its name, and a note at its right (*the strip's*, *0V 4*). */
 export interface GridCategory {
   name: string;

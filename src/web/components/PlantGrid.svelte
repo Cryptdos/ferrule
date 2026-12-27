@@ -124,6 +124,12 @@
       if (editor.apply((p) => setCell(p, r, col, value))) return `${r.plant}:${col === "point" ? value.trim() || (r.point ?? "") : (r.point ?? "")}`;
     } else if (col === "description" && was.worked) editor.apply((p) => keepDescription(p, r.plant));
   }
+  /** Several cells set at once, each its own value (a replace, a fill, a clear: v0.9 E509, E504, E528): one undo. */
+  function onsetmany(sets: { row: GRow; col: string; value: string }[]) {
+    editor.apply((p) => {
+      for (const x of sets) setCell(p, prow(x.row), x.col as PCol, x.value);
+    });
+  }
   function onempty(gg: GGroup, c: string, value: string): string | void {
     const g = groups.find((x) => x.key === gg.key);
     if (!g) return;
@@ -187,6 +193,7 @@
   flash={(s) => editor.flash(s)}
   undo={() => editor.undo()}
   redo={() => editor.redo()}
+  {onsetmany}
 >
   {#snippet aside()}
     {#if fly && flyPlant && flyPoint}

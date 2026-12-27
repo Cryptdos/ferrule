@@ -34,7 +34,7 @@ describe("v0.9 E424: Schedules as a read-only grid", () => {
     // edit, whose is Ctrl+C and Ctrl+V.
     expect(sg).toContain("const footKeys = gridFootKeys({ readonly: true });");
     for (const g of ["PlantGrid", "NetworkGrid"]) expect(web(g)).toContain("const footKeys = gridFootKeys({ duplicate: true });");
-    expect(gridFootKeys({ readonly: true }).map((k) => k.id)).toEqual(["grid-copy-heads"]);
+    expect(gridFootKeys({ readonly: true }).map((k) => k.id)).toEqual(["grid-copy-heads", "grid-find-only"]);
     expect(gridFootKeys().map((k) => k.id)).not.toContain("grid-copy-heads");
   });
 });

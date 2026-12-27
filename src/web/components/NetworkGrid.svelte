@@ -104,6 +104,12 @@
    * The empty row at a network's foot (board 2): a tag typed puts that plant on it (in Design, till it's wired); a tag
    * that's no plant yet makes one, comms, on it.
    */
+  /** Several cells set at once, each its own value (a replace, a fill, a clear: v0.9 E509, E504, E528): one undo. */
+  function onsetmany(sets: { row: GRow; col: string; value: string }[]) {
+    editor.apply((p) => {
+      for (const x of sets) setNetCell(p, nrow(x.row), x.col as NCol, x.value);
+    });
+  }
   function onempty(g: GGroup, c: string, value: string): string | void {
     const net = editor.project.networks?.find((n) => n.id === g.key);
     if (!net || c !== "tag") return;
@@ -184,6 +190,7 @@
   flash={(s) => editor.flash(s)}
   undo={() => editor.undo()}
   redo={() => editor.redo()}
+  {onsetmany}
 />
 {#if paste}
   <NetPasteReview {editor} read={paste.read} where={paste.where} onclose={() => (paste = null)} />
