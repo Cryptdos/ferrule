@@ -186,8 +186,10 @@
         <button class="small" disabled={!plate.ga?.plate} onclick={() => setPlate(null)} title={plate.ga?.plate ? "Back to 25 mm in from each edge of the enclosure (inside its frame where it has one)" : "It's 25 mm in from each edge of the enclosure (inside its frame where it has one): type a size to make it its own"}>25 mm in from the enclosure</button>
       {/if}
       {#if pane}
-        <span class="k">Name</span>
-        <input class="name wide" placeholder={pane.label} value={pane.name ?? ""} onchange={(e) => act((p) => updateDoor(p, front!.id, pane.col, pane.row, { name: e.currentTarget.value }), [one!.key])} title="Its name, printed small at its top left" />
+        <!-- What it's for said where it's typed (v0.9 E538, as drafted: *Name* alone left it to be guessed). -->
+        {@const nameHint = `Printed small at the door's top left, on Panel's canvas and on its layouts; its sheet's title and the build pack call the door by it. Empty, it's ${pane.label}, its place, and nothing's printed at its corner`}
+        <span class="k" title={nameHint}>Name on the drawing</span>
+        <input class="name wide" placeholder={pane.label} value={pane.name ?? ""} aria-label="Name on the drawing" onchange={(e) => act((p) => updateDoor(p, front!.id, pane.col, pane.row, { name: e.currentTarget.value }), [one!.key])} title={nameHint} />
       {/if}
     </div>
   {/if}
