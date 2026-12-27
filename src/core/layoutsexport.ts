@@ -3,7 +3,7 @@
  * orthographic set from the panel's canvas, split across pages as they need, each page at a stated scale, and the
  * panel data and build notes on a page of their own.
  */
-import { panelSet } from "./annotations";
+import { panelData } from "./annotations";
 import { GA_ORIGIN, GA_SCALES, panelFront, panelPlates, viewRect } from "./ga";
 import { UNIT_MM } from "./geometry";
 import type { Element, GaItem, Page, Project } from "./model";
@@ -110,7 +110,7 @@ export function layoutsToExport(project: Project, withNotes: boolean, room: { w:
   flush();
   // The panel data and build notes (v0.9 E14), on a page of their own, where something's typed in them: a row that's one
   // of the panel's settings (v0.9 E457) always has the panel's to print, so it doesn't bring the page by itself.
-  const shown = (["panel", "build"] as const).filter((w) => panelSet(project, w).some((r) => r.on && r.value.trim()));
+  const shown = (["panel", "build"] as const).filter((w) => panelData(project).some((r) => r[w] && r.value.trim()));
   if (shown.length) {
     const table = (which: "panel" | "build", x: number): Element => ({ id: `layouts#${which}`, symbol: "paneldata", tag: "", label: "", pos: [x, 4], rot: 0, zone: "internal", params: { which }, links: [] });
     const page = layoutPage(project, "layouts#notes", "Panel data and build notes", [], 1, withNotes);

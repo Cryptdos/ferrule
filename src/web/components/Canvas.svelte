@@ -72,7 +72,7 @@
     deleteSegments,
     setConductorNumber,
   } from "../../core/ops";
-  import { builtExtent, placedStrips, stripItem, stripOnto, type PlacedStrip } from "../../core/strips";
+  import { builtExtent, placedStrips, stripDrop, stripItem, stripOnto, type DropRail, type PlacedStrip } from "../../core/strips";
   import { paperColour, settings } from "../settings.svelte";
   import { goneOn, goneText } from "../../core/modules";
   import { isGone } from "../../core/terminals";
@@ -111,7 +111,7 @@
   import { readImage } from "../images";
   import { elementTexts } from "../../core/tags";
   import { snapGuides, type Guide } from "../../core/snapguides";
-  import { levelAcross, panelPicture, type PlacedSurface } from "../../core/panelview";
+  import { dropRails, levelAcross, panelPicture, type PlacedSurface } from "../../core/panelview";
   import { alignElements, alignGaItems, distributeGaItems, type AlignHow } from "../../core/align";
   import { sheetMenu, type MenuFacts, type SheetMenuItem } from "../sheetmenu";
   import { pasteHeld } from "../copying";
@@ -125,7 +125,7 @@
   import { distanceToRoute, dragLeg, fanIn, fractionAlong, nearestPointOnRoute, routeOf, simpleRoute, simplifyRoute } from "../../core/wires";
   import type { Element, Page, PlantItem, Segment } from "../../core/model";
   import { EARTH_DIST } from "../../core/model";
-  import type { Editor } from "../editor.svelte";
+  import type { Editor, GaPlace } from "../editor.svelte";
   import { getAvoid } from "../avoid";
   import { isTyping } from "../typing";
   import type { Simulator } from "../sim.svelte";
@@ -198,8 +198,12 @@
         /** Where it was taken along it, from its start, and its length (v0.9 E461): kept as it goes onto another rail. */
         grab: number;
         w: number;
-        /** Over another rail on its surface (v0.9 E461): onto it, from `at` along it. */
-        to?: { rail: string; at: number; name: string } | null;
+        /** Where it was taken across its rail, from the rail's middle (v0.9 E546): its body's line is the pointer less this. */
+        across: number;
+        /** The rails it may go onto (v0.9 E546): its surface's, and the other surfaces' on the canvas. */
+        rails: DropRail[];
+        /** Over another rail (v0.9 E461; another surface's since v0.9 E546): onto it, from `at` along it, where it fits. */
+        to?: { page: string; rail: string; at: number; name: string; fits: boolean } | null;
         /** Well clear of any rail (v0.9 E461): off, moved by this much while it's dragged. */
         off?: Vec | null;
       }
@@ -824,17 +828,6 @@
     }
     return null;
   }
-  /** Another rail on the surface under a point (v0.9 E461): over it, or beside it by as much as a strip stands off it. */
-  function railUnder(mm: Vec, not: string): GaItem | null {
-    for (const r of (page.gaItems ?? []).filter((i) => i.kind === "rail" && i.id !== not)) {
-      const pad = 15;
-      const [x0, x1, y0, y1] = r.upright ? [r.x - pad, r.x + r.w + pad, r.y, r.y + r.h] : [r.x, r.x + r.w, r.y - pad, r.y + r.h + pad];
-      if (mm[0] >= x0 && mm[0] <= x1 && mm[1] >= y0 && mm[1] <= y1) return r;
-    }
-    return null;
-  }
-  /** Well clear of a strip's own rail (v0.9 E461): further across it than a strip stands off it, and some. */
-  const clearOf = (rail: GaItem, mm: Vec) => (rail.upright ? Math.abs(mm[0] - (rail.x + rail.w / 2)) > rail.w / 2 + 30 : Math.abs(mm[1] - (rail.y + rail.h / 2)) > rail.h / 2 + 30);
   /** The strips picked (v0.9 E410), by their ids, outlined as a picked part is: where a slide is taking them. */
   const stripsPicked = $derived.by(() => {
     if (!page.ga || !editor.selection.some((id) => id.startsWith("strip:"))) return [];
@@ -1313,6 +1306,22 @@
   /** Whether the pointer is on the offered place: within its size again round it. */
   const onOffered = (mm: Vec) => !!offered && Math.abs(mm[0] - (offered.x + offered.w / 2)) <= offered.w && Math.abs(mm[1] - (offered.y + offered.h / 2)) <= offered.h;
 
+  /**
+   * A detail's frame, or a view of a whole surface (v0.9 E535), centred at `mm` on a layout sheet, kept on it with room
+   * under it for its caption where it fits; picked once it's there.
+   */
+  function placeFrameAt(pl: GaPlace, mm: Vec): void {
+    let id = "";
+    const sp = detailSpace();
+    const fx = Math.min(Math.max(mm[0] - pl.w / 2, sp.x + 5), sp.x + sp.w - 5 - pl.w);
+    const fy = Math.min(Math.max(mm[1] - pl.h / 2, sp.y + 5), sp.y + sp.h - 5 - CAPTION_MM - pl.h);
+    const at = { x: snapMm(Math.max(sp.x + 5, fx), true), y: snapMm(Math.max(sp.y + 5, fy), true) };
+    const ok = editor.apply((p) => {
+      id = addGaItem(p, editor.pageId, { kind: "frame", ...(pl.surface ? { surface: pl.surface } : { detail: pl.detail }), ...at, w: pl.w, h: pl.h, ...(pl.zoom ? { zoom: pl.zoom } : {}), ...(pl.turned ? { turned: true as const } : {}) }).id;
+    });
+    if (ok) editor.selection = [id];
+  }
+
   function gaPointerDown(pt: Vec, e: PointerEvent): void {
     if (!frame) return;
     const mm = sheetToGa(frame, pt);
@@ -1339,19 +1348,10 @@
             : "Placed. That was the last in the list: nothing more picked up",
         );
       };
-      // A detail's frame, centred where you click (design-v0.3 §6).
-      if (pl.detail) {
-        let id = "";
-        const det = pl.detail;
-        // Kept on the sheet, with room under it for its caption, where it fits.
-        const sp = detailSpace();
-        const fx = Math.min(Math.max(mm[0] - pl.w / 2, sp.x + 5), sp.x + sp.w - 5 - pl.w);
-        const fy = Math.min(Math.max(mm[1] - pl.h / 2, sp.y + 5), sp.y + sp.h - 5 - CAPTION_MM - pl.h);
-        const ok = editor.apply((p) => {
-          id = addGaItem(p, editor.pageId, { kind: "frame", detail: det, x: snapMm(Math.max(sp.x + 5, fx), true), y: snapMm(Math.max(sp.y + 5, fy), true), w: pl.w, h: pl.h, ...(pl.zoom ? { zoom: pl.zoom } : {}), ...(pl.turned ? { turned: true as const } : {}) }).id;
-        });
+      // A detail's frame, or a view of a whole surface (v0.9 E535), centred where you click (design-v0.3 §6).
+      if (pl.detail || pl.surface) {
+        placeFrameAt(pl, mm);
         editor.gaPlace = null;
-        if (ok) editor.selection = [id];
         return;
       }
       // A controller: its modules side by side, in rail order.
@@ -1553,7 +1553,9 @@
       const length = sp.upright ? sp.rail.h : sp.rail.w;
       const w = builtExtent(sp.pieces).w;
       const grab = sp.upright ? mm[1] - (sp.rail.y + at) : mm[0] - (sp.rail.x + at);
-      gesture = { kind: "stripslide", id, rail: sp.rail.id, strip: sp.rs.strip, start: mm, at0: at, at, upright: sp.upright, max: Math.max(0, length - w), grab, w };
+      // Where it's taken across its rail (v0.9 E546): its body's line follows the pointer less this.
+      const across = sp.upright ? mm[0] - (sp.rail.x + sp.rail.w / 2) : mm[1] - (sp.rail.y + sp.rail.h / 2);
+      gesture = { kind: "stripslide", id, rail: sp.rail.id, strip: sp.rs.strip, start: mm, at0: at, at, upright: sp.upright, max: Math.max(0, length - w), grab, w, across, rails: dropRails(editor.project, page, picture, sp.rail.id) };
       return;
     }
     // Shift and drag (v0.8 E182): a box from wherever it starts, over a part or not, moving nothing, adding what's
@@ -1620,7 +1622,9 @@
       // pointer goes (v0.9 E461), drawn there as it would be.
       const ps = placedStrips(editor.project, page).find((q) => q.rail.id === g.rail && q.rs.strip === g.strip);
       if (!ps) return null;
-      const target = g.to ? (page.gaItems ?? []).find((i) => i.id === g.to!.rail) : undefined;
+      // Onto another surface's rail (v0.9 E546): that rail as it is in this surface's mm, so it's drawn over it.
+      const onto = g.to ? g.rails.find((r) => r.page === g.to!.page && r.rail.id === g.to!.rail) : undefined;
+      const target = onto ? { ...onto.rail, x: onto.rail.x - onto.off[0], y: onto.rail.y - onto.off[1] } : undefined;
       if (target && g.to) return new Map([[g.id, stripItem(stripOnto(ps, target, g.to.at))]]);
       if (g.off) return new Map([[g.id, stripItem(stripOnto(ps, { ...ps.rail, x: ps.rail.x + g.off[0], y: ps.rail.y + g.off[1] }, ps.rs.at ?? 0))]]);
       const d = g.at - g.at0;
@@ -2097,7 +2101,7 @@
     const named = (el: Element) => [getSymbol(el.symbol)?.name ?? el.symbol, el.tag].filter(Boolean).join(" ");
     if (page.ga) {
       if (g?.kind === "gadrag") return "Moving";
-      if (g?.kind === "stripslide") return g.to ? `Onto ${g.to.name}` : g.off ? "Off its rail: let go to take it off" : "Sliding it along its rail";
+      if (g?.kind === "stripslide") return g.to ? (g.to.fits ? `Onto ${g.to.name}` : `${g.strip} doesn't fit on ${g.to.name}: let go and it stays`) : g.off ? "Off its rail: let go to take it off" : "Sliding it along its rail";
       if (editor.gaPlace) return "Placing";
       if (editor.tool === "ga-dim") return "A dimension";
       const it = pointer ? hitGa(pointer) : null;
@@ -2232,19 +2236,18 @@
         }
       }
     } else if (g.kind === "stripslide") {
-      // Along its rail (v0.9 E410), 5 mm steps, 1 mm with Ctrl, as a part's drag; kept on the rail. Over another rail on
-      // its surface it goes onto that one, well clear of any rail it comes off (v0.9 E461).
+      // Along its rail (v0.9 E410), 5 mm steps, 1 mm with Ctrl, as a part's drag; kept on the rail. Its body over another
+      // rail (v0.9 E461), its surface's or another's on the canvas (v0.9 E546), it goes onto that one, where it fits; well
+      // clear of any rail it comes off. Its own line is read, where its body is drawn, not the pointer (v0.9 E546).
       if (!frame) return;
       const mm = sheetToGa(frame, pointer);
       const fine = held(e, "layout-fine");
       const own = (page.gaItems ?? []).find((i) => i.id === g.rail);
-      const other = railUnder(mm, g.rail);
-      if (other) {
-        const len = other.upright ? other.h : other.w;
-        const along = snapMm((other.upright ? mm[1] - other.y : mm[0] - other.x) - g.grab, fine);
-        g.to = { rail: other.id, at: Math.round(Math.max(0, Math.min(Math.max(0, len - g.w), along)) * 10) / 10, name: `rail ${railNumber(page, other)}` };
+      const d = own ? stripDrop(g.rails, own, { along: g.grab, across: g.across }, g.w, mm, (v) => snapMm(v, fine)) : null;
+      if (d && "onto" in d) {
+        g.to = { page: d.onto.page, rail: d.onto.rail.id, at: d.at, name: d.onto.name, fits: d.fits };
         g.off = null;
-      } else if (own && clearOf(own, mm)) {
+      } else if (d) {
         g.to = null;
         g.off = [snapMm(mm[0] - g.start[0], fine), snapMm(mm[1] - g.start[1], fine)];
       } else {
@@ -2570,9 +2573,14 @@
       const rect = sectionPreview(g);
       editor.apply((p) => updateSection(p, editor.pageId, g.id, { rect }));
     } else if (g.kind === "stripslide" && g.to) {
-      // Dropped on another rail (v0.9 E461): moved there with its blocks, one edit, picked there.
+      // Dropped on another rail (v0.9 E461): moved there with its blocks, one edit, picked there; on another surface's
+      // (v0.9 E546), that surface worked on in place. Where it doesn't fit, it stays where it was, the op saying why.
       const to = g.to;
-      if (editor.apply((p) => void moveStripToRail(p, editor.pageId, g.rail, g.strip, to.rail, to.at))) editor.selection = [`strip:${to.rail}:${g.strip}`];
+      const there = to.page !== editor.pageId ? picture?.find((s) => s.page.id === to.page) : undefined;
+      if (editor.apply((p) => void moveStripToRail(p, editor.pageId, g.rail, g.strip, to.rail, to.at, to.page))) {
+        if (there) workOn(there);
+        editor.selection = [`strip:${to.rail}:${g.strip}`];
+      }
     } else if (g.kind === "stripslide" && g.off) {
       // Dropped clear of any rail (v0.9 E461): off, unplaced, its blocks kept till it's laid again, one edit.
       const strip = g.strip;
@@ -2824,9 +2832,19 @@
   }
 
   /** Pictures dropped on the sheet go where they're dropped (Annotate workbench). */
+  /** A view or a detail dragged from *Place views and details* (v0.9 E535), over a layout sheet. */
+  const takesFrame = () => (editor.placeDrag && page.ga?.view === "detail" && !page.surface ? editor.placeDrag : null);
   async function onDrop(e: DragEvent) {
     if (live) return;
     if (!isActive) editor.activateTile(tile);
+    // A row of *Place views and details* let go on a layout sheet (v0.9 E535): its frame there, as a click puts it.
+    const fr = takesFrame();
+    if (fr && frame) {
+      e.preventDefault();
+      editor.placeDrag = null;
+      placeFrameAt(fr, sheetToGa(frame, toUnits(e)));
+      return;
+    }
     // A part dragged from Draft's or Annotate's list is placed where it's let go (v0.9 E76).
     const d = takesPart();
     if (d) {
@@ -3468,7 +3486,7 @@
   ondblclick={onDblClick}
   ondragover={(e) => {
     if (!live && e.dataTransfer?.types.includes("Files")) e.preventDefault();
-    else if (!live && takesPart()) {
+    else if (!live && (takesPart() || takesFrame())) {
       e.preventDefault();
       if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
     }

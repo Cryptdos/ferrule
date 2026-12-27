@@ -178,6 +178,8 @@ export const KEYS = [
   { id: "grid-edit", on: ["grid"], key: "Enter", does: "edits" },
   { id: "grid-copy", on: ["grid"], key: "Ctrl+C, Ctrl+V", does: "copy and paste" },
   { id: "grid-duplicate", on: ["grid"], key: "Ctrl+D", does: "Duplicate ×n" },
+  // A tick box in a grid's cell (v0.9 E537): Space with it picked, as a box anywhere, or a click on it.
+  { id: "grid-tick", on: ["grid"], key: "Space", does: "ticks or unticks" },
   // Find and replace over the whole grid (v0.9 E510): its bar over the grid's top right; in a read-only grid, find.
   { id: "grid-find", on: ["grid"], key: "Ctrl+F", does: "find and replace" },
   { id: "grid-find-only", on: ["grid"], key: "Ctrl+F", does: "find" },
@@ -209,9 +211,10 @@ export type KeyId = (typeof KEYS)[number]["id"];
  * editable grid's: Enter edits, copy and paste, undo, and Duplicate ×n where it duplicates; a read-only one's: copy with
  * the column heads.
  */
-export function gridFootKeys(o: { readonly?: boolean; duplicate?: boolean } = {}): KeyRow[] {
-  // Find (and replace where it edits) on Ctrl+F, in every grid (v0.9 E510); its right-click menu last (v0.9 E528, E512).
-  const ids: string[] = o.readonly ? ["grid-copy-heads", "grid-find-only", "grid-menu"] : ["grid-edit", "grid-copy", "grid-undo", "grid-find", ...(o.duplicate ? ["grid-duplicate"] : []), "grid-menu"];
+export function gridFootKeys(o: { readonly?: boolean; duplicate?: boolean; ticks?: boolean } = {}): KeyRow[] {
+  // Find (and replace where it edits) on Ctrl+F, in every grid (v0.9 E510); its right-click menu last (v0.9 E528, E512);
+  // Space where it has tick boxes (v0.9 E537).
+  const ids: string[] = o.readonly ? ["grid-copy-heads", "grid-find-only", "grid-menu"] : ["grid-edit", ...(o.ticks ? ["grid-tick"] : []), "grid-copy", "grid-undo", "grid-find", ...(o.duplicate ? ["grid-duplicate"] : []), "grid-menu"];
   return ids.map((id) => (KEYS as readonly KeyRow[]).find((k) => k.id === id)).filter((k): k is KeyRow => !!k);
 }
 

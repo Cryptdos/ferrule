@@ -5,8 +5,9 @@
  * top above the backplate and the bottom below it. Each surface keeps its own datum: its place says only where its
  * picture sits on the canvas, in mm, so the surfaces line up.
  */
-import { doorOwner, gaFrame, panelFront, panelPlates, panelWall, plateCell, sideOwner } from "./ga";
+import { doorOwner, gaFrame, panelFront, panelPlates, panelWall, plateCell, railNumber, sideOwner } from "./ga";
 import type { GaItem, GaView, Page, Project } from "./model";
+import type { DropRail } from "./strips";
 
 /** The gap between two surfaces laid side by side, mm. */
 export const PANEL_GAP = 100;
@@ -164,4 +165,25 @@ export function levelAcross(project: Project, picture: PlacedSurface[], activeId
   if (!hits.length) return null;
   const xs = [mx, ...hits.map((h) => h.x)];
   return { y: my, x0: Math.min(...xs), x1: Math.max(...xs), ids: hits.map((h) => h.id) };
+}
+
+/**
+ * The rails a strip dragged on Panel's canvas may go onto (v0.9 E461; v0.9 E546): its surface's other rails, then those
+ * of every other surface on the canvas, each with what takes the dragged strip's surface's mm to its own (its picture's
+ * place less this one's, each from its own datum), named *rail 2*, or *rail 1 on Backplate C2*. Its surface's alone
+ * were offered (v0.9 E461), so a strip on a backplate with one rail could go to no other.
+ */
+export function dropRails(project: Project, page: Page, picture: PlacedSurface[] | null, not: string): DropRail[] {
+  const rails = (pg: Page) => (pg.gaItems ?? []).filter((r) => r.kind === "rail" && r.id !== not);
+  const out: DropRail[] = rails(page).map((rail) => ({ page: page.id, rail, off: [0, 0], name: `rail ${railNumber(page, rail)}` }));
+  const here = picture?.find((s) => s.page.id === page.id);
+  if (!picture || !here) return out;
+  const fh = gaFrame(project, page);
+  for (const s of picture) {
+    if (s.page.id === page.id) continue;
+    const fs = gaFrame(project, s.page);
+    const off: [number, number] = [here.x - fh.x0 - (s.x - fs.x0), here.y - (fh.y0 ?? 0) - (s.y - (fs.y0 ?? 0))];
+    for (const rail of rails(s.page)) out.push({ page: s.page.id, rail, off, name: `rail ${railNumber(s.page, rail)} on ${s.page.title}` });
+  }
+  return out;
 }

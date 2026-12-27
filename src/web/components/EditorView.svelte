@@ -45,6 +45,7 @@
   import CharsWindow from "./CharsWindow.svelte";
   import GaProps from "./GaProps.svelte";
   import PlacePartsDialog from "./PlacePartsDialog.svelte";
+  import PlaceViewsDialog from "./PlaceViewsDialog.svelte";
   import { builtExtent, placedStrips } from "../../core/strips";
   import { addLayoutSheet, closeUpGap, deleteGaItems, duplicateGaItems, nudgeGaItems, moveGaItems, rotateGaItems, slideStrip } from "../../core/ops";
   import { duplicable, rowGap } from "../../core/ga";
@@ -525,6 +526,14 @@
     if (tile) editor.closeTile(tile);
     else open[name] = !open[name];
   }
+  /**
+   * Panel's and Simulate's *3D…* (v0.9 E539): it opens on the whole panel, a rail framed from the Terminals window (its
+   * *3D…*, v0.9 E403) let go first, as *Reset view* lets it go; open, it closes as before.
+   */
+  function toggle3d() {
+    if (!open.view3d && !editor.windowTile("view3d")) editor.view3dFocus = null;
+    toggle("view3d");
+  }
 
   /**
    * Panel's *Terminals…* (v0.9 E400): the Terminals window on the rail picked (or the rail of a strip picked), else the
@@ -983,18 +992,18 @@
         <LabelButton icon="place" label="Place parts…" active={!!open.place} onclick={() => toggle("place")} title="Parts from the schematic not on the panel yet: pick one, then click where it goes" />
         <!-- The Terminals window (v0.9 E400): the picked rail's strips, else the first rail with one, as a table. -->
         <LabelButton icon="terminals" label="Terminals…" active={!!open.strips} onclick={openTerminals} title="A rail's terminal strips as a table, the one place they're edited, with the rail under it in 2D and 3D: the picked rail's, else the first with a strip" />
-        {#if editor.page.surface}
-          <!-- The surface's own (v0.9 E97): nothing opened them on the panel's canvas, where a surface has no row in Sheets. -->
-          <LabelButton icon="gear" label="Properties" active={gaSelected || editor.sheetSettings} onclick={() => (gaSelected || editor.sheetSettings ? closeProps() : ((editor.sheetSettings = true), editor.propsAsk++))} title="What's picked, or with nothing picked the surface itself: its size, its scale on paper, whether it's locked in place" />
-        {/if}
+        <!-- No *Properties* here (v0.9 E534, turning round v0.9 E97): picking a part, a rail or a strip opens its own; a
+             surface's size, doors and plate are the Panel window's, its generic sizes its Rules of thumb', a view's scale
+             chosen as it's placed, and its lock the padlock by its name. -->
         <!-- The panel's PDFs in one menu (v0.9 E427, ruled 25 Dec 2026, 08:45: one button, a drop-down, *Export*): its label
              plates (v0.8 E4), its layouts (v0.9 E1) and its build pack (v0.8 E383), each as its button did. -->
         <MenuButton icon="pdf" label="Export ▾" title={exporting ? "Exporting…" : "The panel's PDFs: its label plates, its layouts or its build pack"} items={EXPORTS} onpick={exportPick} />
       {/if}
       {#if editor.onLayoutSheet}
-        <!-- A Layout sheet (v0.9 E119): its details from here, its views from the browser's *Views*. -->
+        <!-- A Layout sheet (v0.9 E119): its views and its details from one window (v0.9 E535: *Place detail…* and the
+             browser's *Views* before). -->
         <span class="sep"></span>
-        <LabelButton icon="place" label="Place detail…" active={!!open.place} onclick={() => toggle("place")} title="Details of the panel not shown on a sheet yet: pick one, then click where it goes" />
+        <LabelButton icon="place" label="Place views and details…" active={!!open.place} onclick={() => toggle("place")} title="Views of the panel's surfaces and details of its parts: pick one to see it and its scale, then place it on this sheet" />
       {/if}
       {#if bench === "ga" && editor.page.surface}
         <!-- The panel's canvas (v0.9 E12): *Arrange as net* lays the surfaces out round each backplate, from the views' menu since v0.9 E429. -->
@@ -1098,7 +1107,7 @@
 {/if}
 <!-- *3D…* (v0.9 E18, E129): on the panel's canvas, and in Simulate. -->
 {#snippet button3d()}
-  <button class:active={!!open.view3d} onclick={() => toggle("view3d")} title="The panel in 3D, to look at: the walls see-through by a slider, the door shut or open. It follows the panel as you work, floating or in a tile beside it. Nothing is edited there">3D…</button>
+  <button class:active={!!open.view3d} onclick={toggle3d} title="The panel in 3D, to look at: the walls see-through by a slider, the door shut or open. It follows the panel as you work, floating or in a tile beside it. Nothing is edited there">3D…</button>
 {/snippet}
 
 {#snippet windowBody(name: string)}
@@ -1126,6 +1135,9 @@
     <TemplatesDialog {editor} onclose={() => toggle("templates")} />
   {:else if name === "schedules"}
     <SchedulesDialog {editor} bind:tab={schedulesTab} onclose={() => toggle("schedules")} />
+  {:else if name === "place" && editor.page.ga?.view === "detail" && !editor.page.surface}
+    <!-- On a layout sheet, its views and details (v0.9 E535); on the panel, Place parts. -->
+    <PlaceViewsDialog {editor} onclose={() => (toggle("place"), (editor.gaPlace = null))} />
   {:else if name === "place"}
     <PlacePartsDialog {editor} onclose={() => (toggle("place"), (editor.gaPlace = null))} />
   {:else if name === "project"}

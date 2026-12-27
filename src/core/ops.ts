@@ -96,8 +96,8 @@ import { generatedBlocks, numberGoes, putOn, runPlaces, takeOff, type NumberTarg
 import { TERM_FIGURES, grownLevels, impossible, termSize, type TermFiguresOwn } from "./termrules";
 import { clipOf, placeClip } from "./copy";
 import { frameSnapped, gaCandidates } from "./ga";
-import { DETAIL_ZOOMS, isAngle, TRUNKING_WIDTHS, duplicable, placeOnRail, railRow, railUnder, gaFrame, sheetToGa, allDetails, detailOf, detailSpace, doorCells, doorOwner, doorPanes, ENCL, paneName, paneRef, panelPlates, plateRect, wallName, gaSize, isWallView, freeHandlesOutOfLine, panelFront, panelWall, plateBehind, plateCell, plateNames, surfaceName, wallSize, fitScale, fitZoom, frameOf, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, isView, viewScales, GA_SCALES, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, fitEarthBar, doorDevicePart, handleSize, deviceById, syncButtonLamps, METER_FRONT, partDeviceSize, doorDeviceSize, withRailKit, DIN_RAIL_MM, onTrunking, gaItemName, wholeMm, isDoorView, isSideView, sideSize } from "./ga";
-import { panelDataJson, type PanelSet, type PanelDataRow } from "./annotations";
+import { DETAIL_ZOOMS, isAngle, TRUNKING_WIDTHS, duplicable, placeOnRail, railRow, railUnder, gaFrame, sheetToGa, allDetails, detailOf, detailSpace, doorCells, doorOwner, doorPanes, ENCL, paneName, paneRef, panelPlates, plateRect, wallName, gaSize, isWallView, freeHandlesOutOfLine, panelFront, panelWall, plateBehind, plateCell, plateNames, surfaceName, wallSize, fitScale, fitZoom, frameOf, nextDetailLetter, sheetTakes, syncDetailFrames, syncSurfaceScales, fitViewScale, viewTakes, isView, viewScales, GA_SCALES, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, fitEarthBar, doorDevicePart, handleSize, deviceById, syncButtonLamps, METER_FRONT, partDeviceSize, doorDeviceSize, withRailKit, DIN_RAIL_MM, onTrunking, gaItemName, wholeMm, isDoorView, isSideView, sideSize } from "./ga";
+import { panelDataJson, type PanelDataRow } from "./annotations";
 import { netPlaces } from "./panelview";
 import { descriptionTyped, followTag } from "./descfromtag";
 export { earthBarSize } from "./ga";
@@ -1225,6 +1225,8 @@ export function deletePage(project: Project, pageId: string): void {
   // A module view gone with its sheet: its shared commons go to the view with the next channel on them (v0.8 E85, E94).
   if (gone.elements.some((e) => e.symbol === "plant-view")) syncPlantViews(project);
   refreshConductors(project);
+  // A layout sheet gone with views on it: each surface's labels follow its first view now (v0.9 E534).
+  syncSurfaceScales(project);
 }
 
 export function renamePage(project: Project, pageId: string, title: string): void {
@@ -1267,6 +1269,8 @@ export function movePage(project: Project, pageId: string, toIndex: number): voi
   own.splice(i, 0, page);
   project.pages = page.surface ? [...other, ...own] : [...own, ...other];
   renumberPages(project);
+  // A surface's first view is in sheet order (v0.9 E534).
+  syncSurfaceScales(project);
 }
 
 /** Copy a page and everything on it, after the original. Tags are cleared on the copy. */
@@ -2880,7 +2884,7 @@ export function placeSurface(project: Project, pageId: string, x: number, y: num
   const page = getPage(project, pageId);
   if (!page.surface || !page.ga) throw new OpError("Only a surface of the panel is placed on its canvas");
   if (!Number.isFinite(x) || !Number.isFinite(y)) throw new OpError("A place is two numbers");
-  if (page.locked) throw new OpError(`${page.title || "That surface"} is locked in place: unlock it in its settings to move it`);
+  if (page.locked) throw new OpError(`${page.title || "That surface"} is locked in place: click the padlock by its name to unlock it`);
   page.place = { x: Math.round(x), y: Math.round(y) };
 }
 
@@ -3654,11 +3658,12 @@ function addGaItemAs(project: Project, pageId: string, item: Omit<GaItem, "id">)
   // A detail gets the next free letter; a frame shows one detail, once, at the largest scale that fits (design-v0.3 §6).
   if (it.kind === "detail") it.letter = nextDetailLetter(project);
   if (it.kind === "frame" && it.surface) {
-    // A view of a whole surface (v0.9 E1): on a layout sheet, at a layout scale or the surface's own (its start).
+    // A view of a whole surface (v0.9 E1): on a layout sheet, at a layout scale or the surface's own; with none given, the
+    // largest that fits, as a detail's is (v0.9 E534: its scale is chosen as it's placed; the surface's own before).
     const s = project.pages.find((p) => p.id === it.surface);
     if (!s?.surface || !s.ga) throw new OpError("A view shows one of the panel's surfaces");
     delete it.detail;
-    it.zoom = it.zoom && viewScales(s).some((n) => Math.abs(1 / n - it.zoom!) < 1e-9) ? it.zoom : 1 / s.ga.scale;
+    it.zoom = it.zoom && viewScales(s).some((n) => Math.abs(1 / n - it.zoom!) < 1e-9) ? it.zoom : 1 / fitViewScale(project, s, !!it.turned);
     const d = detailOf(project, it)!;
     it.w = (it.turned ? d.it.h : d.it.w) * it.zoom;
     it.h = (it.turned ? d.it.w : d.it.h) * it.zoom;
@@ -3683,6 +3688,8 @@ function addGaItemAs(project: Project, pageId: string, item: Omit<GaItem, "id">)
   page.gaItems.push(it);
   joinHandle(project, page, it);
   onFrameHoles(project, page, [it.id]);
+  // A surface's labels follow its first view (v0.9 E534).
+  if (isView(it)) syncSurfaceScales(project);
   return it;
 }
 
@@ -4452,6 +4459,8 @@ export function deleteGaItems(project: Project, pageId: string, ids: string[]): 
     const frames = new Set((pg.gaItems ?? []).filter((it) => it.kind === "frame" && it.detail && ids.includes(it.detail)).map((it) => it.id));
     if (frames.size) pg.gaItems = pg.gaItems!.filter((it) => !frames.has(it.id) && !(it.frame && frames.has(it.frame)));
   }
+  // A view gone, its surface's labels follow the view that's first now (v0.9 E534).
+  syncSurfaceScales(project);
 }
 
 /** Dimension points on items that have gone stay where they were. */
@@ -4466,13 +4475,11 @@ function detachDims(project: Project, gone: Set<string>): void {
 }
 
 /**
- * The panel's data or build notes set (v0.9 E14), in its Panel window: their rows, ticks, values and order, held once
- * on the project; every Panel data table showing them follows.
+ * The panel's data and build notes set (v0.9 E14; v0.9 E537, one grid), in its Panel window: their rows, each one value
+ * and its two ticks, and their order, held once on the project; every Panel data and Build notes table follows.
  */
-export function setPanelSet(project: Project, which: PanelSet, rows: PanelDataRow[]): void {
-  const json = panelDataJson(rows);
-  if (which === "build") project.buildNotes = json;
-  else project.panelData = json;
+export function setPanelData(project: Project, rows: PanelDataRow[]): void {
+  project.panelData = panelDataJson(rows);
 }
 
 /** Change a generic GA size for this project (null: back to the generic one). */
@@ -5568,17 +5575,21 @@ function liftStrip(project: Project, pageId: string, railId: string, strip: stri
 }
 
 /**
- * A strip dragged to another rail on its surface (v0.9 E461): moved there with its blocks and jumpers, from `at` along
- * it, kept on it as a slide is. Refused where that rail has a strip of its name already. Returns where it went.
+ * A strip dragged to another rail (v0.9 E461): moved there with its blocks and jumpers, from `at` along it, kept on it as
+ * a slide is; on its surface, or another surface's on Panel's canvas (`toPageId`, v0.9 E546). Refused where that rail
+ * has a strip of its name already, or is shorter than the strip (v0.9 E546: it hung off it). Returns where it went.
  */
-export function moveStripToRail(project: Project, pageId: string, railId: string, strip: string, toRailId: string, at: number): number {
-  if (toRailId === railId) return slideStrip(project, pageId, railId, strip, at);
-  const to = railOf(project, pageId, toRailId);
+export function moveStripToRail(project: Project, pageId: string, railId: string, strip: string, toRailId: string, at: number, toPageId = pageId): number {
+  if (toRailId === railId && toPageId === pageId) return slideStrip(project, pageId, railId, strip, at);
+  const to = railOf(project, toPageId, toRailId);
   if ((to.strips ?? []).some((s) => s.strip === strip)) throw new OpError(`${strip} is on that rail already`);
-  stripOnRail(project, pageId, railId, strip);
+  // Only where it fits (v0.9 E546): no longer than the rail it goes onto, else it stays where it was.
+  const w = builtExtent(stripBuilt(project, stripOnRail(project, pageId, railId, strip))).w;
+  const length = to.upright ? to.h : to.w;
+  if (w > length + 0.05) throw new OpError(`${strip} doesn't fit on that rail: it's ${Math.round(w)} mm long, the rail ${Math.round(length)} mm`);
   const rs = liftStrip(project, pageId, railId, strip);
   (to.strips ??= []).push(rs);
-  return slideStrip(project, pageId, toRailId, strip, at);
+  return slideStrip(project, toPageId, toRailId, strip, at);
 }
 
 /**

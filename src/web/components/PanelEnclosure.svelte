@@ -5,8 +5,8 @@
    * mounting frame, its gland plates and its rain canopy are set in Panel data's rows since v0.9 E457 (Panel data drives
    * the panel's configuration), as `ondata` opens it, and how far its backplates stand off since v0.9 E488.
    */
-  import { doorPanes, leafPairs, paneName, panelFront, panelPlates, plateCell, plateNames, wallName } from "../../core/ga";
-  import { addPlate, addWall, barePlaces, matchDoors, mergeDoors, mergePlates, removeDoor, removePlate, removeWall, resizePlate, setLockLeaf, splitDoor, splitPlate, updateDoor } from "../../core/ops";
+  import { doorPanes, leafPairs, paneName, panelFront, panelPlates, plateCell, plateNames, plateRect, wallName } from "../../core/ga";
+  import { addPlate, addWall, barePlaces, matchDoors, mergeDoors, mergePlates, removeDoor, removePlate, removeWall, resizePlate, setGaSettings, setLockLeaf, splitDoor, splitPlate, updateDoor } from "../../core/ops";
   import { SURFACE_TITLES } from "../../core/panel";
   import { type Cell, lineBetween, unionOf } from "../../core/tiling";
   import { BACKPLATE_OFF, type Project } from "../../core/model";
@@ -97,6 +97,13 @@
     picks = picks.filter((x) => x.startsWith("w:"));
   }
   const setSize = (way: "w" | "h", v: number) => one && act((p) => (one.kind === "door" ? updateDoor(p, front!.id, ...at(one), { [way]: v }) : resizePlate(p, id(one), { [way]: v })), [one.key]);
+  /**
+   * A backplate's own plate (v0.9 E534, from its surface's Properties, gone with Panel's button): inside its compartment,
+   * 25 mm in from each edge (inside its frame where it has one) unless typed over; positions are measured from its corner.
+   */
+  const plate = $derived(one?.kind === "plate" ? project.pages.find((p) => p.id === id(one)) : undefined);
+  const plateAt = $derived(plate?.ga ? plateRect(plate.ga, box) : undefined);
+  const setPlate = (size: { w: number; h: number } | null) => plate && one && act((p) => setGaSettings(p, plate.id, { plate: size }), [one.key]);
 </script>
 
 {#if box}
@@ -162,15 +169,30 @@
     </strong>
     {#if wall}<span class="dim">{box.d} deep, {Math.round(wall.to - wall.from)} {wall.upright ? "tall" : "long"}</span>
     {:else if on.length > 1}<span class="dim">{mergeable ? "next to each other" : "not one rectangle"}</span>{/if}
-    <span class="grow"></span>
-    {#if one && one.kind !== "bare"}
+  </div>
+  {#if one && one.kind !== "bare"}
+    <!-- What's picked set in one small grid (v0.9 E534, ruled 23:33 on mock-up 05's red box): a label at each row's left,
+         its W and H, a backplate's own plate under its compartment's with *25 mm in from the enclosure* beside it (from
+         the surface's Properties, which went with Panel's button), the buttons under them. -->
+    <div class="pgrid">
+      <span class="k">{one.kind === "door" ? "Door" : "Compartment"}</span>
       <label>W<input type="number" step="10" value={Math.round(one.cell.w)} disabled={Math.round(one.cell.w) === box.w} onchange={(e) => setSize("w", num(e.currentTarget.value))} title="Its width, mm: what's beside it takes or gives the room" /></label>
       <label>H<input type="number" step="10" value={Math.round(one.cell.h)} disabled={Math.round(one.cell.h) === box.h} onchange={(e) => setSize("h", num(e.currentTarget.value))} title="Its height, mm: what's above or below it takes or gives the room" /></label>
-    {/if}
-    {#if pane}
-      <label>Name<input class="name" placeholder={pane.label} value={pane.name ?? ""} onchange={(e) => act((p) => updateDoor(p, front!.id, pane.col, pane.row, { name: e.currentTarget.value }), [one!.key])} title="Its name, printed small at its top left" /></label>
-    {/if}
-  </div>
+      <span></span>
+      {#if plate && plateAt}
+        <span class="k" title="The backplate inside its compartment: positions and dimensions on it are measured from its top-left corner">Its plate</span>
+        <label>W<input type="number" step="5" value={plateAt.w} onchange={(e) => setPlate({ w: num(e.currentTarget.value), h: plateAt.h })} title="Its plate's width, mm: typed over, its own; empty, 25 mm in from the enclosure each side (inside its frame where it has one)" /></label>
+        <label>H<input type="number" step="5" value={plateAt.h} onchange={(e) => setPlate({ w: plateAt.w, h: num(e.currentTarget.value) })} title="Its plate's height, mm: typed over, its own; empty, 25 mm in from the enclosure top and foot (inside its frame where it has one)" /></label>
+        <button class="small" disabled={!plate.ga?.plate} onclick={() => setPlate(null)} title={plate.ga?.plate ? "Back to 25 mm in from each edge of the enclosure (inside its frame where it has one)" : "It's 25 mm in from each edge of the enclosure (inside its frame where it has one): type a size to make it its own"}>25 mm in from the enclosure</button>
+      {/if}
+      {#if pane}
+        <!-- What it's for said where it's typed (v0.9 E538, as drafted: *Name* alone left it to be guessed). -->
+        {@const nameHint = `Printed small at the door's top left, on Panel's canvas and on its layouts; its sheet's title and the build pack call the door by it. Empty, it's ${pane.label}, its place, and nothing's printed at its corner`}
+        <span class="k" title={nameHint}>Name on the drawing</span>
+        <input class="name wide" placeholder={pane.label} value={pane.name ?? ""} aria-label="Name on the drawing" onchange={(e) => act((p) => updateDoor(p, front!.id, pane.col, pane.row, { name: e.currentTarget.value }), [one!.key])} title={nameHint} />
+      {/if}
+    </div>
+  {/if}
   <div class="acts">
     {#if view === "backplate"}<button onclick={() => act(matchDoors)} title="A backplate behind each door, split along every door's edge in one go">Match the doors</button>{/if}
     {#if one?.kind === "bare"}
@@ -200,7 +222,7 @@
   <p class="hint">
     {#if wall}An internal wall is a surface with two faces on the panel's canvas, beside the right side, each taking rail, trunking and parts.
     {:else if view === "door"}Each door is its own piece of steel: a part belongs to the door its centre is on. Split and merged, nothing on it moves.
-    {:else}Split, each part goes to the backplate its centre is on, and Check says what's across the line. Merged, nothing moves: parts are measured from the merged plate.{/if}
+    {:else}{#if plate && plateAt}{one?.name}'s plate inside its {Math.round(one!.cell.w)} × {Math.round(one!.cell.h)} compartment: typed over, its own size; empty, 25 mm in all round. Its rails' fill is in Terminals and Check's info lines. {/if}Split, each part goes to the backplate its centre is on, and Check says what's across the line. Merged, nothing moves: parts are measured from the merged plate.{/if}
     {box.frame ? "Sizes are the overall ones, from the enclosure's sheet." : "Sizes are inside."} Made wider or taller, the panel grows at the right and the foot.
   </p>
 {/if}
@@ -235,21 +257,35 @@
     min-height: 32px;
     padding-top: 8px;
   }
-  .picked label {
+  /* What's picked in one small grid (v0.9 E534): a label, W, H and a button or nothing, a row each. */
+  .pgrid {
+    display: grid;
+    grid-template-columns: max-content max-content max-content minmax(0, max-content);
+    align-items: center;
+    gap: 6px 10px;
+    padding: 2px 10px 6px;
+  }
+  .pgrid .k {
+    font-size: 12px;
+    color: var(--text-2);
+  }
+  .pgrid label {
     display: flex;
     align-items: center;
     gap: 4px;
     font-size: 12px;
     color: var(--text-2);
   }
-  .picked input {
+  .pgrid input {
     width: 72px;
   }
-  .picked .name {
-    width: 110px;
+  .pgrid .name.wide {
+    grid-column: 2 / span 3;
+    width: 180px;
   }
-  .grow {
-    flex: 1;
+  .small {
+    font-size: 12px;
+    padding: 2px 8px;
   }
   .dim {
     color: var(--text-3);

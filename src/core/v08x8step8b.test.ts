@@ -1,7 +1,7 @@
 /** v0.8.x8 step 8b: build notes in the Panel data table (E150). */
 import { describe, expect, test } from "bun:test";
 import { buildKs01 } from "../bench/ks01";
-import { PANEL_DATA_ROWS, addPanelDataRow, movePanelDataRow, panelSet, panelDataJson } from "./annotations";
+import { PANEL_DATA_ROWS, addPanelDataRow, movePanelDataRow, panelData, panelDataJson } from "./annotations";
 import { newProject } from "./model";
 import { addElement } from "./ops";
 import { localGeometry } from "./symbols";
@@ -40,26 +40,29 @@ describe("E150: build rows", () => {
     ]);
     expect(build.some((r) => r.on)).toBe(false);
     const { p } = table();
-    expect(panelSet(p, "panel").filter((r) => r.on)).toHaveLength(11);
-    // The build notes (v0.9 E14) start with the build rows ticked, but the stand-off's (v0.9 E488: unticked to start).
-    expect(panelSet(p, "build").filter((r) => r.on).map((r) => r.name)).toEqual(build.filter((r) => r.key !== "standoff").map((r) => r.name));
+    expect(panelData(p).filter((r) => r.panel)).toHaveLength(11);
+    // The build notes (v0.9 E14) start with the build rows ticked, but the stand-off's (v0.9 E488: unticked to start);
+    // a tick each in one set of rows since v0.9 E537.
+    expect(panelData(p).filter((r) => r.build).map((r) => r.name)).toEqual(build.filter((r) => r.key !== "standoff").map((r) => r.name));
   });
 });
 
-// Moved on by v0.9 E14: the rows are the project's (its panel data and build notes), a table showing one of them.
-describe("E150: rows of your own, moved, and a heading (v0.9 E14: the panel's two sets)", () => {
+// Moved on by v0.9 E14: the rows are the project's (its panel data and build notes), a table showing one of them; and
+// by v0.9 E537: one set of rows, each ticked for either table.
+describe("E150: rows of your own, moved, and a heading (v0.9 E14: the panel's; v0.9 E537: one set, two ticks)", () => {
   test("a row of your own: named, valued, printed with the rest, deleted", () => {
     const { p, el } = table();
-    const rows = addPanelDataRow(panelSet(p, "panel"), "Cable glands").map((r) => (r.own ? { ...r, value: "Nylon, IP68" } : r));
+    const rows = addPanelDataRow(panelData(p), "Cable glands").map((r) => (r.own ? { ...r, value: "Nylon, IP68" } : r));
     p.panelData = panelDataJson(rows);
-    expect(panelSet(p, "panel").at(-1)).toMatchObject({ name: "Cable glands", value: "Nylon, IP68", on: true, own: true });
+    // Added ticked for both tables (v0.9 E537), as a row added was ticked for its own.
+    expect(panelData(p).at(-1)).toMatchObject({ name: "Cable glands", value: "Nylon, IP68", panel: true, build: true, own: true });
     expect(texts(p, el)).toContain("Cable glands");
-    p.panelData = panelDataJson(panelSet(p, "panel").filter((r) => !r.own));
+    p.panelData = panelDataJson(panelData(p).filter((r) => !r.own));
     expect(texts(p, el)).not.toContain("Cable glands");
   });
   test("any row moves up or down among the rest, and the table prints in that order", () => {
     const { p, el } = table();
-    let rows = addPanelDataRow(panelSet(p, "panel"), "First");
+    let rows = addPanelDataRow(panelData(p), "First");
     for (let i = 0; i < PANEL_DATA_ROWS.length; i++) rows = movePanelDataRow(rows, rows.at(-1)!.own ? rows.at(-1)!.key : rows.find((r) => r.own)!.key, -1);
     expect(rows[0]!.name).toBe("First");
     rows = movePanelDataRow(rows, "maker", -1);
@@ -76,14 +79,14 @@ describe("E150: rows of your own, moved, and a heading (v0.9 E14: the panel's tw
   });
   test("the project keeps its own; saved and opened again", () => {
     const { p } = table();
-    p.panelData = panelDataJson(addPanelDataRow(panelSet(p, "panel"), "Mine"));
+    p.panelData = panelDataJson(addPanelDataRow(panelData(p), "Mine"));
     const back = parseProject(JSON.parse(JSON.stringify(p)));
-    expect(panelSet(back, "panel").at(-1)!.name).toBe("Mine");
+    expect(panelData(back).at(-1)!.name).toBe("Mine");
   });
   test("KS-01: PANEL DATA as it starts, and BUILD NOTES with the build rows and one of its own", () => {
     const { project: ks, parts } = buildKs01(null);
-    expect(panelSet(ks, "panel").filter((r) => r.on).map((r) => r.key)).toEqual(PANEL_DATA_ROWS.filter((r) => r.on).map((r) => r.key));
-    const notes = panelSet(ks, "build").filter((r) => r.on);
+    expect(panelData(ks).filter((r) => r.panel).map((r) => r.key)).toEqual(PANEL_DATA_ROWS.filter((r) => r.on).map((r) => r.key));
+    const notes = panelData(ks).filter((r) => r.build);
     expect(notes.map((r) => r.name)).toEqual([...PANEL_DATA_ROWS.slice(24).filter((r) => r.key !== "standoff").map((r) => r.name), "Cable glands"]);
     expect(texts(ks, parts.buildNotes!)[0]).toBe("BUILD NOTES");
   });

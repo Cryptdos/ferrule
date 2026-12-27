@@ -2,9 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { buildDb01 } from "../bench/db01";
 import { buildKs01 } from "../bench/ks01";
-import { panelDataJson, panelSet, PANEL_DATA_ROWS } from "./annotations";
+import { panelDataJson, panelData, PANEL_DATA_ROWS } from "./annotations";
 import { FORMAT_VERSION } from "./model";
-import { setCanopy, setGlandPlates, setPanelFrame, setPanelSet, setPanelSize } from "./ops";
+import { setCanopy, setGlandPlates, setPanelFrame, setPanelData, setPanelSize } from "./ops";
 import { PANEL_SETTING_ROWS, panelRows, settingText } from "./panelrows";
 import { elementTexts } from "./tags";
 
@@ -21,7 +21,7 @@ describe("v0.9 E457: the enclosure set from Panel data", () => {
     expect([...PANEL_SETTING_ROWS]).toEqual(["enclosure", "frame", "glandPlate", "weather", "standoff"]);
     expect(PANEL_DATA_ROWS.findIndex((r) => r.key === "frame")).toBe(PANEL_DATA_ROWS.findIndex((r) => r.key === "mountPlate") + 1);
     const { project } = buildKs01(null);
-    const rows = panelRows(project, "panel");
+    const rows = panelRows(project);
     expect(row(rows, "enclosure").value).toBe("900 × 1040 × 250 mm");
     expect(row(rows, "enclosure").setting).toBe("enclosure");
     expect(row(rows, "frame").value).toBe("None");
@@ -34,8 +34,9 @@ describe("v0.9 E457: the enclosure set from Panel data", () => {
     setPanelSize(project, { w: 1000 });
     setPanelFrame(project, true);
     setCanopy(project, true);
+    // One set of rows since v0.9 E537, each table printing those ticked for it.
     for (const which of ["panel", "build"] as const) {
-      const rows = panelRows(project, which);
+      const rows = panelRows(project).map((r) => ({ ...r, [which]: true }));
       expect(row(rows, "enclosure").value).toBe("1000 × 1040 × 250 mm");
       expect(row(rows, "frame").value).toBe("Fitted");
       // A canopy puts the gland plates on the bottom, unless they're set (v0.9 E263).
@@ -47,13 +48,14 @@ describe("v0.9 E457: the enclosure set from Panel data", () => {
   });
   test("written back, a setting's row keeps only its own: the Enclosure's words after its size, nothing for the others", () => {
     const { project } = buildKs01(null);
-    const rows = panelRows(project, "panel").map((r) => (r.key === "enclosure" ? { ...r, rest: "steel" } : r.key === "weather" ? { ...r, value: "typed over" } : r));
-    setPanelSet(project, "panel", rows);
+    const rows = panelRows(project).map((r) => (r.key === "enclosure" ? { ...r, rest: "steel" } : r.key === "weather" ? { ...r, value: "typed over" } : r));
+    setPanelData(project, rows);
     const kept = JSON.parse(project.panelData!);
     expect(kept.enclosure.value).toBe("steel");
     expect(kept.weather.value).toBe("");
-    expect(row(panelRows(project, "panel"), "enclosure").value).toBe("900 × 1040 × 250 mm, steel");
-    expect(panelDataJson(panelSet(project, "panel"))).toContain('"enclosure":{"on":true,"value":"steel"}');
+    expect(row(panelRows(project), "enclosure").value).toBe("900 × 1040 × 250 mm, steel");
+    // Its two ticks with its one value (v0.9 E537): ticked for a Panel data table, not for Build notes, as it starts.
+    expect(panelDataJson(panelData(project))).toContain('"enclosure":{"panel":true,"build":false,"value":"steel"}');
   });
   test("a table on a sheet prints the panel's: DB-01's door its size from the panel, its words after it", () => {
     const { project } = buildDb01(null);
@@ -61,21 +63,20 @@ describe("v0.9 E457: the enclosure set from Panel data", () => {
     const t = elementTexts(el, project) as { rows?: string[][] };
     expect(t.rows!.find((r) => r[0] === "Enclosure")![1]).toBe("800 × 1200 × 400 mm, steel, grey");
   });
-  test("in the Panel window: the Enclosure row three sizes and its words, the others a drop-down, ticked or not", () => {
-    const w = web("PanelWindow.svelte");
-    expect(w).toContain("{@const rows = panelRows(editor.project, which)}");
-    expect(w).toContain("{#if r.setting && box}");
-    expect(w).toContain('onchange={(e) => editor.apply((p) => setPanelSize(p, { w: Number(e.currentTarget.value) }))}');
-    expect(w).toContain('<option value="">None</option><option value="on">Fitted</option>');
-    expect(w).toContain('<option value="">Auto ({autoGland === "top" ? "Top" : "Bottom"})</option><option value="top">Top</option><option value="bottom">Bottom</option>');
-    expect(w).toContain('<option value="">None</option><option value="canopy">Rain canopy</option>');
+  // Moved on by v0.9 E537: one grid, the Enclosure row's size typed in its value, the others picked from its list.
+  test("in the Panel window's grid: the Enclosure row its size and its words, the others a list, ticked or not", () => {
+    const g = web("PanelDataGrid.svelte");
+    expect(g).toContain("const list = panelValueChoices(editor.project, r);");
+    expect(g).toContain("for (const x of sets) rs = setPanelCell(p, rs, x.key, x.col as PanelCol, x.value);");
+    expect(web("PanelWindow.svelte")).toContain("<PanelDataGrid {editor} />");
   });
   test("Enclosure keeps its doors and backplates; what moved goes from it, with a way to Panel data", () => {
     const e = web("PanelEnclosure.svelte");
     // The stand-off too since v0.9 E488: a row of Panel data.
     for (const gone of ["setPanelSize(", "setPanelFrame(", "setCanopy(", "setGlandPlates(", "> Rain canopy</label>", "> Mounting frame</label>", "setStandoff("]) expect(e).not.toContain(gone);
     expect(e).toContain('<button class="link" onclick={ondata} title="Panel data, where the panel\'s size and its enclosure\'s extras are set">Panel data →</button>');
-    expect(web("PanelWindow.svelte")).toContain('<PanelEnclosure {editor} ondata={() => (picked = "panel")} />');
+    // Its one page since v0.9 E537.
+    expect(web("PanelWindow.svelte")).toContain('<PanelEnclosure {editor} ondata={() => (picked = "data")} />');
   });
   test("the file format moves: the rows keep less of their own (R42: nothing older is opened)", () => {
     expect(FORMAT_VERSION).toBeGreaterThanOrEqual(128);

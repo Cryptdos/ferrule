@@ -24,7 +24,7 @@ import { getAvoid } from "./avoid";
 export type Tool = "select" | "place" | "wire" | "section" | "cloud" | "polygon" | "stamp" | "ga-rail" | "ga-trunking" | "ga-dim" | "ga-label" | "ga-detail" | "ga-device" | "ga-pan" | "ga-earthbar" | "shot";
 export type SaveState = "saved" | "pending" | "saving" | "error";
 /** A part, a controller's modules or a detail picked up to place on a layout. */
-export type GaPlace = { refs: string[]; part?: "handle"; modules?: { id: string; w: number; h: number }[]; detail?: string; zoom?: number; turned?: true; w: number; h: number; label: string };
+export type GaPlace = { refs: string[]; part?: "handle"; modules?: { id: string; w: number; h: number }[]; detail?: string; /** A view of a whole surface (v0.9 E535). */ surface?: string; zoom?: number; turned?: true; w: number; h: number; label: string };
 
 const HISTORY_LIMIT = 200;
 const SAVE_DELAY_MS = 600;
@@ -306,6 +306,8 @@ export class Editor {
   /** What Ctrl and a click picks up next as it places (v0.8 E179): the next row of *Place parts* as it's shown, kept by
    *  the window while it's open; none at the end of the list or with the window closed. */
   placeNext: GaPlace | null = $state(null);
+  /** A view or a detail dragged from *Place views and details* (v0.9 E535): dropped on a layout sheet, its frame's put there. */
+  placeDrag: GaPlace | null = $state(null);
   /** The devices last placed on a layout sheet, in order (v0.8 E196, E197): what the next is offered against. */
   placedTrail: { pageId: string; ids: string[] } = $state({ pageId: "", ids: [] });
   /** How the Dimension tool measures: the gaps along a run, or each distance from the first point. */

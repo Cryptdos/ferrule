@@ -163,8 +163,10 @@ export const FORMAT = "ferrule";
  *     ticked or not (`flash`, v0.9 E476), where it had three forms (`cover`: a clip-on cover, a flash marker, a cover
  *     across a group).
  * 130: v0.9.x13 PR 7, a terminal's note for the builder (`params.builderNote`, v0.9 E484).
+ * 131: v0.9.x14 PR 5, the panel data and build notes as one set of rows (`panelData`, v0.9 E537): one value a row, its two
+ *     ticks (`panel`, `build`), and no `buildNotes`; a surface's scale its first view's on a sheet (v0.9 E534).
  */
-export const FORMAT_VERSION = 130;
+export const FORMAT_VERSION = 131;
 
 export type ParamValue = string | number | boolean;
 
@@ -1749,12 +1751,12 @@ export interface Project {
    */
   layoutRules?: { trunkingRoom?: number; spareRail?: number; /** *Mark-out spacing* (v0.9 E109), mm: marks nearer than this go on another pass. */ markSpacing?: number; /** *Door edge clearance* (v0.9 E96), mm (25): Check warns of anything nearer a door's edge. */ doorEdge?: number; /** *Door thickness* (v0.9 E127), mm (2): the door's sheet, in the 3D view. */ doorThickness?: number; /** The terminal table's figures (v0.9 E399), each typed over where it differs from Ferrule's. */ terminals?: TermFiguresOwn; };
   /**
-   * The panel data and the build notes (v0.9 E14), held once for the panel and set in its Panel window: each row's tick
-   * and value, rows of the drafter's own, and their order, as JSON (`panelDataOf`). A Panel data table on a sheet
-   * shows one of them. Unset, their rows as they start.
+   * The panel data and the build notes (v0.9 E14; v0.9 E537, one grid), held once for the panel and set in its Panel
+   * window: each row's one value and its two ticks (`panel`, `build`), rows of the drafter's own, and their order, as
+   * JSON (`panelData()`). A Panel data table on a sheet shows the rows ticked for it, a Build notes table those ticked for
+   * it (they each held their own, `buildNotes` apart). Unset, their rows as they start.
    */
   panelData?: string;
-  buildNotes?: string;
   /** Devices from the device table this project uses (copies of library entries, or its own). */
   devices?: ProjectDevice[];
   /** Each terminal strip's settings (v0.9 E405), by its name. Its blocks are on its rails (`GaItem.strips`). */

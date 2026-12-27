@@ -411,9 +411,10 @@ function columnsTable(columns: readonly { title: string; w: number }[], all: str
 
 /**
  * The Panel data table's rows: the assembly's ratings as a rating plate and
- * its documents give them, each with an example and whether a new table
- * draws it. Listed from knowledge of IEC 61439-1 (6.1, 6.2), not from a copy.
- * Ferrule fills in none of it and checks none of it.
+ * its documents give them, each with an example and whether it starts ticked
+ * for a Panel data table (`on`; the build rows start ticked for a Build notes
+ * table, v0.8 E150). Listed from knowledge of IEC 61439-1 (6.1, 6.2), not from
+ * a copy. Ferrule fills in none of it and checks none of it.
  */
 export const PANEL_DATA_ROWS: { key: string; name: string; example: string; on: boolean }[] = [
   { key: "maker", name: "Manufacturer", example: "", on: true },
@@ -463,13 +464,20 @@ export const PANEL_DATA_ROWS: { key: string; name: string; example: string; on: 
   { key: "liftingEyes", name: "Lifting eyes", example: "", on: false },
 ];
 
-/** A Panel data row as set on a table: one of `PANEL_DATA_ROWS`, or a row of the drafter's own (v0.8 E150). */
+/**
+ * A row of the panel's data and build notes (v0.9 E537): one of `PANEL_DATA_ROWS`, or a row of the drafter's own (v0.8
+ * E150). One value a row, and two ticks, one for each table on a sheet that can show it, so the two never say different
+ * things (each set held its own values, v0.9 E14).
+ */
 export interface PanelDataRow {
   /** A built-in row's key, or `own:<id>`. */
   key: string;
   name: string;
   example: string;
-  on: boolean;
+  /** Ticked, a Panel data table on a sheet shows it. */
+  panel: boolean;
+  /** Ticked, a Build notes table on a sheet shows it. */
+  build: boolean;
   value: string;
   /** A row of the drafter's own: its name typed, and deleted as it was added. */
   own?: true;
@@ -481,22 +489,35 @@ export interface PanelDataRow {
   rest?: string;
 }
 
-/** The panel data's or the build notes' rows (v0.9 E14), from their JSON (as `panelDataJson` writes it). */
-function panelDataOf(json: string, starts?: (r: (typeof PANEL_DATA_ROWS)[number], i: number) => boolean): PanelDataRow[] {
+/** Which of the two tables a Panel data table on a sheet is (v0.9 E14): its rows are those ticked for it (v0.9 E537). */
+export type PanelSet = "panel" | "build";
+export const PANEL_SET_HEADINGS: Record<PanelSet, string> = { panel: "PANEL DATA", build: "BUILD NOTES" };
+/** Where the build rows start among the panel data's (v0.8 E150): the build notes tick these to start. */
+const BUILD_FROM = PANEL_DATA_ROWS.findIndex((r) => r.key === "encMaterial");
+/** Whether a built-in row starts ticked for a table: the panel data's usual rows; the build rows, but the stand-off (v0.9 E488). */
+const startsOn = (r: (typeof PANEL_DATA_ROWS)[number], i: number, which: PanelSet): boolean => (which === "panel" ? r.on : i >= BUILD_FROM && r.key !== "standoff");
+
+/**
+ * The panel's data and build notes (v0.9 E537, one grid; v0.9 E14, held once on the project): its rows from their JSON (as
+ * `panelDataJson` writes it), as set, or as they start: the panel data's usual rows ticked for a Panel data table, the
+ * build rows, from the enclosure's material on, for a Build notes table.
+ */
+export function panelData(project: Pick<Project, "panelData">): PanelDataRow[] {
   let set: Record<string, unknown> = {};
   try {
-    const raw = JSON.parse(json || "{}") as unknown;
+    const raw = JSON.parse(project.panelData || "{}") as unknown;
     if (raw && typeof raw === "object" && !Array.isArray(raw)) set = raw as typeof set;
   } catch {
     /* none set */
   }
+  const tick = (s: { panel?: unknown; build?: unknown }, which: PanelSet, start: boolean) => (typeof s[which] === "boolean" ? (s[which] as boolean) : start);
   const built: PanelDataRow[] = PANEL_DATA_ROWS.map((r, i) => {
-    const s = (set[r.key] ?? {}) as { on?: unknown; value?: unknown };
-    return { ...r, on: typeof s.on === "boolean" ? s.on : starts ? starts(r, i) : r.on, value: typeof s.value === "string" ? s.value : "" };
+    const s = (set[r.key] ?? {}) as { panel?: unknown; build?: unknown; value?: unknown };
+    return { key: r.key, name: r.name, example: r.example, panel: tick(s, "panel", startsOn(r, i, "panel")), build: tick(s, "build", startsOn(r, i, "build")), value: typeof s.value === "string" ? s.value : "" };
   });
   const own: PanelDataRow[] = (Array.isArray(set._own) ? set._own : [])
-    .filter((o): o is { id: string; name?: unknown; value?: unknown; on?: unknown } => !!o && typeof o === "object" && typeof (o as { id?: unknown }).id === "string")
-    .map((o) => ({ key: `own:${o.id}`, name: typeof o.name === "string" ? o.name : "", example: "", on: o.on !== false, value: typeof o.value === "string" ? o.value : "", own: true as const }));
+    .filter((o): o is { id: string; name?: unknown; value?: unknown; panel?: unknown; build?: unknown } => !!o && typeof o === "object" && typeof (o as { id?: unknown }).id === "string")
+    .map((o) => ({ key: `own:${o.id}`, name: typeof o.name === "string" ? o.name : "", example: "", panel: tick(o, "panel", true), build: tick(o, "build", true), value: typeof o.value === "string" ? o.value : "", own: true as const }));
   const all = [...built, ...own];
   const order = Array.isArray(set._order) ? (set._order as unknown[]).filter((k): k is string => typeof k === "string" && all.some((r) => r.key === k)) : [];
   if (!order.length) return all;
@@ -510,39 +531,28 @@ function panelDataOf(json: string, starts?: (r: (typeof PANEL_DATA_ROWS)[number]
   return out;
 }
 
-/** A Panel data table's rows written back (v0.8 E150): each built-in row's tick and value, its own rows, the order. */
+/** The rows written back (v0.8 E150; v0.9 E537): each built-in row's value and its two ticks, its own rows, the order. */
 export function panelDataJson(rows: PanelDataRow[]): string {
   const out: Record<string, unknown> = {};
-  // A row that's a panel setting keeps only what's its own (v0.9 E457): its tick, and what follows the Enclosure's size.
-  for (const r of rows) if (!r.own) out[r.key] = { on: r.on, value: r.setting ? (r.rest ?? "") : r.value };
-  const own = rows.filter((r) => r.own).map((r) => ({ id: r.key.slice(4), name: r.name, value: r.value, ...(r.on ? {} : { on: false }) }));
+  // A row that's a panel setting keeps only what's its own (v0.9 E457): its ticks, and what follows the Enclosure's size.
+  for (const r of rows) if (!r.own) out[r.key] = { panel: r.panel, build: r.build, value: r.setting ? (r.rest ?? "") : r.value };
+  const own = rows.filter((r) => r.own).map((r) => ({ id: r.key.slice(4), name: r.name, value: r.value, panel: r.panel, build: r.build }));
   if (own.length) out._own = own;
   out._order = rows.map((r) => r.key);
   return JSON.stringify(out);
 }
 
-/** Which of the panel's two sets a Panel data table shows (v0.9 E14). */
-export type PanelSet = "panel" | "build";
-export const PANEL_SET_HEADINGS: Record<PanelSet, string> = { panel: "PANEL DATA", build: "BUILD NOTES" };
-/** Where the build rows start among the panel data's (v0.8 E150): the build notes tick these to start. */
-const BUILD_FROM = PANEL_DATA_ROWS.findIndex((r) => r.key === "encMaterial");
-
 /**
- * The panel's data or build notes (v0.9 E14), held once on the project: its rows as set, or as they start (the panel
- * data with its usual rows ticked; the build notes with the build rows, from the enclosure's material on).
+ * A row of the drafter's own added at the end (v0.8 E150), ticked as a row added was (v0.9 E537: for both tables, each
+ * unticked in its column where it isn't wanted).
  */
-export function panelSet(project: Pick<Project, "panelData" | "buildNotes">, which: PanelSet): PanelDataRow[] {
-  return which === "build" ? panelDataOf(project.buildNotes ?? "", (r, i) => i >= BUILD_FROM && r.key !== "standoff") : panelDataOf(project.panelData ?? "");
-}
-
-/** A row of the drafter's own added to a table's rows, at the end, ticked (v0.8 E150). */
 export function addPanelDataRow(rows: PanelDataRow[], name = ""): PanelDataRow[] {
   let n = 1;
   while (rows.some((r) => r.key === `own:r${n}`)) n++;
-  return [...rows, { key: `own:r${n}`, name, example: "", on: true, value: "", own: true }];
+  return [...rows, { key: `own:r${n}`, name, example: "", panel: true, build: true, value: "", own: true }];
 }
 
-/** A row moved up (-1) or down (1) among a table's rows (v0.8 E150). */
+/** A row moved up (-1) or down (1) among the rows (v0.8 E150), both tables printing in that order. */
 export function movePanelDataRow(rows: PanelDataRow[], key: string, by: -1 | 1): PanelDataRow[] {
   const i = rows.findIndex((r) => r.key === key);
   const j = i + by;

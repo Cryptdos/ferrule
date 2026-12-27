@@ -1158,8 +1158,8 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   const legends = addGaItem(p, door.id, { kind: "detail", x: grid.x0 - 10, y: grid.y0 - 10, w: grid.cols * grid.dx + 10, h: rows * grid.dy + 10, text: "Legend plates" });
   const handle = gaCandidates(p, (el) => el.tag).find((c) => c.part === "handle");
   if (handle) addGaItem(p, door.id, { kind: "device", x: 880, y: 1450, w: handle.w, h: handle.h, refs: handle.refs, part: "handle" });
-  // The panel data, held once on the project (v0.9 E14), shown by a Panel data table on the door's layout sheet where
-  // the surface had it beside the door.
+  // The panel data, held once on the project (v0.9 E14; one value a row and its two ticks, v0.9 E537), shown by a Panel
+  // data table on the door's layout sheet where the surface had it beside the door.
   p.panelData = JSON.stringify({
     maker: { value: "Example Controls Ltd" },
     type: { value: "CP-02" },
@@ -1171,7 +1171,7 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
     icw: { value: "6 kA 1 s" },
     scpd: { value: "By others, upstream" },
     ip: { value: "IP54" },
-    form: { on: true, value: "Form 1" },
+    form: { panel: true, value: "Form 1" },
     // Its size is the panel's since v0.9 E457, printed from it (1000 × 1800 × 400 mm): the row keeps what follows it.
     enclosure: { value: "steel, RAL 7035" },
   });

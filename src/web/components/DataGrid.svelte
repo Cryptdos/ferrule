@@ -30,6 +30,12 @@
     dead?: boolean;
     /** A fixed tag or wire number (v0.9 E507): a small flag before its words, drawn as the app's marks are. */
     fixed?: boolean;
+    /**
+     * A tick box (v0.9 E537), its `text` *Yes* or *No* (copied, sorted and filtered so): a click on its box, or Space or
+     * Enter with its cell picked, sets it to the other through `oncommit` (several picked in its column, `oncommitmany`).
+     * Typing doesn't edit it.
+     */
+    tick?: boolean;
   }
   /** A row: its cells by column, its number, Check's mark at its end; a set's row folds open (v0.9 E420). */
   export interface GRow {
@@ -510,8 +516,41 @@
   function focusGrid() {
     void tick().then(() => box?.focus({ preventScroll: true }));
   }
+  /** The picked cell is a tick box (v0.9 E537). */
+  function tickAt(): boolean {
+    const l = at ? nav[at.i] : undefined;
+    const c = at ? cols[at.c]?.key : undefined;
+    return !!l && l.kind === "row" && !!c && l.r.cells[c]?.tick !== undefined;
+  }
+  /**
+   * The picked tick box set to the other (v0.9 E537), and every tick box picked in its column with it, to the same: as
+   * one change, through the owner's `oncommit` or `oncommitmany`, *Yes* or *No*.
+   */
+  function flipTick(): boolean {
+    if (!at || readonly || !tickAt()) return false;
+    const l = nav[at.i] as Extract<Line, { kind: "row" }>;
+    const c = cols[at.c]!.key;
+    if (!canEdit(l, c)) return false;
+    const value = l.r.cells[c]!.tick ? "No" : "Yes";
+    const col = at.c;
+    const many = nav.filter((x, i): x is Extract<Line, { kind: "row" }> => x.kind === "row" && ranges.some((r) => i >= r.i0 && i <= r.i1 && col >= r.c0 && col <= r.c1) && editable(x.r, c) && x.r.cells[c]?.tick !== undefined).map((x) => x.r);
+    clearCopied();
+    if (many.length > 1 && oncommitmany) oncommitmany(many, c, value);
+    else oncommit?.(l.r, c, value);
+    return true;
+  }
+  /** A click on a tick box's box (v0.9 E537): its cell picked, as a press picks it, then ticked or unticked. */
+  function tickClick(e: MouseEvent, i: number, c: number) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!at || at.i !== i || at.c !== c) pick(i, c);
+    flipTick();
+    focusGrid();
+  }
   async function startEdit(first?: string) {
     if (!at) return;
+    // A tick box isn't typed in (v0.9 E537): Enter, F2 or a double-click ticks or unticks it.
+    if (tickAt()) return void flipTick();
     const l = nav[at.i];
     const c = cols[at.c]?.key;
     if (!canEdit(l, c)) return;
@@ -834,9 +873,13 @@
         }
         return;
       default:
-        // Typing starts an edit, as in a spreadsheet.
+        // Typing starts an edit, as in a spreadsheet; a tick box takes Space alone (v0.9 E537).
         if (at && !readonly && e.key.length === 1 && !e.repeat) {
           e.preventDefault();
+          if (tickAt()) {
+            if (e.key === " ") flipTick();
+            return;
+          }
           void startEdit(e.key);
         }
     }
@@ -964,6 +1007,7 @@
                     class:faint={cell.faint}
                     class:wrong={!!cell.wrong}
                     class:ro={!canEdit(l, c.key)}
+                    class:tickc={cell.tick !== undefined}
                     title={cell.title ?? ""}
                     onpointerdown={(e) => down(e, l.i, ci)}
                     onpointerenter={() => enter(l.i, ci)}
@@ -993,7 +1037,8 @@
                       {/if}
                     {:else}
                       {#if ci === 0 && l.r.fold}<button class="rfold" onclick={(e) => (e.stopPropagation(), onrowfold?.(l.r))} onpointerdown={(e) => e.stopPropagation()} aria-label={l.r.fold.open ? "Fold its rows away" : "Open it, a row each"} title={l.r.fold.open ? "Fold its rows away" : "Open it: a row each"}>{l.r.fold.open ? "▾" : "▸"}</button>{/if}
-                      {#if cell.chip}<span class="chip" class:dashed={cell.chip.dashed} title={cell.chip.title ?? ""}>{cell.chip.text}</span>
+                      {#if cell.tick !== undefined}<input type="checkbox" class="tk" checked={cell.tick} disabled={!canEdit(l, c.key)} tabindex="-1" aria-label="{c.label}: {l.r.cells[cols[0]!.key]?.text ?? ''}" onclick={(e) => tickClick(e, l.i, ci)} ondblclick={(e) => e.stopPropagation()} />
+                      {:else if cell.chip}<span class="chip" class:dashed={cell.chip.dashed} title={cell.chip.title ?? ""}>{cell.chip.text}</span>
                       {:else if cell.badge && IO.has(cell.badge) && !cell.wrong}<TypeBadge type={cell.badge as "DI"} />
                       {:else if cell.swatch}<span class="t sw"><Swatch code={cell.swatch} /> {cell.text}</span>
                       {:else}{#if cell.fixed}<span class="fixflag" title="Fixed: Renumber leaves it" aria-label="Fixed"><Icon name="flag" size={11} /></span>{/if}<span class="t">{cell.text}</span>{/if}
@@ -1212,6 +1257,18 @@
   }
   td.cell.grey {
     color: var(--text-3);
+  }
+  /* A tick box (v0.9 E537): its box in the middle of its cell. */
+  td.cell.tickc {
+    text-align: center;
+  }
+  .tk {
+    margin: 0;
+    vertical-align: middle;
+    cursor: pointer;
+  }
+  .tk:disabled {
+    cursor: default;
   }
   td.cell.strong {
     font-weight: 600;

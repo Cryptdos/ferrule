@@ -228,7 +228,6 @@ export function parseProject(input: unknown): Project {
   }
   // The panel data and build notes (v0.9 E14), as JSON strings.
   if (typeof input.panelData === "string" && input.panelData) project.panelData = input.panelData;
-  if (typeof input.buildNotes === "string" && input.buildNotes) project.buildNotes = input.buildNotes;
   if (isObj(input.gaSizes)) {
     project.gaSizes = {};
     for (const [k, v] of Object.entries(input.gaSizes)) {

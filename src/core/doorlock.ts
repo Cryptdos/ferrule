@@ -4,7 +4,7 @@
  * from this list or typed. One on the list is drawn on the lock in 3D; anything else is a plain round lock. Generic: no
  * maker's key or name (R45).
  */
-import { panelSet } from "./annotations";
+import { panelData } from "./annotations";
 import { TONE } from "./models3d";
 import type { Project } from "./model";
 import { box, prism, round, type Solid } from "./solids";
@@ -40,14 +40,8 @@ export const LOCK_KEYS: { name: string; shape: Shape }[] = [
 const plain = (s: string) => s.toLowerCase().replace(/[x×]/g, "x").replace(/,/g, "").replace(/\s+/g, " ").trim();
 /** The key on the list that's named, however it's typed; none for anything else. */
 export const lockKey = (name: string): Shape | undefined => (name.trim() ? LOCK_KEYS.find((k) => plain(k.name) === plain(name))?.shape : undefined);
-/** What the panel says its locks take: its panel data's *Lock*, else its build notes'. */
-export const lockSaid = (project: Pick<Project, "panelData" | "buildNotes">): string => {
-  for (const set of ["panel", "build"] as const) {
-    const v = panelSet(project, set).find((r) => r.key === "lock")?.value.trim();
-    if (v) return v;
-  }
-  return "";
-};
+/** What the panel says its locks take: its *Lock* row's one value (v0.9 E537; the panel data's, else the build notes', before). */
+export const lockSaid = (project: Pick<Project, "panelData">): string => panelData(project).find((r) => r.key === "lock")?.value.trim() ?? "";
 
 const ring = (n: number, r: number, from = 0): [number, number][] => Array.from({ length: n }, (_, i) => [r * Math.sin(((i + from) * 2 * Math.PI) / n), -r * Math.cos(((i + from) * 2 * Math.PI) / n)]);
 /** The lock as it's seen on the door, its middle at `x`, `y`, on its face at `z` 0: its bezel, its barrel, and in it what its key fits. */

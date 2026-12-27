@@ -15,30 +15,19 @@
   import { applyPlacedStripRow, placedStripRows } from "../../core/termpage";
   import { moduleTypeName } from "../../core/modules";
   import { FIXING_NAMES, PLATE_COLOURS, PLATE_HOLE_MM, PLATE_SYMBOLS, plateColours, plateFixing, type PlateArrow, type PlateColour } from "../../core/plates";
-  import { lockSurface, setHandleFree, setTrunkingWidth, setTrunkingDepth, deleteGaItems, rotateGaItems, setDevices, setGaSettings, setGaSize, setGenericShape, setLayoutRules, setPocketPaper, updateGaItem, updateElementAnywhere, takeEarthBarDevice } from "../../core/ops";
+  import { setHandleFree, setTrunkingWidth, setTrunkingDepth, deleteGaItems, rotateGaItems, setDevices, setGenericShape, setPocketPaper, updateGaItem, updateElementAnywhere, takeEarthBarDevice } from "../../core/ops";
   import { earthBarDiffers, earthBarDriven } from "../../core/drives";
   import {
-    GA_SCALES,
     VIEW_NAMES,
     isWallView,
     gaItemDevice,
     partDevice,
-    plateRect,
-    doorLeaves,
-    doorPanes,
-    doorOwner,
-    paneName,
-    sheetPanes,
-    fitScale,
     gaFrame,
-    gaSizes,
-    layoutRules,
     gaSize,
     isDoorDevice,
     railFill,
     DIN_RAIL_MM,
     railNumber,
-    sheetLeaves,
     suitsKey,
     DETAIL_ZOOMS,
     placedAs,
@@ -55,7 +44,7 @@
     fitZoom,
     plateTag,
   } from "../../core/ga";
-  import type { DoorLegend, GaItem, GaView, Project, TextPlace } from "../../core/model";
+  import type { DoorLegend, GaItem, Project, TextPlace } from "../../core/model";
   import { earthPointsLine } from "../../core/checks";
   import { clockText, handleAngles, throughPage, deviceCutout, doorDevicePart, doorDeviceSize, partDeviceSize, earthBarPitch, earthBarSize, handleTie, hasDoorHandle, placedParts, TRUNKING_WIDTHS, trunkingSize } from "../../core/ga";
   import { DOOR_LEGENDS, EARTH_BAR_THREADS, EARTH_BAR_WAYS, GENERIC_SHAPES, SHAPE_NAMES, type GenericShape } from "../../core/model";
@@ -82,30 +71,12 @@
     return m ? (placedStrips(editor.project, ip).find((q) => q.rail.id === m[1] && q.rs.strip === m[2]) ?? null) : null;
   });
   const byId = $derived(new Map(editor.project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, { e, pg }]))));
-  const sizes = $derived(gaSizes(editor.project));
-  let showSizes = $state(false);
 
 
   // Its library device's pictures, once the library's been opened (v0.8 E114: a project reads nothing from it before).
   const useLib = $derived(editor.project.useDeviceLibrary !== false);
-  const num = (v: string) => Number(v);
 
-  // The sheet: its view, its door (one or two leaves, or another sheet's door) and what it shows.
-  const owner = $derived(page.ga ? doorOwner(editor.project, page) : null);
-  const ownDoor = $derived(!!owner && owner.id === page.id);
-  const leaves = $derived(owner ? doorLeaves(owner) : []);
-  // A modular door (v0.4.x M13).
-  const modular = $derived(!!owner?.ga?.doors?.length);
-  const panes = $derived(owner ? sheetPanes(editor.project, owner) : []);
   const frame = $derived(page.ga ? gaFrame(editor.project, page) : null);
-  const fits = $derived(frame ? fitScale(frame.w, frame.h) : 1);
-  /** Which way a wall is seen, and where the panel's front is on it (v0.9 E4, E150). */
-  const WALL_SEEN: Partial<Record<GaView, string>> = {
-    "side-left": "Seen from outside, the front of the panel is at its right.",
-    "side-right": "Seen from outside, the front of the panel is at its left.",
-    top: "Seen from above, the front of the panel is at its foot.",
-    bottom: "Seen from below, the front of the panel is at its head.",
-  };
   const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0);
 
   // ---------------------------------------------------------------------------------------------------------------------
@@ -694,117 +665,17 @@
     <!-- What they have in common (v0.9 E414, 18:05), (mixed) where they differ, set on every one. -->
     {#if manyGaRows.length}<div class="gagrid"><PropGrid rows={manyGaRows} onchange={gaChangeMany} onlink={gaLinkMany} label="What they have in common" /></div>{/if}
   {:else}
+    <!-- Nothing picked (v0.9 E534, turning round v0.9 E97's surface settings, Panel's *Properties* gone): a surface's size,
+         doors and plate are the Panel window's, its generic sizes its Rules of thumb', a view's scale is chosen as it's
+         placed, its lock is the padlock by its name and its rails' fill Terminals' and Check's. -->
     <h3>{page.surface ? page.title || VIEW_NAMES[page.ga.view] : VIEW_NAMES[page.ga.view]}</h3>
-    <div class="grid">
-      {#if page.ga.view !== "detail"}
-      <!-- A surface is at 1 to 1 on the panel's canvas (v0.9 E12): its scale is its notes' and the views' of it on sheets. -->
-      <label title={page.surface ? "On the panel's canvas it's at 1 to 1. Its notes are laid out at this scale, and a view of it on a sheet starts at it" : undefined}>
-        {page.surface ? "Scale on paper" : "Scale"}
-        <span class="scale">
-          1:<input
-            type="number"
-            min="0.5"
-            step="0.5"
-            list="ferrule-ga-scales"
-            value={page.ga.scale}
-            onchange={(e) => editor.apply((p) => setGaSettings(p, editor.pageId, { scale: num(e.currentTarget.value) }))}
-          />
-          <button title="The largest that fits the sheet: 1:{fits}" onclick={() => editor.apply((p) => setGaSettings(p, editor.pageId, { scale: fits }))}>Fit</button>
-        </span>
-        <datalist id="ferrule-ga-scales">{#each GA_SCALES as s (s)}<option value={s}></option>{/each}</datalist>
-      </label>
-      {/if}
-    </div>
-    {#if page.surface}
-      <!-- On the panel's canvas (v0.9 E12): locked, it isn't moved by accident; its parts are still edited. -->
-      <label class="tick"><input type="checkbox" checked={!!page.locked} onchange={(e) => editor.apply((p) => lockSurface(p, editor.pageId, e.currentTarget.checked))} /> Locked in place</label>
-    {/if}
     {#if page.ga.view === "detail"}
-      <p class="hint">Annotations, and views and details of the panel, each at its own scale.</p>
+      <p class="hint">Annotations, and views and details of the panel, each at its own scale: <em>Place views and details…</em> on Annotate's bar.</p>
     {:else}
       <!-- Its size is the panel's (v0.9 E14, E85), set in the Panel window. -->
       {@const size = gaSize(editor.project, page)}
-      <p class="hint">
-        {size.w} × {size.h} mm{page.ga.view === "backplate" ? `, its ${page.ga.at ? "compartment" : "enclosure"}${page.ga.enclosure.d ? `, ${page.ga.enclosure.d} deep` : ""}` : isWallView(page.ga.view) ? ", worked out from the panel's" : ""}: set in the Panel window.
-        {#if WALL_SEEN[page.ga.view]}{WALL_SEEN[page.ga.view]}{:else if page.ga.view === "wall"}Seen from the compartment it faces.{/if}
-      </p>
-    {/if}
-    {#if ownDoor}
-      <!-- Its doors are set out in the Panel window, drawn (v0.9 E90). -->
-      <p class="hint">{panes.length === 1 ? `One door, hinged on the ${panes[0]!.hinge}` : `${panes.length} doors`}: split, merged and hinged in the Panel window.</p>
-    {/if}
-    {#if owner && modular}
-      <label>
-        Shows
-        <select
-          value={page.ga.pane ? page.ga.pane.join(":") : ""}
-          onchange={(e) => {
-            const v = e.currentTarget.value;
-            editor.apply((p) => setGaSettings(p, editor.pageId, { pane: v ? (v.split(":").map(Number) as [number, number]) : null, leaf: null }));
-          }}
-        >
-          <option value="">The whole door</option>
-          {#each panes as pn (pn.col + ":" + pn.row)}<option value="{pn.col}:{pn.row}">{paneName(pn)}{pn.name ? ` (${pn.label})` : ""}</option>{/each}
-        </select>
-      </label>
-    {:else if owner && leaves.length > 1}
-      <label>
-        Shows
-        <select
-          value={page.ga.leaf === undefined ? "" : String(page.ga.leaf)}
-          onchange={(e) => {
-            const v = e.currentTarget.value;
-            editor.apply((p) => setGaSettings(p, editor.pageId, { leaf: v === "" ? null : (Number(v) as 0 | 1) }));
-          }}
-        >
-          <option value="">Both leaves, side by side</option>
-          <option value="0">The left leaf (from the front)</option>
-          <option value="1">The right leaf (from the front)</option>
-        </select>
-      </label>
-    {/if}
-    {#if page.ga.view === "backplate"}
-      <!-- The plate inside the enclosure (v0.5 A58): 25 mm in from each edge unless typed over; positions are measured from its corner. -->
-      {@const pr = plateRect(page.ga, editor.project.panel)}
-      <div class="grid" title="The backplate is drawn inside the enclosure, 25 mm in from each edge unless typed over here. Positions and dimensions are measured from its top-left corner">
-        <label>Backplate width (mm)<input type="number" step="5" value={pr.w} onchange={(e) => editor.apply((p) => setGaSettings(p, editor.pageId, { plate: { w: num(e.currentTarget.value), h: pr.h } }))} /></label>
-        <label>Backplate height (mm)<input type="number" step="5" value={pr.h} onchange={(e) => editor.apply((p) => setGaSettings(p, editor.pageId, { plate: { w: pr.w, h: num(e.currentTarget.value) } }))} /></label>
-      </div>
-      {#if page.ga.plate}<div class="buttons"><button onclick={() => editor.apply((p) => setGaSettings(p, editor.pageId, { plate: null }))} title="Back to 25 mm in from each edge of the enclosure">25 mm in from the enclosure</button></div>{/if}
-    {/if}
-    {#if page.ga.view === "door-back"}
-      <p class="hint">Seen from inside, mirrored: the door's devices are drawn dashed with their cut-outs. Rail and trunking on the door go here.</p>
-    {:else if owner && !ownDoor}
-      <p class="hint">The door's devices and label plates are laid out on {where(owner)}; dimension them here.</p>
-    {/if}
-    {#each railFill(page, editor.project) as f (f.rail.id)}
-      <p class="fill" class:over={f.overlaps.length || f.overhang.length}>Rail {railNumber(page, f.rail)}: {f.used} of {f.length} mm ({pct(f.used, f.length)}%)</p>
-    {/each}
-    <p class="hint">
-      The Layout tools are in the browser on the left; parts from the schematic in <em>Place parts…</em>.
-      Positions are measured from {page.ga.view === "backplate" ? "the backplate's top-left corner" : "the enclosure's top-left corner, as this sheet sees it"}.
-    </p>
-    {#if page.surface}
-      <!-- The panel's rules of thumb (v0.9 E9) and its enclosure are set in the Panel window (v0.9 E14). -->
+      <p class="hint">{size.w} × {size.h} mm{isWallView(page.ga.view) ? ", worked out from the panel's" : ""}: its size, its doors and its plate are set in the Panel window.</p>
       <div class="buttons"><button onclick={() => (editor.open.panel = true)} title="The panel's enclosure, rules of thumb, panel data and build notes, in one place">Panel… →</button></div>
-    {/if}
-    <div class="buttons">
-      <button onclick={() => (showSizes = !showSizes)} title="The size each kind of part has when no device is picked">{showSizes ? "Hide generic sizes" : "Generic sizes…"}</button>
-    </div>
-    {#if showSizes}
-      <table class="sizes">
-        <thead><tr><th>Part</th><th>W</th><th>H</th></tr></thead>
-        <tbody>
-          {#each Object.entries(sizes) as [k, v] (k)}
-            <tr>
-              <td title={k}>{v.label}</td>
-              <td><input type="number" step="0.5" value={v.w} onchange={(e) => editor.apply((p) => setGaSize(p, k, { w: num(e.currentTarget.value) }))} /></td>
-              <td><input type="number" step="0.5" value={v.h} onchange={(e) => editor.apply((p) => setGaSize(p, k, { h: num(e.currentTarget.value) }))} /></td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-      <p class="hint">Generic sizes for this project, in mm, for parts with no device picked from the table. Parts already placed keep their size.</p>
     {/if}
   {/if}
 </div>
@@ -913,35 +784,6 @@
     border-color: var(--accent);
     outline: none;
   }
-  label.tick {
-    flex-direction: row;
-    align-items: center;
-    gap: 6px;
-  }
-  label.tick input {
-    width: auto;
-    margin: 0;
-  }
-
-
-
-
-
-
-  .scale {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-  }
-  .scale input {
-    flex: 1;
-    width: 0;
-    min-width: 4.5em;
-  }
-  .scale button {
-    padding: 2px 6px;
-    font-size: 12px;
-  }
   .props {
     padding: 10px 12px;
     display: flex;
@@ -990,23 +832,6 @@
     color: var(--text-3);
     margin: 0;
   }
-  label {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    font-size: 12px;
-  }
-  label input,
-  label select {
-    width: 100%;
-    box-sizing: border-box;
-    min-width: 0;
-  }
-  .grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 6px;
-  }
   .buttons {
     display: flex;
     flex-wrap: wrap;
@@ -1014,24 +839,6 @@
   }
   .danger {
     color: var(--error);
-  }
-  .fill {
-    font-size: 12px;
-    margin: 0;
-    color: var(--text);
-  }
-  .fill.over {
-    color: var(--warn);
-  }
-  .sizes {
-    font-size: 12px;
-    border-collapse: collapse;
-  }
-  .sizes input {
-    width: 4.5em;
-  }
-  .sizes td {
-    padding: 1px 3px;
   }
   .places {
     display: grid;

@@ -18,7 +18,7 @@ export interface PaletteItem {
   symbol?: string;
   icon?: IconName;
   params?: Record<string, string>;
-  tool?: "section" | "cloud" | "polygon";
+  tool?: "section" | "cloud" | "polygon" | "ga-dim";
 }
 
 /**
@@ -38,7 +38,14 @@ export function paletteItems(bench: "draft" | "annotate"): PaletteItem[] {
     );
   const all =
     bench === "annotate"
-      ? [{ key: "tool:section", name: "Section", group: "Drawing", icon: "section" as const, tool: "section" as const }, { key: "tool:cloud", name: "Revision cloud", group: "Drawing", icon: "cloud" as const, tool: "cloud" as const }, ...parts]
+      ? [
+          // *Dimension* with the other annotate tools (v0.9 E535, E536: the browser's own before, dragged as Panel's, so
+          // Annotate's hotbar refused it): on a layout sheet, a view's or a detail's dimensions.
+          { key: "tool:ga-dim", name: "Dimension", group: "Drawing", icon: "dimension" as const, tool: "ga-dim" as const },
+          { key: "tool:section", name: "Section", group: "Drawing", icon: "section" as const, tool: "section" as const },
+          { key: "tool:cloud", name: "Revision cloud", group: "Drawing", icon: "cloud" as const, tool: "cloud" as const },
+          ...parts,
+        ]
       : parts;
   const groups = new Map<string, PaletteItem[]>();
   for (const it of all) groups.set(it.group, [...(groups.get(it.group) ?? []), it]);
@@ -128,6 +135,9 @@ export function pickItem(editor: Editor, bench: KeyBench, key: string, opts: { t
     editor.tool = "select";
     editor.placeSymbol = null;
   } else if (it.tool) {
+    // Dimension measures what's laid out (v0.9 E536): on a layout sheet only, its views and details.
+    if (it.tool === "ga-dim" && !editor.onLayoutSheet) return editor.flash("Dimension goes on a layout sheet");
+    editor.gaPlace = null;
     editor.tool = it.tool;
     editor.placeSymbol = null;
     if (it.tool === "polygon") editor.flash("Click each corner. Click the first corner again, double-click or press Enter to close it.");
