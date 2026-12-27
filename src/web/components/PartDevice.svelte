@@ -125,6 +125,11 @@
   </div>
 {/snippet}
 
+<!-- Each device offered, fit or not, opened in Devices from the grid's ↗ (v0.9 E525): the library's on its Library tab. -->
+{#snippet goIn(c: Offer)}
+  <button class="go" title="Open it in Devices{c.lib ? ', on the Library tab' : ''}" aria-label="Open {c.d.name} in Devices" onclick={() => (c.lib ? editor.goToLibraryDevice(c.id) : editor.goToDevice(c.id))}>↗</button>
+{/snippet}
+
 <div class="pt-card">
   <div class="pt-chead">
     <span class="pt-tile sm"><Icon name="devices" size={14} /></span>
@@ -160,10 +165,13 @@
       <div class="fits" role="listbox" aria-label="The devices that fit">
         <div class="fhead">{offered.length} that fit{offered.length > 1 ? ", best first" : ""}</div>
         {#each offered as c (c.id + (c.lib ? "L" : ""))}
-          <button class="fit" role="option" aria-selected={!c.lib && current?.id === c.id} class:on={!c.lib && current?.id === c.id} onclick={() => give(c)}>
-            <span class="name">{c.d.name}{#if c.lib}<span class="pill">library</span>{/if}</span>
-            <span class="says">{[says(c.d), c.lib ? "" : `${used(c)} used`].filter(Boolean).join(" · ")}</span>
-          </button>
+          <div class="frow">
+            <button class="fit" role="option" aria-selected={!c.lib && current?.id === c.id} class:on={!c.lib && current?.id === c.id} onclick={() => give(c)}>
+              <span class="name">{c.d.name}{#if c.lib}<span class="pill">library</span>{/if}</span>
+              <span class="says">{[says(c.d), c.lib ? "" : `${used(c)} used`].filter(Boolean).join(" · ")}</span>
+            </button>
+            {@render goIn(c)}
+          </div>
         {:else}
           <p class="hint pad">None fits: New from part… makes one from the part as it's drawn.</p>
         {/each}
@@ -171,7 +179,10 @@
           <div class="fhead off">Don't fit</div>
           {#each notOffered as c (offerKey(c))}
             <!-- A row that doesn't fit given after a warning (v0.9 E523): what doesn't match, what changes, then Give it. -->
-            <button class="fit off" aria-expanded={asking === offerKey(c)} onclick={() => (asking = asking === offerKey(c) ? "" : offerKey(c))} title="Give it anyway: it says first what doesn't match"><span class="name">{c.d.name}{#if c.lib}<span class="pill">library</span>{/if}</span><span class="says">{reason(c)}</span></button>
+            <div class="frow">
+              <button class="fit off" aria-expanded={asking === offerKey(c)} onclick={() => (asking = asking === offerKey(c) ? "" : offerKey(c))} title="Give it anyway: it says first what doesn't match"><span class="name">{c.d.name}{#if c.lib}<span class="pill">library</span>{/if}</span><span class="says">{reason(c)}</span></button>
+              {@render goIn(c)}
+            </div>
             {#if asking === offerKey(c)}
               {@const ch = changesIf(c)}
               <div class="ask" role="alertdialog" aria-label="Give {c.d.name} though it doesn't fit">
@@ -277,6 +288,27 @@
   }
   .fit.off .says {
     color: var(--text-3);
+  }
+  /* A device offered and its ↗ (v0.9 E525), side by side on one row. */
+  .frow {
+    display: flex;
+    align-items: stretch;
+  }
+  .frow .fit {
+    flex: 1;
+    min-width: 0;
+  }
+  .go {
+    flex: none;
+    border: none;
+    background: none;
+    padding: 0 8px;
+    color: var(--accent);
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .go:hover {
+    color: var(--text);
   }
   /* Several picked that differ on a row of chips (v0.9 E524). */
   .mixed {
