@@ -1,4 +1,6 @@
 <script lang="ts" module>
+  /** What a grid copied last on this page (v0.9 E528): its menu's *Paste* where the clipboard can't be read. */
+  let lastCopied = "";
   /** A cell as a grid draws it (v0.9 E419's, the one grid: §2a). */
   export interface GCell {
     text: string;
@@ -121,6 +123,7 @@
     redo,
     onsetmany,
     replaceable,
+    menuItems,
   }: {
     groups: GGroup[];
     cols: GCol[];
@@ -175,6 +178,8 @@
      * that has no drop-down. A find in another cell is lit faint, found but not changed.
      */
     replaceable?: (row: GRow, col: string) => boolean;
+    /** Its owner's items on its right-click menu (v0.9 E528: the Table's and Parts' *Fix tag* and *Unfix*), for what's picked. */
+    menuItems?: (pick: GPick) => { label: string; run: () => void; title?: string }[];
   } = $props();
 
   /**
@@ -631,7 +636,8 @@
       if (!active()) return;
       const p = picked();
       if (!p.rows.length) return;
-      e.clipboardData?.setData("text/plain", (copy ?? plainCopy)(p));
+      lastCopied = (copy ?? plainCopy)(p);
+      e.clipboardData?.setData("text/plain", lastCopied);
       e.preventDefault();
       markCopied(p);
       flash?.(copied ? copied(p.rows.length, p.rows.length * p.cols.length) : `Copied ${p.rows.length} row${p.rows.length === 1 ? "" : "s"}: paste them in a spreadsheet${onpaste ? ", or back here through the review" : ""}`);
@@ -641,10 +647,7 @@
       const text = e.clipboardData?.getData("text/plain") ?? "";
       if (!text.trim()) return;
       e.preventDefault();
-      const l = at ? nav[at.i] : undefined;
-      const g = l?.g ?? groups[groups.length - 1];
-      if (!g) return;
-      onpaste(text, { ...(l?.kind === "row" ? { row: l.r } : {}), group: g, col: at ? cols[at.c]!.key : cols[0]!.key });
+      pasteText(text);
     };
     const up = () => (dragging = false);
     document.addEventListener("copy", onCopy);
@@ -656,6 +659,106 @@
       window.removeEventListener("pointerup", up);
     };
   });
+
+  /** Text pasted at the cell picked, as Ctrl+V pastes it: its owner's. */
+  function pasteText(text: string) {
+    if (!onpaste) return;
+    const l = at ? nav[at.i] : undefined;
+    const g = l?.g ?? groups[groups.length - 1];
+    if (!g) return;
+    onpaste(text, { ...(l?.kind === "row" ? { row: l.r } : {}), group: g, col: at ? cols[at.c]!.key : cols[0]!.key });
+  }
+
+  /**
+   * A right-click menu in the grid (v0.9 E528, ruled 21:45), each item with its key: *Copy*, *Paste*, *Clear* (where it
+   * can be cleared), *Sort A to Z* and *Z to A* by this column, *Filter to this value*, *Find…*, *Go to it ↗* (where its row
+   * goes to a part), and its owner's (the Table's and Parts' *Fix tag* and *Unfix*); *Fill series* where several cells are
+   * picked under a first one ending in a figure (v0.9 E504). A read-only grid's: *Copy*, *Sort* and *Filter*. A cell not
+   * picked is picked by the right-click first, as a spreadsheet's.
+   */
+  let menuAt: { x: number; y: number; i: number; c: number } | null = $state(null);
+  function onMenu(e: MouseEvent, i: number, c: number) {
+    e.preventDefault();
+    if (edit) commit(edit.value);
+    if (!inRange(i, c) && !deadAt(i, c)) pick(i, c);
+    menuAt = { x: e.clientX, y: e.clientY, i, c };
+    box?.focus({ preventScroll: true });
+  }
+  /** A cell that can be cleared: one typed in, or a drop-down with an empty or *none* choice. */
+  function clearTo(r: GRow, k: string): string | null {
+    if (readonly || !editable(r, k) || r.cells[k]?.dead) return null;
+    const list = choices?.(r, k)?.list;
+    if (!list) return "";
+    const none = list.find((o) => o.text === "" || /^none/i.test(o.text));
+    return none ? none.text : null;
+  }
+  const cellsPicked = () => {
+    const p = picked();
+    return p.rows.flatMap((x) => p.cols.map((col) => ({ row: x.row, col })));
+  };
+  /** *Fill series* (v0.9 E504): each picked column's first cell, ending in a figure, counted on down the rest picked. */
+  function seriesSets() {
+    const p = picked();
+    if (p.rows.length < 2) return [];
+    return p.cols.flatMap((col) => {
+      const first = p.rows[0]!.row;
+      const m = /^(.*?)(\d+)$/.exec(cellText(first, col));
+      if (!m || !editable(first, col)) return [];
+      const [, head, digits] = m;
+      return p.rows.slice(1).flatMap((x, k) => (editable(x.row, col) && !x.row.cells[col]?.dead ? [{ row: x.row, col, value: `${head}${String(Number(digits) + k + 1).padStart(digits!.length, "0")}` }] : []));
+    });
+  }
+  type MenuItem = { label: string; key?: string; run: () => void; off?: boolean; sep?: boolean; title?: string };
+  const menuList = $derived.by((): MenuItem[] => {
+    if (!menuAt) return [];
+    const l = nav[menuAt.i];
+    const c = cols[menuAt.c];
+    if (!l || l.kind !== "row" || !c) return [];
+    const r = l.r;
+    const v = cellText(r, c.key);
+    const out: MenuItem[] = [
+      { label: "Copy", key: "Ctrl+C", run: menuCopy },
+    ];
+    if (!readonly && onpaste) out.push({ label: "Paste", key: "Ctrl+V", run: () => void menuPaste() });
+    if (!readonly && onsetmany) {
+      const clears = cellsPicked().flatMap((x) => {
+        const to = clearTo(x.row, x.col);
+        return to === null ? [] : [{ ...x, value: to }];
+      });
+      out.push({ label: "Clear", run: () => (clearCopied(), onsetmany(clears)), off: !clears.length, title: clears.length ? "Empty the cells picked that can be emptied" : "Nothing picked can be emptied" });
+      const series = seriesSets();
+      if (series.length) out.push({ label: "Fill series", run: () => (clearCopied(), onsetmany(series), flash?.(`Filled ${series.length} cell${series.length === 1 ? "" : "s"}`)), title: "The first picked cell's figure counted on down the rest picked (FAN 1, FAN 2…): one undo" });
+    }
+    out.push({ label: `Sort A to Z by ${c.label}`, run: () => sortBy(c.key, 1), sep: true });
+    out.push({ label: `Sort Z to A by ${c.label}`, run: () => sortBy(c.key, -1) });
+    out.push({ label: `Filter to “${v || "(blank)"}”`, run: () => filterTo(c.key, [v]) });
+    if (!readonly) out.push({ label: "Find…", key: "Ctrl+F", run: openFind, sep: true });
+    if (!readonly && ongo && Object.values(r.cells).some((x) => x.go)) out.push({ label: "Go to it ↗", run: () => ongo(r), title: Object.values(r.cells).find((x) => x.go)?.go });
+    const extra = readonly ? [] : (menuItems?.(picked()) ?? []);
+    extra.forEach((x, k) => out.push({ ...x, ...(k === 0 ? { sep: true } : {}) }));
+    return out;
+  });
+  /** Its menu's *Copy*: as Ctrl+C copies (the page's own copy, the grid holding the keyboard). */
+  function menuCopy() {
+    box?.focus({ preventScroll: true });
+    document.execCommand("copy");
+  }
+  /** Its menu's *Paste*: the clipboard where the page may read it, else what a grid copied here last. */
+  async function menuPaste() {
+    let text = "";
+    try {
+      text = window.isSecureContext && navigator.clipboard?.readText ? await navigator.clipboard.readText() : "";
+    } catch {
+      text = "";
+    }
+    if (!text.trim()) text = lastCopied;
+    if (!text.trim()) return flash?.("Nothing copied here yet: Ctrl+C copies the cells picked");
+    pasteText(text);
+  }
+  function runMenu(m: MenuItem) {
+    menuAt = null;
+    if (!m.off) m.run();
+  }
 
   function onKey(e: KeyboardEvent) {
     if (e.target !== box || edit) return;
@@ -872,6 +975,7 @@
                     onpointerdown={(e) => down(e, l.i, ci)}
                     onpointerenter={() => enter(l.i, ci)}
                     ondblclick={() => void startEdit()}
+                    oncontextmenu={(e) => onMenu(e, l.i, ci)}
                   >
                     {#if edit && edit.i === l.i && edit.c === ci}
                       <input
@@ -958,6 +1062,16 @@
         <div class="fbtns"><button type="button" class="small" onclick={() => filterTo(k, null)}>Clear</button><button type="button" class="small" onclick={() => (filterAt = null)}>Done</button></div>
       </div>
       <div class="fveil" use:portal role="presentation" onpointerdown={() => (filterAt = null)}></div>
+    {/if}
+    {#if menuAt && menuList.length}
+      <!-- Its right-click menu (v0.9 E528): each item with its key; a click elsewhere closes it. -->
+      <div class="gmenu" use:portal style:left="{Math.min(menuAt.x, window.innerWidth - 240)}px" style:top="{Math.min(menuAt.y, window.innerHeight - 30 - menuList.length * 26)}px" role="menu">
+        {#each menuList as m, k (k)}
+          {#if m.sep && k}<hr />{/if}
+          <button role="menuitem" disabled={m.off} title={m.title ?? ""} onclick={() => runMenu(m)}><span>{m.label}</span>{#if m.key}<kbd>{m.key}</kbd>{/if}</button>
+        {/each}
+      </div>
+      <div class="fveil" use:portal role="presentation" onpointerdown={() => (menuAt = null)} oncontextmenu={(e) => (e.preventDefault(), (menuAt = null))}></div>
     {/if}
   </div>
   {#if aside}{@render aside()}{/if}
@@ -1462,6 +1576,42 @@
     position: fixed;
     inset: 0;
     z-index: var(--z-popup);
+  }
+  /* Its right-click menu (v0.9 E528), as the sheet's. */
+  .gmenu {
+    position: fixed;
+    z-index: calc(var(--z-popup) + 1);
+    display: flex;
+    flex-direction: column;
+    min-width: 200px;
+    padding: 4px 0;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    box-shadow: 0 4px 14px var(--shadow);
+  }
+  .gmenu button {
+    display: flex;
+    justify-content: space-between;
+    gap: 18px;
+    border: none;
+    background: none;
+    border-radius: 0;
+    text-align: left;
+    padding: 4px 12px;
+    font-size: 13px;
+  }
+  .gmenu button:hover:not(:disabled) {
+    background: var(--picked);
+  }
+  .gmenu kbd {
+    font-size: 11px;
+    color: var(--text-3);
+  }
+  .gmenu hr {
+    border: none;
+    border-top: 1px solid var(--line);
+    margin: 3px 0;
   }
   .grow {
     flex: 1;

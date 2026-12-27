@@ -11,6 +11,7 @@
   import type { ProjectDevice } from "../../core/devices";
   import { deviceLibrary } from "../devices.svelte";
   import { giveOffer, offersOf, type Offer } from "../newdevice";
+  import { setTagLocks } from "../../core/ops";
   import { gridFootKeys } from "../keys";
   import DataGrid, { type GChoices, type GCol, type GGroup, type GPick, type GRow } from "./DataGrid.svelte";
   import { markOf, type Mark } from "../checkdots";
@@ -206,6 +207,16 @@
     const why = notFit ? `${notFit} not taken: no device by that name suits ${notFit === 1 ? "it" : "them"}` : "";
     editor.flash(n ? `Pasted into ${n} cell${n === 1 ? "" : "s"}${why ? `; ${why}` : ""}` : `Nothing pasted${why ? `: ${why}` : ": no part picked takes it"}`);
   }
+  /** Several Device cells set at once (v0.9 E528's *Clear*): each device given to its rows. */
+  function onsetmany(sets: { row: GRow; col: string; value: string }[]) {
+    const devs = sets.filter((x) => x.col === "device");
+    for (const v of [...new Set(devs.map((x) => x.value))]) giveTo(devs.filter((x) => x.value === v).map((x) => x.row.id), v);
+  }
+  /** Its right-click menu's own items (v0.9 E528, as the Table's): *Fix tag* and *Unfix* for the parts picked. */
+  const menuItems = (p: GPick) => {
+    const ids = [...new Set(p.rows.map((x) => x.row.id))].filter((k) => k.startsWith("el:")).map((k) => k.slice(3));
+    return ids.length ? [{ label: "Fix tag", run: () => editor.apply((pr) => setTagLocks(pr, ids, true)), title: "Renumber leaves the tags picked as they are" }, { label: "Unfix", run: () => editor.apply((pr) => setTagLocks(pr, ids, false)), title: "Renumber can number them again" }] : [];
+  };
   const commit = (row: GRow, col: string, value: string) => (col === "device" ? giveTo([row.id], value) : undefined);
   const commitMany = (rs: GRow[], col: string, value: string) => (col === "device" ? giveTo(rs.map((r) => r.id), value) : undefined);
 
@@ -308,7 +319,7 @@
       <p class="hint pad">Nothing matches.</p>
     {:else}
       <div class="pgrid">
-        <DataGrid bind:this={grid} groups={gridGroups} cols={COLS} label="Parts" {editable} {choices} oncommit={commit} oncommitmany={commitMany} onfold={open.toggle} {onpick} markHead="Check" {footKeys} count="{every.length} part{every.length === 1 ? '' : 's'}" {onpaste} undo={() => editor.undo()} redo={() => editor.redo()} flash={editor.flash} />
+        <DataGrid bind:this={grid} groups={gridGroups} cols={COLS} label="Parts" {editable} {choices} oncommit={commit} oncommitmany={commitMany} onfold={open.toggle} {onpick} markHead="Check" {footKeys} count="{every.length} part{every.length === 1 ? '' : 's'}" {onpaste} {menuItems} {onsetmany} undo={() => editor.undo()} redo={() => editor.redo()} flash={editor.flash} />
       </div>
     {/if}
   {/snippet}

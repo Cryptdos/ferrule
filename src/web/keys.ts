@@ -181,6 +181,8 @@ export const KEYS = [
   // Find and replace over the whole grid (v0.9 E510): its bar over the grid's top right; in a read-only grid, find.
   { id: "grid-find", on: ["grid"], key: "Ctrl+F", does: "find and replace" },
   { id: "grid-find-only", on: ["grid"], key: "Ctrl+F", does: "find" },
+  // A right-click on a cell (v0.9 E528): a menu for what's picked, each item with its key.
+  { id: "grid-menu", on: ["grid"], key: "Right-click", does: "a menu for the cells picked: copy, paste, clear, sort, filter, find" },
   // Every cell shown, as its corner picks them (v0.9 E508).
   { id: "grid-all", on: ["grid"], key: "Ctrl+A", does: "pick every row and column shown" },
   { id: "grid-undo", on: ["grid"], key: "Ctrl+Z", does: "undo" },

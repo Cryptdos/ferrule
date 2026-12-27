@@ -248,6 +248,8 @@
       for (const t of ts) if (t.kind === "wire") setConductorNumber(p, t.cond.id, t.cond.number, on);
     });
   }
+  /** Its right-click menu's own items (v0.9 E528): *Fix tag* and *Unfix* for the rows picked, as the bar's buttons. */
+  const menuItems = (p: GPick) => (p.rows.length ? [{ label: "Fix tag", run: () => lockAll(true), title: "Renumber leaves the tags picked as they are" }, { label: "Unfix", run: () => lockAll(false), title: "Renumber can number them again" }] : []);
   /** The picked columns a fill or a paste can set, in their order. */
   const settable = $derived(cols.filter((c) => pick.cols.includes(c.key) && ids.some((id) => !!cellAt(id, c.key)?.edit)));
   /**
@@ -388,7 +390,7 @@
       {#if shown.length}
         <!-- Another kind or sheet picked starts the grid afresh: nothing picked in columns that aren't its. -->
         {#key `${by}:${only}`}
-        <DataGrid bind:this={grid} {groups} {cols} label="All elements" {editable} {choices} oncommit={commit} oncommitmany={commitMany} onfold={fold} {onpick} onpaste={paste} ongo={go} copied={(n, c) => `Copied ${c} cell${c === 1 ? "" : "s"} from ${n} row${n === 1 ? "" : "s"}: Ctrl+V pastes them into the cells picked`} {footKeys} count="{shown.length} row{shown.length === 1 ? '' : 's'}" {replaceable} onsetmany={setMany} undo={() => editor.undo()} redo={() => editor.redo()} flash={editor.flash} />
+        <DataGrid bind:this={grid} {groups} {cols} label="All elements" {editable} {choices} oncommit={commit} oncommitmany={commitMany} onfold={fold} {onpick} onpaste={paste} ongo={go} copied={(n, c) => `Copied ${c} cell${c === 1 ? "" : "s"} from ${n} row${n === 1 ? "" : "s"}: Ctrl+V pastes them into the cells picked`} {footKeys} count="{shown.length} row{shown.length === 1 ? '' : 's'}" {replaceable} onsetmany={setMany} {menuItems} undo={() => editor.undo()} redo={() => editor.redo()} flash={editor.flash} />
         {/key}
       {:else}
         <p class="hint pad">Nothing matches.</p>
