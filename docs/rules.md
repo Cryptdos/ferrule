@@ -60,6 +60,7 @@ Settled, and not to creep back.
 - **R25. No chain stubs on a module view** (E144).
 - **R26. A panel switch stays a contact** with *Operated by*, not a part of its own (E3, looked at and left).
 - **R27. A motor's phase rotation isn't checked** (E124). A reversing starter swaps two phases on purpose, and which way a motor turns is found at commissioning. A line missing, or two terminals on one line, is checked.
+- **R57. A part's setup isn't held to what one maker makes** (v0.9 E562, ruled 26 Dec 2026, 23:18). A finish, a cover or a colour one maker's range lacks stays offered, so the bill can be right for another's, as procurement may buy another make; it's drawn as set, odd though it may look. Nothing refuses a setting on that ground: an earth block keeps its *Colour* and *Flash cover*, a fused block its flash cover.
 
 ## D. Drawing
 
