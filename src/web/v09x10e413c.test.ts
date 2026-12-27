@@ -14,11 +14,11 @@ describe("v0.9 E413: the pack draws the one geometry", () => {
   });
   test("its tag at its picture's left, pointing up, as on the layouts; its pick list's colours in its words", () => {
     const pp = web("PackPrint.svelte");
-    // Pointing down where the strip's turned on its rail since v0.9 E479.
-    expect(pp).toContain("{#if st.field && st.turned}");
-    expect(pp).toContain("{:else if st.field}");
+    // Pointing down where the strip's turned on its rail since v0.9 E479; every strip's saying field since v0.9 E581,
+    // the plain up arrow of one with no field terminal gone.
+    expect(pp).toContain("{#if st.turned}\n          <!-- Turned (v0.9 E479): pointing down to its field side");
     expect(pp).toContain('<text class="sp-field"');
-    expect(pp).toContain('<polygon class="sp-up"');
+    expect(pp).not.toContain('<polygon class="sp-up"');
     expect(pp).not.toContain(">Colour</text>");
   });
 });

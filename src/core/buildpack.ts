@@ -19,7 +19,7 @@ import { bondPicture, finishPages, togetherList, togetherPages, type BondPicture
 import { tickWhenDone } from "./tickdone";
 import { PUSH_RIVET, plateHoles, takesRivet } from "./plates";
 import type { Element, GaItem, Page, Project, TermBlock, TermConn } from "./model";
-import { blockBuilderNotes, levelsLowerFirst, stripCovers, blockSetup, blockWidth, jumperName, jumperSpan, levelLead, levelName, levelNumbers, placedStrips, stackWords, stripBlocks, stripHasField, stripItem, stripBom, stripSettingsOf, placedStripOf, blockMarked, type BuiltPiece, type PlacedStrip } from "./strips";
+import { blockBuilderNotes, levelsLowerFirst, stripCovers, blockSetup, blockWidth, jumperName, jumperSpan, levelLead, levelName, levelNumbers, placedStrips, stackWords, stripBlocks, stripItem, stripBom, stripSettingsOf, placedStripOf, blockMarked, type BuiltPiece, type PlacedStrip } from "./strips";
 import { stripPieceShapes, stripUp, type TermShape } from "./termdraw";
 import { blockName, markerEnds, sizeKey, termSize } from "./termrules";
 import { terminalColourName } from "./devices";
@@ -320,8 +320,6 @@ export interface StripPic {
 }
 export interface StripStep {
   name: string;
-  /** Whether it has a field side (v0.9 E413's tag, B): its picture's tag points to it, up; with none its name alone. */
-  field: boolean;
   /** Its field side turned on its rail (v0.9 E479): its picture's pieces end for end where they are, its tag pointing down. */
   turned?: true;
   /** What to pick up for it, on its first page only: how many of each, by setup (v0.9 E413), a colour in its words; each
@@ -508,7 +506,6 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
     const note = b ? blockBuilderNotes(project, b).join("; ") : "";
     return { kind: PIC_KIND[p.fns[0] ?? "feed"], w: p.w, levels: p.fns.length, kinds: p.fns.map((f) => PIC_KIND[f]), tags, ...(p.colour !== "Be" ? { colour: p.colour } : {}), at, h: p.h, shapes: shapes[i]!, ...(ends ? { ends } : call ? { callout: call } : {}), ...(note ? { note } : {}) };
   };
-  const field = stripHasField(project, strip);
   const out: StripStep[] = [];
   for (let c = 0; c + 1 < cuts.length; c++) {
     const from = cuts[c]!;
@@ -520,7 +517,6 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
     const at = (i: number): StripPic["at"] => (i < first ? "done" : i <= last ? "now" : "later");
     out.push({
       name: strip,
-      field,
       ...(ps.rs.turned ? { turned: true as const } : {}),
       ...(c === 0 ? { pick: pick.map((q) => ({ ...q, rows: wrapWords(q.what, PICK_W) })) } : {}),
       lines: page.map((l, k) => ({ no: from + k + 1, marker: l.marker, what: l.what, rows: rows[from + k]!, ...(l.jumper ? { jumper: true as const } : {}) })),

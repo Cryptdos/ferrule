@@ -2638,7 +2638,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "WHAT TO CHECK",
     "A backplate's corners are cut off (v0.9 E260), here, in the build pack and in 3D. CL1 is put in one: Check says it's over a corner that's cut off. Move it up 10 mm and left 10 and it goes. The trunking at its bottom left is over one too, and Check doesn't ask (v0.9 E341).",
     "Its third earth bar is M4 (v0.9 E343), 80 × 15 mm from its thread and 2 ways: steel in 3D, the others brass.",
-    "Strips as in Terminals (v0.9 E413): X0's tag points to its field side; X19's gap is dimensioned.",
+    "Strips as in Terminals (v0.9 E413): each tag points to its field side (E581); X19's gap is dimensioned.",
     "Panel data drives the panel (v0.9 E457): its Enclosure row prints the panel's size, and the build notes' Mounting frame, Gland plate and Weather protection what the panel has, each set in its row in Panel….",
   ].join("\n") });
   // v0.9 E226: a bracket on the left side, a generic part with no cut-out: screwed down, and not asked for one.

@@ -335,10 +335,12 @@ export function bracketShapes(w: number, hIn: number, name: string, connection: 
 export type StripSide = "up" | "right" | "down" | "left";
 export const stripUp = (upright: boolean, turned = false): StripSide => (upright ? (turned ? "left" : "right") : turned ? "down" : "up");
 
-/** Where a strip's field side is (v0.9 E413): its up where a terminal of it is at the boundary; one with none (both sides panel wiring) has none. */
-export function stripFieldSide(upright: boolean, hasField: boolean, turned = false): StripSide | null {
-  return hasField ? stripUp(upright, turned) : null;
-}
+/**
+ * Where a strip's field side is (v0.9 E413): its up. Every strip has one since v0.9 E581, one with no terminal at the
+ * boundary too, so its tag says which side its markers and lines call the field side (one with none had none before,
+ * its tag its name alone).
+ */
+export const stripFieldSide = (upright: boolean, turned = false): StripSide => stripUp(upright, turned);
 
 /**
  * A strip piece's shapes (v0.9 E413): the one geometry the Terminals window, the layouts and the pack's strip pictures

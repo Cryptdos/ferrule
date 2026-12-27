@@ -76,7 +76,6 @@
   import { jumperSpan, placedStripOf, placedStrips, stripItem, stripSettingsOf, type PlacedStrip, PARTITION_PROUD } from "../../core/strips";
   import { jumpersOn } from "../../core/jumpers";
   import { stripFieldSide, stripPieceShapes, type StripSide, type TermShape } from "../../core/termdraw";
-  import { stripHasField } from "../../core/strips";
   import { stripClear } from "../../core/termtable";
   import { blockLine, stripLine, lowerFirst } from "../../core/stripnums";
   import { barColour } from "../../core/wirecolours";
@@ -350,20 +349,21 @@
    * on the canvas no deeper than the strip leaves. A strip turned (v0.9 E479) has it by its bottom, or its left on an
    * upright rail, pointing there.
    */
-  function stripTag(it: GaItem): { text: string; field: StripSide | null; cx: number; cy: number; w: number; h: number; pt: number; size: number; small: number; points: string } | null {
+  function stripTag(it: GaItem): { text: string; field: StripSide; cx: number; cy: number; w: number; h: number; pt: number; size: number; small: number; points: string } | null {
     const ps = placedStripOf(it);
     const pieces = ps ? stripPieces(ps) : [];
     const text = label(it);
     if (!ps || !pieces.length || !text) return null;
     const up = !!it.upright;
     const turned = !!ps.rs.turned;
-    const field = stripFieldSide(up, stripHasField(project, ps.rs.strip), turned);
+    // Every strip's tag says its field side since v0.9 E581, one with no field terminal too.
+    const field = stripFieldSide(up, turned);
     const [len, deep] = up ? [u(it.h), u(it.w)] : [u(it.w), u(it.h)];
     // Its parts at a size of 1: the name's line, *field*'s, the point.
     const box = (size: number, small: number) => {
-      const w = Math.max(textWidth(text, size), field ? textWidth("field", small) : 0) + size * 0.8;
-      const h = size * (CAP_HEIGHT + 0.5) + (field ? small * (CAP_HEIGHT + 0.4) : 0);
-      return { w, h, pt: field ? Math.min(h, w) * 0.34 : 0 };
+      const w = Math.max(textWidth(text, size), textWidth("field", small)) + size * 0.8;
+      const h = size * (CAP_HEIGHT + 0.5) + small * (CAP_HEIGHT + 0.4);
+      return { w, h, pt: Math.min(h, w) * 0.34 };
     };
     const one = box(1, 0.78);
     // Across the strip: its height and point on a level rail, its width and point on an upright one.
@@ -388,9 +388,7 @@
           ? [cx - b.w / 2 + b.pt / 2, cx + b.w / 2 + b.pt / 2, cy - b.h / 2, cy + b.h / 2]
           : field === "up"
             ? [cx - b.w / 2, cx + b.w / 2, cy - b.h / 2 + b.pt / 2, cy + b.h / 2 + b.pt / 2]
-            : field === "down"
-              ? [cx - b.w / 2, cx + b.w / 2, cy - b.h / 2 - b.pt / 2, cy + b.h / 2 - b.pt / 2]
-              : [cx - b.w / 2, cx + b.w / 2, cy - b.h / 2, cy + b.h / 2];
+            : [cx - b.w / 2, cx + b.w / 2, cy - b.h / 2 - b.pt / 2, cy + b.h / 2 - b.pt / 2];
     const points =
       field === "right"
         ? `${x0},${y0} ${x1},${y0} ${x1 + b.pt},${(y0 + y1) / 2} ${x1},${y1} ${x0},${y1}`
@@ -398,9 +396,7 @@
           ? `${x1},${y0} ${x0},${y0} ${x0 - b.pt},${(y0 + y1) / 2} ${x0},${y1} ${x1},${y1}`
           : field === "up"
             ? `${x0},${y1} ${x0},${y0} ${(x0 + x1) / 2},${y0 - b.pt} ${x1},${y0} ${x1},${y1}`
-            : field === "down"
-              ? `${x0},${y0} ${x0},${y1} ${(x0 + x1) / 2},${y1 + b.pt} ${x1},${y1} ${x1},${y0}`
-              : `${x0},${y0} ${x1},${y0} ${x1},${y1} ${x0},${y1}`;
+            : `${x0},${y0} ${x0},${y1} ${(x0 + x1) / 2},${y1 + b.pt} ${x1},${y1} ${x1},${y0}`;
     return { text, field, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, w: b.w, h: b.h, pt: b.pt, size, small, points };
   }
   const LENS: Record<string, string> = { Rd: "#e03131", Ye: "#fcc419", Gn: "#2f9e44", Bu: "#1c7ed6", Wh: "#ffffff", Cl: "#f1f3f5" };
@@ -1032,8 +1028,8 @@
         <!-- The way up it's fitted (v0.8 E378): a small arrow at its top edge, at its left where it's turned onto an
              upright rail. On screen and in the build pack; not on a layout's own print. -->
         {@const ah = Math.min(SMALLEST * 0.9, w * 0.3, h * 0.3)}
-        {#if ps && stripHasField(project, ps.rs.strip)}
-          <!-- A strip with a field side says it on its tag (v0.9 E413): no arrow. -->
+        {#if ps && stripTag(it)}
+          <!-- A strip says its field side on its tag (v0.9 E413; every strip since v0.9 E581): no arrow. -->
         {:else if ps && it.upright && ps.rs.turned}
           <!-- Turned (v0.9 E479), its up is to its left. -->
           <polygon class="uparrow" points="{x + ah * 0.2},{y + h / 2} {x + ah},{y + h / 2 - ah * 0.5} {x + ah},{y + h / 2 + ah * 0.5}" />
@@ -1155,16 +1151,16 @@
     <rect class="stripover" x={X(o.x)} y={Y(o.y)} width={u(o.w)} height={u(o.h)} stroke-width={(screen ?? 0) * 1.5} />
   {/each}
   <!-- Each terminal strip's tag (v0.9 E413, B, over E245's plate), over the strips: its name and *field*, pointing to its
-       field side, always level; its name alone where it has none. -->
+       field side, always level; every strip's since v0.9 E581 (its name alone where it had no field terminal before). -->
   {#each drawn.filter((d) => d.it.kind === "device" && !d.back && placedStripOf(d.it)) as d (d.it.id + (d.own ? "" : "~") + "strip")}
     {@const q = stripTag(d.it)}
     {#if q}
-      {@const nameY = q.field === "up" ? q.cy + q.h / 2 - (q.size * (CAP_HEIGHT + 0.5)) / 2 : q.field ? q.cy - q.h / 2 + (q.size * (CAP_HEIGHT + 0.5)) / 2 : q.cy}
+      {@const nameY = q.field === "up" ? q.cy + q.h / 2 - (q.size * (CAP_HEIGHT + 0.5)) / 2 : q.cy - q.h / 2 + (q.size * (CAP_HEIGHT + 0.5)) / 2}
       {@const fieldY = q.field === "up" ? q.cy - q.h / 2 + (q.small * (CAP_HEIGHT + 0.4)) / 2 + q.size * 0.12 : q.cy + q.h / 2 - (q.small * (CAP_HEIGHT + 0.4)) / 2 - q.size * 0.12}
       <g class="striptag">
         <polygon class="stripplate" points={q.points} />
         <text class="tag" x={q.cx} y={onCaps(nameY, q.size)} font-size={q.size} text-anchor="middle">{q.text}</text>
-        {#if q.field}<text class="fieldword" x={q.cx} y={onCaps(fieldY, q.small)} font-size={q.small} text-anchor="middle">field</text>{/if}
+        <text class="fieldword" x={q.cx} y={onCaps(fieldY, q.small)} font-size={q.small} text-anchor="middle">field</text>
       </g>
     {/if}
   {/each}

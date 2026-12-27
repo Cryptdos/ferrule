@@ -1074,31 +1074,24 @@
         </g>
       {/each}
       <!-- Its tag at the band's left (v0.9 E413, B): its name and *field* over it, pointing up to its field side, as
-           on the layouts; with no field side its name alone, and the plain up arrow any part has. -->
+           on the layouts. Every strip's since v0.9 E581, one with no field terminal too (its name alone before, and
+           the plain up arrow any part has). -->
       {@const small = Math.max(1.8, T * 0.78)}
-      {@const tw = Math.max(textWidth(st.name, T), st.field ? textWidth("field", small) : 0) + T * 0.8}
-      {@const th = T * (CAP_HEIGHT + 0.5) + (st.field ? small * (CAP_HEIGHT + 0.4) : 0)}
-      {@const pt = st.field ? Math.min(th, tw) * 0.34 : 0}
+      {@const tw = Math.max(textWidth(st.name, T), textWidth("field", small)) + T * 0.8}
+      {@const th = T * (CAP_HEIGHT + 0.5) + small * (CAP_HEIGHT + 0.4)}
+      {@const pt = Math.min(th, tw) * 0.34}
       {@const tx = STRIP_PIC.x + STRIP_TAG / 2}
       {@const ty = py + band.h / 2 + (st.turned ? -pt / 2 : pt / 2)}
       <g class="sp-label">
-        {#if st.field && st.turned}
+        {#if st.turned}
           <!-- Turned (v0.9 E479): pointing down to its field side, *field* under its name, next to it. -->
           <polygon class="sp-plate" points="{tx - tw / 2},{ty - th / 2} {tx - tw / 2},{ty + th / 2} {tx},{ty + th / 2 + pt} {tx + tw / 2},{ty + th / 2} {tx + tw / 2},{ty - th / 2}" />
           <text class="sp-name" x={tx} y={ty - th / 2 + (T * (CAP_HEIGHT + 0.5)) / 2 + (T * CAP_HEIGHT) / 2} font-size={T} text-anchor="middle">{st.name}</text>
           <text class="sp-field" x={tx} y={ty + th / 2 - (small * (CAP_HEIGHT + 0.4)) / 2 - T * 0.12 + (small * CAP_HEIGHT) / 2} font-size={small} text-anchor="middle">field</text>
-        {:else if st.field}
+        {:else}
           <polygon class="sp-plate" points="{tx - tw / 2},{ty + th / 2} {tx - tw / 2},{ty - th / 2} {tx},{ty - th / 2 - pt} {tx + tw / 2},{ty - th / 2} {tx + tw / 2},{ty + th / 2}" />
           <text class="sp-field" x={tx} y={ty - th / 2 + (small * (CAP_HEIGHT + 0.4)) / 2 + T * 0.12 + (small * CAP_HEIGHT) / 2} font-size={small} text-anchor="middle">field</text>
           <text class="sp-name" x={tx} y={ty + th / 2 - (T * (CAP_HEIGHT + 0.5)) / 2 + (T * CAP_HEIGHT) / 2} font-size={T} text-anchor="middle">{st.name}</text>
-        {:else}
-          <rect class="sp-plate" x={tx - tw / 2} y={ty - th / 2} width={tw} height={th} />
-          <text class="sp-name" x={tx} y={ty + (T * CAP_HEIGHT) / 2} font-size={T} text-anchor="middle">{st.name}</text>
-          {#if st.turned}
-            <polygon class="sp-up" points="{tx},{ty + th / 2 + 3.2} {tx - 1.2},{ty + th / 2 + 1.2} {tx + 1.2},{ty + th / 2 + 1.2}" />
-          {:else}
-            <polygon class="sp-up" points="{tx},{ty - th / 2 - 3.2} {tx - 1.2},{ty - th / 2 - 1.2} {tx + 1.2},{ty - th / 2 - 1.2}" />
-          {/if}
         {/if}
       </g>
     {:else if f && pg.area}
@@ -1394,9 +1387,6 @@
   }
   .sp-name {
     font-weight: 700;
-  }
-  .sp-up {
-    fill: #000;
   }
   .sp-level {
     stroke: #000;

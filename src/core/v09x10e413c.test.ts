@@ -32,10 +32,8 @@ describe("v0.9 E413: the build pack", () => {
     expect(x0.pick!.find((r) => r.what.includes(" earth,"))!.what).toBe("Push-in, earth, 2.5 mm², green and yellow");
     expect(x0.pick!.some((r) => /Fuse holder/.test(r.what))).toBe(false);
   });
-  test("its picture from the one geometry: each piece its height and shapes; a strip says whether it has a field side, for its tag", () => {
+  test("its picture from the one geometry: each piece its height and shapes (every strip's tag says field since v0.9 E581)", () => {
     const x0 = stripSteps(ks, strip(ks, "X0"));
-    expect(x0.every((s) => s.field)).toBe(true);
-    expect(stripSteps(ks, strip(ks, "X5"))[0]!.field).toBe(false);
     for (const q of x0[0]!.pic.filter((x) => x.kind !== "gap")) {
       expect(q.h).toBeGreaterThan(0);
       expect(q.shapes.length).toBeGreaterThan(0);
