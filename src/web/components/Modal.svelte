@@ -65,8 +65,21 @@
     store,
     away = false,
     vh,
+    pad,
     children,
-  }: { title: string; onclose: () => void; wide?: boolean; width?: number; vw?: number; vh?: number; store?: string; away?: boolean; children: Snippet } = $props();
+  }: {
+    title: string;
+    onclose: () => void;
+    wide?: boolean;
+    width?: number;
+    vw?: number;
+    vh?: number;
+    store?: string;
+    away?: boolean;
+    /** Its body's padding where it isn't every window's (the Terminals window's, v0.9 E563: its foot tight to its bottom). */
+    pad?: string;
+    children: Snippet;
+  } = $props();
 
   /** Which window this is, and the tile it's in when it's docked (design-v0.3 §7). */
   const ctx = getContext<{ name: string; tile?: string } | undefined>("ferrule.window");
@@ -309,7 +322,7 @@
     <button class="icon pt-close" title="Close (Esc)" onclick={onclose}><Icon name="close" size={12} /></button>
   </div>
   {#if !min}
-    <div class="body">{@render children()}</div>
+    <div class="body" style:padding={pad}>{@render children()}</div>
     <!-- Its edges and corners (v0.9 E71): dragged, they size it. -->
     {#each EDGES as edge (edge)}
       <div class="grip {edge}" aria-hidden="true" onpointerdown={(e) => sizeDown(e, edge)} onpointermove={sizeMove} onpointerup={sizeUp} onpointercancel={sizeUp}></div>

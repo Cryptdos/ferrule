@@ -624,7 +624,8 @@
 {/snippet}
 
 <svelte:window onkeydown={undoKeys} />
-<Modal title="Terminals" store="strips" width={1480} {onclose}>
+<!-- Its body tighter, its foot at the window's bottom (v0.9 E563, ruled 23:33): every other window's as before. -->
+<Modal title="Terminals" store="strips" width={1480} pad="10px 10px 0 10px" {onclose}>
   <div class="tw" bind:this={twEl}>
     {#if !view}
       <div class="empty">
