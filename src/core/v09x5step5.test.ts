@@ -182,7 +182,9 @@ describe("v0.9 E173: what the marks and short forms mean", () => {
 test("v0.9 E174: the company logo at the right of every export's head, where there is one; with none, the head is as it was", () => {
   const head = src("web/components/ExportHead.svelte");
   expect(head).toContain("{#if logo}<image href={logo.data}");
-  expect(head).toContain("const COL = $derived(logo ? 54 : 62);");
-  expect(head).toContain("const VALUE_W = $derived(logo ? 33 : 40);");
+  // Its columns laid out in the core since v0.9 E578 (narrower again where the initial box takes the corner).
+  const tb = src("core/titleblock.ts");
+  expect(tb).toContain("const col = opts.initial ? 52 : opts.logo ? 54 : 62;");
+  expect(tb).toContain("const valueW = opts.initial ? 31 : opts.logo ? 33 : 40;");
   for (const f of ["PackPrint", "PlatesPrint", "PrintView"]) expect(src(`web/components/${f}.svelte`)).toContain("<ExportHead {project}");
 });
