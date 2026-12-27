@@ -48,11 +48,12 @@ describe("v0.9 E485: each block at its catalogued size", () => {
     // No stack of three feed-throughs at 4 mm²: the strip's figure for three levels.
     expect(H(blk([{ fn: "feed" }, { fn: "feed" }, { fn: "feed" }], { size: 4 }))).toBe(termFigures(ks).height.push["3"]);
   });
-  test("KS-01: the layout, the pack and the 3D follow (X6's 4 mm² fused screw block, X22's fused pair, X21's block of four)", () => {
+  test("KS-01: the layout, the pack and the 3D follow (X6's 4 mm² fused screw block, X22's fused pair, X21's blocks of three)", () => {
     const len = (n: string) => stripBuilt(ks, strip(ks, n).rs).filter((q) => q.kind === "block").map((q) => q.h);
     expect(len("X6")).toContain(95.5);
     expect(len("X22").filter((h) => h > 100)).toEqual([127.5, 127.5]);
-    expect(len("X21")).toEqual([55 + 22.8]);
+    // Two blocks of three connections since v0.9 E577, each its one extra clamp's end (one block of four before, 55 + 22.8).
+    expect(len("X21")).toEqual([55 + 11.4, 55 + 11.4]);
     const x22 = stripSteps(ks, strip(ks, "X22"))[0]!;
     expect(x22.pic.filter((q) => q.kinds?.includes("fuseTerminal")).map((q) => q.h)).toEqual([127.5, 127.5]);
     const m = panel3d(ks)!;

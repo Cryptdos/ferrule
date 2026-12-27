@@ -26,7 +26,8 @@ describe("v0.9 E409: What this rail takes", () => {
     // Rail 9: X19, X6, X7, X21 and (v0.9 E411) X23, each run two brackets (X19's gap makes three runs of brackets with
     // its two blocks); X23's two numbers on feed-through blocks, its fused one among them, so no fuse plug for it.
     expect(t.find((l) => l.what === "End bracket, 8 mm")!.n).toBe(12);
-    expect(t.find((l) => l.what === "Number markers")!.n).toBe(17);
+    // X21 two blocks since v0.9 E577, a marker each (one block of four before: 17).
+    expect(t.find((l) => l.what === "Number markers")!.n).toBe(18);
     expect(t.find((l) => l.what === "Fuses")!.n).toBe(1);
     expect(t.some((l) => l.what === "Fuse plugs" || /Fuse holder/.test(l.what))).toBe(false);
     expect(t.find((l) => l.what === "Terminal block, push-in, 2.5 mm², feed-through")!.n).toBe(6);

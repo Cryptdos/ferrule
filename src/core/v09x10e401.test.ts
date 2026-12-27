@@ -170,20 +170,28 @@ describe("v0.9 E401: typed in a cell, taken off, and what's said by the cursor",
 });
 
 describe("v0.9 E401: KS-01's cases", () => {
-  test("X21, a ring: four panel numbers at 24 V on one block of four connections, as dragged", () => {
+  // Two blocks of three connections, jumpered, since v0.9 E577 (ruled 27 Dec 2026, 08:05): five wires couldn't land on
+  // the one block of four it was.
+  test("X21, a ring: six panel numbers at 24 V on two blocks of three connections, jumpered, as dragged", () => {
     const rs = strip(ks, "X21").rs;
-    const [b] = stripBlocks(rs);
-    expect(stripBlocks(rs).length).toBe(1);
-    expect(b!.levels[0]!.conns).toBe(4);
-    const row = tableRows(ks, strip(ks, "X21")).find((r) => r.no === "1")!;
-    expect(row.cells!.map((c) => [c.conn, !!c.tag, !!c.worked])).toEqual([
-      ["f1", true, false],
-      ["f2", true, false],
-      ["p1", true, false],
-      ["p2", true, false],
+    expect(stripBlocks(rs).map((b) => [b.levels[0]!.conns, b.levels[0]!.twoOn])).toEqual([
+      [3, undefined],
+      [3, undefined],
     ]);
-    expect(row.potential!.name).toBe("24V 3");
-    expect(stripNumbers(ks, "X21").map((n) => n.at!.said)).toEqual(["1 · field 1", "1 · field 2", "1 · panel 1", "1 · panel 2"]);
+    expect(rs.jumpers).toHaveLength(1);
+    for (const no of ["1", "2"]) {
+      const row = tableRows(ks, strip(ks, "X21")).find((r) => r.no === no)!;
+      expect(row.cells!.map((c) => [c.conn, !!c.tag, !!c.worked])).toEqual([
+        ["f1", true, false],
+        ["f2", true, false],
+        ["p1", true, false],
+        ["p2", false, false],
+      ]);
+      expect(row.potential!.name).toBe("24V 3");
+    }
+    // The 24 V in on the first's panel side, the door ring on its field side; the panel ring on the second's, the 24 V
+    // carried on from its panel side.
+    expect(stripNumbers(ks, "X21").map((n) => n.at!.said)).toEqual(["1 · panel 1", "1 · field 1", "1 · field 2", "2 · field 1", "2 · field 2", "2 · panel 1"]);
   });
   test("X0's boundary numbers show their panel ends dashed; its four unplaced numbers are listed, for a run to be dropped", () => {
     const rows = tableRows(ks, strip(ks, "X0")).filter((r) => r.cells?.some((c) => c.worked));

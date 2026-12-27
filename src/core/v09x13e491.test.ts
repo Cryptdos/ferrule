@@ -37,8 +37,9 @@ describe("v0.9 E491: the pack names a block by its words alone", () => {
   test("KS-01's X21, X24 and X31: each block's line its words, then what to do", () => {
     const x21 = stripSteps(ks, strip(ks, "X21"))[0]!;
     // Its part, then what to do under it, since v0.9 E576.
-    expect(x21.lines.find((l) => l.part.startsWith("Push-in"))!.what).toMatch(/^Push-in, feed-through, 4 connections, 2\.5 mm², beige: Marker in on the field side: 3; Note: /);
-    expect(x21.pick!.map((r) => `${r.n} × ${r.what}`)[0]).toBe("1 × Push-in, feed-through, 4 connections, 2.5 mm², beige");
+    // Two blocks of three connections since v0.9 E577 (one of four before).
+    expect(x21.lines.find((l) => l.part.startsWith("Push-in"))!.what).toMatch(/^Push-in, feed-through, 3 connections, two on the field side, 2\.5 mm², beige: Marker in on the field side: 3; Note: /);
+    expect(x21.pick!.map((r) => `${r.n} × ${r.what}`)[0]).toBe("2 × Push-in, feed-through, 3 connections, two on the field side, 2.5 mm², beige");
     const x24 = stripSteps(ks, strip(ks, "X24"))[0]!;
     // Its blocks' lines, their markers and end plates under them since v0.9 E579 and E575.
     expect(x24.pick!.filter((r) => !r.sub).slice(0, 3).map((r) => r.what)).toEqual(["Push-in, fused, 2.5 mm², black", "Push-in, feed-through, 2.5 mm², beige", "Push-in, disconnect, 2.5 mm², beige"]);
@@ -47,7 +48,7 @@ describe("v0.9 E491: the pack names a block by its words alone", () => {
   });
   test("the code stays in the Terminals window, beside the same words; the bill says the words alone (v0.9 E565)", () => {
     const rows = tableRows(ks, strip(ks, "X21")).filter((r) => r.code);
-    expect(rows[0]).toMatchObject({ code: "P-1L-4C-2.5-FT-BE", words: "Push-in, feed-through, 4 connections, 2.5 mm², beige" });
+    expect(rows[0]).toMatchObject({ code: "P-1L-3C-2.5-FT-BE", words: "Push-in, feed-through, 3 connections, two on the field side, 2.5 mm², beige" });
     expect(billOfMaterials(cp01).some((r) => r.item === "Screw, fused, 2.5 mm², black")).toBe(true);
     expect(billOfMaterials(cp01).some((r) => /S-1L-2C-2\.5-FU-BK/.test(r.item))).toBe(false);
   });

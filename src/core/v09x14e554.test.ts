@@ -11,16 +11,16 @@ import { textWidth } from "./textwidth";
 // callouts under it are drawn (v0.9 E492), in blue; the step's list of notes (v0.9 E484) as before.
 const ks = buildKs01(null).project as Project;
 const step = (name: string) => stripSteps(ks, placedStrips(ks).find((q) => q.rs.strip === name)!)[0]!;
-const RING = "Door and panel 24 V rings: run them from these four";
+// On two blocks since v0.9 E577 (*… from these four*, on one block of four, before).
+const RING = "Door and panel 24 V rings: run them from these two blocks";
 const room = { left: 30, right: 287 };
 
 describe("v0.9 E554: the builder's note in the pack under its block", () => {
-  test("KS-01's X21: its ring block carries its four terminals' note, said once, in the strip's picture; nothing else does", () => {
+  test("KS-01's X21: its ring blocks carry their terminals' note, in the strip's picture, shared by the two; nothing else does", () => {
     const st = step("X21");
     const noted = st.pic.filter((q) => q.note);
-    expect(noted).toHaveLength(1);
-    expect(noted[0]!.note).toBe(RING);
-    expect(noted[0]!.kinds.length).toBeGreaterThan(0);
+    expect(noted).toHaveLength(2);
+    expect(noted.every((q) => q.note === RING && q.kinds.length > 0)).toBe(true);
     expect(st.pic.filter((q) => !q.kinds.length).every((q) => !q.note)).toBe(true);
     // The step's list says it as before, once on its block's line (v0.9 E484).
     expect(st.lines.filter((l) => l.what.includes(`Note: ${RING}`)).length).toBeGreaterThan(0);

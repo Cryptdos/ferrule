@@ -164,6 +164,10 @@ describe("v0.9 E402: on the bill by ways, each one's positions named; its channe
     expect(row(x22b[3]!, 0)).toBe("J2 · ch 1 · before the fuse");
     expect(row(x22b[1]!, 0)).toBe("J1 · ch 1, its tooth out here");
     const x21 = placedStrips(ks).find((q) => q.rs.strip === "X21")!;
-    expect(blockRows(ks, x21, stripBlocks(x21.rs)[0]!, 9).find((r) => r.id === "L0.jumpers")!.shown).toBe("none · J on picked rows");
+    // Jumpered to the next since v0.9 E577 (its two blocks of three connections), so its row names it.
+    expect(blockRows(ks, x21, stripBlocks(x21.rs)[0]!, 9).find((r) => r.id === "L0.jumpers")!.shown).toBe("J1 · ch 1");
+    // A block with none says how one's made: X23's.
+    const x23 = placedStrips(ks).find((q) => q.rs.strip === "X23")!;
+    expect(blockRows(ks, x23, stripBlocks(x23.rs)[0]!, 9).find((r) => r.id === "L0.jumpers")!.shown).toBe("none · J on picked rows");
   });
 });

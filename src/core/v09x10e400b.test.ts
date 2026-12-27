@@ -18,18 +18,19 @@ describe("E400: a run of numbers dropped on the foot row, a block each, copies o
     const x21 = strip(p, "X21");
     const page = x21.page.id;
     const rail = x21.rail.id;
-    // X21's ring block holds all four of its numbers: take two off, then drop them on the foot row.
-    const ring = stripBlocks(x21.rs)[0]!;
-    const two = [ring.levels[0]!.on!.p1!, ring.levels[0]!.on!.p2!];
-    delete ring.levels[0]!.on!.p1;
-    delete ring.levels[0]!.on!.p2;
+    // X21's second ring block holds three of its numbers (two blocks of three connections since v0.9 E577): take its
+    // two field ones off, then drop them on the foot row.
+    const ring = stripBlocks(x21.rs)[1]!;
+    const two = [ring.levels[0]!.on!.f1!, ring.levels[0]!.on!.f2!];
+    delete ring.levels[0]!.on!.f1;
+    delete ring.levels[0]!.on!.f2;
     const before = stripBlocks(x21.rs).length;
     const { made, left } = blocksForNumbers(p, page, rail, "X21", two);
     expect([made.length, left]).toEqual([2, []]);
     const bs = stripBlocks(strip(p, "X21").rs);
     expect(bs.length).toBe(before + 2);
     // Copies of the last: its levels and connections, never its numbers.
-    expect(bs.slice(-2).map((b) => [b.levels[0]!.conns, levelNumbers(b.levels[0]!)])).toEqual([[4, [two[0]]], [4, [two[1]]]]);
+    expect(bs.slice(-2).map((b) => [b.levels[0]!.conns, levelNumbers(b.levels[0]!)])).toEqual([[3, [two[0]]], [3, [two[1]]]]);
   });
   test("a stacked last block's copies take each number on the lower level (R56)", () => {
     const p = fresh();

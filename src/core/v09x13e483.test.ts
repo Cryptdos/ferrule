@@ -18,12 +18,13 @@ const numbers = (p: Project, n: string) => terms(p, n).map((e) => `${displayTag(
 const clone = (p: Project): Project => JSON.parse(JSON.stringify(p));
 
 describe("v0.9 E483: a plain terminal a supply passes through is numbered by it", () => {
-  test("KS-01's X21: its ring at 24 V reads 3 on its four connections, its one marker 3", () => {
-    expect(numbers(ks, "X21")).toEqual(["3", "3", "3", "3"]);
-    const line = stripSteps(ks, strip(ks, "X21"))[0]!.lines.find((l) => l.marker)!;
-    expect(line.marker).toBe("3");
-    expect(terminalMarkerExport(ks).filter((r) => r.strip === "X21").map((r) => r.text)).toEqual(["3"]);
-    expect(terminalMarkers(ks).find((s) => s.strip === "X21")!.markers.map((m) => m.text)).toEqual(["3"]);
+  // Two blocks of three connections since v0.9 E577 (one of four before): six numbers, a marker each block.
+  test("KS-01's X21: its ring at 24 V reads 3 on its six connections, a marker 3 on each of its two blocks", () => {
+    expect(numbers(ks, "X21")).toEqual(["3", "3", "3", "3", "3", "3"]);
+    const lines = stripSteps(ks, strip(ks, "X21"))[0]!.lines.filter((l) => l.marker);
+    expect(lines.map((l) => l.marker)).toEqual(["3", "3"]);
+    expect(terminalMarkerExport(ks).filter((r) => r.strip === "X21").map((r) => r.text)).toEqual(["3", "3"]);
+    expect(terminalMarkers(ks).find((s) => s.strip === "X21")!.markers.map((m) => m.text)).toEqual(["3", "3"]);
   });
   test("a fused or disconnect terminal keeps its own, past it a new potential (NU-7): X24's 0 V reads 4, its fuses and disconnects theirs", () => {
     expect(numbers(ks, "X24")).toEqual(["44-11 (fuse)", "4", "44-15 (disconnect)", "44-29 (fuse)", "4", "44-33 (disconnect)", "44-47 (fuse)", "4", "44-51 (disconnect)"]);
@@ -49,16 +50,19 @@ describe("v0.9 E483: a plain terminal a supply passes through is numbered by it"
 });
 
 describe("v0.9 E483: a ring is one marker, its first number along the strip, never its numbers joined", () => {
-  test("X21 numbered by terminal: four numbers, one marker, the first along the strip", () => {
+  // Two blocks of three connections since v0.9 E577: each block's one marker its first number along the strip.
+  test("X21 numbered by terminal: six numbers, a marker a block, each its first along the strip", () => {
     const p = clone(ks);
     const v24 = p.distributions.find((d) => d.name === "24V" || d.tag === 3)!;
     v24.numberByTerminal = true;
     renumber(p);
     const ring = numbers(p, "X21");
-    expect(new Set(ring).size).toBe(4);
-    const first = [...terms(p, "X21")].sort((a, b) => a.pos[0] - b.pos[0] || a.pos[1] - b.pos[1])[0]!;
-    expect(terminalMarkerExport(p).filter((r) => r.strip === "X21").map((r) => r.text)).toEqual([displayTag(first, p)]);
-    expect(stripSteps(p, strip(p, "X21"))[0]!.lines.find((l) => l.marker)!.marker).toBe(displayTag(first, p));
-    expect(terminalMarkers(p).find((s) => s.strip === "X21")!.markers.map((m) => m.text)).toEqual([displayTag(first, p)]);
+    expect(new Set(ring).size).toBe(6);
+    const sorted = [...terms(p, "X21")].sort((a, b) => a.pos[0] - b.pos[0] || a.pos[1] - b.pos[1]);
+    // The first's three numbers (the 24 V in and the door ring), then the second's (the panel ring and the 24 V on).
+    const firsts = [sorted[0]!, sorted[3]!].map((e) => displayTag(e, p));
+    expect(terminalMarkerExport(p).filter((r) => r.strip === "X21").map((r) => r.text)).toEqual(firsts);
+    expect(stripSteps(p, strip(p, "X21"))[0]!.lines.filter((l) => l.marker).map((l) => l.marker)).toEqual(firsts);
+    expect(terminalMarkers(p).find((s) => s.strip === "X21")!.markers.map((m) => m.text)).toEqual(firsts);
   });
 });

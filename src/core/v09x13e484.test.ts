@@ -13,7 +13,8 @@ import { parseProject } from "./validate";
 
 const ks = buildKs01(null).project;
 const strip = (p: Project, n: string): PlacedStrip => placedStrips(p).find((q) => q.rs.strip === n)!;
-const NOTE = "Door and panel 24 V rings: run them from these four";
+// On two blocks of three connections since v0.9 E577 (*… from these four*, on one block of four, before).
+const NOTE = "Door and panel 24 V rings: run them from these two blocks";
 
 describe("v0.9 E484: a note for the builder on a terminal", () => {
   test("a line of text in a terminal's Properties, empty to start; a file holding one is of format 130", () => {
@@ -23,9 +24,9 @@ describe("v0.9 E484: a note for the builder on a terminal", () => {
   });
   test("the pack shows it on its block's line after what to do, once however many of its terminals carry it", () => {
     const x21 = strip(ks, "X21");
-    // Its four terminals each carry it, on one block of four connections.
+    // Its first block's three terminals each carry it (v0.9 E577: two blocks of three connections, six terminals).
     const ids = stripBlocks(x21.rs)[0]!.levels.flatMap((l) => Object.values(l.on ?? {}));
-    expect(ks.pages.flatMap((pg) => pg.elements).filter((e) => ids.includes(e.id) && e.params.builderNote === NOTE)).toHaveLength(4);
+    expect(ks.pages.flatMap((pg) => pg.elements).filter((e) => ids.includes(e.id) && e.params.builderNote === NOTE)).toHaveLength(3);
     const line = stripSteps(ks, x21)[0]!.lines.find((l) => l.marker)!;
     // The last line under its part since v0.9 E576.
     expect(line.do.at(-1)).toBe(`Note: ${NOTE}`);
@@ -43,7 +44,7 @@ describe("v0.9 E484: a note for the builder on a terminal", () => {
     const p = clone(ks);
     renumber(p);
     const back = parseProject(JSON.parse(JSON.stringify(p)));
-    expect(back.pages.flatMap((pg) => pg.elements).filter((e) => e.params.builderNote === NOTE)).toHaveLength(4);
+    expect(back.pages.flatMap((pg) => pg.elements).filter((e) => e.params.builderNote === NOTE)).toHaveLength(6);
     const t = ks.pages.flatMap((pg) => pg.elements).find((e) => e.params.builderNote === NOTE)!;
     const prims = getSymbol("terminal")!.draw(t);
     expect(JSON.stringify(prims)).not.toContain("run them");
