@@ -16,7 +16,8 @@ describe("v0.9 E504: Fill down off the Table's bar; Fill series on the grid's me
   test("Fill series is the grid's, where several are picked under a first one typed in and ending in a figure", () => {
     const g = src("DataGrid.svelte");
     expect(g).toContain('if (series.length) out.push({ label: "Fill series"');
-    expect(g).toContain("if (!/\\d$/.test(text) || !editable(first, col) || first.cells[col]?.dead || choices?.(first, col)?.list) return [];");
+    // Never into a value of several (v0.9 E568): it's set in its Values window.
+    expect(g).toContain("if (!/\\d$/.test(text) || !editable(first, col) || first.cells[col]?.dead || first.cells[col]?.fields || choices?.(first, col)?.list) return [];");
     expect(g).toContain("const vals = fillDown(text, p.rows.length, true);");
     // One undo: every cell set in one go.
     expect(g).toContain("run: () => (clearCopied(), onsetmany(series),");

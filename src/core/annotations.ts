@@ -439,7 +439,8 @@ export const PANEL_DATA_ROWS: { key: string; name: string; example: string; on: 
   { key: "pollution", name: "Pollution degree", example: "", on: false },
   { key: "location", name: "Location", example: "Indoor", on: false },
   { key: "emc", name: "EMC environment", example: "A", on: false },
-  { key: "enclosure", name: "Enclosure", example: "800 × 1000 × 300, steel", on: true },
+  // Its size alone, set in its Values window (v0.9 E568).
+  { key: "enclosure", name: "Enclosure", example: "800 × 1000 × 300 mm", on: true },
   { key: "weight", name: "Weight", example: "", on: false },
   // What the enclosure is and how it's built and fitted (v0.8 E150): for whoever orders and builds it. None ticked.
   { key: "encMaterial", name: "Enclosure material", example: "Mild steel", on: false },

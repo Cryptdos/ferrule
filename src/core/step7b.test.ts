@@ -264,7 +264,8 @@ describe("Rail fill and the bill of materials", () => {
     const row = (s: string) => bom.find((r) => r.item.includes(s));
     expect(row("Relay 2CO")).toMatchObject({ maker: "Maker", part: "R-2CO", quantity: 1, sheet: bp.title });
     expect(row("DIN rail")).toMatchObject({ quantity: 0.5, unit: "m" });
-    expect(row("Terminal block, push-in, 2.5 mm², feed-through")!.quantity).toBe(2);
+    // A block by its full name since v0.9 E565.
+    expect(row("Push-in, feed-through, 2.5 mm², beige")!.quantity).toBe(2);
     expect(row("End bracket, 8 mm")!.quantity).toBe(2);
     expect(row("Indicator lamp, white")!.quantity).toBe(1);
     expect(row("Label plate 80 × 20")!.tags).toBe("CONTROL PANEL");

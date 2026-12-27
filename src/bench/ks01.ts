@@ -1676,7 +1676,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "view: the meter, then two sets, VAV-S-001 to -006 at unit",
     "10 on, then -007 to -010; no plant, nothing on the bill.",
     "LAN with a set: twelve from 10.10.5.250 on /22 (E300);",
-    "its block, above: OUT an Ethernet port, ETH beside (E532).",
+    "its block, above: OUT a port, ETH and OUT under it (E566).",
     "LAN straight: addresses by others, said (E305).",
   ]);
   // E300 (v0.8.x13): a LAN with a set of twelve room controllers from 10.10.5.250 on 10.10.4.0/22: they carry into
@@ -1685,7 +1685,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   lanSet.name = "LAN with a set";
   setNetworkSetting(p, lanSet.id, "subnet", "10.10.4.0/22");
   addNetSet(p, lanSet.id, { device: "Room controller", count: 12, tagFrom: "RC-001", firstAddress: "10.10.5.250" });
-  // v0.9 E532: its block below the boundary at the sheet's left, its OUT drawn as an Ethernet port, ETH beside it.
+  // v0.9 E532: its block below the boundary at the sheet's left, its OUT drawn as an Ethernet port; ETH under it, centred,
+  // and OUT under ETH, the block taller for them (v0.9 E566).
   parts.lanBlock = placeSetBlock(p, runSheet.id, setGroups(p, lanSet)[0]!.id, [8, 56]);
   setNetworkAddressing(p, lanB.id, { byOthers: true });
   // E323 (v0.8.x13): the site LAN the controller sits on, by others, drawn above it on the diagram with what's beyond it.
@@ -2637,7 +2638,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "WHAT TO CHECK",
     "A backplate's corners are cut off (v0.9 E260), here, in the build pack and in 3D. CL1 is put in one: Check says it's over a corner that's cut off. Move it up 10 mm and left 10 and it goes. The trunking at its bottom left is over one too, and Check doesn't ask (v0.9 E341).",
     "Its third earth bar is M4 (v0.9 E343), 80 × 15 mm from its thread and 2 ways: steel in 3D, the others brass.",
-    "Strips as in Terminals (v0.9 E413): X0's tag points to its field side; X19's gap is dimensioned.",
+    "Strips as in Terminals (v0.9 E413): each tag points to its field side (E581); X19's gap is dimensioned.",
     "Panel data drives the panel (v0.9 E457): its Enclosure row prints the panel's size, and the build notes' Mounting frame, Gland plate and Weather protection what the panel has, each set in its row in Panel….",
   ].join("\n") });
   // v0.9 E226: a bracket on the left side, a generic part with no cut-out: screwed down, and not asked for one.
@@ -2870,10 +2871,13 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       w([t, "2"], [l, "+V"]);
       w([l, "-V"], [s0, String(t.pos[0] - 10)]);
     });
-    // v0.9 E401: X21, a ring: four panel numbers at 24 V, each fed from the line, on one block of four connections.
-    const s24b = rail(V24!.id, 84, 66, 44);
+    // v0.9 E401: X21, a ring at 24 V, each number fed from the line. Since v0.9 E577 (ruled 27 Dec 2026, 08:05) six
+    // numbers on two blocks of three connections, jumpered: the first's panel side the 24 V in, its field side the door
+    // ring's two ends; the second's field side the panel ring's, its panel side the 24 V carried on (five wires on the
+    // one block of four before, which couldn't be built).
+    const s24b = rail(V24!.id, 84, 66, 50);
     // v0.9 E484: each with the same note for the builder, said once on its block's line in the pack.
-    const x21 = [0, 1, 2, 3].map((i) => add("terminal", 90 + 10 * i, 76, { params: { strip: "X21", builderNote: "Door and panel 24 V rings: run them from these four" } }));
+    const x21 = [0, 1, 2, 3, 4, 5].map((i) => add("terminal", 88 + 8 * i, 76, { params: { strip: "X21", builderNote: "Door and panel 24 V rings: run them from these two blocks" } }));
     x21.forEach((t) => w([s24b, String(t.pos[0] - 84)], [t, "1"]));
     // v0.9 E402: X22, for jumpers made as lanes: an N block either side of the board's switched L1, and two fused blocks,
     // each its fuse at 24 V over a 0 V level; on its rail a partition plate between the two kinds.
@@ -2915,10 +2919,10 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       "below the numbers. X0's sheet-and-column numbers turn to",
       "read along their blocks, all of them. In 3D each level",
       "has its own screws, fuse or knife on its own step.",
-      "X21 (v0.9 E401, E483): a ring at 24 V on one block of four",
-      "connections, each numbered 3 by its supply, one marker 3;",
-      "each with a note for the builder (E484), said once on",
-      "its block's line in the pack and its row in Terminals;",
+      "X21 (v0.9 E401, E483, E577): a ring at 24 V on two blocks of",
+      "three connections, jumpered, each numbered 3 by its supply,",
+      "a marker 3 each; a note for the builder (E484), once on each",
+      "line in the pack, blue under them (E554), and in Terminals;",
       "there X0's boundary numbers show their panel ends dashed.",
       "X19's blocks have a 5 mm gap, a bracket each side; X0 a",
       "partition plate after its earth and before 10-11, where",
@@ -2929,8 +2933,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       "across its two N blocks, its tooth out over the switched",
       "line between; J2 before its two fuses, J3 across their",
       "0 V levels; none across its partition plate. Its fused",
-      "blocks (v0.9 E481): the first black, as one starts, the",
-      "second set to beige, which it keeps. On Panel (v0.9",
+      "blocks beige, their strip's (v0.9 E561): of levels, each",
+      "one's fuse an add-on on its top. On Panel (v0.9",
       "E410) X22 slid along rail 10 as far as it goes.",
       "X23 (v0.9 E411): its fused number on a feed-through",
       "block, and the strip off rail 9's end: two Check lines.",
@@ -2965,16 +2969,22 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     const s7 = laid("X7", [2, 2], (bs) => bs.forEach((b) => (b.size = 4)));
     addStripJumper(p, doorPlate!.id, s7.rail.id, "X7", s7.blocks.map((b) => b.id), 0);
     setStripSettings(p, "X7", { group: true });
-    // v0.9 E401: X21's four numbers on one block of four connections, a ring (C1 to C4 as dragged), its other blocks gone.
-    const s21 = laid("X21", [1, 1, 1, 1], (bs) => {
+    // v0.9 E401, E577: X21's six numbers on two blocks of three connections, two on the field side, as dragged, its
+    // other blocks gone: the first's panel connection the 24 V in, its field ones the door ring's; the second's field ones
+    // the panel ring's, its panel one the 24 V carried on; a jumper across the two (one block of four before).
+    const s21 = laid("X21", [1, 1, 1, 1, 1, 1], (bs) => {
       const ids = bs.map((b) => b.levels[0]!.on!.f1!);
-      bs[0]!.levels[0] = { fn: "feed", conns: 4, on: { f1: ids[0]!, f2: ids[1]!, p1: ids[2]!, p2: ids[3]! } };
+      bs[0]!.levels[0] = { fn: "feed", conns: 3, on: { p1: ids[0]!, f1: ids[1]!, f2: ids[2]! } };
+      bs[1]!.levels[0] = { fn: "feed", conns: 3, on: { f1: ids[3]!, f2: ids[4]!, p1: ids[5]! } };
     });
     const r21 = s21.rail.strips!.find((x) => x.strip === "X21")!;
-    r21.pieces = r21.pieces.filter((x) => x.kind !== "block" || x.id === s21.blocks[0]!.id);
+    r21.pieces = r21.pieces.filter((x) => x.kind !== "block" || x.id === s21.blocks[0]!.id || x.id === s21.blocks[1]!.id);
+    addStripJumper(p, doorPlate!.id, s21.rail.id, "X21", [s21.blocks[0]!.id, s21.blocks[1]!.id], 0);
     // v0.9 E411: X23 after X21, 2 mm clear of it, running off rail 9's end; its fused number put on a feed-through block
     // in Terminals. Check says both.
-    const r9 = layStripAt(p, doorPlate!.id, "X23", 214, 607.5);
+    // Its start from X21's end since v0.9 E577, X21's two blocks the longer (at 214 before).
+    const e21 = placedStrips(p, getPage(p, doorPlate!.id)).find((x) => x.rs.strip === "X21")!;
+    const r9 = layStripAt(p, doorPlate!.id, "X23", e21.x + e21.w + 2, 607.5);
     const b23 = r9.strips!.find((x) => x.strip === "X23")!.pieces.filter((x) => x.kind === "block");
     setBlockLevel(p, doorPlate!.id, r9.id, "X23", [b23[0]!.id], 0, { fn: "feed" });
     // v0.9 E402: X22 on a rail of its own under rail 9's right, clear of the parts round it, for jumpers made as lanes
@@ -2986,8 +2996,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     addStripJumper(p, doorPlate!.id, r22.id, "X22", [b22[0]!, b22[2]!], 0);
     addStripJumper(p, doorPlate!.id, r22.id, "X22", [b22[3]!, b22[4]!], 0);
     addStripJumper(p, doorPlate!.id, r22.id, "X22", [b22[3]!, b22[4]!], 1);
-    // v0.9 E481: its first fused block black, as a fused block starts; its second set to beige, the strip's colour, which
-    // doesn't reach a fused block unless it's set: kept as its own.
+    // v0.9 E481: its second fused block set to beige, the strip's colour. Both beige since v0.9 E561 (a block of levels with
+    // a fuse is its strip's colour, its fuse an add-on on its top), so the setting's the strip's again.
     setBlocks(p, doorPlate!.id, r22.id, "X22", [b22[4]!], { colour: "Be" });
     // v0.9 E410: slid along rail 10 on Panel, as far as it goes: kept on the rail, at its far end.
     slideStrip(p, doorPlate!.id, r22.id, "X22", 70);
@@ -3071,9 +3081,11 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     const x32 = lay("X32", "screw", single);
     addStripJumper(p, c1.id, rail.id, "X32", [x32[0]!, x32[1]!], 0);
     lay("X33", "screw", [{ fns: ["feed", "feed"] }, { fns: ["disconnect", "feed"] }, { fns: ["feed", "feed"], size: 4 }, { fns: ["fuse", "feed"], size: 4, flash: true }, { fns: ["disconnect", "feed", "earth"], size: 4 }, { fns: ["feed"], conns: 4 }]);
-    // X30 marked on both sides (v0.9 E556): each level's marker at both its ends, its flash cover on its crown. Set
-    // last, as a new strip takes the settings of the one before it.
+    // X30 marked on both sides (v0.9 E556): each level's marker at both its ends, its flash cover on its crown; X31 on
+    // the panel side (v0.9 E559): its brackets' group markers in their middle, as a field side strip's are. Set last, as a
+    // new strip takes the settings of the one before it.
     setStripSettings(p, "X30", { markers: "both" });
+    setStripSettings(p, "X31", { markers: "panel" });
   }
 
   // ---------------------------------------------------------------- Title block (v0.9 E377)
@@ -3109,8 +3121,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       label: [
         "WHAT TO CHECK",
         "EVERY BLOCK FAMILY (v0.9 E453 to E455), on backplate C1's rail under PAN1, its blocks with no numbers: X30 push-in, one level (2.5, 4 and 6 mm² feed-throughs, the first two jumpered, an earth, a disconnect, a fused block, a flash cover); X31 push-in, three and four wires, two and three levels; X32 screw, one level, as X30's blocks; X33 screw, two and three levels, the compact 2.5 mm² blocks and the long 4 mm² ones, then one level of four wires.",
-        "Open each in Terminals: its faces drawn as its 3D is built, its screws down their wells, its jumper slots recessed, its jumpers down in them, the flash at its own shape (E454); its brackets with its name along their top. Here, on sheet 38's view of C1, in 3D and in the pack's steps, the same blocks.",
-        "X30 MARKED ON BOTH SIDES (v0.9 E556): each level's marker at both its ends, here, in Terminals, in 3D and in the pack (each block's step says at each end), its flash cover on its crown; the bill and the Terminal markers export count each twice.",
+        "Open each in Terminals: its faces drawn as its 3D is built, its screws down their wells, its jumper slots recessed, its jumpers down in them, the flash at its own shape (E454); its brackets with its name along their top. Here, on sheet 38's view of C1, in 3D and in the pack's steps, the same blocks, each knife and fuse where its face has it, none on a screw (E558). X33's fused block beige, 6.1 mm, its fuse a black add-on on its top standing through its flash cover (E561).",
+        "X30 MARKED ON BOTH SIDES (v0.9 E556): each level's marker at both its ends, here, in Terminals, in 3D and in the pack (each block's step says at each end), its flash cover on its crown; the bill and the Terminal markers export count each twice. X31 MARKED ON THE PANEL SIDE (v0.9 E559): its brackets' group markers in their middle, as every push-in strip's are.",
       ].join("\n"),
     });
   }
@@ -3158,7 +3170,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       "in; its picture the same blocks as",
       "the 3D. Its fuses named on their lines",
       "and counted in its pick list by rating",
-      "(E480): 1 A, and the third NO RATING.",
+      "(E480): 1 A, and the third NO RATING;",
+      "no fuse holder: the block's own (E574).",
     ]);
     renumber(p);
     refreshConductors(p);

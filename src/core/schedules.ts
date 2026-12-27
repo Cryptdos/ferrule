@@ -767,6 +767,53 @@ export function fusedRating(project: Project, e: Element | undefined): string {
   return ratedByDevice(project, e) ? (deviceRatingText(ratingDevice(project, e)) ?? "") : String(e.params.rating ?? "").trim();
 }
 
+/** A line of the *Terminal blocks* schedule (v0.9 E564): a kind of block, or another of the strips' parts. */
+export interface TermBlockRow {
+  /** A block's short code (v0.9 E490); empty on the strips' other parts. */
+  code: string;
+  /** Its full name: a block's as the bill says it (v0.9 E565), another part's as the bill counts it. */
+  words: string;
+  /** The project's own part number, where it's given (V19). */
+  part: string;
+  quantity: number;
+}
+
+/** The strips' other parts in the schedule's order (v0.9 E564, as drafted), each by the words the bill counts it by. */
+const STRIP_PARTS: RegExp[] = [/^End bracket,/, /^End plate\b/, /^Partition plate,/, /^Group marker,/, /^Jumper,/, /cover/i, /^Terminal marker,/];
+
+/**
+ * The *Terminal blocks* schedule (v0.9 E564, as drafted, for procurement): a line for each kind of block on the whole
+ * panel, its short code, its full name (as the bill says it, v0.9 E565), its part number where one's given and how
+ * many, in its codes' order; then the strips' other parts as the bill counts them, a line each: end brackets, end
+ * plates, partition plates, group markers, jumpers, flash covers and terminal markers (no fuse holder since v0.9 E574). Counted from the
+ * strips laid on the layouts' rails, as the bill is (SC-8), which keeps its lines too.
+ */
+export function terminalBlockSchedule(project: Project): TermBlockRow[] {
+  const blocks = new Map<string, TermBlockRow>();
+  const others = new Map<string, TermBlockRow>();
+  for (const page of project.pages) {
+    if (!page.ga) continue;
+    for (const ps of placedStrips(project, page))
+      for (const l of stripBom(project, ps.rs, ps.pieces)) {
+        const words = l.words ?? `${l.what}${l.colour ? `, ${terminalColourName(l.colour).toLowerCase()}` : ""}`;
+        const into = l.code ? blocks : others;
+        const key = `${l.code ?? ""}|${words}|${l.part ?? ""}`;
+        const row = into.get(key) ?? { code: l.code ?? "", words, part: l.part ?? "", quantity: 0 };
+        row.quantity += l.n;
+        into.set(key, row);
+      }
+  }
+  const byText = (a: string, b: string) => a.localeCompare(b, "en", { numeric: true });
+  const rank = (r: TermBlockRow) => {
+    const i = STRIP_PARTS.findIndex((re) => re.test(r.words));
+    return i < 0 ? STRIP_PARTS.length : i;
+  };
+  return [
+    ...[...blocks.values()].sort((a, b) => byText(a.code, b.code) || byText(a.words, b.words) || byText(a.part, b.part)),
+    ...[...others.values()].sort((a, b) => rank(a) - rank(b) || byText(a.words, b.words)),
+  ];
+}
+
 /**
  * What's laid out on each GA sheet, counted: devices by the device picked
  * from the table (or by their generic size where none is), terminals each,
@@ -789,8 +836,10 @@ export function billOfMaterials(project: Project): BomRow[] {
     // Each rail's terminal strips (v0.9 E397): blocks by setup and generic name (V19), brackets, plates and jumpers.
     for (const ps of placedStrips(project, page)) {
       const tag = [ps.rs.strip];
-      // A block's line its short code first (v0.9 E490), as the pack and the Terminals window name it.
-      for (const l of stripBom(project, ps.rs, ps.pieces)) add(`strip:${l.what}:${l.part ?? ""}:${l.colour ?? ""}`, { item: `${l.code ? `${l.code} · ` : ""}${l.what}${l.colour ? `, ${terminalColourName(l.colour).toLowerCase()}` : ""}`, maker: "", part: l.part ?? "", quantity: l.n, unit: "each" }, tag);
+      // A block by its full name (v0.9 E565, as drafted: *Push-in, feed-through, 4 mm², beige*), its colour said, beige too,
+      // with no *Terminal block* words and no code: its code is the terminal blocks schedule's (v0.9 E564; v0.9 E490's
+      // code first went).
+      for (const l of stripBom(project, ps.rs, ps.pieces)) add(`strip:${l.what}:${l.part ?? ""}:${l.colour ?? ""}`, { item: l.words ?? `${l.what}${l.colour ? `, ${terminalColourName(l.colour).toLowerCase()}` : ""}`, maker: "", part: l.part ?? "", quantity: l.n, unit: "each" }, tag);
       // Its fused levels (v0.8 E167): a fuse for each, by the rating its number's terminal says; with none, *not set*.
       const fuses = new Map<string, string[]>();
       for (const p of ps.pieces) {

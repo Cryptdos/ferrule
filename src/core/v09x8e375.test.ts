@@ -17,11 +17,11 @@ describe("v0.9 E375: jumpers drawn on layouts and in 3D", () => {
     expect(low.jumps).toEqual([expect.objectContaining({ level: 1 })]);
     expect(low.jumps[0]!.at).toBeGreaterThan(low.words[1]!.at);
   });
-  test("a fuse or knife moves out past it", () => {
+  // A fuse or knife moved out past it till v0.9 E558, which took them off the line: its face draws them.
+  test("a fused level's jumper where a plain one's is, nothing beside it", () => {
     const b = blockLine({ words: ["8", "9"], kinds: ["fuseTerminal", "terminal"], along: 6, jumped: [true, false] }, 2, false, m);
-    const j = b.jumps[0]!;
-    const f = b.marks[0]!;
-    expect(f.at + f.len / 2).toBeLessThan(j.at - j.h / 2);
+    const plain = blockLine({ words: ["8", "9"], kinds: ["terminal", "terminal"], along: 6, jumped: [true, false] }, 2, false, m);
+    expect(b.jumps).toEqual(plain.jumps);
   });
   // Down in its slot since v0.9 E453 (ruled 25 Dec 2026, 20:10: every jumper slot a recess, the jumper sitting down in it).
   test("in 3D a plug-in bridge, red, down in its level's slot, end to end across each block it bridges, short of the first's and the last's edges", () => {

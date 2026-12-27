@@ -27,8 +27,8 @@ const footOf = (b: NamedBlock, s: NamedSetup): number => (stackOf(b.levels.map((
  * A block in words (v0.9 E478), in the order it's picked in (v0.9 E491, ruled 26 Dec 2026, 12:07: "what are we picking?
  * Well, we're picking from the push-in terminal family"): its family; what it is, its levels' functions, upper first as
  * the window and the code say them, its levels said by them, an earth foot after them; its connections where a level
- * takes three (which side has two) or four; linked levels; then its size; then its colour. *Push-in fused /
- * feed-through, 2.5 mm², black*; *Push-in feed-through, 3 connections, two on the field side, 2.5 mm², beige*; *Screw
+ * takes three (which side has two) or four; linked levels; then its size; then its colour. *Push-in, fused /
+ * feed-through, 2.5 mm², black*; *Push-in, feed-through, 3 connections, two on the field side, 2.5 mm², beige*; *Screw
  * disconnect / feed-through with PE foot, 4 mm², beige*.
  */
 export function blockWords(b: NamedBlock, s: NamedSetup): string {
@@ -37,7 +37,8 @@ export function blockWords(b: NamedBlock, s: NamedSetup): string {
   const many = levels.find((l) => l.conns === 3 || l.conns === 4);
   const conns = !many ? "" : many.conns === 4 ? "4 connections" : `3 connections, two on the ${many.twoOn === "panel" ? "panel" : "field"} side`;
   return [
-    `${s.connection === "screw" ? "Screw" : "Push-in"} ${levels.map((l) => FN_WORDS[l.fn].toLowerCase()).join(" / ")}${foot >= 0 ? " with PE foot" : ""}`,
+    // A comma after its family since v0.9 E573: *Push-in, feed-through*.
+    `${s.connection === "screw" ? "Screw" : "Push-in"}, ${levels.map((l) => FN_WORDS[l.fn].toLowerCase()).join(" / ")}${foot >= 0 ? " with PE foot" : ""}`,
     conns,
     b.linked ? "levels linked" : "",
     `${sizeKey(termSize(s.size))} mm²`,

@@ -7,7 +7,7 @@ import { buildPack, type PackPage } from "./buildpack";
 import { panelFront, panelPlates } from "./ga";
 import { PACK_T, PACK_WHERE, whereOf, wherePlace } from "./packpages";
 import { textWidth } from "./textwidth";
-import { exportDetails } from "./titleblock";
+import { exportDetails, exportHeadPlace } from "./titleblock";
 
 /** v0.9 E239: *Where you are* says where you are: the piece's name on it, each looking like what it is, and in the step's title. */
 const ks = buildKs01(null).project;
@@ -70,14 +70,19 @@ describe("v0.9 E239: where you are", () => {
     for (const h of ["Screwed down on backplate C1", "On PAN1, on backplate C1: its ways", "On rail 3, on backplate C2: terminal strip X0", "Cut-outs in the door", "On rail 1, cut piece 27, on the left side"]) expect(heads).toContain(h);
   });
 
+  // Since v0.9 E578 a step's page has *Initial when done* in the head's corner, the details narrower beside it, and a
+  // long title smaller, down to 3.6 mm, to clear them (5 mm always, the details 62 mm a column from the right, before).
   test("no title runs into the set's details at its right", () => {
     for (const [i, pack] of packs.entries()) {
-      // Their labels start 62 mm a column in from the right, the first at 287 - 124 + 22 - 2, its longest *Date exported*.
-      expect(exportDetails([ks, db, cp][i]!, new Date()).length).toBeGreaterThan(0);
-      const left = 297 - 10 - 2 * 62 + 22 - 2 - textWidth("Date exported", 2.2);
+      const lines = exportDetails([ks, db, cp][i]!, new Date());
+      expect(lines.length).toBeGreaterThan(0);
+      const rows = Math.ceil(lines.length / 2);
       for (const pg of pack) {
         const t = `${pg.step ? `Step ${pg.step} · ` : ""}${pg.head ?? pg.title}${pg.title.endsWith(" (continued)") && pg.head ? " (continued)" : ""}`;
-        expect([t, 10 + textWidth(t, 5) < left]).toEqual([t, true]);
+        const at = exportHeadPlace(297, { logo: false, initial: !!pg.step || !!pg.inventory, title: t, labels: lines.map((l) => l.label), rows });
+        const left = at.labelsAt - Math.max(...lines.slice(0, rows).map((l) => textWidth(l.label, 2.2)));
+        expect(at.title).toBeGreaterThanOrEqual(3.6);
+        expect([t, 10 + textWidth(t, at.title) < left]).toEqual([t, true]);
       }
     }
   });

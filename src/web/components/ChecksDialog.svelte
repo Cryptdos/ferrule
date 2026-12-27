@@ -7,6 +7,7 @@
   import { saveSettings, settings } from "../settings.svelte";
   import Modal from "./Modal.svelte";
   import { onDestroy, tick } from "svelte";
+  import FoldAllButton from "./FoldAllButton.svelte";
 
   let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
   /** Its window, folded to its bar when a finding's ↗ goes to it on the drawing (v0.9 E527). */
@@ -289,7 +290,7 @@
         {/each}
         {#if kind !== "all" || only || q.trim()}<span class="showing">Showing {findings.length} of {all.length}</span>{/if}
         <!-- *Expand all* at its head (v0.9 E469, P24). -->
-        {#if levels.length}{@const ks = levels.map((g) => g.key)}<button class="small foldall" onclick={() => open.all(ks, !open.allFolded(ks))} title="Open every heading, or fold them all away">{open.allFolded(ks) ? "Expand all" : "Collapse all"}</button>{/if}
+        {#if levels.length}{@const ks = levels.map((g) => g.key)}<FoldAllButton expands={open.allFolded(ks)} onclick={() => open.all(ks, !open.allFolded(ks))} />{/if}
         <label class="hide"
           ><input
             type="checkbox"
@@ -570,12 +571,11 @@
   .counts button:disabled .n {
     color: inherit;
   }
-  .foldall {
+  /* The fold button of Expand all at the head's right (v0.9 E583), *Hide info* after it. */
+  .counts :global(.foldall) {
     margin-left: auto;
-    font-size: 12px;
-    padding: 2px 8px;
   }
-  .foldall + .hide {
+  .counts :global(.foldall + .hide) {
     margin-left: 8px;
   }
   .hide {

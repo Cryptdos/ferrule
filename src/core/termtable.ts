@@ -453,9 +453,10 @@ export function railTakes(project: Project, view: Pick<RailView, "strips">): { w
   let blank = 0;
   let plugs = 0;
   for (const ps of view.strips) {
-    // The bill's lines (V16: the fold counts what Schedules does), but its markers by pitch and its fuse holders (v0.9
-    // E411), which the fold counts as E409 has them: markers numbered or blank, and fuse plugs. Group markers it takes.
-    for (const l of stripBom(project, ps.rs, ps.pieces)) if (!/^(Terminal marker|Fuse holder),/.test(l.what)) add(l.what + (l.colour ? `, ${terminalColourName(l.colour).toLowerCase()}` : ""), l.n);
+    // The bill's lines (V16: the fold counts what Schedules does), but its markers by pitch (v0.9 E411), which the fold
+    // counts as E409 has them: numbered or blank. Group markers it takes. Its fuses, a fused level's each (fuse plugs
+    // before v0.9 E574: a block's holder is part of it).
+    for (const l of stripBom(project, ps.rs, ps.pieces)) if (!/^Terminal marker,/.test(l.what)) add(l.what + (l.colour ? `, ${terminalColourName(l.colour).toLowerCase()}` : ""), l.n);
     // Each twice where the strip's markers are on both sides (v0.9 E556), as the bill has them.
     const ends = markerEnds(stripSettingsOf(project, ps.rs.strip).markers);
     for (const b of ps.rs.pieces) {
@@ -471,8 +472,8 @@ export function railTakes(project: Project, view: Pick<RailView, "strips">): { w
   }
   add("Number markers", numbered);
   add("Blank markers", blank);
-  add("Fuse plugs", plugs);
-  // In the entry's order: blocks, brackets, plates, partitions, markers, jumpers, fuse plugs, covers.
-  const rank = (w: string) => ["Terminal block", "End bracket", "End plate", "Partition plate", "Number markers", "Blank markers", "Group marker", "Jumper", "Fuse plugs", "Flash cover"].findIndex((k) => w.startsWith(k));
+  add("Fuses", plugs);
+  // In the entry's order: blocks, brackets, plates, partitions, markers, jumpers, fuses, covers.
+  const rank = (w: string) => ["Terminal block", "End bracket", "End plate", "Partition plate", "Number markers", "Blank markers", "Group marker", "Jumper", "Fuses", "Flash cover"].findIndex((k) => w.startsWith(k));
   return [...m.values()].sort((a, b) => rank(a.what) - rank(b.what));
 }

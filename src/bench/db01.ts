@@ -395,8 +395,11 @@ export function buildDb01(avoid: Avoid | null): Db01 {
     earthing: { panel: true, value: "TN-S" },
     ip: { value: "IP66" },
     location: { panel: true, value: "Outdoor, under a rain hood" },
-    // Its size is the panel's since v0.9 E457, printed from it (800 × 1200 × 400 mm): the row keeps what follows it.
-    enclosure: { value: "steel, grey" },
+    // Its size is the panel's since v0.9 E457, printed from it (800 × 1200 × 400 mm), alone since v0.9 E568: what followed
+    // it in the row, its material and colour, in their own rows, ticked for the Panel data table where they were printed
+    // and not for Build notes, which it has none of.
+    encMaterial: { panel: true, build: false, value: "Steel" },
+    encFinish: { panel: true, build: false, value: "Grey" },
   });
   addElement(p, doorSheet.id, "paneldata", [84, 6]);
   addElement(p, door.id, "text", [84, 52], { params: { width: 50 }, label: ["POWER SECTION", "BOTTOM ENTRY"].join("\n") });

@@ -15,13 +15,14 @@ describe("v0.9 E413: a layout draws the one geometry", () => {
     expect(ga).toContain("const thin = (screen ? screen * 0.5 : 0.025) / k");
     expect(ga).toContain('id="ga-gnye-mm"');
   });
-  test("a strip's tag: its name and field in one tag pointing to its field side, level; with none its name alone and the plain arrow to its up", () => {
+  test("a strip's tag: its name and field in one tag pointing to its field side, level; every strip's since v0.9 E581 (its name alone and the plain arrow to its up before, with no field terminal)", () => {
     const ga = web("GaLayer.svelte");
     expect(ga).toContain("function stripTag(it: GaItem)");
     expect(ga).toContain('<polygon class="stripplate" points={q.points} />');
-    expect(ga).toContain('{#if q.field}<text class="fieldword"');
-    // The tag stands for the arrow where a strip has a field side; on an upright rail a strip's up is to its right.
-    expect(ga).toContain("{#if ps && stripHasField(project, ps.rs.strip)}");
+    expect(ga).toContain('<text class="fieldword" x={q.cx} y={onCaps(fieldY, q.small)} font-size={q.small} text-anchor="middle">field</text>');
+    // The tag stands for the arrow on every strip; the arrow's left for a device on a rail (on an upright rail its up to its right).
+    expect(ga).toContain("{#if ps && stripTag(it)}");
+    expect(ga).not.toContain("stripHasField(");
     expect(ga).toContain("{:else if ps && it.upright}");
     expect(ga).not.toContain("function stripPlate(");
   });

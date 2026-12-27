@@ -46,22 +46,22 @@ describe("v0.9 E457: the enclosure set from Panel data", () => {
     setGlandPlates(project, "top");
     expect(settingText(project, "glandPlate")).toBe("Top");
   });
-  test("written back, a setting's row keeps only its own: the Enclosure's words after its size, nothing for the others", () => {
+  // A setting's row keeps nothing of its own since v0.9 E568: the Enclosure's words after its size went.
+  test("written back, a setting's row keeps only its ticks: nothing after the Enclosure's size, nothing for the others", () => {
     const { project } = buildKs01(null);
     const rows = panelRows(project).map((r) => (r.key === "enclosure" ? { ...r, rest: "steel" } : r.key === "weather" ? { ...r, value: "typed over" } : r));
     setPanelData(project, rows);
     const kept = JSON.parse(project.panelData!);
-    expect(kept.enclosure.value).toBe("steel");
     expect(kept.weather.value).toBe("");
-    expect(row(panelRows(project), "enclosure").value).toBe("900 × 1040 × 250 mm, steel");
-    // Its two ticks with its one value (v0.9 E537): ticked for a Panel data table, not for Build notes, as it starts.
-    expect(panelDataJson(panelData(project))).toContain('"enclosure":{"panel":true,"build":false,"value":"steel"}');
+    expect(row(panelRows(project), "enclosure").value).toBe("900 × 1040 × 250 mm");
+    // Its two ticks (v0.9 E537): ticked for a Panel data table, not for Build notes, as it starts.
+    expect(panelDataJson(panelData(project))).toContain('"enclosure":{"panel":true,"build":false,');
   });
-  test("a table on a sheet prints the panel's: DB-01's door its size from the panel, its words after it", () => {
+  test("a table on a sheet prints the panel's: DB-01's door its size from the panel, alone (v0.9 E568)", () => {
     const { project } = buildDb01(null);
     const el = project.pages.flatMap((p) => p.elements).find((e) => e.symbol === "paneldata")!;
     const t = elementTexts(el, project) as { rows?: string[][] };
-    expect(t.rows!.find((r) => r[0] === "Enclosure")![1]).toBe("800 × 1200 × 400 mm, steel, grey");
+    expect(t.rows!.find((r) => r[0] === "Enclosure")![1]).toBe("800 × 1200 × 400 mm");
   });
   // Moved on by v0.9 E537: one grid, the Enclosure row's size typed in its value, the others picked from its list.
   test("in the Panel window's grid: the Enclosure row its size and its words, the others a list, ticked or not", () => {

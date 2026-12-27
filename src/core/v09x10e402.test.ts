@@ -156,13 +156,18 @@ describe("v0.9 E402: on the bill by ways, each one's positions named; its channe
   test("the pack says its side and its channel where its side has two (V13)", () => {
     const lines = stripSteps(ks, x22).flatMap((s) => s.lines).filter((l) => l.jumper).map((l) => l.what);
     // Its N blocks numbered 10 by their supply, its fused blocks' 0 V levels 4, since v0.9 E483.
-    expect(lines).toEqual(["Jumper, 3 way, tooth out at 2: into 10, 10, channel 1", "Jumper, 2 way: into 41-25, 41-28, before the fuse, channel 1", "Jumper, 2 way: into 4, 4, channel 1"]);
+    // Its part, then what to do under it, since v0.9 E576.
+    expect(lines).toEqual(["Jumper, 3 way, tooth out at 2: Into 10, 10, channel 1", "Jumper, 2 way: Into 41-25, 41-28, before the fuse, channel 1", "Jumper, 2 way: Into 4, 4, channel 1"]);
   });
   test("a block's page names its level's jumpers as their lanes do, or says how one's made", () => {
     const row = (b: TermBlock, n: number) => blockRows(ks, x22, b, 10).find((r) => r.id === `L${n}.jumpers`)!.shown;
     expect(row(x22b[3]!, 0)).toBe("J2 · ch 1 · before the fuse");
     expect(row(x22b[1]!, 0)).toBe("J1 · ch 1, its tooth out here");
     const x21 = placedStrips(ks).find((q) => q.rs.strip === "X21")!;
-    expect(blockRows(ks, x21, stripBlocks(x21.rs)[0]!, 9).find((r) => r.id === "L0.jumpers")!.shown).toBe("none · J on picked rows");
+    // Jumpered to the next since v0.9 E577 (its two blocks of three connections), so its row names it.
+    expect(blockRows(ks, x21, stripBlocks(x21.rs)[0]!, 9).find((r) => r.id === "L0.jumpers")!.shown).toBe("J1 · ch 1");
+    // A block with none says how one's made: X23's.
+    const x23 = placedStrips(ks).find((q) => q.rs.strip === "X23")!;
+    expect(blockRows(ks, x23, stripBlocks(x23.rs)[0]!, 9).find((r) => r.id === "L0.jumpers")!.shown).toBe("none · J on picked rows");
   });
 });

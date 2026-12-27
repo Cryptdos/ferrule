@@ -31,6 +31,7 @@
   import { addressChecks, addressOf, fieldProblem, fillDown, networkFields, networkMembers, protocolFields, setAddress, setNetworkAddressing, setNetworkSetting, settingsText } from "../../core/addresses";
   import { addNetSet, addNetSetName, countedField, devicesOfSets, moveNetSetName, netSetDevices, pasteNetSetNames, removeNetSet, removeNetSetName, setAddresses, setDeviceNames, setNetSetAddress, setNetSetTags, setTags, updateNetSet, updateNetSetName } from "../../core/runs";
   import type { NetSet, PlantItem } from "../../core/model";
+  import FoldAllButton from "./FoldAllButton.svelte";
 
   let { editor, listActions, pageActions }: { editor: Editor; listActions?: Snippet; pageActions?: Snippet } = $props();
 
@@ -370,7 +371,7 @@
       <button onclick={duplicateFromHead} title="Copies of the picked devices, their tags and addresses counting on (Ctrl+D in the grid)">Duplicate ×n…</button>
       <span class="grow"></span>
       {@render viewSwitch()}
-      <button class="small" disabled={!nets.length} onclick={() => gridOpen.all(nets.map((n) => n.id), !allFolded)} title="Fold every network away, or open them all again">{allFolded ? "Expand all" : "Collapse all"}</button>
+      <FoldAllButton expands={allFolded} disabled={!nets.length} onclick={() => gridOpen.all(nets.map((n) => n.id), !allFolded)} />
     </div>
     <div class="chiprow" role="group" aria-label="Show">
       <input type="search" class="gfind" placeholder="Find a device or address…" bind:value={gridQ} aria-label="Find a device or address" />
@@ -408,7 +409,7 @@
         <button class="lchip" class:on={!onlyCheck} onclick={() => (onlyCheck = false)}>All</button>
         <button class="lchip" class:on={onlyCheck} onclick={() => (onlyCheck = true)} title="The networks and equipment Check flags">Check {flaggedNets}</button>
         <!-- *Expand all* at its head (v0.9 E469, P24): both headings fold away as it opens. -->
-        <span class="grow"></span><button class="small" onclick={() => listOpen.all(["nets", "equipment"], !listOpen.allFolded(["nets", "equipment"]))} title="Open both headings, or fold them away">{listOpen.allFolded(["nets", "equipment"]) ? "Expand all" : "Collapse all"}</button>
+        <span class="grow"></span><FoldAllButton expands={listOpen.allFolded(["nets", "equipment"])} onclick={() => listOpen.all(["nets", "equipment"], !listOpen.allFolded(["nets", "equipment"]))} />
       </div>
       <!-- Its headings fold as every list's (v0.9 E307, R54's P3 and P16): a click anywhere on one, lit on hover. -->
       <div class="ghead" role="button" tabindex="-1" aria-expanded={!listOpen.folded("nets")} title={listOpen.folded("nets") ? "Show them" : "Fold it away"} onclick={onHead(() => foldList("nets"))} onkeydown={() => {}}><span class="fold" aria-hidden="true">{listOpen.folded("nets") ? "▸" : "▾"}</span> Networks · {nets.length}</div>

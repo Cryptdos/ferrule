@@ -53,9 +53,10 @@ describe("v0.9 E449: an earth block has no marker unless given one", () => {
     expect(marks).toBe(10);
     expect(terminalMarkerExport(ks).filter((r) => r.strip === "X5" && r.kind === "Terminal")).toHaveLength(10);
     const step = stripSteps(ks, ps)[0]!;
-    expect(step.lines.filter((l) => / earth,/.test(l.what)).map((l) => l.what.replace(/\d+-\d+/g, "#"))).toEqual([
-      "Screw earth, 2.5 mm², green and yellow: no marker, click it on",
-      "Screw earth, 2.5 mm², green and yellow: marker in, click it on",
+    // Its part, then what to do under it, since v0.9 E576: the side said, no *click it on*.
+    expect(step.lines.filter((l) => /^Screw, earth,/.test(l.part)).map((l) => l.what.replace(/\d+-\d+/g, "#"))).toEqual([
+      "Screw, earth, 2.5 mm², green and yellow: No marker",
+      "Screw, earth, 2.5 mm², green and yellow: Marker in on the field side: #",
     ]);
     expect(step.pick!.filter((l) => /Marker/.test(l.what)).reduce((a, l) => a + l.n, 0)).toBe(10);
   });

@@ -79,7 +79,10 @@ describe("v0.9 E112: more done in one step", () => {
   });
 });
 
-test("v0.9 E113: a fused terminal has its carrier outlined with its fuse on it", () => {
-  expect(print).toContain('class="sp-carrier"');
-  expect(print).toContain('<rect class="sp-fuse"');
+// Its carrier outlined with its fuse on it beside its number till v0.9 E558: its face draws its fuse where it is.
+test("v0.9 E113: a fused terminal's fuse drawn in the pack's strip picture, as its face has it (v0.9 E558)", () => {
+  const fused = pack.flatMap((pg) => pg.strip?.pic ?? []).filter((q) => q.kind === "fuseTerminal" || q.kinds.includes("fuseTerminal"));
+  expect(fused.length).toBeGreaterThan(0);
+  for (const q of fused) expect(q.shapes.some((sh) => "role" in sh && sh.role === "fuse")).toBe(true);
+  expect(print).not.toContain('class="sp-carrier"');
 });

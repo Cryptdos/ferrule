@@ -14,6 +14,8 @@
 import type { Element, GaItem, Page, Project, RailStrip, StripJumper, StripSettings, TermBlock, TermConn, TermConnection, TermFn, TermLevel, TermPiece } from "./model";
 import { EXTRA_CLAMPS, FN_WORDS, FUSED_BODY, blockCode, fnColour, markerEnds, stackOf, switchable, termFigures, termSize, sizeKey, blockName, type HeightKey, type TermFiguresOwn } from "./termrules";
 import { conductorBand } from "./supplies";
+import { bodyOf, profileOf } from "./termmodels3d";
+import { blockWords } from "./termnames";
 import { locatedById } from "./elementindex";
 
 const nat = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
@@ -100,18 +102,18 @@ export function stripSettingsOf(project: Pick<Project, "strips" | "groupMarkers"
 }
 
 /**
- * A block's size, connection and colour: its own, else its strip's (■ set on the block, □ its strip's); a fused block's
- * colour its own, else black (v0.9 E481).
+ * A block's size, connection and colour: its own, else its strip's (■ set on the block, □ its strip's); a single-level
+ * fused block's colour its own, else black (v0.9 E481, E561).
  */
 export function blockSetup(project: Pick<Project, "strips" | "groupMarkers">, strip: string, b: Pick<TermBlock, "size" | "connection" | "colour"> & { levels?: TermBlock["levels"] }): { size: number; connection: TermConnection; colour: string } {
   const s = stripSettingsOf(project, strip);
   // An earth block is green and yellow by its function, whatever colour it's given (C7): its colour isn't the designer's.
-  // A fused block is black by its function unless its own colour is set (v0.9 E481): its strip's colour doesn't reach it.
+  // A single-level fused block is black by its function unless its own colour is set (v0.9 E481, E561): its strip's colour doesn't reach it.
   const byFn = fnColour(b.levels ?? []);
   return { size: termSize(b.size ?? s.size), connection: b.connection ?? s.connection, colour: byFn === "GnYe" ? byFn : (b.colour ?? byFn ?? s.colour) };
 }
 
-/** The colour a block takes where its own isn't set (v0.9 E481): black for a fused block, else its strip's. */
+/** The colour a block takes where its own isn't set (v0.9 E481, E561): black for a single-level fused block, else its strip's. */
 export function blockColourStart(project: Pick<Project, "strips" | "groupMarkers">, strip: string, b: Pick<TermBlock, "levels">): string {
   return fnColour(b.levels) ?? stripSettingsOf(project, strip).colour;
 }
@@ -122,12 +124,16 @@ export function blockColourStart(project: Pick<Project, "strips" | "groupMarkers
  */
 export const blockMarked = (b: Pick<TermBlock, "levels" | "marker">): boolean => b.marker ?? !(b.levels.length > 0 && b.levels.every((l) => l.fn === "earth"));
 
-/** A block's width along its rail, mm (v0.9 E399): its connection's and size's, a fused level's body where that's wider. */
+/**
+ * A block's width along its rail, mm (v0.9 E399): its connection's and size's, a single-level fused block's body where
+ * that's wider. A block of levels with a fused level is its body's width, its fuse an add-on on its top (v0.9 E561: the
+ * fused row's 8 mm was taken for it, a 4 mm² screw one being 6.1).
+ */
 export function blockWidth(project: Pick<Project, "strips" | "groupMarkers" | "layoutRules">, strip: string, b: Pick<TermBlock, "size" | "connection" | "colour" | "levels">): number {
   const f = termFigures(project);
   const { size, connection } = blockSetup(project, strip, b);
   const w = f.width[connection][sizeKey(size)] ?? 5.1;
-  const fused = b.levels.some((l) => l.fn === "fuse") ? (f.fusedWidth[connection][sizeKey(size)] ?? w) : w;
+  const fused = b.levels.length === 1 && b.levels[0]!.fn === "fuse" ? (f.fusedWidth[connection][sizeKey(size)] ?? w) : w;
   return Math.max(w, fused);
 }
 
@@ -149,6 +155,22 @@ export function blockHeight(project: Pick<Project, "strips" | "groupMarkers" | "
   const conns = Math.max(2, ...b.levels.map((l) => l.conns ?? 2));
   const extra = conns === 3 || conns === 4 ? EXTRA_CLAMPS[conns][sw ? "switched" : "plain"] : 0;
   return (typed ?? fused ?? cat ?? f.height[connection][key]) + extra;
+}
+
+/**
+ * A block's side profile (v0.9 E560): its body's outline across the rail, as its face and its 3D are built (`bodyOf`,
+ * `profileOf`, `termmodels3d.ts`), from its connection, its levels, a switching or fused body and its length; and a 3C or
+ * 4C level's clamps. Its width isn't its profile, nor its colour, nor what stands on its top (a screw disconnect's
+ * handle): blocks whose outlines match take no plate between.
+ */
+export function blockProfile(project: Pick<Project, "strips" | "groupMarkers" | "layoutRules">, strip: string, b: Pick<TermBlock, "size" | "connection" | "colour" | "levels">): string {
+  const { connection } = blockSetup(project, strip, b);
+  const n = Math.min(3, Math.max(1, b.levels.length));
+  const sw = b.levels.some((l) => switchable(l.fn));
+  const fuse = n === 1 && b.levels[0]?.fn === "fuse";
+  const conns = b.levels.map((l) => (l.conns === 3 ? `3${l.twoOn ?? "field"}` : String(l.conns ?? 2))).join(",");
+  const outline = profileOf(bodyOf(connection, n, blockHeight(project, strip, b), sw, fuse, n > 1 && b.levels.some((l) => l.fn === "fuse"))).map(([y, z]) => `${y.toFixed(1)},${z.toFixed(1)}`).join(" ");
+  return `${outline}|${conns}`;
 }
 
 /** A level's connections, in the window's column order (V30): two (one each side), three (two on one side) or four. */
@@ -269,7 +291,8 @@ export function blockBand(b: Pick<TermBlock, "levels">, band: (id: string) => Ba
 
 /**
  * A strip as built on its rail (v0.9 E397, E406): from `at`, an end bracket, then its blocks, an end plate wherever the
- * profile changes (its width or height) and at the right end of each run, an end bracket; a gap closes one run and
+ * side profile changes (`blockProfile`: its length or how tall it stands, v0.9 E560; its width alone before) and at the
+ * right end of each run, an end bracket; a gap closes one run and
  * starts the next. A run's length counts each block's width and the mounting tolerance (C4). **A partition plate**
  * goes wherever a run changes between mains and extra-low voltage (16:01), before the first block of the new band (a
  * block with no number, or an earth, between them changes nothing), in place of the end plate there: put in by itself
@@ -317,9 +340,11 @@ export function stripBuilt(project: Project, rs: RailStrip, els?: Map<string, El
     push({ kind: "block", w, h, piece: p, no: ++no, fns, terminals: p.levels.map((l) => byId.get(levelLead(project, l) ?? "")), colour: setup.colour });
     const next = blocks[i + 1];
     const nextBlock = next?.kind === "block" ? next : undefined;
-    // The block to the left dictates the plate to its right (C3): wherever the profile (its width or height) changes, and
-    // at a run's end. A colour alone isn't a profile: the next block's body closes it.
-    const changes = !nextBlock || Math.abs(blockWidth(project, rs.strip, nextBlock) - (w - f.tolerance)) > 0.05 || Math.abs(blockHeight(project, rs.strip, nextBlock) - h) > 0.05;
+    // The block to the left dictates the plate to its right (C3): wherever the side profile changes (v0.9 E560, as ruled
+    // 25 Dec 2026, 18:38: one wherever the next block's profile differs, erring on caution), and at a run's end. Neither
+    // its width alone (a 2.5 mm² block beside a 4 mm² one of the same body) nor its colour is its profile: the next
+    // block's body closes it.
+    const changes = !nextBlock || blockProfile(project, rs.strip, nextBlock) !== blockProfile(project, rs.strip, p);
     const part = partitionAfter.get(i);
     // A partition stands proud of the blocks either side: as tall as the taller and a margin.
     if (part) push({ kind: "plate", w: f.partition, h: Math.max(h, nextBlock ? blockHeight(project, rs.strip, nextBlock) : 0) + 2 * PARTITION_PROUD, fns, terminals: [], colour: "", byItself: true, partition: part });
@@ -533,8 +558,14 @@ export interface StripBomLine {
   part?: string;
   /** A block's colour code, where it isn't beige. */
   colour?: string;
-  /** A block's short code (v0.9 E490), which the bill says first. */
+  /** A block's short code (v0.9 E490): the terminal blocks schedule's (v0.9 E564), the bill's no more (v0.9 E565). */
   code?: string;
+  /**
+   * A block's full name (v0.9 E565, as drafted), as its *In full* and the pack say it (`blockWords`, v0.9 E478, E491): its
+   * family, what it is, its size and its colour, beige too: *Push-in, feed-through, 4 mm², beige*. The bill names a block
+   * by it.
+   */
+  words?: string;
 }
 
 /**
@@ -542,8 +573,8 @@ export interface StripBomLine {
  * brackets, plates by colour, partition plates (v0.9 E406), jumpers by ways, and flash covers (v0.9 E408, E476: one a
  * block that has one, a line a connection and size); since v0.9
  * E411 its markers too, one a level of every block (C3) by its block's width, its name on each end bracket where it
- * shows it as a group marker (v0.9 E405), and a fuse holder for each fused level (a disconnect level with a fuse holder
- * in it, the review's §5.6). Exotic isn't marked (V24): the bill doesn't present what can't be guaranteed.
+ * shows it as a group marker (v0.9 E405); no fuse holder since v0.9 E574 (a fused block's holder is part of it, its
+ * fuse a line of the bill's own). Exotic isn't marked (V24): the bill doesn't present what can't be guaranteed.
  */
 export function stripBom(project: Project, rs: RailStrip, pieces: BuiltPiece[]): StripBomLine[] {
   const f = termFigures(project);
@@ -554,32 +585,49 @@ export function stripBom(project: Project, rs: RailStrip, pieces: BuiltPiece[]):
     l.n += n;
     m.set(key, l);
   };
+  // The block an end plate closes: the one before it (C3: the block to the left dictates the plate to its right).
+  let closes: { b: TermBlock; s: ReturnType<typeof blockSetup> } | undefined;
   for (const p of pieces) {
     if (p.kind === "block" && p.piece?.kind === "block") {
       const b = p.piece;
       const s = blockSetup(project, rs.strip, b);
+      closes = { b, s };
       const name = blockName(b, s.connection, s.size);
-      // Its short code with it (v0.9 E490), for the bill to say first.
-      add(`block:${name}:${b.part ?? ""}:${s.colour}`, { what: name, code: blockCode(b, s), ...(b.part ? { part: b.part } : {}), ...(s.colour !== "Be" ? { colour: s.colour } : {}) });
+      // Its short code (v0.9 E490), for the terminal blocks schedule (v0.9 E564), and its full name for the bill (v0.9 E565).
+      add(`block:${name}:${b.part ?? ""}:${s.colour}`, { what: name, code: blockCode(b, s), words: blockWords(b, s), ...(b.part ? { part: b.part } : {}), ...(s.colour !== "Be" ? { colour: s.colour } : {}) });
       // Its markers, one a level, blank where it has no number (C3), by the block's width: the marker's pitch (v0.9 E411);
       // none on a block whose markers are off, an earth's to start (v0.9 E449).
       const pitch = blockWidth(project, rs.strip, b);
       // Two a level where its strip's markers are on both sides (v0.9 E556): one at each end.
       if (blockMarked(b)) add(`marker:${pitch}`, { what: `Terminal marker, ${pitch} mm` }, b.levels.length * markerEnds(stripSettingsOf(project, rs.strip).markers));
-      const fused = b.levels.filter((l) => l.fn === "fuse").length;
-      if (fused) add("fuseholder", { what: "Fuse holder, for a fused terminal" }, fused);
+      // No fuse holder since v0.9 E574: a fused block's holder is the block's, in its name; its fuse is a line of its own.
     } else if (p.kind === "bracket") {
       add("bracket", { what: `End bracket, ${f.bracket} mm` });
       // Its name on each end bracket where the strip shows it (v0.9 E405, E411): a group marker, counted apart.
       if (group) add("group", { what: `Group marker, ${f.bracket} mm` });
     }
     else if (p.kind === "plate" && p.partition) add("partition", { what: `Partition plate, ${f.partition} mm` });
-    else if (p.kind === "plate") add(`plate:${p.colour}`, { what: `End plate, ${f.plate} mm`, ...(p.colour !== "Be" ? { colour: p.colour } : {}) });
+    // Named by the block it closes, in its words, colour and all (v0.9 E575, ruled 27 Dec 2026, 08:43): its width said
+    // nothing of which plate to get (*End plate, 1.5 mm*, by its colour, before).
+    else if (p.kind === "plate") {
+      const what = endPlateWords(closes);
+      add(`plate:${what}`, { what, words: what });
+    }
   }
   for (const j of rs.jumpers ?? []) add(`jumper:${jumperName(rs, j)}`, { what: jumperName(rs, j) });
   // Its flash covers by their generic names, a line a connection and size (v0.9 E476).
   for (const c of stripCovers(project, rs)) add(`cover:${c.what}`, { what: c.what }, c.blocks.length);
   return [...m.values()];
+}
+
+/**
+ * An end plate's words (v0.9 E575): for the block it closes, the one before it, in that block's words (*End plate for
+ * push-in, feed-through, 2.5 mm², beige*), so it's picked up with what it's for.
+ */
+export function endPlateWords(closes: { b: TermBlock; s: Pick<ReturnType<typeof blockSetup>, "connection" | "size" | "colour"> } | undefined): string {
+  if (!closes) return "End plate";
+  const w = blockWords(closes.b, closes.s);
+  return `End plate for ${w.charAt(0).toLowerCase()}${w.slice(1)}`;
 }
 
 /** A block's stack in plain words, upper first: *Fused / Feed-through*. */

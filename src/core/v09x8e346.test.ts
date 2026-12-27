@@ -1,21 +1,20 @@
+/**
+ * v0.9 E346: initials at the end of each step of the build pack, one box at the right of its *Tick when done*, no date.
+ * **Turned round by v0.9 E578** (ruled 27 Dec 2026, 08:43): *Initial when done* in the head's top right corner of every
+ * page a builder works through, its box and *All steps completed as stated* under it; no tick box, still no date.
+ */
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { DONE, INITIALS, PACK_T, doneRows, doneTall } from "./packpages";
-import { textWidth } from "./textwidth";
 
 const print = readFileSync(new URL("../web/components/PackPrint.svelte", import.meta.url), "utf8");
+const head = readFileSync(new URL("../web/components/ExportHead.svelte", import.meta.url), "utf8");
 
-describe("v0.9 E346: initials at the end of each step of the build pack", () => {
-  test("one Initials box at the right of each Tick when done, no date; its lines keep clear of it", () => {
-    const at = print.indexOf("Tick when done</text>");
-    const block = print.slice(at, print.indexOf("{/if}", at));
-    expect(block).toContain(">Initials</text>");
-    expect(block).not.toMatch(/Date/);
-    const lines = Array.from({ length: 12 }, (_, i) => `Every part held, the right way up ${i}`);
-    for (const l of doneRows(lines)) expect(l.x + DONE.box + textWidth(l.text, PACK_T)).toBeLessThanOrEqual(DONE.w - INITIALS.w - 6 + 0.01);
-    expect(doneTall(["One"])).toBeGreaterThanOrEqual(DONE.head + INITIALS.h);
-  });
-  test("none on the rows: the rows keep their ticks alone", () => {
-    expect((print.match(/>Initials<\/text>/g) ?? []).length).toBe(1);
+describe("v0.9 E346: initials, turned round by v0.9 E578", () => {
+  test("one box, in the head, no date; none on the rows, which keep their ticks alone", () => {
+    expect(head).toContain(">Initial when done</text>");
+    expect(head).toContain(">All steps completed as stated</text>");
+    expect(head).not.toMatch(/Date<\/text>/);
+    expect(print).not.toContain(">Initials</text>");
+    expect(print).toContain("initial={!!pg.step || !!pg.inventory}");
   });
 });

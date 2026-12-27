@@ -11,14 +11,13 @@ const ks = buildKs01(null).project as Project;
 const strip = (p: Project, name: string): PlacedStrip => placedStrips(p).find((q) => q.rs.strip === name)!;
 
 describe("v0.9 E413: the strip's tag (B)", () => {
-  test("a strip's up is its field side: up a level rail, to the right on an upright one; one with no field side has none", () => {
+  test("a strip's up is its field side: up a level rail, to the right on an upright one; every strip has one (v0.9 E581)", () => {
     expect(stripUp(false)).toBe("up");
     expect(stripUp(true)).toBe("right");
-    expect(stripFieldSide(false, true)).toBe("up");
-    expect(stripFieldSide(true, true)).toBe("right");
-    expect(stripFieldSide(true, false)).toBeNull();
+    expect(stripFieldSide(false)).toBe("up");
+    expect(stripFieldSide(true)).toBe("right");
   });
-  test("KS-01's X0 has a field side (its boundary numbers); its other strips don't", () => {
+  test("KS-01's X0 has field terminals (its boundary numbers); its other strips don't, their tags saying field all the same (v0.9 E581)", () => {
     expect(stripHasField(ks, "X0")).toBe(true);
     for (const s of ["X5", "X19", "X6", "X7", "X21", "X22", "X23"]) expect(stripHasField(ks, s)).toBe(false);
   });

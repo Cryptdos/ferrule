@@ -13,31 +13,30 @@ describe("v0.9 E413: the build pack", () => {
     const st = stripSteps(ks, strip(ks, "X22"))[0]!;
     expect(st.pick!.map((r) => `${r.n} × ${r.what}`)).toEqual([
       // Named in full as its lines name them (v0.9 E478): levels, connection, size, colour; its short code first (v0.9 E490).
-      "3 × Push-in feed-through, 2.5 mm², beige",
-      // Its first black by its function, its second set to beige (v0.9 E481).
-      "1 × Push-in fused / feed-through, 2.5 mm², black",
-      "1 × Push-in fused / feed-through, 2.5 mm², beige",
-      "2 × Fuse holder",
+      "3 × Push-in, feed-through, 2.5 mm², beige",
+      // Each block kind's markers a sub-item of it since v0.9 E579, their numbers said (*7 × Marker, 5.1 mm, 10 to 4*
+      // by their width last before); its N and switched line numbered by their supplies since v0.9 E483.
+      "3 × Marker, for it: 10, 16, 10",
+      // Both beige since v0.9 E561: a fused block of levels is its strip's colour, its fuse an add-on on its top.
+      "2 × Push-in, fused / feed-through, 2.5 mm², beige",
+      // Its 0 V levels 4, the lower level's first (R56).
+      "4 × Marker, for it: 4, 41-25, 4, 41-28",
+      // Its end plate a sub-item of the block it closes since v0.9 E575 (*1 × End plate, 1.5 mm* after the partition before).
+      "1 × End plate, for it",
+      // No fuse holder since v0.9 E574: a fused block's holder is part of it.
       // Its fuses by their rating in Draft (v0.9 E480).
       "2 × Fuse, 5×20 mm, 2 A",
       "2 × End bracket, 8 mm",
       "1 × Partition plate, 2 mm",
-      "1 × End plate, 1.5 mm",
       "1 × Jumper, 3 way, tooth out at 2",
       "2 × Jumper, 2 way",
-      // Its fused blocks' markers at their 6.1 mm since v0.9 E485.
-      // Its N and switched line numbered by their supplies since v0.9 E483, its fused blocks' 0 V levels 4.
-      "3 × Marker, 5.1 mm, 10",
-      "4 × Marker, 6.1 mm, 41-25 to 4",
     ]);
     const x0 = stripSteps(ks, strip(ks, "X0"))[0]!;
-    expect(x0.pick!.find((r) => r.what.includes(" earth,"))!.what).toBe("Push-in earth, 2.5 mm², green and yellow");
-    expect(x0.pick!.find((r) => r.what === "Fuse holder")!.n).toBe(1);
+    expect(x0.pick!.find((r) => r.what.includes(" earth,"))!.what).toBe("Push-in, earth, 2.5 mm², green and yellow");
+    expect(x0.pick!.some((r) => /Fuse holder/.test(r.what))).toBe(false);
   });
-  test("its picture from the one geometry: each piece its height and shapes; a strip says whether it has a field side, for its tag", () => {
+  test("its picture from the one geometry: each piece its height and shapes (every strip's tag says field since v0.9 E581)", () => {
     const x0 = stripSteps(ks, strip(ks, "X0"));
-    expect(x0.every((s) => s.field)).toBe(true);
-    expect(stripSteps(ks, strip(ks, "X5"))[0]!.field).toBe(false);
     for (const q of x0[0]!.pic.filter((x) => x.kind !== "gap")) {
       expect(q.h).toBeGreaterThan(0);
       expect(q.shapes.length).toBeGreaterThan(0);

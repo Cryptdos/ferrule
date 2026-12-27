@@ -14,6 +14,7 @@
   import type { Editor } from "../editor.svelte";
   import type { Page } from "../../core/model";
   import DataGrid, { type GCell, type GChoices, type GCol, type GGroup, type GPick, type GRow } from "./DataGrid.svelte";
+  import FoldAllButton from "./FoldAllButton.svelte";
 
   /**
    * The project's data grid (v0.9 E477, ruled 25 Dec 2026, 16:43 to 17:00, on mock-up 12): every thing in the project a
@@ -337,7 +338,7 @@
     <input bind:value={text} placeholder="Search tag, type or label" aria-label="Search tag, type or label" />
     <span class="count">{shown.length} rows</span>
     <!-- *Expand all* at its head (v0.9 E469, P24), where All shows its headings. -->
-    {#if keysShown.length}<span class="grow"></span><button class="small" onclick={() => open.all(keysShown, !open.allFolded(keysShown))} title="Open every heading, or fold them all away">{open.allFolded(keysShown) ? "Expand all" : "Collapse all"}</button>{/if}
+    {#if keysShown.length}<span class="grow"></span><FoldAllButton expands={open.allFolded(keysShown)} onclick={() => open.all(keysShown, !open.allFolded(keysShown))} />{/if}
   </div>
   <div class="bulk">
     <span>{cellCount} cell{cellCount === 1 ? "" : "s"} picked:</span>

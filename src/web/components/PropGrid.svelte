@@ -16,6 +16,9 @@
   import { keepIn, popAt } from "../popat";
   import { portal } from "../portal";
   import { dismiss } from "../dismiss";
+  import { ctrlHeld } from "../keys";
+  import { readCells, splitCells, type HeldFields, type ValueFields } from "../../core/valuefields";
+  import FoldAllButton from "./FoldAllButton.svelte";
 
   let {
     rows,
@@ -60,7 +63,7 @@
     /** A live number's each step as it's typed or scrolled (v0.9 E223, E414); its change when it's left comes as any row's. */
     onlive?: (id: string, value: string) => void;
     /**
-     * A category's own action, a small button at its heading's right (*New…* in *Device*, v0.9 E432): it does only its
+     * A category's own action at its heading's right, drawn as a link (v0.9 E569; *New from part…* in *Device*, v0.9 E432): it does only its
      * own job, the heading still folding on a click anywhere else on it (P16).
      */
     actions?: Record<string, { label: string; title: string; run: () => void; off?: boolean }>;
@@ -83,6 +86,12 @@
   const shown = $derived(gridSearch(rows, words));
   const ordered = $derived(byName ? gridSorted(shown) : shown);
   const cats = $derived(byName ? [] : gridCategories(ordered));
+  /** Its categories with a heading, which fold (v0.9 E583's fold button opens or folds them all); rows of none have no heading. */
+  const headed = $derived(cats.filter(Boolean));
+  const catsFolded = $derived(headed.length > 0 && headed.every((c) => folded[c]));
+  const foldCats = (fold: boolean) => {
+    for (const c of headed) folded[c] = fold;
+  };
   const pickedRow = $derived(rows.find((r) => r.id === picked) ?? null);
   /**
    * The picked row kept in view as the help under the grid grows to its words (v0.9 E496: a long help, an MCB's *Style*,
@@ -118,6 +127,27 @@
   const resettable = (r: GridRow) => r.from === "here" && !!onreset && (canReset?.(r) ?? true);
   /** A choice refused, with why (an option greyed, tried by a bar's step that can't be greyed): shown in the foot. */
   let refused = $state<{ id: string; why: string } | null>(null);
+  /**
+   * A value of several open in its Values window (v0.9 E568, E570), the one the grid shares with the table's, and a key
+   * typed on its row that opened it. The window's loaded when it's first wanted (it draws a property grid itself).
+   */
+  let valuesAt: { fields: HeldFields; start?: string; id: string } | null = $state(null);
+  const valuesWindow = () => import("./ValuesWindow.svelte");
+  /** Its value saved: by its own `save`, else its words joined as the row's change, as any row's. */
+  const savedBy = (r: GridRow, f: ValueFields & { save?: HeldFields["save"] }): HeldFields => ({ ...f, save: f.save ?? ((v) => onchange(r.id, f.join(v))) });
+  function openValues(r: GridRow, f: ValueFields & { save?: HeldFields["save"] }, start?: string) {
+    picked = r.id;
+    refused = null;
+    valuesAt = { fields: savedBy(r, f), id: r.id, ...(start !== undefined ? { start } : {}) };
+  }
+  /** Cells pasted on a value of several (v0.9 E570): its fields filled in order, saved as one change; else why not, in the pane. */
+  function pasteFields(r: GridRow, f: ValueFields & { save?: HeldFields["save"] }, text: string) {
+    picked = r.id;
+    const got = readCells(f, splitCells(text));
+    if (typeof got === "string") return void (refused = { id: r.id, why: got });
+    refused = null;
+    savedBy(r, f).save(got);
+  }
   const optionsOf = (r: GridRow): GridOption[] => ("options" in r.editor ? r.editor.options : []);
   /**
    * A right-click on a property (v0.9 E557): E528's menu cut to what a property takes, the same in every property grid:
@@ -351,6 +381,30 @@
       />
       <span class="stepv">{sliding?.id === r.id ? (e.options[sliding.at]?.label ?? "") : r.mixed ? "(mixed)" : optionLabel(r)}</span>
     </span>
+  {:else if e.kind === "fields"}
+    <!-- A value of several (v0.9 E568, E570): its words, set in its Values window, opened by a click, Enter or F2, or a key
+         typed, that key in its first box; cells pasted on it fill its fields in order. Never typed in as words. -->
+    <button
+      type="button"
+      class="fieldsbtn"
+      class:none={!r.value}
+      title={r.value ? `${r.value}: set in its Values window` : "Set in its Values window"}
+      aria-label={r.label}
+      aria-haspopup="dialog"
+      onfocus={() => (picked = r.id)}
+      onclick={() => openValues(r, e.fields)}
+      onkeydown={(ev) => {
+        if (ev.key === "F2") return void (ev.preventDefault(), openValues(r, e.fields));
+        if (ev.key.length === 1 && ev.key !== " " && !ctrlHeld(ev)) {
+          ev.preventDefault();
+          openValues(r, e.fields, ev.key);
+        }
+      }}
+      onpaste={(ev) => {
+        ev.preventDefault();
+        pasteFields(r, e.fields, ev.clipboardData?.getData("text/plain") ?? "");
+      }}><span class="fv">{r.shown ?? (r.value || e.placeholder || "")}</span><span class="fdots" aria-hidden="true">…</span></button
+    >
   {:else if e.kind === "link"}
     <button type="button" class="link" title={r.shown ?? r.value} onfocus={() => (picked = r.id)} onclick={() => ((picked = r.id), onlink?.(e.to))}>{r.shown ?? r.value}{e.act ? "" : " ↗"}</button>
   {:else if e.kind === "notes"}
@@ -446,6 +500,8 @@
   <div class="head">
     <button type="button" class="icon" class:on={!byName} title="By category" aria-pressed={!byName} onclick={() => (byName = false)}>☰</button>
     <button type="button" class="icon" class:on={byName} title="By name, A to Z" aria-pressed={byName} onclick={() => (byName = true)}>A↓</button>
+    <!-- The fold button every list has (v0.9 E583, ruled 27 Dec 2026, 08:43): every category opened, or folded away; none by name. -->
+    <FoldAllButton expands={catsFolded} disabled={byName || !headed.length} onclick={() => foldCats(!catsFolded)} compact />
     <input class="find" type="search" placeholder="Search properties…" aria-label="Search properties" bind:value={words} />
   </div>
   {#if marks.length}
@@ -489,6 +545,11 @@
     {/if}
   </div>
 </div>
+{#if valuesAt}
+  {#await valuesWindow() then m}
+    <m.default fields={valuesAt.fields} start={valuesAt.start} onclose={() => (valuesAt = null)} />
+  {/await}
+{/if}
 {#if menuAt && menuItems.length}
   <!-- A property's right-click menu (v0.9 E557): Copy, Paste where it can be set, Reset where it can go back. -->
   <ContextMenu at={menuAt} items={menuItems} onclose={() => (menuAt = null)} />
@@ -563,20 +624,57 @@
     cursor: pointer;
     user-select: none;
   }
-  /* A category's own action (v0.9 E432): small, at its heading's right. */
-  .cact {
-    height: 20px;
+  /* A value of several (v0.9 E568, E570): its words in a box as a combo's, a … at its right for its Values window. */
+  .fieldsbtn {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    height: 22px;
     padding: 0 6px;
     border: 1px solid var(--line-strong);
     border-radius: 3px;
-    background: var(--button);
+    background: var(--field);
     color: var(--text);
-    font-size: 11.5px;
+    font-size: 12px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .fieldsbtn.none .fv {
+    color: var(--text-3);
+  }
+  .fieldsbtn .fv {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .fieldsbtn .fdots {
+    flex: none;
+    color: var(--text-3);
+  }
+  .fieldsbtn:hover,
+  .fieldsbtn:focus-visible {
+    border-color: var(--accent);
+  }
+  /* A category's own action (v0.9 E432), at its heading's right: drawn as the grid's links are, no box (v0.9 E569). */
+  .cact {
+    height: 20px;
+    padding: 0 2px;
+    border: 0;
+    background: none;
+    color: var(--accent);
+    font-size: 12px;
     font-weight: 400;
+    cursor: pointer;
   }
   .cact:hover:not(:disabled) {
-    border-color: var(--accent);
-    color: var(--accent);
+    text-decoration: underline;
+  }
+  .cact:disabled {
+    color: var(--text-3);
+    cursor: default;
   }
   .tri {
     width: 12px;

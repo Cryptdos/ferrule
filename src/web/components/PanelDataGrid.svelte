@@ -4,15 +4,15 @@
    * its one value and two ticks, *Build notes* and *Panel data*, each saying which table on a sheet shows it, so the two
    * never say different things (two pages before, each its own values, v0.9 E14). A value is set whether it's ticked or
    * not (v0.9 E489). The rows that are the panel's own settings (v0.9 E457, E488) set the panel in their value: the
-   * Enclosure's size typed (*800 × 1000 × 300 mm, steel*), the rest picked from their lists, the stand-off's figure
-   * typed. A row of your own: *+ Row*, or its name typed in the empty row at the foot; moved up and down, and deleted, from
+   * Enclosure's size in its Values window (v0.9 E568: *Width*, *Height* and *Depth*, shown *800 × 1000 × 300 mm*), the
+   * rest picked from their lists, the stand-off's figure typed. A row of your own: *+ Row*, or its name typed in the empty row at the foot; moved up and down, and deleted, from
    * the head's buttons or the right-click menu. Each change is one undo.
    */
   import { addPanelDataRow, movePanelDataRow, type PanelDataRow } from "../../core/annotations";
   import { LOCK_KEYS } from "../../core/doorlock";
   import { setPanelData } from "../../core/ops";
   import { panelRows } from "../../core/panelrows";
-  import { PANEL_COLS, panelEditValue, panelValueChoices, panelValueText, panelValueTitle, setPanelCell, type PanelCol } from "../../core/panelgrid";
+  import { ENCLOSURE_ROW, enclosureFields, PANEL_COLS, panelEditValue, panelValueChoices, panelValueText, panelValueTitle, setEnclosureSize, setPanelCell, type PanelCol } from "../../core/panelgrid";
   import type { Project } from "../../core/model";
   import { gridFootKeys } from "../keys";
   import type { Editor } from "../editor.svelte";
@@ -34,6 +34,9 @@
     const title = panelValueTitle(editor.project, r);
     // Its example greyed where nothing's typed, as its box showed it (v0.8 E150).
     if (!text && !r.setting) return { text: r.example, grey: true, editValue: "", ...(title ? { title } : {}) };
+    // The Enclosure's size a value of three (v0.9 E568): set in its Values window, saved back as one change.
+    const size = r.setting === "enclosure" ? enclosureFields(editor.project) : undefined;
+    if (size) return { text, ...(title ? { title } : {}), fields: { ...size, save: (v) => void editor.apply((p: Project) => setEnclosureSize(p, v)) } };
     return { text, editValue: panelEditValue(editor.project, r), ...(title ? { title } : {}) };
   }
   function gridRow(r: PanelDataRow, n: number): GRow {
@@ -41,7 +44,8 @@
       id: r.key,
       n,
       cells: {
-        name: r.own ? { text: r.name || "Its name", grey: !r.name, editValue: r.name, title: "A row of your own: its name typed" } : { text: r.name },
+        // The Enclosure's row says what its value's made of (v0.9 E568); a sheet's table prints it *Enclosure*.
+        name: r.own ? { text: r.name || "Its name", grey: !r.name, editValue: r.name, title: "A row of your own: its name typed" } : r.setting === "enclosure" ? { text: ENCLOSURE_ROW, title: `Its width, height and depth, set in its Values window; a sheet's table prints it ${r.name}` } : { text: r.name },
         value: valueCell(r),
         build: { text: r.build ? "Yes" : "No", tick: r.build, title: TICK_TITLE.build },
         panel: { text: r.panel ? "Yes" : "No", tick: r.panel, title: TICK_TITLE.panel },
@@ -86,6 +90,7 @@
     if (from < 0) return editor.flash("Pick a cell to paste into: the rows here are the panel's, a row of your own added with + Row");
     const c0 = PANEL_COLS.findIndex((c) => c.key === at.col);
     const sets: { key: string; col: string; value: string }[] = [];
+    let left = false;
     text
       .replace(/\r?\n$/, "")
       .split(/\r?\n/)
@@ -94,10 +99,13 @@
         if (!r) return;
         line.split("\t").forEach((v, k) => {
           const col = PANEL_COLS[c0 + k];
+          // The Enclosure's size is left by a paste across rows (v0.9 E568): it's set in its Values window, or pasted into alone.
+          if (col?.key === "value" && r.setting === "enclosure") return void (left = true);
           if (col && (col.key !== "name" || r.own)) sets.push({ key: r.key, col: col.key, value: v });
         });
       });
-    if (sets.length) setCells(sets);
+    if (sets.length && setCells(sets) && left) editor.flash(`Pasted, but ${ENCLOSURE_ROW}: it's set in its Values window, or its three values pasted into it alone`);
+    else if (!sets.length && left) editor.flash(`${ENCLOSURE_ROW} is set in its Values window: double-click it, or paste its three values into it alone`);
   }
   /** What's picked, for the head's buttons: its rows, in their order. */
   let picked: string[] = $state([]);

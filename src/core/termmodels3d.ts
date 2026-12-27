@@ -51,6 +51,12 @@ interface Body {
   prof?: Pt[];
   /** A two-level screw block's shape, as its makers' models have it. */
   two?: TwoShape;
+  /**
+   * Its heights off the rail stretched by this, where its body stands taller than its shape's (v0.9 E561: a two-level
+   * screw block with a fused level, its lower towers about 46 mm off the rail and its upper about 74, the long shape's
+   * 39.2 and 63.2 stretched): its parts' heights the same.
+   */
+  kz?: number;
   /** A screw block's screws' wells, cut into its profile and filled again but for a round hole (ruled 25 Dec 2026, 21:06, 21:26). */
   wells?: { y0: number; y1: number; zb: number; rim: number; c: number; r: number }[];
   /** A single-level screw block's thin wall up its right side in its valley, the jumpers laid over it (ruled 25 Dec 2026, 21:25). */
@@ -81,16 +87,20 @@ const TWO: Record<TwoShape, { L0: number; decks: [number, number]; prof: Pt[] }>
   },
 };
 
-function screwTwoBody(L: number, sw: boolean): Body {
+function screwTwoBody(L: number, sw: boolean, addon = false): Body {
   // The long one is the 4 mm² body (95.5 in the catalogue); a 10 mm² two-level (85) is a compact one, larger.
   const two: TwoShape = L >= 90 ? "long" : sw ? "compactDT" : "compact";
   const t = TWO[two];
   const s = L / t.L0;
+  // A fused one stands taller (v0.9 E561, from a maker's model: its lower towers about 46 mm off the rail, its upper about
+  // 70 to 75), its fuse an add-on on its top: the long shape's heights stretched to it.
+  const kz = two === "long" && addon ? 46 / t.decks[0] : 1;
   // The long one measured from its valley's end, which faces the panel (20:59): turned round, so y runs from its field end.
-  const pts = two === "long" ? t.prof.map(([y, z]) => [L - y * s, z] as Pt).reverse() : t.prof.map(([y, z]) => [y * s, z] as Pt);
+  const pts = (two === "long" ? t.prof.map(([y, z]) => [L - y * s, z] as Pt).reverse() : t.prof.map(([y, z]) => [y * s, z] as Pt)).map(([y, z]) => [y, z === 1.5 ? z : z * kz] as Pt);
   const ya = pts[0]![0], yb = pts[pts.length - 1]![0];
   const foot: Pt[] = [[yb, 0], [L / 2 + 18.5, 0], [L / 2 + 18.5, 2.5], [L / 2 - 18.5, 2.5], [L / 2 - 18.5, 0], [ya, 0]];
-  return { conn: "screw", n: 2, L, decks: [...t.decks], mid: t.decks[1], e: 2, endH: 28, ym: L / 2, deck: () => [0, L / 2], prof: [...pts, ...foot], two };
+  const decks: number[] = t.decks.map((d) => d * kz);
+  return { conn: "screw", n: 2, L, decks, mid: decks[1]!, e: 2, endH: 28 * kz, ym: L / 2, deck: () => [0, L / 2], prof: [...pts, ...foot], two, ...(kz !== 1 ? { kz } : {}) };
 }
 
 /** A two-level screw block's parts, where its makers' models put them; levels upper first (0 upper, 1 lower). */
@@ -99,8 +109,11 @@ function screwTwoFeats(bd: Body, w: number, sw: { level: number; kind: "fuse" | 
   const s = bd.L / t.L0;
   const r = Math.min(1.6, w * 0.31);
   const out: Feat[] = [];
-  const at = (k: Feat["k"], level: number, side: Feat["side"], y0: number, y1: number, z: number, more: Partial<Feat> = {}) => out.push({ k, level, side, y0: y0 * s, y1: y1 * s, z, ...more } as Feat);
-  const head = (level: number, side: "field" | "panel", y: number, z: number) => out.push({ k: "head", level, side, y0: y * s - r, y1: y * s + r, z });
+  // Its parts' heights stretched with its body's where it stands taller (v0.9 E561).
+  const kz = bd.kz ?? 1;
+  const at = (k: Feat["k"], level: number, side: Feat["side"], y0: number, y1: number, z: number, more: Partial<Feat> = {}) =>
+    out.push({ k, level, side, y0: y0 * s, y1: y1 * s, z: z * kz, ...more, ...(more.z0 !== undefined ? { z0: more.z0 * kz } : {}), ...(more.rim !== undefined ? { rim: more.rim * kz } : {}) } as Feat);
+  const head = (level: number, side: "field" | "panel", y: number, z: number) => out.push({ k: "head", level, side, y0: y * s - r, y1: y * s + r, z: z * kz });
   const L0 = t.L0;
   const swAt = (y0: number, y1: number, z: number) => {
     for (const q of sw) out.push(q.kind === "disconnect" ? { k: "knife", level: q.level, side: "mid", y0: y0 * s, y1: y1 * s, z, slide: true } : { k: "carrier", level: q.level, side: "mid", y0: y0 * s, y1: (y1 + 4) * s, z });
@@ -182,8 +195,11 @@ function screwTwoFeats(bd: Body, w: number, sw: { level: number; kind: "fuse" | 
       at("marker", 0, near, 23.8, 27.9, 57.0, { says: says(0) });
       at("marker", 1, near, 2.2, 6.2, 34.5, { says: says(1) });
     }
-    swAt(63.6, 69.4, 63.2);
+    // Its fuse an add-on standing on its top over its middle, a little off it, about 33 mm long and up to about 98 mm off
+    // the rail (v0.9 E561, from a maker's model; generic): drawn after its flash cover, so it stands through one.
     if (cover) at("cover", 0, "mid", 30.1, 76.5, 63.2);
+    if (sw.some((q) => q.kind === "fuse")) for (const q of sw.filter((x) => x.kind === "fuse")) at("carrier", q.level, "mid", L0 / 2 - 15, L0 / 2 + 18, 63.2, { top: 98 });
+    else swAt(63.6, 69.4, 63.2);
     // Turned round: y from its field end.
     const L = bd.L;
     return out.map((f) => ({ ...f, y0: L - f.y1, y1: L - f.y0 }));
@@ -198,13 +214,13 @@ const switchOf = (b: Bit3): { level: number; kind: "fuse" | "disconnect" } | nul
   return i < 0 ? null : { level: i, kind: types[i] as "fuse" | "disconnect" };
 };
 
-export function bodyOf(conn: "push" | "screw", n: number, L: number, sw: boolean, fuse = false): Body {
+export function bodyOf(conn: "push" | "screw", n: number, L: number, sw: boolean, fuse = false, addon = false): Body {
   // A single-level screw fuse block (the user's pictures of one, 25 Dec 2026, 18:37 and 18:50): a tall flat top, a screw
   // near each end, a window on its fuse between, its lever and marker slot at its field end, hinged at its panel end.
   // Its profile measured from a maker's model (18:21): a flat top 31 mm off the rail's face, its lever end's face 2.7 mm
   // in, its other end 1.3 mm in and chamfered.
   if (conn === "screw" && n === 1 && fuse) return { conn, n, L, decks: [31], mid: 31, e: 2.7, endH: 29, ym: L / 2, deck: () => [4.5, L / 2], fuse: true };
-  if (conn === "screw" && n === 2) return screwTwoBody(L, sw);
+  if (conn === "screw" && n === 2) return screwTwoBody(L, sw, addon);
   if (conn === "push") {
     // a two-level one's decks from its makers' models (29.5 and 43, a 4 mm² one's taller by its length: 32 and
     // 46.6 at 100 mm), its upper deck flat with its jumper slots in it.
@@ -292,6 +308,8 @@ export interface Feat {
   xs?: [number, number];
   /** An end bracket's marker, along its whole top (ruled 25 Dec 2026, 22:10): thicker, on no carrier, over its valley where it has one. */
   span?: true;
+  /** A fuse add-on's top, mm off the rail (v0.9 E561): it stands on the block's top up to it. */
+  top?: number;
   /** A jumper shaft that's a square hole (a screw block's, in its middle), not a slot across. */
   sq?: true;
   /** Which end a knife's grip is at: its start (a) or its end (b, the default). */
@@ -442,11 +460,10 @@ export function bracketAnatomy(conn: "push" | "screw", L: number, w: number, sid
     return { k: "hole", level: 0, side: "mid", y0: a, y1: b, z: T, xs: [xs[0] * s, xs[1] * s], ...(rd ? { rd: true as const } : {}) };
   };
   const feats: Feat[] = [hole(4.17, 6.28, [2.95, 5.05]), hole(20.0, 25.0, [2.3, 5.75]), hole(26.0, 32.0, [1.0, 7.0], true), hole(33.0, 38.0, [2.3, 5.75]), hole(49.23, 53.17, [2.03, 5.97], true)];
-  // Its marker along its top, from its markers' end to its small round hole (22:10, and the user's picture of one).
-  if (says !== "") {
-    const [a, b] = at(2.6, 48.6);
-    feats.push({ k: "marker", level: 0, side: markers, y0: a, y1: b, z: T, says, span: true });
-  }
+  // Its marker along its top, in its middle whichever side its strip's markers are (v0.9 E559, as a screw strip's is):
+  // it ran from its markers' end to its small round hole (22:10), so it moved with the side; now as long as the
+  // middle's openings take, short of the round hole at its far end and as far from its middle the other way.
+  if (says !== "") feats.push({ k: "marker", level: 0, side: markers, y0: L / 2 - 20 * k, y1: L / 2 + 20 * k, z: T, says, span: true });
   return { bd, feats };
 }
 
@@ -539,7 +556,8 @@ function cutSlot(prof: Pt[], y0: number, y1: number, depth: number): { prof: Pt[
 
 function anatomyOf(conn: "push" | "screw", n: number, L: number, w: number, sw: { level: number; kind: "fuse" | "disconnect" }[], markers: MarkerSide, cover: boolean, says: (l: number) => string, earth = false): { bd: Body; feats: Feat[] } {
   const fuse = n === 1 && sw.length === 1 && sw[0]!.kind === "fuse";
-  const bd = bodyOf(conn, n, L, sw.length > 0, fuse);
+  // A block of levels with a fused level: its fuse an add-on on its top (v0.9 E561), its body standing taller where its shape's measured so.
+  const bd = bodyOf(conn, n, L, sw.length > 0, fuse, n > 1 && sw.some((q) => q.kind === "fuse"));
   const feats: Feat[] = [];
   const add = (f: Feat, side: "field" | "panel") => feats.push(side === "field" ? { ...f, side } : { ...f, side, y0: L - f.y1, y1: L - f.y0 });
   if (bd.two) return { bd, feats: screwTwoFeats(bd, w, sw, markers, cover, says) };
@@ -656,7 +674,8 @@ function anatomyOf(conn: "push" | "screw", n: number, L: number, w: number, sw: 
   } else if (sw.length) {
     const [m0, m1] = [bd.ym + 1.0, L - bd.ym - 1.0];
     const rowL = (m1 - m0) / sw.length;
-    sw.forEach((s, i) => feats.push({ k: s.kind === "fuse" ? "carrier" : "knife", level: s.level, side: "mid", y0: m0 + i * rowL + (i ? 0.4 : 0), y1: m0 + (i + 1) * rowL - (i < sw.length - 1 ? 0.4 : 0), z: bd.mid }));
+    // A screw block of levels with a fused level: its fuse an add-on on its top, standing 24 mm proud of it (v0.9 E561).
+    sw.forEach((s, i) => feats.push({ k: s.kind === "fuse" ? "carrier" : "knife", level: s.level, side: "mid", y0: m0 + i * rowL + (i ? 0.4 : 0), y1: m0 + (i + 1) * rowL - (i < sw.length - 1 ? 0.4 : 0), z: bd.mid, ...(s.kind === "fuse" && conn === "screw" && n > 1 ? { top: Math.max(...bd.decks, bd.mid) + 24 } : {}) }));
   }
   if (cover) {
     // A screw block's flash cover goes over its screw holes, clipped into both (ruled 25 Dec 2026, 18:41: "the whole point
@@ -849,7 +868,8 @@ function blockParts(b: Bit3, x0: number, x1: number, y0: number): Solid[] {
           out.push(prism([[Y(8.2), Z(top)], [Y(0.4), Z(top + 4.8)], [Y(0), Z(top + 4.0)], [Y(6.1), Z(top - 2.1)]], [x0 + w * 0.26, x1 - w * 0.26], "#16181b", { axis: "x" }));
           break;
         }
-        const ch = conn === "push" ? (n === 1 ? 30 : 32) : 11;
+        // An add-on to its own top (v0.9 E561), else a carrier standing its own height.
+        const ch = f.top !== undefined ? f.top - f.z : conn === "push" ? (n === 1 ? 30 : 32) : 11;
         const top = f.z + ch;
         out.push(prism([[ya, Z(f.z)], [ya, Z(top - 3)], [ya + 3, Z(top)], [yb - 4.5, Z(top)], [yb, Z(top - 6)], [yb, Z(f.z)]], [x0 + 0.3, x1 - 0.3], "#1b1d20", { axis: "x" }));
         for (let i = 0; i < 3; i++) out.push(box(x0 + 0.35, yb - 1.2 - i * 1.3, Z(top - 5.6 + i * 1.6), x1 - 0.35, yb - 0.7 - i * 1.3, Z(top - 5.1 + i * 1.6), "#2e3237"));
@@ -904,7 +924,7 @@ export function stripSolids(s: { w: number; h: number; d: number }, bits: readon
     if (b.kind === "plate" && !b.partition) {
       // An end plate in the profile of the block it closes.
       const near = bits[i - 1]?.kind === "block" ? bits[i - 1]! : bits[i + 1]?.kind === "block" ? bits[i + 1]! : b;
-      const bd = bodyOf(near.conn ?? b.conn ?? "push", Math.max(1, Math.min(3, near.levels)), b.h, !!switchOf(near), switchOf(near)?.kind === "fuse");
+      const bd = bodyOf(near.conn ?? b.conn ?? "push", Math.max(1, Math.min(3, near.levels)), b.h, !!switchOf(near), switchOf(near)?.kind === "fuse", near.levels > 1 && (near.lv ?? []).some((l) => l.type === "fuse"));
       out.push(prism(plateProfile(bd).map(([y, z]) => [y0 + y, BACK + z] as Pt), [x0, x1], PLATE, { axis: "x" }));
       return;
     }

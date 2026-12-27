@@ -11,13 +11,14 @@
   import type { TermShape } from "../../core/termdraw";
   import { cornersIn, platePath } from "../../core/plateshape";
   import type { Project } from "../../core/model";
-  import { buildPack, cellLines, dimLevels, ovalCentres, placeNumbers, PACK_NO_R, PACK_ROW, RAIL_LIST, railColumns, DIM_GAP, DIM_STEP, type PackDim, type PackItem, type PackMark, type PackPage, type PackRow, type PackRun, type StripStep, STRIP_PAGE } from "../../core/buildpack";
+  import { buildPack, cellLines, dimLevels, ovalCentres, placeNumbers, PACK_NO_R, PACK_ROW, RAIL_LIST, railColumns, DIM_GAP, DIM_STEP, type PackDim, type PackItem, type PackMark, type PackPage, type PackRow, type PackRun, type StripStep, STRIP_PAGE, PICK_SUB, DO_IN } from "../../core/buildpack";
+  import { PIC_BAND, PIC_CALL, PIC_NOTE, PIC_RAIL, picLayout } from "../../core/strippic";
   import { INV } from "../../core/inventory";
   import { FINISH, thisPack, TOGETHER, type BondPicture } from "../../core/packend";
   import { exportDetails } from "../../core/titleblock";
   import ExportHead from "./ExportHead.svelte";
   import { PLATES_BOTTOM, PLATES_PAGE, PLATES_TOP } from "../../core/platesheet";
-  import { DONE, INITIALS, doneRows, footOf, listColumns, listRoom, listTall, LIST_ROW, wherePlace, WHERE_CUT, WHERE_IN, markFrame, packLegend, pageKey, placeLetters, runNumbers, wideFrame, wrapWords, railDrawn, RAIL_PAGE, EDGE_STEP, EDGE_T, LETTER_T, PACK_LIST, PACK_MARKS, PACK_WHERE, RUN_NO_R, WIDE, type ListRow, type MarkFrame, type PackGlyph, type PackWhere, type ShortForm } from "../../core/packpages";
+  import { footOf, listColumns, listRoom, listTall, LIST_ROW, wherePlace, WHERE_CUT, WHERE_IN, markFrame, packLegend, pageKey, placeLetters, runNumbers, wideFrame, wrapWords, railDrawn, RAIL_PAGE, EDGE_STEP, EDGE_T, LETTER_T, PACK_LIST, PACK_MARKS, PACK_WHERE, RUN_NO_R, WIDE, type ListRow, type MarkFrame, type PackGlyph, type PackWhere, type ShortForm } from "../../core/packpages";
 
   /** `shots`: the finished panel, its door shut and open (v0.9 E160); none, and there's no front page. */
   let { project, shots = [] }: { project: Project; shots?: string[] } = $props();
@@ -58,38 +59,26 @@
    *  for dimensions that run out past the plate's edges. */
   const ROOM = { x: BOX.x + BOX.w + 4, r: PLATES_PAGE.w - 10, margin: 12 };
   const DIM_T = 2;
-  /** A strip's page (v0.9 E73): its left column (the pick list, where it goes), its right (the fitting list), the
-   *  strip's picture across the foot, from 162 mm to the content's foot. */
+  /** A strip's page (v0.9 E73, E578): its left column (the pick list, where it goes, where you are), the fitting list in
+   *  two columns at its right, the strip's picture under them along the foot. Held in the core, which wraps and pages by
+   *  them (v0.9 E478). */
   const STRIP_L = STRIP_PAGE.left;
-  const STRIP_R = STRIP_PAGE.right;
-  /** Its box (v0.9 E236), number, marker and what to do; a row's pitch. Held in the core, which wraps by them (v0.9 E478). */
-  const STRIP_COLS = [...STRIP_PAGE.cols, STRIP_R.w];
+  /** A fitting list column's box, number, marker (its pill) and what to do, from its left edge; a row's pitch. */
+  const STRIP_C = STRIP_PAGE.col;
   const STRIP_ROW = STRIP_PAGE.row;
-  /** A page's fitting lines, each with the row it starts on: a line that wraps takes a row for each (v0.9 E478). */
-  const rowsOf = (st: StripStep) => {
-    let at = 0;
-    return st.lines.map((l) => {
-      const r = { l, at };
-      at += Math.max(1, l.rows.length);
-      return r;
-    });
-  };
-  const rowCount = (st: StripStep | undefined) => (st ? st.lines.reduce((a, l) => a + Math.max(1, l.rows.length), 0) : 0);
-  const STRIP_PIC = { x: 10, w: PLATES_PAGE.w - 20, h: 26, foot: 34 };
-  /** Room at the band's left for the strip's tag (v0.9 E413, B): its name and *field*, pointing to its field side. */
-  const STRIP_TAG = 20;
-  /** Where its picture starts: over what's ticked at its foot (v0.9 E252). */
-  const stripY = (pg: PackPage) => stripBand(pg).y;
+  /** A marker's words in its pill (v0.9 E578). */
+  const MARK_T = 2.2;
+  /** The picture's band (v0.9 E578): under the two columns, from their left edge to the page's right margin. */
+  const STRIP_PIC = { x: STRIP_PAGE.pic.x, w: STRIP_PAGE.pic.w };
+  /** Room at the band's left for the strip's tag (v0.9 E413, B), in line with the columns' start: its name and *field*, pointing to its field side. */
+  const STRIP_TAG = PIC_BAND.tag;
   /**
-   * A strip page's band for its picture (v0.9 E413): its foot where it's always been, 26 mm tall, and taller, to 44 mm,
-   * where the fitting list leaves room above it: drawn to scale both ways, a short strip's the larger for it.
+   * A strip page's band for its picture (v0.9 E413, E578): along the page's foot, under the fitting list's two columns,
+   * as tall as its picture takes at its scale (v0.9 E571), the columns over it as deep as that leaves.
    */
   function stripBand(pg: PackPage): { y: number; h: number } {
-    const foot = footOf(pg) - STRIP_PIC.foot + STRIP_PIC.h;
-    const lines = rowCount(pg.strip);
-    const listEnd = PLATES_TOP + 5 + Math.max(0, lines - 1) * STRIP_ROW + 2;
-    const h = Math.min(44, Math.max(STRIP_PIC.h, foot - listEnd - 10));
-    return { y: foot - h, h };
+    const h = pg.strip?.band ?? 0;
+    return { y: STRIP_PAGE.pic.foot - h, h };
   }
   function overFrame(area: { w: number; h: number }, top: number, foot: number): { x: number; y: number; k: number; top: number } {
     const y0 = top + LINE * 1.2;
@@ -113,63 +102,15 @@
     const jumped = lowerFirst(q.kinds.map((_, n) => st.jumpers.some((j) => i >= j.from && i <= j.to && level(j) === n)));
     return { size, bl: blockLine({ words, kinds: lowerFirst(q.kinds), along: Math.min(w, 4.5), jumped, deep: bandH }, size, true, textWidth), lvl };
   }
-  /** A strip picture's callouts (v0.9 E486, ruled 23:02): their text's size, the room either side, a leader's least. */
-  const CALL = { t: 2, gap: 0.8, lead: 2.5, row: 1.5 };
-  /**
-   * Its callouts over the strip (v0.9 E486): each block's number, and a bracket's the strip's name, written up a dashed
-   * leader from its top; staggered onto the next row up where its neighbour's would touch. `xs` and `k` are the
-   * picture's; each row's offset is from the strip's top, and `h` the room they take above it. **Under it** (v0.9 E492):
-   * a block of three or four connections has each connection's number at its own end, its field side's above and its
-   * panel side's below (a strip turned on its rail the other way about, v0.9 E479): their leaders from across the block,
-   * fanned out so their words stand side by side (`from` where a leader leaves the block, `x` where its words are).
-   */
-  function callouts(st: StripStep, xs: number[], k: number, under = false) {
-    const items: { i: number; x: number; from: number; row: number; text: string; len: number }[] = [];
-    const last: number[] = [];
-    const pitch = CALL.t + CALL.gap;
-    st.pic.forEach((q, i) => {
-      if (xs[i] === undefined) return;
-      const ends = q.ends ? ((st.turned ? !under : under) ? q.ends.panel : q.ends.field) : [];
-      const texts = q.ends ? ends : !under && q.callout ? [q.callout] : [];
-      const mid = xs[i]! + (q.w * k) / 2;
-      texts.forEach((text, n) => {
-        const from = xs[i]! + (q.w * k * (n + 1)) / (texts.length + 1);
-        const x = mid + (n - (texts.length - 1) / 2) * pitch;
-        let row = 0;
-        while (last[row] !== undefined && x - last[row]! < pitch - 1e-6) row++;
-        last[row] = x;
-        items.push({ i, x, from, row, text, len: textWidth(text, CALL.t) });
-      });
-    });
-    const rows = items.length ? Math.max(...items.map((c) => c.row)) + 1 : 0;
-    const rowAt: number[] = [];
-    let at = CALL.lead;
-    for (let r = 0; r < rows; r++) {
-      rowAt.push(at);
-      at += Math.max(0, ...items.filter((c) => c.row === r).map((c) => c.len)) + CALL.row;
-    }
-    return { items, rowAt, h: rows ? at : 0 };
+  /** The rail's body behind a strip (v0.9 E572), its broken ends following their zigzag, so its fill stops where it does. */
+  function railBody(r: { x0: number; x1: number; breakLeft: boolean; breakRight: boolean }, top: number, mid: number, foot: number): string {
+    const right = r.breakRight ? `L ${r.x1} ${top} L ${r.x1 + 1} ${mid - 1.6} L ${r.x1 - 1} ${mid + 1.6} L ${r.x1} ${foot}` : `L ${r.x1} ${top} L ${r.x1} ${foot}`;
+    const left = r.breakLeft ? `L ${r.x0} ${foot} L ${r.x0 - 1} ${mid + 1.6} L ${r.x0 + 1} ${mid - 1.6} Z` : `L ${r.x0} ${foot} Z`;
+    return `M ${r.x0} ${top} ${right} ${left}`;
   }
-  /** Room the callouts take over a strip drawn in a band `h` tall (v0.9 E486), worked out from where they'd fall; under it (v0.9 E492). */
-  const calloutRoom = (st: StripStep, h: number, under = false) => {
-    const sp = stripPic(st, h);
-    return Math.min(h * (under ? 0.3 : 0.6), callouts(st, sp.xs, sp.k, under).h);
-  };
-  function stripPic(st: StripStep, bandH: number): { xs: number[]; k: number; w: number } {
-    const total = st.pic.reduce((a, q) => a + q.w, 0) || 1;
-    // To scale both ways (v0.9 E413): its pieces as the window draws them, as large as the band takes; a partition
-    // stands proud of it.
-    const tall = Math.max(1, ...st.pic.filter((q) => !q.partition).map((q) => q.h));
-    const k = Math.min(4, (STRIP_PIC.w - STRIP_TAG) / total, bandH / tall);
-    const w = total * k;
-    let x = STRIP_PIC.x + STRIP_TAG + (STRIP_PIC.w - STRIP_TAG - w) / 2;
-    const xs = st.pic.map((q) => {
-      const at = x;
-      x += q.w * k;
-      return at;
-    });
-    return { xs, k, w };
-  }
+  /** A strip picture's callouts (v0.9 E486; 3 mm since v0.9 E571) and its notes for the builder (v0.9 E554): the core's, which lays them out. */
+  const CALL = PIC_CALL;
+  const NOTE = PIC_NOTE;
 
   /** The drawing's place and scale, and each dimension's level. */
   function frame(pg: PackPage): { x: number; y: number; k: number; levels: number[] } | null {
@@ -534,20 +475,8 @@
   <svg class="sheet" xmlns="http://www.w3.org/2000/svg" width="{PLATES_PAGE.w}mm" height="{PLATES_PAGE.h}mm" viewBox="0 0 {PLATES_PAGE.w} {PLATES_PAGE.h}">
     <rect class="border" x="5" y="5" width={PLATES_PAGE.w - 10} height={PLATES_PAGE.h - 10} />
     <!-- The head (v0.8 E385): the step and its stage, the build pack and where it is, the set's details at the right. -->
-    <ExportHead {project} title={pg.step ? `Step ${pg.step} · ${headOf(pg)}` : headOf(pg)} sub="Build pack{pg.of ? ` · ${pg.of}` : ''} · page {n + 1 + front} of {pages.length + front}" width={PLATES_PAGE.w} />
-    {#if pg.done}
-      <!-- *Tick when done* (v0.9 E252): what this step needs before the next one starts. -->
-      {@const y = footOf(pg)}
-      <line class="rule light" x1={DONE.x} y1={y + 3} x2={DONE.x + DONE.w} y2={y + 3} />
-      <text class="cell b" x={DONE.x} y={y + 7.2}>Tick when done</text>
-      {#each doneRows(pg.done) as l (l.text)}
-        <rect class="tick" x={DONE.x + l.x} y={y + DONE.head + l.row * DONE.row} width="3" height="3" />
-        <text class="cell" x={DONE.x + l.x + DONE.box} y={y + DONE.head + l.row * DONE.row + 2.4}>{l.text}</text>
-      {/each}
-      <!-- *Initials* (v0.9 E346): one box a step, at the right of its list; no date. -->
-      <text class="cell b" x={DONE.x + DONE.w - INITIALS.w} y={y + 7.2}>Initials</text>
-      <rect class="tick" x={DONE.x + DONE.w - INITIALS.w} y={y + DONE.head - 1.6} width={INITIALS.w} height={INITIALS.h} />
-    {/if}
+    <!-- *Initial when done* in its top right corner on every page a builder works through (v0.9 E578). -->
+    <ExportHead {project} title={pg.step ? `Step ${pg.step} · ${headOf(pg)}` : headOf(pg)} sub="Build pack{pg.of ? ` · ${pg.of}` : ''} · page {n + 1 + front} of {pages.length + front}" width={PLATES_PAGE.w} initial={!!pg.step || !!pg.inventory} />
 
     {#if pg.inventory}
       <!-- *Build inventory* (v0.9 E235): how many first, and a box to tick: a piece by its number as it's cut, a fixing or a
@@ -937,12 +866,15 @@
              each line wrapped onto as many rows as it takes (v0.9 E478). -->
         <text class="b cell" x={STRIP_L.x} y={PLATES_TOP}>Pick list</text>
         {#each st.pick.map((r, i) => ({ r, at: st.pick!.slice(0, i).reduce((a, q) => a + Math.max(1, q.rows.length), 0) })) as q, i (i)}
-          <text class="cell b" x={STRIP_L.x} y={PLATES_TOP + (q.at + 1.4) * LINE}>{q.r.n} ×</text>
-          {#each q.r.rows as row, k (k)}<text class="cell" x={STRIP_L.x + STRIP_PAGE.pickAt} y={PLATES_TOP + (q.at + k + 1.4) * LINE}>{row}</text>{/each}
+          <!-- A sub-item set in under its block (v0.9 E575, E579: its markers and end plates). -->
+          {@const sx = q.r.sub ? PICK_SUB : 0}
+          <text class="cell b" x={STRIP_L.x + sx} y={PLATES_TOP + (q.at + 1.4) * LINE}>{q.r.n} ×</text>
+          {#each q.r.rows as row, k (k)}<text class="cell" x={STRIP_L.x + sx + STRIP_PAGE.pickAt} y={PLATES_TOP + (q.at + k + 1.4) * LINE}>{row}</text>{/each}
         {/each}
       {/if}
-      <!-- Where it goes: the whole backplate, the strip heavy, what's fitted already light. -->
-      {@const ov = overFrame(pg.area, PLATES_TOP + pickH - LINE * 0.4, stripY(pg))}
+      <!-- Where it goes, down to the page's foot, as large as its room takes (v0.9 E578): the whole backplate, the strip
+           heavy, what's fitted already light; where you are beside it. -->
+      {@const ov = overFrame(pg.area, PLATES_TOP + pickH - LINE * 0.4, footOf(pg))}
       <text class="b cell" x={STRIP_L.x} y={ov.top}>Where it goes</text>
       <g transform="translate({ov.x} {ov.y}) scale({ov.k})">
         <path class="area" d={platePath(0, 0, pg.area.w, pg.area.h, pg.area.cut)} style:stroke-width={0.3 / ov.k} />
@@ -953,36 +885,72 @@
         {/each}
       </g>
       {#if pg.where}{@render whereBox(pg.where, STRIP_L.x + STRIP_L.w - PACK_WHERE.w, ov.top)}{/if}
-      <!-- The fitting list: its box, #, marker, do. -->
-      {#each ["Done", "#", "Marker", "Do"] as c, j (j)}<text class="cell b" x={STRIP_R.x + STRIP_COLS[j]!} y={PLATES_TOP}>{c}</text>{/each}
-      <line class="rule" x1={STRIP_R.x} y1={PLATES_TOP + LINE * 0.45} x2={STRIP_R.x + STRIP_R.w} y2={PLATES_TOP + LINE * 0.45} />
-      {#each rowsOf(st) as { l, at }, i (i)}
-        {@const y = PLATES_TOP + 5 + at * STRIP_ROW}
-        <rect class="tick" x={STRIP_R.x + 1} y={y - 2.4} width="3" height="3" />
-        <text class="cell b" x={STRIP_R.x + STRIP_COLS[1]!} {y}>{l.no}</text>
-        <text class="cell b" x={STRIP_R.x + STRIP_COLS[2]!} {y}>{clip(l.marker, STRIP_COLS[3]! - STRIP_COLS[2]! - 1)}</text>
-        <!-- What to do, wrapped by the core to its column (v0.9 E478), so nothing's cut short. -->
-        {#each l.rows as row, k (k)}<text class="cell" class:jump={l.jumper} x={STRIP_R.x + STRIP_COLS[3]!} y={y + k * STRIP_ROW}>{row}</text>{/each}
+      <!-- The fitting list in two columns (v0.9 E578), each its box, #, marker and what to do; a step kept whole in a
+           column, the column ended short where it won't fit at its foot. -->
+      {#each [0, 1].filter((c) => c === 0 || st.lines.some((l) => l.col === 1)) as c (c)}
+        {@const x0 = STRIP_PAGE.cols[c]!}
+        {#each [["Done", STRIP_C.box - 1], ["#", STRIP_C.no], ["Marker", STRIP_C.marker], ["Do", STRIP_C.text]] as [w, dx] (w)}<text class="cell b" x={x0 + Number(dx)} y={PLATES_TOP + STRIP_PAGE.head}>{w}</text>{/each}
+        <line class="rule" x1={x0} y1={PLATES_TOP + STRIP_PAGE.head + 1.3} x2={x0 + STRIP_C.w} y2={PLATES_TOP + STRIP_PAGE.head + 1.3} />
       {/each}
-      <!-- The strip across the foot: fitted on earlier pages grey, this page's solid, still to come outlined. -->
+      {#each st.lines as l, i (i)}
+        {@const x0 = STRIP_PAGE.cols[l.col]!}
+        {@const y = PLATES_TOP + STRIP_PAGE.first + l.at * STRIP_ROW}
+        <rect class="tick" x={x0 + STRIP_C.box} y={y - 2.6} width="3" height="3" />
+        <text class="cell b" x={x0 + STRIP_C.no} {y}>{l.no}</text>
+        {#if l.marker}
+          <!-- Its marker in a pill, a dashed outline round it (v0.9 E578): a marker to pick up. -->
+          {@const mw = Math.min(STRIP_C.markerW, textWidth(l.marker, MARK_T) + 2)}
+          <rect class="pill" x={x0 + STRIP_C.marker - 0.6} y={y - 2.55} width={mw} height="3.4" rx="1.7" ry="1.7" />
+          <text class="mark" x={x0 + STRIP_C.marker + 0.4} {y} font-size={MARK_T} style:font-size="{MARK_T}px">{clip(l.marker, STRIP_C.markerW - 1, MARK_T)}</text>
+        {/if}
+        <!-- Its part in bold black, then what to do with it set in under it, in blue (v0.9 E576), a jumper's red; wrapped by
+             the core to its column (v0.9 E478), so nothing's cut short. -->
+        {#each l.rows as row, k (k)}<text class="cell" class:b={k < l.partRows} class:todo={k >= l.partRows && !l.jumper} class:jump={l.jumper} x={x0 + STRIP_C.text + (k < l.partRows ? 0 : DO_IN)} y={y + k * STRIP_ROW}>{row}</text>{/each}
+      {/each}
+      <!-- The strip along the foot, under the two columns: fitted on earlier pages grey, this page's solid, still to come
+           outlined. Laid out by the core (v0.9 E571): a third of full size, the next scale down only where it won't fit
+           the band's width; its callouts over it (v0.9 E486), its panel side's numbers and its notes under it (v0.9 E492,
+           E554), its band as tall as they take. -->
+      {@const lay = picLayout(st, STRIP_PAGE.pic)}
       {@const whole = stripBand(pg)}
-      <!-- Its callouts take the band's top (v0.9 E486), and its foot, under its rail, where a block of three or four
-           connections has its panel side's numbers (v0.9 E492); the strip's drawn in the rest. -->
-      {@const room = calloutRoom(st, whole.h)}
-      {@const under = calloutRoom(st, whole.h, true)}
-      {@const band = { y: whole.y + room, h: whole.h - room - (under ? under + 3 : 0) }}
-      {@const sp = stripPic(st, band.h)}
+      {@const sp = { xs: lay.xs, k: lay.k, w: lay.w }}
+      {@const band = { y: whole.y + lay.over, h: lay.tall * lay.k }}
       {@const py = band.y}
-      {@const co = callouts(st, sp.xs, sp.k)}
-      {@const cu = callouts(st, sp.xs, sp.k, true)}
-      {@const tallest = Math.max(1, ...st.pic.filter((q) => !q.partition).map((q) => q.h))}
-      {@const stripTop = py + band.h / 2 - (tallest * sp.k) / 2}
+      {@const co = lay.co}
+      {@const cu = lay.cu}
+      {@const stripTop = py}
       <defs>
         <!-- Green-yellow stripes for an earth block, in its own mm (v0.9 E413), as the window draws them. -->
         <pattern id="sp-gnye" width="2.4" height="2.4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <rect width="2.4" height="2.4" fill="#4f9a3c" /><rect width="1.2" height="2.4" fill="#e2c21e" />
         </pattern>
       </defs>
+      {#if lay.rail}
+        <!-- The rail behind the strip (v0.9 E572, ruled 08:43; a grey bar under it before), to the picture's scale and
+             outlined, so it reads in black and white: a short stretch past the strip's right end, and at its left a
+             stretch broken off where the rest of the rail isn't drawn, an arrow from the break to the strip's first piece
+             and where that is written over it, not to scale. Square at an end the strip reaches. -->
+        {@const r = lay.rail}
+        {@const mid = py + band.h / 2}
+        {@const top = mid - r.across / 2}
+        {@const foot = mid + r.across / 2}
+        {@const zig = (x: number) => `${x},${top - 1.2} ${x + 1},${mid - 1.6} ${x - 1},${mid + 1.6} ${x},${foot + 1.2}`}
+        <path class="sp-railbody" d={railBody(r, top, mid, foot)} />
+        <line class="sp-raillip" x1={r.x0} y1={top + 5 * sp.k} x2={r.x1} y2={top + 5 * sp.k} />
+        <line class="sp-raillip" x1={r.x0} y1={foot - 5 * sp.k} x2={r.x1} y2={foot - 5 * sp.k} />
+        <line class="sp-railedge" x1={r.x0} y1={top} x2={r.x1} y2={top} />
+        <line class="sp-railedge" x1={r.x0} y1={foot} x2={r.x1} y2={foot} />
+        {#if r.breakLeft}<polyline class="sp-railbreak" points={zig(r.x0)} />{:else}<line class="sp-railedge" x1={r.x0} y1={top} x2={r.x0} y2={foot} />{/if}
+        {#if r.breakRight}<polyline class="sp-railbreak" points={zig(r.x1)} />{:else}<line class="sp-railedge" x1={r.x1} y1={top} x2={r.x1} y2={foot} />{/if}
+        {#each r.words as t, n (n)}
+          <text class="sp-railsays" x={r.x0 + PIC_RAIL.gap + 1} y={top - PIC_RAIL.gap - (r.words.length - 1 - n) * PIC_RAIL.row} font-size={PIC_RAIL.t} style:font-size="{PIC_RAIL.t}px">{t}</text>
+        {/each}
+        {#if r.breakLeft}
+          {@const ay = foot + 1.6}
+          <line class="sp-railarrow" x1={r.x0 + 1} y1={ay} x2={r.to - 0.3} y2={ay} />
+          <polygon class="sp-railhead" points="{r.to},{ay} {r.to - 1.4},{ay - 0.7} {r.to - 1.4},{ay + 0.7}" />
+        {/if}
+      {/if}
       <!-- Turned on its rail (v0.9 E479): each piece end for end where it is, what's across it the other side of its middle. -->
       {@const s1 = st.turned ? -1 : 1}
       {#each st.pic as q, i (i)}
@@ -1000,30 +968,7 @@
             <!-- Its name on its end bracket's group marker (v0.9 E405), turned to read up it. -->
             <text class="sp-tag" x={x + w / 2} y={py + band.h / 2} transform="rotate(-90 {x + w / 2} {py + band.h / 2})" font-size={Math.min(T, w * 0.7)} text-anchor="middle" dominant-baseline="central">{st.name}</text>
           {/if}
-          {#if q.kinds.length}
-            <!-- Its numbers on one line along its middle (v0.9 E361), turned to read along it, its levels end to end, the
-                 lower first nearest its top (09:45), a short line between; a level's fuse or knife against its own number,
-                 the knife a blade along the block. -->
-            {@const pl = packLine(st, i, w, band.h)}
-            {@const size = pl.size}
-            {@const bl = pl.bl}
-            {@const cx = x + w / 2}
-            {@const cy = py + band.h / 2}
-            {#each bl.marks as m (m.level)}
-              {#if m.kind === "fuseTerminal"}
-                <rect class="sp-carrier" x={cx - Math.min(w * 0.8, m.w) / 2} y={cy + s1 * m.at - m.len / 2} width={Math.min(w * 0.8, m.w)} height={m.len} />
-                <rect class="sp-fuse" x={cx - Math.min(w * 0.8, m.w) * 0.3} y={cy + s1 * m.at - m.len * 0.32} width={Math.min(w * 0.8, m.w) * 0.6} height={m.len * 0.64} />
-              {:else}
-                <rect class="sp-knife" x={cx - Math.min(w * 0.8, m.w) / 2} y={cy + s1 * m.at - m.len / 2} width={Math.min(w * 0.8, m.w)} height={m.len} />
-              {/if}
-            {/each}
-            {#if w > size * 0.9}
-              {#each bl.words as t, n (n)}
-                <text class="sp-tag" x={cx} y={cy + s1 * t.at} transform="rotate(-90 {cx} {cy + s1 * t.at})" font-size={size} text-anchor="middle" dominant-baseline="central">{t.text}</text>
-              {/each}
-              {#each bl.seps as sy, n (n)}<line class="sp-level" x1={cx - bl.sepHalf} y1={cy + s1 * sy} x2={cx + bl.sepHalf} y2={cy + s1 * sy} />{/each}
-            {/if}
-          {/if}
+          <!-- No numbers on its blocks' faces since v0.9 E571: too small to read at its scale; its callouts say them. -->
         </g>
       {/each}
       {#each st.jumpers as j, i (i)}
@@ -1031,7 +976,6 @@
         {@const jy = py + band.h / 2 + (st.turned ? -1 : 1) * (pl.bl.jumps.find((x) => x.level === pl.lvl(j))?.at ?? 0)}
         <rect class="sp-jumper {j.at}" x={sp.xs[j.from]! + (st.pic[j.from]!.w * sp.k) / 2 - 0.6} y={jy - 0.8} width={sp.xs[j.to]! - sp.xs[j.from]! + ((st.pic[j.to]!.w - st.pic[j.from]!.w) * sp.k) / 2 + 1.2} height="1.6" />
       {/each}
-      <rect class="sp-rail" x={sp.xs[0]! - 1} y={py + band.h + 1} width={sp.w + 2} height="2" />
       <!-- Each block's callout over the strip (v0.9 E486), a bracket's the strip's name: up a dashed leader from its top,
            written along it, staggered where neighbours' would touch; faint as its piece is where it's fitted earlier. -->
       {#each co.items as c, n (n)}
@@ -1052,32 +996,43 @@
           <text class="sp-callout" x={c.x} y={ty} transform="rotate(-90 {c.x} {ty})" font-size={CALL.t} text-anchor="end" dominant-baseline="central">{c.text}</text>
         </g>
       {/each}
+      <!-- A block's note for the builder under all that (v0.9 E554), in blue: out from the foot of a dashed leader from
+           its block, neighbours with the same note joined by a line to share it; faint as its piece is where it's fitted
+           on another page. -->
+      {@const nu = lay.nu}
+      {#each nu.items as c, n (n)}
+        {@const at = st.pic.slice(c.first, c.last + 1).some((q) => q.at === "now") ? "now" : st.pic[c.first]!.at}
+        {@const ny = py + band.h + 3 + cu.h + NOTE.lead + c.row * NOTE.row + NOTE.t / 2}
+        <g class="sp-note {at}">
+          {#each c.from as fx, m (m)}
+            {@const q = st.pic[c.first + m]!}
+            <line class="sp-nleader" x1={fx} y1={py + band.h / 2 + (q.h * sp.k) / 2} x2={fx} y2={ny} />
+          {/each}
+          <line class="sp-nleader" x1={c.anchor === "start" ? Math.min(...c.from) : c.x} y1={ny} x2={c.anchor === "start" ? c.x : Math.max(...c.from)} y2={ny} />
+          <text class="sp-nwords" x={c.anchor === "start" ? c.x + 0.4 : c.x - 0.4} y={ny} font-size={NOTE.t} text-anchor={c.anchor} dominant-baseline="central">{c.text}</text>
+        </g>
+      {/each}
+      <!-- Its scale as a scale is said (v0.9 E571, ruled 08:43), small in the picture's bottom right corner. -->
+      <text class="sp-scale" x={STRIP_PAGE.pic.x + STRIP_PAGE.pic.w} y={STRIP_PAGE.pic.foot - 1} text-anchor="end" font-size={PIC_BAND.scale} style:font-size="{PIC_BAND.scale}px">Scale 1:{lay.n}</text>
       <!-- Its tag at the band's left (v0.9 E413, B): its name and *field* over it, pointing up to its field side, as
-           on the layouts; with no field side its name alone, and the plain up arrow any part has. -->
+           on the layouts. Every strip's since v0.9 E581, one with no field terminal too (its name alone before, and
+           the plain up arrow any part has). -->
       {@const small = Math.max(1.8, T * 0.78)}
-      {@const tw = Math.max(textWidth(st.name, T), st.field ? textWidth("field", small) : 0) + T * 0.8}
-      {@const th = T * (CAP_HEIGHT + 0.5) + (st.field ? small * (CAP_HEIGHT + 0.4) : 0)}
-      {@const pt = st.field ? Math.min(th, tw) * 0.34 : 0}
+      {@const tw = Math.max(textWidth(st.name, T), textWidth("field", small)) + T * 0.8}
+      {@const th = T * (CAP_HEIGHT + 0.5) + small * (CAP_HEIGHT + 0.4)}
+      {@const pt = Math.min(th, tw) * 0.34}
       {@const tx = STRIP_PIC.x + STRIP_TAG / 2}
       {@const ty = py + band.h / 2 + (st.turned ? -pt / 2 : pt / 2)}
       <g class="sp-label">
-        {#if st.field && st.turned}
+        {#if st.turned}
           <!-- Turned (v0.9 E479): pointing down to its field side, *field* under its name, next to it. -->
           <polygon class="sp-plate" points="{tx - tw / 2},{ty - th / 2} {tx - tw / 2},{ty + th / 2} {tx},{ty + th / 2 + pt} {tx + tw / 2},{ty + th / 2} {tx + tw / 2},{ty - th / 2}" />
           <text class="sp-name" x={tx} y={ty - th / 2 + (T * (CAP_HEIGHT + 0.5)) / 2 + (T * CAP_HEIGHT) / 2} font-size={T} text-anchor="middle">{st.name}</text>
           <text class="sp-field" x={tx} y={ty + th / 2 - (small * (CAP_HEIGHT + 0.4)) / 2 - T * 0.12 + (small * CAP_HEIGHT) / 2} font-size={small} text-anchor="middle">field</text>
-        {:else if st.field}
+        {:else}
           <polygon class="sp-plate" points="{tx - tw / 2},{ty + th / 2} {tx - tw / 2},{ty - th / 2} {tx},{ty - th / 2 - pt} {tx + tw / 2},{ty - th / 2} {tx + tw / 2},{ty + th / 2}" />
           <text class="sp-field" x={tx} y={ty - th / 2 + (small * (CAP_HEIGHT + 0.4)) / 2 + T * 0.12 + (small * CAP_HEIGHT) / 2} font-size={small} text-anchor="middle">field</text>
           <text class="sp-name" x={tx} y={ty + th / 2 - (T * (CAP_HEIGHT + 0.5)) / 2 + (T * CAP_HEIGHT) / 2} font-size={T} text-anchor="middle">{st.name}</text>
-        {:else}
-          <rect class="sp-plate" x={tx - tw / 2} y={ty - th / 2} width={tw} height={th} />
-          <text class="sp-name" x={tx} y={ty + (T * CAP_HEIGHT) / 2} font-size={T} text-anchor="middle">{st.name}</text>
-          {#if st.turned}
-            <polygon class="sp-up" points="{tx},{ty + th / 2 + 3.2} {tx - 1.2},{ty + th / 2 + 1.2} {tx + 1.2},{ty + th / 2 + 1.2}" />
-          {:else}
-            <polygon class="sp-up" points="{tx},{ty - th / 2 - 3.2} {tx - 1.2},{ty - th / 2 - 1.2} {tx + 1.2},{ty - th / 2 - 1.2}" />
-          {/if}
         {/if}
       </g>
     {:else if f && pg.area}
@@ -1353,6 +1308,23 @@
   .cell.jump {
     fill: #8a2a20;
   }
+  /* What to do with a part, under it (v0.9 E576): blue, set apart from its part's bold black. */
+  .cell.todo {
+    fill: #1f5fa8;
+  }
+  /* A marker to pick up (v0.9 E578): its words in a pill, a dashed outline round them. */
+  .sp-scale {
+    fill: #333;
+  }
+  .pill {
+    fill: none;
+    stroke: #000;
+    stroke-width: 0.2;
+    stroke-dasharray: 0.8 0.5;
+  }
+  .mark {
+    font-weight: bold;
+  }
   /* A strip's pieces from the one geometry (v0.9 E413): fitted on an earlier page faint, still to come outlined. */
   .done .sp-shapes {
     opacity: 0.38;
@@ -1373,28 +1345,6 @@
   }
   .sp-name {
     font-weight: 700;
-  }
-  .sp-up {
-    fill: #000;
-  }
-  .sp-carrier,
-  .sp-fuse {
-    fill: #fff;
-    stroke: #000;
-    stroke-width: 0.2;
-  }
-  .done .sp-carrier,
-  .later .sp-carrier,
-  .done .sp-fuse,
-  .later .sp-fuse {
-    stroke: #9a9ea3;
-  }
-  .sp-knife {
-    fill: #e8892b;
-  }
-  .done .sp-knife,
-  .later .sp-knife {
-    fill: #f0c89d;
   }
   .sp-level {
     stroke: #000;
@@ -1426,6 +1376,24 @@
   .sp-call.later .sp-callout {
     fill: #8a8f94;
   }
+  /* A block's note for the builder under the strip (v0.9 E554): blue, as the jumpers are red, its leader dashed. */
+  .sp-nleader {
+    stroke: #1f5fa8;
+    stroke-width: 0.15;
+    stroke-dasharray: 0.8 0.6;
+  }
+  .sp-nwords {
+    font-family: inherit;
+    fill: #1f5fa8;
+  }
+  .sp-note.done .sp-nleader,
+  .sp-note.later .sp-nleader {
+    stroke: #9db8dc;
+  }
+  .sp-note.done .sp-nwords,
+  .sp-note.later .sp-nwords {
+    fill: #9db8dc;
+  }
   .sp-jumper {
     fill: #b03a2e;
   }
@@ -1433,8 +1401,28 @@
   .sp-jumper.done {
     fill: #dba39c;
   }
-  .sp-rail {
-    fill: #a9adb1;
+  /* The rail behind the strip (v0.9 E572): light, outlined, so it reads in black and white; its lips thin. */
+  .sp-railbody {
+    fill: #f2f2f2;
+    stroke: none;
+  }
+  .sp-railedge,
+  .sp-railbreak {
+    fill: none;
+    stroke: #000;
+    stroke-width: 0.25;
+  }
+  .sp-raillip {
+    stroke: #777;
+    stroke-width: 0.15;
+  }
+  .sp-railarrow {
+    stroke: #1f5fa8;
+    stroke-width: 0.25;
+  }
+  .sp-railhead,
+  .sp-railsays {
+    fill: #1f5fa8;
   }
   .item {
     fill: none;

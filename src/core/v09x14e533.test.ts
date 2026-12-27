@@ -53,15 +53,15 @@ describe("v0.9 E533: To draw sorted and filtered for laying out a schematic", ()
     expect(keys.filter((k) => k === "pf-power").length).toBeGreaterThan(0);
     expect(keys.filter((k) => k === "pf-DI").length).toBeGreaterThan(0);
   });
-  test("its chips under All, Left and Drawn, picked again to let go; Sort by As listed or Power first", () => {
+  test("its chips under All, Left and Drawn, picked again to let go; Power first among Group by's groupings (v0.9 E567)", () => {
     expect(view).toContain('onclick={() => (has = has === d.value ? "" : d.value)}>{d.label} {n}</button>');
     expect(view).toContain('<button class="pt-chip io {t.toLowerCase()}" class:on={io === t}');
     expect(view).toContain('onclick={() => (io = io === t ? "" : t)}>{t} {n}</button>');
     expect(view).toContain("(!has || r.has === has) && (!io || r.io.includes(io))");
-    expect(view).toContain('{ key: "listed", label: "As listed"');
-    expect(view).toContain('{ key: "power", label: "Power first"');
-    expect(view).toContain("<SortMenu options={SORTS} {sort} desc={false} reverses={false}");
+    // *Sort by* became *Group by* with v0.9 E567, *As listed* its *Type*.
+    expect(view).toContain('<SortMenu word="Group by" tip="How the list is grouped" options={GROUPINGS} sort={grouping} desc={false} reverses={false}');
+    expect(view).toContain('if (grouping === "power") return [...POWER_FIRST.map(');
     // The list only: placing is as it was.
-    expect(view).not.toMatch(/startPlacing\([^)]*sort/);
+    expect(view).not.toMatch(/startPlacing\([^)]*(sort|grouping)/);
   });
 });

@@ -16,8 +16,9 @@
   import { startPlacing, startPlacingSets } from "../placing";
   import { allGroups, blockSheets, setTags, setsCount } from "../../core/runs";
   import { portsText } from "../../core/equipment";
-  import { channelBadge, DRAWS_WITH, drawsWith, IO_BADGES, ioTypesOf, POWER_FIRST, powerFirstKey, type DrawsWith, type IoBadge } from "../../core/todraworder";
+  import { channelBadge, DRAWS_WITH, drawsWith, GROUPINGS, IO_BADGES, ioTypesOf, plantGroups, POWER_FIRST, powerFirstKey, type DrawGrouping, type DrawsWith, type IoBadge } from "../../core/todraworder";
   import SortMenu from "./SortMenu.svelte";
+  import FoldAllButton from "./FoldAllButton.svelte";
   import type { Editor } from "../editor.svelte";
   import type { IoPoint, PlantItem } from "../../core/model";
   import Icon from "./Icon.svelte";
@@ -201,16 +202,13 @@
   let q = $state("");
   let chip: "all" | "left" | "drawn" = $state("all");
   /**
-   * Sorted and filtered for laying out a schematic (v0.9 E533, as drafted; not a rule): what a plant has and an IO type,
-   * a chip each, picked to narrow the list and picked again to let go, one of each row at a time; and *Sort by*.
+   * Filtered for laying out a schematic (v0.9 E533, as drafted; not a rule): what a plant has and an IO type, a chip each,
+   * picked to narrow the list and picked again to let go, one of each row at a time; and grouped by *Group by* (v0.9
+   * E567, ruled 06:50, in place of E533's *Sort by*): *Type*, *System*, *Prefix*, *Device*, *IO type* or *Power first*.
    */
   let has: DrawsWith | "" = $state("");
   let io: IoBadge | "" = $state("");
-  let sort: "listed" | "power" = $state("listed");
-  const SORTS = [
-    { key: "listed", label: "As listed", hint: "Field plant, panel plant, modules, network runs, on the network, equipment" },
-    { key: "power", label: "Power first", hint: "Power, power and controls, controls, the controller, then plant by IO type: as a panel's schematics are commonly laid out" },
-  ] as const;
+  let grouping: DrawGrouping = $state("type");
   let folded = $state(new Set<string>());
   let picked: string | null = $state(null);
   const found = $derived.by(() => {
@@ -218,11 +216,30 @@
     return k ? rows.filter((r) => `${r.tag} ${r.what}`.toLowerCase().includes(k)) : rows;
   });
   const shown = $derived(found.filter((r) => (chip === "all" || (chip === "left") === r.left) && (!has || r.has === has) && (!io || r.io.includes(io))));
-  /** The list's groups (v0.9 E533): as listed, or by *Power first*, runs, network and equipment after as they are. */
+  /**
+   * The list's groups by its grouping: *Type*, as listed (v0.9 E533's *As listed*); *Power first*, runs, network and
+   * equipment after as they are (v0.9 E533); *System*, *Prefix*, *Device* or *IO type*, the plant grouped by it and the
+   * modules, runs, network and equipment after as *Type* has them (v0.9 E567).
+   */
   const groups = $derived.by((): { key: string; name: string; hint?: string; empty?: string; all: Row[] }[] => {
-    if (sort === "listed") return GROUPS.map((g) => ({ ...g, all: rows.filter((r) => r.group === g.key) }));
-    return [...POWER_FIRST.map((g) => ({ ...g, all: rows.filter((r) => r.pf === g.key) })), ...GROUPS.filter((g) => !powerFirstTakes(g.key)).map((g) => ({ ...g, empty: undefined, all: rows.filter((r) => r.group === g.key) }))];
+    if (grouping === "type") return GROUPS.map((g) => ({ ...g, all: rows.filter((r) => r.group === g.key) }));
+    if (grouping === "power") return [...POWER_FIRST.map((g) => ({ ...g, all: rows.filter((r) => r.pf === g.key) })), ...GROUPS.filter((g) => !powerFirstTakes(g.key)).map((g) => ({ ...g, empty: undefined, all: rows.filter((r) => r.group === g.key) }))];
+    const plant = rows.filter((r) => r.group === "field" || r.group === "panel");
+    const by = plantGroups(editor.project, grouping, plant.map((r) => r.t!.item));
+    return [...by.groups.map((g) => ({ ...g, all: plant.filter((r) => by.keyOf(r.t!.item) === g.key) })), ...GROUPS.filter((g) => g.key !== "field" && g.key !== "panel").map((g) => ({ ...g, empty: undefined, all: rows.filter((r) => r.group === g.key) }))];
   });
+  /** Whether a group shows: while it has a row in sight; Field plant and Modules say they're empty, unfiltered. */
+  const showsGroup = (g: (typeof groups)[number]) => shown.some((r) => g.all.includes(r)) || (!q.trim() && chip === "all" && !has && !io && (g.all.length > 0 || !!g.empty));
+  /**
+   * *Expand all* at the list's head, *Collapse all* once every group in sight is open (v0.9 E567): the groups shown, each
+   * folded or opened at once, as each folds by its head.
+   */
+  const visibleGroups = $derived(groups.filter(showsGroup));
+  const allOpen = $derived(visibleGroups.length > 0 && visibleGroups.every((g) => !folded.has(g.key)));
+  function foldAll() {
+    const keys = visibleGroups.map((g) => g.key);
+    folded = allOpen ? new Set([...folded, ...keys]) : new Set([...folded].filter((k) => !keys.includes(k)));
+  }
   /** A group Power first takes its rows from (v0.9 E533): plant and modules. */
   function powerFirstTakes(g: GroupKey): boolean {
     return g === "field" || g === "panel" || g === "modules";
@@ -277,35 +294,44 @@
 
 <div class="todraw">
   <div class="head"><span class="title">To draw</span><span class="hint">{left} left of {total} · ● left · ✓ drawn</span></div>
+  <!-- Its head in two lines (v0.9 E582, ruled 27 Dec 2026, 08:34: five down the list before), across the window over
+       the list and the plant: the search, *Group by* and the fold button of *Expand all*, *Collapse all* once every group's open
+       (v0.9 E567, E583); under it every chip on one line, set apart by a thin line, wrapping onto the next only where
+       the window's too narrow (tiled skinny). -->
+  <div class="pt-lhead find">
+    <div class="findline">
+      <input type="search" bind:value={q} placeholder="Find plant, a network or equipment…" aria-label="Find" />
+      <SortMenu word="Group by" tip="How the list is grouped" options={GROUPINGS} sort={grouping} desc={false} reverses={false} onpick={(k) => (grouping = k as DrawGrouping)} />
+      <FoldAllButton expands={!allOpen} disabled={!visibleGroups.length} onclick={foldAll} />
+    </div>
+    <div class="pt-chips chipline">
+      <button class="pt-chip" class:on={chip === "all"} onclick={() => (chip = "all")}>All {found.length}</button>
+      <button class="pt-chip" class:on={chip === "left"} onclick={() => (chip = "left")}>Left {found.filter((r) => r.left).length}</button>
+      <button class="pt-chip" class:on={chip === "drawn"} onclick={() => (chip = "drawn")}>Drawn {found.filter((r) => !r.left).length}</button>
+      <!-- What a plant has, and the IO types, each a chip (v0.9 E533): picked, it narrows the list; again, it lets go. -->
+      <span class="chipsep" aria-hidden="true"></span>
+      <span class="chipset" role="group" aria-label="What it has">
+        {#each DRAWS_WITH as d (d.value)}
+          {@const n = found.filter((r) => r.has === d.value).length}
+          <button class="pt-chip" class:on={has === d.value} disabled={!n && has !== d.value} title={d.hint} onclick={() => (has = has === d.value ? "" : d.value)}>{d.label} {n}</button>
+        {/each}
+      </span>
+      <span class="chipsep" aria-hidden="true"></span>
+      <span class="chipset" role="group" aria-label="IO types">
+        {#each IO_BADGES as t (t)}
+          {@const n = found.filter((r) => r.io.includes(t)).length}
+          <button class="pt-chip io {t.toLowerCase()}" class:on={io === t} disabled={!n && io !== t} title={t === "UI" || t === "UIO" ? `Modules giving ${t} channels` : `Plant with a ${t} point, modules giving ${t} channels`} onclick={() => (io = io === t ? "" : t)}>{t} {n}</button>
+        {/each}
+      </span>
+    </div>
+  </div>
   <div class="split">
     <div class="pt-slist list">
-      <div class="pt-lhead find">
-        <input type="search" bind:value={q} placeholder="Find plant, a network or equipment…" aria-label="Find" />
-        <div class="pt-chips">
-          <button class="pt-chip" class:on={chip === "all"} onclick={() => (chip = "all")}>All {found.length}</button>
-          <button class="pt-chip" class:on={chip === "left"} onclick={() => (chip = "left")}>Left {found.filter((r) => r.left).length}</button>
-          <button class="pt-chip" class:on={chip === "drawn"} onclick={() => (chip = "drawn")}>Drawn {found.filter((r) => !r.left).length}</button>
-        </div>
-        <!-- What a plant has, and the IO types, each a chip (v0.9 E533): picked, it narrows the list; again, it lets go. -->
-        <div class="pt-chips by" role="group" aria-label="What it has">
-          {#each DRAWS_WITH as d (d.value)}
-            {@const n = found.filter((r) => r.has === d.value).length}
-            <button class="pt-chip" class:on={has === d.value} disabled={!n && has !== d.value} title={d.hint} onclick={() => (has = has === d.value ? "" : d.value)}>{d.label} {n}</button>
-          {/each}
-        </div>
-        <div class="pt-chips by" role="group" aria-label="IO types">
-          {#each IO_BADGES as t (t)}
-            {@const n = found.filter((r) => r.io.includes(t)).length}
-            <button class="pt-chip io {t.toLowerCase()}" class:on={io === t} disabled={!n && io !== t} title={t === "UI" || t === "UIO" ? `Modules giving ${t} channels` : `Plant with a ${t} point, modules giving ${t} channels`} onclick={() => (io = io === t ? "" : t)}>{t} {n}</button>
-          {/each}
-        </div>
-        <div class="sortline"><SortMenu options={SORTS} {sort} desc={false} reverses={false} onpick={(k) => (sort = k as typeof sort)} /></div>
-      </div>
       {#each groups as g (g.key)}
         {@const all = g.all}
         {@const mine = shown.filter((r) => all.includes(r))}
         <!-- A group shows while it has a row in sight; Field plant and Modules say they're empty, unfiltered. -->
-        {#if mine.length || (!q.trim() && chip === "all" && !has && !io && (all.length || g.empty))}
+        {#if showsGroup(g)}
           <button class="ghead" onclick={() => fold(g.key)} aria-expanded={!folded.has(g.key)} title={g.hint ?? ""}>
             <span class="caret">{folded.has(g.key) ? "▸" : "▾"}</span>
             <strong>{g.name}</strong>
@@ -480,10 +506,6 @@
 </div>
 
 <style>
-  /* What it has and its IO types (v0.9 E533): two more rows of chips under All, Left and Drawn, a little apart. */
-  .pt-chips.by {
-    margin-top: 6px;
-  }
   .pt-chip:disabled {
     opacity: 0.45;
     cursor: default;
@@ -529,10 +551,35 @@
   .pt-chip.io.on {
     font-weight: 600;
   }
-  .sortline {
+  /* Its head's first line (v0.9 E582): the search, then Group by and the fold button of Expand all at its right. */
+  .findline {
     display: flex;
-    justify-content: flex-end;
-    margin-top: 6px;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+  }
+  .findline input {
+    min-width: 0;
+  }
+  /* Group by stays one piece however narrow the window. */
+  .findline > :global(.sortby) {
+    flex: none;
+    white-space: nowrap;
+  }
+  /* Every chip on one line (v0.9 E582), each set apart by a thin line, wrapping only where the list is too narrow. */
+  .chipline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .chipset {
+    display: contents;
+  }
+  .chipsep {
+    align-self: stretch;
+    width: 1px;
+    margin: 2px 3px;
+    background: var(--line);
   }
   .todraw {
     display: flex;
@@ -575,13 +622,18 @@
   .list {
     min-height: 0;
   }
-  .find {
+  /* Across the window over both panes (v0.9 E582): the search as wide as the list under it, its controls beside it; its
+     lines from the left, the chips under the search (10:28), not centred as a list head's one line is (pattern.css). */
+  .todraw .find {
     flex-direction: column;
     align-items: stretch;
     gap: 6px;
+    margin: 0 10px;
+    padding: 8px 0;
   }
-  .find input {
-    width: 100%;
+  .find .findline input {
+    flex: 0 1 340px;
+    width: auto;
   }
   .find .pt-chip {
     padding: 1px 10px;

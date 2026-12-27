@@ -26,8 +26,7 @@ describe("v0.9 E479: a strip's field side either way", () => {
     expect(stripUp(true)).toBe("right");
     expect(stripUp(false, true)).toBe("down");
     expect(stripUp(true, true)).toBe("left");
-    expect(stripFieldSide(true, true, true)).toBe("left");
-    expect(stripFieldSide(true, false, true)).toBeNull();
+    expect(stripFieldSide(true, true)).toBe("left");
   });
 
   test("Field side in its Properties: Top or Bottom on a level rail, Right or Left on an upright one; nothing along the rail moves", () => {
@@ -149,7 +148,7 @@ describe("v0.9 E479: a strip's field side either way", () => {
     const pack = web("components/PackPrint.svelte");
     expect(pack).toContain("transform=\"translate({x} {py + band.h / 2}) scale({sp.k}){st.turned ? ` rotate(180 ${q.w / 2} 0)` : ''}\"");
     expect(pack).toContain("{@const s1 = st.turned ? -1 : 1}");
-    expect(pack).toContain("{#if st.field && st.turned}");
+    expect(pack).toContain("{#if st.turned}\n          <!-- Turned (v0.9 E479): pointing down to its field side");
     expect(pack).toContain('{#if it.top === "down"}');
     const bp = readFileSync(new URL("./buildpack.ts", import.meta.url), "utf8");
     expect(bp).toContain("const up = stripUp(ps.upright, !!ps.rs.turned);");
@@ -159,10 +158,12 @@ describe("v0.9 E479: a strip's field side either way", () => {
     const g = web("components/GaLayer.svelte");
     expect(g).toContain("{@const turn = !!ps?.rs.turned}");
     expect(g).toContain('${turn ? ` rotate(180 ${p.w / 2} 0)` : ""}');
-    expect(g).toContain("y={cy + s1 * m.at - m.len / 2}");
-    expect(g).toContain("const field = stripFieldSide(up, stripHasField(project, ps.rs.strip), turned);");
+    // A level's fuse or knife is its face's since v0.9 E558, turned with it: the line's marks (`m.at`) went.
+    expect(g).not.toContain("y={cy + s1 * m.at - m.len / 2}");
+    expect(g).toContain("const field = stripFieldSide(up, turned);");
     expect(g).toContain('field === "left"');
-    expect(g).toContain('field === "down"');
+    // Down the last of the four since v0.9 E581 (every strip has a field side, none left with none).
+    expect(g).toContain("${(x0 + x1) / 2},${y1 + b.pt}");
     // The window still draws every strip field side up (V6).
     expect(web("components/TermRail.svelte")).not.toContain("turned");
   });

@@ -10,6 +10,7 @@ import type { DeviceComms } from "./addresses";
 import { isDigitalVoltage, sortDigital, DRIVEN_NAMED, EARTH_BAR_THREADS, POINT_FORMS, POINT_ROLES, PORT_KINDS, READ_NAMED, READ_SIGNALS, clone, isOutputType, signalFamily } from "./model";
 import { MODULE_TYPES as TYPES } from "./modules";
 import { SUITS, isAngle } from "./ga";
+import { mmFigure, type FieldValues, type ValueFields } from "./valuefields";
 
 /**
  * A controller module's model as entered from its datasheet (controller.md
@@ -612,6 +613,46 @@ export const terminalColourName = (code: string): string => (code === "GnYe" ? "
 
 /** A door cut-out as typed (v0.8 E297): a diameter (*22.3*) or a width by a height (*92 x 92*, *92 × 92*), mm. */
 export const CUTOUT_RE = /^\s*\d+(?:[.,]\d+)?\s*(?:[x×*]\s*\d+(?:[.,]\d+)?\s*)?$/i;
+
+/**
+ * A device's cut-out as a value of several (v0.9 E570, ruled 27 Dec 2026, 07:27): *Shape*, *Not set*, *Round* or
+ * *Rectangle*, then a round one's *Diameter*, or a rectangle's *Width* and *Height*, each in mm and checked as it's typed;
+ * set in the *Values* window (v0.9 E568) and shown joined as it's kept, *22.3* round, *92 × 92*; cells pasted into it
+ * fill its fields in order (*Round*, *22.3*; *Rectangle*, *92*, *92*; two figures a rectangle's, one a round one's).
+ * `door`: a door device's, which takes each part's own where it's not set; else none is set.
+ */
+export function cutoutFields(value: string | undefined, door: boolean): ValueFields {
+  const m = /^\s*(\d+(?:[.,]\d+)?)\s*(?:[x×*]\s*(\d+(?:[.,]\d+)?))?\s*$/i.exec(value ?? "");
+  const values = !m ? { shape: "none", d: "", w: "", h: "" } : m[2] ? { shape: "rect", d: "", w: m[1]!, h: m[2] } : { shape: "round", d: m[1]!, w: "", h: "" };
+  const round = (v: FieldValues) => v.shape === "round";
+  const rect = (v: FieldValues) => v.shape === "rect";
+  const label = door ? "Door cut-out" : "Cut-out";
+  return {
+    title: label,
+    from: door ? "This device · every door device given it takes it" : "This device · any part of it through a door or a side takes it",
+    fields: [
+      { id: "shape", label: "Shape", kind: "choice", options: [{ value: "none", label: door ? "Not set: each one's own" : "Not set" }, { value: "round", label: "Round" }, { value: "rect", label: "Rectangle" }], why: door ? "Round or a rectangle; not set, each door device takes its own, or 22.3 round" : "Round or a rectangle; not set, none" },
+      { id: "d", label: "Diameter", kind: "number", unit: "mm", shows: round, check: mmFigure, why: "The hole's diameter, in mm" },
+      { id: "w", label: "Width", kind: "number", unit: "mm", shows: rect, check: mmFigure, why: "Its width, across, in mm" },
+      { id: "h", label: "Height", kind: "number", unit: "mm", shows: rect, check: mmFigure, why: "Its height, up and down, in mm" },
+    ],
+    values,
+    join: (v: FieldValues) => (v.shape === "round" ? `${v.d}`.trim() : v.shape === "rect" ? `${v.w} × ${v.h}` : ""),
+    read: (cells) => {
+      const fig = (s: string | undefined) => String(s ?? "").replace(/\s*mm$/i, "").trim();
+      const say = (v: Record<string, string>) => {
+        const bad = (v.shape === "round" ? [["Diameter", v.d]] : [["Width", v.w], ["Height", v.h]]).map(([n, x]) => [n, mmFigure(x ?? "")] as const).find(([, f]) => f);
+        return bad ? `Not pasted into ${label}: ${bad[0]}: ${bad[1]!.charAt(0).toLowerCase()}${bad[1]!.slice(1)}` : v;
+      };
+      const [a, b, c] = cells;
+      if (cells.length === 3 && /^rect/i.test(a ?? "")) return say({ shape: "rect", d: "", w: fig(b), h: fig(c) });
+      if (cells.length === 2 && /^round/i.test(a ?? "")) return say({ shape: "round", d: fig(b), w: "", h: "" });
+      if (cells.length === 2) return say({ shape: "rect", d: "", w: fig(a), h: fig(b) });
+      if (cells.length === 1 && !/[x×*]/i.test(a ?? "")) return say({ shape: "round", d: fig(a), w: "", h: "" });
+      return `${label} takes a shape and its sizes: Round and a diameter, or Rectangle, a width and a height (two figures a rectangle's, one a round one's). Click it to set them in its Values window`;
+    },
+  };
+}
 
 /** The ways a device can be mounted (v0.9 E3), in the order they're ticked. */
 export const MOUNTINGS = ["din", "backplate", "door", "side"] as const;

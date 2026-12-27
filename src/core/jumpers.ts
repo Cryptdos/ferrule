@@ -19,7 +19,7 @@
  * overlap. A channel is a slot of a side; a side with two has two channels (v0.9 E402).
  */
 import type { RailStrip, StripJumper, TermBlock } from "./model";
-import { blockSetup, blockHeight, blockWidth, stripBlocks, stripBuilt } from "./strips";
+import { blockProfile, blockSetup, blockWidth, stripBlocks, stripBuilt } from "./strips";
 import type { Project } from "./model";
 import { stackOf } from "./termrules";
 
@@ -45,15 +45,16 @@ export function jumperProblem(project: Project, rs: RailStrip, ids: string[], le
   // takes a tooth out where it isn't picked).
   const picked = new Set(ids);
   if (span.some((b) => picked.has(b.id) && b.levels[level]!.fn === "earth")) return "No jumper on an earth level: the rail joins earths";
-  // J3: one body, size and connection, no end plate between.
+  // J3: one body and connection, no end plate between; and one size (v0.9 E560: two sizes of one body take no plate
+  // between them now, but a jumper is made for one size, so it's still refused, saying so).
   const setup = (b: TermBlock) => blockSetup(project, rs.strip, b);
   const s0 = setup(span[0]!);
   const w0 = blockWidth(project, rs.strip, span[0]!);
-  const h0 = blockHeight(project, rs.strip, span[0]!);
+  const p0 = blockProfile(project, rs.strip, span[0]!);
   for (const b of span.slice(1)) {
     const s = setup(b);
-    if (s.size !== s0.size || s.connection !== s0.connection || Math.abs(blockWidth(project, rs.strip, b) - w0) > 0.05 || Math.abs(blockHeight(project, rs.strip, b) - h0) > 0.05)
-      return "One body, size and connection along it: an end plate would stand between";
+    if (s.connection !== s0.connection || blockProfile(project, rs.strip, b) !== p0) return "One body and connection along it: an end plate stands between";
+    if (s.size !== s0.size || Math.abs(blockWidth(project, rs.strip, b) - w0) > 0.05) return "One size along it: a jumper is made for one size of block";
   }
   // J3: no partition plate between, in place of an end plate (v0.9 E406).
   const built = stripBuilt(project, rs);

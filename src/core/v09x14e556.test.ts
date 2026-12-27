@@ -108,8 +108,10 @@ describe("v0.9 E556: markers on both sides", () => {
     const ps = placedStrips(p)[0]!;
     expect(railTakes(p, railView(p, ps.page, ps.rail)).find((l) => l.what === "Number markers")!.n).toBe(6);
     const step = stripSteps(p, placedStrips(p)[0]!)[0]!;
-    expect(step.pick!.find((l) => /^Marker,/.test(l.what))).toMatchObject({ n: 6, what: "Marker, 5.1 mm, 1 to 3" });
-    expect(step.lines.filter((l) => /marker in at each end, click it on/.test(l.rows.join(" ")))).toHaveLength(3);
+    // A sub-item of its blocks since v0.9 E579, two of each said (*Marker, 5.1 mm, 1 to 3* by its width before).
+    expect(step.pick!.find((l) => /^Marker,/.test(l.what))).toMatchObject({ n: 6, what: "Marker, for it: 1 to 3, two of each", sub: true });
+    // The side said under its part since v0.9 E576: *on both sides*.
+    expect(step.lines.filter((l) => l.do.some((d) => / in on both sides/.test(d)))).toHaveLength(3);
   });
 
   test("counted twice in the Terminal markers schedule, each at both ends said; its export lists each channel for each side", () => {
@@ -133,12 +135,13 @@ describe("v0.9 E556: markers on both sides", () => {
     setBlocks(p, page, rail, "X1", [first.id], { levels: 2 });
     setStripSettings(p, "X1", { markers: "both" });
     const step = stripSteps(p, placedStrips(p)[0]!)[0]!;
-    expect(step.lines.some((l) => /markers .* in at each end, click it on/.test(l.rows.join(" ")))).toBe(true);
+    expect(step.lines.some((l) => l.do.some((d) => /^Markers in on both sides: .* on the lower level, .* on the upper$/.test(d)))).toBe(true);
   });
 
   test("KS-01's case: X30 marked on both sides", () => {
     const { project } = buildKs01(null);
     expect(stripSettingsOf(project, "X30").markers).toBe("both");
-    expect(stripSettingsOf(project, "X31").markers).toBe("field");
+    // The strips laid after it keep their own (X31 on the panel side since v0.9 E559's case).
+    expect(stripSettingsOf(project, "X32").markers).toBe("field");
   });
 });

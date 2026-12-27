@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import type { HeldFields } from "../../core/valuefields";
   /** A cell as a grid draws it (v0.9 E419's, the one grid: §2a). */
   export interface GCell {
     text: string;
@@ -36,6 +37,13 @@
      * Typing doesn't edit it.
      */
     tick?: boolean;
+    /**
+     * A value made of several (v0.9 E568): what it's made of, its fields and how they make its words (`text`, shown
+     * joined), and how it's saved. The grid opens its *Values* window for it on a double-click, Enter or F2, and on a key
+     * typed, that key in its first box; cells pasted into it fill its fields in order, anything else refused, saying
+     * why; it's never typed in as words, nor cleared. Copied, it's its words, flat (07:25).
+     */
+    fields?: HeldFields;
   }
   /** A row: its cells by column, its number, Check's mark at its end; a set's row folds open (v0.9 E420). */
   export interface GRow {
@@ -100,6 +108,8 @@
   import Swatch from "./Swatch.svelte";
   import ContextMenu, { type MenuItem } from "./ContextMenu.svelte";
   import { clipboardText, holdCopy } from "../heldcopy";
+  import ValuesWindow from "./ValuesWindow.svelte";
+  import { readCells, splitCells } from "../../core/valuefields";
 
   let {
     groups,
@@ -547,6 +557,8 @@
     flipTick();
     focusGrid();
   }
+  /** The Values window open for a cell's value of several (v0.9 E568), and a key typed into the cell that opened it. */
+  let valuesAt: { fields: HeldFields; start?: string } | null = $state(null);
   async function startEdit(first?: string) {
     if (!at) return;
     // A tick box isn't typed in (v0.9 E537): Enter, F2 or a double-click ticks or unticks it.
@@ -554,6 +566,12 @@
     const l = nav[at.i];
     const c = cols[at.c]?.key;
     if (!canEdit(l, c)) return;
+    // A value of several opens its Values window (v0.9 E568), a key typed standing in its first box.
+    const several = l?.kind === "row" ? l.r.cells[c!]?.fields : undefined;
+    if (several) {
+      valuesAt = { fields: several, ...(first !== undefined ? { start: first } : {}) };
+      return;
+    }
     const now = l && l.kind === "row" ? (l.r.cells[c!]?.editValue ?? l.r.cells[c!]?.text ?? "") : "";
     // Several of its column picked (v0.9 E467): they stay picked, and take what's set; else the edit is its cell's alone.
     const col = at.c;
@@ -683,7 +701,7 @@
       flash?.(copied ? copied(p.rows.length, p.rows.length * p.cols.length) : `Copied ${p.rows.length} row${p.rows.length === 1 ? "" : "s"}: paste them in a spreadsheet${onpaste ? ", or back here through the review" : ""}`);
     };
     const onPaste = (e: ClipboardEvent) => {
-      if (!active() || !onpaste) return;
+      if (!active() || (!onpaste && !severalAt())) return;
       const text = e.clipboardData?.getData("text/plain") ?? "";
       if (!text.trim()) return;
       e.preventDefault();
@@ -700,8 +718,29 @@
     };
   });
 
-  /** Text pasted at the cell picked, as Ctrl+V pastes it: its owner's. */
+  /** The value of several picked, one cell alone (v0.9 E568). */
+  function severalAt(): HeldFields | undefined {
+    if (!at || readonly) return undefined;
+    const p = picked();
+    if (p.rows.length !== 1 || p.cols.length !== 1) return undefined;
+    const l = nav[at.i];
+    return l?.kind === "row" && editable(l.r, cols[at.c]!.key) ? l.r.cells[cols[at.c]!.key]?.fields : undefined;
+  }
+  /**
+   * Cells pasted into a value of several (v0.9 E568, ruled 07:06 and 07:22): its fields filled in order from them, down or
+   * across, each checked as its window checks it, and saved as one change; anything else refused, saying why.
+   */
+  function pasteSeveral(f: HeldFields, text: string) {
+    const got = readCells(f, splitCells(text));
+    if (typeof got === "string") return flash?.(got);
+    clearCopied();
+    f.save(got);
+    flash?.(`Pasted into ${f.title}: ${f.join(got)}`);
+  }
+  /** Text pasted at the cell picked, as Ctrl+V pastes it: its owner's; a value of several takes it itself (v0.9 E568). */
   function pasteText(text: string) {
+    const several = severalAt();
+    if (several) return pasteSeveral(several, text);
     if (!onpaste) return;
     const l = at ? nav[at.i] : undefined;
     const g = l?.g ?? groups[groups.length - 1];
@@ -726,7 +765,8 @@
   }
   /** A cell that can be cleared: one typed in, or a drop-down with an empty or *none* choice. */
   function clearTo(r: GRow, k: string): string | null {
-    if (readonly || !editable(r, k) || r.cells[k]?.dead) return null;
+    // A value of several isn't cleared (v0.9 E568): it's set in its Values window.
+    if (readonly || !editable(r, k) || r.cells[k]?.dead || r.cells[k]?.fields) return null;
     const list = choices?.(r, k)?.list;
     if (!list) return "";
     const none = list.find((o) => o.text === "" || /^none/i.test(o.text));
@@ -746,9 +786,10 @@
     return p.cols.flatMap((col) => {
       const first = p.rows[0]!.row;
       const text = cellText(first, col);
-      if (!/\d$/.test(text) || !editable(first, col) || first.cells[col]?.dead || choices?.(first, col)?.list) return [];
+      if (!/\d$/.test(text) || !editable(first, col) || first.cells[col]?.dead || first.cells[col]?.fields || choices?.(first, col)?.list) return [];
       const vals = fillDown(text, p.rows.length, true);
-      return p.rows.slice(1).flatMap((x, k) => (editable(x.row, col) && !x.row.cells[col]?.dead ? [{ row: x.row, col, value: vals[k + 1]! }] : []));
+      // A value of several isn't filled (v0.9 E568): it's set in its Values window.
+      return p.rows.slice(1).flatMap((x, k) => (editable(x.row, col) && !x.row.cells[col]?.dead && !x.row.cells[col]?.fields ? [{ row: x.row, col, value: vals[k + 1]! }] : []));
     });
   }
   const menuList = $derived.by((): MenuItem[] => {
@@ -761,7 +802,7 @@
     const out: MenuItem[] = [
       { label: "Copy", key: "Ctrl+C", run: menuCopy },
     ];
-    if (!readonly && onpaste) out.push({ label: "Paste", key: "Ctrl+V", run: () => void menuPaste() });
+    if (!readonly && (onpaste || r.cells[c.key]?.fields)) out.push({ label: "Paste", key: "Ctrl+V", run: () => void menuPaste() });
     if (!readonly && onsetmany) {
       const clears = cellsPicked().flatMap((x) => {
         const to = clearTo(x.row, x.col);
@@ -1108,6 +1149,8 @@
   </div>
   {#if aside}{@render aside()}{/if}
 </div>
+<!-- A value of several in its Values window (v0.9 E568): the grid's own, for any cell that says it's made of fields. -->
+{#if valuesAt}<ValuesWindow fields={valuesAt.fields} start={valuesAt.start} onclose={() => ((valuesAt = null), focusGrid())} />{/if}
 
 <style>
   .dgrid {

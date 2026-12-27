@@ -46,7 +46,8 @@ describe("v0.8 E385: every PDF export but the drawing set has a head of the set'
   test("the head lays out its details at the right, in two columns clear of its rule (v0.9 E107)", () => {
     const h = read("ExportHead.svelte");
     expect(h).toContain("exportDetails(project, date)");
-    expect(h).toContain('text-anchor="end">{l.label}</text>');
+    // Its labels' size the one table's since v0.9 E578.
+    expect(h).toContain('text-anchor="end" style:font-size="{EXPORT_HEAD_T.label}px">{l.label}</text>');
     expect(h).toContain("const rows = $derived(Math.ceil(lines.length / 2));");
   });
 });

@@ -1,5 +1,6 @@
 <script lang="ts" module>
   import type { Mark } from "../checkdots";
+  import FoldAllButton from "./FoldAllButton.svelte";
   /** A row of a Design list: its tag, its words, Check's mark, and whether it's open or ticked. */
   export interface ListRow {
     key: string;
@@ -180,7 +181,7 @@
     {#if sorts?.length && prefs && onsort}<SortMenu options={sorts} sort={prefs.sort} desc={prefs.desc} onpick={onsort} />{/if}
     {#if tools}{@render tools()}{/if}
     <!-- As the Devices window's (v0.9 E137). -->
-    <button class="small foldall" disabled={!groups.length} onclick={() => onfoldall(keys, !allFolded)} title="Fold every group away, or open them all again">{allFolded ? "Expand all" : "Collapse all"}</button>
+    <FoldAllButton expands={allFolded} disabled={!groups.length} onclick={() => onfoldall(keys, !allFolded)} />
   </div>
   {#if bars}{@render bars()}{/if}
   <!-- The search, and its filters as chips (v0.8 E348), each with how many. -->
@@ -284,11 +285,6 @@
   }
   .grow {
     flex: 1;
-  }
-  .foldall {
-    flex: none;
-    font-size: 12px;
-    padding: 3px 8px;
   }
   .plist {
     display: flex;

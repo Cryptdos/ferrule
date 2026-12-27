@@ -99,8 +99,8 @@ describe("v0.9 E397: a rail holds its strips' pieces in rail order", () => {
     expect(pack.strip!.lines).toHaveLength(ps.pieces.length);
     const m = panel3d(p)!;
     expect(m.blocks.some((b) => b.id === stripItem(ps).id)).toBe(true);
-    // Its short code first since v0.9 E490.
-    expect(billOfMaterials(p).find((r) => r.item === "P-1L-2C-2.5-FT-BE · Terminal block, push-in, 2.5 mm², feed-through")).toMatchObject({ quantity: 3 });
+    // Its full name, its colour said, since v0.9 E565 (its short code first from v0.9 E490).
+    expect(billOfMaterials(p).find((r) => r.item === "Push-in, feed-through, 2.5 mm², beige")).toMatchObject({ quantity: 3 });
     expect(billOfMaterials(p).find((r) => r.item === "End bracket, 8 mm")).toMatchObject({ quantity: 2 });
     expect(builtExtent(stripBuilt(p, ps.rs)).w).toBeCloseTo(ps.w, 6);
   });
@@ -177,8 +177,8 @@ describe("v0.9 E397: the examples rebuilt, each strip as it stood at 0.9.128", (
     // v0.9 E402: X22, laid on a rail of its own, its three jumpers made on it.
     expect(tags(ks, "X22")).toEqual(["41-10", "41-13", "41-16", "41-25 / 41-25A", "41-28 / 41-28A"]);
     // X30's and X32's since v0.9 E453 (every block family on strips, on backplate C1, laid first); X34's since v0.9 E552
-    // (over an earth between, on the wall's rail).
-    expect(placedStrips(ks).flatMap((q) => (q.rs.jumpers ?? []).map((j) => `${q.rs.strip}:${j.level}`))).toEqual(["X30:0", "X32:0", "X5:0", "X6:0", "X7:0", "X22:0", "X22:0", "X22:1", "X34:0"]);
+    // (over an earth between, on the wall's rail); X21's since v0.9 E577 (across its two blocks of three connections).
+    expect(placedStrips(ks).flatMap((q) => (q.rs.jumpers ?? []).map((j) => `${q.rs.strip}:${j.level}`))).toEqual(["X30:0", "X32:0", "X5:0", "X6:0", "X7:0", "X21:0", "X22:0", "X22:0", "X22:1", "X34:0"]);
   });
   test("CP-02: every strip on its rail, a block a number, in Draft's order", () => {
     const { project: cp } = buildCp02(null);

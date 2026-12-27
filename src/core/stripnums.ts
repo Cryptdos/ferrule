@@ -1,8 +1,8 @@
 /**
  * A terminal strip's numbers on one line (v0.9 E361, over v0.9 E103 and E117): every number along the strip's middle, a
  * block's levels together on it, the lower first (ruled 24 Dec 2026, 09:45: the lower level takes the lower number), with
- * a line between; a level's fuse carrier or knife against its own number, the first's just above the group and the
- * others' just below; nothing at a block's ends, so an end only ever means a side. Numbers too long to read across a block
+ * a line between, a level's jumper against its own number; nothing at a block's ends, so an end only ever means a side.
+ * A level's fuse or knife isn't the line's since v0.9 E558: the block's face draws it where it is. Numbers too long to read across a block
  * (sheet-and-column ones, *25-51*) turn to read along it, a block's levels end to end, the lower first nearest the field
  * side, a short line between; if any of a strip's numbers has to turn, they all do. Callers give a block's levels in
  * that order (`lowerFirst`).
@@ -12,21 +12,10 @@
  * towards the field side (up on a level rail).
  */
 
-/** What a level is, as it shows on the line: its fuse or its knife (the rest plain). */
-type LevelMarkKind = "fuseTerminal" | "disconnectTerminal";
-
 interface LineWord {
   text: string;
   /** Its middle, across the strip from the line's middle. */
   at: number;
-}
-interface LineMark {
-  level: number;
-  kind: LevelMarkKind;
-  /** Its middle, across the strip from the line's middle, and its length that way; its width along the strip. */
-  at: number;
-  len: number;
-  w: number;
 }
 interface BlockLine {
   words: LineWord[];
@@ -35,7 +24,6 @@ interface BlockLine {
   /** The lines between levels: their place across the strip, and half their length along it (a turned block's) or across it. */
   seps: number[];
   sepHalf: number;
-  marks: LineMark[];
 }
 
 /** A block's levels in the line's order, the lower first, from a block's own order, upper first (09:45). */
@@ -67,7 +55,7 @@ export function stripLine(blocks: readonly LineBlock[], deep: number, measure: (
   return { size: Math.min(cap, turned ? along : across), turned };
 }
 
-/** One block's place on the line: its words, the lines between them, and its levels' fuses and knives. */
+/** One block's place on the line: its words, the lines between them, and its levels' jumpers. */
 export function blockLine(b: LineBlock, size: number, turned: boolean, measure: (s: string, size: number) => number): BlockLine {
   const n = b.words.length;
   const gap = size * 0.6;
@@ -88,8 +76,8 @@ export function blockLine(b: LineBlock, size: number, turned: boolean, measure: 
       } else seps.push(at);
     }
   }
-  // A level's jumper against its number, as a fuse or knife is (v0.9 E375): the first level's (a single terminal's) just
-  // above the group, the others' just below; a fuse or knife moves out past it.
+  // A level's jumper against its number (v0.9 E375): the first level's (a single terminal's) just above the group, the
+  // others' just below.
   const clear = size * 0.5;
   const jh = size * 0.45;
   const jumps: BlockLine["jumps"] = [];
@@ -105,27 +93,97 @@ export function blockLine(b: LineBlock, size: number, turned: boolean, measure: 
       below += jh + clear * 0.6;
     }
   });
-  // A level's fuse or knife against its number: the first level's just above the group, the others' just below.
-  const marks: LineMark[] = [];
-  above -= clear * 0.4;
-  below += clear * 0.4;
-  for (let k = 0; k < b.kinds.length; k++) {
-    const kind = b.kinds[k];
-    if (kind !== "fuseTerminal" && kind !== "disconnectTerminal") continue;
-    // A fuse's carrier a little longer than the block is wide; a knife a blade along the block (as its picture).
-    const len = kind === "fuseTerminal" ? b.along * 1.25 : b.along * 1.5;
-    const w = kind === "fuseTerminal" ? b.along * 0.75 : b.along * 0.36;
-    if (k === 0) marks.push({ level: k, kind, at: above - len / 2, len, w });
-    else {
-      marks.push({ level: k, kind, at: below + len / 2, len, w });
-      below += len + clear;
-    }
-  }
   // Kept inside the block, where it's said how long it is.
   if (b.deep) {
     const room = (len: number) => Math.max(0, b.deep! / 2 - len / 2 - b.along * 0.1);
-    for (const m of marks) m.at = Math.max(-room(m.len), Math.min(room(m.len), m.at));
     for (const j of jumps) j.at = Math.max(-room(j.h), Math.min(room(j.h), j.at));
   }
-  return { words, jumps, seps, sepHalf: turned ? b.along * 0.3 : b.along * 0.35, marks };
+  return { words, jumps, seps, sepHalf: turned ? b.along * 0.3 : b.along * 0.35 };
+}
+
+/** A note for the builder under a strip's picture (v0.9 E554): the blocks it's from, its leaders and its words' row. */
+export interface NoteCall {
+  /** The pictured pieces it's from, the first and the last: neighbours with the same note share it, said once. */
+  first: number;
+  last: number;
+  /** Where each of its leaders leaves its block, along the strip. */
+  from: number[];
+  /** Its words, where they start along the strip and which way they run from there (left of its leaders where they'd run off the picture). */
+  text: string;
+  x: number;
+  anchor: "start" | "end";
+  /** Its row under the strip, from 0 nearest it; and its words' length. */
+  row: number;
+  len: number;
+}
+
+/**
+ * The notes for the builder under a strip's picture (v0.9 E554, as drafted: under the strip, on a leader from its block, as
+ * the callouts under it are drawn, v0.9 E492). Each note runs along under the strip, out from the foot of its leader, so
+ * a sentence reads as one; neighbouring blocks with the same note share it, each with its leader down to a line joining
+ * them (X21's four blocks of a ring, one note). A note goes on the row nearest the strip where neither its words nor its
+ * line touch another's, and no leader crosses another's words; it runs left of its leaders where it would run off the
+ * picture, and is cut short, with *…*, where it's longer than the picture's width. `pics` and `xs` are the picture's
+ * pieces and where each starts, `k` its scale, `[left, right]` the picture's room along the strip; `avoid(i)` is where a
+ * block's numbers under the strip stand (v0.9 E492), which its leader keeps off.
+ */
+export function noteCallouts(
+  pics: readonly { w: number; note?: string }[],
+  xs: readonly (number | undefined)[],
+  k: number,
+  room: { left: number; right: number },
+  size: number,
+  measure: (s: string, size: number) => number,
+  avoid: (i: number) => readonly number[] = () => [],
+): { items: NoteCall[]; rows: number } {
+  const gap = size * 0.4;
+  const clear = size / 2 + 0.3;
+  const groups: { first: number; last: number; text: string }[] = [];
+  pics.forEach((q, i) => {
+    const text = q.note?.trim() ?? "";
+    if (!text || xs[i] === undefined) return;
+    const prev = groups.at(-1);
+    if (prev && prev.last === i - 1 && prev.text === text) prev.last = i;
+    else groups.push({ first: i, last: i, text });
+  });
+  const leader = (i: number): number => {
+    const x0 = xs[i]!;
+    const w = pics[i]!.w * k;
+    const taken = avoid(i);
+    return [0.5, 0.2, 0.8].map((f) => x0 + w * f).find((x) => taken.every((a) => Math.abs(a - x) >= clear)) ?? x0 + w / 2;
+  };
+  const width = Math.max(0, room.right - room.left);
+  const cut = (text: string): string => {
+    if (measure(text, size) <= width) return text;
+    let t = text;
+    while (t.length > 1 && measure(`${t}…`, size) > width) t = t.slice(0, -1);
+    return `${t.trimEnd()}…`;
+  };
+  type Placed = NoteCall & { lo: number; hi: number };
+  const placed: Placed[] = [];
+  const inside = (xs0: readonly number[], lo: number, hi: number) => xs0.some((x) => x >= lo - gap && x <= hi + gap);
+  // Right to left: a note's words run right, so one placed after, further left, can always go on a row its leaders reach
+  // without crossing them.
+  for (const g of [...groups].reverse()) {
+    const from = Array.from({ length: g.last - g.first + 1 }, (_, n) => leader(g.first + n));
+    const text = cut(g.text);
+    const len = measure(text, size);
+    const lo0 = Math.min(...from);
+    const hi0 = Math.max(...from);
+    const right = hi0 + gap + len <= room.right || lo0 - gap - len < room.left;
+    const x = right ? Math.min(hi0 + gap, room.right - len) : lo0 - gap;
+    const lo = right ? Math.min(lo0, x) : x - len;
+    const hi = right ? x + len : hi0;
+    const fits = (r: number) =>
+      placed.every((p) => {
+        if (p.row === r) return hi + gap < p.lo || lo > p.hi + gap;
+        if (p.row > r) return !inside(p.from, lo, hi);
+        return !inside(from, p.lo, p.hi);
+      });
+    let row = 0;
+    while (!fits(row) && row <= placed.length) row++;
+    placed.push({ first: g.first, last: g.last, from, text, x, anchor: right ? "start" : "end", row, len, lo, hi });
+  }
+  const items = placed.reverse().map(({ lo: _lo, hi: _hi, ...c }) => c);
+  return { items, rows: items.length ? Math.max(...items.map((c) => c.row)) + 1 : 0 };
 }

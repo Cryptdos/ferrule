@@ -1,10 +1,10 @@
 <script lang="ts" module>
-  /** *markers* is *Wire markers*; *termmarkers* *Terminal markers*, a schedule of its own since v0.9 E482. */
-  export type SchedulesTab = "terminals" | "cables" | "markers" | "points" | "io" | "plant" | "bom" | "cut" | "labels" | "termmarkers" | "network" | "tests";
+  /** *markers* is *Wire markers*; *termmarkers* *Terminal markers*, a schedule of its own since v0.9 E482; *termblocks* *Terminal blocks* (v0.9 E564). */
+  export type SchedulesTab = "terminals" | "cables" | "markers" | "points" | "io" | "plant" | "bom" | "cut" | "labels" | "termblocks" | "termmarkers" | "network" | "tests";
 </script>
 
 <script lang="ts">
-  import { CABLE_COLS, NAMED_CABLE_COLS, POINTS_COLS, billOfMaterials, cutList, pieceNumbers, cableCsvRows, cableSchedule, namedCableCsvRows, namedCables, groupMarkers, ioSchedule, terminalMarkerCount, terminalMarkers, stripMarkerRow, plantPointsSchedule, pointsSchedule, terminalSchedule, TERMINAL_COLS, toCsv, wireMarkers, terminalMarkerExportFiles, wireMarkerExportFiles } from "../../core/schedules";
+  import { CABLE_COLS, NAMED_CABLE_COLS, POINTS_COLS, billOfMaterials, cutList, pieceNumbers, cableCsvRows, cableSchedule, namedCableCsvRows, namedCables, groupMarkers, ioSchedule, terminalMarkerCount, terminalMarkers, stripMarkerRow, terminalBlockSchedule, plantPointsSchedule, pointsSchedule, terminalSchedule, TERMINAL_COLS, toCsv, wireMarkers, terminalMarkerExportFiles, wireMarkerExportFiles } from "../../core/schedules";
   import { zipFiles } from "../../core/zip";
   import MarkerExportAs from "./MarkerExportAs.svelte";
   import type { Editor } from "../editor.svelte";
@@ -20,6 +20,12 @@
   let { editor, onclose, tab = $bindable("terminals") }: { editor: Editor; onclose: () => void; tab?: SchedulesTab } = $props();
 
   const bom = $derived(billOfMaterials(editor.project));
+  /**
+   * Every terminal block on the panel by kind, its code and full name, then the strips' other parts (v0.9 E564, as
+   * drafted): for procurement, with its own *Export*. Its count is its blocks'.
+   */
+  const termBlocks = $derived(terminalBlockSchedule(editor.project));
+  const TERM_BLOCK_COLS: [keyof (typeof termBlocks)[number], string][] = [["code", "Code"], ["words", "Full name"], ["part", "Part number"], ["quantity", "Quantity"]];
   /** The cut list (v0.8 E382): rails, trunking and earth bars by section and length. */
   const cut = $derived(cutList(editor.project));
   /** Device labels (v0.9 E253): a row a device, for a label printer. */
@@ -109,6 +115,8 @@
         { key: "bom", name: "Bill of materials", line: "from the panel and the device table", says: "From the panel and the device table", count: bom.length },
         { key: "cut", name: "Cut list", line: "rail, trunking and earth bars to length", says: "DIN rail, trunking and earth bars cut to length, by section and length, each piece numbered as the layouts show it", count: cut.rows.reduce((a, r) => a + r.count, 0) },
         { key: "labels", name: "Device labels", line: "a label for each device, and one beside it", says: "A label for each device in the panel and one beside it, for a label printer", count: labels.length },
+        // For procurement, beside the markers (v0.9 E564): a line a kind of block, then the strips' other parts.
+        { key: "termblocks", name: "Terminal blocks", line: "every block by kind, its code and full name", says: "Every terminal block on the panel, a line a kind with its code and full name, then the strips' other parts, for procurement", count: termBlocks.filter((r) => r.code).reduce((a, r) => a + r.quantity, 0) },
         // Printed for parts in the order they're fitted, as device labels are (v0.9 E482, ruled 19:54).
         { key: "termmarkers", name: "Terminal markers", line: "each strip's markers, as they're fitted", says: "Each terminal strip's markers in the order they're fitted, and its name on its end brackets, for a marker supplier", count: terminalMarkerCount(stripMarks) },
       ],
@@ -185,6 +193,8 @@
       <!-- Two ways out (v0.9 E412, V29), its own since v0.9 E482: its two tables at once, or its table set up each time. -->
       <button title="The wire markers and their counts by wire size, for ordering: two CSV files in one download" onclick={() => exportMarkers("wire")}>Export</button>
       <button class:active={exportAs} title="The wire markers, their columns picked and put in order, a header row or none, comma, semicolon or tab: set up each time" onclick={() => (exportAs = !exportAs)}>Export as…</button>
+    {:else if tab === "termblocks"}
+      <button title="Every terminal block by kind, then the strips' other parts: Code, Full name, Part number and Quantity, as one CSV file" onclick={() => download(`${base} terminal blocks.csv`, toCsv(termBlocks, TERM_BLOCK_COLS))}>Export</button>
     {:else if tab === "termmarkers"}
       <button title="The terminal markers in fitted order and their counts by pitch, for ordering: two CSV files in one download" onclick={() => exportMarkers("terminal")}>Export</button>
       <button class:active={exportAs} title="The terminal markers, their columns picked and put in order, a header row or none, comma, semicolon or tab: set up each time" onclick={() => (exportAs = !exportAs)}>Export as…</button>
@@ -218,6 +228,8 @@
   {#if tab !== "points"}<p class="hint">
     {#if tab === "markers"}
       Two markers on every wire, both sides of a terminal: a panel wire's say the terminal it lands on (or its own number), and a field core's both say the terminal it goes into at the panel. Grouped, each text is one line with its count. <em>Export</em> gives two plain tables, the wire markers and their counts by wire size, for ordering; <em>Export as…</em> the wire markers, set up each time. A terminal strip's markers are <em>Terminal markers</em>, under Panel. Press Renumber first.
+    {:else if tab === "termblocks"}
+      Every terminal block laid on the panel's rails, a line for each kind: its short code, as the Terminals window shows it, and its full name, as the bill says it. Then the strips' brackets, plates, group markers, jumpers, covers and terminal markers, each counted as the bill counts them. <em>Export</em> gives the table as a CSV file.
     {:else if tab === "termmarkers"}
       Each terminal strip's markers, in the order they're fitted, and the strip's name on its end brackets where it shows it. <em>Export</em> gives two plain tables, the terminal markers in fitted order (each level's channel along each run, a strip's name on its brackets as its own kind) and their counts by pitch, for ordering; <em>Export as…</em> the terminal markers, set up each time. Press Renumber first.
     {:else if tab === "cables"}
@@ -246,6 +258,9 @@
     {:else}
       <SchedGrid cols={[["text", "Marker"], ["what", "What"], ["wire", "Wire"], ["colour", "Colour"], ["size", "Size (mm²)"], ["where", "Sheet-col"]]} parts={[{ key: "w", rows: wires }]} label="Wire markers" empty="No wire markers yet." flash={editor.flash} swatch={{ col: "colour", code: colourCode }} />
     {/if}
+  {:else if tab === "termblocks"}
+    <!-- Terminal blocks (v0.9 E564): a line a kind of block, its code first, then the strips' other parts. -->
+    <SchedGrid cols={TERM_BLOCK_COLS} parts={[{ key: "tb", rows: termBlocks }]} label="Terminal blocks" empty="No terminal strip laid on a rail yet." flash={editor.flash} />
   {:else if tab === "termmarkers"}
     {#if exportAs}<MarkerExportAs project={editor.project} table="terminal" {base} ondownload={download} onclose={() => (exportAs = false)} />{/if}
     <!-- Terminal markers (v0.8 E317), a schedule of their own (v0.9 E482): a row a strip, its markers in the order they're fitted. -->
