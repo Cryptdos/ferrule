@@ -28,9 +28,15 @@ describe("v0.9 E582: To draw's list head in two lines", () => {
   test("across the window, over the list and the plant: not down the list's column", () => {
     expect(view.indexOf('<div class="pt-lhead find">')).toBeLessThan(view.indexOf('<div class="split">'));
   });
+  // 10:26 and 10:28, on the first build of it: *Type* and the ⇕ broke onto two lines tiled narrow, and the chips stood
+  // centred under the search.
+  test("Group by and its Type stay one piece however narrow; the chips start under the search, from the left", () => {
+    expect(view).toMatch(/\.findline > :global\(\.sortby\) \{\s*flex: none;\s*white-space: nowrap;/);
+    expect(view).toMatch(/\.todraw \.find \{\s*flex-direction: column;\s*align-items: stretch;/);
+  });
   test("the ⇕ names itself on hover and for a screen reader: Expand all, or Collapse all", () => {
     expect(fold).toContain('const name = $derived(expands ? "Expand all" : "Collapse all");');
     expect(fold).toContain('title={name} aria-label={name}');
-    expect(fold).toContain('<Icon name="foldAll" size={14} />');
+    expect(fold).toContain('<Icon name={expands ? "foldAll" : "foldIn"} size={16} />');
   });
 });

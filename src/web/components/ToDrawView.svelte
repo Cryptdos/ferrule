@@ -622,8 +622,9 @@
   .list {
     min-height: 0;
   }
-  /* Across the window over both panes (v0.9 E582): the search as wide as the list under it, its controls beside it. */
-  .find {
+  /* Across the window over both panes (v0.9 E582): the search as wide as the list under it, its controls beside it; its
+     lines from the left, the chips under the search (10:28), not centred as a list head's one line is (pattern.css). */
+  .todraw .find {
     flex-direction: column;
     align-items: stretch;
     gap: 6px;
