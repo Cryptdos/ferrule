@@ -9,6 +9,8 @@
   import { findingsAbout } from "../../core/grid";
   import type { Editor } from "../editor.svelte";
   import Icon from "./Icon.svelte";
+  import { portal } from "../portal";
+  import { dismiss } from "../dismiss";
 
   let { editor, ids }: { editor: Editor; ids: readonly string[] } = $props();
   const about = $derived(findingsAbout(editor.findings, ids));
@@ -22,15 +24,28 @@
     if (now !== was) open = false;
     was = now;
   });
+  /**
+   * Its list on the page's body, under the dot, its right edge at the dot's and kept in the window (found driving it: drawn
+   * in Properties, a narrow panel cut its words off at the left); a click off it or `Esc` closes it.
+   */
+  let btn = $state<HTMLElement | undefined>();
+  let pane = $state<HTMLElement | undefined>();
+  const W = 300;
+  const paneAt = () => {
+    if (!btn) return "";
+    const r = btn.getBoundingClientRect();
+    const left = Math.max(8, Math.min(r.right - W, window.innerWidth - W - 8));
+    return `left: ${Math.round(left)}px; top: ${Math.round(r.bottom + 4)}px; width: ${W}px; max-height: ${Math.max(120, Math.min(260, window.innerHeight - r.bottom - 16))}px`;
+  };
   /** Its words without the sheet it's on, which the head already says. */
   const words = (f: Finding) => f.message.replace(/^Sheet \d+: /, "");
 </script>
 
 {#if about.length}
-  <span class="ckdot">
-    <button type="button" class="dotbtn" class:err={errors > 0} aria-expanded={open} title="Check: {said}. Click for what it says" onclick={() => (open = !open)}><span class="cdot" class:err={errors > 0}></span>{about.length}</button>
+  <span class="ckdot" use:dismiss={{ isOpen: () => open, close: () => (open = false), also: () => [pane] }}>
+    <button type="button" class="dotbtn" class:err={errors > 0} aria-expanded={open} title="Check: {said}. Click for what it says" bind:this={btn} onclick={() => (open = !open)}><span class="cdot" class:err={errors > 0}></span>{about.length}</button>
     {#if open}
-      <div class="pane" role="list" aria-label="What Check says of it">
+      <div class="pane" role="list" aria-label="What Check says of it" style={paneAt()} use:portal bind:this={pane}>
         {#each about as f, i (i)}
           <div class="ck" role="listitem">
             <span class="cdot" class:err={f.level === "error"}></span>
@@ -74,12 +89,8 @@
     background: var(--error);
   }
   .pane {
-    position: absolute;
-    right: 0;
-    top: calc(100% + 4px);
-    z-index: 20;
-    width: 300px;
-    max-height: 260px;
+    position: fixed;
+    z-index: var(--z-popup);
     overflow: auto;
     padding: 4px 0;
     background: var(--panel);

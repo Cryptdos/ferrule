@@ -38,4 +38,11 @@ describe("v0.9 E495: a part's Check findings in its Properties", () => {
     expect(ck).toContain("class:focus={focus === findingKey(f)}");
     expect(ck).toContain("open.open(keyOf(f));");
   });
+  test("its list kept in the window, on the page's body, a click off it or Esc closing it (2 of 2)", () => {
+    // Found driving it: drawn in Properties, the panel cut its words off at the left.
+    const dot = src("CheckDot.svelte");
+    expect(dot).toContain('style={paneAt()} use:portal bind:this={pane}>');
+    expect(dot).toContain("const left = Math.max(8, Math.min(r.right - W, window.innerWidth - W - 8));");
+    expect(dot).toContain("use:dismiss={{ isOpen: () => open, close: () => (open = false), also: () => [pane] }}");
+  });
 });
