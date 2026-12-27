@@ -3161,7 +3161,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       "in; its picture the same blocks as",
       "the 3D. Its fuses named on their lines",
       "and counted in its pick list by rating",
-      "(E480): 1 A, and the third NO RATING.",
+      "(E480): 1 A, and the third NO RATING;",
+      "no fuse holder: the block's own (E574).",
     ]);
     renumber(p);
     refreshConductors(p);

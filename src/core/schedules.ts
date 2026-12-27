@@ -779,13 +779,13 @@ export interface TermBlockRow {
 }
 
 /** The strips' other parts in the schedule's order (v0.9 E564, as drafted), each by the words the bill counts it by. */
-const STRIP_PARTS: RegExp[] = [/^End bracket,/, /^End plate,/, /^Partition plate,/, /^Group marker,/, /^Jumper,/, /cover/i, /^Fuse holder,/, /^Terminal marker,/];
+const STRIP_PARTS: RegExp[] = [/^End bracket,/, /^End plate,/, /^Partition plate,/, /^Group marker,/, /^Jumper,/, /cover/i, /^Terminal marker,/];
 
 /**
  * The *Terminal blocks* schedule (v0.9 E564, as drafted, for procurement): a line for each kind of block on the whole
  * panel, its short code, its full name (as the bill says it, v0.9 E565), its part number where one's given and how
  * many, in its codes' order; then the strips' other parts as the bill counts them, a line each: end brackets, end
- * plates, partition plates, group markers, jumpers, flash covers, fuse holders and terminal markers. Counted from the
+ * plates, partition plates, group markers, jumpers, flash covers and terminal markers (no fuse holder since v0.9 E574). Counted from the
  * strips laid on the layouts' rails, as the bill is (SC-8), which keeps its lines too.
  */
 export function terminalBlockSchedule(project: Project): TermBlockRow[] {

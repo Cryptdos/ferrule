@@ -573,8 +573,8 @@ export interface StripBomLine {
  * brackets, plates by colour, partition plates (v0.9 E406), jumpers by ways, and flash covers (v0.9 E408, E476: one a
  * block that has one, a line a connection and size); since v0.9
  * E411 its markers too, one a level of every block (C3) by its block's width, its name on each end bracket where it
- * shows it as a group marker (v0.9 E405), and a fuse holder for each fused level (a disconnect level with a fuse holder
- * in it, the review's §5.6). Exotic isn't marked (V24): the bill doesn't present what can't be guaranteed.
+ * shows it as a group marker (v0.9 E405); no fuse holder since v0.9 E574 (a fused block's holder is part of it, its
+ * fuse a line of the bill's own). Exotic isn't marked (V24): the bill doesn't present what can't be guaranteed.
  */
 export function stripBom(project: Project, rs: RailStrip, pieces: BuiltPiece[]): StripBomLine[] {
   const f = termFigures(project);
@@ -597,8 +597,7 @@ export function stripBom(project: Project, rs: RailStrip, pieces: BuiltPiece[]):
       const pitch = blockWidth(project, rs.strip, b);
       // Two a level where its strip's markers are on both sides (v0.9 E556): one at each end.
       if (blockMarked(b)) add(`marker:${pitch}`, { what: `Terminal marker, ${pitch} mm` }, b.levels.length * markerEnds(stripSettingsOf(project, rs.strip).markers));
-      const fused = b.levels.filter((l) => l.fn === "fuse").length;
-      if (fused) add("fuseholder", { what: "Fuse holder, for a fused terminal" }, fused);
+      // No fuse holder since v0.9 E574: a fused block's holder is the block's, in its name; its fuse is a line of its own.
     } else if (p.kind === "bracket") {
       add("bracket", { what: `End bracket, ${f.bracket} mm` });
       // Its name on each end bracket where the strip shows it (v0.9 E405, E411): a group marker, counted apart.

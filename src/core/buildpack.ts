@@ -441,12 +441,12 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
   }
   cuts.push(lines.length);
   // The pick list by setup (v0.9 E413): its blocks as a fitter picks them, each setup a line in rail order (*12 ×
-  // Fused / Feed-through, 2.5 mm², push-in, beige*), then their fuse holders; its brackets, group markers, plates,
+  // Fused / Feed-through, 2.5 mm², push-in, beige*), then their fuses (no fuse holder since v0.9 E574: a block's holder
+  // is part of it); its brackets, group markers, plates,
   // jumpers and covers as the bill has them; and its markers by width (the bill's pitch, v0.9 E411), a marker a level:
   // those with a number, from the first to the last, and the blank ones (v0.9 E406, C3).
   const pick: { n: number; what: string }[] = [];
   const setups = new Map<string, { n: number; what: string; part?: string }>();
-  let holders = 0;
   const markers = new Map<number, { n: number; first: string; last: string; blank: number }>();
   for (const b of blocks) {
     const s = blockSetup(project, strip, b);
@@ -457,7 +457,6 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
     const line = setups.get(key) ?? { n: 0, what, ...(b.part ? { part: b.part } : {}) };
     line.n++;
     setups.set(key, line);
-    holders += b.levels.filter((l) => l.fn === "fuse").length;
     const pitch = blockWidth(project, strip, b);
     // None for a block with its markers off (v0.9 E449).
     if (!blockMarked(b)) continue;
@@ -477,13 +476,12 @@ export function stripSteps(project: Project, ps: PlacedStrip): StripStep[] {
     markers.set(pitch, mk);
   }
   for (const l of setups.values()) pick.push({ n: l.n, what: `${l.what}${l.part ? ` (${l.part})` : ""}` });
-  if (holders) pick.push({ n: holders, what: "Fuse holder" });
   // Its fuses by their ratings (v0.9 E480), in the order the strip first takes each; none set, *NO RATING*.
   const fuses = new Map<string, number>();
   for (const b of blocks) for (const r of fusesOf(b)) fuses.set(r, (fuses.get(r) ?? 0) + 1);
   for (const [r, n] of fuses) pick.push({ n, what: `Fuse, 5×20 mm, ${r || "NO RATING"}` });
   // An end plate's colour in its words, as a block's is (a column of its own before, v0.9 E273).
-  for (const l of stripBom(project, ps.rs, pieces).filter((x) => !/^(Terminal block|Terminal marker|Fuse holder),/.test(x.what))) pick.push({ n: l.n, what: `${l.what}${l.colour ? `, ${terminalColourName(l.colour).toLowerCase()}` : ""}${l.part ? ` (${l.part})` : ""}` });
+  for (const l of stripBom(project, ps.rs, pieces).filter((x) => !/^(Terminal block|Terminal marker),/.test(x.what))) pick.push({ n: l.n, what: `${l.what}${l.colour ? `, ${terminalColourName(l.colour).toLowerCase()}` : ""}${l.part ? ` (${l.part})` : ""}` });
   for (const [pitch, m] of markers) {
     if (m.n) pick.push({ n: m.n, what: `Marker, ${pitch} mm, ${m.first === m.last ? m.first : `${m.first} to ${m.last}`}` });
     if (m.blank) pick.push({ n: m.blank, what: `Blank marker, ${pitch} mm` });

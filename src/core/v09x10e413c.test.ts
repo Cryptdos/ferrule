@@ -16,7 +16,7 @@ describe("v0.9 E413: the build pack", () => {
       "3 × Push-in, feed-through, 2.5 mm², beige",
       // Both beige since v0.9 E561: a fused block of levels is its strip's colour, its fuse an add-on on its top.
       "2 × Push-in, fused / feed-through, 2.5 mm², beige",
-      "2 × Fuse holder",
+      // No fuse holder since v0.9 E574: a fused block's holder is part of it.
       // Its fuses by their rating in Draft (v0.9 E480).
       "2 × Fuse, 5×20 mm, 2 A",
       "2 × End bracket, 8 mm",
@@ -30,7 +30,7 @@ describe("v0.9 E413: the build pack", () => {
     ]);
     const x0 = stripSteps(ks, strip(ks, "X0"))[0]!;
     expect(x0.pick!.find((r) => r.what.includes(" earth,"))!.what).toBe("Push-in, earth, 2.5 mm², green and yellow");
-    expect(x0.pick!.find((r) => r.what === "Fuse holder")!.n).toBe(1);
+    expect(x0.pick!.some((r) => /Fuse holder/.test(r.what))).toBe(false);
   });
   test("its picture from the one geometry: each piece its height and shapes; a strip says whether it has a field side, for its tag", () => {
     const x0 = stripSteps(ks, strip(ks, "X0"));

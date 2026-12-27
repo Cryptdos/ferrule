@@ -58,10 +58,12 @@ describe("v0.9 E411: the bill, by setup and generic name (V19)", () => {
     const p = ks();
     const bom = (s: string) => Object.fromEntries(placedStrips(p).filter((q) => q.rs.strip === s).flatMap((q) => stripBom(p, q.rs, q.pieces).map((l) => [l.what, l.n])));
     // X6's screw fused block of two levels at its body's 6.1 mm since v0.9 E561 (the fused row's 8 mm before), its markers too.
-    expect(bom("X6")).toMatchObject({ "Terminal marker, 5.1 mm": 4, "Terminal marker, 6.1 mm": 2, "Fuse holder, for a fused terminal": 1 });
+    expect(bom("X6")).toMatchObject({ "Terminal marker, 5.1 mm": 4, "Terminal marker, 6.1 mm": 2 });
+    // No fuse holder since v0.9 E574: a fused block's holder is part of it.
+    expect(bom("X6")["Fuse holder, for a fused terminal"]).toBeUndefined();
     expect(bom("X7")).toMatchObject({ "Group marker, 8 mm": 2, "Terminal marker, 6.1 mm": 4 });
     // Its fused blocks of two levels at their body's 5.1 mm since v0.9 E561 (6.1 mm from v0.9 E485), its markers too.
-    expect(bom("X22")).toMatchObject({ "Terminal marker, 5.1 mm": 7, "Fuse holder, for a fused terminal": 2 });
+    expect(bom("X22")).toMatchObject({ "Terminal marker, 5.1 mm": 7 });
     expect(bom("X22")["Terminal marker, 6.1 mm"]).toBeUndefined();
     expect(bom("X0")["Group marker, 8 mm"]).toBeUndefined();
   }, 120000);
@@ -70,8 +72,8 @@ describe("v0.9 E411: the bill, by setup and generic name (V19)", () => {
     const rows = billOfMaterials(p);
     // Backplate C2's lines: a line a surface, and C1 has v0.9 E453's case on it, its own lines (below).
     const row = (item: string, sheet = "Backplate C2") => rows.find((r) => r.item === item && r.sheet === sheet);
-    expect(row("Fuse holder, for a fused terminal")).toMatchObject({ quantity: 4, tags: "X0 X6 X22" });
-    expect(row("Fuse holder, for a fused terminal", "Backplate C1")).toMatchObject({ quantity: 4, tags: "X30 X31 X32 X33" });
+    // No fuse holder since v0.9 E574; its fuses by rating, as before.
+    expect(rows.some((r) => /Fuse holder/.test(r.item))).toBe(false);
     expect(row("Group marker, 8 mm")).toMatchObject({ quantity: 2, tags: "X7" });
     // Three earth blocks on backplate C2 have none to start since v0.9 E449: X0's two and X5's first.
     // And since v0.9 E485 X0's fused block's markers at 6.1 mm; X22's four back at 5.1 mm since v0.9 E561, its fused

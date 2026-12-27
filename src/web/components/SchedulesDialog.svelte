@@ -229,7 +229,7 @@
     {#if tab === "markers"}
       Two markers on every wire, both sides of a terminal: a panel wire's say the terminal it lands on (or its own number), and a field core's both say the terminal it goes into at the panel. Grouped, each text is one line with its count. <em>Export</em> gives two plain tables, the wire markers and their counts by wire size, for ordering; <em>Export as…</em> the wire markers, set up each time. A terminal strip's markers are <em>Terminal markers</em>, under Panel. Press Renumber first.
     {:else if tab === "termblocks"}
-      Every terminal block laid on the panel's rails, a line for each kind: its short code, as the Terminals window shows it, and its full name, as the bill says it. Then the strips' brackets, plates, group markers, jumpers, covers, fuse holders and terminal markers, each counted as the bill counts them. <em>Export</em> gives the table as a CSV file.
+      Every terminal block laid on the panel's rails, a line for each kind: its short code, as the Terminals window shows it, and its full name, as the bill says it. Then the strips' brackets, plates, group markers, jumpers, covers and terminal markers, each counted as the bill counts them. <em>Export</em> gives the table as a CSV file.
     {:else if tab === "termmarkers"}
       Each terminal strip's markers, in the order they're fitted, and the strip's name on its end brackets where it shows it. <em>Export</em> gives two plain tables, the terminal markers in fitted order (each level's channel along each run, a strip's name on its brackets as its own kind) and their counts by pitch, for ordering; <em>Export as…</em> the terminal markers, set up each time. Press Renumber first.
     {:else if tab === "cables"}
