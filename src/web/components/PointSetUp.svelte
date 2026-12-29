@@ -79,6 +79,13 @@
     otherBad = text.trim() && !v ? text.trim() : "";
     if (v) pickSignal(v);
   }
+  /**
+   * *Measures* (v0.9 E627, ruled 01:19): in the IO type's group, asking only what the steps before it haven't said. A
+   * named curve says it (a temperature sensor of that curve), so nothing is asked; *Other resistance* asks its curve's
+   * code and what it measures; a voltage, current or potentiometer what it measures, a part number if it's wanted.
+   */
+  const named = $derived(!!point.signal && RESISTANCE_CURVES.some((g) => g.list.includes(point.signal!)));
+  const asksMeasures = $derived(reading && !!point.signal && !named);
 
   /** Free channels of its type that won't take it, each with why (v0.8 E340, E341). */
   const refused = $derived.by(() => {
@@ -169,17 +176,20 @@
     ...(reading && point.signal && sensorKinds.length > 1
       ? [{ key: "sensor", label: "Powered", hint: "by its loop, or on its own supply", answer: SENSOR_KINDS.find((k) => k.value === point.sensor)?.label, flag: flagFor(/sensor; |powers its loop|power input|isn't powered/i) }]
       : []),
+    // For reference, never counted (v0.9 E130): asked only where the steps before haven't said it (v0.9 E627).
+    ...(asksMeasures
+      ? [{ key: "measures", label: "Measures", hint: point.signal === "Other resistance" ? "its curve's code and what it measures" : "what it measures, a part number if it's wanted", answer: [point.measures, point.sensorType].filter(Boolean).join(" · ") || undefined, optional: true }]
+      : []),
   ]);
   /** Done and none of them open, the IO type's steps fold to one line (E319): *AI · Resistance · 10K3A1*. */
   const ioKeys = $derived(ioSteps.map((s) => s.key));
-  const ioDone = $derived(point.form !== "none" && ioSteps.every((s) => !!s.answer) && !ioKeys.includes(open));
-  // *PWR · Power input · 24 V DC* (v0.9 E611).
-  const ioLine = $derived([kind?.label, power ? volt?.text : point.signal, point.sensor && sensorKinds.length > 1 ? SENSOR_KINDS.find((k) => k.value === point.sensor)?.label : ""].filter(Boolean).join(" · ") || ioType?.label);
+  const ioDone = $derived(point.form !== "none" && ioSteps.every((s) => "optional" in s || !!s.answer) && !ioKeys.includes(open));
+  // *PWR · Power input · 24 V DC* (v0.9 E611); *AI · Resistance · 10K3A1 · Temperature* (v0.9 E627).
+  const ioLine = $derived(
+    [kind?.label, power ? volt?.text : point.signal, point.sensor && sensorKinds.length > 1 ? SENSOR_KINDS.find((k) => k.value === point.sensor)?.label : "", reading ? (point.measures ?? (named ? "Temperature" : "")) : ""].filter(Boolean).join(" · ") || ioType?.label,
+  );
   const drawn: StepDef[] = $derived([
     ...(ioDone ? [{ key: "io", label: "IO type", answer: ioLine, badge: io }] : ioSteps),
-    ...(reading
-      ? [{ key: "measures", label: "Measures", hint: "what it measures and its exact type, for reference", answer: [point.measures, point.sensorType].filter(Boolean).join(" · ") || undefined }]
-      : []),
     ...(t ? [{ key: "goes", label: "Goes to", hint: "Channel, Channel, via relay, Panel only", answer: GOES_TO.find((g) => g.value === where)?.label }] : []),
     ...(t && where !== "panel"
       ? [{ key: "channel", label: "Channel", hint: `${offered.length} free that take it`, answer: point.channel ? `${plantLabel(editor.project.plant.find((x) => x.id === point.channel!.module) ?? plant)} ${point.channel.point}` : undefined, flag: flagFor(/channel|allocat/i) }]
@@ -202,7 +212,7 @@
     if (ioDone) set.set("io", true);
     if (kindBySignal(io) && kind) set.set("kind", true);
     if (!ioDone && io && point.form === "none") set.set("io", true);
-    return drawn.map((s) => ({ ...s, ...(set.has(s.key) ? { todo: !set.get(s.key) } : { optional: true }), clear: () => clear(s.key) }));
+    return drawn.map((s) => ({ ...s, ...(set.has(s.key) && !("optional" in s) ? { todo: !set.get(s.key) } : { optional: true }), clear: () => clear(s.key) }));
   });
   /** Check's findings by the step they're about (v0.8 E346). */
   function flagFor(re: RegExp) {
@@ -300,10 +310,16 @@
     </div>
     {#if sensorKinds.length < 4 && point.signal}<p class="hint">Only what a {point.signal} sensor can be.</p>{/if}
   {:else if k === "measures"}
-    <!-- For reference only (v0.9 E61): shown in the schedules; nothing reads them. -->
+    <!-- For reference only (v0.9 E61): shown in the schedules; nothing reads them. Only what the steps before haven't
+         said (v0.9 E627): *Other resistance* its curve's code first, as its maker has it (Ferrule holds none, R45). -->
     <datalist id="measures-list">{#each MEASURES as m (m)}<option value={m}></option>{/each}</datalist>
-    <label class="field">Measures <input list="measures-list" value={point.measures ?? ""} placeholder="e.g. Temperature" onchange={(e) => set({ measures: e.currentTarget.value })} /></label>
-    <label class="field">Type <input value={point.sensorType ?? ""} placeholder="a curve code or a part number" title="The exact sensor, for reference: shown in the schedules, never read" onchange={(e) => set({ sensorType: e.currentTarget.value })} /></label>
+    {#if point.signal === "Other resistance"}
+      <label class="field">Curve <input value={point.sensorType ?? ""} placeholder="its code, as its maker has it" title="Its curve's code, for reference: shown in the schedules, never read" onchange={(e) => set({ sensorType: e.currentTarget.value })} /></label>
+      <label class="field">Measures <input list="measures-list" value={point.measures ?? ""} placeholder="e.g. Temperature" onchange={(e) => set({ measures: e.currentTarget.value })} /></label>
+    {:else}
+      <label class="field">Measures <input list="measures-list" value={point.measures ?? ""} placeholder="e.g. Humidity" onchange={(e) => set({ measures: e.currentTarget.value })} /></label>
+      <label class="field">Part number <input value={point.sensorType ?? ""} placeholder="if it's wanted, for reference" title="The exact sensor, for reference: shown in the schedules, never read" onchange={(e) => set({ sensorType: e.currentTarget.value })} /></label>
+    {/if}
   {:else if k === "goes"}
     <div class="pt-chips">
       {#each GOES_TO as g (g.value)}<button class="pt-chip" class:on={where === g.value} title={g.hint} onclick={(e) => { const id = plant.id; const name = point.name; editor.apply((p) => { updateDesignPoint(p, id, name, { goesTo: g.value }); answerStep(p, id, "goes", name); if (g.value === "panel" && point.channel) allocate(p, id, name, null); }); picked(e); }}>{g.label}</button>{/each}

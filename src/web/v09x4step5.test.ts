@@ -17,7 +17,8 @@ describe("v0.9 E130: a point's steps are counted in one place", () => {
   test("its row's mark, its tip and its fly-out's steps are the same list", () => {
     const set = src("PointSetUp.svelte");
     expect(set).toContain("pointSteps(editor.project, plant, point)");
-    expect(set).toMatch(/set\.has\(s\.key\) \? \{ todo: !set\.get\(s\.key\) \} : \{ optional: true \}/);
+    // A step that's optional by itself (v0.9 E627's *Measures*, in the IO type's group) stays optional.
+    expect(set).toMatch(/set\.has\(s\.key\) && !\("optional" in s\) \? \{ todo: !set\.get\(s\.key\) \} : \{ optional: true \}/);
     expect(src("PointFly.svelte")).toContain("setUpMark(steps.names, setUpFlag(editor.findings, plant.id, point.name))");
     expect(src("DesignTable.svelte")).toContain('title="Set up{mk ? `\\n${mk.said}` : ""}"');
   });
