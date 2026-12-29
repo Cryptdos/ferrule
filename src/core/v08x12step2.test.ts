@@ -69,7 +69,8 @@ describe("E295: on the network by its wires", () => {
     const { project } = ks();
     const net = busOf(project);
     expect(networkMembers(project, net).map((m) => m.item.description)).toEqual(["Bus master, RS-485", "Energy meter, RS-485"]);
-    expect(project.plant.some((p) => /VAV|Room sensor/.test(`${p.tag} ${p.description}`))).toBe(false);
+    // None for the sets' devices: KS-01's network concept's VAV controllers (v0.9 E661 to E677) are plant of their own.
+    expect(project.plant.some((p) => /^VAV-S-0\d\d$/.test(p.tag) || /Room sensor/.test(p.description))).toBe(false);
     expect(billOfMaterials(project).some((r) => /VAV|Room sensor|Run/.test(`${r.item} ${r.part} ${r.tags}`))).toBe(false);
   });
   test("Check: KS-01's sets say nothing", () => {

@@ -6,6 +6,7 @@ import { buildCp01 } from "../bench/cp01";
 import { buildCp02 } from "../bench/cp02";
 import { buildDb01 } from "../bench/db01";
 import { buildKs01 } from "../bench/ks01";
+// KS-01 without its network concept (v0.9 E661 to E677): the diagram as drawn before the Draft (v0.9 E666), its cases.
 import type { Network, Project } from "./model";
 import { networkData, networkParts, networkSheetOnly, placeNetworkSheet } from "./network";
 import { NET_SHEET_H, networkDiagram, type NetworkData, type NetworkRun } from "./networkdraw";
@@ -39,7 +40,7 @@ const fixtures: [string, () => Project][] = [
   ["DB-01", () => buildDb01(null).project],
   ["CP-02", () => buildCp02(null).project],
   ["BMS-01", () => buildBms01(null).project],
-  ["KS-01", () => buildKs01(null).project],
+  ["KS-01", () => buildKs01(null, { concept: false }).project],
 ];
 
 describe("E325: rows in stacks", () => {
@@ -102,7 +103,7 @@ describe("E325: rows in stacks", () => {
     if (gw) expect(r.prims.some((p) => p.t === "line" && p.pts.length === 2 && Math.abs(p.pts[0]![0] - gw.at[0]) < 0.01 && p.pts[0]![1] > gw.at[1] && p.net === "gwbus")).toBe(true);
   });
   test("KS-01: one sheet; the gateway's M-Bus the row straight under the gateway's row, dropped from its foot", () => {
-    const { project } = buildKs01(null);
+    const { project } = buildKs01(null, { concept: false });
     expect(networkParts(project)).toBe(1);
     const d = networkData(project);
     const r = networkDiagram(d, 146, { height: NET_SHEET_H });
@@ -122,7 +123,7 @@ describe("E325: rows in stacks", () => {
 describe("E325: sheets and the PDF", () => {
   function twelve(): Project {
     // KS-01's networks with enough devices put on them to need a second sheet: a set of many on each.
-    const { project } = buildKs01(null);
+    const { project } = buildKs01(null, { concept: false });
     for (let i = 0; i < 8; i++)
       project.networks!.push({ id: `x${i}`, name: `Extra ${i + 1}`, protocol: "Modbus RTU", kind: "bus", sets: [{ id: `s${i}`, device: "Fan coil", count: 6, tagFrom: `FC${i}-01` }] });
     return project;

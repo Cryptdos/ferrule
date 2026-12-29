@@ -2,13 +2,14 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { buildKs01 } from "../bench/ks01";
+// KS-01 without its network concept (v0.9 E661 to E677): the diagram as drawn before the Draft (v0.9 E666), its cases.
 import { toDraw } from "./design";
 import { networkChain, networkData, networkDiagram } from "./network";
 import { NET_SHEET_H } from "./networkdraw";
 import { billOfMaterials } from "./schedules";
 import { checkProject } from "./checks";
 
-const ks = () => buildKs01(null);
+const ks = () => buildKs01(null, { concept: false });
 const net = (p: ReturnType<typeof ks>["project"], name: string) => p.networks!.find((n) => n.name === name)!;
 const texts = (prims: { t: string }[]) => prims.flatMap((x) => (x.t === "text" ? [(x as unknown as { text: string }).text] : []));
 
