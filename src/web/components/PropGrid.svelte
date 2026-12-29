@@ -516,7 +516,7 @@
       {#each ordered as r (r.id)}{@render row(r)}{/each}
     {:else}
       {#each cats as c (c)}
-        <!-- Rows of no category (a part's own settings, v0.9 E430) come under no heading, and don't fold. -->
+        <!-- Rows of no category come under no heading, and don't fold (a part's own settings did, v0.9 E430, till E594's *General*). -->
         {#if c}
           {@const act = actions[c]}
           <div class="cat" role="button" tabindex="0" aria-expanded={!folded[c]} onclick={() => (folded[c] = !folded[c])} onkeydown={(e) => (e.key === "Enter" || e.key === " ") && e.target === e.currentTarget && (e.preventDefault(), (folded[c] = !folded[c]))}>

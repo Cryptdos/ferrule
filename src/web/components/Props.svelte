@@ -290,9 +290,10 @@
     const out: GridRow[] = [];
     const add = (r: GridRow) => out.push(r);
     // Its own settings (v0.9 E430, ruled 25 Dec 2026, 16:49): no *Part* group, as the head says what it is, where it is
-    // and its zone. Its kind's settings come first, under no heading; the one that decides its letters heads *Tag and
+    // and its zone. Its kind's settings come first, **under *General***, folding as every group does (v0.9 E594, ruled 28
+    // Dec 2026, 06:44: under no heading before, so they didn't fold); the one that decides its letters heads *Tag and
     // text*, as the tag follows it (a coil's *Type*, mock-up 01).
-    let c = "";
+    let c = "General";
     const lk = letterKey(el);
     const own = paramRows(proj, el, c);
     out.push(...own.filter((r) => !lk || paramKeyOf(r.id) !== lk));
@@ -437,7 +438,7 @@
       if (shown !== "@logo") add({ id: "imageFile", category: c, label: "Picture", value: shown, editor: { kind: "held" }, why: "The picture it shows, chosen from a file" });
     }
     if (["arrow", "highlight", "callout", "polygon"].includes(el.symbol))
-      add({ id: "shapeHint", category: "", label: "To change it", value: el.symbol === "polygon" || el.symbol === "arrow" ? "drag a corner's square" : el.symbol === "highlight" ? "drag the corner square" : "numbered by itself", editor: { kind: "read" }, why: el.symbol === "polygon" || el.symbol === "arrow" ? "Drag a corner's square to move it." : el.symbol === "highlight" ? "Drag the corner square to size it." : "Call-outs number 1, 2, 3… on each sheet as they're placed." });
+      add({ id: "shapeHint", category: "General", label: "To change it", value: el.symbol === "polygon" || el.symbol === "arrow" ? "drag a corner's square" : el.symbol === "highlight" ? "drag the corner square" : "numbered by itself", editor: { kind: "read" }, why: el.symbol === "polygon" || el.symbol === "arrow" ? "Drag a corner's square to move it." : el.symbol === "highlight" ? "Drag the corner square to size it." : "Call-outs number 1, 2, 3… on each sheet as they're placed." });
     // A Networked Devices block's own settings (v0.8 E337): a row a set on it, *List each* and its *Rows* (E345).
     if (el.symbol === "run" && findGroup(proj, String(el.params.run ?? ""))) add({ id: "runSets", category: "Its sets", label: "List each", value: "", editor: { kind: "held", wide: true }, why: "A row a device on the block, a box to tick by hand as each is wired. Not on the diagram. What each set is, its tags and addresses, is in Design's Network view" });
     // Its rows are the panel's (v0.9 E14), held once and set in the Panel window.
@@ -930,14 +931,16 @@
   /**
    * Several picked (v0.9 E438, ruled 16:53, on mock-up 04): the device a row in the grid, *(mixed)* where they differ, *New…*
    * in its heading (E432); every setting all of them have a row, *(mixed)* where they differ, set for them all at once:
-   * their kind's (the one deciding their letters heading *Tag and text*, E430), *Tag fixed*, *Released from Lock
-   * numbering*, *Label*, *Legend*, *Label width*, a plant view's *Text width* and *Terminals on*; then their *Look*.
+   * their kind's under *Common* (v0.9 E594; the one deciding their letters heading *Tag and text*, E430), *Tag fixed*,
+   * *Released from Lock numbering*, *Label*, *Legend*, *Label width*, a plant view's *Text width* and *Terminals on*; then
+   * their *Look*.
    */
   const manyRows = $derived.by((): GridRow[] => {
     if (sel.length < 2) return [];
     const proj = editor.project;
     const out: GridRow[] = [];
-    const shared = sameKind ? sharedRows(proj, sel) : [];
+    // What they share **under *Common*** (v0.9 E594, ruled 06:44: under no heading before).
+    const shared = sameKind ? sharedRows(proj, sel, "Common") : [];
     const lk = sameKind ? letterKey(sel[0]!) : undefined;
     out.push(...shared.filter((r) => !lk || paramKeyOf(r.id) !== lk));
     const c = "Tag and text";

@@ -24,7 +24,7 @@ describe("v0.9 E430: the head holds what it is; no Part group", () => {
     for (const id of ['id: "kind"', 'id: "where"', 'id: "zone"']) expect(props).not.toContain(id);
     expect(props).not.toContain('let c = "Part";');
   });
-  test("its kind's settings come first under no heading; the one deciding its letters heads Tag and text", () => {
+  test("its kind's settings come first (under General since v0.9 E594); the one deciding its letters heads Tag and text", () => {
     expect(letterKey({ symbol: "coil" })).toBe("type");
     expect(letterKey({ symbol: "pushbutton" })).toBe("head");
     expect(letterKey({ symbol: "isolator" })).toBe("function");
