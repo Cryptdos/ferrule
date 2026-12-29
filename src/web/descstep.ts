@@ -3,7 +3,7 @@
  * ruled 23:58): what its step and its row say of its description, worked out from the project, apart from the
  * component that draws it, so its words are tested here.
  */
-import { descState, fits, patternOf, reviewOf, shapeKey, shapeName, workOut } from "../core/descfromtag";
+import { descState, fits, patternOf, reviewOf, shapeKey, shapeName, tagParts, workOut } from "../core/descfromtag";
 import type { PlantItem, Project, TagPattern } from "../core/model";
 
 /**
@@ -36,6 +36,9 @@ export function stepHint(project: Project, plant: PlantItem): string {
   // A reading to review (v0.9 E623): on the plant it was read from, and on the rest of its shape.
   if (st === "to review") return "its description taught a pattern: to review below";
   if (st === "teaches") return "its description taught its pattern";
+  // Its tag outside its shape's pattern (v0.9 E630): it doesn't follow it.
+  const pat = patternOf(project, plant.tag);
+  if (pat && !fits(pat, plant.tag)) return "its tag falls outside its pattern: typed, it's yours";
   if (st !== "inferred" && key && project.tagReview?.[key]) return "its shape's pattern is to review";
   if (st === "inferred") return "inferred from its pattern; typed, it's yours";
   if (patternOf(project, plant.tag)) return plant.description ? "typed: its pattern leaves it alone" : "inferred from its pattern; typed, it's yours";
@@ -83,6 +86,18 @@ export function partColours(patterns: (TagPattern | undefined)[], parts: { place
  * What saving a reading does to the rest of its shape (v0.9 E623's footnote, 10:44): how many it infers (with no
  * description, or following the pattern it replaces); the plants with typed words are never counted.
  */
+/** A tag's parts a pattern doesn't read (v0.9 E630, E625): nothing in its description says them. */
+export function unreadOf(pat: TagPattern | undefined, tag: string): { place: string; text: string }[] {
+  if (!pat) return [];
+  const read = new Set(pat.segs.flatMap((s) => ("t" in s ? [] : [s.place])));
+  return (tagParts(tag) ?? []).filter((x) => !read.has(x.place));
+}
+/** How many of a shape fall outside a reading to review (v0.9 E630, its footnote's *31 fall outside it*). */
+export function reviewOutside(project: Project, key: string): number {
+  const rv = project.tagReview?.[key];
+  if (!rv) return 0;
+  return project.plant.filter((x) => !x.module && x.id !== rv.from && shapeKey(x.tag) === key && !fits(rv, x.tag)).length;
+}
 export function reviewInfers(project: Project, key: string): number {
   const rv = project.tagReview?.[key];
   if (!rv) return 0;

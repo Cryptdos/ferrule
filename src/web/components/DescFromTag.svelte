@@ -13,7 +13,7 @@
   import type { PlantItem, TagPattern } from "../../core/model";
   import { updatePlant } from "../../core/ops";
   import { dropReview, fillFromPattern, fits, followAgain, forgetPattern, keepDescription, makeManual, notFollowing, placeWords, relink, relinkReview, savePattern, shapeKey, shapeName, tagParts, tagShape, teachFrom, teaches, teachWord, workOut, type Piece } from "../../core/descfromtag";
-  import { bandSaid, descTone, partColours, partRank, reviewInfers } from "../descstep";
+  import { bandSaid, descTone, partColours, partRank, reviewInfers, reviewOutside, unreadOf } from "../descstep";
   import type { Editor } from "../editor.svelte";
   import FieldInput from "./FieldInput.svelte";
   import Icon from "./Icon.svelte";
@@ -36,6 +36,8 @@
    * one's words are plain, its own, even where they read as its pattern makes them).
    */
   const linked = $derived(!!work && (mine || !!plant.descByTag || (!!pattern && teaches(editor.project, plant))));
+  /** Its tag outside its shape's pattern (v0.9 E630): a part the pattern doesn't read, so it doesn't follow it. */
+  const outside = $derived(!!pattern && !fits(pattern, plant.tag));
   /** Its words its own (v0.9 E629): typed apart from its pattern, which isn't shown on its step. */
   const ownWords = $derived(!!plant.description && !plant.descByTag && !mine && !(!!pattern && teaches(editor.project, plant)));
   let typing = $state(false);
@@ -137,7 +139,9 @@
             ? "Clear it: inferred from its pattern again"
             : teacherHere
               ? "It taught its pattern, so it stays as it reads: to change that, teach the pattern from another description, or forget it"
-              : pattern
+              : outside
+                ? "Clear its description: its tag falls outside its pattern, so it's left empty"
+                : pattern
                 ? "Clear its description: inferred from its pattern again"
                 : review
                   ? "Clear its description: inferred once its pattern's saved"
@@ -323,6 +327,10 @@
              many it could serve (none, for a one-off). -->
         {@const kin = editor.project.plant.filter((x) => x.id !== plant.id && !x.module && shapeKey(x.tag) === key).length}
         <p class="quiet row teachline">{shapeName(key)} has no pattern: <button class="link teach" onclick={teachIt} title="Its pattern read from this description, for you to review before it's set">Teach {shapeName(key)} from this description →</button><span class="quiet">{kin ? `${kin} other ${shapeName(key)} could be inferred from it` : `no other ${shapeName(key)} yet`}</span></p>
+      {:else if outside && !mine && pattern && key}
+        <!-- Why it doesn't follow its shape's pattern (v0.9 E630, 11:14), the part named; teaching from its words offered. -->
+        {@const extra = unreadOf(pattern, plant.tag)}
+        <p class="quiet row teachline"><span>Its tag falls outside pattern {shapeName(key)}: the pattern doesn't read {#each extra as x, i (x.place)}{i ? (i === extra.length - 1 ? " and " : ", ") : ""}<span class="chip unread {colourOf(x.place)}">{x.text}</span>{/each}, so it isn't inferred from it{plant.description ? "" : ": type its description"}.</span>{#if plant.description && work?.text !== plant.description}<button class="link teach" onclick={teachIt} title="Its pattern read from this description, in place of the one it has, for you to review before it's set">Teach {shapeName(key)} from this description instead →</button>{/if}</p>
       {:else if ownWords && pattern && key && fits(pattern, plant.tag)}
         <!-- A manual one (v0.9 E629, 11:04): what pattern it'd follow, in the teach line's place; its whole layout too
              (12:01); teaching from its words where they aren't what the pattern makes (E600). -->
@@ -396,6 +404,7 @@
     {@const name = shapeName(key)}
     {@const help = `Read from ${mine ? "its description, above" : `${reviewFrom?.tag ?? "a plant"}'s description`}: check what each part is and the words between them, give its parts' other codes now if you know them (or answer each as it comes), then save it. ${pattern ? `${name} keeps the pattern it has till then.` : `Nothing of ${name} is inferred from it till then.`}`}
     {@const infers = reviewInfers(editor.project, key)}
+    {@const out = reviewOutside(editor.project, key)}
     <section class="band b-pat toreview">
     <div class="pt-card">
       <div class="pt-chead">
@@ -412,11 +421,11 @@
         {@render editorBody(review)}
         <div class="row"><button class="primary" title="Save the pattern" onclick={save}>Save</button></div>
         <!-- What saving it does (10:44), counted: the plants with typed words are never counted. -->
-        <p class="footnote">{infers ? `${infers} other ${name} ${infers === 1 ? "is" : "are"} inferred from it.` : `No other ${name} to infer from it yet.`}</p>
+        <p class="footnote">{infers ? `${infers} other ${name} ${infers === 1 ? "is" : "are"} inferred from it.` : `No other ${name} to infer from it yet.`}{out ? ` ${out} fall${out === 1 ? "s" : ""} outside it.` : ""}</p>
       </div>
     </div>
     </section>
-  {:else if pattern && key && !ownWords}
+  {:else if pattern && key && !ownWords && !outside}
     <!-- Its pattern (v0.9 E616; board 5's 5), the shape's, shared by every tag it matches: green, blue while it's edited.
          Its head holds what's done to it (v0.9 E610, 08:44): a pencil to edit it and an eraser to forget it, named on
          hover, away while it's being edited. -->
@@ -762,6 +771,15 @@
   .pt-chead .icon:disabled {
     opacity: 0.35;
     cursor: default;
+  }
+  /* A tag's part its pattern doesn't read (v0.9 E630, E625): dashed. */
+  .chip.unread {
+    border-style: dashed;
+    opacity: 0.75;
+  }
+  .teachline .chip {
+    font-size: 11px;
+    padding: 0 5px;
   }
   /* The description and its buttons (v0.9 E600, 10:37): alike, square to its row's height. */
   .descrow {

@@ -41,7 +41,8 @@ describe("v0.9 E623: a reading to review, on the step", () => {
   test("Save, in its head and under it, with its footnote counting what it infers", () => {
     expect(step).toContain('aria-label="Save the pattern" onclick={save}><Icon name="saveAs" size={15} /></button>');
     expect(step).toContain('<div class="row"><button class="primary" title="Save the pattern" onclick={save}>Save</button></div>');
-    expect(step).toContain('<p class="footnote">{infers ? `${infers} other ${name} ${infers === 1 ? "is" : "are"} inferred from it.` : `No other ${name} to infer from it yet.`}</p>');
+    // What else it does follows since v0.9 E630 and E622 (those outside it, the manual ones Fill can take).
+    expect(step).toContain('<p class="footnote">{infers ? `${infers} other ${name} ${infers === 1 ? "is" : "are"} inferred from it.` : `No other ${name} to infer from it yet.`}');
     // Edit the pattern alike: Save, and what it does under it.
     expect(step).toContain('<p class="footnote">Every description it made changes with it.</p>');
   });

@@ -55,7 +55,7 @@ describe("v0.9 E629: manual and following again", () => {
     expect(step).toContain('aria-label="Make it manual" onclick={manualIt}><Icon name="unlink" size={15} /></button>');
     expect(step).toContain(">Follow it again →</button>");
     expect(step).toContain(">All {manualKin.length} manual {shapeName(key)} follow it again →</button>");
-    expect(step).toContain("{:else if pattern && key && !ownWords}");
+    expect(step).toContain("{:else if pattern && key && !ownWords");
     expect(step).toContain("const linked = $derived(!!work && (mine || !!plant.descByTag || (!!pattern && teaches(editor.project, plant))));");
   });
   test("the plant grid's right-click: Follow their patterns again", () => {
