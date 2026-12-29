@@ -14,7 +14,7 @@ import { isGone } from "./terminals";
 import { BUSBAR_COLOUR_OPTIONS } from "./wirecolours";
 import { BLOCK_HALF } from "./blocks";
 import { bomTable, cutTable, legendTable, notesLayout, panelDataTable, revisionTable, wireSizesTable, type LegendEntry } from "./annotations";
-import { NET_SHEET_H, networkDiagram, type NetworkData } from "./networkdraw";
+import type { DraftDrawing } from "./netdraft";
 import {
   type Dir,
   type Rect,
@@ -2360,8 +2360,9 @@ const SYMBOLS: SymbolDef[] = [
     ],
     kind: () => null,
     draw(el, t) {
-      // Redrawn from Design's networks every time (design-v0.4 §7), like the controller map; its part, a sheet high (v0.8 E325).
-      const r = networkDiagram(t?.network ?? { lans: [], buses: [], loose: [] }, num(el, "width", 146, 40, 150), { height: NET_SHEET_H, part: num(el, "part", 1, 1, 20) });
+      // Redrawn from Design's networks every time (design-v0.4 §7), like the controller map; its part, a sheet high (v0.8
+      // E325). The Draft since v0.9 E666, drawn from the concept by the sheet's texts (`tags.ts`); nothing without them.
+      const r = t?.draft ?? { prims: [], w: num(el, "width", 146, 40, 150), h: 10, parts: 1 };
       return { prims: r.prims, terminals: [], body: { x: 0, y: 0, w: r.w, h: r.h } };
     },
   },
@@ -3574,8 +3575,8 @@ export interface GeometryText {
   aside?: boolean;
   /** A controller map's boxes. */
   modules?: MapEntry[];
-  /** A network diagram's networks and devices. */
-  network?: NetworkData;
+  /** A network sheet's Draft (v0.9 E666): its part, drawn from the concept. */
+  draft?: DraftDrawing;
   /** A run's block's lines (v0.8 E295): its tags, how many and what they are, its network and protocol (no addresses, v0.9 E678). */
   run?: string[];
   /** A block's parts where a set is ticked *List each on its block* (v0.8 E329): a set's line, or its heading and rows. */

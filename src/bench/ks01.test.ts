@@ -48,9 +48,6 @@ describe("KS-01 fixture", () => {
     const out: string[] = [];
     for (const pg of p.pages) {
       for (const e of pg.elements) {
-        // The network diagram as it was drawn runs past the area with KS-01's network concept (v0.9.x15 PR 10) till the
-        // Draft draws the network sheet, paged (v0.9 E666, PR 12).
-        if (e.symbol === "netmap") continue;
         const b = localGeometry(e, elementTexts(e, p)).bbox;
         const [x0, y0, x1, y1] = [e.pos[0] + b.x, e.pos[1] + b.y, e.pos[0] + b.x + b.w, e.pos[1] + b.y + b.h];
         if (x0 < -0.01 || y0 < -0.01 || x1 > AREA_UNITS.w + 0.01 || y1 > AREA_UNITS.h + 0.01) out.push(`sheet ${pg.number} ${e.symbol} ${e.tag}`);

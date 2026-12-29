@@ -10,7 +10,7 @@ import { addPlant } from "./ops";
 import { addNetwork, putOnNetwork } from "./network";
 import { setAddress, setNetworkSetting } from "./addresses";
 import { addNetSet } from "./runs";
-import { NET_COLS, netCell, netCounts, netEditable, netGroups, netSub, setNetCell } from "./netgrid";
+import { deviceCols, gridPasteSheet, netCell, netCounts, netEditable, netGroups, netSub, setNetCell } from "./netgrid";
 
 function rig(): { p: Project; net: string; a: string; b: string } {
   const p = newProject("t");
@@ -42,15 +42,16 @@ describe("v0.9 E420: a row a device, grouped by network", () => {
   });
   test("no address columns (v0.9 E678): the devices' addresses are kept in the file, shown nowhere", () => {
     const { p, a } = rig();
-    // *Name* before *Tag* since v0.9 E672.
-    expect(NET_COLS.map((c) => c.label)).toEqual(["Network", "From", "Name", "Tag", "Kind", "On, at its port", "Device"]);
+    // *Name* before *Tag* since v0.9 E672; *Plugged into* in place of *On, at its port* since v0.9 E655.
+    expect(deviceCols(p).map((c) => c.label)).toEqual(["Network", "From", "Name", "Tag", "Kind", "Plugged into", "Device"]);
     expect(p.plant.find((x) => x.id === a)!.addresses).toBeDefined();
   });
   test("on it in Design only, till it's wired: its From chip dashed, its place not wired yet; the chips count it", () => {
     const { p, net, a } = rig();
     const r = rowOf(p, net, a);
     expect(netCell(p, r, "from").chip).toEqual({ text: "Design only", dashed: true, title: "On it in Design only, until it's wired on the drawing" });
-    expect(netCell(p, r, "on").text).toBe("not wired yet");
+    // *Plugged into* since v0.9 E655: on it in Design only, in no box, it's straight in.
+    expect(netCell(p, r, "on").text).toBe("straight in");
     expect(netCounts(p)).toEqual({ drawing: 0, design: 2 });
   });
   test("a set one row, its tags; opened, a row each", () => {
@@ -66,12 +67,12 @@ describe("v0.9 E420: a row a device, grouped by network", () => {
 });
 
 describe("v0.9 E420: what's edited", () => {
-  test("From, Kind and On aren't edited; a device's tag is", () => {
+  test("From and Kind aren't edited; a device's tag is, and what it's plugged into (v0.9 E655)", () => {
     const { p, net, a } = rig();
     const r = rowOf(p, net, a);
     expect(netEditable(p, r, "from")).toBe(false);
     expect(netEditable(p, r, "kind")).toBe(false);
-    expect(netEditable(p, r, "on")).toBe(false);
+    expect(netEditable(p, r, "on")).toBe(true);
     expect(netEditable(p, r, "tag")).toBe(true);
     setNetCell(p, r, "tag", "RC-010");
     expect(p.plant.find((x) => x.id === a)!.tag).toBe("RC-010");
@@ -79,9 +80,11 @@ describe("v0.9 E420: what's edited", () => {
   test("the grid's window: no Check chip, no search by an address, a paste with no Address column", () => {
     const view = readFileSync(join(import.meta.dir, "../web/components/NetworkView.svelte"), "utf8");
     expect(view).not.toContain('gridFilter = "check"');
-    expect(view).toContain('placeholder="Find a device…"');
+    expect(view).toContain('gridTab === "devices" ? "Find a device…"');
     const grid = readFileSync(join(import.meta.dir, "../web/components/NetworkGrid.svelte"), "utf8");
-    expect(grid).toContain('["Network,Tag,Description", ...lines]');
+    // Read as a sheet with no Address column, made by `gridPasteSheet` since v0.9 E654 (cells into cells, or whole rows).
+    expect(grid).toContain("const got = gridPasteSheet(shown, text, at.col as NCol, net.name);");
+    expect(gridPasteSheet(["tag", "description"], "RC-001\tRoom controller", "tag", "LAN 1").sheet.split("\n")[0]).toBe("Network,Tag,Description");
     expect(grid).not.toContain("netWrongs");
   });
 });

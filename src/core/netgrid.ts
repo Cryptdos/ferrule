@@ -15,19 +15,64 @@ import { equipmentLabel } from "./equipment";
 import { OpError, setDevices, updatePlant } from "./ops";
 import { suitsKind } from "./devices";
 import { deviceKeySuits } from "./ops";
+import { busCounts, lanTree, type PlugNode } from "./nettopo";
 
-export type NCol = "network" | "from" | "tag" | "description" | "kind" | "on" | "device";
-/** The grid's columns (board 2), *Network* first where it isn't grouped by. */
-export const NET_COLS: { key: NCol; label: string; w: number }[] = [
-  { key: "network", label: "Network", w: 160 },
-  { key: "from", label: "From", w: 110 },
-  // Its name first, its tag once it's given (v0.9 E672: *Tag* before *Description* in E420's).
-  { key: "description", label: "Name", w: 240 },
-  { key: "tag", label: "Tag", w: 150 },
-  { key: "kind", label: "Kind", w: 90 },
-  { key: "on", label: "On, at its port", w: 190 },
-  { key: "device", label: "Device", w: 160 },
-];
+export type NCol = "network" | "from" | "tag" | "description" | "kind" | "on" | "ul" | "device";
+/**
+ * The *Devices* table's columns (v0.9 E655, as on the network board): its name first, its tag once it's drafted,
+ * *Plugged into* in place of *On, at its port*, its unit load where a bus counts them, its device. Switches and
+ * converters have tables of their own (`nettables.ts`); no address column (v0.9 E678, R58).
+ */
+export function deviceCols(project: Project): { key: NCol; label: string; w: number }[] {
+  const loads = (project.networks ?? []).some((n) => !!busUnit(project, n));
+  return [
+    { key: "network", label: "Network", w: 160 },
+    { key: "from", label: "From", w: 110 },
+    { key: "description", label: "Name", w: 240 },
+    { key: "tag", label: "Tag", w: 130 },
+    { key: "kind", label: "Kind", w: 90 },
+    { key: "on", label: "Plugged into", w: 200 },
+    ...(loads ? [{ key: "ul" as NCol, label: "Unit load", w: 90 }] : []),
+    { key: "device", label: "Device", w: 160 },
+  ];
+}
+/** What a bus counts unit loads in, if it does (RS-485's, M-Bus's: v0.9 E668). */
+function busUnit(project: Project, net: Network): "rs485" | "mbus" | undefined {
+  if (net.kind !== "bus") return undefined;
+  const k = busCounts(project, net);
+  return k === "rs485" || k === "mbus" ? k : undefined;
+}
+/** A unit load as the grid shows it: a decimal, as a data sheet gives it; unset, a whole one. */
+const ulText = (v: number | undefined) => `${Math.round((v ?? 1) * 1000) / 1000} UL`;
+const UL_FRACTIONS: Record<string, number> = { "½": 0.5, "¼": 0.25, "⅛": 0.125 };
+/** A unit load typed or pasted: *0.18*, *0.18 UL*, a fraction (*1/8*, *⅛*); none if it isn't a figure above 0. */
+export const ulValue = (t: string): number | undefined => {
+  const s = t.replace(/\s*UL$/i, "").trim();
+  const frac = /^(\d+)\s*\/\s*(\d+)$/.exec(s);
+  const n = s in UL_FRACTIONS ? UL_FRACTIONS[s]! : frac ? Number(frac[1]) / Number(frac[2]) : s ? Number(s) : Number.NaN;
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 1000) / 1000 : undefined;
+};
+/**
+ * What a device, a set or a box on a LAN can be plugged into (v0.9 E668, E655), as its properties offer: straight in,
+ * or a box on it with more than one port (the controller among them), never one under itself.
+ */
+export function plugChoices(project: Project, net: Network, self: string): { id: string; name: string; label: string; used: number; ports: number }[] {
+  if (net.kind !== "lan") return [];
+  const boxes: (PlugNode & { kind: "box" })[] = [];
+  const walk = (ks: PlugNode[], under: boolean) => {
+    for (const k of ks)
+      if (k.kind === "box") {
+        const mine = under || k.item.id === self;
+        if (!mine) boxes.push(k);
+        walk(k.kids, mine);
+      }
+  };
+  walk(lanTree(project, net).top, false);
+  return [
+    { id: "", name: "", label: net.sitsOn ? "straight into the site" : "straight in", used: 0, ports: 0 },
+    ...boxes.filter((b) => b.ports > 1 || b.ctrl).map((b) => ({ id: b.item.id, name: netName(project, b.item), label: netName(project, b.item), used: b.used, ports: b.ports })),
+  ];
+}
 
 /** A row: a device on a network (its port's owner, a switch, a device), a set, or one of an opened set's devices. */
 export interface NRow {
@@ -62,11 +107,15 @@ export function netSub(project: Project, net: Network): string {
     .join(" · ");
 }
 
-/** Each network's rows, in its order: its port's owner, its switches and devices, its sets (opened ones a row each). */
-export function netGroups(project: Project, opened: ReadonlySet<string> = new Set()): NGroup[] {
+/**
+ * Each network's rows, in its order: its port's owner, its switches and devices, its sets (opened ones a row each).
+ * `devicesOnly`, the *Devices* table (v0.9 E655): switches and converters have tables of their own, where a network
+ * leaves from staying.
+ */
+export function netGroups(project: Project, opened: ReadonlySet<string> = new Set(), devicesOnly = false): NGroup[] {
   return (project.networks ?? []).map((net) => {
     const order = networkOrder(project, net);
-    const rows: NRow[] = networkMembers(project, net).map((m) => ({
+    const rows: NRow[] = networkMembers(project, net).filter((m) => !devicesOnly || m.host || (!m.switch && !m.item.equipment)).map((m) => ({
       id: `${net.id}|m:${m.item.id}`,
       net: net.id,
       kind: "member" as const,
@@ -122,6 +171,22 @@ export interface NCell {
   text: string;
   chip?: { text: string; dashed?: boolean; title?: string };
   strong?: boolean;
+  /** What isn't the grid's to set here (the drawing's, the bus's): greyed. */
+  grey?: boolean;
+}
+/**
+ * Where it's plugged in (v0.9 E655: *Plugged into*, E668's, in place of *On, at its port*): on a LAN in Design only,
+ * the box it's plugged into, or straight in, as a copy pasted back reads it; wired, the drawing's words; on a bus, the
+ * bus; the network's port's owner, its port.
+ */
+function plugWords(project: Project, net: Network, r: NRow): { text: string; grey?: boolean } {
+  if (r.kind === "setdev") return { text: "" };
+  if (r.host) return { text: `its ${portShown(project, net)}`, grey: true };
+  if (net.kind !== "lan") return { text: "on the bus", grey: true };
+  if (r.by === "drawing") return { text: onWords(project, net, r), grey: true };
+  const into = r.kind === "set" ? setById(net, r.set)?.pluggedInto : plantById(project, r.plant)?.pluggedInto;
+  const box = plantById(project, into);
+  return { text: box ? netName(project, box) : net.sitsOn ? "straight into the site" : "straight in" };
 }
 /** A cell as the grid shows it: its value, and a chip for *From*. */
 export function netCell(project: Project, r: NRow, c: NCol): NCell {
@@ -149,7 +214,11 @@ export function netCell(project: Project, r: NRow, c: NCol): NCell {
     case "kind":
       return { text: kindWords(it, r) };
     case "on":
-      return { text: onWords(project, net, r) };
+      return plugWords(project, net, r);
+    case "ul":
+      // Its unit load where its bus counts them (v0.9 E668): a decimal, a whole one unset.
+      if (!busUnit(project, net) || r.host || r.kind === "setdev") return r.host || r.kind === "setdev" ? { text: "" } : { text: "–", grey: true };
+      return { text: ulText(r.kind === "set" ? set?.unitLoad : it?.unitLoad) };
     case "device":
       if (r.kind === "set") return { text: set?.device ?? "" };
       if (r.kind === "setdev") return { text: "" };
@@ -160,7 +229,10 @@ export function netCell(project: Project, r: NRow, c: NCol): NCell {
 export function netEditable(project: Project, r: NRow, c: NCol): boolean {
   const net = netById(project, r.net);
   if (!net) return false;
-  if (c === "from" || c === "kind" || c === "on") return false;
+  if (c === "from" || c === "kind") return false;
+  // What it's plugged into, on a LAN, where it's on it in Design only (v0.9 E655, E668): wired, it's the drawing's.
+  if (c === "on") return net.kind === "lan" && !r.host && r.kind !== "setdev" && r.by === "design";
+  if (c === "ul") return !!busUnit(project, net) && !r.host && r.kind !== "setdev";
   if (c === "network") return r.kind === "member" && !r.host && !r.switch && r.by === "design";
   if (r.kind === "setdev") return false;
   // The controller's row reads its name and no tag (v0.9 E672): renamed in its properties, not here.
@@ -172,6 +244,8 @@ export function netEditable(project: Project, r: NRow, c: NCol): boolean {
 export function netOptions(project: Project, r: NRow, c: NCol): string[] {
   const it = plantById(project, r.plant);
   if (c === "network") return (project.networks ?? []).map((n) => n.name);
+  const net = netById(project, r.net);
+  if (c === "on" && net) return plugChoices(project, net, r.plant ?? "").map((x) => x.label);
   if (c === "device" && it) {
     const suits = deviceKeySuits(project, `plant:${it.id}`) ?? [];
     return ["", ...(project.devices ?? []).filter((d) => suits.some((k) => suitsKind(d, k))).map((d) => d.name)];
@@ -201,10 +275,81 @@ export function setNetCell(project: Project, r: NRow, c: NCol, value: string): v
     const to = project.networks?.find((n) => n.name === v);
     return putOnNetwork(project, [it.id], to?.id ?? "");
   }
+  if (c === "on") {
+    const box = plugChoices(project, net, r.plant ?? "").find((x) => x.label === v || x.name === v);
+    if (!box) throw new OpError(`${v} isn't on ${net.name} to plug into`);
+    const target = r.kind === "set" ? setById(net, r.set) : it;
+    if (!target) return;
+    if (box.id) target.pluggedInto = box.id;
+    else delete target.pluggedInto;
+    return;
+  }
+  if (c === "ul") {
+    const n = v ? ulValue(v) : 1;
+    if (n === undefined) throw new OpError(`${v} isn't a unit load: a figure above 0, as its data sheet gives it (0.18, say)`);
+    const target = r.kind === "set" ? setById(net, r.set) : it;
+    if (!target) return;
+    if (n !== 1) target.unitLoad = n;
+    else delete target.unitLoad;
+  }
 }
 
 /** What the grid's chips count (board 2): from the drawing and in Design only (its *Check* chip went with v0.9 E678). */
 export function netCounts(project: Project): { drawing: number; design: number } {
-  const all = netGroups(project).flatMap((g) => g.rows);
+  // The *Devices* table's rows (v0.9 E655): switches and converters are counted in their own tables.
+  const all = netGroups(project, new Set(), true).flatMap((g) => g.rows);
   return { drawing: all.filter((r) => r.by === "drawing").length, design: all.filter((r) => r.by === "design").length };
+}
+
+/**
+ * What a paste into the *Devices* table reads (v0.9 E654): the rows pasted as a network sheet's lines (*Network*, *Tag*,
+ * *Description*), for the import's review (E422), each read by the columns from the one it's pasted on. `whole` where
+ * every line is a whole row of the table, which then reads from its first column wherever it's pasted, on the network
+ * the cursor's in, with what the sheet can't say (its kind, its device, its description) by line.
+ */
+export function gridPasteSheet(shown: NCol[], text: string, atCol: NCol, cursorNet: string): { whole: boolean; sheet: string; meta: Record<number, { kind: string; device: string; description: string }> } {
+  const grid = text.replace(/\r?\n$/, "").split(/\r?\n/).map((l) => l.split("\t"));
+  // Rows copied whole (picked by their numbers): each line every column's cell, read from the first wherever it's pasted.
+  const whole = shown.length > 1 && grid.length > 0 && grid.every((cells) => cells.length === shown.length);
+  const from = whole ? 0 : Math.max(0, shown.indexOf(atCol));
+  const q = (s: string) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+  const meta: Record<number, { kind: string; device: string; description: string }> = {};
+  const lines = grid
+    .filter((cells) => cells.join("").trim())
+    .map((cells, i) => {
+      const v: Partial<Record<NCol, string>> = {};
+      cells.forEach((x, k) => {
+        const c = shown[from + k];
+        if (c) v[c] = x.trim();
+      });
+      // What the sheet can't say (its kind: equipment's named by its description, v0.9 E290; its device), by its line.
+      if (whole) meta[i + 2] = { kind: v.kind ?? "", device: v.device ?? "", description: v.description ?? "" };
+      // A row copied whole goes on the network the cursor's in.
+      return [whole ? cursorNet : v.network || cursorNet, v.tag ?? "", v.description ?? ""].map(q).join(",");
+    });
+  return { whole, sheet: ["Network,Tag,Description", ...lines].join("\n"), meta };
+}
+
+/** The next tag counted on from one taken (*DSP-01* to *DSP-02*), its digits' width kept; offered, never put in (v0.9 E654). */
+export function nextTagFree(used: ReadonlySet<string>, tag: string): string | undefined {
+  const m = /^(.*?)(\d+)(\D*)$/.exec(tag);
+  if (!m) {
+    for (let i = 2; i < 1000; i++) if (!used.has(`${tag}-${i}`)) return `${tag}-${i}`;
+    return undefined;
+  }
+  const [, pre, num, post] = m;
+  for (let n = Number(num) + 1; n < Number(num) + 10000; n++) {
+    const t = `${pre}${String(n).padStart(num!.length, "0")}${post}`;
+    if (!used.has(t)) return t;
+  }
+  return undefined;
+}
+/** The next description counted on from one taken (*Switch 1* to *Switch 2*), as names are kept in lower case in `used`. */
+export function nextNameFree(used: ReadonlySet<string>, d: string): string | undefined {
+  const m = /^(.*?)(\d+)(\D*)$/.exec(d);
+  for (let n = m ? Number(m[2]) + 1 : 2; n < 10000; n++) {
+    const t = m ? `${m[1]}${n}${m[3]}` : `${d} ${n}`;
+    if (!used.has(t.toLowerCase())) return t;
+  }
+  return undefined;
 }

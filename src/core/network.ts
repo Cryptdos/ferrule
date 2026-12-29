@@ -3,8 +3,9 @@
  * the controller; order on a bus is the row order. A LAN is drawn as it's wired
  * (v0.8 E293): straight off the controller or its own ports, or through a plant
  * marked *Network switch*, drawn as a box of its own with what's wired on from
- * it. The Network view and the network sheet both draw `networkDiagram`, from
- * the data, long runs shortened with a count.
+ * it. The Network view's Draft and the network sheet both draw `draftDiagram`
+ * (`netdraft.ts`, v0.9 E666), from the concept; `networkDiagram`, the drawing
+ * before it, is drawn on no sheet.
  */
 import { PROTOCOLS, newId, type NetPortKind, type Network, type Page, type PlantItem, type Project, plantLabel } from "./model";
 import { OpError, addElement, addLayoutSheet, ethernetGroups, getPlant, portGroups } from "./ops";
@@ -731,7 +732,8 @@ export function networkSheetOnly(project: Project): { project: Project; pages: s
 }
 
 /** How many sheets the diagram takes (v0.8 E325), at a sheet's width and height. */
-export const networkParts = (project: Project): number => networkDiagram(networkData(project), 146, { height: NET_SHEET_H }).parts;
+// The Draft's sheets since v0.9 E666: the network sheet prints it, a part a sheet.
+export const networkParts = (project: Project): number => draftDiagram(project, 146, { height: NET_SHEET_H }).parts;
 
 /** *Place as sheet* (v0.8 E325): as many sheets as the diagram takes, each drawing its part. The first is returned. */
 export function placeNetworkSheet(project: Project): Page {
@@ -750,7 +752,8 @@ export function placeNetworkSheets(project: Project): Page[] {
 }
 
 export { networkDiagram } from "./networkdraw";
-import { NET_SHEET_H, networkDiagram } from "./networkdraw";
+import { NET_SHEET_H } from "./networkdraw";
+import { draftDiagram } from "./netdraft";
 
 /**
  * Where a bus comes back into the panel (v0.8 E294): its runs' RETURN wired (v0.8 E295), the terminals those wires land

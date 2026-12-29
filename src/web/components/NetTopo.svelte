@@ -5,7 +5,7 @@
    * root (the site's cloud, or the interface it leaves from), each box's ports counted by kind, red where short; a bus
    * its master at its head and its load against what its kind allows; the networks off a box hung under it. A click
    * picks; a + offers new things only, each with the interface it needs; a card dragged where it goes is a move, its
-   * refusal said at the pointer. Not printed: the network sheet draws `networkDiagram`.
+   * refusal said at the pointer. Not printed: the network sheet draws the Draft (`draftDiagram`, v0.9 E666) from it.
    */
   import { tick } from "svelte";
   import type { Editor } from "../editor.svelte";

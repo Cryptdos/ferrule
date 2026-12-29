@@ -8,8 +8,11 @@
    * (E422), as a network sheet; the empty row at a network's foot takes a device's tag; Ctrl+D, or *Duplicate ×n…* in
    * the head, opens Duplicate on the picked devices (E421). Each change is one undo.
    */
-  import { NET_COLS, netCell, netEditable, netGroups, netOptions, setNetCell, type NCol, type NRow } from "../../core/netgrid";
-  import { addPlant } from "../../core/ops";
+  import { deviceCols, gridPasteSheet, netCell, netEditable, netGroups, netOptions, setNetCell, type NCol, type NRow } from "../../core/netgrid";
+  import { addPlant, deletePlant } from "../../core/ops";
+  import { plantLabel } from "../../core/model";
+  import { removeNetSet } from "../../core/runs";
+  import { onlyOnCanvas, takeOff } from "../../core/nettopo";
   import { putOnNetwork } from "../../core/network";
   import { setPlantDesign } from "../../core/design";
   import { readNetworkFile } from "../../core/importnetworks";
@@ -38,7 +41,9 @@
 
   /** The sets opened to a row each (v0.8 E299), by their row's id: kept for the session. */
   let opened = $state(new Set<string>());
-  const groups = $derived(netGroups(editor.project, opened));
+  // The *Devices* table (v0.9 E655): devices and sets; switches and converters have tables of their own (`NetTable`).
+  const groups = $derived(netGroups(editor.project, opened, true));
+  const allCols = $derived(deviceCols(editor.project));
   const rowsById = $derived(new Map(groups.flatMap((g) => g.rows).map((r) => [r.id, r])));
   const nrow = (row: GRow) => rowsById.get(row.id)!;
 
@@ -47,13 +52,13 @@
     if (filter === "design" && r.by !== "design") return false;
     const t = q.trim().toLowerCase();
     if (!t) return true;
-    return NET_COLS.some((c) => netCell(editor.project, r, c.key).text.toLowerCase().includes(t));
+    return allCols.some((c) => netCell(editor.project, r, c.key).text.toLowerCase().includes(t));
   };
   function gridRow(r: NRow, n: number): GRow {
     const cells: Record<string, GCell> = {};
-    for (const c of NET_COLS) {
+    for (const c of allCols) {
       const x = netCell(editor.project, r, c.key);
-      cells[c.key] = { text: x.text, ...(x.chip ? { chip: x.chip } : {}), ...(x.strong ? { strong: true } : {}) };
+      cells[c.key] = { text: x.text, ...(x.chip ? { chip: x.chip } : {}), ...(x.strong ? { strong: true } : {}), ...(x.grey ? { grey: true } : {}) };
     }
     const mark = r.by === "design" && r.kind !== "setdev" ? { level: "warning" as const, n: 1, title: "In Design only: not wired on the drawing yet" } : undefined;
     return { id: r.id, n, cells, ...(mark ? { mark } : {}), ...(r.kind === "set" ? { fold: { open: opened.has(r.id) } } : {}), ...(r.kind === "setdev" ? { indent: true } : {}) };
@@ -75,7 +80,7 @@
     // Not grouped: one group of them all, *Network* a column again.
     return [{ key: "", rows: out.flatMap((g) => g.rows), empty: undefined }];
   });
-  const cols = $derived(NET_COLS.filter((c) => !(c.key === "network" && grouped)));
+  const cols = $derived(allCols.filter((c) => !(c.key === "network" && grouped)));
 
   const editable = (row: GRow, c: string) => netEditable(editor.project, nrow(row), c as NCol);
   function choices(row: GRow, c: string): GChoices | undefined {
@@ -135,29 +140,48 @@
     else s.add(row.id);
     opened = s;
   }
-  /** A paste (board 2): read as a network sheet's rows for its network, through the import's review (E422). */
-  let paste = $state<{ read: ReturnType<typeof readNetworkFile>; where: string } | null>(null);
+  /**
+   * A paste (v0.9 E654, as on the network board): as every grid's, cells go into the cells from the one picked, each as
+   * if typed, what can't take one left, one undo. Rows copied whole go in as new rows wherever the cursor is, on the
+   * cursor's network after its row, through the network sheet's review (E422), a tag already taken shown with the next
+   * free to use; lines pasted on a network's foot are its new devices, through the review, as before.
+   */
+  let paste = $state<{ read: ReturnType<typeof readNetworkFile>; where: string; asNew?: boolean; after?: string; meta?: Record<number, { kind: string; device: string; description: string }> } | null>(null);
   function onpaste(text: string, at: { row?: GRow; group: GGroup; col: string }) {
     const r = at.row ? nrow(at.row) : undefined;
     const net = editor.project.networks?.find((n) => n.id === (r?.net ?? at.group.key)) ?? editor.project.networks?.[0];
     if (!net) return;
     const shown = cols.map((c) => c.key);
-    const from = Math.max(0, shown.indexOf(at.col as NCol));
-    const q = (s: string) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
-    const lines = text
-      .split(/\r?\n/)
-      .filter((l) => l.trim())
-      .map((l) => {
-        const cells = l.split("\t");
-        const v: Partial<Record<NCol, string>> = {};
-        cells.forEach((x, k) => {
-          const c = shown[from + k];
-          if (c) v[c] = x.trim();
-        });
-        return [v.network || net.name, v.tag ?? "", v.description ?? ""].map(q).join(",");
+    const got = gridPasteSheet(shown, text, at.col as NCol, net.name);
+    if (!got.whole && at.row) {
+      // Cells: into the cells from the one picked, down and across, each as if typed; what can't take one is left.
+      const grid = text.replace(/\r?\n$/, "").split(/\r?\n/).map((l) => l.split("\t"));
+      const rows = at.group.rows;
+      const i0 = rows.findIndex((x) => x.id === at.row!.id);
+      const c0 = Math.max(0, shown.indexOf(at.col as NCol));
+      let took = 0;
+      let left = 0;
+      editor.apply((p) => {
+        grid.forEach((cells, di) =>
+          cells.forEach((v, dc) => {
+            const row = rows[i0 + di];
+            const col = shown[c0 + dc];
+            if (!row || !col || !editable(row, col)) return void left++;
+            try {
+              setNetCell(p, nrow(row), col as NCol, v.trim());
+              took++;
+            } catch {
+              left++;
+            }
+          }),
+        );
       });
-    if (!lines.length) return;
-    paste = { read: readNetworkFile(["Network,Tag,Description", ...lines].join("\n")), where: net.name };
+      editor.flash(took ? `Pasted into ${took} cell${took === 1 ? "" : "s"}${left ? `; ${left} left, where a cell doesn't take what was copied` : ""}` : "Nothing pasted: none of those cells takes what was copied");
+      return;
+    }
+    const read = readNetworkFile(got.sheet);
+    if (!read.rows.length && !read.problems.length) return;
+    paste = { read, where: net.name, ...(got.whole ? { asNew: true, meta: got.meta, ...(r?.plant ? { after: r.plant } : {}) } : {}) };
   }
   function onduplicate(rows: GRow[]) {
     // Duplicate ×n on the picked devices (v0.9 E421): a set's rows aren't plant, and the port's owner isn't copied.
@@ -165,6 +189,28 @@
     if (!ids.length) return editor.flash("Pick a device's row first: a set, or the network's port owner, isn't copied");
     editor.duplicateOf = ids;
     editor.open.designDuplicate = true;
+  }
+  /**
+   * A row's right-click (v0.9 E655): a device in Design only taken off its network, or deleted where it's on no sheet and
+   * in no panel; a set deleted. What the drawing wires, it governs: none for those, nor for where a network leaves from.
+   */
+  function menuItems(pick: { rows: { row: GRow }[] }): { label: string; run: () => void; title?: string }[] {
+    if (pick.rows.length !== 1) return [];
+    const r = nrow(pick.rows[0]!.row);
+    const net = editor.project.networks?.find((n) => n.id === r.net);
+    if (!net) return [];
+    if (r.kind === "set" && r.set) {
+      const st = net.sets?.find((x) => x.id === r.set);
+      return [{ label: `Delete the set${st?.description ? `, ${st.description}` : ""}`, title: "The set and its devices, off the network", run: () => void editor.apply((p) => removeNetSet(p, net.id, r.set!)) }];
+    }
+    if (r.kind !== "member" || r.host || !r.plant) return [];
+    const it = editor.project.plant.find((x) => x.id === r.plant);
+    if (!it) return [];
+    const name = it.description || plantLabel(it);
+    return [
+      ...(r.by === "design" ? [{ label: `Take it off ${net.name}`, title: "Off this network, kept in the project", run: () => void editor.apply((p) => takeOff(p, it.id)) }] : []),
+      ...(r.by === "design" && onlyOnCanvas(editor.project, it.id) ? [{ label: `Delete ${name}`, title: "It's on no sheet and in no panel", run: () => void editor.apply((p) => deletePlant(p, it.id)) }] : []),
+    ];
   }
   /** What it holds: every device on a network, a set's each counted. */
   const total = $derived({ nets: groups.length, devices: groups.reduce((a, g) => a + g.rows.filter((r) => r.kind === "member").length + (g.net.sets ?? []).reduce((b, s) => b + s.count, 0), 0) });
@@ -190,7 +236,8 @@
   undo={() => editor.undo()}
   redo={() => editor.redo()}
   {onsetmany}
+  {menuItems}
 />
 {#if paste}
-  <NetPasteReview {editor} read={paste.read} where={paste.where} onclose={() => (paste = null)} />
+  <NetPasteReview {editor} read={paste.read} where={paste.where} asNew={paste.asNew} after={paste.after} meta={paste.meta} onclose={() => (paste = null)} />
 {/if}

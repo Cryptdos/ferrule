@@ -10,7 +10,8 @@
   import { tick as settled, untrack } from "svelte";
   import type { Editor } from "../editor.svelte";
   import type { PlantItem } from "../../core/model";
-  import { deleteNetwork, interfaceName, netName, networkData, networkDiagram, protocolWords } from "../../core/network";
+  import { deleteNetwork, interfaceName, netName, protocolWords } from "../../core/network";
+  import { draftDiagram } from "../../core/netdraft";
   import { NET_SHEET_H } from "../../core/networkdraw";
   import { equipmentLabel, equipmentOf, portsText } from "../../core/equipment";
   import { networkSideChecks, networkMembers } from "../../core/addresses";
@@ -20,6 +21,8 @@
   import { placeOf, keepPlace } from "../places";
   import Prims from "./Prims.svelte";
   import NetworkGrid from "./NetworkGrid.svelte";
+  import NetTable from "./NetTable.svelte";
+  import { equipRows } from "../../core/nettables";
   import NetTopo from "./NetTopo.svelte";
   import NetAddWindow from "./NetAddWindow.svelte";
   import NetProps, { type NetPick } from "./NetProps.svelte";
@@ -134,8 +137,13 @@
     }
   }
   const topoOn = $derived(view === "concept");
-  /** The draft: every part of the diagram as its sheets have it (v0.8 E325), one under the other. */
-  const diagram = $derived(networkDiagram(networkData(editor.project), 146, { height: NET_SHEET_H, part: 0 }));
+  /**
+   * The Draft (v0.9 E666): drawn from the concept, every sheet of it one under the other, each in a dashed outline and
+   * marked *k of N* where there's more than one, as the network sheet prints it, a sheet at a time.
+   */
+  const diagram = $derived(draftDiagram(editor.project, 146, { height: NET_SHEET_H, part: 0 }));
+  /** Read only (v0.9 E666, turning E420's picks round): a click lights a network and picks nothing. */
+  let lit = $state<string | null>(null);
   /** The draft zoomed by the wheel round the pointer (v0.9 E339), 1 to 8 times its fit. */
   let zoom = $state(1);
   /** The concept's zoom (v0.9 E648): out to a tenth, shown and set at its foot as the app's footer does; *Fit* all of it. */
@@ -301,6 +309,18 @@
   /** The network grid, a window (v0.9 E649): the data that drives the concept, redrawn as it's edited. */
   let gridWin = $state(false);
   let gridQ = $state("");
+  /** The grid's tables (v0.9 E655, R59): its networks, its devices, its switches and its converters; patch points have none. */
+  let gridTab: "networks" | "devices" | "switch" | "converter" = $state("devices");
+  const gridTabs = $derived(
+    gridWin
+      ? [
+          { key: "networks" as const, label: "Networks", n: nets.length },
+          { key: "devices" as const, label: "Devices", n: nets.reduce((a, n) => a + networkMembers(editor.project, n).filter((m) => !m.host && !m.switch && !m.item.equipment).length + (n.sets ?? []).length, 0) },
+          { key: "switch" as const, label: "Switches", n: equipRows(editor.project, "switch").length },
+          { key: "converter" as const, label: "Converters", n: equipRows(editor.project, "converter").length },
+        ]
+      : [],
+  );
   let gridFilter: "" | "drawing" | "design" = $state("");
   /** Its grid's networks opened (v0.9 E469, P24): each folded as the grid opens. */
   const gridOpen = new Opened();
@@ -365,7 +385,7 @@
           <NetTopo {editor} picked={shownPick ? (shownPick.kind === "ctrl" ? "ctrl" : shownPick.id) : ""} zoom={tzoom} onpick={pickOn} onadded={added} {find} flagged={cardFlag} oninterfaces={(id) => (ifWin = id)} ondeletenet={deleteNet} />
         {:else}
           <svg viewBox="-2 -2 {diagram.w + 4} {diagram.h + 4}" style:aspect-ratio="{diagram.w + 4} / {diagram.h + 4}" style:width="{zoom * 100}%" style:max-width="{980 * zoom}px" style="--prim-ink: var(--text); --paper: var(--raised)">
-            <Prims prims={diagram.prims} pick={eqPick ? undefined : net?.id} pickOf={eqPick ? eqPick.id : undefined} onpick={(q) => pickOn({ net: q.net, of: q.of })} canPick={(q) => !!q.net || (!!q.of && eqById.has(q.of))} />
+            <Prims prims={diagram.prims} pick={lit ?? undefined} onpick={(q) => (lit = q.net && q.net !== lit ? q.net : null)} canPick={(q) => !!q.net} />
           </svg>
         {/if}
       </div>
@@ -399,16 +419,26 @@
   <!-- The network grid (v0.9 E649): 90% of the screen's width, never under 1100 px; once dragged, as dragged. -->
   <Modal title="Network grid" store="network-grid" vw={90} width={1100} onclose={() => (gridWin = false)}>
     <div class="gwin">
-      <div class="chiprow" role="group" aria-label="Show">
-        <input type="search" class="gfind" placeholder="Find a device…" bind:value={gridQ} aria-label="Find a device" />
-        <button class="lchip" class:on={gridFilter === ""} onclick={() => (gridFilter = "")}>All</button>
-        <button class="lchip" class:on={gridFilter === "drawing"} onclick={() => (gridFilter = "drawing")} title="On their network by the drawing's wiring">From the drawing {gridCounts.drawing}</button>
-        <button class="lchip" class:on={gridFilter === "design"} onclick={() => (gridFilter = "design")} title="On their network in Design only, not wired yet">Design only {gridCounts.design}</button>
-        <span class="grow"></span>
-        <FoldAllButton expands={allFolded} disabled={!nets.length} onclick={() => gridOpen.all(nets.map((n) => n.id), !allFolded)} />
-        <button onclick={duplicateFromHead} title="Copies of the picked devices, their tags counting on (Ctrl+D in the grid)">Duplicate ×n…</button>
+      <!-- A table for each kind of thing (v0.9 E655, R59): all a network is, as rows and columns. -->
+      <div class="gtabs" role="tablist" aria-label="Tables">
+        {#each gridTabs as t (t.key)}<button role="tab" aria-selected={gridTab === t.key} class:on={gridTab === t.key} onclick={() => (gridTab = t.key)}>{t.label} <span class="tn">{t.n}</span></button>{/each}
       </div>
-      <NetworkGrid {editor} filter={gridFilter} q={gridQ} folded={gridOpen.folded} onfold={gridOpen.toggle} />
+      <div class="chiprow" role="group" aria-label="Show">
+        <input type="search" class="gfind" placeholder={gridTab === "devices" ? "Find a device…" : gridTab === "networks" ? "Find a network…" : "Find equipment…"} bind:value={gridQ} aria-label="Find in the table" />
+        {#if gridTab === "devices"}
+          <button class="lchip" class:on={gridFilter === ""} onclick={() => (gridFilter = "")}>All</button>
+          <button class="lchip" class:on={gridFilter === "drawing"} onclick={() => (gridFilter = "drawing")} title="On their network by the drawing's wiring">From the drawing {gridCounts.drawing}</button>
+          <button class="lchip" class:on={gridFilter === "design"} onclick={() => (gridFilter = "design")} title="On their network in Design only, not wired yet">Design only {gridCounts.design}</button>
+          <span class="grow"></span>
+          <FoldAllButton expands={allFolded} disabled={!nets.length} onclick={() => gridOpen.all(nets.map((n) => n.id), !allFolded)} />
+          <button onclick={duplicateFromHead} title="Copies of the picked devices, their tags counting on (Ctrl+D in the grid)">Duplicate ×n…</button>
+        {/if}
+      </div>
+      {#if gridTab === "devices"}
+        <NetworkGrid {editor} filter={gridFilter} q={gridQ} folded={gridOpen.folded} onfold={gridOpen.toggle} />
+      {:else}
+        {#key gridTab}<NetTable {editor} table={gridTab} q={gridQ} />{/key}
+      {/if}
     </div>
   </Modal>
 {/if}
@@ -572,6 +602,35 @@
     gap: 8px;
     height: min(78vh, 760px);
     min-height: 0;
+  }
+  /* The grid's tables as tabs (v0.9 E655), each with its count. */
+  .gtabs {
+    display: inline-flex;
+    align-self: flex-start;
+  }
+  .gtabs button {
+    border-radius: 0;
+    padding: 3px 12px;
+  }
+  .gtabs button:first-child {
+    border-radius: 4px 0 0 4px;
+  }
+  .gtabs button:last-child {
+    border-radius: 0 4px 4px 0;
+  }
+  .gtabs button + button {
+    margin-left: -1px;
+  }
+  .gtabs button.on {
+    background: var(--picked);
+    color: var(--accent);
+    border-color: var(--accent);
+    position: relative;
+  }
+  .gtabs .tn {
+    color: var(--text-3);
+    font-size: 11px;
+    margin-left: 2px;
   }
   .chiprow {
     display: flex;

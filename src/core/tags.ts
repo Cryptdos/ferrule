@@ -1,7 +1,8 @@
 import { blockLines, blockListing, blockParts } from "./runs";
 import { projectMemo } from "./elementindex";
 import { partLetters } from "./designations";
-import { networkData } from "./network";
+import { draftDiagram } from "./netdraft";
+import { NET_SHEET_H } from "./networkdraw";
 import { EARTH_DIST, plantLabel, voltageBand, type Element, type Page, type Project } from "./model";
 import { textUnits } from "./geometry";
 import { textWidth } from "./textwidth";
@@ -143,7 +144,11 @@ function elementTextsOf(el: Element, project: Project): GeometryText {
   if (el.symbol === "supply" && typeof el.params.supply === "string")
     t.names = Object.fromEntries(project.distributions.filter((d) => d.supply === el.params.supply && !d.from).map((d) => [d.role, d.name]));
   if (el.symbol === "ctrlmap") t.modules = controllerMapEntries(project, String(el.params.ctrl ?? ""));
-  if (el.symbol === "netmap") t.network = networkData(project);
+  // The network sheet prints the Draft (v0.9 E666), drawn from the concept: its part, a sheet high, at its width.
+  if (el.symbol === "netmap") {
+    const n = (v: unknown, d: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, typeof v === "number" && Number.isFinite(v) ? Math.round(v) : d));
+    t.draft = draftDiagram(project, n(el.params.width, 146, 40, 150), { height: NET_SHEET_H, part: n(el.params.part, 1, 1, 20) });
+  }
   if (el.symbol === "run") {
     t.run = blockLines(project, String(el.params.run ?? ""));
     // A set its block lists (v0.8 E329, E337: *List each* and *Columns* in the block's Properties): its rows.
