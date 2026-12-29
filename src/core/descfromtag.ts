@@ -434,13 +434,21 @@ export function relinkReview(project: Project, key: string, seg: number, to: "va
 }
 /**
  * What *Save* takes from a pattern's editor, *Edit the pattern* or a reading to review (the board's `save` handler):
- * its words between its parts, by their place in it, as typed; and **a code's words, by its part and code**
- * (`place|CODE`), every part read by its meaning a code with its words (v0.9 E610, as on the board, 09:44: its family's
- * first part too, *FCU* reading *Fan Coil Unit*).
+ * **its words between its parts, by their place in it, its words alone** (v0.9 E626, as on the board, 10:20: the spaces
+ * round them are implied, put back as they were; emptied, one space is left where there was one, so the parts either
+ * side stay apart); and **a code's words, by its part and code** (`place|CODE`), every part read by its meaning a code
+ * with its words (v0.9 E610, as on the board, 09:44: its family's first part too, *FCU* reading *Fan Coil Unit*).
  */
 export interface PatternEdits {
   text?: Record<number, string>;
   codes?: Record<string, string>;
+}
+/** Words typed for a pattern's piece, the spaces it had round them put back (v0.9 E626). */
+function spacedAs(was: string, words: string): string {
+  const lead = /^\s*/.exec(was)![0];
+  const trail = /\s*$/.exec(was)![0];
+  const core = words.trim();
+  return core ? lead + core + trail : lead || trail ? " " : "";
 }
 /**
  * A pattern saved (v0.9 E623): a pattern to review set as its shape's, or the shape's pattern edited (v0.9 E610), its
@@ -459,7 +467,7 @@ export function savePattern(project: Project, key: string, edits: PatternEdits =
     const [place, code] = k.split("|") as [string, string];
     if (w.trim()) pat.words = { ...pat.words, [place]: { ...(pat.words[place] ?? {}), [code]: w.trim() } };
   }
-  pat.segs = pat.segs.map((s, i) => ("t" in s && edits.text?.[i] !== undefined ? { t: edits.text[i]! } : s));
+  pat.segs = pat.segs.map((s, i) => ("t" in s && edits.text?.[i] !== undefined ? { t: spacedAs(s.t, edits.text[i]!) } : s));
   if (driving) d.description = workOut(pat, d.tag).text;
   refollow(project, key);
   if (reviewing) inferEmpty(project, key);

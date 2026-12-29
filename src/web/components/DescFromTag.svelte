@@ -135,12 +135,31 @@
   function save() {
     if (!key || !pattern) return;
     const text: Record<number, string> = {};
+    // Its words alone: the spaces round them are put back as it's saved (v0.9 E626).
     for (const [i, v] of Object.entries(edits)) if (pattern.segs[Number(i)] && "t" in pattern.segs[Number(i)]!) text[Number(i)] = v;
     const codes = codeEdits;
     editing = false;
     edits = {};
     codeEdits = {};
     editor.apply((p) => savePattern(p, key!, { text, codes }));
+  }
+  /**
+   * A box as wide as its words, or its placeholder while it's empty (v0.9 E626, 10:40): measured as it's drawn, and
+   * growing as it's typed in.
+   */
+  const fitter = typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
+  function fit(box: HTMLInputElement) {
+    const size = () => {
+      if (!fitter) return;
+      const cs = getComputedStyle(box);
+      fitter.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      const w = Math.ceil(fitter.measureText(box.value || box.placeholder || "").width);
+      const edges = ["paddingLeft", "paddingRight", "borderLeftWidth", "borderRightWidth"].reduce((n, k) => n + (parseFloat(cs[k as "paddingLeft"]) || 0), 0);
+      box.style.width = `${Math.max(w, 6) + edges + 2}px`;
+    };
+    size();
+    box.addEventListener("input", size);
+    return { destroy: () => box.removeEventListener("input", size) };
   }
   function cancel() {
     editing = false;
@@ -246,7 +265,8 @@
       {#if editing}
         <div class="pedit">
           {#each pattern.segs as s, i (i)}
-            {#if "t" in s}<input class="lit" value={edits[i] ?? s.t} style:width="{Math.max(3, (edits[i] ?? s.t).length + 1)}ch" oninput={(e) => (edits = { ...edits, [i]: e.currentTarget.value })} aria-label="Its words" />
+            <!-- Its words alone (v0.9 E626, 10:20): the spaces round them implied and kept; a space alone no box at all. -->
+            {#if "t" in s}{#if s.t.trim()}<input class="lit" use:fit value={edits[i] ?? s.t.trim()} oninput={(e) => (edits = { ...edits, [i]: e.currentTarget.value })} aria-label="Its words" title="Its words: the spaces round them are kept" />{/if}
             {:else if fixed(s.place)}<span class="lk {s.by} {colourOf(s.place)} still" title={s.by === "value" ? `As its tag has it, the same for every tag of ${shapeName(key)}: its link in the description switches it to its meaning` : "Its words are set in its codes, under it"}>{fixedText(pattern, s.place, s.by)}</span>
             {:else}<span class="slot {colourOf(s.place)}">[{nameOf(pattern, i)}]</span>{/if}
           {/each}
@@ -556,10 +576,14 @@
     align-items: center;
     gap: 2px;
   }
+  /* A row of small text high (v0.9 E626, 10:40), as wide as its words. */
   .pedit .lit {
     font: inherit;
     font-size: 13px;
-    padding: 1px 3px;
+    height: 22px;
+    box-sizing: border-box;
+    padding: 0 5px;
+    line-height: 20px;
   }
   .warnline {
     margin: 0;
