@@ -621,7 +621,7 @@
     else oncommit?.(l.r, c, value);
     return true;
   }
-  /** A click on a tick box's box (v0.9 E537): its cell picked, as a press picks it, then ticked or unticked. */
+  /** A click on a tick box (v0.9 E537; on its span since v0.9 E679): its cell picked, as a press picks it, then ticked or unticked. */
   function tickClick(e: MouseEvent, i: number, c: number) {
     e.preventDefault();
     e.stopPropagation();
@@ -1186,7 +1186,7 @@
                       {/if}
                     {:else}
                       {#if ci === 0 && l.r.fold}<button class="rfold" onclick={(e) => (e.stopPropagation(), onrowfold?.(l.r))} onpointerdown={(e) => e.stopPropagation()} aria-label={l.r.fold.open ? "Fold its rows away" : "Open it, a row each"} title={l.r.fold.open ? "Fold its rows away" : "Open it: a row each"}>{l.r.fold.open ? "▾" : "▸"}</button>{/if}
-                      {#if cell.tick !== undefined}<input type="checkbox" class="tk" checked={cell.tick} disabled={!canEdit(l, c.key)} tabindex="-1" aria-label="{c.label}: {l.r.cells[cols[0]!.key]?.text ?? ''}" onclick={(e) => tickClick(e, l.i, ci)} ondblclick={(e) => e.stopPropagation()} />
+                      {#if cell.tick !== undefined}<!-- The box drawn from what's stored (v0.9 E679): a click on the box itself had the browser put its own tick back over the one stored, so the click is the span's and the box only shows it. --><!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions --><span class="tkat" class:off={!canEdit(l, c.key)} onclick={(e) => canEdit(l, c.key) && tickClick(e, l.i, ci)} ondblclick={(e) => e.stopPropagation()}><input type="checkbox" class="tk" checked={cell.tick} disabled={!canEdit(l, c.key)} tabindex="-1" aria-label="{c.label}: {l.r.cells[cols[0]!.key]?.text ?? ''}" /></span>
                       {:else if cell.chip}<span class="chip" class:dashed={cell.chip.dashed} title={cell.chip.title ?? ""}>{cell.chip.text}</span>
                       {:else if cell.badge && IO.has(cell.badge) && !cell.wrong}<TypeBadge type={cell.badge as "DI"} />
                       {:else if cell.swatch}<span class="t sw"><Swatch code={cell.swatch} /> {cell.text}</span>
@@ -1415,13 +1415,19 @@
   td.cell.tickc {
     text-align: center;
   }
-  .tk {
-    margin: 0;
+  /* The tick box's span takes the click (v0.9 E679); the box takes no pointer, only showing what's stored. */
+  .tkat {
+    display: inline-flex;
     vertical-align: middle;
+    padding: 2px;
     cursor: pointer;
   }
-  .tk:disabled {
+  .tkat.off {
     cursor: default;
+  }
+  .tk {
+    margin: 0;
+    pointer-events: none;
   }
   td.cell.strong {
     font-weight: 600;
