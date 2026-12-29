@@ -18,6 +18,8 @@ export interface GridOption {
   off?: string;
   /** The heading it's listed under in a drop-down (a plate symbol's *Warning*, *Do this*…, v0.9 E414). */
   group?: string;
+  /** What it's for, faint after its words in a colour's list (a lamp's colours, v0.9 E608). */
+  says?: string;
 }
 
 /** A drop-down's options under their headings, in order: each run of one heading together; those with none, bare. */

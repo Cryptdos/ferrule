@@ -115,7 +115,8 @@ export interface ParamDef {
   key: string;
   label: string;
   type: "select" | "number" | "text" | "bool";
-  options?: { value: string; label: string }[];
+  /** Its choices; `says`, what one's for, shown faint after its words (a lamp's colours, v0.9 E608). */
+  options?: { value: string; label: string; says?: string }[];
   min?: number;
   max?: number;
   /** A number's step in its field, by how the element is set (v0.8 E56: a double strip goes in twos). */
@@ -848,14 +849,19 @@ export function timerFunction(el: Element): TimerFunction {
   return TIMER_FUNCTIONS.find((f) => f.value === v) ?? TIMER_FUNCTIONS[0]!;
 }
 
-/** Indicator colours: IEC 60757 two-letter codes, first letter capital. */
+/**
+ * Indicator colours: IEC 60757 two-letter codes, first letter capital; least severe first, the most used, each with what
+ * it's for (v0.9 E608, ruled 29 Dec 2026, 01:18: red first before), shown faint after its name.
+ */
 export const LAMP_COLOURS = [
-  { code: "Rd", name: "red" },
-  { code: "Ye", name: "yellow" },
-  { code: "Gn", name: "green" },
-  { code: "Bu", name: "blue" },
-  { code: "Wh", name: "white" },
+  { code: "Wh", name: "white", use: "neutral, general information" },
+  { code: "Gn", name: "green", use: "normal, safe" },
+  { code: "Bu", name: "blue", use: "mandatory action" },
+  { code: "Ye", name: "yellow", use: "warning, abnormal" },
+  { code: "Rd", name: "red", use: "danger, emergency" },
 ];
+/** What a lamp's colours are for, in their order (v0.9 E608): a lamp's *Colour* row's hint, and a lamp device's. */
+export const LAMP_COLOUR_USES = `Least severe first: ${LAMP_COLOURS.map((c) => `${c.name}, ${c.use}`).join("; ")}.`;
 
 /** Marker colours for highlights: translucent, so the drawing under them still reads (and prints). */
 export const HIGHLIGHT_COLOURS = [
@@ -1461,9 +1467,10 @@ const SYMBOLS: SymbolDef[] = [
         key: "colour",
         label: "Colour",
         type: "select",
-        // Every lamp has a colour; white covers a clear lens (4).
-        options: LAMP_COLOURS.map((c) => ({ value: c.code, label: `${c.code} ${c.name}` })),
+        // Every lamp has a colour; white covers a clear lens (4). Least severe first, each with what it's for (v0.9 E608).
+        options: LAMP_COLOURS.map((c) => ({ value: c.code, label: `${c.code} ${c.name}`, says: c.use })),
         default: "Wh",
+        help: LAMP_COLOUR_USES,
       },
       { key: "testPin", label: "Test terminal (T)", type: "bool", default: false },
       // Its test feed (v0.8 E142), Wired or From a rail: set in Properties (a rail's conductor picked from a list).

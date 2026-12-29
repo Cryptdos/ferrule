@@ -19,7 +19,8 @@ describe("v0.9 E435: swatches on a lamp's colour and a terminal's", () => {
     const row = paramRows(project, byTag("P1-23"), "").find((r) => r.id === paramId("colour"))!;
     expect(row.editor.kind).toBe("colour");
     if (row.editor.kind === "colour") {
-      expect(row.editor.options.map((o) => o.value)).toEqual(["Rd", "Ye", "Gn", "Bu", "Wh"]);
+      // Least severe first since v0.9 E608.
+      expect(row.editor.options.map((o) => o.value)).toEqual(["Wh", "Gn", "Bu", "Ye", "Rd"]);
       expect(row.editor.options.every((o) => !!o.swatch)).toBe(true);
     }
   });

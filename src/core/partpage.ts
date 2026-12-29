@@ -103,6 +103,8 @@ export function paramSwatch(el: Pick<Element, "symbol">, p: Pick<ParamDef, "key"
   return swatchCss(value);
 }
 /** A colour setting is the grid's colour editor (v0.9 E435): its list shows each choice's swatch, as a supply's does. */
+/** A choice as the grid lists it, with what it's for where it says (a lamp's colours, v0.9 E608). */
+const gridOption = (o: { value: string; label: string; says?: string }): GridOption => ({ value: o.value, label: o.label, ...(o.says ? { says: o.says } : {}) });
 const colourEditor = (el: Pick<Element, "symbol">, p: ParamDef, options: GridOption[]): GridRow["editor"] => ({ kind: "colour", options: options.map((o) => ({ ...o, ...(paramSwatch(el, p, o.value) ? { swatch: paramSwatch(el, p, o.value) } : {}) })) });
 
 /**
@@ -166,7 +168,7 @@ export function paramRows(project: Project, el: Element, category: string): Grid
     if (p.type === "bool") {
       out.push({ ...base, value: asGrid(p, v), editor: { kind: "tick" }, ...from });
     } else if (p.type === "select") {
-      const options = (p.optionsFor?.(el) ?? p.options ?? []).map((o) => ({ value: o.value, label: o.label }));
+      const options = (p.optionsFor?.(el) ?? p.options ?? []).map(gridOption);
       out.push({ ...base, value: String(v), editor: p.key === "colour" ? colourEditor(el, p, options) : chooserFor(options), ...from });
     } else if (p.type === "number") {
       const figs = smallRange(p, el, v);
@@ -233,7 +235,7 @@ export function sharedRows(project: Project, sel: Element[], category = ""): Gri
     if (p.type === "bool") return { ...base, editor: { kind: "tick" as const } };
     if (p.type === "select") {
       const each = p.optionsFor ? sel.map((el) => new Set(p.optionsFor!(el).map((o) => o.value))) : [];
-      const options = (p.optionsFor?.(first) ?? p.options ?? []).filter((o) => each.every((x) => x.has(o.value))).map((o) => ({ value: o.value, label: o.label }));
+      const options = (p.optionsFor?.(first) ?? p.options ?? []).filter((o) => each.every((x) => x.has(o.value))).map(gridOption);
       return { ...base, editor: p.key === "colour" ? colourEditor(first, p, options) : chooserFor(options) };
     }
     if (p.type === "number") {

@@ -482,7 +482,7 @@
         {#if g.name}<div class="swgroup">{g.name}</div>{/if}
         {#each g.options as o (o.value)}
           <button type="button" role="option" aria-selected={!r.mixed && o.value === r.value} class:on={!r.mixed && o.value === r.value} class:sub={!!g.name} disabled={!!o.off} title={o.off ?? o.label} onclick={() => ((swOpen = ""), commit(r, o.value))}>
-            {#if o.swatch}<span class="swatch" style:background={o.swatch}></span>{:else}<span class="swatch none"></span>{/if}<span>{o.label}</span>
+            {#if o.swatch}<span class="swatch" style:background={o.swatch}></span>{:else}<span class="swatch none"></span>{/if}<span>{o.label}</span>{#if o.says}<span class="says">{o.says}</span>{/if}
           </button>
         {/each}
       {/each}
@@ -1014,6 +1014,11 @@
   }
   .swlist button.sub {
     padding-left: 16px;
+  }
+  /* What a colour's for (v0.9 E608: a lamp's), faint after its name. */
+  .swlist .says {
+    color: var(--text-3);
+    font-weight: normal;
   }
   .swlist button:hover:not(:disabled) {
     background: var(--hover);
