@@ -715,7 +715,8 @@ describe("networks (§7)", () => {
   });
   function riser() {
     const { p } = panel();
-    const lan = addNetwork(p, "lan");
+    // BACnet/IP given: a LAN starts plain Ethernet since v0.9 E636 (BACnet/IP was its default).
+    const lan = addNetwork(p, "lan", "BACnet/IP");
     const bus = addNetwork(p, "bus");
     const f = addDesignPlant(p);
     f.tag = "FCU-01";

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { buildKs01 } from "../bench/ks01";
 import { newProject } from "./model";
 import { addNetwork, networkData } from "./network";
-import { addressChecks } from "./addresses";
+import { networkSideChecks } from "./addresses";
 import { parseProject } from "./validate";
 import { elementTexts } from "./tags";
 import { localGeometry, type Prim } from "./symbols";
@@ -17,7 +17,6 @@ import {
   moveNetSetName,
   pasteNetSetNames,
   removeNetSetName,
-  setAddresses,
   setGroups,
   setNetSetAddress,
   setNetSetTags,
@@ -72,26 +71,24 @@ describe("E329: Counted or Named", () => {
     expect(set.count).toBe(3);
     expect(() => updateNetSetName(p, net.id, set.id, 0, { tag: " " })).toThrow();
   });
-  test("one line: its first and last tags, not counted on; its addresses", () => {
+  // Its addresses with them (*1 to 2*) till v0.9 E678 (R58).
+  test("one line: its first and last tags, not counted on", () => {
     const { p, net, set } = mbus();
     setNetSetTags(p, net.id, set.id, true);
     pasteNetSetNames(p, net.id, set.id, "HM-CHW-01\nHM-DHW-01");
     expect(setTags(set)).toBe("HM-CHW-01 … HM-DHW-01");
-    expect(setAddresses(net, set)).toBe("1 to 2");
-    updateNetSetName(p, net.id, set.id, 1, { address: "7" });
-    expect(setAddresses(net, set)).toBe("1 to 7");
   });
 });
 
 describe("E329: Check", () => {
-  test("a tag used twice in the project's sets; an address taken on its network", () => {
+  // An address taken on its network was Check's too till v0.9 E678 (R58).
+  test("a tag used twice in the project's sets", () => {
     const { p, net, set } = mbus();
     setNetSetTags(p, net.id, set.id, true);
     updateNetSetName(p, net.id, set.id, 2, { tag: "HM-001", address: "1" });
     expect(setTagsTwice(p)).toEqual([{ tag: "HM-001", nets: [net.name, net.name] }]);
-    const said = addressChecks(p, () => undefined).map((f) => f.message);
-    expect(said).toContain(`2 networked devices are tagged HM-001, on ${net.name}`);
-    expect(said.some((m) => /HM-001 and HM-001 have the same address on/.test(m))).toBe(true);
+    const said = networkSideChecks(p, () => undefined).map((f) => f.message);
+    expect(said).toEqual([`2 networked devices are tagged HM-001, on ${net.name}`]);
   });
 });
 
@@ -101,7 +98,8 @@ describe("E329: List each on its block", () => {
     const { p, net, set } = mbus();
     const g = setGroups(p, net)[0]!.id;
     expect(blockParts(p, g)).toEqual(blockLines(p, g).map((line) => ({ line })));
-    expect(blockParts(p, g, new Map([[set.id, 0]]))).toEqual([{ head: "3 × Heat meter", rows: [{ tag: "HM-001", address: "1" }, { tag: "HM-002", address: "2" }, { tag: "HM-003", address: "3" }] }, { line: "Bus 1 · M-Bus" }]);
+    // A row a device, its tag alone: its address with it till v0.9 E678 (R58).
+    expect(blockParts(p, g, new Map([[set.id, 0]]))).toEqual([{ head: "3 × Heat meter", rows: [{ tag: "HM-001" }, { tag: "HM-002" }, { tag: "HM-003" }] }, { line: "Bus 1 · M-Bus" }]);
     const page = p.pages[0]!;
     const el = { id: "b", symbol: "run", pos: [0, 0], rot: 0, tag: "", label: "", params: { run: g, lan: false, ret: false, list: `${set.id}=0` } } as never;
     const one = localGeometry(el, elementTexts(el, p)).bbox;

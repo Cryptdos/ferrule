@@ -4,6 +4,8 @@
   import { deviceChips, goesThrough, kindDrives, kindSection, type Drive } from "../../core/drives";
   import { positionCode } from "../../core/symbols";
   import DigitalInputs from "./DigitalInputs.svelte";
+  import DeviceInterfaces from "./DeviceInterfaces.svelte";
+  import { EQUIPMENT_KINDS, deviceKind, equipmentLabel } from "../../core/equipment";
   import PositionsGrid from "./PositionsGrid.svelte";
   import type { DrivenField } from "../../core/devices";
   import { EARTH_BAR_THREADS } from "../../core/model";
@@ -125,7 +127,7 @@
     }
   }
 
-  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "pan" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "terminals" | "mounting" | "ownPlate" | "model3d" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "handleW" | "proud" | "handleH" | "handleColours" | "builtInAux" | "auxBlockD" | "auxBlockPart" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "diWets" | "diReads" | "commons" | "doMaxA" | "outMaxA" | DrivenField>>;
+  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "pan" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "terminals" | "mounting" | "ownPlate" | "model3d" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "handleW" | "proud" | "handleH" | "handleColours" | "builtInAux" | "auxBlockD" | "auxBlockPart" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "diWets" | "diReads" | "commons" | "doMaxA" | "outMaxA" | "ports" | "equipKind" | DrivenField>>;
   /** One change, where the device lives: the library's device in the library, the project's in the project. */
   function save(patch: Patch) {
     if (lib) {
@@ -570,6 +572,22 @@
         // An earth bar's thread (v0.8 E291); its ways are under Electrical. Taken onto the bar by hand.
         add({ id: "thread", category: c, label: "Thread", value: d.thread ?? "", editor: chooser([opt("", "–"), ...EARTH_BAR_THREADS.map((t) => opt(t, t))]), why: "Its thread: the bar on the layout is greyed at this, and Check says where it's otherwise (Take the device's). Empty, the layout's stands", ...(set(d.thread) ? { from: "here" } : {}) });
     }
+    if (d.kind === "netEquipment") {
+      // Network equipment's kind and interfaces (v0.9 E669): the product's, held here; equipment given it takes them,
+      // read only on the network side.
+      c = "Interfaces";
+      const shown = deviceKind({ ports: d.ports });
+      add({
+        id: "equipKind",
+        category: c,
+        label: "Kind",
+        value: d.equipKind ?? "",
+        editor: { kind: "select", options: [opt("", `As its interfaces say${shown ? `: ${equipmentLabel(shown).toLowerCase()}` : ""}`), ...EQUIPMENT_KINDS.map((k) => opt(k.value, k.label))] },
+        why: "The kind of network equipment it is: a switch is offered switches' devices, a converter converters', a patch point patch points'. Not said, as its interfaces say: three or more, all Ethernet or fibre, a switch; any others, a converter",
+        ...(set(d.equipKind) ? { from: "here" } : {}),
+      });
+      add({ id: "ports", category: c, label: "Its interfaces", value: String(d.ports?.length ?? 0), editor: { kind: "held", wide: true }, why: "Its interfaces, a row each: equipment given it takes them, its terminals with them, and they're read only there. Equipment with no device, or one with none here, keeps its own" });
+    }
     // What it can do on a network (v0.7 E22): Check reads it for the networks on its ports.
     if (says.comms) {
       c = "Network";
@@ -737,6 +755,9 @@
         return save({ model3d: (value || undefined) as DeviceEntry["model3d"] });
       case "style":
         return save({ style: (value || undefined) as DeviceEntry["style"] });
+      case "equipKind":
+        // Its kind (v0.9 E669): not said, as its interfaces say.
+        return save({ equipKind: value === "switch" || value === "converter" || value === "patch" ? value : undefined });
       case "handleW":
       case "handleH":
         return save({ [id]: v || undefined });
@@ -848,6 +869,9 @@
     </select>
   {:else if r.id === "used"}
     {@render usedBlock?.()}
+  {:else if r.id === "ports" && dev}
+    <!-- Network equipment's interfaces (v0.9 E669): held here, taken by equipment given it. -->
+    <DeviceInterfaces ports={dev.ports ?? []} switchOnly={dev.equipKind === "switch"} passive={deviceKind(dev) === "patch"} upstream={deviceKind(dev) === "converter"} onset={(list) => save({ ports: list.length ? list : undefined })} onerror={(m) => (lib ? (error = m) : editor.flash(m))} />
   {:else if r.id === "inputs" && dev}
     <!-- Its digital inputs (v0.9 E61): what it takes, which varies by maker; set here, every module that's this device takes them. -->
     <DigitalInputs wets={dev.diWets} reads={dev.diReads ?? []} onwets={(v) => save({ diWets: v ?? undefined })} onreads={(v) => save({ diReads: v.length ? v : undefined })} />

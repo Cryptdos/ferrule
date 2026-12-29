@@ -1,5 +1,6 @@
 <script lang="ts">
   import { netOf, wiredOn } from "../../core/network";
+  import { equipmentIcon, equipmentLabel, portsText } from "../../core/equipment";
   import ManyPlantProps from "./ManyPlantProps.svelte";
   import PartDevice from "./PartDevice.svelte";
   import PickedCard from "./PickedCard.svelte";
@@ -132,7 +133,21 @@
 <div class="prow">
 <div class="ppage" class:withfoot={!!plant}>
   <div class="scroll">
-    {#if plant}
+    {#if plant && plant.equipment}
+      <!-- Network equipment's page (v0.9 E676): as any part's, its device and terminals; its set-up the Network view's. -->
+      <div class="phead">
+        <span class="pt-tile"><Icon name={equipmentIcon(plant.equipment)} size={18} /></span>
+        <div class="pt-ptitle">
+          <strong class="pt-tag">{plantLabel(plant)}</strong>
+          <span class="pt-sub">{[plant.description, equipmentLabel(plant.equipment), devName ?? "no device yet", portsText(plant)].filter(Boolean).join(" · ")}</span>
+        </div>
+        <span class="grow"></span>
+        <button class="icon" aria-label="Go to it on the drawing" title={views.length ? "Go to it on the drawing" : "Not drawn: To draw places its block"} disabled={!views.length} onclick={() => views[0] && editor.goTo(views[0].el.id)}><Icon name="goTo" /></button>
+        <button class="icon" class:active={termsOpen} onclick={() => foot?.toggle()} title="Terminals: open its table at the page's foot"><Icon name="terminals" /></button>
+      </div>
+      <p class="hint pad">Network equipment is set up in the Network view: its kind, its device, its description and its interfaces. <button class="link" onclick={() => editor.goToEquipment(plant.id)} title="Design's Network view with it picked">Set it up in Network →</button></p>
+      {#key plant.id}<PartDevice {editor} keys={[`plant:${plant.id}`]} onuser={pickPlant} />{/key}
+    {:else if plant}
       <!-- Its head (v0.8 E348): its tag, a line saying what it is, and its icon buttons. -->
       <div class="phead">
         <span class="pt-tile"><Icon name="plant" size={18} /></span>

@@ -1,7 +1,7 @@
 /**
  * A network sheet through the import's review (v0.9 E422: *the same review for a network sheet*, E340's): each row of
- * the sheet a row of the review, its kind from what taking it does (a device or a network added or put on, an address
- * changed, the same, or a problem), its cells edited in place and reviewed again, each Take or Skip; what's taken goes in
+ * the sheet a row of the review, its kind from what taking it does (a device or a network added or put on, the same, or
+ * a problem: an address changed till v0.9 E678), its cells edited in place and reviewed again, each Take or Skip; what's taken goes in
  * as E340's import does, worked out on a copy first, so the review and what's taken never disagree. A network's own
  * steps (the network made, its port, the controller it hangs off) go with its first row.
  */
@@ -17,7 +17,6 @@ export const NET_REVIEW_COLS = [
   ["parent", "Parent"],
   ["tag", "Tag"],
   ["description", "Description"],
-  ["address", "Address"],
 ] as const;
 export type NetRCol = (typeof NET_REVIEW_COLS)[number][0];
 
@@ -50,11 +49,11 @@ export function netReviewRows(project: Project, read: Read, edits: Record<string
     const all = [...own, ...steps];
     let kind: keyof typeof rank = "same";
     for (const s of all) {
-      const k = s.what === "can't" ? "problem" : s.what === "change" ? "change" : s.what === "skip" || s.what === "port" ? "same" : "add";
+      const k = s.what === "can't" ? "problem" : s.what === "skip" || s.what === "port" ? "same" : "add";
       if (rank[k] > rank[kind]) kind = k;
     }
     const what = all.map((s) => `${s.what === "skip" ? "" : `${s.what}: `}${s.text}${s.warn ? ` · ${s.warn}` : ""}`).join(" · ") || "the same";
-    out.push({ id: `line:${r.line}`, line: r.line, kind, what, cells: { network: r.network, kind: r.kind === "lan" ? "LAN" : r.kind === "bus" ? "Bus" : "", protocol: r.protocol, parent: r.parent, tag: r.tag, description: r.description, address: r.address } });
+    out.push({ id: `line:${r.line}`, line: r.line, kind, what, cells: { network: r.network, kind: r.kind === "lan" ? "LAN" : r.kind === "bus" ? "Bus" : "", protocol: r.protocol, parent: r.parent, tag: r.tag, description: r.description } });
   }
   for (const p of read.problems) out.push({ id: `line:${p.line}`, line: p.line, kind: "problem", what: p.text, cells: {} });
   return out.sort((a, b) => (a.line ?? 0) - (b.line ?? 0));

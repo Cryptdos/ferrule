@@ -19,11 +19,11 @@
   import { powerPointsOf } from "../../core/modules";
   import { formLabel } from "../../core/points";
   import { terminalLabel } from "../../core/terminals";
-  import { deviceAddresses } from "../../core/addresses";
   import { familyBare, familyOf, freeTag, tagFamilies, tagTaken } from "../tagfamilies";
   import type { Editor } from "../editor.svelte";
   import { answerStep, clearPlantStep, plantTodo, type PlantStep } from "../../core/steps";
   import ProtocolSelect from "./ProtocolSelect.svelte";
+  import { networkMembers } from "../../core/addresses";
   import Steps, { type StepDef } from "./Steps.svelte";
   import { picked } from "../stepnext";
   import { asTag } from "../tagbox";
@@ -196,9 +196,9 @@
     {:else}
       <p class="hint">No networks yet: + Network in the Network view.</p>
     {/if}
-    {@const addrs = deviceAddresses(editor.project, plant)}
-    {#each addrs as x (x.net.id)}
-      <p class="quiet"><strong>{x.net.name}</strong>: {x.fields.length ? x.fields.map((f) => `${f.label} ${f.value}`).join(" · ") : "no address yet"} <button class="link" onclick={() => { editor.designView = "network"; editor.networkPick = x.net.id; }}>Network →</button></p>
+    <!-- The networks it's on, each a way to its page (its address on each with it till v0.9 E678, R58). -->
+    {#each (editor.project.networks ?? []).filter((n) => networkMembers(editor.project, n).some((m) => m.item.id === plant.id)) as x (x.id)}
+      <p class="quiet"><strong>{x.name}</strong> <button class="link" onclick={() => { editor.designView = "network"; editor.networkPick = x.id; }}>Network →</button></p>
     {/each}
   {:else if k === "mark"}
     <!-- Tidy rows of tiles, each its mark drawn as the sheet will draw it, its name under it (v0.9 E56). -->

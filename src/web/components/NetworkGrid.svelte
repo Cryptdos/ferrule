@@ -2,18 +2,16 @@
   /**
    * Networks as a grid (v0.9 E420, N1's board 2, ruled 23 Dec 2026 18:47, as drawn, with E419's rulings): Network's
    * *Grid*, on the one grid (`DataGrid`). One row a device on its network, grouped by network (each group headed with its
-   * protocol, kind, what it hangs off and its subnet or baud; *Network* a column again where it isn't grouped); *From*
-   * the drawing or *Design only*; a set as one row, opening to a row each; *On, at its port*; a clashing address flagged
-   * with the next free (*Use it*); *Design only* rows marked. Ctrl+C copies; a paste goes through the import's review
+   * protocol, kind and what it hangs off; *Network* a column again where it isn't grouped); *From* the drawing or *Design
+   * only*; a set as one row, opening to a row each; *On, at its port*; *Design only* rows marked (its address columns and
+   * a clashing address flagged went with v0.9 E678, R58). Ctrl+C copies; a paste goes through the import's review
    * (E422), as a network sheet; the empty row at a network's foot takes a device's tag; Ctrl+D, or *Duplicate ×n…* in
    * the head, opens Duplicate on the picked devices (E421). Each change is one undo.
    */
-  import { NET_COLS, netCell, netEditable, netGroups, netOptions, netWrongs, nextFreeWords, setNetCell, type NCol, type NRow } from "../../core/netgrid";
+  import { NET_COLS, netCell, netEditable, netGroups, netOptions, setNetCell, type NCol, type NRow } from "../../core/netgrid";
   import { addPlant } from "../../core/ops";
   import { putOnNetwork } from "../../core/network";
   import { setPlantDesign } from "../../core/design";
-  import { fieldOf } from "../../core/netgrid";
-  import { protocolFields } from "../../core/addresses";
   import { readNetworkFile } from "../../core/importnetworks";
   import { gridFootKeys } from "../keys";
   import type { Editor } from "../editor.svelte";
@@ -30,9 +28,9 @@
   }: {
     editor: Editor;
     grouped?: boolean;
-    /** Its chips (board 2): *From the drawing*, *Design only*, *Check*; none for all. */
-    filter?: "" | "drawing" | "design" | "check";
-    /** Its search: a device or an address. */
+    /** Its chips (board 2): *From the drawing*, *Design only*; none for all (*Check* went with v0.9 E678). */
+    filter?: "" | "drawing" | "design";
+    /** Its search: a device. */
     q?: string;
     folded: (key: string) => boolean;
     onfold: (key: string) => void;
@@ -47,7 +45,6 @@
   const passes = (r: NRow) => {
     if (filter === "drawing" && r.by !== "drawing" && !r.host) return false;
     if (filter === "design" && r.by !== "design") return false;
-    if (filter === "check" && !netWrongs(editor.project, r)) return false;
     const t = q.trim().toLowerCase();
     if (!t) return true;
     return NET_COLS.some((c) => netCell(editor.project, r, c.key).text.toLowerCase().includes(t));
@@ -56,15 +53,9 @@
     const cells: Record<string, GCell> = {};
     for (const c of NET_COLS) {
       const x = netCell(editor.project, r, c.key);
-      cells[c.key] = { text: x.text, ...(x.chip ? { chip: x.chip } : {}), ...(x.strong ? { strong: true } : {}), ...(x.wrong ? { wrong: { says: x.wrong.says, ...(x.wrong.meant ? { meant: x.wrong.meant, meantWord: x.wrong.meant } : {}) } } : {}) };
-      if (x.wrong?.meant) cells[c.key]!.title = nextFreeWords(editor.project, r, x.wrong.meant);
+      cells[c.key] = { text: x.text, ...(x.chip ? { chip: x.chip } : {}), ...(x.strong ? { strong: true } : {}) };
     }
-    const w = netWrongs(editor.project, r);
-    const mark = w
-      ? { level: "error" as const, n: w, title: `${w} address${w === 1 ? "" : "es"} clashing or not right` }
-      : r.by === "design" && r.kind !== "setdev"
-        ? { level: "warning" as const, n: 1, title: "In Design only: not wired on the drawing yet" }
-        : undefined;
+    const mark = r.by === "design" && r.kind !== "setdev" ? { level: "warning" as const, n: 1, title: "In Design only: not wired on the drawing yet" } : undefined;
     return { id: r.id, n, cells, ...(mark ? { mark } : {}), ...(r.kind === "set" ? { fold: { open: opened.has(r.id) } } : {}), ...(r.kind === "setdev" ? { indent: true } : {}) };
   }
   const gridGroups: GGroup[] = $derived.by(() => {
@@ -76,7 +67,8 @@
         key: g.net.id,
         ...(grouped ? { head: { label: g.label, sub: g.sub }, folded: shut } : {}),
         rows: shut ? [] : shown.map((r) => gridRow(r, ++n)),
-        empty: { hint: `+ a device on ${g.label}: type its tag, or paste rows from a spreadsheet`, cols: { tag: "a device's tag" } },
+        // Its name first (v0.9 E672): a new device named, its tag given once it's drafted; or a tag, as before.
+        empty: { hint: `+ a device on ${g.label}: type its name, or paste rows from a spreadsheet`, cols: { description: "a device's name", tag: "or its tag, once drafted" } },
       };
     });
     if (grouped) return out;
@@ -93,12 +85,8 @@
   function oncommit(row: GRow, c: string, value: string): string | void {
     const r = nrow(row);
     const was = netCell(editor.project, r, c as NCol);
-    if (value.trim() === was.text && !was.wrong) return;
+    if (value.trim() === was.text) return;
     if (editor.apply((p) => setNetCell(p, r, c as NCol, value))) return r.id;
-  }
-  function onuse(row: GRow, c: string, meant: string) {
-    const r = nrow(row);
-    editor.apply((p) => setNetCell(p, r, c as NCol, meant));
   }
   /**
    * The empty row at a network's foot (board 2): a tag typed puts that plant on it (in Design, till it's wired); a tag
@@ -112,7 +100,20 @@
   }
   function onempty(g: GGroup, c: string, value: string): string | void {
     const net = editor.project.networks?.find((n) => n.id === g.key);
-    if (!net || c !== "tag") return;
+    if (!net || (c !== "tag" && c !== "description")) return;
+    // By its name (v0.9 E672): a new device named, its tag given once it's drafted.
+    if (c === "description") {
+      const name = value.trim();
+      if (!name) return;
+      let made = "";
+      const ok = editor.apply((p) => {
+        const it = addPlant(p, "", name);
+        setPlantDesign(p, it.id, { connects: "comms", protocol: net.protocol, network: net.id });
+        made = it.id;
+      });
+      if (ok && made) return `${net.id}|m:${made}`;
+      return;
+    }
     const tag = value.trim().toUpperCase();
     let id = "";
     const ok = editor.apply((p) => {
@@ -142,7 +143,6 @@
     if (!net) return;
     const shown = cols.map((c) => c.key);
     const from = Math.max(0, shown.indexOf(at.col as NCol));
-    const addrCol = (["ip", "unit"] as NCol[]).find((c) => fieldOf(net, c)?.key === protocolFields(net.protocol).device.find((f) => f.unique === "network")?.key);
     const q = (s: string) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
     const lines = text
       .split(/\r?\n/)
@@ -154,10 +154,10 @@
           const c = shown[from + k];
           if (c) v[c] = x.trim();
         });
-        return [v.network || net.name, v.tag ?? "", v.description ?? "", addrCol ? (v[addrCol] ?? "") : ""].map(q).join(",");
+        return [v.network || net.name, v.tag ?? "", v.description ?? ""].map(q).join(",");
       });
     if (!lines.length) return;
-    paste = { read: readNetworkFile(["Network,Tag,Description,Address", ...lines].join("\n")), where: net.name };
+    paste = { read: readNetworkFile(["Network,Tag,Description", ...lines].join("\n")), where: net.name };
   }
   function onduplicate(rows: GRow[]) {
     // Duplicate ×n on the picked devices (v0.9 E421): a set's rows aren't plant, and the port's owner isn't copied.
@@ -180,7 +180,6 @@
   {choices}
   {oncommit}
   {onempty}
-  {onuse}
   {onfold}
   {onrowfold}
   {onpaste}

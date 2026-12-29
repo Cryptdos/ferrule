@@ -46,7 +46,8 @@ describe("E278: Duplicate, Save as template and Delete, once, on the heading", (
   test("in that order, for one plant and for several", () => {
     const m = markup(page);
     // One plant's head, and several's: the one Picked page's head since v0.9 E383.
-    const heads = [m.split(/<div class="phead"[^>]*>/)[1]!, m.slice(m.indexOf("<PickedHead"), m.indexOf("</PickedHead>"))];
+    // A plant's head is the page's second since v0.9 E676: network equipment's page comes first, set up in Network.
+    const heads = [m.slice(m.indexOf("{:else if plant}")).split(/<div class="phead"[^>]*>/)[1]!, m.slice(m.indexOf("<PickedHead"), m.indexOf("</PickedHead>"))];
     for (const h of heads) {
       const a = h.indexOf(">Duplicate ×n…</button>");
       const b = h.indexOf(">Save as template…</button>");

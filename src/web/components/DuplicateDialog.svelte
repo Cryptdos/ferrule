@@ -10,7 +10,7 @@
   import { plantLabel } from "../../core/ops";
   import { tagTyping } from "../../core/tagform";
   import { alongside, firstRange, joinParts, lettered, rangeRows, tagParts, type RangeRow, type TagRange } from "../../core/tagranges";
-  import { addressCopies, copiesAsSet, copyChecks, copyFields, copyValue, netOfCopy, pastRange, widenSubnet, type CopyField } from "../../core/netcopies";
+  import { copiesAsSet, copiesOnNetwork, netOfCopy } from "../../core/netcopies";
   import type { Editor } from "../editor.svelte";
   import Icon from "./Icon.svelte";
   import Modal from "./Modal.svelte";
@@ -233,28 +233,22 @@
   const isEditing = (c: Copy) => !!editing && editing.range === c.range && editing.key === c.key && editing.j === c.j;
 
   /**
-   * On its network (v0.9 E421): copying a device on a network, its addresses count on (its IP, its device instance, its
-   * protocol's own address, its device name: *Room controller {n}*), and the copies are kept *each on its own* or as *a
-   * set*, one row on its network opening to a row each. Shown for one plant picked that's on a network.
+   * On its network (v0.9 E421): copying a device on a network, the copies are kept *each on its own* or as *a set*, one
+   * row on its network opening to a row each, counting their tags alone (v0.9 E678: their addresses counted on, checked
+   * and widened went, as on the network board). Shown for one plant picked that's on a network.
    */
   const netPlant = $derived(rows.length === 1 ? rows[0] : undefined);
   const net = $derived(netOfCopy(editor.project, netPlant));
   let keepAs: "each" | "set" = $state("each");
-  let nfields: CopyField[] = $state([]);
-  let fieldsFor = "";
+  let keptFor = "";
   $effect(() => {
     const k = `${netPlant?.id ?? ""}|${net?.id ?? ""}`;
     untrack(() => {
-      if (k === fieldsFor) return;
-      fieldsFor = k;
-      nfields = net && netPlant ? copyFields(editor.project, net, netPlant) : [];
+      if (k === keptFor) return;
+      keptFor = k;
       keepAs = "each";
     });
   });
-  const checks = $derived(net && !blank ? copyChecks(editor.project, net, nfields, toMake.length) : []);
-  const past = $derived(net && !blank ? pastRange(net, nfields, toMake.length) : undefined);
-  const flagged = $derived(checks.filter((c) => c.length).length);
-  const copyIndex = (c: Copy) => toMake.indexOf(c);
 
   /** *Put copies in:* (v0.9 E302): to start, the original's system; another picked, or one made here, with the copies. */
   const systems = $derived(editor.project.systems ?? []);
@@ -273,8 +267,7 @@
       const n = net;
       const pl = netPlant;
       const tags = toMake.map((c) => c.tag);
-      const fs = $state.snapshot(nfields) as CopyField[];
-      if (!editor.apply((p) => void copiesAsSet(p, p.networks!.find((x) => x.id === n.id)!, p.plant.find((x) => x.id === pl.id)!, tags, fs))) return;
+      if (!editor.apply((p) => void copiesAsSet(p, p.networks!.find((x) => x.id === n.id)!, p.plant.find((x) => x.id === pl.id)!, tags))) return;
       editor.flash(`A set of ${tags.length} on ${n.name}: one row, opening to a row each`);
       onclose();
       return;
@@ -286,8 +279,8 @@
         : duplicateAsTagged(p, rows.map((x) => x.id), toMake.map((c) => [c.tag, ...c.others.map((o) => (o.taken ? "" : o.tag))]));
       ids = r.plant.map((x) => x.id);
       untagged = r.untagged;
-      // Each on its own (v0.9 E421): its addresses counted on, copy by copy.
-      if (net && netPlant && !blank) addressCopies(p, p.networks!.find((x) => x.id === net.id)!, ids, $state.snapshot(nfields) as CopyField[]);
+      // Each on its own (v0.9 E421): none of its original's addresses on the network (v0.9 E678).
+      if (net && netPlant && !blank) copiesOnNetwork(p, p.networks!.find((x) => x.id === net.id)!, ids);
       if (blank) {
         if (into !== undefined) for (const id of ids) setPlantDesign(p, id, { system: into });
       } else
@@ -397,21 +390,12 @@
           <div><button onclick={addRange} title="Another range, starting as this one">+ Range</button></div>
         {/if}
         {#if net && netPlant && !blank}
-          <!-- On its network (v0.9 E421): how the copies are kept, and their addresses counting on. -->
+          <!-- On its network (v0.9 E421): how the copies are kept, their tags alone (v0.9 E678). -->
           <div class="k">On {net.name}{net.protocol ? ` · ${net.protocol}` : ""}</div>
           <div class="pt-chips" role="radiogroup" aria-label="How the copies are kept">
             <button class="pt-chip" class:on={keepAs === "each"} role="radio" aria-checked={keepAs === "each"} onclick={() => (keepAs = "each")} title="Each copy a plant of its own, on the network">Each on its own</button>
             <button class="pt-chip" class:on={keepAs === "set"} role="radio" aria-checked={keepAs === "set"} onclick={() => (keepAs = "set")} title="One row on its network, opening to a row each: no plant made for each">A set</button>
           </div>
-          <div class="nfields">
-            {#each nfields as f, i (f.key)}
-              <label>{f.label} from <input value={f.from} placeholder={f.kind === "text" ? "Room controller {n}" : ""} oninput={(e) => (nfields[i] = { ...f, from: e.currentTarget.value.trim() })} /></label>
-              {#if f.kind !== "text"}<label class="by">by <input class="short" type="number" min="1" value={f.step} oninput={(e) => (nfields[i] = { ...f, step: Math.max(1, Math.floor(Number(e.currentTarget.value)) || 1) })} /></label>{:else}<span class="hint">{"{n}"} counts from 1</span>{/if}
-            {/each}
-          </div>
-          {#if past}
-            <p class="warnline">{past.said}.{#if past.widen}{" "}<button class="small" onclick={() => editor.apply((p) => widenSubnet(p, net.id, past.widen!))}>Widen it to /{past.widen}</button>{/if} Or start lower.</p>
-          {/if}
         {/if}
         {#if blank}
           <div class="k">Put copies in</div>
@@ -454,11 +438,6 @@
                     {:else}
                       <span class="tag">{c.tag}</span>
                     {/if}
-                    {#if net && netPlant && c.state === "make" && copyIndex(c) >= 0}
-                      {@const k = copyIndex(c)}
-                      <span class="addr">{nfields.map((f) => copyValue(f, k)).filter(Boolean).join(" · ")}</span>
-                      {#if checks[k]?.length}<span class="taken" title={checks[k]!.join("; ")}>{checks[k]![0]}</span>{/if}
-                    {/if}
                     {#each c.others as o, k (k)}<span class="other" class:taken={o.taken} title={o.taken ? "Taken: left empty" : !o.tag ? "Can't follow the first's: left empty" : ""}>{o.tag || "—"}</span>{/each}
                     <span class="note">{c.state === "taken" ? "already in the project · skipped" : c.state === "listed" ? "listed above · skipped" : ""}</span>
                     {#if !isEditing(c)}
@@ -481,7 +460,7 @@
   </div>
   {#if rows.length}
     <div class="foot">
-      <span class="said">{footSaid}{#if flagged}{" · "}<span class="warn">{flagged} with an address taken</span>{/if}{#if tooMany}{" · "}<span class="warn">200 at most at once</span>{/if}</span>
+      <span class="said">{footSaid}{#if tooMany}{" · "}<span class="warn">200 at most at once</span>{/if}</span>
       <button onclick={onclose}>Cancel</button>
       {#if net && netPlant && keepAs === "set" && !blank}
         <button class="primary" disabled={!made || tooMany} title={!made ? "Nothing to make: every copy is skipped or dropped" : ""} onclick={go}>Create a set of {made}</button>
@@ -493,39 +472,6 @@
 </Modal>
 
 <style>
-  /* On its network (v0.9 E421): its fields counting on, each copy's addresses beside its tag. */
-  .nfields {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 4px 8px;
-    align-items: center;
-    font-size: 12px;
-  }
-  .nfields label {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .nfields input {
-    flex: 1;
-    min-width: 0;
-  }
-  .nfields .by input {
-    width: 4em;
-  }
-  .warnline {
-    margin: 0;
-    font-size: 12px;
-    color: var(--warn);
-  }
-  .addr {
-    font-size: 12px;
-    color: var(--text-2);
-  }
-  .taken {
-    font-size: 12px;
-    color: var(--warn);
-  }
   .putin {
     display: flex;
     align-items: center;

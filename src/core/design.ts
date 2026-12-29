@@ -463,6 +463,18 @@ export function systemGroups(project: Project): { name: string; plant: PlantItem
   return out;
 }
 
+/**
+ * Design's list's groups (v0.9 E676, as drafted, ruled 28 Dec 2026, 20:53; turning round in part v0.8 E324): the
+ * systems' as `systemGroups` has them, with network equipment under a group of its own, *Network equipment*, after
+ * *Panel*, so it's found by the list's search and its page opens as any part's. Its set-up stays the Network view's.
+ */
+export function designGroups(project: Project): { name: string; plant: PlantItem[]; panel?: true; equipment?: true }[] {
+  const out: { name: string; plant: PlantItem[]; panel?: true; equipment?: true }[] = systemGroups(project);
+  const eq = fieldPlant(project).filter((p) => !!p.equipment);
+  if (eq.length) out.splice(out[0]?.panel ? 1 : 0, 0, { name: "Network equipment", plant: eq, equipment: true });
+  return out;
+}
+
 /** Add a system, named or the next free "System n"; returns its name. */
 export function addSystem(project: Project, name = ""): string {
   const list = project.systems ?? [];

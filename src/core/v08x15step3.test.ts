@@ -23,14 +23,15 @@ describe("E335: more short codes", () => {
     p.revisions.push({ rev: "B", date: "13/12/2026", drawnBy: "CD", description: "Fields added", status: "Provisional", clouds: [] });
     expect(resolveFields("{rev} {rev:date} {rev:by} {rev:description}", p)).toBe("B 13/12/2026 CD Fields added");
   });
-  test("a plant's places, device, and network and address; its places follow a renumber of sheets", () => {
+  test("a plant's places, device, and networks; its places follow a renumber of sheets", () => {
     const { project: p, plant } = ks();
     const gw = plant.mbusGateway!;
     const places = resolveFields(`{plant:${gw.id}.places}`, p);
     // Its tag and its places together (v0.8 E343): *U18-60 (18-60)*.
     expect(places).toMatch(/^\S+ \(\d+-\d+\)$/);
     expect(resolveFields(`{plant:${gw.id}.device}`, p)).toBe("Maker A GW-MB");
-    expect(resolveFields(`{plant:${gw.id}.network}`, p)).toContain("LAN through a switch · 192.168.30.12");
+    // The networks it's on by name alone: its address on each with it till v0.9 E678 (R58).
+    expect(resolveFields(`{plant:${gw.id}.network}`, p)).toBe("LAN through a switch, M-Bus from the gateway");
     // Its sheet moved: the places say where it is now.
     const at = p.pages.findIndex((pg) => pg.elements.some((e) => e.params.plant === gw.id));
     const [pg] = p.pages.splice(at, 1);

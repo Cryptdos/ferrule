@@ -134,6 +134,14 @@ export class Editor {
     this.networkPick = netId;
     this.networkRow = plantId;
   }
+  /** A piece of network equipment for the Network view to pick (v0.9 E676), as it opens. Not saved. */
+  networkEquip: string = $state("");
+  /** *Set it up in Network* (v0.9 E676): Design's Network view with a piece of network equipment picked. */
+  goToEquipment(id: string): void {
+    this.mode = "design";
+    this.designView = "network";
+    this.networkEquip = id;
+  }
   /**
    * A plant being set up (v0.8 E348, *New plant*): where it's to go, and, once *Start from* is answered, the plant made
    * for it. The list leaves it out until *Done*; ✕ throws it away. Not saved.

@@ -12,7 +12,7 @@
    */
   import { held } from "../keys";
   import { dismiss } from "../dismiss";
-  import { addSystem, goesTo, movePlantToSystem, needsChannel, notDrawn, placePlant, placeSystem, pointType, renameSystem, systemGroups } from "../../core/design";
+  import { addSystem, goesTo, movePlantToSystem, needsChannel, notDrawn, placePlant, placeSystem, pointType, renameSystem, designGroups } from "../../core/design";
   import { isPowerForm } from "../../core/points";
   import { plantFlags } from "../checkdots";
   import { itemMarks } from "../pointstatus";
@@ -97,15 +97,16 @@
     prefs = { ...prefs, sort: by, desc: prefs.sort === by ? !prefs.desc : false };
     savePrefs();
   }
-  const groups = $derived(systemGroups(editor.project).map((g) => ({ ...g, shown: sortPlant(editor.project, g.plant.filter(passes), prefs.sort, prefs.desc) })));
+  // Network equipment a group of its own after Panel (v0.9 E676), found by the search; never the grid's (its set-up is Network's).
+  const groups = $derived(designGroups(editor.project).map((g) => ({ ...g, shown: sortPlant(editor.project, g.plant.filter(passes), prefs.sort, prefs.desc) })));
   /**
    * The grid's groups (v0.9 E419): grouped by system, each the list's group keyed as the list folds it; not grouped,
    * one of every plant shown, in the order picked.
    */
   const gridGroups = $derived(
     prefs.group
-      ? groups.map((g) => ({ key: g.panel ? PANEL_GROUP : g.name, label: g.panel ? "Panel" : g.name || "No system", system: g.panel ? PANEL_GROUP : g.name, plant: g.shown }))
-      : [{ key: "", label: "", system: "", plant: sortPlant(editor.project, groups.flatMap((g) => g.plant).filter(passes), prefs.sort, prefs.desc) }],
+      ? groups.filter((g) => !g.equipment).map((g) => ({ key: g.panel ? PANEL_GROUP : g.name, label: g.panel ? "Panel" : g.name || "No system", system: g.panel ? PANEL_GROUP : g.name, plant: g.shown }))
+      : [{ key: "", label: "", system: "", plant: sortPlant(editor.project, groups.filter((g) => !g.equipment).flatMap((g) => g.plant).filter(passes), prefs.sort, prefs.desc) }],
   );
   /** The grid's columns shown: *Tag* always; *System* only where it isn't grouped by, as its value heads each group. */
   const gridCols = $derived(prefs.cols.filter((c) => !(c === "system" && prefs.group)));
@@ -132,7 +133,7 @@
   /** The last one ticked or picked (v0.9 E325): a Shift and a click ticks from it. */
   let anchor = "";
   /** The rows as they're shown, top to bottom, folded groups' left out: a range is read along them. */
-  const shownIds = $derived(groups.flatMap((g) => (folded(g.panel ? "\u0000panel" : g.name) ? [] : g.shown.map((p) => p.id))));
+  const shownIds = $derived(groups.flatMap((g) => (folded(keyOf(g)) ? [] : g.shown.map((p) => p.id))));
   function tick(id: string) {
     const cur = editor.designPick.plant;
     editor.designPick = { plant: cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id] };
@@ -184,6 +185,8 @@
   let over = $state("");
   const drop = () => ((dragging = null), (over = ""));
   function startPlant(e: DragEvent, id: string) {
+    // Network equipment isn't a system's (v0.9 E676): its row isn't dragged.
+    if (editor.project.plant.find((x) => x.id === id)?.equipment) return e.preventDefault();
     const picked = editor.designPick.plant;
     dragging = { plant: picked.includes(id) ? [...picked] : [id] };
     e.dataTransfer?.setData("text/plain", "plant");
@@ -195,8 +198,11 @@
     if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
   }
   type Group = (typeof groups)[number];
-  const keyOf = (g: Group) => (g.panel ? "\u0000panel" : g.name);
+  function keyOf(g: { name: string; panel?: true; equipment?: true }) {
+    return g.equipment ? "\u0000equipment" : g.panel ? "\u0000panel" : g.name;
+  }
   function overHead(e: DragEvent, g: Group) {
+    if (g.equipment) return;
     if (dragging?.plant && !g.panel) {
       e.preventDefault();
       over = keyOf(g);
@@ -209,12 +215,13 @@
     e.preventDefault();
     const d = dragging;
     drop();
+    if (g.equipment) return;
     if (d?.plant && !g.panel) editor.apply((p) => movePlantToSystem(p, d.plant!, g.name));
     else if (d?.system && !g.panel && g.name !== d.system) editor.apply((p) => placeSystem(p, d.system!, g.name || null));
   }
   const inPanel = (id: string) => !!editor.project.plant.find((x) => x.id === id)?.inPanel;
   function overRow(e: DragEvent, id: string, g: Group) {
-    if (!dragging?.plant || dragging.plant.includes(id) || dragging.plant.some((x) => inPanel(x) !== !!g.panel)) return;
+    if (!dragging?.plant || g.equipment || dragging.plant.includes(id) || dragging.plant.some((x) => inPanel(x) !== !!g.panel)) return;
     e.preventDefault();
     e.stopPropagation();
     over = id;
@@ -274,7 +281,7 @@
         editor.flash(`Filter cleared to show ${plantLabel(it)}`);
       }
       const g = one ? groups.find((x) => x.plant.some((p) => p.id === one)) : pick.system ? groups.find((x) => x.name === pick.system && !x.panel) : undefined;
-      const gk = g ? (g.panel ? "\u0000panel" : g.name) : "";
+      const gk = g ? keyOf(g) : "";
       if (g && one && folded(gk)) fold(gk);
       void settled().then(() => revealPicked(scrollBox));
     });
@@ -288,10 +295,10 @@
     groups.map((g) => ({
       key: keyOf(g),
       tickable: true,
-      picked: !!g.name && !g.panel && editor.designPick.system === g.name,
-      draggable: !!g.name && !g.panel,
+      picked: !!g.name && !g.panel && !g.equipment && editor.designPick.system === g.name,
+      draggable: !!g.name && !g.panel && !g.equipment,
       tickTitle: "Tick every plant in the group",
-      tickLabel: `Tick every plant in ${g.panel ? "Panel" : g.name || "No system"}`,
+      tickLabel: `Tick every plant in ${g.equipment ? "Network equipment" : g.panel ? "Panel" : g.name || "No system"}`,
       rows: g.shown.map((p) => {
         const still = left(p);
         const on = editor.designPick.plant.includes(p.id);
@@ -318,7 +325,7 @@
     startRow: (e, r) => startPlant(e, r.key),
     startHead: (e, lg) => {
       const g = groupOf.get(lg.key);
-      if (g?.name && !g.panel) startSystem(e, g.name);
+      if (g?.name && !g.panel && !g.equipment) startSystem(e, g.name);
     },
     end: drop,
     overRow: (e, r, lg) => overRow(e, r.key, groupOf.get(lg.key)!),
@@ -413,14 +420,14 @@
   {/snippet}
   {#snippet ghead(lg: ListGroup)}
     {@const g = groupOf.get(lg.key)!}
-    {@const named = !!g.name && !g.panel}
+    {@const named = !!g.name && !g.panel && !g.equipment}
     {#if named && renaming === g.name}
       <!-- svelte-ignore a11y_autofocus -->
       <input class="rename" value={g.name} autofocus onkeydown={(e) => (e.key === "Enter" ? rename(g.name, e.currentTarget.value) : e.key === "Escape" ? (renaming = "") : null)} onblur={(e) => rename(g.name, e.currentTarget.value)} />
     {:else if named}
       <button class="gname" onclick={() => (editor.designPick = { plant: [], system: g.name })}>{g.name}</button>
     {:else}
-      <span class="gname none">{g.panel ? "Panel" : "No system"}</span>
+      <span class="gname none">{g.equipment ? "Network equipment" : g.panel ? "Panel" : "No system"}</span>
     {/if}
     <span class="n">{g.plant.filter((x) => x.id !== settingUp).length}</span>
     {#if named}
@@ -443,7 +450,7 @@
   {/snippet}
   {#snippet gfoot(lg: ListGroup)}
     {@const g = groupOf.get(lg.key)!}
-    {#if !!g.name && !g.panel && !g.plant.length}<p class="hint pad">Empty: its menu's <em>New plant in it</em> adds one.</p>{/if}
+    {#if !!g.name && !g.panel && !g.equipment && !g.plant.length}<p class="hint pad">Empty: its menu's <em>New plant in it</em> adds one.</p>{/if}
   {/snippet}
 </DesignList>
 

@@ -27,7 +27,8 @@ describe("v0.9 E599: a mark's hover, a line a thing", () => {
     expect(status).toContain("const said = leftSaid(s.names, `${plantLabel(p)} ${q.name}`);");
     expect(src("components/DesignTable.svelte")).toContain("{@const mk = setUpMark(left.names, sf, `${plantLabel(p)} ${pt.name}`)}");
     expect(src("components/PointFly.svelte")).toContain("setUpMark(steps.names, setUpFlag(editor.findings, plant.id, point.name), `${plantLabel(plant)} ${point.name}`)");
-    expect(src("components/NetworkView.svelte")).toContain("[leftSaid(left, n.name)]");
+    // A network marks nothing left to set since v0.9 E637: its mark is Check's alone, with no line of its own.
+    expect(src("components/NetworkView.svelte")).not.toContain("leftSaid(");
     expect(src("components/DevicesWindow.svelte")).toContain("[leftSaid(unset.map((c) => c.label), l.name)]");
   });
 });

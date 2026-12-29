@@ -1,9 +1,9 @@
 /** v0.8.x12 step 1: sets on a network, in the Network view and the address table (E295; sets on the network itself since v0.8.x13, E299, E302). */
 import { describe, expect, test } from "bun:test";
-import { addressChecks, fillDown, networkSchedule } from "./addresses";
+import { networkSideChecks, networkSchedule } from "./addresses";
 import { FORMAT_VERSION, newProject, type Project } from "./model";
 import { addNetwork, updateNetwork } from "./network";
-import { addNetSet, addressAt, moveNetSet, netSetDevices, removeNetSet, setAddresses, setNetSetAddress, setTags, setsCount, tagAt, updateNetSet } from "./runs";
+import { addNetSet, addressAt, moveNetSet, netSetDevices, removeNetSet, setNetSetAddress, setTags, setsCount, tagAt, updateNetSet } from "./runs";
 import { parseProject } from "./validate";
 
 function bus(protocol = "Modbus RTU") {
@@ -35,7 +35,7 @@ describe("E295: sets on a network", () => {
     expect(ds[16]!.tag).toBe("VAV-S-017");
     expect(ds[16]!.address.unit).toBe("26");
     expect(setTags(set)).toBe("VAV-S-001 to VAV-S-017");
-    expect(setAddresses(net, set)).toBe("unit 10 to 26");
+    // Its addresses as a line (*unit 10 to 26*) till v0.9 E678 (R58): held in the file, shown nowhere.
     expect(p.plant.length).toBe(0);
     // A second set goes on from the first.
     const s2 = addNetSet(p, net.id, { count: 15 });
@@ -76,13 +76,7 @@ describe("E295: sets on a network", () => {
     updateNetSet(p, net.id, a.id, { count: 2 });
     expect(a.over).toBeUndefined();
   });
-  test("Fill down counts on through a run's picked rows", () => {
-    const { p, net } = bus();
-    const a = addNetSet(p, net.id, { ...dev, count: 3, tagFrom: "A-1" });
-    setNetSetAddress(p, net.id, `${a.id}#0`, "unit", "20");
-    fillDown(p, net.id, [`${a.id}#0`, `${a.id}#1`, `${a.id}#2`], "unit");
-    expect(netSetDevices(p, net).map((d) => d.address.unit)).toEqual(["20", "21", "22"]);
-  });
+  // Fill down through a run's picked rows went with the address table (v0.9 E678, R58).
   test("a set removed: its devices go; the last gone, the network has none", () => {
     const { p, net } = bus();
     const a = addNetSet(p, net.id, { ...dev, count: 2, tagFrom: "A-1" });
@@ -93,21 +87,15 @@ describe("E295: sets on a network", () => {
 });
 
 describe("E295: Check and the schedule", () => {
-  test("a clash with another set, one out of range, and none yet", () => {
+  // A clash, one out of range, none yet and one used elsewhere were Check's till v0.9 E678 (R58): kept in the file.
+  test("a set's addresses, clashing, out of range, none yet or used elsewhere, said nothing of", () => {
     const { p, net } = bus();
+    net.usedElsewhere = "1 to 10";
     addNetSet(p, net.id, { ...dev, count: 3, tagFrom: "A-1", firstAddress: "246" });
     addNetSet(p, net.id, { ...dev, count: 2, tagFrom: "B-1", firstAddress: "247" });
     addNetSet(p, net.id, { ...dev, count: 2, tagFrom: "C-1", firstAddress: "" });
-    const said = addressChecks(p, () => undefined).map((f) => f.message);
-    expect(said.some((m) => /A-2 and B-1 have the same unit id on .*, 247/.test(m))).toBe(true);
-    expect(said.some((m) => /A-3 on .*: Unit id 248 is outside 1 to 247/.test(m))).toBe(true);
-    expect(said.some((m) => /^2 devices have no address yet/.test(m))).toBe(true);
-  });
-  test("used elsewhere on the job", () => {
-    const { p, net } = bus();
-    net.usedElsewhere = "1 to 10";
-    addNetSet(p, net.id, { ...dev, count: 2, tagFrom: "A-1", firstAddress: "9" });
-    expect(addressChecks(p, () => undefined).some((f) => /A-1's unit id 9 is used elsewhere/.test(f.message))).toBe(true);
+    addNetSet(p, net.id, { ...dev, count: 2, tagFrom: "D-1", firstAddress: "9" });
+    expect(networkSideChecks(p, () => undefined)).toEqual([]);
   });
   test("the network schedule has a line a set", () => {
     const { p, net } = bus();
@@ -116,7 +104,8 @@ describe("E295: Check and the schedule", () => {
     expect(rows.length).toBe(1);
     expect(rows[0]!.device).toBe("VAV-S-001 to VAV-S-017");
     expect(rows[0]!.description).toBe("17 × VAV controller · South");
-    expect(rows[0]!.fields["Unit id"]).toBe("unit 10 to 26");
+    // Its *Unit id* column, *unit 10 to 26*, till v0.9 E678 (R58).
+    expect(rows[0]).not.toHaveProperty("fields");
   });
 });
 

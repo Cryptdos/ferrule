@@ -9,11 +9,12 @@
 import { PROTOCOLS, newId, type NetPortKind, type Network, type Page, type PlantItem, type Project, plantLabel } from "./model";
 import { OpError, addElement, addLayoutSheet, ethernetGroups, getPlant, portGroups } from "./ops";
 import type { NetworkData, NetworkRun } from "./networkdraw";
-import { addressText, settingsText, type DeviceComms } from "./addresses";
+import type { DeviceComms } from "./addresses";
 import { controllerTag } from "./modules";
 import { requireSymbol } from "./symbols";
-import { dropOrphanBlocks, setAddresses, setGroups, setTags, syncSetBlocks, type SetGroup } from "./runs";
+import { dropOrphanBlocks, setGroups, setTags, syncSetBlocks, type SetGroup } from "./runs";
 import { elementTexts } from "./tags";
+import { portGroupOf, upstreamOf, upstreamRefusal, upstreamTakes } from "./equipment";
 
 const tagOf = (p: PlantItem) => plantLabel(p);
 
@@ -258,14 +259,29 @@ export function protocolsFor(kind: "lan" | "bus"): string[] {
   return PROTOCOLS.filter((p) => kindsFor(p).includes(kind));
 }
 
-/** Add a network: "LAN 1", "Bus 1"… with its kind and protocol (a kind its protocol can't be is its protocol's, v0.9 E53). */
+/**
+ * A network's protocol as the network side says it (v0.9 E636): the site's LAN has none of its own, the site giving
+ * Ethernet; a LAN with none is plain Ethernet, its devices speaking what they speak; a bus with none says nothing.
+ */
+export function protocolWords(net: Pick<Network, "kind" | "protocol" | "sitsOn">): string {
+  return net.kind === "lan" && (net.sitsOn || !net.protocol) ? "plain Ethernet" : net.protocol;
+}
+/** A network's *Protocol* answered (v0.9 E636): *None* is an answer, a LAN's *None: plain Ethernet*. */
+export const protocolAnswer = (net: Pick<Network, "kind" | "protocol">): string => net.protocol || (net.kind === "lan" ? "None: plain Ethernet" : "None");
+/** Whether a network has a *Protocol* to set (v0.9 E636): the site's LAN hasn't, the site giving plain Ethernet. */
+export const asksProtocol = (net: Pick<Network, "kind" | "sitsOn">): boolean => !(net.kind === "lan" && net.sitsOn);
+
+/**
+ * Add a network: "LAN 1", "Bus 1"… with its kind and protocol (a kind its protocol can't be is its protocol's, v0.9 E53).
+ * A LAN with none given starts plain Ethernet, *None* (v0.9 E636: BACnet/IP before it); a bus Modbus RTU.
+ */
 export function addNetwork(project: Project, kind: "lan" | "bus" = "lan", protocol = ""): Network {
   const list = project.networks ?? [];
   const base = kind === "lan" ? "LAN" : "Bus";
   let i = 1;
   while (list.some((n) => n.name === `${base} ${i}`)) i++;
   const name = `${base} ${i}`;
-  const proto = protocol || (kind === "lan" ? "BACnet/IP" : "Modbus RTU");
+  const proto = protocol || (kind === "lan" ? "" : "Modbus RTU");
   const n: Network = { id: newId("net"), name, protocol: proto, kind: kindsFor(proto).includes(kind) ? kind : kindsFor(proto)[0]! };
   project.networks = [...list, n];
   return n;
@@ -318,10 +334,14 @@ export function updateNetwork(project: Project, id: string, patch: Partial<Omit<
     // Its sets' blocks follow (v0.8 E295): a LAN's has one Ethernet port and no return.
     syncSetBlocks(project);
   }
-  // *The controller sits on this* (v0.8 E323): one network at most; ticking one unticks the rest.
+  // *The controller sits on this* (v0.8 E323): one network at most; ticking one unticks the rest. The site's LAN has no
+  // protocol of its own (v0.9 E636): the site gives plain Ethernet, so ticked on a LAN its protocol goes.
   if (patch.sitsOn !== undefined) {
     for (const x of project.networks ?? []) delete x.sitsOn;
-    if (patch.sitsOn) n.sitsOn = true;
+    if (patch.sitsOn) {
+      n.sitsOn = true;
+      if (n.kind === "lan") n.protocol = "";
+    }
   }
   if (patch.beyond !== undefined) {
     const v = patch.beyond.trim();
@@ -414,9 +434,12 @@ export function putOnNetwork(project: Project, ids: string[], net: string): void
       delete it.network;
       continue;
     }
+    const n = project.networks!.find((x) => x.id === net)!;
+    // A converter with an upstream interface sits on a network by it alone (v0.9 E663).
+    const why = it.equipment ? upstreamRefusal(it, n) : "";
+    if (why) throw new OpError(why);
     it.network = net;
     if (!it.connects) it.connects = "comms";
-    const n = project.networks!.find((x) => x.id === net)!;
     if (!it.protocol && n.protocol) it.protocol = n.protocol;
   }
 }
@@ -427,6 +450,8 @@ export function portKindsFor(net: Network): NetPortKind[] {
   if (net.protocol === "M-Bus") return ["mbus"];
   // A lighting loop (v0.8 E330) leaves a DALI port.
   if (net.protocol === "DALI") return ["dali"];
+  // A KNX twisted-pair line leaves a KNX port (v0.9 E662's *KNX TP*).
+  if (net.protocol === "KNX") return ["knx"];
   return ["rs485", "rs232"];
 }
 
@@ -444,6 +469,9 @@ function canGoOn(project: Project, item: PlantItem, net: Network, commsOf: (item
     if (item.equipment === "patch") return false;
     const kinds = portKindsFor(net);
     const leaving = new Set((project.networks ?? []).filter((n) => n.port?.plant === item.id).map((n) => n.port!.group));
+    // With an upstream interface (v0.9 E663) it sits on a network by that one alone, its others for networks off it.
+    const up = upstreamOf(item);
+    if (up) return kinds.includes(up.kind) && !(leaving.has(portGroupOf(up)) && upstreamTakes(item, portGroupOf(up)));
     let free = (item.ports ?? []).filter((p) => kinds.includes(p.kind) && !leaving.has(p.name)).length;
     // On another network of the same kind: one of those ports is that one's.
     const on = item.network ? project.networks?.find((n) => n.id === item.network) : undefined;
@@ -483,6 +511,136 @@ export function portName(project: Project, net: Network): string {
   return tag === host ? net.port.group : `${tag} ${net.port.group}`;
 }
 
+/**
+ * What the network side calls a box or a device (v0.9 E672): its name, as network work starts before tags do; the
+ * controller by its own name, else *Controller*; a tag standing in only where there's no description.
+ */
+export function netName(project: Project, it: PlantItem): string {
+  if (it.module) {
+    const c = (project.controllers ?? []).find((x) => x.slots.some((sl) => sl.module === it.id));
+    return c?.description?.trim() || "Controller";
+  }
+  return it.description?.trim() || plantLabel(it);
+}
+/** Its tag once it's given (v0.9 E672): tags come when it's drafted, and may never; none, "". */
+export const givenTag = (it: PlantItem): string => {
+  const t = it.module ? "" : plantLabel(it);
+  return t && !t.endsWith("?") ? t : "";
+};
+/** Its name, its tag after it once given (v0.9 E672): *Gateway, BACnet/IP · GW-01*. */
+export function netNamed(project: Project, it: PlantItem): string {
+  const name = netName(project, it);
+  const tag = givenTag(it);
+  return tag && tag !== name ? `${name} · ${tag}` : name;
+}
+
+/** Whether the drawing has picked a network's port (v0.9 E675): its port wired. */
+export const portDrawn = (project: Project, net: Network): boolean => !!net.port && networkChain(project, net).drawn;
+
+/** An interface's kind in words (v0.9 E675): *Ethernet*, *RS-485*, *M-Bus*. */
+const KIND_WORDS: Record<string, string> = { ethernet: "Ethernet", fibre: "Fibre", rs485: "RS-485", rs232: "RS-232", mbus: "M-Bus", pulse: "Pulse", dali: "DALI", knx: "KNX TP" };
+
+/**
+ * The port a network leaves from, as the network side shows it (v0.9 E675): the drawing picks which, so till its port
+ * is wired it's its kind (*Ethernet*, *RS-485*), the box's ports counted, not mapped; wired, the port drawn.
+ */
+export function portShown(project: Project, net: Network): string {
+  if (!net.port) return "";
+  if (portDrawn(project, net)) return net.port.group;
+  const it = project.plant.find((x) => x.id === net.port!.plant);
+  const k = it?.equipment ? (it.ports ?? []).find((x) => x.name === net.port!.group)?.kind : undefined;
+  if (k) return KIND_WORDS[k] ?? k;
+  if (it && ethernetGroups(it).includes(net.port.group)) return "Ethernet";
+  return /232/.test(net.port.group) ? "RS-232" : /485/.test(net.port.group) ? "RS-485" : net.port.group.replace(/\s*\d+$/, "");
+}
+
+/** A box's groups a network of a kind can leave (v0.9 E675, as on the board): a LAN its Ethernet ports, a bus its serial ports. */
+const groupsFor = (it: PlantItem, kind: "lan" | "bus"): string[] => (kind === "lan" ? ethernetGroups(it) : portGroups(it));
+
+/** A box's port of a network's kind that no other network leaves from yet (v0.9 E675: one taken by count, the drawing picking which). */
+export function freePortOn(project: Project, it: PlantItem, kind: "lan" | "bus", except = ""): string | undefined {
+  const used = new Set((project.networks ?? []).filter((n) => n.id !== except && n.port?.plant === it.id).map((n) => n.port!.group));
+  // Never its upstream interface (v0.9 E663), the one it sits on a network by: a group it takes whole.
+  return groupsFor(it, kind).find((g) => !used.has(g) && (it.module || !upstreamTakes(it, g)));
+}
+
+/**
+ * The boxes a network can leave from (v0.9 E675, as on the board): the controller (its modules, as one) and network
+ * equipment with an interface of its kind, each with how many of them are free (*Plant room controller · 2 of 3 Ethernet
+ * free*). Which port is the drawing's.
+ */
+export function leavesFromOptions(project: Project, net: Network): { value: string; label: string; group: string }[] {
+  const word = net.kind === "lan" ? "Ethernet" : "serial";
+  const free = (boxes: PlantItem[]) => {
+    const all = boxes.flatMap((b) => groupsFor(b, net.kind).map((g) => `${b.id}|${g}`));
+    const used = new Set((project.networks ?? []).filter((n) => n.id !== net.id && n.port).map((n) => `${n.port!.plant}|${n.port!.group}`));
+    // A converter's upstream interface (v0.9 E663) is its link up: a group it takes whole is never free.
+    for (const b of boxes) for (const g of b.module ? [] : groupsFor(b, net.kind)) if (upstreamTakes(b, g)) used.add(`${b.id}|${g}`);
+    return { have: all.length, left: all.filter((x) => !used.has(x)).length };
+  };
+  const out: { value: string; label: string; group: string }[] = [];
+  const mods = project.plant.filter((p) => p.module && groupsFor(p, net.kind).length);
+  if (mods.length) {
+    const c = project.controllers?.[0];
+    const f = free(mods);
+    out.push({ value: "ctrl", label: `${c?.description?.trim() || "Controller"} · ${f.left} of ${f.have} ${word} free`, group: "Controller" });
+  }
+  for (const it of project.plant.filter((p) => !p.module && p.equipment && groupsFor(p, net.kind).length)) {
+    const f = free([it]);
+    out.push({ value: it.id, label: `${it.description?.trim() || plantLabel(it)} · ${f.left} of ${f.have} ${word} free`, group: "Network equipment" });
+  }
+  return out;
+}
+
+/** What `leavesFromOptions` has picked for a network: the controller's, a box's, or none. */
+export const leavesFromValue = (project: Project, net: Network): string => {
+  if (!net.port) return "";
+  return project.plant.find((p) => p.id === net.port!.plant)?.module ? "ctrl" : net.port.plant;
+};
+
+/**
+ * A network set to leave a box (v0.9 E675): the controller's (`ctrl`) or a piece of equipment's; "" none. The port it
+ * has is kept where it's that box's; else a free one of its kind is taken, the drawing picking which once it's wired.
+ * Refused where the box has none free.
+ */
+export function setLeavesFrom(project: Project, netId: string, box: string): void {
+  const net = project.networks?.find((n) => n.id === netId);
+  if (!net) throw new OpError("No such network");
+  if (portDrawn(project, net)) throw new OpError(`${net.name}'s port is the drawing's: it's moved on the drawing`);
+  if (!box) return void updateNetwork(project, netId, { port: null });
+  const boxes = box === "ctrl" ? project.plant.filter((p) => p.module) : project.plant.filter((p) => p.id === box);
+  if (!boxes.length) throw new OpError("That's gone");
+  if (net.port && boxes.some((b) => b.id === net.port!.plant)) return;
+  for (const b of boxes) {
+    const g = freePortOn(project, b, net.kind, net.id);
+    if (g) return void updateNetwork(project, netId, { port: { plant: b.id, group: g } });
+  }
+  const name = box === "ctrl" ? project.controllers?.[0]?.description?.trim() || "The controller" : boxes[0]!.description?.trim() || plantLabel(boxes[0]!);
+  throw new OpError(`${name} has no ${net.kind === "lan" ? "Ethernet" : "serial"} interface free`);
+}
+
+/**
+ * A network's interface named as whose it is (v0.9 E643): the controller's as the controller's (*Building controller
+ * A15-21 · Ethernet*), a box's by its description, its tag after it once given (names first, v0.9 E672), else by its
+ * tag; then its port as `portShown` says it (v0.9 E675: its kind till it's wired, *ETH 2* once it is).
+ */
+export function interfaceName(project: Project, net: Network): string {
+  if (!net.port) return "";
+  const it = project.plant.find((p) => p.id === net.port!.plant);
+  if (!it) return "";
+  const tag = plantLabel(it);
+  const given = (t: string) => !!t && !t.endsWith("?");
+  // Its port by its kind till the drawing wires it (v0.9 E675): the drawing picks which.
+  const shown = portShown(project, net);
+  const c = it.module ? (project.controllers ?? []).find((x) => x.slots.some((sl) => sl.module === it.id)) : undefined;
+  if (c) {
+    const ct = controllerTag(project, c);
+    const name = `${c.description?.trim() || "Controller"}${given(ct) ? ` ${ct}` : ""}`;
+    return tag === ct || !given(tag) ? `${name} · ${shown}` : `${name} · ${tag} ${shown}`;
+  }
+  return it.description?.trim() ? `${it.description.trim()}${given(tag) ? ` ${tag}` : ""} · ${shown}` : `${tag} · ${shown}`;
+}
+
 export function networkData(project: Project): NetworkData {
   const portOf = (n: Network) => {
     const p = portName(project, n);
@@ -492,12 +650,10 @@ export function networkData(project: Project): NetworkData {
   const nets = project.networks ?? [];
   const order = new Map(nets.map((n) => [n.id, networkOrder(project, n)]));
   const chained = new Set([...order.values()].filter((o) => o.drawn).flatMap((o) => [...o.devices, ...o.switches.map((s) => s.item)].map((d) => d.id)));
-  // Each device's address under its tag, and the network's settings in its heading (v0.7 E22).
+  // No address under a device's tag, nor settings in a heading (v0.9 E678, R58: v0.7 E22's, turned round).
   const run = (net: Network): NetworkRun => {
     const o = order.get(net.id)!;
     const devices = o.devices;
-    const addresses = devices.map((d) => addressText(net, d));
-    const settings = settingsText(net);
     // Its switches (v0.8 E293), each joined to the controller or the switch it hangs from.
     const sw = o.switches.map((s) => s.item.id);
     const switches = o.switches.map((s) => ({ tag: tagOf(s.item), id: s.item.id, description: s.item.description, via: sw.indexOf(s.via) }));
@@ -509,7 +665,7 @@ export function networkData(project: Project): NetworkData {
         at,
         via: v ? sw.indexOf(v) : -1,
         count: g.sets.reduce((a, x) => a + x.count, 0),
-        sets: g.sets.map((x) => ({ tags: setTags(x), what: `${x.count} × ${x.device || "device"}`, addresses: setAddresses(net, x) })),
+        sets: g.sets.map((x) => ({ tags: setTags(x), what: `${x.count} × ${x.device || "device"}` })),
       };
     });
     const descriptions = devices.map((d) => d.description);
@@ -525,8 +681,6 @@ export function networkData(project: Project): NetworkData {
       ...(descriptions.some(Boolean) ? { descriptions } : {}),
       ...(runs.length ? { runs } : {}),
       ...(back ? { back } : {}),
-      ...(addresses.some(Boolean) ? { addresses } : {}),
-      ...(settings ? { settings } : {}),
       ...portOf(net),
       ...(switches.length ? { switches, via } : {}),
     };
@@ -536,16 +690,12 @@ export function networkData(project: Project): NetworkData {
   const above = on
     ? (() => {
         const r = run(on);
-        const owner = on.port ? project.plant.find((p) => p.id === on.port!.plant) : undefined;
-        const address = owner ? addressText(on, owner) : "";
-        const others = r.devices.map((tag, i) => ({ tag, ...(r.ids?.[i] ? { id: r.ids[i]! } : {}), ...(r.descriptions?.[i] ? { description: r.descriptions[i]! } : {}), ...(r.addresses?.[i] ? { address: r.addresses[i]! } : {}) }));
+        const others = r.devices.map((tag, i) => ({ tag, ...(r.ids?.[i] ? { id: r.ids[i]! } : {}), ...(r.descriptions?.[i] ? { description: r.descriptions[i]! } : {}) }));
         return {
           net: on.id,
-          heading: [on.name, on.protocol, settingsText(on)].filter(Boolean).join(" · "),
-          ...(on.beyond ? { beyond: on.beyond } : {}),
-          byOthers: on.byOthers === true,
+          // The site's LAN, plain Ethernet (v0.9 E636).
+          heading: [on.name, protocolWords(on)].filter(Boolean).join(" · "),
           ...(on.port ? { port: on.port.group } : {}),
-          ...(address ? { address } : {}),
           others,
         };
       })()

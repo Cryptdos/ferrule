@@ -117,9 +117,10 @@ describe("E319's sweep: R54's P14, a pick made by hand moves a step on, in every
     expect(mod.match(/picked\(e\)/g)?.length).toBe(8);
     const net = src("NetworkView.svelte");
     expect(net).toContain('import { picked as stepPicked } from "../stepnext";');
-    // Two more with equipment's Kind and Device steps (v0.9 E333).
-    expect(net.match(/stepPicked\(e\)/g)?.length).toBe(8);
-    expect(net).toContain("v && e && stepPicked(e)");
+    // Two more with equipment's Kind and Device steps (v0.9 E333); two fewer with a setting's picks gone (v0.9 E678).
+    expect(net.match(/stepPicked\(e\)/g)?.length).toBe(6);
+    // None picked is an answer too since v0.9 E636: any pick of a protocol moves its step on.
+    expect(net).toContain("{ protocol: v })), e && stepPicked(e))");
     const rule = src("RuleBuilder.svelte");
     expect(rule.match(/picked\(e\)/g)?.length).toBe(7);
     expect(src("ThingChips.svelte")).toContain("onclick={(e) => onpick(t.ref, e)}");

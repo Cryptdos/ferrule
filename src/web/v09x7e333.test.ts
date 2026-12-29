@@ -15,7 +15,8 @@ describe("E333: a piece of equipment's set-up as steps", () => {
     expect(m).not.toContain('<div class="pair">');
   });
   test("a kind is a chip, a pick by hand moving the step on; a device picked moves it on, none yet doesn't", () => {
-    expect(m).toContain("onclick={(e) => (editor.apply((p) => setEquipmentKind(p, q.id, kind.value)), stepPicked(e))}>{kind.label}</button>");
+    // Each with its icon, an older kind reading as a converter (v0.9 E662).
+    expect(m).toContain("onclick={(e) => (editor.apply((p) => setEquipmentKind(p, q.id, kind.value)), stepPicked(e))}><Icon name={kind.icon} size={14} /> {kind.label}</button>");
     expect(m).toContain("if (v) stepPicked(e);");
   });
   test("Done and Delete at its foot (E335); Done greyed with no description (E290)", () => {

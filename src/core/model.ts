@@ -178,8 +178,11 @@ export const FORMAT = "ferrule";
  * 137: v0.9.x15 PR 8, a plant's *Description* step cleared, kept as still to set till it has a description (`todo`'s
  *     `desc`, v0.9 E601); a description inferred from its pattern set as it reads, *kept* no longer made (`descByTag`
  *     *worked* alone, v0.9 E619).
+ * 138: v0.9.x15 PR 9, network equipment of three kinds, an older kind kept and read as a converter, and an interface of
+ *     the kind *KNX TP* (`knx`, v0.9 E662); a network equipment device's interfaces and its kind (`ports`, `equipKind`,
+ *     v0.9 E669); an interface's upstream mark and the one a converter links up by (`upstream`, `upFrom`, v0.9 E663).
  */
-export const FORMAT_VERSION = 137;
+export const FORMAT_VERSION = 138;
 
 export type ParamValue = string | number | boolean;
 
@@ -822,6 +825,11 @@ export interface PlantItem {
   equipment?: EquipmentKind;
   /** Network equipment's ports (v0.8 E324), a row each: its kind and name. Its port terminals are worked out from them. */
   ports?: NetPort[];
+  /**
+   * The interface a two-way converter links up by (v0.9 E663, the board's 21:28), by its name, where none of its
+   * interfaces is marked upstream: picked for this use; unset, worked out.
+   */
+  upFrom?: string;
   /** A pin's other labels, by its number: its id (C, Y1, VO) and its group (IO1, AO1). */
   pins?: Record<string, PinInfo>;
   /** Its signals, each made of pins (controller.md §3): what's drawn under the boxes, and how it simulates. */
@@ -1047,7 +1055,7 @@ export interface PinInfo {
 /** What network equipment is (v0.8 E324). */
 export type EquipmentKind = "switch" | "gateway" | "converter" | "serial" | "pulse" | "dali" | "media" | "patch";
 /** A data port's kind on network equipment (v0.8 E324). */
-export type NetPortKind = "ethernet" | "fibre" | "rs485" | "rs232" | "mbus" | "pulse" | "dali";
+export type NetPortKind = "ethernet" | "fibre" | "rs485" | "rs232" | "mbus" | "pulse" | "dali" | "knx";
 /** A fibre port's connector (v0.8 E330): how it looks and what's written by it, nothing else. No ST. */
 export type FibreConnector = "sfp" | "sc" | "lc";
 export const FIBRE_CONNECTORS: { value: FibreConnector; label: string }[] = [
@@ -1064,6 +1072,42 @@ export interface NetPort {
   connector?: FibreConnector;
   /** An Ethernet port ticked *Powers it* (v0.8 E330, PoE): the item has no + and − of its own. One port of an item at most. */
   powers?: true;
+  /**
+   * Its upstream interface (v0.9 E663): the one a converter sits on a network by, where the product fixes it (a gateway's
+   * Ethernet); networks leave from its others. One of an item's or a device's at most.
+   */
+  upstream?: true;
+}
+
+/** The kinds of data port (v0.8 E324), with their words and their names' starts; a device's too (v0.9 E669). */
+export const NET_PORT_KINDS: { value: NetPortKind; label: string; short: string }[] = [
+  { value: "ethernet", label: "Ethernet", short: "ETH" },
+  { value: "fibre", label: "Fibre", short: "SFP" },
+  { value: "rs485", label: "RS-485", short: "COM" },
+  { value: "rs232", label: "RS-232", short: "RS232-" },
+  { value: "mbus", label: "M-Bus", short: "MBUS" },
+  // v0.8 E330: a pulse or digital input, wired as any terminal (not a network's port); a DALI port, a bus's.
+  { value: "pulse", label: "Pulse / digital input", short: "DI" },
+  { value: "dali", label: "DALI", short: "DALI" },
+  // A KNX twisted-pair line's port (v0.9 E662's interfaces, the board's 23:13): its devices counted a segment (E668).
+  { value: "knx", label: "KNX TP", short: "KNX" },
+];
+
+/** Read from a file (v0.8 E324): a port with a key, a kind and a name; one with none of them dropped. A device's too (v0.9 E669). */
+export function netPortsOf(v: unknown[]): NetPort[] {
+  const out: NetPort[] = [];
+  for (const x of v) {
+    if (!x || typeof x !== "object") continue;
+    const o = x as Record<string, unknown>;
+    if (typeof o.key !== "string" || !o.key || typeof o.name !== "string" || !o.name.trim() || !NET_PORT_KINDS.some((k) => k.value === o.kind)) continue;
+    if (out.some((p) => p.key === o.key || p.name === o.name)) continue;
+    const kind = o.kind as NetPortKind;
+    const connector = kind === "fibre" ? FIBRE_CONNECTORS.find((c) => c.value === o.connector && c.value !== "sfp")?.value : undefined;
+    // Its upstream mark (v0.9 E663): the first one marked, the rest dropped.
+    const upstream = o.upstream === true && !out.some((p) => p.upstream);
+    out.push({ key: o.key, kind, name: o.name.trim(), ...(connector ? { connector } : {}), ...(kind === "ethernet" && o.powers === true ? { powers: true as const } : {}), ...(upstream ? { upstream: true as const } : {}) });
+  }
+  return out;
 }
 
 /** A port a terminal can be shown as (v0.6 E48). */
