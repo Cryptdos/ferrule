@@ -26,7 +26,7 @@
   import { picked as stepPicked } from "../stepnext";
   import Icon from "./Icon.svelte";
   import MenuButton from "./MenuButton.svelte";
-  import { leftSaid, markOf, plantFlags, type Mark } from "../checkdots";
+  import { markOf, plantFlags, type Mark } from "../checkdots";
   import ProtocolSelect from "./ProtocolSelect.svelte";
   import { networkSideChecks, networkMembers } from "../../core/addresses";
   import { addNetSet, addNetSetName, devicesOfSets, moveNetSetName, netSetDevices, pasteNetSetNames, removeNetSet, removeNetSetName, setDeviceNames, setNetSetTags, setTags, updateNetSet, updateNetSetName } from "../../core/runs";
@@ -207,7 +207,8 @@
           { key: "kind", label: "Kind", hint: "a LAN or a bus", answer: net.kind === "lan" ? "LAN" : "Bus" },
           // *None* is an answer (v0.9 E636), a LAN's *None: plain Ethernet*; the site's LAN has no protocol of its own.
           ...(asksProtocol(net) ? [{ key: "protocol", label: "Protocol", hint: net.kind === "lan" ? "those that run on a LAN" : "those that run on a bus", answer: protocolAnswer(net) }] : []),
-          { key: "port", label: "Port", hint: "the port it leaves from", answer: portName(net) || undefined },
+          // Optional (v0.9 E637): a network asks only what the panel needs, and marks nothing it doesn't.
+          { key: "port", label: "Port", hint: "the port it leaves from", answer: portName(net) || undefined, optional: true },
           // Its settings and addresses went with v0.9 E678 (R58): where it is stays, the controller on it or not (v0.8 E323).
           { key: "where", label: "Where it is", hint: "the controller sits on it, or not", answer: net.sitsOn ? "The controller sits on it" : "Not the controller's" },
           ...(net.kind === "bus" ? [{ key: "return", label: "Return leg", hint: "ends in the panel, or not", answer: net.returnInPanel ? "Ends in the panel" : "Not in the panel" }] : []),
@@ -265,16 +266,12 @@
     return all.length ? { level: all.some((f) => f.level === "error") ? "error" : "warning", n: all.length, said: all.map((f) => f.message).join("\n") } : undefined;
   }
   /**
-   * A network's steps still to set (v0.9 E326), as its fly-out's Steps count them: its port (its protocol's settings till
-   * v0.9 E678). Its row's mark is their count, in Check's colour, or *!* where Check is all that's left.
+   * A network's row's mark (v0.9 E326): Check's alone since v0.9 E637, a network asking only what the panel needs and
+   * marking nothing it doesn't (its port and its protocol's settings counted as left to set before it).
    */
-  function netLeft(n: (typeof nets)[number]): string[] {
-    return portName(n) ? [] : ["Port"];
-  }
   function netMark(n: (typeof nets)[number]): Mark | undefined {
-    const left = netLeft(n);
     const f = netFlag(n.id);
-    return markOf(left.length, left.length ? [leftSaid(left, n.name)] : [], f ? { level: f.level, said: f.said } : undefined);
+    return markOf(0, [], f ? { level: f.level, said: f.said } : undefined);
   }
   /** Network equipment's mark (v0.9 E326), as a part's in Parts: *1*, amber, with no device yet; Check's finding in its colour. */
   function equipMark(q: PlantItem): Mark | undefined {
