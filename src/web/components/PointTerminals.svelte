@@ -9,7 +9,7 @@
   import { DRAWN_ONLY, POINT_ROLES, ROLE_NOTES, type IoPoint, type PinRole, type PlantItem, type PointForm } from "../../core/model";
   import { addPointPin, movePin, takeOffPin, tickPointPin, updatePin, updatePoint } from "../../core/ops";
   import { pinWiredAt, pinWiredText, rolesFor } from "../../core/modules";
-  import { formLabel, plantCommons, roleNotices, signalPins } from "../../core/points";
+  import { ROLE_WORDS, commonsOffered, formLabel, plantCommons, roleNotices, signalPins } from "../../core/points";
   import { terminalLabel } from "../../core/terminals";
   import type { Editor } from "../editor.svelte";
 
@@ -63,9 +63,18 @@
   let moved: Record<string, string> = $state({});
   /** The other point a terminal is on, if any. */
   const onOther = (t: string) => (item.points ?? []).find((q) => q.name !== point.name && q.pins.includes(t))?.name;
+  /**
+   * The commons from the plant's other points (v0.9 E611, ruled 15:11 and 15:16), each with its point and its role there:
+   * listed with the point's own terminals and the free ones; a terminal another point has for anything else isn't.
+   */
+  const shared = $derived(commonsOffered(editor.project, item, point));
+  /** The rows: its own terminals, the free ones, and the commons it's offered, in the plant's order. */
+  const rows = $derived(item.terminals.filter((t) => point.pins.includes(t) || !onOther(t) || shared.has(t)));
   function tickPin(t: string, on: boolean) {
-    const from = on ? onOther(t) : undefined;
-    if (!editor.apply((p) => tickPointPin(p, item.id, point.name, t, on))) return;
+    // A common from another point is shared, kept where it is; anything else ticked here is this point's alone.
+    const share = shared.has(t);
+    const from = on && !share ? onOther(t) : undefined;
+    if (!editor.apply((p) => tickPointPin(p, item.id, point.name, t, on, share))) return;
     if (on && from) moved = { ...moved, [t]: from };
     else if (!on) {
       const { [t]: _gone, ...rest } = moved;
@@ -196,9 +205,10 @@
 {/if}
 {#if !item.module}
   <div class="ticks" role="group" aria-label="{point.name}'s terminals">
-    {#each item.terminals as t, i (t)}
+    {#each rows as t (t)}
+      {@const i = item.terminals.indexOf(t)}
       {@const mine = point.pins.includes(t)}
-      {@const other = onOther(t)}
+      {@const common = shared.get(t)}
       {@const at = wiredAt(t)}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div class="trow" class:mine class:over={overAt === i} class:lifted={dragging === t} ondragover={(e) => overIt(e, i)} ondrop={(e) => (e.preventDefault(), drop(i))}>
@@ -211,11 +221,12 @@
         {:else}
           <button type="button" class="pin tick" title="Its name: click to type over it (its Id in the terminals table)" onclick={() => (naming = t)}>{terminalName(t, point.name)}</button>
         {/if}
-        {#if mine && moved[t]}<span class="was">moved from {moved[t]}</span>{:else if !mine && other}<span class="was" title="Ticking it here moves it from {other}">{other}</span>{/if}
+        {#if mine && moved[t]}<span class="was">moved from {moved[t]}</span>{:else if !mine && common}<span class="was" title="{common.point}'s {ROLE_WORDS[common.role]}: ticked, it's shared, kept there too">{common.point}</span><span class="chip on held" title="Its role on {common.point}">{ROLE_WORDS[common.role]}</span>{/if}
         {#if mine && offered.length}
           <!-- Its role as chips (v0.8 E346), from its form's roles; picked again, it's let go. -->
           <span class="chips" role="group" aria-label="{terminalName(t, point.name)}'s role">{@render chips(t)}</span>
         {/if}
+        {#if mine && common}<span class="was also" title="Shared with {common.point}, its {ROLE_WORDS[common.role]} there">also {common.point} · {ROLE_WORDS[common.role]}</span>{/if}
         <button type="button" class="x off-plant" class:held={!!at} aria-disabled={at ? "true" : undefined} aria-label="Take {terminalName(t, point.name)} off the plant" title={at ? pinWiredText(at) : "Take it off the plant: the others keep their numbers"} onclick={() => takeOff(t)}>×</button>
       </div>
     {:else}
@@ -386,6 +397,14 @@
   .chip.full {
     color: var(--text-3);
     border-color: var(--line);
+  }
+  /* A common from another point (v0.9 E611): its role there, picked and greyed, not this point's to change. */
+  .chip.held {
+    opacity: 0.55;
+    cursor: default;
+  }
+  .trow .was.also {
+    font-style: italic;
   }
   /* Drawn only (v0.9 E611): Earth and FE dashed, after a thin rule, as not required. */
   .chip.dashed {
