@@ -17,6 +17,8 @@
   import type { Editor } from "../editor.svelte";
   import FieldInput from "./FieldInput.svelte";
   import Icon from "./Icon.svelte";
+  import FoldAllButton from "./FoldAllButton.svelte";
+  import { tick } from "svelte";
 
   let { editor, plant }: { editor: Editor; plant: PlantItem } = $props();
 
@@ -36,6 +38,11 @@
    * one's words are plain, its own, even where they read as its pattern makes them).
    */
   const linked = $derived(!!work && (mine || !!plant.descByTag || (!!pattern && teaches(editor.project, plant))));
+  /** A part its pattern (or its reading to review) reads by its meaning, but its family's: its chip opens its codes (v0.9 E621). */
+  const byMeaning = (place: string) => {
+    const p = ownWords ? undefined : (review ?? pattern);
+    return !!p && place !== "f0" && p.segs.some((s) => !("t" in s) && s.place === place && s.by === "meaning");
+  };
   /** Its tag outside its shape's pattern (v0.9 E630): a part the pattern doesn't read, so it doesn't follow it. */
   const outside = $derived(!!pattern && !fits(pattern, plant.tag));
   /** Its words its own (v0.9 E629): typed apart from its pattern, which isn't shown on its step. */
@@ -46,6 +53,15 @@
   let edits: Record<number, string> = $state({});
   /** A code's words typed in the editor, by its part and code (`place|CODE`, v0.9 E610). */
   let codeEdits: Record<string, string> = $state({});
+  /**
+   * A part's codes set up front (v0.9 E621, as on the board): its categories opened (folded to start, as the property
+   * grid's, P24); known codes taken off by their ✕ till it's saved; new codes, each with its words, a spare one at the
+   * foot; the codes found on its tags given their words.
+   */
+  let openCodes: Record<string, boolean> = $state({});
+  let dropCodes: Record<string, boolean> = $state({});
+  let newCodes: Record<string, { c: string; w: string }[]> = $state({});
+  let foundWords: Record<string, string> = $state({});
   let answers: Record<string, string> = $state({});
   /**
    * The manual ones of its shape, typed apart from its pattern, which *Fill them* infers (v0.9 E622, 11:06): never the
@@ -91,10 +107,71 @@
   const fixed = (place: string) => place === "f0";
   /** How a fixed part reads: by its value as its tag has it, by its meaning its words. */
   const fixedText = (p: TagPattern, place: string, by: "value" | "meaning") => (by === "meaning" ? (Object.values(p.words[place] ?? {})[0] ?? "") : codeOf(place));
-  /** Every part read by its meaning, with the codes it has learned (v0.9 E610: its family's first part too). */
-  function codesOf(p: TagPattern): { place: string; codes: [string, string][] }[] {
+  /**
+   * Every part read by its meaning, with the codes it has learned (v0.9 E610: its family's first part too); in the editor
+   * a part with none yet too, but its family's, to take its codes up front (v0.9 E621).
+   */
+  function codesOf(p: TagPattern, all = false): { place: string; codes: [string, string][] }[] {
     const places = [...new Set(p.segs.flatMap((s) => ("t" in s || s.by !== "meaning" ? [] : [s.place])))].sort((a, b) => partRank(a) - partRank(b));
-    return places.map((place) => ({ place, codes: Object.entries(p.words[place] ?? {}) })).filter((x) => x.codes.length);
+    return places.map((place) => ({ place, codes: Object.entries(p.words[place] ?? {}) })).filter((x) => x.codes.length || (all && x.place !== "f0"));
+  }
+  /**
+   * The codes its tags have at a part that its pattern doesn't read yet (v0.9 E621, 11:45), most used first, each with
+   * how many tags have it; a tag outside it offers none (E630).
+   */
+  function foundCodes(p: TagPattern, place: string): [string, number][] {
+    if (place === "f0" || !key) return [];
+    const known = new Set(Object.keys(p.words[place] ?? {}));
+    const tally = new Map<string, number>();
+    for (const x of editor.project.plant) {
+      if (x.module || shapeKey(x.tag) !== key || !fits(p, x.tag)) continue;
+      const pt = (tagParts(x.tag) ?? []).find((q) => q.place === place);
+      if (!pt) continue;
+      const c = pt.text.toUpperCase();
+      if (!known.has(c)) tally.set(c, (tally.get(c) ?? 0) + 1);
+    }
+    return [...tally.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  }
+  /** The codes on the tag that taught it (v0.9 E621): its description says them, so they stay. */
+  const ownCodes = (p: TagPattern) => {
+    const d = p.from ? editor.project.plant.find((x) => x.id === p.from) : undefined;
+    return new Set(d ? (tagParts(d.tag) ?? []).map((x) => `${x.place}|${x.text.toUpperCase()}`) : []);
+  };
+  const folded = (place: string) => !openCodes[place];
+  /** A part's new codes, ending with an empty one, another coming once the last's filled in (10:17: no **+**). */
+  const filled = (n: { c: string; w: string }) => !!n.c && !!n.w.trim();
+  function pairsOf(place: string): { c: string; w: string }[] {
+    const list = [...(newCodes[place] ?? [])];
+    if (!list.length || filled(list[list.length - 1]!)) list.push({ c: "", w: "" });
+    return list;
+  }
+  function setPair(place: string, k: number, part: "c" | "w", v: string) {
+    const list = pairsOf(place);
+    list[k] = { ...list[k]!, [part]: part === "c" ? v.toUpperCase().replace(/[^A-Z0-9]/g, "") : v };
+    // Two empty at its end, the last taken off: a spare one at the foot, never more.
+    while (list.length > 1 && !list[list.length - 1]!.c && !list[list.length - 1]!.w.trim() && !list[list.length - 2]!.c && !list[list.length - 2]!.w.trim()) list.pop();
+    newCodes = { ...newCodes, [place]: list };
+  }
+  function dropPair(place: string, k: number) {
+    const list = [...(newCodes[place] ?? [])];
+    list.splice(k, 1);
+    newCodes = { ...newCodes, [place]: list };
+  }
+  /** A category's count, the codes being typed counted (10:27), and how many are found on its tags (11:45). */
+  function catCount(p: TagPattern, place: string, codes: [string, string][], editingIt: boolean): string {
+    const found = foundCodes(p, place).length;
+    if (!editingIt) return `${codes.length} code${codes.length === 1 ? "" : "s"}${found ? ` · ${found} found on its tags` : ""}`;
+    const given = Object.entries(foundWords).filter(([k, w]) => k.startsWith(`${place}|`) && w.trim()).length;
+    const n = codes.filter(([c]) => !dropCodes[`${place}|${c}`]).length + given + (newCodes[place] ?? []).filter(filled).length;
+    return `${n} code${n === 1 ? "" : "s"}${found - given ? ` · ${found - given} found on its tags` : ""}`;
+  }
+  /** A part's chip on its tag, clicked (v0.9 E621, 11:47): its category opened in the editor, at its first code waiting. */
+  async function openPart(place: string) {
+    if (!review) editing = true;
+    openCodes = { ...openCodes, [place]: true };
+    await tick();
+    const found = [...document.querySelectorAll<HTMLInputElement>(`.dft [data-found^="${place}|"]`)].find((x) => !x.value.trim());
+    (found ?? [...document.querySelectorAll<HTMLInputElement>(`.dft [data-ncode^="${place}|"]`)].pop())?.focus();
   }
   /** A part's codes' heading: *Family*, *Segments*, *Qualifiers*, *Endings*. */
   const catOf = (place: string) => (place === "f0" ? "Family" : /^f[1-9]/.test(place) ? "Segments" : place === "end" ? "Endings" : place === "end2" ? "Qualifiers" : /^end\d+$/.test(place) ? `Qualifiers ${Number(place.slice(3)) - 1}` : "Its unit");
@@ -206,12 +283,13 @@
     // Its words alone: the spaces round them are put back as it's saved (v0.9 E626).
     for (const [i, v] of Object.entries(edits)) if (target.segs[Number(i)] && "t" in target.segs[Number(i)]!) text[Number(i)] = v;
     const codes = codeEdits;
+    const add = [...Object.entries(newCodes).flatMap(([place, list]) => list.filter(filled).map((x) => ({ place, code: x.c, words: x.w }))), ...Object.entries(foundWords).filter(([, w]) => w.trim()).map(([k, w]) => ({ place: k.split("|")[0]!, code: k.split("|")[1]!, words: w }))];
+    const drop = Object.entries(dropCodes).filter(([, on]) => on).map(([k]) => k);
     editing = false;
-    edits = {};
-    codeEdits = {};
+    clearEdits();
     let n = 0;
     if (editor.apply((p) => {
-      savePattern(p, key!, { text, codes });
+      savePattern(p, key!, { text, codes, add, drop });
       n = p.plant.filter((x) => x.descByTag && shapeKey(x.tag) === key).length;
     }) && reviewing)
       editor.flash(`${shapeName(key)}'s pattern saved${n ? `: ${n} inferred from it` : ""}`);
@@ -229,8 +307,7 @@
   function drop() {
     if (!key) return;
     const had = !!pattern;
-    edits = {};
-    codeEdits = {};
+    clearEdits();
     if (editor.apply((p) => dropReview(p, key!))) editor.flash(had ? `The reading's dropped: ${shapeName(key)} keeps the pattern it has` : `The reading's dropped: ${shapeName(key)} has no pattern, and the description it was read from stays as typed`);
   }
   /**
@@ -251,10 +328,17 @@
     box.addEventListener("input", size);
     return { destroy: () => box.removeEventListener("input", size) };
   }
-  function cancel() {
-    editing = false;
+  /** The editor's changes let go (Cancel, a reading dropped, or saved). */
+  function clearEdits() {
     edits = {};
     codeEdits = {};
+    dropCodes = {};
+    newCodes = {};
+    foundWords = {};
+  }
+  function cancel() {
+    editing = false;
+    clearEdits();
   }
   function fill() {
     if (!key) return;
@@ -274,7 +358,7 @@
     {:else}
       <!-- Its tag's parts as chips (board 5's 1), each in the colour of the words it drives. -->
       <div class="parts" aria-label="Its tag's parts">
-        {#each parts as p, i (p.place)}{#if i}<span class="dash">-</span>{/if}<span class="chip {colourOf(p.place)}" title="{placeWords(p.place)}: {p.text}">{p.text}</span>{/each}
+        {#each parts as p, i (p.place)}{#if i}<span class="dash">-</span>{/if}{#if byMeaning(p.place)}<button class="chip chipbtn {colourOf(p.place)}" title="{placeWords(p.place)}: {p.text}. Click to set its other codes" onclick={() => openPart(p.place)}>{p.text}</button>{:else}<span class="chip {colourOf(p.place)}" title="{placeWords(p.place)}: {p.text}">{p.text}</span>{/if}{/each}
       </div>
       <p class="quiet">family <strong>{shape.family}</strong> · unit <strong>{shape.number}</strong>{#if shape.letters}{" · letters "}<strong>{shape.letters}</strong>{/if}: each part a chip, drawn to the words it drives</p>
     {/if}
@@ -387,10 +471,62 @@
         {:else}<span class="slot {colourOf(s.place)}">[{nameOf(p, i)}]</span>{/if}
       {/each}
     </div>
-    <!-- Every part read by its meaning a code with its chip, its words a box (v0.9 E610, 09:44). -->
-    {#each codesOf(p) as c (c.place)}
-      <div class="codes"><span class="cname">{catOf(c.place)}</span>{#each c.codes as [code, w] (code)}<span class="code"><span class="chip {colourOf(c.place)}">{code}</span><input class="cw" value={codeEdits[`${c.place}|${code}`] ?? w} oninput={(e) => (codeEdits = { ...codeEdits, [`${c.place}|${code}`]: e.currentTarget.value })} aria-label="What {code} reads as" /></span>{/each}</div>
-    {/each}
+    {@render codesGrid(p, true)}
+  {/snippet}
+
+  {#snippet codesGrid(p: TagPattern, editingIt: boolean)}
+    <!-- Its parts' codes (v0.9 E610, 09:44), laid out as the property grid's rows (v0.9 E621, 10:27): a category a part,
+         folded to start (P24), its count in its head; a row a code, its chip and its words. In the editor each row has a
+         ✕, clicked, never tabbed to; the codes found on its tags follow, dashed, with how many; a new code at the foot. -->
+    {@const all = codesOf(p, editingIt)}
+    {#if all.length}
+      {@const own = ownCodes(p)}
+      <div class="pg" role="grid" aria-label="Its parts' codes">
+        <div class="pghead"><span class="pgtitle">Codes</span><FoldAllButton compact expands={all.every((x) => folded(x.place))} onclick={() => (openCodes = { ...openCodes, ...Object.fromEntries(all.map((x) => [x.place, all.every((y) => folded(y.place))])) })} /></div>
+        {#each all as c (c.place)}
+          <div class="pgcat" role="button" tabindex="0" aria-expanded={!folded(c.place)} onclick={() => (openCodes = { ...openCodes, [c.place]: folded(c.place) })} onkeydown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), (openCodes = { ...openCodes, [c.place]: folded(c.place) }))}>
+            <span class="tri">{folded(c.place) ? "▸" : "▾"}</span><span class="cname">{catOf(c.place)}</span><span class="cnote">{catCount(p, c.place, c.codes, editingIt)}</span>
+          </div>
+          {#if !folded(c.place)}
+            {#each c.codes as [code, w] (code)}
+              {@const k = `${c.place}|${code}`}
+              {#if editingIt}
+                <div class="pgrow edit" class:dropped={dropCodes[k]} role="row">
+                  <span class="label" role="rowheader"><span class="chip {colourOf(c.place)}">{code}</span></span>
+                  <span class="value" role="gridcell"><input data-code={k} value={codeEdits[k] ?? w} disabled={dropCodes[k]} oninput={(e) => (codeEdits = { ...codeEdits, [k]: e.currentTarget.value })} aria-label="What {code} reads as" /></span>
+                  {#if c.place === "f0"}<span></span>
+                  {:else if own.has(k)}<button class="pgx" tabindex="-1" disabled title="{code} is on the tag that taught it: its description says it" aria-label="{code} stays">✕</button>
+                  {:else if dropCodes[k]}<button class="pgx" tabindex="-1" title="Put {code} back" aria-label="Put {code} back" onclick={() => (dropCodes = { ...dropCodes, [k]: false })}>↺</button>
+                  {:else}<button class="pgx" tabindex="-1" title="Take {code} off: once saved, a tag with it asks what it is again" aria-label="Take {code} off" onclick={() => (dropCodes = { ...dropCodes, [k]: true })}>✕</button>{/if}
+                </div>
+              {:else}
+                <div class="pgrow" role="row"><span class="label" role="rowheader"><span class="chip {colourOf(c.place)}">{code}</span></span><span class="value" role="gridcell">{w}</span></div>
+              {/if}
+            {/each}
+            {#if editingIt && c.place !== "f0"}
+              <!-- The codes found on its tags (11:45), most used first: given their words, they're added once it's saved. -->
+              {#each foundCodes(p, c.place) as [code, n] (code)}
+                {@const k = `${c.place}|${code}`}
+                <div class="pgrow edit found" role="row">
+                  <span class="label" role="rowheader"><span class="chip found {colourOf(c.place)}" title="{code}: on {n} of its tags, not read by it yet">{code}</span><span class="cnt" title="On {n} of its tags">{n}</span></span>
+                  <span class="value" role="gridcell"><input data-found={k} value={foundWords[k] ?? ""} placeholder="reads as" oninput={(e) => (foundWords = { ...foundWords, [k]: e.currentTarget.value })} aria-label="What {code} reads as" /></span>
+                  <span></span>
+                </div>
+              {/each}
+              <!-- A new code at its foot (10:17): no +, another coming once the last's filled in, its box drawn as a chip. -->
+              {#each pairsOf(c.place) as n, k (k)}
+                {@const list = pairsOf(c.place)}
+                <div class="pgrow edit code new" role="row">
+                  <span class="label" role="rowheader"><input class="ncode {colourOf(c.place)}" use:fit data-ncode="{c.place}|{k}" value={n.c} placeholder="code" oninput={(e) => setPair(c.place, k, "c", e.currentTarget.value)} aria-label="A new code for {placeWords(c.place)}" /></span>
+                  <span class="value" role="gridcell"><input value={n.w} placeholder="reads as" oninput={(e) => setPair(c.place, k, "w", e.currentTarget.value)} aria-label="What it reads as" /></span>
+                  {#if k < list.length - 1 || n.c || n.w}<button class="pgx" tabindex="-1" title="Take this new code off" aria-label="Take this new code off" onclick={() => dropPair(c.place, k)}>✕</button>{:else}<span></span>{/if}
+                </div>
+              {/each}
+            {/if}
+          {/if}
+        {/each}
+      </div>
+    {/if}
   {/snippet}
 
   {#if review && key}
@@ -456,9 +592,7 @@
             {#if "t" in s}{s.t}{:else if fixed(s.place)}<span class="lk {s.by} {colourOf(s.place)} still" title="The same for every tag of {shapeName(key)}">{fixedText(pattern, s.place, s.by)}</span>{:else}<span class="slot {colourOf(s.place)}">[{nameOf(pattern, i)}]</span>{/if}
           {/each}
         </p>
-        {#each codesOf(pattern) as c (c.place)}
-          <p class="codes"><span class="cname">{catOf(c.place)}</span>{#each c.codes as [code, w] (code)}<span class="code"><span class="chip {colourOf(c.place)}">{code}</span> {w}</span>{/each}</p>
-        {/each}
+        {@render codesGrid(pattern, false)}
       {/if}
       {#if others.length}
         <!-- Typed by hand, never changed unasked (18:56): offered, with no pop-up. -->
@@ -711,27 +845,153 @@
   .golink:hover {
     text-decoration: underline;
   }
-  /* A part's codes (v0.9 E610): its heading, then each code's chip and its words. */
-  .codes {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 10px;
-    margin: 0;
+  /* A part's codes as the property grid's rows (v0.9 E621, 10:27, after v0.9 E414): a category a part, a row a code. */
+  .pg {
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    overflow: hidden;
     font-size: 12px;
+    background: var(--panel);
   }
-  .codes .cname {
-    font-weight: 600;
-    color: var(--text-2);
+  .pghead {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 4px 0 8px;
+    background: var(--raised);
+    border-bottom: 1px solid var(--line);
   }
-  .codes .code {
-    display: inline-flex;
+  .pgtitle {
+    flex: 1;
+    color: var(--text-3);
+  }
+  .pgcat {
+    display: flex;
     align-items: center;
     gap: 4px;
+    height: 24px;
+    padding: 0 6px;
+    border-top: 1px solid var(--line);
+    background: var(--raised);
+    color: var(--text);
+    font-weight: 700;
+    cursor: pointer;
+    user-select: none;
   }
-  .codes .cw {
-    width: 12ch;
+  .pghead + .pgcat {
+    border-top: 0;
+  }
+  .pgcat:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+  .pg .tri {
+    width: 12px;
+    color: var(--text-3);
+  }
+  .pg .cname {
+    flex: 1;
+  }
+  .pg .cnote {
+    font-weight: 400;
+    font-size: 11px;
+    color: var(--text-3);
+  }
+  .pgrow {
+    display: grid;
+    grid-template-columns: minmax(64px, 22%) 1fr;
+    align-items: center;
+    height: 26px;
+    padding: 0 6px 0 18px;
+    border-top: 1px solid var(--line);
+    gap: 6px;
+  }
+  .pgrow.edit {
+    grid-template-columns: minmax(64px, 22%) 1fr 22px;
+  }
+  .pgrow .label {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+  }
+  .pgrow .value {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pgrow .value input {
+    width: 100%;
+    box-sizing: border-box;
+    height: 22px;
     font-size: 12px;
+    padding: 0 6px;
+  }
+  .pgrow .chip {
+    line-height: 16px;
+  }
+  /* A new code's box drawn as a known code's chip (10:17): its part's colour, bold, as wide as its code. */
+  .pgrow .ncode {
+    height: 20px;
+    box-sizing: border-box;
+    padding: 1px 7px;
+    border: 1px solid currentColor;
+    border-radius: 4px;
+    background: none;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: center;
+  }
+  .pgrow .ncode::placeholder {
+    color: currentColor;
+    opacity: 0.5;
+    font-weight: 400;
+  }
+  .chip.found {
+    border-style: dashed;
+  }
+  .pgrow .cnt {
+    margin-left: 6px;
+    font-size: 11px;
+    color: var(--text-3);
+  }
+  .pgx {
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text-3);
+    display: inline-grid;
+    place-items: center;
+    font-size: 12px;
+  }
+  .pgx:hover:not(:disabled) {
+    color: var(--error);
+  }
+  .pgx:disabled {
+    opacity: 0.3;
+    cursor: default;
+  }
+  .pgrow.dropped .chip,
+  .pgrow.dropped input {
+    opacity: 0.45;
+    text-decoration: line-through;
+  }
+  .pgrow.dropped .pgx:hover {
+    color: var(--accent);
+  }
+  /* A part read by its meaning: its chip opens its codes (v0.9 E621). */
+  .chipbtn {
+    background: none;
+    cursor: pointer;
+    font: inherit;
+    font-weight: 600;
+    font-size: 12px;
+  }
+  .chipbtn:hover {
+    background: var(--hover);
   }
   .pedit {
     display: flex;

@@ -443,6 +443,13 @@ export function relinkReview(project: Project, key: string, seg: number, to: "va
 export interface PatternEdits {
   text?: Record<number, string>;
   codes?: Record<string, string>;
+  /**
+   * A part's other codes set up front (v0.9 E621, as on the board): new codes with their words, and the codes found on
+   * its tags given theirs; codes taken off by their ✕ (`place|CODE`). A code's words emptied takes it off too, but one on
+   * the tag that taught it (its description says it) and its family's.
+   */
+  add?: { place: string; code: string; words: string }[];
+  drop?: string[];
 }
 /** Words typed for a pattern's piece, the spaces it had round them put back (v0.9 E626). */
 function spacedAs(was: string, words: string): string {
@@ -464,9 +471,20 @@ export function savePattern(project: Project, key: string, edits: PatternEdits =
   const pat = patternFor(project, key);
   const d = pat.from ? project.plant.find((x) => x.id === pat.from) : undefined;
   const driving = !!d && !d.descByTag && !!d.description && shapeKey(d.tag) === key && (reviewing || d.description === workOut(pat, d.tag).text);
+  const own = new Set((d ? (tagParts(d.tag) ?? []) : []).map((x) => `${x.place}|${x.text.toUpperCase()}`));
+  const give = (place: string, code: string, words: string) => (pat.words = { ...pat.words, [place]: { ...(pat.words[place] ?? {}), [code.toUpperCase()]: words.trim() } });
+  for (const x of edits.add ?? []) if (x.code.trim() && x.words.trim()) give(x.place, x.code.trim(), x.words);
+  const drop = new Set(edits.drop ?? []);
   for (const [k, w] of Object.entries(edits.codes ?? {})) {
     const [place, code] = k.split("|") as [string, string];
-    if (w.trim()) pat.words = { ...pat.words, [place]: { ...(pat.words[place] ?? {}), [code]: w.trim() } };
+    if (w.trim()) give(place, code, w);
+    else if (place !== "f0" && !own.has(k)) drop.add(k);
+  }
+  for (const k of drop) {
+    const [place, code] = k.split("|") as [string, string];
+    if (place === "f0" || own.has(k) || !pat.words[place]?.[code]) continue;
+    const { [code]: _gone, ...rest } = pat.words[place]!;
+    pat.words = { ...pat.words, [place]: rest };
   }
   pat.segs = pat.segs.map((s, i) => ("t" in s && edits.text?.[i] !== undefined ? { t: spacedAs(s.t, edits.text[i]!) } : s));
   if (driving) d.description = workOut(pat, d.tag).text;

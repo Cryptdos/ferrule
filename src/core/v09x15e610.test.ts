@@ -51,9 +51,10 @@ describe("v0.9 E610: a pattern as it reads, its codes under it", () => {
   });
   test("the step: a fixed part as it reads in its chip's colour, its codes under it, a box each in the editor", () => {
     expect(step).toContain("{fixedText(pattern, s.place, s.by)}</span>");
-    expect(step).toContain('<p class="codes"><span class="cname">{catOf(c.place)}</span>');
-    expect(step).toContain('<input class="cw" value={codeEdits[`${c.place}|${code}`] ?? w}');
-    expect(step).toContain("savePattern(p, key!, { text, codes });");
+    // Its codes laid out as the property grid's rows since v0.9 E621, its words a box each in the editor.
+    expect(step).toContain("{@render codesGrid(pattern, false)}");
+    expect(step).toContain('<input data-code={k} value={codeEdits[k] ?? w} disabled={dropCodes[k]}');
+    expect(step).toContain("savePattern(p, key!, { text, codes");
   });
   test("the step: its head's pencil and red eraser, away while it's edited", () => {
     expect(step).toContain('<button class="icon" title="Edit the pattern" aria-label="Edit the pattern" onclick={() => (editing = true)}><Icon name="edit" size={15} /></button>');
