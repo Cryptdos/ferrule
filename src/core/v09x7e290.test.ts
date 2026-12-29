@@ -64,9 +64,8 @@ describe("E290: led by the description", () => {
   test("the port picker by the item, grouped by device, its description first; Done greyed without one", async () => {
     const { readFileSync } = await import("node:fs");
     const v = readFileSync(new URL("../web/components/NetworkView.svelte", import.meta.url), "utf8");
-    // Offered only where a network can leave since v0.9 E643, grouped by whose they are, each reading its description first.
-    expect(v).toContain("<optgroup label={g.group}>");
-    expect(v).toContain("{#each g.options as o (o.value)}<option value={o.value}>{o.label}</option>{/each}");
+    // The box it leaves from since v0.9 E675 (E643's interfaces before it), grouped, each reading its description first.
+    expect(v).toContain("<optgroup label={gname}>{#each opts as o (o.value)}<option value={o.value}>{o.label}</option>{/each}</optgroup>");
     expect(v).toContain('doneOff={q.description.trim() ? undefined : "Give it a description first: network equipment always has one"}');
     expect(v).toContain("const eq = q.of ? eqById.get(q.of) : undefined;");
   });

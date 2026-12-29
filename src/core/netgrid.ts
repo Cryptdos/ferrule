@@ -9,7 +9,7 @@
 import type { Network, NetSet, PlantItem, Project } from "./model";
 import { plantLabel } from "./model";
 import { networkMembers } from "./addresses";
-import { networkOrder, protocolWords, putOnNetwork, setGroupPlaces } from "./network";
+import { networkOrder, portShown, protocolWords, putOnNetwork, setGroupPlaces } from "./network";
 import { devicesOfSets, orderedSets, setTags, updateNetSet } from "./runs";
 import { EQUIPMENT_KINDS } from "./equipment";
 import { OpError, setDevices, updatePlant } from "./ops";
@@ -54,8 +54,9 @@ export interface NGroup {
 /** A network's heading's words (board 2): its protocol, kind and what it hangs off (*by others*, its subnet or baud till v0.9 E678). */
 export function netSub(project: Project, net: Network): string {
   const owner = net.port ? project.plant.find((p) => p.id === net.port!.plant) : undefined;
-  // A LAN with none, or the site's, plain Ethernet (v0.9 E636).
-  return [protocolWords(net) || "no protocol yet", net.kind === "lan" ? "LAN" : "Bus", owner ? `off ${plantLabel(owner)}'s ${net.port!.group}` : "on no port yet"]
+  // A LAN with none, or the site's, plain Ethernet (v0.9 E636). Where it leaves from as *box · its port* (v0.9 E675: the
+  // port by its kind till the drawing wires it), never *box's port*; the site's LAN the site's.
+  return [protocolWords(net) || "no protocol yet", net.kind === "lan" ? "LAN" : "Bus", net.sitsOn ? "the site's" : owner ? `off ${owner.description?.trim() || plantLabel(owner)} · ${portShown(project, net)}` : "on no port yet"]
     .filter(Boolean)
     .join(" · ");
 }
@@ -104,14 +105,15 @@ function kindWords(it: PlantItem | undefined, r: NRow): string {
 /** Where a row is on its network: its port's owner at its own port; through a switch; off the owner; not wired yet. */
 function onWords(project: Project, net: Network, r: NRow): string {
   const owner = plantById(project, net.port?.plant);
-  if (r.host) return `${plantLabel(owner!)} · ${net.port!.group}`;
+  // Its port by its kind till the drawing wires it (v0.9 E675).
+  if (r.host) return `its ${portShown(project, net)}`;
   if (r.kind === "setdev") return "";
   if (r.by === "design" && r.kind === "member") return "not wired yet";
   if (r.via) {
     const sw = plantById(project, r.via);
     return sw ? `through ${plantLabel(sw)}${r.port ? `, its ${r.port}` : ""}` : "";
   }
-  return owner ? `off ${plantLabel(owner)} · ${net.port!.group}${r.port && r.kind === "member" ? `, its ${r.port}` : ""}` : "";
+  return owner ? `off ${plantLabel(owner)} · ${portShown(project, net)}${r.port && r.kind === "member" ? `, its ${r.port}` : ""}` : "";
 }
 
 export interface NCell {

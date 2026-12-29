@@ -14,7 +14,7 @@
   import { deletePlant, ethernetGroups, portGroups, setDevices, updatePlant } from "../../core/ops";
   import { EQUIPMENT_KINDS, NET_PORT_KINDS, addEquipment, addEquipmentPorts, equipmentLabel, equipmentOf, moveEquipmentPort, portsText, removeEquipmentPort, setEquipmentKind, updateEquipmentPort } from "../../core/equipment";
   import { FIBRE_CONNECTORS, type EquipmentKind, type FibreConnector, type NetPortKind } from "../../core/model";
-  import { asksProtocol, deleteNetwork, devicesOn, interfaceName, interfaceOptions, kindsFor, protocolAnswer, protocolWords, protocolsFor, networkData, networkOrder, networkDiagram, offeredFor, onNetworkList, orderNetwork, putOnNetwork, setGroupPlaces, updateNetwork, wiredOn, netOf, isNetSwitch } from "../../core/network";
+  import { asksProtocol, deleteNetwork, devicesOn, interfaceName, kindsFor, leavesFromOptions, leavesFromValue, portDrawn, setLeavesFrom, protocolAnswer, protocolWords, protocolsFor, networkData, networkOrder, networkDiagram, offeredFor, onNetworkList, orderNetwork, putOnNetwork, setGroupPlaces, updateNetwork, wiredOn, netOf, isNetSwitch } from "../../core/network";
   import { NET_SHEET_H } from "../../core/networkdraw";
   import { plantLabel } from "../../core/ops";
   import type { Editor } from "../editor.svelte";
@@ -207,9 +207,9 @@
           { key: "kind", label: "Kind", hint: "a LAN or a bus", answer: net.kind === "lan" ? "LAN" : "Bus" },
           // *None* is an answer (v0.9 E636), a LAN's *None: plain Ethernet*; the site's LAN has no protocol of its own.
           ...(asksProtocol(net) ? [{ key: "protocol", label: "Protocol", hint: net.kind === "lan" ? "those that run on a LAN" : "those that run on a bus", answer: protocolAnswer(net) }] : []),
-          // Optional (v0.9 E637): a network asks only what the panel needs, and marks nothing it doesn't. Its *Interface*
-          // (v0.9 E643: its *Port* before), none on the site's LAN.
-          ...(net.sitsOn ? [] : [{ key: "port", label: "Interface", hint: "the interface it leaves from", answer: portName(net) || undefined, optional: true }]),
+          // Optional (v0.9 E637): a network asks only what the panel needs, and marks nothing it doesn't. Where it leaves
+          // from (v0.9 E675: the box, its port the drawing's; E643's *Interface*, its *Port* before), none on the site's LAN.
+          ...(net.sitsOn ? [] : [{ key: "port", label: "Leaves from", hint: "the box it leaves from: the drawing picks its port", answer: portName(net) || undefined, optional: true }]),
           // Its settings and addresses went with v0.9 E678 (R58): where it is stays, the controller on it or not (v0.8 E323).
           { key: "where", label: "Where it is", hint: "the controller sits on it, or not", answer: net.sitsOn ? "The controller sits on it" : "Not the controller's" },
           ...(net.kind === "bus" ? [{ key: "return", label: "Return leg", hint: "ends in the panel, or not", answer: net.returnInPanel ? "Ends in the panel" : "Not in the panel" }] : []),
@@ -722,20 +722,25 @@
       </div>
       {#if net.protocol && kindsFor(net.protocol).length === 1}<p class="hint">{net.protocol} runs only on a {net.kind === "lan" ? "LAN" : "bus"}: changing the kind clears it, to pick one that runs on the other.</p>{/if}
     {:else if k === "port"}
-          <label>
-            <select value={net.port ? `${net.port.plant}|${net.port.group}` : ""} onchange={(e) => { const v = e.currentTarget.value; const [plant, group] = v.split("|"); editor.apply((p) => updateNetwork(p, net.id, { port: v ? { plant: plant!, group: group! } : null })); stepPicked(e); }}
-              title={net.kind === "lan" ? "The interface it leaves from: a group of Ethernet ports, or of terminals marked as a serial port, in Terminals…" : "The serial interface it leaves from: a group of terminals marked as a serial port in Terminals…"}>
-              <option value="">Not set</option>
-              <!-- Offered only where a network can leave (v0.9 E643): the controller's first, under its name, then network
-                   equipment's, then other comms that isn't a device on a network. -->
-              {#each interfaceOptions(editor.project, net) as g (g.group)}
-                <optgroup label={g.group}>
-                  {#each g.options as o (o.value)}<option value={o.value}>{o.label}</option>{/each}
-                </optgroup>
-              {/each}
-              {#if net.port && !interfaceOptions(editor.project, net).some((g) => g.options.some((o) => o.value === `${net.port!.plant}|${net.port!.group}`))}<option value="{net.port.plant}|{net.port.group}">{portName(net)}</option>{/if}
-            </select>
-          </label>
+          {#if portDrawn(editor.project, net)}
+            <!-- Its port wired (v0.9 E675): the drawing's, read here, moved on the drawing. -->
+            <p class="hint">{portName(net)}, as drawn: its port is the drawing's, moved on the drawing.</p>
+          {:else}
+            <label>
+              <select value={leavesFromValue(editor.project, net)} onchange={(e) => { const v = e.currentTarget.value; editor.apply((p) => setLeavesFrom(p, net.id, v)); stepPicked(e); }}
+                title="The box it leaves from: the controller or a piece of network equipment with an interface of its kind. The drawing picks which of its ports.">
+                <option value="">Not set</option>
+                <!-- The box, not its port (v0.9 E675): the controller first, then network equipment, each with how many of
+                     its interfaces of the kind are free; which is the drawing's once it's wired. -->
+                {#each ["Controller", "Network equipment"] as gname (gname)}
+                  {@const opts = leavesFromOptions(editor.project, net).filter((o) => o.group === gname)}
+                  {#if opts.length}<optgroup label={gname}>{#each opts as o (o.value)}<option value={o.value}>{o.label}</option>{/each}</optgroup>{/if}
+                {/each}
+                {#if net.port && !leavesFromOptions(editor.project, net).some((o) => o.value === leavesFromValue(editor.project, net))}<option value={leavesFromValue(editor.project, net)}>{portName(net)}</option>{/if}
+              </select>
+            </label>
+            <p class="hint">Its ports are counted, not mapped: the drawing picks which once it's wired.</p>
+          {/if}
     {:else if k === "where"}
           <!-- The network the controller sits on (v0.8 E323): drawn above it on the diagram; one network at most. -->
           <label class="tick" title="Drawn above the controller on the diagram, the controller hanging from it. One network at most"><input type="checkbox" checked={net.sitsOn === true} onchange={(e) => editor.apply((p) => updateNetwork(p, net.id, { sitsOn: e.currentTarget.checked }))} /> The controller sits on this</label>
