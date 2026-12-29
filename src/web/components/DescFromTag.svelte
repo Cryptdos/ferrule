@@ -201,9 +201,50 @@
   /** What's typed set (the box's change: Enter, or the box left with its words changed); not after Esc (v0.9 E617). */
   let skip = false;
   function typed(v: string) {
+    if (skip) return void (typing = false);
+    const words = v.trim();
+    // New words on the plant that teaches its pattern are held and asked about (v0.9 E634, 11:52); emptied, they stay.
+    if (teacherHere && words !== plant.description) {
+      if (!words) {
+        typing = false;
+        pending = null;
+        return void editor.flash("It teaches its pattern, so its words stay: teach the pattern from another description, or forget it, to change that");
+      }
+      pending = words;
+      typing = true;
+      return;
+    }
     typing = false;
-    if (skip || v.trim() === plant.description) return;
+    pending = null;
+    if (words === plant.description) return;
     editor.apply((p) => updatePlant(p, plant.id, { description: v }));
+  }
+  /** The teacher's new words, held while it's asked what of them (v0.9 E634). */
+  let pending = $state<string | null>(null);
+  /** *Teach the pattern from these words →* (v0.9 E634): its pattern read again from them, to review (E623). One undo. */
+  function pendTeach() {
+    const words = pending;
+    pending = null;
+    typing = false;
+    if (words == null || !key) return;
+    if (editor.apply((p) => {
+      updatePlant(p, plant.id, { description: words });
+      teachFrom(p, plant.id);
+    }))
+      editor.flash(`${shapeName(key)} read again from its new words: check it below, then save`);
+  }
+  /** *Keep them as its own* (v0.9 E634): its words its own, the pattern as it is, and it no longer teaches it. One undo. */
+  function pendKeep() {
+    const words = pending;
+    pending = null;
+    typing = false;
+    if (words == null || !key) return;
+    if (editor.apply((p) => updatePlant(p, plant.id, { description: words }))) editor.flash(`${plant.tag}'s words are its own: ${shapeName(key)} stays as it is, and it no longer teaches it`);
+  }
+  /** *Cancel* (or Esc): its words as they were. */
+  function pendCancel() {
+    pending = null;
+    typing = false;
   }
   /** The plant whose words taught its pattern, this one (v0.9 E601, 11:06: its eraser greyed, so nothing infers it by a slip). */
   const teacherHere = $derived(!!teacher && teacher.id === plant.id);
@@ -262,6 +303,7 @@
     skip = true;
     setTimeout(() => (skip = false), 0);
     typing = false;
+    pending = null;
   }
   function teach(g: Piece) {
     const v = (answers[g.code!] ?? "").trim();
@@ -402,11 +444,22 @@
       <!-- Its box and its buttons, alike, square to its row (v0.9 E600, 10:37): its save, blue, doing what Enter does.
            Being typed over, its Esc is its own (v0.9 E617): back to its words, the fly-out left open. -->
       <div class="descrow">
-        <div class="descbox" bind:this={boxWrap} data-own-esc={typing ? "" : undefined}><FieldInput {editor} fields={false} value={plant.description} placeholder="What it is: Supply air fan, EC" onchange={typed} autofocus={typing} onkey={boxKey} /></div>
+        <div class="descbox" bind:this={boxWrap} data-own-esc={typing ? "" : undefined}><FieldInput {editor} fields={false} value={pending ?? plant.description} placeholder="What it is: Supply air fan, EC" onchange={typed} autofocus={typing} onkey={boxKey} /></div>
         <button class="sq save" title="Set it, as Enter does" aria-label="Set the description" onmousedown={(e) => e.preventDefault()} onclick={setTyped}><Icon name="saveAs" size={15} /></button>
         {@render clearBtn()}
       </div>
-      {#if !pattern && !review && shape && key && plant.description}
+      {#if pending != null && key}
+        <!-- The teacher's new words, held (v0.9 E634, 11:52): teach its pattern from them, keep them as its own, or go back. -->
+        {@const n = editor.project.plant.filter((x) => x.id !== plant.id && !x.module && x.descByTag && shapeKey(x.tag) === key).length}
+        <div class="choicebar">
+          <span>It teaches pattern {shapeName(key)}{n ? `, ${n} following it` : ""}: what of its new words?</span>
+          <span class="btns">
+            <button class="link teach" onmousedown={(e) => e.preventDefault()} onclick={pendTeach} title="Its pattern read from these words, for you to review; what follows it changes once that's saved">Teach the pattern from these words →</button>
+            <button class="small" onmousedown={(e) => e.preventDefault()} onclick={pendKeep} title="Its words its own: the pattern stays as it is, and it no longer teaches it">Keep them as its own</button>
+            <button class="small" onmousedown={(e) => e.preventDefault()} onclick={pendCancel} title="Back to its words as they were (Esc)">Cancel</button>
+          </span>
+        </div>
+      {:else if !pattern && !review && shape && key && plant.description}
         <!-- A pattern only if it's asked for (v0.9 E628, as on the board): offered, never set up by itself, with how
              many it could serve (none, for a one-off). -->
         {@const kin = editor.project.plant.filter((x) => x.id !== plant.id && !x.module && shapeKey(x.tag) === key).length}
@@ -1029,6 +1082,23 @@
   .pt-chead .icon:disabled {
     opacity: 0.35;
     cursor: default;
+  }
+  /* The teacher's new words asked about (v0.9 E634): a bar round the choice, in the accent. */
+  .choicebar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    padding: 7px 10px;
+    border: 1px solid var(--accent);
+    border-radius: 6px;
+    font-size: 12px;
+  }
+  .choicebar .btns {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
   }
   /* A tag's part its pattern doesn't read (v0.9 E630, E625): dashed. */
   .chip.unread {
