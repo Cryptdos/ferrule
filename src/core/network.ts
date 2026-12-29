@@ -258,14 +258,29 @@ export function protocolsFor(kind: "lan" | "bus"): string[] {
   return PROTOCOLS.filter((p) => kindsFor(p).includes(kind));
 }
 
-/** Add a network: "LAN 1", "Bus 1"… with its kind and protocol (a kind its protocol can't be is its protocol's, v0.9 E53). */
+/**
+ * A network's protocol as the network side says it (v0.9 E636): the site's LAN has none of its own, the site giving
+ * Ethernet; a LAN with none is plain Ethernet, its devices speaking what they speak; a bus with none says nothing.
+ */
+export function protocolWords(net: Pick<Network, "kind" | "protocol" | "sitsOn">): string {
+  return net.kind === "lan" && (net.sitsOn || !net.protocol) ? "plain Ethernet" : net.protocol;
+}
+/** A network's *Protocol* answered (v0.9 E636): *None* is an answer, a LAN's *None: plain Ethernet*. */
+export const protocolAnswer = (net: Pick<Network, "kind" | "protocol">): string => net.protocol || (net.kind === "lan" ? "None: plain Ethernet" : "None");
+/** Whether a network has a *Protocol* to set (v0.9 E636): the site's LAN hasn't, the site giving plain Ethernet. */
+export const asksProtocol = (net: Pick<Network, "kind" | "sitsOn">): boolean => !(net.kind === "lan" && net.sitsOn);
+
+/**
+ * Add a network: "LAN 1", "Bus 1"… with its kind and protocol (a kind its protocol can't be is its protocol's, v0.9 E53).
+ * A LAN with none given starts plain Ethernet, *None* (v0.9 E636: BACnet/IP before it); a bus Modbus RTU.
+ */
 export function addNetwork(project: Project, kind: "lan" | "bus" = "lan", protocol = ""): Network {
   const list = project.networks ?? [];
   const base = kind === "lan" ? "LAN" : "Bus";
   let i = 1;
   while (list.some((n) => n.name === `${base} ${i}`)) i++;
   const name = `${base} ${i}`;
-  const proto = protocol || (kind === "lan" ? "BACnet/IP" : "Modbus RTU");
+  const proto = protocol || (kind === "lan" ? "" : "Modbus RTU");
   const n: Network = { id: newId("net"), name, protocol: proto, kind: kindsFor(proto).includes(kind) ? kind : kindsFor(proto)[0]! };
   project.networks = [...list, n];
   return n;
@@ -318,10 +333,14 @@ export function updateNetwork(project: Project, id: string, patch: Partial<Omit<
     // Its sets' blocks follow (v0.8 E295): a LAN's has one Ethernet port and no return.
     syncSetBlocks(project);
   }
-  // *The controller sits on this* (v0.8 E323): one network at most; ticking one unticks the rest.
+  // *The controller sits on this* (v0.8 E323): one network at most; ticking one unticks the rest. The site's LAN has no
+  // protocol of its own (v0.9 E636): the site gives plain Ethernet, so ticked on a LAN its protocol goes.
   if (patch.sitsOn !== undefined) {
     for (const x of project.networks ?? []) delete x.sitsOn;
-    if (patch.sitsOn) n.sitsOn = true;
+    if (patch.sitsOn) {
+      n.sitsOn = true;
+      if (n.kind === "lan") n.protocol = "";
+    }
   }
   if (patch.beyond !== undefined) {
     const v = patch.beyond.trim();
@@ -535,7 +554,8 @@ export function networkData(project: Project): NetworkData {
         const others = r.devices.map((tag, i) => ({ tag, ...(r.ids?.[i] ? { id: r.ids[i]! } : {}), ...(r.descriptions?.[i] ? { description: r.descriptions[i]! } : {}) }));
         return {
           net: on.id,
-          heading: [on.name, on.protocol].filter(Boolean).join(" · "),
+          // The site's LAN, plain Ethernet (v0.9 E636).
+          heading: [on.name, protocolWords(on)].filter(Boolean).join(" · "),
           ...(on.port ? { port: on.port.group } : {}),
           others,
         };

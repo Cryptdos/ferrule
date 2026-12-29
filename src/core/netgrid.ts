@@ -9,7 +9,7 @@
 import type { Network, NetSet, PlantItem, Project } from "./model";
 import { plantLabel } from "./model";
 import { networkMembers } from "./addresses";
-import { networkOrder, putOnNetwork, setGroupPlaces } from "./network";
+import { networkOrder, protocolWords, putOnNetwork, setGroupPlaces } from "./network";
 import { devicesOfSets, orderedSets, setTags, updateNetSet } from "./runs";
 import { EQUIPMENT_KINDS } from "./equipment";
 import { OpError, setDevices, updatePlant } from "./ops";
@@ -54,7 +54,8 @@ export interface NGroup {
 /** A network's heading's words (board 2): its protocol, kind and what it hangs off (*by others*, its subnet or baud till v0.9 E678). */
 export function netSub(project: Project, net: Network): string {
   const owner = net.port ? project.plant.find((p) => p.id === net.port!.plant) : undefined;
-  return [net.protocol || "no protocol yet", net.kind === "lan" ? "LAN" : "Bus", owner ? `off ${plantLabel(owner)}'s ${net.port!.group}` : "on no port yet"]
+  // A LAN with none, or the site's, plain Ethernet (v0.9 E636).
+  return [protocolWords(net) || "no protocol yet", net.kind === "lan" ? "LAN" : "Bus", owner ? `off ${plantLabel(owner)}'s ${net.port!.group}` : "on no port yet"]
     .filter(Boolean)
     .join(" · ");
 }

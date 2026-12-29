@@ -187,7 +187,9 @@ export function networkDiagram(d: NetworkData, width = 150, opts: { height?: num
   /** A network's heading: its port, name and protocol, and how many devices, a run's counted (*COM A: Bus 1 · Modbus RTU · 3 devices*). */
   const heading = (n: NetworkRun) => {
     const c = n.devices.length + runCount(n);
-    return `${n.port ? `${n.port}: ` : ""}${n.net.name}${n.net.protocol ? ` · ${n.net.protocol}` : ""} · ${c} device${c === 1 ? "" : "s"}`;
+    // A LAN with no protocol, plain Ethernet (v0.9 E636).
+    const proto = n.net.kind === "lan" && !n.net.protocol ? "plain Ethernet" : n.net.protocol;
+    return `${n.port ? `${n.port}: ` : ""}${n.net.name}${proto ? ` · ${proto}` : ""} · ${c} device${c === 1 ? "" : "s"}`;
   };
   /** Its heading in a width: one line, else its port and name, then the rest (v0.8 E324). */
   const headLines = (n: NetworkRun, w: number): string[] => {

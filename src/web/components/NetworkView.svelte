@@ -14,7 +14,7 @@
   import { deletePlant, ethernetGroups, portGroups, setDevices, updatePlant } from "../../core/ops";
   import { EQUIPMENT_KINDS, NET_PORT_KINDS, addEquipment, addEquipmentPorts, equipmentLabel, equipmentOf, moveEquipmentPort, portsText, removeEquipmentPort, setEquipmentKind, updateEquipmentPort } from "../../core/equipment";
   import { FIBRE_CONNECTORS, type EquipmentKind, type FibreConnector, type NetPortKind } from "../../core/model";
-  import { deleteNetwork, devicesOn, kindsFor, protocolsFor, networkData, networkOrder, networkDiagram, offeredFor, onNetworkList, orderNetwork, putOnNetwork, setGroupPlaces, updateNetwork, wiredOn, netOf, isNetSwitch } from "../../core/network";
+  import { asksProtocol, deleteNetwork, devicesOn, kindsFor, protocolAnswer, protocolWords, protocolsFor, networkData, networkOrder, networkDiagram, offeredFor, onNetworkList, orderNetwork, putOnNetwork, setGroupPlaces, updateNetwork, wiredOn, netOf, isNetSwitch } from "../../core/network";
   import { NET_SHEET_H } from "../../core/networkdraw";
   import { plantLabel } from "../../core/ops";
   import type { Editor } from "../editor.svelte";
@@ -205,7 +205,8 @@
           // Its kind first (v0.9 E309): set when it was made, from + Network ▾'s pick, and changeable; then only the
           // protocols that run on it.
           { key: "kind", label: "Kind", hint: "a LAN or a bus", answer: net.kind === "lan" ? "LAN" : "Bus" },
-          { key: "protocol", label: "Protocol", hint: net.kind === "lan" ? "those that run on a LAN" : "those that run on a bus", answer: net.protocol },
+          // *None* is an answer (v0.9 E636), a LAN's *None: plain Ethernet*; the site's LAN has no protocol of its own.
+          ...(asksProtocol(net) ? [{ key: "protocol", label: "Protocol", hint: net.kind === "lan" ? "those that run on a LAN" : "those that run on a bus", answer: protocolAnswer(net) }] : []),
           { key: "port", label: "Port", hint: "the port it leaves from", answer: portName(net) || undefined },
           // Its settings and addresses went with v0.9 E678 (R58): where it is stays, the controller on it or not (v0.8 E323).
           { key: "where", label: "Where it is", hint: "the controller sits on it, or not", answer: net.sitsOn ? "The controller sits on it" : "Not the controller's" },
@@ -402,7 +403,7 @@
         <div class="row" class:picked={!eqPick && n.id === net?.id} role="button" tabindex="-1" onclick={() => ((editor.networkPick = n.id), (equipPick = null))} onkeydown={() => {}}>
           <strong>{n.name}</strong>
           <span class="dim n" title="Its plant and its sets' devices">{plural(devicesOn(editor.project, n.id).length + netSetDevices(editor.project, n).length, "device")}</span>
-          <span class="dim">{[n.protocol, n.kind === "lan" ? "LAN" : "Bus", portName(n)].filter(Boolean).join(" · ")}</span>
+          <span class="dim">{[protocolWords(n), n.kind === "lan" ? "LAN" : "Bus", portName(n)].filter(Boolean).join(" · ")}</span>
           {#if nf}<span class="pt-dot {nf.level}" title={nf.said}>{nf.text}</span>{/if}
         </div>
       {:else}
@@ -446,7 +447,7 @@
           <span class="pt-tile"><Icon name="network" size={18} /></span>
           <div class="pt-ptitle">
             <strong class="tag">{net.name}</strong>
-            <span class="pt-sub">{[net.protocol, net.kind === "lan" ? "LAN" : "Bus", portName(net)].filter(Boolean).join(" · ")}</span>
+            <span class="pt-sub">{[protocolWords(net), net.kind === "lan" ? "LAN" : "Bus", portName(net)].filter(Boolean).join(" · ")}</span>
           </div>
           <span class="grow"></span>
           <!-- Its page's own (v0.8 E348): Place as sheet, Export PDF. -->
@@ -678,7 +679,7 @@
       </Flyout>
     {:else if setUp && net}
       <!-- A network's fly-out (v0.8 E348): its settings only, with no tabs (v0.9 E321); its devices and sets are the card's. -->
-      <Flyout title="Network: {net.name}" hint="{[net.protocol, net.kind === 'lan' ? 'LAN' : 'Bus', portName(net)].filter(Boolean).join(' · ')} · Esc closes it" icon="network" onclose={() => (setUp = false)} done remove={{ label: "Delete network", run: () => { if (confirm(`Delete ${net.name}? Its devices stay, on no network.`)) editor.apply((p) => deleteNetwork(p, net.id)); } }}>
+      <Flyout title="Network: {net.name}" hint="{[protocolWords(net), net.kind === 'lan' ? 'LAN' : 'Bus', portName(net)].filter(Boolean).join(' · ')} · Esc closes it" icon="network" onclose={() => (setUp = false)} done remove={{ label: "Delete network", run: () => { if (confirm(`Delete ${net.name}? Its devices stay, on no network.`)) editor.apply((p) => deleteNetwork(p, net.id)); } }}>
         <div class="sel">
           <label>Name <input value={net.name} onchange={(e) => editor.apply((p) => updateNetwork(p, net.id, { name: e.currentTarget.value }))} /></label>
           <!-- Its settings as steps (v0.8 E348): Kind, then Protocol (v0.9 E309), Port, its protocol's fields (Baud rate, Parity and stop
@@ -714,7 +715,7 @@
   {#if net}
     {#if k === "protocol"}
       <!-- Only the protocols that run on its kind (v0.9 E309); Other… typed fits either. -->
-      <ProtocolSelect value={net.protocol} only={protocolsFor(net.kind)} onchange={(v, e) => (editor.apply((p) => updateNetwork(p, net.id, { protocol: v })), v && e && stepPicked(e))} />
+      <ProtocolSelect value={net.protocol} only={protocolsFor(net.kind)} noneLabel={net.kind === "lan" ? "None: plain Ethernet" : "None"} onchange={(v, e) => (editor.apply((p) => updateNetwork(p, net.id, { protocol: v })), e && stepPicked(e))} />
     {:else if k === "kind"}
       <!-- A LAN or a bus (v0.8 E293), asked first (v0.9 E309): a LAN is drawn as it's wired, through any network switch it
            passes. Changed to one its protocol doesn't run on, the protocol is cleared and its step opens. -->

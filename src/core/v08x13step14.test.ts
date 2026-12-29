@@ -25,7 +25,8 @@ describe("E323: the network the controller sits on", () => {
   test("KS-01: the site LAN above the controller, not a column under it; nothing of its addresses or what's beyond it", () => {
     const { project: p } = buildKs01(null);
     const d = networkData(p);
-    expect(d.above?.heading).toBe("Site LAN · BACnet/IP");
+    // Plain Ethernet, the site's LAN having no protocol of its own (v0.9 E636).
+    expect(d.above?.heading).toBe("Site LAN · plain Ethernet");
     expect([...d.lans, ...d.buses].some((n) => n.net.name === "Site LAN")).toBe(false);
     const dg = networkDiagram(d);
     expect(texts(dg.prims).some((t) => /by others|to the site WAN|10\.10\.5/.test(t))).toBe(false);
