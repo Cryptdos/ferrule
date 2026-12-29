@@ -113,9 +113,11 @@
 </PickedTable>
 
 <style>
+  /* Edited where they're shown, and looking it at rest (v0.9 E596): a faint dashed line under what each says. */
   input.tag,
   input.desc {
     border: 1px solid transparent;
+    border-bottom: 1px dashed var(--text-3);
     background: none;
     width: 100%;
     min-width: 8em;
@@ -128,6 +130,7 @@
   input.tag:focus,
   input.desc:focus {
     border-color: var(--accent);
+    border-style: solid;
     background: var(--panel);
   }
   select.unset {

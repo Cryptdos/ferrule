@@ -4,7 +4,7 @@
   const where = (pg: { number: number; title: string; surface?: true }) => (pg.surface ? pg.title : sheetName(pg).toLowerCase());
   import { panOf, panSeats, seatOf } from "../../core/pan";
   import { canStand, isGeneric, standingOn, standsFor } from "../../core/stands";
-  import { gaItemName, gaTurn } from "../../core/ga";
+  import { gaItemName, gaTurn, sheetPlaceOf } from "../../core/ga";
   import FieldInput from "./FieldInput.svelte";
   import PropGrid from "./PropGrid.svelte";
   import CheckDot from "./CheckDot.svelte";
@@ -653,6 +653,9 @@
       <button type="button" class="danger del" title="Delete {title} (Del)" aria-label="Delete" onclick={() => { editor.apply((p) => deleteGaItems(p, ip.id, [one.id])); editor.selection = []; }}><Icon name="trash" size={15} /></button>
     </div>
     <p class="psub" title={ip.id !== page.id ? `It's on ${where(ip)}: changes are made there` : `On ${where(ip)}`}>On {where(ip)}{ip.id !== page.id ? " · edited there" : ""}</p>
+    <!-- Where it is on the schematic (v0.9 E593, ruled 28 Dec 2026, 06:58): Draft opened on it, picked. -->
+    {@const onSheet = sheetPlaceOf(editor.project, one)}
+    {#if onSheet}<p class="pplace"><button type="button" class="link" title="Open Draft on it, picked" onclick={() => editor.goTo(onSheet.el)}>On the sheet: sheet {onSheet.sheet}, column {onSheet.column} ↗</button></p>{/if}
     <!-- As the property grid's rows (v0.9 E414, N11), Draft's and Devices' way: values only, the why in its pane. -->
     <div class="gagrid"><PropGrid rows={withChecks(gaRows, editor.findings, [one.id])} onchange={gaChange} onlink={gaLink} held={heldGa} label="Properties" /></div>
   {:else if items.length > 1}
@@ -814,6 +817,15 @@
     width: 28px;
     height: 26px;
     padding: 0;
+  }
+  /* Where it is on the schematic (v0.9 E593), under where it is on the panel. */
+  .pplace {
+    margin: 0;
+    font-size: 12px;
+  }
+  .pplace .link {
+    padding: 0;
+    font-size: 12px;
   }
   .psub {
     margin: -6px 0 0;

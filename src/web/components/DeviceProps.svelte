@@ -19,7 +19,7 @@
   import { BUTTON_COLOURS, deviceSays, editGives, editTakes, everyCap, givesPower, givingDraw, givingEfficiency, type ChannelCaps, type ChannelCapsSet, type DeviceEntry, type DeviceTerminal, type ProjectDevice, type Takes } from "../../core/devices";
   import { usualProud } from "../../core/panel3d";
   import { PAN_HOLES, PAN_START, PAN_WAYS, panRailLength, panSize, panSlot, parsePan, type PanSpec } from "../../core/pan";
-  import { LAMP_COLOURS } from "../../core/symbols";
+  import { LAMP_COLOURS, LAMP_COLOUR_USES } from "../../core/symbols";
   import { DRIVEN_NAMED, OUTPUT_TYPES, PORT_KINDS, READ_NAMED, type OutputType, type PortKind } from "../../core/model";
   import { universalChannels } from "../../core/design";
   import { updateProjectDevice } from "../../core/ops";
@@ -259,11 +259,12 @@
   const n = (v: number | undefined | null) => (v === undefined || v === null ? "" : String(v));
   const set = (v: unknown) => (v === undefined || v === null || v === "" ? undefined : "here");
   /** A colour list's swatches, from its codes. */
-  const swatched = (list: { code: string; label: string }[], none?: string): GridOption[] => [
+  const swatched = (list: { code: string; label: string; says?: string }[], none?: string): GridOption[] => [
     ...(none !== undefined ? [opt("", none)] : []),
-    ...list.map((c) => ({ value: c.code, label: c.label, ...(coreCss(c.code)[0] ? { swatch: coreCss(c.code)[0] } : {}) })),
+    ...list.map((c) => ({ value: c.code, label: c.label, ...(coreCss(c.code)[0] ? { swatch: coreCss(c.code)[0] } : {}), ...(c.says ? { says: c.says } : {}) })),
   ];
-  const lampColours = LAMP_COLOURS.map((c) => ({ code: c.code, label: `${c.code} ${c.name}` }));
+  // As a lamp's own (v0.9 E608): least severe first, each with what it's for.
+  const lampColours = LAMP_COLOURS.map((c) => ({ code: c.code, label: `${c.code} ${c.name}`, says: c.use }));
   const kindName = (d: ProjectDevice | DeviceEntry) => (d.kind ? (SUITS.find((k) => k.key === d.kind)?.label.split(/[ (/]/)[0] ?? "Its part") : "Its part");
   const driveTip = (d: Drive) =>
     d.terminals
@@ -471,7 +472,7 @@
       for (const x of drives.filter((y) => !ELECTRICAL.has(y.field))) add(driveRow(x, c));
       if (d.kind === "lamp")
         // A lamp's colour (v0.8 E264, R46).
-        add({ id: "colour", category: c, label: "Colour", value: d.colour ?? "", editor: { kind: "colour", options: swatched(lampColours, "None: each lamp's own") }, why: "Set, every lamp given this device is this colour, its own colour greyed in Draft and kept under it. Empty, each lamp's own stands", ...(set(d.colour) ? { from: "here" } : {}) });
+        add({ id: "colour", category: c, label: "Colour", value: d.colour ?? "", editor: { kind: "colour", options: swatched(lampColours, "None: each lamp's own") }, why: `Set, every lamp given this device is this colour, its own colour greyed in Draft and kept under it. Empty, each lamp's own stands. ${LAMP_COLOUR_USES}`, ...(set(d.colour) ? { from: "here" } : {}) });
       const door = d.kind === "lamp" || d.kind === "pushbutton" || d.kind === "selector";
       if (door) {
         // Its door cut-out (v0.8 E297): set, every door device given it takes it; empty, each one's own or 22.3 round.

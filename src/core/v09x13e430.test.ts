@@ -24,12 +24,12 @@ describe("v0.9 E430: the head holds what it is; no Part group", () => {
     for (const id of ['id: "kind"', 'id: "where"', 'id: "zone"']) expect(props).not.toContain(id);
     expect(props).not.toContain('let c = "Part";');
   });
-  test("its kind's settings come first under no heading; the one deciding its letters heads Tag and text", () => {
+  test("its kind's settings come first (under General since v0.9 E594), the one deciding its letters first among them (v0.9 E603: it headed Tag and text)", () => {
     expect(letterKey({ symbol: "coil" })).toBe("type");
     expect(letterKey({ symbol: "pushbutton" })).toBe("head");
     expect(letterKey({ symbol: "isolator" })).toBe("function");
     expect(letterKey({ symbol: "lamp" })).toBeUndefined();
-    expect(props).toContain("if (lr) add({ ...lr, category: c });");
+    expect(props).toContain("out.push(...(lr ? [lr, ...own.filter((r) => r !== lr)] : own));");
     const lamp = byTag("P1-23");
     const rows = paramRows(project, lamp, "");
     expect(rows.map((r) => paramKeyOf(r.id))).toContain("colour");

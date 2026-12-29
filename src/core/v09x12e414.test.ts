@@ -107,9 +107,10 @@ describe("v0.9 E414: Draft's Properties on the grid", () => {
   test("one part: its rows in the grid, its editors held where no simple one can be; several: what they share", () => {
     // The rows Check warns of marked since v0.9 E468.
     expect(props).toContain('<div class="pgrid"><PropGrid rows={withChecks(rows, editor.findings, [one.id])} onchange={change} onlive={live} onlink={link} held={heldOne} actions={oneActions} onreset={reset}');
-    // Its own settings under no heading since v0.9 E430, the one deciding its letters heading Tag and text.
-    expect(props).toContain("out.push(...own.filter((r) => !lk || paramKeyOf(r.id) !== lk));");
-    expect(props).toContain("const shared = sameKind ? sharedRows(proj, sel) : [];");
+    // Its own settings under no heading since v0.9 E430, under General since v0.9 E594 (several's under Common), the one
+    // deciding its letters first among them since v0.9 E603 (it headed Tag and text).
+    expect(props).toContain("out.push(...(lr ? [lr, ...own.filter((r) => r !== lr)] : own));");
+    expect(props).toContain('const shared = sameKind ? sharedRows(proj, sel, "Common") : [];');
     expect(props).toContain('label="What they have in common"');
     expect(props).not.toContain("import SharedProps");
   });

@@ -94,7 +94,7 @@
   onpointerdowncapture={(e) => {
     // Clicking away from a text box commits what was typed (its change event)
     // before the click can change the selection and take the box away. A drop-down of
-    // the box's own choices (the plant grid's, v0.9 E419) isn't away: its choice is the box's.
+    // the box's own choices (the plant grid's, v0.9 E419; the property grid's, v0.9 E604) isn't away: its choice is the box's.
     const a = document.activeElement;
     const own = e.target instanceof Element && !!e.target.closest("[data-keep-edit]");
     if ((a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement) && e.target !== a && !own) a.blur();

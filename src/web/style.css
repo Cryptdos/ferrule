@@ -87,6 +87,13 @@ button.link {
   padding: 4px 6px;
   color: var(--accent);
 }
+/* A drop-down's open list in the theme's colours (v0.9 E657): drawn on no ground of its own, a field (the property
+   grid's) left the browser to draw its list light, under the field's light words in Dark. */
+option,
+optgroup {
+  background-color: var(--panel);
+  color: var(--text);
+}
 input,
 select,
 textarea {

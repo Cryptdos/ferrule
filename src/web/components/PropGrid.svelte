@@ -167,7 +167,13 @@
     if (!menuAt) return [];
     const r = menuAt.r;
     const text = copiedValue(r);
-    const out: MenuItem[] = [{ label: "Copy", run: () => void copyText(text), off: !text, title: text ? `Copy “${text}”` : r.mixed ? "They differ: pick one to copy its value" : "Nothing to copy" }];
+    // *Copy* the property as it reads, its name and its value; *Copy value* its value alone, to paste into another
+    // (v0.9 E658, as on the board: *Copy* took its value alone).
+    const pair = text ? `${r.label}: ${text}` : "";
+    const out: MenuItem[] = [
+      { label: "Copy", run: () => void copyText(pair), off: !text, title: text ? `Copy “${pair}”` : r.mixed ? "They differ: pick one to copy its value" : "Nothing to copy" },
+      { label: "Copy value", run: () => void copyText(text), off: !text, title: text ? `Copy “${text}” alone` : "Nothing to copy" },
+    ];
     if (pastedValue(r, "") !== null) out.push({ label: "Paste", run: () => void pasteInto(r), title: "Put what's copied in it, where it fits" });
     if (resettable(r)) out.push({ label: "Reset", run: () => onreset?.(r.id), title: "Put it back to what it would be if it weren't set here", sep: true });
     return out;
@@ -467,8 +473,9 @@
   {#if r.editor.kind === "combo" && dropped === r.id}
     {@const list = picksOf(r)}
     <!-- A drop-down over the rows (ruled 07:02: a list under the row took too much room), on the page's body, so the
-         grid's scroll never cuts it off. -->
-    <div class="combolist" id="{comboId(r)}-list" role="listbox" aria-label="{r.label}: its list" style={popAt(anchor, 260)} use:portal use:keepIn>
+         grid's scroll never cuts it off. The box's own (v0.9 E604, as the plant grid's drop-down is): a press on it never
+         takes the box's focus, so an item clicked is taken; it took the focus first, the list closing under the click. -->
+    <div class="combolist" id="{comboId(r)}-list" role="listbox" aria-label="{r.label}: its list" style={popAt(anchor, 260)} data-keep-edit use:portal use:keepIn>
       {#each list as o, i (o.value)}
         <button type="button" role="option" id="{comboId(r)}-{i}" aria-selected={!r.mixed && o.value === r.value} class:on={!r.mixed && o.value === r.value} class:active={i === active} disabled={!!o.off} title={o.off ?? ""} tabindex="-1" onmousedown={(ev) => ev.preventDefault()} onclick={() => pickOne(r, o)}>{o.label}</button>
       {/each}
@@ -481,7 +488,7 @@
         {#if g.name}<div class="swgroup">{g.name}</div>{/if}
         {#each g.options as o (o.value)}
           <button type="button" role="option" aria-selected={!r.mixed && o.value === r.value} class:on={!r.mixed && o.value === r.value} class:sub={!!g.name} disabled={!!o.off} title={o.off ?? o.label} onclick={() => ((swOpen = ""), commit(r, o.value))}>
-            {#if o.swatch}<span class="swatch" style:background={o.swatch}></span>{:else}<span class="swatch none"></span>{/if}<span>{o.label}</span>
+            {#if o.swatch}<span class="swatch" style:background={o.swatch}></span>{:else}<span class="swatch none"></span>{/if}<span>{o.label}</span>{#if o.says}<span class="says">{o.says}</span>{/if}
           </button>
         {/each}
       {/each}
@@ -516,7 +523,7 @@
       {#each ordered as r (r.id)}{@render row(r)}{/each}
     {:else}
       {#each cats as c (c)}
-        <!-- Rows of no category (a part's own settings, v0.9 E430) come under no heading, and don't fold. -->
+        <!-- Rows of no category come under no heading, and don't fold (a part's own settings did, v0.9 E430, till E594's *General*). -->
         {#if c}
           {@const act = actions[c]}
           <div class="cat" role="button" tabindex="0" aria-expanded={!folded[c]} onclick={() => (folded[c] = !folded[c])} onkeydown={(e) => (e.key === "Enter" || e.key === " ") && e.target === e.currentTarget && (e.preventDefault(), (folded[c] = !folded[c]))}>
@@ -1013,6 +1020,11 @@
   }
   .swlist button.sub {
     padding-left: 16px;
+  }
+  /* What a colour's for (v0.9 E608: a lamp's), faint after its name. */
+  .swlist .says {
+    color: var(--text-3);
+    font-weight: normal;
   }
   .swlist button:hover:not(:disabled) {
     background: var(--hover);

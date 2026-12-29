@@ -76,7 +76,7 @@
   import { coreCode, coreParts, swatchCss } from "../../core/wirecolours";
   import { AUTO, wireRows, wiresRows } from "../../core/wirepage";
   import { EARTH_DIST, WIRE_SIZES, voltageBand, type ParamValue } from "../../core/model";
-  import { isLitButton } from "../../core/ga";
+  import { isLitButton, panelPlaceOf } from "../../core/ga";
   import { barSaid, canFeedPan, panFeeders, panFeeding, panName, panOf, panWayChoices, panWayFit, panWays, pansOf, parsePanWay, straightTo } from "../../core/pan";
   import { setPanIncomer, setPanWay } from "../../core/ops";
   import { describeExpectation, formLabel, isInputForm, pointRef } from "../../core/points";
@@ -167,6 +167,24 @@
   const dev = $derived(devId ? editor.project.devices?.find((d) => d.id === devId) : undefined);
   const devKey = $derived(one ? deviceKeyOf(editor.project, one) : null);
   const master = $derived(one ? masterOf(editor.project, one) : null);
+  /**
+   * Where it is on the panel (v0.9 E593, ruled 28 Dec 2026, 06:58): at the top of its Properties, *On the panel: door*,
+   * clicked, Panel opening on it, picked and in view; *Not on the panel* with *Place parts…* where it isn't placed; nothing
+   * where it isn't a thing placed on a panel. A contact's is its coil's.
+   */
+  const panelPlace = $derived(one ? panelPlaceOf(editor.project, one, master?.el) : undefined);
+  /** *Place parts…* from Draft: Panel opened on its first surface, with the window that places them. */
+  function placeParts() {
+    const surface = editor.project.pages.find((p) => p.surface && p.ga);
+    if (!surface) return editor.flash("There's no panel yet: set one up in Panel");
+    editor.setPage(surface.id);
+    editor.mode = "ga";
+    editor.tool = "select";
+    editor.placeSymbol = null;
+    editor.gaPlace = null;
+    editor.selection = [];
+    editor.open.place = true;
+  }
   const plantItem = $derived(one?.symbol === "plant-view" ? editor.project.plant.find((x) => x.id === one.params.plant) : undefined);
   /** Where its label is shown: every part but a junction and those with words of their own. */
   const labelled = (el: Element) =>
@@ -290,12 +308,14 @@
     const out: GridRow[] = [];
     const add = (r: GridRow) => out.push(r);
     // Its own settings (v0.9 E430, ruled 25 Dec 2026, 16:49): no *Part* group, as the head says what it is, where it is
-    // and its zone. Its kind's settings come first, under no heading; the one that decides its letters heads *Tag and
-    // text*, as the tag follows it (a coil's *Type*, mock-up 01).
-    let c = "";
+    // and its zone. Its kind's settings come first, **under *General***, folding as every group does (v0.9 E594, ruled 28
+    // Dec 2026, 06:44: under no heading before, so they didn't fold); the one that decides its letters first among them
+    // (v0.9 E603, ruled 29 Dec 2026, 01:16: it headed *Tag and text*), above what hangs on it.
+    let c = "General";
     const lk = letterKey(el);
     const own = paramRows(proj, el, c);
-    out.push(...own.filter((r) => !lk || paramKeyOf(r.id) !== lk));
+    const lr = lk ? own.find((r) => paramKeyOf(r.id) === lk) : undefined;
+    out.push(...(lr ? [lr, ...own.filter((r) => r !== lr)] : own));
     if (el.symbol === "isolator") {
       const fn = el.params.function;
       add({
@@ -312,13 +332,12 @@
               : "Worked by hand. For poles that a coil works, set the function to contactor main contacts.",
       });
     }
-    // Tag and text, headed by the setting that decides its letters (v0.9 E430).
+    // Tag and text: the tag, *Tag fixed* and its label (the setting that decides its letters went to *General*, v0.9 E603).
     c = "Tag and text";
-    const lr = lk ? own.find((r) => paramKeyOf(r.id) === lk) : undefined;
-    if (lr) add({ ...lr, category: c });
     if (d.kind(el) && !master) {
-      // Generated, never typed (v0.9 E288, R3, R53): the tag Renumber gives, its letters and its sheet-column.
-      add({ id: "tag", category: c, label: "Tag", value: el.tag, shown: el.tag || (el.symbol === "terminal" ? "numbered by Renumber" : displayTag(el, proj)), editor: { kind: "read" }, from: "Renumber", why: "Given by Renumber: its letters and its sheet-column. Tag fixed keeps it as it is, through Renumber and a move" });
+      // Generated, never typed (v0.9 E288, R3, R53): the tag Renumber gives, its letters and its sheet-column; its hover
+      // naming the setting its letters follow (v0.9 E603).
+      add({ id: "tag", category: c, label: "Tag", value: el.tag, shown: el.tag || (el.symbol === "terminal" ? "numbered by Renumber" : displayTag(el, proj)), editor: { kind: "read" }, from: "Renumber", why: `Given by Renumber: its letters and its sheet-column${lr ? `, its letters following its ${lr.label} (General)` : ""}. Tag fixed keeps it as it is, through Renumber and a move` });
       // A tag is fixed only where there's one (v0.8 E354: Renumber numbers a part with none).
       if (!el.tag && el.params.locked !== true) add({ id: "tagFixed", category: c, label: "Tag fixed", value: "", shown: "–", editor: { kind: "read" }, why: "Renumber gives it a tag first: a part with no tag is numbered by Renumber" });
       else add({ id: "tagFixed", category: c, label: "Tag fixed", value: el.params.locked === true && !!el.tag ? "1" : "0", editor: { kind: "tick" }, why: "Renumber keeps it as it is", ...(el.params.locked === true ? { from: "here" } : {}) });
@@ -437,7 +456,7 @@
       if (shown !== "@logo") add({ id: "imageFile", category: c, label: "Picture", value: shown, editor: { kind: "held" }, why: "The picture it shows, chosen from a file" });
     }
     if (["arrow", "highlight", "callout", "polygon"].includes(el.symbol))
-      add({ id: "shapeHint", category: "", label: "To change it", value: el.symbol === "polygon" || el.symbol === "arrow" ? "drag a corner's square" : el.symbol === "highlight" ? "drag the corner square" : "numbered by itself", editor: { kind: "read" }, why: el.symbol === "polygon" || el.symbol === "arrow" ? "Drag a corner's square to move it." : el.symbol === "highlight" ? "Drag the corner square to size it." : "Call-outs number 1, 2, 3… on each sheet as they're placed." });
+      add({ id: "shapeHint", category: "General", label: "To change it", value: el.symbol === "polygon" || el.symbol === "arrow" ? "drag a corner's square" : el.symbol === "highlight" ? "drag the corner square" : "numbered by itself", editor: { kind: "read" }, why: el.symbol === "polygon" || el.symbol === "arrow" ? "Drag a corner's square to move it." : el.symbol === "highlight" ? "Drag the corner square to size it." : "Call-outs number 1, 2, 3… on each sheet as they're placed." });
     // A Networked Devices block's own settings (v0.8 E337): a row a set on it, *List each* and its *Rows* (E345).
     if (el.symbol === "run" && findGroup(proj, String(el.params.run ?? ""))) add({ id: "runSets", category: "Its sets", label: "List each", value: "", editor: { kind: "held", wide: true }, why: "A row a device on the block, a box to tick by hand as each is wired. Not on the diagram. What each set is, its tags and addresses, is in Design's Network view" });
     // Its rows are the panel's (v0.9 E14), held once and set in the Panel window.
@@ -930,19 +949,21 @@
   /**
    * Several picked (v0.9 E438, ruled 16:53, on mock-up 04): the device a row in the grid, *(mixed)* where they differ, *New…*
    * in its heading (E432); every setting all of them have a row, *(mixed)* where they differ, set for them all at once:
-   * their kind's (the one deciding their letters heading *Tag and text*, E430), *Tag fixed*, *Released from Lock
-   * numbering*, *Label*, *Legend*, *Label width*, a plant view's *Text width* and *Terminals on*; then their *Look*.
+   * their kind's under *Common* (v0.9 E594), the one deciding their letters first (v0.9 E603; it headed *Tag and text*,
+   * E430), *Tag fixed*, *Released from Lock numbering*, *Label*, *Legend*, *Label width*, a plant view's *Text width* and
+   * *Terminals on*; then their *Look*.
    */
   const manyRows = $derived.by((): GridRow[] => {
     if (sel.length < 2) return [];
     const proj = editor.project;
     const out: GridRow[] = [];
-    const shared = sameKind ? sharedRows(proj, sel) : [];
+    // What they share **under *Common*** (v0.9 E594, ruled 06:44: under no heading before), the one deciding their letters
+    // first (v0.9 E603).
+    const shared = sameKind ? sharedRows(proj, sel, "Common") : [];
     const lk = sameKind ? letterKey(sel[0]!) : undefined;
-    out.push(...shared.filter((r) => !lk || paramKeyOf(r.id) !== lk));
-    const c = "Tag and text";
     const lr = lk ? shared.find((r) => paramKeyOf(r.id) === lk) : undefined;
-    if (lr) out.push({ ...lr, category: c });
+    out.push(...(lr ? [lr, ...shared.filter((r) => r !== lr)] : shared));
+    const c = "Tag and text";
     const tagged = sel.every((el) => !!requireSymbol(el.symbol).kind(el) && !masterOf(proj, el) && !!el.tag);
     if (tagged) out.push(tickMany("tagFixed", c, "Tag fixed", sel.map((el) => el.params.locked === true), "Renumber keeps them as they are"));
     if (tagged && proj.numberingLock && sel.every((el) => el.params.locked !== true)) out.push(tickMany("released", c, "Released from Lock numbering", sel.map((el) => el.params.released === true), "Renumber can change them. Kept on them until Lock numbering is turned off"));
@@ -1191,6 +1212,12 @@
       <button type="button" class="icon-btn danger del" title="Delete {partName(one)}{segs.length ? ` and ${segs.length === 1 ? "the wire" : `the ${segs.length} wires`} picked with it` : ""} (Del)" aria-label="Delete" onclick={removePicked}><Icon name="trash" size={15} /></button>
     </div>
     <p class="psub" title={at.long}>{at.short}</p>
+    <!-- Where it is on the panel (v0.9 E593): a link to it there, or Place parts… where it isn't placed. -->
+    {#if panelPlace}
+      <p class="pplace"><button type="button" class="link" title="Open Panel on it, picked and in view" onclick={() => editor.goTo(panelPlace.item)}>On the panel: {panelPlace.where.replace(/^./, (m) => m.toLowerCase())} ↗</button></p>
+    {:else if panelPlace === null}
+      <p class="pplace"><span class="hint">Not on the panel</span><button type="button" class="link" title="Open Panel with Place parts, to place it" onclick={placeParts}>Place parts…</button></p>
+    {/if}
     <div class="pgrid"><PropGrid rows={withChecks(rows, editor.findings, [one.id])} onchange={change} onlive={live} onlink={link} held={heldOne} actions={oneActions} onreset={reset} canReset={(r) => RESETS.has(r.id) || !!paramKeyOf(r.id) || r.id.startsWith("group:")} label="Properties" /></div>
   {:else if secs.length === 1 && sel.length === 0 && segs.length === 0}
     {@const sec = secs[0]!}
@@ -1365,6 +1392,18 @@
     width: 28px;
     height: 26px;
     padding: 0;
+  }
+  /* Where it is on the panel (v0.9 E593), under where it is on the sheet. */
+  .pplace {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    margin: 0;
+    font-size: 12px;
+  }
+  .pplace .link {
+    padding: 0;
+    font-size: 12px;
   }
   .psub {
     margin: -6px 0 0;

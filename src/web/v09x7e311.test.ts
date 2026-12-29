@@ -29,7 +29,8 @@ describe("E311: several of one kind, every setting they have, (mixed) where they
   });
   test("Properties shows it for several of one kind; a terminal's strip is no one-off now", () => {
     const p = src("Props.svelte");
-    expect(p).toContain("const shared = sameKind ? sharedRows(proj, sel) : [];");
+    // Under Common since v0.9 E594.
+    expect(p).toContain('const shared = sameKind ? sharedRows(proj, sel, "Common") : [];');
     expect(p).toContain('label="What they have in common"');
     expect(p).not.toContain("Show the strip identifier beside them");
     // Its jumper went with v0.9 E398: a jumper is the strip's.
