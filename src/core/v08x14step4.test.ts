@@ -121,15 +121,16 @@ describe("E325: rows in stacks", () => {
 });
 
 describe("E325: sheets and the PDF", () => {
-  function twelve(): Project {
-    // KS-01's networks with enough devices put on them to need a second sheet: a set of many on each.
+  function many(): Project {
+    // KS-01's networks with enough put with them to need a second sheet, a set of many on each: twenty-four buses since
+    // the Draft (v0.9 E666) fills a sheet's columns along it before a second (eight did for the drawing before it).
     const { project } = buildKs01(null, { concept: false });
-    for (let i = 0; i < 8; i++)
+    for (let i = 0; i < 24; i++)
       project.networks!.push({ id: `x${i}`, name: `Extra ${i + 1}`, protocol: "Modbus RTU", kind: "bus", sets: [{ id: `s${i}`, device: "Fan coil", count: 6, tagFrom: `FC${i}-01` }] });
     return project;
   }
   test("Place as sheet makes as many sheets as it needs, each drawing its part", () => {
-    const p = twelve();
+    const p = many();
     const n = networkParts(p);
     expect(n).toBeGreaterThan(1);
     // Sheets come before the panel's surfaces (v0.9 E1): counted among the sheets.
@@ -145,7 +146,7 @@ describe("E325: sheets and the PDF", () => {
     expect(g.bbox.h).toBeLessThanOrEqual(NET_SHEET_H + 0.01);
   });
   test("the PDF: a page a part", () => {
-    const p = twelve();
+    const p = many();
     const { project, pages } = networkSheetOnly(p);
     expect(pages.length).toBe(networkParts(p));
     expect(pages.every((id) => project.pages.find((pg) => pg.id === id)!.alone)).toBe(true);

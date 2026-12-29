@@ -705,9 +705,11 @@ describe("networks (§7)", () => {
     expect([pg.title, pg.ga?.view, pg.number]).toEqual(["Network diagram", "detail", p.pages.length]);
     const el = pg.elements[0]!;
     const drawn = () => localGeometry(el, elementTexts(el, p)).prims.flatMap((x) => (x.t === "text" ? [x.text] : []));
-    expect(drawn()).toContain("LAN 1 · BACnet/IP · 19 devices");
+    // The Draft's words since v0.9 E666: its interface's kind, its name, its protocol; each device a box of its own.
+    expect(drawn()).toContain("LAN 1 · BACnet/IP");
+    expect(drawn().filter((t) => /^FCU-\d\d$/.test(t))).toHaveLength(19);
     updateNetwork(p, lan.id, { name: "Riser LAN" });
-    expect(drawn()).toContain("Riser LAN · BACnet/IP · 19 devices");
+    expect(drawn()).toContain("Riser LAN · BACnet/IP");
     const g = localGeometry(el, elementTexts(el, p));
     expect(g.bbox.w).toBeLessThanOrEqual(150);
     expect(g.bbox.h).toBeLessThanOrEqual(90);
