@@ -11,7 +11,7 @@ import { plantLabel } from "./model";
 import { networkMembers } from "./addresses";
 import { givenTag, netName, networkOrder, portShown, protocolWords, putOnNetwork, setGroupPlaces } from "./network";
 import { devicesOfSets, orderedSets, setTags, updateNetSet } from "./runs";
-import { EQUIPMENT_KINDS } from "./equipment";
+import { equipmentLabel } from "./equipment";
 import { OpError, setDevices, updatePlant } from "./ops";
 import { suitsKind } from "./devices";
 import { deviceKeySuits } from "./ops";
@@ -98,7 +98,8 @@ function kindWords(it: PlantItem | undefined, r: NRow): string {
   if (r.kind === "set") return "Set";
   if (r.kind === "setdev") return "";
   if (r.switch) return "Switch";
-  if (it?.equipment) return EQUIPMENT_KINDS.find((k) => k.value === it.equipment)?.label ?? "Equipment";
+  // Its kind of three (v0.9 E662): an older kind reads as a converter.
+  if (it?.equipment) return equipmentLabel(it.equipment);
   if (r.host) return it?.module ? "Controller" : "Device";
   return "Device";
 }

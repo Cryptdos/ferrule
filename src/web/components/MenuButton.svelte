@@ -27,6 +27,8 @@
     indent?: boolean;
     /** Why it can't be picked now: greyed, the why its hint, a click doing nothing (v0.9 E429). */
     off?: string;
+    /** Its icon before its words (network equipment's kinds, v0.9 E662). */
+    icon?: IconName;
   }
   let {
     label,
@@ -70,13 +72,19 @@
   {#if open}
     <div class="menu" role="menu" use:fixedAt={at} style:max-width="{WIDE}px">
       {#each items as it (it.key)}
-        <button class="item" class:indent={it.indent} class:off={!!it.off} role={it.checked !== undefined ? "menuitemradio" : "menuitem"} aria-checked={it.checked !== undefined ? it.checked : undefined} aria-disabled={it.off ? "true" : undefined} title={it.off ?? it.hint ?? ""} onclick={() => !it.off && pick(it.key)}>{#if ticks}<span class="tick">{it.checked ? "✓" : ""}</span>{/if}{it.label}{#if it.sub}<span class="sub">{it.sub}</span>{/if}</button>
+        <button class="item" class:indent={it.indent} class:off={!!it.off} role={it.checked !== undefined ? "menuitemradio" : "menuitem"} aria-checked={it.checked !== undefined ? it.checked : undefined} aria-disabled={it.off ? "true" : undefined} title={it.off ?? it.hint ?? ""} onclick={() => !it.off && pick(it.key)}>{#if ticks}<span class="tick">{it.checked ? "✓" : ""}</span>{/if}{#if it.icon}<span class="ico"><Icon name={it.icon} size={16} /></span>{/if}{it.label}{#if it.sub}<span class="sub">{it.sub}</span>{/if}</button>
       {/each}
     </div>
   {/if}
 </div>
 
 <style>
+  /* An item's icon (v0.9 E662): before its words, in its colour. */
+  .ico {
+    display: inline-flex;
+    vertical-align: -3px;
+    margin-right: 6px;
+  }
   .wrap {
     position: relative;
     display: inline-block;

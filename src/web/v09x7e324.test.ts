@@ -11,8 +11,9 @@ describe("E324: + Equipment ▾, a menu button", () => {
     const v = src("NetworkView.svelte");
     expect(v).toContain('label="+ Equipment ▾"');
     expect(v).not.toContain('<option value="">+ Add equipment</option>');
-    expect(v).toContain("items={EQUIPMENT_KINDS.map((k) => ({ key: k.value, label: k.label }))}");
-    expect(EQUIPMENT_KINDS.map((k) => k.label)).toEqual(["Switch", "Gateway", "Level converter", "Serial converter", "Pulse converter", "DALI converter", "Media converter", "Patch point"]);
+    // Three kinds, each with its icon, since v0.9 E662 (eight before it).
+    expect(v).toContain("items={EQUIPMENT_KINDS.map((k) => ({ key: k.value, label: k.label, icon: k.icon }))}");
+    expect(EQUIPMENT_KINDS.map((k) => k.label)).toEqual(["Switch", "Converter", "Patch point"]);
   });
   test("a kind picked adds one with a generic description (E290) and opens its set-up", () => {
     const v = src("NetworkView.svelte");

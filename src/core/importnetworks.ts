@@ -204,11 +204,12 @@ export function importNetworks(project: Project, read: ReturnType<typeof readNet
       const label = r.tag || r.description;
       if (!it) {
         if (isParentRow(r)) {
-          // A row a network hangs off is network equipment: a gateway, its ports set in the app.
-          it = addEquipment(project, "gateway");
+          // A row a network hangs off is network equipment: a converter (a gateway one since v0.9 E662, said by its
+          // description), its ports set in the app.
+          it = addEquipment(project, "converter");
           if (r.description) updatePlant(project, it.id, { description: r.description });
           if (r.tag) updatePlant(project, it.id, { tag: r.tag });
-          steps.push({ what: "add equipment", network: net.name, device: label, line: r.line, text: `a gateway, on ${net.name}` });
+          steps.push({ what: "add equipment", network: net.name, device: label, line: r.line, text: `a converter, on ${net.name}` });
         } else {
           it = addDesignPlant(project, "");
           updatePlant(project, it.id, { tag: r.tag, description: r.description });

@@ -166,7 +166,8 @@ describe("E340, N7: networks from a sheet", () => {
     expect([lan.kind, lan.protocol, bus.kind, bus.protocol]).toEqual(["lan", "BACnet/IP", "bus", "Modbus RTU"]);
     // The sheet's Address column is passed over (v0.9 E678, R58): no address taken.
     const gw = p.plant.find((x) => x.description === "Gateway 1")!;
-    expect([gw.equipment, gw.network, addressOf(gw, lan.id)]).toEqual(["gateway", lan.id, {}]);
+    // A converter since v0.9 E662 (a gateway's kind before it), said by its description.
+    expect([gw.equipment, gw.network, addressOf(gw, lan.id)]).toEqual(["converter", lan.id, {}]);
     const hm = p.plant.find((x) => x.tag === "HM-02")!;
     expect([hm.connects, hm.network, addressOf(hm, bus.id)]).toEqual(["comms", bus.id, {}]);
     // No free port on either: listed, to pick in the app.

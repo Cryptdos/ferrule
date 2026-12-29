@@ -178,8 +178,10 @@ export const FORMAT = "ferrule";
  * 137: v0.9.x15 PR 8, a plant's *Description* step cleared, kept as still to set till it has a description (`todo`'s
  *     `desc`, v0.9 E601); a description inferred from its pattern set as it reads, *kept* no longer made (`descByTag`
  *     *worked* alone, v0.9 E619).
+ * 138: v0.9.x15 PR 9, network equipment of three kinds, an older kind kept and read as a converter, and an interface of
+ *     the kind *KNX TP* (`knx`, v0.9 E662).
  */
-export const FORMAT_VERSION = 137;
+export const FORMAT_VERSION = 138;
 
 export type ParamValue = string | number | boolean;
 
@@ -1047,7 +1049,7 @@ export interface PinInfo {
 /** What network equipment is (v0.8 E324). */
 export type EquipmentKind = "switch" | "gateway" | "converter" | "serial" | "pulse" | "dali" | "media" | "patch";
 /** A data port's kind on network equipment (v0.8 E324). */
-export type NetPortKind = "ethernet" | "fibre" | "rs485" | "rs232" | "mbus" | "pulse" | "dali";
+export type NetPortKind = "ethernet" | "fibre" | "rs485" | "rs232" | "mbus" | "pulse" | "dali" | "knx";
 /** A fibre port's connector (v0.8 E330): how it looks and what's written by it, nothing else. No ST. */
 export type FibreConnector = "sfp" | "sc" | "lc";
 export const FIBRE_CONNECTORS: { value: FibreConnector; label: string }[] = [

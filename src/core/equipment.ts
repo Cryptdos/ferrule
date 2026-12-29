@@ -9,17 +9,35 @@
 import { FIBRE_CONNECTORS, newId, type EquipmentKind, type FibreConnector, type NetPort, type NetPortKind, type PinInfo, type PlantItem, type Project } from "./model";
 import { OpError, getPlant, updatePlant } from "./ops";
 
-export const EQUIPMENT_KINDS: { value: EquipmentKind; label: string; word: string }[] = [
+/**
+ * Every kind a file may hold (v0.8 E324, E330): a gateway and the converters read as a converter since v0.9 E662, each
+ * kept as it is in the file.
+ */
+const ALL_KINDS: { value: EquipmentKind; label: string; word: string }[] = [
   { value: "switch", label: "Switch", word: "Network switch" },
   { value: "gateway", label: "Gateway", word: "Gateway" },
   { value: "converter", label: "Level converter", word: "Level converter" },
-  // More kinds (v0.8 E330): each self-contained, doing its own conversion on its own 24 V. A kind, not a device.
   { value: "serial", label: "Serial converter", word: "Serial converter" },
   { value: "pulse", label: "Pulse converter", word: "Pulse converter" },
   { value: "dali", label: "DALI converter", word: "DALI converter" },
   { value: "media", label: "Media converter", word: "Media converter" },
   { value: "patch", label: "Patch point", word: "Patch point" },
 ];
+/**
+ * The kinds offered (v0.9 E662, ruled 28 Dec 2026, 16:23): a switch (Ethernet and fibre only), a converter (any
+ * interfaces: a gateway, a media, level, serial, pulse or DALI converter, said by its description) and a patch point.
+ */
+export const EQUIPMENT_KINDS: { value: EquipmentKind; label: string; word: string; icon: "netswitch" | "converter" | "patchpoint" }[] = [
+  { value: "switch", label: "Switch", word: "Network switch", icon: "netswitch" },
+  { value: "converter", label: "Converter", word: "Converter", icon: "converter" },
+  { value: "patch", label: "Patch point", word: "Patch point", icon: "patchpoint" },
+];
+/** A kind as it's shown (v0.9 E662): a switch, a patch point, or else a converter. */
+export const kindShown = (k: EquipmentKind | undefined): EquipmentKind => (k === "switch" || k === "patch" ? k : "converter");
+/** The interfaces a switch takes (v0.9 E662): Ethernet and fibre. */
+export const SWITCH_PORT_KINDS: NetPortKind[] = ["ethernet", "fibre"];
+/** A kind's icon (v0.9 E662): generic, one each. */
+export const equipmentIcon = (k: EquipmentKind | undefined) => EQUIPMENT_KINDS.find((x) => x.value === kindShown(k))!.icon;
 export const NET_PORT_KINDS: { value: NetPortKind; label: string; short: string }[] = [
   { value: "ethernet", label: "Ethernet", short: "ETH" },
   { value: "fibre", label: "Fibre", short: "SFP" },
@@ -29,16 +47,18 @@ export const NET_PORT_KINDS: { value: NetPortKind; label: string; short: string 
   // v0.8 E330: a pulse or digital input, wired as any terminal (not a network's port); a DALI port, a bus's.
   { value: "pulse", label: "Pulse / digital input", short: "DI" },
   { value: "dali", label: "DALI", short: "DALI" },
+  // A KNX twisted-pair line's port (v0.9 E662's interfaces, the board's 23:13): its devices counted a segment (E668).
+  { value: "knx", label: "KNX TP", short: "KNX" },
 ];
-export const isEquipmentKind = (v: unknown): v is EquipmentKind => EQUIPMENT_KINDS.some((k) => k.value === v);
-export const equipmentLabel = (k: EquipmentKind) => EQUIPMENT_KINDS.find((x) => x.value === k)!.label;
+export const isEquipmentKind = (v: unknown): v is EquipmentKind => ALL_KINDS.some((k) => k.value === v);
+export const equipmentLabel = (k: EquipmentKind) => EQUIPMENT_KINDS.find((x) => x.value === kindShown(k))!.label;
 
 /**
  * A serial, M-Bus, pulse or DALI port's cores, each a terminal: RS-485 and RS-232 three, M-Bus and a pulse input two,
  * DALI two (DA+ and DA−, v0.8 E330). Ethernet and fibre are one socket.
  */
 const coresOf = (kind: NetPortKind): string[] =>
-  kind === "mbus" || kind === "pulse" ? ["+", "-"] : kind === "dali" ? ["DA+", "DA-"] : kind === "rs485" || kind === "rs232" ? ["+", "-", "G"] : [];
+  kind === "mbus" || kind === "pulse" || kind === "knx" ? ["+", "-"] : kind === "dali" ? ["DA+", "DA-"] : kind === "rs485" || kind === "rs232" ? ["+", "-", "G"] : [];
 
 /** A fibre port's group (v0.8 E330): what's written by it, from its connector. SFP stays *Fibre*. */
 export const fibreGroup = (c: FibreConnector | undefined): string => (c === "sc" ? "Fibre SC" : c === "lc" ? "Fibre LC" : "Fibre");
@@ -89,6 +109,9 @@ export function setEquipmentPorts(project: Project, id: string, ports: NetPort[]
   if (names.some((n) => !n)) throw new OpError("A port needs a name");
   const dup = names.find((n, i) => names.indexOf(n) !== i);
   if (dup) throw new OpError(`Two ports are named ${dup}`);
+  // A switch's interfaces are Ethernet and fibre alone (v0.9 E662).
+  const odd = it.equipment === "switch" ? ports.find((p) => !SWITCH_PORT_KINDS.includes(p.kind)) : undefined;
+  if (odd) throw new OpError(`A switch's interfaces are Ethernet and fibre: ${odd.name} is ${NET_PORT_KINDS.find((k) => k.value === odd.kind)!.label}`);
   if (it.equipment === "patch" && ports.some((p) => p.kind !== ports[0]!.kind)) {
     // A patch point passes a cable straight through, port to port of one kind (E324): mixed kinds are allowed, each
     // passing to its own kind; nothing to refuse.
@@ -177,7 +200,8 @@ export function removeEquipmentPort(project: Project, id: string, key: string): 
  * next number not taken among them, *Gateway 2*, *Switch 1*.
  */
 function genericDescription(project: Project, kind: EquipmentKind): string {
-  const label = equipmentLabel(kind);
+  // The three kinds' own words (v0.9 E662: *Converter 1*); an older kind's, as a file holds it (*Gateway 3*).
+  const label = EQUIPMENT_KINDS.find((x) => x.value === kind)?.label ?? ALL_KINDS.find((x) => x.value === kind)!.label;
   const taken = new Set(equipmentOf(project).map((q) => (q.description ?? "").trim().toLowerCase()));
   for (let n = 1; ; n++) if (!taken.has(`${label} ${n}`.toLowerCase())) return `${label} ${n}`;
 }
@@ -210,6 +234,9 @@ export function addEquipment(project: Project, kind: EquipmentKind): PlantItem {
 export function setEquipmentKind(project: Project, id: string, kind: EquipmentKind): void {
   const it = getPlant(project, id);
   if (!it.equipment) throw new OpError("That isn't network equipment");
+  // Made a switch, its interfaces must be a switch's (v0.9 E662): refused, saying which aren't.
+  const odd = kind === "switch" ? (it.ports ?? []).filter((p) => !SWITCH_PORT_KINDS.includes(p.kind)) : [];
+  if (odd.length) throw new OpError(`A switch's interfaces are Ethernet and fibre: ${odd.map((p) => p.name).join(", ")} ${odd.length === 1 ? "isn't" : "aren't"}`);
   it.equipment = kind;
   setEquipmentPorts(project, id, (it.ports ?? []).map((p) => (kind === "patch" ? { key: p.key, kind: p.kind, name: p.name, ...(p.connector ? { connector: p.connector } : {}) } : p)));
 }

@@ -446,6 +446,8 @@ export function portKindsFor(net: Network): NetPortKind[] {
   if (net.protocol === "M-Bus") return ["mbus"];
   // A lighting loop (v0.8 E330) leaves a DALI port.
   if (net.protocol === "DALI") return ["dali"];
+  // A KNX twisted-pair line leaves a KNX port (v0.9 E662's *KNX TP*).
+  if (net.protocol === "KNX") return ["knx"];
   return ["rs485", "rs232"];
 }
 

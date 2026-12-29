@@ -12,7 +12,7 @@
    * equipment's page is its head and its ports; its settings its fly-out.
    */
   import { deletePlant, ethernetGroups, portGroups, setDevices, updatePlant } from "../../core/ops";
-  import { EQUIPMENT_KINDS, NET_PORT_KINDS, addEquipment, addEquipmentPorts, equipmentLabel, equipmentOf, moveEquipmentPort, portsText, removeEquipmentPort, setEquipmentKind, updateEquipmentPort } from "../../core/equipment";
+  import { EQUIPMENT_KINDS, NET_PORT_KINDS, SWITCH_PORT_KINDS, kindShown, addEquipment, addEquipmentPorts, equipmentLabel, equipmentOf, moveEquipmentPort, portsText, removeEquipmentPort, setEquipmentKind, updateEquipmentPort } from "../../core/equipment";
   import { FIBRE_CONNECTORS, type EquipmentKind, type FibreConnector, type NetPortKind } from "../../core/model";
   import { asksProtocol, deleteNetwork, devicesOn, givenTag, interfaceName, kindsFor, netName, leavesFromOptions, leavesFromValue, portDrawn, setLeavesFrom, protocolAnswer, protocolWords, protocolsFor, networkData, networkOrder, networkDiagram, offeredFor, onNetworkList, orderNetwork, putOnNetwork, setGroupPlaces, updateNetwork, wiredOn, netOf, isNetSwitch } from "../../core/network";
   import { NET_SHEET_H } from "../../core/networkdraw";
@@ -279,6 +279,8 @@
     const f = flags.get(q.id);
     return markOf(q.device ? 0 : 1, q.device ? [] : ["No device yet: pick one in its Set up"], f ? { level: f.level, said: f.said } : undefined);
   }
+  /** The kinds of port it can have (v0.9 E662): a switch's Ethernet and fibre alone; any on anything else. */
+  const portKindsOffered = (q: PlantItem) => (q.equipment === "switch" ? NET_PORT_KINDS.filter((k) => SWITCH_PORT_KINDS.includes(k.value)) : NET_PORT_KINDS);
   /** Its interface, as its head says it (v0.9 E643): whose it is, the controller's as the controller's, and its port. */
   function portName(n: Network): string {
     return interfaceName(editor.project, n);
@@ -349,7 +351,7 @@
       <MenuButton
         label="+ Equipment ▾"
         title="Network equipment in the panel: pick its kind first"
-        items={EQUIPMENT_KINDS.map((k) => ({ key: k.value, label: k.label }))}
+        items={EQUIPMENT_KINDS.map((k) => ({ key: k.value, label: k.label, icon: k.icon }))}
         onpick={(k) => { let id = ""; editor.apply((p) => void (id = addEquipment(p, k as EquipmentKind).id)); if (id) ((equipPick = id), (setUp = true), setGrid(false)); }} />
       <button onclick={duplicateFromHead} title="Copies of the picked devices, their tags counting on (Ctrl+D in the grid)">Duplicate ×n…</button>
       <span class="grow"></span>
@@ -378,7 +380,7 @@
       <MenuButton
         label="+ Equipment ▾"
         title="Network equipment in the panel: pick its kind first"
-        items={EQUIPMENT_KINDS.map((k) => ({ key: k.value, label: k.label }))}
+        items={EQUIPMENT_KINDS.map((k) => ({ key: k.value, label: k.label, icon: k.icon }))}
         onpick={(k) => { let id = ""; editor.apply((p) => void (id = addEquipment(p, k as EquipmentKind).id)); if (id) ((equipPick = id), (setUp = true)); }} />
       <span class="grow"></span>
       {@render viewSwitch()}
@@ -483,7 +485,7 @@
                 ondrop={(e) => { e.preventDefault(); const d = dragPort; dragPort = undefined; if (d && d !== port.key) editor.apply((p) => moveEquipmentPort(p, q.id, d, i)); }}>
                 <span class="grip" role="button" tabindex="-1" title="Drag to reorder" draggable="true" ondragstart={(e) => { dragPort = port.key; e.dataTransfer?.setData("text/plain", "port"); }} ondragend={() => (dragPort = undefined)}>⋮⋮</span>
                 <select value={port.kind} onchange={(e) => editor.apply((p) => updateEquipmentPort(p, q.id, port.key, { kind: e.currentTarget.value as NetPortKind }))}>
-                  {#each NET_PORT_KINDS as k (k.value)}<option value={k.value}>{k.label}</option>{/each}
+                  {#each portKindsOffered(q) as k (k.value)}<option value={k.value}>{k.label}</option>{/each}
                 </select>
                 <input value={port.name} onchange={(e) => editor.apply((p) => updateEquipmentPort(p, q.id, port.key, { name: e.currentTarget.value }))} />
                 {#if port.kind === "fibre"}
@@ -502,7 +504,7 @@
               <input type="number" min="1" max="48" bind:value={addCount} aria-label="How many" />
               <span>×</span>
               <select bind:value={addKind} aria-label="Kind of port">
-                {#each NET_PORT_KINDS as k (k.value)}<option value={k.value}>{k.label}</option>{/each}
+                {#each portKindsOffered(q) as k (k.value)}<option value={k.value}>{k.label}</option>{/each}
               </select>
               <button onclick={() => editor.apply((p) => void addEquipmentPorts(p, q.id, addKind, addCount))}>Add</button>
             </div>
@@ -695,7 +697,8 @@
     {@const q = eqPick}
     {#if k === "kind"}
       <div class="pt-chips">
-        {#each EQUIPMENT_KINDS as kind (kind.value)}<button class="pt-chip" class:on={q.equipment === kind.value} onclick={(e) => (editor.apply((p) => setEquipmentKind(p, q.id, kind.value)), stepPicked(e))}>{kind.label}</button>{/each}
+        <!-- Three kinds, each with its icon (v0.9 E662); an older kind reads as a converter. -->
+        {#each EQUIPMENT_KINDS as kind (kind.value)}<button class="pt-chip" class:on={kindShown(q.equipment) === kind.value} onclick={(e) => (editor.apply((p) => setEquipmentKind(p, q.id, kind.value)), stepPicked(e))}><Icon name={kind.icon} size={14} /> {kind.label}</button>{/each}
       </div>
     {:else if k === "device"}
       <select value={q.device ?? ""} aria-label="Device" title="Its make, model and size: the panel and the bill of materials read it" onchange={(e) => { const v = e.currentTarget.value; editor.apply((p) => setDevices(p, [`plant:${q.id}`], v || null)); if (v) stepPicked(e); }}>
