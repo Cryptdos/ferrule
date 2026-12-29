@@ -53,7 +53,7 @@ describe("v0.9 E610: a pattern as it reads, its codes under it", () => {
     expect(step).toContain("{fixedText(pattern, s.place, s.by)}</span>");
     expect(step).toContain('<p class="codes"><span class="cname">{catOf(c.place)}</span>');
     expect(step).toContain('<input class="cw" value={codeEdits[`${c.place}|${code}`] ?? w}');
-    expect(step).toContain("editor.apply((p) => savePattern(p, key!, { text, codes }));");
+    expect(step).toContain("savePattern(p, key!, { text, codes });");
   });
   test("the step: its head's pencil and red eraser, away while it's edited", () => {
     expect(step).toContain('<button class="icon" title="Edit the pattern" aria-label="Edit the pattern" onclick={() => (editing = true)}><Icon name="edit" size={15} /></button>');

@@ -3,7 +3,7 @@
  * ruled 23:58): what its step and its row say of its description, worked out from the project, apart from the
  * component that draws it, so its words are tested here.
  */
-import { descState, patternOf, shapeKey, shapeName, workOut } from "../core/descfromtag";
+import { descState, fits, patternOf, reviewOf, shapeKey, shapeName, workOut } from "../core/descfromtag";
 import type { PlantItem, Project, TagPattern } from "../core/model";
 
 /**
@@ -32,7 +32,11 @@ export function rowState(project: Project, plant: PlantItem): RowState | undefin
 /** The step's hint (`PlantSetUp.svelte`'s *Description*, the board's 09:58): by what its description is. */
 export function stepHint(project: Project, plant: PlantItem): string {
   const st = descState(project, plant);
+  const key = shapeKey(plant.tag);
+  // A reading to review (v0.9 E623): on the plant it was read from, and on the rest of its shape.
+  if (st === "to review") return "its description taught a pattern: to review below";
   if (st === "teaches") return "its description taught its pattern";
+  if (st !== "inferred" && key && project.tagReview?.[key]) return "its shape's pattern is to review";
   if (st === "inferred") return "inferred from its pattern; typed, it's yours";
   if (patternOf(project, plant.tag)) return plant.description ? "typed: its pattern leaves it alone" : "inferred from its pattern; typed, it's yours";
   return "typed: the first teaches its tag's shape";
@@ -41,6 +45,7 @@ export function stepHint(project: Project, plant: PlantItem): string {
 /** Its description band's rule (v0.9 E616, as on the board): grey with none, green the system's, ink manual, amber to set. */
 export function descTone(project: Project, plant: PlantItem): "empty" | "set" | "manual" | "toset" {
   if (!plant.description) return "empty";
+  if (reviewOf(project, plant)) return "set";
   const pat = plant.descByTag ? patternOf(project, plant.tag) : undefined;
   if (pat && workOut(pat, plant.tag).gaps.some((g) => g.gap === "new")) return "toset";
   return descState(project, plant) === "manual" ? "manual" : "set";
@@ -48,7 +53,9 @@ export function descTone(project: Project, plant: PlantItem): "empty" | "set" | 
 /** What its description band's head says it is (v0.9 E616), so nothing under it says it again. */
 export function bandSaid(project: Project, plant: PlantItem): string {
   const st = descState(project, plant);
-  if (st === "none") return "none yet";
+  const key = shapeKey(plant.tag);
+  if (st === "none") return key && project.tagReview?.[key] ? "none yet: inferred once its pattern's saved" : "none yet";
+  if (st === "to review") return "typed by you: a pattern's read from it, to review below";
   if (st === "inferred") return "inferred from its pattern, and following it";
   if (st === "teaches") return "typed by you, and it teaches its pattern";
   return patternOf(project, plant.tag) ? "manual: typed by you, its pattern leaves it alone" : "manual: typed by you";
@@ -69,4 +76,15 @@ export function partColours(patterns: (TagPattern | undefined)[], parts: { place
     const i = place ? places.indexOf(place) : -1;
     return i < 0 ? "accent" : PART_COLOURS[i % PART_COLOURS.length]!;
   };
+}
+
+/**
+ * What saving a reading does to the rest of its shape (v0.9 E623's footnote, 10:44): how many it infers (with no
+ * description, or following the pattern it replaces); the plants with typed words are never counted.
+ */
+export function reviewInfers(project: Project, key: string): number {
+  const rv = project.tagReview?.[key];
+  if (!rv) return 0;
+  const had = !!project.tagPatterns?.[key];
+  return project.plant.filter((x) => !x.module && x.id !== rv.from && shapeKey(x.tag) === key && fits(rv, x.tag) && (!x.description || (had && !!x.descByTag))).length;
 }

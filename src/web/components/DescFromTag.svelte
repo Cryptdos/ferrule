@@ -12,8 +12,8 @@
    */
   import type { PlantItem, TagPattern } from "../../core/model";
   import { updatePlant } from "../../core/ops";
-  import { fillFromPattern, forgetPattern, keepDescription, notFollowing, placeWords, relink, savePattern, shapeKey, shapeName, tagParts, tagShape, teaches, teachWord, workOut, type Piece } from "../../core/descfromtag";
-  import { bandSaid, descTone, partColours, partRank } from "../descstep";
+  import { dropReview, fillFromPattern, forgetPattern, keepDescription, notFollowing, placeWords, relink, relinkReview, savePattern, shapeKey, shapeName, tagParts, tagShape, teaches, teachWord, workOut, type Piece } from "../../core/descfromtag";
+  import { bandSaid, descTone, partColours, partRank, reviewInfers } from "../descstep";
   import type { Editor } from "../editor.svelte";
   import FieldInput from "./FieldInput.svelte";
   import Icon from "./Icon.svelte";
@@ -24,9 +24,15 @@
   const pattern = $derived(key ? editor.project.tagPatterns?.[key] : undefined);
   const parts = $derived(tagParts(plant.tag) ?? []);
   const shape = $derived(tagShape(plant.tag));
-  const work = $derived(pattern ? workOut(pattern, plant.tag) : undefined);
-  /** Drawn with its links: it follows its tag, or (the description that taught it) reads as the pattern does. */
-  const linked = $derived(!!work && (!!plant.descByTag || work.text === plant.description));
+  /** A pattern read from a description, to review till it's saved (v0.9 E623), and whether it was read from this plant's. */
+  const review = $derived(key ? editor.project.tagReview?.[key] : undefined);
+  const mine = $derived(!!review && review.from === plant.id);
+  const reviewFrom = $derived(review ? editor.project.plant.find((x) => x.id === review.from) : undefined);
+  /** Its description drawn against the reading to review where it was read from it; else against its shape's pattern. */
+  const shown = $derived(mine ? review : pattern);
+  const work = $derived(shown ? workOut(shown, plant.tag) : undefined);
+  /** Drawn with its links: it follows its tag, a reading's read from it, or (the description that taught it) reads as the pattern does. */
+  const linked = $derived(!!work && (mine || !!plant.descByTag || work.text === plant.description));
   let typing = $state(false);
   let popup = $state<number | null>(null);
   let editing = $state(false);
@@ -43,7 +49,7 @@
    * Each part's colour, the words it drives drawn in the same (R47's palette): by its place in its pattern, so every tag
    * it matches draws a part alike, one short of a part too (v0.9 E615); by its own parts where its shape has none.
    */
-  const colourOf = $derived(partColours([pattern], parts));
+  const colourOf = $derived(partColours([review, pattern], parts));
   const codeOf = (place: string | undefined) => parts.find((p) => p.place === place)?.text ?? "";
   /**
    * A slot's name in the pattern (v0.9 E610, as on the board): its unit; a family part read by its meaning a *segment*
@@ -129,19 +135,38 @@
   }
   function switchTo(seg: number, to: "value" | "meaning" | "unlink") {
     popup = null;
-    editor.apply((p) => relink(p, plant.id, seg, to));
+    // On the plant a reading to review was read from, its links are the reading's (v0.9 E623).
+    editor.apply((p) => (mine && key ? relinkReview(p, key, seg, to) : relink(p, plant.id, seg, to)));
   }
-  /** *Save the pattern*: its words between its parts and its codes' words, as typed in its editor (v0.9 E610). One undo. */
+  /**
+   * *Save*: a reading to review set as its shape's pattern (v0.9 E623), or the pattern edited, with its words between
+   * its parts and its codes' words as typed in its editor (v0.9 E610). One undo.
+   */
   function save() {
-    if (!key || !pattern) return;
+    const target = review ?? pattern;
+    if (!key || !target) return;
+    const reviewing = !!review;
     const text: Record<number, string> = {};
     // Its words alone: the spaces round them are put back as it's saved (v0.9 E626).
-    for (const [i, v] of Object.entries(edits)) if (pattern.segs[Number(i)] && "t" in pattern.segs[Number(i)]!) text[Number(i)] = v;
+    for (const [i, v] of Object.entries(edits)) if (target.segs[Number(i)] && "t" in target.segs[Number(i)]!) text[Number(i)] = v;
     const codes = codeEdits;
     editing = false;
     edits = {};
     codeEdits = {};
-    editor.apply((p) => savePattern(p, key!, { text, codes }));
+    let n = 0;
+    if (editor.apply((p) => {
+      savePattern(p, key!, { text, codes });
+      n = p.plant.filter((x) => x.descByTag && shapeKey(x.tag) === key).length;
+    }) && reviewing)
+      editor.flash(`${shapeName(key)}'s pattern saved${n ? `: ${n} inferred from it` : ""}`);
+  }
+  /** A reading to review dropped (v0.9 E623), only on the plant it was read from: its shape keeps what it had. */
+  function drop() {
+    if (!key) return;
+    const had = !!pattern;
+    edits = {};
+    codeEdits = {};
+    if (editor.apply((p) => dropReview(p, key!))) editor.flash(had ? `The reading's dropped: ${shapeName(key)} keeps the pattern it has` : `The reading's dropped: ${shapeName(key)} has no pattern, and the description it was read from stays as typed`);
   }
   /**
    * A box as wide as its words, or its placeholder while it's empty (v0.9 E626, 10:40): measured as it's drawn, and
@@ -226,7 +251,7 @@
       {#if !pattern && shape}<p class="quiet">The first description typed teaches its tag's shape, {shapeName(key ?? "")}: a part found in it is linked to the tag.</p>{/if}
     {/if}
 
-    {#if work && linked}
+    {#if work && linked && !mine}
       <!-- A new code's question (board 5's 4), once: answered, it's known from then on. -->
       {#each work.gaps.filter((g) => g.gap === "new") as g (g.seg)}
         {@const known = knownAt(g.place ?? "")}
@@ -245,9 +270,57 @@
         <p class="warnline">Its tag hasn't {placeWords(g.place ?? "")}: the gap is left blank for you to type.</p>
       {/each}
     {/if}
+    {#if review && !mine && key}
+      <!-- Another plant of its shape, while its pattern's being read (v0.9 E623): what saving it will do to this one. -->
+      <p class="quiet">{shapeName(key)}'s pattern is {pattern ? "being read again" : "to review"}, from {#if reviewFrom}<button class="golink" onclick={() => goPlant(reviewFrom.id)} title="Go to {reviewFrom.tag}">{reviewFrom.tag}</button>'s description{:else}a description{/if}: {pattern ? "this one follows the pattern it has till it's saved" : plant.description ? "this one's typed, and stays as it is" : "this one's inferred from it once it's saved"}.</p>
+    {/if}
   </section>
 
-  {#if pattern && key}
+  {#snippet editorBody(p: TagPattern)}
+    <!-- The pattern's editor (*Edit the pattern*, and a reading to review, v0.9 E623): its words and parts in order, then
+         its parts' codes. -->
+    <div class="pedit">
+      {#each p.segs as s, i (i)}
+        <!-- Its words alone (v0.9 E626, 10:20): the spaces round them implied and kept; a space alone no box at all. -->
+        {#if "t" in s}{#if s.t.trim()}<input class="lit" use:fit value={edits[i] ?? s.t.trim()} oninput={(e) => (edits = { ...edits, [i]: e.currentTarget.value })} aria-label="Its words" title="Its words: the spaces round them are kept" />{/if}
+        {:else if fixed(s.place)}<span class="lk {s.by} {colourOf(s.place)} still" title={s.by === "value" ? `As its tag has it, the same for every tag of ${shapeName(key ?? "")}: its link in the description switches it to its meaning` : "Its words are set in its codes, under it"}>{fixedText(p, s.place, s.by)}</span>
+        {:else}<span class="slot {colourOf(s.place)}">[{nameOf(p, i)}]</span>{/if}
+      {/each}
+    </div>
+    <!-- Every part read by its meaning a code with its chip, its words a box (v0.9 E610, 09:44). -->
+    {#each codesOf(p) as c (c.place)}
+      <div class="codes"><span class="cname">{catOf(c.place)}</span>{#each c.codes as [code, w] (code)}<span class="code"><span class="chip {colourOf(c.place)}">{code}</span><input class="cw" value={codeEdits[`${c.place}|${code}`] ?? w} oninput={(e) => (codeEdits = { ...codeEdits, [`${c.place}|${code}`]: e.currentTarget.value })} aria-label="What {code} reads as" /></span>{/each}</div>
+    {/each}
+  {/snippet}
+
+  {#if review && key}
+    <!-- A pattern read from a description, to review (v0.9 E623, as on the board): amber till it's saved, its editor
+         open; nothing of its shape follows it, or is inferred from it, till then. Saved from any plant of its shape,
+         dropped only on the plant it was read from. -->
+    {@const name = shapeName(key)}
+    {@const help = `Read from ${mine ? "its description, above" : `${reviewFrom?.tag ?? "a plant"}'s description`}: check what each part is and the words between them, give its parts' other codes now if you know them (or answer each as it comes), then save it. ${pattern ? `${name} keeps the pattern it has till then.` : `Nothing of ${name} is inferred from it till then.`}`}
+    {@const infers = reviewInfers(editor.project, key)}
+    <section class="band b-pat toreview">
+    <div class="pt-card">
+      <div class="pt-chead">
+        <span class="pname"><strong>Pattern {name}</strong>{" "}<small class="quiet">{pattern ? "read again" : "new"}, from {#if mine}its description{:else if reviewFrom}<button class="golink" onclick={() => goPlant(reviewFrom.id)} title="Go to {reviewFrom.tag}">{reviewFrom.tag}</button>'s description{:else}a description{/if}: to review</small><span class="pt-q" title={help} aria-label={help}>?</span></span>
+        <span class="grow"></span>
+        <button class="icon save" title="Save the pattern: it's set, and {pattern ? `every description that follows ${name} is inferred again` : `every ${name} with no description is inferred from it`}. One undo" aria-label="Save the pattern" onclick={save}><Icon name="saveAs" size={15} /></button>
+        {#if mine || !reviewFrom}
+          <button class="icon danger" title={pattern ? `Drop this reading: ${name} keeps the pattern it has` : `Drop this reading: ${name} has no pattern, and the description it was read from stays as typed`} aria-label="Drop this reading" onclick={drop}><Icon name="eraser" size={15} /></button>
+        {:else}
+          <button class="icon danger" disabled title="Drop it on {reviewFrom.tag}, the plant it was read from: it's reviewed from any plant, but dropped only there" aria-label="Dropped only on {reviewFrom.tag}"><Icon name="eraser" size={15} /></button>
+        {/if}
+      </div>
+      <div class="cbody">
+        {@render editorBody(review)}
+        <div class="row"><button class="primary" title="Save the pattern" onclick={save}>Save</button></div>
+        <!-- What saving it does (10:44), counted: the plants with typed words are never counted. -->
+        <p class="footnote">{infers ? `${infers} other ${name} ${infers === 1 ? "is" : "are"} inferred from it.` : `No other ${name} to infer from it yet.`}</p>
+      </div>
+    </div>
+    </section>
+  {:else if pattern && key}
     <!-- Its pattern (v0.9 E616; board 5's 5), the shape's, shared by every tag it matches: green, blue while it's edited.
          Its head holds what's done to it (v0.9 E610, 08:44): a pencil to edit it and an eraser to forget it, named on
          hover, away while it's being edited. -->
@@ -263,23 +336,12 @@
       </div>
       <div class="cbody">
       {#if editing}
-        <div class="pedit">
-          {#each pattern.segs as s, i (i)}
-            <!-- Its words alone (v0.9 E626, 10:20): the spaces round them implied and kept; a space alone no box at all. -->
-            {#if "t" in s}{#if s.t.trim()}<input class="lit" use:fit value={edits[i] ?? s.t.trim()} oninput={(e) => (edits = { ...edits, [i]: e.currentTarget.value })} aria-label="Its words" title="Its words: the spaces round them are kept" />{/if}
-            {:else if fixed(s.place)}<span class="lk {s.by} {colourOf(s.place)} still" title={s.by === "value" ? `As its tag has it, the same for every tag of ${shapeName(key)}: its link in the description switches it to its meaning` : "Its words are set in its codes, under it"}>{fixedText(pattern, s.place, s.by)}</span>
-            {:else}<span class="slot {colourOf(s.place)}">[{nameOf(pattern, i)}]</span>{/if}
-          {/each}
-        </div>
-        <!-- Every part read by its meaning a code with its chip, its words a box (v0.9 E610, 09:44). -->
-        {#each codesOf(pattern) as c (c.place)}
-          <div class="codes"><span class="cname">{catOf(c.place)}</span>{#each c.codes as [code, w] (code)}<span class="code"><span class="chip {colourOf(c.place)}">{code}</span><input class="cw" value={codeEdits[`${c.place}|${code}`] ?? w} oninput={(e) => (codeEdits = { ...codeEdits, [`${c.place}|${code}`]: e.currentTarget.value })} aria-label="What {code} reads as" /></span>{/each}</div>
-        {/each}
+        {@render editorBody(pattern)}
         <div class="row">
-          <button class="primary" onclick={save}>Save the pattern</button>
+          <button class="primary" title="Save the pattern" onclick={save}>Save</button>
           <button onclick={cancel}>Cancel</button>
-          <span class="quiet">Every description it made changes with it, never one typed. One undo.</span>
         </div>
+        <p class="footnote">Every description it made changes with it.</p>
       {:else}
         <p class="pat">
           {#each pattern.segs as s, i (i)}
@@ -584,6 +646,20 @@
     box-sizing: border-box;
     padding: 0 5px;
     line-height: 20px;
+  }
+  /* What a button does, under it (v0.9 E623, 10:30): small and italic. */
+  .footnote {
+    margin: 0;
+    font-size: 12px;
+    font-style: italic;
+    color: var(--text-3);
+  }
+  .pt-chead .icon.save {
+    color: var(--accent);
+  }
+  .pt-chead .icon:disabled {
+    opacity: 0.35;
+    cursor: default;
   }
   .warnline {
     margin: 0;
