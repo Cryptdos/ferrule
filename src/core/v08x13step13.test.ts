@@ -37,7 +37,8 @@ describe("E301: a line a set", () => {
   test("KS-01's block: two lines, one a set, then the network", () => {
     const { project: p } = buildKs01(null);
     const bus = p.networks!.find((n) => n.name === "Bus with sets")!;
-    expect(blockLines(p, setGroups(p, bus)[0]!.id)).toEqual(["VAV-S-001 to VAV-S-006 · 6 · VAV controller · unit 10 to 15", "VAV-S-007 to VAV-S-010 · 4 · Room sensor · unit 16 to 19", "Bus with sets · Modbus RTU"]);
+    // Each set's addresses after it (*unit 10 to 15*) till v0.9 E678 (R58).
+    expect(blockLines(p, setGroups(p, bus)[0]!.id)).toEqual(["VAV-S-001 to VAV-S-006 · 6 · VAV controller", "VAV-S-007 to VAV-S-010 · 4 · Room sensor", "Bus with sets · Modbus RTU"]);
   });
   test("past eight sets, the first seven and how many more", () => {
     const p = newProject("t");
@@ -50,11 +51,12 @@ describe("E301: a line a set", () => {
 });
 
 describe("E305: addresses by others shown", () => {
-  test("the diagram says so under the network's name", () => {
+  // Said under the network's name till v0.9 E678 (R58): *by others* is kept in the file, shown nowhere.
+  test("the diagram no longer says so under the network's name", () => {
     const { project: p } = buildKs01(null);
     const d = networkDiagram(networkData(p));
     const texts = d.prims.filter((x) => x.t === "text").map((x) => (x as { text: string }).text);
-    expect(texts).toContain("addresses by others");
+    expect(texts.some((t) => /by others/.test(t))).toBe(false);
   });
   test("the table's empty cells say by others", () => {
     const src = require("node:fs").readFileSync(require("node:path").join(import.meta.dir, "../web/components/NetworkView.svelte"), "utf8") as string;

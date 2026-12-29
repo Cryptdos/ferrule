@@ -164,10 +164,11 @@ describe("E340, N7: networks from a sheet", () => {
     const lan = p.networks!.find((n) => n.name === "LAN 1")!;
     const bus = p.networks!.find((n) => n.name === "Bus 1")!;
     expect([lan.kind, lan.protocol, bus.kind, bus.protocol]).toEqual(["lan", "BACnet/IP", "bus", "Modbus RTU"]);
+    // The sheet's Address column is passed over (v0.9 E678, R58): no address taken.
     const gw = p.plant.find((x) => x.description === "Gateway 1")!;
-    expect([gw.equipment, gw.network, addressOf(gw, lan.id).ip]).toEqual(["gateway", lan.id, "192.168.1.20"]);
+    expect([gw.equipment, gw.network, addressOf(gw, lan.id)]).toEqual(["gateway", lan.id, {}]);
     const hm = p.plant.find((x) => x.tag === "HM-02")!;
-    expect([hm.connects, hm.network, addressOf(hm, bus.id).unit]).toEqual(["comms", bus.id, "2"]);
+    expect([hm.connects, hm.network, addressOf(hm, bus.id)]).toEqual(["comms", bus.id, {}]);
     // No free port on either: listed, to pick in the app.
     const ports = steps.filter((s) => s.what === "port");
     expect(ports.map((s) => [s.network, s.warn])).toEqual([
@@ -194,14 +195,15 @@ describe("E340, N7: networks from a sheet", () => {
     const steps = networkPlan(p, readNetworkFile("Network,Kind,Protocol,Parent,Tag,Description,Address\nLAN 2,LAN,BACnet/IP,A2,PC-02,PC,192.168.2.1\n"), "add");
     expect(steps).toEqual([{ what: "can't", network: "LAN 2", line: 2, text: "LAN 2 hangs off A2: there's one controller to a panel, A1" }]);
   });
-  test("update changes an address; add leaves it, saying so", () => {
+  // Update changed an address and Add left it, saying so, till v0.9 E678 (R58): a device already there is the same.
+  test("a device already on its network is already there, its address column passed over, Add or Update", () => {
     const p = newProject("t");
     importNetworks(p, readNetworkFile(SHEET), "add");
     const sheet2 = SHEET.replace("HM-02,Heat meter 2,2", "HM-02,Heat meter 2,7");
-    expect(networkPlan(p, readNetworkFile(sheet2), "add").find((s) => s.device === "HM-02")!.text).toBe("already there, its address left as 2");
+    for (const mode of ["add", "update"] as const) expect(networkPlan(p, readNetworkFile(sheet2), mode).find((s) => s.device === "HM-02")!).toMatchObject({ what: "skip", text: "already there" });
     importNetworks(p, readNetworkFile(sheet2), "update");
     const bus = p.networks!.find((n) => n.name === "Bus 1")!;
-    expect(addressOf(p.plant.find((x) => x.tag === "HM-02")!, bus.id).unit).toBe("7");
+    expect(addressOf(p.plant.find((x) => x.tag === "HM-02")!, bus.id)).toEqual({});
   });
   test("the template's examples are skipped; Export what's here writes the sheet, which reads back", () => {
     const t = readNetworkFile(networksTemplate());
@@ -209,7 +211,8 @@ describe("E340, N7: networks from a sheet", () => {
     const p = newProject("t");
     importNetworks(p, readNetworkFile(SHEET), "add");
     const out = networksExport(p);
-    expect(out.split("\n").slice(0, 3)).toEqual(["Network,Kind,Protocol,Parent,Tag,Description,Address", "LAN 1,LAN,BACnet/IP,,,Gateway 1,192.168.1.20", "LAN 1,,,,PC-01,Supervisor PC,192.168.1.21"]);
+    // No Address column (v0.9 E678).
+    expect(out.split("\n").slice(0, 3)).toEqual(["Network,Kind,Protocol,Parent,Tag,Description", "LAN 1,LAN,BACnet/IP,,,Gateway 1", "LAN 1,,,,PC-01,Supervisor PC"]);
     const q = newProject("u");
     importNetworks(q, readNetworkFile(out), "add");
     expect(q.plant.map((x) => [x.tag, x.description])).toEqual(p.plant.map((x) => [x.tag, x.description]));

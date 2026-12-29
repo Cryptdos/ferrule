@@ -10,7 +10,6 @@ import { SURFACE_ORDER, SURFACE_TITLES, sheetCount } from "./panel";
 import { MIN_CELL, type Cell, type Line, closeOver, crosses, extendLine, holds, lineBetween, overlaps, resizeCell, splitCell, unionOf } from "./tiling";
 import { PLATE_COLOURS, PLATE_HOLE_MM, PLATE_SYMBOLS } from "./plates";
 import { fitBlock, freeCellX, spreadBlock } from "./blocks";
-import { addressField } from "./addresses";
 import { earthBarDiffers, partDiffers } from "./drives";
 import { drivenFields, hasFront, isMccb, mccbSize, isModel3d, noShaft, styleOf, isSerial, parseChannelCaps, parseTakes, newSerial, nextName, parseComms, parseDeviceTerminals, parseModuleTemplate, projectCopy, syncPatch, parseMounting, suitsKind, type DeviceEntry, type DeviceTerminal, type ProjectDevice, CUTOUT_RE } from "./devices";
 import { resolveFields } from "./fields";
@@ -2554,8 +2553,9 @@ export function syncPlantViews(project: Project): void {
       el.params.terms = (gone.size ? withGone(terms, keysIn(el, "terms")) : terms).join(",");
       el.params.show = show.join(",");
       el.params.pdesc = item?.description ?? "";
-      // `{address}` in its Information line: its address on its network (v0.7 E22).
-      el.params.pinfo = item?.info?.includes("{address}") ? item.info.replace(/\{address\}/g, addressField(project, item)) : (item?.info ?? "");
+      // Its Information line as typed: `{address}` was its address on its network (v0.7 E22) till v0.9 E678 (R58), and is
+      // left as typed now, as any field whose source is gone.
+      el.params.pinfo = item?.info ?? "";
       el.params.ppins = item ? plantPinsParam(item, project, new Set(live)) : "[]";
       if (rows.length) el.params.ppins = JSON.stringify([...(JSON.parse(el.params.ppins) as string[][]), ...rows]);
       delete el.params.pgroups;

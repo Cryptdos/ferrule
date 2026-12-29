@@ -9,10 +9,10 @@
 import { PROTOCOLS, newId, type NetPortKind, type Network, type Page, type PlantItem, type Project, plantLabel } from "./model";
 import { OpError, addElement, addLayoutSheet, ethernetGroups, getPlant, portGroups } from "./ops";
 import type { NetworkData, NetworkRun } from "./networkdraw";
-import { addressText, settingsText, type DeviceComms } from "./addresses";
+import type { DeviceComms } from "./addresses";
 import { controllerTag } from "./modules";
 import { requireSymbol } from "./symbols";
-import { dropOrphanBlocks, setAddresses, setGroups, setTags, syncSetBlocks, type SetGroup } from "./runs";
+import { dropOrphanBlocks, setGroups, setTags, syncSetBlocks, type SetGroup } from "./runs";
 import { elementTexts } from "./tags";
 
 const tagOf = (p: PlantItem) => plantLabel(p);
@@ -492,12 +492,10 @@ export function networkData(project: Project): NetworkData {
   const nets = project.networks ?? [];
   const order = new Map(nets.map((n) => [n.id, networkOrder(project, n)]));
   const chained = new Set([...order.values()].filter((o) => o.drawn).flatMap((o) => [...o.devices, ...o.switches.map((s) => s.item)].map((d) => d.id)));
-  // Each device's address under its tag, and the network's settings in its heading (v0.7 E22).
+  // No address under a device's tag, nor settings in a heading (v0.9 E678, R58: v0.7 E22's, turned round).
   const run = (net: Network): NetworkRun => {
     const o = order.get(net.id)!;
     const devices = o.devices;
-    const addresses = devices.map((d) => addressText(net, d));
-    const settings = settingsText(net);
     // Its switches (v0.8 E293), each joined to the controller or the switch it hangs from.
     const sw = o.switches.map((s) => s.item.id);
     const switches = o.switches.map((s) => ({ tag: tagOf(s.item), id: s.item.id, description: s.item.description, via: sw.indexOf(s.via) }));
@@ -509,7 +507,7 @@ export function networkData(project: Project): NetworkData {
         at,
         via: v ? sw.indexOf(v) : -1,
         count: g.sets.reduce((a, x) => a + x.count, 0),
-        sets: g.sets.map((x) => ({ tags: setTags(x), what: `${x.count} × ${x.device || "device"}`, addresses: setAddresses(net, x) })),
+        sets: g.sets.map((x) => ({ tags: setTags(x), what: `${x.count} × ${x.device || "device"}` })),
       };
     });
     const descriptions = devices.map((d) => d.description);
@@ -525,8 +523,6 @@ export function networkData(project: Project): NetworkData {
       ...(descriptions.some(Boolean) ? { descriptions } : {}),
       ...(runs.length ? { runs } : {}),
       ...(back ? { back } : {}),
-      ...(addresses.some(Boolean) ? { addresses } : {}),
-      ...(settings ? { settings } : {}),
       ...portOf(net),
       ...(switches.length ? { switches, via } : {}),
     };
@@ -536,16 +532,11 @@ export function networkData(project: Project): NetworkData {
   const above = on
     ? (() => {
         const r = run(on);
-        const owner = on.port ? project.plant.find((p) => p.id === on.port!.plant) : undefined;
-        const address = owner ? addressText(on, owner) : "";
-        const others = r.devices.map((tag, i) => ({ tag, ...(r.ids?.[i] ? { id: r.ids[i]! } : {}), ...(r.descriptions?.[i] ? { description: r.descriptions[i]! } : {}), ...(r.addresses?.[i] ? { address: r.addresses[i]! } : {}) }));
+        const others = r.devices.map((tag, i) => ({ tag, ...(r.ids?.[i] ? { id: r.ids[i]! } : {}), ...(r.descriptions?.[i] ? { description: r.descriptions[i]! } : {}) }));
         return {
           net: on.id,
-          heading: [on.name, on.protocol, settingsText(on)].filter(Boolean).join(" · "),
-          ...(on.beyond ? { beyond: on.beyond } : {}),
-          byOthers: on.byOthers === true,
+          heading: [on.name, on.protocol].filter(Boolean).join(" · "),
           ...(on.port ? { port: on.port.group } : {}),
-          ...(address ? { address } : {}),
           others,
         };
       })()

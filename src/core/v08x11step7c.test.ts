@@ -57,9 +57,10 @@ describe("E293: the drawing", () => {
     expect(t).not.toContain("Switch");
     expect(t).toContain(plant.netSwitch!.tag);
     expect(t).toContain("Network switch, ten ports");
-    expect(t.some((x) => /LAN through a switch · BACnet\/IP · 192\.168\.30\.0\/24 · 2 devices$/.test(x))).toBe(true);
+    // Its subnet in its heading till v0.9 E678 (R58).
+    expect(t.some((x) => /LAN through a switch · BACnet\/IP · 2 devices$/.test(x))).toBe(true);
     // Its heading on one line where its row is wide enough (v0.8 E325).
-    expect(t.some((x) => /^U18-11 ETH B: LAN straight · BACnet\/IP · .* · 1 device$/.test(x))).toBe(true);
+    expect(t.some((x) => /^U18-11 ETH B: LAN straight · BACnet\/IP · 1 device$/.test(x))).toBe(true);
   });
   test("each heading clear of every line", () => {
     const { project } = ks();

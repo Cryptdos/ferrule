@@ -169,21 +169,21 @@ export function setAddresses(net: Network, set: NetSet): string {
 }
 
 /**
- * A block's lines (v0.8 E295, E301): a line a set, in wiring order, its tags, how many, what it is and its addresses
- * (*VAV-S-001 to VAV-S-016 · 16 · VAV controller · unit 10 to 25*); past eight sets the first seven and *and n more
- * sets*; then the network's name and protocol (*Bus 1 · Modbus RTU*).
+ * A block's lines (v0.8 E295, E301): a line a set, in wiring order, its tags, how many and what it is
+ * (*VAV-S-001 to VAV-S-016 · 16 · VAV controller*: its addresses with them till v0.9 E678, R58); past eight sets the
+ * first seven and *and n more sets*; then the network's name and protocol (*Bus 1 · Modbus RTU*).
  */
 export function blockLines(project: Project, groupId: string): string[] {
   const f = findGroup(project, groupId);
   if (!f) return ["Networked Devices (gone)"];
   const { net, group } = f;
-  const line = (s: NetSet) => [setTags(s), String(s.count), s.device, setAddresses(net, s)].filter(Boolean).join(" · ");
+  const line = (s: NetSet) => [setTags(s), String(s.count), s.device].filter(Boolean).join(" · ");
   const sets = group.sets.length > 8 ? [...group.sets.slice(0, 7).map(line), `and ${group.sets.length - 7} more sets`] : group.sets.map(line);
   return [...sets, [net.name, net.protocol].filter(Boolean).join(" · ")];
 }
 
 /** One part of a block (v0.8 E329): a set's line, or a set ticked *List each on its block*, its heading and a row a device. */
-type BlockPart = { line: string } | { head: string; rows: { tag: string; address: string }[]; perCol?: number };
+type BlockPart = { line: string } | { head: string; rows: { tag: string }[]; perCol?: number };
 
 /**
  * A block's listing (v0.8 E337): the sets it lists, each with its *Rows* (v0.8 E345, in place of *Columns*; 0: twelve),
@@ -204,19 +204,18 @@ export const listingParam = (m: Map<string, number>): string => [...m].map(([id,
 
 /**
  * A block's parts (v0.8 E329, E337): as `blockLines`, but a set its block lists is its heading (*5 × Heat meter*, its
- * description after it) and a row a device, its tag and its address, each with a box to tick on paper, in its
- * *Columns* (unset: Auto); the last part is the network's line. With no set listed, the lines alone.
+ * description after it) and a row a device, its tag (its address with it till v0.9 E678), each with a box to tick on
+ * paper, in its *Columns* (unset: Auto); the last part is the network's line. With no set listed, the lines alone.
  */
 export function blockParts(project: Project, groupId: string, listing: Map<string, number> = new Map()): BlockPart[] {
   const f = findGroup(project, groupId);
   const lines = blockLines(project, groupId);
   if (!f || !f.group.sets.some((s) => listing.has(s.id))) return lines.map((line) => ({ line }));
   const { net, group } = f;
-  const counted = countedField(net.protocol)?.key;
   const shown = group.sets.length > 8 ? group.sets.slice(0, 7) : group.sets;
   const out: BlockPart[] = shown.map((s, i) => {
     if (!listing.has(s.id)) return { line: lines[i]! };
-    const rows = devicesOfSets(net, [s]).map((d) => ({ tag: d.tag, address: counted ? (d.address[counted] ?? "") : "" }));
+    const rows = devicesOfSets(net, [s]).map((d) => ({ tag: d.tag }));
     const perCol = listing.get(s.id)!;
     return { head: [`${s.count} × ${s.device || "device"}`, s.description ?? ""].filter(Boolean).join(" · "), rows, ...(perCol ? { perCol } : {}) };
   });

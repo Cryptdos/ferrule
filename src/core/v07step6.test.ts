@@ -4,7 +4,7 @@ import { newProject, type PinInfo } from "./model";
 import { addPlant, addProjectDevice, deviceKeySuits, placePlantView, setDevices, setGroupPort, updatePlant } from "./ops";
 import { addNetwork, networkData, putOnNetwork, updateNetwork } from "./network";
 import { networkDiagram } from "./networkdraw";
-import { PROTOCOL_FIELDS, addressChecks, addressField, fieldProblem, fillDown, networkCsvRows, networkMembers, networkSchedule, nextValue, protocolFields, setAddress, setNetworkAddressing, setNetworkSetting, settingsText, usedElsewhere } from "./addresses";
+import { PROTOCOL_FIELDS, addressChecks, fieldProblem, fillDown, networkCsvRows, networkMembers, networkSchedule, nextValue, protocolFields, setAddress, setNetworkAddressing, setNetworkSetting, settingsText, usedElsewhere } from "./addresses";
 import { checkProject } from "./checks";
 import { parseProject } from "./validate";
 import { IMPORT_COLS, applyImport, importPlan, parseCsv, planSummary, pointsTemplate, readPointsFile } from "./importpoints";
@@ -105,24 +105,24 @@ describe("v0.7 step 6: E22, device addresses and network settings", () => {
     expect(usedElsewhere("192.168.10.1 to .20, 10000 to 10020").ips).toEqual([[3232238081, 3232238100]]);
   });
 
-  test("where it shows: the diagram, {address}, the Network schedule, and the file", () => {
+  // The diagram, `{address}` and the Network schedule showed them till v0.9 E678 (R58): kept in the file, shown nowhere.
+  test("where it shows: nowhere but the file (v0.9 E678)", () => {
     const { p, net, meters } = bus();
     setNetworkSetting(p, net.id, "baud", "19200");
     setAddress(p, meters[0]!.id, net.id, "unit", "1");
     const data = networkData(p);
-    expect(data.buses[0]).toMatchObject({ settings: "19200", addresses: ["unit 1", "", ""] });
+    expect(data.buses[0]).not.toHaveProperty("settings");
+    expect(data.buses[0]).not.toHaveProperty("addresses");
     const texts = networkDiagram(data).prims.flatMap((x) => (x.t === "text" ? [x.text] : []));
-    expect(texts).toContain("unit 1");
-    expect(texts.some((t) => t.includes("Modbus RTU · 19200 · 3 devices"))).toBe(true);
-    // On a device's view: nothing, unless {address} is in its Information line.
+    expect(texts).not.toContain("unit 1");
+    expect(texts.some((t) => t.includes("Modbus RTU · 3 devices"))).toBe(true);
+    // `{address}` in its Information line is left as typed, as any field whose source is gone.
     updatePlant(p, meters[0]!.id, { info: "Address {address}" });
-    expect(addressField(p, meters[0]!)).toBe("unit 1");
     const v = placePlantView(p, p.pages[0]!.id, meters[0]!.id, [20, 30]);
     setAddress(p, meters[0]!.id, net.id, "unit", "1");
-    expect(v.params.pinfo).toBe("Address unit 1");
+    expect(v.params.pinfo).toBe("Address {address}");
     const s = networkSchedule(p);
-    expect(s.columns).toEqual(["Unit id"]);
-    expect(networkCsvRows(s)[1]).toMatchObject({ network: net.name, protocol: "Modbus RTU", settings: "19200", device: "EM-01", "Unit id": "1" });
+    expect(networkCsvRows(s)[1]).toEqual({ network: net.name, protocol: "Modbus RTU", device: "EM-01", description: meters[0]!.description, port: "" });
     setNetworkAddressing(p, net.id, { usedElsewhere: "10 to 19", byOthers: true });
     const back = parseProject(JSON.parse(JSON.stringify(p)));
     expect(back.networks![0]).toMatchObject({ settings: { baud: "19200" }, byOthers: true, usedElsewhere: "10 to 19" });

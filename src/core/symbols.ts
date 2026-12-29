@@ -215,14 +215,10 @@ function drawRun(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Ter
   // block past twelve; the block as wide as its widest set's columns.
   const parts = t?.runParts;
   const ROWS = 12;
-  // Each listed set's column as wide as what's in it (v0.8 E333): the box, its widest tag, a gap, its widest address.
+  // Each listed set's column as wide as what's in it (v0.8 E333): the box and its widest tag; no address (v0.9 E678).
   // Rows a column: its *Rows* (v0.8 E345, in place of E337's *Columns*), twelve where it's empty; the columns follow.
   const perCol = (p: { rows: unknown[]; perCol?: number }) => p.perCol || ROWS;
-  const colW = (p: { rows: { tag: string; address: string }[] }) => {
-    const tagW = Math.max(0, ...p.rows.map((r) => textWidth(r.tag, DETAIL)));
-    const addrW = Math.max(0, ...p.rows.map((r) => (r.address ? textWidth(r.address, DETAIL) : 0)));
-    return 2.7 + tagW + (addrW ? 1.5 + addrW : 0) + 1.5;
-  };
+  const colW = (p: { rows: { tag: string }[] }) => 2.7 + Math.max(0, ...p.rows.map((r) => textWidth(r.tag, DETAIL))) + 1.5;
   const listedW = Math.max(
     0,
     ...(parts ?? []).map((p) => ("rows" in p ? 2 + Math.ceil(p.rows.length / perCol(p)) * colW(p) : 0)),
@@ -248,10 +244,9 @@ function drawRun(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Ter
         p.rows.forEach((r, k) => {
           const cx = 1 + Math.floor(k / R) * CW;
           const ry = y + (k % R) * 2.2;
-          // A box to tick by hand, its tag, its address at the column's right.
+          // A box to tick by hand and its tag.
           body.push({ t: "line", pts: [[cx + 0.5, ry - 1.25], [cx + 1.9, ry - 1.25], [cx + 1.9, ry + 0.15], [cx + 0.5, ry + 0.15], [cx + 0.5, ry - 1.25]], w: W });
           body.push({ ...(text(cx + 2.7, ry, r.tag, DETAIL, "start", "note") as Extract<Prim, { t: "text" }>), block: false });
-          if (r.address) body.push({ ...(text(cx + CW - 1.5, ry, r.address, DETAIL, "end", "note") as Extract<Prim, { t: "text" }>), block: false });
         });
         y += per * 2.2 + 0.4;
       } else {
@@ -3581,10 +3576,10 @@ export interface GeometryText {
   modules?: MapEntry[];
   /** A network diagram's networks and devices. */
   network?: NetworkData;
-  /** A run's block's lines (v0.8 E295): its tags, what it is and where, its protocol and addresses. */
+  /** A run's block's lines (v0.8 E295): its tags, how many and what they are, its network and protocol (no addresses, v0.9 E678). */
   run?: string[];
   /** A block's parts where a set is ticked *List each on its block* (v0.8 E329): a set's line, or its heading and rows. */
-  runParts?: ({ line: string } | { head: string; rows: { tag: string; address: string }[]; perCol?: number })[];
+  runParts?: ({ line: string } | { head: string; rows: { tag: string }[]; perCol?: number })[];
   /** Revision list rows (revision table). */
   rows?: string[][];
   /** One of each part used (symbol legend). */

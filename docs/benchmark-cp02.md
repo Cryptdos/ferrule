@@ -38,7 +38,7 @@ On sheets 7, 9 and 10 the 0V rail's colour code at its left end is slid along th
 | HP-…-FM, -TT; AHU-…-TT, -PT | Flow meters (24 V DC), temperature sensors, pressure sensors (24 V AC) |
 | HP-02-MV-01 to -04 | Heat pump 2's isolation valves, 24 V AC, each with an end switch |
 
-The controller: a power supply module on 24 V AC, a host (three RS-485 ports, two Ethernet, USB), two UIO-16s, four DI-16s and two DO-8s. The host and the display are on the BMS network (BACnet/IP) with their IP addresses and its subnet and gateway.
+The controller: a power supply module on 24 V AC, a host (three RS-485 ports, two Ethernet, USB), two UIO-16s, four DI-16s and two DO-8s. The host and the display are on the BMS network (BACnet/IP). Their IP addresses and its subnet and gateway are in its file, shown nowhere since v0.9 E678.
 
 ## Sheets
 
@@ -83,7 +83,7 @@ The controller: a power supply module on 24 V AC, a host (three RS-485 ports, tw
 - everything inside the drawing area, no text under 1.8 mm; the 31 sheets in order; every number the tool's own;
 - FCCT, PCCT and LT are switched lines; the door-interlocked isolator, the stop's head, the UPS's output following mains in or no fault;
 - the valves wired through the mode relays and confirmed; the legends on the door and detail A at 1:5;
-- the controller's modules, every channel used allocated and wired straight; the network's addresses; the revisions' statuses;
+- the controller's modules, every channel used allocated and wired straight; the revisions' statuses;
 - Check: no errors; six warnings: *Door: Q2-7's handle has no cut-out set: give its device a cut-out* (v0.9 E6: its isolator's device gives none, left as found), and five, the analogue signals with no reference (v0.8 E341, CK-106): the universal modules' commons are on the 24 V DC 0 V rail, and the toilet fan's speed returns to the controls' 0 V and the 24 V AC pressure transmitters' signals to G0, which nothing joins to it on the drawing; and 25, every analogue signal out to the field through X3 and X6, with no cable screen (v0.8 E342, CK-110); its notes listed, the modules' spare channels one of them, *Spare: 17 controller channels* (v0.8 E49); two wire numbers that sit on a wire (CK-85), 8-46A's and 11-38's, with no room on their wires' left nor along them (v0.8 E238); no colour sits on anything, as a wire fed red that's red prints no colour (v0.8 E268); every panel wire has a colour (E273), those the drawing left without coloured as their supply, else pink as a signal; the earth points, *5 earth connections on the drawing; the layout's bars have 10 ways* (v0.8 E230); Since v0.9 E9 an info line more: a rail with *19% spare, less than 20%*.
 - saving and opening again;
 - Simulate: at rest the fire alarm isn't healthy and FCCT is dead; the UPS carries on with the isolator off until its fault is clicked; hand-off-auto runs a unit in Hand and on the controller's output in Auto; the fire alarm and the emergency stop (latched) each drop FCCT and stop it; a pressurisation unit alarm drops PCCT, stopping a heat pump but not an air handling unit; the lamp test lights every lamp; heat pump 2's heating or cooling by its selector, through its flow switch.

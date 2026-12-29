@@ -14,15 +14,15 @@ export interface NetworkData {
   lans: NetworkRun[];
   buses: NetworkRun[];
   /**
-   * The network the controller sits on (v0.8 E323), drawn above it: its heading, what's beyond it (typed), dashed where
-   * its addresses are by others; the controller's port and address on it; its other devices beside the controller.
+   * The network the controller sits on (v0.8 E323), drawn above it: its heading; the controller's port on it; its other
+   * devices beside the controller. Nothing of its addresses, its settings or what's beyond it (v0.9 E678, R58).
    */
-  above?: { /** Its id (v0.8 E326), for the view's highlight. */ net?: string; heading: string; beyond?: string; byOthers: boolean; port?: string; address?: string; others: { tag: string; id?: string; description?: string; address?: string }[] };
+  above?: { /** Its id (v0.8 E326), for the view's highlight. */ net?: string; heading: string; port?: string; others: { tag: string; id?: string; description?: string }[] };
   /** Comms plant on no network. */
   loose: string[];
 }
 
-/** A network as drawn: its devices' tags, each one's address under it where it has one (v0.7 E22), and its settings in its heading. */
+/** A network as drawn: its devices' tags and its heading; no address or setting (v0.9 E678, R58: v0.7 E22's, turned round). */
 export interface NetworkRun {
   net: Network;
   /** Its devices' tags, in its order. */
@@ -32,10 +32,6 @@ export interface NetworkRun {
    * two not yet drawn (both *U?*) are two boxes.
    */
   ids?: string[];
-  /** Each device's address, by place in `devices`; empty where it has none. */
-  addresses?: string[];
-  /** Its settings as one line ("19200 8E1"). */
-  settings?: string;
   port?: string;
   /**
    * The network switches its wires pass through (v0.8 E293): each a box with its tag and description, joined to the
@@ -50,7 +46,7 @@ export interface NetworkRun {
    * Its runs (v0.8 E295), each at its place: `at` devices before it, hanging from a switch (`via`) or the controller
    * (-1); a stacked box for each set.
    */
-  runs?: { at: number; via: number; count: number; sets: { tags: string; what: string; addresses: string }[] }[];
+  runs?: { at: number; via: number; count: number; sets: { tags: string; what: string }[] }[];
   /** Where it comes back into the panel (v0.8 E294): the terminals its return leg lands on (*X20 : 4 5 6*). */
   back?: string;
   /**
@@ -124,10 +120,9 @@ export function networkDiagram(d: NetworkData, width = 150, opts: { height?: num
   const height = opts.height ?? Number.POSITIVE_INFINITY;
   const want = opts.part ?? 1;
   const nets = [...d.lans, ...d.buses];
-  const addressed = nets.some((n) => n.addresses?.some(Boolean));
   const described = nets.some((n) => n.descriptions?.some(Boolean));
-  /** A device's box: tag, then its description and address where there are any. */
-  const DEV_H = 3.6 + (described ? 1.9 : 0) + (addressed ? 1.9 : 0);
+  /** A device's box: tag, then its description where there is one. */
+  const DEV_H = 3.6 + (described ? 1.9 : 0);
   const RUN_H = 3.6 + 1.9 * 2;
   const SW_H = 5.2;
   const BACK_H = 5.2;
@@ -150,8 +145,7 @@ export function networkDiagram(d: NetworkData, width = 150, opts: { height?: num
     ...nets.flatMap((n) => n.devices).map((t) => textWidth(t, NOTE) + 2),
     // A description leads at the tag's size (v0.9 E290).
     ...nets.flatMap((n) => n.descriptions ?? []).map((t) => textWidth(clip(t, NOTE), NOTE) + 2),
-    ...nets.flatMap((n) => n.addresses ?? []).map((a) => textWidth(a, DETAIL) + 2),
-    ...allSets.flatMap((x) => [textWidth(x.tags, NOTE) + 3, textWidth(clip(x.what, DETAIL), DETAIL) + 3, textWidth(x.addresses, DETAIL) + 3]),
+    ...allSets.flatMap((x) => [textWidth(x.tags, NOTE) + 3, textWidth(clip(x.what, DETAIL), DETAIL) + 3]),
     ...allSwitches.flatMap((sw) => [textWidth(sw.tag, NOTE) + 2, textWidth(clip(sw.description, NOTE), NOTE) + 2]),
   );
   const PITCH = devW + 0.8 + GAP + 1;
@@ -160,7 +154,7 @@ export function networkDiagram(d: NetworkData, width = 150, opts: { height?: num
   type Entry =
     | { kind: "device"; k: number }
     | { kind: "switch"; k: number }
-    | { kind: "set"; set: { tags: string; what: string; addresses: string } }
+    | { kind: "set"; set: { tags: string; what: string } }
     | { kind: "back"; text: string };
   const entryH = (e: Entry) => (e.kind === "set" ? RUN_H : e.kind === "back" ? BACK_H : e.kind === "switch" ? SW_H : DEV_H);
   const tagOfEntry = (n: NetworkRun, e: Entry) => (e.kind === "device" ? n.devices[e.k]! : e.kind === "switch" ? n.switches![e.k]!.tag : e.kind === "set" ? e.set.tags : e.text);
@@ -190,10 +184,10 @@ export function networkDiagram(d: NetworkData, width = 150, opts: { height?: num
     return out;
   };
   const runCount = (n: NetworkRun) => (n.runs ?? []).reduce((a, r) => a + r.count, 0);
-  /** A network's heading: its port, name, protocol and settings, and how many devices, a run's counted (*COM A: Bus 1 · Modbus RTU · 19200 8E1 · 3 devices*). */
+  /** A network's heading: its port, name and protocol, and how many devices, a run's counted (*COM A: Bus 1 · Modbus RTU · 3 devices*). */
   const heading = (n: NetworkRun) => {
     const c = n.devices.length + runCount(n);
-    return `${n.port ? `${n.port}: ` : ""}${n.net.name}${n.net.protocol ? ` · ${n.net.protocol}` : ""}${n.settings ? ` · ${n.settings}` : ""} · ${c} device${c === 1 ? "" : "s"}`;
+    return `${n.port ? `${n.port}: ` : ""}${n.net.name}${n.net.protocol ? ` · ${n.net.protocol}` : ""} · ${c} device${c === 1 ? "" : "s"}`;
   };
   /** Its heading in a width: one line, else its port and name, then the rest (v0.8 E324). */
   const headLines = (n: NetworkRun, w: number): string[] => {
@@ -271,10 +265,8 @@ export function networkDiagram(d: NetworkData, width = 150, opts: { height?: num
         hx = fits(hl) ? from[0] + 1.2 : x + 1.2;
       }
     }
-    const others = via < 0 && n.net.byOthers ? HEAD_LH : 0;
     hl.forEach((l, k) => prims.push(txt(hx, y + 2 + HEAD_LH * k, l, NOTE, "start")));
-    if (others) prims.push(txt(hx, y + 2 + HEAD_LH * hl.length, "addresses by others", NOTE, "start"));
-    const ly0 = via < 0 ? y + 2 + HEAD_LH * (hl.length - 1) + others + 1.8 : y + 1.5;
+    const ly0 = via < 0 ? y + 2 + HEAD_LH * (hl.length - 1) + 1.8 : y + 1.5;
     // The line to it: from the lane, or down from its equipment's foot.
     if (from) prims.push(line(from, [from[0], ly0]));
     let maxRight = Math.max(hx + headW(hl), x);
@@ -341,8 +333,6 @@ export function networkDiagram(d: NetworkData, width = 150, opts: { height?: num
         ty += 1.9;
         if (second) prims.push(txt(bx + devW / 2, ty, second, DETAIL));
       }
-      const a = n.addresses?.[e.k];
-      if (addressed && a) prims.push(txt(bx + devW / 2, ty + 1.9, a, DETAIL));
       ofTag(prims, s0, idOf(n, e.k));
     } else if (e.kind === "switch") {
       // A switch (v0.8 E293, E332): a box on its row, bold; what's through it is the row under it.
@@ -360,7 +350,6 @@ export function networkDiagram(d: NetworkData, width = 150, opts: { height?: num
       prims.push(box(bx, by, devW, RUN_H));
       prims.push(txt(bx + devW / 2, by + 0.6 + NOTE * 0.75, e.set.tags, NOTE, "middle", true));
       prims.push(txt(bx + devW / 2, by + 0.6 + NOTE * 0.75 + 1.9, clip(e.set.what, DETAIL), DETAIL));
-      if (e.set.addresses) prims.push(txt(bx + devW / 2, by + 0.6 + NOTE * 0.75 + 3.8, e.set.addresses, DETAIL));
     } else {
       // Back into the panel: dashed, naming the terminals.
       prims.push(box(bx, by, devW, BACK_H, true));
@@ -405,8 +394,8 @@ export function networkDiagram(d: NetworkData, width = 150, opts: { height?: num
   // ------------------------------------------------------------------ the controller's head
   const cx = 2;
   const ab = d.above;
-  const abW = ab ? Math.max(30, textWidth(ab.heading, NOTE) + 4, ab.beyond ? textWidth(ab.beyond, DETAIL) + 4 : 0) : 0;
-  const abH = ab ? 4.2 + (ab.beyond || ab.byOthers ? 2.2 : 0) : 0;
+  const abW = ab ? Math.max(30, textWidth(ab.heading, NOTE) + 4) : 0;
+  const abH = ab ? 4.2 : 0;
   const ctrlW = Math.max(22, d.controller ? textWidth(d.controller.description || "Controller", NOTE) + 4 : 22);
   /** The controller, and on part 1 the network it sits on above it, at the top of a part. */
   const drawHead = (prims: Prim[], withAbove: boolean, exits: number): { topY: number; ctrlH: number; exitAt: (k: number) => number; below: number } => {
@@ -417,14 +406,11 @@ export function networkDiagram(d: NetworkData, width = 150, opts: { height?: num
     const ctrlH = Math.max(7, first + exits * LANE + 0.6);
     if (withAbove && ab) {
       const s = prims.length;
-      prims.push(box(cx, 0, abW, abH, ab.byOthers));
+      prims.push(box(cx, 0, abW, abH));
       prims.push(txt(cx + 1.5, 2.6, ab.heading, NOTE, "start", true));
-      const second = [ab.byOthers ? "by others" : "", ab.beyond ?? ""].filter(Boolean).join(" · ");
-      if (second) prims.push(txt(cx + 1.5, 4.9, second, DETAIL, "start"));
       const lx = cx + ctrlW / 2;
       prims.push(line([lx, abH], [lx, topY]));
-      const said = [ab.port ?? "", ab.address ?? ""].filter(Boolean).join(" · ");
-      if (said) prims.push(txt(lx + 1.2, abH + 3.8, said, DETAIL, "start"));
+      if (ab.port) prims.push(txt(lx + 1.2, abH + 3.8, ab.port, DETAIL, "start"));
       if (ab.others.length) {
         let ox = cx + ctrlW + 5;
         for (const o of ab.others) {
@@ -435,7 +421,6 @@ export function networkDiagram(d: NetworkData, width = 150, opts: { height?: num
           prims.push(box(ox, topY, ow, DEV_H));
           prims.push(txt(ox + ow / 2, topY + 0.6 + NOTE * 0.75, first, NOTE));
           if (second && described) prims.push(txt(ox + ow / 2, topY + 0.6 + NOTE * 0.75 + 1.9, second, DETAIL));
-          if (o.address) prims.push(txt(ox + ow / 2, topY + 0.6 + NOTE * 0.75 + (described ? 3.8 : 1.9), o.address, DETAIL));
           ofTag(prims, o0, o.id ?? o.tag);
           ox += ow + 4;
         }

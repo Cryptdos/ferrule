@@ -9,7 +9,7 @@
 import type { Network, PlantItem, Project } from "./model";
 import { isNetSwitch, netOf, networkOrder, wiredOn } from "./network";
 import { ethernetGroups, getPlant, OpError, plantLabel, portGroups, syncPlantViews } from "./ops";
-import { countedField, netSetDevices, orderedSets, setNetSetAddress, setTags, setTagsTwice, setAddresses } from "./runs";
+import { countedField, netSetDevices, orderedSets, setNetSetAddress, setTags, setTagsTwice } from "./runs";
 
 export interface AddressField {
   key: string;
@@ -308,11 +308,6 @@ export function deviceAddresses(project: Project, item: PlantItem): { net: Netwo
   });
 }
 
-/** `{address}` in a plant's Information line: its address on each network, by network when it's on more than one. */
-export function addressField(project: Project, item: PlantItem): string {
-  const all = deviceAddresses(project, item).filter((x) => x.text);
-  return all.length === 1 ? all[0]!.text : all.map((x) => `${x.net.name}: ${x.text}`).join(", ");
-}
 
 // ---------------------------------------------------------------------------
 // The Network schedule
@@ -320,54 +315,29 @@ export function addressField(project: Project, item: PlantItem): string {
 interface NetworkRow {
   network: string;
   protocol: string;
-  settings: string;
   device: string;
   description: string;
   port: string;
-  /** The address fields, by their label. */
-  fields: Record<string, string>;
 }
 
-/** One row a device on each network (E22), its port's owner first: what a commissioning engineer is handed. */
-export function networkSchedule(project: Project): { rows: NetworkRow[]; columns: string[] } {
-  const columns: string[] = [];
+/**
+ * One row a device on each network (E22), its port's owner first: each network's devices and ports. Its settings and
+ * address columns went with v0.9 E678 (R58): addressing is commissioning's, in other documents.
+ */
+export function networkSchedule(project: Project): { rows: NetworkRow[] } {
   const rows: NetworkRow[] = [];
   for (const net of project.networks ?? []) {
-    const fields = protocolFields(net.protocol).device;
-    for (const f of fields) if (!columns.includes(f.label)) columns.push(f.label);
-    for (const m of networkMembers(project, net)) {
-      const a = addressOf(m.item, net.id);
-      rows.push({
-        network: net.name,
-        protocol: net.protocol,
-        settings: settingsText(net),
-        device: plantLabel(m.item),
-        description: m.item.description,
-        port: m.port,
-        fields: Object.fromEntries(fields.filter((f) => a[f.key]).map((f) => [f.label, a[f.key]!])),
-      });
-    }
-    // A set is one line (v0.8 E295, E299): first tag to last, how many, what it is, the addresses.
-    for (const set of orderedSets(net, Infinity)) {
-        const counted = fields.find((f) => f.unique === "network");
-        const addr = setAddresses(net, set);
-        rows.push({
-          network: net.name,
-          protocol: net.protocol,
-          settings: settingsText(net),
-          device: setTags(set),
-          description: [`${set.count} × ${set.device || "device"}`, set.description].filter(Boolean).join(" · "),
-          port: "",
-          fields: counted && addr ? { [counted.label]: addr } : {},
-        });
-      }
+    for (const m of networkMembers(project, net)) rows.push({ network: net.name, protocol: net.protocol, device: plantLabel(m.item), description: m.item.description, port: m.port });
+    // A set is one line (v0.8 E295, E299): first tag to last, how many and what it is.
+    for (const set of orderedSets(net, Infinity))
+      rows.push({ network: net.name, protocol: net.protocol, device: setTags(set), description: [`${set.count} × ${set.device || "device"}`, set.description].filter(Boolean).join(" · "), port: "" });
   }
-  return { rows, columns };
+  return { rows };
 }
 
 /** The Network schedule's rows flat, for a CSV. */
 export function networkCsvRows(s: ReturnType<typeof networkSchedule>): Record<string, string>[] {
-  return s.rows.map((r) => ({ network: r.network, protocol: r.protocol, settings: r.settings, device: r.device, description: r.description, port: r.port, ...Object.fromEntries(s.columns.map((c) => [c, r.fields[c] ?? ""])) }));
+  return s.rows.map((r) => ({ network: r.network, protocol: r.protocol, device: r.device, description: r.description, port: r.port }));
 }
 
 // ---------------------------------------------------------------------------

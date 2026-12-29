@@ -1674,11 +1674,11 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   note(6, 72, [
     "Networked Devices (E295, E299): COM A to the meter, out on",
     "X20 to the block (OUT), back in on X20 (RETURN). Network",
-    "view: the meter, then two sets, VAV-S-001 to -006 at unit",
-    "10 on, then -007 to -010; no plant, nothing on the bill.",
-    "LAN with a set: twelve from 10.10.5.250 on /22 (E300);",
-    "its block, above: OUT a port, ETH and OUT under it (E566).",
-    "LAN straight: addresses by others, said (E305).",
+    "view: the meter, then two sets, VAV-S-001 to -006, then",
+    "-007 to -010; no plant, nothing on the bill. LAN with a",
+    "set: twelve room controllers (E300); its block, above:",
+    "OUT a port, ETH and OUT under it (E566). No address or",
+    "setting on a block or the diagram (v0.9 E678).",
   ]);
   // E300 (v0.8.x13): a LAN with a set of twelve room controllers from 10.10.5.250 on 10.10.4.0/22: they carry into
   // 10.10.6.x, all in its subnet, so Check is quiet. E305: LAN straight's addresses are by others, its meter's kept.
@@ -1923,8 +1923,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "Short codes (E335): This sheet 27 of 28; the latest",
     "revision's number, date, by and description; the",
     "gateway's tag and places (renumber: they follow), its",
-    "device, its network and address; a bus's line; a",
-    "supply's conductor. GONE stays as typed. The",
+    "device, its network (no address, v0.9 E678); a bus's",
+    "line; a supply's conductor. GONE stays as typed. The",
     "characters: Δ and × in the drawing font, the rest not.",
   ]);
   const fieldsSheet2 = sheet("Fields, a second sheet");

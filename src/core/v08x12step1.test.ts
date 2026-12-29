@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { addressChecks, fillDown, networkSchedule } from "./addresses";
 import { FORMAT_VERSION, newProject, type Project } from "./model";
 import { addNetwork, updateNetwork } from "./network";
-import { addNetSet, addressAt, moveNetSet, netSetDevices, removeNetSet, setAddresses, setNetSetAddress, setTags, setsCount, tagAt, updateNetSet } from "./runs";
+import { addNetSet, addressAt, moveNetSet, netSetDevices, removeNetSet, setNetSetAddress, setTags, setsCount, tagAt, updateNetSet } from "./runs";
 import { parseProject } from "./validate";
 
 function bus(protocol = "Modbus RTU") {
@@ -35,7 +35,7 @@ describe("E295: sets on a network", () => {
     expect(ds[16]!.tag).toBe("VAV-S-017");
     expect(ds[16]!.address.unit).toBe("26");
     expect(setTags(set)).toBe("VAV-S-001 to VAV-S-017");
-    expect(setAddresses(net, set)).toBe("unit 10 to 26");
+    // Its addresses as a line (*unit 10 to 26*) till v0.9 E678 (R58): held in the file, shown nowhere.
     expect(p.plant.length).toBe(0);
     // A second set goes on from the first.
     const s2 = addNetSet(p, net.id, { count: 15 });
@@ -116,7 +116,8 @@ describe("E295: Check and the schedule", () => {
     expect(rows.length).toBe(1);
     expect(rows[0]!.device).toBe("VAV-S-001 to VAV-S-017");
     expect(rows[0]!.description).toBe("17 × VAV controller · South");
-    expect(rows[0]!.fields["Unit id"]).toBe("unit 10 to 26");
+    // Its *Unit id* column, *unit 10 to 26*, till v0.9 E678 (R58).
+    expect(rows[0]).not.toHaveProperty("fields");
   });
 });
 

@@ -21,15 +21,14 @@ describe("E323: the network the controller sits on", () => {
     const back = parseProject(JSON.parse(JSON.stringify(p)));
     expect(back.networks!.map((n) => [n.sitsOn, n.beyond])).toEqual([[undefined, "to the site WAN"], [true, undefined]]);
   });
-  test("KS-01: the site LAN above the controller, dashed, by others, what's beyond it typed; not a column under it", () => {
+  // Its subnet, *by others* and what's beyond it drawn till v0.9 E678 (R58): kept in the file, shown nowhere.
+  test("KS-01: the site LAN above the controller, not a column under it; nothing of its addresses or what's beyond it", () => {
     const { project: p } = buildKs01(null);
     const d = networkData(p);
-    expect(d.above?.heading).toBe("Site LAN · BACnet/IP · 10.10.5.0/24");
-    expect(d.above?.byOthers).toBe(true);
+    expect(d.above?.heading).toBe("Site LAN · BACnet/IP");
     expect([...d.lans, ...d.buses].some((n) => n.net.name === "Site LAN")).toBe(false);
     const dg = networkDiagram(d);
-    expect(lines(dg.prims).some((l) => l.dash && l.pts[0]![1] === 0)).toBe(true);
-    expect(texts(dg.prims)).toContain("by others · to the site WAN");
+    expect(texts(dg.prims).some((t) => /by others|to the site WAN|10\.10\.5/.test(t))).toBe(false);
   });
 });
 

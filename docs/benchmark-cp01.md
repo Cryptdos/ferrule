@@ -47,7 +47,7 @@ The controller: a power supply module, a host (three RS-485 ports, LON, two USB,
 | 21 | The network diagram (spare in the original) |
 | 23 | The controller: its power supply, the host's ports, the touchscreen, COM A, the AHU fans' bus, out once by link ends to the supply fan (E205), and COM B, the meters' bus, out by link ends to sheet 25 (E336, E344) |
 | 24 | The controller's modules, with the spare slot |
-| 25 | The meters' bus (v0.8 E336; after the modules since E344): in on X4 from COM B by link ends, out to its *Networked Devices* block, the heat meters then the electricity meters, each a row with its address and a box to tick. Not in the original, which listed the meters as plant. |
+| 25 | The meters' bus (v0.8 E336; after the modules since E344): in on X4 from COM B by link ends, out to its *Networked Devices* block, the heat meters then the electricity meters, each a row with a box to tick and its tag (its address too till v0.9 E678). Not in the original, which listed the meters as plant. |
 | 26–31 | The three DI-16s, eight channels a sheet |
 | 32, 33 | The UI-16 |
 | 34, 35 | The two AO-8s |

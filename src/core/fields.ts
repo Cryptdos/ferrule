@@ -8,15 +8,15 @@ import { SUPPLY_SYSTEMS, plantLabel } from "./model";
 import type { Distribution, Network, Page, PlantItem, Project, ProjectInfo, Supply } from "./model";
 import type { ProjectDevice } from "./devices";
 import { viewsOf } from "./modules";
-import { addressText, networkMembers, settingsText } from "./addresses";
+import { networkMembers } from "./addresses";
 
-/** A plant's fields: its tag and description, and (v0.8 E335) its places, its device and its network and address. */
+/** A plant's fields: its tag and description, and (v0.8 E335) its places, its device and its networks (no address, v0.9 E678). */
 const FIELD = /\{plant:([^.}]+)\.(tag|description|places|device|network)\}/g;
 /** Project fields for cover sheets and labels: {project:title}, {project:drawingNo}… plus {sheets} and {rev}. */
 const PROJECT_FIELD = /\{project:([A-Za-z]+)\}/g;
 /** The latest revision's other columns (v0.8 E335): `{rev:date}`, `{rev:by}`, `{rev:description}`. */
 const REV_FIELD = /\{rev:(date|by|description)\}/g;
-/** A network's line (v0.8 E335): `{network:<id>}`, its name, protocol and settings. */
+/** A network's line (v0.8 E335): `{network:<id>}`, its name and protocol (its settings with them till v0.9 E678). */
 const NET_FIELD = /\{network:([^}]+)\}/g;
 /** A supply's conductor (v0.8 E335): `{supply:<id>}`, its name, its supply's voltage and its tag. */
 const SUPPLY_FIELD = /\{supply:([^}]+)\}/g;
@@ -30,9 +30,9 @@ interface FieldPlace {
   el?: string;
 }
 
-/** A network's line: *Bus 1 · Modbus RTU · 19200 8E1*. */
+/** A network's line: *Bus 1 · Modbus RTU*, no settings (v0.9 E678, R58). */
 function networkLine(net: Network): string {
-  return [net.name, net.protocol, settingsText(net)].filter(Boolean).join(" · ");
+  return [net.name, net.protocol].filter(Boolean).join(" · ");
 }
 /** A supply's voltage as it's said: *24 V DC*, *400 V AC*; nothing where it's not set. */
 function voltageText(s: Supply): string {
@@ -59,10 +59,10 @@ function plantField(project: FieldProject, p: PlantItem, field: string): string 
     const d = (project.devices as ProjectDevice[] | undefined)?.find((x) => x.id === p.device);
     return d ? [d.maker, d.part].filter(Boolean).join(" ") || d.name : "";
   }
-  // Its network and address on each it's on: *Bus 1 · unit 12*.
+  // The networks it's on, by name alone (*Bus 1*): its address with each till v0.9 E678 (R58).
   return (project.networks ?? [])
     .filter((net) => networkMembers(project as Project, net).some((m) => m.item.id === p.id))
-    .map((net) => [net.name, addressText(net, p)].filter(Boolean).join(" · "))
+    .map((net) => net.name)
     .join(", ");
 }
 
@@ -159,7 +159,7 @@ export function fieldChoices(project: FieldProject & Pick<Project, "project">, a
     ["description", "description"],
     ["places", "places"],
     ["device", "device"],
-    ["network", "network and address"],
+    ["network", "network"],
   ];
   const plant: FieldChoice[] = project.plant.flatMap((p) =>
     PLANT.map(([k, name]) => ({ field: `{plant:${p.id}.${k}}`, name: `${plantLabel(p)} ${name}`, now: now(`{plant:${p.id}.${k}}`), of: plantLabel(p), ...(p.description?.trim() ? { ofSays: p.description.trim() } : {}) })),

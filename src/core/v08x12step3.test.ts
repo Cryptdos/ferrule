@@ -70,12 +70,14 @@ describe("E294 with E295: a run, and back in the panel", () => {
     expect(t).toContain("U20-9 COM A: Bus with sets · Modbus RTU · 11 devices");
     expect(t).toContain("VAV-S-001 to VAV-S-006");
     expect(t).toContain("6 × VAV controller");
-    expect(t).toContain("unit 10 to 15");
+    // Its addresses (*unit 10 to 15*) under it till v0.9 E678 (R58).
+    expect(t).not.toContain("unit 10 to 15");
     expect(t).toContain("VAV-S-007 to VAV-S-010");
     expect(t).toContain("back in the panel");
     expect(at(prims, "VAV-S-001 to VAV-S-006")[0]).toBeGreaterThan(at(prims, "P20-36")[0]);
-    // Behind each set's box, a second: stacked. Dashed, back in the panel and, since E323 (v0.8.x13), the site LAN above.
-    expect(boxes(prims).filter((b) => b.dash).length).toBe(2);
+    // Behind each set's box, a second: stacked. Dashed, back in the panel; the site LAN above (E323, v0.8.x13) was
+    // dashed for *by others* till v0.9 E678.
+    expect(boxes(prims).filter((b) => b.dash).length).toBe(1);
   });
   test("no return drawn, nothing back in the panel", () => {
     const p = newProject("t");

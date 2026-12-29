@@ -1,8 +1,8 @@
 /**
- * Networks from a sheet (v0.9 E340, N7): the import is for the hierarchy, the addresses and the standard, frequent
- * network data; anything niche or out of the usual is set in the app. A row is a device on a network: *Network*,
- * *Kind*, *Protocol*, *Parent*, *Tag*, *Description*, *Address*. *Network*, *Kind*, *Protocol* and *Parent* are needed
- * only on a network's first row. *Parent* names what a network hangs off: a row of the same sheet, by its description
+ * Networks from a sheet (v0.9 E340, N7): the import is for the hierarchy and the standard, frequent network data;
+ * anything niche or out of the usual is set in the app. A row is a device on a network: *Network*, *Kind*, *Protocol*,
+ * *Parent*, *Tag*, *Description*. An *Address* column, as the sheet had till v0.9 E678 (R58), is passed over as *Notes*
+ * is: no address is taken. *Network*, *Kind*, *Protocol* and *Parent* are needed only on a network's first row. *Parent* names what a network hangs off: a row of the same sheet, by its description
  * or tag, or the controller as *A1* (a shorthand for import sheets only; on the drawings the controller is its tag). A
  * sheet that names a controller the project hasn't got adds it, empty; *A2*, a second, isn't taken (R20: one controller
  * to a panel). There's no port column: where the parent has one free port of the right kind it's set, otherwise it's
@@ -17,7 +17,7 @@ import { OpError, ethernetGroups, portGroups, updatePlant } from "./ops";
 import { addNetwork, kindsFor, portKindsFor, putOnNetwork, updateNetwork } from "./network";
 import { addController } from "./controllers";
 import { addEquipment, fibreGroup } from "./equipment";
-import { addressOf, fieldProblem, networkMembers, protocolFields, setAddress } from "./addresses";
+import { networkMembers } from "./addresses";
 import { isExampleTag, parseCsv } from "./importpoints";
 import { toCsv } from "./schedules";
 
@@ -29,7 +29,6 @@ const NETWORK_COLS = [
   ["parent", "Parent"],
   ["tag", "Tag"],
   ["description", "Description"],
-  ["address", "Address"],
 ] as const;
 type NetCol = (typeof NETWORK_COLS)[number][0];
 
@@ -45,7 +44,6 @@ interface NetRow {
   parent: string;
   tag: string;
   description: string;
-  address: string;
 }
 
 /** A protocol as Ferrule spells it, matched in any case; one it hasn't is kept as typed (*Other*, v0.6 E41). */
@@ -72,7 +70,7 @@ export function readNetworkFile(text: string): { rows: NetRow[]; problems: { lin
     const kindText = get("kind").toLowerCase();
     const kind = kindText === "lan" ? "lan" : kindText === "bus" ? "bus" : undefined;
     if (kindText && !kind) return void problems.push({ line, text: `"${get("kind")}" isn't a kind: LAN or Bus` });
-    rows.push({ line, network, ...(kind ? { kind } : {}), protocol: get("protocol") ? protocolAs(get("protocol")) : "", parent: get("parent"), tag: tagForm(get("tag")), description: get("description"), address: get("address") });
+    rows.push({ line, network, ...(kind ? { kind } : {}), protocol: get("protocol") ? protocolAs(get("protocol")) : "", parent: get("parent"), tag: tagForm(get("tag")), description: get("description") });
   });
   return { rows, problems, examples };
 }
@@ -86,12 +84,12 @@ export const NET_MODES: { value: NetMode; label: string }[] = [
 
 /** What a row, a network or a port comes to. */
 interface NetStep {
-  what: "add controller" | "add network" | "add equipment" | "add device" | "put on" | "change" | "port" | "skip" | "can't";
+  what: "add controller" | "add network" | "add equipment" | "add device" | "put on" | "port" | "skip" | "can't";
   network?: string;
   device?: string;
   line?: number;
   text: string;
-  /** Something to see to: a port to pick in the app, an address the protocol doesn't allow. */
+  /** Something to see to: a port to pick in the app. */
   warn?: string;
 }
 
@@ -136,8 +134,8 @@ function freePort(project: Project, items: PlantItem[], net: Network): { plant: 
 
 /**
  * Take a network sheet into the project (v0.9 E340), saying what it does step by step: the controller it adds first,
- * each network made, each device made or put on it with its address, and each network's port, set or to pick in the
- * app. The project is changed: give it a copy to see what it would do (`networkPlan`).
+ * each network made, each device made or put on it (no address, v0.9 E678), and each network's port, set or to pick in
+ * the app. The project is changed: give it a copy to see what it would do (`networkPlan`).
  */
 export function importNetworks(project: Project, read: ReturnType<typeof readNetworkFile>, mode: NetMode): NetStep[] {
   const steps: NetStep[] = read.problems.map((p) => ({ what: "can't" as const, line: p.line, text: p.text }));
@@ -194,7 +192,6 @@ export function importNetworks(project: Project, read: ReturnType<typeof readNet
   }
 
   for (const { net, rows } of made) {
-    const field = protocolFields(net.protocol).device.find((f) => f.key !== "name");
     for (const r of rows) {
       if (!r.tag && !r.description) continue;
       const key = r.tag || r.description.toLowerCase();
@@ -228,28 +225,12 @@ export function importNetworks(project: Project, read: ReturnType<typeof readNet
         }
         putOnNetwork(project, [it.id], net.id);
         steps.push({ what: "put on", network: net.name, device: label, line: r.line, text: was ? `from ${was.name} to ${net.name}` : `on ${net.name}` });
-      } else if (!r.address || !field || addressOf(it, net.id)[field.key] === r.address) {
+      } else {
         steps.push({ what: "skip", network: net.name, device: label, line: r.line, text: "already there" });
         deviceOf.set(r.line, it);
         continue;
-      } else if (mode === "add") {
-        steps.push({ what: "skip", network: net.name, device: label, line: r.line, text: `already there, its address left as ${addressOf(it, net.id)[field.key] || "none"}` });
-        deviceOf.set(r.line, it);
-        continue;
-      } else steps.push({ what: "change", network: net.name, device: label, line: r.line, text: `${field.label} to ${r.address}` });
-      deviceOf.set(r.line, it);
-      if (r.address && field) {
-        if (net.byOthers) {
-          steps.push({ what: "skip", network: net.name, device: label, line: r.line, text: `its address: ${net.name}'s are by others` });
-          continue;
-        }
-        const problem = fieldProblem(field, r.address);
-        setAddress(project, it.id, net.id, field.key, r.address);
-        const last = steps[steps.length - 1]!;
-        // Its field by its name, a word's capital dropped, an acronym's kept: *IP address*, *unit id*.
-        if (last.what !== "change") last.text += `, ${/^[A-Z]{2}/.test(field.label) ? field.label : field.label.charAt(0).toLowerCase() + field.label.slice(1)} ${r.address}`;
-        if (problem) last.warn = problem;
       }
+      deviceOf.set(r.line, it);
     }
   }
 
@@ -307,7 +288,7 @@ export function netPlanSummary(plan: NetStep[]): string {
   ].filter(Boolean);
   const set = plan.filter((s) => s.what === "port" && !s.warn).length;
   const pick = plan.filter((s) => s.what === "port" && s.warn).length;
-  const parts = [add.length && `add ${add.join(", ")}`, n("put on") && `put ${n("put on")} on a network`, n("change") && `change ${n("change")}`, set && `set ${set} port${set === 1 ? "" : "s"}`].filter(Boolean) as string[];
+  const parts = [add.length && `add ${add.join(", ")}`, n("put on") && `put ${n("put on")} on a network`, set && `set ${set} port${set === 1 ? "" : "s"}`].filter(Boolean) as string[];
   const s = parts.join(", ");
   const said = s ? s.charAt(0).toUpperCase() + s.slice(1) : "Nothing to change";
   return pick ? `${said}; ${pick} port${pick === 1 ? "" : "s"} to pick in the app` : said;
@@ -320,9 +301,9 @@ export function netPlanSummary(plan: NetStep[]): string {
 export function networksTemplate(): string {
   const cols: [NetCol | "notes", string][] = [...NETWORK_COLS.map(([k, h]) => [k, h] as [NetCol, string]), ["notes", "Notes"]];
   const rows: Record<NetCol | "notes", string>[] = [
-    { network: "LAN 1", kind: "LAN", protocol: "BACnet/IP", parent: "A1", tag: "#GW-01", description: "Gateway 1", address: "192.168.1.20", notes: "An example (its tag starts #, so it's skipped). A network's first row names its kind, protocol and parent: A1 is the controller" },
-    { network: "LAN 1", kind: "", protocol: "", parent: "", tag: "#PC-01", description: "Supervisor PC", address: "192.168.1.21", notes: "Later rows name only the device: its tag, its description and its address on the network" },
-    { network: "Bus 1", kind: "Bus", protocol: "Modbus RTU", parent: "Gateway 1", tag: "#HM-01", description: "Heat meter 1", address: "1", notes: "A bus off a device of this sheet, by its description or tag; its port is set where it has one free, else picked in the app" },
+    { network: "LAN 1", kind: "LAN", protocol: "BACnet/IP", parent: "A1", tag: "#GW-01", description: "Gateway 1", notes: "An example (its tag starts #, so it's skipped). A network's first row names its kind, protocol and parent: A1 is the controller" },
+    { network: "LAN 1", kind: "", protocol: "", parent: "", tag: "#PC-01", description: "Supervisor PC", notes: "Later rows name only the device: its tag and its description" },
+    { network: "Bus 1", kind: "Bus", protocol: "Modbus RTU", parent: "Gateway 1", tag: "#HM-01", description: "Heat meter 1", notes: "A bus off a device of this sheet, by its description or tag; its port is set where it has one free, else picked in the app" },
   ];
   return toCsv(rows, cols);
 }
@@ -331,16 +312,15 @@ export function networksTemplate(): string {
 export function networksExport(project: Project): string {
   const rows: Record<NetCol, string>[] = [];
   for (const net of project.networks ?? []) {
-    const field = protocolFields(net.protocol).device.find((f) => f.key !== "name");
     const owner = net.port ? project.plant.find((p) => p.id === net.port!.plant) : undefined;
     const ci = owner?.module ? (project.controllers ?? []).findIndex((c) => c.slots.some((s) => s.module === owner.id)) : -1;
     const parent = owner ? (owner.module ? `A${ci + 1}` : owner.description || plantLabel(owner)) : "";
     const head = { network: net.name, kind: net.kind === "lan" ? "LAN" : "Bus", protocol: net.protocol, parent };
     const devices = networkMembers(project, net).filter((m) => !m.host);
-    if (!devices.length) rows.push({ ...head, tag: "", description: "", address: "" });
+    if (!devices.length) rows.push({ ...head, tag: "", description: "" });
     devices.forEach((m, i) => {
       const tag = plantLabel(m.item);
-      rows.push({ ...(i ? { network: net.name, kind: "", protocol: "", parent: "" } : head), tag: tag.endsWith("?") ? "" : tag, description: m.item.description, address: field ? (addressOf(m.item, net.id)[field.key] ?? "") : "" });
+      rows.push({ ...(i ? { network: net.name, kind: "", protocol: "", parent: "" } : head), tag: tag.endsWith("?") ? "" : tag, description: m.item.description });
     });
   }
   return toCsv(rows, NETWORK_COLS.map(([k, h]) => [k, h]) as [NetCol, string][]);

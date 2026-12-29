@@ -26,13 +26,15 @@ describe("E324b: traced as it's wired", () => {
     expect(d.loose).not.toContain(plant.patchPoint!.tag);
     expect(texts(networkDiagram(d).prims)).not.toContain(plant.patchPoint!.tag);
   });
-  test("the gateway a device on the LAN through the switch, under the switch, with its address", () => {
+  // With its address under it till v0.9 E678 (R58).
+  test("the gateway a device on the LAN through the switch, under the switch", () => {
     const { project, plant } = ks();
     const ch = networkChain(project, net(project, "LAN through a switch"));
     expect(ch.devices.map((d) => d.id)).toContain(plant.mbusGateway!.id);
     expect(ch.via.get(plant.mbusGateway!.id)).toBe(plant.netSwitch!.id);
     const run = networkData(project).lans.find((r) => r.net.name === "LAN through a switch")!;
-    expect(run.addresses![run.devices.indexOf(plant.mbusGateway!.tag)]).toBe("192.168.30.12");
+    expect(run.devices).toContain(plant.mbusGateway!.tag);
+    expect(texts(networkDiagram(networkData(project)).prims)).not.toContain("192.168.30.12");
   });
 });
 
