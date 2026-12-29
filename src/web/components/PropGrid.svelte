@@ -467,8 +467,9 @@
   {#if r.editor.kind === "combo" && dropped === r.id}
     {@const list = picksOf(r)}
     <!-- A drop-down over the rows (ruled 07:02: a list under the row took too much room), on the page's body, so the
-         grid's scroll never cuts it off. -->
-    <div class="combolist" id="{comboId(r)}-list" role="listbox" aria-label="{r.label}: its list" style={popAt(anchor, 260)} use:portal use:keepIn>
+         grid's scroll never cuts it off. The box's own (v0.9 E604, as the plant grid's drop-down is): a press on it never
+         takes the box's focus, so an item clicked is taken; it took the focus first, the list closing under the click. -->
+    <div class="combolist" id="{comboId(r)}-list" role="listbox" aria-label="{r.label}: its list" style={popAt(anchor, 260)} data-keep-edit use:portal use:keepIn>
       {#each list as o, i (o.value)}
         <button type="button" role="option" id="{comboId(r)}-{i}" aria-selected={!r.mixed && o.value === r.value} class:on={!r.mixed && o.value === r.value} class:active={i === active} disabled={!!o.off} title={o.off ?? ""} tabindex="-1" onmousedown={(ev) => ev.preventDefault()} onclick={() => pickOne(r, o)}>{o.label}</button>
       {/each}
