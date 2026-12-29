@@ -105,9 +105,8 @@ describe("E118: -- A stays, and says why", () => {
       ["Temperature sensor, unscreened Value (B35-11)", NO_VOLTS_GIVES],
       ["Temperature sensor, screened to the strip Value (B35-26)", NO_VOLTS_GIVES],
       ["Temperature sensor, screened to earth Value (B35-41)", NO_VOLTS_GIVES],
-      // Sheet 40's two drives, with no device (v0.9 E246's cases).
-      ["Drive, its motor out of the right Motor (T40-50)", NO_VOLTS_GIVES],
-      ["Drive, its motor out of the bottom Motor (T40-50A)", NO_VOLTS_GIVES],
+      // Sheet 40's two drives, with no device (v0.9 E246's cases), say what their motor outs give since v0.9 E611: a power
+      // point's voltage, 400 V AC, given them.
     ]);
     // What those analogue outputs feed (the actuator's Control, IO8) says it too; every other load's amps are known.
     // Sheet 33's inputs those feed (IO1 to IO5, and the valve's Control from IO6) the same, and sheet 35's IO1 to IO3.

@@ -75,6 +75,7 @@ import { arrangeAsNet, ensurePanel,
 import { renumber } from "../core/renumber";
 import { routePage } from "../core/routing";
 import { localGeometry, terminalPoint } from "../core/symbols";
+import { giveVoltages } from "./voltages";
 
 type End = [Element, string];
 
@@ -306,7 +307,8 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
 
   // --- The controller -----------------------------------------------------------------------
   const ctrl = addController(p, "Plant room controller");
-  const psuM = addModule(p, ctrl.id, { type: "psu", pattern: { ids: "G G0 ⊥", roles: { G: "+v", G0: "0v", "⊥": "earth" } } });
+  // Its device takes 24 V AC, so G and G0 are Line and Neutral (v0.9 E611: a power point's roles follow its device).
+  const psuM = addModule(p, ctrl.id, { type: "psu", pattern: { ids: "G G0 ⊥", roles: { G: "line", G0: "neutral", "⊥": "earth" } } });
   const host = addModule(p, ctrl.id, { type: "host" });
   host.terminals = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "~ETHERNET1", "~ETHERNET2", "~USB"];
   host.pins = {
@@ -1254,6 +1256,8 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   // The panel on one canvas (v0.9 E12): its surfaces laid out as a net, as E8's *Unfolded* laid them.
   // The panel (v0.9 E85): its other surfaces with its door and its backplate.
   ensurePanel(p, { d: 400 });
+  // Every power point given its voltage (v0.9 E611, required): its device's, as each one here has a device that says.
+  giveVoltages(p);
   arrangeAsNet(p);
   return {
     project: p,

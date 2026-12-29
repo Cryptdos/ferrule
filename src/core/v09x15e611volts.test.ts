@@ -164,4 +164,26 @@ describe("v0.9 E611: a power point's voltage", () => {
     expect(why(p, it, q, "signal", "110vac")).toEqual({ says: "110vac reads as 110 V AC", meant: "110 V AC" });
   });
 
+  test("every example's power point has its voltage, its device's where it says; two modules' roles put right", () => {
+    for (const build of [buildCp01, buildDb01, buildCp02, buildBms01, buildKs01]) {
+      const { project } = build(null);
+      for (const it of project.plant)
+        for (const q of it.points ?? []) {
+          if (!VOLTAGE_FORMS.has(q.form)) continue;
+          if (it.module) continue;
+          expect([it.tag, q.name, !!pointVoltage(project, it, q)]).toEqual([it.tag, q.name, true]);
+        }
+    }
+    // CP-02's power supply module takes 24 V AC: Line and Neutral; BMS-01's takes 24 V DC: +V and 0V.
+    const cp02 = buildCp02(null).project;
+    const a = cp02.plant.find((x) => x.module && x.points?.some((q) => q.form === "supply-in"))!;
+    expect(Object.values(a.points!.find((q) => q.form === "supply-in")!.roles!).sort()).toEqual(["earth", "line", "neutral"]);
+    const bms = buildBms01(null).project;
+    const b = bms.plant.find((x) => x.module && x.points?.some((q) => q.form === "supply-in"))!;
+    expect(Object.values(b.points!.find((q) => q.form === "supply-in")!.roles!).sort()).toEqual(["+v", "0v"]);
+    // KS-01's three-phase points with no device: 400 V AC.
+    const ks = buildKs01(null).project;
+    const tied = ks.plant.find((x) => x.description === "TIED")!;
+    expect(tied.points![0]!.signal).toBe("400 V AC");
+  });
 });

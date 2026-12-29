@@ -70,6 +70,7 @@ import { routePage } from "../core/routing";
 import { terminalPoint } from "../core/symbols";
 import { confirmWiring } from "../core/wiring";
 import { saveSheetTemplate, stampTemplate } from "../core/templates";
+import { giveVoltages } from "./voltages";
 
 type End = [Element, string];
 
@@ -1347,6 +1348,9 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
   // The panel on one canvas (v0.9 E12): its surfaces laid out as a net, as E8's *Unfolded* laid them.
   // The panel (v0.9 E85): its other surfaces with its door and its backplate.
   ensurePanel(p, { d: 300 });
+  // Every power point given its voltage (v0.9 E611, required): its device's where it says, else what it is (the UPS's
+  // battery out, its device saying nothing of what it gives).
+  giveVoltages(p, { "UPS-01 Battery": "24 V DC" });
   arrangeAsNet(p);
   return {
     project: p,

@@ -59,6 +59,7 @@ import type { ProjectDevice } from "../core/devices";
 import { renumber } from "../core/renumber";
 import { routePage } from "../core/routing";
 import { terminalPoint } from "../core/symbols";
+import { giveVoltages } from "./voltages";
 
 type End = [Element, string];
 
@@ -448,6 +449,8 @@ export function buildDb01(avoid: Avoid | null): Db01 {
   // The panel on one canvas (v0.9 E12): its surfaces laid out as a net, as E8's *Unfolded* laid them.
   // The panel (v0.9 E85): its other surfaces with its door and its backplate.
   ensurePanel(p, { d: 400 });
+  // Every power point given its voltage (v0.9 E611, required): its device's, as each one here has a device that says.
+  giveVoltages(p);
   arrangeAsNet(p);
   return {
     project: p,

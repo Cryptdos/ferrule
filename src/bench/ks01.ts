@@ -45,6 +45,7 @@ import { renumber } from "../core/renumber";
 import { routePage } from "../core/routing";
 import { terminalPoint, viewTerminalKey } from "../core/symbols";
 import { confirmWiring } from "../core/wiring";
+import { giveVoltages } from "./voltages";
 
 export interface Ks01 {
   project: Project;
@@ -3275,6 +3276,35 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     refreshConductors(p);
     routePage(avoid, earthSheet);
   }
+  // Every power point given its voltage (v0.9 E611, required): its device's where it says, else what it is: the
+  // three-phase points with no device 400 V AC; the 24 V actuators, the active sensors and the routers on Controls (24 V
+  // AC) with +V and 0V drawn, either (AC/DC), as such kit is; the rest as fed.
+  giveVoltages(p, {
+    "B33-5": "24 V AC/DC",
+    "B33-13": "24 V AC/DC",
+    "B33-28": "24 V AC/DC",
+    "E34-13": "230 V AC",
+    "E34-21": "230 V AC",
+    "EF-45-32": "230 V AC",
+    "EF-45-41": "230 V AC",
+    "M1-25": "400 V AC",
+    "M5-34": "24 V AC/DC",
+    "M6-64": "400 V AC",
+    "M7-17": "400 V AC",
+    "M10-51": "400 V AC",
+    "M33-43": "24 V AC/DC",
+    "M36-39": "230 V AC",
+    "M36-54": "400 V AC",
+    "M37-11": "230 V AC",
+    "M37-36": "400 V AC",
+    "T40-50": "400 V AC",
+    "T40-50A": "400 V AC",
+    "U11-21": "24 V AC/DC",
+    "U11-21A": "24 V AC/DC",
+    "U11-41": "24 V AC/DC",
+    "U18-11": "24 V DC",
+    "U20-9": "24 V DC",
+  });
   arrangeAsNet(p);
   return {
     project: p,
