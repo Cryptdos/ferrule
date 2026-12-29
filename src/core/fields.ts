@@ -161,8 +161,14 @@ export function fieldChoices(project: FieldProject & Pick<Project, "project">, a
     ["device", "device"],
     ["network", "network"],
   ];
+  // The networks each plant is on, worked out once a network rather than once a plant (each a trace of its wiring): on
+  // KS-01 with its network concept, a plant at a time took over a minute. The same words as `plantField` gives.
+  const onNets = new Map<string, string[]>();
+  for (const net of project.networks ?? [])
+    for (const id of new Set(networkMembers(project as Project, net).map((m) => m.item.id))) onNets.set(id, [...(onNets.get(id) ?? []), net.name]);
+  const nowOf = (p: PlantItem, k: string) => (k === "network" ? (onNets.get(p.id) ?? []).join(", ") : now(`{plant:${p.id}.${k}}`));
   const plant: FieldChoice[] = project.plant.flatMap((p) =>
-    PLANT.map(([k, name]) => ({ field: `{plant:${p.id}.${k}}`, name: `${plantLabel(p)} ${name}`, now: now(`{plant:${p.id}.${k}}`), of: plantLabel(p), ...(p.description?.trim() ? { ofSays: p.description.trim() } : {}) })),
+    PLANT.map(([k, name]) => ({ field: `{plant:${p.id}.${k}}`, name: `${plantLabel(p)} ${name}`, now: nowOf(p, k), of: plantLabel(p), ...(p.description?.trim() ? { ofSays: p.description.trim() } : {}) })),
   );
   const nets: FieldChoice[] = (project.networks ?? []).map((n) => ({ field: `{network:${n.id}}`, name: n.name, now: networkLine(n) }));
   const sups: FieldChoice[] = (project.distributions ?? []).map((d) => ({

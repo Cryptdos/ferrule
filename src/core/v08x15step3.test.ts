@@ -6,7 +6,8 @@ import { DRAFTING_CHARACTERS, fieldChoices, resolveFields } from "./fields";
 import { elementTexts } from "./tags";
 import { titleBlock } from "./titleblock";
 
-const ks = () => buildKs01(null);
+// Without its network concept (v0.9 E661 to E677): E335 resolves every field one at a time (see v08x8step2a.test.ts).
+const ks = () => buildKs01(null, { concept: false });
 
 describe("E335: more short codes", () => {
   test("{sheet} is the sheet it's drawn on; with no sheet it stays as typed", () => {
