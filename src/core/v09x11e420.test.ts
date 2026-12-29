@@ -10,7 +10,7 @@ import { addPlant } from "./ops";
 import { addNetwork, putOnNetwork } from "./network";
 import { setAddress, setNetworkSetting } from "./addresses";
 import { addNetSet } from "./runs";
-import { deviceCols, netCell, netCounts, netEditable, netGroups, netSub, setNetCell } from "./netgrid";
+import { deviceCols, gridPasteSheet, netCell, netCounts, netEditable, netGroups, netSub, setNetCell } from "./netgrid";
 
 function rig(): { p: Project; net: string; a: string; b: string } {
   const p = newProject("t");
@@ -82,7 +82,9 @@ describe("v0.9 E420: what's edited", () => {
     expect(view).not.toContain('gridFilter = "check"');
     expect(view).toContain('gridTab === "devices" ? "Find a device…"');
     const grid = readFileSync(join(import.meta.dir, "../web/components/NetworkGrid.svelte"), "utf8");
-    expect(grid).toContain('["Network,Tag,Description", ...lines]');
+    // Read as a sheet with no Address column, made by `gridPasteSheet` since v0.9 E654 (cells into cells, or whole rows).
+    expect(grid).toContain("const got = gridPasteSheet(shown, text, at.col as NCol, net.name);");
+    expect(gridPasteSheet(["tag", "description"], "RC-001\tRoom controller", "tag", "LAN 1").sheet.split("\n")[0]).toBe("Network,Tag,Description");
     expect(grid).not.toContain("netWrongs");
   });
 });

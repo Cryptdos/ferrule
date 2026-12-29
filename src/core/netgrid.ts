@@ -300,3 +300,56 @@ export function netCounts(project: Project): { drawing: number; design: number }
   const all = netGroups(project, new Set(), true).flatMap((g) => g.rows);
   return { drawing: all.filter((r) => r.by === "drawing").length, design: all.filter((r) => r.by === "design").length };
 }
+
+/**
+ * What a paste into the *Devices* table reads (v0.9 E654): the rows pasted as a network sheet's lines (*Network*, *Tag*,
+ * *Description*), for the import's review (E422), each read by the columns from the one it's pasted on. `whole` where
+ * every line is a whole row of the table, which then reads from its first column wherever it's pasted, on the network
+ * the cursor's in, with what the sheet can't say (its kind, its device, its description) by line.
+ */
+export function gridPasteSheet(shown: NCol[], text: string, atCol: NCol, cursorNet: string): { whole: boolean; sheet: string; meta: Record<number, { kind: string; device: string; description: string }> } {
+  const grid = text.replace(/\r?\n$/, "").split(/\r?\n/).map((l) => l.split("\t"));
+  // Rows copied whole (picked by their numbers): each line every column's cell, read from the first wherever it's pasted.
+  const whole = shown.length > 1 && grid.length > 0 && grid.every((cells) => cells.length === shown.length);
+  const from = whole ? 0 : Math.max(0, shown.indexOf(atCol));
+  const q = (s: string) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+  const meta: Record<number, { kind: string; device: string; description: string }> = {};
+  const lines = grid
+    .filter((cells) => cells.join("").trim())
+    .map((cells, i) => {
+      const v: Partial<Record<NCol, string>> = {};
+      cells.forEach((x, k) => {
+        const c = shown[from + k];
+        if (c) v[c] = x.trim();
+      });
+      // What the sheet can't say (its kind: equipment's named by its description, v0.9 E290; its device), by its line.
+      if (whole) meta[i + 2] = { kind: v.kind ?? "", device: v.device ?? "", description: v.description ?? "" };
+      // A row copied whole goes on the network the cursor's in.
+      return [whole ? cursorNet : v.network || cursorNet, v.tag ?? "", v.description ?? ""].map(q).join(",");
+    });
+  return { whole, sheet: ["Network,Tag,Description", ...lines].join("\n"), meta };
+}
+
+/** The next tag counted on from one taken (*DSP-01* to *DSP-02*), its digits' width kept; offered, never put in (v0.9 E654). */
+export function nextTagFree(used: ReadonlySet<string>, tag: string): string | undefined {
+  const m = /^(.*?)(\d+)(\D*)$/.exec(tag);
+  if (!m) {
+    for (let i = 2; i < 1000; i++) if (!used.has(`${tag}-${i}`)) return `${tag}-${i}`;
+    return undefined;
+  }
+  const [, pre, num, post] = m;
+  for (let n = Number(num) + 1; n < Number(num) + 10000; n++) {
+    const t = `${pre}${String(n).padStart(num!.length, "0")}${post}`;
+    if (!used.has(t)) return t;
+  }
+  return undefined;
+}
+/** The next description counted on from one taken (*Switch 1* to *Switch 2*), as names are kept in lower case in `used`. */
+export function nextNameFree(used: ReadonlySet<string>, d: string): string | undefined {
+  const m = /^(.*?)(\d+)(\D*)$/.exec(d);
+  for (let n = m ? Number(m[2]) + 1 : 2; n < 10000; n++) {
+    const t = m ? `${m[1]}${n}${m[3]}` : `${d} ${n}`;
+    if (!used.has(t.toLowerCase())) return t;
+  }
+  return undefined;
+}

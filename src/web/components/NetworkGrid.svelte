@@ -8,7 +8,7 @@
    * (E422), as a network sheet; the empty row at a network's foot takes a device's tag; Ctrl+D, or *Duplicate ×n…* in
    * the head, opens Duplicate on the picked devices (E421). Each change is one undo.
    */
-  import { deviceCols, netCell, netEditable, netGroups, netOptions, setNetCell, type NCol, type NRow } from "../../core/netgrid";
+  import { deviceCols, gridPasteSheet, netCell, netEditable, netGroups, netOptions, setNetCell, type NCol, type NRow } from "../../core/netgrid";
   import { addPlant, deletePlant } from "../../core/ops";
   import { plantLabel } from "../../core/model";
   import { removeNetSet } from "../../core/runs";
@@ -140,29 +140,48 @@
     else s.add(row.id);
     opened = s;
   }
-  /** A paste (board 2): read as a network sheet's rows for its network, through the import's review (E422). */
-  let paste = $state<{ read: ReturnType<typeof readNetworkFile>; where: string } | null>(null);
+  /**
+   * A paste (v0.9 E654, as on the network board): as every grid's, cells go into the cells from the one picked, each as
+   * if typed, what can't take one left, one undo. Rows copied whole go in as new rows wherever the cursor is, on the
+   * cursor's network after its row, through the network sheet's review (E422), a tag already taken shown with the next
+   * free to use; lines pasted on a network's foot are its new devices, through the review, as before.
+   */
+  let paste = $state<{ read: ReturnType<typeof readNetworkFile>; where: string; asNew?: boolean; after?: string; meta?: Record<number, { kind: string; device: string; description: string }> } | null>(null);
   function onpaste(text: string, at: { row?: GRow; group: GGroup; col: string }) {
     const r = at.row ? nrow(at.row) : undefined;
     const net = editor.project.networks?.find((n) => n.id === (r?.net ?? at.group.key)) ?? editor.project.networks?.[0];
     if (!net) return;
     const shown = cols.map((c) => c.key);
-    const from = Math.max(0, shown.indexOf(at.col as NCol));
-    const q = (s: string) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
-    const lines = text
-      .split(/\r?\n/)
-      .filter((l) => l.trim())
-      .map((l) => {
-        const cells = l.split("\t");
-        const v: Partial<Record<NCol, string>> = {};
-        cells.forEach((x, k) => {
-          const c = shown[from + k];
-          if (c) v[c] = x.trim();
-        });
-        return [v.network || net.name, v.tag ?? "", v.description ?? ""].map(q).join(",");
+    const got = gridPasteSheet(shown, text, at.col as NCol, net.name);
+    if (!got.whole && at.row) {
+      // Cells: into the cells from the one picked, down and across, each as if typed; what can't take one is left.
+      const grid = text.replace(/\r?\n$/, "").split(/\r?\n/).map((l) => l.split("\t"));
+      const rows = at.group.rows;
+      const i0 = rows.findIndex((x) => x.id === at.row!.id);
+      const c0 = Math.max(0, shown.indexOf(at.col as NCol));
+      let took = 0;
+      let left = 0;
+      editor.apply((p) => {
+        grid.forEach((cells, di) =>
+          cells.forEach((v, dc) => {
+            const row = rows[i0 + di];
+            const col = shown[c0 + dc];
+            if (!row || !col || !editable(row, col)) return void left++;
+            try {
+              setNetCell(p, nrow(row), col as NCol, v.trim());
+              took++;
+            } catch {
+              left++;
+            }
+          }),
+        );
       });
-    if (!lines.length) return;
-    paste = { read: readNetworkFile(["Network,Tag,Description", ...lines].join("\n")), where: net.name };
+      editor.flash(took ? `Pasted into ${took} cell${took === 1 ? "" : "s"}${left ? `; ${left} left, where a cell doesn't take what was copied` : ""}` : "Nothing pasted: none of those cells takes what was copied");
+      return;
+    }
+    const read = readNetworkFile(got.sheet);
+    if (!read.rows.length && !read.problems.length) return;
+    paste = { read, where: net.name, ...(got.whole ? { asNew: true, meta: got.meta, ...(r?.plant ? { after: r.plant } : {}) } : {}) };
   }
   function onduplicate(rows: GRow[]) {
     // Duplicate ×n on the picked devices (v0.9 E421): a set's rows aren't plant, and the port's owner isn't copied.
@@ -220,5 +239,5 @@
   {menuItems}
 />
 {#if paste}
-  <NetPasteReview {editor} read={paste.read} where={paste.where} onclose={() => (paste = null)} />
+  <NetPasteReview {editor} read={paste.read} where={paste.where} asNew={paste.asNew} after={paste.after} meta={paste.meta} onclose={() => (paste = null)} />
 {/if}
