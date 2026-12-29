@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { buildKs01 } from "../bench/ks01";
+// KS-01 without its network concept (v0.9 E661 to E677): the diagram as drawn before the Draft (v0.9 E666), its cases.
 import { networkData } from "./network";
 import { NET_SHEET_H, networkDiagram } from "./networkdraw";
 import type { Prim } from "./symbols";
@@ -10,7 +11,7 @@ const at = (prims: Prim[], t: string) => (prims.find((p) => p.t === "text" && p.
 
 describe("E332: a switch is a layer", () => {
   test("KS-01: ETH A to the switch; what's through it a row under it; the M-Bus under the gateway", () => {
-    const { project } = buildKs01(null);
+    const { project } = buildKs01(null, { concept: false });
     const r = networkDiagram(networkData(project), 146, { height: NET_SHEET_H });
     const [sw, dsp, gw] = [at(r.prims, "U18-33"), at(r.prims, "P18-55"), at(r.prims, "U18-60")];
     // The display and the gateway are on one row, under the switch's.
@@ -23,7 +24,7 @@ describe("E332: a switch is a layer", () => {
   });
 
   test("a switch through a switch is a layer further down, its devices under it; nothing crosses", () => {
-    const { project } = buildKs01(null);
+    const { project } = buildKs01(null, { concept: false });
     const d = networkData(project);
     const run = d.lans.find((n) => (n.switches ?? []).length)!;
     // A second switch through the first, a device moved through it.

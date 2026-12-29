@@ -39,7 +39,8 @@ describe("v0.9 E385: a picked plant's buttons work in place", () => {
     // Duplicate copies the one it was opened on, else the pick.
     const dup = src("DuplicateDialog.svelte");
     expect(dup).toContain("const from = $derived(editor.duplicateOf.length ? editor.duplicateOf : editor.designPick.plant);");
-    expect(src("EditorView.svelte")).toContain("onclose={() => ((editor.open.designDuplicate = false), (editor.duplicateOf = []))}");
+    // A set's tags as well since v0.9 E671 (*Ranges…*): cleared with it.
+    expect(src("EditorView.svelte")).toContain("onclose={() => ((editor.open.designDuplicate = false), (editor.duplicateOf = []), (editor.duplicateSet = null))}");
   });
   test("a click on a row away from its buttons still opens its own page (E364)", () => {
     expect(card).toContain("onopen={open}");

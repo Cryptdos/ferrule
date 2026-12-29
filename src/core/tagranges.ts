@@ -88,6 +88,81 @@ export function firstRange(base: string[]): TagRange {
   return { changes: {}, count: null };
 }
 
+/**
+ * A set's ranges as the Duplicate window opens on them (v0.9 E671): its *Tags* as typed by ranges, a range for each
+ * segment between semicolons and each value of its lists, the last of its brackets that counts counting; where a
+ * segment's parts don't line up with its first tag's, or it has none, it counts on from its first for as many as it has.
+ */
+export function setRanges(base: string[], set: { pattern?: string; count: number }): TagRange[] {
+  const typed = set.pattern ? rangesOfPattern(base, set.pattern) : undefined;
+  return typed?.length ? typed : [countFor(base, set.count)];
+}
+
+/** Its first tag's last number counted on for `n`, itself among them (v0.9 E671, as on the network board). */
+function countFor(base: string[], n: number): TagRange {
+  for (let i = base.length - 1; i >= 0; i--) {
+    const m = /^(\d+)$/.exec(base[i]!);
+    if (m) return { changes: {}, count: { at: i, from: m[1]!, to: String(Number(m[1]) + Math.max(1, n) - 1).padStart(m[1]!.length, "0"), by: 1 } };
+  }
+  return { changes: {}, count: null };
+}
+
+/** Ranges typed (*VAV-[N|S]-[001..020]*) as the window's, over a tag's parts; none where they can't be. */
+export function rangesOfPattern(base: string[], pattern: string): TagRange[] | undefined {
+  const out: TagRange[] = [];
+  for (const seg of pattern.split(/[;\n]/).map((x) => x.trim()).filter(Boolean)) {
+    // Its parts between the hyphens outside brackets.
+    const parts: string[] = [];
+    let cur = "";
+    let depth = 0;
+    for (const ch of seg) {
+      if (ch === "[") depth++;
+      else if (ch === "]") depth = Math.max(0, depth - 1);
+      if (ch === "-" && !depth) {
+        parts.push(cur);
+        cur = "";
+      } else cur += ch;
+    }
+    parts.push(cur);
+    if (parts.length !== base.length) return undefined;
+    const changes: Record<number, string> = {};
+    const lists: { at: number; values: string[] }[] = [];
+    let count: TagRange["count"] = null;
+    for (const [i, part] of parts.entries()) {
+      const b = /^\[([^\]]*)\]$/.exec(part.trim());
+      if (!b) {
+        // A part with a bracket inside it can't be one of the window's parts.
+        if (/[[\]]/.test(part)) return undefined;
+        const v = tagForm(part);
+        if (v !== base[i]) changes[i] = v;
+        continue;
+      }
+      const inner = b[1]!.trim();
+      const m = /^([^.]+)\.\.([^/]+)(?:\/(\d+))?$/.exec(inner);
+      if (m) {
+        // An earlier count becomes a list of its values: the last counts.
+        if (count) lists.push({ at: count.at, values: countValues(count.from, count.to, count.by) });
+        count = { at: i, from: tagForm(m[1]!.trim()), to: tagForm(m[2]!.trim()), by: Number(m[3] ?? 1) };
+      } else {
+        const values = inner.split(/[|,]/).map((x) => tagForm(x.trim())).filter(Boolean);
+        if (!values.length) return undefined;
+        lists.push({ at: i, values });
+      }
+    }
+    let combos: Record<number, string>[] = [{}];
+    for (const l of lists) {
+      combos = combos.flatMap((c) => l.values.map((v) => ({ ...c, [l.at]: v })));
+      if (combos.length > 200) return undefined;
+    }
+    for (const c of combos) {
+      const ch: Record<number, string> = { ...changes };
+      for (const [k, v] of Object.entries(c)) if (v !== base[Number(k)]) ch[Number(k)] = v;
+      out.push({ changes: ch, count: count ? { ...count } : null });
+    }
+  }
+  return out;
+}
+
 /** A counting part split, or stepped on (v0.9 E314): *03* gives *03A* and *03B*; *03A* gives *03B* after it. */
 export function lettered(part: string): { split: [string, string] } | { next: string } {
   const m = /^(.*?\d)([A-Z]+)$/.exec(part);

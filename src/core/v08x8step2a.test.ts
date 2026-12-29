@@ -11,7 +11,10 @@ import { groupMarkers, wireMarkers } from "./schedules";
 import { tableRelease } from "../web/labeldrag";
 
 await AvoidLib.load();
-const { project: ks } = buildKs01(AvoidLib.getInstance());
+// Without its network concept (v0.9 E661 to E677): E176 resolves every field it offers one at a time, each plant's
+// networks a trace of the wiring, which the concept's sixteen networks made past CI's limit; the picker's own list works
+// them out once a network (`fieldChoices`).
+const { project: ks } = buildKs01(AvoidLib.getInstance(), { concept: false });
 
 describe("E156, turned round by v0.9 E362: a click on a row of a coil's table goes to its contact", () => {
   test("on a row it goes; off its rows nothing", () => {

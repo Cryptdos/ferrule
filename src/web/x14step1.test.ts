@@ -66,10 +66,12 @@ describe("E328: Put a device on it lists only what can go on that network", () =
   test("KS-01: M-Bus from the gateway offers nothing, Bus with sets only equipment with a free RS-485 port; a LAN offers its Ethernet plant and the switch", () => {
     const { project: p } = buildKs01(null);
     const offered = (name: string) => offeredFor(p, p.networks!.find((n) => n.name === name)!).map(plantLabel);
-    expect(offered("M-Bus from the gateway")).toEqual([]);
-    // Bus with sets: only equipment with a free RS-485 port (sheet 26's pulse converter, v0.8 E330).
+    // The network concept's M-Bus meters (KS-01's since v0.9.x15 PR 10), on its M-Bus, speak M-Bus: offered, to move.
+    expect(offered("M-Bus from the gateway")).toEqual(["HM-01", "HM-02", "WM-01"]);
+    // Bus with sets: of equipment, only that with a free RS-485 port (sheet 26's pulse converter, v0.8 E330, and the
+    // concept's on Modbus RTU 1); the concept's Modbus RTU devices besides.
     const bus = p.networks!.find((n) => n.name === "Bus with sets")!;
-    expect(offeredFor(p, bus).map((x) => x.equipment)).toEqual(["pulse"]);
+    expect(offeredFor(p, bus).filter((x) => x.equipment).map((x) => x.description)).toEqual(["Pulse converter, four inputs", "Pulse converter 1"]);
     const lan = p.networks!.find((n) => n.name === "LAN with a set")!;
     const items = offeredFor(p, lan);
     // No hardwired plant, no patch point, no module; the gateway's one Ethernet port is taken by the LAN it's on.

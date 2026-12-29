@@ -181,8 +181,12 @@ export const FORMAT = "ferrule";
  * 138: v0.9.x15 PR 9, network equipment of three kinds, an older kind kept and read as a converter, and an interface of
  *     the kind *KNX TP* (`knx`, v0.9 E662); a network equipment device's interfaces and its kind (`ports`, `equipKind`,
  *     v0.9 E669); an interface's upstream mark and the one a converter links up by (`upstream`, `upFrom`, v0.9 E663).
+ * 139: v0.9.x15 PR 10, the network concept (`design-network.md` §9): what a thing's plugged into on its LAN
+ *     (`pluggedInto`, v0.9 E668), unit loads (`unitLoad`, a network's `masterUL`), the site's `uplinks`, a set's tags as
+ *     ranges (`pattern`, v0.9 E671), and which ports can be bridged, the mosts a ring and a chain take, a ring closed back
+ *     and a set wired as a chain or a ring (`bridges`, `ringMost`, `chainMost`, `ringBack`, `wiredAs`, v0.9 E677 B).
  */
-export const FORMAT_VERSION = 138;
+export const FORMAT_VERSION = 139;
 
 export type ParamValue = string | number | boolean;
 
@@ -830,6 +834,21 @@ export interface PlantItem {
    * interfaces is marked upstream: picked for this use; unset, worked out.
    */
   upFrom?: string;
+  /**
+   * What it's plugged into on its LAN (v0.9 E668: the board's `hangsFrom`, named for E641's first draft): a box on it, in
+   * Design, till the wiring says (v0.9 E376); unset, its LAN's root, the site's cloud or the interface it leaves from.
+   */
+  pluggedInto?: string;
+  /** Its unit load on a bus where it has no device to say (v0.9 E668), a decimal as a data sheet gives it; unset, a whole one. */
+  unitLoad?: number;
+  /** Which of its Ethernet ports can be bridged into one LAN, a built-in switch (v0.9 E677 B), where no device says; unset, all. */
+  bridges?: string[];
+  /** The most an RSTP ring closed back into it takes, itself among them (v0.9 E677 B), where no device says. */
+  ringMost?: number;
+  /** The most of it recommended in one daisy chain (v0.9 E677 B), where no device says. */
+  chainMost?: number;
+  /** The chain it starts closed back into what it's plugged into, a ring by RSTP (v0.9 E677 B). */
+  ringBack?: true;
   /** A pin's other labels, by its number: its id (C, Y1, VO) and its group (IO1, AO1). */
   pins?: Record<string, PinInfo>;
   /** Its signals, each made of pins (controller.md §3): what's drawn under the boxes, and how it simulates. */
@@ -908,6 +927,10 @@ export interface Network {
   name: string;
   /** One of PROTOCOLS ("BACnet/IP", "Modbus RTU"), or what is typed under Other (v0.6 E41). */
   protocol: string;
+  /** The links the site gives the panel (v0.9 E668), for what's plugged straight into it: the site's LAN's; unset, 1. */
+  uplinks?: number;
+  /** A bus's master's unit load where its device doesn't say (v0.9 E668); unset, a whole one. */
+  masterUL?: number;
   kind: "lan" | "bus";
   /** The serial port it's on (v0.4.x M7, T5): a plant item or module and its port group ("COM A"). */
   port?: { plant: string; group: string };
@@ -940,6 +963,16 @@ export interface Network {
  */
 export interface NetSet {
   id: string;
+  /** The box on its LAN it's plugged into (v0.9 E668); unset, its LAN's root. */
+  pluggedInto?: string;
+  /** Its tags as ranges, as Duplicate ×n makes them (v0.9 E671): *VAV-[N|S]-[001..050]*. */
+  pattern?: string;
+  /** Each of its devices' unit load on its bus (v0.9 E668); unset, a whole one. */
+  unitLoad?: number;
+  /** On a LAN, its devices daisy-chained off what it's plugged into, or that chain closed back by RSTP (v0.9 E677 B); unset, each plugged in. */
+  wiredAs?: "chain" | "ring";
+  /** The most of its devices recommended in one daisy chain (v0.9 E677 B), where no device of its name says. */
+  chainMost?: number;
   /** What it is, typed (v0.8 E302): *VAV controller*. */
   device: string;
   /** How many. */

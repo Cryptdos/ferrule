@@ -1,6 +1,7 @@
 /** v0.8.x13 step 14: the network diagram, a line a port, and the network the controller sits on (E323). */
 import { describe, expect, test } from "bun:test";
 import { buildKs01 } from "../bench/ks01";
+// KS-01 without its network concept (v0.9 E661 to E677): the diagram as drawn before the Draft (v0.9 E666), its cases.
 import { FORMAT_VERSION, newProject } from "./model";
 import { addNetwork, networkData, networkDiagram, updateNetwork } from "./network";
 import { parseProject } from "./validate";
@@ -23,7 +24,7 @@ describe("E323: the network the controller sits on", () => {
   });
   // Its subnet, *by others* and what's beyond it drawn till v0.9 E678 (R58): kept in the file, shown nowhere.
   test("KS-01: the site LAN above the controller, not a column under it; nothing of its addresses or what's beyond it", () => {
-    const { project: p } = buildKs01(null);
+    const { project: p } = buildKs01(null, { concept: false });
     const d = networkData(p);
     // Plain Ethernet, the site's LAN having no protocol of its own (v0.9 E636).
     expect(d.above?.heading).toBe("Site LAN · plain Ethernet");
@@ -35,7 +36,7 @@ describe("E323: the network the controller sits on", () => {
 
 describe("E323: a line a network", () => {
   test("each network leaves the controller from a place of its own, and no two lines share a place", () => {
-    const { project: p } = buildKs01(null);
+    const { project: p } = buildKs01(null, { concept: false });
     const d = networkData(p);
     const dg = networkDiagram(d);
     // Since step 16 (E324), a network leaving a gateway leaves its box, not the controller.

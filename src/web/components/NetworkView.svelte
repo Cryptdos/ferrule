@@ -25,11 +25,13 @@
   import Steps, { type StepDef } from "./Steps.svelte";
   import { picked as stepPicked } from "../stepnext";
   import Icon from "./Icon.svelte";
+  import NetTopo from "./NetTopo.svelte";
+  import { linkUpKind } from "../../core/nettopo";
   import MenuButton from "./MenuButton.svelte";
   import { markOf, plantFlags, type Mark } from "../checkdots";
   import ProtocolSelect from "./ProtocolSelect.svelte";
   import { networkSideChecks, networkMembers } from "../../core/addresses";
-  import { addNetSet, addNetSetName, devicesOfSets, moveNetSetName, netSetDevices, pasteNetSetNames, removeNetSet, removeNetSetName, setDeviceNames, setNetSetTags, setTags, updateNetSet, updateNetSetName } from "../../core/runs";
+  import { addNetSet, addNetSetName, devicesOfSets, moveNetSetName, netSetDevices, pasteNetSetNames, removeNetSet, removeNetSetName, setDeviceNames, setNetSetTags, setSetPattern, setTagList, setTags, takenTags, updateNetSet, updateNetSetName } from "../../core/runs";
   import type { NetSet, Network, PlantItem } from "../../core/model";
   import FoldAllButton from "./FoldAllButton.svelte";
 
@@ -81,6 +83,62 @@
    * before) to 8 times; bigger than its card, the card's own scrollbars move round it. Kept as it is when another network
    * is picked: no refitting, no buttons.
    */
+  /**
+   * *Concept* (v0.9 E661): the network concept in the diagram's place, kept on this machine; its own zoom, and what's
+   * picked on it (a device or a set lit as well as its network).
+   */
+  let concept = $state(loadConcept());
+  function loadConcept(): boolean {
+    try {
+      return localStorage.getItem("ferrule.netConcept") === "1";
+    } catch {
+      return false;
+    }
+  }
+  function setConcept(on: boolean) {
+    concept = on;
+    try {
+      localStorage.setItem("ferrule.netConcept", on ? "1" : "0");
+    } catch {
+      /* storage may be unavailable */
+    }
+  }
+  let conceptZoom = $state(1);
+  let conceptItem = $state("");
+  const conceptPicked = $derived(equipPick ?? (conceptItem || editor.networkPick));
+  /** A pick on the concept: a network, a box, or a device or a set lit on its network's page. */
+  function conceptPick(q: { net?: string; of?: string; dev?: string; set?: string; ctrl?: boolean }) {
+    conceptItem = q.ctrl ? "ctrl" : (q.dev ?? q.set ?? "");
+    if (q.of) {
+      equipPick = q.of;
+      return;
+    }
+    if (q.net) {
+      editor.networkPick = q.net;
+      equipPick = null;
+    }
+    if (q.dev) editor.networkRow = q.dev;
+  }
+  /** The wheel over the concept zooms round the pointer, as over the diagram. */
+  function conceptWheel(node: HTMLElement) {
+    const on = (e: WheelEvent) => {
+      if (!e.deltaY) return;
+      e.preventDefault();
+      const next = Math.min(2, Math.max(0.4, conceptZoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1)));
+      if (Math.abs(next - conceptZoom) < 1e-6) return;
+      const r = node.getBoundingClientRect();
+      const x = node.scrollLeft + e.clientX - r.left;
+      const y = node.scrollTop + e.clientY - r.top;
+      const k = next / conceptZoom;
+      conceptZoom = next;
+      void settled().then(() => {
+        node.scrollLeft = x * k - (e.clientX - r.left);
+        node.scrollTop = y * k - (e.clientY - r.top);
+      });
+    };
+    node.addEventListener("wheel", on, { passive: false });
+    return { destroy: () => node.removeEventListener("wheel", on) };
+  }
   let zoom = $state(1);
   function wheelZoom(node: HTMLElement) {
     const on = (e: WheelEvent) => {
@@ -470,13 +528,26 @@
       <!-- The diagram a titled card (v0.9 E57, P6): its icon, title, how many networks and its ?; placed and exported from
            Design's bar (E42). -->
       <div class="pt-card diagram">
-        <div class="pt-chead"><span class="pt-tile sm"><Icon name="network" size={14} /></span><strong>Diagram</strong><span class="dim">{nets.length} {nets.length === 1 ? "network" : "networks"}</span>
-          <span class="q" title="Every network as the network sheet draws it, the picked network or equipment in the accent; click a box or a network's line to pick it. The wheel over it zooms in and out round the pointer, its scrollbars moving round it. Place as sheet and Export PDF are on Design's bar">?</span></div>
+        <div class="pt-chead"><span class="pt-tile sm"><Icon name="network" size={14} /></span><strong>{concept ? "Concept" : "Diagram"}</strong><span class="dim">{nets.length} {nets.length === 1 ? "network" : "networks"}</span>
+          {#if !concept}<span class="q" title="Every network as the network sheet draws it, the picked network or equipment in the accent; click a box or a network's line to pick it. The wheel over it zooms in and out round the pointer, its scrollbars moving round it. Place as sheet and Export PDF are on Design's bar">?</span>{:else}<span class="q" title="The networks as buckets (v0.9 E661): a LAN what's switched together, what's plugged into what from its root, each box's ports counted by kind, red where short; a bus its master and its load. A click picks; a + makes something new; a card dragged where it goes moves it, why not said at the pointer. The wheel zooms round the pointer">?</span>{/if}
+          <span class="grow"></span>
+          <!-- *Diagram | Concept* (v0.9 E661): the concept beside today's drawing, till the view's reshaped round it (PR 11). -->
+          <span class="seg" role="group" aria-label="The networks as the drawing or the concept">
+            <button class:on={!concept} aria-pressed={!concept} onclick={() => setConcept(false)} title="The networks as the network sheet draws them">Diagram</button>
+            <button class:on={concept} aria-pressed={concept} onclick={() => setConcept(true)} title="The networks as buckets: what's on each, what's plugged into what, ports counted">Concept</button>
+          </span>
+        </div>
+        {#if concept}
+          <div class="picture concept" use:conceptWheel>
+            <NetTopo {editor} picked={conceptPicked} zoom={conceptZoom} onpick={conceptPick} onadded={conceptPick} />
+          </div>
+        {:else}
         <div class="picture" use:wheelZoom>
           <svg viewBox="-2 -2 {diagram.w + 4} {diagram.h + 4}" style:aspect-ratio="{diagram.w + 4} / {diagram.h + 4}" style:width="{zoom * 100}%" style:max-width="{980 * zoom}px" style="--prim-ink: var(--text); --paper: var(--raised)">
             <Prims prims={diagram.prims} pick={eqPick ? undefined : net?.id} pickOf={eqPick ? eqPick.id : undefined} onpick={diagramPick} canPick={diagramCanPick} />
           </svg>
         </div>
+        {/if}
       </div>
       {#if eqPick}
         {@const q = eqPick}
@@ -530,11 +601,13 @@
             </div>
             {/if}
             {#if asksUpFrom(q)}
+              {@const worked = linkUpKind(editor.project, q)}
               <!-- What a two-way converter links up by (v0.9 E663, the board's 21:28): picked for this use, else worked out. -->
               <div class="portadd" title="The interface it links up by: its device's where the product fixes it (Upstream, set in Devices); a two-way product's picked here for this use, else worked out from what's plugged into it">
                 <span>Links up by</span>
                 <select value={q.upFrom ?? ""} aria-label="Links up by" onchange={(e) => editor.apply((p) => setUpFrom(p, q.id, e.currentTarget.value))}>
-                  <option value="">Worked out</option>
+                  <!-- Worked out from what it's plugged into on the concept (v0.9 E668): *Worked out: Fibre*. -->
+                  <option value="">Worked out{worked ? `: ${NET_PORT_KINDS.find((k) => k.value === worked)?.label ?? worked}` : ""}</option>
                   {#each linkInterfaces(q) as port (port.key)}<option value={port.name}>{port.name} · {NET_PORT_KINDS.find((k) => k.value === port.kind)?.label}</option>{/each}
                 </select>
               </div>
@@ -606,27 +679,44 @@
                       <td class="xcol"><button class="x" title="Remove the set" onclick={() => editor.apply((p) => removeNetSet(p, net.id, set.id))}>✕</button></td>
                     </tr>
                     {#if open}
+                      {@const named = !!set.names && !set.pattern}
+                      {@const tags = setTagList(set)}
+                      {@const takenHere = takenTags(editor.project, set.id)}
+                      {@const hit = tags.filter((t) => takenHere.has(t)).length}
                       <tr class="inrun setedit">
                         <td></td>
                         <td colspan="3">
                           <div class="setgrid">
                             <label>Device <input value={set.device} list="set-names" placeholder="e.g. VAV controller" title="What it is, typed: the diagram, its block and this table call it this" onchange={(e) => editor.apply((p) => updateNetSet(p, net.id, set.id, { device: e.currentTarget.value }))} /></label>
-                            <label>How many <input type="number" min="1" value={set.count} disabled={!!set.names} title={set.names ? "Its list's length" : ""} onchange={(e) => editor.apply((p) => updateNetSet(p, net.id, set.id, { count: Number(e.currentTarget.value) }))} /></label>
-                            <!-- Its tags (v0.8 E329): counted on from the first, or named one by one in the rows under it. -->
+                            <label>How many <input type="number" min="1" value={set.count} disabled={!!set.names || !!set.pattern} title={set.pattern ? "As many as its tags' ranges give" : set.names ? "Its list's length" : "Its tags count on from the first by one"} onchange={(e) => editor.apply((p) => updateNetSet(p, net.id, set.id, { count: Number(e.currentTarget.value) }))} /></label>
+                            <!-- Its tags (v0.8 E329): counted on from the first, or by ranges (v0.9 E671), or named one by one in the rows under it. -->
                             <div class="tagsmode" role="group" aria-label="Tags">
                               <span class="lbl">Tags</span>
-                              <div class="seg">
-                                <button class:on={!set.names} aria-pressed={!set.names} title="Counted on from Tags from" onclick={() => editor.apply((p) => setNetSetTags(p, net.id, set.id, false))}>Counted</button>
-                                <button class:on={!!set.names} aria-pressed={!!set.names} title="A tag typed for each device, a row each" onclick={() => editor.apply((p) => setNetSetTags(p, net.id, set.id, true))}>Named</button>
+                              <div class="tagsline">
+                                <div class="seg">
+                                  <button class:on={!named} aria-pressed={!named} title="Counted on from its first, or by ranges" onclick={() => named && editor.apply((p) => setNetSetTags(p, net.id, set.id, false))}>Counted</button>
+                                  <button class:on={named} aria-pressed={named} title="A tag typed for each device, a row each" onclick={() => !named && editor.apply((p) => setNetSetTags(p, net.id, set.id, true))}>Named</button>
+                                </div>
+                                {#if !named}
+                                  <!-- Its first tag, or its tags by ranges (v0.9 E671), as Duplicate ×n's; Ranges… opens that window for the set. -->
+                                  <input
+                                    class="settags"
+                                    aria-label="Its first tag, or its tags by ranges"
+                                    value={set.pattern ?? set.tagFrom}
+                                    placeholder="VAV-N-[001..050] or VAV-[N|S]-[001..020]"
+                                    title="Its first tag, counting on by one; or its tags by ranges: a part in brackets is a range ([001..050], [01..20/2], [A..D]) or a list ([N|S]); several between semicolons. Ranges… opens the Duplicate window, a part of its tag counted or changed, every tag listed to edit, split or drop"
+                                    onchange={(e) => editor.apply((p) => setSetPattern(p, net.id, set.id, e.currentTarget.value))}
+                                  />
+                                  <button title="Its tags by ranges in the Duplicate window: a part counted or changed, every tag listed to edit, split or drop" onclick={() => ((editor.duplicateOf = []), (editor.duplicateSet = { net: net.id, id: set.id }), (editor.open.designDuplicate = true))}>Ranges…</button>
+                                {/if}
                               </div>
                             </div>
-                            {#if !set.names}
-                              <label>Tags from <input value={set.tagFrom} oninput={asTag} title="Counted on in its last digits: {setTags(set)}" onchange={(e) => editor.apply((p) => updateNetSet(p, net.id, set.id, { tagFrom: e.currentTarget.value }))} /></label>
-                            {/if}
+                            <!-- Every tag it gives (v0.9 E671), a row each under it; one a plant or another set has is marked. -->
+                            <span class="wide itstags"><span class="lbl">Its tags</span> {setTags(set)} · {tags.length}{#if hit}<span class="taken"> · {hit} taken already</span>{/if}</span>
                             <label class="wide">Description <input value={set.description ?? ""} onchange={(e) => editor.apply((p) => updateNetSet(p, net.id, set.id, { description: e.currentTarget.value }))} /></label>
                             </div>
                             <!-- *List each on its block* is the block's now, in its Properties in Draft (v0.8 E337). -->
-                            {#if set.names}
+                            {#if set.names && !set.pattern}
                               <div class="setgrid">
                                 <button onclick={() => editor.apply((p) => addNetSetName(p, net.id, set.id))}>Add row</button>
                                 <button onclick={() => { pasting = pasting === set.id ? null : set.id; pasteText = ""; }}>Paste a column…</button>
@@ -644,7 +734,7 @@
                       {#each devs as d (d.key)}
                         <tr class="inrun">
                           <td></td>
-                          {#if set.names}
+                          {#if set.names && !set.pattern}
                             <!-- A named set's row (v0.8 E329): its tag typed, moved and removed here. -->
                             <td class="desc">{d.description}</td>
                             <td class="tag"><input class="nametag" value={d.tag} aria-label="Tag" oninput={asTag} onchange={(e) => editor.apply((p) => updateNetSetName(p, net.id, set.id, d.index, { tag: e.currentTarget.value }))} /></td>
@@ -655,7 +745,7 @@
                             </td>
                           {:else}
                             <td class="desc">{d.description}</td>
-                            <td class="tag">{d.tag}</td>
+                            <td class="tag">{d.tag}{#if takenHere.has(d.tag)}<span class="taken"> · taken already</span>{/if}</td>
                             <td>–</td>
                           {/if}
                           <td></td>
@@ -1032,6 +1122,11 @@
   .pt-card.diagram {
     flex: none;
   }
+  /* The concept in the diagram's place (v0.9 E661): taller, as it reads down. */
+  .picture.concept {
+    max-height: 70vh;
+    padding: 0;
+  }
   .picture {
     max-height: 52vh;
     overflow: auto;
@@ -1276,6 +1371,27 @@
   }
   .setgrid .wide input {
     width: 16em;
+  }
+  /* A set's tags by ranges (v0.9 E671): its box wide enough for a range or two, Ranges… beside it. */
+  .tagsline {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .setgrid input.settags {
+    width: 18em;
+  }
+  .setgrid .itstags {
+    font-size: 12px;
+    color: var(--text-2);
+    align-self: center;
+  }
+  .setgrid .itstags .lbl {
+    font-size: 11px;
+    color: var(--text-3);
+  }
+  .taken {
+    color: var(--warn);
   }
   .netbtns {
     display: flex;

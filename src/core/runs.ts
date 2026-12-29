@@ -7,6 +7,7 @@
  * (R17), never a Parts row, never on the bill of materials. (The block's symbol is still `run` inside the code.)
  */
 import { tagForm } from "./tagform";
+import { countValues } from "./tagranges";
 import { newId, type Network, type NetSet, type PlantItem, type Project } from "./model";
 import { OpError, addElement } from "./ops";
 import type { Element } from "./model";
@@ -315,6 +316,8 @@ export function updateNetSet(
     if (!v) throw new OpError("A set needs its first tag");
     set.tagFrom = v;
   }
+  // Its tags counted on by hand: the ranges they came from no longer say them (v0.9 E671).
+  if (patch.count !== undefined || patch.tagFrom !== undefined) delete set.pattern;
   if (patch.firstAddress !== undefined) {
     const v = patch.firstAddress.trim();
     if (v) set.firstAddress = v;
@@ -433,6 +436,11 @@ export function setNetSetTags(project: Project, netId: string, setId: string, na
   const net = netOf(project, netId);
   const set = setOf(net, setId);
   const counted = countedField(net.protocol)?.key;
+  // A set by ranges (v0.9 E671) is counted already; made named, its tags stand as they are, a row each, its ranges gone.
+  if (set.pattern) {
+    if (!named) return;
+    delete set.pattern;
+  }
   if (named && !set.names) {
     set.names = tagsOf(set).map((tag, i) => {
       const a = counted ? set.over?.[String(i)]?.[counted] : undefined;
@@ -469,6 +477,8 @@ export function updateNetSetName(project: Project, netId: string, setId: string,
     const v = tagForm(patch.tag);
     if (!v) throw new OpError("A row needs its tag");
     row.tag = v;
+    // Its tags typed one by one aren't its ranges any more (v0.9 E671).
+    delete set.pattern;
   }
   if (patch.address !== undefined) setNamedAddress(net, set, i, patch.address);
 }
@@ -480,6 +490,7 @@ export function addNetSetName(project: Project, netId: string, setId: string): v
   const last = set.names[set.names.length - 1]?.tag;
   set.names.push({ tag: last ? tagAt(last, 1) : set.tagFrom });
   set.count = set.names.length;
+  delete set.pattern;
 }
 
 /** A named set's row removed (never its last), what's typed over the rows after it moved up with them. */
@@ -490,6 +501,7 @@ export function removeNetSetName(project: Project, netId: string, setId: string,
   const from = set.names.map((_n, k) => k).filter((k) => k !== i);
   set.names.splice(i, 1);
   set.count = set.names.length;
+  delete set.pattern;
   remapOver(set, from);
 }
 
@@ -500,6 +512,7 @@ export function moveNetSetName(project: Project, netId: string, setId: string, i
   if (!set.names?.[i] || !set.names[j]) return;
   const from = set.names.map((_n, k) => (k === i ? j : k === j ? i : k));
   [set.names[i], set.names[j]] = [set.names[j]!, set.names[i]!];
+  delete set.pattern;
   remapOver(set, from);
 }
 
@@ -517,10 +530,21 @@ export function pasteNetSetNames(project: Project, netId: string, setId: string,
   const was = set.names ?? [];
   set.names = tags.map((tag, i) => (was[i]?.address ? { tag, address: was[i]!.address } : { tag }));
   set.count = set.names.length;
+  delete set.pattern;
   if (set.over) {
     for (const k of Object.keys(set.over)) if (Number(k) >= set.count) delete set.over[k];
     if (!Object.keys(set.over).length) delete set.over;
   }
+}
+
+/** A set's tags, every one, in order (v0.9 E671): counted on from its first, or its list's. */
+export const setTagList = (set: NetSet): string[] => tagsOf(set);
+
+/** Tags taken already, but a set's own (v0.9 E671): a plant's, or another set's. */
+export function takenTags(project: Project, exceptSet = ""): Set<string> {
+  const out = new Set(project.plant.map((x) => x.tag).filter((t): t is string => !!t));
+  for (const n of project.networks ?? []) for (const st of n.sets ?? []) if (st.id !== exceptSet) for (const t of tagsOf(st)) out.add(t);
+  return out;
 }
 
 /** Every set's tag used more than once in the project (v0.8 E329), with the networks it's on. */
@@ -539,4 +563,80 @@ export function placeSetBlock(project: Project, pageId: string, groupId: string,
   const page = project.pages.find((p) => p.id === pageId);
   if (!page || page.ga) throw new OpError("Networked Devices go on a schematic sheet");
   return addElement(project, pageId, "run", at, { params: blockParams(project, groupId) });
+}
+
+
+// ---------------------------------------------------------------------------
+// A set's tags by ranges (v0.9 E671, ruled 28 Dec 2026, 23:58, as on the board), as Duplicate ×n makes its copies'
+// (`tagranges.ts`): a tag with its parts in brackets, a range (*[001..050]*, *[01..20/2]*, *[A..D]*) or a list
+// (*[N|S]*), each a part of every tag in turn; several, each its own, between semicolons.
+
+/** The tags a set's ranges give, in capitals and hyphens as every tag; or why there are none. At most 2000. */
+export function expandTags(pattern: string, most = 2000): { tags: string[]; error?: string } {
+  const out: string[] = [];
+  for (const seg of pattern.split(/[;\n]/).map((x) => x.trim()).filter(Boolean)) {
+    let acc = [""];
+    for (const piece of seg.split(/(\[[^\]]*\])/).filter((x) => x !== "")) {
+      let opts: string[];
+      if (piece.startsWith("[") && piece.endsWith("]")) {
+        const inner = piece.slice(1, -1).trim();
+        const m = /^([^.]+)\.\.([^/]+)(?:\/(\d+))?$/.exec(inner);
+        opts = m ? countValues(m[1]!.trim(), m[2]!.trim(), Number(m[3] ?? 1)) : inner.split(/[|,]/).map((x) => x.trim().toUpperCase()).filter(Boolean);
+        if (!opts.length) return { tags: [], error: `Nothing in ${piece}` };
+      } else opts = [piece.toUpperCase()];
+      const next: string[] = [];
+      for (const a of acc)
+        for (const o of opts) {
+          next.push(a + o);
+          if (out.length + next.length > most) return { tags: [], error: `More than ${most} tags` };
+        }
+      acc = next;
+    }
+    out.push(...acc.map((t) => tagForm(t)).filter(Boolean));
+  }
+  return { tags: out };
+}
+
+/** A set's tags set (E671): counted on from the first where they count by one, else named a row each (v0.8 E329), the addresses typed in its list kept by place. */
+function giveTags(set: NetSet, tags: string[]): void {
+  set.tagFrom = tags[0]!;
+  set.count = tags.length;
+  if (tags.every((t, i) => t === tagAt(tags[0]!, i))) delete set.names;
+  else set.names = tags.map((tag, i) => ({ tag, ...(set.names?.[i]?.address ? { address: set.names[i]!.address } : {}) }));
+  // What was typed over its devices past its new end goes, as *How many* drops it.
+  if (set.over) {
+    for (const k of Object.keys(set.over)) if (Number(k) >= tags.length) delete set.over[k];
+    if (!Object.keys(set.over).length) delete set.over;
+  }
+}
+
+/**
+ * A set's *Tags* typed (E671): ranges give its tags, kept as typed (`pattern`); a plain tag is its first, *How many*
+ * counting on from it, as before.
+ */
+export function setSetPattern(project: Project, netId: string, setId: string, pattern: string): void {
+  const set = setOf(netOf(project, netId), setId);
+  const p = pattern.trim();
+  if (!/[[;]/.test(p)) {
+    const v = tagForm(p);
+    if (!v) throw new OpError("A set needs its first tag");
+    delete set.pattern;
+    delete set.names;
+    set.tagFrom = v;
+    return;
+  }
+  const { tags, error } = expandTags(p);
+  if (error) throw new OpError(error);
+  if (!tags.length) throw new OpError("Those ranges give no tags");
+  set.pattern = p;
+  giveTags(set, tags);
+}
+
+/** A set's tags as the Duplicate window gives them (E671, its *Ranges…*): its tags alone, as Duplicate counts tags alone (v0.9 E678). */
+export function setSetTags(project: Project, netId: string, setId: string, tags: string[]): void {
+  const set = setOf(netOf(project, netId), setId);
+  const ts = tags.map((t) => tagForm(t)).filter(Boolean);
+  if (!ts.length) throw new OpError("A set has at least one");
+  delete set.pattern;
+  giveTags(set, ts);
 }

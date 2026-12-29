@@ -37,6 +37,7 @@ import { elementLocked, keepsTag, numberingLocked } from "./locks";
 import { columnOf } from "./geometry";
 import { isLetteredTag, lettered } from "./designations";
 import { networkSideChecks } from "./addresses";
+import { lanTree } from "./nettopo";
 import { address, isSlave, isSwitch, lampIn, masterOf, partnerOf, slavesOf, switchPoles } from "./xref";
 import { channelCaps, channelRefuses, channelTypes, drawnOn, fieldPlant, needsChannel, onNetworkOnly, spareShares, spareWanted } from "./design";
 import { portName, wiredOn } from "./network";
@@ -1941,6 +1942,10 @@ export function designChecks(project: Project, opts: { oneHop?: boolean } = {}):
   const devices = project.devices ?? [];
   for (const f of networkSideChecks(project, (it) => devices.find((d) => d.id === it.device)?.comms))
     out.push({ level: f.level, message: f.message, ids: f.plant.flatMap((id) => viewsOf(project, id).map((v) => v.el.id)), ...(f.plant[0] ? { design: { plant: f.plant[0] } } : {}) });
+  // Ports bridged where they can't be, and a LAN off one that is (v0.9 E677 B), as the LAN's bucket says them.
+  for (const net of project.networks ?? [])
+    if (net.kind === "lan")
+      for (const b of lanTree(project, net).bridging) out.push({ level: "warning", message: b.message, ids: viewsOf(project, b.item.id).map((v) => v.el.id), design: { plant: b.item.id } });
   if (waiting) out.push({ level: "warning", message: `${waiting} point${waiting === 1 ? " has" : "s have"} no channel yet`, ids: [], suggest: true });
   // *Spare IO wanted* (v0.9 E317, CK-137): a kind of channel whose spare falls below the share the job asks for.
   const wanted = spareWanted(project);

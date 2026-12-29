@@ -341,6 +341,14 @@ export interface DeviceEntry {
    * patch point patch points'. Unset, as its interfaces say (`deviceKind`).
    */
   equipKind?: "switch" | "converter" | "patch";
+  /** The unit load it puts on a bus (v0.9 E668), a decimal as its data sheet gives it; unset, a whole one. */
+  unitLoad?: number;
+  /** Which of its Ethernet ports can be bridged into one LAN, a built-in switch (v0.9 E677 B); unset, all. */
+  bridges?: string[];
+  /** The most an RSTP ring off it takes, itself among them (v0.9 E677 B), as its data sheet gives it. */
+  ringMost?: number;
+  /** The most of it recommended in one daisy chain (v0.9 E677 B), as its maker gives it. */
+  chainMost?: number;
 }
 
 /**
@@ -571,6 +579,14 @@ export interface ProjectDevice {
    * patch point patch points'. Unset, as its interfaces say (`deviceKind`).
    */
   equipKind?: "switch" | "converter" | "patch";
+  /** The unit load it puts on a bus (v0.9 E668), a decimal as its data sheet gives it; unset, a whole one. */
+  unitLoad?: number;
+  /** Which of its Ethernet ports can be bridged into one LAN, a built-in switch (v0.9 E677 B); unset, all. */
+  bridges?: string[];
+  /** The most an RSTP ring off it takes, itself among them (v0.9 E677 B), as its data sheet gives it. */
+  ringMost?: number;
+  /** The most of it recommended in one daisy chain (v0.9 E677 B), as its maker gives it. */
+  chainMost?: number;
 }
 
 /** What a device says about its supply and load, as read from a file or the library (v0.5 A38). */
@@ -709,7 +725,7 @@ export const noShaft = (d: { style?: unknown } | undefined): boolean => d?.style
 /** Whether it has a part on the door with a size of its own (v0.9 E93): a rotary isolator's handle, a cam switch's front plate. */
 export const hasFront = (d: { kind?: unknown; style?: unknown }): boolean => (d.kind === "isolator" && !noShaft(d)) || (d.kind === "selector" && d.style === "cam");
 
-function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "mounting" | "ownPlate" | "model3d" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "pan" | "handleW" | "handleH" | "proud" | "handleColours" | "builtInAux" | "auxBlockD" | "auxBlockPart" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | "diWets" | "diReads" | "commons" | "ports" | "equipKind" | DrivenField> {
+function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "mounting" | "ownPlate" | "model3d" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "pan" | "handleW" | "handleH" | "proud" | "handleColours" | "builtInAux" | "auxBlockD" | "auxBlockPart" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | "diWets" | "diReads" | "commons" | "ports" | "equipKind" | "unitLoad" | "bridges" | "ringMost" | "chainMost" | DrivenField> {
   const pos = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0;
   const t = o.takes as Record<string, unknown> | undefined;
   const g = o.gives as Record<string, unknown> | undefined;
@@ -757,6 +773,11 @@ function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "take
     // Network equipment's interfaces and its kind (v0.9 E669), read as an item's are (a key or name given twice dropped).
     ...(o.kind === "netEquipment" && Array.isArray(o.ports) && netPortsOf(o.ports).length ? { ports: netPortsOf(o.ports) } : {}),
     ...(o.kind === "netEquipment" && (o.equipKind === "switch" || o.equipKind === "converter" || o.equipKind === "patch") ? { equipKind: o.equipKind } : {}),
+    // A bus's unit load, the ports that can be bridged and the mosts a ring and a chain take (v0.9 E668, E677 B).
+    ...(pos(o.unitLoad) ? { unitLoad: o.unitLoad as number } : {}),
+    ...(Array.isArray(o.bridges) ? { bridges: [...new Set(o.bridges.filter((x): x is string => typeof x === "string" && !!x.trim()))] } : {}),
+    ...(pos(o.ringMost) && (o.ringMost as number) >= 2 ? { ringMost: Math.floor(o.ringMost as number) } : {}),
+    ...(pos(o.chainMost) && (o.chainMost as number) >= 2 ? { chainMost: Math.floor(o.chainMost as number) } : {}),
     ...drivenFields(o),
   };
 }
@@ -856,6 +877,20 @@ export function parseProjectDevices(v: unknown): ProjectDevice[] {
 /** The project's copy of a library entry. */
 export function projectCopy(e: DeviceEntry): ProjectDevice {
   return { id: e.id, serial: e.serial || newSerial(), name: e.name, maker: e.maker, part: e.part, kind: e.kind, w: e.w, h: e.h, d: e.d, ...(e.module ? { module: clone(e.module) } : {}), ...withTerminals(e.terminals), ...electrics(e as unknown as Record<string, unknown>) };
+}
+
+/**
+ * A device's Ethernet and fibre ports by name (v0.9 E677 B), where it says them: network equipment's interfaces (v0.9
+ * E669), a plant device's terminals shown as Ethernet or fibre (by their group), a module's pins grouped so. Which of
+ * them can be bridged is said against these names.
+ */
+export function deviceLinkNames(d: Pick<ProjectDevice, "kind" | "ports" | "terminals" | "module">): string[] {
+  if (d.kind === "netEquipment") return (d.ports ?? []).filter((p) => p.kind === "ethernet" || p.kind === "fibre").map((p) => p.name);
+  const names: string[] = [];
+  const add = (g: string | undefined) => g && !names.includes(g) && names.push(g);
+  for (const t of d.terminals ?? []) if (t.shownAs === "ethernet" || t.shownAs === "fibre") add(t.group || t.id);
+  if (d.module) for (const k of d.module.terminals) { const pin = d.module.pins?.[k]; if (pin?.shownAs === "ethernet" || pin?.shownAs === "fibre") add(pin.group || pin.id); }
+  return names;
 }
 
 /** "Relay 4CO (Maker 1234…) 30.6 × 101.8" for lists. */

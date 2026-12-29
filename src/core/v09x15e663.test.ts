@@ -159,6 +159,7 @@ describe("v0.9 E663: where it's set", () => {
     const src = read("NetworkView.svelte");
     expect(src).toContain("{#if asksUpstream(q)}");
     expect(src).toContain('<select value={q.upFrom ?? ""} aria-label="Links up by"');
-    expect(src).toContain('<option value="">Worked out</option>');
+    // Worked out from what it's plugged into on the concept (v0.9 E668): *Worked out: Fibre*.
+    expect(src).toContain('<option value="">Worked out{worked ? `: ${NET_PORT_KINDS.find((k) => k.value === worked)?.label ?? worked}` : ""}</option>');
   });
 });

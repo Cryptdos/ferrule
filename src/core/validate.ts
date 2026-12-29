@@ -163,6 +163,10 @@ export function parseProject(input: unknown): Project {
   if (controllers) project.controllers = controllers;
   const networks = parseNetworks(input.networks);
   if (networks.length) project.networks = networks;
+  // What a thing or a set is plugged into (v0.9 E668): a plant of the project's, never itself; another name dropped.
+  const plantIds = new Set(project.plant.map((x) => x.id));
+  for (const it of project.plant) if (it.pluggedInto && (it.pluggedInto === it.id || !plantIds.has(it.pluggedInto))) delete it.pluggedInto;
+  for (const n of networks) for (const st of n.sets ?? []) if (st.pluggedInto && !plantIds.has(st.pluggedInto)) delete st.pluggedInto;
   const systems = arr(input.systems).filter((x): x is string => typeof x === "string").map((x) => x.trim()).filter(Boolean);
   if (systems.length) project.systems = [...new Set(systems)];
   const patterns = tagPatternsOf(input.tagPatterns);
@@ -439,6 +443,13 @@ function parsePlant(v: unknown): Project["plant"] {
       ...(isEquipmentKind(pl.equipment) && Array.isArray(pl.ports) ? { ports: netPortsOf(pl.ports) } : {}),
       // The interface it links up by (v0.9 E663), one of its own by name, where none is marked upstream.
       ...(isEquipmentKind(pl.equipment) && Array.isArray(pl.ports) && typeof pl.upFrom === "string" && netPortsOf(pl.ports).some((q) => q.name === pl.upFrom) && !netPortsOf(pl.ports).some((q) => q.upstream) ? { upFrom: pl.upFrom } : {}),
+      // The network concept (v0.9 E668, E677 B): what it's plugged into, its unit load, its bridges and mosts, a ring back.
+      ...(text(pl.pluggedInto) ? { pluggedInto: text(pl.pluggedInto) } : {}),
+      ...(posNum(pl.unitLoad) ? { unitLoad: pl.unitLoad as number } : {}),
+      ...(Array.isArray(pl.bridges) ? { bridges: [...new Set(pl.bridges.filter((x): x is string => typeof x === "string" && !!x.trim()))] } : {}),
+      ...(posNum(pl.ringMost) && (pl.ringMost as number) >= 2 ? { ringMost: Math.floor(pl.ringMost as number) } : {}),
+      ...(posNum(pl.chainMost) && (pl.chainMost as number) >= 2 ? { chainMost: Math.floor(pl.chainMost as number) } : {}),
+      ...(pl.ringBack === true ? { ringBack: true as const } : {}),
       ...(typeof pl.mark === "string" && PLANT_MARKS.some((m) => m.value === pl.mark) ? { mark: pl.mark as PlantItem["mark"] } : {}),
       ...(pl.mark === "other" && typeof pl.markText === "string" && markLetters(pl.markText) ? { markText: markLetters(pl.markText) } : {}),
       ...(typeof pl.device === "string" && pl.device ? { device: pl.device } : {}),
@@ -506,6 +517,9 @@ function parseNetworks(v: unknown): Network[] {
       name: text(n.name),
       protocol: text(n.protocol),
       kind: n.kind === "lan" ? "lan" : "bus",
+      // The site's uplinks and a bus's master's unit load (v0.9 E668).
+      ...(posNum(n.uplinks) && (n.uplinks as number) >= 1 ? { uplinks: Math.floor(n.uplinks as number) } : {}),
+      ...(posNum(n.masterUL) ? { masterUL: n.masterUL as number } : {}),
       ...port,
       ...(settings ? { settings } : {}),
       ...(n.byOthers === true ? { byOthers: true } : {}),
@@ -545,6 +559,12 @@ function setsOf(v: unknown): { sets?: NetSet[] } {
       ...(Object.keys(over).length ? { over } : {}),
       ...(at !== undefined ? { at } : {}),
       ...(names.length ? { names } : {}),
+      // What it's plugged into, its ranges, its unit load, how it's wired and its most (v0.9 E668, E671, E677 B).
+      ...(text(s.pluggedInto) ? { pluggedInto: text(s.pluggedInto) } : {}),
+      ...(text(s.pattern) ? { pattern: text(s.pattern) } : {}),
+      ...(posNum(s.unitLoad) ? { unitLoad: s.unitLoad as number } : {}),
+      ...(s.wiredAs === "chain" || s.wiredAs === "ring" ? { wiredAs: s.wiredAs } : {}),
+      ...(posNum(s.chainMost) && (s.chainMost as number) >= 2 ? { chainMost: Math.floor(s.chainMost as number) } : {}),
     });
   }
   return sets.length ? { sets } : {};

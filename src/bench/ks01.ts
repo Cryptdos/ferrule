@@ -46,6 +46,7 @@ import { routePage } from "../core/routing";
 import { terminalPoint, viewTerminalKey } from "../core/symbols";
 import { confirmWiring } from "../core/wiring";
 import { giveVoltages } from "./voltages";
+import { addNetworkConcept } from "./ksnet";
 
 export interface Ks01 {
   project: Project;
@@ -63,7 +64,11 @@ export interface Ks01 {
 
 const BOUNDARY = 62;
 
-export function buildKs01(avoid: Avoid | null): Ks01 {
+/**
+ * `concept: false` builds it without its network concept (v0.9 E661 to E677), as it was drawn before: the cases of the
+ * network diagram as drawn before the Draft (v0.9 E666), which was never made to draw a concept, are checked on it.
+ */
+export function buildKs01(avoid: Avoid | null, opts: { concept?: boolean } = {}): Ks01 {
   const p = newProject("KS-01");
   updateProjectInfo(p, {
     title: "Kitchen sink",
@@ -1696,6 +1701,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   setNetworkSetting(p, siteLan.id, "subnet", "10.10.5.0/24");
   setNetworkAddressing(p, siteLan.id, { byOthers: true });
   updateNetwork(p, siteLan.id, { sitsOn: true, beyond: "to the site WAN" });
+  // v0.9.x15 PR 10: the network board's kitchen sink as KS-01's network (v0.9 E661 to E677), Design's, on the concept
+  // and the network sheet's diagram: a case for each thing to check, every name generic (`ksnet.ts`).
+  if (opts.concept !== false) Object.assign(plant, addNetworkConcept(p, siteLan, dev));
   routePage(avoid, runSheet);
 
   // ---------------------------------------------------------------- 21. Label plates (E23)

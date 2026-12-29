@@ -9,20 +9,30 @@
   import { addSystem, duplicateAsTagged, duplicatePlant, setPlantDesign } from "../../core/design";
   import { plantLabel } from "../../core/ops";
   import { tagTyping } from "../../core/tagform";
-  import { alongside, firstRange, joinParts, lettered, rangeRows, tagParts, type RangeRow, type TagRange } from "../../core/tagranges";
+  import { alongside, firstRange, joinParts, lettered, rangeRows, rangesOfPattern, setRanges, tagParts, type RangeRow, type TagRange } from "../../core/tagranges";
   import { copiesAsSet, copiesOnNetwork, netOfCopy } from "../../core/netcopies";
+  import { setSetTags, takenTags } from "../../core/runs";
   import type { Editor } from "../editor.svelte";
   import Icon from "./Icon.svelte";
   import Modal from "./Modal.svelte";
   import SystemPick from "./SystemPick.svelte";
 
-  let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
+  let { editor, onclose, setOf }: { editor: Editor; onclose: () => void; setOf?: { net: string; id: string } } = $props();
 
+  /**
+   * A set's tags (v0.9 E671, as on the network board): this window for a set on a network, its tags by the same ranges
+   * and listed, written back to the set; its tags alone, as Duplicate counts them (v0.9 E678). No plant is made.
+   */
+  const setNet = $derived(setOf ? (editor.project.networks ?? []).find((n) => n.id === setOf.net) : undefined);
+  const theSet = $derived(setNet?.sets?.find((x) => x.id === setOf!.id));
+  const setMode = $derived(!!theSet);
   /** The picked plant, or the one plant of them whose row's ··· opened it (v0.9 E385). */
   const from = $derived(editor.duplicateOf.length ? editor.duplicateOf : editor.designPick.plant);
-  const rows = $derived(editor.project.plant.filter((p) => !p.module && from.includes(p.id)));
-  /** The first picked plant's tag, its parts between the hyphens: the ranges are built from them. */
-  const base = $derived(tagParts(rows[0]?.tag ?? ""));
+  const rows = $derived(setMode ? [] : editor.project.plant.filter((p) => !p.module && from.includes(p.id)));
+  /** The first picked plant's tag, its parts between the hyphens: the ranges are built from them; a set's first tag. */
+  const base = $derived(tagParts(theSet ? (theSet.names?.[0]?.tag ?? theSet.tagFrom) : (rows[0]?.tag ?? "")));
+  /** Its ranges as typed, where they split at its first tag's hyphens (v0.9 E671); else it counts on from its first. */
+  const typedFits = $derived(!theSet?.pattern || !!rangesOfPattern(base, theSet.pattern)?.length);
   /** The last of a tag's parts that's a number, letters after it included (*08B*), from `from` on; -1 for none. */
   function lastNumber(parts: string[], from = 0): number {
     for (let i = parts.length - 1; i >= from; i--) if (/^\d+[A-Z]*$/.test(parts[i]!)) return i;
@@ -50,7 +60,7 @@
     untrack(() => {
       if (key === shownFor) return;
       shownFor = key;
-      ranges = base.length ? [{ ...firstRange(base), rows: {} }] : [];
+      ranges = base.length ? (theSet ? setRanges(base, theSet) : [firstRange(base)]).map((r) => ({ ...r, rows: {} })) : [];
       open = 0;
       blank = !base.length;
     });
@@ -114,7 +124,8 @@
     others: { tag: string; taken: boolean }[];
     state: "make" | "taken" | "listed" | "dropped";
   }
-  const inProject = $derived(new Set(editor.project.plant.map((p) => p.tag).filter(Boolean)));
+  // A set's tags against the plant's and every other set's (v0.9 E671).
+  const inProject = $derived(theSet ? takenTags(editor.project, theSet.id) : new Set(editor.project.plant.map((p) => p.tag).filter(Boolean)));
   const copies: Copy[] = $derived.by(() => {
     const listed = new Set<string>();
     const out: Copy[] = [];
@@ -260,6 +271,15 @@
   const madeHere = $derived([...new Set([newSystem, ...ranges.map((r) => r.newSystem ?? "")].filter((x) => x && !systems.includes(x)))]);
   function go() {
     if (!made || tooMany) return;
+    // A set's tags written back to it (v0.9 E671): its tags alone.
+    if (theSet && setNet) {
+      const tags = toMake.map((c) => c.tag);
+      const at = { net: setNet.id, id: theSet.id };
+      if (!editor.apply((p) => setSetTags(p, at.net, at.id, tags))) return;
+      editor.flash(`${tags.length} tag${tags.length === 1 ? "" : "s"} for the set on ${setNet.name}`);
+      onclose();
+      return;
+    }
     let ids: string[] = [];
     let untagged = 0;
     // As a set (v0.9 E421): one row on its network, opening to a row each; no plant made.
@@ -300,7 +320,7 @@
   /** The foot's line: *25 to make · 1 skipped, already in the project · 1 dropped*. */
   const footSaid = $derived(
     [
-      `${made} to make${rows.length > 1 && made ? ` (${made * rows.length} plant)` : ""}`,
+      setMode ? count(made, "tag") : `${made} to make${rows.length > 1 && made ? ` (${made * rows.length} plant)` : ""}`,
       skipped ? `${skipped} skipped, already in the project` : "",
       twice ? `${twice} skipped, listed above` : "",
       dropped ? `${dropped} dropped` : "",
@@ -310,16 +330,24 @@
   );
 </script>
 
-<Modal title="Duplicate ×n" store="design-duplicate-ranges" width={1320} {onclose}>
+<Modal title={theSet ? `A set's tags: ${theSet.count} × ${theSet.device || "device"} on ${setNet?.name ?? ""}` : "Duplicate ×n"} store="design-duplicate-ranges" width={1320} {onclose}>
   <div class="dup" bind:this={dlg}>
-    {#if !rows.length}
+    {#if !rows.length && !setMode}
       <p class="hint pad">Pick one or more plant in the list first (Ctrl+click for a group).</p>
     {:else}
       <div class="left">
-        <p class="hint">
-          Copies of <b>{rows.map(plantLabel).join(", ")}</b>, with {rows.length === 1 ? "its" : "their"} points. Copies aren't on any channel, and aren't drawn.{#if rows.length > 1}
-            The others' tags take the same changes as the first's.{/if}
-        </p>
+        {#if setMode}
+          <p class="hint">
+            Its tags from its first, <b>{joinParts(base)}</b>: a range changes some of its parts and counts one; several ranges for several runs. Every tag is listed, to edit, split or drop. A tag already in the project is marked and
+            skipped.{#if !typedFits}
+              Its ranges as typed, <b>{theSet?.pattern}</b>, don't split at its hyphens: they count on from its first here.{/if}
+          </p>
+        {:else}
+          <p class="hint">
+            Copies of <b>{rows.map(plantLabel).join(", ")}</b>, with {rows.length === 1 ? "its" : "their"} points. Copies aren't on any channel, and aren't drawn.{#if rows.length > 1}
+              The others' tags take the same changes as the first's.{/if}
+          </p>
+        {/if}
         {#if base.length}
           <div class="k">Its tag</div>
           <div class="chips">
@@ -332,7 +360,7 @@
         {:else}
           <p class="hint">{rows[0] ? plantLabel(rows[0]) : "It"} has no tag: its copies' tags are left blank, for Renumber.</p>
         {/if}
-        <label class="tickline"><input type="checkbox" bind:checked={blank} disabled={!base.length} /> Leave their tags blank, for Renumber</label>
+        {#if !setMode}<label class="tickline"><input type="checkbox" bind:checked={blank} disabled={!base.length} /> Leave their tags blank, for Renumber</label>{/if}
         {#if blank}
           <label class="copies">Copies <input type="number" min="1" max="200" bind:value={blankCopies} /></label>
         {:else}
@@ -355,11 +383,14 @@
                 <span class="n" title="Tags it gives">{countOf(ri)}</span>
                 <button class="icon x" title="Remove this range" aria-label="Remove range {ri + 1}" onclick={() => removeRange(ri)}><Icon name="close" size={12} /></button>
               </div>
-              <!-- Each range its own *Put in* (v0.9 E365): a new system made there, so two ranges can go into two. -->
-              <div class="putin">
-                <span class="hint">Put in</span>
-                <SystemPick systems={[...systems, ...madeHere]} value={r.into ?? rows[0]?.system ?? ""} onpick={(name) => (r.into = name)} onnew={(name) => ((r.newSystem = name), (r.into = name))} />
-              </div>
+              <!-- Each range its own *Put in* (v0.9 E365): a new system made there, so two ranges can go into two. A set's
+                   tags go in no system (v0.9 E671). -->
+              {#if !setMode}
+                <div class="putin">
+                  <span class="hint">Put in</span>
+                  <SystemPick systems={[...systems, ...madeHere]} value={r.into ?? rows[0]?.system ?? ""} onpick={(name) => (r.into = name)} onnew={(name) => ((r.newSystem = name), (r.into = name))} />
+                </div>
+              {/if}
               {#if ri === open}
                 <div class="edits">
                   {#each Object.keys(r.changes).map(Number) as i (i)}
@@ -401,7 +432,7 @@
           <div class="k">Put copies in</div>
           <SystemPick systems={[...systems, ...madeHere]} value={shownInto} onpick={(name) => (into = name)} onnew={(name) => ((newSystem = name), (into = name))} />
         {/if}
-        <p class="hint grow">Each copy's description is inferred from its tag where a pattern knows its shape; else it's the original's, as typed. A tag already in the project is marked and skipped.</p>
+        {#if setMode}<p class="hint grow"></p>{:else}<p class="hint grow">Each copy's description is inferred from its tag where a pattern knows its shape; else it's the original's, as typed. A tag already in the project is marked and skipped.</p>{/if}
       </div>
       <div class="right">
         <div class="thead">Tag</div>
@@ -458,11 +489,13 @@
       </div>
     {/if}
   </div>
-  {#if rows.length}
+  {#if rows.length || setMode}
     <div class="foot">
       <span class="said">{footSaid}{#if tooMany}{" · "}<span class="warn">200 at most at once</span>{/if}</span>
       <button onclick={onclose}>Cancel</button>
-      {#if net && netPlant && keepAs === "set" && !blank}
+      {#if setMode}
+        <button class="primary" disabled={!made || tooMany} title={!made ? "No tags: every one is skipped or dropped" : ""} onclick={go}>Set its {made} tag{made === 1 ? "" : "s"}</button>
+      {:else if net && netPlant && keepAs === "set" && !blank}
         <button class="primary" disabled={!made || tooMany} title={!made ? "Nothing to make: every copy is skipped or dropped" : ""} onclick={go}>Create a set of {made}</button>
       {:else}
         <button class="primary" disabled={!made || tooMany} title={!made ? "Nothing to make: every copy is skipped or dropped" : ""} onclick={go}>Create {made * rows.length} plant</button>
