@@ -56,16 +56,17 @@ describe("v0.6 step 5: E25, the forms' names", () => {
 describe("v0.6 step 5: E27, each terminal's role is set by hand", () => {
   test("the roles each form offers", () => {
     const roles = (f: PointForm) => POINT_ROLES[f].map((r) => r.label);
-    expect(roles("contact")).toEqual(["Common", "Normally open", "Normally closed"]);
-    expect(roles("dry-in")).toEqual(["Input", "Common"]);
-    expect(roles("powered-out")).toEqual(["Signal", "Return"]);
-    expect(roles("powered-in")).toEqual(["Signal", "Return"]);
+    // FE after every form's own roles but a supply point's, which keeps Earth, and alone on a comms port (v0.9 E611).
+    expect(roles("contact")).toEqual(["Common", "Normally open", "Normally closed", "FE"]);
+    expect(roles("dry-in")).toEqual(["Input", "Common", "FE"]);
+    expect(roles("powered-out")).toEqual(["Signal", "Return", "FE"]);
+    expect(roles("powered-in")).toEqual(["Signal", "Return", "FE"]);
     // No Supply since v0.9 E61: its plant's power point powers it.
-    expect(roles("analogue-in")).toEqual(["Signal", "Return"]);
-    expect(roles("analogue-out")).toEqual(["Signal", "Return"]);
+    expect(roles("analogue-in")).toEqual(["Signal", "Return", "FE"]);
+    expect(roles("analogue-out")).toEqual(["Signal", "Return", "FE"]);
     expect(roles("supply-in")).toEqual(["Line", "Neutral", "+V", "0V", "Earth"]);
     expect(roles("supply-out")).toEqual(["Line", "Neutral", "+V", "0V", "Earth"]);
-    expect(roles("comms")).toEqual([]);
+    expect(roles("comms")).toEqual(["FE"]);
     expect(ROLE_NOTES).toHaveLength(4);
   });
 

@@ -117,8 +117,8 @@ describe("E254: drawn and listed", () => {
   });
   test("CK-84 reads the ways", () => {
     const { project } = buildKs01(null);
-    // 31 since v0.9 E343's M4 bar of 2 ways; 14 connections since v0.9 E609's bonded secondary on sheet 45.
-    expect(earthPointsLine(project)).toBe("14 earth connections on the drawing; the layout's bars have 31 ways");
+    // 31 since v0.9 E343's M4 bar of 2 ways; 15 connections since v0.9 E609's bonded secondary and v0.9 E611's fans on sheet 45.
+    expect(earthPointsLine(project)).toBe("15 earth connections on the drawing; the layout's bars have 31 ways");
   });
 });
 

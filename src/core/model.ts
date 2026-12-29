@@ -169,8 +169,9 @@ export const FORMAT = "ferrule";
  *     a strip's markers on both sides, or the field side said apart from the project's (`markers`, v0.9 E556).
  * 133: v0.9.x15 PR 1, the main poles last set or placed for each isolator function, kept with the project (`poles`,
  *     v0.9 E602).
+ * 134: v0.9.x15 PR 2, a point's terminal's role *FE*, drawn only (`fe`, v0.9 E611).
  */
-export const FORMAT_VERSION = 133;
+export const FORMAT_VERSION = 134;
 
 export type ParamValue = string | number | boolean;
 
@@ -1145,7 +1146,17 @@ export const FORM_GROUPS: { value: (typeof POINT_FORMS)[number]["group"]; label:
  * terminals from the roles its form offers. Nothing fills them in: a
  * terminal with no role does nothing in Simulate.
  */
-export type PinRole = "common" | "no" | "nc" | "input" | "signal" | "return" | "line" | "neutral" | "earth" | "+v" | "0v" | "in" | "out";
+export type PinRole = "common" | "no" | "nc" | "input" | "signal" | "return" | "line" | "neutral" | "earth" | "fe" | "+v" | "0v" | "in" | "out";
+
+/**
+ * The roles that are drawn only (v0.9 E611, ruled 28 Dec 2026, 08:47 to 15:27): a supply point's *Earth* and every
+ * other point's *FE*, a screen or a clean earth. Nothing in Simulate or Check reads them, none is asked for, and a wire
+ * on one is an earth wire (v0.9 E609). Offered after a form's own roles, apart, as dashed chips: not required.
+ */
+export const DRAWN_ONLY: ReadonlySet<PinRole> = new Set<PinRole>(["earth", "fe"]);
+
+/** A point's *FE* (v0.9 E611): offered after every form's own roles but a supply point's, and alone on a comms port. */
+const FE = { role: "fe" as PinRole, label: "FE", does: "Drawn only: a screen or a clean earth" };
 
 /** The roles each form offers, and what each does: for the list, the quick reference and the spec alike. */
 // An analogue point has no *Supply* of its own (v0.9 E61): an active sensor, or a plant an AO drives, is powered by its
@@ -1155,26 +1166,32 @@ export const POINT_ROLES: Record<PointForm, { role: PinRole; label: string; does
     { role: "common", label: "Common", does: "Joined to Normally open while the point is on, to Normally closed while it's off" },
     { role: "no", label: "Normally open", does: "Joined to Common while the point is on" },
     { role: "nc", label: "Normally closed", does: "Joined to Common while the point is off" },
+    FE,
   ],
   "dry-in": [
     { role: "input", label: "Input", does: "On while the panel joins it to Common" },
     { role: "common", label: "Common", does: "The other side of the loop the panel closes" },
+    FE,
   ],
   "powered-out": [
     { role: "signal", label: "Signal", does: "Puts out a voltage against Return while the point is on; with no Return, against the plant common" },
     { role: "return", label: "Return", does: "Where Signal's voltage returns" },
+    FE,
   ],
   "powered-in": [
     { role: "signal", label: "Signal", does: "On while there's a voltage between it and Return; with no Return, the plant common" },
     { role: "return", label: "Return", does: "The other side of what Signal measures" },
+    FE,
   ],
   "analogue-out": [
     { role: "signal", label: "Signal", does: "The signal, against Return; with no Return, against the plant common" },
     { role: "return", label: "Return", does: "The signal's return" },
+    FE,
   ],
   "analogue-in": [
     { role: "signal", label: "Signal", does: "The signal, against Return; with no Return, against the plant common" },
     { role: "return", label: "Return", does: "The signal's return" },
+    FE,
   ],
   "supply-in": [
     { role: "line", label: "Line", does: "Powered against Neutral" },
@@ -1200,8 +1217,10 @@ export const POINT_ROLES: Record<PointForm, { role: PinRole; label: string; does
   through: [
     { role: "in", label: "In", does: "One conductor with Out: a supply's tag, a wire's colour and current carry on through" },
     { role: "out", label: "Out", does: "One conductor with In" },
+    FE,
   ],
-  comms: [],
+  // A comms port has no roles of its own (not simulated): its screen, of up to four terminals (+, −, 0V and screen), its FE.
+  comms: [FE],
   none: [],
 };
 

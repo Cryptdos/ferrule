@@ -10,6 +10,7 @@ import {
   OUTPUT_FORMS,
   POINT_FORMS,
   POINT_ROLES,
+  DRAWN_ONLY,
   type Condition,
   type Element,
   type Expectation,
@@ -54,8 +55,8 @@ export const aOrAn = (word: string): string => `${/^[aeiou]/i.test(word) ? "an" 
  * A role as it's written in the one line and the import's *Terminals* column (v0.9 E340): one word, any case, after
  * its terminal and `=` (`Sig=Signal`), so nothing's guessed (v0.6 E27 stands).
  */
-export const ROLE_WORDS: Record<PinRole, string> = { signal: "Signal", return: "Return", common: "Common", no: "NO", nc: "NC", input: "Input", line: "Line", neutral: "Neutral", earth: "Earth", "+v": "+V", "0v": "0V", in: "In", out: "Out" };
-export const ROLE_WORD_LIST = "Signal, Return, Common, NO, NC, Input, Line, Neutral, Earth, +V, 0V, In or Out";
+export const ROLE_WORDS: Record<PinRole, string> = { signal: "Signal", return: "Return", common: "Common", no: "NO", nc: "NC", input: "Input", line: "Line", neutral: "Neutral", earth: "Earth", fe: "FE", "+v": "+V", "0v": "0V", in: "In", out: "Out" };
+export const ROLE_WORD_LIST = "Signal, Return, Common, NO, NC, Input, Line, Neutral, Earth, FE, +V, 0V, In or Out";
 /** A role word read (any case), or none where it isn't one. */
 export function roleOfWord(word: string): PinRole | undefined {
   const t = word.trim().toLowerCase();
@@ -63,7 +64,10 @@ export function roleOfWord(word: string): PinRole | undefined {
 }
 /** The words a form's roles are written with, *Signal or Return*. */
 function roleWordsFor(form: PointForm): string {
-  const w = POINT_ROLES[form].map((r) => ROLE_WORDS[r.role]);
+  // *FE* is offered on almost every point (v0.9 E611) but is never the fix for a role that doesn't suit: named only where
+  // it's all the form has (a comms port's screen).
+  const own = POINT_ROLES[form].filter((r) => r.role !== "fe");
+  const w = (own.length ? own : POINT_ROLES[form]).map((r) => ROLE_WORDS[r.role]);
   return w.length < 2 ? (w[0] ?? "") : `${w.slice(0, -1).join(", ")} or ${w[w.length - 1]}`;
 }
 /**
@@ -164,9 +168,9 @@ export function plantCommons(item: PlantItem): string[] {
   return (item.terminals ?? []).filter((t) => item.pins?.[t]?.common);
 }
 
-/** The pins of a point that carry it, filled in Simulate while it's on (v0.6 E27): those with a role, Earth aside. */
+/** The pins of a point that carry it, filled in Simulate while it's on (v0.6 E27): those with a role, Earth and FE aside (drawn only, v0.9 E611). */
 export function carryingPins(p: IoPoint): string[] {
-  return p.pins.filter((t) => p.roles?.[t] && p.roles[t] !== "earth");
+  return p.pins.filter((t) => p.roles?.[t] && !DRAWN_ONLY.has(p.roles[t]!));
 }
 
 /**
@@ -202,6 +206,18 @@ export function roleProblems(item: PlantItem, p: IoPoint): string[] {
 }
 
 /**
+ * What a point's *Terminals* step says under its terminals (v0.9 E611, ruled 28 Dec 2026, 13:28): `roleProblems`, a
+ * terminal with no role told what to do rather than that it's needed, as the point may not use it: *3 has no role: give
+ * it one, or untick it if the point doesn't use it*. A module's terminals aren't ticked in the step, so theirs read as
+ * before; so does Properties' list of terminals that do nothing (`deadPins`).
+ */
+export function roleNotices(item: PlantItem, p: IoPoint): string[] {
+  const out = roleProblems(item, p);
+  if (item.module) return out;
+  return out.map((m) => m.replace(/ has no role: it does nothing in Simulate$/, " has no role: give it one, or untick it if the point doesn't use it"));
+}
+
+/**
  * The terminals of a plant or module that do nothing in Simulate (v0.8 E98),
  * each with why, as Properties words it (roleProblems): one with no role, or
  * a role its point's form doesn't have, and every terminal of a point that
@@ -220,7 +236,8 @@ export function deadPins(item: PlantItem): Map<string, string> {
     const whole = problems.filter((m) => !p.pins.some((t) => m.startsWith(`${terminalLabel(item, t)} has `)));
     for (const t of p.pins) {
       const r = p.roles?.[t];
-      if (r === "earth" || out.has(t)) continue;
+      // Drawn only (v0.9 E611): an Earth or an FE terminal does nothing in Simulate by design, and isn't said to.
+      if ((r && DRAWN_ONLY.has(r)) || out.has(t)) continue;
       const own = problems.find((m) => m.startsWith(`${terminalLabel(item, t)} has `));
       if (own) out.set(t, own);
       else if (whole.length && (!r || offered.has(r))) out.set(t, whole[0]!);

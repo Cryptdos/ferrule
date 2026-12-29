@@ -102,7 +102,7 @@ function colourGraph(project: Project): ColourGraph {
         field.push(s);
       } else {
         legs.set(s.id, s);
-        if (isEarthWire(page, s)) earth.add(s.id);
+        if (isEarthWire(project, page, s)) earth.add(s.id);
       }
       for (const [el, t] of [s.from, s.to]) {
         add(key(el, t));

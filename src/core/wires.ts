@@ -8,7 +8,7 @@ import { feedSideColours } from "./feed";
 import { colourRuns } from "./legcolours";
 import { BLOCK_INSET } from "./blocks";
 import { textUnits, type Rect, type Vec } from "./geometry";
-import { EARTH_DIST, supplyMark, type Element, type Page, type Project, type Segment, type TerminalRef } from "./model";
+import { DRAWN_ONLY, EARTH_DIST, supplyMark, type Element, type Page, type PinRole, type Project, type Segment, type TerminalRef } from "./model";
 import { getSymbol, isBar, terminalDir, terminalPoint } from "./symbols";
 import { CAP_HEIGHT, textWidth } from "./textwidth";
 import { barColour, colourCode, colourText } from "./wirecolours";
@@ -263,10 +263,16 @@ export function isOnEarth(el: Element | undefined): boolean {
 
 /**
  * Is a wire's end an earth (v0.9 E609, ruled 28 Dec 2026, 08:25): an earth symbol (any of its types, a functional one
- * too), a terminal of the Earth type, an earth block, or a block or rail on the panel's Earth.
+ * too), a terminal of the Earth type, an earth block, or a block or rail on the panel's Earth; and a plant's or module's
+ * terminal whose point gives it *Earth* or *FE* (v0.9 E611), so PE looped device to device is E to E. That counts as an
+ * end only: such a terminal is never joined to the Earth by name (`netJoins`, v0.8 E149), as that would be a join
+ * nobody drew and would tie a clean earth to the protective one.
  */
-export function isEarthEnd(el: Element | undefined): boolean {
-  return isEarthPart(el) || isEarthBar(el) || el?.symbol === "connector-block";
+export function isEarthEnd(el: Element | undefined, terminal?: string, project?: Pick<Project, "plant">): boolean {
+  if (isEarthPart(el) || isEarthBar(el) || el?.symbol === "connector-block") return true;
+  if (el?.symbol !== "plant-view" || terminal === undefined || !project) return false;
+  const item = project.plant.find((x) => x.id === el.params.plant);
+  return !!item?.points?.some((q) => q.pins.includes(terminal) && DRAWN_ONLY.has(q.roles?.[terminal] as PinRole));
 }
 
 /**
@@ -276,8 +282,8 @@ export function isEarthEnd(el: Element | undefined): boolean {
  * by itself; the rest of its conductor keeps its number and its colour, so a 0 V bonded to the Earth prints *4* on its
  * own legs and nothing on the bond. What's whole-conductor (Simulate, continuity, the Earth's joins) is `earthConductors`.
  */
-export function isEarthWire(page: Page, seg: Segment): boolean {
-  const end = ([id]: TerminalRef) => isEarthEnd(page.elements.find((e) => e.id === id));
+export function isEarthWire(project: Pick<Project, "plant">, page: Page, seg: Segment): boolean {
+  const end = ([id, t]: TerminalRef) => isEarthEnd(page.elements.find((e) => e.id === id), t, project);
   return end(seg.from) || end(seg.to);
 }
 
@@ -285,7 +291,7 @@ export function isEarthWire(page: Page, seg: Segment): boolean {
 export function earthWires(project: Project): Set<string> {
   return projectMemo(project, project, "earthWires", () => {
     const out = new Set<string>();
-    for (const pg of project.pages) for (const seg of pg.segments) if (isEarthWire(pg, seg)) out.add(seg.id);
+    for (const pg of project.pages) for (const seg of pg.segments) if (isEarthWire(project, pg, seg)) out.add(seg.id);
     return out;
   });
 }

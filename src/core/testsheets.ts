@@ -86,7 +86,7 @@ function wires(project: Project): TestSheet {
         y: p[1],
         x: p[0],
         // An earth wire (v0.9 E609, E605's kept): green-yellow, by itself, with no number and no marker to look for.
-        row: [isEarthWire(page, seg) ? EARTH_WIRE : (c?.number ?? ""), end(a, seg.from[1]), end(b, seg.to[1]), colourText(seg.colour), c ? wireSize(project, c).size : "", `${page.number}-${columnOf(p[0])}`],
+        row: [isEarthWire(project, page, seg) ? EARTH_WIRE : (c?.number ?? ""), end(a, seg.from[1]), end(b, seg.to[1]), colourText(seg.colour), c ? wireSize(project, c).size : "", `${page.number}-${columnOf(p[0])}`],
       });
     }
   }
