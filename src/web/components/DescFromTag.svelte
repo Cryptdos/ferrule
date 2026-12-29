@@ -16,6 +16,7 @@
   import { bandSaid, descTone } from "../descstep";
   import type { Editor } from "../editor.svelte";
   import FieldInput from "./FieldInput.svelte";
+  import Icon from "./Icon.svelte";
 
   let { editor, plant }: { editor: Editor; plant: PlantItem } = $props();
 
@@ -65,10 +66,27 @@
   function keep() {
     editor.apply((p) => keepDescription(p, plant.id));
   }
+  /** What's typed set (the box's change: Enter, or the box left with its words changed); not after Esc (v0.9 E617). */
+  let skip = false;
   function typed(v: string) {
     typing = false;
-    if (v.trim() === plant.description) return;
+    if (skip || v.trim() === plant.description) return;
     editor.apply((p) => updatePlant(p, plant.id, { description: v }));
+  }
+  /** One click on its linked words (not on a link, whose click switches it), or Enter on them: its box, focused (v0.9 E617). */
+  function typeOver(e: MouseEvent | KeyboardEvent) {
+    if ((e.target as HTMLElement).closest(".lk, .pop")) return;
+    if (e instanceof KeyboardEvent && e.key !== "Enter") return;
+    popup = null;
+    typing = true;
+  }
+  /** Esc in the box goes back to its linked words, what was typed left unset, the fly-out left open (v0.9 E617). */
+  function boxKey(e: KeyboardEvent) {
+    if (e.key !== "Escape" || !typing) return;
+    e.preventDefault();
+    skip = true;
+    setTimeout(() => (skip = false), 0);
+    typing = false;
   }
   function teach(g: Piece) {
     const v = (answers[g.code!] ?? "").trim();
@@ -121,7 +139,9 @@
   <section class="band b-desc {tone}">
     <div class="bandhead">Its description <small>{said}</small></div>
     {#if linked && work && !typing}
-      <div class="desc" class:worked={plant.descByTag === "worked"} role="button" tabindex="0" title="Click its words to type over them: typed, it's yours" onclick={(e) => !(e.target as HTMLElement).closest(".lk, .pop") && (typing = true)} onkeydown={(e) => e.key === "Enter" && (typing = true)}>
+      <!-- One step from typing (v0.9 E617): a pencil at its right, faint, its border and pencil in the accent on hover. -->
+      <div class="desc" class:worked={plant.descByTag === "worked"} role="button" tabindex="0" title="Click to type over it: typed, it's yours (Esc goes back)" onclick={typeOver} onkeydown={typeOver}>
+        <span class="typehint" aria-hidden="true"><Icon name="edit" size={15} /></span>
         {#each work.pieces as pc (pc.seg)}
           {#if pc.gap === "missing"}<span class="gap missing" title="Its tag hasn't {placeWords(pc.place ?? '')}: type its description, or give its tag the part">&nbsp;&nbsp;&nbsp;</span>
           {:else if pc.gap === "new"}<span class="gap new {colourOf(pc.place)}" title="{pc.code} is new here: answer it below">{pc.text}</span>
@@ -145,7 +165,8 @@
         <p class="row"><button class="small" onclick={keep} title="Keep it: black from now on, still following its tag">Keep it</button></p>
       {/if}
     {:else}
-      <FieldInput {editor} fields={false} value={plant.description} placeholder="What it is: Supply air fan, EC" onchange={typed} />
+      <!-- Being typed over, its Esc is its own (v0.9 E617): back to its words, the fly-out left open. -->
+      <div data-own-esc={typing ? "" : undefined}><FieldInput {editor} fields={false} value={plant.description} placeholder="What it is: Supply air fan, EC" onchange={typed} autofocus={typing} onkey={boxKey} /></div>
       {#if !pattern && shape}<p class="quiet">The first description typed teaches its tag's shape, {shapeName(key ?? "")}: a part found in it is linked to the tag.</p>{/if}
     {/if}
 
@@ -298,13 +319,29 @@
     gap: 6px;
   }
   .desc {
+    position: relative;
     border: 1px solid var(--line-strong);
     border-radius: 4px;
-    padding: 6px 8px;
+    padding: 6px 32px 6px 8px;
     font-size: 14px;
     line-height: 1.7;
     cursor: text;
     color: var(--text);
+  }
+  .desc:hover {
+    border-color: var(--accent);
+  }
+  /* The pencil at its right (v0.9 E617): it's to type over, one click away. */
+  .typehint {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: grid;
+    color: var(--text-3);
+  }
+  .desc:hover .typehint {
+    color: var(--accent);
   }
   .desc.worked {
     font-style: italic;

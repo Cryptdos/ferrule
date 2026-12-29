@@ -45,13 +45,14 @@
   const FLYOUT_BESIDE = 1460;
   let w = $state(typeof window === "undefined" ? 1920 : window.innerWidth);
   /** Esc closes it, and nothing else (v0.8 E348): a window open over Design closes first, as Esc always had it; a box
-   *  being typed in keeps its Esc. Caught before EditorView's, so the thing it's for stays picked. */
+   *  being typed in keeps its Esc. Caught before EditorView's, so the thing it's for stays picked. A box that takes Esc
+   *  for itself (`data-own-esc`: a description being typed over goes back to its words, v0.9 E617) keeps it too. */
   $effect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
       if (document.querySelector('.window[role="dialog"]:not(.away)')) return;
       const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === "SELECT" || t.isContentEditable)) return;
+      if (t && (t.tagName === "SELECT" || t.isContentEditable || t.closest("[data-own-esc]"))) return;
       e.stopImmediatePropagation();
       e.preventDefault();
       close();

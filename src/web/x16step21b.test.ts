@@ -23,7 +23,8 @@ describe("E348: the fly-out", () => {
   });
   test("Esc closes it, after a window over Design and never from a select", () => {
     expect(fly).toContain(`if (document.querySelector('.window[role="dialog"]:not(.away)')) return;`);
-    expect(fly).toContain('if (t && (t.tagName === "SELECT" || t.isContentEditable)) return;');
+    // A box that takes its own Esc says so (v0.9 E617): the description's, while it's typed over.
+    expect(fly).toContain('if (t && (t.tagName === "SELECT" || t.isContentEditable || t.closest("[data-own-esc]"))) return;');
     expect(fly).toContain("e.stopImmediatePropagation();");
   });
   test("every view opens its settings in it, and PointPanel has gone", () => {

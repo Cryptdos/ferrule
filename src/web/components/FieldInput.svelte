@@ -16,17 +16,37 @@
     onchange,
     multiline = false,
     fields = true,
-  }: { editor: Editor; value: string; placeholder?: string; onchange: (v: string) => void; multiline?: boolean; fields?: boolean } = $props();
+    autofocus = false,
+    onkey,
+  }: {
+    editor: Editor;
+    value: string;
+    placeholder?: string;
+    onchange: (v: string) => void;
+    multiline?: boolean;
+    fields?: boolean;
+    /** Focused as it's shown, the caret at its end, ready to type (a description clicked to type over, v0.9 E617). */
+    autofocus?: boolean;
+    /** Its keys, before the box's own (Esc going back, v0.9 E617). */
+    onkey?: (e: KeyboardEvent) => void;
+  } = $props();
+
+  /** Focused, the caret at the end of what's in it, as it's drawn. */
+  function ready(box: HTMLInputElement | HTMLTextAreaElement, on: boolean) {
+    if (!on) return;
+    box.focus();
+    box.setSelectionRange(box.value.length, box.value.length);
+  }
 
   const preview = $derived(fields && value.includes("{") ? resolveFields(value, editor.project, { page: editor.project.pages.find((p) => p.id === editor.pageId) }) : "");
 </script>
 
 <div class="field">
   {#if multiline}
-    <textarea {value} {placeholder} rows="3" onchange={(e) => onchange(e.currentTarget.value)}></textarea>
+    <textarea {value} {placeholder} rows="3" use:ready={autofocus} onkeydown={(e) => onkey?.(e)} onchange={(e) => onchange(e.currentTarget.value)}></textarea>
   {:else}
     <!-- Cut short, the whole on hover (v0.9 E431). -->
-    <input {value} {placeholder} title={value || placeholder} onchange={(e) => onchange(e.currentTarget.value)} />
+    <input {value} {placeholder} title={value || placeholder} use:ready={autofocus} onkeydown={(e) => onkey?.(e)} onchange={(e) => onchange(e.currentTarget.value)} />
   {/if}
   <button
     class="icon chars"
