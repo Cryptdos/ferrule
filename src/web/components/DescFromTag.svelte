@@ -12,7 +12,7 @@
    */
   import type { PlantItem, TagPattern } from "../../core/model";
   import { updatePlant } from "../../core/ops";
-  import { editPattern, fillFromPattern, keepDescription, notFollowing, placeWords, relink, shapeKey, shapeName, tagParts, tagShape, teachWord, workOut, type Piece } from "../../core/descfromtag";
+  import { fillFromPattern, forgetPattern, keepDescription, notFollowing, placeWords, relink, savePattern, shapeKey, shapeName, tagParts, tagShape, teaches, teachWord, workOut, type Piece } from "../../core/descfromtag";
   import { bandSaid, descTone } from "../descstep";
   import type { Editor } from "../editor.svelte";
   import FieldInput from "./FieldInput.svelte";
@@ -31,6 +31,8 @@
   let popup = $state<number | null>(null);
   let editing = $state(false);
   let edits: Record<number, string> = $state({});
+  /** A code's words typed in the editor, by its part and code (`place|CODE`, v0.9 E610). */
+  let codeEdits: Record<string, string> = $state({});
   let answers: Record<string, string> = $state({});
   const others = $derived(key && pattern ? notFollowing(editor.project, key).filter((x) => x.id !== plant.id || !linked) : []);
   /** Its description band's rule and its head's words (v0.9 E616): by what its description is. */
@@ -44,19 +46,54 @@
     return i < 0 ? "accent" : COLOURS[i % COLOURS.length]!;
   };
   const codeOf = (place: string | undefined) => parts.find((p) => p.place === place)?.text ?? "";
-  /** A link's name in the pattern: its unit, the word before it (*level*), *side* for a compass's codes, else its part. */
+  /**
+   * A slot's name in the pattern (v0.9 E610, as on the board): its unit; a family part read by its meaning a *segment*
+   * (in place of *side* for a compass's codes, E613); one read by its value the word before it (*level*); an ending's
+   * part before its last a *qualifier* (E618), its last its *ending*; else its part.
+   */
   function nameOf(p: TagPattern, seg: number): string {
     const s = p.segs[seg]!;
     if ("t" in s) return "";
     if (s.place === "unit") return "unit";
-    if (s.by === "meaning" && Object.keys(p.words[s.place] ?? {}).every((c) => ["N", "S", "E", "W", "NE", "NW", "SE", "SW"].includes(c))) return "side";
+    if (s.by === "meaning" && /^f[1-9]/.test(s.place)) return "segment";
     const before = p.segs[seg - 1];
     const w = before && "t" in before ? /([A-Za-z]+)\s*$/.exec(before.t)?.[1] : undefined;
     if (s.by === "value" && w) return w.toLowerCase();
+    const q = /^end(\d+)$/.exec(s.place);
+    if (q) return q[1] === "2" ? "qualifier" : `qualifier ${Number(q[1]) - 1}`;
     return s.place === "end" ? "ending" : `part ${Number(s.place.slice(1)) + 1}`;
   }
-  /** A meaning's words the same for every tag of the shape (its family's first part, its ending): shown as words. */
-  const fixed = (place: string) => place === "f0" || place === "end";
+  /**
+   * The part the same for every tag of its shape: its family's first (v0.9 E612: its ending is read code by code), shown
+   * as it reads, its value as typed or its words, never a slot (v0.9 E610).
+   */
+  const fixed = (place: string) => place === "f0";
+  /** How a fixed part reads: by its value as its tag has it, by its meaning its words. */
+  const fixedText = (p: TagPattern, place: string, by: "value" | "meaning") => (by === "meaning" ? (Object.values(p.words[place] ?? {})[0] ?? "") : codeOf(place));
+  /** A part's place in the tag, for its codes' order: its family's parts, its unit, its qualifiers, its ending. */
+  const rank = (place: string) => (place === "unit" ? 900 : place === "end" ? 1000 : /^end\d+$/.test(place) ? 1001 - Number(place.slice(3)) : Number(place.slice(1)));
+  /** Every part read by its meaning, with the codes it has learned (v0.9 E610: its family's first part too). */
+  function codesOf(p: TagPattern): { place: string; codes: [string, string][] }[] {
+    const places = [...new Set(p.segs.flatMap((s) => ("t" in s || s.by !== "meaning" ? [] : [s.place])))].sort((a, b) => rank(a) - rank(b));
+    return places.map((place) => ({ place, codes: Object.entries(p.words[place] ?? {}) })).filter((x) => x.codes.length);
+  }
+  /** A part's codes' heading: *Family*, *Segments*, *Qualifiers*, *Endings*. */
+  const catOf = (place: string) => (place === "f0" ? "Family" : /^f[1-9]/.test(place) ? "Segments" : place === "end" ? "Endings" : place === "end2" ? "Qualifiers" : /^end\d+$/.test(place) ? `Qualifiers ${Number(place.slice(3)) - 1}` : "Its unit");
+  /** The plant whose description taught its pattern (v0.9 E620, 10:56), named in its head; a link to it on another plant. */
+  const teacher = $derived.by(() => {
+    const d = pattern?.from ? editor.project.plant.find((x) => x.id === pattern.from) : undefined;
+    return d && teaches(editor.project, d) ? d : undefined;
+  });
+  /** Another plant of its shape, gone to: its page, its Set up open (as Check's *Show*). */
+  function goPlant(id: string) {
+    editor.designPick = { plant: [id] };
+    editor.setUpAsk = id;
+  }
+  /** *Forget this pattern* (v0.9 E610's eraser in its head): what followed it keeps its words, each plant's own. */
+  function forget() {
+    if (!key) return;
+    if (editor.apply((p) => forgetPattern(p, key!))) editor.flash(`${shapeName(key)}'s pattern forgotten: what followed it keeps its words`);
+  }
   /** The place's code another plant answered, for the question (*the third part reads E as East*). */
   function knownAt(place: string): [string, string] | undefined {
     const w = pattern?.words[place];
@@ -97,18 +134,21 @@
     popup = null;
     editor.apply((p) => relink(p, plant.id, seg, to));
   }
+  /** *Save the pattern*: its words between its parts and its codes' words, as typed in its editor (v0.9 E610). One undo. */
   function save() {
     if (!key || !pattern) return;
-    const words: Record<number, string> = {};
     const text: Record<number, string> = {};
-    for (const [i, v] of Object.entries(edits)) {
-      const s = pattern.segs[Number(i)];
-      if (s && "t" in s) text[Number(i)] = v;
-      else words[Number(i)] = v;
-    }
+    for (const [i, v] of Object.entries(edits)) if (pattern.segs[Number(i)] && "t" in pattern.segs[Number(i)]!) text[Number(i)] = v;
+    const codes = codeEdits;
     editing = false;
     edits = {};
-    editor.apply((p) => editPattern(p, key!, text, words));
+    codeEdits = {};
+    editor.apply((p) => savePattern(p, key!, { text, codes }));
+  }
+  function cancel() {
+    editing = false;
+    edits = {};
+    codeEdits = {};
   }
   function fill() {
     if (!key) return;
@@ -192,33 +232,46 @@
   </section>
 
   {#if pattern && key}
-    <!-- Its pattern (v0.9 E616; board 5's 5), the shape's, shared by every tag it matches: green, blue while it's edited. -->
+    <!-- Its pattern (v0.9 E616; board 5's 5), the shape's, shared by every tag it matches: green, blue while it's edited.
+         Its head holds what's done to it (v0.9 E610, 08:44): a pencil to edit it and an eraser to forget it, named on
+         hover, away while it's being edited. -->
     <section class="band b-pat" class:editing>
     <div class="pt-card">
-      <div class="pt-chead"><strong>Its pattern, for {shapeName(key)}</strong></div>
+      <div class="pt-chead">
+        <span class="pname"><strong>Pattern {shapeName(key)}</strong>{#if teacher}{" "}<small class="quiet">taught by {#if teacher.id === plant.id}its description{:else}<button class="golink" onclick={() => goPlant(teacher.id)} title="Go to {teacher.tag}">{teacher.tag}</button>{/if}</small>{/if}</span>
+        <span class="grow"></span>
+        {#if !editing}
+          <button class="icon" title="Edit the pattern" aria-label="Edit the pattern" onclick={() => (editing = true)}><Icon name="edit" size={15} /></button>
+          <button class="icon danger" title="Forget this pattern: what follows it keeps its words, each plant's own" aria-label="Forget this pattern" onclick={forget}><Icon name="eraser" size={15} /></button>
+        {/if}
+      </div>
       <div class="cbody">
       {#if editing}
         <div class="pedit">
           {#each pattern.segs as s, i (i)}
             {#if "t" in s}<input class="lit" value={edits[i] ?? s.t} style:width="{Math.max(3, (edits[i] ?? s.t).length + 1)}ch" oninput={(e) => (edits = { ...edits, [i]: e.currentTarget.value })} aria-label="Its words" />
-            {:else if s.by === "meaning" && fixed(s.place)}<input class="lit {s.by} {colourOf(s.place)}" value={edits[i] ?? Object.values(pattern.words[s.place] ?? {})[0] ?? ""} style:width="{Math.max(3, (edits[i] ?? Object.values(pattern.words[s.place] ?? {})[0] ?? '').length + 1)}ch" oninput={(e) => (edits = { ...edits, [i]: e.currentTarget.value })} aria-label="What {codeOf(s.place)} reads as" />
+            {:else if fixed(s.place)}<span class="lk {s.by} {colourOf(s.place)} still" title={s.by === "value" ? `As its tag has it, the same for every tag of ${shapeName(key)}: its link in the description switches it to its meaning` : "Its words are set in its codes, under it"}>{fixedText(pattern, s.place, s.by)}</span>
             {:else}<span class="slot {colourOf(s.place)}">[{nameOf(pattern, i)}]</span>{/if}
           {/each}
         </div>
+        <!-- Every part read by its meaning a code with its chip, its words a box (v0.9 E610, 09:44). -->
+        {#each codesOf(pattern) as c (c.place)}
+          <div class="codes"><span class="cname">{catOf(c.place)}</span>{#each c.codes as [code, w] (code)}<span class="code"><span class="chip {colourOf(c.place)}">{code}</span><input class="cw" value={codeEdits[`${c.place}|${code}`] ?? w} oninput={(e) => (codeEdits = { ...codeEdits, [`${c.place}|${code}`]: e.currentTarget.value })} aria-label="What {code} reads as" /></span>{/each}</div>
+        {/each}
         <div class="row">
           <button class="primary" onclick={save}>Save the pattern</button>
-          <button onclick={() => ((editing = false), (edits = {}))}>Cancel</button>
+          <button onclick={cancel}>Cancel</button>
           <span class="quiet">Every description it made changes with it, never one typed. One undo.</span>
         </div>
       {:else}
         <p class="pat">
           {#each pattern.segs as s, i (i)}
-            {#if "t" in s}{s.t}{:else if s.by === "meaning" && fixed(s.place)}<span class="lk meaning {colourOf(s.place)} still">{Object.values(pattern.words[s.place] ?? {})[0] ?? ""}</span>{:else}<span class="slot {colourOf(s.place)}">[{nameOf(pattern, i)}]</span>{/if}
+            {#if "t" in s}{s.t}{:else if fixed(s.place)}<span class="lk {s.by} {colourOf(s.place)} still" title="The same for every tag of {shapeName(key)}">{fixedText(pattern, s.place, s.by)}</span>{:else}<span class="slot {colourOf(s.place)}">[{nameOf(pattern, i)}]</span>{/if}
           {/each}
         </p>
-        <div class="row">
-          <button class="small" onclick={() => (editing = true)}>Edit the pattern</button>
-        </div>
+        {#each codesOf(pattern) as c (c.place)}
+          <p class="codes"><span class="cname">{catOf(c.place)}</span>{#each c.codes as [code, w] (code)}<span class="code"><span class="chip {colourOf(c.place)}">{code}</span> {w}</span>{/each}</p>
+        {/each}
       {/if}
       {#if others.length}
         <!-- Typed by hand, never changed unasked (18:56): offered, with no pop-up. -->
@@ -429,7 +482,79 @@
     line-height: 1.8;
   }
   .slot {
-    font-weight: 500;
+    font-weight: 600;
+  }
+  /* A part the same for every tag (v0.9 E610): as it reads, in its chip's colour, underlined as its link is. */
+  .pat .lk.still,
+  .pedit .lk.still {
+    font-weight: 600;
+  }
+  .pat .lk.accent,
+  .pedit .lk.accent {
+    color: var(--accent);
+  }
+  .pat .lk.good,
+  .pedit .lk.good {
+    color: var(--good);
+  }
+  .pat .lk.violet,
+  .pedit .lk.violet {
+    color: var(--violet);
+  }
+  .pat .lk.warn,
+  .pedit .lk.warn {
+    color: var(--warn);
+  }
+  .pt-chead .pname {
+    min-width: 0;
+  }
+  .grow {
+    flex: 1;
+  }
+  /* The head's symbols (v0.9 E610, 09:00): the pencil grey, the eraser red, as the app's own. */
+  .pt-chead .icon {
+    display: inline-grid;
+    place-items: center;
+    width: 28px;
+    height: 26px;
+    padding: 0;
+    color: var(--text-2);
+  }
+  .pt-chead .icon.danger {
+    color: var(--error);
+  }
+  .golink {
+    border: none;
+    background: none;
+    padding: 0;
+    font: inherit;
+    color: var(--accent);
+    cursor: pointer;
+  }
+  .golink:hover {
+    text-decoration: underline;
+  }
+  /* A part's codes (v0.9 E610): its heading, then each code's chip and its words. */
+  .codes {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    margin: 0;
+    font-size: 12px;
+  }
+  .codes .cname {
+    font-weight: 600;
+    color: var(--text-2);
+  }
+  .codes .code {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .codes .cw {
+    width: 12ch;
+    font-size: 12px;
   }
   .pedit {
     display: flex;

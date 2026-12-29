@@ -433,18 +433,36 @@ export function relinkReview(project: Project, key: string, seg: number, to: "va
   if (!p.segs.some((x) => !("t" in x))) dropReview(project, key);
 }
 /**
- * A pattern saved (v0.9 E623): a pattern to review set as its shape's; the plant it was taught by rewritten as it makes
- * it, so it teaches; every description that follows its shape worked out again, and **every plant of its shape with no
+ * What *Save* takes from a pattern's editor, *Edit the pattern* or a reading to review (the board's `save` handler):
+ * its words between its parts, by their place in it, as typed; and **a code's words, by its part and code**
+ * (`place|CODE`), every part read by its meaning a code with its words (v0.9 E610, as on the board, 09:44: its family's
+ * first part too, *FCU* reading *Fan Coil Unit*).
+ */
+export interface PatternEdits {
+  text?: Record<number, string>;
+  codes?: Record<string, string>;
+}
+/**
+ * A pattern saved (v0.9 E623): a pattern to review set as its shape's, or the shape's pattern edited (v0.9 E610), its
+ * editor's changes with it; **the plant it was taught by rewritten as it makes it**, so it teaches: always once a reading
+ * is saved, and on an edit where it read so before (the board's: an edit had left the teacher's words behind); every
+ * description that follows its shape worked out again, and, once a reading's saved, **every plant of its shape with no
  * description inferred from it** (v0.9 E622). One undo (the caller's).
  */
-export function savePattern(project: Project, key: string): void {
-  if (!project.tagReview?.[key]) throw new OpError(`Nothing of ${shapeName(key)} to review`);
-  reviewSet(project, key);
-  const pat = project.tagPatterns![key]!;
+export function savePattern(project: Project, key: string, edits: PatternEdits = {}): void {
+  const reviewing = !!project.tagReview?.[key];
+  if (reviewing) reviewSet(project, key);
+  const pat = patternFor(project, key);
   const d = pat.from ? project.plant.find((x) => x.id === pat.from) : undefined;
-  if (d && !d.descByTag && d.description && shapeKey(d.tag) === key) d.description = workOut(pat, d.tag).text;
+  const driving = !!d && !d.descByTag && !!d.description && shapeKey(d.tag) === key && (reviewing || d.description === workOut(pat, d.tag).text);
+  for (const [k, w] of Object.entries(edits.codes ?? {})) {
+    const [place, code] = k.split("|") as [string, string];
+    if (w.trim()) pat.words = { ...pat.words, [place]: { ...(pat.words[place] ?? {}), [code]: w.trim() } };
+  }
+  pat.segs = pat.segs.map((s, i) => ("t" in s && edits.text?.[i] !== undefined ? { t: edits.text[i]! } : s));
+  if (driving) d.description = workOut(pat, d.tag).text;
   refollow(project, key);
-  inferEmpty(project, key);
+  if (reviewing) inferEmpty(project, key);
 }
 
 /**
