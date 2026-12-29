@@ -434,7 +434,8 @@ export function relinkReview(project: Project, key: string, seg: number, to: "va
 }
 /**
  * A pattern saved (v0.9 E623): a pattern to review set as its shape's; the plant it was taught by rewritten as it makes
- * it, so it teaches; every description that follows its shape worked out again. One undo (the caller's).
+ * it, so it teaches; every description that follows its shape worked out again, and **every plant of its shape with no
+ * description inferred from it** (v0.9 E622). One undo (the caller's).
  */
 export function savePattern(project: Project, key: string): void {
   if (!project.tagReview?.[key]) throw new OpError(`Nothing of ${shapeName(key)} to review`);
@@ -443,6 +444,19 @@ export function savePattern(project: Project, key: string): void {
   const d = pat.from ? project.plant.find((x) => x.id === pat.from) : undefined;
   if (d && !d.descByTag && d.description && shapeKey(d.tag) === key) d.description = workOut(pat, d.tag).text;
   refollow(project, key);
+  inferEmpty(project, key);
+}
+
+/**
+ * Every plant of a shape with no description inferred from its pattern, once it has one (v0.9 E622, as on the board): a
+ * plant added before its pattern no longer waits for *Fill them*; one whose tag falls outside it stays empty (E630).
+ */
+export function inferEmpty(project: Project, key: string): void {
+  for (const x of project.plant)
+    if (!x.module && !x.description && shapeKey(x.tag) === key) {
+      x.descByTag = "worked";
+      followTag(project, x);
+    }
 }
 
 /** The plant whose description taught its pattern, and still reads as it makes it: its one teacher (v0.9 E620). */
@@ -530,13 +544,17 @@ export function editPattern(project: Project, key: string, edits: Record<number,
   refollow(project, key);
 }
 
-/** *Fill them from it?* (18:56): the plant of a shape typed by hand (or with none yet) worked out from its pattern. */
+/**
+ * *Fill them from it?* (18:56): the plant of a shape typed by hand (or with none yet) worked out from its pattern, **never
+ * the plant that teaches it** (v0.9 E622: Fill took the teacher too, on the board), and counting those it infers.
+ */
 export function fillFromPattern(project: Project, key: string): number {
-  patternFor(project, key);
-  const them = notFollowing(project, key);
+  const pat = patternFor(project, key);
+  const them = notFollowing(project, key).filter((it) => it.id !== pat.from);
   for (const it of them) {
     it.descByTag = "worked";
     followTag(project, it);
   }
-  return them.length;
+  // Those outside it (v0.9 E630) don't follow it, and aren't counted.
+  return them.filter((it) => it.descByTag).length;
 }
