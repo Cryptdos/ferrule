@@ -170,7 +170,11 @@ const escRe = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
  * passes the description generator's drafts add, wrapping it rather than rewriting it (v0.9 E597, as on the board):
  *
  * - **a number written straight after letters** in one word (*U001* for *Unit 001*, *No3*) is its part still, by its value,
- *   its letters the pattern's own words (v0.9 E633); looked for only where it isn't found as a word of its own.
+ *   its letters the pattern's own words (v0.9 E633); looked for only where it isn't found as a word of its own;
+ * - **a part that reads the same for every tag of its shape** (its family's first part, its ending) **takes the whole
+ *   phrase its word sits in** (v0.9 E597): the words before its word, back to a dash, a comma, the part before it or the
+ *   start, and those after it, up to a dash or a comma: *TT* reads *Supply Air Temperature*, not *Temperature* after
+ *   *Supply Air* left as the pattern's own words. With *SA-TT*, *SA* is the part before it, so *TT* reads *Temperature*.
  */
 export function learnPattern(tag: string, description: string): TagPattern | undefined {
   const parts = tagParts(tag);
@@ -200,8 +204,44 @@ export function learnPattern(tag: string, description: string): TagPattern | und
     }
   }
   if (!segs.some((x) => !("t" in x))) return undefined;
+  const codeAt = (place: string) => Object.keys(words[place] ?? {})[0];
+  const hasLetters = (x: string) => /[A-Za-z]/.test(x);
+  // The words before a fixed part's word, back to a dash, a comma, the part before it or the start, are its own.
+  for (let i = 0; i < segs.length; i++) {
+    const x = segs[i]!;
+    const left = segs[i - 1];
+    if ("t" in x || x.by !== "meaning" || !fixedPlace(x.place) || !left || !("t" in left)) continue;
+    const code = codeAt(x.place);
+    if (!code) continue;
+    const last = [...left.t.matchAll(PHRASE_END)].pop();
+    const cut = last ? last.index! + last[0].length : 0;
+    const lead = /^\s*/.exec(left.t.slice(cut))![0];
+    const own = left.t.slice(cut + lead.length);
+    if (!hasLetters(own)) continue;
+    left.t = left.t.slice(0, cut) + lead;
+    words[x.place] = { ...words[x.place], [code]: own + words[x.place]![code] };
+  }
+  // The words after it, up to a dash or a comma (or the end), where one comes before the next part.
+  for (let i = 0; i < segs.length; i++) {
+    const x = segs[i]!;
+    const right = segs[i + 1];
+    if ("t" in x || x.by !== "meaning" || !fixedPlace(x.place) || !right || !("t" in right)) continue;
+    const code = codeAt(x.place);
+    const sep = [...right.t.matchAll(PHRASE_END)][0];
+    if (!code || (!sep && i + 1 !== segs.length - 1)) continue;
+    const cut = sep ? sep.index! : right.t.length;
+    const tail = /\s*$/.exec(right.t.slice(0, cut))![0];
+    const own = right.t.slice(0, cut - tail.length);
+    if (!hasLetters(own)) continue;
+    right.t = tail + right.t.slice(cut);
+    words[x.place] = { ...words[x.place], [code]: words[x.place]![code] + own };
+  }
   return { segs: segs.filter((x) => !("t" in x) || x.t !== ""), words };
 }
+/** What bounds a phrase (v0.9 E597): a dash with a space either side, or a comma. */
+const PHRASE_END = /\s+[-–]\s+|\s*,\s*/g;
+/** The parts that read the same for every tag of a shape (v0.9 E597): its family's first part and its ending. */
+const fixedPlace = (place: string) => place === "f0" || place === "end";
 
 /** A piece of a worked-out description, for drawing it: a linked part's (by value or meaning), a gap's, or words. */
 export interface Piece {

@@ -39,12 +39,13 @@ describe("v0.9 E296: a pattern learnt from the first description typed", () => {
       { place: "f2", by: "meaning" },
       { place: "unit", by: "value" },
     ]);
-    expect(p.words).toEqual({ end: { TT: "Temperature" }, f2: { N: "North" } });
+    // TT takes the whole phrase its word sits in since v0.9 E597, back to the part before it.
+    expect(p.words).toEqual({ end: { TT: "Supply Air Temperature" }, f2: { N: "North" } });
     expect(workOut(p, "FCU-04-N-03-TT").text).toBe("FCU Supply Air Temperature, Level 04, North, Unit 03");
   });
   test("board 5: Fan coil for FCU (its initials' start), 2 for 02, East, temperature", () => {
     const p = learnPattern("FCU-02-E-01-TT", "Fan coil 01 supply air temperature, level 2 East")!;
-    expect(p.words).toEqual({ f0: { FCU: "Fan coil" }, f2: { E: "East" }, end: { TT: "temperature" } });
+    expect(p.words).toEqual({ f0: { FCU: "Fan coil" }, f2: { E: "East" }, end: { TT: "supply air temperature" } });
     const w = workOut(p, "FCU-02-S-09A-TT");
     expect(w.text).toBe("Fan coil 09A supply air temperature, level 2 South?");
     expect(w.gaps).toEqual([expect.objectContaining({ gap: "new", code: "S", guess: "South", place: "f2" })]);
@@ -113,15 +114,16 @@ describe("v0.9 E296: descriptions that follow their tag", () => {
     const { p, a } = start();
     const c = addPlant(p, "FCU-04-N-05-TT");
     const typed = addPlant(p, "FCU-04-N-06-TT", "Hand typed");
-    const seg = p.tagPatterns![FCU]!.segs.findIndex((s) => "t" in s && s.t.includes("Supply"));
-    expect(p.tagPatterns![FCU]!.segs[seg]).toEqual({ t: " Supply Air " });
-    editPattern(p, FCU, { [seg]: " Return Air " });
-    expect(c.description).toBe("FCU Return Air Temperature, Level 04, North, Unit 05");
+    // Its words between the links: Supply Air is TT's own since v0.9 E597, so Level is edited.
+    const seg = p.tagPatterns![FCU]!.segs.findIndex((s) => "t" in s && s.t.includes("Level"));
+    expect(p.tagPatterns![FCU]!.segs[seg]).toEqual({ t: ", Level " });
+    editPattern(p, FCU, { [seg]: ", Floor " });
+    expect(c.description).toBe("FCU Supply Air Temperature, Floor 04, North, Unit 05");
     expect(typed.description).toBe("Hand typed");
     expect(a.description).toBe("FCU Supply Air Temperature, Level 04, North, Unit 02");
     expect(notFollowing(p, FCU).map((x) => x.tag)).toEqual(["FCU-04-N-02-TT", "FCU-04-N-06-TT"]);
     expect(fillFromPattern(p, FCU)).toBe(2);
-    expect(typed.description).toBe("FCU Return Air Temperature, Level 04, North, Unit 06");
+    expect(typed.description).toBe("FCU Supply Air Temperature, Floor 04, North, Unit 06");
   });
   test("a link switched: by its meaning, by its value, unlinked", () => {
     const { p } = start();
