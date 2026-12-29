@@ -3206,22 +3206,19 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const earthSheet = sheet("Earth wires");
   page = earthSheet;
   {
-    const bonded = addSupply(p, { name: "Bonded 24V", voltage: 24, system: "ac-control", conductors: [{ name: "B24V", colour: "Rd" }, { name: "B0V", colour: "Wh" }] });
-    const [b24, b0] = conductorsOf(p, bonded.id);
     const eL = rail(L!.id, 6, 16, 40);
     const eN = rail(N!.id, 6, 19, 40);
     const etx = add("transformer", 30, 30, { label: "BONDED", params: { rating: "230/24V 63VA" } });
     parts.bondedTx = etx;
     w([eL, String(etx.pos[0] - 6)], [etx, "P1"]);
     w([etx, "P2"], [eN, String(etx.pos[0] - 4)]);
-    const e24 = rail(b24!.id, 4, 44, 90);
-    const e0 = rail(b0!.id, 4, 60, 90);
-    w([etx, "S1"], [e24, String(etx.pos[0] - 4)]);
+    // Its secondary straight to a lamp, on no supply of its own (a supply would grow sheet 7's Wire sizes table): its
+    // two legs given their colours by hand, as a designer would, 1 white.
     const on = add("lamp", 70, 52, { label: "BONDED 24V ON" });
-    w([e24, String(on.pos[0] - 4)], [on, "+V"]);
-    w([on, "-V"], [e0, String(on.pos[0] - 4)]);
-    // 1: S2 to the lamp's 0 V, a run of its own, so its number prints on it (a drop onto a rail prints none).
+    const s1 = w([etx, "S1"], [on, "+V"]);
     wires.bond1 = w([etx, "S2"], [on, "-V"]);
+    setWireColour(p, page.id, [s1.id], "Rd");
+    setWireColour(p, page.id, [wires.bond1.id], "Wh");
     const eBar = rail(EARTH_DIST, 40, 66, 12);
     wires.bond2 = w([etx, "S2"], [eBar, "4"]);
     wires.bond3 = w([eBar, "10"], [add("earth", 58, 70), "E"]);
@@ -3233,10 +3230,11 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       "earth symbol, E to E) are earth wires:",
       "Gn/Ye by themselves, no number printed",
       "and no marker, Wire number greyed in",
-      "Properties. 1 (S2 to the 0 V rail) has",
-      "no end on an earth: white, its supply's",
-      "number, printed and marked. The wire",
-      "check lists 2 and 3 as Earth, no marker.",
+      "Properties. 1 (S2 to the lamp's 0 V)",
+      "has no end on an earth: white, its",
+      "number printed and marked at both",
+      "ends. The wire check lists 2 and 3 as",
+      "Earth, no marker.",
     ]);
     renumber(p);
     refreshConductors(p);
