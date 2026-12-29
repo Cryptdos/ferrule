@@ -109,6 +109,8 @@
   import ContextMenu, { type MenuItem } from "./ContextMenu.svelte";
   import { clipboardText, holdCopy } from "../heldcopy";
   import ValuesWindow from "./ValuesWindow.svelte";
+  import Modal, { floatNextAt } from "./Modal.svelte";
+  import { placeOf } from "../places";
   import { readCells, splitCells } from "../../core/valuefields";
 
   let {
@@ -257,10 +259,12 @@
   }
 
   /**
-   * Find and replace over the whole grid (v0.9 E509, E510, as drafted): Ctrl+F opens a small bar over its top right, as a
-   * spreadsheet's: *Find*, *Replace with*, *Only the rows picked* (unticked, every row shown), *Match case*, *Find next*
-   * (Enter), *Replace*, *Replace all*; Esc closes it. What's typed in *Find* is lit in every cell it's in as it's typed,
-   * *n found* beside it; a cell a replace can't change is lit faint, found but not changed. A replace is one undo.
+   * Find and replace over the whole grid (v0.9 E509, E510, as drafted): Ctrl+F opens **a small window of its own** (v0.9
+   * E587, ruled 19:50: a bar over the grid's top right before, hiding what was under it), centred on the window it's
+   * opened from, moved by its title bar and kept where it's put: *Find*, *Replace with*, *Only the rows picked*
+   * (unticked, every row shown), *Match case*, *Find next* (Enter), *Replace*, *Replace all*; Esc or its ✕ closes it.
+   * What's typed in *Find* is lit in every cell it's in as it's typed, *n found* beside it; a cell a replace can't change
+   * is lit faint, found but not changed. A replace is one undo.
    */
   let finding = $state(false);
   let findQ = $state("");
@@ -282,6 +286,14 @@
   const foundSet = $derived(new Set(found.map((f) => `${f.i}:${f.c}`)));
   /** Opened from a key or an owner's *Find…* button, its box ready to type in. */
   export function openFind() {
+    if (!finding) {
+      // Centred on the window it's opened from (ruled 19:50), till it's been moved: then where it was put.
+      if (!placeOf("win.find")) {
+        const host = (box?.closest(".window") as HTMLElement | null) ?? box;
+        const r = host?.getBoundingClientRect();
+        if (r) floatNextAt(Math.max(8, Math.round(r.left + r.width / 2 - 160)), Math.max(8, Math.round(r.top + r.height / 2 - 100)));
+      }
+    }
     finding = true;
     void tick().then(() => (findBox?.focus(), findBox?.select()));
   }
@@ -1012,24 +1024,26 @@
 <div class="dgrid">
   <div class="gcol">
     {#if finding}
-      <!-- Find and replace (v0.9 E509, E510): over the grid's top right, as a spreadsheet's; Esc closes it. -->
-      <div class="findbar" role="search" aria-label="Find and replace">
-        <input bind:this={findBox} type="search" placeholder="Find" bind:value={findQ} onkeydown={onFindKey} aria-label="Find" />
-        <span class="nfound">{findQ ? `${found.length} found` : ""}</span>
-        {#if onsetmany && !readonly}<input type="text" placeholder="Replace with" bind:value={replQ} onkeydown={onFindKey} aria-label="Replace with" />{/if}
-        <div class="frow">
-          {#if onsetmany && !readonly}<label title="Replace in the rows picked alone; unticked, every row shown"><input type="checkbox" bind:checked={onlyPicked} /> Only the rows picked</label>{/if}
-          <label><input type="checkbox" bind:checked={matchCase} /> Match case</label>
+      <!-- Find and replace (v0.9 E509, E510), as a spreadsheet's: a window of its own (v0.9 E587, a bar over the grid's top
+           right before), off the grid so nothing under it is hidden, centred on its window to start; Esc closes it. -->
+      <Modal title="Find and replace" store="find" width={320} onclose={closeFind}>
+        <div class="findbar" role="search" aria-label="Find and replace">
+          <input bind:this={findBox} type="search" placeholder="Find" bind:value={findQ} onkeydown={onFindKey} aria-label="Find" />
+          <span class="nfound">{findQ ? `${found.length} found` : ""}</span>
+          {#if onsetmany && !readonly}<input type="text" placeholder="Replace with" bind:value={replQ} onkeydown={onFindKey} aria-label="Replace with" />{/if}
+          <div class="frow">
+            {#if onsetmany && !readonly}<label title="Replace in the rows picked alone; unticked, every row shown"><input type="checkbox" bind:checked={onlyPicked} /> Only the rows picked</label>{/if}
+            <label><input type="checkbox" bind:checked={matchCase} /> Match case</label>
+          </div>
+          <div class="frow btns">
+            <button type="button" class="small" disabled={!found.length} onclick={findNext} title="The next cell it's in (Enter)">Find next</button>
+            {#if onsetmany && !readonly}
+              <button type="button" class="small" disabled={!found.length} onclick={replaceOne} title="Replace it in the cell picked, then find the next">Replace</button>
+              <button type="button" class="small" disabled={!found.length} onclick={replaceAll} title={onlyPicked ? "Replace it in every cell of the rows picked: one undo" : "Replace it in every row shown: one undo"}>Replace all</button>
+            {/if}
+          </div>
         </div>
-        <div class="frow btns">
-          <button type="button" class="small" disabled={!found.length} onclick={findNext} title="The next cell it's in (Enter)">Find next</button>
-          {#if onsetmany && !readonly}
-            <button type="button" class="small" disabled={!found.length} onclick={replaceOne} title="Replace it in the cell picked, then find the next">Replace</button>
-            <button type="button" class="small" disabled={!found.length} onclick={replaceAll} title={onlyPicked ? "Replace it in every cell of the rows picked: one undo" : "Replace it in every row shown: one undo"}>Replace all</button>
-          {/if}
-          <button type="button" class="small close" onclick={closeFind} title="Close (Esc)" aria-label="Close">✕</button>
-        </div>
-      </div>
+      </Modal>
     {/if}
     <!-- Nothing in it is dragged as words (v0.9 E467): a drag picks cells. -->
     <div class="scroll" bind:this={box} bind:clientWidth={boxW} style:--head-y="{headY}px" tabindex="0" role="grid" aria-label="{label}: arrows move{readonly ? ', Ctrl+C copies' : ', Enter edits'}" aria-readonly={readonly} aria-rowcount={nav.length} onkeydown={onKey} ondragstart={(e) => e.preventDefault()}>
