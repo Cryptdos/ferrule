@@ -12,7 +12,7 @@
    */
   import type { PlantItem, TagPattern } from "../../core/model";
   import { updatePlant } from "../../core/ops";
-  import { dropReview, fillFromPattern, forgetPattern, keepDescription, notFollowing, placeWords, relink, relinkReview, savePattern, shapeKey, shapeName, tagParts, tagShape, teachFrom, teaches, teachWord, workOut, type Piece } from "../../core/descfromtag";
+  import { dropReview, fillFromPattern, fits, followAgain, forgetPattern, keepDescription, makeManual, notFollowing, placeWords, relink, relinkReview, savePattern, shapeKey, shapeName, tagParts, tagShape, teachFrom, teaches, teachWord, workOut, type Piece } from "../../core/descfromtag";
   import { bandSaid, descTone, partColours, partRank, reviewInfers } from "../descstep";
   import type { Editor } from "../editor.svelte";
   import FieldInput from "./FieldInput.svelte";
@@ -31,8 +31,13 @@
   /** Its description drawn against the reading to review where it was read from it; else against its shape's pattern. */
   const shown = $derived(mine ? review : pattern);
   const work = $derived(shown ? workOut(shown, plant.tag) : undefined);
-  /** Drawn with its links: it follows its tag, a reading's read from it, or (the description that taught it) reads as the pattern does. */
-  const linked = $derived(!!work && (mine || !!plant.descByTag || work.text === plant.description));
+  /**
+   * Drawn with its links: it follows its pattern, teaches it, or a reading's read from it (v0.9 E629, 11:00: a manual
+   * one's words are plain, its own, even where they read as its pattern makes them).
+   */
+  const linked = $derived(!!work && (mine || !!plant.descByTag || (!!pattern && teaches(editor.project, plant))));
+  /** Its words its own (v0.9 E629): typed apart from its pattern, which isn't shown on its step. */
+  const ownWords = $derived(!!plant.description && !plant.descByTag && !mine && !(!!pattern && teaches(editor.project, plant)));
   let typing = $state(false);
   let popup = $state<number | null>(null);
   let editing = $state(false);
@@ -145,6 +150,16 @@
     if (!editor.apply((p) => updatePlant(p, plant.id, { description: "" }))) return;
     editor.flash(wasMine ? "Cleared: the pattern read from it is dropped" : plant.descByTag ? "Cleared: inferred from its pattern again" : review ? "Cleared: inferred once its pattern's saved" : `Cleared: ${key ? `${shapeName(key)} has no pattern to infer it from` : "its tag has no shape to infer it from"}`);
   }
+  /** *Make it manual* (v0.9 E629): its words, as they read, its own. One undo. */
+  function manualIt() {
+    if (editor.apply((p) => makeManual(p, plant.id))) editor.flash(`${plant.tag} is manual: its words are its own, its pattern leaves them alone`);
+  }
+  /** *Follow its pattern again* (v0.9 E629): its words inferred from it again. One undo. */
+  function followIt() {
+    if (key && editor.apply((p) => followAgain(p, plant.id))) editor.flash(`${plant.tag} follows ${shapeName(key)}'s pattern again`);
+  }
+  /** The manual ones of its layout, which *All n manual … follow it again* takes (v0.9 E629, 12:01): never the teacher. */
+  const manualKin = $derived(key && pattern ? notFollowing(editor.project, key).filter((x) => !!x.description && x.id !== pattern.from && fits(pattern, x.tag)) : []);
   /** The box's save (v0.9 E600): what Enter does, its words set; it keeps the box's focus as it's pressed, so it's once. */
   let boxWrap: HTMLDivElement | undefined = $state();
   function setTyped() {
@@ -308,6 +323,11 @@
              many it could serve (none, for a one-off). -->
         {@const kin = editor.project.plant.filter((x) => x.id !== plant.id && !x.module && shapeKey(x.tag) === key).length}
         <p class="quiet row teachline">{shapeName(key)} has no pattern: <button class="link teach" onclick={teachIt} title="Its pattern read from this description, for you to review before it's set">Teach {shapeName(key)} from this description →</button><span class="quiet">{kin ? `${kin} other ${shapeName(key)} could be inferred from it` : `no other ${shapeName(key)} yet`}</span></p>
+      {:else if ownWords && pattern && key && fits(pattern, plant.tag)}
+        <!-- A manual one (v0.9 E629, 11:04): what pattern it'd follow, in the teach line's place; its whole layout too
+             (12:01); teaching from its words where they aren't what the pattern makes (E600). -->
+        {@const following = editor.project.plant.filter((x) => x.id !== plant.id && !x.module && x.descByTag && shapeKey(x.tag) === key).length}
+        <p class="quiet row teachline"><span>Pattern {shapeName(key)}{#if teacher}{" "}taught by {#if teacher.id === plant.id}its description{:else}<button class="golink" onclick={() => goPlant(teacher.id)} title="Go to {teacher.tag}">{teacher.tag}</button>{/if}{/if}:</span><button class="link teach" onclick={followIt} title="Its words inferred from {shapeName(key)}'s pattern, in place of its own">Follow it again →</button>{#if manualKin.length > 1}<button class="link teach" onclick={fill} title="Every manual {shapeName(key)} inferred from its pattern, in place of its own words (the plant that teaches it left as it is). One undo">All {manualKin.length} manual {shapeName(key)} follow it again →</button>{/if}{#if canTeach}<button class="link teach" onclick={teachIt} title="Its pattern read from this description, in place of the one it has, for you to review before it's set">Teach it from this description instead →</button>{/if}<span class="quiet">{following ? `${following} other ${shapeName(key)} follow${following === 1 ? "s" : ""} it` : `no other ${shapeName(key)} follows it yet`}</span></p>
       {:else if canTeach && pattern && key}
         <!-- Its words aren't what its pattern makes (v0.9 E600): taught from them, in place of the pattern it has. -->
         <p class="quiet row teachline"><button class="link teach" onclick={teachIt} title="Its pattern read from this description, in place of the one it has, for you to review before it's set">Teach {shapeName(key)} from this description instead →</button></p>
@@ -340,8 +360,16 @@
   </section>
 
   {#snippet clearBtn()}
-    <!-- Its Clear (v0.9 E601, 10:33): beside its words, red, greyed with its reason where it can't. -->
-    <button class="sq danger clear" title={clearWhy} aria-label="Clear its description" disabled={!plant.description || teacherHere || plant.descByTag === "worked"} onclick={clearIt}><Icon name="eraser" size={15} /></button>
+    <!-- One button beside its words switching it (v0.9 E629, 10:55 and 11:01): on an inferred one *Make it manual*, on a
+         manual one whose shape has a pattern it fits *Follow its pattern again*, else its Clear (v0.9 E601, 10:33), red,
+         greyed with its reason where it can't. -->
+    {#if ownWords && pattern && key && fits(pattern, plant.tag)}
+      <button class="sq relink" title="Follow {shapeName(key)}'s pattern again: its words inferred from it, in place of its own" aria-label="Follow its pattern again" onclick={followIt}><Icon name="link" size={15} /></button>
+    {:else if plant.description && plant.descByTag}
+      <button class="sq relink" title="Make it manual: its words, as they read, its own; its pattern leaves it alone (the eraser takes it back)" aria-label="Make it manual" onclick={manualIt}><Icon name="unlink" size={15} /></button>
+    {:else}
+      <button class="sq danger clear" title={clearWhy} aria-label="Clear its description" disabled={!plant.description || teacherHere || plant.descByTag === "worked"} onclick={clearIt}><Icon name="eraser" size={15} /></button>
+    {/if}
   {/snippet}
 
   {#snippet editorBody(p: TagPattern)}
@@ -388,7 +416,7 @@
       </div>
     </div>
     </section>
-  {:else if pattern && key}
+  {:else if pattern && key && !ownWords}
     <!-- Its pattern (v0.9 E616; board 5's 5), the shape's, shared by every tag it matches: green, blue while it's edited.
          Its head holds what's done to it (v0.9 E610, 08:44): a pencil to edit it and an eraser to forget it, named on
          hover, away while it's being edited. -->
@@ -759,6 +787,10 @@
   }
   .sq.danger {
     color: var(--error);
+  }
+  /* Not the app's link button (style.css's button.link): a square as its neighbours, in plain ink. */
+  .sq.relink {
+    color: var(--text);
   }
   .sq:disabled {
     opacity: 0.35;

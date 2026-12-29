@@ -57,6 +57,9 @@ export const ICONS = {
   // saying which it'll do: two chevrons pointing apart to open every group, pointing together to fold them.
   foldAll: '<path d="M7 9.5l5-5 5 5"/><path d="M7 14.5l5 5 5-5"/>',
   foldIn: '<path d="M7 4.5l5 5 5-5"/><path d="M7 19.5l5-5 5 5"/>',
+  // A description following its pattern, or made its own (v0.9 E629): a link, and a link broken.
+  link: '<path d="M10 8H7.5a4 4 0 0 0 0 8H10"/><path d="M14 8h2.5a4 4 0 0 1 0 8H14"/><path d="M8.5 12h7"/>',
+  unlink: '<path d="M10 8H7.5a4 4 0 0 0 0 8H10"/><path d="M14 8h2.5a4 4 0 0 1 0 8H14"/><path d="M12 4.5v2M12 17.5v2M9.5 5.5l1 1.5M14.5 18.5l-1-1.5"/>',
   // ↗, going straight to a thing where it's drawn (v0.9 E474).
   goTo: '<path d="M7 17L17 7M9 7h8v8"/>',
   // A fixed tag's flag before it in a grid (v0.9 E507): drawn, not an emoji, so it reads the same on every PC.

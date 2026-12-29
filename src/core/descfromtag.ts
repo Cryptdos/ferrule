@@ -513,6 +513,46 @@ export function forgetPattern(project: Project, key: string): void {
   for (const x of project.plant) if (x.descByTag && shapeKey(x.tag) === key) delete x.descByTag;
 }
 
+/**
+ * An inferred description made manual (v0.9 E629, as on the board): its words, as they read, its own; its pattern leaves
+ * them alone. One undo (the caller's).
+ */
+export function makeManual(project: Project, id: string): void {
+  const it = plantById(project, id);
+  if (!it.descByTag) throw new OpError(`${it.tag}'s description is manual already`);
+  delete it.descByTag;
+}
+/**
+ * A manual description following its pattern again (v0.9 E629): its words inferred from it, in place of its own; never
+ * where its tag falls outside it (E630), nor on the plant that teaches it.
+ */
+export function followAgain(project: Project, id: string): void {
+  const it = plantById(project, id);
+  const pat = patternOf(project, it.tag);
+  if (!pat) throw new OpError(`${it.tag}'s shape has no pattern to follow`);
+  if (!fits(pat, it.tag)) throw new OpError(`${it.tag} falls outside its pattern`);
+  if (teaches(project, it)) throw new OpError(`${it.tag} teaches its pattern: its words stay as they read`);
+  it.descByTag = "worked";
+  followTag(project, it);
+}
+/**
+ * The manual ones among those given following their patterns again at once (v0.9 E629, 12:01: the plant grid's
+ * right-click on a selection), each where its layout has a pattern its tag fits, the plants that teach left as they
+ * are; counting those that follow. One undo (the caller's).
+ */
+export function followAgainAll(project: Project, ids: string[]): number {
+  let n = 0;
+  for (const it of project.plant) {
+    if (!ids.includes(it.id) || it.module || it.descByTag || !it.description) continue;
+    const pat = patternOf(project, it.tag);
+    if (!pat || pat.from === it.id || !fits(pat, it.tag)) continue;
+    it.descByTag = "worked";
+    followTag(project, it);
+    if (it.descByTag) n++;
+  }
+  return n;
+}
+
 /** A worked-out description kept: black from now on, still following its tag. */
 export function keepDescription(project: Project, id: string): void {
   const it = plantById(project, id);

@@ -12,7 +12,7 @@
   import type { PlantItem } from "../../core/model";
   import { plantLabel } from "../../core/model";
   import { PANEL_GROUP, PLANT_COLS, addFromEmpty, cellOf, copyRows, meantWord, optionsOf, pasteRows, rowsOfPlant, setCell, termSets, type PCol, type PRow } from "../../core/plantgrid";
-  import { keepDescription } from "../../core/descfromtag";
+  import { fits, followAgainAll, keepDescription, patternOf } from "../../core/descfromtag";
   import { aType } from "../../core/points";
   import type { RawRow } from "../../core/review";
   import { gridFootKeys } from "../keys";
@@ -124,6 +124,28 @@
       if (editor.apply((p) => setCell(p, r, col, value))) return `${r.plant}:${col === "point" ? value.trim() || (r.point ?? "") : (r.point ?? "")}`;
     } else if (col === "description" && was.worked) editor.apply((p) => keepDescription(p, r.plant));
   }
+  /**
+   * The right-click's own (v0.9 E629, 12:01): the manual descriptions picked following their patterns again at once, each
+   * where its layout has a pattern its tag fits, the plants that teach left as they are. One undo.
+   */
+  function menuItems(pick: GPick) {
+    const ids = [...new Set(pick.rows.map((x) => prow(x.row)?.plant).filter((x): x is string => !!x))];
+    const can = editor.project.plant.filter((p) => ids.includes(p.id) && !p.module && !p.descByTag && !!p.description).filter((p) => {
+      const pat = patternOf(editor.project, p.tag);
+      return !!pat && pat.from !== p.id && fits(pat, p.tag);
+    });
+    if (!can.length) return [];
+    return [
+      {
+        label: "Follow their patterns again",
+        title: `The manual descriptions picked (${can.length}) inferred from their patterns again, the plants that teach left as they are. One undo`,
+        run: () => {
+          let n = 0;
+          if (editor.apply((p) => void (n = followAgainAll(p, can.map((x) => x.id))))) editor.flash(`${n} follow${n === 1 ? "s" : ""} ${n === 1 ? "its pattern" : "their patterns"} again`);
+        },
+      },
+    ];
+  }
   /** Several cells set at once, each its own value (a replace, a fill, a clear: v0.9 E509, E504, E528): one undo. */
   function onsetmany(sets: { row: GRow; col: string; value: string }[]) {
     editor.apply((p) => {
@@ -194,6 +216,7 @@
   undo={() => editor.undo()}
   redo={() => editor.redo()}
   {onsetmany}
+  {menuItems}
 >
   {#snippet aside()}
     {#if fly && flyPlant && flyPoint}
