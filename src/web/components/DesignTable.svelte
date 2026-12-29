@@ -140,7 +140,7 @@
                       {#if pt}
                         {@const left = stepsLeft(editor.project, p, pt)}
                         {@const sf = setUpFlag(editor.findings, p.id, pt.name)}
-                        {@const mk = setUpMark(left.names, sf)}
+                        {@const mk = setUpMark(left.names, sf, `${plantLabel(p)} ${pt.name}`)}
                         {@const ed = expectationDot(editor.project, p, pt, editor.findings)}
                         {@const id = interlockDot(editor.project, p, pt, editor.findings)}
                         <button class="ib" class:open={pointPicked && editor.pointTab === "setup"} title="Set up{mk ? `\n${mk.said}` : ""}" onclick={(e) => openPoint(e, p.id, pt.name, "setup")}><Icon name="setup" size={14} />{#if mk}<span class="d {mk.level}">{mk.text}</span>{/if}</button>

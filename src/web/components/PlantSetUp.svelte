@@ -2,7 +2,8 @@
   import { wiredOn } from "../../core/network";
   import SystemPick from "./SystemPick.svelte";
   import DescFromTag from "./DescFromTag.svelte";
-  import { patternOf } from "../../core/descfromtag";
+  import { stepHint } from "../descstep";
+  import { descGaps } from "../../core/descfromtag";
   import MarkTile from "./MarkTile.svelte";
   /**
    * A plant's set-up as steps (v0.8 E348, after E346's point), in its *Set up* fly-out and *New plant*'s: *Device*, *Tag*,
@@ -118,8 +119,10 @@
       answer: plant.tag || plant.prefix || undefined,
       flag: flagFor(/\btag/i),
     },
-    // Its description after its tag (v0.9 E296, P20): worked out from it where its shape has a pattern.
-    { key: "desc", label: "Description", hint: patternOf(editor.project, plant.tag) ? "worked out from its tag; typed, it's yours" : "typed: the first teaches its tag's shape", answer: plant.description ? `${plant.description}${plant.descByTag === "worked" ? " (worked out)" : ""}` : undefined },
+    // Its description after its tag (v0.9 E296, P20): inferred from it where its shape has a pattern, its hint saying
+    // what its description is (v0.9 E620: *inferred*, the board's word in place of *worked out*).
+    // Set with a description, but not while a code's still to answer (v0.9 E614), its dot's hover a line a code.
+    { key: "desc", label: "Description", hint: stepHint(editor.project, plant), answer: plant.description ? `${plant.description}${plant.descByTag === "worked" ? " (inferred)" : ""}` : undefined, todo: !plant.description || descGaps(editor.project, plant).length > 0, todoSaid: descGaps(editor.project, plant).length ? ["Still to set:", ...descGaps(editor.project, plant)].join("\n") : undefined },
     { key: "system", label: "System", hint: "set by its tag's family where one matches", answer: plant.system || (has("system", false) ? "No system" : undefined), auto: autoSystem && !!plant.system },
     { key: "connects", label: "Connects by", hint: "Hardwired, Comms, or both", answer: has("connects", !!plant.connects) ? CONNECTS.find((c) => c.value === (plant.connects ?? "hardwired"))?.label : undefined },
     ...(comms
@@ -134,7 +137,8 @@
   ]);
   const steps: StepDef[] = $derived.by(() => {
     const todo: string[] = plantTodo(plant);
-    return drawnSteps.map((s) => (s.key === "start" ? s : { ...s, ...(todo.includes(s.key) ? { answer: undefined, auto: false } : {}), clear: () => clear(s.key) }));
+    // The Description step's eraser is beside its description's own buttons, not in its head (v0.9 E601, 10:33).
+    return drawnSteps.map((s) => (s.key === "start" ? s : { ...s, ...(todo.includes(s.key) ? { answer: undefined, auto: false } : {}), ...(s.key === "desc" ? {} : { clear: () => clear(s.key) }) }));
   });
   /** A network set by itself (v0.8 E348): comms, and only one network its protocol could be on. */
   $effect(() => {

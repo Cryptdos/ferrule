@@ -10,8 +10,8 @@
     what: string;
     /** Its whole description on hover, where it's cut short (v0.9 E318). */
     whatTitle?: string;
-    /** Its words worked out and not yet kept (a description from its tag, v0.9 E296): grey italic. */
-    whatWorked?: boolean;
+    /** What its words are, right of them (a plant's description, v0.9 E620 and E614): a small pill. */
+    whatState?: { text: string; kind: string; title: string };
     mark?: Mark;
     /** Its page is open. */
     picked: boolean;
@@ -279,7 +279,12 @@
             <!-- Its tag on one line, its words under it, and its third cell (v0.8 E348); Check's mark at its right. -->
             <span class="tag">{r.tag}{#if r.note}<span class="off" title={r.note.title}>{r.note.text}</span>{/if}</span>
             {#if r.mark}<span class="dot {r.mark.level}" title={r.mark.said}>{r.mark.text}</span>{/if}
-            <span class="what" class:worked={r.whatWorked} title={r.whatWorked ? `${r.whatTitle ?? ""}: worked out from its tag, not yet kept` : (r.whatTitle ?? "")}>{r.what || "–"}</span>
+            {#if r.whatState}
+              <!-- Its description's state right of its words (v0.9 E620, E614, as on the board): its words cut short, never the pill. -->
+              <span class="what hasstate"><span class="wtext" title={r.whatTitle ?? ""}>{r.what || "–"}</span><span class="dstate {r.whatState.kind}" title={r.whatState.title}>{r.whatState.text}</span></span>
+            {:else}
+              <span class="what" title={r.whatTitle ?? ""}>{r.what || "–"}</span>
+            {/if}
             <span class="third">{@render third?.(r)}</span>
           </div>
         {/each}
@@ -291,10 +296,47 @@
 </div>
 
 <style>
-  /* Worked out from its tag, not yet kept (v0.9 E296, 18:56). */
-  .what.worked {
-    font-style: italic;
-    color: var(--text-3);
+  /* Its words and their state (v0.9 E620, as on the board): the words cut short, the pill whole at their right. */
+  .what.hasstate {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .what.hasstate .wtext {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .dstate {
+    flex: none;
+    font-size: 10px;
+    font-style: normal;
+    line-height: 14px;
+    padding: 0 6px;
+    border: 1px solid var(--line-strong);
+    border-radius: 7px;
+    color: var(--text-2);
+  }
+  .dstate.inferred {
+    color: var(--good);
+    border-color: var(--good);
+  }
+  /* The plant that drives its pattern stands out (10:50): the AO badge's colours, bold. */
+  .dstate.teaches {
+    color: var(--violet);
+    border-color: var(--violet);
+    background: var(--violet-bg);
+    font-weight: 600;
+  }
+  .dstate.manual {
+    color: var(--text);
+    border-color: var(--text);
+  }
+  .dstate.toreview,
+  .dstate.toset {
+    color: var(--warn);
+    border-color: var(--warn);
   }
   .grow {
     flex: 1;

@@ -84,7 +84,8 @@
   - **PR 1:** E602's poles, last set or placed for each isolator function, kept with the project (`poles`; the list's draft of 07:4x, ruled 01:03; found at the build, §6).
   - **PR 2:** E611's role `fe`.
   - **PR 3:** a power point's voltage, held in its `signal`.
-  - **PR 7:** a pattern keyed by its layout, with its *from* and a reading to review; `descByTag`'s *kept* is no longer made.
+  - **PR 7:** a pattern keyed by its layout, with its *from* and a reading to review.
+  - **PR 8** (found at the build, §6): a cleared *Description* step kept as still to set (`todo`'s `desc`, E601), and `descByTag`'s *kept* no longer made (E619).
   - **PR 9:** a device's interfaces and kind, an interface's *upstream*, *KNX TP*, and equipment of three kinds.
   - **PR 10:** what a thing's plugged into, the site's uplinks, unit loads, a set's ranges and wiring, which ports can be bridged, and chains and rings (`design-network.md` §9).
 
@@ -491,6 +492,20 @@ Calls: none.
 - **PR 7 to PR 8:** the Description step as 0.9.160 drew it can't teach a pattern between the two (E628 took the first description's teaching away; the step's *Teach … from this description* comes with E600 in PR 8). Nothing is published between them.
 - **PR 7, the examples:** their patterns, learned by themselves till now, go (CP-01's 17, CP-02's 17, DB-01's 4, BMS-01's 7; KS-01 had none), and no plant followed one, so nothing on a sheet moves.
 - **PR 7, the FCU test set:** `design-descgen.md` §8's set is a test (`v09x15fcuset.test.ts`), 4,000 and more FCUs in two layouts, taught from FCU-01-N-001-SA-TT and an FCU-20-N-01-…-SA-TT, every code found on their tags given: every row inferred reads exactly as its pattern makes it and as worked out apart from it, the one outside its pattern isn't followed, no code is left to answer, and the edges read whole.
+- **PR 8, the format** (the plan's §2 had *kept* go with PR 7's move): E619, which stops making it, is PR 8's, and E601 keeps a cleared step in the file (`todo`'s `desc`), so the format moves in PR 8 too, once, to 137, in E601's commit, E619's line joining it.
+- **PR 7's entries built across PRs 7 and 8:** E620, E623, E628, E630 and E622 each have their step's part in PR 8, a commit of its own named *(2 of 2)*: the words and states (E620), the review's band (E623), the offer to teach (E628), the line saying why a tag's outside (E630), Fill's line and a reading's footnote (E622). They're ticked in PR 8. E618's *qualifier*, E612's one fixed part and E613's *segment* come into the step with E610's slots.
+- **E620, PR 8:** a plant's state shows on its row in Equipment's list only where its shape has a pattern or a reading to review, where the generator's at work; a one-off's words show alone, as before, so every typed row isn't *manual*. Its words are plain whatever its state (E619).
+- **E616, PR 8:** its tag's band holds its chips and their line; the tag is typed in the *Tag* step before it, as Ferrule has it, so the board's tag box isn't brought in, and that band is never blue.
+- **E617, PR 8:** the Set up fly-out took every Esc first, so the box's own went nowhere: a box that takes its Esc says so (`data-own-esc`), the description's while it's typed over, and keeps it; elsewhere Esc closes the fly-out as before. Failed first in a browser: the box showed with the focus on the page's body.
+- **E600, PR 8:** its fail first was taken on *instead*: a description typed in a new order, on a shape with a pattern, was offered nothing, and the eraser was live on a plant that doesn't teach. The rename of 0.9.160's finding (an ending renamed) keeps its tag's shape since E631, and a new layout is offered E628's teaching.
+- **E610, PR 8:** the board's last draft (09:44) stands over the entry's *To look at* (08:38): a fixed part read by its value isn't a box in the editor; its link's *By its meaning* gives it words, which are then edited in its codes (*Family*).
+- **E614 over E615, PR 8:** a part its tag hasn't leaves no gap (10:45), so E615's dashed gap in its own colour isn't drawn.
+- **E625, PR 8:** its example (*FCU-04-N-001, FCU-04-N-001-SA-TT and FCU-04-N-001-RA-TT would all read …*) came before E630; with E630 a tag with a part such a reading doesn't read falls outside it, so the warning says how many fall outside, and the FCU and its SA-TT read alike.
+- **E629, PR 8:** *All n manual … follow it again →* is *Fill* (`fillFromPattern`), as on the board.
+- **E598, PR 8:** KS-01's U1-8 is drawn on sheets 1 and 5, its page's line *drawn on sheets 1, 5*.
+- **E599, PR 8:** the Devices window's *Not set: …* is made by the same mark, so it's a line a field too, its device named first.
+- **PR 8, not ported** (the board's own): its plant list, its counts by state, its FCU test set button, its undo and its local storage.
+- **Found in PR 8, for you:** a point's *Signal* step reads *only a a voltage to the plant's* where its kind is *A voltage to the plant* (`PointSetUp.svelte`: the step's hint puts *a* before the kind's own name, which has its own). No entry of this build has it, so it's left as it is; seen retaking the README's Design picture.
 
 ## 7. What follows
 

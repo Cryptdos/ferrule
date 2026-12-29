@@ -286,7 +286,7 @@
   function netMark(n: (typeof nets)[number]): Mark | undefined {
     const left = netLeft(n);
     const f = netFlag(n.id);
-    return markOf(left.length, left.length ? [leftSaid(left)] : [], f ? { level: f.level, said: f.said } : undefined);
+    return markOf(left.length, left.length ? [leftSaid(left, n.name)] : [], f ? { level: f.level, said: f.said } : undefined);
   }
   /** Network equipment's mark (v0.9 E326), as a part's in Parts: *1*, amber, with no device yet; Check's finding in its colour. */
   function equipMark(q: PlantItem): Mark | undefined {

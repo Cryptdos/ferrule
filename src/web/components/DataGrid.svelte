@@ -5,8 +5,6 @@
     text: string;
     /** Repeated from the row above's thing (a plant's tag on its later rows): grey. */
     grey?: boolean;
-    /** Worked out and not yet kept (a description from its tag, v0.9 E296): grey italic. */
-    worked?: boolean;
     /** Bold (a plant's tag on its first row). */
     strong?: boolean;
     /** What stands in for a value it hasn't got, faint: where a thing with no tag is (the Table's *Tag*, v0.9 E466). */
@@ -1151,7 +1149,6 @@
                     class:found={foundSet.has(`${l.i}:${ci}`) && canReplace(l.r, c.key)}
                     class:foundfaint={foundSet.has(`${l.i}:${ci}`) && !canReplace(l.r, c.key)}
                     class:grey={cell.grey}
-                    class:worked={cell.worked}
                     class:strong={cell.strong}
                     class:faint={cell.faint}
                     class:wrong={!!cell.wrong}
@@ -1437,11 +1434,6 @@
     color: var(--text-3);
     font-style: italic;
     opacity: 0.8;
-  }
-  /* Worked out and not yet kept (v0.9 E296). */
-  td.cell.worked {
-    font-style: italic;
-    color: var(--text-3);
   }
   td.cell.inrange {
     background: var(--picked);

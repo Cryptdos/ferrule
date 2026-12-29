@@ -9,6 +9,7 @@ import { ioTypeOf, kindBySignal, kindOf } from "../core/iotype";
 import { VOLTAGE_FORMS, type IoPoint, type PlantItem, type Project } from "../core/model";
 import { pointVoltage } from "../core/voltage";
 import { plantLabel } from "../core/ops";
+import { descGaps } from "../core/descfromtag";
 import { plantTodo, pointTodo, type PlantStep } from "../core/steps";
 import { isOutputForm, pointRef } from "../core/points";
 import { type Flag, leftSaid, type Mark, markOf, plantFlags } from "./checkdots";
@@ -56,6 +57,7 @@ export function stepsLeft(project: Project, plant: PlantItem, point: IoPoint): {
 const STEP_LABELS: Record<PlantStep, string> = {
   device: "Device",
   tag: "Tag",
+  desc: "Description",
   system: "System",
   connects: "Connects by",
   protocol: "Protocol",
@@ -76,14 +78,16 @@ export function itemMarks(project: Project, findings: Finding[]): Map<string, Ma
     left.set(id, { n: was.n + n, said: [...was.said, said] });
   };
   for (const p of project.plant) {
-    // Its own steps cleared to come back to (v0.9 E132), a module's too.
-    const todo = plantTodo(p);
-    if (todo.length) add(p.id, todo.length, `${plantLabel(p)}: ${leftSaid(todo.map((k) => STEP_LABELS[k]))}`);
+    // Its own steps cleared to come back to (v0.9 E132), a module's too; its *Description* while a code's still to answer
+    // (v0.9 E614).
+    const todo: string[] = plantTodo(p).map((k) => STEP_LABELS[k]);
+    if (!p.module && !todo.includes("Description") && descGaps(project, p).length) todo.push("Description");
+    if (todo.length) add(p.id, todo.length, leftSaid(todo, plantLabel(p)));
     if (p.module) continue;
     for (const q of p.points ?? []) {
       const s = stepsLeft(project, p, q);
       if (!s.left) continue;
-      const said = `${plantLabel(p)} ${q.name}: ${leftSaid(s.names)}`;
+      const said = leftSaid(s.names, `${plantLabel(p)} ${q.name}`);
       add(p.id, s.left, said);
       if (q.channel) add(q.channel.module, s.left, said);
     }
@@ -100,7 +104,7 @@ export function itemMarks(project: Project, findings: Finding[]): Map<string, Ma
 /** A channel's mark (v0.9 E131): the steps left on the point it has, and Check's findings on either. */
 export function channelMark(project: Project, on: { plant: PlantItem; point: IoPoint } | undefined, flag?: { level: Flag; said: string }): Mark | undefined {
   const s = on && !on.plant.module ? stepsLeft(project, on.plant, on.point) : undefined;
-  return markOf(s?.left ?? 0, s?.left ? [`${plantLabel(on!.plant)} ${on!.point.name}: ${leftSaid(s.names)}`] : [], flag);
+  return markOf(s?.left ?? 0, s?.left ? [leftSaid(s.names, `${plantLabel(on!.plant)} ${on!.point.name}`)] : [], flag);
 }
 
 function dot(n: number, fs: Finding[], what: string): Dot {

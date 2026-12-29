@@ -36,6 +36,12 @@
   const point = $derived(plant && pick.point ? plant.points?.find((q) => q.name === pick.point) : undefined);
   /** What of it isn't on a sheet yet (v0.9 E221), as *To draw* has it. */
   const left = $derived(plant ? notDrawn(editor.project, plant) : "");
+  /**
+   * Where it's drawn (v0.9 E598, as drafted): its views in drawing order, and a view a sheet, for its head's *Go to it on
+   * the drawing* (Parts' page's icon, v0.9 E474) and, drawn on more than one sheet, its line's sheet numbers.
+   */
+  const views = $derived(plant ? viewsOf(editor.project, plant.id) : []);
+  const drawnAt = $derived([...new Map(views.map((v) => [v.page.number, v] as const)).values()]);
   const systems = $derived(editor.project.systems ?? []);
 
   /**
@@ -132,9 +138,11 @@
         <span class="pt-tile"><Icon name="plant" size={18} /></span>
         <div class="pt-ptitle">
           <strong class="pt-tag">{plantLabel(plant)}</strong>
-          <span class="pt-sub">{said}{#if plant && left} · <span class="nd">{left}</span> <button class="link" onclick={placeIt} title="Draft's To draw, to place its view on a sheet">Place it in Draft →</button>{/if}{#if onNet} · <button class="link" onclick={() => editor.goToNetwork(plant.id, onNet)} title="Design's Network view on its network, its row picked">Go to network →</button>{/if}</span>
+          <span class="pt-sub">{said}{#if drawnAt.length > 1} · drawn on sheets {#each drawnAt as v, i (v.page.id)}{i ? ", " : ""}<button class="link sheetno" onclick={() => editor.goTo(v.el.id)} title="Go to it on sheet {v.page.number}">{v.page.number}</button>{/each}{/if}{#if plant && left} · <span class="nd">{left}</span> <button class="link" onclick={placeIt} title="Draft's To draw, to place its view on a sheet">Place it in Draft →</button>{/if}{#if onNet} · <button class="link" onclick={() => editor.goToNetwork(plant.id, onNet)} title="Design's Network view on its network, its row picked">Go to network →</button>{/if}</span>
         </div>
         <span class="grow"></span>
+        <!-- ↗ straight to it where it's drawn (v0.9 E598, as Parts' page's, v0.9 E474): its first view; greyed, not drawn. -->
+        <button class="icon" aria-label="Go to it on the drawing" title={views.length ? "Go to it on the drawing" : "Not drawn: Place it in Draft →, on its line"} disabled={!views.length} onclick={() => views[0] && editor.goTo(views[0].el.id)}><Icon name="goTo" /></button>
         <button class="icon" class:active={setUp} onclick={() => ((setUpFor = setUp ? "" : plant.id), point && (editor.designPick = { plant: [plant.id] }))} title="Set up: its tag, description, system and the rest (its device is the Device card's)"><Icon name="setup" /></button>
         <button class="icon" class:active={termsOpen} onclick={() => foot?.toggle()} title="Terminals: open its table at the page's foot"><Icon name="terminals" /></button>
         <span class="menu" use:dismiss={{ isOpen: () => menu, close: () => (menu = false) }}>

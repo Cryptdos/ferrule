@@ -12,10 +12,11 @@
  *   place, so *N* third means *North* without meaning it everywhere.
  * - **A new code asks once:** worked out, it shows as a gap (*S?*: nothing's guessed, no table built in, v0.9 E613);
  *   answered, it's known from then on.
- * - **A tag with fewer parts than its pattern needs** leaves the gap blank, marked for you to type it.
+ * - **A tag with fewer parts than its pattern needs** reads whole without them (v0.9 E614: nothing to set).
  *
- * The file keeps each plant's finished description as text, as before, and whether it follows its tag
- * (`descByTag`: *worked*, shown grey until it's kept, or *kept*); each tag shape its pattern (`project.tagPatterns`).
+ * The file keeps each plant's finished description as text, as before, and whether it follows its tag (`descByTag`:
+ * *worked*, inferred and set as it reads, v0.9 E619: *kept* is no longer made); each tag shape its pattern
+ * (`project.tagPatterns`).
  */
 import type { DescSeg, PlantItem, Project, TagPattern } from "./model";
 import { OpError } from "./ops";
@@ -330,9 +331,9 @@ export function fits(pattern: TagPattern, tag: string): boolean {
 }
 
 /**
- * A plant's description worked out from its tag where its shape has a pattern: grey till it's kept (`worked`), or still
- * `kept`. One that follows its tag with no pattern for its shape now keeps its text, plain; one whose tag falls outside its
- * pattern drops it, its words kept as its own (v0.9 E630).
+ * A plant's description inferred from its tag where its shape has a pattern (`worked`), set as it reads (v0.9 E619: grey
+ * till it was kept). One that follows its tag with no pattern for its shape now keeps its text, plain; one whose tag falls
+ * outside its pattern drops it, its words kept as its own (v0.9 E630).
  */
 export function followTag(project: Project, item: PlantItem): void {
   const p = patternOf(project, item.tag);
@@ -341,7 +342,7 @@ export function followTag(project: Project, item: PlantItem): void {
     return;
   }
   item.description = workOut(p, item.tag).text;
-  item.descByTag = item.descByTag === "kept" ? "kept" : "worked";
+  item.descByTag = "worked";
 }
 
 /** Every description that follows its tag of a shape, worked out again: a pattern changed updates each (one undo). */
@@ -433,18 +434,62 @@ export function relinkReview(project: Project, key: string, seg: number, to: "va
   if (!p.segs.some((x) => !("t" in x))) dropReview(project, key);
 }
 /**
- * A pattern saved (v0.9 E623): a pattern to review set as its shape's; the plant it was taught by rewritten as it makes
- * it, so it teaches; every description that follows its shape worked out again, and **every plant of its shape with no
+ * What *Save* takes from a pattern's editor, *Edit the pattern* or a reading to review (the board's `save` handler):
+ * **its words between its parts, by their place in it, its words alone** (v0.9 E626, as on the board, 10:20: the spaces
+ * round them are implied, put back as they were; emptied, one space is left where there was one, so the parts either
+ * side stay apart); and **a code's words, by its part and code** (`place|CODE`), every part read by its meaning a code
+ * with its words (v0.9 E610, as on the board, 09:44: its family's first part too, *FCU* reading *Fan Coil Unit*).
+ */
+export interface PatternEdits {
+  text?: Record<number, string>;
+  codes?: Record<string, string>;
+  /**
+   * A part's other codes set up front (v0.9 E621, as on the board): new codes with their words, and the codes found on
+   * its tags given theirs; codes taken off by their ✕ (`place|CODE`). A code's words emptied takes it off too, but one on
+   * the tag that taught it (its description says it) and its family's.
+   */
+  add?: { place: string; code: string; words: string }[];
+  drop?: string[];
+}
+/** Words typed for a pattern's piece, the spaces it had round them put back (v0.9 E626). */
+function spacedAs(was: string, words: string): string {
+  const lead = /^\s*/.exec(was)![0];
+  const trail = /\s*$/.exec(was)![0];
+  const core = words.trim();
+  return core ? lead + core + trail : lead || trail ? " " : "";
+}
+/**
+ * A pattern saved (v0.9 E623): a pattern to review set as its shape's, or the shape's pattern edited (v0.9 E610), its
+ * editor's changes with it; **the plant it was taught by rewritten as it makes it**, so it teaches: always once a reading
+ * is saved, and on an edit where it read so before (the board's: an edit had left the teacher's words behind); every
+ * description that follows its shape worked out again, and, once a reading's saved, **every plant of its shape with no
  * description inferred from it** (v0.9 E622). One undo (the caller's).
  */
-export function savePattern(project: Project, key: string): void {
-  if (!project.tagReview?.[key]) throw new OpError(`Nothing of ${shapeName(key)} to review`);
-  reviewSet(project, key);
-  const pat = project.tagPatterns![key]!;
+export function savePattern(project: Project, key: string, edits: PatternEdits = {}): void {
+  const reviewing = !!project.tagReview?.[key];
+  if (reviewing) reviewSet(project, key);
+  const pat = patternFor(project, key);
   const d = pat.from ? project.plant.find((x) => x.id === pat.from) : undefined;
-  if (d && !d.descByTag && d.description && shapeKey(d.tag) === key) d.description = workOut(pat, d.tag).text;
+  const driving = !!d && !d.descByTag && !!d.description && shapeKey(d.tag) === key && (reviewing || d.description === workOut(pat, d.tag).text);
+  const own = new Set((d ? (tagParts(d.tag) ?? []) : []).map((x) => `${x.place}|${x.text.toUpperCase()}`));
+  const give = (place: string, code: string, words: string) => (pat.words = { ...pat.words, [place]: { ...(pat.words[place] ?? {}), [code.toUpperCase()]: words.trim() } });
+  for (const x of edits.add ?? []) if (x.code.trim() && x.words.trim()) give(x.place, x.code.trim(), x.words);
+  const drop = new Set(edits.drop ?? []);
+  for (const [k, w] of Object.entries(edits.codes ?? {})) {
+    const [place, code] = k.split("|") as [string, string];
+    if (w.trim()) give(place, code, w);
+    else if (place !== "f0" && !own.has(k)) drop.add(k);
+  }
+  for (const k of drop) {
+    const [place, code] = k.split("|") as [string, string];
+    if (place === "f0" || own.has(k) || !pat.words[place]?.[code]) continue;
+    const { [code]: _gone, ...rest } = pat.words[place]!;
+    pat.words = { ...pat.words, [place]: rest };
+  }
+  pat.segs = pat.segs.map((s, i) => ("t" in s && edits.text?.[i] !== undefined ? { t: spacedAs(s.t, edits.text[i]!) } : s));
+  if (driving) d.description = workOut(pat, d.tag).text;
   refollow(project, key);
-  inferEmpty(project, key);
+  if (reviewing) inferEmpty(project, key);
 }
 
 /**
@@ -465,6 +510,31 @@ export function teaches(project: Project, item: PlantItem): boolean {
   return !!pat && pat.from === item.id && !item.descByTag && !!item.description && workOut(pat, item.tag).text === item.description;
 }
 
+/**
+ * What a plant's description is (v0.9 E620, as on the board's list, 09:47 to 11:39): *to review* where a pattern's read
+ * from it and not yet saved (E623); *teaches* where its words taught its pattern and read as it makes them; *inferred*
+ * where it follows its pattern (`worked` in the file, the board's word in place of *worked out*); *manual* where it's
+ * typed apart from it, its own; *none* with no description.
+ */
+export type DescState = "to review" | "teaches" | "inferred" | "manual" | "none";
+export function descState(project: Project, item: PlantItem): DescState {
+  if (reviewOf(project, item)) return "to review";
+  if (teaches(project, item)) return "teaches";
+  if (!item.description) return "none";
+  return item.descByTag ? "inferred" : "manual";
+}
+
+/**
+ * What an inferred description still lacks (v0.9 E614, as on the board, 10:46 to 10:50): only a code to answer, a line
+ * each (*S is new here: to answer*); it isn't set till they're answered. A part its tag hasn't is its tag's shape, not
+ * something to set: it reads whole without it.
+ */
+export function descGaps(project: Project, item: PlantItem): string[] {
+  const pat = item.descByTag ? patternOf(project, item.tag) : undefined;
+  if (!pat) return [];
+  return workOut(pat, item.tag).gaps.filter((g) => g.gap === "new").map((g) => `${g.code} is new here: to answer`);
+}
+
 /** A shape's pattern forgotten (v0.9 E620, as on the board): every description that followed it keeps its words, its own. */
 export function forgetPattern(project: Project, key: string): void {
   patternFor(project, key);
@@ -473,10 +543,44 @@ export function forgetPattern(project: Project, key: string): void {
   for (const x of project.plant) if (x.descByTag && shapeKey(x.tag) === key) delete x.descByTag;
 }
 
-/** A worked-out description kept: black from now on, still following its tag. */
-export function keepDescription(project: Project, id: string): void {
+/**
+ * An inferred description made manual (v0.9 E629, as on the board): its words, as they read, its own; its pattern leaves
+ * them alone. One undo (the caller's).
+ */
+export function makeManual(project: Project, id: string): void {
   const it = plantById(project, id);
-  if (it.descByTag === "worked") it.descByTag = "kept";
+  if (!it.descByTag) throw new OpError(`${it.tag}'s description is manual already`);
+  delete it.descByTag;
+}
+/**
+ * A manual description following its pattern again (v0.9 E629): its words inferred from it, in place of its own; never
+ * where its tag falls outside it (E630), nor on the plant that teaches it.
+ */
+export function followAgain(project: Project, id: string): void {
+  const it = plantById(project, id);
+  const pat = patternOf(project, it.tag);
+  if (!pat) throw new OpError(`${it.tag}'s shape has no pattern to follow`);
+  if (!fits(pat, it.tag)) throw new OpError(`${it.tag} falls outside its pattern`);
+  if (teaches(project, it)) throw new OpError(`${it.tag} teaches its pattern: its words stay as they read`);
+  it.descByTag = "worked";
+  followTag(project, it);
+}
+/**
+ * The manual ones among those given following their patterns again at once (v0.9 E629, 12:01: the plant grid's
+ * right-click on a selection), each where its layout has a pattern its tag fits, the plants that teach left as they
+ * are; counting those that follow. One undo (the caller's).
+ */
+export function followAgainAll(project: Project, ids: string[]): number {
+  let n = 0;
+  for (const it of project.plant) {
+    if (!ids.includes(it.id) || it.module || it.descByTag || !it.description) continue;
+    const pat = patternOf(project, it.tag);
+    if (!pat || pat.from === it.id || !fits(pat, it.tag)) continue;
+    it.descByTag = "worked";
+    followTag(project, it);
+    if (it.descByTag) n++;
+  }
+  return n;
 }
 
 /** A new code answered (*Read S as South from now on*): known at its place from then on, every description following. */

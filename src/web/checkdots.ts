@@ -78,8 +78,11 @@ export function setUpFlag(findings: Finding[], plant: string, point: string): { 
 /** A mark on a row, a card or a button: what's in it, its colour, and what its hover says. */
 export type Mark = { text: string; level: Flag; said: string };
 
-/** *2 still to set: Signal, Channel* (v0.9 E130). */
-export const leftSaid = (names: string[]): string => `${names.length} still to set: ${names.join(", ")}`;
+/**
+ * What's still to set, for a mark's hover (v0.9 E130): its first line naming what it's on and how many (*FCU-04-N-001-TT
+ * Value: 2 still to set*), then a line a step (v0.9 E599: they shared one line).
+ */
+export const leftSaid = (names: string[], who?: string): string => [`${who ? `${who}: ` : ""}${names.length} still to set`, ...names].join("\n");
 
 /**
  * The one mark wherever one sits (v0.9 E68, and by E131 on the lists' rows and the module cards too): the steps left to
@@ -96,8 +99,8 @@ export function markOf(left: number, lines: string[], flag?: { level: Flag; said
   };
 }
 
-/** A point's *Set up* button's mark (v0.9 E68): `names` the steps left, `flag` Check's on the point. */
-export const setUpMark = (names: string[], flag?: { level: Flag; said: string }): Mark | undefined => markOf(names.length, names.length ? [leftSaid(names)] : [], flag);
+/** A point's *Set up* button's mark (v0.9 E68): `names` the steps left, `flag` Check's on the point, `who` the point named. */
+export const setUpMark = (names: string[], flag?: { level: Flag; said: string }, who?: string): Mark | undefined => markOf(names.length, names.length ? [leftSaid(names, who)] : [], flag);
 
 /**
  * A finding's words cut to a row's room (v0.9 E63): its reason, after the point's own name (the words after the first

@@ -19,7 +19,8 @@ describe("v0.9 E130: a point's steps are counted in one place", () => {
     expect(set).toContain("pointSteps(editor.project, plant, point)");
     // A step that's optional by itself (v0.9 E627's *Measures*, in the IO type's group) stays optional.
     expect(set).toMatch(/set\.has\(s\.key\) && !\("optional" in s\) \? \{ todo: !set\.get\(s\.key\) \} : \{ optional: true \}/);
-    expect(src("PointFly.svelte")).toContain("setUpMark(steps.names, setUpFlag(editor.findings, plant.id, point.name))");
+    // The point named on its hover's first line since v0.9 E599.
+    expect(src("PointFly.svelte")).toContain("setUpMark(steps.names, setUpFlag(editor.findings, plant.id, point.name), `${plantLabel(plant)} ${point.name}`)");
     expect(src("DesignTable.svelte")).toContain('title="Set up{mk ? `\\n${mk.said}` : ""}"');
   });
   test("the keys counted are the keys the fly-out draws, Measures not one of them", () => {
@@ -37,11 +38,13 @@ describe("v0.9 E130: a point's steps are counted in one place", () => {
     const s = stepsLeft(p, item, q);
     expect(s.names).toContain("Signal");
     expect(s.names).toContain("Channel");
-    expect(setUpMark(s.names)?.said).toBe(`${s.left} still to set: ${s.names.join(", ")}`);
+    // A line a step since v0.9 E599.
+    expect(setUpMark(s.names)?.said).toBe([`${s.left} still to set`, ...s.names].join("\n"));
     expect(setUpMark(s.names)?.text).toBe(String(s.left));
   });
   test("every unset step carries the amber mark, open or folded", () => {
-    expect(src("Steps.svelte").match(/<span class="pt-dot warning" title="Still to set"><\/span>/g)?.length).toBe(2);
+    // Its hover what's still to set where the step says (a description's codes to answer, v0.9 E614).
+    expect(src("Steps.svelte").match(/<span class="pt-dot warning" title=\{s\.todoSaid \?\? "Still to set"\}><\/span>/g)?.length).toBe(2);
   });
 });
 
