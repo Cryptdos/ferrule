@@ -69,7 +69,8 @@ export function wireRows(project: Project, page: Page, seg: Segment): GridRow[] 
   add({ id: "core", category: c, label: "Core colour", value: !seg.colourSet ? AUTO : parts.main, editor: { kind: "colour", options: coreChoices(auto) }, why: field ? "A field wire takes no colour by itself; one set here by hand prints on its label. The panel's colour is carried through it" : "This leg's, between its two ends. Auto: what it's connected to gives (its supply's)", ...(seg.colourSet ? { from: "here" } : {}) });
   // A stripe over a colour set by hand (v0.6 E47); shown as none where there's no colour to stripe (mock-up 04).
   const noStripe = !seg.colourSet ? "Auto takes no stripe: pick a core colour by hand first" : !parts.main ? "No core colour to stripe: pick one first" : parts.main === "GnYe" ? "Green-yellow is one pick, and takes no stripe" : "";
-  if (noStripe) add({ id: "stripe", category: c, label: "Stripe", value: "", shown: "No stripe", editor: { kind: "read" }, why: noStripe });
+  // Greyed where it doesn't apply as the wire's set (v0.9 E606): its why on its hover and in the pane.
+  if (noStripe) add({ id: "stripe", category: c, label: "Stripe", value: "", shown: "No stripe", editor: { kind: "read" }, why: "Blue with a white stripe is Bu and Wh, printed Bu/Wh", off: noStripe });
   else add({ id: "stripe", category: c, label: "Stripe", value: parts.stripe, editor: { kind: "colour", options: stripeChoices() }, why: "Blue with a white stripe is Bu and Wh, printed Bu/Wh", ...(parts.stripe ? { from: "here" } : {}) });
   if (seg.colour && (!field || seg.colourSet)) {
     const usualColour = showsColourByDefault(project, page, seg);

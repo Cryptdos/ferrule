@@ -133,6 +133,12 @@ export interface GridRow {
   /** A value still to set before it's checked (*AC, DC or Either*, v0.9 E415): its label and hint in amber. */
   warn?: boolean;
   /**
+   * A row that doesn't apply as the thing's set (v0.9 E606, ruled 29 Dec 2026, 01:08): greyed, its label and value
+   * faint, its hover and the pane saying why (a wire's *Stripe* on green-yellow; an earth wire's number rows, E609). It
+   * takes no edit. A read-only row that does apply (a part's *Tag* from Renumber) isn't one.
+   */
+  off?: string;
+  /**
    * What Check says of it (v0.9 E468, ruled 16:56 and 16:59): a small dot by its name, amber for a warning, red for an
    * error, its why in the pane when the row's picked.
    */
@@ -280,6 +286,8 @@ export function copiedValue(r: GridRow): string {
  * of its choices, *Yes* or *No* for a tick; `null` where it takes nothing pasted, or the words don't fit (with why).
  */
 export function pastedValue(r: GridRow, text: string): { value: string } | { why: string } | null {
+  // A row that doesn't apply as it's set takes nothing pasted (v0.9 E606).
+  if (r.off) return null;
   const e = r.editor;
   const whole = text.replace(/\r/g, "").replace(/\n+$/, "");
   const first = (whole.split("\n")[0] ?? "").split("\t")[0]!.trim();

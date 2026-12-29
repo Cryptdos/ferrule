@@ -268,7 +268,10 @@
 
 {#snippet value(r: GridRow)}
   {@const e = r.editor}
-  {#if e.kind === "text"}
+  {#if r.off}
+    <!-- A row that doesn't apply as it's set (v0.9 E606) takes no edit: its value read, faint. -->
+    <span class="read">{r.shown ?? (e.kind === "tick" ? (r.value === "1" ? "Yes" : "No") : r.value)}</span>
+  {:else if e.kind === "text"}
     <input class="ed" type="text" value={r.mixed ? "" : r.value} placeholder={r.mixed ? "(mixed)" : (e.placeholder ?? "")} title={whole(r)} aria-label={r.label} oninput={e.tag ? asTag : undefined} onfocus={() => (picked = r.id)} onchange={(ev) => commit(r, ev.currentTarget.value)} />
   {:else if e.kind === "number"}
     <!-- Its unit inside its box (06:46): every editor fills its column to the same edge. -->
@@ -448,6 +451,7 @@
     class:holds={(r.editor.kind === "held" && !r.editor.wide) || r.editor.kind === "choices"}
     class:warn={r.warn}
     class:faint={fromElsewhere(r)}
+    class:off={!!r.off}
     class:lit={drop}
     role="row"
     tabindex="-1"
@@ -457,8 +461,8 @@
     ondragover={(e) => drop && ondragrow?.(r, e)}
     ondrop={(e) => drop && ondroprow?.(r, e)}
   >
-    <span class="label" role="rowheader" title={r.check ? `${r.label}: ${r.check.why}` : r.label}>{#if r.check}<span class="cdot" class:err={r.check.level === "error"} aria-label={r.check.level === "error" ? "Check finds an error" : "Check warns"}></span>{/if}{r.label}</span>
-    <span class="value" role="gridcell">{@render value(r)}</span>
+    <span class="label" role="rowheader" title={r.off ? `${r.label}: ${r.off}` : r.check ? `${r.label}: ${r.check.why}` : r.label}>{#if r.check}<span class="cdot" class:err={r.check.level === "error"} aria-label={r.check.level === "error" ? "Check finds an error" : "Check warns"}></span>{/if}{r.label}</span>
+    <span class="value" role="gridcell" title={r.off ?? undefined}>{@render value(r)}</span>
   </div>
   {#if r.editor.kind === "combo" && dropped === r.id}
     {@const list = picksOf(r)}
@@ -535,6 +539,8 @@
     {:else if pickedRow}
       <strong>{pickedRow.label}</strong>
       {#if pickedRow.why}<p>{pickedRow.why}</p>{/if}
+      <!-- A row that doesn't apply as it's set (v0.9 E606): why, under what it's for. -->
+      {#if pickedRow.off && pickedRow.off !== pickedRow.why}<p class="off">{pickedRow.off}</p>{/if}
       {#if pickedRow.check}<p class="cwhy" class:err={pickedRow.check.level === "error"}><span class="cdot" class:err={pickedRow.check.level === "error"}></span>{pickedRow.check.why}</p>{/if}
       <!-- Where it's set (v0.9 E437): from elsewhere, said; set here, said, with Reset where it can go back. -->
       {#if fromElsewhere(pickedRow)}<p class="from">From {pickedRow.from}</p>
@@ -1126,6 +1132,15 @@
   /* A setting from elsewhere (its device, its strip) reads faint (v0.9 E437). */
   .row.faint .value {
     opacity: 0.62;
+  }
+  /* A row that doesn't apply as it's set (v0.9 E606): its label and value faint, greyed. */
+  .row.off .label,
+  .row.off .value {
+    opacity: 0.42;
+  }
+  .why .off {
+    font-style: italic;
+    color: var(--text-3);
   }
   .why .from {
     display: flex;
