@@ -37,11 +37,16 @@ export interface TagPart {
   place: string;
   text: string;
 }
-/** A tag's parts by their places: its family's from the start (`f0`, `f1`…), its unit number, its ending. */
+/**
+ * A tag's parts by their places: its family's from the start (`f0`, `f1`…), its unit number, and its ending **a part each,
+ * counted from its end** (v0.9 E618, as on the board: one `end` before): its last `end` (*TT*), the one before it `end2`,
+ * its qualifier (*SA*), and so on, so *TT* alone lines up with *SA-TT*'s *TT*.
+ */
 export function tagParts(tag: string): TagPart[] | undefined {
   const s = tagShape(tag);
   if (!s) return undefined;
-  return [...s.family.split("-").map((t, k) => ({ place: `f${k}`, text: t })), { place: "unit", text: s.number }, ...(s.letters ? [{ place: "end", text: s.letters }] : [])];
+  const ends = s.letters ? s.letters.split("-") : [];
+  return [...s.family.split("-").map((t, k) => ({ place: `f${k}`, text: t })), { place: "unit", text: s.number }, ...ends.map((t, k) => ({ place: k === ends.length - 1 ? "end" : `end${ends.length - k}`, text: t }))];
 }
 /** A tag's shape's key: its family's first part and its ending (`FCU…TT`); none where it has no unit number. */
 export function shapeKey(tag: string): string | undefined {
@@ -53,10 +58,12 @@ export const shapeName = (key: string): string => {
   const [first, end] = key.split("…") as [string, string];
   return end ? `${first}-…-${end}` : `${first}-…`;
 };
-/** A place in words: *the third part*, *its unit*, *its ending*. */
+/** A place in words: *the third part*, *its unit*, *its ending*, *its qualifier* (v0.9 E618: an ending's parts before its last). */
 export function placeWords(place: string): string {
   if (place === "unit") return "its unit";
   if (place === "end") return "its ending";
+  const q = /^end(\d+)$/.exec(place);
+  if (q) return q[1] === "2" ? "its qualifier" : `its qualifier ${Number(q[1]) - 1}`;
   const n = Number(place.slice(1)) + 1;
   return `the ${["first", "second", "third", "fourth", "fifth", "sixth"][n - 1] ?? `${n}th`} part`;
 }

@@ -171,8 +171,10 @@ export const FORMAT = "ferrule";
  *     v0.9 E602).
  * 134: v0.9.x15 PR 2, a point's terminal's role *FE*, drawn only (`fe`, v0.9 E611).
  * 135: v0.9.x15 PR 3, a power point's voltage, held in its `signal` (v0.9 E611).
+ * 136: v0.9.x15 PR 7, a tag's pattern as the description generator reads it (v0.9 E597 to E634): an ending's parts each a
+ *     place, counted from its end (`end2`, v0.9 E618).
  */
-export const FORMAT_VERSION = 135;
+export const FORMAT_VERSION = 136;
 
 export type ParamValue = string | number | boolean;
 
@@ -1360,7 +1362,7 @@ export interface IoPoint {
 
 /**
  * A piece of a tag shape's description pattern (v0.9 E296): words, or a tag part by its place (`f0`, `f1`…, `unit`,
- * `end`), linked by its value (its noughts dropped where `trim0`) or by its meaning (its words by its code, `words`).
+ * `end`, an ending's parts before its last `end2`, `end3`…, v0.9 E618), linked by its value (its noughts dropped where `trim0`) or by its meaning (its words by its code, `words`).
  */
 export type DescSeg = { t: string } | { place: string; by: "value" | "meaning"; trim0?: true };
 /** A tag shape's description pattern (v0.9 E296): its pieces, and each place's codes' words (`words[place][code]`). */

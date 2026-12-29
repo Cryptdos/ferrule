@@ -623,7 +623,8 @@ function tagPatternsOf(v: unknown): Record<string, TagPattern> | undefined {
     const segs: DescSeg[] = arr(p.segs).flatMap((s): DescSeg[] => {
       if (!isObj(s)) return [];
       if (typeof s.t === "string") return [{ t: s.t }];
-      if (typeof s.place === "string" && /^(f\d+|unit|end)$/.test(s.place) && (s.by === "value" || s.by === "meaning")) return [{ place: s.place, by: s.by, ...(s.trim0 === true ? { trim0: true as const } : {}) }];
+      // An ending's parts each a place since v0.9 E618 (`end2`, `end3`…, counted from its end).
+      if (typeof s.place === "string" && /^(f\d+|unit|end\d*)$/.test(s.place) && (s.by === "value" || s.by === "meaning")) return [{ place: s.place, by: s.by, ...(s.trim0 === true ? { trim0: true as const } : {}) }];
       return [];
     });
     if (!segs.some((s) => !("t" in s))) continue;
