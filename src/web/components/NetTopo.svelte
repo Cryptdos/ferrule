@@ -25,17 +25,24 @@
     netRoom,
     netSiblings,
     netsOffBox,
+    onlyOnCanvas,
     plugOn,
+    settlePorts,
+    takeOff,
     topology,
     type Dragged,
     type DropAt,
     type PlugNode,
     type TopoNode,
   } from "../../core/nettopo";
-  import { givenTag, interfaceName, netName, offeredFor, portShown, protocolWords } from "../../core/network";
+  import { givenTag, interfaceName, netName, offeredFor, portShown, protocolWords, wiredOn } from "../../core/network";
   import { networkMembers } from "../../core/addresses";
-  import { addNetSet, setTags } from "../../core/runs";
-  import { equipmentIcon, equipmentLabel, portsText } from "../../core/equipment";
+  import { addNetSet, removeNetSet, setTags } from "../../core/runs";
+  import { deviceFits, equipmentIcon, equipmentLabel, portsText } from "../../core/equipment";
+  import { suitsKind } from "../../core/devices";
+  import { deletePlant, setDevices, updatePlant } from "../../core/ops";
+  import ContextMenu, { type MenuItem } from "./ContextMenu.svelte";
+  import { dismiss } from "../dismiss";
   import { controllerTag } from "../../core/modules";
   import { drag } from "./netdrag.svelte";
   import Icon from "./Icon.svelte";
@@ -46,6 +53,10 @@
     zoom = 1,
     onpick,
     onadded,
+    find = "",
+    flagged,
+    oninterfaces,
+    ondeletenet,
   }: {
     editor: Editor;
     /** The picked network's, box's, device's or set's id; `ctrl` the controller. */
@@ -54,6 +65,14 @@
     onpick: (q: { net?: string; of?: string; dev?: string; set?: string; ctrl?: boolean }) => void;
     /** Something new made by a +, picked as it's made. */
     onadded: (q: { net?: string; of?: string }) => void;
+    /** Words found in *To add* (v0.9 E648): what they're in lit on the concept too. */
+    find?: string;
+    /** Check's level on a card, by its id (v0.9 E648: the list's marks, on the cards). */
+    flagged?: (id: string) => "error" | "warning" | undefined;
+    /** A box's *Interfaces* (v0.9 E653): its interfaces in a window. */
+    oninterfaces?: (id: string) => void;
+    /** A network's corner ✕ (v0.9 E651): the network deleted. */
+    ondeletenet?: (id: string) => void;
   } = $props();
 
   const topo = $derived(topology(editor.project));
@@ -256,13 +275,86 @@
   let ulOpen = $state("");
   const deviceName = (it: PlantItem) => (it.device ? ((editor.project.devices ?? []).find((d) => d.id === it.device)?.name ?? "A device not in the project") : undefined);
   const ctrlName = $derived(ctrl?.description?.trim() || "Controller");
+  /** What's wired on a network: taken off on the drawing, so no ✕ (v0.9 E376). */
+  const wiredNow = $derived(wiredOn(editor.project));
+  /** Found in *To add* (v0.9 E648): lit on the concept, the controller by its tag, its description or *Controller*. */
+  const hit = (...words: string[]) => !!find.trim() && words.join(" ").toLowerCase().includes(find.trim().toLowerCase());
+
+  /**
+   * Network equipment edited on its card (v0.9 E651): its name in place, the same element made editable so the card
+   * keeps its shape and size, Enter keeping it and Esc going back, never left empty (v0.9 E290).
+   */
+  let naming = $state("");
+  let nameKey = $state(0);
+  const nameEl = (id: string) => root?.querySelector<HTMLElement>(`[data-nm="${CSS.escape(id)}"]`) ?? null;
+  async function startNaming(it: PlantItem) {
+    naming = it.id;
+    devMenu = "";
+    await tick();
+    const el = nameEl(it.id);
+    if (!el) return;
+    el.focus();
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    const sel = getSelection();
+    sel?.removeAllRanges();
+    sel?.addRange(r);
+  }
+  function nameKeys(e: KeyboardEvent) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      endNaming(true);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      endNaming(false);
+    }
+  }
+  function endNaming(keep: boolean) {
+    const id = naming;
+    if (!id) return;
+    const v = (nameEl(id)?.textContent ?? "").replace(/\s+/g, " ").trim();
+    naming = "";
+    nameKey++;
+    const it = editor.project.plant.find((x) => x.id === id);
+    if (!keep || !it || v === it.description || (!it.description && v === boxName(it))) return;
+    if (!v) return void editor.flash("Network equipment needs a description: Network names it by it");
+    editor.apply((p) => updatePlant(p, id, { description: v }));
+  }
+  /** Its device, a line under its name (v0.9 E651): the devices that suit it, its kind's (v0.9 E669), and *None*. */
+  let devMenu = $state("");
+  const eqDevices = $derived((editor.project.devices ?? []).filter((d) => suitsKind(d, "netEquipment")));
+  function setDevice(id: string, deviceId: string) {
+    devMenu = "";
+    // Given a device, it takes the device's interfaces (v0.9 E669); what's on a network it can't be on now comes off.
+    editor.apply((p) => {
+      setDevices(p, [`plant:${id}`], deviceId || null);
+      const said = settlePorts(p, id, true);
+      if (said) editor.flash(said);
+    });
+  }
+  /** Its right-click (v0.9 E651): rename it, take it off its network, delete it where it's on the network side alone. */
+  let ctx = $state<{ at: { x: number; y: number }; items: MenuItem[] } | null>(null);
+  function equipMenu(e: MouseEvent, it: PlantItem) {
+    e.preventDefault();
+    e.stopPropagation();
+    const on = it.network ? editor.project.networks?.find((x) => x.id === it.network) : undefined;
+    ctx = {
+      at: { x: e.clientX, y: e.clientY },
+      items: [
+        { label: "Rename", run: () => void startNaming(it) },
+        ...(on && !wiredNow.has(it.id) ? [{ label: `Take it off ${on.name}`, run: () => void editor.apply((p) => takeOff(p, it.id)) }] : []),
+        ...(onlyOnCanvas(editor.project, it.id) ? [{ label: "Delete", sep: true, run: () => void editor.apply((p) => deletePlant(p, it.id)) }] : []),
+      ],
+    };
+  }
   const ctrlTag = $derived(ctrl ? controllerTag(editor.project, ctrl) : "");
 </script>
 
-<svelte:window onkeydown={(e) => e.key === "Escape" && menu && ((menu = ""), (sub = ""))} onclick={() => ((menu = ""), (sub = ""))} />
 
 {#snippet plus(key: string, n: TopoNode)}
-  <span class="plusat">
+  <!-- Closes as every menu Ferrule draws does (v0.8 E304): a press outside it, Escape or a pick. -->
+  <span class="plusat" use:dismiss={{ isOpen: () => menu === key, close: () => ((menu = ""), (sub = "")) }}>
     <button class="plus" class:open={menu === key} title="Add here" aria-label="Add here" onclick={(e) => (e.stopPropagation(), toggle(key))}>+</button>
     {#if menu === key}
       <div class="menu" role="menu" tabindex="-1" onclick={(e) => e.stopPropagation()} onkeydown={() => {}}>
@@ -281,22 +373,38 @@
 {#snippet card(n: TopoNode)}
   {#if n.kind === "equip"}
     {@const at = { kind: "equip", id: n.item.id } as DropAt}
-    <!-- A box with interfaces (E661): its kind's icon, its name and tag, its device and its interfaces. -->
-    <div role="group" class="card equip" class:loose={n.loose} class:on={picked === n.item.id} class:drop={over === keyOf(at) && !refused} class:nodrop={over === keyOf(at) && !!refused}
-      draggable="true" ondragstart={(e) => dragStart(e, { kind: "item", id: n.item.id })} ondragend={dragEnd}
-      ondragover={(e) => dragOver(e, at)} ondragleave={() => dragLeave(at)} ondrop={(e) => drop(e, at)}>
-      <span class="kindico" title="{equipmentLabel(n.item.equipment!)}: its kind" aria-label="Its kind, {equipmentLabel(n.item.equipment!)}"><Icon name={equipmentIcon(n.item.equipment)} size={16} /></span>
-      <button class="head" onclick={() => onpick({ of: n.item.id })} title="Pick it">
-        <span class="txt"><strong>{netName(editor.project, n.item)}{#if givenTag(n.item) && givenTag(n.item) !== netName(editor.project, n.item)}<span class="tg">{` · ${givenTag(n.item)}`}</span>{/if}</strong></span>
-      </button>
+    <!-- A box with interfaces (E661), edited on its card (v0.9 E651): its kind's icon, its name in place, its device under
+         it, its interfaces opening in a window (v0.9 E653), its ✕ in its corner. -->
+    <div role="group" class="card equip" class:loose={n.loose} class:on={picked === n.item.id} class:hit={hit(named(n.item), equipmentLabel(n.item.equipment!))} class:drop={over === keyOf(at) && !refused} class:nodrop={over === keyOf(at) && !!refused}
+      draggable={naming !== n.item.id} ondragstart={(e) => dragStart(e, { kind: "item", id: n.item.id })} ondragend={dragEnd}
+      ondragover={(e) => dragOver(e, at)} ondragleave={() => dragLeave(at)} ondrop={(e) => drop(e, at)} oncontextmenu={(e) => equipMenu(e, n.item)}>
+      <span class="kindico" title="{equipmentLabel(n.item.equipment!)}: its kind, chosen as it's added" aria-label="Its kind, {equipmentLabel(n.item.equipment!)}"><Icon name={equipmentIcon(n.item.equipment)} size={16} /></span>
+      {#if n.item.network && !wiredNow.has(n.item.id)}
+        <button class="cardx" title="Take {boxName(n.item)} off its network, back to To add" aria-label="Take it off its network" onclick={(e) => (e.stopPropagation(), editor.apply((p) => takeOff(p, n.item.id)))}>✕</button>
+      {:else if !n.item.network && onlyOnCanvas(editor.project, n.item.id)}
+        <button class="cardx" title="Delete {boxName(n.item)}: it's on no sheet and in no panel" aria-label="Delete it" onclick={(e) => (e.stopPropagation(), editor.apply((p) => deletePlant(p, n.item.id)))}>✕</button>
+      {/if}
+      <div class="head eqhead" role="button" tabindex="0" onclick={() => naming !== n.item.id && (picked === n.item.id ? startNaming(n.item) : onpick({ of: n.item.id }))} ondblclick={() => naming !== n.item.id && startNaming(n.item)}
+        onkeydown={(e) => { if (naming !== n.item.id && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onpick({ of: n.item.id }); } }} title="Click to pick it; click its name again (or double-click) to rename it">
+        {#if flagged?.(n.item.id)}<span class="flag {flagged(n.item.id)}" title="Check has something on it"></span>{/if}
+        <span class="txt"><strong>{#key nameKey}<span class="nm" class:editing={naming === n.item.id} data-nm={n.item.id} contenteditable={naming === n.item.id ? "plaintext-only" : "false"} role={naming === n.item.id ? "textbox" : undefined} aria-label="Its description" tabindex="-1" onkeydown={nameKeys} onblur={() => endNaming(true)}>{netName(editor.project, n.item)}</span>{/key}{#if givenTag(n.item) && givenTag(n.item) !== netName(editor.project, n.item)}<span class="tg">{` · ${givenTag(n.item)}`}</span>{/if}</strong></span>
+      </div>
       <div class="eqsub">
-        <span class="devline" class:none={!n.item.device}>{deviceName(n.item) ?? "No device yet"}</span>
-        <button class="ifs" onclick={(e) => (e.stopPropagation(), onpick({ of: n.item.id }))} title="Its interfaces">Interfaces · {portsText(n.item)}</button>
+        <span class="devat" use:dismiss={{ isOpen: () => devMenu === n.item.id, close: () => (devMenu = "") }}>
+          <button class="devline" class:none={!n.item.device} onclick={(e) => (e.stopPropagation(), (devMenu = devMenu === n.item.id ? "" : n.item.id))} title="Its device: its make, model and size, read by the panel and the bill of materials">{deviceName(n.item) ?? "No device yet"}</button>
+          {#if devMenu === n.item.id}
+            <div class="menu devmenu" role="menu">
+              {#each eqDevices.filter((d) => d.id === n.item.device || deviceFits(d, n.item.equipment)) as d (d.id)}<button role="menuitemradio" aria-checked={n.item.device === d.id} class:cur={n.item.device === d.id} onclick={() => setDevice(n.item.id, d.id)}>{d.name}</button>{:else}<p class="nodev">No devices suit network equipment yet</p>{/each}
+              <button role="menuitemradio" aria-checked={!n.item.device} class="nonedev" onclick={() => setDevice(n.item.id, "")}>None</button>
+            </div>
+          {/if}
+        </span>
+        <button class="ifs" onclick={(e) => (e.stopPropagation(), oninterfaces?.(n.item.id))} title="Its interfaces, in a window">Interfaces · {portsText(n.item)}</button>
       </div>
       {@render plus(`eq:${n.item.id}`, n)}
     </div>
   {:else if n.kind === "controller"}
-    <div role="group" class="card ctrl" class:on={picked === "ctrl"} class:drop={over === "controller" && !refused} class:nodrop={over === "controller" && !!refused}
+    <div role="group" class="card ctrl" class:on={picked === "ctrl"} class:hit={hit(ctrlTag, ctrlName, "Controller")} class:drop={over === "controller" && !refused} class:nodrop={over === "controller" && !!refused}
       draggable="true" ondragstart={(e) => dragStart(e, { kind: "ctrl" })} ondragend={dragEnd}
       ondragover={(e) => dragOver(e, { kind: "controller" })} ondragleave={() => dragLeave({ kind: "controller" })} ondrop={(e) => drop(e, { kind: "controller" })}>
       <button class="head" onclick={() => onpick({ ctrl: true })} title="The controller: its interfaces and what's on each">
@@ -312,17 +420,18 @@
   {@const at = { kind: "equip", id: it.id } as DropAt}
   <span class="chipat">
     <!-- A device takes what's dropped on it where it has a port to spare (E677 B): a chain, plugged one into the next. -->
-    <button class="bkm" class:eq={!!it.equipment} class:on={picked === it.id} class:drop={over === keyOf(at) && !refused} class:nodrop={over === keyOf(at) && !!refused} draggable="true" ondragstart={(e) => dragStart(e, { kind: "item", id: it.id })} ondragend={dragEnd}
+    <button class="bkm" class:eq={!!it.equipment} class:on={picked === it.id} class:hit={hit(named(it))} class:drop={over === keyOf(at) && !refused} class:nodrop={over === keyOf(at) && !!refused} draggable="true" ondragstart={(e) => dragStart(e, { kind: "item", id: it.id })} ondragend={dragEnd}
       ondragover={(e) => dragOver(e, at)} ondragleave={() => dragLeave(at)} ondrop={(e) => drop(e, at)}
       onclick={() => (it.equipment ? onpick({ of: it.id }) : onpick({ dev: it.id, net: netId }))} title="{named(it)}: click to pick it, drag it to another network or box">
       {#if it.equipment}<Icon name={equipmentIcon(it.equipment)} size={16} />{/if}
       <span class="bt"><strong>{netName(editor.project, it)}</strong><small>{it.equipment ? portsText(it) : givenTag(it)}</small></span>
     </button>
+    {#if !wiredNow.has(it.id)}<button class="chipx" title="Take it off its network" aria-label="Take it off its network" onclick={(e) => (e.stopPropagation(), editor.apply((p) => takeOff(p, it.id)))}>✕</button>{/if}
   </span>
 {/snippet}
 
 {#snippet setchip(st: NetSet, netId: string)}
-  <span class="chipat"><button class="bkm set" class:on={picked === st.id} draggable="true" ondragstart={(e) => dragStart(e, { kind: "set", id: st.id, net: netId })} ondragend={dragEnd} onclick={() => onpick({ set: st.id, net: netId })} title="A set: click to pick it; drag it to plug it in elsewhere"><span class="bt"><strong>{st.count} × {st.device || "device"}</strong><small>{setTags(st)}</small></span></button></span>
+  <span class="chipat"><button class="bkm set" class:on={picked === st.id} class:hit={hit(st.device ?? "", setTags(st), st.description ?? "")} draggable="true" ondragstart={(e) => dragStart(e, { kind: "set", id: st.id, net: netId })} ondragend={dragEnd} onclick={() => onpick({ set: st.id, net: netId })} title="A set: click to pick it; drag it to plug it in elsewhere"><span class="bt"><strong>{st.count} × {st.device || "device"}</strong><small>{setTags(st)}</small></span></button><button class="chipx" title="Delete the set" aria-label="Delete the set" onclick={(e) => (e.stopPropagation(), editor.apply((p) => removeNetSet(p, netId, st.id)))}>✕</button></span>
 {/snippet}
 
 <!-- A counter for each kind of interface (E668), stacked, opening on hover or focus: the short one on top. -->
@@ -372,11 +481,14 @@
   {@const rootAt = { kind: "site", id: n.net.id } as DropAt}
   {@const lt = n.net.kind === "lan" ? lanTree(editor.project, n.net) : null}
   {@const boxes = n.kids.filter((k) => k.kind === "equip")}
-  <div role="group" class="bucket" data-net={n.net.id} class:lanb={!!lt} class:bus={n.net.kind === "bus"} class:on={picked === n.net.id}
+  <div role="group" class="bucket" data-net={n.net.id} class:lanb={!!lt} class:bus={n.net.kind === "bus"} class:on={picked === n.net.id} class:hit={hit(n.net.name, n.net.protocol ?? "")}
     class:drop={over === keyOf(at) && !refused} class:nodrop={over === keyOf(at) && !!refused}
     ondragover={(e) => dragOver(e, at)} ondragleave={() => dragLeave(at)} ondrop={(e) => drop(e, at)}>
-    <button class="bhead" onclick={() => onpick({ net: n.net.id })} title={n.net.sitsOn ? "Pick it" : "Pick it; drag it onto a network beside it to put it in its place"} draggable={!n.net.sitsOn} ondragstart={(e) => dragStart(e, { kind: "net", id: n.net.id })} ondragend={dragEnd}>
+    <!-- Its delete in its corner (v0.9 E651), shown as it's hovered. -->
+    {#if ondeletenet}<button class="cardx" title="Delete {n.net.name}" aria-label="Delete the network" onclick={(e) => (e.stopPropagation(), ondeletenet?.(n.net.id))}>✕</button>{/if}
+    <button class="bhead" onclick={() => onpick({ net: n.net.id })} title={n.net.sitsOn ? "Pick it: its properties" : "Pick it: its properties; drag it onto a network beside it to put it in its place"} draggable={!n.net.sitsOn} ondragstart={(e) => dragStart(e, { kind: "net", id: n.net.id })} ondragend={dragEnd}>
       <span class="badge" class:bus={n.net.kind === "bus"}>{n.net.kind === "lan" ? "LAN" : "Bus"}</span>
+      {#if flagged?.(n.net.id)}<span class="flag {flagged(n.net.id)}" title="Check has something on it"></span>{/if}
       <span class="txt"><strong>{n.net.name}</strong><small>{netMeta(n.net)}</small></span>
     </button>
     {#if lt}
@@ -427,6 +539,7 @@
 
 <!-- Outside the zoomed concept, so what's said beside the pointer is beside it at any zoom. -->
 {#if drag.what && rowAt}<span class="rowmark" style:left="{rowAt.x - 2}px" style:top="{rowAt.top}px" style:height="{rowAt.height}px" aria-hidden="true"></span>{/if}
+{#if ctx}<ContextMenu at={ctx.at} items={ctx.items} onclose={() => (ctx = null)} />{/if}
 {#if drag.what && refused}<p class="why" role="status" style:left="{pointer.x + 16}px" style:top="{pointer.y + 18}px">{refused}</p>{/if}
 <div class="topo" ondragovercapture={rowOver} ondropcapture={rowDrop} role="presentation" style:zoom style:padding="{PADY / (zoom || 1)}px {PADX / (zoom || 1)}px" use:centred bind:this={root}>
   <!-- The LAN the controller sits on, the networks off its boxes hung under them; any off no box at the top beside it. -->
@@ -1187,5 +1300,148 @@
     border-radius: 2px;
     background: var(--accent);
     pointer-events: none;
+  }
+  /* Its delete and its chips' ✕ (v0.9 E651), shown as they're hovered. */
+  .cardx {
+    position: absolute;
+    top: -9px;
+    right: -9px;
+    z-index: 5;
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 1px solid var(--line-strong);
+    border-radius: 50%;
+    background: var(--raised);
+    color: var(--error);
+    font-size: 11px;
+    line-height: 1;
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.12s;
+  }
+  .card:hover > .cardx,
+  .bucket:hover:not(:has(.bucket:hover)) > .cardx,
+  .cardx:focus-visible {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .cardx:hover,
+  .chipx:hover {
+    background: var(--error);
+    border-color: var(--error);
+    color: var(--on-accent);
+  }
+  .chipx {
+    position: absolute;
+    top: -7px;
+    right: -7px;
+    z-index: 5;
+    display: grid;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    border: 1px solid var(--line-strong);
+    border-radius: 50%;
+    background: var(--raised);
+    color: var(--error);
+    font-size: 9px;
+    line-height: 1;
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .chipat:hover > .chipx,
+  .chipx:focus-visible {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  /* Its name edited where it's shown (v0.9 E651), looking it at rest: a faint dashed line under it (v0.9 E596). */
+  .nm {
+    border-radius: 3px;
+    outline: 1px solid transparent;
+    outline-offset: 1px;
+    text-decoration-line: underline;
+    text-decoration-style: dashed;
+    text-decoration-color: var(--text-3);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+    cursor: text;
+  }
+  .eqhead:hover .nm:not(.editing) {
+    text-decoration-color: var(--accent);
+  }
+  .nm.editing {
+    text-decoration: none;
+    outline-color: var(--accent);
+    background: var(--raised);
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  .devat {
+    position: relative;
+  }
+  .eqsub .devline {
+    margin: 0;
+    max-width: 230px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text-2);
+    font-size: 11.5px;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+  }
+  .devline.none {
+    color: var(--accent);
+    text-decoration: underline dotted;
+  }
+  .devline:hover {
+    color: var(--accent);
+  }
+  .menu.devmenu {
+    top: 18px;
+    left: 0;
+    transform: none;
+    min-width: 230px;
+  }
+  .menu.devmenu .cur {
+    color: var(--accent);
+  }
+  .menu.devmenu .nonedev {
+    border-top: 1px solid var(--line);
+  }
+  .nodev {
+    margin: 0;
+    padding: 6px 10px;
+    color: var(--text-3);
+    font-size: 12px;
+  }
+  /* Found in To add (v0.9 E648): lit in a colour no network uses, ringed and glowing. */
+  .card.hit,
+  .bkm.hit,
+  .bucket.hit {
+    box-shadow:
+      0 0 0 3px var(--violet),
+      0 0 14px 2px color-mix(in srgb, var(--violet) 55%, transparent);
+  }
+  /* Check's mark on a card (v0.9 E648: the list's marks, on the cards). */
+  .flag {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    margin-top: 5px;
+    border-radius: 50%;
+    background: var(--warn);
+  }
+  .flag.error {
+    background: var(--error);
   }
 </style>

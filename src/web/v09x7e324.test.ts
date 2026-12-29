@@ -7,17 +7,19 @@ import { EQUIPMENT_KINDS, addEquipment } from "../core/equipment";
 const src = (f: string) => readFileSync(new URL(`components/${f}`, import.meta.url), "utf8");
 
 describe("E324: + Equipment ▾, a menu button", () => {
-  test("a menu button at the list's head, not a list box; its eight kinds in order", () => {
-    const v = src("NetworkView.svelte");
+  test("a menu button on To add, under its search (v0.9 E648; the list's head before), not a list box; its kinds in order", () => {
+    const v = src("NetAddWindow.svelte");
     expect(v).toContain('label="+ Equipment ▾"');
     expect(v).not.toContain('<option value="">+ Add equipment</option>');
+    expect(v.indexOf('type="search"')).toBeLessThan(v.indexOf('label="+ Equipment ▾"'));
     // Three kinds, each with its icon, since v0.9 E662 (eight before it).
     expect(v).toContain("items={EQUIPMENT_KINDS.map((k) => ({ key: k.value, label: k.label, icon: k.icon }))}");
     expect(EQUIPMENT_KINDS.map((k) => k.label)).toEqual(["Switch", "Converter", "Patch point"]);
   });
-  test("a kind picked adds one with a generic description (E290) and opens its set-up", () => {
-    const v = src("NetworkView.svelte");
-    expect(v).toContain("onpick={(k) => { let id = \"\"; editor.apply((p) => void (id = addEquipment(p, k as EquipmentKind).id)); if (id) ((equipPick = id), (setUp = true)); }}");
+  test("a kind picked adds one with a generic description (E290), on To add till it's dragged onto a network (v0.9 E648)", () => {
+    const v = src("NetAddWindow.svelte");
+    expect(v).toContain("onpick={(k) => addEq(k as EquipmentKind)} />");
+    expect(v).toContain("editor.apply((p) => void addEquipment(p, k));");
     const p = newProject("t");
     addEquipment(p, "gateway");
     addEquipment(p, "gateway");

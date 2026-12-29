@@ -61,12 +61,16 @@ describe("E290: led by the description", () => {
     expect(addEquipment(p, "gateway").description).toBe("Gateway 3");
     expect(addEquipment(p, "switch").description).toBe("Switch 1");
   });
-  test("the port picker by the item, grouped by device, its description first; Done greyed without one", async () => {
+  test("the box it leaves from by the item, grouped, its description first; never without a description", async () => {
     const { readFileSync } = await import("node:fs");
-    const v = readFileSync(new URL("../web/components/NetworkView.svelte", import.meta.url), "utf8");
-    // The box it leaves from since v0.9 E675 (E643's interfaces before it), grouped, each reading its description first.
-    expect(v).toContain("<optgroup label={gname}>{#each opts as o (o.value)}<option value={o.value}>{o.label}</option>{/each}</optgroup>");
-    expect(v).toContain('doneOff={q.description.trim() ? undefined : "Give it a description first: network equipment always has one"}');
-    expect(v).toContain("const eq = q.of ? eqById.get(q.of) : undefined;");
+    const props = readFileSync(new URL("../web/components/NetProps.svelte", import.meta.url), "utf8");
+    // The box it leaves from since v0.9 E675 (E643's interfaces before it), grouped, each reading its description first;
+    // a row of its Properties since v0.9 E652, whose select draws a group as the step's did.
+    expect(props).toContain('label: `${netName(project, it)} · ${Math.max(0, gs.length - used)} of ${gs.length} ${net.kind === "lan" ? "Ethernet" : "serial"} free`, group: it.module ? "Controller" : "Network equipment"');
+    expect(readFileSync(new URL("../web/components/PropGrid.svelte", import.meta.url), "utf8")).toContain("{#if g.name}<optgroup label={g.name}>");
+    // No Done to grey since v0.9 E651: an empty description is refused on its card and in its Properties.
+    expect(props).toContain('if (!value.trim()) throw new OpError("Network equipment needs a description: Network names it by it");');
+    const topo = readFileSync(new URL("../web/components/NetTopo.svelte", import.meta.url), "utf8");
+    expect(topo).toContain('if (!v) return void editor.flash("Network equipment needs a description: Network names it by it");');
   });
 });

@@ -125,9 +125,11 @@ describe("v0.9 E669: where it's seen", () => {
     expect(src).toContain("<DeviceInterfaces ports={dev.ports ?? []}");
   });
   test("the network side: its device's read only, with Open in Devices; its own kind's devices offered", () => {
-    const src = read("NetworkView.svelte");
-    expect(src).toContain("{#if takesDevicePorts(editor.project, q)}");
-    expect(src).toContain(">Open in Devices</button>");
-    expect(src).toContain("eqDevices.filter((d) => d.id === q.device || deviceFits(d, q.equipment))");
+    // In its Interfaces window (v0.9 E653), its device on its card (v0.9 E651) and in its Properties (v0.9 E652).
+    const grid = read("IfaceGrid.svelte");
+    expect(grid).toContain(">Open in Devices</button>");
+    expect(grid).toContain("{#if !(item && deviceOfItem(editor.project, item)?.ports?.length)}");
+    expect(read("NetProps.svelte")).toContain('shown: `${portsText(it) || "none yet"}${takesDevicePorts(project, it) ? " · its device\'s" : ""}`');
+    expect(read("NetTopo.svelte")).toContain("eqDevices.filter((d) => d.id === n.item.device || deviceFits(d, n.item.equipment))");
   });
 });

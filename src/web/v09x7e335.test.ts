@@ -17,11 +17,14 @@ describe("E335: one foot, Delete left and Done right", () => {
   test("a point's, a network's and a piece of equipment's Delete at the foot; none left in their bodies", () => {
     expect(src("PointFly.svelte").includes('done remove={{ label: "Delete point", run: remove }}')).toBe(true);
     expect(src("PointFly.svelte").includes('<div class="end">')).toBe(false);
-    const n = src("NetworkView.svelte");
-    expect(n.includes('remove={{ label: "Delete equipment"')).toBe(true);
-    expect(n.includes('remove={{ label: "Delete network"')).toBe(true);
-    expect(n.includes(">Delete equipment</button>")).toBe(false);
-    expect(n.includes(">Delete network</button>")).toBe(false);
+    // Network's set-ups went with v0.9 E651 and E652 (the board's): a network's deleted by its ✕ on the concept, asked
+    // first, its devices staying on no network; a piece of equipment by its card's, where it's on no sheet and in no panel.
+    expect(src("NetTopo.svelte")).toContain('{#if ondeletenet}<button class="cardx" title="Delete {n.net.name}" aria-label="Delete the network"');
+    expect(src("NetworkView.svelte")).toContain("if (n && confirm(`Delete ${n.name}? Its devices stay, on no network.`)) editor.apply((p) => deleteNetwork(p, n.id));");
+    for (const f of ["NetworkView.svelte", "NetTopo.svelte", "NetProps.svelte"]) {
+      expect(src(f).includes(">Delete equipment</button>")).toBe(false);
+      expect(src(f).includes(">Delete network</button>")).toBe(false);
+    }
   });
   test("every set-up fly-out has Done", () => {
     // Parts has no fly-out since v0.9 E473.

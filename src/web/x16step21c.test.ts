@@ -81,8 +81,9 @@ describe("E348: set-ups as steps", () => {
     for (const k of ['label: "Type"', 'label: "Channels"', 'label: "Address"', 'label: "Outputs"', 'label: "Point"', 'label: "Signal"', 'label: "Output"', 'label: "Max current"', 'label: "Terminals"'])
       expect(src("ControllerProps.svelte")).toContain(k);
     // *Addresses* is *Where it is* since v0.9 E678 (R58): the controller on it or not, nothing of addresses.
-    for (const k of ['label: "Protocol"', 'label: "Kind"', 'label: "Leaves from"', 'label: "Where it is"', 'label: "Return leg"']) expect(src("NetworkView.svelte")).toContain(k);
-    expect(src("NetworkView.svelte")).not.toContain('label: "Addresses"');
+    // A network's in its Properties since v0.9 E652 (the board's), rows of a property grid, not steps.
+    for (const k of ['label: "Protocol"', 'label: "Kind"', 'label: "Leaves from"', 'category: "Where it is"', 'label: "Return leg ends in the panel"']) expect(src("NetProps.svelte")).toContain(k);
+    for (const f of ["NetProps.svelte", "NetworkView.svelte"]) expect(src(f)).not.toContain('label: "Addresses"');
   });
   test("New plant: Start from's four cards; Done adds it, Throw away takes it out; the list leaves it out till then", () => {
     const sf = src("StartFrom.svelte");

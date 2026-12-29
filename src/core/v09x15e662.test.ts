@@ -40,10 +40,12 @@ describe("v0.9 E662: three kinds", () => {
     const p = newProject("t");
     expect(portKindsFor(addNetwork(p, "bus", "KNX"))).toEqual(["knx"]);
   });
-  test("+ Equipment ▾ offers the three, each with its icon; the kind's chips the same", () => {
-    const v = readFileSync(join(import.meta.dir, "../web/components/NetworkView.svelte"), "utf8");
-    expect(v).toContain("items={EQUIPMENT_KINDS.map((k) => ({ key: k.value, label: k.label, icon: k.icon }))}");
-    expect(v).toContain("<Icon name={kind.icon} size={14} /> {kind.label}</button>");
+  test("+ Equipment ▾ offers the three, each with its icon; its card shows its kind's", () => {
+    // On *To add* since v0.9 E648; its kind's chips went with its set-up (v0.9 E651): its card's icon says it.
+    const add = readFileSync(join(import.meta.dir, "../web/components/NetAddWindow.svelte"), "utf8");
+    expect(add).toContain("items={EQUIPMENT_KINDS.map((k) => ({ key: k.value, label: k.label, icon: k.icon }))}");
+    const topo = readFileSync(join(import.meta.dir, "../web/components/NetTopo.svelte"), "utf8");
+    expect(topo).toContain("<Icon name={equipmentIcon(n.item.equipment)} size={16} />");
     const m = readFileSync(join(import.meta.dir, "../web/components/MenuButton.svelte"), "utf8");
     expect(m).toContain('{#if it.icon}<span class="ico"><Icon name={it.icon} size={16} /></span>{/if}');
   });

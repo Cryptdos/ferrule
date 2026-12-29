@@ -9,6 +9,7 @@ describe("v0.9 E336: Show always shows what it picks", () => {
     expect(read("PlantList.svelte")).toMatch(/if \(it && !passes\(it\) && \(filter \|\| q\.trim\(\)\)\) \{\s*filter = "";\s*q = "";\s*editor\.flash\(`Filter cleared to show \$\{plantLabel\(it\)\}`\);/);
     expect(read("DevicesView.svelte")).toMatch(/if \(row && !rows\.includes\(row\) && \(filter \|\| q\.trim\(\)\)\) \{\s*filter = "";\s*q = "";\s*editor\.flash\(`Filter cleared to show/);
     expect(read("ControllerView.svelte")).toMatch(/if \(m && onlyCheck && !flags\.has\(m\.id\)\) \{\s*onlyCheck = false;\s*editor\.flash\(/);
-    expect(read("NetworkView.svelte")).toMatch(/if \(k && onlyCheck && hidden\) \{\s*onlyCheck = false;\s*editor\.flash\("Filter cleared to show it"\);/);
+    // Network has no list since v0.9 E648: Check's marks are on the concept's cards, nothing hidden to show.
+    expect(read("NetworkView.svelte")).not.toContain("onlyCheck");
   });
 });

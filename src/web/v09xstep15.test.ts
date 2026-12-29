@@ -7,21 +7,18 @@ import * as net from "../core/network";
 const view = readFileSync(join(import.meta.dir, "components/NetworkView.svelte"), "utf8");
 
 describe("v0.9 E51: Devices on it fits its rows", () => {
-  test("the card is sized by its rows, with a least height, not stretched to fill", () => {
-    expect(view).toContain('<div class="pt-card fits">');
-    expect(view).toMatch(/\.pt-card\.fits \{[^}]*flex: none;[^}]*min-height: 96px;/);
+  test("no Devices on it card (v0.9 E650): the picture takes the page's whole height", () => {
+    expect(view).not.toContain('<div class="pt-card fits">');
+    expect(view).toMatch(/\.picture \{\s*flex: 1 1 auto;\s*min-height: 0;/);
   });
 });
 
 describe("v0.9 E52: + Add equipment at the list's head", () => {
-  test("beside + Network in the list's head, not at its foot", () => {
-    const head = view.indexOf('<div class="acts">');
-    // + Equipment ▾, a menu button since v0.9 E324.
-    const add = view.indexOf('label="+ Equipment ▾"');
-    expect(head).toBeGreaterThan(0);
-    expect(add).toBeGreaterThan(head);
-    // Its heading folds since v0.9 E307, its arrow a mark of its own.
-    expect(add).toBeLessThan(view.indexOf(" Networks · {nets.length}"));
+  test("on To add, under its search (v0.9 E648: the list's head went with the list), not at a foot", () => {
+    const add = readFileSync(join(import.meta.dir, "components/NetAddWindow.svelte"), "utf8");
+    expect(add.indexOf('type="search"')).toBeGreaterThan(0);
+    expect(add.indexOf('label="+ Equipment ▾"')).toBeGreaterThan(add.indexOf('type="search"'));
+    expect(view).not.toContain('<div class="acts">');
     expect(view).not.toContain("+ Add equipment…");
   });
 });
@@ -60,30 +57,31 @@ describe("v0.9 E53: a network's kind offered by its protocol", () => {
     expect(net.addNetwork(p, "lan", "M-Bus").kind).toBe("bus");
   });
 
-  test("Kind offers both, asked first since v0.9 E309; the protocols are narrowed to it", () => {
+  test("its kind the one it's made as, off its box (a bus off serial, a LAN off Ethernet); the protocols are narrowed to it (v0.9 E652)", () => {
     expect(view).not.toContain('auto: kindsFor(net.protocol).length === 1');
-    expect(view).toContain('<button class="pt-chip" class:on={net.kind === "lan"}');
-    expect(view).toContain('<button class="pt-chip" class:on={net.kind === "bus"}');
-    expect(view).toContain("only={protocolsFor(net.kind)}");
+    const topo = readFileSync(join(import.meta.dir, "components/NetTopo.svelte"), "utf8");
+    expect(topo).toContain('{ label: "A bus off it", hint: `from a serial interface it has free (${r.serial})`');
+    const props = readFileSync(join(import.meta.dir, "components/NetProps.svelte"), "utf8");
+    expect(props).toContain("...PROTOCOLS.filter((p) => protocolsFor(net.kind).includes(p) || p === net.protocol)");
   });
 });
 
 describe("v0.9 E54: network equipment's ports edited in place (R49 turned round in part)", () => {
-  test("a Ports card under the diagram, its rows edited there: kind, name, Powers it, ✕ and Add", () => {
-    const card = view.indexOf('<div class="pt-card ports">');
-    expect(card).toBeGreaterThan(view.indexOf('<div class="picture">'));
-    const body = view.slice(card, view.indexOf("{#if net && !eqPick}", card));
-    for (const s of ['class="portrow"', "updateEquipmentPort(", "Powers it", "removeEquipmentPort(", "addEquipmentPorts(", "moveEquipmentPort("]) expect(body).toContain(s);
+  test("its interfaces in a window from its card (v0.9 E653), a data grid: kind, name, connector, Powers it, added at its foot", () => {
+    // The Ports card under the diagram went with v0.9 E650 and E653.
+    expect(view).not.toContain('<div class="pt-card ports">');
+    expect(view).toContain('<Modal title="Interfaces · {named(q)}" store="network-interfaces" width={720}');
+    const grid = readFileSync(join(import.meta.dir, "components/IfaceGrid.svelte"), "utf8");
+    for (const s of ["<DataGrid", "updateEquipmentPort(", '"Powers it"', "removeEquipmentPort(", "addEquipmentPorts(", "moveEquipmentPort("]) expect(grid).toContain(s);
     expect(view).not.toContain('<table class="plain">');
   });
 
-  test("no fly-out for them: the equipment's Set up holds its kind, device and description", () => {
-    const fly = view.slice(view.indexOf("{#if setUp && eqPick}"), view.indexOf("{:else if setUp && net}"));
-    // As steps since v0.9 E333: Kind, Device and Description, their bodies a snippet of their own.
-    const body = view.slice(view.indexOf("{#snippet eqBody"), view.indexOf("{#snippet netBody"));
-    expect(fly).toContain("<Steps steps={eqSteps} bind:open={eqOpen} body={eqBody} />");
-    for (const s of ["setEquipmentKind(", "setDevices(", 'aria-label="Description"']) expect(body).toContain(s);
-    for (const s of ['class="portrow"', "addEquipmentPorts(", "removeEquipmentPort("]) expect(fly + body).not.toContain(s);
+  test("no fly-out and no set-up of its own (v0.9 E651): its description and device on its card, the rest in its Properties", () => {
+    expect(view).not.toContain("{#if setUp && eqPick}");
+    expect(view).not.toContain("<Steps ");
+    const topo = readFileSync(join(import.meta.dir, "components/NetTopo.svelte"), "utf8");
+    for (const s of ["setDevices(", 'aria-label="Its description"']) expect(topo).toContain(s);
+    for (const s of ['class="portrow"', "addEquipmentPorts(", "removeEquipmentPort("]) expect(view + topo).not.toContain(s);
   });
 });
 

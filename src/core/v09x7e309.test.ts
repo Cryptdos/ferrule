@@ -22,12 +22,12 @@ describe("E309: the kind, then the protocols that run on it", () => {
     updateNetwork(p, n.id, { kind: "bus" });
     expect(n.protocol).toBe("Our own");
   });
-  test("the steps: Kind first, then Protocol, narrowed to the kind; the kind's change opens Protocol again", () => {
-    const v = readFileSync(new URL("../web/components/NetworkView.svelte", import.meta.url), "utf8");
-    expect(v.indexOf('{ key: "kind", label: "Kind"')).toBeLessThan(v.indexOf('{ key: "protocol", label: "Protocol"'));
+  test("its Properties: Kind first, then Protocol, narrowed to the kind (v0.9 E652: rows, the steps before)", () => {
+    const v = readFileSync(new URL("../web/components/NetProps.svelte", import.meta.url), "utf8");
+    expect(v.indexOf('{ id: "kind", category: "Network", label: "Kind"')).toBeLessThan(v.indexOf('id: "protocol", category: "Network", label: "Protocol"'));
     // *Leaves from* since v0.9 E675 (*Interface*, E643; *Port* before).
-    expect(v.indexOf('{ key: "protocol", label: "Protocol"')).toBeLessThan(v.indexOf('{ key: "port", label: "Leaves from"'));
-    expect(v).toContain('<ProtocolSelect value={net.protocol} only={protocolsFor(net.kind)}');
+    expect(v.indexOf('id: "protocol", category: "Network", label: "Protocol"')).toBeLessThan(v.indexOf('label: "Leaves from",'));
+    expect(v).toContain("...PROTOCOLS.filter((p) => protocolsFor(net.kind).includes(p) || p === net.protocol)");
     const s = readFileSync(new URL("../web/components/ProtocolSelect.svelte", import.meta.url), "utf8");
     expect(s).toContain("const offered = $derived(only ? PROTOCOLS.filter((p) => only.includes(p) || p === value) : PROTOCOLS);");
   });

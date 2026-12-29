@@ -46,11 +46,15 @@ describe("v0.9 E376: what the wiring puts on a network is on it in Design", () =
     expect(devicesOn(p, net(p, "Site LAN").id)).not.toContain(meter);
   });
 
-  test("Network's rows say from the drawing or in Design only; X9's note and its + are gone", () => {
+  test("Network says from the drawing or in Design only; X9's note and its + are gone", () => {
     const v = readFileSync("src/web/components/NetworkView.svelte", "utf8");
     expect(v).not.toContain("wired on it, not on it in Design");
     expect(v).not.toContain('class="put"');
-    expect(v).toContain('{m.by === "drawing" ? "from the drawing" : "in Design only"}');
+    // The cards under the diagram went with v0.9 E650: what's picked says it in its Properties, and only what's on it in
+    // Design only has a ✕ on the concept.
+    const props = readFileSync("src/web/components/NetProps.svelte", "utf8");
+    expect(props).toContain('shown: `${net.name} · ${wired ? "from the drawing" : "in Design only"}`');
+    expect(readFileSync("src/web/components/NetTopo.svelte", "utf8")).toContain('{#if !wiredNow.has(it.id)}<button class="chipx" title="Take it off its network"');
     expect(readFileSync("src/web/components/PlantSetUp.svelte", "utf8")).toContain("(from the drawing)");
   });
 });

@@ -13,6 +13,8 @@ describe("v0.9 E368", () => {
     expect(read("src/web/components/PlantPage.svelte")).toContain("editor.goToNetwork(plant.id, onNet)");
     const ed = read("src/web/editor.svelte.ts");
     expect(ed).toMatch(/goToNetwork\(plantId: string, netId: string\): void \{\s*this\.mode = "design";\s*this\.designView = "network";\s*this\.networkPick = netId;\s*this\.networkRow = plantId;/);
-    expect(read("src/web/components/NetworkView.svelte")).toContain('class:picked={!m.host && editor.networkRow === m.item.id}');
+    // To it on the concept since v0.9 E648 (its row on Devices on it before, gone with v0.9 E650), its properties opened.
+    expect(read("src/web/components/NetworkView.svelte")).toContain("if (editor.networkPick) pickOn({ dev, net: editor.networkPick });");
+    expect(read("src/web/components/NetTopo.svelte")).toContain('<button class="bkm" class:eq={!!it.equipment} class:on={picked === it.id}');
   });
 });

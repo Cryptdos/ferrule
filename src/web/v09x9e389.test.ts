@@ -16,7 +16,8 @@ describe("v0.9 E389: Parts' Devices goes; Equipment's head gets New device", () 
   });
   test("Equipment's head reads New system, New plant, New device", () => {
     expect(snippet("plantActions")).toContain("<button onclick={newPlantDevice}");
-    expect(view).toContain("<DesignView {editor} {plantActions} {partsActions} {controllerActions} {networkActions} />");
+    // Network's head went with its list (v0.9 E648): its *+ Equipment ▾* on *To add*.
+    expect(view).toContain("<DesignView {editor} {plantActions} {partsActions} {controllerActions} />");
     const list = src("PlantList.svelte");
     const head = list.slice(list.indexOf("{#snippet head()}"), list.indexOf("{/snippet}", list.indexOf("{#snippet head()}")));
     expect(head.indexOf(">New system</button>")).toBeLessThan(head.indexOf(">New plant</button>"));

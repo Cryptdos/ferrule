@@ -99,13 +99,13 @@ describe("E293: addresses", () => {
     expect(checkProject(project).some((f) => /no address yet/.test(f.message))).toBe(false);
   });
   test("LAN and Bus, and no *LAN, off a switch*", () => {
-    const view = readFileSync(new URL("../web/components/NetworkView.svelte", import.meta.url), "utf8");
-    // Chips in its Kind step since v0.8 E348.
-    // Picks that move the step on since v0.9 E319's sweep (P14).
-    // Through kindTo since v0.9 E321's ruling: its note where it's taken off a port.
-    expect(view).toContain('onclick={(e) => (kindTo(net.id, "lan"), stepPicked(e))}>LAN</button>');
-    expect(view).toContain('onclick={(e) => (kindTo(net.id, "bus"), stepPicked(e))}>Bus</button>');
-    expect(view).not.toContain("LAN, off a switch");
-    expect(readFileSync(new URL("../web/components/AddNetworkMenu.svelte", import.meta.url), "utf8")).not.toContain("off a switch");
+    const web = (f: string) => readFileSync(new URL(`../web/components/${f}`, import.meta.url), "utf8");
+    // Chips in its Kind step since v0.8 E348; since v0.9 E648 and E652 (the board's), a network's kind is the one it's made
+    // as, off its box on the concept, a bus or a LAN, and read in its Properties.
+    const topo = web("NetTopo.svelte");
+    expect(topo).toContain('addNetworkOff(p, from, "bus")');
+    expect(topo).toContain('addNetworkOff(p, from, "lan")');
+    expect(web("NetProps.svelte")).toContain('shown: net.kind === "lan" ? "LAN" : "Bus", editor: { kind: "read" }');
+    for (const f of ["NetworkView.svelte", "NetTopo.svelte", "NetProps.svelte", "NetAddWindow.svelte"]) expect(web(f)).not.toContain("off a switch");
   });
 });

@@ -31,9 +31,10 @@ describe("E326: the picked network stands out", () => {
     const view = src("components/NetworkView.svelte");
     // A piece of equipment picked (v0.8 E348): no network stands out; its own box does (v0.9 E69), and a click picks (E70).
     // By the item since v0.9 E290: its id, never its tag.
+    // The draft's, as the network sheet draws it (v0.9 E639's *Draft*).
     expect(view).toContain("<Prims prims={diagram.prims} pick={eqPick ? undefined : net?.id} pickOf={eqPick ? eqPick.id : undefined}");
-    // The picked row in its list (v0.8 E348): tinted, an accent edge.
-    expect(view).toMatch(/\.row\.picked \{\s*background: var\(--picked\);\s*box-shadow: inset 3px 0 0 var\(--accent\);/);
+    // The picked card on the concept (the list's row before v0.9 E648): an accent edge, ringed.
+    expect(src("components/NetTopo.svelte")).toMatch(/\.card\.on \{\s*border-color: var\(--accent\);\s*box-shadow: 0 0 0 2px var\(--picked\);/);
     const prims = src("components/Prims.svelte");
     expect(prims).toMatch(/\.hl \{\s*--prim-ink: var\(--accent\);/);
     // Nothing else draws with a pick.
@@ -49,16 +50,17 @@ describe("E326: the picked network stands out", () => {
 
 describe("E327, turned round by E348: a network's devices are a card under the picture", () => {
   const view = src("components/NetworkView.svelte");
-  test("Devices on it under the picture, on the page; no fold", () => {
+  test("no Devices on it under the picture (v0.9 E650): what's on a network is on the concept", () => {
     expect(view).not.toContain("devOpen");
     expect(view).not.toContain('class="dfoot"');
-    expect(view).toContain("<strong>Devices on it</strong>");
-    expect(view.indexOf('<div class="picture">')).toBeLessThan(view.indexOf("<strong>Devices on it</strong>"));
-    expect(view.indexOf("<strong>Devices on it</strong>")).toBeLessThan(view.indexOf('<table class="addr">'));
+    expect(view).not.toContain("<strong>Devices on it</strong>");
+    expect(view).not.toContain('<table class="addr">');
   });
-  test("Add set opens it in the table", () => {
-    // *+ Set*, the card's own action since v0.9 E321.
-    expect(view).toContain("editor.apply((p) => void (id = addNetSet(p, nid).id));\n    if (id) opened = [...opened, id];");
+  test("a set added from a network's + or dragged from To add, picked to set it up (v0.9 E648; *+ Set* went with the card, v0.9 E650)", () => {
+    const topo = src("components/NetTopo.svelte");
+    expect(topo).toContain('{ label: "A set", hint: "many of one kind, counted", run: () => act((p) => ({ set: addNetSet(p, n.net.id).id, net: n.net.id })) },');
+    expect(topo).toContain("if (on) onpick({ set: made, net: on.id });");
+    expect(src("components/NetAddWindow.svelte")).toContain('ondragstart={(e) => start(e, { kind: "newset" })}');
   });
 });
 
@@ -112,12 +114,11 @@ describe("E328: Put a device on it lists only what can go on that network", () =
     putOnNetwork(p, [loose.id], lan.id);
     expect(names(lan)).not.toContain("Comms, no ports drawn");
   });
-  test("the view offers only these, and no box with none; no (hardwired now)", () => {
-    const view = src("components/NetworkView.svelte");
-    expect(view).toContain("const candidates = $derived(net ? offeredFor(editor.project, net) : []);");
-    expect(view).not.toContain("hardwired now");
-    // A menu button at the card's right since v0.9 E321, greyed with none, its hover saying why.
-    expect(view).toContain('label="Put a device on it…"');
-    expect(view).toContain("disabled={!candidates.length}");
+  test("the concept offers only these, and no box with none; no (hardwired now)", () => {
+    // A network's + since v0.9 E648 (*Put a device on it…* went with its card, v0.9 E650): offered only where there's one.
+    const topo = src("components/NetTopo.svelte");
+    expect(topo).toContain("return offeredFor(editor.project, net).filter((x) => !on.has(x.id) && !x.equipment);");
+    expect(topo).toContain('...(candidates(n.net.id).length ? [{ label: "A device on it…", hint: "from the plant that can go on it", devices: n.net.id }] : []),');
+    for (const f of ["components/NetworkView.svelte", "components/NetTopo.svelte"]) expect(src(f)).not.toContain("hardwired now");
   });
 });

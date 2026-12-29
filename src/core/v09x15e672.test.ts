@@ -45,13 +45,15 @@ describe("v0.9 E672: names first, a tag once it's given", () => {
     const said = networkSideChecks(p, () => ({ serial: ["BACnet MS/TP"], busMax: 1 })).map((f) => f.message);
     expect(said).toEqual([`${net.name} is Modbus RTU, which Bus master (A1)'s serial port doesn't speak (BACnet MS/TP)`, `${net.name} has 2 devices; Bus master (A1)'s port takes 1`]);
   });
-  test("the grid's foot row takes a name; the card's table names first", () => {
+  test("the grid's foot row takes a name; the concept names first", () => {
     const grid = readFileSync(join(import.meta.dir, "../web/components/NetworkGrid.svelte"), "utf8");
     expect(grid).toContain('cols: { description: "a device\'s name", tag: "or its tag, once drafted" }');
     expect(grid).toContain('const it = addPlant(p, "", name);');
+    // The card's table, *Devices on it*, went with v0.9 E650: its devices are on the concept, named first.
     const view = readFileSync(join(import.meta.dir, "../web/components/NetworkView.svelte"), "utf8");
-    expect(view).toContain("<th>Name</th><th>Tag</th><th>Port</th>");
-    expect(view).toContain('<td class="name">{netName(editor.project, m.item)}');
+    expect(view).not.toContain("<th>Name</th><th>Tag</th><th>Port</th>");
+    const topo = readFileSync(join(import.meta.dir, "../web/components/NetTopo.svelte"), "utf8");
+    expect(topo).toContain('<span class="bt"><strong>{netName(editor.project, it)}</strong><small>{it.equipment ? portsText(it) : givenTag(it)}</small></span>');
     void networkData;
   });
 });

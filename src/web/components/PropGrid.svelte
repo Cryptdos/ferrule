@@ -38,6 +38,7 @@
     onreset,
     canReset,
     label = "Properties",
+    helpFloor = 0,
   }: {
     rows: GridRow[];
     /** What it's of, in a drop-down at its top (*Block 6 · Feed-through · X1*), to step to another picked. */
@@ -58,6 +59,11 @@
     ondroprow?: (r: GridRow, e: DragEvent) => void;
     /** A picture added from a file, or one taken off, on a pictures row (v0.9 E415). */
     onpicture?: (id: string, act: { add: File[] } | { remove: string }) => void;
+    /**
+     * The grid counted as at least this tall for its help's room (v0.9 E652): a window that grows to its few rows (the
+     * Network view's *Properties*) still has room for the why. 0, as everywhere else, keeps E496's third of the grid.
+     */
+    helpFloor?: number;
     /** A held row's editor, the caller's (v0.9 E414, E415): drawn in its value's place, or across it where it's wide. */
     held?: Snippet<[GridRow]>;
     /** A live number's each step as it's typed or scrolled (v0.9 E223, E414); its change when it's left comes as any row's. */
@@ -107,7 +113,7 @@
     ro.observe(gridEl);
     return () => ro.disconnect();
   });
-  const whyMost = $derived(helpMost(gridH));
+  const whyMost = $derived(helpMost(Math.max(gridH, helpFloor)));
   $effect(() => {
     void pickedRow?.why;
     void pickedRow?.value;

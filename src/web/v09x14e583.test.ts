@@ -14,8 +14,9 @@ describe("v0.9 E583: Expand all and Collapse all an icon, everywhere, the proper
     for (const f of all.filter((x) => x !== "FoldAllButton.svelte")) expect([f, /"Expand all" : "Collapse all"|"Collapse all" : "Expand all"/.test(comp(f))]).toEqual([f, false]);
     const using = all.filter((f) => comp(f).includes("<FoldAllButton "));
     for (const f of ["TableView.svelte", "NetworkView.svelte", "ChecksDialog.svelte", "ControllerView.svelte", "DesignList.svelte", "PlacePartsDialog.svelte", "PlaceViewsDialog.svelte", "SchedGrid.svelte", "ToDrawView.svelte", "PropGrid.svelte"]) expect(using).toContain(f);
-    // Two in the Network view: its grid's and its list's.
-    expect(comp("NetworkView.svelte").match(/<FoldAllButton /g)).toHaveLength(2);
+    // One in the Network view, its grid window's, and one on *To add* (its list's went with it, v0.9 E648).
+    expect(comp("NetworkView.svelte").match(/<FoldAllButton /g)).toHaveLength(1);
+    expect(comp("NetAddWindow.svelte").match(/<FoldAllButton /g)).toHaveLength(1);
   });
   test("doing what each did: Expand all where they're folded, Collapse all where one's open", () => {
     expect(comp("TableView.svelte")).toContain("<FoldAllButton expands={open.allFolded(keysShown)} onclick={() => open.all(keysShown, !open.allFolded(keysShown))} />");

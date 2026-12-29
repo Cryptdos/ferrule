@@ -11,15 +11,17 @@ describe("v0.9 E57: Design's views follow Equipment's pattern", () => {
     expect(s).not.toContain('title="Go to it on the drawing">Go to it</button>');
     expect(s).not.toContain('title="Its device as steps in the fly-out">Set up</button>');
   });
-  test("Network's diagram is a titled card", () => {
+  test("Network's picture has no card's head (v0.9 E640, turning P6 round for it): its count is in the page's head", () => {
     const s = src("NetworkView.svelte");
-    expect(s).toContain('<div class="pt-card diagram">');
-    // *Concept* while the concept's shown in its place (v0.9 E661).
-    expect(s).toContain('<strong>{concept ? "Concept" : "Diagram"}</strong>');
+    expect(s).not.toMatch(/<div class="pt-card diagram">\s*<div class="pt-head"/);
+    expect(s).not.toContain("<strong>Diagram</strong>");
+    expect(s).not.toContain('<strong>{concept ? "Concept" : "Diagram"}</strong>');
+    expect(s).toContain('<span class="netcount">{nets.length} {nets.length === 1 ? "network" : "networks"}</span>');
   });
   test("one list width across the views: Equipment's", () => {
     // The width a name, set where the bar is dragged (v0.9 E318).
     const w = "grid-template-columns: var(--design-list, 360px) minmax(0, 1fr);";
-    for (const f of ["DesignView.svelte", "ControllerView.svelte", "NetworkView.svelte"]) expect(src(f)).toContain(w);
+    // Network has no list since v0.9 E648.
+    for (const f of ["DesignView.svelte", "ControllerView.svelte"]) expect(src(f)).toContain(w);
   });
 });

@@ -19,7 +19,7 @@
   import NewPlant from "./NewPlant.svelte";
   import PartPage from "./PartPage.svelte";
 
-  let { editor, plantActions, partsActions, controllerActions, networkActions }: { editor: Editor; plantActions?: Snippet; partsActions?: Snippet; controllerActions?: Snippet; networkActions?: Snippet } = $props();
+  let { editor, plantActions, partsActions, controllerActions }: { editor: Editor; plantActions?: Snippet; partsActions?: Snippet; controllerActions?: Snippet } = $props();
 
   function backToCheck() {
     editor.checkBack = null;
@@ -96,7 +96,7 @@
   {#if editor.designView === "controller"}
     <div class="views one"><ControllerView {editor} actions={controllerActions} /></div>
   {:else if editor.designView === "network"}
-    <div class="views one"><NetworkView {editor} listActions={networkActions} /></div>
+    <div class="views one"><NetworkView {editor} /></div>
   {:else if editor.designView === "parts"}
     <div class="views equip parts">
       <div class="panel list"><DevicesView {editor} actions={partsActions} /></div>

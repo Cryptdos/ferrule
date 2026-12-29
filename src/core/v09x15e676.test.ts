@@ -44,7 +44,8 @@ describe("v0.9 E676: Design's list", () => {
     expect(page).toContain("{#if plant && plant.equipment}");
     expect(page).toContain('onclick={() => editor.goToEquipment(plant.id)} title="Design\'s Network view with it picked">Set it up in Network →</button>');
     expect(read("editor.svelte.ts")).toContain('this.designView = "network";\n    this.networkEquip = id;');
-    expect(read("components/NetworkView.svelte")).toContain("equipPick = id;\n      editor.networkEquip = \"\";");
+    // Picked on the concept, its properties opened (v0.9 E652).
+    expect(read("components/NetworkView.svelte")).toContain('editor.networkEquip = "";\n      pickOn({ of: id });');
   });
 });
 

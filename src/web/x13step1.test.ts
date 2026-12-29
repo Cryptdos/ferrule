@@ -85,19 +85,23 @@ describe("E304: a menu closes on a press away from it, Escape, or a pick", () =>
   });
   test("every menu Ferrule draws uses it, or closes on a press as the project row's does", () => {
     for (const f of ["MenuButton.svelte", "AddModuleMenu.svelte", "SheetTree.svelte", "PlantList.svelte"]) expect(src(`components/${f}`)).toContain("use:dismiss=");
-    // `+ Network ▾` is a MenuButton since v0.9 E382, so it closes as every menu button does.
-    expect(src("components/AddNetworkMenu.svelte")).toContain("<MenuButton ");
+    // `+ Network ▾` went with the Network view's list (v0.9 E648): a network's added off its box by the concept's `+`,
+    // whose menu, and a card's device menu, close as every menu does; `+ Equipment ▾` on *To add* is a MenuButton.
+    expect(src("components/NetTopo.svelte").match(/use:dismiss=/g)?.length).toBe(2);
+    expect(src("components/NetAddWindow.svelte")).toContain("<MenuButton");
     expect(src("components/Picker.svelte")).toMatch(/<svelte:window\s+onpointerdown=/);
   });
 });
 
 describe("E303: a set's box moves only by its handle", () => {
-  test("nothing of a set is dragged but by its handle: since E299 (v0.8.x13 step 12) a set is a row in the order, dragged by its handle since v0.9 E321", () => {
+  test("a set is dragged whole on the concept (v0.9 E648, the board's), its chip to plug it in elsewhere; no row nor handle (v0.9 E650)", () => {
     const v = src("components/NetworkView.svelte");
     expect(v).not.toMatch(/<(div|li|tr)[^>]*draggable/);
-    expect(v).toContain("ondragstart={(e) => { dragRow = skey;");
-    // Network equipment's ports (E324) move by their handle only.
-    expect(v).toMatch(/<span class="grip"[^>]*draggable="true"/);
+    expect(v).not.toContain("dragRow = skey");
+    expect(src("components/NetTopo.svelte")).toContain('<button class="bkm set" class:on={picked === st.id}');
+    // An interface moves up or down from its row's menu in its Interfaces window (v0.9 E653), with no handle.
+    expect(src("components/IfaceGrid.svelte")).toContain('label: "Move up"');
+    expect(src("components/IfaceGrid.svelte")).not.toContain('class="grip"');
   });
 });
 

@@ -101,22 +101,19 @@ describe("E321: a network's order set by dragging its rows on the card", () => {
 describe("E321: the card the one place, the fly-out Set up only", () => {
   const v = readFileSync(new URL("../web/components/NetworkView.svelte", import.meta.url), "utf8");
   const m = v.slice(v.indexOf("</script>"), v.indexOf("<style>"));
-  test("each row a handle and a ✕; a set's row its ✕; the two actions at the card's right", () => {
-    expect(m).toContain('<th class="gripcol" aria-label="Order"></th>');
-    expect(m).toContain('<th class="xcol" aria-label="Take off"></th>');
-    expect(m).toContain('{#if canOrder && !m.host}<span class="grip" role="button" tabindex="-1" title="Drag to reorder" draggable="true"');
-    expect(m).toContain('<button class="x" title="Take it off this network" onclick={() => editor.apply((p) => putOnNetwork(p, [m.item.id], ""))}>✕</button>');
-    expect(m).toContain('<td class="xcol"><button class="x" title="Remove the set"');
-    expect(m.indexOf("<strong>Devices on it</strong>")).toBeLessThan(m.indexOf('label="Put a device on it…"'));
-    expect(m.indexOf('label="Put a device on it…"')).toBeLessThan(m.indexOf(">+ Set</button>"));
+  test("the card went with v0.9 E650 (the board's): on the concept a device's chip has its ✕ where it's in Design only, a set's its ✕", () => {
+    expect(m).not.toContain("<strong>Devices on it</strong>");
+    expect(m).not.toContain('label="Put a device on it…"');
+    const topo = readFileSync(new URL("../web/components/NetTopo.svelte", import.meta.url), "utf8");
+    expect(topo).toContain('{#if !wiredNow.has(it.id)}<button class="chipx" title="Take it off its network"');
+    expect(topo).toContain('class="chipx" title="Delete the set" aria-label="Delete the set"');
   });
-  test("no tabs in its fly-out, and no second list of its devices or sets", () => {
-    expect(m).not.toContain("{#snippet tabs()}");
+  test("no fly-out, and no second list of its devices or sets: they're on the concept, set up in Properties (v0.9 E652)", () => {
+    expect(m).not.toContain("<Flyout");
     expect(m).not.toContain("Devices, in order");
     expect(m).not.toMatch(/<div class="(pt-)?sub">Sets<\/div>/);
     expect(m).not.toMatch(/\bmoveOnNetwork\(/);
     expect(m).not.toMatch(/\bmoveNetSet\(/);
-    // Not reached by the wiring: listed on the card.
-    expect(m).toContain('<div class="pt-sub">On it in Design, not reached by the wiring</div>');
+    expect(m).not.toContain("On it in Design, not reached by the wiring");
   });
 });
