@@ -30,7 +30,7 @@ import { EARTH_DIST, portLabel, portsMate, plantLabel, supplyMark } from "./mode
 import { benchOf, codeRects, contactKind, contactOperator, contactPole, isolatorAux, getSymbol, isBar, labelBlockRect, localGeometry, mainPoles, ratingBlockRect, requireSymbol, terminalNames } from "./symbols";
 import { markingSupply, numberingTerminal, railFedTests, supplyTerminals, withElementIndex } from "./conductors";
 import { wireTextHits } from "./wireroom";
-import { blockWays, earthConductors, isDataCable, isEarthBar, isFieldWire, isOnEarth, isScreenWire, routeOf } from "./wires";
+import { blockWays, earthWires, isDataCable, isEarthBar, isFieldWire, isOnEarth, isScreenWire, routeOf } from "./wires";
 import { deviceRows, rowLeft, rowNeedsDevice } from "./devicerows";
 import { displayTag, elementTexts, tagPrefix } from "./tags";
 import { elementLocked, keepsTag, numberingLocked } from "./locks";
@@ -1381,12 +1381,13 @@ function labelOverlaps(project: Project): Finding[] {
  */
 export function uncolouredWires(project: Project): Finding[] {
   const out: Finding[] = [];
-  const earth = earthConductors(project);
+  // Earth judged by the wire (v0.9 E609): an earth wire's *Auto* is green-yellow, so it has a colour by itself.
+  const earth = earthWires(project);
   const said = new Set<string>();
   for (const page of project.pages) {
     if (page.ga) continue;
     for (const s of page.segments) {
-      if (s.colour || said.has(s.conductor) || earth.has(s.conductor)) continue;
+      if (s.colour || said.has(s.conductor) || earth.has(s.id)) continue;
       if (isFieldWire(page, s) || isDataCable(project, page, s) || isScreenWire(page, s)) continue;
       const c = project.conductors.find((x) => x.id === s.conductor);
       if (!c) continue;

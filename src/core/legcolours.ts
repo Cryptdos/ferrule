@@ -34,7 +34,10 @@
 import type { Project, Segment } from "./model";
 import { isBar, poleMates, requireSymbol } from "./symbols";
 import { barColour, colourCode, supplyArrowColour } from "./wirecolours";
-import { isFieldWire } from "./wires";
+import { isEarthWire, isFieldWire } from "./wires";
+
+/** An earth wire's *Auto* colour (v0.9 E609): green-yellow, by itself, a functional earth's too (no pink, 08:42). */
+export const EARTH_AUTO = "GnYe";
 
 /** A block's or rail's id, or an Incoming supply's arrow as `<id>#<terminal>` (v0.8 E29): what gives a colour. */
 export const arrowBar = (id: string, terminal: string) => `${id}#${terminal}`;
@@ -53,6 +56,11 @@ interface ColourGraph {
   barAt: Map<string, string>;
   /** A field leg's two ends (v0.8 E43): it joins them, and isn't a leg itself. */
   fieldEnds: Map<string, [string, string]>;
+  /**
+   * The earth wires (v0.9 E609), panel legs with an earth at either of their own ends: each one's *Auto* is green-yellow
+   * by itself, and none passes its colour on, so the rest of its conductor keeps its own (a bonded 0 V stays white).
+   */
+  earth: Set<string>;
 }
 
 /** The project's legs and what joins them. */
@@ -82,6 +90,7 @@ function colourGraph(project: Project): ColourGraph {
   const given = new Map<string, string>();
   const barOf = new Map<string, string>();
   const legs = new Map<string, Segment>();
+  const earth = new Set<string>();
   const field: Segment[] = [];
   for (const page of project.pages) {
     const byId = new Map(page.elements.map((e) => [e.id, e]));
@@ -91,7 +100,10 @@ function colourGraph(project: Project): ColourGraph {
       if (isFieldWire(page, s)) {
         union(key(s.from[0], s.from[1]), key(s.to[0], s.to[1]));
         field.push(s);
-      } else legs.set(s.id, s);
+      } else {
+        legs.set(s.id, s);
+        if (isEarthWire(page, s)) earth.add(s.id);
+      }
       for (const [el, t] of [s.from, s.to]) {
         add(key(el, t));
         if (!wired.has(el)) wired.set(el, new Set());
@@ -142,7 +154,7 @@ function colourGraph(project: Project): ColourGraph {
   for (const [k, c] of given) givenAt.set(find(k), c);
   for (const [k, b] of barOf) barAt.set(find(k), b);
   const fieldEnds = new Map<string, [string, string]>(field.map((s) => [s.id, [find(key(s.from[0], s.from[1])), find(key(s.to[0], s.to[1]))]]));
-  return { legs, ends, legsAt, given: givenAt, barAt, fieldEnds };
+  return { legs, ends, legsAt, given: givenAt, barAt, fieldEnds, earth };
 }
 
 /** Where a fill or a search starts: legs, and blocks or rails. */
@@ -210,12 +222,18 @@ function fillPlan(g: ColourGraph, seed: ColourSeed, blank: Set<string>, opts: { 
     for (const id of region) {
       const s = g.legs.get(id)!;
       if (!fills(s)) continue;
+      // An earth wire is green-yellow by itself (v0.9 E609), whatever it's connected to.
+      if (g.earth.has(id)) {
+        take.push([s, EARTH_AUTO]);
+        continue;
+      }
       const cs = new Set<string>();
       for (const e of new Set(g.ends.get(id)!)) {
         const c = g.given.get(e);
         if (c) cs.add(c);
         for (const o of g.legsAt.get(e) ?? []) {
-          const oc = o === id ? "" : colourOf(g.legs.get(o)!);
+          // An earth wire passes no colour on (v0.9 E609): the rest of its conductor keeps its own.
+          const oc = o === id || g.earth.has(o) ? "" : colourOf(g.legs.get(o)!);
           if (oc) cs.add(oc);
         }
       }

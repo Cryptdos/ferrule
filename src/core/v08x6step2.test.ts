@@ -90,6 +90,8 @@ describe("E118: -- A stays, and says why", () => {
   test("where amps are known, no why: on KS-01, sheet 7's transformer, which has no device, and sheet 5's analogue outputs (E126) say it", () => {
     expect(L.supplies.filter((x) => x.why).map((x) => [x.name, x.why])).toEqual([
       ["TX-7-13", NO_VOLTS_GIVES],
+      // Sheet 45's bonded transformer (v0.9 E609's case), with no device either.
+      ["TX-45-16", NO_VOLTS_GIVES],
       ["A5-6:IO7 (5-31)", NO_VOLTS_GIVES],
       ["Damper actuator Feedback (M5-34)", NO_VOLTS_GIVES],
       // Sheet 33's analogue outputs (v0.8 E341's cases): the module's IO6 and the sensors, the same.
@@ -109,6 +111,7 @@ describe("E118: -- A stays, and says why", () => {
     ]);
     // What those analogue outputs feed (the actuator's Control, IO8) says it too; every other load's amps are known.
     // Sheet 33's inputs those feed (IO1 to IO5, and the valve's Control from IO6) the same, and sheet 35's IO1 to IO3.
-    expect(L.loads.filter((l) => l.why).map((l) => l.name).sort()).toEqual(["A33-7:IO1", "A33-7:IO2", "A33-7:IO3", "A33-7:IO4", "A33-7:IO5", "A35-6:IO1", "A35-6:IO2", "A35-6:IO3", "A5-6:IO8 (5-31)", "Damper actuator Control (M5-34)", "Valve actuator Control (M33-43)"]);
+    // Sheet 45's lamp on the bonded transformer (v0.9 E609's case), on what that transformer gives.
+    expect(L.loads.filter((l) => l.why).map((l) => l.name).sort()).toEqual(["A33-7:IO1", "A33-7:IO2", "A33-7:IO3", "A33-7:IO4", "A33-7:IO5", "A35-6:IO1", "A35-6:IO2", "A35-6:IO3", "A5-6:IO8 (5-31)", "Damper actuator Control (M5-34)", "P45-16", "Valve actuator Control (M33-43)"]);
   });
 });

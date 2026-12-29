@@ -162,15 +162,30 @@ function normaliseParams(symbol: string, params: Record<string, ParamValue>): Re
 }
 
 /**
- * The main poles a new isolator of a function takes (v0.8 E369): as the last of that function in the project (its
- * sheets in order), or 2 the first time. `except` leaves one part out, the one being changed.
+ * The main poles a new isolator of a function takes (v0.8 E369; v0.9 E602, ruled 29 Dec 2026, 01:03): the poles last
+ * set or placed for that function, kept with the project as they're set (`poles`), whatever the order of its sheets;
+ * 2 the first time. Before E602 it read the last of the function in the sheets' order, so a part set to one pole
+ * before a two-pole drawn after it left the next coming two-pole.
  */
-export function newPoles(project: Project, fn: string, except?: string): number {
-  let last = 0;
-  for (const pg of project.pages)
-    for (const e of pg.elements)
-      if (e.symbol === "isolator" && e.id !== except && String(e.params.function ?? "isolator") === fn) last = typeof e.params.poles === "number" ? e.params.poles : 3;
-  return last || 2;
+export function newPoles(project: Project, fn: string): number {
+  return project.poles?.[fn] ?? 2;
+}
+
+/** An isolator placed, or its poles or function set: its poles kept for its function (v0.9 E602). */
+function rememberPoles(project: Project, el: Element): void {
+  if (el.symbol !== "isolator" || typeof el.params.poles !== "number") return;
+  project.poles = { ...project.poles, [String(el.params.function ?? "isolator")]: el.params.poles };
+}
+
+/**
+ * The settings a part held to place is placed with (v0.9 E602): its symbol's own, with what's held over them, tidied as
+ * placing tidies them, and a new isolator's poles those it'll take (`newPoles`). The preview is made from them too, so
+ * it shows what goes down.
+ */
+export function placingParams(project: Project, symbol: string, params: Record<string, ParamValue>): Record<string, ParamValue> {
+  const out: Record<string, ParamValue> = { ...defaultParams(symbol), ...params };
+  if (symbol === "isolator" && params.poles === undefined) out.poles = newPoles(project, String(out.function ?? "isolator"));
+  return normaliseParams(symbol, out);
 }
 
 /** Whether a wire ends on a part (on its own sheet). */
@@ -215,6 +230,8 @@ export function addElement(
     el.params.n = 1 + Math.max(0, ...page.elements.filter((e) => e.symbol === "callout").map((e) => Number(e.params.n) || 0));
   }
   page.elements.push(el);
+  // An isolator placed: its poles kept for its function, for the next (v0.9 E602).
+  rememberPoles(project, el);
   snapToBlock(page, el);
   if (page.boundaryY !== null) updateZones(page);
   return el;
@@ -483,6 +500,8 @@ export function updateElement(project: Project, pageId: string, id: string, patc
   // As it was, to carry its wires to the terminals now in the same places (v0.8 E366).
   const before: Element | null = patch.params ? { ...el, params: { ...el.params } } : null;
   if (patch.params) el.params = normaliseParams(el.symbol, { ...el.params, ...patch.params });
+  // An isolator's poles or function set: its poles kept for its function, for the next (v0.9 E602).
+  if (patch.params && ("poles" in patch.params || "function" in patch.params)) rememberPoles(project, el);
   // What a socket outlet allows for goes with its rating till it's typed (v0.9 E219).
   if (patch.params && before && isSocket(el)) Object.assign(el.params, socketFollows(before, el, patch.params));
   if (patch.params) pickedSupply(project, el);

@@ -2,7 +2,7 @@
 import { describe, expect, test } from "bun:test";
 import { newProject } from "./model";
 import { addElement, connect, setWireColour, splitSegment } from "./ops";
-import { earthConductors, isScreenWire, numberedSegments, routeOf } from "./wires";
+import { earthConductors, earthWires, isScreenWire, numberedSegments, routeOf } from "./wires";
 import { textUnits } from "./geometry";
 import { CAP_HEIGHT } from "./textwidth";
 
@@ -60,29 +60,32 @@ describe("wire numbers", () => {
     connect(p, pg, [j.id, "j"], [c.id, "A1"]);
     const segs = page.segments.filter((s) => s.conductor === legAt(p, c.id, "A1").conductor);
     expect(segs.length).toBeGreaterThanOrEqual(3);
-    const shown = numberedSegments(page, earthConductors(p), route);
+    const shown = numberedSegments(page, earthWires(p), route);
     expect(segs.filter((s) => shown.has(s.id)).length).toBe(1);
     // Asked for on another branch: that one instead, not as well.
     const other = segs.find((s) => !shown.has(s.id))!;
     other.showNumber = true;
-    const again = numberedSegments(page, earthConductors(p), route);
+    const again = numberedSegments(page, earthWires(p), route);
     expect(segs.filter((s) => again.has(s.id)).map((s) => s.id)).toEqual([other.id]);
   });
 
-  test("earth wires get no number unless asked (24); a screen's wire is a screen wire (26)", () => {
+  test("earth wires get no number, asked or not (24, v0.9 E609); a screen's wire is a screen wire (26)", () => {
     const { p, pg, page } = project();
     const m = addElement(p, pg, "coil", [10, 10]);
     const e = addElement(p, pg, "earth", [10, 40]);
     const w = connect(p, pg, [m.id, "A2"], [e.id, "E"]);
     const route = (s: (typeof page.segments)[number]) => routeOf(page, s);
     expect(earthConductors(p).has(w.conductor)).toBe(true);
-    expect(numberedSegments(page, earthConductors(p), route).has(w.id)).toBe(false);
+    expect(earthWires(p).has(w.id)).toBe(true);
+    expect(numberedSegments(page, earthWires(p), route).has(w.id)).toBe(false);
+    // An earth wire carries no number at all (v0.9 E609, turning round item 24's "unless asked"): ticked, still none.
     w.showNumber = true;
-    expect(numberedSegments(page, earthConductors(p), route).has(w.id)).toBe(true);
+    expect(numberedSegments(page, earthWires(p), route).has(w.id)).toBe(false);
     // An earth terminal makes its wires earth wires too.
     const t = addElement(p, pg, "terminal", [40, 40], { params: { function: "earth" } });
     const w2 = connect(p, pg, [m.id, "A1"], [t.id, "1"]);
     expect(earthConductors(p).has(w2.conductor)).toBe(true);
+    expect(earthWires(p).has(w2.id)).toBe(true);
     const s = addElement(p, pg, "screen", [60, 20]);
     const w3 = connect(p, pg, [s.id, "E"], [t.id, "2"]);
     expect(isScreenWire(page, w3)).toBe(true);

@@ -77,11 +77,12 @@ describe("E369: four main poles; a contactor's normally closed main poles; a new
     expect(newPoles(p, "isolator")).toBe(2);
     const k = addElement(p, pg, "isolator", [60, 20], { params: { function: "contactor", poles: 3 } });
     expect(newPoles(p, "contactor")).toBe(3);
-    expect(newPoles(p, "contactor", k.id)).toBe(4);
+    // The last set or placed, kept with the project (v0.9 E602): no part is left out to read the one before.
     expect(hasWires(p, k.id)).toBe(false);
   });
   test("placing and a function's change use it", () => {
-    expect(src("components/Canvas.svelte")).toContain('if (symbol === "isolator" && params.poles === undefined) params.poles = newPoles(p, String(params.function ?? "isolator"));');
+    // Placed with the settings its preview is made from (v0.9 E602).
+    expect(src("components/Canvas.svelte")).toContain('if (symbol === "isolator" && params.poles === undefined) params.poles = placingParams(p, symbol, params).poles!;');
     expect(src("components/Props.svelte")).toContain('if (one.symbol === "isolator" && key === "function" && !hasWires(editor.project, id))');
   });
 });

@@ -129,7 +129,7 @@
     if (isBar(one) && (key === "colour" || key === "dist")) return changeBar(editor, pageId, one, { [key]: value });
     // An unwired isolator given a new function takes the poles last set for it (v0.8 E369): a contactor, 2 the first time.
     if (one.symbol === "isolator" && key === "function" && !hasWires(editor.project, id))
-      return editor.apply((p) => updateElement(p, pageId, id, { params: { function: value, poles: newPoles(p, String(value), id) } }));
+      return editor.apply((p) => updateElement(p, pageId, id, { params: { function: value, poles: newPoles(p, String(value)) } }));
     editor.apply((p) => updateElement(p, pageId, id, { params: { [key]: value } }), merge ? { merge } : {});
   }
 
@@ -989,7 +989,7 @@
         const el = pr.pages.find((pg) => pg.id === pageId)?.elements.find((e) => e.id === x);
         // One whose device sets it keeps its device's (v0.9 E493, R46): the change is made on each whose own it is.
         if (el && deviceSets(pr, el, key) !== undefined) continue;
-        if (el?.symbol === "isolator" && key === "function" && !hasWires(pr, x)) updateElement(pr, pageId, x, { params: { function: v, poles: newPoles(pr, String(v), x) } });
+        if (el?.symbol === "isolator" && key === "function" && !hasWires(pr, x)) updateElement(pr, pageId, x, { params: { function: v, poles: newPoles(pr, String(v)) } });
         else updateElement(pr, pageId, x, { params: { [key]: v } });
       }
     });

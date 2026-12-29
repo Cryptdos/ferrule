@@ -339,7 +339,7 @@ export function setColumn(project: Project, things: TThing[], key: string, value
       const v: ParamValue = p.type === "number" ? Math.max(p.min ?? -Infinity, Math.min(p.max ?? Infinity, Number(value))) : paramValue(p, value);
       if (p.type === "number" && !Number.isFinite(v as number)) continue;
       // An unwired isolator given a function takes the poles last set for it (v0.8 E369), as in Properties.
-      if (t.el.symbol === "isolator" && k === "function" && !hasWires(project, t.el.id)) updateElementAnywhere(project, t.el.id, { params: { function: v, poles: newPoles(project, String(v), t.el.id) } });
+      if (t.el.symbol === "isolator" && k === "function" && !hasWires(project, t.el.id)) updateElementAnywhere(project, t.el.id, { params: { function: v, poles: newPoles(project, String(v)) } });
       else updateElementAnywhere(project, t.el.id, { params: { [k]: v } });
     }
   }

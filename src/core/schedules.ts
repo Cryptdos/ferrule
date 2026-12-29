@@ -24,7 +24,7 @@ import { formLabel, pointOfPin, printedPin } from "./points";
 import { terminalLabel } from "./terminals";
 import { isBar, ratedByDevice, ratingDevice } from "./symbols";
 import { deviceRatingText, notPicked, terminalColourName } from "./devices";
-import { blockWays, earthConductors, isEarthBar, isFieldWire, isOnEarth, routeOf } from "./wires";
+import { blockWays, earthConductors, earthWires, isEarthBar, isEarthWire, isFieldWire, isOnEarth, routeOf } from "./wires";
 import { markingSupply, railFedTests, supplyOf, wireSize } from "./conductors";
 import { lockedBlank } from "./locks";
 import { conductorBand } from "./supplies";
@@ -253,6 +253,7 @@ export function terminalsDo(project: Project): (id: string) => TerminalDoes {
 export function cableSchedule(project: Project): FieldCable[] {
   const els = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, { e, pg }] as const)));
   const earth = earthConductors(project);
+  const earthLegs = earthWires(project);
   const band = conductorBand(project);
   const out: FieldCable[] = [];
   const field = project.plant.filter((p) => !p.module && !p.inPanel && !controllerOfModule(project, p));
@@ -275,7 +276,15 @@ export function cableSchedule(project: Project): FieldCable[] {
       if (other) toDevice.set(pin, other);
     }
     const earthRole = new Set((item.points ?? []).flatMap((q) => q.pins.filter((t) => q.roles?.[t] === "earth")));
-    const isEarth = (pin: string) => earthRole.has(pin) || byPin.get(pin)!.some((c) => earth.has(c));
+    // An earth core (v0.9 E609): by its point's *Earth* role, by an earth wire on it (an earth at either of a leg's own
+    // ends), or by its wire being on the Earth alone (PE carried through a plain terminal). A 0 V bonded to the Earth
+    // somewhere in the panel is on its own supply, so its core stays a 0 V core.
+    const legOn = (pin: string) => project.pages.some((pg) => pg.segments.some((sg) => earthLegs.has(sg.id) && [sg.from, sg.to].some(([id, t]) => own.has(id) && t === pin)));
+    const earthAlone = (c: string) => {
+      const cond = project.conductors.find((x) => x.id === c);
+      return earth.has(c) && !!cond && !supplyOf(project, cond);
+    };
+    const isEarth = (pin: string) => earthRole.has(pin) || legOn(pin) || byPin.get(pin)!.some(earthAlone);
     const core = (pin: string, n: string): CableCore => {
       const conds = byPin.get(pin)!;
       const ends = conds.flatMap((c) => conductorEnds(project, els, own, c));
@@ -459,8 +468,9 @@ export function wireMarkers(project: Project): MarkerRow[] {
       // The terminal it lands on: on this wire, else on its conductor (through tees and link ends).
       const onSeg = ends.filter((e) => e.el!.symbol === "terminal").map((e) => ({ el: e.el!, page }));
       const cond = project.conductors.find((c) => c.id === seg.conductor);
-      // Locked blank (v0.8 E354): it has no marker.
+      // Locked blank (v0.8 E354): it has no marker. Nor has an earth wire (v0.9 E609): it carries no number.
       if (cond && lockedBlank(cond)) continue;
+      if (isEarthWire(page, seg)) continue;
       const onCond = (cond?.terminals ?? []).map(([id]) => everywhere.get(id)).filter((x): x is { el: Element; page: Page } => x?.el.symbol === "terminal");
       const term = [...onSeg].sort(order)[0] ?? [...onCond].sort(order)[0];
       // A panel wire on a supply says the supply's number, terminal or not (v0.5 A23); a field core says its terminal.

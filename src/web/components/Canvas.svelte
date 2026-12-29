@@ -56,7 +56,7 @@
     addAssembly,
     dropGaDevice,
     closeUpGap,
-    newPoles,
+    placingParams,
     type WireEnd,
     placeSurface,
     lockSurface,
@@ -76,7 +76,7 @@
   import { paperColour, settings } from "../settings.svelte";
   import { goneOn, goneText } from "../../core/modules";
   import { isGone } from "../../core/terminals";
-  import { benchOf, canFlip, canRotate, turnsOf, codeRects, endNameRects, getSymbol, isBar, isTimerCoil, labelBlockRect, ratingBlockRect, tagBlockRect, localGeometry, defaultParams, formatPoints, nearestOnOutline, outlinePoint, partPoints, terminalBox, viewLayout, terminalPoint, textBounds, PLANT, type Geometry } from "../../core/symbols";
+  import { benchOf, canFlip, canRotate, turnsOf, codeRects, endNameRects, getSymbol, isBar, isTimerCoil, labelBlockRect, ratingBlockRect, tagBlockRect, localGeometry, formatPoints, nearestOnOutline, outlinePoint, partPoints, terminalBox, viewLayout, terminalPoint, textBounds, PLANT, type Geometry } from "../../core/symbols";
   import { otherSection } from "../../core/modules";
   import { carryingPins, deadPins, isInputForm, parsePointRef, pointRef } from "../../core/points";
   import { flowOnPage } from "../../core/flow";
@@ -2803,8 +2803,9 @@
     let id = "";
     editor.apply((p) => {
       const at = clampToArea(snapVec(pt));
-      // A new isolator, breaker or contactor takes the poles last set for its function, 2 the first time (v0.8 E369).
-      if (symbol === "isolator" && params.poles === undefined) params.poles = newPoles(p, String(params.function ?? "isolator"));
+      // A new isolator, breaker or contactor takes the poles last set for its function, 2 the first time (v0.8 E369,
+      // v0.9 E602): placed with the settings its preview shows.
+      if (symbol === "isolator" && params.poles === undefined) params.poles = placingParams(p, symbol, params).poles!;
       id =
         symbol === "plant-view"
           ? // Plant shows what of it isn't drawn (v0.8 E88, E112), and so does a module (v0.9 E227).
@@ -3244,7 +3245,9 @@
       pos: clampToArea(snapVec(pointer)),
       rot: editor.placeRot,
       zone: "internal",
-      params: { ...defaultParams(editor.placeSymbol), ...editor.placeParams },
+      // Made the way it'll be placed (v0.9 E602): its settings tidied as placing tidies them, and an isolator's poles
+      // those it'll take, so the preview shows what goes down.
+      params: placingParams(editor.project, editor.placeSymbol, editor.placeParams),
       links: [],
     };
   });

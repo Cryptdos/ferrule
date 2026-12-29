@@ -20,7 +20,7 @@ import { textWidth } from "./textwidth";
 import { AREA_UNITS, textUnits } from "./geometry";
 import { moduleTitle, viewsOf } from "./modules";
 import { addElement, addGaDevice, addPlant, connect, portGroups, setGroupPort, resetRoute, rotateElements, deletePlant, linkContact, setGroupSide, setViewSide, setViewSpan, setWireLabelAt, moveElements, placePlantView, addGaDim, addGaItem, addGaPage, mergeDoors, setBoundary, splitDoor, updateElement } from "./ops";
-import { earthConductors, removeLoops, fractionAlong, isFieldWire, numberByDefault, pointAlong, wireTextBox, wireTexts } from "./wires";
+import { earthConductors, earthWires, removeLoops, fractionAlong, isFieldWire, numberByDefault, pointAlong, wireTextBox, wireTexts } from "./wires";
 import { routePage } from "./routing";
 import { billOfMaterials, cableSchedule, groupMarkers, pointsSchedule, wireMarkers } from "./schedules";
 import { compile, initialState, toggle } from "./sim";
@@ -307,7 +307,7 @@ describe("step 4: panel wiring and panel devices (F7, T3)", () => {
     expect(psu.zone).toBe("internal");
     const toPsu = sheet1.segments.filter((s) => s.from[0] === psu.id || s.to[0] === psu.id);
     expect(toPsu.length).toBeGreaterThan(0);
-    const earth = earthConductors(p);
+    const earth = earthWires(p);
     for (const s of toPsu) {
       expect(isFieldWire(sheet1, s)).toBe(false);
       expect(numberByDefault(sheet1, s, earth)).toBe(true);
@@ -1012,9 +1012,11 @@ describe("step 12: cores per device, markers, enclosure fit (T18, M10, T20)", ()
   test("markers: two a wire; a terminal's number at a terminal, and at both ends of a field core (after v0.6); grouped by text", () => {
     const { project: p, plant } = fresh();
     const m = wireMarkers(p);
-    const ends = p.pages.reduce((a, pg) => a + pg.segments.length * 2, 0);
+    // An earth wire has no marker (v0.9 E609): it carries no number.
+    const earth = earthWires(p);
+    const ends = p.pages.reduce((a, pg) => a + pg.segments.filter((s) => !earth.has(s.id)).length * 2, 0);
     // No marker at a junction or a link end: they aren't ends of a core (link ends since v0.8.x4 E88 drew plant once).
-    const junctionEnds = p.pages.reduce((a, pg) => a + pg.segments.flatMap((s) => [s.from, s.to]).filter(([id]) => ["junction", "link"].includes(pg.elements.find((e) => e.id === id)?.symbol ?? "")).length, 0);
+    const junctionEnds = p.pages.reduce((a, pg) => a + pg.segments.filter((s) => !earth.has(s.id)).flatMap((s) => [s.from, s.to]).filter(([id]) => ["junction", "link"].includes(pg.elements.find((e) => e.id === id)?.symbol ?? "")).length, 0);
     expect(m.length).toBe(ends - junctionEnds);
     // The supply fan's airflow switch: a core from its terminal to the switch.
     const di = p.pages.find((pg) => pg.title === "Controller: digital inputs")!;

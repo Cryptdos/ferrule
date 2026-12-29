@@ -49,7 +49,7 @@ import { confirmWiring } from "../core/wiring";
 export interface Ks01 {
   project: Project;
   /** Sheets by theme. */
-  sheets: Record<"sensors" | "family" | "stacked" | "title" | "current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram" | "run" | "plates" | "insideDoor" | "filters" | "plateDetails" | "legends" | "netEquipment" | "fields" | "fields2" | "blank" | "below" | "rightSide" | "pan" | "board" | "sockets", Page>;
+  sheets: Record<"earthWires" | "sensors" | "family" | "stacked" | "title" | "current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram" | "run" | "plates" | "insideDoor" | "filters" | "plateDetails" | "legends" | "netEquipment" | "fields" | "fields2" | "blank" | "below" | "rightSide" | "pan" | "board" | "sockets", Page>;
   /** GA items by a short name (v0.8 E115). */
   ga: Record<string, GaItem>;
   /** Parts by a short name, for tests. */
@@ -1846,6 +1846,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     for (let i = from; i < to; i++) {
       const seg = w([x5[i]!, "1"], [x5[i + 1]!, "1"]);
       if (from < 9) setWireColour(p, legendSheet.id, [seg.id], "Bu");
+      // The two earths' link is an earth wire, green-yellow by itself (v0.9 E609): too short for its Gn/Ye, which sat on
+      // the terminal, so its Show colour is unticked, as a designer would.
+      else setWireKind(p, legendSheet.id, [seg.id], { showColour: false });
     }
   note(72, 78, [
     "Strip X5 (v0.9 E397): 5 feed-throughs, 2 double-level blocks, 2 earths,",
@@ -3197,10 +3200,57 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       "says no: the rail joins earths.",
     ]);
   }
+  // v0.9 E609 (E605 folded into it): a control transformer's secondary bonded to the earth, on a sheet of its own. An
+  // earth wire is judged by the wire's own ends, not its conductor: 2 (S2 into an earth rail) and 3 (off it to an earth
+  // symbol, E to E) are earth wires; 1 (S2 to the lamp's 0 V) has no end on an earth, so it's a 0 V wire.
+  const earthSheet = sheet("Earth wires");
+  page = earthSheet;
+  {
+    const eL = rail(L!.id, 6, 16, 40);
+    const eN = rail(N!.id, 6, 19, 40);
+    const etx = add("transformer", 30, 30, { label: "BONDED", params: { rating: "230/24V 63VA" } });
+    parts.bondedTx = etx;
+    w([eL, String(etx.pos[0] - 6)], [etx, "P1"]);
+    w([etx, "P2"], [eN, String(etx.pos[0] - 4)]);
+    // Its secondary straight to a lamp, on no supply of its own (a supply would grow sheet 7's Wire sizes table): its
+    // two legs given their colours by hand, as a designer would, 1 white.
+    const on = add("lamp", 30, 46, { label: "BONDED 24V ON" });
+    const s1 = w([etx, "S1"], [on, "+V"]);
+    wires.bond1 = w([etx, "S2"], [on, "-V"]);
+    setWireColour(p, page.id, [s1.id], "Rd");
+    setWireColour(p, page.id, [wires.bond1.id], "Wh");
+    // 2 into a short earth rail's end, and 3 off the rail to an earth symbol: E to E. (Bonded to an earth terminal, the
+    // 0 V would take the terminal's number through the bond and print none, the terminal saying it: v0.8 E270.)
+    const eBar = rail(EARTH_DIST, 40, 44, 12);
+    // The bond tees off 1 on its way down from S2, so the two aren't fanned out of S2.
+    const tee = splitSegment(p, page.id, wires.bond1.id, [33, 40]);
+    wires.bond2 = w([tee, "j"], [eBar, "0"]);
+    wires.bond1 = page.segments.find((g) => g.to[0] === on.id || g.from[0] === on.id)!;
+    wires.bond3 = w([eBar, "10"], [add("earth", 50, 50), "E"]);
+    note(96, 20, [
+      "EARTH WIRES, BY THE WIRE (v0.9 E609,",
+      "E605 folded in): BONDED's secondary,",
+      "S2, bonded to a short earth rail. 2 (a",
+      "tee off S2's 0 V into the rail) and 3",
+      "(off it to the earth symbol, E to E)",
+      "are earth wires:",
+      "Gn/Ye by themselves, no number printed",
+      "and no marker, Wire number greyed in",
+      "Properties. 1 (S2 to the lamp's 0 V,",
+      "either side of the tee) has no end on",
+      "an earth: white, its number printed",
+      "and marked at S2 and the lamp. The",
+      "wire check lists 2 and 3 as Earth, no",
+      "marker.",
+    ]);
+    renumber(p);
+    refreshConductors(p);
+    routePage(avoid, earthSheet);
+  }
   arrangeAsNet(p);
   return {
     project: p,
-    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet, plates: doorFront, insideDoor, filters: filterSheet, plateDetails, legends: legendSheet, netEquipment: eqSheet, fields: fieldsSheet, fields2: fieldsSheet2, blank, below, rightSide, pan: panSheet, board: boardSheet, sockets: socketSheet, title: titleSheet, stacked: stackSheet, family: familySheet, sensors: sensorSheet },
+    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet, plates: doorFront, insideDoor, filters: filterSheet, plateDetails, legends: legendSheet, netEquipment: eqSheet, fields: fieldsSheet, fields2: fieldsSheet2, blank, below, rightSide, pan: panSheet, board: boardSheet, sockets: socketSheet, title: titleSheet, stacked: stackSheet, family: familySheet, sensors: sensorSheet, earthWires: earthSheet },
     ga,
     parts,
     wires,

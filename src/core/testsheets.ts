@@ -15,6 +15,7 @@ import { address } from "./xref";
 import { conductorsOf } from "./ops";
 import { columnOf } from "./geometry";
 import { isBar } from "./symbols";
+import { isEarthWire } from "./wires";
 import { displayTag } from "./tags";
 
 /** The columns every sheet ends with, left empty to fill in. */
@@ -66,6 +67,9 @@ function inspection(project: Project): TestSheet {
   return { key: "inspection", title: "Inspection", about: "Each general check, then each device on the layout", columns: ["No.", "Check", "Where"], rows: numbered([...general, ...devices]), results: true };
 }
 
+/** An earth wire's *Wire* on the wire check (v0.9 E609, E605): it has no number, and so no marker. */
+export const EARTH_WIRE = "Earth, no marker";
+
 function wires(project: Project): TestSheet {
   const rows: { sheet: number; y: number; x: number; row: string[] }[] = [];
   for (const page of project.pages) {
@@ -81,7 +85,8 @@ function wires(project: Project): TestSheet {
         sheet: page.number,
         y: p[1],
         x: p[0],
-        row: [c?.number ?? "", end(a, seg.from[1]), end(b, seg.to[1]), colourText(seg.colour), c ? wireSize(project, c).size : "", `${page.number}-${columnOf(p[0])}`],
+        // An earth wire (v0.9 E609, E605's kept): green-yellow, by itself, with no number and no marker to look for.
+        row: [isEarthWire(page, seg) ? EARTH_WIRE : (c?.number ?? ""), end(a, seg.from[1]), end(b, seg.to[1]), colourText(seg.colour), c ? wireSize(project, c).size : "", `${page.number}-${columnOf(p[0])}`],
       });
     }
   }
