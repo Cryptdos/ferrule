@@ -135,6 +135,24 @@ describe("v0.9 E611: FE and Earth, drawn only", () => {
     expect(back.plant.find((x) => x.id === plantId)!.points![0]!.roles?.["3"]).toBe("fe");
     expect(FORMAT_VERSION).toBeGreaterThanOrEqual(134);
   });
+  test("KS-01's sheet 45: the panel fans' PE looped, E to E, and on to the earth symbol, both earth wires", () => {
+    const { project, wires, sheets, plant } = buildKs01(null);
+    const page = project.pages.find((pg) => pg.id === sheets.earthWires.id)!;
+    expect(page.title).toBe("Earth wires");
+    // Its E is terminal 3, its Earth.
+    expect([plant.panelFan, plant.exhaustFan].every((f) => f!.pins?.["3"]?.id === "E" && f!.points![0]!.roles?.["3"] === "earth")).toBe(true);
+    const earth = earthWires(project);
+    const labels = legLabels(project, page);
+    for (const w of [wires.fanLoop!, wires.fanEarth!]) {
+      expect(earth.has(w.id)).toBe(true);
+      expect(autoColourOfLeg(project, w.id)).toBe("GnYe");
+      expect(labels.get(w.id)?.number).toBeUndefined();
+    }
+    // Neither has a marker; the fans' L and N have theirs.
+    const fanTags = [plant.panelFan!.tag, plant.exhaustFan!.tag];
+    const marks = wireMarkers(project).filter((r) => fanTags.some((t) => r.end.startsWith(`${t}:`)));
+    expect(marks.map((r) => r.end).sort()).toEqual(fanTags.flatMap((t) => [`${t}:L`, `${t}:N`]).sort());
+  });
   test("KS-01's three-phase points keep three Lines each, with nothing to say", () => {
     const { project } = buildKs01(null);
     const three = project.plant.flatMap((it) => (it.points ?? []).filter((q) => q.pins.filter((t) => q.roles?.[t] === "line").length === 3).map((q) => ({ it, q })));

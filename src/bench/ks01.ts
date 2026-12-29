@@ -3206,8 +3206,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const earthSheet = sheet("Earth wires");
   page = earthSheet;
   {
-    const eL = rail(L!.id, 6, 16, 40);
-    const eN = rail(N!.id, 6, 19, 40);
+    const eL = rail(L!.id, 6, 16, 84);
+    const eN = rail(N!.id, 6, 19, 84);
     const etx = add("transformer", 30, 30, { label: "BONDED", params: { rating: "230/24V 63VA" } });
     parts.bondedTx = etx;
     w([eL, String(etx.pos[0] - 6)], [etx, "P1"]);
@@ -3227,6 +3227,27 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     wires.bond2 = w([tee, "j"], [eBar, "0"]);
     wires.bond1 = page.segments.find((g) => g.to[0] === on.id || g.from[0] === on.id)!;
     wires.bond3 = w([eBar, "10"], [add("earth", 50, 50), "E"]);
+    // v0.9 E611: a point's Earth is an earth end, so PE looped device to device is E to E. Two panel fans, each with its
+    // own Power point's Earth (E): the first's E looped to the second's, an earth wire by its two ends, green and yellow
+    // by itself with no number, where before it was a wire like any other; the second's E on to an earth symbol.
+    const fans = [1, 2].map((i) => {
+      const f = addPlant(p, "", i === 1 ? "Panel fan" : "Panel exhaust fan", ["L", "N", "E"], {
+        prefix: "EF",
+        points: [{ name: "Power", form: "supply-in", pins: ["L", "N", "E"], roles: { L: "line", N: "neutral", E: "earth" } }],
+      });
+      setPlantDesign(p, f.id, { inPanel: true });
+      return f;
+    });
+    plant.panelFan = fans[0]!;
+    plant.exhaustFan = fans[1]!;
+    const fv = fans.map((f, i) => placePlantView(p, page.id, f.id, [62 + i * 18, 26]));
+    for (const v of fv) {
+      w([eL, String(terminalPoint(v, viewTerminalKey(v, "L"))![0] - 6)], [v, "L"]);
+      w([eN, String(terminalPoint(v, viewTerminalKey(v, "N"))![0] - 6)], [v, "N"]);
+    }
+    // Routed by hand just over the fans, clear of the rails: the loop across the second fan's L and N, as it's drawn.
+    wires.fanLoop = manual([fv[0]!, "E"], [fv[1]!, "E"], (a, b) => [[a[0], a[1] - 2], [b[0], a[1] - 2]]);
+    wires.fanEarth = manual([fv[1]!, "E"], [add("earth", 92, 40), "E"], (a, b) => [[a[0], a[1] - 2], [b[0], a[1] - 2]]);
     note(96, 20, [
       "EARTH WIRES, BY THE WIRE (v0.9 E609,",
       "E605 folded in): BONDED's secondary,",
@@ -3242,6 +3263,13 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       "and marked at S2 and the lamp. The",
       "wire check lists 2 and 3 as Earth, no",
       "marker.",
+      "",
+      "A POINT'S EARTH (v0.9 E611): the two",
+      "panel fans' PE looped, E to E, and on",
+      "to the earth symbol. Both are earth",
+      "wires by their ends: Gn/Ye by",
+      "themselves, no number, no marker. A",
+      "point's FE (a screen) is the same.",
     ]);
     renumber(p);
     refreshConductors(p);
