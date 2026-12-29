@@ -523,6 +523,36 @@
     anchor = { i: 0, c: 0 };
     at = { i: nav.length - 1, c: cols.length - 1 };
   }
+  /**
+   * Its heads kept at the top of what's seen, whatever scrolls it (v0.9 E591, ruled 06:57): sticky in its own box as
+   * before, and where a window scrolls the grid whole (the grid as tall as its rows, its own box not scrolling), moved
+   * down by as much of the grid as has gone above the top of what's seen, never past its last row.
+   */
+  let headY = $state(0);
+  $effect(() => {
+    const el = box;
+    if (!el) return;
+    const place = () => {
+      const thead = el.querySelector("thead");
+      if (!thead) return;
+      let top = 0;
+      for (let p = el.parentElement; p; p = p.parentElement) {
+        const st = getComputedStyle(p);
+        if (/(auto|scroll|overlay)/.test(st.overflowY) && p.scrollHeight > p.clientHeight + 1) top = Math.max(top, p.getBoundingClientRect().top);
+      }
+      const r = el.getBoundingClientRect();
+      const h = thead.getBoundingClientRect().height;
+      const y = Math.round(Math.max(0, Math.min(top - r.top, r.height - 2 * h)));
+      if (y !== headY) headY = y;
+    };
+    place();
+    window.addEventListener("scroll", place, true);
+    window.addEventListener("resize", place);
+    return () => {
+      window.removeEventListener("scroll", place, true);
+      window.removeEventListener("resize", place);
+    };
+  });
   function focusGrid() {
     void tick().then(() => box?.focus({ preventScroll: true }));
   }
@@ -992,7 +1022,7 @@
       </div>
     {/if}
     <!-- Nothing in it is dragged as words (v0.9 E467): a drag picks cells. -->
-    <div class="scroll" bind:this={box} bind:clientWidth={boxW} tabindex="0" role="grid" aria-label="{label}: arrows move{readonly ? ', Ctrl+C copies' : ', Enter edits'}" aria-readonly={readonly} aria-rowcount={nav.length} onkeydown={onKey} ondragstart={(e) => e.preventDefault()}>
+    <div class="scroll" bind:this={box} bind:clientWidth={boxW} style:--head-y="{headY}px" tabindex="0" role="grid" aria-label="{label}: arrows move{readonly ? ', Ctrl+C copies' : ', Enter edits'}" aria-readonly={readonly} aria-rowcount={nav.length} onkeydown={onKey} ondragstart={(e) => e.preventDefault()}>
       <table style:width="{48 + shownTotal + markW}px">
         <colgroup>
           <col style:width="48px" />
@@ -1229,6 +1259,8 @@
   thead th {
     position: sticky;
     top: 0;
+    /* Moved down by what's gone above the top of what's seen (v0.9 E591), where a window scrolls the grid whole. */
+    transform: translateY(var(--head-y, 0px));
     z-index: 2;
     background: var(--raised);
     text-align: left;
