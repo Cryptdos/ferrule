@@ -3,7 +3,7 @@
  * ruled 23:58): what its step and its row say of its description, worked out from the project, apart from the
  * component that draws it, so its words are tested here.
  */
-import { descState, patternOf, shapeKey, shapeName } from "../core/descfromtag";
+import { descState, patternOf, shapeKey, shapeName, workOut } from "../core/descfromtag";
 import type { PlantItem, Project } from "../core/model";
 
 /**
@@ -36,4 +36,20 @@ export function stepHint(project: Project, plant: PlantItem): string {
   if (st === "inferred") return "inferred from its pattern; typed, it's yours";
   if (patternOf(project, plant.tag)) return plant.description ? "typed: its pattern leaves it alone" : "inferred from its pattern; typed, it's yours";
   return "typed: the first teaches its tag's shape";
+}
+
+/** Its description band's rule (v0.9 E616, as on the board): grey with none, green the system's, ink manual, amber to set. */
+export function descTone(project: Project, plant: PlantItem): "empty" | "set" | "manual" | "toset" {
+  if (!plant.description) return "empty";
+  const pat = plant.descByTag ? patternOf(project, plant.tag) : undefined;
+  if (pat && workOut(pat, plant.tag).gaps.some((g) => g.gap === "new")) return "toset";
+  return descState(project, plant) === "manual" ? "manual" : "set";
+}
+/** What its description band's head says it is (v0.9 E616), so nothing under it says it again. */
+export function bandSaid(project: Project, plant: PlantItem): string {
+  const st = descState(project, plant);
+  if (st === "none") return "none yet";
+  if (st === "inferred") return "inferred from its pattern, and following it";
+  if (st === "teaches") return "typed by you, and it teaches its pattern";
+  return patternOf(project, plant.tag) ? "manual: typed by you, its pattern leaves it alone" : "manual: typed by you";
 }

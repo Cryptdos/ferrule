@@ -1,15 +1,19 @@
 <script lang="ts">
   /**
    * A plant's *Description*, after its *Tag* in its set-up (v0.9 E296; its look on N1's board 5, ruled 23 Dec 2026 18:56,
-   * P20): the tag's parts as chips, each in the colour of the words it drives; the description with its words linked by
-   * value (a solid underline: *09A*, *2*) or by meaning (dotted: *TT* is *temperature*), a click on one to switch it (*By
-   * its value*, *By its meaning*, *Unlink*); a new code's question (*S is new here*: *Read S as South from now on*); and
-   * its pattern, with *Edit the pattern*. A worked-out description is grey until it's kept; typed over, it's yours. Those
-   * of its shape typed by hand are never changed unasked: a line offers it (*Fill them from it?*), no pop-up.
+   * P20; in bands since v0.9 E616, as the description generator's board has it): **its tag**, its parts as chips, each in
+   * the colour of the words it drives; **its description**, its words linked by value (a solid underline: *09A*, *2*) or by
+   * meaning (dotted: *TT* is *temperature*), a click on one to switch it (*By its value*, *By its meaning*, *Unlink*), and a
+   * new code's question (*S is new here*: *Read S as South from now on*); and **its pattern**, the shape's, with *Edit the
+   * pattern*. Each band has a rule at its left in its state's colour: grey empty, green set and the system's (its tag, a
+   * description that teaches or is inferred), plain ink manual, amber to set, blue while a box in it has the focus or its
+   * pattern's being edited. Typed over, a description is yours. Those of its shape typed by hand are never changed
+   * unasked: a line offers it (*Fill them from it?*), no pop-up.
    */
   import type { PlantItem, TagPattern } from "../../core/model";
   import { updatePlant } from "../../core/ops";
   import { editPattern, fillFromPattern, keepDescription, notFollowing, placeWords, relink, shapeKey, shapeName, tagParts, tagShape, teachWord, workOut, type Piece } from "../../core/descfromtag";
+  import { bandSaid, descTone } from "../descstep";
   import type { Editor } from "../editor.svelte";
   import FieldInput from "./FieldInput.svelte";
 
@@ -28,6 +32,9 @@
   let edits: Record<number, string> = $state({});
   let answers: Record<string, string> = $state({});
   const others = $derived(key && pattern ? notFollowing(editor.project, key).filter((x) => x.id !== plant.id || !linked) : []);
+  /** Its description band's rule and its head's words (v0.9 E616): by what its description is. */
+  const tone = $derived(descTone(editor.project, plant));
+  const said = $derived(bandSaid(editor.project, plant));
 
   /** Each part's colour, by its place in the tag, the words it drives drawn in the same (R47's palette). */
   const COLOURS = ["accent", "good", "violet", "warn"];
@@ -93,71 +100,79 @@
 </script>
 
 <div class="dft">
-  {#if !plant.tag}
-    <p class="hint">Give it a tag first: its description can follow it.</p>
-  {:else if !shape}
-    <p class="hint">{plant.tag} has no unit number, so its description has no pattern to follow: typed, as it is.</p>
-  {:else}
-    <!-- Its tag's parts as chips (board 5's 1), each in the colour of the words it drives. -->
-    <div class="parts" aria-label="Its tag's parts">
-      {#each parts as p, i (p.place)}{#if i}<span class="dash">-</span>{/if}<span class="chip {colourOf(p.place)}" title="{placeWords(p.place)}: {p.text}">{p.text}</span>{/each}
-    </div>
-    <p class="quiet">family <strong>{shape.family}</strong> · unit <strong>{shape.number}</strong>{#if shape.letters}{" · letters "}<strong>{shape.letters}</strong>{/if}: each part a chip, drawn to the words it drives</p>
-  {/if}
+  <!-- Its tag (v0.9 E616): its parts read from it, typed in the step before (*Tag*). -->
+  <section class="band b-tag" class:set={!!plant.tag} class:empty={!plant.tag}>
+    <div class="bandhead">Its tag <small>typed by you; its parts read from it</small></div>
+    {#if !plant.tag}
+      <p class="hint">Give it a tag first: its description can follow it.</p>
+    {:else if !shape}
+      <p class="hint">{plant.tag} has no unit number, so its description has no pattern to follow: typed, as it is.</p>
+    {:else}
+      <!-- Its tag's parts as chips (board 5's 1), each in the colour of the words it drives. -->
+      <div class="parts" aria-label="Its tag's parts">
+        {#each parts as p, i (p.place)}{#if i}<span class="dash">-</span>{/if}<span class="chip {colourOf(p.place)}" title="{placeWords(p.place)}: {p.text}">{p.text}</span>{/each}
+      </div>
+      <p class="quiet">family <strong>{shape.family}</strong> · unit <strong>{shape.number}</strong>{#if shape.letters}{" · letters "}<strong>{shape.letters}</strong>{/if}: each part a chip, drawn to the words it drives</p>
+    {/if}
+  </section>
 
-  <!-- The description (board 5's 2): its words linked to the tag's parts, a gap where a code is new. -->
-  {#if linked && work && !typing}
-    <div class="desc" class:worked={plant.descByTag === "worked"} role="button" tabindex="0" title="Click its words to type over them: typed, it's yours" onclick={(e) => !(e.target as HTMLElement).closest(".lk, .pop") && (typing = true)} onkeydown={(e) => e.key === "Enter" && (typing = true)}>
-      {#each work.pieces as pc (pc.seg)}
-        {#if pc.gap === "missing"}<span class="gap missing" title="Its tag hasn't {placeWords(pc.place ?? '')}: type its description, or give its tag the part">&nbsp;&nbsp;&nbsp;</span>
-        {:else if pc.gap === "new"}<span class="gap new {colourOf(pc.place)}" title="{pc.code} is new here: answer it below">{pc.text}</span>
-        {:else if pc.by}<button class="lk {pc.by} {colourOf(pc.place)}" class:on={popup === pc.seg} onclick={() => (popup = popup === pc.seg ? null : pc.seg)} title="From {codeOf(pc.place)}, by its {pc.by}: click to switch">{pc.text}</button>
-        {:else}<span>{pc.text}</span>{/if}
+  <!-- Its description (v0.9 E616; board 5's 2): its words linked to the tag's parts, a gap where a code is new; its head
+       says what it is, and nothing under it says that again. -->
+  <section class="band b-desc {tone}">
+    <div class="bandhead">Its description <small>{said}</small></div>
+    {#if linked && work && !typing}
+      <div class="desc" class:worked={plant.descByTag === "worked"} role="button" tabindex="0" title="Click its words to type over them: typed, it's yours" onclick={(e) => !(e.target as HTMLElement).closest(".lk, .pop") && (typing = true)} onkeydown={(e) => e.key === "Enter" && (typing = true)}>
+        {#each work.pieces as pc (pc.seg)}
+          {#if pc.gap === "missing"}<span class="gap missing" title="Its tag hasn't {placeWords(pc.place ?? '')}: type its description, or give its tag the part">&nbsp;&nbsp;&nbsp;</span>
+          {:else if pc.gap === "new"}<span class="gap new {colourOf(pc.place)}" title="{pc.code} is new here: answer it below">{pc.text}</span>
+          {:else if pc.by}<button class="lk {pc.by} {colourOf(pc.place)}" class:on={popup === pc.seg} onclick={() => (popup = popup === pc.seg ? null : pc.seg)} title="From {codeOf(pc.place)}, by its {pc.by}: click to switch">{pc.text}</button>
+          {:else}<span>{pc.text}</span>{/if}
+        {/each}
+      </div>
+      {#if popup !== null && work.pieces[popup]?.by}
+        {@const pc = work.pieces[popup]!}
+        <!-- A link's switch (board 5's 3), under the description. -->
+        <div class="pop" role="dialog" aria-label="Its link">
+          <span class="said"><strong>{pc.text}</strong> · from <span class={colourOf(pc.place)}>{codeOf(pc.place)}</span>, by its {pc.by}</span>
+          <span class="btns">
+            <button class="small" class:on={pc.by === "value"} onclick={() => switchTo(pc.seg, "value")}>By its value</button>
+            <button class="small" class:on={pc.by === "meaning"} onclick={() => switchTo(pc.seg, "meaning")}>By its meaning</button>
+            <button class="small" onclick={() => switchTo(pc.seg, "unlink")}>Unlink</button>
+          </span>
+        </div>
+      {/if}
+      {#if plant.descByTag === "worked"}
+        <p class="row"><button class="small" onclick={keep} title="Keep it: black from now on, still following its tag">Keep it</button></p>
+      {/if}
+    {:else}
+      <FieldInput {editor} fields={false} value={plant.description} placeholder="What it is: Supply air fan, EC" onchange={typed} />
+      {#if !pattern && shape}<p class="quiet">The first description typed teaches its tag's shape, {shapeName(key ?? "")}: a part found in it is linked to the tag.</p>{/if}
+    {/if}
+
+    {#if work && linked}
+      <!-- A new code's question (board 5's 4), once: answered, it's known from then on. -->
+      {#each work.gaps.filter((g) => g.gap === "new") as g (g.seg)}
+        {@const known = knownAt(g.place ?? "")}
+        <div class="pt-card">
+          <div class="pt-chead"><strong>{g.code} is new here</strong></div>
+          <div class="cbody">
+          <p class="quiet">{#if known}{placeWords(g.place ?? "")[0]!.toUpperCase() + placeWords(g.place ?? "").slice(1)} reads <em>{known[0]}</em> as <em>{known[1]}</em> in this pattern.{" "}{/if}What's <em>{g.code}</em>?</p>
+          <div class="row">
+            <input value={answers[g.code!] ?? ""} oninput={(e) => (answers = { ...answers, [g.code!]: e.currentTarget.value })} onkeydown={(e) => e.key === "Enter" && teach(g)} aria-label="What {g.code} reads as" />
+            <button class="primary" disabled={!(answers[g.code!] ?? "").trim()} onclick={() => teach(g)}>Read {g.code} as {(answers[g.code!] ?? "").trim() || "…"} from now on</button>
+          </div>
+          </div>
+        </div>
       {/each}
-    </div>
-    {#if popup !== null && work.pieces[popup]?.by}
-      {@const pc = work.pieces[popup]!}
-      <!-- A link's switch (board 5's 3), under the description. -->
-      <div class="pop" role="dialog" aria-label="Its link">
-        <span class="said"><strong>{pc.text}</strong> · from <span class={colourOf(pc.place)}>{codeOf(pc.place)}</span>, by its {pc.by}</span>
-        <span class="btns">
-          <button class="small" class:on={pc.by === "value"} onclick={() => switchTo(pc.seg, "value")}>By its value</button>
-          <button class="small" class:on={pc.by === "meaning"} onclick={() => switchTo(pc.seg, "meaning")}>By its meaning</button>
-          <button class="small" onclick={() => switchTo(pc.seg, "unlink")}>Unlink</button>
-        </span>
-      </div>
+      {#each work.gaps.filter((g) => g.gap === "missing") as g (g.seg)}
+        <p class="warnline">Its tag hasn't {placeWords(g.place ?? "")}: the gap is left blank for you to type.</p>
+      {/each}
     {/if}
-    {#if plant.descByTag === "worked"}
-      <p class="quiet row">Inferred from its pattern, grey until it's kept. <button class="small" onclick={keep}>Keep it</button></p>
-    {/if}
-  {:else}
-    <FieldInput {editor} fields={false} value={plant.description} placeholder="What it is: Supply air fan, EC" onchange={typed} />
-    {#if pattern && !plant.descByTag && plant.tag}<p class="quiet">Typed, it's yours: its pattern leaves it alone.</p>
-    {:else if !pattern && shape}<p class="quiet">The first description typed teaches its tag's shape, {shapeName(key ?? "")}: a part found in it is linked to the tag.</p>{/if}
-  {/if}
-
-  {#if work && linked}
-    <!-- A new code's question (board 5's 4), once: answered, it's known from then on. -->
-    {#each work.gaps.filter((g) => g.gap === "new") as g (g.seg)}
-      {@const known = knownAt(g.place ?? "")}
-      <div class="pt-card">
-        <div class="pt-chead"><strong>{g.code} is new here</strong></div>
-        <div class="cbody">
-        <p class="quiet">{#if known}{placeWords(g.place ?? "")[0]!.toUpperCase() + placeWords(g.place ?? "").slice(1)} reads <em>{known[0]}</em> as <em>{known[1]}</em> in this pattern.{" "}{/if}What's <em>{g.code}</em>?</p>
-        <div class="row">
-          <input value={answers[g.code!] ?? ""} oninput={(e) => (answers = { ...answers, [g.code!]: e.currentTarget.value })} onkeydown={(e) => e.key === "Enter" && teach(g)} aria-label="What {g.code} reads as" />
-          <button class="primary" disabled={!(answers[g.code!] ?? "").trim()} onclick={() => teach(g)}>Read {g.code} as {(answers[g.code!] ?? "").trim() || "…"} from now on</button>
-        </div>
-        </div>
-      </div>
-    {/each}
-    {#each work.gaps.filter((g) => g.gap === "missing") as g (g.seg)}
-      <p class="warnline">Its tag hasn't {placeWords(g.place ?? "")}: the gap is left blank for you to type.</p>
-    {/each}
-  {/if}
+  </section>
 
   {#if pattern && key}
-    <!-- Its pattern (board 5's 5), with Edit the pattern. -->
+    <!-- Its pattern (v0.9 E616; board 5's 5), the shape's, shared by every tag it matches: green, blue while it's edited. -->
+    <section class="band b-pat" class:editing>
     <div class="pt-card">
       <div class="pt-chead"><strong>Its pattern, for {shapeName(key)}</strong></div>
       <div class="cbody">
@@ -190,6 +205,7 @@
       {/if}
       </div>
     </div>
+    </section>
   {/if}
 </div>
 
@@ -197,7 +213,45 @@
   .dft {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
+  }
+  /* A band (v0.9 E616, as on the board, 09:30 and 09:49): a rule at its left saying the state of what's in it. */
+  .band {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 2px 0 4px 10px;
+    border-left: 3px solid var(--line-strong);
+  }
+  .band.empty {
+    border-left-color: var(--text-3);
+  }
+  .band.set,
+  .band.b-pat {
+    border-left-color: var(--good);
+  }
+  .band.manual {
+    border-left-color: var(--text);
+  }
+  .band.toset,
+  .band.toreview {
+    border-left-color: var(--warn);
+  }
+  /* Being worked on (09:10): a band whose box has the focus, or its pattern being edited, is blue till it's set or left. */
+  .band.editing,
+  .band:has(:global(input:focus)) {
+    border-left-color: var(--accent);
+  }
+  .bandhead {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .bandhead small {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--text-3);
+    margin-left: 6px;
   }
   .parts {
     display: flex;
