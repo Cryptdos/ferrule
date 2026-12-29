@@ -11,7 +11,7 @@
  */
 import { isCommando, isSocket, socketSize, socketWords } from "./sockets";
 import { BACKPLATE_OFF, EARTH_BAR, plantLabel } from "./model";
-import { AREA_UNITS, UNIT_MM, type Vec } from "./geometry";
+import { AREA_UNITS, UNIT_MM, columnOf, type Vec } from "./geometry";
 import { gridNames } from "./tiling";
 import type { DoorCell, DoorLeaf, Element, GaDimPoint, GaItem, GaSettings, GaView, Page, PanelBox, PanelWall, PlantItem, Project, TextPlace } from "./model";
 import { SURFACE_TITLES, sheetName } from "./panel";
@@ -844,6 +844,53 @@ function placedOnGa(project: Project): Set<string> {
       if (it.module) out.add(it.module);
     }
   return out;
+}
+
+/** Where a part is on the panel (v0.9 E593): the item placed for it, its surface and that surface's name. */
+export interface PanelPlace {
+  item: string;
+  page: string;
+  where: string;
+}
+/**
+ * Where a part on the schematic is on the panel (v0.9 E593, ruled 28 Dec 2026, 06:58): the item placed for it (its body,
+ * an isolator's handle apart) and its surface's name; a contact's is its coil's (pass its coil), a plant view's its
+ * plant's in the panel or its module's. `null` where it goes on the panel and isn't placed; `undefined` where nothing of it
+ * is placed on a panel (a field plant, a wire, a terminal, a note).
+ */
+export function panelPlaceOf(project: Project, el: Element, coil?: Element | null): PanelPlace | null | undefined {
+  const of = coil ?? el;
+  let placed: (it: GaItem) => boolean;
+  if (of.symbol === "plant-view") {
+    const item = project.plant.find((p) => p.id === of.params.plant);
+    if (!item || (!item.module && !item.inPanel)) return undefined;
+    placed = (it) => it.module === item.id;
+  } else {
+    if (!sizeKey(project, of)) return undefined;
+    placed = (it) => it.part !== "handle" && (it.refs ?? []).includes(of.id);
+  }
+  const plates = plateNames(project);
+  for (const pg of project.pages) {
+    if (!pg.surface || !pg.ga) continue;
+    const it = (pg.gaItems ?? []).find(placed);
+    if (it) return { item: it.id, page: pg.id, where: surfaceName(project, pg, plates) };
+  }
+  return null;
+}
+/**
+ * Where a part placed on the panel is on the schematic (v0.9 E593): its first part's sheet and column, a module's or a
+ * plant's its first view's; none where nothing of it is drawn.
+ */
+export function sheetPlaceOf(project: Project, it: GaItem): { el: string; sheet: number; column: number } | undefined {
+  const first = it.refs?.[0];
+  if (first)
+    for (const pg of project.pages) {
+      if (pg.ga) continue;
+      const e = pg.elements.find((x) => x.id === first);
+      if (e) return { el: e.id, sheet: pg.number, column: columnOf(e.pos[0]) };
+    }
+  const v = it.module ? viewsOf(project, it.module)[0] : undefined;
+  return v ? { el: v.el.id, sheet: v.page.number, column: columnOf(v.el.pos[0]) } : undefined;
 }
 
 export interface GaCandidate {

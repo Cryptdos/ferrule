@@ -76,7 +76,7 @@
   import { coreCode, coreParts, swatchCss } from "../../core/wirecolours";
   import { AUTO, wireRows, wiresRows } from "../../core/wirepage";
   import { EARTH_DIST, WIRE_SIZES, voltageBand, type ParamValue } from "../../core/model";
-  import { isLitButton } from "../../core/ga";
+  import { isLitButton, panelPlaceOf } from "../../core/ga";
   import { barSaid, canFeedPan, panFeeders, panFeeding, panName, panOf, panWayChoices, panWayFit, panWays, pansOf, parsePanWay, straightTo } from "../../core/pan";
   import { setPanIncomer, setPanWay } from "../../core/ops";
   import { describeExpectation, formLabel, isInputForm, pointRef } from "../../core/points";
@@ -167,6 +167,24 @@
   const dev = $derived(devId ? editor.project.devices?.find((d) => d.id === devId) : undefined);
   const devKey = $derived(one ? deviceKeyOf(editor.project, one) : null);
   const master = $derived(one ? masterOf(editor.project, one) : null);
+  /**
+   * Where it is on the panel (v0.9 E593, ruled 28 Dec 2026, 06:58): at the top of its Properties, *On the panel: door*,
+   * clicked, Panel opening on it, picked and in view; *Not on the panel* with *Place parts…* where it isn't placed; nothing
+   * where it isn't a thing placed on a panel. A contact's is its coil's.
+   */
+  const panelPlace = $derived(one ? panelPlaceOf(editor.project, one, master?.el) : undefined);
+  /** *Place parts…* from Draft: Panel opened on its first surface, with the window that places them. */
+  function placeParts() {
+    const surface = editor.project.pages.find((p) => p.surface && p.ga);
+    if (!surface) return editor.flash("There's no panel yet: set one up in Panel");
+    editor.setPage(surface.id);
+    editor.mode = "ga";
+    editor.tool = "select";
+    editor.placeSymbol = null;
+    editor.gaPlace = null;
+    editor.selection = [];
+    editor.open.place = true;
+  }
   const plantItem = $derived(one?.symbol === "plant-view" ? editor.project.plant.find((x) => x.id === one.params.plant) : undefined);
   /** Where its label is shown: every part but a junction and those with words of their own. */
   const labelled = (el: Element) =>
@@ -1194,6 +1212,12 @@
       <button type="button" class="icon-btn danger del" title="Delete {partName(one)}{segs.length ? ` and ${segs.length === 1 ? "the wire" : `the ${segs.length} wires`} picked with it` : ""} (Del)" aria-label="Delete" onclick={removePicked}><Icon name="trash" size={15} /></button>
     </div>
     <p class="psub" title={at.long}>{at.short}</p>
+    <!-- Where it is on the panel (v0.9 E593): a link to it there, or Place parts… where it isn't placed. -->
+    {#if panelPlace}
+      <p class="pplace"><button type="button" class="link" title="Open Panel on it, picked and in view" onclick={() => editor.goTo(panelPlace.item)}>On the panel: {panelPlace.where.replace(/^./, (m) => m.toLowerCase())} ↗</button></p>
+    {:else if panelPlace === null}
+      <p class="pplace"><span class="hint">Not on the panel</span><button type="button" class="link" title="Open Panel with Place parts, to place it" onclick={placeParts}>Place parts…</button></p>
+    {/if}
     <div class="pgrid"><PropGrid rows={withChecks(rows, editor.findings, [one.id])} onchange={change} onlive={live} onlink={link} held={heldOne} actions={oneActions} onreset={reset} canReset={(r) => RESETS.has(r.id) || !!paramKeyOf(r.id) || r.id.startsWith("group:")} label="Properties" /></div>
   {:else if secs.length === 1 && sel.length === 0 && segs.length === 0}
     {@const sec = secs[0]!}
@@ -1368,6 +1392,18 @@
     width: 28px;
     height: 26px;
     padding: 0;
+  }
+  /* Where it is on the panel (v0.9 E593), under where it is on the sheet. */
+  .pplace {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    margin: 0;
+    font-size: 12px;
+  }
+  .pplace .link {
+    padding: 0;
+    font-size: 12px;
   }
   .psub {
     margin: -6px 0 0;
