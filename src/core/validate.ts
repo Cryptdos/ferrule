@@ -167,6 +167,9 @@ export function parseProject(input: unknown): Project {
   if (systems.length) project.systems = [...new Set(systems)];
   const patterns = tagPatternsOf(input.tagPatterns);
   if (patterns) project.tagPatterns = patterns;
+  // A pattern read to review before it's set (v0.9 E623): a pattern's, with the plant it was read from.
+  const review = Object.fromEntries(Object.entries(tagPatternsOf(input.tagReview) ?? {}).filter((e): e is [string, TagPattern & { from: string }] => !!e[1].from));
+  if (Object.keys(review).length) project.tagReview = review;
   // The main poles last set for each isolator function (v0.9 E602): a whole number of 1 to 4 a function.
   if (isObj(input.poles)) {
     const poles = Object.fromEntries(Object.entries(input.poles).filter((e): e is [string, number] => typeof e[1] === "number" && Number.isInteger(e[1]) && e[1] >= 1 && e[1] <= 4));

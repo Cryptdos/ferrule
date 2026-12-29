@@ -299,10 +299,24 @@ export const describedByTag = (project: Project, tag: string): string | undefine
  * A description typed (v0.9 E296): it's yours, and the pattern leaves it alone; an empty one is worked out again where
  * there's a pattern. **It's its plant's own, the first for its shape too** (v0.9 E628, as on the board, turning round
  * E296's first description teaching its shape by itself): a pattern is taught from it only when that's asked for, never
- * by itself, so a one-off plant (a power supply) sets none up.
+ * by itself, so a one-off plant (a power supply) sets none up. **New words on the plant a pattern to review was read from
+ * read it again** (v0.9 E623), the codes answered carried over; emptied, nothing's to review.
  */
 export function descriptionTyped(project: Project, item: PlantItem): void {
   delete item.descByTag;
+  const k = shapeKey(item.tag);
+  const review = k ? project.tagReview?.[k] : undefined;
+  if (k && review && review.from === item.id) {
+    dropReview(project, k);
+    const p = item.description ? learnPattern(item.tag, item.description) : undefined;
+    if (p) {
+      carryCodes(p, review);
+      carryCodes(p, project.tagPatterns?.[k]);
+      project.tagReview = { ...(project.tagReview ?? {}), [k]: { ...p, from: item.id } };
+    }
+    if (!item.description) followTag(project, item);
+    return;
+  }
   if (!item.description) return followTag(project, item);
 }
 
@@ -361,7 +375,8 @@ export function carryCodes(p: TagPattern, was: TagPattern | undefined): void {
 /**
  * Its shape taught from the description it has (v0.9 E620, as on the board's *Teach … from this description*): one
  * description teaches a pattern, which holds it as its teacher (`from`), the rest inferred from it; the codes already
- * answered for its parts carried over; every description that follows its shape worked out again. One undo (the caller's).
+ * answered for its parts carried over. **Read, it's held for review** (v0.9 E623): its shape keeps the pattern it has, or
+ * none, and nothing follows it till it's saved (`savePattern`). One undo (the caller's).
  */
 export function teachFrom(project: Project, id: string): void {
   const it = plantById(project, id);
@@ -370,8 +385,63 @@ export function teachFrom(project: Project, id: string): void {
   const p = learnPattern(it.tag, it.description);
   if (!p) throw new OpError(`Nothing in its description is linked to ${it.tag}: there's no pattern to teach`);
   carryCodes(p, project.tagPatterns?.[key]);
-  project.tagPatterns = { ...(project.tagPatterns ?? {}), [key]: { ...p, from: it.id } };
   delete it.descByTag;
+  project.tagReview = { ...(project.tagReview ?? {}), [key]: { ...p, from: it.id } };
+}
+
+/** Whether a plant is the one a pattern to review was read from (v0.9 E623). */
+export function reviewOf(project: Project, item: PlantItem): boolean {
+  const k = shapeKey(item.tag);
+  return !!k && project.tagReview?.[k]?.from === item.id;
+}
+/** A pattern to review dropped (v0.9 E623): its shape keeps the pattern it has, or none; the description it was read from stays. */
+export function dropReview(project: Project, key: string): void {
+  if (!project.tagReview?.[key]) throw new OpError(`Nothing of ${shapeName(key)} to review`);
+  const { [key]: _gone, ...rest } = project.tagReview;
+  project.tagReview = rest;
+}
+/** A plant gone, or its tag changed (v0.9 E623): what was read from it goes with it. */
+export function dropReviewOf(project: Project, id: string): void {
+  for (const [k, r] of Object.entries(project.tagReview ?? {})) if (r.from === id) dropReview(project, k);
+}
+/** A pattern to review set (v0.9 E623): its shape's pattern from now on, in place of any it had. */
+export function reviewSet(project: Project, key: string): void {
+  const r = project.tagReview?.[key];
+  if (!r) throw new OpError(`Nothing of ${shapeName(key)} to review`);
+  project.tagPatterns = { ...(project.tagPatterns ?? {}), [key]: r };
+  dropReview(project, key);
+}
+/**
+ * A link switched on a pattern to review (v0.9 E623, as `relink` on a pattern): read on the tag it was read from; nothing
+ * follows it yet, so nothing is worked out again; nothing linked, nothing to review.
+ */
+export function relinkReview(project: Project, key: string, seg: number, to: "value" | "meaning" | "unlink"): void {
+  const p = project.tagReview?.[key];
+  if (!p) throw new OpError(`Nothing of ${shapeName(key)} to review`);
+  const it = plantById(project, p.from);
+  const s = p.segs[seg];
+  if (!s || "t" in s) throw new OpError("That isn't a link");
+  const piece = workOut(p, it.tag).pieces[seg]!;
+  const part = tagParts(it.tag)?.find((x) => x.place === s.place);
+  if (to === "unlink") p.segs = p.segs.map((x, i) => (i === seg ? { t: piece.text.replace(/\?$/, "") } : x));
+  else if (to === "meaning" && s.by === "value") {
+    if (!part) throw new OpError("Its tag hasn't that part");
+    p.words = { ...p.words, [s.place]: { ...(p.words[s.place] ?? {}), [part.text.toUpperCase()]: piece.text } };
+    p.segs = p.segs.map((x, i) => (i === seg ? { place: s.place, by: "meaning" as const } : x));
+  } else if (to === "value" && s.by === "meaning") p.segs = p.segs.map((x, i) => (i === seg ? { place: s.place, by: "value" as const } : x));
+  p.segs = joinWords(p.segs);
+  if (!p.segs.some((x) => !("t" in x))) dropReview(project, key);
+}
+/**
+ * A pattern saved (v0.9 E623): a pattern to review set as its shape's; the plant it was taught by rewritten as it makes
+ * it, so it teaches; every description that follows its shape worked out again. One undo (the caller's).
+ */
+export function savePattern(project: Project, key: string): void {
+  if (!project.tagReview?.[key]) throw new OpError(`Nothing of ${shapeName(key)} to review`);
+  reviewSet(project, key);
+  const pat = project.tagPatterns![key]!;
+  const d = pat.from ? project.plant.find((x) => x.id === pat.from) : undefined;
+  if (d && !d.descByTag && d.description && shapeKey(d.tag) === key) d.description = workOut(pat, d.tag).text;
   refollow(project, key);
 }
 
@@ -404,6 +474,16 @@ export function teachWord(project: Project, key: string, place: string, code: st
   refollow(project, key);
 }
 
+/** A pattern's neighbouring words joined, after a link switched. */
+function joinWords(segs: DescSeg[]): DescSeg[] {
+  return segs.reduce<DescSeg[]>((a, x) => {
+    const last = a[a.length - 1];
+    if (last && "t" in last && "t" in x) a[a.length - 1] = { t: last.t + x.t };
+    else a.push(x);
+    return a;
+  }, []);
+}
+
 /**
  * A link switched (board 5: *By its value*, *By its meaning*, *Unlink*), read on a plant's tag: to its meaning, the part's
  * text now is its words; to its value, its words are dropped from the pattern; unlinked, it's the words it reads as now.
@@ -423,13 +503,7 @@ export function relink(project: Project, plantId: string, seg: number, to: "valu
     p.words = { ...p.words, [s.place]: { ...(p.words[s.place] ?? {}), [part.text.toUpperCase()]: piece.text } };
     p.segs = p.segs.map((x, i) => (i === seg ? { place: s.place, by: "meaning" as const } : x));
   } else if (to === "value" && s.by === "meaning") p.segs = p.segs.map((x, i) => (i === seg ? { place: s.place, by: "value" as const } : x));
-  // Neighbouring words joined.
-  p.segs = p.segs.reduce<DescSeg[]>((a, x) => {
-    const last = a[a.length - 1];
-    if (last && "t" in last && "t" in x) a[a.length - 1] = { t: last.t + x.t };
-    else a.push(x);
-    return a;
-  }, []);
+  p.segs = joinWords(p.segs);
   if (!p.segs.some((x) => !("t" in x))) {
     // Nothing linked: no pattern, every description that followed it kept as plain text.
     const { [key]: _gone, ...rest } = project.tagPatterns!;

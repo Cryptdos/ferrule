@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { addPlant, updatePlant } from "./ops";
 import { newProject } from "./model";
-import { forgetPattern, shapeKey, teachFrom, teaches, workOut } from "./descfromtag";
+import { forgetPattern, savePattern, shapeKey, teachFrom, teaches, workOut } from "./descfromtag";
 import { parseProject } from "./validate";
 
 // v0.9 E620 (ruled 28 Dec 2026, 23:58, as on the board): one description teaches a pattern, and the rest are inferred
@@ -11,17 +11,19 @@ const fcu = () => {
   const a = addPlant(p, "FCU-04-N-001-SA-TT", "FCU Level 04 North 001 - Supply Air Temperature");
   return { p, a, key: shapeKey(a.tag)! };
 };
+/** Taught and saved: read for review since v0.9 E623, set once it's saved. */
+const teach = (p: ReturnType<typeof fcu>["p"], id: string, key: string) => (teachFrom(p, id), savePattern(p, key));
 
 describe("v0.9 E620: a pattern's teacher", () => {
   test("taught from a plant's description, it holds that plant", () => {
     const { p, a, key } = fcu();
-    teachFrom(p, a.id);
+    teach(p, a.id, key);
     expect(p.tagPatterns?.[key]?.from).toBe(a.id);
     expect(teaches(p, a)).toBe(true);
   });
   test("the plant teaches while its words read as the pattern makes them; its own words typed over, it doesn't", () => {
-    const { p, a } = fcu();
-    teachFrom(p, a.id);
+    const { p, a, key } = fcu();
+    teach(p, a.id, key);
     const b = addPlant(p, "FCU-04-N-002-SA-TT");
     expect(teaches(p, b)).toBe(false);
     updatePlant(p, a.id, { description: "Something else" });
@@ -29,7 +31,7 @@ describe("v0.9 E620: a pattern's teacher", () => {
   });
   test("the rest follow it: a new one of its shape is worked out from it", () => {
     const { p, a, key } = fcu();
-    teachFrom(p, a.id);
+    teach(p, a.id, key);
     const b = addPlant(p, "FCU-04-N-002-SA-TT");
     expect(b.description).toBe(workOut(p.tagPatterns![key]!, b.tag).text);
     expect(b.descByTag).toBe("worked");
@@ -41,7 +43,7 @@ describe("v0.9 E620: a pattern's teacher", () => {
   });
   test("forgotten, what followed it keeps its words, each its own", () => {
     const { p, a, key } = fcu();
-    teachFrom(p, a.id);
+    teach(p, a.id, key);
     const b = addPlant(p, "FCU-04-N-002-SA-TT");
     const words = b.description;
     forgetPattern(p, key);
@@ -51,7 +53,7 @@ describe("v0.9 E620: a pattern's teacher", () => {
   });
   test("its teacher saved with the project and read back", () => {
     const { p, a, key } = fcu();
-    teachFrom(p, a.id);
+    teach(p, a.id, key);
     expect(parseProject(JSON.parse(JSON.stringify(p))).tagPatterns?.[key]?.from).toBe(a.id);
   });
 });
