@@ -14,7 +14,7 @@
   import { deletePlant, ethernetGroups, portGroups, setDevices, updatePlant } from "../../core/ops";
   import { EQUIPMENT_KINDS, NET_PORT_KINDS, addEquipment, addEquipmentPorts, equipmentLabel, equipmentOf, moveEquipmentPort, portsText, removeEquipmentPort, setEquipmentKind, updateEquipmentPort } from "../../core/equipment";
   import { FIBRE_CONNECTORS, type EquipmentKind, type FibreConnector, type NetPortKind } from "../../core/model";
-  import { asksProtocol, deleteNetwork, devicesOn, interfaceName, kindsFor, leavesFromOptions, leavesFromValue, portDrawn, setLeavesFrom, protocolAnswer, protocolWords, protocolsFor, networkData, networkOrder, networkDiagram, offeredFor, onNetworkList, orderNetwork, putOnNetwork, setGroupPlaces, updateNetwork, wiredOn, netOf, isNetSwitch } from "../../core/network";
+  import { asksProtocol, deleteNetwork, devicesOn, givenTag, interfaceName, kindsFor, netName, leavesFromOptions, leavesFromValue, portDrawn, setLeavesFrom, protocolAnswer, protocolWords, protocolsFor, networkData, networkOrder, networkDiagram, offeredFor, onNetworkList, orderNetwork, putOnNetwork, setGroupPlaces, updateNetwork, wiredOn, netOf, isNetSwitch } from "../../core/network";
   import { NET_SHEET_H } from "../../core/networkdraw";
   import { plantLabel } from "../../core/ops";
   import type { Editor } from "../editor.svelte";
@@ -536,7 +536,8 @@
                 <thead>
                   <tr>
                     <th class="gripcol" aria-label="Order"></th>
-                    <th>Device</th><th>Description</th><th>Port</th>
+                    <!-- Its name first, its tag once it's given (v0.9 E672). -->
+                    <th>Name</th><th>Tag</th><th>Port</th>
                     <th class="xcol" aria-label="Take off"></th>
                   </tr>
                 </thead>
@@ -547,8 +548,8 @@
                     {@const key = m.host ? "owner" : `d:${m.item.id}`}
                     <tr class:dragged={dragRow === key} class:over={!!dragRow && dragRow !== key} class:picked={!m.host && editor.networkRow === m.item.id} use:dropZone={() => key}>
                       <td class="gripcol">{#if canOrder && !m.host}<span class="grip" role="button" tabindex="-1" title="Drag to reorder" draggable="true" ondragstart={(e) => { dragRow = key; e.dataTransfer?.setData("text/plain", key); }} ondragend={() => (dragRow = undefined)}>⋮⋮</span>{/if}</td>
-                      <td class="tag">{plantLabel(m.item)}</td>
-                      <td class="desc">{m.item.description}{m.host ? " (its port's owner)" : m.switch ? " (a network switch)" : ""}{#if !m.host && m.by}{" "}<span class="by" class:design={m.by === "design"} title={m.by === "drawing" ? "The wiring puts it on this network: it's on it in Design by itself" : "Put on it in Design; it isn't wired on it yet"}>{m.by === "drawing" ? "from the drawing" : "in Design only"}</span>{/if}</td>
+                      <td class="name">{netName(editor.project, m.item)}{m.host ? " (its port's owner)" : m.switch ? " (a network switch)" : ""}{#if !m.host && m.by}{" "}<span class="by" class:design={m.by === "design"} title={m.by === "drawing" ? "The wiring puts it on this network: it's on it in Design by itself" : "Put on it in Design; it isn't wired on it yet"}>{m.by === "drawing" ? "from the drawing" : "in Design only"}</span>{/if}</td>
+                      <td class="tag">{givenTag(m.item)}</td>
                       <td>{m.port || "–"}</td>
                       <!-- Taken off here (v0.9 E321): one in Design only. One from the drawing is on it by its wiring (v0.9 E376), so
                            there's nothing to take off or put on: no ✕ and no +. The owner's is its port. -->
@@ -612,16 +613,16 @@
                           <td></td>
                           {#if set.names}
                             <!-- A named set's row (v0.8 E329): its tag typed, moved and removed here. -->
-                            <td class="tag"><input class="nametag" value={d.tag} aria-label="Tag" oninput={asTag} onchange={(e) => editor.apply((p) => updateNetSetName(p, net.id, set.id, d.index, { tag: e.currentTarget.value }))} /></td>
                             <td class="desc">{d.description}</td>
+                            <td class="tag"><input class="nametag" value={d.tag} aria-label="Tag" oninput={asTag} onchange={(e) => editor.apply((p) => updateNetSetName(p, net.id, set.id, d.index, { tag: e.currentTarget.value }))} /></td>
                             <td class="rowbtns">
                               <button disabled={d.index === 0} title="Earlier" onclick={() => editor.apply((p) => moveNetSetName(p, net.id, set.id, d.index, -1))}>↑</button>
                               <button disabled={d.index === set.names.length - 1} title="Later" onclick={() => editor.apply((p) => moveNetSetName(p, net.id, set.id, d.index, 1))}>↓</button>
                               <button class="x" disabled={set.names.length === 1} title="Remove the row" onclick={() => editor.apply((p) => removeNetSetName(p, net.id, set.id, d.index))}>✕</button>
                             </td>
                           {:else}
-                            <td class="tag">{d.tag}</td>
                             <td class="desc">{d.description}</td>
+                            <td class="tag">{d.tag}</td>
                             <td>–</td>
                           {/if}
                           <td></td>
@@ -1187,8 +1188,12 @@
     min-width: 6em;
     box-sizing: border-box;
   }
-  table.addr .tag {
+  /* Its name first and bold, its tag after it faint (v0.9 E672: its tag led before). */
+  table.addr .name {
     font-weight: 600;
+  }
+  table.addr .tag {
+    color: var(--text-3);
     white-space: nowrap;
   }
   table.addr .desc {

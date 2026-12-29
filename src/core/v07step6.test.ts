@@ -69,8 +69,9 @@ describe("v0.7 step 6: E22, device addresses and network settings", () => {
     // Of its kind (v0.9 E49: a device suiting Anything is no longer given to a part with a kind).
     const dev = addProjectDevice(p, { name: "Controller", maker: "", part: "", kind: deviceKeySuits(p, `plant:${host.id}`)![0]!, w: 100, h: 90, d: 0, comms: { serial: ["BACnet MS/TP"], busMax: 2 } });
     setDevices(p, [`plant:${host.id}`], dev.id);
-    expect(msgs()).toContainEqual(["warning", `${net.name} is Modbus RTU, which A1's serial port doesn't speak (BACnet MS/TP)`]);
-    expect(msgs()).toContainEqual(["warning", `${net.name} has 3 devices; A1's port takes 2`]);
+    // Named by name, the tag after in brackets once given (v0.9 E672): *A1's* before it.
+    expect(msgs()).toContainEqual(["warning", `${net.name} is Modbus RTU, which Controller (host) (A1)'s serial port doesn't speak (BACnet MS/TP)`]);
+    expect(msgs()).toContainEqual(["warning", `${net.name} has 3 devices; Controller (host) (A1)'s port takes 2`]);
   });
 
   // An IP out of its subnet and an instance used twice were Check's till v0.9 E678: the protocol's own rules stay data.

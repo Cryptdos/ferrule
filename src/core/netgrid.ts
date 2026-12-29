@@ -9,7 +9,7 @@
 import type { Network, NetSet, PlantItem, Project } from "./model";
 import { plantLabel } from "./model";
 import { networkMembers } from "./addresses";
-import { networkOrder, portShown, protocolWords, putOnNetwork, setGroupPlaces } from "./network";
+import { givenTag, netName, networkOrder, portShown, protocolWords, putOnNetwork, setGroupPlaces } from "./network";
 import { devicesOfSets, orderedSets, setTags, updateNetSet } from "./runs";
 import { EQUIPMENT_KINDS } from "./equipment";
 import { OpError, setDevices, updatePlant } from "./ops";
@@ -21,8 +21,9 @@ export type NCol = "network" | "from" | "tag" | "description" | "kind" | "on" | 
 export const NET_COLS: { key: NCol; label: string; w: number }[] = [
   { key: "network", label: "Network", w: 160 },
   { key: "from", label: "From", w: 110 },
-  { key: "tag", label: "Tag", w: 170 },
-  { key: "description", label: "Description", w: 240 },
+  // Its name first, its tag once it's given (v0.9 E672: *Tag* before *Description* in E420's).
+  { key: "description", label: "Name", w: 240 },
+  { key: "tag", label: "Tag", w: 150 },
   { key: "kind", label: "Kind", w: 90 },
   { key: "on", label: "On, at its port", w: 190 },
   { key: "device", label: "Device", w: 160 },
@@ -56,7 +57,7 @@ export function netSub(project: Project, net: Network): string {
   const owner = net.port ? project.plant.find((p) => p.id === net.port!.plant) : undefined;
   // A LAN with none, or the site's, plain Ethernet (v0.9 E636). Where it leaves from as *box · its port* (v0.9 E675: the
   // port by its kind till the drawing wires it), never *box's port*; the site's LAN the site's.
-  return [protocolWords(net) || "no protocol yet", net.kind === "lan" ? "LAN" : "Bus", net.sitsOn ? "the site's" : owner ? `off ${owner.description?.trim() || plantLabel(owner)} · ${portShown(project, net)}` : "on no port yet"]
+  return [protocolWords(net) || "no protocol yet", net.kind === "lan" ? "LAN" : "Bus", net.sitsOn ? "the site's" : owner ? `off ${netName(project, owner)} · ${portShown(project, net)}` : "on no port yet"]
     .filter(Boolean)
     .join(" · ");
 }
@@ -111,9 +112,9 @@ function onWords(project: Project, net: Network, r: NRow): string {
   if (r.by === "design" && r.kind === "member") return "not wired yet";
   if (r.via) {
     const sw = plantById(project, r.via);
-    return sw ? `through ${plantLabel(sw)}${r.port ? `, its ${r.port}` : ""}` : "";
+    return sw ? `through ${netName(project, sw)}${r.port ? `, its ${r.port}` : ""}` : "";
   }
-  return owner ? `off ${plantLabel(owner)} · ${portShown(project, net)}${r.port && r.kind === "member" ? `, its ${r.port}` : ""}` : "";
+  return owner ? `off ${netName(project, owner)} · ${portShown(project, net)}${r.port && r.kind === "member" ? `, its ${r.port}` : ""}` : "";
 }
 
 export interface NCell {
@@ -135,13 +136,15 @@ export function netCell(project: Project, r: NRow, c: NCol): NCell {
       if (r.host) return net.port ? { text: "~ drawing", chip: { text: "~ drawing", title: "Its port's owner: the network's port" } } : { text: "" };
       return r.by === "design" ? { text: "Design only", chip: { text: "Design only", dashed: true, title: "On it in Design only, until it's wired on the drawing" } } : { text: "~ drawing", chip: { text: "~ drawing", title: "The wiring puts it on this network" } };
     case "tag":
-      if (r.kind === "set" && set) return { text: setTags(set), strong: true };
+      if (r.kind === "set" && set) return { text: setTags(set) };
       if (r.kind === "setdev" && set) return { text: devicesOfSets(net, [set])[r.index!]?.tag ?? "" };
-      return { text: it ? plantLabel(it) : "", strong: true };
+      // A tag once it's given (v0.9 E672): none shown till then; the controller's row by its name, in *Name*.
+      return { text: it ? givenTag(it) : "" };
     case "description":
-      if (r.kind === "set" && set) return { text: `${set.description || set.device || "a device"} · a set of ${set.count}` };
+      if (r.kind === "set" && set) return { text: `${set.description || set.device || "a device"} · a set of ${set.count}`, strong: true };
       if (r.kind === "setdev" && set) return { text: set.description || set.device };
-      return { text: it?.description ?? "" };
+      // Its name (v0.9 E672): the controller by its own, else its description, a tag standing in where it has none.
+      return { text: it ? netName(project, it) : "", strong: true };
     case "kind":
       return { text: kindWords(it, r) };
     case "on":
@@ -159,6 +162,8 @@ export function netEditable(project: Project, r: NRow, c: NCol): boolean {
   if (c === "from" || c === "kind" || c === "on") return false;
   if (c === "network") return r.kind === "member" && !r.host && !r.switch && r.by === "design";
   if (r.kind === "setdev") return false;
+  // The controller's row reads its name and no tag (v0.9 E672): renamed in its properties, not here.
+  if (r.host && plantById(project, r.plant)?.module && (c === "description" || c === "tag")) return false;
   if (c === "tag") return r.kind === "member" || !setById(net, r.set)?.names;
   return true;
 }

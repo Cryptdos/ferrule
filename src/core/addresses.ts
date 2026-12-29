@@ -229,7 +229,14 @@ export interface DeviceComms {
  */
 export function networkSideChecks(project: Project, commsOf: (item: PlantItem) => DeviceComms | undefined): NetworkFinding[] {
   const out: NetworkFinding[] = [];
-  const tag = (it: PlantItem) => plantLabel(it);
+  // Named by name (v0.9 E672, as on the board), its tag after in brackets once it's given: tags come when it's drafted,
+  // and may never. The controller by its own name. A finding still points at its plant by id.
+  const tag = (it: PlantItem) => {
+    const t = plantLabel(it);
+    const name = it.module ? (project.controllers ?? []).find((c) => c.slots.some((sl) => sl.module === it.id))?.description?.trim() || "Controller" : it.description?.trim();
+    if (!name) return t;
+    return !t.endsWith("?") && t !== name ? `${name} (${t})` : name;
+  };
   for (const net of project.networks ?? []) {
     const members = networkMembers(project, net);
     // What the port's device can do.

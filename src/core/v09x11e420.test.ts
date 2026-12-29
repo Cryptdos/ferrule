@@ -35,12 +35,15 @@ describe("v0.9 E420: a row a device, grouped by network", () => {
     expect(netSub(p, g.net)).toBe(g.sub);
     expect(g.rows.map((r) => r.plant)).toEqual([a, b]);
     const r = rowOf(p, net, a);
-    expect(netCell(p, r, "tag")).toEqual({ text: "RC-001", strong: true });
+    // Its name first and strong, its tag after once given (v0.9 E672).
+    expect(netCell(p, r, "description")).toEqual({ text: "Room controller", strong: true });
+    expect(netCell(p, r, "tag")).toEqual({ text: "RC-001" });
     expect(netCell(p, r, "kind").text).toBe("Device");
   });
   test("no address columns (v0.9 E678): the devices' addresses are kept in the file, shown nowhere", () => {
     const { p, a } = rig();
-    expect(NET_COLS.map((c) => c.label)).toEqual(["Network", "From", "Tag", "Description", "Kind", "On, at its port", "Device"]);
+    // *Name* before *Tag* since v0.9 E672.
+    expect(NET_COLS.map((c) => c.label)).toEqual(["Network", "From", "Name", "Tag", "Kind", "On, at its port", "Device"]);
     expect(p.plant.find((x) => x.id === a)!.addresses).toBeDefined();
   });
   test("on it in Design only, till it's wired: its From chip dashed, its place not wired yet; the chips count it", () => {

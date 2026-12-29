@@ -67,7 +67,8 @@
         key: g.net.id,
         ...(grouped ? { head: { label: g.label, sub: g.sub }, folded: shut } : {}),
         rows: shut ? [] : shown.map((r) => gridRow(r, ++n)),
-        empty: { hint: `+ a device on ${g.label}: type its tag, or paste rows from a spreadsheet`, cols: { tag: "a device's tag" } },
+        // Its name first (v0.9 E672): a new device named, its tag given once it's drafted; or a tag, as before.
+        empty: { hint: `+ a device on ${g.label}: type its name, or paste rows from a spreadsheet`, cols: { description: "a device's name", tag: "or its tag, once drafted" } },
       };
     });
     if (grouped) return out;
@@ -99,7 +100,20 @@
   }
   function onempty(g: GGroup, c: string, value: string): string | void {
     const net = editor.project.networks?.find((n) => n.id === g.key);
-    if (!net || c !== "tag") return;
+    if (!net || (c !== "tag" && c !== "description")) return;
+    // By its name (v0.9 E672): a new device named, its tag given once it's drafted.
+    if (c === "description") {
+      const name = value.trim();
+      if (!name) return;
+      let made = "";
+      const ok = editor.apply((p) => {
+        const it = addPlant(p, "", name);
+        setPlantDesign(p, it.id, { connects: "comms", protocol: net.protocol, network: net.id });
+        made = it.id;
+      });
+      if (ok && made) return `${net.id}|m:${made}`;
+      return;
+    }
     const tag = value.trim().toUpperCase();
     let id = "";
     const ok = editor.apply((p) => {

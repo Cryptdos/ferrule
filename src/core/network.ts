@@ -502,6 +502,29 @@ export function portName(project: Project, net: Network): string {
   return tag === host ? net.port.group : `${tag} ${net.port.group}`;
 }
 
+/**
+ * What the network side calls a box or a device (v0.9 E672): its name, as network work starts before tags do; the
+ * controller by its own name, else *Controller*; a tag standing in only where there's no description.
+ */
+export function netName(project: Project, it: PlantItem): string {
+  if (it.module) {
+    const c = (project.controllers ?? []).find((x) => x.slots.some((sl) => sl.module === it.id));
+    return c?.description?.trim() || "Controller";
+  }
+  return it.description?.trim() || plantLabel(it);
+}
+/** Its tag once it's given (v0.9 E672): tags come when it's drafted, and may never; none, "". */
+export const givenTag = (it: PlantItem): string => {
+  const t = it.module ? "" : plantLabel(it);
+  return t && !t.endsWith("?") ? t : "";
+};
+/** Its name, its tag after it once given (v0.9 E672): *Gateway, BACnet/IP · GW-01*. */
+export function netNamed(project: Project, it: PlantItem): string {
+  const name = netName(project, it);
+  const tag = givenTag(it);
+  return tag && tag !== name ? `${name} · ${tag}` : name;
+}
+
 /** Whether the drawing has picked a network's port (v0.9 E675): its port wired. */
 export const portDrawn = (project: Project, net: Network): boolean => !!net.port && networkChain(project, net).drawn;
 
