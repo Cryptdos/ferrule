@@ -790,6 +790,24 @@
     };
   });
 
+  /**
+   * A cell's drop-down kept inside its grid (v0.9 E656, ruled 23:58): one that would run past the grid's right edge opens
+   * leftward, its right edge on the cell's; past its foot, upward, where there's room above.
+   */
+  function fitDrop(node: HTMLElement) {
+    const grid = node.closest(".scroll") as HTMLElement | null;
+    if (!grid) return;
+    const b = grid.getBoundingClientRect();
+    const r = node.getBoundingClientRect();
+    if (r.right > b.right - 2) {
+      node.style.left = "auto";
+      node.style.right = "0";
+    }
+    if (r.bottom > b.bottom - 2 && r.height < r.top - b.top) {
+      node.style.top = "auto";
+      node.style.bottom = "100%";
+    }
+  }
   /** The value of several picked, one cell alone (v0.9 E568). */
   function severalAt(): HeldFields | undefined {
     if (!at || readonly) return undefined;
@@ -1141,7 +1159,7 @@
                         aria-label={c.label}
                       />
                       {#if drop && (drop.list.length || drop.extra)}
-                        <div class="drop" role="listbox" tabindex="-1" data-keep-edit onmousedown={(e) => e.preventDefault()}>
+                        <div class="drop" role="listbox" tabindex="-1" data-keep-edit use:fitDrop onmousedown={(e) => e.preventDefault()}>
                           {#if drop.head}<div class="dhead">{drop.head}</div>{/if}
                           {#each drop.list as o, k (o.text)}
                             <button class="opt" class:hi={edit.hi === k} role="option" aria-selected={edit.hi === k} onclick={() => commit(o.text)}><span>{o.text || "—"}</span>{#if o.says}<span class="says">{o.says}</span>{/if}</button>
