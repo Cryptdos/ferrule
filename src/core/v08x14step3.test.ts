@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { buildKs01 } from "../bench/ks01";
 import { newProject } from "./model";
 import { addNetwork, networkData } from "./network";
-import { addressChecks } from "./addresses";
+import { networkSideChecks } from "./addresses";
 import { parseProject } from "./validate";
 import { elementTexts } from "./tags";
 import { localGeometry, type Prim } from "./symbols";
@@ -81,14 +81,14 @@ describe("E329: Counted or Named", () => {
 });
 
 describe("E329: Check", () => {
-  test("a tag used twice in the project's sets; an address taken on its network", () => {
+  // An address taken on its network was Check's too till v0.9 E678 (R58).
+  test("a tag used twice in the project's sets", () => {
     const { p, net, set } = mbus();
     setNetSetTags(p, net.id, set.id, true);
     updateNetSetName(p, net.id, set.id, 2, { tag: "HM-001", address: "1" });
     expect(setTagsTwice(p)).toEqual([{ tag: "HM-001", nets: [net.name, net.name] }]);
-    const said = addressChecks(p, () => undefined).map((f) => f.message);
-    expect(said).toContain(`2 networked devices are tagged HM-001, on ${net.name}`);
-    expect(said.some((m) => /HM-001 and HM-001 have the same address on/.test(m))).toBe(true);
+    const said = networkSideChecks(p, () => undefined).map((f) => f.message);
+    expect(said).toEqual([`2 networked devices are tagged HM-001, on ${net.name}`]);
   });
 });
 

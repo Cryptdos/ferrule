@@ -36,7 +36,7 @@ import { displayTag, elementTexts, tagPrefix } from "./tags";
 import { elementLocked, keepsTag, numberingLocked } from "./locks";
 import { columnOf } from "./geometry";
 import { isLetteredTag, lettered } from "./designations";
-import { addressChecks } from "./addresses";
+import { networkSideChecks } from "./addresses";
 import { address, isSlave, isSwitch, lampIn, masterOf, partnerOf, slavesOf, switchPoles } from "./xref";
 import { channelCaps, channelRefuses, channelTypes, drawnOn, fieldPlant, needsChannel, onNetworkOnly, spareShares, spareWanted } from "./design";
 import { portName, wiredOn } from "./network";
@@ -1937,9 +1937,9 @@ export function designChecks(project: Project, opts: { oneHop?: boolean } = {}):
     if (!n || !plant.protocol || !n.protocol || plant.protocol.trim().toLowerCase() === n.protocol.trim().toLowerCase()) continue;
     out.push({ level: "warning", message: `${tagOf(plant)} talks ${plant.protocol}; it's on ${n.name}, ${n.protocol}`, ids: viewsOf(project, plant.id).map((v) => v.el.id), design: { plant: plant.id } });
   }
-  // Addresses and settings (v0.7 E22): one set of rules for every protocol.
+  // The network side's own (v0.7 E22): its addresses' and settings' findings went with v0.9 E678 (R58).
   const devices = project.devices ?? [];
-  for (const f of addressChecks(project, (it) => devices.find((d) => d.id === it.device)?.comms))
+  for (const f of networkSideChecks(project, (it) => devices.find((d) => d.id === it.device)?.comms))
     out.push({ level: f.level, message: f.message, ids: f.plant.flatMap((id) => viewsOf(project, id).map((v) => v.el.id)), ...(f.plant[0] ? { design: { plant: f.plant[0] } } : {}) });
   if (waiting) out.push({ level: "warning", message: `${waiting} point${waiting === 1 ? " has" : "s have"} no channel yet`, ids: [], suggest: true });
   // *Spare IO wanted* (v0.9 E317, CK-137): a kind of channel whose spare falls below the share the job asks for.

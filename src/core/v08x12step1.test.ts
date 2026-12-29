@@ -1,6 +1,6 @@
 /** v0.8.x12 step 1: sets on a network, in the Network view and the address table (E295; sets on the network itself since v0.8.x13, E299, E302). */
 import { describe, expect, test } from "bun:test";
-import { addressChecks, fillDown, networkSchedule } from "./addresses";
+import { networkSideChecks, fillDown, networkSchedule } from "./addresses";
 import { FORMAT_VERSION, newProject, type Project } from "./model";
 import { addNetwork, updateNetwork } from "./network";
 import { addNetSet, addressAt, moveNetSet, netSetDevices, removeNetSet, setNetSetAddress, setTags, setsCount, tagAt, updateNetSet } from "./runs";
@@ -93,21 +93,15 @@ describe("E295: sets on a network", () => {
 });
 
 describe("E295: Check and the schedule", () => {
-  test("a clash with another set, one out of range, and none yet", () => {
+  // A clash, one out of range, none yet and one used elsewhere were Check's till v0.9 E678 (R58): kept in the file.
+  test("a set's addresses, clashing, out of range, none yet or used elsewhere, said nothing of", () => {
     const { p, net } = bus();
+    net.usedElsewhere = "1 to 10";
     addNetSet(p, net.id, { ...dev, count: 3, tagFrom: "A-1", firstAddress: "246" });
     addNetSet(p, net.id, { ...dev, count: 2, tagFrom: "B-1", firstAddress: "247" });
     addNetSet(p, net.id, { ...dev, count: 2, tagFrom: "C-1", firstAddress: "" });
-    const said = addressChecks(p, () => undefined).map((f) => f.message);
-    expect(said.some((m) => /A-2 and B-1 have the same unit id on .*, 247/.test(m))).toBe(true);
-    expect(said.some((m) => /A-3 on .*: Unit id 248 is outside 1 to 247/.test(m))).toBe(true);
-    expect(said.some((m) => /^2 devices have no address yet/.test(m))).toBe(true);
-  });
-  test("used elsewhere on the job", () => {
-    const { p, net } = bus();
-    net.usedElsewhere = "1 to 10";
-    addNetSet(p, net.id, { ...dev, count: 2, tagFrom: "A-1", firstAddress: "9" });
-    expect(addressChecks(p, () => undefined).some((f) => /A-1's unit id 9 is used elsewhere/.test(f.message))).toBe(true);
+    addNetSet(p, net.id, { ...dev, count: 2, tagFrom: "D-1", firstAddress: "9" });
+    expect(networkSideChecks(p, () => undefined)).toEqual([]);
   });
   test("the network schedule has a line a set", () => {
     const { p, net } = bus();

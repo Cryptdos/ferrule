@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { buildKs01 } from "../bench/ks01";
 import { newProject } from "./model";
 import { addNetwork, networkData, networkDiagram } from "./network";
-import { addressChecks, networkFields, setNetworkSetting } from "./addresses";
+import { networkSideChecks, networkFields, setNetworkSetting } from "./addresses";
 import { addNetSet, addressAt, blockLines, setGroups } from "./runs";
 
 describe("E300: an IP carries past .254; Subnet on any LAN", () => {
@@ -21,15 +21,17 @@ describe("E300: an IP carries past .254; Subnet on any LAN", () => {
     const net = addNetwork(p, "lan", "KNX");
     setNetworkSetting(p, net.id, "subnet", "10.0.0.0/24");
     addNetSet(p, net.id, { device: "Gateway", count: 2, tagFrom: "G-1", firstAddress: "10.0.1.5" });
-    expect(addressChecks(p, () => undefined).some((f) => /G-1: 10.0.1.5 isn't in LAN 1's subnet/.test(f.message))).toBe(true);
+    // Out of its subnet was Check's till v0.9 E678 (R58).
+    expect(networkSideChecks(p, () => undefined)).toEqual([]);
   });
-  test("KS-01's twelve on /22 carry into 10.10.6.x, Check quiet; on /24 a set runs past", () => {
+  // A set running past its subnet was Check's (v0.8 E300) till v0.9 E678: KS-01's twelve are quiet on a /24 too.
+  test("KS-01's twelve on /22 or /24, Check quiet", () => {
     const { project: p } = buildKs01(null);
     const net = p.networks!.find((n) => n.name === "LAN with a set")!;
-    const said = () => addressChecks(p, () => undefined).filter((f) => /RC-0|LAN with a set/.test(f.message)).map((f) => f.message);
+    const said = () => networkSideChecks(p, () => undefined).filter((f) => /RC-0|LAN with a set/.test(f.message)).map((f) => f.message);
     expect(said()).toEqual([]);
     setNetworkSetting(p, net.id, "subnet", "10.10.5.0/24");
-    expect(said().some((m) => /^RC-001 to RC-012 on LAN with a set runs past the last address of its subnet, 10\.10\.5\.0\/24: its last is 10\.10\.6\.7$/.test(m))).toBe(true);
+    expect(said()).toEqual([]);
   });
 });
 

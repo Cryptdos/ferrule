@@ -4,7 +4,7 @@ import { newProject, type PinInfo } from "./model";
 import { addPlant, addProjectDevice, deviceKeySuits, placePlantView, setDevices, setGroupPort, updatePlant } from "./ops";
 import { addNetwork, networkData, putOnNetwork, updateNetwork } from "./network";
 import { networkDiagram } from "./networkdraw";
-import { PROTOCOL_FIELDS, addressChecks, fieldProblem, fillDown, networkCsvRows, networkMembers, networkSchedule, nextValue, protocolFields, setAddress, setNetworkAddressing, setNetworkSetting, settingsText, usedElsewhere } from "./addresses";
+import { PROTOCOL_FIELDS, networkSideChecks, fieldProblem, fillDown, networkCsvRows, networkMembers, networkSchedule, nextValue, protocolFields, setAddress, setNetworkAddressing, setNetworkSetting, settingsText, usedElsewhere } from "./addresses";
 import { checkProject } from "./checks";
 import { parseProject } from "./validate";
 import { IMPORT_COLS, applyImport, importPlan, parseCsv, planSummary, pointsTemplate, readPointsFile } from "./importpoints";
@@ -61,22 +61,17 @@ describe("v0.7 step 6: E22, device addresses and network settings", () => {
     expect(() => fillDown(p, net.id, meters.map((m) => m.id), "nope")).toThrow();
   });
 
-  test("Check: duplicates, ranges, the subnet, used elsewhere, the host's port, and how many have none", () => {
+  // Duplicates, ranges, the subnet, used elsewhere and how many have none were Check's till v0.9 E678 (ruled 29 Dec 2026,
+  // 01:55; R58): what's typed stays in the file, and Check says nothing of it. The host's port is the network side's own.
+  test("Check: nothing of addresses; the host's port, what it speaks and takes", () => {
     const { p, net, meters, host } = bus();
     const msgs = () => checkProject(p).map((f) => [f.level, f.message] as const);
-    // None given: counted, as info.
-    // The host is the bus's master on Modbus RTU: it has none, and isn't counted.
-    expect(msgs()).toContainEqual(["info", "3 devices have no address yet (not on a network with Addresses by others)"]);
-    setNetworkAddressing(p, net.id, { byOthers: true });
     expect(msgs().some(([, m]) => /no address yet/.test(m))).toBe(false);
-    setNetworkAddressing(p, net.id, { byOthers: false });
     setAddress(p, meters[0]!.id, net.id, "unit", "3");
     setAddress(p, meters[1]!.id, net.id, "unit", "3");
     setAddress(p, meters[2]!.id, net.id, "unit", "300");
-    expect(msgs()).toContainEqual(["error", `EM-01 and EM-02 have the same unit id on ${net.name}, 3`]);
-    expect(msgs()).toContainEqual(["warning", `EM-03 on ${net.name}: Unit id 300 is outside 1 to 247`]);
     setNetworkAddressing(p, net.id, { usedElsewhere: "10 to 20, 3" });
-    expect(msgs()).toContainEqual(["error", `EM-01's unit id 3 is used elsewhere on the job (${net.name})`]);
+    expect(msgs().some(([, m]) => /unit id|outside 1 to 247|used elsewhere/.test(m))).toBe(false);
     // The host's device: what its port speaks and takes.
     // Of its kind (v0.9 E49: a device suiting Anything is no longer given to a part with a kind).
     const dev = addProjectDevice(p, { name: "Controller", maker: "", part: "", kind: deviceKeySuits(p, `plant:${host.id}`)![0]!, w: 100, h: 90, d: 0, comms: { serial: ["BACnet MS/TP"], busMax: 2 } });
@@ -85,7 +80,8 @@ describe("v0.7 step 6: E22, device addresses and network settings", () => {
     expect(msgs()).toContainEqual(["warning", `${net.name} has 3 devices; A1's port takes 2`]);
   });
 
-  test("BACnet/IP: the subnet, and a device instance unique in the project", () => {
+  // An IP out of its subnet and an instance used twice were Check's till v0.9 E678: the protocol's own rules stay data.
+  test("BACnet/IP: the subnet, and a device instance, said nothing of by Check", () => {
     const p = newProject("t");
     const lan = addNetwork(p, "lan", "BACnet/IP");
     const lan2 = addNetwork(p, "lan", "BACnet/IP");
@@ -98,8 +94,7 @@ describe("v0.7 step 6: E22, device addresses and network settings", () => {
     setAddress(p, a.id, lan.id, "instance", "10040");
     setAddress(p, b.id, lan2.id, "instance", "10040");
     const msgs = checkProject(p).map((f) => f.message);
-    expect(msgs).toContain("CH-01: 192.168.11.41 isn't in LAN 1's subnet, 192.168.10.0/24");
-    expect(msgs).toContain("CH-01 and BLR-01 have the same BACnet device instance, 10040");
+    expect(msgs.some((m) => /isn't in LAN 1's subnet|same BACnet device instance/.test(m))).toBe(false);
     expect(fieldProblem(protocolFields("BACnet/IP").device[0]!, "192.168.1.300")).toBe("192.168.1.300 isn't an IP address");
     expect(fieldProblem(protocolFields("BACnet/IP").device[1]!, "4194303")).toMatch(/outside 0 to 4194302/);
     expect(usedElsewhere("192.168.10.1 to .20, 10000 to 10020").ips).toEqual([[3232238081, 3232238100]]);
@@ -129,7 +124,8 @@ describe("v0.7 step 6: E22, device addresses and network settings", () => {
     expect(back.plant.find((x) => x.id === meters[0]!.id)!.addresses).toEqual({ [net.id]: { unit: "1" } });
   });
 
-  test("addressChecks is one set of rules for every protocol: Other compares what's typed", () => {
+  // Other's typed addresses compared, one set of rules for every protocol, till v0.9 E678.
+  test("the network side's findings say nothing of an address typed twice", () => {
     const p = newProject("t");
     const n = addNetwork(p, "bus", "KNX");
     const a = addPlant(p, "L1", "Lights 1");
@@ -137,7 +133,7 @@ describe("v0.7 step 6: E22, device addresses and network settings", () => {
     putOnNetwork(p, [a.id, b.id], n.id);
     setAddress(p, a.id, n.id, "address", "1.1.5");
     setAddress(p, b.id, n.id, "address", "1.1.5");
-    expect(addressChecks(p, () => undefined).map((f) => f.message)).toContain(`L1 and L2 have the same address on ${n.name}, 1.1.5`);
+    expect(networkSideChecks(p, () => undefined)).toEqual([]);
   });
 });
 

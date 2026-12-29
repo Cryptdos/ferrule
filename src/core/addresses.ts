@@ -343,14 +343,7 @@ export function networkCsvRows(s: ReturnType<typeof networkSchedule>): Record<st
 // ---------------------------------------------------------------------------
 // Check
 
-/** A device with an address on a network, for Check: a plant, or a run's device (v0.8 E295), which has none to show. */
-interface Addressed {
-  label: string;
-  ids: string[];
-  a: Record<string, string>;
-}
-
-interface AddressFinding {
+interface NetworkFinding {
   level: "error" | "warning" | "info";
   message: string;
   plant: string[];
@@ -367,89 +360,28 @@ export interface DeviceComms {
 }
 
 /**
- * Check's findings on addresses (E22): two devices on a network with one
- * address; two in the project with one BACnet instance; an address the
- * protocol doesn't allow, or outside its network's subnet, or used elsewhere
- * on the job; a protocol the port's device doesn't speak; a bus with more
- * devices than its port takes; and how many have no address yet.
+ * Check's findings on the network side's own (v0.7 E22, v0.9 E678): a protocol the port's device doesn't speak; a bus
+ * with more devices than its port takes; a set's tag used twice. Its findings on addresses and settings (an address
+ * the protocol doesn't allow, out of its subnet, used twice or elsewhere on the job, a BACnet instance used twice, a set
+ * past its subnet, *n devices have no address yet*) went with v0.9 E678 (ruled 29 Dec 2026, 01:55; R58): what's typed
+ * stays in the file, and Check says nothing of it.
  */
-export function addressChecks(project: Project, commsOf: (item: PlantItem) => DeviceComms | undefined): AddressFinding[] {
-  const out: AddressFinding[] = [];
+export function networkSideChecks(project: Project, commsOf: (item: PlantItem) => DeviceComms | undefined): NetworkFinding[] {
+  const out: NetworkFinding[] = [];
   const tag = (it: PlantItem) => plantLabel(it);
-  const instances = new Map<string, Addressed[]>();
-  let missing: string[] = [];
   for (const net of project.networks ?? []) {
-    const pf = protocolFields(net.protocol);
     const members = networkMembers(project, net);
-    const used = usedElsewhere(net.usedElsewhere);
-    // Settings the protocol doesn't allow.
-    for (const f of networkFields(net)) {
-      const p = fieldProblem(f, net.settings?.[f.key] ?? "");
-      if (p) out.push({ level: "warning", message: `${net.name}: ${p}`, plant: [] });
-    }
-    const sub = net.settings?.subnet ? parseSubnet(net.settings.subnet) : undefined;
-    // Its plant, then its sets' devices (v0.8 E295), each checked alike: a set's has no plant to show.
-    const runs = netSetDevices(project, net);
-    const addrs: Addressed[] = [
-      ...members.map((m) => ({ label: tag(m.item), ids: [m.item.id], a: addressOf(m.item, net.id) })),
-      ...runs.map((d) => ({ label: d.tag, ids: [] as string[], a: d.address })),
-    ];
-    for (const f of pf.device) {
-      const seen = new Map<string, Addressed[]>();
-      for (const m of addrs) {
-        const v = m.a[f.key];
-        if (!v) continue;
-        const p = fieldProblem(f, v);
-        if (p) out.push({ level: "warning", message: `${m.label} on ${net.name}: ${p}`, plant: m.ids });
-        // An IP typed in a protocol's own Address (one typed under Other) is judged as an IP field's is (v0.8 E300).
-        if ((f.kind === "ip" || (f.kind === "text" && ipNumber(v) !== undefined)) && sub && !p && !inSubnet(ipNumber(v)!, sub)) out.push({ level: "warning", message: `${m.label}: ${v} isn't in ${net.name}'s subnet, ${net.settings!.subnet}`, plant: m.ids });
-        if (f.unique === "network") seen.set(v, [...(seen.get(v) ?? []), m]);
-        if (f.unique === "project") instances.set(v, [...(instances.get(v) ?? []), m].filter((x, i, a) => a.findIndex((y) => y.label === x.label) === i));
-        // Used on the job's other panels.
-        if (f.unique) {
-          const n = ipNumber(v);
-          const taken =
-            n !== undefined ? used.ips.some(([a, b]) => n >= a && n <= b) : /^\d+$/.test(v) ? used.numbers.some(([a, b]) => Number(v) >= a && Number(v) <= b) : used.texts.includes(v);
-          if (taken) out.push({ level: "error", message: `${m.label}'s ${f.label.toLowerCase()} ${v} is used elsewhere on the job (${net.name})`, plant: m.ids });
-        }
-      }
-      for (const [v, items] of seen)
-        if (items.length > 1) out.push({ level: "error", message: `${items.map((i) => i.label).join(" and ")} have the same ${f.label.toLowerCase()} on ${net.name}, ${v}`, plant: items.flatMap((i) => i.ids) });
-    }
-    // A set running past the subnet's last address (v0.8 E300): one finding for the set, beside its devices' own.
-    const counted = countedField(net.protocol);
-    if (sub && counted)
-      for (const set of net.sets ?? []) {
-        if (!set.firstAddress || ipNumber(set.firstAddress) === undefined) continue;
-        const ds = runs.filter((d) => d.set.id === set.id);
-        const first = ipNumber(set.firstAddress)!;
-        const lastV = ds[ds.length - 1]?.address[counted.key] ?? "";
-        const lastN = ipNumber(lastV);
-        if (inSubnet(first, sub) && lastN !== undefined && !inSubnet(lastN, sub)) out.push({ level: "warning", message: `${setTags(set)} on ${net.name} runs past the last address of its subnet, ${net.settings!.subnet}: its last is ${lastV}`, plant: [] });
-      }
     // What the port's device can do.
     const host = members.find((m) => m.host);
     const comms = host ? commsOf(host.item) : undefined;
     if (host && comms && net.protocol) {
       const speaks = net.kind === "lan" ? comms.ethernet : comms.serial;
       if (speaks?.length && !speaks.includes(net.protocol)) out.push({ level: "warning", message: `${net.name} is ${net.protocol}, which ${tag(host.item)}'s ${net.kind === "lan" ? "Ethernet" : "serial"} port doesn't speak (${speaks.join(", ")})`, plant: [host.item.id] });
-      const devices = members.filter((m) => !m.host && !m.switch).length + runs.length;
+      const devices = members.filter((m) => !m.host && !m.switch).length + netSetDevices(project, net).length;
       if (net.kind === "bus" && comms.busMax && devices > comms.busMax) out.push({ level: "warning", message: `${net.name} has ${devices} devices; ${tag(host.item)}'s port takes ${comms.busMax}`, plant: [host.item.id] });
     }
-    // Nothing is asked of a switch (v0.8 E293): an unmanaged one has no address.
-    const asked = members.filter((m) => !(m.host && pf.masterHasNone) && !m.switch);
-    if (!net.byOthers)
-      missing = [
-        ...missing,
-        ...asked.filter((m) => !Object.keys(addressOf(m.item, net.id)).some((k) => k !== "name")).map((m) => `${tag(m.item)} (${net.name})`),
-        ...runs.filter((d) => !Object.keys(d.address).some((k) => k !== "name")).map((d) => `${d.tag} (${net.name})`),
-      ];
   }
-  for (const [v, items] of instances)
-    if (items.length > 1) out.push({ level: "error", message: `${items.map((i) => i.label).join(" and ")} have the same BACnet device instance, ${v}`, plant: items.flatMap((i) => i.ids) });
   // A tag used twice in the project's sets (v0.8 E329), named or counted.
   for (const { tag, nets } of setTagsTwice(project)) out.push({ level: "error", message: `${nets.length} networked devices are tagged ${tag}, on ${[...new Set(nets)].join(" and ")}`, plant: [] });
-  // Counted by port: a host on two networks wants an address on each. The Network view's tables show which.
-  if (missing.length) out.push({ level: "info", message: `${missing.length} device${missing.length === 1 ? " has" : "s have"} no address yet (not on a network with Addresses by others)`, plant: [] });
   return out;
 }

@@ -28,7 +28,7 @@
   import MenuButton from "./MenuButton.svelte";
   import { leftSaid, markOf, plantFlags, type Mark } from "../checkdots";
   import ProtocolSelect from "./ProtocolSelect.svelte";
-  import { addressChecks, addressOf, fieldProblem, fillDown, networkFields, networkMembers, protocolFields, setAddress, setNetworkAddressing, setNetworkSetting, settingsText } from "../../core/addresses";
+  import { networkSideChecks, addressOf, fieldProblem, fillDown, networkFields, networkMembers, protocolFields, setAddress, setNetworkAddressing, setNetworkSetting, settingsText } from "../../core/addresses";
   import { addNetSet, addNetSetName, countedField, devicesOfSets, moveNetSetName, netSetDevices, pasteNetSetNames, removeNetSet, removeNetSetName, setAddresses, setDeviceNames, setNetSetAddress, setNetSetTags, setTags, updateNetSet, updateNetSetName } from "../../core/runs";
   import type { NetSet, PlantItem } from "../../core/model";
   import FoldAllButton from "./FoldAllButton.svelte";
@@ -194,10 +194,10 @@
     if (id) opened = [...opened, id];
   }
   const allKeys = $derived([...members.map((m) => m.item.id), ...runDevs.map((d) => d.key)]);
-  /** What Check says of this network's addresses. */
+  /** What Check says of this network: the network side's own findings (its addresses' went with v0.9 E678). */
   const said = $derived(
     net
-      ? addressChecks(editor.project, (it) => editor.project.devices?.find((d) => d.id === it.device)?.comms).filter(
+      ? networkSideChecks(editor.project, (it) => editor.project.devices?.find((d) => d.id === it.device)?.comms).filter(
           (f) => f.level !== "info" && (f.message.includes(net.name) || f.plant.some((id) => members.some((m) => m.item.id === id))),
         )
       : [],
@@ -263,12 +263,12 @@
   });
   const flaggedNets = $derived(nets.filter((n) => !!netFlag(n.id)).length + equipment.filter((q) => flags.has(q.id)).length);
   const flags = $derived(plantFlags(editor.project, editor.findings));
-  /** A network's Check dot (v0.8 E348): what Check says of its addresses, as *Devices on it* lists it. */
+  /** A network's Check dot (v0.8 E348): what Check says of it, as *Devices on it* lists it (no address, v0.9 E678). */
   function netFlag(id: string): { level: "error" | "warning"; n: number; said: string } | undefined {
     const n = nets.find((x) => x.id === id);
     if (!n) return undefined;
     const on = networkMembers(editor.project, n);
-    const fs = addressChecks(editor.project, (it) => editor.project.devices?.find((d) => d.id === it.device)?.comms).filter(
+    const fs = networkSideChecks(editor.project, (it) => editor.project.devices?.find((d) => d.id === it.device)?.comms).filter(
       (f) => f.level !== "info" && (f.message.includes(n.name) || f.plant.some((pid) => on.some((m) => m.item.id === pid))),
     );
     // Its devices' own Check findings too (v0.9 E63), so a warning on one is followed down from the network's row.
