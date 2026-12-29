@@ -3,8 +3,8 @@
  * a description follows its tag, from a pattern Ferrule learns from the first description typed for a tag's shape, with
  * nothing to set up first.
  *
- * - **A tag's shape** is its family's first part (`FCU…`, v0.9 E612): every *FCU-04-N-…*, with its ending or without,
- *   shares one; *EF-04-N-001* and *EF-04-N-001-TT* one between them. Its parts are kept by their place: the family's
+ * - **A tag's shape** is its family's first part (v0.9 E612) and its layout, how many parts come before its unit (v0.9
+ *   E631): every *FCU-04-N-…*, with its ending or without, shares one (`FCU-·-·…`); *FCU-04-N-02-001* has its own. Its parts are kept by their place: the family's
  *   parts from the start (`f0`, `f1`…), its unit number (`unit`, the tag's last number, letters after it included, as a
  *   family's next free counts on it, v0.9 E295) and its ending (`end`).
  * - **A part found word for word in the description is linked to it by value** (*FCU*, *04*, *02*; *2* for *02*). **A part
@@ -49,13 +49,17 @@ export function tagParts(tag: string): TagPart[] | undefined {
   return [...s.family.split("-").map((t, k) => ({ place: `f${k}`, text: t })), { place: "unit", text: s.number }, ...ends.map((t, k) => ({ place: k === ends.length - 1 ? "end" : `end${ends.length - k}`, text: t }))];
 }
 /**
- * A tag's shape's key: **its family's first part** (`FCU…`, v0.9 E612, as on the board: its first part and its ending
- * before, `FCU…TT`), so every FCU tag shares one pattern, its ending read code by code by its meaning (*TT*, *SA-TT*) as
- * its segment is (*N*, *S*); none where it has no unit number.
+ * A tag's shape's key: **its family's first part** (v0.9 E612, as on the board: its first part and its ending before,
+ * `FCU…TT`), so every FCU tag shares one pattern, its ending read code by code by its meaning (*TT*, *SA-TT*) as its
+ * segment is (*N*, *S*); **and its layout**, how many parts its family has before its unit (v0.9 E631, as on the board):
+ * `FCU-·-·…` for FCU-04-N-001, so FCU-04-N-02-001 (`FCU-·-·-·…`) has a pattern of its own, and FCU-04-N-001 without its
+ * ending shares FCU-04-N-001-TT's. None where it has no unit number.
  */
 export function shapeKey(tag: string): string | undefined {
   const s = tagShape(tag);
-  return s ? `${s.family.split("-")[0]}…` : undefined;
+  if (!s) return undefined;
+  const fam = s.family.split("-");
+  return `${fam[0]}${"-·".repeat(fam.length - 1)}…`;
 }
 /** A shape as it's shown: *FCU-…-TT*, *EF-…*. */
 export const shapeName = (key: string): string => {

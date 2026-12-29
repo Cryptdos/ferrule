@@ -172,7 +172,8 @@ export const FORMAT = "ferrule";
  * 134: v0.9.x15 PR 2, a point's terminal's role *FE*, drawn only (`fe`, v0.9 E611).
  * 135: v0.9.x15 PR 3, a power point's voltage, held in its `signal` (v0.9 E611).
  * 136: v0.9.x15 PR 7, a tag's pattern as the description generator reads it (v0.9 E597 to E634): an ending's parts each a
- *     place, counted from its end (`end2`, v0.9 E618).
+ *     place, counted from its end (`end2`, v0.9 E618); a pattern keyed by its family's first part and layout (`FCU-·-·…`,
+ *     v0.9 E612, E631).
  */
 export const FORMAT_VERSION = 136;
 
