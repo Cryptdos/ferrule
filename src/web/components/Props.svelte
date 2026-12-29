@@ -291,12 +291,13 @@
     const add = (r: GridRow) => out.push(r);
     // Its own settings (v0.9 E430, ruled 25 Dec 2026, 16:49): no *Part* group, as the head says what it is, where it is
     // and its zone. Its kind's settings come first, **under *General***, folding as every group does (v0.9 E594, ruled 28
-    // Dec 2026, 06:44: under no heading before, so they didn't fold); the one that decides its letters heads *Tag and
-    // text*, as the tag follows it (a coil's *Type*, mock-up 01).
+    // Dec 2026, 06:44: under no heading before, so they didn't fold); the one that decides its letters first among them
+    // (v0.9 E603, ruled 29 Dec 2026, 01:16: it headed *Tag and text*), above what hangs on it.
     let c = "General";
     const lk = letterKey(el);
     const own = paramRows(proj, el, c);
-    out.push(...own.filter((r) => !lk || paramKeyOf(r.id) !== lk));
+    const lr = lk ? own.find((r) => paramKeyOf(r.id) === lk) : undefined;
+    out.push(...(lr ? [lr, ...own.filter((r) => r !== lr)] : own));
     if (el.symbol === "isolator") {
       const fn = el.params.function;
       add({
@@ -313,13 +314,12 @@
               : "Worked by hand. For poles that a coil works, set the function to contactor main contacts.",
       });
     }
-    // Tag and text, headed by the setting that decides its letters (v0.9 E430).
+    // Tag and text: the tag, *Tag fixed* and its label (the setting that decides its letters went to *General*, v0.9 E603).
     c = "Tag and text";
-    const lr = lk ? own.find((r) => paramKeyOf(r.id) === lk) : undefined;
-    if (lr) add({ ...lr, category: c });
     if (d.kind(el) && !master) {
-      // Generated, never typed (v0.9 E288, R3, R53): the tag Renumber gives, its letters and its sheet-column.
-      add({ id: "tag", category: c, label: "Tag", value: el.tag, shown: el.tag || (el.symbol === "terminal" ? "numbered by Renumber" : displayTag(el, proj)), editor: { kind: "read" }, from: "Renumber", why: "Given by Renumber: its letters and its sheet-column. Tag fixed keeps it as it is, through Renumber and a move" });
+      // Generated, never typed (v0.9 E288, R3, R53): the tag Renumber gives, its letters and its sheet-column; its hover
+      // naming the setting its letters follow (v0.9 E603).
+      add({ id: "tag", category: c, label: "Tag", value: el.tag, shown: el.tag || (el.symbol === "terminal" ? "numbered by Renumber" : displayTag(el, proj)), editor: { kind: "read" }, from: "Renumber", why: `Given by Renumber: its letters and its sheet-column${lr ? `, its letters following its ${lr.label} (General)` : ""}. Tag fixed keeps it as it is, through Renumber and a move` });
       // A tag is fixed only where there's one (v0.8 E354: Renumber numbers a part with none).
       if (!el.tag && el.params.locked !== true) add({ id: "tagFixed", category: c, label: "Tag fixed", value: "", shown: "–", editor: { kind: "read" }, why: "Renumber gives it a tag first: a part with no tag is numbered by Renumber" });
       else add({ id: "tagFixed", category: c, label: "Tag fixed", value: el.params.locked === true && !!el.tag ? "1" : "0", editor: { kind: "tick" }, why: "Renumber keeps it as it is", ...(el.params.locked === true ? { from: "here" } : {}) });
@@ -931,21 +931,21 @@
   /**
    * Several picked (v0.9 E438, ruled 16:53, on mock-up 04): the device a row in the grid, *(mixed)* where they differ, *New…*
    * in its heading (E432); every setting all of them have a row, *(mixed)* where they differ, set for them all at once:
-   * their kind's under *Common* (v0.9 E594; the one deciding their letters heading *Tag and text*, E430), *Tag fixed*,
-   * *Released from Lock numbering*, *Label*, *Legend*, *Label width*, a plant view's *Text width* and *Terminals on*; then
-   * their *Look*.
+   * their kind's under *Common* (v0.9 E594), the one deciding their letters first (v0.9 E603; it headed *Tag and text*,
+   * E430), *Tag fixed*, *Released from Lock numbering*, *Label*, *Legend*, *Label width*, a plant view's *Text width* and
+   * *Terminals on*; then their *Look*.
    */
   const manyRows = $derived.by((): GridRow[] => {
     if (sel.length < 2) return [];
     const proj = editor.project;
     const out: GridRow[] = [];
-    // What they share **under *Common*** (v0.9 E594, ruled 06:44: under no heading before).
+    // What they share **under *Common*** (v0.9 E594, ruled 06:44: under no heading before), the one deciding their letters
+    // first (v0.9 E603).
     const shared = sameKind ? sharedRows(proj, sel, "Common") : [];
     const lk = sameKind ? letterKey(sel[0]!) : undefined;
-    out.push(...shared.filter((r) => !lk || paramKeyOf(r.id) !== lk));
-    const c = "Tag and text";
     const lr = lk ? shared.find((r) => paramKeyOf(r.id) === lk) : undefined;
-    if (lr) out.push({ ...lr, category: c });
+    out.push(...(lr ? [lr, ...shared.filter((r) => r !== lr)] : shared));
+    const c = "Tag and text";
     const tagged = sel.every((el) => !!requireSymbol(el.symbol).kind(el) && !masterOf(proj, el) && !!el.tag);
     if (tagged) out.push(tickMany("tagFixed", c, "Tag fixed", sel.map((el) => el.params.locked === true), "Renumber keeps them as they are"));
     if (tagged && proj.numberingLock && sel.every((el) => el.params.locked !== true)) out.push(tickMany("released", c, "Released from Lock numbering", sel.map((el) => el.params.released === true), "Renumber can change them. Kept on them until Lock numbering is turned off"));
