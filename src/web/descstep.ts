@@ -98,6 +98,15 @@ export function reviewOutside(project: Project, key: string): number {
   if (!rv) return 0;
   return project.plant.filter((x) => !x.module && x.id !== rv.from && shapeKey(x.tag) === key && !fits(rv, x.tag)).length;
 }
+/**
+ * The manual ones *Fill them* can take once a reading's saved (v0.9 E622, 11:09): typed, fitting it, where its shape
+ * has no pattern yet (where it has, they're manual against it already, and stay so).
+ */
+export function reviewFillable(project: Project, key: string): number {
+  const rv = project.tagReview?.[key];
+  if (!rv || project.tagPatterns?.[key]) return 0;
+  return project.plant.filter((x) => !x.module && x.id !== rv.from && shapeKey(x.tag) === key && fits(rv, x.tag) && !!x.description && !x.descByTag).length;
+}
 export function reviewInfers(project: Project, key: string): number {
   const rv = project.tagReview?.[key];
   if (!rv) return 0;

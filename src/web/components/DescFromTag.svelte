@@ -13,7 +13,7 @@
   import type { PlantItem, TagPattern } from "../../core/model";
   import { updatePlant } from "../../core/ops";
   import { dropReview, fillFromPattern, fits, followAgain, forgetPattern, keepDescription, makeManual, notFollowing, placeWords, relink, relinkReview, savePattern, shapeKey, shapeName, tagParts, tagShape, teachFrom, teaches, teachWord, workOut, type Piece } from "../../core/descfromtag";
-  import { bandSaid, descTone, partColours, partRank, reviewInfers, reviewOutside, unreadOf } from "../descstep";
+  import { bandSaid, descTone, partColours, partRank, reviewFillable, reviewInfers, reviewOutside, unreadOf } from "../descstep";
   import type { Editor } from "../editor.svelte";
   import FieldInput from "./FieldInput.svelte";
   import Icon from "./Icon.svelte";
@@ -47,7 +47,11 @@
   /** A code's words typed in the editor, by its part and code (`place|CODE`, v0.9 E610). */
   let codeEdits: Record<string, string> = $state({});
   let answers: Record<string, string> = $state({});
-  const others = $derived(key && pattern ? notFollowing(editor.project, key).filter((x) => x.id !== plant.id || !linked) : []);
+  /**
+   * The manual ones of its shape, typed apart from its pattern, which *Fill them* infers (v0.9 E622, 11:06): never the
+   * plant that teaches it; one with no description is inferred by itself, and one outside it isn't offered (E630).
+   */
+  const others = $derived(key && pattern && !review ? notFollowing(editor.project, key).filter((x) => !!x.description && x.id !== pattern.from && fits(pattern, x.tag) && (x.id !== plant.id || !linked)) : []);
   /**
    * A description there that could teach its shape (v0.9 E600, as on the board): where its shape has no pattern, or its
    * words aren't what its pattern makes; none while a reading's to review (E623).
@@ -260,7 +264,7 @@
   function fill() {
     if (!key) return;
     let n = 0;
-    if (editor.apply((p) => void (n = fillFromPattern(p, key!)))) editor.flash(`${n} description${n === 1 ? "" : "s"} filled from the pattern: grey till each is kept`);
+    if (editor.apply((p) => void (n = fillFromPattern(p, key!)))) editor.flash(`${n} description${n === 1 ? "" : "s"} inferred from the pattern`);
   }
 </script>
 
@@ -405,6 +409,7 @@
     {@const help = `Read from ${mine ? "its description, above" : `${reviewFrom?.tag ?? "a plant"}'s description`}: check what each part is and the words between them, give its parts' other codes now if you know them (or answer each as it comes), then save it. ${pattern ? `${name} keeps the pattern it has till then.` : `Nothing of ${name} is inferred from it till then.`}`}
     {@const infers = reviewInfers(editor.project, key)}
     {@const out = reviewOutside(editor.project, key)}
+    {@const typed = reviewFillable(editor.project, key)}
     <section class="band b-pat toreview">
     <div class="pt-card">
       <div class="pt-chead">
@@ -421,7 +426,7 @@
         {@render editorBody(review)}
         <div class="row"><button class="primary" title="Save the pattern" onclick={save}>Save</button></div>
         <!-- What saving it does (10:44), counted: the plants with typed words are never counted. -->
-        <p class="footnote">{infers ? `${infers} other ${name} ${infers === 1 ? "is" : "are"} inferred from it.` : `No other ${name} to infer from it yet.`}{out ? ` ${out} fall${out === 1 ? "s" : ""} outside it.` : ""}</p>
+        <p class="footnote">{infers ? `${infers} other ${name} ${infers === 1 ? "is" : "are"} inferred from it.` : `No other ${name} to infer from it yet.`}{typed ? ` ${typed} manual one${typed === 1 ? "" : "s"} can be filled from it once it's saved.` : ""}{out ? ` ${out} fall${out === 1 ? "s" : ""} outside it.` : ""}</p>
       </div>
     </div>
     </section>
@@ -465,7 +470,7 @@
       {/if}
       {#if others.length}
         <!-- Typed by hand, never changed unasked (18:56): offered, with no pop-up. -->
-        <p class="quiet row">{others.length} plant of this shape {others.length === 1 ? "was" : "were"} typed by hand: Fill {others.length === 1 ? "it" : "them"} from it? <button class="small" onclick={fill}>Fill {others.length === 1 ? "it" : "them"}</button></p>
+        <p class="quiet row">{others.length} plant of this shape {others.length === 1 ? "is" : "are"} manual, typed apart from it: infer {others.length === 1 ? "it" : "them"} from it instead? <button class="small" onclick={fill}>Fill {others.length === 1 ? "it" : "them"}</button></p>
       {/if}
       </div>
     </div>
